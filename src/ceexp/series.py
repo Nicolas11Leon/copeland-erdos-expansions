@@ -1,0 +1,82 @@
+"""Block-wise unit-fraction series of the Copeland-Erdos constant and its variants.
+
+Target: T_k = 0.B1 B2 ... Bk, where each block B_j is written with L_j digits in `base`.
+With debt carry ("ceil"):   a_k = ceil(1/(T_k - S_{k-1})),  S_k = S_{k-1} + 1/a_k,  E_k = T_k - S_k >= 0.
+With signed carry ("signed"): a_k = round(1/|T_k - S_{k-1}|),  S_k = S_{k-1} + sign/a_k.
+Without carry ("none"):     a_k = round(base^{d_k} / B_k), each block approximated on its own.
+
+Block rules (the variants in the author's notes):
+  "prime"         B_j = p_j                      (whole prime, one step per prime)
+  "digit"         one step per digit of the concatenation (zero digits advance the position only)
+  "mod_base"      B_j = p_j mod base             (one digit per prime)
+  "digital_root"  B_j = 1 + (p_j - 1) mod (base - 1)
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .constant import digits_in_base, first_primes
+
+BLOCK_RULES = ("prime", "digit", "mod_base", "digital_root")
+CARRY_MODES = ("ceil", "signed", "none")
+
+
+def blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]]:
+    """List of (value, number_of_digits) blocks."""
+    if rule == "prime":
+        return [(p, len(digits_in_base(p, base))) for p in primes]
+    if rule == "digit":
+        return [(g, 1) for p in primes for g in digits_in_base(p, base)]
+    if rule == "mod_base":
+        return [(p % base, 1) for p in primes]
+    if rule == "digital_root":
+        if base < 3:
+            raise ValueError("digital root needs base >= 3")
+        return [(1 + (p - 1) % (base - 1), 1) for p in primes]
+    raise ValueError(f"unknown block rule {rule!r}")
+
+
+@dataclass
+class SeriesTerm:
+    denominator: int   # signed for the "signed" mode
+    u: float           # rounding factor u_k = a_k^2 * |E_k|
+
+
+def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]:
+    if carry not in CARRY_MODES:
+        raise ValueError(f"unknown carry mode {carry!r}")
+    total = sum(n for _, n in blks)
+    W = 2 * total + 60                      # fixed-point precision, in base-`base` digits
+    S = base**W
+    target = acc = pos = 0
+    out: list[SeriesTerm] = []
+    for value, ndig in blks:
+        pos += ndig
+        if value == 0:
+            continue
+        block = value * base ** (W - pos)
+        target += block
+        if carry == "none":
+            a = (2 * base**pos + value) // (2 * value)      # round(base^pos / value)
+            err = abs(block - S // a)
+            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9))
+            continue
+        x = target - acc
+        if carry == "ceil":
+            if x <= 0:
+                continue
+            a, sign = -(-S // x), 1
+        else:
+            if x == 0:
+                continue
+            sign = 1 if x > 0 else -1
+            a = (2 * S + abs(x)) // (2 * abs(x))
+        acc += sign * (S // a)
+        err = abs(target - acc)
+        out.append(SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9))
+    return out
+
+
+def nico_leon_series(n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil") -> list[SeriesTerm]:
+    """Convenience wrapper: the series built from the first `n_primes` primes."""
+    return blockwise_series(blocks(first_primes(n_primes), rule, base), base, carry)

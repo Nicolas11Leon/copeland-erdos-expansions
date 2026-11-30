@@ -1,0 +1,59 @@
+"""Expansions of the Copeland-Erdos constant and the block-wise series variants."""
+import unittest
+
+from ceexp import blockwise_series, blocks, certified, copeland_erdos_digits, engel, first_primes, greedy_egyptian, pierce
+from ceexp.verify import engel_decimal, matching_digits, pierce_decimal, reconstruct
+
+DIGITS = copeland_erdos_digits(6000)
+
+
+class TestExpansions(unittest.TestCase):
+    def test_engel_two_engines_and_reconstruction(self):
+        terms = certified(engel, DIGITS)
+        self.assertGreater(len(terms), 100)
+        self.assertEqual(terms[:6], [5, 6, 15, 15, 20, 360])
+        self.assertEqual(engel_decimal(DIGITS, len(terms)), terms)
+        self.assertGreater(matching_digits(reconstruct(terms, False, 6000), DIGITS), 2900)
+
+    def test_pierce_two_engines_and_reconstruction(self):
+        terms = certified(pierce, DIGITS)
+        self.assertGreater(len(terms), 100)
+        self.assertEqual(terms[:6], [4, 17, 35, 133, 611, 725])
+        self.assertEqual(pierce_decimal(DIGITS, len(terms)), terms)
+        self.assertGreater(matching_digits(reconstruct(terms, True, 6000), DIGITS), 2900)
+
+    def test_greedy_first_terms(self):
+        terms = certified(greedy_egyptian, DIGITS)
+        self.assertEqual(terms[:5], [5, 29, 815, 725041, 857823500393])
+
+
+class TestBlockwiseSeries(unittest.TestCase):
+    PS = first_primes(60)
+
+    def first(self, rule, carry, k=6):
+        return [t.denominator for t in blockwise_series(blocks(self.PS, rule), 10, carry)][:k]
+
+    def test_prime_blocks_with_debt_carry(self):
+        self.assertEqual(self.first("prime", "ceil", 12),
+                         [5, 34, 179, 1426, 87867, 7691935, 588231356, 52631578144, 4347826085491,
+                          344827586203792, 32258064516124322, 2702702702702696249])
+
+    def test_digit_by_digit_variant(self):
+        self.assertEqual(self.first("digit", "ceil"), [5, 34, 179, 1426, 96332, 999924])
+
+    def test_last_digit_variant(self):
+        self.assertEqual(self.first("mod_base", "ceil"), [5, 34, 179, 1426, 96332, 333325])
+
+    def test_digital_root_variant(self):
+        self.assertEqual(self.first("digital_root", "ceil"), [5, 34, 179, 1426, 49066, 249992])
+
+    def test_no_carry_variant(self):
+        self.assertEqual(self.first("prime", "none"), [5, 33, 200, 1429, 90909, 7692308])
+
+    def test_rounding_factor_in_range(self):
+        for t in blockwise_series(blocks(self.PS, "prime"), 10, "ceil")[3:]:
+            self.assertTrue(0 <= t.u < 1.01)
+
+
+if __name__ == "__main__":
+    unittest.main()
