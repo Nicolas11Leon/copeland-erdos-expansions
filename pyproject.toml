@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ceexp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Expansions and residues of the Copeland-Erdos constant"
 authors = [{ name = "Nicolás León Parra", email = "leonparranicolas@gmail.com" }]
 license = { text = "MIT" }

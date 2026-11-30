@@ -6,7 +6,7 @@ given; it shows that the sequence is not catalogued, not that it is interesting.
 
 ## A. Classical expansions of `C`
 
-| Id | Sequence | Rule | First terms | Certified terms | OEIS status (2026-11-30) |
+| Id | Sequence | Rule | First terms | Proved terms | OEIS status (2026-11-30) |
 | :--- | :--- | :--- | :--- | ---: | :--- |
 | A1 | Engel expansion | `aₖ = ⌈1/xₖ⌉`, `xₖ₊₁ = aₖxₖ − 1` | 5, 6, 15, 15, 20, 360, 644 | 2,136 | not found |
 | A2 | Pierce expansion | `bₖ = ⌊1/xₖ⌋`, `xₖ₊₁ = 1 − bₖxₖ` | 4, 17, 35, 133, 611, 725 | 2,155 | not found |
@@ -40,7 +40,7 @@ Measured over 38 combinations (`experiments/results/series/variants_38.txt`, 800
 
 | Id | Sequence | First terms | Notes |
 | :--- | :--- | :--- | :--- |
-| C1 | `r(n) = 10^d(n) mod pₙ` | 0, 1, 0, 4, 1, 9, 2, 7, 12, 16 | equals the centred rounding error of the `none` variant of B (Proposition 6) |
+| C1 | `r(n) = 10^d(n) mod pₙ` | 0, 1, 0, 4, 1, 9, 2, 7, 12, 16 | equals the centred rounding error of the `none` variant of B (paper: "the residue is the rounding error") |
 | C2 | `r_b(n) = b^{d_b(n)} mod pₙ`, `b = 2…16` | base 2: 0, 1, 3, 2, 5, 12, 9 | quadratic character `(b/pₙ)^{d_b(n)}`; all values are squares for square `b` |
 | C3 | `n` such that `r(n) = 1` | 2, 5, 24, 58, 233, 598, 614, 4397 | `⇔ ord_{pₙ}(10) ∣ d(n)`; expected count `Σ 1/ord` |
 

@@ -28,7 +28,7 @@ Each item states what has been demonstrated and what has not.
 6. **A test bed for order heuristics.** The counts of `r(n) = 1` give a sparse sequence of moduli on
    which predictions of Artin type (distribution of `ord_p(10)`) can be compared with data.
 7. **Public "nothing-up-my-sleeve" constants** for non-adversarial uses (test data, simulation
-   seeds), provided the structure in Proposition 3 is acceptable for the application.
+   seeds), provided the quadratic-character structure proved in the paper is acceptable for the application.
 
 ## Ruled out by the experiments
 
