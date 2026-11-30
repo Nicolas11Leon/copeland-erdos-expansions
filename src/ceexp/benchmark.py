@@ -1,9 +1,10 @@
-"""Precision-failure benchmark for Engel and Pierce expansions.
+"""Precision-failure benchmark for Engel, Pierce, Luroth, and continued fractions.
 
 Compares uncertified arithmetic engines (IEEE-754 float64, fixed-precision
-Decimal, and uncertified integer truncation) against interval-certified
-ground truth from ``ceexp.certified_interval``, reporting the exact 1-based
-term index where silent numerical divergence occurs.
+Decimal, mpmath.mpf when installed, and uncertified integer truncation) against
+interval-certified ground truth from ``ceexp.certified_interval``, reporting
+the exact 1-based term index where silent numerical divergence occurs, along
+with wall-clock time and peak memory.
 """
 
 from __future__ import annotations
@@ -13,13 +14,31 @@ import json
 import math
 import sys
 import time
+import tracemalloc
 from pathlib import Path
 from typing import Callable
 
-from .constant import concatenation_digits, copeland_erdos_digits, digits_in_base
-from .expansions import certified_interval, engel, pierce
+try:
+    import mpmath
+except ImportError:  # pragma: no cover - optional dependency
+    mpmath = None
+
+from .constant import copeland_erdos_digits, digits_in_base
+from .expansions import (
+    certified_interval,
+    continued_fraction,
+    engel,
+    luroth,
+    pierce,
+)
 
 BASE_GUARD_DIGITS = 64
+EXPANSIONS: dict[str, Callable[..., list[int]]] = {
+    "engel": engel,
+    "pierce": pierce,
+    "luroth": luroth,
+    "continued_fraction": continued_fraction,
+}
 
 
 def _champernowne_digits(n_digits: int, base: int) -> list[int]:
@@ -33,7 +52,7 @@ def _champernowne_digits(n_digits: int, base: int) -> list[int]:
 
 def _base_digits_to_decimal_str(digits: list[int], base: int, n_digits: int) -> str:
     sys.set_int_max_str_digits(max(10000, n_digits + 100))
-    # Divide-and-conquer conversion to avoid O(n^2) Horner on large inputs.
+
     def to_int(seq: list[int], cache: dict[int, int]) -> int:
         n = len(seq)
         if n <= 64:
@@ -53,38 +72,98 @@ def _base_digits_to_decimal_str(digits: list[int], base: int, n_digits: int) -> 
 
 
 def run_float64(digits: str, mode: str, max_terms: int) -> list[int]:
-    """Uncertified IEEE-754 float64 Engel/Pierce expansion."""
+    """Uncertified IEEE-754 float64 expansion."""
     x = float(f"0.{digits[:25]}")
     terms: list[int] = []
     for _ in range(max_terms):
+        if mode == "continued_fraction":
+            if not math.isfinite(x):
+                break
+            q = math.floor(x)
+            terms.append(q)
+            r = x - q
+            if r <= 0.0:
+                break
+            x = 1.0 / r
+            continue
         if x <= 0.0 or not math.isfinite(x):
             break
-        a = math.ceil(1.0 / x) if mode == "engel" else math.floor(1.0 / x)
+        a = math.floor(1.0 / x) if mode == "pierce" else math.ceil(1.0 / x)
         if a <= 0:
             break
         terms.append(a)
-        x = (a * x - 1.0) if mode == "engel" else (1.0 - a * x)
+        if mode == "engel":
+            x = a * x - 1.0
+        elif mode == "pierce":
+            x = 1.0 - a * x
+        else:  # luroth
+            x = (a - 1) * (a * x - 1.0)
     return terms
 
 
 def run_decimal(digits: str, mode: str, prec: int, max_terms: int) -> list[int]:
-    """Uncertified fixed-precision Decimal Engel/Pierce expansion."""
+    """Uncertified fixed-precision Decimal expansion."""
     ctx = decimal.Context(prec=prec)
     x = ctx.create_decimal(f"0.{digits[:prec + 10]}")
     one = decimal.Decimal(1)
-    rounding = decimal.ROUND_CEILING if mode == "engel" else decimal.ROUND_FLOOR
     terms: list[int] = []
     for _ in range(max_terms):
+        if mode == "continued_fraction":
+            q = int(x.to_integral_value(rounding=decimal.ROUND_FLOOR))
+            terms.append(q)
+            r = ctx.subtract(x, decimal.Decimal(q))
+            if r <= 0:
+                break
+            x = ctx.divide(one, r)
+            continue
         if x <= 0:
             break
         inv = ctx.divide(one, x)
+        rounding = decimal.ROUND_FLOOR if mode == "pierce" else decimal.ROUND_CEILING
         a = int(inv.to_integral_value(rounding=rounding))
         if a <= 0:
             break
         terms.append(a)
         prod = ctx.multiply(decimal.Decimal(a), x)
-        x = ctx.subtract(prod, one) if mode == "engel" else ctx.subtract(one, prod)
+        if mode == "engel":
+            x = ctx.subtract(prod, one)
+        elif mode == "pierce":
+            x = ctx.subtract(one, prod)
+        else:  # luroth
+            x = ctx.multiply(decimal.Decimal(a - 1), ctx.subtract(prod, one))
     return terms
+
+
+def run_mpmath(digits: str, mode: str, dps: int, max_terms: int) -> list[int]:
+    """Uncertified fixed-precision mpmath.mpf expansion."""
+    if mpmath is None:
+        return []
+    with mpmath.workdps(dps):
+        x = mpmath.mpf(f"0.{digits[:dps + 10]}")
+        terms: list[int] = []
+        for _ in range(max_terms):
+            if mode == "continued_fraction":
+                q = int(mpmath.floor(x))
+                terms.append(q)
+                r = x - q
+                if r <= 0:
+                    break
+                x = 1 / r
+                continue
+            if x <= 0:
+                break
+            inv = 1 / x
+            a = int(mpmath.floor(inv) if mode == "pierce" else mpmath.ceil(inv))
+            if a <= 0:
+                break
+            terms.append(a)
+            if mode == "engel":
+                x = a * x - 1
+            elif mode == "pierce":
+                x = 1 - a * x
+            else:  # luroth
+                x = (a - 1) * (a * x - 1)
+        return terms
 
 
 def run_uncertified_truncation(
@@ -102,6 +181,17 @@ def first_divergence_index(truth: list[int], candidate: list[int]) -> int | None
         if truth[i] != candidate[i]:
             return i + 1
     return None
+
+
+def _measure(fn: Callable[[], list[int]]) -> tuple[list[int], float, float]:
+    """Run `fn` and return (result, elapsed_ms, peak_kb)."""
+    tracemalloc.start()
+    ts = time.monotonic()
+    res = fn()
+    ms = round((time.monotonic() - ts) * 1000, 2)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return res, ms, round(peak / 1024, 1)
 
 
 def build_benchmark_constants(n_digits: int) -> dict[str, str]:
@@ -123,30 +213,32 @@ def run_benchmark(
     n_digits: int = 50_000,
     decimal_precs: tuple[int, ...] = (50, 200, 1000),
     trunc_digits: tuple[int, ...] = (500, 2000),
+    modes: tuple[str, ...] = ("engel", "pierce", "luroth", "continued_fraction"),
 ) -> dict[str, object]:
     """Benchmark uncertified engines against interval-certified ground truth."""
     constants = build_benchmark_constants(n_digits)
-    report: dict[str, object] = {"n_digits": n_digits, "cases": {}}
+    report: dict[str, object] = {
+        "n_digits": n_digits,
+        "mpmath_version": getattr(mpmath, "__version__", None),
+        "cases": {},
+    }
 
     for name, digits in constants.items():
         case_entry: dict[str, object] = {}
-        for mode, exp_fn in (("engel", engel), ("pierce", pierce)):
-            t0 = time.monotonic()
-            truth = certified_interval(exp_fn, digits)
-            cert_ms = round((time.monotonic() - t0) * 1000, 2)
+        for mode in modes:
+            exp_fn = EXPANSIONS[mode]
+            truth, cert_ms, cert_kb = _measure(lambda: certified_interval(exp_fn, digits))
             max_terms = len(truth)
-
             engines: dict[str, object] = {}
 
             def record(label: str, fn: Callable[[], list[int]]) -> None:
-                ts = time.monotonic()
-                cand = fn()
-                ms = round((time.monotonic() - ts) * 1000, 2)
+                cand, ms, kb = _measure(fn)
                 div_k = first_divergence_index(truth, cand)
                 entry: dict[str, object] = {
                     "terms_produced": len(cand),
                     "first_divergence_k": div_k,
                     "elapsed_ms": ms,
+                    "peak_kb": kb,
                 }
                 if div_k is not None:
                     entry["truth_term"] = str(truth[div_k - 1])[:24]
@@ -159,6 +251,11 @@ def run_benchmark(
                     f"decimal_{prec}",
                     lambda p=prec: run_decimal(digits, mode, p, max_terms),
                 )
+                if mpmath is not None:
+                    record(
+                        f"mpmath_{prec}",
+                        lambda p=prec: run_mpmath(digits, mode, p, max_terms),
+                    )
             for td in trunc_digits:
                 if td < n_digits:
                     record(
@@ -171,6 +268,7 @@ def run_benchmark(
             case_entry[mode] = {
                 "certified_terms": max_terms,
                 "certified_elapsed_ms": cert_ms,
+                "certified_peak_kb": cert_kb,
                 "engines": engines,
             }
         report["cases"][name] = case_entry
@@ -190,7 +288,9 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
-    print(f"Precision-failure benchmark (N={n_digits:,} certified digits)")
+    print(
+        f"Precision-failure benchmark (N={n_digits:,} digits, mpmath={report['mpmath_version']})"
+    )
     for name, modes in report["cases"].items():
         for mode, data in modes.items():
             summary = ", ".join(
@@ -200,8 +300,8 @@ def main() -> None:
                 for eng, info in data["engines"].items()
             )
             print(
-                f"  {name:18s} [{mode:6s}] cert={data['certified_terms']:3d} "
-                f"({data['certified_elapsed_ms']:.0f}ms) -> {summary}"
+                f"  {name:18s} [{mode:18s}] cert={data['certified_terms']:5d} "
+                f"({data['certified_elapsed_ms']:.0f}ms, {data['certified_peak_kb']:.0f}KB) -> {summary}"
             )
     print(f"Saved report to {out_path}")
 

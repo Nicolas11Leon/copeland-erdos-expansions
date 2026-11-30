@@ -103,4 +103,48 @@ def certified(expansion, digits: str, *, ratio: int = 2, **kw) -> list[int]:
     return common_prefix(lo, hi)
 
 
-__all__ = ["engel", "pierce", "greedy_egyptian", "certified", "certified_interval", "common_prefix", "log10"]
+def luroth(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
+    """Luroth expansion: a_k = ceil(1/x_k), x_{k+1} = (a_k - 1)(a_k x_k - 1)."""
+    budget = _digits(d) - guard
+    out, used = [], 0.0
+    for _ in range(max_terms):
+        if n <= 0:
+            break
+        a = -(-d // n)
+        used += _digits(a) + (_digits(a - 1) if a > 2 else 0.0)
+        if used > budget:
+            break
+        out.append(a)
+        n = (a - 1) * (a * n - d)
+    return out
+
+
+def continued_fraction(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
+    """Regular continued fraction [a_0; a_1, ...] via Euclidean division."""
+    budget = _digits(d) - guard
+    out, used = [], 0.0
+    for _ in range(max_terms):
+        if d <= 0:
+            break
+        q, r = divmod(n, d)
+        used += (2.0 * _digits(q)) if q > 0 else 0.0
+        if used > budget:
+            break
+        out.append(q)
+        if r == 0:
+            break
+        n, d = d, r
+    return out
+
+
+__all__ = [
+    "engel",
+    "pierce",
+    "greedy_egyptian",
+    "luroth",
+    "continued_fraction",
+    "certified",
+    "certified_interval",
+    "common_prefix",
+    "log10",
+]
