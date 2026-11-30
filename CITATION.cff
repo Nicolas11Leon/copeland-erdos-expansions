@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Expansions and residues of the Copeland-Erdős constant"
+type: software
+authors:
+  - family-names: "León Parra"
+    given-names: "Nicolás"
+    email: "leonparranicolas@gmail.com"
+version: "0.1.0"
+date-released: "2026-11-30"
+license: MIT
+repository-code: "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
+keywords:
+  - Copeland-Erdős constant
+  - Engel expansion
+  - Pierce expansion
+  - Egyptian fractions
+  - integer sequences
+  - multiplicative order
+  - randomness testing

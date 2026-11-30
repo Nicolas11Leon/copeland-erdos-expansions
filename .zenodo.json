@@ -1,0 +1,8 @@
+{
+  "title": "Expansions and residues of the Copeland-Erdős constant",
+  "upload_type": "software",
+  "creators": [{"name": "León Parra, Nicolás"}],
+  "description": "Certified Engel, Pierce and greedy Egyptian-fraction expansions of the Copeland-Erdős constant, a block-wise unit-fraction expansion with debt carry, and the prime-concatenation residue 10^d(n) mod p_n, with proofs of its algebraic structure and experiments with TestU01, PractRand and NIST STS.",
+  "license": "MIT",
+  "keywords": ["Copeland-Erdős constant", "Engel expansion", "Pierce expansion", "Egyptian fractions", "integer sequences", "multiplicative order", "randomness testing"]
+}
