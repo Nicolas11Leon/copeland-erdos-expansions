@@ -1,0 +1,512 @@
+{
+  "n_digits": 200000,
+  "variants": {
+    "odd_primes_10": {
+      "prefix_20": "0.35711131719232931374",
+      "engel": {
+        "terms_certified": 950,
+        "first_8": [
+          3,
+          15,
+          15,
+          20,
+          360,
+          644,
+          807,
+          1508
+        ],
+        "repetitions": 1,
+        "max_run_length": 2,
+        "ln_ak_over_k": {
+          "50": 0.8343,
+          "100": 0.8459,
+          "300": 0.9747,
+          "600": 1.0357,
+          "800": 1.0296
+        },
+        "max_step_mu": 3.465,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 950,
+        "first_8": [
+          2,
+          3,
+          7,
+          754,
+          838,
+          2534,
+          2549,
+          3643
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 1.1359,
+          "100": 1.1133,
+          "300": 1.0721,
+          "600": 1.0017,
+          "800": 0.9975
+        },
+        "max_step_mu": 2.7726,
+        "max_step_mu_k": 3
+      }
+    },
+    "composites_10": {
+      "prefix_20": "0.46891012141516182021",
+      "engel": {
+        "terms_certified": 951,
+        "first_8": [
+          3,
+          3,
+          5,
+          10,
+          105,
+          309,
+          5217,
+          5427
+        ],
+        "repetitions": 1,
+        "max_run_length": 2,
+        "ln_ak_over_k": {
+          "50": 0.9092,
+          "100": 1.0387,
+          "300": 1.0586,
+          "600": 1.0334,
+          "800": 0.9972
+        },
+        "max_step_mu": 2.0,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 924,
+        "first_8": [
+          2,
+          16,
+          195,
+          1187,
+          9299,
+          23066,
+          44193,
+          62663
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 0.9768,
+          "100": 1.0408,
+          "300": 1.1068,
+          "600": 1.0933,
+          "800": 1.0595
+        },
+        "max_step_mu": 5.0,
+        "max_step_mu_k": 1
+      }
+    },
+    "squares_10": {
+      "prefix_20": "0.14916253649648110012",
+      "engel": {
+        "terms_certified": 979,
+        "first_8": [
+          7,
+          23,
+          66,
+          899,
+          2395,
+          4209,
+          10560,
+          15088
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 0.9574,
+          "100": 0.9706,
+          "300": 0.945,
+          "600": 0.9249,
+          "800": 0.9775
+        },
+        "max_step_mu": 2.6113,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 927,
+        "first_8": [
+          6,
+          9,
+          18,
+          71,
+          201,
+          773,
+          932,
+          1264
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 1.0986,
+          "100": 1.229,
+          "300": 1.1089,
+          "600": 1.0649,
+          "800": 1.0576
+        },
+        "max_step_mu": 2.2263,
+        "max_step_mu_k": 1
+      }
+    },
+    "copeland_erdos_3": {
+      "prefix_20": "0.80174949296954506695",
+      "engel": {
+        "terms_certified": 948,
+        "first_8": [
+          2,
+          2,
+          5,
+          29,
+          68,
+          367802,
+          830249,
+          12369766
+        ],
+        "repetitions": 1,
+        "max_run_length": 2,
+        "ln_ak_over_k": {
+          "50": 1.2969,
+          "100": 1.1122,
+          "300": 1.0633,
+          "600": 1.0144,
+          "800": 1.0093
+        },
+        "max_step_mu": 2.211,
+        "max_step_mu_k": 5
+      },
+      "pierce": {
+        "terms_certified": 991,
+        "first_8": [
+          1,
+          5,
+          114,
+          358,
+          651,
+          2095,
+          2644,
+          2984
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 1.0062,
+          "100": 0.9877,
+          "300": 0.8948,
+          "600": 0.957,
+          "800": 0.9249
+        },
+        "max_step_mu": 3.9428,
+        "max_step_mu_k": 2
+      }
+    },
+    "champernowne_3": {
+      "prefix_20": "0.59895816753843399250",
+      "engel": {
+        "terms_certified": 982,
+        "first_8": [
+          2,
+          6,
+          6,
+          9,
+          9,
+          9,
+          9,
+          22
+        ],
+        "repetitions": 10,
+        "max_run_length": 7,
+        "ln_ak_over_k": {
+          "50": 0.6603,
+          "100": 0.8903,
+          "300": 0.9129,
+          "600": 0.9451,
+          "800": 0.9586
+        },
+        "max_step_mu": 3.585,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 998,
+        "first_8": [
+          1,
+          2,
+          5,
+          95,
+          97,
+          205,
+          291,
+          352
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 0.9039,
+          "100": 1.0069,
+          "300": 0.9506,
+          "600": 0.9301,
+          "800": 0.8929
+        },
+        "max_step_mu": 3.3219,
+        "max_step_mu_k": 2
+      }
+    },
+    "copeland_erdos_5": {
+      "prefix_20": "0.52847756409722636280",
+      "engel": {
+        "terms_certified": 982,
+        "first_8": [
+          2,
+          18,
+          40,
+          131,
+          131,
+          133,
+          181,
+          639
+        ],
+        "repetitions": 1,
+        "max_run_length": 2,
+        "ln_ak_over_k": {
+          "50": 0.9554,
+          "100": 0.9271,
+          "300": 0.9471,
+          "600": 0.9361,
+          "800": 0.9616
+        },
+        "max_step_mu": 5.1699,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 950,
+        "first_8": [
+          1,
+          2,
+          17,
+          31,
+          65,
+          479,
+          524,
+          8354
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 0.9847,
+          "100": 0.9924,
+          "300": 1.0439,
+          "600": 1.0057,
+          "800": 1.0074
+        },
+        "max_step_mu": 5.0875,
+        "max_step_mu_k": 2
+      }
+    },
+    "champernowne_5": {
+      "prefix_20": "0.31073611111111111111",
+      "engel": {
+        "terms_certified": 959,
+        "first_8": [
+          4,
+          5,
+          5,
+          14,
+          33,
+          121,
+          121,
+          121
+        ],
+        "repetitions": 11,
+        "max_run_length": 11,
+        "ln_ak_over_k": {
+          "50": 0.7879,
+          "100": 0.816,
+          "300": 0.9471,
+          "600": 1.0076,
+          "800": 1.0074
+        },
+        "max_step_mu": 2.161,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 940,
+        "first_8": [
+          3,
+          14,
+          19,
+          30,
+          44,
+          99,
+          100,
+          647586864194441067870
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 1.8811,
+          "100": 1.4662,
+          "300": 1.1208,
+          "600": 1.0054,
+          "800": 1.0139
+        },
+        "max_step_mu": 3.4022,
+        "max_step_mu_k": 1
+      }
+    },
+    "copeland_erdos_16": {
+      "prefix_20": "0.13805753390178350683",
+      "engel": {
+        "terms_certified": 940,
+        "first_8": [
+          8,
+          10,
+          23,
+          39,
+          116,
+          713,
+          1043,
+          1416
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 1.1242,
+          "100": 1.0266,
+          "300": 1.0426,
+          "600": 1.0389,
+          "800": 1.0333
+        },
+        "max_step_mu": 2.1073,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 952,
+        "first_8": [
+          7,
+          29,
+          38,
+          41,
+          117,
+          122,
+          232,
+          764
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 0.7075,
+          "100": 0.9471,
+          "300": 1.0088,
+          "600": 1.0224,
+          "800": 1.0222
+        },
+        "max_step_mu": 2.7304,
+        "max_step_mu_k": 1
+      }
+    },
+    "champernowne_16": {
+      "prefix_20": "0.07111111111111111023",
+      "engel": {
+        "terms_certified": 1141,
+        "first_8": [
+          15,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "repetitions": 191,
+        "max_run_length": 180,
+        "ln_ak_over_k": {
+          "50": 0.1455,
+          "100": 0.0728,
+          "300": 0.3415,
+          "600": 0.6845,
+          "800": 0.7791
+        },
+        "max_step_mu": 2.0238,
+        "max_step_mu_k": 1
+      },
+      "pierce": {
+        "terms_certified": 404,
+        "first_8": [
+          14,
+          224,
+          225,
+          1620427451307,
+          1912657228797,
+          2826928055789,
+          3504114595161,
+          5591000946381
+        ],
+        "repetitions": 0,
+        "max_run_length": 1,
+        "ln_ak_over_k": {
+          "50": 20.1268,
+          "100": 10.4953,
+          "300": 4.2346
+        },
+        "max_step_mu": 3.5193,
+        "max_step_mu_k": 15
+      }
+    }
+  },
+  "arithmetic": {
+    "copeland_erdos_10": {
+      "engel": {
+        "sample_size": 600,
+        "probable_primes": 3,
+        "expected_primes_pnt": 7.69,
+        "divisibility_fraction": {
+          "2": 0.5233,
+          "3": 0.3117,
+          "5": 0.21,
+          "7": 0.14
+        }
+      },
+      "pierce": {
+        "sample_size": 600,
+        "probable_primes": 5,
+        "expected_primes_pnt": 7.16,
+        "divisibility_fraction": {
+          "2": 0.4817,
+          "3": 0.3417,
+          "5": 0.185,
+          "7": 0.1717
+        }
+      }
+    },
+    "random_seed_1": {
+      "engel": {
+        "sample_size": 600,
+        "probable_primes": 8,
+        "expected_primes_pnt": 8.51,
+        "divisibility_fraction": {
+          "2": 0.48,
+          "3": 0.3167,
+          "5": 0.2017,
+          "7": 0.1517
+        }
+      },
+      "pierce": {
+        "sample_size": 600,
+        "probable_primes": 12,
+        "expected_primes_pnt": 7.93,
+        "divisibility_fraction": {
+          "2": 0.4783,
+          "3": 0.325,
+          "5": 0.185,
+          "7": 0.135
+        }
+      }
+    }
+  }
+}
