@@ -1,0 +1,8 @@
+CONTROLES (1e6 valores de 16 bits cada uno)
+  NEG  Mersenne Twister              m=160  fallos: 0/8  
+  NEG  PCG64                         m=160  fallos: 0/8  
+  POS  Weyl {n*phi}                  m=160  fallos: 8/8  ['monobit', 'block_freq', 'runs', 'longest_run', 'dft', 'apen', 'serial_d1', 'serial_d2']
+  POS  LCG glibc, bits bajos         m=160  fallos: 8/8  ['monobit', 'block_freq', 'runs', 'longest_run', 'dft', 'apen', 'serial_d1', 'serial_d2']
+  POS  PCG64 + sesgo 0.002 en cada bit m=160  fallos: 3/8  ['monobit', 'apen', 'serial_d1']
+  POS  PCG64 + sesgo 0.004 en cada bit m=160  fallos: 4/8  ['monobit', 'runs', 'apen', 'serial_d1']
+  POS  PCG64 + sesgo 0.008 en cada bit m=160  fallos: 6/8  ['monobit', 'block_freq', 'runs', 'longest_run', 'apen', 'serial_d1']

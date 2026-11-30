@@ -1,0 +1,22 @@
+K=4000 primos (p_K=37813, d_K=18574 digitos)
+
+[0] primeros 12 denominadores coinciden con los documentos: True
+    precision P(k)=-log10(E_k): k=5 -> 11.20 (doc: 11.2),  k=25 -> 88.37 (doc: 88.4),  k=100 -> 537.7 (doc: ~536)
+
+[1] Distribucion del factor u_k = a_k^2 * E_k  (k >= 100)
+  serie con PRIMOS                   media=0.5101 (z= +2.2)  chi2 p=0.287  KS p=0.058  autocorr lag1=+0.007
+  CONTROL bloques aleatorios (s=0)   media=0.4992 (z= -0.2)  chi2 p=0.837  KS p=0.516  autocorr lag1=-0.012
+  CONTROL bloques aleatorios (s=1)   media=0.5000 (z= -0.0)  chi2 p=0.171  KS p=0.412  autocorr lag1=+0.013
+  CONTROL bloques aleatorios (s=2)   media=0.5028 (z= +0.6)  chi2 p=0.216  KS p=0.105  autocorr lag1=+0.012
+  CONTROL aleatorios coprimos con 10 media=0.5039 (z= +0.9)  chi2 p=0.819  KS p=0.661  autocorr lag1=-0.008
+  CONTROL mismos primos barajados    media=0.4979 (z= -0.4)  chi2 p=0.710  KS p=0.694  autocorr lag1=-0.024
+    media del control (3 semillas): 0.5006 +/- 0.0015;  con primos: 0.5101
+
+[2] Relacion con el residuo nicoleano: corr(u_k, 1 - a(k)/p_k) = +0.0021  (k>=100; 0 = independientes)
+
+[3] Calidad como aproximacion racional de la constante (exponente = log(1/E)/log(Q))
+  k=  5: denominador de S_k = 10^12,  error ~ 10^-11  ->  exponente 0.935   (decimal truncado: 1.000)
+  k= 10: denominador de S_k = 10^63,  error ~ 10^-29  ->  exponente 0.466   (decimal truncado: 1.000)
+  k= 20: denominador de S_k = 10^309,  error ~ 10^-69  ->  exponente 0.224   (decimal truncado: 1.000)
+  k= 40: denominador de S_k = 10^1496,  error ~ 10^-178  ->  exponente 0.119   (decimal truncado: 1.000)
+  k= 80: denominador de S_k = 10^7443,  error ~ 10^-417  ->  exponente 0.056   (decimal truncado: 1.000)

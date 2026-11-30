@@ -1,0 +1,2 @@
+RESIDUO NICOLEANO n in [9000000, 10000000)  p de 160481219 a 179424673  (bits de resolucion 27.3..27.4; se usan 16)
+  RESIDUO n in [9000000,10000000)    m=160  fallos: 0/8  

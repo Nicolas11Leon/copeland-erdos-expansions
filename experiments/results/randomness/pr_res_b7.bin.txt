@@ -1,0 +1,8 @@
+RNG_test using PractRand version 0.94
+RNG = RNG_stdin16, seed = unknown
+test set = core, folding = standard (16 bit)
+
+rng=RNG_stdin16, seed=unknown
+length= 32 megabytes (2^25 bytes), time= 0.7 seconds
+  no anomalies in 132 test result(s)
+

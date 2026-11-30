@@ -1,0 +1,15 @@
+base 11:   RESIDUO base 11 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 12:   RESIDUO base 12 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 13:   RESIDUO base 13 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 14:   RESIDUO base 14 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 15:   RESIDUO base 15 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 16:   RESIDUO base 16 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 10:   RESIDUO base 10 n in [1e4,1e6)     m=158  fallos: 0/8  
+base 2:   RESIDUO base 2 n in [1e4,1e6)      m=158  fallos: 0/8  
+base 3:   RESIDUO base 3 n in [1e4,1e6)      m=158  fallos: 0/8  
+base 4:   RESIDUO base 4 n in [1e4,1e6)      m=158  fallos: 0/8  
+base 5:   RESIDUO base 5 n in [1e4,1e6)      m=158  fallos: 0/8  
+base 6:   RESIDUO base 6 n in [1e4,1e6)      m=158  fallos: 0/8  
+base 7:   RESIDUO base 7 n in [1e4,1e6)      m=158  fallos: 1/8  ['dft']
+base 8:   RESIDUO base 8 n in [1e4,1e6)      m=158  fallos: 0/8  
+base 9:   RESIDUO base 9 n in [1e4,1e6)      m=158  fallos: 0/8  
