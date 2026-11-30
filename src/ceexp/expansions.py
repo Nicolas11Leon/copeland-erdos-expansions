@@ -78,6 +78,20 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
     return a[:k]
 
 
+def certified_interval(expansion, digits: str, **kw) -> list[int]:
+    """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
+
+    For the Engel, Pierce and greedy maps the set of x sharing their first k terms is an interval,
+    and each map is continuous and monotone on it, so if L and U share their first k terms, every
+    x in [L, U] does (paper, Lemma 1 and Proposition 2). The expansions of the rationals L and U
+    are computed exactly, so the returned prefix is a proof, not an estimate. A constant whose digit
+    expansion starts with `digits` and is not eventually 0 or 9 lies strictly inside (L, U).
+    """
+    n = int_from_digits(digits)
+    d = 10 ** len(digits)
+    return common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))
+
+
 def certified(expansion, digits: str, *, ratio: int = 2, **kw) -> list[int]:
     """Terms of `expansion` for 0.digits that agree when the precision is cut by `ratio`.
 
@@ -89,4 +103,4 @@ def certified(expansion, digits: str, *, ratio: int = 2, **kw) -> list[int]:
     return common_prefix(lo, hi)
 
 
-__all__ = ["engel", "pierce", "greedy_egyptian", "certified", "common_prefix", "log10"]
+__all__ = ["engel", "pierce", "greedy_egyptian", "certified", "certified_interval", "common_prefix", "log10"]

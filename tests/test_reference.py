@@ -5,6 +5,7 @@ from math import isqrt
 from pathlib import Path
 
 from ceexp import concatenation_digits, cumulative_digit_counts, engel, first_primes, greedy_egyptian, pierce
+from ceexp.expansions import common_prefix
 
 FIX = Path(__file__).parent / "fixtures"
 REF = json.loads((FIX / "oeis_reference.json").read_text())
@@ -27,6 +28,14 @@ class TestAgainstOEIS(unittest.TestCase):
         n, d = int(digits), 10 ** (len(digits) - 1)
         data = REF["A006784"]["data"]
         self.assertEqual(engel(n, d)[: len(data)], data)
+
+    def test_interval_certificate_for_pi_A006784(self):
+        digits = (FIX / "pi_2000.txt").read_text().strip()
+        n, d = int(digits), 10 ** (len(digits) - 1)
+        certified = common_prefix(engel(n, d), engel(n + 1, d))
+        data = REF["A006784"]["data"]
+        self.assertGreaterEqual(len(certified), len(data))
+        self.assertEqual(certified[: len(data)], data)
 
     def test_engel_sqrt2_A028254(self):
         K = 1500

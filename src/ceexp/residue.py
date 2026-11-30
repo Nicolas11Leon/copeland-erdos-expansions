@@ -23,7 +23,7 @@ def legendre(a: int, p: int) -> int:
 
 
 def ten_is_square_mod(p: int) -> bool:
-    """(10/p) = +1  <=>  p = +-1, +-3, +-9, +-13 (mod 40)   (Proposition 3)."""
+    """(10/p) = +1  <=>  p = +-1, +-3, +-9, +-13 (mod 40)   (paper: quadratic character)."""
     return p % 40 in (1, 3, 9, 13, 27, 31, 37, 39)
 
 
@@ -45,7 +45,7 @@ def multiplicative_order(a: int, p: int) -> int:
 
 
 def rounding_identity_holds(p: int, d: int) -> bool:
-    """10^d - round(10^d/p) * p equals the centred residue (Proposition 6)."""
+    """10^d - round(10^d/p) * p equals the centred residue (paper: the residue is the rounding error)."""
     r = pow(10, d, p)
     a = (2 * 10**d + p) // (2 * p)
     return 10**d - a * p == (r if 2 * r < p else r - p)

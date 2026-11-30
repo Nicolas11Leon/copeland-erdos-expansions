@@ -1,7 +1,8 @@
 """Expansions of the Copeland-Erdos constant and the block-wise series variants."""
 import unittest
 
-from ceexp import blockwise_series, blocks, certified, copeland_erdos_digits, engel, first_primes, greedy_egyptian, pierce
+from ceexp import (blockwise_series, blocks, certified, certified_interval, copeland_erdos_digits, engel,
+                   first_primes, greedy_egyptian, pierce)
 from ceexp.verify import engel_decimal, matching_digits, pierce_decimal, reconstruct
 
 DIGITS = copeland_erdos_digits(6000)
@@ -21,6 +22,19 @@ class TestExpansions(unittest.TestCase):
         self.assertEqual(terms[:6], [4, 17, 35, 133, 611, 725])
         self.assertEqual(pierce_decimal(DIGITS, len(terms)), terms)
         self.assertGreater(matching_digits(reconstruct(terms, True, 6000), DIGITS), 2900)
+
+    def test_interval_certificate_agrees_with_precision_doubling(self):
+        for f in (engel, pierce, greedy_egyptian):
+            a, b = certified_interval(f, DIGITS), certified(f, DIGITS)
+            k = min(len(a), len(b))
+            self.assertGreater(k, 10)
+            self.assertEqual(a[:k], b[:k], f.__name__)
+
+    def test_interval_certificate_contains_the_true_value(self):
+        # terms certified from 3000 digits must be a prefix of those certified from 6000 digits
+        for f in (engel, pierce, greedy_egyptian):
+            short, long = certified_interval(f, DIGITS[:3000]), certified_interval(f, DIGITS)
+            self.assertEqual(long[: len(short)], short, f.__name__)
 
     def test_greedy_first_terms(self):
         terms = certified(greedy_egyptian, DIGITS)
