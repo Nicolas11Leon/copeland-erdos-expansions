@@ -2,7 +2,9 @@
  "digits_used": 1000000,
  "engel": {
   "terms": 2136,
-  "decimal_check_terms": 951,
+  "extends_with_2N": true,
+  "terms_2N": 3028,
+  "decimal_check_terms": 1348,
   "decimal_agrees": true,
   "reconstruction_digits": 999803,
   "ln_ak_over_k": {
@@ -14,7 +16,9 @@
  },
  "pierce": {
   "terms": 2155,
-  "decimal_check_terms": 961,
+  "extends_with_2N": true,
+  "terms_2N": 3040,
+  "decimal_check_terms": 1366,
   "decimal_agrees": true,
   "reconstruction_digits": 999194,
   "ln_ak_over_k": {
@@ -25,7 +29,8 @@
   }
  },
  "greedy": {
-  "terms": 20
+  "terms": 20,
+  "extends_with_2N": true
  },
  "control_engel": {
   "terms": 2122,

@@ -6,7 +6,7 @@ Every number reported in the paper comes from a script in this folder; the raw o
 
 | Script | Paper section | Output |
 | :--- | :--- | :--- |
-| `certify_expansions.py 1000000 200000` | Expansions of `C` | `certify.log`, `results/certify_expansions.json`, `../data/b_*.txt` |
+| `certify_expansions.py 1000000 200000` | Expansions of `C`: interval certificate plus three independent checks | `certify.log`, `results/certify_expansions.json`, `../data/b_*.txt` |
 | `theory_check.py` | Residue: Propositions 3–5, order model | `results/residue/theory_check_1e6.txt` |
 | `family.py struct` / `family.py batt <bases>` | Residue in bases 2–16 | `results/residue/family_battery_bases_2_16.txt` |
 | `rigor.py controls` / `rigor.py residue LO HI` | Controlled battery | `results/randomness/rig_*.txt` |

@@ -1,13 +1,15 @@
-[      2s] digits ready
-[    143s] engel: 2136 terms certified at N vs 2N
-[    395s] engel: decimal engine agrees on 951 terms: True
-[    438s] engel: reconstruction matches 999803 leading digits of the constant
-[    438s] engel: ln(a_k)/k = {100: 0.8395834801103829, 500: 1.0077255748235001, 1000: 1.016319396133668, 2000: 1.0104086587101242}
-[    579s] pierce: 2155 terms certified at N vs 2N
-[    836s] pierce: decimal engine agrees on 961 terms: True
-[    879s] pierce: reconstruction matches 999194 leading digits of the constant
-[    879s] pierce: ln(a_k)/k = {100: 0.9200928862970345, 500: 0.9916841671956067, 1000: 0.9861153647615098, 2000: 0.9997616059149866}
-[    903s] greedy: 20 terms certified; digits per term [1, 2, 3, 6, 12, 25, 50, 100, 200, 402, 804, 1607, 3213, 6426, 12852, 25704, 51407, 102814, 205628, 411255]
-[   1054s] CONTROL random real, engel: 2122 terms, ln(a_k)/k = {100: 1.0781820544395666, 500: 0.993979404030333, 1000: 1.0062270131401638, 2000: 1.0323990879674558}
-[   1209s] CONTROL random real, pierce: 2163 terms, ln(a_k)/k = {100: 0.8080043712186348, 500: 0.982803718228111, 1000: 0.9811481327458684, 2000: 0.9924493354902034}
-[   1209s] done
+[      1s] digits ready
+[     60s] engel: 2136 terms certified by the interval [L, U] at N = 1000000
+[    308s] engel: certificate from 2N digits gives 3028 terms and extends the N-digit one: True
+[    822s] engel: decimal engine reproduces the 1348 terms certifiable from 400000 digits: True
+[    849s] engel: reconstruction from the 2136 terms matches 999803 of 1000000 digits
+[    849s] engel: ln(a_k)/k = {100: 0.8395834801103829, 500: 1.0077255748235001, 1000: 1.016319396133668, 2000: 1.0104086587101242}
+[    936s] pierce: 2155 terms certified by the interval [L, U] at N = 1000000
+[   1212s] pierce: certificate from 2N digits gives 3040 terms and extends the N-digit one: True
+[   1587s] pierce: decimal engine reproduces the 1366 terms certifiable from 400000 digits: True
+[   1608s] pierce: reconstruction from the 2155 terms matches 999194 of 1000000 digits
+[   1608s] pierce: ln(a_k)/k = {100: 0.9200928862970345, 500: 0.9916841671956067, 1000: 0.9861153647615098, 2000: 0.9997616059149866}
+[   1653s] greedy: 20 terms certified; 2N certificate extends it: True; digits per term [1, 2, 3, 6, 12, 25, 50, 100, 200, 402, 804, 1607, 3213, 6426, 12852, 25704, 51407, 102814, 205628, 411255]
+[   1712s] CONTROL random real, engel: 2122 terms, ln(a_k)/k = {100: 1.0781820544395666, 500: 0.993979404030333, 1000: 1.0062270131401638, 2000: 1.0323990879674558}
+[   1769s] CONTROL random real, pierce: 2163 terms, ln(a_k)/k = {100: 0.8080043712186348, 500: 0.982803718228111, 1000: 0.9811481327458684, 2000: 0.9924493354902034}
+[   1769s] done
