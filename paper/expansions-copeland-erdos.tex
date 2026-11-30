@@ -1,0 +1,437 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\input{numbers.tex}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}[proposition]{Corollary}
+\newtheorem{lemma}[proposition]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{heuristic}{Heuristic}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\C}{\mathcal{C}}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\leg}[2]{\left(\frac{#1}{#2}\right)}
+
+\title{Expansions and residues of the Copeland--Erd\H{o}s constant}
+\author{Nicol\'as Le\'on Parra}
+\email{leonparranicolas@gmail.com}
+\date{\today}
+
+\begin{document}
+
+\begin{abstract}
+We study integer sequences attached to the Copeland--Erd\H{o}s constant
+$\C = 0.2357111317\ldots$, the number obtained by concatenating the primes in base~10.
+First, we compute its Engel, Pierce and greedy Egyptian-fraction expansions, which are not
+catalogued in the OEIS, and certify every published term by three independent checks; the same
+code reproduces the corresponding OEIS entries for $\pi$, $\sqrt2$ and Catalan's constant.
+Second, we study a family of block-wise unit-fraction expansions of $\C$ with one unit fraction
+per block of digits, and prove the bounds that govern their convergence. Third, we study the
+residue $r(n) = 10^{d(n)} \bmod p_n$, where $d(n)$ is the number of digits of the first $n$
+primes, and prove that it is exactly the rounding error of the block-wise expansion without
+carry, that its quadratic character equals $(10/p_n)^{d(n)}$, and that it equals~$1$ precisely
+when the period of $1/p_n$ divides $d(n)$. These facts explain quantitatively the proportion of
+quadratic residues and the excess of small values observed in $10^6$ terms. Finally we show that
+the residue, and a variant whose values are all quadratic residues, pass TestU01 SmallCrush,
+PractRand and the NIST STS suite, which makes the family a useful negative control with
+provable structure for randomness testing.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+The Copeland--Erd\H{o}s constant
+\[
+  \C = 0.23571113171923293137414347\ldots
+\]
+is formed by writing the primes one after another after the decimal point. Copeland and
+Erd\H{o}s proved that it is normal in base~10~\cite{CE46}. Its decimal digits and its continued
+fraction are catalogued in the OEIS as A033308 and A030168~\cite{OEIS}. Other classical
+expansions of well-known constants are catalogued as well, for example the Engel expansions of
+$\pi$ and $\sqrt 2$ (A006784, A028254), the Pierce expansion of $\sqrt2-1$ (A006275) and the
+greedy Egyptian-fraction expansion of Catalan's constant (A118323); to our knowledge the
+corresponding expansions of $\C$ have not been recorded.
+
+\subsection*{Contributions}
+\begin{enumerate}
+  \item Certified Engel, Pierce and greedy Egyptian-fraction expansions of $\C$
+    (Section~\ref{sec:classical}), with \EngelTerms{} and \PierceTerms{} Engel and Pierce terms obtained
+    from $10^6$ digits.
+  \item A family of block-wise unit-fraction expansions of $\C$, with proven error bounds and a
+    precision law (Section~\ref{sec:blockwise}).
+  \item The residue $r(n) = 10^{d(n)} \bmod p_n$ and six propositions on its structure,
+    including its identification with the rounding error of the block-wise expansion
+    (Section~\ref{sec:residue}).
+  \item Experiments with the standard randomness test suites, including positive and negative
+    controls, and the observation that a stream with complete algebraic structure passes them
+    (Section~\ref{sec:randomness}).
+\end{enumerate}
+In the author's working notes the block-wise expansion is called the \emph{Nico Le\'on series} and
+the residue the \emph{Nicolian residue}; this paper uses descriptive names. All code, data and logs
+are available in the accompanying repository (Section~\ref{sec:data}).
+
+\section{Notation}
+
+Let $p_n$ be the $n$-th prime and $L_n = \lfloor \log_{10} p_n \rfloor + 1$ its number of decimal
+digits. Put
+\[
+  d(n) = L_1 + \cdots + L_n \qquad (\text{OEIS A068670}),
+\]
+the position of the last digit of $p_n$ in $\C$. For a prime $p \nmid 10$, $\ord_p(10)$ is the
+multiplicative order of 10 modulo $p$, i.e.\ the length of the period of the decimal expansion of
+$1/p$ (A002371), and $\leg{a}{p}$ is the Legendre symbol.
+
+\section{Classical expansions of \texorpdfstring{$\C$}{C}}\label{sec:classical}
+
+For $x \in (0,1)$, the \emph{Engel}, \emph{Pierce} and \emph{greedy Egyptian-fraction} expansions
+are produced by the maps
+\begin{align*}
+  a_k &= \lceil 1/x_k \rceil, & x_{k+1} &= a_k x_k - 1, &
+  x &= \frac1{a_1} + \frac1{a_1a_2} + \frac1{a_1a_2a_3} + \cdots,\\
+  b_k &= \lfloor 1/x_k \rfloor, & x_{k+1} &= 1 - b_k x_k, &
+  x &= \frac1{b_1} - \frac1{b_1b_2} + \frac1{b_1b_2b_3} - \cdots,\\
+  g_k &= \lceil 1/x_k \rceil, & x_{k+1} &= x_k - 1/g_k, &
+  x &= \frac1{g_1} + \frac1{g_2} + \frac1{g_3} + \cdots,
+\end{align*}
+with $x_1 = x$.
+
+\subsection{Certification}
+We know $\C$ only through finitely many digits. If $x$ is replaced by its truncation $\tilde x$
+with $0 \le x - \tilde x < 10^{-N}$, the Engel and Pierce maps multiply the error by $a_k$ (resp.\
+$b_k$) at each step, and the greedy map by roughly $g_k^2$. A term is therefore reliable only
+while the accumulated factor stays far below $10^{N}$. Our implementation stops when
+$\sum_j \log_{10} a_j$ (resp.\ $2\log_{10} g_k$) comes within $40$ digits of $N$, and in addition
+every published term passes three independent checks:
+\begin{enumerate}
+  \item agreement of the integer implementation at $N = 10^6$ and $2N$ digits;
+  \item agreement with an implementation in a different arithmetic engine (Python
+    \texttt{decimal}) on the prefix certifiable with $4\cdot 10^5$ digits;
+  \item exact reconstruction: evaluating the expansion by Horner's rule with the certified terms
+    recovers the leading digits of $\C$.
+\end{enumerate}
+The same implementation reproduces seven OEIS entries term by term (Table~\ref{tab:validation}).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+OEIS & Sequence & Terms compared \\ \midrule
+A006784 & Engel expansion of $\pi$ & 32 \\
+A028254 & Engel expansion of $\sqrt2$ & 31 \\
+A006275 & Pierce expansion of $\sqrt2-1$ & 10 \\
+A118323 & greedy Egyptian fractions of Catalan's constant & 8 \\
+A030168 & continued fraction of $\C$ & 93 \\
+A033308 & decimal digits of $\C$ & 101 \\
+A068670 & $d(n)$ & 62 \\ \bottomrule
+\end{tabular}
+\caption{Validation of the implementation against accepted OEIS entries.}
+\label{tab:validation}
+\end{table}
+
+\subsection{Results}
+Table~\ref{tab:expansions} summarises the certified expansions.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Expansion & First terms & Certified & \texttt{decimal} check & Digits reconstructed \\ \midrule
+Engel  & $5, 6, 15, 15, 20, 360, 644, \ldots$ & \EngelTerms & \EngelDecTerms{} terms & \EngelRec \\
+Pierce & $4, 17, 35, 133, 611, 725, \ldots$ & \PierceTerms & \PierceDecTerms{} terms & \PierceRec \\
+Greedy & $5, 29, 815, 725041, \ldots$ & \GreedyTerms & --- & --- \\ \bottomrule
+\end{tabular}
+\caption{Certified expansions of $\C$ from $10^6$ digits (log: \texttt{experiments/certify.log}).}
+\label{tab:expansions}
+\end{table}
+
+The greedy denominators roughly square at each step (their number of digits approximately doubles:
+$1, 2, 3, 6, 12, 25, 50, 100, 200, 402, \ldots$), so $10^6$ digits certify only \GreedyTerms{} of them.
+
+For Lebesgue-almost every $x$ the Engel denominators satisfy $a_k^{1/k} \to e$~\cite{ERS58}, i.e.\
+$\ln(a_k)/k \to 1$. Table~\ref{tab:growth} compares $\C$ with a real number whose $2\cdot10^6$ digits
+were drawn uniformly at random.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$\ln(a_k)/k$ at $k=$ & 100 & 500 & 1000 & 2000 \\ \midrule
+Engel, $\C$ & \EngelLnA & \EngelLnB & \EngelLnC & \EngelLnD \\
+Engel, random real & \CtrlEngelLnA & \CtrlEngelLnB & \CtrlEngelLnC & \CtrlEngelLnD \\
+Pierce, $\C$ & \PierceLnA & \PierceLnB & \PierceLnC & \PierceLnD \\
+Pierce, random real & \CtrlPierceLnA & \CtrlPierceLnB & \CtrlPierceLnC & \CtrlPierceLnD \\ \bottomrule
+\end{tabular}
+\caption{Growth of the denominators.}
+\label{tab:growth}
+\end{table}
+
+The data are consistent with typical behaviour. Normality in base 10 is not known to us to imply
+typical behaviour of these expansions; see Section~\ref{sec:open}.
+
+\section{Block-wise unit-fraction expansions}\label{sec:blockwise}
+
+\begin{definition}
+Fix a base $b \ge 2$ and a sequence of nonnegative blocks $B_1, B_2, \ldots$ written with
+$\ell_1, \ell_2, \ldots$ digits in base $b$. Let $D_k = \ell_1 + \cdots + \ell_k$ and
+$T_k = \sum_{j \le k} B_j\, b^{-D_j}$. The block-wise expansion with \emph{debt carry} is
+\[
+  S_0 = 0, \qquad a_k = \Bigl\lceil \frac{1}{T_k - S_{k-1}} \Bigr\rceil, \qquad
+  S_k = S_{k-1} + \frac1{a_k}, \qquad E_k = T_k - S_k,
+\]
+where steps with $B_k = 0$ are skipped. The \emph{signed} variant uses the nearest integer to
+$1/|T_k - S_{k-1}|$ and the sign of $T_k - S_{k-1}$; the variant \emph{without carry} takes
+$a_k = \operatorname{round}(b^{D_k}/B_k)$ independently for each block.
+\end{definition}
+
+For $\C$ the canonical choice is $b = 10$ and $B_k = p_k$, giving the denominators
+$5, 34, 179, 1426, 87867, 7691935, \ldots$. The author's variants replace the whole prime by its
+digits, one step per digit; by its last digit $p_k \bmod 10$; or by its digital root
+$1 + (p_k - 1) \bmod 9$.
+
+\begin{proposition}\label{prop:bounds}
+With debt carry, $T_k - S_{k-1} > 0$ for every $k$, and
+\[
+  0 \le E_k < \frac{1}{a_k(a_k-1)} \quad (a_k \ge 2), \qquad
+  0 \le u_k := a_k^2 E_k < \frac{a_k}{a_k - 1}.
+\]
+\end{proposition}
+
+\begin{proof}
+Put $x_k = T_k - S_{k-1}$. If $x_k > 0$ then $a_k = \lceil 1/x_k \rceil$ satisfies
+$1/a_k \le x_k < 1/(a_k - 1)$, hence $E_k = x_k - 1/a_k \in [0, 1/(a_k(a_k-1)))$. Then
+$x_{k+1} = E_k + B_{k+1} b^{-D_{k+1}} > 0$ whenever $B_{k+1} > 0$, and the claim follows by induction
+from $x_1 = B_1 b^{-D_1} > 0$.
+\end{proof}
+
+\begin{corollary}[precision law]\label{cor:precision}
+$-\log_b E_k = 2\log_b a_k - \log_b u_k$ exactly. If moreover $E_{k-1}$ is negligible against
+$B_k b^{-D_k}$, which holds for all large $k$ by Proposition~\ref{prop:bounds}, then
+$\log_b a_k = D_k - \log_b B_k + o(1)$ and the number of correct base-$b$ digits is
+$2D_k - 2\log_b B_k - \log_b u_k + o(1)$.
+\end{corollary}
+
+Measured over 38 combinations (bases $2,3,5,10,16$; four block rules; debt or signed carry; 800
+primes each), the precision per accumulated digit lies between $1.997$ and $2.004$, except for two
+degenerate base-2 rules whose denominators are powers of~2. This quadratic behaviour is the
+generic behaviour of greedy unit-fraction expansions; it is not specific to primes.
+
+\subsection{The rounding factor}
+For the canonical expansion with \SeriesK{} terms, $u_k$ ($k \ge 100$) has mean \SeriesMean{}
+(Kolmogorov--Smirnov $p = \SeriesKS$); with 1{,}500 terms the mean was $0.5226$, so the early excess
+fades. Controls with random blocks of the same lengths, random integers coprime to 10 and the same
+primes shuffled within each length give means between $0.498$ and $0.504$. Among the 68 uniformity
+tests on the 34 non-degenerate variants, five $p$-values fall below $0.05$ (minimum $0.007$), which
+is consistent with chance at the Bonferroni level $0.00074$.
+
+\subsection{Rational approximation}
+Let $Q_k$ be the denominator of $S_k$. The exponent $\log(1/E_k)/\log Q_k$ equals $0.935$, $0.466$,
+$0.224$, $0.119$ and $0.056$ for $k = 5, 10, 20, 40, 80$: because the denominators multiply, the
+partial sums approximate $\C$ worse than truncated decimals (exponent~1) and much worse than
+continued-fraction convergents (exponent at least~2). The value of the expansion lies in its
+explicit, certified one-sided bounds $S_k \le T_k$, not in approximation quality.
+
+\section{The prime-concatenation residue}\label{sec:residue}
+
+\begin{definition}
+$r(n) = 10^{d(n)} \bmod p_n$, with $0 \le r(n) < p_n$. Equivalently, $r(n)/p_n$ is the fractional
+part of $10^{d(n)}/p_n$. For a base $b \ge 2$, $r_b(n) = b^{d_b(n)} \bmod p_n$, where $d_b(n)$ counts
+base-$b$ digits.
+\end{definition}
+
+The first values are $0, 1, 0, 4, 1, 9, 2, 7, 12, 16, 8, 26, \ldots$
+
+\begin{proposition}\label{prop:zero}
+$r(n) = 0$ if and only if $p_n \in \{2, 5\}$.
+\end{proposition}
+\begin{proof}
+If $p \nmid 10$, then $10$ is a unit modulo $p$ and so is every power of it. If $p \in \{2,5\}$, then
+$10 \equiv 0 \pmod p$ and $d(n) \ge 1$.
+\end{proof}
+
+\begin{proposition}\label{prop:subgroup}
+For $p_n \notin \{2,5\}$, $r(n)$ lies in the cyclic subgroup $\langle 10\rangle$ of
+$(\mathbb Z/p_n\mathbb Z)^\times$, which has order $\ord_{p_n}(10)$. In particular
+$r(n)^{\ord_{p_n}(10)} \equiv 1 \pmod{p_n}$.
+\end{proposition}
+\begin{proof}
+$r(n) \equiv 10^{d(n)}$.
+\end{proof}
+
+\begin{proposition}\label{prop:character}
+For $p = p_n \notin \{2, 5\}$,
+\[
+  \leg{r(n)}{p} = \leg{10}{p}^{d(n)}, \qquad
+  \leg{10}{p} = 1 \iff p \equiv \pm1, \pm3, \pm9, \pm13 \pmod{40}.
+\]
+\end{proposition}
+\begin{proof}
+The Legendre symbol is completely multiplicative, so $\leg{10^{d}}{p} = \leg{10}{p}^{d}$. Next
+$\leg{10}{p} = \leg{2}{p}\leg{5}{p}$. By the second supplementary law, $\leg{2}{p} = 1$ iff
+$p \equiv \pm1 \pmod 8$, and by quadratic reciprocity $\leg{5}{p} = \leg{p}{5} = 1$ iff
+$p \equiv \pm1 \pmod 5$. The product equals $1$ when both factors are $1$, i.e.\
+$p \equiv 1, 9, 31, 39 \pmod{40}$, or both are $-1$, i.e.\ $p \equiv 3, 13, 27, 37 \pmod{40}$.
+\end{proof}
+
+\begin{corollary}\label{cor:square}
+If $b$ is a perfect square, every $r_b(n)$ with $p_n \nmid 2b$ is a quadratic residue modulo $p_n$.
+\end{corollary}
+
+\begin{proposition}\label{prop:parity}
+$d(n) \equiv \#\{k \le n : L_k \text{ odd}\} \pmod 2$. In particular the parity of $d(n)$ is
+constant on each block of primes with a fixed even number of digits.
+\end{proposition}
+\begin{proof}
+$d(n) = \sum_{k \le n} L_k$ and $L_k \equiv 1 \pmod 2$ exactly when $L_k$ is odd. Inside a block of
+fixed length $L$, each step adds $L$.
+\end{proof}
+
+For $n \le 10^6$ the parity of $d(n)$ is even on the 2- and 6-digit blocks and odd on the 4- and
+8-digit blocks; for instance the number of primes with an odd number of digits below $10^3$ is
+$4 + 143 = 147$.
+
+\begin{heuristic}\label{heur:qr}
+If $\leg{10}{p_n}$ behaves as an unbiased sign independent of the parity of $d(n)$, the proportion
+of $n \le N$ for which $r(n)$ is a quadratic residue is $\tfrac12 + \tfrac12 f_{\mathrm{even}}(N)$,
+where $f_{\mathrm{even}}(N)$ is the proportion of even $d(n)$.
+\end{heuristic}
+
+For $N = 10^6$, $f_{\mathrm{even}} = 0.3662$ predicts $0.6831$; the observed proportion is $0.6833$.
+Because the most recent block dominates and block sizes grow by a factor of about~9, the proportion
+oscillates with $N$ and has no limit.
+
+\begin{proposition}\label{prop:one}
+$r(n) = 10^j$ if and only if $d(n) \equiv j \pmod{\ord_{p_n}(10)}$; in particular $r(n) = 1$ if and
+only if $\ord_{p_n}(10) \mid d(n)$.
+\end{proposition}
+
+\begin{heuristic}\label{heur:order}
+If $d(n)$ is equidistributed modulo $\ord_{p_n}(10)$, then
+$\#\{n \le N : r(n) = 1\} \approx \sum_{n \le N} 1/\ord_{p_n}(10)$.
+\end{heuristic}
+
+\begin{remark}
+Artin's conjecture, proved by Hooley under the generalized Riemann hypothesis~\cite{Hooley}, predicts
+that $10$ is a primitive root, i.e.\ $\ord_p(10) = p - 1$, for a positive proportion of primes.
+Those primes contribute about $1/p$ to the sum in Heuristic~\ref{heur:order}; the excess over the
+naive model comes from primes with short periods.
+\end{remark}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lrl@{}}
+\toprule
+$N = 10^6$ & count & \\ \midrule
+naive uniform model $\sum 1/p_n$ & 2.37 & \\
+order model $\sum 1/\ord_{p_n}(10)$ & 12.80 & \\
+observed $r(n) = 1$ & 17 & Poisson $P(X \ge 17) = 0.15$ \\
+observed $r(n) = 10$ & 22 & $P(X \ge 22) = 0.012$ \\
+observed $r(n) = 100$ & 10 & $P(X \ge 10) = 0.82$ \\ \bottomrule
+\end{tabular}
+\caption{Small values of $r(n)$.}
+\label{tab:order}
+\end{table}
+
+The first indices with $r(n) = 1$, as $(n, p_n, \ord_{p_n}(10))$, are $(2,3,1)$, $(5,11,2)$,
+$(24,89,44)$, $(58,271,5)$, $(233,1471,735)$ and $(598,4391,2195)$.
+
+\begin{proposition}[the residue is the rounding error]\label{prop:rounding}
+Let $a = \operatorname{round}(10^{d(n)}/p_n)$, the denominator of the block-wise expansion without
+carry for the block $p_n$. Then
+\[
+  10^{d(n)} - a\,p_n = \begin{cases} r(n) & \text{if } 2r(n) < p_n,\\ r(n) - p_n & \text{otherwise.}\end{cases}
+\]
+\end{proposition}
+\begin{proof}
+Write $10^{d(n)} = q p_n + r(n)$ with $q = \lfloor 10^{d(n)}/p_n \rfloor$. The nearest integer to
+$10^{d(n)}/p_n = q + r(n)/p_n$ is $q$ if $r(n)/p_n < 1/2$ and $q + 1$ otherwise; the case
+$r(n)/p_n = 1/2$ cannot occur for odd $p_n$, and $r(n) = 0$ for $p_n = 2$.
+\end{proof}
+
+\noindent Proposition~\ref{prop:rounding} is the link between the two families of this paper: the
+residue measures how far each prime block is from being the reciprocal of an integer.
+
+\section{Randomness experiments}\label{sec:randomness}
+
+Streams use the 16 most significant bits of $r(n)/p_n$. Acceptance criteria and controls were fixed
+before the residue was tested: Mersenne Twister and PCG64 must pass; a Weyl sequence, the low bits of
+a linear congruential generator and PCG64 with an injected per-bit bias must fail.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}p{4.2cm}p{4.8cm}p{4.6cm}@{}}
+\toprule
+Suite & Residue, base 10 & Controls \\ \midrule
+Own battery (8 tests, 160 sequences of $10^5$ bits, two disjoint ranges of $n$)
+  & 0 failures in both ranges & MT, PCG64: 0; Weyl, LCG: 8 of 8; bias $0.002$: 3 \\
+PractRand 0.94, up to $2^{28}$ bytes & no anomalies (one ``unusual'' result, $p \approx 4\cdot10^{-3}$, among $\approx 3400$) & PCG64: none at $2^{28}$; Weyl: fails at $2^{26}$ \\
+TestU01 SmallCrush ($\approx 907$ MB) & all tests passed & PCG64: all passed \\
+NIST STS 2.1.2 (15 tests, $100\times10^6$ bits) & 2 of 188 marginal results (95/100); \textbf{0 of 188} on a disjoint range & PCG64: 0 of 188 \\ \bottomrule
+\end{tabular}
+\caption{Randomness suites (logs in \texttt{experiments/results/randomness}).}
+\label{tab:random}
+\end{table}
+
+By Corollary~\ref{cor:square}, every value of the base-9 residue is a quadratic residue; Euler's
+criterion separates it from random data with $z \approx 367$ at $n = 10^6$, given $p_n$. Yet the
+base-9 stream also passes the NIST suite (0 of 188) and the own battery. Black-box suites do not see
+this kind of structure; the family is therefore a convenient negative control, with a proof of
+non-randomness, for validating test suites.
+
+Not performed: Crush and BigCrush (they need hundreds of gigabytes of input), PractRand beyond
+$2^{28}$ bytes (the tool crashed in our build), and any cryptographic analysis, which
+Proposition~\ref{prop:character} makes moot. As a generator the residue produces about $3.1$ million
+values per second in C, roughly 280 times slower than xoshiro256**, and each value carries only
+$\log_2 p_n$ bits.
+
+\section{Applications and limitations}
+The certified expansions serve as test vectors for arbitrary-precision arithmetic; the residue
+family serves as a negative control for randomness testing and as a seedless reproducible
+sequence for non-adversarial uses; all objects provide teaching material linking Egyptian
+fractions, Engel and Pierce expansions, periods of $1/p$ and quadratic reciprocity. The residue is
+not a general-purpose or cryptographic generator, and the block-wise expansion is not a good rational
+approximation of~$\C$. A discussion with these limits is in \texttt{docs/applications.md}.
+
+\section{Open questions}\label{sec:open}
+\begin{enumerate}
+  \item Does the normality of $\C$ in base 10 imply, or fail to imply, $a_k^{1/k} \to e$ for its
+    Engel expansion, or the analogous statement for its Pierce expansion?
+  \item Is $d(n)$ equidistributed modulo $\ord_{p_n}(10)$ in the sense required by
+    Heuristic~\ref{heur:order}, and what is the asymptotic order of $\sum_{n\le N} 1/\ord_{p_n}(10)$?
+  \item Is the rounding factor $u_k$ of the block-wise expansion asymptotically uniform on $[0,1)$?
+\end{enumerate}
+
+\section{Data and code availability}\label{sec:data}
+Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions} (code under MIT; text
+and data under CC BY 4.0). It contains the package \texttt{ceexp}, unit tests that reproduce
+Table~\ref{tab:validation}, b-files for every certified sequence, every script and raw log behind
+the tables, versions and checksums of the external test suites, and the source of this paper.
+
+\begin{thebibliography}{9}
+\bibitem{CE46} A.~H. Copeland and P.~Erd\H{o}s, \emph{Note on normal numbers}, Bull. Amer. Math.
+  Soc. \textbf{52} (1946), 857--860.
+\bibitem{ERS58} P.~Erd\H{o}s, A.~R\'enyi and P.~Sz\"usz, \emph{On Engel's and Sylvester's series},
+  Ann. Univ. Sci. Budapest. E\"otv\"os Sect. Math. \textbf{1} (1958), 7--32.
+\bibitem{Hooley} C.~Hooley, \emph{On Artin's conjecture}, J. Reine Angew. Math. \textbf{225} (1967),
+  209--220.
+\bibitem{TestU01} P.~L'Ecuyer and R.~Simard, \emph{TestU01: A C library for empirical testing of
+  random number generators}, ACM Trans. Math. Software \textbf{33} (2007), Art.~22.
+\bibitem{NIST} A.~Rukhin et al., \emph{A statistical test suite for random and pseudorandom number
+  generators for cryptographic applications}, NIST Special Publication 800-22 Rev.~1a, 2010.
+\bibitem{PractRand} C.~Doty-Humphrey, \emph{PractRand}, version 0.94, software,
+  \url{https://pracrand.sourceforge.net}.
+\bibitem{OEIS} OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences},
+  \url{https://oeis.org}.
+\end{thebibliography}
+
+\end{document}
