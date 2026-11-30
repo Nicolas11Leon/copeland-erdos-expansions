@@ -2,7 +2,8 @@
 from .constant import (concatenation_digits, copeland_erdos_digits, cumulative_digit_counts,
                        digits_in_base, first_primes, int_from_digits, primes_up_to,
                        unlimited_int_digits)
-from .expansions import certified, certified_interval, engel, greedy_egyptian, pierce
+from .expansions import (certified, certified_interval, continued_fraction, engel,
+                         greedy_egyptian, luroth, pierce)
 from .residue import (legendre, multiplicative_order, residues, rounding_identity_holds,
                       ten_is_square_mod)
 from .series import BLOCK_RULES, CARRY_MODES, blocks, blockwise_series, nico_leon_series
