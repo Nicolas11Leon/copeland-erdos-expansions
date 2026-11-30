@@ -9,6 +9,14 @@ authors:
 version: "0.2.0"
 date-released: "2026-11-30"
 license: MIT
+doi: "10.5281/zenodo.24693622"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24693622"
+    description: "Concept DOI (all versions)"
+  - type: doi
+    value: "10.5281/zenodo.24693623"
+    description: "Version 0.2.0"
 repository-code: "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
 keywords:
   - Copeland-Erdős constant

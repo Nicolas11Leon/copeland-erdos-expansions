@@ -1,5 +1,7 @@
 # Expansions and residues of the Copeland–Erdős constant
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+
 Certified computations, proofs and reproducible experiments on integer sequences derived from the
 **Copeland–Erdős constant** `C = 0.235711131719232931374143…`, the number obtained by writing the
 primes one after another in base 10 (OEIS [A033308](https://oeis.org/A033308)).
@@ -73,7 +75,8 @@ docs/             taxonomy of variants, applications, submission plan and drafts
 
 ## How to cite
 
-See [`CITATION.cff`](CITATION.cff). A DOI will be added after the first archived release.
+Archived on Zenodo: [doi:10.5281/zenodo.24693622](https://doi.org/10.5281/zenodo.24693622) (all versions; v0.2.0 is doi:10.5281/zenodo.24693623).
+See [`CITATION.cff`](CITATION.cff) for the citation metadata.
 
 ## Resumen en español
 

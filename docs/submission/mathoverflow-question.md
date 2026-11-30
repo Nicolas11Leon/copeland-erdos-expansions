@@ -19,7 +19,7 @@ $2\cdot10^6$ random digits gives $1.078,\ 0.994,\ 1.006,\ 1.032$.
    base? Does normality in base 10 imply, or fail to imply, $a_k^{1/k} \to e$?
 2. Is there an explicit normal number whose Engel expansion is known to be atypical?
 
-Data and code: ⟨DOI⟩.
+Data and code: https://doi.org/10.5281/zenodo.24693622.
 
 *(Before posting: check the almost-everywhere statement and its attribution in the literature, and do
 not post if the answer turns out to be standard.)*

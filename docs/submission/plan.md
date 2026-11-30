@@ -5,7 +5,7 @@ Each stage has an entry condition (gate). A stage starts only when its gate is m
 | Stage | Action | Gate to start | Who | Expected duration |
 | :--- | :--- | :--- | :--- | :--- |
 | 0 | Internal review: tests pass, every number in the paper matches a log in `experiments/results/`, PDF builds, author reads and approves the text | — | author | 1–3 days |
-| 1 | Make the repository public; create GitHub release `v0.1.0`; archive it on Zenodo to obtain a DOI | stage 0 approved | author (Zenodo account) | 1 day |
+| 1 | Make the repository public; create GitHub release; archive it on Zenodo to obtain a DOI — **done 2026-11-30: v0.2.0, doi:10.5281/zenodo.24693622** | stage 0 approved | author (Zenodo account) | 1 day |
 | 2 | Post `seqfan-message.md` to the SeqFan mailing list and wait for replies | DOI available | author | 1–2 weeks |
 | 3 | OEIS: submit **only** the Engel expansion of `C` (`oeis-drafts.md`, entry 1) with its b-file | positive or neutral SeqFan feedback | author (OEIS account) | until the editors decide |
 | 4 | OEIS: Pierce expansion, then the greedy expansion, one at a time | previous entry approved | author | sequential |

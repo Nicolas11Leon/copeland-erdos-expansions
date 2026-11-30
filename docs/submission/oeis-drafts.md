@@ -28,7 +28,7 @@ The Copeland-Erdős constant is 0.2357111317192329... (A033308), formed by conca
 **LINKS**
 ```
 Nicolás León Parra, Table of n, a(n) for n = 1..1000
-Nicolás León Parra, Expansions and residues of the Copeland-Erdős constant (repository and paper; add the Zenodo DOI)
+Nicolás León Parra, Expansions and residues of the Copeland-Erdős constant, Zenodo (2026), doi:10.5281/zenodo.24693622
 Wikipedia, Engel expansion
 ```
 
