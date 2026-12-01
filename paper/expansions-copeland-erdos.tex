@@ -421,6 +421,66 @@ for all $b \ge 5$, so $x_{b-1} < 1/b$ and $a_{b-1} = \lceil 1/x_{b-1} \rceil \ge
 the constant run at $b$ has exact length $b - 3$.
 \end{proof}
 
+\begin{theorem}[Linear Pierce prefix of $\mathbb{C}_b$ in contrast to $C_b$]\label{thm:pierce-ce}
+For every even base $b = 2m \ge 16$, the Pierce expansion of the base-$b$ Copeland--Erd\H{o}s
+constant $\mathbb{C}_b$ begins with
+\[
+  b_1(\mathbb{C}_b) = \frac{b}{2} - 1, \qquad
+  b_2(\mathbb{C}_b) = 2b - 3, \qquad
+  b_3(\mathbb{C}_b) = 2b + 6,
+\]
+and for $b \in \{8, 10, 12, 14\}$ it still satisfies $b_1(\mathbb{C}_b) = \frac{b}{2} - 1$ and
+$b_2(\mathbb{C}_b) = 2b - 3$ (while $b = 6$ begins $[2, 8, 19]$). For every odd base $b \ge 7$, $b_1(\mathbb{C}_b) = \frac{b - 3}{2}$, and
+for $b \in [7, 101]$ odd (verified by interval certification) $b_2(\mathbb{C}_b) = \lfloor 2b/3 \rfloor - 1$
+(with $b_3(\mathbb{C}_b) = (3b - 1)/2$ when $b \equiv 5 \pmod 6$, $b \ge 11$). In contrast to
+Theorem~\ref{thm:pierce-cb}, $\mathbb{C}_b$ exhibits linear prefix growth and no super-polynomial
+jump at $b_4$.
+\end{theorem}
+
+\begin{proof}
+For $b = 2m \ge 14$, the first five primes $2, 3, 5, 7, 11$ are single base-$b$ digits and $p_6 = 13 < b$,
+so
+\[
+  \mathbb{C}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b,
+  \qquad \frac{11}{b^5} < \theta_b < \frac{12}{b^5}.
+\]
+\begin{enumerate}
+  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathbb{C}_b > \frac{2}{2m} = \frac{1}{m}$, and
+    $\mathbb{C}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$
+    (likewise verified directly for $b = 6, 8, 10, 12$; note $b = 6$ gives $b_2 = 8$). Thus $b_1 = m - 1 = b/2 - 1$ and
+    \[
+      x_2 = 1 - (m-1)\mathbb{C}_b
+          = \frac{2m^2 + m + 5}{8m^3} - \frac{7(m-1)}{16m^4} - (m-1)\theta_b.
+    \]
+  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$ ($b \ge 16$),
+    $(4m - 3)\frac{2m^2 + m + 5}{8m^3} = 1 - \frac{(2m - 15)(m - 1)}{8m^3} < 1$, so $(4m - 3)x_2 < 1$.
+    Meanwhile, $(4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{2m^2 + 18m - 10}{8m^3}$, and the
+    subtracted tail satisfies
+    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3} < \frac{1}{4m} < \frac{2m^2 + 18m - 10}{8m^3}$
+    for all $m \ge 8$. Hence $(4m - 2)x_2 > 1$, giving $b_2 = 4m - 3$ and
+    \[
+      x_3 = 1 - (4m - 3)x_2
+          = \frac{4m^3 - 6m^2 - 19m + 21}{16m^4} + (4m - 3)(m - 1)\theta_b.
+    \]
+  \item \emph{Step 3 ($b_3 = 4m + 6 = 2b + 6$):} Using $\theta_b < \frac{12}{32m^5}$,
+    \[
+      (4m + 6)x_3
+      < 1 - \frac{112m^2 + 30m - 126}{16m^4} + (4m + 6)(4m - 3)(m - 1)\frac{12}{32m^5}
+      < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
+    \]
+    for every $m \ge 8$ (since $16m^2 \cdot \frac{12}{32m^5} = \frac{6}{m^2} = \frac{96m^2}{16m^4}$ and
+    $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$). For the lower bound,
+    \[
+      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4} + (4m + 7)(4m - 3)(m - 1)\frac{11}{32m^5} > 1,
+    \]
+    which holds from the polynomial term alone for all $m \ge 31$ ($b \ge 62$) and with the
+    $11/b^5$ term for $8 \le m \le 30$ ($16 \le b \le 60$, checked by exact rational arithmetic).
+\end{enumerate}
+For odd $b = 2m + 1 \ge 7$, $\mathbb{C}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
+(since $4m^2 + 5m > 4m^2 + 4m + 1$ for $m \ge 2$) and
+$\mathbb{C}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$, giving $b_1 = m - 1 = \frac{b-3}{2}$.
+\end{proof}
+
 \section{Precision-failure benchmark}\label{sec:benchmark}
 
 Because each term of an Engel or Pierce expansion amplifies rounding errors by $a_k$ at every step,
@@ -499,7 +559,12 @@ from $x_1 = B_1 b^{-D_1} > 0$.
 $-\log_b E_k = 2\log_b a_k - \log_b u_k$ exactly. If moreover $E_{k-1}$ is negligible against
 $B_k b^{-D_k}$, which holds for all large $k$ by Proposition~\ref{prop:bounds}, then
 $\log_b a_k = D_k - \log_b B_k + o(1)$ and the number of correct base-$b$ digits is
-$2D_k - 2\log_b B_k - \log_b u_k + o(1)$.
+$2D_k - 2\log_b B_k - \log_b u_k + o(1)$. Moreover, under \emph{signed} carry, $|E_{k-1}| \le \frac{1}{2a_{k-1}^2}$
+remains strictly smaller than $B_k b^{-D_k}$ so all denominators stay positive while $u_k \in [0, \frac{1}{2}]$
+(empirical mean $\approx \frac{1}{4}$, variance $\approx \frac{1}{48}$) and $S_N \to T_\infty$ still holds;
+without carry (\texttt{none}), $u_k = \frac{\min(r_k, B_k - r_k)}{B_k} + O(B_k b^{-D_k})$ where
+$r_k = b^{D_k} \bmod B_k$, and $S_N$ remains permanently offset from $T_\infty$ by the uncompensated
+rounding errors.
 \end{corollary}
 
 Over 38 combinations (bases $2,3,5,10,16$; four block rules; debt or signed carry; 800 primes each) the
