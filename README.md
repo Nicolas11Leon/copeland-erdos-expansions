@@ -1,12 +1,34 @@
-# Expansions and residues of the Copeland–Erdős constant
+# Expansions and residues of the Copeland–Erdős constant (`ceexp`)
 
+[![CI](https://github.com/Nicolas11Leon/copeland-erdos-expansions/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicolas11Leon/copeland-erdos-expansions/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/ceexp.svg)](https://pypi.org/project/ceexp/)
+[![Python](https://img.shields.io/pypi/pyversions/ceexp.svg)](https://pypi.org/project/ceexp/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 
-Certified computations, proofs and reproducible experiments on integer sequences derived from the
-**Copeland–Erdős constant** `C = 0.235711131719232931374143…`, the number obtained by writing the
-primes one after another in base 10 (OEIS [A033308](https://oeis.org/A033308)).
+Certified computations, proofs and reproducible experiments on classical unit-fraction expansions
+(**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**) of the **Copeland–Erdős
+constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)) and
+base-$b$ Champernowne constants.
 
-**Author:** Nicolás León Parra · **Status:** pre-publication (v0.2.0) · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v0.3.4 · **Code:** MIT · **Text and data:** CC BY 4.0
+
+## Quickstart
+
+```bash
+pip install ceexp               # zero required dependencies
+pip install "ceexp[fast]"       # optional gmpy2 acceleration
+pip install "ceexp[benchmark]"  # optional mpmath comparison
+```
+
+```bash
+ceexp certify --expansion engel --digits 10000 --limit 10
+ceexp certify --expansion luroth --digits-file my_constant.txt --digits 5000
+ceexp bench 50000
+ceexp order 10 100000000000031
+```
+
+See [docs/api.md](docs/api.md) for the full Python API reference.
 
 ## What is in this repository
 
