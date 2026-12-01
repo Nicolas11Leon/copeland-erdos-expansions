@@ -98,7 +98,14 @@ docs/             taxonomy of variants, applications, submission plan and drafts
 
 ## How to cite
 
-Archived on Zenodo: [doi:10.5281/zenodo.24693622](https://doi.org/10.5281/zenodo.24693622) (all versions; v0.2.0 is doi:10.5281/zenodo.24693623).
+Every release is archived on Zenodo.
+
+| Use | DOI |
+| :--- | :--- |
+| Cite the project in general (always resolves to the latest version) | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622) |
+| Cite exactly this version, v0.4.3 | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24705826.svg)](https://doi.org/10.5281/zenodo.24705826) |
+
+The DOI of each earlier version is listed on the [Zenodo record](https://doi.org/10.5281/zenodo.24693622).
 See [`CITATION.cff`](CITATION.cff) for the citation metadata.
 
 ## Resumen en español
