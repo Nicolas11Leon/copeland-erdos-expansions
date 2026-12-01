@@ -28,6 +28,7 @@ from .expansions import (
     certified_interval,
     continued_fraction,
     engel,
+    gmpy2 as _gmpy2,
     luroth,
     pierce,
 )
@@ -224,6 +225,7 @@ def run_benchmark(
     constants = build_benchmark_constants(n_digits)
     report: dict[str, object] = {
         "n_digits": n_digits,
+        "backend": "gmpy2" if _gmpy2 is not None else "python-int",
         "mpmath_version": getattr(mpmath, "__version__", None),
         "cases": {},
     }
@@ -300,7 +302,8 @@ def main() -> None:
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     print(
-        f"Precision-failure benchmark (N={n_digits:,} digits, mpmath={report['mpmath_version']})"
+        f"Precision-failure benchmark (N={n_digits:,} digits, "
+        f"backend={report['backend']}, mpmath={report['mpmath_version']})"
     )
     for name, modes in report["cases"].items():
         for mode, data in modes.items():

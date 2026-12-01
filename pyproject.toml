@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ceexp"
-version = "0.3.3"
+version = "0.3.4"
 description = "Interval-certified Engel, Pierce, Luroth, and continued-fraction expansions and precision benchmarks"
 authors = [{ name = "Nicolás León Parra", email = "leonparranicolas@gmail.com" }]
 license = { text = "MIT" }
@@ -25,11 +25,13 @@ Repository = "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
 Issues = "https://github.com/Nicolas11Leon/copeland-erdos-expansions/issues"
 
 [project.scripts]
+ceexp = "ceexp.cli:main"
 ceexp-bench = "ceexp.benchmark:main"
 
 [project.optional-dependencies]
 experiments = ["numpy>=1.26", "scipy>=1.11"]
 benchmark = ["mpmath>=1.2"]
+fast = ["gmpy2>=2.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

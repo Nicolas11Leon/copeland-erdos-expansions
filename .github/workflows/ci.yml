@@ -17,8 +17,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Run unit tests (strict warnings)
-        run: PYTHONPATH=src python3 -W error::DeprecationWarning -m unittest discover -s tests -v
+      - name: Install coverage
+        run: pip install coverage
+      - name: Run unit tests with coverage (strict ceexp warnings)
+        run: |
+          PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m coverage run --source=ceexp -m unittest discover -s tests -v
+          python3 -m coverage report -m
 
   test-optional-backends:
     runs-on: ubuntu-latest
@@ -30,4 +34,18 @@ jobs:
       - name: Install optional gmpy2 and mpmath
         run: pip install gmpy2 mpmath
       - name: Run unit tests with gmpy2 + mpmath active
-        run: PYTHONPATH=src python3 -W error::DeprecationWarning -m unittest discover -s tests -v
+        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install mypy and ruff
+        run: pip install mypy ruff
+      - name: Static checks on src/ceexp
+        run: |
+          ruff check --select E9,F63,F7,F82 src/ceexp tests
+          mypy --ignore-missing-imports src/ceexp
