@@ -13,4 +13,4 @@ from .series import (BLOCK_RULES, CARRY_MODES, blocks, blockwise_series, nico_le
 try:
     __version__ = _pkg_version("ceexp")
 except PackageNotFoundError:  # pragma: no cover - editable / uninstalled checkout
-    __version__ = "0.3.6"
+    __version__ = "0.3.7"

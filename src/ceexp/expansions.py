@@ -127,14 +127,68 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
     return a[:k]
 
 
+def _certified_engel_or_pierce(mode: str, digits: str, max_terms: int = 10**6) -> list[int]:
+    """Single-pass outward-rounded interval certification with adaptive bit-pruning."""
+    n_len = len(digits)
+    if n_len == 0:
+        return []
+    lo_int = int_from_digits(digits)
+    if lo_int <= 0:
+        return []
+    if gmpy2 is not None:
+        lo: int = gmpy2.mpz(lo_int)
+        hi: int = lo + 1
+        d: int = gmpy2.mpz(10) ** n_len
+    else:
+        lo = lo_int
+        hi = lo_int + 1
+        d = 10**n_len
+    if mode == "pierce" and hi >= d:
+        return []
+
+    out: list[int] = []
+    for _ in range(max_terms):
+        if lo <= 0 or hi <= lo:
+            break
+        if mode == "engel":
+            a, lo_next = _ceil_div_rem(d, lo)
+            hi_next = lo_next + a * (hi - lo)
+            if hi_next >= hi:
+                break
+            out.append(int(a))
+            lo, hi = lo_next, hi_next
+        else:
+            b, hi_next = _floor_div_rem(d, lo)
+            lo_next = hi_next - b * (hi - lo)
+            if lo_next < 0:
+                break
+            out.append(int(b))
+            lo, hi = lo_next, hi_next
+        w = (hi - lo).bit_length()
+        d_bits = d.bit_length()
+        if w > 128 and d_bits > 256:
+            s = min(w - 96, d_bits - 128)
+            # Outward rounding preserves exact containment:
+            # ((lo >> s) - 1) / (d >> s) <= lo / d <= hi / d <= ceil(hi / 2^s) / (d >> s).
+            lo = (lo >> s) - 1
+            hi = -(-hi >> s)
+            d >>= s
+    return out
+
+
 def certified_interval(expansion, digits: str, **kw) -> list[int]:
     """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
 
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
     sharing their first k terms is an interval, and each map is continuous and monotone
     on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    ``gmpy2.mpz`` automatically when installed, falling back to Python ``int``.
+    single-pass outward bit-pruning for Engel and Pierce and ``gmpy2.mpz`` automatically
+    when installed.
     """
+    if expansion is engel and "guard" not in kw:
+        return _certified_engel_or_pierce("engel", digits, max_terms=kw.get("max_terms", 10**6))
+    if expansion is pierce and "guard" not in kw:
+        return _certified_engel_or_pierce("pierce", digits, max_terms=kw.get("max_terms", 10**6))
     n_int = int_from_digits(digits)
     if gmpy2 is not None:
         n = gmpy2.mpz(n_int)
