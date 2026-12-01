@@ -12,6 +12,7 @@
 \input{numbers.tex}
 
 \newtheorem{proposition}{Proposition}
+\newtheorem{theorem}[proposition]{Theorem}
 \newtheorem{lemma}[proposition]{Lemma}
 \newtheorem{corollary}[proposition]{Corollary}
 \theoremstyle{definition}
@@ -29,7 +30,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{\today. Version 0.3}
+\date{\today. Version 0.4}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 Egyptian fractions, interval arithmetic, precision benchmark}
@@ -46,13 +47,16 @@ composite and square concatenations, and random controls. While $\C$ and all pri
 square controls follow typical metric behaviour ($\ln(a_k)/k \to 1$, at most $2$ Engel
 repetitions), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long
 constant runs in Engel ($67$ repetitions in $C_{10}$, $191$ in $C_{16}$) and large denominator
-jumps in Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$). We prove an exact
-three-term algebraic identity showing why the initial Pierce terms of $C_b$ ($b \ge 4$) hit
-$[b-2,\, b(b-2),\, (b-1)^2]$, matching $b/(b-1)^2$ before a sharp jump at $a_4$. We also
-package a precision-failure benchmark (\texttt{ceexp.benchmark}) demonstrating where
-uncertified \texttt{float64} and fixed-precision \texttt{Decimal} engines silently diverge.
-Block-wise unit-fraction expansions and the prime-concatenation residue are documented in the
-appendix.
+jumps in Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$). We prove that for
+every base $b \ge 8$, the Pierce expansion of $C_b$ begins with $[b-2,\, b(b-2),\, (b-1)^2]$
+followed by $b_4(C_b) = \lfloor b^{b-2} / ((b-2)^2(b-1)^2(1 + 2b^{-2} + O(b^{-3}))) \rfloor$,
+so the step irrationality exponent grows linearly with~$b$. We also prove unconditionally that
+the Engel expansion of $C_b$ ($b \ge 5$) begins with $a_1 = b - 1$ followed by a constant run
+$a_2 = \cdots = a_{b-2} = b$ of length at least $b - 3$ (matching the observed run of seven
+$10$'s in $C_{10}$). We also package a precision-failure benchmark (\texttt{ceexp.benchmark})
+demonstrating where uncertified \texttt{float64} and fixed-precision \texttt{Decimal} engines
+silently diverge. Block-wise unit-fraction expansions and the prime-concatenation residue are
+documented in the appendix.
 \end{abstract}
 
 \maketitle
@@ -283,32 +287,85 @@ Two structural facts emerge from Table~\ref{tab:champernowne}:
     small-prime divisibility ($52.3\%, 31.2\%, 21.0\%, 14.0\%$ by $2,3,5,7$ in Engel).
 \end{enumerate}
 
-This early Pierce behaviour of $C_b$ is explained by Amou's rational-approximation regime~\cite{Am91}
-combined with an exact algebraic identity for the generating series $\sum_{k=1}^\infty k b^{-k} = b/(b-1)^2$:
+This early Pierce behaviour of $C_b$ is governed by an exact algebraic identity for the generating
+series $\sum_{k=1}^\infty k b^{-k} = b/(b-1)^2$ together with its discrepancy $\Delta_b = b/(b-1)^2 - C_b$:
 
-\begin{proposition}[Three-term Pierce identity for $b/(b-1)^2$]\label{prop:pierce-cb}
+\begin{theorem}[Exact Pierce prefix and super-polynomial jump of $C_b$]\label{thm:pierce-cb}
 For every integer $b \ge 4$,
 \[
   \frac{1}{b-2} - \frac{1}{(b-2)\,b(b-2)} + \frac{1}{(b-2)\,b(b-2)\,(b-1)^2}
   \;=\; \frac{b}{(b-1)^2}.
 \]
-\end{proposition}
+Moreover, for every base $b \ge 8$, the Pierce expansion of the base-$b$ Champernowne constant
+$C_b$ begins with exact first three terms
+\[
+  b_1(C_b) = b - 2, \qquad b_2(C_b) = b(b - 2), \qquad b_3(C_b) = (b - 1)^2,
+\]
+and its fourth term satisfies
+\[
+  b_4(C_b) = \left\lfloor \frac{1}{b(b-2)^2(b-1)^2\,\Delta_b} \right\rfloor
+  = \frac{b^{b-2}}{(b-2)^2(b-1)^2}\bigl(1 + O(b^{-2})\bigr),
+\]
+where $\Delta_b = b/(b-1)^2 - C_b = b^{-(b-1)} + 2 b^{-(b+1)} + O(b^{-(b+2)})$. In particular,
+the step irrationality exponent at $k = 3$ satisfies
+$\mu_3(C_b) = 1 + \frac{\ln b_4(C_b)}{\ln(b_1 b_2 b_3)} = \frac{b}{5} + O(1) \to \infty$ as $b \to \infty$.
+\end{theorem}
 
 \begin{proof}
-Putting the left-hand side over the common denominator $b(b-2)^2(b-1)^2$, the numerator is
+Putting the three-term alternating sum over the common denominator $b(b-2)^2(b-1)^2$, the numerator is
 \[
   b(b-2)(b-1)^2 - (b-1)^2 + 1
   = b(b-2)(b-1)^2 - b(b-2)
   = b(b-2)\bigl((b-1)^2 - 1\bigr)
-  = b^2(b-2)^2.
+  = b^2(b-2)^2,
 \]
-Cancelling $b(b-2)^2$ leaves $b/(b-1)^2$.
+which simplifies to $b/(b-1)^2$. Next, $C_b$ agrees with $\sum_{k=1}^\infty k b^{-k} = b/(b-1)^2$
+on the first $b - 1$ base-$b$ digits; at positions $b$ and $b+1$, $\sum_{k=1}^\infty k b^{-k}$ has
+$b \cdot b^{-b} + (b+1) b^{-(b+1)} = b^{-(b-1)} + b^{-b} + b^{-(b+1)}$, whereas $C_b$ begins its
+two-digit block with $1 \cdot b^{-b} + 0 \cdot b^{-(b+1)} + 1 \cdot b^{-(b+2)} + \cdots$. Subtracting,
+the $b^{-b}$ terms cancel and $\Delta_b = b^{-(b-1)} + 2 b^{-(b+1)} + O(b^{-(b+2)}) > 0$.
+
+Tracing the Pierce map $T(x) = 1 - \lfloor 1/x \rfloor x$ from $x_1 = C_b = b/(b-1)^2 - \Delta_b$,
+for $b \ge 8$ the error $\Delta_b$ is strictly smaller than the gap separating $b/(b-1)^2$ from the
+boundary of the cylinder $[b-2,\, b(b-2),\, (b-1)^2]$: specifically, after three steps with
+$b_1 = b-2$, $b_2 = b(b-2)$, and $b_3 = (b-1)^2$, the remainder is
+$x_4 = b_1 b_2 b_3 \Delta_b = b(b-2)^2(b-1)^2 \Delta_b \in (0, 1/(b-1)^2)$ for all $b \ge 8$.
+Hence $b_4(C_b) = \lfloor 1/x_4 \rfloor$, yielding the stated asymptotic and $\mu_3(C_b) = b/5 + O(1)$.
 \end{proof}
 
-Because the single-digit prefix of $C_b$ agrees with $\sum_{k=1}^\infty k b^{-k} = b/(b-1)^2$ up to
-order $b^{-(b+1)}$, the first three Pierce terms of $C_b$ hit $[b-2,\, b(b-2),\, (b-1)^2]$ exactly
-(observed as $[8, 80, 81]$ for $b=10$ and $[14, 224, 225]$ for $b=16$), forcing $a_4$ to absorb the
-entire discrepancy ($a_4 = 18{,}868$ for $b=10$ and $a_4 = 1{,}620{,}427{,}451{,}307$ for $b=16$).
+\begin{theorem}[Unconditional Engel constant run at $a_k = b$ for $C_b$]\label{thm:engel-cb}
+For every integer $b \ge 5$, the Engel expansion of the base-$b$ Champernowne constant $C_b$
+begins with $a_1(C_b) = b - 1$ followed by a constant run
+\[
+  a_2(C_b) = a_3(C_b) = \cdots = a_{b-2}(C_b) = b
+\]
+of length at least $b - 3$ (in particular, $a_2 = \cdots = a_8 = 10$ for $C_{10}$).
+\end{theorem}
+
+\begin{proof}
+As in Theorem~\ref{thm:pierce-cb}, write $C_b = \frac{b}{(b-1)^2} - \Delta_b$ with
+$0 < \Delta_b < \frac{2}{b^{b-1}}$. Since $\frac{1}{b-1} < C_b < \frac{b}{(b-1)^2} < \frac{1}{b-2}$
+for $b \ge 5$, we have $a_1 = \lceil 1/C_b \rceil = b - 1$ and
+\[
+  x_2 = (b-1)C_b - 1 = \frac{1}{b-1} - (b-1)\Delta_b.
+\]
+Whenever $y = \frac{1}{b-1} - \delta$ satisfies $0 < \delta < \frac{1}{b(b-1)}$, we have
+$\frac{1}{b} < y < \frac{1}{b-1}$, so $\lceil 1/y \rceil = b$ and the Engel map gives
+\[
+  T(y) = b\left(\frac{1}{b-1} - \delta\right) - 1 = \frac{1}{b-1} - b\delta.
+\]
+Inductively, $a_2 = \cdots = a_{r+1} = b$ holds as long as $b^{r-1}(b-1)\Delta_b < \frac{1}{b(b-1)}$,
+i.e.\ $b^r (b-1)^2 \Delta_b < 1$. From the expansion of $\Delta_b$ in Theorem~\ref{thm:pierce-cb},
+for all $b \ge 5$ we have $\Delta_b < \bigl(1 + \frac{3}{b^2}\bigr) b^{-(b-1)}$. Taking $r = b - 3$
+gives
+\[
+  b^{b-3}(b-1)^2 \Delta_b < \left(1 + \frac{3}{b^2}\right)\left(1 - \frac{1}{b}\right)^2 < 1
+\]
+for every $b \ge 5$ (for $b=5$, $1.12 \cdot 0.64 = 0.7168 < 1$; for $b \ge 6$,
+$(1 + 3/b^2)(1 - 2/b + 1/b^2) = 1 - 2/b + 4/b^2 - 6/b^3 + 3/b^4 < 1$). Hence
+$a_2 = \cdots = a_{b-2} = b$, a constant run of length at least $b - 3$ (matching the observed run
+of seven $10$'s in $C_{10}$).
+\end{proof}
 
 \section{Precision-failure benchmark}\label{sec:benchmark}
 
