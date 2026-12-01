@@ -5,7 +5,7 @@ With debt carry ("ceil"):   a_k = ceil(1/(T_k - S_{k-1})),  S_k = S_{k-1} + 1/a_
 With signed carry ("signed"): a_k = round(1/|T_k - S_{k-1}|),  S_k = S_{k-1} + sign/a_k.
 Without carry ("none"):     a_k = round(base^{d_k} / B_k), each block approximated on its own.
 
-Block rules (the variants in the author's notes):
+Block rules:
   "prime"         B_j = p_j                      (whole prime, one step per prime)
   "digit"         one step per digit of the concatenation (zero digits advance the position only)
   "mod_base"      B_j = p_j mod base             (one digit per prime)
@@ -14,6 +14,7 @@ Block rules (the variants in the author's notes):
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 from .constant import digits_in_base, first_primes
 
@@ -39,7 +40,8 @@ def blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]
 @dataclass
 class SeriesTerm:
     denominator: int   # signed for the "signed" mode
-    u: float           # rounding factor u_k = a_k^2 * |E_k|
+    u: float           # 9-digit float summary of u_k = a_k^2 * |E_k|
+    u_exact: Fraction = Fraction(0)  # exact rational u_k = a_k^2 * |E_k|
 
 
 def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]:
@@ -59,7 +61,8 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
         if carry == "none":
             a = (2 * base**pos + value) // (2 * value)      # round(base^pos / value)
             err = abs(block - S // a)
-            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9))
+            u_ex = Fraction(a * a * err, S)
+            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9, u_ex))
             continue
         x = target - acc
         if carry == "ceil":
@@ -73,10 +76,20 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
             a = (2 * S + abs(x)) // (2 * abs(x))
         acc += sign * (S // a)
         err = abs(target - acc)
-        out.append(SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9))
+        u_ex = Fraction(a * a * err, S)
+        out.append(SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9, u_ex))
     return out
 
 
-def nico_leon_series(n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil") -> list[SeriesTerm]:
-    """Convenience wrapper: the series built from the first `n_primes` primes."""
+def prime_blockwise_series(
+    n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil"
+) -> list[SeriesTerm]:
+    """Convenience wrapper: block-wise series built from the first `n_primes` primes."""
     return blockwise_series(blocks(first_primes(n_primes), rule, base), base, carry)
+
+
+def nico_leon_series(
+    n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil"
+) -> list[SeriesTerm]:
+    """Backwards-compatible alias for ``prime_blockwise_series``."""
+    return prime_blockwise_series(n_primes, rule=rule, base=base, carry=carry)

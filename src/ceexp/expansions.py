@@ -13,7 +13,13 @@ Definitions (x > 0):
 """
 from __future__ import annotations
 
+import warnings
 from math import log10
+
+try:
+    import gmpy2  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - optional dependency
+    gmpy2 = None
 
 from .constant import int_from_digits
 
@@ -81,22 +87,31 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
 def certified_interval(expansion, digits: str, **kw) -> list[int]:
     """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
 
-    For the Engel, Pierce and greedy maps the set of x sharing their first k terms is an interval,
-    and each map is continuous and monotone on it, so if L and U share their first k terms, every
-    x in [L, U] does (paper, Lemma 1 and Proposition 2). The expansions of the rationals L and U
-    are computed exactly, so the returned prefix is a proof, not an estimate. A constant whose digit
-    expansion starts with `digits` and is not eventually 0 or 9 lies strictly inside (L, U).
+    For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
+    sharing their first k terms is an interval, and each map is continuous and monotone
+    on it, so if L and U share their first k terms, every x in [L, U] does. Uses
+    ``gmpy2.mpz`` automatically when installed, falling back to Python ``int``.
     """
-    n = int_from_digits(digits)
+    n_int = int_from_digits(digits)
+    if gmpy2 is not None:
+        n = gmpy2.mpz(n_int)
+        d = gmpy2.mpz(10) ** len(digits)
+        return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
     d = 10 ** len(digits)
-    return common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))
+    return common_prefix(expansion(n_int, d, **kw), expansion(n_int + 1, d, **kw))
 
 
 def certified(expansion, digits: str, *, ratio: int = 2, **kw) -> list[int]:
-    """Terms of `expansion` for 0.digits that agree when the precision is cut by `ratio`.
+    """Deprecated heuristic check: terms that agree when precision is cut by `ratio`.
 
-    `digits` must hold the higher precision; the lower one is digits[:len(digits)//ratio].
+    Use ``certified_interval`` for a formal mathematical proof of every returned term.
     """
+    warnings.warn(
+        "certified() is a precision-halving heuristic; use certified_interval() for a "
+        "formal interval proof.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     hi = expansion(int_from_digits(digits), 10 ** len(digits), **kw)
     cut = len(digits) // ratio
     lo = expansion(int_from_digits(digits[:cut]), 10**cut, **kw)
