@@ -31,18 +31,61 @@ def _digits(n: int) -> float:
     return n.bit_length() * LOG10_2
 
 
+def _ceil_div_rem(d: int, n: int) -> tuple[int, int]:
+    """Exact (a, a*n - d) with a = ceil(d / n), avoiding O(N^2) Python division."""
+    bl_n = n.bit_length()
+    q_bits = max(0, d.bit_length() - bl_n)
+    shift = bl_n - (q_bits + 64)
+    if shift > 256 and type(d) is int:
+        a = (d >> shift) // (n >> shift)
+        prod = n * a
+        if prod < d:
+            while prod < d:
+                a += 1
+                prod += n
+        else:
+            while prod - n >= d:
+                a -= 1
+                prod -= n
+        return a, prod - d
+    q, r = divmod(d, n)
+    if r == 0:
+        return q, 0
+    return q + 1, n - r
+
+
+def _floor_div_rem(d: int, n: int) -> tuple[int, int]:
+    """Exact (b, d - b*n) with b = floor(d / n), avoiding O(N^2) Python division."""
+    bl_n = n.bit_length()
+    q_bits = max(0, d.bit_length() - bl_n)
+    shift = bl_n - (q_bits + 64)
+    if shift > 256 and type(d) is int:
+        b = (d >> shift) // (n >> shift)
+        prod = n * b
+        if prod > d:
+            while prod > d:
+                b -= 1
+                prod -= n
+        else:
+            while prod + n <= d:
+                b += 1
+                prod += n
+        return b, d - prod
+    return divmod(d, n)
+
+
 def engel(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
     budget = _digits(d) - guard
     out, used = [], 0.0
     for _ in range(max_terms):
         if n <= 0:
             break
-        a = -(-d // n)
+        a, n_next = _ceil_div_rem(d, n)
         used += _digits(a) if a > 1 else 0.0
         if used > budget:
             break
         out.append(a)
-        n = n * a - d
+        n = n_next
     return out
 
 
@@ -54,12 +97,12 @@ def pierce(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]
     for _ in range(max_terms):
         if n <= 0:
             break
-        b = d // n
+        b, n_next = _floor_div_rem(d, n)
         used += _digits(b) if b > 1 else LOG10_2
         if used > budget:
             break
         out.append(b)
-        n = d - b * n
+        n = n_next
     return out
 
 
@@ -125,12 +168,12 @@ def luroth(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]
     for _ in range(max_terms):
         if n <= 0:
             break
-        a = -(-d // n)
+        a, rem = _ceil_div_rem(d, n)
         used += _digits(a) + (_digits(a - 1) if a > 2 else 0.0)
         if used > budget:
             break
         out.append(a)
-        n = (a - 1) * (a * n - d)
+        n = (a - 1) * rem
     return out
 
 
