@@ -9,3 +9,33 @@ from .series import (BLOCK_RULES, CARRY_MODES, blocks, blockwise_series, nico_le
                      prime_blockwise_series)
 
 __version__ = "0.4.2"
+
+__all__ = [
+    "BLOCK_RULES",
+    "CARRY_MODES",
+    "__version__",
+    "blocks",
+    "blockwise_series",
+    "certified",
+    "certified_interval",
+    "concatenation_digits",
+    "continued_fraction",
+    "copeland_erdos_digits",
+    "cumulative_digit_counts",
+    "digits_in_base",
+    "engel",
+    "first_primes",
+    "greedy_egyptian",
+    "int_from_digits",
+    "int_to_digits",
+    "legendre",
+    "luroth",
+    "multiplicative_order",
+    "nico_leon_series",
+    "pierce",
+    "prime_blockwise_series",
+    "primes_up_to",
+    "residues",
+    "rounding_identity_holds",
+    "ten_is_square_mod",
+]

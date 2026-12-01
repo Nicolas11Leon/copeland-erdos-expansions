@@ -1,7 +1,6 @@
 """Tests for base/sequence concatenation variants and arithmetic profile."""
 
 import json
-import math
 import sys
 import unittest
 from pathlib import Path

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import functools
 import warnings
-from math import log10
 
 try:
     import gmpy2  # type: ignore[import-not-found]

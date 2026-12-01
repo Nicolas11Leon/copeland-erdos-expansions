@@ -57,8 +57,6 @@ class TestProperties(unittest.TestCase):
             if set(prefix) <= {"0"}:
                 continue
             interior = prefix + "".join(str(rng.randrange(10)) for _ in range(80))
-            n_int = ceexp.int_from_digits(interior)
-            d_int = 10 ** len(interior)
             for exp_fn in expansions:
                 cert = ceexp.certified_interval(exp_fn, prefix)
                 if not cert:
