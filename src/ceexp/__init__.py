@@ -8,4 +8,4 @@ from .residue import (legendre, multiplicative_order, residues, rounding_identit
                       ten_is_square_mod)
 from .series import BLOCK_RULES, CARRY_MODES, blocks, blockwise_series, nico_leon_series
 
-__version__ = "0.2.0"
+__version__ = "0.3.1"

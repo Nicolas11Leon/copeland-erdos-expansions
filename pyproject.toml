@@ -4,15 +4,32 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ceexp"
-version = "0.2.0"
-description = "Expansions and residues of the Copeland-Erdos constant"
+version = "0.3.1"
+description = "Interval-certified Engel, Pierce, Luroth, and continued-fraction expansions and precision benchmarks"
 authors = [{ name = "Nicolás León Parra", email = "leonparranicolas@gmail.com" }]
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.11"
+keywords = [
+  "number-theory",
+  "interval-arithmetic",
+  "engel-expansion",
+  "pierce-expansion",
+  "continued-fraction",
+  "precision-benchmark",
+]
+
+[project.urls]
+Homepage = "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
+Repository = "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
+Issues = "https://github.com/Nicolas11Leon/copeland-erdos-expansions/issues"
+
+[project.scripts]
+ceexp-bench = "ceexp.benchmark:main"
 
 [project.optional-dependencies]
 experiments = ["numpy>=1.26", "scipy>=1.11"]
+benchmark = ["mpmath>=1.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
