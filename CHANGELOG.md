@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.0 (2026-12-01)
+- **New theorem for Copeland–Erdős $\mathbb{C}_b$**: Proved and interval-verified the exact linear Pierce prefix `[b/2 - 1, 2b - 3, 2b + 6]` for every even base $b \ge 16$ (and `[b/2 - 1, 2b - 3]` for $b \in \{8, 10, 12, 14\}$, `[2, 8, 19]` at $b = 6$), plus $b_1 = (b - 3)/2$ for every odd base $b \ge 7$ (with $b_2 = \lfloor 2b/3 \rfloor - 1$ verified for $b = 7 \dots 101$ and $b_3 = (3b - 1)/2$ for $b \equiv 5 \pmod 6$), contrasting directly with the super-polynomial jump of Champernowne $C_b$.
+- **Block-wise series characterization**: Added verified tests and documentation for `carry="signed"` (exact convergence with half-band residues $u_k \in [0, 1/2]$ and positive denominators), the exact modular formula $u_k = \min(r_k, p_k - r_k)/p_k + O(p_k/10^{D_k})$ for `carry="none"`, and the early zero-return counterexample in $2^k + 1$.
+
 ## v0.4.3 (2026-11-30)
 - **Correctness fix**: Removed `__wrapped__` unwrapping in `certified_interval` so semantic decorators using `@functools.wraps` (e.g. computing the expansion of `2x`) are never silently bypassed to the raw single-pass kernel; added regression test.
 - **Strict default offset**: `verify_bfile` and `ceexp verify` now default to `offset=1`, rejecting shifted OEIS b-files by default without requiring `--offset`.
