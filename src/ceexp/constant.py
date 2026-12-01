@@ -105,7 +105,11 @@ def first_primes(count: int) -> list[int]:
 
 
 def digits_in_base(n: int, base: int = 10) -> list[int]:
-    """Digits of n >= 1 in the given base, most significant first."""
+    """Digits of n >= 1 in the given base (>= 2), most significant first."""
+    if base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    if n < 1:
+        raise ValueError(f"n must be >= 1, got {n}")
     out = []
     while n:
         n, r = divmod(n, base)

@@ -21,6 +21,8 @@ def residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[i
 
 def legendre(a: int, p: int) -> int:
     """Legendre symbol (a/p) for an odd prime p, by Euler's criterion."""
+    if p < 3 or p % 2 == 0 or not _is_prime_mr(p):
+        raise ValueError(f"p must be an odd prime, got {p}")
     t = pow(a % p, (p - 1) // 2, p)
     return -1 if t == p - 1 else t
 
@@ -107,6 +109,10 @@ def _prime_factors(n: int) -> set[int]:
 
 def multiplicative_order(a: int, p: int) -> int:
     """Order of a modulo the prime p (a not divisible by p), using Pollard's rho."""
+    if p < 2 or not _is_prime_mr(p):
+        raise ValueError(f"p must be prime, got {p}")
+    if a % p == 0:
+        raise ValueError(f"a={a} is divisible by p={p}")
     m = p - 1
     for f in _prime_factors(m):
         while m % f == 0 and pow(a, m // f, p) == 1:

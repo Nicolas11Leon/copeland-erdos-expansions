@@ -54,6 +54,18 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("ord_100000000000031(10) = 50000000000015", buf.getvalue())
 
+    def test_bench_subcommand_with_memory_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = Path(tmp) / "bench.json"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli.main(["bench", "1000", "--memory", "--output", str(out_json)])
+            self.assertEqual(rc, 0)
+            self.assertTrue(out_json.exists())
+            out = buf.getvalue()
+            self.assertIn("backend=", out)
+            self.assertIn("KB)", out)
+
 
 if __name__ == "__main__":
     unittest.main()

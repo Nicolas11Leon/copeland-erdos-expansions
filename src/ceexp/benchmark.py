@@ -288,16 +288,32 @@ def run_benchmark(
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if a != "--memory"]
-    measure_memory = "--memory" in sys.argv[1:]
-    n_digits = int(args[0]) if args else 50_000
+    raw_args = list(sys.argv[1:])
+    measure_memory = "--memory" in raw_args
+    out_override: str | None = None
+    pos_args: list[str] = []
+    i = 0
+    while i < len(raw_args):
+        if raw_args[i] == "--memory":
+            i += 1
+        elif raw_args[i] == "--output" and i + 1 < len(raw_args):
+            out_override = raw_args[i + 1]
+            i += 2
+        else:
+            pos_args.append(raw_args[i])
+            i += 1
+
+    n_digits = int(pos_args[0]) if pos_args else 50_000
     report = run_benchmark(n_digits=n_digits, measure_memory=measure_memory)
 
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    if (repo_root / "pyproject.toml").exists():
-        out_path = repo_root / "experiments" / "results" / "precision_benchmark.json"
+    if out_override is not None:
+        out_path = Path(out_override)
     else:
-        out_path = Path.cwd() / "precision_benchmark.json"
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        if (repo_root / "pyproject.toml").exists():
+            out_path = repo_root / "experiments" / "results" / "precision_benchmark.json"
+        else:
+            out_path = Path.cwd() / "precision_benchmark.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
