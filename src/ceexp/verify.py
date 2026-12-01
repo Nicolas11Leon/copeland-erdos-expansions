@@ -1,16 +1,30 @@
 """Independent re-implementations and b-file verification helpers.
 
 Uses isolated ``decimal.localcontext()`` (no global state mutation), exact Horner
-reconstructions for Engel, Pierce, and Luroth expansions, and OEIS b-file verification.
+reconstructions for Engel, Pierce, and Luroth expansions, and strict OEIS b-file
+verification.
 """
 from __future__ import annotations
 
 import decimal
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 from .constant import int_to_digits
 from .expansions import certified_interval
+
+
+@dataclass(frozen=True)
+class BFileVerification:
+    """Result of verifying an OEIS b-file against ``certified_interval``."""
+
+    status: str  # "OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", or "EMPTY"
+    ok: bool
+    checked: int
+    total: int
+    mismatch_index: int | None = None
+    detail: str = ""
 
 
 def engel_decimal(digits: str, count: int) -> list[int]:
@@ -60,9 +74,9 @@ def reconstruct_luroth(terms: list[int], n_digits: int) -> str:
     return int_to_digits(t).zfill(n_digits + 30)[:n_digits]
 
 
-def parse_bfile(path: Path) -> list[int]:
-    """Parse an OEIS b-file (``index value`` per line, ignoring ``#`` comments)."""
-    terms: list[int] = []
+def parse_bfile(path: Path) -> list[tuple[int, int]]:
+    """Parse an OEIS b-file into ``(index, value)`` pairs (ignoring ``#`` comments)."""
+    pairs: list[tuple[int, int]] = []
     for line in path.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -70,28 +84,65 @@ def parse_bfile(path: Path) -> list[int]:
         parts = stripped.split()
         if len(parts) < 2:
             raise ValueError(f"Malformed b-file line: {line!r}")
-        terms.append(int(parts[1]))
-    return terms
+        pairs.append((int(parts[0]), int(parts[1])))
+    return pairs
 
 
 def verify_bfile(
-    path: Path, expansion: Callable[..., list[int]], digits: str
-) -> tuple[bool, int, int | None]:
-    """Verify an OEIS b-file against ``certified_interval``.
+    path: Path,
+    expansion: Callable[..., list[int]],
+    digits: str,
+    expected_offset: int | None = None,
+) -> BFileVerification:
+    """Verify an OEIS b-file strictly against ``certified_interval``.
 
-    Returns ``(ok, checked_terms, first_mismatch_1based)``. ``ok`` is True iff
-    every term up to ``min(len(bfile), len(certified))`` matches and at least one
-    term was checked.
+    Checks that indices are consecutive starting from ``expected_offset`` (or the
+    first index if ``expected_offset`` is None), checks every certifiable value,
+    and returns ``status="PARTIAL"`` (``ok=False``) if the b-file has more terms
+    than ``digits`` can certify.
     """
-    claimed = parse_bfile(path)
+    pairs = parse_bfile(path)
+    total = len(pairs)
+    if total == 0:
+        return BFileVerification("EMPTY", False, 0, 0, None, "b-file contains no entries")
+
+    start_idx = pairs[0][0] if expected_offset is None else expected_offset
+    for pos, (idx, _) in enumerate(pairs):
+        expected = start_idx + pos
+        if idx != expected:
+            return BFileVerification(
+                "INDEX_ERROR",
+                False,
+                pos,
+                total,
+                idx,
+                f"expected index {expected} at row {pos + 1}, got {idx}",
+            )
+
     truth = certified_interval(expansion, digits)
-    n_check = min(len(claimed), len(truth))
-    if n_check == 0:
-        return False, 0, None
+    n_check = min(total, len(truth))
     for i in range(n_check):
-        if claimed[i] != truth[i]:
-            return False, n_check, i + 1
-    return True, n_check, None
+        if pairs[i][1] != truth[i]:
+            return BFileVerification(
+                "MISMATCH",
+                False,
+                i + 1,
+                total,
+                pairs[i][0],
+                f"mismatch at n={pairs[i][0]}: b-file={pairs[i][1]}, certified={truth[i]}",
+            )
+
+    if len(truth) < total:
+        return BFileVerification(
+            "PARTIAL",
+            False,
+            n_check,
+            total,
+            None,
+            f"certified {n_check} of {total} terms match (provide more digits to certify all {total})",
+        )
+
+    return BFileVerification("OK", True, total, total, None, f"all {total} of {total} terms verified")
 
 
 def matching_digits(a: str, b: str) -> int:

@@ -1,10 +1,11 @@
 """The implementations must reproduce sequences already accepted in the OEIS."""
+import decimal
 import json
 import unittest
 from math import isqrt
 from pathlib import Path
 
-from ceexp import concatenation_digits, cumulative_digit_counts, engel, first_primes, greedy_egyptian, pierce
+from ceexp import certified_interval, concatenation_digits, cumulative_digit_counts, engel, first_primes, greedy_egyptian, luroth, pierce
 from ceexp.expansions import common_prefix
 
 FIX = Path(__file__).parent / "fixtures"
@@ -65,6 +66,20 @@ class TestAgainstOEIS(unittest.TestCase):
         digits = "".join(map(str, concatenation_digits(3000)))
         cf = continued_fraction(int(digits), 10 ** len(digits), len(data))
         self.assertEqual(cf, data)
+
+    def test_luroth_e_A262597(self):
+        # First 80 terms of OEIS A262597 (Luroth expansion of e - 2).
+        a262597 = [
+            2, 3, 2, 5, 2, 2, 10, 11, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 8, 2,
+            2, 2, 4, 2, 10, 28, 3, 15, 2, 31, 2, 4, 2, 3, 2, 2, 2, 2, 2, 19,
+            3, 4, 2, 22, 3, 2, 2, 4, 2, 2, 2, 5, 3, 2, 2, 2, 2, 2, 6, 3,
+            5, 87, 2, 2, 2, 4, 2, 4, 10, 23, 10, 2, 3, 2, 6, 16, 10, 4, 2, 3,
+        ]
+        with decimal.localcontext() as ctx:
+            ctx.prec = 300
+            e_frac = str(decimal.Decimal(1).exp() - 2)[2:252]
+        got = certified_interval(luroth, e_frac)
+        self.assertEqual(got[: len(a262597)], a262597)
 
 
 if __name__ == "__main__":
