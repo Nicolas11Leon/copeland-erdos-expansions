@@ -1,28 +1,20 @@
 cff-version: 1.2.0
-message: "If you use this work, please cite it as below."
-title: "Expansions and residues of the Copeland-Erdős constant"
+title: "ceexp: Interval-certified expansions and precision benchmarks of concatenation-normal constants"
+message: "If you use this software, certified data, or benchmark suite, please cite it using these metadata."
 type: software
 authors:
   - family-names: "León Parra"
     given-names: "Nicolás"
     email: "leonparranicolas@gmail.com"
-version: "0.2.0"
-date-released: "2026-11-30"
-license: MIT
-doi: "10.5281/zenodo.24693622"
-identifiers:
-  - type: doi
-    value: "10.5281/zenodo.24693622"
-    description: "Concept DOI (all versions)"
-  - type: doi
-    value: "10.5281/zenodo.24693623"
-    description: "Version 0.2.0"
 repository-code: "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
+license: "MIT"
+version: "0.3.1"
+date-released: "2026-11-30"
 keywords:
-  - Copeland-Erdős constant
-  - Engel expansion
-  - Pierce expansion
-  - Egyptian fractions
-  - integer sequences
-  - multiplicative order
-  - randomness testing
+  - "Copeland-Erdos constant"
+  - "Champernowne constant"
+  - "Engel expansion"
+  - "Pierce expansion"
+  - "Luroth expansion"
+  - "interval arithmetic"
+  - "precision benchmark"
