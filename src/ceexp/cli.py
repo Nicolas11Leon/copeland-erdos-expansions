@@ -153,8 +153,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument(
         "--offset",
         type=int,
-        default=None,
-        help="Require consecutive b-file indices starting at OFFSET (default: first index).",
+        default=1,
+        help="Require consecutive b-file indices starting at OFFSET (default: 1).",
     )
     p_ver.set_defaults(func=_cmd_verify)
 

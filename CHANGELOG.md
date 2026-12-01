@@ -1,7 +1,12 @@
 # Changelog
 
 ## Unreleased
-- Documentation: README and `CITATION.cff` now list the Zenodo concept DOI (`10.5281/zenodo.24693622`) and the version DOI of v0.4.2 (`10.5281/zenodo.24705414`).
+- Documentation: README and `CITATION.cff` now list the Zenodo concept DOI (`10.5281/zenodo.24693622`) and the version DOI of v0.4.3 (`10.5281/zenodo.24705826`).
+
+## v0.4.3 (2026-11-30)
+- **Correctness fix**: Removed `__wrapped__` unwrapping in `certified_interval` so semantic decorators using `@functools.wraps` (e.g. computing the expansion of `2x`) are never silently bypassed to the raw single-pass kernel; added regression test.
+- **Strict default offset**: `verify_bfile` and `ceexp verify` now default to `offset=1`, rejecting shifted OEIS b-files by default without requiring `--offset`.
+- **Paper rigor**: Added explicit two-sided tail bounds on $\Delta_b$, explicit step-by-step inequalities for $b \ge 8$ (Pierce) and $b \ge 5$ (Engel, exact run length $b - 3$), and renamed "step irrationality exponent" ($\mu_3$) to "stepwise approximation exponent" ($\eta_3$).
 
 ## v0.4.2 (2026-11-30)
 - Fixed `verify_bfile` and `ceexp verify` so partial b-files (more terms than `digits` can certify) return `PARTIAL` (exit code 2) instead of false `OK`, and strictly validate consecutive OEIS indices (`INDEX_ERROR`, exit code 1).

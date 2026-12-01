@@ -92,14 +92,15 @@ def verify_bfile(
     path: Path,
     expansion: Callable[..., list[int]],
     digits: str,
-    expected_offset: int | None = None,
+    expected_offset: int | None = 1,
 ) -> BFileVerification:
     """Verify an OEIS b-file strictly against ``certified_interval``.
 
-    Checks that indices are consecutive starting from ``expected_offset`` (or the
-    first index if ``expected_offset`` is None), checks every certifiable value,
-    and returns ``status="PARTIAL"`` (``ok=False``) if the b-file has more terms
-    than ``digits`` can certify.
+    Checks that indices are consecutive starting from ``expected_offset`` (defaults
+    to ``1``, the standard OEIS offset for fractional expansions; pass ``None`` to
+    accept the file's first index), checks every certifiable value, and returns
+    ``status="PARTIAL"`` (``ok=False``) if the b-file has more terms than ``digits``
+    can certify.
     """
     pairs = parse_bfile(path)
     total = len(pairs)

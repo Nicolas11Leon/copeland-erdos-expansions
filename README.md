@@ -11,7 +11,7 @@ Certified computations, proofs and reproducible experiments on classical unit-fr
 constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)) and
 base-$b$ Champernowne constants.
 
-**Author:** Nicolás León Parra · **Version:** v0.4.2 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v0.4.3 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -103,7 +103,7 @@ Every release is archived on Zenodo.
 | Use | DOI |
 | :--- | :--- |
 | Cite the project in general (always resolves to the latest version) | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622) |
-| Cite exactly this version, v0.4.2 | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24705414.svg)](https://doi.org/10.5281/zenodo.24705414) |
+| Cite exactly this version, v0.4.3 | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24705826.svg)](https://doi.org/10.5281/zenodo.24705826) |
 
 The DOI of each earlier version is listed on the [Zenodo record](https://doi.org/10.5281/zenodo.24693622).
 See [`CITATION.cff`](CITATION.cff) for the citation metadata.
