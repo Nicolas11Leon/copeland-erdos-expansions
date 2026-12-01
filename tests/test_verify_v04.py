@@ -57,17 +57,25 @@ class TestVerifyV04(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("OK: all 100 of 100", buf.getvalue())
 
-            # Shifted indices (+5) must fail INDEX_ERROR when --offset 1 is required.
+            # Shifted indices (+5) must fail INDEX_ERROR by default (without passing --offset).
             shifted = Path(tmp) / "shifted.txt"
             shifted.write_text(
                 "\n".join(f"{i + 5} {v}" for i, v in enumerate(terms_100[:10], start=1)) + "\n",
                 encoding="utf-8",
             )
             res_shift = verify.verify_bfile(
-                shifted, ceexp.engel, ceexp.copeland_erdos_digits(1000), expected_offset=1
+                shifted, ceexp.engel, ceexp.copeland_erdos_digits(1000)
             )
             self.assertEqual(res_shift.status, "INDEX_ERROR")
             self.assertFalse(res_shift.ok)
+
+            buf_shift = io.StringIO()
+            with redirect_stdout(buf_shift):
+                rc_shift = cli.main(
+                    ["verify", "--bfile", str(shifted), "--expansion", "engel", "--digits", "1000"]
+                )
+            self.assertEqual(rc_shift, 1)
+            self.assertIn("INDEX_ERROR:", buf_shift.getvalue())
 
             # Non-consecutive gap in indices must fail even without explicit offset.
             gapped = Path(tmp) / "gapped.txt"
@@ -116,6 +124,20 @@ class TestVerifyV04(unittest.TestCase):
         got = ceexp.certified_interval(p_engel, digits)
         ref = ceexp.certified_interval(ceexp.engel, digits)[:40]
         self.assertEqual(got, ref)
+
+    def test_functools_wraps_semantic_wrapper_is_not_bypassed(self) -> None:
+        # Regression test: a @functools.wraps(engel) decorator that alters semantics (e.g. 2x)
+        # must NOT be unwrapped to the raw engel fast path.
+        @functools.wraps(ceexp.engel)
+        def engel_of_double(n: int, d: int, **kw: int) -> list[int]:
+            return ceexp.engel(2 * n, d, **kw)
+
+        digits = ceexp.copeland_erdos_digits(300)
+        got = ceexp.certified_interval(engel_of_double, digits)
+        raw = ceexp.certified_interval(ceexp.engel, digits)
+        # For C = 0.2357..., 2C = 0.4714... has Engel prefix [3, 3, 5, ...], not [5, 6, 15, ...].
+        self.assertEqual(got[:3], [3, 3, 5])
+        self.assertNotEqual(got[:3], raw[:3])
 
 
 if __name__ == "__main__":
