@@ -1,4 +1,4 @@
-# `ceexp` API Reference (`v0.4.2`)
+# `ceexp` API Reference (`v0.4.3`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
@@ -15,8 +15,8 @@
 
 ## Verification & Reconstruction (`ceexp.verify`)
 
-- `verify_bfile(path: Path, expansion, digits: str, expected_offset: int | None = None) -> BFileVerification`  
-  Verifies an OEIS b-file against `certified_interval`, checking consecutive indices and returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified).
+- `verify_bfile(path: Path, expansion, digits: str, expected_offset: int | None = 1) -> BFileVerification`  
+  Verifies an OEIS b-file against `certified_interval`, requiring consecutive indices starting at `expected_offset` (default `1`; pass `None` to accept the file's first index) and returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified).
 - `parse_bfile(path: Path) -> list[tuple[int, int]]`
 - `reconstruct(terms: list[int], alternating: bool, n_digits: int) -> str` (Engel / Pierce Horner reconstruction)
 - `reconstruct_luroth(terms: list[int], n_digits: int) -> str`

@@ -189,8 +189,14 @@ def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> li
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
 ) -> tuple[str | None, int]:
-    """Return (mode, max_terms) if `expansion` is eligible for single-pass certification."""
-    target = expansion
+    """Return (mode, max_terms) if `expansion` is eligible for single-pass certification.
+
+    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` (or a ``functools.partial``
+    binding keyword arguments only, with no positional args and default ``guard=40``) is
+    accepted. Arbitrary wrappers (including ``functools.wraps`` decorators) are never
+    unwrapped because they may alter the underlying mathematical function.
+    """
+    target: Callable[..., list[int]] = expansion
     merged_kw = dict(kw)
     if isinstance(target, functools.partial):
         if target.args:
@@ -198,7 +204,6 @@ def _resolve_fast_mode(
         if target.keywords:
             merged_kw = {**target.keywords, **merged_kw}
         target = target.func
-    target = getattr(target, "__wrapped__", target)
 
     if any(k not in ("max_terms", "guard") for k in merged_kw):
         return None, 0
@@ -222,9 +227,9 @@ def certified_interval(
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
     sharing their first k terms is an interval, and each map is continuous and monotone
     on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    single-pass outward bit-pruning for Engel, Pierce, and Luroth (including
-    ``functools.partial`` and ``__wrapped__`` wrappers when ``guard`` is default 40),
-    and ``gmpy2.mpz`` automatically when installed.
+    single-pass outward bit-pruning for Engel, Pierce, and Luroth (and keyword-only
+    ``functools.partial`` bindings with default ``guard=40``), and ``gmpy2.mpz``
+    automatically when installed.
     """
     mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode is not None:
