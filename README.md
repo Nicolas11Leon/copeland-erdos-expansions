@@ -11,7 +11,7 @@ Certified computations, proofs and reproducible experiments on classical unit-fr
 constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)) and
 base-$b$ Champernowne constants.
 
-**Author:** Nicolás León Parra · **Version:** v0.3.7 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v0.4.0 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -24,6 +24,7 @@ pip install "ceexp[benchmark]"  # optional mpmath comparison
 ```bash
 ceexp certify --expansion engel --digits 10000 --limit 10
 ceexp certify --expansion luroth --digits-file my_constant.txt --digits 5000
+ceexp verify --bfile data/b_engel_copeland_erdos_1000.txt --expansion engel --digits 10000
 ceexp bench 50000
 ceexp order 10 100000000000031
 ```

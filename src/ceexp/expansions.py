@@ -127,7 +127,7 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
     return a[:k]
 
 
-def _certified_engel_or_pierce(mode: str, digits: str, max_terms: int = 10**6) -> list[int]:
+def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> list[int]:
     """Single-pass outward-rounded interval certification with adaptive bit-pruning."""
     n_len = len(digits)
     if n_len == 0:
@@ -157,6 +157,14 @@ def _certified_engel_or_pierce(mode: str, digits: str, max_terms: int = 10**6) -
                 break
             out.append(int(a))
             lo, hi = lo_next, hi_next
+        elif mode == "luroth":
+            a, lo_next = _ceil_div_rem(d, lo)
+            hi_next = lo_next + a * (hi - lo)
+            if hi_next >= hi:
+                break
+            out.append(int(a))
+            scale = a - 1
+            lo, hi = scale * lo_next, scale * hi_next
         else:
             b, hi_next = _floor_div_rem(d, lo)
             lo_next = hi_next - b * (hi - lo)
@@ -182,13 +190,15 @@ def certified_interval(expansion, digits: str, **kw) -> list[int]:
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
     sharing their first k terms is an interval, and each map is continuous and monotone
     on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    single-pass outward bit-pruning for Engel and Pierce and ``gmpy2.mpz`` automatically
-    when installed.
+    single-pass outward bit-pruning for Engel, Pierce, and Luroth, and ``gmpy2.mpz``
+    automatically when installed.
     """
     if expansion is engel and "guard" not in kw:
-        return _certified_engel_or_pierce("engel", digits, max_terms=kw.get("max_terms", 10**6))
+        return _certified_single_pass("engel", digits, max_terms=kw.get("max_terms", 10**6))
     if expansion is pierce and "guard" not in kw:
-        return _certified_engel_or_pierce("pierce", digits, max_terms=kw.get("max_terms", 10**6))
+        return _certified_single_pass("pierce", digits, max_terms=kw.get("max_terms", 10**6))
+    if expansion is luroth and "guard" not in kw:
+        return _certified_single_pass("luroth", digits, max_terms=kw.get("max_terms", 10**6))
     n_int = int_from_digits(digits)
     if gmpy2 is not None:
         n = gmpy2.mpz(n_int)

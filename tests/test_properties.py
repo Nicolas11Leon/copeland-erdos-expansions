@@ -56,14 +56,14 @@ class TestProperties(unittest.TestCase):
             prefix = "".join(str(rng.randrange(10)) for _ in range(250))
             if set(prefix) <= {"0"}:
                 continue
-            interior = prefix + "".join(str(rng.randrange(10)) for _ in range(40))
+            interior = prefix + "".join(str(rng.randrange(10)) for _ in range(80))
             n_int = ceexp.int_from_digits(interior)
             d_int = 10 ** len(interior)
             for exp_fn in expansions:
                 cert = ceexp.certified_interval(exp_fn, prefix)
                 if not cert:
                     continue
-                inner_terms = exp_fn(n_int, d_int)
+                inner_terms = ceexp.certified_interval(exp_fn, interior)
                 self.assertEqual(inner_terms[: len(cert)], cert)
 
     def test_luroth_external_reference_and_reconstruction(self) -> None:

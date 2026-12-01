@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ceexp"
-version = "0.3.7"
+version = "0.4.0"
 description = "Interval-certified Engel, Pierce, Luroth, and continued-fraction expansions and precision benchmarks"
 authors = [{ name = "Nicolás León Parra", email = "leonparranicolas@gmail.com" }]
 license = { text = "MIT" }
