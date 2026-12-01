@@ -15,8 +15,9 @@ import math
 import sys
 import time
 import tracemalloc
+from functools import partial
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 try:
     import mpmath
@@ -220,14 +221,15 @@ def run_benchmark(
     trunc_digits: tuple[int, ...] = (500, 2000),
     modes: tuple[str, ...] = ("engel", "pierce", "luroth", "continued_fraction"),
     measure_memory: bool = False,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Benchmark uncertified engines against interval-certified ground truth."""
     constants = build_benchmark_constants(n_digits)
-    report: dict[str, object] = {
+    cases: dict[str, Any] = {}
+    report: dict[str, Any] = {
         "n_digits": n_digits,
         "backend": "gmpy2" if _gmpy2 is not None else "python-int",
         "mpmath_version": getattr(mpmath, "__version__", None),
-        "cases": {},
+        "cases": cases,
     }
 
     for name, digits in constants.items():
@@ -255,27 +257,25 @@ def run_benchmark(
                     entry["engine_term"] = str(cand[div_k - 1])[:24]
                 engines[label] = entry
 
-            record("float64", lambda: run_float64(digits, mode, max_terms))
+            record("float64", partial(run_float64, digits, mode, max_terms))
             for prec in decimal_precs:
                 record(
                     f"decimal_{prec}",
-                    lambda p=prec: run_decimal(digits, mode, p, max_terms),
+                    partial(run_decimal, digits, mode, prec, max_terms),
                 )
                 if mpmath is not None:
                     record(
                         f"mpmath_{prec}",
-                        lambda p=prec: run_mpmath(digits, mode, p, max_terms),
+                        partial(run_mpmath, digits, mode, prec, max_terms),
                     )
             for td in trunc_digits:
                 if td < n_digits:
                     record(
                         f"trunc_{td}",
-                        lambda d=td: run_uncertified_truncation(
-                            digits, exp_fn, d, max_terms
-                        ),
+                        partial(run_uncertified_truncation, digits, exp_fn, td, max_terms),
                     )
 
-            entry_mode: dict[str, object] = {
+            entry_mode: dict[str, Any] = {
                 "certified_terms": max_terms,
                 "certified_elapsed_ms": cert_ms,
                 "engines": engines,
@@ -283,7 +283,7 @@ def run_benchmark(
             if cert_kb is not None:
                 entry_mode["certified_peak_kb"] = cert_kb
             case_entry[mode] = entry_mode
-        report["cases"][name] = case_entry
+        cases[name] = case_entry
     return report
 
 
