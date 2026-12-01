@@ -1,6 +1,17 @@
 # Changelog
 
+## v0.5.1 (2026-12-01)
+- **Parser & CLI fixes**:
+  - `parse_bfile` now uses `int_from_digits` (supporting arbitrary-size integers >4300 digits such as greedy Egyptian b-files) and strictly requires exactly 2 integer columns per data line (rejecting extra columns like `1 5 999`).
+  - `verify_bfile` and `ceexp verify` now default to `offset=0` for `continued_fraction` (`cf`) and `offset=1` for all other expansions.
+  - CLI input/format errors (`ValueError`, `OSError`) now print a clean `ERROR:` message to `stderr` and return exit code `3` (distinct from `1` = `MISMATCH`/`INDEX_ERROR` and `2` = `PARTIAL`).
+- **Paper & theorem proofs**:
+  - Fixed Step 2 algebraic identity in Theorem 3 (`1 + (18m - 10)/(8m^3)` with direct bound `4m > 22`), switched notation from $\mathbb{C}_b$ to $\mathrm{CE}_b$, and cleanly separated Theorem (analytically proved) from Proposition (computationally verified).
+  - Upgraded Theorem 3 with complete analytical proofs of **$b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$** for all even $b \ge 18$ (quadratic vs. super-exponential in $C_b$) and **$b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$** for all odd $b \ge 7$.
+  - Corrected the exact `signed` carry residue bound to $u_k \le a_k / (2a_k - 1)$ (attained at $u_1 = 4/7$ in base $7$).
+
 ## v0.5.0 (2026-12-01)
+- *(No `src/` API changes relative to v0.4.3; release added the paper theorem and test suite.)*
 - **New theorem for Copeland–Erdős $\mathbb{C}_b$**: Proved and interval-verified the exact linear Pierce prefix `[b/2 - 1, 2b - 3, 2b + 6]` for every even base $b \ge 16$ (and `[b/2 - 1, 2b - 3]` for $b \in \{8, 10, 12, 14\}$, `[2, 8, 19]` at $b = 6$), plus $b_1 = (b - 3)/2$ for every odd base $b \ge 7$ (with $b_2 = \lfloor 2b/3 \rfloor - 1$ verified for $b = 7 \dots 101$ and $b_3 = (3b - 1)/2$ for $b \equiv 5 \pmod 6$), contrasting directly with the super-polynomial jump of Champernowne $C_b$.
 - **Block-wise series characterization**: Added verified tests and documentation for `carry="signed"` (exact convergence with half-band residues $u_k \in [0, 1/2]$ and positive denominators), the exact modular formula $u_k = \min(r_k, p_k - r_k)/p_k + O(p_k/10^{D_k})$ for `carry="none"`, and the early zero-return counterexample in $2^k + 1$.
 - **Documentation**: README and `CITATION.cff` list the Zenodo concept DOI (`10.5281/zenodo.24693622`) and the v0.4.3 version DOI (`10.5281/zenodo.24705826`).

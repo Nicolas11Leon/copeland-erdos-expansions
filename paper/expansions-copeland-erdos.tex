@@ -53,7 +53,11 @@ followed by $b_4(C_b) = \lfloor b^{b-2} / ((b-2)^2(b-1)^2(1 + 2b^{-2} + O(b^{-3}
 so the stepwise approximation exponent $\eta_3(C_b)$ grows linearly with~$b$. We also prove unconditionally that
 the Engel expansion of $C_b$ ($b \ge 5$) begins with $a_1 = b - 1$ followed by a constant run
 $a_2 = \cdots = a_{b-2} = b$ of exact length $b - 3$ (matching the observed run of seven
-$10$'s in $C_{10}$). We also package a precision-failure benchmark (\texttt{ceexp.benchmark})
+$10$'s in $C_{10}$). In sharp contrast, we prove that for the base-$b$ Copeland--Erd\H{o}s
+constant $\mathrm{CE}_b$, every even base $b \ge 18$ begins with exact Pierce terms
+$[b/2 - 1,\, 2b - 3,\, 2b + 6,\, \lceil b^2/6 \rceil - 1]$ (quadratic $b_4$, vs.\ super-exponential in $C_b$),
+and every odd base $b \ge 7$ begins with $[(b - 3)/2,\, \lfloor 2b/3 \rfloor - 1]$.
+We also package a precision-failure benchmark (\texttt{ceexp.benchmark})
 demonstrating where uncertified \texttt{float64} and fixed-precision \texttt{Decimal} engines
 silently diverge. Block-wise unit-fraction expansions and the prime-concatenation residue are
 documented in the appendix.
@@ -421,43 +425,54 @@ for all $b \ge 5$, so $x_{b-1} < 1/b$ and $a_{b-1} = \lceil 1/x_{b-1} \rceil \ge
 the constant run at $b$ has exact length $b - 3$.
 \end{proof}
 
-\begin{theorem}[Linear Pierce prefix of $\mathbb{C}_b$ in contrast to $C_b$]\label{thm:pierce-ce}
-For every even base $b = 2m \ge 16$, the Pierce expansion of the base-$b$ Copeland--Erd\H{o}s
-constant $\mathbb{C}_b$ begins with
-\[
-  b_1(\mathbb{C}_b) = \frac{b}{2} - 1, \qquad
-  b_2(\mathbb{C}_b) = 2b - 3, \qquad
-  b_3(\mathbb{C}_b) = 2b + 6,
-\]
-and for $b \in \{8, 10, 12, 14\}$ it still satisfies $b_1(\mathbb{C}_b) = \frac{b}{2} - 1$ and
-$b_2(\mathbb{C}_b) = 2b - 3$ (while $b = 6$ begins $[2, 8, 19]$). For every odd base $b \ge 7$, $b_1(\mathbb{C}_b) = \frac{b - 3}{2}$, and
-for $b \in [7, 101]$ odd (verified by interval certification) $b_2(\mathbb{C}_b) = \lfloor 2b/3 \rfloor - 1$
-(with $b_3(\mathbb{C}_b) = (3b - 1)/2$ when $b \equiv 5 \pmod 6$, $b \ge 11$). In contrast to
-Theorem~\ref{thm:pierce-cb}, $\mathbb{C}_b$ exhibits linear prefix growth and no super-polynomial
-jump at $b_4$.
+\begin{theorem}[Exact Pierce prefix of $\mathrm{CE}_b$ and quadratic vs.\ super-exponential contrast with $C_b$]\label{thm:pierce-ce}
+Let $\mathrm{CE}_b = \sum_{k=1}^\infty p_k b^{-D_k}$ denote the base-$b$ Copeland--Erd\H{o}s constant
+(concatenation of the primes in base $b$, so $\mathrm{CE}_{10} = \C$).
+\begin{enumerate}
+  \item For every even base $b = 2m \ge 18$, the first four Pierce terms of $\mathrm{CE}_b$ are
+    \[
+      b_1(\mathrm{CE}_b) = \frac{b}{2} - 1, \qquad
+      b_2(\mathrm{CE}_b) = 2b - 3, \qquad
+      b_3(\mathrm{CE}_b) = 2b + 6, \qquad
+      b_4(\mathrm{CE}_b) = \left\lceil \frac{b^2}{6} \right\rceil - 1,
+    \]
+    and for $b = 16$ the first three terms are still $[7, 29, 38]$.
+  \item For every odd base $b \ge 7$, the first two Pierce terms of $\mathrm{CE}_b$ are
+    \[
+      b_1(\mathrm{CE}_b) = \frac{b - 3}{2}, \qquad
+      b_2(\mathrm{CE}_b) = \left\lfloor \frac{2b}{3} \right\rfloor - 1.
+    \]
+\end{enumerate}
+In particular, $b_4(\mathrm{CE}_b) = \Theta(b^2)$ grows only quadratically in $b$, whereas
+$b_4(C_b) = \Theta(b^{b-6})$ grows super-exponentially (Theorem~\ref{thm:pierce-cb}): Champernowne's
+$C_b$ sits at distance $b^{-(b-1)}$ from the small-denominator rational $b/(b-1)^2$, whereas
+$\mathrm{CE}_b$ has no comparably close small-denominator rational approximation.
 \end{theorem}
 
 \begin{proof}
-For $b = 2m \ge 14$, the first five primes $2, 3, 5, 7, 11$ are single base-$b$ digits and $p_6 = 13 < b$,
-so
-\[
-  \mathbb{C}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b,
-  \qquad \frac{11}{b^5} < \theta_b < \frac{12}{b^5}.
-\]
+\textbf{Part 1 (even bases $b = 2m \ge 16$).} For $b \ge 16$, the first five primes $2, 3, 5, 7, 11$
+are single base-$b$ digits and $p_6 = 13 < b$, so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
+$\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
 \begin{enumerate}
-  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathbb{C}_b > \frac{2}{2m} = \frac{1}{m}$, and
-    $\mathbb{C}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$
-    (likewise verified directly for $b = 6, 8, 10, 12$; note $b = 6$ gives $b_2 = 8$). Thus $b_1 = m - 1 = b/2 - 1$ and
+  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathrm{CE}_b > \frac{2}{2m} = \frac{1}{m}$, and
+    $\mathrm{CE}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$.
+    Thus $b_1 = m - 1 = b/2 - 1$ and
     \[
-      x_2 = 1 - (m-1)\mathbb{C}_b
+      x_2 = 1 - (m-1)\mathrm{CE}_b
           = \frac{2m^2 + m + 5}{8m^3} - \frac{7(m-1)}{16m^4} - (m-1)\theta_b.
     \]
-  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$ ($b \ge 16$),
+  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$,
     $(4m - 3)\frac{2m^2 + m + 5}{8m^3} = 1 - \frac{(2m - 15)(m - 1)}{8m^3} < 1$, so $(4m - 3)x_2 < 1$.
-    Meanwhile, $(4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{2m^2 + 18m - 10}{8m^3}$, and the
-    subtracted tail satisfies
-    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3} < \frac{1}{4m} < \frac{2m^2 + 18m - 10}{8m^3}$
-    for all $m \ge 8$. Hence $(4m - 2)x_2 > 1$, giving $b_2 = 4m - 3$ and
+    For the lower bound, the $m^2$ term cancels identically:
+    \[
+      (4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{18m - 10}{8m^3}.
+    \]
+    The subtracted tail satisfies
+    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3}$,
+    and $\frac{7}{4m^2} + \frac{3}{2m^3} < \frac{18m - 10}{8m^3} \iff 14m + 12 < 18m - 10 \iff 4m > 22$,
+    which holds for all $m \ge 6$ (in particular $m \ge 8$). Hence $(4m - 2)x_2 > 1$, giving
+    $b_2 = 4m - 3$ and
     \[
       x_3 = 1 - (4m - 3)x_2
           = \frac{4m^3 - 6m^2 - 19m + 21}{16m^4} + (4m - 3)(m - 1)\theta_b.
@@ -468,18 +483,67 @@ so
       < 1 - \frac{112m^2 + 30m - 126}{16m^4} + (4m + 6)(4m - 3)(m - 1)\frac{12}{32m^5}
       < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
     \]
-    for every $m \ge 8$ (since $16m^2 \cdot \frac{12}{32m^5} = \frac{6}{m^2} = \frac{96m^2}{16m^4}$ and
-    $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$). For the lower bound,
+    for all $m \ge 8$ (since $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$, giving at most $96m^2/(16m^4)$).
+    For the lower bound,
     \[
       (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4} + (4m + 7)(4m - 3)(m - 1)\frac{11}{32m^5} > 1,
     \]
-    which holds from the polynomial term alone for all $m \ge 31$ ($b \ge 62$) and with the
-    $11/b^5$ term for $8 \le m \le 30$ ($16 \le b \le 60$, checked by exact rational arithmetic).
+    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the $11/b^5$ term
+    for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact rational arithmetic).
+  \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
+    seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
+    $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
+    $b_1 b_2 b_3 = (b/2 - 1)(2b - 3)(2b + 6) = 2b^3 - b^2 - 15b + 18$ and
+    $1 - b_3 + b_2 b_3 = 4b^2 + 4b - 23$, direct expansion gives
+    \[
+      x_4 = 1 - b_3 x_3
+          = \frac{6}{b^2} + \frac{18}{b^4} + \frac{14}{b^5} + \frac{21}{b^6} - \frac{306}{b^7}
+            - (2b^3 - b^2 - 15b + 18)\phi_b.
+    \]
+    Since $\phi_b < b^{-7}$, the negative terms satisfy
+    $(2b^3 - b^2 - 15b + 18)\phi_b + \frac{306}{b^7} < \frac{2}{b^4} + \frac{306}{b^7} < \frac{18}{b^4} + \frac{14}{b^5}$
+    for all $b \ge 18$, so $x_4 > \frac{6}{b^2}$. Because $b_4 + 1 = \lceil b^2/6 \rceil \ge b^2/6$,
+    we get $(b_4 + 1)x_4 > 1$. Conversely, since $\phi_b > 0$ and $b \ge 18$,
+    $x_4 < \frac{6}{b^2} + \frac{20}{b^4}$, while $b_4 = \lceil b^2/6 \rceil - 1 \le \frac{b^2 - 4}{6}$
+    for every even $b$ (equality when $3 \nmid b$, strictly smaller when $3 \mid b$). Hence
+    \[
+      b_4 x_4 < \frac{b^2 - 4}{6}\left(\frac{6}{b^2} + \frac{20}{b^4}\right)
+              = 1 - \frac{2}{3b^2} - \frac{40}{3b^4} < 1.
+    \]
+    Thus $b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$ for every even $b \ge 18$.
 \end{enumerate}
-For odd $b = 2m + 1 \ge 7$, $\mathbb{C}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
-(since $4m^2 + 5m > 4m^2 + 4m + 1$ for $m \ge 2$) and
-$\mathbb{C}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$, giving $b_1 = m - 1 = \frac{b-3}{2}$.
+
+\textbf{Part 2 (odd bases $b = 2m + 1 \ge 7$).} For $b = 7$, interval certification gives
+$[2, 3, 5, 7]$. For $b \ge 9$, the primes $2, 3, 5, 7$ are single digits in base $b$, so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \psi_b$ with
+$0 < \psi_b < b^{-4}$. Since $\mathrm{CE}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
+($4m^2 + 5m > 4m^2 + 4m + 1$) and $\mathrm{CE}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$,
+we obtain $b_1 = m - 1 = \frac{b-3}{2}$ and
+\[
+  x_2 = 1 - \frac{b-3}{2}\mathrm{CE}_b
+      = \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4} - \frac{b-3}{2}\psi_b.
+\]
+Using $0 < \frac{b-3}{2}\psi_b < \frac{1}{2b^3}$ gives
+$\frac{3}{2b} + \frac{2}{b^2} + \frac{7}{2b^3} < x_2 < \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}$.
+Set $b_2 = \lfloor 2b/3 \rfloor - 1 \le \frac{2b - 3}{3}$. Then for all $b \ge 9$,
+\[
+  b_2 x_2 < \frac{2b - 3}{3}\left(\frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}\right)
+          = 1 - \frac{1}{6b} + \frac{2}{3b^2} + \frac{3}{b^3} - \frac{21}{2b^4}
+          < 1 - \frac{1}{18b} < 1,
+\]
+since $\frac{2}{3b^2} + \frac{3}{b^3} \le \frac{1}{9b}$ for $b \ge 9$. For the lower bound:
+if $b \equiv 0 \pmod 3$, then $b_2 + 1 = \frac{2b}{3}$ and $(b_2 + 1)x_2 > \frac{2b}{3} \cdot \frac{3}{2b} = 1$;
+if $b \equiv 1$ or $2 \pmod 3$, then $b_2 + 1 \ge \frac{2b - 2}{3}$ and
+$(b_2 + 1)x_2 > \frac{2b - 2}{3}\bigl(\frac{3}{2b} + \frac{2}{b^2}\bigr) = 1 + \frac{1}{3b} - \frac{4}{3b^2} > 1$
+for all $b \ge 5$. Hence $b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$ for every odd $b \ge 7$.
 \end{proof}
+
+\begin{proposition}[Computational verification for small even bases and odd $b_3$]\label{prop:pierce-ce-comp}
+Interval certification in \texttt{tests/test\_theorems\_v05.py} confirms that:
+(i) $\mathrm{CE}_6$ begins $[2, 8, 19, 97]$, $\mathrm{CE}_b$ begins $[b/2 - 1, 2b - 3]$ for
+$b \in \{8, 10, 12, 14\}$, and $\mathrm{CE}_{16}$ begins $[7, 29, 38, 41]$;
+(ii) for every odd $b \in [11, 101]$ with $b \equiv 5 \pmod 6$, $b_3(\mathrm{CE}_b) = (3b - 1)/2$.
+\end{proposition}
 
 \section{Precision-failure benchmark}\label{sec:benchmark}
 
@@ -517,7 +581,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $59$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $64$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 
@@ -559,10 +623,12 @@ from $x_1 = B_1 b^{-D_1} > 0$.
 $-\log_b E_k = 2\log_b a_k - \log_b u_k$ exactly. If moreover $E_{k-1}$ is negligible against
 $B_k b^{-D_k}$, which holds for all large $k$ by Proposition~\ref{prop:bounds}, then
 $\log_b a_k = D_k - \log_b B_k + o(1)$ and the number of correct base-$b$ digits is
-$2D_k - 2\log_b B_k - \log_b u_k + o(1)$. Moreover, under \emph{signed} carry, $|E_{k-1}| \le \frac{1}{2a_{k-1}^2}$
-remains strictly smaller than $B_k b^{-D_k}$ so all denominators stay positive while $u_k \in [0, \frac{1}{2}]$
-(empirical mean $\approx \frac{1}{4}$, variance $\approx \frac{1}{48}$) and $S_N \to T_\infty$ still holds;
-without carry (\texttt{none}), $u_k = \frac{\min(r_k, B_k - r_k)}{B_k} + O(B_k b^{-D_k})$ where
+$2D_k - 2\log_b B_k - \log_b u_k + o(1)$. Moreover, under \emph{signed} carry ($a_k = \operatorname{round}(1/|x_k|)$),
+$|a_k - 1/|x_k|| \le \frac{1}{2}$ yields the exact bound $u_k = a_k^2 |E_k| \le \frac{a_k}{2a_k - 1}$
+(attained at $x_1 = 2/7$, $a_1 = 4$, $u_1 = 4/7$ in base $7$, and approaching $\frac{1}{2}$ as $a_k \to \infty$,
+with empirical tail mean $\approx \frac{1}{4}$ and variance $\approx \frac{1}{48}$; empirically all
+denominators remain positive across all tested bases while $S_N \to T_\infty$); without carry
+(\texttt{none}), $u_k = \frac{\min(r_k, B_k - r_k)}{B_k} + O(B_k b^{-D_k})$ where
 $r_k = b^{D_k} \bmod B_k$, and $S_N$ remains permanently offset from $T_\infty$ by the uncompensated
 rounding errors.
 \end{corollary}

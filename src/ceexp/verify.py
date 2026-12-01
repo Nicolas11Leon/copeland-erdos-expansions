@@ -7,12 +7,13 @@ verification.
 from __future__ import annotations
 
 import decimal
+import functools
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from .constant import int_to_digits
-from .expansions import certified_interval
+from .constant import int_from_digits, int_to_digits
+from .expansions import certified_interval, continued_fraction
 
 
 @dataclass(frozen=True)
@@ -74,17 +75,43 @@ def reconstruct_luroth(terms: list[int], n_digits: int) -> str:
     return int_to_digits(t).zfill(n_digits + 30)[:n_digits]
 
 
+def _parse_signed_int(token: str) -> int:
+    """Parse an arbitrary-size signed decimal integer without hitting Python's 4300-digit limit."""
+    if not token:
+        raise ValueError(f"Invalid integer token: {token!r}")
+    sign = 1
+    body = token
+    if body[0] in "+-":
+        if body[0] == "-":
+            sign = -1
+        body = body[1:]
+    if not body or not body.isascii() or not body.isdigit():
+        raise ValueError(f"Invalid integer token: {token!r}")
+    return sign * int_from_digits(body)
+
+
+def _default_offset(expansion: Callable[..., list[int]]) -> int:
+    target: Callable[..., list[int]] = expansion
+    if isinstance(target, functools.partial):
+        target = target.func
+    return 0 if target is continued_fraction else 1
+
+
 def parse_bfile(path: Path) -> list[tuple[int, int]]:
-    """Parse an OEIS b-file into ``(index, value)`` pairs (ignoring ``#`` comments)."""
+    """Parse an OEIS b-file into ``(index, value)`` pairs (ignoring ``#`` comments).
+
+    Requires exactly two integer columns per data line and handles arbitrary-size
+    integers (e.g. >4300-digit greedy denominators) without mutating global limits.
+    """
     pairs: list[tuple[int, int]] = []
     for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
+        body = line.split("#", 1)[0].strip()
+        if not body:
             continue
-        parts = stripped.split()
-        if len(parts) < 2:
-            raise ValueError(f"Malformed b-file line: {line!r}")
-        pairs.append((int(parts[0]), int(parts[1])))
+        parts = body.split()
+        if len(parts) != 2:
+            raise ValueError(f"Malformed b-file line (expected 2 columns): {line!r}")
+        pairs.append((_parse_signed_int(parts[0]), _parse_signed_int(parts[1])))
     return pairs
 
 
@@ -92,22 +119,21 @@ def verify_bfile(
     path: Path,
     expansion: Callable[..., list[int]],
     digits: str,
-    expected_offset: int | None = 1,
+    expected_offset: int | None = None,
 ) -> BFileVerification:
     """Verify an OEIS b-file strictly against ``certified_interval``.
 
     Checks that indices are consecutive starting from ``expected_offset`` (defaults
-    to ``1``, the standard OEIS offset for fractional expansions; pass ``None`` to
-    accept the file's first index), checks every certifiable value, and returns
-    ``status="PARTIAL"`` (``ok=False``) if the b-file has more terms than ``digits``
-    can certify.
+    to ``0`` for ``continued_fraction`` and ``1`` for all other expansions), checks
+    every certifiable value, and returns ``status="PARTIAL"`` (``ok=False``) if the
+    b-file has more terms than ``digits`` can certify.
     """
     pairs = parse_bfile(path)
     total = len(pairs)
     if total == 0:
         return BFileVerification("EMPTY", False, 0, 0, None, "b-file contains no entries")
 
-    start_idx = pairs[0][0] if expected_offset is None else expected_offset
+    start_idx = _default_offset(expansion) if expected_offset is None else expected_offset
     for pos, (idx, _) in enumerate(pairs):
         expected = start_idx + pos
         if idx != expected:
