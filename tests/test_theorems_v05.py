@@ -26,25 +26,31 @@ def _certified_pierce_base(b: int, digits_count: int = 80) -> list[int]:
 
 class TestTheoremsV05(unittest.TestCase):
     def test_theorem_pierce_ce_even_bases(self) -> None:
-        # b = 6 has b1 = 2, b2 = 8; even bases b = 8..14 satisfy [b/2 - 1, 2b - 3].
-        self.assertEqual(_certified_pierce_base(6)[:2], [2, 8])
+        # b = 6 starts [2, 8, 19, 97]; even bases b = 8..14 satisfy [b/2 - 1, 2b - 3].
+        self.assertEqual(_certified_pierce_base(6)[:4], [2, 8, 19, 97])
         for b in range(8, 15, 2):
             p = _certified_pierce_base(b)
             self.assertEqual(p[:2], [b // 2 - 1, 2 * b - 3], f"failed at b={b}")
 
-        # Even bases b = 16..60 satisfy [b/2 - 1, 2b - 3, 2b + 6].
-        for b in range(16, 61, 2):
+        # b = 16 satisfies [7, 29, 38, 41].
+        self.assertEqual(_certified_pierce_base(16)[:4], [7, 29, 38, 41])
+
+        # Even bases b = 18..100 satisfy [b/2 - 1, 2b - 3, 2b + 6, ceil(b^2/6) - 1].
+        for b in range(18, 101, 2):
             p = _certified_pierce_base(b)
-            self.assertEqual(p[:3], [b // 2 - 1, 2 * b - 3, 2 * b + 6], f"failed at b={b}")
+            b4_pred = (b * b + 5) // 6 - 1
+            self.assertEqual(
+                p[:4], [b // 2 - 1, 2 * b - 3, 2 * b + 6, b4_pred], f"failed at b={b}"
+            )
 
     def test_theorem_pierce_ce_odd_bases(self) -> None:
-        for b in range(7, 62, 2):
+        for b in range(7, 102, 2):
             p = _certified_pierce_base(b)
             self.assertEqual(p[:2], [(b - 3) // 2, (2 * b) // 3 - 1], f"failed at b={b}")
             if b % 6 == 5 and b >= 11:
                 self.assertEqual(p[2], (3 * b - 1) // 2, f"failed b3 at b={b}")
 
-    def test_signed_carry_converges_with_half_residue_band(self) -> None:
+    def test_signed_carry_converges_with_exact_residue_bound(self) -> None:
         primes = ceexp.first_primes(60)
         blks = ceexp.blocks(primes, "prime", base=10)
         signed = ceexp.blockwise_series(blks, base=10, carry="signed")
@@ -62,9 +68,21 @@ class TestTheoremsV05(unittest.TestCase):
         self.assertLess(abs(target - s_signed), Fraction(1, 10**200))
         self.assertGreater(abs(target - s_none), Fraction(1, 10**4))
 
-        # signed keeps all denominators positive and u_k <= 0.5
+        # Exact bound u_k <= a_k / (2*a_k - 1) for all signed terms (base 10 and base 7).
         self.assertTrue(all(t.denominator > 0 for t in signed))
-        self.assertTrue(all(0 <= t.u <= 0.5 for t in signed[10:]))
+        for t in signed:
+            a = abs(t.denominator)
+            self.assertLessEqual(t.u_exact, Fraction(a, 2 * a - 1))
+
+        # Base 7 attains u_0 = 4/7 > 1/2 at x_1 = 2/7, a_1 = 4 (up to fixed-point rounding 7^-W).
+        blks_b7 = ceexp.blocks(primes[:20], "prime", base=7)
+        signed_b7 = ceexp.blockwise_series(blks_b7, base=7, carry="signed")
+        self.assertEqual(signed_b7[0].denominator, 4)
+        self.assertGreater(signed_b7[0].u_exact, Fraction(1, 2))
+        self.assertLess(abs(signed_b7[0].u_exact - Fraction(4, 7)), Fraction(1, 10**50))
+        for t in signed_b7:
+            a = abs(t.denominator)
+            self.assertLessEqual(t.u_exact, Fraction(a, 2 * a - 1) + Fraction(1, 10**50))
 
     def test_none_carry_matches_modular_formula_and_early_zero_return(self) -> None:
         primes = ceexp.first_primes(60)

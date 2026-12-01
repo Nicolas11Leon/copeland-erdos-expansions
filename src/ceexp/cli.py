@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -153,8 +154,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument(
         "--offset",
         type=int,
-        default=1,
-        help="Require consecutive b-file indices starting at OFFSET (default: 1).",
+        default=None,
+        help="Require consecutive b-file indices starting at OFFSET (default: 0 for continued_fraction, 1 otherwise).",
     )
     p_ver.set_defaults(func=_cmd_verify)
 
@@ -164,15 +165,19 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
-    if args.command == "bench":
-        bench_argv = [str(args.n_digits)]
-        if args.memory:
-            bench_argv.append("--memory")
-        if args.output:
-            bench_argv.extend(["--output", args.output])
-        bench_main(bench_argv)
-        return 0
-    return int(args.func(args))
+    try:
+        if args.command == "bench":
+            bench_argv = [str(args.n_digits)]
+            if args.memory:
+                bench_argv.append("--memory")
+            if args.output:
+                bench_argv.extend(["--output", args.output])
+            bench_main(bench_argv)
+            return 0
+        return int(args.func(args))
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

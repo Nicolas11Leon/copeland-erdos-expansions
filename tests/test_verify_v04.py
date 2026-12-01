@@ -5,7 +5,7 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -107,8 +107,11 @@ class TestVerifyV04(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             pi_file = Path(tmp) / "pi.txt"
             pi_file.write_text("3.14159265358979323846264338327950288419716939937510\n", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                cli.main(["certify", "--digits-file", str(pi_file), "--digits", "50"])
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc_err = cli.main(["certify", "--digits-file", str(pi_file), "--digits", "50"])
+            self.assertEqual(rc_err, 3)
+            self.assertIn("ERROR:", err_buf.getvalue())
 
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -117,6 +120,43 @@ class TestVerifyV04(unittest.TestCase):
                 )
             self.assertEqual(rc, 0)
             self.assertIn("Certified", buf.getvalue())
+
+    def test_bfile_extra_columns_large_ints_and_cf_default_offset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # Extra column must be rejected (ValueError in API, exit code 3 in CLI).
+            extra = Path(tmp) / "extra.txt"
+            extra.write_text("1 5 999\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                verify.parse_bfile(extra)
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc_extra = cli.main(["verify", "--bfile", str(extra), "--expansion", "engel", "--digits", "100"])
+            self.assertEqual(rc_extra, 3)
+            self.assertIn("ERROR:", err_buf.getvalue())
+
+            # Arbitrary-size integer (>4300 digits) must parse without hitting Python's str limit.
+            huge = Path(tmp) / "huge.txt"
+            huge_val = "1" + ("0" * 5000)
+            huge.write_text(f"1 {huge_val}\n", encoding="utf-8")
+            parsed = verify.parse_bfile(huge)
+            self.assertEqual(parsed[0][0], 1)
+            self.assertEqual(parsed[0][1], 10**5000)
+
+            # Continued fraction b-file starting at OEIS offset 0 must succeed by default.
+            cf_terms = ceexp.certified_interval(ceexp.continued_fraction, ceexp.copeland_erdos_digits(200))[:10]
+            cf_file = Path(tmp) / "cf.txt"
+            cf_file.write_text(
+                "\n".join(f"{i} {v}" for i, v in enumerate(cf_terms, start=0)) + "\n",
+                encoding="utf-8",
+            )
+            res_cf = verify.verify_bfile(cf_file, ceexp.continued_fraction, ceexp.copeland_erdos_digits(200))
+            self.assertEqual(res_cf.status, "OK")
+            self.assertTrue(res_cf.ok)
+            buf_cf = io.StringIO()
+            with redirect_stdout(buf_cf):
+                rc_cf = cli.main(["verify", "--bfile", str(cf_file), "--expansion", "continued_fraction", "--digits", "200"])
+            self.assertEqual(rc_cf, 0)
+            self.assertIn("OK:", buf_cf.getvalue())
 
     def test_partial_wrapper_uses_fast_single_pass(self) -> None:
         digits = ceexp.copeland_erdos_digits(1000)
