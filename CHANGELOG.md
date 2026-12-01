@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Documentation: README and `CITATION.cff` now list the Zenodo concept DOI (`10.5281/zenodo.24693622`) and the version DOI of v0.4.2 (`10.5281/zenodo.24705414`).
+
 ## v0.4.2 (2026-11-30)
 - Fixed `verify_bfile` and `ceexp verify` so partial b-files (more terms than `digits` can certify) return `PARTIAL` (exit code 2) instead of false `OK`, and strictly validate consecutive OEIS indices (`INDEX_ERROR`, exit code 1).
 - Added external OEIS `A262597` (80-term Lüroth expansion of `e - 2`) to `test_reference.py`.
