@@ -98,12 +98,29 @@ class TestProperties(unittest.TestCase):
                     self.assertAlmostEqual(float(term.u_exact), term.u, places=8)
 
     def test_multiplicative_order_large_primes_exact_minimality(self) -> None:
-        for p in (1_000_000_000_039, 100_000_000_000_031):
+        # 60_013_200_343 - 1 = 2 * 3 * 100003 * 100019 (forces Pollard's rho split).
+        for p in (60_013_200_343, 1_000_000_000_039, 100_000_000_000_031):
             ord_10 = ceexp.multiplicative_order(10, p)
             self.assertEqual((p - 1) % ord_10, 0)
             self.assertEqual(pow(10, ord_10, p), 1)
             for q in _prime_factors(ord_10):
                 self.assertNotEqual(pow(10, ord_10 // q, p), 1)
+
+    def test_input_validation_rejects_invalid_domains(self) -> None:
+        with self.assertRaises(ValueError):
+            ceexp.digits_in_base(5, base=1)
+        with self.assertRaises(ValueError):
+            ceexp.digits_in_base(0, base=10)
+        with self.assertRaises(ValueError):
+            ceexp.prime_blockwise_series(5, base=1)
+        with self.assertRaises(ValueError):
+            ceexp.multiplicative_order(10, 10)
+        with self.assertRaises(ValueError):
+            ceexp.multiplicative_order(2, 15)
+        with self.assertRaises(ValueError):
+            ceexp.legendre(10, 2)
+        with self.assertRaises(ValueError):
+            ceexp.legendre(10, 15)
 
 
 if __name__ == "__main__":

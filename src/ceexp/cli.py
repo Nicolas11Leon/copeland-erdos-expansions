@@ -91,6 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench = sub.add_parser("bench", help="Run the precision-failure benchmark.")
     p_bench.add_argument("n_digits", nargs="?", type=int, default=50_000)
     p_bench.add_argument("--memory", action="store_true", help="Measure peak KB separately.")
+    p_bench.add_argument("--output", help="Optional path to save the JSON report.")
 
     p_ord = sub.add_parser("order", help="Compute multiplicative order of a mod prime p.")
     p_ord.add_argument("a", type=int)
@@ -107,6 +108,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         bench_argv = ["ceexp-bench", str(args.n_digits)]
         if args.memory:
             bench_argv.append("--memory")
+        if args.output:
+            bench_argv.extend(["--output", args.output])
         old_argv = sys.argv
         try:
             sys.argv = bench_argv
