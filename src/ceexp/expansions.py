@@ -3,7 +3,7 @@
 Every function takes the real as an exact rational n/d (typically d = 10^N for N known
 digits) and returns only terms that the available precision certifies: a term is emitted
 only while the digits it consumes stay below the precision budget minus `guard` digits.
-Callers should still confirm terms by recomputing at a higher precision (see verify.py).
+Use ``certified_interval`` for a formal interval proof over [0.digits, 0.digits + 10^-N].
 
 Definitions (x > 0):
   Engel:   x = 1/a1 + 1/(a1 a2) + 1/(a1 a2 a3) + ...,  a_k = ceil(1/x_k),  x_{k+1} = a_k x_k - 1
@@ -161,5 +161,4 @@ __all__ = [
     "certified",
     "certified_interval",
     "common_prefix",
-    "log10",
 ]

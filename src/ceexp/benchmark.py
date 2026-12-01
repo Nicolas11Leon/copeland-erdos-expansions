@@ -23,7 +23,7 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     mpmath = None
 
-from .constant import copeland_erdos_digits, digits_in_base
+from .constant import copeland_erdos_digits, digits_in_base, int_to_digits
 from .expansions import (
     certified_interval,
     continued_fraction,
@@ -51,8 +51,6 @@ def _champernowne_digits(n_digits: int, base: int) -> list[int]:
 
 
 def _base_digits_to_decimal_str(digits: list[int], base: int, n_digits: int) -> str:
-    sys.set_int_max_str_digits(max(10000, n_digits + 100))
-
     def to_int(seq: list[int], cache: dict[int, int]) -> int:
         n = len(seq)
         if n <= 64:
@@ -68,7 +66,7 @@ def _base_digits_to_decimal_str(digits: list[int], base: int, n_digits: int) -> 
 
     num = to_int(digits, {})
     scaled = (num * (10**n_digits)) // (base ** len(digits))
-    return str(scaled).zfill(n_digits)
+    return int_to_digits(scaled).zfill(n_digits)
 
 
 def run_float64(digits: str, mode: str, max_terms: int) -> list[int]:
@@ -183,15 +181,21 @@ def first_divergence_index(truth: list[int], candidate: list[int]) -> int | None
     return None
 
 
-def _measure(fn: Callable[[], list[int]]) -> tuple[list[int], float, float]:
-    """Run `fn` and return (result, elapsed_ms, peak_kb)."""
-    tracemalloc.start()
+def _measure(
+    fn: Callable[[], list[int]], measure_memory: bool = False
+) -> tuple[list[int], float, float | None]:
+    """Run `fn` cleanly for timing; optionally measure peak KB in a separate pass."""
     ts = time.monotonic()
     res = fn()
     ms = round((time.monotonic() - ts) * 1000, 2)
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    return res, ms, round(peak / 1024, 1)
+    peak_kb: float | None = None
+    if measure_memory:
+        tracemalloc.start()
+        fn()
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        peak_kb = round(peak / 1024, 1)
+    return res, ms, peak_kb
 
 
 def build_benchmark_constants(n_digits: int) -> dict[str, str]:
@@ -214,6 +218,7 @@ def run_benchmark(
     decimal_precs: tuple[int, ...] = (50, 200, 1000),
     trunc_digits: tuple[int, ...] = (500, 2000),
     modes: tuple[str, ...] = ("engel", "pierce", "luroth", "continued_fraction"),
+    measure_memory: bool = False,
 ) -> dict[str, object]:
     """Benchmark uncertified engines against interval-certified ground truth."""
     constants = build_benchmark_constants(n_digits)
@@ -227,19 +232,22 @@ def run_benchmark(
         case_entry: dict[str, object] = {}
         for mode in modes:
             exp_fn = EXPANSIONS[mode]
-            truth, cert_ms, cert_kb = _measure(lambda: certified_interval(exp_fn, digits))
+            truth, cert_ms, cert_kb = _measure(
+                lambda: certified_interval(exp_fn, digits), measure_memory=measure_memory
+            )
             max_terms = len(truth)
             engines: dict[str, object] = {}
 
             def record(label: str, fn: Callable[[], list[int]]) -> None:
-                cand, ms, kb = _measure(fn)
+                cand, ms, kb = _measure(fn, measure_memory=measure_memory)
                 div_k = first_divergence_index(truth, cand)
                 entry: dict[str, object] = {
                     "terms_produced": len(cand),
                     "first_divergence_k": div_k,
                     "elapsed_ms": ms,
-                    "peak_kb": kb,
                 }
+                if kb is not None:
+                    entry["peak_kb"] = kb
                 if div_k is not None:
                     entry["truth_term"] = str(truth[div_k - 1])[:24]
                     entry["engine_term"] = str(cand[div_k - 1])[:24]
@@ -265,19 +273,23 @@ def run_benchmark(
                         ),
                     )
 
-            case_entry[mode] = {
+            entry_mode: dict[str, object] = {
                 "certified_terms": max_terms,
                 "certified_elapsed_ms": cert_ms,
-                "certified_peak_kb": cert_kb,
                 "engines": engines,
             }
+            if cert_kb is not None:
+                entry_mode["certified_peak_kb"] = cert_kb
+            case_entry[mode] = entry_mode
         report["cases"][name] = case_entry
     return report
 
 
 def main() -> None:
-    n_digits = int(sys.argv[1]) if len(sys.argv) > 1 else 50_000
-    report = run_benchmark(n_digits=n_digits)
+    args = [a for a in sys.argv[1:] if a != "--memory"]
+    measure_memory = "--memory" in sys.argv[1:]
+    n_digits = int(args[0]) if args else 50_000
+    report = run_benchmark(n_digits=n_digits, measure_memory=measure_memory)
 
     repo_root = Path(__file__).resolve().parent.parent.parent
     if (repo_root / "pyproject.toml").exists():
@@ -298,9 +310,14 @@ def main() -> None:
                 else f"{eng}=ok({info['terms_produced']})"
                 for eng, info in data["engines"].items()
             )
+            mem_str = (
+                f", {data['certified_peak_kb']:.0f}KB"
+                if "certified_peak_kb" in data
+                else ""
+            )
             print(
                 f"  {name:18s} [{mode:18s}] cert={data['certified_terms']:5d} "
-                f"({data['certified_elapsed_ms']:.0f}ms, {data['certified_peak_kb']:.0f}KB) -> {summary}"
+                f"({data['certified_elapsed_ms']:.0f}ms{mem_str}) -> {summary}"
             )
     print(f"Saved report to {out_path}")
 
