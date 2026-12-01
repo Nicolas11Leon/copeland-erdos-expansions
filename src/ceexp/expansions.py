@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import functools
 import warnings
+from collections.abc import Callable
+from typing import Any
 
 try:
-    import gmpy2  # type: ignore[import-not-found]
+    import gmpy2
 except ImportError:  # pragma: no cover - optional dependency
     gmpy2 = None
 
@@ -184,7 +186,9 @@ def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> li
     return out
 
 
-def _resolve_fast_mode(expansion, kw: dict[str, int]) -> tuple[str | None, int]:
+def _resolve_fast_mode(
+    expansion: Callable[..., list[int]], kw: dict[str, Any]
+) -> tuple[str | None, int]:
     """Return (mode, max_terms) if `expansion` is eligible for single-pass certification."""
     target = expansion
     merged_kw = dict(kw)
@@ -210,7 +214,9 @@ def _resolve_fast_mode(expansion, kw: dict[str, int]) -> tuple[str | None, int]:
     return None, 0
 
 
-def certified_interval(expansion, digits: str, **kw) -> list[int]:
+def certified_interval(
+    expansion: Callable[..., list[int]], digits: str, **kw: Any
+) -> list[int]:
     """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
 
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
@@ -232,7 +238,9 @@ def certified_interval(expansion, digits: str, **kw) -> list[int]:
     return common_prefix(expansion(n_int, d, **kw), expansion(n_int + 1, d, **kw))
 
 
-def certified(expansion, digits: str, *, ratio: int = 2, **kw) -> list[int]:
+def certified(
+    expansion: Callable[..., list[int]], digits: str, *, ratio: int = 2, **kw: Any
+) -> list[int]:
     """Deprecated heuristic check: terms that agree when precision is cut by `ratio`.
 
     Use ``certified_interval`` for a formal mathematical proof of every returned term.
