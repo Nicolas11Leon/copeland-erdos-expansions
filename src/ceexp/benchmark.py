@@ -279,12 +279,11 @@ def main() -> None:
     n_digits = int(sys.argv[1]) if len(sys.argv) > 1 else 50_000
     report = run_benchmark(n_digits=n_digits)
 
-    out_path = (
-        Path(__file__).resolve().parent.parent.parent
-        / "experiments"
-        / "results"
-        / "precision_benchmark.json"
-    )
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    if (repo_root / "pyproject.toml").exists():
+        out_path = repo_root / "experiments" / "results" / "precision_benchmark.json"
+    else:
+        out_path = Path.cwd() / "precision_benchmark.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
