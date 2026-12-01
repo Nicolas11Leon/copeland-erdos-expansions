@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Documentation: README and `CITATION.cff` now list the Zenodo concept DOI (`10.5281/zenodo.24693622`) and the version DOI of v0.4.3 (`10.5281/zenodo.24705826`).
+
 ## v0.4.3 (2026-11-30)
 - **Correctness fix**: Removed `__wrapped__` unwrapping in `certified_interval` so semantic decorators using `@functools.wraps` (e.g. computing the expansion of `2x`) are never silently bypassed to the raw single-pass kernel; added regression test.
 - **Strict default offset**: `verify_bfile` and `ceexp verify` now default to `offset=1`, rejecting shifted OEIS b-files by default without requiring `--offset`.
