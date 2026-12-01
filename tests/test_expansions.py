@@ -10,14 +10,14 @@ DIGITS = copeland_erdos_digits(6000)
 
 class TestExpansions(unittest.TestCase):
     def test_engel_two_engines_and_reconstruction(self):
-        terms = certified(engel, DIGITS)
+        terms = certified_interval(engel, DIGITS)
         self.assertGreater(len(terms), 100)
         self.assertEqual(terms[:6], [5, 6, 15, 15, 20, 360])
         self.assertEqual(engel_decimal(DIGITS, len(terms)), terms)
         self.assertGreater(matching_digits(reconstruct(terms, False, 6000), DIGITS), 2900)
 
     def test_pierce_two_engines_and_reconstruction(self):
-        terms = certified(pierce, DIGITS)
+        terms = certified_interval(pierce, DIGITS)
         self.assertGreater(len(terms), 100)
         self.assertEqual(terms[:6], [4, 17, 35, 133, 611, 725])
         self.assertEqual(pierce_decimal(DIGITS, len(terms)), terms)
@@ -25,7 +25,9 @@ class TestExpansions(unittest.TestCase):
 
     def test_interval_certificate_agrees_with_precision_doubling(self):
         for f in (engel, pierce, greedy_egyptian):
-            a, b = certified_interval(f, DIGITS), certified(f, DIGITS)
+            a = certified_interval(f, DIGITS)
+            with self.assertWarns(DeprecationWarning):
+                b = certified(f, DIGITS)
             k = min(len(a), len(b))
             self.assertGreater(k, 10)
             self.assertEqual(a[:k], b[:k], f.__name__)
@@ -37,7 +39,7 @@ class TestExpansions(unittest.TestCase):
             self.assertEqual(long[: len(short)], short, f.__name__)
 
     def test_greedy_first_terms(self):
-        terms = certified(greedy_egyptian, DIGITS)
+        terms = certified_interval(greedy_egyptian, DIGITS)
         self.assertEqual(terms[:5], [5, 29, 815, 725041, 857823500393])
 
 

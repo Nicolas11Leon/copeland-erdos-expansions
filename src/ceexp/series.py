@@ -13,7 +13,7 @@ Block rules:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from .constant import digits_in_base, first_primes
@@ -41,7 +41,13 @@ def blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]
 class SeriesTerm:
     denominator: int   # signed for the "signed" mode
     u: float           # 9-digit float summary of u_k = a_k^2 * |E_k|
-    u_exact: Fraction = Fraction(0)  # exact rational u_k = a_k^2 * |E_k|
+    _u_num: int = field(default=0, repr=False, compare=False)
+    _u_den: int = field(default=1, repr=False, compare=False)
+
+    @property
+    def u_exact(self) -> Fraction:
+        """Exact rational u_k = a_k^2 * |E_k|, computed lazily on access."""
+        return Fraction(self._u_num, self._u_den)
 
 
 def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]:
@@ -61,8 +67,7 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
         if carry == "none":
             a = (2 * base**pos + value) // (2 * value)      # round(base^pos / value)
             err = abs(block - S // a)
-            u_ex = Fraction(a * a * err, S)
-            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9, u_ex))
+            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9, a * a * err, S))
             continue
         x = target - acc
         if carry == "ceil":
@@ -76,8 +81,7 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
             a = (2 * S + abs(x)) // (2 * abs(x))
         acc += sign * (S // a)
         err = abs(target - acc)
-        u_ex = Fraction(a * a * err, S)
-        out.append(SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9, u_ex))
+        out.append(SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9, a * a * err, S))
     return out
 
 

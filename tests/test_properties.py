@@ -4,13 +4,16 @@ import decimal
 import random
 import sys
 import unittest
+from fractions import Fraction
+from math import isqrt
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
-from ceexp import verify  # noqa: E402
+from ceexp import benchmark, verify  # noqa: E402
+from ceexp.residue import _prime_factors  # noqa: E402
 
 
 class TestProperties(unittest.TestCase):
@@ -32,6 +35,15 @@ class TestProperties(unittest.TestCase):
         self.assertEqual(ceexp.int_to_digits(parsed), big_str)
         self.assertEqual(sys.get_int_max_str_digits(), orig_max_digits)
 
+        # Benchmark must also leave sys.get_int_max_str_digits untouched.
+        benchmark.run_benchmark(
+            n_digits=5000,
+            decimal_precs=(50,),
+            trunc_digits=(500,),
+            modes=("engel",),
+        )
+        self.assertEqual(sys.get_int_max_str_digits(), orig_max_digits)
+
     def test_interval_certificate_property_random_reals(self) -> None:
         rng = random.Random(2026)
         expansions = (
@@ -44,7 +56,6 @@ class TestProperties(unittest.TestCase):
             prefix = "".join(str(rng.randrange(10)) for _ in range(250))
             if set(prefix) <= {"0"}:
                 continue
-            # Pick a random interior point inside (L, U) by appending 40 random digits.
             interior = prefix + "".join(str(rng.randrange(10)) for _ in range(40))
             n_int = ceexp.int_from_digits(interior)
             d_int = 10 ** len(interior)
@@ -55,6 +66,23 @@ class TestProperties(unittest.TestCase):
                 inner_terms = exp_fn(n_int, d_int)
                 self.assertEqual(inner_terms[: len(cert)], cert)
 
+    def test_luroth_external_reference_and_reconstruction(self) -> None:
+        # 2/5 = 0.4 has the exact periodic Luroth expansion [3, 3, 3, ...].
+        self.assertEqual(ceexp.luroth(2 * 10**60, 5 * 10**60)[:10], [3] * 10)
+
+        # Reconstruct sqrt(2) - 1 from its certified Luroth terms and verify digits.
+        K = 200
+        sqrt2_m1 = ceexp.int_to_digits(isqrt(2 * 10 ** (2 * K)) - 10**K).zfill(K)
+        terms = ceexp.certified_interval(ceexp.luroth, sqrt2_m1)
+        self.assertGreater(len(terms), 80)
+        val = Fraction(0)
+        prefix_prod = 1
+        for a in terms[:40]:
+            val += Fraction(1, a * prefix_prod)
+            prefix_prod *= a * (a - 1)
+        recon_digits = ceexp.int_to_digits((val.numerator * 10**40) // val.denominator).zfill(40)
+        self.assertEqual(recon_digits[:35], sqrt2_m1[:35])
+
     def test_series_u_exact_property_and_alias(self) -> None:
         for rule in ("prime", "digit", "mod_base", "digital_root"):
             for carry in ("ceil", "signed", "none"):
@@ -62,18 +90,20 @@ class TestProperties(unittest.TestCase):
                 s2 = ceexp.nico_leon_series(15, rule=rule, base=10, carry=carry)
                 self.assertEqual(s1, s2)
                 for term in s1:
+                    a = abs(term.denominator)
                     self.assertGreaterEqual(term.u_exact, 0)
-                    self.assertLess(term.u_exact, 1)
+                    # Proven bound from Prop 6: u_k < a / (a - 1) for a >= 2.
+                    if a >= 2:
+                        self.assertLess(term.u_exact, Fraction(a, a - 1))
                     self.assertAlmostEqual(float(term.u_exact), term.u, places=8)
 
-    def test_multiplicative_order_large_primes(self) -> None:
-        # Primes > 10^12 where naive sqrt(p) trial division is slow.
+    def test_multiplicative_order_large_primes_exact_minimality(self) -> None:
         for p in (1_000_000_000_039, 100_000_000_000_031):
             ord_10 = ceexp.multiplicative_order(10, p)
             self.assertEqual((p - 1) % ord_10, 0)
             self.assertEqual(pow(10, ord_10, p), 1)
-            # Verify minimality by checking no prime divisor of ord_10 reduces it.
-            self.assertGreater(ord_10, 1)
+            for q in _prime_factors(ord_10):
+                self.assertNotEqual(pow(10, ord_10 // q, p), 1)
 
 
 if __name__ == "__main__":
