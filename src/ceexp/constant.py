@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import sys
 import warnings
+from collections.abc import Iterator
 from contextlib import contextmanager
 from itertools import accumulate
 
@@ -18,7 +19,7 @@ _SAFE_BIT_LEN = 13000  # 2^13000 < 10^3914 < 10^4300
 
 
 @contextmanager
-def unlimited_int_digits():
+def unlimited_int_digits() -> Iterator[None]:
     """Deprecated: mutates the process-global int <-> str limit (not thread-safe).
 
     Prefer ``int_from_digits`` and ``int_to_digits``, which convert arbitrary-size

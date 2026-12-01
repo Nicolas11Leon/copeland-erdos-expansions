@@ -13,11 +13,13 @@ Definitions (x > 0):
 """
 from __future__ import annotations
 
+import functools
 import warnings
-from math import log10
+from collections.abc import Callable
+from typing import Any
 
 try:
-    import gmpy2  # type: ignore[import-not-found]
+    import gmpy2
 except ImportError:  # pragma: no cover - optional dependency
     gmpy2 = None
 
@@ -184,21 +186,49 @@ def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> li
     return out
 
 
-def certified_interval(expansion, digits: str, **kw) -> list[int]:
+def _resolve_fast_mode(
+    expansion: Callable[..., list[int]], kw: dict[str, Any]
+) -> tuple[str | None, int]:
+    """Return (mode, max_terms) if `expansion` is eligible for single-pass certification."""
+    target = expansion
+    merged_kw = dict(kw)
+    if isinstance(target, functools.partial):
+        if target.args:
+            return None, 0
+        if target.keywords:
+            merged_kw = {**target.keywords, **merged_kw}
+        target = target.func
+    target = getattr(target, "__wrapped__", target)
+
+    if any(k not in ("max_terms", "guard") for k in merged_kw):
+        return None, 0
+    if merged_kw.get("guard", 40) != 40:
+        return None, 0
+    max_terms = int(merged_kw.get("max_terms", 10**6))
+    if target is engel:
+        return "engel", max_terms
+    if target is pierce:
+        return "pierce", max_terms
+    if target is luroth:
+        return "luroth", max_terms
+    return None, 0
+
+
+def certified_interval(
+    expansion: Callable[..., list[int]], digits: str, **kw: Any
+) -> list[int]:
     """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
 
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
     sharing their first k terms is an interval, and each map is continuous and monotone
     on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    single-pass outward bit-pruning for Engel, Pierce, and Luroth, and ``gmpy2.mpz``
-    automatically when installed.
+    single-pass outward bit-pruning for Engel, Pierce, and Luroth (including
+    ``functools.partial`` and ``__wrapped__`` wrappers when ``guard`` is default 40),
+    and ``gmpy2.mpz`` automatically when installed.
     """
-    if expansion is engel and "guard" not in kw:
-        return _certified_single_pass("engel", digits, max_terms=kw.get("max_terms", 10**6))
-    if expansion is pierce and "guard" not in kw:
-        return _certified_single_pass("pierce", digits, max_terms=kw.get("max_terms", 10**6))
-    if expansion is luroth and "guard" not in kw:
-        return _certified_single_pass("luroth", digits, max_terms=kw.get("max_terms", 10**6))
+    mode, max_terms = _resolve_fast_mode(expansion, kw)
+    if mode is not None:
+        return _certified_single_pass(mode, digits, max_terms=max_terms)
     n_int = int_from_digits(digits)
     if gmpy2 is not None:
         n = gmpy2.mpz(n_int)
@@ -208,7 +238,9 @@ def certified_interval(expansion, digits: str, **kw) -> list[int]:
     return common_prefix(expansion(n_int, d, **kw), expansion(n_int + 1, d, **kw))
 
 
-def certified(expansion, digits: str, *, ratio: int = 2, **kw) -> list[int]:
+def certified(
+    expansion: Callable[..., list[int]], digits: str, *, ratio: int = 2, **kw: Any
+) -> list[int]:
     """Deprecated heuristic check: terms that agree when precision is cut by `ratio`.
 
     Use ``certified_interval`` for a formal mathematical proof of every returned term.

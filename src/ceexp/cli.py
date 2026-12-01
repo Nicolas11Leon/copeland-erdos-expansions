@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -18,24 +17,39 @@ from .verify import verify_bfile
 CLI_EXPANSIONS = {**EXPANSIONS, "greedy": greedy_egyptian}
 
 
-def _load_digits_file(path: Path, limit: int | None) -> str:
+def _load_digits_file(
+    path: Path, limit: int | None, *, strip_integer_part: bool = False
+) -> str:
     raw = path.read_text(encoding="utf-8").strip()
     if "." in raw:
-        raw = raw.split(".", 1)[1]
+        int_part, frac_part = raw.split(".", 1)
+        int_digits = re.sub(r"\D", "", int_part)
+        if int_digits and set(int_digits) != {"0"} and not strip_integer_part:
+            raise ValueError(
+                f"Non-zero integer part {int_digits!r} in {path}; "
+                "expansions operate on (0, 1). Pass --strip-integer-part to use the fractional part."
+            )
+        raw = frac_part
     digits = re.sub(r"\D", "", raw)
     if not digits:
         raise ValueError(f"No decimal digits found in {path}")
     return digits[:limit] if limit is not None else digits
 
 
-def _cmd_certify(args: argparse.Namespace) -> int:
+def _resolve_digits(args: argparse.Namespace) -> str:
     if args.digits_file:
-        digits = _load_digits_file(Path(args.digits_file), args.digits)
-    elif args.constant == "champernowne-10":
-        digits = "".join(str(d) for d in _champernowne_digits(args.digits, 10))
-    else:
-        digits = copeland_erdos_digits(args.digits)
+        return _load_digits_file(
+            Path(args.digits_file),
+            args.digits,
+            strip_integer_part=getattr(args, "strip_integer_part", False),
+        )
+    if args.constant == "champernowne-10":
+        return "".join(str(d) for d in _champernowne_digits(args.digits, 10))
+    return copeland_erdos_digits(args.digits)
 
+
+def _cmd_certify(args: argparse.Namespace) -> int:
+    digits = _resolve_digits(args)
     exp_fn = CLI_EXPANSIONS[args.expansion]
     terms = certified_interval(exp_fn, digits)
     shown = terms[: args.limit] if args.limit else terms
@@ -51,19 +65,19 @@ def _cmd_order(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
-    if args.digits_file:
-        digits = _load_digits_file(Path(args.digits_file), args.digits)
-    elif args.constant == "champernowne-10":
-        digits = "".join(str(d) for d in _champernowne_digits(args.digits, 10))
-    else:
-        digits = copeland_erdos_digits(args.digits)
-
+    digits = _resolve_digits(args)
     exp_fn = CLI_EXPANSIONS[args.expansion]
-    ok, checked, mismatch = verify_bfile(Path(args.bfile), exp_fn, digits)
-    if ok:
-        print(f"OK: {checked} terms in {args.bfile} match certified {args.expansion}.")
+    res = verify_bfile(
+        Path(args.bfile),
+        exp_fn,
+        digits,
+        expected_offset=args.offset,
+    )
+    print(f"{res.status}: {res.detail}")
+    if res.status == "OK":
         return 0
-    print(f"FAIL: mismatch at term {mismatch} (checked {checked} terms).")
+    if res.status == "PARTIAL":
+        return 2
     return 1
 
 
@@ -91,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_cert.add_argument(
         "--digits-file",
         help="Path to a text file containing fractional digits (0.xxxx or xxxx).",
+    )
+    p_cert.add_argument(
+        "--strip-integer-part",
+        action="store_true",
+        help="Allow and discard a non-zero integer part before '.' in --digits-file.",
     )
     p_cert.add_argument(
         "--digits",
@@ -129,7 +148,14 @@ def build_parser() -> argparse.ArgumentParser:
         default="copeland-erdos",
     )
     p_ver.add_argument("--digits-file", help="Optional custom digits file.")
+    p_ver.add_argument("--strip-integer-part", action="store_true")
     p_ver.add_argument("--digits", type=int, default=5000)
+    p_ver.add_argument(
+        "--offset",
+        type=int,
+        default=None,
+        help="Require consecutive b-file indices starting at OFFSET (default: first index).",
+    )
     p_ver.set_defaults(func=_cmd_verify)
 
     return parser
@@ -139,17 +165,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.command == "bench":
-        bench_argv = ["ceexp-bench", str(args.n_digits)]
+        bench_argv = [str(args.n_digits)]
         if args.memory:
             bench_argv.append("--memory")
         if args.output:
             bench_argv.extend(["--output", args.output])
-        old_argv = sys.argv
-        try:
-            sys.argv = bench_argv
-            bench_main()
-        finally:
-            sys.argv = old_argv
+        bench_main(bench_argv)
         return 0
     return int(args.func(args))
 

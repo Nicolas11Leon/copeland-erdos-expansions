@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.2 (2026-11-30)
+- Fixed `verify_bfile` and `ceexp verify` so partial b-files (more terms than `digits` can certify) return `PARTIAL` (exit code 2) instead of false `OK`, and strictly validate consecutive OEIS indices (`INDEX_ERROR`, exit code 1).
+- Added external OEIS `A262597` (80-term Lüroth expansion of `e - 2`) to `test_reference.py`.
+- Extended `certified_interval` fast single-pass detection to `functools.partial` and `__wrapped__` wrappers with default `guard=40`.
+- Single-source `__version__ = "0.4.2"` in `ceexp/__init__.py` read dynamically by `pyproject.toml`.
+- `ceexp bench` passes arguments directly to `benchmark.main(argv)` without mutating `sys.argv`; `--digits-file` rejects non-zero integer parts unless `--strip-integer-part` is passed.
+- Unified CI into `.github/workflows/ci.yml` (removed duplicate `tests.yml`) with Python 3.11–3.13, `--fail-under=88` coverage gate, expanded `ruff`, and stricter `mypy`.
+
 ## v0.4.0 (2026-11-30)
 - Extended single-pass outward bit-pruning certification to `luroth` (`N=50,000`: `1,925 ms` -> `1,344 ms` and `56,459` certified terms, +39% more terms from the same digits).
 - Added OEIS b-file verification API (`verify_bfile`, `parse_bfile`, `reconstruct_luroth`) and `ceexp verify` CLI subcommand.

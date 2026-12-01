@@ -17,7 +17,7 @@ import time
 import tracemalloc
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 try:
     import mpmath
@@ -287,8 +287,8 @@ def run_benchmark(
     return report
 
 
-def main() -> None:
-    raw_args = list(sys.argv[1:])
+def main(argv: Sequence[str] | None = None) -> None:
+    raw_args = list(sys.argv[1:] if argv is None else argv)
     measure_memory = "--memory" in raw_args
     out_override: str | None = None
     pos_args: list[str] = []
