@@ -9,10 +9,10 @@ with wall-clock time and peak memory.
 
 from __future__ import annotations
 
+import argparse
 import decimal
 import json
 import math
-import sys
 import time
 import tracemalloc
 from functools import partial
@@ -223,6 +223,8 @@ def run_benchmark(
     measure_memory: bool = False,
 ) -> dict[str, Any]:
     """Benchmark uncertified engines against interval-certified ground truth."""
+    if n_digits <= 0:
+        raise ValueError("n_digits must be a positive integer")
     constants = build_benchmark_constants(n_digits)
     cases: dict[str, Any] = {}
     report: dict[str, Any] = {
@@ -287,33 +289,39 @@ def run_benchmark(
     return report
 
 
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ceexp-bench",
+        description="Run the precision-failure benchmark for ceexp.",
+    )
+    parser.add_argument(
+        "n_digits",
+        nargs="?",
+        type=int,
+        default=50_000,
+        help="Number of decimal digits to benchmark (must be > 0, default: 50000).",
+    )
+    parser.add_argument(
+        "--memory",
+        action="store_true",
+        help="Measure peak KB separately via tracemalloc.",
+    )
+    parser.add_argument(
+        "--output",
+        help="Optional output JSON path (default: ./precision_benchmark.json in CWD).",
+    )
+    return parser
+
+
 def main(argv: Sequence[str] | None = None) -> None:
-    raw_args = list(sys.argv[1:] if argv is None else argv)
-    measure_memory = "--memory" in raw_args
-    out_override: str | None = None
-    pos_args: list[str] = []
-    i = 0
-    while i < len(raw_args):
-        if raw_args[i] == "--memory":
-            i += 1
-        elif raw_args[i] == "--output" and i + 1 < len(raw_args):
-            out_override = raw_args[i + 1]
-            i += 2
-        else:
-            pos_args.append(raw_args[i])
-            i += 1
+    parser = _build_parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    n_digits: int = args.n_digits
+    if n_digits <= 0:
+        raise ValueError("n_digits must be a positive integer")
+    report = run_benchmark(n_digits=n_digits, measure_memory=args.memory)
 
-    n_digits = int(pos_args[0]) if pos_args else 50_000
-    report = run_benchmark(n_digits=n_digits, measure_memory=measure_memory)
-
-    if out_override is not None:
-        out_path = Path(out_override)
-    else:
-        repo_root = Path(__file__).resolve().parent.parent.parent
-        if (repo_root / "pyproject.toml").exists():
-            out_path = repo_root / "experiments" / "results" / "precision_benchmark.json"
-        else:
-            out_path = Path.cwd() / "precision_benchmark.json"
+    out_path = Path(args.output) if args.output is not None else Path.cwd() / "precision_benchmark.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

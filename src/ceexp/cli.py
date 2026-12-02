@@ -42,6 +42,8 @@ def _load_digits_file(
 
 
 def _resolve_digits(args: argparse.Namespace) -> str:
+    if args.digits <= 0:
+        raise CLIInputError("--digits must be a positive integer")
     if args.digits_file:
         return _load_digits_file(
             Path(args.digits_file),
@@ -54,6 +56,8 @@ def _resolve_digits(args: argparse.Namespace) -> str:
 
 
 def _cmd_certify(args: argparse.Namespace) -> int:
+    if args.limit < 0:
+        raise CLIInputError("--limit must be non-negative")
     digits = _resolve_digits(args)
     exp_fn = CLI_EXPANSIONS[args.expansion]
     terms = certified_interval(exp_fn, digits)
@@ -174,6 +178,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
     try:
         if args.command == "bench":
+            if args.n_digits <= 0:
+                raise CLIInputError("n_digits must be a positive integer")
             bench_argv = [str(args.n_digits)]
             if args.memory:
                 bench_argv.append("--memory")
