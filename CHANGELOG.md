@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.7.1 (2026-12-02)
+- **Theorem statement & bound refinements (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
+  - Tightened the $k$-Fibonacci threshold in `thm:pierce-kfib` from $b > u_{10}^{(k)}$ down to **$b > u_9^{(k)}$** for all $k \ge 2$ (matching the empirical threshold $u_9^{(3)} + 1 = 12{,}971$ for $k = 3$).
+  - Scoped `thm:pierce-kfib` and `tab:regimes` accurately to bases with $k \mid (b^2 - 1)$ (plus all bases for $k \in \{1, 2\}$), noting explicitly that $k \nmid (b^2 - 1)$ for $k \ge 3$ has length $\ge 6$.
+  - Corrected the geometric powers statement for $c = 2$: $b_1(G_b^{(2)}) = b - 2$ holds for **every valid base $b \ge 3$** (no failing base; $b = 4$ fails for $c = 3$, so $b \ge 5$ is sharp for $c = 3$).
+  - Marked the $m$-bonacci ($m \in \{3, 4, 5\}$) `[b-2, b-1, b]` prefix and varying Pierce length explicitly as a numerical observation verified in `tests/test_theorems_v07.py::test_m_bonacci_numerical_observation` (78 tests total), and replaced heuristic "inverse law" wording with precise exponent comparison.
+- **CI supply-chain consistency**:
+  - Pinned `actions/checkout` and `actions/setup-python` in `.github/workflows/ci.yml` to the same verified 40-character commit SHAs used in `.github/workflows/publish.yml`.
+
 ## v0.7.0 (2026-12-02)
 - **Infinite linear-recurrence Pierce theorems (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
   - **Infinite $k$-Fibonacci / Metallic-Mean Theorem (`thm:pierce-kfib`)**: Proved the universal algebraic identity for $\frac{b}{b^2 - kb - 1}$ for all $k \ge 1$, giving an exact 4-term Pierce expansion whenever $k \mid (b^2 - 1)$ and a 5-term prefix + super-polynomial jump $b_6(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$ ($\mu_k = \frac{k + \sqrt{k^2 + 4}}{2}$), unifying Fibonacci ($k = 1$), odd-base Pell ($k = 2$), and bronze ($k = 3$).
