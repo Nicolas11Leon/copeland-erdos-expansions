@@ -54,6 +54,10 @@ class TestBlockCertification(unittest.TestCase):
                 got = _certified_block_recursive(mode, edge, base_bits=512)
                 self.assertEqual(got, ref, f"edge mismatch for mode={mode}")
 
+    @unittest.skipUnless(
+        (ROOT / "data" / "b_engel_copeland_erdos_1000.txt").exists(),
+        "requires full repository checkout (data/)",
+    )
     def test_bfile_verification_with_recursive_block_kernel(self) -> None:
         bfile = ROOT / "data" / "b_engel_copeland_erdos_1000.txt"
         digits = ceexp.copeland_erdos_digits(250_000)

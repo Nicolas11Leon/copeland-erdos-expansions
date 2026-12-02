@@ -28,7 +28,7 @@ The Copeland-Erdős constant is 0.2357111317192329... (A033308), formed by conca
 **LINKS**
 ```
 Nicolás León Parra, Table of n, a(n) for n = 1..1000
-Nicolás León Parra, Expansions and residues of the Copeland-Erdős constant, Zenodo (2026), doi:10.5281/zenodo.24693622
+Nicolás León Parra, Engel and Pierce expansions of concatenation-normal constants, Zenodo (2026), doi:10.5281/zenodo.24693622
 Wikipedia, Engel expansion
 ```
 
@@ -60,7 +60,7 @@ print(A_engel(40))
 
 **CROSSREFS**
 ```
-Cf. A033308 (decimal expansion), A030168 (continued fraction), A006784 (Engel expansion of Pi), A028254.
+Cf. A033308 (decimal expansion), A030168 (continued fraction), A096166 (Engel expansion of Champernowne constant), A006784 (Engel expansion of Pi), A028254.
 ```
 
 **KEYWORD** `nonn`
@@ -79,6 +79,18 @@ Cf. A033308 (decimal expansion), A030168 (continued fraction), A006784 (Engel ex
 ```
 
 **OFFSET** `1,1`
+
+**COMMENTS**
+```
+The Copeland-Erdős constant is 0.2357111317192329... (A033308), formed by concatenating the decimal representations of the primes.
+```
+
+**LINKS**
+```
+Nicolás León Parra, Table of n, a(n) for n = 1..1000
+Nicolás León Parra, Engel and Pierce expansions of concatenation-normal constants, Zenodo (2026), doi:10.5281/zenodo.24693622
+Wikipedia, Pierce expansion
+```
 
 **EXAMPLE** `0.2357111317... = 1/4 - 1/(4*17) + 1/(4*17*35) - 1/(4*17*35*133) + ...`
 

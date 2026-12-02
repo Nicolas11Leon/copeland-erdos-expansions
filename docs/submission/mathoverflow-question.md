@@ -8,7 +8,7 @@
 
 Let $C = 0.2357111317\ldots$ be the Copeland–Erdős constant, which is normal in base 10
 (Copeland and Erdős, 1946). Write its Engel expansion
-$C = \sum_{k\ge1} 1/(a_1a_2\cdots a_k)$ with $1 \le a_1 \le a_2 \le \cdots$.
+$C = \sum_{k\ge1} 1/(a_1a_2\cdots a_k)$ with $2 \le a_1 \le a_2 \le \cdots$.
 
 For Lebesgue-almost every $x \in (0,1)$ one has $a_k(x)^{1/k} \to e$. Numerically, for $C$ I
 find $\ln(a_k)/k = 0.840,\ 1.008,\ 1.016,\ 1.010$ at $k = 100, 500, 1000, 2000$

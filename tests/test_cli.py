@@ -77,7 +77,7 @@ class TestCLI(unittest.TestCase):
 
     def test_bench_default_output_writes_to_cwd_and_rejects_unknown_flags(self) -> None:
         tracked = ROOT / "experiments" / "results" / "precision_benchmark.json"
-        before_bytes = tracked.read_bytes()
+        before_bytes = tracked.read_bytes() if tracked.exists() else None
         orig_cwd = Path.cwd()
         with tempfile.TemporaryDirectory() as tmp:
             try:
@@ -89,7 +89,10 @@ class TestCLI(unittest.TestCase):
                 self.assertTrue((Path(tmp) / "precision_benchmark.json").exists())
             finally:
                 os.chdir(orig_cwd)
-        self.assertEqual(tracked.read_bytes(), before_bytes)
+        if before_bytes is not None:
+            self.assertEqual(tracked.read_bytes(), before_bytes)
+        else:
+            self.assertFalse(tracked.exists())
 
         for argv in (["--outptu", "bad.json"], ["0"], ["-1"]):
             err_buf = io.StringIO()

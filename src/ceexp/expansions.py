@@ -118,10 +118,11 @@ def pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> lis
     return out
 
 
-def greedy_egyptian(n: int, d: int, max_terms: int = 64, guard: int = 40) -> list[int]:
+def greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]:
+    max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
-    out = []
-    for _ in range(max_terms):
+    out: list[int] = []
+    while max_terms is None or len(out) < max_terms:
         if n <= 0:
             break
         g = -(-d // n)
@@ -341,7 +342,7 @@ def _certified_block_recursive(
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
 ) -> tuple[str | None, int | None]:
-    """Return (mode, max_terms) if `expansion` is eligible for single-pass certification.
+    """Return (mode, max_terms) if `expansion` is eligible for recursive block certification.
 
     Only exact identity with ``engel`` / ``pierce`` / ``luroth`` (or a ``functools.partial``
     binding keyword arguments only, with no positional args and default ``guard=40``) is
@@ -380,9 +381,9 @@ def certified_interval(
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
     sharing their first k terms is an interval, and each map is continuous and monotone
     on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    single-pass outward bit-pruning for Engel, Pierce, and Luroth (and keyword-only
-    ``functools.partial`` bindings with default ``guard=40``), and ``gmpy2.mpz``
-    automatically when installed.
+    recursive divide-and-conquer affine block certification with outward bit-pruning
+    for Engel, Pierce, and Luroth (and keyword-only ``functools.partial`` bindings
+    with default ``guard=40``), and ``gmpy2.mpz`` automatically when installed.
     """
     mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode is not None:

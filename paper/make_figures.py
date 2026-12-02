@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ceexp import blocks, blockwise_series, first_primes, nico_leon_series
+from ceexp import blockwise_series, first_primes, prime_blockwise_series
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG = ROOT / "paper" / "figures"
@@ -101,7 +101,7 @@ def fig_qr_fraction(data):
 
 
 def fig_rounding_factor(K=3000):
-    u = np.array([t.u for t in nico_leon_series(K)][100:])
+    u = np.array([t.u for t in prime_blockwise_series(K)][100:])
     ps = first_primes(K); rng = random.Random(1)
     ctrl = [rng.randrange(10 ** (len(str(q)) - 1), 10 ** len(str(q))) for q in ps]
     uc = np.array([t.u for t in blockwise_series([(b, len(str(b))) for b in ctrl], 10, "ceil")][100:])

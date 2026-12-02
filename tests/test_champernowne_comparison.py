@@ -8,11 +8,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "experiments"))
+if (ROOT / "experiments").is_dir():
+    sys.path.insert(0, str(ROOT / "experiments"))
 
-import champernowne_comparison as cc  # noqa: E402
+try:
+    import champernowne_comparison as cc  # noqa: E402
+except ImportError:
+    cc = None  # type: ignore[assignment]
 
 
+@unittest.skipUnless(cc is not None, "requires full repository checkout (experiments/)")
 class TestChampernowneComparison(unittest.TestCase):
     def test_champernowne_digits_base10_and_base2(self) -> None:
         self.assertEqual(

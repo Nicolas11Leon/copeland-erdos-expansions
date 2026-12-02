@@ -54,8 +54,15 @@ def pierce_decimal(digits: str, count: int) -> list[int]:
         return out
 
 
+def _fmt_int(n: int) -> str:
+    """Format an arbitrary-size signed integer without hitting Python's 4300-digit str limit."""
+    return f"-{int_to_digits(-n)}" if n < 0 else int_to_digits(n)
+
+
 def reconstruct(terms: list[int], alternating: bool, n_digits: int) -> str:
     """Leading digits of 1/a1 (1 +- 1/a2 (1 +- ...)), the value encoded by Engel/Pierce terms."""
+    if not terms:
+        return "0" * n_digits
     S = 10 ** (n_digits + 30)
     sign = -1 if alternating else 1
     t = S
@@ -160,7 +167,7 @@ def verify_bfile(
                 i + 1,
                 total,
                 pairs[i][0],
-                f"mismatch at n={pairs[i][0]}: b-file={pairs[i][1]}, certified={truth[i]}",
+                f"mismatch at n={pairs[i][0]}: b-file={_fmt_int(pairs[i][1])}, certified={_fmt_int(truth[i])}",
             )
 
     if len(truth) < total:

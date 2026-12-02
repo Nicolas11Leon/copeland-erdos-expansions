@@ -24,7 +24,7 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     mpmath = None
 
-from .constant import copeland_erdos_digits, digits_in_base, int_to_digits
+from .constant import copeland_erdos_digits, digits_in_base, int_from_digits, int_to_digits
 from .expansions import (
     certified_interval,
     continued_fraction,
@@ -171,7 +171,7 @@ def run_uncertified_truncation(
 ) -> list[int]:
     """Uncertified rational expansion on a truncated decimal prefix."""
     prefix = digits[:trunc_digits]
-    return exp_fn(int(prefix), 10 ** len(prefix), max_terms=max_terms, guard=0)
+    return exp_fn(int_from_digits(prefix), 10 ** len(prefix), max_terms=max_terms, guard=0)
 
 
 def first_divergence_index(truth: list[int], candidate: list[int]) -> int | None:
@@ -255,8 +255,14 @@ def run_benchmark(
                 if kb is not None:
                     entry["peak_kb"] = kb
                 if div_k is not None:
-                    entry["truth_term"] = str(truth[div_k - 1])[:24]
-                    entry["engine_term"] = str(cand[div_k - 1])[:24]
+                    t_val = truth[div_k - 1]
+                    e_val = cand[div_k - 1]
+                    entry["truth_term"] = (
+                        f"-{int_to_digits(-t_val)}" if t_val < 0 else int_to_digits(t_val)
+                    )[:24]
+                    entry["engine_term"] = (
+                        f"-{int_to_digits(-e_val)}" if e_val < 0 else int_to_digits(e_val)
+                    )[:24]
                 engines[label] = entry
 
             record("float64", partial(run_float64, digits, mode, max_terms))
