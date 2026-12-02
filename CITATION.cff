@@ -8,8 +8,8 @@ authors:
     email: "leonparranicolas@gmail.com"
 repository-code: "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
 license: "MIT"
-version: "0.6.2"
-date-released: "2026-12-01"
+version: "0.7.0"
+date-released: "2026-12-02"
 doi: "10.5281/zenodo.24693622"
 identifiers:
   - type: doi

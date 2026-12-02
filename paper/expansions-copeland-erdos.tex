@@ -488,6 +488,129 @@ hence $b_6(F_b) = \Theta\bigl(b^{L(b) - 8}\bigr) = b^{\log_\phi b + O(1)}$, whic
 super-polynomially in $b$.
 \end{proof}
 
+Corollary~\ref{cor:pierce-fib} is in fact the $k = 1$ instance of a universal identity covering the
+entire infinite family of $k$-Fibonacci (metallic-mean) sequences, together with a parity-switching
+phenomenon at Pell ($k = 2$):
+
+\begin{theorem}[Infinite $k$-Fibonacci / metallic-mean family and Pell parity switch]\label{thm:pierce-kfib}
+For every integer $k \ge 1$, let $u_1^{(k)} = 1$, $u_2^{(k)} = k$, $u_n^{(k)} = k\,u_{n-1}^{(k)} + u_{n-2}^{(k)}$
+be the $k$-Fibonacci sequence (with dominant metallic mean $\mu_k = \frac{k + \sqrt{k^2 + 4}}{2}$),
+let $F_b^{(k)} = 0.\,u_1^{(k)} u_2^{(k)} u_3^{(k)} \dots_b$ be its base-$b$ concatenation, and set
+$D := b^2 - k b - 1$.
+\begin{enumerate}
+  \item \emph{Universal identity:} For all $b > k + 1$,
+    \[
+      \frac{b}{D}
+      = \frac{1}{b - k - 1}
+        - \frac{1}{(b - k - 1)(b - k)}
+        + \frac{1}{(b - k - 1)(b - k)(b + 1)}
+        - \frac{k}{(b - k - 1)(b - k)(b + 1)\,D}.
+    \]
+    Whenever $k \mid (b^2 - 1)$ and $D/k \ge b + 3$, $\frac{b}{D}$ has exact $4$-term Pierce
+    expansion $[b - k - 1,\; b - k,\; b + 1,\; D/k]$. For every such base $b > u_{10}^{(k)}$,
+    $F_b^{(k)}$ begins with
+    \[
+      \bigl[\, b - k - 1,\;\; b - k,\;\; b + 1,\;\; D/k - 1,\;\; D/k \,\bigr]
+    \]
+    followed by $b_6(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$ (super-polynomial in $b$).
+  \item \emph{Pell parity switch ($k = 2$, $P_b := F_b^{(2)} = 0.\,1\,2\,5\,12\,29\,70\dots_b$):}
+    For every odd base $b \ge 987$ (sharp: fails at $b = 985 = P_9$), Part~2 of
+    Theorem~\ref{thm:pierce-general} yields the $5$-term prefix
+    $[b - 3,\; b - 2,\; b + 1,\; D/2 - 1,\; D/2]$.
+    For every even base $b \ge 1182$ (sharp: fails at $b = 1180$), $\frac{b}{D}$ switches to the
+    $5$-term Pierce expansion $[b - 3,\; b - 2,\; b + 1,\; (D - 1)/2,\; D]$ and Part~1 of
+    Theorem~\ref{thm:pierce-general} yields the same $5$-term prefix for $P_b$. In both parities,
+    $b_6(P_b) = b^{\log_{1+\sqrt{2}} b + O(1)}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For Part~1, writing $Y := b^2 - kb$ gives
+$\frac{1}{b-k-1} - \frac{1}{(b-k-1)(b-k)} + \frac{1}{(b-k-1)(b-k)(b+1)} = \frac{Y - k}{(b-k-1)(b-k)(b+1)}$.
+Subtracting $\frac{k}{(b-k-1)(b-k)(b+1)(Y-1)}$ produces numerator
+$(Y - 1)(Y - k) - k = Y(Y - k - 1) = b(b - k)(b - k - 1)(b + 1)$, which cancels identically to
+$b / D$. When $k \mid (b^2 - 1)$ we have $k \mid D$, so $D/k \in \mathbb{Z}$ and the condition
+$D/k \ge b + 3$ guarantees the canonical greedy $4$-term Pierce expansion.
+Let $L = L_k(b) := \min\{j \ge 1 : u_j^{(k)} \ge b\} = \log_{\mu_k} b + O(1)$. The generating tail
+is $R_L = b^{-(L-1)}\frac{u_L^{(k)} b + u_{L-1}^{(k)}}{D}$ with $b \le u_L^{(k)} < (k + 1)b$ and
+$u_{L-1}^{(k)} < b$, while the concatenation tail satisfies $b^{-L} < T_L < (k + 1)b^{-L}$. Thus
+$(1 - (k+1)/b)b^{-(L-1)} < \Delta_b^{(k)} := R_L - T_L < \frac{(k+1)b^2 + b}{D}\,b^{-(L-1)}$.
+With $b_4 = D/k$, $Q_4(b_4^2 - 1) < b^9 / k^3$. For $b > u_{10}^{(k)}$ we have $L \ge 11$ and
+$b > 55$, so $Q_4(b_4^2 - 1)\Delta_b^{(k)} < \frac{(k+1)b + 1}{k^3 D} < 1$, and Part~2 of
+Theorem~\ref{thm:pierce-general} yields the $5$-term prefix and
+$b_6(F_b^{(k)}) = \Theta(b^{L - 8}) = b^{\log_{\mu_k} b + O(1)}$.
+
+For Part~2 ($k = 2$, $P_9 = 985$, $P_{10} = 2378$): when $b \ge 987$ is odd, $L \ge 10$ and
+$Q_4(b_4^2 - 1) < b^9/8$ give $Q_4(b_4^2 - 1)\Delta_b^{(2)} < \frac{3b^2 + b}{8(b^2 - 2b - 1)} < 0.38 < 1$
+unconditionally. When $b \ge 6$ is even, $D$ is odd and $\frac{2}{D} = \frac{1}{(D-1)/2} - \frac{1}{\frac{D-1}{2}D}$
+gives the $5$-term Pierce expansion $[b - 3, b - 2, b + 1, (D-1)/2, D]$ with
+$Q_5(D + 1) = (b-3)(b-2)(b+1)\frac{D-1}{2}D(D+1) < \frac{1}{2}b^7 D$. For $b \ge 2380$ ($L \ge 11$),
+$Q_5(D + 1)R_L < \frac{3b + 1}{2b^2} < 1$. For $1190 \le b \le 2378$ ($L = 10$),
+$Q_5(D + 1)R_{10} < \frac{2378 b + 985}{2b^2} < 1$ (since $2b^2 - 2378b - 985 > 0$ for $b \ge 1190$).
+For the remaining four even bases $b \in \{1182, 1184, 1186, 1188\}$,
+$Q_5(D + 1)(R_{10} - b^{-10}) < 1$ is verified by exact rational arithmetic in
+\texttt{tests/test\_theorems\_v07.py::test\_pell\_parity\_switch\_thresholds\_and\_exact\_checks}.
+Part~1 of Theorem~\ref{thm:pierce-general} completes the proof.
+\end{proof}
+
+Three further classical linear-recurrence families admit even shorter closed-form Pierce expansions
+and immediate corollaries of Theorem~\ref{thm:pierce-general}:
+
+\begin{corollary}[Geometric powers, Jacobsthal, and Chebyshev concatenations]\label{cor:pierce-geom-cheb-jac}
+\begin{enumerate}
+  \item \emph{Geometric powers ($G_b^{(c)} = 0.\,1\,c\,c^2\,c^3\dots_b$, $c \ge 2$):}
+    Since $\frac{1}{b - c} = [b - c]$ ($k = 1$, Part~1), every base $b \ge c^2 + 1$
+    (and sharply $b \ge 4$ for $c = 2$, $b \ge 5$ for $c = 3$) satisfies
+    $b_1(G_b^{(c)}) = b - c$ and $b_2(G_b^{(c)}) = b^{\log_c b + O(1)}$.
+  \item \emph{Jacobsthal ($J_1 = J_2 = 1$, $J_n = J_{n-1} + 2J_{n-2}$):}
+    Since $\frac{b}{b^2 - b - 2} = [b - 2,\; b + 1]$ ($k = 2$, Part~2) for $b \ge 4$, every base
+    $b \ge 12$ (sharp: fails at $b = 11$) satisfies $J_b = [b - 2,\; b,\; b + 1,\; b_4, \dots]$
+    with $b_4(J_b) = b^{\log_2 b + O(1)}$.
+  \item \emph{Chebyshev ($u_1 = 1$, $u_2 = k$, $u_n = k\,u_{n-1} - u_{n-2}$, $k \ge 3$, including
+    even-indexed Fibonacci $F_{2n}$ at $k = 3$):}
+    Since $\frac{b}{b^2 - kb + 1} = [b - k,\; b^2 - kb + 1]$ ($k_{\mathrm{Pierce}} = 2$, Part~2)
+    for all $b \ge k + 2$, every base $b > u_8^{(k)}$ satisfies
+    $T_b^{(k)} = [b - k,\; b^2 - kb,\; b^2 - kb + 1,\; b_4, \dots]$ with
+    $b_4(T_b^{(k)}) = b^{\log_{\lambda_k} b + O(1)}$, where $\lambda_k = \frac{k + \sqrt{k^2 - 4}}{2}$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+For (1), let $L = \lceil \log_c b \rceil$. Then $R_L = \frac{c^L}{b^L(b-c)}$ and
+$b^{-(L+1)} < T_L < c\,b^{-(L+1)}$, giving $b^{-L} < \Delta_b^{(c)} < \frac{c}{b^{L-1}(b-c)}$.
+For $b \ge c^2 + 1$ ($L \ge 3$), $(b-c)(b-c+1)\Delta_b^{(c)} < \frac{c(b-c+1)}{b^2} < \frac{c}{b} < 1$,
+so Part~1 of Theorem~\ref{thm:pierce-general} gives $b_1 = b - c$ and
+$b_2 = \Theta(b^{L-1}) = b^{\log_c b + O(1)}$.
+For (2), $Q_2(b_2^2 - 1) = b(b-2)(b+1)(b+2) < 2b^4$; for $b \ge 12$ ($J_5 = 11 < 12$, so $L \ge 6$),
+$R_L = b^{-(L-1)}\frac{J_L b + 2J_{L-1}}{b^2 - b - 2} < 4b^{-5}$, hence
+$Q_2(b_2^2 - 1)\Delta_b^{\mathrm{Jac}} < 8/b \le 2/3 < 1$ and Part~2 applies.
+For (3), $\frac{1}{b-k} - \frac{1}{(b-k)(b^2-kb+1)} = \frac{b}{b^2-kb+1}$ identically,
+$Q_2(b_2^2 - 1) < b^7$, and for $b > u_8^{(k)}$ ($L \ge 9$) we have
+$R_L = b^{-(L-1)}\frac{u_L b - u_{L-1}}{b^2 - kb + 1} < \frac{k b^2}{b^2 - kb + 1} b^{-8}$, so
+$Q_2(b_2^2 - 1)\Delta_b < \frac{kb}{b^2 - kb + 1} < 1$ and Part~2 applies.
+\end{proof}
+
+By contrast, higher-order $m$-bonacci rationals ($m \ge 3$, e.g.\ Tribonacci, Tetranacci, Pentanacci)
+always begin $[b - 2, b - 1, b]$ for $b \ge 6$ but exhibit non-constant Pierce length in $b$. Together,
+Theorems~\ref{thm:pierce-cb}--\ref{thm:pierce-ce} and Corollary~\ref{cor:pierce-geom-cheb-jac} reveal
+a clean inverse law across three growth regimes (Table~\ref{tab:regimes}): faster sequence growth
+produces earlier multi-digit overflow $L(b)$ and therefore a smaller Pierce jump, while non-rational
+arithmetic sequences such as the primes ($\mathrm{CE}_b$) exhibit no super-polynomial jump at all.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+Regime & Prototype family & Generating rational & Pierce jump rate in $b$ \\ \midrule
+Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & $b/(b-1)^2$ ($k=3$, Part~1) & Super-exponential $b_4 = \Theta(b^{b-6})$ \\
+Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, & $1/(b-c)$, $b/(b^2-b-2)$, & Super-polynomial $b^{\log_\alpha b + O(1)}$ \\
+ & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & $b/(b^2-kb\pm 1)$ & ($\alpha = c, 2, \lambda_k, \mu_k$) \\
+Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & None & Polynomial only ($b_4 = \Theta(b^2)$) \\ \bottomrule
+\end{tabular}
+\caption{Three Pierce growth regimes for base-$b$ concatenation constants.}
+\label{tab:regimes}
+\end{table}
+
 \begin{theorem}[Unconditional Engel constant run at $a_k = b$ for $C_b$]\label{thm:engel-cb}
 For every integer $b \ge 5$, the Engel expansion of the base-$b$ Champernowne constant $C_b$
 begins with $a_1(C_b) = b - 1$ followed by a constant run
@@ -744,7 +867,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $73$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $77$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 

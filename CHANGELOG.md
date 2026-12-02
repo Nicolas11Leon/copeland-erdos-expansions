@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0 (2026-12-02)
+- **Infinite linear-recurrence Pierce theorems (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
+  - **Infinite $k$-Fibonacci / Metallic-Mean Theorem (`thm:pierce-kfib`)**: Proved the universal algebraic identity for $\frac{b}{b^2 - kb - 1}$ for all $k \ge 1$, giving an exact 4-term Pierce expansion whenever $k \mid (b^2 - 1)$ and a 5-term prefix + super-polynomial jump $b_6(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$ ($\mu_k = \frac{k + \sqrt{k^2 + 4}}{2}$), unifying Fibonacci ($k = 1$), odd-base Pell ($k = 2$), and bronze ($k = 3$).
+  - **Pell parity switch ($k = 2$)**: Proved that Pell concatenations switch between Part 2 (opposite sign, sharp $b \ge 987$, fails at $b = 985 = P_9$) and Part 1 (compatible sign, sharp $b \ge 1182$, fails at $b = 1180$) of `thm:pierce-general` depending on base parity.
+  - **Three additional recurrence corollaries (`cor:pierce-geom-cheb-jac`)**: Geometric powers $G_b^{(c)}$ ($b \ge c^2 + 1$, jump at $b_2 = b^{\log_c b + O(1)}$), Jacobsthal $J_b$ (sharp $b \ge 12$, jump at $b_4 = b^{\log_2 b + O(1)}$), and Chebyshev $T_b^{(k)}$ ($k \ge 3$, including $F_{2n}$, jump at $b_4 = b^{\log_{\lambda_k} b + O(1)}$), plus the 3-regime classification table (`tab:regimes`) contrasting polynomial ($b^{\Theta(b)}$), exponential ($b^{\log_\alpha b + O(1)}$), and non-rational ($\mathrm{CE}_b$, $\Theta(b^2)$) concatenations.
+  - Added `tests/test_theorems_v07.py` (77 unit tests total).
+- **Release & supply-chain maintenance**:
+  - Added `.github/dependabot.yml` for weekly `github-actions` SHA updates.
+  - Added a release tag vs. `ceexp.__version__` verification step in `.github/workflows/publish.yml`.
+
 ## v0.6.2 (2026-12-01)
 - **Hardened & live automated PyPI Trusted Publishing**:
   - Pinned all GitHub Actions in `.github/workflows/publish.yml` to immutable 40-character commit SHAs (with tag comments) for supply-chain safety.
