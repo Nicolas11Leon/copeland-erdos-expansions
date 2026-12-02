@@ -110,6 +110,17 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("N=6000 digits", buf.getvalue())
 
+            # Requesting more digits than available in file emits a warning on stderr.
+            buf_out = io.StringIO()
+            buf_err = io.StringIO()
+            with redirect_stdout(buf_out), redirect_stderr(buf_err):
+                rc_warn = cli.main(
+                    ["certify", "--expansion", "engel", "--digits-file", str(big_file), "--digits", "10000", "--limit", "5"]
+                )
+            self.assertEqual(rc_warn, 0)
+            self.assertIn("WARNING:", buf_err.getvalue())
+            self.assertIn("N=6000 digits", buf_out.getvalue())
+
     def test_nonpositive_digits_rejected_with_exit_3(self) -> None:
         bad_invocations = (
             ["bench", "0"],
