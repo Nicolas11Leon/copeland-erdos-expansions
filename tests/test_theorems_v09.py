@@ -66,12 +66,17 @@ class TestTheoremsV09(unittest.TestCase):
             for t in eng:
                 qm *= t
             for run_len in (1, 2, 3, 5):
-                # Strict inequality: (am+1)^R * Qm * delta < 1 < (am+1)^(R+1) * Qm * delta.
+                # Strict interior case: (am+1)^R * Qm * delta < 1 < (am+1)^(R+1) * Qm * delta.
                 delta = Fraction(2, qm * (am + 1) ** run_len * (2 * (am + 1) - 1))
                 got = _exact_engel_fraction(r - delta, max_terms=m + run_len + 3)
                 self.assertEqual(got[: m - 1], eng[:-1])
                 self.assertEqual(got[m - 1 : m - 1 + run_len], [am + 1] * run_len)
                 self.assertGreaterEqual(got[m - 1 + run_len], am + 2)
+
+                # Exact rational boundary case: (am+1)^R * Qm * delta == 1 -> terminates with run length R.
+                delta_eq = Fraction(1, qm * (am + 1) ** run_len)
+                got_eq = _exact_engel_fraction(r - delta_eq, max_terms=m + run_len + 3)
+                self.assertEqual(got_eq, eng[:-1] + [am + 1] * run_len)
 
     def test_engel_geometric_powers_logarithmic_run(self) -> None:
         # G_b^(c) starts with a constant run at b - c + 1 of length >= 1 for b >= c^2 + 1.
@@ -109,13 +114,21 @@ class TestTheoremsV09(unittest.TestCase):
             self.assertEqual(pref[1 : 1 + min_run], [(b * b - b) // 2] * min_run, f"Jacobsthal run at b={b}")
 
     def test_engel_copeland_erdos_no_initial_run(self) -> None:
-        # CE_b satisfies a_1 = floor(b/2) < a_2 for every b >= 6 (including b = 6, 7 cited in proof).
+        # Sharp threshold b >= 7 for a_1 < a_2 < a_3:
+        # at b = 6, CE_6 = <3, 4, 4, 7, ...> has a_2 = a_3 = 4.
         primes = ceexp.first_primes(60)
-        for b in range(6, 35):
+        p6 = _certified_concat_engel(primes, 6, n_digits=80, max_terms=6)
+        self.assertEqual(p6[:4], [3, 4, 4, 7])
+        for b in range(7, 45):
             pref = _certified_concat_engel(primes, b, n_digits=80, max_terms=6)
-            self.assertGreaterEqual(len(pref), 2, f"insufficient precision at b={b}")
+            self.assertGreaterEqual(len(pref), 3, f"insufficient precision at b={b}")
             self.assertEqual(pref[0], b // 2, f"a_1 mismatch at b={b}")
-            self.assertGreater(pref[1], pref[0], f"unexpected initial run at b={b}")
+            if b >= 11 and b % 2 == 1:
+                self.assertEqual(pref[1], 2 * b - 3, f"odd a_2 mismatch at b={b}")
+            elif b >= 10 and b % 2 == 0:
+                self.assertEqual(pref[1], (2 * b + 2) // 3 - 1, f"even a_2 mismatch at b={b}")
+            self.assertLess(pref[0], pref[1], f"run at a_1 for b={b}")
+            self.assertLess(pref[1], pref[2], f"run at a_2 for b={b}")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from .residue import (legendre, multiplicative_order, residues, rounding_identit
 from .series import (BLOCK_RULES, CARRY_MODES, blocks, blockwise_series, nico_leon_series,
                      prime_blockwise_series)
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 
 __all__ = [
     "BLOCK_RULES",

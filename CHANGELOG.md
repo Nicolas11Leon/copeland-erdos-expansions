@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.1 (2026-12-02)
+- **Engel theorem & contrast hardening (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v09.py`)**:
+  - Reformulated `thm:engel-general` with $(a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R+1} Q_m \delta$, removing the unproved irrationality hypothesis completely (valid for every real $x = r - \delta$, including exact rational termination at equality) and added boundary-equality tests.
+  - Proved **$a_1(\mathrm{CE}_b) < a_2(\mathrm{CE}_b) < a_3(\mathrm{CE}_b)$** for every $b \ge 7$ (sharp: fails at $b = 6$ where $\mathrm{CE}_6 = \langle 3, 4, 4, 7, \dots \rangle$), with exact formulas $a_2(\mathrm{CE}_b) = 2b - 3$ (odd $b \ge 11$) and $a_2(\mathrm{CE}_b) = \lceil 2b/3 \rceil - 1$ (even $b \ge 10$), making the `tab:regimes` contrast at $a_2$ exact.
+  - Noted explicitly that $b > u_6^{(k)}$ in `cor:engel-families` is sufficient (not sharp) and why Chebyshev is omitted from the Engel column.
+
 ## v0.9.0 (2026-12-02)
 - **Dual Engel Classification (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v09.py`)**:
   - **General Engel Left-Perturbation Run-Length Theorem (`thm:engel-general`)**: Proved that for any finite Engel rational $r = \langle a_1, \dots, a_m \rangle$ and any irrational left-perturbation $x = r - \delta$, the Engel expansion of $x$ begins with $a_1, \dots, a_{m-1}$ followed by a constant run at $a_m + 1$ of exact length $R = \lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \rfloor \ge 1$ (*if and only if*).
