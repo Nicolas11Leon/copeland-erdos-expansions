@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v0.8.1 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v0.9.0 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ terms = certified_interval(engel, digits)   # proved terms (exact interval certi
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
 ```
 
-To run the full test suite from a local clone (`82` unit tests, standard library only):
+To run the full test suite from a local clone (`86` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -65,11 +65,11 @@ The two families are linked: `r(n)` is exactly the rounding error of the block-w
 
 ## Main results
 
-1. **Three proven Pierce growth regimes for base-$b$ concatenation constants.**
-   Building on a two-sided *if and only if* rational-perturbation theorem (Part 1 restating Shallit's 1986 cylinder lemma; Part 2 covering opposite-sign perturbations), the paper proves:
-   - **Polynomial with rational approximant** (Champernowne $C_b$, $b \ge 8$): super-exponential jump $b_4(C_b) = \Theta(b^{b-6})$ and unconditional Engel constant run of length $b - 3$ ($b \ge 5$).
-   - **Exponential linear recurrences** (geometric powers $G_b^{(c)}$, Jacobsthal $J_b$ sharp $b \ge 12$, Chebyshev $T_b^{(k)}$ for $k \ge 3$, and the **complete $k$-Fibonacci / metallic-mean family** $F_b^{(k)}$ for **all $k \ge 1$ and all sufficiently large bases $b$**, classified via $g = \gcd(k, b^2 - 1)$ and the remainder chain $r_{j+1} = (D/g) \bmod r_j$): super-polynomial jump $b^{\log_\alpha b + O(1)}$, with a universal Part 1 / Part 2 parity switch governed by the parity of the chain length $m$ (including Pell odd $b \ge 987$ vs. even $b \ge 1182$, and sharp $b > u_9^{(k)}$ for $k \in \{2,\dots,6\}$ when $k \mid (b^2 - 1)$).
-   - **Non-rational arithmetic** (Copeland–Erdős $\mathrm{CE}_b$): exact prefixes for even ($b_1 \dots b_4$ for $b \ge 18$; $b_5$ for $b \ge 44, 6 \nmid b$) and odd bases ($b_1, b_2$ for $b \ge 7$; $b_3$ across all three classes $\bmod 6$), growing only polynomially ($b_4 = \Theta(b^2)$).
+1. **Three proven Pierce–Engel growth regimes for base-$b$ concatenation constants.**
+   Building on two general *if and only if* perturbation theorems — for Pierce (Part 1 restating Shallit's 1986 cylinder lemma; Part 2 covering opposite-sign perturbations) and for Engel left-perturbations (exact constant run length $R = \lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \rfloor$) — the paper proves a complete dual classification:
+   - **Polynomial with rational approximant** (Champernowne $C_b$): super-exponential Pierce jump $b_4(C_b) = \Theta(b^{b-6})$ ($b \ge 8$) and linear Engel constant run of exact length $b - 3$ ($b \ge 5$).
+   - **Exponential linear recurrences** (geometric powers $G_b^{(c)}$, Jacobsthal $J_b$ sharp $b \ge 12$ in both Pierce and Engel, Chebyshev $T_b^{(k)}$ for $k \ge 3$, and the **complete $k$-Fibonacci / metallic-mean family** $F_b^{(k)}$ for **all $k \ge 1$ and all sufficiently large bases $b$**): super-polynomial Pierce jump $b^{\log_\alpha b + O(1)}$ (with universal remainder-chain parity switch) and logarithmic Engel constant run $R = \Theta(\log_\alpha b)$.
+   - **Non-rational arithmetic** (Copeland–Erdős $\mathrm{CE}_b$): polynomial Pierce growth ($b_4 = \Theta(b^2)$) across even and odd bases, and no initial constant Engel run ($a_1(\mathrm{CE}_b) = \lfloor b/2 \rfloor < a_2(\mathrm{CE}_b)$ for all $b \ge 6$).
 2. **Interval-certified expansions and precision-failure benchmark.**
    Every published term is proved by outward-rounded exact interval arithmetic (`ceexp.certified_interval`), independently validated against **eight** OEIS reference sequences (Engel of $\pi$ [A006784](https://oeis.org/A006784) and $\sqrt{2}$ [A028254](https://oeis.org/A028254), Pierce of $\sqrt{2} - 1$ [A006275](https://oeis.org/A006275), Lüroth of $e - 2$ [A262597](https://oeis.org/A262597), greedy Egyptian of Catalan's constant [A118323](https://oeis.org/A118323), continued fraction of `C` [A030168](https://oeis.org/A030168), digits [A033308](https://oeis.org/A033308), and `d(n)` [A068670](https://oeis.org/A068670)). `ceexp.benchmark` quantifies silent divergence of `float64`, fixed `Decimal`, and uncertified truncation.
 3. **Algebraic structure of the residue and statistical blind spots.**
@@ -81,7 +81,7 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 
 ```text
 src/ceexp/        expansions, block-wise series, residues, verifier, benchmark, CLI
-tests/            82 unit tests (OEIS references, theorem verifications, CLI & property tests)
+tests/            86 unit tests (OEIS references, theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            LaTeX source and compiled PDF of the technical paper
