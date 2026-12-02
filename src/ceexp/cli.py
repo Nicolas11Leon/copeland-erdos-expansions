@@ -10,7 +10,7 @@ from typing import Sequence
 
 from . import __version__
 from .benchmark import EXPANSIONS, _champernowne_digits, main as bench_main
-from .constant import copeland_erdos_digits
+from .constant import copeland_erdos_digits, int_to_digits
 from .expansions import certified_interval, greedy_egyptian
 from .residue import multiplicative_order
 from .verify import BFileFormatError, verify_bfile
@@ -62,6 +62,10 @@ def _resolve_digits(args: argparse.Namespace) -> str:
     return copeland_erdos_digits(n_digits)
 
 
+def _fmt_int(n: int) -> str:
+    return f"-{int_to_digits(-n)}" if n < 0 else int_to_digits(n)
+
+
 def _cmd_certify(args: argparse.Namespace) -> int:
     if args.limit < 0:
         raise CLIInputError("--limit must be non-negative")
@@ -70,7 +74,7 @@ def _cmd_certify(args: argparse.Namespace) -> int:
     terms = certified_interval(exp_fn, digits)
     shown = terms[: args.limit] if args.limit else terms
     print(f"Certified {len(terms)} terms ({args.expansion}, N={len(digits)} digits):")
-    print(", ".join(str(t) for t in shown))
+    print(", ".join(_fmt_int(t) for t in shown))
     return 0
 
 

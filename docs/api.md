@@ -1,6 +1,9 @@
-# `ceexp` API Reference (`v0.9.3`)
+# `ceexp` API Reference (`v1.0.0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
+
+Package metadata:
+- `ceexp.__version__: str` (`"1.0.0"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 
@@ -10,7 +13,7 @@
 - `pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
-- `greedy_egyptian(n: int, d: int, max_terms: int = 64, guard: int = 40) -> list[int]`
+- `greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]`
 - `certified(...)` *(deprecated)*: precision-halving heuristic; prefer `certified_interval`.
 
 ## Verification & Reconstruction (`ceexp.verify`)
@@ -26,16 +29,24 @@
 
 - `copeland_erdos_digits(n_digits: int) -> str`
 - `concatenation_digits(n_digits: int, base: int = 10) -> list[int]`
+- `digits_in_base(n: int, base: int = 10) -> list[int]` (validated `n >= 1`, `base >= 2`)
+- `cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]` (`d(n)`, OEIS A068670 for base 10)
 - `first_primes(count: int) -> list[int]` (single-pass Rosser–Schoenfeld sieve)
 - `primes_up_to(limit: int) -> list[int]`
 - `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` (thread-safe divide-and-conquer)
 
 ## Block-wise Series & Residues (`ceexp.series`, `ceexp.residue`)
 
+- `BLOCK_RULES`: `("prime", "digit", "mod_base", "digital_root")`
+- `CARRY_MODES`: `("ceil", "signed", "none")`
+- `blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]]`
+- `blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]`
 - `prime_blockwise_series(n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil") -> list[SeriesTerm]` (`nico_leon_series` kept as backwards-compatible alias). Each `SeriesTerm` exposes `denominator`, `u` (float), and lazy `u_exact` (`fractions.Fraction`).
 - `residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[int]]`
 - `multiplicative_order(a: int, p: int) -> int` (Pollard's rho factorization of `p - 1`, validated domain)
 - `legendre(a: int, p: int) -> int` (validated odd-prime domain)
+- `ten_is_square_mod(p: int) -> bool` (exact mod-40 criterion for `(10/p) = +1`)
+- `rounding_identity_holds(p: int, d: int) -> bool` (checks `10^d - round(10^d/p) * p` equals centred residue)
 
 ## CLI (`ceexp` / `ceexp-bench`)
 

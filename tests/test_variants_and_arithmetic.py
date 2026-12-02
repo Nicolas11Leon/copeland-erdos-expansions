@@ -7,11 +7,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "experiments"))
+if (ROOT / "experiments").is_dir():
+    sys.path.insert(0, str(ROOT / "experiments"))
 
-import variants_and_arithmetic as va  # noqa: E402
+try:
+    import variants_and_arithmetic as va  # noqa: E402
+except ImportError:
+    va = None  # type: ignore[assignment]
 
 
+@unittest.skipUnless(va is not None, "requires full repository checkout (experiments/)")
 class TestVariantsAndArithmetic(unittest.TestCase):
     def test_composite_and_square_digits(self) -> None:
         self.assertEqual(va.composite_digits(8, 10), [4, 6, 8, 9, 1, 0, 1, 2])

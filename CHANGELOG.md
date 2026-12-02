@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.0.0 (2026-12-02)
+First stable release (camera-ready paper + production Python package + verified OEIS/arXiv bundle).
+
+- **Camera-ready paper (`paper/expansions-copeland-erdos.pdf`, Version 1.0)**:
+  - Fixed half-open cylinder domain intervals in Section 3 (`[1/a, 1/(a-1))` for Engel and `[1/g, 1/(g-1))` for Greedy, matching the exact proofs and code).
+  - Rewrote the Abstract and Section 1 Contributions to reflect all `v1.0.0` results (removed asymptotic `O(...)` inside floor notation; eliminated forward theorem references; ordered all Pierce theorems, then all Engel theorems, then the dual 3-regime table).
+  - Eliminated **all** LaTeX warnings and layout overflows: **0 `Overfull \hbox`** (fixed `tab:champernowne`, `tab:regimes`, `tab:benchmark`, and long test identifiers), **0 `Underfull \hbox (badness 10000)`**, **0 float warnings**, **0 uncited bibliography entries** (removed unused `\bibitem{Am91}`), and populated PDF `Title`/`Author`/`Keywords` metadata.
+  - Updated Table 1 (`tab:validation`) to all **eight** OEIS validation entries (adding `A262597`, Lüroth expansion of $e - 2$) and Section `sec:data` to `93` unit tests, recursive affine block certification, optional `gmpy2`, and both $1{,}000$-term Engel and Pierce b-files.
+- **CLI, verification & large-integer safety (`src/ceexp/`)**:
+  - Fixed a real >4300-digit `ValueError` crash in `ceexp certify --expansion greedy --digits 20000 --limit 0` (and in `verify_bfile` mismatch messages and `ceexp.benchmark` truncation/reporting) by routing all large-integer conversions through `int_from_digits`/`int_to_digits`.
+  - Standardized `greedy_egyptian` to validate negative `max_terms` (and accept `max_terms=None`) like the other four expansions, guarded empty input in `reconstruct`, and updated `expansions.py` docstrings to reflect recursive block certification.
+- **Packaging, sdist self-testing & data**:
+  - Upgraded PyPI classifier to `Development Status :: 5 - Production/Stable`, added `MANIFEST.in` shipping `tests/fixtures/*` (including `A262597` in `oeis_reference.json`), `CHANGELOG.md`, and `CITATION.cff` in the PyPI `sdist`, guarded repo-only checkout tests cleanly with `skipUnless`, and added an extracted-`sdist` `unittest` gate in `.github/workflows/publish.yml`.
+  - Updated `tests/test_reference.py::test_continued_fraction_A030168` to validate `ceexp.continued_fraction` via `certified_interval` directly, and added 3 regression tests (`93` unit tests total).
+  - Added OEIS-ready `data/b_pierce_copeland_erdos_1000.txt` (~221 KB, verified 1,000/1,000), updated `.zenodo.json`, `docs/api.md` (covering 100% of `ceexp.__all__`), `data/README.md`, `experiments/README.md`, `CONTRIBUTING.md`, and cleaned/consolidated `docs/submission/`.
+
 ## v0.9.3 (2026-12-02)
 - **Recursive divide-and-conquer affine block certification (`ceexp.expansions`)**:
   - Replaced the single-pass kernel in `certified_interval` (for `engel`, `pierce`, and `luroth`) with half-GCD-style recursive affine block certification (`_certified_block_recursive` + balanced-tree `_compose_affine`), while retaining the original `_certified_single_pass_reference` untouched as ground-truth oracle.

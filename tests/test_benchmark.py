@@ -55,6 +55,10 @@ class TestPrecisionBenchmark(unittest.TestCase):
         ch16_pierce = report["cases"]["champernowne_16"]["pierce"]
         self.assertEqual(ch16_pierce["engines"]["float64"]["first_divergence_k"], 4)
 
+    @unittest.skipUnless(
+        (ROOT / "experiments" / "results" / "precision_benchmark.json").exists(),
+        "requires full repository checkout (experiments/results/)",
+    )
     def test_saved_benchmark_report_exists(self) -> None:
         out_path = ROOT / "experiments" / "results" / "precision_benchmark.json"
         self.assertTrue(out_path.exists())

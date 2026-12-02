@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v0.9.3 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.0.0 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ terms = certified_interval(engel, digits)   # proved terms (exact interval certi
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
 ```
 
-To run the full test suite from a local clone (`90` unit tests, standard library only):
+To run the full test suite from a local clone (`93` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -56,7 +56,7 @@ See [docs/api.md](docs/api.md) for the full Python API reference.
 | Engel expansion of `C` | `C = 1/a₁ + 1/(a₁a₂) + 1/(a₁a₂a₃) + …` | 2,136 proved terms; not in the OEIS |
 | Pierce expansion of `C` | `C = 1/b₁ − 1/(b₁b₂) + 1/(b₁b₂b₃) − …` | 2,155 proved terms; not in the OEIS |
 | Greedy Egyptian-fraction expansion of `C` | `C = 1/g₁ + 1/g₂ + …`, `gₖ = ⌈1/xₖ⌉` | 20 proved terms (the last has 411,255 digits); not in the OEIS |
-| Pierce perturbation theorems | Three proven growth regimes across base-$b$ concatenations | Proved with 11 sharp base thresholds (`tests/test_theorems_v04..v07.py`) |
+| Pierce & Engel perturbation theorems | Dual three-regime classification across base-$b$ concatenations | Proved with sharp thresholds (`tests/test_theorems_v04..v09.py`) |
 | Block-wise unit-fraction expansion | One unit fraction per block of digits of `C`, with debt/signed/no carry | 4 block rules × 3 carry modes × several bases |
 | Prime-concatenation residue | `r(n) = 10^d(n) mod pₙ`, `d(n)` = digits of the first `n` primes ([A068670](https://oeis.org/A068670)) | Structure proved; tested with TestU01, PractRand, and NIST STS |
 
@@ -81,7 +81,7 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 
 ```text
 src/ceexp/        expansions, block-wise series, residues, verifier, benchmark, CLI
-tests/            90 unit tests (OEIS references, theorem verifications, CLI & property tests)
+tests/            93 unit tests (OEIS references, theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            LaTeX source and compiled PDF of the technical paper
@@ -100,4 +100,4 @@ See [`CITATION.cff`](CITATION.cff) for structured citation metadata.
 
 ## Resumen en español
 
-Cálculos certificados por intervalos, demostraciones y benchmarks reproducibles sobre expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) de la constante de **Copeland–Erdős** (`C = 0.23571113…`) y constantes de concatenación en base $b$. Incluye la clasificación demostrada en tres regímenes de crecimiento en Pierce (Champernowne súper-exponencial, recurrencias exponenciales $k$-Fibonacci / Pell con alternancia de paridad / potencias / Jacobsthal / Chebyshev con salto súper-polinomial, y Copeland–Erdős puramente polinomial), la serie por bloques con arrastre de deuda y el residuo modular `10^d(n) mod pₙ`.
+Cálculos certificados por intervalos, demostraciones y benchmarks reproducibles sobre expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) de la constante de **Copeland–Erdős** (`C = 0.23571113…`) y constantes de concatenación en base $b$. Incluye la clasificación dual demostrada en tres regímenes de crecimiento para **Pierce y Engel** (Champernowne con salto súper-exponencial y racha lineal, recurrencias exponenciales $k$-Fibonacci / Pell con alternancia de paridad / potencias / Jacobsthal / Chebyshev con salto súper-polinomial y racha logarítmica, y Copeland–Erdős puramente polinomial y sin racha inicial), certificación recursiva por bloques afines, la serie por bloques con arrastre de deuda y el residuo modular `10^d(n) mod pₙ`.

@@ -1,0 +1,2 @@
+include LICENSE LICENSE-docs.md README.md CHANGELOG.md CITATION.cff
+recursive-include tests/fixtures *

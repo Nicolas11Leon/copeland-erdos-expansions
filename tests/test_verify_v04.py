@@ -23,6 +23,10 @@ class TestVerifyV04(unittest.TestCase):
         recon = verify.reconstruct_luroth(terms, 400)
         self.assertGreater(verify.matching_digits(recon, digits), 350)
 
+    @unittest.skipUnless(
+        (ROOT / "data" / "b_engel_copeland_erdos_1000.txt").exists(),
+        "requires full repository checkout (data/)",
+    )
     def test_verify_partial_when_digits_insufficient(self) -> None:
         # 1000-term b-file with only 5000 digits (~161 certifiable) must return PARTIAL (not OK!).
         bfile = ROOT / "data" / "b_engel_copeland_erdos_1000.txt"
@@ -178,6 +182,32 @@ class TestVerifyV04(unittest.TestCase):
         # For C = 0.2357..., 2C = 0.4714... has Engel prefix [3, 3, 5, ...], not [5, 6, 15, ...].
         self.assertEqual(got[:3], [3, 3, 5])
         self.assertNotEqual(got[:3], raw[:3])
+
+    def test_cli_greedy_large_digits_no_str_limit_crash(self) -> None:
+        # At N=20,000, the last greedy denominator exceeds Python's 4300-digit str(int) limit.
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(["certify", "--expansion", "greedy", "--digits", "20000", "--limit", "0"])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("Certified", out)
+        self.assertGreater(len(out), 6000)
+
+    def test_verify_bfile_huge_mismatch_no_str_limit_crash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "huge_mismatch.txt"
+            bad.write_text("1 " + ("9" * 5000) + "\n", encoding="utf-8")
+            res = verify.verify_bfile(bad, ceexp.engel, ceexp.copeland_erdos_digits(200))
+            self.assertEqual(res.status, "MISMATCH")
+            self.assertFalse(res.ok)
+            self.assertEqual(res.mismatch_index, 1)
+            self.assertIn("certified=5", res.detail)
+
+    def test_greedy_negative_max_terms_and_reconstruct_empty(self) -> None:
+        with self.assertRaises(ValueError):
+            ceexp.greedy_egyptian(1, 3, max_terms=-1)
+        self.assertEqual(verify.reconstruct([], False, 10), "0" * 10)
+        self.assertEqual(verify.reconstruct([], True, 5), "0" * 5)
 
 
 if __name__ == "__main__":

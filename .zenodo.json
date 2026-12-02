@@ -1,8 +1,20 @@
 {
-  "title": "Expansions and residues of the Copeland-Erdős constant",
+  "title": "Engel and Pierce expansions of concatenation-normal constants (ceexp)",
   "upload_type": "software",
   "creators": [{"name": "León Parra, Nicolás"}],
-  "description": "Certified Engel, Pierce and greedy Egyptian-fraction expansions of the Copeland-Erdős constant, a block-wise unit-fraction expansion with debt carry, and the prime-concatenation residue 10^d(n) mod p_n, with proofs of its algebraic structure and experiments with TestU01, PractRand and NIST STS.",
+  "description": "Interval-certified Engel, Pierce, Lüroth, greedy Egyptian, and continued-fraction expansions of the Copeland-Erdős constant and base-b concatenation constants (Champernowne, k-Fibonacci/Pell, geometric powers, Jacobsthal, Chebyshev), using recursive divide-and-conquer affine block certification with optional gmpy2 acceleration. Includes general if-and-only-if Pierce and Engel perturbation theorems proving a dual three-regime growth classification, a reproducible precision-failure benchmark, block-wise unit-fraction expansions, and the prime-concatenation residue 10^d(n) mod p_n with TestU01, PractRand, and NIST STS negative controls.",
   "license": "MIT",
-  "keywords": ["Copeland-Erdős constant", "Engel expansion", "Pierce expansion", "Egyptian fractions", "integer sequences", "multiplicative order", "randomness testing"]
+  "keywords": [
+    "Copeland-Erdős constant",
+    "Champernowne constant",
+    "Engel expansion",
+    "Pierce expansion",
+    "Lüroth expansion",
+    "k-Fibonacci sequence",
+    "Egyptian fractions",
+    "interval arithmetic",
+    "precision benchmark",
+    "multiplicative order",
+    "randomness testing"
+  ]
 }

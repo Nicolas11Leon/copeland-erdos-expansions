@@ -5,7 +5,7 @@ Each stage has an entry condition (gate). A stage starts only when its gate is m
 | Stage | Action | Gate to start | Who | Expected duration |
 | :--- | :--- | :--- | :--- | :--- |
 | 0 | Internal review: tests pass, every number in the paper matches a log in `experiments/results/`, PDF builds, author reads and approves the text | — | author | 1–3 days |
-| 1 | Make the repository public; create GitHub release; archive it on Zenodo to obtain a DOI — **done 2026-11-30: v0.2.0, doi:10.5281/zenodo.24693622** | stage 0 approved | author (Zenodo account) | 1 day |
+| 1 | Make the repository public; create GitHub release; archive it on Zenodo to obtain a DOI — **done: v1.0.0 (`doi:10.5281/zenodo.24693622`), PyPI `ceexp 1.0.0`** | stage 0 approved | author (Zenodo account) | 1 day |
 | 2 | Post `seqfan-message.md` to the SeqFan mailing list and wait for replies | DOI available | author | 1–2 weeks |
 | 3 | OEIS: submit **only** the Engel expansion of `C` (`oeis-drafts.md`, entry 1) with its b-file | positive or neutral SeqFan feedback | author (OEIS account) | until the editors decide |
 | 4 | OEIS: Pierce expansion, then the greedy expansion, one at a time | previous entry approved | author | sequential |
@@ -24,10 +24,10 @@ Each stage has an entry condition (gate). A stage starts only when its gate is m
 
 ## Stage 0 checklist
 
-- [ ] `PYTHONPATH=src python3 -m unittest discover -s tests` passes on Python 3.11, 3.12 and 3.13 (CI).
-- [ ] `experiments/certify_expansions.py` log shows the agreement of the three checks.
-- [ ] Each table in the paper cites the file it comes from.
-- [ ] The b-files start at `n = 1` and contain only certified terms.
-- [ ] The OEIS drafts use `ceiling`/`floor`, list every A-number used in CROSSREFS, and their program has been run.
-- [ ] No unproven statement is presented as a theorem; heuristics are labelled as such.
-- [ ] The author has read the whole paper.
+- [x] `PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests` passes on Python 3.11, 3.12 and 3.13 (CI) and inside the extracted PyPI `sdist`.
+- [x] `experiments/certify_expansions.py` log shows the agreement of the three checks.
+- [x] Each table in the paper cites the file it comes from (and compiles with 0 LaTeX warnings / 0 overfull boxes).
+- [x] The b-files start at `n = 1` and contain only certified terms (including 1,000-term Engel and Pierce b-files).
+- [x] The OEIS drafts use `ceiling`/`floor`, list every A-number used in CROSSREFS, and their program has been run and verified against `data/b_*.txt`.
+- [x] No unproven statement is presented as a theorem; heuristics are labelled as such.
+- [ ] The author has completed the final read of the camera-ready `v1.0.0` PDF before external submission.

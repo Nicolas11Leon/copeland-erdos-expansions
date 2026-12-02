@@ -7,6 +7,8 @@ Every number reported in the paper comes from a script in this folder; the raw o
 | Script | Paper section | Output |
 | :--- | :--- | :--- |
 | `certify_expansions.py 1000000 200000` | Expansions of `C`: interval certificate plus three independent checks | `certify.log`, `results/certify_expansions.json`, `../data/b_*.txt` |
+| `champernowne_comparison.py` | Section 4 (Table 4): 200,000-digit comparison of `C`, `(1+C)/10`, `C_2`, `C_{10}`, `CE_2`, and random controls | `results/champernowne_comparison.json` |
+| `variants_and_arithmetic.py` | Section 4 (Table 4): base-`b` `C_b`/`CE_b` (`b=3,5,16`), odd primes, composites, squares, and denominator arithmetic | `results/variants_and_arithmetic.json` |
 | `theory_check.py` | Residue: Propositions 3–5, order model | `results/residue/theory_check_1e6.txt` |
 | `family.py struct` / `family.py batt <bases>` | Residue in bases 2–16 | `results/residue/family_battery_bases_2_16.txt` |
 | `rigor.py controls` / `rigor.py residue LO HI` | Controlled battery | `results/randomness/rig_*.txt` |

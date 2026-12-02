@@ -8,6 +8,11 @@
 \usepackage{array}
 \usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Engel and Pierce expansions of concatenation-normal constants},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={Copeland-Erdos constant, Champernowne constant, Engel expansion, Pierce expansion, Luroth expansion, k-Fibonacci sequence, interval arithmetic, precision benchmark}
+}
 
 \input{numbers.tex}
 
@@ -30,42 +35,51 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{\today. Version 0.4}
+\date{December 2, 2026. Version 1.0}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
-Egyptian fractions, interval arithmetic, precision benchmark}
+L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
 
 \begin{document}
 
 \begin{abstract}
 We compute and certify the Engel, Pierce and greedy Egyptian-fraction expansions of the
 Copeland--Erd\H{o}s constant $\C = 0.2357111317\ldots$ (\EngelTerms, \PierceTerms{} and
-\GreedyTerms{} terms proved from $10^6$ digits by exact interval arithmetic) and compare them
+\GreedyTerms{} terms proved from $10^6$ digits by exact outward-rounded interval arithmetic,
+implemented via recursive divide-and-conquer affine block composition) and compare them
 across $200{,}000$ certified digits against base-$b$ Champernowne constants $C_b$
-($b \in \{2,3,5,10,16\}$), base-$b$ prime concatenations, a $1$-prefixed shift $(1+\C)/10$,
-composite and square concatenations, and random controls. While $\C$ and all prime, composite and
-square controls follow typical metric behaviour ($\ln(a_k)/k \to 1$, at most $2$ Engel
-repetitions), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long
-constant runs in Engel ($67$ repetitions in $C_{10}$, $191$ in $C_{16}$) and large denominator
-jumps in Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$). We prove a general
-Pierce rational-perturbation theorem covering both perturbation signs (exact \emph{if and only if}
-stability thresholds), which yields as immediate corollaries: (i) for every base $b \ge 8$, the Pierce
-expansion of $C_b$ begins $[b-2,\, b(b-2),\, (b-1)^2]$ followed by
-$b_4(C_b) = \lfloor b^{b-2} / ((b-2)^2(b-1)^2(1 + 2b^{-2} + O(b^{-3}))) \rfloor$, so the stepwise
-approximation exponent $\eta_3(C_b)$ grows linearly with~$b$; and (ii) for the base-$b$ Fibonacci
-concatenation constant $F_b$ ($b \ge 51$), Pierce begins $[b-2,\, b-1,\, b+1,\, b^2-b-2,\, b^2-b-1]$
-followed by a super-polynomial jump at $b_6(F_b)$. We also prove unconditionally that
-the Engel expansion of $C_b$ ($b \ge 5$) begins with $a_1 = b - 1$ followed by a constant run
-$a_2 = \cdots = a_{b-2} = b$ of exact length $b - 3$ (matching the observed run of seven
-$10$'s in $C_{10}$). In sharp contrast, we prove that for the base-$b$ Copeland--Erd\H{o}s
-constant $\mathrm{CE}_b$, every even base $b \ge 18$ begins with exact Pierce terms
-$[b/2 - 1,\, 2b - 3,\, 2b + 6,\, \lceil b^2/6 \rceil - 1]$ (with $b_5 = (b - 1)(b - 3)$ for all
-even $b \ge 44$ not divisible by~$6$), and every odd base $b \ge 7$ begins with
-$[(b - 3)/2,\, \lfloor 2b/3 \rfloor - 1]$ (with exact $b_3$ for all three odd classes modulo~$6$).
-We also package a precision-failure benchmark (\texttt{ceexp.benchmark})
-demonstrating where uncertified \texttt{float64} and fixed-precision \texttt{Decimal} engines
-silently diverge. Block-wise unit-fraction expansions and the prime-concatenation residue are
-documented in the appendix.
+($b \in \{2,3,5,10,16\}$), base-$b$ prime concatenations $\mathrm{CE}_b$, a $1$-prefixed shift
+$(1+\C)/10$, composite and square concatenations, and random controls. While $\C$ and all prime,
+composite and square controls follow typical metric behaviour ($\ln(a_k)/k \to 1$, at most $2$ Engel
+repetitions), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long constant
+runs in Engel ($67$ repetitions in $C_{10}$, $191$ in $C_{16}$) and extreme denominator jumps in
+Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$).
+
+To explain this contrast across concatenation families, we prove two general exact \emph{if and only
+if} perturbation theorems for finite unit-fraction rationals: a Pierce perturbation stability-and-jump
+theorem covering both perturbation signs, and an Engel left-perturbation run-length theorem valid
+for every real $x = r - \delta \in (0, 1)$ (including boundary termination, without requiring
+irrationality). Together they establish a dual three-regime classification across base-$b$
+concatenations:
+(i)~\emph{polynomial with rational approximant} ($C_b$): super-exponential Pierce jump
+$b_4(C_b) = \Theta(b^{b-6})$ ($b \ge 8$, stepwise approximation exponent $\eta_3(C_b) = b/5 + O(1)$)
+and linear Engel constant run of exact length $b - 3$ ($b \ge 5$);
+(ii)~\emph{exponential linear recurrences}: complete classification of the $k$-Fibonacci /
+metallic-mean family $F_b^{(k)}$ for \emph{all} $k \ge 1$ and \emph{all} bases $b \ge 2k + 2$
+(sharp) via a finite remainder-chain parity switch (including sharp Pell thresholds $b \ge 987$ odd
+and $b \ge 1182$ even), together with geometric powers $G_b^{(c)}$, Jacobsthal $J_b$ (sharp
+$b \ge 12$ in both Pierce and Engel), and Chebyshev $T_b^{(k)}$ ($k \ge 3$), all yielding
+super-polynomial Pierce jumps $b^{\log_\alpha b + O(1)}$ and logarithmic Engel constant runs
+$R = \Theta(\log_\alpha b)$; and
+(iii)~\emph{non-rational arithmetic} ($\mathrm{CE}_b$): polynomial Pierce growth
+($b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1 = \Theta(b^2)$ for even $b \ge 18$, exact $b_5$ for
+$6 \nmid b$, and exact odd prefixes across all residue classes modulo~$6$) and no Engel run from
+$a_1$ or $a_2$ ($a_1(\mathrm{CE}_b) < a_2(\mathrm{CE}_b) < a_3(\mathrm{CE}_b)$ for every $b \ge 7$,
+sharp at $b = 6$).
+We also package a precision-failure benchmark (\texttt{ceexp.benchmark}) locating where uncertified
+\texttt{float64}, fixed-precision \texttt{Decimal} and truncated rational engines silently diverge.
+Block-wise unit-fraction expansions and the prime-concatenation residue are documented in the
+appendices.
 \end{abstract}
 
 \maketitle
@@ -82,24 +96,31 @@ number from the concatenation of the integers~\cite{Ch33}. Its decimal digits an
 fraction are catalogued in the OEIS as A033308 and A030168~\cite{OEIS}. Other classical expansions
 of well-known constants are catalogued as well: the Engel expansions of $\pi$, $\sqrt 2$ and
 Champernowne's base-10 constant (A006784, A028254, A096166), the Pierce expansion of $\sqrt2-1$
-(A006275) and the greedy Egyptian-fraction expansion of Catalan's constant (A118323). We found no
-record of the corresponding expansions of $\C$.
+(A006275), the L\"uroth expansion of $e - 2$ (A262597) and the greedy Egyptian-fraction expansion of
+Catalan's constant (A118323). We found no record of the corresponding expansions of $\C$.
 
 \subsection*{Contributions}
 \begin{enumerate}
   \item Certified Engel, Pierce and greedy Egyptian-fraction expansions of $\C$ with \EngelTerms,
-    \PierceTerms{} and \GreedyTerms{} terms obtained from $10^6$ digits (Section~\ref{sec:classical}).
-  \item A uniform $200{,}000$-digit certified comparison between $\C$, its $1$-prefixed variant,
-    base-$b$ Champernowne constants $C_b$ ($b \in \{2,3,5,10,16\}$), and sequence controls,
-    together with an exact three-term Pierce identity for $b/(b-1)^2$
+    \PierceTerms{} and \GreedyTerms{} terms proved from $10^6$ digits by exact interval arithmetic
+    (implemented via recursive divide-and-conquer affine block certification and validated against
+    eight accepted OEIS entries; Section~\ref{sec:classical}).
+  \item A uniform $200{,}000$-digit certified comparison across $\C$, $(1+\C)/10$, base-$b$
+    Champernowne constants $C_b$, base-$b$ prime concatenations $\mathrm{CE}_b$, composite and
+    square concatenations, and random controls, together with two general \emph{if and only if}
+    perturbation theorems (Pierce stability-and-jump for both signs, and Engel left-perturbation
+    run length) that prove a dual three-regime classification spanning $C_b$, the complete
+    $k$-Fibonacci / metallic-mean family for all $k \ge 1$ and all bases $b \ge 2k + 2$, geometric
+    powers, Jacobsthal, Chebyshev and exact Pierce/Engel prefixes of $\mathrm{CE}_b$
     (Section~\ref{sec:champernowne}).
-  \item A precision-failure benchmark (\texttt{ceexp.benchmark}) locating the exact term where
-    uncertified \texttt{float64}, \texttt{Decimal} and truncated rational engines silently diverge
-    (Section~\ref{sec:benchmark}).
+  \item A reproducible precision-failure benchmark (\texttt{ceexp.benchmark}) locating the exact
+    term where uncertified \texttt{float64}, \texttt{Decimal} and truncated rational engines silently
+    diverge (Section~\ref{sec:benchmark}).
   \item Block-wise unit-fraction expansions of $\C$, the prime-concatenation residue $r(n)$, and
-    randomness-suite controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness}.
+    randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness}.
 \end{enumerate}
-All code, data, tests and logs are publicly available (Section~\ref{sec:data}).
+All code, data, tests and logs are publicly available (Section~\ref{sec:data}); background notation
+is summarised in Section~\ref{sec:background}.
 
 \section{Background}\label{sec:background}
 
@@ -135,9 +156,9 @@ $\C$. $\leg{a}{p}$ denotes the Legendre symbol.
 
 For $x \in (0,1)$ the three expansions are generated by the maps
 \begin{align*}
-  &\text{Engel:} & a &= \lceil 1/x \rceil, & T(x) &= a x - 1 & &\text{on } (1/a,\ 1/(a-1)],\\
+  &\text{Engel:} & a &= \lceil 1/x \rceil, & T(x) &= a x - 1 & &\text{on } [1/a,\ 1/(a-1)),\\
   &\text{Pierce:} & b &= \lfloor 1/x \rfloor, & T(x) &= 1 - b x & &\text{on } (1/(b+1),\ 1/b],\\
-  &\text{Greedy:} & g &= \lceil 1/x \rceil, & T(x) &= x - 1/g & &\text{on } (1/g,\ 1/(g-1)],
+  &\text{Greedy:} & g &= \lceil 1/x \rceil, & T(x) &= x - 1/g & &\text{on } [1/g,\ 1/(g-1)),
 \end{align*}
 the $k$-th term being the digit of $T^{k-1}(x)$; the expansion stops if some $T^{k}(x) = 0$.
 
@@ -171,9 +192,13 @@ $L$ and $U$ both belong to $\Gamma(c_1,\ldots,c_k)$, which is an interval by Lem
 hence so does $[L,U]$.
 \end{proof}
 
-$L$ and $U$ are rational, so their expansions are computed exactly with integer arithmetic. Every term
-reported below satisfies Proposition~\ref{prop:certificate} with $N = 10^6$; the certificate is
-therefore a proof. As independent checks of the implementation we also verify that
+$L$ and $U$ are rational, so their expansions are computed exactly with integer arithmetic; in the
+package \texttt{ceexp}, \texttt{certified\_interval} implements outward-rounded interval tracking
+via recursive divide-and-conquer affine block composition for Engel, Pierce and L\"uroth expansions
+(differentially tested against a single-pass reference kernel), alongside certified greedy
+Egyptian-fraction and continued-fraction expansions. Every term reported below satisfies
+Proposition~\ref{prop:certificate} with $N = 10^6$; the certificate is therefore a proof. As
+independent checks of the implementation we also verify that
 \begin{enumerate}
   \item the certificate recomputed from $2\cdot 10^6$ digits extends the one from $10^6$ digits;
   \item a second implementation in a different arithmetic engine (Python \texttt{decimal}) reproduces
@@ -181,30 +206,31 @@ therefore a proof. As independent checks of the implementation we also verify th
   \item evaluating the expansion by Horner's rule with the certified terms recovers the leading digits
     of $\C$.
 \end{enumerate}
-The implementation reproduces seven OEIS entries term by term (Table~\ref{tab:validation}); the
+The implementation reproduces eight OEIS entries term by term (Table~\ref{tab:validation}); the
 interval certificate applied to $\pi$ yields more than the 32 terms of A006784, all in agreement.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}llr@{}}
 \toprule
 OEIS & Sequence & Terms compared \\ \midrule
 A006784 & Engel expansion of $\pi$ & 32 \\
 A028254 & Engel expansion of $\sqrt2$ & 31 \\
 A006275 & Pierce expansion of $\sqrt2-1$ & 10 \\
+A262597 & L\"uroth expansion of $e - 2$ & 80 \\
 A118323 & greedy Egyptian fractions of Catalan's constant & 8 \\
 A030168 & continued fraction of $\C$ & 93 \\
 A033308 & decimal digits of $\C$ & 101 \\
 A068670 & $d(n)$ & 62 \\ \bottomrule
 \end{tabular}
-\caption{Validation of the implementation against accepted OEIS entries.}
+\caption{Validation of the implementation against eight accepted OEIS entries.}
 \label{tab:validation}
 \end{table}
 
 \subsection{Results}
 Table~\ref{tab:expansions} summarises the expansions; the terms are in the b-files of the repository.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \begin{tabular}{@{}lllll@{}}
 \toprule
@@ -226,7 +252,7 @@ real number whose $10^6$ digits were drawn uniformly at random; Table~\ref{tab:g
 For $\C$ the Engel digits behave like those of a typical real number. We do not know whether the
 normality of $\C$ in base~10 implies this; see Section~\ref{sec:open}.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.85\textwidth]{figures/growth.pdf}
 \caption{$\ln(a_k)/k$ for the Engel and Pierce expansions of $\C$ and of a random real. The dashed line
@@ -234,7 +260,7 @@ is the almost-everywhere limit for the Engel expansion.}
 \label{fig:growth}
 \end{figure}
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \begin{tabular}{@{}lcccc@{}}
 \toprule
@@ -253,14 +279,16 @@ Pierce, random real & \CtrlPierceLnA & \CtrlPierceLnB & \CtrlPierceLnC & \CtrlPi
 Although both $\C$ and the base-$10$ Champernowne constant $C_{10} = 0.1234567891011\ldots$ are
 normal in base~$10$, their certified Engel and Pierce expansions at $N = 200{,}000$ decimal digits
 behave sharply differently (Table~\ref{tab:champernowne}). For base-$b$ constants converted to
-decimal, $B = \lceil N \log_2 10 \rceil + 64$ (or $\lceil N \log_b 10 \rceil + 64$) guard digits
-are used so that the truncation error is strictly below $10^{-N}$.
+decimal, $B = \lceil N \log_b 10 \rceil + 64$ base-$b$ digits (including $64$ guard digits) are
+generated so that the truncation error is strictly below $10^{-N}$.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-Constant & Engel terms & Rep. (max run) & Engel $\frac{\ln a_{800}}{800}$ & Pierce terms & Pierce $\frac{\ln a_{50}}{50}$ & Pierce $\frac{\ln a_{800}}{800}$ \\ \midrule
+Constant & \shortstack[r]{Engel\\terms} & \shortstack[r]{Rep.\\(max run)} & \shortstack[r]{Engel\\$\frac{\ln a_{800}}{800}$} & \shortstack[r]{Pierce\\terms} & \shortstack[r]{Pierce\\$\frac{\ln a_{50}}{50}$} & \shortstack[r]{Pierce\\$\frac{\ln a_{800}}{800}$} \\ \midrule
 $\C$ (Copeland--Erd\H{o}s, base 10) & 951 & 1 (2) & 1.0238 & 961 & 0.8452 & 0.9961 \\
 $\C_1 = (1+\C)/10$ & 964 & 1 (2) & 0.9899 & 954 & 1.1387 & 1.0034 \\
 Odd primes (base 10) & 950 & 1 (2) & 1.0296 & 950 & 1.1359 & 0.9975 \\
@@ -289,7 +317,7 @@ Two structural facts emerge from Table~\ref{tab:champernowne}:
     (where terms are strictly increasing) the same rational-approximation plateaus appear as
     extreme denominator jumps (stepwise approximation exponent $\eta_{11} = 4.0108$ at $k=11$ in $C_{10}$, cutting
     certifiable terms from $\approx 960$ down to $701$ in $C_{10}$ and $404$ in $C_{16}$).
-  \item \textbf{Typicality of $\C$ and sequence controls:} $\C$, $\C_1$, $CE_2, CE_3, CE_5, CE_{16}$,
+  \item \textbf{Typicality of $\C$ and sequence controls:} $\C$, $\C_1$, $\mathrm{CE}_2, \mathrm{CE}_3, \mathrm{CE}_5, \mathrm{CE}_{16}$,
     odd primes, composites and squares all remain indistinguishable from random reals at this scale.
     In addition, the first $600$ certified denominators of $\C$ match random controls in probable
     primes ($3$ in Engel vs.\ $7.69$ PNT expected; $5$ in Pierce vs.\ $7.16$ expected) and
@@ -479,8 +507,9 @@ For $b \ge 56$, $L(b) \ge 11$ (as $F_{10} = 55 < 56$), so $F_L < 2b$, $F_{L-1} <
 \]
 For $b \in \{51, 52, 53, 54, 55\}$ ($L = 10$, $F_{10} = 55$, $F_9 = 34$),
 $Q_4(b_4^2 - 1)(R_{10} - b^{-10}) < 1$ is verified by exact rational arithmetic in
-\texttt{tests/test\_theorems\_v06.py::test\_corollary\_fibonacci\_exact\_rational\_check\_51\_to\_55}
-(maximum $0.9891 < 1$ at $b = 51$). Part~2 of Theorem~\ref{thm:pierce-general} yields the prefix and
+\texttt{tests/test\_theorems\_v06.py}
+(\texttt{test\_\allowbreak corollary\_\allowbreak fibonacci\_\allowbreak exact\_\allowbreak rational\_\allowbreak check\_\allowbreak 51\_\allowbreak to\_\allowbreak 55};
+maximum $0.9891 < 1$ at $b = 51$). Part~2 of Theorem~\ref{thm:pierce-general} yields the prefix and
 exact formula for $b_6(F_b)$. Finally, since $F_L \ge b$ and $T_L < 2b^{-L}$, we have
 $(1 - 2/b)b^{-(L-1)} < \Delta_b^{\mathrm{Fib}} < 3b^{-(L-1)}$ for all $b \ge 51$, while
 $Q_4(b^2 - b - 2) = \Theta(b^7)$ and Binet's formula gives $L(b) = \log_\phi(\sqrt{5}\,b) + O(1)$;
@@ -579,23 +608,25 @@ $k \ge 2$ and $b > u_9^{(k)}$, $L \ge 10$ and $b > k^8 \ge 256$ give $D > 0.9\,b
 $(k+1)b^2 + b < (k + 1.01)b^2$, so
 $Q_4(b_4^2 - 1)\Delta_b^{(k)} < \frac{k + 1.01}{0.9\,k^3} \le \frac{3.01}{7.2} < 0.42 < 1$
 (sharpness at $b = u_9^{(k)}$ for $k \in \{2, 3, 4, 5, 6\}$ is verified in
-\texttt{tests/test\_theorems\_v07.py::test\_k\_fibonacci\_u9\_sharpness}).
+\texttt{tests/test\_theorems\_v07.py},
+\texttt{test\_\allowbreak k\_\allowbreak fibonacci\_\allowbreak u9\_\allowbreak sharpness}).
 For Pell ($k = 2$, $P_9 = 985$, $P_{10} = 2378$) in even bases ($m = 2$, $b_4 = (D-1)/2$, $b_5 = D$),
 $Q_5(D + 1) < \frac{1}{2}b^7 D$: for $b \ge 2380$ ($L \ge 11$), $Q_5(D + 1)R_L < \frac{3b+1}{2b^2} < 1$;
 for $1190 \le b \le 2378$ ($L = 10$), $Q_5(D + 1)R_{10} < \frac{2378 b + 985}{2b^2} < 1$; and for
 $b \in \{1182, 1184, 1186, 1188\}$, $Q_5(D + 1)(R_{10} - b^{-10}) < 1$ is verified by exact
-rational arithmetic in
-\texttt{tests/test\_theorems\_v07.py::test\_pell\_parity\_switch\_thresholds\_and\_exact\_checks}.
+rational arithmetic in \texttt{tests/test\_theorems\_v07.py}
+(\texttt{test\_\allowbreak pell\_\allowbreak parity\_\allowbreak switch\_\allowbreak thresholds\_\allowbreak and\_\allowbreak exact\_\allowbreak checks}).
 \end{proof}
 
 Three further classical linear-recurrence families admit even shorter closed-form Pierce expansions
 and immediate corollaries of Theorem~\ref{thm:pierce-general}:
 
 \begin{corollary}[Geometric powers, Jacobsthal, and Chebyshev concatenations]\label{cor:pierce-geom-cheb-jac}
+\leavevmode
 \begin{enumerate}
   \item \emph{Geometric powers ($G_b^{(c)} = 0.\,1\,c\,c^2\,c^3\dots_b$, $c \ge 2$):}
     Since $\frac{1}{b - c} = [b - c]$ ($k = 1$, Part~1), every base $b \ge c^2 + 1$
-    (and for $c = 2$ every valid base $b \ge 3$; for $c = 3$ sharply $b \ge 5$, failing at $b = 4$)
+    (for $c = 2$, every valid base $b \ge 3$; for $c = 3$, sharply $b \ge 5$, failing at $b = 4$)
     satisfies $b_1(G_b^{(c)}) = b - c$ and $b_2(G_b^{(c)}) = b^{\log_c b + O(1)}$.
   \item \emph{Jacobsthal ($J_1 = J_2 = 1$, $J_n = J_{n-1} + 2J_{n-2}$):}
     Since $\frac{b}{b^2 - b - 2} = [b - 2,\; b + 1]$ ($k = 2$, Part~2) for $b \ge 4$, every base
@@ -627,175 +658,13 @@ $Q_2(b_2^2 - 1)\Delta_b < \frac{kb}{b^2 - kb + 1} < 1$ and Part~2 applies.
 \end{proof}
 
 \emph{Numerical observation on $m$-bonacci ($m \ge 3$):} Checking $m \in \{3, 4, 5\}$ across
-$6 \le b \le 100$ in \texttt{tests/test\_theorems\_v07.py::test\_m\_bonacci\_numerical\_observation},
+$6 \le b \le 100$ in \texttt{tests/test\_theorems\_v07.py}
+(\texttt{test\_\allowbreak m\_\allowbreak bonacci\_\allowbreak numerical\_\allowbreak observation}),
 the generating rationals $b^{m-1} / (b^m - \sum_{j=0}^{m-1} b^j)$ begin with $[b - 2, b - 1, b]$
-but exhibit non-constant Pierce length in $b$. Together, Theorems~\ref{thm:pierce-cb}--\ref{thm:pierce-ce}
-and Corollary~\ref{cor:pierce-geom-cheb-jac} establish three distinct Pierce jump regimes
-(Table~\ref{tab:regimes}): among the proven families, polynomial growth ($L(b) = \Theta(b)$) yields
-super-exponential jumps $b^{\Theta(b)}$, exponential recurrences ($L(b) = \log_\alpha b + O(1)$)
-yield super-polynomial jumps $b^{\log_\alpha b + O(1)}$ whose exponent $\log_\alpha b$ decreases as
-$\alpha$ increases, and the non-rational prime concatenation $\mathrm{CE}_b$ stays polynomial
-($b_4 = \Theta(b^2)$).
+but exhibit non-constant Pierce length in $b$.
 
-\begin{table}[h]
-\centering
-\begin{tabular}{@{}llll@{}}
-\toprule
-Regime & Prototype family & Proven Pierce jump in $b$ & Proven Engel run in $b$ \\ \midrule
-Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & Super-exponential $b_4 = \Theta(b^{b-6})$ & Linear run from $a_2$: $R = b - 3$ \\
-Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, & Super-polynomial $b^{\log_\alpha b + O(1)}$ & Logarithmic run $R = \Theta(\log_\alpha b)$ \\
- & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & ($\alpha = c, 2, \lambda_k, \mu_k$; all $k \ge 1$) & ($G_b^{(c)}, J_b, F_b^{(k)}$; all $k \ge 1$) \\
-Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & Polynomial only ($b_4 = \Theta(b^2)$) & No run from $a_1$ or $a_2$ ($b \ge 7$) \\ \bottomrule
-\end{tabular}
-\caption{Three proven Pierce--Engel growth regimes for base-$b$ concatenation constants.}
-\label{tab:regimes}
-\end{table}
-
-We now establish the dual Engel half of Table~\ref{tab:regimes} via a general left-perturbation
-run-length theorem valid for every real $x = r - \delta \in (0, 1)$ (without requiring irrationality):
-
-\begin{theorem}[General Engel left-perturbation run-length theorem]\label{thm:engel-general}
-Let $r \in (0, 1)$ be a rational number with finite Engel expansion $\langle a_1, \dots, a_m \rangle$
-($2 \le a_1 \le \cdots \le a_m$) and denominator product $Q_m := a_1 \cdots a_m$. Let
-$x = r - \delta \in (0, 1)$ with $\delta > 0$, and let $R \ge 1$ be an integer.
-Then the Engel expansion of $x$ begins with $a_1, \dots, a_{m-1}$ followed by a constant run of
-exact length $R$ at $a_m + 1$ (i.e.\ $a_m(x) = \cdots = a_{m+R-1}(x) = a_m + 1$, and either
-$x_{m+R}(x) = 0$ terminating at the boundary or $a_{m+R}(x) \ge a_m + 2$) if and only if
-\[
-  (a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R + 1} Q_m \delta,
-\]
-equivalently $R = \max\{t \ge 1 : (a_m + 1)^t Q_m \delta \le 1\} = \bigl\lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \bigr\rfloor \ge 1$.
-\end{theorem}
-
-\begin{proof}
-Write $Q_0 := 1$ and $Q_j := a_1 \cdots a_j$. Under the Engel map $a_j = \lceil 1/x_j \rceil$,
-$x_{j+1} = a_j x_j - 1$, suppose first that $(a_m + 1)^R Q_m \delta \le 1$. Since $R \ge 1$ and
-$a_m \ge 2$, this implies strictly $Q_m \delta \le \frac{1}{a_m + 1} \le \frac{1}{3} < 1$.
-For each $1 \le j \le m - 1$, $x_j(r) = \frac{1}{a_j} + \cdots + \frac{1}{a_j \cdots a_m} \le \frac{1}{a_j - 1}$
-satisfies $x_j(r) - \frac{1}{a_j} \ge \frac{1}{a_j \cdots a_m} = \frac{Q_{j-1}}{Q_m} > Q_{j-1}\delta$.
-By induction, $x_j(x) = x_j(r) - Q_{j-1}\delta \in (\frac{1}{a_j}, \frac{1}{a_j - 1})$, so
-$a_j(x) = a_j$ for $1 \le j \le m - 1$ and $x_m(x) = \frac{1}{a_m} - Q_{m-1}\delta$.
-For any $t \ge 0$, if $x_{m+t}(x) = \frac{1}{a_m} - (a_m + 1)^t Q_{m-1}\delta \in (0, \frac{1}{a_m})$,
-then $a_{m+t}(x) = a_m + 1$ holds if and only if $x_{m+t}(x) \ge \frac{1}{a_m + 1}$, i.e.\
-$(a_m + 1)^t Q_{m-1}\delta \le \frac{1}{a_m(a_m + 1)}$, which is equivalent to
-$(a_m + 1)^{t + 1} Q_m \delta \le 1$. When strict inequality holds,
-$x_{m+t+1}(x) = (a_m + 1)x_{m+t}(x) - 1 = \frac{1}{a_m} - (a_m + 1)^{t+1} Q_{m-1}\delta > 0$;
-when equality $(a_m + 1)^{t+1} Q_m \delta = 1$ holds, $x_{m+t}(x) = \frac{1}{a_m + 1}$ emits
-$a_{m+t}(x) = a_m + 1$ and terminates with $x_{m+t+1}(x) = 0$.
-Thus the constant run at $a_m + 1$ has exact length $R$ if and only if
-$(a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R+1} Q_m \delta$.
-\end{proof}
-
-Applying Theorem~\ref{thm:engel-general} to $r = \frac{b}{(b-1)^2} = \langle b-1, b-1 \rangle$
-recovers Theorem~\ref{thm:engel-cb} immediately ($R = b - 3$ at $a_k = b$). Applying it to the
-exponential families of Theorem~\ref{thm:pierce-kfib} and Corollary~\ref{cor:pierce-geom-cheb-jac},
-together with a direct bound on $\mathrm{CE}_b$, completes the Engel column of Table~\ref{tab:regimes}
-(Chebyshev $\frac{b}{b^2 - kb + 1}$ is omitted from the Engel column because it does not admit a
-$2$-term Engel expansion: $a_1 = b - k + 1$ leaves $x_2 = \frac{b - 1}{b^2 - kb + 1}$):
-
-\begin{corollary}[Logarithmic Engel runs for exponential recurrences vs.\ $\mathrm{CE}_b$]\label{cor:engel-families}
-\begin{enumerate}
-  \item \emph{Geometric powers ($G_b^{(c)}$, $c \ge 2$):} Since $\frac{1}{b-c} = \langle b - c \rangle$,
-    for every $b \ge c^2 + 1$ the Engel expansion of $G_b^{(c)}$ starts with a constant run at
-    $b - c + 1$ of exact length
-    $R = \lfloor -\ln((b-c)\Delta_b^{(c)}) / \ln(b-c+1) \rfloor = \log_c b + O(1) \ge 1$.
-  \item \emph{Complete $k$-Fibonacci family ($F_b^{(k)}$, all $k \ge 1$, all bases $b \ge k + 2$):}
-    The generating rational has exact $2$-term Engel expansion
-    $\frac{b}{b^2 - kb - 1} = \langle b - k,\; b^2 - kb - 1 \rangle$. For every $b > u_6^{(k)}$
-    (a sufficient bound, not sharp: $b = u_6^{(k)}$ already satisfies $R \ge 1$ for $k = 1, \dots, 4$),
-    $F_b^{(k)}$ begins with $a_1 = b - k$ followed by a constant run at $b^2 - kb$ of exact length
-    $R = \lfloor -\ln((b-k)(b^2-kb-1)\Delta_b^{(k)}) / \ln(b^2-kb) \rfloor = \frac{1}{2}\log_{\mu_k} b + O(1) \ge 1$.
-  \item \emph{Jacobsthal ($J_b$):} Since $\frac{b}{b^2 - b - 2} = \langle b - 1,\; \frac{b^2 - b - 2}{2} \rangle$
-    for all $b \ge 4$, for every $b \ge 12$ (sharp: fails at $b = 11$) $J_b$ begins with $a_1 = b - 1$
-    followed by a constant run at $\frac{b^2 - b}{2}$ of exact length
-    $R = \frac{1}{2}\log_2 b + O(1) \ge 1$.
-  \item \emph{Copeland--Erd\H{o}s ($\mathrm{CE}_b$):} For every base $b \ge 7$ (sharp: at $b = 6$,
-    $\mathrm{CE}_6 = \langle 3, 4, 4, 7, \dots \rangle$ has $a_2 = a_3 = 4$),
-    \[
-      a_1(\mathrm{CE}_b) = \left\lfloor \frac{b}{2} \right\rfloor
-      \;<\; a_2(\mathrm{CE}_b)
-      \;<\; a_3(\mathrm{CE}_b),
-    \]
-    so no constant Engel run begins at $a_1$ or at $a_2$. Specifically, $a_2(\mathrm{CE}_b) = 2b - 3$
-    for every odd $b \ge 11$ and $a_2(\mathrm{CE}_b) = \lceil 2b/3 \rceil - 1$ for every even $b \ge 10$.
-\end{enumerate}
-\end{corollary}
-
-\begin{proof}
-Parts~(1)--(3) follow directly from Theorem~\ref{thm:engel-general} using the exact Engel identities
-$\frac{1}{b-k} + \frac{1}{(b-k)(b^2-kb-1)} = \frac{b}{b^2-kb-1}$ (non-decreasing for $b \ge k + 2$)
-and $\frac{1}{b-1} + \frac{2}{(b-1)(b^2-b-2)} = \frac{b}{b^2-b-2}$ ($b^2 - b - 2$ is always even)
-together with the tail bounds $\Delta_b$ from Theorem~\ref{thm:pierce-kfib} and
-Corollary~\ref{cor:pierce-geom-cheb-jac}:
-in~(1), $(b-c+1)(b-c)\Delta_b^{(c)} < 1$ for $b \ge c^2 + 1$;
-in~(2), $(b^2-kb)Q_2 < b^5$ and $\Delta_b^{(k)} < (2k+3)b^{-6}$ for $b > u_6^{(k)}$ ($L \ge 7$,
-$b > 2k + 3$) give $(b^2-kb)Q_2\Delta_b^{(k)} < \frac{2k+3}{b} < 1$;
-in~(3), $\frac{b^2-b}{2}Q_2 < \frac{1}{4}b^5$ and $\Delta_b^{\mathrm{Jac}} < 4b^{-5}$ for $b \ge 12$
-($L \ge 6$) give $\frac{b^2-b}{2}Q_2\Delta_b^{\mathrm{Jac}} < 1$.
-For~(4), $b \in \{7, 8, 9\}$ (and the failure at $b = 6$) are verified by interval certification in
-\texttt{tests/test\_theorems\_v09.py}. For $b \ge 10$, the primes $2, 3, 5, 7$ are single digits so
-$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
-$0 < \theta_b < b^{-4}$.
-\begin{itemize}
-  \item \emph{Even $b = 2m \ge 10$:} $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m - 1}$ gives
-    $a_1 = m = b/2$ and $x_2 = m\mathrm{CE}_b - 1 = \frac{3}{2b} + \frac{5}{2b^2} + \frac{7}{2b^3} + \frac{b}{2}\theta_b$,
-    so $\frac{3}{2b} + \frac{5}{2b^2} < x_2 < \frac{3}{2b} + \frac{5}{2b^2} + \frac{4}{b^3}$.
-    Setting $a_2 := \lceil 2b/3 \rceil - 1$ gives $a_2 \in [\frac{2b-3}{3}, \frac{2b-1}{3}]$;
-    then $(a_2 - 1)x_2 \le \frac{2b-4}{3}(\frac{3}{2b} + \frac{5}{2b^2} + \frac{4}{b^3}) = 1 - \frac{1}{3b} - \frac{2}{3b^2} - \frac{16}{3b^3} < 1$
-    and $a_2 x_2 \ge \frac{2b-3}{3}(\frac{3}{2b} + \frac{5}{2b^2}) = 1 + \frac{1}{6b} - \frac{5}{2b^2} > 1$
-    for all $b \ge 16$ (with $b \in \{10, 12, 14\}$ verified in \texttt{tests/test\_theorems\_v09.py}).
-    Since $a_2 \le \frac{2b - 1}{3}$,
-    $x_3 = a_2 x_2 - 1 < \frac{7}{6b} + \frac{11}{6b^2} < \frac{9}{6b} < \frac{1}{a_2}$ for all
-    $b \ge 6$, whence $a_3 > a_2 > a_1$.
-  \item \emph{Odd $b = 2m + 1 \ge 11$:} $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m - 1}$ gives
-    $a_1 = m = \frac{b-1}{2}$ and
-    $\frac{1}{2b} + \frac{1}{b^2} + \frac{1}{b^3} - \frac{7}{2b^4} < x_2 < \frac{1}{2b} + \frac{1}{b^2} + \frac{3}{2b^3}$.
-    Then $(2b - 4)x_2 < 1 - \frac{1}{b^2} - \frac{6}{b^3} < 1$ and
-    $(2b - 3)x_2 > 1 + \frac{1}{2b} - \frac{1}{b^2} - \frac{10}{b^3} > 1$ for all $b \ge 11$, so
-    $a_2 = 2b - 3 > a_1$. Finally,
-    $x_3 = (2b - 3)x_2 - 1 < \frac{1}{2b} - \frac{9}{2b^3} < \frac{1}{2b - 3} = \frac{1}{a_2}$,
-    whence $a_3 > a_2$.
-\end{itemize}
-\end{proof}
-
-\begin{theorem}[Unconditional Engel constant run at $a_k = b$ for $C_b$]\label{thm:engel-cb}
-For every integer $b \ge 5$, the Engel expansion of the base-$b$ Champernowne constant $C_b$
-begins with $a_1(C_b) = b - 1$ followed by a constant run
-\[
-  a_2(C_b) = a_3(C_b) = \cdots = a_{b-2}(C_b) = b, \qquad a_{b-1}(C_b) \ge b + 1,
-\]
-of exact length $b - 3$ (in particular, $a_2 = \cdots = a_8 = 10$ and $a_9 > 10$ for $C_{10}$).
-\end{theorem}
-
-\begin{proof}
-Write $C_b = \frac{b}{(b-1)^2} - \Delta_b$, where~\eqref{eq:delta-simple} gives
-$b^{-(b-1)} < \Delta_b < b^{-(b-1)}(1 + 3/b^2)$ for all $b \ge 5$. As verified in Step~1 of
-Theorem~\ref{thm:pierce-cb}, $\frac{1}{b-1} < C_b < \frac{1}{b-2}$ for $b \ge 5$, so
-$a_1 = \lceil 1/C_b \rceil = b - 1$ and
-\[
-  x_2 = (b-1)C_b - 1 = \frac{1}{b-1} - (b-1)\Delta_b.
-\]
-Whenever $y = \frac{1}{b-1} - \delta$ satisfies $0 < \delta < \frac{1}{b(b-1)}$, we have
-$\frac{1}{b} < y < \frac{1}{b-1}$, so $\lceil 1/y \rceil = b$ and the Engel map gives
-\[
-  T(y) = b\left(\frac{1}{b-1} - \delta\right) - 1 = \frac{1}{b-1} - b\delta.
-\]
-Inductively, $a_2 = \cdots = a_{r+1} = b$ holds if and only if $b^{r-1}(b-1)\Delta_b < \frac{1}{b(b-1)}$,
-i.e.\ $b^r (b-1)^2 \Delta_b < 1$. For $r = b - 3$, the upper bound in~\eqref{eq:delta-simple} gives
-\[
-  b^{b-3}(b-1)^2 \Delta_b
-  < \left(1 + \frac{3}{b^2}\right)\left(1 - \frac{1}{b}\right)^2
-  = 1 - \frac{2b^3 - 4b^2 + 6b - 3}{b^4} < 1
-\]
-for every $b \ge 5$ (since $2b^3 - 4b^2 = 2b^2(b-2) > 0$ and $6b - 3 > 0$). Hence
-$a_2 = \cdots = a_{b-2} = b$. On the other hand, for $r = b - 2$, the lower bound
-$\Delta_b > b^{-(b-1)}$ in~\eqref{eq:delta-simple} gives
-\[
-  b^{b-2}(b-1)^2 \Delta_b > \frac{(b-1)^2}{b} \ge \frac{16}{5} > 1
-\]
-for all $b \ge 5$, so $x_{b-1} < 1/b$ and $a_{b-1} = \lceil 1/x_{b-1} \rceil \ge b + 1$. Thus
-the constant run at $b$ has exact length $b - 3$.
-\end{proof}
+In sharp contrast to the rational-approximant families above, the base-$b$ prime concatenation
+$\mathrm{CE}_b$ exhibits only polynomial early Pierce growth:
 
 \begin{theorem}[Exact Pierce prefix of $\mathrm{CE}_b$ and quadratic vs.\ super-exponential contrast with $C_b$]\label{thm:pierce-ce}
 Let $\mathrm{CE}_b = \sum_{k=1}^\infty p_k b^{-D_k}$ denote the base-$b$ Copeland--Erd\H{o}s constant
@@ -872,8 +741,8 @@ $\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
     \]
     which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the
     $11/b^5 + 13/b^6$ lower bound for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact
-    rational arithmetic in
-    \texttt{tests/test\_theorems\_v05.py::test\_theorem\_pierce\_ce\_step3\_exact\_rational\_check}).
+    rational arithmetic in \texttt{tests/test\_theorems\_v05.py},
+    \texttt{test\_\allowbreak theorem\_\allowbreak pierce\_\allowbreak ce\_\allowbreak step3\_\allowbreak exact\_\allowbreak rational\_\allowbreak check}).
   \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
     seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
     $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
@@ -978,6 +847,167 @@ $[2, 8, 19, 97]$, $\mathrm{CE}_b$ begins $[b/2 - 1, 2b - 3]$ for $b \in \{8, 10,
 $\mathrm{CE}_{16}$ begins $[7, 29, 38, 41]$.
 \end{proposition}
 
+We now establish the dual Engel mechanism explaining why left-perturbations of finite unit-fraction
+rationals produce constant runs in Engel precisely where they produce denominator jumps in Pierce,
+valid for every real $x = r - \delta \in (0, 1)$ (without requiring irrationality):
+
+\begin{theorem}[General Engel left-perturbation run-length theorem]\label{thm:engel-general}
+Let $r \in (0, 1)$ be a rational number with finite Engel expansion $\langle a_1, \dots, a_m \rangle$
+($2 \le a_1 \le \cdots \le a_m$) and denominator product $Q_m := a_1 \cdots a_m$. Let
+$x = r - \delta \in (0, 1)$ with $\delta > 0$, and let $R \ge 1$ be an integer.
+Then the Engel expansion of $x$ begins with $a_1, \dots, a_{m-1}$ followed by a constant run of
+exact length $R$ at $a_m + 1$ (i.e.\ $a_m(x) = \cdots = a_{m+R-1}(x) = a_m + 1$, and either
+$x_{m+R}(x) = 0$ terminating at the boundary or $a_{m+R}(x) \ge a_m + 2$) if and only if
+\[
+  (a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R + 1} Q_m \delta,
+\]
+equivalently $R = \max\{t \ge 1 : (a_m + 1)^t Q_m \delta \le 1\} = \bigl\lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \bigr\rfloor \ge 1$.
+\end{theorem}
+
+\begin{proof}
+Write $Q_0 := 1$ and $Q_j := a_1 \cdots a_j$. Under the Engel map $a_j = \lceil 1/x_j \rceil$,
+$x_{j+1} = a_j x_j - 1$, suppose first that $(a_m + 1)^R Q_m \delta \le 1$. Since $R \ge 1$ and
+$a_m \ge 2$, this implies strictly $Q_m \delta \le \frac{1}{a_m + 1} \le \frac{1}{3} < 1$.
+For each $1 \le j \le m - 1$, $x_j(r) = \frac{1}{a_j} + \cdots + \frac{1}{a_j \cdots a_m} < \frac{1}{a_j - 1}$
+satisfies $x_j(r) - \frac{1}{a_j} \ge \frac{1}{a_j \cdots a_m} = \frac{Q_{j-1}}{Q_m} > Q_{j-1}\delta$.
+By induction, $x_j(x) = x_j(r) - Q_{j-1}\delta \in (\frac{1}{a_j}, \frac{1}{a_j - 1})$, so
+$a_j(x) = a_j$ for $1 \le j \le m - 1$ and $x_m(x) = \frac{1}{a_m} - Q_{m-1}\delta$.
+For any $t \ge 0$, if $x_{m+t}(x) = \frac{1}{a_m} - (a_m + 1)^t Q_{m-1}\delta \in (0, \frac{1}{a_m})$,
+then $a_{m+t}(x) = a_m + 1$ holds if and only if $x_{m+t}(x) \ge \frac{1}{a_m + 1}$, i.e.\
+$(a_m + 1)^t Q_{m-1}\delta \le \frac{1}{a_m(a_m + 1)}$, which is equivalent to
+$(a_m + 1)^{t + 1} Q_m \delta \le 1$. When strict inequality holds,
+$x_{m+t+1}(x) = (a_m + 1)x_{m+t}(x) - 1 = \frac{1}{a_m} - (a_m + 1)^{t+1} Q_{m-1}\delta > 0$;
+when equality $(a_m + 1)^{t+1} Q_m \delta = 1$ holds, $x_{m+t}(x) = \frac{1}{a_m + 1}$ emits
+$a_{m+t}(x) = a_m + 1$ and terminates with $x_{m+t+1}(x) = 0$.
+Thus the constant run at $a_m + 1$ has exact length $R$ if and only if
+$(a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R+1} Q_m \delta$.
+\end{proof}
+
+Specialising Theorem~\ref{thm:engel-general} to $r = \frac{b}{(b-1)^2} = \langle b - 1, b - 1 \rangle$
+immediately yields the linear Engel run of Champernowne's constant $C_b$:
+
+\begin{theorem}[Unconditional Engel constant run at $a_k = b$ for $C_b$]\label{thm:engel-cb}
+For every integer $b \ge 5$, the Engel expansion of the base-$b$ Champernowne constant $C_b$
+begins with $a_1(C_b) = b - 1$ followed by a constant run
+\[
+  a_2(C_b) = a_3(C_b) = \cdots = a_{b-2}(C_b) = b, \qquad a_{b-1}(C_b) \ge b + 1,
+\]
+of exact length $b - 3$ (in particular, $a_2 = \cdots = a_8 = 10$ and $a_9 > 10$ for $C_{10}$).
+\end{theorem}
+
+\begin{proof}
+Write $C_b = \frac{b}{(b-1)^2} - \Delta_b$, where $\frac{b}{(b-1)^2} = \frac{1}{b-1} + \frac{1}{(b-1)^2} = \langle b-1, b-1 \rangle$
+has $m = 2$, $a_1 = a_2 = b - 1$, $Q_2 = (b-1)^2$, and $a_2 + 1 = b$. By~\eqref{eq:delta-simple},
+$b^{-(b-1)} < \Delta_b < b^{-(b-1)}(1 + 3/b^2)$ for every $b \ge 5$. For $R = b - 3$,
+\[
+  b^{b-3}(b-1)^2 \Delta_b
+  < \left(1 + \frac{3}{b^2}\right)\left(1 - \frac{1}{b}\right)^2
+  = 1 - \frac{2b^3 - 4b^2 + 6b - 3}{b^4} < 1
+\]
+for every $b \ge 5$ (since $2b^3 - 4b^2 = 2b^2(b-2) > 0$ and $6b - 3 > 0$), whereas for $R + 1 = b - 2$,
+\[
+  b^{b-2}(b-1)^2 \Delta_b > \frac{(b-1)^2}{b} \ge \frac{16}{5} > 1.
+\]
+Theorem~\ref{thm:engel-general} therefore gives $a_1(C_b) = b - 1$, $a_2(C_b) = \cdots = a_{b-2}(C_b) = b$,
+and (since $C_b$ is irrational) $a_{b-1}(C_b) \ge b + 1$.
+\end{proof}
+
+Applying Theorem~\ref{thm:engel-general} to the exponential families of Theorem~\ref{thm:pierce-kfib}
+and Corollary~\ref{cor:pierce-geom-cheb-jac}, together with a direct bound on $\mathrm{CE}_b$,
+completes the Engel classification (Chebyshev $\frac{b}{b^2 - kb + 1}$ is omitted because it does
+not admit a $2$-term Engel expansion: $a_1 = b - k + 1$ leaves $x_2 = \frac{b - 1}{b^2 - kb + 1}$):
+
+\begin{corollary}[Logarithmic Engel runs for exponential recurrences vs.\ $\mathrm{CE}_b$]\label{cor:engel-families}
+\leavevmode
+\begin{enumerate}
+  \item \emph{Geometric powers ($G_b^{(c)}$, $c \ge 2$):} Since $\frac{1}{b-c} = \langle b - c \rangle$,
+    every $b \ge c^2 + 1$ yields an initial Engel run at $b - c + 1$ of exact length
+    $R = \lfloor -\ln((b-c)\Delta_b^{(c)}) / \ln(b-c+1) \rfloor = \log_c b + O(1) \ge 1$.
+  \item \emph{Complete $k$-Fibonacci family ($F_b^{(k)}$, all $k \ge 1$, all bases $b \ge k + 2$):}
+    The generating rational has exact $2$-term Engel expansion
+    $\frac{b}{b^2 - kb - 1} = \langle b - k,\; b^2 - kb - 1 \rangle$. For every $b > u_6^{(k)}$
+    (a sufficient bound, not sharp: $b = u_6^{(k)}$ already satisfies $R \ge 1$ for $k = 1, \dots, 4$),
+    $F_b^{(k)}$ begins with $a_1 = b - k$ followed by a constant run at $b^2 - kb$ of exact length
+    $R = \lfloor -\ln((b-k)(b^2-kb-1)\Delta_b^{(k)}) / \ln(b^2-kb) \rfloor = \frac{1}{2}\log_{\mu_k} b + O(1) \ge 1$.
+  \item \emph{Jacobsthal ($J_b$):} Since $\frac{b}{b^2 - b - 2} = \langle b - 1,\; \frac{b^2 - b - 2}{2} \rangle$
+    for all $b \ge 4$, for every $b \ge 12$ (sharp: fails at $b = 11$) $J_b$ begins with $a_1 = b - 1$
+    followed by a constant run at $\frac{b^2 - b}{2}$ of exact length
+    $R = \frac{1}{2}\log_2 b + O(1) \ge 1$.
+  \item \emph{Copeland--Erd\H{o}s ($\mathrm{CE}_b$):} For every base $b \ge 7$ (sharp: at $b = 6$,
+    $\mathrm{CE}_6 = \langle 3, 4, 4, 7, \dots \rangle$ has $a_2 = a_3 = 4$),
+    \[
+      a_1(\mathrm{CE}_b) = \left\lfloor \frac{b}{2} \right\rfloor
+      \;<\; a_2(\mathrm{CE}_b)
+      \;<\; a_3(\mathrm{CE}_b),
+    \]
+    so no constant Engel run begins at $a_1$ or at $a_2$. Specifically, $a_2(\mathrm{CE}_b) = 2b - 3$
+    for every odd $b \ge 11$ and $a_2(\mathrm{CE}_b) = \lceil 2b/3 \rceil - 1$ for every even $b \ge 10$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Parts~(1)--(3) follow directly from Theorem~\ref{thm:engel-general} using the exact Engel identities
+$\frac{1}{b-k} + \frac{1}{(b-k)(b^2-kb-1)} = \frac{b}{b^2-kb-1}$ (non-decreasing for $b \ge k + 2$)
+and $\frac{1}{b-1} + \frac{2}{(b-1)(b^2-b-2)} = \frac{b}{b^2-b-2}$ ($b^2 - b - 2$ is always even)
+together with the tail bounds $\Delta_b$ from Theorem~\ref{thm:pierce-kfib} and
+Corollary~\ref{cor:pierce-geom-cheb-jac}:
+in~(1), $(b-c+1)(b-c)\Delta_b^{(c)} < 1$ for $b \ge c^2 + 1$;
+in~(2), $(b^2-kb)Q_2 < b^5$ and $\Delta_b^{(k)} < (2k+3)b^{-6}$ for $b > u_6^{(k)}$ ($L \ge 7$,
+$b > 2k + 3$) give $(b^2-kb)Q_2\Delta_b^{(k)} < \frac{2k+3}{b} < 1$;
+in~(3), $\frac{b^2-b}{2}Q_2 < \frac{1}{4}b^5$ and $\Delta_b^{\mathrm{Jac}} < 4b^{-5}$ for $b \ge 12$
+($L \ge 6$) give $\frac{b^2-b}{2}Q_2\Delta_b^{\mathrm{Jac}} < 1$.
+For~(4), $b \in \{7, 8, 9\}$ (and the failure at $b = 6$) are verified by interval certification in
+\texttt{tests/test\_theorems\_v09.py}. For $b \ge 10$, the primes $2, 3, 5, 7$ are single digits so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
+$0 < \theta_b < b^{-4}$.
+\begin{itemize}
+  \item \emph{Even $b = 2m \ge 10$:} $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m - 1}$ gives
+    $a_1 = m = b/2$ and $x_2 = m\mathrm{CE}_b - 1 = \frac{3}{2b} + \frac{5}{2b^2} + \frac{7}{2b^3} + \frac{b}{2}\theta_b$,
+    so $\frac{3}{2b} + \frac{5}{2b^2} < x_2 < \frac{3}{2b} + \frac{5}{2b^2} + \frac{4}{b^3}$.
+    Setting $a_2 := \lceil 2b/3 \rceil - 1$ gives $a_2 \in [\frac{2b-3}{3}, \frac{2b-1}{3}]$;
+    then $(a_2 - 1)x_2 \le \frac{2b-4}{3}(\frac{3}{2b} + \frac{5}{2b^2} + \frac{4}{b^3}) = 1 - \frac{1}{3b} - \frac{2}{3b^2} - \frac{16}{3b^3} < 1$
+    and $a_2 x_2 \ge \frac{2b-3}{3}(\frac{3}{2b} + \frac{5}{2b^2}) = 1 + \frac{1}{6b} - \frac{5}{2b^2} > 1$
+    for all $b \ge 16$ (with $b \in \{10, 12, 14\}$ verified in \texttt{tests/test\_theorems\_v09.py}).
+    Since $a_2 \le \frac{2b - 1}{3}$,
+    $x_3 = a_2 x_2 - 1 < \frac{7}{6b} + \frac{11}{6b^2} < \frac{9}{6b} < \frac{1}{a_2}$ for all
+    $b \ge 6$, whence $a_3 > a_2 > a_1$.
+  \item \emph{Odd $b = 2m + 1 \ge 11$:} $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m - 1}$ gives
+    $a_1 = m = \frac{b-1}{2}$ and
+    $\frac{1}{2b} + \frac{1}{b^2} + \frac{1}{b^3} - \frac{7}{2b^4} < x_2 < \frac{1}{2b} + \frac{1}{b^2} + \frac{3}{2b^3}$.
+    Then $(2b - 4)x_2 < 1 - \frac{1}{b^2} - \frac{6}{b^3} < 1$ and
+    $(2b - 3)x_2 > 1 + \frac{1}{2b} - \frac{1}{b^2} - \frac{10}{b^3} > 1$ for all $b \ge 11$, so
+    $a_2 = 2b - 3 > a_1$. Finally,
+    $x_3 = (2b - 3)x_2 - 1 < \frac{1}{2b} - \frac{9}{2b^3} < \frac{1}{2b - 3} = \frac{1}{a_2}$,
+    whence $a_3 > a_2$.
+\end{itemize}
+\end{proof}
+
+Together, Theorems~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:pierce-ce},
+\ref{thm:engel-general}, and~\ref{thm:engel-cb} together with Proposition~\ref{prop:pierce-ce-comp}
+and Corollaries~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, and~\ref{cor:engel-families}
+establish the dual three-regime classification summarised in Table~\ref{tab:regimes}: among the proven families, polynomial growth
+($L(b) = \Theta(b)$) yields super-exponential Pierce jumps $b^{\Theta(b)}$ and linear Engel runs
+$R = b - 3$; exponential recurrences ($L(b) = \log_\alpha b + O(1)$) yield super-polynomial Pierce
+jumps $b^{\log_\alpha b + O(1)}$ whose exponent $\log_\alpha b$ decreases as $\alpha$ increases
+and logarithmic Engel runs $R = \Theta(\log_\alpha b)$; and the non-rational prime concatenation
+$\mathrm{CE}_b$ exhibits only polynomial Pierce growth ($b_4 = \Theta(b^2)$) and no initial Engel
+run from $a_1$ or $a_2$.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
+\toprule
+Regime & Prototype family & Proven Pierce jump in $b$ & Proven Engel run in $b$ \\ \midrule
+Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & Super-exponential $b_4 = \Theta(b^{b-6})$ & Linear run from $a_2$: $R = b - 3$ \\
+Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & Super-polynomial $b^{\log_\alpha b + O(1)}$ ($\alpha = c, 2, \lambda_k, \mu_k$; all $k \ge 1$) & Logarithmic run $R = \Theta(\log_\alpha b)$ ($G_b^{(c)}, J_b, F_b^{(k)}$; all $k \ge 1$) \\
+Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & Polynomial only ($b_4 = \Theta(b^2)$) & No run from $a_1$ or $a_2$ ($b \ge 7$) \\ \bottomrule
+\end{tabular}
+\caption{Three proven Pierce--Engel growth regimes for base-$b$ concatenation constants.}
+\label{tab:regimes}
+\end{table}
+
 \section{Precision-failure benchmark}\label{sec:benchmark}
 
 Because each term of an Engel or Pierce expansion amplifies rounding errors by $a_k$ at every step,
@@ -986,8 +1016,10 @@ exceptions. The module \texttt{ceexp.benchmark} compares IEEE-754 \texttt{float6
 \texttt{Decimal}, and uncertified rational truncation against \texttt{ceexp.certified\_interval} at
 $N = 50{,}000$ digits (Table~\ref{tab:benchmark}).
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
+\small
+\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 Case & Cert.\ terms & \texttt{float64} & \texttt{Dec(50)} & \texttt{Dec(200)} & \texttt{Dec(1000)} & \texttt{Trunc(500)} & \texttt{Trunc(2000)} \\ \midrule
@@ -1014,7 +1046,13 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $86$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the
+package \texttt{ceexp} (pure Python standard library by default, with recursive divide-and-conquer
+affine block certification, optional \texttt{gmpy2} acceleration, and \texttt{ceexp.benchmark}),
+$93$ unit tests reproducing Table~\ref{tab:validation} and checking every theorem, proposition,
+corollary and benchmark invariant, b-files for every sequence (including $1{,}000$-term Engel and
+Pierce b-files ready for OEIS submission), and every script and raw log behind the tables and
+figures.
 
 \appendix
 
@@ -1067,7 +1105,8 @@ rounding errors.
 \end{corollary}
 
 Over 38 combinations (bases $2,3,5,10,16$; four block rules; debt or signed carry; 800 primes each) the
-precision per accumulated digit lies between $1.997$ and $2.004$, except for two degenerate base-2 rules
+precision per accumulated digit lies between $1.997$ and $2.004$ (confirming Corollary~\ref{cor:precision}),
+except for two degenerate base-2 rules
 whose denominators are powers of~2. This quadratic behaviour is generic for greedy unit-fraction
 expansions and is not specific to primes.
 
@@ -1081,7 +1120,7 @@ between $0.498$ and $0.504$. Among the 68 uniformity tests on the 34 non-degener
 $p$-values fall below $0.05$ (minimum $0.007$), consistent with chance at the Bonferroni level
 $0.00074$.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.7\textwidth]{figures/rounding_factor.pdf}
 \caption{Distribution of the rounding factor $u_k$ of the block-wise expansion.}
@@ -1170,7 +1209,7 @@ fixed length $L$, each step adds $L$.
 For $n \le 10^6$ the parity of $d(n)$ is even on the 2- and 6-digit blocks and odd on the 4- and 8-digit
 blocks; for instance the number of primes with an odd number of digits below $10^3$ is
 $4 + 143 = 147$. The unit tests check Propositions~\ref{prop:zero}, \ref{prop:character} and~\ref{prop:parity} for
-$n \le 2\cdot10^4$, the criterion $r(n) = 1 \iff \ord_{p_n}(10) \mid d(n)$ for $n \le 3000$ and
+$n \le 2\cdot10^4$, the criterion $r(n) = 1 \iff \ord_{p_n}(10) \mid d(n)$ (Proposition~\ref{prop:subgroup}) for $n \le 3000$ and
 Proposition~\ref{prop:rounding} for $n \le 1500$; the formula of Proposition~\ref{prop:character} was also
 checked for every $n \le 10^6$.
 
@@ -1186,7 +1225,7 @@ Figure~\ref{fig:qr} shows that the agreement holds at every scale: by Propositio
 proportion rises on blocks with even $d(n)$ and falls on blocks with odd $d(n)$, so it oscillates and has
 no limit.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\textwidth]{figures/qr_fraction.pdf}
 \caption{Cumulative proportion of $n$ for which $r(n)$ is a quadratic residue modulo $p_n$, against
@@ -1202,7 +1241,7 @@ If $d(n)$ is equidistributed modulo $\ord_{p_n}(10)$, then
 \]
 \end{heuristic}
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \begin{tabular}{@{}lrl@{}}
 \toprule
@@ -1217,13 +1256,14 @@ observed $r(n) = 100$ & 10 & $P(X \ge 10) = 0.82$ \\ \bottomrule
 \label{tab:order}
 \end{table}
 
-Primes for which $10$ is a primitive root contribute about $1/p$ to the sum; the excess over the naive
-model comes from primes with short periods (Figure~\ref{fig:small}). The first indices with $r(n) = 1$, given as triples
+Table~\ref{tab:order} summarises the counts at $N = 10^6$. Primes for which $10$ is a primitive
+root contribute about $1/p$ to the sum; the excess over the naive model comes from primes with
+short periods (Figure~\ref{fig:small}). The first indices with $r(n) = 1$, given as triples
 $(n, p_n, \ord_{p_n}(10))$, are $(2,3,1)$, $(5,11,2)$, $(24,89,44)$, $(58,271,5)$, $(233,1471,735)$ and
 $(598,4391,2195)$. The value $22$ for $r(n) = 10$ has $p = 0.012$, or about $0.04$ after correcting for the
 three values tested.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\textwidth]{figures/small_values.pdf}
 \caption{Number of $n$ up to a bound with $r(n) = 1$, against Heuristic~\ref{heur:order} and the naive
@@ -1233,11 +1273,12 @@ model.}
 
 \section{Randomness experiments}\label{sec:randomness}
 
-Streams use the 16 most significant bits of $r(n)/p_n$. Acceptance criteria and controls were fixed
-before the residue was tested: Mersenne Twister and PCG64 must pass; a Weyl sequence, the low bits of a
-linear congruential generator and PCG64 with an injected per-bit bias must fail.
+Streams use the 16 most significant bits of $r(n)/p_n$ (see Appendix~\ref{sec:residue}). Acceptance
+criteria and controls were fixed before the residue was tested (Table~\ref{tab:random}): Mersenne
+Twister and PCG64 must pass; a Weyl sequence, the low bits of a linear congruential generator and
+PCG64 with an injected per-bit bias must fail.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
 \toprule
@@ -1267,8 +1308,6 @@ $\log_2 p_n$ bits.
 
 {\raggedright
 \begin{thebibliography}{99}
-\bibitem{Am91} M.~Amou, \emph{Approximation to certain transcendental decimal fractions by algebraic numbers},
-  J. Number Theory \textbf{37} (1991), 231--241. \doi{10.1016/S0022-314X(05)80039-3}
 \bibitem{Ch33} D.~G. Champernowne, \emph{The construction of decimals normal in the scale of ten},
   J. London Math. Soc. \textbf{s1-8} (1933), 254--260. \doi{10.1112/jlms/s1-8.4.254}
 \bibitem{CE46} A.~H. Copeland and P.~Erd\H{o}s, \emph{Note on normal numbers}, Bull. Amer. Math. Soc.
