@@ -129,6 +129,28 @@ class TestTheoremsV07(unittest.TestCase):
         pref = _certified_concat_pierce(k3, b, 30, 7)
         self.assertEqual(pref[:5], [b - 4, b - 3, b + 1, d // 3 - 1, d // 3])
 
+    def test_k_fibonacci_u9_sharpness(self) -> None:
+        # Verify b > u_9^(k) is sharp for k in {3, 4, 5, 6}:
+        # b = u_9^(k) satisfies k | (b^2 - 1) and fails the 5-term prefix (with >= 5 certified terms),
+        # while the smallest covered base b > u_9^(k) succeeds.
+        for k in (3, 4, 5, 6):
+            seq = _linear_rec(1, k, k, 1, 40)
+            u9 = seq[8]
+            self.assertEqual((u9 * u9 - 1) % k, 0)
+            d_fail = u9 * u9 - k * u9 - 1
+            expected_fail = [u9 - k - 1, u9 - k, u9 + 1, d_fail // k - 1, d_fail // k]
+            pref_fail = _certified_concat_pierce(seq, u9, 25, 7)
+            self.assertGreaterEqual(len(pref_fail), 5, f"insufficient precision at k={k}, b={u9}")
+            self.assertNotEqual(pref_fail[:5], expected_fail, f"unexpectedly passed at k={k}, b={u9}")
+
+            b_ok = u9 + 1
+            while (b_ok * b_ok - 1) % k != 0:
+                b_ok += 1
+            d_ok = b_ok * b_ok - k * b_ok - 1
+            expected_ok = [b_ok - k - 1, b_ok - k, b_ok + 1, d_ok // k - 1, d_ok // k]
+            pref_ok = _certified_concat_pierce(seq, b_ok, 25, 7)
+            self.assertEqual(pref_ok[:5], expected_ok, f"failed at k={k}, b={b_ok}")
+
     def test_jacobsthal_and_chebyshev_corollaries(self) -> None:
         # Jacobsthal J_b: sharp threshold b >= 12 (fails at b = 11).
         jac = _linear_rec(1, 1, 1, 2, 60)
