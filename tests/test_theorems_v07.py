@@ -98,13 +98,36 @@ class TestTheoremsV07(unittest.TestCase):
         self.assertEqual(p1182[:5], [1179, 1180, 1183, (d1182 - 1) // 2, d1182])
 
     def test_geometric_powers_corollary(self) -> None:
-        # G_b^(c) = 0.1 c c^2 c^3 ..._b: b_1 = b - c for all b >= c^2 + 1 (and b >= 4 for c=2, b >= 5 for c=3).
-        for c, bases in [(2, [4, 5, 10, 20, 50]), (3, [5, 10, 20, 40]), (5, [19, 26, 40])]:
+        # G_b^(c) = 0.1 c c^2 c^3 ..._b:
+        # c = 2 holds for every valid base b >= 3; c = 3 fails at b = 4 and holds for b >= 5.
+        seq3 = [3**j for j in range(60)]
+        self.assertNotEqual(_certified_concat_pierce(seq3, 4, 100, 4)[0], 1)
+        for c, bases in [(2, [3, 4, 5, 10, 20, 50]), (3, [5, 10, 20, 40]), (5, [19, 26, 40])]:
             seq = [c**j for j in range(60)]
             for b in bases:
                 pref = _certified_concat_pierce(seq, b, 100, 4)
                 self.assertEqual(pref[0], b - c, f"failed for c={c}, b={b}")
                 self.assertGreater(pref[1], b - c)
+
+    def test_m_bonacci_numerical_observation(self) -> None:
+        # Numerical observation cited in paper: m-bonacci generating rationals for m in {3, 4, 5}
+        # begin [b-2, b-1, b] for 6 <= b <= 100 and exhibit non-constant Pierce length in b.
+        for m in (3, 4, 5):
+            lengths = set()
+            for b in range(6, 101):
+                den = b**m - sum(b**j for j in range(m))
+                p = _exact_pierce_fraction(Fraction(b**(m - 1), den))
+                self.assertEqual(p[:3], [b - 2, b - 1, b], f"m={m}, b={b}")
+                lengths.add(len(p))
+            self.assertGreater(len(lengths), 2, f"expected varying lengths for m={m}")
+
+        # Tightened k-Fibonacci bound b > u_9^(k): verify k = 3 at b = 12971 = u_9^(3) + 1 (3 nmid 12971).
+        k3 = _linear_rec(1, 3, 3, 1, 40)
+        self.assertEqual(k3[8], 12970)
+        b = 12971
+        d = b * b - 3 * b - 1
+        pref = _certified_concat_pierce(k3, b, 30, 7)
+        self.assertEqual(pref[:5], [b - 4, b - 3, b + 1, d // 3 - 1, d // 3])
 
     def test_jacobsthal_and_chebyshev_corollaries(self) -> None:
         # Jacobsthal J_b: sharp threshold b >= 12 (fails at b = 11).

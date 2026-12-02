@@ -1,4 +1,4 @@
-# `ceexp` API Reference (`v0.7.0`)
+# `ceexp` API Reference (`v0.7.1`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
