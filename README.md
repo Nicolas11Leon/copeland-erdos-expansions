@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v0.8.0 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v0.8.1 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ terms = certified_interval(engel, digits)   # proved terms (exact interval certi
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
 ```
 
-To run the full test suite from a local clone (`81` unit tests, standard library only):
+To run the full test suite from a local clone (`82` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -81,7 +81,7 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 
 ```text
 src/ceexp/        expansions, block-wise series, residues, verifier, benchmark, CLI
-tests/            81 unit tests (OEIS references, theorem verifications, CLI & property tests)
+tests/            82 unit tests (OEIS references, theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            LaTeX source and compiled PDF of the technical paper
@@ -92,12 +92,9 @@ The statistical experiments in `experiments/` additionally use NumPy and SciPy; 
 
 ## How to cite
 
-Releases are archived on Zenodo, and PyPI releases are published automatically with verified provenance attestations.
+Every release is archived on Zenodo with its own version DOI, and PyPI releases are published automatically with verified provenance attestations.
 
-| Use | DOI |
-| :--- | :--- |
-| Cite the project in general (always resolves to the latest archived version) | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622) |
-| Archived version snapshot (v0.7.2) | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24739440.svg)](https://doi.org/10.5281/zenodo.24739440) |
+- **Concept DOI (always resolves to the latest release):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 
 See [`CITATION.cff`](CITATION.cff) for structured citation metadata.
 

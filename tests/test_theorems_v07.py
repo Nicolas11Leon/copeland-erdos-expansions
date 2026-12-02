@@ -188,6 +188,29 @@ class TestTheoremsV07(unittest.TestCase):
         pref6 = _certified_concat_pierce(seq6, b6, 25, 8)
         self.assertEqual(pref6[:5], [b6 - 7, b6 - 6, b6 + 1, (dp6 - 1) // 2, dp6])
 
+    def test_k_fibonacci_2k_plus_2_sharpness(self) -> None:
+        # Sharpness of b >= 2k + 2 for every k >= 1:
+        # at b = 2k + 1, b/(b^2 - kb - 1) = (2k+1)/(k(2k+3)) collapses to [k, k+1, 2k+3],
+        # while at b = 2k + 2 it matches the full (3 + m)-term remainder-chain expansion.
+        for k in range(1, 51):
+            b_fail = 2 * k + 1
+            d_fail = b_fail * b_fail - k * b_fail - 1
+            self.assertEqual(d_fail, k * (2 * k + 3))
+            self.assertEqual(_exact_pierce_fraction(Fraction(b_fail, d_fail)), [k, k + 1, 2 * k + 3])
+
+            b_ok = 2 * k + 2
+            d_ok = b_ok * b_ok - k * b_ok - 1
+            g = math.gcd(k, b_ok * b_ok - 1)
+            kp = k // g
+            dp = d_ok // g
+            expected = [b_ok - k - 1, b_ok - k, b_ok + 1]
+            r = kp
+            while r > 0:
+                q, rem = divmod(dp, r)
+                expected.append(q)
+                r = rem
+            self.assertEqual(_exact_pierce_fraction(Fraction(b_ok, d_ok)), expected)
+
     def test_jacobsthal_and_chebyshev_corollaries(self) -> None:
         # Jacobsthal J_b: sharp threshold b >= 12 (fails at b = 11).
         jac = _linear_rec(1, 1, 1, 2, 60)

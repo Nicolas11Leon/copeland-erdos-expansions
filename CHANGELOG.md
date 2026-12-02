@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.1 (2026-12-02)
+- **Attribution & sharpness refinements (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
+  - Cited **Erdős and Shallit (1991)** (*Séminaire de Théorie des Nombres de Bordeaux*, 3, 43–53) for the classical remainder-chain algorithm on finite Pierce rationals in `thm:pierce-kfib`.
+  - Proved and declared sharpness of **$b \ge 2k + 2$** for every $k \ge 1$ (at $b = 2k + 1$, $D = k(2k + 3)$ collapses the expansion to $[k, k + 1, 2k + 3]$) and added regression test `test_k_fibonacci_2k_plus_2_sharpness` (82 tests total).
+- **Citation maintenance (`README.md`, `CITATION.cff`)**:
+  - Simplified Zenodo citation to the **Concept DOI** (`10.5281/zenodo.24693622`, which always resolves to the latest release) so version snapshot links never lag behind by one release.
+
 ## v0.8.0 (2026-12-02)
 - **Complete $k$-Fibonacci / Metallic-Mean Classification (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
   - Closed the remaining $k \nmid (b^2 - 1)$ gap in `thm:pierce-kfib` completely: for **every $k \ge 1$ and every base $b \ge 2k + 2$**, setting $g = \gcd(k, b^2 - 1)$, $k' = k/g$, $D' = (b^2 - kb - 1)/g$, and defining the remainder chain $r_0 = k'$, $r_{j+1} = D' \bmod r_j$ ($r_m = 0$, $1 \le m \le k'$), $\frac{b}{D}$ has exact canonical Pierce expansion $[b - k - 1, b - k, b + 1, \lfloor D'/r_0 \rfloor, \dots, \lfloor D'/r_{m-1} \rfloor]$ with gap $\ge 2$ between consecutive tail terms.
