@@ -91,11 +91,24 @@ class TestCLI(unittest.TestCase):
                 os.chdir(orig_cwd)
         self.assertEqual(tracked.read_bytes(), before_bytes)
 
-        err_buf = io.StringIO()
-        with redirect_stderr(err_buf):
-            with self.assertRaises(SystemExit) as ctx:
-                benchmark.main(["--outptu", "bad.json"])
-        self.assertEqual(ctx.exception.code, 2)
+        for argv in (["--outptu", "bad.json"], ["0"], ["-1"]):
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                with self.assertRaises(SystemExit) as ctx:
+                    benchmark.main(argv)
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_digits_file_uses_full_file_when_digits_omitted(self) -> None:
+        from ceexp import copeland_erdos_digits
+
+        with tempfile.TemporaryDirectory() as tmp:
+            big_file = Path(tmp) / "ce_6000.txt"
+            big_file.write_text("0." + copeland_erdos_digits(6000) + "\n", encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli.main(["certify", "--expansion", "engel", "--digits-file", str(big_file), "--limit", "5"])
+            self.assertEqual(rc, 0)
+            self.assertIn("N=6000 digits", buf.getvalue())
 
     def test_nonpositive_digits_rejected_with_exit_3(self) -> None:
         bad_invocations = (

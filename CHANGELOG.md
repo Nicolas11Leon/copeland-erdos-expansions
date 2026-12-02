@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.5 (2026-12-01)
+- **Full-file default for `--digits-file`**: `--digits` now defaults to `None` in `certify` and `verify`; when `--digits-file` is passed without `--digits`, the entire file is used instead of silently truncating at `5000` digits (built-in constants still default to `5000`).
+- **Clean `parser.error` in `ceexp.benchmark.main`**: Running `python -m ceexp.benchmark 0` (or `-1`) now exits cleanly with status `2` and an argparse error message instead of a `ValueError` traceback.
+- **Docs**: Documented `ceexp bench 50000 --output experiments/results/precision_benchmark.json` in `README.md` and `docs/api.md`.
+
 ## v0.5.4 (2026-12-01)
 - **Safe default output for `ceexp bench`**: `ceexp.benchmark.main` now always defaults to `./precision_benchmark.json` in the current working directory and never silently overwrites the tracked `experiments/results/precision_benchmark.json`.
 - **`argparse` in `ceexp.benchmark.main`**: Replaced manual flag loop with `argparse.ArgumentParser`, properly rejecting misspelled flags (e.g. `--outptu`).
