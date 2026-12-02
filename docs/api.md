@@ -1,4 +1,4 @@
-# `ceexp` API Reference (`v0.9.1`)
+# `ceexp` API Reference (`v0.9.2`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
@@ -6,10 +6,10 @@
 
 - `certified_interval(expansion, digits: str, **kw) -> list[int]`  
   Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses single-pass outward-rounded bit-pruning for `engel`, `pierce`, and `luroth`, and automatically uses `gmpy2.mpz` when installed.
-- `engel(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]`
-- `pierce(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]`
-- `luroth(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]`
-- `continued_fraction(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]`
+- `engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
+- `pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
+- `luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
+- `continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `greedy_egyptian(n: int, d: int, max_terms: int = 64, guard: int = 40) -> list[int]`
 - `certified(...)` *(deprecated)*: precision-halving heuristic; prefer `certified_interval`.
 

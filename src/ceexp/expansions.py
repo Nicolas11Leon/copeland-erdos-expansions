@@ -76,10 +76,18 @@ def _floor_div_rem(d: int, n: int) -> tuple[int, int]:
     return divmod(d, n)
 
 
-def engel(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
+def _validate_max_terms(max_terms: int | None) -> int | None:
+    if max_terms is not None and max_terms < 0:
+        raise ValueError("max_terms must be non-negative or None")
+    return max_terms
+
+
+def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
+    max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
-    out, used = [], 0.0
-    for _ in range(max_terms):
+    out: list[int] = []
+    used = 0.0
+    while max_terms is None or len(out) < max_terms:
         if n <= 0:
             break
         a, n_next = _ceil_div_rem(d, n)
@@ -91,12 +99,14 @@ def engel(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
     return out
 
 
-def pierce(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
+def pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
+    max_terms = _validate_max_terms(max_terms)
     if not 0 < n < d:
         raise ValueError("Pierce expansion needs 0 < x < 1")
     budget = _digits(d) - guard
-    out, used = [], 0.0
-    for _ in range(max_terms):
+    out: list[int] = []
+    used = 0.0
+    while max_terms is None or len(out) < max_terms:
         if n <= 0:
             break
         b, n_next = _floor_div_rem(d, n)
@@ -129,8 +139,9 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
     return a[:k]
 
 
-def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> list[int]:
+def _certified_single_pass(mode: str, digits: str, max_terms: int | None = None) -> list[int]:
     """Single-pass outward-rounded interval certification with adaptive bit-pruning."""
+    max_terms = _validate_max_terms(max_terms)
     n_len = len(digits)
     if n_len == 0:
         return []
@@ -149,7 +160,7 @@ def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> li
         return []
 
     out: list[int] = []
-    for _ in range(max_terms):
+    while max_terms is None or len(out) < max_terms:
         if lo <= 0 or hi <= lo:
             break
         if mode == "engel":
@@ -188,7 +199,7 @@ def _certified_single_pass(mode: str, digits: str, max_terms: int = 10**6) -> li
 
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
-) -> tuple[str | None, int]:
+) -> tuple[str | None, int | None]:
     """Return (mode, max_terms) if `expansion` is eligible for single-pass certification.
 
     Only exact identity with ``engel`` / ``pierce`` / ``luroth`` (or a ``functools.partial``
@@ -200,23 +211,24 @@ def _resolve_fast_mode(
     merged_kw = dict(kw)
     if isinstance(target, functools.partial):
         if target.args:
-            return None, 0
+            return None, None
         if target.keywords:
             merged_kw = {**target.keywords, **merged_kw}
         target = target.func
 
     if any(k not in ("max_terms", "guard") for k in merged_kw):
-        return None, 0
+        return None, None
     if merged_kw.get("guard", 40) != 40:
-        return None, 0
-    max_terms = int(merged_kw.get("max_terms", 10**6))
+        return None, None
+    raw_max = merged_kw.get("max_terms", None)
+    max_terms = None if raw_max is None else int(raw_max)
     if target is engel:
         return "engel", max_terms
     if target is pierce:
         return "pierce", max_terms
     if target is luroth:
         return "luroth", max_terms
-    return None, 0
+    return None, None
 
 
 def certified_interval(
@@ -262,11 +274,13 @@ def certified(
     return common_prefix(lo, hi)
 
 
-def luroth(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
+def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
     """Luroth expansion: a_k = ceil(1/x_k), x_{k+1} = (a_k - 1)(a_k x_k - 1)."""
+    max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
-    out, used = [], 0.0
-    for _ in range(max_terms):
+    out: list[int] = []
+    used = 0.0
+    while max_terms is None or len(out) < max_terms:
         if n <= 0:
             break
         a, rem = _ceil_div_rem(d, n)
@@ -278,11 +292,13 @@ def luroth(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]
     return out
 
 
-def continued_fraction(n: int, d: int, max_terms: int = 10**6, guard: int = 40) -> list[int]:
+def continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
     """Regular continued fraction [a_0; a_1, ...] via Euclidean division."""
+    max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
-    out, used = [], 0.0
-    for _ in range(max_terms):
+    out: list[int] = []
+    used = 0.0
+    while max_terms is None or len(out) < max_terms:
         if d <= 0:
             break
         q, r = divmod(n, d)
