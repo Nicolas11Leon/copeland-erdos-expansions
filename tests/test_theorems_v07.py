@@ -1,5 +1,6 @@
 """Certified verification tests for v0.7.0 infinite linear-recurrence Pierce theorems."""
 
+import math
 import sys
 import unittest
 from fractions import Fraction
@@ -150,6 +151,42 @@ class TestTheoremsV07(unittest.TestCase):
             expected_ok = [b_ok - k - 1, b_ok - k, b_ok + 1, d_ok // k - 1, d_ok // k]
             pref_ok = _certified_concat_pierce(seq, b_ok, 25, 7)
             self.assertEqual(pref_ok[:5], expected_ok, f"failed at k={k}, b={b_ok}")
+
+    def test_k_fibonacci_universal_remainder_chain_all_classes(self) -> None:
+        # Complete classification (v0.8.0): for ALL k in 1..12 and ALL b in [2k+2, 160],
+        # b/(b^2 - k*b - 1) equals [b-k-1, b-k, b+1, floor(D'/r_0), ..., floor(D'/r_{m-1})]
+        # where g = gcd(k, b^2 - 1), k' = k/g, D' = D/g, r_0 = k', r_{j+1} = D' mod r_j.
+        for k in range(1, 13):
+            for b in range(2 * k + 2, 161):
+                d = b * b - k * b - 1
+                g = math.gcd(k, b * b - 1)
+                kp = k // g
+                dp = d // g
+                expected = [b - k - 1, b - k, b + 1]
+                r = kp
+                while r > 0:
+                    q, rem = divmod(dp, r)
+                    expected.append(q)
+                    r = rem
+                got = _exact_pierce_fraction(Fraction(b, d))
+                self.assertEqual(got, expected, f"mismatch at k={k}, b={b}")
+
+    def test_k_fibonacci_non_divisible_concatenation_parity_switch(self) -> None:
+        # Verify certified prefixes for non-divisible classes k nmid (b^2 - 1):
+        # 1) k = 3, b = 42843 (3 | b, odd -> g=1, k'=3, D' even -> m=2, Part 1, 5-term prefix).
+        seq3 = _linear_rec(1, 3, 3, 1, 40)
+        b3 = 42843
+        d3 = b3 * b3 - 3 * b3 - 1
+        pref3 = _certified_concat_pierce(seq3, b3, 25, 8)
+        self.assertEqual(pref3[:5], [b3 - 4, b3 - 3, b3 + 1, (d3 - 2) // 3, d3 // 2])
+
+        # 2) k = 6, b = 12484832 (b ≡ 2 mod 6 -> g=3, k'=2, m=2, Part 1, 5-term prefix).
+        seq6 = _linear_rec(1, 6, 6, 1, 40)
+        b6 = 12484832
+        d6 = b6 * b6 - 6 * b6 - 1
+        dp6 = d6 // 3
+        pref6 = _certified_concat_pierce(seq6, b6, 25, 8)
+        self.assertEqual(pref6[:5], [b6 - 7, b6 - 6, b6 + 1, (dp6 - 1) // 2, dp6])
 
     def test_jacobsthal_and_chebyshev_corollaries(self) -> None:
         # Jacobsthal J_b: sharp threshold b >= 12 (fails at b = 11).
