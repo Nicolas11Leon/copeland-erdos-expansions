@@ -488,41 +488,46 @@ hence $b_6(F_b) = \Theta\bigl(b^{L(b) - 8}\bigr) = b^{\log_\phi b + O(1)}$, whic
 super-polynomially in $b$.
 \end{proof}
 
-Corollary~\ref{cor:pierce-fib} is the $k = 1$ instance of a $4$-term identity covering all
-$k$-Fibonacci (metallic-mean) sequences in bases with $k \mid (b^2 - 1)$, together with a complete
-parity-switching characterization at Pell ($k = 2$):
+Corollary~\ref{cor:pierce-fib} is the $k = 1$ instance of a complete classification covering all
+$k$-Fibonacci (metallic-mean) sequences in \emph{every} sufficiently large base $b$, governed by
+$g := \gcd(k, b^2 - 1)$ and a finite remainder chain:
 
-\begin{theorem}[$k$-Fibonacci / metallic-mean family for $k \mid (b^2 - 1)$ and Pell parity switch]\label{thm:pierce-kfib}
+\begin{theorem}[Complete $k$-Fibonacci / metallic-mean classification and remainder-chain parity switch]\label{thm:pierce-kfib}
 For every integer $k \ge 1$, let $u_1^{(k)} = 1$, $u_2^{(k)} = k$, $u_n^{(k)} = k\,u_{n-1}^{(k)} + u_{n-2}^{(k)}$
-be the $k$-Fibonacci sequence (with dominant metallic mean $\mu_k = \frac{k + \sqrt{k^2 + 4}}{2}$),
+be the $k$-Fibonacci sequence (dominant metallic mean $\mu_k = \frac{k + \sqrt{k^2 + 4}}{2}$),
 let $F_b^{(k)} = 0.\,u_1^{(k)} u_2^{(k)} u_3^{(k)} \dots_b$ be its base-$b$ concatenation, and set
-$D := b^2 - k b - 1$.
+$D := b^2 - k b - 1$, $g := \gcd(k, b^2 - 1) = \gcd(k, D)$, $k' := k / g$, and $D' := D / g$.
+Define the remainder chain $r_0 := k'$, $r_{j+1} := D' \bmod r_j$ until $r_m = 0$ ($1 \le m \le k'$).
 \begin{enumerate}
-  \item \emph{Algebraic identity and $k \mid (b^2 - 1)$ regime:} For all $b > k + 1$,
+  \item \emph{Exact rational expansion for all $k \ge 1$ and all $b \ge 2k + 2$:}
+    The generating rational $\frac{b}{D}$ has canonical strictly increasing Pierce expansion of
+    exact length $3 + m \le 3 + k'$:
     \[
       \frac{b}{D}
-      = \frac{1}{b - k - 1}
-        - \frac{1}{(b - k - 1)(b - k)}
-        + \frac{1}{(b - k - 1)(b - k)(b + 1)}
-        - \frac{k}{(b - k - 1)(b - k)(b + 1)\,D}.
+      = \left[\, b - k - 1,\;\; b - k,\;\; b + 1,\;\;
+        \left\lfloor \frac{D'}{r_0} \right\rfloor,\;\;
+        \left\lfloor \frac{D'}{r_1} \right\rfloor,\;\;
+        \dots,\;\;
+        \left\lfloor \frac{D'}{r_{m-1}} \right\rfloor \,\right],
     \]
-    Whenever $k \mid (b^2 - 1)$ and $D/k \ge b + 3$, $\frac{b}{D}$ has exact $4$-term Pierce
-    expansion $[b - k - 1,\; b - k,\; b + 1,\; D/k]$. For every $k \ge 2$ and every such base
-    $b > u_9^{(k)}$ (sharp for $k \in \{2, 3, 4, 5, 6\}$: fails at $b = u_9^{(k)}$; and for $k = 1$
-    every $b \ge 51$ by Corollary~\ref{cor:pierce-fib}), $F_b^{(k)}$ begins with
-    \[
-      \bigl[\, b - k - 1,\;\; b - k,\;\; b + 1,\;\; D/k - 1,\;\; D/k \,\bigr]
-    \]
-    followed by $b_6(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$ (super-polynomial in $b$).
-    (Bases with $k \ge 3$ and $k \nmid (b^2 - 1)$ are not covered by Part~1.)
-  \item \emph{Pell parity switch ($k = 2$, $P_b := F_b^{(2)} = 0.\,1\,2\,5\,12\,29\,70\dots_b$):}
-    For every odd base $b \ge 987$ (sharp: fails at $b = 985 = P_9$), Part~2 of
-    Theorem~\ref{thm:pierce-general} yields the $5$-term prefix
-    $[b - 3,\; b - 2,\; b + 1,\; D/2 - 1,\; D/2]$.
-    For every even base $b \ge 1182$ (sharp: fails at $b = 1180$), $\frac{b}{D}$ switches to the
-    $5$-term Pierce expansion $[b - 3,\; b - 2,\; b + 1,\; (D - 1)/2,\; D]$ and Part~1 of
-    Theorem~\ref{thm:pierce-general} yields the same $5$-term prefix for $P_b$. In both parities,
-    $b_6(P_b) = b^{\log_{1+\sqrt{2}} b + O(1)}$.
+    with gap $\ge 2$ between every consecutive pair of tail terms.
+  \item \emph{Universal remainder-chain parity switch and super-polynomial jump:}
+    For every $k \ge 1$ and every base $b \ge 2k + 2$:
+    \begin{itemize}
+      \item If $m$ is \emph{even} (length $3 + m$ odd, Part~1 of Theorem~\ref{thm:pierce-general})
+        and $b > u_{2m + 6}^{(k)}$, then $F_b^{(k)}$ begins with the exact $(3 + m)$-term prefix of
+        $\frac{b}{D}$ followed by $b_{4 + m}(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$.
+      \item If $m$ is \emph{odd} (length $3 + m$ even, Part~2 of Theorem~\ref{thm:pierce-general})
+        and $b > u_{2m + 8}^{(k)}$, then $F_b^{(k)}$ begins with the $(4 + m)$-term prefix obtained
+        by splitting the last term $b_{3+m} \mapsto [b_{3+m} - 1,\; b_{3+m}]$, followed by
+        $b_{5 + m}(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$.
+    \end{itemize}
+  \item \emph{Sharp thresholds for $m = 1$ ($k \mid (b^2 - 1)$) and Pell ($k = 2$):}
+    When $k \mid (b^2 - 1)$ ($m = 1$), the bound tightens to $b > u_9^{(k)}$ for every $k \ge 2$
+    (sharp for $k \in \{2, 3, 4, 5, 6\}$: fails at $b = u_9^{(k)}$; and $b \ge 51$ for $k = 1$ by
+    Corollary~\ref{cor:pierce-fib}). For Pell ($k = 2$), even bases ($m = 2$, Part~1) tighten to
+    the sharp threshold $b \ge 1182$ (fails at $b = 1180$), while odd bases ($m = 1$, Part~2) have
+    sharp threshold $b \ge 987$ (fails at $b = 985 = P_9$).
 \end{enumerate}
 \end{theorem}
 
@@ -531,34 +536,50 @@ For Part~1, writing $Y := b^2 - kb$ gives
 $\frac{1}{b-k-1} - \frac{1}{(b-k-1)(b-k)} + \frac{1}{(b-k-1)(b-k)(b+1)} = \frac{Y - k}{(b-k-1)(b-k)(b+1)}$.
 Subtracting $\frac{k}{(b-k-1)(b-k)(b+1)(Y-1)}$ produces numerator
 $(Y - 1)(Y - k) - k = Y(Y - k - 1) = b(b - k)(b - k - 1)(b + 1)$, which cancels identically to
-$b / D$. When $k \mid (b^2 - 1)$ we have $k \mid D$, so $D/k \in \mathbb{Z}$ and the condition
-$D/k \ge b + 3$ guarantees the canonical greedy $4$-term Pierce expansion.
-Let $L = L_k(b) := \min\{j \ge 1 : u_j^{(k)} \ge b\} = \log_{\mu_k} b + O(1)$. The generating tail
-is $R_L = b^{-(L-1)}\frac{u_L^{(k)} b + u_{L-1}^{(k)}}{D}$ with $b \le u_L^{(k)} < (k + 1)b$ and
-$u_{L-1}^{(k)} < b$, while the concatenation tail satisfies $b^{-L} < T_L < (k + 1)b^{-L}$. Thus
-$(1 - (k+1)/b)b^{-(L-1)} < \Delta_b^{(k)} := R_L - T_L < \frac{(k+1)b^2 + b}{D}\,b^{-(L-1)}$.
-With $b_4 = D/k$, $Q_4(b_4^2 - 1) < b^9 / k^3$. For $k \ge 2$ and $b > u_9^{(k)}$, we have
-$L \ge 10$ (so $b^9 \cdot b^{-(L-1)} \le 1$) and $b > k^8 \ge 256$, which gives
-$D = b^2 - kb - 1 > 0.9\,b^2$ and $(k+1)b^2 + b < (k + 1.01)b^2$. Hence
+$b / D$. After the first three terms $[b - k - 1, b - k, b + 1]$, the Pierce remainder is
+$x_4 = \frac{k}{D} = \frac{k'}{D'}$. For $b \ge 2k + 2$, we have
+$D - k(b + 3) = b^2 - 2kb - 3k - 1 \ge (2k+2)^2 - 2k(2k+2) - 3k - 1 = k + 3 > 0$, so
+$D' / r_0 = D / k \ge b + 3$ and $\lfloor D'/r_0 \rfloor \ge b + 3 > (b + 1) + 1$.
+Under the Pierce map $T(y) = 1 - \lfloor 1/y \rfloor y$, any fraction $r / D'$ ($1 \le r < D'$)
+yields $q = \lfloor D' / r \rfloor$ and $T(r / D') = (D' - q r)/D' = (D' \bmod r)/D'$. Inductively,
+the numerators strictly decrease along $r_0 > r_1 > \cdots > r_{m-1} \ge 1 > r_m = 0$ ($1 \le m \le k'$),
+emitting $\lfloor D' / r_j \rfloor$ for $0 \le j < m$. For $0 \le j \le m - 2$,
 \[
-  Q_4(b_4^2 - 1)\Delta_b^{(k)}
-  < \frac{(k+1)b^2 + b}{k^3 D}
-  < \frac{k + 1.01}{0.9\,k^3}
-  \le \frac{3.01}{7.2} < 0.42 < 1,
+  \left\lfloor \frac{D'}{r_{j+1}} \right\rfloor - \left\lfloor \frac{D'}{r_j} \right\rfloor
+  > D'\frac{r_j - r_{j+1}}{r_j r_{j+1}} - 1
+  \ge \frac{D'}{k'(k' - 1)} - 1
+  \ge \frac{2k + 5}{k' - 1} - 1 > 1,
 \]
-and Part~2 of Theorem~\ref{thm:pierce-general} yields the $5$-term prefix and
-$b_6(F_b^{(k)}) = \Theta(b^{L - 8}) = b^{\log_{\mu_k} b + O(1)}$.
+so every consecutive pair of tail terms differs by at least $2$. Thus the $(3 + m)$-term expansion
+is strictly increasing, canonical, and satisfies $b_{3+m} \ge b_{2+m} + 2$.
 
-For Part~2 ($k = 2$, $P_9 = 985$, $P_{10} = 2378$): when $b \ge 987$ is odd, $b > u_9^{(2)} = 985$
-and $2 \mid (b^2 - 1)$, so Part~1 applies unconditionally. When $b \ge 6$ is even, $D$ is odd and $\frac{2}{D} = \frac{1}{(D-1)/2} - \frac{1}{\frac{D-1}{2}D}$
-gives the $5$-term Pierce expansion $[b - 3, b - 2, b + 1, (D-1)/2, D]$ with
-$Q_5(D + 1) = (b-3)(b-2)(b+1)\frac{D-1}{2}D(D+1) < \frac{1}{2}b^7 D$. For $b \ge 2380$ ($L \ge 11$),
-$Q_5(D + 1)R_L < \frac{3b + 1}{2b^2} < 1$. For $1190 \le b \le 2378$ ($L = 10$),
-$Q_5(D + 1)R_{10} < \frac{2378 b + 985}{2b^2} < 1$ (since $2b^2 - 2378b - 985 > 0$ for $b \ge 1190$).
-For the remaining four even bases $b \in \{1182, 1184, 1186, 1188\}$,
-$Q_5(D + 1)(R_{10} - b^{-10}) < 1$ is verified by exact rational arithmetic in
+For Part~2, let $L = L_k(b) := \min\{j \ge 1 : u_j^{(k)} \ge b\} = \log_{\mu_k} b + O(1)$. Since
+$b \ge 2k + 2$, we have $D = b(b - k) - 1 > \frac{1}{2}b^2$, $(b-k-1)(b-k)(b+1) < b^3$, and
+$D' \le D < b^2$, whence $Q_{3+m} < b^{2m + 3}$. Meanwhile
+$R_L = b^{-(L-1)}\frac{u_L^{(k)} b + u_{L-1}^{(k)}}{D}$ with $b \le u_L^{(k)} < (k+1)b$,
+$u_{L-1}^{(k)} < b$, and $b^{-L} < T_L < (k+1)b^{-L}$ give
+$(1 - (k+1)/b)b^{-(L-1)} < \Delta_b^{(k)} := R_L - T_L < (2k + 3)b^{-(L-1)}$.
+If $m$ is even, $b_{3+m} + 1 \le D' + 1 < b^2$ gives
+$Q_{3+m}(b_{3+m} + 1)\Delta_b^{(k)} < (2k + 3)b^{2m + 6 - L} < 1$ whenever $b > u_{2m + 6}^{(k)}$
+(so $L \ge 2m + 7$ and $b > u_{10}^{(k)} > 2k + 3$), and Part~1 of Theorem~\ref{thm:pierce-general}
+gives $b_{4+m}(F_b^{(k)}) = \Theta(b^{L - (2m + 4)}) = b^{\log_{\mu_k} b + O(1)}$.
+If $m$ is odd, $b_{3+m}^2 - 1 < (D')^2 < b^4$ gives
+$Q_{3+m}(b_{3+m}^2 - 1)\Delta_b^{(k)} < (2k + 3)b^{2m + 8 - L} < 1$ whenever $b > u_{2m + 8}^{(k)}$
+(so $L \ge 2m + 9$ and $b > u_{10}^{(k)} > 2k + 3$), and Part~2 of Theorem~\ref{thm:pierce-general}
+gives $b_{5+m}(F_b^{(k)}) = \Theta(b^{L - (2m + 6)}) = b^{\log_{\mu_k} b + O(1)}$.
+
+For Part~3: when $k \mid (b^2 - 1)$ ($m = 1$, $b_4 = D/k$), $Q_4(b_4^2 - 1) < b^9 / k^3$; for
+$k \ge 2$ and $b > u_9^{(k)}$, $L \ge 10$ and $b > k^8 \ge 256$ give $D > 0.9\,b^2$ and
+$(k+1)b^2 + b < (k + 1.01)b^2$, so
+$Q_4(b_4^2 - 1)\Delta_b^{(k)} < \frac{k + 1.01}{0.9\,k^3} \le \frac{3.01}{7.2} < 0.42 < 1$
+(sharpness at $b = u_9^{(k)}$ for $k \in \{2, 3, 4, 5, 6\}$ is verified in
+\texttt{tests/test\_theorems\_v07.py::test\_k\_fibonacci\_u9\_sharpness}).
+For Pell ($k = 2$, $P_9 = 985$, $P_{10} = 2378$) in even bases ($m = 2$, $b_4 = (D-1)/2$, $b_5 = D$),
+$Q_5(D + 1) < \frac{1}{2}b^7 D$: for $b \ge 2380$ ($L \ge 11$), $Q_5(D + 1)R_L < \frac{3b+1}{2b^2} < 1$;
+for $1190 \le b \le 2378$ ($L = 10$), $Q_5(D + 1)R_{10} < \frac{2378 b + 985}{2b^2} < 1$; and for
+$b \in \{1182, 1184, 1186, 1188\}$, $Q_5(D + 1)(R_{10} - b^{-10}) < 1$ is verified by exact
+rational arithmetic in
 \texttt{tests/test\_theorems\_v07.py::test\_pell\_parity\_switch\_thresholds\_and\_exact\_checks}.
-Part~1 of Theorem~\ref{thm:pierce-general} completes the proof.
 \end{proof}
 
 Three further classical linear-recurrence families admit even shorter closed-form Pierce expansions
@@ -617,8 +638,7 @@ $\alpha$ increases, and the non-rational prime concatenation $\mathrm{CE}_b$ sta
 Regime & Prototype family & Generating rational & Proven Pierce jump in $b$ \\ \midrule
 Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & $b/(b-1)^2$ ($k=3$, Part~1) & Super-exponential $b_4 = \Theta(b^{b-6})$ \\
 Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, & $1/(b-c)$, $b/(b^2-b-2)$, & Super-polynomial $b^{\log_\alpha b + O(1)}$ \\
- & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & $b/(b^2-kb\pm 1)$ & ($\alpha = c, 2, \lambda_k, \mu_k$; $k$-Fib.\ for \\
- & & & $k \mid (b^2-1)$ and all $b$ if $k \in \{1, 2\}$) \\
+ & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & $b/(b^2-kb\pm 1)$ & ($\alpha = c, 2, \lambda_k, \mu_k$; all $k \ge 1$, all large $b$) \\
 Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & None & Polynomial only ($b_4 = \Theta(b^2)$) \\ \bottomrule
 \end{tabular}
 \caption{Three proven Pierce growth regimes for base-$b$ concatenation constants.}
@@ -881,7 +901,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $79$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $81$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 

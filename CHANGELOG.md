@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.0 (2026-12-02)
+- **Complete $k$-Fibonacci / Metallic-Mean Classification (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
+  - Closed the remaining $k \nmid (b^2 - 1)$ gap in `thm:pierce-kfib` completely: for **every $k \ge 1$ and every base $b \ge 2k + 2$**, setting $g = \gcd(k, b^2 - 1)$, $k' = k/g$, $D' = (b^2 - kb - 1)/g$, and defining the remainder chain $r_0 = k'$, $r_{j+1} = D' \bmod r_j$ ($r_m = 0$, $1 \le m \le k'$), $\frac{b}{D}$ has exact canonical Pierce expansion $[b - k - 1, b - k, b + 1, \lfloor D'/r_0 \rfloor, \dots, \lfloor D'/r_{m-1} \rfloor]$ with gap $\ge 2$ between consecutive tail terms.
+  - Proved the **universal remainder-chain parity switch**: $F_b^{(k)}$ switches between Part 1 (even $m$, $b > u_{2m+6}^{(k)}$) and Part 2 (odd $m$, $b > u_{2m+8}^{(k)}$) of `thm:pierce-general`, with super-polynomial jump $b^{\log_{\mu_k} b + O(1)}$ in **every** base class (no excluded bases).
+  - Added `test_k_fibonacci_universal_remainder_chain_all_classes` and `test_k_fibonacci_non_divisible_concatenation_parity_switch` (81 tests total).
+- **README & citation precision fixes**:
+  - Aligned `README.md` NIST STS wording exactly with the paper (`2/188` marginal `95/100` on first range, `0/188` on disjoint range; `0/188` on base 9).
+  - Corrected `A262597` label in `README.md` to `Lüroth of e − 2`.
+  - Updated Zenodo version snapshot DOI in `README.md` and `CITATION.cff` to `v0.7.2` (`10.5281/zenodo.24739440`).
+
 ## v0.7.2 (2026-12-02)
 - **Paper & sharpness refinements (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
   - Removed the unverified `length >= 6` parenthetical for $k \nmid (b^2 - 1)$ in `thm:pierce-kfib`, stating strictly that those bases are not covered by Part 1.
