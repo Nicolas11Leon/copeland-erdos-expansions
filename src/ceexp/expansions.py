@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import functools
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 try:
@@ -23,7 +23,7 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     gmpy2 = None
 
-from .constant import int_from_digits
+from .constant import int_from_base_digits, int_from_digits
 
 LOG10_2 = 0.30102999566398120
 
@@ -339,15 +339,130 @@ def _certified_block_recursive(
     return _certify_rec(mode, lo, hi, d, max_terms, base_bits)
 
 
+def _cf_single_pass_reference(
+    lo_n: int, lo_d: int, hi_n: int, hi_d: int, max_terms: int | None = None
+) -> list[int]:
+    """Reference single-pass continued-fraction interval certification on [lo_n/lo_d, hi_n/hi_d]."""
+    max_terms = _validate_max_terms(max_terms)
+    out: list[int] = []
+    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
+        q_lo, r_lo = divmod(lo_n, lo_d)
+        q_hi, r_hi = divmod(hi_n, hi_d)
+        if q_lo != q_hi:
+            break
+        out.append(int(q_lo))
+        if r_lo == 0 or r_hi == 0:
+            break
+        lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
+    return out
+
+
+def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
+    """Balanced-tree unimodular 2x2 product of M(q_i) = [[0, 1], [1, -q_i]]."""
+    use_mpz = gmpy2 is not None
+
+    def tree(i: int, j: int) -> tuple[int, int, int, int]:
+        if j - i == 1:
+            q: int = gmpy2.mpz(terms[i]) if use_mpz else terms[i]
+            return 0, 1, 1, -q
+        mid = (i + j) // 2
+        a0, a1, a2, a3 = tree(i, mid)
+        b0, b1, b2, b3 = tree(mid, j)
+        return (
+            b0 * a0 + b1 * a2,
+            b0 * a1 + b1 * a3,
+            b2 * a0 + b3 * a2,
+            b2 * a1 + b3 * a3,
+        )
+
+    return tree(0, len(terms))
+
+
+def _cf_iterate(
+    lo_n: int, lo_d: int, hi_n: int, hi_d: int, out: list[int], max_terms: int | None
+) -> None:
+    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
+        q_lo, r_lo = divmod(lo_n, lo_d)
+        q_hi, r_hi = divmod(hi_n, hi_d)
+        if q_lo != q_hi:
+            break
+        out.append(int(q_lo))
+        if r_lo == 0 or r_hi == 0:
+            break
+        lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
+
+
+def _certify_rec_cf(
+    lo_n: int,
+    lo_d: int,
+    hi_n: int,
+    hi_d: int,
+    max_terms: int | None,
+    base_bits: int = 4096,
+) -> list[int]:
+    """Recursive divide-and-conquer 2x2 half-GCD interval certification for continued fractions."""
+    out: list[int] = []
+    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
+        bits = max(lo_d.bit_length(), hi_d.bit_length())
+        if bits <= base_bits:
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            break
+        target_bits = bits // 2
+        s_lo = max(0, lo_d.bit_length() - target_bits)
+        s_hi = max(0, hi_d.bit_length() - target_bits)
+        if s_lo == 0 or s_hi == 0:
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            break
+        lo_w_n = lo_n >> s_lo
+        lo_w_d = (lo_d >> s_lo) + 1
+        hi_w_n = -(-hi_n >> s_hi)
+        hi_w_d = hi_d >> s_hi
+        if lo_w_d <= 0 or hi_w_d <= 0 or lo_w_n * hi_w_d >= hi_w_n * lo_w_d:
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            break
+        rem = None if max_terms is None else max_terms - len(out)
+        blk = _certify_rec_cf(lo_w_n, lo_w_d, hi_w_n, hi_w_d, rem, base_bits)
+        if not blk:
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            break
+        a, b, c, e = _compose_cf_matrices(blk)
+        new_lo_n = a * lo_n + b * lo_d
+        new_lo_d = c * lo_n + e * lo_d
+        new_hi_n = a * hi_n + b * hi_d
+        new_hi_d = c * hi_n + e * hi_d
+        if len(blk) % 2 == 1:
+            new_lo_n, new_lo_d, new_hi_n, new_hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
+        out.extend(blk)
+        lo_n, lo_d, hi_n, hi_d = new_lo_n, new_lo_d, new_hi_n, new_hi_d
+    return out
+
+
+def _certified_cf_block_recursive(
+    digits: str, max_terms: int | None = None, base_bits: int = 4096
+) -> list[int]:
+    max_terms = _validate_max_terms(max_terms)
+    n_len = len(digits)
+    if n_len == 0 or max_terms == 0:
+        return []
+    lo_int = int_from_digits(digits)
+    if gmpy2 is not None:
+        lo: int = gmpy2.mpz(lo_int)
+        d: int = gmpy2.mpz(10) ** n_len
+    else:
+        lo = lo_int
+        d = 10**n_len
+    return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
+
+
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
 ) -> tuple[str | None, int | None]:
     """Return (mode, max_terms) if `expansion` is eligible for recursive block certification.
 
-    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` (or a ``functools.partial``
-    binding keyword arguments only, with no positional args and default ``guard=40``) is
-    accepted. Arbitrary wrappers (including ``functools.wraps`` decorators) are never
-    unwrapped because they may alter the underlying mathematical function.
+    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` / ``continued_fraction``
+    (or a ``functools.partial`` binding keyword arguments only, with no positional args and
+    default ``guard=40``) is accepted. Arbitrary wrappers (including ``functools.wraps``
+    decorators) are never unwrapped because they may alter the underlying mathematical function.
     """
     target: Callable[..., list[int]] = expansion
     merged_kw = dict(kw)
@@ -363,13 +478,15 @@ def _resolve_fast_mode(
     if merged_kw.get("guard", 40) != 40:
         return None, None
     raw_max = merged_kw.get("max_terms", None)
-    max_terms = None if raw_max is None else int(raw_max)
+    max_terms = None if raw_max is None else _validate_max_terms(int(raw_max))
     if target is engel:
         return "engel", max_terms
     if target is pierce:
         return "pierce", max_terms
     if target is luroth:
         return "luroth", max_terms
+    if target is continued_fraction:
+        return "continued_fraction", max_terms
     return None, None
 
 
@@ -381,11 +498,14 @@ def certified_interval(
     For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
     sharing their first k terms is an interval, and each map is continuous and monotone
     on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    recursive divide-and-conquer affine block certification with outward bit-pruning
-    for Engel, Pierce, and Luroth (and keyword-only ``functools.partial`` bindings
-    with default ``guard=40``), and ``gmpy2.mpz`` automatically when installed.
+    recursive divide-and-conquer affine/matrix block certification with outward
+    bit-pruning for Engel, Pierce, Luroth, and continued fractions (and keyword-only
+    ``functools.partial`` bindings with default ``guard=40``), and ``gmpy2.mpz``
+    automatically when installed.
     """
     mode, max_terms = _resolve_fast_mode(expansion, kw)
+    if mode == "continued_fraction":
+        return _certified_cf_block_recursive(digits, max_terms=max_terms)
     if mode is not None:
         return _certified_block_recursive(mode, digits, max_terms=max_terms)
     n_int = int_from_digits(digits)
@@ -395,6 +515,44 @@ def certified_interval(
         return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
     d = 10 ** len(digits)
     return common_prefix(expansion(n_int, d, **kw), expansion(n_int + 1, d, **kw))
+
+
+def certified_base_interval(
+    expansion: Callable[..., list[int]],
+    base_digits: Sequence[int],
+    base: int = 10,
+    **kw: Any,
+) -> list[int]:
+    """Certify terms valid for all x in [L_b, L_b + b^-M] directly in `base` (>= 2).
+
+    Avoids decimal conversion overhead and guard-digit loss when working with base-b
+    concatenation constants (e.g. Champernowne C_b or Copeland-Erdos CE_b).
+    """
+    if base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    n_len = len(base_digits)
+    if n_len == 0:
+        return []
+    lo_int = int_from_base_digits(base_digits, base)
+    mode, max_terms = _resolve_fast_mode(expansion, kw)
+    if mode is not None and max_terms == 0:
+        return []
+    if gmpy2 is not None:
+        lo: int = gmpy2.mpz(lo_int)
+        d: int = gmpy2.mpz(base) ** n_len
+    else:
+        lo = lo_int
+        d = base**n_len
+    if mode == "continued_fraction":
+        return _certify_rec_cf(lo, d, lo + 1, d, max_terms)
+    if mode is not None:
+        if lo <= 0:
+            return []
+        hi = lo + 1
+        if mode == "pierce" and hi >= d:
+            return []
+        return _certify_rec(mode, lo, hi, d, max_terms, 4096)
+    return [int(t) for t in common_prefix(expansion(lo, d, **kw), expansion(lo + 1, d, **kw))]
 
 
 def certified(
@@ -454,6 +612,59 @@ def continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int 
     return out
 
 
+def detect_constant_runs(
+    terms: Sequence[int], min_length: int = 2
+) -> list[tuple[int, int, int]]:
+    """Return ``(start_0based, length, value)`` for maximal constant runs of length >= `min_length`."""
+    if min_length < 2:
+        raise ValueError("min_length must be >= 2")
+    n = len(terms)
+    runs: list[tuple[int, int, int]] = []
+    i = 0
+    while i < n:
+        j = i + 1
+        while j < n and terms[j] == terms[i]:
+            j += 1
+        if j - i >= min_length:
+            runs.append((i, j - i, terms[i]))
+        i = j
+    return runs
+
+
+def detect_periodic_echoes(
+    terms: Sequence[int], min_repeats: int = 3, max_period: int = 12
+) -> list[tuple[int, int, tuple[int, ...]]]:
+    """Return ``(start_0based, repeats, cycle)`` for contiguous primitive periodic blocks (period >= 2)."""
+    if min_repeats < 2:
+        raise ValueError("min_repeats must be >= 2")
+    if max_period < 2:
+        raise ValueError("max_period must be >= 2")
+    n = len(terms)
+    echoes: list[tuple[int, int, tuple[int, ...]]] = []
+    i = 0
+    while i < n:
+        found: tuple[int, int, tuple[int, ...]] | None = None
+        for p in range(2, min(max_period, (n - i) // min_repeats) + 1):
+            cycle = tuple(terms[i : i + p])
+            if len(set(cycle)) <= 1:
+                continue
+            # Ensure `cycle` is primitive (not a repetition of a smaller period).
+            if any(p % q == 0 and cycle == cycle[:q] * (p // q) for q in range(1, p)):
+                continue
+            reps = 1
+            while i + (reps + 1) * p <= n and tuple(terms[i + reps * p : i + (reps + 1) * p]) == cycle:
+                reps += 1
+            if reps >= min_repeats:
+                found = (i, reps, cycle)
+                break
+        if found is not None:
+            echoes.append(found)
+            i += found[1] * len(found[2])
+        else:
+            i += 1
+    return echoes
+
+
 __all__ = [
     "engel",
     "pierce",
@@ -462,5 +673,8 @@ __all__ = [
     "continued_fraction",
     "certified",
     "certified_interval",
+    "certified_base_interval",
     "common_prefix",
+    "detect_constant_runs",
+    "detect_periodic_echoes",
 ]

@@ -1,14 +1,20 @@
-# `ceexp` API Reference (`v1.0.0`)
+# `ceexp` API Reference (`v1.1.0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.0.0"`)
+- `ceexp.__version__: str` (`"1.1.0"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 
 - `certified_interval(expansion, digits: str, **kw) -> list[int]`  
-  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses recursive divide-and-conquer affine block certification with outward-rounded bit-pruning for `engel`, `pierce`, and `luroth` (keeping `_certified_single_pass_reference` as a differential-test oracle), and automatically uses `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
+  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses recursive divide-and-conquer affine block certification for `engel`, `pierce`, and `luroth`, and recursive $2\times 2$ unimodular matrix half-GCD certification for `continued_fraction` (keeping `_certified_single_pass_reference` and `_cf_single_pass_reference` as differential-test oracles), automatically using `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
+- `certified_base_interval(expansion, base_digits: Sequence[int], base: int = 10, **kw) -> list[int]`  
+  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead.
+- `detect_constant_runs(terms: Sequence[int], min_length: int = 2) -> list[tuple[int, int, int]]`  
+  Returns `(start_0based, length, value)` for maximal contiguous constant runs.
+- `detect_periodic_echoes(terms: Sequence[int], min_repeats: int = 3, max_period: int = 12) -> list[tuple[int, int, tuple[int, ...]]]`  
+  Returns `(start_0based, repeats, cycle)` for contiguous primitive periodic blocks (`period >= 2`).
 - `engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
@@ -28,11 +34,13 @@ Package metadata:
 ## Constants & Digit Utilities (`ceexp.constant`)
 
 - `copeland_erdos_digits(n_digits: int) -> str`
+- `champernowne_digits(n_digits: int, base: int = 10) -> list[int]`
 - `concatenation_digits(n_digits: int, base: int = 10) -> list[int]`
 - `digits_in_base(n: int, base: int = 10) -> list[int]` (validated `n >= 1`, `base >= 2`)
 - `cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]` (`d(n)`, OEIS A068670 for base 10)
 - `first_primes(count: int) -> list[int]` (single-pass Rosser–Schoenfeld sieve)
 - `primes_up_to(limit: int) -> list[int]`
+- `int_from_base_digits(digits: Sequence[int], base: int) -> int` (divide-and-conquer base-`b` to `int`)
 - `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` (thread-safe divide-and-conquer)
 
 ## Block-wise Series & Residues (`ceexp.series`, `ceexp.residue`)

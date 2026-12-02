@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import sys
 import warnings
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import accumulate
 
@@ -137,6 +137,47 @@ def concatenation_digits(n_digits: int, base: int = 10) -> list[int]:
 def copeland_erdos_digits(n_digits: int) -> str:
     """First `n_digits` decimal digits of the Copeland-Erdos constant, as a string."""
     return "".join(map(str, concatenation_digits(n_digits, 10)))
+
+
+def champernowne_digits(n_digits: int, base: int = 10) -> list[int]:
+    """First `n_digits` digits after the radix point of 0.(1)(2)(3)... in `base`."""
+    if base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    if n_digits <= 0:
+        return []
+    out: list[int] = []
+    k = 1
+    while len(out) < n_digits:
+        out.extend(digits_in_base(k, base))
+        k += 1
+    return out[:n_digits]
+
+
+def int_from_base_digits(digits: Sequence[int], base: int) -> int:
+    """Convert a base-`base` digit sequence to int via divide-and-conquer."""
+    if base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    n = len(digits)
+    if n == 0:
+        return 0
+    for d in digits:
+        if not (0 <= d < base):
+            raise ValueError(f"digit {d!r} out of range for base {base}")
+
+    def dc(lo: int, hi: int, pow_cache: dict[int, int]) -> int:
+        m = hi - lo
+        if m <= 64:
+            acc = 0
+            for idx in range(lo, hi):
+                acc = acc * base + digits[idx]
+            return acc
+        mid = (lo + hi) // 2
+        rlen = hi - mid
+        if rlen not in pow_cache:
+            pow_cache[rlen] = base**rlen
+        return dc(lo, mid, pow_cache) * pow_cache[rlen] + dc(mid, hi, pow_cache)
+
+    return dc(0, n, {})
 
 
 def cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]:
