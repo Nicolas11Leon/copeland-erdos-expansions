@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.2 (2026-12-01)
+- **Theorem 3 extended (three new analytical proofs)**:
+  - Proved **$b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$** for every even base $b \ge 44$ with $6 \nmid b$ (sharp threshold $b - 43 > 0$).
+  - Proved **$b_3(\mathrm{CE}_b) = (3b - 1)/2$** for every $b \ge 11$ with $b \equiv 5 \pmod 6$ and **$b_3(\mathrm{CE}_b) = \lfloor (6b - 4)/7 \rfloor$** for every $b \ge 7$ with $b \equiv 1 \pmod 6$.
+  - Quantified the rational-approximation contrast explicitly ($|C_b - P_3/Q_3| < 2b^{-(b-1)}$ vs. $|\mathrm{CE}_b - P_3/Q_3| = 3b^{-5}(1 + O(b^{-1}))$) and cited `tests/test_theorems_v05.py::test_theorem_pierce_ce_step3_exact_rational_check` directly in Step 3.
+- **Dedicated CLI/parser exceptions**: Added `BFileFormatError` (`ceexp.verify`) and `CLIInputError` (`ceexp.cli`) so `cli.main()` only catches expected user-input/format/I/O errors (exit code `3`) without masking internal `ValueError` bugs.
+
 ## v0.5.1 (2026-12-01)
 - **Parser & CLI fixes**:
   - `parse_bfile` now uses `int_from_digits` (supporting arbitrary-size integers >4300 digits such as greedy Egyptian b-files) and strictly requires exactly 2 integer columns per data line (rejecting extra columns like `1 5 999`).

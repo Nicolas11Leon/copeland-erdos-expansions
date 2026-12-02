@@ -35,20 +35,38 @@ class TestTheoremsV05(unittest.TestCase):
         # b = 16 satisfies [7, 29, 38, 41].
         self.assertEqual(_certified_pierce_base(16)[:4], [7, 29, 38, 41])
 
-        # Even bases b = 18..100 satisfy [b/2 - 1, 2b - 3, 2b + 6, ceil(b^2/6) - 1].
+        # Even bases b = 18..100 satisfy [b/2 - 1, 2b - 3, 2b + 6, ceil(b^2/6) - 1],
+        # and for b >= 44 with 6 not dividing b, b_5 = (b - 1)(b - 3).
         for b in range(18, 101, 2):
             p = _certified_pierce_base(b)
             b4_pred = (b * b + 5) // 6 - 1
             self.assertEqual(
                 p[:4], [b // 2 - 1, 2 * b - 3, 2 * b + 6, b4_pred], f"failed at b={b}"
             )
+            if b >= 44 and b % 6 != 0:
+                self.assertEqual(p[4], (b - 1) * (b - 3), f"failed b5 at b={b}")
+
+    def test_theorem_pierce_ce_step3_exact_rational_check(self) -> None:
+        # Exact rational arithmetic check cited in Theorem 3 Step 3 for even 16 <= b <= 58
+        # using the exact lower bound theta_b > 11/b^5 + 13/b^6 (valid for all b >= 14).
+        for b in range(16, 59, 2):
+            m = b // 2
+            theta_lo = Fraction(11, b**5) + Fraction(13, b**6)
+            lhs = (
+                1
+                + Fraction(4 * m**3 - 118 * m**2 - 49 * m + 147, 16 * m**4)
+                + (4 * m + 7) * (4 * m - 3) * (m - 1) * theta_lo
+            )
+            self.assertGreater(lhs, 1, f"Step 3 lower bound failed at b={b}")
 
     def test_theorem_pierce_ce_odd_bases(self) -> None:
         for b in range(7, 102, 2):
             p = _certified_pierce_base(b)
             self.assertEqual(p[:2], [(b - 3) // 2, (2 * b) // 3 - 1], f"failed at b={b}")
             if b % 6 == 5 and b >= 11:
-                self.assertEqual(p[2], (3 * b - 1) // 2, f"failed b3 at b={b}")
+                self.assertEqual(p[2], (3 * b - 1) // 2, f"failed b3 (mod 6 == 5) at b={b}")
+            if b % 6 == 1:
+                self.assertEqual(p[2], (6 * b - 4) // 7, f"failed b3 (mod 6 == 1) at b={b}")
 
     def test_signed_carry_converges_with_exact_residue_bound(self) -> None:
         primes = ceexp.first_primes(60)

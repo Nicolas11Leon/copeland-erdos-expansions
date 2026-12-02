@@ -55,8 +55,9 @@ the Engel expansion of $C_b$ ($b \ge 5$) begins with $a_1 = b - 1$ followed by a
 $a_2 = \cdots = a_{b-2} = b$ of exact length $b - 3$ (matching the observed run of seven
 $10$'s in $C_{10}$). In sharp contrast, we prove that for the base-$b$ Copeland--Erd\H{o}s
 constant $\mathrm{CE}_b$, every even base $b \ge 18$ begins with exact Pierce terms
-$[b/2 - 1,\, 2b - 3,\, 2b + 6,\, \lceil b^2/6 \rceil - 1]$ (quadratic $b_4$, vs.\ super-exponential in $C_b$),
-and every odd base $b \ge 7$ begins with $[(b - 3)/2,\, \lfloor 2b/3 \rfloor - 1]$.
+$[b/2 - 1,\, 2b - 3,\, 2b + 6,\, \lceil b^2/6 \rceil - 1]$ (with $b_5 = (b - 1)(b - 3)$ for all
+even $b \ge 44$ not divisible by~$6$), and every odd base $b \ge 7$ begins with
+$[(b - 3)/2,\, \lfloor 2b/3 \rfloor - 1]$ (with exact $b_3$ for $b \equiv 1, 5 \pmod 6$).
 We also package a precision-failure benchmark (\texttt{ceexp.benchmark})
 demonstrating where uncertified \texttt{float64} and fixed-precision \texttt{Decimal} engines
 silently diverge. Block-wise unit-fraction expansions and the prime-concatenation residue are
@@ -436,17 +437,25 @@ Let $\mathrm{CE}_b = \sum_{k=1}^\infty p_k b^{-D_k}$ denote the base-$b$ Copelan
       b_3(\mathrm{CE}_b) = 2b + 6, \qquad
       b_4(\mathrm{CE}_b) = \left\lceil \frac{b^2}{6} \right\rceil - 1,
     \]
-    and for $b = 16$ the first three terms are still $[7, 29, 38]$.
+    and for $b = 16$ the first three terms are still $[7, 29, 38]$. Moreover, for every even base
+    $b \ge 44$ with $6 \nmid b$,
+    \[
+      b_5(\mathrm{CE}_b) = (b - 1)(b - 3) = b^2 - 4b + 3.
+    \]
   \item For every odd base $b \ge 7$, the first two Pierce terms of $\mathrm{CE}_b$ are
     \[
       b_1(\mathrm{CE}_b) = \frac{b - 3}{2}, \qquad
       b_2(\mathrm{CE}_b) = \left\lfloor \frac{2b}{3} \right\rfloor - 1.
     \]
+    Furthermore, $b_3(\mathrm{CE}_b) = \frac{3b - 1}{2}$ for every $b \ge 11$ with $b \equiv 5 \pmod 6$,
+    and $b_3(\mathrm{CE}_b) = \lfloor \frac{6b - 4}{7} \rfloor$ for every $b \ge 7$ with $b \equiv 1 \pmod 6$.
 \end{enumerate}
 In particular, $b_4(\mathrm{CE}_b) = \Theta(b^2)$ grows only quadratically in $b$, whereas
-$b_4(C_b) = \Theta(b^{b-6})$ grows super-exponentially (Theorem~\ref{thm:pierce-cb}): Champernowne's
-$C_b$ sits at distance $b^{-(b-1)}$ from the small-denominator rational $b/(b-1)^2$, whereas
-$\mathrm{CE}_b$ has no comparably close small-denominator rational approximation.
+$b_4(C_b) = \Theta(b^{b-6})$ grows super-exponentially (Theorem~\ref{thm:pierce-cb}). Quantitatively,
+the third Pierce convergent $P_3/Q_3$ of $C_b$ equals $b/(b-1)^2$ and lies at exponential distance
+$|C_b - P_3/Q_3| = \Delta_b < 2b^{-(b-1)}$, whereas for even $b \ge 18$ the third Pierce convergent
+of $\mathrm{CE}_b$ has denominator $Q_3 = b_1 b_2 b_3 = 2b^3 - b^2 - 15b + 18$ and lies at polynomial
+distance $|\mathrm{CE}_b - P_3/Q_3| = x_4 / Q_3 = 3b^{-5}(1 + O(b^{-1}))$.
 \end{theorem}
 
 \begin{proof}
@@ -484,12 +493,15 @@ $\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
       < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
     \]
     for all $m \ge 8$ (since $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$, giving at most $96m^2/(16m^4)$).
-    For the lower bound,
+    For the lower bound, using $\theta_b > \frac{11}{b^5} + \frac{13}{b^6}$ (valid for all $b \ge 14$),
     \[
-      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4} + (4m + 7)(4m - 3)(m - 1)\frac{11}{32m^5} > 1,
+      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4}
+                      + (4m + 7)(4m - 3)(m - 1)\left(\frac{11}{b^5} + \frac{13}{b^6}\right) > 1,
     \]
-    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the $11/b^5$ term
-    for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact rational arithmetic).
+    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the
+    $11/b^5 + 13/b^6$ lower bound for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact
+    rational arithmetic in
+    \texttt{tests/test\_theorems\_v05.py::test\_theorem\_pierce\_ce\_step3\_exact\_rational\_check}).
   \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
     seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
     $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
@@ -511,6 +523,30 @@ $\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
               = 1 - \frac{2}{3b^2} - \frac{40}{3b^4} < 1.
     \]
     Thus $b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$ for every even $b \ge 18$.
+  \item \emph{Step 5 ($b_5 = (b - 1)(b - 3)$ for even $b \ge 44$ with $6 \nmid b$):} For $b \ge 44$,
+    the first ten primes $2, 3, 5, 7, 11, 13, 17, 19, 23, 29$ are single digits in base $b$, so
+    $\mathrm{CE}_b = \sum_{k=1}^{10} p_k b^{-k} + \eta_b$ with $0 < \eta_b < b^{-10}$. When $6 \nmid b$,
+    $b_4 = (b^2 - 4)/6$, so $B_{1234} := b_1 b_2 b_3 b_4 = \frac{1}{3}b^5 - \frac{1}{6}b^4 - \frac{23}{6}b^3 + \frac{11}{3}b^2 + 10b - 12 < \frac{1}{3}b^5$
+    and direct expansion gives
+    \[
+      x_5 = 1 - b_4 x_4
+          = \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{20}{3b^5} - \frac{28}{3b^6}
+            - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} - \frac{348}{b^{10}}
+            + B_{1234}\eta_b.
+    \]
+    Since $0 < B_{1234}\eta_b < \frac{1}{3b^5}$ and $-\frac{28}{3b^6} - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} < 0$
+    for $b \ge 44$, we obtain $x_5 < \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{19}{3b^5}$.
+    Multiplying by $b_5 = b^2 - 4b + 3$ cancels $b^{-1}$ and $b^{-2}$ identically:
+    \[
+      b_5 x_5 < 1 - \frac{139}{3b^3} + \frac{193}{3b^4} - \frac{19}{b^5} < 1 \qquad (b \ge 44).
+    \]
+    Conversely, since $\eta_b > 0$ and $\frac{28}{3b} + \frac{245}{6b^2} + \frac{348}{b^5} < \frac{1}{3}$
+    for $b \ge 44$, we have $x_5 > \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{7}{b^5}$, and
+    multiplying by $b_5 + 1 = b^2 - 4b + 4$ gives
+    \[
+      (b_5 + 1)x_5 > 1 + \frac{b - 43}{b^3} + \frac{80}{b^4} - \frac{28}{b^5} > 1 \qquad (b \ge 44).
+    \]
+    Hence $b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$ for every even $b \ge 44$ with $6 \nmid b$.
 \end{enumerate}
 
 \textbf{Part 2 (odd bases $b = 2m + 1 \ge 7$).} For $b = 7$, interval certification gives
@@ -536,13 +572,29 @@ if $b \equiv 0 \pmod 3$, then $b_2 + 1 = \frac{2b}{3}$ and $(b_2 + 1)x_2 > \frac
 if $b \equiv 1$ or $2 \pmod 3$, then $b_2 + 1 \ge \frac{2b - 2}{3}$ and
 $(b_2 + 1)x_2 > \frac{2b - 2}{3}\bigl(\frac{3}{2b} + \frac{2}{b^2}\bigr) = 1 + \frac{1}{3b} - \frac{4}{3b^2} > 1$
 for all $b \ge 5$. Hence $b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$ for every odd $b \ge 7$.
+
+For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \theta_b$ ($0 < \theta_b < b^{-5}$):
+\begin{itemize}
+  \item If $b \equiv 5 \pmod 6$ ($b \ge 17$; $b = 11$ gives $[4, 6, 16]$ in \texttt{tests/test\_theorems\_v05.py}),
+    $b_2 = \frac{2b - 4}{3}$ gives
+    $x_3 = 1 - b_2 x_2 = \frac{2}{3b} + \frac{2}{b^3} - \frac{13}{3b^4} + \frac{22}{b^5} + \frac{b^2 - 5b + 6}{3}\theta_b$,
+    so $\frac{2}{3b} < x_3 < \frac{2}{3b} + \frac{7}{3b^3}$. With $b_3 = \frac{3b - 1}{2}$,
+    $b_3 x_3 < 1 - \frac{1}{3b} + \frac{7}{2b^2} - \frac{7}{6b^3} < 1$ for $b \ge 11$ and
+    $(b_3 + 1)x_3 > \frac{3b + 1}{2} \cdot \frac{2}{3b} = 1 + \frac{1}{3b} > 1$.
+  \item If $b \equiv 1 \pmod 6$ ($b \ge 31$; $b \in \{7, 13, 19, 25\}$ are verified in
+    \texttt{tests/test\_theorems\_v05.py}), $b_2 = \frac{2b - 5}{3}$ gives
+    $x_3 = \frac{7}{6b} + \frac{2}{3b^2} + \frac{10}{3b^3} - \frac{8}{3b^4} + \frac{55}{2b^5} + (\frac{b^2}{3} - \frac{11b}{6} + \frac{5}{2})\theta_b$,
+    so $\frac{7}{6b} + \frac{2}{3b^2} < x_3 < \frac{7}{6b} + \frac{2}{3b^2} + \frac{11}{3b^3}$ for $b \ge 13$.
+    With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
+    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{20}{7b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
+    (since $2b > 60$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
+\end{itemize}
 \end{proof}
 
-\begin{proposition}[Computational verification for small even bases and odd $b_3$]\label{prop:pierce-ce-comp}
-Interval certification in \texttt{tests/test\_theorems\_v05.py} confirms that:
-(i) $\mathrm{CE}_6$ begins $[2, 8, 19, 97]$, $\mathrm{CE}_b$ begins $[b/2 - 1, 2b - 3]$ for
-$b \in \{8, 10, 12, 14\}$, and $\mathrm{CE}_{16}$ begins $[7, 29, 38, 41]$;
-(ii) for every odd $b \in [11, 101]$ with $b \equiv 5 \pmod 6$, $b_3(\mathrm{CE}_b) = (3b - 1)/2$.
+\begin{proposition}[Computational verification for small even bases]\label{prop:pierce-ce-comp}
+Interval certification in \texttt{tests/test\_theorems\_v05.py} confirms that $\mathrm{CE}_6$ begins
+$[2, 8, 19, 97]$, $\mathrm{CE}_b$ begins $[b/2 - 1, 2b - 3]$ for $b \in \{8, 10, 12, 14\}$, and
+$\mathrm{CE}_{16}$ begins $[7, 29, 38, 41]$.
 \end{proposition}
 
 \section{Precision-failure benchmark}\label{sec:benchmark}
@@ -581,7 +633,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $64$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $65$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 

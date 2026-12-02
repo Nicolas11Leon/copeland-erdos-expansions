@@ -13,9 +13,13 @@ from .benchmark import EXPANSIONS, _champernowne_digits, main as bench_main
 from .constant import copeland_erdos_digits
 from .expansions import certified_interval, greedy_egyptian
 from .residue import multiplicative_order
-from .verify import verify_bfile
+from .verify import BFileFormatError, verify_bfile
 
 CLI_EXPANSIONS = {**EXPANSIONS, "greedy": greedy_egyptian}
+
+
+class CLIInputError(ValueError):
+    """Raised when CLI user input (e.g. digits file format) is invalid."""
 
 
 def _load_digits_file(
@@ -26,14 +30,14 @@ def _load_digits_file(
         int_part, frac_part = raw.split(".", 1)
         int_digits = re.sub(r"\D", "", int_part)
         if int_digits and set(int_digits) != {"0"} and not strip_integer_part:
-            raise ValueError(
+            raise CLIInputError(
                 f"Non-zero integer part {int_digits!r} in {path}; "
                 "expansions operate on (0, 1). Pass --strip-integer-part to use the fractional part."
             )
         raw = frac_part
     digits = re.sub(r"\D", "", raw)
     if not digits:
-        raise ValueError(f"No decimal digits found in {path}")
+        raise CLIInputError(f"No decimal digits found in {path}")
     return digits[:limit] if limit is not None else digits
 
 
@@ -175,7 +179,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             bench_main(bench_argv)
             return 0
         return int(args.func(args))
-    except (ValueError, OSError) as exc:
+    except (CLIInputError, BFileFormatError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 3
 

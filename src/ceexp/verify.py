@@ -75,10 +75,14 @@ def reconstruct_luroth(terms: list[int], n_digits: int) -> str:
     return int_to_digits(t).zfill(n_digits + 30)[:n_digits]
 
 
+class BFileFormatError(ValueError):
+    """Raised when an OEIS b-file has malformed rows or invalid integer tokens."""
+
+
 def _parse_signed_int(token: str) -> int:
     """Parse an arbitrary-size signed decimal integer without hitting Python's 4300-digit limit."""
     if not token:
-        raise ValueError(f"Invalid integer token: {token!r}")
+        raise BFileFormatError(f"Invalid integer token: {token!r}")
     sign = 1
     body = token
     if body[0] in "+-":
@@ -86,7 +90,7 @@ def _parse_signed_int(token: str) -> int:
             sign = -1
         body = body[1:]
     if not body or not body.isascii() or not body.isdigit():
-        raise ValueError(f"Invalid integer token: {token!r}")
+        raise BFileFormatError(f"Invalid integer token: {token!r}")
     return sign * int_from_digits(body)
 
 
@@ -110,7 +114,7 @@ def parse_bfile(path: Path) -> list[tuple[int, int]]:
             continue
         parts = body.split()
         if len(parts) != 2:
-            raise ValueError(f"Malformed b-file line (expected 2 columns): {line!r}")
+            raise BFileFormatError(f"Malformed b-file line (expected 2 columns): {line!r}")
         pairs.append((_parse_signed_int(parts[0]), _parse_signed_int(parts[1])))
     return pairs
 
