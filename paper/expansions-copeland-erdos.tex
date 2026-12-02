@@ -508,14 +508,13 @@ $D := b^2 - k b - 1$.
     \]
     Whenever $k \mid (b^2 - 1)$ and $D/k \ge b + 3$, $\frac{b}{D}$ has exact $4$-term Pierce
     expansion $[b - k - 1,\; b - k,\; b + 1,\; D/k]$. For every $k \ge 2$ and every such base
-    $b > u_9^{(k)}$ (and for $k = 1$ every $b \ge 51$ by Corollary~\ref{cor:pierce-fib}),
-    $F_b^{(k)}$ begins with
+    $b > u_9^{(k)}$ (sharp for $k \in \{2, 3, 4, 5, 6\}$: fails at $b = u_9^{(k)}$; and for $k = 1$
+    every $b \ge 51$ by Corollary~\ref{cor:pierce-fib}), $F_b^{(k)}$ begins with
     \[
       \bigl[\, b - k - 1,\;\; b - k,\;\; b + 1,\;\; D/k - 1,\;\; D/k \,\bigr]
     \]
     followed by $b_6(F_b^{(k)}) = b^{\log_{\mu_k} b + O(1)}$ (super-polynomial in $b$).
-    (For $k \ge 3$ and bases with $k \nmid (b^2 - 1)$, the Pierce expansion of $b/D$ has length
-    $\ge 6$ with class-dependent structure and is not covered by Part~1.)
+    (Bases with $k \ge 3$ and $k \nmid (b^2 - 1)$ are not covered by Part~1.)
   \item \emph{Pell parity switch ($k = 2$, $P_b := F_b^{(2)} = 0.\,1\,2\,5\,12\,29\,70\dots_b$):}
     For every odd base $b \ge 987$ (sharp: fails at $b = 985 = P_9$), Part~2 of
     Theorem~\ref{thm:pierce-general} yields the $5$-term prefix
@@ -882,7 +881,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $78$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $79$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 

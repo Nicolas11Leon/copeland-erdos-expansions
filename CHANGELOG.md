@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.2 (2026-12-02)
+- **Paper & sharpness refinements (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
+  - Removed the unverified `length >= 6` parenthetical for $k \nmid (b^2 - 1)$ in `thm:pierce-kfib`, stating strictly that those bases are not covered by Part 1.
+  - Declared and regression-tested sharpness of **$b > u_9^{(k)}$** for $k \in \{2, 3, 4, 5, 6\}$ (`test_k_fibonacci_u9_sharpness`, 79 tests total), verifying both failure at $b = u_9^{(k)}$ and success at the first covered base above $u_9^{(k)}$.
+- **Documentation & CI maintenance**:
+  - Updated `README.md` to reflect all `v0.4`–`v0.7.2` theorems, the 3 Pierce growth regimes, 8 OEIS validations, 79 unit tests, and removed the duplicate Quickstart section.
+  - Updated all GitHub Actions SHAs across `ci.yml` and `publish.yml` to Node 24 native releases (`checkout v7.0.1`, `setup-python v7.1.0`, `upload-artifact v7.0.2`, `download-artifact v8.0.2`).
+
 ## v0.7.1 (2026-12-02)
 - **Theorem statement & bound refinements (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
   - Tightened the $k$-Fibonacci threshold in `thm:pierce-kfib` from $b > u_{10}^{(k)}$ down to **$b > u_9^{(k)}$** for all $k \ge 2$ (matching the empirical threshold $u_9^{(3)} + 1 = 12{,}971$ for $k = 3$).
