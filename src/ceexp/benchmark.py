@@ -347,6 +347,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 f"({data['certified_elapsed_ms']:.0f}ms{mem_str}) -> {summary}"
             )
     print(f"Saved report to {out_path}")
+    if _gmpy2 is None:
+        print('Tip: install optional GMP acceleration (`pip install "ceexp[fast]"`) for up to 8x faster certification.')
 
 
 if __name__ == "__main__":

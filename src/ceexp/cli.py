@@ -104,6 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ceexp",
         description="Interval-certified expansions and precision benchmarks.",
+        epilog='Tip: install optional GMP acceleration with `pip install "ceexp[fast]"` (gmpy2).',
     )
     parser.add_argument("--version", action="version", version=f"ceexp {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
