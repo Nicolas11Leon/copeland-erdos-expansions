@@ -24,7 +24,12 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     mpmath = None
 
-from .constant import copeland_erdos_digits, digits_in_base, int_from_digits, int_to_digits
+from .constant import (
+    champernowne_digits as _champernowne_digits,
+    copeland_erdos_digits,
+    int_from_digits,
+    int_to_digits,
+)
 from .expansions import (
     certified_interval,
     continued_fraction,
@@ -41,15 +46,6 @@ EXPANSIONS: dict[str, Callable[..., list[int]]] = {
     "luroth": luroth,
     "continued_fraction": continued_fraction,
 }
-
-
-def _champernowne_digits(n_digits: int, base: int) -> list[int]:
-    out: list[int] = []
-    k = 1
-    while len(out) < n_digits:
-        out.extend(digits_in_base(k, base))
-        k += 1
-    return out[:n_digits]
 
 
 def _base_digits_to_decimal_str(digits: list[int], base: int, n_digits: int) -> str:

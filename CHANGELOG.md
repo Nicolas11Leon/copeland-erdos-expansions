@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.0 (2026-12-02)
+- **Recursive 2×2 matrix half-GCD engine for `continued_fraction` (`ceexp.expansions`)**:
+  - Added `_certify_rec_cf` + balanced-tree `_compose_cf_matrices` to `certified_interval(continued_fraction, ...)`, eliminating the last $O(N^2)$ path in `certified_interval` while preserving `_cf_single_pass_reference` untouched as a differential-test oracle.
+  - Pure-Python `N = 200,000` digits of $\mathcal{C}$ drops from `27.8 s` (`147,181` terms) to **`2.1 s`** (`193,667` certified terms, ~13× faster with full interval certification).
+- **Native base-$b$ certification (`certified_base_interval`)**:
+  - Added `certified_base_interval(expansion, base_digits, base=10, **kw)` and `int_from_base_digits(digits, base)` to certify base-$b$ concatenations directly over $[L_b, L_b + b^{-M}]$ without decimal conversion overhead or guard-digit loss.
+  - Promoted `champernowne_digits(n_digits, base=10)` to the public `ceexp` API (reused by `ceexp.benchmark`).
+- **Run & periodic-echo detectors (`ceexp.expansions`)**:
+  - Added `detect_constant_runs(terms, min_length=2)` and `detect_periodic_echoes(terms, min_repeats=3, max_period=12)` to identify Champernowne-type Lüroth/Engel constant runs and periodic cycle echoes (e.g. `[2, 9]` in $C_{12}$).
+- **Tests**: Added `tests/test_v11_features.py` (98 unit tests total).
+
 ## v1.0.0 (2026-12-02)
 First stable release (camera-ready paper + production Python package + verified OEIS/arXiv bundle).
 
