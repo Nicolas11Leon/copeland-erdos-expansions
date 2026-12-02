@@ -68,6 +68,17 @@ class TestTheoremsV06(unittest.TestCase):
                 self.assertEqual(got_b[k], bk)
                 self.assertEqual(got_b[k + 1], int(1 / (q_k * (bk - 1) * delta_b)))
 
+    def test_corollary_fibonacci_rational_identity_from_b4(self) -> None:
+        # Sharp range b >= 4 for b/(b^2 - b - 1) = [b-2, b-1, b+1, b^2-b-1];
+        # at b = 3 it collapses to [1, 2, 5].
+        self.assertEqual(_exact_pierce_fraction(Fraction(3, 5)), [1, 2, 5])
+        for b in range(4, 101):
+            self.assertEqual(
+                _exact_pierce_fraction(Fraction(b, b * b - b - 1)),
+                [b - 2, b - 1, b + 1, b * b - b - 1],
+                f"identity mismatch at b={b}",
+            )
+
     def test_corollary_fibonacci_exact_rational_check_51_to_55(self) -> None:
         # Exact rational arithmetic verification cited in the Fibonacci Corollary for 51 <= b <= 55.
         for b in range(51, 56):

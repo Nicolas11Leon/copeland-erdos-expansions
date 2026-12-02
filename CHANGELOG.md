@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.1 (2026-12-01)
+- **Packaging & automated release pipeline**:
+  - Added `.github/workflows/publish.yml` to build both **sdist (`.tar.gz`)** and **wheel (`.whl`)** via `python -m build`, verify with `twine check`, and publish automatically to PyPI via Trusted Publishing (OIDC) with provenance attestations on every GitHub Release.
+  - Published both `sdist` and `wheel` for `v0.6.1` so `pip download --no-binary ceexp` and source packagers work out of the box.
+- **Paper & proof refinements (`paper/expansions-copeland-erdos.pdf`)**:
+  - Explicitly attributed Part 1 of `thm:pierce-general` to the standard Pierce cylinder lemma in Shallit (1986).
+  - Relaxed the 4-term Fibonacci generating rational identity $\frac{b}{b^2 - b - 1} = [b - 2, b - 1, b + 1, b^2 - b - 1]$ from $b \ge 6$ to its sharp threshold **$b \ge 4$** (noting collapse to $[1, 2, 5]$ at $b = 3$) and added regression test `test_corollary_fibonacci_rational_identity_from_b4` (73 tests total).
+  - Added the explicit proof of super-polynomial growth $b_6(F_b) = \Theta(b^{L(b) - 8}) = b^{\log_\phi b + O(1)}$ in `cor:pierce-fib`.
+
 ## v0.6.0 (2026-12-01)
 - **General Pierce Rational-Perturbation Theorem (`paper/expansions-copeland-erdos.pdf`)**:
   - Proved the exact *if and only if* stability-and-jump theorem for perturbations $x = r + \varepsilon$ of any finite Pierce rational $r = [b_1, \dots, b_k]$, covering both compatible sign ($b_{k+1} = \lfloor 1/(Q_k \delta) \rfloor$) and opposite sign ($[b_1, \dots, b_{k-1}, b_k - 1, b_k]$ with $b_{k+2} = \lfloor 1/(Q_k(b_k - 1)\delta) \rfloor$).
