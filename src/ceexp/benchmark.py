@@ -318,7 +318,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(list(argv) if argv is not None else None)
     n_digits: int = args.n_digits
     if n_digits <= 0:
-        raise ValueError("n_digits must be a positive integer")
+        parser.error("n_digits must be a positive integer")
     report = run_benchmark(n_digits=n_digits, measure_memory=args.memory)
 
     out_path = Path(args.output) if args.output is not None else Path.cwd() / "precision_benchmark.json"

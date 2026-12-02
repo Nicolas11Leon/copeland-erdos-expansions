@@ -1,4 +1,4 @@
-# `ceexp` API Reference (`v0.5.4`)
+# `ceexp` API Reference (`v0.5.5`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
@@ -41,8 +41,9 @@
 
 ```bash
 ceexp certify --expansion engel --digits 10000 --limit 10
-ceexp certify --expansion luroth --digits-file my_constant.txt --digits 5000
+ceexp certify --expansion luroth --digits-file my_constant.txt
 ceexp verify --bfile data/b_engel_copeland_erdos_1000.txt --expansion engel --digits 10000
 ceexp bench 50000 --memory --output report.json
+ceexp bench 50000 --output experiments/results/precision_benchmark.json  # regenerate tracked report
 ceexp order 10 100000000000031
 ```

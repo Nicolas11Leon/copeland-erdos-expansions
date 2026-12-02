@@ -42,7 +42,7 @@ def _load_digits_file(
 
 
 def _resolve_digits(args: argparse.Namespace) -> str:
-    if args.digits <= 0:
+    if args.digits is not None and args.digits <= 0:
         raise CLIInputError("--digits must be a positive integer")
     if args.digits_file:
         return _load_digits_file(
@@ -50,9 +50,10 @@ def _resolve_digits(args: argparse.Namespace) -> str:
             args.digits,
             strip_integer_part=getattr(args, "strip_integer_part", False),
         )
+    n_digits = 5000 if args.digits is None else args.digits
     if args.constant == "champernowne-10":
-        return "".join(str(d) for d in _champernowne_digits(args.digits, 10))
-    return copeland_erdos_digits(args.digits)
+        return "".join(str(d) for d in _champernowne_digits(n_digits, 10))
+    return copeland_erdos_digits(n_digits)
 
 
 def _cmd_certify(args: argparse.Namespace) -> int:
@@ -126,8 +127,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cert.add_argument(
         "--digits",
         type=int,
-        default=5000,
-        help="Number of decimal digits to use (default: 5000).",
+        default=None,
+        help="Number of decimal digits to use (default: all digits for --digits-file, 5000 otherwise).",
     )
     p_cert.add_argument(
         "--limit",
@@ -161,7 +162,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ver.add_argument("--digits-file", help="Optional custom digits file.")
     p_ver.add_argument("--strip-integer-part", action="store_true")
-    p_ver.add_argument("--digits", type=int, default=5000)
+    p_ver.add_argument(
+        "--digits",
+        type=int,
+        default=None,
+        help="Number of decimal digits to use (default: all digits for --digits-file, 5000 otherwise).",
+    )
     p_ver.add_argument(
         "--offset",
         type=int,
