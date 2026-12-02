@@ -1,6 +1,7 @@
 """Tests for the ceexp command-line interface."""
 
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from ceexp import cli  # noqa: E402
+from ceexp import benchmark, cli  # noqa: E402
 
 
 class TestCLI(unittest.TestCase):
@@ -73,6 +74,43 @@ class TestCLI(unittest.TestCase):
             out = buf.getvalue()
             self.assertIn("backend=", out)
             self.assertIn("KB)", out)
+
+    def test_bench_default_output_writes_to_cwd_and_rejects_unknown_flags(self) -> None:
+        tracked = ROOT / "experiments" / "results" / "precision_benchmark.json"
+        before_bytes = tracked.read_bytes()
+        orig_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                os.chdir(tmp)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = cli.main(["bench", "500"])
+                self.assertEqual(rc, 0)
+                self.assertTrue((Path(tmp) / "precision_benchmark.json").exists())
+            finally:
+                os.chdir(orig_cwd)
+        self.assertEqual(tracked.read_bytes(), before_bytes)
+
+        err_buf = io.StringIO()
+        with redirect_stderr(err_buf):
+            with self.assertRaises(SystemExit) as ctx:
+                benchmark.main(["--outptu", "bad.json"])
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_nonpositive_digits_rejected_with_exit_3(self) -> None:
+        bad_invocations = (
+            ["bench", "0"],
+            ["bench", "-1"],
+            ["certify", "--digits", "0"],
+            ["certify", "--digits", "-5"],
+            ["certify", "--digits", "100", "--limit", "-1"],
+        )
+        for argv in bad_invocations:
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = cli.main(argv)
+            self.assertEqual(rc, 3, f"expected exit 3 for {argv}")
+            self.assertIn("ERROR:", err_buf.getvalue())
 
 
 if __name__ == "__main__":

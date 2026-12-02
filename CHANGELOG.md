@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.4 (2026-12-01)
+- **Safe default output for `ceexp bench`**: `ceexp.benchmark.main` now always defaults to `./precision_benchmark.json` in the current working directory and never silently overwrites the tracked `experiments/results/precision_benchmark.json`.
+- **`argparse` in `ceexp.benchmark.main`**: Replaced manual flag loop with `argparse.ArgumentParser`, properly rejecting misspelled flags (e.g. `--outptu`).
+- **Strict positive-integer validation**: `bench 0`/`-1`, `certify --digits 0`/`-5`, `certify --limit -1`, and `verify --digits 0` now return clean `ERROR:` messages on `stderr` with exit code `3`.
+
 ## v0.5.3 (2026-12-01)
 - **CLI fix (`ceexp order`)**: Wrapped `multiplicative_order` domain errors in `_cmd_order` as `CLIInputError` so invalid inputs (`order 10 4`, `order 10 5`, `order 0 7`) print a clean `ERROR:` message to `stderr` with exit code `3`; added regression test `test_order_subcommand_invalid_inputs_exit_3`.
 - **Theorem 3 completed for all odd classes mod 6**:
