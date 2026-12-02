@@ -642,51 +642,56 @@ $\alpha$ increases, and the non-rational prime concatenation $\mathrm{CE}_b$ sta
 \begin{tabular}{@{}llll@{}}
 \toprule
 Regime & Prototype family & Proven Pierce jump in $b$ & Proven Engel run in $b$ \\ \midrule
-Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & Super-exponential $b_4 = \Theta(b^{b-6})$ & Linear run $R = b - 3$ \\
+Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & Super-exponential $b_4 = \Theta(b^{b-6})$ & Linear run from $a_2$: $R = b - 3$ \\
 Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, & Super-polynomial $b^{\log_\alpha b + O(1)}$ & Logarithmic run $R = \Theta(\log_\alpha b)$ \\
  & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & ($\alpha = c, 2, \lambda_k, \mu_k$; all $k \ge 1$) & ($G_b^{(c)}, J_b, F_b^{(k)}$; all $k \ge 1$) \\
-Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & Polynomial only ($b_4 = \Theta(b^2)$) & No initial run ($a_1 = \lfloor b/2 \rfloor < a_2$) \\ \bottomrule
+Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & Polynomial only ($b_4 = \Theta(b^2)$) & No run from $a_1$ or $a_2$ ($b \ge 7$) \\ \bottomrule
 \end{tabular}
 \caption{Three proven Pierce--Engel growth regimes for base-$b$ concatenation constants.}
 \label{tab:regimes}
 \end{table}
 
 We now establish the dual Engel half of Table~\ref{tab:regimes} via a general left-perturbation
-run-length theorem:
+run-length theorem valid for every real $x = r - \delta \in (0, 1)$ (without requiring irrationality):
 
 \begin{theorem}[General Engel left-perturbation run-length theorem]\label{thm:engel-general}
 Let $r \in (0, 1)$ be a rational number with finite Engel expansion $\langle a_1, \dots, a_m \rangle$
 ($2 \le a_1 \le \cdots \le a_m$) and denominator product $Q_m := a_1 \cdots a_m$. Let
-$x = r - \delta \in (0, 1)$ be irrational with $\delta > 0$, and let $R \ge 1$ be an integer.
+$x = r - \delta \in (0, 1)$ with $\delta > 0$, and let $R \ge 1$ be an integer.
 Then the Engel expansion of $x$ begins with $a_1, \dots, a_{m-1}$ followed by a constant run of
-exact length $R$ at $a_m + 1$ (i.e.\ $a_m(x) = \cdots = a_{m+R-1}(x) = a_m + 1$ and
-$a_{m+R}(x) \ge a_m + 2$) if and only if
+exact length $R$ at $a_m + 1$ (i.e.\ $a_m(x) = \cdots = a_{m+R-1}(x) = a_m + 1$, and either
+$x_{m+R}(x) = 0$ terminating at the boundary or $a_{m+R}(x) \ge a_m + 2$) if and only if
 \[
-  (a_m + 1)^R Q_m \delta < 1 < (a_m + 1)^{R + 1} Q_m \delta,
+  (a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R + 1} Q_m \delta,
 \]
-equivalently $R = \bigl\lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \bigr\rfloor \ge 1$.
+equivalently $R = \max\{t \ge 1 : (a_m + 1)^t Q_m \delta \le 1\} = \bigl\lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \bigr\rfloor \ge 1$.
 \end{theorem}
 
 \begin{proof}
 Write $Q_0 := 1$ and $Q_j := a_1 \cdots a_j$. Under the Engel map $a_j = \lceil 1/x_j \rceil$,
-$x_{j+1} = a_j x_j - 1$, suppose first that $(a_m + 1)^R Q_m \delta < 1$. In particular
-$Q_m \delta < 1$. For each $1 \le j \le m - 1$, $x_j(r) = \frac{1}{a_j} + \cdots + \frac{1}{a_j \cdots a_m} \le \frac{1}{a_j - 1}$
+$x_{j+1} = a_j x_j - 1$, suppose first that $(a_m + 1)^R Q_m \delta \le 1$. Since $R \ge 1$ and
+$a_m \ge 2$, this implies strictly $Q_m \delta \le \frac{1}{a_m + 1} \le \frac{1}{3} < 1$.
+For each $1 \le j \le m - 1$, $x_j(r) = \frac{1}{a_j} + \cdots + \frac{1}{a_j \cdots a_m} \le \frac{1}{a_j - 1}$
 satisfies $x_j(r) - \frac{1}{a_j} \ge \frac{1}{a_j \cdots a_m} = \frac{Q_{j-1}}{Q_m} > Q_{j-1}\delta$.
 By induction, $x_j(x) = x_j(r) - Q_{j-1}\delta \in (\frac{1}{a_j}, \frac{1}{a_j - 1})$, so
 $a_j(x) = a_j$ for $1 \le j \le m - 1$ and $x_m(x) = \frac{1}{a_m} - Q_{m-1}\delta$.
-For any $t \ge 0$, if $x_{m+t}(x) = \frac{1}{a_m} - (a_m + 1)^t Q_{m-1}\delta$, then
-$a_{m+t}(x) = a_m + 1$ holds if and only if $x_{m+t}(x) > \frac{1}{a_m + 1}$ (equality cannot occur
-because $x$ is irrational), i.e.\ $(a_m + 1)^t Q_{m-1}\delta < \frac{1}{a_m(a_m + 1)}$, which is
-equivalent to $(a_m + 1)^{t + 1} Q_m \delta < 1$; when this holds,
-$x_{m+t+1}(x) = (a_m + 1)x_{m+t}(x) - 1 = \frac{1}{a_m} - (a_m + 1)^{t+1} Q_{m-1}\delta$.
-Thus $a_{m+t}(x) = a_m + 1$ for $0 \le t \le R - 1$ and $a_{m+R}(x) \ge a_m + 2$ if and only if
-$(a_m + 1)^R Q_m \delta < 1 < (a_m + 1)^{R+1} Q_m \delta$.
+For any $t \ge 0$, if $x_{m+t}(x) = \frac{1}{a_m} - (a_m + 1)^t Q_{m-1}\delta \in (0, \frac{1}{a_m})$,
+then $a_{m+t}(x) = a_m + 1$ holds if and only if $x_{m+t}(x) \ge \frac{1}{a_m + 1}$, i.e.\
+$(a_m + 1)^t Q_{m-1}\delta \le \frac{1}{a_m(a_m + 1)}$, which is equivalent to
+$(a_m + 1)^{t + 1} Q_m \delta \le 1$. When strict inequality holds,
+$x_{m+t+1}(x) = (a_m + 1)x_{m+t}(x) - 1 = \frac{1}{a_m} - (a_m + 1)^{t+1} Q_{m-1}\delta > 0$;
+when equality $(a_m + 1)^{t+1} Q_m \delta = 1$ holds, $x_{m+t}(x) = \frac{1}{a_m + 1}$ emits
+$a_{m+t}(x) = a_m + 1$ and terminates with $x_{m+t+1}(x) = 0$.
+Thus the constant run at $a_m + 1$ has exact length $R$ if and only if
+$(a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R+1} Q_m \delta$.
 \end{proof}
 
 Applying Theorem~\ref{thm:engel-general} to $r = \frac{b}{(b-1)^2} = \langle b-1, b-1 \rangle$
 recovers Theorem~\ref{thm:engel-cb} immediately ($R = b - 3$ at $a_k = b$). Applying it to the
 exponential families of Theorem~\ref{thm:pierce-kfib} and Corollary~\ref{cor:pierce-geom-cheb-jac},
-together with a direct bound on $\mathrm{CE}_b$, completes the Engel column of Table~\ref{tab:regimes}:
+together with a direct bound on $\mathrm{CE}_b$, completes the Engel column of Table~\ref{tab:regimes}
+(Chebyshev $\frac{b}{b^2 - kb + 1}$ is omitted from the Engel column because it does not admit a
+$2$-term Engel expansion: $a_1 = b - k + 1$ leaves $x_2 = \frac{b - 1}{b^2 - kb + 1}$):
 
 \begin{corollary}[Logarithmic Engel runs for exponential recurrences vs.\ $\mathrm{CE}_b$]\label{cor:engel-families}
 \begin{enumerate}
@@ -696,16 +701,23 @@ together with a direct bound on $\mathrm{CE}_b$, completes the Engel column of T
     $R = \lfloor -\ln((b-c)\Delta_b^{(c)}) / \ln(b-c+1) \rfloor = \log_c b + O(1) \ge 1$.
   \item \emph{Complete $k$-Fibonacci family ($F_b^{(k)}$, all $k \ge 1$, all bases $b \ge k + 2$):}
     The generating rational has exact $2$-term Engel expansion
-    $\frac{b}{b^2 - kb - 1} = \langle b - k,\; b^2 - kb - 1 \rangle$. For every $b > u_6^{(k)}$,
+    $\frac{b}{b^2 - kb - 1} = \langle b - k,\; b^2 - kb - 1 \rangle$. For every $b > u_6^{(k)}$
+    (a sufficient bound, not sharp: $b = u_6^{(k)}$ already satisfies $R \ge 1$ for $k = 1, \dots, 4$),
     $F_b^{(k)}$ begins with $a_1 = b - k$ followed by a constant run at $b^2 - kb$ of exact length
     $R = \lfloor -\ln((b-k)(b^2-kb-1)\Delta_b^{(k)}) / \ln(b^2-kb) \rfloor = \frac{1}{2}\log_{\mu_k} b + O(1) \ge 1$.
   \item \emph{Jacobsthal ($J_b$):} Since $\frac{b}{b^2 - b - 2} = \langle b - 1,\; \frac{b^2 - b - 2}{2} \rangle$
     for all $b \ge 4$, for every $b \ge 12$ (sharp: fails at $b = 11$) $J_b$ begins with $a_1 = b - 1$
     followed by a constant run at $\frac{b^2 - b}{2}$ of exact length
     $R = \frac{1}{2}\log_2 b + O(1) \ge 1$.
-  \item \emph{Copeland--Erd\H{o}s ($\mathrm{CE}_b$):} For every base $b \ge 6$,
-    $a_1(\mathrm{CE}_b) = \lfloor b/2 \rfloor$ and $a_2(\mathrm{CE}_b) > a_1(\mathrm{CE}_b)$
-    (no initial constant Engel run).
+  \item \emph{Copeland--Erd\H{o}s ($\mathrm{CE}_b$):} For every base $b \ge 7$ (sharp: at $b = 6$,
+    $\mathrm{CE}_6 = \langle 3, 4, 4, 7, \dots \rangle$ has $a_2 = a_3 = 4$),
+    \[
+      a_1(\mathrm{CE}_b) = \left\lfloor \frac{b}{2} \right\rfloor
+      \;<\; a_2(\mathrm{CE}_b)
+      \;<\; a_3(\mathrm{CE}_b),
+    \]
+    so no constant Engel run begins at $a_1$ or at $a_2$. Specifically, $a_2(\mathrm{CE}_b) = 2b - 3$
+    for every odd $b \ge 11$ and $a_2(\mathrm{CE}_b) = \lceil 2b/3 \rceil - 1$ for every even $b \ge 10$.
 \end{enumerate}
 \end{corollary}
 
@@ -720,16 +732,30 @@ in~(2), $(b^2-kb)Q_2 < b^5$ and $\Delta_b^{(k)} < (2k+3)b^{-6}$ for $b > u_6^{(k
 $b > 2k + 3$) give $(b^2-kb)Q_2\Delta_b^{(k)} < \frac{2k+3}{b} < 1$;
 in~(3), $\frac{b^2-b}{2}Q_2 < \frac{1}{4}b^5$ and $\Delta_b^{\mathrm{Jac}} < 4b^{-5}$ for $b \ge 12$
 ($L \ge 6$) give $\frac{b^2-b}{2}Q_2\Delta_b^{\mathrm{Jac}} < 1$.
-For~(4), $b \in \{6, 7\}$ are verified by interval certification in \texttt{tests/test\_theorems\_v09.py}.
-For $b \ge 8$, the primes $2, 3, 5, 7$ are single digits so
-$\frac{2}{b} + \frac{3}{b^2} < \mathrm{CE}_b < \frac{2}{b} + \frac{3}{b^2} + \frac{6}{b^3}$.
-If $b = 2m \ge 8$, then $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m-1}$ gives $a_1 = m = b/2$ and
-$x_2 = m\mathrm{CE}_b - 1 < \frac{3}{2b} + \frac{3}{b^2} < \frac{2}{b} = \frac{1}{a_1}$ (since $b \ge 8$),
-so $a_2 > a_1$. If $b = 2m + 1 \ge 9$, then
-$\frac{1}{m} < \frac{2}{2m+1} + \frac{3}{(2m+1)^2} < \mathrm{CE}_b < \frac{1}{m-1}$ gives
-$a_1 = m = \frac{b-1}{2}$ and
-$x_2 = m\mathrm{CE}_b - 1 < \frac{m-1}{(2m+1)^2} + \frac{6m}{(2m+1)^3} < \frac{1}{2m+1} < \frac{1}{a_1}$,
-so $a_2 > a_1$.
+For~(4), $b \in \{7, 8, 9\}$ (and the failure at $b = 6$) are verified by interval certification in
+\texttt{tests/test\_theorems\_v09.py}. For $b \ge 10$, the primes $2, 3, 5, 7$ are single digits so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
+$0 < \theta_b < b^{-4}$.
+\begin{itemize}
+  \item \emph{Even $b = 2m \ge 10$:} $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m - 1}$ gives
+    $a_1 = m = b/2$ and $x_2 = m\mathrm{CE}_b - 1 = \frac{3}{2b} + \frac{5}{2b^2} + \frac{7}{2b^3} + \frac{b}{2}\theta_b$,
+    so $\frac{3}{2b} + \frac{5}{2b^2} < x_2 < \frac{3}{2b} + \frac{5}{2b^2} + \frac{4}{b^3}$.
+    Setting $a_2 := \lceil 2b/3 \rceil - 1$ gives $a_2 \in [\frac{2b-3}{3}, \frac{2b-1}{3}]$;
+    then $(a_2 - 1)x_2 \le \frac{2b-4}{3}(\frac{3}{2b} + \frac{5}{2b^2} + \frac{4}{b^3}) = 1 - \frac{1}{3b} - \frac{2}{3b^2} - \frac{16}{3b^3} < 1$
+    and $a_2 x_2 \ge \frac{2b-3}{3}(\frac{3}{2b} + \frac{5}{2b^2}) = 1 + \frac{1}{6b} - \frac{5}{2b^2} > 1$
+    for all $b \ge 16$ (with $b \in \{10, 12, 14\}$ verified in \texttt{tests/test\_theorems\_v09.py}).
+    Since $a_2 \le \frac{2b - 1}{3}$,
+    $x_3 = a_2 x_2 - 1 < \frac{7}{6b} + \frac{11}{6b^2} < \frac{9}{6b} < \frac{1}{a_2}$ for all
+    $b \ge 6$, whence $a_3 > a_2 > a_1$.
+  \item \emph{Odd $b = 2m + 1 \ge 11$:} $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m - 1}$ gives
+    $a_1 = m = \frac{b-1}{2}$ and
+    $\frac{1}{2b} + \frac{1}{b^2} + \frac{1}{b^3} - \frac{7}{2b^4} < x_2 < \frac{1}{2b} + \frac{1}{b^2} + \frac{3}{2b^3}$.
+    Then $(2b - 4)x_2 < 1 - \frac{1}{b^2} - \frac{6}{b^3} < 1$ and
+    $(2b - 3)x_2 > 1 + \frac{1}{2b} - \frac{1}{b^2} - \frac{10}{b^3} > 1$ for all $b \ge 11$, so
+    $a_2 = 2b - 3 > a_1$. Finally,
+    $x_3 = (2b - 3)x_2 - 1 < \frac{1}{2b} - \frac{9}{2b^3} < \frac{1}{2b - 3} = \frac{1}{a_2}$,
+    whence $a_3 > a_2$.
+\end{itemize}
 \end{proof}
 
 \begin{theorem}[Unconditional Engel constant run at $a_k = b$ for $C_b$]\label{thm:engel-cb}
