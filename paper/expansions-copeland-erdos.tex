@@ -499,7 +499,7 @@ let $F_b^{(k)} = 0.\,u_1^{(k)} u_2^{(k)} u_3^{(k)} \dots_b$ be its base-$b$ conc
 $D := b^2 - k b - 1$, $g := \gcd(k, b^2 - 1) = \gcd(k, D)$, $k' := k / g$, and $D' := D / g$.
 Define the remainder chain $r_0 := k'$, $r_{j+1} := D' \bmod r_j$ until $r_m = 0$ ($1 \le m \le k'$).
 \begin{enumerate}
-  \item \emph{Exact rational expansion for all $k \ge 1$ and all $b \ge 2k + 2$:}
+  \item \emph{Exact rational expansion for all $k \ge 1$ and all $b \ge 2k + 2$ (sharp):}
     The generating rational $\frac{b}{D}$ has canonical strictly increasing Pierce expansion of
     exact length $3 + m \le 3 + k'$:
     \[
@@ -510,7 +510,9 @@ Define the remainder chain $r_0 := k'$, $r_{j+1} := D' \bmod r_j$ until $r_m = 0
         \dots,\;\;
         \left\lfloor \frac{D'}{r_{m-1}} \right\rfloor \,\right],
     \]
-    with gap $\ge 2$ between every consecutive pair of tail terms.
+    with gap $\ge 2$ between every consecutive pair of tail terms. The threshold $b \ge 2k + 2$ is
+    sharp for every $k \ge 1$: at $b = 2k + 1$, $D = k(2k + 3) = k(b + 2)$ and
+    $\frac{b}{D} = [k,\; k + 1,\; 2k + 3]$ collapses to length~$3$.
   \item \emph{Universal remainder-chain parity switch and super-polynomial jump:}
     For every $k \ge 1$ and every base $b \ge 2k + 2$:
     \begin{itemize}
@@ -540,8 +542,9 @@ $b / D$. After the first three terms $[b - k - 1, b - k, b + 1]$, the Pierce rem
 $x_4 = \frac{k}{D} = \frac{k'}{D'}$. For $b \ge 2k + 2$, we have
 $D - k(b + 3) = b^2 - 2kb - 3k - 1 \ge (2k+2)^2 - 2k(2k+2) - 3k - 1 = k + 3 > 0$, so
 $D' / r_0 = D / k \ge b + 3$ and $\lfloor D'/r_0 \rfloor \ge b + 3 > (b + 1) + 1$.
-Under the Pierce map $T(y) = 1 - \lfloor 1/y \rfloor y$, any fraction $r / D'$ ($1 \le r < D'$)
-yields $q = \lfloor D' / r \rfloor$ and $T(r / D') = (D' - q r)/D' = (D' \bmod r)/D'$. Inductively,
+Under the classical Pierce remainder-chain algorithm for rationals (cf.\ Erd\H{o}s and
+Shallit~\cite{ES91}), any fraction $r / D'$ ($1 \le r < D'$) yields $q = \lfloor D' / r \rfloor$
+and $T(r / D') = (D' - q r)/D' = (D' \bmod r)/D'$. Inductively,
 the numerators strictly decrease along $r_0 > r_1 > \cdots > r_{m-1} \ge 1 > r_m = 0$ ($1 \le m \le k'$),
 emitting $\lfloor D' / r_j \rfloor$ for $0 \le j < m$. For $0 \le j \le m - 2$,
 \[
@@ -551,7 +554,10 @@ emitting $\lfloor D' / r_j \rfloor$ for $0 \le j < m$. For $0 \le j \le m - 2$,
   \ge \frac{2k + 5}{k' - 1} - 1 > 1,
 \]
 so every consecutive pair of tail terms differs by at least $2$. Thus the $(3 + m)$-term expansion
-is strictly increasing, canonical, and satisfies $b_{3+m} \ge b_{2+m} + 2$.
+is strictly increasing, canonical, and satisfies $b_{3+m} \ge b_{2+m} + 2$. At $b = 2k + 1$,
+$D = (2k+1)^2 - k(2k+1) - 1 = k(2k + 3) = k(b + 2)$, so $k' = 1$, $D' = b + 2$, and
+$\frac{1}{b+1} - \frac{1}{(b+1)(b+2)} = \frac{1}{b+2}$ collapses the expansion to
+$[k, k + 1, 2k + 3]$ for every $k \ge 1$.
 
 For Part~2, let $L = L_k(b) := \min\{j \ge 1 : u_j^{(k)} \ge b\} = \log_{\mu_k} b + O(1)$. Since
 $b \ge 2k + 2$, we have $D = b(b - k) - 1 > \frac{1}{2}b^2$, $(b-k-1)(b-k)(b+1) < b^3$, and
@@ -901,7 +907,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $81$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $82$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 
@@ -1162,6 +1168,8 @@ $\log_2 p_n$ bits.
   \textbf{52} (1946), 857--860. \doi{10.1090/S0002-9904-1946-08657-7}
 \bibitem{ERS58} P.~Erd\H{o}s, A.~R\'enyi and P.~Sz\"usz, \emph{On Engel's and Sylvester's series},
   Ann. Univ. Sci. Budapest. E\"otv\"os Sect. Math. \textbf{1} (1958), 7--32. zbMATH 0107.27002.
+\bibitem{ES91} P.~Erd\H{o}s and J.~O. Shallit, \emph{New bounds on the length of finite Pierce and Engel series},
+  S\'em. Th\'eor. Nombres Bordeaux (2) \textbf{3} (1991), 43--53. \doi{10.5802/jtnb.41}
 \bibitem{Ga76} J.~Galambos, \emph{Representations of real numbers by infinite series}, Lecture Notes in
   Mathematics \textbf{502}, Springer, 1976. \doi{10.1007/BFb0081642}
 \bibitem{Ho67} C.~Hooley, \emph{On Artin's conjecture}, J. Reine Angew. Math. \textbf{225} (1967),
