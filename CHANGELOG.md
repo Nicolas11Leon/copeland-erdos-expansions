@@ -3,7 +3,7 @@
 ## v1.1.0 (2026-12-02)
 - **Recursive 2×2 matrix half-GCD engine for `continued_fraction` (`ceexp.expansions`)**:
   - Added `_certify_rec_cf` + balanced-tree `_compose_cf_matrices` to `certified_interval(continued_fraction, ...)`, eliminating the last $O(N^2)$ path in `certified_interval` while preserving `_cf_single_pass_reference` untouched as a differential-test oracle.
-  - Pure-Python `N = 200,000` digits of $\mathcal{C}$ drops from `27.8 s` (`147,181` terms) to **`2.1 s`** (`193,667` certified terms, ~13× faster with full interval certification).
+  - At $N = 200{,}000$ digits of $\mathcal{C}$, runtime drops from `27.8 s` (`147,181` terms) to **`~3.2 s`** in pure Python (~8–9× faster) and **`2.1 s`** with `gmpy2` (~13× faster), certifying all **`193,667`** interval-valid terms (the previous `147,181`-term output was a correct but shorter prefix constrained by the conservative `guard=40` heuristic budget; no previously reported term changes).
 - **Native base-$b$ certification (`certified_base_interval`)**:
   - Added `certified_base_interval(expansion, base_digits, base=10, **kw)` and `int_from_base_digits(digits, base)` to certify base-$b$ concatenations directly over $[L_b, L_b + b^{-M}]$ without decimal conversion overhead or guard-digit loss.
   - Promoted `champernowne_digits(n_digits, base=10)` to the public `ceexp` API (reused by `ceexp.benchmark`).
