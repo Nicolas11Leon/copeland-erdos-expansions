@@ -641,15 +641,96 @@ $\alpha$ increases, and the non-rational prime concatenation $\mathrm{CE}_b$ sta
 \centering
 \begin{tabular}{@{}llll@{}}
 \toprule
-Regime & Prototype family & Generating rational & Proven Pierce jump in $b$ \\ \midrule
-Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & $b/(b-1)^2$ ($k=3$, Part~1) & Super-exponential $b_4 = \Theta(b^{b-6})$ \\
-Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, & $1/(b-c)$, $b/(b^2-b-2)$, & Super-polynomial $b^{\log_\alpha b + O(1)}$ \\
- & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & $b/(b^2-kb\pm 1)$ & ($\alpha = c, 2, \lambda_k, \mu_k$; all $k \ge 1$, all large $b$) \\
-Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & None & Polynomial only ($b_4 = \Theta(b^2)$) \\ \bottomrule
+Regime & Prototype family & Proven Pierce jump in $b$ & Proven Engel run in $b$ \\ \midrule
+Polynomial, rational & Champernowne $C_b$ ($u_n = n$) & Super-exponential $b_4 = \Theta(b^{b-6})$ & Linear run $R = b - 3$ \\
+Exponential, rational & Powers $G_b^{(c)}$, Jacobsthal $J_b$, & Super-polynomial $b^{\log_\alpha b + O(1)}$ & Logarithmic run $R = \Theta(\log_\alpha b)$ \\
+ & Chebyshev $T_b^{(k)}$, $k$-Fib.\ $F_b^{(k)}$ & ($\alpha = c, 2, \lambda_k, \mu_k$; all $k \ge 1$) & ($G_b^{(c)}, J_b, F_b^{(k)}$; all $k \ge 1$) \\
+Non-rational arithmetic & Copeland--Erd\H{o}s $\mathrm{CE}_b$ ($u_n = p_n$) & Polynomial only ($b_4 = \Theta(b^2)$) & No initial run ($a_1 = \lfloor b/2 \rfloor < a_2$) \\ \bottomrule
 \end{tabular}
-\caption{Three proven Pierce growth regimes for base-$b$ concatenation constants.}
+\caption{Three proven Pierce--Engel growth regimes for base-$b$ concatenation constants.}
 \label{tab:regimes}
 \end{table}
+
+We now establish the dual Engel half of Table~\ref{tab:regimes} via a general left-perturbation
+run-length theorem:
+
+\begin{theorem}[General Engel left-perturbation run-length theorem]\label{thm:engel-general}
+Let $r \in (0, 1)$ be a rational number with finite Engel expansion $\langle a_1, \dots, a_m \rangle$
+($2 \le a_1 \le \cdots \le a_m$) and denominator product $Q_m := a_1 \cdots a_m$. Let
+$x = r - \delta \in (0, 1)$ be irrational with $\delta > 0$, and let $R \ge 1$ be an integer.
+Then the Engel expansion of $x$ begins with $a_1, \dots, a_{m-1}$ followed by a constant run of
+exact length $R$ at $a_m + 1$ (i.e.\ $a_m(x) = \cdots = a_{m+R-1}(x) = a_m + 1$ and
+$a_{m+R}(x) \ge a_m + 2$) if and only if
+\[
+  (a_m + 1)^R Q_m \delta < 1 < (a_m + 1)^{R + 1} Q_m \delta,
+\]
+equivalently $R = \bigl\lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \bigr\rfloor \ge 1$.
+\end{theorem}
+
+\begin{proof}
+Write $Q_0 := 1$ and $Q_j := a_1 \cdots a_j$. Under the Engel map $a_j = \lceil 1/x_j \rceil$,
+$x_{j+1} = a_j x_j - 1$, suppose first that $(a_m + 1)^R Q_m \delta < 1$. In particular
+$Q_m \delta < 1$. For each $1 \le j \le m - 1$, $x_j(r) = \frac{1}{a_j} + \cdots + \frac{1}{a_j \cdots a_m} \le \frac{1}{a_j - 1}$
+satisfies $x_j(r) - \frac{1}{a_j} \ge \frac{1}{a_j \cdots a_m} = \frac{Q_{j-1}}{Q_m} > Q_{j-1}\delta$.
+By induction, $x_j(x) = x_j(r) - Q_{j-1}\delta \in (\frac{1}{a_j}, \frac{1}{a_j - 1})$, so
+$a_j(x) = a_j$ for $1 \le j \le m - 1$ and $x_m(x) = \frac{1}{a_m} - Q_{m-1}\delta$.
+For any $t \ge 0$, if $x_{m+t}(x) = \frac{1}{a_m} - (a_m + 1)^t Q_{m-1}\delta$, then
+$a_{m+t}(x) = a_m + 1$ holds if and only if $x_{m+t}(x) > \frac{1}{a_m + 1}$ (equality cannot occur
+because $x$ is irrational), i.e.\ $(a_m + 1)^t Q_{m-1}\delta < \frac{1}{a_m(a_m + 1)}$, which is
+equivalent to $(a_m + 1)^{t + 1} Q_m \delta < 1$; when this holds,
+$x_{m+t+1}(x) = (a_m + 1)x_{m+t}(x) - 1 = \frac{1}{a_m} - (a_m + 1)^{t+1} Q_{m-1}\delta$.
+Thus $a_{m+t}(x) = a_m + 1$ for $0 \le t \le R - 1$ and $a_{m+R}(x) \ge a_m + 2$ if and only if
+$(a_m + 1)^R Q_m \delta < 1 < (a_m + 1)^{R+1} Q_m \delta$.
+\end{proof}
+
+Applying Theorem~\ref{thm:engel-general} to $r = \frac{b}{(b-1)^2} = \langle b-1, b-1 \rangle$
+recovers Theorem~\ref{thm:engel-cb} immediately ($R = b - 3$ at $a_k = b$). Applying it to the
+exponential families of Theorem~\ref{thm:pierce-kfib} and Corollary~\ref{cor:pierce-geom-cheb-jac},
+together with a direct bound on $\mathrm{CE}_b$, completes the Engel column of Table~\ref{tab:regimes}:
+
+\begin{corollary}[Logarithmic Engel runs for exponential recurrences vs.\ $\mathrm{CE}_b$]\label{cor:engel-families}
+\begin{enumerate}
+  \item \emph{Geometric powers ($G_b^{(c)}$, $c \ge 2$):} Since $\frac{1}{b-c} = \langle b - c \rangle$,
+    for every $b \ge c^2 + 1$ the Engel expansion of $G_b^{(c)}$ starts with a constant run at
+    $b - c + 1$ of exact length
+    $R = \lfloor -\ln((b-c)\Delta_b^{(c)}) / \ln(b-c+1) \rfloor = \log_c b + O(1) \ge 1$.
+  \item \emph{Complete $k$-Fibonacci family ($F_b^{(k)}$, all $k \ge 1$, all bases $b \ge k + 2$):}
+    The generating rational has exact $2$-term Engel expansion
+    $\frac{b}{b^2 - kb - 1} = \langle b - k,\; b^2 - kb - 1 \rangle$. For every $b > u_6^{(k)}$,
+    $F_b^{(k)}$ begins with $a_1 = b - k$ followed by a constant run at $b^2 - kb$ of exact length
+    $R = \lfloor -\ln((b-k)(b^2-kb-1)\Delta_b^{(k)}) / \ln(b^2-kb) \rfloor = \frac{1}{2}\log_{\mu_k} b + O(1) \ge 1$.
+  \item \emph{Jacobsthal ($J_b$):} Since $\frac{b}{b^2 - b - 2} = \langle b - 1,\; \frac{b^2 - b - 2}{2} \rangle$
+    for all $b \ge 4$, for every $b \ge 12$ (sharp: fails at $b = 11$) $J_b$ begins with $a_1 = b - 1$
+    followed by a constant run at $\frac{b^2 - b}{2}$ of exact length
+    $R = \frac{1}{2}\log_2 b + O(1) \ge 1$.
+  \item \emph{Copeland--Erd\H{o}s ($\mathrm{CE}_b$):} For every base $b \ge 6$,
+    $a_1(\mathrm{CE}_b) = \lfloor b/2 \rfloor$ and $a_2(\mathrm{CE}_b) > a_1(\mathrm{CE}_b)$
+    (no initial constant Engel run).
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Parts~(1)--(3) follow directly from Theorem~\ref{thm:engel-general} using the exact Engel identities
+$\frac{1}{b-k} + \frac{1}{(b-k)(b^2-kb-1)} = \frac{b}{b^2-kb-1}$ (non-decreasing for $b \ge k + 2$)
+and $\frac{1}{b-1} + \frac{2}{(b-1)(b^2-b-2)} = \frac{b}{b^2-b-2}$ ($b^2 - b - 2$ is always even)
+together with the tail bounds $\Delta_b$ from Theorem~\ref{thm:pierce-kfib} and
+Corollary~\ref{cor:pierce-geom-cheb-jac}:
+in~(1), $(b-c+1)(b-c)\Delta_b^{(c)} < 1$ for $b \ge c^2 + 1$;
+in~(2), $(b^2-kb)Q_2 < b^5$ and $\Delta_b^{(k)} < (2k+3)b^{-6}$ for $b > u_6^{(k)}$ ($L \ge 7$,
+$b > 2k + 3$) give $(b^2-kb)Q_2\Delta_b^{(k)} < \frac{2k+3}{b} < 1$;
+in~(3), $\frac{b^2-b}{2}Q_2 < \frac{1}{4}b^5$ and $\Delta_b^{\mathrm{Jac}} < 4b^{-5}$ for $b \ge 12$
+($L \ge 6$) give $\frac{b^2-b}{2}Q_2\Delta_b^{\mathrm{Jac}} < 1$.
+For~(4), $b \in \{6, 7\}$ are verified by interval certification in \texttt{tests/test\_theorems\_v09.py}.
+For $b \ge 8$, the primes $2, 3, 5, 7$ are single digits so
+$\frac{2}{b} + \frac{3}{b^2} < \mathrm{CE}_b < \frac{2}{b} + \frac{3}{b^2} + \frac{6}{b^3}$.
+If $b = 2m \ge 8$, then $\frac{1}{m} < \mathrm{CE}_b < \frac{1}{m-1}$ gives $a_1 = m = b/2$ and
+$x_2 = m\mathrm{CE}_b - 1 < \frac{3}{2b} + \frac{3}{b^2} < \frac{2}{b} = \frac{1}{a_1}$ (since $b \ge 8$),
+so $a_2 > a_1$. If $b = 2m + 1 \ge 9$, then
+$\frac{1}{m} < \frac{2}{2m+1} + \frac{3}{(2m+1)^2} < \mathrm{CE}_b < \frac{1}{m-1}$ gives
+$a_1 = m = \frac{b-1}{2}$ and
+$x_2 = m\mathrm{CE}_b - 1 < \frac{m-1}{(2m+1)^2} + \frac{6m}{(2m+1)^3} < \frac{1}{2m+1} < \frac{1}{a_1}$,
+so $a_2 > a_1$.
+\end{proof}
 
 \begin{theorem}[Unconditional Engel constant run at $a_k = b$ for $C_b$]\label{thm:engel-cb}
 For every integer $b \ge 5$, the Engel expansion of the base-$b$ Champernowne constant $C_b$
@@ -907,7 +988,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $82$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $86$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 
@@ -1169,7 +1250,7 @@ $\log_2 p_n$ bits.
 \bibitem{ERS58} P.~Erd\H{o}s, A.~R\'enyi and P.~Sz\"usz, \emph{On Engel's and Sylvester's series},
   Ann. Univ. Sci. Budapest. E\"otv\"os Sect. Math. \textbf{1} (1958), 7--32. zbMATH 0107.27002.
 \bibitem{ES91} P.~Erd\H{o}s and J.~O. Shallit, \emph{New bounds on the length of finite Pierce and Engel series},
-  S\'em. Th\'eor. Nombres Bordeaux (2) \textbf{3} (1991), 43--53. \doi{10.5802/jtnb.41}
+  J. Th\'eor. Nombres Bordeaux \textbf{3} (1991), 43--53. \doi{10.5802/jtnb.41}
 \bibitem{Ga76} J.~Galambos, \emph{Representations of real numbers by infinite series}, Lecture Notes in
   Mathematics \textbf{502}, Springer, 1976. \doi{10.1007/BFb0081642}
 \bibitem{Ho67} C.~Hooley, \emph{On Artin's conjecture}, J. Reine Angew. Math. \textbf{225} (1967),

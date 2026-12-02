@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.0 (2026-12-02)
+- **Dual Engel Classification (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v09.py`)**:
+  - **General Engel Left-Perturbation Run-Length Theorem (`thm:engel-general`)**: Proved that for any finite Engel rational $r = \langle a_1, \dots, a_m \rangle$ and any irrational left-perturbation $x = r - \delta$, the Engel expansion of $x$ begins with $a_1, \dots, a_{m-1}$ followed by a constant run at $a_m + 1$ of exact length $R = \lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \rfloor \ge 1$ (*if and only if*).
+  - **Dual 3-Regime Engel Corollary (`cor:engel-families`)**: Proved logarithmic Engel constant runs for geometric powers $G_b^{(c)}$ ($b \ge c^2 + 1$, $R = \log_c b + O(1)$), the complete $k$-Fibonacci family $F_b^{(k)}$ (all $k \ge 1$, all $b > u_6^{(k)}$, exact 2-term rational $\langle b-k, b^2-kb-1 \rangle$, $R = \frac{1}{2}\log_{\mu_k} b + O(1)$), and Jacobsthal $J_b$ (sharp $b \ge 12$, $R = \frac{1}{2}\log_2 b + O(1)$), contrasting against linear runs in $C_b$ ($R = b - 3$) and no initial run in $\mathrm{CE}_b$ ($a_1(\mathrm{CE}_b) = \lfloor b/2 \rfloor < a_2(\mathrm{CE}_b)$ for all $b \ge 6$).
+  - Upgraded `tab:regimes` to the complete **Dual Pierce–Engel 3-Regime Table**, updated `\bibitem{ES91}` to `J. Théor. Nombres Bordeaux`, and added `tests/test_theorems_v09.py` (86 unit tests total).
+
 ## v0.8.1 (2026-12-02)
 - **Attribution & sharpness refinements (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v07.py`)**:
   - Cited **Erdős and Shallit (1991)** (*Séminaire de Théorie des Nombres de Bordeaux*, 3, 43–53) for the classical remainder-chain algorithm on finite Pierce rationals in `thm:pierce-kfib`.
