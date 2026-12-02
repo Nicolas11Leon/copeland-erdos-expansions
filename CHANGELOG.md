@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.2 (2026-12-02)
+- **Bug fix (unlimited default `max_terms`)**:
+  - Changed the default `max_terms` in `engel`, `pierce`, `luroth`, `continued_fraction`, and `certified_interval` from `10**6` to `None` (unlimited), fixing silent truncation of Lüroth at $10^6$ digits (which stopped at 1,000,000 instead of all 1,125,611 certifiable terms).
+  - Added strict validation rejecting negative `max_terms` and regression test `test_max_terms_none_default_no_silent_truncation` (87 unit tests total).
+
 ## v0.9.1 (2026-12-02)
 - **Engel theorem & contrast hardening (`paper/expansions-copeland-erdos.pdf`, `tests/test_theorems_v09.py`)**:
   - Reformulated `thm:engel-general` with $(a_m + 1)^R Q_m \delta \le 1 < (a_m + 1)^{R+1} Q_m \delta$, removing the unproved irrationality hypothesis completely (valid for every real $x = r - \delta$, including exact rational termination at equality) and added boundary-equality tests.

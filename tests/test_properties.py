@@ -119,6 +119,20 @@ class TestProperties(unittest.TestCase):
             ceexp.legendre(10, 2)
         with self.assertRaises(ValueError):
             ceexp.legendre(10, 15)
+        with self.assertRaises(ValueError):
+            ceexp.certified_interval(ceexp.luroth, "23571113", max_terms=-1)
+        with self.assertRaises(ValueError):
+            ceexp.engel(2, 10, max_terms=-1)
+
+    def test_max_terms_none_default_no_silent_truncation(self) -> None:
+        digits = ceexp.copeland_erdos_digits(500)
+        for fn in (ceexp.engel, ceexp.pierce, ceexp.luroth, ceexp.continued_fraction):
+            full = ceexp.certified_interval(fn, digits)
+            capped = ceexp.certified_interval(fn, digits, max_terms=5)
+            self.assertEqual(len(capped), 5)
+            self.assertEqual(full[:5], capped)
+            self.assertGreater(len(full), 5)
+            self.assertEqual(ceexp.certified_interval(fn, digits, max_terms=0), [])
 
 
 if __name__ == "__main__":
