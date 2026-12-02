@@ -1,8 +1,14 @@
 # Changelog
 
+## v0.6.2 (2026-12-01)
+- **Hardened & live automated PyPI Trusted Publishing**:
+  - Pinned all GitHub Actions in `.github/workflows/publish.yml` to immutable 40-character commit SHAs (with tag comments) for supply-chain safety.
+  - Added a mandatory unit test gate (`unittest` with strict `ceexp` deprecation warnings) before `python -m build` in the release pipeline.
+  - First release published automatically via PyPI Trusted Publishing (OIDC) with verified provenance attestations.
+
 ## v0.6.1 (2026-12-01)
 - **Packaging & automated release pipeline**:
-  - Added `.github/workflows/publish.yml` to build both **sdist (`.tar.gz`)** and **wheel (`.whl`)** via `python -m build`, verify with `twine check`, and publish automatically to PyPI via Trusted Publishing (OIDC) with provenance attestations on every GitHub Release.
+  - Added `.github/workflows/publish.yml` to build both **sdist (`.tar.gz`)** and **wheel (`.whl`)** via `python -m build`, verify with `twine check`, and publish via Trusted Publishing (OIDC); `v0.6.1` itself was uploaded manually while the PyPI Trusted Publisher was being registered.
   - Published both `sdist` and `wheel` for `v0.6.1` so `pip download --no-binary ceexp` and source packagers work out of the box.
 - **Paper & proof refinements (`paper/expansions-copeland-erdos.pdf`)**:
   - Explicitly attributed Part 1 of `thm:pierce-general` to the standard Pierce cylinder lemma in Shallit (1986).
