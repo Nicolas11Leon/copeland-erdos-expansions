@@ -1,11 +1,11 @@
-# `ceexp` API Reference (`v0.9.2`)
+# `ceexp` API Reference (`v0.9.3`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 ## Classical Expansions (`ceexp.expansions`)
 
 - `certified_interval(expansion, digits: str, **kw) -> list[int]`  
-  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses single-pass outward-rounded bit-pruning for `engel`, `pierce`, and `luroth`, and automatically uses `gmpy2.mpz` when installed.
+  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses recursive divide-and-conquer affine block certification with outward-rounded bit-pruning for `engel`, `pierce`, and `luroth` (keeping `_certified_single_pass_reference` as a differential-test oracle), and automatically uses `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
 - `engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.3 (2026-12-02)
+- **Recursive divide-and-conquer affine block certification (`ceexp.expansions`)**:
+  - Replaced the single-pass kernel in `certified_interval` (for `engel`, `pierce`, and `luroth`) with half-GCD-style recursive affine block certification (`_certified_block_recursive` + balanced-tree `_compose_affine`), while retaining the original `_certified_single_pass_reference` untouched as ground-truth oracle.
+  - Pure-Python Lüroth at `N = 200,000` digits (`225,690` certified terms) drops from ~19 s to **1.39 s** (~14× speedup) with exact term-by-term agreement against the reference kernel; scales cleanly to `N = 10^6` digits without truncation.
+  - Added `tests/test_block_certification.py` (90 unit tests total): differential checks (`recursive == reference`) across all 3 expansions, 3 constant families (`C`, Champernowne, random digits), `N = 300..15,000`, `max_terms` caps, boundary digits, and full OEIS b-file verification.
+- **Optional `gmpy2` visibility**:
+  - Highlighted `pip install "ceexp[fast]"` in `README.md`, `ceexp --help`, and `ceexp bench` output when running on pure Python `int`.
+
 ## v0.9.2 (2026-12-02)
 - **Bug fix (unlimited default `max_terms`)**:
   - Changed the default `max_terms` in `engel`, `pierce`, `luroth`, `continued_fraction`, and `certified_interval` from `10**6` to `None` (unlimited), fixing silent truncation of Lüroth at $10^6$ digits (which stopped at 1,000,000 instead of all 1,125,611 certifiable terms).

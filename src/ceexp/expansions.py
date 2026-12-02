@@ -139,8 +139,14 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
     return a[:k]
 
 
-def _certified_single_pass(mode: str, digits: str, max_terms: int | None = None) -> list[int]:
-    """Single-pass outward-rounded interval certification with adaptive bit-pruning."""
+def _certified_single_pass_reference(
+    mode: str, digits: str, max_terms: int | None = None
+) -> list[int]:
+    """Reference single-pass outward-rounded interval certification with bit-pruning.
+
+    Kept as ground-truth oracle for differential testing against the recursive
+    divide-and-conquer affine block engine ``_certified_block_recursive``.
+    """
     max_terms = _validate_max_terms(max_terms)
     n_len = len(digits)
     if n_len == 0:
@@ -197,6 +203,141 @@ def _certified_single_pass(mode: str, digits: str, max_terms: int | None = None)
     return out
 
 
+def _interval_step(mode: str, lo: int, hi: int, d: int) -> tuple[int, int, int] | None:
+    """Single outward-certified interval step; returns (term, lo_next, hi_next) or None."""
+    if mode == "pierce":
+        b, hi_next = _floor_div_rem(d, lo)
+        lo_next = hi_next - b * (hi - lo)
+        if lo_next < 0:
+            return None
+        return int(b), lo_next, hi_next
+    a, lo_next = _ceil_div_rem(d, lo)
+    hi_next = lo_next + a * (hi - lo)
+    if hi_next >= hi:
+        return None
+    if mode == "engel":
+        return int(a), lo_next, hi_next
+    scale = a - 1  # luroth
+    return int(a), scale * lo_next, scale * hi_next
+
+
+def _interval_iterate(
+    mode: str, lo: int, hi: int, d: int, out: list[int], max_terms: int | None
+) -> None:
+    """Base-case iterative single-pass loop with outward bit-pruning."""
+    while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        step = _interval_step(mode, lo, hi, d)
+        if step is None:
+            break
+        term, lo, hi = step
+        out.append(term)
+        w = (hi - lo).bit_length()
+        d_bits = d.bit_length()
+        if w > 128 and d_bits > 256:
+            s = min(w - 96, d_bits - 128)
+            lo = (lo >> s) - 1
+            hi = -(-hi >> s)
+            d >>= s
+
+
+def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
+    """Exact balanced-tree composition of affine maps x -> (alpha * x + beta * d) / d."""
+    use_mpz = gmpy2 is not None
+
+    def leaf(t: int) -> tuple[int, int]:
+        tv: int = gmpy2.mpz(t) if use_mpz else t
+        if mode == "engel":
+            return tv, -1
+        if mode == "pierce":
+            return -tv, 1
+        s = tv - 1
+        return tv * s, -s
+
+    def tree(i: int, j: int) -> tuple[int, int]:
+        if j - i == 1:
+            return leaf(terms[i])
+        mid = (i + j) // 2
+        f0, f1 = tree(i, mid)
+        g0, g1 = tree(mid, j)
+        return g0 * f0, g0 * f1 + g1
+
+    return tree(0, len(terms))
+
+
+def _certify_rec(
+    mode: str,
+    lo: int,
+    hi: int,
+    d: int,
+    max_terms: int | None,
+    base_bits: int,
+) -> list[int]:
+    """Recursive divide-and-conquer affine block certification (half-GCD style).
+
+    Certifies terms on the top half of bits using an outward-widened interval
+    [(lo >> s) - 1, ceil(hi / 2^s)] / (d >> s) that strictly contains [lo, hi] / d,
+    then composes the certified block into a single exact integer affine map
+    x -> (alpha * x + beta * d) / d and applies it once to the exact endpoints.
+    """
+    out: list[int] = []
+    while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        bits = d.bit_length()
+        if bits <= base_bits:
+            _interval_iterate(mode, lo, hi, d, out, max_terms)
+            break
+        s = bits // 2
+        lo_w = (lo >> s) - 1
+        hi_w = -(-hi >> s)
+        d_w = d >> s
+        rem = None if max_terms is None else max_terms - len(out)
+        if lo_w <= 0 or hi_w <= lo_w or (mode == "pierce" and hi_w >= d_w):
+            blk: list[int] = []
+        else:
+            blk = _certify_rec(mode, lo_w, hi_w, d_w, rem, base_bits)
+        if not blk:
+            _interval_iterate(mode, lo, hi, d, out, max_terms)
+            break
+        alpha, beta = _compose_affine(mode, blk)
+        a_lo = alpha * lo + beta * d
+        a_hi = alpha * hi + beta * d
+        if alpha < 0:
+            a_lo, a_hi = a_hi, a_lo
+        lo, hi = a_lo, a_hi
+        out.extend(blk)
+        w = (hi - lo).bit_length()
+        d_bits = d.bit_length()
+        if w > 128 and d_bits > 256:
+            s2 = min(w - 96, d_bits - 128)
+            lo = (lo >> s2) - 1
+            hi = -(-hi >> s2)
+            d >>= s2
+    return out
+
+
+def _certified_block_recursive(
+    mode: str, digits: str, max_terms: int | None = None, base_bits: int = 4096
+) -> list[int]:
+    """Outward-rounded interval certification via recursive affine block composition."""
+    max_terms = _validate_max_terms(max_terms)
+    n_len = len(digits)
+    if n_len == 0 or max_terms == 0:
+        return []
+    lo_int = int_from_digits(digits)
+    if lo_int <= 0:
+        return []
+    if gmpy2 is not None:
+        lo: int = gmpy2.mpz(lo_int)
+        hi: int = lo + 1
+        d: int = gmpy2.mpz(10) ** n_len
+    else:
+        lo = lo_int
+        hi = lo_int + 1
+        d = 10**n_len
+    if mode == "pierce" and hi >= d:
+        return []
+    return _certify_rec(mode, lo, hi, d, max_terms, base_bits)
+
+
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
 ) -> tuple[str | None, int | None]:
@@ -245,7 +386,7 @@ def certified_interval(
     """
     mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode is not None:
-        return _certified_single_pass(mode, digits, max_terms=max_terms)
+        return _certified_block_recursive(mode, digits, max_terms=max_terms)
     n_int = int_from_digits(digits)
     if gmpy2 is not None:
         n = gmpy2.mpz(n_int)
