@@ -1,4 +1,4 @@
-# `ceexp` API Reference (`v0.5.5`)
+# `ceexp` API Reference (`v0.6.0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
@@ -16,7 +16,7 @@
 ## Verification & Reconstruction (`ceexp.verify`)
 
 - `verify_bfile(path: Path, expansion, digits: str, expected_offset: int | None = None) -> BFileVerification`  
-  Verifies an OEIS b-file against `certified_interval`, requiring exactly 2 integer columns per data line and consecutive indices starting at `expected_offset` (defaults to `0` for `continued_fraction`, `1` otherwise), returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified). Handles arbitrary-size integers (>4300 digits).
+  Verifies an OEIS b-file against `certified_interval`, requiring exactly 2 integer columns per data line and consecutive indices starting at `expected_offset` (defaults to `0` for `continued_fraction` / `functools.partial(continued_fraction, ...)`, `1` otherwise; custom `@functools.wraps` decorators should pass `expected_offset` explicitly), returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified). Handles arbitrary-size integers (>4300 digits).
 - `parse_bfile(path: Path) -> list[tuple[int, int]]`
 - `reconstruct(terms: list[int], alternating: bool, n_digits: int) -> str` (Engel / Pierce Horner reconstruction)
 - `reconstruct_luroth(terms: list[int], n_digits: int) -> str`

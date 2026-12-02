@@ -38,6 +38,12 @@ def _load_digits_file(
     digits = re.sub(r"\D", "", raw)
     if not digits:
         raise CLIInputError(f"No decimal digits found in {path}")
+    if limit is not None and limit > len(digits):
+        print(
+            f"WARNING: requested {limit} digits, but {path} contains only {len(digits)} digits; "
+            f"using N={len(digits)}.",
+            file=sys.stderr,
+        )
     return digits[:limit] if limit is not None else digits
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0 (2026-12-01)
+- **General Pierce Rational-Perturbation Theorem (`paper/expansions-copeland-erdos.pdf`)**:
+  - Proved the exact *if and only if* stability-and-jump theorem for perturbations $x = r + \varepsilon$ of any finite Pierce rational $r = [b_1, \dots, b_k]$, covering both compatible sign ($b_{k+1} = \lfloor 1/(Q_k \delta) \rfloor$) and opposite sign ($[b_1, \dots, b_{k-1}, b_k - 1, b_k]$ with $b_{k+2} = \lfloor 1/(Q_k(b_k - 1)\delta) \rfloor$).
+  - Unified Champernowne $C_b$ ($b \ge 8$, Part 1) and proved a new sharp-threshold **Fibonacci concatenation corollary** for $F_b$ ($b \ge 51$, Part 2, exact prefix $[b-2, b-1, b+1, b^2-b-2, b^2-b-1]$ and exact $b_6(F_b)$ formula; fails at $b = 50$), contrasting both against the non-rational polynomial regime of Copeland–Erdős $\mathrm{CE}_b$.
+  - Added `tests/test_theorems_v06.py` verifying both halves of the general theorem, the exact rational check for $b = 51 \dots 55$, and certified interval tests for $F_b$ up to $b = 150$.
+- **CLI & docs polish**:
+  - Emits a `WARNING:` to `stderr` when `--digits` exceeds the digits available in `--digits-file`.
+  - Documented `_default_offset` behavior for custom `@functools.wraps` decorators in `docs/api.md`.
+
 ## v0.5.5 (2026-12-01)
 - **Full-file default for `--digits-file`**: `--digits` now defaults to `None` in `certify` and `verify`; when `--digits-file` is passed without `--digits`, the entire file is used instead of silently truncating at `5000` digits (built-in constants still default to `5000`).
 - **Clean `parser.error` in `ceexp.benchmark.main`**: Running `python -m ceexp.benchmark 0` (or `-1`) now exits cleanly with status `2` and an argparse error message instead of a `ValueError` traceback.
