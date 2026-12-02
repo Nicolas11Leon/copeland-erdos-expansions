@@ -57,7 +57,7 @@ $10$'s in $C_{10}$). In sharp contrast, we prove that for the base-$b$ Copeland-
 constant $\mathrm{CE}_b$, every even base $b \ge 18$ begins with exact Pierce terms
 $[b/2 - 1,\, 2b - 3,\, 2b + 6,\, \lceil b^2/6 \rceil - 1]$ (with $b_5 = (b - 1)(b - 3)$ for all
 even $b \ge 44$ not divisible by~$6$), and every odd base $b \ge 7$ begins with
-$[(b - 3)/2,\, \lfloor 2b/3 \rfloor - 1]$ (with exact $b_3$ for $b \equiv 1, 5 \pmod 6$).
+$[(b - 3)/2,\, \lfloor 2b/3 \rfloor - 1]$ (with exact $b_3$ for all three odd classes modulo~$6$).
 We also package a precision-failure benchmark (\texttt{ceexp.benchmark})
 demonstrating where uncertified \texttt{float64} and fixed-precision \texttt{Decimal} engines
 silently diverge. Block-wise unit-fraction expansions and the prime-concatenation residue are
@@ -448,7 +448,8 @@ Let $\mathrm{CE}_b = \sum_{k=1}^\infty p_k b^{-D_k}$ denote the base-$b$ Copelan
       b_2(\mathrm{CE}_b) = \left\lfloor \frac{2b}{3} \right\rfloor - 1.
     \]
     Furthermore, $b_3(\mathrm{CE}_b) = \frac{3b - 1}{2}$ for every $b \ge 11$ with $b \equiv 5 \pmod 6$,
-    and $b_3(\mathrm{CE}_b) = \lfloor \frac{6b - 4}{7} \rfloor$ for every $b \ge 7$ with $b \equiv 1 \pmod 6$.
+    $b_3(\mathrm{CE}_b) = \lfloor \frac{6b - 4}{7} \rfloor$ for every $b \ge 7$ with $b \equiv 1 \pmod 6$,
+    and $b_3(\mathrm{CE}_b) = 6b + 24$ for every $b \ge 81$ with $b \equiv 3 \pmod 6$.
 \end{enumerate}
 In particular, $b_4(\mathrm{CE}_b) = \Theta(b^2)$ grows only quadratically in $b$, whereas
 $b_4(C_b) = \Theta(b^{b-6})$ grows super-exponentially (Theorem~\ref{thm:pierce-cb}). Quantitatively,
@@ -586,8 +587,17 @@ For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \the
     $x_3 = \frac{7}{6b} + \frac{2}{3b^2} + \frac{10}{3b^3} - \frac{8}{3b^4} + \frac{55}{2b^5} + (\frac{b^2}{3} - \frac{11b}{6} + \frac{5}{2})\theta_b$,
     so $\frac{7}{6b} + \frac{2}{3b^2} < x_3 < \frac{7}{6b} + \frac{2}{3b^2} + \frac{11}{3b^3}$ for $b \ge 13$.
     With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
-    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{20}{7b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
-    (since $2b > 60$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
+    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{58}{21b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
+    (since $2b > 58$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
+  \item If $b \equiv 3 \pmod 6$ ($b \ge 81$), $b_2 = \frac{2b - 3}{3}$ gives
+    $B_{12} := b_1 b_2 = \frac{b^2}{3} - \frac{3b}{2} + \frac{3}{2} < \frac{b^2}{3}$ and
+    $x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} + \frac{33}{2b^5} + B_{12}\theta_b$.
+    Using $0 < B_{12}\theta_b < \frac{1}{3b^3}$ yields
+    $\frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} < x_3 < \frac{1}{6b} - \frac{2}{3b^2} + \frac{1}{b^3}$
+    for $b \ge 15$. With $b_3 = 6b + 24$,
+    $b_3 x_3 < 1 - \frac{10}{b^2} + \frac{24}{b^3} < 1$ for all $b \ge 3$, and
+    $(b_3 + 1)x_3 > 1 + \frac{1}{6b}\bigl(1 - \frac{76}{b} - \frac{116}{b^2} - \frac{900}{b^3}\bigr) > 1$
+    for all $b \ge 81$ (at $b = 81$, $\frac{76}{81} + \frac{116}{81^2} + \frac{900}{81^3} < 0.96 < 1$).
 \end{itemize}
 \end{proof}
 
@@ -633,7 +643,7 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
 
 \section{Data and code availability}\label{sec:data}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $65$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
+\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the package \texttt{ceexp} (Python standard library only, including \texttt{ceexp.benchmark}), $66$ unit tests reproducing Table~\ref{tab:validation} and checking every proposition and benchmark invariant, b-files for every sequence (including the $1{,}000$-term Engel b-file for OEIS submission), and every script and raw log behind the tables and figures.
 
 \appendix
 

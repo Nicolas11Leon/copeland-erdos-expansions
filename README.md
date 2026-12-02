@@ -11,7 +11,7 @@ Certified computations, proofs and reproducible experiments on classical unit-fr
 constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)) and
 base-$b$ Champernowne constants.
 
-**Author:** Nicolás León Parra · **Version:** v0.5.2 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v0.5.3 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 

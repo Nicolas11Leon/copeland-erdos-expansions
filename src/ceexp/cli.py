@@ -64,7 +64,10 @@ def _cmd_certify(args: argparse.Namespace) -> int:
 
 
 def _cmd_order(args: argparse.Namespace) -> int:
-    val = multiplicative_order(args.a, args.p)
+    try:
+        val = multiplicative_order(args.a, args.p)
+    except ValueError as exc:
+        raise CLIInputError(str(exc)) from exc
     print(f"ord_{args.p}({args.a}) = {val}")
     return 0
 

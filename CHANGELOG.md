@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.3 (2026-12-01)
+- **CLI fix (`ceexp order`)**: Wrapped `multiplicative_order` domain errors in `_cmd_order` as `CLIInputError` so invalid inputs (`order 10 4`, `order 10 5`, `order 0 7`) print a clean `ERROR:` message to `stderr` with exit code `3`; added regression test `test_order_subcommand_invalid_inputs_exit_3`.
+- **Theorem 3 completed for all odd classes mod 6**:
+  - Proved **$b_3(\mathrm{CE}_b) = 6b + 24$** for every $b \ge 81$ with $b \equiv 3 \pmod 6$ (sharp threshold from $1 - 76/b - 116/b^2 - 900/b^3 > 0$ at $b = 81$).
+  - Tightened the $b \equiv 1 \pmod 6$ upper-bound coefficient to its exact value `58/(21b^2)`.
+
 ## v0.5.2 (2026-12-01)
 - **Theorem 3 extended (three new analytical proofs)**:
   - Proved **$b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$** for every even base $b \ge 44$ with $6 \nmid b$ (sharp threshold $b - 43 > 0$).
