@@ -60,13 +60,15 @@ class TestTheoremsV05(unittest.TestCase):
             self.assertGreater(lhs, 1, f"Step 3 lower bound failed at b={b}")
 
     def test_theorem_pierce_ce_odd_bases(self) -> None:
-        for b in range(7, 102, 2):
+        for b in range(7, 122, 2):
             p = _certified_pierce_base(b)
             self.assertEqual(p[:2], [(b - 3) // 2, (2 * b) // 3 - 1], f"failed at b={b}")
             if b % 6 == 5 and b >= 11:
                 self.assertEqual(p[2], (3 * b - 1) // 2, f"failed b3 (mod 6 == 5) at b={b}")
             if b % 6 == 1:
                 self.assertEqual(p[2], (6 * b - 4) // 7, f"failed b3 (mod 6 == 1) at b={b}")
+            if b % 6 == 3 and b >= 81:
+                self.assertEqual(p[2], 6 * b + 24, f"failed b3 (mod 6 == 3) at b={b}")
 
     def test_signed_carry_converges_with_exact_residue_bound(self) -> None:
         primes = ceexp.first_primes(60)

@@ -4,7 +4,7 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +53,14 @@ class TestCLI(unittest.TestCase):
             rc = cli.main(["order", "10", "100000000000031"])
         self.assertEqual(rc, 0)
         self.assertIn("ord_100000000000031(10) = 50000000000015", buf.getvalue())
+
+    def test_order_subcommand_invalid_inputs_exit_3(self) -> None:
+        for argv in (["order", "10", "4"], ["order", "10", "5"], ["order", "0", "7"]):
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = cli.main(argv)
+            self.assertEqual(rc, 3, f"expected exit 3 for {argv}")
+            self.assertIn("ERROR:", err_buf.getvalue())
 
     def test_bench_subcommand_with_memory_flag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
