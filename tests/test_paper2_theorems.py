@@ -3,6 +3,7 @@
 from fractions import Fraction
 import math
 import random
+import statistics
 import sys
 import unittest
 from pathlib import Path
@@ -370,6 +371,24 @@ class TestPaper2Theorems(unittest.TestCase):
             digs = ceexp.concatenation_digits(25, b)
             p = ceexp.certified_base_interval(ceexp.pierce, digs, base=b)
             self.assertNotEqual(p[idx], wrong_val, f"expected sharp failure at b={b}")
+
+    def test_ce_b_luroth_59_base_run_and_echo_distribution(self) -> None:
+        max_runs_of_2: list[int] = []
+        max_2cycle_echoes: list[int] = []
+        for b in range(2, 61):
+            n_digs = math.ceil(15000 * math.log(10) / math.log(b))
+            digs = ceexp.concatenation_digits(n_digs, b)
+            terms = ceexp.certified_base_interval(ceexp.luroth, digs, base=b)
+            runs2 = [length for _, length, val in ceexp.detect_constant_runs(terms, min_length=2) if val == 2]
+            echoes2 = [
+                reps for _, reps, cyc in ceexp.detect_periodic_echoes(terms, min_repeats=2, max_period=2) if len(cyc) == 2
+            ]
+            max_runs_of_2.append(max(runs2) if runs2 else 0)
+            max_2cycle_echoes.append(max(echoes2) if echoes2 else 0)
+        self.assertEqual(min(max_runs_of_2), 10)
+        self.assertEqual(statistics.median(max_runs_of_2), 13)
+        self.assertEqual(max(max_runs_of_2), 19)
+        self.assertEqual(max(max_2cycle_echoes), 5)
 
 
 if __name__ == "__main__":

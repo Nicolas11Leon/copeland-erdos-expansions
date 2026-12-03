@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Paper 2 v0.2 / v0.2.1 (2026-12-02)
+- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Draft v0.2 -> v0.2.1)**:
+  - Defined the closed-form Champernowne rational approximant $R_{b,k}$ (Eq. 1), corrected Table 1 labels for $C_4$ ($R_{4,3}$) and $C_9$ ($R_{9,3}$), and added exact integer-arithmetic verification of all nine Table 1 predictions.
+  - Generalized Theorem 1(3) and its proof to arbitrary $q$-cycles ($q \ge 1$, not all `2`), upgrading the $C_{12}$ ($R_{12,2}$, `[2, 9]`, $\Lambda = 144$) prediction from $\ge 120$ to exact **`127`** (0 integer error across all 9 rows).
+  - Upgraded Proposition 3 to a universal algebraic proof for **all** $b \ge b_0$ ($6 \mid b, b \ge 30$; $b \equiv 3 \pmod 6, b \ge 81$; $b \equiv 5 \pmod 6, b \ge 245$) via 9-prime polynomial interval brackets in $\mathbb{Q}[k]$, separating higher-order observations ($b_6/b^2$, $b \equiv 1 \pmod 6$) into an explicit Remark.
+  - Corrected the 59-base $\mathrm{CE}_b$ Lüroth run-length statistic to exact observed values (`10`–`19`, median `13`, matching the i.i.d. expectation $\approx 13.1$; 2-cycle echo max `5` at $b = 2$), added Jager–de Vroedt (1969) and Dajani–Kraaikamp (2002) references, and clarified Engel's left/right asymmetry.
+- **Tests (`tests/test_paper2_theorems.py`)**: Expanded to 6 tests (`104` unit tests total), including exact Table 1 prediction checks, general $q$-cycle boundary tests, the 8 $\mathbb{Q}[k]$ polynomial certificates for Proposition 3, and the 59-base $\mathrm{CE}_b$ Lüroth run/echo distribution test.
+
 ## v1.1.1 (2026-12-02)
 - **Paper 2 foundation (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Draft v0.1)**:
   - Proved the **General Lüroth Left/Right Perturbation Theorem** (finite rationals: left $+1$ jump + exact run of $M_2 = \lfloor -\log_2 \delta \rfloor$ consecutive `2`s vs. right exact prefix + single giant denominator; fixed-point rationals $y_*(a_*) = (a_*-1)/(a_*^2-a_*-1)$ and $q$-cycles with asymmetric exit directions), matching certified Champernowne $C_b$ anomalies (`C_4: 223`, `C_6: 115`, `C_8: 321`, `C_9: 5,046`, `C_{10}: 85` eights, `C_{12}: 127` repeats of `[2, 9]`, `C_{16}: 1,866`) with zero integer error.
