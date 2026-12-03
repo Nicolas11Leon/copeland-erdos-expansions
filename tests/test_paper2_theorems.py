@@ -825,6 +825,35 @@ class TestPaper2Theorems(unittest.TestCase):
             for b in range(onset, onset + 40):
                 self.assertGreater(pierce_len(m, b), 5)
 
+    def test_luroth_post_run_frequency_law(self) -> None:
+        """Verify the 1/((a-1)(a-2)) post-run frequency law on the m = 8 block (even & odd)."""
+        from collections import Counter
+
+        m = 8
+        # Even bases: 3*2^m + 4 <= b <= 3*2^{m+1} + 2 (3*256+4=772 .. 1538, 384 bases)
+        # Odd bases:  5*2^m + 5 <= b <= 5*2^{m+1} + 3 (5*256+5=1285 .. 2563, 640 bases)
+        for start, stop, prefix_len in (
+            (3 * (1 << m) + 4, 3 * (1 << (m + 1)) + 2, 3),
+            (5 * (1 << m) + 5, 5 * (1 << (m + 1)) + 3, 2),
+        ):
+            counts: Counter[int] = Counter()
+            total = 0
+            for b in range(start, stop + 1, 2):
+                terms = ceexp.certified_base_interval(
+                    ceexp.luroth,
+                    [2, 3, 5, 7, 11, 13, 17, 19],
+                    base=b,
+                    max_terms=prefix_len + m + 1,
+                )
+                self.assertGreaterEqual(len(terms), prefix_len + m + 1)
+                self.assertEqual(terms[prefix_len : prefix_len + m], [2] * m)
+                nxt = terms[prefix_len + m]
+                self.assertGreaterEqual(nxt, 3)
+                counts[nxt] += 1
+                total += 1
+            for a, expected_freq in ((3, 1 / 2), (4, 1 / 6), (5, 1 / 12)):
+                self.assertAlmostEqual(counts[a] / total, expected_freq, delta=0.02)
+
 
 if __name__ == "__main__":
     unittest.main()

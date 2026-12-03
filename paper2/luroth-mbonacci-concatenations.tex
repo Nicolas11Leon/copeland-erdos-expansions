@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.10}
+\date{December 3, 2026. Version 1.0.11}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.1}.
+certificates are implemented and verified in \texttt{ceexp v1.4.2}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.1} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.2} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -730,6 +730,38 @@ if $b \ge 5 \cdot 2^m + 5$, then $2^m \delta_{\mathrm{odd}} < \frac{b - 5}{b - 4
 Theorem~\ref{thm:luroth-general}(1), $M_{\mathrm{odd}}(b) = \lfloor \log_2((b - 4)/5) \rfloor$.
 \end{proof}
 
+\begin{corollary}[Post-run denominator frequency law for L\"uroth expansions of $\mathrm{CE}_b$]\label{cor:luroth-post-run}
+Fix a parity (even with $c = 3$, or odd with $c = 5$) and let $\mathcal{B}_m$ be the block of bases
+$b$ of that parity whose L\"uroth run of $2$'s in Theorem~\ref{thm:ce-luroth} has exact length~$m$
+(so $b \in (c \cdot 2^m + 2,\, c \cdot 2^{m+1} + 4]$). For each fixed integer $a \ge 3$, the
+proportion of bases $b \in \mathcal{B}_m$ for which the first L\"uroth denominator immediately
+following the $m$ consecutive $2$'s equals~$a$ satisfies
+\[
+  \lim_{m \to \infty}
+  \frac{\#\{b \in \mathcal{B}_m : a_{\mathrm{next}}^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = a\}}
+       {|\mathcal{B}_m|}
+  \;=\; \frac{1}{(a - 1)(a - 2)}
+\]
+(giving asymptotic frequencies $1/2$, $1/6$, and $1/12$ for $a = 3, 4, 5$).
+\end{corollary}
+
+\begin{proof}
+Write $s := b / (c \cdot 2^m) \in (1, 2]$ for $b \in \mathcal{B}_m$. By the proof of
+Theorem~\ref{thm:ce-luroth}, the scaled perturbation satisfies $\delta = c/b + O(b^{-2})$, so
+$2^m \delta = 1/s + O(2^{-m})$. After applying $T_2(x) = 2x - 1$ exactly $m$ times to $1 - \delta$,
+the post-run remainder is $z_{\mathrm{next}} = 1 - 2^m \delta = 1 - 1/s + O(2^{-m}) \in (0, 1/2)$.
+The next L\"uroth denominator equals $a \ge 3$ if and only if
+$z_{\mathrm{next}} \in I_a = (1/a,\, 1/(a - 1)]$, which up to $O(2^{-m})$ boundary terms holds iff
+\[
+  \frac{1}{a} < 1 - \frac{1}{s} \le \frac{1}{a - 1}
+  \quad\Longleftrightarrow\quad
+  \frac{a}{a - 1} < s \le \frac{a - 1}{a - 2}.
+\]
+Since the bases $b \in \mathcal{B}_m$ are uniformly spaced in $s \in (1, 2]$ with step
+$2/(c \cdot 2^m)$, the proportion of bases in this subinterval converges as $m \to \infty$ to its
+length $\frac{a - 1}{a - 2} - \frac{a}{a - 1} = \frac{1}{(a - 1)(a - 2)}$.
+\end{proof}
+
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
 
 Theorem~\ref{thm:dichotomy} guarantees eventual quasipolynomiality for every $k$, and our
@@ -796,7 +828,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.1} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.2} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

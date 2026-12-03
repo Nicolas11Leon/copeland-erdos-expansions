@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.4.2 (2026-12-03)
+Closes every finding from the external audit of `v1.4.1` and adds the post-run Lüroth denominator frequency law to Paper 2:
+- **`ceexp.residue` (Baillie–PSW primality test beyond $2^{64}$)**:
+  - Upgraded `_is_prime_mr()` with the Strong Lucas probable prime test (Selfridge Method A) alongside the 12-base deterministic Miller–Rabin test for $n \ge 2^{64}$. Rejects the 79-bit Sorenson–Webster 12-base pseudoprime `318665857834031151167461`, fixing both `multiplicative_order(18313114726912660933513424, 34415912646075364326085789)` (now returning the exact order `399165290221`) and `legendre(41, 318665857834031151167461)` (now raising `ValueError`).
+- **`ceexp.verify` (Graceful termination in decimal helpers)**:
+  - Fixed `engel_decimal()` and `pierce_decimal()` to stop and return accumulated terms whenever the remainder reaches zero, preventing `DivisionByZero` on terminating decimals such as `"5"` (`[2]`) and `"01"`..`"99"`.
+- **Paper 1 (`Version 1.0.10`)**:
+  - Refined `Corollary~\ref{cor:precision}` to distinguish absolute-error precision $-\log_b E_k$ (for $E_k > 0$, noting $E_k = 0$ as exact equality) from matching leading base-$b$ prefix digits at carry boundaries (illustrating $k = 5$: $5$ matching digits vs $-\log_{10} E_5 \approx 11.20$).
+- **Paper 2 (`Version 1.0.11`)**:
+  - Added **Corollary (`cor:luroth-post-run`)**: proves that on each parity block $\mathcal{B}_m$ of bases whose Lüroth run of $2$'s in $\mathrm{CE}_b$ has exact length $m$, the first denominator immediately following the run equals $a \ge 3$ with exact asymptotic frequency $\frac{1}{(a-1)(a-2)}$ ($1/2$, $1/6$, $1/12$ for $a = 3, 4, 5$).
+  - Synced `ceexp v1.4.2` citations.
+- **Tests (`126` unit tests total)**:
+  - Added `test_multiplicative_order_and_decimal_helpers_regressions` (79-bit Sorenson–Webster pseudoprime, exact order `399165290221`, `legendre` rejection, and `engel_decimal`/`pierce_decimal` across `"5"` and `"01"`..`"99"`).
+  - Added `test_luroth_post_run_frequency_law` verifying the $1/((a-1)(a-2))$ law on the $m = 8$ even and odd base blocks.
+
 ## v1.4.1 (2026-12-03)
 Closes every finding from the external audit of `v1.4.0` and adds two new corollaries completing both papers:
 - **`ceexp.verify` (Exact outward integer Horner reconstruction for Pierce, Engel, and Lüroth)**:
