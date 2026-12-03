@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v1.3.3 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.3.4 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -25,7 +25,7 @@ pip install "ceexp[benchmark]"  # optional mpmath comparison
 ```bash
 ceexp certify --expansion engel --digits 10000 --limit 10
 ceexp certify --expansion luroth --digits-file my_constant.txt
-ceexp verify --bfile data/b_engel_copeland_erdos_1000.txt --expansion engel --digits 10000
+ceexp verify --bfile data/b_engel_copeland_erdos_1000.txt --expansion engel --digits 10000  # quick check (certifies 224/1,000; use --digits 250000 for all 1,000)
 ceexp bench 50000                                                            # writes ./precision_benchmark.json
 ceexp bench 50000 --output experiments/results/precision_benchmark.json      # regenerate tracked paper benchmark
 ceexp order 10 100000000000031
@@ -39,7 +39,7 @@ terms = certified_interval(engel, digits)   # proved terms (exact interval certi
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
 ```
 
-To run the full test suite from a local clone (`114` unit tests, standard library only):
+To run the full test suite from a local clone (`115` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -83,11 +83,11 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 
 ```text
 src/ceexp/        expansions, formal Laurent engine (ceexp.laurent), block-wise series, residues, verifier, benchmark, CLI
-tests/            114 unit tests (OEIS references, formal Laurent engine, Paper 1 & 2 theorem verifications, CLI & property tests)
+tests/            115 unit tests (OEIS references, formal Laurent engine, Paper 1 & 2 theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
-paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0.2)
-paper2/           LaTeX source and compiled PDF of Paper 2 (Version 1.0.3: Formal Laurent Dichotomies, Lüroth & m-bonacci)
+paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0.3)
+paper2/           LaTeX source and compiled PDF of Paper 2 (Version 1.0.4: Formal Laurent Dichotomies, Lüroth & m-bonacci)
 docs/             API reference, taxonomy of variants, and notes
 ```
 

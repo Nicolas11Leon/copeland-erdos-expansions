@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.3.4 (2026-12-02)
+Closes all findings from the external audit of `v1.3.3` and upgrades Paper 2's Proposition 5 to a complete classification across all bases $b \ge 2$:
+- **`ceexp.series` (certified interval accumulator + exact rational boundary fallback)**:
+  - Fixed a spurious-term bug in `blockwise_series(..., carry="signed")` when the exact residual vanishes (e.g., `blockwise_series([(3, 1), (437, 3), (5, 1)], base=10, carry="signed")` now returns `[3, 96]` instead of `[3, 96, 10**70]`). Both `ceil` and `signed` modes now maintain certified integer bounds `[acc_lo, acc_hi]` on the scaled partial sum and automatically fall back to exact rational arithmetic (`_ExactSeriesState.prefix_sum`) whenever the interval straddles zero or a rounding/`ceil` threshold.
+- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Version 1.0.4)**:
+  - Upgraded **Proposition 5 (`prop:ce-engel-222`)** to the complete *if and only if* classification across all integer bases $b \ge 2$: $a_3^{\mathrm{Eng}}(\mathrm{CE}_b) = a_4^{\mathrm{Eng}}(\mathrm{CE}_b) \iff b \in \{10, 20\}$ or $(6 \mid b \text{ and } b \ge 222)$, with exact run length $2$ ($a_5 > a_4$) in every case and exact natural density $1/6$. Proved via exhaustive interval certification for $2 \le b \le 221$, the 7-prime polynomial certificate in $b = 222 + 6t$ for $6 \mid b$, and 35 exact 7-prime polynomial certificates modulo $42$ for $6 \nmid b, b \ge 222$.
+  - Tightened the Champernowne Engel run-length derivation to distinguish the $b - 3 + O(1)$ asymptotic from Theorem 3 and the exact equality $b - 3$ from Paper 1's boundary inequality, and synced `ceexp v1.3.4` citations.
+- **Paper 1 (`paper/expansions-copeland-erdos.tex` & `.pdf`, Version 1.0.3) & `experiments/series_exp.py`**:
+  - Made **Corollary `cor:precision`** explicitly conditional on $E_{k-1} = o(B_k b^{-D_k})$ (removing the claim that Proposition `prop:bounds` guarantees it for arbitrary sparse block sequences, citing the sparse $3^m$ counterexample, and noting that proving it unconditionally for prime blocks remains open).
+  - Adjusted Appendix A.2 wording (`approaching 1/2` rather than `empirically decreasing`, since $R_{81} > R_{80}$) and extended `experiments/series_exp.py` to reproduce the $k = 1{,}000$ ratio directly.
+- **Docs & Tests (`115` unit tests total)**: Clarified the `--digits 10000` vs `--digits 250000` scope in `README.md`, added `test_signed_carry_exact_zero_residual_omits_spurious_term` in `tests/test_properties.py`, and upgraded `test_ce_b_engel_universal_repetition_b222` in `tests/test_paper2_theorems.py` to verify the full iff classification across $2 \le b \le 221$ and all 35 non-$6\mid b$ classes modulo $42$.
+
 ## v1.3.3 (2026-12-02)
 - **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Version 1.0.3)**:
   - Precisely scoped Corollary 4 to exclude terminal-anomaly jumps and diverging runs driven by formal termination (Case (2) of Theorem 3).

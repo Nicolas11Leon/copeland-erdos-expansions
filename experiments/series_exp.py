@@ -93,5 +93,17 @@ if __name__ == "__main__":
         err_ce = math.log10(e_ce.denominator) - math.log10(e_ce.numerator)
         print(
             f"  k={k:3d}: Q = 10^{math.log10(Q):.0f},  vs T_k: {err_t / math.log10(Q):.3f},"
-            f"  vs CE_10: {err_ce / math.log10(Q):.3f}   (decimal truncado: 1.000)"
+            f"  vs CE_10: {err_ce / math.log10(Q):.3f},  ratio: {err_ce / err_t:.6f}"
         )
+    if K >= 1000:
+        # High-k cancellation ratio log(1/(CE_10 - S_k)) / log(1/(T_k - S_k)):
+        # CE_10 - T_k = p_{k+1} * 10^{-D_{k+1}} * (1 + o(1)) and T_k - S_k = u_k / a_k^2.
+        for k in (80, 1000):
+            err_t = 2 * math.log10(A[k - 1]) - math.log10(max(U[k - 1], 1e-12))
+            # CE_10 - T_k lies in (p_{k+1}*10^{-d[k]}, (p_{k+1}+1)*10^{-d[k]})
+            ce_gap_lo = d[k] - math.log10(ps[k] + 1)
+            ce_gap_hi = d[k] - math.log10(ps[k])
+            print(
+                f"  ratio at k={k:4d}: [{ce_gap_lo / err_t:.6f}, {ce_gap_hi / err_t:.6f}]"
+                f" (D_k={d[k - 1]})"
+            )

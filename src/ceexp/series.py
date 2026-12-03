@@ -48,6 +48,13 @@ class _ExactSeriesState:
         self.targets: list[tuple[int, int]] = []
         self._sums: list[Fraction] = []
 
+    def prefix_sum(self) -> Fraction:
+        """Exact rational partial sum S_k = sum_{j=1}^k 1/denoms[j-1]."""
+        while len(self._sums) < len(self.denoms):
+            prev = self._sums[-1] if self._sums else Fraction(0)
+            self._sums.append(prev + Fraction(1, self.denoms[len(self._sums)]))
+        return self._sums[-1] if self._sums else Fraction(0)
+
     def u_exact_at(self, idx: int) -> Fraction:
         while len(self._sums) <= idx:
             prev = self._sums[-1] if self._sums else Fraction(0)
@@ -81,7 +88,7 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
     total = sum(n for _, n in blks)
     W = 2 * total + 60                      # fixed-point precision, in base-`base` digits
     S = base**W
-    target = acc = pos = 0
+    target = acc_lo = acc_hi = pos = 0
     exact_target_num = 0
     exact_state = _ExactSeriesState(base) if carry != "none" else None
     out: list[SeriesTerm] = []
@@ -99,19 +106,72 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
             exact_u_num = a * abs(a * value - b_pos)
             out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9, exact_u_num, b_pos))
             continue
-        x = target - acc
-        if carry == "ceil":
-            if x <= 0:
-                continue
-            a, sign = -(-S // x), 1
-        else:
-            if x == 0:
-                continue
-            sign = 1 if x > 0 else -1
-            a = (2 * S + abs(x)) // (2 * abs(x))
-        acc += sign * (S // a)
-        err = abs(target - acc)
         assert exact_state is not None
+        # Certified closed integer interval [x_lo, x_hi] containing S * (T_k - S_{k-1}).
+        x_lo = target - acc_hi
+        x_hi = target - acc_lo
+        if carry == "ceil":
+            if x_hi <= 0:
+                continue
+            if x_lo > 0:
+                a_lo = -(-S // x_hi)
+                a_hi = -(-S // x_lo)
+                if a_lo == a_hi:
+                    a, sign = a_lo, 1
+                else:
+                    x_exact = Fraction(exact_target_num, base**pos) - exact_state.prefix_sum()
+                    if x_exact <= 0:
+                        continue
+                    a, sign = -(-x_exact.denominator // x_exact.numerator), 1
+            else:
+                x_exact = Fraction(exact_target_num, base**pos) - exact_state.prefix_sum()
+                if x_exact <= 0:
+                    continue
+                a, sign = -(-x_exact.denominator // x_exact.numerator), 1
+        else:
+            if x_lo == 0 and x_hi == 0:
+                continue
+            if x_lo > 0:
+                a_lo = (2 * S + x_hi) // (2 * x_hi)
+                a_hi = (2 * S + x_lo) // (2 * x_lo)
+                if a_lo == a_hi:
+                    a, sign = a_lo, 1
+                else:
+                    x_exact = Fraction(exact_target_num, base**pos) - exact_state.prefix_sum()
+                    if x_exact == 0:
+                        continue
+                    sign = 1 if x_exact > 0 else -1
+                    ax = abs(x_exact)
+                    a = (2 * ax.denominator + ax.numerator) // (2 * ax.numerator)
+            elif x_hi < 0:
+                abs_lo, abs_hi = -x_hi, -x_lo
+                a_lo = (2 * S + abs_hi) // (2 * abs_hi)
+                a_hi = (2 * S + abs_lo) // (2 * abs_lo)
+                if a_lo == a_hi:
+                    a, sign = a_lo, -1
+                else:
+                    x_exact = Fraction(exact_target_num, base**pos) - exact_state.prefix_sum()
+                    if x_exact == 0:
+                        continue
+                    sign = 1 if x_exact > 0 else -1
+                    ax = abs(x_exact)
+                    a = (2 * ax.denominator + ax.numerator) // (2 * ax.numerator)
+            else:
+                x_exact = Fraction(exact_target_num, base**pos) - exact_state.prefix_sum()
+                if x_exact == 0:
+                    continue
+                sign = 1 if x_exact > 0 else -1
+                ax = abs(x_exact)
+                a = (2 * ax.denominator + ax.numerator) // (2 * ax.numerator)
+        q, rem = divmod(S, a)
+        if sign > 0:
+            acc_lo += q
+            acc_hi += q + (1 if rem else 0)
+        else:
+            acc_lo -= q + (1 if rem else 0)
+            acc_hi -= q
+        acc_mid = (acc_lo + acc_hi) // 2
+        err = abs(target - acc_mid)
         idx = len(exact_state.denoms)
         exact_state.denoms.append(sign * a)
         exact_state.targets.append((exact_target_num, pos))
