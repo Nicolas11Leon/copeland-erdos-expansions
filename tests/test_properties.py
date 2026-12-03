@@ -542,6 +542,20 @@ class TestProperties(unittest.TestCase):
             ceexp.certified_interval(ceexp.engel, zdigs)[:2],
         )
 
+    def test_power_of_two_boundary_lengths_and_fast_ce_generator(self) -> None:
+        """Verify 2^k-1, 2^k, 2^k+1 lengths (short + PARTIAL) and bytearray copeland_erdos_digits."""
+        # Fast bytearray decimal generator matches general concatenation_digits identically.
+        fast_str = ceexp.copeland_erdos_digits(5000)
+        ref_str = "".join(map(str, ceexp.concatenation_digits(5000, 10)))
+        self.assertEqual(fast_str, ref_str)
+        # Power-of-two boundary lengths around 1024 and 4096 (short query and 1-over-limit).
+        for n_len in (1023, 1024, 1025, 4095, 4096, 4097):
+            sub = fast_str[:n_len]
+            for fn in (ceexp.engel, ceexp.pierce):
+                full = ceexp.certified_interval(fn, sub)
+                self.assertEqual(ceexp.certified_interval(fn, sub, max_terms=20), full[:20])
+                self.assertEqual(ceexp.certified_interval(fn, sub, max_terms=len(full) + 1), full)
+
 
 if __name__ == "__main__":
     unittest.main()

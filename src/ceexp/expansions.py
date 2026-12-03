@@ -348,7 +348,7 @@ def _certify_rec(
             break
         alpha, beta = _compose_affine(mode, blk)
         a_lo = alpha * lo + beta * d
-        a_hi = alpha * hi + beta * d
+        a_hi = a_lo + alpha * (hi - lo)
         if alpha < 0:
             a_lo, a_hi = a_hi, a_lo
         lo, hi = a_lo, a_hi
@@ -533,7 +533,16 @@ def _resolve_fast_mode(
 def _validate_decimal_digits(digits: str) -> str:
     if not isinstance(digits, str):
         raise TypeError(f"digits must be str, got {type(digits).__name__}")
-    if digits and not (digits.isascii() and digits.isdigit()):
+    if not digits:
+        return digits
+    if len(digits) > 4096:
+        try:
+            ok = digits.encode("ascii").isdigit()
+        except UnicodeEncodeError:
+            ok = False
+        if not ok:
+            raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
+    elif not (digits.isascii() and digits.isdigit()):
         raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
     return digits
 
@@ -556,7 +565,8 @@ def certified_interval(
     if mode is not None and max_terms is not None and max_terms > 0 and len(digits) > 64:
         k = 32
         n_len = len(digits)
-        while k < n_len:
+        # Skip the final prefix step if within 1/16 of n_len to avoid duplicate work on PARTIAL inputs.
+        while k * 16 < n_len * 15:
             prefix = digits[:k]
             res = (
                 _certified_cf_block_recursive(prefix, max_terms=max_terms)
