@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 2, 2026. Version 1.0}
+\date{December 2, 2026. Version 1.0.1}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -1128,11 +1128,14 @@ $0.00074$.
 \end{figure}
 
 \subsection{Rational approximation}
-Let $Q_k$ denote the denominator of $S_k$. For $k = 5, 10, 20, 40, 80$ the exponent
-$\log(1/E_k)/\log Q_k$ equals $0.935$, $0.466$, $0.224$, $0.119$ and $0.056$: because the denominators multiply, the partial
-sums approximate $\C$ worse than truncated decimals (exponent~1) and much worse than continued-fraction
-convergents (exponent at least~2). The value of the expansion lies in its explicit one-sided bounds
-$S_k \le T_k$, not in approximation quality.
+Let $Q_k$ denote the denominator of $S_k$. Measured against the finite truncation $T_k$, the
+exponent $\log(1/E_k)/\log Q_k$ (with $E_k = T_k - S_k$) equals $0.935$, $0.466$, $0.224$, $0.119$
+and $0.056$ for $k = 5, 10, 20, 40, 80$; measured against the full constant $\C$ itself, the true
+approximation exponent $\log(1/(\C - S_k))/\log Q_k$ is smaller still, namely $0.574$, $0.262$,
+$0.117$, $0.061$ and $0.028$ (certified via a $500$-digit decimal interval for $\C$). Because the
+denominators multiply, the partial sums approximate $\C$ far worse than truncated decimals
+(exponent~$1$) and continued-fraction convergents (exponent at least~$2$). The value of the
+expansion lies in its explicit one-sided bounds $S_k \le T_k$, not in approximation quality.
 
 \section{The prime-concatenation residue}\label{sec:residue}
 

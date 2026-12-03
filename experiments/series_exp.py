@@ -80,10 +80,18 @@ if __name__ == "__main__":
     c = np.corrcoef(U[SKIP:], f[SKIP:])[0, 1]
     print(f"\n[2] Relacion con el residuo nicoleano: corr(u_k, 1 - a(k)/p_k) = {c:+.4f}  (k>={SKIP}; 0 = independientes)")
     # --- eficiencia como aproximacion racional: log(1/error) / log(denominador comun)
-    print("\n[3] Calidad como aproximacion racional de la constante (exponente = log(1/E)/log(Q))")
+    print("\n[3] Calidad como aproximacion racional (exponente = log(1/E)/log(Q), frente a T_k y frente a CE_10)")
     from fractions import Fraction
-    s, Qlog = Fraction(0), 0
+    from ceexp import copeland_erdos_digits, int_from_digits
+    ce_digs = copeland_erdos_digits(500)
+    ce_lo = Fraction(int_from_digits(ce_digs), 10 ** len(ce_digs))
+    ce_hi = ce_lo + Fraction(1, 10 ** len(ce_digs))
     for k in (5, 10, 20, 40, 80):
         s = sum((Fraction(1, A[j]) for j in range(k)), Fraction(0)); Q = s.denominator
-        err = 2 * math.log10(A[k - 1]) - math.log10(max(U[k - 1], 1e-12))
-        print(f"  k={k:3d}: denominador de S_k = 10^{math.log10(Q):.0f},  error ~ 10^-{err:.0f}  ->  exponente {err / math.log10(Q):.3f}   (decimal truncado: 1.000)")
+        err_t = 2 * math.log10(A[k - 1]) - math.log10(max(U[k - 1], 1e-12))
+        e_ce = ce_hi - s
+        err_ce = math.log10(e_ce.denominator) - math.log10(e_ce.numerator)
+        print(
+            f"  k={k:3d}: Q = 10^{math.log10(Q):.0f},  vs T_k: {err_t / math.log10(Q):.3f},"
+            f"  vs CE_10: {err_ce / math.log10(Q):.3f}   (decimal truncado: 1.000)"
+        )

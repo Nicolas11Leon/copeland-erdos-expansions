@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.1 (2026-12-02)
+Hardening release closing all four findings from the independent external audit of `v1.3.0`:
+- **`ceexp.laurent` (strict truncated-prefix contract & `formal_rational_tree`)**:
+  - `formal_pierce_tree`, `formal_engel_tree`, `formal_luroth_tree`, and `trace_formal_branch` now default to `exact=False` (truncated prefix) and raise `ValueError` on indeterminate vanishing boundaries (e.g. `formal_pierce_tree([1, 0, 0, 0], 1)`) rather than guessing a denominator or `terminated=True`.
+  - Added `formal_rational_tree(num, den, expansion, steps, *, max_branches=4096)` to algebraically certify formal termination in $\mathbb{Q}(t)$ for exact rational generating functions $N(t)/D(t)$ with automatic precision doubling, plus `exact=True` for exact finite polynomials.
+- **`ceexp.series` (truly exact lazy `SeriesTerm.u_exact`)**:
+  - Eliminated the $O(b^{-W})$ fixed-point drift in `SeriesTerm.u_exact` (e.g. `blockwise_series([(4, 1)])[0].u_exact` now equals `Fraction(3, 5)` identically with zero error), via exact integer arithmetic for `carry="none"` and a zero-overhead lazy exact prefix-sum cache for `carry in ("ceil", "signed")`.
+- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Version 1.0.1)**:
+  - Refined the cycle-exit description in Theorem 1(3) to allow partial-block early termination on cylinder endpoints (explicitly documenting $r = 8/11$, $C = [2, 3]$, $x = 17/24 \mapsto [2, 3, 2]$).
+- **Paper 1 (`paper/expansions-copeland-erdos.tex` & `.pdf`, Version 1.0.1) & `experiments/series_exp.py`**:
+  - Clarified Appendix A.2 (`Rational approximation`) by reporting both the truncation exponent $\log(1/(T_k - S_k))/\log Q_k$ (`0.935, 0.466, 0.224, 0.119, 0.056`) and the true constant exponent $\log(1/(\mathcal{C} - S_k))/\log Q_k$ (`0.574, 0.262, 0.117, 0.061, 0.028`, certified via a 500-digit decimal interval).
+- **Tests (`113` unit tests total)**: Added regression tests for indeterminate truncated prefixes, `formal_rational_tree`, partial-block cycle exit `[2, 3, 2]`, and exact `u_exact == Fraction(3, 5)`.
+
 ## v1.3.0 (2026-12-02)
 - **New symbolic research module (`ceexp.laurent`)**:
   - Added exact formal Laurent-series branching engine in $\mathbb{Q}((t))$ ($t = 1/b$) using only Python's standard library (`fractions.Fraction`), exported publicly as `formal_pierce_tree`, `formal_engel_tree`, `formal_luroth_tree`, `trace_formal_branch`, `eval_poly`, `LaurentBranch`, and `FormalStep`.

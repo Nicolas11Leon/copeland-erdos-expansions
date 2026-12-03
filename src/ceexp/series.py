@@ -37,16 +37,41 @@ def blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]
     raise ValueError(f"unknown block rule {rule!r}")
 
 
+class _ExactSeriesState:
+    """Lazy exact rational prefix-sum cache shared by SeriesTerm instances."""
+
+    __slots__ = ("base", "denoms", "targets", "_sums")
+
+    def __init__(self, base: int) -> None:
+        self.base = base
+        self.denoms: list[int] = []
+        self.targets: list[tuple[int, int]] = []
+        self._sums: list[Fraction] = []
+
+    def u_exact_at(self, idx: int) -> Fraction:
+        while len(self._sums) <= idx:
+            prev = self._sums[-1] if self._sums else Fraction(0)
+            self._sums.append(prev + Fraction(1, self.denoms[len(self._sums)]))
+        t_num, t_pos = self.targets[idx]
+        a = abs(self.denoms[idx])
+        err = abs(Fraction(t_num, self.base**t_pos) - self._sums[idx])
+        return Fraction(a * a) * err
+
+
 @dataclass
 class SeriesTerm:
     denominator: int   # signed for the "signed" mode
     u: float           # 9-digit float summary of u_k = a_k^2 * |E_k|
     _u_num: int = field(default=0, repr=False, compare=False)
     _u_den: int = field(default=1, repr=False, compare=False)
+    _exact_state: _ExactSeriesState | None = field(default=None, repr=False, compare=False)
+    _exact_index: int = field(default=-1, repr=False, compare=False)
 
     @property
     def u_exact(self) -> Fraction:
         """Exact rational u_k = a_k^2 * |E_k|, computed lazily on access."""
+        if self._exact_state is not None and self._exact_index >= 0:
+            return self._exact_state.u_exact_at(self._exact_index)
         return Fraction(self._u_num, self._u_den)
 
 
@@ -57,17 +82,22 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
     W = 2 * total + 60                      # fixed-point precision, in base-`base` digits
     S = base**W
     target = acc = pos = 0
+    exact_target_num = 0
+    exact_state = _ExactSeriesState(base) if carry != "none" else None
     out: list[SeriesTerm] = []
     for value, ndig in blks:
         pos += ndig
+        exact_target_num = exact_target_num * (base**ndig) + value
         if value == 0:
             continue
         block = value * base ** (W - pos)
         target += block
         if carry == "none":
-            a = (2 * base**pos + value) // (2 * value)      # round(base^pos / value)
+            b_pos = base**pos
+            a = (2 * b_pos + value) // (2 * value)           # round(base^pos / value)
             err = abs(block - S // a)
-            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9, a * a * err, S))
+            exact_u_num = a * abs(a * value - b_pos)
+            out.append(SeriesTerm(a, (a * a * err * 10**9 // S) / 1e9, exact_u_num, b_pos))
             continue
         x = target - acc
         if carry == "ceil":
@@ -81,7 +111,13 @@ def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "
             a = (2 * S + abs(x)) // (2 * abs(x))
         acc += sign * (S // a)
         err = abs(target - acc)
-        out.append(SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9, a * a * err, S))
+        assert exact_state is not None
+        idx = len(exact_state.denoms)
+        exact_state.denoms.append(sign * a)
+        exact_state.targets.append((exact_target_num, pos))
+        out.append(
+            SeriesTerm(sign * a, (a * a * err * 10**9 // S) / 1e9, a * a * err, S, exact_state, idx)
+        )
     return out
 
 
