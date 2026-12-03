@@ -575,7 +575,7 @@ def certified(
 
 
 def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
-    """Luroth expansion: a_k = ceil(1/x_k), x_{k+1} = (a_k - 1)(a_k x_k - 1)."""
+    """Luroth expansion: a_k = ceil(1/x_k) for x_k < 1 (and a(1) = 2), x_{k+1} = (a_k - 1)(a_k x_k - 1)."""
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -583,7 +583,10 @@ def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> lis
     while max_terms is None or len(out) < max_terms:
         if n <= 0:
             break
-        a, rem = _ceil_div_rem(d, n)
+        if n == d:
+            a, rem = 2, d
+        else:
+            a, rem = _ceil_div_rem(d, n)
         used += _digits(a) + (_digits(a - 1) if a > 2 else 0.0)
         if used > budget:
             break

@@ -96,18 +96,38 @@ if __name__ == "__main__":
             f"  vs CE_10: {err_ce / math.log10(Q):.3f},  ratio: {err_ce / err_t:.6f}"
         )
     if K >= 1000:
-        # High-k cancellation ratio log(1/(CE_10 - S_k)) / log(1/(T_k - S_k)):
-        # Generate one extra prime so p_{k+1} is always available when K == 1000.
+        # High-k certified cancellation ratio log(1/(CE_10 - S_k)) / log(1/(T_k - S_k)):
+        # Propagate certified integer bounds for both E_k = T_k - S_k and CE_10 - S_k = (CE_10 - T_k) + E_k.
         ps_ext = primes(K + 1)
         d_ext = d + [d[-1] + len(str(ps_ext[-1]))]
+        W_ext = 2 * d[-1] + 80
+        S_ext = 10 ** W_ext
+        e_lo = e_hi = 0
+        e_bounds: dict[int, tuple[int, int]] = {}
+        for idx, b_val in enumerate(ps):
+            x_lo = e_lo + b_val * 10 ** (W_ext - d[idx])
+            x_hi = e_hi + b_val * 10 ** (W_ext - d[idx])
+            a_k = A[idx]
+            q_k, r_k = divmod(S_ext, a_k)
+            e_lo = max(0, x_lo - q_k - (1 if r_k else 0))
+            e_hi = x_hi - q_k
+            if (idx + 1) in (80, 1000):
+                e_bounds[idx + 1] = (e_lo, e_hi)
+
         for k in (80, 1000):
-            err_t = 2 * math.log10(A[k - 1]) - math.log10(max(U[k - 1], 1e-12))
-            # CE_10 - T_k lies strictly in (p_{k+1}*10^{-d[k]}, (p_{k+1}+1)*10^{-d[k]})
-            ce_gap_lo = d_ext[k] - math.log10(ps_ext[k] + 1)
-            ce_gap_hi = d_ext[k] - math.log10(ps_ext[k])
-            lo_out = math.floor((ce_gap_lo / err_t) * 1e6) / 1e6
-            hi_out = math.ceil((ce_gap_hi / err_t) * 1e6) / 1e6
+            ek_lo, ek_hi = e_bounds[k]
+            # -log10(E_k) lies in [W_ext - log10(ek_hi), W_ext - log10(ek_lo)]
+            neglog_e_lo = W_ext - math.log10(ek_hi) - 1e-12
+            neglog_e_hi = W_ext - math.log10(ek_lo) + 1e-12
+            # CE_10 - S_k = (CE_10 - T_k) + E_k, scaled by 10^{W_ext}
+            gap_lo = ps_ext[k] * 10 ** (W_ext - d_ext[k]) + ek_lo
+            gap_hi = (ps_ext[k] + 1) * 10 ** (W_ext - d_ext[k]) + ek_hi
+            neglog_ce_lo = W_ext - math.log10(gap_hi) - 1e-12
+            neglog_ce_hi = W_ext - math.log10(gap_lo) + 1e-12
+            ratio_lo = math.floor((neglog_ce_lo / neglog_e_hi) * 1e6) / 1e6
+            ratio_hi = math.ceil((neglog_ce_hi / neglog_e_lo) * 1e6) / 1e6
+            ratio_mid = 0.5 * (neglog_ce_lo / neglog_e_hi + neglog_ce_hi / neglog_e_lo)
             print(
-                f"  ratio at k={k:4d}: [{lo_out:.6f}, {hi_out:.6f}]"
-                f" (mid={0.5 * (ce_gap_lo + ce_gap_hi) / err_t:.9f}, D_k={d[k - 1]})"
+                f"  ratio at k={k:4d}: [{ratio_lo:.6f}, {ratio_hi:.6f}]"
+                f" (mid={ratio_mid:.9f}, D_k={d[k - 1]})"
             )
