@@ -332,17 +332,17 @@ def _formal_tree(
 
         # Phase 2: step fits within max_branches; construct child branches.
         next_nodes: list[State] = []
-        for node, p_coeffs, inv_c, r_tail, m_sub in prepared:
+        for node, p_opt, inv_opt, r_opt, m_sub_p2 in prepared:
             mod, res, series, polys, degs, gammas, terminated, term_step = node
-            if terminated or series is None or p_coeffs is None or inv_c is None:
+            if terminated or series is None or p_opt is None or inv_opt is None:
                 next_nodes.append((mod, res, None, polys, degs, gammas, True, term_step))
                 continue
             d, c = series
-            new_mod = mod * m_sub
-            for j in range(m_sub):
+            new_mod = mod * m_sub_p2
+            for j in range(m_sub_p2):
                 r_sub = res + j * mod
-                frac = _eval_poly_mod1(p_coeffs, r_sub)
-                q, g, did_term, nxt = _step_series(kind, d, c, p_coeffs, inv_c, r_tail, frac)
+                frac = _eval_poly_mod1(p_opt, r_sub)
+                q, g, did_term, nxt = _step_series(kind, d, c, p_opt, inv_opt, r_opt, frac)
                 next_nodes.append(
                     (
                         new_mod,
