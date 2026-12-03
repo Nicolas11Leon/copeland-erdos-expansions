@@ -303,22 +303,28 @@ def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
     return tree(0, len(terms))
 
 
-def _certify_rec(
+def _merge_affine(
+    acc: tuple[int, int] | None, nxt: tuple[int, int]
+) -> tuple[int, int]:
+    if acc is None:
+        return nxt
+    f0, f1 = acc
+    g0, g1 = nxt
+    return g0 * f0, g0 * f1 + g1
+
+
+def _certify_rec_map(
     mode: str,
     lo: int,
     hi: int,
     d: int,
     max_terms: int | None,
     base_bits: int,
-) -> list[int]:
-    """Recursive divide-and-conquer affine block certification (half-GCD style).
-
-    Certifies terms on the top half of bits using an outward-widened interval
-    [(lo >> s) - 1, ceil(hi / 2^s)] / (d >> s) that strictly contains [lo, hi] / d,
-    then composes the certified block into a single exact integer affine map
-    x -> (alpha * x + beta * d) / d and applies it once to the exact endpoints.
-    """
+    need_map: bool,
+) -> tuple[list[int], tuple[int, int] | None]:
+    """Recursive divide-and-conquer affine block certification returning composed maps upward."""
     out: list[int] = []
+    acc_map: tuple[int, int] | None = None
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
         if mode == "luroth" and hi == d:
             k = _luroth_unit_endpoint_count(lo, d)
@@ -326,10 +332,16 @@ def _certify_rec(
                 k = min(k, max_terms - len(out))
             if k > 0:
                 out.extend([2] * k)
+                if need_map:
+                    p2 = gmpy2.mpz(1) << k if gmpy2 is not None else 1 << k
+                    acc_map = _merge_affine(acc_map, (p2, 1 - p2))
             break
         bits = d.bit_length()
         if bits <= base_bits:
+            prev = len(out)
             _interval_iterate(mode, lo, hi, d, out, max_terms)
+            if need_map and len(out) > prev:
+                acc_map = _merge_affine(acc_map, _compose_affine(mode, out[prev:]))
             break
         s = bits // 2
         was_le_one = hi <= d
@@ -341,18 +353,24 @@ def _certify_rec(
         rem = None if max_terms is None else max_terms - len(out)
         if lo_w <= 0 or hi_w <= lo_w or (mode == "pierce" and hi_w >= d_w):
             blk: list[int] = []
+            blk_map: tuple[int, int] | None = None
         else:
-            blk = _certify_rec(mode, lo_w, hi_w, d_w, rem, base_bits)
-        if not blk:
+            blk, blk_map = _certify_rec_map(mode, lo_w, hi_w, d_w, rem, base_bits, True)
+        if not blk or blk_map is None:
+            prev = len(out)
             _interval_iterate(mode, lo, hi, d, out, max_terms)
+            if need_map and len(out) > prev:
+                acc_map = _merge_affine(acc_map, _compose_affine(mode, out[prev:]))
             break
-        alpha, beta = _compose_affine(mode, blk)
+        alpha, beta = blk_map
         a_lo = alpha * lo + beta * d
         a_hi = a_lo + alpha * (hi - lo)
         if alpha < 0:
             a_lo, a_hi = a_hi, a_lo
         lo, hi = a_lo, a_hi
         out.extend(blk)
+        if need_map:
+            acc_map = _merge_affine(acc_map, blk_map)
         w = (hi - lo).bit_length()
         d_bits = d.bit_length()
         if w > 128 and d_bits > 256:
@@ -363,7 +381,19 @@ def _certify_rec(
             d >>= s2
             if was_le_one2 and hi > d:
                 hi = d
-    return out
+    return out, acc_map
+
+
+def _certify_rec(
+    mode: str,
+    lo: int,
+    hi: int,
+    d: int,
+    max_terms: int | None,
+    base_bits: int,
+) -> list[int]:
+    """Recursive divide-and-conquer affine block certification (half-GCD style)."""
+    return _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, False)[0]
 
 
 def _certified_block_recursive(
@@ -437,6 +467,82 @@ def _cf_iterate(
         lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
 
 
+def _merge_cf_mat(
+    acc: tuple[int, int, int, int] | None, nxt: tuple[int, int, int, int]
+) -> tuple[int, int, int, int]:
+    if acc is None:
+        return nxt
+    a0, a1, a2, a3 = acc
+    b0, b1, b2, b3 = nxt
+    return (
+        b0 * a0 + b1 * a2,
+        b0 * a1 + b1 * a3,
+        b2 * a0 + b3 * a2,
+        b2 * a1 + b3 * a3,
+    )
+
+
+def _certify_rec_cf_map(
+    lo_n: int,
+    lo_d: int,
+    hi_n: int,
+    hi_d: int,
+    max_terms: int | None,
+    base_bits: int,
+    need_map: bool,
+) -> tuple[list[int], tuple[int, int, int, int] | None]:
+    """Recursive divide-and-conquer 2x2 half-GCD certification returning composed matrices upward."""
+    out: list[int] = []
+    acc_mat: tuple[int, int, int, int] | None = None
+    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
+        bits = max(lo_d.bit_length(), hi_d.bit_length())
+        if bits <= base_bits:
+            prev = len(out)
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            if need_map and len(out) > prev:
+                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
+            break
+        target_bits = bits // 2
+        s_lo = max(0, lo_d.bit_length() - target_bits)
+        s_hi = max(0, hi_d.bit_length() - target_bits)
+        if s_lo == 0 or s_hi == 0:
+            prev = len(out)
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            if need_map and len(out) > prev:
+                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
+            break
+        lo_w_n = lo_n >> s_lo
+        lo_w_d = (lo_d >> s_lo) + 1
+        hi_w_n = -(-hi_n >> s_hi)
+        hi_w_d = hi_d >> s_hi
+        if lo_w_d <= 0 or hi_w_d <= 0 or lo_w_n * hi_w_d >= hi_w_n * lo_w_d:
+            prev = len(out)
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            if need_map and len(out) > prev:
+                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
+            break
+        rem = None if max_terms is None else max_terms - len(out)
+        blk, blk_mat = _certify_rec_cf_map(lo_w_n, lo_w_d, hi_w_n, hi_w_d, rem, base_bits, True)
+        if not blk or blk_mat is None:
+            prev = len(out)
+            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
+            if need_map and len(out) > prev:
+                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
+            break
+        a, b, c, e = blk_mat
+        new_lo_n = a * lo_n + b * lo_d
+        new_lo_d = c * lo_n + e * lo_d
+        new_hi_n = a * hi_n + b * hi_d
+        new_hi_d = c * hi_n + e * hi_d
+        if len(blk) % 2 == 1:
+            new_lo_n, new_lo_d, new_hi_n, new_hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
+        out.extend(blk)
+        if need_map:
+            acc_mat = _merge_cf_mat(acc_mat, blk_mat)
+        lo_n, lo_d, hi_n, hi_d = new_lo_n, new_lo_d, new_hi_n, new_hi_d
+    return out, acc_mat
+
+
 def _certify_rec_cf(
     lo_n: int,
     lo_d: int,
@@ -446,40 +552,7 @@ def _certify_rec_cf(
     base_bits: int = 4096,
 ) -> list[int]:
     """Recursive divide-and-conquer 2x2 half-GCD interval certification for continued fractions."""
-    out: list[int] = []
-    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
-        bits = max(lo_d.bit_length(), hi_d.bit_length())
-        if bits <= base_bits:
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            break
-        target_bits = bits // 2
-        s_lo = max(0, lo_d.bit_length() - target_bits)
-        s_hi = max(0, hi_d.bit_length() - target_bits)
-        if s_lo == 0 or s_hi == 0:
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            break
-        lo_w_n = lo_n >> s_lo
-        lo_w_d = (lo_d >> s_lo) + 1
-        hi_w_n = -(-hi_n >> s_hi)
-        hi_w_d = hi_d >> s_hi
-        if lo_w_d <= 0 or hi_w_d <= 0 or lo_w_n * hi_w_d >= hi_w_n * lo_w_d:
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            break
-        rem = None if max_terms is None else max_terms - len(out)
-        blk = _certify_rec_cf(lo_w_n, lo_w_d, hi_w_n, hi_w_d, rem, base_bits)
-        if not blk:
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            break
-        a, b, c, e = _compose_cf_matrices(blk)
-        new_lo_n = a * lo_n + b * lo_d
-        new_lo_d = c * lo_n + e * lo_d
-        new_hi_n = a * hi_n + b * hi_d
-        new_hi_d = c * hi_n + e * hi_d
-        if len(blk) % 2 == 1:
-            new_lo_n, new_lo_d, new_hi_n, new_hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
-        out.extend(blk)
-        lo_n, lo_d, hi_n, hi_d = new_lo_n, new_lo_d, new_hi_n, new_hi_d
-    return out
+    return _certify_rec_cf_map(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, False)[0]
 
 
 def _certified_cf_block_recursive(

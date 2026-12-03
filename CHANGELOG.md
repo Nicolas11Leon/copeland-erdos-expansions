@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.7 (2026-12-03)
+Eliminates redundant recursive tree recomposition (up to 2.75× faster CF and 2.1× faster Lüroth at 1,000,000 digits) and proves the unifying exact closed-form post-run Lüroth formula in Paper 2:
+- **`ceexp.expansions` (Upward composed-map reuse in `_certify_rec_map` & `_certify_rec_cf_map`)**:
+  - Each recursive level now returns `(terms, composed_map)` upward to its parent (skipping composition at the root level via `need_map=False`), eliminating redundant leaf-to-root tree recompositions across recursion depths. Accelerates 1,000,000-digit continued fractions by ~2.75× and Lüroth by ~2.1× with bit-identical outputs while preserving `_certify_rec` and `_certify_rec_cf` signatures.
+- **Paper 2 (`Version 1.0.16`)**:
+  - Proved **Theorem (`thm:luroth-exact-formula`)**: exact closed-form post-run Lüroth denominator $A(b_k) = 2 + \lfloor t/h - \kappa_c/h^2 \rfloor$ ($\kappa_3 = 6$ for all even blocks $m \ge 5$, $\kappa_5 = 14$ for all odd blocks $m \ge 6$, $h = 2k - 1$) for **every** base $b_k \in \mathcal{B}_m$, with fully explicit polynomial bounds (`91/100 < 1` and `324/325 < 1`), unifying the density, oscillation, moment, and block-maximum corollaries and explaining the $\operatorname{ord}_h(2)$ exception periods.
+  - Added the exact odd-subsequence Dirichlet subtraction proof ($\sum_{k=1}^{t/2}\{t/(2k-1)\} = \sum_{n=1}^t\{t/n\} - \sum_{j=1}^{t/2}\{(t/2)/j\} = \frac{t}{2}(1-\gamma)+o(t)$) in `Corollary~\ref{cor:luroth-moments}`.
+  - Synced `ceexp v1.4.7` citations, `docs/api.md`, and `paper2/README.md`.
+- **Tests (`136` unit tests total)**:
+  - Added `test_luroth_post_run_exact_closed_formula` verifying `A(b_k) = 2 + floor(t/h - kappa_c/h^2)` across all bases of full blocks $m = 5..8$ (even) and $m = 6..8$ (odd).
+
 ## v1.4.6 (2026-12-03)
 Closes every finding from the external audit of `v1.4.5`, delivers three more exact performance optimizations (~32–38 % end-to-end speedup at 1M digits, 63 % less RAM in `copeland_erdos_digits`, and sub-millisecond short queries), and proves sharp unique block maxima in Paper 2:
 - **`ceexp.expansions` (Interval-width reuse, final-jump prefix margin, and fast ASCII validation)**:
