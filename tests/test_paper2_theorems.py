@@ -930,6 +930,45 @@ class TestPaper2Theorems(unittest.TestCase):
             self.assertAlmostEqual(mean_excess, const_pred, delta=0.08)
             self.assertAlmostEqual(m2_ratio, (math.pi**2) / 4.0, delta=0.08)
 
+    def test_luroth_post_run_unique_block_maximum(self) -> None:
+        """Verify sharp unique block maxima t-4 (even m>=5) and t-12 (odd m>=6)."""
+        # Sharpness failures: m=4 even (52 -> 45 != 44), m=5 odd (165 -> 149 != 148).
+        t4_even = ceexp.certified_base_interval(
+            ceexp.luroth, ceexp.concatenation_digits(12, 52), base=52, max_terms=8
+        )
+        self.assertEqual(t4_even[7], 45)
+        t5_odd = ceexp.certified_base_interval(
+            ceexp.luroth, ceexp.concatenation_digits(12, 165), base=165, max_terms=8
+        )
+        self.assertEqual(t5_odd[7], 149)
+
+        # Exact unique maximum over full blocks m=5, 6 (even) and m=6, 7 (odd).
+        for c, offset, shift, pref_len, ms in (
+            (3, 4, 4, 3, (5, 6)),
+            (5, 5, 12, 2, (6, 7)),
+        ):
+            for m in ms:
+                t = c * (1 << m)
+                start = t + offset
+                stop = 2 * t + (offset - 2)
+                best_val = -1
+                best_bases: list[int] = []
+                for b in range(start, stop + 1, 2):
+                    terms = ceexp.certified_base_interval(
+                        ceexp.luroth,
+                        [2, 3, 5, 7, 11, 13, 17, 19],
+                        base=b,
+                        max_terms=pref_len + m + 1,
+                    )
+                    val = terms[pref_len + m]
+                    if val > best_val:
+                        best_val = val
+                        best_bases = [b]
+                    elif val == best_val:
+                        best_bases.append(b)
+                self.assertEqual(best_val, t - shift)
+                self.assertEqual(best_bases, [start])
+
 
 if __name__ == "__main__":
     unittest.main()

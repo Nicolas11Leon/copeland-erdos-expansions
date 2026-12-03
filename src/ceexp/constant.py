@@ -69,7 +69,14 @@ def int_from_digits(digits: str) -> int:
         raise TypeError(f"digits must be str, got {type(digits).__name__}")
     if not digits:
         return 0
-    if not (digits.isascii() and digits.isdigit()):
+    if len(digits) > 4096:
+        try:
+            ok = digits.encode("ascii").isdigit()
+        except UnicodeEncodeError:
+            ok = False
+        if not ok:
+            raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
+    elif not (digits.isascii() and digits.isdigit()):
         raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
     chunk, _ = _active_str_limits()
     return _int_from_digits_dc(digits, {}, chunk)
@@ -154,7 +161,17 @@ def concatenation_digits(n_digits: int, base: int = 10) -> list[int]:
 
 def copeland_erdos_digits(n_digits: int) -> str:
     """First `n_digits` decimal digits of the Copeland-Erdos constant, as a string."""
-    return "".join(map(str, concatenation_digits(n_digits, 10)))
+    if n_digits <= 0:
+        return ""
+    limit = max(100, int(n_digits * math.log(10) * 1.15) + 100)
+    buf = bytearray()
+    while True:
+        buf.clear()
+        for p in primes_up_to(limit):
+            buf.extend(str(p).encode("ascii"))
+            if len(buf) >= n_digits:
+                return buf[:n_digits].decode("ascii")
+        limit *= 2
 
 
 def champernowne_digits(n_digits: int, base: int = 10) -> list[int]:

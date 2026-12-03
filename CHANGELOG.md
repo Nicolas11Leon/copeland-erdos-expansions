@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.4.6 (2026-12-03)
+Closes every finding from the external audit of `v1.4.5`, delivers three more exact performance optimizations (~32–38 % end-to-end speedup at 1M digits, 63 % less RAM in `copeland_erdos_digits`, and sub-millisecond short queries), and proves sharp unique block maxima in Paper 2:
+- **`ceexp.expansions` (Interval-width reuse, final-jump prefix margin, and fast ASCII validation)**:
+  - Reuses the narrow interval width in `_certify_rec()` via the exact identity $T(\mathrm{hi}) = T(\mathrm{lo}) + \alpha(\mathrm{hi} - \mathrm{lo})$, cutting large-integer multiplications nearly in half with algebraic exactness.
+  - Skips the final prefix-doubling step when within $1/16$ of `len(digits)` (`while k * 16 < n_len * 15`), eliminating duplicate work on `PARTIAL` queries at lengths $2^m + 1$.
+  - Uses fast `bytes.isdigit()` ASCII validation for strings longer than 4,096 characters (cutting 20-term queries on 1M digits from ~2.3 ms to ~0.85 ms).
+- **`ceexp.constant` (`bytearray`-backed `copeland_erdos_digits`)**:
+  - Writes decimal prime representations directly into a `bytearray` and slices once, halving generation time and cutting peak RAM from ~82 MiB to ~30 MiB at 1,000,000 digits.
+- **Paper 2 (`Version 1.0.15`)**:
+  - Corrected the domain qualification of the $3/(b - 3)$ inequality in `Theorem~\ref{thm:ce-luroth}` (`for all real b > 3`).
+  - Added the explicit divisibility/rounding justification ($h = 2k - 1$, $h \nmid t \implies \operatorname{dist}(t/h, \mathbb{Z}) \ge 1/h$; $h \mid t \implies h \mid c \in \{3, 5\}$) in `Corollary~\ref{cor:luroth-moments}`.
+  - Added **Corollary (`cor:luroth-block-max`)**: proves the sharp unique block maximum $t - 4$ at $b_1 = t + 4$ for all even $m \ge 5$ (sharp at $m = 4$) and $t - 12$ at $b_1 = t + 5$ for all odd $m \ge 6$ (sharp at $m = 5$).
+  - Synced `ceexp v1.4.6` citations, `docs/api.md`, and `paper2/README.md`.
+- **Tests (`135` unit tests total)**:
+  - Added `test_power_of_two_boundary_lengths_and_fast_ce_generator` and `test_luroth_post_run_unique_block_maximum`.
+
 ## v1.4.5 (2026-12-03)
 Closes every finding from the external audit of `v1.4.4`, delivers major GMP & prefix-doubling speedups, and completes the Paper 2 oscillation & moments theory:
 - **`ceexp.expansions` & `ceexp.verify` (2.2× GMP ingestion + ~370× prefix-doubling fast-paths)**:

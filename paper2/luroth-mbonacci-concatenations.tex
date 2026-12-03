@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.14}
+\date{December 3, 2026. Version 1.0.15}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.5}.
+certificates are implemented and verified in \texttt{ceexp v1.4.6}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.5} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.6} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -697,7 +697,7 @@ Since $0 < \varepsilon < 1$, we obtain for all even $b \ge 12$:
   < \frac{3b^3 + 9b^2 + 9b + 66}{b^4}
   < \frac{3}{b - 3},
 \]
-where the rightmost inequality holds for all real $b$ because
+where the rightmost inequality holds for all real $b > 3$ because
 $3b^4 - (b - 3)(3b^3 + 9b^2 + 9b + 66) = 18b^2 - 39b + 198 > 0$. Since $\delta_{\mathrm{even}} < 3/9 < 1/2$,
 Theorem~\ref{thm:luroth-general}(1) applies with $M_{\mathrm{even}}(b) \ge 1$. For any integer
 $m \ge 1$: if $b \le 3 \cdot 2^m + 2$ (even), then $2^m \ge (b - 2)/3$ and
@@ -850,14 +850,47 @@ Enumerate $\mathcal{B}_m$ as $b_k = t + 2k + 2$ ($c = 3$) or $b_k = t + 2k + 3$ 
 $1 \le k \le t/2$. From the two-term perturbation expansions in the proof of
 Theorem~\ref{thm:ce-luroth} ($\delta_{\mathrm{even}} = 3/b + 9/b^2 + O(b^{-3})$,
 $\delta_{\mathrm{odd}} = 5/b + 20/b^2 + O(b^{-3})$), both parities satisfy
-$z_{\mathrm{next}}(b_k) = 1 - 2^m\delta = \frac{2k - 1}{t + 2k - 1} + O(t^{-2})$, so
-$1/z_{\mathrm{next}}(b_k) = 1 + \frac{t}{2k - 1} + O(k^{-2})$. Summing over $1 \le k \le t/2$:
+$z_{\mathrm{next}}(b_k) = 1 - 2^m\delta = \frac{2k - 1}{t + 2k - 1} + O(t^{-2})$, so writing
+$h := 2k - 1$ gives $1/z_{\mathrm{next}}(b_k) = 1 + \frac{t}{h} + O(h^{-2})$. To pass to the
+ceiling $A(b_k) = \lceil 1/z_{\mathrm{next}}(b_k) \rceil$: whenever $h \nmid t$, the distance from
+$t/h$ to the nearest integer is at least $1/h$, which strictly exceeds the $O(h^{-2})$ error for all
+sufficiently large~$h$; whenever $h \mid t$, since $h$ is odd it must divide $c \in \{3, 5\}$.
+Consequently, only $O(1)$ indices $k$ per block can change their ceiling value, contributing
+$O(1/t)$ to the block mean. Summing over $1 \le k \le t/2$:
 for the first moment, $\frac{2}{t}\sum_{k=1}^{t/2} \frac{t}{2k - 1} = 2(H_t - \frac{1}{2}H_{t/2})
 = \ln t + \ln 2 + \gamma + o(1)$, adding~$1$ from the leading constant and adding the mean ceiling
 excess $\frac{2}{t}\sum_{k=1}^{t/2} \bigl(\lceil t/(2k-1) \rceil - t/(2k-1)\bigr) = \gamma + o(1)$
 (by Dirichlet's mean fractional-part theorem) yields $\overline{A} = \ln t + 1 + \ln 2 + 2\gamma + o(1)$.
 For the second moment, $\overline{A^2} = \frac{2}{t}\sum_{k=1}^{t/2} \bigl(\frac{t}{2k-1}\bigr)^2 + O(\ln t)
 = 2t\sum_{k=1}^\infty \frac{1}{(2k-1)^2} + O(\ln t) = \frac{\pi^2}{4}\,t + O(\ln t)$.
+\end{proof}
+
+\begin{corollary}[Unique block maximum of the post-run L\"uroth denominator]\label{cor:luroth-block-max}
+Fix a parity ($c = 3$ even, $c = 5$ odd) and put $t := c \cdot 2^m$. Then the maximum post-run
+L\"uroth denominator over the complete block $\mathcal{B}_m$ is attained \emph{uniquely} at the
+first base $b_1 \in \mathcal{B}_m$, with exact value
+\[
+  \max_{b \in \mathcal{B}_m} A(b) =
+  \begin{cases}
+    t - 4,  & \text{even block } (c = 3,\; b_1 = t + 4) \text{ for all } m \ge 5 \text{ (sharp at } m = 4\text{)},\\
+    t - 12, & \text{odd block } (c = 5,\; b_1 = t + 5) \text{ for all } m \ge 6 \text{ (sharp at } m = 5\text{)}.
+  \end{cases}
+\]
+\end{corollary}
+
+\begin{proof}
+At $b_1 = t + 4$ (even), substituting $b = t + 4$ and $\varepsilon = 13/b + O(b^{-2})$ into the
+explicit $\delta_{\mathrm{even}}$ formula of Theorem~\ref{thm:ce-luroth} yields
+$1/z_{\mathrm{next}}(b_1) = b - 9 + \frac{91 + O(1/b)}{b} = t - 5 + \frac{91 + O(1/b)}{t + 4}$.
+For every $m \ge 5$ ($t \ge 96$), the fractional remainder lies strictly in $(0, 1)$, giving
+$A(b_1) = t - 4$ (whereas at $m = 4$, $t = 48$ gives $1/z_{\mathrm{next}}(52) \approx 44.28$, so
+$A(52) = 45$). Similarly, at $b_1 = t + 5$ (odd), substituting $b = t + 5$ and
+$\varepsilon = 13/b + O(b^{-2})$ into $\delta_{\mathrm{odd}}$ gives
+$1/z_{\mathrm{next}}(b_1) = t - 13 + \frac{324 + O(1/b)}{t + 5}$, whose fractional remainder lies
+strictly in $(0, 1)$ for every $m \ge 6$ ($t \ge 320$), giving $A(b_1) = t - 12$ (whereas at
+$m = 5$, $t = 160$ gives $1/z_{\mathrm{next}}(165) \approx 148.77$, so $A(165) = 149$). For every
+subsequent base $b_k \in \mathcal{B}_m$ ($k \ge 2$), $z_{\mathrm{next}}(b_k) \ge 3/t + O(t^{-2})$
+gives $A(b_k) \le t/3 + O(1) < A(b_1)$, establishing uniqueness.
 \end{proof}
 
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
@@ -926,7 +959,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.5} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.6} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued
