@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v1.3.7 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.3.8 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -86,8 +86,8 @@ src/ceexp/        expansions, formal Laurent engine (ceexp.laurent), block-wise 
 tests/            119 unit tests (OEIS references, formal Laurent engine, Paper 1 & 2 theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
-paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0.6)
-paper2/           LaTeX source and compiled PDF of Paper 2 (Version 1.0.7: Formal Laurent Dichotomies, Lüroth & m-bonacci)
+paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0.7)
+paper2/           LaTeX source and compiled PDF of Paper 2 (Version 1.0.8: Formal Laurent Dichotomies, Lüroth & m-bonacci)
 docs/             API reference, taxonomy of variants, and notes
 ```
 

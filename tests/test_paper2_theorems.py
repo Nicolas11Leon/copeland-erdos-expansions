@@ -685,6 +685,9 @@ class TestPaper2Theorems(unittest.TestCase):
         for b_cls in extremal_classes:
             b_val = 360360 if b_cls == 0 else b_cls
             self.assertEqual(pierce_len(3, b_val), 19)
+        # Tetranacci (m = 4): verify 66-digit minimal extremal base attains exact length 176
+        b4_min = 171221271467055349330702677746630599895373865819465048602473232000
+        self.assertEqual(pierce_len(4, b4_min), 176)
         # Verify the universal congruence D_m(b) ≡ -1 (mod r) for all 2 <= r <= D_m(m)
         for m, m_const in ((3, 14), (4, 171), (5, 2344)):
             self.assertEqual(((m - 2) * (m**m) + 1) // (m - 1), m_const)

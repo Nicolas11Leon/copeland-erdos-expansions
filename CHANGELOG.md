@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.3.8 (2026-12-03)
+Closes all three findings from the external audit of `v1.3.7` and adds two new proved results:
+- **`ceexp.expansions` (Lüroth interval certifier at upper endpoint $x = 1$)**:
+  - Updated `_interval_step`, `_certified_single_pass_reference`, and outward bit-pruning clamping in `_certify_rec` so that the closed right endpoint $x = 1 \in I_2 = [1/2, 1]$ is handled consistently everywhere: `certified_interval(luroth, "99")` now returns `[2, 2, 2, 2, 2, 2]` (instead of `[]`) and passes `verify_bfile` with `status == "OK"`.
+- **Paper 1 (`Version 1.0.7`) & `experiments/series_exp.py`**:
+  - Added **Proposition (`prop:qr-oscillation`)**: proves via the Prime Number Theorem and Proposition 21 that the heuristic quadratic-residue curve $H_j = (1 + f_j)/2$ jumps by $|H_{j+1} - H_j| \ge 0.2025 - o(1)$ for every odd $j \to \infty$ (hence has no limit), and corrected the empirical odd-block description to note movement *toward* $3/4$ (falling on 3- and 7-digit blocks, rising on 5-digit blocks from `0.540` to `0.728`).
+  - Refined Lemma 14 wording (`already holds from k = 3` in base 10).
+  - Upgraded `experiments/series_exp.py` to assert every denominator $a_k$ on both integer endpoints and compute all logarithms/ratios via 60-digit `Decimal` directed rounding (`ROUND_FLOOR` / `ROUND_CEILING`), eliminating float-subtraction cancellation at arbitrary $K$.
+- **Paper 2 (`Version 1.0.8`)**:
+  - Added the explicit 66-digit minimal extremal tetranacci base $b_4^{\min}$ attaining $L_{\max}(4) = 176$ (among $536{,}870{,}912$ admissible classes modulo $\operatorname{lcm}(1, \dots, 171)$) to Corollary 3, verified in `tests/test_paper2_theorems.py`.
+  - Synced `ceexp v1.3.8` citations.
+
 ## v1.3.7 (2026-12-03)
 Closes all three findings from the external audit of `v1.3.6` and strengthens both newly added theorems:
 - **`ceexp.expansions` (`luroth` endpoint $x = 1$)**:
