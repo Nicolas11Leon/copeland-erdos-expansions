@@ -27,7 +27,7 @@
 \title[L\"uroth perturbations and $m$-bonacci Pierce chains]{L\"uroth perturbations, $m$-bonacci remainder chains, and deeper Pierce prefixes of concatenation constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 2, 2026. Version 0.2 (Draft)}
+\date{December 2, 2026. Version 0.2.1 (Draft)}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, interval arithmetic}
 
@@ -250,9 +250,10 @@ $\frac{1}{K}\sum_{k=1}^K \ln a_k \in [1.2396, 1.2711]$ (average $1.2583$). Under
 L\"uroth law, the expected longest run of $2$'s in $K \approx 17{,}000$ terms is
 $\approx \log_2(K/2) \approx 13.1$, and a $5$-repeat of a $2$-cycle such as $[3, 2]$ has
 single-position probability $(1/12)^5 \approx 4 \times 10^{-6}$ (expected $\approx 4$ times across
-$59 \times 17{,}000 \approx 10^6$ positions). Across all $59$ bases of $\mathrm{CE}_b$, every
-observed constant run of $2$'s has length $\le 9$ and every $2$-cycle echo has $\le 5$ repeats,
-showing zero anomalous runs or echoes above the generic i.i.d.\ baseline. In the same $59$-base
+$59 \times 17{,}000 \approx 10^6$ positions). Across all $59$ bases of $\mathrm{CE}_b$, maximum
+constant runs of $2$'s range from $10$ to $19$ (median $13$, matching the i.i.d.\ expectation
+$\approx 13.1$) and every $2$-cycle echo has $\le 5$ repeats (maximum $5$ at $b = 2$), showing zero
+anomalous runs or echoes above the generic i.i.d.\ baseline. In the same $59$-base
 sweep, the Engel expansion of $\mathrm{CE}_b$ has \emph{zero} constant runs of length $\ge 3$ ($53$
 bases have maximum run $1$, and only $b \in \{2, 3, 5, 6, 10, 20\}$ reach length $2$).
 
