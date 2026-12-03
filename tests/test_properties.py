@@ -156,6 +156,82 @@ class TestProperties(unittest.TestCase):
         self.assertEqual([t.denominator for t in terms4], [3, 96, 10**6])
         self.assertEqual(terms4[2].u_exact, Fraction(0))
 
+    def test_blockwise_series_input_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            ceexp.blockwise_series([(1, 1)], base=1)
+        with self.assertRaises(ValueError):
+            ceexp.blockwise_series([(8, 1)], base=3, carry="signed")
+        with self.assertRaises(ValueError):
+            ceexp.blockwise_series([(8, 1)], base=3, carry="ceil")
+        with self.assertRaises(ValueError):
+            ceexp.blockwise_series([(-1, 1)], base=10)
+        with self.assertRaises(ValueError):
+            ceexp.blockwise_series([(0, 0)], base=10)
+
+    def test_blockwise_series_differential_exact_oracle(self) -> None:
+        import random
+
+        def exact_oracle(
+            blks: list[tuple[int, int]], base: int, carry: str
+        ) -> list[tuple[int, Fraction]]:
+            target = Fraction(0)
+            acc = Fraction(0)
+            pos = 0
+            out: list[tuple[int, Fraction]] = []
+            for value, ndig in blks:
+                pos += ndig
+                if value == 0:
+                    continue
+                b_pos = base**pos
+                block_frac = Fraction(value, b_pos)
+                target += block_frac
+                if carry == "none":
+                    a = (2 * b_pos + value) // (2 * value)
+                    err = abs(block_frac - Fraction(1, a))
+                    out.append((a, Fraction(a * a) * err))
+                    continue
+                x = target - acc
+                if carry == "ceil":
+                    if x <= 0:
+                        continue
+                    a = -(-x.denominator // x.numerator)
+                    sign = 1
+                else:
+                    if x == 0:
+                        continue
+                    sign = 1 if x > 0 else -1
+                    ax = abs(x)
+                    a = (2 * ax.denominator + ax.numerator) // (2 * ax.numerator)
+                acc += Fraction(sign, a)
+                out.append((sign * a, Fraction(a * a) * abs(target - acc)))
+            return out
+
+        rng = random.Random(20261202)
+        for base in (2, 3, 5, 7, 10, 16):
+            for _ in range(35):
+                n_blks = rng.randint(1, 7)
+                blks = []
+                for _ in range(n_blks):
+                    ndig = rng.randint(1, 3)
+                    val = 0 if rng.random() < 0.15 else rng.randrange(base**ndig)
+                    blks.append((val, ndig))
+                for carry in ("ceil", "signed", "none"):
+                    got = ceexp.blockwise_series(blks, base=base, carry=carry)
+                    exp = exact_oracle(blks, base, carry)
+                    self.assertEqual(
+                        [(t.denominator, t.u_exact) for t in got],
+                        exp,
+                        f"mismatch for base={base} carry={carry} blks={blks}",
+                    )
+        # Explicit negative-residual signed case (overshoot followed by smaller block)
+        neg_blks = [(4, 1), (1, 2), (2, 1)]
+        for carry in ("ceil", "signed"):
+            got = ceexp.blockwise_series(neg_blks, base=10, carry=carry)
+            self.assertEqual(
+                [(t.denominator, t.u_exact) for t in got],
+                exact_oracle(neg_blks, 10, carry),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

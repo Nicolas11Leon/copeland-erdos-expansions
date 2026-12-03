@@ -17,7 +17,8 @@ import time
 import tracemalloc
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 try:
     import mpmath
@@ -235,14 +236,19 @@ def run_benchmark(
         for mode in modes:
             exp_fn = EXPANSIONS[mode]
             truth, cert_ms, cert_kb = _measure(
-                lambda: certified_interval(exp_fn, digits), measure_memory=measure_memory
+                partial(certified_interval, exp_fn, digits), measure_memory=measure_memory
             )
             max_terms = len(truth)
             engines: dict[str, object] = {}
 
-            def record(label: str, fn: Callable[[], list[int]]) -> None:
+            def record(
+                label: str,
+                fn: Callable[[], list[int]],
+                _truth: list[int] = truth,
+                _engines: dict[str, object] = engines,
+            ) -> None:
                 cand, ms, kb = _measure(fn, measure_memory=measure_memory)
-                div_k = first_divergence_index(truth, cand)
+                div_k = first_divergence_index(_truth, cand)
                 entry: dict[str, object] = {
                     "terms_produced": len(cand),
                     "first_divergence_k": div_k,
@@ -251,7 +257,7 @@ def run_benchmark(
                 if kb is not None:
                     entry["peak_kb"] = kb
                 if div_k is not None:
-                    t_val = truth[div_k - 1]
+                    t_val = _truth[div_k - 1]
                     e_val = cand[div_k - 1]
                     entry["truth_term"] = (
                         f"-{int_to_digits(-t_val)}" if t_val < 0 else int_to_digits(t_val)
@@ -259,7 +265,7 @@ def run_benchmark(
                     entry["engine_term"] = (
                         f"-{int_to_digits(-e_val)}" if e_val < 0 else int_to_digits(e_val)
                     )[:24]
-                engines[label] = entry
+                _engines[label] = entry
 
             record("float64", partial(run_float64, digits, mode, max_terms))
             for prec in decimal_precs:

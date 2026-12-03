@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.3.5 (2026-12-02)
+Hardening and hygiene release closing all remaining items from the deep audit of `v1.3.4`:
+- **`ceexp.series` (strict block-domain validation & differential oracle testing)**:
+  - `blockwise_series` now validates `base >= 2`, `ndig >= 1`, and `0 <= value < base**ndig` for every block, raising `ValueError` on invalid inputs instead of `ZeroDivisionError` (in `signed`) or silent nonsense (in `ceil`).
+  - Added `test_blockwise_series_input_validation` and `test_blockwise_series_differential_exact_oracle` (seeded randomized differential test against an exact `Fraction` oracle across 6 bases and all 3 carry modes) in `tests/test_properties.py` (`117` unit tests total).
+- **`ceexp.laurent` & code hygiene**:
+  - Explicitly documented in `src/ceexp/laurent.py` that the symbolic branching engine operates algebraically in general $\mathbb{Q}((t))$ while Paper 2 Theorem 3's asymptotic concatenation guarantees apply to nonnegative integer sequences $(u_n)$.
+  - Resolved strict `ruff` (`B023` closures in `src/ceexp/benchmark.py`, `UP035` `collections.abc` imports across `src/ceexp/`) and added `[[tool.mypy.overrides]]` for optional `gmpy2` and `mpmath` in `pyproject.toml`.
+- **Paper 1 (`Version 1.0.4`) & Paper 2 (`Version 1.0.5`)**:
+  - Added explicit cross-reference in Paper 1 noting that the $m$-bonacci numerical observation is completely resolved by Paper 2 Theorem 2.
+  - Synced `ceexp v1.3.5` references in Paper 2 (`Version 1.0.5`).
+
 ## v1.3.4 (2026-12-02)
 Closes all findings from the external audit of `v1.3.3` and upgrades Paper 2's Proposition 5 to a complete classification across all bases $b \ge 2$:
 - **`ceexp.series` (certified interval accumulator + exact rational boundary fallback)**:

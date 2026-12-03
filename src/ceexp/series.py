@@ -83,8 +83,17 @@ class SeriesTerm:
 
 
 def blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]:
+    if base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
     if carry not in CARRY_MODES:
         raise ValueError(f"unknown carry mode {carry!r}")
+    for idx_blk, (value, ndig) in enumerate(blks):
+        if ndig < 1:
+            raise ValueError(f"block {idx_blk}: ndig must be >= 1, got {ndig}")
+        if not (0 <= value < base**ndig):
+            raise ValueError(
+                f"block {idx_blk}: value {value} out of range [0, {base}**{ndig})"
+            )
     total = sum(n for _, n in blks)
     W = 2 * total + 60                      # fixed-point precision, in base-`base` digits
     S = base**W
