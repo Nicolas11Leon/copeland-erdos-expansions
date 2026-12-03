@@ -1,8 +1,8 @@
-# Paper 2 (Version 1.0.4)
+# Paper 2 (Version 1.0.5)
 
 `luroth-mbonacci-concatenations.tex` is the camera-ready source of the second paper,
 building on Paper 1 (`../paper/expansions-copeland-erdos.pdf`, `doi:10.5281/zenodo.24693622`)
-and `ceexp v1.3.4`.
+and `ceexp v1.3.5`.
 
 It establishes:
 1. The **General Lüroth Left/Right Perturbation Theorem** (finite rationals, fixed points, and arbitrary $q$-cycles) with closed-form Champernowne approximants $R_{b,k}$ (Eq. 1) matching all nine certified $C_b$ anomalies with zero integer error, contrasted with the 59-base $\mathrm{CE}_b$ i.i.d. Lüroth–Khinchin baseline.

@@ -10,7 +10,7 @@ import decimal
 import functools
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 from .constant import int_from_digits, int_to_digits
 from .expansions import certified_interval, continued_fraction

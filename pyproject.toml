@@ -55,3 +55,7 @@ ceexp = ["py.typed"]
 
 [tool.setuptools.dynamic]
 version = { attr = "ceexp.__version__" }
+
+[[tool.mypy.overrides]]
+module = ["gmpy2", "gmpy2.*", "mpmath", "mpmath.*"]
+ignore_missing_imports = true

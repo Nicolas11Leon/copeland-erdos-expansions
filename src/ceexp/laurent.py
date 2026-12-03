@@ -1,16 +1,23 @@
 """Formal Laurent series branching engine in Q((t)) (t = 1/b) for concatenation constants.
 
 Implements the constructive quasipolynomial-jump dichotomy algorithm of Paper 2 for
-Pierce, Engel, and Luroth expansions of base-b concatenations F(t) = sum_{n>=1} u_n t^n.
-Uses only Python's standard library (fractions.Fraction) with exact rational arithmetic.
+Pierce, Engel, and Luroth expansions of formal power series F(t) = sum_{n>=1} u_n t^n
+with u_1 > 0 over Q((t)). Uses only Python's standard library (fractions.Fraction) with
+exact rational arithmetic.
+
+Note on coefficient domains: the symbolic branching engine operates algebraically in
+general Q((t)) (allowing arbitrary rational coefficients u_n for n >= 2), while the
+asymptotic concatenation guarantees of Paper 2 (such as x_b < F(1/b) and the carry-side
+jump/run exponents of Theorem 3) apply specifically to nonnegative integer sequences (u_n).
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 import math
-from typing import Literal, Sequence
+from typing import Literal
 
 ExpansionKind = Literal["pierce", "engel", "luroth"]
 

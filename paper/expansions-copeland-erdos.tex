@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 2, 2026. Version 1.0.3}
+\date{December 2, 2026. Version 1.0.4}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -661,7 +661,10 @@ $Q_2(b_2^2 - 1)\Delta_b < \frac{kb}{b^2 - kb + 1} < 1$ and Part~2 applies.
 $6 \le b \le 100$ in \texttt{tests/test\_theorems\_v07.py}
 (\texttt{test\_\allowbreak m\_\allowbreak bonacci\_\allowbreak numerical\_\allowbreak observation}),
 the generating rationals $b^{m-1} / (b^m - \sum_{j=0}^{m-1} b^j)$ begin with $[b - 2, b - 1, b]$
-but exhibit non-constant Pierce length in $b$.
+but exhibit non-constant Pierce length in $b$. This observation is completely resolved in our
+companion paper (\texttt{paper2/\allowbreak luroth-\allowbreak mbonacci-\allowbreak concatenations.pdf}, Theorem~2), which proves the
+universal $4$-term prefix and fifth-remainder bottleneck $r_5 = D_m(m) \bmod (b - m)$ for all
+$m \ge 3$ and $b \ge m$.
 
 In sharp contrast to the rational-approximant families above, the base-$b$ prime concatenation
 $\mathrm{CE}_b$ exhibits only polynomial early Pierce growth:
