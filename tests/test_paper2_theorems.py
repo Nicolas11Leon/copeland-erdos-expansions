@@ -617,6 +617,53 @@ class TestPaper2Theorems(unittest.TestCase):
             self.assertEqual(eng[:4], [b // 2, (2 * b) // 3 - 1, 6 * b + 7, 6 * b + 7])
             self.assertGreater(eng[4], 6 * b + 7)
 
+        # Complete iff classification (Proposition 5):
+        # 1) Exhaustive certification for all 2 <= b <= 221: only b = 10 and b = 20 satisfy a_3 = a_4.
+        small_hits: list[tuple[int, list[int]]] = []
+        for b in range(2, 222):
+            eng = ceexp.certified_base_interval(
+                ceexp.engel, ceexp.concatenation_digits(40, b), base=b, max_terms=5
+            )
+            self.assertGreaterEqual(len(eng), 5)
+            if eng[2] == eng[3]:
+                small_hits.append((b, eng[:5]))
+        self.assertEqual(
+            small_hits,
+            [(10, [5, 6, 15, 15, 20]), (20, [10, 13, 17, 17, 27])],
+        )
+
+        # 2) All 35 residue classes r (mod 42) with 6 \nmid r for b >= 222:
+        #    7-prime polynomial certificate proves a_4 > a_3 unconditionally.
+        for r in range(42):
+            if r % 6 == 0:
+                continue
+            b0 = 222 + ((r - 222) % 42)
+            steps = ceexp.trace_formal_branch(primes7, "engel", 3, residue=b0)
+            bt = [Fraction(b0), Fraction(42)]
+            b7 = _p_pow(bt, len(primes7))
+            c_lo: list[Fraction] = [Fraction(0)]
+            for i, pr in enumerate(primes7):
+                c_lo = _p_add(c_lo, _p_mul([Fraction(pr)], _p_pow(bt, len(primes7) - 1 - i)))
+            c_hi = _p_add(c_lo, [Fraction(1)])
+            a3_t: list[Fraction] = [Fraction(0)]
+            for j in range(3):
+                aj_t: list[Fraction] = [Fraction(0)]
+                for deg, coeff in enumerate(steps[j].polynomial):
+                    if coeff != 0:
+                        aj_t = _p_add(aj_t, _p_mul([coeff], _p_pow(bt, deg)))
+                self.assertTrue(all(c.denominator == 1 for c in aj_t))
+                for poly in (
+                    _p_sub(_p_mul(aj_t, c_lo), b7),
+                    _p_sub(b7, _p_mul(_p_sub(aj_t, [Fraction(1)]), c_hi)),
+                ):
+                    self.assertTrue(all(c >= 0 for c in poly) and poly[0] > 0)
+                c_lo = _p_sub(_p_mul(aj_t, c_lo), b7)
+                c_hi = _p_sub(_p_mul(aj_t, c_hi), b7)
+                if j == 2:
+                    a3_t = aj_t
+            strict = _p_sub(b7, _p_mul(a3_t, c_hi))
+            self.assertTrue(all(c >= 0 for c in strict) and strict[0] > 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 2, 2026. Version 1.0.3}
+\date{December 2, 2026. Version 1.0.4}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.3.0}.
+certificates are implemented and verified in \texttt{ceexp v1.3.4}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.3.0} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.3.4} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -472,37 +472,60 @@ on any branch at any index $j \ge 1$ in either Pierce or Engel.
 
 Corollary~\ref{cor:ce-quasipoly} rules out unbounded runs caused by formal termination, but does
 not forbid two consecutive quasipolynomials $q_k(b)$ and $q_{k+1}(b)$ from coinciding identically
-on a congruence class. Indeed, an exact length-$2$ Engel repetition occurs for all sufficiently
-large multiples of~$6$:
+on a congruence class. Indeed, an exact length-$2$ Engel repetition at positions $3$ and $4$ is
+completely classified across all bases $b \ge 2$:
 
-\begin{proposition}[Universal length-$2$ Engel repetition in $\mathrm{CE}_b$ for $6 \mid b$]\label{prop:ce-engel-222}
-For every base $b \equiv 0 \pmod 6$ with $b \ge 222$ (sharp; fails at $b = 216$, where
-$a_3 = 1{,}303 < 1{,}304 = a_4$), the Engel expansion of $\mathrm{CE}_b$ satisfies
+\begin{proposition}[Complete classification of $a_3 = a_4$ in the Engel expansion of $\mathrm{CE}_b$]\label{prop:ce-engel-222}
+For every integer base $b \ge 2$, the Engel expansion of $\mathrm{CE}_b$ satisfies
+\[
+  a_3^{\mathrm{Eng}}(\mathrm{CE}_b) = a_4^{\mathrm{Eng}}(\mathrm{CE}_b)
+  \quad\Longleftrightarrow\quad
+  b \in \{10, 20\} \;\text{ or }\; (6 \mid b \text{ and } b \ge 222).
+\]
+In every such base the constant run has length exactly~$2$ ($a_5 > a_4$):
+at $b = 10$ the prefix is $[5, 6, 15, 15, 20]$, at $b = 20$ it is $[10, 13, 17, 17, 27]$, and for
+every $b \equiv 0 \pmod 6$ with $b \ge 222$ (sharp; fails at $b = 216$, where
+$a_3 = 1{,}303 < 1{,}304 = a_4$),
 \[
   (a_1, a_2, a_3, a_4) = \left(\frac{b}{2},\; \frac{2b}{3} - 1,\; 6b + 7,\; 6b + 7\right),
-  \qquad a_5 > 6b + 7,
+  \qquad a_5 > 6b + 7.
 \]
-exhibiting an exact length-$2$ constant repetition at positions $3$ and $4$.
+In particular, the set of bases with $a_3^{\mathrm{Eng}}(\mathrm{CE}_b) = a_4^{\mathrm{Eng}}(\mathrm{CE}_b)$
+has exact natural density
+\[
+  \lim_{B \to \infty}
+  \frac{\#\{\,2 \le b \le B : a_3^{\mathrm{Eng}}(\mathrm{CE}_b) = a_4^{\mathrm{Eng}}(\mathrm{CE}_b)\,\}}{B - 1}
+  = \frac{1}{6}.
+\]
 \end{proposition}
 
 \begin{proof}
-For $b = 222 + 6t$ ($t \ge 0$), the first seven primes $(2, 3, 5, 7, 11, 13, 17)$ are single
-base-$b$ digits, giving $N_-(t)/b(t)^7 < \mathrm{CE}_b < (N_-(t) + 1)/b(t)^7$ where
-$N_-(t) = \sum_{i=1}^7 p_i b(t)^{7-i}$. Propagating the Engel map $y' = a y - 1$ (which preserves
-interval order) through $a_1 = 3t + 111$, $a_2 = 4t + 147$, $a_3 = a_4 = 36t + 1{,}339$ requires
+For every $2 \le b \le 221$, exact integer interval arithmetic on the $40$-prime bracket of
+$\mathrm{CE}_b$ certifies the first five Engel denominators and shows that $a_3 = a_4$ holds only
+at $b = 10$ and $b = 20$, with $a_5 > a_4$ in both cases. For $b \ge 222$, the first seven primes
+$(2, 3, 5, 7, 11, 13, 17)$ are single base-$b$ digits, giving
+$N_-(b)/b^7 < \mathrm{CE}_b < (N_-(b) + 1)/b^7$ where $N_-(b) = \sum_{i=1}^7 p_i b^{7-i}$.
+When $6 \mid b$, write $b(t) = 222 + 6t$ ($t \ge 0$). Propagating the order-preserving Engel map
+$y' = a y - 1$ through $a_1 = 3t + 111$, $a_2 = 4t + 147$, $a_3 = a_4 = 36t + 1{,}339$ reduces to
 eight polynomial inequalities $a_j N_{-,j-1}(t) > b(t)^7$ and $(a_j - 1) N_{+,j-1}(t) < b(t)^7$
 ($1 \le j \le 4$), plus the ninth inequality $b(t)^7 - a_4 N_{+,4}(t) > 0$ certifying $a_5 > a_4$.
-All nine polynomials in $t$ have strictly positive constant terms and nonnegative coefficients for
-every $t \ge 0$ (verified in exact $\mathbb{Q}[t]$ arithmetic in
-\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
+When $6 \nmid b$, partition into the $35$ residue classes $b \equiv r \pmod{42}$ with $6 \nmid r$
+and set $b(t) = b_0(r) + 42t$ ($t \ge 0$), where $b_0(r) \ge 222$ is the smallest integer $\ge 222$
+in the class. For each class, the six inequalities certifying the formal Engel triple
+$(a_1, a_2, a_3)$ from \texttt{ceexp.laurent} together with $b(t)^7 - a_3(t) N_{+,3}(t) > 0$
+certify $a_4 > a_3$. Every resulting polynomial in $t$ across all $36$ parameterizations has
+strictly positive constant term and nonnegative coefficients for $t \ge 0$ (verified in exact
+$\mathbb{Z}[t]$ arithmetic in
+\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}). The natural density
+$1/6$ follows immediately.
 \end{proof}
 
 As an illustration of Case~(2), Champernowne's generating series $F_{C}(t) = t/(1-t)^2$ terminates
 at $j = 2$ in \emph{both} Pierce ($q_1 = b - 2$, $q_2 = (b - 1)^2$, drop-side jump
 $b_4(C_b) = \Theta(b^{b-6})$) and Engel ($P_1(b) = b - 2$, $r_1(t) = t$ with $\alpha_1 = +1 > 0$
 gives $\eta_1 = 1$, $a_1 = b - 1$, $y_1(t) = t/(1-t)$, hence $a_2 = b - 1$ and $r_2(t) \equiv 0$,
-immediately recovering the exact run length $b - 3$ of~\cite{LP26} via
-$(b - 1 - 1 - 1)/1 = b - 3$). On $F_{\mathrm{CE}}(t)$, executing \texttt{ceexp.laurent} produces
+yielding run length $(b - 1 - 1 - 1)/1 + O(1) = b - 3 + O(1)$ from Theorem~\ref{thm:dichotomy};
+the exact equality $b - 3$ then follows from the exit boundary inequality proved in~\cite{LP26}). On $F_{\mathrm{CE}}(t)$, executing \texttt{ceexp.laurent} produces
 Table~\ref{tab:dichotomy-ce}, recovering the exact moduli $2, 6, 42$, the $90$-branch Pierce and
 $109$-branch Engel partitions at $k = 4$, and the exact $b \equiv 0 \pmod{M_k}$ Pierce trajectory
 up to $k = 8$.
@@ -679,7 +702,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.3.0} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.3.4} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

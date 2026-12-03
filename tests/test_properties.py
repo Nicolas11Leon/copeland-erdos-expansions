@@ -144,6 +144,18 @@ class TestProperties(unittest.TestCase):
             self.assertGreater(len(full), 5)
             self.assertEqual(ceexp.certified_interval(fn, digits, max_terms=0), [])
 
+    def test_signed_carry_exact_zero_residual_omits_spurious_term(self) -> None:
+        # 1/3 + 1/96 = 11/32 = 0.34375; the third block completes 0.34375 with
+        # exact residual 0, so no spurious third denominator may be emitted.
+        terms = ceexp.blockwise_series([(3, 1), (437, 3), (5, 1)], base=10, carry="signed")
+        self.assertEqual([t.denominator for t in terms], [3, 96])
+        self.assertEqual(terms[0].u_exact, Fraction(3, 10))
+        self.assertEqual(terms[1].u_exact, Fraction(96 * 96, 20000))
+        # Adding a fourth nonzero block after exact zero residual resumes cleanly.
+        terms4 = ceexp.blockwise_series([(3, 1), (437, 3), (5, 1), (1, 1)], base=10, carry="signed")
+        self.assertEqual([t.denominator for t in terms4], [3, 96, 10**6])
+        self.assertEqual(terms4[2].u_exact, Fraction(0))
+
 
 if __name__ == "__main__":
     unittest.main()
