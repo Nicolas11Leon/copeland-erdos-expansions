@@ -540,6 +540,14 @@ def _resolve_fast_mode(
     return None, None
 
 
+def _validate_decimal_digits(digits: str) -> str:
+    if not isinstance(digits, str):
+        raise TypeError(f"digits must be str, got {type(digits).__name__}")
+    if digits and not (digits.isascii() and digits.isdigit()):
+        raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
+    return digits
+
+
 def certified_interval(
     expansion: Callable[..., list[int]], digits: str, **kw: Any
 ) -> list[int]:
@@ -553,6 +561,7 @@ def certified_interval(
     ``functools.partial`` bindings with default ``guard=40``), and ``gmpy2.mpz``
     automatically when installed.
     """
+    _validate_decimal_digits(digits)
     mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode == "continued_fraction":
         return _certified_cf_block_recursive(digits, max_terms=max_terms)

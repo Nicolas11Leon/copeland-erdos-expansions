@@ -20,7 +20,11 @@ def residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[i
 
 
 def legendre(a: int, p: int) -> int:
-    """Legendre symbol (a/p) for an odd prime p, by Euler's criterion."""
+    """Legendre symbol (a/p) for an odd prime p, by Euler's criterion.
+
+    Primality of p is verified deterministically below 2^64 (12-base Miller-Rabin)
+    and via Baillie-PSW (strong probable prime) for p >= 2^64.
+    """
     if p < 3 or p % 2 == 0 or not _is_prime_mr(p):
         raise ValueError(f"p must be an odd prime, got {p}")
     t = pow(a % p, (p - 1) // 2, p)
@@ -96,7 +100,7 @@ def _strong_lucas_prp(n: int) -> bool:
 
 
 def _is_prime_mr(n: int) -> bool:
-    """Deterministic primality up to 3.317e24 (12-base MR) and Baillie-PSW beyond."""
+    """Deterministic primality below 2^64 (12-base MR) and Baillie-PSW strong probable prime for n >= 2^64."""
     if n < 2:
         return False
     for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
@@ -173,7 +177,11 @@ def _prime_factors(n: int) -> set[int]:
 
 
 def multiplicative_order(a: int, p: int) -> int:
-    """Order of a modulo the prime p (a not divisible by p), using Pollard's rho."""
+    """Order of a modulo the prime p (a not divisible by p), using Pollard's rho.
+
+    Primality of p and of factors of p - 1 is verified deterministically below 2^64
+    and via Baillie-PSW (strong probable prime) for integers >= 2^64.
+    """
     if p < 2 or not _is_prime_mr(p):
         raise ValueError(f"p must be prime, got {p}")
     if a % p == 0:

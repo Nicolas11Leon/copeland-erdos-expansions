@@ -31,6 +31,10 @@ class BFileVerification:
 
 def engel_decimal(digits: str, count: int) -> list[int]:
     """Engel expansion using an isolated local Decimal context."""
+    if not digits:
+        return []
+    if not (digits.isascii() and digits.isdigit()):
+        raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
     with decimal.localcontext() as ctx:
         ctx.prec = len(digits) + 60
         x = decimal.Decimal("0." + digits)
@@ -46,6 +50,10 @@ def engel_decimal(digits: str, count: int) -> list[int]:
 
 def pierce_decimal(digits: str, count: int) -> list[int]:
     """Pierce expansion using an isolated local Decimal context."""
+    if not digits:
+        return []
+    if not (digits.isascii() and digits.isdigit()):
+        raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
     with decimal.localcontext() as ctx:
         ctx.prec = len(digits) + 60
         x = decimal.Decimal("0." + digits)

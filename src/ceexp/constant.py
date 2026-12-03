@@ -39,36 +39,53 @@ def unlimited_int_digits() -> Iterator[None]:
         sys.set_int_max_str_digits(old)
 
 
-def _int_from_digits_dc(digits: str, pow10_cache: dict[int, int]) -> int:
+def _active_str_limits() -> tuple[int, int]:
+    """Return (chunk_digits, safe_bit_len) strictly below the active int<->str limit."""
+    limit = sys.get_int_max_str_digits()
+    if limit == 0 or limit >= 4300:
+        return _STR_CHUNK, _SAFE_BIT_LEN
+    chunk = max(1, min(_STR_CHUNK, limit // 2))
+    safe_bits = max(1, int((limit - 1) * 3.321928) - 2)
+    return chunk, safe_bits
+
+
+def _int_from_digits_dc(digits: str, pow10_cache: dict[int, int], chunk: int) -> int:
     n = len(digits)
-    if n <= _STR_CHUNK:
+    if n <= chunk:
         return int(digits)
     mid = n // 2
     right_len = n - mid
     if right_len not in pow10_cache:
         pow10_cache[right_len] = 10**right_len
     return (
-        _int_from_digits_dc(digits[:mid], pow10_cache) * pow10_cache[right_len]
-        + _int_from_digits_dc(digits[mid:], pow10_cache)
+        _int_from_digits_dc(digits[:mid], pow10_cache, chunk) * pow10_cache[right_len]
+        + _int_from_digits_dc(digits[mid:], pow10_cache, chunk)
     )
 
 
 def int_from_digits(digits: str) -> int:
-    """Parse an arbitrary-length decimal string without mutating global limits."""
+    """Parse an arbitrary-length ASCII decimal string without mutating global limits."""
+    if not isinstance(digits, str):
+        raise TypeError(f"digits must be str, got {type(digits).__name__}")
     if not digits:
         return 0
-    return _int_from_digits_dc(digits, {})
+    if not (digits.isascii() and digits.isdigit()):
+        raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
+    chunk, _ = _active_str_limits()
+    return _int_from_digits_dc(digits, {}, chunk)
 
 
-def _int_to_digits_dc(n: int, pow10_cache: dict[int, int]) -> str:
-    if n.bit_length() <= _SAFE_BIT_LEN:
+def _int_to_digits_dc(n: int, pow10_cache: dict[int, int], chunk: int, safe_bits: int) -> str:
+    if n.bit_length() <= safe_bits:
         return str(n)
     approx_digits = int(n.bit_length() * 0.3010299956639812) + 1
-    half = max(_STR_CHUNK, approx_digits // 2)
+    half = max(chunk, approx_digits // 2)
     if half not in pow10_cache:
         pow10_cache[half] = 10**half
     q, r = divmod(n, pow10_cache[half])
-    return _int_to_digits_dc(q, pow10_cache) + _int_to_digits_dc(r, pow10_cache).zfill(half)
+    return _int_to_digits_dc(q, pow10_cache, chunk, safe_bits) + _int_to_digits_dc(
+        r, pow10_cache, chunk, safe_bits
+    ).zfill(half)
 
 
 def int_to_digits(n: int) -> str:
@@ -77,7 +94,8 @@ def int_to_digits(n: int) -> str:
         raise ValueError("int_to_digits expects a non-negative integer")
     if n == 0:
         return "0"
-    return _int_to_digits_dc(n, {})
+    chunk, safe_bits = _active_str_limits()
+    return _int_to_digits_dc(n, {}, chunk, safe_bits)
 
 
 def primes_up_to(limit: int) -> list[int]:
