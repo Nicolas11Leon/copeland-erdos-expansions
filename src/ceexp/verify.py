@@ -36,6 +36,8 @@ def engel_decimal(digits: str, count: int) -> list[int]:
         x = decimal.Decimal("0." + digits)
         out = []
         for _ in range(count):
+            if x <= 0:
+                break
             a = int((1 / x).to_integral_value(rounding=decimal.ROUND_CEILING))
             out.append(a)
             x = a * x - 1
@@ -49,6 +51,8 @@ def pierce_decimal(digits: str, count: int) -> list[int]:
         x = decimal.Decimal("0." + digits)
         out = []
         for _ in range(count):
+            if x <= 0:
+                break
             b = int((1 / x).to_integral_value(rounding=decimal.ROUND_FLOOR))
             out.append(b)
             x = 1 - b * x

@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v1.4.1 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.4.2 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 

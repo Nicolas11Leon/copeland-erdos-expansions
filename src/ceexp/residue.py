@@ -32,8 +32,71 @@ def ten_is_square_mod(p: int) -> bool:
     return p % 40 in (1, 3, 9, 13, 27, 31, 37, 39)
 
 
+_DET_MR12_LIMIT = 1 << 64  # Below 2^64, 12-base MR is strictly deterministic; above, run BPSW.
+
+
+def _jacobi(a: int, n: int) -> int:
+    """Jacobi symbol (a/n) for odd n >= 3."""
+    a %= n
+    result = 1
+    while a != 0:
+        while a % 2 == 0:
+            a //= 2
+            if n % 8 in (3, 5):
+                result = -result
+        a, n = n, a
+        if a % 4 == 3 and n % 4 == 3:
+            result = -result
+        a %= n
+    return result if n == 1 else 0
+
+
+def _strong_lucas_prp(n: int) -> bool:
+    """Strong Lucas probable prime test with Selfridge Method A parameters."""
+    root = math.isqrt(n)
+    if root * root == n:
+        return False
+    d_param = 5
+    while True:
+        j = _jacobi(d_param, n)
+        if j == -1:
+            break
+        if j == 0:
+            return math.gcd(abs(d_param), n) == n
+        d_param = -(d_param + 2) if d_param > 0 else -(d_param - 2)
+    q_param = (1 - d_param) // 4
+    d_odd = n + 1
+    s = 0
+    while d_odd % 2 == 0:
+        d_odd //= 2
+        s += 1
+    u, v, qk = 1, 1, q_param % n
+    for bit in bin(d_odd)[3:]:
+        u = (u * v) % n
+        v = (v * v - 2 * qk) % n
+        qk = (qk * qk) % n
+        if bit == "1":
+            u_next = u + v
+            if u_next & 1:
+                u_next += n
+            v_next = d_param * u + v
+            if v_next & 1:
+                v_next += n
+            u = (u_next >> 1) % n
+            v = (v_next >> 1) % n
+            qk = (qk * q_param) % n
+    if u == 0 or v == 0:
+        return True
+    for _ in range(s - 1):
+        v = (v * v - 2 * qk) % n
+        qk = (qk * qk) % n
+        if v == 0:
+            return True
+    return False
+
+
 def _is_prime_mr(n: int) -> bool:
-    """Deterministic Miller-Rabin for 64-bit integers and strong probable prime beyond."""
+    """Deterministic primality up to 3.317e24 (12-base MR) and Baillie-PSW beyond."""
     if n < 2:
         return False
     for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
@@ -57,7 +120,9 @@ def _is_prime_mr(n: int) -> bool:
                 break
         else:
             return False
-    return True
+    if n < _DET_MR12_LIMIT:
+        return True
+    return _strong_lucas_prp(n)
 
 
 def _pollard_rho(n: int, rng: random.Random) -> int:

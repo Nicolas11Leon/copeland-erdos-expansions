@@ -329,6 +329,30 @@ class TestProperties(unittest.TestCase):
             l_expected = str((l_val.numerator * (10**nd)) // l_val.denominator).zfill(nd)[:nd]
             self.assertEqual(reconstruct_luroth(l_terms, nd), l_expected)
 
+    def test_multiplicative_order_and_decimal_helpers_regressions(self) -> None:
+        from ceexp.residue import _is_prime_mr, legendre, multiplicative_order
+        from ceexp.verify import engel_decimal, pierce_decimal
+
+        # 79-bit Sorenson-Webster 12-base Miller-Rabin pseudoprime must be rejected by BPSW.
+        sw12 = 318665857834031151167461
+        self.assertFalse(_is_prime_mr(sw12))
+        with self.assertRaises(ValueError):
+            legendre(41, sw12)
+
+        # Exact multiplicative order for prime p with sw12 | (p - 1).
+        p = 34415912646075364326085789
+        a = 18313114726912660933513424
+        self.assertTrue(_is_prime_mr(p))
+        self.assertEqual(multiplicative_order(a, p), 399165290221)
+
+        # Terminating decimal inputs must not raise DivisionByZero in engel_decimal / pierce_decimal.
+        self.assertEqual(engel_decimal("5", 4), [2])
+        self.assertEqual(pierce_decimal("5", 4), [2])
+        for k in range(1, 100):
+            s = f"{k:02d}"
+            self.assertGreaterEqual(len(engel_decimal(s, 20)), 1)
+            self.assertGreaterEqual(len(pierce_decimal(s, 20)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
