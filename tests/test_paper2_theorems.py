@@ -806,6 +806,25 @@ class TestPaper2Theorems(unittest.TestCase):
                     self.assertLessEqual(len(roots), m)
                     self.assertLess(len(roots), p)
 
+    def test_exact_periodicity_onset_m3_4_5(self) -> None:
+        """Verify periodicity starts strictly at b = m + D_m(m) + 1 (18, 176, 2350)."""
+        def pierce_len(m: int, b: int) -> int:
+            dm = b**m - sum(b**j for j in range(m))
+            n, d = b ** (m - 1), dm
+            cnt = 0
+            while n:
+                _, n = divmod(d, n)
+                cnt += 1
+            return cnt
+
+        for m, m_const, onset in ((3, 14, 18), (4, 171, 176), (5, 2344, 2350)):
+            self.assertEqual(m + m_const + 1, onset)
+            # At b = m + M, r_5 = M mod M = 0, so length is exactly 5.
+            self.assertEqual(pierce_len(m, onset - 1), 5)
+            # For b >= onset, r_5 = M > 0, so length is strictly > 5 forever.
+            for b in range(onset, onset + 40):
+                self.assertGreater(pierce_len(m, b), 5)
+
 
 if __name__ == "__main__":
     unittest.main()
