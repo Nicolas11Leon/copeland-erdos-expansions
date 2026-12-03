@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v1.2.0`)
+# `ceexp` API Reference (`v1.3.0`)
 
-`ceexp` provides interval-certified unit-fraction expansions, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
+`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.2.0"`)
+- `ceexp.__version__: str` (`"1.3.0"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 
@@ -42,6 +42,23 @@ Package metadata:
 - `primes_up_to(limit: int) -> list[int]`
 - `int_from_base_digits(digits: Sequence[int], base: int) -> int` (divide-and-conquer base-`b` to `int`)
 - `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` (thread-safe divide-and-conquer)
+
+## Formal Laurent Branching Engine (`ceexp.laurent`)
+
+Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the constructive quasipolynomial–jump/run dichotomy and order-$0$ collapse engine for any integer concatenation $F(t) = \sum_{n \ge 1} u_n t^n$:
+
+- `formal_pierce_tree(coeffs, steps, *, max_branches=4096) -> list[LaurentBranch]`  
+  Computes all congruence branches $b \equiv r \pmod{M_k}$, integer-valued polynomials, degrees, boundary constants $\gamma_j$, and formal termination flags for the Pierce expansion.
+- `formal_engel_tree(coeffs, steps, *, max_branches=4096) -> list[LaurentBranch]`  
+  Same formal branching engine for the Engel expansion.
+- `formal_luroth_tree(coeffs, steps, *, max_branches=4096) -> list[LaurentBranch]`  
+  Same formal branching engine for the Lüroth expansion (tracking order-$0$ collapse and lifts back to positive order).
+- `trace_formal_branch(coeffs, expansion, steps, *, residue=0) -> list[FormalStep]`  
+  Traces a single congruence trajectory $b \equiv \text{residue} \pmod{M_k}$ to arbitrary depth without branch explosion.
+- `eval_poly(coeffs, base) -> Fraction` / `LaurentBranch.evaluate(base) -> list[int]`  
+  Evaluates branch polynomials exactly at a matching base.
+- `LaurentBranch` fields: `modulus`, `residue`, `polynomials`, `degrees`, `gammas`, `terminated`, `termination_step`, `next_order`.
+- `FormalStep` fields: `step`, `degree`, `polynomial`, `leading_coeff`, `gamma`, `boundary_hit`, `tail_order`, `tail_leading`, `modulus_bound`, `terminated`.
 
 ## Block-wise Series & Residues (`ceexp.series`, `ceexp.residue`)
 

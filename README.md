@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v1.2.0 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.3.0 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ terms = certified_interval(engel, digits)   # proved terms (exact interval certi
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
 ```
 
-To run the full test suite from a local clone (`103` unit tests, standard library only):
+To run the full test suite from a local clone (`112` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -74,18 +74,20 @@ The two families are linked: `r(n)` is exactly the rounding error of the block-w
    Every published term is proved by outward-rounded exact interval arithmetic (`ceexp.certified_interval`), independently validated against **eight** OEIS reference sequences (Engel of $\pi$ [A006784](https://oeis.org/A006784) and $\sqrt{2}$ [A028254](https://oeis.org/A028254), Pierce of $\sqrt{2} - 1$ [A006275](https://oeis.org/A006275), Lüroth of $e - 2$ [A262597](https://oeis.org/A262597), greedy Egyptian of Catalan's constant [A118323](https://oeis.org/A118323), continued fraction of `C` [A030168](https://oeis.org/A030168), digits [A033308](https://oeis.org/A033308), and `d(n)` [A068670](https://oeis.org/A068670)). `ceexp.benchmark` quantifies silent divergence of `float64`, fixed `Decimal`, and uncertified truncation.
 3. **Algebraic structure of the residue and statistical blind spots.**
    Proved: `r(n) ≠ 0` for `pₙ ≠ 2, 5`; `r(n) ∈ ⟨10⟩ ⊂ (ℤ/pₙℤ)×`; quadratic character `(10/pₙ)^d(n)`; constant parity of `d(n)` on even-digit prime blocks; `r(n) = 1` iff `ord_{pₙ}(10) | d(n)`. On NIST STS, the base-10 residue gives `2` of `188` marginal results (`95/100`) on the first range and `0` of `188` on a disjoint range, while its all-quadratic-residue base-9 variant gives `0` of `188`, serving as proved negative controls for black-box randomness suites.
+4. **Paper 2: Unified formal Laurent theory across Pierce, Engel & Lüroth, and `ceexp.laurent`.**
+   Proves the General Lüroth Perturbation Theorem (finite rationals and arbitrary $q$-cycles, predicting all 9 certified Champernowne anomalies with 0 error, including `5,046` twos in $C_9$ and `127` repeats of `[2, 9]` in $C_{12}$), the Complete $m$-bonacci Pierce Remainder-Chain Theorem ($m \ge 3, b \ge m$), the per-branch **Quasipolynomial–Jump/Run Dichotomy** in $\mathbb{Q}((t))$ for Pierce and Engel (proving universal quasipolynomiality of $\mathrm{CE}_b$ for every fixed $k \ge 1$), and **Lüroth Order-$0$ Collapse** on $\mathrm{CE}_b$ (exact initial run of $\lfloor \log_2((b-3)/3) \rfloor$ twos for all even $b \ge 8$ and $\lfloor \log_2((b-4)/5) \rfloor$ for all odd $b \ge 9$, sharp). Implemented symbolically in `ceexp.laurent`.
 
-Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf).
+Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) (Paper 1) and [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) (Paper 2).
 
 ## Repository layout
 
 ```text
-src/ceexp/        expansions, block-wise series, residues, verifier, benchmark, CLI
-tests/            105 unit tests (OEIS references, Paper 1 & 2 theorem verifications, CLI & property tests)
+src/ceexp/        expansions, formal Laurent engine (ceexp.laurent), block-wise series, residues, verifier, benchmark, CLI
+tests/            112 unit tests (OEIS references, formal Laurent engine, Paper 1 & 2 theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0)
-paper2/           LaTeX source and compiled PDF of Paper 2 (Draft v0.4: Lüroth, m-bonacci & Dichotomy)
+paper2/           LaTeX source and compiled PDF of Paper 2 (Version 1.0: Formal Laurent Dichotomies, Lüroth & m-bonacci)
 docs/             API reference, taxonomy of variants, and notes
 ```
 

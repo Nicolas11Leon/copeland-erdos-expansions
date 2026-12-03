@@ -304,7 +304,7 @@ class TestPaper2Theorems(unittest.TestCase):
                         self.assertGreaterEqual(len(p), 6)
                         self.assertEqual(p[4], d_m // (b - m))
 
-    def test_ce_b_proposition3_universal_polynomial_proof_and_thresholds(self) -> None:
+    def test_ce_b_proposition6_universal_polynomial_proof_and_thresholds(self) -> None:
         primes = [2, 3, 5, 7, 11, 13, 17, 19, 23]
 
         def certify_all_k_ge(b_poly: list[Fraction], k0: int, q_polys: list[list[Fraction]]) -> None:
@@ -503,21 +503,78 @@ class TestPaper2Theorems(unittest.TestCase):
         # (3) Exact b_6 leading coefficients for b ≡ 0, 6, 12 (mod 18) and k=1..8 trajectory on 0 mod M_k
         expected_b6_leads = {0: Fraction(9, 13), 6: Fraction(9, 22), 12: Fraction(9, 4)}
         for res18, exp_lead in expected_b6_leads.items():
-            d, c = init_ce
-            for k in range(1, 7):
-                _, inv_c = ls_inv(d, c, len(c))
-                p_coeffs = [inv_c[d - m] for m in range(d + 1)]
-                r_tail = ls_trim(1, inv_c[d + 1 :])
-                assert r_tail is not None
-                if k == 6:
-                    self.assertEqual(d, 2)
-                    self.assertEqual(p_coeffs[2], exp_lead)
-                frac = poly_eval_mod1(p_coeffs, res18)
-                gamma = frac if frac != 0 else (Fraction(0) if r_tail[1][0] > 0 else Fraction(1))
-                g_plus_r = (0, [gamma] + inv_c[d + 1 :]) if gamma != 0 else r_tail
-                nxt = ls_mul(g_plus_r[0], g_plus_r[1], d, c, len(c) - d)
-                assert nxt is not None
-                d, c = nxt
+            steps = ceexp.trace_formal_branch(primes, "pierce", steps=6, residue=res18)
+            self.assertEqual(steps[5].degree, 2)
+            self.assertEqual(steps[5].leading_coeff, exp_lead)
+
+        # (4) Engel branching tree on CE_b (2, 4, 10, 109 branches) and Champernowne [b-1, b-1] termination
+        for k, exp_cnt in ((1, 2), (2, 4), (3, 10), (4, 109)):
+            self.assertEqual(len(ceexp.formal_engel_tree(primes, steps=k)), exp_cnt)
+        champ_e = ceexp.formal_engel_tree(list(range(1, 25)), steps=3)
+        self.assertEqual(len(champ_e), 1)
+        self.assertTrue(champ_e[0].terminated)
+        self.assertEqual(champ_e[0].termination_step, 2)
+        self.assertEqual(champ_e[0].evaluate(10), [9, 9])
+
+    def test_ce_b_universal_luroth_initial_run_theorem(self) -> None:
+        # Algebraic identities behind the universal proof for all b >= 12:
+        for b in range(12, 30):
+            # Even: 3b^4 - (b-3)*(3b^3 + 9b^2 + 9b + 66) = 18b^2 - 39b + 198 > 0
+            self.assertEqual(3 * b**4 - (b - 3) * (3 * b**3 + 9 * b**2 + 9 * b + 66), 18 * b**2 - 39 * b + 198)
+            self.assertGreater(18 * b**2 - 39 * b + 198, 0)
+            # Odd: 5b^5 - (b-4)*(5b^4 + 20b^3 + 10b^2 + 115b - 165) = 70b^3 - 75b^2 + 625b - 660 > 0
+            self.assertEqual(
+                5 * b**5 - (b - 4) * (5 * b**4 + 20 * b**3 + 10 * b**2 + 115 * b - 165),
+                70 * b**3 - 75 * b**2 + 625 * b - 660,
+            )
+            self.assertGreater(70 * b**3 - 75 * b**2 + 625 * b - 660, 0)
+
+        # Sharp failures at b = 6 (even) and b = 7 (odd)
+        seq6 = ceexp.certified_base_interval(ceexp.luroth, ceexp.concatenation_digits(25, 6), base=6)
+        self.assertNotEqual(seq6[:3], [3, 2, 3])
+        seq7 = ceexp.certified_base_interval(ceexp.luroth, ceexp.concatenation_digits(25, 7), base=7)
+        self.assertNotEqual(seq7[:2], [3, 5])
+
+        # Exact verification across all bases b = 8..160
+        for b in range(8, 161):
+            seq = ceexp.certified_base_interval(ceexp.luroth, ceexp.concatenation_digits(25, b), base=b)
+            if b % 2 == 0:
+                self.assertEqual(seq[:3], [b // 2, 2, 3])
+                run2 = 0
+                for v in seq[3:]:
+                    if v == 2:
+                        run2 += 1
+                    else:
+                        break
+                self.assertEqual(run2, math.floor(math.log2((b - 3) / 3)), f"even b={b}")
+            else:
+                self.assertEqual(seq[:2], [(b - 1) // 2, 5])
+                run2 = 0
+                for v in seq[2:]:
+                    if v == 2:
+                        run2 += 1
+                    else:
+                        break
+                self.assertEqual(run2, math.floor(math.log2((b - 4) / 5)), f"odd b={b}")
+
+        # Exact boundary pairs 3*2^m + {2, 4} (even) and 5*2^m + {3, 5} (odd) up to b ~ 12,292
+        primes12 = ceexp.first_primes(12)
+        for m in (4, 6, 8, 10, 12):
+            for delta_b, exp_run in ((2, m - 1), (4, m)):
+                b = 3 * (2**m) + delta_b
+                lo = sum((Fraction(p, b ** (i + 1)) for i, p in enumerate(primes12)), Fraction(0))
+                seq = _luroth_exact(lo, max_terms=m + 6)
+                self.assertEqual(seq[:3], [b // 2, 2, 3])
+                self.assertEqual(seq[3 : 3 + exp_run], [2] * exp_run)
+                self.assertGreaterEqual(seq[3 + exp_run], 3)
+        for m in (3, 5, 7, 9, 11):
+            for delta_b, exp_run in ((3, m - 1), (5, m)):
+                b = 5 * (2**m) + delta_b
+                lo = sum((Fraction(p, b ** (i + 1)) for i, p in enumerate(primes12)), Fraction(0))
+                seq = _luroth_exact(lo, max_terms=m + 5)
+                self.assertEqual(seq[:2], [(b - 1) // 2, 5])
+                self.assertEqual(seq[2 : 2 + exp_run], [2] * exp_run)
+                self.assertGreaterEqual(seq[2 + exp_run], 3)
 
 
 if __name__ == "__main__":

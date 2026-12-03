@@ -1,12 +1,16 @@
-# Paper 2 (Draft v0.1)
+# Paper 2 (Version 1.0)
 
-`luroth-mbonacci-concatenations.tex` is the source of the second technical paper, building on Paper 1
-(`../paper/expansions-copeland-erdos.pdf`, `doi:10.5281/zenodo.24693622`) and `ceexp v1.1.1`.
+`luroth-mbonacci-concatenations.tex` is the camera-ready source of the second paper,
+building on Paper 1 (`../paper/expansions-copeland-erdos.pdf`, `doi:10.5281/zenodo.24693622`)
+and `ceexp v1.3.0`.
 
 It establishes:
-1. The **General Lüroth Left/Right Perturbation Theorem** (finite rationals, fixed points, and periodic $q$-cycles) and its application to base-$b$ Champernowne constants $C_b$ vs. Copeland–Erdős constants $\mathrm{CE}_b$.
-2. The **Complete $m$-bonacci Pierce Remainder-Chain Theorem** for all $m \ge 3$ and all $b \ge m$ (resolving the numerical observation left open in Paper 1).
-3. **Deep Pierce Laurent-series formulas for $\mathrm{CE}_b$** in bases $6 \mid b$ ($b_5$, $b_6$ mod $18$) and odd bases ($b \equiv 1, 3, 5 \pmod 6$).
+1. The **General Lüroth Left/Right Perturbation Theorem** (finite rationals, fixed points, and arbitrary $q$-cycles) with closed-form Champernowne approximants $R_{b,k}$ (Eq. 1) matching all nine certified $C_b$ anomalies with zero integer error, contrasted with the 59-base $\mathrm{CE}_b$ i.i.d. Lüroth–Khinchin baseline.
+2. The **Complete $m$-bonacci Pierce Remainder-Chain Theorem** for all $m \ge 3$ and all $b \ge m$.
+3. The **Unified Formal Laurent Theory in $\mathbb{Q}((t))$ across Pierce, Engel, and Lüroth**:
+   - Per-branch **Quasipolynomial–Jump/Run Dichotomy** for Pierce and Engel (proving universal quasipolynomiality of both $b_k(\mathrm{CE}_b)$ and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ for every fixed $k \ge 1$).
+   - **Lüroth Order-$0$ Collapse & Exact Initial Run Theorem for $\mathrm{CE}_b$**: proving for every even $b \ge 8$ (sharp) and every odd $b \ge 9$ (sharp) the exact logarithmic run lengths $\lfloor \log_2((b-3)/3) \rfloor$ and $\lfloor \log_2((b-4)/5) \rfloor$.
+4. **Universal 9-prime polynomial-interval certificates** proving sharp closed-form Pierce thresholds for $\mathrm{CE}_b$ ($6 \mid b, b \ge 30$; $b \equiv 3 \pmod 6, b \ge 81$; $b \equiv 5 \pmod 6, b \ge 245$).
 
 Build (pdfLaTeX):
 
