@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 2, 2026. Version 1.0.1}
+\date{December 2, 2026. Version 1.0.2}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -143,18 +143,18 @@ $D_j = \prod_{i=0}^{j-1} a_i(a_i - 1)$. Let $\Delta > 0$ and $x = r \mp \Delta \
     set $\delta_p := D_p \Delta$. Then for every integer $M \ge 1$:
     \begin{itemize}
       \item For $x = r - \Delta$, the expansion emits $M$ consecutive full copies of $C$ starting
-        at step $p$ (and terminates with $y_{p+Mq}(x) = 0$ at equality, or exits with
-        $y_{p+Mq}(x) \in (0, u_-)$, so the remaining expansion either terminates early with a proper
-        prefix of $C$ or has next $q$-block strictly lexicographically larger than $C$) if and only
-        if
+        at step $p$---after which it either terminates immediately ($y_{p+Mq}(x) = 0$, at equality)
+        or exits with $y_{p+Mq}(x) \in (0, u_-)$, so the remaining expansion either terminates as a
+        proper prefix of $C$ or differs from $C$ at some first index $i < q$ with
+        $a_{p+Mq+i}(x) > c_i$ (possibly terminating early afterwards)---if and only if
         \[
           \Lambda^{M-1} \delta_p \le d_- < \Lambda^M \delta_p, \qquad\text{i.e.}\quad
           M^{\mathrm{left}}_C = 1 + \left\lfloor \log_\Lambda \frac{d_-}{\delta_p} \right\rfloor.
         \]
       \item For $x = r + \Delta$, the expansion emits $M$ consecutive full copies of $C$ starting
-        at step $p$ (and exits with $y_{p+Mq}(x) \in [u_+, 1)$, so the remaining expansion either
-        terminates in fewer than $q$ steps or has next $q$-block strictly lexicographically smaller
-        than $C$) if and only if
+        at step $p$---after which it exits with $y_{p+Mq}(x) \in [u_+, 1)$, so the remaining
+        expansion differs from $C$ at some first index $i < q$ with $a_{p+Mq+i}(x) < c_i$
+        (possibly terminating early afterwards)---if and only if
         \[
           \Lambda^{M-1} \delta_p < d_+ \le \Lambda^M \delta_p
         \]
@@ -207,11 +207,13 @@ $d_+ = \frac{1 - u_+}{\Lambda - 1} > 0$. By orientation-preserving linearity of 
 $y_{p+tq}(r \mp \Delta) = y_* \mp \Lambda^t \delta_p$ remains in $[u_-, u_+)$ for
 $t = 0, \dots, M - 1$ and exits at $t = M$ iff $\Lambda^{M-1}\delta_p \le d_- < \Lambda^M \delta_p$
 (left, closed at $u_-$) or $\Lambda^{M-1}\delta_p < d_+ \le \Lambda^M \delta_p$ (right, open at
-$u_+$). Because $a_j(y) = \lceil 1/y \rceil$ is non-increasing in $y$, exiting into $(0, u_-)$ (resp.\
-$[u_+, 1)$) either hits a cylinder left endpoint $1/m$ within fewer than $q$ steps---terminating
-with a partial block (for instance $r = 8/11$ with $C = [2, 3]$ and $x = 17/24$ yields
-$[2, 3, 2]$)---or produces a next $q$-block strictly larger (resp.\ smaller) lexicographically than
-$C$.
+$u_+$). Because $a_j(y) = \lceil 1/y \rceil$ is non-increasing in $y$, exiting into $(0, u_-)$ either hits
+a cylinder left endpoint along a proper prefix of $C$ (e.g.\ $r = 8/11$ with $C = [2, 3]$ and
+$x = 17/24$ yields $[2, 3, 2]$) or differs from $C$ at some first index $i < q$ with
+$a_{p+Mq+i}(x) > c_i$ (possibly terminating early afterwards, e.g.\ $x = 25/36$ yields $[2, 3, 3]$).
+Conversely, every proper prefix of $C$ has cylinder left endpoint $\le u_- < u_+$, so exiting into
+$[u_+, 1)$ always differs from $C$ at some first index $i < q$ with $a_{p+Mq+i}(x) < c_i$
+(possibly terminating early afterwards).
 \end{proof}
 
 \section{L\"uroth anomalies of Champernowne \texorpdfstring{$C_b$}{C\_b} vs.\ \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:luroth-cb}

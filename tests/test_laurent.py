@@ -44,6 +44,26 @@ class TestLaurentEngine(unittest.TestCase):
         self.assertEqual(ex[0].evaluate(10), [10])
         self.assertTrue(ex[0].terminated)
 
+        # Exact degree-12 polynomial P(t) = t + 2t^2 + ... + 12t^12 must match
+        # formal_rational_tree([0, *P], [1], ...) in Pierce, Engel, and Luroth,
+        # and trailing zeros must not alter the result.
+        p12 = list(range(1, 13))
+        p12_padded = p12 + [0, 0, 0, 0]
+        for kind, fn in (
+            ("pierce", ceexp.formal_pierce_tree),
+            ("engel", ceexp.formal_engel_tree),
+            ("luroth", ceexp.formal_luroth_tree),
+        ):
+            rat = ceexp.formal_rational_tree([0, *p12], [1], kind, steps=3)
+            ex_p12 = fn(p12, steps=3, exact=True)
+            ex_pad = fn(p12_padded, steps=3, exact=True)
+            self.assertEqual(ex_p12, rat)
+            self.assertEqual(ex_pad, rat)
+        self.assertEqual(ceexp.formal_pierce_tree(p12, steps=3, exact=True)[0].evaluate(100), [98, 9800, 9801])
+        self.assertFalse(ceexp.formal_pierce_tree(p12, steps=3, exact=True)[0].terminated)
+        self.assertEqual(ceexp.formal_engel_tree(p12, steps=3, exact=True)[0].evaluate(100), [99, 100, 100])
+        self.assertFalse(ceexp.formal_engel_tree(p12, steps=3, exact=True)[0].terminated)
+
     def test_luroth_champernowne_order_zero_collapse(self) -> None:
         champ = list(range(1, 25))
         l_branches = ceexp.formal_luroth_tree(champ, steps=6)

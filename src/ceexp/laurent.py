@@ -317,8 +317,6 @@ def _step_series(
             if _verify_rational_termination(exact_rational[0], exact_rational[1], kind, cand_polys):
                 return list(p_coeffs), Fraction(0), True, None
             raise _NeedMoreRationalPrecision()
-        if exact:
-            return list(p_coeffs), Fraction(0), True, None
         raise ValueError(
             f"Indeterminate boundary at step {step_k}: formal remainder vanishes up to supplied "
             "truncation precision. Provide more coefficients, pass exact=True for an exact finite "
@@ -511,10 +509,14 @@ def formal_pierce_tree(
 
     When ``exact=False`` (default), ``coeffs`` is treated as a truncated prefix of
     an infinite series and any vanishing boundary remainder raises ``ValueError``.
-    Pass ``exact=True`` only if ``coeffs`` is an exact finite polynomial, or use
-    :func:`formal_rational_tree` for an exact rational generating function.
+    When ``exact=True``, ``coeffs`` is treated as the exact finite polynomial
+    ``sum_{n=1}^N u_n t^n`` and delegated to :func:`formal_rational_tree` with
+    denominator ``[1]``, certifying termination algebraically in ``Q(t)``.
     """
-    return _formal_tree("pierce", coeffs, steps, max_branches=max_branches, exact=exact)
+    if exact:
+        _init_series(coeffs)
+        return formal_rational_tree([0, *coeffs], [1], "pierce", steps, max_branches=max_branches)
+    return _formal_tree("pierce", coeffs, steps, max_branches=max_branches)
 
 
 def formal_engel_tree(
@@ -523,9 +525,13 @@ def formal_engel_tree(
     """Compute the formal Laurent branching tree for the Engel expansion in Q((t)).
 
     When ``exact=False`` (default), ``coeffs`` is treated as a truncated prefix and
-    any vanishing boundary remainder raises ``ValueError``.
+    any vanishing boundary remainder raises ``ValueError``. When ``exact=True``,
+    delegates to :func:`formal_rational_tree` with denominator ``[1]``.
     """
-    return _formal_tree("engel", coeffs, steps, max_branches=max_branches, exact=exact)
+    if exact:
+        _init_series(coeffs)
+        return formal_rational_tree([0, *coeffs], [1], "engel", steps, max_branches=max_branches)
+    return _formal_tree("engel", coeffs, steps, max_branches=max_branches)
 
 
 def formal_luroth_tree(
@@ -534,9 +540,13 @@ def formal_luroth_tree(
     """Compute the formal Laurent branching tree for the Luroth expansion in Q((t)).
 
     When ``exact=False`` (default), ``coeffs`` is treated as a truncated prefix and
-    any vanishing boundary remainder raises ``ValueError``.
+    any vanishing boundary remainder raises ``ValueError``. When ``exact=True``,
+    delegates to :func:`formal_rational_tree` with denominator ``[1]``.
     """
-    return _formal_tree("luroth", coeffs, steps, max_branches=max_branches, exact=exact)
+    if exact:
+        _init_series(coeffs)
+        return formal_rational_tree([0, *coeffs], [1], "luroth", steps, max_branches=max_branches)
+    return _formal_tree("luroth", coeffs, steps, max_branches=max_branches)
 
 
 def formal_rational_tree(
@@ -593,51 +603,75 @@ def trace_formal_branch(
         raise ValueError(f"Unsupported expansion {expansion!r}; expected 'pierce', 'engel', or 'luroth'")
     if steps < 1:
         raise ValueError("steps must be >= 1")
-    d, c = _init_series(coeffs)
-    mod_bound = 1
-    out: list[FormalStep] = []
-    prior_polys: list[tuple[Fraction, ...]] = []
+    _init_series(coeffs)
 
-    for k in range(1, steps + 1):
-        if len(c) <= d + 2:
-            raise ValueError(
-                f"Insufficient series precision at step {k} (order d={d}, remaining terms={len(c)}): "
-                "supply more coefficients of F(t)."
-            )
-        _, inv_c = _ls_inv(d, c, len(c))
-        p_coeffs = [inv_c[d - m] for m in range(d + 1)]
-        r_tail = _ls_trim(1, inv_c[d + 1 :])
-        for a in p_coeffs[1:]:
-            mod_bound = _lcm(mod_bound, a.denominator)
-        frac = _eval_poly_mod1(p_coeffs, residue)
-        q, g, did_term, nxt = _step_series(
-            expansion,
-            d,
-            c,
-            p_coeffs,
-            inv_c,
-            r_tail,
-            frac,
-            step_k=k,
-            exact=exact,
-            prior_polys=prior_polys,
+    exact_rational: tuple[list[Fraction], list[Fraction]] | None = None
+    if exact:
+        num_p = _poly_trim_t([Fraction(0)] + [Fraction(v) for v in coeffs])
+        den_p = [Fraction(1)]
+        exact_rational = (num_p, den_p)
+        prec = max(32, 4 * steps + len(num_p) + 1)
+        attempts = 8
+    else:
+        prec = len(coeffs)
+        attempts = 1
+
+    for _ in range(attempts):
+        work_coeffs: Sequence[int | Fraction] = (
+            _rational_series_coeffs(exact_rational[0], exact_rational[1], prec)
+            if exact_rational is not None
+            else coeffs
         )
-        prior_polys.append(tuple(q))
-        out.append(
-            FormalStep(
-                step=k,
-                degree=d,
-                polynomial=tuple(q),
-                leading_coeff=p_coeffs[d],
-                gamma=g,
-                boundary_hit=(frac == 0),
-                tail_order=None if r_tail is None else r_tail[0],
-                tail_leading=None if r_tail is None else r_tail[1][0],
-                modulus_bound=mod_bound,
-                terminated=did_term,
-            )
-        )
-        if did_term or nxt is None:
-            break
-        d, c = nxt
-    return out
+        d, c = _init_series(work_coeffs)
+        mod_bound = 1
+        out: list[FormalStep] = []
+        prior_polys: list[tuple[Fraction, ...]] = []
+        try:
+            for k in range(1, steps + 1):
+                if len(c) <= d + 2:
+                    if exact_rational is not None:
+                        raise _NeedMoreRationalPrecision()
+                    raise ValueError(
+                        f"Insufficient series precision at step {k} (order d={d}, remaining terms={len(c)}): "
+                        "supply more coefficients of F(t)."
+                    )
+                _, inv_c = _ls_inv(d, c, len(c))
+                p_coeffs = [inv_c[d - m] for m in range(d + 1)]
+                r_tail = _ls_trim(1, inv_c[d + 1 :])
+                for a in p_coeffs[1:]:
+                    mod_bound = _lcm(mod_bound, a.denominator)
+                frac = _eval_poly_mod1(p_coeffs, residue)
+                q, g, did_term, nxt = _step_series(
+                    expansion,
+                    d,
+                    c,
+                    p_coeffs,
+                    inv_c,
+                    r_tail,
+                    frac,
+                    step_k=k,
+                    exact_rational=exact_rational,
+                    prior_polys=prior_polys,
+                )
+                prior_polys.append(tuple(q))
+                out.append(
+                    FormalStep(
+                        step=k,
+                        degree=d,
+                        polynomial=tuple(q),
+                        leading_coeff=p_coeffs[d],
+                        gamma=g,
+                        boundary_hit=(frac == 0),
+                        tail_order=None if r_tail is None else r_tail[0],
+                        tail_leading=None if r_tail is None else r_tail[1][0],
+                        modulus_bound=mod_bound,
+                        terminated=did_term,
+                    )
+                )
+                if did_term or nxt is None:
+                    break
+                d, c = nxt
+            return out
+        except _NeedMoreRationalPrecision:
+            prec *= 2
+    raise ValueError(f"Exceeded maximum automatic polynomial expansion precision ({prec} terms)")
