@@ -30,6 +30,7 @@ from .laurent import (
     formal_engel_tree,
     formal_luroth_tree,
     formal_pierce_tree,
+    formal_rational_tree,
     trace_formal_branch,
 )
 from .residue import (
@@ -48,7 +49,7 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 __all__ = [
     "BLOCK_RULES",
@@ -75,6 +76,7 @@ __all__ = [
     "formal_engel_tree",
     "formal_luroth_tree",
     "formal_pierce_tree",
+    "formal_rational_tree",
     "greedy_egyptian",
     "int_from_base_digits",
     "int_from_digits",

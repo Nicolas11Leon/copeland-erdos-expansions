@@ -209,6 +209,10 @@ class TestPaper2Theorems(unittest.TestCase):
                     self.assertEqual(got_r_in[: run_m * q], cyc * run_m)
                     self.assertLess(got_r_in[run_m * q : (run_m + 1) * q], cyc)
 
+        # Partial-block early termination on cycle exit (r = 8/11, C = [2, 3], x = 17/24 -> [2, 3, 2])
+        self.assertEqual(_luroth_exact(Fraction(8, 11), max_terms=6), [2, 3, 2, 3, 2, 3])
+        self.assertEqual(_luroth_exact(Fraction(17, 24), max_terms=6), [2, 3, 2])
+
     def test_table1_all_nine_predictions_and_certified_anomalies(self) -> None:
         # Every row of Table 1: (base, k, kind, expected_pos, expected_M, expected_cycle)
         table1_rows = [
@@ -510,7 +514,7 @@ class TestPaper2Theorems(unittest.TestCase):
         # (4) Engel branching tree on CE_b (2, 4, 10, 109 branches) and Champernowne [b-1, b-1] termination
         for k, exp_cnt in ((1, 2), (2, 4), (3, 10), (4, 109)):
             self.assertEqual(len(ceexp.formal_engel_tree(primes, steps=k)), exp_cnt)
-        champ_e = ceexp.formal_engel_tree(list(range(1, 25)), steps=3)
+        champ_e = ceexp.formal_rational_tree([0, 1], [1, -2, 1], "engel", steps=3)
         self.assertEqual(len(champ_e), 1)
         self.assertTrue(champ_e[0].terminated)
         self.assertEqual(champ_e[0].termination_step, 2)

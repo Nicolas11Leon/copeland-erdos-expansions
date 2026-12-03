@@ -13,8 +13,8 @@ import ceexp  # noqa: E402
 
 class TestLaurentEngine(unittest.TestCase):
     def test_pierce_and_engel_champernowne_termination(self) -> None:
-        champ = list(range(1, 25))
-        p_branches = ceexp.formal_pierce_tree(champ, steps=3)
+        # Exact rational generating function F_C(t) = t / (1 - t)^2
+        p_branches = ceexp.formal_rational_tree([0, 1], [1, -2, 1], "pierce", steps=3)
         self.assertEqual(len(p_branches), 1)
         br = p_branches[0]
         self.assertTrue(br.terminated)
@@ -22,13 +22,27 @@ class TestLaurentEngine(unittest.TestCase):
         self.assertEqual(br.evaluate(10), [8, 81])
         self.assertEqual(br.evaluate(16), [14, 225])
 
-        e_branches = ceexp.formal_engel_tree(champ, steps=3)
+        e_branches = ceexp.formal_rational_tree([0, 1], [1, -2, 1], "engel", steps=3)
         self.assertEqual(len(e_branches), 1)
         ebr = e_branches[0]
         self.assertTrue(ebr.terminated)
         self.assertEqual(ebr.termination_step, 2)
         self.assertEqual(ebr.evaluate(10), [9, 9])
         self.assertEqual(ebr.evaluate(16), [15, 15])
+
+    def test_truncated_prefix_indeterminate_boundary_raises(self) -> None:
+        # Truncated prefix [1, 0, 0, 0] has vanishing remainder up to precision:
+        # must raise ValueError unless exact=True (exact polynomial F(t) = t).
+        with self.assertRaises(ValueError):
+            ceexp.formal_pierce_tree([1, 0, 0, 0], 1)
+        # Extending the prefix resolves the denominator to b - 1 without ambiguity.
+        ext = ceexp.formal_pierce_tree([1, 0, 0, 0, 1, 0, 0, 0], 1)
+        self.assertEqual(ext[0].evaluate(10), [9])
+        self.assertFalse(ext[0].terminated)
+        # Specifying exact=True certifies F(t) = t -> q_1 = b, terminated=True.
+        ex = ceexp.formal_pierce_tree([1, 0, 0, 0], 1, exact=True)
+        self.assertEqual(ex[0].evaluate(10), [10])
+        self.assertTrue(ex[0].terminated)
 
     def test_luroth_champernowne_order_zero_collapse(self) -> None:
         champ = list(range(1, 25))
@@ -86,12 +100,9 @@ class TestLaurentEngine(unittest.TestCase):
         self.assertEqual(steps[5].leading_coeff, Fraction(9, 13))
         self.assertEqual(steps[6].leading_coeff, Fraction(507, 560))
 
-        # k=3 metallic-mean (k-Fibonacci: F_n = 3 F_{n-1} + F_{n-2}) exhibits per-branch split:
+        # k=3 metallic-mean (F(t) = t / (1 - 3t - t^2)) exhibits per-branch split:
         # 3 ∤ b terminates at step 4, while 3 | b continues past step 4.
-        fib3 = [1, 3]
-        for _ in range(30):
-            fib3.append(3 * fib3[-1] + fib3[-2])
-        tree = ceexp.formal_pierce_tree(fib3, steps=4)
+        tree = ceexp.formal_rational_tree([0, 1], [1, -3, -1], "pierce", steps=4)
         term_by_res3 = {br.residue % 3: br.terminated for br in tree}
         self.assertFalse(term_by_res3[0])
         self.assertTrue(term_by_res3[1])

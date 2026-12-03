@@ -82,6 +82,11 @@ class TestProperties(unittest.TestCase):
         self.assertEqual(recon_digits[:35], sqrt2_m1[:35])
 
     def test_series_u_exact_property_and_alias(self) -> None:
+        # Exact mathematical identity check (zero fixed-point drift):
+        # block [(4, 1)] in base 10 -> T_1 = 2/5, a_1 = 3, u_1 = 9*(2/5 - 1/3) = 3/5 exactly.
+        single = ceexp.blockwise_series([(4, 1)], base=10, carry="ceil")
+        self.assertEqual(single[0].denominator, 3)
+        self.assertEqual(single[0].u_exact, Fraction(3, 5))
         for rule in ("prime", "digit", "mod_base", "digital_root"):
             for carry in ("ceil", "signed", "none"):
                 s1 = ceexp.prime_blockwise_series(15, rule=rule, base=10, carry=carry)

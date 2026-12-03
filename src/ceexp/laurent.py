@@ -19,8 +19,10 @@ ExpansionKind = Literal["pierce", "engel", "luroth"]
 class LaurentBranch:
     """One congruence branch of the formal Laurent expansion tree in Q((t)).
 
-    Note: ``terminated=True`` certifies that the formal remainder vanishes
-    (``r_j(t) == 0``) up to the truncation precision of the supplied ``coeffs``.
+    ``terminated=True`` is only emitted when the input is specified exactly
+    (via ``exact=True`` for a finite polynomial or :func:`formal_rational_tree`
+    for an exact rational generating function ``N(t)/D(t)``). For truncated
+    prefixes (``exact=False``), an indeterminate boundary raises ``ValueError``.
     """
 
     modulus: int
@@ -192,6 +194,105 @@ def _init_series(coeffs: Sequence[int | Fraction]) -> tuple[int, list[Fraction]]
     return (1, fracs)
 
 
+def _poly_trim_t(p: Sequence[Fraction]) -> list[Fraction]:
+    out = list(p)
+    while len(out) > 1 and out[-1] == 0:
+        out.pop()
+    return out
+
+
+def _poly_add_t(a: Sequence[Fraction], b: Sequence[Fraction]) -> list[Fraction]:
+    n = max(len(a), len(b))
+    return _poly_trim_t(
+        [(a[i] if i < len(a) else Fraction(0)) + (b[i] if i < len(b) else Fraction(0)) for i in range(n)]
+    )
+
+
+def _poly_mul_t(a: Sequence[Fraction], b: Sequence[Fraction]) -> list[Fraction]:
+    out = [Fraction(0)] * (len(a) + len(b) - 1)
+    for i, ai in enumerate(a):
+        if ai == 0:
+            continue
+        for j, bj in enumerate(b):
+            out[i + j] += ai * bj
+    return _poly_trim_t(out)
+
+
+def _rational_series_coeffs(
+    num: Sequence[int | Fraction], den: Sequence[int | Fraction], n_terms: int
+) -> list[Fraction]:
+    """Expand N(t)/D(t) = sum_{n>=1} u_n t^n into exact Taylor coefficients [u_1, ..., u_{n_terms}]."""
+    if not num or not den:
+        raise ValueError("num and den must be non-empty polynomial coefficient sequences")
+    n_p = [Fraction(v) for v in num]
+    d_p = [Fraction(v) for v in den]
+    if d_p[0] == 0:
+        raise ValueError("den[0] must be nonzero")
+    if n_p[0] != 0:
+        raise ValueError("num[0] must be 0 so that F(t) = N(t)/D(t) has zero constant term")
+    d0 = d_p[0]
+    series: list[Fraction] = []
+    for k in range(n_terms + 1):
+        rhs = n_p[k] if k < len(n_p) else Fraction(0)
+        for j in range(1, min(k + 1, len(d_p))):
+            rhs -= d_p[j] * series[k - j]
+        series.append(rhs / d0)
+    return series[1:]
+
+
+def _verify_rational_termination(
+    num: Sequence[Fraction],
+    den: Sequence[Fraction],
+    kind: ExpansionKind,
+    polys: Sequence[tuple[Fraction, ...]],
+) -> bool:
+    """Verify exact identity N(t)/D(t) == finite formal expansion [q_1(t^{-1}), ..., q_j(t^{-1})] in Q(t).
+
+    Each q_i(b) = sum_{m=0}^{d_i} c_m b^m equals t^{-d_i} * Q_i(t), where Q_i(t) = sum c_m t^{d_i - m}.
+    Thus 1 / q_i(t^{-1}) = t^{d_i} / Q_i(t).
+    """
+    # Build exact rational sum S(t) = s_num(t) / s_den(t)
+    # Pierce: sum_{i=1}^j (-1)^{i-1} / prod_{l=1}^i q_l(t^{-1})
+    # Engel:  sum_{i=1}^j (+1)^{i-1} / prod_{l=1}^i q_l(t^{-1})
+    # Luroth: sum_{i=1}^j 1 / (q_i * prod_{l=1}^{i-1} q_l(q_l - 1))
+    s_num: list[Fraction] = [Fraction(0)]
+    s_den: list[Fraction] = [Fraction(1)]
+    # Running product denominator for term i: prod_num(t) / prod_den(t)
+    # For Pierce/Engel: term_i = sign_i * (t^{D_i} / prod_{l<=i} Q_l(t))
+    # For Luroth: term_i = (t^{d_i + 2*D_{i-1}} / (Q_i(t) * prod_{l<i} Q_l(t) * Qm1_l(t)))
+    pref_deg = 0
+    pref_den: list[Fraction] = [Fraction(1)]
+    for idx, q in enumerate(polys):
+        d_i = len(q) - 1
+        q_t = _poly_trim_t([q[d_i - m] for m in range(d_i + 1)])
+        if kind in ("pierce", "engel"):
+            sign = Fraction(-1) if (kind == "pierce" and idx % 2 == 1) else Fraction(1)
+            pref_deg += d_i
+            pref_den = _poly_mul_t(pref_den, q_t)
+            t_num = [Fraction(0)] * pref_deg + [sign]
+            t_den = pref_den
+        else:
+            t_deg = pref_deg + d_i
+            t_num = [Fraction(0)] * t_deg + [Fraction(1)]
+            t_den = _poly_mul_t(pref_den, q_t)
+            qm1 = list(q)
+            qm1[0] -= 1
+            qm1_t = _poly_trim_t([qm1[d_i - m] for m in range(d_i + 1)])
+            pref_deg += 2 * d_i
+            pref_den = _poly_mul_t(t_den, qm1_t)
+        # s_num/s_den + t_num/t_den = (s_num*t_den + t_num*s_den) / (s_den*t_den)
+        s_num = _poly_add_t(_poly_mul_t(s_num, t_den), _poly_mul_t(t_num, s_den))
+        s_den = _poly_mul_t(s_den, t_den)
+    # Check N(t) * s_den(t) == D(t) * s_num(t) identically
+    lhs = _poly_mul_t(num, s_den)
+    rhs = _poly_mul_t(den, s_num)
+    return lhs == rhs
+
+
+class _NeedMoreRationalPrecision(Exception):
+    """Internal signal to expand an exact rational generating function to higher order."""
+
+
 def _step_series(
     kind: ExpansionKind,
     d: int,
@@ -200,11 +301,30 @@ def _step_series(
     inv_c: list[Fraction],
     r_tail: tuple[int, list[Fraction]] | None,
     frac: Fraction,
+    *,
+    step_k: int,
+    exact: bool = False,
+    exact_rational: tuple[list[Fraction], list[Fraction]] | None = None,
+    prior_polys: Sequence[tuple[Fraction, ...]] = (),
 ) -> tuple[list[Fraction], Fraction, bool, tuple[int, list[Fraction]] | None]:
     """Advance one formal step on a fixed congruence subclass.
 
     Returns (q_coeffs, gamma_or_eta, terminated, next_series).
     """
+    if frac == 0 and r_tail is None:
+        cand_polys = list(prior_polys) + [tuple(p_coeffs)]
+        if exact_rational is not None:
+            if _verify_rational_termination(exact_rational[0], exact_rational[1], kind, cand_polys):
+                return list(p_coeffs), Fraction(0), True, None
+            raise _NeedMoreRationalPrecision()
+        if exact:
+            return list(p_coeffs), Fraction(0), True, None
+        raise ValueError(
+            f"Indeterminate boundary at step {step_k}: formal remainder vanishes up to supplied "
+            "truncation precision. Provide more coefficients, pass exact=True for an exact finite "
+            "polynomial, or use formal_rational_tree(num, den, ...) for an exact rational series."
+        )
+
     if kind == "pierce":
         if frac != 0:
             gamma = frac
@@ -213,8 +333,7 @@ def _step_series(
             g_plus_r: tuple[int, list[Fraction]] = (0, [gamma] + inv_c[d + 1 :])
             prec = min(len(g_plus_r[1]), len(c))
             return q, gamma, False, _ls_mul(g_plus_r[0], g_plus_r[1], d, c, prec)
-        if r_tail is None:
-            return list(p_coeffs), Fraction(0), True, None
+        assert r_tail is not None
         alpha_s = r_tail[1][0]
         gamma = Fraction(0) if alpha_s > 0 else Fraction(1)
         q = list(p_coeffs)
@@ -226,27 +345,24 @@ def _step_series(
     # Engel and Luroth both take the ceiling ceil(1/x)
     if frac != 0:
         eta = Fraction(1) - frac
-        terminated = False
-    elif r_tail is None:
-        return list(p_coeffs), Fraction(0), True, None
     else:
+        assert r_tail is not None
         alpha_s = r_tail[1][0]
         eta = Fraction(1) if alpha_s > 0 else Fraction(0)
-        terminated = False
 
     q = list(p_coeffs)
     q[0] += eta
     neg_r = [-x for x in inv_c[d + 1 :]]
     factor_el = (0, [eta] + neg_r) if eta != 0 else _ls_trim(1, neg_r)
     if factor_el is None:
-        return q, eta, True, None
+        raise ValueError(f"Indeterminate boundary at step {step_k}: insufficient series precision.")
     prec_el = min(len(factor_el[1]), len(c))
     y_step = _ls_mul(factor_el[0], factor_el[1], d, c, prec_el)
     if y_step is None:
-        return q, eta, True, None
+        raise ValueError(f"Indeterminate boundary at step {step_k}: insufficient series precision.")
 
     if kind == "engel":
-        return q, eta, terminated, y_step
+        return q, eta, False, y_step
 
     # Luroth: z_next = (q(t^{-1}) - 1) * y_step; q - 1 is an exact polynomial, so
     # all len(y_step[1]) leading terms of the product are exact.
@@ -256,7 +372,7 @@ def _step_series(
     if qm1_ls is None:
         return q, eta, True, None
     z_next = _ls_mul(qm1_ls[0], qm1_ls[1], y_step[0], y_step[1], len(y_step[1]))
-    return q, eta, terminated, z_next
+    return q, eta, False, z_next
 
 
 def _formal_tree(
@@ -265,6 +381,8 @@ def _formal_tree(
     steps: int,
     *,
     max_branches: int = 4096,
+    exact: bool = False,
+    exact_rational: tuple[list[Fraction], list[Fraction]] | None = None,
 ) -> list[LaurentBranch]:
     if steps < 1:
         raise ValueError("steps must be >= 1")
@@ -313,6 +431,8 @@ def _formal_tree(
                 continue
             d, c = series
             if len(c) <= d + 2:
+                if exact_rational is not None:
+                    raise _NeedMoreRationalPrecision()
                 raise ValueError(
                     f"Insufficient series precision at step {k} (order d={d}, remaining terms={len(c)}): "
                     "supply more coefficients of F(t)."
@@ -342,7 +462,19 @@ def _formal_tree(
             for j in range(m_sub_p2):
                 r_sub = res + j * mod
                 frac = _eval_poly_mod1(p_opt, r_sub)
-                q, g, did_term, nxt = _step_series(kind, d, c, p_opt, inv_opt, r_opt, frac)
+                q, g, did_term, nxt = _step_series(
+                    kind,
+                    d,
+                    c,
+                    p_opt,
+                    inv_opt,
+                    r_opt,
+                    frac,
+                    step_k=k,
+                    exact=exact,
+                    exact_rational=exact_rational,
+                    prior_polys=polys,
+                )
                 next_nodes.append(
                     (
                         new_mod,
@@ -373,37 +505,75 @@ def _formal_tree(
 
 
 def formal_pierce_tree(
-    coeffs: Sequence[int | Fraction], steps: int, *, max_branches: int = 4096
+    coeffs: Sequence[int | Fraction], steps: int, *, max_branches: int = 4096, exact: bool = False
 ) -> list[LaurentBranch]:
     """Compute the formal Laurent branching tree for the Pierce expansion in Q((t)).
 
-    Formal termination (``branch.terminated``) is certified up to the truncation
-    precision of ``coeffs``; pass enough leading coefficients to exceed ``steps``
-    plus any degree lifts.
+    When ``exact=False`` (default), ``coeffs`` is treated as a truncated prefix of
+    an infinite series and any vanishing boundary remainder raises ``ValueError``.
+    Pass ``exact=True`` only if ``coeffs`` is an exact finite polynomial, or use
+    :func:`formal_rational_tree` for an exact rational generating function.
     """
-    return _formal_tree("pierce", coeffs, steps, max_branches=max_branches)
+    return _formal_tree("pierce", coeffs, steps, max_branches=max_branches, exact=exact)
 
 
 def formal_engel_tree(
-    coeffs: Sequence[int | Fraction], steps: int, *, max_branches: int = 4096
+    coeffs: Sequence[int | Fraction], steps: int, *, max_branches: int = 4096, exact: bool = False
 ) -> list[LaurentBranch]:
     """Compute the formal Laurent branching tree for the Engel expansion in Q((t)).
 
-    Formal termination (``branch.terminated``) is certified up to the truncation
-    precision of ``coeffs``.
+    When ``exact=False`` (default), ``coeffs`` is treated as a truncated prefix and
+    any vanishing boundary remainder raises ``ValueError``.
     """
-    return _formal_tree("engel", coeffs, steps, max_branches=max_branches)
+    return _formal_tree("engel", coeffs, steps, max_branches=max_branches, exact=exact)
 
 
 def formal_luroth_tree(
-    coeffs: Sequence[int | Fraction], steps: int, *, max_branches: int = 4096
+    coeffs: Sequence[int | Fraction], steps: int, *, max_branches: int = 4096, exact: bool = False
 ) -> list[LaurentBranch]:
     """Compute the formal Laurent branching tree for the Luroth expansion in Q((t)).
 
-    Formal termination (``branch.terminated``) is certified up to the truncation
-    precision of ``coeffs``.
+    When ``exact=False`` (default), ``coeffs`` is treated as a truncated prefix and
+    any vanishing boundary remainder raises ``ValueError``.
     """
-    return _formal_tree("luroth", coeffs, steps, max_branches=max_branches)
+    return _formal_tree("luroth", coeffs, steps, max_branches=max_branches, exact=exact)
+
+
+def formal_rational_tree(
+    num: Sequence[int | Fraction],
+    den: Sequence[int | Fraction],
+    expansion: ExpansionKind,
+    steps: int,
+    *,
+    max_branches: int = 4096,
+) -> list[LaurentBranch]:
+    """Compute the certified formal Laurent tree for an exact rational function ``N(t)/D(t)``.
+
+    Formal termination (``branch.terminated=True``) is algebraically certified in
+    ``Q(t)`` against ``num(t)/den(t)`` with zero truncation ambiguity; if a boundary
+    remainder vanishes only up to the working truncation order, precision is doubled
+    automatically.
+    """
+    if expansion not in ("pierce", "engel", "luroth"):
+        raise ValueError(
+            f"Unsupported expansion {expansion!r}; expected 'pierce', 'engel', or 'luroth'"
+        )
+    num_p = _poly_trim_t([Fraction(v) for v in num])
+    den_p = _poly_trim_t([Fraction(v) for v in den])
+    prec = max(32, 4 * steps + len(num_p) + len(den_p))
+    for _ in range(8):
+        coeffs = _rational_series_coeffs(num_p, den_p, prec)
+        try:
+            return _formal_tree(
+                expansion,
+                coeffs,
+                steps,
+                max_branches=max_branches,
+                exact_rational=(num_p, den_p),
+            )
+        except _NeedMoreRationalPrecision:
+            prec *= 2
+    raise ValueError(f"Exceeded maximum automatic rational expansion precision ({prec} terms)")
 
 
 def trace_formal_branch(
@@ -412,6 +582,7 @@ def trace_formal_branch(
     steps: int,
     *,
     residue: int = 0,
+    exact: bool = False,
 ) -> list[FormalStep]:
     """Trace a single residue trajectory ``b ≡ residue (mod M_k)`` up to ``steps``.
 
@@ -425,6 +596,7 @@ def trace_formal_branch(
     d, c = _init_series(coeffs)
     mod_bound = 1
     out: list[FormalStep] = []
+    prior_polys: list[tuple[Fraction, ...]] = []
 
     for k in range(1, steps + 1):
         if len(c) <= d + 2:
@@ -438,7 +610,19 @@ def trace_formal_branch(
         for a in p_coeffs[1:]:
             mod_bound = _lcm(mod_bound, a.denominator)
         frac = _eval_poly_mod1(p_coeffs, residue)
-        q, g, did_term, nxt = _step_series(expansion, d, c, p_coeffs, inv_c, r_tail, frac)
+        q, g, did_term, nxt = _step_series(
+            expansion,
+            d,
+            c,
+            p_coeffs,
+            inv_c,
+            r_tail,
+            frac,
+            step_k=k,
+            exact=exact,
+            prior_polys=prior_polys,
+        )
+        prior_polys.append(tuple(q))
         out.append(
             FormalStep(
                 step=k,
