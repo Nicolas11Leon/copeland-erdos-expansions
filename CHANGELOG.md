@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.4.0 (2026-12-03)
+Closes all three findings from the external audit of `v1.3.8` and adds two major unconditional theorems across Paper 1 and Paper 2:
+- **Paper 1 (`Version 1.0.8`) — Unconditional non-convergence theorem (`thm:qr-nonconvergence`)**:
+  - Upgrades the quadratic-residue non-convergence conjecture into an **unconditional theorem** on the observed cumulative proportion $Q(N)$ without assuming independence between $\left(\frac{10}{p_n}\right)$ and the parity of $d(n)$, applying James Maynard's local prime-cluster estimate (*Compos. Math.* 152, 2016, Theorem 3.3 & eq. (6.24)) inside each sufficiently large odd-digit block $[B, 10B)$ ($x = B/20$) to rule out both even-block limit points $\{1/2, 1\}$.
+- **Paper 2 (`Version 1.0.9`) — Exact minimal eventual period for all $m \ge 3$ (`cor:mbonacci-period`)**:
+  - Proves that the minimal eventual period of the canonical Pierce length of $b^{m-1}/D_m(b)$ ($b > m + D_m(m)$) is **exactly** $L = \operatorname{lcm}(1, \dots, D_m(m))$ for every $m \ge 3$, using local translation non-invariance of $F(b) = b\,D_{m-1}(b) \equiv 0 \pmod{p^e}$ across every prime power $p^e \parallel L$.
+  - Documents the reproducible meet-in-the-middle CRT minimality certificate for $b_4^{\min}$ and syncs `ceexp v1.4.0` citations.
+- **`ceexp.expansions` (Exact integer fast-path for Lüroth intervals ending at $x = 1$)**:
+  - Added `_luroth_unit_endpoint_count(lo, d)` to compute the exact maximal run of leading `2`s on $[lo/d, 1]$ directly via integer shifts (`2^k * (d - lo) <= d`), eliminating conservative 1-term loss from outward bit-pruning on long intervals such as $[1 - 2^{-256}, 1]$ (now returning all 256 twos instead of 255).
+- **`experiments/series_exp.py` (Strictly outward `Decimal.log10()` bounds)**:
+  - Fixed `dec_log10_bounds()` to apply `ctx.next_minus()` and `ctx.next_plus()` immediately after `Decimal.log10()` (which ignores `ROUND_FLOOR`/`ROUND_CEILING` and always uses `ROUND_HALF_EVEN`) before directed addition.
+- **Tests (`122` unit tests total)**:
+  - Added `test_luroth_long_unit_endpoint_intervals` (base-2 `[1]*256`, `[1]*512`, base-10 `"9"*100`, `"9"*300`).
+  - Added `test_tetranacci_minimality_certificate` (reproducible CRT meet-in-the-middle proof over all $536{,}870{,}912$ admissible classes via $32{,}768 \times 16{,}384$ split, certifying $b_4^{\min}$ in ~0.2 s).
+  - Added `test_minimal_eventual_period_m3_4_5` verifying local non-invariance across every $p^e \parallel L$ for $m \in \{3, 4, 5\}$.
+
 ## v1.3.8 (2026-12-03)
 Closes all three findings from the external audit of `v1.3.7` and adds two new proved results:
 - **`ceexp.expansions` (Lüroth interval certifier at upper endpoint $x = 1$)**:

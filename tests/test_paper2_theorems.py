@@ -697,6 +697,115 @@ class TestPaper2Theorems(unittest.TestCase):
                     dm_mod = (pow(b_mult, m, r) - sum(pow(b_mult, j, r) for j in range(m))) % r
                     self.assertEqual(dm_mod, r - 1)
 
+    def test_tetranacci_minimality_certificate(self) -> None:
+        """Reproducible CRT meet-in-the-middle certificate proving b4_min is minimal."""
+        import bisect
+
+        m_const = 171
+        mod_l = math.lcm(*range(1, m_const + 1))
+
+        # Extract all prime powers p^e || L (every p^e <= 171).
+        pps: list[int] = []
+        for p in range(2, m_const + 1):
+            if all(p % q for q in range(2, int(p**0.5) + 1)):
+                pe = p
+                while pe * p <= m_const:
+                    pe *= p
+                pps.append(pe)
+        self.assertEqual(math.prod(pps), mod_l)
+
+        # Solve local congruences F(b) = b*(b^3 - b^2 - b - 1) == 0 (mod p^e).
+        local_roots: list[tuple[int, list[int]]] = []
+        for pe in pps:
+            roots = [r for r in range(pe) if (r * (r**3 - r**2 - r - 1)) % pe == 0]
+            local_roots.append((pe, roots))
+
+        total_classes = math.prod(len(r) for _, r in local_roots)
+        self.assertEqual(total_classes, 536_870_912)
+
+        # Partition prime powers into two balanced halves (32,768 and 16,384 combinations).
+        group_a: list[tuple[int, list[int]]] = []
+        group_b: list[tuple[int, list[int]]] = []
+        prod_a = prod_b = 1
+        for pe, roots in sorted(local_roots, key=lambda x: -len(x[1])):
+            if prod_a <= prod_b:
+                group_a.append((pe, roots))
+                prod_a *= len(roots)
+            else:
+                group_b.append((pe, roots))
+                prod_b *= len(roots)
+        self.assertEqual((prod_a, prod_b), (32_768, 16_384))
+
+        def crt_expand(group: list[tuple[int, list[int]]]) -> tuple[int, list[int]]:
+            mod = 1
+            residues = [0]
+            for pe, roots in group:
+                inv = pow(mod, -1, pe)
+                new_res: list[int] = []
+                for a in residues:
+                    for r in roots:
+                        k = ((r - a) * inv) % pe
+                        new_res.append(a + mod * k)
+                mod *= pe
+                residues = new_res
+            return mod, residues
+
+        ma, ra = crt_expand(group_a)
+        mb, rb = crt_expand(group_b)
+        self.assertEqual(ma * mb, mod_l)
+
+        ca = mb * pow(mb, -1, ma)
+        cb = ma * pow(ma, -1, mb)
+        u_vals = sorted((a * ca) % mod_l for a in ra)
+        v_vals = sorted((b * cb) % mod_l for b in rb)
+
+        best = mod_l
+        for u in u_vals:
+            for v in v_vals[:2]:
+                val = (u + v) % mod_l
+                if 0 < val < best:
+                    best = val
+            idx = bisect.bisect_left(v_vals, mod_l - u)
+            for j in (idx, idx + 1):
+                if j < len(v_vals):
+                    val = (u + v_vals[j]) - mod_l
+                    if 0 < val < best:
+                        best = val
+
+        b4_min = 171221271467055349330702677746630599895373865819465048602473232000
+        self.assertEqual(best, b4_min)
+        self.assertGreater(best, 4 + m_const)
+
+    def test_minimal_eventual_period_m3_4_5(self) -> None:
+        """Verify local non-invariance of extremal root sets for every p^e || L (m = 3, 4, 5)."""
+        for m in (3, 4, 5):
+            m_const = ((m - 2) * (m**m) + 1) // (m - 1)
+            for p in range(2, m_const + 1):
+                if not all(p % q for q in range(2, int(p**0.5) + 1)):
+                    continue
+                pe = p
+                e = 1
+                while pe * p <= m_const:
+                    pe *= p
+                    e += 1
+
+                def f_val(b: int, deg: int = m, mod: int = pe) -> int:
+                    # F(b) = D_m(b) + 1 = b * D_{m-1}(b) mod p^e
+                    d_prev = (pow(b, deg - 1, mod) - sum(pow(b, j, mod) for j in range(deg - 1))) % mod
+                    return (b * d_prev) % mod
+
+                self.assertEqual(f_val(0), 0)
+                if e >= 2:
+                    # p^{e-1} is never a root since D_{m-1}(0) = -1
+                    self.assertNotEqual(f_val(p ** (e - 1)), 0)
+                else:
+                    # p > sqrt(M) > m = deg(F), so F cannot vanish identically on F_p
+                    self.assertGreater(p * p, m_const)
+                    self.assertGreater(p, m)
+                    roots = [r for r in range(p) if f_val(r) == 0]
+                    self.assertLessEqual(len(roots), m)
+                    self.assertLess(len(roots), p)
+
 
 if __name__ == "__main__":
     unittest.main()

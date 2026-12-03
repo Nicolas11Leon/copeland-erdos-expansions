@@ -122,7 +122,10 @@ if __name__ == "__main__":
 
         def dec_log10_bounds(val: int) -> tuple[Decimal, Decimal]:
             # Scale integer val down by 10^shift into [1, 10^40) with outward integer bounds,
-            # then compute Decimal.log10 with directed rounding (no 4300-digit str limit, no float cancellation).
+            # then apply next_minus/next_plus right after Decimal.log10() (which always uses
+            # ROUND_HALF_EVEN regardless of context rounding) before directed addition.
+            if val <= 0:
+                raise ValueError(f"val must be positive, got {val}")
             approx_digits = int(val.bit_length() * 0.3010299956639812)
             shift = max(0, approx_digits - 38)
             pow10 = 10 ** shift
@@ -132,9 +135,9 @@ if __name__ == "__main__":
             with localcontext() as ctx:
                 ctx.prec = 60
                 ctx.rounding = ROUND_FLOOR
-                l_lo = m_lo.log10() + Decimal(shift)
+                l_lo = ctx.next_minus(m_lo.log10()) + Decimal(shift)
                 ctx.rounding = ROUND_CEILING
-                l_hi = m_hi.log10() + Decimal(shift)
+                l_hi = ctx.next_plus(m_hi.log10()) + Decimal(shift)
             return l_lo, l_hi
 
         for k in (80, 1000):

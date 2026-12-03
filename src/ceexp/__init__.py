@@ -49,7 +49,7 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.3.8"
+__version__ = "1.4.0"
 
 __all__ = [
     "BLOCK_RULES",

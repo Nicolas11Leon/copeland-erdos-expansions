@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 3, 2026. Version 1.0.7}
+\date{December 3, 2026. Version 1.0.8}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -1289,9 +1289,56 @@ $|f_{j+1} - f_j| \ge \frac{9}{10}\cdot 0.45 - o(1) = 0.405 - o(1)$, whence
 $|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge 0.2025 - o(1)$.
 \end{proof}
 
-We conjecture that the observed quadratic-residue proportion itself has no limit; by
-Proposition~\ref{prop:qr-oscillation}, proving this reduces to showing that the discrepancy
-between the observed proportion and $H_j$ vanishes along block endpoints.
+\begin{theorem}[Unconditional non-convergence of the observed quadratic-residue proportion]\label{thm:qr-nonconvergence}
+Let $Q(N) := \frac{1}{N}\,\#\{n \le N : p_n \notin \{2, 5\},\, \leg{r(n)}{p_n} = 1\}$ be the observed
+cumulative proportion of quadratic residues. Then $(Q(N))_{N \ge 1}$ has no limit as $N \to \infty$.
+\end{theorem}
+
+\begin{proof}
+For each $j \ge 2$, let $I_j := \{n : 10^{j-1} \le p_n < 10^j\}$ be the block of $j$-digit primes,
+of size $M_j := |I_j| = \pi(10^j) - \pi(10^{j-1})$, and let
+$U_j := \frac{1}{M_j}\,\#\{n \in I_j : \leg{r(n)}{p_n} = 1\}$ be the within-block quadratic-residue
+proportion. By the prime number theorem, $\pi(10^{j-1})/\pi(10^j) = \frac{1}{10}(1 + o(1))$, so each
+block carries asymptotic weight $M_j/\pi(10^j) = \frac{9}{10}(1 + o(1))$ of the cumulative count up
+to $10^j$. If $Q(N) \to q$, then the identity
+$Q(\pi(10^j)) = \frac{\pi(10^{j-1})}{\pi(10^j)}\,Q(\pi(10^{j-1})) + \frac{M_j}{\pi(10^j)}\,U_j$
+forces $U_j \to q$.
+
+On every even-$j$ block, Proposition~\ref{prop:parity} locks the parity of $d(n)$. When $d(n)$ is
+even across $I_j$, Proposition~\ref{prop:character} gives $U_j = 1$; when $d(n)$ is odd across $I_j$,
+the prime number theorem for arithmetic progressions modulo~$40$ gives $U_j = \frac{1}{2} + o(1)$,
+since $\leg{10}{p} = 1$ on exactly $8$ of the $\varphi(40) = 16$ reduced residue classes modulo~$40$.
+Hence every limit point of $(U_{2m})_{m \ge 1}$ belongs to $\{\frac{1}{2}, 1\}$, leaving
+$q \in \{\frac{1}{2}, 1\}$ as the only possible limits.
+
+On every odd-$j$ block $I_j$ (primes in $[B, 10B)$ with $B = 10^{j-1}$), $d(n)$ alternates parity at
+each step. Thus $\frac{1}{2}M_j + O(1)$ indices in $I_j$ have $d(n)$ even and automatically satisfy
+$\leg{r(n)}{p_n} = 1$, while the remaining indices have $d(n)$ odd and satisfy
+$\leg{r(n)}{p_n} = \leg{10}{p_n}$. Applying Maynard's local prime-cluster
+estimate~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} inside $[B, 10B)$ (with $x = B/20$
+in~\cite[eq.~(6.24)]{Ma16}), there exist absolute constants $\delta_1, \delta_7 > 0$ such that for
+all sufficiently large odd~$j$, at least $\delta_1 M_j$ consecutive prime pairs $(p_n, p_{n+1})$ in
+$I_j$ satisfy $p_n \equiv p_{n+1} \equiv 1 \pmod{40}$, and at least $\delta_7 M_j$ consecutive prime
+pairs in $I_j$ satisfy $p_n \equiv p_{n+1} \equiv 7 \pmod{40}$. Because $d(n)$ alternates parity
+across $I_j$, every consecutive pair $(p_n, p_{n+1})$ inside $I_j$ contains \emph{exactly one} index
+with $d$ odd: each $(1, 1) \bmod 40$ pair contributes a quadratic residue ($\leg{10}{p} = 1$) at its
+odd-$d$ member on top of the $\frac{1}{2}M_j + O(1)$ even-$d$ indices, whereas each
+$(7, 7) \bmod 40$ pair contributes a quadratic non-residue ($\leg{10}{p} = -1$) at its odd-$d$
+member. Since each prime belongs to at most two consecutive pairs, setting $c_+ := \delta_1 / 4 > 0$
+and $c_- := \delta_7 / 4 > 0$ gives
+\[
+  \frac{1}{2} + c_+ \le U_j \le 1 - c_-
+\]
+for all sufficiently large odd~$j$. This excludes both $q = \frac{1}{2}$ and $q = 1$, so $(Q(N))$
+cannot converge.
+\end{proof}
+
+\begin{remark}
+Theorem~\ref{thm:qr-nonconvergence} establishes non-convergence of the observed sequence $(Q(N))$
+without assuming independence between $\leg{10}{p_n}$ and the parity of $d(n)$; the explicit jump
+lower bound $0.2025 - o(1)$ in Proposition~\ref{prop:qr-oscillation} remains specific to the
+heuristic curve $(H_j)$.
+\end{remark}
 
 \begin{figure}[htbp]
 \centering
@@ -1391,6 +1438,8 @@ $\log_2 p_n$ bits.
 \bibitem{LS07} P.~L'Ecuyer and R.~Simard, \emph{TestU01: A C library for empirical testing of random
   number generators}, ACM Trans. Math. Software \textbf{33} (2007), Art.~22, 1--40.
   \doi{10.1145/1268776.1268777}
+\bibitem{Ma16} J.~Maynard, \emph{Dense clusters of primes in subsets}, Compos. Math. \textbf{152}
+  (2016), 1517--1554. \doi{10.1112/S0010437X16007296}
 \bibitem{Mo12} P.~Moree, \emph{Artin's primitive root conjecture -- a survey}, Integers \textbf{12}
   (2012), 1305--1416, A13. zbMATH 1271.11002.
 \bibitem{NIST} A.~Rukhin et al., \emph{A statistical test suite for random and pseudorandom number

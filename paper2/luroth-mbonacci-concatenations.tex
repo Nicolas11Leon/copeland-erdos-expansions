@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.8}
+\date{December 3, 2026. Version 1.0.9}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.3.8}.
+certificates are implemented and verified in \texttt{ceexp v1.4.0}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.3.8} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.0} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -366,7 +366,46 @@ iff $D_m(b) \equiv -1 \pmod r$. By the Chinese Remainder Theorem, these congruen
 simultaneously iff $D_m(b) \equiv -1 \pmod L$ (which is always nonempty since $b \equiv 0 \pmod L$
 satisfies $D_m(0) = -1$). For $m = 3$, solving $b(b^2 - b - 1) \equiv 0 \pmod{360{,}360}$ yields
 precisely the six stated classes, giving density $6/360{,}360 = 1/60{,}060$ and minimal positive
-base $58{,}968 > 17$.
+base $58{,}968 > 17$. For $m = 4$, factoring $\operatorname{lcm}(1, \dots, 171)$ into its prime
+powers $p^e \le 171$, enumerating the local roots of $b(b^3 - b^2 - b - 1) \equiv 0 \pmod{p^e}$
+($536{,}870{,}912$ classes in total), and combining two balanced factor-group lists of sizes
+$32{,}768$ and $16{,}384$ via meet-in-the-middle CRT search (verified reproducibly in
+\texttt{tests/test\_paper2\_theorems.py}) certifies that $b_4^{\min}$ is the unique minimal
+positive solution, strictly exceeding $4 + 171 = 175$.
+\end{proof}
+
+\begin{corollary}[Exact minimal eventual period for all $m \ge 3$]\label{cor:mbonacci-period}
+For every $m \ge 3$, the minimal eventual period of the canonical Pierce length of
+$\frac{b^{m-1}}{D_m(b)}$ (for $b > m + D_m(m)$) is \emph{exactly}
+$L := \operatorname{lcm}(1, 2, \dots, D_m(m))$.
+\end{corollary}
+
+\begin{proof}
+By Theorem~\ref{thm:mbonacci}, the Pierce length is eventually periodic with a period dividing~$L$.
+Let $T \ge 1$ be any eventual period. By Corollary~\ref{cor:mbonacci-max}, for $b > m + M$
+($M := D_m(m)$), the extremal length $M + 5$ is attained if and only if $b \bmod L$ lies in the
+root set $S := \{b \bmod L : F(b) \equiv 0 \pmod L\}$, where
+$F(b) := D_m(b) + 1 = b\,D_{m-1}(b)$. Since $T$ is an eventual period, $S$ is invariant under
+translation by $T \bmod L$. By the Chinese Remainder Theorem,
+$S \cong \prod_{p^e \parallel L} S_{p^e}$ with
+$S_{p^e} := \{b \bmod p^e : F(b) \equiv 0 \pmod{p^e}\}$, so each local set $S_{p^e}$ is invariant
+under translation by $T \bmod p^e$.
+
+Consider any prime power $p^e \parallel L$:
+\begin{itemize}
+  \item If $e \ge 2$ and $p^e \nmid T$, then the subgroup of $\mathbb{Z}/p^e\mathbb{Z}$ generated
+    by $T \bmod p^e$ contains $p^{e-1} \bmod p^e$. Since $0 \in S_{p^e}$, translation invariance
+    forces $p^{e-1} \in S_{p^e}$. However, $D_{m-1}(0) = -1$ gives
+    $F(p^{e-1}) = p^{e-1} D_{m-1}(p^{e-1}) \equiv -p^{e-1} \not\equiv 0 \pmod{p^e}$, a
+    contradiction. Hence $p^e \mid T$.
+  \item If $e = 1$, then $p^2 \nmid L$ forces $p^2 > M$. For $m = 3$, $M = 14 > 3^2$; for $m \ge 4$,
+    $M = \frac{(m-2)m^m + 1}{m-1} > \frac{2}{3} m^m > m^2$. Thus $p > \sqrt{M} > m = \deg F$. Since
+    $F$ is monic of degree $m < p$ over $\mathbb{F}_p$, it has at most $m < p$ roots in
+    $\mathbb{F}_p$, so $0 \in S_p \subsetneq \mathbb{F}_p$. Because $\mathbb{F}_p$ has no nonempty
+    proper translation-invariant subsets, $p \mid T$.
+\end{itemize}
+Therefore $p^e \mid T$ for every $p^e \parallel L$, whence $L \mid T$. Combined with $T \mid L$,
+the minimal eventual period is exactly~$L$.
 \end{proof}
 
 For $m = 3, 4, 5, 6, 7$, the bottleneck constants are
@@ -740,7 +779,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.3.8} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.0} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

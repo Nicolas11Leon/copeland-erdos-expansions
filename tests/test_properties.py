@@ -274,6 +274,26 @@ class TestProperties(unittest.TestCase):
             self.assertLess(e3, h4)
             self.assertLessEqual(c4, Fraction(49, 128))
 
+    def test_luroth_long_unit_endpoint_intervals(self) -> None:
+        from ceexp.expansions import _certified_single_pass_reference
+
+        # Intervals of the form [1 - b^-N, 1] must not lose the final 2 to outward bit-pruning.
+        for n_ones in (1, 16, 128, 255, 256, 257, 512):
+            got = ceexp.certified_base_interval(ceexp.luroth, [1] * n_ones, base=2)
+            self.assertEqual(got, [2] * n_ones)
+        self.assertEqual(
+            ceexp.certified_base_interval(ceexp.luroth, [1] * 256, base=2, max_terms=100),
+            [2] * 100,
+        )
+        # Base 10: [1 - 10^-N, 1] shares floor(N * log2(10)) twos.
+        for n_nines, expected in ((2, 6), (100, 332), (300, 996)):
+            digits = "9" * n_nines
+            self.assertEqual(ceexp.certified_interval(ceexp.luroth, digits), [2] * expected)
+            self.assertEqual(
+                _certified_single_pass_reference("luroth", digits),
+                [2] * expected,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
