@@ -353,6 +353,80 @@ class TestProperties(unittest.TestCase):
             self.assertGreaterEqual(len(engel_decimal(s, 20)), 1)
             self.assertGreaterEqual(len(pierce_decimal(s, 20)), 1)
 
+    def test_digit_validation_and_int_max_str_digits_640(self) -> None:
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        # Strict ASCII decimal digit validation prevents silent interval shifts.
+        self.assertEqual(ceexp.certified_interval(ceexp.engel, "235711", max_terms=1), [5])
+        for bad in ("235711\n", " 235711", "235711 ", "235_711", "+235711", "-235711"):
+            with self.assertRaises(ValueError):
+                ceexp.int_from_digits(bad)
+            with self.assertRaises(ValueError):
+                ceexp.certified_interval(ceexp.engel, bad, max_terms=1)
+
+        # Subprocess with Python's minimum allowed int_max_str_digits=640.
+        src_dir = str(Path(__file__).resolve().parents[1] / "src")
+        env = dict(os.environ)
+        env["PYTHONPATH"] = src_dir + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        code = (
+            "import ceexp; "
+            "assert ceexp.int_from_digits('9' * 641) == 10**641 - 1; "
+            "assert ceexp.int_to_digits(10**640) == '1' + '0' * 640; "
+            "assert ceexp.certified_interval(ceexp.luroth, '2' * 641) == [5, 3, 2]"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-X", "int_max_str_digits=640", "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+
+    def test_prime_block_exact_common_prefix_formula(self) -> None:
+        """Verify Paper 1 Proposition (exact common-prefix length) across bases 2..16."""
+        ps = ceexp.first_primes(18)
+        for b in range(2, 17):
+            blks = ceexp.blocks(ps, "prime", b)
+            terms = ceexp.blockwise_series(blks, base=b, carry="ceil")
+            # Build exact base-b digits of CE_b for first 18 primes
+            ce_digits: list[int] = []
+            for p_val, nd in blks:
+                buf = []
+                tmp = p_val
+                for _ in range(nd):
+                    buf.append(tmp % b)
+                    tmp //= b
+                ce_digits.extend(reversed(buf))
+            d_cum = 0
+            s_exact = Fraction(0, 1)
+            for idx, ((p_val, nd), t) in enumerate(zip(blks, terms), start=1):
+                d_cum += nd
+                s_exact += Fraction(1, t.denominator)
+                if idx < 4:
+                    continue
+                # Extract first d_cum + 1 base-b digits of s_exact
+                num, den = s_exact.numerator, s_exact.denominator
+                s_digs: list[int] = []
+                rem = num
+                for _ in range(d_cum + 1):
+                    rem *= b
+                    q, rem = divmod(rem, den)
+                    s_digs.append(q)
+                pref = 0
+                while pref < len(s_digs) and pref < len(ce_digits) and s_digs[pref] == ce_digits[pref]:
+                    pref += 1
+                if t.u_exact == 0:
+                    expected = d_cum
+                elif p_val == b:
+                    expected = d_cum - 2
+                else:
+                    expected = d_cum - 1
+                self.assertEqual(pref, expected, msg=f"base={b}, k={idx}, p_k={p_val}")
+
 
 if __name__ == "__main__":
     unittest.main()

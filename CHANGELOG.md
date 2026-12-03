@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.4.3 (2026-12-03)
+Closes every finding from the external audit of `v1.4.2` and adds exact common-prefix and logarithmic-density theorems across both papers:
+- **`ceexp.constant` & `ceexp.expansions` (Strict ASCII decimal digit validation + dynamic `int_max_str_digits` chunking)**:
+  - `int_from_digits()`, `certified_interval()`, `engel_decimal()`, and `pierce_decimal()` now strictly validate that decimal digit strings contain only ASCII `'0'-'9'` (rejecting trailing newlines, whitespace, underscores, and signs with `ValueError` instead of silently shifting the interval scale, e.g. `"235711\n"`).
+  - `_active_str_limits()` dynamically scales divide-and-conquer chunk sizes below `sys.get_int_max_str_digits()`, ensuring `int_from_digits("9"*641)`, `int_to_digits(10**640)`, and `certified_interval(luroth, "2"*641)` work cleanly even under Python's minimum `-X int_max_str_digits=640`.
+- **`ceexp.residue` (Accurate primality-guarantee docstrings)**:
+  - Updated `_is_prime_mr()`, `legendre()`, and `multiplicative_order()` docstrings to state accurately: deterministic below $2^{64}$ (12-base Miller–Rabin) and Baillie–PSW strong probable prime for integers $\ge 2^{64}$.
+- **Paper 1 (`Version 1.0.11`)**:
+  - Added **Proposition (`prop:common-prefix`)**: exact common-prefix formula for prime blocks with `ceil` carry for all $b \ge 2$ and $k \ge 4$: $D_k$ if $E_k = 0$, $D_k - 2$ if $E_k > 0$ and $p_k = b$, and $D_k - 1$ otherwise.
+- **Paper 2 (`Version 1.0.12`)**:
+  - Corrected cylinder endpoints ($I_a = [1/a, 1/(a-1))$) and block scaling range ($1 + O(2^{-m}) \le s \le 2 + O(2^{-m})$) in `Corollary~\ref{cor:luroth-post-run}`.
+  - Added **Corollary (`cor:luroth-densities`)**: proves that the cumulative natural proportion of bases with post-run denominator $a \ge 3$ has no limit (giving exact cut-point limits $11/24$ at $B = 3 \cdot 2^m$ and $7/18$ at $B = 9 \cdot 2^{m-1}$ for $a = 3$), whereas the logarithmic density exists and equals $\log_2\!\left(\frac{(a-1)^2}{a(a-2)}\right)$ ($\log_2(4/3) \approx 0.4150375$ for $a = 3$).
+  - Synced `ceexp v1.4.3` citations.
+- **Tests (`129` unit tests total)**:
+  - Added `test_digit_validation_and_int_max_str_digits_640` (including subprocess `-X int_max_str_digits=640`).
+  - Added `test_prime_block_exact_common_prefix_formula` (bases $b = 2\dots 16$, including prime-base $p_k = b$ exceptions).
+  - Added `test_luroth_post_run_cumulative_and_log_density` ($11/24$, $7/18$, and $\log_2(4/3)$).
+
 ## v1.4.2 (2026-12-03)
 Closes every finding from the external audit of `v1.4.1` and adds the post-run Lüroth denominator frequency law to Paper 2:
 - **`ceexp.residue` (Baillie–PSW primality test beyond $2^{64}$)**:

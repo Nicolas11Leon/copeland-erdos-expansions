@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 3, 2026. Version 1.0.10}
+\date{December 3, 2026. Version 1.0.11}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -1145,6 +1145,33 @@ $r_k = b^{D_k} \bmod B_k$, and $S_N$ remains permanently offset from $T_\infty$ 
 of uncompensated per-block rounding errors has a nonzero sum (excluding exact-power sequences such
 as $B_k = 1$ in base~$10$, where $a_k = 10^k$ and $S_N = T_N \to 1/9$ identically).
 \end{corollary}
+
+\begin{proposition}[Exact common-prefix length for prime blocks with \texttt{ceil} carry]\label{prop:common-prefix}
+Let $b \ge 2$ and consider the block-wise unit-fraction expansion of $\mathrm{CE}_b$ with
+\texttt{ceil} carry. For every $k \ge 4$, let $D_k$ be the cumulative number of base-$b$ digits of
+$p_1, \dots, p_k$, and let $L_{\mathrm{pref}}(k)$ be the exact number of leading fractional
+base-$b$ digits shared by $S_k$ and $\mathrm{CE}_b$. Then
+\[
+  L_{\mathrm{pref}}(k) =
+  \begin{cases}
+    D_k,     & \text{if } E_k = 0,\\
+    D_k - 2, & \text{if } E_k > 0 \text{ and } p_k = b,\\
+    D_k - 1, & \text{if } E_k > 0 \text{ and } p_k \neq b.
+  \end{cases}
+\]
+\end{proposition}
+
+\begin{proof}
+By Lemma~\ref{lem:prime-nonsparsity}, $0 \le E_k < h_{k+1} = p_{k+1} b^{-D_{k+1}} < b^{-D_k}$ for
+every $k \ge 4$ (since $p_{k+1} < b^{\ell_b(p_{k+1})}$). Meanwhile
+$\mathrm{CE}_b = T_k + \sum_{j > k} p_j b^{-D_j}$ agrees with $T_k$ on the first $D_k$ base-$b$
+digits and has a nonzero digit at position $D_k + 1$. If $E_k = 0$, then $S_k = T_k$ ends in all
+zeros after position $D_k$, so $L_{\mathrm{pref}}(k) = D_k$. If $E_k > 0$, then subtracting
+$0 < E_k < b^{-D_k}$ from $T_k$ borrows~$1$ from the rightmost nonzero base-$b$ digit of $p_k$.
+Because $p_k$ is prime, its last base-$b$ digit is~$0$ if and only if $p_k = b$ (in which case
+$p_k = (10)_b$, so the borrow propagates one position left and leaves $D_k - 2$ matching digits);
+otherwise the last digit of $p_k$ is nonzero, leaving exactly $D_k - 1$ matching digits.
+\end{proof}
 
 Over 38 combinations (bases $2,3,5,10,16$; four block rules; debt or signed carry; 800 primes each) the
 precision per accumulated digit lies between $1.997$ and $2.004$ (confirming Corollary~\ref{cor:precision}),

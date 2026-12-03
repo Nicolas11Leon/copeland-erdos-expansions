@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.11}
+\date{December 3, 2026. Version 1.0.12}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.2}.
+certificates are implemented and verified in \texttt{ceexp v1.4.3}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.2} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.3} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -746,20 +746,60 @@ following the $m$ consecutive $2$'s equals~$a$ satisfies
 \end{corollary}
 
 \begin{proof}
-Write $s := b / (c \cdot 2^m) \in (1, 2]$ for $b \in \mathcal{B}_m$. By the proof of
+Write $s := b / (c \cdot 2^m)$ for $b \in \mathcal{B}_m$, so that
+$1 + O(2^{-m}) \le s \le 2 + O(2^{-m})$ (note that for small $m$, e.g.\ $b = 14, c = 3, m = 1$,
+$s = 7/3 > 2$, affecting at most $O(1)$ bases per block). By the proof of
 Theorem~\ref{thm:ce-luroth}, the scaled perturbation satisfies $\delta = c/b + O(b^{-2})$, so
 $2^m \delta = 1/s + O(2^{-m})$. After applying $T_2(x) = 2x - 1$ exactly $m$ times to $1 - \delta$,
 the post-run remainder is $z_{\mathrm{next}} = 1 - 2^m \delta = 1 - 1/s + O(2^{-m}) \in (0, 1/2)$.
-The next L\"uroth denominator equals $a \ge 3$ if and only if
-$z_{\mathrm{next}} \in I_a = (1/a,\, 1/(a - 1)]$, which up to $O(2^{-m})$ boundary terms holds iff
+With $a = \lceil 1/z \rceil$, the cylinder for any $a \ge 3$ is $I_a = [1/a,\, 1/(a - 1))$, so
+$z_{\mathrm{next}} \in I_a$ holds (up to $O(1)$ boundary bases per block) iff
 \[
-  \frac{1}{a} < 1 - \frac{1}{s} \le \frac{1}{a - 1}
+  \frac{1}{a} \le 1 - \frac{1}{s} < \frac{1}{a - 1}
   \quad\Longleftrightarrow\quad
-  \frac{a}{a - 1} < s \le \frac{a - 1}{a - 2}.
+  \frac{a}{a - 1} \le s < \frac{a - 1}{a - 2}.
 \]
-Since the bases $b \in \mathcal{B}_m$ are uniformly spaced in $s \in (1, 2]$ with step
-$2/(c \cdot 2^m)$, the proportion of bases in this subinterval converges as $m \to \infty$ to its
-length $\frac{a - 1}{a - 2} - \frac{a}{a - 1} = \frac{1}{(a - 1)(a - 2)}$.
+Since the bases $b \in \mathcal{B}_m$ are uniformly spaced in $s$ with step $2/(c \cdot 2^m)$, the
+proportion of bases in this subinterval converges as $m \to \infty$ to its length
+$\frac{a - 1}{a - 2} - \frac{a}{a - 1} = \frac{1}{(a - 1)(a - 2)}$.
+\end{proof}
+
+\begin{corollary}[Absence of cumulative natural density and exact logarithmic density]\label{cor:luroth-densities}
+For each fixed $a \ge 3$, let $A_a := \{b \ge 12 : a_{\mathrm{next}}^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = a\}$.
+\begin{enumerate}
+  \item \emph{No cumulative natural density:} The cumulative proportion $\#(A_a \cap [12, B]) / B$
+    has no limit as $B \to \infty$. In particular, for $a = 3$, cutting at $B = 3 \cdot 2^m$ gives
+    limit $\frac{11}{24} \approx 0.458333$, whereas cutting at $B = 9 \cdot 2^{m-1}$ gives limit
+    $\frac{7}{18} \approx 0.388889$.
+  \item \emph{Exact logarithmic density:} Weighting each base by $1/b$, the logarithmic density of
+    $A_a$ exists and equals
+    \[
+      \delta_{\log}(A_a)
+      := \lim_{B \to \infty} \frac{1}{\ln B} \sum_{\substack{12 \le b \le B \\ b \in A_a}} \frac{1}{b}
+      \;=\; \log_2\!\left(\frac{(a - 1)^2}{a(a - 2)}\right)
+    \]
+    (giving $\delta_{\log}(A_3) = \log_2(4/3) \approx 0.4150375$, independent of parity).
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+For (1) with $a = 3$, the condition $s \in [\frac{3}{2}, 2)$ concentrates $A_3$ in the upper half
+of each dyadic parity block. At $B = 3 \cdot 2^m$, the even bases ($c = 3$) complete a full block
+(contributing $\frac{1}{2} \cdot \frac{B}{2} = \frac{1}{4}B + O(\log B)$ elements), whereas the odd
+bases ($c = 5$) stand at $s = 6/5 < 3/2$ inside $[5 \cdot 2^{m-1}, 5 \cdot 2^m]$ and contribute
+only from completed blocks up to $5 \cdot 2^{m-1}$ ($\frac{1}{4}\cdot 5 \cdot 2^{m-1} = \frac{5}{24}B + O(\log B)$),
+giving total proportion $\frac{1}{4} + \frac{5}{24} = \frac{11}{24}$. At $B = 9 \cdot 2^{m-1}$, the
+even bases stand at $s = 3/2$ (contributing $\frac{1}{4} \cdot 3 \cdot 2^m = \frac{1}{6}B + O(\log B)$),
+while the odd bases stand at $s = 9/5 > 3/2$ (contributing $\frac{5}{4} \cdot 2^{m-1}$ from prior
+blocks plus $\frac{3}{4} \cdot 2^{m-1}$ from $[\frac{15}{2}\cdot 2^{m-1}, 9 \cdot 2^{m-1}]$, i.e.\
+$\frac{2}{9}B + O(\log B)$), giving total proportion $\frac{1}{6} + \frac{2}{9} = \frac{7}{18}$.
+The same dyadic concentration rules out a limit for every $a \ge 3$.
+
+For (2), on each parity block $\mathcal{B}_m$, $\sum_{b \in \mathcal{B}_m \cap A_a} \frac{1}{b}
+= \frac{1}{2} \int_{a/(a-1)}^{(a-1)/(a-2)} \frac{ds}{s} + O(2^{-m})
+= \frac{1}{2}\ln\!\left(\frac{(a-1)^2}{a(a-2)}\right) + O(2^{-m})$, while
+$\sum_{b \in \mathcal{B}_m} \frac{1}{b} = \frac{1}{2}\ln 2 + O(2^{-m})$. Summing over both parities
+and all $m \le \log_2 B + O(1)$ divides by $\ln B$ to yield $\log_2\!\left(\frac{(a-1)^2}{a(a-2)}\right)$.
 \end{proof}
 
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
@@ -828,7 +868,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.2} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.3} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

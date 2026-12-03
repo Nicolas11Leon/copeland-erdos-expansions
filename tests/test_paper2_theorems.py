@@ -854,6 +854,40 @@ class TestPaper2Theorems(unittest.TestCase):
             for a, expected_freq in ((3, 1 / 2), (4, 1 / 6), (5, 1 / 12)):
                 self.assertAlmostEqual(counts[a] / total, expected_freq, delta=0.02)
 
+    def test_luroth_post_run_cumulative_and_log_density(self) -> None:
+        """Verify non-convergent cumulative density (11/24 vs 7/18) and log2(4/3) log density for a=3."""
+        # Cutpoints for m = 9: B1 = 3*2^9 = 1536 (limit 11/24), B2 = 9*2^8 = 2304 (limit 7/18).
+        b_max = 9 * (1 << 8)
+        count3 = 0
+        log_sum = 0.0
+        log_total = 0.0
+        prop_at_b1 = 0.0
+        for b in range(20, b_max + 1):
+            if b % 2 == 0:
+                m_run = int(math.floor(math.log2((b - 3) / 3)))
+                pref_len = 3
+            else:
+                m_run = int(math.floor(math.log2((b - 4) / 5)))
+                pref_len = 2
+            terms = ceexp.certified_base_interval(
+                ceexp.luroth,
+                [2, 3, 5, 7, 11, 13, 17, 19],
+                base=b,
+                max_terms=pref_len + m_run + 1,
+            )
+            nxt = terms[pref_len + m_run]
+            w = 1.0 / b
+            log_total += w
+            if nxt == 3:
+                count3 += 1
+                log_sum += w
+            if b == 3 * (1 << 9):
+                prop_at_b1 = count3 / b
+        prop_at_b2 = count3 / b_max
+        self.assertAlmostEqual(prop_at_b1, 11 / 24, delta=0.01)
+        self.assertAlmostEqual(prop_at_b2, 7 / 18, delta=0.01)
+        self.assertAlmostEqual(log_sum / log_total, math.log2(4 / 3), delta=0.03)
+
 
 if __name__ == "__main__":
     unittest.main()
