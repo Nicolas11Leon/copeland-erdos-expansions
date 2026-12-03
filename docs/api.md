@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v1.3.2`)
+# `ceexp` API Reference (`v1.3.3`)
 
 `ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.3.2"`)
+- `ceexp.__version__: str` (`"1.3.3"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 

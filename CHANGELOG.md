@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.3 (2026-12-02)
+- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Version 1.0.3)**:
+  - Precisely scoped Corollary 4 to exclude terminal-anomaly jumps and diverging runs driven by formal termination (Case (2) of Theorem 3).
+  - Added **Proposition 5 (`prop:ce-engel-222`)**: proves via a 7-prime, 9-inequality polynomial certificate in $b = 222 + 6t$ ($t \ge 0$) that for every $6 \mid b$ with $b \ge 222$ (sharp; fails at $b = 216$), the Engel expansion of $\mathrm{CE}_b$ satisfies $(a_1, a_2, a_3, a_4) = (b/2, 2b/3 - 1, 6b + 7, 6b + 7)$ with $a_5 > 6b + 7$.
+- **Paper 1 (`paper/expansions-copeland-erdos.tex` & `.pdf`, Version 1.0.2)**:
+  - Qualified the `none`-mode permanent-offset statement in Corollary `cor:precision` to require a nonzero sum of per-block rounding errors (explicitly noting the exact-power case $B_k = 1$ in base $10$, where $a_k = 10^k$ and $S_N = T_N \to 1/9$).
+  - Added the conditional $\frac{1}{2}$-ratio observation in Appendix A.2 (`Rational approximation`): $\log Q_k$ cancels in the ratio of constant vs. truncation exponents, yielding limit $1/2$ whenever $T_k - S_k = 10^{-2D_k + o(D_k)}$ (empirically $0.5064 \to 0.5005$ from $k = 80$ to $1{,}000$).
+- **Tests (`114` unit tests total)**: Added `test_ce_b_engel_universal_repetition_b222` in `tests/test_paper2_theorems.py` and the exact-power $B_k = 1$ regression check in `tests/test_properties.py`.
+
 ## v1.3.2 (2026-12-02)
 Closes the two remaining findings from the follow-up external audit of `v1.3.1`:
 - **`ceexp.laurent` (algebraically certified `exact=True`)**:

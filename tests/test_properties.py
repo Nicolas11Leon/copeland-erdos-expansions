@@ -87,6 +87,11 @@ class TestProperties(unittest.TestCase):
         single = ceexp.blockwise_series([(4, 1)], base=10, carry="ceil")
         self.assertEqual(single[0].denominator, 3)
         self.assertEqual(single[0].u_exact, Fraction(3, 5))
+        # Exact-power degenerate case in carry="none": B_k = 1 in base 10 -> a_k = 10^k, u_k = 0
+        ones = ceexp.blockwise_series([(1, 1)] * 12, base=10, carry="none")
+        for idx, term in enumerate(ones, 1):
+            self.assertEqual(term.denominator, 10**idx)
+            self.assertEqual(term.u_exact, Fraction(0))
         for rule in ("prime", "digit", "mod_base", "digital_root"):
             for carry in ("ceil", "signed", "none"):
                 s1 = ceexp.prime_blockwise_series(15, rule=rule, base=10, carry=carry)

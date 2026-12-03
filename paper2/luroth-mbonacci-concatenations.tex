@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 2, 2026. Version 1.0.2}
+\date{December 2, 2026. Version 1.0.3}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -452,8 +452,9 @@ of~\cite{LP26} to $F(1/b) - \Delta_b$ yields all stated jump and run-length form
 \begin{corollary}[Universal quasipolynomiality of $\mathrm{CE}_b$ in Pierce and Engel]\label{cor:ce-quasipoly}
 For every fixed index $k \ge 1$, both the $k$-th Pierce denominator $b_k(\mathrm{CE}_b)$ and the
 $k$-th Engel denominator $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial in $b$
-of degree $\ge 1$, and $\mathrm{CE}_b$ never experiences a super-polynomial jump or constant run at
-any fixed index $k$.
+of degree $\ge 1$; in particular, $\mathrm{CE}_b$ never experiences a terminal-anomaly
+super-polynomial jump or diverging constant run driven by formal termination (Case~(2) of
+Theorem~\ref{thm:dichotomy}) at any fixed index $k$.
 \end{corollary}
 
 \begin{proof}
@@ -467,6 +468,33 @@ cannot be $o(n^r)$ (by linear independence of distinct characters $\lambda_i^n$ 
 matrix, $\limsup_{n\to\infty} |p_n|/n^r > 0$), contradicting $p_n / n^2 \to 0$. Thus
 $F_{\mathrm{CE}}(t) \notin \mathbb{Q}(t)$, so Case~(2) of Theorem~\ref{thm:dichotomy} cannot occur
 on any branch at any index $j \ge 1$ in either Pierce or Engel.
+\end{proof}
+
+Corollary~\ref{cor:ce-quasipoly} rules out unbounded runs caused by formal termination, but does
+not forbid two consecutive quasipolynomials $q_k(b)$ and $q_{k+1}(b)$ from coinciding identically
+on a congruence class. Indeed, an exact length-$2$ Engel repetition occurs for all sufficiently
+large multiples of~$6$:
+
+\begin{proposition}[Universal length-$2$ Engel repetition in $\mathrm{CE}_b$ for $6 \mid b$]\label{prop:ce-engel-222}
+For every base $b \equiv 0 \pmod 6$ with $b \ge 222$ (sharp; fails at $b = 216$, where
+$a_3 = 1{,}303 < 1{,}304 = a_4$), the Engel expansion of $\mathrm{CE}_b$ satisfies
+\[
+  (a_1, a_2, a_3, a_4) = \left(\frac{b}{2},\; \frac{2b}{3} - 1,\; 6b + 7,\; 6b + 7\right),
+  \qquad a_5 > 6b + 7,
+\]
+exhibiting an exact length-$2$ constant repetition at positions $3$ and $4$.
+\end{proposition}
+
+\begin{proof}
+For $b = 222 + 6t$ ($t \ge 0$), the first seven primes $(2, 3, 5, 7, 11, 13, 17)$ are single
+base-$b$ digits, giving $N_-(t)/b(t)^7 < \mathrm{CE}_b < (N_-(t) + 1)/b(t)^7$ where
+$N_-(t) = \sum_{i=1}^7 p_i b(t)^{7-i}$. Propagating the Engel map $y' = a y - 1$ (which preserves
+interval order) through $a_1 = 3t + 111$, $a_2 = 4t + 147$, $a_3 = a_4 = 36t + 1{,}339$ requires
+eight polynomial inequalities $a_j N_{-,j-1}(t) > b(t)^7$ and $(a_j - 1) N_{+,j-1}(t) < b(t)^7$
+($1 \le j \le 4$), plus the ninth inequality $b(t)^7 - a_4 N_{+,4}(t) > 0$ certifying $a_5 > a_4$.
+All nine polynomials in $t$ have strictly positive constant terms and nonnegative coefficients for
+every $t \ge 0$ (verified in exact $\mathbb{Q}[t]$ arithmetic in
+\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 \end{proof}
 
 As an illustration of Case~(2), Champernowne's generating series $F_{C}(t) = t/(1-t)^2$ terminates
