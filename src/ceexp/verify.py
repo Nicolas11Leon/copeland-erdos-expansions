@@ -9,6 +9,7 @@ from __future__ import annotations
 import decimal
 import functools
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from collections.abc import Callable
 
@@ -59,27 +60,75 @@ def _fmt_int(n: int) -> str:
     return f"-{int_to_digits(-n)}" if n < 0 else int_to_digits(n)
 
 
+def _div_interval(
+    lo: int, lo_strict: bool, hi: int, hi_strict: bool, a: int
+) -> tuple[int, bool, int, bool]:
+    """Exact outward division of a scaled interval (lo, hi) by a positive integer a."""
+    q_lo, r_lo = divmod(lo, a)
+    n_lo_strict = lo_strict or (r_lo > 0)
+    q_hi, r_hi = divmod(hi, a)
+    if r_hi > 0:
+        q_hi += 1
+        n_hi_strict = True
+    else:
+        n_hi_strict = hi_strict
+    return q_lo, n_lo_strict, q_hi, n_hi_strict
+
+
 def reconstruct(terms: list[int], alternating: bool, n_digits: int) -> str:
-    """Leading digits of 1/a1 (1 +- 1/a2 (1 +- ...)), the value encoded by Engel/Pierce terms."""
+    """Leading digits of 1/a1 (1 +- 1/a2 (1 +- ...)), certified via outward integer Horner bounds."""
+    if n_digits <= 0:
+        return ""
     if not terms:
         return "0" * n_digits
-    S = 10 ** (n_digits + 30)
     sign = -1 if alternating else 1
-    t = S
+    for guard in (30, 120, 480):
+        g_scale = 10**guard
+        scale = 10 ** (n_digits + guard)
+        lo, lo_s, hi, hi_s = scale, False, scale, False
+        for a in reversed(terms[1:]):
+            q_lo, q_lo_s, q_hi, q_hi_s = _div_interval(lo, lo_s, hi, hi_s, a)
+            if sign > 0:
+                lo, lo_s = scale + q_lo, q_lo_s
+                hi, hi_s = scale + q_hi, q_hi_s
+            else:
+                lo, lo_s = scale - q_hi, q_hi_s
+                hi, hi_s = scale - q_lo, q_lo_s
+        lo, lo_s, hi, hi_s = _div_interval(lo, lo_s, hi, hi_s, terms[0])
+        d_lo, _, d_hi, d_hi_s = _div_interval(lo, lo_s, hi, hi_s, g_scale)
+        max_floor = d_hi - 1 if d_hi_s else d_hi
+        if d_lo == max_floor:
+            return int_to_digits(d_lo).zfill(n_digits)[:n_digits]
+    val = Fraction(1, 1)
     for a in reversed(terms[1:]):
-        t = S + sign * (t // a)
-    return int_to_digits(t // terms[0]).zfill(n_digits + 30)[:n_digits]
+        val = 1 + sign * (val / a)
+    val = val / terms[0]
+    exact_floor = (val.numerator * (10**n_digits)) // val.denominator
+    return int_to_digits(exact_floor).zfill(n_digits)[:n_digits]
 
 
 def reconstruct_luroth(terms: list[int], n_digits: int) -> str:
-    """Leading fractional digits reconstructed from Luroth terms by exact Horner evaluation."""
+    """Leading fractional digits reconstructed from Luroth terms via outward integer Horner bounds."""
+    if n_digits <= 0:
+        return ""
     if not terms:
         return "0" * n_digits
-    S = 10 ** (n_digits + 30)
-    t = 0
+    for guard in (30, 120, 480):
+        g_scale = 10**guard
+        scale = 10 ** (n_digits + guard)
+        lo, lo_s, hi, hi_s = 0, False, 0, False
+        for a in reversed(terms):
+            q_lo, q_lo_s, q_hi, q_hi_s = _div_interval(lo, lo_s, hi, hi_s, a - 1)
+            lo, lo_s, hi, hi_s = _div_interval(scale + q_lo, q_lo_s, scale + q_hi, q_hi_s, a)
+        d_lo, _, d_hi, d_hi_s = _div_interval(lo, lo_s, hi, hi_s, g_scale)
+        max_floor = d_hi - 1 if d_hi_s else d_hi
+        if d_lo == max_floor:
+            return int_to_digits(d_lo).zfill(n_digits)[:n_digits]
+    val = Fraction(0, 1)
     for a in reversed(terms):
-        t = (S + t // (a - 1)) // a
-    return int_to_digits(t).zfill(n_digits + 30)[:n_digits]
+        val = (1 + val / (a - 1)) / a
+    exact_floor = (val.numerator * (10**n_digits)) // val.denominator
+    return int_to_digits(exact_floor).zfill(n_digits)[:n_digits]
 
 
 class BFileFormatError(ValueError):

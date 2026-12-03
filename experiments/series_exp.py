@@ -78,7 +78,7 @@ if __name__ == "__main__":
     r = np.array([pow(10, d[k], ps[k]) / ps[k] for k in range(K)])
     f = 1 - r
     c = np.corrcoef(U[SKIP:], f[SKIP:])[0, 1]
-    print(f"\n[2] Relacion con el residuo nicoleano: corr(u_k, 1 - a(k)/p_k) = {c:+.4f}  (k>={SKIP}; 0 = independientes)")
+    print(f"\n[2] Relacion con el residuo nicoleano: corr(u_k, 1 - a(k)/p_k) = {c:+.4f}  (k>={SKIP}; 0 = correlacion lineal nula)")
     # --- eficiencia como aproximacion racional: log(1/error) / log(denominador comun)
     print("\n[3] Calidad como aproximacion racional (exponente = log(1/E)/log(Q), frente a T_k y frente a CE_10)")
     from fractions import Fraction

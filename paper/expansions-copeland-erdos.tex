@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 3, 2026. Version 1.0.8}
+\date{December 3, 2026. Version 1.0.9}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -50,8 +50,9 @@ implemented via recursive divide-and-conquer affine block composition) and compa
 across $200{,}000$ certified digits against base-$b$ Champernowne constants $C_b$
 ($b \in \{2,3,5,10,16\}$), base-$b$ prime concatenations $\mathrm{CE}_b$, a $1$-prefixed shift
 $(1+\C)/10$, composite and square concatenations, and random controls. While $\C$ and all prime,
-composite and square controls follow typical metric behaviour ($\ln(a_k)/k \to 1$, at most $2$ Engel
-repetitions), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long constant
+composite and square controls are consistent with typical metric behaviour
+(e.g.\ $\ln(a_{2000})/2000 = 1.010$ for $\C$, compatible with the metric limit~$1$, and at most $2$
+Engel repetitions; the asymptotic limit itself remains open), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long constant
 runs in Engel ($67$ repetitions in $C_{10}$, $191$ in $C_{16}$) and extreme denominator jumps in
 Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$).
 
@@ -1339,6 +1340,34 @@ without assuming independence between $\leg{10}{p_n}$ and the parity of $d(n)$; 
 lower bound $0.2025 - o(1)$ in Proposition~\ref{prop:qr-oscillation} remains specific to the
 heuristic curve $(H_j)$.
 \end{remark}
+
+\begin{corollary}[Complete classification across all integer bases $b \ge 2$]\label{cor:qr-all-bases}
+For every integer base $b \ge 2$, let
+$Q_b(N) := \frac{1}{N}\,\#\{n \le N : p_n \nmid 2b,\, \leg{r_b(n)}{p_n} = 1\}$. Then
+$(Q_b(N))_{N \ge 1}$ converges \emph{if and only if} $b$ is a perfect square, in which case
+$\lim_{N \to \infty} Q_b(N) = 1$. Whenever $b$ is not a perfect square, $(Q_b(N))$ has no limit,
+and its set of limit points is the non-degenerate closed interval
+$[\liminf_{N \to \infty} Q_b(N),\, \limsup_{N \to \infty} Q_b(N)]$.
+\end{corollary}
+
+\begin{proof}
+If $b$ is a perfect square, Corollary~\ref{cor:square} gives $\leg{r_b(n)}{p_n} = 1$ for every
+prime $p_n \nmid 2b$, whence $Q_b(N) = 1 - O(1/N) \to 1$. Conversely, suppose $b \ge 2$ is not a
+perfect square. By quadratic reciprocity, $\chi_b(p) := \leg{b}{p}$ defines a non-principal
+quadratic Dirichlet character modulo~$4b$, taking the values $+1$ and $-1$ on equally many reduced
+residue classes modulo~$4b$; fix reduced classes $a_+, a_- \bmod 4b$ with $\chi_b(a_+) = +1$ and
+$\chi_b(a_-) = -1$. Repeating the proof of Theorem~\ref{thm:qr-nonconvergence} on the base-$b$
+blocks $[b^{j-1}, b^j)$ (each carrying asymptotic weight $1 - 1/b$ of $\pi(b^j)$ by the prime
+number theorem), every even-$j$ block locks $d_b(n) \bmod 2$ and restricts any putative limit of
+$(Q_b(N))$ to $\{\frac{1}{2}, 1\}$. On every sufficiently large odd-$j$ block $[B, bB)$
+($B = b^{j-1}$), $d_b(n)$ alternates parity and Maynard's local prime-cluster
+estimate~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} provides positive proportions of consecutive
+prime pairs in $a_+ \bmod 4b$ and in $a_- \bmod 4b$ (for $b = 2$, discarding the $O(\log B)$ local
+windows crossing the upper endpoint $2B$ loses $o(M_j)$ pairs), bounding the within-block
+proportion strictly inside $[\frac{1}{2} + c_+, 1 - c_-]$ and ruling out both $\frac{1}{2}$ and
+$1$. Finally, since $|Q_b(N+1) - Q_b(N)| \le \frac{1}{N+1} \to 0$, every value between
+$\liminf Q_b(N)$ and $\limsup Q_b(N)$ is a limit point of $(Q_b(N))$.
+\end{proof}
 
 \begin{figure}[htbp]
 \centering

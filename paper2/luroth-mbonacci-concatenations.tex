@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.9}
+\date{December 3, 2026. Version 1.0.10}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.0}.
+certificates are implemented and verified in \texttt{ceexp v1.4.1}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.0} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.1} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -404,8 +404,23 @@ Consider any prime power $p^e \parallel L$:
     $\mathbb{F}_p$, so $0 \in S_p \subsetneq \mathbb{F}_p$. Because $\mathbb{F}_p$ has no nonempty
     proper translation-invariant subsets, $p \mid T$.
 \end{itemize}
-Therefore $p^e \mid T$ for every $p^e \parallel L$, whence $L \mid T$. Combined with $T \mid L$,
-the minimal eventual period is exactly~$L$.
+Therefore $p^e \mid T$ for every $p^e \parallel L$, whence $L \mid T$ for every eventual
+period~$T$. Since $L$ is itself an eventual period by Theorem~\ref{thm:mbonacci}, the minimal
+eventual period is exactly~$L$.
+\end{proof}
+
+\begin{corollary}[Exact periodicity onset]\label{cor:mbonacci-onset}
+For every $m \ge 3$ and $M := D_m(m)$, the periodic regime of the canonical Pierce length of
+$\frac{b^{m-1}}{D_m(b)}$ starts \emph{exactly} at $b = m + M + 1$ (giving first periodic bases
+$18$, $176$, and $2{,}350$ for tribonacci, tetranacci, and pentanacci, respectively).
+\end{corollary}
+
+\begin{proof}
+By Theorem~\ref{thm:mbonacci}, the Pierce length is periodic on $b \ge m + M + 1$ because
+$r_5 = M \bmod (b - m) = M > 0$ is constant there and every subsequent remainder depends only on
+$b \bmod L$; in particular, every $b \ge m + M + 1$ has length strictly greater than~$5$. At
+$b = m + M$, however, $r_5 = M \bmod M = 0$, so the length equals~$5$ and never reappears for
+$b > m + M$. Hence no periodic tail can begin at or before $b = m + M$.
 \end{proof}
 
 For $m = 3, 4, 5, 6, 7$, the bottleneck constants are
@@ -470,7 +485,9 @@ $b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following 
         $\Theta(b^{L(b) - 1 - D_j})$ at $b_{j+1}(x_b)$ (stable side) or
         $\Theta(b^{L(b) - 1 - D_j - \deg q_j})$ at $b_{j+2}(x_b)$ after splitting
         $q_j \mapsto q_j - 1, q_j$ (drop side).
-      \item In \emph{Engel}, since $x_b < F(1/b)$ holds unconditionally for nonnegative $(u_n)$,
+      \item In \emph{Engel}, under the standing hypothesis $u_{L(b)} \ge b$ (so $x_b < F(1/b)$
+        strictly; note that without a carry-producing term, e.g.\ $u_n \equiv 1$ and $b \ge 3$,
+        equality $x_b = F(1/b) = 1/(b - 1)$ holds),
         $x_b$ exhibits a constant run at $q_j(b) + 1$ of exact length
         \[
           \frac{(L(b) - 1 - D_j)\ln b}{\ln(q_j(b) + 1)} + O(1)
@@ -779,7 +796,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.0} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.1} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

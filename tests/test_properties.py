@@ -294,6 +294,41 @@ class TestProperties(unittest.TestCase):
                 [2] * expected,
             )
 
+    def test_reconstruct_decimal_boundary_exactness(self) -> None:
+        from ceexp.verify import reconstruct, reconstruct_luroth
+
+        # Canonical Pierce boundary regression: 1/2 - 1/(2*10^40) = 0.4999...95
+        self.assertEqual(reconstruct([2, 10**40], True, 4), "4999")
+        self.assertEqual(reconstruct([2, 10**1000], True, 4), "4999")
+        self.assertEqual(reconstruct([2, 10**40], False, 4), "5000")
+        self.assertEqual(reconstruct([2], True, 4), "5000")
+        self.assertEqual(reconstruct([2, 4], True, 4), "3750")
+
+        # Seeded differential battery against exact Fraction on decimal boundaries
+        rng = random.Random(20261203)
+        for _ in range(150):
+            a1 = rng.choice([2, 4, 5, 8, 10, 16, 20, 25, 50, 100])
+            k = rng.randint(2, 5)
+            terms = [a1]
+            for _j in range(k - 1):
+                terms.append(terms[-1] + rng.choice([1, 2, 5, 10**10, 10**35, 10**45]))
+            nd = rng.choice([1, 2, 4, 8, 16])
+            for alt in (True, False):
+                sign = -1 if alt else 1
+                val = Fraction(1, 1)
+                for a in reversed(terms[1:]):
+                    val = 1 + sign * (val / a)
+                val /= terms[0]
+                expected = str((val.numerator * (10**nd)) // val.denominator).zfill(nd)[:nd]
+                self.assertEqual(reconstruct(terms, alt, nd), expected)
+            # Luroth boundary check
+            l_terms = [rng.choice([2, 3, 5, 10, 10**35]) for _j in range(rng.randint(1, 4))]
+            l_val = Fraction(0, 1)
+            for a in reversed(l_terms):
+                l_val = (1 + l_val / (a - 1)) / a
+            l_expected = str((l_val.numerator * (10**nd)) // l_val.denominator).zfill(nd)[:nd]
+            self.assertEqual(reconstruct_luroth(l_terms, nd), l_expected)
+
 
 if __name__ == "__main__":
     unittest.main()

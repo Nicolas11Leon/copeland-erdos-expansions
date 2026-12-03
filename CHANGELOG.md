@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.4.1 (2026-12-03)
+Closes every finding from the external audit of `v1.4.0` and adds two new corollaries completing both papers:
+- **`ceexp.verify` (Exact outward integer Horner reconstruction for Pierce, Engel, and Lüroth)**:
+  - Replaced truncated single-pass Horner division in `reconstruct()` and `reconstruct_luroth()` with strict-endpoint outward integer interval propagation (`_div_interval`, adaptive guard escalation `30 -> 120 -> 480`, and exact `Fraction` fallback). Fixes decimal-boundary rounding bugs such as `reconstruct([2, 10**40], True, 4)` (now returning `"4999"` instead of `"5000"`).
+- **Paper 1 (`Version 1.0.9`)**:
+  - Added **Corollary (`cor:qr-all-bases`)**: complete classification across all integer bases $b \ge 2$ — $(Q_b(N))$ converges *if and only if* $b$ is a perfect square (with limit $1$), and for every non-square base $b$ its limit-point set is the non-degenerate closed interval $[\liminf Q_b, \limsup Q_b]$.
+  - Tightened the abstract wording on $\ln(a_k)/k$ to report the measured value $\ln(a_{2000})/2000 = 1.010$ as compatible with the metric limit $1$ while keeping the asymptotic limit explicitly open.
+- **Paper 2 (`Version 1.0.10`)**:
+  - Added **Corollary (`cor:mbonacci-onset`)**: proves the periodic regime of the $m$-bonacci Pierce length starts **exactly** at $b = m + D_m(m) + 1$ (`18`, `176`, `2,350` for $m = 3, 4, 5$).
+  - Fixed the concluding sentence of `Corollary~\ref{cor:mbonacci-period}` (`L` is an eventual period and `L | T` for every eventual period `T`, removing the erroneous `T | L` slip).
+  - Clarified in `Theorem~\ref{thm:dichotomy}` (item 2, Engel) that strict inequality $x_b < F(1/b)$ relies on the standing hypothesis $u_{L(b)} \ge b$ (contrasted with $u_n \equiv 1$, $b \ge 3$).
+  - Synced `ceexp v1.4.1` citations.
+- **`experiments/series_exp.py`**:
+  - Relabeled zero Pearson correlation output from `0 = independientes` to `0 = correlacion lineal nula`.
+- **Tests (`124` unit tests total)**:
+  - Added `test_reconstruct_decimal_boundary_exactness` (`[2, 10**40]`, `[2, 10**1000]`, plus 300+ seeded decimal-boundary Pierce/Engel/Lüroth tests vs exact `Fraction`).
+  - Added `test_exact_periodicity_onset_m3_4_5` verifying exact onset bases `18, 176, 2350`.
+
 ## v1.4.0 (2026-12-03)
 Closes all three findings from the external audit of `v1.3.8` and adds two major unconditional theorems across Paper 1 and Paper 2:
 - **Paper 1 (`Version 1.0.8`) — Unconditional non-convergence theorem (`thm:qr-nonconvergence`)**:
