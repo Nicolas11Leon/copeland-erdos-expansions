@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 2, 2026. Version 1.0.5}
+\date{December 3, 2026. Version 1.0.6}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.3.5}.
+certificates are implemented and verified in \texttt{ceexp v1.3.6}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.3.5} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.3.6} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -333,9 +333,32 @@ $r_k = D_m(b) \bmod r_{k-1}$:
 \end{enumerate}
 \end{proof}
 
+\begin{corollary}[Exact global maximum Pierce length of $m$-bonacci rationals]\label{cor:mbonacci-max}
+For every $m \ge 3$, the global maximum canonical Pierce length of $\frac{b^{m-1}}{D_m(b)}$ across
+all integer bases $b \ge m$ is \emph{exactly}
+\[
+  L_{\max}(m) = D_m(m) + 5 = \frac{(m - 2)m^m + 1}{m - 1} + 5.
+\]
+Specifically, $L_{\max}(3) = 19$ (first attained at $b = 58{,}968$, within eventual period
+$360{,}360$), $L_{\max}(4) = 176$, and $L_{\max}(5) = 2{,}349$.
+\end{corollary}
+
+\begin{proof}
+Put $M := D_m(m)$. By Theorem~\ref{thm:mbonacci}, the length is $4$ at $b = m$, and for $b > m$
+the fifth remainder satisfies $r_5 = M \bmod (b - m) \le M$. Each subsequent Pierce step produces
+a strictly smaller nonnegative remainder $r_{k+1} = D_m(b) \bmod r_k < r_k$, so at most $M$
+positive remainders can follow $r_4$ before termination at $r_{5+M} = 0$, giving length at most
+$5 + M$. Conversely, take any integer $b > m + M$ divisible by $\operatorname{lcm}(1, 2, \dots, M)$.
+Then $b - m > M$ gives $r_5 = M$, and for every $2 \le r \le M$ we have $r \mid b$, hence
+$D_m(b) \equiv D_m(0) = -1 \pmod r$, so $D_m(b) \bmod r = r - 1$. The remainder chain therefore
+descends step by step through $M, M - 1, \dots, 1, 0$, attaining exact length $5 + M$.
+\end{proof}
+
 For $m = 3, 4, 5, 6, 7$, the bottleneck constants are
 $D_3(3) = 14$, $D_4(4) = 171$, $D_5(5) = 2{,}344$, $D_6(6) = 37{,}325$, and $D_7(7) = 686{,}286$,
-with observed maximum Pierce lengths $12, 19, 23$ across $b \le 517, 675, 2{,}849$ for $m = 3, 4, 5$.
+yielding exact global maxima $L_{\max} = 19$, $176$, $2{,}349$, $37{,}330$, and $686{,}291$
+(compared with observed maxima $12, 19, 23$ across finite sweeps $b \le 517, 675, 2{,}849$ for
+$m = 3, 4, 5$).
 
 \section{Formal Laurent theory across Pierce, Engel, and L\"uroth expansions}\label{sec:dichotomy}
 
@@ -702,7 +725,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.3.5} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.3.6} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

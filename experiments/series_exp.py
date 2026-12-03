@@ -97,13 +97,17 @@ if __name__ == "__main__":
         )
     if K >= 1000:
         # High-k cancellation ratio log(1/(CE_10 - S_k)) / log(1/(T_k - S_k)):
-        # CE_10 - T_k = p_{k+1} * 10^{-D_{k+1}} * (1 + o(1)) and T_k - S_k = u_k / a_k^2.
+        # Generate one extra prime so p_{k+1} is always available when K == 1000.
+        ps_ext = primes(K + 1)
+        d_ext = d + [d[-1] + len(str(ps_ext[-1]))]
         for k in (80, 1000):
             err_t = 2 * math.log10(A[k - 1]) - math.log10(max(U[k - 1], 1e-12))
-            # CE_10 - T_k lies in (p_{k+1}*10^{-d[k]}, (p_{k+1}+1)*10^{-d[k]})
-            ce_gap_lo = d[k] - math.log10(ps[k] + 1)
-            ce_gap_hi = d[k] - math.log10(ps[k])
+            # CE_10 - T_k lies strictly in (p_{k+1}*10^{-d[k]}, (p_{k+1}+1)*10^{-d[k]})
+            ce_gap_lo = d_ext[k] - math.log10(ps_ext[k] + 1)
+            ce_gap_hi = d_ext[k] - math.log10(ps_ext[k])
+            lo_out = math.floor((ce_gap_lo / err_t) * 1e6) / 1e6
+            hi_out = math.ceil((ce_gap_hi / err_t) * 1e6) / 1e6
             print(
-                f"  ratio at k={k:4d}: [{ce_gap_lo / err_t:.6f}, {ce_gap_hi / err_t:.6f}]"
-                f" (D_k={d[k - 1]})"
+                f"  ratio at k={k:4d}: [{lo_out:.6f}, {hi_out:.6f}]"
+                f" (mid={0.5 * (ce_gap_lo + ce_gap_hi) / err_t:.9f}, D_k={d[k - 1]})"
             )

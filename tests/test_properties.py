@@ -167,6 +167,13 @@ class TestProperties(unittest.TestCase):
             ceexp.blockwise_series([(-1, 1)], base=10)
         with self.assertRaises(ValueError):
             ceexp.blockwise_series([(0, 0)], base=10)
+        for bad_base in (0, 1, -2):
+            with self.assertRaises(ValueError):
+                ceexp.blocks([2, 3], "mod_base", base=bad_base)
+            with self.assertRaises(ValueError):
+                ceexp.prime_blockwise_series(1, rule="mod_base", base=bad_base)
+            with self.assertRaises(ValueError):
+                ceexp.nico_leon_series(1, rule="mod_base", base=bad_base)
 
     def test_blockwise_series_differential_exact_oracle(self) -> None:
         import random

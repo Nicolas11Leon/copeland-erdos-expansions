@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.6 (2026-12-03)
+Closes all three findings from the external audit of `v1.3.5` and adds two new proved results to Paper 1 and Paper 2:
+- **Paper 1 (`Version 1.0.5`)**:
+  - Added **Lemma (`lem:prime-nonsparsity`)**: proves unconditionally via Bertrand's postulate that $E_k / (p_{k+1} 10^{-D_{k+1}}) < 40\,p_k^2 10^{-D_k} \le (2/5)^{k-3}$ for all $k \ge 3$, closing the open non-sparsity condition of Corollary `cor:precision` for decimal prime blocks with `ceil` carry.
+  - Corrected the cross-reference to Paper 2 Theorem 2 to distinguish $b \ge m$ (universal 4-term prefix, length 4 iff $b = m$) from $b > m$ ($r_5 = D_m(m) \bmod (b - m)$).
+- **Paper 2 (`Version 1.0.6`)**:
+  - Added **Corollary (`cor:mbonacci-max`)**: proves that for every $m \ge 3$, the exact global maximum Pierce length across all bases $b \ge m$ is $L_{\max}(m) = D_m(m) + 5$ (`19` for tribonacci, first attained at $b = 58{,}968$ within eventual period `360,360`; `176` for tetranacci; `2,349` for pentanacci), attained at every $b > m + D_m(m)$ divisible by $\operatorname{lcm}(1, \dots, D_m(m))$.
+  - Synced `ceexp v1.3.6` citations.
+- **`ceexp.series` & `experiments/series_exp.py`**:
+  - Added `base >= 2` validation at entry to `blocks()` so `prime_blockwise_series(..., rule="mod_base", base=0)` and `nico_leon_series` consistently raise `ValueError` instead of `ZeroDivisionError`.
+  - Fixed `experiments/series_exp.py 1000 1` (`IndexError` on `ps[1000]`) by generating `K + 1` primes and rounding the printed ratio interval outward so it strictly encloses `0.50050028955`.
+- **Tests (`118` unit tests total)**: Added `blocks`/`prime_blockwise_series`/`nico_leon_series` invalid-base checks in `tests/test_properties.py` and `test_m_bonacci_exact_global_max_length_corollary` in `tests/test_paper2_theorems.py`.
+
 ## v1.3.5 (2026-12-02)
 Hardening and hygiene release closing all remaining items from the deep audit of `v1.3.4`:
 - **`ceexp.series` (strict block-domain validation & differential oracle testing)**:
