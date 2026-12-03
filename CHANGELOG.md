@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased — Paper 2 v0.2 / v0.2.1 (2026-12-02)
-- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Draft v0.2 -> v0.2.1)**:
+## Unreleased — Paper 2 v0.2 / v0.3 (2026-12-02)
+- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Draft v0.2 -> v0.3)**:
+  - **Quasipolynomial–Jump Dichotomy Theorem (Theorem 4 & Corollary 5, Section 5)**: Proved in $\mathbb{Q}((t))$ ($t = 1/b$) that for any nonnegative integer concatenation $(u_n)$, every fixed Pierce index $k$ is either eventually quasipolynomial in $b$ (with non-decreasing degree increasing iff a branch hits an upper boundary $\gamma_j = 0$) or terminates formally ($r_j(t) \equiv 0$, iff $\sum u_n t^n \in \mathbb{Q}(t)$ has finite formal Pierce expansion), triggering a super-polynomial jump. Proved as an immediate corollary that $b_k(\mathrm{CE}_b)$ is eventually quasipolynomial for **every** fixed $k \ge 1$ with no fixed-index super-polynomial jump, and added Table 2 (full $k \le 4$ branching tree with `2, 4, 10, 90` branches + $b \equiv 0 \pmod{M_k}$ trajectory up to $k = 8$, proving the exact $b_6$ leading coefficients `9/13, 9/22, 9/4`).
   - Defined the closed-form Champernowne rational approximant $R_{b,k}$ (Eq. 1), corrected Table 1 labels for $C_4$ ($R_{4,3}$) and $C_9$ ($R_{9,3}$), and added exact integer-arithmetic verification of all nine Table 1 predictions.
   - Generalized Theorem 1(3) and its proof to arbitrary $q$-cycles ($q \ge 1$, not all `2`), upgrading the $C_{12}$ ($R_{12,2}$, `[2, 9]`, $\Lambda = 144$) prediction from $\ge 120$ to exact **`127`** (0 integer error across all 9 rows).
-  - Upgraded Proposition 3 to a universal algebraic proof for **all** $b \ge b_0$ ($6 \mid b, b \ge 30$; $b \equiv 3 \pmod 6, b \ge 81$; $b \equiv 5 \pmod 6, b \ge 245$) via 9-prime polynomial interval brackets in $\mathbb{Q}[k]$, separating higher-order observations ($b_6/b^2$, $b \equiv 1 \pmod 6$) into an explicit Remark.
+  - Upgraded Proposition 3 to a universal algebraic proof for **all** $b \ge b_0$ ($6 \mid b, b \ge 30$; $b \equiv 3 \pmod 6, b \ge 81$; $b \equiv 5 \pmod 6, b \ge 245$) via 9-prime polynomial interval brackets in $\mathbb{Q}[k]$.
   - Corrected the 59-base $\mathrm{CE}_b$ Lüroth run-length statistic to exact observed values (`10`–`19`, median `13`, matching the i.i.d. expectation $\approx 13.1$; 2-cycle echo max `5` at $b = 2$), added Jager–de Vroedt (1969) and Dajani–Kraaikamp (2002) references, and clarified Engel's left/right asymmetry.
-- **Tests (`tests/test_paper2_theorems.py`)**: Expanded to 6 tests (`104` unit tests total), including exact Table 1 prediction checks, general $q$-cycle boundary tests, the 8 $\mathbb{Q}[k]$ polynomial certificates for Proposition 3, and the 59-base $\mathrm{CE}_b$ Lüroth run/echo distribution test.
+- **Tests (`tests/test_paper2_theorems.py`)**: Expanded to 7 tests (`105` unit tests total), adding `test_dichotomy_formal_laurent_tree_ce_b_and_champernowne` (verifying Champernowne Regime (b) termination, the full $k = 1..4$ $\mathrm{CE}_b$ tree against `certified_base_interval`, and the exact $b_6$ slopes `9/13, 9/22, 9/4`).
 
 ## v1.1.1 (2026-12-02)
 - **Paper 2 foundation (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Draft v0.1)**:
