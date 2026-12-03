@@ -27,7 +27,7 @@
 \title[L\"uroth perturbations and $m$-bonacci Pierce chains]{L\"uroth perturbations, $m$-bonacci remainder chains, and deeper Pierce prefixes of concatenation constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 2, 2026. Version 0.1 (Draft)}
+\date{December 2, 2026. Version 0.2 (Draft)}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, interval arithmetic}
 
@@ -39,24 +39,26 @@ three directions. First, we prove a general \emph{if and only if} perturbation t
 expansions covering both perturbation signs and valid for all real $x = r \mp \Delta \in (0, 1)$
 without requiring irrationality: finite L\"uroth rationals exhibit an asymmetric dichotomy (left
 perturbations trigger a $+1$ jump at the final term followed by an exact run of
-$M_2 = \lfloor -\log_2 \delta \rfloor$ consecutive $2$'s, whereas right perturbations preserve the
-full prefix and emit a single giant denominator), while eventually periodic rationals with fixed
-point $y_*(a_*) = (a_* - 1)/(a_*^2 - a_* - 1)$ ($a_* \ge 3$) or $q$-cycle induce long runs or cycle
-echoes on both sides with opposite exit directions. Applied to base-$b$ Champernowne constants
-$C_b$, this predicts with zero integer error certified anomalies such as $5{,}046$ consecutive $2$'s
-in $C_9$, $1{,}866$ in $C_{16}$, $85$ consecutive $8$'s in $C_{10}$, and $127$ consecutive repeats of
-the $2$-cycle $[2, 9]$ in $C_{12}$, whereas base-$b$ Copeland--Erd\H{o}s constants $\mathrm{CE}_b$
-($2 \le b \le 60$) follow the generic L\"uroth--Khinchin mean $\approx 1.2577$. Second, resolving
-the numerical observation left open in~\cite{LP26}, we prove that for every $m \ge 3$ and every base
-$b \ge m$, the $m$-bonacci generating rational $b^{m-1}/D_m(b)$ has exact universal $4$-term Pierce
-prefix $[b-2,\, b-1,\, b,\, (D_m(b)-(b-m))/(b-1)]$ with fifth remainder
-$r_5 = D_m(m) \bmod (b-m)$, where $D_m(m) = ((m-2)m^m + 1)/(m-1)$; consequently its Pierce length is
-$4$ iff $b = m$, $5$ iff $(b-m) \mid D_m(m)$, and strictly bounded and eventually periodic in $b$
-for $b > m + D_m(m)$. Third, we determine deeper closed-form Pierce prefixes of $\mathrm{CE}_b$ for
-even bases $6 \mid b$ ($b_5$ for $b \ge 30$ and mod-$18$ structure of $b_6$) and odd bases
-($b \equiv 1, 3, 5 \pmod 6$, with sharp thresholds at $b = 81$ and $b = 245$). All computations are
-independently verified using native base-$b$ interval certification and matrix half-GCD in
-\texttt{ceexp v1.1.1}.
+$M = \lfloor -\log_2 \delta \rfloor$ consecutive $2$'s, whereas right perturbations preserve the
+full prefix and emit a single giant denominator), while eventually periodic rationals entering any
+$q$-cycle $C = [c_0, \dots, c_{q-1}]$ ($q \ge 1$, not all~$2$) induce exact two-sided trapping with
+opposite exit directions and sharp $\Lambda$-adic thresholds. Applied to base-$b$ Champernowne
+constants $C_b$ via their closed-form block approximants $R_{b,k}$, this predicts with zero integer
+error every certified anomaly across $b \in \{2, 4, 6, 8, 9, 10, 12, 16\}$---including $5{,}046$
+consecutive $2$'s in $C_9$, $1{,}866$ in $C_{16}$, $85$ consecutive $8$'s in $C_{10}$, and $127$
+consecutive repeats of the $2$-cycle $[2, 9]$ in $C_{12}$---whereas base-$b$ Copeland--Erd\H{o}s
+constants $\mathrm{CE}_b$ ($2 \le b \le 60$) match the generic L\"uroth--Khinchin mean
+$\approx 1.2577$ with no runs exceeding the i.i.d.\ expectation. Second, resolving the numerical
+observation left open in~\cite{LP26}, we prove that for every $m \ge 3$ and every base $b \ge m$,
+the $m$-bonacci generating rational $b^{m-1}/D_m(b)$ has exact universal $4$-term Pierce prefix
+$[b-2,\, b-1,\, b,\, (D_m(b)-(b-m))/(b-1)]$ with fifth remainder $r_5 = D_m(m) \bmod (b-m)$, where
+$D_m(m) = ((m-2)m^m + 1)/(m-1)$; consequently its Pierce length is $4$ iff $b = m$, $5$ iff
+$(b-m) \mid D_m(m)$, and strictly bounded and eventually periodic in $b$ for $b > m + D_m(m)$.
+Third, using explicit $9$-prime polynomial interval bounds, we prove closed-form deeper Pierce
+terms of $\mathrm{CE}_b$ for all $b \ge 30$ with $6 \mid b$ ($b_5$), all $b \ge 81$ with
+$b \equiv 3 \pmod 6$ ($b_4$), and all $b \ge 245$ with $b \equiv 5 \pmod 6$ ($b_4$), and record
+verified residue-class structure for $b_6$ and $b \equiv 1 \pmod 6$. All theorems, predictions, and
+polynomial certificates are independently verified in \texttt{ceexp}.
 \end{abstract}
 
 \maketitle
@@ -93,9 +95,10 @@ For $x \in (0, 1]$, the \emph{L\"uroth expansion}~\cite{Lu83,Ga76} is generated 
 starting at $y_0 = x$ (terminating if $y_j = 0$, and with $I_2 = [1/2, 1]$ at $x = 1$). On each
 cylinder, $T$ is affine with slope $a_j(a_j - 1)$; writing $D_0 := 1$ and
 $D_j := \prod_{i=0}^{j-1} a_i(a_i - 1)$, a finite L\"uroth rational $r = [a_0, \dots, a_{L-1}]$
-equals $\sum_{j=0}^{L-1} \frac{1}{D_j a_j}$. Unlike Engel (whose finite rationals always yield runs)
-and Pierce (whose finite rationals always yield single denominator jumps), L\"uroth exhibits a
-\emph{signed dichotomy} for finite rationals and \emph{two-sided trapping} near periodic rationals:
+equals $\sum_{j=0}^{L-1} \frac{1}{D_j a_j}$. Unlike Engel (whose finite rationals yield constant
+runs under left perturbation and a single denominator jump under right perturbation) and Pierce
+(whose finite rationals always yield single denominator jumps), L\"uroth exhibits a \emph{signed
+dichotomy} for finite rationals and \emph{two-sided trapping} near periodic rationals:
 
 \begin{theorem}[General L\"uroth left/right perturbation theorem]\label{thm:luroth-general}
 Let $r \in (0, 1)$ be rational with L\"uroth expansion $[a_0, a_1, \dots]$ and multipliers
@@ -116,25 +119,33 @@ $D_j = \prod_{i=0}^{j-1} a_i(a_i - 1)$. Let $\Delta > 0$ and $x = r \mp \Delta \
     \[
       a_L(x) = \left\lceil \frac{1}{D_L \Delta} \right\rceil \ge 2.
     \]
-  \item \emph{Fixed-point rational ($y_p(r) = y_*(a_*) := \frac{a_* - 1}{a_*^2 - a_* - 1}$ for some
-    $a_* \ge 3$, so $a_j(r) = a_*$ for all $j \ge p$):}
-    Put $\lambda := a_*(a_* - 1)$, $d_- := y_*(a_*) - \frac{1}{a_*}$, and
-    $d_+ := \frac{1}{a_* - 1} - y_*(a_*)$. Whenever $\Delta > 0$ is small enough that $x$ preserves
-    the prefix $[a_0, \dots, a_{p-1}]$, let $\delta_p := D_p \Delta$. Then:
+  \item \emph{Eventually periodic rational ($r$ enters a $q$-cycle $C = [c_0, \dots, c_{q-1}]$ at
+    step $p$, with $q \ge 1$ and $C \ne [2, \dots, 2]$):}
+    Let $I_C = [u_-, u_+)$ be the $q$-step cylinder of $C$, where
+    $u_- := (T_{c_0}^{-1} \circ \dots \circ T_{c_{q-1}}^{-1})(0)$,
+    $\Lambda := \prod_{i=0}^{q-1} c_i(c_i - 1)$, and $u_+ := u_- + \Lambda^{-1}$. The unique fixed
+    point of $T^q$ in $I_C$ is $y_* = \frac{\Lambda}{\Lambda - 1} u_- \in (u_-, u_+)$, with
+    boundary distances $d_- := y_* - u_- = \frac{u_-}{\Lambda - 1} > 0$ and
+    $d_+ := u_+ - y_* = \frac{1 - u_+}{\Lambda - 1} > 0$ (for $q = 1$ with $c_0 = a_* \ge 3$,
+    this specializes to $y_*(a_*) = \frac{a_* - 1}{a_*^2 - a_* - 1}$ and $\Lambda = a_*(a_* - 1)$).
+    Whenever $\Delta > 0$ is small enough that $x$ preserves the preperiod $[a_0, \dots, a_{p-1}]$,
+    set $\delta_p := D_p \Delta$. Then for every integer $M \ge 1$:
     \begin{itemize}
-      \item For $x = r - \Delta$, the expansion emits $a_*$ at steps $p, \dots, p + M - 1$ (and
-        terminates at equality or exits with $a_{p+M}(x) \ge a_* + 1$) if and only if
-        $\lambda^{M-1} \delta_p \le d_- < \lambda^M \delta_p$, i.e.\
-        $M^{\mathrm{left}}_{a_*} = 1 + \lfloor \log_\lambda (d_- / \delta_p) \rfloor$.
-      \item For $x = r + \Delta$, the expansion emits $a_*$ at steps $p, \dots, p + M - 1$ (and
-        exits with $a_{p+M}(x) \le a_* - 1$) if and only if
-        $\lambda^{M-1} \delta_p < d_+ \le \lambda^M \delta_p$ (strict inequality on the left
-        because $I_{a_*}$ is open on the right).
+      \item For $x = r - \Delta$, the expansion emits $M$ consecutive full copies of $C$ starting
+        at step $p$ (and terminates with $y_{p+Mq}(x) = 0$ at equality, or exits with next
+        $q$-block strictly lexicographically larger than $C$) if and only if
+        \[
+          \Lambda^{M-1} \delta_p \le d_- < \Lambda^M \delta_p, \qquad\text{i.e.}\quad
+          M^{\mathrm{left}}_C = 1 + \left\lfloor \log_\Lambda \frac{d_-}{\delta_p} \right\rfloor.
+        \]
+      \item For $x = r + \Delta$, the expansion emits $M$ consecutive full copies of $C$ starting
+        at step $p$ (and exits with next $q$-block strictly lexicographically smaller than $C$) if
+        and only if
+        \[
+          \Lambda^{M-1} \delta_p < d_+ \le \Lambda^M \delta_p
+        \]
+        (strict inequality on the left because $I_C$ is open on the right).
     \end{itemize}
-    More generally, if $r$ enters a primitive $q$-cycle $C = [c_0, \dots, c_{q-1}]$ at step $p$ with
-    cycle multiplier $\Lambda := \prod_{i=0}^{q-1} c_i(c_i - 1)$, then both $r - \Delta$ and
-    $r + \Delta$ repeat the full block $C$ for $\Theta\bigl(\log_\Lambda(1 / (D_p \Delta))\bigr)$
-    consecutive periods before escaping.
 \end{enumerate}
 \end{theorem}
 
@@ -171,24 +182,43 @@ for every $0 \le j \le L - 1$, preserving $[a_0, \dots, a_{L-1}]$ and leaving $y
 whence $a_L(x) = \lceil 1/(D_L \Delta) \rceil$. Conversely, if $D_L \Delta \ge 1$ then either an
 earlier digit breaks or $y_{L-1}(x) \ge \frac{1}{a_{L-1} - 1}$, so $a_{L-1}(x) \le a_{L-1} - 1$.
 
-For~(3), $T_{a_*}(y_*(a_*)) = y_*(a_*)$ with interior position
-$\frac{1}{a_*} < y_*(a_*) < \frac{1}{a_* - 1}$ for every $a_* \ge 3$. Linearity of $T_{a_*}$ gives
-$y_{p+t}(r \mp \Delta) = y_*(a_*) \mp \lambda^t \delta_p$ as long as the orbit stays in
-$I_{a_*} = [1/a_*, 1/(a_* - 1))$. Comparing against the closed left endpoint $1/a_*$ and open right
-endpoint $1/(a_* - 1)$ yields both exact threshold conditions and opposite exit sides. The $q$-cycle
-statement follows identically from the $q$-fold iterate $T^q$ having slope $\Lambda$.
+For~(3), each inverse branch $T_c^{-1}(z) = \frac{z + c - 1}{c(c-1)}$ maps $[0, 1)$ affinely onto
+$I_c = [1/c, 1/(c-1))$ with positive slope $(c(c-1))^{-1}$, so the $q$-step cylinder $I_C$ is
+$[u_-, u_+)$ with $u_+ - u_- = \Lambda^{-1}$ and $T^q$ maps $[u_-, u_+)$ bijectively onto $[0, 1)$
+via $T^q(y) = \Lambda(y - u_-)$. Its unique fixed point is $y_* = \frac{\Lambda}{\Lambda - 1} u_-$.
+Since $T_c^{-1}(0) = 1/c > 0$ for all $c \ge 2$ we have $u_- > 0$, and since $C \ne [2, \dots, 2]$
+some $c_i \ge 3$ has $T_{c_i}^{-1}(1) = \frac{1}{c_i - 1} < 1$, giving $u_+ < 1$. Hence
+$0 < u_- < y_* < u_+ < 1$, with $d_- = \frac{u_-}{\Lambda - 1} > 0$ and
+$d_+ = \frac{1 - u_+}{\Lambda - 1} > 0$. By orientation-preserving linearity of $T^q$ on $I_C$,
+$y_{p+tq}(r \mp \Delta) = y_* \mp \Lambda^t \delta_p$ remains in $[u_-, u_+)$ for
+$t = 0, \dots, M - 1$ and exits at $t = M$ iff $\Lambda^{M-1}\delta_p \le d_- < \Lambda^M \delta_p$
+(left, closed at $u_-$) or $\Lambda^{M-1}\delta_p < d_+ \le \Lambda^M \delta_p$ (right, open at
+$u_+$). Because $a_j(y) = \lceil 1/y \rceil$ is non-increasing in $y$, exiting below $u_-$ (above
+$u_+$) forces the next $q$-block to be strictly larger (smaller) lexicographically than $C$.
 \end{proof}
 
 \section{L\"uroth anomalies of Champernowne \texorpdfstring{$C_b$}{C\_b} vs.\ \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:luroth-cb}
 
-For any base $b \ge 2$ and block length $k \ge 1$, the $k$-digit integers of $C_b$ agree for
-$L_k = \sum_{j=1}^k j(b^j - b^{j-1})$ base-$b$ digits with a rational approximant $R_{b,k} > C_b$
-satisfying $\Delta_{b,k} := R_{b,k} - C_b = b^{-L_k}(1 - b^{-1} + O(b^{-k}))$. Because $C_b$ always
-perturbs $R_{b,k}$ from the \emph{left}, Theorem~\ref{thm:luroth-general} predicts massive constant
-runs of $2$'s whenever $R_{b,k}$ has finite L\"uroth expansion, constant runs of $a_*$ whenever
-$R_{b,k}$ lands on $y_*(a_*)$, and periodic cycle echoes whenever $R_{b,k}$ enters a $q$-cycle.
-Table~\ref{tab:luroth-cb} confirms exact $0$-error agreement across bases $b \in \{2,4,6,8,9,10,12,16\}$
-via \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}.
+For any base $b \ge 2$ and block length $k \ge 1$, let $P_{b,k-1}$ denote the finite base-$b$
+concatenation of the integers $1, 2, \dots, b^{k-1} - 1$, occupying
+$L_{b,k-1} := \sum_{j=1}^{k-1} j(b^j - b^{j-1})$ base-$b$ digits (with $P_{b,0} = 0$,
+$L_{b,0} = 0$). Prolonging the $k$-digit arithmetic progression $b^{k-1} + m$ ($m \ge 0$)
+indefinitely in $k$-digit slots yields the closed-form rational approximant
+\begin{equation}\label{eq:Rbk}
+  R_{b,k} := P_{b,k-1} + b^{-L_{b,k-1}} \sum_{m=0}^{\infty} (b^{k-1} + m)\, b^{-(m+1)k}
+           = P_{b,k-1} + \frac{b^{k-1}(b^k - 1) + 1}{b^{L_{b,k-1}} (b^k - 1)^2}.
+\end{equation}
+The rational $R_{b,k}$ agrees with $C_b$ through all $k$-digit integers ($L_{b,k}$ digits) and
+exceeds $C_b$ by $\Delta_{b,k} := R_{b,k} - C_b = b^{-L_{b,k}}(1 - b^{-1} + O(b^{-k})) > 0$
+(since at $m = b^k - b^{k-1}$, $R_{b,k}$ adds $b^k$ inside a $k$-digit slot rather than switching
+to $(k+1)$-digit blocks). Because $C_b$ always perturbs $R_{b,k}$ from the \emph{left},
+Theorem~\ref{thm:luroth-general} predicts massive constant runs of $2$'s whenever $R_{b,k}$ has
+finite L\"uroth expansion, constant runs of $a_*$ whenever $R_{b,k}$ lands on $y_*(a_*)$, and
+periodic cycle echoes whenever $R_{b,k}$ enters a $q$-cycle. Table~\ref{tab:luroth-cb} confirms
+exact $0$-error agreement across all nine anomalies in $b \in \{2,4,6,8,9,10,12,16\}$, with both
+the theoretical column (computed directly from~\eqref{eq:Rbk} and Theorem~\ref{thm:luroth-general}
+in exact rational arithmetic) and the observed column verified in
+\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}.
 
 \begin{table}[htbp]
 \centering
@@ -198,26 +228,33 @@ via \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}
 \toprule
 Constant & Approximant $R_{b,k}$ & L\"uroth regime of $R_{b,k}$ & Certified anomaly in $C_b$ & Thm.~\ref{thm:luroth-general} & Observed \\ \midrule
 $C_2$ & $R_{2,4}$ & Finite ($L=13$) & Run of $2$'s at pos.\ $13$ & 21 & 21 \\
-$C_4$ & $R_{4,2}$ & Finite ($L=37$) & Run of $2$'s at pos.\ $37$ & 223 & 223 \\
+$C_4$ & $R_{4,3}$ & Finite ($L=37$) & Run of $2$'s at pos.\ $37$ & 223 & 223 \\
 $C_6$ & $R_{6,2}$ & Finite ($L=20$) & Run of $2$'s at pos.\ $20$ & 115 & 115 \\
 $C_8$ & $R_{8,2}$ & Finite ($L=14$) & Run of $2$'s at pos.\ $14$ & 321 & 321 \\
-$C_9$ & $R_{9,2}$ & Finite ($L=573$) & Run of $2$'s at pos.\ $573$ & 5046 & 5046 \\
+$C_9$ & $R_{9,3}$ & Finite ($L=573$) & Run of $2$'s at pos.\ $573$ & 5046 & 5046 \\
 $C_{10}$ & $R_{10,2}$ & Fixed point $y_*(8) = 7/55$ ($p=55$) & Run of $8$'s at pos.\ $55$ & 85 & 85 \\
 $C_{12}$ & $R_{12,1}$ & Fixed point $y_*(4) = 3/11$ ($p=4$) & Run of $4$'s at pos.\ $4$ & 7 & 7 \\
-$C_{12}$ & $R_{12,2}$ & $2$-cycle $[2, 9]$ ($p=20$) & Echo of $[2, 9]$ at pos.\ $20$ & $\ge 120$ & 127 \\
+$C_{12}$ & $R_{12,2}$ & $2$-cycle $[2, 9]$ ($p=20$, $\Lambda=144$) & Echo of $[2, 9]$ at pos.\ $20$ & 127 & 127 \\
 $C_{16}$ & $R_{16,2}$ & Finite ($L=64$) & Run of $2$'s at pos.\ $64$ & 1866 & 1866 \\ \bottomrule
 \end{tabular}
-\caption{Certified L\"uroth anomalies in base-$b$ Champernowne constants $C_b$ compared against Theorem~\ref{thm:luroth-general} (exact integer agreement in every row).}
+\caption{Certified L\"uroth anomalies in base-$b$ Champernowne constants $C_b$ compared against Theorem~\ref{thm:luroth-general} applied to~\eqref{eq:Rbk} (exact integer agreement in all nine rows).}
 \label{tab:luroth-cb}
 \end{table}
 
-In contrast, sweeping $\mathrm{CE}_b$ across all $59$ bases $2 \le b \le 60$ at $N = 15{,}000$
-decimal digits ($\approx 16{,}642$--$17{,}223$ certified L\"uroth terms per base) produces zero
-anomalous runs or echoes, with empirical means $\frac{1}{K}\sum_{k=1}^K \ln a_k \in [1.2396, 1.2711]$
-(average $1.2583$), matching the theoretical L\"uroth--Khinchin constant
-$\sum_{n=2}^\infty \frac{\ln n}{n(n-1)} \approx 1.257747$. In the same $59$-base sweep, the Engel
-expansion of $\mathrm{CE}_b$ has \emph{zero} constant runs of length $\ge 3$ ($53$ bases have maximum
-run $1$, and only $b \in \{2, 3, 5, 6, 10, 20\}$ reach length $2$).
+By the ergodic theorem for L\"uroth series~\cite{JV69,DK02}, for Lebesgue-almost every
+$x \in (0, 1)$ the digits $a_k(x)$ are i.i.d.\ with $\mathbb{P}(a_k = n) = \frac{1}{n(n-1)}$ and
+satisfy $\lim_{K \to \infty} \frac{1}{K}\sum_{k=1}^K \ln a_k = \sum_{n=2}^\infty \frac{\ln n}{n(n-1)} \approx 1.257747$.
+Sweeping $\mathrm{CE}_b$ across all $59$ bases $2 \le b \le 60$ at $N = 15{,}000$ decimal digits
+($K \approx 16{,}640$--$17{,}222$ certified L\"uroth terms per base) yields empirical means
+$\frac{1}{K}\sum_{k=1}^K \ln a_k \in [1.2396, 1.2711]$ (average $1.2583$). Under the i.i.d.\
+L\"uroth law, the expected longest run of $2$'s in $K \approx 17{,}000$ terms is
+$\approx \log_2(K/2) \approx 13.1$, and a $5$-repeat of a $2$-cycle such as $[3, 2]$ has
+single-position probability $(1/12)^5 \approx 4 \times 10^{-6}$ (expected $\approx 4$ times across
+$59 \times 17{,}000 \approx 10^6$ positions). Across all $59$ bases of $\mathrm{CE}_b$, every
+observed constant run of $2$'s has length $\le 9$ and every $2$-cycle echo has $\le 5$ repeats,
+showing zero anomalous runs or echoes above the generic i.i.d.\ baseline. In the same $59$-base
+sweep, the Engel expansion of $\mathrm{CE}_b$ has \emph{zero} constant runs of length $\ge 3$ ($53$
+bases have maximum run $1$, and only $b \in \{2, 3, 5, 6, 10, 20\}$ reach length $2$).
 
 \section{Complete \texorpdfstring{$m$}{m}-bonacci Pierce remainder-chain theorem}\label{sec:mbonacci}
 
@@ -282,48 +319,87 @@ with observed maximum Pierce lengths $12, 19, 23$ across $b \le 517, 675, 2{,}84
 
 \section{Deeper Pierce prefixes of \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
 
-Extending the even- and odd-base analysis of $\mathrm{CE}_b$ in~\cite{LP26} via exact Laurent-series
-expansions in $b^{-1}$ yields closed-form formulas for the next terms (verified with zero exceptions
-in \texttt{tests/test\_paper2\_theorems.py} and across $b \le 251$):
+Extending the even- and odd-base analysis of $\mathrm{CE}_b$ in~\cite{LP26}, we prove exact
+closed-form deeper Pierce terms for all sufficiently large bases in three congruence classes
+modulo~$6$ using explicit polynomial interval bounds:
 
-\begin{proposition}[Deeper Pierce terms of $\mathrm{CE}_b$ in $6 \mid b$ and odd bases]\label{prop:ce-deep}
-\leavevmode
+\begin{proposition}[Universal deeper Pierce terms of $\mathrm{CE}_b$]\label{prop:ce-deep}
+For every base $b$ in the stated residue class and range, the Pierce expansion of $\mathrm{CE}_b$
+satisfies:
 \begin{enumerate}
-  \item \emph{Even bases $6 \mid b$ ($30 \le b \le 240$):} Expanding $1/x_5$ gives
-    $1/x_5 = \frac{1}{3}b^2 - \frac{4}{9}b - \frac{41}{27} + \frac{524}{81 b} + O(b^{-2})$, and
-    $b_5(\mathrm{CE}_b) = \lfloor (9b^2 - 12b - 41)/27 \rfloor$ holds with $0$ exceptions for
-    $30 \le b \le 240$ (sharp failures at $b = 18 \mapsto 110 \ne 98$ and $b = 24 \mapsto 180 \ne 179$).
-    The sixth term $b_6(\mathrm{CE}_b)$ splits into three residue classes modulo $18$:
-    $b_6 \sim \frac{9}{13}b^2$ ($b \equiv 0$), $\frac{9}{22}b^2$ ($b \equiv 6$), and
-    $\frac{9}{4}b^2$ ($b \equiv 12 \pmod{18}$).
-  \item \emph{Odd bases ($7 \le b \le 251$):}
-    \begin{itemize}
-      \item For $b \equiv 1 \pmod 6$, $b_4(\mathrm{CE}_b)$ splits into $7$ linear classes modulo $42$
-        with slope $42 / ((42b - 24) \bmod 49)$ (steepest at $b \equiv 31 \pmod{42}$, slope $10.5\,b$).
-      \item For $b \equiv 3 \pmod 6$, $b_4(\mathrm{CE}_b) = \lfloor (4b^2 + 2b - 7)/48 \rfloor$ holds
-        for $81 \le b \le 249$ (sharp threshold at $b = 81$; at $b = 75$, $b_3 = 6b + 25$ and
-        $b_4 = 68{,}450$).
-      \item For $b \equiv 5 \pmod 6$, $1/x_4 = 3b + 27 + 234/b + O(b^{-2})$, yielding
-        $b_4 = 3b + 28$ for $131 \le b \le 239$ and $b_4 = 3b + 27$ for $b \ge 245$ (sharp).
-    \end{itemize}
+  \item \emph{Even bases $6 \mid b$, for all $b \ge 30$:}
+    $(b_1, b_2, b_3, b_4) = \bigl(\frac{b}{2} - 1,\; 2b - 3,\; 2b + 6,\; \frac{b^2}{6} - 1\bigr)$
+    and
+    \[
+      b_5(\mathrm{CE}_b) = \left\lfloor \frac{9b^2 - 12b - 41}{27} \right\rfloor.
+    \]
+    The threshold $b = 30$ is sharp (failures at $b = 18 \mapsto 110 \ne 98$ and
+    $b = 24 \mapsto 180 \ne 179$).
+  \item \emph{Odd bases $b \equiv 3 \pmod 6$, for all $b \ge 81$:}
+    $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 3}{3},\; 6b + 24\bigr)$ and
+    \[
+      b_4(\mathrm{CE}_b) = \left\lfloor \frac{4b^2 + 2b - 7}{48} \right\rfloor.
+    \]
+    The threshold $b = 81$ is sharp (at $b = 75$, $b_3 = 6b + 25$ and $b_4 = 68{,}450$).
+  \item \emph{Odd bases $b \equiv 5 \pmod 6$, for all $b \ge 245$:}
+    $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 4}{3},\; \frac{3b - 1}{2}\bigr)$ and
+    \[
+      b_4(\mathrm{CE}_b) = 3b + 27.
+    \]
+    The threshold $b = 245$ is sharp ($b_4 = 3b + 28$ for $131 \le b \le 239$).
 \end{enumerate}
 \end{proposition}
 
+\begin{proof}
+For every base $b \ge 24$, the first nine primes $(p_1, \dots, p_9) = (2, 3, 5, 7, 11, 13, 17, 19, 23)$
+are single base-$b$ digits, so
+\[
+  \frac{N_-(b)}{b^9} < \mathrm{CE}_b < \frac{N_+(b)}{b^9}, \qquad
+  N_-(b) := \sum_{i=1}^9 p_i b^{9-i}, \qquad N_+(b) := N_-(b) + 1.
+\]
+Writing $b$ linearly in an integer parameter $k$ to eliminate the floor functions---namely
+$b = 18k + 6r$ ($r \in \{0, 1, 2\}$) in~(1), $b = 24k + 6r + 3$ ($r \in \{0, 1, 2, 3\}$) in~(2),
+and $b = 6k + 5$ ($k \ge 40$) in~(3)---each Pierce step $x' = 1 - q x$ propagates exact polynomial
+brackets $N_-(k)/b(k)^9 < x_j < N_+(k)/b(k)^9$ via
+$N_-'(k) = b(k)^9 - q(k) N_+(k)$ and $N_+'(k) = b(k)^9 - q(k) N_-(k)$. The step $b_{j+1} = q(k)$
+is certified for all $k \ge k_0$ whenever both polynomials
+$P_{\mathrm{up}}(k) := b(k)^9 - q(k) N_+(k)$ and
+$P_{\mathrm{lo}}(k) := (q(k) + 1) N_-(k) - b(k)^9$ are strictly positive for all $k \ge k_0$.
+Expanding each polynomial in $t = k - k_0 \ge 0$ yields strictly positive constant terms and
+non-negative coefficients in all $8$ sub-cases (reproducibly verified in exact $\mathbb{Q}[k]$
+arithmetic in \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
+\end{proof}
+
+\begin{remark}[Higher-order computational observations]
+Verified up to $b \le 3{,}000$ (and $b \approx 60{,}000$ for asymptotics), two further patterns
+emerge: (i) for $6 \mid b$, the sixth term $b_6(\mathrm{CE}_b)$ splits into three residue classes
+modulo~$18$ with $b_6 / b^2 \to \frac{9}{13}$ ($b \equiv 0$), $\frac{9}{22}$ ($b \equiv 6$), and
+$\frac{9}{4}$ ($b \equiv 12 \pmod{18}$); (ii) for $b \equiv 1 \pmod 6$, $b_4(\mathrm{CE}_b)$ splits
+into $7$ linear classes modulo~$42$ with slope $42 / ((42b - 24) \bmod 49)$ (steepest at
+$b \equiv 31 \pmod{42}$, slope $\frac{21}{2} b$).
+\end{remark}
+
 \section{Code and reproducibility}\label{sec:code}
-All results are verified by \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}
-in \texttt{ceexp v1.1.1}, archived at \doi{10.5281/zenodo.24693622}, which provides native base-$b$
-certification (\texttt{certified\_\allowbreak base\_\allowbreak interval}), $2 \times 2$ matrix
-half-GCD certification for continued fractions, and run/echo detectors
+All theorems, Table~\ref{tab:luroth-cb} predictions, and Proposition~\ref{prop:ce-deep} polynomial
+certificates are verified in \texttt{ceexp}
+(\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}, archived at
+\doi{10.5281/zenodo.24693622}), which provides native base-$b$ certification
+(\texttt{certified\_\allowbreak base\_\allowbreak interval}), $2 \times 2$ matrix half-GCD
+certification for continued fractions, and run/echo detectors
 (\texttt{detect\_\allowbreak constant\_\allowbreak runs},
 \texttt{detect\_\allowbreak periodic\_\allowbreak echoes}).
 Source repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}.
 
 {\raggedright
 \begin{thebibliography}{9}
+\bibitem{DK02} K.~Dajani and C.~Kraaikamp, \emph{Ergodic Theory of Numbers}, Carus Mathematical
+  Monographs \textbf{29}, Mathematical Association of America, Washington, DC, 2002.
 \bibitem{ES91} P.~Erd\H{o}s and J.~O. Shallit, \emph{New bounds on the length of finite Pierce and Engel series},
   J. Th\'eor. Nombres Bordeaux \textbf{3} (1991), 43--53. \doi{10.5802/jtnb.41}
 \bibitem{Ga76} J.~Galambos, \emph{Representations of real numbers by infinite series}, Lecture Notes in
   Mathematics \textbf{502}, Springer, 1976. \doi{10.1007/BFb0081642}
+\bibitem{JV69} H.~Jager and C.~de Vroedt, \emph{L\"uroth series and their ergodic properties},
+  Indag. Math. \textbf{31} (1969), 31--42.
 \bibitem{LP26} N.~Le\'on Parra, \emph{Engel and Pierce expansions of concatenation-normal constants},
   Zenodo (2026), Version 1.0. \doi{10.5281/zenodo.24693622}
 \bibitem{Lu83} J.~L\"uroth, \emph{Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe},
