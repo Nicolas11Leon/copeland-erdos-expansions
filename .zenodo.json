@@ -2,7 +2,7 @@
   "title": "Engel and Pierce expansions of concatenation-normal constants (ceexp)",
   "upload_type": "software",
   "creators": [{"name": "León Parra, Nicolás"}],
-  "description": "Interval-certified Engel, Pierce, Lüroth, greedy Egyptian, and continued-fraction expansions of the Copeland-Erdős constant and base-b concatenation constants (Champernowne, k-Fibonacci/Pell, geometric powers, Jacobsthal, Chebyshev), using recursive divide-and-conquer affine block certification with optional gmpy2 acceleration. Includes general if-and-only-if Pierce and Engel perturbation theorems proving a dual three-regime growth classification, a reproducible precision-failure benchmark, block-wise unit-fraction expansions, and the prime-concatenation residue 10^d(n) mod p_n with TestU01, PractRand, and NIST STS negative controls.",
+  "description": "Interval-certified Engel, Pierce, Lüroth, greedy Egyptian, and continued-fraction expansions and a formal Laurent-series branching engine (ceexp.laurent) in Q((t)) for the Copeland-Erdős constant and base-b concatenation constants (Champernowne, k-Fibonacci/Pell, m-bonacci, geometric powers, Jacobsthal, Chebyshev). Includes Paper 1 (Engel and Pierce perturbation theorems, precision-failure benchmark, block-wise series, and prime-concatenation residue) and Paper 2 (General Lüroth perturbation theorem for finite and q-cycle rationals, complete m-bonacci Pierce remainder-chain classification, unified Pierce/Engel quasipolynomial-jump/run dichotomy, and exact Lüroth order-0 collapse on CE_b).",
   "license": "MIT",
   "keywords": [
     "Copeland-Erdős constant",
@@ -11,6 +11,9 @@
     "Pierce expansion",
     "Lüroth expansion",
     "k-Fibonacci sequence",
+    "m-bonacci sequence",
+    "formal Laurent series",
+    "quasipolynomial",
     "Egyptian fractions",
     "interval arithmetic",
     "precision benchmark",

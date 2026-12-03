@@ -23,6 +23,15 @@ from .expansions import (
     luroth,
     pierce,
 )
+from .laurent import (
+    FormalStep,
+    LaurentBranch,
+    eval_poly,
+    formal_engel_tree,
+    formal_luroth_tree,
+    formal_pierce_tree,
+    trace_formal_branch,
+)
 from .residue import (
     legendre,
     multiplicative_order,
@@ -39,11 +48,13 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 __all__ = [
     "BLOCK_RULES",
     "CARRY_MODES",
+    "FormalStep",
+    "LaurentBranch",
     "__version__",
     "blocks",
     "blockwise_series",
@@ -59,7 +70,11 @@ __all__ = [
     "detect_periodic_echoes",
     "digits_in_base",
     "engel",
+    "eval_poly",
     "first_primes",
+    "formal_engel_tree",
+    "formal_luroth_tree",
+    "formal_pierce_tree",
     "greedy_egyptian",
     "int_from_base_digits",
     "int_from_digits",
@@ -74,4 +89,5 @@ __all__ = [
     "residues",
     "rounding_identity_holds",
     "ten_is_square_mod",
+    "trace_formal_branch",
 ]
