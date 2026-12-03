@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v1.1.1 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.2.0 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -81,11 +81,11 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 
 ```text
 src/ceexp/        expansions, block-wise series, residues, verifier, benchmark, CLI
-tests/            103 unit tests (OEIS references, Paper 1 & 2 theorem verifications, CLI & property tests)
+tests/            105 unit tests (OEIS references, Paper 1 & 2 theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0)
-paper2/           LaTeX source and compiled PDF of Paper 2 (Draft v0.1: Lüroth & m-bonacci)
+paper2/           LaTeX source and compiled PDF of Paper 2 (Draft v0.4: Lüroth, m-bonacci & Dichotomy)
 docs/             API reference, taxonomy of variants, and notes
 ```
 
