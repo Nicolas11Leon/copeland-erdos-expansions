@@ -27,7 +27,7 @@
 \title[L\"uroth perturbations and $m$-bonacci Pierce chains]{L\"uroth perturbations, $m$-bonacci remainder chains, and deeper Pierce prefixes of concatenation constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 2, 2026. Version 0.3 (Draft)}
+\date{December 2, 2026. Version 0.4 (Draft)}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -354,28 +354,28 @@ $\phi := \{P_j(b)\} \in [0, 1) \cap \mathbb{Q}$ is constant, and set
   \end{cases}
   \qquad x_j(t) := \bigl(\gamma_j + r_j(t)\bigr)\, x_{j-1}(t).
 \]
-Then exactly one of the following holds:
+Then there exists a finite partition of $\mathbb{Z}$ into congruence branches
+$b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following holds:
 \begin{enumerate}
-  \item \emph{Quasipolynomial regime:} If $r_j(t) \not\equiv 0$ whenever $\phi = 0$ for every
-    $1 \le j \le k$ along every branch, then there exists a finite partition of $\mathbb{Z}$ into
-    residue classes modulo $M_k$ and, on each class $b \equiv r \pmod{M_k}$, an exact
-    integer-valued polynomial $q_{k,r}(b) := P_k(b) - \gamma_k \in \mathbb{Q}[b]$ of degree
-    $d_{k-1} \ge 1$ and an explicit threshold $b_0(k, r)$ such that
+  \item \emph{Quasipolynomial branch:} If $r_j(t) \not\equiv 0$ whenever $\phi = 0$ for every
+    $1 \le j \le k$ along the branch, then there exist an exact integer-valued polynomial
+    $q_{k,r}(b) := P_k(b) - \gamma_k \in \mathbb{Q}[b]$ of degree $d_{k-1} \ge 1$ and an effective
+    threshold $b_0(k, r)$ such that
     \[
       b_k(x_b) = q_{k,r}(b) \qquad \text{for all } b \ge b_0(k, r) \text{ with } b \equiv r \pmod{M_k}.
     \]
     Moreover, the degree sequence $1 = d_0 \le d_1 \le \cdots \le d_{k-1}$ is non-decreasing along
-    every branch, and increases strictly ($d_j = d_{j-1} + s$) if and only if the branch hits an
+    the branch, and increases strictly ($d_j = d_{j-1} + s$) if and only if the branch hits an
     upper boundary ($\phi = 0$ and $\alpha_s > 0$, i.e.\ $\gamma_j = 0$).
-  \item \emph{Super-polynomial jump regime:} On a branch where $\phi = 0$ and $r_j(t) \equiv 0$
-    identically at a minimal index $j \le k$, we have $x_j(t) \equiv 0$, which occurs if and only
-    if $F(t) \in \mathbb{Q}(t)$ is a rational function whose formal Pierce expansion in
-    $\mathbb{Q}[t^{-1}]$ terminates in $j$ steps $[q_1(t^{-1}), \dots, q_j(t^{-1})]$. In that
-    case, if $L(b)$ denotes the first digit position where $x_b$ departs from $F(1/b)$ (i.e.\ the
-    first index with $u_n \ge b$) and $L(b) \to \infty$, then the Pierce expansion of $x_b$
-    exhibits a super-polynomial jump $\Theta(b^{L(b) - D_j})$ at $b_{j+1}(x_b)$ (stable side) or at
-    $b_{j+2}(x_b)$ after splitting $q_j \mapsto q_j - 1, q_j$ (drop side), where
-    $D_j = \sum_{i=1}^j \deg q_i$.
+  \item \emph{Super-polynomial jump branch:} If $\phi = 0$ and $r_j(t) \equiv 0$ identically at a
+    minimal index $j \le k$ along the branch, then $x_j(t) \equiv 0$, which occurs if and only if
+    $F(t) \in \mathbb{Q}(t)$ coincides with the finite branch-specific formal Pierce expansion
+    $[q_1(t^{-1}), \dots, q_j(t^{-1})]$. In that case, if $L(b)$ denotes the first index with
+    $u_{L(b)} \ge b$ (so $L(b) \to \infty$ and $|x_b - F(1/b)| = \Theta(b^{-(L(b) - 1)})$ when
+    $u_{L(b)} \asymp b$), then the Pierce expansion of $x_b$ exhibits a super-polynomial jump of
+    order $\Theta(b^{L(b) - 1 - D_j})$ at $b_{j+1}(x_b)$ (stable side) or
+    $\Theta(b^{L(b) - 1 - D_j - \deg q_j})$ at $b_{j+2}(x_b)$ after splitting
+    $q_j \mapsto q_j - 1, q_j$ (drop side), where $D_j = \sum_{i=1}^j \deg q_i$.
 \end{enumerate}
 \end{theorem}
 
@@ -414,10 +414,13 @@ completing the induction for~(1).
 For~(2), if $\phi = 0$ and $r_j(t) \equiv 0$, then $x_{j-1}(t) = 1/P_j(t^{-1})$, and unwinding the
 relations $x_i(t) = 1 - q_i(t^{-1}) x_{i-1}(t)$ shows that
 $F(t) = \sum_{i=1}^j (-1)^{i-1} / \prod_{\ell=1}^i q_\ell(t^{-1}) \in \mathbb{Q}(t)$ has finite
-formal Pierce expansion $[q_1, \dots, q_j]$ (and conversely). For large $b$, $q_1(b), \dots, q_j(b)$
-are positive integers with product $\Theta(b^{D_j})$, and $|x_b - F(1/b)| = \Theta(b^{-L(b)})$;
-applying the Pierce perturbation theorem of~\cite{LP26} yields the stated jump at $b_{j+1}(x_b)$ or
-$b_{j+2}(x_b)$.
+branch-specific formal Pierce expansion $[q_1, \dots, q_j]$ (and conversely). For large $b$ on this
+branch, $q_1(b), \dots, q_j(b)$ are positive integers with product $\Theta(b^{D_j})$, while the
+first multi-digit block $u_{L(b)} \ge b$ introduces a carry at position $L(b) - 1$, yielding
+$|x_b - F(1/b)| = \Theta(b^{-(L(b) - 1)})$ when $u_{L(b)} \asymp b$. Applying the Pierce
+perturbation theorem of~\cite{LP26} gives $b_{j+1}(x_b) = \Theta(b^{L(b) - 1 - D_j})$ on the stable
+side, and $b_{j+2}(x_b) = \Theta(b^{L(b) - 1 - D_j - \deg q_j})$ on the drop side (where the split
+$q_j \mapsto q_j - 1, q_j$ contributes an extra factor $q_j(b) - 1 \asymp b^{\deg q_j}$).
 \end{proof}
 
 \begin{corollary}[Universal quasipolynomiality of $\mathrm{CE}_b$]\label{cor:ce-quasipoly}
@@ -427,11 +430,16 @@ index $k$.
 \end{corollary}
 
 \begin{proof}
-The generating series $F_{\mathrm{CE}}(t) = \sum_{n=1}^\infty p_n t^n$ is not rational in
-$\mathbb{Q}(t)$: by the prime number theorem $p_n \sim n \ln n$, whereas the Taylor coefficients of
-any rational function in $\mathbb{Q}(t)$ are finite linear combinations of $n^e \lambda^n$
-($e \in \mathbb{Z}_{\ge 0}$, $\lambda \in \mathbb{C}^*$) and cannot be asymptotic to $n \ln n$.
-Hence Case~(2) of Theorem~\ref{thm:dichotomy} can never occur at any index $j \ge 1$.
+Suppose for contradiction that $F_{\mathrm{CE}}(t) = \sum_{n=1}^\infty p_n t^n \in \mathbb{Q}(t)$.
+Then for all $n \ge n_0$, $p_n = \sum_{i=1}^m P_i(n)\,\lambda_i^n$ with nonzero polynomials $P_i$
+and distinct $\lambda_i \in \mathbb{C}^*$. Put $\rho := \max_i |\lambda_i|$ and
+$r := \max\{\deg P_i : |\lambda_i| = \rho\}$. By the prime number theorem $p_n \sim n \ln n$, so
+$\limsup_{n \to \infty} p_n^{1/n} = 1$, forcing $\rho = 1$. Since $p_n / n \to \infty$, we must
+have $r \ge 2$. Yet the dominant terms $n^r \sum_{|\lambda_i|=1,\, \deg P_i = r} c_i \lambda_i^n$
+cannot be $o(n^r)$ (by linear independence of distinct characters $\lambda_i^n$ via a Vandermonde
+matrix, $\limsup_{n\to\infty} |p_n|/n^r > 0$), contradicting $p_n / n^2 \to 0$. Thus
+$F_{\mathrm{CE}}(t) \notin \mathbb{Q}(t)$, so Case~(2) of Theorem~\ref{thm:dichotomy} cannot occur
+on any branch at any index $j \ge 1$.
 \end{proof}
 
 As an illustration of Case~(2), Champernowne's generating series $F_{C}(t) = \sum_{n=1}^\infty n t^n = t/(1-t)^2$
