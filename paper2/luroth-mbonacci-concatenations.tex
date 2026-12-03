@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.13}
+\date{December 3, 2026. Version 1.0.14}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.4}.
+certificates are implemented and verified in \texttt{ceexp v1.4.5}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.4} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.5} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -802,13 +802,20 @@ the completed odd blocks $0 \le j \le m - 1$ contribute
 $\sum_{j=0}^{m-1} \frac{5 \cdot 2^j}{2(a-1)(a-2)} = \frac{5 \cdot 2^{m-1}}{(a-1)(a-2)} + O(m)$
 bases, their combined count is $\frac{11}{2} \cdot \frac{2^m}{(a-1)(a-2)} + O(m)$.
 \begin{itemize}
-  \item At the right endpoint of the even window, $B_+ := 3 \cdot 2^m \frac{a-1}{a-2}$, the odd
-    blocks up to $m - 1$ have already finished (since $\frac{6(a-1)}{5(a-2)} > \frac{a-1}{a-2}$)
-    while odd block~$m$ has not started, yielding the maximum
-    $P_a(B_+) \to \frac{11/2}{3\frac{a-1}{a-2}(a-1)(a-2)} = \frac{11}{6(a-1)^2}$.
-  \item At the left endpoint of the odd window, $B_- := 5 \cdot 2^m \frac{a}{a-1}$, the even
-    blocks up to $m$ have already finished while even block $m + 1$ has not started, yielding the
-    minimum $P_a(B_-) \to \frac{11/2}{5\frac{a}{a-1}(a-1)(a-2)} = \frac{11}{10a(a-2)}$.
+  \item \emph{Even exit} $B_+^{\mathrm{even}} := 3 \cdot 2^m \frac{a-1}{a-2}$: odd blocks up to
+    $m - 1$ have finished ($\frac{6(a-1)}{5(a-2)} > \frac{a-1}{a-2}$) while odd block~$m$ has not
+    started, giving $P_a(B_+^{\mathrm{even}}) \to \frac{11/2}{3\frac{a-1}{a-2}(a-1)(a-2)} = \frac{11}{6(a-1)^2}$.
+  \item \emph{Odd entry} $B_-^{\mathrm{odd}} := 5 \cdot 2^m \frac{a}{a-1}$: even blocks up to~$m$
+    have finished while even block $m + 1$ has not started, giving
+    $P_a(B_-^{\mathrm{odd}}) \to \frac{11/2}{5\frac{a}{a-1}(a-1)(a-2)} = \frac{11}{10a(a-2)}$.
+  \item \emph{Even entry} $B_-^{\mathrm{even}} := 3 \cdot 2^m \frac{a}{a-1}$ and \emph{odd exit}
+    $B_+^{\mathrm{odd}} := 5 \cdot 2^m \frac{a-1}{a-2}$: for $a \ge 4$, the same geometric sum
+    gives limits $\frac{4}{3a(a-2)}$ at $B_-^{\mathrm{even}}$ and $\frac{8}{5(a-1)^2}$ at
+    $B_+^{\mathrm{odd}}$; both lie strictly inside the interval since
+    $40 > 33$, $48 < 55$, $24(a-1)^2 < 33a(a-2)$, and $16a(a-2) > 11(a-1)^2$ for all $a \ge 4$.
+    For $a = 3$, the four endpoint limits are $\frac{11}{30}$ (odd entry, minimum),
+    $\frac{7}{18}$ (even entry), $\frac{9}{20}$ (odd exit), and $\frac{11}{24}$ (even exit,
+    maximum), satisfying $\frac{11}{30} < \frac{7}{18} < \frac{9}{20} < \frac{11}{24}$.
 \end{itemize}
 Since $10a(a-2) - 6(a-1)^2 = 4a^2 - 8a - 6 > 0$ for every $a \ge 3$, we have
 $\liminf P_a(B) < \limsup P_a(B)$ strictly (for $a \ge 4$, one also sees directly that on
@@ -822,6 +829,35 @@ For (2), on each parity block $\mathcal{B}_m$, $\sum_{b \in \mathcal{B}_m \cap A
 = \frac{1}{2}\ln\!\left(\frac{(a-1)^2}{a(a-2)}\right) + O(2^{-m})$, while
 $\sum_{b \in \mathcal{B}_m} \frac{1}{b} = \frac{1}{2}\ln 2 + O(2^{-m})$. Summing over both parities
 and all $m \le \log_2 B + O(1)$ divides by $\ln B$ to yield $\log_2\!\left(\frac{(a-1)^2}{a(a-2)}\right)$.
+\end{proof}
+
+\begin{corollary}[Divergent block moments of the post-run L\"uroth denominator]\label{cor:luroth-moments}
+Fix a parity ($c = 3$ even, $c = 5$ odd), put $t := c \cdot 2^m$, and let $A(b) := a_{\mathrm{next}}^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b)$
+over the complete block $\mathcal{B}_m$ of $|\mathcal{B}_m| = t/2$ bases. Although $A(b) = 3$ on
+asymptotically half of $\mathcal{B}_m$, its uniform block mean and second moment diverge as
+\[
+  \overline{A} := \frac{1}{|\mathcal{B}_m|} \sum_{b \in \mathcal{B}_m} A(b)
+  = \ln t + 1 + \ln 2 + 2\gamma + o(1),
+  \qquad
+  \overline{A^2} := \frac{1}{|\mathcal{B}_m|} \sum_{b \in \mathcal{B}_m} A(b)^2
+  = \frac{\pi^2}{4}\,t + O(\ln t),
+\]
+where $\gamma$ is the Euler--Mascheroni constant ($1 + \ln 2 + 2\gamma \approx 2.847579$).
+\end{corollary}
+
+\begin{proof}
+Enumerate $\mathcal{B}_m$ as $b_k = t + 2k + 2$ ($c = 3$) or $b_k = t + 2k + 3$ ($c = 5$) for
+$1 \le k \le t/2$. From the two-term perturbation expansions in the proof of
+Theorem~\ref{thm:ce-luroth} ($\delta_{\mathrm{even}} = 3/b + 9/b^2 + O(b^{-3})$,
+$\delta_{\mathrm{odd}} = 5/b + 20/b^2 + O(b^{-3})$), both parities satisfy
+$z_{\mathrm{next}}(b_k) = 1 - 2^m\delta = \frac{2k - 1}{t + 2k - 1} + O(t^{-2})$, so
+$1/z_{\mathrm{next}}(b_k) = 1 + \frac{t}{2k - 1} + O(k^{-2})$. Summing over $1 \le k \le t/2$:
+for the first moment, $\frac{2}{t}\sum_{k=1}^{t/2} \frac{t}{2k - 1} = 2(H_t - \frac{1}{2}H_{t/2})
+= \ln t + \ln 2 + \gamma + o(1)$, adding~$1$ from the leading constant and adding the mean ceiling
+excess $\frac{2}{t}\sum_{k=1}^{t/2} \bigl(\lceil t/(2k-1) \rceil - t/(2k-1)\bigr) = \gamma + o(1)$
+(by Dirichlet's mean fractional-part theorem) yields $\overline{A} = \ln t + 1 + \ln 2 + 2\gamma + o(1)$.
+For the second moment, $\overline{A^2} = \frac{2}{t}\sum_{k=1}^{t/2} \bigl(\frac{t}{2k-1}\bigr)^2 + O(\ln t)
+= 2t\sum_{k=1}^\infty \frac{1}{(2k-1)^2} + O(\ln t) = \frac{\pi^2}{4}\,t + O(\ln t)$.
 \end{proof}
 
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
@@ -890,7 +926,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.4} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.5} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

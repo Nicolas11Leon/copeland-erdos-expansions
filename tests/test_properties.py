@@ -482,6 +482,66 @@ class TestProperties(unittest.TestCase):
             self.assertEqual(rc, 0, msg=err.getvalue())
             self.assertIn("OK", out.getvalue())
 
+    def test_cli_invalid_utf8_returns_exit_code_3(self) -> None:
+        """Invalid UTF-8 in --digits-file or --bfile must return exit code 3 (not 1)."""
+        import io
+        import tempfile
+        from contextlib import redirect_stderr, redirect_stdout
+        from pathlib import Path
+        from ceexp.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_bfile = Path(tmp) / "ok.txt"
+            ok_bfile.write_text("1 5\n", encoding="utf-8")
+            bad_utf8 = Path(tmp) / "bad_utf8.bin"
+            bad_utf8.write_bytes(b"0.235711\xff\n")
+
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc1 = cli_main(
+                    [
+                        "verify",
+                        "--bfile",
+                        str(ok_bfile),
+                        "--expansion",
+                        "engel",
+                        "--digits-file",
+                        str(bad_utf8),
+                    ]
+                )
+            self.assertEqual(rc1, 3)
+
+            ok_digits = Path(tmp) / "digits.txt"
+            ok_digits.write_text("0.235711\n", encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc2 = cli_main(
+                    [
+                        "verify",
+                        "--bfile",
+                        str(bad_utf8),
+                        "--expansion",
+                        "engel",
+                        "--digits-file",
+                        str(ok_digits),
+                    ]
+                )
+            self.assertEqual(rc2, 3)
+
+    def test_certified_interval_prefix_doubling_exact_match(self) -> None:
+        """Prefix-doubling fast-path for max_terms must match full certification identically."""
+        digs = ceexp.copeland_erdos_digits(5000)
+        for fn in (ceexp.engel, ceexp.pierce, ceexp.luroth, ceexp.continued_fraction):
+            full = ceexp.certified_interval(fn, digs)
+            for k in (1, 20, 100):
+                got = ceexp.certified_interval(fn, digs, max_terms=k)
+                self.assertEqual(got, full[:k])
+        zdigs = "0" * 80 + "2357111317192329313741434753596167717379838997"
+        self.assertEqual(
+            ceexp.certified_interval(ceexp.engel, zdigs, max_terms=2),
+            ceexp.certified_interval(ceexp.engel, zdigs)[:2],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
