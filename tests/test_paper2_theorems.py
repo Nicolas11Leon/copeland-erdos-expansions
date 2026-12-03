@@ -209,9 +209,12 @@ class TestPaper2Theorems(unittest.TestCase):
                     self.assertEqual(got_r_in[: run_m * q], cyc * run_m)
                     self.assertLess(got_r_in[run_m * q : (run_m + 1) * q], cyc)
 
-        # Partial-block early termination on cycle exit (r = 8/11, C = [2, 3], x = 17/24 -> [2, 3, 2])
+        # Partial-block early termination on cycle exit:
+        # r = 8/11 (C = [2, 3]): x = 17/24 -> [2, 3, 2] (proper prefix of C),
+        # x = 25/36 -> [2, 3, 3] (differs at i=0 with 3 > 2 and terminates early).
         self.assertEqual(_luroth_exact(Fraction(8, 11), max_terms=6), [2, 3, 2, 3, 2, 3])
         self.assertEqual(_luroth_exact(Fraction(17, 24), max_terms=6), [2, 3, 2])
+        self.assertEqual(_luroth_exact(Fraction(25, 36), max_terms=6), [2, 3, 3])
 
     def test_table1_all_nine_predictions_and_certified_anomalies(self) -> None:
         # Every row of Table 1: (base, k, kind, expected_pos, expected_M, expected_cycle)

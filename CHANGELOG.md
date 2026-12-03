@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3.2 (2026-12-02)
+Closes the two remaining findings from the follow-up external audit of `v1.3.1`:
+- **`ceexp.laurent` (algebraically certified `exact=True`)**:
+  - `formal_pierce_tree`, `formal_engel_tree`, `formal_luroth_tree`, and `trace_formal_branch` with `exact=True` now delegate directly to the exact rational verification engine (`num=[0, *coeffs], den=[1]`), eliminating false truncation-based termination on finite polynomials (e.g. $P(t) = t + 2t^2 + \dots + 12t^{12}$ now produces `[98, 9800, 9801]` in Pierce and `[99, 100, 100]` in Engel at $b = 100$, matching `formal_rational_tree` identically and invariant under trailing zeros).
+- **Paper 2 (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Version 1.0.2)**:
+  - Formulated the cycle-exit clause of Theorem 1(3) in terms of the first differing digit $i < q$ (covering both proper-prefix termination $x = 17/24 \mapsto [2, 3, 2]$ and differ-then-terminate $x = 25/36 \mapsto [2, 3, 3]$ for $r = 8/11, C = [2, 3]$).
+- **Metadata alignment**: Synced Paper 1 (`v1.0.1`), Paper 2 (`v1.0.2`), and `ceexp v1.3.2` references in `README.md`, `paper2/README.md`, `docs/api.md`, and `CITATION.cff`.
+
 ## v1.3.1 (2026-12-02)
 Hardening release closing all four findings from the independent external audit of `v1.3.0`:
 - **`ceexp.laurent` (strict truncated-prefix contract & `formal_rational_tree`)**:
