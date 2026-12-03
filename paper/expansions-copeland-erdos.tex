@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 2, 2026. Version 1.0.4}
+\date{December 3, 2026. Version 1.0.5}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -663,8 +663,8 @@ $6 \le b \le 100$ in \texttt{tests/test\_theorems\_v07.py}
 the generating rationals $b^{m-1} / (b^m - \sum_{j=0}^{m-1} b^j)$ begin with $[b - 2, b - 1, b]$
 but exhibit non-constant Pierce length in $b$. This observation is completely resolved in our
 companion paper (\texttt{paper2/\allowbreak luroth-\allowbreak mbonacci-\allowbreak concatenations.pdf}, Theorem~2), which proves the
-universal $4$-term prefix and fifth-remainder bottleneck $r_5 = D_m(m) \bmod (b - m)$ for all
-$m \ge 3$ and $b \ge m$.
+universal $4$-term prefix for all $m \ge 3$ and $b \ge m$ (terminating at length~$4$ iff $b = m$)
+and the fifth-remainder bottleneck $r_5 = D_m(m) \bmod (b - m)$ for all $b > m$.
 
 In sharp contrast to the rational-approximant families above, the base-$b$ prime concatenation
 $\mathrm{CE}_b$ exhibits only polynomial early Pierce growth:
@@ -1093,12 +1093,32 @@ $x_{k+1} = E_k + B_{k+1} b^{-D_{k+1}} > 0$ whenever $B_{k+1} > 0$, and the claim
 from $x_1 = B_1 b^{-D_1} > 0$.
 \end{proof}
 
-\begin{corollary}[conditional precision law]\label{cor:precision}
+\begin{lemma}[exponential non-sparsity for decimal prime blocks]\label{lem:prime-nonsparsity}
+For the canonical decimal prime-block expansion with debt carry (\texttt{ceil}), let
+$h_k := p_k 10^{-D_k}$ denote the contribution of the $k$-th prime. Then for every $k \ge 3$,
+\[
+  \frac{E_k}{h_{k+1}} < 40\,p_k^2\,10^{-D_k} \le \left(\frac{2}{5}\right)^{k - 3}.
+\]
+In particular, $E_{k-1} = o(p_k 10^{-D_k})$ holds unconditionally as $k \to \infty$.
+\end{lemma}
+
+\begin{proof}
+For any $x > 0$ and $a = \lceil 1/x \rceil$, one has $a - 1 < 1/x$, hence
+$0 \le x - 1/a = (ax - 1)/a < x/a \le x^2$. Thus whenever $E_{k-1} \le h_k$, we have
+$x_k = E_{k-1} + h_k \le 2h_k$ and therefore $E_k < x_k^2 \le 4h_k^2$. Because the leading
+decimal digit of $p_{k+1}$ is at least~$1$, we have $h_{k+1} = p_{k+1} 10^{-D_{k+1}} \ge 10^{-D_k - 1}$,
+which gives $E_k / h_{k+1} < 40\,p_k^2\,10^{-D_k} =: c_k$. At $k = 2$, direct computation gives
+$E_2 = 1/1700 < 1/200 = h_3$ and $c_3 = 40 \cdot 5^2 \cdot 10^{-3} = 1$. By Bertrand's postulate
+$p_{k+1} < 2p_k$ and $D_{k+1} \ge D_k + 1$, so $c_{k+1}/c_k < 4/10 = 2/5$ for all $k \ge 3$.
+Induction yields $E_k < h_{k+1}$ and $E_k / h_{k+1} < c_k \le (2/5)^{k-3}$ for all $k \ge 3$.
+\end{proof}
+
+\begin{corollary}[precision law]\label{cor:precision}
 $-\log_b E_k = 2\log_b a_k - \log_b u_k$ exactly. Whenever $E_{k-1} = o(B_k b^{-D_k})$ as $k \to \infty$
-(an additional non-sparsity hypothesis not guaranteed by Proposition~\ref{prop:bounds} alone; for
+(an additional non-sparsity hypothesis not guaranteed by Proposition~\ref{prop:bounds} alone---for
 instance, placing $3$ at position~$1$ and $1$ at positions $3^m$ with intervening zeros makes
-$E_{k-1}/(B_k b^{-D_k})$ diverge, whereas proving $E_{k-1} = o(p_k 10^{-D_k})$ unconditionally for
-prime blocks remains open), one has $\log_b a_k = D_k - \log_b B_k + o(1)$ and the number of correct
+$E_{k-1}/(B_k b^{-D_k})$ diverge---but proved unconditionally for decimal prime blocks by
+Lemma~\ref{lem:prime-nonsparsity}), one has $\log_b a_k = D_k - \log_b B_k + o(1)$ and the number of correct
 base-$b$ digits is $2D_k - 2\log_b B_k - \log_b u_k + o(1)$. Moreover, under \emph{signed} carry ($a_k = \operatorname{round}(1/|x_k|)$),
 $|a_k - 1/|x_k|| \le \frac{1}{2}$ yields the exact bound $u_k = a_k^2 |E_k| \le \frac{a_k}{2a_k - 1}$
 (attained at $x_1 = 2/7$, $a_1 = 4$, $u_1 = 4/7$ in base $7$, and approaching $\frac{1}{2}$ as $a_k \to \infty$,

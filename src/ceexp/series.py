@@ -24,6 +24,8 @@ CARRY_MODES = ("ceil", "signed", "none")
 
 def blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]]:
     """List of (value, number_of_digits) blocks."""
+    if base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
     if rule == "prime":
         return [(p, len(digits_in_base(p, base))) for p in primes]
     if rule == "digit":

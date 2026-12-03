@@ -664,6 +664,32 @@ class TestPaper2Theorems(unittest.TestCase):
             strict = _p_sub(b7, _p_mul(a3_t, c_hi))
             self.assertTrue(all(c >= 0 for c in strict) and strict[0] > 0)
 
+    def test_m_bonacci_exact_global_max_length_corollary(self) -> None:
+        import math
+
+        # Tribonacci (m = 3): D_3(3) = 14, L_max(3) = 19, first attained at b = 58968
+        # and at every multiple of lcm(1..14) = 360360.
+        def pierce_len(m: int, b: int) -> int:
+            dm = b**m - sum(b**j for j in range(m))
+            n, d = b ** (m - 1), dm
+            cnt = 0
+            while n:
+                _, n = divmod(d, n)
+                cnt += 1
+            return cnt
+
+        self.assertEqual(math.lcm(*range(1, 15)), 360360)
+        self.assertEqual(pierce_len(3, 58968), 19)
+        self.assertEqual(pierce_len(3, 360360), 19)
+        # Verify the universal congruence D_m(b) ≡ -1 (mod r) for all 2 <= r <= D_m(m)
+        for m, m_const in ((3, 14), (4, 171), (5, 2344)):
+            self.assertEqual(((m - 2) * (m**m) + 1) // (m - 1), m_const)
+            if m <= 4:
+                b_mult = math.lcm(*range(1, m_const + 1))
+                for r in range(2, m_const + 1):
+                    dm_mod = (pow(b_mult, m, r) - sum(pow(b_mult, j, r) for j in range(m))) % r
+                    self.assertEqual(dm_mod, r - 1)
+
 
 if __name__ == "__main__":
     unittest.main()
