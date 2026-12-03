@@ -97,7 +97,10 @@ if __name__ == "__main__":
         )
     if K >= 1000:
         # High-k certified cancellation ratio log(1/(CE_10 - S_k)) / log(1/(T_k - S_k)):
-        # Propagate certified integer bounds for both E_k = T_k - S_k and CE_10 - S_k = (CE_10 - T_k) + E_k.
+        # Propagate certified integer bounds for both E_k = T_k - S_k and CE_10 - S_k = (CE_10 - T_k) + E_k,
+        # verifying every denominator a_k on both endpoints and computing logs with directed Decimal rounding.
+        from decimal import Decimal, localcontext, ROUND_CEILING, ROUND_FLOOR
+
         ps_ext = primes(K + 1)
         d_ext = d + [d[-1] + len(str(ps_ext[-1]))]
         W_ext = 2 * d[-1] + 80
@@ -107,27 +110,55 @@ if __name__ == "__main__":
         for idx, b_val in enumerate(ps):
             x_lo = e_lo + b_val * 10 ** (W_ext - d[idx])
             x_hi = e_hi + b_val * 10 ** (W_ext - d[idx])
-            a_k = A[idx]
+            a_lo = (S_ext + x_hi - 1) // x_hi
+            a_hi = (S_ext + x_lo - 1) // x_lo
+            assert a_lo == a_hi == A[idx], f"uncertified denominator at idx={idx}"
+            a_k = a_lo
             q_k, r_k = divmod(S_ext, a_k)
             e_lo = max(0, x_lo - q_k - (1 if r_k else 0))
             e_hi = x_hi - q_k
             if (idx + 1) in (80, 1000):
                 e_bounds[idx + 1] = (e_lo, e_hi)
 
+        def dec_log10_bounds(val: int) -> tuple[Decimal, Decimal]:
+            # Scale integer val down by 10^shift into [1, 10^40) with outward integer bounds,
+            # then compute Decimal.log10 with directed rounding (no 4300-digit str limit, no float cancellation).
+            approx_digits = int(val.bit_length() * 0.3010299956639812)
+            shift = max(0, approx_digits - 38)
+            pow10 = 10 ** shift
+            q, r = divmod(val, pow10)
+            m_lo = Decimal(q)
+            m_hi = Decimal(q + (1 if r else 0))
+            with localcontext() as ctx:
+                ctx.prec = 60
+                ctx.rounding = ROUND_FLOOR
+                l_lo = m_lo.log10() + Decimal(shift)
+                ctx.rounding = ROUND_CEILING
+                l_hi = m_hi.log10() + Decimal(shift)
+            return l_lo, l_hi
+
         for k in (80, 1000):
             ek_lo, ek_hi = e_bounds[k]
-            # -log10(E_k) lies in [W_ext - log10(ek_hi), W_ext - log10(ek_lo)]
-            neglog_e_lo = W_ext - math.log10(ek_hi) - 1e-12
-            neglog_e_hi = W_ext - math.log10(ek_lo) + 1e-12
-            # CE_10 - S_k = (CE_10 - T_k) + E_k, scaled by 10^{W_ext}
+            _, log_ek_hi = dec_log10_bounds(ek_hi)
+            log_ek_lo, _ = dec_log10_bounds(ek_lo)
             gap_lo = ps_ext[k] * 10 ** (W_ext - d_ext[k]) + ek_lo
             gap_hi = (ps_ext[k] + 1) * 10 ** (W_ext - d_ext[k]) + ek_hi
-            neglog_ce_lo = W_ext - math.log10(gap_hi) - 1e-12
-            neglog_ce_hi = W_ext - math.log10(gap_lo) + 1e-12
-            ratio_lo = math.floor((neglog_ce_lo / neglog_e_hi) * 1e6) / 1e6
-            ratio_hi = math.ceil((neglog_ce_hi / neglog_e_lo) * 1e6) / 1e6
-            ratio_mid = 0.5 * (neglog_ce_lo / neglog_e_hi + neglog_ce_hi / neglog_e_lo)
+            _, log_gap_hi = dec_log10_bounds(gap_hi)
+            log_gap_lo, _ = dec_log10_bounds(gap_lo)
+            with localcontext() as ctx:
+                ctx.prec = 60
+                ctx.rounding = ROUND_FLOOR
+                neglog_e_lo = Decimal(W_ext) - log_ek_hi
+                neglog_ce_lo = Decimal(W_ext) - log_gap_hi
+                ctx.rounding = ROUND_CEILING
+                neglog_e_hi = Decimal(W_ext) - log_ek_lo
+                neglog_ce_hi = Decimal(W_ext) - log_gap_lo
+                ctx.rounding = ROUND_FLOOR
+                r_lo = (neglog_ce_lo / neglog_e_hi).quantize(Decimal("0.000001"))
+                ctx.rounding = ROUND_CEILING
+                r_hi = (neglog_ce_hi / neglog_e_lo).quantize(Decimal("0.000001"))
+                r_mid = (neglog_ce_lo / neglog_e_hi + neglog_ce_hi / neglog_e_lo) / Decimal(2)
             print(
-                f"  ratio at k={k:4d}: [{ratio_lo:.6f}, {ratio_hi:.6f}]"
-                f" (mid={ratio_mid:.9f}, D_k={d[k - 1]})"
+                f"  ratio at k={k:4d}: [{r_lo}, {r_hi}]"
+                f" (mid={r_mid:.9f}, D_k={d[k - 1]})"
             )

@@ -180,7 +180,8 @@ def _certified_single_pass_reference(
         elif mode == "luroth":
             a, lo_next = _ceil_div_rem(d, lo)
             hi_next = lo_next + a * (hi - lo)
-            if hi_next >= hi:
+            # I_2 = [1/2, 1] is closed at x = 1 (a = 2, hi_next == hi == d); I_a (a >= 3) is half-open.
+            if hi_next > hi or (hi_next == hi and a != 2):
                 break
             out.append(int(a))
             scale = a - 1
@@ -196,11 +197,13 @@ def _certified_single_pass_reference(
         d_bits = d.bit_length()
         if w > 128 and d_bits > 256:
             s = min(w - 96, d_bits - 128)
-            # Outward rounding preserves exact containment:
-            # ((lo >> s) - 1) / (d >> s) <= lo / d <= hi / d <= ceil(hi / 2^s) / (d >> s).
+            # Outward rounding preserves exact containment; clamp hi <= d when hi/d <= 1.
+            was_le_one = hi <= d
             lo = (lo >> s) - 1
             hi = -(-hi >> s)
             d >>= s
+            if was_le_one and hi > d:
+                hi = d
     return out
 
 
@@ -214,11 +217,14 @@ def _interval_step(mode: str, lo: int, hi: int, d: int) -> tuple[int, int, int] 
         return int(b), lo_next, hi_next
     a, lo_next = _ceil_div_rem(d, lo)
     hi_next = lo_next + a * (hi - lo)
-    if hi_next >= hi:
-        return None
     if mode == "engel":
+        if hi_next >= hi:
+            return None
         return int(a), lo_next, hi_next
-    scale = a - 1  # luroth
+    # luroth: I_2 = [1/2, 1] includes x = 1 (a == 2 and hi_next == hi == d).
+    if hi_next > hi or (hi_next == hi and a != 2):
+        return None
+    scale = a - 1
     return int(a), scale * lo_next, scale * hi_next
 
 
@@ -236,9 +242,12 @@ def _interval_iterate(
         d_bits = d.bit_length()
         if w > 128 and d_bits > 256:
             s = min(w - 96, d_bits - 128)
+            was_le_one = hi <= d
             lo = (lo >> s) - 1
             hi = -(-hi >> s)
             d >>= s
+            if was_le_one and hi > d:
+                hi = d
 
 
 def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
@@ -287,9 +296,12 @@ def _certify_rec(
             _interval_iterate(mode, lo, hi, d, out, max_terms)
             break
         s = bits // 2
+        was_le_one = hi <= d
         lo_w = (lo >> s) - 1
         hi_w = -(-hi >> s)
         d_w = d >> s
+        if was_le_one and hi_w > d_w:
+            hi_w = d_w
         rem = None if max_terms is None else max_terms - len(out)
         if lo_w <= 0 or hi_w <= lo_w or (mode == "pierce" and hi_w >= d_w):
             blk: list[int] = []
@@ -309,9 +321,12 @@ def _certify_rec(
         d_bits = d.bit_length()
         if w > 128 and d_bits > 256:
             s2 = min(w - 96, d_bits - 128)
+            was_le_one2 = hi <= d
             lo = (lo >> s2) - 1
             hi = -(-hi >> s2)
             d >>= s2
+            if was_le_one2 and hi > d:
+                hi = d
     return out
 
 

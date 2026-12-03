@@ -240,11 +240,27 @@ class TestProperties(unittest.TestCase):
             )
 
     def test_luroth_endpoint_one_and_reconstruction(self) -> None:
-        from ceexp.verify import reconstruct_luroth
+        import tempfile
+        from pathlib import Path
+        from ceexp.expansions import _certified_single_pass_reference
+        from ceexp.verify import reconstruct_luroth, verify_bfile
 
         terms = ceexp.luroth(10**60, 10**60, max_terms=4)
         self.assertEqual(terms, [2, 2, 2, 2])
         self.assertEqual(reconstruct_luroth(terms, 4), "9375")
+        # Upper endpoint x = 1 in I_2 = [1/2, 1]: [0.99, 1.0] certifies six 2's
+        self.assertEqual(ceexp.certified_interval(ceexp.luroth, "99"), [2, 2, 2, 2, 2, 2])
+        self.assertEqual(_certified_single_pass_reference("luroth", "99"), [2, 2, 2, 2, 2, 2])
+        self.assertEqual(
+            ceexp.certified_base_interval(ceexp.luroth, [1, 1, 1], base=2), [2, 2, 2]
+        )
+        # End-to-end verify_bfile on the 6 certified terms for "99"
+        with tempfile.TemporaryDirectory() as td:
+            bf = Path(td) / "b_luroth_99.txt"
+            bf.write_text("\n".join(f"{i} 2" for i in range(1, 7)) + "\n", encoding="utf-8")
+            res = verify_bfile(bf, ceexp.luroth, "99")
+            self.assertEqual(res.status, "OK")
+            self.assertTrue(res.ok)
         # All-base prime non-sparsity base cases (Paper 1 Lemma 14): b = 2..15
         ps = ceexp.first_primes(6)
         for b in range(2, 16):

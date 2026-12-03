@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 3, 2026. Version 1.0.6}
+\date{December 3, 2026. Version 1.0.7}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -1101,8 +1101,8 @@ every $k \ge 4$,
   \frac{E_k}{h_{k+1}} < 4b\,p_k^2\,b^{-D_k} \le \frac{49}{128}\left(\frac{1}{3}\right)^{k - 4}.
 \]
 In particular, $E_{k-1} = o(p_k b^{-D_k})$ holds unconditionally as $k \to \infty$ for every
-integer base $b \ge 2$. (In base~$10$, the sharper bound $E_k / h_{k+1} < (2/5)^{k-3}$ already
-holds for all $k \ge 3$.)
+integer base $b \ge 2$. (In base~$10$, the bound $E_k / h_{k+1} < (2/5)^{k-3}$ already holds
+from $k = 3$.)
 \end{lemma}
 
 \begin{proof}
@@ -1262,11 +1262,36 @@ $f_{\mathrm{even}}(N)$ is the proportion of even $d(n)$.
 \end{heuristic}
 
 For $N = 10^6$ the heuristic predicts \QRpredicted{} and the observed proportion is \QRobserved{}.
-Figure~\ref{fig:qr} shows that the agreement holds across the measured range: by
-Proposition~\ref{prop:parity} the proportion rises monotonically on even-length prime blocks where
-$d(n)$ is locked even and is observed to drift downward on odd-length blocks where $d(n)$ alternates
-parity. Under Heuristic~\ref{heur:qr} (or by bounding the separated block endpoints), we conjecture
-that this cumulative proportion oscillates without converging to a limit.
+Figure~\ref{fig:qr} shows that the agreement holds across the measured range. By
+Proposition~\ref{prop:parity}, on an even-length prime block $d(n)$ has constant parity (driving
+the cumulative proportion toward~$1$ when $d(n)$ is locked even, or toward~$1/2$ when locked odd),
+whereas an odd-length block alternates parity and under Heuristic~\ref{heur:qr} contributes a
+proportion near~$3/4$---so the cumulative proportion moves \emph{toward}~$3/4$ (falling on
+$3$-digit primes from $1.000$ to $0.782$ and on $7$-digit primes from $0.967$ to $0.775$, while
+rising on $5$-digit primes from $0.540$ to $0.728$).
+
+\begin{proposition}[Non-convergence of the heuristic curve]\label{prop:qr-oscillation}
+Let $f_j$ denote the cumulative fraction of primes $p_n < 10^j$ with $d(n)$ even, and let
+$H_j := \frac{1}{2}(1 + f_j)$ be the prediction of Heuristic~\ref{heur:qr} at the end of the
+$j$-digit prime block. Then $|H_{j+1} - H_j| \ge 0.2025 - o(1)$ for every odd $j \to \infty$; in
+particular, the heuristic curve $(H_j)$ has no limit.
+\end{proposition}
+
+\begin{proof}
+By the prime number theorem, $\pi(10^j)/\pi(10^{j+1}) = \frac{1}{10}(1 + o(1))$, so the
+$(j+1)$-digit block carries asymptotic weight $9/10$ and the prefix carries weight $1/10$. For
+odd $j$, $d(n)$ alternates parity across the $j$-digit block, forcing
+$f_j \in [\frac{9}{20} - o(1),\, \frac{11}{20} + o(1)] = [0.45 - o(1),\, 0.55 + o(1)]$. On the
+next (even) block of $(j+1)$-digit primes, Proposition~\ref{prop:parity} locks $d(n)$ either
+constantly even ($f_{j+1} = \frac{1}{10}f_j + \frac{9}{10} + o(1)$) or constantly odd
+($f_{j+1} = \frac{1}{10}f_j + o(1)$). In either case
+$|f_{j+1} - f_j| \ge \frac{9}{10}\cdot 0.45 - o(1) = 0.405 - o(1)$, whence
+$|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge 0.2025 - o(1)$.
+\end{proof}
+
+We conjecture that the observed quadratic-residue proportion itself has no limit; by
+Proposition~\ref{prop:qr-oscillation}, proving this reduces to showing that the discrepancy
+between the observed proportion and $H_j$ vanishes along block endpoints.
 
 \begin{figure}[htbp]
 \centering
