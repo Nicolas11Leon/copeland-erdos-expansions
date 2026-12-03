@@ -154,6 +154,13 @@ def _luroth_unit_endpoint_count(lo: int, d: int) -> int:
     return k
 
 
+def _digits_to_mpz_or_int(digits: str) -> int:
+    """Parse validated ASCII decimal digits directly via gmpy2.mpz when GMP is installed."""
+    if gmpy2 is not None:
+        return gmpy2.mpz(digits, 10) if digits else gmpy2.mpz(0)
+    return int_from_digits(digits)
+
+
 def _certified_single_pass_reference(
     mode: str, digits: str, max_terms: int | None = None
 ) -> list[int]:
@@ -166,17 +173,11 @@ def _certified_single_pass_reference(
     n_len = len(digits)
     if n_len == 0:
         return []
-    lo_int = int_from_digits(digits)
-    if lo_int <= 0:
+    lo = _digits_to_mpz_or_int(digits)
+    if lo <= 0:
         return []
-    if gmpy2 is not None:
-        lo: int = gmpy2.mpz(lo_int)
-        hi: int = lo + 1
-        d: int = gmpy2.mpz(10) ** n_len
-    else:
-        lo = lo_int
-        hi = lo_int + 1
-        d = 10**n_len
+    hi = lo + 1
+    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
     if mode == "pierce" and hi >= d:
         return []
 
@@ -373,17 +374,11 @@ def _certified_block_recursive(
     n_len = len(digits)
     if n_len == 0 or max_terms == 0:
         return []
-    lo_int = int_from_digits(digits)
-    if lo_int <= 0:
+    lo = _digits_to_mpz_or_int(digits)
+    if lo <= 0:
         return []
-    if gmpy2 is not None:
-        lo: int = gmpy2.mpz(lo_int)
-        hi: int = lo + 1
-        d: int = gmpy2.mpz(10) ** n_len
-    else:
-        lo = lo_int
-        hi = lo_int + 1
-        d = 10**n_len
+    hi = lo + 1
+    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
     if mode == "pierce" and hi >= d:
         return []
     return _certify_rec(mode, lo, hi, d, max_terms, base_bits)
@@ -494,13 +489,8 @@ def _certified_cf_block_recursive(
     n_len = len(digits)
     if n_len == 0 or max_terms == 0:
         return []
-    lo_int = int_from_digits(digits)
-    if gmpy2 is not None:
-        lo: int = gmpy2.mpz(lo_int)
-        d: int = gmpy2.mpz(10) ** n_len
-    else:
-        lo = lo_int
-        d = 10**n_len
+    lo = _digits_to_mpz_or_int(digits)
+    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
     return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
 
 
@@ -563,17 +553,29 @@ def certified_interval(
     """
     _validate_decimal_digits(digits)
     mode, max_terms = _resolve_fast_mode(expansion, kw)
+    if mode is not None and max_terms is not None and max_terms > 0 and len(digits) > 64:
+        k = 32
+        n_len = len(digits)
+        while k < n_len:
+            prefix = digits[:k]
+            res = (
+                _certified_cf_block_recursive(prefix, max_terms=max_terms)
+                if mode == "continued_fraction"
+                else _certified_block_recursive(mode, prefix, max_terms=max_terms)
+            )
+            if len(res) >= max_terms:
+                return res[:max_terms]
+            k *= 2
     if mode == "continued_fraction":
         return _certified_cf_block_recursive(digits, max_terms=max_terms)
     if mode is not None:
         return _certified_block_recursive(mode, digits, max_terms=max_terms)
-    n_int = int_from_digits(digits)
+    n = _digits_to_mpz_or_int(digits)
     if gmpy2 is not None:
-        n = gmpy2.mpz(n_int)
         d = gmpy2.mpz(10) ** len(digits)
         return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
     d = 10 ** len(digits)
-    return common_prefix(expansion(n_int, d, **kw), expansion(n_int + 1, d, **kw))
+    return common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))
 
 
 def certified_base_interval(

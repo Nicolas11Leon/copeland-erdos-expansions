@@ -25,7 +25,10 @@ class CLIInputError(ValueError):
 def _load_digits_file(
     path: Path, limit: int | None, *, strip_integer_part: bool = False
 ) -> str:
-    raw = path.read_text(encoding="utf-8").strip()
+    try:
+        raw = path.read_text(encoding="utf-8").strip()
+    except UnicodeDecodeError as exc:
+        raise CLIInputError(f"File {path} is not valid UTF-8: {exc}") from exc
     if not raw:
         raise CLIInputError(f"No decimal digits found in {path}")
     if not re.fullmatch(r"[0-9\s.]+", raw) or raw.count(".") > 1:
@@ -212,7 +215,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             bench_main(bench_argv)
             return 0
         return int(args.func(args))
-    except (CLIInputError, BFileFormatError, OSError) as exc:
+    except (CLIInputError, BFileFormatError, UnicodeDecodeError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 3
 

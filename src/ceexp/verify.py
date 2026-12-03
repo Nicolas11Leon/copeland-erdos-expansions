@@ -14,7 +14,7 @@ from pathlib import Path
 from collections.abc import Callable
 
 from .constant import int_from_digits, int_to_digits
-from .expansions import certified_interval, continued_fraction
+from .expansions import _resolve_fast_mode, certified_interval, continued_fraction
 
 
 @dataclass(frozen=True)
@@ -176,7 +176,11 @@ def parse_bfile(path: Path) -> list[tuple[int, int]]:
     integers (e.g. >4300-digit greedy denominators) without mutating global limits.
     """
     pairs: list[tuple[int, int]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    try:
+        content = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise BFileFormatError(f"File {path} is not valid UTF-8: {exc}") from exc
+    for line in content.splitlines():
         body = line.split("#", 1)[0].strip()
         if not body:
             continue
@@ -218,7 +222,11 @@ def verify_bfile(
                 f"expected index {expected} at row {pos + 1}, got {idx}",
             )
 
-    truth = certified_interval(expansion, digits)
+    mode, existing_max = _resolve_fast_mode(expansion, {})
+    if mode is not None and existing_max is None:
+        truth = certified_interval(expansion, digits, max_terms=total)
+    else:
+        truth = certified_interval(expansion, digits)
     n_check = min(total, len(truth))
     for i in range(n_check):
         if pairs[i][1] != truth[i]:

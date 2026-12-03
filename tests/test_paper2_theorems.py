@@ -901,6 +901,35 @@ class TestPaper2Theorems(unittest.TestCase):
         self.assertAlmostEqual(p4_max, 11 / 54, delta=0.01)
         self.assertAlmostEqual(log3 / log_total, math.log2(4 / 3), delta=0.03)
 
+    def test_luroth_post_run_moments(self) -> None:
+        """Verify block mean ln(t) + 1 + ln(2) + 2*gamma and second moment (pi^2/4)*t on m = 9."""
+        m = 9
+        gamma = 0.5772156649015329
+        const_pred = 1.0 + math.log(2.0) + 2.0 * gamma
+        for c, start, stop, pref_len in (
+            (3, 3 * (1 << m) + 4, 3 * (1 << (m + 1)) + 2, 3),
+            (5, 5 * (1 << m) + 5, 5 * (1 << (m + 1)) + 3, 2),
+        ):
+            t = c * (1 << m)
+            s1 = 0
+            s2 = 0
+            n = 0
+            for b in range(start, stop + 1, 2):
+                terms = ceexp.certified_base_interval(
+                    ceexp.luroth,
+                    [2, 3, 5, 7, 11, 13, 17, 19],
+                    base=b,
+                    max_terms=pref_len + m + 1,
+                )
+                a_val = terms[pref_len + m]
+                s1 += a_val
+                s2 += a_val * a_val
+                n += 1
+            mean_excess = (s1 / n) - math.log(t)
+            m2_ratio = (s2 / n) / t
+            self.assertAlmostEqual(mean_excess, const_pred, delta=0.08)
+            self.assertAlmostEqual(m2_ratio, (math.pi**2) / 4.0, delta=0.08)
+
 
 if __name__ == "__main__":
     unittest.main()

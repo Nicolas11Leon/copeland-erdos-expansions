@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.4.5 (2026-12-03)
+Closes every finding from the external audit of `v1.4.4`, delivers major GMP & prefix-doubling speedups, and completes the Paper 2 oscillation & moments theory:
+- **`ceexp.expansions` & `ceexp.verify` (2.2× GMP ingestion + ~370× prefix-doubling fast-paths)**:
+  - Direct `gmpy2.mpz(digits, 10)` parsing (`_digits_to_mpz_or_int`) after strict ASCII validation when `gmpy2` is installed (keeping `int_from_digits` for stdlib-only installs), cutting 1,000,000-digit certification time by ~56 %.
+  - Adaptive prefix-doubling (`32 -> 64 -> 128 -> ...`) in `certified_interval(..., max_terms=K)` when `max_terms > 0` and `len(digits) > 64`, preserving exact outward containment ($[L, U] \subseteq [L_k, U_k]$) and accelerating short `max_terms` queries on 1M-digit inputs from ~680 ms to ~2 ms.
+  - `verify_bfile()` passes `max_terms=total` automatically for fast expansion modes, accelerating short b-file verification over large digit files.
+- **`ceexp.cli` & `ceexp.verify` (Invalid UTF-8 exit code `3`)**:
+  - Catch `UnicodeDecodeError` in `_load_digits_file()`, `parse_bfile()`, and `cli.main()` so unreadable files return exit code `3` (input error) instead of `1` (mathematical mismatch).
+- **Paper 2 (`Version 1.0.14`)**:
+  - Completed the four-endpoint comparison in `Corollary~\ref{cor:luroth-densities}` (including even entry $\frac{4}{3a(a-2)}$ and odd exit $\frac{8}{5(a-1)^2}$ for $a \ge 4$, and all four values $\frac{11}{30} < \frac{7}{18} < \frac{9}{20} < \frac{11}{24}$ for $a = 3$).
+  - Added **Corollary (`cor:luroth-moments`)**: proves divergent block moments $\overline{A} = \ln t + 1 + \ln 2 + 2\gamma + o(1)$ and $\overline{A^2} = \frac{\pi^2}{4}\,t + O(\ln t)$ ($t = c \cdot 2^m$).
+  - Synced `ceexp v1.4.5` citations, `docs/api.md`, and `paper2/README.md`.
+- **Tests (`133` unit tests total)**:
+  - Added `test_cli_invalid_utf8_returns_exit_code_3`, `test_certified_interval_prefix_doubling_exact_match`, and `test_luroth_post_run_moments`.
+
 ## v1.4.4 (2026-12-03)
 Closes every finding from the external audit of `v1.4.3` and adds the exact cumulative oscillation interval for all post-run Lüroth denominators to Paper 2:
 - **`ceexp.cli` (Strict `--digits-file` format validation)**:
