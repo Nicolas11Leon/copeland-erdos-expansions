@@ -26,16 +26,23 @@ def _load_digits_file(
     path: Path, limit: int | None, *, strip_integer_part: bool = False
 ) -> str:
     raw = path.read_text(encoding="utf-8").strip()
+    if not raw:
+        raise CLIInputError(f"No decimal digits found in {path}")
+    if not re.fullmatch(r"[0-9\s.]+", raw) or raw.count(".") > 1:
+        raise CLIInputError(
+            f"Invalid characters or unsupported number format in {path}; "
+            "expected plain decimal digits (optionally prefixed with '0.' and whitespace)."
+        )
     if "." in raw:
         int_part, frac_part = raw.split(".", 1)
-        int_digits = re.sub(r"\D", "", int_part)
+        int_digits = re.sub(r"\s+", "", int_part)
         if int_digits and set(int_digits) != {"0"} and not strip_integer_part:
             raise CLIInputError(
                 f"Non-zero integer part {int_digits!r} in {path}; "
                 "expansions operate on (0, 1). Pass --strip-integer-part to use the fractional part."
             )
         raw = frac_part
-    digits = re.sub(r"\D", "", raw)
+    digits = re.sub(r"\s+", "", raw)
     if not digits:
         raise CLIInputError(f"No decimal digits found in {path}")
     if limit is not None and limit > len(digits):

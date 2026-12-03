@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.4 (2026-12-03)
+Closes every finding from the external audit of `v1.4.3` and adds the exact cumulative oscillation interval for all post-run Lüroth denominators to Paper 2:
+- **`ceexp.cli` (Strict `--digits-file` format validation)**:
+  - Replaced `re.sub(r"\D", "", raw)` in `_load_digits_file()` with strict validation (`[0-9\s.]+`, at most one decimal point). `ceexp verify` now rejects scientific notation (`0.235711e-2`), signs (`-0.235711`), and stray characters (`0.23x5711`) with a non-zero exit code instead of silently stripping characters and returning `OK`.
+- **Paper 2 (`Version 1.0.13`)**:
+  - Upgraded **Corollary (`cor:luroth-densities`)** to prove the **exact cumulative oscillation interval** $[\liminf P_a(B),\, \limsup P_a(B)] = [\frac{11}{10a(a-2)},\; \frac{11}{6(a-1)^2}]$ for every $a \ge 3$ (e.g. $[11/30, 11/24]$ for $a = 3$ and $[11/80, 11/54]$ for $a = 4$), with all intermediate values attained as subsequential limits, and explicitly noted the simultaneous both-parity $a = 3$ band $4.6 \cdot 2^m \le b \le 4.9 \cdot 2^m$.
+  - Synced `ceexp v1.4.4` citations and `paper2/README.md`.
+- **Documentation & Tests (`130` unit tests total)**:
+  - Synced `docs/api.md` (`v1.4.4`) and `paper2/README.md` (`Version 1.0.13`).
+  - Added `test_cli_verify_rejects_malformed_digits_file` (verifying non-zero exit code and no `OK` on scientific notation, signs, letters, and double dots).
+  - Extended `test_prime_block_exact_common_prefix_formula` with base `210` to exercise and assert all three branches (`E_k = 0`, `p_k = b`, ordinary).
+  - Extended `test_luroth_post_run_cumulative_and_log_density` to verify both `[11/30, 11/24]` ($a = 3$) and `[11/80, 11/54]` ($a = 4$).
+
 ## v1.4.3 (2026-12-03)
 Closes every finding from the external audit of `v1.4.2` and adds exact common-prefix and logarithmic-density theorems across both papers:
 - **`ceexp.constant` & `ceexp.expansions` (Strict ASCII decimal digit validation + dynamic `int_max_str_digits` chunking)**:

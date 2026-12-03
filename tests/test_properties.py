@@ -387,9 +387,10 @@ class TestProperties(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
 
     def test_prime_block_exact_common_prefix_formula(self) -> None:
-        """Verify Paper 1 Proposition (exact common-prefix length) across bases 2..16."""
+        """Verify Paper 1 Proposition (exact common-prefix length) across bases 2..16 and 210."""
         ps = ceexp.first_primes(18)
-        for b in range(2, 17):
+        branch_counts = {"exact_zero": 0, "pk_eq_b": 0, "ordinary": 0}
+        for b in (*range(2, 17), 210):
             blks = ceexp.blocks(ps, "prime", b)
             terms = ceexp.blockwise_series(blks, base=b, carry="ceil")
             # Build exact base-b digits of CE_b for first 18 primes
@@ -421,11 +422,65 @@ class TestProperties(unittest.TestCase):
                     pref += 1
                 if t.u_exact == 0:
                     expected = d_cum
+                    branch_counts["exact_zero"] += 1
                 elif p_val == b:
                     expected = d_cum - 2
+                    branch_counts["pk_eq_b"] += 1
                 else:
                     expected = d_cum - 1
+                    branch_counts["ordinary"] += 1
                 self.assertEqual(pref, expected, msg=f"base={b}, k={idx}, p_k={p_val}")
+        for name, cnt in branch_counts.items():
+            self.assertGreater(cnt, 0, msg=f"Branch {name!r} was not exercised")
+
+    def test_cli_verify_rejects_malformed_digits_file(self) -> None:
+        """CLI verify must reject scientific notation, signs, or letters instead of returning OK."""
+        import io
+        import tempfile
+        from contextlib import redirect_stderr, redirect_stdout
+        from pathlib import Path
+        from ceexp.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bfile = Path(tmp) / "engel.txt"
+            bfile.write_text("1 5\n", encoding="utf-8")
+            for bad_content in ("0.235711e-2\n", "-0.235711\n", "0.23x5711\n", "0.23.5711\n"):
+                dfile = Path(tmp) / "digits.txt"
+                dfile.write_text(bad_content, encoding="utf-8")
+                out, err = io.StringIO(), io.StringIO()
+                with redirect_stdout(out), redirect_stderr(err):
+                    rc = cli_main(
+                        [
+                            "verify",
+                            "--bfile",
+                            str(bfile),
+                            "--expansion",
+                            "engel",
+                            "--digits-file",
+                            str(dfile),
+                        ]
+                    )
+                self.assertNotEqual(rc, 0, msg=f"Expected non-zero exit for {bad_content!r}")
+                self.assertNotIn("OK", out.getvalue())
+
+            # Valid plain decimal file still certifies cleanly.
+            ok_file = Path(tmp) / "ok.txt"
+            ok_file.write_text("0.235711\n", encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc = cli_main(
+                    [
+                        "verify",
+                        "--bfile",
+                        str(bfile),
+                        "--expansion",
+                        "engel",
+                        "--digits-file",
+                        str(ok_file),
+                    ]
+                )
+            self.assertEqual(rc, 0, msg=err.getvalue())
+            self.assertIn("OK", out.getvalue())
 
 
 if __name__ == "__main__":

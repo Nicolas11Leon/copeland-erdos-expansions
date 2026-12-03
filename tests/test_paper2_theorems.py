@@ -855,13 +855,15 @@ class TestPaper2Theorems(unittest.TestCase):
                 self.assertAlmostEqual(counts[a] / total, expected_freq, delta=0.02)
 
     def test_luroth_post_run_cumulative_and_log_density(self) -> None:
-        """Verify non-convergent cumulative density (11/24 vs 7/18) and log2(4/3) log density for a=3."""
-        # Cutpoints for m = 9: B1 = 3*2^9 = 1536 (limit 11/24), B2 = 9*2^8 = 2304 (limit 7/18).
-        b_max = 9 * (1 << 8)
-        count3 = 0
-        log_sum = 0.0
-        log_total = 0.0
-        prop_at_b1 = 0.0
+        """Verify exact oscillation intervals [11/(10a(a-2)), 11/(6(a-1)^2)] and log2 density."""
+        # Cutpoints up to m = 9:
+        # a=3: B_min = 5*2^8*(3/2) = 1920 (11/30), B_max = 3*2^9*2 = 3072 (11/24), interior 9*2^8 = 2304 (7/18)
+        # a=4: B_min = 5*2^8*(4/3) ~ 1707 (11/80), B_max = 3*2^9*(3/2) = 2304 (11/54)
+        b_max = 3072
+        count3 = count4 = 0
+        log3 = log_total = 0.0
+        p3_min = p3_mid = p3_max = 0.0
+        p4_min = p4_max = 0.0
         for b in range(20, b_max + 1):
             if b % 2 == 0:
                 m_run = int(math.floor(math.log2((b - 3) / 3)))
@@ -880,13 +882,24 @@ class TestPaper2Theorems(unittest.TestCase):
             log_total += w
             if nxt == 3:
                 count3 += 1
-                log_sum += w
-            if b == 3 * (1 << 9):
-                prop_at_b1 = count3 / b
-        prop_at_b2 = count3 / b_max
-        self.assertAlmostEqual(prop_at_b1, 11 / 24, delta=0.01)
-        self.assertAlmostEqual(prop_at_b2, 7 / 18, delta=0.01)
-        self.assertAlmostEqual(log_sum / log_total, math.log2(4 / 3), delta=0.03)
+                log3 += w
+            elif nxt == 4:
+                count4 += 1
+            if b == 1707:
+                p4_min = count4 / b
+            elif b == 1920:
+                p3_min = count3 / b
+            elif b == 2304:
+                p3_mid = count3 / b
+                p4_max = count4 / b
+            elif b == 3072:
+                p3_max = count3 / b
+        self.assertAlmostEqual(p3_min, 11 / 30, delta=0.01)
+        self.assertAlmostEqual(p3_mid, 7 / 18, delta=0.01)
+        self.assertAlmostEqual(p3_max, 11 / 24, delta=0.01)
+        self.assertAlmostEqual(p4_min, 11 / 80, delta=0.01)
+        self.assertAlmostEqual(p4_max, 11 / 54, delta=0.01)
+        self.assertAlmostEqual(log3 / log_total, math.log2(4 / 3), delta=0.03)
 
 
 if __name__ == "__main__":
