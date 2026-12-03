@@ -140,6 +140,20 @@ def common_prefix(a: list[int], b: list[int]) -> list[int]:
     return a[:k]
 
 
+def _luroth_unit_endpoint_count(lo: int, d: int) -> int:
+    """Exact number of common leading 2s for Luroth on [lo/d, 1] with 0 < lo < d.
+
+    On I_2 = [1/2, 1], T_2(x) = 2x - 1 preserves the upper endpoint 1 and doubles
+    the distance 1 - lo/d at each step; the k-th step stays inside [1/2, 1] iff
+    2^k * (d - lo) <= d, after which the interval straddles 1/2 and terminates.
+    """
+    delta = d - lo
+    k = d.bit_length() - delta.bit_length()
+    if (delta << k) > d:
+        k -= 1
+    return k
+
+
 def _certified_single_pass_reference(
     mode: str, digits: str, max_terms: int | None = None
 ) -> list[int]:
@@ -169,6 +183,13 @@ def _certified_single_pass_reference(
     out: list[int] = []
     while max_terms is None or len(out) < max_terms:
         if lo <= 0 or hi <= lo:
+            break
+        if mode == "luroth" and hi == d:
+            k = _luroth_unit_endpoint_count(lo, d)
+            if max_terms is not None:
+                k = min(k, max_terms - len(out))
+            if k > 0:
+                out.extend([2] * k)
             break
         if mode == "engel":
             a, lo_next = _ceil_div_rem(d, lo)
@@ -233,6 +254,13 @@ def _interval_iterate(
 ) -> None:
     """Base-case iterative single-pass loop with outward bit-pruning."""
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        if mode == "luroth" and hi == d:
+            k = _luroth_unit_endpoint_count(lo, d)
+            if max_terms is not None:
+                k = min(k, max_terms - len(out))
+            if k > 0:
+                out.extend([2] * k)
+            break
         step = _interval_step(mode, lo, hi, d)
         if step is None:
             break
@@ -291,6 +319,13 @@ def _certify_rec(
     """
     out: list[int] = []
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        if mode == "luroth" and hi == d:
+            k = _luroth_unit_endpoint_count(lo, d)
+            if max_terms is not None:
+                k = min(k, max_terms - len(out))
+            if k > 0:
+                out.extend([2] * k)
+            break
         bits = d.bit_length()
         if bits <= base_bits:
             _interval_iterate(mode, lo, hi, d, out, max_terms)
