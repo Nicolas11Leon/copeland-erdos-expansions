@@ -12,7 +12,7 @@ expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**
 and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
 Jacobsthal, and Chebyshev).
 
-**Author:** Nicolás León Parra · **Version:** v1.1.0 · **Code:** MIT · **Text and data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** v1.1.1 · **Code:** MIT · **Text and data:** CC BY 4.0
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ terms = certified_interval(engel, digits)   # proved terms (exact interval certi
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
 ```
 
-To run the full test suite from a local clone (`98` unit tests, standard library only):
+To run the full test suite from a local clone (`103` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -81,10 +81,11 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 
 ```text
 src/ceexp/        expansions, block-wise series, residues, verifier, benchmark, CLI
-tests/            98 unit tests (OEIS references, theorem verifications, CLI & property tests)
+tests/            103 unit tests (OEIS references, Paper 1 & 2 theorem verifications, CLI & property tests)
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
-paper/            LaTeX source and compiled PDF of the technical paper
+paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0)
+paper2/           LaTeX source and compiled PDF of Paper 2 (Draft v0.1: Lüroth & m-bonacci)
 docs/             API reference, taxonomy of variants, and notes
 ```
 

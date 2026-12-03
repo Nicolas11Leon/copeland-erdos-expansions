@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.1 (2026-12-02)
+- **Paper 2 foundation (`paper2/luroth-mbonacci-concatenations.tex` & `.pdf`, Draft v0.1)**:
+  - Proved the **General Lüroth Left/Right Perturbation Theorem** (finite rationals: left $+1$ jump + exact run of $M_2 = \lfloor -\log_2 \delta \rfloor$ consecutive `2`s vs. right exact prefix + single giant denominator; fixed-point rationals $y_*(a_*) = (a_*-1)/(a_*^2-a_*-1)$ and $q$-cycles with asymmetric exit directions), matching certified Champernowne $C_b$ anomalies (`C_4: 223`, `C_6: 115`, `C_8: 321`, `C_9: 5,046`, `C_{10}: 85` eights, `C_{12}: 127` repeats of `[2, 9]`, `C_{16}: 1,866`) with zero integer error.
+  - Proved the **Complete $m$-bonacci Pierce Remainder-Chain Theorem** for all $m \ge 3$ and all $b \ge m$ (universal 4-term prefix, fifth remainder bottleneck $r_5 = D_m(m) \bmod (b-m)$ with $D_m(m) = ((m-2)m^m + 1)/(m-1)$, exact length 4/5 criteria, and eventual periodicity for $b > m + D_m(m)$), resolving the numerical observation left open in Paper 1.
+  - Documented deeper Pierce prefixes of $\mathrm{CE}_b$ for $6 \mid b$ ($b_5$ for $b \ge 30$, mod-$18$ structure of $b_6$) and odd bases ($b \equiv 1, 3, 5 \pmod 6$, sharp thresholds $b = 81$ and $b = 245$).
+- **Tests (`tests/test_paper2_theorems.py`)**: Added 5 theorem-verification tests (`103` unit tests total) checking exact rational boundaries, native base-$b$ certified Lüroth anomalies, $m$-bonacci chains, and deep $\mathrm{CE}_b$ thresholds.
+
 ## v1.1.0 (2026-12-02)
 - **Recursive 2×2 matrix half-GCD engine for `continued_fraction` (`ceexp.expansions`)**:
   - Added `_certify_rec_cf` + balanced-tree `_compose_cf_matrices` to `certified_interval(continued_fraction, ...)`, eliminating the last $O(N^2)$ path in `certified_interval` while preserving `_cf_single_pass_reference` untouched as a differential-test oracle.
