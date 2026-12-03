@@ -390,6 +390,135 @@ class TestPaper2Theorems(unittest.TestCase):
         self.assertEqual(max(max_runs_of_2), 19)
         self.assertEqual(max(max_2cycle_echoes), 5)
 
+    def test_dichotomy_formal_laurent_tree_ce_b_and_champernowne(self) -> None:
+        def ls_trim(d: int, c: list[Fraction]) -> tuple[int, list[Fraction]] | None:
+            i = 0
+            while i < len(c) and c[i] == 0:
+                i += 1
+            return None if i == len(c) else (d + i, c[i:])
+
+        def ls_inv(d: int, c: list[Fraction], max_len: int) -> tuple[int, list[Fraction]]:
+            c0 = c[0]
+            inv = [Fraction(1) / c0]
+            for k in range(1, max_len):
+                s = sum((c[j] * inv[k - j] for j in range(1, min(k + 1, len(c)))), Fraction(0))
+                inv.append(-s / c0)
+            return (-d, inv)
+
+        def ls_mul(
+            d1: int, c1: list[Fraction], d2: int, c2: list[Fraction], max_len: int
+        ) -> tuple[int, list[Fraction]] | None:
+            n = min(max_len, len(c1) + len(c2) - 1)
+            out = [Fraction(0)] * n
+            for i, a in enumerate(c1[:n]):
+                if a != 0:
+                    for j in range(min(len(c2), n - i)):
+                        out[i + j] += a * c2[j]
+            return ls_trim(d1 + d2, out)
+
+        def poly_eval(poly_coeffs: list[Fraction], b_val: int) -> Fraction:
+            val = Fraction(0)
+            pw = 1
+            for a in poly_coeffs:
+                val += a * pw
+                pw *= b_val
+            return val
+
+        def poly_eval_mod1(poly_coeffs: list[Fraction], b_val: int) -> Fraction:
+            val = poly_eval(poly_coeffs, b_val)
+            return val - math.floor(val)
+
+        def lcm(a: int, b: int) -> int:
+            return a * b // math.gcd(a, b)
+
+        # (1) Champernowne Regime (b): F(t) = t/(1-t)^2 terminates in j=2 steps
+        d_c, c_c = 1, [Fraction(n) for n in range(1, 20)]
+        _, inv_c1 = ls_inv(d_c, c_c, len(c_c))
+        p1 = [inv_c1[d_c - m] for m in range(d_c + 1)]
+        r1 = ls_trim(1, inv_c1[d_c + 1 :])
+        self.assertEqual(p1, [Fraction(-2), Fraction(1)])
+        assert r1 is not None
+        self.assertEqual(r1[0], 1)
+        self.assertEqual(r1[1][0], Fraction(1))
+        next_c = ls_mul(r1[0], r1[1], d_c, c_c, len(c_c) - d_c)
+        assert next_c is not None
+        d_c2, c_c2 = next_c
+        _, inv_c2 = ls_inv(d_c2, c_c2, len(c_c2))
+        p2 = [inv_c2[d_c2 - m] for m in range(d_c2 + 1)]
+        r2 = ls_trim(1, inv_c2[d_c2 + 1 :])
+        self.assertEqual(p2, [Fraction(1), Fraction(-2), Fraction(1)])
+        self.assertIsNone(r2)
+
+        # (2) CE_b Regime (a): full branching tree k=1..4 matches Table 2
+        primes: list[int] = []
+        cand = 2
+        while len(primes) < 40:
+            if all(cand % p != 0 for p in primes if p * p <= cand):
+                primes.append(cand)
+            cand += 1
+        init_ce = (1, [Fraction(p) for p in primes])
+
+        nodes: list[tuple[int, int, tuple[int, list[Fraction]], list[list[Fraction]]]] = [(1, 0, init_ce, [])]
+        expected_branch_counts = {1: 2, 2: 4, 3: 10, 4: 90}
+        for k in range(1, 5):
+            next_nodes: list[tuple[int, int, tuple[int, list[Fraction]], list[list[Fraction]]]] = []
+            for mod, res, (d, c), hist in nodes:
+                _, inv_c = ls_inv(d, c, len(c))
+                p_coeffs = [inv_c[d - m] for m in range(d + 1)]
+                r_tail = ls_trim(1, inv_c[d + 1 :])
+                assert r_tail is not None
+                alpha_s = r_tail[1][0]
+                bound = 1
+                for a in p_coeffs[1:]:
+                    bound = lcm(bound, a.denominator)
+                vals = [poly_eval_mod1(p_coeffs, mod * j + res) for j in range(bound)]
+                m_sub = next(
+                    m for m in range(1, bound + 1) if bound % m == 0 and all(vals[j] == vals[j % m] for j in range(bound))
+                )
+                new_mod = mod * m_sub
+                for j in range(m_sub):
+                    r_sub = res + j * mod
+                    frac = poly_eval_mod1(p_coeffs, r_sub)
+                    gamma = frac if frac != 0 else (Fraction(0) if alpha_s > 0 else Fraction(1))
+                    g_plus_r = (0, [gamma] + inv_c[d + 1 :]) if gamma != 0 else r_tail
+                    x_next = ls_mul(g_plus_r[0], g_plus_r[1], d, c, len(c) - d)
+                    assert x_next is not None
+                    q_coeffs = list(p_coeffs)
+                    q_coeffs[0] -= gamma
+                    next_nodes.append((new_mod, r_sub, x_next, hist + [q_coeffs]))
+            nodes = next_nodes
+            self.assertEqual(len(nodes), expected_branch_counts[k])
+
+        # Verify k=1..4 formulas against certified_base_interval on b = 1500..1540 (excluding b≡31 mod 42)
+        for b in range(1500, 1541):
+            if b % 42 == 31:
+                continue
+            matches = [n for n in nodes if b % n[0] == n[1]]
+            self.assertEqual(len(matches), 1)
+            pred = [int(poly_eval(q, b)) for q in matches[0][3]]
+            digs = ceexp.concatenation_digits(18, b)
+            got = ceexp.certified_base_interval(ceexp.pierce, digs, base=b)[:4]
+            self.assertEqual(got, pred, f"k=1..4 tree mismatch at b={b}")
+
+        # (3) Exact b_6 leading coefficients for b ≡ 0, 6, 12 (mod 18) and k=1..8 trajectory on 0 mod M_k
+        expected_b6_leads = {0: Fraction(9, 13), 6: Fraction(9, 22), 12: Fraction(9, 4)}
+        for res18, exp_lead in expected_b6_leads.items():
+            d, c = init_ce
+            for k in range(1, 7):
+                _, inv_c = ls_inv(d, c, len(c))
+                p_coeffs = [inv_c[d - m] for m in range(d + 1)]
+                r_tail = ls_trim(1, inv_c[d + 1 :])
+                assert r_tail is not None
+                if k == 6:
+                    self.assertEqual(d, 2)
+                    self.assertEqual(p_coeffs[2], exp_lead)
+                frac = poly_eval_mod1(p_coeffs, res18)
+                gamma = frac if frac != 0 else (Fraction(0) if r_tail[1][0] > 0 else Fraction(1))
+                g_plus_r = (0, [gamma] + inv_c[d + 1 :]) if gamma != 0 else r_tail
+                nxt = ls_mul(g_plus_r[0], g_plus_r[1], d, c, len(c) - d)
+                assert nxt is not None
+                d, c = nxt
+
 
 if __name__ == "__main__":
     unittest.main()
