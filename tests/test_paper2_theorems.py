@@ -583,6 +583,40 @@ class TestPaper2Theorems(unittest.TestCase):
                 self.assertEqual(seq[2 : 2 + exp_run], [2] * exp_run)
                 self.assertGreaterEqual(seq[2 + exp_run], 3)
 
+    def test_ce_b_engel_universal_repetition_b222(self) -> None:
+        # 7-prime polynomial certificate for b = 222 + 6t (t >= 0):
+        # (a_1, a_2, a_3, a_4) = (b/2, 2b/3 - 1, 6b + 7, 6b + 7) and a_5 > 6b + 7.
+        primes7 = [2, 3, 5, 7, 11, 13, 17]
+        b_poly = [Fraction(222), Fraction(6)]
+        bk = _p_pow(b_poly, len(primes7))
+        lo_n: list[Fraction] = [Fraction(0)]
+        for i, pr in enumerate(primes7):
+            lo_n = _p_add(lo_n, _p_mul([Fraction(pr)], _p_pow(b_poly, len(primes7) - 1 - i)))
+        hi_n = _p_add(lo_n, [Fraction(1)])
+
+        a_polys = [
+            [Fraction(111), Fraction(3)],
+            [Fraction(147), Fraction(4)],
+            [Fraction(1339), Fraction(36)],
+            [Fraction(1339), Fraction(36)],
+        ]
+        for a in a_polys:
+            for poly in (_p_sub(_p_mul(a, lo_n), bk), _p_sub(bk, _p_mul(_p_sub(a, [Fraction(1)]), hi_n))):
+                self.assertTrue(all(c >= 0 for c in poly) and poly[0] > 0)
+            lo_n = _p_sub(_p_mul(a, lo_n), bk)
+            hi_n = _p_sub(_p_mul(a, hi_n), bk)
+        # 9th inequality: a_5 > 6b + 7
+        diff_a5 = _p_sub(bk, _p_mul(a_polys[3], hi_n))
+        self.assertTrue(all(c >= 0 for c in diff_a5) and diff_a5[0] > 0)
+
+        # Sharp failure at b = 216 and certified checks at b = 222, 228, 600
+        eng216 = ceexp.certified_base_interval(ceexp.engel, ceexp.concatenation_digits(25, 216), base=216)
+        self.assertEqual(eng216[:4], [108, 143, 1303, 1304])
+        for b in (222, 228, 600):
+            eng = ceexp.certified_base_interval(ceexp.engel, ceexp.concatenation_digits(25, b), base=b)
+            self.assertEqual(eng[:4], [b // 2, (2 * b) // 3 - 1, 6 * b + 7, 6 * b + 7])
+            self.assertGreater(eng[4], 6 * b + 7)
+
 
 if __name__ == "__main__":
     unittest.main()
