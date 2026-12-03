@@ -239,6 +239,25 @@ class TestProperties(unittest.TestCase):
                 exact_oracle(neg_blks, 10, carry),
             )
 
+    def test_luroth_endpoint_one_and_reconstruction(self) -> None:
+        from ceexp.verify import reconstruct_luroth
+
+        terms = ceexp.luroth(10**60, 10**60, max_terms=4)
+        self.assertEqual(terms, [2, 2, 2, 2])
+        self.assertEqual(reconstruct_luroth(terms, 4), "9375")
+        # All-base prime non-sparsity base cases (Paper 1 Lemma 14): b = 2..15
+        ps = ceexp.first_primes(6)
+        for b in range(2, 16):
+            blks = ceexp.blocks(ps, "prime", b)
+            s_terms = ceexp.blockwise_series(blks, base=b, carry="ceil")
+            d4 = sum(nd for _, nd in blks[:4])
+            a3 = s_terms[2].denominator
+            e3 = s_terms[2].u_exact / (a3 * a3)
+            h4 = Fraction(ps[3], b**d4)
+            c4 = Fraction(4 * b * (ps[3] ** 2), b**d4)
+            self.assertLess(e3, h4)
+            self.assertLessEqual(c4, Fraction(49, 128))
+
 
 if __name__ == "__main__":
     unittest.main()

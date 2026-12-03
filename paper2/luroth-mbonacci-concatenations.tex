@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.6}
+\date{December 3, 2026. Version 1.0.7}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.3.6}.
+certificates are implemented and verified in \texttt{ceexp v1.3.7}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.3.6} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.3.7} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -103,7 +103,8 @@ For $x \in (0, 1]$, the \emph{L\"uroth expansion}~\cite{Lu83,Ga76} is generated 
   a_j = \lceil 1/y_j \rceil \ge 2, \qquad
   y_{j+1} = T(y_j) := (a_j - 1)(a_j y_j - 1) \quad \text{on } I_{a_j} := \left[\frac{1}{a_j},\; \frac{1}{a_j - 1}\right),
 \]
-starting at $y_0 = x$ (terminating if $y_j = 0$, and with $I_2 = [1/2, 1]$ at $x = 1$). On each
+starting at $y_0 = x$ (terminating if $y_j = 0$, and with endpoint convention $a(1) = 2$ on
+$I_2 = [1/2, 1]$, so $T(1) = 1$ and $1 = [2, 2, 2, \dots]$). On each
 cylinder, $T$ is affine with slope $a_j(a_j - 1)$; writing $D_0 := 1$ and
 $D_j := \prod_{i=0}^{j-1} a_i(a_i - 1)$, a finite L\"uroth rational $r = [a_0, \dots, a_{L-1}]$
 equals $\sum_{j=0}^{L-1} \frac{1}{D_j a_j}$. Unlike Engel (whose finite rationals yield constant
@@ -333,25 +334,34 @@ $r_k = D_m(b) \bmod r_{k-1}$:
 \end{enumerate}
 \end{proof}
 
-\begin{corollary}[Exact global maximum Pierce length of $m$-bonacci rationals]\label{cor:mbonacci-max}
-For every $m \ge 3$, the global maximum canonical Pierce length of $\frac{b^{m-1}}{D_m(b)}$ across
-all integer bases $b \ge m$ is \emph{exactly}
+\begin{corollary}[Exact global maximum Pierce length and classification of extremal bases]\label{cor:mbonacci-max}
+For every $m \ge 3$, put $M := D_m(m) = \frac{(m - 2)m^m + 1}{m - 1}$ and
+$L := \operatorname{lcm}(1, 2, \dots, M)$. The global maximum canonical Pierce length of
+$\frac{b^{m-1}}{D_m(b)}$ across all integer bases $b \ge m$ is \emph{exactly} $L_{\max}(m) = M + 5$,
+and a base $b \ge m$ attains this maximum \emph{if and only if}
 \[
-  L_{\max}(m) = D_m(m) + 5 = \frac{(m - 2)m^m + 1}{m - 1} + 5.
+  b > m + M \qquad\text{and}\qquad D_m(b) \equiv -1 \pmod L.
 \]
-Specifically, $L_{\max}(3) = 19$ (first attained at $b = 58{,}968$, within eventual period
-$360{,}360$), $L_{\max}(4) = 176$, and $L_{\max}(5) = 2{,}349$.
+In particular, for tribonacci ($m = 3$, $M = 14$, $L = 360{,}360$), the bases attaining
+$L_{\max}(3) = 19$ form exactly six residue classes modulo $360{,}360$,
+\[
+  b \equiv 0,\;\; 58{,}968,\;\; 65{,}520,\;\; 131{,}040,\;\; 288{,}288,\;\; 353{,}808 \pmod{360{,}360},
+\]
+with exact natural density $1/60{,}060$ and minimal extremal base $b = 58{,}968$; for $m = 4$ and
+$m = 5$, $L_{\max}(4) = 176$ and $L_{\max}(5) = 2{,}349$.
 \end{corollary}
 
 \begin{proof}
-Put $M := D_m(m)$. By Theorem~\ref{thm:mbonacci}, the length is $4$ at $b = m$, and for $b > m$
-the fifth remainder satisfies $r_5 = M \bmod (b - m) \le M$. Each subsequent Pierce step produces
-a strictly smaller nonnegative remainder $r_{k+1} = D_m(b) \bmod r_k < r_k$, so at most $M$
-positive remainders can follow $r_4$ before termination at $r_{5+M} = 0$, giving length at most
-$5 + M$. Conversely, take any integer $b > m + M$ divisible by $\operatorname{lcm}(1, 2, \dots, M)$.
-Then $b - m > M$ gives $r_5 = M$, and for every $2 \le r \le M$ we have $r \mid b$, hence
-$D_m(b) \equiv D_m(0) = -1 \pmod r$, so $D_m(b) \bmod r = r - 1$. The remainder chain therefore
-descends step by step through $M, M - 1, \dots, 1, 0$, attaining exact length $5 + M$.
+By Theorem~\ref{thm:mbonacci}, the length is $4$ at $b = m$, and for $b > m$ the fifth remainder
+satisfies $r_5 = M \bmod (b - m) \le M$. Since subsequent remainders decrease strictly
+($r_{k+1} = D_m(b) \bmod r_k < r_k$), the length is at most $M + 5$, with equality if and only if
+the remainder chain traverses every integer $M, M - 1, \dots, 1, 0$. Starting at $r_5 = M$ holds
+iff $b - m > M$ (i.e.\ $b > m + M$), and each transition $r \mapsto r - 1$ ($2 \le r \le M$) holds
+iff $D_m(b) \equiv -1 \pmod r$. By the Chinese Remainder Theorem, these congruences hold
+simultaneously iff $D_m(b) \equiv -1 \pmod L$ (which is always nonempty since $b \equiv 0 \pmod L$
+satisfies $D_m(0) = -1$). For $m = 3$, solving $b(b^2 - b - 1) \equiv 0 \pmod{360{,}360}$ yields
+precisely the six stated classes, giving density $6/360{,}360 = 1/60{,}060$ and minimal positive
+base $58{,}968 > 17$.
 \end{proof}
 
 For $m = 3, 4, 5, 6, 7$, the bottleneck constants are
@@ -725,7 +735,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.3.6} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.3.7} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued

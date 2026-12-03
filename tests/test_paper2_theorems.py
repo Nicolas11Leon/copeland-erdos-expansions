@@ -679,8 +679,12 @@ class TestPaper2Theorems(unittest.TestCase):
             return cnt
 
         self.assertEqual(math.lcm(*range(1, 15)), 360360)
-        self.assertEqual(pierce_len(3, 58968), 19)
-        self.assertEqual(pierce_len(3, 360360), 19)
+        # Complete CRT classification: exactly 6 residue classes mod 360360 attain length 19
+        extremal_classes = [b for b in range(360360) if (b * (b * b - b - 1)) % 360360 == 0]
+        self.assertEqual(extremal_classes, [0, 58968, 65520, 131040, 288288, 353808])
+        for b_cls in extremal_classes:
+            b_val = 360360 if b_cls == 0 else b_cls
+            self.assertEqual(pierce_len(3, b_val), 19)
         # Verify the universal congruence D_m(b) ≡ -1 (mod r) for all 2 <= r <= D_m(m)
         for m, m_const in ((3, 14), (4, 171), (5, 2344)):
             self.assertEqual(((m - 2) * (m**m) + 1) // (m - 1), m_const)

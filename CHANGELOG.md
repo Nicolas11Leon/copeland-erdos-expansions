@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.3.7 (2026-12-03)
+Closes all three findings from the external audit of `v1.3.6` and strengthens both newly added theorems:
+- **`ceexp.expansions` (`luroth` endpoint $x = 1$)**:
+  - Fixed `luroth(d, d, ...)` returning invalid digit `[1]` (which caused `ZeroDivisionError` in `reconstruct_luroth`): now enforces the standard endpoint convention $a(1) = 2$ on $I_2 = [1/2, 1]$, so `luroth(10**60, 10**60, max_terms=4)` returns `[2, 2, 2, 2]` and reconstructs cleanly.
+- **Paper 2 (`Version 1.0.7`)**:
+  - Explicitly stated the endpoint convention $a(1) = 2$ ($1 = [2, 2, 2, \dots]$) in Section 2.
+  - Upgraded **Corollary 3 (`cor:mbonacci-max`)** to the complete *if and only if* classification of extremal $m$-bonacci bases: $\operatorname{length}(m, b) = M + 5 \iff b > m + M$ and $D_m(b) \equiv -1 \pmod L$ ($L = \operatorname{lcm}(1, \dots, M)$), establishing the exact six residue classes modulo $360{,}360$ for tribonacci (`0, 58968, 65520, 131040, 288288, 353808`), exact natural density $1/60{,}060$, and minimal extremal base $b = 58{,}968$.
+  - Synced `ceexp v1.3.7` citations.
+- **Paper 1 (`Version 1.0.6`) & `experiments/series_exp.py`**:
+  - Extended **Lemma 14 (`lem:prime-nonsparsity`)** from base $10$ to **all integer bases $b \ge 2$**: $E_k / h_{k+1} < 4b\,p_k^2 b^{-D_k} \le \frac{49}{128}(1/3)^{k-4}$ for all $k \ge 4$.
+  - Refined Section 6 (Quadratic residues) to distinguish the observed oscillation up to $N = 10^6$ from the conjectured non-existence of a limit.
+  - Hardened `experiments/series_exp.py` so the $k = 80, 1000$ ratio intervals propagate certified integer bounds for both $\mathrm{CE}_{10} - S_k = (\mathrm{CE}_{10} - T_k) + E_k$ and $E_k$ before outward rounding.
+- **Tests (`119` unit tests total)**: Added `test_luroth_endpoint_one_and_reconstruction` (including all-base Lemma 14 base cases $b = 2\dots 15$) and verified all 6 extremal tribonacci residue classes modulo $360{,}360$ in `tests/test_paper2_theorems.py`.
+
 ## v1.3.6 (2026-12-03)
 Closes all three findings from the external audit of `v1.3.5` and adds two new proved results to Paper 1 and Paper 2:
 - **Paper 1 (`Version 1.0.5`)**:
