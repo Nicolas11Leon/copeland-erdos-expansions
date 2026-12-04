@@ -36,21 +36,22 @@ def _digits(n: int) -> float:
 
 def _ceil_div_rem(d: int, n: int) -> tuple[int, int]:
     """Exact (a, a*n - d) with a = ceil(d / n), avoiding O(N^2) Python division."""
-    bl_n = n.bit_length()
-    q_bits = max(0, d.bit_length() - bl_n)
-    shift = bl_n - (q_bits + 64)
-    if shift > 256 and type(d) is int:
-        a = (d >> shift) // (n >> shift)
-        prod = n * a
-        if prod < d:
-            while prod < d:
-                a += 1
-                prod += n
-        else:
-            while prod - n >= d:
-                a -= 1
-                prod -= n
-        return a, prod - d
+    if type(d) is int:
+        bl_n = n.bit_length()
+        q_bits = max(0, d.bit_length() - bl_n)
+        shift = bl_n - (q_bits + 64)
+        if shift > 256:
+            a = (d >> shift) // (n >> shift)
+            prod = n * a
+            if prod < d:
+                while prod < d:
+                    a += 1
+                    prod += n
+            else:
+                while prod - n >= d:
+                    a -= 1
+                    prod -= n
+            return a, prod - d
     q, r = divmod(d, n)
     if r == 0:
         return q, 0
@@ -59,21 +60,22 @@ def _ceil_div_rem(d: int, n: int) -> tuple[int, int]:
 
 def _floor_div_rem(d: int, n: int) -> tuple[int, int]:
     """Exact (b, d - b*n) with b = floor(d / n), avoiding O(N^2) Python division."""
-    bl_n = n.bit_length()
-    q_bits = max(0, d.bit_length() - bl_n)
-    shift = bl_n - (q_bits + 64)
-    if shift > 256 and type(d) is int:
-        b = (d >> shift) // (n >> shift)
-        prod = n * b
-        if prod > d:
-            while prod > d:
-                b -= 1
-                prod -= n
-        else:
-            while prod + n <= d:
-                b += 1
-                prod += n
-        return b, d - prod
+    if type(d) is int:
+        bl_n = n.bit_length()
+        q_bits = max(0, d.bit_length() - bl_n)
+        shift = bl_n - (q_bits + 64)
+        if shift > 256:
+            b = (d >> shift) // (n >> shift)
+            prod = n * b
+            if prod > d:
+                while prod > d:
+                    b -= 1
+                    prod -= n
+            else:
+                while prod + n <= d:
+                    b += 1
+                    prod += n
+            return b, d - prod
     return divmod(d, n)
 
 
