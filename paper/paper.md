@@ -1,0 +1,80 @@
+---
+title: 'ceexp: Interval-certified unit-fraction expansions and formal Laurent branching in Python'
+tags:
+  - Python
+  - number theory
+  - interval arithmetic
+  - unit-fraction expansions
+  - continued fractions
+  - formal Laurent series
+  - experimental mathematics
+authors:
+  - name: Nicolás León Parra
+    corresponding: true
+    affiliation: 1
+affiliations:
+  - name: Pontificia Universidad Javeriana, Bogotá, Colombia
+    index: 1
+date: 3 December 2026
+bibliography: paper.bib
+---
+
+# Summary
+
+Given only $N$ decimal digits of a real constant, how many terms of its expansion can be published with mathematical certainty? `ceexp` (v1.4.8) [@LeonParra2026ceexp] is a zero-dependency, MIT-licensed Python 3.11+ package that answers this question rigorously for classical unit-fraction and continued-fraction expansions—Engel, Pierce [@Pierce1929], Lüroth [@Luroth1883], greedy Egyptian, and regular continued fractions. From any finite base-$b$ digit prefix, `ceexp` forms the exact rational enclosure $[L, U]$ and returns only terms proved valid for every $x \in [L, U]$, stopping cleanly where interval uncertainty prevents further certification. The package also provides a symbolic formal Laurent-series branching engine in $\mathbb{Q}((t))$ (`ceexp.laurent`), OEIS b-file verification, prime-concatenation residue arithmetic, and a precision-failure benchmark suite. It ships PEP 561 typing metadata (`py.typed`), runs purely on the Python standard library, and automatically accelerates large-integer kernels when optional `gmpy2` (`pip install "ceexp[fast]"`) is installed.
+
+# Statement of need
+
+Classical series representations of real numbers—such as Engel, Pierce, and Lüroth expansions [@Galambos1976; @Shallit1986; @ErdosShallit1991]—apply expanding piecewise-affine or Möbius maps at each step, amplifying rounding and truncation errors exponentially. For concatenation-normal constants such as Champernowne's constant $C_b$ [@Champernowne1933] and the Copeland–Erdős constant $\mathcal{C} = 0.235711131719\dots$ [@Copeland1946], standard floating-point and fixed-precision arbitrary-precision workflows fail **silently**, emitting plausible but wrong denominators without warning.
+
+On $\mathcal{C}$, IEEE-754 `float64` diverges at term $k = 7$ (Pierce), $k = 9$ (Engel), $k = 16$ (continued fraction), and $k = 21$ (Lüroth). Even at 1,000 decimal digits, both `decimal.Decimal` and `mpmath.mpf` silently emit wrong terms at $k = 73$ (Pierce) and $k = 74$ (Engel), and by $k = 947/948$ (continued fraction) and $k = 1{,}186$ (Lüroth). Conversely, `ceexp` certifies 2,155 Pierce, 2,136 Engel, 969,344 continued-fraction, and 1,125,611 Lüroth terms from $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$, halting at the exact boundary where $[L, U]$ straddles two cylinders. Researchers publishing integer sequences to the OEIS or testing conjectures across bases $b \ge 2$ need lightweight software that proves every emitted term over an exact enclosure, scales to $10^6$-digit inputs in seconds rather than $O(N^2)$ hours, and symbolically analyzes base-$b$ concatenations in $\mathbb{Q}((t))$ ($t = 1/b$).
+
+# State of the field
+
+`ceexp` complements rather than replaces general-purpose arithmetic and computer-algebra libraries:
+
+- **`gmpy2` and `mpmath`**: `gmpy2` exposes GMP/MPFR/MPC arithmetic and `mpmath` provides arbitrary-precision floating-point and interval (`iv`) arithmetic, but neither ships certified Engel, Pierce, Lüroth, or greedy Egyptian algorithms or recursive block certifiers. `ceexp` uses `gmpy2.mpz` as an optional backend (`ceexp[fast]`) and benchmarks against `mpmath` (`ceexp[benchmark]`).
+- **FLINT / Arb**: Johansson's Arb library (now in FLINT) sets the gold standard for midpoint-radius ball arithmetic [@Johansson2017]. However, certifying $10^6$-digit Engel, Pierce, and Lüroth expansions requires domain-specific outward-rounded cylinder maps, closed-endpoint handling ($x = 1 \in I_2 = [1/2, 1]$ for Lüroth), and balanced-tree affine composition not built into FLINT/Arb.
+- **SymPy and PARI/GP**: Both provide symbolic algebra and continued fractions, but neither offers interval-certified unit-fraction expansion engines, OEIS b-file certification (`verify_bfile`), or a formal Laurent branching engine (`formal_pierce_tree`, `formal_engel_tree`, `formal_luroth_tree`, `formal_rational_tree`) in $\mathbb{Q}((t))$.
+
+# Mathematical guarantees and software architecture
+
+An $N$-digit base-$b$ prefix defines the exact rational enclosure $[L, U] = [m/b^N, (m+1)/b^N]$. Comparing the expansions of $L$ and $U$ certifies a common prefix $w$ for **all** $x \in [L, U]$ whenever every prefix cylinder $\{x : \operatorname{prefix}(x) \supseteq w\}$ is an interval (equivalently, each branch map is strictly monotone on its cylinder, preserving connectedness inductively). This interval-cylinder property holds for all five built-in expansions (Engel, Pierce, Lüroth, regular continued fractions, and greedy Egyptian fractions). User-supplied custom maps passed to `certified_interval` or `certified_base_interval` require either this interval-cylinder property or a custom interval certifier.
+
+`ceexp` comprises six modules under `src/ceexp/`:
+
+1. **`ceexp.expansions`**: Implements `engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`, wrapped by `certified_interval` and `certified_base_interval`, plus `detect_constant_runs` and `detect_periodic_echoes`. To eliminate $O(N^2)$ division bottlenecks, `certified_interval` uses divide-and-conquer recursive affine block certification (with upward map reuse and exact width propagation $T(\mathrm{hi}) = T(\mathrm{lo}) + \alpha(\mathrm{hi} - \mathrm{lo})$) for Engel, Pierce, and Lüroth, and recursive $2 \times 2$ unimodular matrix half-GCD certification for continued fractions, retaining the single-pass kernels as differential-testing oracles. Bounded queries (`max_terms=K`) apply adaptive prefix-doubling ($32 \to 64 \to 128 \to \dots$) preserving strict outward containment $[L, U] \subseteq [L_k, U_k]$.
+2. **`ceexp.laurent`**: Exact rational series arithmetic in $\mathbb{Q}((t))$ (`fractions.Fraction`) with automatic precision doubling for $N(t)/D(t)$ and strict indeterminacy checks for truncated prefixes.
+3. **`ceexp.verify`**: OEIS b-file verification (`verify_bfile`) returning explicit statuses (`OK`, `PARTIAL`, `MISMATCH`, `INDEX_ERROR`, `EMPTY`) and outward-rounded integer Horner reconstruction (`reconstruct`, `reconstruct_luroth`).
+4. **`ceexp.constant`**: Prime-concatenation and Champernowne digit generators, Rosser–Schoenfeld prime sieving, and thread-safe divide-and-conquer digit conversions respecting `sys.get_int_max_str_digits()`.
+5. **`ceexp.series` & `ceexp.residue`**: Block-wise unit-fraction series with certified accumulators and prime-concatenation residue arithmetic guarded by deterministic 12-base Miller–Rabin below $2^{64}$ and Baillie–PSW above $2^{64}$ (tested against the 79-bit pseudoprime of @SorensonWebster2017).
+6. **`ceexp.benchmark` & `ceexp.cli`**: Exposes `ceexp certify`, `ceexp verify`, `ceexp bench`, and `ceexp order`.
+
+# Performance and reproducible benchmarks
+
+All divergence indices, certified counts, timings, and SHA-256 digests below are reproduced and verified by `paper/reproduce_joss_table.py --verify` against `paper/expected_joss_results.json`. Runs were executed single-threaded on an Intel Core i5-10300H @ 2.50 GHz (Linux x86_64), Python 3.12.3, `ceexp v1.4.8`, pure `stdlib` engine (no `gmpy2`), and `mpmath 1.2.1` on $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$ (`copeland_erdos_digits(1_000_000)` takes **0.140 s**; SHA-256 `d8ac8e89303c4476`). Three regimes are reported: **(a)** first $K = 20$ terms on pre-loaded $10^6$ digits (`max_terms=20`), **(b)** full certified prefix on pre-loaded $10^6$ digits (`max_terms=None`), and **(c)** end-to-end digit generation plus certification.
+
+| Expansion | `float64` fails ($k$) | `Decimal(1000)` / `mpmath(1000)` ($k$) | (a) Top-20 pre-loaded (ms) | (b) Full pre-loaded (s) | (c) End-to-end top-20 / full | Certified (1M) | Full SHA-256 (prefix) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| Pierce | 7 | 73 / 73 | 0.71 | 4.903 | 145.66 ms / 5.044 s | 2,155 | `7b1a05b4bfb7b5c3` |
+| Engel | 9 | 74 / 74 | 0.82 | 4.958 | 150.90 ms / 5.099 s | 2,136 | `ef6ac93dc5af850b` |
+| Continued fraction | 16 | 947 / 948 | 0.79 | 18.798 | 158.48 ms / 18.939 s | 969,344 | `a44cc91f249e1515` |
+| Lüroth | 21 | 1,186 / 1,186 | 0.74 | 6.720 | 148.65 ms / 6.861 s | 1,125,611 | `d9813403e4b8ad3d` |
+
+Optional `gmpy2` (`ceexp[fast]`) further accelerates full-prefix kernels while yielding bit-identical certified outputs and SHA-256 digests.
+
+# Research impact and verification
+
+`ceexp` underpins two companion manuscripts (`paper/` and `paper2/`). Its 137 standard-library `unittest` tests (plus `ruff` and strict `mypy` in CI) check eight OEIS reference sequences in `tests/test_reference.py`: **six expansion-term checks**—Engel of $\pi$ (A006784) and $\sqrt{2}$ (A028254), Pierce of $\sqrt{2}-1$ (A006275), greedy Egyptian of Catalan's constant (A118323), Lüroth of $e-2$ (A262597), and continued fraction of $\mathcal{C}$ (A030168)—and **two prime-concatenation digit/count checks**—decimal digits of $\mathcal{C}$ (A033308) and cumulative prime digit counts (A068670). Beyond certifying 2,136 Engel, 2,155 Pierce, and 20 greedy Egyptian terms of $\mathcal{C}$ (the 20th exceeding 411,255 digits), `ceexp` enabled the three-regime Pierce–Engel perturbation classification, unconditional non-convergence of prime-concatenation quadratic-residue proportions via prime-cluster estimates [@Maynard2016], the general Lüroth perturbation theorem predicting all nine Champernowne anomalies with zero error, and the $\mathbb{Q}((t))$ quasipolynomial–jump/run dichotomy. Releases are archived on Zenodo (`10.5281/zenodo.24693622`) with PyPI provenance attestations.
+
+# AI usage disclosure
+
+<!-- Author note: review and customize wording before final JOSS submission. -->
+
+Generative AI coding assistants were used during development of `ceexp` for code refactoring, test generation, documentation drafting, and editorial polishing of this manuscript. All mathematical theorems, interval-certification algorithms, formal Laurent proofs, benchmark designs, and verification tests were independently designed, reviewed, and validated by the author against exact arithmetic oracles, OEIS reference sequences, and deterministic SHA-256 reproduction checks.
+
+# Acknowledgements
+
+The author thanks the maintainers of the On-Line Encyclopedia of Integer Sequences (OEIS) and the open-source Python, GMP, and `gmpy2` communities for foundational tools and reference datasets.
+
+# References

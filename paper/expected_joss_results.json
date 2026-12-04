@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "ceexp_version": "1.4.8",
+    "python_version": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "cpu_model": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "cpu_count": 8,
+    "bigint_engine": "stdlib",
+    "gmpy2_version": null,
+    "mpmath_version": "1.2.1"
+  },
+  "divergence_benchmark": {
+    "constant": "copeland_erdos_10",
+    "n_digits": 50000,
+    "digits_sha256": "8d25bed9a6d8718fd749f305b817c1db606780ef699f6bcf55d83573fa7bbe02",
+    "expansions": {
+      "pierce": {
+        "certified_terms_50k": 483,
+        "certified_50k_sha256": "60ad68e9592b5f35360b10fdb0b8f9b6314abbc7f6cc85449e55a96c13c0dac0",
+        "float64_first_divergence_k": 7,
+        "decimal_1000_first_divergence_k": 73,
+        "mpmath_1000_first_divergence_k": 73
+      },
+      "engel": {
+        "certified_terms_50k": 484,
+        "certified_50k_sha256": "f3b30466b0266e9d7c89d58a6f9647ac23e78326683c0ebf8c76fc9e9e00d102",
+        "float64_first_divergence_k": 9,
+        "decimal_1000_first_divergence_k": 74,
+        "mpmath_1000_first_divergence_k": 74
+      },
+      "continued_fraction": {
+        "certified_terms_50k": 48455,
+        "certified_50k_sha256": "ed9b77165c7024a86de47c5146fe52206875a56de91bae690c76cc57313f2a03",
+        "float64_first_divergence_k": 16,
+        "decimal_1000_first_divergence_k": 947,
+        "mpmath_1000_first_divergence_k": 948
+      },
+      "luroth": {
+        "certified_terms_50k": 56459,
+        "certified_50k_sha256": "4b3396dac66002242c4a125ff1a2b56e57077b46d8bf513b2640561a4ee869bb",
+        "float64_first_divergence_k": 21,
+        "decimal_1000_first_divergence_k": 1186,
+        "mpmath_1000_first_divergence_k": 1186
+      }
+    }
+  },
+  "performance_1m": {
+    "constant": "copeland_erdos_10",
+    "n_digits": 1000000,
+    "top_k": 20,
+    "digits_sha256": "d8ac8e89303c4476043f538f44490ccb78af84e45b5545436860be6f59611b2d",
+    "digit_generation_s": 0.14,
+    "expansions": {
+      "pierce": {
+        "top20_count": 20,
+        "top20_sha256": "22c81b944377590feeba0275f651e166d40c1e20a8bfb48b24227673d72a3e14",
+        "top20_preloaded_ms": 0.71,
+        "full_certified_count": 2155,
+        "full_certified_sha256": "7b1a05b4bfb7b5c3aa828fc087c3f83393ae036d5ebba5e2eb2737d251e378cc",
+        "full_preloaded_s": 4.903,
+        "end_to_end_top20_ms": 145.66,
+        "end_to_end_full_s": 5.044
+      },
+      "engel": {
+        "top20_count": 20,
+        "top20_sha256": "af698cc65d64cd9b4e4aec1f30ce0764bc62c9f4c1d8f2ccecc85704b5c44362",
+        "top20_preloaded_ms": 0.82,
+        "full_certified_count": 2136,
+        "full_certified_sha256": "ef6ac93dc5af850b190d2359501a311cad27a22bd35b6da222e65fcbccb7909c",
+        "full_preloaded_s": 4.958,
+        "end_to_end_top20_ms": 150.9,
+        "end_to_end_full_s": 5.099
+      },
+      "continued_fraction": {
+        "top20_count": 20,
+        "top20_sha256": "333ffe0da2e17d221908e123afe203ad482f60d16e822ad4ee1b4d45492dccdf",
+        "top20_preloaded_ms": 0.79,
+        "full_certified_count": 969344,
+        "full_certified_sha256": "a44cc91f249e1515cead5039cafa1717e9ee0dfb5cdc04428f16c107b5a62e80",
+        "full_preloaded_s": 18.798,
+        "end_to_end_top20_ms": 158.48,
+        "end_to_end_full_s": 18.939
+      },
+      "luroth": {
+        "top20_count": 20,
+        "top20_sha256": "0d2f8c713a6af8964125fe055543eff3064b6232da28a9f5948aad25e9375aac",
+        "top20_preloaded_ms": 0.74,
+        "full_certified_count": 1125611,
+        "full_certified_sha256": "d9813403e4b8ad3dd1f541395425d54fda5f95a80f20cd76ba606eaba8423caf",
+        "full_preloaded_s": 6.72,
+        "end_to_end_top20_ms": 148.65,
+        "end_to_end_full_s": 6.861
+      }
+    }
+  }
+}
