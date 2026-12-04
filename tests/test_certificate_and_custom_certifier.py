@@ -884,6 +884,80 @@ class TestExpansionCertificate(unittest.TestCase):
         self.assertEqual(restored_no_sv.schema_version, 1)
         self.assertEqual(verify_certificate(restored_no_sv).status, "LEGACY_SCHEMA_V1")
 
+    def test_builtin_algorithm_identity_conflict_rejected(self) -> None:
+        for bad_algo in ("pierce", "mi_engel", "cf", ""):
+            with self.assertRaises(ValueError):
+                certify_expansion("engel", "2357", max_terms=2, algorithm=bad_algo)
+            with self.assertRaises(ValueError):
+                certify_expansion(engel, "2357", max_terms=2, algorithm=bad_algo)
+            with self.assertRaises(ValueError):
+                certify_expansion(
+                    functools.partial(engel, max_terms=2), "2357", algorithm=bad_algo
+                )
+            with self.assertRaises(ValueError):
+                certify_rational_interval(
+                    "engel", Fraction(1, 4), Fraction(1, 3), max_terms=2, algorithm=bad_algo
+                )
+        with self.assertRaises(ValueError):
+            certify_expansion("cf", "2357", max_terms=2, algorithm="cf")
+
+        # Matching canonical identifier is allowed
+        c_match = certify_expansion("engel", "2357", max_terms=2, algorithm="engel")
+        self.assertEqual(c_match.algorithm, "engel")
+        self.assertTrue(verify_certificate(c_match).ok)
+        c_alias_match = certify_expansion("cf", "2357", max_terms=2, algorithm="continued_fraction")
+        self.assertEqual(c_alias_match.algorithm, "continued_fraction")
+        self.assertTrue(verify_certificate(c_alias_match).ok)
+
+    def test_pierce_and_engel_domain_boundary_consistency_across_guards(self) -> None:
+        for lo, hi in (
+            (Fraction(1, 2), Fraction(1, 1)),
+            (Fraction(0, 1), Fraction(1, 2)),
+            (Fraction(1, 1), Fraction(1, 1)),
+        ):
+            for algo, fn in (("pierce", pierce), ("engel", engel)):
+                if lo == hi == 1 and algo == "engel":
+                    continue
+                for g in (None, 0, 40, 45):
+                    cert = certify_rational_interval(algo, lo, hi, guard=g)
+                    self.assertEqual(cert.terms, (), (algo, lo, hi, g))
+                    self.assertEqual(cert.guard, g)
+                    res = verify_certificate(cert)
+                    self.assertTrue(res.ok, f"{algo} [{lo},{hi}] guard={g}: {res.detail}")
+                    res_fn = verify_certificate(cert, expansion=fn)
+                    self.assertTrue(res_fn.ok, f"{algo} fn [{lo},{hi}] guard={g}: {res_fn.detail}")
+                    restored = ExpansionCertificate.from_json(cert.to_json())
+                    self.assertEqual(restored, cert)
+                    self.assertTrue(verify_certificate(restored).ok)
+
+        # Decimal & base boundary certification for pierce near 0 and 1 across guards
+        for d_str in ("", "0000", "9999"):
+            for g in (None, 0, 40, 45):
+                c_dec = certify_expansion("pierce", d_str, guard=g)
+                self.assertEqual(c_dec.terms, ())
+                self.assertTrue(verify_certificate(c_dec).ok)
+                self.assertTrue(verify_certificate(c_dec, expansion=pierce).ok)
+
+    def test_streaming_terms_sha256_parity_against_naive_reference(self) -> None:
+        from ceexp.constant import int_to_digits
+
+        def naive_sha256(terms: list[int]) -> str:
+            joined = ",".join(
+                f"-{int_to_digits(-t)}" if t < 0 else int_to_digits(t) for t in terms
+            )
+            return hashlib.sha256(b"ceexp:terms:v1:" + joined.encode("ascii")).hexdigest()
+
+        # Empty, single, chunk-boundary sizes (4095, 4096, 4097, 8192, 8193)
+        for length in (0, 1, 2, 4095, 4096, 4097, 8192, 8193):
+            seq = [(-i if i % 7 == 0 else i + 2) for i in range(length)]
+            self.assertEqual(_compute_terms_sha256(seq), naive_sha256(seq), f"length={length}")
+
+        # Huge terms (>4300 digits) across multiple chunks
+        huge_a = 10**4500 + 123456789
+        huge_b = -(10**4600 + 987654321)
+        huge_seq = [3, huge_a] + [7] * 4095 + [huge_b, 11]
+        self.assertEqual(_compute_terms_sha256(huge_seq), naive_sha256(huge_seq))
+
 
 if __name__ == "__main__":
     unittest.main()

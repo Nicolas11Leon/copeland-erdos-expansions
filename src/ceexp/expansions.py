@@ -436,13 +436,19 @@ def _cf_single_pass_reference(
 
 
 def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
-    """Balanced-tree unimodular 2x2 product of M(q_i) = [[0, 1], [1, -q_i]]."""
-    use_mpz = gmpy2 is not None
+    """Balanced-tree unimodular 2x2 product of M(q_i) = [[0, 1], [1, -q_i]] in 16-step blocks."""
 
     def tree(i: int, j: int) -> tuple[int, int, int, int]:
-        if j - i == 1:
-            q: int = gmpy2.mpz(terms[i]) if use_mpz else terms[i]
-            return 0, 1, 1, -q
+        if j - i <= 16:
+            a0 = 1
+            a1 = 0
+            a2 = 0
+            a3 = 1
+            for q in terms[i:j]:
+                a0, a1, a2, a3 = a2, a3, a0 - q * a2, a1 - q * a3
+            if gmpy2 is not None:
+                return gmpy2.mpz(a0), gmpy2.mpz(a1), gmpy2.mpz(a2), gmpy2.mpz(a3)
+            return a0, a1, a2, a3
         mid = (i + j) // 2
         a0, a1, a2, a3 = tree(i, mid)
         b0, b1, b2, b3 = tree(mid, j)
@@ -623,6 +629,26 @@ def _validate_decimal_digits(digits: str) -> str:
     return digits
 
 
+def _unwrap_builtin_target(
+    expansion: Callable[..., list[int]],
+) -> Callable[..., list[int]] | None:
+    """Return the built-in map function if `expansion` is one (or keyword-only partial), else None."""
+    target: Callable[..., list[int]] = expansion
+    while isinstance(target, functools.partial):
+        if target.args:
+            return None
+        target = target.func
+    if (
+        target is engel
+        or target is pierce
+        or target is luroth
+        or target is continued_fraction
+        or target is greedy_egyptian
+    ):
+        return target
+    return None
+
+
 def _is_builtin_interval_cylinder_map(expansion: Callable[..., list[int]]) -> bool:
     """Return True iff `expansion` is one of the 5 built-in interval-cylinder maps.
 
@@ -631,18 +657,7 @@ def _is_builtin_interval_cylinder_map(expansion: Callable[..., list[int]]) -> bo
     bindings with no positional arguments) is accepted. Arbitrary user wrappers
     (including ``@functools.wraps`` decorators) are never unwrapped.
     """
-    target: Callable[..., list[int]] = expansion
-    while isinstance(target, functools.partial):
-        if target.args:
-            return False
-        target = target.func
-    return (
-        target is engel
-        or target is pierce
-        or target is luroth
-        or target is continued_fraction
-        or target is greedy_egyptian
-    )
+    return _unwrap_builtin_target(expansion) is not None
 
 
 def _warn_custom_expander(stacklevel: int = 3) -> None:
@@ -735,13 +750,18 @@ def certified_interval(
         return _certified_cf_block_recursive(digits, max_terms=max_terms)
     if mode is not None:
         return _certified_block_recursive(mode, digits, max_terms=max_terms)
-    if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
+    builtin_target = _unwrap_builtin_target(expansion)
+    if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
     n = _digits_to_mpz_or_int(digits)
     if gmpy2 is not None:
         d = gmpy2.mpz(10) ** len(digits)
+        if builtin_target is pierce and (n <= 0 or n + 1 >= d):
+            return []
         return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
     d = 10 ** len(digits)
+    if builtin_target is pierce and (n <= 0 or n + 1 >= d):
+        return []
     return common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))
 
 
@@ -808,8 +828,11 @@ def certified_base_interval(
         if mode == "pierce" and hi >= d:
             return []
         return _certify_rec(mode, lo, hi, d, max_terms, 4096)
-    if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
+    builtin_target = _unwrap_builtin_target(expansion)
+    if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
+    if builtin_target is pierce and (lo <= 0 or lo + 1 >= d):
+        return []
     return [int(t) for t in common_prefix(expansion(lo, d, **kw), expansion(lo + 1, d, **kw))]
 
 

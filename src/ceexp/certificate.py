@@ -113,21 +113,30 @@ def _increment_decimal_str(digits: str) -> str:
     return (prefix[:-1] + chr(ord(prefix[-1]) + 1) + "0" * nines).lstrip("0") or "0"
 
 
+_TERMS_HASH_CHUNK_SIZE = 4096
+
+
 def _compute_terms_sha256(terms: Sequence[int]) -> str:
+    h = hashlib.sha256(b"ceexp:terms:v1:")
     limit = sys.get_int_max_str_digits()
-    if limit == 0:
-        payload = ",".join(str(int(t)) for t in terms).encode("ascii")
-    else:
-        safe_bits = max(1, int((limit - 1) * 3.321928) - 2)
-        parts: list[str] = []
-        for raw_t in terms:
-            t = int(raw_t)
-            if t.bit_length() <= safe_bits:
-                parts.append(str(t))
-            else:
-                parts.append(_canonical_int_str(t))
-        payload = ",".join(parts).encode("ascii")
-    return hashlib.sha256(b"ceexp:terms:v1:" + payload).hexdigest()
+    safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
+    for start in range(0, len(terms), _TERMS_HASH_CHUNK_SIZE):
+        chunk = terms[start : start + _TERMS_HASH_CHUNK_SIZE]
+        if limit == 0:
+            chunk_str = ",".join(str(int(t)) for t in chunk)
+        else:
+            parts: list[str] = []
+            for raw_t in chunk:
+                t = int(raw_t)
+                if t.bit_length() <= safe_bits:
+                    parts.append(str(t))
+                else:
+                    parts.append(_canonical_int_str(t))
+            chunk_str = ",".join(parts)
+        if start > 0:
+            h.update(b",")
+        h.update(chunk_str.encode("ascii"))
+    return h.hexdigest()
 
 
 def _compute_interval_sha256(
@@ -210,7 +219,12 @@ def _resolve_expander(
         if key not in _BUILTIN_ALGORITHMS:
             valid = ", ".join(sorted(_BUILTIN_ALGORITHMS))
             raise ValueError(f"unknown algorithm {expansion!r}; expected one of: {valid}")
-        return algorithm or key, _BUILTIN_ALGORITHMS[key], max_terms, guard, GUARANTEE_BUILTIN, key
+        if algorithm is not None and algorithm != key:
+            raise ValueError(
+                f"built-in expansion {key!r} must use its canonical identifier {key!r}, "
+                f"got algorithm={algorithm!r}"
+            )
+        return key, _BUILTIN_ALGORITHMS[key], max_terms, guard, GUARANTEE_BUILTIN, key
 
     target, merged_partial_kw, has_partial_args = _unwrap_partial_chain(expansion)
     if "max_terms" in merged_partial_kw:
@@ -243,8 +257,13 @@ def _resolve_expander(
 
     if not has_partial_args and target in _FUNC_TO_NAME:
         builtin_key = _FUNC_TO_NAME[target]
+        if algorithm is not None and algorithm != builtin_key:
+            raise ValueError(
+                f"built-in expansion {builtin_key!r} must use its canonical identifier "
+                f"{builtin_key!r}, got algorithm={algorithm!r}"
+            )
         return (
-            algorithm or builtin_key,
+            builtin_key,
             expansion,
             effective_max_terms,
             effective_guard,
@@ -604,31 +623,19 @@ def certify_rational_interval(
                 int(t) for t in (raw[:effective_max_terms] if effective_max_terms is not None else raw)
             ]
     elif builtin_key is not None:
-        use_fast_builtin = effective_guard is None or effective_guard == 40
-        if callable(fn):
-            _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
-            extra_kw = {
-                k: v for k, v in merged_partial_kw.items() if k not in ("max_terms", "guard")
-            }
-            if extra_kw:
-                use_fast_builtin = False
-        if use_fast_builtin:
-            terms_list = _recertify_rational_interval(
-                builtin_key, lo_int, hi_int, den_int, effective_max_terms
-            )
-        else:
-            assert fn is not None
-            kw_b: dict[str, Any] = {}
-            if effective_max_terms is not None:
-                kw_b["max_terms"] = effective_max_terms
-            if effective_guard is not None:
-                kw_b["guard"] = effective_guard
-            lo_vb = _exp.gmpy2.mpz(lo_int) if _exp.gmpy2 is not None else lo_int
-            hi_vb = _exp.gmpy2.mpz(hi_int) if _exp.gmpy2 is not None else hi_int
-            den_vb = _exp.gmpy2.mpz(den_int) if _exp.gmpy2 is not None else den_int
-            terms_list = [
-                int(t) for t in common_prefix(fn(lo_vb, den_vb, **kw_b), fn(hi_vb, den_vb, **kw_b))
-            ]
+        assert fn is not None
+        _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
+        has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
+        terms_list = _certify_builtin_rational_interval(
+            builtin_key,
+            fn,
+            lo_int,
+            hi_int,
+            den_int,
+            effective_max_terms,
+            effective_guard,
+            allow_fast=not has_extra_kw,
+        )
     else:
         assert fn is not None
         if not assume_interval_cylinders:
@@ -673,6 +680,49 @@ def certify_rational_interval(
         guard=effective_guard,
         schema_version=SCHEMA_VERSION,
     )
+
+
+def _builtin_domain_empty(algo: str, lo_v: int, hi_v: int, den_v: int) -> bool:
+    """Return True when [lo_v/den_v, hi_v/den_v] extends outside a built-in map's domain."""
+    if algo == "pierce":
+        return lo_v <= 0 or hi_v >= den_v
+    if algo == "luroth":
+        return lo_v <= 0 or hi_v > den_v
+    if algo in ("engel", "greedy_egyptian"):
+        return lo_v <= 0
+    return False
+
+
+def _certify_builtin_rational_interval(
+    algo: str,
+    fn: Callable[..., list[int]],
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+    guard: int | None,
+    *,
+    allow_fast: bool = True,
+) -> list[int]:
+    """Certify a built-in map over [lo/den, hi/den], honoring domain boundaries for all guards."""
+    if max_terms == 0:
+        return []
+    if _exp.gmpy2 is not None:
+        lo_v: int = _exp.gmpy2.mpz(lo)
+        hi_v: int = _exp.gmpy2.mpz(hi)
+        den_v: int = _exp.gmpy2.mpz(den)
+    else:
+        lo_v, hi_v, den_v = lo, hi, den
+    if _builtin_domain_empty(algo, lo_v, hi_v, den_v):
+        return []
+    if allow_fast and (guard is None or guard == 40):
+        return _recertify_rational_interval(algo, lo_v, hi_v, den_v, max_terms)
+    kw: dict[str, Any] = {}
+    if max_terms is not None:
+        kw["max_terms"] = max_terms
+    if guard is not None:
+        kw["guard"] = guard
+    return [int(t) for t in common_prefix(fn(lo_v, den_v, **kw), fn(hi_v, den_v, **kw))]
 
 
 def _recertify_rational_interval(
@@ -959,14 +1009,16 @@ def verify_certificate(
             eff_guard_e = (
                 cert.guard if cert.guard is not None else partial_kw_e.get("guard", 40)
             )
-            if (
-                not has_args_e
-                and target_e in _FUNC_TO_NAME
-                and not extra_kw_e
-                and eff_guard_e == 40
-            ):
-                recomputed = _recertify_rational_interval(
-                    _FUNC_TO_NAME[target_e], lo_v, hi_v, den_v, cert.max_terms
+            if not has_args_e and target_e in _FUNC_TO_NAME and not extra_kw_e:
+                recomputed = _certify_builtin_rational_interval(
+                    _FUNC_TO_NAME[target_e],
+                    expansion,
+                    lo_v,
+                    hi_v,
+                    den_v,
+                    cert.max_terms,
+                    cert.guard,
+                    allow_fast=(eff_guard_e == 40),
                 )
             else:
                 recomputed = [
@@ -1009,18 +1061,9 @@ def verify_certificate(
             lo_v = _digits_to_mpz_or_int(cert.lo_num)
             hi_v = _digits_to_mpz_or_int(cert.hi_num)
             den_v = _digits_to_mpz_or_int(cert.den)
-            if cert.guard is None or cert.guard == 40:
-                recomputed = _recertify_rational_interval(
-                    canonical_algo, lo_v, hi_v, den_v, cert.max_terms
-                )
-            else:
-                recomputed = [
-                    int(t)
-                    for t in common_prefix(
-                        fn(lo_v, den_v, **kw),
-                        fn(hi_v, den_v, **kw),
-                    )
-                ]
+            recomputed = _certify_builtin_rational_interval(
+                canonical_algo, fn, lo_v, hi_v, den_v, cert.max_terms, cert.guard
+            )
 
     if tuple(recomputed) != cert.terms:
         return CertificateVerification(
