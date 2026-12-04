@@ -128,7 +128,8 @@ contributions established in this paper:
     divisor parametrization of all simultaneous $3$-digit terminations with its complementary
     $6 \mid b$ family, and the even-tail survival example $t + t^3/(1 + t^6)$
     (Theorems~\ref{thm:obstruction-family}, \ref{thm:engel-simultaneous},
-    and~\ref{thm:simultaneous-param}, and Corollary~\ref{cor:divisor-termination}), and the
+    and~\ref{thm:simultaneous-param}, and Corollaries~\ref{cor:divisor-termination}
+    and~\ref{cor:ratio-density}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
     formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with unconditional
     Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
@@ -1032,6 +1033,83 @@ $(u, v) = (2, 1) \in \mathcal{D}(B)$ yields $h = 2B/3$, $a_3^{(E)} = 3(B + 1) - 
 $b_3^{(P)} = \frac{3B}{2} + 1$.
 \end{proof}
 
+\begin{corollary}[Fixed-Ratio Asymptotic Density of Simultaneous $3$-Digit Terminations]\label{cor:ratio-density}
+Fix any coprime positive integers $u, v \ge 1$ ($\gcd(u, v) = 1$), and fix the parameter ratio
+$h/B = u/(u + v)$ (where $B = b^2$). Write the prime factorization
+$u(u + v) = \prod_p p^{e_p}$ and define
+\[
+  A := \prod_p p^{\lceil e_p / 2 \rceil},
+\]
+so that $\gcd(A, v) = 1$. Define also $R(v) := \#\{x \bmod v : x^2 \equiv -1 \pmod v\}$, so that
+\[
+  R(v) = \begin{cases}
+    0, & \text{if $4 \mid v$ or $p \mid v$ for some prime $p \equiv 3 \pmod 4$,}\\
+    2^{\omega_{\mathrm{odd}}(v)}, & \text{otherwise,}
+  \end{cases}
+\]
+where $\omega_{\mathrm{odd}}(v)$ denotes the number of distinct odd prime factors of $v$. Then:
+\begin{enumerate}
+  \item \emph{(Residue-class characterization.)} Simultaneous $3$-digit termination of both
+    $\Engel(f_h(1/b))$ and $\Pierce(\tilde{f}_h(1/b))$ at ratio $h/B = u/(u + v)$ occurs for base
+    $b \ge 2$ \emph{if and only if} $A \mid b$ and $v \mid (b^2 + 1)$. By the Chinese Remainder
+    Theorem, the set of admissible bases $b \ge 2$ is a union of exactly $R(v)$ residue classes
+    modulo $A v$.
+  \item \emph{(Exact natural density.)} The natural density of bases $b \ge 2$ achieving
+    simultaneous $3$-digit termination at fixed ratio $h/B = u/(u + v)$ exists and equals
+    \[
+      \delta(u, v) := \lim_{N \to \infty}
+      \frac{\#\{2 \le b \le N : \tfrac{B u}{u + v} \in \mathcal{S}(B)\}}{N}
+      = \frac{R(v)}{A v}.
+    \]
+  \item \emph{(Explicit example $h = B/6$.)} For $(u, v) = (1, 5)$ ($h = B/6$), one has
+    $u(u + v) = 6$, $A = 6$, $v = 5$, and $R(5) = 2$. The admissible bases are precisely the two
+    residue classes $b \equiv 12, 18 \pmod{30}$, giving exact natural density
+    $\delta(1, 5) = 2/30 = 1/15$ and yielding exactly $66$ bases in $2 \le b \le 1{,}000$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Since $u, v \ge 1$ and $\gcd(u, v) = 1$, we have $1 \le u < u + v$ and
+$\gcd(u, u + v) = \gcd(u + v, v) = 1$. Thus $h := \frac{B u}{u + v}$ is an integer in
+$\{1, \dots, B - 1\}$ if and only if $(u + v) \mid B$, in which case $\frac{h}{B - h} = \frac{u}{v}$
+in lowest terms. By Theorem~\ref{thm:simultaneous-param}(1), $h \in \mathcal{S}(B)$ holds if and
+only if $(u, v) \in \mathcal{D}(B)$, i.e.,
+\[
+  u \mid b^2, \qquad (u + v) \mid b^2, \qquad \text{and} \qquad v \mid (b^2 + 1).
+\]
+Because $\gcd(u, u + v) = 1$, the first two divisibilities are equivalent to $u(u + v) \mid b^2$.
+For each prime $p$ dividing $u(u + v) = \prod_p p^{e_p}$, denoting by $\nu_p(b)$ the $p$-adic
+valuation of $b$, we have $p^{e_p} \mid b^2 \iff 2\nu_p(b) \ge e_p \iff
+\nu_p(b) \ge \lceil e_p / 2 \rceil \iff p^{\lceil e_p / 2 \rceil} \mid b$. Multiplying over $p$
+shows that $u(u + v) \mid b^2 \iff A \mid b$. Moreover, $\gcd(u(u + v), v) = 1$ forces
+$\gcd(A, v) = 1$, as $A$ and $u(u + v)$ share the same prime factors. By the Chinese Remainder
+Theorem, reduction $b \mapsto b \bmod v$ gives a bijection between
+$\{b \bmod A v : A \mid b,\; b^2 \equiv -1 \pmod v\}$ and
+$\{x \bmod v : x^2 \equiv -1 \pmod v\}$, so the admissible bases $b \ge 2$ form a union of $R(v)$
+residue classes modulo $A v$.
+
+To evaluate $R(v)$, factor $v = 2^{a_0} \prod_i p_i^{a_i}$ into powers of distinct primes ($p_i$
+odd). By the Chinese Remainder Theorem, $R(v) = R(2^{a_0}) \prod_i R(p_i^{a_i})$. For $p = 2$,
+$R(1) = 1$ and $R(2) = 1$ (from $x \equiv 1 \pmod 2$), whereas $R(2^{a_0}) = 0$ for $a_0 \ge 2$
+because squares modulo $4$ lie in $\{0, 1\}$. For an odd prime $p$ and $a \ge 1$, if
+$p \equiv 3 \pmod 4$ then $\bigl(\frac{-1}{p}\bigr) = -1$ yields $R(p^a) = 0$; if
+$p \equiv 1 \pmod 4$ then $x^2 \equiv -1 \pmod p$ has two distinct solutions $x_0, -x_0 \bmod p$,
+each satisfying $2x_0 \not\equiv 0 \pmod p$ and thus lifting uniquely modulo $p^a$ by Hensel's
+lemma, giving $R(p^a) = 2$. Taking the product over all prime-power factors proves the closed
+formula for $R(v)$ and completes~(1).
+
+For~(2), every block of $A v$ consecutive integers contains exactly $R(v)$ admissible bases, so for
+any $N \ge 2$ the number of admissible bases $b \in [2, N]$ equals $\frac{R(v)}{A v} N + O(1)$.
+Dividing by $N$ and letting $N \to \infty$ gives $\delta(u, v) = R(v)/(A v)$.
+
+For~(3), setting $(u, v) = (1, 5)$ gives $u(u + v) = 6 = 2^1 \cdot 3^1$, $A = 6$, $A v = 30$, and
+$R(5) = 2$ (from $x^2 \equiv -1 \pmod 5 \iff x \equiv 2, 3 \pmod 5$). Combining $b \equiv 0 \pmod 6$
+with $b \equiv 2, 3 \pmod 5$ selects $b \equiv 12, 18 \pmod{30}$, so $\delta(1, 5) = 2/30 = 1/15$.
+Since $1{,}000 = 33 \times 30 + 10$ and neither $b = 1$ nor any integer in $[991, 1{,}000]$ lies in
+$\{12, 18\} \pmod{30}$, the range $2 \le b \le 1{,}000$ contains exactly $33 \times 2 = 66$
+admissible bases.
+\end{proof}
+
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
 direct factorial product.
@@ -1221,7 +1299,7 @@ repository root verifies with $0$ errors:
     $\fracpart(\sqrt[r]{k}) \leftrightarrow \fracpart(\sqrt[r]{-k})$ ($r \in \{3, 5\}$,
     $10^{-200}$ interval precision, $\ge 26$ certified terms each).
   \item \emph{Theorems~\ref{thm:laurent-duality}--\ref{thm:engel-rep},
-    Corollary~\ref{cor:divisor-termination}, and
+    Corollaries~\ref{cor:divisor-termination} and~\ref{cor:ratio-density}, and
     Propositions~\ref{prop:sin-sinh}--\ref{prop:trig-thresholds}:} $12$-step formal duality
     for $e^t - 1$ vs.\ $1 - e^{-t}$; all $22$ congruence branches of a generic non-boundary series
     at depth~$2$; the $k = 3$ odd-tail obstruction for $-\ln(1 - t)$ vs.\ $\ln(1 + t)$; the mod-$3$
@@ -1235,7 +1313,10 @@ repository root verifies with $0$ errors:
     equal-third-digit midpoints, $33$ odd-multiple-of-$3$ off-midpoints, $33$ complementary
     $6 \mid b$ pairs including $b = 6 \implies 110, 55$, $199$ cubic $h = b$ and regime-flip
     pairs, plus $O(\sqrt{B})$ divisor-counting and bijective $(u, v)$ enumeration speedup
-    benchmarks over direct pair scan); the even-tail survival
+    benchmarks over direct pair scan); full-period $A v$ residue-class and $R(v)$ density
+    verification across all $255$ coprime pairs $1 \le u, v \le 20$ together with all $66$
+    admissible bases ($b \equiv 12, 18 \pmod{30}$) for $h = B/6$ in $2 \le b \le 1{,}000$
+    (Corollary~\ref{cor:ratio-density}); the even-tail survival
     example $t + t^3/(1 + t^6)$ for $2 \le b \le 20$; exact rational intervals for $\sin(1/b)$
     ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), and Engel prefixes of $\sin(1/b)$ and
     $\arctan(1/b)$ ($2 \le b \le 25$); and exact Taylor-shifted symbolic verification of all
