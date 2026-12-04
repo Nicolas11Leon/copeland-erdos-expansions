@@ -1,0 +1,748 @@
+#!/usr/bin/env python3
+"""
+verify_paper4.py
+Self-contained verification script for Paper 4:
+  "Residues, Resonances, and P_b-adic Extinction:
+   Arithmetic Dynamics of the Concatenation-Residue Operator"
+
+Strictly standard-library Python 3 (zero external packages, zero hardcoded paths).
+Clearly separates EXACT THEOREM VERIFICATIONS from EMPIRICAL ESTIMATES.
+"""
+from __future__ import annotations
+
+import bisect
+from concurrent.futures import ProcessPoolExecutor
+from fractions import Fraction
+import math
+import statistics
+import time
+
+
+# ---------------------------------------------------------------------------
+# Number-theoretic helpers (pure stdlib)
+# ---------------------------------------------------------------------------
+
+def sieve_primes(limit: int) -> list[int]:
+    """Return sorted list of all primes <= limit using a bytearray sieve."""
+    if limit < 2:
+        return []
+    is_prime = bytearray(b"\x01") * (limit + 1)
+    is_prime[0] = is_prime[1] = 0
+    for i in range(2, math.isqrt(limit) + 1):
+        if is_prime[i]:
+            is_prime[i * i : limit + 1 : i] = bytearray(
+                len(range(i * i, limit + 1, i))
+            )
+    return [i for i, flag in enumerate(is_prime) if flag]
+
+
+def first_n_primes(count: int) -> list[int]:
+    """Return the first `count` prime numbers."""
+    if count <= 0:
+        return []
+    if count < 6:
+        bound = 15
+    else:
+        bound = int(count * (math.log(count) + math.log(math.log(count)))) + 100
+    while True:
+        ps = sieve_primes(bound)
+        if len(ps) >= count:
+            return ps[:count]
+        bound *= 2
+
+
+def sieve_lpf(limit: int) -> list[int]:
+    """Return array lpf[n] = largest prime factor of n (lpf[1] = 1)."""
+    lpf = [0] * (limit + 1)
+    lpf[1] = 1
+    for i in range(2, limit + 1):
+        if lpf[i] == 0:
+            for j in range(i, limit + 1, i):
+                lpf[j] = i
+    return lpf
+
+
+def largest_prime_factor_small(k: int) -> int:
+    """Largest prime factor of a small positive integer k (1 if k <= 1)."""
+    if k <= 1:
+        return 1
+    d = 2
+    res = 1
+    while d * d <= k:
+        while k % d == 0:
+            res = d
+            k //= d
+        d += 1
+    if k > 1:
+        res = k
+    return res
+
+
+def prime_factors_list(x: int) -> list[int]:
+    """Return sorted distinct prime divisors of positive integer x."""
+    primes: list[int] = []
+    d = 2
+    while d * d <= x:
+        if x % d == 0:
+            primes.append(d)
+            while x % d == 0:
+                x //= d
+        d += 1
+    if x > 1:
+        primes.append(x)
+    return primes
+
+
+def split_b_smooth(n: int, b_primes: list[int]) -> tuple[int, int]:
+    """Split n = s * u where s is b-smooth and gcd(u, b) = 1."""
+    s = 1
+    u = n
+    for p in b_primes:
+        while u % p == 0:
+            u //= p
+            s *= p
+    return s, u
+
+
+def v_p(n: int, p: int) -> int:
+    """p-adic valuation of positive integer n."""
+    c = 0
+    while n % p == 0:
+        n //= p
+        c += 1
+    return c
+
+
+def euler_phi(n: int) -> int:
+    """Euler's totient function phi(n)."""
+    res = n
+    x = n
+    d = 2
+    while d * d <= x:
+        if x % d == 0:
+            while x % d == 0:
+                x //= d
+            res -= res // d
+        d += 1
+    if x > 1:
+        res -= res // x
+    return res
+
+
+def mult_order(b: int, m: int) -> int:
+    """Multiplicative order of b modulo m (requires gcd(b, m) = 1)."""
+    if m == 1:
+        return 1
+    cur = b % m
+    order = 1
+    while cur != 1:
+        cur = (cur * b) % m
+        order += 1
+    return order
+
+
+def digit_length(m: int, b: int) -> int:
+    """Exact number of base-b digits of integer m (L_b(0) = 1)."""
+    if m <= 0:
+        return 1
+    if b == 2:
+        return m.bit_length()
+    k = max(1, int(m.bit_length() / math.log2(b)))
+    p = pow(b, k)
+    while p <= m:
+        p *= b
+        k += 1
+    while k > 1 and p // b > m:
+        p //= b
+        k -= 1
+    return k
+
+
+def digits_in_base(m: int, b: int) -> list[int]:
+    """Return base-b digit list of non-negative integer m."""
+    if m == 0:
+        return [0]
+    digs: list[int] = []
+    while m > 0:
+        digs.append(m % b)
+        m //= b
+    digs.reverse()
+    return digs
+
+
+def ks_uniform(vals: list[float]) -> float:
+    """One-sample Kolmogorov-Smirnov distance against Uniform[0, 1)."""
+    n = len(vals)
+    s = sorted(vals)
+    d_max = 0.0
+    for i, x in enumerate(s):
+        d1 = abs((i + 1) / n - x)
+        d2 = abs(i / n - x)
+        if d1 > d_max:
+            d_max = d1
+        if d2 > d_max:
+            d_max = d2
+    return d_max
+
+
+def sample_autocorr(vals: list[float], lag: int) -> float:
+    """Centered sample autocorrelation at given lag >= 1."""
+    n = len(vals)
+    if n <= lag:
+        return 0.0
+    mean = sum(vals) / n
+    var = sum((x - mean) ** 2 for x in vals) / n
+    if var <= 1e-18:
+        return 0.0
+    cov = (
+        sum((vals[i] - mean) * (vals[i + lag] - mean) for i in range(n - lag))
+        / (n - lag)
+    )
+    return cov / var
+
+
+def compute_basic_stats(vals: list[float]) -> tuple[float, float, float, float]:
+    """Return (mean, variance, lag1_autocorr, ks_uniform)."""
+    n = len(vals)
+    mean = sum(vals) / n
+    var = sum((x - mean) ** 2 for x in vals) / n
+    ac1 = sample_autocorr(vals, 1)
+    ks = ks_uniform(vals)
+    return mean, var, ac1, ks
+
+
+# ---------------------------------------------------------------------------
+# PART 1: Theorem 1 (Exact Fermat-CRT & Cofactor Bias) + Complement Scaling
+# ---------------------------------------------------------------------------
+
+def exact_j_distribution(
+    b: int, k: int
+) -> tuple[list[float], float, float, float, int, int, int]:
+    """
+    Compute exact distribution of j_b(k, r) / k over r in (Z/LZ)*,
+    L = lcm(k, ord_m(b)), where k = s * m with s b-smooth, gcd(m, b) = 1.
+    Returns (j_fracs, mu_k, rho_k, rho_formula, m, d_b_k, gcd(m, d_b_k)).
+    """
+    b_primes = prime_factors_list(b)
+    _, m = split_b_smooth(k, b_primes)
+    om = mult_order(b, m)
+    d = om // math.gcd(om, k)
+    L = math.lcm(k, om)
+    bk = pow(b, k, k)
+    j_fracs: list[float] = []
+    j0 = 0
+    for r in range(1, L + 1):
+        if math.gcd(r, L) == 1:
+            rhs = (pow(b, k * r, k) - bk) % k
+            j = (rhs * pow(r, -1, k)) % k
+            j_fracs.append(j / k)
+            if j == 0:
+                j0 += 1
+    mu_k = sum(j_fracs) / len(j_fracs)
+    rho_k = j0 / len(j_fracs)
+    rho_formula = 1.0 / euler_phi(d)
+    return j_fracs, mu_k, rho_k, rho_formula, m, d, math.gcd(m, d)
+
+
+def pnt_crt_prediction(b: int, N: int) -> tuple[float, float, float]:
+    """
+    Compute:
+      1) PNT + exact CRT integral predictor M_b^PNT(N)
+      2) Leading asymptotic predictor 0.5 - C_b(log_b N) / ln(N)
+      3) Exact truncated bias constant C_b(log_b N) = sum_{1 <= k < log_b N} (0.5 - mu_b(k)) / k
+    """
+    bk: dict[int, int] = {}
+    k = 1
+    val = b
+    while val < N:
+        bk[k] = val
+        k += 1
+        val *= b
+    K_max = max(bk.keys())
+
+    deficit_pnt = 0.0
+    C_b_trunc = 0.0
+    for k_val in range(1, K_max + 1):
+        j_fracs, mu_k, _, _, _, _, _ = exact_j_distribution(b, k_val)
+        C_b_trunc += (0.5 - mu_k) / k_val
+        p_lo = max(float(largest_prime_factor_small(k_val)), bk[k_val] / k_val, 2.0)
+        p_hi = N / k_val
+        if p_hi <= p_lo:
+            continue
+        steps = 60
+        dt = (p_hi - p_lo) / steps
+        integ = 0.0
+        for s_i in range(steps):
+            t = p_lo + (s_i + 0.5) * dt
+            eps = bk[k_val] / (k_val * t)
+            mean_t = sum((jf + eps) % 1.0 for jf in j_fracs) / len(j_fracs)
+            integ += (0.5 - mean_t) / math.log(t) * dt
+        deficit_pnt += integ / N
+
+    return 0.5 - deficit_pnt, 0.5 - C_b_trunc / math.log(N), C_b_trunc
+
+
+def _complement_worker(args: tuple[int, list[int], tuple[int, ...]]) -> dict:
+    """Worker computing modular powers and covered/complement decomposition for one base."""
+    b, primes, checkpoints = args
+
+    # Phase A: Modular powers pass up to max(checkpoints)
+    t_pow0 = time.perf_counter()
+    s_tot: dict[int, float] = {}
+    acc = 0.0
+    prev = 0
+    for cp in checkpoints:
+        for n in range(prev + 1, cp + 1):
+            acc += pow(b, n, n) / n
+        s_tot[cp] = acc
+        prev = cp
+    t_pow = time.perf_counter() - t_pow0
+
+    # Phase B: Exact covered-set classification & PNT+CRT predictor
+    t_cls0 = time.perf_counter()
+    rows = []
+    for N in checkpoints:
+        cov_count = 0
+        cov_sum_centered = 0.0
+        k = 1
+        bk = b
+        while bk < N:
+            p_min = max(largest_prime_factor_small(k), bk // k)
+            p_max = N // k
+            idx_lo = bisect.bisect_right(primes, p_min)
+            idx_hi = bisect.bisect_right(primes, p_max)
+            for idx in range(idx_lo, idx_hi):
+                p = primes[idx]
+                if b % p != 0:
+                    n = k * p
+                    cov_sum_centered += pow(b, n, n) / n - 0.5
+                    cov_count += 1
+            k += 1
+            bk *= b
+
+        tot_centered = (s_tot[N] - 0.5 * N) / N
+        cov_contrib = cov_sum_centered / N
+        comp_contrib = tot_centered - cov_contrib
+        pnt_pred, asym_pred, C_trunc = pnt_crt_prediction(b, N)
+        rows.append(
+            {
+                "N": N,
+                "cov_count": cov_count,
+                "cov_dens": cov_count / N,
+                "comp_dens": 1.0 - cov_count / N,
+                "M_obs": 0.5 + tot_centered,
+                "M_pnt": pnt_pred,
+                "M_asym": asym_pred,
+                "C_trunc": C_trunc,
+                "lnN_tot": math.log(N) * tot_centered,
+                "lnN_cov": math.log(N) * cov_contrib,
+                "lnN_comp": math.log(N) * comp_contrib,
+            }
+        )
+    t_cls = time.perf_counter() - t_cls0
+
+    return {"b": b, "t_pow": t_pow, "t_cls": t_cls, "rows": rows}
+
+
+def verify_theorem_1() -> None:
+    print("=" * 98)
+    print("PART 1: FERMAT-CRT THEOREMS (EXACT) & COVERED/COMPLEMENT DECOMPOSITION (EMPIRICAL)")
+    print("=" * 98)
+
+    # 1A. [EXACT] Fermat-CRT identity on all n = k*p <= 5,000 for b in {2, 3, 10}
+    lpf_small = sieve_lpf(5_000)
+    crt_checks = 0
+    for b in (2, 3, 10):
+        for n in range(2, 5_001):
+            p = lpf_small[n]
+            k = n // p
+            if k >= 1 and p != 1 and k % p != 0 and b % p != 0:
+                lhs_int = pow(b, n, n)
+                rhs_mod = (pow(b, k * p, k) - pow(b, k, k)) % k
+                j = (rhs_mod * pow(p, -1, k)) % k
+                rhs_int = (j * p + pow(b, k, n)) % n
+                assert lhs_int == rhs_int, f"CRT mismatch b={b}, n={n}: {lhs_int} vs {rhs_int}"
+                crt_checks += 1
+    assert crt_checks == 14_185, f"Expected 14,185 CRT checks, got {crt_checks}"
+    print(f"[EXACT PASS] Theorem 1A: Fermat-CRT identity verified on {crt_checks:,} / 14,185 triples (0 discrepancies).")
+
+    # 1B. [EXACT] Zero-density rho_b(k) = 1/phi(d_b(k)) and cofactor bias 1/2 - mu_b(k) = 1/(2*phi(d_b(k)))
+    rho_checks = 0
+    mu_checks = 0
+    for b in (2, 3, 10):
+        for k in range(1, 151):
+            _, mu_k, rho_k, rho_f, _, _, g_md = exact_j_distribution(b, k)
+            assert abs(rho_k - rho_f) < 1e-12, f"rho mismatch b={b}, k={k}"
+            rho_checks += 1
+            if g_md in (1, 2):
+                assert abs((0.5 - mu_k) - 0.5 * rho_f) < 1e-12, f"mu mismatch b={b}, k={k}"
+                mu_checks += 1
+    assert rho_checks == 450 and mu_checks == 444
+    print(f"[EXACT PASS] Theorem 1B(1): rho_b(k) = 1/phi(d_b(k)) verified on {rho_checks}/450 cases (0 discrepancies).")
+    print(f"[EXACT PASS] Theorem 1B(2): 1/2 - mu_b(k) = 1/(2*phi(d_b(k))) verified on {mu_checks}/444 cases with gcd(m,d)|2.")
+
+    # Composite boundary exception b=2, k=1255 = 5 * 251
+    _, mu_ex, rho_ex, rho_f_ex, _, d_ex, g_ex = exact_j_distribution(2, 1255)
+    assert abs(rho_ex - rho_f_ex) < 1e-12
+    assert abs((0.5 - mu_ex) - 0.025) < 1e-12
+    print(
+        f"[EXACT PASS] Remark 1.1 (Composite exception b=2, k=1255=5*251): d_2(1255)={d_ex}, "
+        f"gcd(m,d)={g_ex}, rho={rho_ex:.6f} (== 1/phi(20)), 1/2 - mu = {0.5 - mu_ex:.6f} != 1/(2*phi(20)) = {0.5*rho_f_ex:.6f}."
+    )
+
+    # 1C. [EMPIRICAL] Exact two-sum decomposition across N = 10^5, 10^6, 10^7 with sieve reuse
+    checkpoints = (100_000, 1_000_000, 10_000_000)
+    N_MAX = checkpoints[-1]
+    t_s0 = time.perf_counter()
+    primes = sieve_primes(N_MAX)
+    t_sieve = time.perf_counter() - t_s0
+
+    t_par0 = time.perf_counter()
+    with ProcessPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(_complement_worker, [(b, primes, checkpoints) for b in (2, 3, 10)]))
+    t_par = time.perf_counter() - t_par0
+
+    print(
+        f"\n[EMPIRICAL] Two-sum decomposition M_b(N) - 1/2 = Delta_cov(N) + Delta_comp(N) "
+        f"for N in {{10^5, 10^6, 10^7}} (reused sieve: {t_sieve:.3f}s, parallel workers: {t_par:.2f}s):"
+    )
+    print(
+        f"{'b':>3} | {'N':>10} | {'|A|/N':>7} | {'M_b(N) [emp]':>12} | {'M_PNT [pred]':>12} | "
+        f"{'C_b [exact]':>11} | {'lnN*tot [emp]':>13} | {'lnN*cov [emp]':>13} | {'lnN*comp [emp]':>14}"
+    )
+    print("-" * 116)
+    for res in results:
+        b = res["b"]
+        for row in res["rows"]:
+            print(
+                f"{b:3d} | {row['N']:10,d} | {row['cov_dens']:7.5f} | {row['M_obs']:12.6f} | "
+                f"{row['M_pnt']:12.6f} | {row['C_trunc']:11.6f} | {row['lnN_tot']:+13.5f} | "
+                f"{row['lnN_cov']:+13.5f} | {row['lnN_comp']:+14.5f}"
+            )
+    print("\n[PROFILING] Per-base timings (reused prime sieve up to 10^7):")
+    print(f"  Shared prime sieve (N=10^7, pi(N)={len(primes):,}): {t_sieve:.3f}s")
+    for res in results:
+        print(
+            f"  b = {res['b']:2d}: modular powers = {res['t_pow']:.2f}s, "
+            f"covered-class & PNT+CRT = {res['t_cls']:.2f}s"
+        )
+
+    # 1D. [EMPIRICAL] Cumulative-mode comparison at N = 100,000
+    N_CUM = 100_000
+    print(f"\n[EMPIRICAL] Comparison: Cumulative digit-length mode at N = {N_CUM:,}:")
+    for b in (2, 3, 10):
+        D = 0
+        s_cum = 0.0
+        for n in range(1, N_CUM + 1):
+            D += digit_length(n, b)
+            s_cum += pow(b, D, n) / n
+        mean_cum = s_cum / N_CUM
+        print(f"  b = {b:2d}: cumulative mean = {mean_cum:.6f} (bias 0.5 - mean = {0.5 - mean_cum:+.6f})")
+
+
+# ---------------------------------------------------------------------------
+# PART 2: Theorem 2 (Exact Resonances & Autocorrelation Dichotomy)
+# ---------------------------------------------------------------------------
+
+def verify_theorem_2() -> None:
+    print("\n" + "=" * 98)
+    print("PART 2: EXACT RESONANCE CLASSIFICATION & AUTOCORRELATION DICHOTOMY")
+    print("=" * 98)
+
+    # 2A. [EXACT] Jacobsthal J_n = (2^n - (-1)^n) / 3 in base b = 2 up to N = 1,500
+    N_JAC = 1_500
+    J = [(pow(2, n) - (-1 if n % 2 == 1 else 1)) // 3 for n in range(1, N_JAC + 1)]
+    D = 0
+    ys_jac: list[float] = []
+    max_err_jac = 0.0
+    for idx, jn in enumerate(J):
+        n = idx + 1
+        D += digit_length(jn, 2)
+        assert D == 1 + n * (n - 1) // 2, f"D_n mismatch at n={n}"
+        r = pow(2, D, jn)
+        y = r / jn
+        ys_jac.append(y)
+        if n >= 8:
+            if n % 4 in (0, 2):
+                assert r == pow(2, n // 2 + 1), f"Jacobsthal even mismatch at n={n}"
+                target = 0.0
+            elif n % 4 == 1:
+                assert r == 2, f"Jacobsthal n=1 mod 4 mismatch at n={n}"
+                target = 0.0
+            else:
+                assert r == jn - 2, f"Jacobsthal n=3 mod 4 mismatch at n={n}"
+                target = 1.0
+            if n >= 40:
+                max_err_jac = max(max_err_jac, abs(y - target))
+
+    mean_j, var_j, ac1_j, ks_j = compute_basic_stats(ys_jac)
+    print(f"[EXACT PASS] Theorem 2A (Jacobsthal J_n, b=2, cum_len, N={N_JAC:,}):")
+    print(f"  Exact D_n = 1 + n(n-1)/2 and exact mod-4 residues verified for all n in [8, {N_JAC:,}] ({N_JAC - 7:,}/{N_JAC - 7:,}).")
+    print(f"  Max |y_n - limit_4| for n >= 40: {max_err_jac:.3e}")
+    print(
+        f"  [EMPIRICAL vs EXACT LIMIT] mean={mean_j:.6f} (1/4), var={var_j:.6f} (3/16=0.1875), "
+        f"ac1={ac1_j:.6f} (-1/3), KS={ks_j:.6f} (3/4)"
+    )
+
+    # 2B. [EXACT] Cyclotomic 2^n + 1 in base b = 8 up to N = 1,000
+    N_C8 = 1_000
+    D = 0
+    ys_c8: list[float] = []
+    max_err_c8 = 0.0
+    class_limits = {
+        0: 0.0, 3: 0.0, 4: 0.0, 7: 0.0, 8: 0.0,
+        5: 0.5, 11: 0.5,
+        1: 1.0, 2: 1.0, 6: 1.0, 9: 1.0, 10: 1.0,
+    }
+    for n in range(1, N_C8 + 1):
+        cn = pow(2, n) + 1
+        D += digit_length(cn, 8)
+        rem3 = n % 3
+        expected_3D = (n * (n + 5) - rem3 * (rem3 - 1)) // 2
+        assert 3 * D == expected_3D, f"3*D_n mismatch at n={n}"
+        r = pow(8, D, cn)
+        y = r / cn
+        ys_c8.append(y)
+        if n >= 6:
+            m12 = n % 12
+            if m12 in (3, 7):
+                assert r == 1
+            elif m12 in (1, 9):
+                assert r == cn - 1
+            elif m12 == 5:
+                assert r == pow(2, n - 1)
+            elif m12 == 11:
+                assert r == pow(2, n - 1) + 1
+            elif m12 in (0, 4):
+                assert r == pow(2, n // 2)
+            elif m12 == 8:
+                assert r == pow(2, n // 2 - 1)
+            elif m12 in (6, 10):
+                assert r == cn - pow(2, n // 2)
+            elif m12 == 2:
+                assert r == cn - pow(2, n // 2 - 1)
+        if n >= 40:
+            max_err_c8 = max(max_err_c8, abs(y - class_limits[n % 12]))
+
+    mean_8, var_8, _, ks_8 = compute_basic_stats(ys_c8)
+    print(f"\n[EXACT PASS] Theorem 2B (2^n + 1, b=8, cum_len, N={N_C8:,}):")
+    print(f"  Exact 3*D_n and all 12 mod-12 residue classes verified for all n in [6, {N_C8:,}] ({N_C8 - 5:,}/{N_C8 - 5:,}).")
+    print(f"  Max |y_n - limit_12| for n >= 40: {max_err_c8:.3e}")
+    print(
+        f"  [EMPIRICAL vs EXACT LIMIT] mean={mean_8:.6f} (1/2), var={var_8:.6f} (5/24={5/24:.6f}), "
+        f"KS={ks_8:.6f} (5/12={5/12:.6f})"
+    )
+
+    # 2C. Punctuated Bernoulli map on L_n = lcm(1..n) (linear mode D_n = n)
+    N_LCM = 2_000
+    L_vals = [1]
+    is_pp = [False]
+    cur_L = 1
+    for n in range(2, N_LCM + 1):
+        new_L = math.lcm(cur_L, n)
+        is_pp.append(new_L != cur_L)
+        cur_L = new_L
+        L_vals.append(cur_L)
+
+    # 2C(1) [EXACT] Phase transition b = 2 < e: zero wrap-arounds for n >= 7
+    wrap_b2_ge7 = sum(1 for n in range(7, N_LCM + 1) if pow(2, n) >= L_vals[n - 1])
+    assert wrap_b2_ge7 == 0, "Unexpected wrap-around for b=2, n>=7"
+
+    # 2C(3a) [EXACT / CERTIFIED] Rigorous Fraction interval for rho_1(2)
+    # Using exact Fraction sum of first M = 1024 terms + Rosser-Schoenfeld (1962) Thm 10:
+    # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
+    M_CERT = 1_024
+    y2_frac = [Fraction(pow(2, n, L_vals[n - 1]), L_vals[n - 1]) for n in range(1, M_CERT + 2)]
+    A_M = sum(y2_frac[i] * y2_frac[i + 1] for i in range(M_CERT))
+    B_M = sum(y2_frac[i] * y2_frac[i] for i in range(M_CERT))
+    r_rat = Fraction(864, 1000)
+    assert math.exp(-(0.84 - math.log(2.0))) < float(r_rat)
+    eps_B_max = (r_rat ** (2 * M_CERT + 2)) / (1 - r_rat * r_rat)
+    eps_A_max = r_rat * eps_B_max
+    rho1_2_lo = A_M / (B_M + eps_B_max)
+    rho1_2_hi = (A_M + eps_A_max) / B_M
+    assert Fraction(674_613_235, 10**9) < rho1_2_lo <= rho1_2_hi < Fraction(674_613_236, 10**9)
+    print(f"\n[EXACT / CERTIFIED PASS] Theorem 2C (b = 2 < e on L_n = lcm(1..n)):")
+    print(f"  Zero modular wrap-arounds verified for all n in [7, {N_LCM:,}].")
+    print(
+        f"  Exact Fraction sum (M={M_CERT}) + Rosser-Schoenfeld tail bound (r = 864/1000):"
+    )
+    print(f"    rho_1(2) in [{float(rho1_2_lo):.15f}, {float(rho1_2_hi):.15f}]")
+    print(f"    rigorous interval width < {float(rho1_2_hi - rho1_2_lo):.3e}")
+    print("    STRICTLY inside (0.674613235, 0.674613236) != 1/2.")
+
+    # 2C(2) & 2C(3b) [EXACT multi-lag punctuated identity] + [EMPIRICAL multi-lag autocorrelations]
+    print(f"\n[EXACT + EMPIRICAL] Theorem 2C (b >= 3 on L_n, N = {N_LCM:,}, lags h = 1, 2, 3):")
+    print(
+        f"  {'b':>3} | {'exact h=1 [exact]':>17} | {'exact h=2 [exact]':>17} | "
+        f"{'ac1 [emp]':>9} (1/b)   | {'ac2 [emp]':>9} (1/b^2) | {'ac3 [emp]':>9} (1/b^3)"
+    )
+    print("  " + "-" * 96)
+    for b in (3, 4, 5, 6, 10):
+        rem = [pow(b, n, L_vals[n - 1]) for n in range(1, N_LCM + 1)]
+        ys = [rem[i] / L_vals[i] for i in range(N_LCM)]
+
+        # Verify exact multi-lag identity y_{n+h} = {b^h y_n} whenever {n+1..n+h} has no prime power
+        exact_counts: dict[int, tuple[int, int]] = {}
+        for h in (1, 2, 3):
+            bh = pow(b, h)
+            hits = 0
+            eligible = 0
+            for idx in range(N_LCM - h):
+                if not any(is_pp[idx + j] for j in range(1, h + 1)):
+                    eligible += 1
+                    assert L_vals[idx + h] == L_vals[idx]
+                    assert rem[idx + h] == (bh * rem[idx]) % L_vals[idx + h]
+                    hits += 1
+            assert hits == eligible
+            exact_counts[h] = (hits, eligible)
+
+        ac1 = sample_autocorr(ys, 1)
+        ac2 = sample_autocorr(ys, 2)
+        ac3 = sample_autocorr(ys, 3)
+        h1_s = f"{exact_counts[1][0]}/{exact_counts[1][1]}"
+        h2_s = f"{exact_counts[2][0]}/{exact_counts[2][1]}"
+        print(
+            f"  {b:3d} | {h1_s:>17} | {h2_s:>17} | "
+            f"{ac1:9.5f} ({1/b:.4f}) | {ac2:9.5f} ({1/b**2:.4f}) | {ac3:9.5f} ({1/b**3:.4f})"
+        )
+
+
+# ---------------------------------------------------------------------------
+# PART 3: Theorem 3 (P_b-adic Ratchet Collapse & Base 6 vs Base 10 Crossover)
+# ---------------------------------------------------------------------------
+
+def prime_concat_residues(n_terms: int, base: int) -> tuple[list[int], list[int], list[int]]:
+    """Return (primes, D_b(n), r_b(n)) for n = 1..n_terms."""
+    ps = first_n_primes(n_terms)
+    ds: list[int] = []
+    rs: list[int] = []
+    cum = 0
+    for p in ps:
+        cum += digit_length(p, base)
+        ds.append(cum)
+        rs.append(pow(base, cum, p))
+    return ps, ds, rs
+
+
+def verify_theorem_3() -> None:
+    print("\n" + "=" * 98)
+    print("PART 3: P_b-ADIC RATCHET COLLAPSE & BASE 6 VS BASE 10 EXTINCTION CROSSOVER (EXACT)")
+    print("=" * 98)
+
+    # 3A. [EXACT] R_10 and R_6 keep-0 vs skip-0 prefixes
+    for b in (10, 6):
+        primes, _, r_list = prime_concat_residues(20, base=b)
+        zeros = [(i + 1, primes[i]) for i, rv in enumerate(r_list) if rv == 0]
+        digs_keep: list[int] = []
+        digs_skip: list[int] = []
+        for rv in r_list:
+            d_rv = digits_in_base(rv, b)
+            digs_keep.extend(d_rv)
+            if rv != 0:
+                digs_skip.extend(d_rv)
+        s_keep = "".join(str(x) for x in digs_keep[:24])
+        s_skip = "".join(str(x) for x in digs_skip[:24])
+        print(f"[EXACT] Base {b:2d}: zeros={zeros}, R_{b}^keep = 0.{s_keep}..., R_{b}^skip = 0.{s_skip}...")
+
+    # 3B. [EXACT] Full iterated residue collapse for b = 10 and b = 6 (N = 10,000 primes)
+    N = 10_000
+    absorbed_by_level: dict[int, dict[int, int]] = {}
+    extinction_level: dict[int, int] = {}
+
+    for b in (10, 6):
+        b_primes = prime_factors_list(b)
+        v_b = {q: v_p(b, q) for q in b_primes}
+        _, _, r1 = prime_concat_residues(N, base=b)
+
+        print(f"\n--- [EXACT] Iterated Residue Collapse: b = {b} (P_b = {b_primes}, N = {N:,} primes) ---")
+        p_cols = " ".join(f"E[v_{q}]" for q in b_primes)
+        div_cols = " ".join(f"%{q}|x" for q in b_primes)
+        print(
+            f"{'Lvl':>3} | {'Alive':>6} | {'New0':>5} | {'CumAbs':>6} ({'Abs%':>6}) | {'max(x)':>7} | "
+            f"{'med(x)':>7} | {'mean(u)':>8} | {p_cols} | {div_cols}"
+        )
+        print("-" * 100)
+
+        cur = r1
+        ratchet_checks = 0
+        u_descent_checks = 0
+        zero_char_checks = 0
+        absorbed_by_level[b] = {}
+
+        level = 1
+        while cur and level <= 25:
+            nonzero = [x for x in cur if x > 0]
+            new_zeros = len(cur) - len(nonzero)
+            cum_abs = N - len(nonzero)
+            abs_pct = 100.0 * cum_abs / N
+            absorbed_by_level[b][level] = cum_abs
+
+            if not nonzero:
+                print(f"{level:3d} | {0:6d} | {new_zeros:5d} | {cum_abs:6d} ({abs_pct:6.2f}%) |       0 |     0.0 |      0.0 |")
+                extinction_level[b] = level
+                break
+
+            max_x = max(nonzero)
+            med_x = statistics.median(nonzero)
+            u_vals = [split_b_smooth(x, b_primes)[1] for x in nonzero]
+            mean_u = statistics.mean(u_vals)
+            mean_vp = " ".join(f"{statistics.mean(v_p(x, q) for x in nonzero):6.3f}" for q in b_primes)
+            div_pct = " ".join(f"{100.0 * sum(1 for x in nonzero if x % q == 0) / len(nonzero):5.1f}%" for q in b_primes)
+            print(
+                f"{level:3d} | {len(nonzero):6d} | {new_zeros:5d} | {cum_abs:6d} ({abs_pct:6.2f}%) | {max_x:7d} | "
+                f"{med_x:7.1f} | {mean_u:8.1f} | {mean_vp} | {div_pct}"
+            )
+
+            nxt: list[int] = []
+            cum_D = 0
+            for x in nonzero:
+                cum_D += digit_length(x, b)
+                y = pow(b, cum_D, x)
+                assert 0 <= y < x, "Strict magnitude descent violated!"
+
+                star_holds = all(cum_D * v_b[q] >= v_p(x, q) for q in b_primes)
+                if star_holds:
+                    _, ux = split_b_smooth(x, b_primes)
+                    zero_char_checks += 1
+                    assert (y == 0) == (ux == 1), f"Absorption criterion violated at b={b}, x={x}, y={y}"
+                    if y > 0:
+                        ratchet_checks += 1
+                        for q in b_primes:
+                            assert v_p(y, q) >= v_p(x, q), f"Ratchet violated at b={b}, q={q}, x={x}, y={y}"
+                        _, uy = split_b_smooth(y, b_primes)
+                        u_descent_checks += 1
+                        assert uy < ux, f"Coprime descent violated at b={b}, x={x}, y={y}"
+                nxt.append(y)
+            cur = nxt
+            level += 1
+
+        print(
+            f"[EXACT PASS] b={b}: Total extinction at Level {extinction_level[b]}! "
+            f"Under (*): ratchet ({ratchet_checks:,}/{ratchet_checks:,}), "
+            f"coprime descent ({u_descent_checks:,}/{u_descent_checks:,}), "
+            f"absorption ({zero_char_checks:,}/{zero_char_checks:,}), 0 violations."
+        )
+
+    # 3C. [EXACT] Verify base 6 vs base 10 crossover numbers
+    assert absorbed_by_level[6][2] == 82 and absorbed_by_level[10][2] == 86
+    assert absorbed_by_level[6][3] == 897 and absorbed_by_level[10][3] == 741
+    assert absorbed_by_level[6][5] == 5_056 and absorbed_by_level[10][5] == 4_179
+    assert extinction_level[6] == 15 and extinction_level[10] == 16
+    print(
+        "\n[EXACT PASS] Base 6 vs Base 10 Crossover verified: "
+        "Level 2 (82 vs 86), Level 3 (897 vs 741), Level 5 (5,056 vs 4,179), "
+        "Total extinction Level 15 (b=6) vs Level 16 (b=10)."
+    )
+
+
+def main() -> None:
+    t0 = time.perf_counter()
+    verify_theorem_1()
+    verify_theorem_2()
+    verify_theorem_3()
+    print(f"\nALL PAPER 4 VERIFICATIONS PASSED in {time.perf_counter() - t0:.2f}s.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,865 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Residues, Resonances, and P\_b-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={modular residues, Chinese Remainder Theorem, Prime Number Theorem, Jacobsthal sequence, Bernoulli shift, autocorrelation, p-adic valuation, smooth numbers, Copeland-Erdos}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Pb}{\mathcal{P}_b}
+\newcommand{\Nb}{\mathcal{N}_b}
+\newcommand{\Tb}{\mathcal{T}_b}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\lcm}{\operatorname{lcm}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\E}{\mathbb{E}}
+\setlength{\emergencystretch}{2em}
+
+\title[Residues, Resonances, and \texorpdfstring{$\Pb$}{P\_b}-adic Extinction]{Residues, Resonances, and \texorpdfstring{$\Pb$}{P\_b}-adic Extinction:\\Arithmetic Dynamics of the Concatenation-Residue Operator}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 3, 2026}
+\subjclass[2020]{Primary 11A07, 11K38; Secondary 11N37, 11B39, 37P05}
+\keywords{Modular residues, Fermat--CRT identity, Prime Number Theorem, Jacobsthal numbers, punctuated Bernoulli map, sample autocorrelation, $p$-adic valuation ratchet, smooth-number absorption}
+
+\begin{document}
+
+\begin{abstract}
+We investigate the arithmetic dynamics of the discrete modular residue operator
+\[
+  \Nb(\mathbf{c})(n) := \frac{b^{D_n} \bmod c_n}{c_n} \in [0, 1)
+\]
+acting on positive integer sequences $\mathbf{c} = (c_n)_{n \ge 1}$ in integer base $b \ge 2$,
+under both linear exponents ($D_n = n$) and Copeland--Erd\H{o}s cumulative base-$b$ digit-length
+exponents ($D_n = \sum_{j=1}^n L_b(c_j)$). Our contributions fall into three parts, strictly
+separating proved theorems from quantitative conjectures:
+
+\begin{enumerate}
+  \item \emph{Fermat--CRT identities and covered/complement decomposition.}
+    For $c_n = n$ with $D_n = n$, we prove an exact Fermat--CRT representation on cofactors
+    $n = kp$ ($p \nmid bk$ prime), show that the zero-residue density over $(\Z/L\Z)^\times$
+    is unconditionally $\rho_b(k) = 1/\varphi(d_b(k))$, where $d_b(k) = \ord_m(b)/\gcd(\ord_m(b), k)$
+    for the $b$-coprime part $m$ of $k$, and prove the exact cofactor bias
+    $\frac{1}{2} - \mu_b(k) = \frac{1}{2\varphi(d_b(k))}$ whenever $\gcd(m, d_b(k)) \mid 2$
+    (which holds unconditionally for every $b$-smooth multiple of a prime power, and is sharp, as
+    witnessed by $b=2, k=1255=5\cdot 251$). We formalize the exact two-sum decomposition
+    $M_b(N) - \frac{1}{2} = \Delta_b^{\mathrm{cov}}(N) + \Delta_b^{\mathrm{comp}}(N)$ into the
+    Fermat--CRT covered regime and its density-$1$ complement, prove the exact finite-$K$
+    asymptotic on the covered sum, and formulate the vanishing of
+    $\ln N \cdot \Delta_b^{\mathrm{comp}}(N)$ as a quantitative conjecture supported by
+    computations up to $N = 10^7$ across $b \in \{2, 3, 10\}$.
+
+  \item \emph{Exact resonances and the autocorrelation dichotomy on $L_n = \lcm(1,\dots,n)$.}
+    In cumulative digit-length mode, we prove that Jacobsthal numbers $J_n = (2^n - (-1)^n)/3$
+    in base~$2$ converge exponentially to the period-$4$ cycle $(0,0,0,1)$, and that $2^n+1$ in
+    base~$8$ converges to the exact period-$12$, $3$-point law
+    $\frac{5}{12}\delta_0 + \frac{1}{6}\delta_{1/2} + \frac{5}{12}\delta_1$.
+    In linear mode on $L_n = \lcm(1,\dots,n)$, we prove an unconditional punctuated multi-lag
+    Bernoulli identity $y_{n+h} = \{b^h y_n\}$ on prime-power-free windows and establish an
+    autocorrelation dichotomy between $b=2$ and $b \ge 3$: for $b=2$, Rosser--Schoenfeld bounds
+    imply that the centered lag-$1$ sample autocorrelation converges unconditionally to the exact
+    convergent series ratio $\rho_1(2) = (\sum_{n \ge 1} y_n y_{n+1})/(\sum_{n \ge 1} y_n^2)$,
+    which we certify rigorously in exact rational arithmetic to lie strictly inside
+    $(0.674613235, 0.674613236) \ne \frac{1}{2}$; for $b \ge 3$ and every fixed lag $h \ge 1$,
+    we prove conditionally that if $(y_n)$ is equidistributed in $[0,1)$, then its lag-$h$
+    sample autocorrelation converges to $b^{-h}$.
+
+  \item \emph{$\Pb$-adic ratchet collapse of iterated prime-concatenation residues.}
+    For the iterated residue operator $\Tb$ starting from the primes, we prove that whenever
+    $D \cdot v_q(b) \ge v_q(x)$ for all $q \mid b$, the $q$-adic valuations form a monotone
+    ratchet $v_q(y) \ge v_q(x)$, absorption $y=0$ occurs if and only if $x$ is $b$-smooth, and
+    the $b$-coprime part descends strictly ($u_b(y) < u_b(x)$), guaranteeing finite-prefix
+    extinction. For the first $10{,}000$ primes, base~$10$ briefly leads base~$6$ at Level~$2$
+    ($86$ vs.\ $82$ absorbed) before base~$6$ overtakes by Level~$3$ ($897$ vs.\ $741$) and
+    Level~$5$ ($5{,}056$ vs.\ $4{,}179$), reaching total extinction at Level~$15$ versus Level~$16$.
+\end{enumerate}
+All exact theorems, certified rational intervals, and empirical tables are reproduced by the
+self-contained verification script \texttt{verify\_paper4.py}.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and Notation}\label{sec:intro}
+% ===========================================================================
+
+Fix an integer base $b \ge 2$ and let $\Pb := \{q \text{ prime} : q \mid b\}$. For any positive
+integer $n \ge 1$, let $L_b(n) := \lfloor \log_b n \rfloor + 1$ denote its base-$b$ digit length
+(with $L_b(0) := 1$), let $v_q(n)$ be its $q$-adic valuation, and let $P^+(n)$ denote its largest
+prime factor (with $P^+(1) := 1$). Every positive integer admits the canonical $b$-smooth
+factorization
+\[
+  n = s_b(n) \cdot u_b(n), \qquad
+  s_b(n) := \prod_{q \in \Pb} q^{v_q(n)}, \qquad \gcd(u_b(n), b) = 1.
+\]
+For $\gcd(m, b) = 1$, $\ord_m(b)$ denotes the multiplicative order of $b$ in $(\Z/m\Z)^\times$,
+and $\varphi$ is Euler's totient function. We write $\{x\} := x - \lfloor x \rfloor \in [0,1)$ for
+the fractional part of $x \in \R$.
+
+\begin{definition}[Concatenation-residue operator]\label{def:operator}
+For any sequence of positive integers $\mathbf{c} = (c_n)_{n \ge 1}$ and base $b \ge 2$, the
+\emph{concatenation-residue operator} is
+\[
+  \Nb(\mathbf{c})(n) := \frac{b^{D_n} \bmod c_n}{c_n} = \left\{\frac{b^{D_n}}{c_n}\right\} \in [0, 1),
+\]
+studied in two exponent regimes:
+\begin{enumerate}
+  \item \emph{Linear (non-cumulative) mode:} $D_n = n$.
+  \item \emph{Cumulative digit-length (Copeland--Erd\H{o}s) mode:}
+    $D_n = D_b(\mathbf{c}, n) := \sum_{j=1}^n L_b(c_j)$.
+\end{enumerate}
+\end{definition}
+
+The cumulative exponent $D_b(\mathbf{c}, n)$ arises naturally as the modular shadow of base-$b$
+concatenation constants in the tradition of Champernowne~\cite{Ch33} and
+Copeland--Erd\H{o}s~\cite{CE46} (see also~\cite{LP26}): shifting the concatenation
+$0.c_1 c_2 \dots c_n \dots$ by $D_b(\mathbf{c}, n)$ digits aligns the decimal point immediately
+after $c_n$, so $b^{D_n} \bmod c_n$ governs the local modular phase of the $n$-th block.
+Conversely, linear exponents $D_n = n$ expose direct Fermat--CRT correlations with the index $n$
+and connect Chebyshev's function $\psi(n) = \ln \lcm(1,\dots,n)$ to expanding interval dynamics.
+
+The paper is organized into three largely self-contained investigations.
+Section~\ref{sec:fermat-crt} establishes the exact Fermat--CRT identities and cofactor biases for
+$c_n = n$ ($D_n = n$), separates the proved finite-$K$ covered-set asymptotic from the open
+complement conjecture, and reports empirical scaling up to $N = 10^7$.
+Section~\ref{sec:resonances} classifies exact algebraic resonances on Jacobsthal numbers and
+$2^n+1$, and proves the autocorrelation dichotomy between $b=2$ and $b \ge 3$ on
+$L_n = \lcm(1,\dots,n)$.
+Section~\ref{sec:ratchet} proves the $\Pb$-adic valuation ratchet and finite-prefix extinction
+theorem for iterated prime-concatenation residues and documents the base~$6$ versus base~$10$
+extinction crossover.
+Section~\ref{sec:conclusions} summarizes open problems and verification reproducibility.
+
+% ===========================================================================
+\section{Fermat--CRT Identities and Covered/Complement Decomposition}\label{sec:fermat-crt}
+% ===========================================================================
+
+In this section we study the linear-mode residue sequence $y_n := (b^n \bmod n)/n$ and its Ces\`aro
+mean
+\[
+  M_b(N) := \frac{1}{N} \sum_{n=1}^N \frac{b^n \bmod n}{n}.
+\]
+Empirical computation shows that $M_b(N)$ approaches $\frac{1}{2}$ unusually slowly from below
+(for instance, $M_2(10^7) \approx 0.387880$). We explain this phenomenon algebraically via an
+exact Fermat--CRT decomposition on integers with a large prime factor, while keeping proved
+theorems strictly separated from the global asymptotic conjecture.
+
+\subsection{Exact algebraic structure (proved)}
+
+\begin{lemma}[$b$-smooth divisibility]\label{lem:bsmooth}
+For every integer $b \ge 2$ and every integer $k \ge 1$, let $k = s \cdot m$ with $s = s_b(k)$ and
+$m = u_b(k)$. Then $s \mid b^k$.
+\end{lemma}
+
+\begin{proof}
+For every prime $q \in \Pb$, we have $q \ge 2$ and $v_q(b) \ge 1$. Since
+$q^{v_q(k)} \le k < 2^k \le q^k$, it follows that $v_q(k) < k \le k \cdot v_q(b) = v_q(b^k)$.
+Hence $q^{v_q(k)} \mid b^k$ for all $q \in \Pb$, so $s \mid b^k$.
+\end{proof}
+
+\begin{theorem}[Exact Fermat--CRT identity]\label{thm:1A}
+Let $b \ge 2$, $k \ge 1$, and let $p$ be a prime with $p \nmid bk$. Writing $n = kp$, there
+exists a unique residue $j_b(k, p) \in \{0, 1, \dots, k-1\}$ defined by
+\begin{equation}\label{eq:j-def}
+  j_b(k, p) \cdot p \equiv b^{kp} - b^k \pmod k
+\end{equation}
+such that
+\begin{equation}\label{eq:crt-identity}
+  \frac{b^n \bmod n}{n} = \left\{ \frac{j_b(k, p)}{k} + \frac{b^k}{kp} \right\}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Since $p \nmid b$, Fermat's Little Theorem gives $b^{kp} = (b^p)^k \equiv b^k \pmod p$. Because
+$\gcd(k, p) = 1$, the integer $R := b^k + j_b(k, p) \cdot p$ satisfies
+$R \equiv b^k \equiv b^{kp} \pmod p$ and $R \equiv b^k + (b^{kp} - b^k) = b^{kp} \pmod k$. By the
+Chinese Remainder Theorem, $b^{kp} \equiv R \pmod{kp}$. Dividing by $n = kp$ and reducing
+modulo~$1$ yields $(b^n \bmod n)/n = \{R/n\} = \{j_b(k, p)/k + b^k/(kp)\}$.
+\end{proof}
+
+Now fix $b \ge 2$ and $k = s \cdot m \ge 1$ with $s = s_b(k)$ and $m = u_b(k)$. Let
+$\omega := \ord_m(b)$, $L := \lcm(k, \omega)$, and define the \emph{reduced order}
+\[
+  d_b(k) := \frac{\omega}{\gcd(\omega, k)}.
+\]
+For $r \in (\Z/L\Z)^\times$, define $j_b(k, r) \in \{0, 1, \dots, k-1\}$ by
+$j_b(k, r) \cdot r \equiv b^{kr} - b^k \pmod k$, and define its uniform-group zero density and
+expectation over $(\Z/L\Z)^\times$:
+\[
+  \rho_b(k) := \frac{1}{\varphi(L)} \#\bigl\{r \in (\Z/L\Z)^\times : j_b(k, r) = 0\bigr\},
+  \qquad
+  \mu_b(k) := \frac{1}{\varphi(L)} \sum_{r \in (\Z/L\Z)^\times} \frac{j_b(k, r)}{k}.
+\]
+
+\begin{theorem}[Exact zero-density and cofactor mean-bias formula]\label{thm:1B}
+For all integers $b \ge 2$ and $k = s \cdot m \ge 1$ ($s = s_b(k)$, $m = u_b(k)$):
+\begin{enumerate}
+  \item \emph{(Universal zero density)} $j_b(k, r) = 0$ if and only if
+    $r \equiv 1 \pmod{d_b(k)}$. Consequently,
+    \[
+      \rho_b(k) = \frac{1}{\varphi(d_b(k))}.
+    \]
+  \item \emph{(Exact cofactor bias)} Whenever $\gcd(m, d_b(k)) \mid 2$,
+    \[
+      \frac{1}{2} - \mu_b(k) = \frac{1}{2\,\varphi(d_b(k))}.
+    \]
+  \item \emph{(Prime-power sufficiency)} If $k = s \cdot q^a$ is any $b$-smooth multiple of a
+    prime power $q^a$ ($q \nmid b$ prime, $a \ge 0$)---in particular, for every prime power
+    $k = q^a$---then $\gcd(m, d_b(k)) = 1$, and hence
+    $\frac{1}{2} - \mu_b(k) = \frac{1}{2\varphi(d_b(k))}$ holds unconditionally.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) By Lemma~\ref{lem:bsmooth}, $s \mid b^k$ and $s \mid b^{kr}$ for all $r \ge 1$. Since
+$\gcd(r, s) = 1$, the congruence $j_b(k, r) \cdot r \equiv b^{kr} - b^k \pmod s$ forces
+$s \mid j_b(k, r)$. Writing $b^{kr} - b^k = s \cdot \Delta(r)$, we have $j_b(k, r) = s \cdot j'(r)$
+where $j'(r) \equiv \Delta(r) r^{-1} \pmod m$. Since $\gcd(m, b) = 1$,
+\[
+  j_b(k, r) = 0
+  \iff m \mid b^k(b^{k(r-1)} - 1)
+  \iff \omega \mid k(r - 1)
+  \iff d_b(k) \mid (r - 1).
+\]
+Because $d_b(k) \mid \omega \mid L$, the canonical reduction
+$(\Z/L\Z)^\times \to (\Z/d_b(k)\Z)^\times$ is a surjective group homomorphism; hence the fiber
+over $1 \bmod d_b(k)$ has exact density $1/\varphi(d_b(k))$.
+
+(2) Note that $b^{kr} \bmod m$ depends only on $r \bmod d_b(k)$, since $r' \equiv r \pmod{d_b(k)}$
+implies $\omega \mid k(r' - r)$. Fix any $a \in (\Z/d_b(k)\Z)^\times$ with
+$a \not\equiv 1 \pmod{d_b(k)}$, and set $M := \lcm(m, d_b(k))$. Because
+$g := \gcd(m, d_b(k)) \in \{1, 2\}$, any $u \in (\Z/m\Z)^\times$ satisfying $u \equiv a \pmod g$
+also satisfies $-u \equiv a \pmod g$ (trivially if $g = 1$, and because $a, u$ are odd if $g = 2$).
+By CRT, the map $(u \bmod m,\, a \bmod d_b(k)) \mapsto (-u \bmod m,\, a \bmod d_b(k))$ defines an
+involution on the coset $\{r \in (\Z/M\Z)^\times : r \equiv a \pmod{d_b(k)}\}$. Since $M \mid L$,
+every fiber of $(\Z/L\Z)^\times \to (\Z/M\Z)^\times$ has equal size $\varphi(L)/\varphi(M)$. On
+this coset, $\Delta(r) \not\equiv 0 \pmod m$ is constant, so the involution pairs each nonzero
+$j'(r) \in \{1, \dots, m-1\}$ with $m - j'(r)$, giving exact average $\frac{1}{2}$ for
+$j_b(k, r)/k = j'(r)/m$ on every coset $a \not\equiv 1 \pmod{d_b(k)}$. Combining with
+$j_b(k, r) = 0$ on the single coset $a \equiv 1 \pmod{d_b(k)}$ gives
+\[
+  \mu_b(k) = \left(1 - \frac{1}{\varphi(d_b(k))}\right)\frac{1}{2}
+  + \frac{1}{\varphi(d_b(k))} \cdot 0
+  = \frac{1}{2} - \frac{1}{2\,\varphi(d_b(k))}.
+\]
+
+(3) If $m = q^a$ ($q \nmid b$), then $\omega = \ord_{q^a}(b) \mid \varphi(q^a) = q^{a-1}(q - 1)$,
+so $v_q(\omega) \le a - 1 < a = v_q(k)$. Therefore $q \nmid d_b(k) = \omega/\gcd(\omega, k)$,
+whence $\gcd(q^a, d_b(k)) = 1$.
+\end{proof}
+
+\begin{remark}[Sharpness of $\gcd(m, d_b(k)) \mid 2$]\label{rem:composite-exception}
+The divisibility condition in Theorem~\ref{thm:1B}(2) is sharp. At $b = 2$ and
+$k = m = 1255 = 5 \cdot 251$, we have $\ord_5(2) = 4$, $\ord_{251}(2) = 50$, $\omega = 100$,
+$d_2(1255) = 20$, and $\gcd(m, d_2(k)) = 5$. Exact evaluation over $(\Z/25100\Z)^\times$ confirms
+$\rho_2(1255) = 1/8 = 1/\varphi(20)$, whereas
+$\frac{1}{2} - \mu_2(1255) = 0.025 \ne \frac{1}{2\varphi(20)} = 0.0625$, because the negation map
+$u \mapsto -u \pmod 5$ swaps cosets modulo~$20$ carrying distinct nonzero values of
+$2^{ka} - 2^k \bmod 5$.
+\end{remark}
+
+\subsection{Exact two-sum decomposition and the global mean conjecture}
+
+For each $N \ge 2$, partition $\{1, \dots, N\}$ into the \emph{Fermat--CRT covered set}
+\[
+  \mathcal{A}_b(N) := \bigl\{ 2 \le n \le N : p = P^+(n),\; k = n/p,\; p \nmid bk,\; b^k < n \bigr\}
+\]
+and its \emph{complement} $\mathcal{B}_b(N) := \{1, \dots, N\} \setminus \mathcal{A}_b(N)$.
+Observe that $n = kp \in \mathcal{A}_b(N)$ requires $b^k < n \le N$, so $1 \le k < \log_b N$ and
+$p > \max(P^+(k), b^k/k)$. Writing
+\[
+  \Delta_b^{\mathrm{cov}}(N) := \frac{1}{N} \sum_{n \in \mathcal{A}_b(N)} \left(\frac{b^n \bmod n}{n} - \frac{1}{2}\right),
+  \qquad
+  \Delta_b^{\mathrm{comp}}(N) := \frac{1}{N} \sum_{n \in \mathcal{B}_b(N)} \left(\frac{b^n \bmod n}{n} - \frac{1}{2}\right),
+\]
+we have the exact two-sum identity
+\begin{equation}\label{eq:two-sum}
+  M_b(N) - \frac{1}{2} = \Delta_b^{\mathrm{cov}}(N) + \Delta_b^{\mathrm{comp}}(N).
+\end{equation}
+
+\begin{proposition}[Complement density and finite-$K$ covered asymptotic]\label{prop:covered}
+Fix $b \ge 2$.
+\begin{enumerate}
+  \item As $N \to \infty$, $|\mathcal{A}_b(N)| = O\!\bigl(N \ln\ln N / \ln N\bigr) = o(N)$, so
+    the complement $\mathcal{B}_b(N)$ has asymptotic density~$1$.
+  \item For every fixed integer $K \ge 1$, let $\mathcal{A}_b^{(K)}(N)$ be the subset of
+    $\mathcal{A}_b(N)$ with cofactor $k \le K$. Then unconditionally, as $N \to \infty$,
+    \[
+      \frac{1}{N} \sum_{n \in \mathcal{A}_b^{(K)}(N)} \left(\frac{b^n \bmod n}{n} - \frac{1}{2}\right)
+      = -\frac{C_b(K + 1)}{\ln N} + o\!\left(\frac{1}{\ln N}\right),
+      \qquad
+      C_b(X) := \sum_{1 \le k < X} \frac{\frac{1}{2} - \mu_b(k)}{k}.
+    \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Every $n \in \mathcal{A}_b(N)$ is uniquely represented as $n = kp$ with $1 \le k < \log_b N$
+and $p \le N/k$ prime. By Chebyshev's upper bound $\pi(x) \ll x/\ln x$ (and $N/k \ge N/\log_b N$
+so $\ln(N/k) \sim \ln N$),
+\[
+  |\mathcal{A}_b(N)| \le \sum_{1 \le k < \log_b N} \pi(N/k)
+  \ll \frac{N}{\ln N} \sum_{1 \le k < \log_b N} \frac{1}{k}
+  \ll \frac{N \ln\ln N}{\ln N} = o(N).
+\]
+(2) Fix $k \in \{1, \dots, K\}$ and let $L = \lcm(k, \ord_m(b))$. For $p \in (\max(P^+(k), b^k/k), N/k]$
+with $p \equiv r \pmod L$ ($\gcd(r, L) = 1$), Theorem~\ref{thm:1A} gives
+$(b^{kp} \bmod kp)/(kp) = \{j_b(k, r)/k + b^k/(kp)\}$. Since $j_b(k, r) \le k-1$, for all
+$p > b^k$ we have $j_b(k, r)/k + b^k/(kp) < 1$, so no wrap-around occurs and the error from the
+$b^k/(kp)$ term summed over $p \le N/k$ is $O(b^k \ln N) = o(N / \ln N)$. By the Prime Number
+Theorem in arithmetic progressions modulo~$L$, the number of primes $p \le N/k$ with
+$p \equiv r \pmod L$ is $\frac{N}{k\,\varphi(L)\,\ln N} + o(N/\ln N)$. Summing over
+$r \in (\Z/L\Z)^\times$ and $1 \le k \le K$ yields $-\frac{1}{\ln N}\sum_{k=1}^K \frac{\frac{1}{2}-\mu_b(k)}{k} + o(1/\ln N)$.
+\end{proof}
+
+Proposition~\ref{prop:covered} proves the exact $O(1/\ln N)$ deficit on any fixed finite set of
+cofactors, but leaves open the uniform tail $K < k < \log_b N$ and, crucially, the density-$1$
+complement $\mathcal{B}_b(N)$. We therefore state the global mean law strictly as a conjecture.
+
+\begin{conjecture}[Global asymptotic mean-value law for $M_b(N)$]\label{conj:global-mean}
+For every integer base $b \ge 2$:
+\begin{enumerate}
+  \item The complement contribution satisfies
+    $\lim_{N \to \infty} \ln N \cdot \Delta_b^{\mathrm{comp}}(N) = 0$.
+  \item The series $C_b(\infty) := \sum_{k=1}^\infty \frac{\frac{1}{2} - \mu_b(k)}{k}$ converges
+    to a finite positive constant (cf.\ Erd\H{o}s--Pomerance~\cite{EP85} and
+    Kurlberg--Pomerance~\cite{KP05} on the distribution of $\ord_m(b)$), and consequently
+    \[
+      M_b(N) = \frac{1}{2} - \frac{C_b(\log_b N)}{\ln N} + o\!\left(\frac{1}{\ln N}\right)
+      = \frac{1}{2} - \frac{C_b(\infty)}{\ln N} + o\!\left(\frac{1}{\ln N}\right).
+    \]
+\end{enumerate}
+\end{conjecture}
+
+For finite $N$, integrating the exact residue shift $\{j_b(k,r)/k + b^k/(kt)\}$ against the PNT
+density $dt/\ln t$ yields the zero-parameter integral predictor
+\[
+  M_b^{\mathrm{PNT}}(N) := \frac{1}{2} - \frac{1}{N} \sum_{1 \le k < \log_b N}
+  \int_{\max(P^+(k),\, b^k/k)}^{N/k} \frac{\frac{1}{2} - \mu_b(k, t)}{\ln t}\,dt,
+\]
+where $\mu_b(k, t) := \frac{1}{\varphi(L)} \sum_{r \in (\Z/L\Z)^\times} \{j_b(k, r)/k + b^k/(kt)\}$.
+
+\subsection{Verification and empirical complement scaling}
+
+All exact algebraic theorems of this section are verified with zero discrepancies by the
+self-contained script \texttt{verify\_paper4.py}:
+\begin{itemize}
+  \item Theorem~\ref{thm:1A}: verified on all $14{,}185$ admissible triples $(b, k, p)$ with
+    $b \in \{2, 3, 10\}$ and $n = kp \le 5{,}000$.
+  \item Theorem~\ref{thm:1B}: $\rho_b(k) = 1/\varphi(d_b(k))$ verified on all $450/450$ pairs
+    ($b \in \{2, 3, 10\}$, $1 \le k \le 150$), and $\frac{1}{2}-\mu_b(k) = \frac{1}{2\varphi(d_b(k))}$
+    verified on all $444/444$ pairs satisfying $\gcd(m, d_b(k)) \mid 2$, together with the exact
+    composite exception $b=2, k=1255$ of Remark~\ref{rem:composite-exception}.
+\end{itemize}
+
+To test Conjecture~\ref{conj:global-mean} directly, Table~\ref{tab:complement} reports the exact
+two-sum decomposition~\eqref{eq:two-sum} across $N \in \{10^5, 10^6, 10^7\}$ and
+$b \in \{2, 3, 10\}$, reusing a single prime sieve up to $10^7$ ($0.472\,\mathrm{s}$). Across all
+three bases, as $N$ increases from $10^5$ to $10^7$, the complement density $1 - |\mathcal{A}_b(N)|/N$
+rises toward~$1$, yet its $\ln N$-scaled contribution $\ln N \cdot \Delta_b^{\mathrm{comp}}(N)$
+shrinks steadily toward~$0$ (from $-0.087$ to $-0.022$ in base~$2$, $-0.082$ to $-0.015$ in
+base~$3$, and $-0.075$ to $-0.022$ in base~$10$), leaving $98.4\%$--$99.1\%$ of the entire
+$O(1/\ln N)$ deficit inside the Fermat--CRT covered set $\mathcal{A}_b(N)$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact two-sum decomposition $M_b(N) - \frac{1}{2} = \Delta_b^{\mathrm{cov}}(N) + \Delta_b^{\mathrm{comp}}(N)$
+for $b \in \{2, 3, 10\}$ up to $N = 10^7$. Columns are labeled \emph{[exact]} (exact finite sum of
+Theorem~\ref{thm:1B} weights), \emph{[pred]} (zero-parameter PNT+CRT integral), or \emph{[emp]}
+(empirical finite-$N$ averages).}\label{tab:complement}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$b$ & $N$ & $|\mathcal{A}_b|/N$ & $M_b(N)$ & $M_b^{\mathrm{PNT}}$ & $C_b(\log_b N)$ & $\ln N \cdot \Delta^{\mathrm{tot}}$ & $\ln N \cdot \Delta^{\mathrm{cov}}$ & $\ln N \cdot \Delta^{\mathrm{comp}}$ \\
+ & & \emph{[exact]} & \emph{[emp]} & \emph{[pred]} & \emph{[exact]} & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
+\midrule
+2  & $10^5$ & 0.35341 & 0.345698 & 0.352045 & 1.507189 & $-1.77646$ & $-1.68951$ & $-0.08696$ \\
+2  & $10^6$ & 0.30344 & 0.369758 & 0.373585 & 1.546706 & $-1.79935$ & $-1.74295$ & $-0.05640$ \\
+2  & $10^7$ & 0.26664 & 0.387880 & 0.389223 & 1.603371 & $-1.80716$ & $-1.78472$ & $-0.02243$ \\
+\addlinespace[3pt]
+3  & $10^5$ & 0.29618 & 0.367632 & 0.373924 & 1.378770 & $-1.52395$ & $-1.44175$ & $-0.08220$ \\
+3  & $10^6$ & 0.25815 & 0.384837 & 0.387749 & 1.431800 & $-1.59104$ & $-1.54759$ & $-0.04345$ \\
+3  & $10^7$ & 0.22896 & 0.399358 & 0.400250 & 1.468888 & $-1.62216$ & $-1.60694$ & $-0.01522$ \\
+\addlinespace[3pt]
+10 & $10^5$ & 0.20603 & 0.399479 & 0.405402 & 1.041667 & $-1.15729$ & $-1.08272$ & $-0.07457$ \\
+10 & $10^6$ & 0.18601 & 0.409475 & 0.412479 & 1.141667 & $-1.25065$ & $-1.20675$ & $-0.04390$ \\
+10 & $10^7$ & 0.16921 & 0.417927 & 0.419225 & 1.225000 & $-1.32286$ & $-1.30113$ & $-0.02173$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In cumulative digit-length mode $D_b(n) = \sum_{j=1}^n L_b(j)$ at $N = 10^5$, the bias collapses
+by more than an order of magnitude ($0.487333$ for $b=2$, $0.490354$ for $b=3$, $0.493965$ for
+$b=10$), because $D_b(n) \approx n \log_b n$ decouples the exponent from $n = kp$ and breaks the
+Fermat alignment $b^{kp} \equiv b^k \pmod p$.
+
+% ===========================================================================
+\section{Exact Resonances and the Autocorrelation Dichotomy}\label{sec:resonances}
+% ===========================================================================
+
+When the modulus sequence $(c_n)$ shares an algebraic or multiplicative structure with the base
+$b$, the operator $\Nb(\mathbf{c})(n)$ can lock into exact periodic resonances or punctuated
+chaotic maps.
+
+\subsection{Exact resonances in cumulative digit-length mode}
+
+\begin{theorem}[Period-$4$ limit for Jacobsthal numbers in base~$2$]\label{thm:2A}
+Let $J_n := (2^n - (-1)^n)/3$ ($n \ge 1$) be the Jacobsthal sequence, and let
+$y_n := \mathcal{N}_2(J)(n) = (2^{D_n} \bmod J_n)/J_n$ in cumulative digit-length mode
+$D_n = \sum_{j=1}^n L_2(J_j)$. Then $D_n = 1 + \frac{n(n-1)}{2}$ for all $n \ge 1$, and for all
+$n \ge 8$,
+\[
+  2^{D_n} \bmod J_n =
+  \begin{cases}
+    2^{n/2 + 1}, & n \equiv 0, 2 \pmod 4, \\
+    2, & n \equiv 1 \pmod 4, \\
+    J_n - 2, & n \equiv 3 \pmod 4.
+  \end{cases}
+\]
+Consequently, $y_n$ converges exponentially ($O(2^{-n/2})$) to the period-$4$ cycle $(0,0,0,1)$,
+with limiting mean $\frac{1}{4}$, variance $\frac{3}{16} = 0.1875$, lag-$1$ autocorrelation
+$-\frac{1}{3}$, and Kolmogorov--Smirnov distance $D_{\mathrm{KS}} = \frac{3}{4}$ from
+$\mathrm{Uniform}[0,1)$.
+\end{theorem}
+
+\begin{proof}
+We have $J_1 = J_2 = 1$ ($L_2 = 1$). For all $n \ge 3$, $3 \cdot 2^{n-2} < 2^n \pm 1 < 3 \cdot 2^{n-1}$,
+so $2^{n-2} < J_n < 2^{n-1}$ and hence $L_2(J_n) = n - 1$ for all $n \ge 2$. Therefore
+$D_n = 1 + \sum_{j=2}^n (j - 1) = 1 + \frac{n(n-1)}{2}$ for all $n \ge 1$. Using
+$2^n \equiv (-1)^n \pmod{J_n}$:
+\begin{itemize}
+  \item $n = 4t$: $D_n = (2t-1)n + (2t+1) \implies 2^{D_n} \equiv 1^{2t-1}\cdot 2^{2t+1} = 2^{n/2+1} \pmod{J_n}$.
+  \item $n = 4t+1$: $D_n = (2t)n + 1 \implies 2^{D_n} \equiv (-1)^{2t}\cdot 2 = 2 \pmod{J_n}$.
+  \item $n = 4t+2$: $D_n = (2t)n + (2t+2) \implies 2^{D_n} \equiv 1^{2t}\cdot 2^{2t+2} = 2^{n/2+1} \pmod{J_n}$.
+  \item $n = 4t+3$: $D_n = (2t+1)n + 1 \implies 2^{D_n} \equiv (-1)^{2t+1}\cdot 2 \equiv J_n - 2 \pmod{J_n}$.
+\end{itemize}
+For $n \ge 8$, $2^{n/2+1} < (2^n - 1)/3 = J_n$, so these representatives lie in $[0, J_n)$.
+Dividing by $J_n \sim \frac{1}{3} 2^n$ yields the period-$4$ limit cycle $(0,0,0,1)$ with error
+$O(2^{-n/2})$.
+\end{proof}
+
+\begin{theorem}[Period-$12$, $3$-point limit for $2^n + 1$ in base~$8$]\label{thm:2B}
+Let $c_n := 2^n + 1$ ($n \ge 1$) and $y_n := \mathcal{N}_8(c)(n) = (8^{D_n} \bmod c_n)/c_n$ in
+cumulative digit-length mode $D_n = \sum_{j=1}^n L_8(c_j)$. Writing $r := n \bmod 3 \in \{0,1,2\}$,
+we have
+\[
+  3 D_n = \frac{n(n + 5) - r(r - 1)}{2} \qquad (\forall\, n \ge 1),
+\]
+and for all $n \ge 6$, $y_n$ converges exponentially ($O(2^{-n/2})$) to the period-$12$ cycle
+\[
+  \lim_{\substack{n \to \infty \\ n \equiv u \pmod{12}}} y_n =
+  \begin{cases}
+    0, & u \in \{0, 3, 4, 7, 8\}, \\
+    1/2, & u \in \{5, 11\}, \\
+    1, & u \in \{1, 2, 6, 9, 10\}.
+  \end{cases}
+\]
+Hence the empirical distribution converges to $\frac{5}{12}\delta_0 + \frac{1}{6}\delta_{1/2} + \frac{5}{12}\delta_1$,
+with mean $\frac{1}{2}$, variance $\frac{5}{24}$, and $D_{\mathrm{KS}} = \frac{5}{12}$.
+\end{theorem}
+
+\begin{proof}
+Writing $j = 3q + r'$ ($r' \in \{0,1,2\}$), we have $8^q < 2^{3q+r'} + 1 < 8^{q+1}$ for all
+$j \ge 1$, so $L_8(2^j + 1) = \lfloor j/3 \rfloor + 1$. Summing over $1 \le j \le n = 3q + r$
+yields
+\[
+  D_n = \frac{3q^2 + (2r+5)q + 2r}{2}
+  \implies
+  3 D_n = \frac{(n-r)^2 + (2r+5)(n-r) + 6r}{2} = \frac{n(n+5) - r(r-1)}{2}.
+\]
+Since $8^{D_n} = 2^{3 D_n}$ and $2^n \equiv -1 \pmod{2^n+1}$, writing $3 D_n = Qn + R$ with
+$0 \le R < n$ gives $2^{3 D_n} \equiv (-1)^Q 2^R \pmod{2^n+1}$. Evaluating $(Q \bmod 2, R)$ across
+all $12$ classes $n \bmod 12$ (noting $r(r-1) = 2$ iff $r = 2$, and $0$ otherwise) yields, for
+$n \ge 6$:
+\begin{itemize}
+  \item $n \equiv 3, 7 \pmod{12}$: $Q$ even, $R = 0 \implies r_n = 1 \implies y_n \to 0$.
+  \item $n \equiv 1, 9 \pmod{12}$: $Q$ odd, $R = 0 \implies r_n = c_n - 1 \implies y_n \to 1$.
+  \item $n \equiv 5 \pmod{12}$: $Q$ even, $R = n-1 \implies r_n = 2^{n-1} \implies y_n \to \frac{1}{2}$.
+  \item $n \equiv 11 \pmod{12}$: $Q$ odd, $R = n-1 \implies r_n = 2^{n-1}+1 \implies y_n \to \frac{1}{2}$.
+  \item $n \equiv 0, 4 \pmod{12}$: $Q$ even, $R = n/2 \implies r_n = 2^{n/2} \implies y_n \to 0$.
+  \item $n \equiv 8 \pmod{12}$: $Q$ even, $R = n/2-1 \implies r_n = 2^{n/2-1} \implies y_n \to 0$.
+  \item $n \equiv 6, 10 \pmod{12}$: $Q$ odd, $R = n/2 \implies r_n = c_n - 2^{n/2} \implies y_n \to 1$.
+  \item $n \equiv 2 \pmod{12}$: $Q$ odd, $R = n/2-1 \implies r_n = c_n - 2^{n/2-1} \implies y_n \to 1$.
+\end{itemize}
+Counting weights over the $12$ classes yields $\frac{5}{12}\delta_0 + \frac{1}{6}\delta_{1/2} + \frac{5}{12}\delta_1$.
+\end{proof}
+
+In \texttt{verify\_paper4.py}, Theorem~\ref{thm:2A} is verified exactly on all $1{,}493/1{,}493$
+indices $n \in [8, 1500]$ (max deviation $5.722 \times 10^{-6}$ for $n \ge 40$, empirical mean
+$0.251061$, variance $0.187086$, lag-$1$ autocorrelation $-0.330537$, $D_{\mathrm{KS}} = 0.740601$),
+and Theorem~\ref{thm:2B} is verified exactly on all $995/995$ indices $n \in [6, 1000]$ (max
+deviation $9.537 \times 10^{-7}$ for $n \ge 40$, empirical mean $0.499695$, variance $0.207635$,
+$D_{\mathrm{KS}} = 0.410512$). Notice that algebraic resonances push mass toward $\{0, 1\}$ and
+therefore \emph{increase} variance above $\frac{1}{12}$, making $D_{\mathrm{KS}}$ the appropriate
+universal resonance diagnostic.
+
+\subsection{Punctuated Bernoulli dynamics and autocorrelation dichotomy on \texorpdfstring{$L_n$}{L\_n}}
+
+Now consider $L_n := \lcm(1, 2, \dots, n) = e^{\psi(n)}$ and $y_n := (b^n \bmod L_n)/L_n = \{b^n / L_n\}$
+in linear mode ($D_n = n$), where $\psi(n) = \sum_{p^k \le n} \ln p$ is Chebyshev's second
+function. We separate the unconditional arithmetic identity between prime powers from the
+autocorrelation dichotomy between $b = 2 < e$ and $b \ge 3 > e$.
+
+\begin{proposition}[Unconditional punctuated multi-lag Bernoulli identity]\label{prop:2C}
+Fix an integer base $b \ge 2$ and an integer lag $h \ge 1$. For every $n \ge 1$ such that the
+window $\{n+1, n+2, \dots, n+h\}$ contains no prime power $p^k$ ($k \ge 1$), we have
+$L_n = L_{n+1} = \dots = L_{n+h}$, and consequently
+\[
+  y_{n+h} = \{b^h y_n\} = T_b^h(y_n),
+\]
+where $T_b(x) := \{bx\}$ is the $b$-adic Bernoulli map on $[0, 1)$. Moreover, for $b = 2 < e$,
+$2^n < L_n$ for all $n \ge 7$ (zero modular wrap-arounds), whereas for every $b \ge 3 > e$,
+$b^n / L_n = (b/e + o(1))^n \to \infty$.
+\end{proposition}
+
+\begin{proof}
+Since $L_m = L_{m-1}$ if and only if $m$ is not a prime power, the absence of prime powers in
+$\{n+1, \dots, n+h\}$ gives $L_{n+j} = L_n$ for all $0 \le j \le h$. By induction on $j$,
+$y_{n+j} = \{b^{n+j}/L_n\} = \{b \cdot b^{n+j-1}/L_n\} = \{b y_{n+j-1}\}$, so
+$y_{n+h} = T_b^h(y_n) = \{b^h y_n\}$. For $b = 2$, Nair's elementary inequality~\cite{Na82} gives
+$L_n \ge 2^n$ for all $n \ge 7$ (strictly, $L_n > 2^n$, since $L_7 = 420 > 128$ and $L_n$ is
+divisible by odd primes for $n \ge 3$). For $b \ge 3$, the Prime Number Theorem
+$\psi(n) = n + o(n)$ gives $(b^n/L_n)^{1/n} = b e^{-\psi(n)/n} \to b/e > 1$.
+\end{proof}
+
+Define the centered lag-$h$ sample autocorrelation of $(y_n)_{n=1}^N$ by
+\[
+  \widehat{\rho}_h(b; N) :=
+  \frac{\frac{1}{N-h}\sum_{n=1}^{N-h} (y_n - \bar{y}_N)(y_{n+h} - \bar{y}_N)}
+       {\frac{1}{N}\sum_{n=1}^{N} (y_n - \bar{y}_N)^2},
+  \qquad
+  \bar{y}_N := \frac{1}{N}\sum_{n=1}^{N} y_n.
+\]
+Crucially, the Bernoulli formula $1/b$ does \emph{not} apply to $b = 2$: because $y_n \to 0$
+exponentially, the trajectory is not equidistributed, and its centered sample autocorrelation
+converges instead to a deterministic convergent-series ratio strictly different from $\frac{1}{2}$.
+
+\begin{theorem}[Autocorrelation dichotomy: $b = 2$ versus $b \ge 3$]\label{thm:2D}
+Let $y_n = \{b^n / L_n\}$ for $L_n = \lcm(1, \dots, n)$.
+\begin{enumerate}
+  \item \emph{(Unconditional exact limit and certified interval for $b = 2$)}
+    For $b = 2$, $\bar{y}_N = O(1/N) \to 0$, and the centered lag-$1$ sample autocorrelation
+    converges unconditionally to the positive convergent-series ratio
+    \[
+      \lim_{N \to \infty} \widehat{\rho}_1(2; N) = \rho_1(2)
+      := \frac{\sum_{n=1}^{\infty} y_n y_{n+1}}{\sum_{n=1}^{\infty} y_n^2}.
+    \]
+    Moreover, exact rational summation of the first $1{,}024$ terms combined with
+    Rosser--Schoenfeld bounds certifies
+    \[
+      \rho_1(2) \in (0.674613235,\, 0.674613236) \ne \frac{1}{2}.
+    \]
+  \item \emph{(Conditional multi-lag autocorrelation theorem for $b \ge 3$)}
+    Fix $b \ge 3$ and any integer lag $h \ge 1$. If the sequence $(y_n)_{n \ge 1}$ is
+    equidistributed modulo~$1$ in $[0, 1)$, then
+    \[
+      \lim_{N \to \infty} \widehat{\rho}_h(b; N) = b^{-h}.
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) By Rosser and Schoenfeld~\cite[Theorem~10]{RS62}, $\psi(n) \ge \theta(n) > 0.84 n$ for all
+$n \ge 101$. Hence for all $n \ge 101$ (and $b = 2$),
+\begin{equation}\label{eq:rs-decay}
+  0 < y_n = \frac{2^n}{L_n} = e^{n \ln 2 - \psi(n)} < e^{-(0.84 - \ln 2)n} < r^n,
+  \qquad r := \frac{864}{1000} > e^{-(0.84 - \ln 2)} \approx 0.86342.
+\end{equation}
+Thus $S_1 := \sum_{n=1}^{\infty} y_n < \infty$, $S_2 := \sum_{n=1}^{\infty} y_n^2 > 0$ (since
+$y_3 = 2/6 = 1/3 > 0$), and $A := \sum_{n=1}^{\infty} y_n y_{n+1} < \infty$. In particular,
+$\bar{y}_N = \frac{1}{N}\sum_{n=1}^N y_n = O(1/N)$, so
+\[
+  \sum_{n=1}^{N-1} (y_n - \bar{y}_N)(y_{n+1} - \bar{y}_N)
+  = \sum_{n=1}^{N-1} y_n y_{n+1} - \bar{y}_N \sum_{n=1}^{N-1}(y_n + y_{n+1}) + (N-1)\bar{y}_N^2
+  = A + O\!\left(\frac{1}{N}\right),
+\]
+and $\sum_{n=1}^N (y_n - \bar{y}_N)^2 = \sum_{n=1}^N y_n^2 - N\bar{y}_N^2 = S_2 + O(1/N)$.
+Multiplying by $\frac{N}{N-1} \to 1$ gives $\widehat{\rho}_1(2; N) \to A/S_2 = \rho_1(2)$.
+
+To certify $\rho_1(2)$, fix $M = 1{,}024 > 101$ and write $A = A_M + \epsilon_A$ and
+$S_2 = B_M + \epsilon_B$, where $A_M := \sum_{n=1}^M y_n y_{n+1} \in \Q$ and
+$B_M := \sum_{n=1}^M y_n^2 \in \Q$. By~\eqref{eq:rs-decay},
+\[
+  0 \le \epsilon_B \le \sum_{n=M+1}^{\infty} r^{2n} = \frac{r^{2M+2}}{1 - r^2} =: \epsilon_B^{\max},
+  \qquad
+  0 \le \epsilon_A \le \sum_{n=M+1}^{\infty} r^{2n+1} = r\,\epsilon_B^{\max} =: \epsilon_A^{\max}.
+\]
+Hence the exact rational bracket
+\[
+  \frac{A_M}{B_M + \epsilon_B^{\max}} \le \rho_1(2) \le \frac{A_M + \epsilon_A^{\max}}{B_M}
+\]
+holds unconditionally. Exact \texttt{Fraction} evaluation in \texttt{verify\_paper4.py} yields
+$0.674613235 < A_M/(B_M+\epsilon_B^{\max}) \le (A_M+\epsilon_A^{\max})/B_M < 0.674613236$ with
+bracket width $< 4.56 \times 10^{-130}$ (specifically $\rho_1(2) = 0.674613235377328\ldots$).
+
+(2) Assume $b \ge 3$ and $(y_n)$ is equidistributed in $[0, 1)$. By Weyl's equidistribution
+criterion for Riemann-integrable functions~\cite[Chapter~1, Theorem~1.1]{KN74},
+\[
+  \bar{y}_N \to \int_0^1 x\,dx = \frac{1}{2},
+  \qquad
+  \frac{1}{N}\sum_{n=1}^N (y_n - \bar{y}_N)^2 \to \int_0^1 \left(x - \frac{1}{2}\right)^2 dx = \frac{1}{12}.
+\]
+Let $E_h(N) := \{1 \le n \le N-h : \{n+1, \dots, n+h\} \text{ contains a prime power}\}$. Each
+prime power $q \le N$ belongs to at most $h$ windows, so
+$|E_h(N)| \le h\,\pi^*(N) = O(h N / \ln N) = o(N)$, where $\pi^*(N)$ counts prime powers $\le N$.
+For every $n \notin E_h(N)$, Proposition~\ref{prop:2C} gives $y_{n+h} = \{b^h y_n\}$. Since
+$|y_n y_{n+h} - y_n\{b^h y_n\}| \le 1$, we have
+\[
+  \left|\frac{1}{N-h}\sum_{n=1}^{N-h} y_n y_{n+h} - \frac{1}{N-h}\sum_{n=1}^{N-h} y_n \{b^h y_n\}\right|
+  \le \frac{|E_h(N)|}{N-h} \longrightarrow 0.
+\]
+The function $f_h(x) := x\{b^h x\}$ is bounded on $[0, 1]$ with finitely many discontinuities (at
+$j/b^h$, $1 \le j < b^h$), hence Riemann integrable. By equidistribution of $(y_n)$, writing
+$K := b^h$,
+\begin{align*}
+  \lim_{N \to \infty} \frac{1}{N-h}\sum_{n=1}^{N-h} y_n \{b^h y_n\}
+  &= \int_0^1 x \{K x\}\,dx
+  = \sum_{j=0}^{K-1} \int_0^1 \frac{j+u}{K}\,u\,\frac{du}{K} \\
+  &= \frac{1}{K^2}\left(\frac{K(K-1)}{4} + \frac{K}{3}\right)
+  = \frac{1}{4} + \frac{1}{12 b^h}.
+\end{align*}
+Therefore the sample covariance converges to $(\frac{1}{4} + \frac{1}{12 b^h}) - (\frac{1}{2})^2 = \frac{1}{12 b^h}$,
+and dividing by the limiting variance $\frac{1}{12}$ gives $\widehat{\rho}_h(b; N) \to b^{-h}$.
+\end{proof}
+
+Table~\ref{tab:bernoulli} verifies Proposition~\ref{prop:2C} exactly across $N = 2{,}000$ for
+$b \in \{3, 4, 5, 6, 10\}$ and compares empirical multi-lag sample autocorrelations against the
+conditional limit $b^{-h}$ of Theorem~\ref{thm:2D}(2).
+
+\begin{table}[ht]
+\centering
+\caption{Punctuated multi-lag Bernoulli verification on $L_n = \lcm(1,\dots,n)$ ($N = 2{,}000$).
+Exact identity columns \emph{[exact]} count prime-power-free windows where $y_{n+h} = \{b^h y_n\}$
+holds identically; autocorrelation columns \emph{[emp]} compare $\widehat{\rho}_h(b; 2000)$ against
+the conditional asymptotic $b^{-h}$ of Theorem~\ref{thm:2D}(2).}\label{tab:bernoulli}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rccrrr@{}}
+\toprule
+$b$ & $h=1$ hits & $h=2$ hits & $\widehat{\rho}_1(b;2000)$ ($1/b$) & $\widehat{\rho}_2(b;2000)$ ($1/b^2$) & $\widehat{\rho}_3(b;2000)$ ($1/b^3$) \\
+ & \emph{[exact]} & \emph{[exact]} & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
+\midrule
+3  & 1666/1666 & 1342/1342 & 0.26200 (0.3333) & 0.04237 (0.1111) &  0.02810 (0.0370) \\
+4  & 1666/1666 & 1342/1342 & 0.18696 (0.2500) & 0.00463 (0.0625) & $-0.01571$ (0.0156) \\
+5  & 1666/1666 & 1342/1342 & 0.18230 (0.2000) & 0.04721 (0.0400) & $-0.01877$ (0.0080) \\
+6  & 1666/1666 & 1342/1342 & 0.17317 (0.1667) & 0.07220 (0.0278) &  0.01589 (0.0046) \\
+10 & 1666/1666 & 1342/1342 & 0.10136 (0.1000) & 0.05561 (0.0100) &  0.00245 (0.0010) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{\texorpdfstring{$\Pb$}{P\_b}-adic Ratchet Collapse of Iterated Prime-Concatenation Residues}\label{sec:ratchet}
+% ===========================================================================
+
+Let $(p_n)_{n \ge 1} = (2, 3, 5, 7, 11, \dots)$ be the sequence of primes, and set
+$D_b(n) := \sum_{j=1}^n L_b(p_j)$ and $r_b(n) := b^{D_b(n)} \bmod p_n$. Concatenating the
+base-$b$ digits of $r_b(n)$ defines the \emph{prime-residue concatenation constants}
+$R_b^{\mathrm{keep}}$ (retaining $0$ as a single digit) and $R_b^{\mathrm{skip}}$ (omitting $0$).
+Since $r_b(n) = 0 \iff p_n \mid b$, the two constants satisfy exact rational affine relations:
+\begin{align*}
+  R_{10}^{\mathrm{keep}} &= 0.010419271216826181\ldots = \frac{1}{100} R_{10}^{\mathrm{skip}} + \frac{9}{1000}, \\
+  R_6^{\mathrm{keep}} &= (0.0011012554122110\ldots)_6 = \frac{1}{36} R_6^{\mathrm{skip}}.
+\end{align*}
+
+\begin{definition}[Iterated residue operator $\Tb$]\label{def:iterated}
+Starting from $\mathbf{x}^{(0)} = (p_1, p_2, \dots)$, define $\mathbf{x}^{(m)}$ inductively for
+$m \ge 1$ by:
+\begin{enumerate}
+  \item $D^{(m-1)}(k) := \sum_{j=1}^k L_b(x_j^{(m-1)})$,
+  \item $y_k^{(m)} := b^{D^{(m-1)}(k)} \bmod x_k^{(m-1)}$,
+  \item $\mathbf{x}^{(m)}$ is the subsequence of strictly positive terms $y_k^{(m)} > 0$ (absorbing
+    zeros).
+\end{enumerate}
+\end{definition}
+
+Although the first-level normalized prime residues $r_b(n)/p_n$ appear empirically equidistributed,
+iterating $\Tb$ triggers an irreversible $\Pb$-adic collapse into the fixed attractor~$0$.
+
+\begin{theorem}[$\Pb$-adic ratchet collapse and finite-prefix extinction]\label{thm:3}
+Fix an integer base $b \ge 2$ with prime divisor set $\Pb = \{q \text{ prime} : q \mid b\}$. For
+any positive integer $x = s_b(x) \cdot u_b(x)$ and exponent $D \ge 1$, set $y := b^D \bmod x$.
+Whenever the valuation threshold
+\begin{equation}\label{eq:star}
+  D \cdot v_q(b) \ge v_q(x) \qquad \forall\, q \in \Pb \tag{$\star$}
+\end{equation}
+holds, the transition $x \mapsto y$ obeys:
+\begin{enumerate}
+  \item \emph{(Monotone $\Pb$-adic ratchet)} If $y > 0$, then $v_q(y) \ge v_q(x)$ for every
+    $q \in \Pb$; equivalently, $s_b(x) \mid s_b(y)$.
+  \item \emph{(Exact $b$-smooth absorption criterion)} $y = 0$ if and only if $u_b(x) = 1$ (i.e.,
+    $x$ is $b$-smooth).
+  \item \emph{(Strict coprime-part descent)} If $u_b(x) > 1$, then $y > 0$ and
+    $1 \le u_b(y) \le u_b(x) - 1 < u_b(x)$.
+  \item \emph{(Unconditional finite-prefix total extinction)} For every finite initial prefix
+    $\mathbf{x}^{(0)} = (p_1, \dots, p_N)$, the iterated stream $\mathbf{x}^{(m)}$ collapses
+    deterministically to the empty sequence in finitely many steps $M(N) \le p_N$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Write $s = s_b(x)$ and $u = u_b(x)$, so $x = su$ with $\gcd(u, b) = 1$.
+
+(1) Under~\eqref{eq:star}, $q^{v_q(x)} \mid b^D$ for every $q \in \Pb$, so $s \mid b^D$. Since
+$s \mid x$ and $y = b^D - \lfloor b^D/x \rfloor x$, it follows that $s \mid y$. Hence $y > 0$
+implies $v_q(y) \ge v_q(x)$ for all $q \in \Pb$.
+
+(2) If $u = 1$, then $x = s \mid b^D$, so $y = b^D \bmod x = 0$. Conversely, if $y = 0$, then
+$u \mid x \mid b^D$; since $\gcd(u, b) = 1$, we must have $u = 1$.
+
+(3) If $u > 1$, then $y > 0$ by~(2), and $y = s \cdot u'$ by~(1) for an integer $u'$ with
+$1 \le u' < u$ (since $0 < y < x = su$). Factoring $u' = s_b(u') \cdot u_b(y)$ with
+$s_b(u') \ge 1$ gives $u_b(y) = u'/s_b(u') \le u' \le u - 1 < u$.
+
+(4) Even if~\eqref{eq:star} fails (which can only occur near the very head of the stream where
+$D < v_q(x)/v_q(b)$), we unconditionally have $0 \le y = b^D \bmod x \le x - 1 < x$ for every
+surviving term $x \ge 1$. Thus $\max(\mathbf{x}^{(m)}) < \max(\mathbf{x}^{(m-1)})$ strictly at
+every iteration until $\mathbf{x}^{(m)} = \varnothing$ in at most $p_N$ steps.
+\end{proof}
+
+\subsection{Verified collapse dynamics and the base \texorpdfstring{$6$}{6} versus base \texorpdfstring{$10$}{10} crossover}
+
+Heuristically, under~\eqref{eq:star} each surviving coprime part $u$ maps to
+$u' \equiv (b^D/s) \bmod u \in \{1, \dots, u-1\}$, which acquires a prime factor $q \in \Pb$ with
+approximate probability $1 - \varphi(b)/b$. Any such factor transfers permanently from $u'$ into
+$s_b(y)$, shrinking $u$ geometrically while ratcheting $v_q$ upward. Consequently, bases with a
+larger smooth-factor density $1 - \varphi(b)/b$---such as $b = 6$ ($2/3 \approx 66.7\%$) versus
+$b = 10$ ($3/5 = 60.0\%$)---collapse faster in the bulk and reach extinction earlier, though
+finite-sample fluctuations can produce an early-level crossover.
+
+In \texttt{verify\_paper4.py}, all three exact laws of Theorem~\ref{thm:3} under~\eqref{eq:star}
+are verified with \emph{zero violations} for $N = 10{,}000$ primes:
+\begin{itemize}
+  \item $b = 10$ ($\mathcal{P}_{10} = \{2, 5\}$): ratchet ($39{,}876/39{,}876$), coprime descent
+    ($39{,}876/39{,}876$), and absorption ($49{,}874/49{,}874$); total extinction at \textbf{Level~16}.
+  \item $b = 6$ ($\mathcal{P}_6 = \{2, 3\}$): ratchet ($35{,}867/35{,}867$), coprime descent
+    ($35{,}867/35{,}867$), and absorption ($45{,}865/45{,}865$); total extinction at \textbf{Level~15}.
+\end{itemize}
+Table~\ref{tab:collapse} documents the exact trajectory and the \emph{base~$6$ versus base~$10$
+crossover}: at Level~$1$ both bases absorb $2/10{,}000$ primes ($p \mid b$); at Level~$2$,
+base~$10$ briefly leads with $86/10{,}000$ ($0.86\%$) absorbed versus $82/10{,}000$ ($0.82\%$) for
+base~$6$; by Level~$3$, base~$6$ overtakes ($897$ vs.\ $741$ absorbed), widens its lead sharply by
+Level~$5$ ($5{,}056$ vs.\ $4{,}179$, i.e., $50.56\%$ vs.\ $41.79\%$), and reaches total extinction
+at Level~$15$ versus Level~$16$ for base~$10$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact iterated residue collapse for $N = 10{,}000$ primes in bases $b = 10$
+($\mathcal{P}_{10}=\{2,5\}$) and $b = 6$ ($\mathcal{P}_6=\{2,3\}$). All entries are exact finite
+stream statistics from \texttt{verify\_paper4.py}, illustrating the crossover between Level~$2$
+($82$ vs.\ $86$ absorbed) and Level~$3$ ($897$ vs.\ $741$).}\label{tab:collapse}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}r|rrrrr|rrrrr@{}}
+\toprule
+ & \multicolumn{5}{c|}{Base $b = 10$ ($1-\varphi(10)/10 = 60.0\%$)} & \multicolumn{5}{c}{Base $b = 6$ ($1-\varphi(6)/6 = 66.7\%$)} \\
+Lvl & Alive & CumAbs & $\operatorname{mean}(u)$ & $\E[v_2]$ & $\E[v_5]$ & Alive & CumAbs & $\operatorname{mean}(u)$ & $\E[v_2]$ & $\E[v_3]$ \\
+\midrule
+ 1 & 9,998 &      2 & 13,825.4 & 0.982 & 0.257 & 9,998 &      2 & 12,258.4 & 1.006 & 0.501 \\
+ 2 & 9,914 &     86 &  3,862.6 & 1.993 & 0.522 & 9,918 &     82 &  2,953.4 & 2.014 & 1.041 \\
+ 3 & 9,259 &    741 &  1,128.2 & 2.853 & 0.719 & 9,103 &    897 &    792.3 & 2.840 & 1.430 \\
+ 4 & 7,871 &  2,129 &    374.3 & 3.533 & 0.832 & 7,317 &  2,683 &    226.6 & 3.450 & 1.670 \\
+ 5 & 5,821 &  4,179 &    136.6 & 4.015 & 0.858 & 4,944 &  5,056 &     79.4 & 3.861 & 1.788 \\
+ 6 & 3,662 &  6,338 &     53.3 & 4.336 & 0.838 & 2,701 &  7,299 &     31.3 & 4.034 & 1.828 \\
+ 7 & 1,942 &  8,058 &     22.3 & 4.536 & 0.778 & 1,232 &  8,768 &     16.0 & 4.162 & 1.800 \\
+ 8 &   914 &  9,086 &     10.5 & 4.553 & 0.778 &   475 &  9,525 &      6.8 & 4.339 & 1.779 \\
+10 &   112 &  9,888 &      4.6 & 4.839 & 0.643 &    36 &  9,964 &      5.7 & 4.444 & 1.444 \\
+13 &     3 &  9,997 &      1.0 & 3.333 & 0.333 &     2 &  9,998 &      1.0 & 4.000 & 1.000 \\
+15 &     1 &  9,999 &      1.0 & 1.000 & 0.000 &     0 & 10,000 &      0.0 &  ---  &  ---  \\
+16 &     0 & 10,000 &      0.0 &  ---  &  ---  &     0 & 10,000 &      0.0 &  ---  &  ---  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Open Problems and Reproducibility}\label{sec:conclusions}
+% ===========================================================================
+
+Three natural problems remain open beyond the proved theorems of Sections~\ref{sec:fermat-crt}--\ref{sec:ratchet}:
+\begin{enumerate}
+  \item \emph{Complement vanishing (Conjecture~\ref{conj:global-mean}):} Prove unconditionally
+    that $\ln N \cdot \Delta_b^{\mathrm{comp}}(N) \to 0$ and that $C_b(\infty)$ converges,
+    upgrading the finite-$K$ covered-set asymptotic of Proposition~\ref{prop:covered} to a global
+    mean-value theorem for $M_b(N)$.
+  \item \emph{Equidistribution of punctuated orbits:} Establish whether $(y_n) = (\{b^n/L_n\})$ is
+    equidistributed modulo~$1$ for $b \ge 3$ (removing the hypothesis in Theorem~\ref{thm:2D}(2)),
+    and whether $\Nb(\mathbf{c})(n)$ in cumulative mode is equidistributed for irrational-root
+    linear recurrences such as Fibonacci, Pell, and Tribonacci sequences.
+  \item \emph{Logarithmic extinction depth:} Prove that the finite-prefix extinction depth $M(N)$
+    of Theorem~\ref{thm:3} satisfies $M(N) = \Theta(\log p_N)$ with leading constant strictly
+    decreasing in the smooth-factor density $1 - \varphi(b)/b$.
+\end{enumerate}
+
+Every exact theorem verification, certified rational bracket, and empirical table in this paper is
+reproduced from a clean checkout in under $25\,\mathrm{s}$ by running
+\texttt{python3 paper4/verify\_paper4.py} using only the Python~3 standard library.
+
+\begin{thebibliography}{9}
+
+\bibitem{Ch33}
+D.~G.~Champernowne,
+\emph{The construction of decimals normal in the scale of ten},
+J.\ London Math.\ Soc.\ \textbf{8} (1933), 254--260.
+
+\bibitem{CE46}
+A.~H.~Copeland and P.~Erd\H{o}s,
+\emph{Note on normal numbers},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), 857--860.
+
+\bibitem{EP85}
+P.~Erd\H{o}s and C.~Pomerance,
+\emph{On the normal number of prime factors of $\varphi(n)$},
+Rocky Mountain J.\ Math.\ \textbf{15} (1985), 343--352.
+
+\bibitem{KN74}
+L.~Kuipers and H.~Niederreiter,
+\emph{Uniform Distribution of Sequences},
+Wiley-Interscience, New York, 1974.
+
+\bibitem{KP05}
+P.~Kurlberg and C.~Pomerance,
+\emph{On the periods of linear congruential and power generators},
+Acta Arith.\ \textbf{119} (2005), 149--169.
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Pierce, Engel, and L\"uroth expansions of Copeland--Erd\H{o}s and Champernowne concatenation constants},
+preprint, 2026.
+
+\bibitem{Na82}
+M.~Nair,
+\emph{On Chebyshev-type inequalities for primes},
+Amer.\ Math.\ Monthly \textbf{89} (1982), 126--129.
+
+\bibitem{RS62}
+J.~B.~Rosser and L.~Schoenfeld,
+\emph{Approximate formulas for some functions of prime numbers},
+Illinois J.\ Math.\ \textbf{6} (1962), 64--94.
+
+\end{thebibliography}
+
+\end{document}
