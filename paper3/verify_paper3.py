@@ -667,6 +667,37 @@ def _divisors(n: int) -> list[int]:
     return small + large[::-1]
 
 
+def _prime_factorization(n: int) -> dict[int, int]:
+    """Return prime factorization {p: e_p} of positive integer n."""
+    factors: dict[int, int] = {}
+    d = 2
+    while d * d <= n:
+        while n % d == 0:
+            factors[d] = factors.get(d, 0) + 1
+            n //= d
+        d += 1 if d == 2 else 2
+    if n > 1:
+        factors[n] = factors.get(n, 0) + 1
+    return factors
+
+
+def _ratio_density_params(u: int, v: int) -> tuple[int, int, set[int]]:
+    """Compute (A, R(v), CRT residue classes mod A*v) for coprime u, v >= 1."""
+    A = 1
+    for p, e in _prime_factorization(u * (u + v)).items():
+        A *= p ** ((e + 1) // 2)
+    assert math.gcd(A, v) == 1
+    fac_v = _prime_factorization(v)
+    if fac_v.get(2, 0) >= 2 or any(p % 4 == 3 for p in fac_v):
+        r_v = 0
+    else:
+        r_v = 1 << sum(1 for p in fac_v if p != 2)
+    period = A * v
+    res_crt = {r for r in range(period) if r % A == 0 and (r * r + 1) % v == 0}
+    assert len(res_crt) == r_v
+    return A, r_v, res_crt
+
+
 def simultaneous_param_map(b: int) -> dict[int, tuple[int, int]]:
     """Bijective divisor parametrization (u, v) -> h = B*u/(u+v) for B = b^2."""
     B = b * b
@@ -1059,6 +1090,57 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         f"full Fraction scan = {t_scan_ms:.1f} ms)"
     )
 
+    # Corollary cor:ratio-density: full-period Av verification for all coprime 1 <= u, v <= 20
+    ratio_pair_count = 0
+    ratio_adm_count = 0
+    for u in range(1, 21):
+        for v in range(1, 21):
+            if math.gcd(u, v) != 1:
+                continue
+            ratio_pair_count += 1
+            A, r_v, res_crt = _ratio_density_params(u, v)
+            period = A * v
+            adm_bases: list[int] = []
+            for b in range(2, period + 2):
+                B = b * b
+                cond_div = (B % u == 0) and (B % (u + v) == 0) and ((B + 1) % v == 0)
+                cond_term = B % (u + v) == 0
+                if cond_term:
+                    h_uv = (B // (u + v)) * u
+                    cond_term = (1 <= h_uv < B) and ((B * B) % h_uv == 0) and ((B * B + h_uv) % (B - h_uv) == 0)
+                assert cond_div == cond_term
+                if cond_div:
+                    adm_bases.append(b)
+                    h_uv = (B // (u + v)) * u
+                    D_uv = B * B + h_uv
+                    fh_uv = Fraction(1, b) + Fraction(b, D_uv)
+                    tfh_uv = Fraction(1, b) - Fraction(b, D_uv)
+                    assert engel_exact_fraction(fh_uv) == [b, B + 1, ((B + 1) * (u + v)) // v - 1]
+                    assert pierce_exact_fraction(tfh_uv) == [b, B, (B * (u + v)) // u + 1]
+            assert len(adm_bases) == r_v
+            assert {b % period for b in adm_bases} == res_crt
+            ratio_adm_count += len(adm_bases)
+    assert ratio_pair_count == 255
+
+    # Concrete example h = B/6: (u, v) = (1, 5), A = 6, v = 5, Av = 30, R(5) = 2,
+    # b = 12, 18 (mod 30), density = 1/15, exactly 66 bases in 2 <= b <= 1000.
+    A_b6, r_b6, res_b6 = _ratio_density_params(1, 5)
+    assert A_b6 == 6 and r_b6 == 2 and res_b6 == {12, 18}
+    assert Fraction(r_b6, A_b6 * 5) == Fraction(1, 15)
+    b6_bases: list[int] = []
+    for b in range(2, 1001):
+        B = b * b
+        ok_b6 = (B % 6 == 0) and ((B * B) % (B // 6) == 0) and ((B * B + B // 6) % (B - B // 6) == 0)
+        assert ok_b6 == (b % 30 in (12, 18))
+        if ok_b6:
+            b6_bases.append(b)
+            h_b6 = B // 6
+            D_b6 = B * B + h_b6
+            assert engel_exact_fraction(Fraction(1, b) + Fraction(b, D_b6)) == [b, B + 1, (6 * (B + 1)) // 5 - 1]
+            assert pierce_exact_fraction(Fraction(1, b) - Fraction(b, D_b6)) == [b, B, 6 * B + 1]
+    assert len(b6_bases) == 66
+    assert b6_bases == [b for b in range(2, 1001) if b % 30 in (12, 18)]
+
     # Formal Laurent trace of f_h (h = 1, 2, 5)
     for h in (1, 2, 5):
         f_h = [Fraction(0)] * 45
@@ -1262,6 +1344,8 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         f"ALL {pair_count} (b,h) pairs (b<=40) & {pair_count_200} Divisor-Termination pairs "
         f"(b<=200: {engel_term_count} Engel, {pierce_term_count} Pierce, {simul_term_count}/{simul_term_count} bijective simultaneous, "
         f"{equal_3rd_count} equal-3rd midpoints, {off_mid3_count} odd-3k off-midpoints, {comp_6k_count} complementary 6|b), "
+        f"fixed-ratio density across {ratio_pair_count} coprime pairs (1<=u,v<=20, {ratio_adm_count} period-Av bases) "
+        f"& h=B/6 ({len(b6_bases)} bases in 2..1000), "
         f"even-tail survival/step-3 break (b=2..20), sin/sinh closed forms (b=1..20 / 2..20), "
         f"and symbolic + interval Engel congruence thresholds for sin(1/b) & arctan(1/b). 0 errors."
     )
