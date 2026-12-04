@@ -29,7 +29,7 @@ Classical series representations of real numbers—such as Engel, Pierce, and L�
 
 On $\mathcal{C}$, IEEE-754 `float64` diverges at term $k = 7$ (Pierce), $k = 9$ (Engel), $k = 16$ (continued fraction), and $k = 21$ (Lüroth). Even at 1,000 decimal digits, both `decimal.Decimal` and `mpmath.mpf` silently emit wrong terms at $k = 73$ (Pierce) and $k = 74$ (Engel), and by $k = 947/948$ (continued fraction) and $k = 1{,}186$ (Lüroth). Conversely, `ceexp` certifies 2,155 Pierce, 2,136 Engel, 969,344 continued-fraction, and 1,125,611 Lüroth terms from $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$, halting at the exact boundary where $[L, U]$ straddles two cylinders. Researchers publishing integer sequences to the OEIS or testing conjectures across bases $b \ge 2$ need lightweight software that proves every emitted term over an exact enclosure, scales to $10^6$-digit inputs in seconds rather than $O(N^2)$ hours, and symbolically analyzes base-$b$ concatenations in $\mathbb{Q}((t))$ ($t = 1/b$).
 
-Interval certification also changes concrete engineering and metrology decisions when inputs carry finite tolerances. In polyphase audio resampling ($44.1 \to 48\,\text{kHz}$), with maximum denominator $160$ and $\pm 5\,\text{ppm}$ clock tolerance around $48/44.1$, `ceexp` certifies that $160/147$ is the unique optimal rational approximation across the entire interval; at $\pm 50\,\text{ppm}$ the endpoints diverge ($160/147$ vs. $123/113$), with an exact symmetric uniqueness threshold near $27.655\,\text{ppm}$. Similarly, on CODATA 2022 $1\sigma$ uncertainty intervals for $1/\alpha$ and $m_p/m_e$, `ceexp` certifies 6 and 7 continued-fraction terms respectively and stops cleanly where endpoint divergence reflects measurement uncertainty rather than emitting spurious higher-order quotients.
+Interval certification also changes concrete engineering and metrology decisions when inputs carry finite tolerances (reproducible via `paper/reproduce_applications.py --verify`). In polyphase audio resampling ($44.1 \to 48\,\text{kHz}$, maximum denominator $160$), passing a custom rational-approximation `interval_certifier` (with `expansion=None`) to `certify_rational_interval` certifies that $160/147$ is the unique optimal fraction across a $\pm 5\,\text{ppm}$ clock tolerance around $48000/44100$; at $\pm 50\,\text{ppm}$ the endpoints diverge ($160/147$ vs. $123/113$), with an exact symmetric uniqueness threshold of $3125/113 \approx 27.655\,\text{ppm}$. Conversely, on CODATA 2022 $1\sigma$ uncertainty intervals for $1/\alpha$ ($137.035999177 \pm 0.000000021$) and $m_p/m_e$ ($1836.152673426 \pm 0.000000032$), calling the built-in `continued_fraction` rational-interval certifier directly (`certify_rational_interval("continued_fraction", lo, hi)`) certifies 6 and 7 fractional continued-fraction terms respectively and stops cleanly where endpoint divergence reflects measurement uncertainty rather than emitting spurious higher-order quotients.
 
 # State of the field
 
@@ -66,7 +66,7 @@ assert res.ok and restored.guarantee_level
 
 # Performance and reproducible benchmarks
 
-Running `paper/reproduce_joss_table.py --verify` measures local wall-clock timings on the host machine for comparison and deterministically verifies only hardware-independent outputs—input/term SHA-256 digests, certified term counts, and `float64`/`Decimal`/`mpmath` divergence indices—against `paper/expected_joss_results.json` (timings are not asserted across hardware). Baseline 1M-digit `stdlib` runs were executed single-threaded on an Intel Core i5-10300H @ 2.50 GHz (Linux x86_64), Python 3.12.3, `ceexp` core `v1.4.8` (`qa` tree `v1.5.0.dev0`), pure `stdlib` engine (no `gmpy2`), and `mpmath 1.2.1` on $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$ (`copeland_erdos_digits(1_000_000)` takes **0.140 s**; SHA-256 `d8ac8e89303c4476`), reporting **(a)** $K = 20$ pre-loaded terms, **(b)** full pre-loaded prefixes, and **(c)** end-to-end generation plus certification:
+Running `paper/reproduce_joss_table.py --verify` (alongside `paper/reproduce_applications.py --verify` for the resampling and CODATA 2022 examples) measures local wall-clock timings on the host machine for comparison and deterministically verifies only hardware-independent outputs—input/term SHA-256 digests, certified term counts, and `float64`/`Decimal`/`mpmath` divergence indices—against `paper/expected_joss_results.json` (timings are not asserted across hardware). Baseline 1M-digit `stdlib` runs were executed single-threaded on an Intel Core i5-10300H @ 2.50 GHz (Linux x86_64), Python 3.12.3, `ceexp` core `v1.4.8` (`qa` tree `v1.5.0.dev0`), pure `stdlib` engine (no `gmpy2`), and `mpmath 1.2.1` on $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$ (`copeland_erdos_digits(1_000_000)` takes **0.140 s**; SHA-256 `d8ac8e89303c4476`), reporting **(a)** $K = 20$ pre-loaded terms, **(b)** full pre-loaded prefixes, and **(c)** end-to-end generation plus certification:
 
 | Expansion | `float64` fails ($k$) | `Decimal(1000)` / `mpmath(1000)` ($k$) | (a) Top-20 pre-loaded (ms) | (b) Full pre-loaded (s) | (c) End-to-end top-20 / full | Certified (1M) | Full SHA-256 (prefix) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -75,14 +75,14 @@ Running `paper/reproduce_joss_table.py --verify` measures local wall-clock timin
 | Continued fraction | 16 | 947 / 948 | 0.79 | 18.798 | 158.48 ms / 18.939 s | 969,344 | `a44cc91f249e1515` |
 | Lüroth | 21 | 1,186 / 1,186 | 0.74 | 6.720 | 148.65 ms / 6.861 s | 1,125,611 | `d9813403e4b8ad3d` |
 
-Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests (`2.994 s` for 1M-digit Lüroth; `3.000 s` for CF). On the `v1.5.0.dev0` (`qa`) tree (Intel Core i5-10300H, Python 3.12.3, `gmpy2 2.3.2`), $N = 10^7$-digit stress runs certify all four expansions with `11–12 ms` 20-term query latency; counts, SHA-256 digests, and built-wheel hash parity are reproducible via `benchmarks/stress_10m_and_wheel.py --full-all`. To isolate peak resident set size (RSS) cleanly per algorithm without cross-run memory retention, each row below was measured in an independent subprocess on pre-loaded $10^7$-digit input:
+Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests (`2.994 s` for 1M-digit Lüroth; `3.000 s` for CF). On the `v1.5.0.dev0` (`qa` commit `3259532`, with 16-step continued-fraction block composition; Intel Core i5-10300H, Python 3.12.3, `gmpy2 2.3.2`), $N = 10^7$-digit stress runs certify all four expansions with `10–11 ms` 20-term query latency; counts, SHA-256 digests, and built-wheel hash parity are reproducible via `benchmarks/stress_10m_and_wheel.py --full-all`. To isolate peak resident set size (RSS) cleanly per algorithm without cross-run memory retention, each row below was measured in an independent subprocess on pre-loaded $10^7$-digit input:
 
 | Expansion ($N = 10^7$, `gmpy2 2.3.2`) | Certified terms | Pre-loaded wall time | Peak RSS |
 | :--- | ---: | ---: | ---: |
-| Engel | 6,799 | 6.64 s | 106.7 MiB |
-| Pierce | 6,787 | 6.64 s | 106.3 MiB |
-| Continued fraction | 9,701,394 | 37.31 s | 257.3 MiB |
-| Lüroth | 11,254,679 | 33.63 s | 214.5 MiB |
+| Engel | 6,799 | 6.65 s | 107.2 MiB |
+| Pierce | 6,787 | 6.55 s | 106.1 MiB |
+| Continued fraction | 9,701,394 | 31.29 s | 259.6 MiB |
+| Lüroth | 11,254,679 | 31.12 s | 207.6 MiB |
 
 # Research impact and verification
 
@@ -90,7 +90,7 @@ Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-
 
 # AI usage disclosure
 
-Large-language-model coding assistants were used during `ceexp` development for boilerplate module refactoring, `unittest` and property-test scaffolding, JSON certificate/CLI plumbing, benchmark script drafting, and editorial copy-editing of this manuscript. All mathematical theorems, interval-certification invariants, formal $\mathbb{Q}((t))$ proofs, benchmark methodology, and verification suites were designed, reviewed, and independently verified by the author—who takes full responsibility for all code and text—against exact rational oracles, OEIS reference sequences, `ruff`/`mypy` checks, and deterministic SHA-256 reproduction tests.
+The Gemini-family / Antigravity AI coding assistant was used during `ceexp` development for boilerplate module refactoring, `unittest` and property-test scaffolding, JSON certificate and CLI plumbing, benchmark script drafting, and editorial copy-editing of this manuscript. All mathematical theorems, interval-certification invariants, formal $\mathbb{Q}((t))$ proofs, benchmark methodology, and verification suites were designed, reviewed, and independently verified by the author—who takes full responsibility for all code and text—against exact rational oracles, OEIS reference sequences, `ruff`/`mypy` checks, and deterministic SHA-256 reproduction tests.
 
 # Acknowledgements
 
