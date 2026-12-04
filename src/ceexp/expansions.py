@@ -80,9 +80,26 @@ def _floor_div_rem(d: int, n: int) -> tuple[int, int]:
 
 
 def _validate_max_terms(max_terms: int | None) -> int | None:
-    if max_terms is not None and max_terms < 0:
+    if max_terms is None:
+        return None
+    if isinstance(max_terms, bool) or not isinstance(max_terms, int):
+        raise TypeError(f"max_terms must be int or None, got {type(max_terms).__name__}")
+    if max_terms < 0:
         raise ValueError("max_terms must be non-negative or None")
     return max_terms
+
+
+def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, ...]:
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    out: list[int] = []
+    for d in base_digits:
+        if isinstance(d, bool) or not isinstance(d, int):
+            raise TypeError(f"base_digits must contain integers, got {type(d).__name__}")
+        if not (0 <= d < base):
+            raise ValueError(f"digit {d!r} out of range for base {base}")
+        out.append(d)
+    return tuple(out)
 
 
 def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
@@ -576,31 +593,91 @@ def _certified_cf_block_recursive(
     return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
 
 
+def _certify_greedy_interval(
+    lo: int,
+    hi: int,
+    d: int,
+    max_terms: int | None,
+) -> list[int]:
+    """Exact greedy Egyptian (Fibonacci-Sylvester) interval certification on [lo/d, hi/d].
+
+    On each unit-fraction cylinder (1/a, 1/(a - 1)], the remainder map x -> x - 1/a
+    is strictly increasing and maps [lo, hi] onto [lo - 1/a, hi - 1/a]. Advances while
+    lo > 0 and both endpoints share ceil(1/lo) == ceil(1/hi), stopping immediately if
+    lo reaches 0 while hi > 0 (since lo terminated while hi still has further terms).
+    """
+    max_terms = _validate_max_terms(max_terms)
+    if max_terms == 0 or lo <= 0 or hi < lo or d <= 0:
+        return []
+    if lo == hi:
+        cap = 64 if max_terms is None else max_terms
+        out_pt: list[int] = []
+        while lo > 0 and len(out_pt) < cap:
+            a, rem = _ceil_div_rem(d, lo)
+            out_pt.append(int(a))
+            if rem == 0:
+                break
+            lo = rem
+            d *= a
+        return out_pt
+    out: list[int] = []
+    while lo > 0 and (max_terms is None or len(out) < max_terms):
+        a_lo, lo_next = _ceil_div_rem(d, lo)
+        a_hi, _ = _ceil_div_rem(d, hi)
+        if a_lo != a_hi:
+            break
+        out.append(int(a_lo))
+        if lo_next == 0:
+            break
+        hi = lo_next + a_lo * (hi - lo)
+        lo = lo_next
+        d = d * a_lo
+    return out
+
+
+def _certified_greedy_digits(digits: str, max_terms: int | None = None) -> list[int]:
+    max_terms = _validate_max_terms(max_terms)
+    n_len = len(digits)
+    if n_len == 0 or max_terms == 0:
+        return []
+    lo = _digits_to_mpz_or_int(digits)
+    if lo <= 0:
+        return []
+    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    return _certify_greedy_interval(lo, lo + 1, d, max_terms)
+
+
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
 ) -> tuple[str | None, int | None]:
-    """Return (mode, max_terms) if `expansion` is eligible for recursive block certification.
+    """Return (mode, max_terms) if `expansion` is eligible for exact fast interval certification.
 
-    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` / ``continued_fraction``
-    (or a ``functools.partial`` binding keyword arguments only, with no positional args and
-    default ``guard=40``) is accepted. Arbitrary wrappers (including ``functools.wraps``
-    decorators) are never unwrapped because they may alter the underlying mathematical function.
+    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` / ``continued_fraction`` /
+    ``greedy_egyptian`` (or a ``functools.partial`` binding keyword arguments only, with no
+    positional args and default ``guard=40``) is accepted. Arbitrary wrappers (including
+    ``functools.wraps`` decorators) are never unwrapped because they may alter the
+    underlying mathematical function.
     """
     target: Callable[..., list[int]] = expansion
-    merged_kw = dict(kw)
-    if isinstance(target, functools.partial):
+    partial_kw: dict[str, Any] = {}
+    chain: list[functools.partial[Any]] = []
+    while isinstance(target, functools.partial):
         if target.args:
             return None, None
-        if target.keywords:
-            merged_kw = {**target.keywords, **merged_kw}
+        chain.append(target)
         target = target.func
+    for layer in reversed(chain):
+        if layer.keywords:
+            partial_kw.update(layer.keywords)
+    merged_kw = {**partial_kw, **kw}
 
+    if "max_terms" in merged_kw:
+        _validate_max_terms(merged_kw["max_terms"])
     if any(k not in ("max_terms", "guard") for k in merged_kw):
         return None, None
     if merged_kw.get("guard", 40) != 40:
         return None, None
-    raw_max = merged_kw.get("max_terms", None)
-    max_terms = None if raw_max is None else _validate_max_terms(int(raw_max))
+    max_terms = _validate_max_terms(merged_kw.get("max_terms", None))
     if target is engel:
         return "engel", max_terms
     if target is pierce:
@@ -609,6 +686,8 @@ def _resolve_fast_mode(
         return "luroth", max_terms
     if target is continued_fraction:
         return "continued_fraction", max_terms
+    if target is greedy_egyptian:
+        return "greedy_egyptian", max_terms
     return None, None
 
 
@@ -717,6 +796,8 @@ def certified_interval(
     """
     _validate_certifier_args(expansion, interval_certifier)
     _validate_decimal_digits(digits)
+    if "max_terms" in kw:
+        _validate_max_terms(kw["max_terms"])
     if interval_certifier is not None:
         max_terms = _validate_max_terms(kw.pop("max_terms", None))
         if kw:
@@ -738,16 +819,19 @@ def certified_interval(
         # Skip the final prefix step if within 1/16 of n_len to avoid duplicate work on PARTIAL inputs.
         while k * 16 < n_len * 15:
             prefix = digits[:k]
-            res = (
-                _certified_cf_block_recursive(prefix, max_terms=max_terms)
-                if mode == "continued_fraction"
-                else _certified_block_recursive(mode, prefix, max_terms=max_terms)
-            )
+            if mode == "continued_fraction":
+                res = _certified_cf_block_recursive(prefix, max_terms=max_terms)
+            elif mode == "greedy_egyptian":
+                res = _certified_greedy_digits(prefix, max_terms=max_terms)
+            else:
+                res = _certified_block_recursive(mode, prefix, max_terms=max_terms)
             if len(res) >= max_terms:
                 return res[:max_terms]
             k *= 2
     if mode == "continued_fraction":
         return _certified_cf_block_recursive(digits, max_terms=max_terms)
+    if mode == "greedy_egyptian":
+        return _certified_greedy_digits(digits, max_terms=max_terms)
     if mode is not None:
         return _certified_block_recursive(mode, digits, max_terms=max_terms)
     builtin_target = _unwrap_builtin_target(expansion)
@@ -788,9 +872,10 @@ def certified_base_interval(
     ``assume_interval_cylinders=True`` to silence the ``UserWarning``.
     """
     _validate_certifier_args(expansion, interval_certifier)
-    if base < 2:
-        raise ValueError(f"base must be >= 2, got {base}")
-    n_len = len(base_digits)
+    bd_tuple = _validate_base_digits(base_digits, base)
+    if "max_terms" in kw:
+        _validate_max_terms(kw["max_terms"])
+    n_len = len(bd_tuple)
     if interval_certifier is not None:
         max_terms = _validate_max_terms(kw.pop("max_terms", None))
         if kw:
@@ -799,20 +884,20 @@ def certified_base_interval(
             )
         if n_len == 0 or max_terms == 0:
             return []
-        lo_int = int_from_base_digits(base_digits, base)
+        lo_int = int_from_base_digits(bd_tuple, base)
         den = base**n_len
         res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
         return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
 
     assert expansion is not None
+    mode, max_terms = _resolve_fast_mode(expansion, kw)
     if n_len == 0:
         if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
             _warn_custom_expander()
         return []
-    lo_int = int_from_base_digits(base_digits, base)
-    mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode is not None and max_terms == 0:
         return []
+    lo_int = int_from_base_digits(bd_tuple, base)
     if gmpy2 is not None:
         lo: int = gmpy2.mpz(lo_int)
         d: int = gmpy2.mpz(base) ** n_len
@@ -821,6 +906,8 @@ def certified_base_interval(
         d = base**n_len
     if mode == "continued_fraction":
         return _certify_rec_cf(lo, d, lo + 1, d, max_terms)
+    if mode == "greedy_egyptian":
+        return _certify_greedy_interval(lo, lo + 1, d, max_terms)
     if mode is not None:
         if lo <= 0:
             return []

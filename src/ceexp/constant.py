@@ -190,12 +190,14 @@ def champernowne_digits(n_digits: int, base: int = 10) -> list[int]:
 
 def int_from_base_digits(digits: Sequence[int], base: int) -> int:
     """Convert a base-`base` digit sequence to int via divide-and-conquer."""
-    if base < 2:
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
     n = len(digits)
     if n == 0:
         return 0
     for d in digits:
+        if isinstance(d, bool) or not isinstance(d, int):
+            raise TypeError(f"base_digits must contain integers, got {type(d).__name__}")
         if not (0 <= d < base):
             raise ValueError(f"digit {d!r} out of range for base {base}")
 

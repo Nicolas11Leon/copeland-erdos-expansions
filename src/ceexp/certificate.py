@@ -22,10 +22,12 @@ from . import expansions as _exp
 from .constant import int_from_base_digits, int_from_digits, int_to_digits
 from .expansions import (
     _ceil_div_rem,
+    _certify_greedy_interval,
     _certify_rec,
     _certify_rec_cf,
     _digits_to_mpz_or_int,
     _floor_div_rem,
+    _validate_base_digits,
     _validate_decimal_digits,
     _validate_max_terms,
     _warn_custom_expander,
@@ -388,15 +390,17 @@ class ExpansionCertificate:
             for d in raw_base_digits:
                 if isinstance(d, bool) or not isinstance(d, int):
                     raise ValueError(f"base_digits must contain integers, got {d!r}")
+                if not (0 <= d < base):
+                    raise ValueError(f"base_digits entry {d!r} out of range for base {base}")
                 parsed_bd.append(d)
             base_digits = tuple(parsed_bd)
         else:
             raise ValueError("base_digits must be a sequence of ints or None")
-        max_terms = data.get("max_terms", None)
-        if max_terms is not None:
-            if isinstance(max_terms, bool) or not isinstance(max_terms, int):
-                raise ValueError(f"max_terms must be int or None, got {max_terms!r}")
-            _validate_max_terms(max_terms)
+        raw_max_terms = data.get("max_terms", None)
+        try:
+            max_terms = _validate_max_terms(raw_max_terms)
+        except TypeError as exc:
+            raise ValueError(f"max_terms must be int or None, got {raw_max_terms!r}") from exc
         guard = _validate_guard(data.get("guard", None))
         raw_terms = data["terms"]
         if not isinstance(raw_terms, list | tuple):
@@ -487,8 +491,9 @@ def certify_expansion(
     """
     from . import __version__
 
-    if base < 2:
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
+    max_terms = _validate_max_terms(max_terms)
 
     algo_name, fn, effective_max_terms, effective_guard, guarantee_level, _ = _resolve_expander(
         expansion, interval_certifier, algorithm, max_terms, guard
@@ -522,7 +527,7 @@ def certify_expansion(
         digits_field: str | None = digits
         base_digits_field: tuple[int, ...] | None = None
     else:
-        bd_tuple = tuple(int(d) for d in digits)
+        bd_tuple = _validate_base_digits(digits, base)
         terms_list = certified_base_interval(
             fn,
             bd_tuple,
@@ -592,6 +597,7 @@ def certify_rational_interval(
     """
     from . import __version__
 
+    max_terms = _validate_max_terms(max_terms)
     if isinstance(lo, bool) or not isinstance(lo, Fraction | int):
         raise TypeError(f"lo must be Fraction or int, got {type(lo).__name__}")
     if isinstance(hi, bool) or not isinstance(hi, Fraction | int):
@@ -790,25 +796,7 @@ def _recertify_rational_interval(
             return out_l
         return _certify_rec("luroth", lo_v, hi_v, den_v, max_terms, 4096)
     if algo == "greedy_egyptian":
-        if lo_v <= 0:
-            return []
-        if lo_v == hi_v:
-            cap = 64 if max_terms is None else max_terms
-            out_g: list[int] = []
-            n_g, d_g = lo_v, den_v
-            while n_g > 0 and len(out_g) < cap:
-                g = -(-d_g // n_g)
-                out_g.append(int(g))
-                n_g, d_g = n_g * g - d_g, d_g * g
-            return out_g
-        kw: dict[str, Any] = {"max_terms": max_terms} if max_terms is not None else {}
-        return [
-            int(t)
-            for t in common_prefix(
-                greedy_egyptian(lo_v, den_v, **kw),
-                greedy_egyptian(hi_v, den_v, **kw),
-            )
-        ]
+        return _certify_greedy_interval(lo_v, hi_v, den_v, max_terms)
     raise ValueError(f"unsupported built-in algorithm: {algo!r}")
 
 
@@ -858,19 +846,17 @@ def verify_certificate(
         )
 
     try:
-        if cert.base < 2:
+        if isinstance(cert.base, bool) or not isinstance(cert.base, int) or cert.base < 2:
             raise ValueError(f"base must be >= 2, got {cert.base}")
         if cert.guarantee_level not in _VALID_GUARANTEE_LEVELS:
             valid_gl = ", ".join(sorted(_VALID_GUARANTEE_LEVELS))
             raise ValueError(
                 f"guarantee_level must be one of ({valid_gl}), got {cert.guarantee_level!r}"
             )
-        if cert.max_terms is not None and (
-            isinstance(cert.max_terms, bool)
-            or not isinstance(cert.max_terms, int)
-            or cert.max_terms < 0
-        ):
-            raise ValueError("max_terms must be non-negative or None")
+        try:
+            _validate_max_terms(cert.max_terms)
+        except TypeError as exc:
+            raise ValueError("max_terms must be non-negative or None") from exc
         if cert.guard is not None:
             _validate_guard(cert.guard)
 
@@ -888,8 +874,11 @@ def verify_certificate(
                 raise ValueError("digits do not match interval endpoints (lo_num, hi_num, den)")
 
         if cert.base_digits is not None:
-            if any(d < 0 or d >= cert.base for d in cert.base_digits):
-                raise ValueError("base_digits out of range for base")
+            for d in cert.base_digits:
+                if isinstance(d, bool) or not isinstance(d, int):
+                    raise ValueError(f"base_digits must contain integers, got {d!r}")
+                if not (0 <= d < cert.base):
+                    raise ValueError("base_digits out of range for base")
             if len(cert.base_digits) == 0:
                 exp_lo_b, exp_hi_b, exp_den_b = "0", "1", "1"
             else:
