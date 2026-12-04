@@ -7,10 +7,13 @@ Package metadata:
 
 ## Classical Expansions (`ceexp.expansions`)
 
-- `certified_interval(expansion, digits: str, **kw) -> list[int]`  
-  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses recursive divide-and-conquer affine block certification for `engel`, `pierce`, and `luroth`, and recursive $2\times 2$ unimodular matrix half-GCD certification for `continued_fraction` (keeping `_certified_single_pass_reference` and `_cf_single_pass_reference` as differential-test oracles), automatically using `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
-- `certified_base_interval(expansion, base_digits: Sequence[int], base: int = 10, **kw) -> list[int]`  
-  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead.
+- `certified_interval(expansion, digits: str, *, interval_certifier=None, assume_interval_cylinders: bool = False, **kw) -> list[int]`  
+  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$.
+  - **Interval-Cylinder Theorem (mathematical scope):** Endpoint agreement $\operatorname{prefix}(L) \supseteq w$ and $\operatorname{prefix}(U) \supseteq w$ implies $\operatorname{prefix}(x) \supseteq w$ for every $x \in [L, U]$ if and only if every prefix cylinder $C(w) = \{x \in (0, 1) : \operatorname{prefix}(x) \supseteq w\}$ is an interval (quasimonotonicity). This property holds for all five built-in maps (`engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`).
+  - Uses recursive divide-and-conquer affine block certification for `engel`, `pierce`, and `luroth`, and recursive $2\times 2$ unimodular matrix half-GCD certification for `continued_fraction` (keeping `_certified_single_pass_reference` and `_cf_single_pass_reference` as differential-test oracles), automatically using `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
+  - For arbitrary custom maps whose prefix cylinders are not known to be intervals, pass `expansion=None` with an exact `interval_certifier(lo: Fraction, hi: Fraction, max_terms: int | None) -> list[int]` (passing both `expansion` and `interval_certifier`, or neither, raises `ValueError`). Passing a custom `expansion` without `interval_certifier` preserves backward-compatible endpoint comparison and emits a `UserWarning` unless `assume_interval_cylinders=True` is explicitly set.
+- `certified_base_interval(expansion, base_digits: Sequence[int], base: int = 10, *, interval_certifier=None, assume_interval_cylinders: bool = False, **kw) -> list[int]`  
+  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead. Supports the same `interval_certifier` and `assume_interval_cylinders` contract as `certified_interval`.
 - `detect_constant_runs(terms: Sequence[int], min_length: int = 2) -> list[tuple[int, int, int]]`  
   Returns `(start_0based, length, value)` for maximal contiguous constant runs.
 - `detect_periodic_echoes(terms: Sequence[int], min_repeats: int = 3, max_period: int = 12) -> list[tuple[int, int, tuple[int, ...]]]`  
@@ -21,6 +24,19 @@ Package metadata:
 - `continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]`
 - `certified(...)` *(deprecated)*: precision-halving heuristic; prefer `certified_interval`.
+
+## Exportable Certificates (`ceexp.certificate`)
+
+Pure-stdlib, self-contained certification artifacts with engine-independent SHA-256 digests (bit-identical across `stdlib` and `gmpy2`) and stateless independent verification:
+
+- `ExpansionCertificate` *(frozen dataclass)*:
+  - Fields: `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `terms`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine` (`"gmpy2"` or `"stdlib"`).
+  - Property `interval -> tuple[Fraction, Fraction]`: exact rational endpoints `(lo_num/den, hi_num/den)`.
+  - Serialization: `to_dict()`, `from_dict(data)`, `to_json(indent=None)`, `from_json(payload)`. Handles arbitrary-precision integers (>4300 digits) safely without hitting Python's `int_max_str_digits` limit.
+- `certify_expansion(expansion, digits, *, base: int = 10, max_terms: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
+  Certifies an expansion prefix (accepting a built-in name such as `"engel"` / `"pierce"` / `"luroth"` / `"continued_fraction"` / `"greedy_egyptian"`, a callable, or `expansion=None` with `interval_certifier=...`) and packages the result into an `ExpansionCertificate`.
+- `verify_certificate(cert: ExpansionCertificate, *, recompute: bool = True, expansion=None, interval_certifier=None, assume_interval_cylinders: bool = False) -> CertificateVerification`  
+  Independently verifies interval consistency, `interval_sha256`, `terms_sha256`, and (when `recompute=True`) re-certifies the interval/prefix without mutating state. Returns `CertificateVerification(ok, status, detail, expected_terms_sha256, expected_interval_sha256)` (truthy iff `ok=True`), with `status` in `{"OK", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM"}`.
 
 ## Verification & Reconstruction (`ceexp.verify`)
 

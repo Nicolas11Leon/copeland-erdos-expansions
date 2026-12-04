@@ -16,6 +16,7 @@ from __future__ import annotations
 import functools
 import warnings
 from collections.abc import Callable, Sequence
+from fractions import Fraction
 from typing import Any
 
 try:
@@ -620,20 +621,99 @@ def _validate_decimal_digits(digits: str) -> str:
     return digits
 
 
+def _is_builtin_interval_cylinder_map(expansion: Callable[..., list[int]]) -> bool:
+    """Return True iff `expansion` is one of the 5 built-in interval-cylinder maps.
+
+    Only exact identity with ``engel``, ``pierce``, ``luroth``, ``continued_fraction``,
+    or ``greedy_egyptian`` (optionally wrapped in keyword-only ``functools.partial``
+    bindings with no positional arguments) is accepted. Arbitrary user wrappers
+    (including ``@functools.wraps`` decorators) are never unwrapped.
+    """
+    target: Callable[..., list[int]] = expansion
+    while isinstance(target, functools.partial):
+        if target.args:
+            return False
+        target = target.func
+    return (
+        target is engel
+        or target is pierce
+        or target is luroth
+        or target is continued_fraction
+        or target is greedy_egyptian
+    )
+
+
+def _warn_custom_expander(stacklevel: int = 3) -> None:
+    """Warn when endpoint comparison is used on an unverified custom expander."""
+    warnings.warn(
+        "Endpoint comparison for custom expansion callables is only mathematically "
+        "certified when every prefix cylinder {x in (0, 1) : prefix(x) >= w} is an "
+        "interval (the interval-cylinder / quasimonotone property satisfied by the "
+        "5 built-in maps: engel, pierce, luroth, continued_fraction, greedy_egyptian). "
+        "Pass interval_certifier=... (with expansion=None) for an exact interval "
+        "proof, or set assume_interval_cylinders=True to acknowledge this hypothesis.",
+        UserWarning,
+        stacklevel=stacklevel,
+    )
+
+
+def _validate_certifier_args(
+    expansion: Callable[..., list[int]] | None,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None,
+) -> None:
+    if expansion is not None and interval_certifier is not None:
+        raise ValueError("pass either expansion or interval_certifier, not both")
+    if expansion is None and interval_certifier is None:
+        raise ValueError("either expansion or interval_certifier must be provided")
+
+
 def certified_interval(
-    expansion: Callable[..., list[int]], digits: str, **kw: Any
+    expansion: Callable[..., list[int]] | None,
+    digits: str,
+    *,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
+    **kw: Any,
 ) -> list[int]:
     """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
 
-    For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
-    sharing their first k terms is an interval, and each map is continuous and monotone
-    on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    recursive divide-and-conquer affine/matrix block certification with outward
-    bit-pruning for Engel, Pierce, Luroth, and continued fractions (and keyword-only
-    ``functools.partial`` bindings with default ``guard=40``), and ``gmpy2.mpz``
-    automatically when installed.
+    Mathematical guarantee (Interval-Cylinder Property):
+      Endpoint agreement ``prefix(L) >= w`` and ``prefix(U) >= w`` certifies
+      ``prefix(x) >= w`` for every ``x in [L, U]`` if and only if every prefix
+      cylinder ``C(w) = {x in (0, 1) : prefix(x) >= w}`` is an interval. This
+      quasimonotone / interval-cylinder property holds for all five built-in maps
+      (``engel``, ``pierce``, ``luroth``, ``continued_fraction``, and
+      ``greedy_egyptian``), because each step restricts to a subinterval on which
+      the remainder map is continuous and strictly monotone.
+
+    Engine & custom maps:
+      - For ``engel``, ``pierce``, ``luroth``, and ``continued_fraction`` (and
+        keyword-only ``functools.partial`` bindings with default ``guard=40``),
+        uses recursive divide-and-conquer affine/matrix block certification with
+        outward bit-pruning, and ``gmpy2.mpz`` automatically when installed.
+      - For arbitrary custom maps whose prefix cylinders are not known to be
+        intervals, pass ``expansion=None`` together with an exact
+        ``interval_certifier(lo: Fraction, hi: Fraction, max_terms: int | None) -> list[int]``.
+      - Passing a custom ``expansion`` callable without ``interval_certifier``
+        preserves backward-compatible endpoint comparison and emits a
+        ``UserWarning`` unless ``assume_interval_cylinders=True`` is explicitly set.
     """
+    _validate_certifier_args(expansion, interval_certifier)
     _validate_decimal_digits(digits)
+    if interval_certifier is not None:
+        max_terms = _validate_max_terms(kw.pop("max_terms", None))
+        if kw:
+            raise TypeError(
+                f"unexpected keyword arguments with interval_certifier: {', '.join(sorted(kw))}"
+            )
+        if not digits or max_terms == 0:
+            return []
+        lo_int = int_from_digits(digits)
+        den = 10 ** len(digits)
+        res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
+        return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
+
+    assert expansion is not None
     mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode is not None and max_terms is not None and max_terms > 0 and len(digits) > 64:
         k = 32
@@ -653,6 +733,8 @@ def certified_interval(
         return _certified_cf_block_recursive(digits, max_terms=max_terms)
     if mode is not None:
         return _certified_block_recursive(mode, digits, max_terms=max_terms)
+    if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
+        _warn_custom_expander()
     n = _digits_to_mpz_or_int(digits)
     if gmpy2 is not None:
         d = gmpy2.mpz(10) ** len(digits)
@@ -662,20 +744,48 @@ def certified_interval(
 
 
 def certified_base_interval(
-    expansion: Callable[..., list[int]],
+    expansion: Callable[..., list[int]] | None,
     base_digits: Sequence[int],
     base: int = 10,
+    *,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
     **kw: Any,
 ) -> list[int]:
     """Certify terms valid for all x in [L_b, L_b + b^-M] directly in `base` (>= 2).
 
     Avoids decimal conversion overhead and guard-digit loss when working with base-b
     concatenation constants (e.g. Champernowne C_b or Copeland-Erdos CE_b).
+
+    Endpoint comparison is mathematically certified under the interval-cylinder
+    property (every prefix cylinder ``{x in (0, 1) : prefix(x) >= w}`` is an
+    interval), which holds for all five built-in maps (``engel``, ``pierce``,
+    ``luroth``, ``continued_fraction``, and ``greedy_egyptian``). For arbitrary
+    custom maps, pass ``expansion=None`` with an exact
+    ``interval_certifier(lo, hi, max_terms)``, or set
+    ``assume_interval_cylinders=True`` to silence the ``UserWarning``.
     """
+    _validate_certifier_args(expansion, interval_certifier)
     if base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
     n_len = len(base_digits)
+    if interval_certifier is not None:
+        max_terms = _validate_max_terms(kw.pop("max_terms", None))
+        if kw:
+            raise TypeError(
+                f"unexpected keyword arguments with interval_certifier: {', '.join(sorted(kw))}"
+            )
+        if n_len == 0 or max_terms == 0:
+            return []
+        lo_int = int_from_base_digits(base_digits, base)
+        den = base**n_len
+        res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
+        return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
+
+    assert expansion is not None
     if n_len == 0:
+        if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
+            _warn_custom_expander()
         return []
     lo_int = int_from_base_digits(base_digits, base)
     mode, max_terms = _resolve_fast_mode(expansion, kw)
@@ -696,6 +806,8 @@ def certified_base_interval(
         if mode == "pierce" and hi >= d:
             return []
         return _certify_rec(mode, lo, hi, d, max_terms, 4096)
+    if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
+        _warn_custom_expander()
     return [int(t) for t in common_prefix(expansion(lo, d, **kw), expansion(lo + 1, d, **kw))]
 
 
