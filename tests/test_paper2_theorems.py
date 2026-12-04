@@ -969,6 +969,27 @@ class TestPaper2Theorems(unittest.TestCase):
                 self.assertEqual(best_val, t - shift)
                 self.assertEqual(best_bases, [start])
 
+    def test_luroth_post_run_exact_closed_formula(self) -> None:
+        """Verify Theorem (A(b_k) = 2 + floor(t/h - kappa_c/h^2)) across full blocks m=5..8."""
+        for c, kappa, offset, pref_len, ms in (
+            (3, 6, 3, 3, (5, 6, 7, 8)),
+            (5, 14, 4, 2, (6, 7, 8)),
+        ):
+            for m in ms:
+                t = c * (1 << m)
+                for k in range(1, t // 2 + 1):
+                    h = 2 * k - 1
+                    b = t + h + offset
+                    terms = ceexp.certified_base_interval(
+                        ceexp.luroth,
+                        [2, 3, 5, 7, 11, 13, 17, 19],
+                        base=b,
+                        max_terms=pref_len + m + 1,
+                    )
+                    got = terms[pref_len + m]
+                    expected = 2 + ((t * h - kappa) // (h * h))
+                    self.assertEqual(got, expected, msg=f"c={c}, m={m}, k={k}, h={h}, b={b}")
+
 
 if __name__ == "__main__":
     unittest.main()
