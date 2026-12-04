@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+Addresses the independent audit findings on custom-expander certification and adds exportable, independently verifiable certification artifacts:
+- **`ceexp.expansions` (Interval-cylinder guarantee & custom `interval_certifier` in `certified_interval` / `certified_base_interval`)**:
+  - Formalized the **Interval-Cylinder Property** in docstrings and `docs/api.md`: endpoint agreement $\operatorname{prefix}(L) \supseteq w$ and $\operatorname{prefix}(U) \supseteq w$ certifies $\operatorname{prefix}(x) \supseteq w$ for all $x \in [L, U]$ if and only if every prefix cylinder $\{x \in (0, 1) : \operatorname{prefix}(x) \supseteq w\}$ is an interval (verified for all five built-in maps: `engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`).
+  - Added optional keyword arguments `interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None` (mutually exclusive with `expansion`, raising `ValueError` if both or neither are given) and `assume_interval_cylinders: bool = False` to both `certified_interval` and `certified_base_interval`.
+  - Passing a custom `expansion` callable without `interval_certifier` now emits a `UserWarning` unless `assume_interval_cylinders=True` is explicitly set, preventing silent uncertified guarantees while remaining 100% backward-compatible.
+- **`ceexp.certificate` (Exportable & independently verifiable certificates)**:
+  - Added pure-stdlib `ExpansionCertificate`, `CertificateVerification`, `certify_expansion`, and `verify_certificate` (re-exported from `ceexp`), providing deterministic SHA-256 digests (`terms_sha256`, `interval_sha256`) with 100% `stdlib`/`gmpy2` hash parity, JSON round-trip serialization (`to_dict`/`from_dict`/`to_json`/`from_json`), and stateless independent re-certification.
+
 ## v1.4.8 (2026-12-03)
 Closes both proof-exposition findings from the external audit of `v1.4.7` and adds the exact $O(\sqrt{t})$ block-sum corollary to Paper 2:
 - **Paper 2 (`Version 1.0.17`)**:
