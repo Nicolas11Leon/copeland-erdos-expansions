@@ -3,6 +3,7 @@ from .certificate import (
     CertificateVerification,
     ExpansionCertificate,
     certify_expansion,
+    certify_rational_interval,
     verify_certificate,
 )
 from .constant import (
@@ -55,7 +56,7 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.4.8"
+__version__ = "1.5.0.dev0"
 
 __all__ = [
     "BLOCK_RULES",
@@ -71,6 +72,7 @@ __all__ = [
     "certified_base_interval",
     "certified_interval",
     "certify_expansion",
+    "certify_rational_interval",
     "champernowne_digits",
     "concatenation_digits",
     "continued_fraction",

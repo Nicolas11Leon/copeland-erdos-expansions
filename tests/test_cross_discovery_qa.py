@@ -10,6 +10,7 @@ import ceexp.expansions as _exp
 from ceexp import (
     ExpansionCertificate,
     certify_expansion,
+    certify_rational_interval,
     copeland_erdos_digits,
     engel,
     luroth,
@@ -164,6 +165,67 @@ class TestLibraryCrossPaper3(unittest.TestCase):
                     self.assertTrue(verify_certificate(cert_e_std))
                     self.assertTrue(verify_certificate(cert_p_std))
 
+    def test_cross_paper_3x4_divisor_termination_on_fh(self) -> None:
+        # Cross-Paper 3x4 Divisor-Termination law on f_h(t) = t + t^3 / (1 + h t^4)
+        # and Wick-dual tilde_f_h(t) = t - t^3 / (1 + h t^4) at t = 1/b (2 <= b <= 30):
+        #   1. Pierce terminates at digit 3 iff h | b^4, with exact count (tau(b^4) - 1) / 2
+        #      for 1 <= h < b^2.
+        #   2. For even b and h = b^2 / 2, both Engel and Pierce terminate at digit 3 with
+        #      common 3rd digit 2*b^2 + 1.
+        #   3. For h = b^2 - 1, Pierce's 3rd digit is b^2 + 2 while Engel's 3rd digit is
+        #      b^4 + b^2 - 1.
+        def _tau(n: int) -> int:
+            cnt = 0
+            d = 1
+            while d * d <= n:
+                if n % d == 0:
+                    cnt += 1 if d * d == n else 2
+                d += 1
+            return cnt
+
+        scale = 10**60
+        for b in range(2, 31):
+            b2 = b * b
+            b4 = b2 * b2
+            term3_count = 0
+            for h in range(1, b2):
+                den = b * (b4 + h)
+                num_p = (b4 + h) - b2
+                p_terms = pierce(num_p * scale, den * scale)
+                self.assertEqual(p_terms[:3], [b, b2, (b4 // h) + 1], (b, h))
+                divides = b4 % h == 0
+                self.assertEqual(len(p_terms) == 3, divides, (b, h))
+                if divides:
+                    term3_count += 1
+            self.assertEqual(term3_count, (_tau(b4) - 1) // 2, f"b={b}")
+
+            if b % 2 == 0:
+                h_half = b2 // 2
+                den = b * (b4 + h_half)
+                x_e = Fraction((b4 + h_half) + b2, den)
+                x_p = Fraction((b4 + h_half) - b2, den)
+                cert_e = certify_rational_interval("engel", x_e, x_e)
+                cert_p = certify_rational_interval("pierce", x_p, x_p)
+                self.assertEqual(cert_e.terms, (b, b2 + 1, 2 * b2 + 1), f"b={b}")
+                self.assertEqual(cert_p.terms, (b, b2, 2 * b2 + 1), f"b={b}")
+                self.assertTrue(
+                    verify_certificate(ExpansionCertificate.from_json(cert_e.to_json())).ok
+                )
+                self.assertTrue(
+                    verify_certificate(ExpansionCertificate.from_json(cert_p.to_json())).ok
+                )
+
+            h_m1 = b2 - 1
+            den_m1 = b * (b4 + h_m1)
+            x_e_m1 = Fraction((b4 + h_m1) + b2, den_m1)
+            x_p_m1 = Fraction((b4 + h_m1) - b2, den_m1)
+            cert_e_m1 = certify_rational_interval("engel", x_e_m1, x_e_m1)
+            cert_p_m1 = certify_rational_interval("pierce", x_p_m1, x_p_m1)
+            self.assertEqual(cert_p_m1.terms[:3], (b, b2, b2 + 2), f"b={b}")
+            self.assertEqual(cert_e_m1.terms, (b, b2 + 1, b4 + b2 - 1), f"b={b}")
+            self.assertTrue(verify_certificate(cert_e_m1).ok)
+            self.assertTrue(verify_certificate(cert_p_m1).ok)
+
 
 class TestLibraryCrossPaper4(unittest.TestCase):
     """Cross-discovery checks: ceexp certification & residue APIs x Paper 4 theorems."""
@@ -196,35 +258,23 @@ class TestLibraryCrossPaper4(unittest.TestCase):
         prefix_15 = str(lo15)
         self.assertEqual(prefix_15, "674613235377328")
 
-        # Exact interval_certifier wrapping the rigorous Fraction enclosure [rho_lo, rho_hi]
-        def _cf_exact_interval(lo: Fraction, hi: Fraction, max_terms: int | None) -> list[int]:
-            out: list[int] = []
-            a_lo, a_hi = lo, hi
-            while (max_terms is None or len(out) < max_terms) and a_lo.denominator > 0:
-                q_lo = a_lo.numerator // a_lo.denominator
-                q_hi = a_hi.numerator // a_hi.denominator
-                if q_lo != q_hi:
-                    break
-                out.append(q_lo)
-                r_lo = a_lo - q_lo
-                r_hi = a_hi - q_lo
-                if r_lo == 0 or r_hi == 0:
-                    break
-                a_lo, a_hi = Fraction(1, 1) / r_hi, Fraction(1, 1) / r_lo
-            return out
-
-        cert_cf_exact = certify_expansion(
-            None,
-            prefix_15,
-            interval_certifier=lambda _lo, _hi, mt: _cf_exact_interval(rho_lo, rho_hi, mt),
-            algorithm="rho1_2_cf_exact",
+        # Portable exact rational interval certificate storing [rho_lo, rho_hi] directly in JSON
+        # and verifying strictly from the stored rational bounds (no callback).
+        cert_cf_exact = certify_rational_interval("continued_fraction", rho_lo, rho_hi)
+        self.assertEqual(cert_cf_exact.guarantee_level, "builtin_interval_cylinder")
+        self.assertIsNone(cert_cf_exact.digits)
+        self.assertIsNone(cert_cf_exact.base_digits)
+        self.assertEqual(cert_cf_exact.interval, (rho_lo, rho_hi))
+        self.assertEqual(len(cert_cf_exact.terms), 16)
+        self.assertEqual(
+            cert_cf_exact.terms,
+            (0, 1, 2, 13, 1, 1, 1, 5, 1, 1, 1, 1, 19, 23, 2, 4),
         )
-        self.assertTrue(
-            verify_certificate(
-                cert_cf_exact,
-                interval_certifier=lambda _lo, _hi, mt: _cf_exact_interval(rho_lo, rho_hi, mt),
-            )
-        )
+        restored_cf_exact = ExpansionCertificate.from_json(cert_cf_exact.to_json())
+        self.assertEqual(restored_cf_exact, cert_cf_exact)
+        res_cf_exact = verify_certificate(restored_cf_exact)
+        self.assertTrue(res_cf_exact.ok)
+        self.assertEqual(res_cf_exact.status, "OK")
 
         # Certify Engel, Pierce, Luroth, and CF on the 15-digit certified decimal prefix of rho_1(2)
         expected_counts = {
