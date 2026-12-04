@@ -8,6 +8,12 @@ Addresses the independent audit findings on custom-expander certification and ad
   - Passing a custom `expansion` callable without `interval_certifier` now emits a `UserWarning` unless `assume_interval_cylinders=True` is explicitly set, preventing silent uncertified guarantees while remaining 100% backward-compatible.
 - **`ceexp.certificate` (Exportable & independently verifiable certificates)**:
   - Added pure-stdlib `ExpansionCertificate`, `CertificateVerification`, `certify_expansion`, and `verify_certificate` (re-exported from `ceexp`), providing deterministic SHA-256 digests (`terms_sha256`, `interval_sha256`) with 100% `stdlib`/`gmpy2` hash parity, JSON round-trip serialization (`to_dict`/`from_dict`/`to_json`/`from_json`), and stateless independent re-certification.
+- **`ceexp.expansions` (`_ceil_div_rem` / `_floor_div_rem` GMP guard micro-optimization)**:
+  - Checked `type(d) is int` before computing `bit_length()` and `max()` in `_ceil_div_rem()` and `_floor_div_rem()`, cutting 1,000,000-digit `gmpy2` Lüroth certification time from `3.881 s` to `2.994 s` (`1.30x` faster, eliminating 2.25M `mpz.bit_length()` and 1.13M `max()` calls) with 100% bit-identical outputs.
+- **Cross-discovery QA suite, $10^7$-digit stress benchmark, and CI research gate (`151` unit tests total)**:
+  - Added `tests/test_cross_discovery_qa.py` (6 integration tests connecting `ExpansionCertificate`, `certify_expansion`, `verify_certificate`, `interval_certifier`, and `ceexp.residue` to Paper 3 Lüroth traps/Pierce reflection/Theorem 7 obstruction family, Paper 4 $\rho_1(2)$ enclosure/Fermat–CRT/Jacobsthal primes, and Paper 5 JOSS 50k divergence points).
+  - Added `benchmarks/stress_10m_and_wheel.py` exercising $10^7$ digits of Copeland–Erdős with explicit `tracemalloc` + `ru_maxrss` tracking (full $10^7$-digit GMP Engel `6,799` terms in `7.393 s` and Pierce `6,787` terms in `7.333 s`; 20-term queries in `7–8 ms`) plus end-to-end built-wheel hash parity checks across all 5 built-ins (`stdlib` vs `gmpy2`).
+  - Added CI `verify-research` job in `.github/workflows/ci.yml` running `paper3/verify_paper3.py`, `paper4/verify_paper4.py`, and `paper/reproduce_joss_table.py --verify`, and expanded `ruff check` to cover `benchmarks/` and `paper/reproduce_joss_table.py`.
 
 ## v1.4.8 (2026-12-03)
 Closes both proof-exposition findings from the external audit of `v1.4.7` and adds the exact $O(\sqrt{t})$ block-sum corollary to Paper 2:

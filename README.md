@@ -32,14 +32,17 @@ ceexp order 10 100000000000031
 ```
 
 ```python
-from ceexp import copeland_erdos_digits, certified_interval, engel
+from ceexp import copeland_erdos_digits, certified_interval, certify_expansion, engel, verify_certificate
 
 digits = copeland_erdos_digits(20000)
 terms = certified_interval(engel, digits)   # proved terms (exact interval certificate)
 print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
+
+cert = certify_expansion("engel", digits)   # exportable JSON certificate with SHA-256 digests
+assert verify_certificate(cert).ok
 ```
 
-To run the full test suite from a local clone (`137` unit tests, standard library only):
+To run the full test suite from a local clone (`151` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -47,7 +50,7 @@ cd copeland-erdos-expansions
 PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
 ```
 
-See [docs/api.md](docs/api.md) for the full Python API reference.
+See [docs/api.md](docs/api.md) for the full Python API reference and [docs/adrs/](docs/adrs/) for Architecture Decision Records (including the `feat/* -> qa -> main` Gitflow, cross-discovery QA integration gate, and CI research-verification workflow).
 
 ## What is in this repository
 
@@ -77,19 +80,34 @@ The two families are linked: `r(n)` is exactly the rounding error of the block-w
 4. **Paper 2: Unified formal Laurent theory across Pierce, Engel & Lüroth, and `ceexp.laurent`.**
    Proves the General Lüroth Perturbation Theorem (finite rationals and arbitrary $q$-cycles, predicting all 9 certified Champernowne anomalies with 0 error, including `5,046` twos in $C_9$ and `127` repeats of `[2, 9]` in $C_{12}$), the Complete $m$-bonacci Pierce Remainder-Chain Theorem ($m \ge 3, b \ge m$), the per-branch **Quasipolynomial–Jump/Run Dichotomy** in $\mathbb{Q}((t))$ for Pierce and Engel (proving universal quasipolynomiality of $\mathrm{CE}_b$ for every fixed $k \ge 1$), and **Lüroth Order-$0$ Collapse** on $\mathrm{CE}_b$ (exact initial run of $\lfloor \log_2((b-3)/3) \rfloor$ twos for all even $b \ge 8$ and $\lfloor \log_2((b-4)/5) \rfloor$ for all odd $b \ge 9$, sharp). Implemented symbolically in `ceexp.laurent`.
 
-Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) (Paper 1) and [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) (Paper 2).
+5. **Paper 3: Doubly-exponential Lüroth traps, Pierce reflection, and formal Laurent duality (`paper3/`).**
+   Proves the invariant Lüroth trap manifold $y(u)$ ($T_L^3(y(u)) = y(2u^2 - 1)$, digits $(2, 2, 2u^2)$), the exact $2$-adic direct-entry criterion $m = 2^r + 1$ and no-late-entry obstruction for $x_m = \sqrt{m^2 - 1} - (m - 1)$, the complete piecewise Pierce reflection involution $x \leftrightarrow 1 - x$ on $(0, 1)$, and the formal $t \mapsto -t$ / Wick-rotated $t \mapsto it$ duality and obstruction family $f_h(t) = t + t^3/(1 + h t^4)$ (`paper3/verify_paper3.py`).
+6. **Paper 4: Fermat–CRT residue identities, autocorrelation dichotomy, and $\mathcal{P}_b$-adic extinction (`paper4/`).**
+   Proves exact Fermat–CRT residue representations, zero-density $\rho_b(k) = 1/\varphi(d_b(k))$ and cofactor bias, the punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1, \dots, n)$ with rigorous certified enclosure $\rho_1(2) \in (0.674613235, 0.674613236)$, and $\mathcal{P}_b$-adic ratchet collapse and finite-prefix extinction (`paper4/verify_paper4.py`).
+
+Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) (Paper 1), [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) (Paper 2), [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) (Paper 3), [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) (Paper 4), and [`paper/paper.md`](paper/paper.md) (JOSS software manuscript).
 
 ## Repository layout
 
 ```text
-src/ceexp/        expansions, formal Laurent engine (ceexp.laurent), block-wise series, residues, verifier, benchmark, CLI
-tests/            137 unit tests (OEIS references, formal Laurent engine, Paper 1 & 2 theorem verifications, CLI & property tests)
+src/ceexp/        expansions, exportable certificates (ceexp.certificate), formal Laurent engine (ceexp.laurent),
+                  block-wise series, residues, verifier, benchmark, CLI
+tests/            151 unit tests (OEIS references, cross-discovery Paper 3/4/5 QA, formal Laurent engine, Paper 1 & 2, CLI)
+benchmarks/       1M/10M-digit profiling, memory stress benchmarks, and wheel end-to-end hash parity checks
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
-paper/            LaTeX source and compiled PDF of Paper 1 (Version 1.0.11)
-paper2/           LaTeX source and compiled PDF of Paper 2 (Version 1.0.17: Formal Laurent Dichotomies, Lüroth & m-bonacci)
+paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + reproduce_joss_table.py)
+paper2/           Paper 2 (Version 1.0.17: Formal Laurent Dichotomies, Lüroth & m-bonacci)
+paper3/           Paper 3 (Lüroth traps, Pierce reflection, Laurent duality) + verify_paper3.py
+paper4/           Paper 4 (Fermat–CRT residues, resonances, P_b-adic extinction) + verify_paper4.py
 docs/             API reference, Architecture Decision Records (docs/adrs/), taxonomy of variants, and notes
 ```
+
+## Development & `qa` branch workflow
+
+Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`, see [ADR-0001](docs/adrs/0001-gitflow-qa-main-y-discovery-prs.md)):
+- Feature and research branches merge via PR into `qa`, where CI runs stdlib (`3.11`–`3.13`, coverage $\ge 88\%$), `gmpy2`/`mpmath` parity, `ruff`, strict `mypy`, wheel/sdist checks, cross-discovery integration tests, and the `verify-research` gate (`paper3/verify_paper3.py`, `paper4/verify_paper4.py`, `paper/reproduce_joss_table.py --verify`).
+- Only audited, verified `qa` states are promoted via PR to `main` for tagged releases, PyPI Trusted Publishing, and Zenodo archival.
 
 The statistical experiments in `experiments/` additionally use NumPy and SciPy; third-party randomness test suites are not redistributed (see `experiments/README.md`).
 
