@@ -472,6 +472,12 @@ class TestExpansionCertificate(unittest.TestCase):
         restored_legacy = ExpansionCertificate.from_dict(d_legacy)
         self.assertEqual(restored_legacy.guarantee_level, "builtin_interval_cylinder")
 
+        d_legacy_custom = dict(d_legacy, algorithm="custom_legacy")
+        self.assertEqual(
+            ExpansionCertificate.from_dict(d_legacy_custom).guarantee_level,
+            "custom_interval_certifier",
+        )
+
     def test_certify_rational_interval_portable_verification(self) -> None:
         # Keep lo, hi strictly inside (0, 1): around 0.674613...
         base_lo = Fraction(674613235377328, 10**15)
@@ -531,10 +537,190 @@ class TestExpansionCertificate(unittest.TestCase):
         # Input validation
         with self.assertRaises(TypeError):
             certify_rational_interval("continued_fraction", 0.5, 0.6)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            certify_rational_interval("continued_fraction", Fraction(1, 2), 0.6)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             certify_rational_interval("continued_fraction", Fraction(-1, 2), Fraction(1, 2))
         with self.assertRaises(ValueError):
             certify_rational_interval("continued_fraction", Fraction(2, 3), Fraction(1, 3))
+
+        # Additional rational boundary, greedy_egyptian, custom, and guard branches
+        self.assertEqual(
+            certify_rational_interval("engel", Fraction(0, 1), Fraction(1, 2), max_terms=0).terms,
+            (),
+        )
+        self.assertEqual(
+            certify_rational_interval("engel", Fraction(0, 1), Fraction(1, 2)).terms, ()
+        )
+        self.assertEqual(
+            certify_rational_interval("pierce", Fraction(1, 2), Fraction(1, 1)).terms, ()
+        )
+        self.assertEqual(
+            certify_rational_interval("luroth", Fraction(1, 2), Fraction(3, 2)).terms, ()
+        )
+        c_l1 = certify_rational_interval("luroth", Fraction(1, 1), Fraction(1, 1), max_terms=3)
+        self.assertEqual(c_l1.terms, (2, 2, 2))
+        self.assertTrue(verify_certificate(c_l1).ok)
+
+        c_g0 = certify_rational_interval("greedy_egyptian", Fraction(0, 1), Fraction(1, 2))
+        self.assertEqual(c_g0.terms, ())
+        c_gpt = certify_rational_interval("greedy_egyptian", Fraction(3, 7), Fraction(3, 7))
+        self.assertEqual(c_gpt.terms, (3, 11, 231))
+        self.assertTrue(verify_certificate(c_gpt).ok)
+        wide_lo = Fraction(674613235377328 * 10**35, 10**50)
+        wide_hi = Fraction(674613235377328 * 10**35 + 1, 10**50)
+        c_gint = certify_rational_interval("greedy_egyptian", wide_lo, wide_hi, max_terms=2)
+        self.assertEqual(len(c_gint.terms), 2)
+        self.assertTrue(verify_certificate(c_gint).ok)
+        self.assertTrue(verify_certificate(c_gint, expansion=greedy_egyptian).ok)
+
+        c_ic0 = certify_rational_interval(
+            None,
+            Fraction(1, 10),
+            Fraction(1001, 10000),
+            max_terms=0,
+            interval_certifier=_exact_counterexample_certifier,
+        )
+        self.assertEqual(c_ic0.terms, ())
+        self.assertTrue(
+            verify_certificate(c_ic0, interval_certifier=_exact_counterexample_certifier).ok
+        )
+
+        # Partial built-in with non-default guard=10 over rational interval
+        c_guard = certify_rational_interval(
+            functools.partial(engel, guard=10), wide_lo, wide_hi, max_terms=2
+        )
+        self.assertEqual(len(c_guard.terms), 2)
+        self.assertTrue(verify_certificate(c_guard).ok)
+
+        # Custom expander over rational interval (warning + assume_interval_cylinders=True)
+        with self.assertWarns(UserWarning):
+            c_cust_r = certify_rational_interval(
+                _non_monotone_counterexample, Fraction(1, 10), Fraction(1001, 10000), max_terms=1
+            )
+        self.assertEqual(c_cust_r.terms, (45,))
+        self.assertEqual(c_cust_r.guarantee_level, "user_assumed_interval_cylinders")
+        self.assertTrue(
+            verify_certificate(
+                c_cust_r, expansion=_non_monotone_counterexample, assume_interval_cylinders=True
+            ).ok
+        )
+
+        # Positional-arg partial is treated as user_assumed_interval_cylinders
+        def _pos_fn(prefix: int, n: int, d: int, max_terms: int | None = None) -> list[int]:
+            return [prefix] if max_terms != 0 else []
+
+        c_pos = certify_expansion(
+            functools.partial(_pos_fn, 7), "1000", assume_interval_cylinders=True
+        )
+        self.assertEqual(c_pos.terms, (7,))
+        self.assertEqual(c_pos.guarantee_level, "user_assumed_interval_cylinders")
+
+    def test_from_dict_and_verify_validation_branches(self) -> None:
+        digits = copeland_erdos_digits(80)
+        cert = certify_expansion("engel", digits, max_terms=3)
+        base_d = cert.to_dict()
+
+        # _resolve_expander & certify_expansion validation errors
+        with self.assertRaises(ValueError):
+            certify_expansion("engel", digits, interval_certifier=_exact_counterexample_certifier)
+        with self.assertRaises(ValueError):
+            certify_expansion(None, digits)
+        with self.assertRaises(ValueError):
+            certify_expansion("no_such_algo", digits)
+        with self.assertRaises(ValueError):
+            certify_expansion(functools.partial(engel, max_terms=True), digits)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            certify_expansion("engel", digits, base=1)
+        with self.assertRaises(ValueError):
+            certify_expansion("engel", "01", base=2)
+
+        # Empty base_digits in certify_expansion and verify_certificate
+        c_empty_bd = certify_expansion("luroth", [], base=2)
+        self.assertEqual(c_empty_bd.terms, ())
+        self.assertTrue(verify_certificate(c_empty_bd).ok)
+
+        # base_digits verified via interval_certifier and custom expansion
+        c_bd_ic = certify_expansion(
+            None, [1, 0, 0, 0], base=10, interval_certifier=_exact_counterexample_certifier
+        )
+        self.assertTrue(
+            verify_certificate(c_bd_ic, interval_certifier=_exact_counterexample_certifier).ok
+        )
+        c_bd_exp = certify_expansion(
+            _non_monotone_counterexample, [1, 0, 0, 0], base=10, assume_interval_cylinders=True
+        )
+        self.assertTrue(
+            verify_certificate(
+                c_bd_exp,
+                expansion=_non_monotone_counterexample,
+                assume_interval_cylinders=True,
+            ).ok
+        )
+
+        # ExpansionCertificate.from_dict / from_json structural validation
+        with self.assertRaises(ValueError):
+            ExpansionCertificate.from_json("[]")
+        bad_missing = dict(base_d)
+        del bad_missing["engine"]
+        with self.assertRaises(ValueError):
+            ExpansionCertificate.from_dict(bad_missing)
+        for overrides in (
+            {"schema_version": 2},
+            {"algorithm": ""},
+            {"base": 1},
+            {"base": True},
+            {"digits": 123},
+            {"base_digits": [True]},
+            {"base_digits": "123"},
+            {"max_terms": True},
+            {"terms": "not_a_seq"},
+            {"terms": [True]},
+            {"terms": ["-"]},
+            {"terms": [3.5]},
+            {"engine": 123},
+        ):
+            mutated = dict(base_d, **overrides)
+            with self.assertRaises(ValueError, msg=str(overrides)):
+                ExpansionCertificate.from_dict(mutated)
+
+        # Negative string term parses cleanly via _parse_int_term
+        d_neg = dict(base_d, terms=["-7", "12"])
+        self.assertEqual(ExpansionCertificate.from_dict(d_neg).terms, (-7, 12))
+
+        # verify_certificate error & mismatch branches
+        with self.assertRaises(ValueError):
+            verify_certificate(
+                cert, expansion=engel, interval_certifier=_exact_counterexample_certifier
+            )
+        for bad_cert in (
+            replace(cert, base=1),
+            replace(cert, lo_num=""),
+            replace(cert, lo_num="0" + cert.lo_num),
+            replace(cert, den="0"),
+            replace(cert, max_terms=-1),
+            replace(c_empty_bd, digits="0"),
+            replace(c_bd_ic, base_digits=(10,)),
+            replace(c_bd_ic, base_digits=(1, 0)),
+        ):
+            res = verify_certificate(bad_cert)
+            self.assertFalse(res.ok)
+            self.assertEqual(res.status, "INTERVAL_MISMATCH")
+
+        # Built-in guarantee_level with non-builtin algorithm name -> UNSUPPORTED_ALGORITHM
+        bad_algo_hash = _compute_interval_sha256(
+            "not_builtin",
+            cert.base,
+            cert.lo_num,
+            cert.hi_num,
+            cert.den,
+            cert.max_terms,
+            "builtin_interval_cylinder",
+        )
+        res_un = verify_certificate(
+            replace(cert, algorithm="not_builtin", interval_sha256=bad_algo_hash)
+        )
+        self.assertEqual(res_un.status, "UNSUPPORTED_ALGORITHM")
 
 
 if __name__ == "__main__":
