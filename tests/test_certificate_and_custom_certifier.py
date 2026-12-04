@@ -958,6 +958,122 @@ class TestExpansionCertificate(unittest.TestCase):
         huge_seq = [3, huge_a] + [7] * 4095 + [huge_b, 11]
         self.assertEqual(_compute_terms_sha256(huge_seq), naive_sha256(huge_seq))
 
+    def test_strict_base_digits_and_max_terms_bool_rejection(self) -> None:
+        from ceexp.constant import int_from_base_digits
+
+        # Non-int / bool digits in base_digits must raise TypeError (never silently truncated via int())
+        for bad_digits in ([1.9, 2], [True, 2], [2, False], ["1", 2]):
+            with self.assertRaises(TypeError, msg=repr(bad_digits)):
+                certify_expansion("continued_fraction", bad_digits, base=10)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_digits)):
+                certified_base_interval(continued_fraction, bad_digits, base=10)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_digits)):
+                int_from_base_digits(bad_digits, 10)  # type: ignore[arg-type]
+
+        # Out-of-range base_digits in from_dict and non-int base_digits in from_dict raise ValueError
+        c_bd = certify_expansion("luroth", [1, 0, 1], base=2)
+        d_bd = c_bd.to_dict()
+        for bad_bd in ([1.9, 0], [True, 0], [2, 0], [-1, 0]):
+            with self.assertRaises(ValueError, msg=repr(bad_bd)):
+                ExpansionCertificate.from_dict(dict(d_bd, base_digits=bad_bd))
+
+        # Tampered certificate with non-int/bool base_digits or bool max_terms fails INTERVAL_MISMATCH
+        for tampered in (
+            replace(c_bd, base_digits=(True, 0, 1)),  # type: ignore[arg-type]
+            replace(c_bd, base_digits=(1.9, 0, 1)),  # type: ignore[arg-type]
+            replace(c_bd, max_terms=True),  # type: ignore[arg-type]
+            replace(c_bd, base=True),  # type: ignore[arg-type]
+        ):
+            res_t = verify_certificate(tampered)
+            self.assertFalse(res_t.ok)
+            self.assertEqual(res_t.status, "INTERVAL_MISMATCH")
+
+        # Bool / non-int max_terms must raise TypeError uniformly across all entrypoints
+        for bad_mt in (True, False, 1.5, "2"):
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                certify_expansion("engel", "2357", max_terms=bad_mt)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                certify_rational_interval(
+                    "engel", Fraction(1, 4), Fraction(1, 3), max_terms=bad_mt  # type: ignore[arg-type]
+                )
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                certified_interval(engel, "2357", max_terms=bad_mt)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                certified_interval(greedy_egyptian, "2357", max_terms=bad_mt)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                certified_base_interval(engel, [2, 3, 5, 7], base=10, max_terms=bad_mt)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                certified_base_interval(
+                    greedy_egyptian, [2, 3, 5, 7], base=10, max_terms=bad_mt  # type: ignore[arg-type]
+                )
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                engel(2, 10, max_terms=bad_mt)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError, msg=repr(bad_mt)):
+                greedy_egyptian(2, 10, max_terms=bad_mt)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            certified_interval(functools.partial(engel, max_terms=True), "2357")  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            certified_base_interval(functools.partial(engel, max_terms=True), [2, 3, 5, 7], base=10)  # type: ignore[arg-type]
+
+    def test_greedy_egyptian_exact_interval_recurrence_and_oracle(self) -> None:
+        from ceexp.expansions import common_prefix
+
+        def exact_greedy_oracle(x: Fraction, cap: int | None = None) -> list[int]:
+            out: list[int] = []
+            cur = x
+            while cur > 0 and (cap is None or len(out) < cap):
+                a = (cur.denominator + cur.numerator - 1) // cur.numerator
+                out.append(a)
+                cur -= Fraction(1, a)
+            return out
+
+        # Audit case: [2/5, 41/100] has ceil(1/x) == 3 throughout, so prefix is (3,)
+        cert = certify_rational_interval("greedy_egyptian", Fraction(2, 5), Fraction(41, 100))
+        self.assertEqual(cert.terms, (3,))
+        self.assertTrue(verify_certificate(cert).ok)
+        self.assertTrue(verify_certificate(cert, expansion=greedy_egyptian).ok)
+        self.assertTrue(verify_certificate(ExpansionCertificate.from_json(cert.to_json())).ok)
+
+        # Decimal and base-b intervals via exact recurrence
+        c_half = certify_expansion("greedy_egyptian", "5")
+        self.assertEqual(c_half.terms, (2,))
+        self.assertTrue(verify_certificate(c_half).ok)
+        self.assertEqual(certified_interval(greedy_egyptian, "5"), [2])
+        self.assertEqual(certified_base_interval(greedy_egyptian, [5], base=10), [2])
+
+        # Prefix-doubling fast-path for greedy_egyptian with max_terms on >64 digits
+        digits = copeland_erdos_digits(200)
+        full_g = certified_interval(greedy_egyptian, digits)
+        self.assertEqual(certified_interval(greedy_egyptian, digits, max_terms=2), full_g[:2])
+
+        # Independent interior-point differential check across >250 rational intervals
+        intervals: list[tuple[Fraction, Fraction]] = [
+            (Fraction(2, 5), Fraction(41, 100)),
+            (Fraction(1, 3), Fraction(4, 10)),
+            (Fraction(1, 3), Fraction(1, 2)),
+            (Fraction(1, 2), Fraction(3, 5)),
+            (Fraction(1, 1), Fraction(3, 2)),
+            (Fraction(5, 2), Fraction(11, 4)),
+        ]
+        for q in range(3, 20):
+            for p in range(1, q):
+                lo = Fraction(p, q)
+                for delta in (Fraction(1, 100), Fraction(1, 10_000)):
+                    intervals.append((lo, lo + delta))
+        self.assertGreaterEqual(len(intervals), 250)
+
+        for lo, hi in intervals:
+            cert_i = certify_rational_interval("greedy_egyptian", lo, hi)
+            expected_opt = common_prefix(exact_greedy_oracle(lo), exact_greedy_oracle(hi))
+            self.assertEqual(list(cert_i.terms), expected_opt, (lo, hi))
+            # Check soundness against interior sample points
+            for k in range(1, 5):
+                pt = lo + (hi - lo) * Fraction(k, 5)
+                pt_terms = exact_greedy_oracle(pt, cap=len(cert_i.terms) + 1)
+                self.assertEqual(pt_terms[: len(cert_i.terms)], list(cert_i.terms), (lo, hi, pt))
+            self.assertTrue(verify_certificate(cert_i).ok, (lo, hi))
+            self.assertTrue(verify_certificate(cert_i, expansion=greedy_egyptian).ok, (lo, hi))
+
 
 if __name__ == "__main__":
     unittest.main()
