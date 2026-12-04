@@ -990,6 +990,28 @@ class TestPaper2Theorems(unittest.TestCase):
                     expected = 2 + ((t * h - kappa) // (h * h))
                     self.assertEqual(got, expected, msg=f"c={c}, m={m}, k={k}, h={h}, b={b}")
 
+    def test_luroth_post_run_exact_block_sum(self) -> None:
+        """Verify Corollary (exact O(sqrt(t)) block sum t + D(t) - D(t/2) - E_c(m))."""
+        def div_sum(n: int) -> int:
+            s = math.isqrt(n)
+            return 2 * sum(n // j for j in range(1, s + 1)) - s * s
+
+        for m in range(5, 11):
+            t = 3 * (1 << m)
+            direct = sum(2 + ((t * (2 * k - 1) - 6) // ((2 * k - 1) ** 2)) for k in range(1, t // 2 + 1))
+            e3 = 7 + (1 if m % 4 == 1 else 0)
+            self.assertEqual(direct, t + div_sum(t) - div_sum(t // 2) - e3)
+
+        for m in range(6, 11):
+            t = 5 * (1 << m)
+            direct = sum(2 + ((t * (2 * k - 1) - 14) // ((2 * k - 1) ** 2)) for k in range(1, t // 2 + 1))
+            e5 = 16 + (m % 2) + sum(1 for h in (7, 9, 11, 13) if t % h == 1)
+            self.assertEqual(direct, t + div_sum(t) - div_sum(t // 2) - e5)
+
+        # Spot-check m = 40 even block (1,649,267,441,664 bases) in O(sqrt(t))
+        t40 = 3 * (1 << 40)
+        self.assertEqual(t40 + div_sum(t40) - div_sum(t40 // 2) - 7, 52_235_727_089_961)
+
 
 if __name__ == "__main__":
     unittest.main()

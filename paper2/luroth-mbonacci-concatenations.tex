@@ -28,7 +28,7 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.16}
+\date{December 3, 2026. Version 1.0.17}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
@@ -68,7 +68,7 @@ $a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all
 $b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
 $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
 $b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.7}.
+certificates are implemented and verified in \texttt{ceexp v1.4.8}.
 \end{abstract}
 
 \maketitle
@@ -92,7 +92,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 \end{enumerate}
 
 We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.7} (\texttt{ceexp.laurent},
+is independently implemented and verified in \texttt{ceexp v1.4.8} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
 
@@ -906,7 +906,7 @@ $6, 10, 12$).
 \begin{proof}
 Set $X := t/h - \kappa_c / h^2$ and $R := 1/z_{\mathrm{next}}(b_k) - (1 + X)$. The identity
 $A(b_k) = \lceil 1/z_{\mathrm{next}}(b_k) \rceil = 2 + \lfloor X \rfloor$ holds if and only if
-$0 < R \le 1 - \{X\}$. Since $p_6 = 13$ and $b \ge 100$ (even) or $b \ge 325$ (odd), the tail
+$-\{X\} < R \le 1 - \{X\}$; in particular, it suffices to prove $0 < R \le 1 - \{X\}$. Since $p_6 = 13$ and $b \ge 100$ (even) or $b \ge 325$ (odd), the tail
 satisfies $13/b < \varepsilon < 14/b$.
 
 \emph{Even case ($c = 3$, $\kappa_3 = 6$, $t = b - h - 3$, $b \ge 100$):} writing
@@ -932,10 +932,12 @@ direct expansion yields
 \begin{align*}
   h^2 b^5 - (bh - 4h - 14)N_{\mathrm{odd}}(b)
   &= (14h^2 + 127h + 196)b^3 - (15h^2 + 157h + 210)b^2 \\
-  &\quad + O(h^2 b) - (bh - 4h - 14)t(b - 3)(b - 1)\varepsilon.
+  &\quad + (125h^2 + 954h + 1750)b - (132h^2 + 990h + 1848) \\
+  &\quad - (bh - 4h - 14)t(b - 3)(b - 1)\varepsilon.
 \end{align*}
-Using $13/b < \varepsilon < 14/b$ and $b \ge 325$, this is strictly positive for all $h \ge 1$
-($R > 0$) and satisfies $h^2 R < (14h + 114 + 196/h)/b$. Checking all odd $h$:
+Checking the two endpoints $\varepsilon = 13/b$ and $\varepsilon = 14/b$ on this explicit integer
+polynomial for $b \ge 325$ (and $1 \le h < b/2$) shows that it is strictly positive for all
+$h \ge 1$ ($R > 0$) and satisfies $h^2 R < (14h + 114 + 196/h)/b$. Checking all odd $h$:
 (i)~$h = 1$: $R < 324/325 < 1 = 1 - \{X\}$;
 (ii)~$h = 5$: $1 - \{X\} = 14/25$ while $25R < 223.2/325 < 1$;
 (iii)~$h \in \{3, 7, 9, 11, 13\}$: $1 - \{X\} \ge 1/h^2$ while
@@ -943,6 +945,40 @@ $h^2 R < (14 \cdot 13 + 114 + 196/13)/325 < 312/325 < 1$;
 (iv)~$h \ge 15$: $h \nmid 5 \cdot 2^m$ and $14/h^2 < 1/h$ force $1 - \{X\} \ge 1/h$, while
 $hR < (14 + 114/15 + 196/225)/325 < 23/325 < 1$.
 In every case $0 < R < 1 - \{X\}$, completing the proof.
+\end{proof}
+
+\begin{corollary}[Exact $O(\sqrt{t})$ block-sum formula]\label{cor:luroth-exact-sum}
+Let $D(n) := \sum_{j=1}^n \lfloor n/j \rfloor = 2\sum_{j=1}^{\lfloor\sqrt{n}\rfloor}\lfloor n/j \rfloor - \lfloor\sqrt{n}\rfloor^2$
+be the divisor-summatory function, and put $t := c \cdot 2^m$. Then for every even block $m \ge 5$
+($c = 3$) and every odd block $m \ge 6$ ($c = 5$), the exact sum of post-run L\"uroth denominators
+over $\mathcal{B}_m$ is
+\[
+  \sum_{b \in \mathcal{B}_m} A(b) \;=\; t + D(t) - D(t/2) - E_c(m),
+\]
+where the periodic correction $E_c(m)$ is given explicitly by
+\[
+  E_3(m) = 7 + \mathbf{1}_{m \equiv 1 \pmod 4},
+  \qquad
+  E_5(m) = 16 + \mathbf{1}_{m \equiv 1 \pmod 2} + \sum_{h \in \{7, 9, 11, 13\}} \mathbf{1}_{t \equiv 1 \pmod h}
+\]
+(periodic of periods $4$ and $60$, respectively). In particular, the exact block sum and mean
+require only $O(\sqrt{t})$ integer divisions; for example, the $m = 40$ even block of
+$1{,}649{,}267{,}441{,}664$ bases has exact sum $52{,}235{,}727{,}089{,}961$.
+\end{corollary}
+
+\begin{proof}
+Summing Theorem~\ref{thm:luroth-exact-formula} over $h = 2k - 1 \in \{1, 3, \dots, t - 1\}$ gives
+\[
+  \sum_{b \in \mathcal{B}_m} A(b)
+  = t + \sum_{k=1}^{t/2} \left\lfloor \frac{t}{2k - 1} \right\rfloor
+    - \sum_{k=1}^{t/2} \left(\left\lfloor \frac{t}{h} \right\rfloor - \left\lfloor \frac{t}{h} - \frac{\kappa_c}{h^2} \right\rfloor\right).
+\]
+Since $t$ is even, the odd-divisor sum equals
+$\sum_{n=1}^t \lfloor t/n \rfloor - \sum_{j=1}^{t/2} \lfloor (t/2)/j \rfloor = D(t) - D(t/2)$.
+For the correction term, whenever $h > \kappa_c$ we have $h \nmid t$ and $\kappa_c/h^2 < 1/h \le \{t/h\}$,
+so $\lfloor t/h - \kappa_c/h^2 \rfloor = \lfloor t/h \rfloor$ and the summand vanishes. Evaluating
+the remaining finite set of odd $h \le \kappa_c$ ($h \in \{1, 3, 5\}$ for $c = 3$;
+$h \in \{1, 3, 5, 7, 9, 11, 13\}$ for $c = 5$) yields $E_3(m)$ and $E_5(m)$ directly.
 \end{proof}
 
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
@@ -1011,7 +1047,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.7} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.4.8} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued
