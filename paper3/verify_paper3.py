@@ -580,6 +580,57 @@ def negate_poly_arg(poly: tuple[Fraction, ...]) -> tuple[Fraction, ...]:
     return tuple((-1) ** (j + 1) * c for j, c in enumerate(poly))
 
 
+def _poly_add(a: tuple[Fraction, ...], b: tuple[Fraction, ...]) -> tuple[Fraction, ...]:
+    """Exact sum of polynomials in ascending powers of b."""
+    n = max(len(a), len(b))
+    out = [
+        (a[i] if i < len(a) else Fraction(0)) + (b[i] if i < len(b) else Fraction(0))
+        for i in range(n)
+    ]
+    while len(out) > 1 and out[-1] == 0:
+        out.pop()
+    return tuple(out)
+
+
+def _poly_sub(a: tuple[Fraction, ...], b: tuple[Fraction, ...]) -> tuple[Fraction, ...]:
+    """Exact difference of polynomials in ascending powers of b."""
+    return _poly_add(a, tuple(-c for c in b))
+
+
+def _poly_mul(a: tuple[Fraction, ...], b: tuple[Fraction, ...]) -> tuple[Fraction, ...]:
+    """Exact product of polynomials in ascending powers of b."""
+    out = [Fraction(0)] * (len(a) + len(b) - 1)
+    for i, ai in enumerate(a):
+        if ai == 0:
+            continue
+        for j, bj in enumerate(b):
+            out[i + j] += ai * bj
+    while len(out) > 1 and out[-1] == 0:
+        out.pop()
+    return tuple(out)
+
+
+def _poly_shift(poly: tuple[Fraction, ...], b_min: int) -> tuple[Fraction, ...]:
+    """Return P(b_min + u) in ascending powers of u."""
+    res: tuple[Fraction, ...] = (Fraction(0),)
+    pow_u: tuple[Fraction, ...] = (Fraction(1),)
+    lin = (Fraction(b_min), Fraction(1))
+    for c in poly:
+        if c != 0:
+            res = _poly_add(res, _poly_mul((c,), pow_u))
+        pow_u = _poly_mul(pow_u, lin)
+    return res
+
+
+def _tau(n: int) -> int:
+    """Exact divisor count tau(n) for positive integer n."""
+    cnt = 0
+    for d in range(1, math.isqrt(n) + 1):
+        if n % d == 0:
+            cnt += 1 if d * d == n else 2
+    return cnt
+
+
 def sin_interval(b: int, n_terms: int = 30) -> tuple[Fraction, Fraction]:
     """Certified alternating Taylor interval [lo, hi] for sin(1/b) (b >= 1)."""
     s = Fraction(0)
@@ -677,6 +728,63 @@ def verify_theorems_3_to_5() -> dict[str, object]:
     assert tr_ln_p[2].polynomial == (Fraction(6), Fraction(6))
     assert tr_ln_e[3].degree == 1 and tr_ln_p[3].degree == 2
 
+    # 3d. Wick Theorem mod-3 congruence-branch counterexample:
+    #     F(u) = 3u / (1 + u + 3u^2), f(t) = t[1 + F(t^2)], tilde_f(t) = t[1 + F(-t^2)]
+    from ceexp.laurent import _rational_series_coeffs
+
+    F_w = _rational_series_coeffs([0, 3], [1, 1, 3], 20)
+    G_w = [(-1) ** i * c for i, c in enumerate(F_w)]  # -F(-u) = 3u / (1 - u + 3u^2)
+    te_w = {br.residue: br for br in formal_engel_tree(F_w, 1)}
+    tp_w = {br.residue: br for br in formal_pierce_tree(G_w, 1)}
+    assert len(te_w) == 3 and len(tp_w) == 3
+    # Branch polynomials in B = b^2:
+    #   Q_2^(E,0)(B) = B/3 + 1,   Q_2^(E,1)(B) = B/3 + 2/3,  Q_2^(E,2)(B) = B/3 + 4/3
+    #   Q_2^(P,0)(B) = B/3 - 1,   Q_2^(P,1)(B) = B/3 - 1/3,  Q_2^(P,2)(B) = B/3 - 2/3
+    assert te_w[0].polynomials[0] == (Fraction(1), Fraction(1, 3))
+    assert te_w[1].polynomials[0] == (Fraction(2, 3), Fraction(1, 3))
+    assert te_w[2].polynomials[0] == (Fraction(4, 3), Fraction(1, 3))
+    assert tp_w[0].polynomials[0] == (Fraction(-1), Fraction(1, 3))
+    assert tp_w[1].polynomials[0] == (Fraction(-1, 3), Fraction(1, 3))
+    assert tp_w[2].polynomials[0] == (Fraction(-2, 3), Fraction(1, 3))
+    assert tp_w[0].polynomials[0] == negate_poly_arg(te_w[0].polynomials[0])
+    assert tp_w[1].polynomials[0] != negate_poly_arg(te_w[2].polynomials[0])
+
+    # Specific audit cases b=4 (5 vs 4) and b=7 (16 vs 15), plus general b in 4..50
+    for b in range(4, 51):
+        B = b * b
+        f_val = Fraction(1, b) * (1 + Fraction(3 * B, B * B + B + 3))
+        tf_val = Fraction(1, b) * (1 - Fraction(3 * B, B * B - B + 3))
+        e_terms = engel_exact_fraction(f_val, max_terms=4)
+        p_terms = pierce_exact_fraction(tf_val)
+        assert e_terms[0] == b and p_terms[0] == b
+        if b % 3 == 0:
+            # b^2 == -b^2 == 0 (mod 3): exact step-2 Wick duality holds (when b >= 6)
+            assert p_terms[1] == B // 3 - 1
+            q_refl = -(te_w[0].polynomials[0][0] + te_w[0].polynomials[0][1] * (-B))
+            assert q_refl.denominator == 1 and p_terms[1] == q_refl.numerator
+        else:
+            # b^2 == 1 (mod 3), while -b^2 == 2 (mod 3) hits boundary P_2(2) = 1 in Z!
+            assert B % 3 == 1 and (-B) % 3 == 2
+            q_refl_minus = -(te_w[2].polynomials[0][0] + te_w[2].polynomials[0][1] * (-B))
+            q_refl_plus = -(te_w[1].polynomials[0][0] + te_w[1].polynomials[0][1] * (-B))
+            assert q_refl_minus == Fraction(B - 4, 3)
+            assert q_refl_plus.denominator == 3  # not even an integer!
+            assert p_terms == [b, (B - 1) // 3, (B * B - B + 3) // 3]
+            assert p_terms[1] == q_refl_minus.numerator + 1
+            if b == 4:
+                assert p_terms == [4, 5, 81] and q_refl_minus == 4
+            elif b == 7:
+                assert p_terms == [7, 16, 785] and q_refl_minus == 15
+
+    # Also verify non-boundary branch shift for F_sym(u) = 3u / (1 + 3u^2)
+    F_sym = _rational_series_coeffs([0, 3], [1, 0, 3], 16)
+    G_sym = [(-1) ** i * c for i, c in enumerate(F_sym)]
+    te_sym = {br.residue: br for br in formal_engel_tree(F_sym, 1)}
+    tp_sym = {br.residue: br for br in formal_pierce_tree(G_sym, 1)}
+    # On B == 1 (mod 3), Pierce uses -Q_2^(E,2)(-B) (from -B == 2 mod 3), NOT -Q_2^(E,1)(-B)
+    assert tp_sym[1].polynomials[0] == negate_poly_arg(te_sym[2].polynomials[0])
+    assert tp_sym[1].polynomials[0] != negate_poly_arg(te_sym[1].polynomials[0])
+
     # 4a. Obstruction Family Theorem: f_h(t) = t + t^3 / (1 + h t^4) vs tilde_f_h(t) = t - t^3 / (1 + h t^4)
     #     Exact Fraction verification for ALL 22,100 pairs (2 <= b <= 40, 1 <= h < b^2)
     pair_count = 0
@@ -705,6 +813,51 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert b3_p == b4 // h + 1
             assert a3 == b2 + h + -(-(h * (h + 1)) // (b2 - h))
     assert pair_count == 22100
+
+    # 4a'. Divisor-Termination & Regime-Flip Law across ALL 338,250 pairs (2 <= b <= 100, 1 <= h < b^2)
+    pair_count_100 = 0
+    term3_count = 0
+    for b in range(2, 101):
+        b2 = b * b
+        b4 = b2 * b2
+        D_base = b4  # D = b^4 + h
+        row_term3 = 0
+        for h in range(1, b2):
+            pair_count_100 += 1
+            D = D_base + h
+            # Step 1: tfh = (D - b^2)/(b*D) in (1/(b+1), 1/b) since 0 < b/(b^4+h) < 1/(b(b+1))
+            # Step 2: x2 = b^2 / D in (1/(b^2+1), 1/b^2) => b2_p = b^2, x3_p = h / D
+            b3_p = b4 // h + 1
+            assert D // h == b3_p
+            x4_num = D - b3_p * h
+            assert x4_num == b4 % h
+            if x4_num == 0:
+                row_term3 += 1
+                term3_count += 1
+                # Full exact Fraction confirmation for every terminating pair
+                tfh = Fraction(1, b) - Fraction(b, D)
+                assert pierce_exact_fraction(tfh) == [b, b2, b4 // h + 1]
+        assert row_term3 == (_tau(b4) - 1) // 2
+
+        # Midpoint Re-convergence (b even, h = b^2 / 2): both terminate at digit 3 with 2b^2 + 1
+        if b % 2 == 0:
+            h_mid = b2 // 2
+            D_mid = b4 + h_mid
+            fh_mid = Fraction(1, b) + Fraction(b, D_mid)
+            tfh_mid = Fraction(1, b) - Fraction(b, D_mid)
+            assert engel_exact_fraction(fh_mid) == [b, b2 + 1, 2 * b2 + 1]
+            assert pierce_exact_fraction(tfh_mid) == [b, b2, 2 * b2 + 1]
+
+        # Quartic Regime Flip (h = b^2 - 1): Pierce a3 = b^2 + 2 (quadratic), Engel a3 = b^4 + b^2 - 1 (quartic)
+        h_flip = b2 - 1
+        D_flip = b4 + h_flip
+        fh_flip = Fraction(1, b) + Fraction(b, D_flip)
+        tfh_flip = Fraction(1, b) - Fraction(b, D_flip)
+        assert engel_exact_fraction(fh_flip) == [b, b2 + 1, b4 + b2 - 1]
+        assert pierce_exact_fraction(tfh_flip)[:3] == [b, b2, b2 + 2]
+
+    assert pair_count_100 == 338250
+    assert term3_count == 1886
 
     # Formal Laurent trace of f_h (h = 1, 2, 5)
     for h in (1, 2, 5):
@@ -846,16 +999,76 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         else:
             assert e_atan[2] == (3 * b + 5) // 2
 
+    # 5b. Unconditional symbolic polynomial proof of third-digit thresholds:
+    #     S_7(1/b) < f(1/b) < S_5(1/b) => L_3(b) < x_3 < U_3(b) for all b >= 2.
+    bp1 = (Fraction(1), Fraction(1))
+    bp1_sq = _poly_mul(bp1, bp1)
+    bp2 = (Fraction(2), Fraction(1))
+
+    # sin(1/b): S_5(1/b) = (120 b^4 - 20 b^2 + 1) / (120 b^5),
+    #           S_7(1/b) = (5040 b^6 - 840 b^4 + 42 b^2 - 1) / (5040 b^7)
+    N5_sin = (Fraction(1), Fraction(0), Fraction(-20), Fraction(0), Fraction(120))
+    D5_sin = (Fraction(0),) * 5 + (Fraction(120),)
+    N7_sin = (Fraction(-1), Fraction(0), Fraction(42), Fraction(0), Fraction(-840), Fraction(0), Fraction(5040))
+    D7_sin = (Fraction(0),) * 7 + (Fraction(5040),)
+
+    num_U2_sin = _poly_sub(_poly_mul(bp1, N5_sin), D5_sin)
+    num_L3_sin = _poly_sub(_poly_mul(bp1_sq, N7_sin), _poly_mul(bp2, D7_sin))
+    num_U3_sin = _poly_sub(_poly_mul(bp1_sq, N5_sin), _poly_mul(bp2, D5_sin))
+    # Steps 1 & 2 for all b >= 2: S_5(1/b) < 1/b, U_2(b) <= 1/b, L_3(b) > 0 => a_1 = a_2 = b + 1
+    assert all(c <= 0 for c in _poly_shift(_poly_sub(_poly_mul((Fraction(0), Fraction(1)), N5_sin), D5_sin), 1))
+    assert all(c <= 0 for c in _poly_shift(_poly_sub(_poly_mul((Fraction(0), Fraction(1)), num_U2_sin), D5_sin), 1))
+    sh_l3_sin = _poly_shift(num_L3_sin, 2)
+    assert sh_l3_sin[0] > 0 and all(c >= 0 for c in sh_l3_sin)
+
+    # Step 3 for all b >= 3 across all 5 congruence classes mod 5
+    sin_c_map = {0: 5, 1: 4, 2: 3, 3: 7, 4: 6}
+    for r, cr in sin_c_map.items():
+        b_min = r if r >= 3 else r + 5
+        lo_poly = _poly_sub(_poly_mul((Fraction(cr), Fraction(6)), num_L3_sin), _poly_mul((Fraction(5),), D7_sin))
+        hi_poly = _poly_sub(_poly_mul((Fraction(5),), D5_sin), _poly_mul((Fraction(cr - 5), Fraction(6)), num_U3_sin))
+        lo_sh = _poly_shift(lo_poly, b_min)
+        hi_sh = _poly_shift(hi_poly, b_min)
+        assert lo_sh[0] > 0 and all(c >= 0 for c in lo_sh), f"sin lo_sh failed for r={r}"
+        assert hi_sh[0] > 0 and all(c >= 0 for c in hi_sh), f"sin hi_sh failed for r={r}"
+
+    # arctan(1/b): S_5(1/b) = (15 b^4 - 5 b^2 + 3) / (15 b^5),
+    #              S_7(1/b) = (105 b^6 - 35 b^4 + 21 b^2 - 15) / (105 b^7)
+    N5_at = (Fraction(3), Fraction(0), Fraction(-5), Fraction(0), Fraction(15))
+    D5_at = (Fraction(0),) * 5 + (Fraction(15),)
+    N7_at = (Fraction(-15), Fraction(0), Fraction(21), Fraction(0), Fraction(-35), Fraction(0), Fraction(105))
+    D7_at = (Fraction(0),) * 7 + (Fraction(105),)
+
+    num_U2_at = _poly_sub(_poly_mul(bp1, N5_at), D5_at)
+    num_L3_at = _poly_sub(_poly_mul(bp1_sq, N7_at), _poly_mul(bp2, D7_at))
+    num_U3_at = _poly_sub(_poly_mul(bp1_sq, N5_at), _poly_mul(bp2, D5_at))
+    assert all(c <= 0 for c in _poly_shift(_poly_sub(_poly_mul((Fraction(0), Fraction(1)), N5_at), D5_at), 1))
+    assert all(c <= 0 for c in _poly_shift(_poly_sub(_poly_mul((Fraction(0), Fraction(1)), num_U2_at), D5_at), 1))
+    sh_l3_at = _poly_shift(num_L3_at, 2)
+    assert sh_l3_at[0] > 0 and all(c >= 0 for c in sh_l3_at)
+
+    # Step 3 for all b >= 5 across both congruence classes mod 2 (and even b=3 for odd b)
+    for r, cr, b_min in ((0, 4, 6), (1, 5, 5), (1, 5, 3)):
+        lo_poly = _poly_sub(_poly_mul((Fraction(cr), Fraction(3)), num_L3_at), _poly_mul((Fraction(2),), D7_at))
+        hi_poly = _poly_sub(_poly_mul((Fraction(2),), D5_at), _poly_mul((Fraction(cr - 2), Fraction(3)), num_U3_at))
+        lo_sh = _poly_shift(lo_poly, b_min)
+        hi_sh = _poly_shift(hi_poly, b_min)
+        assert lo_sh[0] > 0 and all(c >= 0 for c in lo_sh), f"atan lo_sh failed for r={r}, b_min={b_min}"
+        assert hi_sh[0] > 0 and all(c >= 0 for c in hi_sh), f"atan hi_sh failed for r={r}, b_min={b_min}"
+
     print(
         f"  [PASS] exp duality (12 steps), 22-branch duality, ln obstruction (k=3), "
-        f"ALL {pair_count} (b,h) pairs for f_h(t), even-tail survival/step-3 break (b=2..20), "
-        f"sin/sinh closed forms (b=1..20 / 2..20), and exact Engel congruence formulas "
-        f"for sin(1/b) & arctan(1/b) (b=2..25). 0 errors."
+        f"Wick mod-3 counterexample (b=4..50), ALL {pair_count} (b,h) pairs (b<=40) & "
+        f"{pair_count_100} Divisor-Termination pairs (b<=100, {term3_count} terminations), "
+        f"even-tail survival/step-3 break (b=2..20), sin/sinh closed forms (b=1..20 / 2..20), "
+        f"and symbolic + interval Engel congruence thresholds for sin(1/b) & arctan(1/b). 0 errors."
     )
     return {
         "sin_tree": sin_tree,
         "atan_tree": atan_tree,
         "pair_count": pair_count,
+        "pair_count_100": pair_count_100,
+        "term3_count": term3_count,
     }
 
 
@@ -997,9 +1210,14 @@ def write_tables_tex(
         r"Wick duality $\forall k\ge 1$ (no boundary hits) \\"
     )
     lines.append(
+        r"$t{+}\tfrac{3t^3}{1+t^2+3t^4}$ vs.\ $t{-}\tfrac{3t^3}{1-t^2+3t^4}$ & "
+        r"E ($2{\bmod}3$): $\tfrac{b^2+4}{3}$; P ($1{\bmod}3$): $\tfrac{b^2-1}{3}$ & "
+        r"Mod-$3$ branch flip ($b^2\not\equiv -b^2$), $k{=}2$ break \\"
+    )
+    lines.append(
         r"$t + \tfrac{t^3}{1+ht^4}$ vs.\ $t - \tfrac{t^3}{1+ht^4}$ & "
-        r"E: $b, b^2{+}1, O(b^2)$; P: $b, b^2, \lfloor b^4/h\rfloor{+}1$ & "
-        r"Odd $u$-tail ($s_u=1$) break $k=2$ ($22{,}100$ pairs) \\"
+        r"E: $b, b^2{+}1, O(b^4)$; P: $b, b^2, \lfloor b^4/h\rfloor{+}1$ & "
+        r"Odd $s_u{=}1$ break $k{=}2$ ($338{,}250$ pairs; $1{,}886$ term.) \\"
     )
     lines.append(
         r"$t + \tfrac{t^3}{1+t^6}$ vs.\ $t - \tfrac{t^3}{1-t^6}$ & "
