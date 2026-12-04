@@ -1,7 +1,15 @@
 # Changelog
 
 ## Unreleased
-Addresses the independent audit findings on custom-expander certification, certificate schema versioning, `guard` fidelity, and verification performance:
+Addresses the independent audit findings on custom-expander certification, certificate schema versioning, `guard` fidelity, boundary consistency, verification/hashing memory, and CF block composition:
+- **`ceexp.certificate` (Identity conflict rejection, Pierce boundary consistency, and chunked SHA-256)**:
+  - Rejected built-in algorithm identity conflicts in `_resolve_expander()`: passing an explicit `algorithm=...` that differs from a built-in map's canonical identifier (`"engel"`, `"pierce"`, `"luroth"`, `"continued_fraction"`, `"greedy_egyptian"`) now raises `ValueError` in both `certify_expansion()` and `certify_rational_interval()`.
+  - Unified Pierce (and built-in) domain-boundary handling across all `guard` settings (`None`, `0`, `40`, `45`, …) in `certify_rational_interval()`, `verify_certificate()`, `certified_interval()`, and `certified_base_interval()`: intervals reaching outside Pierce's open domain `(0, 1)` (e.g., `[Fraction(1, 2), Fraction(1, 1)]`) consistently return an empty certified prefix `()` and verify cleanly instead of raising `ValueError` at non-default `guard`.
+  - Streamed `_compute_terms_sha256()` in 4,096-term chunks instead of materializing one giant joined string/bytes buffer, producing bit-for-bit identical SHA-256 digests while cutting 1M-digit CF certificate peak `ru_maxrss` to `55.4 MiB` (`_compute_terms_sha256` `tracemalloc` peak `0.27 MiB`).
+- **`ceexp.expansions` (16-step CF block composition)**:
+  - Composed leaf blocks of up to 16 continued-fraction steps iteratively via `M(q) * A = [[a2, a3], [a0 - q*a2, a1 - q*a3]]` inside `_compose_cf_matrices()`, cutting 1,000,000-digit `gmpy2` CF certification time from `2.936 s` to `2.260 s` (`~23%` faster) with bit-identical `969,344` terms (`a44cc91f249e1515...`).
+- **`benchmarks/stress_10m_and_wheel.py` (Isolated per-algorithm RSS measurement)**:
+  - Executed each algorithm benchmark (`copeland_erdos_digits` and every `certified_interval` configuration, including `--full-all`) in its own isolated subprocess measuring `ru_maxrss` on a single unprofiled pass (removing the duplicate `tracemalloc` pass and cumulative single-process RSS skew).
 - **`ceexp.certificate` (Schema `v2`, `guard` fidelity, legacy v1 diagnosis, and 3× faster verification)**:
   - Bumped emitted certificate `SCHEMA_VERSION` to `2` (`schema_version = 2`), adding `guard: int | None = None` to `ExpansionCertificate`, `to_dict()` / `from_dict()`, and `interval_sha256` (`b"ceexp:interval:v2:"` alongside `guarantee_level`).
   - Explicitly recognized legacy `schema_version = 1` payloads (pre-release `b3cdb92` format without `guarantee_level` / `guard` in `interval_sha256`) in `from_dict()` and `verify_certificate()`, returning a clear `ok=False, status="LEGACY_SCHEMA_V1"` diagnostic instead of a confusing `HASH_MISMATCH`.

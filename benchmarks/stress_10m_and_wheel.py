@@ -1,4 +1,4 @@
-"""10,000,000-digit stress benchmark (with memory tracking) and wheel end-to-end verification.
+"""10,000,000-digit stress benchmark (isolated per-algorithm RSS) and wheel end-to-end verification.
 
 Run with gmpy2 (Engel + Pierce full 10M + 1M CF/Luroth + wheel check):
     PYTHONPATH=src uv run --no-project --with gmpy2 python3 benchmarks/stress_10m_and_wheel.py
@@ -22,7 +22,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import tracemalloc
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -65,24 +64,46 @@ def _sha256_terms(terms: list[int] | tuple[int, ...]) -> str:
     return h.hexdigest()
 
 
-def _measure_call(fn: Any, *args: Any, **kwargs: Any) -> tuple[Any, float, float, float, float]:
-    """Return (result, wall_s, tm_cur_mib, tm_peak_mib, rss_after_mib).
-
-    Measures unprofiled wall-clock latency first, then runs a separate
-    ``tracemalloc`` pass so allocator tracing overhead does not skew timings.
-    """
+def _worker_gen(n_digits: int, out_path: Path) -> None:
     gc.collect()
     t0 = time.perf_counter()
-    res = fn(*args, **kwargs)
+    digits = ceexp.copeland_erdos_digits(n_digits)
     wall_s = time.perf_counter() - t0
+    rss_mib = _rss_mib()
+    sha = hashlib.sha256(digits.encode("ascii")).hexdigest()
+    out_path.write_text(digits, encoding="ascii")
+    print(json.dumps({"wall_s": wall_s, "rss_mib": rss_mib, "sha256": sha}))
 
+
+def _worker_algo(algo: str, digits_path: Path, max_terms_raw: str) -> None:
+    digits = digits_path.read_text(encoding="ascii")
+    fn = getattr(ceexp, algo)
+    max_terms = None if max_terms_raw == "none" else int(max_terms_raw)
     gc.collect()
-    tracemalloc.start()
-    _ = fn(*args, **kwargs)
-    tm_cur, tm_peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    del _
-    return res, wall_s, tm_cur / (1024**2), tm_peak / (1024**2), _rss_mib()
+    t0 = time.perf_counter()
+    terms = ceexp.certified_interval(fn, digits, max_terms=max_terms)
+    wall_s = time.perf_counter() - t0
+    rss_mib = _rss_mib()
+    digest = _sha256_terms(terms)
+    print(json.dumps({"wall_s": wall_s, "terms": len(terms), "rss_mib": rss_mib, "sha256": digest}))
+
+
+def _run_worker(args: list[str]) -> dict[str, Any]:
+    env = os.environ.copy()
+    src_dir = str(REPO_ROOT / "src")
+    existing_pp = env.get("PYTHONPATH", "")
+    pp_parts = [p for p in existing_pp.split(os.pathsep) if p] if existing_pp else []
+    if src_dir not in pp_parts:
+        env["PYTHONPATH"] = os.pathsep.join([src_dir, *pp_parts])
+    proc = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()), *args],
+        cwd=REPO_ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(proc.stdout)
 
 
 def run_10m_stress(*, skip_10m_full: bool = False, full_all: bool = False) -> dict[str, Any]:
@@ -90,80 +111,80 @@ def run_10m_stress(*, skip_10m_full: bool = False, full_all: bool = False) -> di
         raise ValueError("cannot combine --skip-10m-full and --full-all")
     engine = "gmpy2" if _exp.gmpy2 is not None else "stdlib"
     print(f"=== 1. 10,000,000-digit Copeland-Erdos Stress Benchmark (engine={engine}) ===")
-    digits_10m, t_gen, _, tm_gen_peak, rss_gen = _measure_call(ceexp.copeland_erdos_digits, 10_000_000)
-    digits_10m_sha = hashlib.sha256(digits_10m.encode("ascii")).hexdigest()
-    assert digits_10m_sha == EXPECTED_10M_DIGITS_SHA256, (
-        f"10M digits SHA-256 mismatch: {digits_10m_sha} != {EXPECTED_10M_DIGITS_SHA256}"
-    )
-    print(
-        f"  copeland_erdos_digits(10_000_000): {t_gen:.3f} s | "
-        f"tm_peak={tm_gen_peak:.2f} MiB | ru_maxrss={rss_gen:.1f} MiB | sha256={digits_10m_sha[:16]}"
-    )
-
-    report: dict[str, Any] = {
-        "engine": engine,
-        "digits_10m_sha256": digits_10m_sha,
-        "digit_gen_10m_s": round(t_gen, 3),
-        "digit_gen_10m_tm_peak_mib": round(tm_gen_peak, 2),
-        "digit_gen_10m_rss_mib": round(rss_gen, 1),
-        "runs": {},
-    }
-
-    configs: list[tuple[str, int | None, str]] = [
-        ("engel", 20, "20_terms"),
-        ("pierce", 20, "20_terms"),
-        ("continued_fraction", 20, "20_terms"),
-        ("luroth", 20, "20_terms"),
-        ("engel", 500, "medium_500"),
-        ("pierce", 500, "medium_500"),
-        ("continued_fraction", 2000, "medium_2000"),
-        ("luroth", 2000, "medium_2000"),
-    ]
-    if full_all:
-        configs.extend(
-            [
-                ("engel", None, "full_10m"),
-                ("pierce", None, "full_10m"),
-                ("continued_fraction", None, "full_10m"),
-                ("luroth", None, "full_10m"),
-            ]
+    with tempfile.TemporaryDirectory() as tmp:
+        digits_path = Path(tmp) / "ce_10m.txt"
+        gen_res = _run_worker(["--_worker-gen", "10000000", str(digits_path)])
+        t_gen = float(gen_res["wall_s"])
+        rss_gen = float(gen_res["rss_mib"])
+        digits_10m_sha = str(gen_res["sha256"])
+        assert digits_10m_sha == EXPECTED_10M_DIGITS_SHA256, (
+            f"10M digits SHA-256 mismatch: {digits_10m_sha} != {EXPECTED_10M_DIGITS_SHA256}"
         )
-    elif not skip_10m_full and _exp.gmpy2 is not None:
-        configs.extend([("engel", None, "full_10m"), ("pierce", None, "full_10m")])
-
-    verified_full: list[str] = []
-    for algo, max_terms, label in configs:
-        fn = getattr(ceexp, algo)
-        terms, wall_s, _, tm_peak, rss_after = _measure_call(
-            ceexp.certified_interval, fn, digits_10m, max_terms=max_terms
-        )
-        digest = _sha256_terms(terms)
-        verified_tag = ""
-        if label == "full_10m":
-            exp_cnt = EXPECTED_10M_FULL_COUNTS[algo]
-            exp_sha = EXPECTED_10M_FULL_SHA256[algo]
-            assert len(terms) == exp_cnt, f"{algo} 10M count {len(terms)} != {exp_cnt}"
-            assert digest == exp_sha, f"{algo} 10M sha256 {digest} != {exp_sha}"
-            verified_tag = " [VERIFIED]"
-            verified_full.append(f"{algo}={len(terms)}")
         print(
-            f"  {algo:18s} [{label:11s}] : {wall_s:7.3f} s | "
-            f"terms={len(terms):10,d} | tm_peak={tm_peak:6.2f} MiB | "
-            f"ru_maxrss={rss_after:6.1f} MiB | sha256={digest[:16]}{verified_tag}"
+            f"  copeland_erdos_digits(10_000_000): {t_gen:.3f} s | "
+            f"ru_maxrss={rss_gen:.1f} MiB | sha256={digits_10m_sha[:16]}"
         )
-        report["runs"][f"{algo}:{label}"] = {
-            "wall_s": round(wall_s, 4),
-            "terms": len(terms),
-            "tm_peak_mib": round(tm_peak, 2),
-            "ru_maxrss_mib": round(rss_after, 1),
-            "sha256": digest,
+
+        report: dict[str, Any] = {
+            "engine": engine,
+            "digits_10m_sha256": digits_10m_sha,
+            "digit_gen_10m_s": round(t_gen, 3),
+            "digit_gen_10m_rss_mib": round(rss_gen, 1),
+            "runs": {},
         }
 
-    if verified_full:
-        print(f"  10M full-prefix count & SHA-256 verification PASS ({', '.join(verified_full)})")
+        configs: list[tuple[str, int | None, str]] = [
+            ("engel", 20, "20_terms"),
+            ("pierce", 20, "20_terms"),
+            ("continued_fraction", 20, "20_terms"),
+            ("luroth", 20, "20_terms"),
+            ("engel", 500, "medium_500"),
+            ("pierce", 500, "medium_500"),
+            ("continued_fraction", 2000, "medium_2000"),
+            ("luroth", 2000, "medium_2000"),
+        ]
+        if full_all:
+            configs.extend(
+                [
+                    ("engel", None, "full_10m"),
+                    ("pierce", None, "full_10m"),
+                    ("continued_fraction", None, "full_10m"),
+                    ("luroth", None, "full_10m"),
+                ]
+            )
+        elif not skip_10m_full and _exp.gmpy2 is not None:
+            configs.extend([("engel", None, "full_10m"), ("pierce", None, "full_10m")])
 
-    del digits_10m
-    gc.collect()
+        verified_full: list[str] = []
+        for algo, max_terms, label in configs:
+            mt_arg = "none" if max_terms is None else str(max_terms)
+            res = _run_worker(["--_worker-algo", algo, str(digits_path), mt_arg])
+            wall_s = float(res["wall_s"])
+            n_terms = int(res["terms"])
+            rss_after = float(res["rss_mib"])
+            digest = str(res["sha256"])
+            verified_tag = ""
+            if label == "full_10m":
+                exp_cnt = EXPECTED_10M_FULL_COUNTS[algo]
+                exp_sha = EXPECTED_10M_FULL_SHA256[algo]
+                assert n_terms == exp_cnt, f"{algo} 10M count {n_terms} != {exp_cnt}"
+                assert digest == exp_sha, f"{algo} 10M sha256 {digest} != {exp_sha}"
+                verified_tag = " [VERIFIED]"
+                verified_full.append(f"{algo}={n_terms}")
+            print(
+                f"  {algo:18s} [{label:11s}] : {wall_s:7.3f} s | "
+                f"terms={n_terms:10,d} | ru_maxrss={rss_after:6.1f} MiB | "
+                f"sha256={digest[:16]}{verified_tag}"
+            )
+            report["runs"][f"{algo}:{label}"] = {
+                "wall_s": round(wall_s, 4),
+                "terms": n_terms,
+                "ru_maxrss_mib": round(rss_after, 1),
+                "sha256": digest,
+            }
+
+        if verified_full:
+            print(f"  10M full-prefix count & SHA-256 verification PASS ({', '.join(verified_full)})")
     return report
 
 
@@ -173,25 +194,27 @@ def run_1m_gmp_check() -> dict[str, Any]:
         return {"skipped": True}
 
     print("\n=== 2. 1,000,000-digit GMP Luroth & CF Timing Check ===")
-    digits_1m = ceexp.copeland_erdos_digits(1_000_000)
-    out: dict[str, Any] = {}
-    for algo in ("luroth", "continued_fraction"):
-        fn = getattr(ceexp, algo)
-        terms, wall_s, _, tm_peak, rss_after = _measure_call(ceexp.certified_interval, fn, digits_1m)
-        digest = _sha256_terms(terms)
-        print(
-            f"  {algo:18s} [full_1m] : {wall_s:6.3f} s | "
-            f"terms={len(terms):7,d} | tm_peak={tm_peak:6.2f} MiB | "
-            f"ru_maxrss={rss_after:6.1f} MiB | sha256={digest[:16]}"
-        )
-        out[algo] = {
-            "wall_s": round(wall_s, 3),
-            "terms": len(terms),
-            "tm_peak_mib": round(tm_peak, 2),
-            "ru_maxrss_mib": round(rss_after, 1),
-            "sha256": digest,
-        }
-    return out
+    with tempfile.TemporaryDirectory() as tmp:
+        digits_path = Path(tmp) / "ce_1m.txt"
+        _run_worker(["--_worker-gen", "1000000", str(digits_path)])
+        out: dict[str, Any] = {}
+        for algo in ("luroth", "continued_fraction"):
+            res = _run_worker(["--_worker-algo", algo, str(digits_path), "none"])
+            wall_s = float(res["wall_s"])
+            n_terms = int(res["terms"])
+            rss_after = float(res["rss_mib"])
+            digest = str(res["sha256"])
+            print(
+                f"  {algo:18s} [full_1m] : {wall_s:6.3f} s | "
+                f"terms={n_terms:7,d} | ru_maxrss={rss_after:6.1f} MiB | sha256={digest[:16]}"
+            )
+            out[algo] = {
+                "wall_s": round(wall_s, 3),
+                "terms": n_terms,
+                "ru_maxrss_mib": round(rss_after, 1),
+                "sha256": digest,
+            }
+        return out
 
 
 _WHEEL_PROBE_CODE = r"""
@@ -341,7 +364,17 @@ def main() -> None:
             "continued_fraction=9701394, luroth=11254679) and SHA-256 digests at 10^7 digits."
         ),
     )
+    parser.add_argument("--_worker-gen", nargs=2, metavar=("N_DIGITS", "OUT_PATH"), help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--_worker-algo", nargs=3, metavar=("ALGO", "DIGITS_PATH", "MAX_TERMS"), help=argparse.SUPPRESS
+    )
     args = parser.parse_args()
+    if args._worker_gen is not None:
+        _worker_gen(int(args._worker_gen[0]), Path(args._worker_gen[1]))
+        return
+    if args._worker_algo is not None:
+        _worker_algo(args._worker_algo[0], Path(args._worker_algo[1]), args._worker_algo[2])
+        return
     if args.skip_10m_full and args.full_all:
         parser.error("--skip-10m-full cannot be combined with --full-all")
     run_10m_stress(skip_10m_full=args.skip_10m_full, full_all=args.full_all)
