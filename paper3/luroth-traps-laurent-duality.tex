@@ -70,8 +70,11 @@ with an exact odd-tail boundary obstruction criterion, refine its Wick-rotated $
 counterpart to an explicitly dual-congruence conditional theorem tracking both $b^2 \bmod M$
 and $-b^2 \bmod M$ (illustrated by an explicit mod-$3$ branch counterexample), and prove an
 \emph{Obstruction Family Theorem} for $f_h(t) = t + t^3/(1 + h t^4)$ ($1 \le h < b^2$)
-together with a \emph{Divisor-Termination and Regime-Flip Law} ($338{,}250$ pairs for
-$2 \le b \le 100$ yielding $1{,}886$ terminations) and a general coefficient criterion determining
+together with a \emph{Divisor-Termination and Regime-Flip Law} and a complementary
+\emph{Engel Divisor-Counting and Simultaneous-Termination Theorem} ($2{,}686{,}500$ pairs for
+$2 \le b \le 200$ yielding $7{,}282$ Engel, $5{,}240$ Pierce, $412$ simultaneous, and $100$
+equal-third-digit midpoint terminations, plus an infinite off-midpoint simultaneous family at
+$h = b^2/3$ for odd multiples of $3$) and a general coefficient criterion determining
 the first breaking step $k$. Finally, we prove a universal length-$2$ Engel repetition theorem
 for alternating odd analytic functions $t - c_3 t^3 + O(t^5)$ ($0 < c_3 < 1$) with exact
 congruence-class formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ and unconditional
@@ -119,8 +122,10 @@ contributions established in this paper:
     first-breaking-step criterion, and mod-$3$ branch counterexample
     (Theorem~\ref{thm:wick-conditional} and Remark~\ref{rem:wick-mod3}), the Obstruction Family
     Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
-    and the even-tail survival example $t + t^3/(1 + t^6)$
-    (Theorem~\ref{thm:obstruction-family} and Corollary~\ref{cor:divisor-termination}), and the
+    the complementary Engel Divisor-Counting and Simultaneous-Termination Law, and the even-tail
+    survival example $t + t^3/(1 + t^6)$
+    (Theorems~\ref{thm:obstruction-family} and~\ref{thm:engel-simultaneous} and
+    Corollary~\ref{cor:divisor-termination}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
     formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with unconditional
     Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
@@ -728,7 +733,7 @@ $-Q_2^{(E, 2)}(-b^2) = \frac{b^2 - 4}{3} = b_2^{(P)} - 1$ (and $-Q_2^{(E, 1)}(-b
   \item At $b = 4$: $\Pierce(\tilde{f}(1/4)) = [4, 5, 81]$ has $b_2^{(P)} = 5$, while
     $-Q_2^{(E, 2)}(-16) = 4$ (and $\Engel(f(1/4)) = [4, 6, 22, \dots]$).
   \item At $b = 7$: $\Pierce(\tilde{f}(1/7)) = [7, 16, 785]$ has $b_2^{(P)} = 16$, while
-    $-Q_2^{(E, 2)}(-49) = 15$ (and $\Engel(f(1/7)) = [7, 17, 16, \dots]$).
+    $-Q_2^{(E, 2)}(-49) = 15$ (and $\Engel(f(1/7)) = [7, 17, 54, 80, 91, 614, \dots]$).
 \end{itemize}
 Even when no boundary hit occurs---as in $F_{\mathrm{sym}}(u) = \frac{3u}{1 + 3u^2}$ on
 $b \not\equiv 0 \pmod 3$, where $P_2(1) = \frac{1}{3}$ and $P_2(2) = \frac{2}{3}$ are both
@@ -818,8 +823,9 @@ Consequently:
     \[
       N_3(b) = \frac{\tau(b^4) - 1}{2},
     \]
-    where $\tau$ is the divisor-count function. Across all $338{,}250$ pairs $(b, h)$ with
-    $2 \le b \le 100$ and $1 \le h < b^2$, exactly $1{,}886$ pairs terminate at digit~$3$.
+    where $\tau$ is the divisor-count function. Across all $2{,}686{,}500$ pairs $(b, h)$ with
+    $2 \le b \le 200$ and $1 \le h < b^2$, exactly $5{,}240$ pairs terminate at digit~$3$
+    (including $1{,}886$ among the $338{,}250$ pairs with $2 \le b \le 100$).
   \item \emph{(Midpoint Re-convergence.)} Whenever $b \ge 2$ is even and $h = b^2/2$, both
     Engel and Pierce terminate at digit~$3$ with the \emph{exact same} third digit $2b^2 + 1$,
     despite disagreeing at digit~$2$:
@@ -834,8 +840,13 @@ Consequently:
       \Engel\bigl(f_{b^2-1}(1/b)\bigr) = [b,\; b^2 + 1,\; b^4 + b^2 - 1], \qquad
       \Pierce\bigl(\tilde{f}_{b^2-1}(1/b)\bigr) = [b,\; b^2,\; b^2 + 2,\; \dots].
     \]
-    In particular, quartic growth $b_3^{(P)} = \Theta(b^4)$ on the Pierce side requires fixed
-    $h$ (or more generally $h = o(b^2)$, since $b_3^{(P)} = \lfloor b^4 / h \rfloor + 1$).
+    More generally, uniformly across all $b \ge 2$ and $1 \le h < b^2$, Pierce's third digit
+    satisfies $\frac{b^4}{h} < b_3^{(P)} < \frac{2b^4}{h}$, i.e.,
+    $b_3^{(P)} = \Theta(b^4 / h)$. Consequently, for any parameter family $h = h(b) \in [1, b^2)$:
+    quartic growth $b_3^{(P)} = \Theta(b^4)$ holds \emph{if and only if} $h = O(1)$, whereas
+    superquadratic growth $b_3^{(P)} = \omega(b^2)$ holds \emph{if and only if} $h = o(b^2)$
+    (for instance, $h = b = o(b^2)$ yields cubic growth $b_3^{(P)} = b^3 + 1 = \omega(b^2)$ with
+    Pierce termination at step~$3$).
 \end{enumerate}
 \end{corollary}
 
@@ -862,7 +873,98 @@ For~(3), set $h = b^2 - 1 \in [1, b^2)$. Because $b^4 - 1 = (b^2 - 1)(b^2 + 1)$ 
 ($h \ge 3$), we have $\frac{b^4}{b^2 - 1} = b^2 + 1 + \frac{1}{b^2 - 1}$, whence
 $b_3^{(P)} = \lfloor b^4/h \rfloor + 1 = b^2 + 2$. Meanwhile, $b^2 - h = 1$ in
 Theorem~\ref{thm:obstruction-family}(1b) gives $x_3^{(E)} = \frac{1}{b^4 + b^2 - 1}$, so
-$a_3^{(E)} = b^4 + b^2 - 1$ and $x_4^{(E)} = 0$.
+$a_3^{(E)} = b^4 + b^2 - 1$ and $x_4^{(E)} = 0$. For the general asymptotic law, since
+$1 \le h < b^2 < b^4$ implies $1 < b^4 / h$, Theorem~\ref{thm:obstruction-family}(1c) yields
+\[
+  \frac{b^4}{h} < \left\lfloor \frac{b^4}{h} \right\rfloor + 1 = b_3^{(P)}
+  \le \frac{b^4}{h} + 1 < \frac{2b^4}{h},
+\]
+so $b_3^{(P)} = \Theta(b^4 / h)$ uniformly on $1 \le h < b^2$. Dividing by $b^4$ gives
+$\frac{1}{h} < \frac{b_3^{(P)}}{b^4} < \frac{2}{h}$, so $b_3^{(P)} = \Theta(b^4) \iff h = O(1)$.
+Dividing by $b^2$ gives $\frac{b^2}{h} < \frac{b_3^{(P)}}{b^2} < \frac{2b^2}{h}$, so
+$b_3^{(P)}/b^2 \to \infty$ ($b_3^{(P)} = \omega(b^2)$) if and only if $b^2 / h \to \infty$,
+i.e., $h = o(b^2)$. Setting $h = b$ gives $b^4 / h = b^3 \in \Z$, so Pierce terminates at
+step~$3$ with $b_3^{(P)} = b^3 + 1$.
+\end{proof}
+
+\begin{theorem}[Complementary Engel Divisor-Counting and Simultaneous-Termination Law]\label{thm:engel-simultaneous}
+Let $b \ge 2$, $B := b^2$, $D := B^2 + h = b^4 + h$, and $1 \le h < B$. Under
+Theorem~\ref{thm:obstruction-family}(1), the Engel remainder of $f_h(1/b)$ after digit~$2$ is
+$x_3^{(E)} = \frac{B - h}{B^2 + h}$. Then:
+\begin{enumerate}
+  \item \emph{(Complementary Engel Divisor-Counting Law.)} $\Engel(f_h(1/b))$ terminates at
+    digit~$3$ \emph{if and only if} $(B - h) \mid (B^2 + h)$, equivalently
+    $(B - h) \mid B(B + 1)$. For each $b \ge 2$, the exact number of parameters $h \in [1, B)$
+    for which $\Engel(f_h(1/b))$ terminates at digit~$3$ is
+    \[
+      N_E(b) = \frac{\tau(B)\,\tau(B + 1)}{2} - 1.
+    \]
+    Across all $2{,}686{,}500$ pairs $(b, h)$ with $2 \le b \le 200$ and $1 \le h < b^2$, exactly
+    $7{,}282$ pairs terminate at digit~$3$ on the Engel side, $5{,}240$ on the Pierce side, and
+    $412$ simultaneously on both sides.
+  \item \emph{(Uniqueness of Equal-Third-Digit Termination.)} Equality of the third digits
+    $a_3^{(E)} = b_3^{(P)}$ occurs \emph{if and only if} $b$ is even and $h = B/2 = b^2/2$
+    (yielding $100$ such pairs in $2 \le b \le 200$), in which case both expansions terminate at
+    digit~$3$ with common third digit $a_3^{(E)} = b_3^{(P)} = 2B + 1$.
+  \item \emph{(Infinite Off-Midpoint Simultaneous Family.)} For every odd multiple of $3$,
+    i.e., $b = 3(2k + 1)$ ($k \ge 0$), the parameter $h = B/3 \in [1, B)$ terminates \emph{both}
+    expansions at digit~$3$ with distinct third digits
+    \[
+      \Engel\bigl(f_{B/3}(1/b)\bigr) = \left[b,\; B + 1,\; \frac{3B + 1}{2}\right], \qquad
+      \Pierce\bigl(\tilde{f}_{B/3}(1/b)\bigr) = \bigl[b,\; B,\; 3B + 1\bigr]
+    \]
+    (for instance, $b = 9$, $h = 27$ gives $a_3^{(E)} = 122$ and $b_3^{(P)} = 244$; in general
+    $b_3^{(P)} = 2a_3^{(E)}$). Conversely, if $b$ is an even multiple of $3$, then $h = B/3$
+    terminates Pierce at digit~$3$ while Engel does not terminate at digit~$3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), by Theorem~\ref{thm:obstruction-family}(1b), $x_3^{(E)} = \frac{B - h}{B^2 + h} > 0$,
+so Engel terminates at digit~$3$ ($x_4^{(E)} = 0$) if and only if $1/x_3^{(E)} = \frac{B^2 + h}{B - h} \in \Z$,
+i.e., $(B - h) \mid (B^2 + h)$. Putting $d := B - h \in \{1, \dots, B - 1\}$, we have $h = B - d$
+and
+\[
+  B^2 + h = B^2 + B - d = B(B + 1) - d,
+\]
+whence $d \mid (B^2 + h) \iff d \mid B(B + 1)$. Since $B^2 < B(B + 1) < (B + 1)^2$, the product
+$B(B + 1)$ is non-square and possesses no divisor in the open interval $(B, B + 1)$. Hence the
+involution $d \mapsto B(B + 1)/d$ pairs every divisor $d \le B$ bijectively with a divisor
+$B(B + 1)/d \ge B + 1$, so exactly $\frac{1}{2}\tau(B(B + 1))$ positive divisors of $B(B + 1)$
+satisfy $1 \le d \le B$. Because $\gcd(B, B + 1) = 1$ and $\tau$ is multiplicative,
+$\tau(B(B + 1)) = \tau(B)\,\tau(B + 1)$. Excluding $d = B$ (which corresponds to $h = 0 \notin [1, B)$)
+leaves $N_E(b) = \frac{\tau(B)\,\tau(B + 1)}{2} - 1$ terminating parameters $h \in [1, B)$.
+
+For~(2), when both expansions terminate at digit~$3$, we have
+\[
+  a_3^{(E)} = B + h + \frac{h(h + 1)}{B - h} = \frac{B^2 + h}{B - h}, \qquad
+  b_3^{(P)} = \frac{B^2}{h} + 1 = \frac{B^2 + h}{h}.
+\]
+Equating $\frac{B^2 + h}{B - h} = \frac{B^2 + h}{h}$ and cancelling $B^2 + h > 0$ yields
+$B - h = h$, so $2h = B$, forcing $b$ even and $h = B/2$. More generally, even without
+assuming termination at step~$3$, Theorem~\ref{thm:obstruction-family}(1c) gives
+$b_3^{(P)} = \lfloor \frac{B^2 + h}{h} \rfloor$ and $a_3^{(E)} = \lceil \frac{B^2 + h}{B - h} \rceil$.
+Since $h(B - h) \le B^2/4$ for all $1 \le h < B$: if $h < B/2$, then $B - 2h \ge 1$ and
+\[
+  \frac{B^2 + h}{h} - \frac{B^2 + h}{B - h}
+  = \frac{(B^2 + h)(B - 2h)}{h(B - h)} \ge \frac{B^2 + 1}{B^2/4} > 4,
+\]
+so $b_3^{(P)} > \frac{B^2 + h}{h} - 1 > \frac{B^2 + h}{B - h} + 3 > a_3^{(E)} + 2 > a_3^{(E)}$;
+symmetrically, if $h > B/2$, then $2h - B \ge 1$ and $\frac{B^2 + h}{B - h} - \frac{B^2 + h}{h} > 4$,
+so $a_3^{(E)} \ge \frac{B^2 + h}{B - h} > \frac{B^2 + h}{h} + 4 \ge b_3^{(P)} + 4 > b_3^{(P)}$.
+Thus $a_3^{(E)} = b_3^{(P)}$ can occur only at $h = B/2$ ($b$ even), where
+Corollary~\ref{cor:divisor-termination}(2) gives simultaneous termination with common digit $2B + 1$.
+
+For~(3), let $3 \mid b$ and set $h = B/3 \in [1, B)$. Then $B^2/h = 3B \in \Z$, so Pierce
+terminates at digit~$3$ with $b_3^{(P)} = 3B + 1$ by Corollary~\ref{cor:divisor-termination}(1).
+Meanwhile, $B - h = 2B/3$ and
+\[
+  \frac{1}{x_3^{(E)}} = \frac{B^2 + B/3}{2B/3} = \frac{3B + 1}{2}.
+\]
+When $b = 3(2k + 1)$ is odd, $B = b^2$ is odd, so $3B + 1$ is even and
+$a_3^{(E)} = \frac{3B + 1}{2} \in \Z$ terminates Engel at digit~$3$ (with $b_3^{(P)} = 2a_3^{(E)}$).
+When $b$ is an even multiple of $3$, $B$ is even and $3B + 1$ is odd, so $(3B + 1)/2 \notin \Z$
+and Engel does not terminate at digit~$3$.
 \end{proof}
 
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
@@ -1058,11 +1160,15 @@ repository root verifies with $0$ errors:
     Propositions~\ref{prop:sin-sinh}--\ref{prop:trig-thresholds}:} $12$-step formal duality
     for $e^t - 1$ vs.\ $1 - e^{-t}$; all $22$ congruence branches of a generic non-boundary series
     at depth~$2$; the $k = 3$ odd-tail obstruction for $-\ln(1 - t)$ vs.\ $\ln(1 + t)$; the mod-$3$
-    Wick counterexample $F(u) = 3u/(1 + u + 3u^2)$ ($4 \le b \le 50$, including $b = 4, 7$) and
+    Wick counterexample $F(u) = 3u/(1 + u + 3u^2)$ ($4 \le b \le 50$, including exact
+    \texttt{Fraction} Engel and Pierce sequences at $b = 4, 7$) and
     non-boundary branch-shift example $3u/(1 + 3u^2)$; all $22{,}100$ exact $(b, h)$ pairs
     ($2 \le b \le 40$, $1 \le h < b^2$) for Theorem~\ref{thm:obstruction-family} and all
-    $338{,}250$ pairs ($2 \le b \le 100$) for Corollary~\ref{cor:divisor-termination} ($1{,}886$
-    terminations, $50$ even midpoint pairs, $99$ regime-flip pairs); the even-tail survival
+    $2{,}686{,}500$ pairs ($2 \le b \le 200$) for Corollary~\ref{cor:divisor-termination} and
+    Theorem~\ref{thm:engel-simultaneous} ($7{,}282$ Engel, $5{,}240$ Pierce, $412$ simultaneous,
+    $100$ equal-third-digit midpoints, $33$ odd-multiple-of-$3$ off-midpoints, $199$ cubic $h=b$
+    and regime-flip pairs, plus $O(\sqrt{B})$ divisor-counting speedup benchmark over direct
+    pair scan); the even-tail survival
     example $t + t^3/(1 + t^6)$ for $2 \le b \le 20$; exact rational intervals for $\sin(1/b)$
     ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), and Engel prefixes of $\sin(1/b)$ and
     $\arctan(1/b)$ ($2 \le b \le 25$); and exact Taylor-shifted symbolic verification of all
