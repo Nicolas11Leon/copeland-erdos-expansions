@@ -1,7 +1,10 @@
 """10,000,000-digit stress benchmark (with memory tracking) and wheel end-to-end verification.
 
-Run with gmpy2:
+Run with gmpy2 (Engel + Pierce full 10M + 1M CF/Luroth + wheel check):
     PYTHONPATH=src uv run --no-project --with gmpy2 python3 benchmarks/stress_10m_and_wheel.py
+
+Reproduce all 4 full-prefix columns at 10,000,000 digits with count & SHA-256 verification:
+    PYTHONPATH=src uv run --no-project --with gmpy2 python3 benchmarks/stress_10m_and_wheel.py --full-all
 
 Run with stdlib only (add --skip-10m-full to skip 10M full Engel/Pierce):
     PYTHONPATH=src python3 benchmarks/stress_10m_and_wheel.py --skip-10m-full
@@ -31,6 +34,20 @@ from ceexp.constant import int_to_digits
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ALL_FIVE_BUILTINS = ("engel", "pierce", "luroth", "continued_fraction", "greedy_egyptian")
 
+EXPECTED_10M_DIGITS_SHA256 = "41ab39b5073aef10ab2f60282696ae0f0cf7648cd2338800474adadd387e3833"
+EXPECTED_10M_FULL_COUNTS: dict[str, int] = {
+    "engel": 6799,
+    "pierce": 6787,
+    "continued_fraction": 9701394,
+    "luroth": 11254679,
+}
+EXPECTED_10M_FULL_SHA256: dict[str, str] = {
+    "engel": "464c409c12070f55fc57b4b9c66771296176c891cd88cf27a23fec5966f5cb77",
+    "pierce": "16a877e292317dcf85786f81ad257a669cbf5a0a188d265b48fccc38b723833e",
+    "continued_fraction": "8a789c05e64177c4ce0317a73197c2a3b82abb46809fd4804a2d9ebb525af840",
+    "luroth": "198f36130a81d3a0435c35a4d34d0a8957c218695c7f9fc22931f1afc84cc692",
+}
+
 
 def _rss_mib() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
@@ -38,8 +55,12 @@ def _rss_mib() -> float:
 
 def _sha256_terms(terms: list[int] | tuple[int, ...]) -> str:
     h = hashlib.sha256()
-    for term in terms:
-        h.update(int_to_digits(int(term)).encode("ascii"))
+    limit = sys.get_int_max_str_digits()
+    safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
+    for raw_term in terms:
+        term = int(raw_term)
+        s = str(term) if (limit == 0 or term.bit_length() <= safe_bits) else int_to_digits(term)
+        h.update(s.encode("ascii"))
         h.update(b"\n")
     return h.hexdigest()
 
@@ -64,17 +85,24 @@ def _measure_call(fn: Any, *args: Any, **kwargs: Any) -> tuple[Any, float, float
     return res, wall_s, tm_cur / (1024**2), tm_peak / (1024**2), _rss_mib()
 
 
-def run_10m_stress(*, skip_10m_full: bool = False) -> dict[str, Any]:
+def run_10m_stress(*, skip_10m_full: bool = False, full_all: bool = False) -> dict[str, Any]:
+    if skip_10m_full and full_all:
+        raise ValueError("cannot combine --skip-10m-full and --full-all")
     engine = "gmpy2" if _exp.gmpy2 is not None else "stdlib"
     print(f"=== 1. 10,000,000-digit Copeland-Erdos Stress Benchmark (engine={engine}) ===")
     digits_10m, t_gen, _, tm_gen_peak, rss_gen = _measure_call(ceexp.copeland_erdos_digits, 10_000_000)
+    digits_10m_sha = hashlib.sha256(digits_10m.encode("ascii")).hexdigest()
+    assert digits_10m_sha == EXPECTED_10M_DIGITS_SHA256, (
+        f"10M digits SHA-256 mismatch: {digits_10m_sha} != {EXPECTED_10M_DIGITS_SHA256}"
+    )
     print(
         f"  copeland_erdos_digits(10_000_000): {t_gen:.3f} s | "
-        f"tm_peak={tm_gen_peak:.2f} MiB | ru_maxrss={rss_gen:.1f} MiB"
+        f"tm_peak={tm_gen_peak:.2f} MiB | ru_maxrss={rss_gen:.1f} MiB | sha256={digits_10m_sha[:16]}"
     )
 
     report: dict[str, Any] = {
         "engine": engine,
+        "digits_10m_sha256": digits_10m_sha,
         "digit_gen_10m_s": round(t_gen, 3),
         "digit_gen_10m_tm_peak_mib": round(tm_gen_peak, 2),
         "digit_gen_10m_rss_mib": round(rss_gen, 1),
@@ -91,19 +119,37 @@ def run_10m_stress(*, skip_10m_full: bool = False) -> dict[str, Any]:
         ("continued_fraction", 2000, "medium_2000"),
         ("luroth", 2000, "medium_2000"),
     ]
-    if not skip_10m_full and _exp.gmpy2 is not None:
+    if full_all:
+        configs.extend(
+            [
+                ("engel", None, "full_10m"),
+                ("pierce", None, "full_10m"),
+                ("continued_fraction", None, "full_10m"),
+                ("luroth", None, "full_10m"),
+            ]
+        )
+    elif not skip_10m_full and _exp.gmpy2 is not None:
         configs.extend([("engel", None, "full_10m"), ("pierce", None, "full_10m")])
 
+    verified_full: list[str] = []
     for algo, max_terms, label in configs:
         fn = getattr(ceexp, algo)
         terms, wall_s, _, tm_peak, rss_after = _measure_call(
             ceexp.certified_interval, fn, digits_10m, max_terms=max_terms
         )
         digest = _sha256_terms(terms)
+        verified_tag = ""
+        if label == "full_10m":
+            exp_cnt = EXPECTED_10M_FULL_COUNTS[algo]
+            exp_sha = EXPECTED_10M_FULL_SHA256[algo]
+            assert len(terms) == exp_cnt, f"{algo} 10M count {len(terms)} != {exp_cnt}"
+            assert digest == exp_sha, f"{algo} 10M sha256 {digest} != {exp_sha}"
+            verified_tag = " [VERIFIED]"
+            verified_full.append(f"{algo}={len(terms)}")
         print(
             f"  {algo:18s} [{label:11s}] : {wall_s:7.3f} s | "
-            f"terms={len(terms):6,d} | tm_peak={tm_peak:6.2f} MiB | "
-            f"ru_maxrss={rss_after:6.1f} MiB | sha256={digest[:16]}"
+            f"terms={len(terms):10,d} | tm_peak={tm_peak:6.2f} MiB | "
+            f"ru_maxrss={rss_after:6.1f} MiB | sha256={digest[:16]}{verified_tag}"
         )
         report["runs"][f"{algo}:{label}"] = {
             "wall_s": round(wall_s, 4),
@@ -112,6 +158,9 @@ def run_10m_stress(*, skip_10m_full: bool = False) -> dict[str, Any]:
             "ru_maxrss_mib": round(rss_after, 1),
             "sha256": digest,
         }
+
+    if verified_full:
+        print(f"  10M full-prefix count & SHA-256 verification PASS ({', '.join(verified_full)})")
 
     del digits_10m
     gc.collect()
@@ -146,6 +195,7 @@ def run_1m_gmp_check() -> dict[str, Any]:
 
 
 _WHEEL_PROBE_CODE = r"""
+import functools
 import json
 import sys
 
@@ -161,6 +211,7 @@ algos = ("engel", "pierce", "luroth", "continued_fraction", "greedy_egyptian")
 out = {"engine": "gmpy2" if _exp.gmpy2 is not None else "stdlib", "builtins": {}, "boundaries": {}}
 for algo in algos:
     cert = ceexp.certify_expansion(algo, digits)
+    assert cert.schema_version == 2, cert.schema_version
     res = ceexp.verify_certificate(cert)
     assert res.ok, (algo, res)
     out["builtins"][algo] = {
@@ -168,6 +219,11 @@ for algo in algos:
         "terms_sha256": cert.terms_sha256,
         "interval_sha256": cert.interval_sha256,
     }
+
+# Partial guard fidelity inside built wheel
+c_guard45 = ceexp.certify_expansion(functools.partial(ceexp.engel, guard=45), digits)
+assert c_guard45.guard == 45 and c_guard45.schema_version == 2
+assert ceexp.verify_certificate(ceexp.ExpansionCertificate.from_json(c_guard45.to_json())).ok
 
 # 2. Boundary inputs, max_terms, and empty certified prefix
 boundary_cases = [
@@ -277,8 +333,18 @@ def main() -> None:
         action="store_true",
         help="Skip full certified Engel/Pierce runs at 10^7 digits.",
     )
+    parser.add_argument(
+        "--full-all",
+        action="store_true",
+        help=(
+            "Run and verify all 4 full-prefix columns (engel=6799, pierce=6787, "
+            "continued_fraction=9701394, luroth=11254679) and SHA-256 digests at 10^7 digits."
+        ),
+    )
     args = parser.parse_args()
-    run_10m_stress(skip_10m_full=args.skip_10m_full)
+    if args.skip_10m_full and args.full_all:
+        parser.error("--skip-10m-full cannot be combined with --full-all")
+    run_10m_stress(skip_10m_full=args.skip_10m_full, full_all=args.full_all)
     run_1m_gmp_check()
     run_wheel_verification()
 

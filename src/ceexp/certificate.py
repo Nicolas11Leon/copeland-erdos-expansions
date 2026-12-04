@@ -24,6 +24,7 @@ from .expansions import (
     _ceil_div_rem,
     _certify_rec,
     _certify_rec_cf,
+    _digits_to_mpz_or_int,
     _floor_div_rem,
     _validate_decimal_digits,
     _validate_max_terms,
@@ -37,6 +38,8 @@ from .expansions import (
     luroth,
     pierce,
 )
+
+SCHEMA_VERSION = 2
 
 GUARANTEE_BUILTIN = "builtin_interval_cylinder"
 GUARANTEE_CUSTOM_CERTIFIER = "custom_interval_certifier"
@@ -101,19 +104,29 @@ def _increment_decimal_str(digits: str) -> str:
     """Exact decimal string for int(digits) + 1 in O(N) without big-int conversion."""
     if not digits:
         return "1"
-    chars = list(digits)
-    i = len(chars) - 1
-    while i >= 0 and chars[i] == "9":
-        chars[i] = "0"
-        i -= 1
-    if i >= 0:
-        chars[i] = chr(ord(chars[i]) + 1)
-        return "".join(chars).lstrip("0") or "0"
-    return "1" + "".join(chars)
+    if digits[-1] != "9":
+        return (digits[:-1] + chr(ord(digits[-1]) + 1)).lstrip("0") or "0"
+    prefix = digits.rstrip("9")
+    nines = len(digits) - len(prefix)
+    if not prefix:
+        return "1" + "0" * nines
+    return (prefix[:-1] + chr(ord(prefix[-1]) + 1) + "0" * nines).lstrip("0") or "0"
 
 
 def _compute_terms_sha256(terms: Sequence[int]) -> str:
-    payload = ",".join(_canonical_int_str(int(t)) for t in terms).encode("ascii")
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        payload = ",".join(str(int(t)) for t in terms).encode("ascii")
+    else:
+        safe_bits = max(1, int((limit - 1) * 3.321928) - 2)
+        parts: list[str] = []
+        for raw_t in terms:
+            t = int(raw_t)
+            if t.bit_length() <= safe_bits:
+                parts.append(str(t))
+            else:
+                parts.append(_canonical_int_str(t))
+        payload = ",".join(parts).encode("ascii")
     return hashlib.sha256(b"ceexp:terms:v1:" + payload).hexdigest()
 
 
@@ -125,6 +138,7 @@ def _compute_interval_sha256(
     den: str,
     max_terms: int | None,
     guarantee_level: str = GUARANTEE_BUILTIN,
+    guard: int | None = None,
 ) -> str:
     meta = json.dumps(
         {
@@ -132,6 +146,7 @@ def _compute_interval_sha256(
             "base": base,
             "den": den,
             "guarantee_level": guarantee_level,
+            "guard": guard,
             "hi_num": hi_num,
             "lo_num": lo_num,
             "max_terms": max_terms,
@@ -139,7 +154,14 @@ def _compute_interval_sha256(
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8")
-    return hashlib.sha256(b"ceexp:interval:v1:" + meta).hexdigest()
+    return hashlib.sha256(b"ceexp:interval:v2:" + meta).hexdigest()
+
+
+def _validate_guard(guard: int | None) -> int | None:
+    if guard is not None:
+        if isinstance(guard, bool) or not isinstance(guard, int) or guard < 0:
+            raise ValueError(f"guard must be a non-negative int or None, got {guard!r}")
+    return guard
 
 
 def _unwrap_partial_chain(
@@ -166,17 +188,21 @@ def _resolve_expander(
     interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None,
     algorithm: str | None,
     max_terms: int | None,
-) -> tuple[str, Callable[..., list[int]] | None, int | None, str, str | None]:
-    """Resolve (algo_name, fn, effective_max_terms, guarantee_level, builtin_key)."""
+    guard: int | None = None,
+) -> tuple[str, Callable[..., list[int]] | None, int | None, int | None, str, str | None]:
+    """Resolve (algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key)."""
     if expansion is not None and interval_certifier is not None:
         raise ValueError("pass either expansion or interval_certifier, not both")
     if expansion is None and interval_certifier is None:
         raise ValueError("either expansion or interval_certifier must be provided")
     max_terms = _validate_max_terms(max_terms)
+    guard = _validate_guard(guard)
 
     if interval_certifier is not None:
+        if guard is not None:
+            raise ValueError("guard is not supported with interval_certifier")
         algo_name = algorithm or getattr(interval_certifier, "__name__", "custom")
-        return str(algo_name), None, max_terms, GUARANTEE_CUSTOM_CERTIFIER, None
+        return str(algo_name), None, max_terms, None, GUARANTEE_CUSTOM_CERTIFIER, None
 
     assert expansion is not None
     if isinstance(expansion, str):
@@ -184,7 +210,7 @@ def _resolve_expander(
         if key not in _BUILTIN_ALGORITHMS:
             valid = ", ".join(sorted(_BUILTIN_ALGORITHMS))
             raise ValueError(f"unknown algorithm {expansion!r}; expected one of: {valid}")
-        return algorithm or key, _BUILTIN_ALGORITHMS[key], max_terms, GUARANTEE_BUILTIN, key
+        return algorithm or key, _BUILTIN_ALGORITHMS[key], max_terms, guard, GUARANTEE_BUILTIN, key
 
     target, merged_partial_kw, has_partial_args = _unwrap_partial_chain(expansion)
     if "max_terms" in merged_partial_kw:
@@ -201,18 +227,40 @@ def _resolve_expander(
     else:
         effective_max_terms = max_terms
 
+    if "guard" in merged_partial_kw:
+        raw_p_guard = merged_partial_kw["guard"]
+        if raw_p_guard is None and target in _FUNC_TO_NAME:
+            raise ValueError("partial guard for built-in expansion must be a non-negative int")
+        partial_guard = _validate_guard(raw_p_guard)
+        if guard is not None and partial_guard != guard:
+            raise ValueError(
+                f"conflicting guard: partial binds guard={partial_guard}, "
+                f"while explicit guard={guard} was also passed"
+            )
+        effective_guard = guard if guard is not None else partial_guard
+    else:
+        effective_guard = guard
+
     if not has_partial_args and target in _FUNC_TO_NAME:
         builtin_key = _FUNC_TO_NAME[target]
         return (
             algorithm or builtin_key,
             expansion,
             effective_max_terms,
+            effective_guard,
             GUARANTEE_BUILTIN,
             builtin_key,
         )
 
     inferred = getattr(target, "__name__", type(target).__name__)
-    return algorithm or str(inferred), expansion, effective_max_terms, GUARANTEE_USER_ASSUMED, None
+    return (
+        algorithm or str(inferred),
+        expansion,
+        effective_max_terms,
+        effective_guard,
+        GUARANTEE_USER_ASSUMED,
+        None,
+    )
 
 
 @dataclass(frozen=True)
@@ -239,6 +287,8 @@ class ExpansionCertificate:
     ceexp_version: str
     engine: str
     guarantee_level: str = GUARANTEE_BUILTIN
+    guard: int | None = None
+    schema_version: int = SCHEMA_VERSION
 
     @property
     def interval(self) -> tuple[Fraction, Fraction]:
@@ -259,7 +309,7 @@ class ExpansionCertificate:
         else:
             serialized_terms = [_canonical_int_str(t) for t in self.terms]
         return {
-            "schema_version": 1,
+            "schema_version": self.schema_version,
             "algorithm": self.algorithm,
             "base": self.base,
             "digits": self.digits,
@@ -268,6 +318,7 @@ class ExpansionCertificate:
             "hi_num": self.hi_num,
             "den": self.den,
             "max_terms": self.max_terms,
+            "guard": self.guard,
             "terms": serialized_terms,
             "terms_sha256": self.terms_sha256,
             "interval_sha256": self.interval_sha256,
@@ -295,7 +346,11 @@ class ExpansionCertificate:
         if missing:
             raise ValueError(f"certificate missing required fields: {', '.join(missing)}")
         schema_version = data.get("schema_version", 1)
-        if schema_version != 1:
+        if (
+            isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version not in (1, SCHEMA_VERSION)
+        ):
             raise ValueError(f"unsupported certificate schema_version: {schema_version!r}")
         algorithm = data["algorithm"]
         if not isinstance(algorithm, str) or not algorithm:
@@ -323,6 +378,7 @@ class ExpansionCertificate:
             if isinstance(max_terms, bool) or not isinstance(max_terms, int):
                 raise ValueError(f"max_terms must be int or None, got {max_terms!r}")
             _validate_max_terms(max_terms)
+        guard = _validate_guard(data.get("guard", None))
         raw_terms = data["terms"]
         if not isinstance(raw_terms, list | tuple):
             raise ValueError("terms must be a sequence")
@@ -362,6 +418,8 @@ class ExpansionCertificate:
             ceexp_version=data["ceexp_version"],
             engine=data["engine"],
             guarantee_level=guarantee_level,
+            guard=guard,
+            schema_version=schema_version,
         )
 
     def to_json(self, *, indent: int | None = None) -> str:
@@ -382,7 +440,7 @@ class CertificateVerification:
     """Result of stateless independent verification via ``verify_certificate``."""
 
     ok: bool
-    status: str  # "OK", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM"
+    status: str  # "OK", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"
     detail: str = ""
     expected_terms_sha256: str = ""
     expected_interval_sha256: str = ""
@@ -397,6 +455,7 @@ def certify_expansion(
     *,
     base: int = 10,
     max_terms: int | None = None,
+    guard: int | None = None,
     interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
     assume_interval_cylinders: bool = False,
     algorithm: str | None = None,
@@ -412,13 +471,15 @@ def certify_expansion(
     if base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
 
-    algo_name, fn, effective_max_terms, guarantee_level, _ = _resolve_expander(
-        expansion, interval_certifier, algorithm, max_terms
+    algo_name, fn, effective_max_terms, effective_guard, guarantee_level, _ = _resolve_expander(
+        expansion, interval_certifier, algorithm, max_terms, guard
     )
 
     kw: dict[str, Any] = {}
     if effective_max_terms is not None:
         kw["max_terms"] = effective_max_terms
+    if effective_guard is not None:
+        kw["guard"] = effective_guard
 
     if isinstance(digits, str):
         if base != 10:
@@ -475,11 +536,20 @@ def certify_expansion(
         terms=terms_tuple,
         terms_sha256=_compute_terms_sha256(terms_tuple),
         interval_sha256=_compute_interval_sha256(
-            algo_name, base, lo_num, hi_num, den, effective_max_terms, guarantee_level
+            algo_name,
+            base,
+            lo_num,
+            hi_num,
+            den,
+            effective_max_terms,
+            guarantee_level,
+            effective_guard,
         ),
         ceexp_version=__version__,
         engine=_active_engine(),
         guarantee_level=guarantee_level,
+        guard=effective_guard,
+        schema_version=SCHEMA_VERSION,
     )
 
 
@@ -489,6 +559,7 @@ def certify_rational_interval(
     hi: Fraction | int,
     *,
     max_terms: int | None = None,
+    guard: int | None = None,
     interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
     assume_interval_cylinders: bool = False,
     algorithm: str | None = None,
@@ -513,8 +584,8 @@ def certify_rational_interval(
     if hi_f < lo_f:
         raise ValueError(f"hi must be >= lo, got lo={lo_f}, hi={hi_f}")
 
-    algo_name, fn, effective_max_terms, guarantee_level, builtin_key = _resolve_expander(
-        expansion, interval_certifier, algorithm, max_terms
+    algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
+        _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
     )
 
     den_int = math.lcm(lo_f.denominator, hi_f.denominator)
@@ -533,11 +604,13 @@ def certify_rational_interval(
                 int(t) for t in (raw[:effective_max_terms] if effective_max_terms is not None else raw)
             ]
     elif builtin_key is not None:
-        use_fast_builtin = True
+        use_fast_builtin = effective_guard is None or effective_guard == 40
         if callable(fn):
             _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
-            extra_kw = {k: v for k, v in merged_partial_kw.items() if k != "max_terms"}
-            if extra_kw and not (set(extra_kw) <= {"guard"} and extra_kw.get("guard", 40) == 40):
+            extra_kw = {
+                k: v for k, v in merged_partial_kw.items() if k not in ("max_terms", "guard")
+            }
+            if extra_kw:
                 use_fast_builtin = False
         if use_fast_builtin:
             terms_list = _recertify_rational_interval(
@@ -548,6 +621,8 @@ def certify_rational_interval(
             kw_b: dict[str, Any] = {}
             if effective_max_terms is not None:
                 kw_b["max_terms"] = effective_max_terms
+            if effective_guard is not None:
+                kw_b["guard"] = effective_guard
             lo_vb = _exp.gmpy2.mpz(lo_int) if _exp.gmpy2 is not None else lo_int
             hi_vb = _exp.gmpy2.mpz(hi_int) if _exp.gmpy2 is not None else hi_int
             den_vb = _exp.gmpy2.mpz(den_int) if _exp.gmpy2 is not None else den_int
@@ -561,6 +636,8 @@ def certify_rational_interval(
         kw_c: dict[str, Any] = {}
         if effective_max_terms is not None:
             kw_c["max_terms"] = effective_max_terms
+        if effective_guard is not None:
+            kw_c["guard"] = effective_guard
         lo_vc = _exp.gmpy2.mpz(lo_int) if _exp.gmpy2 is not None else lo_int
         hi_vc = _exp.gmpy2.mpz(hi_int) if _exp.gmpy2 is not None else hi_int
         den_vc = _exp.gmpy2.mpz(den_int) if _exp.gmpy2 is not None else den_int
@@ -581,11 +658,20 @@ def certify_rational_interval(
         terms=terms_tuple,
         terms_sha256=_compute_terms_sha256(terms_tuple),
         interval_sha256=_compute_interval_sha256(
-            algo_name, 10, lo_num, hi_num, den_str, effective_max_terms, guarantee_level
+            algo_name,
+            10,
+            lo_num,
+            hi_num,
+            den_str,
+            effective_max_terms,
+            guarantee_level,
+            effective_guard,
         ),
         ceexp_version=__version__,
         engine=_active_engine(),
         guarantee_level=guarantee_level,
+        guard=effective_guard,
+        schema_version=SCHEMA_VERSION,
     )
 
 
@@ -687,14 +773,39 @@ def verify_certificate(
     """Independently verify an ``ExpansionCertificate`` without mutating state.
 
     Checks:
-      1. Structural consistency of ``base``, ``lo_num``, ``hi_num``, ``den``,
-         ``guarantee_level``, and ``digits`` / ``base_digits`` (when present).
-      2. Deterministic SHA-256 integrity of ``interval_sha256`` and ``terms_sha256``.
-      3. When ``recompute=True`` (default), independently re-certifies the interval
+      1. Schema version compatibility (explicitly diagnosing legacy ``schema_version=1``
+         artifacts with ``status="LEGACY_SCHEMA_V1"``).
+      2. Structural consistency of ``base``, ``lo_num``, ``hi_num``, ``den``,
+         ``guarantee_level``, ``guard``, and ``digits`` / ``base_digits`` (when present).
+      3. Deterministic SHA-256 integrity of ``interval_sha256`` and ``terms_sha256``.
+      4. When ``recompute=True`` (default), independently re-certifies the interval
          and verifies exact equality with ``cert.terms``.
     """
     if expansion is not None and interval_certifier is not None:
         raise ValueError("pass either expansion or interval_certifier, not both")
+
+    if isinstance(cert.schema_version, bool) or not isinstance(cert.schema_version, int):
+        return CertificateVerification(
+            ok=False,
+            status="INTERVAL_MISMATCH",
+            detail=f"unsupported certificate schema_version: {cert.schema_version!r}",
+        )
+    if cert.schema_version == 1:
+        return CertificateVerification(
+            ok=False,
+            status="LEGACY_SCHEMA_V1",
+            detail=(
+                "certificate uses legacy schema_version=1 (pre-release format without "
+                "guarantee_level/guard in interval_sha256); re-emit under schema_version=2 "
+                "with certify_expansion() or certify_rational_interval()"
+            ),
+        )
+    if cert.schema_version != SCHEMA_VERSION:
+        return CertificateVerification(
+            ok=False,
+            status="INTERVAL_MISMATCH",
+            detail=f"unsupported certificate schema_version: {cert.schema_version!r}",
+        )
 
     try:
         if cert.base < 2:
@@ -704,18 +815,15 @@ def verify_certificate(
             raise ValueError(
                 f"guarantee_level must be one of ({valid_gl}), got {cert.guarantee_level!r}"
             )
-        lo_norm = _parse_nonneg_decimal(cert.lo_num, "lo_num")
-        hi_norm = _parse_nonneg_decimal(cert.hi_num, "hi_num")
-        den_norm = _parse_nonneg_decimal(cert.den, "den")
-        if cert.lo_num != lo_norm or cert.hi_num != hi_norm or cert.den != den_norm:
-            raise ValueError("lo_num, hi_num, and den must be canonical decimal strings")
-        lo_int = int_from_digits(cert.lo_num)
-        hi_int = int_from_digits(cert.hi_num)
-        den_int = int_from_digits(cert.den)
-        if den_int <= 0 or hi_int < lo_int:
-            raise ValueError("invalid rational interval endpoints")
-        if cert.max_terms is not None and cert.max_terms < 0:
+        if cert.max_terms is not None and (
+            isinstance(cert.max_terms, bool)
+            or not isinstance(cert.max_terms, int)
+            or cert.max_terms < 0
+        ):
             raise ValueError("max_terms must be non-negative or None")
+        if cert.guard is not None:
+            _validate_guard(cert.guard)
+
         if cert.digits is not None:
             if cert.base != 10:
                 raise ValueError("digits field requires base == 10")
@@ -728,6 +836,7 @@ def verify_certificate(
                 exp_den = "1" + "0" * len(cert.digits)
             if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo, exp_hi, exp_den):
                 raise ValueError("digits do not match interval endpoints (lo_num, hi_num, den)")
+
         if cert.base_digits is not None:
             if any(d < 0 or d >= cert.base for d in cert.base_digits):
                 raise ValueError("base_digits out of range for base")
@@ -743,6 +852,18 @@ def verify_certificate(
                 raise ValueError(
                     "base_digits do not match interval endpoints (lo_num, hi_num, den)"
                 )
+
+        if cert.digits is None and cert.base_digits is None:
+            lo_norm = _parse_nonneg_decimal(cert.lo_num, "lo_num")
+            hi_norm = _parse_nonneg_decimal(cert.hi_num, "hi_num")
+            den_norm = _parse_nonneg_decimal(cert.den, "den")
+            if cert.lo_num != lo_norm or cert.hi_num != hi_norm or cert.den != den_norm:
+                raise ValueError("lo_num, hi_num, and den must be canonical decimal strings")
+            if cert.den == "0" or (
+                len(cert.hi_num) < len(cert.lo_num)
+                or (len(cert.hi_num) == len(cert.lo_num) and cert.hi_num < cert.lo_num)
+            ):
+                raise ValueError("invalid rational interval endpoints")
     except ValueError as exc:
         return CertificateVerification(ok=False, status="INTERVAL_MISMATCH", detail=str(exc))
 
@@ -754,6 +875,7 @@ def verify_certificate(
         cert.den,
         cert.max_terms,
         cert.guarantee_level,
+        cert.guard,
     )
     expected_terms_sha = _compute_terms_sha256(cert.terms)
 
@@ -786,6 +908,8 @@ def verify_certificate(
     kw: dict[str, Any] = {}
     if cert.max_terms is not None:
         kw["max_terms"] = cert.max_terms
+    if cert.guard is not None:
+        kw["guard"] = cert.guard
 
     if interval_certifier is not None:
         if cert.digits is not None:
@@ -799,8 +923,11 @@ def verify_certificate(
         elif cert.max_terms == 0:
             recomputed = []
         else:
+            lo_p = int_from_digits(cert.lo_num)
+            hi_p = int_from_digits(cert.hi_num)
+            den_p = int_from_digits(cert.den)
             raw = interval_certifier(
-                Fraction(lo_int, den_int), Fraction(hi_int, den_int), cert.max_terms
+                Fraction(lo_p, den_p), Fraction(hi_p, den_p), cert.max_terms
             )
             recomputed = [
                 int(t) for t in (raw[: cert.max_terms] if cert.max_terms is not None else raw)
@@ -822,22 +949,31 @@ def verify_certificate(
                 **kw,
             )
         else:
+            lo_v = _digits_to_mpz_or_int(cert.lo_num)
+            hi_v = _digits_to_mpz_or_int(cert.hi_num)
+            den_v = _digits_to_mpz_or_int(cert.den)
             target_e, partial_kw_e, has_args_e = _unwrap_partial_chain(expansion)
-            extra_kw_e = {k: v for k, v in partial_kw_e.items() if k != "max_terms"}
+            extra_kw_e = {
+                k: v for k, v in partial_kw_e.items() if k not in ("max_terms", "guard")
+            }
+            eff_guard_e = (
+                cert.guard if cert.guard is not None else partial_kw_e.get("guard", 40)
+            )
             if (
                 not has_args_e
                 and target_e in _FUNC_TO_NAME
-                and (not extra_kw_e or (set(extra_kw_e) <= {"guard"} and extra_kw_e.get("guard", 40) == 40))
+                and not extra_kw_e
+                and eff_guard_e == 40
             ):
                 recomputed = _recertify_rational_interval(
-                    _FUNC_TO_NAME[target_e], lo_int, hi_int, den_int, cert.max_terms
+                    _FUNC_TO_NAME[target_e], lo_v, hi_v, den_v, cert.max_terms
                 )
             else:
                 recomputed = [
                     int(t)
                     for t in common_prefix(
-                        expansion(lo_int, den_int, **kw),
-                        expansion(hi_int, den_int, **kw),
+                        expansion(lo_v, den_v, **kw),
+                        expansion(hi_v, den_v, **kw),
                     )
                 ]
     else:
@@ -870,9 +1006,21 @@ def verify_certificate(
         elif cert.base_digits is not None:
             recomputed = certified_base_interval(fn, cert.base_digits, base=cert.base, **kw)
         else:
-            recomputed = _recertify_rational_interval(
-                canonical_algo, lo_int, hi_int, den_int, cert.max_terms
-            )
+            lo_v = _digits_to_mpz_or_int(cert.lo_num)
+            hi_v = _digits_to_mpz_or_int(cert.hi_num)
+            den_v = _digits_to_mpz_or_int(cert.den)
+            if cert.guard is None or cert.guard == 40:
+                recomputed = _recertify_rational_interval(
+                    canonical_algo, lo_v, hi_v, den_v, cert.max_terms
+                )
+            else:
+                recomputed = [
+                    int(t)
+                    for t in common_prefix(
+                        fn(lo_v, den_v, **kw),
+                        fn(hi_v, den_v, **kw),
+                    )
+                ]
 
     if tuple(recomputed) != cert.terms:
         return CertificateVerification(

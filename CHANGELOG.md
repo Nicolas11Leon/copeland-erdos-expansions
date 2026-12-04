@@ -1,7 +1,14 @@
 # Changelog
 
 ## Unreleased
-Addresses the independent audit findings on custom-expander certification and adds exportable, independently verifiable certification artifacts:
+Addresses the independent audit findings on custom-expander certification, certificate schema versioning, `guard` fidelity, and verification performance:
+- **`ceexp.certificate` (Schema `v2`, `guard` fidelity, legacy v1 diagnosis, and 3× faster verification)**:
+  - Bumped emitted certificate `SCHEMA_VERSION` to `2` (`schema_version = 2`), adding `guard: int | None = None` to `ExpansionCertificate`, `to_dict()` / `from_dict()`, and `interval_sha256` (`b"ceexp:interval:v2:"` alongside `guarantee_level`).
+  - Explicitly recognized legacy `schema_version = 1` payloads (pre-release `b3cdb92` format without `guarantee_level` / `guard` in `interval_sha256`) in `from_dict()` and `verify_certificate()`, returning a clear `ok=False, status="LEGACY_SCHEMA_V1"` diagnostic instead of a confusing `HASH_MISMATCH`.
+  - Preserved effective `guard` across `functools.partial` chains and explicit `guard=...` kwargs in `certify_expansion()` and `certify_rational_interval()` (raising `ValueError` on conflicting partial vs. explicit `guard`, invalid `guard < 0`, or `guard` with `interval_certifier`), and passed `cert.guard` back during `verify_certificate()` re-certification.
+  - Eliminated redundant big-integer conversions (`int_from_digits`) in `verify_certificate()` when `digits` or `base_digits` already match canonical string endpoints (and used `_digits_to_mpz_or_int` / fast ASCII string increments), cutting 100,000-digit `gmpy2` Engel verification from `~70–76 ms` to `~24 ms` (`~3×` faster, matching emission latency).
+- **`benchmarks/stress_10m_and_wheel.py` (`--full-all` 10M reproduction)**:
+  - Added `--full-all` flag to reproduce and verify all four full-prefix columns at $10^7$ digits (`engel=6799`, `pierce=6787`, `continued_fraction=9701394`, `luroth=11254679`) with deterministic SHA-256 verification in a single command.
 - **`ceexp.expansions` (Interval-cylinder guarantee & custom `interval_certifier` in `certified_interval` / `certified_base_interval`)**:
   - Formalized the **Interval-Cylinder Property** in docstrings and `docs/api.md`: endpoint agreement $\operatorname{prefix}(L) \supseteq w$ and $\operatorname{prefix}(U) \supseteq w$ certifies $\operatorname{prefix}(x) \supseteq w$ for all $x \in [L, U]$ if and only if every prefix cylinder $\{x \in (0, 1) : \operatorname{prefix}(x) \supseteq w\}$ is an interval (verified for all five built-in maps: `engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`).
   - Added optional keyword arguments `interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None` (mutually exclusive with `expansion`, raising `ValueError` if both or neither are given) and `assume_interval_cylinders: bool = False` to both `certified_interval` and `certified_base_interval`.
