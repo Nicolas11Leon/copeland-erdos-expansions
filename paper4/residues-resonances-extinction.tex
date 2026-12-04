@@ -89,7 +89,9 @@ separating proved theorems from quantitative conjectures:
     unconditionally obeys $\lim_{h \to \infty} \rho_h(2)^{1/h} = 2/e$, and prove a macro-lag
     finite-sample sign-flip law showing that whenever $h/N \to \lambda \in (0,1)$,
     $N\,\widehat{\rho}_h(2; N) \to -\frac{\lambda}{1-\lambda} S^2/B < 0$ (certifying $-S^2/B \approx -9.71327$
-    at $\lambda = 1/2$ and a finite-sample sign flip at $h=32$ for $N \le 911$ before crossing toward
+    at $\lambda = 1/2$, and at fixed lag $h = 32$ classifying the exact double sign change:
+    $\widehat{\rho}_{32}(2; N) > 0$ for $N \in \{33, 34\}$, $\widehat{\rho}_{32}(2; N) < 0$ for
+    $35 \le N \le 911$, and $\widehat{\rho}_{32}(2; N) > 0$ unconditionally for all $N \ge 912$ toward
     $\rho_{32}(2) \approx +0.00037892$); for $b \ge 3$ and every
     fixed lag $h \ge 1$, we prove conditionally that if $(y_n)$ is equidistributed in $[0,1)$,
     then its lag-$h$ sample autocorrelation converges to $b^{-h}$.
@@ -850,10 +852,11 @@ and $B = S_2$ in Theorem~\ref{thm:2D}), for which certified rational brackets at
 Hence at $\lambda = \frac{1}{2}$ ($h = N/2$), $N\,\widehat{\rho}_{N/2}(2; N) \to -S^2/B \approx -9.71327$,
 matching the exact value $8{,}192\,\widehat{\rho}_{4096}(2; 8{,}192) \approx -9.72480$ at
 $N = 8{,}192$. Furthermore, at fixed lag $h = 32$, although the asymptotic limit is strictly
-positive, $\rho_{32}(2) \approx +0.00037892$, the finite-sample estimator exhibits a sign flip,
-producing $\widehat{\rho}_{32}(2; 128) \approx -0.02687329$ at $N = 128$ and
-$\widehat{\rho}_{32}(2; 512) \approx -0.00088623$ at $N = 512$ before crossing zero toward
-$\rho_{32}(2)$.
+positive, $\rho_{32}(2) \approx +0.00037892$, the finite-sample estimator undergoes two sign
+changes: positive at $N \in \{33, 34\}$, negative throughout $35 \le N \le 911$ (including
+$\widehat{\rho}_{32}(2; 128) \approx -0.02687329$ and
+$\widehat{\rho}_{32}(2; 512) \approx -0.00088623$), and unconditionally strictly positive for
+all $N \ge 912$ toward $\rho_{32}(2)$ (Remark~\ref{rem:fixed-lag-sign-flip}).
 \end{proposition}
 
 \begin{proof}
@@ -925,22 +928,80 @@ $S \in (S_M, S_M + \epsilon_S^{\max})$, $B \in (B_M, B_M + \epsilon_B^{\max})$, 
 \]
 Evaluating these rational intervals and the exact common-denominator sample autocorrelations over
 $L_N$ in \texttt{verify\_paper4.py} certifies the stated brackets for $S$, $B$, $-S^2/B$, and
-$\rho_{32}(2) \in (0.000378920670,\, 0.000378920671)$, together with exact values
-$8{,}192\,\widehat{\rho}_{4096}(2; 8{,}192) = -9.724797\ldots$,
-$\widehat{\rho}_{32}(2; 128) = -0.02687328\ldots$, and
-$\widehat{\rho}_{32}(2; 512) = -0.00088623\ldots$.
+$\rho_{32}(2) \in (0.000378920670,\, 0.000378920671)$, together with the exact finite-sample
+values
+\begin{align*}
+  8{,}192\,\widehat{\rho}_{4096}(2; 8{,}192) &= -9.724797\ldots, &
+  \widehat{\rho}_{32}(2; 33) &= +0.41635297\ldots, \\
+  \widehat{\rho}_{32}(2; 34) &= +0.39911842\ldots, &
+  \widehat{\rho}_{32}(2; 35) &= -0.10677403\ldots, \\
+  \widehat{\rho}_{32}(2; 128) &= -0.02687328\ldots, &
+  \widehat{\rho}_{32}(2; 512) &= -0.00088623\ldots, \\
+  \widehat{\rho}_{32}(2; 911) &= -2.806689\ldots \times 10^{-7}, &
+  \widehat{\rho}_{32}(2; 912) &= +5.845846\ldots \times 10^{-7}.
+\end{align*}
 \end{proof}
 
-\begin{remark}[Finite-sample sign-flip benchmark for fixed lags]\label{rem:fixed-lag-sign-flip}
-Even when $h$ is fixed rather than proportional to $N$, the expansion~\eqref{eq:macro-num-expand}
-explains why centered finite-sample estimators invert the sign of $\rho_h(2) > 0$ at moderate $N$.
-Once $N > h$ is large enough that tails past $h$ and $N-h$ are negligible, the numerator of
-$\widehat{\rho}_h(2; N)$ is governed by $A_h - \frac{h S^2}{N^2}$, where
-$A_h = \sum_{n=1}^{\infty} y_n y_{n+h} = \rho_h(2) B$. Consequently, $\widehat{\rho}_h(2; N)$
-remains negative until $N$ crosses the threshold $\sqrt{h S^2 / (\rho_h(2) B)}$. For $h = 32$,
-this predicts a zero-crossing near $N \approx 906$, matching the exact rational transition verified
-in \texttt{verify\_paper4.py} between $N = 911$ ($\widehat{\rho}_{32}(2; 911) < 0$) and $N = 912$
-($\widehat{\rho}_{32}(2; 912) > 0$).
+\begin{remark}[Complete sign-change classification and uniform positivity for $h = 32$]\label{rem:fixed-lag-sign-flip}
+Even when $h \ge 1$ is fixed rather than proportional to $N$, rewriting~\eqref{eq:macro-num-expand}
+via $\sum_{n=1}^{N-h} y_n + \sum_{n=h+1}^N y_n = S_{N-h} + (S_N - S_h)$ and
+$-\bar{y}_N S_N + (N - h)\bar{y}_N^2 = -h S_N^2 / N^2$ yields the exact centered cross-sum
+identity for every $N > h \ge 1$:
+\begin{equation}\label{eq:centered-cross-sum-id}
+  C_{N, h} := \sum_{n=1}^{N-h} (y_n - \bar{y}_N)(y_{n+h} - \bar{y}_N)
+  = A_{h, N-h} - \frac{S_N}{N}(S_{N-h} - S_h) - \frac{h S_N^2}{N^2},
+\end{equation}
+where $S_k := \sum_{i=1}^k y_i$ and $A_{h, m} := \sum_{i=1}^m y_i y_{i+h}$.
+Since $\frac{N-h}{N}\sum_{n=1}^N (y_n - \bar{y}_N)^2 > 0$ for all $N \ge 3$, $\widehat{\rho}_h(2; N)$
+always carries the exact sign of $C_{N, h}$.
+
+For $h = 32$, exact rational verification over the common denominator $L_{912}$ across every
+integer $33 \le N \le 912$ reveals \emph{two} sign changes rather than one:
+\begin{itemize}
+  \item $N \in \{33, 34\}$: strictly positive, with
+    $\widehat{\rho}_{32}(2; 33) = +0.41635298\ldots$ and
+    $\widehat{\rho}_{32}(2; 34) = +0.39911842\ldots > 0$, since $y_1 = y_2 = 0 < \bar{y}_N$
+    and $y_{33}, y_{34} < \bar{y}_N$ make each product $(y_n - \bar{y}_N)(y_{n+32} - \bar{y}_N)$
+    for $n \in \{1, 2\}$ strictly positive;
+  \item $35 \le N \le 911$: strictly negative throughout (at $N = 35$ the $n = 3$ term enters with
+    $y_3 = 1/3 > \bar{y}_{35}$ and $y_{35} < \bar{y}_{35}$, flipping to
+    $\widehat{\rho}_{32}(2; 35) = -0.10677404\ldots$; then $\widehat{\rho}_{32}(2; 128) = -0.02687329\ldots$,
+    $\widehat{\rho}_{32}(2; 512) = -0.00088623\ldots$, and
+    $\widehat{\rho}_{32}(2; 911) = -2.807 \times 10^{-7}$);
+  \item $N \ge 912$: strictly positive ($\widehat{\rho}_{32}(2; 912) = +5.8458 \times 10^{-7}$)
+    with \emph{zero subsequent sign changes}.
+\end{itemize}
+Asymptotically, dropping the $O(1/N)$ middle term in~\eqref{eq:centered-cross-sum-id} balances
+$A_h - h S^2 / N^2 = 0$ at $\sqrt{h S^2 / (\rho_h(2) B)} \approx 905.70$ for $h = 32$;
+retaining $-S(S - S_h)/N$ gives the quadratic balance
+$A_h - S(S - S_h)/N - h S^2 / N^2 = 0$, whose positive root
+\[
+  N_* = \frac{S(S - S_h) + \sqrt{S^2(S - S_h)^2 + 4 h A_h S^2}}{2 A_h}
+\]
+refines the predicted last crossing from $905.70$ to $911.324\ldots$ (certified in
+$(911.324, 911.325)$), matching the exact integer transition between $N = 911$ and $N = 912$.
+
+To prove unconditionally that $\widehat{\rho}_{32}(2; N) > 0$ for \emph{all} $N \ge 912$, observe
+that for every $N \ge 912$ we have $N - 32 \ge 880 > 256 > 32$. Because $y_n > 0$ for all
+$n \ge 3$ (Theorem~\ref{thm:2D}(1)), we have $A_{32, N-32} > A_{32, 256}$, $0 < S_N < S$, and
+$0 < S_{N-32} - S_{32} < S - S_{32}$. Substituting these bounds into~\eqref{eq:centered-cross-sum-id}
+yields
+\[
+  C_{N, 32}
+  > A_{32, 256} - \frac{S}{N}(S - S_{32}) - \frac{32 S^2}{N^2}
+  \qquad \text{for all } N \ge 912.
+\]
+Since $S > S - S_{32} > 0$, the right-hand side is strictly increasing in $N$ for $N \ge 912$.
+Using the first $256$ exact products $A_{32, 256}$ together with the Rosser--Schoenfeld geometric
+tail upper bound $S < S_{\mathrm{hi}} := S_M + \epsilon_S^{\max}$ (from~\eqref{eq:rs-decay} at
+$M = 1{,}024$, giving $S_{\mathrm{hi}} < 3.038850862914$ and $S - S_{32} < S_{\mathrm{hi}} - S_{32}$),
+exact rational evaluation at $N = 912$ in \texttt{verify\_paper4.py} establishes
+\[
+  C_{N, 32}
+  > A_{32, 256} - \frac{S_{\mathrm{hi}}}{912}(S_{\mathrm{hi}} - S_{32}) - \frac{32 S_{\mathrm{hi}}^2}{912^2}
+  > 5.3056 \times 10^{-7} > 0
+\]
+for every $N \ge 912$, ruling out any subsequent sign change.
 \end{remark}
 
 % ===========================================================================
@@ -1089,8 +1150,10 @@ Three natural problems remain open beyond the proved theorems of Sections~\ref{s
 
 From an applied standpoint, the $b=2$ punctuated orbit $y_n = \{2^n / L_n\}$---whose exact
 certified multi-lag limits $\rho_h(2)$ capture non-monotonic short-lag oscillations alongside the
-unconditional $2/e$ asymptotic decay law, and whose macro-lag and moderate-$N$ finite-sample
-sign-flip phenomena are governed unconditionally by Proposition~\ref{prop:macro-lag-sign-flip}
+unconditional $2/e$ asymptotic decay law, and whose macro-lag and fixed-lag finite-sample
+sign changes (including the exact $h = 32$ double sign change: positive at $N \in \{33, 34\}$,
+negative on $35 \le N \le 911$, and unconditionally positive with $C_{N, 32} > 5.3056 \times 10^{-7}$
+for all $N \ge 912$) are governed unconditionally by Proposition~\ref{prop:macro-lag-sign-flip}
 and Remark~\ref{rem:fixed-lag-sign-flip}---provides a concrete benchmark for evaluating
 finite-sample autocorrelation estimators.
 
