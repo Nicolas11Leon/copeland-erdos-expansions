@@ -21,7 +21,7 @@ bibliography: paper.bib
 
 # Summary
 
-Given only $N$ decimal digits of a real constant, how many terms of its expansion can be published with mathematical certainty? `ceexp` (v1.4.8) [@LeonParra2026ceexp] is a zero-dependency, MIT-licensed Python 3.11+ package that answers this question rigorously for classical unit-fraction and continued-fraction expansions—Engel, Pierce [@Pierce1929], Lüroth [@Luroth1883], greedy Egyptian, and regular continued fractions. From any finite base-$b$ digit prefix, `ceexp` forms the exact rational enclosure $[L, U]$, returns only terms proved valid for every $x \in [L, U]$, and exports tamper-evident JSON certificates (`ExpansionCertificate`, `certify_expansion`, `verify_certificate`) alongside a symbolic formal Laurent-series branching engine in $\mathbb{Q}((t))$ (`ceexp.laurent`), OEIS b-file verification, prime-concatenation residue arithmetic, and precision-failure benchmarks. It ships PEP 561 typing metadata (`py.typed`), runs purely on the Python standard library, and automatically accelerates large-integer kernels when optional `gmpy2` (`pip install "ceexp[fast]"`) is installed.
+Given only $N$ decimal digits of a real constant, how many terms of its expansion can be published with mathematical certainty? `ceexp` is a zero-dependency, MIT-licensed Python 3.11+ package that answers this question rigorously for classical unit-fraction and continued-fraction expansions—Engel, Pierce [@Pierce1929], Lüroth [@Luroth1883], greedy Egyptian, and regular continued fractions. From any finite base-$b$ prefix, `ceexp` forms the exact rational enclosure $[L, U]$ and returns only terms proved valid for every $x \in [L, U]$. The published PyPI/Zenodo baseline (`v1.4.8`) [@LeonParra2026ceexp] provides the core certified expansion kernels, symbolic $\mathbb{Q}((t))$ Laurent branching (`ceexp.laurent`), OEIS b-file verification, prime-concatenation residue arithmetic, and precision-failure benchmarks. Building on that baseline, the upcoming `v1.5.0` development tree (`v1.5.0.dev0` on `qa`) adds tamper-evident JSON certificates (`ceexp.certificate`: `ExpansionCertificate`, `certify_expansion`, `verify_certificate`), custom `interval_certifier` hooks, `assume_interval_cylinders`, and `guarantee_level` provenance tracking. *(Editorial note: the final JOSS submission will cite the released `v1.5.0+` tag on PyPI and Zenodo.)* `ceexp` ships PEP 561 typing metadata (`py.typed`), runs purely on the Python standard library, and accelerates big-integer kernels when optional `gmpy2` (`pip install "ceexp[fast]"`) is installed.
 
 # Statement of need
 
@@ -39,21 +39,32 @@ On $\mathcal{C}$, IEEE-754 `float64` diverges at term $k = 7$ (Pierce), $k = 9$ 
 
 # Mathematical guarantees and software architecture
 
-An $N$-digit base-$b$ prefix defines the exact rational enclosure $[L, U] = [m/b^N, (m+1)/b^N]$. Comparing the expansions of $L$ and $U$ certifies a common prefix $w$ for **all** $x \in [L, U]$ whenever every prefix cylinder $\{x : \operatorname{prefix}(x) \supseteq w\}$ is an interval (equivalently, each branch map is strictly monotone on its cylinder, preserving connectedness inductively). This interval-cylinder property holds for all five built-in expansions (Engel, Pierce, Lüroth, regular continued fractions, and greedy Egyptian fractions). For arbitrary custom maps, callers pass `expansion=None` with an exact `interval_certifier(lo, hi, max_terms)` callable; passing a custom `expansion` directly emits a `UserWarning` unless `assume_interval_cylinders=True` is set.
+An $N$-digit base-$b$ prefix defines the exact rational enclosure $[L, U] = [m/b^N, (m+1)/b^N]$. Comparing the expansions of $L$ and $U$ certifies a common prefix $w$ for **all** $x \in [L, U]$ whenever every prefix cylinder $\{x : \operatorname{prefix}(x) \supseteq w\}$ is an interval (equivalently, each branch map is strictly monotone on its cylinder, preserving connectedness inductively). This interval-cylinder property holds for all five built-in expansions (Engel, Pierce, Lüroth, regular continued fractions, and greedy Egyptian fractions). For arbitrary custom maps (`v1.5.0.dev0`), callers pass `expansion=None` with an exact `interval_certifier(lo, hi, max_terms)` callable; passing a custom `expansion` directly emits a `UserWarning` unless `assume_interval_cylinders=True` is set.
 
 `ceexp` organizes nine modules under `src/ceexp/`:
 
 1. **`ceexp.expansions`**: Implements `engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`, wrapped by `certified_interval` and `certified_base_interval`, plus `detect_constant_runs` and `detect_periodic_echoes`. To eliminate $O(N^2)$ division bottlenecks, `certified_interval` uses divide-and-conquer recursive affine block certification (with upward map reuse and exact width propagation $T(\mathrm{hi}) = T(\mathrm{lo}) + \alpha(\mathrm{hi} - \mathrm{lo})$) for Engel, Pierce, and Lüroth, and recursive $2 \times 2$ unimodular matrix half-GCD certification for continued fractions, retaining single-pass kernels as differential-testing oracles. Bounded queries (`max_terms=K`) apply adaptive prefix-doubling ($32 \to 64 \to \dots$) preserving strict outward containment.
-2. **`ceexp.certificate`**: Exports frozen, JSON-serializable `ExpansionCertificate` artifacts (`certify_expansion`, `verify_certificate`) carrying rational interval bounds, engine-independent SHA-256 digests (`terms_sha256`, `interval_sha256`) across `stdlib` and `gmpy2`, and stateless re-certification.
+2. **`ceexp.certificate`** (`v1.5.0.dev0`): Exports frozen, JSON-serializable `ExpansionCertificate` artifacts (`certify_expansion`, `verify_certificate`) carrying exact rational interval bounds, explicit `guarantee_level` provenance, engine-independent SHA-256 digests (`terms_sha256`, `interval_sha256`) across `stdlib` and `gmpy2`, and stateless re-certification.
 3. **`ceexp.laurent`**: Exact rational series arithmetic in $\mathbb{Q}((t))$ (`fractions.Fraction`) with automatic precision doubling for $N(t)/D(t)$ and strict indeterminacy checks for truncated prefixes.
 4. **`ceexp.verify`**: OEIS b-file verification (`verify_bfile`) returning explicit statuses (`OK`, `PARTIAL`, `MISMATCH`, `INDEX_ERROR`, `EMPTY`) and outward-rounded integer Horner reconstruction (`reconstruct`, `reconstruct_luroth`).
 5. **`ceexp.constant`**: Prime-concatenation and Champernowne digit generators, Rosser–Schoenfeld prime sieving, and thread-safe divide-and-conquer digit conversions respecting `sys.get_int_max_str_digits()`.
 6. **`ceexp.series` & `ceexp.residue`**: Block-wise unit-fraction series with certified accumulators and prime-concatenation residue arithmetic guarded by deterministic 12-base Miller–Rabin below $2^{64}$ and Baillie–PSW above $2^{64}$ (tested against the 79-bit pseudoprime of @SorensonWebster2017).
 7. **`ceexp.benchmark` & `ceexp.cli`**: Exposes `ceexp certify`, `ceexp verify`, `ceexp bench`, and `ceexp order`.
 
+Portable certificates round-trip cleanly via JSON (`certify_expansion` $\to$ `to_json()` $\to$ `from_json()` $\to$ `verify_certificate()`), exposing `guarantee_level` while `verify_certificate` re-certifies strictly against the stored rational interval bounds (`lo_num/den`, `hi_num/den`) and SHA-256 digests:
+
+```python
+from ceexp import ExpansionCertificate, certify_expansion, verify_certificate
+cert = certify_expansion("engel", "235711131719")
+payload = cert.to_json()
+restored = ExpansionCertificate.from_json(payload)
+res = verify_certificate(restored)
+assert res.ok and restored.guarantee_level
+```
+
 # Performance and reproducible benchmarks
 
-All divergence indices, certified counts, timings, and SHA-256 digests below are reproduced and verified by `paper/reproduce_joss_table.py --verify` against `paper/expected_joss_results.json`. Runs were executed single-threaded on an Intel Core i5-10300H @ 2.50 GHz (Linux x86_64), Python 3.12.3, `ceexp v1.4.8`, pure `stdlib` engine (no `gmpy2`), and `mpmath 1.2.1` on $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$ (`copeland_erdos_digits(1_000_000)` takes **0.140 s**; SHA-256 `d8ac8e89303c4476`). Three regimes are reported: **(a)** first $K = 20$ terms on pre-loaded $10^6$ digits (`max_terms=20`), **(b)** full certified prefix on pre-loaded $10^6$ digits (`max_terms=None`), and **(c)** end-to-end digit generation plus certification.
+Running `paper/reproduce_joss_table.py --verify` measures local wall-clock timings on the host machine for comparison and deterministically verifies only hardware-independent outputs—input/term SHA-256 digests, certified term counts, and `float64`/`Decimal`/`mpmath` divergence indices—against `paper/expected_joss_results.json` (timings are not asserted across hardware). Baseline 1M-digit `stdlib` runs were executed single-threaded on an Intel Core i5-10300H @ 2.50 GHz (Linux x86_64), Python 3.12.3, `ceexp` core `v1.4.8` (`qa` tree `v1.5.0.dev0`), pure `stdlib` engine (no `gmpy2`), and `mpmath 1.2.1` on $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$ (`copeland_erdos_digits(1_000_000)` takes **0.140 s**; SHA-256 `d8ac8e89303c4476`), reporting **(a)** $K = 20$ pre-loaded terms, **(b)** full pre-loaded prefixes, and **(c)** end-to-end generation plus certification:
 
 | Expansion | `float64` fails ($k$) | `Decimal(1000)` / `mpmath(1000)` ($k$) | (a) Top-20 pre-loaded (ms) | (b) Full pre-loaded (s) | (c) End-to-end top-20 / full | Certified (1M) | Full SHA-256 (prefix) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -62,7 +73,11 @@ All divergence indices, certified counts, timings, and SHA-256 digests below are
 | Continued fraction | 16 | 947 / 948 | 0.79 | 18.798 | 158.48 ms / 18.939 s | 969,344 | `a44cc91f249e1515` |
 | Lüroth | 21 | 1,186 / 1,186 | 0.74 | 6.720 | 148.65 ms / 6.861 s | 1,125,611 | `d9813403e4b8ad3d` |
 
-Optional `gmpy2` (`ceexp[fast]`) further accelerates full-prefix kernels while yielding bit-identical certified outputs and SHA-256 digests (`2.994 s` for 1M-digit Lüroth and `3.000 s` for CF). Under `gmpy2`, `benchmarks/stress_10m_and_wheel.py` also scales to $N = 10^7$ digits of $\mathcal{C}$ (`1.733 s` generation, `288.9 MiB` peak RSS, `9.54 MiB` traced allocation peak), certifying 20 terms in `7–8 ms`, 500/2,000-term prefixes in `16–27 ms`, and the full $10^7$-digit Engel (`6,799` terms in `7.393 s`) and Pierce (`6,787` terms in `7.333 s`) prefixes.
+Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests (`2.994 s` for 1M-digit Lüroth; `3.000 s` for CF). On the `v1.5.0.dev0` (`qa`) tree (Intel Core i5-10300H, Python 3.12.3, `gmpy2 2.3.2`), audited $N = 10^7$-digit full-prefix stress runs certify all four expansions with bounded memory and `11–12 ms` 20-term latency (`benchmarks/stress_10m_and_wheel.py` also records `7.333 s` Pierce and `7.393 s` Engel full runs plus built-wheel hash parity):
+
+| Scale & engine | Pierce (full) | Engel (full) | Continued fraction (full) | Lüroth (full) | Top-20 query |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| $N = 10^7$ (`gmpy2 2.3.2`) | 6,787 terms | 6,799 terms | 9,701,394 terms (`41.20 s`, `255 MiB`) | 11,254,679 terms (`35.58 s`, `223 MiB`) | `11–12 ms` |
 
 # Research impact and verification
 
