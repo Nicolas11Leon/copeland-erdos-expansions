@@ -217,11 +217,12 @@ def compute_basic_stats(vals: list[float]) -> tuple[float, float, float, float]:
 
 def exact_j_distribution(
     b: int, k: int
-) -> tuple[list[float], float, float, float, int, int, int]:
+) -> tuple[list[int], Fraction, Fraction, Fraction, int, int, int]:
     """
     Compute exact distribution of j_b(k, r) / k over r in (Z/LZ)*,
     L = lcm(k, ord_m(b)), where k = s * m with s b-smooth, gcd(m, b) = 1.
-    Returns (j_fracs, mu_k, rho_k, rho_formula, m, d_b_k, gcd(m, d_b_k)).
+    Returns (j_vals, mu_k, rho_k, rho_formula, m, d_b_k, gcd(m, d_b_k))
+    with mu_k, rho_k, and rho_formula as exact Fraction values.
     """
     b_primes = prime_factors_list(b)
     _, m = split_b_smooth(k, b_primes)
@@ -229,19 +230,20 @@ def exact_j_distribution(
     d = om // math.gcd(om, k)
     L = math.lcm(k, om)
     bk = pow(b, k, k)
-    j_fracs: list[float] = []
+    j_vals: list[int] = []
     j0 = 0
     for r in range(1, L + 1):
         if math.gcd(r, L) == 1:
             rhs = (pow(b, k * r, k) - bk) % k
             j = (rhs * pow(r, -1, k)) % k
-            j_fracs.append(j / k)
+            j_vals.append(j)
             if j == 0:
                 j0 += 1
-    mu_k = sum(j_fracs) / len(j_fracs)
-    rho_k = j0 / len(j_fracs)
-    rho_formula = 1.0 / euler_phi(d)
-    return j_fracs, mu_k, rho_k, rho_formula, m, d, math.gcd(m, d)
+    phi_L = len(j_vals)
+    mu_k = Fraction(sum(j_vals), k * phi_L)
+    rho_k = Fraction(j0, phi_L)
+    rho_formula = Fraction(1, euler_phi(d))
+    return j_vals, mu_k, rho_k, rho_formula, m, d, math.gcd(m, d)
 
 
 def pnt_crt_prediction(b: int, N: int) -> tuple[float, float, float]:
@@ -261,10 +263,12 @@ def pnt_crt_prediction(b: int, N: int) -> tuple[float, float, float]:
     K_max = max(bk.keys())
 
     deficit_pnt = 0.0
-    C_b_trunc = 0.0
+    C_b_trunc = Fraction(0)
+    half = Fraction(1, 2)
     for k_val in range(1, K_max + 1):
-        j_fracs, mu_k, _, _, _, _, _ = exact_j_distribution(b, k_val)
-        C_b_trunc += (0.5 - mu_k) / k_val
+        j_vals, mu_k, _, _, _, _, _ = exact_j_distribution(b, k_val)
+        C_b_trunc += (half - mu_k) / k_val
+        j_fracs = [j / k_val for j in j_vals]
         p_lo = max(float(largest_prime_factor_small(k_val)), bk[k_val] / k_val, 2.0)
         p_hi = N / k_val
         if p_hi <= p_lo:
@@ -279,7 +283,8 @@ def pnt_crt_prediction(b: int, N: int) -> tuple[float, float, float]:
             integ += (0.5 - mean_t) / math.log(t) * dt
         deficit_pnt += integ / N
 
-    return 0.5 - deficit_pnt, 0.5 - C_b_trunc / math.log(N), C_b_trunc
+    C_b_float = float(C_b_trunc)
+    return 0.5 - deficit_pnt, 0.5 - C_b_float / math.log(N), C_b_float
 
 
 def _complement_worker(args: tuple[int, list[int], tuple[int, ...]]) -> dict:
@@ -369,25 +374,29 @@ def verify_theorem_1() -> None:
     # 1B. [EXACT] Zero-density rho_b(k) = 1/phi(d_b(k)) and cofactor bias 1/2 - mu_b(k) = 1/(2*phi(d_b(k)))
     rho_checks = 0
     mu_checks = 0
+    half = Fraction(1, 2)
     for b in (2, 3, 10):
         for k in range(1, 151):
             _, mu_k, rho_k, rho_f, _, _, g_md = exact_j_distribution(b, k)
-            assert abs(rho_k - rho_f) < 1e-12, f"rho mismatch b={b}, k={k}"
+            assert rho_k == rho_f, f"rho mismatch b={b}, k={k}: {rho_k} vs {rho_f}"
             rho_checks += 1
             if g_md in (1, 2):
-                assert abs((0.5 - mu_k) - 0.5 * rho_f) < 1e-12, f"mu mismatch b={b}, k={k}"
+                assert half - mu_k == half * rho_f, (
+                    f"mu mismatch b={b}, k={k}: {half - mu_k} vs {half * rho_f}"
+                )
                 mu_checks += 1
     assert rho_checks == 450 and mu_checks == 444
-    print(f"[EXACT PASS] Theorem 1B(1): rho_b(k) = 1/phi(d_b(k)) verified on {rho_checks}/450 cases (0 discrepancies).")
-    print(f"[EXACT PASS] Theorem 1B(2): 1/2 - mu_b(k) = 1/(2*phi(d_b(k))) verified on {mu_checks}/444 cases with gcd(m,d)|2.")
+    print(f"[EXACT PASS] Theorem 1B(1): rho_b(k) = 1/phi(d_b(k)) verified exactly (Fraction) on {rho_checks}/450 cases (0 discrepancies).")
+    print(f"[EXACT PASS] Theorem 1B(2): 1/2 - mu_b(k) = 1/(2*phi(d_b(k))) verified exactly (Fraction) on {mu_checks}/444 cases with gcd(m,d)|2.")
 
     # Composite boundary exception b=2, k=1255 = 5 * 251
     _, mu_ex, rho_ex, rho_f_ex, _, d_ex, g_ex = exact_j_distribution(2, 1255)
-    assert abs(rho_ex - rho_f_ex) < 1e-12
-    assert abs((0.5 - mu_ex) - 0.025) < 1e-12
+    assert rho_ex == rho_f_ex
+    assert half - mu_ex == Fraction(1, 40)
+    assert half - mu_ex != half * rho_f_ex
     print(
         f"[EXACT PASS] Remark 1.1 (Composite exception b=2, k=1255=5*251): d_2(1255)={d_ex}, "
-        f"gcd(m,d)={g_ex}, rho={rho_ex:.6f} (== 1/phi(20)), 1/2 - mu = {0.5 - mu_ex:.6f} != 1/(2*phi(20)) = {0.5*rho_f_ex:.6f}."
+        f"gcd(m,d)={g_ex}, rho={rho_ex} (== 1/phi(20)), 1/2 - mu = {half - mu_ex} != 1/(2*phi(20)) = {half * rho_f_ex}."
     )
 
     # 1C. [EMPIRICAL] Exact two-sum decomposition across N = 10^5, 10^6, 10^7 with sieve reuse
@@ -544,32 +553,65 @@ def verify_theorem_2() -> None:
         cur_L = new_L
         L_vals.append(cur_L)
 
-    # 2C(1) [EXACT] Phase transition b = 2 < e: zero wrap-arounds for n >= 7
+    # 2C(1) [EXACT] Phase transition b = 2 < e: zero wrap-arounds for n >= 7, y_n > 0 for n >= 3
     wrap_b2_ge7 = sum(1 for n in range(7, N_LCM + 1) if pow(2, n) >= L_vals[n - 1])
     assert wrap_b2_ge7 == 0, "Unexpected wrap-around for b=2, n>=7"
 
-    # 2C(3a) [EXACT / CERTIFIED] Rigorous Fraction interval for rho_1(2)
+    # 2C(3a) [EXACT / CERTIFIED] Rigorous Fraction intervals for multi-lag rho_h(2), h in {1,2,3,4,5,6,8}
     # Using exact Fraction sum of first M = 1024 terms + Rosser-Schoenfeld (1962) Thm 10:
     # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
     M_CERT = 1_024
-    y2_frac = [Fraction(pow(2, n, L_vals[n - 1]), L_vals[n - 1]) for n in range(1, M_CERT + 2)]
-    A_M = sum(y2_frac[i] * y2_frac[i + 1] for i in range(M_CERT))
+    H_CERT = (1, 2, 3, 4, 5, 6, 8)
+    max_h = max(H_CERT)
+    y2_frac = [Fraction(pow(2, n, L_vals[n - 1]), L_vals[n - 1]) for n in range(1, M_CERT + max_h + 1)]
+    assert y2_frac[0] == 0 and y2_frac[1] == 0
+    assert all(y2_frac[n - 1] > 0 for n in range(3, M_CERT + max_h + 1))
+
     B_M = sum(y2_frac[i] * y2_frac[i] for i in range(M_CERT))
     r_rat = Fraction(864, 1000)
-    assert math.exp(-(0.84 - math.log(2.0))) < float(r_rat)
+    # Exact rational proof that 2 * exp(-0.84) < 864/1000 via lower-bound Taylor partial sum of exp(0.84)
+    exp_084_lb = sum(Fraction(84, 100) ** t / math.factorial(t) for t in range(12))
+    assert r_rat * exp_084_lb > 2
     eps_B_max = (r_rat ** (2 * M_CERT + 2)) / (1 - r_rat * r_rat)
-    eps_A_max = r_rat * eps_B_max
-    rho1_2_lo = A_M / (B_M + eps_B_max)
-    rho1_2_hi = (A_M + eps_A_max) / B_M
-    assert Fraction(674_613_235, 10**9) < rho1_2_lo <= rho1_2_hi < Fraction(674_613_236, 10**9)
-    print(f"\n[EXACT / CERTIFIED PASS] Theorem 2C (b = 2 < e on L_n = lcm(1..n)):")
-    print(f"  Zero modular wrap-arounds verified for all n in [7, {N_LCM:,}].")
-    print(
-        f"  Exact Fraction sum (M={M_CERT}) + Rosser-Schoenfeld tail bound (r = 864/1000):"
-    )
-    print(f"    rho_1(2) in [{float(rho1_2_lo):.15f}, {float(rho1_2_hi):.15f}]")
-    print(f"    rigorous interval width < {float(rho1_2_hi - rho1_2_lo):.3e}")
-    print("    STRICTLY inside (0.674613235, 0.674613236) != 1/2.")
+
+    expected_12d = {
+        1: 674_613_235_377,
+        2: 695_790_677_134,
+        3: 533_660_854_300,
+        4: 475_241_669_341,
+        5: 525_411_756_563,
+        6: 352_868_113_774,
+        8: 165_885_950_535,
+    }
+    y2_emp_all = [pow(2, n, L_vals[n - 1]) / L_vals[n - 1] for n in range(1, N_LCM + 1)]
+    rho_brackets: dict[int, tuple[Fraction, Fraction, int]] = {}
+    for h in H_CERT:
+        A_M_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(M_CERT))
+        eps_A_h = (r_rat ** h) * eps_B_max
+        lo = A_M_h / (B_M + eps_B_max)
+        hi = (A_M_h + eps_A_h) / B_M
+        d12 = expected_12d[h]
+        assert Fraction(d12, 10**12) < lo <= hi < Fraction(d12 + 1, 10**12), (
+            f"12-digit certification failed for h={h}"
+        )
+        rho_brackets[h] = (lo, hi, d12)
+
+    assert Fraction(674_613_235, 10**9) < rho_brackets[1][0] <= rho_brackets[1][1] < Fraction(674_613_236, 10**9)
+    assert rho_brackets[2][0] > rho_brackets[1][1], "Expected non-monotonic rise rho_2(2) > rho_1(2)"
+    assert rho_brackets[8][1] < rho_brackets[6][0], "Expected decay to rho_8(2)"
+
+    print(f"\n[EXACT / CERTIFIED PASS] Theorem 2D(1) & 2E (b = 2 < e on L_n = lcm(1..n)):")
+    print(f"  Zero modular wrap-arounds verified for all n in [7, {N_LCM:,}]; y_n > 0 for all n >= 3.")
+    print(f"  Exact Fraction sums (M={M_CERT}) + Rosser-Schoenfeld tail bound (r = 864/1000):")
+    print(f"    {'h':>2} | {'Certified rho_h(2) [exact]':>26} | {'Width bound [exact]':>19} | {'rho_h(2)^(1/h)':>14} | {'ac_h(2;2000) [emp]':>18}")
+    print("    " + "-" * 90)
+    for h in H_CERT:
+        lo, hi, d12 = rho_brackets[h]
+        w_f = float(hi - lo)
+        rth = float(lo) ** (1.0 / h)
+        ac_emp = sample_autocorr(y2_emp_all, h)
+        print(f"    {h:2d} | 0.{d12:012d}...           | {w_f:19.3e} | {rth:14.6f} | {ac_emp:18.6f}")
+    print(f"  Confirmed non-monotonic rise rho_2(2) > rho_1(2) (!= 1/2), decay to rho_8(2), asymptotic limit 2/e = {2 / math.e:.6f}.")
 
     # 2C(2) & 2C(3b) [EXACT multi-lag punctuated identity] + [EMPIRICAL multi-lag autocorrelations]
     print(f"\n[EXACT + EMPIRICAL] Theorem 2C (b >= 3 on L_n, N = {N_LCM:,}, lags h = 1, 2, 3):")
