@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import math
 import unittest
@@ -471,6 +472,7 @@ class TestExpansionCertificate(unittest.TestCase):
         del d_legacy["guarantee_level"]
         restored_legacy = ExpansionCertificate.from_dict(d_legacy)
         self.assertEqual(restored_legacy.guarantee_level, "builtin_interval_cylinder")
+        self.assertEqual(restored_legacy.schema_version, 2)
 
         d_legacy_custom = dict(d_legacy, algorithm="custom_legacy")
         self.assertEqual(
@@ -666,7 +668,10 @@ class TestExpansionCertificate(unittest.TestCase):
         with self.assertRaises(ValueError):
             ExpansionCertificate.from_dict(bad_missing)
         for overrides in (
-            {"schema_version": 2},
+            {"schema_version": 0},
+            {"schema_version": 3},
+            {"schema_version": True},
+            {"schema_version": "2"},
             {"algorithm": ""},
             {"base": 1},
             {"base": True},
@@ -674,6 +679,9 @@ class TestExpansionCertificate(unittest.TestCase):
             {"base_digits": [True]},
             {"base_digits": "123"},
             {"max_terms": True},
+            {"guard": -1},
+            {"guard": True},
+            {"guard": "45"},
             {"terms": "not_a_seq"},
             {"terms": [True]},
             {"terms": ["-"]},
@@ -699,6 +707,9 @@ class TestExpansionCertificate(unittest.TestCase):
             replace(cert, lo_num="0" + cert.lo_num),
             replace(cert, den="0"),
             replace(cert, max_terms=-1),
+            replace(cert, guard=-1),
+            replace(cert, schema_version=3),
+            replace(cert, schema_version=True),
             replace(c_empty_bd, digits="0"),
             replace(c_bd_ic, base_digits=(10,)),
             replace(c_bd_ic, base_digits=(1, 0)),
@@ -721,6 +732,157 @@ class TestExpansionCertificate(unittest.TestCase):
             replace(cert, algorithm="not_builtin", interval_sha256=bad_algo_hash)
         )
         self.assertEqual(res_un.status, "UNSUPPORTED_ALGORITHM")
+
+    def test_partial_guard_fidelity_and_rational_interval_roundtrip(self) -> None:
+        digits = copeland_erdos_digits(120)
+
+        # 1. partial(engel, guard=40) round-trip
+        c_e40 = certify_expansion(functools.partial(engel, guard=40), digits)
+        self.assertEqual(c_e40.schema_version, 2)
+        self.assertEqual(c_e40.guard, 40)
+        self.assertEqual(c_e40.guarantee_level, "builtin_interval_cylinder")
+        self.assertEqual(len(c_e40.terms), len(certified_interval(engel, digits)))
+        r_e40 = ExpansionCertificate.from_json(c_e40.to_json())
+        self.assertEqual(r_e40, c_e40)
+        self.assertTrue(verify_certificate(r_e40).ok)
+
+        # 2. partial(engel, guard=45) and explicit guard=45 round-trip (audit bug fix)
+        c_e45 = certify_expansion(functools.partial(engel, guard=45), digits)
+        c_e45_exp = certify_expansion("engel", digits, guard=45)
+        self.assertEqual(c_e45, c_e45_exp)
+        self.assertEqual(c_e45.guard, 45)
+        self.assertEqual(c_e45.guarantee_level, "builtin_interval_cylinder")
+        self.assertLess(len(c_e45.terms), len(c_e40.terms))
+        r_e45 = ExpansionCertificate.from_json(c_e45.to_json())
+        self.assertEqual(r_e45, c_e45)
+        res_e45 = verify_certificate(r_e45)
+        self.assertTrue(res_e45.ok, res_e45.detail)
+        self.assertEqual(res_e45.status, "OK")
+        self.assertTrue(verify_certificate(r_e45, expansion=engel).ok)
+
+        # 3. partial(pierce, guard=45) round-trip
+        c_p45 = certify_expansion(functools.partial(pierce, guard=45), digits)
+        self.assertEqual(c_p45.guard, 45)
+        self.assertEqual(c_p45.guarantee_level, "builtin_interval_cylinder")
+        self.assertLess(len(c_p45.terms), len(certified_interval(pierce, digits)))
+        r_p45 = ExpansionCertificate.from_json(c_p45.to_json())
+        self.assertEqual(r_p45, c_p45)
+        res_p45 = verify_certificate(r_p45)
+        self.assertTrue(res_p45.ok, res_p45.detail)
+
+        # 4. certify_rational_interval with guard=45 (both partial and explicit kwarg)
+        lo_rat = Fraction(int(digits), 10 ** len(digits))
+        hi_rat = Fraction(int(digits) + 1, 10 ** len(digits))
+        c_rat45 = certify_rational_interval(
+            functools.partial(engel, guard=45), lo_rat, hi_rat
+        )
+        c_rat45_exp = certify_rational_interval("engel", lo_rat, hi_rat, guard=45)
+        self.assertEqual(c_rat45, c_rat45_exp)
+        self.assertEqual(c_rat45.guard, 45)
+        self.assertEqual(c_rat45.terms, c_e45.terms)
+        r_rat45 = ExpansionCertificate.from_json(c_rat45.to_json())
+        self.assertEqual(r_rat45, c_rat45)
+        self.assertTrue(verify_certificate(r_rat45).ok)
+        self.assertTrue(verify_certificate(r_rat45, expansion=engel).ok)
+
+        c_rat_p45 = certify_rational_interval(
+            functools.partial(pierce, guard=45), lo_rat, hi_rat
+        )
+        self.assertEqual(c_rat_p45.terms, c_p45.terms)
+        self.assertTrue(verify_certificate(ExpansionCertificate.from_json(c_rat_p45.to_json())).ok)
+
+        # 5. Native base_digits with guard=45 round-trip
+        bin_digits = [1, 0, 1] * 80
+        c_bd45 = certify_expansion(functools.partial(engel, guard=45), bin_digits, base=2)
+        self.assertEqual(c_bd45.guard, 45)
+        self.assertTrue(verify_certificate(ExpansionCertificate.from_json(c_bd45.to_json())).ok)
+
+        # 6. Tampering with guard triggers HASH_MISMATCH
+        tampered_guard = replace(c_e45, guard=10)
+        self.assertEqual(verify_certificate(tampered_guard).status, "HASH_MISMATCH")
+
+        # 7. Conflict & invalid guard detection
+        self.assertEqual(
+            certify_expansion(functools.partial(engel, guard=45), digits, guard=45).guard, 45
+        )
+        with self.assertRaises(ValueError):
+            certify_expansion(functools.partial(engel, guard=40), digits, guard=45)
+        with self.assertRaises(ValueError):
+            certify_rational_interval(
+                functools.partial(engel, guard=40), lo_rat, hi_rat, guard=45
+            )
+        with self.assertRaises(ValueError):
+            certify_expansion("engel", digits, guard=-1)
+        with self.assertRaises(ValueError):
+            certify_expansion("engel", digits, guard=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            certify_expansion(functools.partial(engel, guard=-1), digits)
+        with self.assertRaises(ValueError):
+            certify_expansion(functools.partial(engel, guard=None), digits)
+        with self.assertRaises(ValueError):
+            certify_expansion(
+                None, "1000", interval_certifier=_exact_counterexample_certifier, guard=45
+            )
+
+    def test_schema_version_v2_and_legacy_v1_diagnostic(self) -> None:
+        digits = "235711131719"
+        cert_v2 = certify_expansion("engel", digits)
+        d_v2 = cert_v2.to_dict()
+        self.assertEqual(cert_v2.schema_version, 2)
+        self.assertEqual(d_v2["schema_version"], 2)
+        self.assertTrue(verify_certificate(cert_v2).ok)
+
+        # Exact legacy schema_version=1 JSON payload from QA commit b3cdb92
+        # (pre-guarantee_level, pre-guard interval_sha256 format).
+        lo_num = digits
+        hi_num = "235711131720"
+        den = "1" + "0" * len(digits)
+        legacy_meta = json.dumps(
+            {
+                "algorithm": "engel",
+                "base": 10,
+                "den": den,
+                "hi_num": hi_num,
+                "lo_num": lo_num,
+                "max_terms": None,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        legacy_interval_sha = hashlib.sha256(b"ceexp:interval:v1:" + legacy_meta).hexdigest()
+        legacy_v1_payload = json.dumps(
+            {
+                "schema_version": 1,
+                "algorithm": "engel",
+                "base": 10,
+                "digits": digits,
+                "base_digits": None,
+                "lo_num": lo_num,
+                "hi_num": hi_num,
+                "den": den,
+                "max_terms": None,
+                "terms": list(cert_v2.terms),
+                "terms_sha256": cert_v2.terms_sha256,
+                "interval_sha256": legacy_interval_sha,
+                "ceexp_version": "1.4.8",
+                "engine": "stdlib",
+            },
+            sort_keys=True,
+        )
+        restored_v1 = ExpansionCertificate.from_json(legacy_v1_payload)
+        self.assertEqual(restored_v1.schema_version, 1)
+        res_v1 = verify_certificate(restored_v1)
+        self.assertFalse(res_v1.ok)
+        self.assertFalse(bool(res_v1))
+        self.assertEqual(res_v1.status, "LEGACY_SCHEMA_V1")
+        self.assertIn("schema_version=2", res_v1.detail)
+
+        # Dicts omitting schema_version default to legacy schema_version=1
+        legacy_dict_no_sv = json.loads(legacy_v1_payload)
+        del legacy_dict_no_sv["schema_version"]
+        restored_no_sv = ExpansionCertificate.from_dict(legacy_dict_no_sv)
+        self.assertEqual(restored_no_sv.schema_version, 1)
+        self.assertEqual(verify_certificate(restored_no_sv).status, "LEGACY_SCHEMA_V1")
 
 
 if __name__ == "__main__":
