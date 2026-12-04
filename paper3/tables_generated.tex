@@ -35,11 +35,11 @@ $33$ & $5$ & $6$ & \textbf{Yes} & $[2, 2, 2, 2, 2, 2, 34, 2, 2, 2178, 2, 2, 9478
 \toprule
 Cycles $K$ & Digits & Max bits & Direct (ms) & Direct (KB) & Recurrence (ms) & Recurrence (KB) & Speedup \\
 \midrule
-$5$ & $15$ & $105$ & $0.314$ & $0.9$ & $0.055$ & $0.4$ & $5.7\times$ \\
-$8$ & $24$ & $846$ & $0.675$ & $3.5$ & $0.096$ & $1.1$ & $7.0\times$ \\
-$10$ & $30$ & $3{,}386$ & $1.914$ & $13.3$ & $0.131$ & $2.7$ & $14.6\times$ \\
-$12$ & $36$ & $13{,}546$ & $15.940$ & $126.5$ & $0.447$ & $13.3$ & $35.7\times$ \\
-$14$ & $42$ & $54{,}186$ & $149.805$ & $759.8$ & $4.466$ & $56.2$ & $33.5\times$ \\
+$5$ & $15$ & $105$ & $0.304$ & $0.9$ & $0.055$ & $0.4$ & $5.5\times$ \\
+$8$ & $24$ & $846$ & $0.682$ & $3.5$ & $0.101$ & $1.1$ & $6.8\times$ \\
+$10$ & $30$ & $3{,}386$ & $1.905$ & $13.3$ & $0.135$ & $2.7$ & $14.1\times$ \\
+$12$ & $36$ & $13{,}546$ & $14.405$ & $126.4$ & $0.475$ & $13.3$ & $30.3\times$ \\
+$14$ & $42$ & $54{,}186$ & $140.514$ & $759.8$ & $3.359$ & $56.2$ & $41.8\times$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -61,7 +61,7 @@ Generic ($u_1=\tfrac{2}{3}, u_2=\tfrac{1}{5},\dots$) & $22$ congruence branches 
 $-\ln(1-t)$ vs.\ $\ln(1+t)$ & E: $b, 2b{-}1, 6b{-}5, 6b{-}2$; P: $b, 2b{+}1, 6b{+}6, 10b^2{+}\cdots$ & Odd-tail ($s=1$) break at $k=3$ \\
 $\sinh(t)$ vs.\ $\sin(t)$ & $b,\; 6b^2,\; 20b^2,\; 42b^2$ & Wick duality $\forall k\ge 1$ (no boundary hits) \\
 $t{+}\tfrac{3t^3}{1+t^2+3t^4}$ vs.\ $t{-}\tfrac{3t^3}{1-t^2+3t^4}$ & E ($2{\bmod}3$): $\tfrac{b^2+4}{3}$; P ($1{\bmod}3$): $\tfrac{b^2-1}{3}$ & Mod-$3$ branch flip ($b^2\not\equiv -b^2$), $k{=}2$ break \\
-$t + \tfrac{t^3}{1+ht^4}$ vs.\ $t - \tfrac{t^3}{1+ht^4}$ & E: $b, b^2{+}1, O(b^4)$; P: $b, b^2, \lfloor b^4/h\rfloor{+}1$ & Odd $s_u{=}1$ break $k{=}2$ ($338{,}250$ pairs; $1{,}886$ term.) \\
+$t + \tfrac{t^3}{1+ht^4}$ vs.\ $t - \tfrac{t^3}{1+ht^4}$ & E: $b, b^2{+}1, O(b^4)$; P: $b, b^2, \lfloor b^4/h\rfloor{+}1$ & Odd $s_u{=}1$ break $k{=}2$ ($2{,}686{,}500$ pairs; $7{,}282$ E, $5{,}240$ P, $412$ sim.) \\
 $t + \tfrac{t^3}{1+t^6}$ vs.\ $t - \tfrac{t^3}{1-t^6}$ & E: $b, b^2{+}1, b^2{+}1, O(b^2)$; P: $b, b^2{-}1, b^2, b^4{+}b^2{+}1$ & Even $s_u=2$ survives $k=2$; breaks $k=3$ \\
 \bottomrule
 \end{tabular}
@@ -92,5 +92,5 @@ $\arctan(1/b), \tanh(1/b)$ ($c_3=\tfrac{1}{3}$) & $b \equiv 0 \pmod{2}$ & $\tfra
 }
 
 \newcommand{\BenchBitwiseUs}{0.06}
-\newcommand{\BenchDirectSimUs}{10.0}
-\newcommand{\BenchDetectSpeedup}{172}
+\newcommand{\BenchDirectSimUs}{9.7}
+\newcommand{\BenchDetectSpeedup}{167}

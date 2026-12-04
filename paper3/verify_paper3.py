@@ -631,6 +631,23 @@ def _tau(n: int) -> int:
     return cnt
 
 
+def _tau_pow(n: int, k: int) -> int:
+    """Exact divisor count tau(n^k) in O(sqrt(n)) via trial factorization of n."""
+    res = 1
+    d = 2
+    while d * d <= n:
+        if n % d == 0:
+            e = 0
+            while n % d == 0:
+                n //= d
+                e += 1
+            res *= k * e + 1
+        d += 1 if d == 2 else 2
+    if n > 1:
+        res *= k + 1
+    return res
+
+
 def sin_interval(b: int, n_terms: int = 30) -> tuple[Fraction, Fraction]:
     """Certified alternating Taylor interval [lo, hi] for sin(1/b) (b >= 1)."""
     s = Fraction(0)
@@ -727,6 +744,8 @@ def verify_theorems_3_to_5() -> dict[str, object]:
     assert tr_ln_e[2].polynomial == (Fraction(-5), Fraction(6))
     assert tr_ln_p[2].polynomial == (Fraction(6), Fraction(6))
     assert tr_ln_e[3].degree == 1 and tr_ln_p[3].degree == 2
+    assert tr_ln_e[3].polynomial == (Fraction(-2), Fraction(6))
+    assert tr_ln_p[3].polynomial == (Fraction(1), Fraction(10), Fraction(10))
 
     # 3d. Wick Theorem mod-3 congruence-branch counterexample:
     #     F(u) = 3u / (1 + u + 3u^2), f(t) = t[1 + F(t^2)], tilde_f(t) = t[1 + F(-t^2)]
@@ -749,12 +768,13 @@ def verify_theorems_3_to_5() -> dict[str, object]:
     assert tp_w[0].polynomials[0] == negate_poly_arg(te_w[0].polynomials[0])
     assert tp_w[1].polynomials[0] != negate_poly_arg(te_w[2].polynomials[0])
 
-    # Specific audit cases b=4 (5 vs 4) and b=7 (16 vs 15), plus general b in 4..50
+    # Specific audit cases b=4 (5 vs 4; Engel=[4,6,22,25]) and b=7 (16 vs 15; Engel=[7,17,54,80,91,614,818,2453]),
+    # plus general b in 4..50
     for b in range(4, 51):
         B = b * b
         f_val = Fraction(1, b) * (1 + Fraction(3 * B, B * B + B + 3))
         tf_val = Fraction(1, b) * (1 - Fraction(3 * B, B * B - B + 3))
-        e_terms = engel_exact_fraction(f_val, max_terms=4)
+        e_terms = engel_exact_fraction(f_val, max_terms=10)
         p_terms = pierce_exact_fraction(tf_val)
         assert e_terms[0] == b and p_terms[0] == b
         if b % 3 == 0:
@@ -773,8 +793,12 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert p_terms[1] == q_refl_minus.numerator + 1
             if b == 4:
                 assert p_terms == [4, 5, 81] and q_refl_minus == 4
+                assert e_terms == [4, 6, 22, 25]
+                assert e_terms[:3] == [4, 6, 22]
             elif b == 7:
                 assert p_terms == [7, 16, 785] and q_refl_minus == 15
+                assert e_terms == [7, 17, 54, 80, 91, 614, 818, 2453]
+                assert e_terms[:6] == [7, 17, 54, 80, 91, 614]
 
     # Also verify non-boundary branch shift for F_sym(u) = 3u / (1 + 3u^2)
     F_sym = _rational_series_coeffs([0, 3], [1, 0, 3], 16)
@@ -814,30 +838,64 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert a3 == b2 + h + -(-(h * (h + 1)) // (b2 - h))
     assert pair_count == 22100
 
-    # 4a'. Divisor-Termination & Regime-Flip Law across ALL 338,250 pairs (2 <= b <= 100, 1 <= h < b^2)
-    pair_count_100 = 0
-    term3_count = 0
-    for b in range(2, 101):
+    # 4a'. Divisor-Termination, Complementary Engel Counting & Simultaneous-Termination Law
+    #      across ALL 2,686,500 pairs (2 <= b <= 200, 1 <= h < b^2)
+    pair_count_200 = 0
+    pierce_term_count = 0
+    engel_term_count = 0
+    simul_term_count = 0
+    equal_3rd_count = 0
+    off_mid3_count = 0
+
+    t_scan_0 = time.perf_counter()
+    for b in range(2, 201):
         b2 = b * b
         b4 = b2 * b2
-        D_base = b4  # D = b^4 + h
-        row_term3 = 0
+        row_pierce = 0
+        row_engel = 0
         for h in range(1, b2):
-            pair_count_100 += 1
-            D = D_base + h
-            # Step 1: tfh = (D - b^2)/(b*D) in (1/(b+1), 1/b) since 0 < b/(b^4+h) < 1/(b(b+1))
-            # Step 2: x2 = b^2 / D in (1/(b^2+1), 1/b^2) => b2_p = b^2, x3_p = h / D
+            pair_count_200 += 1
+            D = b4 + h
+            p_ok = b4 % h == 0
+            e_ok = (b4 + h) % (b2 - h) == 0
+            # Equivalence (B - h) | (B^2 + h) <=> (B - h) | B(B + 1)
+            assert e_ok == ((b2 * (b2 + 1)) % (b2 - h) == 0)
+
             b3_p = b4 // h + 1
             assert D // h == b3_p
-            x4_num = D - b3_p * h
-            assert x4_num == b4 % h
-            if x4_num == 0:
-                row_term3 += 1
-                term3_count += 1
-                # Full exact Fraction confirmation for every terminating pair
+            assert D - b3_p * h == b4 % h
+
+            # General third-digit uniqueness (even without termination): a3^(E) == b3^(P) iff h == B/2
+            a3_gen = -(-(b4 + h) // (b2 - h))
+            assert (a3_gen == b3_p) == (b % 2 == 0 and h == b2 // 2)
+
+            if p_ok:
+                row_pierce += 1
+                pierce_term_count += 1
                 tfh = Fraction(1, b) - Fraction(b, D)
-                assert pierce_exact_fraction(tfh) == [b, b2, b4 // h + 1]
-        assert row_term3 == (_tau(b4) - 1) // 2
+                assert pierce_exact_fraction(tfh) == [b, b2, b3_p]
+            if e_ok:
+                row_engel += 1
+                engel_term_count += 1
+                fh = Fraction(1, b) + Fraction(b, D)
+                a3_e = (b4 + h) // (b2 - h)
+                assert engel_exact_fraction(fh) == [b, b2 + 1, a3_e]
+            if e_ok and p_ok:
+                simul_term_count += 1
+                a3_e = (b4 + h) // (b2 - h)
+                if a3_e == b3_p:
+                    equal_3rd_count += 1
+                    assert b % 2 == 0 and h == b2 // 2 and a3_e == 2 * b2 + 1
+
+        assert row_pierce == (_tau_pow(b, 4) - 1) // 2
+        assert row_engel == (_tau_pow(b, 2) * _tau_pow(b2 + 1, 1)) // 2 - 1
+        if b <= 30:
+            assert row_pierce == (_tau(b4) - 1) // 2
+            assert row_engel == (_tau(b2) * _tau(b2 + 1)) // 2 - 1
+
+        if b == 100:
+            assert pair_count_200 == 338250
+            assert pierce_term_count == 1886
 
         # Midpoint Re-convergence (b even, h = b^2 / 2): both terminate at digit 3 with 2b^2 + 1
         if b % 2 == 0:
@@ -848,7 +906,30 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert engel_exact_fraction(fh_mid) == [b, b2 + 1, 2 * b2 + 1]
             assert pierce_exact_fraction(tfh_mid) == [b, b2, 2 * b2 + 1]
 
-        # Quartic Regime Flip (h = b^2 - 1): Pierce a3 = b^2 + 2 (quadratic), Engel a3 = b^4 + b^2 - 1 (quartic)
+        # Infinite off-midpoint simultaneous family (b odd multiple of 3, h = B / 3):
+        # both terminate with a3^(E) = (3B+1)/2 and b3^(P) = 3B+1; even multiples of 3 fail Engel
+        if b % 3 == 0:
+            h_3 = b2 // 3
+            D_3 = b4 + h_3
+            tfh_3 = Fraction(1, b) - Fraction(b, D_3)
+            assert pierce_exact_fraction(tfh_3) == [b, b2, 3 * b2 + 1]
+            fh_3 = Fraction(1, b) + Fraction(b, D_3)
+            if b % 2 == 1:
+                off_mid3_count += 1
+                e_3 = engel_exact_fraction(fh_3)
+                assert e_3 == [b, b2 + 1, (3 * b2 + 1) // 2]
+                if b == 9:
+                    assert e_3 == [9, 82, 122]
+                    assert pierce_exact_fraction(tfh_3) == [9, 81, 244]
+            else:
+                assert (b4 + h_3) % (b2 - h_3) != 0
+
+        # Intermediate cubic h = b = o(b^2) => b3^(P) = b^3 + 1 != Theta(b^4)
+        D_cub = b4 + b
+        tfh_cub = Fraction(1, b) - Fraction(b, D_cub)
+        assert pierce_exact_fraction(tfh_cub) == [b, b2, b**3 + 1]
+
+        # Quartic Regime Flip (h = b^2 - 1): Pierce b3 = b^2 + 2 (quadratic), Engel a3 = b^4 + b^2 - 1 (quartic)
         h_flip = b2 - 1
         D_flip = b4 + h_flip
         fh_flip = Fraction(1, b) + Fraction(b, D_flip)
@@ -856,8 +937,44 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         assert engel_exact_fraction(fh_flip) == [b, b2 + 1, b4 + b2 - 1]
         assert pierce_exact_fraction(tfh_flip)[:3] == [b, b2, b2 + 2]
 
-    assert pair_count_100 == 338250
-    assert term3_count == 1886
+    t_scan_ms = (time.perf_counter() - t_scan_0) * 1000.0
+
+    # Benchmark O(sqrt(B)) divisor counting vs direct pair scan for 2 <= b <= 200
+    t_dir_0 = time.perf_counter()
+    dir_e = dir_p = 0
+    for b in range(2, 201):
+        b2 = b * b
+        b4 = b2 * b2
+        for h in range(1, b2):
+            if (b4 + h) % (b2 - h) == 0:
+                dir_e += 1
+            if b4 % h == 0:
+                dir_p += 1
+    t_dir_ms = (time.perf_counter() - t_dir_0) * 1000.0
+
+    reps_div = 20
+    t_div_0 = time.perf_counter()
+    div_e = div_p = 0
+    for _ in range(reps_div):
+        div_e = div_p = 0
+        for b in range(2, 201):
+            b2 = b * b
+            div_e += (_tau_pow(b, 2) * _tau_pow(b2 + 1, 1)) // 2 - 1
+            div_p += (_tau_pow(b, 4) - 1) // 2
+    t_div_ms = ((time.perf_counter() - t_div_0) / reps_div) * 1000.0
+    div_speedup = t_dir_ms / t_div_ms if t_div_ms > 0 else float("inf")
+
+    assert pair_count_200 == 2686500
+    assert engel_term_count == dir_e == div_e == 7282
+    assert pierce_term_count == dir_p == div_p == 5240
+    assert simul_term_count == 412
+    assert equal_3rd_count == 100
+    assert off_mid3_count == 33
+    print(
+        f"  [BENCH] Divisor counting (b=2..200): direct pair scan = {t_dir_ms:.1f} ms, "
+        f"O(sqrt(B)) divisor count = {t_div_ms:.3f} ms ({div_speedup:.0f}x speedup; "
+        f"full Fraction scan = {t_scan_ms:.1f} ms)"
+    )
 
     # Formal Laurent trace of f_h (h = 1, 2, 5)
     for h in (1, 2, 5):
@@ -1058,8 +1175,10 @@ def verify_theorems_3_to_5() -> dict[str, object]:
 
     print(
         f"  [PASS] exp duality (12 steps), 22-branch duality, ln obstruction (k=3), "
-        f"Wick mod-3 counterexample (b=4..50), ALL {pair_count} (b,h) pairs (b<=40) & "
-        f"{pair_count_100} Divisor-Termination pairs (b<=100, {term3_count} terminations), "
+        f"Wick mod-3 counterexample (b=4..50, exact b=4/7 Engel+Pierce), "
+        f"ALL {pair_count} (b,h) pairs (b<=40) & {pair_count_200} Divisor-Termination pairs "
+        f"(b<=200: {engel_term_count} Engel, {pierce_term_count} Pierce, {simul_term_count} simultaneous, "
+        f"{equal_3rd_count} equal-3rd midpoints, {off_mid3_count} odd-3k off-midpoints), "
         f"even-tail survival/step-3 break (b=2..20), sin/sinh closed forms (b=1..20 / 2..20), "
         f"and symbolic + interval Engel congruence thresholds for sin(1/b) & arctan(1/b). 0 errors."
     )
@@ -1067,8 +1186,12 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         "sin_tree": sin_tree,
         "atan_tree": atan_tree,
         "pair_count": pair_count,
-        "pair_count_100": pair_count_100,
-        "term3_count": term3_count,
+        "pair_count_200": pair_count_200,
+        "engel_term_count": engel_term_count,
+        "pierce_term_count": pierce_term_count,
+        "simul_term_count": simul_term_count,
+        "equal_3rd_count": equal_3rd_count,
+        "div_speedup": div_speedup,
     }
 
 
@@ -1217,7 +1340,7 @@ def write_tables_tex(
     lines.append(
         r"$t + \tfrac{t^3}{1+ht^4}$ vs.\ $t - \tfrac{t^3}{1+ht^4}$ & "
         r"E: $b, b^2{+}1, O(b^4)$; P: $b, b^2, \lfloor b^4/h\rfloor{+}1$ & "
-        r"Odd $s_u{=}1$ break $k{=}2$ ($338{,}250$ pairs; $1{,}886$ term.) \\"
+        r"Odd $s_u{=}1$ break $k{=}2$ ($2{,}686{,}500$ pairs; $7{,}282$ E, $5{,}240$ P, $412$ sim.) \\"
     )
     lines.append(
         r"$t + \tfrac{t^3}{1+t^6}$ vs.\ $t - \tfrac{t^3}{1-t^6}$ & "
