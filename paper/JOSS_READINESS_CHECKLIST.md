@@ -1,4 +1,4 @@
-# JOSS Submission Readiness Checklist for `ceexp v1.4.8`
+# JOSS Submission Readiness Checklist for `ceexp` (`v1.4.8` baseline / `v1.5.0.dev0` on `qa`)
 
 ## 1. Eligibility Timeline (6-Month Public History Requirement)
 
@@ -12,11 +12,12 @@ JOSS requires submitted software to be mature, openly developed, and have at lea
 
 - **OSI-approved license:** MIT (`LICENSE`) for code; CC BY 4.0 (`LICENSE-docs.md`) for text and certified datasets.
 - **JOSS manuscript & reproducibility artifacts:**
-  - `paper/paper.md` (official JOSS markdown format, ~1,100 words, including mandatory AI Usage Disclosure).
+  - `paper/paper.md` (official JOSS markdown format, ~1,350 prose words, including mandatory AI Usage Disclosure).
   - `paper/paper.bib` (11 verified references with DOIs).
-  - `paper/reproduce_joss_table.py` and `paper/expected_joss_results.json` (deterministic SHA-256 verification via `PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify`).
+  - `paper/reproduce_joss_table.py` and `paper/expected_joss_results.json` (deterministic SHA-256 verification via `PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify`), plus `benchmarks/stress_10m_and_wheel.py --full-all` for all four 10M-digit full-prefix stress columns.
+- **Certificates (`v1.5.0.dev0` on `qa`):** `ExpansionCertificate` uses a versioned JSON schema (`schema_version=2`) preserving effective `max_terms`, `guard`, and `guarantee_level` alongside exact rational interval bounds and SHA-256 digests.
 - **Documentation & API reference:** `README.md` (installation, quickstart CLI and Python examples) and `docs/api.md` (complete public API).
-- **Automated tests & CI:** 137 standard-library `unittest` tests (including 8 OEIS reference checks: 6 expansion-term validations + 2 digit/count validations), `ruff`, and strict `mypy` in `.github/workflows/ci.yml`, plus extracted-`sdist` verification on PyPI release.
+- **Automated tests & CI:** `156+` standard-library `unittest` tests (unit, property, differential, and cross-discovery tests, including 8 OEIS reference checks: 6 expansion-term validations + 2 digit/count validations), `ruff`, and strict `mypy` in `.github/workflows/ci.yml`, plus extracted-`sdist` verification on PyPI release.
 - **Community & governance files:** `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` are present in the repository root.
 - **Citation & archival metadata:** `CITATION.cff` (v1.4.8), `.zenodo.json`, and Zenodo Concept DOI `10.5281/zenodo.24693622`.
 
