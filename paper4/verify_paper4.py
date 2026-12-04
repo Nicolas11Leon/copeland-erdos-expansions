@@ -729,24 +729,117 @@ def verify_theorem_2() -> None:
         return Fraction(num_scaled, (n_end - lag) * denom)
 
     scaled_half_8192 = N_MACRO * exact_sample_autocorr_z(N_MACRO, N_MACRO // 2)
+    rho32_33 = exact_sample_autocorr_z(33, 32)
+    rho32_34 = exact_sample_autocorr_z(34, 32)
+    rho32_35 = exact_sample_autocorr_z(35, 32)
     rho32_128 = exact_sample_autocorr_z(128, 32)
     rho32_512 = exact_sample_autocorr_z(512, 32)
     rho32_911 = exact_sample_autocorr_z(911, 32)
     rho32_912 = exact_sample_autocorr_z(912, 32)
 
     assert Fraction(-972_480, 10**5) < scaled_half_8192 < Fraction(-972_479, 10**5)
+    assert Fraction(41_635_297, 10**8) < rho32_33 < Fraction(41_635_298, 10**8)
+    assert Fraction(39_911_842, 10**8) < rho32_34 < Fraction(39_911_843, 10**8)
+    assert Fraction(-10_677_404, 10**8) < rho32_35 < Fraction(-10_677_403, 10**8)
     assert Fraction(-2_687_329, 10**8) < rho32_128 < Fraction(-2_687_328, 10**8)
     assert Fraction(-88_624, 10**8) < rho32_512 < Fraction(-88_623, 10**8)
+    assert Fraction(-2_807, 10**10) < rho32_911 < Fraction(-2_806, 10**10)
+    assert Fraction(58_458, 10**11) < rho32_912 < Fraction(58_459, 10**11)
     assert rho32_911 < 0 < rho32_912
+
+    # Exact verification of the centered cross-sum identity:
+    # C_{N, h} = sum_{n=1}^{N-h} (y_n - ybar_N)(y_{n+h} - ybar_N)
+    #          = A_{h, N-h} - (S_N / N)*(S_{N-h} - S_h) - h * S_N^2 / N^2
+    S_y2_prefix = [Fraction(0)]
+    for val in y2_frac:
+        S_y2_prefix.append(S_y2_prefix[-1] + val)
+    for n_chk in (33, 34, 35, 128, 512, 911, 912):
+        ybar_chk = S_y2_prefix[n_chk] / n_chk
+        c_direct = sum(
+            (y2_frac[i] - ybar_chk) * (y2_frac[i + 32] - ybar_chk)
+            for i in range(n_chk - 32)
+        )
+        a_hm_chk = sum(y2_frac[i] * y2_frac[i + 32] for i in range(n_chk - 32))
+        c_ident = (
+            a_hm_chk
+            - (S_y2_prefix[n_chk] / n_chk) * (S_y2_prefix[n_chk - 32] - S_y2_prefix[32])
+            - Fraction(32) * S_y2_prefix[n_chk] * S_y2_prefix[n_chk] / (n_chk * n_chk)
+        )
+        assert c_direct == c_ident, f"Cross-sum identity failed at N={n_chk}"
+
+    # Exhaustive exact sign classification of C_{N, 32} (and hence rhohat_{32}(2; N))
+    # for EVERY 33 <= N <= 912 over exact common integer denominator L_{912}.
+    L_912 = L_macro[912 - 1]
+    z_912: list[int] = [0]
+    prev_L_912 = 0
+    prev_q_912 = 0
+    for n in range(1, 913):
+        Ln = L_macro[n - 1]
+        if Ln != prev_L_912:
+            prev_L_912 = Ln
+            prev_q_912 = L_912 // Ln
+        z_912.append(pow(2, n, Ln) * prev_q_912)
+    S_912_int = [0]
+    for n in range(1, 913):
+        S_912_int.append(S_912_int[-1] + z_912[n])
+    A_32_int = 0
+    for n_cur in range(33, 913):
+        A_32_int += z_912[n_cur - 32] * z_912[n_cur]
+        s_n = S_912_int[n_cur]
+        # num_int = N^2 * L_{912}^2 * C_{N, 32}
+        num_int = (
+            n_cur * n_cur * A_32_int
+            - n_cur * s_n * (S_912_int[n_cur - 32] - S_912_int[32])
+            - 32 * s_n * s_n
+        )
+        if n_cur in (33, 34, 912):
+            assert num_int > 0, f"Expected C_{{{n_cur}, 32}} > 0"
+        else:
+            assert num_int < 0, f"Expected C_{{{n_cur}, 32}} < 0"
+
+    # Unconditional uniform positivity proof for ALL N >= 912:
+    # C_{N, 32} > A_{32, 256} - (S_hi / N)*(S_hi - S_{32}) - 32 * S_hi^2 / N^2
+    # which is strictly increasing in N >= 912 since S_hi > S_hi - S_{32} > 0.
+    A_32_256 = sum(y2_frac[i] * y2_frac[i + 32] for i in range(256))
+    S_32 = S_y2_prefix[32]
+    assert S_hi > S_hi - S_32 > 0
+    C32_unif_lb = (
+        A_32_256
+        - (S_hi / 912) * (S_hi - S_32)
+        - Fraction(32) * (S_hi * S_hi) / (912 * 912)
+    )
+    assert C32_unif_lb > Fraction(530_560, 10**12)  # > 5.3056e-7
+
+    # Refined asymptotic last-crossing root N_* in (911.324, 911.325) vs naive 905.70:
+    A32_lo, A32_hi = A_M_32, A_M_32 + eps_A_32
+    x_naive_sq_lo = 32 * (S_lo * S_lo) / A32_hi
+    x_naive_sq_hi = 32 * (S_hi * S_hi) / A32_lo
+    assert Fraction(90_569, 100) ** 2 < x_naive_sq_lo <= x_naive_sq_hi < Fraction(90_571, 100) ** 2
+    x_root_lo = Fraction(911_324, 1000)
+    x_root_hi = Fraction(911_325, 1000)
+    F_at_lo_hi = A32_hi - S_lo * (S_lo - S_32) / x_root_lo - 32 * (S_lo * S_lo) / (x_root_lo * x_root_lo)
+    F_at_hi_lo = A32_lo - S_hi * (S_hi - S_32) / x_root_hi - 32 * (S_hi * S_hi) / (x_root_hi * x_root_hi)
+    assert F_at_lo_hi < 0 < F_at_hi_lo
+    N_star_approx = (
+        float(S_lo * (S_lo - S_32))
+        + math.sqrt(float(S_lo * (S_lo - S_32)) ** 2 + 128.0 * float(A32_lo) * float(S_lo) ** 2)
+    ) / (2.0 * float(A32_lo))
 
     print(f"\n[EXACT / CERTIFIED PASS] Macro-lag finite-sample sign-flip law (b = 2, Prop. prop:macro-lag-sign-flip):")
     print(f"  S = {float(S_lo):.12f} (width {float(eps_S_max):.3e}), B = {float(B_lo):.12f} (width {float(eps_B_max):.3e})")
     print(f"  Certified lambda=1/2 limit -S^2/B = {float(neg_s2_b_lo):.12f} (~ -9.71327, width {float(neg_s2_b_hi - neg_s2_b_lo):.3e})")
     print(f"  Exact N*rho_{{N/2}}(2; N) at N=8,192 = {float(scaled_half_8192):.10f} (~ -9.72480)")
     print(
-        f"  Fixed lag h=32 sign-flip: rho_32(2; 128) = {float(rho32_128):+.8f}, "
-        f"rho_32(2; 512) = {float(rho32_512):+.8f}, zero-crossing N=911 ({float(rho32_911):+.3e}) -> N=912 ({float(rho32_912):+.3e}), "
-        f"certified limit rho_32(2) = {float(rho32_lo):+.12f} (~ +0.00037892)"
+        f"  Fixed lag h=32 complete sign classification (33 <= N <= 912, 0 exceptions): "
+        f"N=33 ({float(rho32_33):+.8f}), N=34 ({float(rho32_34):+.8f}) > 0; "
+        f"35 <= N <= 911 < 0 [N=35: {float(rho32_35):+.8f}, N=128: {float(rho32_128):+.8f}, "
+        f"N=512: {float(rho32_512):+.8f}, N=911: {float(rho32_911):+.4e}]; "
+        f"N=912 ({float(rho32_912):+.4e}) > 0."
+    )
+    print(
+        f"  Uniform lower bound for ALL N >= 912: C_{{N,32}} > {float(C32_unif_lb):.10e} (> 5.3056e-7), "
+        f"refined crossing root N_* = {N_star_approx:.6f} in (911.324, 911.325), "
+        f"certified limit rho_32(2) = {float(rho32_lo):+.12f} (~ +0.00037892)."
     )
 
     # 2C(2) & 2C(3b) [EXACT multi-lag punctuated identity] + [EMPIRICAL multi-lag autocorrelations]
