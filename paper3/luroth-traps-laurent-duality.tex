@@ -70,11 +70,13 @@ with an exact odd-tail boundary obstruction criterion, refine its Wick-rotated $
 counterpart to an explicitly dual-congruence conditional theorem tracking both $b^2 \bmod M$
 and $-b^2 \bmod M$ (illustrated by an explicit mod-$3$ branch counterexample), and prove an
 \emph{Obstruction Family Theorem} for $f_h(t) = t + t^3/(1 + h t^4)$ ($1 \le h < b^2$)
-together with a \emph{Divisor-Termination and Regime-Flip Law} and a complementary
-\emph{Engel Divisor-Counting and Simultaneous-Termination Theorem} ($2{,}686{,}500$ pairs for
-$2 \le b \le 200$ yielding $7{,}282$ Engel, $5{,}240$ Pierce, $412$ simultaneous, and $100$
-equal-third-digit midpoint terminations, plus an infinite off-midpoint simultaneous family at
-$h = b^2/3$ for odd multiples of $3$) and a general coefficient criterion determining
+together with a \emph{Divisor-Termination and Regime-Flip Law}, a complementary
+\emph{Engel Divisor-Counting and Simultaneous-Termination Theorem}, and a
+\emph{Bijective Divisor Parametrization Theorem} $(u, v) \mapsto Bu/(u + v)$
+($u \mid B$, $v \mid B + 1$, $(u + v) \mid B$, $B = b^2$) classifying all $412$ simultaneous
+$3$-digit terminations among $2{,}686{,}500$ pairs ($2 \le b \le 200$, alongside $7{,}282$ Engel,
+$5{,}240$ Pierce, $100$ equal-third-digit midpoints, and complementary off-midpoint families at
+$h = B/3$ for odd multiples of $3$ and $h = 2B/3$ for $6 \mid b$) and a general coefficient criterion determining
 the first breaking step $k$. Finally, we prove a universal length-$2$ Engel repetition theorem
 for alternating odd analytic functions $t - c_3 t^3 + O(t^5)$ ($0 < c_3 < 1$) with exact
 congruence-class formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ and unconditional
@@ -122,10 +124,11 @@ contributions established in this paper:
     first-breaking-step criterion, and mod-$3$ branch counterexample
     (Theorem~\ref{thm:wick-conditional} and Remark~\ref{rem:wick-mod3}), the Obstruction Family
     Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
-    the complementary Engel Divisor-Counting and Simultaneous-Termination Law, and the even-tail
-    survival example $t + t^3/(1 + t^6)$
-    (Theorems~\ref{thm:obstruction-family} and~\ref{thm:engel-simultaneous} and
-    Corollary~\ref{cor:divisor-termination}), and the
+    the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
+    divisor parametrization of all simultaneous $3$-digit terminations with its complementary
+    $6 \mid b$ family, and the even-tail survival example $t + t^3/(1 + t^6)$
+    (Theorems~\ref{thm:obstruction-family}, \ref{thm:engel-simultaneous},
+    and~\ref{thm:simultaneous-param}, and Corollary~\ref{cor:divisor-termination}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
     formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with unconditional
     Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
@@ -967,6 +970,68 @@ When $b$ is an even multiple of $3$, $B$ is even and $3B + 1$ is odd, so $(3B + 
 and Engel does not terminate at digit~$3$.
 \end{proof}
 
+\begin{theorem}[Bijective Divisor Parametrization of Simultaneous $3$-Digit Terminations]\label{thm:simultaneous-param}
+Let $b \ge 2$ and $B := b^2$. Define the divisor-pair set
+\[
+  \mathcal{D}(B) := \bigl\{(u, v) \in \Z_{\ge 1}^2 : u \mid B,\; v \mid (B + 1),\; (u + v) \mid B\bigr\}
+\]
+(note that $\gcd(B, B + 1) = 1$ forces $\gcd(u, v) = 1$ automatically), and let
+$\mathcal{S}(B) \subset \{1, \dots, B - 1\}$ be the set of parameters $h$ for which
+\emph{both} $\Engel(f_h(1/b))$ and $\Pierce(\tilde{f}_h(1/b))$ terminate at digit~$3$.
+Then:
+\begin{enumerate}
+  \item \emph{(Bijection and explicit third digits.)} The map
+    \[
+      \Psi : \mathcal{D}(B) \longrightarrow \mathcal{S}(B), \qquad
+      \Psi(u, v) := \frac{B u}{u + v},
+    \]
+    is a bijection, with inverse $h \mapsto (u, v)$ obtained by writing
+    $\frac{h}{B - h} = \frac{u}{v}$ in lowest terms ($\gcd(u, v) = 1$). For $h = \Psi(u, v)$, the
+    third digits are
+    \[
+      a_3^{(E)} = \frac{(B + 1)(u + v)}{v} - 1, \qquad
+      b_3^{(P)} = \frac{B(u + v)}{u} + 1.
+    \]
+  \item \emph{(Complementary $6 \mid b$ simultaneous family.)} Whenever $6 \mid b$, the divisor
+    pair $(u, v) = (2, 1) \in \mathcal{D}(B)$ produces $h = 2B/3$, terminating both expansions at
+    digit~$3$ with
+    \[
+      \Engel\bigl(f_{2B/3}(1/b)\bigr) = [b,\; B + 1,\; 3B + 2], \qquad
+      \Pierce\bigl(\tilde{f}_{2B/3}(1/b)\bigr) = \left[b,\; B,\; \frac{3B}{2} + 1\right]
+    \]
+    (for instance, $b = 6$, $h = 24$ yields $a_3^{(E)} = 110$ and $b_3^{(P)} = 55$, with
+    $a_3^{(E)} = 2 b_3^{(P)}$). Together with $(u, v) = (1, 1)$ ($h = B/2$ for $2 \mid b$) and
+    $(u, v) = (1, 2)$ ($h = B/3$ for $b$ an odd multiple of $3$), every multiple of $3$ admits an
+    explicit off-midpoint simultaneous $3$-digit termination.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Corollary~\ref{cor:divisor-termination}(1) and Theorem~\ref{thm:engel-simultaneous}(1), an
+integer $h \in \{1, \dots, B - 1\}$ lies in $\mathcal{S}(B)$ if and only if $h \mid B^2$ and
+$(B - h) \mid B(B + 1)$.
+
+Given $(u, v) \in \mathcal{D}(B)$, $(u + v) \mid B$ and $1 \le u < u + v$ ensure
+$h := \Psi(u, v) = \frac{B u}{u + v} \in \{1, \dots, B - 1\}$ and $B - h = \frac{B v}{u + v}$.
+Since $u \mid B$ and $v \mid (B + 1)$, both $\frac{B^2}{h} = \frac{B}{u}(u + v) \in \Z$ and
+$\frac{B(B + 1)}{B - h} = \frac{B + 1}{v}(u + v) \in \Z$, so $h \in \mathcal{S}(B)$ with
+$b_3^{(P)} = \frac{B^2}{h} + 1 = \frac{B(u + v)}{u} + 1$ and
+$a_3^{(E)} = \frac{B^2 + h}{B - h} = \frac{B(B + 1)}{B - h} - 1 = \frac{(B + 1)(u + v)}{v} - 1$.
+Because $\gcd(B, B + 1) = 1$, we have $\gcd(u, v) = 1$, so $\frac{h}{B - h} = \frac{u}{v}$ in
+lowest terms recovers $(u, v)$ uniquely, proving injectivity.
+
+Conversely, for any $h \in \mathcal{S}(B)$, write $\frac{h}{B - h} = \frac{u}{v}$ in lowest
+terms with $u, v \ge 1$ and $\gcd(u, v) = 1$. Then $h = \frac{B u}{u + v}$,
+$B - h = \frac{B v}{u + v}$, and $\gcd(u, u + v) = \gcd(v, u + v) = 1$. Integrality of $h$
+forces $(u + v) \mid B$; integrality of $\frac{B^2}{h} = \frac{B(u + v)}{u}$ forces $u \mid B$;
+and integrality of $\frac{B(B + 1)}{B - h} = \frac{(B + 1)(u + v)}{v}$ forces $v \mid (B + 1)$.
+Hence $(u, v) \in \mathcal{D}(B)$ with $\Psi(u, v) = h$, establishing~(1).
+
+For~(2), when $6 \mid b$ we have $2 \mid B$, $3 \mid B$, and $1 \mid (B + 1)$, so
+$(u, v) = (2, 1) \in \mathcal{D}(B)$ yields $h = 2B/3$, $a_3^{(E)} = 3(B + 1) - 1 = 3B + 2$, and
+$b_3^{(P)} = \frac{3B}{2} + 1$.
+\end{proof}
+
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
 direct factorial product.
@@ -1165,10 +1230,12 @@ repository root verifies with $0$ errors:
     non-boundary branch-shift example $3u/(1 + 3u^2)$; all $22{,}100$ exact $(b, h)$ pairs
     ($2 \le b \le 40$, $1 \le h < b^2$) for Theorem~\ref{thm:obstruction-family} and all
     $2{,}686{,}500$ pairs ($2 \le b \le 200$) for Corollary~\ref{cor:divisor-termination} and
-    Theorem~\ref{thm:engel-simultaneous} ($7{,}282$ Engel, $5{,}240$ Pierce, $412$ simultaneous,
-    $100$ equal-third-digit midpoints, $33$ odd-multiple-of-$3$ off-midpoints, $199$ cubic $h=b$
-    and regime-flip pairs, plus $O(\sqrt{B})$ divisor-counting speedup benchmark over direct
-    pair scan); the even-tail survival
+    Theorems~\ref{thm:engel-simultaneous}--\ref{thm:simultaneous-param} ($7{,}282$ Engel, $5{,}240$
+    Pierce, exact set equality across all $412/412$ simultaneous $(u, v)$ pairs, $100$
+    equal-third-digit midpoints, $33$ odd-multiple-of-$3$ off-midpoints, $33$ complementary
+    $6 \mid b$ pairs including $b = 6 \implies 110, 55$, $199$ cubic $h = b$ and regime-flip
+    pairs, plus $O(\sqrt{B})$ divisor-counting and bijective $(u, v)$ enumeration speedup
+    benchmarks over direct pair scan); the even-tail survival
     example $t + t^3/(1 + t^6)$ for $2 \le b \le 20$; exact rational intervals for $\sin(1/b)$
     ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), and Engel prefixes of $\sin(1/b)$ and
     $\arctan(1/b)$ ($2 \le b \le 25$); and exact Taylor-shifted symbolic verification of all
