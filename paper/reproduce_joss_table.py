@@ -1,5 +1,12 @@
 """Reproduce the JOSS paper benchmark, silent-divergence table, and SHA-256 certificates.
 
+Note on verification vs. timing:
+    Running with ``--verify`` *measures* local wall-clock timings on the current
+    host for reporting and *verifies* only hardware-independent deterministic
+    outputs (input/term SHA-256 digests, certified term counts, and
+    ``float64``/``Decimal``/``mpmath`` first-divergence indices) against
+    ``expected_joss_results.json``. Timings are never asserted across hardware.
+
 Usage:
     PYTHONPATH=src python3 paper/reproduce_joss_table.py
     PYTHONPATH=src python3 paper/reproduce_joss_table.py --write-expected
@@ -190,7 +197,11 @@ def build_report() -> dict[str, Any]:
 
 
 def verify_against_expected(actual: dict[str, Any], expected: dict[str, Any]) -> list[str]:
-    """Verify all deterministic counts, divergence indices, and SHA-256 hashes."""
+    """Verify deterministic counts, divergence indices, and SHA-256 hashes.
+
+    Wall-clock timings and host metadata depend on local hardware and are
+    measured for reporting rather than checked against the reference JSON.
+    """
     errors: list[str] = []
 
     act_div = actual["divergence_benchmark"]
@@ -282,6 +293,10 @@ def print_summary(report: dict[str, Any]) -> None:
             f"{p['end_to_end_top20_ms']:.2f} | {p['end_to_end_full_s']:.3f} | "
             f"{p['full_certified_count']:,} | `{p['full_certified_sha256'][:16]}` |"
         )
+    print(
+        "\nNote: Wall-clock timings above are measured on the local host; "
+        "--verify checks deterministic counts, divergence indices, and SHA-256 hashes only."
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -294,7 +309,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="Verify deterministic counts, divergence indices, and SHA-256 hashes against expected JSON.",
+        help=(
+            "Verify deterministic counts, divergence indices, and SHA-256 hashes "
+            "against expected JSON (local timings are measured, not checked)."
+        ),
     )
     parser.add_argument(
         "--expected",
@@ -322,7 +340,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             for err in errors:
                 print(f"  - {err}", file=sys.stderr)
             return 1
-        print(f"\nVERIFICATION PASSED: 100% deterministic match against {args.expected.name}")
+        print(
+            f"\nVERIFICATION PASSED: 100% deterministic match on counts, divergence "
+            f"indices, and SHA-256 hashes against {args.expected.name} "
+            f"(local timings measured, not checked)"
+        )
 
     return 0
 
