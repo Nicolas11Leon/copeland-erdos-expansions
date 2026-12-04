@@ -627,7 +627,7 @@ def verify_theorem_2() -> None:
     # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
     M_CERT = 1_024
     H_CERT = (1, 2, 3, 4, 5, 6, 8)
-    max_h = max(H_CERT)
+    max_h = 32
     y2_frac = [Fraction(pow(2, n, L_vals[n - 1]), L_vals[n - 1]) for n in range(1, M_CERT + max_h + 1)]
     assert y2_frac[0] == 0 and y2_frac[1] == 0
     assert all(y2_frac[n - 1] > 0 for n in range(3, M_CERT + max_h + 1))
@@ -677,6 +677,77 @@ def verify_theorem_2() -> None:
         ac_emp = sample_autocorr(y2_emp_all, h)
         print(f"    {h:2d} | 0.{d12:012d}...           | {w_f:19.3e} | {rth:14.6f} | {ac_emp:18.6f}")
     print(f"  Confirmed non-monotonic rise rho_2(2) > rho_1(2) (!= 1/2), decay to rho_8(2), asymptotic limit 2/e = {2 / math.e:.6f}.")
+
+    # 2C(3c) [EXACT / CERTIFIED] Macro-lag finite-sample sign-flip law (Prop. prop:macro-lag-sign-flip)
+    S_M = sum(y2_frac[:M_CERT])
+    eps_S_max = (r_rat ** (M_CERT + 1)) / (1 - r_rat)
+    S_lo, S_hi = S_M, S_M + eps_S_max
+    B_lo, B_hi = B_M, B_M + eps_B_max
+    neg_s2_b_lo = -(S_hi * S_hi) / B_lo
+    neg_s2_b_hi = -(S_lo * S_lo) / B_hi
+    A_M_32 = sum(y2_frac[i] * y2_frac[i + 32] for i in range(M_CERT))
+    eps_A_32 = (r_rat ** 32) * eps_B_max
+    rho32_lo = A_M_32 / (B_M + eps_B_max)
+    rho32_hi = (A_M_32 + eps_A_32) / B_M
+
+    assert Fraction(3_038_850_862_913, 10**12) < S_lo <= S_hi < Fraction(3_038_850_862_914, 10**12)
+    assert Fraction(950_721_833_202, 10**12) < B_lo <= B_hi < Fraction(950_721_833_203, 10**12)
+    assert Fraction(-9_713_266_535_515, 10**12) < neg_s2_b_lo <= neg_s2_b_hi < Fraction(-9_713_266_535_513, 10**12)
+    assert Fraction(378_920_670, 10**12) < rho32_lo <= rho32_hi < Fraction(378_920_671, 10**12)
+
+    # Exact Fraction finite-sample sample autocorrelations via common integer denominator L_{8192}
+    N_MACRO = 8_192
+    L_macro = list(L_vals)
+    cur_L_macro = L_macro[-1]
+    for n in range(N_LCM + 1, N_MACRO + 1):
+        cur_L_macro = math.lcm(cur_L_macro, n)
+        L_macro.append(cur_L_macro)
+    L_N_macro = L_macro[-1]
+    z_macro: list[int] = []
+    prev_L = 0
+    prev_q = 0
+    for n in range(1, N_MACRO + 1):
+        Ln = L_macro[n - 1]
+        if Ln != prev_L:
+            prev_L = Ln
+            prev_q = L_N_macro // Ln
+        z_macro.append(pow(2, n, Ln) * prev_q)
+
+    def exact_sample_autocorr_z(n_end: int, lag: int) -> Fraction:
+        sub = z_macro[:n_end]
+        s_tot = sum(sub)
+        s_sq = sum(v * v for v in sub)
+        denom = n_end * s_sq - s_tot * s_tot
+        s_prod = sum(sub[i] * sub[i + lag] for i in range(n_end - lag))
+        s_left = sum(sub[: n_end - lag])
+        s_right = sum(sub[lag:])
+        num_scaled = (
+            n_end * n_end * s_prod
+            - n_end * s_tot * (s_left + s_right)
+            + (n_end - lag) * s_tot * s_tot
+        )
+        return Fraction(num_scaled, (n_end - lag) * denom)
+
+    scaled_half_8192 = N_MACRO * exact_sample_autocorr_z(N_MACRO, N_MACRO // 2)
+    rho32_128 = exact_sample_autocorr_z(128, 32)
+    rho32_512 = exact_sample_autocorr_z(512, 32)
+    rho32_911 = exact_sample_autocorr_z(911, 32)
+    rho32_912 = exact_sample_autocorr_z(912, 32)
+
+    assert Fraction(-972_480, 10**5) < scaled_half_8192 < Fraction(-972_479, 10**5)
+    assert Fraction(-2_687_329, 10**8) < rho32_128 < Fraction(-2_687_328, 10**8)
+    assert Fraction(-88_624, 10**8) < rho32_512 < Fraction(-88_623, 10**8)
+    assert rho32_911 < 0 < rho32_912
+
+    print(f"\n[EXACT / CERTIFIED PASS] Macro-lag finite-sample sign-flip law (b = 2, Prop. prop:macro-lag-sign-flip):")
+    print(f"  S = {float(S_lo):.12f} (width {float(eps_S_max):.3e}), B = {float(B_lo):.12f} (width {float(eps_B_max):.3e})")
+    print(f"  Certified lambda=1/2 limit -S^2/B = {float(neg_s2_b_lo):.12f} (~ -9.71327, width {float(neg_s2_b_hi - neg_s2_b_lo):.3e})")
+    print(f"  Exact N*rho_{{N/2}}(2; N) at N=8,192 = {float(scaled_half_8192):.10f} (~ -9.72480)")
+    print(
+        f"  Fixed lag h=32 sign-flip: rho_32(2; 128) = {float(rho32_128):+.8f}, "
+        f"rho_32(2; 512) = {float(rho32_512):+.8f}, zero-crossing N=911 ({float(rho32_911):+.3e}) -> N=912 ({float(rho32_912):+.3e}), "
+        f"certified limit rho_32(2) = {float(rho32_lo):+.12f} (~ +0.00037892)"
+    )
 
     # 2C(2) & 2C(3b) [EXACT multi-lag punctuated identity] + [EMPIRICAL multi-lag autocorrelations]
     print(f"\n[EXACT + EMPIRICAL] Theorem 2C (b >= 3 on L_n, N = {N_LCM:,}, lags h = 1, 2, 3):")

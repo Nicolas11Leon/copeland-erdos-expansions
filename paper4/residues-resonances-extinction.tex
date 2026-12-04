@@ -86,7 +86,11 @@ separating proved theorems from quantitative conjectures:
     $\rho_h(2) = (\sum_{n \ge 1} y_n y_{n+h})/(\sum_{n \ge 1} y_n^2)$, which we certify
     rigorously in exact rational arithmetic for $h \in \{1,2,3,4,5,6,8\}$ (confirming the
     non-monotonic initial rise $\rho_2(2) > \rho_1(2) \ne \frac{1}{2}$) and prove
-    unconditionally obeys $\lim_{h \to \infty} \rho_h(2)^{1/h} = 2/e$; for $b \ge 3$ and every
+    unconditionally obeys $\lim_{h \to \infty} \rho_h(2)^{1/h} = 2/e$, and prove a macro-lag
+    finite-sample sign-flip law showing that whenever $h/N \to \lambda \in (0,1)$,
+    $N\,\widehat{\rho}_h(2; N) \to -\frac{\lambda}{1-\lambda} S^2/B < 0$ (certifying $-S^2/B \approx -9.71327$
+    at $\lambda = 1/2$ and a finite-sample sign flip at $h=32$ for $N \le 911$ before crossing toward
+    $\rho_{32}(2) \approx +0.00037892$); for $b \ge 3$ and every
     fixed lag $h \ge 1$, we prove conditionally that if $(y_n)$ is equidistributed in $[0,1)$,
     then its lag-$h$ sample autocorrelation converges to $b^{-h}$.
 
@@ -149,8 +153,9 @@ Section~\ref{sec:fermat-crt} establishes the exact Fermat--CRT identities and co
 $c_n = n$ ($D_n = n$), separates the proved finite-$K$ covered-set asymptotic from the open
 complement conjecture, and reports empirical scaling up to $N = 10^7$.
 Section~\ref{sec:resonances} classifies exact algebraic resonances on Jacobsthal numbers and
-$2^n+1$, and proves the autocorrelation dichotomy between $b=2$ and $b \ge 3$ on
-$L_n = \lcm(1,\dots,n)$.
+$2^n+1$, proves the autocorrelation dichotomy between $b=2$ and $b \ge 3$ on
+$L_n = \lcm(1,\dots,n)$, and establishes the macro-lag finite-sample sign-flip law
+(Proposition~\ref{prop:macro-lag-sign-flip}).
 Section~\ref{sec:ratchet} proves the $\Pb$-adic valuation ratchet and finite-prefix extinction
 theorem for iterated prime-concatenation residues and documents the base~$6$ versus base~$10$
 extinction crossover.
@@ -812,6 +817,132 @@ $b$ & $h=1$ hits & $h=2$ hits & $\widehat{\rho}_1(b;2000)$ ($1/b$) & $\widehat{\
 \end{tabular}
 \end{table}
 
+\begin{proposition}[Macro-lag finite-sample sign-flip law]\label{prop:macro-lag-sign-flip}
+Let $(y_n)_{n \ge 1}$ be a nonnegative sequence not identically zero satisfying an exponential
+decay bound $0 \le y_n \le C r^n$ for all $n \ge 1$, with constants $C > 0$ and $r \in (0, 1)$, so
+that
+\[
+  S := \sum_{n=1}^{\infty} y_n \in (0, \infty),
+  \qquad
+  B := \sum_{n=1}^{\infty} y_n^2 \in (0, \infty).
+\]
+For $N \ge 2$ and $1 \le h < N$, let $\widehat{\rho}_h(y; N)$ denote the centered lag-$h$ sample
+autocorrelation under the paper's sample normalization:
+\[
+  \widehat{\rho}_h(y; N) :=
+  \frac{\frac{1}{N-h}\sum_{n=1}^{N-h} (y_n - \bar{y}_N)(y_{n+h} - \bar{y}_N)}
+       {\frac{1}{N}\sum_{n=1}^{N} (y_n - \bar{y}_N)^2},
+  \qquad
+  \bar{y}_N := \frac{1}{N}\sum_{n=1}^{N} y_n.
+\]
+Whenever $h = h(N)$ satisfies $h/N \to \lambda \in (0, 1)$ as $N \to \infty$, we have
+\[
+  \lim_{N \to \infty} N\,\widehat{\rho}_h(y; N) = -\frac{\lambda}{1 - \lambda}\,\frac{S^2}{B} < 0.
+\]
+In particular, this holds unconditionally for the base-$2$ punctuated orbit
+$y_n = (2^n \bmod L_n)/L_n$ ($L_n = \lcm(1,\dots,n)$, with $\widehat{\rho}_h(y; N) = \widehat{\rho}_h(2; N)$
+and $B = S_2$ in Theorem~\ref{thm:2D}), for which certified rational brackets at $M = 1{,}024$ give
+\begin{align*}
+  S &\in (3.038850862913,\, 3.038850862914), &
+  B &\in (0.950721833202,\, 0.950721833203), \\
+  -\frac{S^2}{B} &\in (-9.713266535515,\, -9.713266535513).
+\end{align*}
+Hence at $\lambda = \frac{1}{2}$ ($h = N/2$), $N\,\widehat{\rho}_{N/2}(2; N) \to -S^2/B \approx -9.71327$,
+matching the exact value $8{,}192\,\widehat{\rho}_{4096}(2; 8{,}192) \approx -9.72480$ at
+$N = 8{,}192$. Furthermore, at fixed lag $h = 32$, although the asymptotic limit is strictly
+positive, $\rho_{32}(2) \approx +0.00037892$, the finite-sample estimator exhibits a sign flip,
+producing $\widehat{\rho}_{32}(2; 128) \approx -0.02687329$ at $N = 128$ and
+$\widehat{\rho}_{32}(2; 512) \approx -0.00088623$ at $N = 512$ before crossing zero toward
+$\rho_{32}(2)$.
+\end{proposition}
+
+\begin{proof}
+Because $y_n \ge 0$ is not identically zero and $y_n \to 0$, $(y_n)_{n=1}^N$ is non-constant for
+all sufficiently large $N$, so the denominator is strictly positive. By the exponential bound
+$0 \le y_n \le C r^n$, the tail sums obey
+\[
+  0 \le \sum_{n=N+1}^{\infty} y_n \le \frac{C r}{1 - r}\, r^N = O(r^N),
+  \qquad
+  0 \le \sum_{n=N+1}^{\infty} y_n^2 \le \frac{C^2 r^2}{1 - r^2}\, r^{2N} = O(r^{2N}).
+\]
+Consequently,
+\[
+  \bar{y}_N = \frac{1}{N}\left(S - \sum_{n=N+1}^{\infty} y_n\right) = \frac{S}{N} + O\!\left(\frac{r^N}{N}\right),
+\]
+and the sample variance satisfies
+\begin{equation}\label{eq:macro-var}
+  \frac{1}{N}\sum_{n=1}^{N} (y_n - \bar{y}_N)^2
+  = \frac{1}{N}\left(\sum_{n=1}^{N} y_n^2 - N\bar{y}_N^2\right)
+  = \frac{1}{N}\left(B + O(r^{2N}) - \frac{S^2}{N} + O\!\left(\frac{r^N}{N}\right)\right)
+  = \frac{B}{N} + O\!\left(\frac{1}{N^2}\right).
+\end{equation}
+
+Expanding the centered cross-sum in the numerator gives
+\begin{equation}\label{eq:macro-num-expand}
+  \sum_{n=1}^{N-h} (y_n - \bar{y}_N)(y_{n+h} - \bar{y}_N)
+  = \sum_{n=1}^{N-h} y_n y_{n+h}
+    - \bar{y}_N \sum_{n=1}^{N-h} y_n
+    - \bar{y}_N \sum_{n=h+1}^{N} y_n
+    + (N - h)\bar{y}_N^2.
+\end{equation}
+Since $h/N \to \lambda \in (0, 1)$, for all sufficiently large $N$ we have
+$\min(h, N-h) \ge c N$ where $c := \frac{1}{2}\min(\lambda, 1 - \lambda) > 0$, so $h \to \infty$,
+$N - h \to \infty$, and $r^h + r^{N-h} \le 2 r^{cN} = o(1/N)$. Estimating the four terms on the
+right-hand side of~\eqref{eq:macro-num-expand}:
+\begin{enumerate}
+  \item $0 \le \sum_{n=1}^{N-h} y_n y_{n+h} \le C^2 \sum_{n=1}^{\infty} r^{2n+h} = \frac{C^2 r^2}{1 - r^2}\,r^h = O(r^h)$;
+  \item $\sum_{n=1}^{N-h} y_n = S - \sum_{n=N-h+1}^{\infty} y_n = S + O(r^{N-h})$, whence
+    $-\bar{y}_N \sum_{n=1}^{N-h} y_n = -\frac{S^2}{N} + O(r^{N-h}/N)$;
+  \item $0 \le \sum_{n=h+1}^{N} y_n \le \sum_{n=h+1}^{\infty} y_n = O(r^h)$, whence
+    $-\bar{y}_N \sum_{n=h+1}^{N} y_n = O(r^h/N)$;
+  \item $(N - h)\bar{y}_N^2 = \left(1 - \frac{h}{N}\right) N \left(\frac{S^2}{N^2} + O\!\left(\frac{r^N}{N^2}\right)\right) = (1 - \lambda)\frac{S^2}{N} + o\!\left(\frac{1}{N}\right)$.
+\end{enumerate}
+Substituting these four estimates into~\eqref{eq:macro-num-expand} yields
+\[
+  \sum_{n=1}^{N-h} (y_n - \bar{y}_N)(y_{n+h} - \bar{y}_N)
+  = -\frac{S^2}{N} + (1 - \lambda)\frac{S^2}{N} + o\!\left(\frac{1}{N}\right)
+  = -\frac{\lambda S^2}{N} + o\!\left(\frac{1}{N}\right).
+\]
+Dividing by $N - h = (1 - \lambda + o(1))N$ gives the centered sample covariance
+$-\frac{\lambda}{1-\lambda}\frac{S^2}{N^2} + o(1/N^2)$. Dividing this by~\eqref{eq:macro-var} and
+multiplying by $N$ establishes
+\[
+  N\,\widehat{\rho}_h(y; N)
+  = \frac{-\frac{\lambda}{1-\lambda}\,S^2 + o(1)}{B + O(1/N)}
+  \longrightarrow -\frac{\lambda}{1 - \lambda}\,\frac{S^2}{B} < 0.
+\]
+
+For $y_n = (2^n \bmod L_n)/L_n$, \eqref{eq:rs-decay} gives $0 < y_n < r^n$ for all $n \ge 101$
+with $r = 864/1000$, and $y_3 = 1/3 > 0$, so the decay hypothesis holds with
+$C = \max\{1, \max_{1 \le n \le 100} y_n r^{-n}\}$ and $S, B \in (0, \infty)$. Setting
+$M = 1{,}024 > 101$, $S_M := \sum_{n=1}^M y_n$, $B_M := \sum_{n=1}^M y_n^2$,
+$\epsilon_S^{\max} := r^{M+1}/(1 - r)$, and $\epsilon_B^{\max} := r^{2M+2}/(1 - r^2)$, we have
+$S \in (S_M, S_M + \epsilon_S^{\max})$, $B \in (B_M, B_M + \epsilon_B^{\max})$, and hence
+\[
+  -\frac{(S_M + \epsilon_S^{\max})^2}{B_M}
+  < -\frac{S^2}{B}
+  < -\frac{S_M^2}{B_M + \epsilon_B^{\max}}.
+\]
+Evaluating these rational intervals and the exact common-denominator sample autocorrelations over
+$L_N$ in \texttt{verify\_paper4.py} certifies the stated brackets for $S$, $B$, $-S^2/B$, and
+$\rho_{32}(2) \in (0.000378920670,\, 0.000378920671)$, together with exact values
+$8{,}192\,\widehat{\rho}_{4096}(2; 8{,}192) = -9.724797\ldots$,
+$\widehat{\rho}_{32}(2; 128) = -0.02687328\ldots$, and
+$\widehat{\rho}_{32}(2; 512) = -0.00088623\ldots$.
+\end{proof}
+
+\begin{remark}[Finite-sample sign-flip benchmark for fixed lags]\label{rem:fixed-lag-sign-flip}
+Even when $h$ is fixed rather than proportional to $N$, the expansion~\eqref{eq:macro-num-expand}
+explains why centered finite-sample estimators invert the sign of $\rho_h(2) > 0$ at moderate $N$.
+Once $N > h$ is large enough that tails past $h$ and $N-h$ are negligible, the numerator of
+$\widehat{\rho}_h(2; N)$ is governed by $A_h - \frac{h S^2}{N^2}$, where
+$A_h = \sum_{n=1}^{\infty} y_n y_{n+h} = \rho_h(2) B$. Consequently, $\widehat{\rho}_h(2; N)$
+remains negative until $N$ crosses the threshold $\sqrt{h S^2 / (\rho_h(2) B)}$. For $h = 32$,
+this predicts a zero-crossing near $N \approx 906$, matching the exact rational transition verified
+in \texttt{verify\_paper4.py} between $N = 911$ ($\widehat{\rho}_{32}(2; 911) < 0$) and $N = 912$
+($\widehat{\rho}_{32}(2; 912) > 0$).
+\end{remark}
+
 % ===========================================================================
 \section{\texorpdfstring{$\Pb$}{P\_b}-adic Ratchet Collapse of Iterated Prime-Concatenation Residues}\label{sec:ratchet}
 % ===========================================================================
@@ -958,7 +1089,9 @@ Three natural problems remain open beyond the proved theorems of Sections~\ref{s
 
 From an applied standpoint, the $b=2$ punctuated orbit $y_n = \{2^n / L_n\}$---whose exact
 certified multi-lag limits $\rho_h(2)$ capture non-monotonic short-lag oscillations alongside the
-unconditional $2/e$ asymptotic decay law---provides a concrete benchmark for evaluating
+unconditional $2/e$ asymptotic decay law, and whose macro-lag and moderate-$N$ finite-sample
+sign-flip phenomena are governed unconditionally by Proposition~\ref{prop:macro-lag-sign-flip}
+and Remark~\ref{rem:fixed-lag-sign-flip}---provides a concrete benchmark for evaluating
 finite-sample autocorrelation estimators.
 
 Every exact theorem verification, certified rational bracket, and empirical table in this paper is
