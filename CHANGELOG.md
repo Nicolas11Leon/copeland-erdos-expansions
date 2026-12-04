@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.8 (2026-12-03)
+Closes both proof-exposition findings from the external audit of `v1.4.7` and adds the exact $O(\sqrt{t})$ block-sum corollary to Paper 2:
+- **Paper 2 (`Version 1.0.17`)**:
+  - Corrected the rounding equivalence in `Theorem~\ref{thm:luroth-exact-formula}` to $-\{X\} < R \le 1 - \{X\}$ (noting $0 < R \le 1 - \{X\}$ as the sufficient condition proved).
+  - Replaced the $O(h^2 b)$ term in the odd branch of `Theorem~\ref{thm:luroth-exact-formula}` with the exact integer polynomial $(125h^2 + 954h + 1750)b - (132h^2 + 990h + 1848)$, verified at both tail endpoints $\varepsilon = 13/b$ and $14/b$ for all $b \ge 325$.
+  - Added **Corollary (`cor:luroth-exact-sum`)**: proves the exact $O(\sqrt{t})$ block-sum formula $\sum_{b \in \mathcal{B}_m} A(b) = t + D(t) - D(t/2) - E_c(m)$ with explicit periodic corrections $E_3(m) = 7 + \mathbf{1}_{m \equiv 1 \pmod 4}$ (period $4$) and $E_5(m) = 16 + \mathbf{1}_{m \equiv 1 \pmod 2} + \sum_{h \in \{7,9,11,13\}} \mathbf{1}_{t \equiv 1 \pmod h}$ (period $60$), yielding exact sum $52{,}235{,}727{,}089{,}961$ for the $m = 40$ even block of $1{,}649{,}267{,}441{,}664$ bases.
+  - Synced `ceexp v1.4.8` citations, `docs/api.md`, and `paper2/README.md`.
+- **Tests (`137` unit tests total)**:
+  - Added `test_luroth_post_run_exact_block_sum` verifying $E_3(m)$, $E_5(m)$, and the $m = 40$ exact sum.
+
 ## v1.4.7 (2026-12-03)
 Eliminates redundant recursive tree recomposition (up to 2.75× faster CF and 2.1× faster Lüroth at 1,000,000 digits) and proves the unifying exact closed-form post-run Lüroth formula in Paper 2:
 - **`ceexp.expansions` (Upward composed-map reuse in `_certify_rec_map` & `_certify_rec_cf_map`)**:
