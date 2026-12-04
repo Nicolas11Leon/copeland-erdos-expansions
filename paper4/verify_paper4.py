@@ -287,9 +287,11 @@ def pnt_crt_prediction(b: int, N: int) -> tuple[float, float, float]:
     return 0.5 - deficit_pnt, 0.5 - C_b_float / math.log(N), C_b_float
 
 
-def _complement_worker(args: tuple[int, list[int], tuple[int, ...]]) -> dict:
-    """Worker computing modular powers and covered/complement decomposition for one base."""
-    b, primes, checkpoints = args
+def _complement_worker(
+    args: tuple[int, list[int], tuple[int, ...], tuple[int, ...]]
+) -> dict:
+    """Worker computing modular powers and per-cofactor covered/complement decomposition."""
+    b, primes, checkpoints, tail_cutoffs = args
 
     # Phase A: Modular powers pass up to max(checkpoints)
     t_pow0 = time.perf_counter()
@@ -303,31 +305,53 @@ def _complement_worker(args: tuple[int, list[int], tuple[int, ...]]) -> dict:
         prev = cp
     t_pow = time.perf_counter() - t_pow0
 
-    # Phase B: Exact covered-set classification & PNT+CRT predictor
+    # Phase B: Exact covered-set classification with cached per-cofactor sums S_b(N, k)
+    # Each cofactor k < log_b(N_max) is scanned incrementally across checkpoints,
+    # and S_b(N, k) is reused instantaneously across all tail cutoffs K (zero extra pow calls).
     t_cls0 = time.perf_counter()
+    n_max = checkpoints[-1]
+    k_states: list[list] = []
+    k = 1
+    bk = b
+    while bk < n_max:
+        p_min = max(largest_prime_factor_small(k), bk // k)
+        cur_idx = bisect.bisect_right(primes, p_min)
+        k_states.append([k, bk, cur_idx, 0.0, 0])
+        k += 1
+        bk *= b
+
     rows = []
     for N in checkpoints:
+        ln_N = math.log(N)
+        S_b_N: dict[int, float] = {}
         cov_count = 0
         cov_sum_centered = 0.0
-        k = 1
-        bk = b
-        while bk < N:
-            p_min = max(largest_prime_factor_small(k), bk // k)
-            p_max = N // k
-            idx_lo = bisect.bisect_right(primes, p_min)
-            idx_hi = bisect.bisect_right(primes, p_max)
-            for idx in range(idx_lo, idx_hi):
+
+        for state in k_states:
+            k_val, bk_val, cur_idx, s_k, c_k = state
+            if bk_val >= N:
+                break
+            idx_hi = bisect.bisect_right(primes, N // k_val)
+            for idx in range(cur_idx, idx_hi):
                 p = primes[idx]
                 if b % p != 0:
-                    n = k * p
-                    cov_sum_centered += pow(b, n, n) / n - 0.5
-                    cov_count += 1
-            k += 1
-            bk *= b
+                    n = k_val * p
+                    s_k += pow(b, n, n) / n - 0.5
+                    c_k += 1
+            state[2] = idx_hi
+            state[3] = s_k
+            state[4] = c_k
+            S_b_N[k_val] = s_k
+            cov_sum_centered += s_k
+            cov_count += c_k
 
         tot_centered = (s_tot[N] - 0.5 * N) / N
         cov_contrib = cov_sum_centered / N
         comp_contrib = tot_centered - cov_contrib
+        lnN_tail = {
+            K: ln_N * (sum(s_k for k_val, s_k in S_b_N.items() if k_val > K) / N)
+            for K in tail_cutoffs
+        }
         pnt_pred, asym_pred, C_trunc = pnt_crt_prediction(b, N)
         rows.append(
             {
@@ -339,9 +363,10 @@ def _complement_worker(args: tuple[int, list[int], tuple[int, ...]]) -> dict:
                 "M_pnt": pnt_pred,
                 "M_asym": asym_pred,
                 "C_trunc": C_trunc,
-                "lnN_tot": math.log(N) * tot_centered,
-                "lnN_cov": math.log(N) * cov_contrib,
-                "lnN_comp": math.log(N) * comp_contrib,
+                "lnN_tot": ln_N * tot_centered,
+                "lnN_cov": ln_N * cov_contrib,
+                "lnN_comp": ln_N * comp_contrib,
+                "lnN_tail": lnN_tail,
             }
         )
     t_cls = time.perf_counter() - t_cls0
@@ -401,6 +426,7 @@ def verify_theorem_1() -> None:
 
     # 1C. [EMPIRICAL] Exact two-sum decomposition across N = 10^5, 10^6, 10^7 with sieve reuse
     checkpoints = (100_000, 1_000_000, 10_000_000)
+    tail_cutoffs = (4, 8, 12)
     N_MAX = checkpoints[-1]
     t_s0 = time.perf_counter()
     primes = sieve_primes(N_MAX)
@@ -408,7 +434,12 @@ def verify_theorem_1() -> None:
 
     t_par0 = time.perf_counter()
     with ProcessPoolExecutor(max_workers=3) as pool:
-        results = list(pool.map(_complement_worker, [(b, primes, checkpoints) for b in (2, 3, 10)]))
+        results = list(
+            pool.map(
+                _complement_worker,
+                [(b, primes, checkpoints, tail_cutoffs) for b in (2, 3, 10)],
+            )
+        )
     t_par = time.perf_counter() - t_par0
 
     print(
@@ -428,6 +459,40 @@ def verify_theorem_1() -> None:
                 f"{row['M_pnt']:12.6f} | {row['C_trunc']:11.6f} | {row['lnN_tot']:+13.5f} | "
                 f"{row['lnN_cov']:+13.5f} | {row['lnN_comp']:+14.5f}"
             )
+
+    expected_b2_tail = {
+        100_000: {4: "-0.4801", 8: "-0.1800", 12: "-0.0002"},
+        1_000_000: {4: "-0.5638", 8: "-0.2714", 12: "-0.0683"},
+        10_000_000: {4: "-0.6281", 8: "-0.3453", 12: "-0.1453"},
+    }
+    b2_res = next(res for res in results if res["b"] == 2)
+    for row in b2_res["rows"]:
+        N_val = row["N"]
+        for K in tail_cutoffs:
+            got = f"{row['lnN_tail'][K]:+.4f}"
+            exp = expected_b2_tail[N_val][K]
+            assert got == exp, f"Base-2 tail mismatch N={N_val}, K={K}: got {got}, expected {exp}"
+
+    print(
+        "\n[EMPIRICAL] Multi-K cofactor tail ln(N) * Delta_b^tail(N; K) "
+        "(cached per-cofactor sums S_b(N, k), zero extra modular powers):"
+    )
+    print(
+        f"{'b':>3} | {'N':>10} | {'lnN*tail(K=4) [emp]':>21} | "
+        f"{'lnN*tail(K=8) [emp]':>21} | {'lnN*tail(K=12) [emp]':>22}"
+    )
+    print("-" * 88)
+    for res in results:
+        b = res["b"]
+        for row in res["rows"]:
+            t4 = row["lnN_tail"][4]
+            t8 = row["lnN_tail"][8]
+            t12 = row["lnN_tail"][12]
+            print(
+                f"{b:3d} | {row['N']:10,d} | {t4:+21.4f} | {t8:+21.4f} | {t12:+22.4f}"
+            )
+    print("[EMPIRICAL PASS] Base-2 multi-K tail table matches audit benchmarks to 4 decimals.")
+
     print("\n[PROFILING] Per-base timings (reused prime sieve up to 10^7):")
     print(f"  Shared prime sieve (N=10^7, pi(N)={len(primes):,}): {t_sieve:.3f}s")
     for res in results:
