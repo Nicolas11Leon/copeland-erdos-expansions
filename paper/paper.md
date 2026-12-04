@@ -29,6 +29,8 @@ Classical series representations of real numbers—such as Engel, Pierce, and L�
 
 On $\mathcal{C}$, IEEE-754 `float64` diverges at term $k = 7$ (Pierce), $k = 9$ (Engel), $k = 16$ (continued fraction), and $k = 21$ (Lüroth). Even at 1,000 decimal digits, both `decimal.Decimal` and `mpmath.mpf` silently emit wrong terms at $k = 73$ (Pierce) and $k = 74$ (Engel), and by $k = 947/948$ (continued fraction) and $k = 1{,}186$ (Lüroth). Conversely, `ceexp` certifies 2,155 Pierce, 2,136 Engel, 969,344 continued-fraction, and 1,125,611 Lüroth terms from $N = 1{,}000{,}000$ decimal digits of $\mathcal{C}$, halting at the exact boundary where $[L, U]$ straddles two cylinders. Researchers publishing integer sequences to the OEIS or testing conjectures across bases $b \ge 2$ need lightweight software that proves every emitted term over an exact enclosure, scales to $10^6$-digit inputs in seconds rather than $O(N^2)$ hours, and symbolically analyzes base-$b$ concatenations in $\mathbb{Q}((t))$ ($t = 1/b$).
 
+Interval certification also changes concrete engineering and metrology decisions when inputs carry finite tolerances. In polyphase audio resampling ($44.1 \to 48\,\text{kHz}$), with maximum denominator $160$ and $\pm 5\,\text{ppm}$ clock tolerance around $48/44.1$, `ceexp` certifies that $160/147$ is the unique optimal rational approximation across the entire interval; at $\pm 50\,\text{ppm}$ the endpoints diverge ($160/147$ vs. $123/113$), with an exact symmetric uniqueness threshold near $27.655\,\text{ppm}$. Similarly, on CODATA 2022 $1\sigma$ uncertainty intervals for $1/\alpha$ and $m_p/m_e$, `ceexp` certifies 6 and 7 continued-fraction terms respectively and stops cleanly where endpoint divergence reflects measurement uncertainty rather than emitting spurious higher-order quotients.
+
 # State of the field
 
 `ceexp` complements rather than replaces general-purpose arithmetic and computer-algebra libraries:
@@ -73,11 +75,14 @@ Running `paper/reproduce_joss_table.py --verify` measures local wall-clock timin
 | Continued fraction | 16 | 947 / 948 | 0.79 | 18.798 | 158.48 ms / 18.939 s | 969,344 | `a44cc91f249e1515` |
 | Lüroth | 21 | 1,186 / 1,186 | 0.74 | 6.720 | 148.65 ms / 6.861 s | 1,125,611 | `d9813403e4b8ad3d` |
 
-Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests (`2.994 s` for 1M-digit Lüroth; `3.000 s` for CF). On the `v1.5.0.dev0` (`qa`) tree (Intel Core i5-10300H, Python 3.12.3, `gmpy2 2.3.2`), audited $N = 10^7$-digit full-prefix stress runs certify all four expansions with bounded memory and `11–12 ms` 20-term latency; all four 10M-digit full-prefix columns are reproducible via `benchmarks/stress_10m_and_wheel.py --full-all` (which also records `7.333 s` Pierce and `7.393 s` Engel full runs plus built-wheel hash parity):
+Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests (`2.994 s` for 1M-digit Lüroth; `3.000 s` for CF). On the `v1.5.0.dev0` (`qa`) tree (Intel Core i5-10300H, Python 3.12.3, `gmpy2 2.3.2`), $N = 10^7$-digit stress runs certify all four expansions with `11–12 ms` 20-term query latency; counts, SHA-256 digests, and built-wheel hash parity are reproducible via `benchmarks/stress_10m_and_wheel.py --full-all`. To isolate peak resident set size (RSS) cleanly per algorithm without cross-run memory retention, each row below was measured in an independent subprocess on pre-loaded $10^7$-digit input:
 
-| Scale & engine | Pierce (full) | Engel (full) | Continued fraction (full) | Lüroth (full) | Top-20 query |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| $N = 10^7$ (`gmpy2 2.3.2`) | 6,787 terms | 6,799 terms | 9,701,394 terms (`41.20 s`, `255 MiB`) | 11,254,679 terms (`35.58 s`, `223 MiB`) | `11–12 ms` |
+| Expansion ($N = 10^7$, `gmpy2 2.3.2`) | Certified terms | Pre-loaded wall time | Peak RSS |
+| :--- | ---: | ---: | ---: |
+| Engel | 6,799 | 6.64 s | 106.7 MiB |
+| Pierce | 6,787 | 6.64 s | 106.3 MiB |
+| Continued fraction | 9,701,394 | 37.31 s | 257.3 MiB |
+| Lüroth | 11,254,679 | 33.63 s | 214.5 MiB |
 
 # Research impact and verification
 
@@ -85,9 +90,7 @@ Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-
 
 # AI usage disclosure
 
-<!-- Author note: review and customize wording before final JOSS submission. -->
-
-Generative AI coding assistants were used during development of `ceexp` for code refactoring, test generation, documentation drafting, and editorial polishing of this manuscript. All mathematical theorems, interval-certification algorithms, formal Laurent proofs, benchmark designs, and verification tests were independently designed, reviewed, and validated by the author against exact arithmetic oracles, OEIS reference sequences, and deterministic SHA-256 reproduction checks.
+Large-language-model coding assistants were used during `ceexp` development for boilerplate module refactoring, `unittest` and property-test scaffolding, JSON certificate/CLI plumbing, benchmark script drafting, and editorial copy-editing of this manuscript. All mathematical theorems, interval-certification invariants, formal $\mathbb{Q}((t))$ proofs, benchmark methodology, and verification suites were designed, reviewed, and independently verified by the author—who takes full responsibility for all code and text—against exact rational oracles, OEIS reference sequences, `ruff`/`mypy` checks, and deterministic SHA-256 reproduction tests.
 
 # Acknowledgements
 
