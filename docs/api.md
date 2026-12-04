@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v1.4.8`)
+# `ceexp` API Reference (`v1.5.0.dev0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.4.8"`)
+- `ceexp.__version__: str` (`"1.5.0.dev0"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 
@@ -30,13 +30,15 @@ Package metadata:
 Pure-stdlib, self-contained certification artifacts with engine-independent SHA-256 digests (bit-identical across `stdlib` and `gmpy2`) and stateless independent verification:
 
 - `ExpansionCertificate` *(frozen dataclass)*:
-  - Fields: `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `terms`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine` (`"gmpy2"` or `"stdlib"`).
+  - Fields: `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `terms`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine` (`"gmpy2"` or `"stdlib"`), `guarantee_level` (`"builtin_interval_cylinder"`, `"custom_interval_certifier"`, or `"user_assumed_interval_cylinders"`).
   - Property `interval -> tuple[Fraction, Fraction]`: exact rational endpoints `(lo_num/den, hi_num/den)`.
-  - Serialization: `to_dict()`, `from_dict(data)`, `to_json(indent=None)`, `from_json(payload)`. Handles arbitrary-precision integers (>4300 digits) safely without hitting Python's `int_max_str_digits` limit.
+  - Serialization: `to_dict()`, `from_dict(data)`, `to_json(indent=None)`, `from_json(payload)`. Handles arbitrary-precision integers (>4300 digits) safely without hitting Python's `int_max_str_digits` limit; `guarantee_level` is hashed in `interval_sha256` and validated strictly when present (defaulting gracefully when reading legacy dicts without it).
 - `certify_expansion(expansion, digits, *, base: int = 10, max_terms: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
-  Certifies an expansion prefix (accepting a built-in name such as `"engel"` / `"pierce"` / `"luroth"` / `"continued_fraction"` / `"greedy_egyptian"`, a callable, or `expansion=None` with `interval_certifier=...`) and packages the result into an `ExpansionCertificate`.
+  Certifies an expansion prefix (accepting a built-in name such as `"engel"` / `"pierce"` / `"luroth"` / `"continued_fraction"` / `"greedy_egyptian"`, a callable, keyword-only `functools.partial` bindings whose effective `max_terms` is faithfully extracted and conflict-checked against explicit `max_terms`, or `expansion=None` with `interval_certifier=...`) and packages the result into an `ExpansionCertificate`.
+- `certify_rational_interval(expansion, lo: Fraction | int, hi: Fraction | int, *, max_terms: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
+  Certifies an expansion prefix directly over an exact rational interval `[lo, hi]` (`0 <= lo <= hi`), storing canonical rational bounds `[lo_num / den, hi_num / den]` (`digits=None`, `base_digits=None`) so built-in maps can be verified statelessly from JSON bounds without callbacks.
 - `verify_certificate(cert: ExpansionCertificate, *, recompute: bool = True, expansion=None, interval_certifier=None, assume_interval_cylinders: bool = False) -> CertificateVerification`  
-  Independently verifies interval consistency, `interval_sha256`, `terms_sha256`, and (when `recompute=True`) re-certifies the interval/prefix without mutating state. Returns `CertificateVerification(ok, status, detail, expected_terms_sha256, expected_interval_sha256)` (truthy iff `ok=True`), with `status` in `{"OK", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM"}`.
+  Independently verifies interval consistency, `guarantee_level`, `interval_sha256`, `terms_sha256`, and (when `recompute=True`) re-certifies the interval/prefix (from `digits`, `base_digits`, or directly from `[lo_num/den, hi_num/den]`) without mutating state. Returns `CertificateVerification(ok, status, detail, expected_terms_sha256, expected_interval_sha256)` (truthy iff `ok=True`), with `status` in `{"OK", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM"}`.
 
 ## Verification & Reconstruction (`ceexp.verify`)
 
