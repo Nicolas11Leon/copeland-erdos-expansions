@@ -69,7 +69,8 @@ separating proved theorems from quantitative conjectures:
     $M_b(N) - \frac{1}{2} = \Delta_b^{\mathrm{cov}}(N) + \Delta_b^{\mathrm{comp}}(N)$ into the
     Fermat--CRT covered regime and its density-$1$ complement, prove the exact finite-$K$
     asymptotic on the covered sum, and formulate the vanishing of
-    $\ln N \cdot \Delta_b^{\mathrm{comp}}(N)$ as a quantitative conjecture supported by
+    $\ln N \cdot \Delta_b^{\mathrm{comp}}(N)$ together with uniform control of the intermediate
+    cofactor tail $K < k < \log_b N$ as a quantitative conjecture supported by
     computations up to $N = 10^7$ across $b \in \{2, 3, 10\}$.
 
   \item \emph{Exact resonances and the autocorrelation dichotomy on $L_n = \lcm(1,\dots,n)$.}
@@ -78,14 +79,16 @@ separating proved theorems from quantitative conjectures:
     base~$8$ converges to the exact period-$12$, $3$-point law
     $\frac{5}{12}\delta_0 + \frac{1}{6}\delta_{1/2} + \frac{5}{12}\delta_1$.
     In linear mode on $L_n = \lcm(1,\dots,n)$, we prove an unconditional punctuated multi-lag
-    Bernoulli identity $y_{n+h} = \{b^h y_n\}$ on prime-power-free windows and establish an
-    autocorrelation dichotomy between $b=2$ and $b \ge 3$: for $b=2$, Rosser--Schoenfeld bounds
-    imply that the centered lag-$1$ sample autocorrelation converges unconditionally to the exact
-    convergent series ratio $\rho_1(2) = (\sum_{n \ge 1} y_n y_{n+1})/(\sum_{n \ge 1} y_n^2)$,
-    which we certify rigorously in exact rational arithmetic to lie strictly inside
-    $(0.674613235, 0.674613236) \ne \frac{1}{2}$; for $b \ge 3$ and every fixed lag $h \ge 1$,
-    we prove conditionally that if $(y_n)$ is equidistributed in $[0,1)$, then its lag-$h$
-    sample autocorrelation converges to $b^{-h}$.
+    Bernoulli identity $y_{n+h} = \{b^h y_n\}$ on prime-power-free windows and establish a
+    multi-lag autocorrelation dichotomy between $b=2$ and $b \ge 3$: for $b=2$ and every fixed
+    lag $h \ge 1$, Rosser--Schoenfeld bounds imply that the centered sample autocorrelation
+    converges unconditionally to the convergent series ratio
+    $\rho_h(2) = (\sum_{n \ge 1} y_n y_{n+h})/(\sum_{n \ge 1} y_n^2)$, which we certify
+    rigorously in exact rational arithmetic for $h \in \{1,2,3,4,5,6,8\}$ (confirming the
+    non-monotonic initial rise $\rho_2(2) > \rho_1(2) \ne \frac{1}{2}$) and prove
+    unconditionally obeys $\lim_{h \to \infty} \rho_h(2)^{1/h} = 2/e$; for $b \ge 3$ and every
+    fixed lag $h \ge 1$, we prove conditionally that if $(y_n)$ is equidistributed in $[0,1)$,
+    then its lag-$h$ sample autocorrelation converges to $b^{-h}$.
 
   \item \emph{$\Pb$-adic ratchet collapse of iterated prime-concatenation residues.}
     For the iterated residue operator $\Tb$ starting from the primes, we prove that whenever
@@ -276,7 +279,8 @@ The divisibility condition in Theorem~\ref{thm:1B}(2) is sharp. At $b = 2$ and
 $k = m = 1255 = 5 \cdot 251$, we have $\ord_5(2) = 4$, $\ord_{251}(2) = 50$, $\omega = 100$,
 $d_2(1255) = 20$, and $\gcd(m, d_2(k)) = 5$. Exact evaluation over $(\Z/25100\Z)^\times$ confirms
 $\rho_2(1255) = 1/8 = 1/\varphi(20)$, whereas
-$\frac{1}{2} - \mu_2(1255) = 0.025 \ne \frac{1}{2\varphi(20)} = 0.0625$, because the negation map
+$\frac{1}{2} - \mu_2(1255) = \frac{1}{40} = 0.025 \ne \frac{1}{2\varphi(20)} = \frac{1}{16} = 0.0625$,
+because the negation map
 $u \mapsto -u \pmod 5$ swaps cosets modulo~$20$ carrying distinct nonzero values of
 $2^{ka} - 2^k \bmod 5$.
 \end{remark}
@@ -340,13 +344,27 @@ cofactors, but leaves open the uniform tail $K < k < \log_b N$ and, crucially, t
 complement $\mathcal{B}_b(N)$. We therefore state the global mean law strictly as a conjecture.
 
 \begin{conjecture}[Global asymptotic mean-value law for $M_b(N)$]\label{conj:global-mean}
-For every integer base $b \ge 2$:
+For every integer base $b \ge 2$, define the intermediate cofactor tail ($K \ge 1$) by
+\[
+  \Delta_b^{\mathrm{tail}}(N; K) := \frac{1}{N}
+  \sum_{\substack{n = kp \in \mathcal{A}_b(N) \\ K < k < \log_b N}}
+  \left(\frac{b^n \bmod n}{n} - \frac{1}{2}\right),
+\]
+so that $\Delta_b^{\mathrm{cov}}(N) = \Delta_b^{\mathrm{cov},(K)}(N) + \Delta_b^{\mathrm{tail}}(N; K)$
+where $\Delta_b^{\mathrm{cov},(K)}(N)$ sums over $n \in \mathcal{A}_b^{(K)}(N)$. Then:
 \begin{enumerate}
-  \item The complement contribution satisfies
+  \item \emph{(Complement vanishing)} The complement contribution satisfies
     $\lim_{N \to \infty} \ln N \cdot \Delta_b^{\mathrm{comp}}(N) = 0$.
-  \item The series $C_b(\infty) := \sum_{k=1}^\infty \frac{\frac{1}{2} - \mu_b(k)}{k}$ converges
+  \item \emph{(Uniform cofactor-tail control)} The intermediate cofactor tail vanishes uniformly
+    under $\ln N$ scaling:
+    \[
+      \lim_{K \to \infty} \limsup_{N \to \infty} \ln N \cdot \bigl|\Delta_b^{\mathrm{tail}}(N; K)\bigr| = 0.
+    \]
+  \item \emph{(Convergence of the bias series and global asymptotic)} The series
+    $C_b(\infty) := \sum_{k=1}^\infty \frac{\frac{1}{2} - \mu_b(k)}{k}$ converges
     to a finite positive constant (cf.\ Erd\H{o}s--Pomerance~\cite{EP85} and
-    Kurlberg--Pomerance~\cite{KP05} on the distribution of $\ord_m(b)$), and consequently
+    Kurlberg--Pomerance~\cite{KP05} on the distribution of $\ord_m(b)$). Together with
+    Proposition~\ref{prop:covered}(2), parts~(1)--(2) then yield the global asymptotic
     \[
       M_b(N) = \frac{1}{2} - \frac{C_b(\log_b N)}{\ln N} + o\!\left(\frac{1}{\ln N}\right)
       = \frac{1}{2} - \frac{C_b(\infty)}{\ln N} + o\!\left(\frac{1}{\ln N}\right).
@@ -558,21 +576,29 @@ Crucially, the Bernoulli formula $1/b$ does \emph{not} apply to $b = 2$: because
 exponentially, the trajectory is not equidistributed, and its centered sample autocorrelation
 converges instead to a deterministic convergent-series ratio strictly different from $\frac{1}{2}$.
 
-\begin{theorem}[Autocorrelation dichotomy: $b = 2$ versus $b \ge 3$]\label{thm:2D}
+\begin{theorem}[Multi-lag autocorrelation dichotomy: $b = 2$ versus $b \ge 3$]\label{thm:2D}
 Let $y_n = \{b^n / L_n\}$ for $L_n = \lcm(1, \dots, n)$.
 \begin{enumerate}
-  \item \emph{(Unconditional exact limit and certified interval for $b = 2$)}
-    For $b = 2$, $\bar{y}_N = O(1/N) \to 0$, and the centered lag-$1$ sample autocorrelation
-    converges unconditionally to the positive convergent-series ratio
+  \item \emph{(Unconditional multi-lag exact limit and rational certification for $b = 2$)}
+    For $b = 2$, $\bar{y}_N = O(1/N) \to 0$, and for every fixed integer lag $h \ge 1$, the
+    centered lag-$h$ sample autocorrelation converges unconditionally to the strictly positive
+    convergent-series ratio
     \[
-      \lim_{N \to \infty} \widehat{\rho}_1(2; N) = \rho_1(2)
-      := \frac{\sum_{n=1}^{\infty} y_n y_{n+1}}{\sum_{n=1}^{\infty} y_n^2}.
+      \lim_{N \to \infty} \widehat{\rho}_h(2; N) = \rho_h(2)
+      := \frac{\sum_{n=1}^{\infty} y_n y_{n+h}}{\sum_{n=1}^{\infty} y_n^2}.
     \]
-    Moreover, exact rational summation of the first $1{,}024$ terms combined with
-    Rosser--Schoenfeld bounds certifies
+    Moreover, for any $M \ge 101$ with $A_{h, M} := \sum_{n=1}^M y_n y_{n+h} \in \Q$,
+    $B_M := \sum_{n=1}^M y_n^2 \in \Q$, $r := 864/1000$, and
+    $\epsilon_B^{\max} := r^{2M+2}/(1 - r^2)$, the exact rational bracket
     \[
-      \rho_1(2) \in (0.674613235,\, 0.674613236) \ne \frac{1}{2}.
+      \frac{A_{h, M}}{B_M + \epsilon_B^{\max}}
+      < \rho_h(2)
+      < \frac{A_{h, M} + r^h \epsilon_B^{\max}}{B_M}
     \]
+    holds unconditionally. At $M = 1{,}024$, this certifies
+    $\rho_1(2) \in (0.674613235,\, 0.674613236) \ne \frac{1}{2}$ as well as all multi-lag
+    values in Table~\ref{tab:rho2-multilag}, including the non-monotonic initial rise
+    $\rho_2(2) > \rho_1(2)$.
   \item \emph{(Conditional multi-lag autocorrelation theorem for $b \ge 3$)}
     Fix $b \ge 3$ and any integer lag $h \ge 1$. If the sequence $(y_n)_{n \ge 1}$ is
     equidistributed modulo~$1$ in $[0, 1)$, then
@@ -589,32 +615,35 @@ $n \ge 101$. Hence for all $n \ge 101$ (and $b = 2$),
   0 < y_n = \frac{2^n}{L_n} = e^{n \ln 2 - \psi(n)} < e^{-(0.84 - \ln 2)n} < r^n,
   \qquad r := \frac{864}{1000} > e^{-(0.84 - \ln 2)} \approx 0.86342.
 \end{equation}
-Thus $S_1 := \sum_{n=1}^{\infty} y_n < \infty$, $S_2 := \sum_{n=1}^{\infty} y_n^2 > 0$ (since
-$y_3 = 2/6 = 1/3 > 0$), and $A := \sum_{n=1}^{\infty} y_n y_{n+1} < \infty$. In particular,
-$\bar{y}_N = \frac{1}{N}\sum_{n=1}^N y_n = O(1/N)$, so
+By direct inspection $y_1 = y_2 = 0$, $y_3 = 2/6 = 1/3 > 0$, $y_4 = 1/3$, $y_5 = 8/15$,
+$y_6 = 1/15$, and by Proposition~\ref{prop:2C} $y_n = 2^n/L_n > 0$ for all $n \ge 7$; hence
+$y_n > 0$ for every $n \ge 3$. By~\eqref{eq:rs-decay}, $S_1 := \sum_{n=1}^{\infty} y_n < \infty$,
+$S_2 := \sum_{n=1}^{\infty} y_n^2 \in (0, \infty)$, and for every fixed $h \ge 1$,
+$A_h := \sum_{n=1}^{\infty} y_n y_{n+h} \in (0, \infty)$ (since $y_3 y_{3+h} > 0$). In
+particular, $\bar{y}_N = \frac{1}{N}\sum_{n=1}^N y_n = O(1/N)$, so for any fixed $h \ge 1$,
 \[
-  \sum_{n=1}^{N-1} (y_n - \bar{y}_N)(y_{n+1} - \bar{y}_N)
-  = \sum_{n=1}^{N-1} y_n y_{n+1} - \bar{y}_N \sum_{n=1}^{N-1}(y_n + y_{n+1}) + (N-1)\bar{y}_N^2
-  = A + O\!\left(\frac{1}{N}\right),
+  \sum_{n=1}^{N-h} (y_n - \bar{y}_N)(y_{n+h} - \bar{y}_N)
+  = \sum_{n=1}^{N-h} y_n y_{n+h} - \bar{y}_N \sum_{n=1}^{N-h}(y_n + y_{n+h}) + (N-h)\bar{y}_N^2
+  = A_h + O\!\left(\frac{1}{N}\right),
 \]
 and $\sum_{n=1}^N (y_n - \bar{y}_N)^2 = \sum_{n=1}^N y_n^2 - N\bar{y}_N^2 = S_2 + O(1/N)$.
-Multiplying by $\frac{N}{N-1} \to 1$ gives $\widehat{\rho}_1(2; N) \to A/S_2 = \rho_1(2)$.
+Multiplying the ratio by $\frac{N}{N-h} \to 1$ gives $\widehat{\rho}_h(2; N) \to A_h/S_2 = \rho_h(2)$.
 
-To certify $\rho_1(2)$, fix $M = 1{,}024 > 101$ and write $A = A_M + \epsilon_A$ and
-$S_2 = B_M + \epsilon_B$, where $A_M := \sum_{n=1}^M y_n y_{n+1} \in \Q$ and
-$B_M := \sum_{n=1}^M y_n^2 \in \Q$. By~\eqref{eq:rs-decay},
+To certify $\rho_h(2)$, fix $M \ge 101$ and write $A_h = A_{h,M} + \epsilon_{A,h}$ and
+$S_2 = B_M + \epsilon_B$. For every $n \ge M + 1 > 101$, both $n$ and $n+h$ exceed $101$, so
+\eqref{eq:rs-decay} yields $0 < y_n < r^n$ and $0 < y_{n+h} < r^{n+h}$. Consequently,
 \[
-  0 \le \epsilon_B \le \sum_{n=M+1}^{\infty} r^{2n} = \frac{r^{2M+2}}{1 - r^2} =: \epsilon_B^{\max},
+  0 < \epsilon_B < \sum_{n=M+1}^{\infty} r^{2n} = \frac{r^{2M+2}}{1 - r^2} = \epsilon_B^{\max},
   \qquad
-  0 \le \epsilon_A \le \sum_{n=M+1}^{\infty} r^{2n+1} = r\,\epsilon_B^{\max} =: \epsilon_A^{\max}.
+  0 < \epsilon_{A,h} < \sum_{n=M+1}^{\infty} r^{2n+h} = r^h\,\epsilon_B^{\max},
 \]
-Hence the exact rational bracket
+which implies the strict rational bracket
 \[
-  \frac{A_M}{B_M + \epsilon_B^{\max}} \le \rho_1(2) \le \frac{A_M + \epsilon_A^{\max}}{B_M}
+  \frac{A_{h,M}}{B_M + \epsilon_B^{\max}} < \rho_h(2) < \frac{A_{h,M} + r^h \epsilon_B^{\max}}{B_M}.
 \]
-holds unconditionally. Exact \texttt{Fraction} evaluation in \texttt{verify\_paper4.py} yields
-$0.674613235 < A_M/(B_M+\epsilon_B^{\max}) \le (A_M+\epsilon_A^{\max})/B_M < 0.674613236$ with
-bracket width $< 4.56 \times 10^{-130}$ (specifically $\rho_1(2) = 0.674613235377328\ldots$).
+Exact \texttt{Fraction} evaluation at $M = 1{,}024$ in \texttt{verify\_paper4.py} certifies that
+$\rho_1(2)$ lies in $(0.674613235,\, 0.674613236)$ with bracket width $< 4.56 \times 10^{-130}$,
+and certifies all lags $h \in \{1,2,3,4,5,6,8\}$ in Table~\ref{tab:rho2-multilag}.
 
 (2) Assume $b \ge 3$ and $(y_n)$ is equidistributed in $[0, 1)$. By Weyl's equidistribution
 criterion for Riemann-integrable functions~\cite[Chapter~1, Theorem~1.1]{KN74},
@@ -645,6 +674,88 @@ $K := b^h$,
 Therefore the sample covariance converges to $(\frac{1}{4} + \frac{1}{12 b^h}) - (\frac{1}{2})^2 = \frac{1}{12 b^h}$,
 and dividing by the limiting variance $\frac{1}{12}$ gives $\widehat{\rho}_h(b; N) \to b^{-h}$.
 \end{proof}
+
+Although the certified values in Table~\ref{tab:rho2-multilag} exhibit non-monotonic short-lag
+oscillations driven by prime powers ($\rho_2(2) > \rho_1(2)$ and $\rho_5(2) > \rho_4(2)$), the
+large-lag decay rate is governed unconditionally by the Prime Number Theorem.
+
+\begin{theorem}[Multi-lag base-$2$ asymptotic decay law]\label{thm:2E}
+For $b = 2$ and $y_n = \{2^n / L_n\}$ ($L_n = \lcm(1,\dots,n)$), the limiting autocorrelation
+$\rho_h(2) = \lim_{N \to \infty} \widehat{\rho}_h(2; N)$ satisfies unconditionally
+\[
+  \lim_{h \to \infty} \rho_h(2)^{1/h} = \frac{2}{e} \approx 0.735759.
+\]
+\end{theorem}
+
+\begin{proof}
+For all $n \ge 7$, $y_n = 2^n / L_n = \exp(n \ln 2 - \psi(n))$. By the Prime Number Theorem,
+$\psi(n) = n + o(n)$ as $n \to \infty$, so
+\begin{equation}\label{eq:yn-root}
+  \lim_{n \to \infty} y_n^{1/n}
+  = \lim_{n \to \infty} \exp\!\left(\ln 2 - \frac{\psi(n)}{n}\right)
+  = e^{\ln 2 - 1} = \frac{2}{e}.
+\end{equation}
+Recall from the proof of Theorem~\ref{thm:2D}(1) that $S_2 = \sum_{n=1}^{\infty} y_n^2 \in (0, \infty)$
+and $y_n > 0$ for all $n \ge 3$ (with $y_3 = \frac{1}{3}$ and $y_n \ge 0$ for all $n \ge 1$).
+
+\emph{Lower bound.} Dropping all terms except $n = 3$ in the numerator of $\rho_h(2)$ gives, for
+every $h \ge 1$,
+\[
+  \rho_h(2) = \frac{1}{S_2} \sum_{n=1}^{\infty} y_n y_{n+h}
+  \ge \frac{y_3}{S_2}\, y_{3+h} = \frac{1}{3 S_2}\, y_{3+h}.
+\]
+Taking $h$-th roots and applying~\eqref{eq:yn-root} together with $(3 S_2)^{-1/h} \to 1$ and
+$(3 + h)/h \to 1$ as $h \to \infty$, we obtain
+\[
+  \liminf_{h \to \infty} \rho_h(2)^{1/h}
+  \ge \lim_{h \to \infty} \left(\frac{1}{3 S_2}\right)^{1/h}
+  \bigl(y_{3+h}^{1/(3+h)}\bigr)^{(3+h)/h} = \frac{2}{e}.
+\]
+
+\emph{Upper bound.} Fix any $q \in (2/e, 1)$. By~\eqref{eq:yn-root}, there exists $N_q \ge 1$
+such that $y_n \le q^n$ for all $n > N_q$. Defining
+$C_q := \max\bigl\{1,\, \max_{1 \le n \le N_q} y_n q^{-n}\bigr\} < \infty$, we have
+$0 \le y_n \le C_q q^n$ for all $n \ge 1$. Therefore, for every $h \ge 1$,
+\[
+  \rho_h(2) = \frac{1}{S_2} \sum_{n=1}^{\infty} y_n y_{n+h}
+  \le \frac{C_q^2}{S_2} \sum_{n=1}^{\infty} q^n q^{n+h}
+  = \frac{C_q^2}{S_2 (1 - q^2)}\, q^h.
+\]
+Taking $h$-th roots and letting $h \to \infty$ gives $\limsup_{h \to \infty} \rho_h(2)^{1/h} \le q$.
+Since $q \in (2/e, 1)$ is arbitrary, letting $q \downarrow 2/e$ yields
+$\limsup_{h \to \infty} \rho_h(2)^{1/h} \le 2/e$. Combining both bounds gives
+$\lim_{h \to \infty} \rho_h(2)^{1/h} = 2/e$.
+\end{proof}
+
+Table~\ref{tab:rho2-multilag} records the rigorously certified rational brackets for $\rho_h(2)$
+across $h \in \{1, 2, 3, 4, 5, 6, 8\}$ together with $\rho_h(2)^{1/h}$ and finite-$N$ empirical
+sample autocorrelations at $N = 2{,}000$.
+
+\begin{table}[ht]
+\centering
+\caption{Certified multi-lag base-$2$ autocorrelations $\rho_h(2)$ on $L_n = \lcm(1,\dots,n)$
+(Theorem~\ref{thm:2D}(1) and Theorem~\ref{thm:2E}, $M = 1{,}024$, Rosser--Schoenfeld decay
+parameter $r = 864/1000$). Columns tagged \emph{[exact]} are proved via exact \texttt{Fraction}
+brackets; $\widehat{\rho}_h(2; 2000)$ \emph{[emp]} is the empirical sample autocorrelation at
+$N = 2{,}000$. Note the non-monotonic initial rise $\rho_2(2) > \rho_1(2)$ and approach of
+$\rho_h(2)^{1/h}$ toward $2/e \approx 0.735759$.}\label{tab:rho2-multilag}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}rcccr@{}}
+\toprule
+$h$ & Certified $\rho_h(2)$ & Width bound & $\rho_h(2)^{1/h}$ & $\widehat{\rho}_h(2; 2000)$ \\
+ & \emph{[exact]} & \emph{[exact]} & \emph{[exact]} & \emph{[emp]} \\
+\midrule
+1 & $0.674613235377\ldots$ & $< 4.56 \times 10^{-130}$ & $0.674613$ & $0.673359$ \\
+2 & $0.695790677134\ldots$ & $< 4.27 \times 10^{-130}$ & $0.834141$ & $0.694996$ \\
+3 & $0.533660854300\ldots$ & $< 3.49 \times 10^{-130}$ & $0.811126$ & $0.532712$ \\
+4 & $0.475241669341\ldots$ & $< 3.06 \times 10^{-130}$ & $0.830288$ & $0.474691$ \\
+5 & $0.525411756563\ldots$ & $< 2.98 \times 10^{-130}$ & $0.879225$ & $0.526326$ \\
+6 & $0.352868113774\ldots$ & $< 2.28 \times 10^{-130}$ & $0.840625$ & $0.352788$ \\
+8 & $0.165885950535\ldots$ & $< 1.42 \times 10^{-130}$ & $0.798870$ & $0.165471$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Table~\ref{tab:bernoulli} verifies Proposition~\ref{prop:2C} exactly across $N = 2{,}000$ for
 $b \in \{3, 4, 5, 6, 10\}$ and compares empirical multi-lag sample autocorrelations against the
@@ -801,10 +912,12 @@ Lvl & Alive & CumAbs & $\operatorname{mean}(u)$ & $\E[v_2]$ & $\E[v_5]$ & Alive 
 
 Three natural problems remain open beyond the proved theorems of Sections~\ref{sec:fermat-crt}--\ref{sec:ratchet}:
 \begin{enumerate}
-  \item \emph{Complement vanishing (Conjecture~\ref{conj:global-mean}):} Prove unconditionally
-    that $\ln N \cdot \Delta_b^{\mathrm{comp}}(N) \to 0$ and that $C_b(\infty)$ converges,
-    upgrading the finite-$K$ covered-set asymptotic of Proposition~\ref{prop:covered} to a global
-    mean-value theorem for $M_b(N)$.
+  \item \emph{Complement vanishing and cofactor-tail control (Conjecture~\ref{conj:global-mean}):}
+    Prove unconditionally that $\ln N \cdot \Delta_b^{\mathrm{comp}}(N) \to 0$, that the
+    intermediate cofactor tail $\Delta_b^{\mathrm{tail}}(N; K)$ vanishes uniformly in $K$ under
+    $\ln N$ scaling,
+    and that $C_b(\infty)$ converges, upgrading the finite-$K$ covered-set asymptotic of
+    Proposition~\ref{prop:covered} to a global mean-value theorem for $M_b(N)$.
   \item \emph{Equidistribution of punctuated orbits:} Establish whether $(y_n) = (\{b^n/L_n\})$ is
     equidistributed modulo~$1$ for $b \ge 3$ (removing the hypothesis in Theorem~\ref{thm:2D}(2)),
     and whether $\Nb(\mathbf{c})(n)$ in cumulative mode is equidistributed for irrational-root
