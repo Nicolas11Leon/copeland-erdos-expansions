@@ -372,6 +372,35 @@ where $\Delta_b^{\mathrm{cov},(K)}(N)$ sums over $n \in \mathcal{A}_b^{(K)}(N)$.
 \end{enumerate}
 \end{conjecture}
 
+Table~\ref{tab:cofactor-tail} illustrates the order-of-limits subtlety in part~(2) of
+Conjecture~\ref{conj:global-mean} for $b = 2$, computed by caching the per-cofactor sums
+$S_b(N, k) := \sum_{n=kp \in \mathcal{A}_b(N)} (\frac{b^n \bmod n}{n} - \frac{1}{2})$ once per
+$k < \log_b N$ in \texttt{verify\_paper4.py} (which also reports the corresponding $b \in \{3, 10\}$
+values). At fixed $N$, increasing the cutoff $K$ shrinks $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; K)$
+toward zero; at fixed $K = 12$, however, the scaled tail grows in magnitude from $-0.0002$ at
+$N = 10^5$ to $-0.0683$ at $N = 10^6$ and $-0.1453$ at $N = 10^7$ as new cofactors
+$12 < k < \log_2 N$ enter. This growth at fixed $K$ demonstrates why uniform control across $N$
+is the decisive open ingredient in Conjecture~\ref{conj:global-mean}.
+
+\begin{table}[ht]
+\centering
+\caption{Multi-$K$ intermediate cofactor tail $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; K)$
+\emph{[emp]} for $b = 2$ across $N \in \{10^5, 10^6, 10^7\}$ and $K \in \{4, 8, 12\}$,
+evaluated from cached per-cofactor sums $S_2(N, k)$ in \texttt{verify\_paper4.py}.}\label{tab:cofactor-tail}
+\small
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$N$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 4)$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 8)$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 12)$ \\
+ & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
+\midrule
+$10^5$ & $-0.4801$ & $-0.1800$ & $-0.0002$ \\
+$10^6$ & $-0.5638$ & $-0.2714$ & $-0.0683$ \\
+$10^7$ & $-0.6281$ & $-0.3453$ & $-0.1453$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 For finite $N$, integrating the exact residue shift $\{j_b(k,r)/k + b^k/(kt)\}$ against the PNT
 density $dt/\ln t$ yields the zero-parameter integral predictor
 \[
@@ -926,6 +955,11 @@ Three natural problems remain open beyond the proved theorems of Sections~\ref{s
     of Theorem~\ref{thm:3} satisfies $M(N) = \Theta(\log p_N)$ with leading constant strictly
     decreasing in the smooth-factor density $1 - \varphi(b)/b$.
 \end{enumerate}
+
+From an applied standpoint, the $b=2$ punctuated orbit $y_n = \{2^n / L_n\}$---whose exact
+certified multi-lag limits $\rho_h(2)$ capture non-monotonic short-lag oscillations alongside the
+unconditional $2/e$ asymptotic decay law---provides a concrete benchmark for evaluating
+finite-sample autocorrelation estimators.
 
 Every exact theorem verification, certified rational bracket, and empirical table in this paper is
 reproduced from a clean checkout in under $25\,\mathrm{s}$ by running
