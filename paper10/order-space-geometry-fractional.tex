@@ -1,0 +1,655 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Order-Space Geometry of Fractional and Arithmetic Derivatives: Euler Reflection Bounces, Spectral Crossovers, SVD Rank, and Lagarias-Nicolian Bridges},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={fractional derivative, Riemann-Liouville, Caputo, Hadamard, Euler reflection formula, Jackson q-derivative, Weyl-Riesz multiplier, Lagarias arithmetic derivative, Nicolian residue operator, SVD rank, spectral crossover}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}{Corollary}[theorem]
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{conjecture}{Conjecture}[section]
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}[section]
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\DRL}{D_{\mathrm{RL}}}
+\newcommand{\DC}{{}^C\!D}
+\newcommand{\DW}{D_{\mathrm{Weyl}}}
+\setlength{\emergencystretch}{2em}
+
+\title[Order-Space Geometry of Fractional and Arithmetic Derivatives]{Order-Space Geometry of Fractional and Arithmetic Derivatives: Euler Reflection Bounces, Spectral Crossovers, SVD Rank, and Lagarias--Nicolian Bridges}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 5, 2026}
+\subjclass[2020]{Primary 26A33, 11A25; Secondary 11A07, 15A18, 42A38, 05A30}
+\keywords{Order-space geometry, Riemann--Liouville derivative, Caputo extinction, Euler reflection bounce, Jackson $q$-derivative, Weyl--Riesz multiplier, SVD rank, Lagarias arithmetic derivative, Nicolian residue operator}
+
+\begin{document}
+
+\begin{abstract}
+We elevate the differential order $\alpha \in \R$---and the bivariate partial-order plane $(\alpha, \beta) \in \R^2$---from a passive index into an active geometric coordinate, uniting fractional calculus, Fourier spectral multipliers, singular-value matrix geometry, and arithmetic residue dynamics. Throughout, we strictly separate unconditionally proved theorems and propositions from finite-sample empirical diagnostics (\texttt{[emp]}), all independently verified from scratch in \texttt{paper10/verify\_paper10.py}.
+
+First, for polynomials $f(x) = x^d + c$ ($d \in \Z_{\ge 0}$), we prove an exact \emph{Euler Reflection Bounce Theorem} (Theorem~\ref{thm:euler-bounce}): while the left-hand Riemann--Liouville derivative $\DRL^\alpha(x^d)$ vanishes at integers $\alpha \in \Z_{>d}$, Euler's reflection formula $\Gamma(z)\Gamma(1-z) = \pi/\sin(\pi z)$ forces $\DRL^{d+k+1/2}(x^d)$ to equal $(-1)^k d!\,\Gamma(k+\tfrac{1}{2})\pi^{-1} x^{-k-1/2}$, bouncing with alternating signs and factorial growth, whereas Caputo ${}^C\!D^\alpha(x^d+c) \equiv 0$ identically for all $\alpha > d$ and Hadamard $H^\alpha(x^d) = d^\alpha x^d$ remains strictly positive. In $q$-calculus, we prove the exact \emph{$q$-Integer Nicolian Bridge} $1 + (b-1)[n]_b = b^n$ (Proposition~\ref{prop:q-bridge}), linking Jackson's $D_q$ directly to the Nicolian modular-residue operator $N_b(n) = (b^n \bmod n)/n$. For the Weyl fractional derivative, we prove that the phase orbit $(\DW^\alpha\sin x_0,\, \DW^{\alpha+1}\sin x_0)$ ($\alpha \in [0, 4]$) traces $S^1$ with arc length $2\pi$ and Green area $\pi$ (numerically $6.2829$ and $3.1411$), and that $e^{ex}$ is the unique exponential fixed point of order-differentiation $\partial/\partial\alpha$ (Proposition~\ref{prop:phase-orbit}).
+
+Second, for bivariate partial-order surfaces $M_{ij} = \mathcal{D}_x^{\alpha_i}\mathcal{D}_y^{\beta_j}f(x_0,y_0)$, we prove an \emph{Exact SVD Rank Theorem} (Theorem~\ref{thm:svd-rank}): every $r$-term separable function yields $\rank(M) \le r$, collapsing $x^2 y^3$ to rank~$1$ ($\sigma_1 = 213.514480$, $\sigma_2 = 0$) and $x^2 y^3 + 4\sin x \cos y$ to rank~$2$ ($\sigma_1 = 213.627716$, $\sigma_2 = 41.864693$, $\sigma_3 = 0$), with $55.4\%$ saddle vs.\ $44.6\%$ elliptic Hessian curvature on the mixed surface, and revealing exact half-periodicity $\rank(P_{2,4}) \le 5$ on the $2$D Partial Nicolian grid.
+
+Third, normalizing Gr\"unwald--Letnikov differences $\Delta^\alpha X$ by the exact Gauss white-noise factor $W(\alpha) = \Gamma(2\alpha+1)/\Gamma(\alpha+1)^2$ (Lemma~\ref{lem:gauss-wn}) yields continuous curves $R(\alpha)$ that separate white noise, smooth inverse-Nicolian decay ($N_2^{(-1)}(p)$), anti-persistent sequences ($N_3^{(-1)}(p)$, $N_2^{(1/2)}(p)$), and Model~A $\sqrt{n}$ carries (exhibiting a U-shaped minimum at $\alpha_{\min} = 0.260$ and white-noise crossover at $\alpha^* = 0.84424$), which we contrast against the Weyl--Riesz FFT multiplier $|\omega|^\alpha$.
+
+Finally, bridging to the Lagarias arithmetic derivative $n'$, we prove an \emph{Exact Prime Linear Identity and Semiprime Inversion Theorem} (Theorem~\ref{thm:lagarias-nicolian}): on primes $p > b$, $N_b(p) = b\,(p'/p)$ and $N_2^{(-1)}(p) = \frac{1}{2} + \frac{1}{2}(p'/p)$ ($r = \rho = +1$), whereas on even semiprimes $n = 2q$ ($q \ge 3$ prime), $n'/n = \frac{1}{2} + \frac{1}{q} > \frac{1}{2}$ while $N_2(2q) = 2/q \to 0$, explaining the strong negative inversion ($r = -0.65108$, $\rho = -0.73318$ on $n \le 10{,}000$) and the $41.935\%$ Nyquist spectral peak of $n'/n$.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction: Order as a Geometric Coordinate}\label{sec:intro}
+% ===========================================================================
+
+In classical analysis, the order $k \in \Z_{\ge 0}$ of a derivative $d^k/dx^k$ is a discrete counter: once $k$ exceeds the degree $d$ of a polynomial, differentiation terminates identically at zero. Extending the differential order to a continuous real variable $\alpha \in \R$---or to a two-dimensional order plane $(\alpha, \beta) \in \R^2$---transforms differentiation from a discrete ladder into a continuous geometric coordinate. Along the $\alpha$-axis, analytic functions trace smooth phase orbits, polynomials exhibit unexpected sign-alternating factorial rebounds driven by Euler's reflection formula, and finite-difference operators on arithmetic sequences trace spectral curves $R(\alpha)$ whose extrema and unit crossings diagnose multi-scale persistence versus anti-persistence.
+
+In the companion papers of this series, we investigated unit-fraction expansions of Copeland--Erd\H{o}s and quadratic constants~\cite{LP26,LP26f}, Fermat--CRT dynamics of the linear Nicolian residue operator $N_b(n) := (b^n \bmod n)/n$~\cite{LP26d}, and the five-member Nicolian operator family including the inverse operator $N_b^{(-1)}(n)$ and the Half-Nicolian operator $N_b^{(1/2)}(n)$~\cite{LP26g}. The present paper places those arithmetic operators, square-root carry chains, and classical fractional operators on a unified geometric footing in order space.
+
+To maintain strict scientific transparency, every exact mathematical law proved in this manuscript is labeled as a Theorem, Proposition, Lemma, or Corollary, while all finite-sample statistics, numerical discretizations, and FFT diagnostics are explicitly tagged \texttt{[emp]}. Table~\ref{tab:summary-results} provides a master map separating proved results from verified empirical findings.
+
+\begin{table}[ht]
+\centering
+\caption{Taxonomy of proved analytical results versus verified empirical findings (\texttt{[emp]}) in this paper.}\label{tab:summary-results}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Ref. & Status & Core statement / object & Key verified quantity or law \\
+\midrule
+Thm.~\ref{thm:euler-bounce} & Proved & RL bounce vs.\ Caputo / Hadamard & $\DRL^{d+k+1/2}(x^d) = (-1)^k \frac{d!\Gamma(k+1/2)}{\pi} x^{-k-1/2}$; ${}^C\!D^{\alpha>d}\equiv 0$ \\
+Prop.~\ref{prop:q-bridge} & Proved & $q$-integer Nicolian bridge & $1 + (b-1)[n]_b = b^n$ in $\Z$; $D_q^{k>d}(x^d+c) \equiv 0$ \\
+Prop.~\ref{prop:phase-orbit} & Proved & $\sin x$ orbit and $e^{ex}$ fixed point & $S^1$ length $2\pi$, Green area $\pi$; $\partial_\alpha \DW^\alpha(e^{ex}) = \DW^\alpha(e^{ex})$ \\
+Thm.~\ref{thm:svd-rank} & Proved & SVD rank of separable $M(\alpha,\beta)$ & $\rank(M) \le r$; rank~$1$ ($x^2 y^3$), rank~$2$ ($x^2 y^3 + 4\sin x\cos y$) \\
+Cor.~\ref{cor:p24-rank} & Proved & $2$D Nicolian periodicity for $(2, 4)$ & $P_{2,4}(\alpha, \beta+\frac{1}{2}) = P_{2,4}(\alpha,\beta)$, forcing $\rank(P_{2,4}) \le 5$ \\
+Lem.~\ref{lem:gauss-wn} & Proved & Gauss white-noise multiplier & $W(\alpha) = \sum_{j\ge 0}\binom{\alpha}{j}^2 = \Gamma(2\alpha+1)/\Gamma(\alpha+1)^2$ ($\alpha > -\frac{1}{2}$) \\
+Thm.~\ref{thm:lagarias-nicolian} & Proved & Lagarias $n'$ primes \& semiprimes & $N_b(p) = b\frac{p'}{p}$ ($p>b$); $N_2(2q) = \frac{2}{q}$, $\frac{(2q)'}{2q} = \frac{1}{2} + \frac{1}{q}$ ($q \ge 3$) \\
+\midrule
+Table~\ref{tab:rl-caputo-hadamard} & \texttt{[emp]} & GL ($N=2{,}000$) on $x^3+2$ at $x=2$ & $11.007566$, $12.559464$, $9.721366$ at $\alpha = 0.5, 1.5, 2.5$ \\
+Rem.~\ref{rem:orbit-emp} & \texttt{[emp]} & $\sin$ orbit ($\Delta\alpha = 0.02$) & $L = 6.282927$ ($2\pi$), $\mathcal{A}_{\mathrm{Green}} = 3.141076$ ($\pi$) \\
+Table~\ref{tab:svd-hessian} & \texttt{[emp]} & $M_{\mathrm{mix}}$ Hessian ($361$ interior pts) & $200/361$ ($55.402\%$) saddle, $161/361$ ($44.598\%$) elliptic \\
+Sec.~\ref{sec:partial-2d-svd} & \texttt{[emp]} & Multi-base ($6 \times 30$) SVD energy & Top $3$ singular modes capture $99.417\%$ variance \\
+Table~\ref{tab:r-alpha-curves} & \texttt{[emp]} & $R(\alpha)$ curves ($N=8{,}000$, $M=120$) & Model~A $\sqrt{n}$: $\alpha_{\min} = 0.260$ ($0.911753$), $\alpha^* = 0.844240$ \\
+Table~\ref{tab:weyl-vs-gl} & \texttt{[emp]} & Weyl--Riesz FFT vs.\ GL ($N=8{,}000$) & $W_{\mathrm{Weyl}}(2.0)/R(2.0) = 1.4917$ on $n'/n$; $2.43{\times}10^6$ on $N_2^{(-1)}$ \\
+Table~\ref{tab:lagarias-corr} & \texttt{[emp]} & Lagarias $n'/n$ vs.\ $N_b$ ($n \le 10{,}000$) & Semiprimes $N_2$: $r = -0.65108, \rho = -0.73318$; Nyq.\ $41.935\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Order-Space Curves, Euler Reflection Bounces, and \texorpdfstring{$q$}{q}-Jackson Bridges}\label{sec:order-curves}
+% ===========================================================================
+
+We first recall the four fractional and discrete difference operators contrasted throughout this section; see~\cite{SKM93,Po99,KC02} for standard foundations.
+
+\begin{definition}[Riemann--Liouville, Caputo, Hadamard, and Jackson operators]\label{def:frac-ops}
+Fix a real order $\alpha \ge 0$ and let $m := \lceil \alpha \rceil$ when $\alpha \notin \Z_{\ge 0}$. For sufficiently smooth $f : (0, \infty) \to \R$:
+\begin{enumerate}
+  \item \emph{Left-hand Riemann--Liouville derivative} (base point $a = 0$):
+    \[
+      \DRL^\alpha f(x) := \frac{1}{\Gamma(m - \alpha)} \frac{d^m}{dx^m} \int_0^x (x - t)^{m - \alpha - 1} f(t)\,dt \qquad (\alpha \notin \Z_{\ge 0}),
+    \]
+    with $\DRL^n f(x) := f^{(n)}(x)$ for integer $n \in \Z_{\ge 0}$.
+  \item \emph{Caputo derivative} (base point $a = 0$):
+    \[
+      \DC^\alpha f(x) := \frac{1}{\Gamma(m - \alpha)} \int_0^x (x - t)^{m - \alpha - 1} f^{(m)}(t)\,dt \qquad (\alpha \notin \Z_{\ge 0}),
+    \]
+    with $\DC^n f(x) := f^{(n)}(x)$ for $n \in \Z_{\ge 0}$.
+  \item \emph{Hadamard power-dilation operator}: generated by the Euler dilation operator $\delta := x \frac{d}{dx}$ via $\delta(x^\nu) = \nu x^\nu$, giving $H^\alpha(x^d) := d^\alpha x^d$ for $\alpha > 0$ and $d \in \Z_{\ge 0}$ (with $0^\alpha := 0$ for $\alpha > 0$, and $H^0 f := f$).
+  \item \emph{Jackson $q$-derivative} ($q \neq 1$, $x \neq 0$):
+    \[
+      D_q f(x) := \frac{f(qx) - f(x)}{(q - 1)x}, \qquad [n]_q := \frac{q^n - 1}{q - 1} = \sum_{j=0}^{n-1} q^j \quad (n \in \Z_{\ge 0}).
+    \]
+\end{enumerate}
+\end{definition}
+
+% ---------------------------------------------------------------------------
+\subsection{Euler reflection bounce vs.\ Caputo extinction and Hadamard monotonicity}
+% ---------------------------------------------------------------------------
+
+A striking phenomenon occurs when one follows a polynomial $f(x) = x^d + c$ along the $\alpha$-axis beyond $\alpha = d$: classical differentiation ($k \in \Z_{>d}$) vanishes permanently, whereas Riemann--Liouville differentiation only passes through zero at integers and immediately rebounds with alternating signs and factorial amplitude.
+
+\begin{theorem}[Euler Reflection Bounce for Riemann--Liouville vs.\ Caputo Extinction]\label{thm:euler-bounce}
+Let $d \in \Z_{\ge 0}$, $c \in \R$, and $x > 0$, and consider $f(x) = x^d + c$. Then:
+\begin{enumerate}
+  \item \emph{(Exact RL monomial formula and integer extinction)} For every $\alpha \ge 0$,
+    \begin{equation}\label{eq:rl-poly}
+      \DRL^\alpha(x^d + c) = \frac{d!}{\Gamma(d + 1 - \alpha)}\,x^{d - \alpha} + \frac{c}{\Gamma(1 - \alpha)}\,x^{-\alpha},
+    \end{equation}
+    where $1/\Gamma(z)$ is understood via its entire analytic continuation ($1/\Gamma(-m) = 0$ for $m \in \Z_{\ge 0}$). In particular, $\DRL^n(x^d + c) = 0$ at every integer $n \in \Z_{>d}$.
+  \item \emph{(Euler reflection bounce at half-integers)} For every non-integer $\alpha > d$, Euler's reflection identity $\Gamma(z)\Gamma(1 - z) = \pi / \sin(\pi z)$ yields
+    \begin{equation}\label{eq:rl-reflect}
+      \DRL^\alpha(x^d) = \frac{(-1)^d\, d!\,\sin(\pi \alpha)\,\Gamma(\alpha - d)}{\pi}\,x^{d - \alpha}.
+    \end{equation}
+    In particular, at half-integer orders $\alpha = d + k + \frac{1}{2}$ ($k \in \Z_{\ge 0}$),
+    \begin{equation}\label{eq:rl-halfint}
+      \DRL^{d + k + 1/2}(x^d)
+      = (-1)^k\,\frac{d!\,\Gamma(k + \tfrac{1}{2})}{\pi}\,x^{-k - 1/2}
+      = (-1)^k\,\frac{d!\,(2k)!}{4^k\,k!\,\sqrt{\pi}}\,x^{-k - 1/2},
+    \end{equation}
+    so $\DRL^{d+k+1/2}(x^d)$ alternates strictly in sign $(-1)^k$ and grows factorially in magnitude with consecutive ratio
+    \[
+      \frac{\bigl|\DRL^{d + k + 3/2}(x^d)\bigr|}{\bigl|\DRL^{d + k + 1/2}(x^d)\bigr|} = \frac{k + \tfrac{1}{2}}{x} \xrightarrow{k \to \infty} \infty.
+    \]
+    Moreover, whenever $c \neq 0$ and $\alpha = k + \frac{1}{2}$ ($k \in \Z_{\ge 0}$), the boundary constant term likewise oscillates with alternating factorial growth:
+    \[
+      \DRL^{k + 1/2}(c) = (-1)^k\,\frac{c\,\Gamma(k + \tfrac{1}{2})}{\pi}\,x^{-k - 1/2}.
+    \]
+  \item \emph{(Caputo extinction and RL--Caputo gap)} For the Caputo derivative, $\DC^\alpha(c) \equiv 0$ for all $\alpha > 0$, $\DC^\alpha(x^d + c) \equiv 0$ identically for all real $\alpha > d$, and the RL--Caputo discrepancy is strictly
+    \[
+      \DRL^\alpha(x^d + c) - \DC^\alpha(x^d + c) =
+      \begin{cases}
+        0, & \alpha = 0, \\
+        \dfrac{c\,\sin(\pi \alpha)\,\Gamma(\alpha)}{\pi}\,x^{-\alpha}, & 0 < \alpha \le d, \\
+        \DRL^\alpha(x^d + c), & \alpha > d.
+      \end{cases}
+    \]
+  \item \emph{(Hadamard monotonicity)} For $d \ge 1$ and all $\alpha > 0$, $H^\alpha(x^d + c) = d^\alpha x^d > 0$ grows exponentially in $\alpha$ without zero crossings or sign bounces.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Fix $\nu > -1$, $\alpha > 0$ non-integer, and $m = \lceil \alpha \rceil$. Substituting $t = x u$ in the RL integral gives
+\[
+  \int_0^x (x - t)^{m - \alpha - 1} t^\nu\,dt
+  = x^{m - \alpha + \nu} \int_0^1 (1 - u)^{m - \alpha - 1} u^\nu\,du
+  = x^{m - \alpha + \nu}\,\frac{\Gamma(m - \alpha)\Gamma(\nu + 1)}{\Gamma(m - \alpha + \nu + 1)}.
+\]
+Differentiating $m$ times with respect to $x$ cancels $\Gamma(m - \alpha)$ and multiplies by $\prod_{j=0}^{m-1}(m - \alpha + \nu - j) = \frac{\Gamma(m - \alpha + \nu + 1)}{\Gamma(\nu + 1 - \alpha)}$ (using the reciprocal gamma function $1/\Gamma$ whenever $\nu + 1 - \alpha \in \Z_{\le 0}$), yielding $\DRL^\alpha(x^\nu) = \frac{\Gamma(\nu + 1)}{\Gamma(\nu + 1 - \alpha)} x^{\nu - \alpha}$. By linearity applied to $f(x) = x^d + c x^0$ and continuity at $\alpha \in \Z_{\ge 0}$, we obtain~\eqref{eq:rl-poly}. Since $1/\Gamma(z)$ has simple zeros at $z \in \Z_{\le 0}$, both terms vanish whenever $\alpha = n \in \Z_{>d}$.
+
+(2) For non-integer $\alpha > d$, set $z := d + 1 - \alpha < 0$, so $1 - z = \alpha - d > 0$. By Euler's reflection formula $\Gamma(z)\Gamma(1 - z) = \pi/\sin(\pi z)$,
+\[
+  \frac{1}{\Gamma(d + 1 - \alpha)}
+  = \frac{\sin\bigl(\pi(d + 1 - \alpha)\bigr)\,\Gamma(\alpha - d)}{\pi}
+  = \frac{(-1)^d \sin(\pi\alpha)\,\Gamma(\alpha - d)}{\pi},
+\]
+which substitutes into~\eqref{eq:rl-poly} to give~\eqref{eq:rl-reflect}. At $\alpha = d + k + \frac{1}{2}$ ($k \in \Z_{\ge 0}$), we have $z = \frac{1}{2} - k$ (note that for $k = 0$, $z = \frac{1}{2} > 0$ still satisfies $\frac{1}{\Gamma(1/2)} = \frac{\sin(\pi/2)\Gamma(1/2)}{\pi} = \frac{1}{\sqrt{\pi}}$), $\sin(\pi(\frac{1}{2} - k)) = (-1)^k$, and $\Gamma(k + \tfrac{1}{2}) = \frac{(2k)!}{4^k k!}\sqrt{\pi}$, proving~\eqref{eq:rl-halfint}. The consecutive ratio follows from $\Gamma(k + \frac{3}{2}) = (k + \frac{1}{2})\Gamma(k + \frac{1}{2})$ and $x^{-(k+3/2)}/x^{-(k+1/2)} = x^{-1}$; by Stirling's formula, $\Gamma(k + \frac{1}{2}) x^{-k-1/2} \sim \sqrt{2\pi}\,(k/(ex))^k x^{-1/2} \to \infty$ factorially. Setting $d = 0$ and replacing $x^0$ by $c$ gives the constant-term formula $\DRL^{k+1/2}(c)$ (and for general non-integer $\alpha > 0$, $\sin(\pi(1-\alpha)) = \sin(\pi\alpha)$ gives $\frac{c\sin(\pi\alpha)\Gamma(\alpha)}{\pi}x^{-\alpha}$).
+
+(3) For $\alpha > 0$, $m = \lceil \alpha \rceil \ge 1$, so $(c)^{(m)} \equiv 0$ and $\DC^\alpha(c) \equiv 0$. For $0 < \alpha \le d$, $m \le d$ and $(x^d + c)^{(m)} = \frac{d!}{(d-m)!} x^{d-m}$; integrating against $(x-t)^{m-\alpha-1}$ gives $\frac{d!}{\Gamma(d+1-\alpha)}x^{d-\alpha} = \DRL^\alpha(x^d)$, so $\DRL^\alpha(x^d + c) - \DC^\alpha(x^d + c) = \DRL^\alpha(c)$. For $\alpha > d$, $m \ge d + 1$, so $(x^d + c)^{(m)} \equiv 0$ and $\DC^\alpha(x^d + c) \equiv 0$.
+
+(4) Since $\delta(c) = 0$ and $\delta(x^d) = d x^d$, iterating $\delta^k(x^d) = d^k x^d$ and extending spectrally yields $H^\alpha(x^d + c) = d^\alpha x^d > 0$ for all $\alpha > 0$ when $d \ge 1$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of Riemann--Liouville, Caputo, Hadamard, and Gr\"unwald--Letnikov (\texttt{[emp]}, $N_{\mathrm{GL}}=2{,}000$ on $[0, 2]$) operators on $f(x) = x^3 + 2$ evaluated at $x = 2$.}\label{tab:rl-caputo-hadamard}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$\alpha$ & $\DRL^\alpha(x^3)$ & $\DRL^\alpha(2)$ & $\DRL^\alpha(x^3+2)$ & $\DC^\alpha(x^3+2)$ & $H^\alpha(x^3+2)$ & $\mathrm{GL}_{N=2000}$ \texttt{[emp]} \\
+\midrule
+$0.0$ & $8.000000$ & $2.000000$ & $10.000000$ & $10.000000$ & $10.000000$ & --- \\
+$0.5$ & $10.212922$ & $0.797885$ & $11.010807$ & $10.212922$ & $13.856406$ & $11.007566$ \\
+$1.0$ & $12.000000$ & $0.000000$ & $12.000000$ & $12.000000$ & $24.000000$ & --- \\
+$1.5$ & $12.766153$ & $-0.199471$ & $12.566682$ & $12.766153$ & $41.569219$ & $12.559464$ \\
+$2.0$ & $12.000000$ & $0.000000$ & $12.000000$ & $12.000000$ & $72.000000$ & --- \\
+$2.5$ & $9.574615$ & $0.149603$ & $9.724218$ & $9.574615$ & $124.707658$ & $9.721366$ \\
+$3.0$ & $6.000000$ & $0.000000$ & $6.000000$ & $6.000000$ & $216.000000$ & --- \\
+$3.5$ & $2.393654$ & $-0.187004$ & $2.206649$ & $0.000000$ & $374.122974$ & --- \\
+$4.5$ & $-0.598413$ & $0.327257$ & $-0.271156$ & $0.000000$ & $1122.368923$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Extended half-integer bounce trajectory of $x^3$]\label{rem:x3-bounces}
+Evaluating~\eqref{eq:rl-halfint} for $d = 3$ at $x = 2$ across $\alpha = 0.5, 1.5, \dots, 12.5$ makes the factorial rebound immediately visible: starting from $10.2129$ ($\alpha=0.5$), $12.7662$ ($1.5$), $9.5746$ ($2.5$), $2.3937$ ($3.5$), the values cross zero at $\alpha = 4$ and rebound through $-0.5984$ ($4.5$), $+0.4488$ ($5.5$), $-0.5610$ ($6.5$), $+0.9818$ ($7.5$), $-2.2090$ ($8.5$), $+6.0747$ ($9.5$), $-19.7428$ ($10.5$), $+74.0356$ ($11.5$), and $-314.6512$ ($12.5$). Notice that the turning ratio $\frac{k+1/2}{2}$ first exceeds $1$ at $k = 2$ ($\alpha = 5.5 \to 6.5$, ratio $2.5/2 = 1.25$), triggering super-exponential growth.
+\end{remark}
+
+% ---------------------------------------------------------------------------
+\subsection{The \texorpdfstring{$q$}{q}-integer Nicolian bridge and Jackson extinction}
+% ---------------------------------------------------------------------------
+
+Unlike Riemann--Liouville differentiation, the Jackson $q$-derivative $D_q$ annihilates constants and exhibits exact integer-order polynomial extinction while bridging directly to modular Nicolian residues at integer bases $q = b$.
+
+\begin{proposition}[$q$-Integer Nicolian Bridge]\label{prop:q-bridge}
+Let $b \ge 2$ and $n \ge 1$ be integers, and let $N_b(n) := (b^n \bmod n)/n \in [0, 1)$ be the linear Nicolian residue operator~\cite{LP26d,LP26g}. Then:
+\begin{enumerate}
+  \item \emph{(Exact $q$-integer identity)} Setting $q = b$, the $q$-integer $[n]_b = \sum_{j=0}^{n-1} b^j$ satisfies the exact integer identity
+    \begin{equation}\label{eq:q-nicolian}
+      1 + (b - 1)[n]_b = b^n,
+    \end{equation}
+    and consequently
+    \begin{equation}\label{eq:q-nicolian-mod}
+      1 + (b - 1)[n]_b \equiv b^n \pmod n,
+      \qquad
+      N_b(n) = \frac{\bigl(1 + (b - 1)[n]_b\bigr) \bmod n}{n}.
+    \end{equation}
+  \item \emph{(Polynomial extinction of $D_q$)} For any $d \in \Z_{\ge 0}$, $c \in \R$, and $q \neq 1$, $D_q(c) \equiv 0$,
+    \[
+      D_q^k(x^d + c) = \left(\prod_{j=0}^{k-1}[d - j]_q\right) x^{d - k} \qquad (1 \le k \le d),
+    \]
+    and $D_q^k(x^d + c) \equiv 0$ identically for all $k > d$, converging to $d(d-1)\cdots(d-k+1)x^{d-k}$ as $q \to 1$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) By telescoping the geometric sum $(b - 1)\sum_{j=0}^{n-1} b^j = b^n - 1$, we have $1 + (b - 1)[n]_b = b^n$ identically in $\Z$. Reducing both sides modulo $n$ and dividing by $n$ gives~\eqref{eq:q-nicolian-mod}.
+
+(2) Clearly $D_q(c) = (c - c)/((q-1)x) = 0$. On monomials $x^m$ ($m \ge 1$), $D_q(x^m) = \frac{(qx)^m - x^m}{(q-1)x} = [m]_q x^{m-1}$. Iterating $k$ times yields $\bigl(\prod_{j=0}^{k-1}[d-j]_q\bigr)x^{d-k}$ for $1 \le k \le d$; at $k = d$ the result is the constant $[d]_q! := \prod_{j=1}^d [j]_q$, so applying $D_q$ once more yields $0$ for all $k > d$. Since $\lim_{q \to 1}[m]_q = m$, convergence to the classical derivative holds termwise.
+\end{proof}
+
+\begin{corollary}[Repunit Divisibility Criterion for Nicolian Resonance]\label{cor:repunit}
+For every integer base $b \ge 2$ and every integer $n \ge 2$ with $\gcd(b - 1, n) = 1$, the Nicolian resonance $N_b(n) = 1/n$ holds if and only if $n \mid [n]_b$ (i.e., $n$ divides the base-$b$ repunit $\sum_{j=0}^{n-1} b^j$). In particular, for $b = 2$ (where $b - 1 = 1$), $N_2(n) = 1/n \iff n \mid (2^n - 1)$ holds unconditionally for all $n \ge 2$.
+\end{corollary}
+
+\begin{proof}
+By~\eqref{eq:q-nicolian}, $b^n \equiv 1 \pmod n \iff n \mid (b - 1)[n]_b$. When $\gcd(b - 1, n) = 1$, Euclid's lemma gives $n \mid (b - 1)[n]_b \iff n \mid [n]_b$.
+\end{proof}
+
+Table~\ref{tab:jackson-q} displays exact rational evaluations of $D_q^k(x^3 + 2)|_{x=2}$ computed in \texttt{fractions.Fraction} arithmetic in \texttt{verify\_paper10.py}, confirming both exact $k = 4$ extinction (free of floating-point cancellation even at $q = 1.0001$) and smooth convergence to $(12, 12, 6, 0)$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact Jackson $q$-derivatives $D_q^k(x^3 + 2)$ at $x = 2$ (verified in exact \texttt{Fraction} arithmetic).}\label{tab:jackson-q}
+\small
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$q$ & $D_q^1(x^3+2)$ & $D_q^2(x^3+2)$ & $D_q^3(x^3+2)$ & $D_q^4(x^3+2)$ \\
+\midrule
+$0.5$    & $7.000000$  & $5.250000$  & $2.625000$  & $0$ \\
+$1.0001$ & $12.001200$ & $12.001800$ & $6.000900$  & $0$ \\
+$1.001$  & $12.012004$ & $12.018010$ & $6.009005$  & $0$ \\
+$1.01$   & $12.120400$ & $12.181002$ & $6.090501$  & $0$ \\
+$1.5$    & $19.000000$ & $23.750000$ & $11.875000$ & $0$ \\
+$2.0$    & $28.000000$ & $42.000000$ & $21.000000$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\subsection{Phase-orbit geometry of \texorpdfstring{$\sin(x)$}{sin(x)} and the order-derivative fixed point \texorpdfstring{$e^{ex}$}{e\^{}(ex)}}
+% ---------------------------------------------------------------------------
+
+To study trigonometric and exponential functions along the entire order line $\alpha \in \R$ without finite-$[0, x]$ boundary transients, we use the Weyl--Liouville fractional derivative on $(-\infty, x]$: for $c > 0$, $\DW^\alpha(e^{cx}) = c^\alpha e^{cx}$, and by Fourier multiplier $(i\omega)^\alpha = |\omega|^\alpha e^{i\frac{\pi\alpha}{2}\operatorname{sgn}(\omega)}$, $\DW^\alpha \sin(x) = \sin(x + \frac{\pi\alpha}{2})$.
+
+\begin{proposition}[Phase-Orbit Geometry of $\sin(x)$ and Fixed Point $e^{ex}$]\label{prop:phase-orbit}
+Let $\DW^\alpha$ denote the Weyl--Liouville fractional derivative on $\R$.
+\begin{enumerate}
+  \item \emph{(Unit-circle phase orbit of $\sin x$)} Fix any $x_0 \in \R$ and consider the order-parameterized phase orbit $\gamma : [0, 4] \to \R^2$,
+    \[
+      \gamma(\alpha) := \bigl(\DW^\alpha \sin(x_0),\; \DW^{\alpha+1}\sin(x_0)\bigr)
+      = \bigl(\sin(x_0 + \tfrac{\pi\alpha}{2}),\; \cos(x_0 + \tfrac{\pi\alpha}{2})\bigr).
+    \]
+    Then $\gamma$ traces the unit circle $S^1$ once (clockwise) with exact Euclidean arc length and exact unsigned Green enclosed area
+    \[
+      L(\gamma) = \int_0^4 \|\gamma'(\alpha)\|_2\,d\alpha = 2\pi,
+      \qquad
+      |\mathcal{A}_{\mathrm{Green}}(\gamma)| = \frac{1}{2}\left|\int_0^4 \bigl(\gamma_1\gamma_2' - \gamma_2\gamma_1'\bigr)\,d\alpha\right| = \pi.
+    \]
+    Furthermore, the graph $\alpha \mapsto \DW^\alpha \sin(x_0)$ on $[0, 4]$ has exact signed area $0$ and exact absolute area $\int_0^4 |\sin(x_0 + \frac{\pi\alpha}{2})|\,d\alpha = 8/\pi$.
+  \item \emph{(Unique exponential fixed point under $\partial/\partial\alpha$)} For the family $f_c(x) = e^{cx}$ ($c > 0$), iterated order-differentiation satisfies
+    \[
+      \frac{\partial^m}{\partial \alpha^m} \bigl(\DW^\alpha e^{cx}\bigr) = (\ln c)^m\,c^\alpha e^{cx} \qquad (m \in \Z_{\ge 1}).
+    \]
+    Consequently, $f_c$ is a fixed point of $\partial/\partial\alpha$ (i.e., $\frac{\partial}{\partial\alpha}\DW^\alpha f_c = \DW^\alpha f_c$ identically in $(x, \alpha)$) if and only if $c = e$, i.e., $f_e(x) = e^{ex}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Writing $\theta(\alpha) := x_0 + \frac{\pi\alpha}{2}$, we have $\DW^\alpha \sin(x_0) = \sin\theta(\alpha)$ and $\DW^{\alpha+1}\sin(x_0) = \sin(\theta(\alpha) + \frac{\pi}{2}) = \cos\theta(\alpha)$, so $\|\gamma(\alpha)\|_2 = 1$. As $\alpha$ goes from $0$ to $4$, $\theta(\alpha)$ increases linearly from $x_0$ to $x_0 + 2\pi$ with $\theta'(\alpha) = \pi/2$. Hence $\|\gamma'(\alpha)\|_2 = \frac{\pi}{2}$ and $L(\gamma) = \int_0^4 \frac{\pi}{2}\,d\alpha = 2\pi$. Similarly, $\gamma_1\gamma_2' - \gamma_2\gamma_1' = (\sin\theta)(-\frac{\pi}{2}\sin\theta) - (\cos\theta)(\frac{\pi}{2}\cos\theta) = -\frac{\pi}{2}$, giving $\frac{1}{2}|\int_0^4 (-\frac{\pi}{2})\,d\alpha| = \pi$. Over a full $2\pi$ period in $\theta$, $\int_{x_0}^{x_0+2\pi} \sin\theta\,d\theta = 0$ and $\int_0^4 |\sin\theta(\alpha)|\,d\alpha = \frac{2}{\pi}\int_{x_0}^{x_0+2\pi}|\sin\theta|\,d\theta = \frac{8}{\pi}$.
+
+(2) Because $\DW^\alpha(e^{cx}) = c^\alpha e^{cx} = e^{\alpha\ln c + cx}$, differentiating $m$ times with respect to $\alpha$ multiplies by $(\ln c)^m$. Thus $\partial_\alpha \DW^\alpha(e^{cx}) = \DW^\alpha(e^{cx})$ holds iff $\ln c = 1$, i.e.\ $c = e$.
+\end{proof}
+
+\begin{remark}[Numerical order-curve diagnostics \texttt{[emp]}]\label{rem:orbit-emp}
+Discretizing $\alpha \in [0, 4]$ with step $\Delta\alpha = 0.02$ ($200$ segments) at $x_0 = 1$ in \texttt{verify\_paper10.py} yields polygon arc length $L_{\mathrm{num}} = 400\sin(\pi/200) = 6.282927 \approx 6.2829$ ($2\pi \approx 6.283185$) and polygon Green area $100\sin(\pi/100) = 3.141076 \approx 3.1411$ ($\pi \approx 3.141593$), along with signed area $0.000000$, absolute area $2.546446$ ($8/\pi \approx 2.546479$), and graph arc length $5.854659$. For comparison, the Riemann--Liouville curve $\alpha \mapsto \DRL^\alpha(x^3)|_{x=2}$ on $[0, 4]$ has trapezoidal area $34.63004$, graph length $18.21307$, and $(\DRL^\alpha, \partial_\alpha \DRL^\alpha)$ phase length $30.37878$.
+\end{remark}
+
+% ===========================================================================
+\section{Partial-Order Surfaces \texorpdfstring{$M(\alpha,\beta)$}{M(alpha,beta)} and SVD Algebraic Rank}\label{sec:partial-svd}
+% ===========================================================================
+
+Elevating the differential order to a pair $(\alpha, \beta) \in \R^2$ produces bivariate order-space surfaces $M(\alpha, \beta) := \mathcal{D}_x^\alpha \mathcal{D}_y^\beta f(x_0, y_0)$. We now prove that finite-rank variable separation in $(x, y)$ transfers directly to exact low-rank singular-value structure in $(\alpha, \beta)$.
+
+\begin{theorem}[Exact SVD Rank of Separable Partial-Order Matrices]\label{thm:svd-rank}
+Let $\mathcal{D}_x^\alpha$ and $\mathcal{D}_y^\beta$ be linear univariate fractional differential operators acting respectively in $x$ and $y$, let $(x_0, y_0) \in \R^2$ be a base point in their common domain, and fix arbitrary finite order grids $\boldsymbol{\alpha} = (\alpha_1, \dots, \alpha_m)$ and $\boldsymbol{\beta} = (\beta_1, \dots, \beta_n)$. Suppose $f(x, y)$ admits a finite separable decomposition
+\[
+  f(x, y) = \sum_{k=1}^{r} g_k(x)\,h_k(y).
+\]
+Define the partial-order matrix $M \in \R^{m \times n}$ by $M_{ij} := \mathcal{D}_x^{\alpha_i}\mathcal{D}_y^{\beta_j}f(x_0, y_0)$. Then:
+\begin{enumerate}
+  \item \emph{(Algebraic rank bound)} $\rank(M) \le r$, so at most $r$ singular values $\sigma_1 \ge \sigma_2 \ge \cdots \ge \sigma_{\min(m,n)} \ge 0$ of $M$ are nonzero (equivalently, $\sigma_k = 0$ for every $k > r$).
+  \item \emph{(Exact rank equality criterion)} $\rank(M) = r$ (i.e., $\sigma_r > 0$ and $\sigma_{r+1} = 0$) if and only if the sampled order-evaluation columns $\mathbf{u}_k := (\mathcal{D}_x^{\alpha_i} g_k(x_0))_{i=1}^m \in \R^m$ ($1 \le k \le r$) are linearly independent and the columns $\mathbf{v}_k := (\mathcal{D}_y^{\beta_j} h_k(y_0))_{j=1}^n \in \R^n$ ($1 \le k \le r$) are linearly independent.
+  \item \emph{(Monomial and mixed prototypes)} On the $21 \times 21$ grid $\boldsymbol{\alpha} = \boldsymbol{\beta} = \{0.00, 0.25, \dots, 5.00\}$ at $(x_0, y_0) = (1.5, 1.5)$ with RL action on power monomials and Weyl action on trigonometric terms:
+    \begin{itemize}
+      \item $f_1(x, y) = x^2 y^3$ has exact rank~$1$ ($\sigma_2 = 0$);
+      \item $f_2(x, y) = x^2 y^3 + 4\sin x \cos y$ has exact rank~$2$ ($\sigma_2 > 0$, $\sigma_3 = 0$).
+    \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1)--(2) By linearity of $\mathcal{D}_x^{\alpha_i}$ in $x$ and $\mathcal{D}_y^{\beta_j}$ in $y$,
+\[
+  M_{ij} = \sum_{k=1}^{r} \bigl(\mathcal{D}_x^{\alpha_i} g_k(x_0)\bigr)\bigl(\mathcal{D}_y^{\beta_j} h_k(y_0)\bigr) = (U V^\top)_{ij},
+\]
+where $U = [\mathbf{u}_1 \mid \cdots \mid \mathbf{u}_r] \in \R^{m \times r}$ and $V = [\mathbf{v}_1 \mid \cdots \mid \mathbf{v}_r] \in \R^{n \times r}$. Hence $\rank(M) = \rank(U V^\top) \le \min(\rank(U), \rank(V)) \le r$, proving $\sigma_k = 0$ for all $k > r$. By Sylvester's rank inequality, $\rank(UV^\top) \ge \rank(U) + \rank(V) - r$, so $\rank(UV^\top) = r \iff \rank(U) = \rank(V) = r$, i.e., $\{\mathbf{u}_1, \dots, \mathbf{u}_r\}$ and $\{\mathbf{v}_1, \dots, \mathbf{v}_r\}$ are both linearly independent.
+
+(3) For $f_1(x,y) = x^2 y^3$, $r = 1$ with $\mathbf{u}_1 \neq \mathbf{0}$ (e.g.\ at $\alpha = 0$, $x_0^2 = 2.25$) and $\mathbf{v}_1 \neq \mathbf{0}$ (at $\beta = 0$, $y_0^3 = 3.375$), so $\rank(M_{\mathrm{mono}}) = 1$ identically. For $f_2(x,y) = x^2 y^3 + 4\sin x\cos y$, $r = 2$. On the grid $\boldsymbol{\alpha}$, $\DRL^\alpha(x^2)$ vanishes identically at $\alpha \in \{3, 4, 5\}$ by Theorem~\ref{thm:euler-bounce}(1), whereas $\DW^4 \sin(1.5) = \sin(1.5) \neq 0$, so $\mathbf{u}_1, \mathbf{u}_2$ are linearly independent. Likewise $\DRL^\beta(y^3)$ vanishes at $\beta \in \{4, 5\}$ while $\DW^4\cos(1.5) = \cos(1.5) \neq 0$, so $\mathbf{v}_1, \mathbf{v}_2$ are linearly independent. Thus $\rank(U) = \rank(V) = 2$, forcing $\rank(M_{\mathrm{mix}}) = 2$ and $\sigma_3 = 0$.
+\end{proof}
+
+Table~\ref{tab:svd-hessian} confirms Theorem~\ref{thm:svd-rank}(3) numerically and reports the empirical (\texttt{[emp]}) discrete Hessian curvature distribution $\det H = M_{\alpha\alpha}M_{\beta\beta} - M_{\alpha\beta}^2$ across the $19 \times 19 = 361$ interior points of $M_{\mathrm{mix}}$ (centered second differences at $h = 0.25$).
+
+\begin{table}[ht]
+\centering
+\caption{Singular values of $21 \times 21$ partial-order surfaces at $(1.5, 1.5)$ on $[0, 5]^2$ and interior Hessian curvature fractions (\texttt{[emp]}).}\label{tab:svd-hessian}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrll@{}}
+\toprule
+Function $f(x, y)$ & $\sigma_1$ & $\sigma_2$ & $\sigma_3$ & Rank & Saddle ($\det H < 0$) & Elliptic ($\det H > 0$) \\
+\midrule
+$x^2 y^3$ & $213.514480$ & $0$ ($6.0\times 10^{-14}$) & $0$ & $1$ & --- & --- \\
+$x^2 y^3 + 4\sin x\cos y$ & $213.627716$ & $41.864693$ & $0$ ($5.4\times 10^{-14}$) & $2$ & $200/361$ ($55.402\%$) & $161/361$ ($44.598\%$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\subsection{Arithmetic order-plane surfaces and multi-base SVD}\label{sec:partial-2d-svd}
+% ---------------------------------------------------------------------------
+
+An arithmetic analogue of the bivariate order plane arises from the $2$D Partial Nicolian resonance probability over a finite prime sample $\mathcal{P}$ of odd primes:
+\[
+  P_{b_1, b_2}(\alpha, \beta) := \frac{1}{|\mathcal{P}|}\#\Bigl\{p \in \mathcal{P} : b_1^{\lfloor (p-1)\alpha \rfloor} b_2^{\lfloor (p-1)\beta \rfloor} \equiv 1 \pmod p\Bigr\}.
+\]
+Unlike continuous separable differential surfaces, $P_{b_1, b_2}$ depends multiplicatively on $(b_1, b_2)$ modulo $p$, yet algebraic dependence between bases enforces exact low-rank compression.
+
+\begin{corollary}[Half-Periodicity and Rank Collapse of $P_{2,4}$]\label{cor:p24-rank}
+For any set $\mathcal{P}$ of odd primes and any $(\alpha, \beta) \in [0, 1] \times [0, \tfrac{1}{2}]$,
+\[
+  P_{2, 4}(\alpha, \beta + \tfrac{1}{2}) = P_{2, 4}(\alpha, \beta).
+\]
+Consequently, on the $11 \times 11$ grid $\{0.0, 0.1, \dots, 1.0\}^2$, the $11 \times 11$ matrix $P_{2, 4}$ has at most $5$ distinct columns ($\beta \in \{0.0, 0.1, 0.2, 0.3, 0.4\}$), forcing $\rank(P_{2, 4}) \le 5$ and $\sigma_6(P_{2,4}) = 0$ identically.
+\end{corollary}
+
+\begin{proof}
+For every odd prime $p$, $\frac{p-1}{2} \in \Z$, so $\lfloor (p-1)(\beta + \tfrac{1}{2})\rfloor = \lfloor (p-1)\beta \rfloor + \frac{p-1}{2}$. By Fermat's Little Theorem, $4^{(p-1)/2} = 2^{p-1} \equiv 1 \pmod p$, whence $2^{\lfloor (p-1)\alpha\rfloor} 4^{\lfloor (p-1)(\beta+1/2)\rfloor} \equiv 2^{\lfloor (p-1)\alpha\rfloor} 4^{\lfloor (p-1)\beta\rfloor} \pmod p$ for every $p \in \mathcal{P}$. On the grid $0.1k$ ($k = 0, \dots, 10$), columns $k + 5$ ($k=0,\dots,5$) equal columns $k$ ($k=0,\dots,4$ and column $10$ equals column $0$), leaving at most $5$ distinct columns and thus $\rank(P_{2,4}) \le 5$.
+\end{proof}
+
+Evaluating across all $428$ primes $5 \le p \le 3{,}000$ (\texttt{[emp]}) confirms Corollary~\ref{cor:p24-rank}: $P_{2,4}$ has singular values $[2.60328,\allowbreak 0.54943,\allowbreak 0.32331,\allowbreak 0.31541,\allowbreak 0.31202,\allowbreak 0]$ ($\sigma_6 = 1.05 \times 10^{-16}$), whereas the multiplicatively independent pair $(2, 3)$ replaces $4^{(p-1)/2} \equiv 1$ with $3^{(p-1)/2} \equiv (\frac{3}{p}) = \pm 1 \pmod p$, breaking half-periodicity and producing $\sigma_6(P_{2,3}) = 0.01848 > 0$ (top six singular values $[2.28136,\allowbreak 0.24071,\allowbreak 0.20813,\allowbreak 0.03465,\allowbreak 0.02017,\allowbreak 0.01848]$). Similarly, for the row-centered $6 \times 30$ multi-base $\times$ multi-order matrix $A_{b,\alpha} := \frac{1}{1000}\sum_{n=3}^{1002} N_b^{[\alpha]}(n)$ ($b \in \{2,3,5,6,7,10\}$, $\alpha \in \{0.1, 0.2, \dots, 3.0\}$, where $N_b^{[\alpha]}(n) = (b^{\lfloor n^\alpha\rfloor} \bmod n)/n$), the singular values $[1.16379,\allowbreak 0.43706,\allowbreak 0.22129,\allowbreak 0.06576,\allowbreak 0.05673,\allowbreak 0.04254]$ capture $84.452\%$ of centered energy in mode~$1$, $96.363\%$ in two modes, and $99.417\%$ in three modes (\texttt{[emp]}).
+
+% ===========================================================================
+\section{Continuous Spectral Curves \texorpdfstring{$R(\alpha)$}{R(alpha)} vs.\ the Weyl--Riesz FFT Multiplier}\label{sec:spectral-R}
+% ===========================================================================
+
+To quantify how discrete arithmetic sequences respond continuously to fractional differentiation and integration across $\alpha \in (-0.5, 2.0]$, we normalize the variance of Gr\"unwald--Letnikov fractional differences against the exact white-noise baseline. Given a real sequence $X = (X_0, \dots, X_{N-1})$ and truncation depth $M \ge 1$ ($M = 120$ below, $N = 8{,}000$), define the finite-memory Gr\"unwald--Letnikov difference
+\[
+  (\Delta^\alpha X)_i := \sum_{j=0}^{M} w_j^{(\alpha)} X_{i-j} \quad (M \le i < N),
+  \qquad
+  w_0^{(\alpha)} = 1, \quad w_j^{(\alpha)} = \frac{j - 1 - \alpha}{j}\,w_{j-1}^{(\alpha)} = (-1)^j\binom{\alpha}{j}.
+\]
+
+\begin{lemma}[Exact Gauss White-Noise Variance Multiplier]\label{lem:gauss-wn}
+Let $(X_i)_{i \in \Z}$ be an uncorrelated stationary sequence with finite variance $\Var(X) > 0$. For every $\alpha > -\frac{1}{2}$, the infinite-memory Gr\"unwald--Letnikov difference $\Delta_\infty^\alpha X_i := \sum_{j=0}^\infty (-1)^j\binom{\alpha}{j} X_{i-j}$ converges in $L^2$ and satisfies $\Var(\Delta_\infty^\alpha X) = W(\alpha)\,\Var(X)$, where
+\begin{equation}\label{eq:gauss-wn}
+  W(\alpha) := \sum_{j=0}^{\infty} \binom{\alpha}{j}^2 = {}_2F_1(-\alpha, -\alpha; 1; 1) = \frac{\Gamma(2\alpha + 1)}{\Gamma(\alpha + 1)^2}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Using the Pochhammer identity $(-1)^j\binom{\alpha}{j} = \frac{(-\alpha)_j}{j!}$, we have $\binom{\alpha}{j}^2 = \frac{(-\alpha)_j (-\alpha)_j}{(1)_j j!}$, so $\sum_{j=0}^\infty \binom{\alpha}{j}^2 = {}_2F_1(-\alpha, -\alpha; 1; 1)$. Because $\operatorname{Re}(1 - (-\alpha) - (-\alpha)) = 1 + 2\alpha > 0$ for $\alpha > -\frac{1}{2}$, Gauss's summation theorem applies and gives
+\[
+  {}_2F_1(-\alpha, -\alpha; 1; 1) = \frac{\Gamma(1)\,\Gamma(1 + 2\alpha)}{\Gamma(1 + \alpha)\,\Gamma(1 + \alpha)} = \frac{\Gamma(2\alpha + 1)}{\Gamma(\alpha + 1)^2}.
+\]
+Because the $X_{i-j}$ are pairwise uncorrelated with common variance $\Var(X)$, $\Var(\Delta_\infty^\alpha X) = \Var(X)\sum_{j=0}^\infty (w_j^{(\alpha)})^2 = W(\alpha)\Var(X)$.
+\end{proof}
+
+We accordingly define the continuous spectral ratio
+\begin{equation}\label{eq:R-alpha}
+  R(\alpha) := \frac{\Var(\Delta^\alpha X)}{W(\alpha)\,\Var(X)} \qquad (\alpha > -\tfrac{1}{2}),
+\end{equation}
+where $R(\alpha) \approx 1$ indicates white-noise scaling, $R(\alpha) < 1$ indicates variance suppression relative to white noise (slow trends or local smoothness), and $R(\alpha) > 1$ indicates excess high-frequency variance (anti-persistence or alternating jumps). Note that at negative orders $\alpha < 0$, the weights decay slowly as $|w_j^{(\alpha)}| \sim j^{-\alpha-1}/|\Gamma(-\alpha)|$, so finite truncation at $M = 120$ slightly underestimates $W(\alpha)$ (yielding $R(-0.3) = 0.9693$ on pure white noise).
+
+We evaluate $R(\alpha)$ across $N = 8{,}000$ samples for six contrasting sequences:
+\begin{itemize}
+  \item \texttt{Azar}: $8{,}000$ pseudo-random bits from \texttt{random.Random(42).getrandbits(1)};
+  \item \texttt{Inv\_N2}, \texttt{Inv\_N3}, \texttt{Half\_N2}: $N_2^{(-1)}(p_k)$, $N_3^{(-1)}(p_k)$, and $N_2^{(1/2)}(p_k)$ on the $8{,}000$ consecutive primes $p_6 = 13 \le p_k \le p_{8005}$;
+  \item \texttt{ModelA\_sqrt(n)}: interval-certified additive square-root carries $c_n \in \{0, 1\}$ ($r_n = \{r_{n-1} + \sqrt{n}\}$, $n = 1, \dots, 8{,}000$) from Paper~6~\cite{LP26f};
+  \item \texttt{Lagarias(n'/n)}: logarithmic Lagarias derivative $n'/n$ for $n = 2, \dots, 8{,}001$ (analyzed further in Section~\ref{sec:lagarias}).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Continuous spectral curves $R(\alpha)$ across $\alpha \in [-0.3, 2.0]$ ($N = 8{,}000$, GL truncation $M = 120$, \texttt{[emp]}).}\label{tab:r-alpha-curves}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Sequence ($N=8{,}000$) & $-0.3$ & $0.0$ & $0.2$ & $0.5$ & $0.8$ & $1.0$ & $1.5$ & $2.0$ \\
+\midrule
+\texttt{Azar}            & $0.9693$ & $1.0000$ & $0.9973$ & $0.9934$ & $0.9904$ & $0.9887$ & $0.9855$ & $0.9831$ \\
+\texttt{Inv\_N2}         & $0.2431$ & $0.0069$ & $0.0003$ & $0.0000$ & $0.0000$ & $0.0000$ & $0.0000$ & $0.0000$ \\
+\texttt{Inv\_N3}         & $0.7493$ & $1.0000$ & $1.0709$ & $1.1341$ & $1.1732$ & $1.1921$ & $1.2254$ & $1.2470$ \\
+\texttt{Half\_N2}        & $0.8023$ & $1.0004$ & $1.0497$ & $1.0914$ & $1.1162$ & $1.1279$ & $1.1479$ & $1.1606$ \\
+\texttt{ModelA\_sqrt(n)} & $1.4729$ & $1.0000$ & $0.9149$ & $0.9383$ & $0.9924$ & $1.0250$ & $1.0881$ & $1.1316$ \\
+\texttt{Lagarias(n'/n)}  & $0.6058$ & $1.0034$ & $1.1540$ & $1.3081$ & $1.4168$ & $1.4750$ & $1.5916$ & $1.6850$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:r-alpha-curves} exposes four sharply distinct spectral regimes:
+\begin{enumerate}
+  \item \emph{Ultra-smooth collapse (\texttt{Inv\_N2}):} By~\cite{LP26g}, $N_2^{(-1)}(p) = \frac{1}{2} + \frac{1}{2p}$ is constant up to $O(1/p)$, so any positive-order difference $\Delta^\alpha$ kills the constant $\frac{1}{2}$ and drives $R(\alpha) < 10^{-4}$ for $\alpha \ge 0.3$.
+  \item \emph{Monotonic anti-persistence (\texttt{Inv\_N3}, \texttt{Half\_N2}, \texttt{Lagarias}):} Each grows monotonically with $\alpha$, rising from sub-unit values under fractional integration ($\alpha = -0.3$) to super-unit ratios at $\alpha = 2.0$ ($1.2470$, $1.1606$, $1.6850$).
+  \item \emph{Non-monotonic U-shaped crossover (\texttt{ModelA\_sqrt(n)}):} Additive square-root carries combine slow $O(1/\sqrt{N})$ sawtooth block drifts with strong negative lag-$1$ carry autocorrelation ($\rho_1 \approx -1/3$,~\cite{LP26f}). Low-order differentiation suppresses the slow sawtooth drift, pushing $R(\alpha)$ down to a continuous spectral minimum on grid step $0.01$ at
+    \[
+      \alpha_{\min} = 0.260, \qquad R(\alpha_{\min}) = 0.911753, \qquad \bigl(R(0.3982) = 0.922469\bigr),
+    \]
+    before high-order amplification of lag-$1$ anti-persistence crosses back above the white-noise line $R(\alpha^*) = 1$ at the bisection root
+    \[
+      \alpha^* = 0.844240 \qquad (\alpha^* = 0.84424).
+    \]
+\end{enumerate}
+
+To decouple boundary truncation from frequency-domain scaling, we contrast $R(\alpha)$ with the periodic discrete \emph{Weyl--Riesz FFT spectral derivative}. Given centered $X_c := X - \bar{X}$ of length $N = 8{,}000$ with real DFT $\hat{X}_k = \mathrm{rfft}(X_c)_k$ at angular frequencies $\omega_k = 2\pi k / N \in [0, \pi]$ ($0 \le k \le N/2$) and Parseval weights $c_0 = 0$, $c_k = 2$ ($1 \le k < N/2$), $c_{N/2} = 1$, define
+\[
+  Y^{(\alpha)} := \mathrm{irfft}\bigl(\omega_k^\alpha \hat{X}_k\bigr),
+  \qquad
+  W_{\mathrm{Weyl}}(\alpha) := \frac{\Var(Y^{(\alpha)})}{W_{\mathrm{Weyl}}^{\mathrm{disc}}(\alpha)\,\Var(X)},
+  \qquad
+  W_{\mathrm{Weyl}}^{\mathrm{disc}}(\alpha) := \frac{\sum_{k=1}^{N/2} c_k\,\omega_k^{2\alpha}}{\sum_{k=1}^{N/2} c_k}.
+\]
+We also record the raw and $40$-bin logarithmic power-spectral-density slopes $P(\omega) \sim \omega^{-\beta}$ ($\beta_{\mathrm{raw}}, \beta_{\mathrm{bin}}$), goodness-of-fit $R^2_{\mathrm{bin}}$, Nyquist power fraction $P_{\mathrm{Nyq}}$, and high-frequency share $P_{\omega \ge \pi/2}$.
+
+\begin{table}[ht]
+\centering
+\caption{Weyl--Riesz FFT spectral slopes, Nyquist/high-frequency concentration, $W_{\mathrm{Weyl}}(\alpha)$, and divergence $W_{\mathrm{Weyl}}(2.0)/R(2.0)$ ($N = 8{,}000$, \texttt{[emp]}).}\label{tab:weyl-vs-gl}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrrrrr@{}}
+\toprule
+Sequence & $\beta_{\mathrm{raw}}$ & $\beta_{\mathrm{bin}}$ & $R^2_{\mathrm{bin}}$ & $P_{\mathrm{Nyq}}$ & $P_{\omega\ge\pi/2}$ & $W(0.1)$ & $W(0.5)$ & $W(1.0)$ & $W(1.5)$ & $W(2.0)$ & $\frac{W(2.0)}{R(2.0)}$ \\
+\midrule
+\texttt{Azar}            & $0.01229$  & $-0.04122$ & $0.0664$ & $0.00005$ & $0.49579$ & $0.99847$ & $0.99211$ & $0.98715$ & $0.98408$ & $0.98192$ & $0.9988$ \\
+\texttt{Inv\_N2}         & $1.26521$  & $0.89164$  & $0.9340$ & $0.00001$ & $0.05361$ & $0.63006$ & $0.21026$ & $0.13073$ & $0.11184$ & $0.10499$ & $2.43{\times}10^6$ \\
+\texttt{Inv\_N3}         & $-0.34903$ & $-0.50220$ & $0.6805$ & $0.00019$ & $0.61985$ & $1.04642$ & $1.15964$ & $1.22982$ & $1.26874$ & $1.29317$ & $1.0370$ \\
+\texttt{Half\_N2}        & $-0.22978$ & $-0.30744$ & $0.5072$ & $0.00015$ & $0.57434$ & $1.03227$ & $1.10698$ & $1.15086$ & $1.17454$ & $1.18939$ & $1.0248$ \\
+\texttt{ModelA\_sqrt(n)} & $-0.10302$ & $-0.31650$ & $0.1706$ & $0.00000$ & $0.55609$ & $0.94458$ & $0.98301$ & $1.09755$ & $1.17273$ & $1.22122$ & $1.0792$ \\
+\texttt{Lagarias(n'/n)}  & $-0.20353$ & $-0.90710$ & $0.8027$ & $0.41935$ & $0.85667$ & $1.10830$ & $1.45529$ & $1.81474$ & $2.16062$ & $2.51357$ & $1.4917$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:weyl-vs-gl} explains the two mechanisms separating Weyl--Riesz $W_{\mathrm{Weyl}}(\alpha)$ from Gr\"unwald--Letnikov $R(\alpha)$:
+\begin{enumerate}
+  \item \emph{Frequency-symbol ratio $(\omega / 2\sin\frac{\omega}{2})^{2\alpha}$:} On $[0, \pi]$, the GL symbol has squared modulus $|1 - e^{-i\omega}|^{2\alpha} = (2\sin\frac{\omega}{2})^{2\alpha}$, whereas Weyl--Riesz multiplies by $\omega^{2\alpha}$. At low frequencies ($\omega \ll 1$) they coincide, whereas at Nyquist ($\omega = \pi$) Weyl--Riesz exceeds GL by $(\pi/2)^{2\alpha}$ ($= 6.088$ at $\alpha = 2.0$). Thus on \texttt{Lagarias(n'/n)}, where $41.935\%$ of all variance sits strictly at $\omega = \pi$ and $85.667\%$ lies in $\omega \ge \pi/2$, $W_{\mathrm{Weyl}}(\alpha)$ climbs to $2.51357$ vs.\ $R(2.0) = 1.6850$ ($W/R = 1.4917$).
+  \item \emph{Periodic boundary discontinuity on smooth trends (\texttt{Inv\_N2}):} Because $N_2^{(-1)}(p) = \frac{1}{2} + \frac{1}{2p}$ is non-periodic between $p_6 = 13$ and $p_{8005} = 81{,}869$, wrapping on $\Z/N\Z$ introduces a periodic boundary jump whose $O(1/\omega)$ Fourier tail keeps $W_{\mathrm{Weyl}}(2.0) = 0.10499$ while non-periodic GL collapses to $R(2.0) \approx 4.3 \times 10^{-8}$ ($W/R = 2{,}429{,}160.8$).
+\end{enumerate}
+
+% ===========================================================================
+\section{The Lagarias Arithmetic Derivative \texorpdfstring{$n'$}{n'} and Nicolian Operators}\label{sec:lagarias}
+% ===========================================================================
+
+Recall the Lagarias arithmetic derivative~\cite{La13}: $1' = 0$, $p' = 1$ for every prime $p$, and $(ab)' = a'b + ab'$ for all $a, b \in \Z_{\ge 1}$, equivalently yielding the logarithmic arithmetic derivative
+\[
+  \frac{n'}{n} = \sum_{p^e \,\|\, n} \frac{e}{p} \in \Q_{\ge 0}.
+\]
+In this section we establish exact algebraic bridges between $n'/n$ and the Nicolian family $N_b(n), N_b^{(-1)}(n)$, proving why primes produce exact collinearity ($r = 1$) while semiprimes invert strongly ($r = -0.65108$) and parity asymmetry drives the $41.935\%$ Nyquist spike observed in Table~\ref{tab:weyl-vs-gl}.
+
+\begin{theorem}[Exact Prime Linear Identity and Semiprime Inversion]\label{thm:lagarias-nicolian}
+Fix an integer base $b \ge 2$. Then unconditionally:
+\begin{enumerate}
+  \item \emph{(Exact prime linear identity)} For every prime $p > b$,
+    \begin{equation}\label{eq:lag-prime-nb}
+      N_b(p) = \frac{b}{p} = b \cdot \frac{p'}{p},
+    \end{equation}
+    and for every odd prime $p \ge 3$,
+    \begin{equation}\label{eq:lag-prime-inv2}
+      N_2^{(-1)}(p) = \frac{1}{2} + \frac{1}{2p} = \frac{1}{2} + \frac{1}{2}\,\frac{p'}{p}.
+    \end{equation}
+    Consequently, over any finite set of at least two primes exceeding $b$ (resp.\ odd primes for $N_2^{(-1)}$), the pairs $(p'/p, N_b(p))$ and $(p'/p, N_2^{(-1)}(p))$ exhibit exact linear correlation $r = +1$ and rank correlation $\rho = +1$.
+  \item \emph{(Exact even-semiprime inversion)} For every even semiprime $n = 2q$ with $q \ge 3$ an odd prime,
+    \begin{equation}\label{eq:lag-even-semi}
+      \frac{(2q)'}{2q} = \frac{1}{2} + \frac{1}{q} > \frac{1}{2},
+      \qquad
+      N_2(2q) = \frac{4}{2q} = \frac{2}{q} \xrightarrow{q \to \infty} 0.
+    \end{equation}
+    Similarly, $N_3(2q) = \frac{9}{2q}$ for every prime $q \ge 5$, and $N_{10}(2q) = \frac{50}{q}$ for every prime $q \ge 53$. By contrast, every odd semiprime $n = pq$ ($3 \le p \le q$ odd primes) except $n \in \{9, 15\}$ satisfies $n'/n = \frac{1}{p} + \frac{1}{q} < \frac{1}{2}$ while $N_b(pq)$ escapes zero collapse via Fermat--CRT residues, bifurcating the semiprime cloud into a high-$n'/n$, near-zero-$N_b$ even branch and a low-$n'/n$, macroscopic-$N_b$ odd branch.
+  \item \emph{(Even--odd separation of $n'/n$)} For every even integer $n = 2m$,
+    \[
+      \frac{(2m)'}{2m} = \frac{1}{2} + \frac{m'}{m} \ge \frac{1}{2},
+    \]
+    inducing an alternating $(-1)^n$ parity offset between even and odd integers that concentrates variance at the Nyquist frequency $\omega = \pi$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) For a prime $p$, $p' = 1$, so $p'/p = 1/p$. When $p > b$, Fermat's Little Theorem gives $b^p \equiv b \pmod p$ with $0 < b < p$, so $N_b(p) = b/p = b(p'/p)$. For $b = 2$ and any odd prime $p \ge 3$, $(2^{-1})^p \equiv 2^{-1} \equiv \frac{p+1}{2} \pmod p$ with $1 \le \frac{p+1}{2} < p$, yielding $N_2^{(-1)}(p) = \frac{(p+1)/2}{p} = \frac{1}{2} + \frac{1}{2p} = \frac{1}{2} + \frac{1}{2}(p'/p)$ (cf.~\cite{LP26g}). Both maps are strictly increasing affine functions of $p'/p = 1/p$ with positive slope ($b > 0$ and $\frac{1}{2} > 0$), forcing $r = \rho = +1$.
+
+(2) For $n = 2q$ ($q \ge 3$ prime), the Leibniz rule gives $(2q)' = 2 + q$, hence $\frac{(2q)'}{2q} = \frac{1}{2} + \frac{1}{q} > \frac{1}{2}$. To evaluate $N_2(2q)$, observe that $0 < 4 < 6 \le 2q$, $4 \equiv 0 \equiv 2^{2q} \pmod 2$, and by Fermat's Little Theorem $2^{2q} = (2^q)^2 \equiv 2^2 = 4 \pmod q$. Since $\gcd(2, q) = 1$, the Chinese Remainder Theorem forces $2^{2q} \bmod 2q = 4$ unconditionally, so $N_2(2q) = \frac{4}{2q} = \frac{2}{q}$. Likewise, $3^{2q} \equiv 1 \equiv 9 \pmod 2$ and $3^{2q} \equiv 9 \pmod q$, giving $3^{2q} \bmod 2q = 9$ whenever $9 < 2q$ (i.e.\ $q \ge 5$), so $N_3(2q) = \frac{9}{2q}$; and $10^{2q} \equiv 0 \equiv 100 \pmod 2$ and $10^{2q} \equiv 100 \pmod q$ ($q \neq 5$) give $N_{10}(2q) = \frac{100}{2q} = \frac{50}{q}$ whenever $100 < 2q$ (i.e.\ $q \ge 53$). For odd semiprimes $n = pq$ ($3 \le p \le q$ primes): if $p \ge 5$ then $\frac{1}{p} + \frac{1}{q} \le \frac{2}{5} < \frac{1}{2}$; if $p = 3$ and $q \ge 7$ then $\frac{1}{3} + \frac{1}{q} \le \frac{1}{3} + \frac{1}{7} = \frac{10}{21} < \frac{1}{2}$; only $3 \cdot 3 = 9$ ($2/3$) and $3 \cdot 5 = 15$ ($8/15$) exceed $\frac{1}{2}$.
+
+(3) Applying the Leibniz rule to $n = 2m$ gives $(2m)' = m + 2m'$, and dividing by $2m$ yields $\frac{1}{2} + \frac{m'}{m} \ge \frac{1}{2}$ because $m' \ge 0$. Since odd integers have no $\frac{1}{2}$ contribution from $p = 2$, $n'/n$ carries a systematic parity oscillation proportional to $\frac{1}{2}(-1)^n$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Arithmetic class means and correlations (Pearson $r$, Spearman $\rho$, and $16$-bin quantile excess mutual information in bits) between $n'/n$ and Nicolian operators on $n \in [2, 10{,}000]$ (\texttt{[emp]}).}\label{tab:lagarias-corr}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Class ($n \in [2, 10{,}000]$) & Count & $\langle n'/n\rangle$ & $\langle N_2\rangle$ & Op. & $r$ & $\rho$ & Excess MI (bits) \\
+\midrule
+All $n \in [2, 10{,}000]$ & $9{,}999$ & $0.77266$ & $0.31325$ & $N_2(n)$ & $+0.22416$ & $+0.37972$ & $0.77773$ \\
+ & & & & $N_3(n)$ & $+0.21427$ & $+0.36895$ & $0.71790$ \\
+ & & & & $N_{10}(n)$ & $+0.19754$ & $+0.34598$ & $0.59218$ \\
+ & $4{,}999$ & & & $N_2^{(-1)}(n)$ & $-0.00185$ & $-0.00339$ & $1.12546$ \\
+\midrule
+Primes ($p \ge 2$) & $1{,}229$ & $0.00202$ & $0.00323$ & $N_2(p)$ & $+0.66442$ & $+0.99512$ & $3.76939$ \\
+ & & & & $N_3(p)$ & $+0.74914$ & $+0.99513$ & $3.76979$ \\
+ & & & & $N_{10}(p)$ & $+0.37683$ & $+0.99026$ & $3.69556$ \\
+ & $1{,}228$ & & & $N_2^{(-1)}(p)$ & $+1.00000$ & $+1.00000$ & $3.87657$ \\
+Primes $p \ge 7$ & $1{,}226$ & $0.00118$ & $0.00236$ & $N_2,\, N_3,\, N_2^{(-1)}$ & $+1.00000$ & $+1.00000$ & $3.88256$ \\
+ & & & & $N_{10}(p)$ & $+0.89952$ & $+1.00000^\dagger$ & $3.88256$ \\
+Primes $p \ge 11$ & $1{,}225$ & --- & --- & $N_{10}(p)$ & $+1.00000$ & $+1.00000$ & $3.86742$ \\
+\midrule
+Semiprimes ($\Omega(n)=2$) & $2{,}625$ & $0.24584$ & $0.24402$ & $N_2(n)$ & $-0.65108$ & $-0.73318$ & $1.51846$ \\
+ & & & & $N_3(n)$ & $-0.66575$ & $-0.72596$ & $1.50687$ \\
+ & & & & $N_{10}(n)$ & $-0.56457$ & $-0.53293$ & $1.05089$ \\
+ & $1{,}956$ & & & $N_2^{(-1)}(n)$ & $+0.01809$ & $+0.01544$ & $0.48228$ \\
+\midrule
+All composites ($\Omega \ge 2$) & $8{,}770$ & $0.88065$ & $0.35670$ & $N_2(n)$ & $+0.10276$ & $+0.10888$ & $0.45747$ \\
+Composites ($\Omega \ge 3$) & $6{,}145$ & $1.15183$ & $0.40483$ & $N_2(n)$ & $+0.03412$ & $+0.00665$ & $0.23986$ \\
+Odd integers & $4{,}999$ & $0.27323$ & $0.29297$ & $N_2(n)$ & $+0.26792$ & $+0.52289$ & $1.35952$ \\
+Even integers & $5{,}000$ & $1.27199$ & $0.33353$ & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\dagger$For $N_{10}(p)$ on $p \ge 7$, $p=7<10$ yields $N_{10}(7)=3/7 < 10/11 = N_{10}(11)$, giving $\rho = 0.99999990$ (rounding to $1.00000$), whereas for $p \ge 11$ ($p > 10$) both $r = \rho = 1$ hold identically by Theorem~\ref{thm:lagarias-nicolian}(1).}
+\end{table}
+
+Table~\ref{tab:lagarias-corr} quantitatively confirms every mechanism of Theorem~\ref{thm:lagarias-nicolian}:
+\begin{enumerate}
+  \item On primes $p \ge 7$, $N_2, N_3, N_2^{(-1)}$ achieve $r = \rho = 1.00000$ and near-saturated $16$-bin mutual information ($3.88256$ excess bits out of $\log_2 16 = 4.0$ bits), while for $b=10$ the single prime $p = 7 < 10$ reduces $r$ to $0.89952$ before $p \ge 11$ restores $r = \rho = 1.00000$.
+  \item On semiprimes ($\Omega(n) = 2$, $2{,}625$ integers), the parity split between even semiprimes $2q$ and odd semiprimes $pq$ drives strong negative inversion ($r = -0.65108, \rho = -0.73318$ for $N_2$; $r = -0.66575, \rho = -0.72596$ for $N_3$; $r = -0.56457, \rho = -0.53293$ for $N_{10}$). Restricting to $N_2^{(-1)}(n)$ requires $\gcd(2, n) = 1$, removing all $669$ even semiprimes and collapsing the correlation to zero ($r = +0.01809, \rho = +0.01544$ across the $1{,}956$ odd semiprimes).
+  \item Comparing even and odd means, $\langle n'/n \rangle_{\mathrm{even}} - \langle n'/n \rangle_{\mathrm{odd}} = 1.27199 - 0.27323 = 0.99876 \approx 1.0$, predicting an alternating $(-1)^n$ component of amplitude $\approx 0.50$ and variance $\approx 0.25$. Dividing by the total variance $\Var(n'/n) = 0.594303$ on $n \in [2, 8{,}001]$ predicts $\approx 42.1\%$ Nyquist power, closely matching the observed Weyl DFT peak $P_{\mathrm{Nyq}} = 0.41935$ ($41.9\%$) in Table~\ref{tab:weyl-vs-gl}.
+  \item Additionally, across $n \in [2, 10{,}000]$ there are $1{,}014$ composites $n$ whose Lagarias derivative $n'$ is prime (such as $6' = 5$, $10' = 7$, $22' = 13$, $30' = 31$), dropping their mean Nicolian residue from $\langle N_2(n) \rangle = 0.34422$ to $\langle N_2(n') \rangle = 0.00294$, while the unique fixed points $n' = n$ in $[2, 10{,}000]$ are $\{4, 27, 3125\} = \{p^p : p \in \{2, 3, 5\}\}$.
+\end{enumerate}
+
+% ===========================================================================
+\section{Open Problems and Reproducibility}\label{sec:open}
+% ===========================================================================
+
+The results above point naturally to five open questions at the intersection of fractional order-space geometry and arithmetic dynamics:
+
+\begin{enumerate}
+  \item \emph{Exact asymptotic crossover of $R(\alpha)$ for Model~A square-root carries:} Prove analytically the existence and exact limiting values as $N \to \infty$ of the continuous spectral minimum $\alpha_{\min} \approx 0.260$ and white-noise crossover $\alpha^* \approx 0.844240$ for Model~A $\sqrt{n}$ carries (Table~\ref{tab:r-alpha-curves}), and classify $(\alpha_{\min}, \alpha^*)$ across the frozen-slope and independent-slope carry laws of~\cite{LP26f}.
+  \item \emph{Exact asymptotic Nyquist power fraction of $n'/n$:} Prove that $\lim_{N\to\infty} P_{\mathrm{Nyq}}(n'/n)$ exists and evaluate it in closed form in terms of prime-zeta constants $\sum_p p^{-s}$ and the parity asymmetry $(2m)'/(2m) = \frac{1}{2} + m'/m$, accounting for the finite-sample peak $0.41935$ observed at $N = 8{,}000$.
+  \item \emph{Non-linear dependence on $\Omega(n) \ge 3$ composites:} Explain the persistent excess mutual information ($0.23986$ bits for $N_2$, $0.12069$ bits for $N_3$) between $n'/n$ and $N_b(n)$ on $\Omega(n) \ge 3$ composites in Table~\ref{tab:lagarias-corr} despite near-zero linear correlation ($r = +0.03412$, $\rho = +0.00665$).
+  \item \emph{Spectral decay of non-separable arithmetic surfaces $P_{b_1, b_2}(\alpha, \beta)$:} Characterize the asymptotic singular-value spectrum of $P_{b_1, b_2}(\alpha, \beta)$ on $[0, 1]^2$ for multiplicatively independent bases $(b_1, b_2)$ (contrasting with the exact finite-grid rank obstruction of Corollary~\ref{cor:p24-rank} for dependent bases $(2, 4)$).
+  \item \emph{Fractional $q$-Jackson white-noise curves:} Extend Proposition~\ref{prop:q-bridge} and Lemma~\ref{lem:gauss-wn} by analyzing fractional Jackson differences $D_q^\alpha$ at integer bases $q = b$ and determining whether $q$-binomial weights admit an explicit $q$-hypergeometric white-noise baseline $W_q(\alpha)$.
+\end{enumerate}
+
+Every exact algebraic identity, Euler reflection bounce verification, exact \texttt{Fraction} Jackson $q$-table, $21 \times 21$ and $11 \times 11$ SVD check, Hessian distribution, $R(\alpha)$ and Weyl--Riesz FFT spectrum, and Lagarias--Nicolian correlation table in this manuscript is reproduced deterministically from a clean checkout in under $2\,\mathrm{s}$ (requiring only Python~3 \texttt{stdlib} and \texttt{numpy}, with zero dependencies on external experimental logs) by running \texttt{python3 paper10/verify\_paper10.py}.
+
+\begin{thebibliography}{9}
+
+\bibitem{KC02}
+V.~Kac and P.~Cheung,
+\emph{Quantum Calculus},
+Universitext, Springer-Verlag, New York, 2002.
+
+\bibitem{La13}
+J.~C.~Lagarias,
+\emph{The arithmetic derivative and its generalizations},
+in \emph{Combinatorial and Additive Number Theory} (M.~B.~Nathanson, ed.), Springer Proc.\ Math.\ Stat.\ \textbf{101}, 2014 (also \texttt{arXiv:1303.1856}, 2013).
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Pierce, Engel, and L\"uroth expansions of Copeland--Erd\H{o}s and Champernowne concatenation constants},
+preprint, 2026.
+
+\bibitem{LP26d}
+N.~Le\'on Parra,
+\emph{Residues, resonances, and $\mathcal{P}_b$-adic extinction: arithmetic dynamics of the concatenation-residue operator},
+preprint, 2026.
+
+\bibitem{LP26f}
+N.~Le\'on Parra,
+\emph{Prime-square-root rationalizations, Richaud--Degert collapse laws, and multi-sequence remainder chains across five expansion maps},
+preprint, 2026.
+
+\bibitem{LP26g}
+N.~Le\'on Parra,
+\emph{Inverse, higher-order, fractional, and vectorial Nicolian residue operators},
+preprint, 2026.
+
+\bibitem{Po99}
+I.~Podlubny,
+\emph{Fractional Differential Equations},
+Mathematics in Science and Engineering, vol.~198, Academic Press, San Diego, 1999.
+
+\bibitem{SKM93}
+S.~G.~Samko, A.~A.~Kilbas, and O.~I.~Marichev,
+\emph{Fractional Integrals and Derivatives: Theory and Applications},
+Gordon and Breach Science Publishers, Yverdon, 1993.
+
+\end{thebibliography}
+
+\end{document}
