@@ -1229,6 +1229,152 @@ class TestExpansionCertificate(unittest.TestCase):
             certified_base_interval(engel, leading_zeros, base=2)[:2],
         )
 
+    def test_user_assumed_prefix_detail_and_zero_copy_comparison(self) -> None:
+        import tracemalloc
+
+        def custom_v1(n: int, d: int, max_terms: int | None = None) -> list[int]:
+            if max_terms == 0:
+                return []
+            x = Fraction(n, d)
+            if x in (Fraction(1, 4), Fraction(3, 4)):
+                return [1]
+            return [0]
+
+        def custom_v2(n: int, d: int, max_terms: int | None = None) -> list[int]:
+            if max_terms == 0:
+                return []
+            x = Fraction(n, d)
+            if x in (Fraction(1, 4), Fraction(3, 4)):
+                return [1, 2][:max_terms]
+            return [0]
+
+        # Sanity check non-interval cylinder midpoint vs endpoints
+        self.assertEqual(custom_v1(1, 4), [1])
+        self.assertEqual(custom_v1(3, 4), [1])
+        self.assertEqual(custom_v1(1, 2), [0])
+
+        cert = certify_rational_interval(
+            custom_v1,
+            Fraction(1, 4),
+            Fraction(3, 4),
+            algorithm="non_interval_endpoints",
+            assume_interval_cylinders=True,
+        )
+        self.assertEqual(cert.terms, (1,))
+        self.assertEqual(cert.guarantee_level, "user_assumed_interval_cylinders")
+
+        # Exact match -> OK
+        res_ok = verify_certificate(
+            cert, expansion=custom_v1, assume_interval_cylinders=True
+        )
+        self.assertTrue(res_ok.ok)
+        self.assertEqual(res_ok.status, "OK")
+
+        # Shorter archived prefix under user_assumed_interval_cylinders -> OK_PREFIX_CERTIFIED
+        # MUST reflect user-assumed hypothesis and NOT claim unconditional certification.
+        res_prefix = verify_certificate(
+            cert, expansion=custom_v2, assume_interval_cylinders=True
+        )
+        self.assertTrue(res_prefix.ok)
+        self.assertEqual(res_prefix.status, "OK_PREFIX_CERTIFIED")
+        self.assertIn("user-assumed interval-cylinder hypothesis", res_prefix.detail)
+        self.assertIn("not independently proved for custom expanders", res_prefix.detail)
+        self.assertNotIn("mathematically certified", res_prefix.detail.lower())
+
+        # strict_maximal=True -> NON_MAXIMAL_PREFIX (also without claiming certification)
+        res_strict = verify_certificate(
+            cert,
+            expansion=custom_v2,
+            assume_interval_cylinders=True,
+            strict_maximal=True,
+        )
+        self.assertFalse(res_strict.ok)
+        self.assertEqual(res_strict.status, "NON_MAXIMAL_PREFIX")
+        self.assertNotIn("mathematically certified", res_strict.detail.lower())
+
+        # Differing term and excess archived term -> TERMS_MISMATCH
+        forged_diff = replace(cert, terms=(9,), terms_sha256=_compute_terms_sha256((9,)))
+        res_diff = verify_certificate(
+            forged_diff, expansion=custom_v2, assume_interval_cylinders=True
+        )
+        self.assertFalse(res_diff.ok)
+        self.assertEqual(res_diff.status, "TERMS_MISMATCH")
+
+        forged_long = replace(
+            cert, terms=(1, 2, 3), terms_sha256=_compute_terms_sha256((1, 2, 3))
+        )
+        res_long = verify_certificate(
+            forged_long, expansion=custom_v2, assume_interval_cylinders=True
+        )
+        self.assertFalse(res_long.ok)
+        self.assertEqual(res_long.status, "TERMS_MISMATCH")
+
+        # Built-in / custom_interval_certifier retains strong mathematical certification wording
+        def ic_v1(lo: Fraction, hi: Fraction, max_terms: int | None = None) -> list[int]:
+            return [1] if max_terms != 0 else []
+
+        def ic_v2(lo: Fraction, hi: Fraction, max_terms: int | None = None) -> list[int]:
+            return [1, 2][:max_terms]
+
+        cert_ic = certify_rational_interval(
+            None, Fraction(1, 4), Fraction(3, 4), interval_certifier=ic_v1, algorithm="ic_demo"
+        )
+        res_ic_prefix = verify_certificate(cert_ic, interval_certifier=ic_v2)
+        self.assertTrue(res_ic_prefix.ok)
+        self.assertEqual(res_ic_prefix.status, "OK_PREFIX_CERTIFIED")
+        self.assertIn("mathematically certified", res_ic_prefix.detail)
+
+        # Zero-copy sequence comparison check across OK, OK_PREFIX_CERTIFIED,
+        # NON_MAXIMAL_PREFIX, and TERMS_MISMATCH on 200k-term sequences.
+        # Peak memory stays O(1) (~280 KB from 4,096-term SHA-256 chunking),
+        # avoiding >3.2 MB list copies/slices.
+        n_large = 200_000
+        large_list = [1] * n_large
+        large_cert = replace(
+            certify_rational_interval("engel", Fraction(1, 4), Fraction(3, 4)),
+            terms=(1,) * n_large,
+            terms_sha256=_compute_terms_sha256((1,) * n_large),
+        )
+        large_prefix_cert = replace(
+            large_cert,
+            terms=large_cert.terms[:-1],
+            terms_sha256=_compute_terms_sha256(large_cert.terms[:-1]),
+        )
+        large_mismatch_terms = large_cert.terms[:-1] + (2,)
+        large_mismatch_cert = replace(
+            large_cert,
+            terms=large_mismatch_terms,
+            terms_sha256=_compute_terms_sha256(large_mismatch_terms),
+        )
+
+        with mock.patch(
+            "ceexp.certificate._certify_builtin_rational_interval",
+            return_value=large_list,
+        ):
+            tracemalloc.start()
+            try:
+                tracemalloc.reset_peak()
+                r_ok = verify_certificate(large_cert)
+                _, peak_ok = tracemalloc.get_traced_memory()
+                tracemalloc.reset_peak()
+                r_pfx = verify_certificate(large_prefix_cert)
+                _, peak_pfx = tracemalloc.get_traced_memory()
+                tracemalloc.reset_peak()
+                r_nm = verify_certificate(large_prefix_cert, strict_maximal=True)
+                _, peak_nm = tracemalloc.get_traced_memory()
+                tracemalloc.reset_peak()
+                r_mis = verify_certificate(large_mismatch_cert)
+                _, peak_mis = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+
+        self.assertEqual(r_ok.status, "OK")
+        self.assertEqual(r_pfx.status, "OK_PREFIX_CERTIFIED")
+        self.assertEqual(r_nm.status, "NON_MAXIMAL_PREFIX")
+        self.assertEqual(r_mis.status, "TERMS_MISMATCH")
+        for peak in (peak_ok, peak_pfx, peak_nm, peak_mis):
+            self.assertLess(peak, 512 * 1024)
+
 
 if __name__ == "__main__":
     unittest.main()

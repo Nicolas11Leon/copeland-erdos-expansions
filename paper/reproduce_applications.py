@@ -53,21 +53,40 @@ CODATA_CASES: tuple[tuple[str, str, str, int, tuple[int, ...], tuple[int, int]],
 
 
 def _farey_neighbors(target: Fraction, max_den: int) -> tuple[Fraction | None, Fraction]:
-    """Return immediate Farey neighbors (c_L, c_R) around ``target`` with den <= max_den."""
-    c_left: Fraction | None = None
-    c_right: Fraction | None = None
-    for q in range(1, max_den + 1):
-        p_lt = (target.numerator * q - 1) // target.denominator
-        if p_lt >= 0:
-            cand_lt = Fraction(p_lt, q)
-            if c_left is None or cand_lt > c_left:
-                c_left = cand_lt
-        p_gt = (target.numerator * q) // target.denominator + 1
-        cand_gt = Fraction(p_gt, q)
-        if c_right is None or cand_gt < c_right:
-            c_right = cand_gt
-    assert c_right is not None
-    return c_left, c_right
+    """Return immediate Farey neighbors (c_L, c_R) around ``target`` with den <= max_den.
+
+    When ``target.denominator <= max_den``, uses the O(log b) modular inverse
+    characterization of adjacent Farey fractions (|p*b - a*q| = 1) instead of
+    scanning all denominators 1..max_den.
+    """
+    a, b = target.numerator, target.denominator
+    if b > max_den:
+        c_left: Fraction | None = None
+        c_right: Fraction | None = None
+        for q in range(1, max_den + 1):
+            p_lt = (a * q - 1) // b
+            if p_lt >= 0:
+                cand_lt = Fraction(p_lt, q)
+                if c_left is None or cand_lt > c_left:
+                    c_left = cand_lt
+            p_gt = (a * q) // b + 1
+            cand_gt = Fraction(p_gt, q)
+            if c_right is None or cand_gt < c_right:
+                c_right = cand_gt
+        assert c_right is not None
+        return c_left, c_right
+
+    if b == 1:
+        c_left = None if a == 0 else Fraction(a * max_den - 1, max_den)
+        return c_left, Fraction(a * max_den + 1, max_den)
+
+    inv_a = pow(a, -1, b)
+    q_l = inv_a + ((max_den - inv_a) // b) * b
+    p_l = (a * q_l - 1) // b
+    q_r0 = b - inv_a
+    q_r = q_r0 + ((max_den - q_r0) // b) * b
+    p_r = (a * q_r + 1) // b
+    return Fraction(p_l, q_l), Fraction(p_r, q_r)
 
 
 def make_best_rational_certifier(
