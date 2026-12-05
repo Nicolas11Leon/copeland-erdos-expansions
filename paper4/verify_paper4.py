@@ -518,6 +518,134 @@ def verify_theorem_1() -> None:
 # PART 2: Theorem 2 (Exact Resonances & Autocorrelation Dichotomy)
 # ---------------------------------------------------------------------------
 
+def _build_b2_cert_ctx(
+    m_cert: int = 1_024,
+    max_h: int = 256,
+    l_vals: list[int] | None = None,
+    y2_frac: list[Fraction] | None = None,
+    s_prefix: list[Fraction] | None = None,
+) -> dict[str, object]:
+    """Build exact Fraction context for blind permanent-positivity certification."""
+    need_n = m_cert + max_h
+    if l_vals is None or len(l_vals) < need_n:
+        l_vals = [1]
+        cur = 1
+        for n in range(2, need_n + 1):
+            cur = math.lcm(cur, n)
+            l_vals.append(cur)
+    if y2_frac is None or len(y2_frac) < need_n:
+        y2_frac = [
+            Fraction(pow(2, n, l_vals[n - 1]), l_vals[n - 1])
+            for n in range(1, need_n + 1)
+        ]
+    if s_prefix is None or len(s_prefix) < need_n + 1:
+        s_prefix = [Fraction(0)]
+        for val in y2_frac:
+            s_prefix.append(s_prefix[-1] + val)
+    r_rat = Fraction(864, 1000)
+    pos_params: dict[int, tuple[Fraction, Fraction, Fraction]] = {}
+    for m_pos in (512, 1_024):
+        s_m = s_prefix[m_pos]
+        eps_s_m = (r_rat ** (m_pos + 1)) / (1 - r_rat)
+        eps_b_m = (r_rat ** (2 * m_pos + 2)) / (1 - r_rat * r_rat)
+        pos_params[m_pos] = (s_m, s_m + eps_s_m, eps_b_m)
+    l_640 = l_vals[512 + 128 - 1]
+    l_640_sq = l_640 * l_640
+    z_int_640 = [int(y2_frac[i] * l_640) for i in range(512 + 128)]
+    return {
+        "y2_frac": y2_frac,
+        "s_prefix": s_prefix,
+        "r_rat": r_rat,
+        "pos_params": pos_params,
+        "l_640_sq": l_640_sq,
+        "z_int_640": z_int_640,
+    }
+
+
+def _ceil_sqrt_fraction(num: Fraction, den: Fraction) -> int:
+    """Exact integer ceiling ceil(sqrt(num / den)) for positive Fractions."""
+    p_int = num.numerator * den.denominator
+    q_int = num.denominator * den.numerator
+    root = math.isqrt(p_int // q_int)
+    if q_int * root * root < p_int:
+        root += 1
+    return root
+
+
+def _floor_sqrt_scaled(num: Fraction, den: Fraction, scale: int) -> int:
+    """Exact integer floor(scale * sqrt(num / den)) for positive Fractions."""
+    scaled_sq = (num * scale * scale) / den
+    return math.isqrt(scaled_sq.numerator // scaled_sq.denominator)
+
+
+def certify_threshold_blind(
+    h: int,
+    ctx: dict[str, object] | None = None,
+) -> tuple[int, Fraction, Fraction, Fraction, Fraction, int]:
+    """
+    Blind automatic threshold certifier taking only lag h >= 1.
+
+    Computes the integer-root predictor N_0 = ceil(S * sqrt(h / A_h)), steps locally
+    in exact arithmetic to locate the transition N_+(h), and certifies both
+    C_{N_+(h)-1, h} < 0 and the uniform rational lower bound C_{N, h} > 0 for all
+    N >= N_+(h) in exact Fraction arithmetic.
+    """
+    if h < 1:
+        raise ValueError(f"Lag h must be >= 1, got {h}")
+    if ctx is None:
+        ctx = _build_b2_cert_ctx(max_h=max(256, h))
+    y2_frac: list[Fraction] = ctx["y2_frac"]  # type: ignore[assignment]
+    s_prefix: list[Fraction] = ctx["s_prefix"]  # type: ignore[assignment]
+    r_rat: Fraction = ctx["r_rat"]  # type: ignore[assignment]
+    pos_params: dict[int, tuple[Fraction, Fraction, Fraction]] = ctx["pos_params"]  # type: ignore[assignment]
+    l_640_sq: int = ctx["l_640_sq"]  # type: ignore[assignment]
+    z_int_640: list[int] = ctx["z_int_640"]  # type: ignore[assignment]
+
+    m_pos = 512 if h <= 128 else 1_024
+    s_m, s_hi_m, eps_b_m = pos_params[m_pos]
+    if m_pos == 512 and h <= 128:
+        a_int = sum(z_int_640[i] * z_int_640[i + h] for i in range(2, m_pos))
+        a_m_h = Fraction(a_int, l_640_sq)
+    else:
+        a_m_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(2, m_pos))
+    eps_a_m_h = (r_rat ** h) * eps_b_m
+    s_h = s_prefix[h]
+    assert s_hi_m > s_hi_m - s_h > 0
+
+    n_cand = _ceil_sqrt_fraction(h * s_m * s_m, a_m_h + eps_a_m_h)
+
+    # Exact integer quadratic representation of N^2 * c_unif_lb(N):
+    # a_m_h * N^2 - s_hi_m * (s_hi_m - s_h) * N - h * s_hi_m^2 > 0
+    b_lb = s_hi_m * (s_hi_m - s_h)
+    c_lb = h * s_hi_m * s_hi_m
+    d_lcm = math.lcm(a_m_h.denominator, b_lb.denominator, c_lb.denominator)
+    a1 = a_m_h.numerator * (d_lcm // a_m_h.denominator)
+    b1 = b_lb.numerator * (d_lcm // b_lb.denominator)
+    c1 = c_lb.numerator * (d_lcm // c_lb.denominator)
+
+    n_cur = max(n_cand, h + m_pos + 2)
+    while a1 * n_cur * n_cur - b1 * n_cur - c1 <= 0:
+        n_cur += 1
+    while n_cur - 1 - h > m_pos and (a1 * (n_cur - 1) * (n_cur - 1) - b1 * (n_cur - 1) - c1 > 0):
+        n_cur -= 1
+
+    n_prev = n_cur - 1
+    assert n_prev - h > m_pos > 101, f"Truncation window violated at h={h}: N={n_cur}"
+    c_prev_ub = (
+        (a_m_h + eps_a_m_h)
+        - (s_m / n_prev) * (s_m - s_h)
+        - Fraction(h) * (s_m * s_m) / (n_prev * n_prev)
+    )
+    c_unif_lb = (
+        a_m_h
+        - (s_hi_m / n_cur) * (s_hi_m - s_h)
+        - Fraction(h) * (s_hi_m * s_hi_m) / (n_cur * n_cur)
+    )
+    assert c_prev_ub < 0, f"Upper bound C_{{N+-1, h}} < 0 failed at h={h}, N={n_cur}"
+    assert c_unif_lb > 0, f"Uniform lower bound C_{{>=N+, h}} > 0 failed at h={h}, N={n_cur}"
+    return n_cur, c_prev_ub, c_unif_lb, a_m_h, a_m_h + eps_a_m_h, n_cand
+
+
 def verify_theorem_2() -> None:
     print("\n" + "=" * 98)
     print("PART 2: EXACT RESONANCE CLASSIFICATION & AUTOCORRELATION DICHOTOMY")
@@ -842,31 +970,33 @@ def verify_theorem_2() -> None:
         f"certified limit rho_32(2) = {float(rho32_lo):+.12f} (~ +0.00037892)."
     )
 
-    # 2C(3d) [EXACT / CERTIFIED] General permanent-positivity threshold N_+(h) (Cor. cor:permanent-positivity)
+    # 2C(3d) [EXACT / CERTIFIED] Blind general permanent-positivity threshold N_+(h) (Cor. cor:permanent-positivity)
     # Exact Taylor certification of sqrt(e/2) = 1.165822...
     e_lo = sum(Fraction(1, math.factorial(k)) for k in range(15))
     e_hi = e_lo + Fraction(1, math.factorial(14) * 14)
     assert Fraction(11_658_215, 10**7) ** 2 < e_lo / 2 <= e_hi / 2 < Fraction(11_658_225, 10**7) ** 2
 
-    pos_params = {}
-    for m_pos in (512, 1_024):
-        s_m = S_y2_prefix[m_pos]
-        eps_s_m = (r_rat ** (m_pos + 1)) / (1 - r_rat)
-        eps_b_m = (r_rat ** (2 * m_pos + 2)) / (1 - r_rat * r_rat)
-        pos_params[m_pos] = (s_m, s_m + eps_s_m, eps_b_m)
+    cert_ctx = _build_b2_cert_ctx(
+        m_cert=M_CERT,
+        max_h=max_h,
+        l_vals=L_vals,
+        y2_frac=y2_frac,
+        s_prefix=S_y2_prefix,
+    )
+    # Smoke-test single-argument blind API certify_threshold_blind(h) with zero context
+    assert certify_threshold_blind(32)[0] == 912
 
-    # (h, m_pos, N_+(h), strict_prev_ub, strict_unif_lb, rounded_S_sqrt_h_Ah_x100, rounded_root_x1e6)
+    # (h, expected_N_+(h), strict_prev_ub, strict_unif_lb, rounded_S_sqrt_h_Ah_x100, rounded_root_x1e6)
     pos_cases = (
-        (32, 512, 912, Fraction(-254_700, 10**12), Fraction(530_560, 10**12), 90_570, 1_237_371),
-        (40, 512, 9_307, Fraction(-476_200, 10**15), Fraction(442_000, 10**15), 928_819, 1_256_667),
-        (41, 512, 7_494, Fraction(-654_400, 10**15), Fraction(1_147_000, 10**15), 748_401, 1_243_098),
-        (48, 512, 15_351, Fraction(-174_900, 10**15), Fraction(70_200, 10**15), 1_534_545, 1_222_394),
-        (64, 512, 284_154, Fraction(-37_760, 10**18), Fraction(13_750, 10**18), 28_412_784, 1_216_779),
-        (96, 512, 9_710_626, Fraction(-9_854, 10**22), Fraction(9_509, 10**22), 971_061_979, 1_182_453),
-        (128, 512, 6_334_673_162, Fraction(-8_518, 10**30), Fraction(7_817, 10**31), 633_467_314_772, 1_192_823),
+        (32, 912, Fraction(-254_700, 10**12), Fraction(530_560, 10**12), 90_570, 1_237_371),
+        (40, 9_307, Fraction(-476_200, 10**15), Fraction(442_000, 10**15), 928_819, 1_256_667),
+        (41, 7_494, Fraction(-654_400, 10**15), Fraction(1_147_000, 10**15), 748_401, 1_243_098),
+        (48, 15_351, Fraction(-174_900, 10**15), Fraction(70_200, 10**15), 1_534_545, 1_222_394),
+        (64, 284_154, Fraction(-37_760, 10**18), Fraction(13_750, 10**18), 28_412_784, 1_216_779),
+        (96, 9_710_626, Fraction(-9_854, 10**22), Fraction(9_509, 10**22), 971_061_979, 1_182_453),
+        (128, 6_334_673_162, Fraction(-8_518, 10**30), Fraction(7_817, 10**31), 633_467_314_772, 1_192_823),
         (
             256,
-            1_024,
             1_589_097_205_322_085_199,
             Fraction(-1_777, 10**56),
             Fraction(1_160, 10**54),
@@ -877,34 +1007,16 @@ def verify_theorem_2() -> None:
 
     print(
         "\n[EXACT / CERTIFIED PASS] General permanent-positivity threshold N_+(h) "
-        "(Cor. cor:permanent-positivity, M=512 for h<=128, M=1024 for h=256 + RS tail):"
+        "(Cor. cor:permanent-positivity, blind certifier, M=512 for h<=128, M=1024 for h=256 + RS tail):"
     )
     print(
-        f"  {'h':>3} | {'N_+(h) [exact]':>25} | {'C_{N+-1,h} ub [exact]':>21} | "
+        f"  {'h':>3} | {'N_+(h) [blind exact]':>25} | {'C_{N+-1,h} ub [exact]':>21} | "
         f"{'C_{>=N+,h} lb [exact]':>21} | {'S*sqrt(h/A_h)':>28} | {'N_+(h)^(1/h)':>12}"
     )
     print("  " + "-" * 124)
-    for h, m_pos, n_plus, prev_ub_lim, unif_lb_lim, asymp_x100, root_x1e6 in pos_cases:
-        S_m, S_hi_m, eps_B_m = pos_params[m_pos]
-        n_prev = n_plus - 1
-        assert n_prev - h > m_pos > 101
-        A_m_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(m_pos))
-        S_h = S_y2_prefix[h]
-        assert S_hi_m > S_hi_m - S_h > 0
-        eps_A_m_h = (r_rat ** h) * eps_B_m
-
-        # Exact upper bound at N = N_+(h) - 1 proving C_{N_+(h)-1, h} < 0
-        c_prev_ub = (
-            (A_m_h + eps_A_m_h)
-            - (S_m / n_prev) * (S_m - S_h)
-            - Fraction(h) * (S_m * S_m) / (n_prev * n_prev)
-        )
-        # Exact uniform lower bound for ALL N >= N_+(h) proving C_{N, h} > 0
-        c_unif_lb = (
-            A_m_h
-            - (S_hi_m / n_plus) * (S_hi_m - S_h)
-            - Fraction(h) * (S_hi_m * S_hi_m) / (n_plus * n_plus)
-        )
+    for h, expected_n_plus, prev_ub_lim, unif_lb_lim, asymp_x100, root_x1e6 in pos_cases:
+        n_plus, c_prev_ub, c_unif_lb, _, _, _ = certify_threshold_blind(h, ctx=cert_ctx)
+        assert n_plus == expected_n_plus, f"Blind N_+(h) mismatch at h={h}: {n_plus} != {expected_n_plus}"
         assert c_prev_ub < prev_ub_lim < 0, f"Negativity check failed for h={h}"
         assert c_unif_lb > unif_lb_lim > 0, f"Uniform positivity check failed for h={h}"
 
@@ -935,6 +1047,146 @@ def verify_theorem_2() -> None:
             f"> {unif_str:>19} | {asymp_str:>28} | {root_x1e6 / 10**6:12.6f}"
         )
     print(f"  Asymptotic growth rate limit sqrt(e/2) = {math.sqrt(math.e / 2):.6f} (certified in (1.1658215, 1.1658225)).")
+
+    # 2C(3e) [EXACT / CERTIFIED] Consecutive-descent criterion 96-step sweep h = 32..128 (Prop. prop:descent-criterion)
+    t_sweep0 = time.perf_counter()
+    sweep_res: dict[int, tuple[int, Fraction, Fraction, Fraction, Fraction, int]] = {}
+    for h_s in range(32, 129):
+        sweep_res[h_s] = certify_threshold_blind(h_s, ctx=cert_ctx)
+
+    s_512, s_hi_512, _ = cert_ctx["pos_params"][512]  # type: ignore[index]
+    scale_dh = 10**20
+    descent_count = 0
+    ascent_count = 0
+    criterion_matches = 0
+    midpoint_sep_certs = 0
+    for h_s in range(32, 128):
+        n_h, _, _, a_h_lo, a_h_hi, _ = sweep_res[h_s]
+        n_h1, _, _, a_h1_lo, a_h1_hi, _ = sweep_res[h_s + 1]
+        actual_descent = n_h1 < n_h
+        if h_s * a_h1_lo > (h_s + 1) * a_h_hi:
+            pred_descent = True
+        elif h_s * a_h1_hi < (h_s + 1) * a_h_lo:
+            pred_descent = False
+        else:
+            raise AssertionError(f"Ambiguous A_h interval for h={h_s}")
+
+        assert actual_descent == pred_descent, (
+            f"Descent criterion mismatch at h={h_s}: actual={actual_descent} ({n_h} -> {n_h1}), pred={pred_descent}"
+        )
+        criterion_matches += 1
+        if actual_descent:
+            descent_count += 1
+            # Exact rational brackets for D_h and D_{h+1} give unambiguous midpoint N_sep = floor((D_h + D_{h+1})/2)
+            dh_lo = _floor_sqrt_scaled(h_s * s_512 * s_512, a_h_hi, scale_dh)
+            dh_hi = _floor_sqrt_scaled(h_s * s_hi_512 * s_hi_512, a_h_lo, scale_dh) + 1
+            dh1_lo = _floor_sqrt_scaled((h_s + 1) * s_512 * s_512, a_h1_hi, scale_dh)
+            dh1_hi = _floor_sqrt_scaled((h_s + 1) * s_hi_512 * s_hi_512, a_h1_lo, scale_dh) + 1
+            n_sep_lo = (dh_lo + dh1_lo) // (2 * scale_dh)
+            n_sep_hi = (dh_hi + dh1_hi) // (2 * scale_dh)
+            assert n_sep_lo == n_sep_hi, f"Ambiguous midpoint N_sep at h={h_s}"
+            n_sep = n_sep_lo
+            assert n_sep - (h_s + 1) > 512, f"Separating midpoint window violated at h={h_s}"
+
+            c_sep_ub_h = (
+                a_h_hi
+                - (s_512 / n_sep) * (s_512 - S_y2_prefix[h_s])
+                - Fraction(h_s) * (s_512 * s_512) / (n_sep * n_sep)
+            )
+            c_sep_lb_h1 = (
+                a_h1_lo
+                - (s_hi_512 / n_sep) * (s_hi_512 - S_y2_prefix[h_s + 1])
+                - Fraction(h_s + 1) * (s_hi_512 * s_hi_512) / (n_sep * n_sep)
+            )
+            assert c_sep_ub_h < 0 < c_sep_lb_h1, (
+                f"Midpoint separation margin failed at h={h_s}: N_sep={n_sep}"
+            )
+            assert n_h1 <= n_sep < n_h
+            midpoint_sep_certs += 1
+        else:
+            ascent_count += 1
+
+    t_sweep = time.perf_counter() - t_sweep0
+    assert descent_count == 27 and ascent_count == 69 and criterion_matches == 96
+    assert midpoint_sep_certs == 27
+    print(
+        f"\n[EXACT / CERTIFIED PASS] Consecutive-descent sweep h = 32..128 (Prop. prop:descent-criterion, {t_sweep:.3f}s):"
+    )
+    print(
+        f"  Blind certifier + interval-certified h*A_{{h+1}} > (h+1)*A_h: "
+        f"{criterion_matches}/96 exact matches ({descent_count} descents, {ascent_count} ascents); "
+        f"midpoint N=floor((D_h+D_{{h+1}})/2) margin certified on {midpoint_sep_certs}/{descent_count} descents."
+    )
+
+    # 2C(3f) [EXACT / CERTIFIED] Transfer Benchmark on second decreasing deterministic sequence z_n = (3/4)^n
+    q_tr = Fraction(3, 4)
+    s_tr = Fraction(3)
+    b_tr = Fraction(9, 7)
+    assert -s_tr * s_tr / b_tr == Fraction(-7)
+
+    def exact_c_geom(n_val: int, h_val: int) -> Fraction:
+        a_hm = b_tr * (q_tr ** h_val) * (1 - q_tr ** (2 * (n_val - h_val)))
+        s_n = s_tr * (1 - q_tr ** n_val)
+        s_nmh = s_tr * (1 - q_tr ** (n_val - h_val))
+        s_h = s_tr * (1 - q_tr ** h_val)
+        return a_hm - (s_n / n_val) * (s_nmh - s_h) - Fraction(h_val) * (s_n * s_n) / (n_val * n_val)
+
+    def unif_lb_geom(n_val: int, h_val: int) -> Fraction:
+        a_hm = b_tr * (q_tr ** h_val) * (1 - q_tr ** (2 * (n_val - h_val)))
+        return a_hm - (s_tr * s_tr * (q_tr ** h_val)) / n_val - Fraction(h_val) * (s_tr * s_tr) / (n_val * n_val)
+
+    # Cross-check closed-form C_{N, h} against direct summation
+    for n_chk, h_chk in ((39, 10), (50, 10), (214, 20)):
+        z_seq = [q_tr ** k for k in range(1, n_chk + 1)]
+        z_bar = sum(z_seq) / n_chk
+        c_dir = sum((z_seq[i] - z_bar) * (z_seq[i + h_chk] - z_bar) for i in range(n_chk - h_chk))
+        assert c_dir == exact_c_geom(n_chk, h_chk), f"Closed-form C_{{N,h}} mismatch at N={n_chk}, h={h_chk}"
+
+    # Macro-lag lambda = 1/2 check at N = 1,000, h = 500
+    n_mac_tr, h_mac_tr = 1_000, 500
+    s_n_tr = s_tr * (1 - q_tr ** n_mac_tr)
+    b_n_tr = b_tr * (1 - q_tr ** (2 * n_mac_tr))
+    var_n_tr = b_n_tr / n_mac_tr - (s_n_tr / n_mac_tr) ** 2
+    scaled_macro_tr = n_mac_tr * exact_c_geom(n_mac_tr, h_mac_tr) / ((n_mac_tr - h_mac_tr) * var_n_tr)
+    assert Fraction(-7_049_346, 10**6) < scaled_macro_tr < Fraction(-7_049_345, 10**6)
+
+    # Blind threshold certification for z_n = (3/4)^n at h in {10, 20, 30}
+    tr_cases = (
+        (10, 39, Fraction(-3_183, 10**6), Fraction(236, 10**6), 3_525_68, 1_106_170),
+        (20, 214, Fraction(-2_418, 10**8), Fraction(1_342, 10**8), 21_011_23, 1_018_503),
+        (30, 1_088, Fraction(-3_827, 10**10), Fraction(384, 10**10), 108_440_30, 1_003_317),
+    )
+    print(
+        "\n[EXACT / CERTIFIED PASS] Transfer Benchmark z_n = (3/4)^n "
+        f"(Rem. rem:transfer-benchmark, S=3, B=9/7, -S^2/B=-7, N=1000 macro-lag={float(scaled_macro_tr):.6f}):"
+    )
+    for h_tr, exp_n_tr, prev_lim_tr, lb_lim_tr, dh_x1e4, ratio_x1e6 in tr_cases:
+        # D_h^2 = 7 * h * (4/3)^h
+        dh_sq_tr = Fraction(7 * h_tr) * (Fraction(4, 3) ** h_tr)
+        n_cur_tr = max(_ceil_sqrt_fraction(dh_sq_tr, Fraction(1)), h_tr + 2)
+        while unif_lb_geom(n_cur_tr, h_tr) <= 0:
+            n_cur_tr += 1
+        while n_cur_tr - 1 > h_tr and unif_lb_geom(n_cur_tr - 1, h_tr) > 0:
+            n_cur_tr -= 1
+        assert n_cur_tr == exp_n_tr, f"Transfer N_+(z; {h_tr}) mismatch: {n_cur_tr} != {exp_n_tr}"
+        c_prev_tr = exact_c_geom(n_cur_tr - 1, h_tr)
+        c_lb_tr = unif_lb_geom(n_cur_tr, h_tr)
+        assert c_prev_tr < prev_lim_tr < 0
+        assert c_lb_tr > lb_lim_tr > 0
+        assert Fraction(2 * dh_x1e4 - 1, 2 * 10**4) ** 2 < dh_sq_tr < Fraction(2 * dh_x1e4 + 1, 2 * 10**4) ** 2
+        assert (
+            Fraction(2 * ratio_x1e6 - 1, 2 * 10**6) ** 2
+            < Fraction(n_cur_tr * n_cur_tr) / dh_sq_tr
+            < Fraction(2 * ratio_x1e6 + 1, 2 * 10**6) ** 2
+        )
+        prev_tr_s = f"{float(prev_lim_tr):+.3e}"
+        lb_tr_s = f"{float(lb_lim_tr):+.3e}"
+        assert c_prev_tr < Fraction(prev_tr_s) < 0
+        assert c_lb_tr > Fraction(lb_tr_s) > 0
+        print(
+            f"  h={h_tr:2d}: N_+(z;h)={n_cur_tr:4d} (D_h~{dh_x1e4/10**4:9.4f}, N_+/D_h~{ratio_x1e6/10**6:.6f}, "
+            f"C_{{N+-1}} < {prev_tr_s}, C_{{>=N+}} > {lb_tr_s})"
+        )
 
     # 2C(2) & 2C(3b) [EXACT multi-lag punctuated identity] + [EMPIRICAL multi-lag autocorrelations]
     print(f"\n[EXACT + EMPIRICAL] Theorem 2C (b >= 3 on L_n, N = {N_LCM:,}, lags h = 1, 2, 3):")
