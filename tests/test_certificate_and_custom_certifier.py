@@ -1263,12 +1263,15 @@ class TestExpansionCertificate(unittest.TestCase):
         self.assertEqual(cert.terms, (1,))
         self.assertEqual(cert.guarantee_level, "user_assumed_interval_cylinders")
 
-        # Exact match -> OK
+        # Exact match -> OK (must also reflect user-assumed hypothesis, never overclaim)
         res_ok = verify_certificate(
             cert, expansion=custom_v1, assume_interval_cylinders=True
         )
         self.assertTrue(res_ok.ok)
         self.assertEqual(res_ok.status, "OK")
+        self.assertIn("user-assumed interval-cylinder hypothesis", res_ok.detail)
+        self.assertIn("not independently proved for custom expanders", res_ok.detail)
+        self.assertNotIn("certified terms", res_ok.detail.lower())
 
         # Shorter archived prefix under user_assumed_interval_cylinders -> OK_PREFIX_CERTIFIED
         # MUST reflect user-assumed hypothesis and NOT claim unconditional certification.
