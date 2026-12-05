@@ -386,19 +386,57 @@ def legendre_bitstream(b: int, n_primes: int) -> tuple[int, int]:
     For odd primes p_1 = 3, p_2 = 5, ..., p_N, bit j is 1 iff N_b^{(1/2)}(p_j) > 1/2
     (equivalently (b/p_j) = -1), so L_b lies in [num / 2^N, (num + 1) / 2^N].
 
-    Uses O(1) quadratic-reciprocity residue tables for b in {2, 3, 5, 10} and
-    direct integer Euler exponentiation for general bases b >= 2.
+    Packs bits into bytes (`bytearray` + `int.from_bytes`) to avoid O(N^2) big-int
+    shifts on long prefixes, using O(1) quadratic-reciprocity residue tables for
+    b in {2, 3, 5, 10} and direct integer Euler exponentiation for general bases b >= 2.
     """
     b_i = _require_int(b, "b", min_value=2)
     n_i = _require_int(n_primes, "n_primes", min_value=1)
     odd_primes = first_primes(n_i + 1)[1:]
-    num = 0
+    full_bytes = n_i >> 3
+    full_len = full_bytes << 3
+    buf = bytearray(full_bytes)
+
     if b_i in _LEGENDRE_RESIDUE_TABLES:
         mod, tbl = _LEGENDRE_RESIDUE_TABLES[b_i]
-        for p in odd_primes:
+        for byte_idx in range(full_bytes):
+            i = byte_idx << 3
+            buf[byte_idx] = (
+                (tbl[odd_primes[i] % mod] << 7)
+                | (tbl[odd_primes[i + 1] % mod] << 6)
+                | (tbl[odd_primes[i + 2] % mod] << 5)
+                | (tbl[odd_primes[i + 3] % mod] << 4)
+                | (tbl[odd_primes[i + 4] % mod] << 3)
+                | (tbl[odd_primes[i + 5] % mod] << 2)
+                | (tbl[odd_primes[i + 6] % mod] << 1)
+                | tbl[odd_primes[i + 7] % mod]
+            )
+        num = int.from_bytes(buf, "big") if full_bytes else 0
+        for p in odd_primes[full_len:]:
             num = (num << 1) | tbl[p % mod]
     else:
-        for p in odd_primes:
+        for byte_idx in range(full_bytes):
+            i = byte_idx << 3
+            p0 = odd_primes[i]
+            p1 = odd_primes[i + 1]
+            p2 = odd_primes[i + 2]
+            p3 = odd_primes[i + 3]
+            p4 = odd_primes[i + 4]
+            p5 = odd_primes[i + 5]
+            p6 = odd_primes[i + 6]
+            p7 = odd_primes[i + 7]
+            buf[byte_idx] = (
+                ((1 if (pow(b_i, p0 >> 1, p0) << 1) > p0 else 0) << 7)
+                | ((1 if (pow(b_i, p1 >> 1, p1) << 1) > p1 else 0) << 6)
+                | ((1 if (pow(b_i, p2 >> 1, p2) << 1) > p2 else 0) << 5)
+                | ((1 if (pow(b_i, p3 >> 1, p3) << 1) > p3 else 0) << 4)
+                | ((1 if (pow(b_i, p4 >> 1, p4) << 1) > p4 else 0) << 3)
+                | ((1 if (pow(b_i, p5 >> 1, p5) << 1) > p5 else 0) << 2)
+                | ((1 if (pow(b_i, p6 >> 1, p6) << 1) > p6 else 0) << 1)
+                | (1 if (pow(b_i, p7 >> 1, p7) << 1) > p7 else 0)
+            )
+        num = int.from_bytes(buf, "big") if full_bytes else 0
+        for p in odd_primes[full_len:]:
             num = (num << 1) | (1 if (pow(b_i, p >> 1, p) << 1) > p else 0)
     return num, n_i
 
