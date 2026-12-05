@@ -1416,6 +1416,47 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             )
             assert (factor == 4) == eq_cond
 
+    # Corollary cor:k-menu-all-k: constructive all-k equality family v_i=2, u_i=2*P_{i-1}-1
+    p_acc = 1
+    allk_items: list[tuple[int, int, int, Fraction]] = []
+    for _ in range(4):
+        u_i = 2 * p_acc - 1
+        assert math.gcd(u_i, 2) == 1 and math.gcd(u_i, u_i + 2) == 1
+        a_i = 1
+        for part in (u_i, u_i + 2):
+            for pr, ex in _prime_factorization(part).items():
+                a_i *= pr ** ((ex + 1) // 2)
+        assert a_i % 2 == 1 and (u_i * (u_i + 2)) % p_acc != 0 or p_acc == 1
+        assert math.gcd(u_i * (u_i + 2), p_acc) == 1
+        allk_items.append((u_i, u_i + 2, a_i, Fraction(1, 2 * a_i)))
+        p_acc *= u_i * (u_i + 2)
+    assert [(x[0], x[1]) for x in allk_items] == [
+        (1, 3),
+        (5, 7),
+        (209, 211),
+        (9260789, 9260791),
+    ]
+    assert [x[2] for x in allk_items] == [3, 35, 44099, 85762231424099]
+    for i in range(4):
+        for j in range(i + 1, 4):
+            assert math.gcd(allk_items[i][2], allk_items[j][2]) == 1
+    for k_len in range(1, 5):
+        sub_k = allk_items[:k_len]
+        l_k = math.lcm(*(x[2] for x in sub_k))
+        assert math.gcd(l_k, 2) == 1
+        d_joint_k = Fraction(_r_mod_v(2), 2 * l_k)
+        prod_k = Fraction(1)
+        for x in sub_k:
+            prod_k *= x[3]
+        assert d_joint_k == (2 ** (k_len - 1)) * prod_k
+        if k_len <= 2:
+            cnt_k = sum(
+                1
+                for b in range(2, 2 * l_k + 2)
+                if all(_is_ratio_simultaneous(b, x[0], 2) for x in sub_k)
+            )
+            assert cnt_k == 1 and Fraction(cnt_k, 2 * l_k) == d_joint_k
+
     # Benchmark: divisibility criterion vs full-period enumeration as k grows (k = 2, 3, 4)
     # over all C(15, k) menus from the first 15 positive-density ratios in 1 <= u, v <= 8.
     bench_pool_15 = pos_ratios_19[:15]

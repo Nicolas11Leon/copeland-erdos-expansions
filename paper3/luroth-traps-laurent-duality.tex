@@ -1365,6 +1365,21 @@ $(3, 35, 143)$ are pairwise coprime and $v_i' = 1$ for all $i$, we get $L = 15{,
 and $\delta(1/3, 5/7, 11/13) = 1/30{,}030 = 4\,(1/6)(1/70)(1/286)$.
 \end{proof}
 
+\begin{corollary}[Constructive Attainment for Every $k \ge 1$]\label{cor:k-menu-all-k}
+For every $k \ge 1$, the lower bound $\delta(r_1, \dots, r_k) = 2^{k-1} \prod_{i=1}^k \delta(r_i)$
+is attained by fixing $v_i = 2$, setting $P_0 := 1$, and recursively defining
+$u_i := 2 P_{i-1} - 1$ and $P_i := P_{i-1}\, u_i(u_i + 2)$ ($i \ge 1$), with ratios
+$r_i := u_i / (u_i + 2)$ (beginning $1/3,\, 5/7,\, 209/211,\, 9{,}260{,}789/9{,}260{,}791,\, \dots$).
+\end{corollary}
+
+\begin{proof}
+By induction, $P_{i-1}$ is odd, so $u_i = 2P_{i-1} - 1$ is odd (whence $\gcd(u_i, 2) = 1$ with
+$R(2) = 1 > 0$) and $u_i + 2$ is odd. Since $u_i \equiv -1$ and $u_i + 2 \equiv +1 \pmod{P_{i-1}}$,
+every factor $u_i(u_i + 2)$ is coprime to $P_{i-1} = \prod_{j=1}^{i-1} u_j(u_j + 2)$. Thus
+$A_i \mid u_i(u_i + 2)$ are pairwise coprime and odd with $v_i' = 1$, satisfying Case~2 of
+Theorem~\ref{thm:k-menu-bound}(3) for every $k \ge 2$ (and $k = 1$ is trivial).
+\end{proof}
+
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
 direct factorial product.

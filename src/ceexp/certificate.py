@@ -16,7 +16,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Any
+from typing import Any, NoReturn
 
 from . import expansions as _exp
 from .constant import int_from_base_digits, int_from_digits, int_to_digits
@@ -70,13 +70,42 @@ _FUNC_TO_NAME: dict[Callable[..., list[int]], str] = {
 }
 
 
+_PORTABLE_JSON_INT_DIGITS = 600
+_PORTABLE_JSON_INT_THRESHOLD = 10**_PORTABLE_JSON_INT_DIGITS
+_PORTABLE_JSON_INT_BITS = _PORTABLE_JSON_INT_THRESHOLD.bit_length()
+
+
 def _active_engine() -> str:
     return "gmpy2" if _exp.gmpy2 is not None else "stdlib"
 
 
 def _canonical_int_str(value: int) -> str:
     """Format an arbitrary-size integer as canonical decimal ASCII without str-digit limits."""
+    if value.bit_length() < _PORTABLE_JSON_INT_BITS:
+        return str(value)
+    gmpy2_mod = _exp.gmpy2
+    if gmpy2_mod is not None:
+        return str(gmpy2_mod.mpz(value))
     return f"-{int_to_digits(-value)}" if value < 0 else int_to_digits(value)
+
+
+def _reject_json_constant(token: str) -> NoReturn:
+    raise ValueError(f"invalid JSON constant: {token!r}")
+
+
+def _parse_json_int_token(token: str) -> int:
+    """Parse an arbitrary-size JSON integer token without mutating global limits."""
+    limit = sys.get_int_max_str_digits()
+    is_neg = token[0] == "-"
+    digit_len = len(token) - (1 if is_neg else 0)
+    if limit == 0 or digit_len <= limit:
+        return int(token)
+    gmpy2_mod = _exp.gmpy2
+    if gmpy2_mod is not None:
+        return int(gmpy2_mod.mpz(token))
+    if is_neg:
+        return -int_from_digits(token[1:])
+    return int_from_digits(token)
 
 
 def _parse_nonneg_decimal(raw: Any, field: str) -> str:
@@ -122,10 +151,19 @@ def _compute_terms_sha256(terms: Sequence[int]) -> str:
     h = hashlib.sha256(b"ceexp:terms:v1:")
     limit = sys.get_int_max_str_digits()
     safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
+    gmpy2_mod = _exp.gmpy2
     for start in range(0, len(terms), _TERMS_HASH_CHUNK_SIZE):
         chunk = terms[start : start + _TERMS_HASH_CHUNK_SIZE]
         if limit == 0:
-            chunk_str = ",".join(str(int(t)) for t in chunk)
+            if gmpy2_mod is not None:
+                chunk_str = ",".join(
+                    str(gmpy2_mod.mpz(t))
+                    if t.bit_length() >= _PORTABLE_JSON_INT_BITS
+                    else str(int(t))
+                    for t in chunk
+                )
+            else:
+                chunk_str = ",".join(str(int(t)) for t in chunk)
         else:
             parts: list[str] = []
             for raw_t in chunk:
@@ -141,6 +179,10 @@ def _compute_terms_sha256(terms: Sequence[int]) -> str:
     return h.hexdigest()
 
 
+def _int_or_none_json(value: int | None) -> str:
+    return "null" if value is None else _canonical_int_str(value)
+
+
 def _compute_interval_sha256(
     algorithm: str,
     base: int,
@@ -151,21 +193,37 @@ def _compute_interval_sha256(
     guarantee_level: str = GUARANTEE_BUILTIN,
     guard: int | None = None,
 ) -> str:
-    meta = json.dumps(
-        {
-            "algorithm": algorithm,
-            "base": base,
-            "den": den,
-            "guarantee_level": guarantee_level,
-            "guard": guard,
-            "hi_num": hi_num,
-            "lo_num": lo_num,
-            "max_terms": max_terms,
-        },
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    return hashlib.sha256(b"ceexp:interval:v2:" + meta).hexdigest()
+    if (
+        base.bit_length() < _PORTABLE_JSON_INT_BITS
+        and (max_terms is None or max_terms.bit_length() < _PORTABLE_JSON_INT_BITS)
+        and (guard is None or guard.bit_length() < _PORTABLE_JSON_INT_BITS)
+    ):
+        meta_str = json.dumps(
+            {
+                "algorithm": algorithm,
+                "base": base,
+                "den": den,
+                "guarantee_level": guarantee_level,
+                "guard": guard,
+                "hi_num": hi_num,
+                "lo_num": lo_num,
+                "max_terms": max_terms,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+    else:
+        meta_str = (
+            f'{{"algorithm":{json.dumps(algorithm)},'
+            f'"base":{_canonical_int_str(base)},'
+            f'"den":{json.dumps(den)},'
+            f'"guarantee_level":{json.dumps(guarantee_level)},'
+            f'"guard":{_int_or_none_json(guard)},'
+            f'"hi_num":{json.dumps(hi_num)},'
+            f'"lo_num":{json.dumps(lo_num)},'
+            f'"max_terms":{_int_or_none_json(max_terms)}}}'
+        )
+    return hashlib.sha256(b"ceexp:interval:v2:" + meta_str.encode("utf-8")).hexdigest()
 
 
 def _validate_guard(guard: int | None) -> int | None:
@@ -322,10 +380,13 @@ class ExpansionCertificate:
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the certificate to a JSON-compatible dictionary."""
-        limit = sys.get_int_max_str_digits()
-        # Keep standard JSON ints when within Python's str-digit limit; fall back to
-        # exact decimal strings for huge denominators (e.g. deep greedy Egyptian terms).
-        if limit == 0 or all(abs(t).bit_length() * _exp.LOG10_2 < limit - 16 for t in self.terms):
+        # Emit terms as canonical decimal strings whenever any term exceeds the
+        # fixed portable threshold (_PORTABLE_JSON_INT_DIGITS = 600 < Python's min 640),
+        # regardless of the emitter's sys.get_int_max_str_digits().
+        if all(
+            t.bit_length() < _PORTABLE_JSON_INT_BITS or abs(t) < _PORTABLE_JSON_INT_THRESHOLD
+            for t in self.terms
+        ):
             serialized_terms: list[int] | list[str] = list(self.terms)
         else:
             serialized_terms = [_canonical_int_str(t) for t in self.terms]
@@ -406,7 +467,15 @@ class ExpansionCertificate:
         if not isinstance(raw_terms, list | tuple):
             raise ValueError("terms must be a sequence")
         terms = tuple(_parse_int_term(t) for t in raw_terms)
-        for fld in ("terms_sha256", "interval_sha256", "ceexp_version", "engine"):
+        for fld in (
+            "lo_num",
+            "hi_num",
+            "den",
+            "terms_sha256",
+            "interval_sha256",
+            "ceexp_version",
+            "engine",
+        ):
             if not isinstance(data[fld], str):
                 raise ValueError(f"{fld} must be a string")
         if "guarantee_level" in data:
@@ -452,7 +521,17 @@ class ExpansionCertificate:
     @classmethod
     def from_json(cls, payload: str) -> ExpansionCertificate:
         """Deserialize an ``ExpansionCertificate`` from a JSON string."""
-        data = json.loads(payload)
+        try:
+            data = json.loads(payload, parse_constant=_reject_json_constant)
+        except ValueError as exc:
+            msg = str(exc)
+            if "int_max_str_digits" not in msg and "Exceeds the limit" not in msg:
+                raise
+            data = json.loads(
+                payload,
+                parse_int=_parse_json_int_token,
+                parse_constant=_reject_json_constant,
+            )
         if not isinstance(data, dict):
             raise ValueError("certificate JSON root must be an object")
         return cls.from_dict(data)

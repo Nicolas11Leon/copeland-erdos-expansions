@@ -610,9 +610,59 @@ def certify_threshold_blind(
         a_m_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(2, m_pos))
     eps_a_m_h = (r_rat ** h) * eps_b_m
     s_h = s_prefix[h]
-    assert s_hi_m > s_hi_m - s_h > 0
+    assert s_hi_m >= s_hi_m - s_h > 0
 
     n_cand = _ceil_sqrt_fraction(h * s_m * s_m, a_m_h + eps_a_m_h)
+    n_tail = h + m_pos + 1
+    c_tail_lb = (
+        a_m_h
+        - (s_hi_m / n_tail) * (s_hi_m - s_h)
+        - Fraction(h) * (s_hi_m * s_hi_m) / (n_tail * n_tail)
+    )
+    if c_tail_lb > 0:
+        # Short-prefix regime: N_+(h) <= h + m_pos; certify [h+1, h+m_pos] exactly
+        # and combine with the uniform tail lower bound c_tail_lb for all N > h + m_pos.
+        c_exact: dict[int, Fraction] = {}
+        if m_pos == 512 and h <= 128:
+            s_int = [0]
+            for v in z_int_640:
+                s_int.append(s_int[-1] + v)
+            s_h_int = s_int[h]
+            a_cur_int = 0
+            for k in range(1, m_pos + 1):
+                n_val = h + k
+                a_cur_int += z_int_640[k - 1] * z_int_640[k - 1 + h]
+                sn_int = s_int[n_val]
+                num_int = (
+                    n_val * n_val * a_cur_int
+                    - n_val * sn_int * (s_int[n_val - h] - s_h_int)
+                    - h * sn_int * sn_int
+                )
+                c_exact[n_val] = Fraction(num_int, n_val * n_val * l_640_sq)
+        else:
+            a_cur = Fraction(0)
+            for k in range(1, m_pos + 1):
+                n_val = h + k
+                a_cur += y2_frac[k - 1] * y2_frac[k - 1 + h]
+                sn = s_prefix[n_val]
+                c_exact[n_val] = (
+                    a_cur
+                    - (sn / n_val) * (s_prefix[n_val - h] - s_h)
+                    - Fraction(h) * (sn * sn) / (n_val * n_val)
+                )
+        nonpos = [n_val for n_val, c_val in c_exact.items() if c_val <= 0]
+        n_cur = (max(nonpos) + 1) if nonpos else (h + 1)
+        c_prev_ub = c_exact[n_cur - 1] if n_cur > h + 1 else Fraction(0)
+        c_unif_lb = min(
+            [c_tail_lb, *(c_exact[n_val] for n_val in range(n_cur, h + m_pos + 1))]
+        )
+        assert n_cur == h + 1 or c_prev_ub < 0, (
+            f"Upper bound C_{{N+-1, h}} < 0 failed at h={h}, N={n_cur}"
+        )
+        assert c_unif_lb > 0, (
+            f"Uniform lower bound C_{{>=N+, h}} > 0 failed at h={h}, N={n_cur}"
+        )
+        return n_cur, c_prev_ub, c_unif_lb, a_m_h, a_m_h + eps_a_m_h, n_cand
 
     # Exact integer quadratic representation of N^2 * c_unif_lb(N):
     # a_m_h * N^2 - s_hi_m * (s_hi_m - s_h) * N - h * s_hi_m^2 > 0
@@ -985,6 +1035,12 @@ def verify_theorem_2() -> None:
     )
     # Smoke-test single-argument blind API certify_threshold_blind(h) with zero context
     assert certify_threshold_blind(32)[0] == 912
+    for h_sm, exp_sm in ((1, 13), (2, 13), (8, 36), (16, 124), (24, 340)):
+        n_sm, c_prev_sm, c_lb_sm, _, _, _ = certify_threshold_blind(h_sm, ctx=cert_ctx)
+        assert n_sm == exp_sm, f"Short-lag blind N_+({h_sm}) mismatch: {n_sm} != {exp_sm}"
+        assert c_prev_sm < 0 < c_lb_sm
+    assert certify_threshold_blind(1)[0] == 13
+    assert certify_threshold_blind(24)[0] == 340
 
     # (h, expected_N_+(h), strict_prev_ub, strict_unif_lb, rounded_S_sqrt_h_Ah_x100, rounded_root_x1e6)
     pos_cases = (

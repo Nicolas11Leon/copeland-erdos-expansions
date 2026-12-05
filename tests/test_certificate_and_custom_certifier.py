@@ -5,10 +5,14 @@ import functools
 import hashlib
 import json
 import math
+import os
+import subprocess
+import sys
 import unittest
 import warnings
 from dataclasses import replace
 from fractions import Fraction
+from pathlib import Path
 from unittest import mock
 
 import ceexp
@@ -1377,6 +1381,92 @@ class TestExpansionCertificate(unittest.TestCase):
         self.assertEqual(r_mis.status, "TERMS_MISMATCH")
         for peak in (peak_ok, peak_pfx, peak_nm, peak_mis):
             self.assertLess(peak, 512 * 1024)
+
+    def test_portable_json_int_max_str_digits_640_and_legacy_reader(self) -> None:
+        # Threshold boundary: 600-digit term stays JSON int; 601-digit & 901-digit emit as str
+        # regardless of emitter's int_max_str_digits setting.
+        x_600 = Fraction(1, 10**599)
+        c_600 = certify_rational_interval("greedy_egyptian", x_600, x_600, max_terms=1)
+        self.assertIsInstance(json.loads(c_600.to_json())["terms"][0], int)
+
+        x_601 = Fraction(1, 10**600)
+        c_601 = certify_rational_interval("greedy_egyptian", x_601, x_601, max_terms=1)
+        self.assertIsInstance(json.loads(c_601.to_json())["terms"][0], str)
+
+        x_901 = Fraction(1, 10**900)
+        cert_901 = certify_rational_interval("greedy_egyptian", x_901, x_901, max_terms=1)
+        self.assertEqual(cert_901.terms, (10**900,))
+        portable_json = cert_901.to_json()
+        self.assertIsInstance(json.loads(portable_json)["terms"][0], str)
+
+        # Legacy unquoted JSON payload where the 901-digit term is written as a bare JSON number
+        legacy_raw_json = portable_json.replace(f'["{10**900}"]', f"[{10**900}]", 1)
+        self.assertIn(f'"terms": [{10**900}]', legacy_raw_json)
+
+        # Subprocess running python3 -X int_max_str_digits=640 (minimum CPython limit)
+        probe = r"""
+import json
+import sys
+from ceexp import ExpansionCertificate, verify_certificate
+
+assert sys.get_int_max_str_digits() == 640
+portable_json, legacy_raw_json, expected_sha = json.loads(sys.stdin.read())
+
+# 1. New portable JSON emitted under default 4300 loads and verifies OK under 640
+c_port = ExpansionCertificate.from_json(portable_json)
+v_port = verify_certificate(c_port)
+assert v_port.ok and v_port.status == "OK", v_port
+assert c_port.terms_sha256 == expected_sha
+assert sys.get_int_max_str_digits() == 640
+
+# 2. Legacy raw-number JSON (>640 digits) ALSO loads and verifies OK without mutating limit
+c_leg = ExpansionCertificate.from_json(legacy_raw_json)
+v_leg = verify_certificate(c_leg)
+assert v_leg.ok and v_leg.status == "OK", v_leg
+assert c_leg == c_port
+assert sys.get_int_max_str_digits() == 640
+
+# 3. Malformed JSON, non-standard constants, floats, and invalid metadata types raise ValueError
+compact_legacy = legacy_raw_json.replace('": ', '":')
+huge_num = "1" + "0" * 900
+bad_payloads = [
+    '{"terms": [123',
+    '{"terms": [' + huge_num,
+    '{"terms": [NaN]}',
+    '{"terms": [' + huge_num + ', NaN]}',
+    '{"terms": [0' + huge_num + ']}',
+    '{"terms": [1.5]}',
+    '{"terms": [' + huge_num + '.5]}',
+    compact_legacy.replace('"algorithm":"greedy_egyptian"', '"algorithm":' + huge_num),
+    compact_legacy.replace('"digits":null', '"digits":' + huge_num),
+    compact_legacy.replace('"lo_num":"1"', '"lo_num":1'),
+    compact_legacy.replace('"lo_num":"1"', '"lo_num":' + huge_num),
+    compact_legacy.replace('"base":10', '"base":"10"'),
+    compact_legacy.replace('"max_terms":1', '"max_terms":"1"'),
+]
+for idx, bad in enumerate(bad_payloads):
+    try:
+        ExpansionCertificate.from_json(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f"bad payload #{idx} did not raise ValueError")
+assert sys.get_int_max_str_digits() == 640
+"""
+        env = os.environ.copy()
+        src_dir = str(Path(__file__).resolve().parents[1] / "src")
+        existing_pp = env.get("PYTHONPATH", "")
+        pp_parts = [p for p in existing_pp.split(os.pathsep) if p] if existing_pp else []
+        if src_dir not in pp_parts:
+            env["PYTHONPATH"] = os.pathsep.join([src_dir, *pp_parts])
+        proc = subprocess.run(
+            [sys.executable, "-X", "int_max_str_digits=640", "-c", probe],
+            input=json.dumps([portable_json, legacy_raw_json, cert_901.terms_sha256]),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
 
 
 if __name__ == "__main__":
