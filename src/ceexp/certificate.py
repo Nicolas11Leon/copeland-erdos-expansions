@@ -1063,39 +1063,57 @@ def verify_certificate(
                 canonical_algo, fn, lo_v, hi_v, den_v, cert.max_terms, cert.guard
             )
 
-    cert_terms = list(cert.terms)
-    expected_terms = [int(t) for t in recomputed]
+    cert_terms = cert.terms
+    n_cert = len(cert_terms)
+    n_exp = len(recomputed)
 
-    if cert_terms == expected_terms:
-        return CertificateVerification(
-            ok=True,
-            status="OK",
-            detail=f"verified {len(cert_terms)} certified terms for {cert.algorithm}",
-            expected_terms_sha256=expected_terms_sha,
-            expected_interval_sha256=expected_interval_sha,
-        )
-
-    if len(cert_terms) < len(expected_terms) and expected_terms[: len(cert_terms)] == cert_terms:
+    if n_cert <= n_exp and all(a == b for a, b in zip(cert_terms, recomputed)):
+        if n_cert == n_exp:
+            return CertificateVerification(
+                ok=True,
+                status="OK",
+                detail=f"verified {n_cert} certified terms for {cert.algorithm}",
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
         if strict_maximal:
             return CertificateVerification(
                 ok=False,
                 status="NON_MAXIMAL_PREFIX",
                 detail=(
-                    f"archived {len(cert_terms)} terms form a strict certified prefix of the "
-                    f"{len(expected_terms)} maximal terms certified by the current engine "
-                    f"(strict_maximal=True)"
+                    (
+                        f"archived {n_cert} terms form a strict prefix of the "
+                        f"{n_exp} maximal terms returned by the current engine "
+                        f"(strict_maximal=True)"
+                    )
+                    if cert.guarantee_level == GUARANTEE_USER_ASSUMED
+                    else (
+                        f"archived {n_cert} terms form a strict certified prefix of the "
+                        f"{n_exp} maximal terms certified by the current engine "
+                        f"(strict_maximal=True)"
+                    )
                 ),
                 expected_terms_sha256=expected_terms_sha,
                 expected_interval_sha256=expected_interval_sha,
             )
+        prefix_detail = (
+            (
+                f"verified {n_cert} archived terms for {cert.algorithm}; "
+                f"archived prefix matches under the user-assumed interval-cylinder hypothesis "
+                f"(not independently proved for custom expanders), while the current engine "
+                f"returns a longer prefix of length {n_exp}"
+            )
+            if cert.guarantee_level == GUARANTEE_USER_ASSUMED
+            else (
+                f"verified {n_cert} archived certified terms for {cert.algorithm}; "
+                f"all archived terms remain mathematically certified (current engine certifies "
+                f"a longer maximal prefix of length {n_exp})"
+            )
+        )
         return CertificateVerification(
             ok=True,
             status="OK_PREFIX_CERTIFIED",
-            detail=(
-                f"verified {len(cert_terms)} archived certified terms for {cert.algorithm}; "
-                f"all archived terms remain mathematically certified (current engine certifies "
-                f"a longer maximal prefix of length {len(expected_terms)})"
-            ),
+            detail=prefix_detail,
             expected_terms_sha256=expected_terms_sha,
             expected_interval_sha256=expected_interval_sha,
         )
@@ -1104,8 +1122,8 @@ def verify_certificate(
         ok=False,
         status="TERMS_MISMATCH",
         detail=(
-            f"re-certified {len(expected_terms)} terms do not match certificate "
-            f"({len(cert_terms)} terms)"
+            f"re-certified {n_exp} terms do not match certificate "
+            f"({n_cert} terms)"
         ),
         expected_terms_sha256=expected_terms_sha,
         expected_interval_sha256=expected_interval_sha,

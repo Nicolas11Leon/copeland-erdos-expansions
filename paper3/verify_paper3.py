@@ -1217,6 +1217,41 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             joint_adm_total += adm_joint
     assert joint_pair_count == 276
 
+    # Remark rem:no-independence: verify that NO two positive-density ratios among the 24
+    # are independent; every non-mutually-exclusive positive-density pair satisfies
+    # delta(r1, r2) / (delta(r1)*delta(r2)) == gcd(A1, A2)*g / R(g) >= 2 (g = gcd(v1, v2)),
+    # with equality attained by (1/2, 1/6).
+    no_indep_pos_pairs = 0
+    for idx1 in range(len(joint_ratios)):
+        u1, v1 = joint_ratios[idx1]
+        A1, R1, _ = ratio_params[(u1, v1)]
+        if R1 == 0:
+            continue
+        d1 = Fraction(R1, A1 * v1)
+        for idx2 in range(idx1 + 1, len(joint_ratios)):
+            u2, v2 = joint_ratios[idx2]
+            A2, R2, _ = ratio_params[(u2, v2)]
+            if R2 == 0:
+                continue
+            d2 = Fraction(R2, A2 * v2)
+            L = math.lcm(A1, A2)
+            V = math.lcm(v1, v2)
+            if math.gcd(L, V) > 1:
+                continue
+            no_indep_pos_pairs += 1
+            assert (v1 % 2) == (v2 % 2)
+            d_joint = Fraction(_r_mod_v(V), L * V)
+            g_v = math.gcd(v1, v2)
+            factor = Fraction(math.gcd(A1, A2) * g_v, _r_mod_v(g_v))
+            assert d_joint == factor * d1 * d2
+            assert factor >= 2
+            assert d_joint != d1 * d2
+    assert no_indep_pos_pairs == joint_pos_count == 50
+    # Equality case (1/2, 1/6) -> (u,v) = (1,1) and (1,5)
+    assert math.gcd(ratio_params[(1, 1)][0], ratio_params[(1, 5)][0]) == 2
+    assert math.gcd(1, 5) == 1
+    assert Fraction(2 * 1, _r_mod_v(1)) == 2
+
     # Arithmetic-probability menu {1/3, 2/3, 1/6}: (1,2), (2,1), (1,5)
     menu_uv = [(1, 2), (2, 1), (1, 5)]
     A_13, R_13, _ = ratio_params[(1, 2)]

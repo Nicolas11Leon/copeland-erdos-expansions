@@ -627,7 +627,7 @@ def verify_theorem_2() -> None:
     # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
     M_CERT = 1_024
     H_CERT = (1, 2, 3, 4, 5, 6, 8)
-    max_h = 128
+    max_h = 256
     y2_frac = [Fraction(pow(2, n, L_vals[n - 1]), L_vals[n - 1]) for n in range(1, M_CERT + max_h + 1)]
     assert y2_frac[0] == 0 and y2_frac[1] == 0
     assert all(y2_frac[n - 1] > 0 for n in range(3, M_CERT + max_h + 1))
@@ -848,50 +848,62 @@ def verify_theorem_2() -> None:
     e_hi = e_lo + Fraction(1, math.factorial(14) * 14)
     assert Fraction(11_658_215, 10**7) ** 2 < e_lo / 2 <= e_hi / 2 < Fraction(11_658_225, 10**7) ** 2
 
-    M_POS = 512
-    S_512 = S_y2_prefix[M_POS]
-    eps_S_512 = (r_rat ** (M_POS + 1)) / (1 - r_rat)
-    eps_B_512 = (r_rat ** (2 * M_POS + 2)) / (1 - r_rat * r_rat)
-    S_hi_512 = S_512 + eps_S_512
+    pos_params = {}
+    for m_pos in (512, 1_024):
+        s_m = S_y2_prefix[m_pos]
+        eps_s_m = (r_rat ** (m_pos + 1)) / (1 - r_rat)
+        eps_b_m = (r_rat ** (2 * m_pos + 2)) / (1 - r_rat * r_rat)
+        pos_params[m_pos] = (s_m, s_m + eps_s_m, eps_b_m)
 
-    # (h, N_+(h), strict_prev_ub, strict_unif_lb, rounded_S_sqrt_h_Ah_x100, rounded_root_x1e6)
+    # (h, m_pos, N_+(h), strict_prev_ub, strict_unif_lb, rounded_S_sqrt_h_Ah_x100, rounded_root_x1e6)
     pos_cases = (
-        (32, 912, Fraction(-254_700, 10**12), Fraction(530_560, 10**12), 90_570, 1_237_371),
-        (40, 9_307, Fraction(-476_200, 10**15), Fraction(442_000, 10**15), 928_819, 1_256_667),
-        (48, 15_351, Fraction(-174_900, 10**15), Fraction(70_200, 10**15), 1_534_545, 1_222_394),
-        (64, 284_154, Fraction(-37_760, 10**18), Fraction(13_750, 10**18), 28_412_784, 1_216_779),
-        (96, 9_710_626, Fraction(-9_854, 10**22), Fraction(9_509, 10**22), 971_061_979, 1_182_453),
-        (128, 6_334_673_162, Fraction(-8_518, 10**30), Fraction(7_817, 10**31), 633_467_314_772, 1_192_823),
+        (32, 512, 912, Fraction(-254_700, 10**12), Fraction(530_560, 10**12), 90_570, 1_237_371),
+        (40, 512, 9_307, Fraction(-476_200, 10**15), Fraction(442_000, 10**15), 928_819, 1_256_667),
+        (41, 512, 7_494, Fraction(-654_400, 10**15), Fraction(1_147_000, 10**15), 748_401, 1_243_098),
+        (48, 512, 15_351, Fraction(-174_900, 10**15), Fraction(70_200, 10**15), 1_534_545, 1_222_394),
+        (64, 512, 284_154, Fraction(-37_760, 10**18), Fraction(13_750, 10**18), 28_412_784, 1_216_779),
+        (96, 512, 9_710_626, Fraction(-9_854, 10**22), Fraction(9_509, 10**22), 971_061_979, 1_182_453),
+        (128, 512, 6_334_673_162, Fraction(-8_518, 10**30), Fraction(7_817, 10**31), 633_467_314_772, 1_192_823),
+        (
+            256,
+            1_024,
+            1_589_097_205_322_085_199,
+            Fraction(-1_777, 10**56),
+            Fraction(1_160, 10**54),
+            158_909_720_532_208_519_112,
+            1_177_872,
+        ),
     )
 
     print(
-        f"\n[EXACT / CERTIFIED PASS] General permanent-positivity threshold N_+(h) "
-        f"(Cor. cor:permanent-positivity, M={M_POS} exact products + RS tail):"
+        "\n[EXACT / CERTIFIED PASS] General permanent-positivity threshold N_+(h) "
+        "(Cor. cor:permanent-positivity, M=512 for h<=128, M=1024 for h=256 + RS tail):"
     )
     print(
-        f"  {'h':>3} | {'N_+(h) [exact]':>15} | {'C_{N+-1,h} ub [exact]':>21} | "
-        f"{'C_{>=N+,h} lb [exact]':>21} | {'S*sqrt(h/A_h)':>15} | {'N_+(h)^(1/h)':>12}"
+        f"  {'h':>3} | {'N_+(h) [exact]':>25} | {'C_{N+-1,h} ub [exact]':>21} | "
+        f"{'C_{>=N+,h} lb [exact]':>21} | {'S*sqrt(h/A_h)':>28} | {'N_+(h)^(1/h)':>12}"
     )
-    print("  " + "-" * 102)
-    for h, n_plus, prev_ub_lim, unif_lb_lim, asymp_x100, root_x1e6 in pos_cases:
+    print("  " + "-" * 124)
+    for h, m_pos, n_plus, prev_ub_lim, unif_lb_lim, asymp_x100, root_x1e6 in pos_cases:
+        S_m, S_hi_m, eps_B_m = pos_params[m_pos]
         n_prev = n_plus - 1
-        assert n_prev - h > M_POS > 101
-        A_512_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(M_POS))
+        assert n_prev - h > m_pos > 101
+        A_m_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(m_pos))
         S_h = S_y2_prefix[h]
-        assert S_hi_512 > S_hi_512 - S_h > 0
-        eps_A_512_h = (r_rat ** h) * eps_B_512
+        assert S_hi_m > S_hi_m - S_h > 0
+        eps_A_m_h = (r_rat ** h) * eps_B_m
 
         # Exact upper bound at N = N_+(h) - 1 proving C_{N_+(h)-1, h} < 0
         c_prev_ub = (
-            (A_512_h + eps_A_512_h)
-            - (S_512 / n_prev) * (S_512 - S_h)
-            - Fraction(h) * (S_512 * S_512) / (n_prev * n_prev)
+            (A_m_h + eps_A_m_h)
+            - (S_m / n_prev) * (S_m - S_h)
+            - Fraction(h) * (S_m * S_m) / (n_prev * n_prev)
         )
         # Exact uniform lower bound for ALL N >= N_+(h) proving C_{N, h} > 0
         c_unif_lb = (
-            A_512_h
-            - (S_hi_512 / n_plus) * (S_hi_512 - S_h)
-            - Fraction(h) * (S_hi_512 * S_hi_512) / (n_plus * n_plus)
+            A_m_h
+            - (S_hi_m / n_plus) * (S_hi_m - S_h)
+            - Fraction(h) * (S_hi_m * S_hi_m) / (n_plus * n_plus)
         )
         assert c_prev_ub < prev_ub_lim < 0, f"Negativity check failed for h={h}"
         assert c_unif_lb > unif_lb_lim > 0, f"Uniform positivity check failed for h={h}"
@@ -913,9 +925,10 @@ def verify_theorem_2() -> None:
             < Fraction(2 * root_x1e6 + 1, 2 * 10**6) ** h
         ), f"Root N_+(h)^(1/h) bracket failed for h={h}"
 
+        asymp_str = f"{asymp_x100 // 100:,}.{asymp_x100 % 100:02d}"
         print(
-            f"  {h:3d} | {n_plus:15,d} | < {float(c_prev_ub):+19.4e} | "
-            f"> {float(c_unif_lb):+19.4e} | {asymp_x100 / 100:15.2f} | {root_x1e6 / 10**6:12.6f}"
+            f"  {h:3d} | {n_plus:25,d} | < {float(c_prev_ub):+19.4e} | "
+            f"> {float(c_unif_lb):+19.4e} | {asymp_str:>28} | {root_x1e6 / 10**6:12.6f}"
         )
     print(f"  Asymptotic growth rate limit sqrt(e/2) = {math.sqrt(math.e / 2):.6f} (certified in (1.1658215, 1.1658225)).")
 

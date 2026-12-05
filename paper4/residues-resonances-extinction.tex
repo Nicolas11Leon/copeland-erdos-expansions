@@ -94,7 +94,7 @@ separating proved theorems from quantitative conjectures:
     $35 \le N \le 911$, and $\widehat{\rho}_{32}(2; N) > 0$ unconditionally for all $N \ge 912$ toward
     $\rho_{32}(2) \approx +0.00037892$, while in general the permanent-positivity threshold $N_+(h)$
     satisfies $N_+(h) \sim S\sqrt{h/A_h}$ and $\lim_{h \to \infty} N_+(h)^{1/h} = \sqrt{e/2} \approx 1.165822$,
-    certified in exact rational arithmetic up to $N_+(128) = 6{,}334{,}673{,}162$); for $b \ge 3$ and every
+    certified in exact rational arithmetic up to $N_+(256) = 1{,}589{,}097{,}205{,}322{,}085{,}199$); for $b \ge 3$ and every
     fixed lag $h \ge 1$, we prove conditionally that if $(y_n)$ is equidistributed in $[0,1)$,
     then its lag-$h$ sample autocorrelation converges to $b^{-h}$.
 
@@ -1021,10 +1021,11 @@ for all $N \ge N_0$). Then:
       \qquad
       \lim_{h \to \infty} N_+(h)^{1/h} = \sqrt{\frac{e}{2}} \approx 1.165822.
     \]
-  \item Using $M = 512$ exact products and the Rosser--Schoenfeld geometric tail bound~\eqref{eq:rs-decay},
-    the thresholds $N_+(h)$ for $h \in \{32, 40, 48, 64, 96, 128\}$ are unconditionally certified in
-    exact rational arithmetic to equal the values in Table~\ref{tab:permanent-positivity}, reaching
-    $N_+(128) = 6{,}334{,}673{,}162$.
+  \item Using $M = 512$ exact products for $h \le 128$ (and $M = 1{,}024$ for $h = 256$) together
+    with the Rosser--Schoenfeld geometric tail bound~\eqref{eq:rs-decay}, the thresholds $N_+(h)$
+    for $h \in \{32, 40, 41, 48, 64, 96, 128, 256\}$ are unconditionally certified in exact rational
+    arithmetic to equal the values in Table~\ref{tab:permanent-positivity}, capturing the local drop
+    $N_+(41) = 7{,}494 < 9{,}307 = N_+(40)$ and reaching $N_+(256) = 1{,}589{,}097{,}205{,}322{,}085{,}199$.
 \end{enumerate}
 \end{corollary}
 
@@ -1076,9 +1077,9 @@ $N \ge \frac{1}{2} N_*(h)$ and $h \ge h_0$:
       \le \frac{2 C_q q}{(1 - q)\sqrt{h}}\, q^h A_h^{1/2}
       = A_h \cdot \frac{2 C_q q}{(1 - q)\sqrt{h}} \left(\frac{q}{A_h^{1/(2h)}}\right)^h.
     \]
-    Because $A_h^{1/(2h)} \to \sqrt{2/e} > q$, the middle term is $o(A_h)$ uniformly in
-    $N \ge \frac{1}{2} N_*(h)$ as $h \to \infty$ (exponentially suppressed at rate
-    $(2/e)^{3h/2}$ relative to $A_h \asymp (2/e)^h$).
+    Because $A_h^{1/(2h)} \to \sqrt{2/e} > q$, we have $q / A_h^{1/(2h)} \to q\sqrt{e/2} < 1$, so the
+    middle term is $o(A_h)$ uniformly in $N \ge \frac{1}{2} N_*(h)$ as $h \to \infty$
+    (exponentially small relative to $A_h = (2/e)^{h + o(h)}$).
 
   \item \emph{Prefix sum.} We have
     $0 \le S - S_N \le \frac{C_q q}{1 - q} q^N \le \frac{C_q q}{1 - q} q^{\frac{1}{2}N_*(h)} \to 0$
@@ -1113,8 +1114,9 @@ $N_+(h) \ge N_1 + 1 > (1 - \varepsilon/2) N_*(h) > (1 - \varepsilon) N_*(h)$. Si
 $\varepsilon \in (0, \frac{1}{2})$ is arbitrary, $N_+(h) \sim N_*(h) = S\sqrt{h/A_h}$ as
 $h \to \infty$, and taking $h$-th roots gives $\lim_{h \to \infty} N_+(h)^{1/h} = \sqrt{e/2} \approx 1.165822$.
 
-For the exact certification of part~(2), take $M = 512 > 101$ and let $N_0$ be any candidate
-threshold in Table~\ref{tab:permanent-positivity}; in every case $N_0 - 1 - h > M$. Since
+For the exact certification of part~(2), take $M = 512 > 101$ for $h \le 128$ (and $M = 1{,}024$ for
+$h = 256$) and let $N_0$ be the corresponding candidate threshold in
+Table~\ref{tab:permanent-positivity}; in every case $N_0 - 1 - h > M$. Since
 $y_n > 0$ for all $n \ge 3$ and $0 < y_n < r^n$ for all $n \ge 101$ with $r = 864/1000$
 by~\eqref{eq:rs-decay}, we have $A_{h, N_0 - 1 - h} < A_{h, M} + r^h \epsilon_B^{\max}$ (with
 $\epsilon_B^{\max} := r^{2M+2}/(1 - r^2)$), $S_{N_0 - 1} > S_M$, and
@@ -1137,21 +1139,23 @@ the resulting lower bound is strictly increasing in $N \ge N_0$:
 \]
 Exact \texttt{Fraction} evaluation in \texttt{verify\_paper4.py} certifies that the upper bound at
 $N_0 - 1$ is strictly negative (forcing $N_+(h) \ge N_0$) and the uniform lower bound at $N_0$ is
-strictly positive (forcing $C_{N, h} > 0$ for all $N \ge N_0$, hence $N_+(h) \le N_0$) across all six
-lags in Table~\ref{tab:permanent-positivity}.
+strictly positive (forcing $C_{N, h} > 0$ for all $N \ge N_0$, hence $N_+(h) \le N_0$) across all
+eight lags in Table~\ref{tab:permanent-positivity}.
 \end{proof}
 
 \begin{table}[ht]
 \centering
 \caption{Certified permanent-positivity thresholds $N_+(h)$ on the base-$2$ punctuated orbit
 $y_n = (2^n \bmod L_n)/L_n$ (Corollary~\ref{cor:permanent-positivity}). Every row is unconditionally
-certified in exact \texttt{Fraction} arithmetic using $M = 512$ exact products and the
-Rosser--Schoenfeld geometric tail bound~\eqref{eq:rs-decay}: $C_{N_+(h)-1, h} < 0$ rules out any
-smaller threshold, while the monotone lower bound proves $C_{N, h} > 0$ for all $N \ge N_+(h)$.
-Asymptotic predictors $S\sqrt{h/A_h}$ and $N_+(h)^{1/h}$ are likewise certified via exact
-\texttt{Fraction} brackets ($M = 1{,}024$), approaching $\sqrt{e/2} \approx 1.165822$.}\label{tab:permanent-positivity}
-\small
-\setlength{\tabcolsep}{4.5pt}
+certified in exact \texttt{Fraction} arithmetic using $M = 512$ exact products for $h \le 128$
+($M = 1{,}024$ for $h = 256$) and the Rosser--Schoenfeld geometric tail bound~\eqref{eq:rs-decay}:
+$C_{N_+(h)-1, h} < 0$ rules out any smaller threshold, while the monotone lower bound proves
+$C_{N, h} > 0$ for all $N \ge N_+(h)$. The asymptotic predictor $S\sqrt{h/A_h}$ (which grows
+unboundedly and satisfies $N_+(h) \sim S\sqrt{h/A_h}$) and the $h$-th root $N_+(h)^{1/h}$ (which
+converges to $\sqrt{e/2} \approx 1.165822$) are likewise certified via exact \texttt{Fraction}
+brackets ($M = 1{,}024$).}\label{tab:permanent-positivity}
+\footnotesize
+\setlength{\tabcolsep}{2.8pt}
 \begin{tabular}{@{}rrrrrr@{}}
 \toprule
 $h$ & $N_+(h)$ & $C_{N_+(h)-1, h}$ bound & $C_{N, h}$ bound ($N \ge N_+$) & $S\sqrt{h/A_h}$ & $N_+(h)^{1/h}$ \\
@@ -1159,10 +1163,12 @@ $h$ & $N_+(h)$ & $C_{N_+(h)-1, h}$ bound & $C_{N, h}$ bound ($N \ge N_+$) & $S\s
 \midrule
 32  & $912$              & $< -2.547 \times 10^{-7}$  & $> +5.3056 \times 10^{-7}$ & $905.70$              & $1.237371$ \\
 40  & $9{,}307$          & $< -4.762 \times 10^{-10}$ & $> +4.420 \times 10^{-10}$ & $9{,}288.19$          & $1.256667$ \\
+41  & $7{,}494$          & $< -6.544 \times 10^{-10}$ & $> +1.147 \times 10^{-9}$  & $7{,}484.01$          & $1.243098$ \\
 48  & $15{,}351$         & $< -1.749 \times 10^{-10}$ & $> +7.020 \times 10^{-11}$ & $15{,}345.45$         & $1.222394$ \\
 64  & $284{,}154$        & $< -3.776 \times 10^{-14}$ & $> +1.375 \times 10^{-14}$ & $284{,}127.84$        & $1.216779$ \\
 96  & $9{,}710{,}626$    & $< -9.854 \times 10^{-19}$ & $> +9.509 \times 10^{-19}$ & $9{,}710{,}619.79$    & $1.182453$ \\
 128 & $6{,}334{,}673{,}162$ & $< -8.518 \times 10^{-27}$ & $> +7.817 \times 10^{-28}$ & $6{,}334{,}673{,}147.72$ & $1.192823$ \\
+256 & $1{,}589{,}097{,}205{,}322{,}085{,}199$ & $< -1.777 \times 10^{-53}$ & $> +1.160 \times 10^{-51}$ & $1{,}589{,}097{,}205{,}322{,}085{,}191.12$ & $1.177872$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1318,7 +1324,7 @@ sign changes (including the exact $h = 32$ double sign change: positive at $N \i
 negative on $35 \le N \le 911$, and unconditionally positive with $C_{N, 32} > 5.3056 \times 10^{-7}$
 for all $N \ge 912$, and more generally the permanent-positivity threshold scaling
 $N_+(h) \sim S\sqrt{h/A_h}$ with $\lim_{h \to \infty} N_+(h)^{1/h} = \sqrt{e/2}$ and exact
-certifications up to $N_+(128) = 6{,}334{,}673{,}162$) are governed unconditionally by
+certifications up to $N_+(256) = 1{,}589{,}097{,}205{,}322{,}085{,}199$) are governed unconditionally by
 Proposition~\ref{prop:macro-lag-sign-flip}, Remark~\ref{rem:fixed-lag-sign-flip}, and
 Corollary~\ref{cor:permanent-positivity}---provides a concrete benchmark for evaluating
 finite-sample autocorrelation estimators.

@@ -1206,6 +1206,29 @@ and therefore $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2
 = \frac{8}{15} - \frac{4}{25} = \frac{28}{75}$.
 \end{proof}
 
+\begin{remark}[No Asymptotic Independence and Universal Parity Dependence]\label{rem:no-independence}
+No two positive-density ratios $r_1, r_2$ in Corollary~\ref{cor:joint-density} are asymptotically
+independent ($\delta(r_1, r_2) = \delta(r_1)\delta(r_2)$ never occurs). Indeed, suppose
+$\delta(r_i) = R(v_i)/(A_i v_i) > 0$ for $i \in \{1, 2\}$, and put $g := \gcd(v_1, v_2)$. Either
+$\gcd(L, V) > 1$ (mutual exclusivity, $\delta(r_1, r_2) = 0$) or $\gcd(L, V) = 1$, in which case
+$R(V) = R(v_1) R(v_2) / R(g) > 0$ (since $R(v_i) > 0$ forces $4 \nmid v_i$ and no prime
+$p \equiv 3 \pmod 4$ divides $v_i$, so $\omega_{\mathrm{odd}}(\operatorname{lcm}(v_1, v_2))
+= \omega_{\mathrm{odd}}(v_1) + \omega_{\mathrm{odd}}(v_2) - \omega_{\mathrm{odd}}(g)$) and hence
+\[
+  \frac{\delta(r_1, r_2)}{\delta(r_1)\,\delta(r_2)}
+  = \frac{R(V)/(LV)}{\frac{R(v_1)}{A_1 v_1}\cdot \frac{R(v_2)}{A_2 v_2}}
+  = \frac{\gcd(A_1, A_2)\, g}{R(g)} \ge 2.
+\]
+The lower bound $2$ follows from a parity dichotomy forced by $\gcd(L, V) = 1$: since an odd
+$v_i$ makes $u_i(u_i + v_i)$ even (so $2 \mid A_i$) whereas an even $v_i$ divides $V$, the
+coprimality $\gcd(L, V) = 1$ forces $v_1 \equiv v_2 \pmod 2$. If both $v_i$ are odd, then
+$2 \mid \gcd(A_1, A_2)$ while $g/R(g) \ge 1$; if both $v_i$ are even, then $R(v_i) > 0$ forces
+$2 \parallel g$, so $g/R(g) \ge 2/R(2) = 2$ while $\gcd(A_1, A_2) \ge 1$. In both cases the
+enhancement factor is at least $2$, with equality attained by $r_1 = 1/2$ ($(A_1, v_1) = (2, 1)$,
+$\delta(1/2) = 1/2$) and $r_2 = 1/6$ ($(A_2, v_2) = (6, 5)$, $\delta(1/6) = 1/15$), where
+$\gcd(A_1, A_2) = 2$, $g = 1$, and $\delta(1/2, 1/6) = 1/15 = 2\,\delta(1/2)\delta(1/6)$.
+\end{remark}
+
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
 direct factorial product.

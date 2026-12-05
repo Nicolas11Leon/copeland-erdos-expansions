@@ -42,7 +42,7 @@ cert = certify_expansion("engel", digits)   # exportable JSON certificate with S
 assert verify_certificate(cert).ok
 ```
 
-To run the full test suite from a local clone (`165` unit tests, standard library only):
+To run the full test suite from a local clone (`166` unit tests, standard library only):
 
 ```bash
 git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
@@ -92,7 +92,7 @@ Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`
 ```text
 src/ceexp/        expansions, exportable certificates (ceexp.certificate), formal Laurent engine (ceexp.laurent),
                   block-wise series, residues, verifier, benchmark, CLI
-tests/            165 unit tests (OEIS references, cross-discovery Paper 3/4/5 QA, formal Laurent engine, Paper 1 & 2, CLI)
+tests/            166 unit tests (OEIS references, cross-discovery Paper 3/4/5 QA, formal Laurent engine, Paper 1 & 2, CLI)
 benchmarks/       1M/10M-digit profiling, memory stress benchmarks, and wheel end-to-end hash parity checks
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
