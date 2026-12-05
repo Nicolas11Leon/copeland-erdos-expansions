@@ -158,8 +158,9 @@ $c_n = n$ ($D_n = n$), separates the proved finite-$K$ covered-set asymptotic fr
 complement conjecture, and reports empirical scaling up to $N = 10^7$.
 Section~\ref{sec:resonances} classifies exact algebraic resonances on Jacobsthal numbers and
 $2^n+1$, proves the autocorrelation dichotomy between $b=2$ and $b \ge 3$ on
-$L_n = \lcm(1,\dots,n)$, and establishes the macro-lag finite-sample sign-flip law and general
-permanent-positivity threshold scaling (Proposition~\ref{prop:macro-lag-sign-flip} and
+$L_n = \lcm(1,\dots,n)$, and establishes the macro-lag finite-sample sign-flip law, general
+permanent-positivity threshold scaling, and consecutive-descent margin criterion
+(Propositions~\ref{prop:macro-lag-sign-flip} and~\ref{prop:descent-criterion}, and
 Corollary~\ref{cor:permanent-positivity}).
 Section~\ref{sec:ratchet} proves the $\Pb$-adic valuation ratchet and finite-prefix extinction
 theorem for iterated prime-concatenation residues and documents the base~$6$ versus base~$10$
@@ -1173,6 +1174,115 @@ $h$ & $N_+(h)$ & $C_{N_+(h)-1, h}$ bound & $C_{N, h}$ bound ($N \ge N_+$) & $S\s
 \end{tabular}
 \end{table}
 
+\begin{proposition}[Consecutive-descent margin criterion and $96$-step verification]\label{prop:descent-criterion}
+Let $(y_n)_{n \ge 1}$ satisfy the hypotheses of Proposition~\ref{prop:macro-lag-sign-flip} with
+$y_n > 0$ for all $n \ge n_0$ (for some $n_0 \ge 1$) and strictly positive sample variance for
+all $N \ge \max(h+1, 3)$. Set $S := \sum_{n=1}^{\infty} y_n$, $A_h := \sum_{n=1}^{\infty} y_n y_{n+h}$,
+let $N_+(h)$ denote the permanent-positivity threshold of Corollary~\ref{cor:permanent-positivity},
+and define the leading asymptotic predictor $D_h := S\sqrt{h / A_h}$. Then:
+\begin{enumerate}
+  \item \emph{(Predictor descent equivalence)} For every integer lag $h \ge 1$,
+    \[
+      D_{h+1} < D_h \iff h A_{h+1} > (h + 1) A_h.
+    \]
+  \item \emph{(Sufficient margin conditions for consecutive threshold descent)} Fix $h \ge 1$.
+    \begin{enumerate}
+      \item[(a)] \emph{Bracket separation:} If rational estimates certify $N_+(h) > U_h$ and
+        $N_+(h+1) \le L_{h+1}$ for integers $L_{h+1} \le U_h$ (in particular, $L_{h+1} < U_h$),
+        then unconditionally $N_+(h+1) < N_+(h)$.
+      \item[(b)] \emph{Centered cross-sum margin:} Suppose $M \ge \max(n_0 - 1, h + 1)$ and
+        $N \in \Z$ satisfies $N > h + 1 + M$ (for example,
+        $N = \lfloor (D_h + D_{h+1})/2 \rfloor$ whenever $D_h - D_{h+1} > 2$ and
+        $D_{h+1} > h + 1 + M$), with rational tail brackets $S_M < S < S_{\mathrm{hi}}$ and
+        $A_{k, M} < A_k < A_{k, M} + \varepsilon_{A, k}$ ($k \in \{h, h+1\}$) as
+        in~\eqref{eq:cor-cn-decomp}. Define
+        \[
+          C_{N, h}^{\mathrm{ub}}
+          := \bigl(A_{h, M} + \varepsilon_{A, h}\bigr) - \frac{S_M}{N}(S_M - S_h) - \frac{h S_M^2}{N^2},
+          \qquad
+          C_{\ge N, h+1}^{\mathrm{lb}}
+          := A_{h+1, M} - \frac{S_{\mathrm{hi}}}{N}(S_{\mathrm{hi}} - S_{h+1}) - \frac{(h+1) S_{\mathrm{hi}}^2}{N^2}.
+        \]
+        If $C_{N, h}^{\mathrm{ub}} < 0 < C_{\ge N, h+1}^{\mathrm{lb}}$ (which implies the explicit
+        centered cross-sum separation $C_{N, h} < 0 < C_{N, h+1}$ together with uniform positivity
+        $C_{m, h+1} > 0$ for all $m \ge N$), then unconditionally
+        \[
+          N_+(h+1) \le N < N_+(h).
+        \]
+        In particular, whenever $D_{h+1} < N < D_h$ with $N > h + 1 + M$ and $S_{N-h} \ge S_h$
+        satisfies the two remainder margins
+        \begin{align*}
+          \frac{h(S^2 - S_N^2)}{N^2} &< A_h\left(\frac{D_h^2}{N^2} - 1\right), \\
+          (A_{h+1} - A_{h+1, M}) + \frac{S_{\mathrm{hi}}}{N}(S_{\mathrm{hi}} - S_{h+1}) + \frac{h+1}{N^2}(S_{\mathrm{hi}}^2 - S^2) &< A_{h+1}\left(1 - \frac{D_{h+1}^2}{N^2}\right),
+        \end{align*}
+        we have $C_{N, h} < 0 < C_{m, h+1}$ for all $m \ge N$, forcing $N_+(h+1) \le N < N_+(h)$.
+    \end{enumerate}
+  \item \emph{(Exact $96$-step sweep on $y_n = (2^n \bmod L_n)/L_n$)} On the base-$2$ punctuated
+    orbit ($n_0 = 3$, $M = 512$), the blind exact-rational certifier in \texttt{verify\_paper4.py}
+    determines $N_+(h)$ for every lag $h \in \{32, \dots, 128\}$. Across all $96$ consecutive steps
+    $h = 32, \dots, 127$, the inequality $h A_{h+1} > (h+1) A_h$ predicts \textbf{all $27$ descents
+    and all $69$ ascents} ($96/96$ exact matches), and at every one of the $27$ descents the
+    separating midpoint $N = \lfloor (D_h + D_{h+1})/2 \rfloor$ satisfies
+    $C_{N, h}^{\mathrm{ub}} < 0 < C_{\ge N, h+1}^{\mathrm{lb}}$, certifying
+    $N_+(h+1) \le N < N_+(h)$ unconditionally.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Because $S > 0$, $A_h > 0$, and $A_{h+1} > 0$, we have
+\[
+  D_{h+1} < D_h
+  \iff S\sqrt{\frac{h+1}{A_{h+1}}} < S\sqrt{\frac{h}{A_h}}
+  \iff \frac{h+1}{A_{h+1}} < \frac{h}{A_h}
+  \iff h A_{h+1} > (h + 1) A_h.
+\]
+
+(2a) If $N_+(h) > U_h$ and $N_+(h+1) \le L_{h+1}$ with $L_{h+1} \le U_h$, transitivity gives
+$N_+(h+1) \le L_{h+1} \le U_h < N_+(h)$.
+
+(2b) Assume $M \ge \max(n_0 - 1, h + 1)$ and $N > h + 1 + M$. Since $N - h > M$ and $y_n > 0$ for
+all $n \ge M + 1 \ge n_0$, we have $S_N > S_M > 0$, $S_{N-h} - S_h > S_M - S_h \ge 0$ (using
+$M \ge h + 1$), and $A_{h, N-h} < A_h < A_{h, M} + \varepsilon_{A, h}$. Substituting these bounds
+into~\eqref{eq:centered-cross-sum-id} gives
+\[
+  C_{N, h}
+  < \bigl(A_{h, M} + \varepsilon_{A, h}\bigr) - \frac{S_M}{N}(S_M - S_h) - \frac{h S_M^2}{N^2}
+  = C_{N, h}^{\mathrm{ub}}.
+\]
+Thus $C_{N, h}^{\mathrm{ub}} < 0$ implies $C_{N, h} < 0$, hence $\widehat{\rho}_h(y; N) < 0$; by
+minimality of $N_+(h)$, this forces $N_+(h) \ge N + 1 > N$. On the other hand, for every integer
+$m \ge N$, we have $m - (h + 1) \ge N - (h + 1) > M$, so $A_{h+1, m-h-1} > A_{h+1, M}$,
+$0 < S_m < S_{\mathrm{hi}}$, and $0 < S_{m-h-1} - S_{h+1} < S_{\mathrm{hi}} - S_{h+1}$. Since
+$S_{\mathrm{hi}} > S_{\mathrm{hi}} - S_{h+1} > 0$, the resulting bound in~\eqref{eq:centered-cross-sum-id}
+is strictly increasing in $m \ge N$:
+\[
+  C_{m, h+1}
+  > A_{h+1, M} - \frac{S_{\mathrm{hi}}}{m}(S_{\mathrm{hi}} - S_{h+1}) - \frac{(h+1) S_{\mathrm{hi}}^2}{m^2}
+  \ge C_{\ge N, h+1}^{\mathrm{lb}}
+  \qquad (\forall\, m \ge N).
+\]
+Therefore $C_{\ge N, h+1}^{\mathrm{lb}} > 0$ yields $C_{m, h+1} > 0$ (and $\widehat{\rho}_{h+1}(y; m) > 0$)
+for all $m \ge N$, forcing $N_+(h+1) \le N$ and hence $N_+(h+1) \le N < N_+(h)$. When
+$D_{h+1} < N < D_h$ satisfies the two displayed remainder margins together with $S_{N-h} \ge S_h$
+and $N > h + 1 + M$, substituting $D_h^2 = h S^2 / A_h$ rearranges the first inequality to
+$A_h < h S_N^2 / N^2$, so~\eqref{eq:centered-cross-sum-id} gives
+$C_{N, h} \le A_h - h S_N^2 / N^2 < 0$ (whence $N_+(h) > N$); substituting
+$D_{h+1}^2 = (h + 1) S^2 / A_{h+1}$ rearranges the second inequality directly to
+$C_{\ge N, h+1}^{\mathrm{lb}} > 0$, forcing $N_+(h+1) \le N$.
+
+(3) For $y_n = (2^n \bmod L_n)/L_n$ ($n_0 = 3$, $M = 512$), the blind certifier
+\texttt{certify\_threshold\_blind} in \texttt{verify\_paper4.py} takes only $h$, computes the
+integer-root candidate $\lceil S_M\sqrt{h/(A_{h, M} + \varepsilon_{A, h})} \rceil$, steps locally
+to locate $N_+(h)$, and certifies $C_{N_+(h)-1, h}^{\mathrm{ub}} < 0 < C_{\ge N_+(h), h}^{\mathrm{lb}}$
+for every $32 \le h \le 128$. Across all $96$ steps $h = 32, \dots, 127$, the $M = 512$ rational
+intervals resolve every comparison $h A_{h+1} \gtrless (h + 1) A_h$ unambiguously and achieve
+$96/96$ agreement with $N_+(h+1) \lessgtr N_+(h)$ ($27$ descents and $69$ ascents). At each of the
+$27$ descents, the exact rational intervals for $D_h$ and $D_{h+1}$ determine the integer
+$N = \lfloor (D_h + D_{h+1})/2 \rfloor$ unambiguously with $N > h + 1 + 512$, and exact
+\texttt{Fraction} evaluation certifies $C_{N, h}^{\mathrm{ub}} < 0 < C_{\ge N, h+1}^{\mathrm{lb}}$,
+establishing $N_+(h+1) \le N < N_+(h)$ by part~(2b).
+\end{proof}
+
 % ===========================================================================
 \section{\texorpdfstring{$\Pb$}{P\_b}-adic Ratchet Collapse of Iterated Prime-Concatenation Residues}\label{sec:ratchet}
 % ===========================================================================
@@ -1322,15 +1432,57 @@ certified multi-lag limits $\rho_h(2)$ capture non-monotonic short-lag oscillati
 unconditional $2/e$ asymptotic decay law, and whose macro-lag and fixed-lag finite-sample
 sign changes (including the exact $h = 32$ double sign change: positive at $N \in \{33, 34\}$,
 negative on $35 \le N \le 911$, and unconditionally positive with $C_{N, 32} > 5.3056 \times 10^{-7}$
-for all $N \ge 912$, and more generally the permanent-positivity threshold scaling
-$N_+(h) \sim S\sqrt{h/A_h}$ with $\lim_{h \to \infty} N_+(h)^{1/h} = \sqrt{e/2}$ and exact
-certifications up to $N_+(256) = 1{,}589{,}097{,}205{,}322{,}085{,}199$) are governed unconditionally by
-Proposition~\ref{prop:macro-lag-sign-flip}, Remark~\ref{rem:fixed-lag-sign-flip}, and
-Corollary~\ref{cor:permanent-positivity}---provides a concrete benchmark for evaluating
-finite-sample autocorrelation estimators.
+for all $N \ge 912$, the permanent-positivity threshold scaling
+$N_+(h) \sim S\sqrt{h/A_h}$ with $\lim_{h \to \infty} N_+(h)^{1/h} = \sqrt{e/2}$, exact
+certifications up to $N_+(256) = 1{,}589{,}097{,}205{,}322{,}085{,}199$, and the $96$-step
+consecutive-descent match across $32 \le h \le 127$) are governed unconditionally by
+Propositions~\ref{prop:macro-lag-sign-flip} and~\ref{prop:descent-criterion},
+Remark~\ref{rem:fixed-lag-sign-flip}, and Corollary~\ref{cor:permanent-positivity}---provides a
+concrete benchmark for evaluating finite-sample autocorrelation estimators.
+
+\begin{remark}[Transfer benchmark on a second decreasing deterministic sequence]\label{rem:transfer-benchmark}
+Because Proposition~\ref{prop:macro-lag-sign-flip} and the asymptotic predictor
+$D_h = S\sqrt{h/A_h}$ of Corollary~\ref{cor:permanent-positivity} and
+Proposition~\ref{prop:descent-criterion} rely only on positivity and exponential decay, they transfer
+verbatim to other decreasing deterministic sequences. As an exact rational testbed, take
+$z_n := (3/4)^n$ ($n \ge 1$, $q := 3/4$). Then $S = \sum_{n=1}^{\infty} z_n = 3$,
+$B = \sum_{n=1}^{\infty} z_n^2 = 9/7$, and $A_h = \frac{9}{7}(3/4)^h$, so $\rho_h(z) = (3/4)^h$,
+$-S^2/B = -7$, and
+\[
+  D_h = S\sqrt{\frac{h}{A_h}} = \sqrt{7h}\left(\frac{4}{3}\right)^{h/2},
+  \qquad
+  \lim_{h \to \infty} N_+(z; h)^{1/h} = \sqrt{\frac{4}{3}} \approx 1.154701.
+\]
+Here $h A_{h+1} = \frac{3}{4} h A_h < (h+1) A_h$ for all $h \ge 1$, so by
+Proposition~\ref{prop:descent-criterion}(1) the predictor $D_h$ has zero descents (in contrast to
+the $27$ prime-power-induced descents of $y_n = (2^n \bmod L_n)/L_n$ on $32 \le h \le 127$).
+Moreover, the centered cross-sum~\eqref{eq:centered-cross-sum-id} evaluates in closed form to
+\[
+  C_{N, h}(z)
+  = \frac{9}{7}q^h\bigl(1 - q^{2(N-h)}\bigr)
+    - \frac{9}{N}(1 - q^N)(q^h - q^{N-h})
+    - \frac{9h}{N^2}(1 - q^N)^2
+  \qquad (N > h \ge 1),
+\]
+with uniform lower bound
+$C_{N, h}(z) > \frac{9}{7}q^h(1 - q^{2(N_0 - h)}) - \frac{9 q^h}{N_0} - \frac{9h}{N_0^2}$
+for all $N \ge N_0 > h$. Exact \texttt{Fraction} verification in \texttt{verify\_paper4.py}
+confirms both the macro-lag law at $\lambda = \frac{1}{2}$
+($1{,}000\,\widehat{\rho}_{500}(z; 1{,}000) = -7.049345\ldots \to -7$) and the exact
+permanent-positivity thresholds at $h \in \{10, 20, 30\}$:
+\begin{itemize}
+  \item $h = 10$: $N_+(z; 10) = 39$ ($D_{10} \approx 35.2568$, $N_+/D_h \approx 1.106170$,
+    $C_{38, 10} < -3.183 \times 10^{-3}$, $C_{\ge 39, 10}^{\mathrm{lb}} > +2.360 \times 10^{-4}$);
+  \item $h = 20$: $N_+(z; 20) = 214$ ($D_{20} \approx 210.1123$, $N_+/D_h \approx 1.018503$,
+    $C_{213, 20} < -2.418 \times 10^{-5}$, $C_{\ge 214, 20}^{\mathrm{lb}} > +1.342 \times 10^{-5}$);
+  \item $h = 30$: $N_+(z; 30) = 1{,}088$ ($D_{30} \approx 1{,}084.4030$, $N_+/D_h \approx 1.003317$,
+    $C_{1087, 30} < -3.827 \times 10^{-7}$, $C_{\ge 1088, 30}^{\mathrm{lb}} > +3.840 \times 10^{-8}$),
+\end{itemize}
+directly exhibiting $N_+(z; h)/D_h \to 1$ and unconditional permanent positivity.
+\end{remark}
 
 Every exact theorem verification, certified rational bracket, and empirical table in this paper is
-reproduced from a clean checkout in under $25\,\mathrm{s}$ by running
+reproduced from a clean checkout in under $28\,\mathrm{s}$ by running
 \texttt{python3 paper4/verify\_paper4.py} using only the Python~3 standard library.
 
 \begin{thebibliography}{9}
