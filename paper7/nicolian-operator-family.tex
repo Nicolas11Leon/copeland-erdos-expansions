@@ -55,7 +55,7 @@ We introduce and analyze the five-member \emph{Nicolian residue operator family}
   \item \emph{Inverse Nicolian operator} $N_b^{(-1)}(n) := ((b^{-1})^n \bmod n)/n$ ($\gcd(b,n)=1$). We prove an exact \emph{Rational Band Collapse Theorem} on primes $p \nmid b$: writing $p \equiv r \pmod b$ and $c_r := (-r)^{-1} \bmod b \in \{1, \dots, b-1\}$, $N_b^{(-1)}(p) = \frac{c_r}{b} + \frac{1}{bp}$ unconditionally (collapsing every odd prime to $\frac{1}{2} + \frac{1}{2p}$ at $b=2$). By Dirichlet's theorem, the prime mean is $\frac{1}{2}$ for every $b \ge 2$ and the prime variance converges to $\sigma_b^2 = \frac{1}{12} + \frac{(-1)^{\omega(b)}\rad(b)}{6b^2}$ ($0$ at $b=2$, $1/36$ at $b=3$, $1/16$ at $b=4$, $1/20$ at $b=5$, $1/9$ at $b=6$, $1/10$ at $b=10$). On composites $n = kp$ ($\gcd(b,k)=1$, $p \nmid bk$), we prove a zero-wrap-around Fermat--CRT law $N_b^{(-1)}(kp) = \frac{C_b^{(-1)}(k,p)}{kb^k} + \frac{1}{kb^kp}$ and exact zero bias $\mu_b^{(-1)}(k) = \frac{1}{2}$ whenever $\gcd(kb^k, d_b(k)) \mid 2$, with sharp exceptions $(2,5) \mapsto 33/64$ and $(3,7) \mapsto 4375/8748$, explaining why $M_b^{(-1)}(10^5) \approx 0.495$ approaches $\frac{1}{2}$ far faster than $M_b(10^5) \approx 0.35$.
   \item \emph{$k$-th Power Nicolian operator} $N_b^{[k]}(n) := (b^{n^k} \bmod n)/n$ ($k \ge 1$). We prove \emph{prime invariance} ($N_b^{[k]}(p) = N_b^{[1]}(p)$ for all $p, k \ge 1$) paired with composite separation on $n = mp$, the $k$-torsion law $\rho_b^{[k]}(m) = |K_k(d_b^{[k]}(m))|/\varphi(d_b^{[k]}(m))$, $\frac{1}{2} - \mu_b^{[k]}(m) = \frac{1}{2}\rho_b^{[k]}(m)$ ($\gcd(u_b(m), d_b^{[k]}(m)) \mid 2$), and \emph{divisibility monotonicity} ($k \mid \ell \implies \rho_b^{[k]}(m) \le \rho_b^{[\ell]}(m)$).
   \item \emph{Half-Nicolian operator} $N_b^{(1/2)}(n) := (b^{\lfloor n/2 \rfloor} \bmod n)/n$. On odd primes $p \nmid b$, Euler's criterion induces a sharp \emph{Legendre bifurcation} $N_b^{(1/2)}(p) \in \{1/p,\, 1 - 1/p\}$, achieving Popoviciu-maximum prime variance $\frac{1}{4}$ for non-squares ($0$ for squares) and bridging to Dickson/Engel/Pierce trace recurrences via $t^{p - (\Delta/p)} = 1$ in $\F_{p^2}^\times$.
-  \item \emph{Fractional $1/x$-th Nicolian operator} $N_b^{(1/x)}(n) := (b^{\lfloor (n-1)/x \rfloor} \bmod n)/n$ ($x \ge 2$). On $p \equiv 1 \pmod x$, $r = b^{(p-1)/x} \bmod p \in \mu_x(\F_p)$ detects $x$-th power residues at $1/p$ with Chebotarev density $1/x$ (prime $x$ or $x=4$ non-square $b$) and obeys reflection identities including $r_1/p + r_2/p = 1 - \frac{1}{p}$ on cubic non-residues (pair-averaged mean $\frac{1}{3}$ over $p \equiv 1 \pmod 3$).
+  \item \emph{Fractional $1/x$-th Nicolian operator} $N_b^{(1/x)}(n) := (b^{\lfloor (n-1)/x \rfloor} \bmod n)/n$ ($x \ge 2$). On $p \equiv 1 \pmod x$, $r = b^{(p-1)/x} \bmod p \in \mu_x(\F_p)$ detects $x$-th power residues at $1/p$ with Chebotarev density $1/x$ whenever $x = q$ is prime and $b$ is not a $q$-th power in $\Z$ (or $x=4$ and $b$ is not a square; if $b$ is a $q$-th power, the density is $1$), and obeys reflection identities including $r_1/p + r_2/p = 1 - \frac{1}{p}$ on cubic non-residues (unconditional pair-averaged mean $\frac{1}{3}$ over $p \equiv 1 \pmod 3$).
   \item \emph{Partial and Vectorial Nicolian operators} $\mathbf{N}_{\mathbf{b}}^{(\star)}(n) = (N_{b_1}^{(\star)}(n), \dots, N_{b_d}^{(\star)}(n)) \in [0, 1)^d$. On primes, we prove \emph{Radial Line Collapse} $\mathbf{N}_{\mathbf{b}}(p) = \mathbf{N}_{\mathbf{b}}^{[k]}(p) = \frac{1}{p}\mathbf{b}$ ($p > \max b_i$); the \emph{Hypercube-Corner Rank Law} populating strictly $2^r$ corners of $\{0, 1\}^d$ at density $2^{-r}$ ($r = \rank_{\F_2}(\mathbf{b})$); and \emph{Rational Lattice Collapse} of $\mathbf{N}_{\mathbf{b}}^{(-1)}(p)$ ($p \nmid L = \lcm(b_i)$) to an injective CRT lattice $\Lambda_{\mathbf{b}}$ of $\varphi(L)$ points with centroid $(\frac{1}{2})^d$, equaling $\prod_{i=1}^d \Lambda_{b_i}$ iff $\gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$.
 \end{enumerate}
 We certify $20$ exact dyadic brackets (width $2^{-2000}$ from $N = 2{,}000$ odd primes) for the Half-Nicolian Legendre constants $\mathcal{L}_b$ ($b \in \{2,3,5,10\}$) across all five \texttt{ceexp} maps with verified SHA-256 digests; \texttt{paper7/verify\_paper7.py} reproduces all results in under $7\,\mathrm{s}$.
@@ -122,10 +122,13 @@ $N_b^{[1]} = N_b$ & $b/p \to 0^+$ & $\delta_0$ & $(0, 0)$ & Fermat--CRT bias \\
 $N_b^{(-1)}$ & $\frac{c_r}{b} + \frac{1}{bp}$ ($p \equiv r \pmod b$) & $\frac{1}{\varphi(b)}\sum_{(c,b)=1}\delta_{c/b}$ & $(\frac{1}{2}, \frac{1}{12} + \frac{(-1)^{\omega(b)}\rad(b)}{6b^2})$ & Zero-bias CRT ($\gcd \mid 2$) \\
 $N_b^{[k]}$ & $b/p \to 0^+$ (invariant) & $\delta_0$ & $(0, 0)$ & $k$-torsion $K_k(d_b^{[k]})$ \\
 $N_b^{(1/2)}$ & $\{1/p,\, 1-1/p\}$ ($p \ge 3$) & $\frac{1}{2}\delta_0 + \frac{1}{2}\delta_1$ (non-sq) & $(\frac{1}{2}, \frac{1}{4})$ (non-sq); $(0,0)$ (sq) & Parity split ($\pm$ Leg.) \\
-$N_b^{(1/x)}$ & $\mu_x(\F_p)/p$ ($p \equiv 1 \pmod x$) & $\frac{1}{x}\delta_0 + \cdots$ & $(\frac{q-1}{2q}, \frac{(q-1)(q+3)}{12q^2})$ (odd $q$) & Splitting classes \\
+$N_b^{(1/x)}$ & $\mu_x(\F_p)/p$ ($p \equiv 1 \pmod x$) & $\frac{1}{x}\delta_0 + \cdots$ & $(\frac{q-1}{2q}, \frac{(q-1)(q+3)}{12q^2})^\dagger$ (odd $q$, $b \notin \Z^q$) & Splitting classes \\
 $\mathbf{N}_{\mathbf{b}}^{(\star)}$ & $\frac{1}{p}\mathbf{b}$; $\{0,1\}^d$; $\Lambda_{\mathbf{b}} + \frac{1}{p}\mathbf{b}^{-1}$ & Ray; $2^r$ corners; $\varphi(L)$ pts & $\R_{>0}\mathbf{b}$; $W_{\mathbf{b}}$; centroid $(\frac{1}{2})^d$ & Coordinatewise CRT \\
 \bottomrule
 \end{tabular}
+
+\smallskip
+\footnotesize{$^\dagger$Conditional on equidistribution of non-trivial $q$-th roots of unity in $[0,1)$; the Chebotarev density $1/q$ at $1/p$ and the cubic pair-averaged mean $1/3$ over $p \equiv 1 \pmod 3$ are unconditional.}
 \end{table}
 
 Table~\ref{tab:taxonomy} summarizes the contrasting spectral behavior established in this paper. Throughout, we strictly separate unconditionally proved algebraic and density theorems (Sections~\ref{sec:inverse}--\ref{sec:ceexp}) from conditional equidistribution hypotheses and finite-sample empirical statistics.
@@ -160,9 +163,9 @@ Since $p \nmid b$, Fermat's Little Theorem gives $(b^{-1})^p \equiv b^{-1} \pmod
 \[
   b \cdot m_p = c_r p + 1 \equiv 1 \pmod p,
 \]
-so $m_p \equiv b^{-1} \equiv (b^{-1})^p \pmod p$. Moreover, since $1 \le c_r \le b - 1$ and $p \ge 2$,
+so $m_p \equiv b^{-1} \equiv (b^{-1})^p \pmod p$. Moreover, since $1 \le c_r \le b - 1$ and $p \ge 2$, the integer $m_p = (c_r p + 1)/b$ is strictly positive (hence $m_p \ge 1$) and satisfies
 \[
-  1 \le \frac{p + 1}{b} \le \frac{c_r p + 1}{b} \le \frac{(b - 1)p + 1}{b} = p - \frac{p - 1}{b} < p,
+  0 < m_p = \frac{c_r p + 1}{b} \le \frac{(b - 1)p + 1}{b} = p - \frac{p - 1}{b} < p,
 \]
 so $m_p \in \{1, \dots, p-1\}$ is the exact canonical remainder $(b^{-1})^p \bmod p$. Dividing by $p$ yields~\eqref{eq:inv-collapse}. Specializing to $b=2$ ($r=1 \implies c_1 = 1$) and $b=3$ ($r=1 \implies c_1 = 2$, $r=2 \implies c_2 = 1$) yields parts~(1) and~(2).
 \end{proof}
@@ -207,19 +210,19 @@ Table~\ref{tab:inv-moments} compares the exact values of Theorem~\ref{thm:inv-mo
 
 \begin{table}[ht]
 \centering
-\caption{Exact limiting prime variance $\sigma_b^2$ (Theorem~\ref{thm:inv-moments}) versus empirical prime mean and variance on $p \le 200{,}000$, plus global Ces\`aro comparison $M_b(10^5)$ vs.\ $M_b^{(-1)}(10^5)$.}\label{tab:inv-moments}
-\small
-\setlength{\tabcolsep}{6pt}
-\begin{tabular}{@{}rrrrrrrr@{}}
+\caption{Exact limiting prime variance $\sigma_b^2$ (Theorem~\ref{thm:inv-moments}) versus empirical prime mean and variance on $p \le 200{,}000$, plus global Ces\`aro comparison at $N=10^5$: direct $M_b(10^5)$ over all integers, direct $M_b^{\mathrm{cop}}(10^5)$ over the same coprime population $\gcd(n,b)=1$, and inverse $M_b^{(-1)}(10^5)$.}\label{tab:inv-moments}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
 \toprule
-$b$ & $\omega(b)$ & $\sigma_b^2$ \emph{[exact]} & $\sigma_b^2$ \emph{[num]} & Emp.\ prime $\mu$ & Emp.\ prime $\sigma^2$ & $M_b(10^5)$ \emph{[emp]} & $M_b^{(-1)}(10^5)$ \emph{[emp]} \\
+$b$ & $\omega(b)$ & $\sigma_b^2$ \emph{[exact]} & $\sigma_b^2$ \emph{[num]} & Emp.\ $\mu_p$ & Emp.\ $\sigma_p^2$ & $M_b(10^5)$ & $M_b^{\mathrm{cop}}(10^5)$ & $M_b^{(-1)}(10^5)$ \\
 \midrule
-$2$ & $1$ & $0$ & $0.000000$ & $0.500063$ & $0.000003$ & $0.345698$ & $0.495722$ \\
-$3$ & $1$ & $1/36$ & $0.027778$ & $0.499980$ & $0.027776$ & $0.367632$ & $0.493254$ \\
-$4$ & $1$ & $1/16$ & $0.062500$ & $0.499628$ & $0.062498$ & --- & --- \\
-$5$ & $1$ & $1/20$ & $0.050000$ & $0.500001$ & $0.049869$ & --- & --- \\
-$6$ & $2$ & $1/9$ & $0.111111$ & $0.499907$ & $0.111110$ & --- & --- \\
-$10$ & $2$ & $1/10$ & $0.100000$ & $0.499722$ & $0.099806$ & $0.399479$ & $0.497863$ \\
+$2$ & $1$ & $0$ & $0.000000$ & $0.500063$ & $0.000003$ & $0.345698$ & $0.330645$ & $0.495722$ \\
+$3$ & $1$ & $1/36$ & $0.027778$ & $0.499980$ & $0.027776$ & $0.367632$ & $0.347346$ & $0.493254$ \\
+$4$ & $1$ & $1/16$ & $0.062500$ & $0.499628$ & $0.062498$ & --- & --- & --- \\
+$5$ & $1$ & $1/20$ & $0.050000$ & $0.500001$ & $0.049869$ & --- & --- & --- \\
+$6$ & $2$ & $1/9$ & $0.111111$ & $0.499907$ & $0.111110$ & --- & --- & --- \\
+$10$ & $2$ & $1/10$ & $0.100000$ & $0.499722$ & $0.099806$ & $0.399479$ & $0.340071$ & $0.497863$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -413,7 +416,7 @@ If $k = 2m$, $\lfloor kp/2 \rfloor = mp$ and Fermat's Little Theorem yields $b^{
 In \texttt{verify\_paper7.py}, Theorem~\ref{thm:half-qr} is verified against the \texttt{ceexp} functions \texttt{legendre} and \texttt{ten\_is\_square\_mod} on all $16{,}562$ odd prime pairs ($p \le 25{,}000$), Proposition~\ref{prop:half-comp} is verified on $9{,}223$ composite tuples ($n \le 5{,}000$), and on $3 \le p \le 200{,}000$ ($17{,}983$ primes) the non-square bases $b \in \{2, 3, 5, 10\}$ achieve empirical prime variances $0.249885$--$0.249895$ (versus $\frac{1}{4}$), while square bases $b \in \{4, 9\}$ achieve $0.000011$ and $0.000005$ (versus $0$).
 
 \begin{proposition}[Discriminant Bridge to Dickson, Engel, and Pierce Trace Recurrences]\label{prop:discriminant-bridge}
-Fix an integer $C \in \Z$ with $|C| \ge 3$ and discriminant $\Delta := C^2 - 4 \ge 5$, and let $p \nmid 2\Delta$ be an odd prime. Let $t \in \F_{p^2}^\times$ be a root of $T^2 - CT + 1 = 0$ (so $t + t^{-1} = C$ in $\F_{p^2}$), and let $D_n(x, 1) \in \Z[x]$ denote the $n$-th Dickson polynomial of the first kind~\cite{LMT93}, characterized by $D_n(t + t^{-1}, 1) = t^n + t^{-n}$, which generates the Engel trace recurrence $C_{k+1} = C_k^2 - 2$ ($C_k = D_{2^k}(C, 1)$) and the Pierce trace recurrence $D_{k+1} = D_k^3 - 3D_k$ ($D_k = D_{3^k}(C, 1)$) of Paper~6. Then:
+Fix an integer $C \in \Z$ with $|C| \ge 3$ and discriminant $\Delta := C^2 - 4 \ge 5$, and let $p \nmid 2\Delta$ be an odd prime. Let $t \in \F_{p^2}^\times$ be a root of $T^2 - CT + 1 = 0$ (so $t + t^{-1} = C$ in $\F_{p^2}$), and let $D_n(x, 1) \in \Z[x]$ denote the $n$-th Dickson polynomial of the first kind~\cite{LMT93}, characterized by $D_n(t + t^{-1}, 1) = t^n + t^{-n}$, which generates the Paper~6 Engel trace recurrence $C_{k+1} = C_k^2 - 2$ ($C_1 = C$, hence $C_k = D_{2^{k-1}}(C, 1)$ for $k \ge 1$) and Pierce trace recurrence $D_{k+1} = D_k^3 - 3D_k$ ($D_1 = C$, hence $D_k = D_{3^{k-1}}(C, 1)$ for $k \ge 1$). Then:
 \begin{enumerate}
   \item In the splitting field $\F_{p^2}^\times$,
     \begin{equation}\label{eq:discriminant-bridge}
@@ -440,12 +443,16 @@ Fix an integer $C \in \Z$ with $|C| \ge 3$ and discriminant $\Delta := C^2 - 4 \
   \item If $\left(\frac{\Delta}{p}\right) = +1$, then $\sqrt{\Delta} \in \F_p$, so $t = (C \pm \sqrt{\Delta})/2 \in \F_p^\times$, giving $t^p = t$ and hence $t^{p-1} = 1$.
   \item If $\left(\frac{\Delta}{p}\right) = -1$, then $f_C$ is irreducible over $\F_p$, so $t \notin \F_p$ and $\mathrm{Frob}_p(t) = t^p$ must equal the conjugate root $t^{-1}$, giving $t^{p+1} = 1$.
 \end{itemize}
-Thus $t^{p - (\Delta/p)} = 1$, i.e., $\ord(t) \mid \bigl(p - (\Delta/p)\bigr)$. Since $\gcd(p - 1, p + 1) = 2$ while $\ord(t) \ge 3$, $\ord(t)$ cannot divide $p + (\Delta/p)$, proving $t^{p + (\Delta/p)} \neq 1$. Because $C_k = D_{2^k}(C, 1) = t^{2^k} + t^{-2^k}$ and $D_k = D_{3^k}(C, 1) = t^{3^k} + t^{-3^k}$ in $\F_p$ by the Dickson composition identity $D_m(D_n(x, 1), 1) = D_{mn}(x, 1)$~\cite{LMT93}, both modular orbits are determined by $2^k, 3^k \bmod \ord(t)$ up to sign.
+Thus $t^{p - (\Delta/p)} = 1$, i.e., $\ord(t) \mid \bigl(p - (\Delta/p)\bigr)$. Since $\gcd(p - 1, p + 1) = 2$ while $\ord(t) \ge 3$, $\ord(t)$ cannot divide $p + (\Delta/p)$, proving $t^{p + (\Delta/p)} \neq 1$. Because $C_k = D_{2^{k-1}}(C, 1) = t^{2^{k-1}} + t^{-2^{k-1}}$ and $D_k = D_{3^{k-1}}(C, 1) = t^{3^{k-1}} + t^{-3^{k-1}}$ in $\F_p$ ($k \ge 1$) by the Dickson composition identity $D_m(D_n(x, 1), 1) = D_{mn}(x, 1)$~\cite{LMT93}, both modular orbits are determined by $2^{k-1}, 3^{k-1} \bmod \ord(t)$ up to sign.
 
 (2) The first equivalence in each line is Theorem~\ref{thm:half-qr}(1). For any integer $n \ge 1$, the identity $(t^n - 1)^2 = t^n(t^n + t^{-n} - 2) = t^n\bigl(D_n(C, 1) - 2\bigr)$ in $\F_{p^2}$ shows that $D_n(C, 1) \equiv 2 \pmod p \iff t^n = 1 \iff \ord(t) \mid n$. Applying this to $n = p \mp 1$ and combining with~\eqref{eq:discriminant-bridge} completes the proof.
 \end{proof}
 
-In \texttt{verify\_paper7.py}, Proposition~\ref{prop:discriminant-bridge} (including the exact $\F_{p^2}^\times$ identity~\eqref{eq:discriminant-bridge}, the Dickson trace criterion, and the Engel/Pierce recurrence matches) is verified across all $2{,}974$ admissible $(C, p)$ pairs with $3 \le C \le 20$ and odd primes $p \le 1{,}000$ ($1{,}414$ split and $1{,}560$ inert).
+\begin{remark}[Chebyshev functional graphs and joint Engel--Pierce periods]\label{rem:gassert}
+The functional graphs of Chebyshev/Dickson maps over $\F_p$ have been analyzed structurally by Gassert~\cite{Gas12}. Within the Paper~6 $\times$ Paper~7 bridge, fixing a quadratic trace $C \ge 3$ and varying $p$ couples two distinct dynamical actions on the same subgroup $\langle t \rangle \le \F_{p^2}^\times$: squaring ($C_k = D_{2^{k-1}}(C,1)$) and cubing ($D_k = D_{3^{k-1}}(C,1)$). For example, at $(C, p) = (3, 7)$ ($\Delta = 5$, inert since $(5/7)=-1$, $\ord(t) \mid 8$), the Engel orbit reaches a fixed point after three steps while the Pierce orbit enters a $2$-cycle immediately. Determining the joint distribution of the Engel and Pierce orbit periods as $p$ varies for fixed $C$ remains an attractive open problem.
+\end{remark}
+
+In \texttt{verify\_paper7.py}, Proposition~\ref{prop:discriminant-bridge} (including the exact $\F_{p^2}^\times$ identity~\eqref{eq:discriminant-bridge}, the Dickson trace criterion, and the iterative Engel/Pierce recurrence checks for $1 \le k \le 5$) is verified across all $2{,}974/2{,}974$ admissible $(C, p)$ pairs with $3 \le C \le 20$ and odd primes $p \le 1{,}000$ ($1{,}414$ split and $1{,}560$ inert).
 
 % ===========================================================================
 \section{The Fractional \texorpdfstring{$1/x$}{1/x}-th Nicolian Operator \texorpdfstring{$N_b^{(1/x)}(n)$}{N\_b\^{}(1/x)(n)}}\label{sec:fractional}
@@ -677,6 +684,11 @@ Every exact identity, torsion-kernel table, divisibility-monotonicity check, dis
 W.~Duke, J.~B.~Friedlander, and H.~Iwaniec,
 \emph{Equidistribution of roots of a quadratic congruence to prime moduli},
 Ann.\ of Math.\ (2) \textbf{141} (1995), 423--441.
+
+\bibitem{Gas12}
+T.~A.~Gassert,
+\emph{Chebyshev action on finite fields},
+preprint, \texttt{arXiv:1209.4396}, 2012.
 
 \bibitem{LMT93}
 R.~Lidl, G.~L.~Mullen, and G.~Turnwald,
