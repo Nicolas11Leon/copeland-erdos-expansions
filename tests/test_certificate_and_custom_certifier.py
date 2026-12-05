@@ -1046,7 +1046,7 @@ class TestExpansionCertificate(unittest.TestCase):
         full_g = certified_interval(greedy_egyptian, digits)
         self.assertEqual(certified_interval(greedy_egyptian, digits, max_terms=2), full_g[:2])
 
-        # Independent interior-point differential check across >250 rational intervals
+        # Independent interior-point differential check across >=1,711 rational intervals
         intervals: list[tuple[Fraction, Fraction]] = [
             (Fraction(2, 5), Fraction(41, 100)),
             (Fraction(1, 3), Fraction(4, 10)),
@@ -1055,12 +1055,12 @@ class TestExpansionCertificate(unittest.TestCase):
             (Fraction(1, 1), Fraction(3, 2)),
             (Fraction(5, 2), Fraction(11, 4)),
         ]
-        for q in range(3, 20):
+        for q in range(3, 44):
             for p in range(1, q):
                 lo = Fraction(p, q)
                 for delta in (Fraction(1, 100), Fraction(1, 10_000)):
                     intervals.append((lo, lo + delta))
-        self.assertGreaterEqual(len(intervals), 250)
+        self.assertGreaterEqual(len(intervals), 1711)
 
         for lo, hi in intervals:
             cert_i = certify_rational_interval("greedy_egyptian", lo, hi)
@@ -1073,6 +1073,161 @@ class TestExpansionCertificate(unittest.TestCase):
                 self.assertEqual(pt_terms[: len(cert_i.terms)], list(cert_i.terms), (lo, hi, pt))
             self.assertTrue(verify_certificate(cert_i).ok, (lo, hi))
             self.assertTrue(verify_certificate(cert_i, expansion=greedy_egyptian).ok, (lo, hi))
+
+    def test_historical_prefix_certificate_compatibility_and_strict_maximal(self) -> None:
+        # Authentic 5-term greedy_egyptian schema_version=2 JSON emitted by commit 3259532
+        # on 80 digits of the Copeland-Erdos constant (the current engine certifies 6 terms).
+        historical_json = json.dumps(
+            {
+                "algorithm": "greedy_egyptian",
+                "base": 10,
+                "base_digits": None,
+                "ceexp_version": "1.5.0.dev0",
+                "den": "1" + "0" * 80,
+                "digits": (
+                    "2357111317192329313741434753596167717379"
+                    "8389971011031071091131271311371391491511"
+                ),
+                "engine": "stdlib",
+                "guarantee_level": "builtin_interval_cylinder",
+                "guard": None,
+                "hi_num": (
+                    "2357111317192329313741434753596167717379"
+                    "8389971011031071091131271311371391491512"
+                ),
+                "interval_sha256": (
+                    "4a4bfe97e165695a5b62b031a8075a8901d6eda47f9eb8b66c7bee96590852de"
+                ),
+                "lo_num": (
+                    "2357111317192329313741434753596167717379"
+                    "8389971011031071091131271311371391491511"
+                ),
+                "max_terms": None,
+                "schema_version": 2,
+                "terms": [5, 29, 815, 725041, 857823500393],
+                "terms_sha256": (
+                    "d1a5d47a31000d36a956ed374a75e3c62b7cb97fe582d387b405bcc7289eb6e9"
+                ),
+            },
+            sort_keys=True,
+        )
+        hist_cert = ExpansionCertificate.from_json(historical_json)
+        self.assertEqual(hist_cert.schema_version, 2)
+        self.assertEqual(len(hist_cert.terms), 5)
+
+        # Default verification accepts archived strict prefix with OK_PREFIX_CERTIFIED
+        res_compat = verify_certificate(hist_cert)
+        self.assertTrue(res_compat.ok)
+        self.assertTrue(bool(res_compat))
+        self.assertEqual(res_compat.status, "OK_PREFIX_CERTIFIED")
+        self.assertIn("5", res_compat.detail)
+        self.assertIn("6", res_compat.detail)
+        self.assertTrue(verify_certificate(hist_cert, expansion=greedy_egyptian).ok)
+
+        # strict_maximal=True rejects non-maximal prefix cleanly with NON_MAXIMAL_PREFIX
+        res_strict = verify_certificate(hist_cert, strict_maximal=True)
+        self.assertFalse(res_strict.ok)
+        self.assertFalse(bool(res_strict))
+        self.assertEqual(res_strict.status, "NON_MAXIMAL_PREFIX")
+
+        # recompute=False passes hash verification as OK
+        res_norecomp = verify_certificate(hist_cert, recompute=False)
+        self.assertTrue(res_norecomp.ok)
+        self.assertEqual(res_norecomp.status, "OK")
+
+        # Current maximal 6-term certificate verifies with OK even under strict_maximal=True
+        assert hist_cert.digits is not None
+        current_cert = certify_expansion("greedy_egyptian", hist_cert.digits)
+        self.assertEqual(len(current_cert.terms), 6)
+        self.assertEqual(current_cert.terms[:5], hist_cert.terms)
+        res_cur = verify_certificate(current_cert, strict_maximal=True)
+        self.assertTrue(res_cur.ok)
+        self.assertEqual(res_cur.status, "OK")
+
+        # Empty archived prefix () is also a valid prefix of the 6-term maximal prefix
+        empty_prefix_cert = replace(
+            hist_cert, terms=(), terms_sha256=_compute_terms_sha256(())
+        )
+        self.assertEqual(verify_certificate(empty_prefix_cert).status, "OK_PREFIX_CERTIFIED")
+        self.assertEqual(
+            verify_certificate(empty_prefix_cert, strict_maximal=True).status,
+            "NON_MAXIMAL_PREFIX",
+        )
+
+        # Genuine tampering with recomputed hash still fails with TERMS_MISMATCH:
+        # (a) altered term in shorter prefix
+        wrong_term = hist_cert.terms[:-1] + (hist_cert.terms[-1] + 1,)
+        forged_wrong = replace(
+            hist_cert, terms=wrong_term, terms_sha256=_compute_terms_sha256(wrong_term)
+        )
+        self.assertEqual(verify_certificate(forged_wrong).status, "TERMS_MISMATCH")
+        self.assertEqual(
+            verify_certificate(forged_wrong, strict_maximal=True).status, "TERMS_MISMATCH"
+        )
+
+        # (b) extra uncertified 7th term appended with recomputed hash
+        extra_terms = current_cert.terms + (999999999999,)
+        forged_extra = replace(
+            current_cert, terms=extra_terms, terms_sha256=_compute_terms_sha256(extra_terms)
+        )
+        self.assertEqual(verify_certificate(forged_extra).status, "TERMS_MISMATCH")
+        self.assertEqual(
+            verify_certificate(forged_extra, strict_maximal=True).status, "TERMS_MISMATCH"
+        )
+
+        # (c) modified term or interval hash without updating digest -> HASH_MISMATCH
+        self.assertEqual(
+            verify_certificate(replace(hist_cert, terms=hist_cert.terms[:4])).status,
+            "HASH_MISMATCH",
+        )
+
+    def test_certified_base_interval_prefix_doubling_and_tail_validation(self) -> None:
+        from ceexp import champernowne_digits
+
+        # 200k-digit base-2 and base-16 3-term greedy_egyptian prefix-doubling parity
+        for base in (2, 16):
+            digits_200k = champernowne_digits(200_000, base=base)
+            fast3 = certified_base_interval(greedy_egyptian, digits_200k, base=base, max_terms=3)
+            full_g = certified_base_interval(greedy_egyptian, digits_200k, base=base)
+            self.assertEqual(len(fast3), 3)
+            self.assertEqual(fast3, full_g[:3])
+
+            # Invalid / wrong-type tail digit at the very end must always be rejected
+            bad_range = list(digits_200k)
+            bad_range[-1] = base
+            with self.assertRaises(ValueError):
+                certified_base_interval(greedy_egyptian, bad_range, base=base, max_terms=3)
+
+            bad_neg = list(digits_200k)
+            bad_neg[-1] = -1
+            with self.assertRaises(ValueError):
+                certified_base_interval(greedy_egyptian, bad_neg, base=base, max_terms=3)
+
+            bad_bool: list[int] = list(digits_200k)
+            bad_bool[-1] = True
+            with self.assertRaises(TypeError):
+                certified_base_interval(greedy_egyptian, bad_bool, base=base, max_terms=3)
+
+            bad_float: list[int] = list(digits_200k)
+            bad_float[-1] = 1.5  # type: ignore[assignment]
+            with self.assertRaises(TypeError):
+                certified_base_interval(greedy_egyptian, bad_float, base=base, max_terms=3)
+
+        # Parity across all five built-ins on base=2 and base=16 (including prefix-doubling
+        # fallthrough when early prefixes certify fewer than max_terms)
+        for base in (2, 16):
+            sample = champernowne_digits(400, base=base)
+            for fn in (engel, pierce, luroth, continued_fraction, greedy_egyptian):
+                self.assertEqual(
+                    certified_base_interval(fn, sample, base=base, max_terms=3),
+                    certified_base_interval(fn, sample, base=base)[:3],
+                    (base, fn.__name__),
+                )
+        leading_zeros = [0] * 120 + [1, 0, 1, 1]
+        self.assertEqual(
+            certified_base_interval(engel, leading_zeros, base=2, max_terms=2),
+            certified_base_interval(engel, leading_zeros, base=2)[:2],
+        )
 
 
 if __name__ == "__main__":

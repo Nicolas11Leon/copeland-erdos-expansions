@@ -463,7 +463,7 @@ class CertificateVerification:
     """Result of stateless independent verification via ``verify_certificate``."""
 
     ok: bool
-    status: str  # "OK", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"
+    status: str  # "OK", "OK_PREFIX_CERTIFIED", "NON_MAXIMAL_PREFIX", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"
     detail: str = ""
     expected_terms_sha256: str = ""
     expected_interval_sha256: str = ""
@@ -804,6 +804,7 @@ def verify_certificate(
     cert: ExpansionCertificate,
     *,
     recompute: bool = True,
+    strict_maximal: bool = False,
     expansion: Callable[..., list[int]] | None = None,
     interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
     assume_interval_cylinders: bool = False,
@@ -817,7 +818,15 @@ def verify_certificate(
          ``guarantee_level``, ``guard``, and ``digits`` / ``base_digits`` (when present).
       3. Deterministic SHA-256 integrity of ``interval_sha256`` and ``terms_sha256``.
       4. When ``recompute=True`` (default), independently re-certifies the interval
-         and verifies exact equality with ``cert.terms``.
+         and compares ``cert.terms`` against the re-certified prefix ``expected_terms``:
+         exact equality yields ``"OK"``; a strict certified prefix
+         (``len(cert.terms) < len(expected_terms)`` with
+         ``expected_terms[:len(cert.terms)] == list(cert.terms)``) yields
+         ``ok=True, status="OK_PREFIX_CERTIFIED"`` when ``strict_maximal=False``
+         (default, preserving compatibility with older engines that emitted shorter
+         certified prefixes) or ``ok=False, status="NON_MAXIMAL_PREFIX"`` when
+         ``strict_maximal=True``; any differing or excess term yields
+         ``"TERMS_MISMATCH"``.
     """
     if expansion is not None and interval_certifier is not None:
         raise ValueError("pass either expansion or interval_certifier, not both")
@@ -1054,22 +1063,50 @@ def verify_certificate(
                 canonical_algo, fn, lo_v, hi_v, den_v, cert.max_terms, cert.guard
             )
 
-    if tuple(recomputed) != cert.terms:
+    cert_terms = list(cert.terms)
+    expected_terms = [int(t) for t in recomputed]
+
+    if cert_terms == expected_terms:
         return CertificateVerification(
-            ok=False,
-            status="TERMS_MISMATCH",
+            ok=True,
+            status="OK",
+            detail=f"verified {len(cert_terms)} certified terms for {cert.algorithm}",
+            expected_terms_sha256=expected_terms_sha,
+            expected_interval_sha256=expected_interval_sha,
+        )
+
+    if len(cert_terms) < len(expected_terms) and expected_terms[: len(cert_terms)] == cert_terms:
+        if strict_maximal:
+            return CertificateVerification(
+                ok=False,
+                status="NON_MAXIMAL_PREFIX",
+                detail=(
+                    f"archived {len(cert_terms)} terms form a strict certified prefix of the "
+                    f"{len(expected_terms)} maximal terms certified by the current engine "
+                    f"(strict_maximal=True)"
+                ),
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
+        return CertificateVerification(
+            ok=True,
+            status="OK_PREFIX_CERTIFIED",
             detail=(
-                f"re-certified {len(recomputed)} terms do not match certificate "
-                f"({len(cert.terms)} terms)"
+                f"verified {len(cert_terms)} archived certified terms for {cert.algorithm}; "
+                f"all archived terms remain mathematically certified (current engine certifies "
+                f"a longer maximal prefix of length {len(expected_terms)})"
             ),
             expected_terms_sha256=expected_terms_sha,
             expected_interval_sha256=expected_interval_sha,
         )
 
     return CertificateVerification(
-        ok=True,
-        status="OK",
-        detail=f"verified {len(cert.terms)} certified terms for {cert.algorithm}",
+        ok=False,
+        status="TERMS_MISMATCH",
+        detail=(
+            f"re-certified {len(expected_terms)} terms do not match certificate "
+            f"({len(cert_terms)} terms)"
+        ),
         expected_terms_sha256=expected_terms_sha,
         expected_interval_sha256=expected_interval_sha,
     )
