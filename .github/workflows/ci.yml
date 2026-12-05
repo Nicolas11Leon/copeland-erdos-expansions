@@ -45,9 +45,9 @@ jobs:
           python-version: "3.12"
       - name: Install mypy and ruff
         run: pip install mypy ruff
-      - name: Static checks on src/ceexp, tests, benchmarks, and JOSS reproduction scripts
+      - name: Static checks on src/ceexp, tests, benchmarks, and research scripts
         run: |
-          ruff check --select E,F,W --ignore E501 src/ceexp tests benchmarks paper/reproduce_joss_table.py paper/reproduce_applications.py
+          ruff check --select E,F,W --ignore E501 src/ceexp tests benchmarks paper/reproduce_joss_table.py paper/reproduce_applications.py paper6/verify_paper6.py paper7/verify_paper7.py
           mypy --ignore-missing-imports --warn-unused-ignores --warn-redundant-casts --disallow-untyped-defs src/ceexp
 
   verify-research:
@@ -59,10 +59,11 @@ jobs:
           python-version: "3.12"
       - name: Install optional gmpy2 for fast JOSS 1M-digit verification
         run: pip install gmpy2
-      - name: Verify Paper 3, Paper 4, and JOSS reproduction scripts
+      - name: Verify Papers 3, 4, 7, and JOSS reproduction scripts
         run: |
           python3 paper3/verify_paper3.py
           python3 paper4/verify_paper4.py
+          PYTHONPATH=src python3 paper7/verify_paper7.py
           PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify
           PYTHONPATH=src python3 paper/reproduce_applications.py --verify
 
