@@ -681,21 +681,34 @@ def _prime_factorization(n: int) -> dict[int, int]:
     return factors
 
 
+def _r_mod_v(v: int) -> int:
+    """Compute R(v) = #{x mod v : x^2 == -1 (mod v)}."""
+    fac_v = _prime_factorization(v)
+    if fac_v.get(2, 0) >= 2 or any(p % 4 == 3 for p in fac_v):
+        return 0
+    return 1 << sum(1 for p in fac_v if p != 2)
+
+
 def _ratio_density_params(u: int, v: int) -> tuple[int, int, set[int]]:
     """Compute (A, R(v), CRT residue classes mod A*v) for coprime u, v >= 1."""
     A = 1
     for p, e in _prime_factorization(u * (u + v)).items():
         A *= p ** ((e + 1) // 2)
     assert math.gcd(A, v) == 1
-    fac_v = _prime_factorization(v)
-    if fac_v.get(2, 0) >= 2 or any(p % 4 == 3 for p in fac_v):
-        r_v = 0
-    else:
-        r_v = 1 << sum(1 for p in fac_v if p != 2)
+    r_v = _r_mod_v(v)
     period = A * v
     res_crt = {r for r in range(period) if r % A == 0 and (r * r + 1) % v == 0}
     assert len(res_crt) == r_v
     return A, r_v, res_crt
+
+
+def _is_ratio_simultaneous(b: int, u: int, v: int) -> bool:
+    """Check simultaneous 3-digit termination for ratio u/(u+v) at base b >= 2 directly."""
+    B = b * b
+    if B % (u + v) != 0:
+        return False
+    h = (B // (u + v)) * u
+    return (1 <= h < B) and ((B * B) % h == 0) and ((B * B + h) % (B - h) == 0)
 
 
 def simultaneous_param_map(b: int) -> dict[int, tuple[int, int]]:
@@ -1141,6 +1154,104 @@ def verify_theorems_3_to_5() -> dict[str, object]:
     assert len(b6_bases) == 66
     assert b6_bases == [b for b in range(2, 1001) if b % 30 in (12, 18)]
 
+    # Corollary cor:joint-density: all 276 distinct pairs from the first 24 coprime ratios
+    # ordered by (u + v, u), verified over a full period lcm(L, V) against original conditions.
+    joint_ratios: list[tuple[int, int]] = []
+    s_sum = 2
+    while len(joint_ratios) < 24:
+        for u in range(1, s_sum):
+            v = s_sum - u
+            if math.gcd(u, v) == 1:
+                joint_ratios.append((u, v))
+                if len(joint_ratios) == 24:
+                    break
+        s_sum += 1
+    assert len(joint_ratios) == 24
+    ratio_params = {uv: _ratio_density_params(*uv) for uv in joint_ratios}
+
+    joint_pair_count = 0
+    joint_adm_total = 0
+    joint_gcd_excl = 0
+    joint_rv0_excl = 0
+    joint_pos_count = 0
+    for idx1 in range(len(joint_ratios)):
+        u1, v1 = joint_ratios[idx1]
+        A1 = ratio_params[(u1, v1)][0]
+        for idx2 in range(idx1 + 1, len(joint_ratios)):
+            u2, v2 = joint_ratios[idx2]
+            A2 = ratio_params[(u2, v2)][0]
+            joint_pair_count += 1
+            L = math.lcm(A1, A2)
+            V = math.lcm(v1, v2)
+            period_joint = math.lcm(L, V)
+            g_lv = math.gcd(L, V)
+            if g_lv > 1:
+                exp_count = 0
+                exp_density = Fraction(0)
+                joint_gcd_excl += 1
+            else:
+                exp_count = _r_mod_v(V)
+                exp_density = Fraction(exp_count, L * V)
+                if exp_count == 0:
+                    joint_rv0_excl += 1
+                else:
+                    joint_pos_count += 1
+            adm_joint = 0
+            for b in range(2, period_joint + 2):
+                B = b * b
+                cond_orig = _is_ratio_simultaneous(b, u1, v1) and _is_ratio_simultaneous(b, u2, v2)
+                cond_div = (
+                    (B % u1 == 0)
+                    and (B % (u1 + v1) == 0)
+                    and ((B + 1) % v1 == 0)
+                    and (B % u2 == 0)
+                    and (B % (u2 + v2) == 0)
+                    and ((B + 1) % v2 == 0)
+                )
+                cond_crt = (b % L == 0) and ((B + 1) % V == 0)
+                assert cond_orig == cond_div == cond_crt
+                if cond_orig:
+                    adm_joint += 1
+            assert adm_joint == exp_count
+            assert Fraction(adm_joint, period_joint) == exp_density
+            joint_adm_total += adm_joint
+    assert joint_pair_count == 276
+
+    # Arithmetic-probability menu {1/3, 2/3, 1/6}: (1,2), (2,1), (1,5)
+    menu_uv = [(1, 2), (2, 1), (1, 5)]
+    A_13, R_13, _ = ratio_params[(1, 2)]
+    A_23, R_23, _ = ratio_params[(2, 1)]
+    A_16, R_16, _ = ratio_params[(1, 5)]
+    assert (A_13, R_13) == (3, 1) and (A_23, R_23) == (6, 1) and (A_16, R_16) == (6, 2)
+    assert math.gcd(math.lcm(A_13, A_23), math.lcm(2, 1)) == 2
+    assert math.gcd(math.lcm(A_13, A_16), math.lcm(2, 5)) == 2
+    assert math.gcd(math.lcm(A_23, A_16), math.lcm(1, 5)) == 1
+    assert Fraction(_r_mod_v(math.lcm(1, 5)), math.lcm(A_23, A_16) * math.lcm(1, 5)) == Fraction(1, 15)
+
+    # Full period-30 histogram (20, 8, 2), mean 2/5, variance 28/75 (verified over b=2..31 and 2..301)
+    hist_30 = [0, 0, 0, 0]
+    for b in range(2, 32):
+        hits = [(_is_ratio_simultaneous(b, u, v)) for u, v in menu_uv]
+        # Verify 1/6 implies 2/3 and 1/3 is mutually exclusive with {2/3, 1/6}
+        assert not (hits[0] and hits[1])
+        assert not (hits[0] and hits[2])
+        if hits[2]:
+            assert hits[1]
+        assert hits[0] == (b % 6 == 3)
+        assert hits[1] == (b % 6 == 0)
+        assert hits[2] == (b % 30 in (12, 18))
+        hist_30[sum(hits)] += 1
+    assert tuple(hist_30[:3]) == (20, 8, 2) and hist_30[3] == 0
+    mean_menu = sum(k * Fraction(hist_30[k], 30) for k in range(3))
+    var_menu = sum((k - mean_menu) ** 2 * Fraction(hist_30[k], 30) for k in range(3))
+    assert mean_menu == Fraction(2, 5)
+    assert var_menu == Fraction(28, 75)
+    hist_300 = [0, 0, 0]
+    for b in range(2, 302):
+        cnt = sum(_is_ratio_simultaneous(b, u, v) for u, v in menu_uv)
+        hist_300[cnt] += 1
+    assert tuple(hist_300) == (200, 80, 20)
+
     # Formal Laurent trace of f_h (h = 1, 2, 5)
     for h in (1, 2, 5):
         f_h = [Fraction(0)] * 45
@@ -1346,6 +1457,9 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         f"{equal_3rd_count} equal-3rd midpoints, {off_mid3_count} odd-3k off-midpoints, {comp_6k_count} complementary 6|b), "
         f"fixed-ratio density across {ratio_pair_count} coprime pairs (1<=u,v<=20, {ratio_adm_count} period-Av bases) "
         f"& h=B/6 ({len(b6_bases)} bases in 2..1000), "
+        f"joint menu density across {joint_pair_count} pairs of 24 ratios "
+        f"({joint_gcd_excl} gcd>1 excl., {joint_rv0_excl} R(V)=0 excl., {joint_pos_count} positive, {joint_adm_total} period bases) "
+        f"& {{1/3,2/3,1/6}} period-30 (20,8,2), E[X]=2/5, Var(X)=28/75, "
         f"even-tail survival/step-3 break (b=2..20), sin/sinh closed forms (b=1..20 / 2..20), "
         f"and symbolic + interval Engel congruence thresholds for sin(1/b) & arctan(1/b). 0 errors."
     )

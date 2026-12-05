@@ -126,10 +126,11 @@ contributions established in this paper:
     Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
     the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
     divisor parametrization of all simultaneous $3$-digit terminations with its complementary
-    $6 \mid b$ family, and the even-tail survival example $t + t^3/(1 + t^6)$
-    (Theorems~\ref{thm:obstruction-family}, \ref{thm:engel-simultaneous},
-    and~\ref{thm:simultaneous-param}, and Corollaries~\ref{cor:divisor-termination}
-    and~\ref{cor:ratio-density}), and the
+    $6 \mid b$ family, fixed-ratio and joint menu asymptotic densities, and the even-tail survival
+    example $t + t^3/(1 + t^6)$ (Theorems~\ref{thm:obstruction-family},
+    \ref{thm:engel-simultaneous}, and~\ref{thm:simultaneous-param}, and
+    Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
+    and~\ref{cor:joint-density}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
     formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with unconditional
     Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
@@ -1110,6 +1111,101 @@ $\{12, 18\} \pmod{30}$, the range $2 \le b \le 1{,}000$ contains exactly $33 \ti
 admissible bases.
 \end{proof}
 
+\begin{corollary}[Joint Menu Density of Simultaneous $3$-Digit Terminations]\label{cor:joint-density}
+Let $r_1 = \frac{u_1}{u_1 + v_1}$ and $r_2 = \frac{u_2}{u_2 + v_2}$ be two fixed ratios with
+coprime positive integers $u_i, v_i \ge 1$ ($\gcd(u_i, v_i) = 1$ for $i \in \{1, 2\}$), and let
+$(A_1, v_1)$ and $(A_2, v_2)$ be their CRT parameters from Corollary~\ref{cor:ratio-density}.
+Define
+\[
+  L := \operatorname{lcm}(A_1, A_2), \qquad V := \operatorname{lcm}(v_1, v_2).
+\]
+Then:
+\begin{enumerate}
+  \item \emph{(Joint divisibility characterization.)} A base $b \ge 2$ admits simultaneous
+    $3$-digit termination for both ratios $r_1$ and $r_2$ (i.e., $r_1 B, r_2 B \in
+    \mathcal{S}(B)$ with $B = b^2$) \emph{if and only if}
+    \[
+      L \mid b \qquad \text{and} \qquad V \mid (b^2 + 1).
+    \]
+  \item \emph{(Joint natural density.)} The joint natural density of bases $b \ge 2$ achieving
+    simultaneous $3$-digit termination for both $r_1$ and $r_2$ exists and equals
+    \[
+      \delta(r_1, r_2) := \lim_{N \to \infty}
+      \frac{\#\{2 \le b \le N : r_1 B,\, r_2 B \in \mathcal{S}(B)\}}{N}
+      = \begin{cases}
+        0, & \text{if $\gcd(L, V) > 1$,}\\[4pt]
+        \dfrac{R(V)}{L V}, & \text{if $\gcd(L, V) = 1$,}
+      \end{cases}
+    \]
+    where $R(V) = \#\{x \bmod V : x^2 \equiv -1 \pmod V\}$ is given by
+    Corollary~\ref{cor:ratio-density}. In particular, whenever $\gcd(L, V) > 1$, the two ratios
+    $r_1$ and $r_2$ are mutually exclusive across all bases $b \ge 2$.
+  \item \emph{(Finite arithmetic-probability menu $\{1/3, 2/3, 1/6\}$.)} Consider the ratio menu
+    $\mathcal{M} = \{1/3, 2/3, 1/6\}$, corresponding to $(u, v) = (1, 2)$, $(2, 1)$, and $(1, 5)$
+    with CRT parameters $(A, v) = (3, 2)$, $(6, 1)$, and $(6, 5)$ and individual densities $1/6$,
+    $1/6$, and $1/15$, respectively. Then:
+    \begin{itemize}
+      \item $1/3$ ($A = 3, v = 2$) and $2/3$ ($A = 6, v = 1$) give $L = 6$ and $V = 2$, so
+        $\gcd(L, V) = 2 > 1$ and hence $1/3$ and $2/3$ are mutually exclusive with joint density
+        $\delta(1/3, 2/3) = 0$ (similarly, $\delta(1/3, 1/6) = 0$ since $L = 6, V = 10$ give
+        $\gcd(L, V) = 2$).
+      \item $1/6$ ($A = 6, v = 5$) implies $2/3$ ($A = 6, v = 1$), since $6 \mid b$ automatically
+        satisfies $2/3$ (so $\delta(2/3, 1/6) = \delta(1/6) = 1/15$).
+      \item Setting $X(b) := \#\{r \in \mathcal{M} : r B \in \mathcal{S}(B)\}$, every period of
+        $30$ consecutive bases has exactly $20$ bases admitting $0$ ratios, $8$ admitting $1$ ratio,
+        and $2$ admitting $2$ ratios, yielding exact asymptotic expectation and variance
+        \[
+          \mathbb{E}[X] = \frac{2}{5}, \qquad \operatorname{Var}(X) = \frac{28}{75}.
+        \]
+    \end{itemize}
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+For~(1), by Corollary~\ref{cor:ratio-density}(1), base $b \ge 2$ satisfies $r_i B \in \mathcal{S}(B)$
+if and only if $A_i \mid b$ and $v_i \mid (b^2 + 1)$ ($i \in \{1, 2\}$). Hence both ratios achieve
+simultaneous $3$-digit termination at base $b$ if and only if $A_1 \mid b$, $A_2 \mid b$,
+$v_1 \mid (b^2 + 1)$, and $v_2 \mid (b^2 + 1)$. By the universal property of the least common
+multiple, $(A_1 \mid b \text{ and } A_2 \mid b) \iff L \mid b$, and
+$(v_1 \mid (b^2 + 1) \text{ and } v_2 \mid (b^2 + 1)) \iff V \mid (b^2 + 1)$, proving~(1).
+
+For~(2), suppose first that $\gcd(L, V) > 1$, and choose a prime $p \mid \gcd(L, V)$. Any integer
+$b$ satisfying~(1) would satisfy $p \mid L \mid b$ and $p \mid V \mid (b^2 + 1)$, forcing
+$p \mid 1$, a contradiction. Therefore no base $b \ge 2$ admits both $r_1$ and $r_2$ simultaneously
+(they are mutually exclusive), so $\delta(r_1, r_2) = 0$. Suppose next that $\gcd(L, V) = 1$. Just
+as in Corollary~\ref{cor:ratio-density}, the Chinese Remainder Theorem gives a bijection between
+$\{b \bmod LV : L \mid b,\; b^2 \equiv -1 \pmod V\}$ and $\{x \bmod V : x^2 \equiv -1 \pmod V\}$,
+so the simultaneously admissible bases $b \ge 2$ form a union of exactly $R(V)$ residue classes
+modulo $LV$. Every block of $LV$ consecutive integers contains exactly $R(V)$ admissible bases,
+whence $\#\{2 \le b \le N : r_1 B, r_2 B \in \mathcal{S}(B)\} = \frac{R(V)}{LV} N + O(1)$ and
+$\delta(r_1, r_2) = R(V)/(LV)$.
+
+For~(3), the menu $\mathcal{M} = \{1/3, 2/3, 1/6\}$ corresponds to $(u, v) = (1, 2), (2, 1), (1, 5)$
+with $u(u + v) = 3, 6, 6$, yielding $(A, v) = (3, 2), (6, 1), (6, 5)$ respectively.
+For $(1/3, 2/3)$, $L = \operatorname{lcm}(3, 6) = 6$ and $V = \operatorname{lcm}(2, 1) = 2$ satisfy
+$\gcd(L, V) = 2 > 1$, giving mutual exclusivity and $\delta(1/3, 2/3) = 0$; likewise, for
+$(1/3, 1/6)$, $L = \operatorname{lcm}(3, 6) = 6$ and $V = \operatorname{lcm}(2, 5) = 10$ give
+$\gcd(L, V) = 2 > 1$ and $\delta(1/3, 1/6) = 0$. For $1/6$ and $2/3$, the conditions $6 \mid b$ and
+$5 \mid (b^2 + 1)$ imply $6 \mid b$ and $1 \mid (b^2 + 1)$, so $1/6$ implies $2/3$ (with $L = 6$,
+$V = 5$, $\gcd(L, V) = 1$, and $\delta(2/3, 1/6) = R(5)/30 = 2/30 = 1/15$).
+
+Every admissibility condition in $\mathcal{M}$ is periodic modulo $30$: $1/3$ holds iff
+$b \equiv 3 \pmod 6$, i.e., $b \bmod 30 \in \{3, 9, 15, 21, 27\}$ ($5$ classes, disjoint from
+$6 \mid b$); $2/3$ holds iff $b \equiv 0 \pmod 6$, i.e., $b \bmod 30 \in \{0, 6, 12, 18, 24\}$
+($5$ classes); and $1/6$ holds iff $b \bmod 30 \in \{12, 18\}$ ($2$ classes, a subset of the
+$2/3$ classes). Hence, over every full period of $30$ consecutive bases, $X(b) = 2$ on the $2$
+classes $\{12, 18\} \pmod{30}$, $X(b) = 1$ on the $3 + 5 = 8$ classes
+$\{0, 6, 24, 3, 9, 15, 21, 27\} \pmod{30}$, and $X(b) = 0$ on the remaining $20$ classes. Under the
+asymptotic probabilities $(\frac{20}{30}, \frac{8}{30}, \frac{2}{30})
+= (\frac{2}{3}, \frac{4}{15}, \frac{1}{15})$, we obtain
+\[
+  \mathbb{E}[X] = 1 \cdot \frac{4}{15} + 2 \cdot \frac{1}{15} = \frac{2}{5}, \qquad
+  \mathbb{E}[X^2] = 1^2 \cdot \frac{4}{15} + 2^2 \cdot \frac{1}{15} = \frac{8}{15},
+\]
+and therefore $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2
+= \frac{8}{15} - \frac{4}{25} = \frac{28}{75}$.
+\end{proof}
+
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
 direct factorial product.
@@ -1299,8 +1395,8 @@ repository root verifies with $0$ errors:
     $\fracpart(\sqrt[r]{k}) \leftrightarrow \fracpart(\sqrt[r]{-k})$ ($r \in \{3, 5\}$,
     $10^{-200}$ interval precision, $\ge 26$ certified terms each).
   \item \emph{Theorems~\ref{thm:laurent-duality}--\ref{thm:engel-rep},
-    Corollaries~\ref{cor:divisor-termination} and~\ref{cor:ratio-density}, and
-    Propositions~\ref{prop:sin-sinh}--\ref{prop:trig-thresholds}:} $12$-step formal duality
+    Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density}, and~\ref{cor:joint-density},
+    and Propositions~\ref{prop:sin-sinh}--\ref{prop:trig-thresholds}:} $12$-step formal duality
     for $e^t - 1$ vs.\ $1 - e^{-t}$; all $22$ congruence branches of a generic non-boundary series
     at depth~$2$; the $k = 3$ odd-tail obstruction for $-\ln(1 - t)$ vs.\ $\ln(1 + t)$; the mod-$3$
     Wick counterexample $F(u) = 3u/(1 + u + 3u^2)$ ($4 \le b \le 50$, including exact
@@ -1316,7 +1412,12 @@ repository root verifies with $0$ errors:
     benchmarks over direct pair scan); full-period $A v$ residue-class and $R(v)$ density
     verification across all $255$ coprime pairs $1 \le u, v \le 20$ together with all $66$
     admissible bases ($b \equiv 12, 18 \pmod{30}$) for $h = B/6$ in $2 \le b \le 1{,}000$
-    (Corollary~\ref{cor:ratio-density}); the even-tail survival
+    (Corollary~\ref{cor:ratio-density}); full-period $\operatorname{lcm}(L, V)$ joint-density
+    verification across all $276$ distinct pairs of the first $24$ coprime ratios
+    ($172$ with $\gcd(L, V) > 1$, $54$ with $\gcd(L, V) = 1$ and $R(V) = 0$, $50$ positive
+    densities, $76$ period bases) together with the $\{1/3, 2/3, 1/6\}$ period-$30$ histogram
+    $(20, 8, 2)$, $\mathbb{E}[X] = 2/5$, and $\operatorname{Var}(X) = 28/75$
+    (Corollary~\ref{cor:joint-density}); the even-tail survival
     example $t + t^3/(1 + t^6)$ for $2 \le b \le 20$; exact rational intervals for $\sin(1/b)$
     ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), and Engel prefixes of $\sin(1/b)$ and
     $\arctan(1/b)$ ($2 \le b \le 25$); and exact Taylor-shifted symbolic verification of all
