@@ -601,10 +601,11 @@ def _certify_greedy_interval(
 ) -> list[int]:
     """Exact greedy Egyptian (Fibonacci-Sylvester) interval certification on [lo/d, hi/d].
 
-    On each unit-fraction cylinder (1/a, 1/(a - 1)], the remainder map x -> x - 1/a
-    is strictly increasing and maps [lo, hi] onto [lo - 1/a, hi - 1/a]. Advances while
-    lo > 0 and both endpoints share ceil(1/lo) == ceil(1/hi), stopping immediately if
-    lo reaches 0 while hi > 0 (since lo terminated while hi still has further terms).
+    On each unit-fraction cylinder [1/a, 1/(a - 1)) (for a > 1; [1, +inf) for a = 1),
+    the remainder map x -> x - 1/a is strictly increasing and maps [lo, hi] onto
+    [lo - 1/a, hi - 1/a]. Advances while lo > 0 and both endpoints share
+    ceil(1/lo) == ceil(1/hi), stopping immediately if lo reaches 0 while hi > 0
+    (since lo terminated while hi still has further terms).
     """
     max_terms = _validate_max_terms(max_terms)
     if max_terms == 0 or lo <= 0 or hi < lo or d <= 0:
@@ -623,13 +624,18 @@ def _certify_greedy_interval(
     out: list[int] = []
     while lo > 0 and (max_terms is None or len(out) < max_terms):
         a_lo, lo_next = _ceil_div_rem(d, lo)
-        a_hi, _ = _ceil_div_rem(d, hi)
-        if a_lo != a_hi:
+        # Since hi >= lo > 0, a_lo * hi >= a_lo * lo >= d holds automatically, so
+        # ceil(d / hi) == a_lo iff (a_lo - 1) * hi < d. Substituting d = a_lo * lo - lo_next
+        # turns this into (a_lo - 1) * (hi - lo) < lo - lo_next, avoiding both a second
+        # division and multiplying a_lo by the full-width hi.
+        delta = hi - lo
+        prod = (a_lo - 1) * delta
+        if prod >= lo - lo_next:
             break
         out.append(int(a_lo))
         if lo_next == 0:
             break
-        hi = lo_next + a_lo * (hi - lo)
+        hi = lo_next + prod + delta
         lo = lo_next
         d = d * a_lo
     return out
@@ -849,6 +855,33 @@ def certified_interval(
     return common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))
 
 
+def _certify_fast_base_digits(
+    mode: str,
+    bd_tuple: tuple[int, ...],
+    base: int,
+    max_terms: int | None,
+) -> list[int]:
+    """Certify a built-in expansion on [L_b, L_b + b^-M] from validated base-b digits."""
+    n_len = len(bd_tuple)
+    lo_int = int_from_base_digits(bd_tuple, base)
+    if gmpy2 is not None:
+        lo: int = gmpy2.mpz(lo_int)
+        d: int = gmpy2.mpz(base) ** n_len
+    else:
+        lo = lo_int
+        d = base**n_len
+    if mode == "continued_fraction":
+        return _certify_rec_cf(lo, d, lo + 1, d, max_terms)
+    if mode == "greedy_egyptian":
+        return _certify_greedy_interval(lo, lo + 1, d, max_terms)
+    if lo <= 0:
+        return []
+    hi = lo + 1
+    if mode == "pierce" and hi >= d:
+        return []
+    return _certify_rec(mode, lo, hi, d, max_terms, 4096)
+
+
 def certified_base_interval(
     expansion: Callable[..., list[int]] | None,
     base_digits: Sequence[int],
@@ -897,30 +930,29 @@ def certified_base_interval(
         return []
     if mode is not None and max_terms == 0:
         return []
-    lo_int = int_from_base_digits(bd_tuple, base)
-    if gmpy2 is not None:
-        lo: int = gmpy2.mpz(lo_int)
-        d: int = gmpy2.mpz(base) ** n_len
-    else:
-        lo = lo_int
-        d = base**n_len
-    if mode == "continued_fraction":
-        return _certify_rec_cf(lo, d, lo + 1, d, max_terms)
-    if mode == "greedy_egyptian":
-        return _certify_greedy_interval(lo, lo + 1, d, max_terms)
     if mode is not None:
-        if lo <= 0:
-            return []
-        hi = lo + 1
-        if mode == "pierce" and hi >= d:
-            return []
-        return _certify_rec(mode, lo, hi, d, max_terms, 4096)
+        if max_terms is not None and max_terms > 0 and n_len > 64:
+            k = 32
+            # Skip the final prefix step if within 1/16 of n_len to avoid duplicate work on PARTIAL inputs.
+            while k * 16 < n_len * 15:
+                res = _certify_fast_base_digits(mode, bd_tuple[:k], base, max_terms)
+                if len(res) >= max_terms:
+                    return res[:max_terms]
+                k *= 2
+        return _certify_fast_base_digits(mode, bd_tuple, base, max_terms)
     builtin_target = _unwrap_builtin_target(expansion)
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
-    if builtin_target is pierce and (lo <= 0 or lo + 1 >= d):
+    lo_int = int_from_base_digits(bd_tuple, base)
+    if gmpy2 is not None:
+        lo_c: int = gmpy2.mpz(lo_int)
+        d_c: int = gmpy2.mpz(base) ** n_len
+    else:
+        lo_c = lo_int
+        d_c = base**n_len
+    if builtin_target is pierce and (lo_c <= 0 or lo_c + 1 >= d_c):
         return []
-    return [int(t) for t in common_prefix(expansion(lo, d, **kw), expansion(lo + 1, d, **kw))]
+    return [int(t) for t in common_prefix(expansion(lo_c, d_c, **kw), expansion(lo_c + 1, d_c, **kw))]
 
 
 def certified(
