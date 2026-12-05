@@ -87,9 +87,11 @@ $O(1/\sqrt{N})$ sawtooth block-mean and carry-bias law for $\sqrt{n}, \sqrt{2n},
 $O(1/N)$ remainder via even--odd floor pairing, and a sharp carry-autocorrelation dichotomy:
 slowly varying sequences ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$) follow the frozen-slope
 law $\rho_1^{\mathrm{rot}}(c^{(b)}) = -(b-1)/(b^2+2)$ and $\rho_{h \ge 2}^{\mathrm{rot}} = 1/(b^2+2)$,
-whereas exponentially growing sequences ($\sqrt{F_n}, \sqrt{T_n^{(k)}}$) obey the
+whereas exponentially growing sequences ($\sqrt{F_n}, \sqrt{T_n^{(k)}}$) track the
 independent-slope law $\rho_1^{\mathrm{iid}}(c^{(b)}) = -b/(b^2+2)$ ($= -1/3$ for both $b=1, 2$)
-and $\rho_{h \ge 2}^{\mathrm{iid}} = 0$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}}) = 2$ for the
+and $\rho_{h \ge 2}^{\mathrm{iid}} = 0$---while for $\sqrt{F_n}$ we prove the exact triple linear
+dependence $\sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n} = (-1)^n \frac{5^{3/4}}{2\varphi^3}\varphi^{-3n/2} + O(\varphi^{-7n/2})$,
+rigorously ruling out $3$-way i.i.d.\ uniformity at lags $(0, 2, 4)$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}}) = 2$ for the
 prime CF-period concatenation $\Pcf^{\mathrm{cf}}$ and certify $11$ constants across all five
 \texttt{ceexp} maps ($55$ independent SHA-256 certificates) in \texttt{verify\_paper6.py}.
 \end{abstract}
@@ -679,10 +681,12 @@ For $\sqrt{2k}$, each integer floor $f = \lfloor \sqrt{2k} \rfloor$ spans a sub-
     $-\sum \frac{(2j+1)^2}{8f^3} = -\frac{1}{6} + O(f^{-2})$, and
     $+\sum \frac{(2j+1)^3}{16f^5} = +\frac{1}{8f} + O(f^{-2})$, for a block excess of $-\frac{1}{6} + \frac{1}{8f} + O(f^{-2})$.
 \end{itemize}
-Pairing consecutive floors $(2m, 2m+1)$ cancels $-\frac{1}{8(2m)} + \frac{1}{8(2m+1)} = O(m^{-2})$!
-Summing over $1 \le f < M_2$ therefore gives $-\frac{M_2}{6} + O(1)$, and adding the terminal
-partial sub-block excess $M_2(\theta_2^2 - \theta_2) + O(1)$ and dividing by $N$ with
-$M_2 = \sqrt{2N} + O(1)$ yields~\eqref{eq:bias-2n} with $O(1/N)$ error. Exactly the same pairing
+Pairing consecutive floors $(2m, 2m+1)$ cancels $-\frac{1}{8(2m)} + \frac{1}{8(2m+1)} = O(m^{-2})$.
+Summing over $1 \le f < M_2$ therefore gives $-\frac{M_2}{6} + O(1)$. On the terminal partial
+sub-block ($f = M_2$, $0 \le j \le L$ with $L = N - \lceil M_2^2/2 \rceil = \theta_2 M_2 + O(1)$),
+$\sum_{j=0}^L (\frac{j}{M_2} - \frac{1}{2} + O(M_2^{-1})) = \frac{L^2}{2M_2} - \frac{L}{2} + O(1) = \frac{M_2(\theta_2^2 - \theta_2)}{2} + O(1)$.
+Adding $-\frac{M_2}{6} + O(1)$ and dividing by $N = \frac{1}{2}M_2^2 + O(M_2)$ (with
+$M_2 = \sqrt{2N} + O(1)$) yields~\eqref{eq:bias-2n} with $O(1/N)$ error. Exactly the same pairing
 (odd $f = 2m-1$ giving $-\frac{1}{6} - \frac{1}{8f}$ and even $f = 2m$ giving $-\frac{1}{6} + \frac{1}{8f}$)
 proves~\eqref{eq:bias-2n1}.
 \end{proof}
@@ -707,8 +711,58 @@ telescopes over $1 \le k \le N$ to~(2). Since $r_N^{(b)} \in [0, 1)$, $b^{-N} r_
 The six square-root families split into two sharp dynamical regimes according to how $u_k = \{\sqrt{x_k}\}$
 evolves: \emph{slowly varying} sequences ($p_k, n, 2n, 2n-1$), where $u_k$ stays nearly constant
 over local windows (the \emph{frozen-slope} model), versus \emph{exponentially growing} recurrences
-($F_n, T_n^{(k)}$), where $u_k$ fluctuates independently across consecutive steps (the
-\emph{independent-slope} model).
+($F_n, T_n^{(k)}$), where consecutive slopes $u_k, u_{k+1}$ appear asymptotically uncorrelated and
+track the \emph{independent-slope} lag-$1$ carry law. For Fibonacci roots, however, a subtle
+three-term algebraic obstruction prevents full mutual independence.
+
+\begin{proposition}[Fibonacci Square-Root Linear Dependence at Lags $(0, 2, 4)$]\label{prop:fib-triple-relation}
+Let $(F_n)_{n \ge 1}$ be the Fibonacci sequence and $\varphi = \frac{1+\sqrt{5}}{2}$. Then for all
+$n \ge 1$,
+\begin{equation}\label{eq:fib-triple}
+  \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}
+  = (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right),
+\end{equation}
+where the leading constant is $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{3/4}(\sqrt{5} - 2)}{2} \approx 0.394670428$. In particular, the
+fractional parts $u_n = \{\sqrt{F_n}\}$ satisfy
+\begin{equation}\label{eq:fib-triple-mod1}
+  u_{n+4} - u_{n+2} - u_n \equiv (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right) \pmod 1,
+\end{equation}
+so the triple $(u_n, u_{n+2}, u_{n+4})$ concentrates at rate $O(\varphi^{-3n/2})$ onto the
+two-dimensional subtorus $\{(x, y, z) \in (\R/\Z)^3 : z \equiv x + y \pmod 1\}$. Consequently,
+$(u_n)_{n \ge 1}$ cannot obey a $3$-way i.i.d.\ uniform law at lags $(0, 2, 4)$ (nor full mutual
+independence), even though pairwise margins may remain asymptotically independent and the lag-$1$
+carry autocorrelation stays close to $-1/3$.
+\end{proposition}
+
+\begin{proof}
+By Binet's formula, $F_m = \frac{\varphi^m}{\sqrt{5}}\bigl(1 - (-1)^m \varphi^{-2m}\bigr)$ for every
+$m \ge 1$, where $\varphi^{-2m} \le \varphi^{-2} < 0.382$. Taking square roots and applying
+$\sqrt{1 - t} = 1 - \frac{t}{2} + O(t^2)$ uniformly for $|t| \le \varphi^{-2}$ yields
+\[
+  \sqrt{F_m} = 5^{-1/4}\varphi^{m/2} - \frac{(-1)^m}{2\cdot 5^{1/4}}\varphi^{-3m/2} + O\!\left(\varphi^{-7m/2}\right).
+\]
+Applying this expansion to $m \in \{n, n+2, n+4\}$ (all of the same parity $(-1)^m = (-1)^n$), the
+leading $O(\varphi^{n/2})$ terms cancel identically because $\varphi^2 - \varphi - 1 = 0$:
+\[
+  \varphi^{(n+4)/2} - \varphi^{(n+2)/2} - \varphi^{n/2} = \varphi^{n/2}(\varphi^2 - \varphi - 1) = 0.
+\]
+Collecting the $O(\varphi^{-3n/2})$ terms gives
+\[
+  \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}
+  = \frac{(-1)^n}{2\cdot 5^{1/4}}\bigl(1 + \varphi^{-3} - \varphi^{-6}\bigr)\varphi^{-3n/2}
+    + O\!\left(\varphi^{-7n/2}\right).
+\]
+Since $\varphi^3 - \varphi^{-3} = L_3 = 4$, we have
+$1 + \varphi^{-3} - \varphi^{-6} = \varphi^{-3}(\varphi^3 + 1 - \varphi^{-3}) = 5\varphi^{-3} = 5(\sqrt{5} - 2)$,
+which simplifies the leading constant to $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{3/4}(\sqrt{5}-2)}{2}$
+and proves~\eqref{eq:fib-triple}. Reducing~\eqref{eq:fib-triple} modulo~$1$ gives~\eqref{eq:fib-triple-mod1}.
+Because the three-dimensional Lebesgue measure of an $\varepsilon$-neighborhood of the hypersurface
+$\{z \equiv x + y \pmod 1\}$ in $(\R/\Z)^3$ is $O(\varepsilon) \to 0$, no $3$-way i.i.d.\ uniform
+law on $[0, 1)^3$ can hold for $(u_n, u_{n+2}, u_{n+4})$. Direct $512$-bit verification in
+\texttt{verify\_paper6.py} confirms~\eqref{eq:fib-triple} at $n = 20, 50, 100$ with values
+$+2.12132 \times 10^{-7}$, $+8.35914 \times 10^{-17}$, and $+1.77047 \times 10^{-32}$, matching
+the leading term to $9$, $12+$, and $12+$ significant digits respectively.
+\end{proof}
 
 \begin{theorem}[Bernoulli Resonance and Frozen- vs.\ Independent-Slope Carry Dichotomy]\label{thm:bernoulli}
 Fix an integer $b \ge 1$, let $B_2(t) := t^2 - t + \frac{1}{6}$, $f(r) := r - \frac{1}{2}$, and
@@ -768,10 +822,11 @@ $\Cov(c_k^{(b)}, c_{k+h}^{(b)}) = 0$ for all $h \ge 2$. Dividing by $\frac{b^2+2
 
 \begin{remark}[Multi-Family Empirical Dynamics across Six Square-Root Families \texttt{[emp]}]
 Tables~\ref{tab:emp-multi} and~\ref{tab:emp-chains} summarize the empirical discrepancy ($D_N^*, D_N$),
-sample means, and lag-$h$ autocorrelations ($128$-bit transitions) across all six families: primes
-$\sqrt{p_k}$ ($N=50{,}000$), naturals $\sqrt{n}$ ($50{,}000$), evens $\sqrt{2n}$ ($50{,}000$),
-odds $\sqrt{2n-1}$ ($50{,}000$), Fibonacci $\sqrt{F_n}$ ($5{,}000$), and $k$-bonacci $\sqrt{T_n^{(k)}}$
-($2{,}000$ for $k=3, 4, 5$). The measurements confirm every proved prediction:
+sample means, and lag-$h$ autocorrelations (computed with exact interval-certified carries, $0$
+ambiguous carries on every step) across all six families: primes $\sqrt{p_k}$ ($N=50{,}000$),
+naturals $\sqrt{n}$ ($50{,}000$), evens $\sqrt{2n}$ ($50{,}000$), odds $\sqrt{2n-1}$ ($50{,}000$),
+Fibonacci $\sqrt{F_n}$ ($5{,}000$), and $k$-bonacci $\sqrt{T_n^{(k)}}$ ($2{,}000$ for $k=3, 4, 5$).
+The measurements confirm every proved prediction:
 \begin{itemize}
   \item \emph{Block-mean carry bias:} At $N = 50{,}000$, $\bar{c}_N$ in Model~A equals $0.49744$ for
     $\sqrt{n}$ vs.\ $0.49838$ for both $\sqrt{2n}$ and $\sqrt{2n-1}$, matching Theorem~\ref{thm:collisions-blockmean}(2)'s
@@ -782,18 +837,20 @@ odds $\sqrt{2n-1}$ ($50{,}000$), Fibonacci $\sqrt{F_n}$ ($5{,}000$), and $k$-bon
     Theorem~\ref{thm:bernoulli}(2) ($\rho_1 \approx 0$ at $b=1$, $-1/6$ at $b=2$, with positive
     plateaus $\rho_{2,3} \approx +1/3$ at $b=1$ and $+1/6$ at $b=2$). Conversely, Fibonacci $\sqrt{F_n}$
     and all three $k$-bonacci families $\sqrt{T_n^{(3,4,5)}}$ snap directly onto Theorem~\ref{thm:bernoulli}(3):
-    $\widehat{\rho}_1(c) \approx -1/3$ for \emph{both} $b=1$ and $b=2$ ($-0.33139$ and $-0.31418$
-    on $\sqrt{F_n}$), while $\widehat{\rho}_{2,3}(c) \approx 0$.
+    $\widehat{\rho}_1(c) \approx -1/3$ for \emph{both} $b=1$ and $b=2$ ($-0.33139$ and $-0.32746$
+    on $\sqrt{F_n}$), while $\widehat{\rho}_{2,3}(c) \approx 0$ (consistent with
+    Proposition~\ref{prop:fib-triple-relation}, which rules out $3$-way independence at lags
+    $(0, 2, 4)$ without obstructing pairwise lag-$1$ decorrelation).
   \item \emph{Bernoulli resonance on primes:} Conditioning Model~B ($b=2, 3, 10$) at $h=1$ on
     $u = \{\sqrt{p_k}\}$ resolves the sign flip of Theorem~\ref{thm:bernoulli}(1): near-square primes
-    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3512, +0.2340, +0.0802$, whereas midpoint primes
-    ($u \in [0.4, 0.6]$) give $-0.2350, -0.1640, -0.0463$ (matching $-\frac{1}{2}b^{-1} = -0.2500, -0.1667, -0.0500$).
+    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579, +0.2328, +0.0652$, whereas midpoint primes
+    ($u \in [0.4, 0.6]$) give $-0.2387, -0.1649, -0.0472$ (matching $-\frac{1}{2}b^{-1} = -0.2500, -0.1667, -0.0500$).
 \end{itemize}
 \end{remark}
 
 \begin{table}[ht]
 \centering
-\caption{Multi-family empirical (\texttt{[emp]}) comparison for Model~A ($b=1$) and Model~B ($b=2$).}
+\caption{Multi-family empirical (\texttt{[emp]}) comparison for Model~A ($b=1$) and Model~B ($b=2$), interval-certified ($0$ ambiguous carries).}
 \label{tab:emp-multi}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -810,21 +867,21 @@ $\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.48515$& $0.49200$ & $0.03561$ 
 $\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.49581$& $0.50250$ & $0.01719$ & $0.02791$ & $-0.01322$ & $-0.37372$ & $+0.07305$ & $+0.00148$ & iid: $-\tfrac{1}{3},\; 0$ \\
 $\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.50145$& $0.49750$ & $0.02505$ & $0.04143$ & $-0.00587$ & $-0.31569$ & $-0.01604$ & $+0.02753$ & iid: $-\tfrac{1}{3},\; 0$ \\
 \midrule
-$\sqrt{p_k}$ ($50\mathrm{k}$) & B ($b=2$) & $0.50139$ & $1.00090$ & $0.00353$ & $0.00464$ & $+0.00260$ & $-0.17853$ & $+0.13487$ & $+0.12710$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
-$\sqrt{n}$ ($50\mathrm{k}$)   & B ($b=2$) & $0.49922$ & $0.99664$ & $0.00275$ & $0.00443$ & $+0.00848$ & $-0.16818$ & $+0.16264$ & $+0.15010$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
-$\sqrt{2n}$ ($50\mathrm{k}$)  & B ($b=2$) & $0.50091$ & $0.99928$ & $0.00281$ & $0.00508$ & $-0.00343$ & $-0.17775$ & $+0.15896$ & $+0.15276$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
-$\sqrt{2n-1}$ ($50\mathrm{k}$)& B ($b=2$) & $0.49923$ & $0.99760$ & $0.00478$ & $0.00724$ & $-0.00164$ & $-0.17062$ & $+0.15468$ & $+0.15504$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
-$\sqrt{F_n}$ ($5\mathrm{k}$)  & B ($b=2$) & $0.49953$ & $1.00700$ & $0.01441$ & $0.02517$ & $+0.01258$ & $-0.31418$ & $-0.01422$ & $+0.00231$ & iid: $-\tfrac{1}{3},\; 0$ \\
-$\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50078$& $0.99300$ & $0.01164$ & $0.02165$ & $-0.00310$ & $-0.32695$ & $-0.02216$ & $+0.04508$ & iid: $-\tfrac{1}{3},\; 0$ \\
-$\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50282$& $1.00500$ & $0.01495$ & $0.02656$ & $-0.00531$ & $-0.31950$ & $-0.02016$ & $+0.04418$ & iid: $-\tfrac{1}{3},\; 0$ \\
-$\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50598$& $1.00350$ & $0.01936$ & $0.02205$ & $+0.03459$ & $-0.30629$ & $-0.02073$ & $+0.04450$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{p_k}$ ($50\mathrm{k}$) & B ($b=2$) & $0.50184$ & $1.00134$ & $0.00428$ & $0.00608$ & $+0.00022$ & $-0.18429$ & $+0.13302$ & $+0.11945$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{n}$ ($50\mathrm{k}$)   & B ($b=2$) & $0.50166$ & $0.99908$ & $0.00483$ & $0.00666$ & $-0.00006$ & $-0.17198$ & $+0.15762$ & $+0.14873$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{2n}$ ($50\mathrm{k}$)  & B ($b=2$) & $0.50022$ & $0.99860$ & $0.00264$ & $0.00498$ & $+0.00362$ & $-0.16909$ & $+0.15003$ & $+0.15051$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{2n-1}$ ($50\mathrm{k}$)& B ($b=2$) & $0.49986$ & $0.99824$ & $0.00319$ & $0.00601$ & $+0.00012$ & $-0.17536$ & $+0.15603$ & $+0.14647$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{F_n}$ ($5\mathrm{k}$)  & B ($b=2$) & $0.50024$ & $1.00800$ & $0.00782$ & $0.01465$ & $-0.00804$ & $-0.32746$ & $-0.02602$ & $+0.02735$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.49603$& $0.98800$ & $0.01469$ & $0.02644$ & $-0.00500$ & $-0.35320$ & $-0.00124$ & $+0.01846$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.49207$& $0.99400$ & $0.03201$ & $0.04911$ & $-0.00425$ & $-0.31863$ & $-0.00947$ & $+0.01875$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50782$& $1.00450$ & $0.02016$ & $0.02871$ & $+0.00397$ & $-0.32783$ & $-0.03143$ & $+0.05159$ & iid: $-\tfrac{1}{3},\; 0$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[ht]
 \centering
-\caption{Empirical (\texttt{[emp]}) window and multi-base statistics for $\sqrt{p_k}$ and $\sqrt{n}$ ($N$ up to $50{,}000$).}
+\caption{Empirical (\texttt{[emp]}) window and multi-base statistics for $\sqrt{p_k}$ and $\sqrt{n}$ ($N$ up to $50{,}000$, interval-certified).}
 \label{tab:emp-chains}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -837,9 +894,9 @@ A, $p_k$ $[25\mathrm{k},50\mathrm{k}]$ & --- & --- & --- & --- & --- & $-0.02036
 A, $n$ ($10\mathrm{k}$) & $0.49920$ & $0.49660$ & $0.00580$ & $0.00992$ & $-0.00451$ & $-0.02495$ & $0.29603$ & $0.27595$ & $0,\; 0.33333$ \\
 A, $n$ $[25\mathrm{k},50\mathrm{k}]$ & --- & --- & --- & --- & --- & $-0.00974$ & $0.32273$ & $0.31382$ & $0,\; 0.33333$ \\
 \midrule
-B, $b=2$ ($50\mathrm{k}$) & $0.50139$ & $1.00090$ & $0.00353$ & $0.00464$ & $+0.00260$ & $-0.17853$ & $0.13487$ & $0.12710$ & $-0.16667,\; 0.16667$ \\
-B, $b=3$ ($50\mathrm{k}$) & $0.50183$ & $1.50316$ & $0.00456$ & $0.00554$ & $-0.00049$ & $-0.19200$ & $0.06588$ & $0.06492$ & $-0.18182,\; 0.09091$ \\
-B, $b=10$ ($50\mathrm{k}$)& $0.50021$ & $5.00130$ & $0.00311$ & $0.00548$ & $+0.00131$ & $-0.08760$ & $0.00046$ & $0.00868$ & $-0.08824,\; 0.00980$ \\
+B, $b=2$ ($50\mathrm{k}$) & $0.50184$ & $1.00134$ & $0.00428$ & $0.00608$ & $+0.00022$ & $-0.18429$ & $0.13302$ & $0.11945$ & $-0.16667,\; 0.16667$ \\
+B, $b=3$ ($50\mathrm{k}$) & $0.49863$ & $1.49676$ & $0.00363$ & $0.00537$ & $-0.01068$ & $-0.19874$ & $0.07783$ & $0.07316$ & $-0.18182,\; 0.09091$ \\
+B, $b=10$ ($50\mathrm{k}$)& $0.50094$ & $5.00792$ & $0.00443$ & $0.00601$ & $-0.00041$ & $-0.09112$ & $0.00800$ & $0.00763$ & $-0.08824,\; 0.00980$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1015,10 +1072,13 @@ Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
     equidistributed modulo~$1$, upgrading the \texttt{[emp]} carry-autocorrelation laws of
     Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains} from the frozen-slope skew-product
     Theorem~\ref{thm:bernoulli}(2) to the full prime-root trajectories.
-  \item \emph{Mixing and independence of Fibonacci and $k$-bonacci fractional roots:} Prove
+  \item \emph{Pairwise mixing of Fibonacci and $k$-bonacci fractional roots:} Prove
     that $\{\sqrt{F_n}\}$ and $\{\sqrt{T_n^{(k)}}\}$ are equidistributed and pairwise
-    asymptotically independent modulo~$1$, upgrading the \texttt{[emp]} $\rho_1^{\mathrm{iid}} \approx -1/3$
-    carry-autocorrelation signature of Table~\ref{tab:emp-multi} to Theorem~\ref{thm:bernoulli}(3).
+    asymptotically independent modulo~$1$ (noting that for $\{\sqrt{F_n}\}$,
+    Proposition~\ref{prop:fib-triple-relation} rigorously rules out $3$-way independence at lags
+    $(0, 2, 4)$, so pairwise independence is the sharp target), upgrading the \texttt{[emp]}
+    $\rho_1^{\mathrm{iid}} \approx -1/3$ carry-autocorrelation signature of
+    Table~\ref{tab:emp-multi} to Theorem~\ref{thm:bernoulli}(3).
   \item \emph{Non-Fermat Richaud--Degert L\"uroth traps:} Does $\Luroth(\alpha_m^+)$ enter any
     higher Pell trap $y(u_j)$ ($j \ge 1$) for any $m \ge 3$ beyond $\sqrt{5} - 2 \to y(9)$?
   \item \emph{Normality and transcendence of $\Pcf^{\mathrm{dec}}$ and the carry constants:}
@@ -1027,9 +1087,11 @@ Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
     would follow from non-eventual periodicity of $(c_k)$).
 \end{enumerate}
 
-Every exact theorem verification, $55$-certificate \texttt{ceexp} check, and multi-family
-empirical table in this manuscript is reproduced from a clean checkout in under $8\,\mathrm{s}$ via
-\texttt{PYTHONPATH=src python3 paper6/verify\_paper6.py}.
+Every exact theorem verification, $55$-certificate \texttt{ceexp} check, and interval-certified
+multi-family empirical table in this manuscript is reproduced from a clean checkout via
+\texttt{PYTHONPATH=src python3 paper6/verify\_paper6.py} (using \texttt{gmpy2.isqrt} when
+available, with a pure-stdlib \texttt{math.isqrt} fallback completing in $\approx 156\,\mathrm{s}$
+on $8$ CPU cores).
 
 \begin{thebibliography}{9}
 
