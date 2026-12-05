@@ -13,6 +13,7 @@ Running this script verifies every theorem in the manuscript and regenerates
 """
 from __future__ import annotations
 
+import itertools
 import math
 import sys
 import time
@@ -1217,9 +1218,9 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             joint_adm_total += adm_joint
     assert joint_pair_count == 276
 
-    # Remark rem:no-independence: verify that NO two positive-density ratios among the 24
-    # are independent; every non-mutually-exclusive positive-density pair satisfies
-    # delta(r1, r2) / (delta(r1)*delta(r2)) == gcd(A1, A2)*g / R(g) >= 2 (g = gcd(v1, v2)),
+    # Theorem thm:k-menu-bound (k=2 check across first 24 ratios, plus full k=3 and k=2,3,4 benchmark):
+    # Verify that NO two positive-density ratios among the 24 are independent; every compatible
+    # pair satisfies delta(r1, r2) / (delta(r1)*delta(r2)) == gcd(A1, A2)*g / R(g) >= 2 (g = gcd(v1, v2)),
     # with equality attained by (1/2, 1/6).
     no_indep_pos_pairs = 0
     for idx1 in range(len(joint_ratios)):
@@ -1251,6 +1252,235 @@ def verify_theorems_3_to_5() -> dict[str, object]:
     assert math.gcd(ratio_params[(1, 1)][0], ratio_params[(1, 5)][0]) == 2
     assert math.gcd(1, 5) == 1
     assert Fraction(2 * 1, _r_mod_v(1)) == 2
+
+    # Theorem thm:k-menu-bound (k=3 exhaustive verification):
+    # All 19 positive-density coprime ratios in 1 <= u, v <= 8 yield C(19, 3) = 969 triples.
+    # Verify ALL 969 triples against original termination divisibilities over full periods lcm(L, V).
+    pos_ratios_19: list[tuple[int, int, int, int, Fraction]] = []
+    for u in range(1, 9):
+        for v in range(1, 9):
+            if math.gcd(u, v) != 1:
+                continue
+            A_uv, R_uv, _ = _ratio_density_params(u, v)
+            if R_uv > 0:
+                pos_ratios_19.append((u, v, A_uv, R_uv, Fraction(R_uv, A_uv * v)))
+    assert len(pos_ratios_19) == 19
+
+    triple_total = 0
+    triple_incompat = 0
+    triple_compat = 0
+    triple_eq_count = 0
+    min_triple_factor: Fraction | None = None
+    optimal_triple_uvs: list[tuple[int, int]] | None = None
+
+    for c in itertools.combinations(pos_ratios_19, 3):
+        triple_total += 1
+        (u1, v1, A1, _, d1), (u2, v2, A2, _, d2), (u3, v3, A3, _, d3) = c
+        L = math.lcm(A1, A2, A3)
+        V = math.lcm(v1, v2, v3)
+        period_t = math.lcm(L, V)
+        g_lv = math.gcd(L, V)
+        # Pairwise-to-global equivalence: gcd(L,V)==1 <=> all gcd(Ai,vj)==1 <=> all pairs compatible
+        all_ai_vj = all(
+            math.gcd(c[i][2], c[j][1]) == 1 for i in range(3) for j in range(3)
+        )
+        all_pairs_compat = all(
+            math.gcd(math.lcm(c[i][2], c[j][2]), math.lcm(c[i][1], c[j][1])) == 1
+            for i in range(3)
+            for j in range(i + 1, 3)
+        )
+        assert (g_lv == 1) == all_ai_vj == all_pairs_compat
+
+        exp_cnt = 0 if g_lv > 1 else _r_mod_v(V)
+        s1, s2, s3 = u1 + v1, u2 + v2, u3 + v3
+        adm_cnt = 0
+        for b in range(2, period_t + 2):
+            B = b * b
+            B2 = B * B
+            cond_orig = (
+                (B % s1 == 0)
+                and (B2 % ((B // s1) * u1) == 0)
+                and ((B2 + (B // s1) * u1) % (B - (B // s1) * u1) == 0)
+                and (B % s2 == 0)
+                and (B2 % ((B // s2) * u2) == 0)
+                and ((B2 + (B // s2) * u2) % (B - (B // s2) * u2) == 0)
+                and (B % s3 == 0)
+                and (B2 % ((B // s3) * u3) == 0)
+                and ((B2 + (B // s3) * u3) % (B - (B // s3) * u3) == 0)
+            )
+            cond_div = (
+                (B % u1 == 0)
+                and (B % s1 == 0)
+                and ((B + 1) % v1 == 0)
+                and (B % u2 == 0)
+                and (B % s2 == 0)
+                and ((B + 1) % v2 == 0)
+                and (B % u3 == 0)
+                and (B % s3 == 0)
+                and ((B + 1) % v3 == 0)
+            )
+            cond_crt = (b % L == 0) and ((B + 1) % V == 0)
+            assert cond_orig == cond_div == cond_crt
+            if cond_orig:
+                adm_cnt += 1
+        assert adm_cnt == exp_cnt
+
+        if g_lv > 1:
+            triple_incompat += 1
+            assert adm_cnt == 0
+        else:
+            triple_compat += 1
+            assert adm_cnt > 0
+            d_joint = Fraction(adm_cnt, period_t)
+            assert d_joint == Fraction(_r_mod_v(V), L * V)
+            factor = d_joint / (d1 * d2 * d3)
+            assert factor >= 4
+            if min_triple_factor is None or factor < min_triple_factor:
+                min_triple_factor = factor
+                optimal_triple_uvs = [(u1, v1), (u2, v2), (u3, v3)]
+
+            # Verify exact equality characterization iff across all 326 compatible triples
+            all_v_odd = all(x[1] % 2 == 1 for x in c)
+            all_v_2odd = all(x[1] % 4 == 2 for x in c)
+            assert all_v_odd or all_v_2odd
+            if all_v_odd:
+                assert all(x[2] % 2 == 0 for x in c)
+                eq_cond = all(
+                    math.gcd(c[i][2] // 2, c[j][2] // 2) == 1
+                    and math.gcd(c[i][1], c[j][1]) == 1
+                    for i in range(3)
+                    for j in range(i + 1, 3)
+                )
+            else:
+                assert all(x[2] % 2 == 1 for x in c)
+                eq_cond = all(
+                    math.gcd(c[i][2], c[j][2]) == 1
+                    and math.gcd(c[i][1] // 2, c[j][1] // 2) == 1
+                    for i in range(3)
+                    for j in range(i + 1, 3)
+                )
+            assert (factor == 4) == eq_cond
+            if factor == 4:
+                triple_eq_count += 1
+
+    assert triple_total == 969
+    assert triple_incompat == 643
+    assert triple_compat == 326
+    assert min_triple_factor == Fraction(4)
+    assert optimal_triple_uvs == [(1, 1), (1, 5), (7, 1)]  # {1/2, 1/6, 7/8}
+    assert triple_eq_count == 19
+    # Verify {1/2, 1/6, 7/8} explicitly (noting v_2(A_3)=v_2(28)=2, so min(v_2(A_i),v_2(A_j))=1 suffices)
+    assert ratio_params[(1, 1)][0] == 2 and ratio_params[(1, 5)][0] == 6
+    assert _ratio_density_params(7, 1)[0] == 28
+    assert Fraction(_r_mod_v(5), 84 * 5) == Fraction(1, 210)
+    assert Fraction(1, 210) == 4 * Fraction(1, 2) * Fraction(1, 15) * Fraction(1, 28)
+
+    # Also verify Case 2 equality example {1/3, 5/7, 11/13} -> (1,2), (5,2), (11,2) over full period 30030
+    # plus algebraic equality iff over the first 12 Case-2 positive-density ratios (220 triples)
+    case2_trip = [(1, 2), (5, 2), (11, 2)]
+    c2_params = [_ratio_density_params(u, v) for u, v in case2_trip]
+    assert [p[0] for p in c2_params] == [3, 35, 143]
+    c2_L, c2_V = 15015, 2
+    assert math.lcm(3, 35, 143) == c2_L and math.lcm(2, 2, 2) == c2_V
+    c2_cnt = sum(
+        1
+        for b in range(2, c2_L * c2_V + 2)
+        if all(_is_ratio_simultaneous(b, u, v) for u, v in case2_trip)
+    )
+    assert c2_cnt == 1
+    assert Fraction(c2_cnt, c2_L * c2_V) == Fraction(1, 30030)
+    assert Fraction(1, 30030) == 4 * Fraction(1, 6) * Fraction(1, 70) * Fraction(1, 286)
+    case2_pool: list[tuple[int, int, int, int, Fraction]] = []
+    for u in range(1, 41):
+        for v in range(2, 41, 2):
+            if math.gcd(u, v) == 1:
+                A_uv, R_uv, _ = _ratio_density_params(u, v)
+                if R_uv > 0:
+                    case2_pool.append((u, v, A_uv, R_uv, Fraction(R_uv, A_uv * v)))
+                    if len(case2_pool) == 12:
+                        break
+        if len(case2_pool) == 12:
+            break
+    assert len(case2_pool) == 12
+    for c in itertools.combinations(case2_pool, 3):
+        L = math.lcm(c[0][2], c[1][2], c[2][2])
+        V = math.lcm(c[0][1], c[1][1], c[2][1])
+        if math.gcd(L, V) == 1:
+            d_joint = Fraction(_r_mod_v(V), L * V)
+            factor = d_joint / (c[0][4] * c[1][4] * c[2][4])
+            assert factor >= 4
+            eq_cond = all(
+                math.gcd(c[i][2], c[j][2]) == 1 and math.gcd(c[i][1] // 2, c[j][1] // 2) == 1
+                for i in range(3)
+                for j in range(i + 1, 3)
+            )
+            assert (factor == 4) == eq_cond
+
+    # Benchmark: divisibility criterion vs full-period enumeration as k grows (k = 2, 3, 4)
+    # over all C(15, k) menus from the first 15 positive-density ratios in 1 <= u, v <= 8.
+    bench_pool_15 = pos_ratios_19[:15]
+    k_menu_bench: list[dict[str, object]] = []
+    for k_sz in (2, 3, 4):
+        combos_k = list(itertools.combinations(bench_pool_15, k_sz))
+        reps_crt = 20
+        t_crt_0 = time.perf_counter()
+        crt_compat_k = 0
+        for _ in range(reps_crt):
+            crt_compat_k = 0
+            for c in combos_k:
+                L = math.lcm(*(x[2] for x in c))
+                V = math.lcm(*(x[1] for x in c))
+                if math.gcd(L, V) == 1 and _r_mod_v(V) > 0:
+                    crt_compat_k += 1
+        t_crt_ms = ((time.perf_counter() - t_crt_0) / reps_crt) * 1000.0
+
+        t_enum_0 = time.perf_counter()
+        enum_compat_k = 0
+        sum_periods_k = 0
+        for c in combos_k:
+            L = math.lcm(*(x[2] for x in c))
+            V = math.lcm(*(x[1] for x in c))
+            P = math.lcm(L, V)
+            sum_periods_k += P
+            uvs = [(x[0], x[1], x[0] + x[1]) for x in c]
+            adm_k = 0
+            for b in range(2, P + 2):
+                B = b * b
+                ok_all = True
+                for u_i, _, s_i in uvs:
+                    if B % s_i != 0:
+                        ok_all = False
+                        break
+                    h_i = (B // s_i) * u_i
+                    if (B * B) % h_i != 0 or (B * B + h_i) % (B - h_i) != 0:
+                        ok_all = False
+                        break
+                if ok_all:
+                    adm_k += 1
+            if adm_k > 0:
+                enum_compat_k += 1
+        t_enum_ms = (time.perf_counter() - t_enum_0) * 1000.0
+        assert crt_compat_k == enum_compat_k
+        speedup_k = t_enum_ms / t_crt_ms if t_crt_ms > 0 else float("inf")
+        k_menu_bench.append(
+            {
+                "k": k_sz,
+                "menus": len(combos_k),
+                "compat": crt_compat_k,
+                "sum_periods": sum_periods_k,
+                "t_crt_ms": t_crt_ms,
+                "t_enum_ms": t_enum_ms,
+                "speedup": speedup_k,
+            }
+        )
+    print(
+        "  [BENCH] k-menu criterion vs full-period scan (15-ratio pool): "
+        + "; ".join(
+            f"k={row['k']} ({row['menus']} menus, sumP={row['sum_periods']}): "
+            f"CRT={row['t_crt_ms']:.3f} ms vs Enum={row['t_enum_ms']:.1f} ms ({row['speedup']:.0f}x)"
+            for row in k_menu_bench
+        )
+    )
 
     # Arithmetic-probability menu {1/3, 2/3, 1/6}: (1,2), (2,1), (1,5)
     menu_uv = [(1, 2), (2, 1), (1, 5)]
@@ -1493,7 +1723,8 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         f"fixed-ratio density across {ratio_pair_count} coprime pairs (1<=u,v<=20, {ratio_adm_count} period-Av bases) "
         f"& h=B/6 ({len(b6_bases)} bases in 2..1000), "
         f"joint menu density across {joint_pair_count} pairs of 24 ratios "
-        f"({joint_gcd_excl} gcd>1 excl., {joint_rv0_excl} R(V)=0 excl., {joint_pos_count} positive, {joint_adm_total} period bases) "
+        f"({joint_gcd_excl} gcd>1 excl., {joint_rv0_excl} R(V)=0 excl., {joint_pos_count} positive, {joint_adm_total} period bases), "
+        f"k-menu theorem across {triple_total} triples of 19 pos-density ratios (1<=u,v<=8: {triple_incompat} incompat, {triple_compat} compat, min factor={min_triple_factor} at {{1/2,1/6,7/8}}, {triple_eq_count} Case-1 equality triples + Case-2 {{1/3,5/7,11/13}} & 220 triples) "
         f"& {{1/3,2/3,1/6}} period-30 (20,8,2), E[X]=2/5, Var(X)=28/75, "
         f"even-tail survival/step-3 break (b=2..20), sin/sinh closed forms (b=1..20 / 2..20), "
         f"and symbolic + interval Engel congruence thresholds for sin(1/b) & arctan(1/b). 0 errors."
@@ -1510,6 +1741,7 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         "comp_6k_count": comp_6k_count,
         "div_speedup": div_speedup,
         "enum_speedup": enum_speedup,
+        "k_menu_bench": k_menu_bench,
     }
 
 
@@ -1721,6 +1953,17 @@ def write_tables_tex(
     lines.append(
         rf"\newcommand{{\BenchDetectSpeedup}}{{{bench_data['t_sim_us'] / bench_data['t_bit_us']:.0f}}}"
     )
+    for row in t35_data["k_menu_bench"]:  # type: ignore[union-attr]
+        k_word = {2: "Two", 3: "Three", 4: "Four"}[int(row["k"])]
+        lines.append(
+            rf"\newcommand{{\BenchMenuK{k_word}Speedup}}{{{row['speedup']:.0f}}}"
+        )
+        lines.append(
+            rf"\newcommand{{\BenchMenuK{k_word}CrtMs}}{{{row['t_crt_ms']:.3f}}}"
+        )
+        lines.append(
+            rf"\newcommand{{\BenchMenuK{k_word}EnumMs}}{{{row['t_enum_ms']:.1f}}}"
+        )
 
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path

@@ -76,7 +76,9 @@ together with a \emph{Divisor-Termination and Regime-Flip Law}, a complementary
 ($u \mid B$, $v \mid B + 1$, $(u + v) \mid B$, $B = b^2$) classifying all $412$ simultaneous
 $3$-digit terminations among $2{,}686{,}500$ pairs ($2 \le b \le 200$, alongside $7{,}282$ Engel,
 $5{,}240$ Pierce, $100$ equal-third-digit midpoints, and complementary off-midpoint families at
-$h = B/3$ for odd multiples of $3$ and $h = 2B/3$ for $6 \mid b$) and a general coefficient criterion determining
+$h = B/3$ for odd multiples of $3$ and $h = 2B/3$ for $6 \mid b$), a $k$-menu pairwise
+compatibility and $2^{k-1}$ exponential positive-dependence theorem with an exact equality
+characterization, and a general coefficient criterion determining
 the first breaking step $k$. Finally, we prove a universal length-$2$ Engel repetition theorem
 for alternating odd analytic functions $t - c_3 t^3 + O(t^5)$ ($0 < c_3 < 1$) with exact
 congruence-class formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ and unconditional
@@ -126,9 +128,10 @@ contributions established in this paper:
     Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
     the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
     divisor parametrization of all simultaneous $3$-digit terminations with its complementary
-    $6 \mid b$ family, fixed-ratio and joint menu asymptotic densities, and the even-tail survival
-    example $t + t^3/(1 + t^6)$ (Theorems~\ref{thm:obstruction-family},
-    \ref{thm:engel-simultaneous}, and~\ref{thm:simultaneous-param}, and
+    $6 \mid b$ family, fixed-ratio and joint menu asymptotic densities together with the $k$-menu
+    pairwise compatibility and $2^{k-1}$ exponential positive-dependence theorem, and the even-tail
+    survival example $t + t^3/(1 + t^6)$ (Theorems~\ref{thm:obstruction-family},
+    \ref{thm:engel-simultaneous}, \ref{thm:simultaneous-param}, and~\ref{thm:k-menu-bound}, and
     Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
     and~\ref{cor:joint-density}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
@@ -1206,28 +1209,161 @@ and therefore $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2
 = \frac{8}{15} - \frac{4}{25} = \frac{28}{75}$.
 \end{proof}
 
-\begin{remark}[No Asymptotic Independence and Universal Parity Dependence]\label{rem:no-independence}
-No two positive-density ratios $r_1, r_2$ in Corollary~\ref{cor:joint-density} are asymptotically
-independent ($\delta(r_1, r_2) = \delta(r_1)\delta(r_2)$ never occurs). Indeed, suppose
-$\delta(r_i) = R(v_i)/(A_i v_i) > 0$ for $i \in \{1, 2\}$, and put $g := \gcd(v_1, v_2)$. Either
-$\gcd(L, V) > 1$ (mutual exclusivity, $\delta(r_1, r_2) = 0$) or $\gcd(L, V) = 1$, in which case
-$R(V) = R(v_1) R(v_2) / R(g) > 0$ (since $R(v_i) > 0$ forces $4 \nmid v_i$ and no prime
-$p \equiv 3 \pmod 4$ divides $v_i$, so $\omega_{\mathrm{odd}}(\operatorname{lcm}(v_1, v_2))
-= \omega_{\mathrm{odd}}(v_1) + \omega_{\mathrm{odd}}(v_2) - \omega_{\mathrm{odd}}(g)$) and hence
+\begin{theorem}[$k$-Menu Pairwise Compatibility and $2^{k-1}$ Positive Dependence]\label{thm:k-menu-bound}
+Let $k \ge 2$ and let $\{r_1, \dots, r_k\}$ be a finite menu of positive-density ratios
+$r_i = \frac{u_i}{u_i + v_i}$ with coprime positive integers $u_i, v_i \ge 1$ and CRT
+parameters $(A_i, v_i)$ from Corollary~\ref{cor:ratio-density} (so $R(v_i) > 0$ and
+$\delta(r_i) = R(v_i)/(A_i v_i) > 0$). Define
 \[
-  \frac{\delta(r_1, r_2)}{\delta(r_1)\,\delta(r_2)}
-  = \frac{R(V)/(LV)}{\frac{R(v_1)}{A_1 v_1}\cdot \frac{R(v_2)}{A_2 v_2}}
-  = \frac{\gcd(A_1, A_2)\, g}{R(g)} \ge 2.
+  L := \operatorname{lcm}(A_1, \dots, A_k), \qquad V := \operatorname{lcm}(v_1, \dots, v_k),
 \]
-The lower bound $2$ follows from a parity dichotomy forced by $\gcd(L, V) = 1$: since an odd
-$v_i$ makes $u_i(u_i + v_i)$ even (so $2 \mid A_i$) whereas an even $v_i$ divides $V$, the
-coprimality $\gcd(L, V) = 1$ forces $v_1 \equiv v_2 \pmod 2$. If both $v_i$ are odd, then
-$2 \mid \gcd(A_1, A_2)$ while $g/R(g) \ge 1$; if both $v_i$ are even, then $R(v_i) > 0$ forces
-$2 \parallel g$, so $g/R(g) \ge 2/R(2) = 2$ while $\gcd(A_1, A_2) \ge 1$. In both cases the
-enhancement factor is at least $2$, with equality attained by $r_1 = 1/2$ ($(A_1, v_1) = (2, 1)$,
-$\delta(1/2) = 1/2$) and $r_2 = 1/6$ ($(A_2, v_2) = (6, 5)$, $\delta(1/6) = 1/15$), where
-$\gcd(A_1, A_2) = 2$, $g = 1$, and $\delta(1/2, 1/6) = 1/15 = 2\,\delta(1/2)\delta(1/6)$.
-\end{remark}
+and let $\delta(r_1, \dots, r_k) := \lim_{N \to \infty}
+\frac{\#\{2 \le b \le N : r_i B \in \mathcal{S}(B) \text{ for all } 1 \le i \le k\}}{N}$
+($B = b^2$). Then:
+\begin{enumerate}
+  \item \emph{(Pairwise-to-global compatibility criterion.)} A base $b \ge 2$ satisfies
+    $r_i B \in \mathcal{S}(B)$ for all $1 \le i \le k$ if and only if $L \mid b$ and
+    $V \mid (b^2 + 1)$. Moreover, the joint natural density exists and satisfies
+    \[
+      \begin{aligned}
+        \delta(r_1, \dots, r_k) > 0
+        &\;\iff\; \gcd(L, V) = 1
+        \;\iff\; \gcd(A_i, v_j) = 1 \quad (1 \le i, j \le k) \\
+        &\;\iff\; \delta(r_i, r_j) > 0 \quad (1 \le i < j \le k).
+      \end{aligned}
+    \]
+    Whenever $\gcd(L, V) = 1$, we have $\delta(r_1, \dots, r_k) = R(V)/(LV)$ with
+    $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$.
+  \item \emph{(Exponential positive-dependence lower bound.)} Whenever the menu is compatible
+    ($\gcd(L, V) = 1$), a global parity dichotomy holds: either every $v_i$ is odd and
+    $2 \mid A_i$ for all $i$, or every $v_i = 2 v_i'$ with $v_i'$ odd and $A_i$ odd for all
+    $i$. In both regimes,
+    \[
+      \delta(r_1, \dots, r_k) = \frac{R(V)}{LV} \ge 2^{k-1} \prod_{i=1}^k \delta(r_i).
+    \]
+    In particular, for $k = 2$, no two positive-density ratios are asymptotically independent,
+    with the $k = 2$ minimum factor $2$ attained by $\{1/2, 1/6\}$.
+  \item \emph{(Exact equality characterization.)} Assume $\gcd(L, V) = 1$. Then equality
+    $\delta(r_1, \dots, r_k) = 2^{k-1} \prod_{i=1}^k \delta(r_i)$ holds \emph{if and only if}:
+    \begin{itemize}
+      \item \emph{(Case~1: all $v_i$ odd, all $A_i$ even)} $\gcd(A_i / 2, A_j / 2) = 1$ and
+        $\gcd(v_i, v_j) = 1$ for all $1 \le i < j \le k$ (equivalently, $\gcd(A_i, A_j) = 2$
+        and $\gcd(v_i, v_j) = 1$ for all $i \neq j$, so $\min(\nu_2(A_i), \nu_2(A_j)) = 1$
+        for all $i \neq j$ and at most one $A_i$ may be divisible by $4$);
+      \item \emph{(Case~2: all $v_i = 2v_i'$ with $v_i'$ odd, all $A_i$ odd)}
+        $\gcd(A_i, A_j) = 1$ and $\gcd(v_i', v_j') = 1$ for all $1 \le i < j \le k$
+        (equivalently, $\gcd(A_i, A_j) = 1$ and $\gcd(v_i, v_j) = 2$ for all $i \neq j$).
+    \end{itemize}
+  \item \emph{(Optimal triple examples.)} The Case~1 triple $\{1/2, 1/6, 7/8\}$, corresponding
+    to $(u_i, v_i) = (1, 1), (1, 5), (7, 1)$ with CRT parameters
+    $(A_i, v_i) = (2, 1), (6, 5), (28, 1)$ (where $\nu_2(A_3) = 2$ while
+    $\gcd(A_i/2, A_j/2) = 1$ for $i \neq j$), gives $L = 84$, $V = 5$, $\gcd(L, V) = 1$, and
+    \[
+      \delta(1/2, 1/6, 7/8) = \frac{R(5)}{84 \cdot 5} = \frac{1}{210}
+      = 4 \cdot \frac{1}{2} \cdot \frac{1}{15} \cdot \frac{1}{28}
+      = 2^{3-1}\,\delta(1/2)\,\delta(1/6)\,\delta(7/8),
+    \]
+    attaining the exact factor $2^{3-1} = 4$. Likewise, in Case~2, the triple
+    $\{1/3, 5/7, 11/13\}$ with $(A_i, v_i) = (3, 2), (35, 2), (143, 2)$ gives $L = 15{,}015$,
+    $V = 2$, and $\delta(1/3, 5/7, 11/13) = 1/30{,}030 = 4\,\delta(1/3)\,\delta(5/7)\,\delta(11/13)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), Corollary~\ref{cor:ratio-density}(1) states that $r_i B \in \mathcal{S}(B)$ holds if and
+only if $A_i \mid b$ and $v_i \mid (b^2 + 1)$. By the universal property of the least common
+multiple, all $k$ conditions hold simultaneously if and only if $L \mid b$ and $V \mid (b^2 + 1)$.
+If $\gcd(L, V) > 1$, any prime $p \mid \gcd(L, V)$ satisfies $p \mid L \mid b$ and
+$p \mid V \mid (b^2 + 1)$, forcing $p \mid 1$, a contradiction; hence no admissible base exists
+and $\delta(r_1, \dots, r_k) = 0$. Suppose instead that $\gcd(L, V) = 1$. Since $R(v_i) > 0$ for
+each $i$, Corollary~\ref{cor:ratio-density} gives $4 \nmid v_i$ and $p \equiv 1 \pmod 4$ for every
+odd prime $p \mid v_i$. Because $V = \operatorname{lcm}(v_1, \dots, v_k)$, we also have
+$\nu_2(V) = \max_i \nu_2(v_i) \le 1$ (so $4 \nmid V$) and every odd prime dividing $V$ divides
+some $v_i$ and is therefore $\equiv 1 \pmod 4$; hence $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$.
+By the Chinese Remainder Theorem, reduction modulo $V$ yields a bijection between
+$\{b \bmod LV : L \mid b,\, b^2 \equiv -1 \pmod V\}$ and $\{x \bmod V : x^2 \equiv -1 \pmod V\}$,
+so the admissible bases $b \ge 2$ form $R(V)$ residue classes modulo $LV$, giving
+$\delta(r_1, \dots, r_k) = R(V)/(LV) > 0$. Finally, a prime $p$ divides $\gcd(L, V)$ if and only
+if $p \mid A_i$ for some $i$ and $p \mid v_j$ for some $j$, so
+$\gcd(L, V) = 1 \iff \gcd(A_i, v_j) = 1$ for all $1 \le i, j \le k$. Since $\gcd(A_i, v_i) = 1$
+for every $i$, we have $\gcd(\operatorname{lcm}(A_i, A_j), \operatorname{lcm}(v_i, v_j)) = 1
+\iff \gcd(A_i, v_j) = \gcd(A_j, v_i) = 1$, which by Corollary~\ref{cor:joint-density}(2) is
+equivalent to $\delta(r_i, r_j) > 0$ for all $1 \le i < j \le k$.
+
+For~(2), consider each index $i \in \{1, \dots, k\}$. Because $R(v_i) > 0$, we have
+$\nu_2(v_i) \in \{0, 1\}$. If $v_i$ is odd, then $\gcd(u_i, v_i) = 1$ ensures that $u_i(u_i + v_i)$
+is even (either $u_i$ is even, or $u_i$ is odd and $u_i + v_i$ is even), so $2 \mid A_i$; if
+$v_i$ is even, then $2 \parallel v_i$ (so $v_i = 2 v_i'$ with $v_i'$ odd) and $\gcd(A_i, v_i) = 1$
+forces $A_i$ to be odd. Under compatibility $\gcd(L, V) = 1$, we cannot have one index $i$ with
+$v_i$ odd ($2 \mid A_i$) and another index $j$ with $v_j$ even ($2 \mid v_j$), since that would
+yield $2 \mid \gcd(A_i, v_j)$, contradicting~(1). Thus either all $v_i$ are odd and $2 \mid A_i$
+for all $i$ (Case~1), or all $v_i = 2 v_i'$ with $v_i'$ odd and $A_i$ odd for all $i$ (Case~2).
+
+We now prove $\delta(r_1, \dots, r_k) \ge 2^{k-1} \prod_{i=1}^k \delta(r_i)$ by induction on
+$k \ge 1$ (with $k = 1$ trivial). For any $m \in \{2, \dots, k\}$, set
+$L_{m-1} := \operatorname{lcm}(A_1, \dots, A_{m-1})$,
+$V_{m-1} := \operatorname{lcm}(v_1, \dots, v_{m-1})$, $L_m := \operatorname{lcm}(L_{m-1}, A_m)$,
+$V_m := \operatorname{lcm}(V_{m-1}, v_m)$, and $g_m := \gcd(V_{m-1}, v_m)$. Because $4 \nmid V_{m-1}$,
+$4 \nmid v_m$, and all odd primes dividing $V_{m-1}$ or $v_m$ are $\equiv 1 \pmod 4$, we have
+$\omega_{\mathrm{odd}}(V_m) = \omega_{\mathrm{odd}}(V_{m-1}) + \omega_{\mathrm{odd}}(v_m) -
+\omega_{\mathrm{odd}}(g_m)$ and $R(2^0) = R(2^1) = 1$, whence
+$R(V_m) = R(V_{m-1}) R(v_m) / R(g_m)$. Using $L_m = L_{m-1} A_m / \gcd(L_{m-1}, A_m)$ and
+$V_m = V_{m-1} v_m / g_m$, the inductive step factor equals
+\[
+  \frac{\delta(r_1, \dots, r_m)}{\delta(r_1, \dots, r_{m-1})\,\delta(r_m)}
+  = \frac{R(V_m)/(L_m V_m)}{\frac{R(V_{m-1})}{L_{m-1} V_{m-1}} \cdot \frac{R(v_m)}{A_m v_m}}
+  = \frac{\gcd(L_{m-1}, A_m)\, g_m}{R(g_m)}.
+\]
+Writing $g_m = 2^\epsilon \prod_{p \mid g_m,\, p \text{ odd}} p^{a_p}$ ($\epsilon \in \{0, 1\}$,
+$a_p \ge 1$), every odd prime $p \mid g_m$ satisfies $p \equiv 1 \pmod 4$ and hence $p \ge 5$, so
+\[
+  \frac{g_m}{R(g_m)}
+  = 2^\epsilon \prod_{\substack{p \mid g_m \\ p \text{ odd}}} \frac{p^{a_p}}{2}
+  \ge 2^\epsilon,
+\]
+with equality if and only if $g_m$ has no odd prime factors (i.e., $g_m = 2^\epsilon$). In Case~1,
+$2 \mid A_i$ for all $i$ gives $2 \mid L_{m-1}$ and $2 \mid A_m$, so $\gcd(L_{m-1}, A_m) \ge 2$
+while $\epsilon = 0$ gives $g_m / R(g_m) \ge 1$. In Case~2, $2 \parallel v_i$ for all $i$ gives
+$2 \parallel g_m$, so $\epsilon = 1$ gives $g_m / R(g_m) \ge 2$ while $\gcd(L_{m-1}, A_m) \ge 1$.
+In both regimes the step-$m$ factor is at least $2$. Multiplying over $m = 2, \dots, k$ yields
+\[
+  \frac{\delta(r_1, \dots, r_k)}{\prod_{i=1}^k \delta(r_i)}
+  = \prod_{m=2}^k \frac{\gcd(L_{m-1}, A_m)\, g_m}{R(g_m)}
+  \ge 2^{k-1}.
+\]
+Setting $k = 2$ recovers strict positive dependence ($\delta(r_1, r_2) \ge 2\delta(r_1)\delta(r_2)
+> \delta(r_1)\delta(r_2)$), with equality at $\{1/2, 1/6\}$ where $(A_1, v_1) = (2, 1)$,
+$(A_2, v_2) = (6, 5)$, $\gcd(A_1, A_2) = 2$, $g_2 = 1$, and $\delta(1/2, 1/6) = 1/15 =
+2\delta(1/2)\delta(1/6)$.
+
+For~(3), since every factor in the product $\prod_{m=2}^k \frac{\gcd(L_{m-1}, A_m)\, g_m}{R(g_m)}$
+is at least $2$, equality with $2^{k-1}$ holds if and only if each step-$m$ factor ($2 \le m \le k$)
+equals $2$. In Case~1 ($v_i$ odd, $2 \mid A_i$), the step-$m$ factor equals $2$ if and only if
+$\gcd(L_{m-1}, A_m) = 2$ and $g_m / R(g_m) = 1$. Since $g_m$ is odd, $g_m / R(g_m) = 1 \iff
+g_m = 1 \iff \gcd(v_i, v_m) = 1$ for all $i < m$; since $L_{m-1} = 2\operatorname{lcm}(A_1/2,
+\dots, A_{m-1}/2)$, we have $\gcd(L_{m-1}, A_m) = 2 \iff \gcd(L_{m-1}/2, A_m/2) = 1 \iff
+\gcd(A_i/2, A_m/2) = 1$ for all $i < m$. Holding for all $2 \le m \le k$ is equivalent to
+$\gcd(A_i/2, A_j/2) = 1$ and $\gcd(v_i, v_j) = 1$ for all $1 \le i < j \le k$. Note that
+$\nu_2(\gcd(A_i/2, A_j/2)) = 0 \iff \min(\nu_2(A_i), \nu_2(A_j)) = 1$, so at most one $A_i$ can be
+divisible by $4$ while $\nu_2(A_i) = 1$ is not required for every $i$. In Case~2 ($v_i = 2 v_i'$
+with $v_i'$ odd, $A_i$ odd), the step-$m$ factor equals $2$ if and only if
+$\gcd(L_{m-1}, A_m) = 1$ (equivalently $\gcd(A_i, A_m) = 1$ for all $i < m$) and
+$g_m / R(g_m) = 2$ (equivalently $g_m = 2$, i.e., $\gcd(v_i', v_m') = 1$ for all $i < m$). Holding
+for all $2 \le m \le k$ is equivalent to $\gcd(A_i, A_j) = 1$ and $\gcd(v_i', v_j') = 1$ for all
+$1 \le i < j \le k$.
+
+For~(4), for $\{1/2, 1/6, 7/8\}$ one has $u_i(u_i + v_i) = 2, 6, 56 = 2^3 \cdot 7$, giving
+$(A_i, v_i) = (2, 1), (6, 5), (28, 1)$ and individual densities $1/2, 1/15, 1/28$. Here $v_i$ are
+odd, $(A_1/2, A_2/2, A_3/2) = (1, 3, 14)$ are pairwise coprime (despite $\nu_2(A_3) = 2$),
+$(v_1, v_2, v_3) = (1, 5, 1)$ are pairwise coprime, $L = \operatorname{lcm}(2, 6, 28) = 84$,
+$V = 5$, $\gcd(L, V) = 1$, and
+$\delta(1/2, 1/6, 7/8) = 2/420 = 1/210 = 4\,(1/2)(1/15)(1/28)$.
+For Case~2, $\{1/3, 5/7, 11/13\}$ corresponds to
+$(u_i, v_i) = (1, 2), (5, 2), (11, 2)$ with $u_i(u_i + v_i) = 3, 35, 143$, giving
+$(A_i, v_i) = (3, 2), (35, 2), (143, 2)$ and individual densities $1/6, 1/70, 1/286$. Since
+$(3, 35, 143)$ are pairwise coprime and $v_i' = 1$ for all $i$, we get $L = 15{,}015$, $V = 2$,
+and $\delta(1/3, 5/7, 11/13) = 1/30{,}030 = 4\,(1/6)(1/70)(1/286)$.
+\end{proof}
 
 By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
@@ -1440,7 +1576,16 @@ repository root verifies with $0$ errors:
     ($172$ with $\gcd(L, V) > 1$, $54$ with $\gcd(L, V) = 1$ and $R(V) = 0$, $50$ positive
     densities, $76$ period bases) together with the $\{1/3, 2/3, 1/6\}$ period-$30$ histogram
     $(20, 8, 2)$, $\mathbb{E}[X] = 2/5$, and $\operatorname{Var}(X) = 28/75$
-    (Corollary~\ref{cor:joint-density}); the even-tail survival
+    (Corollary~\ref{cor:joint-density}); exhaustive full-period $\operatorname{lcm}(L, V)$
+    verification of Theorem~\ref{thm:k-menu-bound} across all $969 = \binom{19}{3}$ triples of the
+    $19$ positive-density coprime ratios in $1 \le u, v \le 8$ ($643$ incompatible, $326$
+    compatible, exact pairwise-to-global equivalence, minimum factor $4$ attained by
+    $\{1/2, 1/6, 7/8\}$, and exact equality characterization across all $326$ compatible triples
+    with $19$ Case~1 equality triples, plus Case~2 verification on $\{1/3, 5/7, 11/13\}$ and
+    $220$ triples), alongside the $k = 2, 3, 4$ divisibility-criterion versus full-period
+    enumeration benchmark across all $\binom{15}{k}$ menus from the first $15$ positive-density
+    ratios ($\BenchMenuKTwoSpeedup\times$, $\BenchMenuKThreeSpeedup\times$, and
+    $\BenchMenuKFourSpeedup\times$ speedups, respectively); the even-tail survival
     example $t + t^3/(1 + t^6)$ for $2 \le b \le 20$; exact rational intervals for $\sin(1/b)$
     ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), and Engel prefixes of $\sin(1/b)$ and
     $\arctan(1/b)$ ($2 \le b \le 25$); and exact Taylor-shifted symbolic verification of all
