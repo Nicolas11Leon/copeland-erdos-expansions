@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal, localcontext
 from fractions import Fraction
 import math
 
@@ -381,25 +382,50 @@ def _fibonacci_pair(n: int) -> tuple[int, int]:
 
 @dataclass(frozen=True)
 class FibonacciTripleResidual:
-    """Certified evaluation of sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n)."""
+    """Certified evaluation of Delta_n = sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n).
+
+    All interval bounds (`lower_bound`, `upper_bound`, `midpoint`) are exact
+    arbitrary-precision `fractions.Fraction` values computed from the
+    cancellation-free Cassini double-rationalization identity:
+
+        Delta_n = 2*(-1)^n / ((F_{n+1} + sqrt(F_n*F_{n+2}))
+                              * (sqrt(F_{n+4}) + sqrt(F_{n+2}) + sqrt(F_n))),
+
+    guaranteeing strict containment `lower_bound <= Delta_n <= upper_bound`
+    for every n >= 1 and arbitrary `prec_bits` without floating-point rounding
+    loss or overflow.
+    """
 
     n: int
     prec_bits: int
-    lower_bound: float
-    upper_bound: float
-    midpoint: float
-    asymptotic_prediction: float
-    relative_error: float
+    lower_bound: Fraction
+    upper_bound: Fraction
+    midpoint: Fraction
+    asymptotic_prediction: Decimal
+    relative_error: Decimal
+
+
+def _isqrt_bounds(x: int, prec_bits: int) -> tuple[int, int]:
+    """Return (s_lo, s_hi) such that s_lo / 2^p <= sqrt(x) <= s_hi / 2^p."""
+    shifted = x << (2 * prec_bits)
+    s = int(_isqrt(shifted))
+    if s * s == shifted:
+        return s, s
+    return s, s + 1
 
 
 def fibonacci_triple_residual(
     n: int, *, prec_bits: int = 256
 ) -> FibonacciTripleResidual:
-    """Evaluate sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n) with certified bounds.
+    """Evaluate sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n) with certified exact bounds.
 
-    By Proposition `prop:fib-triple-relation` of Paper 6:
-      sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n)
-        = (-1)^n * (5^(3/4) / (2 * phi^3)) * phi^(-3n/2) + O(phi^(-7n/2)).
+    Uses the exact Cassini double-rationalization identity (Paper 6,
+    Proposition `prop:fib-triple-relation`) so that:
+      - `lower_bound <= Delta_n <= upper_bound` holds strictly as exact `Fraction`
+        values for every `n >= 1` and arbitrary `prec_bits` (including >= 1024).
+      - Sign is provably `(-1)^n` and `Delta_n != 0` for all finite `n >= 1`.
+      - `asymptotic_prediction` and `relative_error` are computed in arbitrary-exponent
+        `decimal.Decimal` arithmetic so large `n` (e.g. `n = 2000`) never underflow.
     """
     n_i = _require_int(n, "n", min_value=1)
     p_i = _require_int(prec_bits, "prec_bits", min_value=64)
@@ -409,20 +435,48 @@ def fibonacci_triple_residual(
     fn3 = fn1 + fn2
     fn4 = fn2 + fn3
 
-    s0 = int(_isqrt(fn << (2 * p_i)))
-    s2 = int(_isqrt(fn2 << (2 * p_i)))
-    s4 = int(_isqrt(fn4 << (2 * p_i)))
-    scale = float(1 << p_i)
+    # Exact integer bounds for all four positive square roots in the denominator:
+    # A = F_{n+1} + sqrt(F_n * F_{n+2}), B = sqrt(F_{n+4}) + sqrt(F_{n+2}) + sqrt(F_n).
+    s02_lo, s02_hi = _isqrt_bounds(fn * fn2, p_i)
+    s0_lo, s0_hi = _isqrt_bounds(fn, p_i)
+    s2_lo, s2_hi = _isqrt_bounds(fn2, p_i)
+    s4_lo, s4_hi = _isqrt_bounds(fn4, p_i)
 
-    # Exact lower/upper interval bounds using floor(sqrt(x*2^{2p})) <= sqrt(x)*2^p <= floor + 1
-    lo = (s4 - (s2 + 1) - (s0 + 1)) / scale
-    hi = ((s4 + 1) - s2 - s0) / scale
-    mid = 0.5 * (lo + hi)
+    fn1_shifted = fn1 << p_i
+    a_lo = fn1_shifted + s02_lo
+    a_hi = fn1_shifted + s02_hi
+    b_lo = s4_lo + s2_lo + s0_lo
+    b_hi = s4_hi + s2_hi + s0_hi
 
-    phi = (1.0 + math.sqrt(5.0)) / 2.0
-    lead_c = (5.0**0.75) / (2.0 * (phi**3))
-    pred = ((-1.0) ** n_i) * lead_c * (phi ** (-1.5 * n_i))
-    rel_err = abs(mid / pred - 1.0) if pred != 0.0 else 0.0
+    # |Delta_n| = 2 / (A * B), with 0 < a_lo*b_lo/2^{2p} <= A*B <= a_hi*b_hi/2^{2p}
+    num_2 = 2 << (2 * p_i)
+    mag_lo = Fraction(num_2, a_hi * b_hi)
+    mag_hi = Fraction(num_2, a_lo * b_lo)
+
+    if n_i % 2 == 0:
+        lo = mag_lo
+        hi = mag_hi
+    else:
+        lo = -mag_hi
+        hi = -mag_lo
+    mid = (lo + hi) / 2
+
+    # Arbitrary-exponent Decimal evaluation for the Binet leading term:
+    # (-1)^n * (5^(3/4) / (2 * phi^3)) * phi^(-3n/2)
+    dec_prec = max(60, int(p_i * 0.35) + 40)
+    with localcontext() as ctx:
+        ctx.prec = dec_prec
+        ctx.Emax = 999_999_999
+        ctx.Emin = -999_999_999
+        sqrt5 = Decimal(5).sqrt()
+        phi = (Decimal(1) + sqrt5) / Decimal(2)
+        five_3_4 = sqrt5 * sqrt5.sqrt()
+        lead_c = five_3_4 / (Decimal(2) * (phi**3))
+        phi_3n_half = (phi ** (3 * n_i)).sqrt()
+        sign = Decimal(1) if n_i % 2 == 0 else Decimal(-1)
+        pred = sign * lead_c / phi_3n_half
+        mid_dec = Decimal(mid.numerator) / Decimal(mid.denominator)
+        rel_err = abs(mid_dec / pred - Decimal(1))
 
     return FibonacciTripleResidual(
         n=n_i,

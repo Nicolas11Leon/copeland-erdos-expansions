@@ -136,15 +136,17 @@ class TestNicolianOperators(unittest.TestCase):
             discriminant_bridge(3, 5)
 
     def test_legendre_bitstream_and_certification(self) -> None:
-        # Fast residue-table bases match direct integer Euler criterion
-        odd_primes = ceexp.first_primes(101)[1:]
-        for b in (2, 3, 5, 10, 7):
-            num, n_bits = legendre_bitstream(b, 100)
-            self.assertEqual(n_bits, 100)
-            expected = 0
-            for p in odd_primes:
-                expected = (expected << 1) | (1 if (pow(b, p >> 1, p) << 1) > p else 0)
-            self.assertEqual(num, expected)
+        # Byte-packed residue-table and general Euler paths match bit-by-bit
+        # across edge lengths (non-multiples and multiples of 8)
+        for n_len in (1, 7, 8, 9, 100, 257):
+            odd_primes = ceexp.first_primes(n_len + 1)[1:]
+            for b in (2, 3, 5, 10, 7):
+                num, n_bits = legendre_bitstream(b, n_len)
+                self.assertEqual(n_bits, n_len)
+                expected = 0
+                for p in odd_primes:
+                    expected = (expected << 1) | (1 if (pow(b, p >> 1, p) << 1) > p else 0)
+                self.assertEqual(num, expected, f"Mismatch for b={b}, n_len={n_len}")
 
         # Direct certification bridge via ceexp.certify_rational_interval
         cert = certify_legendre_constant(2, 120, algorithm="continued_fraction")
