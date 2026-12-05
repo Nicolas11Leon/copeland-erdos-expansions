@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-05)
 Addresses the independent audit findings on cross-environment JSON certificate portability, segmented odd-only prime generation, Paper 4 small-lag blind certification, Paper 3 constructive all-$k$ equality, historical certificate compatibility, guarantee-aware prefix diagnostics, zero-copy certificate comparison, greedy Egyptian cylinder documentation and single-division optimization, base-`b` prefix-doubling, custom-expander certification, certificate schema versioning, `guard` fidelity, boundary consistency, input validation, greedy Egyptian interval certification, verification/hashing memory, and CF block composition, alongside Paper 3/4/5 pre-release polish:
 - **`ceexp.certificate` (Cross-environment portable JSON certificates & GMP fast decimal formatting)**:
   - Set a fixed portable JSON emission threshold (`_PORTABLE_JSON_INT_DIGITS = 600`, strictly below Python's minimum `640` limit) in `ExpansionCertificate.to_dict()` / `to_json()`: whenever any term has `abs(t) >= 10**600`, all `terms` are emitted as canonical decimal strings regardless of the emitter's `sys.get_int_max_str_digits()`, ensuring every newly emitted certificate is readable under any Python configuration (`640` to `∞`).
