@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v1.5.0.dev0`)
+# `ceexp` API Reference (`v1.6.0.dev0`)
 
-`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
+`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, Nicolian residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.5.0.dev0"`)
+- `ceexp.__version__: str` (`"1.6.0.dev0"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 
@@ -108,6 +108,30 @@ Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the cons
 - `legendre(a: int, p: int) -> int` (validated odd-prime domain)
 - `ten_is_square_mod(p: int) -> bool` (exact mod-40 criterion for `(10/p) = +1`)
 - `rounding_identity_holds(p: int, d: int) -> bool` (checks `10^d - round(10^d/p) * p` equals centred residue)
+
+## Nicolian Operator Family & Vectorial Lattices (`ceexp.nicolian`)
+
+Exact rational and algebraic primitives from Paper 7 (including the Papers 6×7 discriminant bridge):
+
+- `nicolian(b: int, n: int) -> Fraction`: standard Nicolian $N_b(n) = (b^n \bmod n) / n$.
+- `inverse_nicolian(b: int, n: int) -> Fraction`: inverse Nicolian $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$.
+- `kth_power_nicolian(b: int, k: int, n: int) -> Fraction`: $k$-th power Nicolian $N_b^{[k]}(n) = (b^{n^k} \bmod n) / n$.
+- `half_nicolian(b: int, n: int) -> Fraction`: Half-Nicolian $N_b^{(1/2)}(n) = (b^{\lfloor n/2 \rfloor} \bmod n) / n$.
+- `fractional_nicolian(b: int, x: int, n: int) -> Fraction`: fractional Nicolian $N_b^{(1/x)}(n) = (b^{\lfloor (n-1)/x \rfloor} \bmod n) / n$.
+- `partial_nicolian(bases: Sequence[int], n: int, *, active_axes: Sequence[int] | None = None, mode: str = "standard", k: int = 1, x: int = 2) -> tuple[Fraction, ...]`: evaluates vectorial (`active_axes=None`) or partial (`active_axes` subset of axes) Nicolian operators in $[0, 1)^d$ across any of the five modes.
+- `is_full_product_lattice(bases: Sequence[int]) -> bool`: exact Theorem 5(c) iff criterion $\Lambda_{\mathbf{b}} = \prod_i \Lambda_{b_i} \iff \gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$.
+- `hypercube_corner_rank(bases: Sequence[int]) -> tuple[int, frozenset[tuple[int, ...]]]`: $\mathbb{F}_2$-rank $r$ of `bases` in $\mathbb{Q}^\times / (\mathbb{Q}^\times)^2$ and exact $2^r$-element allowed corner subspace $W_{\mathbf{b}} \le \mathbb{F}_2^d$.
+- `discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult`: bridges quadratic unit $t + t^{-1} = C$ ($\Delta = C^2 - 4$) and Half-Nicolian $N_\Delta^{(1/2)}(p)$, returning split/inert regime, Dickson trace $D_{p - (\Delta/p)}(C, 1) \bmod p$, and exact $\mathbb{F}_{p^2}^\times$ verification.
+- `legendre_bitstream(b: int, n_primes: int) -> tuple[int, int]` / `certify_legendre_constant(b: int, n_primes: int, algorithm: str = "continued_fraction", *, max_terms: int | None = None) -> ExpansionCertificate`: fast residue-table / Euler Legendre bit-stream generator and one-call `ceexp` certification of $L_b$.
+
+## Quadratic Units & Certified Root Chains (`ceexp.rootchains`)
+
+Exact quadratic-field and interval-certified carry/remainder chain primitives from Paper 6:
+
+- `quadratic_unit_expansions(C: int, steps: int = 8) -> QuadraticUnitExpansions`: exact $\mathbb{Q}(\sqrt{C^2 - 4})$ prefixes of all five classical maps (`continued_fraction`, `engel`, `pierce`, `luroth`, `greedy_egyptian`) for $t^2 - Ct + 1 = 0$ ($C \ge 3$), plus Engel traces $C_{k+1} = C_k^2 - 2$ and Pierce traces $D_{k+1} = D_k^3 - 3D_k$.
+- `quad_rational_interval(A: int, B: int, C: int, D: int, *, prec_bits: int = 256) -> tuple[Fraction, Fraction]`: exact rational interval `[lo, hi]` bracketing $(A + B\sqrt{D})/C$.
+- `certified_root_chain(values: Sequence[int], base: int = 2, *, model: str = "B", guard_bits: int = 96, max_lag: int = 3) -> RootChainResult`: exact shrinking-precision interval-certified Model A (`base=1`) and Model B (`base >= 2`) remainder/carry chains with 0-ambiguity verification on every carry step and full diagnostics (means, lag autocorrelations, star and Kolmogorov–Smirnov discrepancies).
+- `fibonacci_triple_residual(n: int, *, prec_bits: int = 256) -> FibonacciTripleResidual`: certified interval bounds on $\sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}$ paired with the Binet asymptotic leading term $(-1)^n \frac{5^{3/4}}{2\varphi^3}\varphi^{-3n/2}$.
 
 ## CLI (`ceexp` / `ceexp-bench`)
 
