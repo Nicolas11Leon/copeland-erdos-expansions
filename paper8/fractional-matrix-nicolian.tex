@@ -1,0 +1,675 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Fractional, Bivariate, and Matrix Nicolian Operators: Thomae Resonances, Multi-Base SVD Collapse, and Split-Inert Dichotomy in GL2(Fp)},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={Nicolian residue operator, Thomae resonance, Chebotarev density theorem, 2-adic orbit, bivariate partial operator, multiplicative dependence, singular value decomposition, Fibonacci matrix, GL2(Fp), split-inert dichotomy}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Pb}{\mathcal{P}_b}
+\newcommand{\Nb}{\mathcal{N}_b}
+\newcommand{\GL}{\operatorname{GL}}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\lcm}{\operatorname{lcm}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\rank}{\operatorname{rank}}
+\setlength{\emergencystretch}{2em}
+
+\title[Fractional, Bivariate, and Matrix Nicolian Operators]{Fractional, Bivariate, and Matrix Nicolian Operators:\\Thoma\'e Resonances, Multi-Base SVD Collapse, and Split--Inert Dichotomy in \texorpdfstring{$\mathrm{GL}_2(\mathbb{F}_p)$}{GL\_2(F\_p)}}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 5, 2026}
+\subjclass[2020]{Primary 11A07, 11A15, 11R45; Secondary 11B39, 11C20, 11K38, 15A18}
+\keywords{Nicolian residue operator, Thoma\'e resonance, Chebotarev density theorem, $2$-adic orbit, bivariate partial operator, multiplicative dependence, singular value decomposition, Fibonacci matrix, $\mathrm{GL}_2(\mathbb{F}_p)$, split--inert dichotomy}
+
+\begin{document}
+
+\begin{abstract}
+We extend the Nicolian modular-residue operator family of Papers~4 and~7 along four structural axes: continuous fractional linear exponents $\alpha \in (0, 1)$, iterated $2$-adic inverse orbits, bivariate partial exponents $(\alpha, \beta) \in [0, 1]^2$, multi-base order-matrix geometry in $\R^d$, and non-abelian matrix lifts in $\GL_2(\F_p)$. Throughout, we rigorously separate unconditionally proved theorems from verified empirical statistics (\texttt{[emp]}):
+\begin{enumerate}
+  \item \emph{Fractional linear Nicolian $N_b^{(\alpha,\mathrm{lin})}(p) := (b^{\lfloor (p-1)\alpha \rfloor} \bmod p)/p$ and Thoma\'e resonances (Theorem~\ref{thm:thomae}).} For every rational $\alpha = a/q \in \Q \cap (0, 1)$ with $\gcd(a, q) = 1$, every prime $p \nmid b\prod_{j=1}^{q-1}(b^j - 1)$ satisfies $N_b^{(\alpha,\mathrm{lin})}(p) = 1/p$ if and only if $p \equiv 1 \pmod q$ and $b^{(p-1)/q} \equiv 1 \pmod p$. By Chebotarev's Density Theorem, the limiting resonance density equals $\delta_b(a/q) = 1/[K_q : \Q] \le 1/\varphi(q)$ ($K_q := \Q(\zeta_q, b^{1/q})$), depending solely on $q$ and collapsing unconditionally to $0$ as $q \to \infty$ (e.g., $\delta_2(1/2) = 1/2$, $\delta_2(2/5) = 1/20$, $\delta_2(1991/5000) = 2 \times 10^{-7}$ at $\alpha = 0.3982$). We also prove an exact $\alpha \leftrightarrow 1 - \alpha$ reflection law and an unconditional residual-index obstruction for irrational $\alpha \notin \Q$ (with $\delta_b(\alpha) = 0$ under GRH).
+  \item \emph{Iterated $2$-adic inverse orbit (Theorem~\ref{thm:2adic-orbit}).} Iterating the modular-inverse numerator map $T_2(x) := 2^{-1} \bmod x = (x+1)/2$ (which coincides with $p \cdot N_2^{(-1)}(p)$ on every odd prime $p$) from $x_0 = p$ yields $x_j = (p-1)/2^j + 1$ for $0 \le j \le v_2(p-1)$, terminating at even $x_k$ with exact telescoping rational product $\prod_{j=0}^{k-1} (x_{j+1}/x_j) = 2^{-k} + (2^k - 1)/(2^k p)$ and unconditional Dirichlet stopping-time density $P(D_2(p) = k) = 2^{-k}$ ($k \ge 1$).
+  \item \emph{Bivariate partial Nicolian $N_{b_1, b_2}^{(\alpha,\beta)}(p)$ (Theorem~\ref{thm:bivariate}).} When $b_2 = b_1^k$ (e.g., $(2, 4)$ with $k = 2$), resonances concentrate at full congruence density $1/\varphi(\lcm(q_1, q_2))$ along diagonal ridges $\alpha + k\beta \in \Z$, and for $k=2$ exact $1/2$-periodicity in $\beta$ collapses the $11 \times 11$ resonance matrix $P_{2,4}$ to $\rank \le 5$. By contrast, for multiplicatively independent primes $(2, 3)$, interior resonances remain isolated on the rational lattice with density $\le 2/(Q\varphi(Q))$ ($\rank(P_{2,3}) = 10$).
+  \item \emph{Multi-base order matrix and $\R^4$ vector geometry.} For the centered $6 \times 30$ continuous-power matrix $\widetilde{A}_{b,\alpha}$ ($b \in \{2,3,5,6,7,10\}$, $\alpha \in [0.1, 3.0]$), three singular planes capture $99.42\%$ of total variance ($0.99419$ exact; $0.99417$ in \texttt{exp11}), explained by small-$\alpha$ linear scaling, logarithmic saturation $\alpha_{\mathrm{sat}}(b; N) = \ln(\ln N/\ln b)/\ln N$, and integer-order Fermat--CRT singularities. In $\R^4$ ($\mathbf{b}=(2,3,5,10)$), $\mathbf{G}(\alpha)$ traces arc length $2.38039$ with meta-derivative correlation $r = 0.94710$ between $(3, 5)$.
+  \item \emph{Matrix Nicolian in $\GL_2(\F_p)$ (Theorem~\ref{thm:gl2-fib}).} For the Fibonacci matrix $F = \bigl(\begin{smallmatrix} 1 & 1 \\ 1 & 0 \end{smallmatrix}\bigr)$, combining $\chi_F(x) = x^2 - x - 1$, quadratic reciprocity $\left(\frac{5}{p}\right)$, $\det(F) = -1$, and the $\F_{p^2}$ Frobenius automorphism proves for every prime $p \ge 7$: $F^{p-1} \equiv I \pmod p$ unconditionally on split primes ($p \equiv \pm 1 \pmod 5$), whereas $F^{p+1} \equiv -I \pmod p$ and $F^{2(p+1)} \equiv I \pmod p$ unconditionally on inert primes ($p \equiv \pm 2 \pmod 5$), with $F^{p-1} \equiv \bigl(\begin{smallmatrix} -1 & 1 \\ 1 & -2 \end{smallmatrix}\bigr) \pmod p$. We also establish exact split-prime Chebotarev densities $1/16$ at $\alpha = 1/4$, $1/10$ at $\alpha = 2/5$, and $1/4$ for $\pm I$ at $\alpha = 1/2$, verified across all $1{,}226$ primes $7 \le p \le 10{,}000$.
+\end{enumerate}
+Every theorem and table entry is deterministically verified from scratch by \texttt{verify\_paper8.py}.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and Bridge to Paper~7}\label{sec:intro}
+% ===========================================================================
+
+In Paper~4~\cite{LP26d} of this series, we investigated the linear concatenation-residue operator $N_b(n) := (b^n \bmod n)/n \in [0, 1)$, proving that its slow Ces\`aro convergence toward $\frac{1}{2}$ is governed by Fermat--CRT decompositions on composites $n = kp$, while on primes $p > b$ it collapses uniformly to $b/p \to 0^+$. In Paper~7~\cite{LP26g}, we introduced the five-member Nicolian residue operator family: the inverse operator $N_b^{(-1)}(n)$, the $k$-th power operator $N_b^{[k]}(n)$, the Half-Nicolian $N_b^{(1/2)}(n)$, the unit-fraction operator $N_b^{(1/x)}(n)$ ($x \in \Z_{\ge 2}$), and vectorial lifts $\mathbf{N}_{\mathbf{b}}^{(\star)}(n) \in [0, 1)^d$, connecting quadratic trace recurrences from Paper~6~\cite{LP26f} via the Dickson discriminant bridge $t^{p-(\Delta/p)} = 1$ in $\F_{p^2}^\times$, and certifying binary Legendre constants in \texttt{ceexp}~\cite{LP26a,LP26b,LP26c,LP26e}.
+
+A fundamental structural question emerges directly from Paper~7: what arithmetic, geometric, and spectral phenomena arise when (i) the discrete denominator $1/x$ ($x \in \Z_{\ge 2}$) in $N_b^{(1/x)}$ and the integer power $k \in \Z_{\ge 1}$ in $N_b^{[k]}$ are promoted to continuous real parameters $\alpha \in (0, 1]$ and $\alpha > 0$; (ii) the inverse numerator $N_2^{(-1)}(p)$ is iterated dynamically; (iii) two fractional exponents $(\alpha, \beta)$ act jointly on coupled or independent bases $(b_1, b_2)$; and (iv) scalar modular exponentiation $b^e \bmod p$ in $\F_p^\times$ is lifted to the non-abelian matrix group $\GL_2(\F_p)$?
+
+\begin{definition}[Continuous, Bivariate, and Matrix Nicolian Operators]\label{def:operators}
+Fix integer bases $b, b_1, b_2 \ge 2$, a real order $\alpha > 0$ (or $\alpha, \beta \in [0, 1]$), and an integer $n \ge 1$. Define:
+\begin{enumerate}
+  \item \emph{Fractional linear Nicolian operator} ($\alpha \in [0, 1]$):
+    \[
+      N_b^{(\alpha,\mathrm{lin})}(n) := \frac{b^{\lfloor (n-1)\alpha \rfloor} \bmod n}{n} \in [0, 1),
+    \]
+    with numerator residue $r_b(\alpha; n) := b^{\lfloor (n-1)\alpha \rfloor} \bmod n$. Note that $N_b^{(1/x,\mathrm{lin})}(n) = N_b^{(1/x)}(n)$ recovers Paper~7's fractional operator for $x \in \Z_{\ge 2}$, while on primes $p \nmid b$, $N_b^{(1,\mathrm{lin})}(p) = 1/p$.
+  \item \emph{Continuous power Nicolian operator} ($\alpha > 0$):
+    \[
+      N_b^{[\alpha]}(n) := \frac{b^{\lfloor n^\alpha \rfloor} \bmod n}{n} \in [0, 1),
+    \]
+    interpolating Paper~7's $N_b^{[k]}(n)$ at $\alpha = k \in \Z_{\ge 1}$. Given a finite integer window $3 \le n \le N$ and base vector $\mathbf{b} = (b_1, \dots, b_d)$, define the mean profile $G_b(\alpha; N) := \frac{1}{N-2}\sum_{n=3}^N N_b^{[\alpha]}(n)$ and vector trajectory $\mathbf{G}(\alpha) := \bigl(G_{b_1}(\alpha; N), \dots, G_{b_d}(\alpha; N)\bigr) \in [0, 1)^d$.
+  \item \emph{Bivariate partial Nicolian operator} ($\alpha, \beta \in [0, 1]$):
+    \[
+      N_{b_1, b_2}^{(\alpha,\beta)}(n) := \frac{b_1^{\lfloor (n-1)\alpha \rfloor}\, b_2^{\lfloor (n-1)\beta \rfloor} \bmod n}{n} \in [0, 1).
+    \]
+  \item \emph{Matrix Nicolian operator in $\GL_2(\F_p)$}: for an integer matrix $M \in M_2(\Z)$ and prime $p \nmid \det(M)$, given an exponent modulus function $m(p) \in \{p - 1, p + 1\}$ and parameter $\alpha \in [0, 1]$, define
+    \[
+      \mathcal{M}_M^{(\alpha, m)}(p) := M^{\lfloor m(p)\alpha \rfloor} \bmod p \in \GL_2(\F_p),
+    \]
+    together with its normalized trace $\widetilde{\tr}\bigl(\mathcal{M}_M^{(\alpha, m)}(p)\bigr) := \bigl(\tr(\mathcal{M}_M^{(\alpha, m)}(p)) \bmod p\bigr)/p \in [0, 1)$.
+\end{enumerate}
+\end{definition}
+
+Throughout this manuscript, exact mathematical theorems and propositions are distinguished rigorously from finite-sample empirical measurements tagged \texttt{[emp]} in all tables and text. Table~\ref{tab:main-results} summarizes the principal proved and empirical results established across Sections~\ref{sec:thomae}--\ref{sec:gl2}.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of main results in Paper~8, separating unconditionally proved theorems from conditional statements and verified empirical findings (\texttt{[emp]}).}\label{tab:main-results}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Sec. & Object & Proved Theorems (Unconditional unless noted) & Verified Empirical Findings \texttt{[emp]} \\
+\midrule
+Sec.~\ref{sec:thomae} & $N_b^{(\alpha,\mathrm{lin})}(p)$ &
+  \textbf{Thm~\ref{thm:thomae}:} $r=1 \iff p \equiv 1\,(q)$ \& $b^{(p-1)/q} \equiv 1$ &
+  Thoma\'e spike $0.5 \to 0.49602$, $2/5 \to 0.05044$, \\
+ & & ($p \nmid b\prod_{j=1}^{q-1}(b^j-1)$); $\delta_b(a/q) = 1/[K_q:\Q] \to 0$; &
+  $0.3982 \to 0.00000$; smoothing collapse; \\
+ & & $\alpha \leftrightarrow 1-\alpha$ duality; GRH $\delta_b(\R\setminus\Q)=0$. &
+  right-side broadening (Prop.~\ref{prop:window-broadening}). \\
+\midrule
+Sec.~\ref{sec:thomae} & $T_2(x) = \frac{x+1}{2}$ &
+  \textbf{Thm~\ref{thm:2adic-orbit}:} $x_j = \frac{p-1}{2^j}+1$, exact stopping depth &
+  $P(D_2(p)=k)$ matches $2^{-k}$ ($k=1\dots 6$) on \\
+ & & $D_2(p) = v_2(p-1)$, $\prod \frac{x_{j+1}}{x_j} \to 2^{-k}$, Dirichlet $2^{-k}$. &
+  $5 \le p \le 200{,}000$; $N_b$ extinction vs.\ $T_2$. \\
+\midrule
+Sec.~\ref{sec:bivariate} & $N_{b_1,b_2}^{(\alpha,\beta)}(p)$ &
+  \textbf{Thm~\ref{thm:bivariate}:} Dependent $b_2=b_1^k$ gives $1/\varphi(Q)$ ridges &
+  $P_{2,4}$ collapses to rank~$5$ ($\sigma_6 = 0$), ridge \\
+ & & on $\alpha+k\beta \in \Z$ \& $\frac{1}{2}$-periodicity; indep.\ $(p_1,p_2)$ &
+  peaks $0.24065, 1.00000$; $P_{2,3}$ rank~$10$, \\
+ & & isolates interior points at $\le 2/(Q\varphi(Q))$. &
+  interior peaks $\le 0.05374$ ($p \le 3{,}000$). \\
+\midrule
+Sec.~\ref{sec:svd-geometry} & $A_{b,\alpha}$, $\mathbf{G}(\alpha)$ &
+  \textbf{Prop~\ref{prop:small-alpha}:} Linear small-$\alpha$ ($\alpha < \frac{\ln 2}{\ln N}$), &
+  $3$-plane SVD captures $99.42\%$ ($0.99419$) of $\widetilde{A}$; \\
+ & & wrap-around $\alpha_{\mathrm{sat}}(b;N) = \frac{\ln(\ln N/\ln b)}{\ln N}$, &
+  $\R^4$ arc length $2.38039$; meta-derivative \\
+ & & integer-order Fermat--CRT dips at $\alpha \in \Z_{\ge 1}$. &
+  correlation $r(3,5) = 0.94710$ ($\alpha \in [0.2,3.0]$). \\
+\midrule
+Sec.~\ref{sec:gl2} & $\mathcal{M}_F^{(\alpha,m)}(p)$ &
+  \textbf{Thm~\ref{thm:gl2-fib}:} For $p \ge 7$, $F^{p-1} \equiv I$ (split $p \equiv \pm 1\,(5)$), &
+  $100\%$ split ($609/609$) \& inert ($617/617$) exact; \\
+ & & $F^{p+1} \equiv -I$, $F^{p-1} \equiv \bigl(\begin{smallmatrix}-1&1\\1&-2\end{smallmatrix}\bigr)$ (inert $p \equiv \pm 2\,(5)$); &
+  Chebotarev hits $\alpha=0.25$ ($0.05747$), $0.40$ ($0.09852$), \\
+ & & \textbf{Prop~\ref{prop:gl2-chebotarev}:} split densities $1/16, 1/10, 1/4$. &
+  $0.50$ ($0.24959, 0.24631$), $0.3982$ ($0.00000$). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Fractional Linear Nicolian \texorpdfstring{$N_b^{(\alpha,\mathrm{lin})}(p)$}{N\_b\^{}(alpha,lin)(p)} and Thoma\'e Resonances}\label{sec:thomae}
+% ===========================================================================
+
+Promoting the discrete reciprocal $1/x$ of Paper~7 to an arbitrary real parameter $\alpha \in (0, 1)$ transforms the prime unit-fraction spectrum into an arithmetic incarnation of Thoma\'e's popcorn function: positive Chebotarev resonances sit on every rational $\alpha = a/q$ and collapse rapidly with denominator size $q$, while the background distribution outside the resonance congruence class fluctuates pseudo-uniformly in $[0, 1)$.
+
+\subsection{Rational resonance, Thoma\'e collapse, and \texorpdfstring{$\alpha \leftrightarrow 1 - \alpha$}{alpha <-> 1 - alpha} symmetry}
+
+\begin{theorem}[Rational Resonance, Thoma\'e Collapse, and Reflection Symmetry]\label{thm:thomae}
+Fix an integer base $b \ge 2$ and $\alpha \in (0, 1)$. Write $r_b(\alpha; p) := b^{\lfloor (p-1)\alpha \rfloor} \bmod p \in \{1, \dots, p-1\}$ for primes $p \nmid b$, so that $N_b^{(\alpha,\mathrm{lin})}(p) = r_b(\alpha; p)/p$.
+\begin{enumerate}
+  \item \emph{(Exact rational resonance characterization and Chebotarev density)} Let $\alpha = a/q \in \Q \cap (0, 1)$ in lowest terms ($\gcd(a, q) = 1$, $q \ge 2$). For every prime $p \nmid b \prod_{j=1}^{q-1}(b^j - 1)$,
+    \begin{equation}\label{eq:thomae-equiv}
+      N_b^{(a/q,\mathrm{lin})}(p) = \frac{1}{p}
+      \iff p \equiv 1 \pmod q \quad\text{and}\quad b^{(p-1)/q} \equiv 1 \pmod p.
+    \end{equation}
+    Consequently, setting $K_q := \Q(\zeta_q, b^{1/q})$, the natural prime density of $\{p : N_b^{(a/q,\mathrm{lin})}(p) = 1/p\}$ exists unconditionally, depends only on the denominator $q$, and equals
+    \begin{equation}\label{eq:delta-b-formula}
+      \delta_b(a/q) := \lim_{N \to \infty} \frac{1}{\pi(N)} \#\!\left\{p \le N : N_b^{(a/q,\mathrm{lin})}(p) = \frac{1}{p}\right\}
+      = \frac{1}{[K_q : \Q]}
+      = \frac{1}{\varphi(q)\,[K_q : \Q(\zeta_q)]}
+      \le \frac{1}{\varphi(q)}.
+    \end{equation}
+    Whenever $b$ is not a perfect power in $\Z$ (in particular $b \in \{2,3,5,6,7,10\}$), the relative Kummer degree satisfies
+    \[
+      [K_q : \Q(\zeta_q)] = \begin{cases}
+        q/2 & \text{if } 2 \mid q \text{ and } \sqrt{b} \in \Q(\zeta_q) \quad (\text{for } b=2,\text{ iff } 8 \mid q), \\
+        q & \text{otherwise.}
+      \end{cases}
+    \]
+  \item \emph{(Unconditional Thoma\'e collapse)} Along any sequence of rationals $\alpha_k = a_k/q_k \in \Q \cap (0, 1)$ ($\gcd(a_k, q_k) = 1$) with $q_k \to \infty$, we have $\lim_{k \to \infty} \delta_b(a_k/q_k) = 0$ unconditionally. In particular, for $b = 2$:
+    \begin{align*}
+      \delta_2\!\left(\frac{1}{2}\right) &= \frac{1}{2}, &
+      \delta_2\!\left(\frac{2}{5}\right) &= \frac{1}{20} = 0.05, &
+      \delta_2\!\left(\frac{199}{500}\right) &= 10^{-5}, \\
+      \delta_2\!\left(\frac{249}{625}\right) &= 3.2 \times 10^{-6}, &
+      \delta_2\!\left(\frac{1991}{5000}\right) &= 2 \times 10^{-7}.
+    \end{align*}
+  \item \emph{(Exact $\alpha \leftrightarrow 1 - \alpha$ reflection symmetry)} For every $\alpha \in (0, 1)$ and every prime $p \nmid b$,
+    \begin{equation}\label{eq:alpha-reflection}
+      r_b(1 - \alpha; p) \equiv \begin{cases}
+        r_b(\alpha; p)^{-1} \pmod p & \text{if } (p - 1)\alpha \in \Z, \\
+        \bigl(b\, r_b(\alpha; p)\bigr)^{-1} \pmod p & \text{if } (p - 1)\alpha \notin \Z.
+      \end{cases}
+    \end{equation}
+    In particular, for $\alpha = a/q \in \Q \cap (0, 1)$, $r_b(1 - \alpha; p) = 1 \iff r_b(\alpha; p) = 1$ identically on all primes $p \equiv 1 \pmod q$ ($p \nmid b$); hence $\delta_b(1 - a/q) = \delta_b(a/q)$ unconditionally, and any finite-$N$ discrepancy in $r = 1$ counts between $\alpha$ and $1 - \alpha$ can occur solely among the finitely many primes $p \mid \prod_{j=1}^{q-1}(b^j - 1)$.
+  \item \emph{(Irrational residual-index obstruction and conditional vanishing)} Let $\alpha \in (0, 1) \setminus \Q$ be irrational. For every prime $p \nmid b$ with $p > 1 + 1/\alpha$, if $N_b^{(\alpha,\mathrm{lin})}(p) = 1/p$, then letting $i_b(p) := (p-1)/\ord_p(b)$ denote the residual index of $b$ in $\F_p^\times$, there exists $m \in \{1, \dots, i_b(p) - 1\}$ satisfying
+    \begin{equation}\label{eq:diophantine-obstruction}
+      0 < \alpha - \frac{m}{i_b(p)} < \frac{1}{p - 1}.
+    \end{equation}
+    Consequently, for every fixed bound $M \ge 1$, at most finitely many primes $p$ satisfy both $i_b(p) \le M$ and $N_b^{(\alpha,\mathrm{lin})}(p) = 1/p$. Conditionally on the Generalized Riemann Hypothesis (GRH), $\delta_b(\alpha) = 0$ for every irrational $\alpha \in (0, 1) \setminus \Q$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Let $\alpha = a/q$ with $\gcd(a, q) = 1$ and $p \nmid b$. Write $(p - 1)a = e q + s$ with $e = \lfloor (p-1)a/q \rfloor$ and remainder $s \in \{0, 1, \dots, q-1\}$.
+\begin{itemize}
+  \item If $p \not\equiv 1 \pmod q$, then $q \nmid (p - 1)a$ (since $\gcd(a, q) = 1$), so $1 \le s \le q - 1$. If $b^e \equiv 1 \pmod p$, raising to the $q$-th power yields
+    \[
+      1 \equiv (b^e)^q = b^{(p-1)a - s} \equiv (b^{p-1})^a b^{-s} \equiv b^{-s} \pmod p,
+    \]
+    whence $p \mid (b^s - 1)$ for some $1 \le s \le q - 1$, which is excluded by hypothesis.
+  \item If $p \equiv 1 \pmod q$, then $s = 0$ and $e = a(p-1)/q$. Choose integers $u, v \in \Z$ with $ua + vq = 1$. Since $b^{p-1} \equiv 1 \pmod p$, we have
+    \[
+      \bigl(b^{a(p-1)/q}\bigr)^u \cdot (b^{p-1})^v \equiv b^{(ua + vq)(p-1)/q} = b^{(p-1)/q} \pmod p,
+    \]
+    so $b^{a(p-1)/q} \equiv 1 \pmod p \iff b^{(p-1)/q} \equiv 1 \pmod p$.
+\end{itemize}
+This establishes~\eqref{eq:thomae-equiv}. Since $K_q / \Q$ is a finite Galois extension and a prime $p \nmid qb$ splits completely in $K_q$ if and only if $p \equiv 1 \pmod q$ (splitting completely in $\Q(\zeta_q)$) and $X^q - b$ splits completely over $\F_p$ (equivalently $b^{(p-1)/q} \equiv 1 \pmod p$), the Chebotarev Density Theorem gives~\eqref{eq:delta-b-formula} unconditionally, with $\delta_b(a/q) \le 1/\varphi(q)$ because $[K_q : \Q(\zeta_q)] \ge 1$.
+
+Now assume $b$ is not a perfect power in $\Z$. Since every subfield of $\Q(\zeta_q)$ is abelian over $\Q$, whereas $\Q(b^{1/r})/\Q$ is non-abelian for every odd prime $r$ (as $\zeta_r \notin \R$) and $\Q(b^{1/4})/\Q$ is non-abelian (as $i \notin \R$), we have $b^{1/r} \notin \Q(\zeta_q)$ for all odd primes $r$ and $b^{1/4} \notin \Q(\zeta_q)$. By the Vahlen--Capelli irreducibility criterion over $L_q := \Q(\zeta_q)$:
+\begin{itemize}
+  \item If $\sqrt{b} \notin L_q$ or $2 \nmid q$, then $b \notin L_q^r$ for every prime $r \mid q$; moreover, if $4 \mid q$, then $i \in L_q$ so $-4 = (1+i)^4 \in L_q^4$, whence $b \in -4L_q^4$ would force $b^{1/4} \in L_q$, impossible. Hence $X^q - b$ is irreducible over $L_q$ and $[K_q : L_q] = q$.
+  \item If $2 \mid q$ and $\sqrt{b} \in L_q$, then $X^q - b = (X^{q/2} - \sqrt{b})(X^{q/2} + \sqrt{b})$, and $\sqrt{b} \notin L_q^r$ for every prime $r \mid (q/2)$ (as $b^{1/(2r)} \in L_q$ would imply $b^{1/r} \in L_q$ for odd $r$, or $b^{1/4} \in L_q$ for $r = 2$). If $8 \mid q$, $i \in L_q$ again excludes $\sqrt{b} \in -4L_q^4$ (which would yield $b^{1/8} \in L_q$). Thus $X^{q/2} - \sqrt{b}$ is irreducible over $L_q$ and $[K_q : L_q] = q/2$. For $b = 2$, $\sqrt{2} \in \Q(\zeta_q) \iff 8 \mid q$ (since $\Q(\sqrt{2})$ has conductor $8$).
+\end{itemize}
+
+(2) Since $\lim_{q \to \infty} \varphi(q) = \infty$, $\delta_b(a_k/q_k) \le 1/\varphi(q_k) \to 0$ unconditionally. Specializing~\eqref{eq:delta-b-formula} to $b = 2$ and $q \in \{2, 5, 500, 625, 5000\}$ (noting $8 \nmid 2, 5, 500, 625$ while $8 \mid 5000$ and $\varphi(5000) = 2000$) yields the five exact rational densities.
+
+(3) If $(p - 1)\alpha \in \Z$, then $\lfloor (p-1)(1 - \alpha) \rfloor = (p-1) - \lfloor (p-1)\alpha \rfloor$; if $(p-1)\alpha \notin \Z$, then $\lfloor (p-1)(1 - \alpha) \rfloor = (p-1) - 1 - \lfloor (p-1)\alpha \rfloor$. Applying $b^{p-1} \equiv 1 \pmod p$ yields~\eqref{eq:alpha-reflection}. For $\alpha = a/q$, $(p-1)\alpha \in \Z \iff p \equiv 1 \pmod q$, so $r_b(1-\alpha; p) = 1 \iff r_b(\alpha; p) = 1$ on $p \equiv 1 \pmod q$. Any prime with $p \not\equiv 1 \pmod q$ achieving $r_b(\alpha; p) = 1$ or $r_b(1-\alpha; p) = 1$ must divide $\prod_{j=1}^{q-1}(b^j - 1)$ by part~(1).
+
+(4) Suppose $\alpha \in (0, 1) \setminus \Q$ and $p \nmid b$ with $p > 1 + 1/\alpha$ satisfies $b^{\lfloor (p-1)\alpha \rfloor} \equiv 1 \pmod p$. Since $(p-1)\alpha > 1$, the exponent $e := \lfloor (p-1)\alpha \rfloor \ge 1$ is a positive multiple $e = m \cdot \ord_p(b) = m(p-1)/i_b(p)$ with $m \ge 1$, and $e < (p-1)\alpha < e + 1$ (strict on the left since $\alpha \notin \Q$). Because $e < p - 1$, $m < i_b(p)$, and dividing $e < (p-1)\alpha < e + 1$ by $p - 1$ yields~\eqref{eq:diophantine-obstruction}. For any fixed $M \ge 1$, $\eta(\alpha, M) := \min_{1 \le m < I \le M} |\alpha - m/I| > 0$, so~\eqref{eq:diophantine-obstruction} fails for all $p > 1 + 1/\eta(\alpha, M)$ whenever $i_b(p) \le M$. Under GRH, Hooley's theorem~\cite{Hoo67} implies that the residual-index distribution satisfies $\lim_{M \to \infty} \overline{\delta}(\{p : i_b(p) > M\}) = 0$, whence $\delta_b(\alpha) \le \overline{\delta}(\{p : i_b(p) > M\}) \to 0$ as $M \to \infty$.
+\end{proof}
+
+\begin{remark}[Conditional moments outside $p \equiv 1 \pmod q$]\label{rem:thomae-moments}
+Under the equidistribution hypothesis of Remark~5.2 in Paper~7~\cite{LP26g} on non-trivial $q$-th roots of unity together with uniform $[0, 1)$ behavior on the remaining classes $p \not\equiv 1 \pmod q$, the mixture mean and variance of $N_2^{(a/q,\mathrm{lin})}(p)$ decompose cleanly:
+\begin{itemize}
+  \item At $q = 2$ ($\alpha = 1/2$): $N_2^{(1/2)}(p) \in \{1/p, 1 - 1/p\}$ gives $(\mu, \sigma^2) = (\frac{1}{2}, \frac{1}{4})$ unconditionally.
+  \item At $q = 4$ ($\alpha = 1/4, 3/4$): combining $50\%$ ($p \equiv 1 \pmod 4$, conditional $(\mu, \sigma^2) = (\frac{1}{2}, \frac{1}{6})$) with $50\%$ ($p \equiv 3 \pmod 4$, uniform $(\frac{1}{2}, \frac{1}{12})$) gives $\mu = \frac{1}{2}$ and $\sigma^2 = \frac{1}{2}\cdot\frac{1}{6} + \frac{1}{2}\cdot\frac{1}{12} = \frac{1}{8} = 0.12500$.
+  \item At $q = 5$ ($\alpha = a/5$): combining $25\%$ ($p \equiv 1 \pmod 5$, conditional $(\frac{2}{5}, \frac{8}{75})$) with $75\%$ (uniform $(\frac{1}{2}, \frac{1}{12})$) yields $\mu = \frac{19}{40} = 0.47500$ and $\sigma^2 = \frac{1}{4}(\frac{8}{75} + (0.4 - 0.475)^2) + \frac{3}{4}(\frac{1}{12} + (0.5 - 0.475)^2) = 0.09104$.
+  \item For $q \gg 1$ or $\alpha \notin \Q$: the singular $1/\varphi(q)$ mass vanishes, leaving uniform moments $(\frac{1}{2}, \frac{1}{12} \approx 0.08333)$.
+\end{itemize}
+Tables~\ref{tab:thomae-03982} and~\ref{tab:linear-scan} confirm every one of these predictions quantitatively.
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Fractional linear Nicolian $N_2^{(\alpha,\mathrm{lin})}(p)$ across near-$0.4$ rationals, $2/5$, irrationals, and $1/2$ on all $3{,}243$ primes $5 \le p \le 30{,}000$ (\texttt{exp08}). Exact Chebotarev densities $\delta_2(\alpha)$ from Theorem~\ref{thm:thomae} versus empirical \texttt{[emp]} mean $\mu$, variance $\sigma^2$, $P(r=1)$, and first-difference ratio $R(\Delta^1) := \Var(\Delta^1 X)/(2\Var(X))$.}\label{tab:thomae-03982}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+$\alpha$ (exact form) & $\delta_2(\alpha)$ [Thm~\ref{thm:thomae}] & $\alpha$ [num] & Emp.\ $\mu$ & Emp.\ $\sigma^2$ & $P(r=1)$ \texttt{[emp]} & $R(\Delta^1)$ \texttt{[emp]} \\
+\midrule
+$199/500$ & $1.0 \times 10^{-5}$ & $0.398000$ & $0.49236$ & $0.08504$ & $0.00000$ & $0.9853$ \\
+$1991/5000$ & $2.0 \times 10^{-7}$ & $0.398200$ & $0.49955$ & $0.08495$ & $0.00000$ & $1.0029$ \\
+$249/625$ & $3.2 \times 10^{-6}$ & $0.398400$ & $0.49988$ & $0.08620$ & $0.00000$ & $0.9850$ \\
+$2/5$ & $0.05000$ & $0.400000$ & $0.47370$ & $0.09023$ & $0.04995$ & $1.0154$ \\
+$\varphi^{-2} = (3-\sqrt{5})/2$ & $0$ (GRH) & $0.381966$ & $0.49738$ & $0.08368$ & $0.00062$ & $0.9922$ \\
+$\pi - 3$ & $0$ (GRH) & $0.141593$ & $0.50284$ & $0.07970$ & $0.00062$ & $0.9844$ \\
+$1/2$ & $0.50000$ & $0.500000$ & $0.50255$ & $0.24948$ & $0.49738$ & $1.1471$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Complementary $\alpha \leftrightarrow 1 - \alpha$ scan of $N_2^{(\alpha,\mathrm{lin})}(p)$ over all $2{,}260$ primes $5 \le p \le 20{,}000$ (\texttt{exp07}), contrasting theoretical $\delta_2(\alpha)$ (Theorem~\ref{thm:thomae}) against empirical \texttt{[emp]} resonance frequencies, moments, and exact finite-exception primes $p \not\equiv 1 \pmod q$ dividing $\prod_{j=1}^{q-1}(2^j-1)$.}\label{tab:linear-scan}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$\alpha = a/q$ & $\delta_2(a/q)$ & Emp.\ $P(r=1)$ & Emp.\ $\mu$ & Emp.\ $\sigma^2$ & Exc.\ $p \not\equiv 1\,(q)$ & $1-\alpha$ & Emp.\ $P(r=1)$ at $1-\alpha$ \\
+\midrule
+$1/20 = 0.05$ & $0.00625$ & $0.00708$ & $0.50277$ & $0.08528$ & $\{5,7,11,13,17,19\}$ & $0.95$ & $0.00487$ (exc.\ $\{127\}$) \\
+$1/10 = 0.10$ & $0.02500$ & $0.02301$ & $0.49778$ & $0.09262$ & $\{5,7\}$ & $0.90$ & $0.02212$ (exc.\ $\emptyset$) \\
+$1/5 = 0.20$ & $0.05000$ & $0.05088$ & $0.46603$ & $0.08723$ & $\{5\}$ & $0.80$ & $0.05044$ (exc.\ $\emptyset$) \\
+$1/4 = 0.25$ & $0.12500$ & $0.11858$ & $0.50212$ & $0.12413$ & $\emptyset$ & $0.75$ & $0.11858$ (exc.\ $\emptyset$) \\
+$3/10 = 0.30$ & $0.02500$ & $0.02212$ & $0.49846$ & $0.09205$ & $\emptyset$ & $0.70$ & $0.02212$ (exc.\ $\emptyset$) \\
+$7/20 = 0.35$ & $0.00625$ & $0.00531$ & $0.49062$ & $0.08634$ & $\{31, 43\}$ & $0.65$ & $0.00487$ (exc.\ $\{7\}$) \\
+$2/5 = 0.40$ & $0.05000$ & $0.05044$ & $0.47293$ & $0.08916$ & $\emptyset$ & $0.60$ & $0.05088$ (exc.\ $\{7\}$) \\
+$1/2 = 0.50$ & $0.50000$ & $0.49602$ & $0.50388$ & $0.24926$ & $\emptyset$ & $0.50$ & $0.49602$ (exc.\ $\emptyset$) \\
+$1/1 = 1.00$ & $1.00000$ & $1.00000$ & $0.00076$ & $0.00004$ & --- & $0.00$ & $1.00000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Finite-\texorpdfstring{$N$}{N} asymmetric broadening of window-smoothed Thoma\'e spikes}
+
+When $P(r_2(\alpha; p) = 1)$ is averaged over a finite sample window $[\alpha - \sigma, \alpha + \sigma]$ on primes $p \le N$, Theorem~\ref{thm:thomae} exhibits a striking right-sided persistence mechanism absent in the $N \to \infty$ limit.
+
+\begin{proposition}[Finite-$N$ Right-Sided Floor Locking]\label{prop:window-broadening}
+Fix a rational $\alpha_0 = a/q \in \Q \cap (0, 1)$, a prime cutoff $N \ge 5$, and a perturbation $\delta \in \R$.
+\begin{enumerate}
+  \item On the right-hand interval $\delta \in [0,\, \frac{1}{N - 1})$, every prime $p \le N$ with $p \equiv 1 \pmod q$ satisfies $\lfloor (p-1)(\alpha_0 + \delta) \rfloor = \frac{a(p-1)}{q}$ identically, preserving the full resonance spike of $\alpha_0$ throughout $[0, \frac{1}{N-1})$.
+  \item On the left-hand interval $\delta \in (-\frac{1}{N - 1},\, 0)$, every prime $p \le N$ with $p \equiv 1 \pmod q$ satisfies $\lfloor (p-1)(\alpha_0 + \delta) \rfloor = \frac{a(p-1)}{q} - 1$, shifting $r_2(\alpha_0 + \delta; p) \equiv 2^{-1} r_2(\alpha_0; p) \pmod p$ and extinguishing $r = 1$ (since $2^{-1} \not\equiv 1 \pmod p$ for $p \ge 3$).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For $p \le N$ and $p \equiv 1 \pmod q$, $(p-1)\alpha_0 \in \Z$ and $0 \le (p-1)|\delta| < (N-1)\frac{1}{N-1} = 1$. Thus $0 \le (p-1)\delta < 1$ implies $\lfloor (p-1)\alpha_0 + (p-1)\delta \rfloor = (p-1)\alpha_0$, while $-1 < (p-1)\delta < 0$ implies $\lfloor (p-1)\alpha_0 + (p-1)\delta \rfloor = (p-1)\alpha_0 - 1$, giving $2^{\lfloor (p-1)(\alpha_0 + \delta)\rfloor} \equiv 2^{-1} r_2(\alpha_0; p) \pmod p$. When $r_2(\alpha_0; p) = 1$, $2^{-1} \not\equiv 1 \pmod p$ for all $p \ge 3$.
+\end{proof}
+
+As shown in Table~\ref{tab:smoothed-orbit} (left panel, $N = 10{,}000$, $41$-point uniform grid on $[\alpha_0 - \sigma, \alpha_0 + \sigma]$), when $\sigma = 2 \times 10^{-4}$ around $\alpha_0 = 1/2$, right-sided floor locking captures all primes $p \le 10^4$ on $[0.5, 0.5 + 10^{-4}]$ ($11$ of the $41$ sample points, plus partial coverage on $(0.5 + 10^{-4}, 0.5 + 2\times 10^{-4}]$), amplifying the smoothed average to $0.21629$. Around $\alpha_0 = 2/5$, shrinking $\sigma$ from $0.01$ to $2\times 10^{-4}$ causes a surge $0.00278 \to 0.00588 \to 0.02161$, whereas around $\alpha_0 = 0.3982$ ($q = 5000$), $\sigma = 0.002$ briefly brushes $2/5$ ($0.00332$) before $\sigma = 2\times 10^{-4}$ isolates $0.3982$ and collapses to $0.00020$.
+
+\subsection{Iterated \texorpdfstring{$2$}{2}-adic inverse orbit vs.\ standard Nicolian extinction}
+
+\begin{theorem}[Exact $2$-Adic Inverse Orbit and Geometric Law]\label{thm:2adic-orbit}
+Let $T_2(x) := 2^{-1} \bmod x = (x + 1)/2$ on odd integers $x \ge 3$ (which agrees identically with the inverse Nicolian numerator $p \cdot N_2^{(-1)}(p)$ on every odd prime $p$ by Theorem~2.1 of~\cite{LP26g}, whereas on composite odd $x$ the power $(2^{-1})^x \bmod x$ can differ when $\ord_x(2) \nmid (x-1)$). Starting at any odd prime $x_0 = p \ge 3$ and iterating $x_{j+1} := T_2(x_j)$ while $x_j \ge 3$ is odd:
+\begin{enumerate}
+  \item \emph{(Exact closed-form orbit and telescoping \texttt{Fraction} product)} Let $k := v_2(p - 1) \ge 1$. For every $0 \le j \le k$,
+    \begin{equation}\label{eq:2adic-xj}
+      x_j = \frac{p - 1}{2^j} + 1 = \frac{p + 2^j - 1}{2^j} \in \Z.
+    \end{equation}
+    In particular, $x_0, x_1, \dots, x_{k-1} \ge 3$ are all odd, while $x_k = (p - 1)/2^k + 1 \ge 2$ is even, halting $T_2$ at the exact stopping time $D_2(p) = v_2(p - 1)$. Moreover, in exact rational arithmetic, each step ratio $\widetilde{N}_2^{(-1)}(x_j) := x_{j+1}/x_j = \frac{1}{2} + \frac{1}{2x_j} = \frac{p + 2^{j+1} - 1}{2(p + 2^j - 1)} \in \Q$ satisfies the exact telescoping identity
+    \begin{equation}\label{eq:2adic-telescope}
+      \prod_{j=0}^{k-1} \widetilde{N}_2^{(-1)}(x_j) = \frac{x_k}{p} = \frac{1}{2^k} + \frac{2^k - 1}{2^k p} \xrightarrow{p \to \infty} 2^{-k}.
+    \end{equation}
+  \item \emph{(Unconditional geometric stopping-time distribution)} For every integer $k \ge 1$, $D_2(p) = k$ if and only if $p \equiv 2^k + 1 \pmod{2^{k+1}}$, so by Dirichlet's theorem on primes in arithmetic progressions,
+    \[
+      \lim_{N \to \infty} \frac{1}{\pi(N)} \#\!\bigl\{3 \le p \le N : D_2(p) = k\bigr\}
+      = \frac{1}{\varphi(2^{k+1})} = 2^{-k}.
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Equation~\eqref{eq:2adic-xj} holds for $j = 0$ ($x_0 = p$) and propagates by induction: if $x_j = (p - 1)/2^j + 1$ with $0 \le j < k = v_2(p - 1)$, then $(p - 1)/2^j$ is a positive even integer ($\ge 2$), so $x_j \ge 3$ is odd and $x_{j+1} = (x_j + 1)/2 = (p - 1)/2^{j+1} + 1$. At $j = k$, $(p - 1)/2^k \ge 1$ is odd, so $x_k = (p - 1)/2^k + 1 \ge 2$ is even and the iteration terminates at step $k = v_2(p - 1)$. Multiplying the rational ratios $x_{j+1}/x_j$ cancels all intermediate terms to yield $x_k/x_0 = \frac{(p-1)/2^k + 1}{p} = 2^{-k} + (2^k - 1)/(2^k p)$.
+
+(2) By definition, $v_2(p - 1) = k \iff 2^k \parallel (p - 1) \iff p - 1 \equiv 2^k \pmod{2^{k+1}} \iff p \equiv 2^k + 1 \pmod{2^{k+1}}$. Since $\gcd(2^k + 1, 2^{k+1}) = 1$ and $\varphi(2^{k+1}) = 2^k$, Dirichlet's theorem yields exact prime density $2^{-k}$.
+\end{proof}
+
+\begin{remark}[Secondary composite projection and standard Nicolian extinction]\label{rem:iterated-comp}
+When $p \equiv 1 \pmod 4$, the first inverse numerator $x_1 = (p+1)/2$ is odd, allowing evaluation of the Half-Nicolian $N_2^{(1/2)}((p+1)/2)$. Across all $5 \le p \le 200{,}000$ ($8{,}977$ primes with $p \equiv 1 \pmod 4$, \texttt{exp08}), $P\bigl(N_2^{(1/2)}((p+1)/2) > 1/2\bigr) = 0.47666$ \texttt{[emp]}: the slight depression below $1/2$ reflects composite values of $(p+1)/2$, on which $2^{(x_1-1)/2} \bmod x_1$ takes intermediate residues beyond $\{1, x_1 - 1\}$. In sharp contrast to the rigid $2^{-k}$ law of Theorem~\ref{thm:2adic-orbit}, iterating the forward standard operator $r_{k+1} = b^{r_k} \bmod r_k$ from $n \in [3, 20{,}002]$ ($20{,}000$ integers, halting when $r_k < 2$) produces non-geometric extinction: for $b = 2$, surviving counts drop as $19{,}987 \to 11{,}939 \to 6{,}511 \to 3{,}365 \to 1{,}530$ ($k = 1\dots 5$), with step means $0.32252, 0.19186, 0.19385, 0.18694, 0.16544$ \texttt{[emp]} (Table~\ref{tab:smoothed-orbit}).
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Left: Window-smoothed Thoma\'e probability $P(r_2(t; p) = 1)$ averaged over $41$ uniform grid points in $[\alpha_0 - \sigma, \alpha_0 + \sigma]$ on $5 \le p \le 10{,}000$ (\texttt{exp08}). Right: Empirical $2$-adic orbit depths $P(D_2(p) = k)$ on $5 \le p \le 200{,}000$ ($17{,}982$ primes) versus Theorem~\ref{thm:2adic-orbit} ($2^{-k}$), alongside iterated standard Nicolian survival counts ($b \in \{2,3,10\}$, $3 \le n \le 20{,}002$).}\label{tab:smoothed-orbit}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr|rrrrrr@{}}
+\toprule
+\multicolumn{5}{c|}{Smoothed Thoma\'e $P(r=1)$ ($p \le 10^4$) \texttt{[emp]}} & \multicolumn{6}{c}{Iterated Orbits \texttt{[emp]} vs.\ Thm~\ref{thm:2adic-orbit}} \\
+Center $\alpha_0$ & $\sigma=0.05$ & $0.01$ & $0.002$ & $0.0002$ & $k$ & $2^{-k}$ & Emp.\ $T_2$ & $b=2$ alive & $b=3$ alive & $b=10$ alive \\
+\midrule
+$0.3982$ & $0.00165$ & $0.00217$ & $0.00332$ & $0.00020$ & $1$ & $0.50000$ & $0.50078$ & $19{,}987$ & $19{,}881$ & $19{,}930$ \\
+$0.4000$ ($2/5$) & $0.00439$ & $0.00278$ & $0.00588$ & $0.02161$ & $2$ & $0.25000$ & $0.25086$ & $11{,}939$ & $13{,}123$ & $14{,}103$ \\
+$0.5000$ ($1/2$) & $0.01574$ & $0.02461$ & $0.06271$ & $0.21629$ & $3$ & $0.12500$ & $0.12440$ & $6{,}511$ & $8{,}236$ & $9{,}783$ \\
+--- & --- & --- & --- & --- & $4$ & $0.06250$ & $0.06228$ & $3{,}365$ & $5{,}168$ & $5{,}877$ \\
+--- & --- & --- & --- & --- & $5$ & $0.03125$ & $0.03059$ & $1{,}530$ & $2{,}999$ & $2{,}844$ \\
+--- & --- & --- & --- & --- & $6$ & $0.01563$ & $0.01574$ & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Bivariate Partial Nicolian \texorpdfstring{$N_{b_1, b_2}^{(\alpha,\beta)}(p)$}{N\_\{b\_1,b\_2\}\^{}(alpha,beta)(p)}}\label{sec:bivariate}
+% ===========================================================================
+
+Lifting the fractional linear operator to two independent parameters $(\alpha, \beta) \in [0, 1]^2$ exposes a sharp algebraic dichotomy between multiplicatively dependent bases (which produce continuous diagonal resonance ridges and rank collapse) and multiplicatively independent bases (which confine interior resonances to isolated rational lattice points).
+
+\begin{theorem}[Multiplicative Dependence, Diagonal Resonance Ridges, and Lattice Isolation]\label{thm:bivariate}
+Fix integer bases $b_1, b_2 \ge 2$ and rational parameters $\alpha = a_1/q_1$, $\beta = a_2/q_2 \in \Q \cap [0, 1]$ in lowest terms (setting $q_i = 1$ when $a_i \in \{0, 1\}$ and $\alpha, \beta \in \{0, 1\}$), and let $Q := \lcm(q_1, q_2)$ and $B_{\alpha,\beta} := b_1^{a_1 Q/q_1} b_2^{a_2 Q/q_2} \in \Z_{\ge 1}$.
+\begin{enumerate}
+  \item \emph{(General bivariate congruence reduction)} Let
+    \[
+      \Pi_Q(b_1, b_2) := \prod_{(r_1, r_2) \in \{0,\dots,Q-1\}^2 \setminus \{(0,0)\}} (b_1^{r_1} b_2^{r_2} - 1).
+    \]
+    For every prime $p \nmid b_1 b_2\,\Pi_Q(b_1, b_2)$,
+    \[
+      N_{b_1, b_2}^{(\alpha,\beta)}(p) = \frac{1}{p}
+      \iff p \equiv 1 \pmod Q \quad\text{and}\quad B_{\alpha,\beta}^{(p-1)/Q} \equiv 1 \pmod p.
+    \]
+    Consequently, the prime resonance density $\delta_{b_1, b_2}(\alpha, \beta)$ exists unconditionally and equals $1/[K_{Q,\alpha,\beta} : \Q] = \bigl(\varphi(Q)\,[K_{Q,\alpha,\beta} : \Q(\zeta_Q)]\bigr)^{-1}$, where $K_{Q,\alpha,\beta} := \Q(\zeta_Q, B_{\alpha,\beta}^{1/Q})$.
+  \item \emph{(Dependent bases $b_2 = b_1^k$: diagonal resonance ridges and half-periodicity)} Suppose $b_2 = b_1^k$ for an integer $k \ge 1$. Write $\alpha + k\beta = c/D$ in lowest terms ($D \ge 1$, $\gcd(c, D) = 1$, taking $D = 1$ if $c = 0$).
+    \begin{itemize}
+      \item Along every \emph{integer diagonal ridge} $\alpha + k\beta \in \Z$ ($D = 1$), every prime $p \equiv 1 \pmod Q$ ($p \nmid b_1$, i.e., $(p-1)\alpha, (p-1)\beta \in \Z$) satisfies $N_{b_1, b_1^k}^{(\alpha,\beta)}(p) = 1/p$ identically. Moreover, for all $p \nmid b_1 \prod_{j=1}^k (b_1^j - 1)$, $N_{b_1, b_1^k}^{(\alpha,\beta)}(p) = 1/p \iff p \equiv 1 \pmod Q$, yielding the full congruence density
+        \[
+          \delta_{b_1, b_1^k}(\alpha, \beta) = \frac{1}{\varphi(Q)}.
+        \]
+      \item Along any \emph{fractional sub-ridge} $\alpha + k\beta = c/D \in \Q \setminus \Z$ ($D \ge 2$), $\delta_{b_1, b_1^k}(\alpha, \beta) = \bigl(\varphi(Q)\,[L_{Q,D} : \Q(\zeta_Q)]\bigr)^{-1}$ where $L_{Q,D} := \Q(\zeta_Q, b_1^{1/D})$.
+      \item When $k = 2$ (e.g., $(b_1, b_2) = (2, 4)$), every odd prime $p \nmid b_1$ satisfies $b_2^{\lfloor (p-1)(\beta + 1/2)\rfloor} \equiv b_2^{\lfloor (p-1)\beta \rfloor} \pmod p$ identically for all $\beta \in [0, 1/2]$, enforcing exact $1/2$-periodicity in $\beta$ and restricting any $M \times M$ resonance matrix sampled on $\{0, \frac{1}{10}, \dots, 1\}^2$ to $\rank(P_{2,4}) \le 5$.
+    \end{itemize}
+  \item \emph{(Multiplicatively independent prime bases: point-lattice isolation)} Suppose $b_1 = p_1$ and $b_2 = p_2$ are distinct primes (such as $(2, 3)$). Then $\gcd(Q,\, a_1 Q/q_1,\, a_2 Q/q_2) = 1$, so for every $(\alpha, \beta) \in (\Q \cap [0, 1])^2 \setminus \{0, 1\}^2$, $B_{\alpha,\beta}$ is not an $r$-th power in $\Z$ for any prime $r \mid Q$. Hence $[K_{Q,\alpha,\beta} : \Q(\zeta_Q)] \in \{Q/2, Q\}$ and
+    \[
+      \delta_{p_1, p_2}(\alpha, \beta) \le \frac{2}{Q\,\varphi(Q)},
+    \]
+    so resonances remain isolated at rational lattice points (achieving $\frac{1}{2}$ solely at $(1/2, 0)$, $(0, 1/2)$, $(1/2, 1/2)$ and boundary translates, and $\le \frac{1}{20}$ at all grid points with $Q \ge 5$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Write $Q\lfloor (p-1)\alpha \rfloor = Q\alpha(p-1) - r_1$ and $Q\lfloor (p-1)\beta \rfloor = Q\beta(p-1) - r_2$ with $r_1, r_2 \in \{0, \dots, Q-1\}$. Raising $b_1^{\lfloor (p-1)\alpha \rfloor} b_2^{\lfloor (p-1)\beta \rfloor} \equiv 1 \pmod p$ to the $Q$-th power and applying Fermat's Little Theorem ($b_i^{Q\alpha(p-1)} \equiv 1 \pmod p$ as $Q\alpha, Q\beta \in \Z$) gives $b_1^{-r_1} b_2^{-r_2} \equiv 1 \pmod p$, i.e., $p \mid (b_1^{r_1} b_2^{r_2} - 1)$. Under the hypothesis on $p$, this forces $r_1 = r_2 = 0$, i.e., $Q \mid (p-1)$, in which case $(p-1)\alpha = a_1 Q/q_1 \cdot \frac{p-1}{Q}$ and $(p-1)\beta = a_2 Q/q_2 \cdot \frac{p-1}{Q}$ combine to $B_{\alpha,\beta}^{(p-1)/Q} \equiv 1 \pmod p$. Chebotarev's Density Theorem on $K_{Q,\alpha,\beta}/\Q$ yields the exact density.
+
+(2) When $b_2 = b_1^k$ and $\alpha + k\beta = m \in \Z$, write $E(p) := \lfloor (p-1)\alpha \rfloor + k\lfloor (p-1)\beta \rfloor = (p-1)m - \Delta(p)$, where $\Delta(p) := \{(p-1)\alpha\} + k\{(p-1)\beta\} \in [0, k + 1) \cap \Z = \{0, 1, \dots, k\}$. Thus $\Delta(p) = 0 \iff \{(p-1)\alpha\} = \{(p-1)\beta\} = 0 \iff p \equiv 1 \pmod Q$, giving $b_1^{E(p)} = (b_1^{p-1})^m \equiv 1 \pmod p$ unconditionally; whereas $\Delta(p) \in \{1, \dots, k\}$ gives $b_1^{E(p)} \equiv b_1^{-\Delta(p)} \pmod p$, which equals $1 \pmod p$ only when $p \mid (b_1^{\Delta(p)} - 1)$. For $\alpha + k\beta = c/D$ with $\gcd(c, D) = 1$, $B_{\alpha,\beta} = b_1^{c Q / D}$, and B\'ezout's identity $uc + vD = 1$ reduces $b_1^{c(p-1)/D} \equiv 1 \pmod p$ to $b_1^{(p-1)/D} \equiv 1 \pmod p$ on $p \equiv 1 \pmod Q$, giving $L_{Q,D}$. Finally, when $k = 2$ and $p$ is odd, $\lfloor (p-1)(\beta + 1/2) \rfloor = \lfloor (p-1)\beta \rfloor + (p-1)/2$, so $b_2^{\lfloor (p-1)(\beta + 1/2) \rfloor} = b_2^{\lfloor (p-1)\beta \rfloor} b_1^{p-1} \equiv b_2^{\lfloor (p-1)\beta \rfloor} \pmod p$. On the $11 \times 11$ grid $\{0.0, 0.1, \dots, 1.0\}^2$, columns $j \in \{5, 6, 7, 8, 9\}$ duplicate $j - 5$ and column $10$ duplicates column $0$, leaving at most $5$ distinct column vectors and forcing $\rank(P_{2,4}) \le 5$.
+
+(3) If a prime $r \mid Q = \lcm(q_1, q_2)$, then $v_r(Q) = \max(v_r(q_1), v_r(q_2)) \ge 1$; without loss of generality $v_r(q_1) = v_r(Q)$, so $r \nmid (Q/q_1)$ and (since $\gcd(a_1, q_1) = 1$) $r \nmid a_1$, whence $r \nmid (a_1 Q/q_1)$. Therefore $\gcd(Q,\, a_1 Q/q_1,\, a_2 Q/q_2) = 1$. Since $p_1$ and $p_2$ are distinct primes, $v_{p_1}(B_{\alpha,\beta}) = a_1 Q/q_1$ and $v_{p_2}(B_{\alpha,\beta}) = a_2 Q/q_2$ cannot simultaneously be divisible by any prime $r \mid Q$, so $B_{\alpha,\beta}$ is not a perfect power of any divisor $r \mid Q$ in $\Z$. By the Vahlen--Capelli argument of Theorem~\ref{thm:thomae}(1), $[K_{Q,\alpha,\beta} : \Q(\zeta_Q)] \in \{Q/2, Q\}$ whenever $(\alpha, \beta) \notin \{0, 1\}^2$ (since $(\alpha,\beta) \notin \{0,1\}^2$ ensures $Q \ge 2$), giving $\delta_{p_1, p_2}(\alpha, \beta) \le 2/(Q\varphi(Q))$.
+\end{proof}
+
+Table~\ref{tab:bivariate-2d} compares the $11 \times 11$ resonance matrices $P_{2,4}$ and $P_{2,3}$ over all $428$ primes $5 \le p \le 3{,}000$ (\texttt{exp11}). Because $2^2 - 1 = 3 < 5$, Theorem~\ref{thm:bivariate}(2) applies with \emph{zero} exceptional primes on $(2, 4)$: every diagonal point on $\alpha + 2\beta \in \Z$ hits exact theoretical density $1/\varphi(Q)$ ($1.00000$ at $Q=2$, $0.25000$ at $Q=5, 10$), half-integer ridges $\alpha + 2\beta \in \frac{1}{2} + \Z$ hit $1/8 = 0.12500$ ($0.11682, 0.11449$ empirically), and $P_{2,4}$ collapses to exact rank~$5$ with $\sigma_6(P_{2,4}) = 0$. On $(2, 3)$, interior grid points with $Q \ge 5$ drop to $\le 0.05374$ and $\rank(P_{2,3}) = 10$ (only dropping by $1$ from the boundary identity $\alpha, \beta \in \{0, 1\}$).
+
+\begin{table}[ht]
+\centering
+\caption{Bivariate partial Nicolian $N_{b_1,b_2}^{(\alpha,\beta)}(p)$ resonance peaks and SVD singular values on the $11 \times 11$ grid $\{0.0, 0.1, \dots, 1.0\}^2$ across all $428$ primes $5 \le p \le 3{,}000$ (\texttt{exp11}), comparing dependent bases $(2, 4)$ against independent bases $(2, 3)$.}\label{tab:bivariate-2d}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcrrrr|lcrrrr@{}}
+\toprule
+\multicolumn{6}{c|}{Dependent $(2, 4)$ ($\rank(P_{2,4}) = 5$)} & \multicolumn{6}{c}{Independent $(2, 3)$ ($\rank(P_{2,3}) = 10$)} \\
+$(\alpha, \beta)$ & $\alpha+2\beta$ & $Q$ & Thm~\ref{thm:bivariate} & Emp. & $\sigma_k(P_{2,4})$ & $(\alpha, \beta)$ & $Q$ & $B_{\alpha,\beta}$ & Thm~\ref{thm:bivariate} & Emp. & $\sigma_k(P_{2,3})$ \\
+\midrule
+$(0.0, 0.5)$ & $1$ & $2$ & $1.00000$ & $1.00000$ & $2.60328$ & $(0.5, 0.5)$ & $2$ & $6$ & $0.50000$ & $0.49533$ & $2.28136$ \\
+$(1.0, 0.5)$ & $2$ & $2$ & $1.00000$ & $1.00000$ & $0.54943$ & $(0.5, 0.0)$ & $2$ & $2$ & $0.50000$ & $0.49065$ & $0.24071$ \\
+$(0.5, 0.0)$ & $1/2$ & $2$ & $0.50000$ & $0.49065$ & $0.32331$ & $(0.0, 0.5)$ & $2$ & $3$ & $0.50000$ & $0.48598$ & $0.20813$ \\
+$(0.2, 0.4)$ & $1$ & $5$ & $0.25000$ & $0.24065$ & $0.31541$ & $(0.0, 0.2)$ & $5$ & $3$ & $0.05000$ & $0.05374$ & $0.03465$ \\
+$(0.4, 0.3)$ & $1$ & $10$ & $0.25000$ & $0.24065$ & $0.31202$ & $(0.2, 0.4)$ & $5$ & $18$ & $0.05000$ & $0.04907$ & $0.02017$ \\
+$(0.1, 0.2)$ & $1/2$ & $10$ & $0.12500$ & $0.11682$ & $0.00000$ & $(0.2, 0.3)$ & $10$ & $108$ & $0.02500$ & $0.01636$ & $0.01848$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Multi-Base Order Matrix and Vector Geometry in \texorpdfstring{$\mathbb{R}^d$}{R\^{}d}}\label{sec:svd-geometry}
+% ===========================================================================
+
+We now turn from the fractional linear exponent $\lfloor (p-1)\alpha \rfloor$ to the continuous power Nicolian operator $N_b^{[\alpha]}(n) := (b^{\lfloor n^\alpha \rfloor} \bmod n)/n$ ($\alpha > 0$) across integers $3 \le n \le N$. In contrast to the dense Thoma\'e singularities of Section~\ref{sec:thomae}, $N_b^{[\alpha]}(n)$ concentrates arithmetic singularities strictly at integer orders $\alpha = k \in \Z_{\ge 1}$, producing a low-rank multi-base order matrix $A_{b,\alpha}$.
+
+\begin{proposition}[Small-$\alpha$ Linear Law, Logarithmic Saturation Threshold, and Integer-Order Dips]\label{prop:small-alpha}
+Fix an integer base $b \ge 2$ and upper cutoff $N \ge \max(3, b)$.
+\begin{enumerate}
+  \item \emph{(Exact small-$\alpha$ linear regime)} Whenever $0 < \alpha < \frac{\ln 2}{\ln N}$, we have $\lfloor n^\alpha \rfloor = 1$ for every $3 \le n \le N$, whence $N_b^{[\alpha]}(n) = (b \bmod n)/n$ and
+    \[
+      G_b(\alpha; N) = \frac{1}{N - 2}\left(b\sum_{n=b+1}^N \frac{1}{n} + \sum_{n=3}^{\min(b, N)} \frac{b \bmod n}{n}\right),
+    \]
+    yielding rank-$1$ linear scaling in $b$ across all bases $b \ll N$.
+  \item \emph{(Logarithmic wrap-around threshold)} Modular wrap-around ($b^{\lfloor n^\alpha \rfloor} \ge n$) activates near $n^\alpha \approx \log_b n = \frac{\ln n}{\ln b}$, i.e., at the base-dependent order
+    \[
+      \alpha_{\mathrm{sat}}(b; N) := \frac{\ln(\ln N / \ln b)}{\ln N}.
+    \]
+    At $N = 1{,}002$, $\alpha_{\mathrm{sat}}(10) \approx 0.159$, $\alpha_{\mathrm{sat}}(7) \approx 0.183$, $\alpha_{\mathrm{sat}}(6) \approx 0.195$, $\alpha_{\mathrm{sat}}(5) \approx 0.211$, $\alpha_{\mathrm{sat}}(3) \approx 0.266$, and $\alpha_{\mathrm{sat}}(2) \approx 0.333$.
+  \item \emph{(Integer-order Fermat--CRT singularities)} At integer orders $\alpha = k \in \Z_{\ge 1}$, $N_b^{[k]}(p) = (b \bmod p)/p \to 0^+$ on primes while composite integers $n = mp$ obey Paper~7's $k$-torsion Fermat--CRT law (pulling $G_b(k; N) = M_b^{[k]}(N)$ sharply below $1/2$). By contrast, non-integer $\alpha \notin \Z$ breaks $\lfloor n^\alpha \rfloor \equiv 1 \pmod{p-1}$, restoring generic residue mixing near mean $1/2$ and variance $1/12$ on both primes and integers.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) For $3 \le n \le N$ and $0 < \alpha < \frac{\ln 2}{\ln N}$, $1 < n^\alpha \le N^\alpha < 2$, so $\lfloor n^\alpha \rfloor = 1$. For $n > b$, $b \bmod n = b$, giving the exact harmonic sum formula. (2) Solving $b^{n^\alpha} = n$ gives $n^\alpha = \ln n / \ln b$, and taking logarithms yields $\alpha = \ln(\ln n / \ln b)/\ln n$; evaluating at $n = N = 1{,}002$ gives the stated thresholds. (3) Integer-order prime invariance and $k$-torsion bias follow directly from Theorem~3.1 of~\cite{LP26g}.
+\end{proof}
+
+Table~\ref{tab:power-n2} verifies Proposition~\ref{prop:small-alpha}(3) on primes $5 \le p \le 10{,}000$ ($1{,}227$ primes) versus integers $3 \le n \le 5{,}002$ ($5{,}000$ integers) using exact integer $d$-th roots $\lfloor n^{u/v} \rfloor = \lfloor (n^u)^{1/v} \rfloor$: primes collapse to $\mu_p = 0.00269$ strictly at $\alpha \in \{1.0, 2.0\}$ while jumping to $\approx 0.47$--$0.51$ with variance $\approx 1/12$ at every non-integer $\alpha \ge 0.4$.
+
+Table~\ref{tab:svd-corr} analyzes the $6 \times 30$ multi-base order matrix $A \in \R^{6 \times 30}$ with entries $A_{i,j} = G_{b_i}(\alpha_j; 1002)$ for $\mathbf{b} = (2, 3, 5, 6, 7, 10)$ and $\alpha_j = 0.1j$ ($1 \le j \le 30$), and row-centered matrix $\widetilde{A} := A - \bar{A}$. Singular value decomposition reveals rapid low-rank collapse: the first three singular modes capture $84.45\%$, $96.36\%$, and $99.42\%$ ($0.99419$) of the total centered variance. Note that evaluating $\lfloor n^\alpha \rfloor$ via naive IEEE-754 \texttt{int(n**alpha + 1e-12)} (as in \texttt{exp11}) introduces four integer-power boundary underflows at $(n, \alpha) \in \{32, 243\} \times \{2.4, 2.8\}$ (where e.g.\ $32^{2.4} = 4096$ evaluates to $4095.9999999999986$), shifting $\sigma_1$ slightly from $1.16375$ to $1.16379$ while preserving the exact $99.42\%$ three-plane energy capture ($0.99417$ vs.\ $0.99419$). Both exact integer $d$-th root arithmetic and the \texttt{exp11} float64 baseline are cross-checked in \texttt{verify\_paper8.py}.
+
+\begin{table}[ht]
+\centering
+\caption{Continuous power Nicolian $N_2^{[\alpha]}(n)$ on primes ($5 \le p \le 10{,}000$, $1{,}227$ primes) vs.\ integers ($3 \le n \le 5{,}002$) using exact integer roots (\texttt{exp07} baseline) \texttt{[emp]}.}\label{tab:power-n2}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$\alpha$ & Primes $\mu_p$ & Primes $\sigma_p^2$ & Integers $\mu_n$ & Integers $\sigma_n^2$ \\
+\midrule
+$0.2$ & $0.01013$ & $0.00032$ & $0.01153$ & $0.00034$ \\
+$0.4$ & $0.48700$ & $0.08327$ & $0.49497$ & $0.08301$ \\
+$0.6$ & $0.50729$ & $0.08501$ & $0.47354$ & $0.08806$ \\
+$0.8$ & $0.49725$ & $0.08848$ & $0.46676$ & $0.09065$ \\
+$1.0$ & $0.00269$ & $0.00029$ & $0.29910$ & $0.09937$ \\
+$1.2$ & $0.49005$ & $0.08166$ & $0.46337$ & $0.09026$ \\
+$1.4$ & $0.49956$ & $0.08755$ & $0.46244$ & $0.08898$ \\
+$1.6$ & $0.51039$ & $0.08360$ & $0.46511$ & $0.09014$ \\
+$1.8$ & $0.47421$ & $0.08207$ & $0.46212$ & $0.08997$ \\
+$2.0$ & $0.00269$ & $0.00029$ & $0.35796$ & $0.09948$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{SVD singular values, cumulative variance captured, and $6 \times 6$ row-correlation matrix of the centered $6 \times 30$ multi-base order matrix $\widetilde{A}_{b,\alpha}$ ($3 \le n \le 1{,}002$, $\alpha = 0.1\dots 3.0$, exact integer roots) \texttt{[emp]}.}\label{tab:svd-corr}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrr|rrrrrrr@{}}
+\toprule
+Mode $k$ & $\sigma_k$ & Cum.\ energy & $b$ & $b=2$ & $b=3$ & $b=5$ & $b=6$ & $b=7$ & $b=10$ \\
+\midrule
+$1$ & $1.16375$ & $84.45\%$ & $2$ & $1.0000$ & $0.8551$ & $0.8010$ & $0.6956$ & $0.5506$ & $0.6455$ \\
+$2$ & $0.43709$ & $96.36\%$ & $3$ & $0.8551$ & $1.0000$ & $0.9572$ & $0.8392$ & $0.7013$ & $0.7836$ \\
+$3$ & $0.22129$ & $\mathbf{99.42\%}$ & $5$ & $0.8010$ & $0.9572$ & $1.0000$ & $0.9473$ & $0.8596$ & $0.9088$ \\
+$4$ & $0.06573$ & $99.69\%$ & $6$ & $0.6956$ & $0.8392$ & $0.9473$ & $1.0000$ & $0.9558$ & $0.9796$ \\
+$5$ & $0.05648$ & $99.89\%$ & $7$ & $0.5506$ & $0.7013$ & $0.8596$ & $0.9558$ & $1.0000$ & $0.9701$ \\
+$6$ & $0.04259$ & $100.00\%$ & $10$ & $0.6455$ & $0.7836$ & $0.9088$ & $0.9796$ & $0.9701$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Evaluating the four canonical bases $\mathbf{b} = (2, 3, 5, 10)$ along $\alpha \in [0.2, 3.0]$ ($\Delta\alpha = 0.1$, $29$ grid points, $3 \le n \le 1{,}002$, matching \texttt{exp10}) traces a smooth-plateaued curve $\mathbf{G}(\alpha) \in [0, 1)^4$ punctured by sharp downward excursions at $\alpha \in \{1.0, 2.0, 3.0\}$. Table~\ref{tab:vec-r4} records its Euclidean arc length $L(\mathbf{G}) = \sum_i \|\mathbf{G}(\alpha_{i+1}) - \mathbf{G}(\alpha_i)\|_2 = 2.38039$, the four trapezoidal areas $\int_{0.2}^{3.0} G_b(\alpha)\,d\alpha$, and all six pairwise Pearson correlations of the meta-derivatives $\Delta_\alpha G_b(\alpha_i) := G_b(\alpha_{i+1}) - G_b(\alpha_i)$. Remarkably, $(3, 5)$ exhibits near-unit meta-derivative synchronization ($r = 0.94710$), whereas $(2, 5)$ drops to $0.43159$: by Proposition~\ref{prop:small-alpha}(2), $b = 3$ ($\alpha_{\mathrm{sat}} = 0.266$) and $b = 5$ ($\alpha_{\mathrm{sat}} = 0.211$) surge together across $\alpha \in [0.2, 0.3]$ ($G_3: 0.06327 \to 0.49115$, $G_5: 0.23807 \to 0.48723$) and share odd-coprime Fermat--CRT dips at $\alpha \in \{1, 2, 3\}$, while $b = 10$ wraps early ($\alpha_{\mathrm{sat}} = 0.159$, $G_{10}(0.2) = 0.43162$) and $b = 2$ lags to $\alpha \in [0.3, 0.4]$ ($G_2(0.3) = 0.13430 \to G_2(0.4) = 0.50887$).
+
+\begin{table}[ht]
+\centering
+\caption{Vectorial $\R^4$ trajectory $\mathbf{G}(\alpha) = (G_2, G_3, G_5, G_{10})(\alpha)$ over $\alpha \in [0.2, 3.0]$ ($\Delta\alpha = 0.1$, $3 \le n \le 1{,}002$, \texttt{exp10}): Euclidean arc length, trapezoidal component areas, and pairwise meta-derivative correlations $\operatorname{Corr}(\Delta_\alpha G_{b_1}, \Delta_\alpha G_{b_2})$ \texttt{[emp]}.}\label{tab:vec-r4}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrr|lr@{}}
+\toprule
+Metric ($\mathbf{G}(\alpha) \in \R^4$) & $b=2$ & $b=3$ & $b=5$ & $b=10$ & Pair & $\operatorname{Corr}(\Delta_\alpha G_{b_1}, \Delta_\alpha G_{b_2})$ \\
+\midrule
+Area $\int_{0.2}^{3.0} G_b(\alpha)\,d\alpha$ & $1.17989$ & $1.24616$ & $1.25319$ & $1.27253$ & $(3, 5)$ & $\mathbf{0.94710}$ \\
+Value at $\alpha = 0.2$ & $0.02457$ & $0.06327$ & $0.23807$ & $0.43162$ & $(5, 10)$ & $0.77722$ \\
+Value at $\alpha = 0.3$ & $0.13430$ & $0.49115$ & $0.48723$ & $0.47730$ & $(3, 10)$ & $0.70740$ \\
+Value at $\alpha = 1.0$ & $0.28724$ & $0.31945$ & $0.34028$ & $0.38343$ & $(2, 10)$ & $0.53752$ \\
+Value at $\alpha = 2.0$ & $0.35306$ & $0.36052$ & $0.37272$ & $0.39281$ & $(2, 3)$ & $0.48537$ \\
+Total $\R^4$ arc length $L(\mathbf{G})$ & \multicolumn{4}{c|}{$2.38039$} & $(2, 5)$ & $0.43159$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Matrix Nicolian in \texorpdfstring{$\mathrm{GL}_2(\mathbb{F}_p)$}{GL\_2(F\_p)} for the Fibonacci Matrix}\label{sec:gl2}
+% ===========================================================================
+
+Replacing scalar multiplication in $\F_p^\times$ by the non-abelian matrix group $\GL_2(\F_p)$ lifts the Euler--Legendre bifurcation of Paper~7 into an exact splitting-field dichotomy controlled by the Frobenius automorphism of $\F_{p^2}/\F_p$. Let
+\[
+  F := \begin{pmatrix} 1 & 1 \\ 1 & 0 \end{pmatrix} \in \GL_2(\Z)
+\]
+be the Fibonacci $Q$-matrix, satisfying $F^n = \begin{pmatrix} F_{n+1} & F_n \\ F_n & F_{n-1} \end{pmatrix}$ for all $n \ge 1$, $\det(F) = -1$, and characteristic polynomial $\chi_F(x) = x^2 - x - 1$ of discriminant $\Delta = 5$.
+
+\begin{theorem}[Split--Inert Dichotomy in $\GL_2(\F_p)$ for the Fibonacci Matrix]\label{thm:gl2-fib}
+Let $p \ge 7$ be a prime (so $p \nmid 2\Delta = 10$). Then $\chi_F(x) = x^2 - x - 1$ has two distinct eigenvalues $\lambda_1, \lambda_2 \in \F_{p^2}^\times$ satisfying $\lambda_1 + \lambda_2 = 1$ and $\lambda_1 \lambda_2 = \det(F) = -1$, and $F$ is diagonalizable over $\F_{p^2}$. Moreover:
+\begin{enumerate}
+  \item \emph{(Split primes: $p \equiv \pm 1 \pmod 5$)} Here $\left(\frac{5}{p}\right) = +1$, so $\lambda_1, \lambda_2 \in \F_p^\times$ and
+    \begin{equation}\label{eq:gl2-split}
+      F^{p-1} \equiv I \pmod p \qquad (\text{unconditionally for } 100\% \text{ of split primes}).
+    \end{equation}
+  \item \emph{(Inert primes: $p \equiv \pm 2 \pmod 5$)} Here $\left(\frac{5}{p}\right) = -1$, $\chi_F$ is irreducible over $\F_p$, and the Frobenius automorphism $\mathrm{Frob}_p : x \mapsto x^p$ on $\F_{p^2}$ swaps $\lambda_1 \leftrightarrow \lambda_2$, forcing $\lambda_1^{p+1} = \lambda_1\lambda_2 = -1 = \lambda_2^{p+1}$. Consequently, unconditionally for $100\%$ of inert primes,
+    \begin{equation}\label{eq:gl2-inert}
+      F^{p+1} \equiv -I \pmod p, \qquad F^{2(p+1)} \equiv I \pmod p,
+    \end{equation}
+    while at the split exponent modulus $m(p) = p - 1$:
+    \begin{equation}\label{eq:gl2-inert-pm1}
+      F^{p-1} \equiv -F^{-2} = \begin{pmatrix} -1 & 1 \\ 1 & -2 \end{pmatrix} \pmod p, \qquad
+      \widetilde{\tr}(F^{p-1}) = \frac{(-3) \bmod p}{p} = 1 - \frac{3}{p} \to 1^-.
+    \end{equation}
+  \item \emph{(Half-exponent spectral bifurcation at $\alpha = 1/2$)}
+    \begin{itemize}
+      \item On split primes with $m(p) = p - 1$: if $p \equiv 3 \pmod 4$ ($50\%$ of split primes), then $\det(F^{(p-1)/2}) = (-1)^{(p-1)/2} = -1$, forcing eigenvalues $\{+1, -1\}$ and $\tr(F^{(p-1)/2}) \equiv 0 \pmod p$ identically (so $F^{(p-1)/2} \not\equiv \pm I$); if $p \equiv 1 \pmod 4$, then $\det(F^{(p-1)/2}) = +1$ and $F^{(p-1)/2} \in \{+I, -I\}$ according to $\lambda_1^{(p-1)/2} = \pm 1$, each occurring with exact Chebotarev density $1/4$ among all split primes.
+      \item On inert primes with $m(p) = p + 1$: $\bigl(F^{(p+1)/2}\bigr)^2 = F^{p+1} \equiv -I \pmod p$, so $F^{(p+1)/2} \not\equiv \pm I \pmod p$ unconditionally ($0\%$). Moreover, if $p \equiv 3 \pmod 4$, $\det(F^{(p+1)/2}) = +1$ forces eigenvalues $\{\iota, -\iota\}$ ($\iota^2 = -1$) and $\tr(F^{(p+1)/2}) \equiv 0 \pmod p$ identically; if $p \equiv 1 \pmod 4$, $\det(F^{(p+1)/2}) = -1$ forces $F^{(p+1)/2} \equiv \pm \iota I \pmod p$ with $\iota \in \F_p^\times$ and $\tr \equiv \pm 2\iota \pmod p$.
+    \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $p \ge 7$, $\Delta = 5 \not\equiv 0 \pmod p$, so $\chi_F(x) = x^2 - x - 1$ has distinct roots $\lambda_1, \lambda_2 \in \F_{p^2}$ with $\lambda_1 + \lambda_2 = 1$ and $\lambda_1\lambda_2 = -1$. The eigenvectors $\mathbf{v}_i = (\lambda_i, 1)^\top$ satisfy $F\mathbf{v}_i = (\lambda_i + 1, \lambda_i)^\top = (\lambda_i^2, \lambda_i)^\top = \lambda_i \mathbf{v}_i$, and $\det(\mathbf{v}_1\ \mathbf{v}_2) = \lambda_1 - \lambda_2 \neq 0$, giving $F = P \operatorname{diag}(\lambda_1, \lambda_2) P^{-1}$ in $M_2(\F_{p^2})$. By quadratic reciprocity ($\left(\frac{5}{p}\right) = \left(\frac{p}{5}\right)$), $\left(\frac{5}{p}\right) = +1 \iff p \equiv \pm 1 \pmod 5$ and $\left(\frac{5}{p}\right) = -1 \iff p \equiv \pm 2 \pmod 5$.
+
+(1) If $\left(\frac{5}{p}\right) = +1$, then $\lambda_1, \lambda_2 \in \F_p^\times$, so $\lambda_1^{p-1} = \lambda_2^{p-1} = 1$ by Fermat's Little Theorem and $F^{p-1} = P I P^{-1} = I$ in $\GL_2(\F_p)$.
+
+(2) If $\left(\frac{5}{p}\right) = -1$, $\chi_F$ is irreducible over $\F_p$, so $\lambda_1, \lambda_2 \in \F_{p^2} \setminus \F_p$ are Galois conjugates under $\mathrm{Frob}_p$: $\lambda_1^p = \lambda_2$ and $\lambda_2^p = \lambda_1$. Thus $\lambda_1^{p+1} = \lambda_1 \lambda_1^p = \lambda_1 \lambda_2 = -1$ and similarly $\lambda_2^{p+1} = -1$, proving $F^{p+1} = P(-I)P^{-1} = -I \pmod p$ and $F^{2(p+1)} \equiv (-I)^2 = I \pmod p$. Multiplying $F^{p+1} \equiv -I$ by $F^{-2} = \bigl(\begin{smallmatrix} 0 & 1 \\ 1 & -1 \end{smallmatrix}\bigr)^2 = \bigl(\begin{smallmatrix} 1 & -1 \\ -1 & 2 \end{smallmatrix}\bigr)$ yields~\eqref{eq:gl2-inert-pm1}, whose trace is $-3 \equiv p - 3 \pmod p$.
+
+(3) On split primes, set $e = (p-1)/2$. Then $\det(F^e) = (\det F)^e = (-1)^e$, and $\lambda_1^e, \lambda_2^e \in \{\pm 1\}$ (since $\lambda_i^{p-1} = 1$). When $p \equiv 3 \pmod 4$, $e$ is odd and $\lambda_1^e \lambda_2^e = -1$, forcing $\{\lambda_1^e, \lambda_2^e\} = \{+1, -1\}$ and $\tr(F^e) \equiv 0 \pmod p$. When $p \equiv 1 \pmod 4$, $e$ is even and $\lambda_1^e = (\lambda_1^e)^{-1} = \lambda_2^e \in \{\pm 1\}$, so $F^e = +I$ or $-I$. Setting $\varphi := (1 + \sqrt{5})/2 \in \Q(\sqrt{5})$ (fundamental unit with norm $\varphi\bar\varphi = -1$), we note that $K_2 := \Q(i, \sqrt{5}, \sqrt{\varphi})$ is Galois over $\Q$ (since $\sqrt{\bar\varphi} = i/\sqrt{\varphi} \in K_2$) of degree $8$ (as $\Q(\sqrt{\varphi})/\Q$ has minimal polynomial $x^4 - x^2 - 1$ and is non-abelian, so $\sqrt{\varphi} \notin \Q(i, \sqrt{5})$). A prime $p \ge 7$ satisfies $p \equiv \pm 1 \pmod 5$ and $p \equiv 1 \pmod 4$ iff it splits completely in $\Q(i, \sqrt{5})$ (density $1/2$ among split primes), and $\lambda_1^{(p-1)/2} = +1$ iff $p$ splits completely in $K_2$, yielding Chebotarev density $\frac{1}{2} \cdot \frac{1}{2} = \frac{1}{4}$ for $+I$ and $\frac{1}{4}$ for $-I$ among split primes.
+
+On inert primes, $M := F^{(p+1)/2}$ satisfies $M^2 = F^{p+1} \equiv -I \pmod p$, so its eigenvalues $\mu_1, \mu_2 \in \F_{p^2}$ satisfy $\mu_1^2 = \mu_2^2 = -1 \neq 1$, ruling out $M \equiv \pm I \pmod p$ unconditionally. Since $\mu_1\mu_2 = \det(M) = (-1)^{(p+1)/2}$: when $p \equiv 3 \pmod 4$, $(p+1)/2$ is even so $\mu_1\mu_2 = +1$, forcing $\mu_2 = -\mu_1$ and $\tr(M) \equiv 0 \pmod p$; when $p \equiv 1 \pmod 4$, $(p+1)/2$ is odd so $\mu_1\mu_2 = -1$ and $\iota \in \F_p^\times$, forcing $\mu_1 = \mu_2 = \pm \iota$ and $M = P(\pm \iota I)P^{-1} = \pm \iota I \pmod p$ with trace $\pm 2\iota \pmod p$.
+\end{proof}
+
+\begin{proposition}[Exact Split-Prime Chebotarev Densities at $\alpha = 1/4$ and $\alpha = 2/5$]\label{prop:gl2-chebotarev}
+Among split primes $p \ge 7$ ($p \equiv \pm 1 \pmod 5$) under $m(p) = p - 1$:
+\begin{enumerate}
+  \item At $\alpha = 2/5$: $P\bigl(\mathcal{M}_F^{(2/5, p-1)}(p) = -I\bigr) = 0$ identically for all $p \ge 7$, while $P\bigl(\mathcal{M}_F^{(2/5, p-1)}(p) = +I\bigr) = 1/10$ unconditionally.
+  \item At $\alpha = 1/4$: $P\bigl(\mathcal{M}_F^{(1/4, p-1)}(p) = +I\bigr) = P\bigl(\mathcal{M}_F^{(1/4, p-1)}(p) = -I\bigr) = 1/16$ unconditionally.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) If $p \equiv 4 \pmod 5$, writing $2(p-1) = 5e + 1$ shows $F^e \equiv \pm I \pmod p \implies F^{5e} = F^{2(p-1)-1} \equiv \pm I \implies F^{-1} \equiv \pm I \pmod p$ (by~\eqref{eq:gl2-split}), impossible since $F^{-1} = \bigl(\begin{smallmatrix} 0 & 1 \\ 1 & -1 \end{smallmatrix}\bigr)$ has off-diagonal entries $1 \not\equiv 0$. On $p \equiv 1 \pmod 5$ ($50\%$ of split primes), $10 \mid (p-1)$ so $e = 2(p-1)/5$ is even; $F^e = -I$ would imply $F^{2(p-1)} = (-I)^5 = -I$, contradicting~\eqref{eq:gl2-split}. Moreover, $\gcd(2, 5) = 1$ and $(p-1)/5$ even imply $F^{2(p-1)/5} = I \iff \lambda_1^{(p-1)/5} = 1$. Since $\sqrt{5} \in \Q(\zeta_5)$ and $\bar\varphi = -\varphi^{-1} = (-1)^5\varphi^{-1}$, $K_5 := \Q(\zeta_5, \varphi^{1/5})$ is Galois over $\Q$ with $[K_5 : \Q(\zeta_5)] = 5$ (otherwise $N_{\Q(\zeta_5)/\Q(\sqrt{5})}(\varphi) = \varphi^2$ would be a $5$-th power in $\Q(\sqrt{5})$, contradicting $\varphi$ being the fundamental unit). Chebotarev's Density Theorem gives density $\frac{1}{2} \cdot \frac{1}{5} = \frac{1}{10}$.
+
+(2) If $p \equiv 3 \pmod 4$, $4\lfloor (p-1)/4 \rfloor = p - 3$, and $F^{p-3} \equiv I \implies F^2 = \bigl(\begin{smallmatrix} 2 & 1 \\ 1 & 1 \end{smallmatrix}\bigr) \equiv I \pmod p$, impossible. If $p \equiv 5 \pmod 8$, $(p-1)/4$ is odd so $\det(F^{(p-1)/4}) = -1$, ruling out $\pm I$. Only $p \equiv 1 \pmod 8$ ($1/4$ of split primes) remains, where $(p-1)/4$ is even and $F^{(p-1)/4} = \pm I \iff \lambda_1^{(p-1)/4} = \pm 1$. Let $M_8 := \Q(\zeta_8, \sqrt{5})$ and $K_4 := M_8(\varphi^{1/4})$. Since $i \in M_8$ and $\bar\varphi = i^2\varphi^{-1}$, $\bar\varphi^{1/4} = \zeta_8 \varphi^{-1/4} \in K_4$, so $K_4/\Q$ is Galois; since $\sqrt{\varphi} \notin M_8$ (being non-abelian over $\Q$), Vahlen--Capelli gives $[K_4 : M_8] = 4$ with cyclic Galois group $\Z/4\Z$, assigning probability $1/4$ each to $\lambda_1^{(p-1)/4} = +1$ and $-1$, hence total density $\frac{1}{4}\cdot\frac{1}{4} = \frac{1}{16}$ each among split primes.
+\end{proof}
+
+\begin{remark}[Small primes $p \in \{2, 3, 5\}$]\label{rem:small-gl2}
+The three primes excluded from Theorem~\ref{thm:gl2-fib} behave cleanly: $p = 2, 3$ satisfy $2, 3 \equiv \pm 2 \pmod 5$ and still obey $F^{p+1} \equiv -I \pmod p$ ($F^3 \equiv I \equiv -I \pmod 2$, $F^4 \equiv -I \pmod 3$), whereas $p = 5$ is the unique ramified prime ($\Delta = 5 \equiv 0 \pmod 5$), where $(F - 3I)^2 \equiv 0 \pmod 5$, $F^5 \equiv 3I \pmod 5$, and $\ord_{\GL_2(\F_5)}(F) = 20$.
+\end{remark}
+
+Table~\ref{tab:gl2-fib} presents the complete empirical verification across all $1{,}226$ primes $7 \le p \le 10{,}000$ ($609$ split, $617$ inert, \texttt{exp11}). At $\alpha = 1.00$, $F^{p-1} \equiv I$ holds on $609/609$ ($100\%$) split primes with mean normalized trace $2/p \to 0.00210$, whereas $F^{p+1} \equiv -I$ holds on $617/617$ ($100\%$) inert primes with mean trace $1 - 2/p \to 0.99737$ and $F^{p-1}$ sits at mean trace $1 - 3/p \to 0.99605$. At $\alpha = 0.50$, inert primes under $p + 1$ yield $0\%$ for both $\pm I$ and mean trace $0.23326 \approx \frac{1}{2}\cdot 0 + \frac{1}{2}\cdot\frac{1}{2} = \frac{1}{4}$, matching Theorem~\ref{thm:gl2-fib}(3) and Duke--Friedlander--Iwaniec root equidistribution~\cite{DFI95} for $\pm 2\iota \bmod p$. At $\alpha = 0.3982 = 1991/5000$, all classes drop to $0.00000$ by Thoma\'e denominator collapse.
+
+\begin{table}[ht]
+\centering
+\caption{Fibonacci matrix Nicolian $\mathcal{M}_F^{(\alpha,m)}(p) = F^{\lfloor m(p)\alpha \rfloor} \bmod p$ in $\GL_2(\F_p)$ across all $1{,}226$ primes $7 \le p \le 10{,}000$ ($609$ split $p \equiv \pm 1\,(5)$, $617$ inert $p \equiv \pm 2\,(5)$, \texttt{exp11}): empirical \texttt{[emp]} identity probabilities $P(I), P(-I)$ and mean normalized trace $\overline{\tr/p}$, alongside Theorem~\ref{thm:gl2-fib} and Proposition~\ref{prop:gl2-chebotarev} theoretical targets.}\label{tab:gl2-fib}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Split ($m = p - 1$, $n = 609$)} & \multicolumn{3}{c}{Inert ($m = p - 1$, $n = 617$)} & \multicolumn{3}{c}{Inert ($m = p + 1$, $n = 617$)} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+$\alpha$ & $P(I)$ [Thm] & $P(-I)$ [Thm] & $\overline{\tr/p}$ & $P(I)$ & $P(-I)$ & $\overline{\tr/p}$ & $P(I)$ & $P(-I)$ [Thm] & $\overline{\tr/p}$ \\
+\midrule
+$0.25$ & $0.05747$ [$1/16$] & $0.05747$ [$1/16$] & $0.36024$ & $0.00000$ & $0.00000$ & $0.50770$ & $0.00000$ & $0.00000$ [$0$] & $0.50934$ \\
+$0.3982$ & $0.00000$ & $0.00000$ & $0.51406$ & $0.00000$ & $0.00000$ & $0.50825$ & $0.00000$ & $0.00000$ [$0$] & $0.50147$ \\
+$0.40$ & $0.09852$ [$1/10$] & $0.00000$ [$0$] & $0.46931$ & $0.00000$ & $0.00000$ & $0.49562$ & $0.00000$ & $0.00000$ [$0$] & $0.49190$ \\
+$0.50$ & $0.24959$ [$1/4$] & $0.24631$ [$1/4$] & $0.24629$ & $0.00000$ & $0.00000$ & $0.50050$ & $0.00000$ & $0.00000$ [$0$] & $0.23326$ \\
+$1.00$ & $\mathbf{1.00000}$ [$1$] & $0.00000$ [$0$] & $0.00210$ & $0.00000$ & $0.00000$ & $0.99605$ & $0.00000$ & $\mathbf{1.00000}$ [$1$] & $0.99737$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Open Problems and Future Directions}\label{sec:open}
+% ===========================================================================
+
+The results of Sections~\ref{sec:thomae}--\ref{sec:gl2} open four natural research avenues connecting modular residue operators to higher-rank arithmetic geometry:
+
+\begin{enumerate}
+  \item \emph{Cubic and higher-rank matrix Nicolian operators in $\GL_3(\F_p)$ and $\GL_k(\F_p)$.} Replace $F$ by the Tribonacci companion matrix $T_3 = \bigl(\begin{smallmatrix} 1 & 1 & 1 \\ 1 & 0 & 0 \\ 0 & 1 & 0 \end{smallmatrix}\bigr)$ ($\chi_{T_3}(x) = x^3 - x^2 - x - 1$, discriminant $\Delta = -44$, $\det(T_3) = +1$). For $p \nmid 22$, Frobenius splits primes into three Artin classes: completely split $(1,1,1)$ with $T_3^{p-1} \equiv I$, mixed $(1,2)$ with order dividing $p^2 - 1$, and totally inert $(3)$ where $\mathrm{Frob}_p$ cycles the three eigenvalues $(\lambda_1, \lambda_2, \lambda_3)$ and forces $T_3^{p^2 + p + 1} \equiv \det(T_3)I = I \pmod p$! Analyzing $\mathcal{M}_{T_k}^{(\alpha, m)}(p)$ bridges Paper~6's $k$-bonacci remainder chains directly to cubic and higher Frobenius strata in $\GL_k(\F_p)$.
+  \item \emph{Elliptic-curve Nicolian operators on $E(\F_p)$.} Fix a rational elliptic curve $E/\Q$ and non-torsion point $P \in E(\Q)$. Replacing group exponentiation in $\F_p^\times$ by scalar multiplication on $E(\F_p)$ defines the elliptic Nicolian operator $N_{E,P}^{(\alpha)}(p) := x\bigl([\lfloor |E(\F_p)| \alpha \rfloor] P\bigr)/p \in [0, 1)$, where $|E(\F_p)| = p + 1 - a_p$ and the Hasse--Weil trace $a_p$ varies over $[-2\sqrt{p}, 2\sqrt{p}]$. For rational $\alpha = a/q$, $N_{E,P}^{(a/q)}(p)$ detects $q$-division points on $E(\F_p)$, replacing cyclotomic fields $\Q(\zeta_q)$ by $q$-torsion fields $\Q(E[q])$ and linking Thoma\'e collapse to the Sato--Tate and Lang--Trotter distributions.
+  \item \emph{$p$-adic and $\GL_2(\Z/p^k\Z)$ lifts of Matrix Nicolian operators.} Lifting $F^{p - (\frac{5}{p})} \bmod p^k$ ($k \ge 2$) replaces the mod-$p$ kernel by a $p$-adic Lie filtration $I + p A_p + O(p^2)$, where Wall--Sun--Sun primes ($F^{p - (\frac{5}{p})} \equiv \pm I \pmod{p^2}$) govern second-order resonance collapse and Hensel stability of $\mathcal{M}_F^{(\alpha,m)}(p^k)$.
+  \item \emph{Unconditional irrational Thoma\'e vanishing.} Establish unconditionally (removing GRH from Theorem~\ref{thm:thomae}(4)) that $\delta_b(\alpha) = 0$ for every irrational $\alpha \in (0, 1) \setminus \Q$ by combining the Diophantine index obstruction~\eqref{eq:diophantine-obstruction} with unconditional lower bounds on multiplicative orders $\ord_p(b)$ along thin prime sequences.
+\end{enumerate}
+
+\subsection*{Reproducibility}
+Every exact theorem identity (on thousands of primes), finite-exception prime check, exact rational $2$-adic orbit calculation, $11 \times 11$ bivariate matrix and Jacobi SVD, $6 \times 30$ multi-base SVD ($99.42\%$) and $\R^4$ trajectory geometry ($L = 2.38039$, $r(3,5) = 0.94710$), and every numeric entry in Tables~\ref{tab:thomae-03982}--\ref{tab:gl2-fib} is verified from scratch in pure Python standard library with zero floating-point floor hacks by executing \texttt{python3 paper8/verify\_paper8.py} (which aborts via \texttt{AssertionError} on any discrepancy).
+
+\begin{thebibliography}{99}
+
+\bibitem{DFI95}
+W.~Duke, J.~B.~Friedlander, and H.~Iwaniec,
+\emph{Equidistribution of roots of a quadratic congruence to prime moduli},
+Ann.\ of Math.\ (2) \textbf{141} (1995), 423--441.
+
+\bibitem{Hoo67}
+C.~Hooley,
+\emph{On Artin's conjecture},
+J.\ Reine Angew.\ Math.\ \textbf{225} (1967), 209--220.
+
+\bibitem{LMT93}
+R.~Lidl, G.~L.~Mullen, and G.~Turnwald,
+\emph{Dickson Polynomials},
+Pitman Monographs and Surveys in Pure and Applied Mathematics, vol.~65, Longman Scientific \& Technical, Harlow, 1993.
+
+\bibitem{LP26a}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants},
+Zenodo (2026), Version~1.0, \texttt{doi:10.5281/zenodo.24693622}.
+
+\bibitem{LP26b}
+N.~Le\'on Parra,
+\emph{Formal Laurent dichotomies, L\"uroth perturbations, and $m$-bonacci remainder chains for concatenation constants},
+preprint, 2026.
+
+\bibitem{LP26c}
+N.~Le\'on Parra,
+\emph{Doubly-exponential L\"uroth traps, exact Pierce reflection involutions, and formal Laurent duality in unit-fraction expansions},
+preprint, 2026.
+
+\bibitem{LP26d}
+N.~Le\'on Parra,
+\emph{Residues, resonances, and $\mathcal{P}_b$-adic extinction: arithmetic dynamics of the concatenation-residue operator},
+preprint, 2026.
+
+\bibitem{LP26e}
+N.~Le\'on Parra,
+\emph{\texttt{ceexp}: Interval-certified unit-fraction expansions and formal Laurent branching in Python},
+preprint, 2026.
+
+\bibitem{LP26f}
+N.~Le\'on Parra,
+\emph{Prime-square-root rationalizations, Richaud--Degert collapse laws, and multi-sequence remainder chains across five expansion maps},
+preprint, 2026.
+
+\bibitem{LP26g}
+N.~Le\'on Parra,
+\emph{Inverse, higher-order, fractional, and vectorial Nicolian residue operators},
+preprint, 2026.
+
+\end{thebibliography}
+
+\end{document}
