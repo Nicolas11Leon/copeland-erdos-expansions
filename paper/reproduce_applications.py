@@ -8,8 +8,10 @@ Application 1 (Polyphase audio resampling, 44.1 -> 48 kHz, max denominator 160):
 Application 2 (Metrology, CODATA 2022 1-sigma uncertainty intervals):
     Uses ``ceexp``'s built-in ``continued_fraction`` rational-interval certifier
     (``certify_rational_interval`` + ``verify_certificate``) on the fractional parts
-    of 1/alpha and m_p/m_e to certify only the continued-fraction terms invariant
-    across the 1-sigma interval and stop cleanly where endpoints diverge.
+    of 1/alpha and m_p/m_e to certify 6 and 7 total continued-fraction terms including
+    a_0 = 0 (5 and 6 partial quotients after the integer part)—guaranteed for every
+    real value inside the adopted 1-sigma uncertainty interval—and stop cleanly where
+    endpoints diverge.
 
 Usage:
     PYTHONPATH=src python3 paper/reproduce_applications.py
@@ -292,12 +294,16 @@ def print_report(audio: dict[str, Any], codata: list[dict[str, Any]]) -> None:
 
     print("\n=== Application 2: CODATA 2022 1-sigma Uncertainty Intervals (continued_fraction) ===")
     for res in codata:
+        n_total = len(res["terms"])
+        n_partial = max(0, n_total - 1)
         print(
             f"  {res['label']}: {res['value']} +/- {res['uncertainty']} "
             f"(frac interval [{res['lo']}, {res['hi']}])"
         )
         print(
-            f"    certified ({len(res['terms'])} terms): {res['terms']} | "
+            f"    certified ({n_total} total continued-fraction terms including a_0; "
+            f"{n_partial} partial quotients after integer part; holds for every real value "
+            f"inside the adopted 1-sigma interval): {res['terms']} | "
             f"next endpoint terms diverge: {res['lo_next_term']} vs {res['hi_next_term']} | "
             f"guarantee_level={res['guarantee_level']} | verify={res['verify_status']}"
         )
