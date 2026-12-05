@@ -11,7 +11,7 @@ import sys
 import warnings
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from itertools import accumulate
+from itertools import accumulate, compress
 
 # Stay strictly under Python 3.11+'s default 4300-digit int <-> str limit.
 _STR_CHUNK = 2000
@@ -143,35 +143,68 @@ def digits_in_base(n: int, base: int = 10) -> list[int]:
     return out[::-1]
 
 
+def _iter_primes(seg_half: int = 262_144) -> Iterator[int]:
+    """Yield primes 2, 3, 5, ... incrementally via a segmented odd-only sieve."""
+    yield 2
+    base_primes: list[int] = []
+    base_limit = 1
+    seg_low = 3
+    while True:
+        seg_high = seg_low + 2 * seg_half
+        root = math.isqrt(seg_high - 1)
+        if root > base_limit:
+            new_lim = max(root, 64)
+            half = (new_lim - 1) // 2
+            bs = bytearray(b"\x01") * (half + 1)
+            bs[0] = 0
+            for i in range(1, (math.isqrt(new_lim) - 1) // 2 + 1):
+                if bs[i]:
+                    p = 2 * i + 1
+                    start = (p * p - 1) // 2
+                    bs[start::p] = b"\x00" * ((half - start) // p + 1)
+            base_primes = list(compress(range(1, new_lim + 1, 2), bs))
+            base_limit = new_lim
+        seg = bytearray(b"\x01") * seg_half
+        for p in base_primes:
+            p2 = p * p
+            if p2 >= seg_high:
+                break
+            if p2 >= seg_low:
+                start = p2
+            else:
+                rem = (seg_low - p2) % (2 * p)
+                start = seg_low + ((2 * p - rem) if rem else 0)
+            idx0 = (start - seg_low) // 2
+            if idx0 < seg_half:
+                seg[idx0::p] = b"\x00" * ((seg_half - idx0 + p - 1) // p)
+        yield from compress(range(seg_low, seg_high, 2), seg)
+        seg_low = seg_high
+
+
 def concatenation_digits(n_digits: int, base: int = 10) -> list[int]:
     """First `n_digits` digits after the radix point of 0.(2)(3)(5)(7)(11)... in `base`."""
     if n_digits <= 0:
         return []
-    # Total base-b digits of primes <= X is ~ X / ln(base) by PNT.
-    limit = max(100, int(n_digits * math.log(base) * 1.15) + 100)
+    seg_half = min(262_144, max(64, n_digits * 2))
     out: list[int] = []
-    while True:
-        out.clear()
-        for p in primes_up_to(limit):
-            out.extend(digits_in_base(p, base))
-            if len(out) >= n_digits:
-                return out[:n_digits]
-        limit *= 2
+    for p in _iter_primes(seg_half):
+        out.extend(digits_in_base(p, base))
+        if len(out) >= n_digits:
+            return out[:n_digits]
+    return out
 
 
 def copeland_erdos_digits(n_digits: int) -> str:
     """First `n_digits` decimal digits of the Copeland-Erdos constant, as a string."""
     if n_digits <= 0:
         return ""
-    limit = max(100, int(n_digits * math.log(10) * 1.15) + 100)
+    seg_half = min(262_144, max(64, n_digits * 2))
     buf = bytearray()
-    while True:
-        buf.clear()
-        for p in primes_up_to(limit):
-            buf.extend(str(p).encode("ascii"))
-            if len(buf) >= n_digits:
-                return buf[:n_digits].decode("ascii")
-        limit *= 2
+    for p in _iter_primes(seg_half):
+        buf.extend(str(p).encode("ascii"))
+        if len(buf) >= n_digits:
+            return buf[:n_digits].decode("ascii")
+    return ""
 
 
 def champernowne_digits(n_digits: int, base: int = 10) -> list[int]:
