@@ -21,7 +21,7 @@ _REPO_SRC = Path(__file__).resolve().parent.parent / "src"
 if str(_REPO_SRC) not in sys.path:
     sys.path.insert(0, str(_REPO_SRC))
 
-from ceexp import (
+from ceexp import (  # noqa: E402
     certify_rational_interval,
     first_primes,
     legendre,
@@ -420,6 +420,52 @@ def verify_section2_kth_power(primes_200k: list[int], lpf_10k: list[int]) -> Non
     print("          Selected cofactor shifts (b=2, m=19):",
           ", ".join(f"k={k}: rho={sample_shifts[(2, k, 19)][0]}, bias={sample_shifts[(2, k, 19)][1]}" for k in (1, 2, 3)))
 
+    # 3b. Exact Divisibility Monotonicity along k | ell across 5,280 inclusions
+    div_exps = (1, 2, 3, 4, 6, 12)
+    div_pairs = [(k, ell) for k in div_exps for ell in div_exps if k < ell and ell % k == 0]
+    assert len(div_pairs) == 12
+    div_inclusions = 0
+    div_bias_inclusions = 0
+    for b in (2, 3, 5, 10):
+        for m in range(1, 111):
+            _, u = split_b_smooth(m, b)
+            w = mult_order(b, u)
+            units_w = [r for r in range(1, w + 1) if math.gcd(r, w) == 1]
+            phi_w = len(units_w)
+            d_map: dict[int, int] = {}
+            zero_loci: dict[int, set[int]] = {}
+            rho_map: dict[int, Fraction] = {}
+            for k in div_exps:
+                d_k = w // math.gcd(w, m ** k)
+                d_map[k] = d_k
+                target = 1 % d_k
+                zset = {r for r in units_w if pow(r, k, d_k) == target}
+                zero_loci[k] = zset
+                rho_map[k] = Fraction(len(zset), phi_w)
+            for k, ell in div_pairs:
+                assert d_map[k] % d_map[ell] == 0
+                assert zero_loci[k].issubset(zero_loci[ell]), (
+                    f"Kernel inclusion failed: b={b}, m={m}, k={k}, ell={ell}"
+                )
+                assert rho_map[k] <= rho_map[ell]
+                div_inclusions += 1
+                if math.gcd(u, d_map[k]) <= 2:
+                    assert math.gcd(u, d_map[ell]) <= 2
+                    div_bias_inclusions += 1
+            if (b, m) == (2, 37):
+                # Explicit non-divisible counterexample: k=1,2,3 -> bias 1/24, 1/6, 1/8; k=6 -> 1/2
+                assert rho_map[1] == Fraction(1, 12)
+                assert rho_map[2] == Fraction(1, 3)
+                assert rho_map[3] == Fraction(1, 4)
+                assert rho_map[6] == Fraction(1)
+                assert rho_map[2] > rho_map[3]  # non-monotone for 2 \nmid 3
+    assert div_inclusions == 5_280
+    print(
+        f"  [EXACT] Divisibility Monotonicity (k | ell => K_k subseteq K_ell, rho^[k] <= rho^[ell]) "
+        f"verified on {div_inclusions:,} inclusions ({div_bias_inclusions:,} with gcd(u, d_k) | 2);"
+    )
+    print("          non-divisible counterexample verified: (b=2, m=37) gives bias 1/24, 1/6, 1/8, 1/2 at k=1,2,3,6.")
+
     # 4. Empirical M_b^{[k]}(N) at N = 100,000 showing finite-N covered-window compression
     print("  [EMP] Global mean M_b^{[k]}(100,000) (covered window m < (log_b N)^{1/k} compresses with k):")
     for b in (2, 3, 10):
@@ -435,6 +481,38 @@ def verify_section2_kth_power(primes_200k: list[int], lpf_10k: list[int]) -> Non
 # ---------------------------------------------------------------------------
 # Section 3: Half-Nicolian Operator N_b^{(1/2)}(n)
 # ---------------------------------------------------------------------------
+
+
+def _dickson_d1_mod(n: int, c: int, p: int) -> int:
+    """Compute Dickson polynomial D_n(c, 1) mod p via binary Lucas ladder."""
+    if n == 0:
+        return 2 % p
+    u, v = 2 % p, c % p
+    for bit in bin(n)[2:]:
+        if bit == "0":
+            u, v = (u * u - 2) % p, (u * v - c) % p
+        else:
+            u, v = (u * v - c) % p, (v * v - 2) % p
+    return u
+
+
+def _fp2_pow_t(exp: int, c: int, p: int) -> tuple[int, int]:
+    """Compute t^exp in F_p[t] / (t^2 - c*t + 1) as (a, b) representing a + b*t."""
+    ra, rb = 1, 0
+    ba, bb = 0, 1
+    e = exp
+    while e > 0:
+        if e & 1:
+            ra, rb = (
+                (ra * ba - rb * bb) % p,
+                (ra * bb + rb * ba + c * rb * bb) % p,
+            )
+        ba, bb = (
+            (ba * ba - bb * bb) % p,
+            (2 * ba * bb + c * bb * bb) % p,
+        )
+        e >>= 1
+    return ra, rb
 
 
 def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) -> None:
@@ -477,6 +555,48 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
                 assert rem % p == (leg * pow(b, (k - 1) // 2, p)) % p
             comp_checks += 1
     print(f"  [EXACT] Composite Half-Nicolian parity law verified on {comp_checks:,} tuples (n <= 5,000).")
+
+    # Discriminant Bridge (Proposition prop:discriminant-bridge): Papers 6 x 7
+    primes_1k = [p for p in primes_200k if 3 <= p <= 1_000]
+    bridge_checks = 0
+    split_cnt = 0
+    inert_cnt = 0
+    for c_val in range(3, 21):
+        delta = c_val * c_val - 4
+        for p in primes_1k:
+            if delta % p == 0:
+                continue
+            leg = legendre(delta, p)
+            assert leg in (1, -1)
+            # Half-Nicolian signal matches Legendre symbol
+            half_rem = pow(delta, p >> 1, p)
+            if leg == 1:
+                assert half_rem == 1
+                split_cnt += 1
+            else:
+                assert half_rem == p - 1
+                inert_cnt += 1
+            # Exact splitting-field identity t^{p - (Delta/p)} == 1 in F_{p^2}^x
+            assert _fp2_pow_t(p - leg, c_val, p) == (1, 0)
+            assert _fp2_pow_t(p + leg, c_val, p) != (1, 0)
+            # Exact Dickson trace criterion D_{p - (Delta/p)}(C, 1) == 2 (mod p)
+            assert _dickson_d1_mod(p - leg, c_val, p) == 2 % p
+            assert _dickson_d1_mod(p + leg, c_val, p) != 2 % p
+            # Engel (C_{k+1} = C_k^2 - 2) and Pierce (D_{k+1} = D_k^3 - 3 D_k) trace match
+            if p <= 200:
+                ck = c_val % p
+                dk = c_val % p
+                for step in range(1, 5):
+                    ck = (ck * ck - 2) % p
+                    dk = (dk * dk * dk - 3 * dk) % p
+                    assert ck == _dickson_d1_mod(1 << step, c_val, p)
+                    assert dk == _dickson_d1_mod(3 ** step, c_val, p)
+            bridge_checks += 1
+    assert bridge_checks >= 2_579
+    print(
+        f"  [EXACT] Discriminant Bridge (t^(p-(Delta/p)) = 1 in F_{{p^2}}^x, Dickson Engel/Pierce traces) "
+        f"verified on {bridge_checks:,} (C, p) pairs (split={split_cnt:,}, inert={inert_cnt:,})."
+    )
 
     # Empirical prime mean and variance on odd primes p <= 200,000
     print("  [EMP] Odd-prime mean and variance on 3 <= p <= 200,000 (Popoviciu max = 0.250000):")
@@ -724,7 +844,7 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
     # (c) Rational Lattice Collapse for N_b^{(-1)}(p)
     lattice_exact_checks = 0
     print("  [EXACT & EMP] Theorem 5(c) (Rational Lattice Collapse on primes p <= 200,000):")
-    for bases in ((2, 3), (3, 5), (4, 6), (2, 3, 5)):
+    for bases in ((2, 3), (3, 5), (4, 6), (6, 9), (2, 3, 5)):
         d = len(bases)
         big_l = math.lcm(*bases)
         phi_l = euler_phi(big_l)
@@ -737,6 +857,26 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
         # Verify exact injectivity: |Lambda_b| == phi(L)
         unique_pts = set(lattice_map.values())
         assert len(unique_pts) == phi_l, f"Non-injective lattice for b={bases}"
+
+        # Explicit Cartesian product equality check vs pairwise gcd in {1, 2}
+        prod_size = math.prod(euler_phi(bi) for bi in bases)
+        pairwise_ok = all(
+            math.gcd(bases[i], bases[j]) <= 2
+            for i in range(d)
+            for j in range(i + 1, d)
+        )
+        assert (len(unique_pts) == prod_size) == pairwise_ok
+        if bases == (4, 6):
+            cart_46 = {
+                (Fraction(c1, 4), Fraction(c2, 6))
+                for c1 in range(1, 4)
+                if math.gcd(c1, 4) == 1
+                for c2 in range(1, 6)
+                if math.gcd(c2, 6) == 1
+            }
+            assert unique_pts == cart_46 and len(unique_pts) == 4
+        if bases == (6, 9):
+            assert len(unique_pts) == 6 < 12 == prod_size
 
         # Verify exact centroid == (1/2, ..., 1/2)
         for coord in range(d):
@@ -763,12 +903,50 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
             total += 1
         assert all(cnt > 0 for cnt in lat_counts.values())
         freqs = [cnt / total for cnt in lat_counts.values()]
+        tag = "FULL" if pairwise_ok else "PROPER"
         print(
-            f"    b={bases!s:10s} L={big_l:2d} phi(L)={phi_l:2d}: "
-            f"{len(unique_pts)} exact lattice pts, centroid=(1/2)^{d}, "
+            f"    b={bases!s:10s} L={big_l:2d} phi(L)={phi_l:2d} ({tag:6s}): "
+            f"{len(unique_pts)}/{prod_size} pts, centroid=(1/2)^{d}, "
             f"freq in [{min(freqs):.5f}, {max(freqs):.5f}] (theo {1.0 / phi_l:.5f}, n={total:,})"
         )
     print(f"  [EXACT] Theorem 5(c) Rational Lattice Collapse verified on {lattice_exact_checks:,} (b-vec, p) pairs (p <= 25,000).")
+
+    # Exhaustive iff criterion check: Lambda_b == prod Lambda_{b_i} iff gcd(b_i, b_j) in {1, 2}
+    # 2,016 pairs (2 <= b1 < b2 <= 65) + 286 triples (2 <= b1 < b2 < b3 <= 14) = 2,302 cases
+    phi_cache = [euler_phi(n) for n in range(66)]
+    pair_cases = 0
+    pair_full_eq = 0
+    for b1 in range(2, 66):
+        for b2 in range(b1 + 1, 66):
+            g = math.gcd(b1, b2)
+            big_l = (b1 // g) * b2
+            is_full = euler_phi(big_l) == phi_cache[b1] * phi_cache[b2]
+            assert is_full == (g <= 2), f"Pair iff mismatch at ({b1}, {b2})"
+            pair_cases += 1
+            if is_full:
+                pair_full_eq += 1
+    triple_cases = 0
+    triple_full_eq = 0
+    for b1 in range(2, 15):
+        for b2 in range(b1 + 1, 15):
+            for b3 in range(b2 + 1, 15):
+                big_l = math.lcm(b1, b2, b3)
+                is_full = euler_phi(big_l) == phi_cache[b1] * phi_cache[b2] * phi_cache[b3]
+                cond = (
+                    math.gcd(b1, b2) <= 2
+                    and math.gcd(b1, b3) <= 2
+                    and math.gcd(b2, b3) <= 2
+                )
+                assert is_full == cond, f"Triple iff mismatch at ({b1}, {b2}, {b3})"
+                triple_cases += 1
+                if is_full:
+                    triple_full_eq += 1
+    assert pair_cases == 2_016 and triple_cases == 286 and pair_cases + triple_cases == 2_302
+    print(
+        f"  [EXACT] Theorem 5(c) Full-Lattice iff Criterion (gcd(b_i, b_j) in {{1, 2}}) verified on "
+        f"{pair_cases:,} pairs + {triple_cases:,} triples = {pair_cases + triple_cases:,} cases "
+        f"(0 exceptions; full-product cases: {pair_full_eq:,} pairs, {triple_full_eq:,} triples; (4, 6) explicit set match)."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -793,14 +971,50 @@ def verify_section6_ceexp_certificates() -> None:
     odd_primes = first_primes(n_bits + 1)[1:]
     assert len(odd_primes) == n_bits and odd_primes[0] == 3 and odd_primes[-1] == 17_393
 
-    total_certs = 0
-    print(f"  [L_b (Half-Nicolian Legendre binary constants), N={n_bits:,} odd primes (p_1=3..p_2000={odd_primes[-1]:,}), width 2^{{-{n_bits}}}]")
+    # Fast residue-table bit-stream generation for L_b (b in {2, 3, 5, 10}):
+    # By quadratic reciprocity + Theorem 3, for odd prime p:
+    #   b=2:  N_2^(1/2)(p) > 1/2 iff p mod 8 in {3, 5}
+    #   b=3:  N_3^(1/2)(p) > 1/2 iff p mod 12 in {5, 7}  (p=3 -> 3 mod 12 -> 0)
+    #   b=5:  N_5^(1/2)(p) > 1/2 iff p mod 5 in {2, 3}   (p=5 -> 0 mod 5 -> 0)
+    #   b=10: N_10^(1/2)(p) > 1/2 iff p mod 40 in {7, 11, 17, 19, 21, 23, 29, 33} (p=5 -> 0)
+    residue_tables: dict[int, tuple[int, tuple[int, ...]]] = {
+        2: (8, tuple(1 if r in (3, 5) else 0 for r in range(8))),
+        3: (12, tuple(1 if r in (5, 7) else 0 for r in range(12))),
+        5: (5, tuple(1 if r in (2, 3) else 0 for r in range(5))),
+        10: (
+            40,
+            tuple(
+                1 if r in (7, 11, 17, 19, 21, 23, 29, 33) else 0
+                for r in range(40)
+            ),
+        ),
+    }
+
+    t_bits_start = time.perf_counter()
+    numerators: dict[int, int] = {}
     for b in (2, 3, 5, 10):
+        mod, tbl = residue_tables[b]
         num = 0
         for p in odd_primes:
-            bit = 1 if half_nicolian(b, p) > Fraction(1, 2) else 0
-            num = (num << 1) | bit
-        den = 1 << n_bits
+            num = (num << 1) | tbl[p % mod]
+        numerators[b] = num
+    t_bits = time.perf_counter() - t_bits_start
+
+    # Exact cross-check against direct integer Euler comparison (2 * (b^{(p-1)/2} mod p) > p)
+    for b in (2, 3, 5, 10):
+        num_int = 0
+        for p in odd_primes:
+            num_int = (num_int << 1) | (1 if (pow(b, p >> 1, p) << 1) > p else 0)
+        assert numerators[b] == num_int, f"Residue-table bit stream mismatch at b={b}"
+
+    total_certs = 0
+    den = 1 << n_bits
+    print(f"  [L_b (Half-Nicolian Legendre binary constants), N={n_bits:,} odd primes (p_1=3..p_2000={odd_primes[-1]:,}), width 2^{{-{n_bits}}}]")
+    print(f"  [PERF] Residue-table Legendre bit-stream generation (4 bases x {n_bits:,} primes): {t_bits * 1_000:.3f} ms (exact integer Euler match verified).")
+
+    t_certs_start = time.perf_counter()
+    for b in (2, 3, 5, 10):
+        num = numerators[b]
         lo = Fraction(num, den)
         hi = Fraction(num + 1, den)
         print(f"  b={b:2d}:")
@@ -816,8 +1030,12 @@ def verify_section6_ceexp_certificates() -> None:
                 f"    {algo:19s}: len={len(cert.terms):3d} prefix={preview!s:48s} "
                 f"terms_sha256={cert.terms_sha256}"
             )
+    t_certs = time.perf_counter() - t_certs_start
     assert total_certs == 20
-    print(f"  [EXACT] All {total_certs}/{total_certs} ceexp ExpansionCertificates verified (strict_maximal=True, status='OK').")
+    print(
+        f"  [EXACT] All {total_certs}/{total_certs} ceexp ExpansionCertificates verified "
+        f"(strict_maximal=True, status='OK') in {t_certs:.3f} s."
+    )
 
 
 # ---------------------------------------------------------------------------
