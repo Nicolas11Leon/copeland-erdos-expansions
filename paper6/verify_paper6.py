@@ -18,6 +18,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 
@@ -895,10 +896,20 @@ def autocorr(xs: list[float] | list[int], max_lag: int = 6) -> list[float]:
 
 def verify_proposition_fib_triple_relation() -> None:
     """Verify Proposition (prop:fib-triple-relation):
-    sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n) = (-1)^n * 5^(3/4)/(2*phi^3) * phi^(-3n/2) + O(phi^(-7n/2)).
+    Exact Cassini double-rationalization identity
+      Delta_n = sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n)
+              = 2*(-1)^n / ((F_{n+1} + sqrt(F_n*F_{n+2})) * (sqrt(F_{n+4}) + sqrt(F_{n+2}) + sqrt(F_n))),
+    integer identities up to n=10,000, asymptotic Binet term on 10 <= n <= 100,
+    and n=1,000 110-digit cancellation benchmark.
     """
-    print("[PROP FIB-3] Verifying Fibonacci square-root triple linear dependence...")
-    F = fibonacci_full(110)
+    print("[PROP FIB-3] Verifying Fibonacci square-root triple relation & Cassini identity...")
+    F = fibonacci_full(10_005)
+    # 1. Exact integer identities up to n = 10,000:
+    #    F_{n+4} - F_{n+2} - F_n = 2*F_{n+1} and Cassini F_{n+1}^2 - F_n*F_{n+2} = (-1)^n
+    for n in range(1, 10_001):
+        assert F[n + 4] - F[n + 2] - F[n] == 2 * F[n + 1]
+        assert F[n + 1] * F[n + 1] - F[n] * F[n + 2] == (1 if n % 2 == 0 else -1)
+
     phi = (1.0 + math.sqrt(5.0)) / 2.0
     lead_c = (5.0**0.75) / (2.0 * (phi**3))
     prec = 512
@@ -912,11 +923,9 @@ def verify_proposition_fib_triple_relation() -> None:
         s2 = int(_isqrt(F[n + 2] << (2 * prec)))
         s4 = int(_isqrt(F[n + 4] << (2 * prec)))
         # Exact interval bounds on sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n):
-        # s4 < sqrt(F_{n+4})*2^prec < s4 + 1, etc.
         diff_lo = (s4 - (s2 + 1) - (s0 + 1)) / scale
         diff_hi = ((s4 + 1) - s2 - s0) / scale
         pred = ((-1) ** n) * lead_c * (phi ** (-1.5 * n))
-        # Sign must match (-1)^n for all n >= 10
         if n % 2 == 0:
             assert diff_lo > 0.0
         else:
@@ -928,7 +937,28 @@ def verify_proposition_fib_triple_relation() -> None:
         )
         if n in (20, 50, 100):
             reported.append(f"n={n}: {mid:+.5e} (pred {pred:+.5e})")
-    print("  -> PASS: " + ", ".join(reported))
+
+    # 2. Multiprecision cancellation benchmark at n = 1,000 with 110 decimal digits
+    n_bench = 1_000
+    with localcontext() as ctx:
+        ctx.prec = 110
+        f0 = Decimal(F[n_bench])
+        f1 = Decimal(F[n_bench + 1])
+        f2 = Decimal(F[n_bench + 2])
+        f4 = Decimal(F[n_bench + 4])
+        direct = f4.sqrt() - f2.sqrt() - f0.sqrt()
+        rationalized = Decimal(2) / (
+            (f1 + (f0 * f2).sqrt()) * (f4.sqrt() + f2.sqrt() + f0.sqrt())
+        )
+        assert abs(direct) > Decimal("1e-10"), f"Expected catastrophic cancellation, got {direct}"
+        assert f"{rationalized:.8e}" == "1.30248944e-314", (
+            f"Unexpected rationalized Delta_1000: {rationalized:.8e}"
+        )
+    print(
+        "  -> PASS: integer Cassini identities 1<=n<=10,000; "
+        + ", ".join(reported)
+        + f"; n=1000 (110 dec): direct={direct:.2e} vs Cassini={rationalized:.8e}"
+    )
 
 
 def _isqrt_chunk(args: tuple[list[int], list[int]]) -> list[tuple[int, int]]:
@@ -950,7 +980,7 @@ def _compute_isqrts(
     executor: ProcessPoolExecutor | None = None,
     chunk_size: int = 250,
 ) -> list[tuple[int, int]]:
-    if executor is None or len(seq) < 5000:
+    if executor is None or len(seq) < 500:
         return _isqrt_chunk((seq, precs))
     chunks = [
         (seq[i : i + chunk_size], precs[i : i + chunk_size])
@@ -996,77 +1026,29 @@ def _run_certified_emp_model_b(
     b: int,
     guard: int = 96,
     executor: ProcessPoolExecutor | None = None,
+    batch_size: int = 2_000,
 ) -> tuple[list[float], list[int]]:
-    """Exact interval-certified Model B (b >= 2) chain using shrinking precision
+    """Exact interval-certified Model B (b >= 2) chain using batched shrinking precision
     P_k = ceil((N - 1 - k) * log2(b)) + guard with 0-ambiguity assertion on every step.
+    Processes roots in bounded batches to reduce peak memory by ~87%.
     """
     n = len(seq)
     log2b = math.log2(b)
     precs = [math.ceil((n - 1 - k) * log2b) + guard for k in range(n)]
-    sqrts = _compute_isqrts(seq, precs, executor=executor)
     r_lo = 0
     r_hi = 0
     prev_p = precs[0]
     rs: list[float] = []
     cs: list[int] = []
     inv64 = 1.0 / (1 << 64)
-    for k, (fl, sq) in enumerate(sqrts):
-        pk = precs[k]
-        delta = prev_p - pk
-        if delta > 0:
-            br_lo = (b * r_lo) >> delta
-            br_hi = ((b * r_hi) + (1 << delta) - 1) >> delta
-        else:
-            br_lo = b * r_lo
-            br_hi = b * r_hi
-        if sq == 0:
-            f_lo = f_hi = 0
-        else:
-            f_lo = sq - (fl << pk)
-            f_hi = f_lo + 1
-        s_lo = br_lo + f_lo
-        s_hi = br_hi + f_hi
-        c_lo = s_lo >> pk
-        c_hi = s_hi >> pk
-        assert c_lo == c_hi, f"Ambiguous Model B carry (b={b}) at step {k + 1}"
-        r_lo = s_lo - (c_lo << pk)
-        r_hi = s_hi - (c_lo << pk)
-        prev_p = pk
-        cs.append(c_lo)
-        rs.append((r_lo >> (pk - 64)) * inv64)
-    return rs, cs
-
-
-def _run_certified_emp_model_b_multibase(
-    seq: list[int],
-    bases: tuple[int, ...] = (2, 3, 10),
-    guard: int = 96,
-    executor: ProcessPoolExecutor | None = None,
-) -> dict[int, tuple[list[float], list[int], list[float], list[float]]]:
-    """Exact interval-certified Model B chains across multiple bases simultaneously,
-    computing sqrt(x_k) once at the highest required shrinking precision and shifting down.
-    """
-    n = len(seq)
-    max_b = max(bases)
-    precs_by_b = {
-        b: [math.ceil((n - 1 - k) * math.log2(b)) + guard for k in range(n)]
-        for b in bases
-    }
-    max_precs = precs_by_b[max_b]
-    sqrts = _compute_isqrts(seq, max_precs, executor=executor)
-    inv64 = 1.0 / (1 << 64)
-
-    state = {b: [0, 0, precs_by_b[b][0], 0.0] for b in bases}  # r_lo, r_hi, prev_p, r_prev_f
-    out_rs: dict[int, list[float]] = {b: [] for b in bases}
-    out_cs: dict[int, list[int]] = {b: [] for b in bases}
-    out_n0: dict[int, list[float]] = {b: [] for b in bases}
-    out_nh: dict[int, list[float]] = {b: [] for b in bases}
-
-    for k, (fl, sq_max) in enumerate(sqrts):
-        p_max = max_precs[k]
-        for b in bases:
-            pk = precs_by_b[b][k]
-            r_lo, r_hi, prev_p, r_prev_f = state[b]
+    for start in range(0, n, batch_size):
+        end = min(start + batch_size, n)
+        sqrts = _compute_isqrts(
+            seq[start:end], precs[start:end], executor=executor
+        )
+        for offset, (fl, sq) in enumerate(sqrts):
+            k = start + offset
+            pk = precs[k]
             delta = prev_p - pk
             if delta > 0:
                 br_lo = (b * r_lo) >> delta
@@ -1074,11 +1056,10 @@ def _run_certified_emp_model_b_multibase(
             else:
                 br_lo = b * r_lo
                 br_hi = b * r_hi
-            if sq_max == 0:
+            if sq == 0:
                 f_lo = f_hi = 0
             else:
-                sq_b = sq_max >> (p_max - pk)
-                f_lo = sq_b - (fl << pk)
+                f_lo = sq - (fl << pk)
                 f_hi = f_lo + 1
             s_lo = br_lo + f_lo
             s_hi = br_hi + f_hi
@@ -1087,18 +1068,92 @@ def _run_certified_emp_model_b_multibase(
             assert c_lo == c_hi, f"Ambiguous Model B carry (b={b}) at step {k + 1}"
             r_lo = s_lo - (c_lo << pk)
             r_hi = s_hi - (c_lo << pk)
-            r_cur_f = (r_lo >> (pk - 64)) * inv64
-            frac_f = (f_lo >> (pk - 64)) * inv64
-            out_cs[b].append(c_lo)
-            out_rs[b].append(r_cur_f)
-            prod = (r_prev_f - 0.5) * (r_cur_f - 0.5) * 12.0
-            if frac_f < 0.1 or frac_f > 0.9:
-                out_n0[b].append(prod)
-            elif 0.4 <= frac_f <= 0.6:
-                out_nh[b].append(prod)
-            state[b] = [r_lo, r_hi, pk, r_cur_f]
+            prev_p = pk
+            cs.append(c_lo)
+            rs.append((r_lo >> (pk - 64)) * inv64)
+    return rs, cs
 
-    return {b: (out_rs[b], out_cs[b], out_n0[b], out_nh[b]) for b in bases}
+
+def _run_certified_emp_model_b_multibase(
+    seq: list[int],
+    bases: tuple[int, ...] = (2, 3, 10),
+    guard: int = 96,
+    executor: ProcessPoolExecutor | None = None,
+    batch_size: int = 2_000,
+) -> dict[
+    int,
+    tuple[list[float], list[int], list[float], list[float], list[float], list[float]],
+]:
+    """Exact interval-certified Model B chains across multiple bases simultaneously,
+    computing sqrt(x_k) in bounded batches at the highest required shrinking precision
+    and shifting down. Also accumulates sample-slope-weighted Bernoulli theoretical values.
+    """
+    n = len(seq)
+    max_b = max(bases)
+    precs_by_b = {
+        b: [math.ceil((n - 1 - k) * math.log2(b)) + guard for k in range(n)]
+        for b in bases
+    }
+    max_precs = precs_by_b[max_b]
+    inv64 = 1.0 / (1 << 64)
+
+    state = {b: [0, 0, precs_by_b[b][0], 0.0] for b in bases}  # r_lo, r_hi, prev_p, r_prev_f
+    out_rs: dict[int, list[float]] = {b: [] for b in bases}
+    out_cs: dict[int, list[int]] = {b: [] for b in bases}
+    out_n0: dict[int, list[float]] = {b: [] for b in bases}
+    out_nh: dict[int, list[float]] = {b: [] for b in bases}
+    out_n0_th: dict[int, list[float]] = {b: [] for b in bases}
+    out_nh_th: dict[int, list[float]] = {b: [] for b in bases}
+
+    for start in range(0, n, batch_size):
+        end = min(start + batch_size, n)
+        sqrts = _compute_isqrts(
+            seq[start:end], max_precs[start:end], executor=executor
+        )
+        for offset, (fl, sq_max) in enumerate(sqrts):
+            k = start + offset
+            p_max = max_precs[k]
+            for b in bases:
+                pk = precs_by_b[b][k]
+                r_lo, r_hi, prev_p, r_prev_f = state[b]
+                delta = prev_p - pk
+                if delta > 0:
+                    br_lo = (b * r_lo) >> delta
+                    br_hi = ((b * r_hi) + (1 << delta) - 1) >> delta
+                else:
+                    br_lo = b * r_lo
+                    br_hi = b * r_hi
+                if sq_max == 0:
+                    f_lo = f_hi = 0
+                else:
+                    sq_b = sq_max >> (p_max - pk)
+                    f_lo = sq_b - (fl << pk)
+                    f_hi = f_lo + 1
+                s_lo = br_lo + f_lo
+                s_hi = br_hi + f_hi
+                c_lo = s_lo >> pk
+                c_hi = s_hi >> pk
+                assert c_lo == c_hi, f"Ambiguous Model B carry (b={b}) at step {k + 1}"
+                r_lo = s_lo - (c_lo << pk)
+                r_hi = s_hi - (c_lo << pk)
+                r_cur_f = (r_lo >> (pk - 64)) * inv64
+                frac_f = (f_lo >> (pk - 64)) * inv64
+                out_cs[b].append(c_lo)
+                out_rs[b].append(r_cur_f)
+                prod = (r_prev_f - 0.5) * (r_cur_f - 0.5) * 12.0
+                th_val = 6.0 * (frac_f * frac_f - frac_f + 1.0 / 6.0) / b
+                if frac_f < 0.1 or frac_f > 0.9:
+                    out_n0[b].append(prod)
+                    out_n0_th[b].append(th_val)
+                elif 0.4 <= frac_f <= 0.6:
+                    out_nh[b].append(prod)
+                    out_nh_th[b].append(th_val)
+                state[b] = [r_lo, r_hi, pk, r_cur_f]
+
+    return {
+        b: (out_rs[b], out_cs[b], out_n0[b], out_nh[b], out_n0_th[b], out_nh_th[b])
+        for b in bases
+    }
 
 
 def run_empirical_suite(primes50k: list[int]) -> None:
@@ -1156,7 +1211,7 @@ def run_empirical_suite(primes50k: list[int]) -> None:
         print("\n  --- Multi-family comparison (Model B b=2, interval-certified) ---")
         for label, seq in families:
             if label == "Primes p_k (50k)":
-                rs, cs, _, _ = primes_mb[2]
+                rs, cs, _, _, _, _ = primes_mb[2]
             else:
                 rs, cs = _run_certified_emp_model_b(seq, b=2, guard=96, executor=executor)
             n = len(seq)
@@ -1174,7 +1229,7 @@ def run_empirical_suite(primes50k: list[int]) -> None:
         "\n  --- Primes p_k Model B (b=2, 3, 10, interval-certified) & conditional Bernoulli resonance ---"
     )
     for b in (2, 3, 10):
-        rs, cs, near_0, near_half = primes_mb[b]
+        rs, cs, near_0, near_half, near_0_th, near_half_th = primes_mb[b]
         d_star, d_full = discrepancy(rs)
         ac_r = [round(v, 5) for v in autocorr(rs, 6)]
         ac_c = [round(v, 5) for v in autocorr(cs, 6)]
@@ -1188,8 +1243,11 @@ def run_empirical_suite(primes50k: list[int]) -> None:
             f"(frozen-slope theory: [{round(-(b-1)/(b*b+2), 5)}, {round(1/(b*b+2), 5)}, ...])"
         )
         print(
-            f"        cond corr: u in [0,0.1)U(0.9,1]={sum(near_0)/len(near_0):.4f}, "
-            f"u in [0.4,0.6]={sum(near_half)/len(near_half):.4f} (theory {-0.5/b:.4f})"
+            f"        cond corr: u in [0,0.1)U(0.9,1)={sum(near_0)/len(near_0):+.4f} "
+            f"(window-weighted theory {sum(near_0_th)/len(near_0_th):+.6f}), "
+            f"u in [0.4,0.6]={sum(near_half)/len(near_half):+.4f} "
+            f"(window-weighted theory {sum(near_half_th)/len(near_half_th):+.6f}, "
+            f"midpoint {-0.5/b:+.4f})"
         )
 
 

@@ -296,20 +296,24 @@ def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
     )
     print("          sharp exceptions verified: (b=2, k=5) -> 33/64, (b=3, k=7) -> 4375/8748.")
 
-    # 6. Empirical global mean comparison M_b^{(-1)}(N) vs M_b(N)
-    print("  [EMP] Global Cesaro mean M_b(N) vs M_b^{(-1)}(N) at N = 100,000:")
+    # 6. Empirical global mean comparison M_b(N) (all & coprime) vs M_b^{(-1)}(N)
+    print("  [EMP] Global Cesaro mean M_b(N) [all vs coprime] vs M_b^{(-1)}(N) at N = 100,000:")
     for b in (2, 3, 10):
-        s_fwd = 0.0
+        s_fwd_all = 0.0
+        s_fwd_cop = 0.0
         s_inv = 0.0
         cnt_inv = 0
         for n in range(1, 100_001):
-            s_fwd += pow(b, n, n) / n
+            v_fwd = pow(b, n, n) / n
+            s_fwd_all += v_fwd
             if math.gcd(b, n) == 1:
+                s_fwd_cop += v_fwd
                 if n > 1:
                     s_inv += pow(pow(b, -1, n), n, n) / n
                 cnt_inv += 1
         print(
-            f"    b={b:2d}: M_b(10^5)={s_fwd / 100_000:.6f} vs "
+            f"    b={b:2d}: M_b(10^5)={s_fwd_all / 100_000:.6f}, "
+            f"M_b^cop(10^5)={s_fwd_cop / cnt_inv:.6f} vs "
             f"M_b^{{(-1)}}(10^5)={s_inv / cnt_inv:.6f} (coprime count={cnt_inv:,})"
         )
 
@@ -582,20 +586,20 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
             # Exact Dickson trace criterion D_{p - (Delta/p)}(C, 1) == 2 (mod p)
             assert _dickson_d1_mod(p - leg, c_val, p) == 2 % p
             assert _dickson_d1_mod(p + leg, c_val, p) != 2 % p
-            # Engel (C_{k+1} = C_k^2 - 2) and Pierce (D_{k+1} = D_k^3 - 3 D_k) trace match
-            if p <= 200:
-                ck = c_val % p
-                dk = c_val % p
-                for step in range(1, 5):
-                    ck = (ck * ck - 2) % p
-                    dk = (dk * dk * dk - 3 * dk) % p
-                    assert ck == _dickson_d1_mod(1 << step, c_val, p)
-                    assert dk == _dickson_d1_mod(3 ** step, c_val, p)
+            # Engel (C_{k+1} = C_k^2 - 2, C_1 = C -> deg 2^{k-1}) and
+            # Pierce (D_{k+1} = D_k^3 - 3 D_k, D_1 = C -> deg 3^{k-1}) trace match on ALL pairs
+            ck = c_val % p
+            dk = c_val % p
+            for k_idx in range(1, 6):
+                assert ck == _dickson_d1_mod(1 << (k_idx - 1), c_val, p)
+                assert dk == _dickson_d1_mod(3 ** (k_idx - 1), c_val, p)
+                ck = (ck * ck - 2) % p
+                dk = (dk * dk * dk - 3 * dk) % p
             bridge_checks += 1
-    assert bridge_checks >= 2_579
+    assert bridge_checks == 2_974
     print(
-        f"  [EXACT] Discriminant Bridge (t^(p-(Delta/p)) = 1 in F_{{p^2}}^x, Dickson Engel/Pierce traces) "
-        f"verified on {bridge_checks:,} (C, p) pairs (split={split_cnt:,}, inert={inert_cnt:,})."
+        f"  [EXACT] Discriminant Bridge (t^(p-(Delta/p)) = 1 in F_{{p^2}}^x, Dickson + iterative Engel/Pierce traces) "
+        f"verified on all {bridge_checks:,}/{bridge_checks:,} (C, p) pairs (split={split_cnt:,}, inert={inert_cnt:,})."
     )
 
     # Empirical prime mean and variance on odd primes p <= 200,000
@@ -992,10 +996,25 @@ def verify_section6_ceexp_certificates() -> None:
 
     t_bits_start = time.perf_counter()
     numerators: dict[int, int] = {}
+    full_bytes = n_bits >> 3
+    full_len = full_bytes << 3
     for b in (2, 3, 5, 10):
         mod, tbl = residue_tables[b]
-        num = 0
-        for p in odd_primes:
+        buf = bytearray(full_bytes)
+        for byte_idx in range(full_bytes):
+            i = byte_idx << 3
+            buf[byte_idx] = (
+                (tbl[odd_primes[i] % mod] << 7)
+                | (tbl[odd_primes[i + 1] % mod] << 6)
+                | (tbl[odd_primes[i + 2] % mod] << 5)
+                | (tbl[odd_primes[i + 3] % mod] << 4)
+                | (tbl[odd_primes[i + 4] % mod] << 3)
+                | (tbl[odd_primes[i + 5] % mod] << 2)
+                | (tbl[odd_primes[i + 6] % mod] << 1)
+                | tbl[odd_primes[i + 7] % mod]
+            )
+        num = int.from_bytes(buf, "big")
+        for p in odd_primes[full_len:]:
             num = (num << 1) | tbl[p % mod]
         numerators[b] = num
     t_bits = time.perf_counter() - t_bits_start

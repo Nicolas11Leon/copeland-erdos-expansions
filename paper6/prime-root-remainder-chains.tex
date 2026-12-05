@@ -82,7 +82,7 @@ Second, we analyze coupled remainder and carry chains---additive Model~A
 ($r_k^{(b)} = \{b r_{k-1}^{(b)} + \sqrt{x_k}\}$ for $b \ge 2$)---across six square-root
 families: primes $\sqrt{p_k}$, naturals $\sqrt{n}$, evens $\sqrt{2n}$, odds $\sqrt{2n-1}$,
 Fibonacci $\sqrt{F_n}$, and $k$-bonacci $\sqrt{T_n^{(k)}}$ ($k = 3, 4, 5$). We prove exact
-square-collision counts alongside Cohn's square-free Fibonacci tail ($n > 12$), an exact
+square-collision counts alongside Cohn's theorem that no Fibonacci term $F_n$ ($n > 12$) is a perfect square, an exact
 $O(1/\sqrt{N})$ sawtooth block-mean and carry-bias law for $\sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$ with
 $O(1/N)$ remainder via even--odd floor pairing, and a sharp carry-autocorrelation dichotomy:
 slowly varying sequences ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$) follow the frozen-slope
@@ -715,27 +715,38 @@ over local windows (the \emph{frozen-slope} model), versus \emph{exponentially g
 track the \emph{independent-slope} lag-$1$ carry law. For Fibonacci roots, however, a subtle
 three-term algebraic obstruction prevents full mutual independence.
 
-\begin{proposition}[Fibonacci Square-Root Linear Dependence at Lags $(0, 2, 4)$]\label{prop:fib-triple-relation}
-Let $(F_n)_{n \ge 1}$ be the Fibonacci sequence and $\varphi = \frac{1+\sqrt{5}}{2}$. Then for all
-$n \ge 1$,
-\begin{equation}\label{eq:fib-triple}
-  \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}
-  = (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right),
-\end{equation}
-where the leading constant is $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{3/4}(\sqrt{5} - 2)}{2} \approx 0.394670428$. In particular, the
-fractional parts $u_n = \{\sqrt{F_n}\}$ satisfy
-\begin{equation}\label{eq:fib-triple-mod1}
-  u_{n+4} - u_{n+2} - u_n \equiv (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right) \pmod 1,
-\end{equation}
-so the triple $(u_n, u_{n+2}, u_{n+4})$ concentrates at rate $O(\varphi^{-3n/2})$ onto the
-two-dimensional subtorus $\{(x, y, z) \in (\R/\Z)^3 : z \equiv x + y \pmod 1\}$. Consequently,
-$(u_n)_{n \ge 1}$ cannot obey a $3$-way i.i.d.\ uniform law at lags $(0, 2, 4)$ (nor full mutual
-independence), even though pairwise margins may remain asymptotically independent and the lag-$1$
-carry autocorrelation stays close to $-1/3$.
+\begin{proposition}[Exact Cassini Rationalization and Fibonacci Square-Root Dependence at Lags $(0, 2, 4)$]\label{prop:fib-triple-relation}
+Let $(F_n)_{n \ge 1}$ be the Fibonacci sequence and $\varphi = \frac{1+\sqrt{5}}{2}$. Set $\Delta_n := \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}$. Then for every integer $n \ge 1$:
+\begin{enumerate}
+  \item \emph{(Exact Cassini double-rationalization identity)}
+    \begin{equation}\label{eq:fib-triple-exact}
+      \Delta_n
+      = \frac{2(-1)^n}{\bigl(F_{n+1} + \sqrt{F_n F_{n+2}}\bigr)\bigl(\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}\bigr)}.
+    \end{equation}
+    In particular, $\Delta_n$ has exact sign $(-1)^n$ and \emph{never vanishes} for any finite $n \ge 1$.
+  \item \emph{(Asymptotic decay and subtorus concentration)}
+    \begin{equation}\label{eq:fib-triple}
+      \Delta_n
+      = (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right),
+    \end{equation}
+    where $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{3/4}(\sqrt{5} - 2)}{2} \approx 0.394670428$. In particular, the fractional parts $u_n = \{\sqrt{F_n}\}$ satisfy
+    \begin{equation}\label{eq:fib-triple-mod1}
+      u_{n+4} - u_{n+2} - u_n \equiv (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right) \pmod 1,
+    \end{equation}
+    so the triple $(u_n, u_{n+2}, u_{n+4})$ concentrates at rate $O(\varphi^{-3n/2})$ onto the two-dimensional subtorus $\{(x, y, z) \in (\R/\Z)^3 : z \equiv x + y \pmod 1\}$. Consequently, $(u_n)_{n \ge 1}$ cannot obey a $3$-way i.i.d.\ uniform law at lags $(0, 2, 4)$ (nor full mutual independence), even though pairwise margins may remain asymptotically independent and the lag-$1$ carry autocorrelation stays close to $-1/3$.
+\end{enumerate}
 \end{proposition}
 
 \begin{proof}
-By Binet's formula, $F_m = \frac{\varphi^m}{\sqrt{5}}\bigl(1 - (-1)^m \varphi^{-2m}\bigr)$ for every
+For~(1), multiply and divide $\Delta_n$ by $\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}$. Since $F_{n+4} = F_{n+3} + F_{n+2} = 2F_{n+2} + F_{n+1} = F_{n+2} + 2F_{n+1} + F_n$, we have the exact integer identity $F_{n+4} - F_{n+2} - F_n = 2F_{n+1}$, giving
+\[
+  \Delta_n
+  = \frac{F_{n+4} - (\sqrt{F_{n+2}} + \sqrt{F_n})^2}{\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}}
+  = \frac{2\bigl(F_{n+1} - \sqrt{F_n F_{n+2}}\bigr)}{\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}}.
+\]
+Rationalizing the numerator by $F_{n+1} + \sqrt{F_n F_{n+2}} > 0$ and applying Cassini's identity $F_{n+1}^2 - F_n F_{n+2} = (-1)^n$ yields~\eqref{eq:fib-triple-exact}. Because both factors in the denominator are strictly positive for all $n \ge 1$, $\operatorname{sgn}(\Delta_n) = (-1)^n$ and $\Delta_n \neq 0$ for every finite $n \ge 1$.
+
+For~(2), by Binet's formula, $F_m = \frac{\varphi^m}{\sqrt{5}}\bigl(1 - (-1)^m \varphi^{-2m}\bigr)$ for every
 $m \ge 1$, where $\varphi^{-2m} \le \varphi^{-2} < 0.382$. Taking square roots and applying
 $\sqrt{1 - t} = 1 - \frac{t}{2} + O(t^2)$ uniformly for $|t| \le \varphi^{-2}$ yields
 \[
@@ -748,7 +759,7 @@ leading $O(\varphi^{n/2})$ terms cancel identically because $\varphi^2 - \varphi
 \]
 Collecting the $O(\varphi^{-3n/2})$ terms gives
 \[
-  \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}
+  \Delta_n
   = \frac{(-1)^n}{2\cdot 5^{1/4}}\bigl(1 + \varphi^{-3} - \varphi^{-6}\bigr)\varphi^{-3n/2}
     + O\!\left(\varphi^{-7n/2}\right).
 \]
@@ -758,10 +769,7 @@ which simplifies the leading constant to $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{
 and proves~\eqref{eq:fib-triple}. Reducing~\eqref{eq:fib-triple} modulo~$1$ gives~\eqref{eq:fib-triple-mod1}.
 Because the three-dimensional Lebesgue measure of an $\varepsilon$-neighborhood of the hypersurface
 $\{z \equiv x + y \pmod 1\}$ in $(\R/\Z)^3$ is $O(\varepsilon) \to 0$, no $3$-way i.i.d.\ uniform
-law on $[0, 1)^3$ can hold for $(u_n, u_{n+2}, u_{n+4})$. Direct $512$-bit verification in
-\texttt{verify\_paper6.py} confirms~\eqref{eq:fib-triple} at $n = 20, 50, 100$ with values
-$+2.12132 \times 10^{-7}$, $+8.35914 \times 10^{-17}$, and $+1.77047 \times 10^{-32}$, matching
-the leading term to $9$, $12+$, and $12+$ significant digits respectively.
+law on $[0, 1)^3$ can hold for $(u_n, u_{n+2}, u_{n+4})$. In \texttt{verify\_paper6.py}, the integer identities underlying~\eqref{eq:fib-triple-exact} are verified for all $1 \le n \le 10{,}000$, $512$-bit bounds confirm~\eqref{eq:fib-triple} at $n = 20, 50, 100$ ($+2.12132 \times 10^{-7}$, $+8.35914 \times 10^{-17}$, $+1.77047 \times 10^{-32}$), and at $n = 1{,}000$ with $110$ decimal digits direct subtraction suffers catastrophic cancellation ($\sim 10^{-5}$) whereas~\eqref{eq:fib-triple-exact} evaluates $\Delta_{1000} = 1.30248944 \times 10^{-314}$ accurately (also serving as a multiprecision cancellation benchmark in \texttt{ceexp.fibonacci\_triple\_residual}).
 \end{proof}
 
 \begin{theorem}[Bernoulli Resonance and Frozen- vs.\ Independent-Slope Carry Dichotomy]\label{thm:bernoulli}
@@ -843,8 +851,11 @@ The measurements confirm every proved prediction:
     $(0, 2, 4)$ without obstructing pairwise lag-$1$ decorrelation).
   \item \emph{Bernoulli resonance on primes:} Conditioning Model~B ($b=2, 3, 10$) at $h=1$ on
     $u = \{\sqrt{p_k}\}$ resolves the sign flip of Theorem~\ref{thm:bernoulli}(1): near-square primes
-    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579, +0.2328, +0.0652$, whereas midpoint primes
-    ($u \in [0.4, 0.6]$) give $-0.2387, -0.1649, -0.0472$ (matching $-\frac{1}{2}b^{-1} = -0.2500, -0.1667, -0.0500$).
+    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579, +0.2328, +0.0652$ versus sample-slope-weighted
+    theoretical window averages $+0.359053, +0.239368, +0.071811$, whereas midpoint primes
+    ($u \in [0.4, 0.6]$) give $-0.2387, -0.1649, -0.0472$ versus sample-slope-weighted theoretical
+    window averages $-0.239913, -0.159942, -0.047983$ (compared with the pointwise center values
+    $-\frac{1}{2}b^{-1} = -0.2500, -0.1667, -0.0500$ at $u = \frac{1}{2}$).
 \end{itemize}
 \end{remark}
 
