@@ -1,0 +1,368 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Kinematic Thresholds, Higher-Order Noise-Shaped Carry Dynamics, and Prime-Indexed Ising Partition Functions: Exact Arithmetic Models Certified with ceexp},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={mathematical physics, Kallen function, Cassini identity, k-bonacci, sigma-delta MASH modulator, Ising model, Legendre symbol, Half-Nicolian operator, interval arithmetic, ceexp}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\1}{\mathbf{1}}
+
+\setlength{\emergencystretch}{2em}
+
+\title[Nicolian Mathematical Physics I: Thresholds, MASH Dynamics, and Prime Ising Models]{Kinematic Thresholds, Higher-Order Noise-Shaped Carry Dynamics, and Prime-Indexed Ising Partition Functions: Exact Arithmetic Models Certified with \texttt{ceexp}}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 5, 2026}
+\subjclass[2020]{Primary 82B20, 11B39, 65G20; Secondary 11A15, 11K38, 70F10, 94A12}
+\keywords{mathematical physics, K\"all\'en triangle function, Lucas--Cassini identity, $k$-bonacci thresholds, MASH $\Sigma\Delta$ modulators, prime-indexed Ising model, Half-Nicolian operator, interval certification, \texttt{ceexp}}
+
+\begin{document}
+
+\begin{abstract}
+We initiate a series in mathematical and computational physics exploring exact structural dualities between physical/engineering systems whose discrete state depends on continuous thresholds and arithmetic operators certified by the open-source Python library \texttt{ceexp}~\cite{LP26sw}. Three exact theorems are proved and verified computationally:
+\begin{enumerate}
+  \item \emph{Relativistic $2$-body and $k$-body kinematic thresholds:} For any Lucas recurrence $U_{n+1} = C U_n - d U_{n-1}$ ($U_0=0, U_1=1$), setting $m_1^2 = U_{n-1}$, $m_2^2 = U_{n+1}$, and $M^2 = U_{n-1} + 2 U_n + U_{n+1}$ reduces the relativistic K\"all\'en triangle function to $\lambda(M^2, m_1^2, m_2^2) = 4 d^{n-1}$ identically, linking Paper~6's Cassini threshold ($C=1, d=-1$, alternating open/closed decay channels with exact momentum $p^* = 1/\sqrt{M^2}$) to Paper~7's trace polynomial $T^2 - CT + 1$ ($d=1$). On a $200$-case normalized benchmark in IEEE-754 \texttt{float64}, we separate input-conversion sign flips ($81/200$ under polynomial evaluation, $0$ discrepancies vs.\ received bits) from in-algorithm catastrophic cancellation ($163/200$ false zeros under direct mass subtraction), while \texttt{ceexp.fibonacci\_triple\_residual} certifies $200/200$ exact signs. Extending to $k$-body decays via $k$-bonacci sequences $(T_n^{(k)})$, we prove that $\Delta_n^{(k)} := \sqrt{T_{n+2k}^{(k)}} - \sum_{j=0}^{k-1}\sqrt{T_{n+2j}^{(k)}} = O(\tau_k^{-n/2}\rho_k^n) \to 0$ with quasi-periodic sign oscillations for $k \ge 3$ and codimension-$1$ subtorus concentration.
+  \item \emph{Higher-order $\Sigma\Delta$ (MASH-$m$) carry dynamics:} Cascading $m \ge 1$ unit-interval accumulators with noise-shaping operator $(1 - z^{-1})^m$ yields a universal binomial carry law with $\Var(y^{(m)}) = \frac{1 + \binom{2m}{m}}{12}$, independent-slope autocorrelation $\rho_h^{\mathrm{iid}} = \frac{(-1)^h \binom{2m}{m-h}}{1 + \binom{2m}{m}}$ ($1 \le h \le m$, $0$ for $h > m$), and frozen-slope autocorrelation $\rho_h^{\mathrm{rot}} = \frac{1 + (-1)^h \binom{2m}{m-h}}{1 + \binom{2m}{m}}$, matching empirical MASH-$2$ and MASH-$3$ chains on $\sqrt{p_k}, \sqrt{n}, \sqrt{F_n}$ to $3$--$4$ significant digits. We also prove an exact worst-case reset-phase margin for $1$st-order accumulators ($7$ vs.\ $6{,}252$ guaranteed cycles at $u = 3/8 \pm 10^{-5}$).
+  \item \emph{Prime-indexed Ising spin models:} Interpreting the Half-Nicolian operator $N_{b_i}^{(1/2)}(p)$ of Paper~7 as an Ising spin $\sigma_i(p) = \left(\frac{b_i}{p}\right) \in \{-1, +1\}$, we prove that the limiting prime partition function $Z_{\mathbf{b}, J}(\beta)$ equals the exact finite sum over the $2^r$ allowed corners of $W_{\mathbf{b}} \le \F_2^d$ ($r = \rank_{\F_2}(\mathbf{b})$), obeying an exact multiplicative selection rule and exhibiting parity-forbidden energy gaps (e.g.\ eliminating $E = 0$ on the $4$-spin complete graph $\mathbf{b} = (2, 3, 5, 30)$).
+\end{enumerate}
+All theorems, empirical chains, and $10$ strict-maximal \texttt{ceexp} interval certificates are reproduced deterministically in under $5\,\mathrm{s}$ by \texttt{physics\_paper1/verify\_physics\_paper1.py}.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction: Mathematical Physics via Certified Arithmetic Models}\label{sec:intro}
+% ===========================================================================
+
+Across mathematical physics and signal-processing engineering, a recurring structural motif appears whenever a \emph{continuous} parameter determines a \emph{discrete} physical decision: whether a relativistic decay channel $M \to m_1 + m_2$ is kinematically open or closed, whether a digital $\Sigma\Delta$ accumulator emits a carry pulse on a given clock cycle, or which energy eigenstate an Ising spin configuration occupies. Near decision boundaries, standard floating-point arithmetic can silently invert the discrete outcome without signaling an error.
+
+In Papers~6 and~7~\cite{LP26f,LP26g} of our number-theoretic series, we established exact quadratic-unit expansion laws, a Cassini double-rationalization identity for Fibonacci square roots, interval-certified carry chains, and the five-member Nicolian residue operator family, all implemented and certified in the open-source Python library \texttt{ceexp}~\cite{LP26sw}. In this paper---the first in a companion line on \emph{Nicolian mathematical physics}---we invert the direction of discovery: we use exact physical invariants (the K\"all\'en triangle function~\cite{PDG25}, multi-stage noise-shaping MASH $\Sigma\Delta$ architectures~\cite{AD09}, and Ising partition functions) to uncover and prove new arithmetic theorems, and conversely use \texttt{ceexp} to certify exact benchmarks for computational physics.
+
+Throughout, we strictly separate unconditionally proved algebraic/probabilistic theorems (\texttt{[EXACT]}) from finite-sample numerical experiments (\texttt{[EMP]}).
+
+% ===========================================================================
+\section{Relativistic \texorpdfstring{$2$}{2}-Body and \texorpdfstring{$k$}{k}-Body Kinematic Thresholds}\label{sec:kinematics}
+% ===========================================================================
+
+Consider a particle of rest mass $M > 0$ decaying into two particles of rest masses $m_1, m_2 > 0$. In relativistic kinematics~\cite{PDG25}, the decay channel is kinematically allowed if and only if $M > m_1 + m_2$, and the center-of-mass momentum magnitude is
+\begin{equation}\label{eq:kallen-pstar}
+  p^* = \frac{\sqrt{\lambda(M^2, m_1^2, m_2^2)}}{2M}, \qquad
+  \lambda(a, b, c) := (a - b - c)^2 - 4bc.
+\end{equation}
+Notice that $\lambda(M^2, m_1^2, m_2^2) = (M + m_1 + m_2)(M - m_1 - m_2)(M + m_1 - m_2)(M - m_1 + m_2)$, so for $M > \max(m_1, m_2)$, $\operatorname{sgn}(\lambda) = \operatorname{sgn}(M - m_1 - m_2)$.
+
+\begin{theorem}[Biparametric Lucas--K\"all\'en Threshold Law]\label{thm:lucas-kallen}
+Fix integers $C \ge 1$ and $d \in \Z \setminus \{0\}$, and let $(U_n)_{n \ge 0}$ be the Lucas sequence $U_0 = 0$, $U_1 = 1$, $U_{n+1} = C U_n - d U_{n-1}$. For every $n \ge 1$, set
+\[
+  m_1^2 := U_{n-1}, \qquad m_2^2 := U_{n+1}, \qquad M^2 := U_{n-1} + 2 U_n + U_{n+1}.
+\]
+Then:
+\begin{enumerate}
+  \item \emph{(Exact K\"all\'en collapse)} Unconditionally,
+    \begin{equation}\label{eq:lucas-kallen}
+      \lambda(M^2, m_1^2, m_2^2) = 4 d^{n-1}.
+    \end{equation}
+  \item \emph{(Double-rationalized threshold residual)} Whenever $U_{n-1}, U_n, U_{n+1} > 0$,
+    \begin{equation}\label{eq:lucas-delta}
+      \Delta_n(C, d) := \sqrt{M^2} - \sqrt{m_1^2} - \sqrt{m_2^2}
+      = \frac{2 d^{n-1}}{\bigl(U_n + \sqrt{U_{n-1} U_{n+1}}\bigr)\bigl(\sqrt{M^2} + \sqrt{m_1^2} + \sqrt{m_2^2}\bigr)}.
+    \end{equation}
+    In particular, $\Delta_n(C, d) \neq 0$ for every finite $n \ge 1$, with $\operatorname{sgn}(\Delta_n) = \operatorname{sgn}(d^{n-1})$.
+  \item \emph{(Specializations and Paper~7 bridge)}
+    \begin{itemize}
+      \item For Fibonacci ($C = 1, d = -1$, shifting index $n \mapsto n+1$ so $m_1^2 = F_n, m_2^2 = F_{n+2}, M^2 = F_{n+4}$), $\lambda = 4(-1)^n$: even $n$ opens the channel with exact momentum $p^* = 1/\sqrt{F_{n+4}}$, while odd $n$ closes it; normalizing $M = 1$ yields $\lambda_{\mathrm{norm}} = 4(-1)^n / F_{n+4}^2$.
+      \item For $d = 1$ and $C \ge 3$, $U_{n+1} = C U_n - U_{n-1}$ has characteristic polynomial $T^2 - CT + 1$ (discriminant $\Delta = C^2 - 4$), coupling directly to Paper~7's Half-Nicolian discriminant bridge~\cite{LP26g}: $C$ controls the mass asymmetry $m_2/m_1 \to \frac{C+\sqrt{C^2-4}}{2}$, while $n$ controls threshold proximity at fixed $\lambda = 4$.
+    \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By definition $M^2 - m_1^2 - m_2^2 = 2 U_n$, so
+\[
+  \lambda(M^2, m_1^2, m_2^2) = (2 U_n)^2 - 4 U_{n-1} U_{n+1} = 4\bigl(U_n^2 - U_{n-1} U_{n+1}\bigr).
+\]
+Let $A = \bigl(\begin{smallmatrix} C & -d \\ 1 & 0 \end{smallmatrix}\bigr)$. Since $A^n = \bigl(\begin{smallmatrix} U_{n+1} & -d U_n \\ U_n & -d U_{n-1} \end{smallmatrix}\bigr)$ has determinant $\det(A)^n = d^n$, we obtain Simson--Cassini's identity $U_n^2 - U_{n-1} U_{n+1} = d^{n-1}$ (for $n \ge 1$), proving~\eqref{eq:lucas-kallen}. Multiplying and dividing $\Delta_n(C, d)$ first by $\sqrt{M^2} + \sqrt{m_1^2} + \sqrt{m_2^2}$ and then by $U_n + \sqrt{U_{n-1} U_{n+1}}$ yields~\eqref{eq:lucas-delta}.
+\end{proof}
+
+\begin{remark}[Two-mechanism floating-point failure diagnosis on $200$ normalized decays \texttt{[EXACT]}]\label{rem:two-mechanisms}
+Using the normalized Fibonacci family $M^2 = 1$, $m_1^2 = F_n/F_{n+4}$, $m_2^2 = F_{n+2}/F_{n+4}$ ($1 \le n \le 200$), Table~\ref{tab:two-body-pilot} compares two IEEE-754 \texttt{float64} evaluators against two exact oracles: (i) the true rational problem ($\operatorname{sgn} = (-1)^n$) and (ii) the exact decision corresponding to the \emph{already-rounded} \texttt{float64} input bits $(\mathrm{fl}(m_1^2), \mathrm{fl}(m_2^2))$. Remarkably, the polynomial discriminant incurs $81$ wrong signs relative to the original problem but \emph{$0$ discrepancies} relative to its received bits (input rounding already crossed the threshold, so raising precision after input conversion cannot repair those $81$ cases), whereas direct subtraction $1 - \sqrt{m_1^2} - \sqrt{m_2^2}$ produces $163$ false zeros that disagree even with the received bits. By contrast, \texttt{ceexp.fibonacci\_triple\_residual}~\cite{LP26sw} certifies the true original sign in $200/200$ cases.
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Normalized $2$-body Fibonacci threshold pilot ($1 \le n \le 200$, $M = 1$): separation of input-conversion sign flips from in-algorithm cancellation.}\label{tab:two-body-pilot}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Evaluator & Correct vs.\ exact & False zeros & Opp.\ sign & Mismatch vs.\ bits \\
+\midrule
+\texttt{float64} polynomial $\lambda(1, x_1, x_2)$ & $119$ & $0$ & $81$ & $0$ \\
+\texttt{float64} direct $1 - \sqrt{x_1} - \sqrt{x_2}$ & $37$ & $163$ & $0$ & $163$ \\
+\texttt{ceexp.fibonacci\_triple\_residual} & $200$ & $0$ & $0$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[$k$-Body $k$-bonacci Exponential Threshold Law]\label{thm:kbody}
+Fix an integer $k \ge 2$ and let $(T_n^{(k)})_{n \ge 0}$ be the $k$-bonacci sequence ($T_0^{(k)} = \dots = T_{k-2}^{(k)} = 0$, $T_{k-1}^{(k)} = 1$, $T_{n+k}^{(k)} = \sum_{j=0}^{k-1} T_{n+j}^{(k)}$). Let $\tau_k \in (1, 2)$ be its unique dominant Pisot root ($\tau_k^k = \sum_{j=0}^{k-1} \tau_k^j$) and $\rho_k := \max_{2 \le r \le k} |\alpha_r| < 1$ the maximal modulus among the $k - 1$ subdominant roots. Then the $k$-body decay threshold residual
+\begin{equation}\label{eq:kbody-delta}
+  \Delta_n^{(k)} := \sqrt{T_{n+2k}^{(k)}} - \sum_{j=0}^{k-1} \sqrt{T_{n+2j}^{(k)}}
+\end{equation}
+satisfies $\Delta_n^{(k)} = O\bigl(\tau_k^{-n/2}\rho_k^n\bigr) \to 0$ exponentially as $n \to \infty$. Consequently, for every $k \ge 2$, the $(k+1)$-tuple of fractional parts $\bigl(\{\sqrt{T_n^{(k)}}\}, \{\sqrt{T_{n+2}^{(k)}}\}, \dots, \{\sqrt{T_{n+2k}^{(k)}}\}\bigr)$ concentrates exponentially onto the codimension-$1$ subtorus $\{z \equiv x_0 + \dots + x_{k-1} \pmod 1\} \subset (\R/\Z)^{k+1}$.
+\end{theorem}
+
+\begin{proof}
+Since the characteristic polynomial $P_k(x) = x^k - x^{k-1} - \dots - 1$ has simple roots (a classical Pisot polynomial with $\tau_k \in (1, 2)$ and $|\alpha_r| < 1$ for $r \ge 2$), $T_m^{(k)} = c_1 \tau_k^m \bigl(1 + \sum_{r=2}^k \frac{c_r}{c_1}(\alpha_r/\tau_k)^m\bigr)$ with $c_1 > 0$. Taking square roots via $\sqrt{1 + \varepsilon} = 1 + O(|\varepsilon|)$ yields $\sqrt{T_m^{(k)}} = \sqrt{c_1}\,\tau_k^{m/2} + O\bigl(\tau_k^{-m/2}\rho_k^m\bigr)$. Substituting $m = n + 2j$ ($0 \le j \le k$), the leading terms sum to $\sqrt{c_1}\,\tau_k^{n/2}\bigl(\tau_k^k - \sum_{j=0}^{k-1}\tau_k^j\bigr) = 0$, leaving $\Delta_n^{(k)} = O(\tau_k^{-n/2}\rho_k^n) \to 0$. Reducing modulo~$1$ establishes subtorus concentration.
+\end{proof}
+
+Unlike $k=2$ (where $\alpha_2 = -\varphi^{-1} \in \R$ forces strict sign alternation $(-1)^n$), for $k \ge 3$ the subdominant roots occur in complex conjugate pairs $\rho_k e^{\pm i\theta_k}$, producing quasi-periodic sign oscillations in $\Delta_n^{(k)}$ (Table~\ref{tab:kbody}).
+
+\begin{table}[ht]
+\centering
+\caption{High-precision ($140$-digit) values and sign patterns of the $k$-body $k$-bonacci threshold residual $\Delta_n^{(k)}$ (Theorem~\ref{thm:kbody}).}\label{tab:kbody}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}clllll@{}}
+\toprule
+$k$ & Family & $\Delta_{20}^{(k)}$ & $\Delta_{50}^{(k)}$ & $\Delta_{80}^{(k)}$ & Sign pattern ($10 \le n \le 29$) \\
+\midrule
+$2$ & Fibonacci & $+2.1213\times 10^{-7}$ & $+8.3591\times 10^{-17}$ & $+3.2940\times 10^{-26}$ & \texttt{+-+-+-+-+-+-+-+-+-+-} \\
+$3$ & Tribonacci & $-1.6113\times 10^{-6}$ & $+3.7192\times 10^{-14}$ & $-4.4848\times 10^{-22}$ & \texttt{+-++-+--+--+--+-++-+} \\
+$4$ & Tetranacci & $+2.3947\times 10^{-5}$ & $+2.0592\times 10^{-12}$ & $+1.8068\times 10^{-19}$ & \texttt{+-++--++--+---+--++-} \\
+$5$ & Pentanacci & $+7.2497\times 10^{-5}$ & $-1.1225\times 10^{-11}$ & $-2.0396\times 10^{-18}$ & \texttt{++---++---++---++--+} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Higher-Order \texorpdfstring{$\Sigma\Delta$ (MASH-$m$)}{Sigma-Delta (MASH-m)} Carry Dynamics and Reset Margin}\label{sec:mash}
+% ===========================================================================
+
+In Paper~6~\cite{LP26f}, the additive square-root remainder chain $r_k = \{r_{k-1} + u_k\}$, $c_k = \lfloor r_{k-1} + u_k \rfloor$ ($u_k = \{\sqrt{x_k}\}$) coincides identically with a first-order digital $\Sigma\Delta$ accumulator~\cite{AD09}. Cascading $m \ge 1$ such accumulators in a \emph{Multi-Stage Noise Shaping} (MASH $1\text{-}1\text{-}\dots\text{-}1$) architecture produces an exact $m$-th order carry chain:
+\[
+  r_k^{(1)} = \{r_{k-1}^{(1)} + u_k\},\quad
+  r_k^{(j)} = \{r_{k-1}^{(j)} + r_k^{(j-1)}\}\;\; (2 \le j \le m),\quad
+  y_k^{(m)} := \sum_{j=1}^m \nabla^{j-1} c_k^{(j)},
+\]
+where $\nabla a_k := a_k - a_{k-1}$ is the backward difference operator and $c_k^{(j)} = \lfloor r_{k-1}^{(j)} + r_k^{(j-1)} \rfloor$ (with $r_k^{(0)} := u_k$). By telescoping stage by stage ($c_k^{(j)} = r_k^{(j-1)} - \nabla r_k^{(j)}$), all intermediate remainders cancel identically, leaving
+\begin{equation}\label{eq:mash-telescope}
+  y_k^{(m)} = u_k - \nabla^m r_k^{(m)} = u_k - \sum_{t=0}^m (-1)^t \binom{m}{t} r_{k-t}^{(m)}.
+\end{equation}
+
+\begin{theorem}[Universal Binomial MASH-$m$ Carry Law]\label{thm:mash}
+Fix an integer order $m \ge 1$. Suppose the final-stage centered remainder $f_k := r_k^{(m)} - \frac{1}{2}$ is stationary $\mathrm{Unif}(-\frac{1}{2}, \frac{1}{2})$ with $\E[f_i f_j] = \frac{1}{12}\delta_{ij}$ and uncorrelated with the input $u_k \sim \mathrm{Unif}(0, 1)$. Then:
+\begin{enumerate}
+  \item \emph{(Variance and spectral shaping)} In both the independent-slope ($u_k$ i.i.d.) and frozen-slope ($u_k \equiv u$) regimes, $\E[y_k^{(m)}] = \frac{1}{2}$,
+    \begin{equation}\label{eq:mash-var}
+      \Var\bigl(y_k^{(m)}\bigr) = \frac{1 + \binom{2m}{m}}{12},
+    \end{equation}
+    and the quantization-error power spectral density is $S_e^{(m)}(\omega) = \frac{1}{12}\bigl(2\sin(\omega/2)\bigr)^{2m}$.
+  \item \emph{(Independent-slope autocorrelation)} For $u_k$ i.i.d.\ uniform,
+    \begin{equation}\label{eq:mash-iid}
+      \rho_h^{\mathrm{iid}}\bigl(y^{(m)}\bigr) =
+      \begin{cases}
+        \dfrac{(-1)^h \binom{2m}{m-h}}{1 + \binom{2m}{m}} & \text{if } 1 \le h \le m, \\[10pt]
+        0 & \text{if } h > m.
+      \end{cases}
+    \end{equation}
+  \item \emph{(Frozen-slope autocorrelation)} For constant $u_k \equiv u \sim \mathrm{Unif}(0, 1)$,
+    \begin{equation}\label{eq:mash-rot}
+      \rho_h^{\mathrm{rot}}\bigl(y^{(m)}\bigr) =
+      \begin{cases}
+        \dfrac{1 + (-1)^h \binom{2m}{m-h}}{1 + \binom{2m}{m}} & \text{if } 1 \le h \le m, \\[10pt]
+        \dfrac{1}{1 + \binom{2m}{m}} & \text{if } h > m.
+      \end{cases}
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Write $y_k^{(m)} - \frac{1}{2} = (u_k - \frac{1}{2}) - \sum_{t=0}^m (-1)^t \binom{m}{t} f_{k-t}$. By Vandermonde's convolution identity, for every $0 \le h \le m$,
+\[
+  \sum_{t=0}^{m-h} (-1)^t \binom{m}{t} (-1)^{t+h} \binom{m}{t+h}
+  = (-1)^h \sum_{t=0}^{m-h} \binom{m}{t}\binom{m}{m-h-t}
+  = (-1)^h \binom{2m}{m-h},
+\]
+and the sum vanishes for $h > m$. Setting $h = 0$ gives $\Var(\nabla^m f_k) = \frac{1}{12}\binom{2m}{m}$, and adding $\Var(u_k) = \frac{1}{12}$ proves~\eqref{eq:mash-var}. For $h \ge 1$, $\Cov(\nabla^m f_k, \nabla^m f_{k+h}) = \frac{(-1)^h}{12}\binom{2m}{m-h}\1_{h \le m}$; adding $\Cov(u_k, u_{k+h}) = 0$ (i.i.d.) or $\frac{1}{12}$ (frozen slope) and dividing by~\eqref{eq:mash-var} proves~\eqref{eq:mash-iid} and~\eqref{eq:mash-rot}. The transfer function of $\nabla^m$ is $(1 - e^{-i\omega})^m$, whose squared modulus is $(2\sin(\omega/2))^{2m}$.
+\end{proof}
+
+Notice that $m = 1$ recovers Paper~6's Model~A laws ($\Var = \frac{1}{4}$, $\rho_1^{\mathrm{iid}} = -\frac{1}{3}$, $\rho_1^{\mathrm{rot}} = 0$, $\rho_{h\ge 2}^{\mathrm{rot}} = \frac{1}{3}$). Table~\ref{tab:mash-emp} confirms Theorem~\ref{thm:mash} for $m = 2$ and $m = 3$ on $\sqrt{p_k}, \sqrt{n}, \sqrt{F_n}$: on Fibonacci roots at $m = 3$, the observed $\widehat{\rho}_{1,2} = (-0.71408, +0.28569)$ matches the exact i.i.d.\ values $(-5/7, +2/7) = (-0.71429, +0.28571)$ to four significant digits.
+
+\begin{table}[ht]
+\centering
+\caption{Theorem~\ref{thm:mash} (\texttt{[EXACT]}) versus empirical MASH-$2$ and MASH-$3$ carry dynamics (\texttt{[EMP]}) on $\sqrt{p_k}$ ($20\mathrm{k}$), $\sqrt{n}$ ($20\mathrm{k}$), and $\sqrt{F_n}$ ($3\mathrm{k}$).}\label{tab:mash-emp}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Order & Regime / Sequence & $\Var$ & $\rho_1$ & $\rho_2$ & $\rho_3$ & $\rho_4$ \\
+\midrule
+MASH-$2$ & Theory (frozen) & $7/12 = 0.58333$ & $-3/7 = -0.42857$ & $+2/7 = +0.28571$ & $+1/7 = +0.14286$ & $+1/7 = +0.14286$ \\
+MASH-$2$ & Naturals $\sqrt{n}$ ($20\mathrm{k}$) & $0.58412$ & $-0.43808$ & $+0.28234$ & $+0.12162$ & $+0.11736$ \\
+MASH-$2$ & Primes $\sqrt{p_k}$ ($20\mathrm{k}$) & $0.58503$ & $-0.44481$ & $+0.23661$ & $+0.10564$ & $+0.05826$ \\
+MASH-$2$ & Theory (i.i.d.) & $7/12 = 0.58333$ & $-4/7 = -0.57143$ & $+1/7 = +0.14286$ & $0$ & $0$ \\
+MASH-$2$ & Fibonacci $\sqrt{F_n}$ ($3\mathrm{k}$) & $0.60623$ & $-0.57366$ & $+0.15718$ & $-0.04449$ & $+0.05508$ \\
+\midrule
+MASH-$3$ & Theory (frozen) & $7/4 = 1.75000$ & $-2/3 = -0.66667$ & $+1/3 = +0.33333$ & $0$ & $+1/21 = +0.04762$ \\
+MASH-$3$ & Naturals $\sqrt{n}$ ($20\mathrm{k}$) & $1.74451$ & $-0.66800$ & $+0.32996$ & $-0.00680$ & $+0.03847$ \\
+MASH-$3$ & Primes $\sqrt{p_k}$ ($20\mathrm{k}$) & $1.74322$ & $-0.67098$ & $+0.31390$ & $-0.00847$ & $+0.02174$ \\
+MASH-$3$ & Theory (i.i.d.) & $7/4 = 1.75000$ & $-5/7 = -0.71429$ & $+2/7 = +0.28571$ & $-1/21 = -0.04762$ & $0$ \\
+MASH-$3$ & Fibonacci $\sqrt{F_n}$ ($3\mathrm{k}$) & $1.76617$ & $-0.71408$ & $+0.28569$ & $-0.04473$ & $-0.00837$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Optimal Reset-Phase Margin for $1$st-Order Accumulators]\label{prop:reset}
+Let a $1$st-order accumulator evolve from reset phase $r_0 \in [0, 1)$ under time-varying input $u_k = \frac{p}{q} + \varepsilon_k$ with $\gcd(p, q) = 1$ and $|\varepsilon_k| \le \delta$ for all $k \ge 1$. Choosing $r_0 = \frac{1}{2q}$ places the ideal orbit $\{r_0 + k p/q \bmod 1\} = \{\frac{2j+1}{2q} : 0 \le j < q\}$ at minimum distance $\frac{1}{2q}$ from the carry threshold $0 \equiv 1 \pmod 1$, guaranteeing identical output bits for every cycle $k < \frac{1}{2q\delta}$ (whereas $r_0 = 0$ hits the threshold at cycle $k = q$).
+\end{proposition}
+
+\begin{proof}
+After $k$ cycles, the cumulative phase error satisfies $\bigl|\sum_{t=1}^k \varepsilon_t\bigr| \le k\delta$. As long as $k\delta < \frac{1}{2q}$, the perturbed sum $r_{k-1} + u_k$ cannot cross an integer boundary relative to the nominal orbit, forcing identical carries $c_k$.
+\end{proof}
+
+In \texttt{verify\_physics\_paper1.py}, exact rational interval tracking for $u = 3/8 \pm 10^{-5}$ confirms $7$ guaranteed cycles (first divergence at cycle $8$) for $r_0 = 0$ versus $6{,}252$ guaranteed cycles (first divergence at cycle $6{,}253$, matching $\lceil \frac{1}{16 \cdot 10^{-5}} \rceil = 6{,}250$ plus the discrete step alignment) for $r_0 = 1/16$.
+
+% ===========================================================================
+\section{Prime-Indexed Ising Models via Vectorial Half-Nicolian Operators}\label{sec:ising}
+% ===========================================================================
+
+For any base vector $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and any odd prime $p \nmid \prod_{i=1}^d b_i$, Paper~7's Half-Nicolian operator~\cite{LP26g} maps $N_{b_i}^{(1/2)}(p) \in \{1/p,\, 1 - 1/p\}$ directly to an Ising spin:
+\[
+  \sigma_i(p) := 1 - 2\cdot\1\!\left[N_{b_i}^{(1/2)}(p) > \frac{1}{2}\right] = \left(\frac{b_i}{p}\right) \in \{-1, +1\}.
+\]
+Given a symmetric coupling matrix $J = (J_{ij})_{1 \le i < j \le d}$, define the prime-indexed Ising Hamiltonian
+\[
+  H_{\mathbf{b}, J}(p) := -\sum_{1 \le i < j \le d} J_{ij}\,\sigma_i(p)\sigma_j(p).
+\]
+
+\begin{theorem}[Exact Prime-Indexed Ising Partition Function and Selection Rule]\label{thm:ising}
+Let $r := \rank_{\F_2}(\mathbf{b})$ and $W_{\mathbf{b}} \le \F_2^d$ ($|W_{\mathbf{b}}| = 2^r$) be the allowed corner subspace of Paper~7, Theorem~5(b)~\cite{LP26g}. Then:
+\begin{enumerate}
+  \item \emph{(Exact partition function)} For every inverse temperature $\beta \in \R$,
+    \begin{equation}\label{eq:ising-Z}
+      Z_{\mathbf{b}, J}(\beta) := \lim_{N \to \infty} \frac{1}{\pi(N)} \sum_{\substack{p \le N \\ p \nmid 2\prod b_i}} e^{-\beta H_{\mathbf{b}, J}(p)}
+      = \frac{1}{2^r} \sum_{\mathbf{e} \in W_{\mathbf{b}}} \exp\!\left(\beta \sum_{1 \le i < j \le d} J_{ij}\,(-1)^{e_i + e_j}\right).
+    \end{equation}
+  \item \emph{(Exact $k$-spin correlation selection rule)} For every subset $S \subseteq \{1, \dots, d\}$,
+    \begin{equation}\label{eq:ising-corr}
+      \lim_{N \to \infty} \frac{1}{\pi(N)} \sum_{\substack{p \le N \\ p \nmid 2\prod b_i}} \prod_{i \in S} \sigma_i(p)
+      = \begin{cases}
+        1 & \text{if } \prod_{i \in S} b_i \in \Z^2, \\
+        0 & \text{otherwise.}
+      \end{cases}
+    \end{equation}
+  \item \emph{(Parity-forbidden energy gaps)} On the $4$-spin complete graph $K_4$ ($J_{ij} = 1$) with $\mathbf{b} = (2, 3, 5, 30)$ ($2\cdot 3\cdot 5\cdot 30 = 30^2$, $r = 3$), the multiplicative constraint $\sigma_2\sigma_3\sigma_5\sigma_{30} = +1$ forbids all odd-parity spin states and eliminates the intermediate energy level $E = 0$ completely, restricting the spectrum to $E \in \{-6, +2\}$ with exact weights $(\frac{1}{4}, \frac{3}{4})$ and $Z_{(2,3,5,30)}(\beta) = \frac{1}{4}e^{6\beta} + \frac{3}{4}e^{-2\beta}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Paper~7, Theorem~5(b)~\cite{LP26g}, as $p$ ranges over odd primes $p \nmid \prod b_i$, the indicator vector $\mathbf{e}(p) = (\1[N_{b_i}^{(1/2)}(p) > 1/2])_{i=1}^d$ lies in $W_{\mathbf{b}}$ and is asymptotically equidistributed over all $2^r$ elements of $W_{\mathbf{b}}$ by Chebotarev's density theorem on the multiquadratic extension $\Q(\sqrt{b_1}, \dots, \sqrt{b_d})/\Q$. Since $\sigma_i(p) = (-1)^{e_i(p)}$, averaging $e^{-\beta H_{\mathbf{b}, J}(p)}$ over $p \le N$ converges to~\eqref{eq:ising-Z}. For~(2), $\prod_{i \in S} \sigma_i(p) = \left(\frac{\prod_{i \in S} b_i}{p}\right)$, which is identically $+1$ when $\prod_{i \in S} b_i \in \Z^2$ and a non-principal quadratic Dirichlet character (mean $0$ by Dirichlet's theorem) otherwise. For~(3), on $K_4$ the energy $E = -\frac{1}{2}\bigl((\sum_{i=1}^4 \sigma_i)^2 - 4\bigr)$ equals $-6$ when $|\sum \sigma_i| = 4$ (even parity, $2$ states), $+2$ when $\sum \sigma_i = 0$ (even parity, $6$ states), and $0$ when $|\sum \sigma_i| = 2$ (odd parity, $8$ states); since $\prod \sigma_i = +1$ selects strictly the $8$ even-parity states, $E = 0$ is forbidden and $P(E=-6) = 2/8 = 1/4$, $P(E=+2) = 6/8 = 3/4$.
+\end{proof}
+
+Table~\ref{tab:ising} confirms Theorem~\ref{thm:ising} across $17{,}981$ odd primes $7 \le p \le 200{,}000$ using the \texttt{ceexp} functions \texttt{hypercube\_corner\_rank} and \texttt{legendre}.
+
+\begin{table}[ht]
+\centering
+\caption{Theorem~\ref{thm:ising} exact Ising partition function $Z_{\mathbf{b}, J}(1)$ and level probabilities versus empirical prime averages ($7 \le p \le 200{,}000$, $n = 17{,}981$).}\label{tab:ising}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & $r$ & $|W_{\mathbf{b}}|$ & Spectrum $E$ & $(P_{\mathrm{theo}},\, P_{\mathrm{emp}})$ & $Z_{\mathrm{theo}}(1)$ & $Z_{\mathrm{emp}}(1)$ \\
+\midrule
+$(2,3,6)$ FM ($K_3$) & $2$ & $4$ & $\{-3, +1\}$ & $(.25, .2475),\; (.75, .7525)$ & $5.297294$ & $5.248770$ \\
+$(2,3,6)$ AFM ($K_3$) & $2$ & $4$ & $\{-1, +3\}$ & $(.75, .7525),\; (.25, .2475)$ & $2.051158$ & $2.057725$ \\
+$(2,3,5)$ FM ($K_3$) & $3$ & $8$ & $\{-3, +1\}$ & $(.25, .2483),\; (.75, .7517)$ & $5.297294$ & $5.263026$ \\
+$(2,3,5,30)$ FM ($K_4$) & $3$ & $8$ & $\{-6, +2\}$ & $(.25, .2483),\; (.75, .7517)$ & $100.958700$ & $100.257798$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Reproducible \texorpdfstring{\texttt{ceexp}}{ceexp} Certification}\label{sec:ceexp}
+% ===========================================================================
+
+To anchor both physical families in verifiable expansion artifacts, \texttt{verify\_physics\_paper1.py} certifies exact rational enclosures for the $2$-body Fibonacci threshold residual $\Delta_{20}$ (from \texttt{ceexp.fibonacci\_triple\_residual(20, prec\_bits=512)}) and the normalized prime-Ising partition value $Z_{(2,3,6),\mathrm{FM}}(1)/6 = (e^3 + 3e^{-1})/24 \in (0, 1)$ across all five \texttt{ceexp} maps with \texttt{verify\_certificate(cert, strict\_maximal=True)} (Table~\ref{tab:certs}, all $10/10$ returning \texttt{status="OK"} in $4.5\,\mathrm{s}$ total script runtime).
+
+\begin{table}[ht]
+\centering
+\caption{Strict-maximal \texttt{ceexp} interval certificates ($10/10$ \texttt{status="OK"}) for $\Delta_{20}$ and $Z_{(2,3,6),\mathrm{FM}}(1)/6$.}\label{tab:certs}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Constant & \texttt{ceexp} map & Certified len & Leading terms & \texttt{terms\_sha256} (12-hex) \\
+\midrule
+$\Delta_{20}$ & \texttt{continued\_fraction} & $153$ & $[0, 4714054, 1, 2, 1]$ & \texttt{93b5e703bedd} \\
+$\Delta_{20}$ & \texttt{engel} & $14$ & $[4714055, 17379505, 166529238, \dots]$ & \texttt{23b61584775e} \\
+$\Delta_{20}$ & \texttt{pierce} & $14$ & $[4714054, 6468616, 22507241, \dots]$ & \texttt{4fa5d9bd6528} \\
+$\Delta_{20}$ & \texttt{luroth} & $168$ & $[4714055, 4, 4, 17, 84]$ & \texttt{c1d7b9f39073} \\
+$\Delta_{20}$ & \texttt{greedy\_egyptian} & $4$ & $[4714055, 81927941950802, \dots]$ & \texttt{701b67323a08} \\
+\midrule
+$Z_{(2,3,6)}(1)/6$ & \texttt{continued\_fraction} & $79$ & $[0, 1, 7, 1, 1]$ & \texttt{a865db457e91} \\
+$Z_{(2,3,6)}(1)/6$ & \texttt{engel} & $19$ & $[2, 2, 2, 16, 112]$ & \texttt{6da5a2195f90} \\
+$Z_{(2,3,6)}(1)/6$ & \texttt{pierce} & $19$ & $[1, 8, 15, 18, 38]$ & \texttt{22111099ede7} \\
+$Z_{(2,3,6)}(1)/6$ & \texttt{luroth} & $87$ & $[2, 2, 2, 16, 8]$ & \texttt{56912dd66290} \\
+$Z_{(2,3,6)}(1)/6$ & \texttt{greedy\_egyptian} & $7$ & $[2, 3, 21, 519, 318602]$ & \texttt{8f5fa6db0440} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{AD09}
+Analog Devices,
+\emph{MT-023: ADC Architectures IV: Sigma-Delta ADC Advanced Concepts and Applications},
+Analog Devices Tutorial, 2009.
+
+\bibitem{LP26sw}
+N.~Le\'on Parra,
+\emph{\texttt{ceexp}: interval-certified unit-fraction expansions, Laurent branching, and Nicolian residue operators (v1.5.0)},
+Zenodo, \texttt{doi:10.5281/zenodo.24693622}, 2026.
+
+\bibitem{LP26f}
+N.~Le\'on Parra,
+\emph{Prime-square-root rationalizations, Richaud--Degert collapse laws, and multi-sequence remainder chains across five expansion maps},
+preprint (Paper~6), 2026.
+
+\bibitem{LP26g}
+N.~Le\'on Parra,
+\emph{Inverse, higher-order, fractional, and vectorial Nicolian residue operators},
+preprint (Paper~7), 2026.
+
+\bibitem{PDG25}
+S.~Navas et al.\ (Particle Data Group),
+\emph{Review of Particle Physics: Kinematics},
+Phys.\ Rev.\ D \textbf{110} (2024/2025), 030001.
+
+\end{thebibliography}
+
+\end{document}
