@@ -879,8 +879,22 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
                 if math.gcd(c2, 6) == 1
             }
             assert unique_pts == cart_46 and len(unique_pts) == 4
+            cov_46 = sum(
+                (pt[0] - Fraction(1, 2)) * (pt[1] - Fraction(1, 2))
+                for pt in unique_pts
+            ) / phi_l
+            assert cov_46 == Fraction(0)
         if bases == (6, 9):
             assert len(unique_pts) == 6 < 12 == prod_size
+            cov_69 = sum(
+                (pt[0] - Fraction(1, 2)) * (pt[1] - Fraction(1, 2))
+                for pt in unique_pts
+            ) / phi_l
+            var6 = sum((pt[0] - Fraction(1, 2)) ** 2 for pt in unique_pts) / phi_l
+            var9 = sum((pt[1] - Fraction(1, 2)) ** 2 for pt in unique_pts) / phi_l
+            assert cov_69 == Fraction(1, 54)
+            assert var6 == Fraction(1, 9) and var9 == Fraction(25, 324)
+            assert (cov_69 * cov_69) / (var6 * var9) == Fraction(1, 25)  # exact corr = +1/5
 
         # Verify exact centroid == (1/2, ..., 1/2)
         for coord in range(d):
@@ -897,21 +911,41 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
             assert vec == expected
             lattice_exact_checks += 1
 
-        # Empirical frequency across p <= 200,000
+        # Empirical frequency (and (4,6) vs (6,9) coordinate correlation) across p <= 200,000
         lat_counts: dict[tuple[Fraction, ...], int] = {pt: 0 for pt in unique_pts}
         total = 0
+        xs_emp: list[float] = []
+        ys_emp: list[float] = []
+        track_corr = bases in ((4, 6), (6, 9))
         for p in primes_200k:
             if math.gcd(p, big_l) != 1:
                 continue
             lat_counts[lattice_map[p % big_l]] += 1
             total += 1
+            if track_corr:
+                xs_emp.append(pow(pow(bases[0], -1, p), p, p) / p)
+                ys_emp.append(pow(pow(bases[1], -1, p), p, p) / p)
         assert all(cnt > 0 for cnt in lat_counts.values())
         freqs = [cnt / total for cnt in lat_counts.values()]
         tag = "FULL" if pairwise_ok else "PROPER"
+        corr_msg = ""
+        if track_corr:
+            mx = sum(xs_emp) / total
+            my = sum(ys_emp) / total
+            cov_emp = sum((x - mx) * (y - my) for x, y in zip(xs_emp, ys_emp)) / total
+            vx_emp = sum((x - mx) ** 2 for x in xs_emp) / total
+            vy_emp = sum((y - my) ** 2 for y in ys_emp) / total
+            emp_corr = cov_emp / math.sqrt(vx_emp * vy_emp)
+            if bases == (4, 6):
+                assert abs(emp_corr) < 0.01
+                corr_msg = f", corr={emp_corr:+.6f} (theo 0)"
+            else:
+                assert abs(emp_corr - 0.2) < 0.005
+                corr_msg = f", corr={emp_corr:+.6f} (theo +1/5=0.200000)"
         print(
             f"    b={bases!s:10s} L={big_l:2d} phi(L)={phi_l:2d} ({tag:6s}): "
             f"{len(unique_pts)}/{prod_size} pts, centroid=(1/2)^{d}, "
-            f"freq in [{min(freqs):.5f}, {max(freqs):.5f}] (theo {1.0 / phi_l:.5f}, n={total:,})"
+            f"freq in [{min(freqs):.5f}, {max(freqs):.5f}] (theo {1.0 / phi_l:.5f}, n={total:,}){corr_msg}"
         )
     print(f"  [EXACT] Theorem 5(c) Rational Lattice Collapse verified on {lattice_exact_checks:,} (b-vec, p) pairs (p <= 25,000).")
 
