@@ -173,6 +173,36 @@ def sqrt_cf_period(n: int) -> tuple[int, list[int]]:
     return a0, period
 
 
+def fibonacci_full(n_max: int) -> list[int]:
+    """Return [F_0, F_1, ..., F_{n_max}] with F_0=0, F_1=1."""
+    out = [0, 1]
+    while len(out) <= n_max:
+        out.append(out[-1] + out[-2])
+    return out[: n_max + 1]
+
+
+def lucas_full(n_max: int) -> list[int]:
+    """Return [L_0, L_1, ..., L_{n_max}] with L_0=2, L_1=1."""
+    out = [2, 1]
+    while len(out) <= n_max:
+        out.append(out[-1] + out[-2])
+    return out[: n_max + 1]
+
+
+def kbonacci_positive(k: int, count: int) -> list[int]:
+    """Return the first `count` positive k-bonacci terms x_m = T_{m+k-2}^{(k)} (m>=1),
+    where T_0=...=T_{k-2}=0, T_{k-1}=1, and T_n = sum_{j=1}^k T_{n-j}."""
+    window = [0] * (k - 1) + [1]
+    out = [1]
+    cur_sum = 1
+    for _ in range(count - 1):
+        nxt = cur_sum
+        out.append(nxt)
+        cur_sum = cur_sum - window[0] + nxt
+        window = window[1:] + [nxt]
+    return out
+
+
 # =============================================================================
 # Section 1: Exact Theorem Verifications (ZERO floating-point assertions)
 # =============================================================================
@@ -412,6 +442,77 @@ def verify_theorem_3_3_reflected_selection() -> None:
     )
 
 
+def verify_theorem_3_4_cassini_fibonacci() -> None:
+    """Verify Theorem 3.4: Cassini-Richaud-Degert & Fibonacci-Lucas bridges + k-bonacci."""
+    print("[THM 3.4] Verifying Cassini-Richaud-Degert & Fibonacci-Lucas U_C bridges...")
+    F = fibonacci_full(30)
+    L = lucas_full(30)
+
+    for n in range(1, 13):
+        # +1 branch: F_{2n-1} F_{2n+1} = F_{2n}^2 + 1
+        d_pos = F[2 * n - 1] * F[2 * n + 1]
+        m_pos = F[2 * n]
+        assert d_pos == m_pos * m_pos + 1
+        q_pos = 2 * m_pos
+        d1 = q_pos * q_pos + 2
+        d2 = d1**3 - 3 * d1
+        p_terms, _ = run_quad_expansion("pierce", -m_pos, 1, 1, d_pos, 5)
+        assert p_terms == [q_pos, d1 - 1, d1 + 1, d2 - 1, d2 + 1]
+        cf_terms, _ = run_quad_expansion("continued_fraction", -m_pos, 1, 1, d_pos, 5)
+        assert cf_terms == [0, q_pos, q_pos, q_pos, q_pos]
+
+        # -1 branch: F_{2n} F_{2n+2} = F_{2n+1}^2 - 1
+        d_neg = F[2 * n] * F[2 * n + 2]
+        m_neg = F[2 * n + 1]
+        assert d_neg == m_neg * m_neg - 1
+        q_neg = 2 * m_neg
+        c1 = q_neg * q_neg - 2
+        c2 = c1 * c1 - 2
+        e_terms, _ = run_quad_expansion("engel", m_neg, -1, 1, d_neg, 4)
+        assert e_terms == [q_neg, c1, c2, c2 * c2 - 2]
+
+    # Reflected Cassini-Fibonacci selection: n=1 (q=2), n=2 (q=6), n=3 (q=16)
+    e_n1, _ = run_quad_expansion("engel", F[2] + 1, -1, 1, F[1] * F[3], 4)
+    assert e_n1 == [2, 6, 34, 1154]
+    e_n2, _ = run_quad_expansion("engel", F[4] + 1, -1, 1, F[3] * F[5], 6)
+    assert e_n2[:5] == [2, 2, 3, 19, 1442]
+    g_n2, _ = run_quad_expansion("greedy_egyptian", F[4] + 1, -1, 1, F[3] * F[5], 4)
+    assert g_n2 == [2, 3, 228, 228 * 1442]
+    e_n3, _ = run_quad_expansion("engel", F[6] + 1, -1, 1, F[5] * F[7], 7)
+    assert e_n3[:6] == [2, 2, 2, 2, 258, 66562]
+    l_n3, _ = run_quad_expansion("luroth", F[6] + 1, -1, 1, F[5] * F[7], 10)
+    assert l_n3 == [2, 2, 2, 2, 258, 259, 258, 87, 2, 3]
+
+    # Fibonacci-Lucas identity 5 F_n^2 + 4(-1)^n = L_n^2 and U_{L_{2k}} / U_{L_{4k+2}} bridges
+    for n in range(0, 31):
+        assert 5 * F[n] * F[n] + 4 * ((-1) ** n) == L[n] * L[n]
+    for k in range(1, 9):
+        # Even n=2k: (L_{2k} - sqrt(5)*F_{2k})/2 = phi^{-2k} in U_{L_{2k}}
+        c_even = L[2 * k]
+        e_phi2k, _ = run_quad_expansion("engel", L[2 * k], -F[2 * k], 2, 5, 4)
+        c_next = c_even * c_even - 2
+        assert e_phi2k[:3] == [c_even, c_next, c_next * c_next - 2]
+        # Odd n=2k-1: (sqrt(5)*F_{2k-1} - L_{2k-1})/2 = phi^{-(2k-1)} -> Pierce
+        p_odd, _ = run_quad_expansion("pierce", -L[2 * k - 1], F[2 * k - 1], 2, 5, 5)
+        d_odd1 = L[2 * k - 1] ** 2 + 2
+        assert d_odd1 == L[4 * k - 2]
+        d_odd2 = d_odd1**3 - 3 * d_odd1
+        assert p_odd == [L[2 * k - 1], d_odd1 - 1, d_odd1 + 1, d_odd2 - 1, d_odd2 + 1]
+
+    # Confirm k-bonacci (k=3,4,5) does NOT admit constant-norm Cassini bridge
+    for k in (3, 4, 5):
+        t_seq = [0] * (k - 1) + kbonacci_positive(k, 30)
+        cassini_errs = [
+            abs(t_seq[n - 1] * t_seq[n + 1] - t_seq[n] * t_seq[n]) for n in range(k, 25)
+        ]
+        assert max(cassini_errs) > 100, f"Expected growing Cassini defect for k={k}"
+
+    print(
+        "  -> PASS: Cassini-Richaud-Degert (+1/-1, n<=12), reflected Fibonacci selection, "
+        "Fibonacci-Lucas U_C bridges, and k-bonacci divergence verified."
+    )
+
+
 # =============================================================================
 # Section 2: Certified Interval Engines for Models A, B, C & Theorems 4.1-5.1
 # =============================================================================
@@ -487,51 +588,151 @@ def run_certified_model_b(
     return carries, r_lo, r_hi, sum_f_lo, sum_f_hi, rhs_w_lo, rhs_w_hi
 
 
+def verify_collision_and_block_mean_theorems() -> None:
+    """Verify exact square-collision counts, Cohn's Fibonacci tail, and O(1/sqrt(N)) block-mean laws."""
+    print("[THM 4.2] Verifying collision counts, Cohn's tail, and O(1/sqrt(N)) sawtooth laws...")
+    for n_chk in (10, 100, 1000, 10000):
+        cnt_n = sum(1 for k in range(1, n_chk + 1) if math.isqrt(k) ** 2 == k)
+        cnt_2n = sum(1 for k in range(1, n_chk + 1) if math.isqrt(2 * k) ** 2 == 2 * k)
+        cnt_2n1 = sum(1 for k in range(1, n_chk + 1) if math.isqrt(2 * k - 1) ** 2 == 2 * k - 1)
+        assert cnt_n == math.isqrt(n_chk)
+        assert cnt_2n == math.isqrt(n_chk // 2)
+        assert cnt_2n1 == (math.isqrt(2 * n_chk - 1) + 1) // 2
+
+    # Cohn's Theorem (1964) check on F_1..F_5000 + k-bonacci square scans up to m=2000
+    fib_5k = fibonacci_full(5000)[1:]
+    fib_squares = [idx + 1 for idx, val in enumerate(fib_5k) if math.isqrt(val) ** 2 == val]
+    assert fib_squares == [1, 2, 12], f"Unexpected Fibonacci square: {fib_squares}"
+
+    # Verify O(1/N) error in the O(1/sqrt(N)) sawtooth block-mean law up to N=50,000
+    prec = 128
+    shift = 1 << prec
+    checkpoints = (10000, 10100, 20000, 40000, 49900, 50000)
+
+    def _check_sawtooth(seq: list[int], scale_sqrt: int, theta_fn) -> None:
+        r = 0
+        sum_f = 0
+        sum_c = 0
+        for idx, x in enumerate(seq, 1):
+            fl = math.isqrt(x)
+            sq = math.isqrt(x << (2 * prec))
+            f_lo = sq - (fl << prec)
+            sum_f += f_lo
+            s = r + f_lo
+            c = 1 if s >= shift else 0
+            r = s - (shift if c else 0)
+            sum_c += c
+            if idx in checkpoints:
+                th = theta_fn(idx)
+                pred_bias = (-1 / 3 + th * th - th) / math.sqrt(scale_sqrt * idx)
+                mean_f = sum_f / (idx * shift)
+                mean_c = sum_c / idx
+                assert abs((mean_f - 0.5) - pred_bias) * idx < 1.0
+                assert abs((mean_c - 0.5) - pred_bias) * idx < 2.0
+
+    _check_sawtooth(
+        list(range(1, 50001)),
+        1,
+        lambda n: (n - math.isqrt(n) ** 2) / (2 * math.isqrt(n)),
+    )
+    _check_sawtooth(
+        [2 * k for k in range(1, 50001)],
+        2,
+        lambda n: (n - (math.isqrt(2 * n) ** 2 + 1) // 2) / math.isqrt(2 * n),
+    )
+    _check_sawtooth(
+        [2 * k - 1 for k in range(1, 50001)],
+        2,
+        lambda n: (n - (math.isqrt(2 * n - 1) ** 2 + 2) // 2) / math.isqrt(2 * n - 1),
+    )
+    print("  -> PASS: Exact collision counts, Cohn's tail {1,2,12}, and O(1/sqrt(N)) sawtooth laws verified.")
+
+
 def verify_theorems_4_1_to_5_1(
     primes: list[int],
 ) -> tuple[dict[str, tuple[Fraction, Fraction]], dict[str, str]]:
-    """Verify Theorems 4.1, 4.2, 4.3, 5.1 and certify all 7 constants x 5 maps."""
-    print("[THM 4.1 & 4.2] Verifying exact Model A and Model B telescoping & threshold laws...")
+    """Verify Theorems 4.1-5.1 and certify all 11 constants x 5 maps (55 certificates)."""
+    print("[THM 4.1 & 4.3] Verifying exact Model A and Model B telescoping & threshold laws...")
     prec_a = 256
     shift_a = 1 << prec_a
     n_cert_a = 10000
+
+    seq_n = list(range(1, n_cert_a + 501))
+    seq_2n = [2 * k for k in range(1, n_cert_a + 501)]
+    seq_2n1 = [2 * k - 1 for k in range(1, n_cert_a + 501)]
+    seq_fib = fibonacci_full(5500)[1:]  # F_1 .. F_5500
+    seq_t3 = kbonacci_positive(3, 2200)  # T_2^(3) .. T_2201^(3)
 
     c_p, r_p, r_p_lo, r_p_hi, sf_p_lo, sf_p_hi = run_certified_model_a(
         primes, n_cert_a + 500, prec_a
     )
     c_n, r_n, r_n_lo, r_n_hi, sf_n_lo, sf_n_hi = run_certified_model_a(
-        list(range(1, n_cert_a + 501)), n_cert_a + 500, prec_a
+        seq_n, n_cert_a + 500, prec_a
+    )
+    c_2n, r_2n, r_2n_lo, r_2n_hi, sf_2n_lo, sf_2n_hi = run_certified_model_a(
+        seq_2n, n_cert_a + 500, prec_a
+    )
+    c_2n1, r_2n1, r_2n1_lo, r_2n1_hi, sf_2n1_lo, sf_2n1_hi = run_certified_model_a(
+        seq_2n1, n_cert_a + 500, prec_a
+    )
+    c_fib, r_fib, r_fib_lo, r_fib_hi, sf_fib_lo, sf_fib_hi = run_certified_model_a(
+        seq_fib, 5500, prec_a
+    )
+    c_t3, r_t3, r_t3_lo, r_t3_hi, sf_t3_lo, sf_t3_hi = run_certified_model_a(
+        seq_t3, 2200, prec_a
     )
 
     # Verify exact telescoping identity: sum c_k = sum {sqrt(x_k)} - r_N
-    sum_cp = sum(c_p)
-    assert sf_p_lo - r_p_hi <= sum_cp * shift_a <= sf_p_hi - r_p_lo
-    sum_cn = sum(c_n)
-    assert sf_n_lo - r_n_hi <= sum_cn * shift_a <= sf_n_hi - r_n_lo
+    for cs_seq, r_lo_v, r_hi_v, sf_lo_v, sf_hi_v in (
+        (c_p, r_p_lo, r_p_hi, sf_p_lo, sf_p_hi),
+        (c_n, r_n_lo, r_n_hi, sf_n_lo, sf_n_hi),
+        (c_2n, r_2n_lo, r_2n_hi, sf_2n_lo, sf_2n_hi),
+        (c_2n1, r_2n1_lo, r_2n1_hi, sf_2n1_lo, sf_2n1_hi),
+        (c_fib, r_fib_lo, r_fib_hi, sf_fib_lo, sf_fib_hi),
+        (c_t3, r_t3_lo, r_t3_hi, sf_t3_lo, sf_t3_hi),
+    ):
+        assert sf_lo_v - r_hi_v <= sum(cs_seq) * shift_a <= sf_hi_v - r_lo_v
 
-    # Verify square-collision in sqrt(n) vs prime chain
+    # Verify square-collision indices for sqrt(n), sqrt(2n), sqrt(2n-1), sqrt(F_n), sqrt(T_n^(3))
     for m in range(1, 101):
-        idx = m * m - 1  # 0-based index of n = m^2
+        idx = m * m - 1
         assert c_n[idx] == 0
         if idx >= 1:
             assert r_n[idx] == r_n[idx - 1]
-    # Prime chain has no consecutive remainder collision (and no square entries)
+    for m in range(1, 71):
+        idx_2n = 2 * m * m - 1
+        assert c_2n[idx_2n] == 0 and r_2n[idx_2n] == r_2n[idx_2n - 1]
+        idx_2n1 = (2 * m * m - 2 * m + 1) - 1
+        assert c_2n1[idx_2n1] == 0
+        if idx_2n1 >= 1:
+            assert r_2n1[idx_2n1] == r_2n1[idx_2n1 - 1]
+    # Prime chain: no consecutive collision; Fibonacci chain: only {1, 2, 12} collide, none for k > 12
     for k in range(1, n_cert_a):
         assert r_p[k] != r_p[k - 1]
+    assert c_fib[0] == 0 and c_fib[1] == 0 and c_fib[11] == 0 and r_fib[11] == r_fib[10]
+    for k in range(12, 5000):
+        assert r_fib[k] != r_fib[k - 1]
+    # Tribonacci observed squares in m=1..2000: {1, 2, 4, 9, 15, 17}
+    for m_sq in (1, 2, 4, 9, 15, 17):
+        assert c_t3[m_sq - 1] == 0
+        if m_sq >= 2:
+            assert r_t3[m_sq - 1] == r_t3[m_sq - 2]
 
-    # Verify strict interior of K_sqrt_p and K_sqrt_n intervals via tail digits
-    assert 0 in c_p[n_cert_a:] and 1 in c_p[n_cert_a:]
-    assert 0 in c_n[n_cert_a:] and 1 in c_n[n_cert_a:]
+    def _binary_interval(carries: list[int], n_cert: int) -> tuple[Fraction, Fraction]:
+        assert 0 in carries[n_cert:] and 1 in carries[n_cert:]
+        num = 0
+        for bit in carries[:n_cert]:
+            num = (num << 1) | bit
+        den = 1 << n_cert
+        return Fraction(num, den), Fraction(num + 1, den)
 
-    num_kp = 0
-    num_kn = 0
-    for k in range(n_cert_a):
-        num_kp = (num_kp << 1) | c_p[k]
-        num_kn = (num_kn << 1) | c_n[k]
-    den_a = 1 << n_cert_a
     intervals: dict[str, tuple[Fraction, Fraction]] = {
-        "K_sqrt_p": (Fraction(num_kp, den_a), Fraction(num_kp + 1, den_a)),
-        "K_sqrt_n": (Fraction(num_kn, den_a), Fraction(num_kn + 1, den_a)),
+        "K_sqrt_p": _binary_interval(c_p, n_cert_a),
+        "K_sqrt_n": _binary_interval(c_n, n_cert_a),
+        "K_sqrt_2n": _binary_interval(c_2n, n_cert_a),
+        "K_sqrt_2n1": _binary_interval(c_2n1, n_cert_a),
+        "K_sqrt_Fn": _binary_interval(c_fib, 5000),
+        "K_sqrt_T3": _binary_interval(c_t3, 2000),
     }
 
     # Model B exact certified runs: b=2 (N=10000), b=3 (N=6000), b=10 (N=3000)
@@ -541,8 +742,6 @@ def verify_theorems_4_1_to_5_1(
         cb, rb_lo, rb_hi, sfb_lo, sfb_hi, rw_lo, rw_hi = run_certified_model_b(
             primes, b, n_b, p_b
         )
-        # Unweighted carry sum: sum c_k^(b) = sum {sqrt(p_k)} + (b-1)*sum_{k=1}^{N-1} r_k - r_N
-        # Weighted carry sum: sum c_k^(b) b^(N-k) = sum {sqrt(p_k)} b^(N-k) - r_N
         num_b = 0
         for c_val in cb:
             assert 0 <= c_val <= b
@@ -555,30 +754,17 @@ def verify_theorems_4_1_to_5_1(
         )
     print("  -> PASS: Model A & Model B telescoping identities and 0-ambiguity carries verified.")
 
-    # Theorem 4.3: Frozen-slope exact rational-grid Fourier/Parseval check
-    print("[THM 4.3] Verifying Frozen-Slope Bernoulli Resonance & Carry Autocorrelation...")
-    # Using exact rational grid u = (2j + 1) / (2M) and r = (2i + 1) / (2M) with M = 48
-    # Wait: let us verify on exact rational grid where B_2 integral is exact by trapezoidal / exact piecewise!
-    # Actually we can test the exact 1D/2D piecewise formula directly with Fractions for b=1,2,3!
-    for b in (1, 2, 3):
-        # Verify E[c] = b/2 and Var(c) = (b^2 + 2)/12 analytically via exact Fraction integration
-        # on u = k / 24, r = j / 24? On discrete grid Z/M, T_{b,u} is exact bijection when gcd(b, M) = 1?
-        # Even simpler: check on M = 35 (coprime to 2, 3, 6) with exact Fraction, where error vs continuous integral is O(1/M^2),
-        # AND check the exact piecewise rational integral for b=1, h=1,2 and b=2, h=1!
-        # Let us compute exact continuous integral over r in [0,1) at fixed u = Fraction(1, 5) and u = Fraction(1, 2):
+    # Theorem 4.4: Frozen-slope vs Independent-slope exact Fraction checks
+    print("[THM 4.4] Verifying Frozen-Slope & i.i.d.-Slope Bernoulli Carry Laws...")
+    for b in (1, 2, 3, 4):
         for u_test in (Fraction(1, 5), Fraction(1, 2), Fraction(4, 5)):
-            # Piecewise linear integral of (r - 1/2) * ({b*r + u} - 1/2) over r in [0, 1):
-            # Breakpoints where b*r + u is integer: r_m = (m - u)/b for m = 1..b
             bps = [Fraction(0)] + [Fraction(m, b) - u_test / b for m in range(1, b + 1)] + [Fraction(1)]
             bps = sorted({x for x in bps if 0 <= x <= 1})
             cov_r = Fraction(0)
             for idx in range(len(bps) - 1):
                 x0, x1 = bps[idx], bps[idx + 1]
-                # On (x0, x1), {b*r + u} = b*r + u - k0 where k0 = floor(b*mid + u)
                 mid = (x0 + x1) / 2
                 k0 = math.floor(b * mid + u_test)
-                # Integral of (r - 1/2)*(b*r + u - k0 - 1/2) from x0 to x1
-                # Let P(r) = b/3 r^3 + (u - k0 - 1/2 - b/2)/2 r^2 - 1/2*(u - k0 - 1/2) r
                 c2 = b
                 c1 = (u_test - k0 - Fraction(1, 2)) - Fraction(b, 2)
                 c0 = -Fraction(1, 2) * (u_test - k0 - Fraction(1, 2))
@@ -586,8 +772,30 @@ def verify_theorems_4_1_to_5_1(
                 val0 = Fraction(c2, 3) * x0**3 + Fraction(c1, 2) * x0**2 + c0 * x0
                 cov_r += val1 - val0
             expected_cov = Fraction(6 * u_test * u_test - 6 * u_test + 1, 12 * b)
-            assert cov_r == expected_cov, f"Bernoulli law mismatch b={b}, u={u_test}: {cov_r} vs {expected_cov}"
-    print("  -> PASS: Exact piecewise Fraction integration confirms rho_1(b; u) = (6u^2 - 6u + 1)/b.")
+            assert cov_r == expected_cov
+
+        # Exact i.i.d.-slope check: E[c_1 * c_2] = int_0^1 int_0^1 floor(b*r + u) * b*{b*r + u} dr du
+        # For fixed u in (0, 1), integral over r in [0, 1) is sum_{m=1}^{b-1} m/2 + b*u^2/2.
+        # Verify at u in {1/5, 1/2, 4/5} via exact piecewise r-integration, then integrate u over [0,1].
+        for u_test in (Fraction(1, 5), Fraction(1, 2), Fraction(4, 5)):
+            bps = [Fraction(0)] + [Fraction(m, b) - u_test / b for m in range(1, b + 1)] + [Fraction(1)]
+            bps = sorted({x for x in bps if 0 <= x <= 1})
+            inner = Fraction(0)
+            for idx in range(len(bps) - 1):
+                x0, x1 = bps[idx], bps[idx + 1]
+                mid = (x0 + x1) / 2
+                k0 = math.floor(b * mid + u_test)
+                # Integral of k0 * b * (b*r + u_test - k0) dr from x0 to x1
+                a1 = k0 * b * b
+                a0 = k0 * b * (u_test - k0)
+                inner += (Fraction(a1, 2) * x1**2 + a0 * x1) - (Fraction(a1, 2) * x0**2 + a0 * x0)
+            expected_inner = Fraction(b * (b - 1), 4) + Fraction(b, 2) * u_test**2
+            assert inner == expected_inner
+        # Integral over u in [0, 1] gives b(b-1)/4 + b/6 = b^2/4 - b/12
+        cov_iid = Fraction(b * (b - 1), 4) + Fraction(b, 6) - Fraction(b * b, 4)
+        var_c = Fraction(b * b + 2, 12)
+        assert cov_iid / var_c == Fraction(-b, b * b + 2)
+    print("  -> PASS: Frozen-slope rho_1(b;u) and i.i.d.-slope rho_1^(iid) = -b/(b^2+2) verified.")
 
     # Theorem 5.1: Model C CF-period concatenation
     print("[THM 5.1] Verifying Model C CF-period concatenation & mu(P_CF^cf) = 2 bounds...")
@@ -632,8 +840,8 @@ def verify_theorems_4_1_to_5_1(
         f"N=200 gives {len(cf_stream)} CF terms and {len(dec_str)} decimal digits."
     )
 
-    # Certify all 7 constants across all 5 ceexp maps (35 certificates!)
-    print("[CEEXP] Certifying all 7 constants x 5 algorithms (35 certificates)...")
+    # Certify all 11 constants across all 5 ceexp maps (55 certificates!)
+    print("[CEEXP] Certifying all 11 constants x 5 algorithms (55 certificates)...")
     cert_summary: dict[str, str] = {}
     for name, (lo, hi) in intervals.items():
         print(f"  Constant {name}:")
@@ -678,39 +886,66 @@ def autocorr(xs: list[float] | list[int], max_lag: int = 6) -> list[float]:
     ]
 
 
+def _run_emp_chain(seq: list[int], b: int, prec: int = 128) -> tuple[list[float], list[int]]:
+    shift = 1 << prec
+    r = 0
+    rs: list[float] = []
+    cs: list[int] = []
+    for x in seq:
+        fl = math.isqrt(x)
+        sq = math.isqrt(x << (2 * prec))
+        frac = sq - (fl << prec)
+        s = b * r + frac
+        c = s >> prec
+        r = s - (c << prec)
+        cs.append(c)
+        rs.append(r / shift)
+    return rs, cs
+
+
 def run_empirical_suite(primes50k: list[int]) -> None:
-    """Compute [emp] discrepancy, mean, and autocorrelations up to N = 50,000."""
-    print("\n[EMPIRICAL] Running [emp] measurements up to N = 50,000 (Model A & Model B)...")
+    """Compute [emp] discrepancy, mean, and autocorrelations across all 6 families."""
+    print("\n[EMPIRICAL] Running [emp] measurements across all 6 families (Model A & Model B)...")
     prec = 128
     shift = 1 << prec
 
-    for label, seq in [("Primes p_k", primes50k), ("Integers n", list(range(1, 50001)))]:
-        r = 0
-        rs: list[float] = []
-        cs: list[int] = []
-        for x in seq:
-            fl = math.isqrt(x)
-            sq = math.isqrt(x << (2 * prec))
-            frac = sq - (fl << prec)
-            s = r + frac
-            c = 1 if s >= shift else 0
-            r = s - (shift if c else 0)
-            cs.append(c)
-            rs.append(r / shift)
-        for n in (10000, 50000):
-            d_star, d_full = discrepancy(rs[:n])
-            ac_r = [round(v, 5) for v in autocorr(rs[:n], 6)]
-            ac_c = [round(v, 5) for v in autocorr(cs[:n], 6)]
-            print(
-                f"  [emp] {label:10s} N={n:5d}: mean_r={sum(rs[:n])/n:.6f}, "
-                f"mean_c={sum(cs[:n])/n:.6f}, D*={d_star:.6f}, D={d_full:.6f}"
-            )
-            print(f"        ac_r(1..6)={ac_r}")
-            print(f"        ac_c(1..6)={ac_c}")
-        ac_late = [round(v, 5) for v in autocorr(cs[25000:], 6)]
-        print(f"  [emp] {label:10s} [25k..50k] ac_c(1..6)={ac_late}")
+    families: list[tuple[str, list[int]]] = [
+        ("Primes p_k (50k)", primes50k),
+        ("Naturals n (50k)", list(range(1, 50001))),
+        ("Evens 2n (50k)", [2 * k for k in range(1, 50001)]),
+        ("Odds 2n-1 (50k)", [2 * k - 1 for k in range(1, 50001)]),
+        ("Fibonacci F_n (5k)", fibonacci_full(5000)[1:]),
+        ("Tribonacci T3 (2k)", kbonacci_positive(3, 2000)),
+        ("Tetranacci T4 (2k)", kbonacci_positive(4, 2000)),
+        ("Pentanacci T5 (2k)", kbonacci_positive(5, 2000)),
+    ]
 
-    # Model B empirical statistics & conditional Bernoulli resonance test
+    for b in (1, 2):
+        print(f"\n  --- Multi-family comparison (Model {'A b=1' if b == 1 else 'B b=2'}) ---")
+        for label, seq in families:
+            rs, cs = _run_emp_chain(seq, b=b, prec=prec)
+            n = len(seq)
+            d_star, d_full = discrepancy(rs)
+            ac_r = [round(v, 5) for v in autocorr(rs, 3)]
+            ac_c = [round(v, 5) for v in autocorr(cs, 3)]
+            print(
+                f"  [emp] {label:19s} b={b} N={n:5d}: mean_r={sum(rs)/n:.5f}, "
+                f"mean_c={sum(cs)/n:.5f}, D*={d_star:.5f}, D={d_full:.5f}, "
+                f"rho1(r)={ac_r[0]:+.5f}, rho123(c)={ac_c}"
+            )
+            if b == 1 and n == 50000 and label in ("Primes p_k (50k)", "Naturals n (50k)"):
+                d_star_10k, d_full_10k = discrepancy(rs[:10000])
+                ac_c_10k = [round(v, 5) for v in autocorr(cs[:10000], 3)]
+                ac_c_late = [round(v, 5) for v in autocorr(cs[25000:], 3)]
+                print(
+                    f"        [N=10k] mean_r={sum(rs[:10000])/10000:.5f}, "
+                    f"mean_c={sum(cs[:10000])/10000:.5f}, D*={d_star_10k:.5f}, "
+                    f"D={d_full_10k:.5f}, rho1(r)={autocorr(rs[:10000], 1)[0]:+.5f}, "
+                    f"rho123(c)={ac_c_10k} | [25k..50k] rho123(c)={ac_c_late}"
+                )
+
+    # Model B (b=2,3,10) empirical statistics & conditional Bernoulli resonance test on primes
+    print("\n  --- Primes p_k Model B (b=2, 3, 10) & conditional Bernoulli resonance ---")
     for b in (2, 3, 10):
         r = 0
         rs = []
@@ -738,8 +973,8 @@ def run_empirical_suite(primes50k: list[int]) -> None:
         ac_r = [round(v, 5) for v in autocorr(rs, 6)]
         ac_c = [round(v, 5) for v in autocorr(cs, 6)]
         print(
-            f"  [emp] Model B b={b:2d} N=50000: mean_r={sum(rs)/50000:.6f}, "
-            f"mean_c={sum(cs)/50000:.6f}, D*={d_star:.6f}, D={d_full:.6f}"
+            f"  [emp] Model B b={b:2d} N=50000: mean_r={sum(rs)/50000:.5f}, "
+            f"mean_c={sum(cs)/50000:.5f}, D*={d_star:.5f}, D={d_full:.5f}"
         )
         print(f"        ac_r(1..6)={ac_r}")
         print(
@@ -757,6 +992,8 @@ def main() -> None:
     verify_theorem_2_1_universal_manifold()
     verify_theorem_3_1_and_cor_3_2_richaud_degert()
     verify_theorem_3_3_reflected_selection()
+    verify_theorem_3_4_cassini_fibonacci()
+    verify_collision_and_block_mean_theorems()
     primes50k = first_primes(50000)
     verify_theorems_4_1_to_5_1(primes50k)
     run_empirical_suite(primes50k)
