@@ -7,17 +7,22 @@ import unittest
 import ceexp
 from ceexp import (
     DiscriminantBridgeResult,
+    bivariate_nicolian,
     certify_legendre_constant,
     discriminant_bridge,
+    fractional_linear_nicolian,
     fractional_nicolian,
     half_nicolian,
     hypercube_corner_rank,
     inverse_nicolian,
     is_full_product_lattice,
+    iterated_inverse_nicolian,
     kth_power_nicolian,
     legendre_bitstream,
+    matrix_nicolian_gl2,
     nicolian,
     partial_nicolian,
+    power_nicolian,
     verify_certificate,
 )
 
@@ -155,6 +160,157 @@ class TestNicolianOperators(unittest.TestCase):
         self.assertEqual(ver.status, "OK")
         self.assertGreater(len(cert.terms), 10)
 
+    def test_fractional_linear_nicolian_exact_fraction_and_float(self) -> None:
+        # Exact Fraction avoids IEEE-754 float drift: 180 * 0.7 = 125.99999999999999 < 126!
+        exact = fractional_linear_nicolian(181, base=2, alpha=Fraction(7, 10))
+        self.assertIsInstance(exact, Fraction)
+        self.assertEqual(exact, Fraction(pow(2, 126, 181), 181))
+        drifted = fractional_linear_nicolian(181, base=2, alpha=0.7)
+        self.assertEqual(drifted, Fraction(pow(2, 125, 181), 181))
+        self.assertNotEqual(exact, drifted)
+
+        # Compatibility with half_nicolian and fractional_nicolian on odd primes
+        for p in (5, 7, 11, 13, 29, 31):
+            for b in (2, 3, 5):
+                if b % p == 0:
+                    continue
+                self.assertEqual(
+                    fractional_linear_nicolian(p, b, Fraction(1, 2)),
+                    half_nicolian(b, p),
+                )
+                self.assertEqual(
+                    fractional_linear_nicolian(p, b, Fraction(1, 3)),
+                    fractional_nicolian(b, 3, p),
+                )
+                self.assertEqual(fractional_linear_nicolian(p, b, Fraction(0)), Fraction(1, p))
+                self.assertEqual(fractional_linear_nicolian(p, b, Fraction(1)), Fraction(1, p))
+
+        # Exact rational probe 0.3982 = 1991/5000 (exp08)
+        self.assertEqual(
+            fractional_linear_nicolian(10007, 2, Fraction(1991, 5000)),
+            Fraction(pow(2, (10006 * 1991) // 5000, 10007), 10007),
+        )
+
+    def test_power_nicolian(self) -> None:
+        self.assertEqual(power_nicolian(4, base=2, alpha=1.5), Fraction(0))
+        self.assertEqual(power_nicolian(9, base=2, alpha=1.5), Fraction(pow(2, 27, 9), 9))
+        self.assertEqual(power_nicolian(9, base=2, alpha=Fraction(3, 2)), Fraction(pow(2, 27, 9), 9))
+        self.assertEqual(power_nicolian(5, base=3, alpha=2.0), kth_power_nicolian(3, 2, 5))
+        self.assertEqual(power_nicolian(5, base=3, alpha=2), kth_power_nicolian(3, 2, 5))
+        self.assertEqual(power_nicolian(10, base=3, alpha=0.5), Fraction(pow(3, 3, 10), 10))
+
+    def test_bivariate_nicolian_diagonal_ridges_and_independence(self) -> None:
+        # Dependent bases (2, 4): diagonal ridge alpha + 2*beta == 1 -> N_{2,4} == 1/p
+        for p in (11, 31, 41, 61, 71, 101):
+            self.assertEqual(
+                bivariate_nicolian(p, 2, 4, Fraction(1, 5), Fraction(2, 5)),
+                Fraction(1, p),
+            )
+            self.assertEqual(
+                bivariate_nicolian(p, 2, 4, Fraction(3, 5), Fraction(1, 5)),
+                Fraction(1, p),
+            )
+        for p in (7, 13, 19, 31, 37):
+            self.assertEqual(
+                bivariate_nicolian(p, 2, 4, Fraction(1, 3), Fraction(1, 3)),
+                Fraction(1, p),
+            )
+        for p in (5, 13, 17, 29, 37):
+            self.assertEqual(
+                bivariate_nicolian(p, 2, 4, Fraction(1, 2), Fraction(1, 4)),
+                Fraction(1, p),
+            )
+
+        # Independent bases (2, 3) do NOT collapse to 1/p on the (2,4) ridge
+        self.assertEqual(
+            bivariate_nicolian(11, 2, 3, Fraction(1, 5), Fraction(2, 5)),
+            Fraction(5, 11),
+        )
+        # Marginal reduction when beta = 0
+        for p in (7, 11, 13, 17):
+            self.assertEqual(
+                bivariate_nicolian(p, 3, 5, Fraction(1, 3), Fraction(0)),
+                fractional_linear_nicolian(p, 3, Fraction(1, 3)),
+            )
+
+    def test_matrix_nicolian_gl2_fibonacci_split_vs_inert(self) -> None:
+        fib_mat = (1, 1, 1, 0)
+        split_primes = (11, 19, 29, 31, 41, 59, 61, 71, 79, 89, 101)
+        inert_primes = (7, 13, 17, 23, 37, 43, 47, 53, 67, 73, 83)
+
+        # Split primes (p = +-1 mod 5): F^{p-1} == I mod p
+        for p in split_primes:
+            res = matrix_nicolian_gl2(fib_mat, p, Fraction(1), use_p_plus_1=False)
+            self.assertTrue(res["is_identity"], f"Split prime p={p} failed F^(p-1)==I")
+            self.assertFalse(res["is_neg_identity"])
+            self.assertEqual(res["matrix"], (1, 0, 0, 1))
+            self.assertEqual(res["trace"], Fraction(2, p))
+            self.assertEqual(res["det"], 1)
+            self.assertEqual(res["exponent"], p - 1)
+
+            # At alpha = 1/2: if p == 1 (mod 4), F^{(p-1)/2} == +-I; if p == 3 (mod 4), det == -1 and trace == 0
+            half_res = matrix_nicolian_gl2(fib_mat, p, Fraction(1, 2), use_p_plus_1=False)
+            if p % 4 == 1:
+                self.assertTrue(half_res["is_identity"] or half_res["is_neg_identity"])
+                self.assertEqual(half_res["det"], 1)
+            else:
+                self.assertFalse(half_res["is_identity"])
+                self.assertFalse(half_res["is_neg_identity"])
+                self.assertEqual(half_res["det"], p - 1)
+                self.assertEqual(half_res["trace"], Fraction(0, p))
+
+        # Inert primes (p = +-2 mod 5): F^{p-1} != I, while F^{p+1} == -I mod p
+        for p in inert_primes:
+            res_m1 = matrix_nicolian_gl2(fib_mat, p, Fraction(1), use_p_plus_1=False)
+            self.assertFalse(res_m1["is_identity"])
+
+            res_p1 = matrix_nicolian_gl2(fib_mat, p, Fraction(1), use_p_plus_1=True)
+            self.assertTrue(res_p1["is_neg_identity"], f"Inert prime p={p} failed F^(p+1)==-I")
+            self.assertFalse(res_p1["is_identity"])
+            self.assertEqual(res_p1["matrix"], (p - 1, 0, 0, p - 1))
+            self.assertEqual(res_p1["trace"], Fraction(p - 2, p))
+            self.assertEqual(res_p1["det"], 1)
+            self.assertEqual(res_p1["exponent"], p + 1)
+
+        # Exponent 0 gives identity; p=2 has +I == -I in F_2
+        res_zero = matrix_nicolian_gl2(fib_mat, 7, Fraction(0))
+        self.assertTrue(res_zero["is_identity"])
+        self.assertEqual(res_zero["exponent"], 0)
+        res_p2 = matrix_nicolian_gl2(fib_mat, 2, Fraction(1), use_p_plus_1=True)
+        self.assertTrue(res_p2["is_identity"])
+        self.assertTrue(res_p2["is_neg_identity"])
+
+    def test_iterated_inverse_nicolian(self) -> None:
+        # Exact prime-chain orbits for base=2
+        self.assertEqual(iterated_inverse_nicolian(5, base=2, steps=5), [Fraction(3, 5), Fraction(2, 3)])
+        self.assertEqual(iterated_inverse_nicolian(7, base=2, steps=5), [Fraction(4, 7)])
+        self.assertEqual(iterated_inverse_nicolian(13, base=2, steps=5), [Fraction(7, 13), Fraction(4, 7)])
+        self.assertEqual(
+            iterated_inverse_nicolian(73, base=2, steps=5),
+            [Fraction(37, 73), Fraction(19, 37), Fraction(10, 19)],
+        )
+        # Step truncation
+        self.assertEqual(
+            iterated_inverse_nicolian(73, base=2, steps=2),
+            [Fraction(37, 73), Fraction(19, 37)],
+        )
+        # Composite intermediate step (17 -> 9, inverse_nicolian(2, 9) = 8/9 -> stops at 8)
+        self.assertEqual(
+            iterated_inverse_nicolian(17, base=2, steps=5),
+            [Fraction(9, 17), Fraction(8, 9)],
+        )
+        # Base 3 orbit: 7 -> 5/7 -> 2/5 -> 1/2
+        self.assertEqual(
+            iterated_inverse_nicolian(7, base=3, steps=5),
+            [Fraction(5, 7), Fraction(2, 5), Fraction(1, 2)],
+        )
+        # Every step matches inverse_nicolian(base, cur)
+        orbit = iterated_inverse_nicolian(73, base=5, steps=6)
+        cur = 73
+        for term in orbit:
+            self.assertEqual(term, inverse_nicolian(5, cur))
+            cur = term.numerator
+
     def test_validation_errors(self) -> None:
         with self.assertRaises(TypeError):
             nicolian(True, 5)  # type: ignore[arg-type]
@@ -172,6 +328,53 @@ class TestNicolianOperators(unittest.TestCase):
             is_full_product_lattice(())
         with self.assertRaises(ValueError):
             hypercube_corner_rank(())
+        # New v1.6 operators validation
+        with self.assertRaises(ValueError):
+            fractional_linear_nicolian(1, 2, Fraction(1, 2))
+        with self.assertRaises(ValueError):
+            fractional_linear_nicolian(7, 1, Fraction(1, 2))
+        with self.assertRaises(ValueError):
+            fractional_linear_nicolian(7, 2, Fraction(-1, 2))
+        with self.assertRaises(ValueError):
+            fractional_linear_nicolian(7, 2, 1.1)
+        with self.assertRaises(ValueError):
+            fractional_linear_nicolian(7, 2, float("nan"))
+        with self.assertRaises(TypeError):
+            fractional_linear_nicolian(7, 2, True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            power_nicolian(1, 2, 1.5)
+        with self.assertRaises(ValueError):
+            power_nicolian(5, 1, 1.5)
+        with self.assertRaises(ValueError):
+            power_nicolian(5, 2, 0.0)
+        with self.assertRaises(ValueError):
+            power_nicolian(5, 2, float("inf"))
+        with self.assertRaises(TypeError):
+            power_nicolian(5, 2, False)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            bivariate_nicolian(1, 2, 3, Fraction(1, 2), Fraction(1, 2))
+        with self.assertRaises(ValueError):
+            bivariate_nicolian(7, 2, 3, Fraction(3, 2), Fraction(1, 2))
+        with self.assertRaises(ValueError):
+            bivariate_nicolian(7, 2, 3, Fraction(1, 2), -0.1)
+        with self.assertRaises(ValueError):
+            matrix_nicolian_gl2((1, 2, 3), 5)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            matrix_nicolian_gl2("1234", 5)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            matrix_nicolian_gl2((2, 0, 0, 2), 4)
+        with self.assertRaises(ValueError):
+            matrix_nicolian_gl2((1, 1, 1, 0), 1)
+        with self.assertRaises(ValueError):
+            matrix_nicolian_gl2((1, 1, 1, 0), 5, Fraction(3, 2))
+        with self.assertRaises(TypeError):
+            matrix_nicolian_gl2((1, 1, 1, 0), 5, use_p_plus_1="yes")  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            iterated_inverse_nicolian(4, base=2, steps=5)
+        with self.assertRaises(ValueError):
+            iterated_inverse_nicolian(1, base=2, steps=5)
+        with self.assertRaises(ValueError):
+            iterated_inverse_nicolian(7, base=2, steps=0)
 
 
 if __name__ == "__main__":

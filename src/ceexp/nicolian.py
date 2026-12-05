@@ -25,17 +25,22 @@ from .residue import legendre
 
 __all__ = [
     "DiscriminantBridgeResult",
+    "bivariate_nicolian",
     "certify_legendre_constant",
     "discriminant_bridge",
+    "fractional_linear_nicolian",
     "fractional_nicolian",
     "half_nicolian",
     "hypercube_corner_rank",
     "inverse_nicolian",
     "is_full_product_lattice",
+    "iterated_inverse_nicolian",
     "kth_power_nicolian",
     "legendre_bitstream",
+    "matrix_nicolian_gl2",
     "nicolian",
     "partial_nicolian",
+    "power_nicolian",
 ]
 
 # Quadratic-reciprocity residue tables for fast Legendre bit-stream generation:
@@ -60,6 +65,81 @@ def _require_int(value: object, name: str, *, min_value: int | None = None) -> i
     if min_value is not None and value < min_value:
         raise ValueError(f"{name} must be >= {min_value}, got {value}")
     return value
+
+
+def _linear_exponent(order: int, alpha: Fraction | float, name: str = "alpha") -> int:
+    """Compute exact floor(order * alpha) for alpha in [0, 1].
+
+    Uses exact integer multiplication and floor division when `alpha` is a
+    `Fraction` (or `int`), avoiding floating-point rounding drift.
+    """
+    if isinstance(alpha, bool):
+        raise TypeError(f"{name} must be a Fraction or float, got bool")
+    if isinstance(alpha, Fraction):
+        if alpha < 0 or alpha > 1:
+            raise ValueError(f"{name} must satisfy 0 <= {name} <= 1, got {alpha}")
+        return (order * alpha.numerator) // alpha.denominator
+    if isinstance(alpha, int):
+        if alpha < 0 or alpha > 1:
+            raise ValueError(f"{name} must satisfy 0 <= {name} <= 1, got {alpha}")
+        return order * alpha
+    if isinstance(alpha, float):
+        if not math.isfinite(alpha) or alpha < 0.0 or alpha > 1.0:
+            raise ValueError(f"{name} must satisfy 0 <= {name} <= 1, got {alpha}")
+        return math.floor(order * alpha)
+    raise TypeError(f"{name} must be a Fraction or float, got {type(alpha).__name__}")
+
+
+def _power_exponent(n: int, alpha: float | Fraction, name: str = "alpha") -> int:
+    """Compute floor(n**alpha) for alpha > 0, handling Fraction/int/float cleanly."""
+    if isinstance(alpha, bool):
+        raise TypeError(f"{name} must be a float or Fraction, got bool")
+    if isinstance(alpha, Fraction):
+        if alpha <= 0:
+            raise ValueError(f"{name} must be > 0, got {alpha}")
+        if alpha.denominator == 1:
+            return int(n ** alpha.numerator)
+        return int(n ** float(alpha) + 1e-12)
+    if isinstance(alpha, int):
+        if alpha <= 0:
+            raise ValueError(f"{name} must be > 0, got {alpha}")
+        return int(n**alpha)
+    if isinstance(alpha, float):
+        if not math.isfinite(alpha) or alpha <= 0.0:
+            raise ValueError(f"{name} must be > 0, got {alpha}")
+        return int(n**alpha + 1e-12)
+    raise TypeError(f"{name} must be a float or Fraction, got {type(alpha).__name__}")
+
+
+def _mat2_mul_mod(
+    a: tuple[int, int, int, int],
+    b: tuple[int, int, int, int],
+    mod: int,
+) -> tuple[int, int, int, int]:
+    """Multiply two 2x2 matrices (m00, m01, m10, m11) modulo `mod`."""
+    return (
+        (a[0] * b[0] + a[1] * b[2]) % mod,
+        (a[0] * b[1] + a[1] * b[3]) % mod,
+        (a[2] * b[0] + a[3] * b[2]) % mod,
+        (a[2] * b[1] + a[3] * b[3]) % mod,
+    )
+
+
+def _mat2_pow_mod(
+    matrix: tuple[int, int, int, int],
+    exp: int,
+    mod: int,
+) -> tuple[int, int, int, int]:
+    """Compute `matrix^exp mod mod` via exact integer binary exponentiation."""
+    res = (1 % mod, 0, 0, 1 % mod)
+    cur = (matrix[0] % mod, matrix[1] % mod, matrix[2] % mod, matrix[3] % mod)
+    e = exp
+    while e > 0:
+        if e & 1:
+            res = _mat2_mul_mod(res, cur, mod)
+        cur = _mat2_mul_mod(cur, cur, mod)
+        e >>= 1
+    return res
 
 
 def _squarefree_prime_factors(n: int) -> list[int]:
@@ -459,3 +539,137 @@ def certify_legendre_constant(
     lo = Fraction(num, den)
     hi = Fraction(num + 1, den)
     return certify_rational_interval(algorithm, lo, hi, max_terms=max_terms)
+
+
+def fractional_linear_nicolian(
+    p: int,
+    base: int = 2,
+    alpha: Fraction | float = Fraction(1, 2),
+) -> Fraction:
+    """Exact fractional linear Nicolian operator N_b^{(alpha, lin)}(p).
+
+    Computes ``Fraction(pow(base, floor((p - 1) * alpha), p), p)`` for
+    ``p >= 2``, ``base >= 2``, and ``0 <= alpha <= 1``. When ``alpha`` is a
+    ``Fraction``, uses exact integer arithmetic ``((p - 1) * num) // den``
+    without floating-point rounding drift.
+    """
+    p_i = _require_int(p, "p", min_value=2)
+    b_i = _require_int(base, "base", min_value=2)
+    exp = _linear_exponent(p_i - 1, alpha, "alpha")
+    return Fraction(pow(b_i, exp, p_i), p_i)
+
+
+def power_nicolian(
+    n: int,
+    base: int = 2,
+    alpha: float | Fraction = 1.5,
+) -> Fraction:
+    """Exact continuous-power Nicolian operator N_b^{[alpha]}(n).
+
+    Computes ``Fraction(pow(base, floor(n**alpha), n), n)`` for ``n >= 2``,
+    ``base >= 2``, and ``alpha > 0``.
+    """
+    n_i = _require_int(n, "n", min_value=2)
+    b_i = _require_int(base, "base", min_value=2)
+    exp = _power_exponent(n_i, alpha, "alpha")
+    return Fraction(pow(b_i, exp, n_i), n_i)
+
+
+def bivariate_nicolian(
+    p: int,
+    b1: int = 2,
+    b2: int = 3,
+    alpha: Fraction | float = Fraction(1, 2),
+    beta: Fraction | float = Fraction(1, 2),
+) -> Fraction:
+    """Exact 2D bivariate Nicolian operator N_{b1, b2}^{(alpha, beta)}(p).
+
+    Computes ``Fraction((pow(b1, e1, p) * pow(b2, e2, p)) % p, p)`` where
+    ``e1 = floor((p - 1) * alpha)`` and ``e2 = floor((p - 1) * beta)`` using
+    exact integer arithmetic whenever ``alpha`` or ``beta`` is a ``Fraction``.
+    """
+    p_i = _require_int(p, "p", min_value=2)
+    b1_i = _require_int(b1, "b1", min_value=2)
+    b2_i = _require_int(b2, "b2", min_value=2)
+    e1 = _linear_exponent(p_i - 1, alpha, "alpha")
+    e2 = _linear_exponent(p_i - 1, beta, "beta")
+    return Fraction((pow(b1_i, e1, p_i) * pow(b2_i, e2, p_i)) % p_i, p_i)
+
+
+def matrix_nicolian_gl2(
+    matrix: tuple[int, int, int, int],
+    p: int,
+    alpha: Fraction | float = Fraction(1, 2),
+    *,
+    use_p_plus_1: bool = False,
+) -> dict[str, object]:
+    """Exact matrix Nicolian operator in GL_2(Z/pZ).
+
+    Raises the 2x2 matrix ``(a, b, c, d)`` modulo ``p`` to the exponent
+    ``floor(order_base * alpha)``, where ``order_base`` is ``p + 1`` if
+    ``use_p_plus_1`` is True and ``p - 1`` otherwise, using exact integer
+    binary exponentiation.
+    """
+    if isinstance(matrix, (str, bytes)) or not isinstance(matrix, Sequence):
+        raise TypeError(f"matrix must be a 4-tuple of ints, got {type(matrix).__name__}")
+    if len(matrix) != 4:
+        raise ValueError(f"matrix must have 4 entries (a, b, c, d), got {len(matrix)}")
+    a0 = _require_int(matrix[0], "matrix[0]")
+    b0 = _require_int(matrix[1], "matrix[1]")
+    c0 = _require_int(matrix[2], "matrix[2]")
+    d0 = _require_int(matrix[3], "matrix[3]")
+
+    p_i = _require_int(p, "p", min_value=2)
+    if not isinstance(use_p_plus_1, bool):
+        raise TypeError(f"use_p_plus_1 must be a bool, got {type(use_p_plus_1).__name__}")
+
+    det0 = (a0 * d0 - b0 * c0) % p_i
+    if math.gcd(det0, p_i) != 1:
+        raise ValueError(
+            f"matrix must lie in GL_2(Z/{p_i}Z) (gcd(det, p) == 1), got det={det0} mod {p_i}"
+        )
+
+    order_base = (p_i + 1) if use_p_plus_1 else (p_i - 1)
+    exp = _linear_exponent(order_base, alpha, "alpha")
+    ra, rb, rc, rd = _mat2_pow_mod((a0, b0, c0, d0), exp, p_i)
+    det_res = (ra * rd - rb * rc) % p_i
+    neg_one = p_i - 1
+    return {
+        "matrix": (ra, rb, rc, rd),
+        "trace": Fraction((ra + rd) % p_i, p_i),
+        "det": det_res,
+        "is_identity": (ra, rb, rc, rd) == (1, 0, 0, 1),
+        "is_neg_identity": (ra, rb, rc, rd) == (neg_one, 0, 0, neg_one),
+        "exponent": exp,
+    }
+
+
+def iterated_inverse_nicolian(
+    p: int,
+    base: int = 2,
+    steps: int = 5,
+) -> list[Fraction]:
+    """Compute the exact iterated orbit of ``inverse_nicolian(base, x)``.
+
+    Starting from ``x_0 = p`` (requiring ``p >= 2``, ``base >= 2``,
+    ``steps >= 1``, and ``gcd(base, p) == 1``), each step evaluates
+    ``r_k = inverse_nicolian(base, x_k)`` and advances ``x_{k+1} = r_k.numerator``
+    until ``steps`` values are collected or the orbit hits ``x_k < 2`` or a
+    modulus not coprime to ``base``.
+    """
+    cur = _require_int(p, "p", min_value=2)
+    b_i = _require_int(base, "base", min_value=2)
+    steps_i = _require_int(steps, "steps", min_value=1)
+    if math.gcd(b_i, cur) != 1:
+        raise ValueError(
+            f"iterated_inverse_nicolian requires gcd(base, p) == 1, got gcd({b_i}, {cur}) != 1"
+        )
+
+    orbit: list[Fraction] = []
+    for _ in range(steps_i):
+        if cur < 2 or math.gcd(b_i, cur) != 1:
+            break
+        val = inverse_nicolian(b_i, cur)
+        orbit.append(val)
+        cur = val.numerator
+    return orbit

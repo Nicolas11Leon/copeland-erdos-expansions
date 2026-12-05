@@ -1,7 +1,7 @@
 """Unit and mathematical-invariant tests for ceexp.rootchains (Paper 6)."""
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from fractions import Fraction
 import math
 import unittest
@@ -14,6 +14,8 @@ from ceexp import (
     certify_rational_interval,
     fibonacci_triple_residual,
     first_primes,
+    lucas_sequence,
+    nth_root_chain,
     quad_rational_interval,
     quadratic_unit_expansions,
     verify_certificate,
@@ -138,6 +140,69 @@ class TestRootChains(unittest.TestCase):
         self.assertGreater(r2000.relative_error, Decimal(0))
         self.assertLess(r2000.relative_error, Decimal("1e-50"))
 
+    def test_lucas_sequence_and_period4_resonance(self) -> None:
+        self.assertEqual(lucas_sequence(0), [])
+        self.assertEqual(lucas_sequence(1), [2])
+        self.assertEqual(lucas_sequence(2), [2, 1])
+        self.assertEqual(lucas_sequence(10), [2, 1, 3, 4, 7, 11, 18, 29, 47, 76])
+
+        # Exact Fibonacci-Lucas norm identity: L_n^2 - 5 * F_n^2 = 4 * (-1)^n
+        lucas_vals = lucas_sequence(25)
+        f0, f1 = 0, 1
+        for idx, l_n in enumerate(lucas_vals):
+            self.assertEqual(l_n * l_n - 5 * f0 * f0, 4 * ((-1) ** idx))
+            f0, f1 = f1, f0 + f1
+
+        # Period-4 boundary lock in Model A sqrt(L_n) carry chain (exp03)
+        res = certified_root_chain(lucas_sequence(600), base=1, model="A", max_lag=4)
+        self.assertEqual(res.root_order, 2)
+        self.assertEqual(len(res.carry_autocorrelation), 4)
+        ac1, ac2, ac3, ac4 = res.carry_autocorrelation
+        self.assertLess(abs(ac1), 0.05)
+        self.assertLess(ac2, -0.5)
+        self.assertLess(abs(ac3), 0.05)
+        self.assertGreater(ac4, 0.4)
+
+    def test_nth_root_chain_and_root_order(self) -> None:
+        # Perfect cubes and fourth powers yield zero carries and zero remainders
+        cubes = [0, 1, 8, 27, 64, 125]
+        res_c3 = certified_root_chain(cubes, base=2, model="B", root_order=3)
+        res_n3 = nth_root_chain(cubes, m=3, base=2, model="B")
+        self.assertEqual(res_c3, res_n3)
+        self.assertEqual(res_n3.root_order, 3)
+        self.assertEqual(res_n3.carries, (0, 0, 0, 0, 0, 0))
+        self.assertEqual(res_n3.remainders, (0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
+
+        fourths = [0, 1, 16, 81, 256]
+        res_n4 = nth_root_chain(fourths, m=4, base=1, model="A")
+        self.assertEqual(res_n4.root_order, 4)
+        self.assertEqual(res_n4.carries, (0, 0, 0, 0, 0))
+
+        # Verify against independent Decimal high-precision oracle for m=3, base=2, Model B
+        primes = first_primes(20)
+        res_b3 = nth_root_chain(primes, m=3, base=2, model="B", guard_bits=96)
+        res_b3_hi = certified_root_chain(primes, base=2, model="B", guard_bits=160, root_order=3)
+        self.assertEqual(res_b3.carries, res_b3_hi.carries)
+        self.assertEqual(res_b3.root_order, 3)
+
+        with localcontext() as ctx:
+            ctx.prec = 120
+            r_dec = Decimal(0)
+            one_third = Decimal(1) / Decimal(3)
+            expected_carries: list[int] = []
+            for x in primes:
+                frac_part = (Decimal(x) ** one_third) % Decimal(1)
+                s = Decimal(2) * r_dec + frac_part
+                c = int(s)
+                r_dec = s - Decimal(c)
+                expected_carries.append(c)
+            self.assertEqual(res_b3.carries, tuple(expected_carries))
+
+        # Model A cube root chain on primes
+        res_a3 = nth_root_chain(primes, m=3, base=1, model="A")
+        self.assertEqual(res_a3.root_order, 3)
+        self.assertTrue(all(c in (0, 1) for c in res_a3.carries))
+
     def test_validation_errors(self) -> None:
         with self.assertRaises(TypeError):
             quadratic_unit_expansions(True, steps=4)  # type: ignore[arg-type]
@@ -151,6 +216,16 @@ class TestRootChains(unittest.TestCase):
             certified_root_chain([2, 3], base=1, model="B")
         with self.assertRaises(ValueError):
             certified_root_chain([2, 3], base=2, model="C")
+        with self.assertRaises(ValueError):
+            certified_root_chain([2, 3], base=2, model="B", root_order=1)
+        with self.assertRaises(ValueError):
+            nth_root_chain([2, 3], m=1, base=2, model="B")
+        with self.assertRaises(TypeError):
+            nth_root_chain([2, 3], m=True, base=2, model="B")  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            lucas_sequence(-1)
+        with self.assertRaises(TypeError):
+            lucas_sequence(True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             fibonacci_triple_residual(0)
 

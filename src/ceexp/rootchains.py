@@ -30,6 +30,8 @@ __all__ = [
     "RootChainResult",
     "certified_root_chain",
     "fibonacci_triple_residual",
+    "lucas_sequence",
+    "nth_root_chain",
     "quad_rational_interval",
     "quadratic_unit_expansions",
 ]
@@ -225,9 +227,37 @@ def _discrepancies(xs: Sequence[float]) -> tuple[float, float]:
     return max(max_plus, max_minus), max_plus + max_minus
 
 
+def _iroot(n: int, m: int) -> tuple[int, bool]:
+    """Return ``(floor(n**(1/m)), is_exact)`` for integers ``n >= 0`` and ``m >= 2``."""
+    if m == 2:
+        r = int(_isqrt(n))
+        return r, r * r == n
+    if n <= 1:
+        return n, True
+    # Exact integer Newton iteration starting from strict upper bound 2^ceil(bit_len/m).
+    k = (n.bit_length() + m - 1) // m
+    u = 1 << k
+    m1 = m - 1
+    while True:
+        nxt = (m1 * u + n // (u**m1)) // m
+        if nxt >= u:
+            return u, (u**m == n)
+        u = nxt
+
+
+def _root_frac_bounds(x: int, root_order: int, prec: int) -> tuple[int, int]:
+    """Return ``(f_lo, f_hi)`` such that ``f_lo / 2^prec <= {x**(1/m)} <= f_hi / 2^prec``."""
+    fl, exact = _iroot(x, root_order)
+    if exact:
+        return 0, 0
+    sq, _ = _iroot(x << (root_order * prec), root_order)
+    f_lo = sq - (fl << prec)
+    return f_lo, f_lo + 1
+
+
 @dataclass(frozen=True)
 class RootChainResult:
-    """Result of an interval-certified square-root remainder and carry chain."""
+    """Result of an interval-certified m-th root remainder and carry chain."""
 
     model: str
     base: int
@@ -240,6 +270,7 @@ class RootChainResult:
     remainder_autocorrelation: tuple[float, ...]
     star_discrepancy: float
     ks_discrepancy: float
+    root_order: int = 2
 
 
 def certified_root_chain(
@@ -249,8 +280,9 @@ def certified_root_chain(
     model: str = "B",
     guard_bits: int = 96,
     max_lag: int = 3,
+    root_order: int = 2,
 ) -> RootChainResult:
-    """Run an exact interval-certified square-root remainder/carry chain.
+    """Run an exact interval-certified m-th root remainder/carry chain.
 
     Parameters
     ----------
@@ -259,14 +291,16 @@ def certified_root_chain(
     base:
         Base multiplier b. Must be 1 for model="A" and >= 2 for model="B".
     model:
-        "A" (additive, r_k = {r_{k-1} + {sqrt(v_k)}}) or
-        "B" (coupled base-b, r_k = {b*r_{k-1} + {sqrt(v_k)}}).
+        "A" (additive, r_k = {r_{k-1} + {v_k^{1/m}}}) or
+        "B" (coupled base-b, r_k = {b*r_{k-1} + {v_k^{1/m}}}).
     guard_bits:
         Extra binary guard precision bits (default 96). Uses shrinking precision
         P_k = ceil((N - 1 - k) * log2(b)) + guard_bits for Model B and verifies
         c_lo == c_hi on every step (0 ambiguous carries).
     max_lag:
         Number of autocorrelation lags to compute (default 3).
+    root_order:
+        Root order m >= 2 (default 2 for square roots).
     """
     if not values:
         raise ValueError("values must be non-empty")
@@ -274,6 +308,7 @@ def certified_root_chain(
     guard = _require_int(guard_bits, "guard_bits", min_value=16)
     max_lag_i = _require_int(max_lag, "max_lag", min_value=0)
     b_i = _require_int(base, "base", min_value=1)
+    m_i = _require_int(root_order, "root_order", min_value=2)
 
     if model not in ("A", "B"):
         raise ValueError(f"model must be 'A' or 'B', got {model!r}")
@@ -292,13 +327,7 @@ def certified_root_chain(
         r_lo = 0
         r_hi = 0
         for k, x in enumerate(seq):
-            fl = int(_isqrt(x))
-            if fl * fl == x:
-                f_lo = f_hi = 0
-            else:
-                sq = int(_isqrt(x << (2 * prec)))
-                f_lo = sq - (fl << prec)
-                f_hi = f_lo + 1
+            f_lo, f_hi = _root_frac_bounds(x, m_i, prec)
             s_lo = r_lo + f_lo
             s_hi = r_hi + f_hi
             c_lo = 1 if s_lo >= shift else 0
@@ -324,13 +353,7 @@ def certified_root_chain(
                 r_hi = (r_hi + (1 << dshift) - 1) >> dshift
             prev_p = p
             shift = 1 << p
-            fl = int(_isqrt(x))
-            if fl * fl == x:
-                f_lo = f_hi = 0
-            else:
-                sq = int(_isqrt(x << (2 * p)))
-                f_lo = sq - (fl << p)
-                f_hi = f_lo + 1
+            f_lo, f_hi = _root_frac_bounds(x, m_i, p)
             s_lo = b_i * r_lo + f_lo
             s_hi = b_i * r_hi + f_hi
             c_lo = s_lo >> p
@@ -365,7 +388,49 @@ def certified_root_chain(
         remainder_autocorrelation=ac_r,
         star_discrepancy=d_star,
         ks_discrepancy=d_ks,
+        root_order=m_i,
     )
+
+
+def nth_root_chain(
+    values: Sequence[int],
+    m: int = 3,
+    base: int = 2,
+    *,
+    model: str = "B",
+    guard_bits: int = 96,
+    max_lag: int = 3,
+) -> RootChainResult:
+    """Run an exact interval-certified ``m``-th root remainder/carry chain.
+
+    Convenience wrapper around ``certified_root_chain(..., root_order=m)``
+    for ``m >= 2`` (default ``m = 3`` for cube roots).
+    """
+    m_i = _require_int(m, "m", min_value=2)
+    return certified_root_chain(
+        values,
+        base=base,
+        model=model,
+        guard_bits=guard_bits,
+        max_lag=max_lag,
+        root_order=m_i,
+    )
+
+
+def lucas_sequence(n: int) -> list[int]:
+    """Generate the first ``n`` exact Lucas numbers ``[L_0, L_1, ..., L_{n-1}]``.
+
+    Defined by ``L_0 = 2``, ``L_1 = 1``, and ``L_k = L_{k-1} + L_{k-2}`` for ``k >= 2``.
+    """
+    n_i = _require_int(n, "n", min_value=0)
+    if n_i == 0:
+        return []
+    if n_i == 1:
+        return [2]
+    seq = [2, 1]
+    for _ in range(2, n_i):
+        seq.append(seq[-1] + seq[-2])
+    return seq
 
 
 def _fibonacci_pair(n: int) -> tuple[int, int]:
