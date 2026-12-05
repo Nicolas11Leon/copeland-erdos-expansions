@@ -1,4 +1,4 @@
-# Expansions and residues of the Copeland–Erdős constant (`ceexp`)
+# `ceexp` — Interval-Certified Unit-Fraction Expansions, Portable Certificates & Residues
 
 [![CI](https://github.com/Nicolas11Leon/copeland-erdos-expansions/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicolas11Leon/copeland-erdos-expansions/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ceexp.svg)](https://pypi.org/project/ceexp/)
@@ -6,119 +6,153 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 
-Interval-certified computations, proofs, and precision-failure benchmarks on classical unit-fraction
-expansions (**Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**) of the
-**Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308))
-and base-$b$ concatenation constants (Champernowne, $k$-Fibonacci / Pell, geometric powers,
-Jacobsthal, and Chebyshev).
+**Given only $N$ decimal digits (or an exact rational uncertainty interval $[L, U]$) of a real constant, how many terms of its expansion can be published with mathematical certainty?**
 
-**Author:** Nicolás León Parra · **Version:** v1.4.8 · **Code:** MIT · **Text and data:** CC BY 4.0
+`ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
 
-## Quickstart
+On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
+
+**Author:** Nicolás León Parra · **Development branch (`qa`):** `v1.5.0.dev0` *(PyPI stable: `v1.4.8`)* · **Code:** MIT · **Text & data:** CC BY 4.0
+
+---
+
+## Installation
 
 ```bash
 pip install ceexp               # zero required dependencies (Python 3.11+)
 pip install "ceexp[fast]"       # recommended for large N: optional gmpy2 acceleration (up to 8x faster)
-pip install "ceexp[benchmark]"  # optional mpmath comparison
+pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
 ```
+
+## Quickstart
+
+### 1. Certified expansions & portable JSON certificates (`schema_version = 2`)
+
+```python
+from fractions import Fraction
+from ceexp import (
+    ExpansionCertificate,
+    certified_interval,
+    certify_expansion,
+    certify_rational_interval,
+    copeland_erdos_digits,
+    engel,
+    verify_certificate,
+)
+
+# Certify Engel terms of Copeland-Erdos from 20,000 decimal digits
+digits = copeland_erdos_digits(20_000)
+terms = certified_interval(engel, digits)
+print(len(terms), terms[:10])  # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
+
+# Emit a self-interpretable, archival JSON certificate (portable even under -X int_max_str_digits=640)
+cert = certify_expansion("engel", digits)
+payload = cert.to_json()
+
+# Independent stateless verification from JSON
+loaded = ExpansionCertificate.from_json(payload)
+result = verify_certificate(loaded)
+assert result.ok and result.status == "OK"
+
+# Exact rational interval certification (e.g., metrology / CODATA 2022 1-sigma bounds)
+rat_cert = certify_rational_interval("continued_fraction", Fraction(2, 5), Fraction(41, 100))
+assert verify_certificate(rat_cert).ok
+```
+
+### 2. Command-line interface
 
 ```bash
 ceexp certify --expansion engel --digits 10000 --limit 10
 ceexp certify --expansion luroth --digits-file my_constant.txt
-ceexp verify --bfile data/b_engel_copeland_erdos_1000.txt --expansion engel --digits 10000  # quick check (certifies 224/1,000; use --digits 250000 for all 1,000)
+ceexp verify --bfile data/b_engel_copeland_erdos_1000.txt --expansion engel --digits 10000
 ceexp bench 50000                                                            # writes ./precision_benchmark.json
-ceexp bench 50000 --output experiments/results/precision_benchmark.json      # regenerate tracked paper benchmark
 ceexp order 10 100000000000031
 ```
 
-```python
-from ceexp import copeland_erdos_digits, certified_interval, certify_expansion, engel, verify_certificate
-
-digits = copeland_erdos_digits(20000)
-terms = certified_interval(engel, digits)   # proved terms (exact interval certificate)
-print(len(terms), terms[:10])               # 311 [5, 6, 15, 15, 20, 360, 644, 807, 1508, 3651]
-
-cert = certify_expansion("engel", digits)   # exportable JSON certificate with SHA-256 digests
-assert verify_certificate(cert).ok
-```
-
-To run the full test suite from a local clone (`167` unit tests, standard library only):
+### 3. Reproducible benchmarks & real-world applications
 
 ```bash
-git clone https://github.com/Nicolas11Leon/copeland-erdos-expansions.git
-cd copeland-erdos-expansions
-PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify        # 1M-digit divergence & SHA-256 verification
+PYTHONPATH=src python3 paper/reproduce_applications.py --verify      # 44.1->48 kHz audio resampling & CODATA 2022
+PYTHONPATH=src python3 benchmarks/stress_10m_and_wheel.py --full-all # 10M-digit full-prefix & wheel parity
+PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 167 tests (stdlib)
 ```
 
-See [docs/api.md](docs/api.md) for the full Python API reference and [docs/adrs/](docs/adrs/) for Architecture Decision Records (including the `feat/* -> qa -> main` Gitflow, cross-discovery QA integration gate, and CI research-verification workflow).
+---
 
-## What is in this repository
+## What is new in `v1.5.0` (`qa`)
 
-| Object | Definition | Status |
+- **Portable Archival Certificates (`ceexp.certificate`, `schema_version = 2`):**
+  - Frozen `ExpansionCertificate` with engine-independent streaming SHA-256 digests (**47% lower peak RAM** on 1M-digit CF certificates), `guarantee_level` (`builtin_interval_cylinder`, `custom_interval_certifier`, `user_assumed_interval_cylinders`), preserved effective `max_terms` and `guard`, and `certify_rational_interval()`.
+  - **Cross-environment portability:** fixed 600-digit string-serialization threshold + exact legacy bare-integer reader without mutating `sys.set_int_max_str_digits()` (verified under `python3 -X int_max_str_digits=640`).
+  - **Long-term historical verification:** `verify_certificate(..., strict_maximal=False)` distinguishes `OK`, `OK_PREFIX_CERTIFIED` (archived prefix still valid under a stronger engine), and `NON_MAXIMAL_PREFIX`, with zero-copy comparison.
+- **Custom Map Certification Contract:**
+  - `certified_interval()` and `certified_base_interval()` accept an explicit `interval_certifier` callable for arbitrary non-monotone maps, emit a `UserWarning` when custom `expander` callables rely on unproved endpoint comparison, and support `assume_interval_cylinders=True`.
+- **Exact Greedy Egyptian Interval Recurrence:**
+  - Advances exact rational intervals while $\lceil 1/\mathrm{lo}\rceil = \lceil 1/\mathrm{hi}\rceil$ using a single-division upper-endpoint check (`1.47x` faster at 100k digits, certifying strictly longer prefixes on 466/1,711 test intervals).
+- **Performance & Scalability:**
+  - Segmented odd-only prime sieve in `copeland_erdos_digits()`: **10M digits in `0.73 s` and `46.9 MiB` RSS** (`2.22x` faster, `2.34x` less RAM, bit-identical SHA-256).
+  - 16-step block matrix composition in continued fractions (`23%` faster at 1M digits with `gmpy2`) and adaptive prefix-doubling in `certified_base_interval` (`2.5–3.7x` faster on 200k-digit base-2/base-16 queries).
+- **Applied Certification Examples (`paper/reproduce_applications.py`):**
+  - **Polyphase audio resampling ($44.1 \to 48\,\text{kHz}$, max denominator $160$):** compares single-ratio tolerance (uniqueness threshold $3125/113 \approx 27.655\,\text{ppm}$) vs. independent two-clock tolerance ($10^6/72321 \approx 13.83\,\text{ppm}$ per clock; at $\pm 20\,\text{ppm}$, single-ratio certifies `160/147` while two-clock returns `()`).
+  - **Metrology (CODATA 2022 $1\sigma$ intervals):** certifies 6 and 7 total continued-fraction terms (including $a_0$) for $1/\alpha$ and $m_p/m_e$, stopping cleanly where measurement uncertainty prevents further certification.
+
+---
+
+## Scalability at 10,000,000 digits
+
+Measured on pre-loaded $N = 10{,}000{,}000$ decimal digits of Copeland–Erdős (`gmpy2 2.3.2`, Python `3.12.3`, Intel Core i5-10300H, each row in an isolated subprocess; 10M-digit generation takes `0.73 s` / `46.9 MiB`, and 20-term queries take `10–11 ms`):
+
+| Expansion | Certified terms (10M digits) | Full-prefix time | Peak RSS |
+| :--- | ---: | ---: | ---: |
+| **Engel** | `6,799` | `6.65 s` | `107.2 MiB` |
+| **Pierce** | `6,787` | `6.55 s` | `106.1 MiB` |
+| **Continued fraction** | `9,701,394` | `31.29 s` | `259.6 MiB` |
+| **Lüroth** | `11,254,679` | `31.12 s` | `207.6 MiB` |
+
+Every built-in map is validated against **eight** OEIS reference sequences (6 expansion-term references: [A006784](https://oeis.org/A006784), [A028254](https://oeis.org/A028254), [A006275](https://oeis.org/A006275), [A118323](https://oeis.org/A118323), [A262597](https://oeis.org/A262597), [A030168](https://oeis.org/A030168); and 2 prime-concatenation digit/count references: [A033308](https://oeis.org/A033308), [A068670](https://oeis.org/A068670)).
+
+---
+
+## Companion research manuscripts
+
+| Manuscript | Focus & main proved results | Source & verifier |
 | :--- | :--- | :--- |
-| Engel expansion of `C` | `C = 1/a₁ + 1/(a₁a₂) + 1/(a₁a₂a₃) + …` | 2,136 proved terms; not in the OEIS |
-| Pierce expansion of `C` | `C = 1/b₁ − 1/(b₁b₂) + 1/(b₁b₂b₃) − …` | 2,155 proved terms; not in the OEIS |
-| Greedy Egyptian-fraction expansion of `C` | `C = 1/g₁ + 1/g₂ + …`, `gₖ = ⌈1/xₖ⌉` | 20 proved terms (the last has 411,255 digits); not in the OEIS |
-| Pierce & Engel perturbation theorems | Dual three-regime classification across base-$b$ concatenations | Proved with sharp thresholds (`tests/test_theorems_v04..v09.py`) |
-| Block-wise unit-fraction expansion | One unit fraction per block of digits of `C`, with debt/signed/no carry | 4 block rules × 3 carry modes × several bases |
-| Prime-concatenation residue | `r(n) = 10^d(n) mod pₙ`, `d(n)` = digits of the first `n` primes ([A068670](https://oeis.org/A068670)) | Structure proved; tested with TestU01, PractRand, and NIST STS |
+| **Paper 1** (`v1.0.11`) | Dual three-regime Pierce–Engel perturbation classification across Champernowne, $k$-Fibonacci, geometric, Jacobsthal, Chebyshev, and Copeland–Erdős; residue algebraic structure & QR non-convergence. | [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) |
+| **Paper 2** (`v1.0.17`) | Unified formal Laurent theory (`ceexp.laurent`) across Pierce, Engel & Lüroth; general Lüroth perturbation theorem; $m$-bonacci eventual period $L = \operatorname{lcm}(1, \dots, D_m(m))$; exact $O(\sqrt{t})$ Lüroth block sum. | [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) |
+| **Paper 3** | Doubly-exponential Lüroth trap $T_L^3(y(u)) = y(2u^2 - 1)$ & $2$-adic no-late-entry obstruction; Pierce reflection involution; formal/Wick Laurent duality & obstruction family $f_h(t)$; bijective divisor parametrization, fixed-ratio/joint density, and $k$-menu $2^{k-1}$ dependence bound. | [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) · [`paper3/verify_paper3.py`](paper3/verify_paper3.py) |
+| **Paper 4** | Fermat–CRT residue identities & exact cofactor biases; punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1,\dots,n)$ ($\lim \rho_h(2)^{1/h} = 2/e$ vs. conditional $b^{-h}$); macro-lag sign-flip law & permanent-positivity thresholds $N_+(h)$ certified through $h = 256$; $\mathcal{P}_b$-adic extinction. | [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) · [`paper4/verify_paper4.py`](paper4/verify_paper4.py) |
+| **Paper 5 (JOSS)** | Software paper documenting `ceexp`'s interval-cylinder guarantees, portable `schema_version = 2` certificates, 10M-digit scalability, and audio/CODATA applications. | [`paper/paper.md`](paper/paper.md) · [`paper/reproduce_joss_table.py`](paper/reproduce_joss_table.py) |
 
-In the author's working notes the block-wise expansion is called the *Nico León series* and the residue the *Nicolian residue*.
-The two families are linked: `r(n)` is exactly the rounding error of the block-wise expansion without carry.
-
-## Main results
-
-1. **Three proven Pierce–Engel growth regimes for base-$b$ concatenation constants.**
-   Building on two general *if and only if* perturbation theorems — for Pierce (Part 1 restating Shallit's 1986 cylinder lemma; Part 2 covering opposite-sign perturbations) and for Engel left-perturbations (exact constant run length $R = \lfloor -\ln(Q_m \delta) / \ln(a_m + 1) \rfloor$) — the paper proves a complete dual classification:
-   - **Polynomial with rational approximant** (Champernowne $C_b$): super-exponential Pierce jump $b_4(C_b) = \Theta(b^{b-6})$ ($b \ge 8$) and linear Engel constant run of exact length $b - 3$ ($b \ge 5$).
-   - **Exponential linear recurrences** (geometric powers $G_b^{(c)}$, Jacobsthal $J_b$ sharp $b \ge 12$ in both Pierce and Engel, Chebyshev $T_b^{(k)}$ for $k \ge 3$, and the **complete $k$-Fibonacci / metallic-mean family** $F_b^{(k)}$ for **all $k \ge 1$ and all sufficiently large bases $b$**): super-polynomial Pierce jump $b^{\log_\alpha b + O(1)}$ (with universal remainder-chain parity switch) and logarithmic Engel constant run $R = \Theta(\log_\alpha b)$.
-   - **Non-rational arithmetic** (Copeland–Erdős $\mathrm{CE}_b$): polynomial Pierce growth ($b_4 = \Theta(b^2)$) across even and odd bases, and no constant Engel run from $a_1$ or $a_2$ ($a_1(\mathrm{CE}_b) < a_2(\mathrm{CE}_b) < a_3(\mathrm{CE}_b)$ for all $b \ge 7$, sharp at $b = 6$ where $\mathrm{CE}_6 = \langle 3, 4, 4, \dots \rangle$).
-2. **Interval-certified expansions and precision-failure benchmark.**
-   Every published term is proved by outward-rounded exact interval arithmetic (`ceexp.certified_interval`), independently validated against **eight** OEIS reference sequences (Engel of $\pi$ [A006784](https://oeis.org/A006784) and $\sqrt{2}$ [A028254](https://oeis.org/A028254), Pierce of $\sqrt{2} - 1$ [A006275](https://oeis.org/A006275), Lüroth of $e - 2$ [A262597](https://oeis.org/A262597), greedy Egyptian of Catalan's constant [A118323](https://oeis.org/A118323), continued fraction of `C` [A030168](https://oeis.org/A030168), digits [A033308](https://oeis.org/A033308), and `d(n)` [A068670](https://oeis.org/A068670)). `ceexp.benchmark` quantifies silent divergence of `float64`, fixed `Decimal`, and uncertified truncation.
-3. **Algebraic structure of the residue and statistical blind spots.**
-   Proved: `r(n) ≠ 0` for `pₙ ≠ 2, 5`; `r(n) ∈ ⟨10⟩ ⊂ (ℤ/pₙℤ)×`; quadratic character `(10/pₙ)^d(n)`; constant parity of `d(n)` on even-digit prime blocks; `r(n) = 1` iff `ord_{pₙ}(10) | d(n)`. On NIST STS, the base-10 residue gives `2` of `188` marginal results (`95/100`) on the first range and `0` of `188` on a disjoint range, while its all-quadratic-residue base-9 variant gives `0` of `188`, serving as proved negative controls for black-box randomness suites.
-4. **Paper 2: Unified formal Laurent theory across Pierce, Engel & Lüroth, and `ceexp.laurent`.**
-   Proves the General Lüroth Perturbation Theorem (finite rationals and arbitrary $q$-cycles, predicting all 9 certified Champernowne anomalies with 0 error, including `5,046` twos in $C_9$ and `127` repeats of `[2, 9]` in $C_{12}$), the Complete $m$-bonacci Pierce Remainder-Chain Theorem ($m \ge 3, b \ge m$), the per-branch **Quasipolynomial–Jump/Run Dichotomy** in $\mathbb{Q}((t))$ for Pierce and Engel (proving universal quasipolynomiality of $\mathrm{CE}_b$ for every fixed $k \ge 1$), and **Lüroth Order-$0$ Collapse** on $\mathrm{CE}_b$ (exact initial run of $\lfloor \log_2((b-3)/3) \rfloor$ twos for all even $b \ge 8$ and $\lfloor \log_2((b-4)/5) \rfloor$ for all odd $b \ge 9$, sharp). Implemented symbolically in `ceexp.laurent`.
-
-5. **Paper 3: Doubly-exponential Lüroth traps, Pierce reflection, and formal Laurent duality (`paper3/`).**
-   Proves the invariant Lüroth trap manifold $y(u)$ ($T_L^3(y(u)) = y(2u^2 - 1)$, digits $(2, 2, 2u^2)$), the exact $2$-adic direct-entry criterion $m = 2^r + 1$ and no-late-entry obstruction for $x_m = \sqrt{m^2 - 1} - (m - 1)$, the complete piecewise Pierce reflection involution $x \leftrightarrow 1 - x$ on $(0, 1)$, and the formal $t \mapsto -t$ / Wick-rotated $t \mapsto it$ duality and obstruction family $f_h(t) = t + t^3/(1 + h t^4)$ (`paper3/verify_paper3.py`).
-6. **Paper 4: Fermat–CRT residue identities, autocorrelation dichotomy, and $\mathcal{P}_b$-adic extinction (`paper4/`).**
-   Proves exact Fermat–CRT residue representations, zero-density $\rho_b(k) = 1/\varphi(d_b(k))$ and cofactor bias, the punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1, \dots, n)$ with rigorous certified enclosure $\rho_1(2) \in (0.674613235, 0.674613236)$, and $\mathcal{P}_b$-adic ratchet collapse and finite-prefix extinction (`paper4/verify_paper4.py`).
-
-Full statements, proofs, and limitations: [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) (Paper 1), [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) (Paper 2), [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) (Paper 3), [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) (Paper 4), and [`paper/paper.md`](paper/paper.md) (JOSS software manuscript).
+---
 
 ## Repository layout
 
 ```text
-src/ceexp/        expansions, exportable certificates (ceexp.certificate), formal Laurent engine (ceexp.laurent),
+src/ceexp/        expansions, portable certificates (ceexp.certificate), formal Laurent engine (ceexp.laurent),
                   block-wise series, residues, verifier, benchmark, CLI
-tests/            167 unit tests (OEIS references, cross-discovery Paper 3/4/5 QA, formal Laurent engine, Paper 1 & 2, CLI)
-benchmarks/       1M/10M-digit profiling, memory stress benchmarks, and wheel end-to-end hash parity checks
+tests/            167 unit, property, differential, OEIS, and cross-discovery QA tests
+benchmarks/       1M/10M-digit stress suite, phase-breakdown profiler, and wheel parity verification
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
-paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + reproduce_joss_table.py)
-paper2/           Paper 2 (Version 1.0.17: Formal Laurent Dichotomies, Lüroth & m-bonacci)
-paper3/           Paper 3 (Lüroth traps, Pierce reflection, Laurent duality) + verify_paper3.py
-paper4/           Paper 4 (Fermat–CRT residues, resonances, P_b-adic extinction) + verify_paper4.py
-docs/             API reference, Architecture Decision Records (docs/adrs/), taxonomy of variants, and notes
+paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + repro scripts)
+paper2/           Paper 2 (Formal Laurent Dichotomies, Lüroth & m-bonacci)
+paper3/           Paper 3 (Lüroth traps, Pierce reflection, Laurent duality, k-menu density)
+paper4/           Paper 4 (Fermat-CRT residues, autocorrelation dichotomy, P_b-adic extinction)
+docs/             API reference (docs/api.md), Architecture Decision Records (docs/adrs/), notes
 ```
 
-## Development & `qa` branch workflow
+## Engineering governance & CI/CD
 
-Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`, see [ADR-0001](docs/adrs/0001-gitflow-qa-main-y-discovery-prs.md)):
-- Feature and research branches merge via PR into `qa`, where CI runs stdlib (`3.11`–`3.13`, coverage $\ge 88\%$), `gmpy2`/`mpmath` parity, `ruff`, strict `mypy`, wheel/sdist checks, cross-discovery integration tests, and the `verify-research` gate (`paper3/verify_paper3.py`, `paper4/verify_paper4.py`, `paper/reproduce_joss_table.py --verify`).
-- Only audited, verified `qa` states are promoted via PR to `main` for tagged releases, PyPI Trusted Publishing, and Zenodo archival.
-
-The statistical experiments in `experiments/` additionally use NumPy and SciPy; third-party randomness test suites are not redistributed (see `experiments/README.md`).
+Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with mandatory Research-to-Code Traceability (see [docs/adrs/](docs/adrs/) and [docs/api.md](docs/api.md)):
+- Every PR targeting `qa` or `main` runs **7 CI jobs**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.13 (`stdlib`, coverage $\ge 88\%$), `gmpy2`/`mpmath` parity, `build` + `twine check`, and `verify-research` (`paper3/verify_paper3.py`, `paper4/verify_paper4.py`, `paper/reproduce_joss_table.py --verify`, `paper/reproduce_applications.py --verify`).
+- Tagged GitHub Releases on `main` publish automatically to PyPI via Trusted Publishing with digital provenance attestations and archive to Zenodo.
 
 ## How to cite
 
-Every release is archived on Zenodo with its own version DOI, and PyPI releases are published automatically with verified provenance attestations.
-
-- **Concept DOI (always resolves to the latest release):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
-
-See [`CITATION.cff`](CITATION.cff) for structured citation metadata.
+- **Zenodo Concept DOI (always resolves to the latest release):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+- Structured metadata: [`CITATION.cff`](CITATION.cff)
 
 ## Resumen en español
 
-Cálculos certificados por intervalos, demostraciones y benchmarks reproducibles sobre expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) de la constante de **Copeland–Erdős** (`C = 0.23571113…`) y constantes de concatenación en base $b$. Incluye la clasificación dual demostrada en tres regímenes de crecimiento para **Pierce y Engel** (Champernowne con salto súper-exponencial y racha lineal, recurrencias exponenciales $k$-Fibonacci / Pell con alternancia de paridad / potencias / Jacobsthal / Chebyshev con salto súper-polinomial y racha logarítmica, y Copeland–Erdős puramente polinomial y sin racha inicial), certificación recursiva por bloques afines, la serie por bloques con arrastre de deuda y el residuo modular `10^d(n) mod pₙ`.
+`ceexp` es una librería en Python puro (sin dependencias obligatorias y con aceleración opcional vía `gmpy2`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 verificables entre entornos. Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, y sirve como acompañante ejecutable y verificable de los **Papers 1–4** y el artículo de software **JOSS**.
