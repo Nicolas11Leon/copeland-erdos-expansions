@@ -1,16 +1,19 @@
-# `ceexp` API Reference (`v1.4.8`)
+# `ceexp` API Reference (`v1.5.0.dev0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.4.8"`)
+- `ceexp.__version__: str` (`"1.5.0.dev0"`)
 
 ## Classical Expansions (`ceexp.expansions`)
 
-- `certified_interval(expansion, digits: str, **kw) -> list[int]`  
-  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$. Uses recursive divide-and-conquer affine block certification for `engel`, `pierce`, and `luroth`, and recursive $2\times 2$ unimodular matrix half-GCD certification for `continued_fraction` (keeping `_certified_single_pass_reference` and `_cf_single_pass_reference` as differential-test oracles), automatically using `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
-- `certified_base_interval(expansion, base_digits: Sequence[int], base: int = 10, **kw) -> list[int]`  
-  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead.
+- `certified_interval(expansion, digits: str, *, interval_certifier=None, assume_interval_cylinders: bool = False, **kw) -> list[int]`  
+  Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$.
+  - **Interval-Cylinder Theorem (mathematical scope):** Endpoint agreement $\operatorname{prefix}(L) \supseteq w$ and $\operatorname{prefix}(U) \supseteq w$ implies $\operatorname{prefix}(x) \supseteq w$ for every $x \in [L, U]$ if and only if every prefix cylinder $C(w) = \{x \in (0, 1) : \operatorname{prefix}(x) \supseteq w\}$ is an interval (quasimonotonicity). This property holds for all five built-in maps (`engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`).
+  - Uses recursive divide-and-conquer affine block certification for `engel`, `pierce`, and `luroth`, recursive $2\times 2$ unimodular matrix half-GCD certification for `continued_fraction` (keeping `_certified_single_pass_reference` and `_cf_single_pass_reference` as differential-test oracles), and exact rational interval recurrence ($\lceil 1/\text{lo}\rceil = \lceil 1/\text{hi}\rceil$) for `greedy_egyptian`, automatically using `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
+  - For arbitrary custom maps whose prefix cylinders are not known to be intervals, pass `expansion=None` with an exact `interval_certifier(lo: Fraction, hi: Fraction, max_terms: int | None) -> list[int]` (passing both `expansion` and `interval_certifier`, or neither, raises `ValueError`). Passing a custom `expansion` without `interval_certifier` preserves backward-compatible endpoint comparison and emits a `UserWarning` unless `assume_interval_cylinders=True` is explicitly set.
+- `certified_base_interval(expansion, base_digits: Sequence[int], base: int = 10, *, interval_certifier=None, assume_interval_cylinders: bool = False, **kw) -> list[int]`  
+  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead (validating every `base_digits` element strictly as a non-`bool` `int` in `[0, base)`, and rejecting `bool` / non-`int` `max_terms` with `TypeError`). For built-in fast maps with finite `max_terms > 0` and `len(base_digits) > 64`, uses adaptive prefix-doubling after up-front digit validation. Supports the same `interval_certifier` and `assume_interval_cylinders` contract as `certified_interval`.
 - `detect_constant_runs(terms: Sequence[int], min_length: int = 2) -> list[tuple[int, int, int]]`  
   Returns `(start_0based, length, value)` for maximal contiguous constant runs.
 - `detect_periodic_echoes(terms: Sequence[int], min_repeats: int = 3, max_period: int = 12) -> list[tuple[int, int, tuple[int, ...]]]`  
@@ -21,6 +24,37 @@ Package metadata:
 - `continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
 - `greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]`
 - `certified(...)` *(deprecated)*: precision-halving heuristic; prefer `certified_interval`.
+
+## Exportable Certificates (`ceexp.certificate`)
+
+Pure-stdlib, self-contained certification artifacts with engine-independent SHA-256 digests (bit-identical across `stdlib` and `gmpy2`) and stateless independent verification:
+
+- `ExpansionCertificate` *(frozen dataclass)*:
+  - Fields: `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `terms`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine` (`"gmpy2"` or `"stdlib"`), `guarantee_level` (`"builtin_interval_cylinder"`, `"custom_interval_certifier"`, or `"user_assumed_interval_cylinders"`), `guard` (`int | None`, default `None`), `schema_version` (`int`, default `2`).
+  - Property `interval -> tuple[Fraction, Fraction]`: exact rational endpoints `(lo_num/den, hi_num/den)`.
+  - Serialization: `to_dict()`, `from_dict(data)`, `to_json(indent=None)`, `from_json(payload)`. Emits `schema_version = 2` (hashing both `guarantee_level` and `guard` into `interval_sha256`). Uses a fixed portable JSON emission threshold (`_PORTABLE_JSON_INT_DIGITS = 600`, strictly below Python's minimum `640` limit) so any term with `abs(t) >= 10**600` triggers canonical decimal string encoding regardless of the emitter's `sys.get_int_max_str_digits()`, using `str(gmpy2.mpz(t))` when `gmpy2` is installed for fast byte-identical serialization. `from_json()` also falls back to exact `int_from_digits` / `gmpy2.mpz` integer-token parsing (`parse_int`) without mutating `sys.set_int_max_str_digits()` to read legacy unquoted JSON integer terms exceeding the reader's limit while preserving strict JSON syntax and metadata-type validation; `from_dict()` also parses legacy `schema_version = 1` dictionaries (defaulting `guarantee_level` when omitted) so `verify_certificate()` can diagnose them cleanly as `"LEGACY_SCHEMA_V1"`.
+- `certify_expansion(expansion, digits, *, base: int = 10, max_terms: int | None = None, guard: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
+  Certifies an expansion prefix (accepting a built-in name such as `"engel"` / `"pierce"` / `"luroth"` / `"continued_fraction"` / `"greedy_egyptian"`, a callable, keyword-only `functools.partial` bindings whose effective `max_terms` and `guard` are faithfully extracted and conflict-checked against explicit arguments, or `expansion=None` with `interval_certifier=...`) and packages the result into an `ExpansionCertificate` (computing `terms_sha256` via chunked streaming hashing in 4,096-term batches). Strictly validates non-`bool` integer `base_digits` and `max_terms` (`TypeError` on `bool` or non-`int`). When `expansion` resolves to a built-in map, passing an explicit `algorithm` that differs from its canonical identifier raises `ValueError`.
+- `certify_rational_interval(expansion, lo: Fraction | int, hi: Fraction | int, *, max_terms: int | None = None, guard: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
+  Certifies an expansion prefix directly over an exact rational interval `[lo, hi]` (`0 <= lo <= hi`), storing canonical rational bounds `[lo_num / den, hi_num / den]` (`digits=None`, `base_digits=None`) so built-in maps (including `greedy_egyptian` via exact rational recurrence and non-default `guard` settings) can be verified statelessly from JSON bounds without callbacks.
+  - **Domain boundaries (uniform across all `guard` values):** Pierce is defined on the open interval $(0, 1)$, so whenever `lo <= 0` or `hi >= 1` (including `[lo, 1]` intervals such as `[Fraction(1, 2), Fraction(1, 1)]` whose upper endpoint `1` lies outside $(0, 1)$), no non-empty prefix holds across the closed interval and `certify_rational_interval("pierce", ...)` consistently returns an empty certified prefix `()` for all `guard` settings (`None`, `0`, `40`, `45`, …) without raising `ValueError`. Likewise, `luroth` returns `()` when `lo <= 0` or `hi > 1`, and `engel` / `greedy_egyptian` return `()` when `lo <= 0`.
+- `verify_certificate(cert: ExpansionCertificate, *, recompute: bool = True, strict_maximal: bool = False, expansion=None, interval_certifier=None, assume_interval_cylinders: bool = False) -> CertificateVerification`  
+  Independently verifies `schema_version` (`2`), interval consistency, `guarantee_level`, `guard`, `interval_sha256`, `terms_sha256`, and (when `recompute=True`) re-certifies the interval/prefix (from `digits`, `base_digits`, or directly from `[lo_num/den, hi_num/den]`, passing `cert.guard` when present) without mutating state. When all archived `cert.terms` match a strict prefix of the current engine's longer re-certified prefix, returns `ok=True, status="OK_PREFIX_CERTIFIED"` by default (`strict_maximal=False`) for archive-safe backward compatibility with older engines, or `ok=False, status="NON_MAXIMAL_PREFIX"` when `strict_maximal=True`; any differing or excess term returns `TERMS_MISMATCH`. Legacy `schema_version = 1` certificates return `ok=False, status="LEGACY_SCHEMA_V1"` with re-emission guidance instead of a confusing `HASH_MISMATCH`. Returns `CertificateVerification(ok, status, detail, expected_terms_sha256, expected_interval_sha256)` (truthy iff `ok=True`), with `status` in `{"OK", "OK_PREFIX_CERTIFIED", "NON_MAXIMAL_PREFIX", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"}`.
+
+### Long-Term Archival & Self-Interpretability (`schema_version = 2`)
+
+Every `schema_version = 2` JSON artifact is designed to be **self-interpretable** for long-term archival without external logs, runtime state, or knowledge of how the emitter was configured:
+
+- **Self-contained provenance & mathematical contract (bound into `interval_sha256`):**
+  - `guarantee_level`: records the exact trust basis of the certificate — `"builtin_interval_cylinder"` (unconditionally proved for the five built-in maps; re-certified statelessly from JSON bounds alone), `"custom_interval_certifier"` (proved by an explicit `interval_certifier(lo, hi, max_terms)` callback), or `"user_assumed_interval_cylinders"` (endpoint agreement on a custom `expansion` callable under the user-assumed interval-cylinder hypothesis, not independently proved for arbitrary expanders).
+  - `guard`: records the extra-precision guard parameter (`int | None`, e.g. `None` for the standard `guard=40` fast path, or an explicit `guard` from `certify_*` / `functools.partial`), ensuring non-default guard configurations are preserved and re-applied identically during `verify_certificate()`.
+  - `max_terms`: records the requested prefix cap (`int | None`) extracted from explicit arguments or `functools.partial` bindings, distinguishing a finite truncation from an uncapped maximal interval prefix.
+  - `ceexp_version` & `engine`: record the emitting `ceexp` version and arithmetic backend (`"gmpy2"` or `"stdlib"`), while `terms_sha256` and `interval_sha256` remain engine-independent and bit-identical across backends.
+- **Archive-safe prefix compatibility (`OK` vs. `OK_PREFIX_CERTIFIED` vs. `NON_MAXIMAL_PREFIX`):**
+  - `OK`: `cert.terms` matches the current engine's re-certified prefix in both length and every term (`recompute=False` also returns `OK` after schema and SHA-256 verification).
+  - `OK_PREFIX_CERTIFIED` (`ok=True`, default `strict_maximal=False`): all archived terms match a strict prefix of a longer prefix certified by the current engine (for example, historical `schema_version=2` 5-term `greedy_egyptian` certificates verified under an improved 6-term engine), keeping older archives valid as mathematical engines improve.
+  - `NON_MAXIMAL_PREFIX` (`ok=False`, `strict_maximal=True`): same strict-prefix relation, rejected when the verifier explicitly enforces maximality against the current engine.
+- **Unified guarantee phrasing across all verification states:** `CertificateVerification.detail` preserves the `guarantee_level` distinction consistently across `OK`, `OK_PREFIX_CERTIFIED`, and `NON_MAXIMAL_PREFIX`: built-in and `custom_interval_certifier` certificates state that archived terms are `"certified"` / `"mathematically certified"`, whereas `user_assumed_interval_cylinders` certificates qualify all three states as matching `"under the user-assumed interval-cylinder hypothesis (not independently proved for custom expanders)"`.
 
 ## Verification & Reconstruction (`ceexp.verify`)
 
@@ -33,9 +67,9 @@ Package metadata:
 
 ## Constants & Digit Utilities (`ceexp.constant`)
 
-- `copeland_erdos_digits(n_digits: int) -> str`
+- `copeland_erdos_digits(n_digits: int) -> str` (segmented odd-only `bytearray` sieve yielding primes incrementally and stopping immediately at `n_digits`)
 - `champernowne_digits(n_digits: int, base: int = 10) -> list[int]`
-- `concatenation_digits(n_digits: int, base: int = 10) -> list[int]`
+- `concatenation_digits(n_digits: int, base: int = 10) -> list[int]` (segmented odd-only prime sieve)
 - `digits_in_base(n: int, base: int = 10) -> list[int]` (validated `n >= 1`, `base >= 2`)
 - `cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]` (`d(n)`, OEIS A068670 for base 10)
 - `first_primes(count: int) -> list[int]` (single-pass Rosser–Schoenfeld sieve)

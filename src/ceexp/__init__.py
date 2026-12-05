@@ -1,4 +1,11 @@
 """ceexp: expansions, block-wise unit-fraction series and residues of the Copeland-Erdos constant."""
+from .certificate import (
+    CertificateVerification,
+    ExpansionCertificate,
+    certify_expansion,
+    certify_rational_interval,
+    verify_certificate,
+)
 from .constant import (
     champernowne_digits,
     concatenation_digits,
@@ -49,11 +56,13 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.4.8"
+__version__ = "1.5.0"
 
 __all__ = [
     "BLOCK_RULES",
     "CARRY_MODES",
+    "CertificateVerification",
+    "ExpansionCertificate",
     "FormalStep",
     "LaurentBranch",
     "__version__",
@@ -62,6 +71,8 @@ __all__ = [
     "certified",
     "certified_base_interval",
     "certified_interval",
+    "certify_expansion",
+    "certify_rational_interval",
     "champernowne_digits",
     "concatenation_digits",
     "continued_fraction",
@@ -92,4 +103,5 @@ __all__ = [
     "rounding_identity_holds",
     "ten_is_square_mod",
     "trace_formal_branch",
+    "verify_certificate",
 ]

@@ -1,0 +1,1227 @@
+"""Exportable, independently verifiable interval-certification certificates.
+
+Implements a lightweight, pure-stdlib certificate artifact (``ExpansionCertificate``)
+recording the mathematical provenance of a certified expansion prefix over an exact
+rational interval ``[lo_num / den, hi_num / den]``, together with SHA-256 digests of
+both the interval specification and the certified term sequence, JSON serialization,
+and stateless independent verification (``verify_certificate``).
+"""
+from __future__ import annotations
+
+import functools
+import hashlib
+import json
+import math
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Any, NoReturn
+
+from . import expansions as _exp
+from .constant import int_from_base_digits, int_from_digits, int_to_digits
+from .expansions import (
+    _ceil_div_rem,
+    _certify_greedy_interval,
+    _certify_rec,
+    _certify_rec_cf,
+    _digits_to_mpz_or_int,
+    _floor_div_rem,
+    _validate_base_digits,
+    _validate_decimal_digits,
+    _validate_max_terms,
+    _warn_custom_expander,
+    certified_base_interval,
+    certified_interval,
+    common_prefix,
+    continued_fraction,
+    engel,
+    greedy_egyptian,
+    luroth,
+    pierce,
+)
+
+SCHEMA_VERSION = 2
+
+GUARANTEE_BUILTIN = "builtin_interval_cylinder"
+GUARANTEE_CUSTOM_CERTIFIER = "custom_interval_certifier"
+GUARANTEE_USER_ASSUMED = "user_assumed_interval_cylinders"
+_VALID_GUARANTEE_LEVELS = frozenset({
+    GUARANTEE_BUILTIN,
+    GUARANTEE_CUSTOM_CERTIFIER,
+    GUARANTEE_USER_ASSUMED,
+})
+
+_BUILTIN_ALGORITHMS: dict[str, Callable[..., list[int]]] = {
+    "engel": engel,
+    "pierce": pierce,
+    "luroth": luroth,
+    "continued_fraction": continued_fraction,
+    "greedy_egyptian": greedy_egyptian,
+}
+
+_ALGORITHM_ALIASES: dict[str, str] = {
+    "cf": "continued_fraction",
+    "greedy": "greedy_egyptian",
+}
+
+_FUNC_TO_NAME: dict[Callable[..., list[int]], str] = {
+    fn: name for name, fn in _BUILTIN_ALGORITHMS.items()
+}
+
+
+_PORTABLE_JSON_INT_DIGITS = 600
+_PORTABLE_JSON_INT_THRESHOLD = 10**_PORTABLE_JSON_INT_DIGITS
+_PORTABLE_JSON_INT_BITS = _PORTABLE_JSON_INT_THRESHOLD.bit_length()
+
+
+def _active_engine() -> str:
+    return "gmpy2" if _exp.gmpy2 is not None else "stdlib"
+
+
+def _canonical_int_str(value: int) -> str:
+    """Format an arbitrary-size integer as canonical decimal ASCII without str-digit limits."""
+    if value.bit_length() < _PORTABLE_JSON_INT_BITS:
+        return str(value)
+    gmpy2_mod = _exp.gmpy2
+    if gmpy2_mod is not None:
+        return str(gmpy2_mod.mpz(value))
+    return f"-{int_to_digits(-value)}" if value < 0 else int_to_digits(value)
+
+
+def _reject_json_constant(token: str) -> NoReturn:
+    raise ValueError(f"invalid JSON constant: {token!r}")
+
+
+def _parse_json_int_token(token: str) -> int:
+    """Parse an arbitrary-size JSON integer token without mutating global limits."""
+    limit = sys.get_int_max_str_digits()
+    is_neg = token[0] == "-"
+    digit_len = len(token) - (1 if is_neg else 0)
+    if limit == 0 or digit_len <= limit:
+        return int(token)
+    gmpy2_mod = _exp.gmpy2
+    if gmpy2_mod is not None:
+        return int(gmpy2_mod.mpz(token))
+    if is_neg:
+        return -int_from_digits(token[1:])
+    return int_from_digits(token)
+
+
+def _parse_nonneg_decimal(raw: Any, field: str) -> str:
+    if not isinstance(raw, str) or not raw:
+        raise ValueError(f"{field} must be a non-empty ASCII decimal string")
+    _validate_decimal_digits(raw)
+    return raw.lstrip("0") or "0"
+
+
+def _parse_int_term(raw: Any) -> int:
+    if isinstance(raw, bool):
+        raise ValueError("term must be an integer, not bool")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str) and raw:
+        if raw[0] == "-":
+            if len(raw) == 1:
+                raise ValueError("invalid integer term '-'")
+            _validate_decimal_digits(raw[1:])
+            return -int_from_digits(raw[1:])
+        _validate_decimal_digits(raw)
+        return int_from_digits(raw)
+    raise ValueError(f"invalid term value: {raw!r}")
+
+
+def _increment_decimal_str(digits: str) -> str:
+    """Exact decimal string for int(digits) + 1 in O(N) without big-int conversion."""
+    if not digits:
+        return "1"
+    if digits[-1] != "9":
+        return (digits[:-1] + chr(ord(digits[-1]) + 1)).lstrip("0") or "0"
+    prefix = digits.rstrip("9")
+    nines = len(digits) - len(prefix)
+    if not prefix:
+        return "1" + "0" * nines
+    return (prefix[:-1] + chr(ord(prefix[-1]) + 1) + "0" * nines).lstrip("0") or "0"
+
+
+_TERMS_HASH_CHUNK_SIZE = 4096
+
+
+def _compute_terms_sha256(terms: Sequence[int]) -> str:
+    h = hashlib.sha256(b"ceexp:terms:v1:")
+    limit = sys.get_int_max_str_digits()
+    safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
+    gmpy2_mod = _exp.gmpy2
+    for start in range(0, len(terms), _TERMS_HASH_CHUNK_SIZE):
+        chunk = terms[start : start + _TERMS_HASH_CHUNK_SIZE]
+        if limit == 0:
+            if gmpy2_mod is not None:
+                chunk_str = ",".join(
+                    str(gmpy2_mod.mpz(t))
+                    if t.bit_length() >= _PORTABLE_JSON_INT_BITS
+                    else str(int(t))
+                    for t in chunk
+                )
+            else:
+                chunk_str = ",".join(str(int(t)) for t in chunk)
+        else:
+            parts: list[str] = []
+            for raw_t in chunk:
+                t = int(raw_t)
+                if t.bit_length() <= safe_bits:
+                    parts.append(str(t))
+                else:
+                    parts.append(_canonical_int_str(t))
+            chunk_str = ",".join(parts)
+        if start > 0:
+            h.update(b",")
+        h.update(chunk_str.encode("ascii"))
+    return h.hexdigest()
+
+
+def _int_or_none_json(value: int | None) -> str:
+    return "null" if value is None else _canonical_int_str(value)
+
+
+def _compute_interval_sha256(
+    algorithm: str,
+    base: int,
+    lo_num: str,
+    hi_num: str,
+    den: str,
+    max_terms: int | None,
+    guarantee_level: str = GUARANTEE_BUILTIN,
+    guard: int | None = None,
+) -> str:
+    if (
+        base.bit_length() < _PORTABLE_JSON_INT_BITS
+        and (max_terms is None or max_terms.bit_length() < _PORTABLE_JSON_INT_BITS)
+        and (guard is None or guard.bit_length() < _PORTABLE_JSON_INT_BITS)
+    ):
+        meta_str = json.dumps(
+            {
+                "algorithm": algorithm,
+                "base": base,
+                "den": den,
+                "guarantee_level": guarantee_level,
+                "guard": guard,
+                "hi_num": hi_num,
+                "lo_num": lo_num,
+                "max_terms": max_terms,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+    else:
+        meta_str = (
+            f'{{"algorithm":{json.dumps(algorithm)},'
+            f'"base":{_canonical_int_str(base)},'
+            f'"den":{json.dumps(den)},'
+            f'"guarantee_level":{json.dumps(guarantee_level)},'
+            f'"guard":{_int_or_none_json(guard)},'
+            f'"hi_num":{json.dumps(hi_num)},'
+            f'"lo_num":{json.dumps(lo_num)},'
+            f'"max_terms":{_int_or_none_json(max_terms)}}}'
+        )
+    return hashlib.sha256(b"ceexp:interval:v2:" + meta_str.encode("utf-8")).hexdigest()
+
+
+def _validate_guard(guard: int | None) -> int | None:
+    if guard is not None:
+        if isinstance(guard, bool) or not isinstance(guard, int) or guard < 0:
+            raise ValueError(f"guard must be a non-negative int or None, got {guard!r}")
+    return guard
+
+
+def _unwrap_partial_chain(
+    expansion: Callable[..., list[int]],
+) -> tuple[Callable[..., list[int]], dict[str, Any], bool]:
+    """Unwrap nested functools.partial layers, returning (base_fn, merged_kw, has_args)."""
+    target: Callable[..., list[int]] = expansion
+    chain: list[functools.partial[Any]] = []
+    has_args = False
+    while isinstance(target, functools.partial):
+        if target.args:
+            has_args = True
+        chain.append(target)
+        target = target.func
+    merged_kw: dict[str, Any] = {}
+    for layer in reversed(chain):
+        if layer.keywords:
+            merged_kw.update(layer.keywords)
+    return target, merged_kw, has_args
+
+
+def _resolve_expander(
+    expansion: str | Callable[..., list[int]] | None,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None,
+    algorithm: str | None,
+    max_terms: int | None,
+    guard: int | None = None,
+) -> tuple[str, Callable[..., list[int]] | None, int | None, int | None, str, str | None]:
+    """Resolve (algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key)."""
+    if expansion is not None and interval_certifier is not None:
+        raise ValueError("pass either expansion or interval_certifier, not both")
+    if expansion is None and interval_certifier is None:
+        raise ValueError("either expansion or interval_certifier must be provided")
+    max_terms = _validate_max_terms(max_terms)
+    guard = _validate_guard(guard)
+
+    if interval_certifier is not None:
+        if guard is not None:
+            raise ValueError("guard is not supported with interval_certifier")
+        algo_name = algorithm or getattr(interval_certifier, "__name__", "custom")
+        return str(algo_name), None, max_terms, None, GUARANTEE_CUSTOM_CERTIFIER, None
+
+    assert expansion is not None
+    if isinstance(expansion, str):
+        key = _ALGORITHM_ALIASES.get(expansion, expansion)
+        if key not in _BUILTIN_ALGORITHMS:
+            valid = ", ".join(sorted(_BUILTIN_ALGORITHMS))
+            raise ValueError(f"unknown algorithm {expansion!r}; expected one of: {valid}")
+        if algorithm is not None and algorithm != key:
+            raise ValueError(
+                f"built-in expansion {key!r} must use its canonical identifier {key!r}, "
+                f"got algorithm={algorithm!r}"
+            )
+        return key, _BUILTIN_ALGORITHMS[key], max_terms, guard, GUARANTEE_BUILTIN, key
+
+    target, merged_partial_kw, has_partial_args = _unwrap_partial_chain(expansion)
+    if "max_terms" in merged_partial_kw:
+        raw_p_max = merged_partial_kw["max_terms"]
+        if raw_p_max is not None and (isinstance(raw_p_max, bool) or not isinstance(raw_p_max, int)):
+            raise ValueError(f"partial max_terms must be int or None, got {raw_p_max!r}")
+        partial_max = _validate_max_terms(raw_p_max)
+        if max_terms is not None and partial_max != max_terms:
+            raise ValueError(
+                f"conflicting max_terms: partial binds max_terms={partial_max}, "
+                f"while explicit max_terms={max_terms} was also passed"
+            )
+        effective_max_terms = max_terms if max_terms is not None else partial_max
+    else:
+        effective_max_terms = max_terms
+
+    if "guard" in merged_partial_kw:
+        raw_p_guard = merged_partial_kw["guard"]
+        if raw_p_guard is None and target in _FUNC_TO_NAME:
+            raise ValueError("partial guard for built-in expansion must be a non-negative int")
+        partial_guard = _validate_guard(raw_p_guard)
+        if guard is not None and partial_guard != guard:
+            raise ValueError(
+                f"conflicting guard: partial binds guard={partial_guard}, "
+                f"while explicit guard={guard} was also passed"
+            )
+        effective_guard = guard if guard is not None else partial_guard
+    else:
+        effective_guard = guard
+
+    if not has_partial_args and target in _FUNC_TO_NAME:
+        builtin_key = _FUNC_TO_NAME[target]
+        if algorithm is not None and algorithm != builtin_key:
+            raise ValueError(
+                f"built-in expansion {builtin_key!r} must use its canonical identifier "
+                f"{builtin_key!r}, got algorithm={algorithm!r}"
+            )
+        return (
+            builtin_key,
+            expansion,
+            effective_max_terms,
+            effective_guard,
+            GUARANTEE_BUILTIN,
+            builtin_key,
+        )
+
+    inferred = getattr(target, "__name__", type(target).__name__)
+    return (
+        algorithm or str(inferred),
+        expansion,
+        effective_max_terms,
+        effective_guard,
+        GUARANTEE_USER_ASSUMED,
+        None,
+    )
+
+
+@dataclass(frozen=True)
+class ExpansionCertificate:
+    """Self-contained, JSON-serializable interval certification artifact.
+
+    Records the exact rational interval ``[lo_num / den, hi_num / den]``, the
+    certified expansion terms, deterministic SHA-256 digests (engine-independent
+    across ``stdlib`` and ``gmpy2``), and provenance metadata (``ceexp_version``,
+    ``engine``).
+    """
+
+    algorithm: str
+    base: int
+    digits: str | None
+    base_digits: tuple[int, ...] | None
+    lo_num: str
+    hi_num: str
+    den: str
+    max_terms: int | None
+    terms: tuple[int, ...]
+    terms_sha256: str
+    interval_sha256: str
+    ceexp_version: str
+    engine: str
+    guarantee_level: str = GUARANTEE_BUILTIN
+    guard: int | None = None
+    schema_version: int = SCHEMA_VERSION
+
+    @property
+    def interval(self) -> tuple[Fraction, Fraction]:
+        """Exact rational interval ``(lo, hi)`` as ``fractions.Fraction`` endpoints."""
+        den_int = int_from_digits(self.den)
+        return (
+            Fraction(int_from_digits(self.lo_num), den_int),
+            Fraction(int_from_digits(self.hi_num), den_int),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize the certificate to a JSON-compatible dictionary."""
+        # Emit terms as canonical decimal strings whenever any term exceeds the
+        # fixed portable threshold (_PORTABLE_JSON_INT_DIGITS = 600 < Python's min 640),
+        # regardless of the emitter's sys.get_int_max_str_digits().
+        if all(
+            t.bit_length() < _PORTABLE_JSON_INT_BITS or abs(t) < _PORTABLE_JSON_INT_THRESHOLD
+            for t in self.terms
+        ):
+            serialized_terms: list[int] | list[str] = list(self.terms)
+        else:
+            serialized_terms = [_canonical_int_str(t) for t in self.terms]
+        return {
+            "schema_version": self.schema_version,
+            "algorithm": self.algorithm,
+            "base": self.base,
+            "digits": self.digits,
+            "base_digits": list(self.base_digits) if self.base_digits is not None else None,
+            "lo_num": self.lo_num,
+            "hi_num": self.hi_num,
+            "den": self.den,
+            "max_terms": self.max_terms,
+            "guard": self.guard,
+            "terms": serialized_terms,
+            "terms_sha256": self.terms_sha256,
+            "interval_sha256": self.interval_sha256,
+            "ceexp_version": self.ceexp_version,
+            "engine": self.engine,
+            "guarantee_level": self.guarantee_level,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> ExpansionCertificate:
+        """Deserialize an ``ExpansionCertificate`` from a dictionary."""
+        required = (
+            "algorithm",
+            "base",
+            "lo_num",
+            "hi_num",
+            "den",
+            "terms",
+            "terms_sha256",
+            "interval_sha256",
+            "ceexp_version",
+            "engine",
+        )
+        missing = [k for k in required if k not in data]
+        if missing:
+            raise ValueError(f"certificate missing required fields: {', '.join(missing)}")
+        schema_version = data.get("schema_version", 1)
+        if (
+            isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version not in (1, SCHEMA_VERSION)
+        ):
+            raise ValueError(f"unsupported certificate schema_version: {schema_version!r}")
+        algorithm = data["algorithm"]
+        if not isinstance(algorithm, str) or not algorithm:
+            raise ValueError("algorithm must be a non-empty string")
+        base = data["base"]
+        if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+            raise ValueError(f"base must be an int >= 2, got {base!r}")
+        digits = data.get("digits", None)
+        if digits is not None and not isinstance(digits, str):
+            raise ValueError("digits must be str or None")
+        raw_base_digits = data.get("base_digits", None)
+        if raw_base_digits is None:
+            base_digits: tuple[int, ...] | None = None
+        elif isinstance(raw_base_digits, list | tuple):
+            parsed_bd: list[int] = []
+            for d in raw_base_digits:
+                if isinstance(d, bool) or not isinstance(d, int):
+                    raise ValueError(f"base_digits must contain integers, got {d!r}")
+                if not (0 <= d < base):
+                    raise ValueError(f"base_digits entry {d!r} out of range for base {base}")
+                parsed_bd.append(d)
+            base_digits = tuple(parsed_bd)
+        else:
+            raise ValueError("base_digits must be a sequence of ints or None")
+        raw_max_terms = data.get("max_terms", None)
+        try:
+            max_terms = _validate_max_terms(raw_max_terms)
+        except TypeError as exc:
+            raise ValueError(f"max_terms must be int or None, got {raw_max_terms!r}") from exc
+        guard = _validate_guard(data.get("guard", None))
+        raw_terms = data["terms"]
+        if not isinstance(raw_terms, list | tuple):
+            raise ValueError("terms must be a sequence")
+        terms = tuple(_parse_int_term(t) for t in raw_terms)
+        for fld in (
+            "lo_num",
+            "hi_num",
+            "den",
+            "terms_sha256",
+            "interval_sha256",
+            "ceexp_version",
+            "engine",
+        ):
+            if not isinstance(data[fld], str):
+                raise ValueError(f"{fld} must be a string")
+        if "guarantee_level" in data:
+            guarantee_level = data["guarantee_level"]
+            if (
+                not isinstance(guarantee_level, str)
+                or guarantee_level not in _VALID_GUARANTEE_LEVELS
+            ):
+                valid_gl = ", ".join(sorted(_VALID_GUARANTEE_LEVELS))
+                raise ValueError(
+                    f"guarantee_level must be one of ({valid_gl}), got {guarantee_level!r}"
+                )
+        else:
+            canonical_algo = _ALGORITHM_ALIASES.get(algorithm, algorithm)
+            guarantee_level = (
+                GUARANTEE_BUILTIN
+                if canonical_algo in _BUILTIN_ALGORITHMS
+                else GUARANTEE_CUSTOM_CERTIFIER
+            )
+        return cls(
+            algorithm=algorithm,
+            base=base,
+            digits=digits,
+            base_digits=base_digits,
+            lo_num=str(data["lo_num"]),
+            hi_num=str(data["hi_num"]),
+            den=str(data["den"]),
+            max_terms=max_terms,
+            terms=terms,
+            terms_sha256=data["terms_sha256"],
+            interval_sha256=data["interval_sha256"],
+            ceexp_version=data["ceexp_version"],
+            engine=data["engine"],
+            guarantee_level=guarantee_level,
+            guard=guard,
+            schema_version=schema_version,
+        )
+
+    def to_json(self, *, indent: int | None = None) -> str:
+        """Serialize the certificate to a deterministic JSON string."""
+        return json.dumps(self.to_dict(), sort_keys=True, indent=indent)
+
+    @classmethod
+    def from_json(cls, payload: str) -> ExpansionCertificate:
+        """Deserialize an ``ExpansionCertificate`` from a JSON string."""
+        try:
+            data = json.loads(payload, parse_constant=_reject_json_constant)
+        except ValueError as exc:
+            msg = str(exc)
+            if "int_max_str_digits" not in msg and "Exceeds the limit" not in msg:
+                raise
+            data = json.loads(
+                payload,
+                parse_int=_parse_json_int_token,
+                parse_constant=_reject_json_constant,
+            )
+        if not isinstance(data, dict):
+            raise ValueError("certificate JSON root must be an object")
+        return cls.from_dict(data)
+
+
+@dataclass(frozen=True)
+class CertificateVerification:
+    """Result of stateless independent verification via ``verify_certificate``."""
+
+    ok: bool
+    status: str  # "OK", "OK_PREFIX_CERTIFIED", "NON_MAXIMAL_PREFIX", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"
+    detail: str = ""
+    expected_terms_sha256: str = ""
+    expected_interval_sha256: str = ""
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+
+def certify_expansion(
+    expansion: str | Callable[..., list[int]] | None,
+    digits: str | Sequence[int],
+    *,
+    base: int = 10,
+    max_terms: int | None = None,
+    guard: int | None = None,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
+    algorithm: str | None = None,
+) -> ExpansionCertificate:
+    """Certify an expansion prefix and return an exportable ``ExpansionCertificate``.
+
+    Accepts either a built-in algorithm name (``"engel"``, ``"pierce"``, ``"luroth"``,
+    ``"continued_fraction"``, ``"greedy_egyptian"``), a callable expansion function, or
+    ``expansion=None`` together with an exact ``interval_certifier(lo, hi, max_terms)``.
+    """
+    from . import __version__
+
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    max_terms = _validate_max_terms(max_terms)
+
+    algo_name, fn, effective_max_terms, effective_guard, guarantee_level, _ = _resolve_expander(
+        expansion, interval_certifier, algorithm, max_terms, guard
+    )
+
+    kw: dict[str, Any] = {}
+    if effective_max_terms is not None:
+        kw["max_terms"] = effective_max_terms
+    if effective_guard is not None:
+        kw["guard"] = effective_guard
+
+    if isinstance(digits, str):
+        if base != 10:
+            raise ValueError(
+                "string digits are only supported for base=10; pass a Sequence[int] for base != 10"
+            )
+        _validate_decimal_digits(digits)
+        terms_list = certified_interval(
+            fn,
+            digits,
+            interval_certifier=interval_certifier,
+            assume_interval_cylinders=assume_interval_cylinders,
+            **kw,
+        )
+        if not digits:
+            lo_num, hi_num, den = "0", "1", "1"
+        else:
+            lo_num = digits.lstrip("0") or "0"
+            hi_num = _increment_decimal_str(digits)
+            den = "1" + "0" * len(digits)
+        digits_field: str | None = digits
+        base_digits_field: tuple[int, ...] | None = None
+    else:
+        bd_tuple = _validate_base_digits(digits, base)
+        terms_list = certified_base_interval(
+            fn,
+            bd_tuple,
+            base=base,
+            interval_certifier=interval_certifier,
+            assume_interval_cylinders=assume_interval_cylinders,
+            **kw,
+        )
+        if not bd_tuple:
+            lo_num, hi_num, den = "0", "1", "1"
+        else:
+            lo_int = int_from_base_digits(bd_tuple, base)
+            den_int = base ** len(bd_tuple)
+            lo_num = int_to_digits(lo_int)
+            hi_num = int_to_digits(lo_int + 1)
+            den = int_to_digits(den_int)
+        digits_field = None
+        base_digits_field = bd_tuple
+
+    terms_tuple = tuple(int(t) for t in terms_list)
+    return ExpansionCertificate(
+        algorithm=algo_name,
+        base=base,
+        digits=digits_field,
+        base_digits=base_digits_field,
+        lo_num=lo_num,
+        hi_num=hi_num,
+        den=den,
+        max_terms=effective_max_terms,
+        terms=terms_tuple,
+        terms_sha256=_compute_terms_sha256(terms_tuple),
+        interval_sha256=_compute_interval_sha256(
+            algo_name,
+            base,
+            lo_num,
+            hi_num,
+            den,
+            effective_max_terms,
+            guarantee_level,
+            effective_guard,
+        ),
+        ceexp_version=__version__,
+        engine=_active_engine(),
+        guarantee_level=guarantee_level,
+        guard=effective_guard,
+        schema_version=SCHEMA_VERSION,
+    )
+
+
+def certify_rational_interval(
+    expansion: str | Callable[..., list[int]] | None,
+    lo: Fraction | int,
+    hi: Fraction | int,
+    *,
+    max_terms: int | None = None,
+    guard: int | None = None,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
+    algorithm: str | None = None,
+) -> ExpansionCertificate:
+    """Certify an expansion prefix directly over an exact rational interval ``[lo, hi]``.
+
+    Stores exact canonical rational bounds ``[lo_num / den, hi_num / den]`` (with
+    ``digits=None`` and ``base_digits=None``) in the returned ``ExpansionCertificate``,
+    allowing ``verify_certificate`` to verify built-in maps strictly from the stored JSON
+    rational bounds without any external callback.
+    """
+    from . import __version__
+
+    max_terms = _validate_max_terms(max_terms)
+    if isinstance(lo, bool) or not isinstance(lo, Fraction | int):
+        raise TypeError(f"lo must be Fraction or int, got {type(lo).__name__}")
+    if isinstance(hi, bool) or not isinstance(hi, Fraction | int):
+        raise TypeError(f"hi must be Fraction or int, got {type(hi).__name__}")
+    lo_f = Fraction(lo)
+    hi_f = Fraction(hi)
+    if lo_f < 0:
+        raise ValueError(f"lo must be non-negative, got {lo_f}")
+    if hi_f < lo_f:
+        raise ValueError(f"hi must be >= lo, got lo={lo_f}, hi={hi_f}")
+
+    algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
+        _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
+    )
+
+    den_int = math.lcm(lo_f.denominator, hi_f.denominator)
+    lo_int = lo_f.numerator * (den_int // lo_f.denominator)
+    hi_int = hi_f.numerator * (den_int // hi_f.denominator)
+    lo_num = int_to_digits(lo_int)
+    hi_num = int_to_digits(hi_int)
+    den_str = int_to_digits(den_int)
+
+    if interval_certifier is not None:
+        if effective_max_terms == 0:
+            terms_list: list[int] = []
+        else:
+            raw = interval_certifier(lo_f, hi_f, effective_max_terms)
+            terms_list = [
+                int(t) for t in (raw[:effective_max_terms] if effective_max_terms is not None else raw)
+            ]
+    elif builtin_key is not None:
+        assert fn is not None
+        _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
+        has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
+        terms_list = _certify_builtin_rational_interval(
+            builtin_key,
+            fn,
+            lo_int,
+            hi_int,
+            den_int,
+            effective_max_terms,
+            effective_guard,
+            allow_fast=not has_extra_kw,
+        )
+    else:
+        assert fn is not None
+        if not assume_interval_cylinders:
+            _warn_custom_expander()
+        kw_c: dict[str, Any] = {}
+        if effective_max_terms is not None:
+            kw_c["max_terms"] = effective_max_terms
+        if effective_guard is not None:
+            kw_c["guard"] = effective_guard
+        lo_vc = _exp.gmpy2.mpz(lo_int) if _exp.gmpy2 is not None else lo_int
+        hi_vc = _exp.gmpy2.mpz(hi_int) if _exp.gmpy2 is not None else hi_int
+        den_vc = _exp.gmpy2.mpz(den_int) if _exp.gmpy2 is not None else den_int
+        terms_list = [
+            int(t) for t in common_prefix(fn(lo_vc, den_vc, **kw_c), fn(hi_vc, den_vc, **kw_c))
+        ]
+
+    terms_tuple = tuple(int(t) for t in terms_list)
+    return ExpansionCertificate(
+        algorithm=algo_name,
+        base=10,
+        digits=None,
+        base_digits=None,
+        lo_num=lo_num,
+        hi_num=hi_num,
+        den=den_str,
+        max_terms=effective_max_terms,
+        terms=terms_tuple,
+        terms_sha256=_compute_terms_sha256(terms_tuple),
+        interval_sha256=_compute_interval_sha256(
+            algo_name,
+            10,
+            lo_num,
+            hi_num,
+            den_str,
+            effective_max_terms,
+            guarantee_level,
+            effective_guard,
+        ),
+        ceexp_version=__version__,
+        engine=_active_engine(),
+        guarantee_level=guarantee_level,
+        guard=effective_guard,
+        schema_version=SCHEMA_VERSION,
+    )
+
+
+def _builtin_domain_empty(algo: str, lo_v: int, hi_v: int, den_v: int) -> bool:
+    """Return True when [lo_v/den_v, hi_v/den_v] extends outside a built-in map's domain."""
+    if algo == "pierce":
+        return lo_v <= 0 or hi_v >= den_v
+    if algo == "luroth":
+        return lo_v <= 0 or hi_v > den_v
+    if algo in ("engel", "greedy_egyptian"):
+        return lo_v <= 0
+    return False
+
+
+def _certify_builtin_rational_interval(
+    algo: str,
+    fn: Callable[..., list[int]],
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+    guard: int | None,
+    *,
+    allow_fast: bool = True,
+) -> list[int]:
+    """Certify a built-in map over [lo/den, hi/den], honoring domain boundaries for all guards."""
+    if max_terms == 0:
+        return []
+    if _exp.gmpy2 is not None:
+        lo_v: int = _exp.gmpy2.mpz(lo)
+        hi_v: int = _exp.gmpy2.mpz(hi)
+        den_v: int = _exp.gmpy2.mpz(den)
+    else:
+        lo_v, hi_v, den_v = lo, hi, den
+    if _builtin_domain_empty(algo, lo_v, hi_v, den_v):
+        return []
+    if allow_fast and (guard is None or guard == 40):
+        return _recertify_rational_interval(algo, lo_v, hi_v, den_v, max_terms)
+    kw: dict[str, Any] = {}
+    if max_terms is not None:
+        kw["max_terms"] = max_terms
+    if guard is not None:
+        kw["guard"] = guard
+    return [int(t) for t in common_prefix(fn(lo_v, den_v, **kw), fn(hi_v, den_v, **kw))]
+
+
+def _recertify_rational_interval(
+    algo: str,
+    lo: int,
+    hi: int,
+    den: int,
+    max_terms: int | None,
+) -> list[int]:
+    """Re-certify a built-in expansion directly on the rational interval [lo/den, hi/den]."""
+    if max_terms == 0:
+        return []
+    if _exp.gmpy2 is not None:
+        lo_v: int = _exp.gmpy2.mpz(lo)
+        hi_v: int = _exp.gmpy2.mpz(hi)
+        den_v: int = _exp.gmpy2.mpz(den)
+    else:
+        lo_v, hi_v, den_v = lo, hi, den
+    if algo == "continued_fraction":
+        return _certify_rec_cf(lo_v, den_v, hi_v, den_v, max_terms)
+    if algo == "engel":
+        if lo_v <= 0:
+            return []
+        if lo_v == hi_v:
+            out_e: list[int] = []
+            n_cur = lo_v
+            while n_cur > 0 and (max_terms is None or len(out_e) < max_terms):
+                a, n_cur = _ceil_div_rem(den_v, n_cur)
+                out_e.append(int(a))
+            return out_e
+        return _certify_rec("engel", lo_v, hi_v, den_v, max_terms, 4096)
+    if algo == "pierce":
+        if lo_v <= 0 or hi_v >= den_v:
+            return []
+        if lo_v == hi_v:
+            out_p: list[int] = []
+            n_cur = lo_v
+            while n_cur > 0 and (max_terms is None or len(out_p) < max_terms):
+                b, n_cur = _floor_div_rem(den_v, n_cur)
+                out_p.append(int(b))
+            return out_p
+        return _certify_rec("pierce", lo_v, hi_v, den_v, max_terms, 4096)
+    if algo == "luroth":
+        if lo_v <= 0 or hi_v > den_v:
+            return []
+        if lo_v == hi_v:
+            out_l: list[int] = []
+            n_cur = lo_v
+            seen: set[int] | None = set() if max_terms is None else None
+            while n_cur > 0 and (max_terms is None or len(out_l) < max_terms):
+                if seen is not None:
+                    key = int(n_cur)
+                    if key in seen:
+                        raise ValueError(
+                            "luroth expansion of exact rational point (lo == hi) is periodic; "
+                            "pass max_terms=... to certify a finite prefix"
+                        )
+                    seen.add(key)
+                if n_cur == den_v:
+                    a_l, rem_l = 2, den_v
+                else:
+                    a_l, rem_l = _ceil_div_rem(den_v, n_cur)
+                out_l.append(int(a_l))
+                n_cur = (a_l - 1) * rem_l
+            return out_l
+        return _certify_rec("luroth", lo_v, hi_v, den_v, max_terms, 4096)
+    if algo == "greedy_egyptian":
+        return _certify_greedy_interval(lo_v, hi_v, den_v, max_terms)
+    raise ValueError(f"unsupported built-in algorithm: {algo!r}")
+
+
+def verify_certificate(
+    cert: ExpansionCertificate,
+    *,
+    recompute: bool = True,
+    strict_maximal: bool = False,
+    expansion: Callable[..., list[int]] | None = None,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
+) -> CertificateVerification:
+    """Independently verify an ``ExpansionCertificate`` without mutating state.
+
+    Checks:
+      1. Schema version compatibility (explicitly diagnosing legacy ``schema_version=1``
+         artifacts with ``status="LEGACY_SCHEMA_V1"``).
+      2. Structural consistency of ``base``, ``lo_num``, ``hi_num``, ``den``,
+         ``guarantee_level``, ``guard``, and ``digits`` / ``base_digits`` (when present).
+      3. Deterministic SHA-256 integrity of ``interval_sha256`` and ``terms_sha256``.
+      4. When ``recompute=True`` (default), independently re-certifies the interval
+         and compares ``cert.terms`` against the re-certified prefix ``expected_terms``:
+         exact equality yields ``"OK"``; a strict certified prefix
+         (``len(cert.terms) < len(expected_terms)`` with
+         ``expected_terms[:len(cert.terms)] == list(cert.terms)``) yields
+         ``ok=True, status="OK_PREFIX_CERTIFIED"`` when ``strict_maximal=False``
+         (default, preserving compatibility with older engines that emitted shorter
+         certified prefixes) or ``ok=False, status="NON_MAXIMAL_PREFIX"`` when
+         ``strict_maximal=True``; any differing or excess term yields
+         ``"TERMS_MISMATCH"``.
+    """
+    if expansion is not None and interval_certifier is not None:
+        raise ValueError("pass either expansion or interval_certifier, not both")
+
+    if isinstance(cert.schema_version, bool) or not isinstance(cert.schema_version, int):
+        return CertificateVerification(
+            ok=False,
+            status="INTERVAL_MISMATCH",
+            detail=f"unsupported certificate schema_version: {cert.schema_version!r}",
+        )
+    if cert.schema_version == 1:
+        return CertificateVerification(
+            ok=False,
+            status="LEGACY_SCHEMA_V1",
+            detail=(
+                "certificate uses legacy schema_version=1 (pre-release format without "
+                "guarantee_level/guard in interval_sha256); re-emit under schema_version=2 "
+                "with certify_expansion() or certify_rational_interval()"
+            ),
+        )
+    if cert.schema_version != SCHEMA_VERSION:
+        return CertificateVerification(
+            ok=False,
+            status="INTERVAL_MISMATCH",
+            detail=f"unsupported certificate schema_version: {cert.schema_version!r}",
+        )
+
+    try:
+        if isinstance(cert.base, bool) or not isinstance(cert.base, int) or cert.base < 2:
+            raise ValueError(f"base must be >= 2, got {cert.base}")
+        if cert.guarantee_level not in _VALID_GUARANTEE_LEVELS:
+            valid_gl = ", ".join(sorted(_VALID_GUARANTEE_LEVELS))
+            raise ValueError(
+                f"guarantee_level must be one of ({valid_gl}), got {cert.guarantee_level!r}"
+            )
+        try:
+            _validate_max_terms(cert.max_terms)
+        except TypeError as exc:
+            raise ValueError("max_terms must be non-negative or None") from exc
+        if cert.guard is not None:
+            _validate_guard(cert.guard)
+
+        if cert.digits is not None:
+            if cert.base != 10:
+                raise ValueError("digits field requires base == 10")
+            _validate_decimal_digits(cert.digits)
+            if cert.digits == "":
+                exp_lo, exp_hi, exp_den = "0", "1", "1"
+            else:
+                exp_lo = cert.digits.lstrip("0") or "0"
+                exp_hi = _increment_decimal_str(cert.digits)
+                exp_den = "1" + "0" * len(cert.digits)
+            if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo, exp_hi, exp_den):
+                raise ValueError("digits do not match interval endpoints (lo_num, hi_num, den)")
+
+        if cert.base_digits is not None:
+            for d in cert.base_digits:
+                if isinstance(d, bool) or not isinstance(d, int):
+                    raise ValueError(f"base_digits must contain integers, got {d!r}")
+                if not (0 <= d < cert.base):
+                    raise ValueError("base_digits out of range for base")
+            if len(cert.base_digits) == 0:
+                exp_lo_b, exp_hi_b, exp_den_b = "0", "1", "1"
+            else:
+                lo_b = int_from_base_digits(cert.base_digits, cert.base)
+                den_b = cert.base ** len(cert.base_digits)
+                exp_lo_b = int_to_digits(lo_b)
+                exp_hi_b = int_to_digits(lo_b + 1)
+                exp_den_b = int_to_digits(den_b)
+            if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo_b, exp_hi_b, exp_den_b):
+                raise ValueError(
+                    "base_digits do not match interval endpoints (lo_num, hi_num, den)"
+                )
+
+        if cert.digits is None and cert.base_digits is None:
+            lo_norm = _parse_nonneg_decimal(cert.lo_num, "lo_num")
+            hi_norm = _parse_nonneg_decimal(cert.hi_num, "hi_num")
+            den_norm = _parse_nonneg_decimal(cert.den, "den")
+            if cert.lo_num != lo_norm or cert.hi_num != hi_norm or cert.den != den_norm:
+                raise ValueError("lo_num, hi_num, and den must be canonical decimal strings")
+            if cert.den == "0" or (
+                len(cert.hi_num) < len(cert.lo_num)
+                or (len(cert.hi_num) == len(cert.lo_num) and cert.hi_num < cert.lo_num)
+            ):
+                raise ValueError("invalid rational interval endpoints")
+    except ValueError as exc:
+        return CertificateVerification(ok=False, status="INTERVAL_MISMATCH", detail=str(exc))
+
+    expected_interval_sha = _compute_interval_sha256(
+        cert.algorithm,
+        cert.base,
+        cert.lo_num,
+        cert.hi_num,
+        cert.den,
+        cert.max_terms,
+        cert.guarantee_level,
+        cert.guard,
+    )
+    expected_terms_sha = _compute_terms_sha256(cert.terms)
+
+    if cert.interval_sha256 != expected_interval_sha:
+        return CertificateVerification(
+            ok=False,
+            status="HASH_MISMATCH",
+            detail="interval_sha256 does not match canonical interval metadata",
+            expected_terms_sha256=expected_terms_sha,
+            expected_interval_sha256=expected_interval_sha,
+        )
+    if cert.terms_sha256 != expected_terms_sha:
+        return CertificateVerification(
+            ok=False,
+            status="HASH_MISMATCH",
+            detail="terms_sha256 does not match certified terms",
+            expected_terms_sha256=expected_terms_sha,
+            expected_interval_sha256=expected_interval_sha,
+        )
+
+    if not recompute:
+        return CertificateVerification(
+            ok=True,
+            status="OK",
+            detail="hashes verified (recompute=False)",
+            expected_terms_sha256=expected_terms_sha,
+            expected_interval_sha256=expected_interval_sha,
+        )
+
+    kw: dict[str, Any] = {}
+    if cert.max_terms is not None:
+        kw["max_terms"] = cert.max_terms
+    if cert.guard is not None:
+        kw["guard"] = cert.guard
+
+    if interval_certifier is not None:
+        if cert.digits is not None:
+            recomputed = certified_interval(
+                None, cert.digits, interval_certifier=interval_certifier, **kw
+            )
+        elif cert.base_digits is not None:
+            recomputed = certified_base_interval(
+                None, cert.base_digits, base=cert.base, interval_certifier=interval_certifier, **kw
+            )
+        elif cert.max_terms == 0:
+            recomputed = []
+        else:
+            lo_p = int_from_digits(cert.lo_num)
+            hi_p = int_from_digits(cert.hi_num)
+            den_p = int_from_digits(cert.den)
+            raw = interval_certifier(
+                Fraction(lo_p, den_p), Fraction(hi_p, den_p), cert.max_terms
+            )
+            recomputed = [
+                int(t) for t in (raw[: cert.max_terms] if cert.max_terms is not None else raw)
+            ]
+    elif expansion is not None:
+        if cert.digits is not None:
+            recomputed = certified_interval(
+                expansion,
+                cert.digits,
+                assume_interval_cylinders=assume_interval_cylinders,
+                **kw,
+            )
+        elif cert.base_digits is not None:
+            recomputed = certified_base_interval(
+                expansion,
+                cert.base_digits,
+                base=cert.base,
+                assume_interval_cylinders=assume_interval_cylinders,
+                **kw,
+            )
+        else:
+            lo_v = _digits_to_mpz_or_int(cert.lo_num)
+            hi_v = _digits_to_mpz_or_int(cert.hi_num)
+            den_v = _digits_to_mpz_or_int(cert.den)
+            target_e, partial_kw_e, has_args_e = _unwrap_partial_chain(expansion)
+            extra_kw_e = {
+                k: v for k, v in partial_kw_e.items() if k not in ("max_terms", "guard")
+            }
+            eff_guard_e = (
+                cert.guard if cert.guard is not None else partial_kw_e.get("guard", 40)
+            )
+            if not has_args_e and target_e in _FUNC_TO_NAME and not extra_kw_e:
+                recomputed = _certify_builtin_rational_interval(
+                    _FUNC_TO_NAME[target_e],
+                    expansion,
+                    lo_v,
+                    hi_v,
+                    den_v,
+                    cert.max_terms,
+                    cert.guard,
+                    allow_fast=(eff_guard_e == 40),
+                )
+            else:
+                recomputed = [
+                    int(t)
+                    for t in common_prefix(
+                        expansion(lo_v, den_v, **kw),
+                        expansion(hi_v, den_v, **kw),
+                    )
+                ]
+    else:
+        if cert.guarantee_level != GUARANTEE_BUILTIN:
+            return CertificateVerification(
+                ok=False,
+                status="UNSUPPORTED_ALGORITHM",
+                detail=(
+                    f"certificate guarantee_level is {cert.guarantee_level!r}; pass "
+                    "expansion=... or interval_certifier=... to verify_certificate()"
+                ),
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
+        canonical_algo = _ALGORITHM_ALIASES.get(cert.algorithm, cert.algorithm)
+        if canonical_algo not in _BUILTIN_ALGORITHMS:
+            return CertificateVerification(
+                ok=False,
+                status="UNSUPPORTED_ALGORITHM",
+                detail=(
+                    f"algorithm {cert.algorithm!r} is not built-in; pass expansion=... or "
+                    "interval_certifier=... to verify_certificate()"
+                ),
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
+        fn = _BUILTIN_ALGORITHMS[canonical_algo]
+        if cert.digits is not None:
+            recomputed = certified_interval(fn, cert.digits, **kw)
+        elif cert.base_digits is not None:
+            recomputed = certified_base_interval(fn, cert.base_digits, base=cert.base, **kw)
+        else:
+            lo_v = _digits_to_mpz_or_int(cert.lo_num)
+            hi_v = _digits_to_mpz_or_int(cert.hi_num)
+            den_v = _digits_to_mpz_or_int(cert.den)
+            recomputed = _certify_builtin_rational_interval(
+                canonical_algo, fn, lo_v, hi_v, den_v, cert.max_terms, cert.guard
+            )
+
+    cert_terms = cert.terms
+    n_cert = len(cert_terms)
+    n_exp = len(recomputed)
+
+    if n_cert <= n_exp and all(a == b for a, b in zip(cert_terms, recomputed)):
+        if n_cert == n_exp:
+            ok_detail = (
+                (
+                    f"verified {n_cert} terms for {cert.algorithm} under the "
+                    f"user-assumed interval-cylinder hypothesis "
+                    f"(not independently proved for custom expanders)"
+                )
+                if cert.guarantee_level == GUARANTEE_USER_ASSUMED
+                else f"verified {n_cert} certified terms for {cert.algorithm}"
+            )
+            return CertificateVerification(
+                ok=True,
+                status="OK",
+                detail=ok_detail,
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
+        if strict_maximal:
+            return CertificateVerification(
+                ok=False,
+                status="NON_MAXIMAL_PREFIX",
+                detail=(
+                    (
+                        f"archived {n_cert} terms form a strict prefix of the "
+                        f"{n_exp} maximal terms returned by the current engine "
+                        f"(strict_maximal=True)"
+                    )
+                    if cert.guarantee_level == GUARANTEE_USER_ASSUMED
+                    else (
+                        f"archived {n_cert} terms form a strict certified prefix of the "
+                        f"{n_exp} maximal terms certified by the current engine "
+                        f"(strict_maximal=True)"
+                    )
+                ),
+                expected_terms_sha256=expected_terms_sha,
+                expected_interval_sha256=expected_interval_sha,
+            )
+        prefix_detail = (
+            (
+                f"verified {n_cert} archived terms for {cert.algorithm}; "
+                f"archived prefix matches under the user-assumed interval-cylinder hypothesis "
+                f"(not independently proved for custom expanders), while the current engine "
+                f"returns a longer prefix of length {n_exp}"
+            )
+            if cert.guarantee_level == GUARANTEE_USER_ASSUMED
+            else (
+                f"verified {n_cert} archived certified terms for {cert.algorithm}; "
+                f"all archived terms remain mathematically certified (current engine certifies "
+                f"a longer maximal prefix of length {n_exp})"
+            )
+        )
+        return CertificateVerification(
+            ok=True,
+            status="OK_PREFIX_CERTIFIED",
+            detail=prefix_detail,
+            expected_terms_sha256=expected_terms_sha,
+            expected_interval_sha256=expected_interval_sha,
+        )
+
+    return CertificateVerification(
+        ok=False,
+        status="TERMS_MISMATCH",
+        detail=(
+            f"re-certified {n_exp} terms do not match certificate "
+            f"({n_cert} terms)"
+        ),
+        expected_terms_sha256=expected_terms_sha,
+        expected_interval_sha256=expected_interval_sha,
+    )
+
+
+__all__ = [
+    "CertificateVerification",
+    "ExpansionCertificate",
+    "certify_expansion",
+    "certify_rational_interval",
+    "verify_certificate",
+]

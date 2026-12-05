@@ -1,0 +1,1640 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Doubly-Exponential Luroth Traps, Exact Pierce Reflection Involutions, and Formal Laurent Duality in Unit-Fraction Expansions},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={Luroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell equation, reflection involution, formal Laurent series, Wick rotation}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathcal{C}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\fracpart}{\operatorname{frac}}
+\newcommand{\Pierce}{\operatorname{Pierce}}
+\newcommand{\Engel}{\operatorname{Engel}}
+\newcommand{\Luroth}{\operatorname{L\ddot{u}roth}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\setlength{\emergencystretch}{2em}
+
+\input{tables_generated}
+
+\title[Doubly-exponential L\"uroth traps and formal Laurent duality]{Doubly-exponential L\"uroth traps, exact Pierce reflection involutions, and formal Laurent duality in unit-fraction expansions}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 4, 2026}
+\subjclass[2020]{Primary 11A67, 11Y60; Secondary 11D09, 11J70, 11K55}
+\keywords{L\"uroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell unit, reflection involution, formal Laurent series, Wick rotation}
+
+\begin{document}
+
+\begin{abstract}
+We establish three structural phenomena governing classical unit-fraction expansions (L\"uroth,
+Pierce, and Engel). First, we uncover a doubly-exponential \emph{invariant L\"uroth trap manifold}
+$y(u) = 1 - (u^2 - 1)\alpha(u)^2$ ($u \ge 2$, $\alpha(u) = u - \sqrt{u^2 - 1}$) satisfying the
+exact $3$-step functional identity $T_L^3(y(u)) = y(2u^2 - 1)$ with emitted digits $(2, 2, 2u^2)$.
+For the quadratic family $x_m = \sqrt{m^2 - 1} - (m - 1)$ ($m \ge 2$), we prove that the initial
+run of $2$'s in $\Luroth(x_m)$ has exact length $L(m) = \lfloor \log_2(m - 1)\rfloor + 1$, that
+$x_m$ enters $y(m)$ directly at step $L(m) + 1$ \emph{if and only if} $m = 2^r + 1$ ($r \ge 0$),
+and---via a $2$-adic valuation obstruction on the $\sqrt{m^2-1}$ coordinate---that $x_m$ can
+\emph{never} hit the fundamental trap $y(m)$ at any step $n \ge 1$ when $m \neq 2^r + 1$.
+Exploiting the recurrence $u_{k+1} = 2u_k^2 - 1$ accelerates trap-digit generation by over
+$30\times$ and reduces peak memory by $13.5\times$ at $54{,}186$-bit digits relative to direct
+quadratic iteration.
+
+Second, in sharp contrast to this sparse binary selection in L\"uroth expansions, we prove a
+complete piecewise reflection involution $\Phi(\Pierce(x)) = \Pierce(1 - x)$ on all of $(0, 1)$
+(including the fixed point $x = 1/2$ and finite rational endpoints) together with a
+self-contained $6$-line proof of the cubic Pierce recurrence $c_{k+1} = c_k^3 - 3c_k$, showing
+that $\Pierce(x_m)$ collapses into doubly-exponential twin pairs $(c_k - 1, c_k + 1)$ for
+\emph{every} integer $m \ge 2$.
+
+Third, we establish a general formal $t \mapsto -t$ Engel--Pierce duality theorem in $\Q((t))$
+with an exact odd-tail boundary obstruction criterion, refine its Wick-rotated $t \mapsto it$
+counterpart to an explicitly dual-congruence conditional theorem tracking both $b^2 \bmod M$
+and $-b^2 \bmod M$ (illustrated by an explicit mod-$3$ branch counterexample), and prove an
+\emph{Obstruction Family Theorem} for $f_h(t) = t + t^3/(1 + h t^4)$ ($1 \le h < b^2$)
+together with a \emph{Divisor-Termination and Regime-Flip Law}, a complementary
+\emph{Engel Divisor-Counting and Simultaneous-Termination Theorem}, and a
+\emph{Bijective Divisor Parametrization Theorem} $(u, v) \mapsto Bu/(u + v)$
+($u \mid B$, $v \mid B + 1$, $(u + v) \mid B$, $B = b^2$) classifying all $412$ simultaneous
+$3$-digit terminations among $2{,}686{,}500$ pairs ($2 \le b \le 200$, alongside $7{,}282$ Engel,
+$5{,}240$ Pierce, $100$ equal-third-digit midpoints, and complementary off-midpoint families at
+$h = B/3$ for odd multiples of $3$ and $h = 2B/3$ for $6 \mid b$), a $k$-menu pairwise
+compatibility and $2^{k-1}$ exponential positive-dependence theorem with an exact equality
+characterization, and a general coefficient criterion determining
+the first breaking step $k$. Finally, we prove a universal length-$2$ Engel repetition theorem
+for alternating odd analytic functions $t - c_3 t^3 + O(t^5)$ ($0 < c_3 < 1$) with exact
+congruence-class formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ and unconditional
+polynomial-inequality proofs of the thresholds $b \ge 3$ ($\sin$) and $b \ge 5$ ($\arctan$).
+All theorems and tables are certified with zero floating-point arithmetic by an accompanying
+reproducible Python script.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Preliminaries}\label{sec:intro}
+
+Unit-fraction expansions represent real numbers $x \in (0, 1]$ through greedy reciprocals and
+remainder maps that display striking algebraic rigidity on special irrational and analytic
+families~\cite{ERS58,Ga76,Sh86,LP26,LP26b}. While the metric theory of generic L\"uroth, Pierce,
+and Engel expansions is classical~\cite{ERS58,Ga76,Sh86}, the exact interaction between
+algebraic symmetries, invariant remainder manifolds, and formal Laurent series in $\Q((t))$
+remains far less systematically charted.
+
+To maintain strict scientific transparency, we distinguish classical background from the new
+contributions established in this paper:
+\begin{itemize}
+  \item \emph{Classical background.} The continued-fraction reflection
+    $1 - [0; a_1, a_2, \dots] = [0; 1, a_1 - 1, a_2, \dots]$ is classical. For Pierce expansions,
+    the alternating series structure underlying $1 - x$ and the closed form
+    $\Pierce(\sin(1/b)) = [b, 6b^2, 20b^2, \dots]$ appear in Shallit~\cite{Sh86}, as do
+    quadratic irrationals with doubly-exponential Engel and Pierce expansions (cf.\ Sierpi\'nski
+    and Shallit~\cite{Sh86}). The exponential closed forms $\Engel(e - 1) = \Pierce(1 - e^{-1})
+    = [1, 2, 3, \dots]$ are likewise classical.
+  \item \emph{New contributions.}
+    (1)~The invariant L\"uroth trap manifold $y(u)$ with $T_L^3(y(u)) = y(2u^2 - 1)$, the exact
+    necessary and sufficient binary selection criterion $m = 2^r + 1$ for direct entry
+    (Theorem~\ref{thm:luroth-trap}), and the unconditional $2$-adic obstruction excluding late
+    entry into the fundamental trap $y(m)$ for all $m \neq 2^r + 1$
+    (Theorem~\ref{thm:no-late-fundamental}), together with genuine late-entry examples such as
+    $\varphi - 1 \to y(9)$ and $\fracpart(\sqrt{D})$ for $D \in \{12, 32, 42\}$ and a two-stage
+    algorithmic benchmark (Section~\ref{sec:benchmark}).
+    (2)~The complete canonical Pierce reflection involution $\Phi$ on all of $(0, 1)$ with
+    direct canonicality verification and odd-root application (Theorem~\ref{thm:pierce-reflect}),
+    paired with a self-contained elementary proof of the cubic Pierce recurrence
+    (Theorem~\ref{thm:pell-pierce}).
+    (3)~The general formal $t \mapsto -t$ Engel--Pierce duality theorem in $\Q((t))$ with its
+    exact odd-tail boundary obstruction criterion (Theorem~\ref{thm:laurent-duality}), the
+    dual-congruence conditional Wick-rotated $t \mapsto it$ duality theorem, general
+    first-breaking-step criterion, and mod-$3$ branch counterexample
+    (Theorem~\ref{thm:wick-conditional} and Remark~\ref{rem:wick-mod3}), the Obstruction Family
+    Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
+    the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
+    divisor parametrization of all simultaneous $3$-digit terminations with its complementary
+    $6 \mid b$ family, fixed-ratio and joint menu asymptotic densities together with the $k$-menu
+    pairwise compatibility and $2^{k-1}$ exponential positive-dependence theorem, and the even-tail
+    survival example $t + t^3/(1 + t^6)$ (Theorems~\ref{thm:obstruction-family},
+    \ref{thm:engel-simultaneous}, \ref{thm:simultaneous-param}, and~\ref{thm:k-menu-bound}, and
+    Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
+    and~\ref{cor:joint-density}), and the
+    universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
+    formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with unconditional
+    Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
+    (Theorem~\ref{thm:engel-rep} and Proposition~\ref{prop:trig-thresholds}).
+\end{itemize}
+
+\subsection{Greedy unit-fraction maps and cylinder conventions}
+
+For $x \in (0, 1]$, we fix the standard greedy algorithms matching~\cite{Sh86,LP26b}:
+\begin{enumerate}
+  \item \textbf{L\"uroth expansion.} Partition $(0, 1]$ into half-open/closed cylinders
+    \begin{equation}\label{eq:luroth-cylinders}
+      I_2 = \left[\tfrac{1}{2}, 1\right], \qquad
+      I_a = \left[\tfrac{1}{a}, \tfrac{1}{a - 1}\right) \quad (a \ge 3).
+    \end{equation}
+    Starting from $x_1 = x \in (0, 1]$, while $x_k > 0$ let $a_k \ge 2$ be the unique integer
+    with $x_k \in I_{a_k}$---equivalently, $a_k = \lceil 1/x_k \rceil$ for $x_k < 1$ and
+    $a_k = 2$ for $x_k = 1$---and set
+    \[
+      T_L(x_k) = (a_k - 1)(a_k x_k - 1) \in [0, 1], \qquad
+      x = \frac{1}{a_1} + \sum_{k \ge 2} \frac{1}{a_k \prod_{j=1}^{k-1} a_j(a_j - 1)}.
+    \]
+    Note that $T_L(1/a) = 0$ terminates immediately with $[a]$ for every $a \ge 2$, while
+    $T_L(1) = 1$ yields the fixed point $[2, 2, 2, \dots]$.
+  \item \textbf{Pierce expansion.} For $x_1 = x \in (0, 1)$, while $x_k > 0$ set
+    $b_k = \lfloor 1/x_k \rfloor \ge 1$ and $x_{k+1} = 1 - b_k x_k \in [0, 1)$, giving
+    \[
+      x = \sum_{k \ge 1} \frac{(-1)^{k-1}}{b_1 b_2 \cdots b_k} =: \langle b_1, b_2, \dots \rangle_P.
+    \]
+    Every $x \in (0, 1)$ has a unique canonical greedy Pierce expansion (cf.\ Shallit~\cite{Sh86}):
+    if infinite, $1 \le b_1 < b_2 < \cdots$; if finite of length $n$,
+    $1 \le b_1 < b_2 < \cdots < b_{n-1}$ and (for $n \ge 2$) $b_n \ge b_{n-1} + 2$.
+  \item \textbf{Engel expansion.} For $x_1 = x \in (0, 1)$, while $x_k > 0$ set
+    $a_k = \lceil 1/x_k \rceil \ge 2$ and $x_{k+1} = a_k x_k - 1 \in [0, 1)$, giving
+    \[
+      x = \sum_{k \ge 1} \frac{1}{a_1 a_2 \cdots a_k} =: \langle a_1, a_2, \dots \rangle_E,
+    \]
+    with $2 \le a_1 \le a_2 \le \cdots$.
+\end{enumerate}
+
+\section{Doubly-Exponential L\"uroth Traps and a \texorpdfstring{$2$}{2}-Adic Obstruction}\label{sec:luroth-trap}
+
+For every integer $m \ge 2$, define the fundamental Pell unit and its complement in $(0, 1)$ by
+\begin{equation}\label{eq:alpha-xm}
+\begin{aligned}
+  \alpha(m) &:= m - \sqrt{m^2 - 1} = \frac{1}{m + \sqrt{m^2 - 1}}
+  \in \left(\frac{1}{2m}, \frac{1}{2m - 1}\right),\\
+  x_m &:= \sqrt{m^2 - 1} - (m - 1) = 1 - \alpha(m).
+\end{aligned}
+\end{equation}
+The algebraic number $\alpha(m)$ satisfies the two fundamental Pell identities
+\begin{equation}\label{eq:pell-identities}
+  \alpha(m)^2 - 2m\,\alpha(m) + 1 = 0, \qquad
+  \alpha(m)^2 = (2m^2 - 1) - 2m\sqrt{m^2 - 1} = \alpha(2m^2 - 1).
+\end{equation}
+
+\subsection{The invariant trap manifold and exact direct-entry criterion}
+
+\begin{theorem}[Invariant L\"uroth Trap Manifold and Direct-Entry Criterion]\label{thm:luroth-trap}
+\leavevmode
+\begin{enumerate}
+  \item \emph{(Invariant trap manifold.)} For every integer $u \ge 2$, define
+    \begin{equation}\label{eq:trap-point}
+      y(u) := 1 - (u^2 - 1)\,\alpha(u)^2 = 1 - (u^2 - 1)\,\alpha(2u^2 - 1)
+      \in \left(\tfrac{3}{4}, 1\right).
+    \end{equation}
+    Then $T_L$ maps $y(u)$ to $y(2u^2 - 1)$ in exactly three steps with emitted digits
+    $(2, 2, 2u^2)$:
+    \[
+      T_L^3\bigl(y(u)\bigr) = y(2u^2 - 1).
+    \]
+    Consequently,
+    \[
+      \Luroth\bigl(y(u)\bigr) = \bigl[2,\, 2,\, 2u_1^2,\; 2,\, 2,\, 2u_2^2,\;
+      2,\, 2,\, 2u_3^2,\, \dots\bigr],
+      \qquad u_1 = u, \quad u_{k+1} = 2u_k^2 - 1,
+    \]
+    exhibiting doubly-exponential growth
+    $2u_k^2 = \tfrac{1}{2}\bigl(\alpha(u)^{-2^{k-1}} + \alpha(u)^{2^{k-1}}\bigr)^2
+    \sim \tfrac{1}{2}\bigl(u + \sqrt{u^2 - 1}\bigr)^{2^k}$.
+  \item \emph{(Exact direct-entry criterion for $x_m$.)} For every integer $m \ge 2$, set
+    $r := \lfloor \log_2(m - 1) \rfloor \ge 0$. Then:
+    \begin{enumerate}
+      \item[(a)] The initial run of $2$'s in $\Luroth(x_m)$ has exact length $L(m) = r + 1$.
+      \item[(b)] The $(L + 1)$-th iterate satisfies $T_L^{L+1}(x_m) = y(m)$ \emph{if and only if}
+        $m = 2^r + 1$ ($r \ge 0$, i.e., $m \in \{2, 3, 5, 9, 17, 33, \dots\}$).
+      \item[(c)] Whenever $m = 2^r + 1$, the complete L\"uroth expansion of $x_m$ is
+        \[
+          \Luroth\bigl(\sqrt{m^2 - 1} - (m - 1)\bigr)
+          = \bigl[\underbrace{2, \dots, 2}_{r + 1},\; m + 1,\;
+            2,\; 2,\; 2u_1^2,\; 2,\; 2,\; 2u_2^2,\; \dots\bigr],
+        \]
+        where $u_1 = m$ and $u_{k+1} = 2u_k^2 - 1$.
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Part 1.} Fix $u \ge 2$, set $v := 2u^2 - 1 \ge 7$, and abbreviate
+$\alpha := \alpha(v) = \alpha(u)^2$. By~\eqref{eq:pell-identities}, $2v\alpha = \alpha^2 + 1$,
+and since $u^2 - 1 = (v - 1)/2$, we have $y(u) = 1 - \frac{v - 1}{2}\alpha$. Because
+$\alpha < \frac{1}{2v - 1}$,
+\[
+  0 < \frac{v - 1}{2}\alpha < \frac{v - 1}{2(2v - 1)} < \frac{1}{4}.
+\]
+In Step~1, $y(u) \in (3/4, 1) \subset I_2$, so $a_1 = 2$ and
+$T_L(y(u)) = 2y(u) - 1 = 1 - (v - 1)\alpha$. In Step~2, $(v - 1)\alpha < 1/2$ implies
+$T_L(y(u)) \in (1/2, 1) \subset I_2$, so $a_2 = 2$ and
+\[
+  z := T_L^2\bigl(y(u)\bigr) = 1 - 2(v - 1)\alpha.
+\]
+Substituting $2v\alpha = \alpha^2 + 1$ yields the key factorization
+\begin{equation}\label{eq:z-factor}
+  z = 1 - 2v\alpha + 2\alpha = 1 - (\alpha^2 + 1) + 2\alpha = \alpha(2 - \alpha).
+\end{equation}
+In Step~3, using $\alpha^{-1} = 2v - \alpha$, we invert $z$:
+\[
+  \frac{1}{z} = \frac{2v - \alpha}{2 - \alpha}
+  = v + \frac{(v - 1)\alpha}{2 - \alpha}.
+\]
+Since $0 < (v - 1)\alpha < 1/2$ and $2 - \alpha > 1$, the fractional term lies strictly in
+$(0, 1/2) \subset (0, 1)$, so $a_3 = \lceil 1/z \rceil = v + 1 = 2u^2$. Applying
+$T_L(z) = (a_3 - 1)(a_3 z - 1) = v\bigl((v + 1)\alpha(2 - \alpha) - 1\bigr)$ and again using
+$2v\alpha = \alpha^2 + 1$, we compute
+\[
+  (v + 1)\alpha(2 - \alpha) - 1
+  = 2v\alpha + 2\alpha - v\alpha^2 - \alpha^2 - 1
+  = 2\alpha - v\alpha^2 = \alpha(2 - v\alpha),
+\]
+whence
+\[
+  T_L^3\bigl(y(u)\bigr) = 2v\alpha - v^2\alpha^2
+  = (\alpha^2 + 1) - v^2\alpha^2 = 1 - (v^2 - 1)\alpha^2 = y(v) = y(2u^2 - 1).
+\]
+Induction on $k$ yields $\Luroth(y(u)) = [2, 2, 2u_1^2, 2, 2, 2u_2^2, \dots]$. The closed form
+for $2u_k^2$ follows from $\alpha(u_k) = \alpha(u)^{2^{k-1}}$ and
+$2u_k = \alpha(u_k)^{-1} + \alpha(u_k)$.
+
+\emph{Part 2.} Let $m \ge 2$ and $r = \lfloor \log_2(m - 1) \rfloor \ge 0$, so
+$2^r \le m - 1 < 2^{r+1}$. Whenever $\varepsilon \in (0, 1/2)$, $1 - \varepsilon \in I_2$ and
+$T_L(1 - \varepsilon) = 1 - 2\varepsilon$. For $0 \le j \le r$,
+\[
+  2^j \alpha(m) \le (m - 1)\alpha(m) < \frac{m - 1}{2m - 1} < \frac{1}{2},
+\]
+so the first $r + 1$ iterates lie in $(1/2, 1)$ and emit $2$, producing
+$z_m := T_L^{r+1}(x_m) = 1 - 2^{r+1}\alpha(m)$. Next, since $m \le 2^{r+1} \le 2(m - 1)$ and
+$m - 2 < \sqrt{m^2 - 1}$ for all $m \ge 2$,
+\[
+  \frac{1}{2} = \frac{m}{2m} < \frac{m}{m + \sqrt{m^2 - 1}} \le 2^{r+1}\alpha(m)
+  \le \frac{2(m - 1)}{m + \sqrt{m^2 - 1}} < 1.
+\]
+Hence $z_m \in (0, 1/2)$, so $a_{r+2} \ge 3$ and the initial run of $2$'s has exact length
+$L(m) = r + 1$, proving~(a).
+
+For~(b) and~(c), if $m = 2^r + 1$ then $2^{r+1} = 2(m - 1)$, so
+$z_m = 1 - 2(m - 1)\alpha(m) = \alpha(m)(2 - \alpha(m))$ by~\eqref{eq:z-factor} (with $m$ in
+place of $v$). The exact Step~3 computation of Part~1---which only used $(m - 1)\alpha(m) < 1/2$,
+valid for all $m \ge 2$---gives $a_{r+2} = m + 1$ and $T_L(z_m) = y(m)$, establishing the
+sufficiency direction and~(c).
+
+Conversely, suppose $m \neq 2^r + 1$. Since $2^r < m - 1$ and both $2^{r+1}$ and $2(m - 1)$ are
+even, we have $2^{r+1} \le 2m - 4$. Thus
+$z_m = 1 - 2^{r+1}\alpha(m) > 1 - 2(m - 1)\alpha(m) = \alpha(m)(2 - \alpha(m))$. Because $T_L$ is
+strictly increasing on each cylinder $I_a$ and maps $\alpha(m)(2 - \alpha(m)) \in I_{m+1}$ to
+$y(m)$, if $z_m \in I_{m+1}$ then $T_L(z_m) > y(m)$ strictly. If instead $z_m \in I_a$ for some
+$3 \le a \le m$, then $T_L(z_m) = (a - 1)\bigl(a - 1 - a \cdot 2^{r+1}\alpha(m)\bigr)$ has
+$\sqrt{m^2 - 1}$ coefficient $a(a - 1)2^{r+1}$, whereas
+$y(m) = -m^2(2m^2 - 3) + 2m(m^2 - 1)\sqrt{m^2 - 1}$ has $\sqrt{m^2 - 1}$ coefficient
+$2m(m^2 - 1)$. Because $a \le m$ and $2^{r+1} \le 2m - 4$,
+\[
+  a(a - 1)2^{r+1} \le m(m - 1)(2m - 4) < 2m(m - 1)(m + 1) = 2m(m^2 - 1),
+\]
+so $T_L(z_m) \neq y(m)$ in every case.
+\end{proof}
+
+\subsection{A \texorpdfstring{$2$}{2}-adic obstruction excluding late entry into the fundamental trap}
+
+Theorem~\ref{thm:luroth-trap} characterizes \emph{direct} entry into $y(m)$ at step $L(m) + 1$.
+A natural dynamical question is whether an orbit $T_L^n(x_m)$ with $m \neq 2^r + 1$ can wander
+and hit $y(m)$ at some \emph{later} step $n > L(m) + 1$. We now prove unconditionally that this
+is impossible.
+
+\begin{theorem}[No Late Entry into the Fundamental Trap $y(m)$]\label{thm:no-late-fundamental}
+For every integer $m \ge 2$, there exists an integer $n \ge 1$ such that $T_L^n(x_m) = y(m)$
+\emph{if and only if} $m = 2^r + 1$ ($r \ge 0$), in which case $n = r + 2$.
+\end{theorem}
+
+\begin{proof}
+Set $D := m^2 - 1$. Because $x_m = -(m - 1) + \sqrt{D} \in \Z[\sqrt{D}]$ and
+$T_L(x) = (k - 1)(k x - 1)$ preserves $\Z[\sqrt{D}]$, every iterate takes the form
+$T_L^n(x_m) = A_n + B_n \sqrt{D} \in (0, 1)$ with $A_n, B_n \in \Z$, $B_0 = 1$, and
+\[
+  B_{n+1} = k_n (k_n - 1) B_n \qquad (k_n \ge 2).
+\]
+Since $k_n(k_n - 1)$ is always a positive even integer, $B_n$ is strictly increasing and its
+$2$-adic valuation satisfies $v_2(B_n) \ge n$ for all $n \ge 0$. On the other hand,
+\[
+  y(m) = -m^2(2m^2 - 3) + 2m(m - 1)(m + 1)\sqrt{D},
+\]
+so $T_L^n(x_m) = y(m)$ forces $B_n = B(y(m)) := 2m(m - 1)(m + 1)$ and in particular
+$v_2(B_n) = V := v_2(2m(m - 1)(m + 1))$.
+
+Assume now that $m \neq 2^r + 1$, where $r = \lfloor \log_2(m - 1) \rfloor \ge 1$ and
+$2^r + 1 < m \le 2^{r+1}$. For $n \le r + 1$, $B_n = 2^n \le 2^{r+1} < B(y(m))$. For $n = r + 2$,
+Theorem~\ref{thm:luroth-trap}(2b) already gives $T_L^{r+2}(x_m) \neq y(m)$. It remains to rule
+out all $n \ge r + 3$, where $v_2(B_n) \ge n \ge r + 3$. We split into four exhaustive cases:
+\begin{enumerate}
+  \item \emph{$m$ even.} Then $m - 1$ and $m + 1$ are odd, so $V = 1 + v_2(m)$. Since
+    $m \le 2^{r+1}$, $v_2(m) \le r + 1$, giving $V \le r + 2 < r + 3 \le v_2(B_n)$ for all
+    $n \ge r + 3$.
+  \item \emph{$m \equiv 1 \pmod 4$.} Then $m$ is odd, $v_2(m + 1) = 1$, and
+    $m - 1 \in (2^r, 2^{r+1})$ is not a power of $2$, so $v_2(m - 1) \le r - 1$. Thus
+    $V = 2 + v_2(m - 1) \le r + 1 < r + 3 \le v_2(B_n)$ for all $n \ge r + 3$.
+  \item \emph{$m \equiv 3 \pmod 4$ and $m \neq 2^{r+1} - 1$.} Then $m$ is odd,
+    $v_2(m - 1) = 1$, and $m + 1 \in (2^r + 2, 2^{r+1})$ is not a power of $2$, so
+    $v_2(m + 1) \le r - 1$. Thus $V = 2 + v_2(m + 1) \le r + 1 < r + 3 \le v_2(B_n)$ for all
+    $n \ge r + 3$.
+  \item \emph{$m = 2^{r+1} - 1$ ($r \ge 2$, hence $m \ge 7$).} Here $V = 2 + (r + 1) = r + 3$,
+    so $v_2(B_n) \ge r + 4 > V$ rules out all $n \ge r + 4$, leaving only $n = r + 3$. At step
+    $r + 1$, $z_m = 1 - (m + 1)\alpha(m)$. For $m \ge 7$,
+    $\frac{1}{2} < (m + 1)\alpha(m) < \frac{m + 1}{2m - 1} \le \frac{8}{13} < \frac{2}{3}$, so
+    $z_m \in (1/3, 1/2) \subset I_3$ and $k_{r+1} = 3$. Therefore
+    $T_L(z_m) = 2(3z_m - 1) = 4 - 6(m + 1)\alpha(m)$. A direct squaring check shows
+    $6(m + 1)\alpha(m) < 7/2$ whenever $24m^2 - 120m - 193 > 0$, which holds for all $m \ge 7$.
+    Hence $T_L(z_m) \in (1/2, 1) \subset I_2$, so $k_{r+2} = 2$ and
+    \[
+      B_{r+3} = 2 \cdot (3 \cdot 2) \cdot 2^{r+1} = 3 \cdot 2^{r+3}
+      < 2(2^{r+1} - 1)(2^{r+1} - 2) 2^{r+1} = B(y(m))
+    \]
+    for all $r \ge 2$.
+\end{enumerate}
+Hence $B_n \neq B(y(m))$ for every $n \ge 1$ whenever $m \neq 2^r + 1$.
+\end{proof}
+
+\begin{remark}[Higher Pell Traps, Open Problem, and Genuine Late-Entry Examples]\label{rem:late-entry}
+Theorem~\ref{thm:no-late-fundamental} completely settles entry into the fundamental trap $y(m)$.
+What remains open for $x_m$ ($m \neq 2^r + 1$) is whether an orbit can hit a \emph{higher} Pell
+trap $y(u_j)$ ($j \ge 2$), where $u_j + K_j\sqrt{D} = (m + \sqrt{D})^j$ solves
+$u_j^2 - D K_j^2 = 1$ and $B(y(u_j)) = 2 u_j K_j^3 D$. Because $v_2(K_j)$ grows along even
+indices $j$, the $2$-adic bound does not exclude $j \ge 2$. Exhaustive exact quadratic
+verification of all $42$ non-$(2^r + 1)$ values in $2 \le m \le 49$ through $300$ exact steps
+detects \emph{zero} hits on any $y(u_j)$ ($j \ge 1$).
+
+By contrast, genuine late entry into $y(u)$ \emph{does} occur for other quadratic irrationals
+whose norm equation relates to a Pell solution $u^2 - 1 = K^2 D$:
+\begin{align*}
+  \Luroth\bigl(\varphi - 1\bigr) &= [2, 5, 2, 3, 2, 4] + \Luroth\bigl(y(9)\bigr)
+    && (9^2 - 1 = 4^2 \cdot 5,\ \text{hit at step } 6),\\
+  \Luroth\bigl(\fracpart(\sqrt{12})\bigr) &= [3, 2, 2, 8] + \Luroth\bigl(y(7)\bigr)
+    && (7^2 - 1 = 2^2 \cdot 12,\ \text{hit at step } 4),\\
+  \Luroth\bigl(\fracpart(\sqrt{32})\bigr) &= [2, 4, 2, 2, 18] + \Luroth\bigl(y(17)\bigr)
+    && (17^2 - 1 = 3^2 \cdot 32,\ \text{hit at step } 5),\\
+  \Luroth\bigl(\fracpart(\sqrt{42})\bigr) &= [3, 2, 2, 2, 14] + \Luroth\bigl(y(13)\bigr)
+    && (13^2 - 1 = 2^2 \cdot 42,\ \text{hit at step } 5).
+\end{align*}
+Notably, $\varphi - 1 = (\sqrt{5} - 1)/2$ enters $y(9)$ through cylinder $I_4$ rather than
+$I_{10}$, demonstrating that $y(u)$ admits non-canonical preimages under $T_L$.
+\end{remark}
+
+\TableLurothTraps
+
+\subsection{Algorithmic benchmark: trap detection versus digit generation}\label{sec:benchmark}
+
+Theorems~\ref{thm:luroth-trap} and~\ref{thm:no-late-fundamental} split computation of
+$\Luroth(x_m)$ into two distinct algorithmic stages:
+\begin{enumerate}
+  \item \emph{Trap-entry detection.} By Theorem~\ref{thm:no-late-fundamental}, testing whether
+    $x_m$ enters $y(m)$ reduces to the $O(1)$ bitwise check $(m - 1) \mathbin{\&} (m - 2) = 0$.
+    Averaged over $m = 2^r + 1$ for $0 \le r \le 12$, this bitwise test takes
+    $\BenchBitwiseUs\,\mu\text{s}$ per input versus $\BenchDirectSimUs\,\mu\text{s}$ for exact
+    $(r + 2)$-step quadratic simulation (a $\BenchDetectSpeedup\times$ speedup).
+  \item \emph{Subsequent digit generation.} Once on the manifold $y(u_1)$, direct quadratic
+    iteration tracks $(A_n, B_n)$ with $A_n = -u_k^2(2u_k^2 - 3)$ ($\approx 4\log_2 u_k$ bits)
+    and computes $B_n^2 D - A_n^2$ and $\lfloor\sqrt{Q^2 D}\rfloor$ ($\approx 8\log_2 u_k$ bits),
+    whereas the recurrence $u_{k+1} = 2u_k^2 - 1$ performs a single squaring of $u_k$ with no
+    division or square root. Table~\ref{tab:trap-benchmark} reports exact wall time, peak traced
+    memory, and maximum digit bit-length for $u_1 = 5$ up to $K = 14$ cycles ($42$ digits,
+    $54{,}186$-bit peak digit): the recurrence achieves over a $30\times$ speedup and a
+    $13.5\times$ memory reduction.
+\end{enumerate}
+
+\TableTrapBenchmark
+
+\section{Pierce Reflection Involution and Cubic Pell--Pierce Recurrence}\label{sec:pierce}
+
+In striking contrast to the sparse binary selection $m = 2^r + 1$ in L\"uroth expansions, the
+Pierce expansion of $x_m = \sqrt{m^2 - 1} - (m - 1)$ collapses into a doubly-exponential
+recurrence for \emph{every} $m \ge 2$. This stems from two clean algebraic mechanisms: an exact
+$x \leftrightarrow 1 - x$ involution on all of $(0, 1)$ and a self-contained $2$-step cubic
+identity on $\alpha(m)$.
+
+\begin{theorem}[Exact $x \leftrightarrow 1 - x$ Pierce Reflection Involution]\label{thm:pierce-reflect}
+Let $\C_P$ denote the set of all canonical (finite or infinite) greedy Pierce digit sequences
+representing real numbers in $(0, 1)$. Define $\Phi : \C_P \to \C_P$ by
+\[
+  \Phi(B) = \begin{cases}
+    [1] + B & \text{if } b_1 \ge 2 \text{ and } B \neq [2] \quad (0 < x < \tfrac{1}{2}),\\
+    [2]     & \text{if } B = [2] \quad (x = \tfrac{1}{2}),\\
+    B[1:]   & \text{if } b_1 = 1 \quad (\tfrac{1}{2} < x < 1).
+  \end{cases}
+\]
+Then:
+\begin{enumerate}
+  \item $\Phi$ is well-defined on $\C_P$ (preserving canonicality, including finite endpoints
+    $x = 1/k$);
+  \item $\Phi(\Pierce(x)) = \Pierce(1 - x)$ for every $x \in (0, 1)$;
+  \item $\Phi \circ \Phi = \mathrm{id}_{\C_P}$, with unique fixed point $[2]$ ($x = 1/2$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $x \in (0, 1)$ have canonical greedy Pierce expansion $B = \Pierce(x) = [b_1, b_2, \dots]$.
+
+\emph{Case 1: $x = 1/2$.} Then $b_1 = \lfloor 2 \rfloor = 2$ and $x_2 = 1 - 2(1/2) = 0$, so
+$\Pierce(1/2) = [2] = \Phi([2])$.
+
+\emph{Case 2: $0 < x < 1/2$.} Then $1/x > 2$, so $b_1 = \lfloor 1/x \rfloor \ge 2$ and
+$B \neq [2]$ (since $[2]$ evaluates to $1/2$). For $y = 1 - x \in (1/2, 1)$, we have
+$1 < 1/y < 2$, so the first greedy Pierce digit of $y$ is
+\[
+  b_1(y) = \left\lfloor \frac{1}{1 - x} \right\rfloor = 1,
+\]
+and the first remainder is $y_2 = 1 - 1 \cdot (1 - x) = x$. Because the greedy Pierce map is
+Markovian in the remainder, all subsequent digits coincide with $B$, yielding
+$\Pierce(1 - x) = [1] + B = \Phi(B)$. Canonicality of $[1] + B$ follows directly: if $B$ is
+infinite, $1 < 2 \le b_1 < b_2 < \cdots$; if $B = [b_1]$ has length $1$, then
+$x = 1/b_1 < 1/2 \implies b_1 \ge 3 = 1 + 2$, satisfying the finite gap condition; if $B$ has
+finite length $n \ge 2$, then $1 < b_1 < \cdots < b_{n-1}$ and $b_n \ge b_{n-1} + 2$ are both
+preserved.
+
+\emph{Case 3: $1/2 < x < 1$.} Applying Case~2 to $1 - x \in (0, 1/2)$ gives
+$B = \Pierce(x) = [1] + \Pierce(1 - x)$, so $b_1 = 1$ and $\Pierce(1 - x) = B[1:] = \Phi(B)$.
+
+Finally, $\Phi \circ \Phi = \mathrm{id}_{\C_P}$ holds because $x \mapsto 1 - x$ is an involution
+on $(0, 1)$ and $\Pierce : (0, 1) \to \C_P$ is a bijection.
+\end{proof}
+
+\begin{remark}[Structural Contrast and Application to Odd Roots]
+Unlike continued fractions (where $1 - [0; a_1, \dots] = [0; 1, a_1 - 1, \dots]$ requires an
+arithmetic shift on $a_1$), Pierce reflection performs \emph{zero arithmetic}---only prepending
+or deleting $1$. By contrast, both Engel and L\"uroth expansions break $x \leftrightarrow 1 - x$
+symmetry: for example, $\Engel(3/10) = [4, 5]$ whereas $\Engel(7/10) = [2, 3, 5]$. Moreover, for
+any odd integer $r = 2k + 1$ and any non-$r$-th power integer $m \ge 2$,
+$\fracpart(\sqrt[r]{-m}) = 1 - \fracpart(\sqrt[r]{m})$, so Theorem~\ref{thm:pierce-reflect}
+implies $\Pierce(\fracpart(\sqrt[r]{-m})) = \Phi(\Pierce(\fracpart(\sqrt[r]{m})))$ identically to
+all orders.
+\end{remark}
+
+\begin{theorem}[Self-Contained Cubic Pell--Pierce Recurrence]\label{thm:pell-pierce}
+\leavevmode
+\begin{enumerate}
+  \item For every integer $c \ge 3$, let $a = \frac{c - \sqrt{c^2 - 4}}{2} \in (0, 1/2)$ be the
+    root of $a + a^{-1} = c$ in $(0, 1/2)$. Then the first two greedy Pierce digits of $a$ are
+    $c - 1$ and $c + 1$, and the second remainder is identically $a^3$. Consequently,
+    \[
+      \Pierce(a) = [c_1 - 1,\; c_1 + 1,\; c_2 - 1,\; c_2 + 1,\; \dots],
+      \qquad c_1 = c, \quad c_{k+1} = c_k^3 - 3c_k.
+    \]
+  \item For \emph{every} integer $m \ge 2$, taking $c = 2m$ and applying
+    Theorem~\ref{thm:pierce-reflect} to $x_m = 1 - \alpha(m)$ yields
+    \[
+      \Pierce\bigl(\sqrt{m^2 - 1} - (m - 1)\bigr)
+      = [1,\; c_1 - 1,\; c_1 + 1,\; c_2 - 1,\; c_2 + 1,\; \dots],
+      \qquad c_1 = 2m, \quad c_{k+1} = c_k^3 - 3c_k.
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $a^{-1} = c - a$ and $0 < a < 1/2 < 1$, we have $c - 1 < a^{-1} < c$, so
+$b_1 = \lfloor a^{-1} \rfloor = c - 1$ and the first remainder is
+\[
+  x_2 = 1 - (c - 1)a = 1 - (a^2 + 1) + a = a(1 - a).
+\]
+Inverting $x_2$ via $a^{-1} = c - a$ gives
+\[
+  \frac{1}{x_2} = \frac{1}{a} + \frac{1}{1 - a}
+  = (c - a) + \left(1 + \frac{a}{1 - a}\right)
+  = c + 1 + \frac{a^2}{1 - a}.
+\]
+Because $0 < a < 1/2$, we have $0 < \frac{a^2}{1 - a} < \frac{1/4}{1/2} = \frac{1}{2} < 1$, so
+$b_2 = \lfloor 1/x_2 \rfloor = c + 1$. Substituting $ca = a^2 + 1$ and $ca^2 = a^3 + a$ into the
+second remainder gives
+\[
+  x_3 = 1 - (c + 1)(a - a^2)
+  = (1 - ca) + ca^2 - a + a^2
+  = (-a^2) + (a^3 + a) - a + a^2 = a^3.
+\]
+Now $a' := a^3 \in (0, 1/8) \subset (0, 1/2)$ satisfies
+$a' + (a')^{-1} = (a + a^{-1})^3 - 3(a + a^{-1}) = c^3 - 3c \in \Z_{\ge 18}$, so induction
+completes Part~1. Part~2 follows immediately from Theorem~\ref{thm:pierce-reflect} with
+$a = \alpha(m) \in (0, 1/2)$ and $c = 2m \ge 4$.
+\end{proof}
+
+\section{Formal Laurent Duality, Conditional Wick Rotation, and Obstruction Families}\label{sec:duality}
+
+We now turn to the formal Laurent branching engine in $\Q((t))$ ($t = 1/b$) introduced
+in~\cite{LP26b}. Given $f(t) = \sum_{n=1}^\infty u_n t^n \in t\Q[[t]]$ with $u_1 > 0$, define
+its $t \mapsto -t$ dual
+\[
+  g(t) := -f(-t) = \sum_{n=1}^\infty (-1)^{n-1} u_n t^n \in t\Q[[t]].
+\]
+For any polynomial $q(b) = \sum_{j=0}^d c_j b^j \in \Q[b]$, define its reflected polynomial
+\[
+  q^\star(b) := -q(-b) = \sum_{j=0}^d (-1)^{j+1} c_j b^j.
+\]
+At step $k$ of the formal Engel (resp.\ Pierce) algorithm on a congruence class $b \equiv r
+\pmod M$, writing $1/f_k(t) = P_k(t^{-1}) + R_k(t)$ with polynomial principal part
+$P_k \in \Q[t^{-1}]$ and positive-order tail $R_k(t) = \alpha_s t^s + O(t^{s+1})$
+($\alpha_s \neq 0$, $s \ge 1$), the formal digit polynomial $q_k(b)$ is obtained by replacing
+$P_k(b)$ with $\lceil P_k(b) + R_k(1/b) \rceil$ (Engel, excess $\eta_k^{(E)} \in [0, 1]$) or
+$\lfloor P_k(b) + R_k(1/b) \rfloor$ (Pierce, fractional deficit $\gamma_k^{(P)} \in [0, 1]$),
+with remainder $f_{k+1}(t) = q_k^{(E)}(t^{-1}) f_k(t) - 1$ (Engel) or
+$g_{k+1}(t) = 1 - q_k^{(P)}(t^{-1}) g_k(t)$ (Pierce). A step is a \emph{boundary hit} on
+$b \equiv r \pmod M$ if $P_k(r) \in \Z$.
+
+\subsection{General \texorpdfstring{$t \mapsto -t$}{t -> -t} Engel--Pierce duality and odd-tail obstruction}
+
+\begin{theorem}[Formal $t \mapsto -t$ Engel--Pierce Duality and Obstruction Criterion]\label{thm:laurent-duality}
+At step $k$ of the formal Engel expansion of $f$ on $b \equiv -r \pmod M$ and the formal Pierce
+expansion of $g(t) = -f(-t)$ on $b \equiv r \pmod M$, suppose inductively that
+$g_k(t) = -f_k(-t)$ and that $f_k(t)$ has \emph{odd} order $d_k$ with positive leading
+coefficient. Write $1/f_k(t) = P_k(t^{-1}) + R_k(t)$ with $R_k(t) = \alpha_s t^s + O(t^{s+1})$
+($\alpha_s \neq 0$). Then:
+\begin{enumerate}
+  \item $1/g_k(t) = P_k^\star(t^{-1}) + \tilde{R}_k(t)$, where
+    $\tilde{R}_k(t) = -R_k(-t) = (-1)^{s+1}\alpha_s t^s + O(t^{s+1})$.
+  \item \emph{(Exact duality.)} If either (a)~$P_k(-r) \notin \Z$ (non-boundary step), or
+    (b)~$P_k(-r) \in \Z$ and the tail order $s$ is \emph{even}, then
+    \[
+      q_k^{(P)}(b) = \bigl(q_k^{(E)}\bigr)^\star(b) = -q_k^{(E)}(-b),
+      \qquad \gamma_k^{(P)} = \eta_k^{(E)},
+      \qquad g_{k+1}(t) = -f_{k+1}(-t).
+    \]
+  \item \emph{(Exact odd-tail obstruction.)} If $P_k(-r) \in \Z$ and the tail order $s$ is
+    \emph{odd}, then $\tilde{R}_k(t)$ and $R_k(t)$ share the \emph{same} leading sign
+    $\alpha_s$, breaking duality by $\pm 1$:
+    \begin{itemize}
+      \item if $\alpha_s > 0$, then $\eta_k^{(E)} = 1$ (Engel retains degree $d_k$) while
+        $\gamma_k^{(P)} = 0$ (Pierce jumps degree to $d_{k+1}^{(P)} = d_k + s$);
+      \item if $\alpha_s < 0$, then $\eta_k^{(E)} = 0$ (Engel jumps degree to
+        $d_{k+1}^{(E)} = d_k + s$) while $\gamma_k^{(P)} = 1$ (Pierce retains degree $d_k$).
+    \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Because $d_k$ is odd and the leading coefficient $c_{d_k}$ of $f_k(t)$ is positive,
+$g_k(t) = -f_k(-t) = c_{d_k} t^{d_k} - c_{d_k + 1} t^{d_k + 1} + \cdots$ also has leading
+coefficient $c_{d_k} > 0$. Inverting yields
+\[
+  \frac{1}{g_k(t)} = \frac{1}{-f_k(-t)} = -P_k(-t^{-1}) - R_k(-t)
+  = P_k^\star(t^{-1}) + \tilde{R}_k(t),
+\]
+proving~(1). For $b \equiv r \pmod M$, we have $-b \equiv -r \pmod M$ and
+$P_k^\star(b) = -P_k(-b)$.
+\begin{itemize}
+  \item In case~(2a) ($P_k(-r) \notin \Z$), the identity $\lfloor -X \rfloor = -\lceil X \rceil$
+    gives $q_k^{(P)}(b) = \lfloor P_k^\star(b) \rfloor = -\lceil P_k(-b) \rceil =
+    -q_k^{(E)}(-b)$ and $\gamma_k^{(P)} = \{P_k^\star(r)\} = 1 - \{P_k(-r)\} = \eta_k^{(E)}$.
+  \item In case~(2b) ($P_k(-r) \in \Z$ and $s$ even), $(-1)^{s+1}\alpha_s = -\alpha_s$, so
+    $\gamma_k^{(P)} = \mathbf{1}_{-\alpha_s < 0} = \mathbf{1}_{\alpha_s > 0} = \eta_k^{(E)}$,
+    again yielding $q_k^{(P)}(b) = -q_k^{(E)}(-b)$.
+\end{itemize}
+In both cases~(2a) and~(2b), the next Pierce remainder satisfies
+\begin{align*}
+  g_{k+1}(t) &= 1 - q_k^{(P)}(t^{-1}) g_k(t)
+  = 1 - \bigl(-q_k^{(E)}(-t^{-1})\bigr)\bigl(-f_k(-t)\bigr)\\
+  &= -\bigl(q_k^{(E)}(-t^{-1}) f_k(-t) - 1\bigr) = -f_{k+1}(-t).
+\end{align*}
+In case~(3) ($P_k(-r) \in \Z$ and $s$ odd), $(-1)^{s+1}\alpha_s = +\alpha_s$, so
+$\gamma_k^{(P)} = \mathbf{1}_{\alpha_s < 0} = 1 - \mathbf{1}_{\alpha_s > 0} = 1 - \eta_k^{(E)}$.
+When $\alpha_s > 0$, $\eta_k^{(E)} = 1$ while $\gamma_k^{(P)} = 0$, causing the leading
+polynomial term in $1 - q_k^{(P)}(t^{-1}) g_k(t)$ to cancel identically and elevating the Pierce
+remainder order to $d_{k+1}^{(P)} = d_k + s$; the case $\alpha_s < 0$ is symmetric.
+\end{proof}
+
+As a concrete illustration (Table~\ref{tab:laurent-duality}), $f(t) = -\ln(1 - t)$ (Engel) and
+$g(t) = \ln(1 + t)$ (Pierce) obey exact duality at steps $k = 1, 2$ ($b, 2b - 1$ versus
+$b, 2b + 1$), then hit a boundary at $k = 3$ with odd tail order $s = 1$ and positive leading
+coefficient $\alpha_1 = +3/5$, producing $q_3^{(E)}(b) = 6b - 5$ versus $q_3^{(P)}(b) = 6b + 6$
+and triggering a degree jump to $d_4^{(P)} = 2$ ($q_4^{(P)}(b) = 10b^2 + 10b + 1$).
+
+\subsection{Conditional Wick-rotated \texorpdfstring{$t \mapsto it$}{t -> it} duality and obstruction families}
+
+For an odd power series $f(t) = t + \sum_{j=1}^\infty c_j t^{2j+1} \in t\Q[[t]]$ with $c_1 > 0$,
+define its Wick-rotated dual
+\[
+  \tilde{f}(t) := -i\,f(it) = t + \sum_{j=1}^\infty (-1)^j c_j t^{2j+1}.
+\]
+Because $f_2(t)$ and $\tilde{f}_2(t)$ are power series in $u = t^2$, Wick duality reduces to
+Theorem~\ref{thm:laurent-duality} in the variable $u$---\emph{conditioned} on the non-obstruction
+hypotheses holding at each step $k \ge 2$.
+
+\begin{theorem}[Conditional Wick-Rotated Duality and First-Breaking-Step Criterion]\label{thm:wick-conditional}
+Let $f(t) = \sum_{j=0}^\infty c_j t^{2j+1}$ with $c_0 > 0$, $c_0^{-1} \in \Z$, and $c_1 > 0$, and
+let $\tilde{f}(t) = -i f(it)$. Write $u := t^2$ and $B := u^{-1} = b^2$. For a congruence class
+$b \equiv r \pmod M$ (working modulo a common modulus $M$ in $B$), let
+\[
+  R_+ := r^2 \bmod M, \qquad R_- := (-r^2) \bmod M
+\]
+denote the congruence classes of $b^2$ and $-b^2$ modulo $M$, and write $Q_k^{(E, R)}(B)$ and
+$Q_k^{(P, R)}(B)$ for the step-$k$ formal Engel and Pierce digit polynomials of $F_k(u)$ and
+$\tilde{F}_k(u) = -F_k(-u)$ on $B \equiv R \pmod M$.
+\begin{enumerate}
+  \item At step $1$, $q_1^{(E)}(b) = q_1^{(P)}(b) = c_0^{-1} b$ with
+    $\eta_1^{(E)} = \gamma_1^{(P)} = 0$, and the remainders take the form
+    \[
+      f_2(t) = F_2(u), \qquad \tilde{f}_2(t) = -F_2(-u), \qquad
+      F_2(u) := \sum_{j=1}^\infty \frac{c_j}{c_0} u^j.
+    \]
+  \item For any $k \ge 2$, suppose inductively that $f_j(t) = F_j(u)$ and
+    $\tilde{f}_j(t) = -F_j(-u)$ have odd $u$-order $d_j^{(u)}$ for $2 \le j \le k$, and write
+    $1/F_k(u) = P_k(u^{-1}) + \sum_{s \ge s_k} \alpha_{k,s} u^s$ ($\alpha_{k,s_k} \neq 0$).
+    \begin{enumerate}
+      \item[(a)] \emph{(Dual-branch Wick duality across $b^2 \bmod M$ and $-b^2 \bmod M$.)}
+        Step $k$ preserves $u$-level Laurent duality between the Pierce branch of $\tilde{F}_k$
+        on $B \equiv R_+ \pmod M$ and the Engel branch of $F_k$ on $B \equiv R_- \pmod M$---that
+        is,
+        \[
+          Q_k^{(P, R_+)}(b^2) = -\bigl(Q_k^{(E, R_-)}\bigr)(-b^2), \qquad
+          \gamma_k^{(P)}(R_+) = \eta_k^{(E)}(R_-), \qquad
+          \tilde{F}_{k+1}(u) = -F_{k+1}(-u)
+        \]
+        ---if either $P_k(-r^2) \notin \Z$ or $s_k$ is even. Conversely, step $k$ is the
+        \emph{first} breaking step of dual-branch duality on $b \equiv r \pmod M$ if and only if
+        $P_k(-r^2) \in \Z$ and $s_k$ is \emph{odd}.
+      \item[(b)] \emph{(Same-branch Wick duality.)} Equality with the reflected Engel
+        polynomial from the \emph{same} $b^2$-class $R_+$, namely
+        $Q_k^{(P, R_+)}(b^2) = -Q_k^{(E, R_+)}(-b^2)$ together with
+        $\tilde{F}_{k+1}(u) = -F_{k+1}(-u)$, holds on $b \equiv r \pmod M$ if and only if
+        (i)~either $P_k(-r^2) \notin \Z$ or $s_k$ is even, and (ii)~the two Engel branches match,
+        $Q_k^{(E, R_-)} = Q_k^{(E, R_+)}$ (which holds automatically whenever
+        $r^2 \equiv -r^2 \pmod M$, or when $P_k \in \Z[B]$).
+    \end{enumerate}
+  \item \emph{(Explicit step-$2$ coefficient criterion.)} Setting $c_0 = 1$, write
+    \[
+      \frac{1}{F_2(u)} = \frac{1}{c_1} u^{-1} - \frac{c_2}{c_1^2}
+      + \frac{c_2^2 - c_1 c_3}{c_1^3} u + \cdots,
+    \]
+    so $P_2(B) = \frac{1}{c_1} B - \frac{c_2}{c_1^2}$. Then dual-branch Wick duality breaks
+    immediately at step $k = 2$ on $b \equiv r \pmod M$ if and only if
+    $P_2(-r^2) = -\frac{r^2}{c_1} - \frac{c_2}{c_1^2} \in \Z$ and the smallest index $s_u \ge 1$
+    with $[u^{s_u}](1/F_2(u)) \neq 0$ is odd. In particular, whenever $c_1^{-1} \in \Z$,
+    $c_2 = 0$, and $c_3 \neq 0$, we have $M = 1$ ($R_+ = R_- = 0$) and $P_2(0) = 0 \in \Z$, so
+    step~$2$ breaks Wick duality for \emph{every} integer $b$, with an immediate degree jump from
+    $2$ to $4$ on the Pierce side if $c_3 < 0$ (and on the Engel side if $c_3 > 0$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+At step $1$, $1/f(t) = c_0^{-1} t^{-1} - \frac{c_1}{c_0^2} t + O(t^3)$ has negative leading tail
+(so $\eta_1^{(E)} = 0$ and $q_1^{(E)}(b) = c_0^{-1} b$), while
+$1/\tilde{f}(t) = c_0^{-1} t^{-1} + \frac{c_1}{c_0^2} t + O(t^3)$ has positive leading tail (so
+$\gamma_1^{(P)} = 0$ and $q_1^{(P)}(b) = c_0^{-1} b$). Thus
+$f_2(t) = c_0^{-1} t^{-1} f(t) - 1 = F_2(t^2)$ and
+$\tilde{f}_2(t) = 1 - c_0^{-1} t^{-1} \tilde{f}(t) = -F_2(-t^2)$, proving~(1).
+
+For~(2) and~(3), substituting $u = t^2 = B^{-1}$ places Theorem~\ref{thm:laurent-duality} in the
+variable $u$ with base parameter $B = b^2$. Under $u \mapsto -u$, the Pierce expansion of
+$\tilde{F}_k(u) = -F_k(-u)$ on the residue class $B \equiv R_+ = r^2 \pmod M$ pairs with the
+Engel expansion of $F_k(u)$ on the negated residue class $B \equiv R_- = -r^2 \pmod M$ (not
+$R_+$, even though $(-b)^2 = b^2$, because Theorem~\ref{thm:laurent-duality} reflects $B$ to
+$-B$). Since $P_k^\star(R_+) = -P_k(-R_+) = -P_k(-r^2)$, the boundary condition
+$P_k^\star(R_+) \in \Z$ is equivalent to $P_k(-r^2) \in \Z$. Applying
+Theorem~\ref{thm:laurent-duality}(2)--(3) in $u$ therefore yields~(2a) and~(3). Part~(2b)
+follows immediately from~(2a) because $Q_k^{(P, R_+)}(b^2) = -Q_k^{(E, R_-)}(-b^2)$ coincides
+with $-Q_k^{(E, R_+)}(-b^2)$ identically on $b \equiv r \pmod M$ if and only if
+$Q_k^{(E, R_-)} = Q_k^{(E, R_+)}$.
+\end{proof}
+
+\begin{remark}[Mod-$3$ Congruence-Branch Counterexample]\label{rem:wick-mod3}
+Testing only $b^2 \bmod M$ (i.e., $P_k(r^2) \notin \Z$) is insufficient when
+$b^2 \not\equiv -b^2 \pmod M$. Consider $F(u) = \frac{3u}{1 + u + 3u^2}$ together with
+\[
+  f(t) = t\bigl[1 + F(t^2)\bigr] = t + \frac{3t^3}{1 + t^2 + 3t^4}, \qquad
+  \tilde{f}(t) = -i f(it) = t - \frac{3t^3}{1 - t^2 + 3t^4}.
+\]
+Here $1/F(u) = \frac{1}{3} u^{-1} + \frac{1}{3} + u$, so $P_2(B) = \frac{B + 1}{3}$ and the
+odd tail $R_2(u) = u$ has $s_2 = 1$, $\alpha_{2,1} = +1 > 0$. The formal step-$2$ branches
+modulo $M = 3$ are
+\begin{align*}
+  Q_2^{(E, 0)}(B) &= \frac{B}{3} + 1, &
+  Q_2^{(E, 1)}(B) &= \frac{B + 2}{3}, &
+  Q_2^{(E, 2)}(B) &= \frac{B + 4}{3}, \\
+  Q_2^{(P, 0)}(B) &= \frac{B}{3} - 1, &
+  Q_2^{(P, 1)}(B) &= \frac{B - 1}{3}, &
+  Q_2^{(P, 2)}(B) &= \frac{B - 2}{3}.
+\end{align*}
+For $b \equiv 0 \pmod 3$ ($b \ge 6$), $R_+ = R_- = 0$, $P_2(0) = \frac{1}{3} \notin \Z$, and
+exact Wick duality holds at step~$2$: $Q_2^{(P, 0)}(b^2) = \frac{b^2}{3} - 1 = -Q_2^{(E, 0)}(-b^2)$.
+By contrast, for every $b \not\equiv 0 \pmod 3$ ($b \ge 4$), we have $R_+ = b^2 \bmod 3 = 1$
+while $R_- = (-b^2) \bmod 3 = 2$. Although $P_2(1) = \frac{2}{3} \notin \Z$, the dual class
+hits the boundary $P_2(-1) \equiv P_2(2) = 1 \in \Z$ with odd tail $s_2 = 1$, triggering
+Theorem~\ref{thm:wick-conditional}(2a) and~(3): $\gamma_2^{(P)}(1) = 0$ whereas
+$\eta_2^{(E)}(2) = 1$. Consequently, for all $b \not\equiv 0 \pmod 3$ ($b \ge 4$),
+\[
+  \Pierce\bigl(\tilde{f}(1/b)\bigr)
+  = \left[b,\; \frac{b^2 - 1}{3},\; \frac{b^4 - b^2 + 3}{3}\right],
+\]
+whereas the reflected dual Engel polynomial gives
+$-Q_2^{(E, 2)}(-b^2) = \frac{b^2 - 4}{3} = b_2^{(P)} - 1$ (and $-Q_2^{(E, 1)}(-b^2) =
+\frac{b^2 - 2}{3} \notin \Z$). In particular:
+\begin{itemize}
+  \item At $b = 4$: $\Pierce(\tilde{f}(1/4)) = [4, 5, 81]$ has $b_2^{(P)} = 5$, while
+    $-Q_2^{(E, 2)}(-16) = 4$ (and $\Engel(f(1/4)) = [4, 6, 22, \dots]$).
+  \item At $b = 7$: $\Pierce(\tilde{f}(1/7)) = [7, 16, 785]$ has $b_2^{(P)} = 16$, while
+    $-Q_2^{(E, 2)}(-49) = 15$ (and $\Engel(f(1/7)) = [7, 17, 54, 80, 91, 614, \dots]$).
+\end{itemize}
+Even when no boundary hit occurs---as in $F_{\mathrm{sym}}(u) = \frac{3u}{1 + 3u^2}$ on
+$b \not\equiv 0 \pmod 3$, where $P_2(1) = \frac{1}{3}$ and $P_2(2) = \frac{2}{3}$ are both
+non-integer---dual-branch evaluation at $-b^2 \bmod 3 = 2$ is still essential:
+$Q_2^{(P, 1)}(b^2) = \frac{b^2 - 1}{3} = -Q_2^{(E, 2)}(-b^2) \neq -Q_2^{(E, 1)}(-b^2) =
+\frac{b^2 - 2}{3}$.
+\end{remark}
+
+We now construct an explicit two-parameter rational obstruction family realizing Part~(3) at
+step $k = 2$, together with an even-$u$-tail family that survives a boundary hit at $k = 2$ and
+breaks at $k = 3$.
+
+\begin{theorem}[Obstruction Family Theorem]\label{thm:obstruction-family}
+\leavevmode
+\begin{enumerate}
+  \item For every pair of integers $(b, h)$ with $b \ge 2$ and $1 \le h < b^2$, consider the
+    Wick-dual rational functions
+    \[
+      f_h(t) := t + \frac{t^3}{1 + h t^4}, \qquad
+      \tilde{f}_h(t) := -i f_h(it) = t - \frac{t^3}{1 + h t^4}.
+    \]
+    Then at $t = 1/b$:
+    \begin{enumerate}
+      \item[(a)] Step~$1$ emits $a_1^{(E)} = b_1^{(P)} = b$, and both remainders coincide
+        identically:
+        \[
+          x_2^{(E)} = x_2^{(P)} = \frac{b^2}{b^4 + h} = \frac{1}{b^2 + h/b^2}.
+        \]
+      \item[(b)] Step~$2$ breaks duality for every such $(b, h)$:
+        $a_2^{(E)} = b^2 + 1$ with remainder $x_3^{(E)} = \frac{b^2 - h}{b^4 + h}$, whereas
+        $b_2^{(P)} = b^2$ with remainder $x_3^{(P)} = \frac{h}{b^4 + h}$.
+      \item[(c)] Step~$3$ exhibits an exact degree jump on the Pierce side:
+        \[
+          b_3^{(P)} = \left\lfloor \frac{b^4}{h} \right\rfloor + 1, \qquad
+          a_3^{(E)} = b^2 + h + \left\lceil \frac{h(h + 1)}{b^2 - h} \right\rceil.
+        \]
+    \end{enumerate}
+  \item \emph{(Even-tail survival at $k = 2$, breaking at $k = 3$.)} For
+    $f(t) = t + \frac{t^3}{1 + t^6}$ and $\tilde{f}(t) = t - \frac{t^3}{1 - t^6}$, we have
+    $1/F_2(u) = u^{-1} + u^2$ ($s_u = 2$ even). For every integer $b \ge 2$, Wick duality
+    survives the boundary hit at step~$2$ ($a_2^{(E)} = b^2 + 1$, $b_2^{(P)} = b^2 - 1$) and
+    breaks at step~$3$ ($s_u = 1$ odd), yielding
+    \[
+      \Engel(f(1/b)) = [b,\; b^2 + 1,\; b^2 + 1,\; \dots], \qquad
+      \Pierce(\tilde{f}(1/b)) = [b,\; b^2 - 1,\; b^2,\; b^4 + b^2 + 1,\; \dots].
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), since $b \ge 2$ and $h \ge 1$,
+$0 < \frac{b}{b^4 + h} < \frac{1}{b^3} < \frac{1}{b(b+1)} < \frac{1}{b(b-1)}$, so
+$f_h(1/b) = \frac{1}{b} + \frac{b}{b^4 + h} \in (\frac{1}{b}, \frac{1}{b-1})$ and
+$\tilde{f}_h(1/b) = \frac{1}{b} - \frac{b}{b^4 + h} \in (\frac{1}{b+1}, \frac{1}{b})$. Thus
+$a_1^{(E)} = b_1^{(P)} = b$, and
+$x_2^{(E)} = b f_h(1/b) - 1 = \frac{b^2}{b^4 + h} = 1 - b \tilde{f}_h(1/b) = x_2^{(P)}$, proving
+(a). Since $1 \le h < b^2$, we have $0 < h/b^2 < 1$, so
+$\lceil b^2 + h/b^2 \rceil = b^2 + 1$ and $\lfloor b^2 + h/b^2 \rfloor = b^2$, giving
+$x_3^{(E)} = (b^2 + 1)\frac{b^2}{b^4 + h} - 1 = \frac{b^2 - h}{b^4 + h}$ and
+$x_3^{(P)} = 1 - b^2 \frac{b^2}{b^4 + h} = \frac{h}{b^4 + h}$, proving~(b). Inverting $x_3^{(P)}$
+gives $\lfloor (b^4 + h)/h \rfloor = \lfloor b^4/h \rfloor + 1$, and inverting $x_3^{(E)}$ via
+$\frac{b^4 + h}{b^2 - h} = b^2 + h + \frac{h(h + 1)}{b^2 - h}$ proves~(c).
+
+For~(2), step~$1$ emits $b$ on both sides, leaving $x_2^{(E)} = \frac{b^4}{b^6 + 1}$ and
+$x_2^{(P)} = \frac{b^4}{b^6 - 1}$. At step~$2$,
+$\lceil b^2 + b^{-4} \rceil = b^2 + 1$ and $\lfloor b^2 - b^{-4} \rfloor = b^2 - 1$, leaving
+$x_3^{(E)} = \frac{b^4 - 1}{b^6 + 1}$ and $x_3^{(P)} = \frac{b^4 - 1}{b^6 - 1}$. At step~$3$,
+$\frac{b^6 + 1}{b^4 - 1} = b^2 + \frac{b^2 + 1}{b^4 - 1} \in (b^2, b^2 + 1)$ and
+$\frac{b^6 - 1}{b^4 - 1} = b^2 + \frac{b^2 - 1}{b^4 - 1} \in (b^2, b^2 + 1)$, so
+$a_3^{(E)} = b^2 + 1$ while $b_3^{(P)} = b^2$ with Pierce remainder
+$x_4^{(P)} = 1 - b^2 \frac{b^4 - 1}{b^6 - 1} = \frac{b^2 - 1}{b^6 - 1} = \frac{1}{b^4 + b^2 + 1}$,
+forcing $b_4^{(P)} = b^4 + b^2 + 1$ (and exact termination at step~$4$).
+\end{proof}
+
+\begin{corollary}[Divisor-Termination and Regime-Flip Law for $f_h$]\label{cor:divisor-termination}
+Let $b \ge 2$ and $1 \le h < b^2$, and set $B := b^2$ and $D := b^4 + h$. Under
+Theorem~\ref{thm:obstruction-family}(1), the Pierce remainder of $\tilde{f}_h(1/b)$ after
+digit~$2$ is $x_3^{(P)} = h/D$, and step~$3$ leaves the exact remainder
+\[
+  x_4^{(P)} = \frac{b^4 \bmod h}{D}.
+\]
+Consequently:
+\begin{enumerate}
+  \item \emph{(Divisor-Termination Law.)} $\Pierce(\tilde{f}_h(1/b))$ terminates at digit~$3$
+    \emph{if and only if} $h \mid b^4$. For each $b \ge 2$, the exact number of parameters
+    $h \in [1, b^2)$ terminating at digit~$3$ is
+    \[
+      N_3(b) = \frac{\tau(b^4) - 1}{2},
+    \]
+    where $\tau$ is the divisor-count function. Across all $2{,}686{,}500$ pairs $(b, h)$ with
+    $2 \le b \le 200$ and $1 \le h < b^2$, exactly $5{,}240$ pairs terminate at digit~$3$
+    (including $1{,}886$ among the $338{,}250$ pairs with $2 \le b \le 100$).
+  \item \emph{(Midpoint Re-convergence.)} Whenever $b \ge 2$ is even and $h = b^2/2$, both
+    Engel and Pierce terminate at digit~$3$ with the \emph{exact same} third digit $2b^2 + 1$,
+    despite disagreeing at digit~$2$:
+    \[
+      \Engel\bigl(f_{b^2/2}(1/b)\bigr) = [b,\; b^2 + 1,\; 2b^2 + 1], \qquad
+      \Pierce\bigl(\tilde{f}_{b^2/2}(1/b)\bigr) = [b,\; b^2,\; 2b^2 + 1].
+    \]
+  \item \emph{(Quartic Regime Flip.)} When $h = b^2 - 1$, the asymptotic growth regimes invert:
+    Pierce's third digit drops to quadratic growth $b_3^{(P)} = b^2 + 2$, whereas Engel's third
+    digit jumps to quartic growth $a_3^{(E)} = b^4 + b^2 - 1$ (terminating at step~$3$):
+    \[
+      \Engel\bigl(f_{b^2-1}(1/b)\bigr) = [b,\; b^2 + 1,\; b^4 + b^2 - 1], \qquad
+      \Pierce\bigl(\tilde{f}_{b^2-1}(1/b)\bigr) = [b,\; b^2,\; b^2 + 2,\; \dots].
+    \]
+    More generally, uniformly across all $b \ge 2$ and $1 \le h < b^2$, Pierce's third digit
+    satisfies $\frac{b^4}{h} < b_3^{(P)} < \frac{2b^4}{h}$, i.e.,
+    $b_3^{(P)} = \Theta(b^4 / h)$. Consequently, for any parameter family $h = h(b) \in [1, b^2)$:
+    quartic growth $b_3^{(P)} = \Theta(b^4)$ holds \emph{if and only if} $h = O(1)$, whereas
+    superquadratic growth $b_3^{(P)} = \omega(b^2)$ holds \emph{if and only if} $h = o(b^2)$
+    (for instance, $h = b = o(b^2)$ yields cubic growth $b_3^{(P)} = b^3 + 1 = \omega(b^2)$ with
+    Pierce termination at step~$3$).
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Write $b^4 = q h + r$ with $q = \lfloor b^4 / h \rfloor$ and $r = b^4 \bmod h \in \{0, \dots, h - 1\}$.
+By Theorem~\ref{thm:obstruction-family}(1b)--(1c), $x_3^{(P)} = h/D > 0$ and $b_3^{(P)} = q + 1$,
+so
+\[
+  x_4^{(P)} = 1 - (q + 1)\frac{h}{D} = \frac{(b^4 + h) - (q + 1)h}{D}
+  = \frac{b^4 - q h}{D} = \frac{b^4 \bmod h}{D}.
+\]
+Thus $x_4^{(P)} = 0 \iff h \mid b^4$, proving the characterization in~(1). Because $b^4 = B^2$
+is a perfect square, its $\tau(b^4)$ positive divisors partition into the central divisor
+$d = B = b^2$ and $(\tau(b^4) - 1)/2$ complementary pairs $\{d, b^4/d\}$ with $1 \le d < b^2 < b^4/d$;
+hence exactly $(\tau(b^4) - 1)/2$ divisors $h$ lie in $[1, b^2)$.
+
+For~(2), let $b$ be even and $h = b^2/2 \in [1, b^2)$. Then $b^4/h = 2b^2 \in \Z$, so Pierce
+terminates at step~$3$ with $b_3^{(P)} = 2b^2 + 1$. On the Engel side,
+Theorem~\ref{thm:obstruction-family}(1b) gives
+$x_3^{(E)} = \frac{b^2 - b^2/2}{b^4 + b^2/2} = \frac{1}{2b^2 + 1}$, so $a_3^{(E)} = 2b^2 + 1$
+and $x_4^{(E)} = 0$.
+
+For~(3), set $h = b^2 - 1 \in [1, b^2)$. Because $b^4 - 1 = (b^2 - 1)(b^2 + 1)$ and $b \ge 2$
+($h \ge 3$), we have $\frac{b^4}{b^2 - 1} = b^2 + 1 + \frac{1}{b^2 - 1}$, whence
+$b_3^{(P)} = \lfloor b^4/h \rfloor + 1 = b^2 + 2$. Meanwhile, $b^2 - h = 1$ in
+Theorem~\ref{thm:obstruction-family}(1b) gives $x_3^{(E)} = \frac{1}{b^4 + b^2 - 1}$, so
+$a_3^{(E)} = b^4 + b^2 - 1$ and $x_4^{(E)} = 0$. For the general asymptotic law, since
+$1 \le h < b^2 < b^4$ implies $1 < b^4 / h$, Theorem~\ref{thm:obstruction-family}(1c) yields
+\[
+  \frac{b^4}{h} < \left\lfloor \frac{b^4}{h} \right\rfloor + 1 = b_3^{(P)}
+  \le \frac{b^4}{h} + 1 < \frac{2b^4}{h},
+\]
+so $b_3^{(P)} = \Theta(b^4 / h)$ uniformly on $1 \le h < b^2$. Dividing by $b^4$ gives
+$\frac{1}{h} < \frac{b_3^{(P)}}{b^4} < \frac{2}{h}$, so $b_3^{(P)} = \Theta(b^4) \iff h = O(1)$.
+Dividing by $b^2$ gives $\frac{b^2}{h} < \frac{b_3^{(P)}}{b^2} < \frac{2b^2}{h}$, so
+$b_3^{(P)}/b^2 \to \infty$ ($b_3^{(P)} = \omega(b^2)$) if and only if $b^2 / h \to \infty$,
+i.e., $h = o(b^2)$. Setting $h = b$ gives $b^4 / h = b^3 \in \Z$, so Pierce terminates at
+step~$3$ with $b_3^{(P)} = b^3 + 1$.
+\end{proof}
+
+\begin{theorem}[Complementary Engel Divisor-Counting and Simultaneous-Termination Law]\label{thm:engel-simultaneous}
+Let $b \ge 2$, $B := b^2$, $D := B^2 + h = b^4 + h$, and $1 \le h < B$. Under
+Theorem~\ref{thm:obstruction-family}(1), the Engel remainder of $f_h(1/b)$ after digit~$2$ is
+$x_3^{(E)} = \frac{B - h}{B^2 + h}$. Then:
+\begin{enumerate}
+  \item \emph{(Complementary Engel Divisor-Counting Law.)} $\Engel(f_h(1/b))$ terminates at
+    digit~$3$ \emph{if and only if} $(B - h) \mid (B^2 + h)$, equivalently
+    $(B - h) \mid B(B + 1)$. For each $b \ge 2$, the exact number of parameters $h \in [1, B)$
+    for which $\Engel(f_h(1/b))$ terminates at digit~$3$ is
+    \[
+      N_E(b) = \frac{\tau(B)\,\tau(B + 1)}{2} - 1.
+    \]
+    Across all $2{,}686{,}500$ pairs $(b, h)$ with $2 \le b \le 200$ and $1 \le h < b^2$, exactly
+    $7{,}282$ pairs terminate at digit~$3$ on the Engel side, $5{,}240$ on the Pierce side, and
+    $412$ simultaneously on both sides.
+  \item \emph{(Uniqueness of Equal-Third-Digit Termination.)} Equality of the third digits
+    $a_3^{(E)} = b_3^{(P)}$ occurs \emph{if and only if} $b$ is even and $h = B/2 = b^2/2$
+    (yielding $100$ such pairs in $2 \le b \le 200$), in which case both expansions terminate at
+    digit~$3$ with common third digit $a_3^{(E)} = b_3^{(P)} = 2B + 1$.
+  \item \emph{(Infinite Off-Midpoint Simultaneous Family.)} For every odd multiple of $3$,
+    i.e., $b = 3(2k + 1)$ ($k \ge 0$), the parameter $h = B/3 \in [1, B)$ terminates \emph{both}
+    expansions at digit~$3$ with distinct third digits
+    \[
+      \Engel\bigl(f_{B/3}(1/b)\bigr) = \left[b,\; B + 1,\; \frac{3B + 1}{2}\right], \qquad
+      \Pierce\bigl(\tilde{f}_{B/3}(1/b)\bigr) = \bigl[b,\; B,\; 3B + 1\bigr]
+    \]
+    (for instance, $b = 9$, $h = 27$ gives $a_3^{(E)} = 122$ and $b_3^{(P)} = 244$; in general
+    $b_3^{(P)} = 2a_3^{(E)}$). Conversely, if $b$ is an even multiple of $3$, then $h = B/3$
+    terminates Pierce at digit~$3$ while Engel does not terminate at digit~$3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), by Theorem~\ref{thm:obstruction-family}(1b), $x_3^{(E)} = \frac{B - h}{B^2 + h} > 0$,
+so Engel terminates at digit~$3$ ($x_4^{(E)} = 0$) if and only if $1/x_3^{(E)} = \frac{B^2 + h}{B - h} \in \Z$,
+i.e., $(B - h) \mid (B^2 + h)$. Putting $d := B - h \in \{1, \dots, B - 1\}$, we have $h = B - d$
+and
+\[
+  B^2 + h = B^2 + B - d = B(B + 1) - d,
+\]
+whence $d \mid (B^2 + h) \iff d \mid B(B + 1)$. Since $B^2 < B(B + 1) < (B + 1)^2$, the product
+$B(B + 1)$ is non-square and possesses no divisor in the open interval $(B, B + 1)$. Hence the
+involution $d \mapsto B(B + 1)/d$ pairs every divisor $d \le B$ bijectively with a divisor
+$B(B + 1)/d \ge B + 1$, so exactly $\frac{1}{2}\tau(B(B + 1))$ positive divisors of $B(B + 1)$
+satisfy $1 \le d \le B$. Because $\gcd(B, B + 1) = 1$ and $\tau$ is multiplicative,
+$\tau(B(B + 1)) = \tau(B)\,\tau(B + 1)$. Excluding $d = B$ (which corresponds to $h = 0 \notin [1, B)$)
+leaves $N_E(b) = \frac{\tau(B)\,\tau(B + 1)}{2} - 1$ terminating parameters $h \in [1, B)$.
+
+For~(2), when both expansions terminate at digit~$3$, we have
+\[
+  a_3^{(E)} = B + h + \frac{h(h + 1)}{B - h} = \frac{B^2 + h}{B - h}, \qquad
+  b_3^{(P)} = \frac{B^2}{h} + 1 = \frac{B^2 + h}{h}.
+\]
+Equating $\frac{B^2 + h}{B - h} = \frac{B^2 + h}{h}$ and cancelling $B^2 + h > 0$ yields
+$B - h = h$, so $2h = B$, forcing $b$ even and $h = B/2$. More generally, even without
+assuming termination at step~$3$, Theorem~\ref{thm:obstruction-family}(1c) gives
+$b_3^{(P)} = \lfloor \frac{B^2 + h}{h} \rfloor$ and $a_3^{(E)} = \lceil \frac{B^2 + h}{B - h} \rceil$.
+Since $h(B - h) \le B^2/4$ for all $1 \le h < B$: if $h < B/2$, then $B - 2h \ge 1$ and
+\[
+  \frac{B^2 + h}{h} - \frac{B^2 + h}{B - h}
+  = \frac{(B^2 + h)(B - 2h)}{h(B - h)} \ge \frac{B^2 + 1}{B^2/4} > 4,
+\]
+so $b_3^{(P)} > \frac{B^2 + h}{h} - 1 > \frac{B^2 + h}{B - h} + 3 > a_3^{(E)} + 2 > a_3^{(E)}$;
+symmetrically, if $h > B/2$, then $2h - B \ge 1$ and $\frac{B^2 + h}{B - h} - \frac{B^2 + h}{h} > 4$,
+so $a_3^{(E)} \ge \frac{B^2 + h}{B - h} > \frac{B^2 + h}{h} + 4 \ge b_3^{(P)} + 4 > b_3^{(P)}$.
+Thus $a_3^{(E)} = b_3^{(P)}$ can occur only at $h = B/2$ ($b$ even), where
+Corollary~\ref{cor:divisor-termination}(2) gives simultaneous termination with common digit $2B + 1$.
+
+For~(3), let $3 \mid b$ and set $h = B/3 \in [1, B)$. Then $B^2/h = 3B \in \Z$, so Pierce
+terminates at digit~$3$ with $b_3^{(P)} = 3B + 1$ by Corollary~\ref{cor:divisor-termination}(1).
+Meanwhile, $B - h = 2B/3$ and
+\[
+  \frac{1}{x_3^{(E)}} = \frac{B^2 + B/3}{2B/3} = \frac{3B + 1}{2}.
+\]
+When $b = 3(2k + 1)$ is odd, $B = b^2$ is odd, so $3B + 1$ is even and
+$a_3^{(E)} = \frac{3B + 1}{2} \in \Z$ terminates Engel at digit~$3$ (with $b_3^{(P)} = 2a_3^{(E)}$).
+When $b$ is an even multiple of $3$, $B$ is even and $3B + 1$ is odd, so $(3B + 1)/2 \notin \Z$
+and Engel does not terminate at digit~$3$.
+\end{proof}
+
+\begin{theorem}[Bijective Divisor Parametrization of Simultaneous $3$-Digit Terminations]\label{thm:simultaneous-param}
+Let $b \ge 2$ and $B := b^2$. Define the divisor-pair set
+\[
+  \mathcal{D}(B) := \bigl\{(u, v) \in \Z_{\ge 1}^2 : u \mid B,\; v \mid (B + 1),\; (u + v) \mid B\bigr\}
+\]
+(note that $\gcd(B, B + 1) = 1$ forces $\gcd(u, v) = 1$ automatically), and let
+$\mathcal{S}(B) \subset \{1, \dots, B - 1\}$ be the set of parameters $h$ for which
+\emph{both} $\Engel(f_h(1/b))$ and $\Pierce(\tilde{f}_h(1/b))$ terminate at digit~$3$.
+Then:
+\begin{enumerate}
+  \item \emph{(Bijection and explicit third digits.)} The map
+    \[
+      \Psi : \mathcal{D}(B) \longrightarrow \mathcal{S}(B), \qquad
+      \Psi(u, v) := \frac{B u}{u + v},
+    \]
+    is a bijection, with inverse $h \mapsto (u, v)$ obtained by writing
+    $\frac{h}{B - h} = \frac{u}{v}$ in lowest terms ($\gcd(u, v) = 1$). For $h = \Psi(u, v)$, the
+    third digits are
+    \[
+      a_3^{(E)} = \frac{(B + 1)(u + v)}{v} - 1, \qquad
+      b_3^{(P)} = \frac{B(u + v)}{u} + 1.
+    \]
+  \item \emph{(Complementary $6 \mid b$ simultaneous family.)} Whenever $6 \mid b$, the divisor
+    pair $(u, v) = (2, 1) \in \mathcal{D}(B)$ produces $h = 2B/3$, terminating both expansions at
+    digit~$3$ with
+    \[
+      \Engel\bigl(f_{2B/3}(1/b)\bigr) = [b,\; B + 1,\; 3B + 2], \qquad
+      \Pierce\bigl(\tilde{f}_{2B/3}(1/b)\bigr) = \left[b,\; B,\; \frac{3B}{2} + 1\right]
+    \]
+    (for instance, $b = 6$, $h = 24$ yields $a_3^{(E)} = 110$ and $b_3^{(P)} = 55$, with
+    $a_3^{(E)} = 2 b_3^{(P)}$). Together with $(u, v) = (1, 1)$ ($h = B/2$ for $2 \mid b$) and
+    $(u, v) = (1, 2)$ ($h = B/3$ for $b$ an odd multiple of $3$), every multiple of $3$ admits an
+    explicit off-midpoint simultaneous $3$-digit termination.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Corollary~\ref{cor:divisor-termination}(1) and Theorem~\ref{thm:engel-simultaneous}(1), an
+integer $h \in \{1, \dots, B - 1\}$ lies in $\mathcal{S}(B)$ if and only if $h \mid B^2$ and
+$(B - h) \mid B(B + 1)$.
+
+Given $(u, v) \in \mathcal{D}(B)$, $(u + v) \mid B$ and $1 \le u < u + v$ ensure
+$h := \Psi(u, v) = \frac{B u}{u + v} \in \{1, \dots, B - 1\}$ and $B - h = \frac{B v}{u + v}$.
+Since $u \mid B$ and $v \mid (B + 1)$, both $\frac{B^2}{h} = \frac{B}{u}(u + v) \in \Z$ and
+$\frac{B(B + 1)}{B - h} = \frac{B + 1}{v}(u + v) \in \Z$, so $h \in \mathcal{S}(B)$ with
+$b_3^{(P)} = \frac{B^2}{h} + 1 = \frac{B(u + v)}{u} + 1$ and
+$a_3^{(E)} = \frac{B^2 + h}{B - h} = \frac{B(B + 1)}{B - h} - 1 = \frac{(B + 1)(u + v)}{v} - 1$.
+Because $\gcd(B, B + 1) = 1$, we have $\gcd(u, v) = 1$, so $\frac{h}{B - h} = \frac{u}{v}$ in
+lowest terms recovers $(u, v)$ uniquely, proving injectivity.
+
+Conversely, for any $h \in \mathcal{S}(B)$, write $\frac{h}{B - h} = \frac{u}{v}$ in lowest
+terms with $u, v \ge 1$ and $\gcd(u, v) = 1$. Then $h = \frac{B u}{u + v}$,
+$B - h = \frac{B v}{u + v}$, and $\gcd(u, u + v) = \gcd(v, u + v) = 1$. Integrality of $h$
+forces $(u + v) \mid B$; integrality of $\frac{B^2}{h} = \frac{B(u + v)}{u}$ forces $u \mid B$;
+and integrality of $\frac{B(B + 1)}{B - h} = \frac{(B + 1)(u + v)}{v}$ forces $v \mid (B + 1)$.
+Hence $(u, v) \in \mathcal{D}(B)$ with $\Psi(u, v) = h$, establishing~(1).
+
+For~(2), when $6 \mid b$ we have $2 \mid B$, $3 \mid B$, and $1 \mid (B + 1)$, so
+$(u, v) = (2, 1) \in \mathcal{D}(B)$ yields $h = 2B/3$, $a_3^{(E)} = 3(B + 1) - 1 = 3B + 2$, and
+$b_3^{(P)} = \frac{3B}{2} + 1$.
+\end{proof}
+
+\begin{corollary}[Fixed-Ratio Asymptotic Density of Simultaneous $3$-Digit Terminations]\label{cor:ratio-density}
+Fix any coprime positive integers $u, v \ge 1$ ($\gcd(u, v) = 1$), and fix the parameter ratio
+$h/B = u/(u + v)$ (where $B = b^2$). Write the prime factorization
+$u(u + v) = \prod_p p^{e_p}$ and define
+\[
+  A := \prod_p p^{\lceil e_p / 2 \rceil},
+\]
+so that $\gcd(A, v) = 1$. Define also $R(v) := \#\{x \bmod v : x^2 \equiv -1 \pmod v\}$, so that
+\[
+  R(v) = \begin{cases}
+    0, & \text{if $4 \mid v$ or $p \mid v$ for some prime $p \equiv 3 \pmod 4$,}\\
+    2^{\omega_{\mathrm{odd}}(v)}, & \text{otherwise,}
+  \end{cases}
+\]
+where $\omega_{\mathrm{odd}}(v)$ denotes the number of distinct odd prime factors of $v$. Then:
+\begin{enumerate}
+  \item \emph{(Residue-class characterization.)} Simultaneous $3$-digit termination of both
+    $\Engel(f_h(1/b))$ and $\Pierce(\tilde{f}_h(1/b))$ at ratio $h/B = u/(u + v)$ occurs for base
+    $b \ge 2$ \emph{if and only if} $A \mid b$ and $v \mid (b^2 + 1)$. By the Chinese Remainder
+    Theorem, the set of admissible bases $b \ge 2$ is a union of exactly $R(v)$ residue classes
+    modulo $A v$.
+  \item \emph{(Exact natural density.)} The natural density of bases $b \ge 2$ achieving
+    simultaneous $3$-digit termination at fixed ratio $h/B = u/(u + v)$ exists and equals
+    \[
+      \delta(u, v) := \lim_{N \to \infty}
+      \frac{\#\{2 \le b \le N : \tfrac{B u}{u + v} \in \mathcal{S}(B)\}}{N}
+      = \frac{R(v)}{A v}.
+    \]
+  \item \emph{(Explicit example $h = B/6$.)} For $(u, v) = (1, 5)$ ($h = B/6$), one has
+    $u(u + v) = 6$, $A = 6$, $v = 5$, and $R(5) = 2$. The admissible bases are precisely the two
+    residue classes $b \equiv 12, 18 \pmod{30}$, giving exact natural density
+    $\delta(1, 5) = 2/30 = 1/15$ and yielding exactly $66$ bases in $2 \le b \le 1{,}000$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Since $u, v \ge 1$ and $\gcd(u, v) = 1$, we have $1 \le u < u + v$ and
+$\gcd(u, u + v) = \gcd(u + v, v) = 1$. Thus $h := \frac{B u}{u + v}$ is an integer in
+$\{1, \dots, B - 1\}$ if and only if $(u + v) \mid B$, in which case $\frac{h}{B - h} = \frac{u}{v}$
+in lowest terms. By Theorem~\ref{thm:simultaneous-param}(1), $h \in \mathcal{S}(B)$ holds if and
+only if $(u, v) \in \mathcal{D}(B)$, i.e.,
+\[
+  u \mid b^2, \qquad (u + v) \mid b^2, \qquad \text{and} \qquad v \mid (b^2 + 1).
+\]
+Because $\gcd(u, u + v) = 1$, the first two divisibilities are equivalent to $u(u + v) \mid b^2$.
+For each prime $p$ dividing $u(u + v) = \prod_p p^{e_p}$, denoting by $\nu_p(b)$ the $p$-adic
+valuation of $b$, we have $p^{e_p} \mid b^2 \iff 2\nu_p(b) \ge e_p \iff
+\nu_p(b) \ge \lceil e_p / 2 \rceil \iff p^{\lceil e_p / 2 \rceil} \mid b$. Multiplying over $p$
+shows that $u(u + v) \mid b^2 \iff A \mid b$. Moreover, $\gcd(u(u + v), v) = 1$ forces
+$\gcd(A, v) = 1$, as $A$ and $u(u + v)$ share the same prime factors. By the Chinese Remainder
+Theorem, reduction $b \mapsto b \bmod v$ gives a bijection between
+$\{b \bmod A v : A \mid b,\; b^2 \equiv -1 \pmod v\}$ and
+$\{x \bmod v : x^2 \equiv -1 \pmod v\}$, so the admissible bases $b \ge 2$ form a union of $R(v)$
+residue classes modulo $A v$.
+
+To evaluate $R(v)$, factor $v = 2^{a_0} \prod_i p_i^{a_i}$ into powers of distinct primes ($p_i$
+odd). By the Chinese Remainder Theorem, $R(v) = R(2^{a_0}) \prod_i R(p_i^{a_i})$. For $p = 2$,
+$R(1) = 1$ and $R(2) = 1$ (from $x \equiv 1 \pmod 2$), whereas $R(2^{a_0}) = 0$ for $a_0 \ge 2$
+because squares modulo $4$ lie in $\{0, 1\}$. For an odd prime $p$ and $a \ge 1$, if
+$p \equiv 3 \pmod 4$ then $\bigl(\frac{-1}{p}\bigr) = -1$ yields $R(p^a) = 0$; if
+$p \equiv 1 \pmod 4$ then $x^2 \equiv -1 \pmod p$ has two distinct solutions $x_0, -x_0 \bmod p$,
+each satisfying $2x_0 \not\equiv 0 \pmod p$ and thus lifting uniquely modulo $p^a$ by Hensel's
+lemma, giving $R(p^a) = 2$. Taking the product over all prime-power factors proves the closed
+formula for $R(v)$ and completes~(1).
+
+For~(2), every block of $A v$ consecutive integers contains exactly $R(v)$ admissible bases, so for
+any $N \ge 2$ the number of admissible bases $b \in [2, N]$ equals $\frac{R(v)}{A v} N + O(1)$.
+Dividing by $N$ and letting $N \to \infty$ gives $\delta(u, v) = R(v)/(A v)$.
+
+For~(3), setting $(u, v) = (1, 5)$ gives $u(u + v) = 6 = 2^1 \cdot 3^1$, $A = 6$, $A v = 30$, and
+$R(5) = 2$ (from $x^2 \equiv -1 \pmod 5 \iff x \equiv 2, 3 \pmod 5$). Combining $b \equiv 0 \pmod 6$
+with $b \equiv 2, 3 \pmod 5$ selects $b \equiv 12, 18 \pmod{30}$, so $\delta(1, 5) = 2/30 = 1/15$.
+Since $1{,}000 = 33 \times 30 + 10$ and neither $b = 1$ nor any integer in $[991, 1{,}000]$ lies in
+$\{12, 18\} \pmod{30}$, the range $2 \le b \le 1{,}000$ contains exactly $33 \times 2 = 66$
+admissible bases.
+\end{proof}
+
+\begin{corollary}[Joint Menu Density of Simultaneous $3$-Digit Terminations]\label{cor:joint-density}
+Let $r_1 = \frac{u_1}{u_1 + v_1}$ and $r_2 = \frac{u_2}{u_2 + v_2}$ be two fixed ratios with
+coprime positive integers $u_i, v_i \ge 1$ ($\gcd(u_i, v_i) = 1$ for $i \in \{1, 2\}$), and let
+$(A_1, v_1)$ and $(A_2, v_2)$ be their CRT parameters from Corollary~\ref{cor:ratio-density}.
+Define
+\[
+  L := \operatorname{lcm}(A_1, A_2), \qquad V := \operatorname{lcm}(v_1, v_2).
+\]
+Then:
+\begin{enumerate}
+  \item \emph{(Joint divisibility characterization.)} A base $b \ge 2$ admits simultaneous
+    $3$-digit termination for both ratios $r_1$ and $r_2$ (i.e., $r_1 B, r_2 B \in
+    \mathcal{S}(B)$ with $B = b^2$) \emph{if and only if}
+    \[
+      L \mid b \qquad \text{and} \qquad V \mid (b^2 + 1).
+    \]
+  \item \emph{(Joint natural density.)} The joint natural density of bases $b \ge 2$ achieving
+    simultaneous $3$-digit termination for both $r_1$ and $r_2$ exists and equals
+    \[
+      \delta(r_1, r_2) := \lim_{N \to \infty}
+      \frac{\#\{2 \le b \le N : r_1 B,\, r_2 B \in \mathcal{S}(B)\}}{N}
+      = \begin{cases}
+        0, & \text{if $\gcd(L, V) > 1$,}\\[4pt]
+        \dfrac{R(V)}{L V}, & \text{if $\gcd(L, V) = 1$,}
+      \end{cases}
+    \]
+    where $R(V) = \#\{x \bmod V : x^2 \equiv -1 \pmod V\}$ is given by
+    Corollary~\ref{cor:ratio-density}. In particular, whenever $\gcd(L, V) > 1$, the two ratios
+    $r_1$ and $r_2$ are mutually exclusive across all bases $b \ge 2$.
+  \item \emph{(Finite arithmetic-probability menu $\{1/3, 2/3, 1/6\}$.)} Consider the ratio menu
+    $\mathcal{M} = \{1/3, 2/3, 1/6\}$, corresponding to $(u, v) = (1, 2)$, $(2, 1)$, and $(1, 5)$
+    with CRT parameters $(A, v) = (3, 2)$, $(6, 1)$, and $(6, 5)$ and individual densities $1/6$,
+    $1/6$, and $1/15$, respectively. Then:
+    \begin{itemize}
+      \item $1/3$ ($A = 3, v = 2$) and $2/3$ ($A = 6, v = 1$) give $L = 6$ and $V = 2$, so
+        $\gcd(L, V) = 2 > 1$ and hence $1/3$ and $2/3$ are mutually exclusive with joint density
+        $\delta(1/3, 2/3) = 0$ (similarly, $\delta(1/3, 1/6) = 0$ since $L = 6, V = 10$ give
+        $\gcd(L, V) = 2$).
+      \item $1/6$ ($A = 6, v = 5$) implies $2/3$ ($A = 6, v = 1$), since $6 \mid b$ automatically
+        satisfies $2/3$ (so $\delta(2/3, 1/6) = \delta(1/6) = 1/15$).
+      \item Setting $X(b) := \#\{r \in \mathcal{M} : r B \in \mathcal{S}(B)\}$, every period of
+        $30$ consecutive bases has exactly $20$ bases admitting $0$ ratios, $8$ admitting $1$ ratio,
+        and $2$ admitting $2$ ratios, yielding exact asymptotic expectation and variance
+        \[
+          \mathbb{E}[X] = \frac{2}{5}, \qquad \operatorname{Var}(X) = \frac{28}{75}.
+        \]
+    \end{itemize}
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+For~(1), by Corollary~\ref{cor:ratio-density}(1), base $b \ge 2$ satisfies $r_i B \in \mathcal{S}(B)$
+if and only if $A_i \mid b$ and $v_i \mid (b^2 + 1)$ ($i \in \{1, 2\}$). Hence both ratios achieve
+simultaneous $3$-digit termination at base $b$ if and only if $A_1 \mid b$, $A_2 \mid b$,
+$v_1 \mid (b^2 + 1)$, and $v_2 \mid (b^2 + 1)$. By the universal property of the least common
+multiple, $(A_1 \mid b \text{ and } A_2 \mid b) \iff L \mid b$, and
+$(v_1 \mid (b^2 + 1) \text{ and } v_2 \mid (b^2 + 1)) \iff V \mid (b^2 + 1)$, proving~(1).
+
+For~(2), suppose first that $\gcd(L, V) > 1$, and choose a prime $p \mid \gcd(L, V)$. Any integer
+$b$ satisfying~(1) would satisfy $p \mid L \mid b$ and $p \mid V \mid (b^2 + 1)$, forcing
+$p \mid 1$, a contradiction. Therefore no base $b \ge 2$ admits both $r_1$ and $r_2$ simultaneously
+(they are mutually exclusive), so $\delta(r_1, r_2) = 0$. Suppose next that $\gcd(L, V) = 1$. Just
+as in Corollary~\ref{cor:ratio-density}, the Chinese Remainder Theorem gives a bijection between
+$\{b \bmod LV : L \mid b,\; b^2 \equiv -1 \pmod V\}$ and $\{x \bmod V : x^2 \equiv -1 \pmod V\}$,
+so the simultaneously admissible bases $b \ge 2$ form a union of exactly $R(V)$ residue classes
+modulo $LV$. Every block of $LV$ consecutive integers contains exactly $R(V)$ admissible bases,
+whence $\#\{2 \le b \le N : r_1 B, r_2 B \in \mathcal{S}(B)\} = \frac{R(V)}{LV} N + O(1)$ and
+$\delta(r_1, r_2) = R(V)/(LV)$.
+
+For~(3), the menu $\mathcal{M} = \{1/3, 2/3, 1/6\}$ corresponds to $(u, v) = (1, 2), (2, 1), (1, 5)$
+with $u(u + v) = 3, 6, 6$, yielding $(A, v) = (3, 2), (6, 1), (6, 5)$ respectively.
+For $(1/3, 2/3)$, $L = \operatorname{lcm}(3, 6) = 6$ and $V = \operatorname{lcm}(2, 1) = 2$ satisfy
+$\gcd(L, V) = 2 > 1$, giving mutual exclusivity and $\delta(1/3, 2/3) = 0$; likewise, for
+$(1/3, 1/6)$, $L = \operatorname{lcm}(3, 6) = 6$ and $V = \operatorname{lcm}(2, 5) = 10$ give
+$\gcd(L, V) = 2 > 1$ and $\delta(1/3, 1/6) = 0$. For $1/6$ and $2/3$, the conditions $6 \mid b$ and
+$5 \mid (b^2 + 1)$ imply $6 \mid b$ and $1 \mid (b^2 + 1)$, so $1/6$ implies $2/3$ (with $L = 6$,
+$V = 5$, $\gcd(L, V) = 1$, and $\delta(2/3, 1/6) = R(5)/30 = 2/30 = 1/15$).
+
+Every admissibility condition in $\mathcal{M}$ is periodic modulo $30$: $1/3$ holds iff
+$b \equiv 3 \pmod 6$, i.e., $b \bmod 30 \in \{3, 9, 15, 21, 27\}$ ($5$ classes, disjoint from
+$6 \mid b$); $2/3$ holds iff $b \equiv 0 \pmod 6$, i.e., $b \bmod 30 \in \{0, 6, 12, 18, 24\}$
+($5$ classes); and $1/6$ holds iff $b \bmod 30 \in \{12, 18\}$ ($2$ classes, a subset of the
+$2/3$ classes). Hence, over every full period of $30$ consecutive bases, $X(b) = 2$ on the $2$
+classes $\{12, 18\} \pmod{30}$, $X(b) = 1$ on the $3 + 5 = 8$ classes
+$\{0, 6, 24, 3, 9, 15, 21, 27\} \pmod{30}$, and $X(b) = 0$ on the remaining $20$ classes. Under the
+asymptotic probabilities $(\frac{20}{30}, \frac{8}{30}, \frac{2}{30})
+= (\frac{2}{3}, \frac{4}{15}, \frac{1}{15})$, we obtain
+\[
+  \mathbb{E}[X] = 1 \cdot \frac{4}{15} + 2 \cdot \frac{1}{15} = \frac{2}{5}, \qquad
+  \mathbb{E}[X^2] = 1^2 \cdot \frac{4}{15} + 2^2 \cdot \frac{1}{15} = \frac{8}{15},
+\]
+and therefore $\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2
+= \frac{8}{15} - \frac{4}{25} = \frac{28}{75}$.
+\end{proof}
+
+\begin{theorem}[$k$-Menu Pairwise Compatibility and $2^{k-1}$ Positive Dependence]\label{thm:k-menu-bound}
+Let $k \ge 2$ and let $\{r_1, \dots, r_k\}$ be a finite menu of positive-density ratios
+$r_i = \frac{u_i}{u_i + v_i}$ with coprime positive integers $u_i, v_i \ge 1$ and CRT
+parameters $(A_i, v_i)$ from Corollary~\ref{cor:ratio-density} (so $R(v_i) > 0$ and
+$\delta(r_i) = R(v_i)/(A_i v_i) > 0$). Define
+\[
+  L := \operatorname{lcm}(A_1, \dots, A_k), \qquad V := \operatorname{lcm}(v_1, \dots, v_k),
+\]
+and let $\delta(r_1, \dots, r_k) := \lim_{N \to \infty}
+\frac{\#\{2 \le b \le N : r_i B \in \mathcal{S}(B) \text{ for all } 1 \le i \le k\}}{N}$
+($B = b^2$). Then:
+\begin{enumerate}
+  \item \emph{(Pairwise-to-global compatibility criterion.)} A base $b \ge 2$ satisfies
+    $r_i B \in \mathcal{S}(B)$ for all $1 \le i \le k$ if and only if $L \mid b$ and
+    $V \mid (b^2 + 1)$. Moreover, the joint natural density exists and satisfies
+    \[
+      \begin{aligned}
+        \delta(r_1, \dots, r_k) > 0
+        &\;\iff\; \gcd(L, V) = 1
+        \;\iff\; \gcd(A_i, v_j) = 1 \quad (1 \le i, j \le k) \\
+        &\;\iff\; \delta(r_i, r_j) > 0 \quad (1 \le i < j \le k).
+      \end{aligned}
+    \]
+    Whenever $\gcd(L, V) = 1$, we have $\delta(r_1, \dots, r_k) = R(V)/(LV)$ with
+    $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$.
+  \item \emph{(Exponential positive-dependence lower bound.)} Whenever the menu is compatible
+    ($\gcd(L, V) = 1$), a global parity dichotomy holds: either every $v_i$ is odd and
+    $2 \mid A_i$ for all $i$, or every $v_i = 2 v_i'$ with $v_i'$ odd and $A_i$ odd for all
+    $i$. In both regimes,
+    \[
+      \delta(r_1, \dots, r_k) = \frac{R(V)}{LV} \ge 2^{k-1} \prod_{i=1}^k \delta(r_i).
+    \]
+    In particular, for $k = 2$, no two positive-density ratios are asymptotically independent,
+    with the $k = 2$ minimum factor $2$ attained by $\{1/2, 1/6\}$.
+  \item \emph{(Exact equality characterization.)} Assume $\gcd(L, V) = 1$. Then equality
+    $\delta(r_1, \dots, r_k) = 2^{k-1} \prod_{i=1}^k \delta(r_i)$ holds \emph{if and only if}:
+    \begin{itemize}
+      \item \emph{(Case~1: all $v_i$ odd, all $A_i$ even)} $\gcd(A_i / 2, A_j / 2) = 1$ and
+        $\gcd(v_i, v_j) = 1$ for all $1 \le i < j \le k$ (equivalently, $\gcd(A_i, A_j) = 2$
+        and $\gcd(v_i, v_j) = 1$ for all $i \neq j$, so $\min(\nu_2(A_i), \nu_2(A_j)) = 1$
+        for all $i \neq j$ and at most one $A_i$ may be divisible by $4$);
+      \item \emph{(Case~2: all $v_i = 2v_i'$ with $v_i'$ odd, all $A_i$ odd)}
+        $\gcd(A_i, A_j) = 1$ and $\gcd(v_i', v_j') = 1$ for all $1 \le i < j \le k$
+        (equivalently, $\gcd(A_i, A_j) = 1$ and $\gcd(v_i, v_j) = 2$ for all $i \neq j$).
+    \end{itemize}
+  \item \emph{(Optimal triple examples.)} The Case~1 triple $\{1/2, 1/6, 7/8\}$, corresponding
+    to $(u_i, v_i) = (1, 1), (1, 5), (7, 1)$ with CRT parameters
+    $(A_i, v_i) = (2, 1), (6, 5), (28, 1)$ (where $\nu_2(A_3) = 2$ while
+    $\gcd(A_i/2, A_j/2) = 1$ for $i \neq j$), gives $L = 84$, $V = 5$, $\gcd(L, V) = 1$, and
+    \[
+      \delta(1/2, 1/6, 7/8) = \frac{R(5)}{84 \cdot 5} = \frac{1}{210}
+      = 4 \cdot \frac{1}{2} \cdot \frac{1}{15} \cdot \frac{1}{28}
+      = 2^{3-1}\,\delta(1/2)\,\delta(1/6)\,\delta(7/8),
+    \]
+    attaining the exact factor $2^{3-1} = 4$. Likewise, in Case~2, the triple
+    $\{1/3, 5/7, 11/13\}$ with $(A_i, v_i) = (3, 2), (35, 2), (143, 2)$ gives $L = 15{,}015$,
+    $V = 2$, and $\delta(1/3, 5/7, 11/13) = 1/30{,}030 = 4\,\delta(1/3)\,\delta(5/7)\,\delta(11/13)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), Corollary~\ref{cor:ratio-density}(1) states that $r_i B \in \mathcal{S}(B)$ holds if and
+only if $A_i \mid b$ and $v_i \mid (b^2 + 1)$. By the universal property of the least common
+multiple, all $k$ conditions hold simultaneously if and only if $L \mid b$ and $V \mid (b^2 + 1)$.
+If $\gcd(L, V) > 1$, any prime $p \mid \gcd(L, V)$ satisfies $p \mid L \mid b$ and
+$p \mid V \mid (b^2 + 1)$, forcing $p \mid 1$, a contradiction; hence no admissible base exists
+and $\delta(r_1, \dots, r_k) = 0$. Suppose instead that $\gcd(L, V) = 1$. Since $R(v_i) > 0$ for
+each $i$, Corollary~\ref{cor:ratio-density} gives $4 \nmid v_i$ and $p \equiv 1 \pmod 4$ for every
+odd prime $p \mid v_i$. Because $V = \operatorname{lcm}(v_1, \dots, v_k)$, we also have
+$\nu_2(V) = \max_i \nu_2(v_i) \le 1$ (so $4 \nmid V$) and every odd prime dividing $V$ divides
+some $v_i$ and is therefore $\equiv 1 \pmod 4$; hence $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$.
+By the Chinese Remainder Theorem, reduction modulo $V$ yields a bijection between
+$\{b \bmod LV : L \mid b,\, b^2 \equiv -1 \pmod V\}$ and $\{x \bmod V : x^2 \equiv -1 \pmod V\}$,
+so the admissible bases $b \ge 2$ form $R(V)$ residue classes modulo $LV$, giving
+$\delta(r_1, \dots, r_k) = R(V)/(LV) > 0$. Finally, a prime $p$ divides $\gcd(L, V)$ if and only
+if $p \mid A_i$ for some $i$ and $p \mid v_j$ for some $j$, so
+$\gcd(L, V) = 1 \iff \gcd(A_i, v_j) = 1$ for all $1 \le i, j \le k$. Since $\gcd(A_i, v_i) = 1$
+for every $i$, we have $\gcd(\operatorname{lcm}(A_i, A_j), \operatorname{lcm}(v_i, v_j)) = 1
+\iff \gcd(A_i, v_j) = \gcd(A_j, v_i) = 1$, which by Corollary~\ref{cor:joint-density}(2) is
+equivalent to $\delta(r_i, r_j) > 0$ for all $1 \le i < j \le k$.
+
+For~(2), consider each index $i \in \{1, \dots, k\}$. Because $R(v_i) > 0$, we have
+$\nu_2(v_i) \in \{0, 1\}$. If $v_i$ is odd, then $\gcd(u_i, v_i) = 1$ ensures that $u_i(u_i + v_i)$
+is even (either $u_i$ is even, or $u_i$ is odd and $u_i + v_i$ is even), so $2 \mid A_i$; if
+$v_i$ is even, then $2 \parallel v_i$ (so $v_i = 2 v_i'$ with $v_i'$ odd) and $\gcd(A_i, v_i) = 1$
+forces $A_i$ to be odd. Under compatibility $\gcd(L, V) = 1$, we cannot have one index $i$ with
+$v_i$ odd ($2 \mid A_i$) and another index $j$ with $v_j$ even ($2 \mid v_j$), since that would
+yield $2 \mid \gcd(A_i, v_j)$, contradicting~(1). Thus either all $v_i$ are odd and $2 \mid A_i$
+for all $i$ (Case~1), or all $v_i = 2 v_i'$ with $v_i'$ odd and $A_i$ odd for all $i$ (Case~2).
+
+We now prove $\delta(r_1, \dots, r_k) \ge 2^{k-1} \prod_{i=1}^k \delta(r_i)$ by induction on
+$k \ge 1$ (with $k = 1$ trivial). For any $m \in \{2, \dots, k\}$, set
+$L_{m-1} := \operatorname{lcm}(A_1, \dots, A_{m-1})$,
+$V_{m-1} := \operatorname{lcm}(v_1, \dots, v_{m-1})$, $L_m := \operatorname{lcm}(L_{m-1}, A_m)$,
+$V_m := \operatorname{lcm}(V_{m-1}, v_m)$, and $g_m := \gcd(V_{m-1}, v_m)$. Because $4 \nmid V_{m-1}$,
+$4 \nmid v_m$, and all odd primes dividing $V_{m-1}$ or $v_m$ are $\equiv 1 \pmod 4$, we have
+$\omega_{\mathrm{odd}}(V_m) = \omega_{\mathrm{odd}}(V_{m-1}) + \omega_{\mathrm{odd}}(v_m) -
+\omega_{\mathrm{odd}}(g_m)$ and $R(2^0) = R(2^1) = 1$, whence
+$R(V_m) = R(V_{m-1}) R(v_m) / R(g_m)$. Using $L_m = L_{m-1} A_m / \gcd(L_{m-1}, A_m)$ and
+$V_m = V_{m-1} v_m / g_m$, the inductive step factor equals
+\[
+  \frac{\delta(r_1, \dots, r_m)}{\delta(r_1, \dots, r_{m-1})\,\delta(r_m)}
+  = \frac{R(V_m)/(L_m V_m)}{\frac{R(V_{m-1})}{L_{m-1} V_{m-1}} \cdot \frac{R(v_m)}{A_m v_m}}
+  = \frac{\gcd(L_{m-1}, A_m)\, g_m}{R(g_m)}.
+\]
+Writing $g_m = 2^\epsilon \prod_{p \mid g_m,\, p \text{ odd}} p^{a_p}$ ($\epsilon \in \{0, 1\}$,
+$a_p \ge 1$), every odd prime $p \mid g_m$ satisfies $p \equiv 1 \pmod 4$ and hence $p \ge 5$, so
+\[
+  \frac{g_m}{R(g_m)}
+  = 2^\epsilon \prod_{\substack{p \mid g_m \\ p \text{ odd}}} \frac{p^{a_p}}{2}
+  \ge 2^\epsilon,
+\]
+with equality if and only if $g_m$ has no odd prime factors (i.e., $g_m = 2^\epsilon$). In Case~1,
+$2 \mid A_i$ for all $i$ gives $2 \mid L_{m-1}$ and $2 \mid A_m$, so $\gcd(L_{m-1}, A_m) \ge 2$
+while $\epsilon = 0$ gives $g_m / R(g_m) \ge 1$. In Case~2, $2 \parallel v_i$ for all $i$ gives
+$2 \parallel g_m$, so $\epsilon = 1$ gives $g_m / R(g_m) \ge 2$ while $\gcd(L_{m-1}, A_m) \ge 1$.
+In both regimes the step-$m$ factor is at least $2$. Multiplying over $m = 2, \dots, k$ yields
+\[
+  \frac{\delta(r_1, \dots, r_k)}{\prod_{i=1}^k \delta(r_i)}
+  = \prod_{m=2}^k \frac{\gcd(L_{m-1}, A_m)\, g_m}{R(g_m)}
+  \ge 2^{k-1}.
+\]
+Setting $k = 2$ recovers strict positive dependence ($\delta(r_1, r_2) \ge 2\delta(r_1)\delta(r_2)
+> \delta(r_1)\delta(r_2)$), with equality at $\{1/2, 1/6\}$ where $(A_1, v_1) = (2, 1)$,
+$(A_2, v_2) = (6, 5)$, $\gcd(A_1, A_2) = 2$, $g_2 = 1$, and $\delta(1/2, 1/6) = 1/15 =
+2\delta(1/2)\delta(1/6)$.
+
+For~(3), since every factor in the product $\prod_{m=2}^k \frac{\gcd(L_{m-1}, A_m)\, g_m}{R(g_m)}$
+is at least $2$, equality with $2^{k-1}$ holds if and only if each step-$m$ factor ($2 \le m \le k$)
+equals $2$. In Case~1 ($v_i$ odd, $2 \mid A_i$), the step-$m$ factor equals $2$ if and only if
+$\gcd(L_{m-1}, A_m) = 2$ and $g_m / R(g_m) = 1$. Since $g_m$ is odd, $g_m / R(g_m) = 1 \iff
+g_m = 1 \iff \gcd(v_i, v_m) = 1$ for all $i < m$; since $L_{m-1} = 2\operatorname{lcm}(A_1/2,
+\dots, A_{m-1}/2)$, we have $\gcd(L_{m-1}, A_m) = 2 \iff \gcd(L_{m-1}/2, A_m/2) = 1 \iff
+\gcd(A_i/2, A_m/2) = 1$ for all $i < m$. Holding for all $2 \le m \le k$ is equivalent to
+$\gcd(A_i/2, A_j/2) = 1$ and $\gcd(v_i, v_j) = 1$ for all $1 \le i < j \le k$. Note that
+$\nu_2(\gcd(A_i/2, A_j/2)) = 0 \iff \min(\nu_2(A_i), \nu_2(A_j)) = 1$, so at most one $A_i$ can be
+divisible by $4$ while $\nu_2(A_i) = 1$ is not required for every $i$. In Case~2 ($v_i = 2 v_i'$
+with $v_i'$ odd, $A_i$ odd), the step-$m$ factor equals $2$ if and only if
+$\gcd(L_{m-1}, A_m) = 1$ (equivalently $\gcd(A_i, A_m) = 1$ for all $i < m$) and
+$g_m / R(g_m) = 2$ (equivalently $g_m = 2$, i.e., $\gcd(v_i', v_m') = 1$ for all $i < m$). Holding
+for all $2 \le m \le k$ is equivalent to $\gcd(A_i, A_j) = 1$ and $\gcd(v_i', v_j') = 1$ for all
+$1 \le i < j \le k$.
+
+For~(4), for $\{1/2, 1/6, 7/8\}$ one has $u_i(u_i + v_i) = 2, 6, 56 = 2^3 \cdot 7$, giving
+$(A_i, v_i) = (2, 1), (6, 5), (28, 1)$ and individual densities $1/2, 1/15, 1/28$. Here $v_i$ are
+odd, $(A_1/2, A_2/2, A_3/2) = (1, 3, 14)$ are pairwise coprime (despite $\nu_2(A_3) = 2$),
+$(v_1, v_2, v_3) = (1, 5, 1)$ are pairwise coprime, $L = \operatorname{lcm}(2, 6, 28) = 84$,
+$V = 5$, $\gcd(L, V) = 1$, and
+$\delta(1/2, 1/6, 7/8) = 2/420 = 1/210 = 4\,(1/2)(1/15)(1/28)$.
+For Case~2, $\{1/3, 5/7, 11/13\}$ corresponds to
+$(u_i, v_i) = (1, 2), (5, 2), (11, 2)$ with $u_i(u_i + v_i) = 3, 35, 143$, giving
+$(A_i, v_i) = (3, 2), (35, 2), (143, 2)$ and individual densities $1/6, 1/70, 1/286$. Since
+$(3, 35, 143)$ are pairwise coprime and $v_i' = 1$ for all $i$, we get $L = 15{,}015$, $V = 2$,
+and $\delta(1/3, 5/7, 11/13) = 1/30{,}030 = 4\,(1/6)(1/70)(1/286)$.
+\end{proof}
+
+\begin{corollary}[Constructive Attainment for Every $k \ge 1$]\label{cor:k-menu-all-k}
+For every $k \ge 1$, the lower bound $\delta(r_1, \dots, r_k) = 2^{k-1} \prod_{i=1}^k \delta(r_i)$
+is attained by fixing $v_i = 2$, setting $P_0 := 1$, and recursively defining
+$u_i := 2 P_{i-1} - 1$ and $P_i := P_{i-1}\, u_i(u_i + 2)$ ($i \ge 1$), with ratios
+$r_i := u_i / (u_i + 2)$ (beginning $1/3,\, 5/7,\, 209/211,\, 9{,}260{,}789/9{,}260{,}791,\, \dots$).
+\end{corollary}
+
+\begin{proof}
+By induction, $P_{i-1}$ is odd, so $u_i = 2P_{i-1} - 1$ is odd (whence $\gcd(u_i, 2) = 1$ with
+$R(2) = 1 > 0$) and $u_i + 2$ is odd. Since $u_i \equiv -1$ and $u_i + 2 \equiv +1 \pmod{P_{i-1}}$,
+every factor $u_i(u_i + 2)$ is coprime to $P_{i-1} = \prod_{j=1}^{i-1} u_j(u_j + 2)$. Thus
+$A_i \mid u_i(u_i + 2)$ are pairwise coprime and odd with $v_i' = 1$, satisfying Case~2 of
+Theorem~\ref{thm:k-menu-bound}(3) for every $k \ge 2$ (and $k = 1$ is trivial).
+\end{proof}
+
+By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
+$k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
+direct factorial product.
+
+\begin{proposition}[Unconditional Closed Forms for $\sin(1/b)$ and $\sinh(1/b)$]\label{prop:sin-sinh}
+For all integers $b \ge 1$ (for $\sin$, cf.\ Shallit~\cite{Sh86}) and $b \ge 2$ (for $\sinh$),
+\begin{align*}
+  \Pierce\bigl(\sin(1/b)\bigr) &= \bigl[b,\; 6b^2,\; 20b^2,\; 42b^2,\; \dots,\;
+    (2k - 2)(2k - 1)b^2,\; \dots\bigr] && (b \ge 1),\\
+  \Engel\bigl(\sinh(1/b)\bigr) &= \bigl[b,\; 6b^2,\; 20b^2,\; 42b^2,\; \dots,\;
+    (2k - 2)(2k - 1)b^2,\; \dots\bigr] && (b \ge 2),
+\end{align*}
+with formal fractional parameters $\gamma_k^{(P)} = \eta_k^{(E)} =
+\frac{(2k - 2)(2k - 1)}{2k(2k + 1)} \in (0, 1)$ for all $k \ge 2$ (zero boundary hits and zero
+congruence branching).
+\end{proposition}
+
+\begin{proof}
+Setting $d_1 = b$ and $d_k = (2k - 2)(2k - 1)b^2$ ($k \ge 2$) yields the exact factorial product
+$d_1 d_2 \cdots d_k = (2k - 1)!\, b^{2k-1}$. Hence
+$\sum_{k=1}^\infty (-1)^{k-1}/(d_1 \cdots d_k) = \sin(1/b)$ and
+$\sum_{k=1}^\infty 1/(d_1 \cdots d_k) = \sinh(1/b)$. Since $1 \le b < 6b^2 < 20b^2 < \cdots$ is
+strictly increasing for all $b \ge 1$ (and $d_1 = b \ge 2$ for $\sinh(1/b)$), uniqueness of
+canonical Pierce and Engel expansions certifies both formulas for all indices $k \ge 1$.
+\end{proof}
+
+\TableLaurentDuality
+
+\section{Universal Length-\texorpdfstring{$2$}{2} Engel Repetition for Alternating Odd Series}\label{sec:engel-rep}
+
+Whereas $\Pierce(\sin(1/b))$ collapses to a single quadratic formula without branching, the
+Engel expansion of $\sin(1/b)$ displays the opposite behavior: an exact length-$2$ initial
+repetition followed immediately by congruence branching.
+
+\begin{theorem}[Universal Length-$2$ Engel Repetition]\label{thm:engel-rep}
+Let $f(t) = t - c_3 t^3 + O(t^5) \in t\Q[[t]]$ with $0 < c_3 < 1$. Then the formal Engel
+expansion of $f(1/b)$ always begins with an exact length-$2$ repetition followed by linear slope
+$(1 - c_3)^{-1} > 1$:
+\[
+  q_1^{(E)}(b) = b + 1, \qquad
+  q_2^{(E)}(b) = b + 1, \qquad
+  q_3^{(E)}(b) = \frac{1}{1 - c_3}\, b + \frac{2c_3}{(1 - c_3)^2} + O(1) \quad (\text{ceiling}).
+\]
+Whenever $(1 - c_3)^{-1} \notin \Z$, step~$3$ immediately triggers congruence branching. In
+particular:
+\begin{enumerate}
+  \item For $\sin(1/b)$ ($c_3 = 1/6$), $q_3^{(E)}(b) = \lfloor (6b + 7)/5 \rfloor$ (branching
+    modulo~$5$), exact for all $b \ge 3$ (with finite low-base exception $a_3 = 4$ at $b = 2$).
+  \item For $\arctan(1/b)$ and $\tanh(1/b)$ ($c_3 = 1/3$),
+    $q_3^{(E)}(b) = \lfloor (3b + 5)/2 \rfloor$ (branching modulo~$2$), exact for all $b \ge 5$
+    for $\arctan(1/b)$ (with finite low-base exceptions $a_3 = 6$ at $b = 2$ and $a_3 = 9$ at
+    $b = 4$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Inverting $f(t) = t - c_3 t^3 + O(t^5)$ gives $1/f(t) = t^{-1} + c_3 t + O(t^3)$. Because
+$c_3 > 0$, the ceiling gives $q_1^{(E)}(b) = b + 1$, with remainder
+\[
+  f_2(t) = (t^{-1} + 1)f(t) - 1 = t - c_3 t^2 - c_3 t^3 + O(t^4).
+\]
+Inverting $f_2(t)$ yields $1/f_2(t) = t^{-1} + c_3 + (c_3 + c_3^2)t + O(t^2)$. Since
+$0 < c_3 < 1$, $\lceil b + c_3 + O(1/b) \rceil = b + 1$, so $q_2^{(E)}(b) = b + 1$ and
+\[
+  f_3(t) = (t^{-1} + 1)f_2(t) - 1 = (1 - c_3)t - 2c_3 t^2 + O(t^3).
+\]
+Finally, $1/f_3(t) = \frac{1}{1 - c_3} t^{-1} + \frac{2c_3}{(1 - c_3)^2} + O(t)$. Since
+$(1 - c_3)^{-1} > 1$, we have $q_3^{(E)}(b) > b + 1$ for $b \gg 1$, capping the repetition
+length at exactly~$2$. For $c_3 = 1/6$, $\frac{1}{1-c_3} b + \frac{2c_3}{(1-c_3)^2} =
+\frac{6}{5}b + \frac{12}{25}$, whose ceiling across all five residue classes modulo~$5$ equals
+$\lfloor (6b + 7)/5 \rfloor$. For $c_3 = 1/3$, the principal part is $\frac{3}{2}b + \frac{3}{2}$;
+the positive $O(t)$ tail pushes the integer boundary at odd $b$ up by $+1$, yielding
+$\lfloor (3b + 5)/2 \rfloor$ across both residue classes modulo~$2$ (Table~\ref{tab:engel-congruence}).
+\end{proof}
+
+\TableEngelCongruence
+
+\begin{proposition}[Unconditional Third-Digit Thresholds for $\sin(1/b)$ and $\arctan(1/b)$]\label{prop:trig-thresholds}
+The third-digit formulas of Theorem~\ref{thm:engel-rep} hold unconditionally for \emph{all}
+integers $b \ge 3$ in the case of $\sin(1/b)$ and for \emph{all} integers $b \ge 5$ (as well as
+$b = 3$) in the case of $\arctan(1/b)$.
+\end{proposition}
+
+\begin{proof}
+For $t = 1/b$ ($b \ge 2$), the Taylor series of both $\sin(t)$ and $\arctan(t)$ are alternating
+with strictly decreasing term magnitudes, so the degree-$5$ and degree-$7$ partial sums
+bracket $x_1 = f(1/b)$ unconditionally:
+\[
+  S_7(1/b) < f(1/b) < S_5(1/b),
+\]
+where
+\begin{align*}
+  S_5^{\sin}(1/b) &= \frac{120b^4 - 20b^2 + 1}{120b^5}, &
+  S_7^{\sin}(1/b) &= \frac{5040b^6 - 840b^4 + 42b^2 - 1}{5040b^7}, \\
+  S_5^{\arctan}(1/b) &= \frac{15b^4 - 5b^2 + 3}{15b^5}, &
+  S_7^{\arctan}(1/b) &= \frac{105b^6 - 35b^4 + 21b^2 - 15}{105b^7}.
+\end{align*}
+Writing $L_2(b) := (b+1)S_7(1/b) - 1$, $U_2(b) := (b+1)S_5(1/b) - 1$,
+$L_3(b) := (b+1)L_2(b) - 1 = (b+1)^2 S_7(1/b) - (b+2)$, and
+$U_3(b) := (b+1)U_2(b) - 1 = (b+1)^2 S_5(1/b) - (b+2)$, direct expansion yields
+\begin{align*}
+  L_3^{\sin}(b) &= \frac{4200b^6 - 1680b^5 - 798b^4 + 84b^3 + 41b^2 - 2b - 1}{5040b^7}, \\
+  U_3^{\sin}(b) &= \frac{100b^4 - 40b^3 - 19b^2 + 2b + 1}{120b^5}, \\
+  L_3^{\arctan}(b) &= \frac{70b^6 - 70b^5 - 14b^4 + 42b^3 + 6b^2 - 30b - 15}{105b^7}, \\
+  U_3^{\arctan}(b) &= \frac{10b^4 - 10b^3 - 2b^2 + 6b + 3}{15b^5}.
+\end{align*}
+For every $b \ge 2$, both numerators of $L_3$ are strictly positive (in $u = b - 2 \ge 0$, every
+Taylor-shifted coefficient is strictly positive, with constant terms $203{,}103$ and $2{,}301$
+respectively), whence $L_2(b) > \frac{1}{b+1}$ and $S_7(1/b) > \frac{1}{b+1}$. On the upper side,
+$S_5(1/b) < \frac{1}{b}$ trivially for $b \ge 1$, and
+$b\,U_2^{\sin}(b) - 1 = \frac{-20b^4 - 20b^3 + b^2 + b}{120b^5} < 0$ while
+$b\,U_2^{\arctan}(b) - 1 = \frac{-5b^4 - 5b^3 + 3b^2 + 3b}{15b^5} < 0$ for all $b \ge 1$.
+Because the Engel map $x \mapsto (b+1)x - 1$ is strictly increasing, it follows unconditionally
+for every $b \ge 2$ that $a_1 = a_2 = b + 1$ and $L_3(b) < x_3 < U_3(b)$.
+
+To certify $a_3 = \lceil 1/x_3 \rceil = q_3(b)$, it suffices to prove
+$1/q_3(b) \le L_3(b)$ and $U_3(b) < 1/(q_3(b) - 1)$. Write $L_3(b) = N_{L,3}(b)/D_7(b)$ and
+$U_3(b) = N_{U,3}(b)/D_5(b)$ with $D_7^{\sin}(b) = 5040b^7$, $D_5^{\sin}(b) = 120b^5$,
+$D_7^{\arctan}(b) = 105b^7$, and $D_5^{\arctan}(b) = 15b^5$.
+
+\emph{Case 1: $\sin(1/b)$ ($b \ge 3$).} Across the five residue classes $b \equiv r \pmod 5$,
+$q_3(b) = \lfloor (6b+7)/5 \rfloor = (6b + c_r)/5$ with
+$(c_0, c_1, c_2, c_3, c_4) = (5, 4, 3, 7, 6)$ and minimal bases
+$b_{\min}(r) = (5, 6, 7, 3, 4)$ for $b \ge 3$. Clearing denominators by $5 D_7^{\sin}(b)$ and
+$5 D_5^{\sin}(b)$ converts the two bounds into the positivity of
+$P_{\mathrm{lo}}^{(r)}(b) := (6b + c_r) N_{L,3}^{\sin}(b) - 5 D_7^{\sin}(b) \ge 0$ and
+$P_{\mathrm{hi}}^{(r)}(b) := 5 D_5^{\sin}(b) - (6b + c_r - 5) N_{U,3}^{\sin}(b) > 0$:
+\begin{align*}
+  P_{\mathrm{lo}}^{(0)}(b) &= 10920b^6 - 13188b^5 - 3486b^4 + 666b^3 + 193b^2 - 16b - 5
+    && (b \ge 5), \\
+  P_{\mathrm{lo}}^{(1)}(b) &= 6720b^6 - 11508b^5 - 2688b^4 + 582b^3 + 152b^2 - 14b - 4
+    && (b \ge 6), \\
+  P_{\mathrm{lo}}^{(2)}(b) &= 2520b^6 - 9828b^5 - 1890b^4 + 498b^3 + 111b^2 - 12b - 3
+    && (b \ge 7), \\
+  P_{\mathrm{lo}}^{(3)}(b) &= 19320b^6 - 16548b^5 - 5082b^4 + 834b^3 + 275b^2 - 20b - 7
+    && (b \ge 3), \\
+  P_{\mathrm{lo}}^{(4)}(b) &= 15120b^6 - 14868b^5 - 4284b^4 + 750b^3 + 234b^2 - 18b - 6
+    && (b \ge 4),
+\end{align*}
+and
+\begin{align*}
+  P_{\mathrm{hi}}^{(0)}(b) &= 240b^4 + 114b^3 - 12b^2 - 6b && (b \ge 5), \\
+  P_{\mathrm{hi}}^{(1)}(b) &= 340b^4 + 74b^3 - 31b^2 - 4b + 1 && (b \ge 6), \\
+  P_{\mathrm{hi}}^{(2)}(b) &= 440b^4 + 34b^3 - 50b^2 - 2b + 2 && (b \ge 7), \\
+  P_{\mathrm{hi}}^{(3)}(b) &= 40b^4 + 194b^3 + 26b^2 - 10b - 2 && (b \ge 3), \\
+  P_{\mathrm{hi}}^{(4)}(b) &= 140b^4 + 154b^3 + 7b^2 - 8b - 1 && (b \ge 4).
+\end{align*}
+Substituting $b = b_{\min}(r) + u$ ($u \ge 0$) in all ten polynomials yields strictly positive
+constant terms and entirely nonnegative coefficients in $u$, establishing $a_3 = \lfloor (6b + 7)/5
+\rfloor$ for all $b \ge 3$.
+
+\emph{Case 2: $\arctan(1/b)$ ($b \ge 5$, and $b = 3$).} Across $b \equiv r \pmod 2$,
+$q_3(b) = \lfloor (3b+5)/2 \rfloor = (3b + c_r)/2$ with $(c_0, c_1) = (4, 5)$, $b_{\min}(0) = 6$,
+and $b_{\min}(1) = 3$ (covering $b = 3$ and all odd $b \ge 5$). Clearing denominators by
+$2 D_7^{\arctan}(b)$ and $2 D_5^{\arctan}(b)$ gives
+$P_{\mathrm{lo}}^{(r)}(b) := (3b + c_r) N_{L,3}^{\arctan}(b) - 2 D_7^{\arctan}(b)$ and
+$P_{\mathrm{hi}}^{(r)}(b) := 2 D_5^{\arctan}(b) - (3b + c_r - 2) N_{U,3}^{\arctan}(b)$:
+\begin{align*}
+  P_{\mathrm{lo}}^{(0)}(b) &= 70b^6 - 322b^5 + 70b^4 + 186b^3 - 66b^2 - 165b - 60 && (b \ge 6), \\
+  P_{\mathrm{lo}}^{(1)}(b) &= 140b^6 - 392b^5 + 56b^4 + 228b^3 - 60b^2 - 195b - 75 && (b \ge 3), \\
+  P_{\mathrm{hi}}^{(0)}(b) &= 10b^4 + 26b^3 - 14b^2 - 21b - 6 && (b \ge 6), \\
+  P_{\mathrm{hi}}^{(1)}(b) &= 36b^3 - 12b^2 - 27b - 9 && (b \ge 3).
+\end{align*}
+Again, substituting $b = b_{\min}(r) + u$ ($u \ge 0$) produces strictly positive constant terms
+and entirely nonnegative coefficients in $u$ in all four polynomials, proving
+$a_3 = \lfloor (3b + 5)/2 \rfloor$ unconditionally for all $b \ge 5$ (and $b = 3$).
+\end{proof}
+
+\section{Computational Verification and Reproducibility}\label{sec:verify}
+
+All theorems, edge cases, benchmarks, and tables in this paper are independently verified with
+zero floating-point arithmetic by the standalone script \texttt{paper3/verify\_paper3.py}, which
+imports only Python's standard library (\texttt{fractions.Fraction}, \texttt{math.isqrt}) and
+the repository's formal Laurent engine \texttt{ceexp.laurent}, and automatically generates
+\texttt{paper3/tables\_generated.tex}. Running \texttt{python3 paper3/verify\_paper3.py} from the
+repository root verifies with $0$ errors:
+\begin{itemize}
+  \item \emph{Theorems~\ref{thm:luroth-trap}--\ref{thm:no-late-fundamental}:} L\"uroth cylinder
+    boundaries $I_2 = [1/2, 1]$ and $I_a = [1/a, 1/(a-1))$ ($2 \le a \le 20$); exact L\"uroth
+    orbits of $x_m$ for $2 \le m \le 35$; Case~4 of Theorem~\ref{thm:no-late-fundamental} for
+    $m = 2^{r+1} - 1$ ($2 \le r \le 15$); $300$-step exact searches for all $42$ non-$(2^r + 1)$
+    values in $2 \le m \le 49$ ($0$ hits on any $y(u_j)$); and all four late-entry examples in
+    Remark~\ref{rem:late-entry}.
+  \item \emph{Theorems~\ref{thm:pierce-reflect}--\ref{thm:pell-pierce}:} all endpoints $1/k$
+    ($2 \le k \le 100$), all $3{,}043$ reduced fractions $p/q \in (0, 1)$ with $q \le 100$, the
+    cubic Pierce recurrence for $c = 3$ and $2 \le m \le 35$, and $9$ certified odd-root pairs
+    $\fracpart(\sqrt[r]{k}) \leftrightarrow \fracpart(\sqrt[r]{-k})$ ($r \in \{3, 5\}$,
+    $10^{-200}$ interval precision, $\ge 26$ certified terms each).
+  \item \emph{Theorems~\ref{thm:laurent-duality}--\ref{thm:engel-rep},
+    Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density}, and~\ref{cor:joint-density},
+    and Propositions~\ref{prop:sin-sinh}--\ref{prop:trig-thresholds}:} $12$-step formal duality
+    for $e^t - 1$ vs.\ $1 - e^{-t}$; all $22$ congruence branches of a generic non-boundary series
+    at depth~$2$; the $k = 3$ odd-tail obstruction for $-\ln(1 - t)$ vs.\ $\ln(1 + t)$; the mod-$3$
+    Wick counterexample $F(u) = 3u/(1 + u + 3u^2)$ ($4 \le b \le 50$, including exact
+    \texttt{Fraction} Engel and Pierce sequences at $b = 4, 7$) and
+    non-boundary branch-shift example $3u/(1 + 3u^2)$; all $22{,}100$ exact $(b, h)$ pairs
+    ($2 \le b \le 40$, $1 \le h < b^2$) for Theorem~\ref{thm:obstruction-family} and all
+    $2{,}686{,}500$ pairs ($2 \le b \le 200$) for Corollary~\ref{cor:divisor-termination} and
+    Theorems~\ref{thm:engel-simultaneous}--\ref{thm:simultaneous-param} ($7{,}282$ Engel, $5{,}240$
+    Pierce, exact set equality across all $412/412$ simultaneous $(u, v)$ pairs, $100$
+    equal-third-digit midpoints, $33$ odd-multiple-of-$3$ off-midpoints, $33$ complementary
+    $6 \mid b$ pairs including $b = 6 \implies 110, 55$, $199$ cubic $h = b$ and regime-flip
+    pairs, plus $O(\sqrt{B})$ divisor-counting and bijective $(u, v)$ enumeration speedup
+    benchmarks over direct pair scan); full-period $A v$ residue-class and $R(v)$ density
+    verification across all $255$ coprime pairs $1 \le u, v \le 20$ together with all $66$
+    admissible bases ($b \equiv 12, 18 \pmod{30}$) for $h = B/6$ in $2 \le b \le 1{,}000$
+    (Corollary~\ref{cor:ratio-density}); full-period $\operatorname{lcm}(L, V)$ joint-density
+    verification across all $276$ distinct pairs of the first $24$ coprime ratios
+    ($172$ with $\gcd(L, V) > 1$, $54$ with $\gcd(L, V) = 1$ and $R(V) = 0$, $50$ positive
+    densities, $76$ period bases) together with the $\{1/3, 2/3, 1/6\}$ period-$30$ histogram
+    $(20, 8, 2)$, $\mathbb{E}[X] = 2/5$, and $\operatorname{Var}(X) = 28/75$
+    (Corollary~\ref{cor:joint-density}); exhaustive full-period $\operatorname{lcm}(L, V)$
+    verification of Theorem~\ref{thm:k-menu-bound} across all $969 = \binom{19}{3}$ triples of the
+    $19$ positive-density coprime ratios in $1 \le u, v \le 8$ ($643$ incompatible, $326$
+    compatible, exact pairwise-to-global equivalence, minimum factor $4$ attained by
+    $\{1/2, 1/6, 7/8\}$, and exact equality characterization across all $326$ compatible triples
+    with $19$ Case~1 equality triples, plus Case~2 verification on $\{1/3, 5/7, 11/13\}$ and
+    $220$ triples), alongside the $k = 2, 3, 4$ divisibility-criterion versus full-period
+    enumeration benchmark across all $\binom{15}{k}$ menus from the first $15$ positive-density
+    ratios ($\BenchMenuKTwoSpeedup\times$, $\BenchMenuKThreeSpeedup\times$, and
+    $\BenchMenuKFourSpeedup\times$ speedups, respectively); the even-tail survival
+    example $t + t^3/(1 + t^6)$ for $2 \le b \le 20$; exact rational intervals for $\sin(1/b)$
+    ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), and Engel prefixes of $\sin(1/b)$ and
+    $\arctan(1/b)$ ($2 \le b \le 25$); and exact Taylor-shifted symbolic verification of all
+    fourteen polynomial inequalities in Proposition~\ref{prop:trig-thresholds}.
+\end{itemize}
+
+\begin{thebibliography}{9}
+
+\bibitem{ERS58}
+P.~Erd\H{o}s, A.~R\'enyi, and P.~Sz\"usz,
+\emph{On Engel's and Sylvester's series},
+Ann.\ Univ.\ Sci.\ Budapest.\ E\"otv\"os Sect.\ Math.\ \textbf{1} (1958), 7--32.
+
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer-Verlag, Berlin, 1976.
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Pierce and Engel expansions of Copeland--Erd\H{o}s and Champernowne constants},
+preprint, 2026.
+
+\bibitem{LP26b}
+N.~Le\'on Parra,
+\emph{Formal Laurent dichotomies, L\"uroth perturbations, and $m$-bonacci remainder chains for
+concatenation constants},
+preprint, 2026.
+
+\bibitem{Sh86}
+J.~O. Shallit,
+\emph{Metric theory of Pierce expansions},
+Fibonacci Quart.\ \textbf{24} (1986), no.~1, 22--40.
+
+\end{thebibliography}
+
+\end{document}

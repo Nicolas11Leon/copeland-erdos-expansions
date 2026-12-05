@@ -16,6 +16,7 @@ from __future__ import annotations
 import functools
 import warnings
 from collections.abc import Callable, Sequence
+from fractions import Fraction
 from typing import Any
 
 try:
@@ -35,21 +36,22 @@ def _digits(n: int) -> float:
 
 def _ceil_div_rem(d: int, n: int) -> tuple[int, int]:
     """Exact (a, a*n - d) with a = ceil(d / n), avoiding O(N^2) Python division."""
-    bl_n = n.bit_length()
-    q_bits = max(0, d.bit_length() - bl_n)
-    shift = bl_n - (q_bits + 64)
-    if shift > 256 and type(d) is int:
-        a = (d >> shift) // (n >> shift)
-        prod = n * a
-        if prod < d:
-            while prod < d:
-                a += 1
-                prod += n
-        else:
-            while prod - n >= d:
-                a -= 1
-                prod -= n
-        return a, prod - d
+    if type(d) is int:
+        bl_n = n.bit_length()
+        q_bits = max(0, d.bit_length() - bl_n)
+        shift = bl_n - (q_bits + 64)
+        if shift > 256:
+            a = (d >> shift) // (n >> shift)
+            prod = n * a
+            if prod < d:
+                while prod < d:
+                    a += 1
+                    prod += n
+            else:
+                while prod - n >= d:
+                    a -= 1
+                    prod -= n
+            return a, prod - d
     q, r = divmod(d, n)
     if r == 0:
         return q, 0
@@ -58,28 +60,46 @@ def _ceil_div_rem(d: int, n: int) -> tuple[int, int]:
 
 def _floor_div_rem(d: int, n: int) -> tuple[int, int]:
     """Exact (b, d - b*n) with b = floor(d / n), avoiding O(N^2) Python division."""
-    bl_n = n.bit_length()
-    q_bits = max(0, d.bit_length() - bl_n)
-    shift = bl_n - (q_bits + 64)
-    if shift > 256 and type(d) is int:
-        b = (d >> shift) // (n >> shift)
-        prod = n * b
-        if prod > d:
-            while prod > d:
-                b -= 1
-                prod -= n
-        else:
-            while prod + n <= d:
-                b += 1
-                prod += n
-        return b, d - prod
+    if type(d) is int:
+        bl_n = n.bit_length()
+        q_bits = max(0, d.bit_length() - bl_n)
+        shift = bl_n - (q_bits + 64)
+        if shift > 256:
+            b = (d >> shift) // (n >> shift)
+            prod = n * b
+            if prod > d:
+                while prod > d:
+                    b -= 1
+                    prod -= n
+            else:
+                while prod + n <= d:
+                    b += 1
+                    prod += n
+            return b, d - prod
     return divmod(d, n)
 
 
 def _validate_max_terms(max_terms: int | None) -> int | None:
-    if max_terms is not None and max_terms < 0:
+    if max_terms is None:
+        return None
+    if isinstance(max_terms, bool) or not isinstance(max_terms, int):
+        raise TypeError(f"max_terms must be int or None, got {type(max_terms).__name__}")
+    if max_terms < 0:
         raise ValueError("max_terms must be non-negative or None")
     return max_terms
+
+
+def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, ...]:
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    out: list[int] = []
+    for d in base_digits:
+        if isinstance(d, bool) or not isinstance(d, int):
+            raise TypeError(f"base_digits must contain integers, got {type(d).__name__}")
+        if not (0 <= d < base):
+            raise ValueError(f"digit {d!r} out of range for base {base}")
+        out.append(d)
+    return tuple(out)
 
 
 def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
@@ -433,13 +453,19 @@ def _cf_single_pass_reference(
 
 
 def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
-    """Balanced-tree unimodular 2x2 product of M(q_i) = [[0, 1], [1, -q_i]]."""
-    use_mpz = gmpy2 is not None
+    """Balanced-tree unimodular 2x2 product of M(q_i) = [[0, 1], [1, -q_i]] in 16-step blocks."""
 
     def tree(i: int, j: int) -> tuple[int, int, int, int]:
-        if j - i == 1:
-            q: int = gmpy2.mpz(terms[i]) if use_mpz else terms[i]
-            return 0, 1, 1, -q
+        if j - i <= 16:
+            a0 = 1
+            a1 = 0
+            a2 = 0
+            a3 = 1
+            for q in terms[i:j]:
+                a0, a1, a2, a3 = a2, a3, a0 - q * a2, a1 - q * a3
+            if gmpy2 is not None:
+                return gmpy2.mpz(a0), gmpy2.mpz(a1), gmpy2.mpz(a2), gmpy2.mpz(a3)
+            return a0, a1, a2, a3
         mid = (i + j) // 2
         a0, a1, a2, a3 = tree(i, mid)
         b0, b1, b2, b3 = tree(mid, j)
@@ -567,31 +593,97 @@ def _certified_cf_block_recursive(
     return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
 
 
+def _certify_greedy_interval(
+    lo: int,
+    hi: int,
+    d: int,
+    max_terms: int | None,
+) -> list[int]:
+    """Exact greedy Egyptian (Fibonacci-Sylvester) interval certification on [lo/d, hi/d].
+
+    On each unit-fraction cylinder [1/a, 1/(a - 1)) (for a > 1; [1, +inf) for a = 1),
+    the remainder map x -> x - 1/a is strictly increasing and maps [lo, hi] onto
+    [lo - 1/a, hi - 1/a]. Advances while lo > 0 and both endpoints share
+    ceil(1/lo) == ceil(1/hi), stopping immediately if lo reaches 0 while hi > 0
+    (since lo terminated while hi still has further terms).
+    """
+    max_terms = _validate_max_terms(max_terms)
+    if max_terms == 0 or lo <= 0 or hi < lo or d <= 0:
+        return []
+    if lo == hi:
+        cap = 64 if max_terms is None else max_terms
+        out_pt: list[int] = []
+        while lo > 0 and len(out_pt) < cap:
+            a, rem = _ceil_div_rem(d, lo)
+            out_pt.append(int(a))
+            if rem == 0:
+                break
+            lo = rem
+            d *= a
+        return out_pt
+    out: list[int] = []
+    while lo > 0 and (max_terms is None or len(out) < max_terms):
+        a_lo, lo_next = _ceil_div_rem(d, lo)
+        # Since hi >= lo > 0, a_lo * hi >= a_lo * lo >= d holds automatically, so
+        # ceil(d / hi) == a_lo iff (a_lo - 1) * hi < d. Substituting d = a_lo * lo - lo_next
+        # turns this into (a_lo - 1) * (hi - lo) < lo - lo_next, avoiding both a second
+        # division and multiplying a_lo by the full-width hi.
+        delta = hi - lo
+        prod = (a_lo - 1) * delta
+        if prod >= lo - lo_next:
+            break
+        out.append(int(a_lo))
+        if lo_next == 0:
+            break
+        hi = lo_next + prod + delta
+        lo = lo_next
+        d = d * a_lo
+    return out
+
+
+def _certified_greedy_digits(digits: str, max_terms: int | None = None) -> list[int]:
+    max_terms = _validate_max_terms(max_terms)
+    n_len = len(digits)
+    if n_len == 0 or max_terms == 0:
+        return []
+    lo = _digits_to_mpz_or_int(digits)
+    if lo <= 0:
+        return []
+    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    return _certify_greedy_interval(lo, lo + 1, d, max_terms)
+
+
 def _resolve_fast_mode(
     expansion: Callable[..., list[int]], kw: dict[str, Any]
 ) -> tuple[str | None, int | None]:
-    """Return (mode, max_terms) if `expansion` is eligible for recursive block certification.
+    """Return (mode, max_terms) if `expansion` is eligible for exact fast interval certification.
 
-    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` / ``continued_fraction``
-    (or a ``functools.partial`` binding keyword arguments only, with no positional args and
-    default ``guard=40``) is accepted. Arbitrary wrappers (including ``functools.wraps``
-    decorators) are never unwrapped because they may alter the underlying mathematical function.
+    Only exact identity with ``engel`` / ``pierce`` / ``luroth`` / ``continued_fraction`` /
+    ``greedy_egyptian`` (or a ``functools.partial`` binding keyword arguments only, with no
+    positional args and default ``guard=40``) is accepted. Arbitrary wrappers (including
+    ``functools.wraps`` decorators) are never unwrapped because they may alter the
+    underlying mathematical function.
     """
     target: Callable[..., list[int]] = expansion
-    merged_kw = dict(kw)
-    if isinstance(target, functools.partial):
+    partial_kw: dict[str, Any] = {}
+    chain: list[functools.partial[Any]] = []
+    while isinstance(target, functools.partial):
         if target.args:
             return None, None
-        if target.keywords:
-            merged_kw = {**target.keywords, **merged_kw}
+        chain.append(target)
         target = target.func
+    for layer in reversed(chain):
+        if layer.keywords:
+            partial_kw.update(layer.keywords)
+    merged_kw = {**partial_kw, **kw}
 
+    if "max_terms" in merged_kw:
+        _validate_max_terms(merged_kw["max_terms"])
     if any(k not in ("max_terms", "guard") for k in merged_kw):
         return None, None
     if merged_kw.get("guard", 40) != 40:
         return None, None
-    raw_max = merged_kw.get("max_terms", None)
-    max_terms = None if raw_max is None else _validate_max_terms(int(raw_max))
+    max_terms = _validate_max_terms(merged_kw.get("max_terms", None))
     if target is engel:
         return "engel", max_terms
     if target is pierce:
@@ -600,6 +692,8 @@ def _resolve_fast_mode(
         return "luroth", max_terms
     if target is continued_fraction:
         return "continued_fraction", max_terms
+    if target is greedy_egyptian:
+        return "greedy_egyptian", max_terms
     return None, None
 
 
@@ -620,20 +714,110 @@ def _validate_decimal_digits(digits: str) -> str:
     return digits
 
 
+def _unwrap_builtin_target(
+    expansion: Callable[..., list[int]],
+) -> Callable[..., list[int]] | None:
+    """Return the built-in map function if `expansion` is one (or keyword-only partial), else None."""
+    target: Callable[..., list[int]] = expansion
+    while isinstance(target, functools.partial):
+        if target.args:
+            return None
+        target = target.func
+    if (
+        target is engel
+        or target is pierce
+        or target is luroth
+        or target is continued_fraction
+        or target is greedy_egyptian
+    ):
+        return target
+    return None
+
+
+def _is_builtin_interval_cylinder_map(expansion: Callable[..., list[int]]) -> bool:
+    """Return True iff `expansion` is one of the 5 built-in interval-cylinder maps.
+
+    Only exact identity with ``engel``, ``pierce``, ``luroth``, ``continued_fraction``,
+    or ``greedy_egyptian`` (optionally wrapped in keyword-only ``functools.partial``
+    bindings with no positional arguments) is accepted. Arbitrary user wrappers
+    (including ``@functools.wraps`` decorators) are never unwrapped.
+    """
+    return _unwrap_builtin_target(expansion) is not None
+
+
+def _warn_custom_expander(stacklevel: int = 3) -> None:
+    """Warn when endpoint comparison is used on an unverified custom expander."""
+    warnings.warn(
+        "Endpoint comparison for custom expansion callables is only mathematically "
+        "certified when every prefix cylinder {x in (0, 1) : prefix(x) >= w} is an "
+        "interval (the interval-cylinder / quasimonotone property satisfied by the "
+        "5 built-in maps: engel, pierce, luroth, continued_fraction, greedy_egyptian). "
+        "Pass interval_certifier=... (with expansion=None) for an exact interval "
+        "proof, or set assume_interval_cylinders=True to acknowledge this hypothesis.",
+        UserWarning,
+        stacklevel=stacklevel,
+    )
+
+
+def _validate_certifier_args(
+    expansion: Callable[..., list[int]] | None,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None,
+) -> None:
+    if expansion is not None and interval_certifier is not None:
+        raise ValueError("pass either expansion or interval_certifier, not both")
+    if expansion is None and interval_certifier is None:
+        raise ValueError("either expansion or interval_certifier must be provided")
+
+
 def certified_interval(
-    expansion: Callable[..., list[int]], digits: str, **kw: Any
+    expansion: Callable[..., list[int]] | None,
+    digits: str,
+    *,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
+    **kw: Any,
 ) -> list[int]:
     """Terms rigorously valid for every x in [L, U], L = 0.digits, U = L + 10^-N.
 
-    For the Engel, Pierce, greedy, Luroth, and continued-fraction maps the set of x
-    sharing their first k terms is an interval, and each map is continuous and monotone
-    on it, so if L and U share their first k terms, every x in [L, U] does. Uses
-    recursive divide-and-conquer affine/matrix block certification with outward
-    bit-pruning for Engel, Pierce, Luroth, and continued fractions (and keyword-only
-    ``functools.partial`` bindings with default ``guard=40``), and ``gmpy2.mpz``
-    automatically when installed.
+    Mathematical guarantee (Interval-Cylinder Property):
+      Endpoint agreement ``prefix(L) >= w`` and ``prefix(U) >= w`` certifies
+      ``prefix(x) >= w`` for every ``x in [L, U]`` if and only if every prefix
+      cylinder ``C(w) = {x in (0, 1) : prefix(x) >= w}`` is an interval. This
+      quasimonotone / interval-cylinder property holds for all five built-in maps
+      (``engel``, ``pierce``, ``luroth``, ``continued_fraction``, and
+      ``greedy_egyptian``), because each step restricts to a subinterval on which
+      the remainder map is continuous and strictly monotone.
+
+    Engine & custom maps:
+      - For ``engel``, ``pierce``, ``luroth``, and ``continued_fraction`` (and
+        keyword-only ``functools.partial`` bindings with default ``guard=40``),
+        uses recursive divide-and-conquer affine/matrix block certification with
+        outward bit-pruning, and ``gmpy2.mpz`` automatically when installed.
+      - For arbitrary custom maps whose prefix cylinders are not known to be
+        intervals, pass ``expansion=None`` together with an exact
+        ``interval_certifier(lo: Fraction, hi: Fraction, max_terms: int | None) -> list[int]``.
+      - Passing a custom ``expansion`` callable without ``interval_certifier``
+        preserves backward-compatible endpoint comparison and emits a
+        ``UserWarning`` unless ``assume_interval_cylinders=True`` is explicitly set.
     """
+    _validate_certifier_args(expansion, interval_certifier)
     _validate_decimal_digits(digits)
+    if "max_terms" in kw:
+        _validate_max_terms(kw["max_terms"])
+    if interval_certifier is not None:
+        max_terms = _validate_max_terms(kw.pop("max_terms", None))
+        if kw:
+            raise TypeError(
+                f"unexpected keyword arguments with interval_certifier: {', '.join(sorted(kw))}"
+            )
+        if not digits or max_terms == 0:
+            return []
+        lo_int = int_from_digits(digits)
+        den = 10 ** len(digits)
+        res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
+        return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
+
+    assert expansion is not None
     mode, max_terms = _resolve_fast_mode(expansion, kw)
     if mode is not None and max_terms is not None and max_terms > 0 and len(digits) > 64:
         k = 32
@@ -641,46 +825,45 @@ def certified_interval(
         # Skip the final prefix step if within 1/16 of n_len to avoid duplicate work on PARTIAL inputs.
         while k * 16 < n_len * 15:
             prefix = digits[:k]
-            res = (
-                _certified_cf_block_recursive(prefix, max_terms=max_terms)
-                if mode == "continued_fraction"
-                else _certified_block_recursive(mode, prefix, max_terms=max_terms)
-            )
+            if mode == "continued_fraction":
+                res = _certified_cf_block_recursive(prefix, max_terms=max_terms)
+            elif mode == "greedy_egyptian":
+                res = _certified_greedy_digits(prefix, max_terms=max_terms)
+            else:
+                res = _certified_block_recursive(mode, prefix, max_terms=max_terms)
             if len(res) >= max_terms:
                 return res[:max_terms]
             k *= 2
     if mode == "continued_fraction":
         return _certified_cf_block_recursive(digits, max_terms=max_terms)
+    if mode == "greedy_egyptian":
+        return _certified_greedy_digits(digits, max_terms=max_terms)
     if mode is not None:
         return _certified_block_recursive(mode, digits, max_terms=max_terms)
+    builtin_target = _unwrap_builtin_target(expansion)
+    if builtin_target is None and not assume_interval_cylinders:
+        _warn_custom_expander()
     n = _digits_to_mpz_or_int(digits)
     if gmpy2 is not None:
         d = gmpy2.mpz(10) ** len(digits)
+        if builtin_target is pierce and (n <= 0 or n + 1 >= d):
+            return []
         return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
     d = 10 ** len(digits)
+    if builtin_target is pierce and (n <= 0 or n + 1 >= d):
+        return []
     return common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))
 
 
-def certified_base_interval(
-    expansion: Callable[..., list[int]],
-    base_digits: Sequence[int],
-    base: int = 10,
-    **kw: Any,
+def _certify_fast_base_digits(
+    mode: str,
+    bd_tuple: tuple[int, ...],
+    base: int,
+    max_terms: int | None,
 ) -> list[int]:
-    """Certify terms valid for all x in [L_b, L_b + b^-M] directly in `base` (>= 2).
-
-    Avoids decimal conversion overhead and guard-digit loss when working with base-b
-    concatenation constants (e.g. Champernowne C_b or Copeland-Erdos CE_b).
-    """
-    if base < 2:
-        raise ValueError(f"base must be >= 2, got {base}")
-    n_len = len(base_digits)
-    if n_len == 0:
-        return []
-    lo_int = int_from_base_digits(base_digits, base)
-    mode, max_terms = _resolve_fast_mode(expansion, kw)
-    if mode is not None and max_terms == 0:
-        return []
+    """Certify a built-in expansion on [L_b, L_b + b^-M] from validated base-b digits."""
+    n_len = len(bd_tuple)
+    lo_int = int_from_base_digits(bd_tuple, base)
     if gmpy2 is not None:
         lo: int = gmpy2.mpz(lo_int)
         d: int = gmpy2.mpz(base) ** n_len
@@ -689,14 +872,87 @@ def certified_base_interval(
         d = base**n_len
     if mode == "continued_fraction":
         return _certify_rec_cf(lo, d, lo + 1, d, max_terms)
+    if mode == "greedy_egyptian":
+        return _certify_greedy_interval(lo, lo + 1, d, max_terms)
+    if lo <= 0:
+        return []
+    hi = lo + 1
+    if mode == "pierce" and hi >= d:
+        return []
+    return _certify_rec(mode, lo, hi, d, max_terms, 4096)
+
+
+def certified_base_interval(
+    expansion: Callable[..., list[int]] | None,
+    base_digits: Sequence[int],
+    base: int = 10,
+    *,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None = None,
+    assume_interval_cylinders: bool = False,
+    **kw: Any,
+) -> list[int]:
+    """Certify terms valid for all x in [L_b, L_b + b^-M] directly in `base` (>= 2).
+
+    Avoids decimal conversion overhead and guard-digit loss when working with base-b
+    concatenation constants (e.g. Champernowne C_b or Copeland-Erdos CE_b).
+
+    Endpoint comparison is mathematically certified under the interval-cylinder
+    property (every prefix cylinder ``{x in (0, 1) : prefix(x) >= w}`` is an
+    interval), which holds for all five built-in maps (``engel``, ``pierce``,
+    ``luroth``, ``continued_fraction``, and ``greedy_egyptian``). For arbitrary
+    custom maps, pass ``expansion=None`` with an exact
+    ``interval_certifier(lo, hi, max_terms)``, or set
+    ``assume_interval_cylinders=True`` to silence the ``UserWarning``.
+    """
+    _validate_certifier_args(expansion, interval_certifier)
+    bd_tuple = _validate_base_digits(base_digits, base)
+    if "max_terms" in kw:
+        _validate_max_terms(kw["max_terms"])
+    n_len = len(bd_tuple)
+    if interval_certifier is not None:
+        max_terms = _validate_max_terms(kw.pop("max_terms", None))
+        if kw:
+            raise TypeError(
+                f"unexpected keyword arguments with interval_certifier: {', '.join(sorted(kw))}"
+            )
+        if n_len == 0 or max_terms == 0:
+            return []
+        lo_int = int_from_base_digits(bd_tuple, base)
+        den = base**n_len
+        res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
+        return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
+
+    assert expansion is not None
+    mode, max_terms = _resolve_fast_mode(expansion, kw)
+    if n_len == 0:
+        if not _is_builtin_interval_cylinder_map(expansion) and not assume_interval_cylinders:
+            _warn_custom_expander()
+        return []
+    if mode is not None and max_terms == 0:
+        return []
     if mode is not None:
-        if lo <= 0:
-            return []
-        hi = lo + 1
-        if mode == "pierce" and hi >= d:
-            return []
-        return _certify_rec(mode, lo, hi, d, max_terms, 4096)
-    return [int(t) for t in common_prefix(expansion(lo, d, **kw), expansion(lo + 1, d, **kw))]
+        if max_terms is not None and max_terms > 0 and n_len > 64:
+            k = 32
+            # Skip the final prefix step if within 1/16 of n_len to avoid duplicate work on PARTIAL inputs.
+            while k * 16 < n_len * 15:
+                res = _certify_fast_base_digits(mode, bd_tuple[:k], base, max_terms)
+                if len(res) >= max_terms:
+                    return res[:max_terms]
+                k *= 2
+        return _certify_fast_base_digits(mode, bd_tuple, base, max_terms)
+    builtin_target = _unwrap_builtin_target(expansion)
+    if builtin_target is None and not assume_interval_cylinders:
+        _warn_custom_expander()
+    lo_int = int_from_base_digits(bd_tuple, base)
+    if gmpy2 is not None:
+        lo_c: int = gmpy2.mpz(lo_int)
+        d_c: int = gmpy2.mpz(base) ** n_len
+    else:
+        lo_c = lo_int
+        d_c = base**n_len
+    if builtin_target is pierce and (lo_c <= 0 or lo_c + 1 >= d_c):
+        return []
+    return [int(t) for t in common_prefix(expansion(lo_c, d_c, **kw), expansion(lo_c + 1, d_c, **kw))]
 
 
 def certified(
