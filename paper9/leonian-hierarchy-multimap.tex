@@ -1,0 +1,684 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={The Leonian Hierarchy: Multi-Map Number-Theoretic Diagnostics vs. NIST SP 800-22},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={Leonian complexity hierarchy, continued fraction, Engel expansion, Pierce expansion, Luroth expansion, NIST SP 800-22, Mobius invariance, Lifting-the-Exponent, formal Laurent duality, Nicolian operators, out-of-sample cross-entropy}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\LH}{\mathcal{L}}
+\newcommand{\CF}{\operatorname{CF}}
+\newcommand{\Engel}{\operatorname{Engel}}
+\newcommand{\Pierce}{\operatorname{Pierce}}
+\newcommand{\Luroth}{\operatorname{L\ddot{u}roth}}
+\newcommand{\Greedy}{\operatorname{Greedy}}
+\newcommand{\fracpart}{\operatorname{frac}}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\setlength{\emergencystretch}{2em}
+
+\title[The Leonian Hierarchy: Multi-Map Diagnostics vs.\ NIST SP~800-22]{The Leonian Hierarchy: Multi-Map Number-Theoretic Diagnostics vs.\ NIST SP~800-22}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 5, 2026}
+\subjclass[2020]{Primary 11A67, 11K45, 68Q30; Secondary 11A55, 11K16, 11Y60, 65C10, 94A17}
+\keywords{Leonian complexity hierarchy, continued fraction, Engel expansion, Pierce expansion, L\"uroth expansion, NIST SP~800-22, M\"obius invariance, Wick-rotation factorial alignment, Lifting-the-Exponent, formal Laurent tree, Nicolian operators}
+
+\begin{document}
+
+\begin{abstract}
+Standard statistical randomness batteries such as NIST SP~800-22, LZMA dictionary compression, and short-lag linear autocorrelation are designed for local byte- and bit-level uniformity; consequently, they remain blind to global algebraic, modular, and coupled-carry laws. Conversely, evaluating a deterministic real constant or sequence through a mismatched arithmetic expansion map can mask exact closed-form structure as apparent metric noise. We formalize this \emph{generator--lens duality} into the six-level \emph{Leonian Complexity Hierarchy} $\LH_0 \subset \LH_1 \subset \LH_2 \subset \LH_3 \subset \LH_4 \subset \LH_5$, strictly separating unconditionally proved algebraic and dynamical theorems from clearly tagged finite-sample empirical diagnostics (\texttt{[emp]}).
+
+First, across $32$ classical, imaginary-derived, concatenation, Nicolian, and cross-operated real constants certified to $1{,}600$ decimal digits across all five built-in maps of \texttt{ceexp} ($160$ strict-maximal SHA-256 certificates), we prove two structural theorems:
+\begin{enumerate}
+  \item \emph{M\"obius Invariance of $\CF$ vs.\ Engel Breakdown on $e - 2$ (Theorem~\ref{thm:mobius-engel}):} While $\CF$ Khinchin and L\'evy functionals are invariant under $\mathrm{PGL}_2(\Z)$ actions $R(x) = 1 - x$ and $T_G(x) = \{1/x\}$ (explicitly preserving Euler's unbounded arithmetic-progression blocks $(1, 2k, 1)$ at $\#\CF = 903, 902, 902$ and geometric mean $K_N = 6.0877, 6.1026, 6.0999$ on $e-2$, $1-(e-2)$, and $\{1/(e-2)\}$), the Engel expansion flips from exact linear progression $a_k(e-2) = k+1$ ($\#\Engel = 665$, growth $0.0098$) to Erd\H{o}s--R\'enyi metric collapse ($\#\Engel = 78$ and $81$, growth $1.1343$ and $1.0597$) because reflection sends the Taylor residual $\{+k!\,e\} \to 0^+$ to $\{-B_k e\} \to 1^-$ near the expanding fixed point of $T_E$, after which Engel monotonicity locks out linear growth permanently.
+  \item \emph{Alternating Factorial Alignment in Pierce and Hyperbolic Wick Dual (Theorem~\ref{thm:pierce-trig}):} Although $\cos(1) = \mathrm{Re}(e^i)$ and $\sin(1) = \mathrm{Im}(e^i)$ appear metric-generic in $\CF$ ($\#\CF = 1{,}559, 1{,}557$; $K_N = 2.6613, 2.6735$) and Engel ($\#\Engel = 83, 91$), their alternating Taylor series align unconditionally with Pierce's alternating unit-fraction map, yielding $b_k(\cos 1) = (2k-3)(2k-2)$ and $b_k(\sin 1) = (2k-2)(2k-1)$ for all $k \ge 2$ ($b_1 = 1$, $\#\Pierce = 333$, roughly $4\times$ the generic $69\text{--}96$ range). Under Wick rotation $i \mapsto 1$, this alignment swaps cleanly into Engel for $\cosh(1)-1$ and $\sinh(1)-1$ ($\#\Engel = 332$). We also derive the generic L\"uroth-to-$\CF$ metric ratio $\rho_{\mathrm{gen}} = 2\lambda_{\CF}/\lambda_L \approx 1.1597$ and show how $\#\Luroth/\#\CF$ separates invariant L\"uroth traps ($\varphi-1, \sqrt{3}-1 \approx 0.015$) from generic constants ($1.12\text{--}1.21$), $e-2$ ($1.94\text{--}2.09$), Liouville ($28.11$), and Champernowne $C_{10}$ ($45.15$).
+\end{enumerate}
+
+Second, we analyze linear Champernowne families ($C_{10}, C_{\mathrm{even}}, C_{\mathrm{odd}}, C_{3n}, C_{5n}$) and cross-operations ($2C_{10}-C_{\mathrm{even}}$, $\{C_{\mathrm{even}}/C_{10}\}$, $C_{10}C_{\mathrm{even}}$), unifying them in the formal Laurent tree $\Q((t))$ (\texttt{formal\_rational\_tree}), and compare cross-scale coupling from linear to prime sequences: decimal concatenation collapses to noise on exponential ($F_n, L_n$) and prime ($p_{k+1}, p_k$) pairs due to digit-length desynchronization, whereas Model~A carry space recovers mutual information $I = 0.12973\text{ bits}$ on prime roots and multi-base inverse Nicolian operators obey an exact CRT mutual-information law ($\rho = 1/3$, $I = \frac{5}{3} - \log_2 3 \approx 0.08170\text{ bits}$ for $N_6^{(-1)}$ vs.\ $N_9^{(-1)}$; empirically $0.33307$ and $0.08157\text{ bits}$).
+
+Third, we benchmark $42$ deterministic and stochastic $20{,}000$-bit streams (plus an RFC~8439 ChaCha20 control) against $9$ NIST SP~800-22 tests, LZMA, autocorrelation, $2{,}500$-bit \texttt{ceexp} profiles, and out-of-sample order-$6$ cross-entropy probes (direct, shift-XOR, dyadic $h = 2^t$, and stride). We prove a $2$-adic Lifting-the-Exponent mechanism explaining why truncated LCGs passing $8/9$ NIST and $\mathrm{LZMA}=1.024$ break at $h = 2^{13}$ (\texttt{LCG-31 bit 16}: $+0.13457\text{ bits}$), identify an exact Frobenius norm artifact in Gaussian Nicolian thresholding, distinguish $\F_2$-linear Berlekamp--Massey collapse (\texttt{Xorshift32}: $\bar{L}=32.00, p=0$) from Type-I tail fluctuations (\texttt{SHA-256}: $\bar{L}=250.60$), and delineate the honest $\LH_5$ horizon ($\LH_{5a}$ projection/sample loss vs.\ $\LH_{5b}$ Chowla/Sarnak and cryptographic limits). All results are verified from a clean checkout by \texttt{paper9/verify\_paper9.py}.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and the Leonian Complexity Hierarchy}\label{sec:intro}
+% ===========================================================================
+
+A recurring tension in experimental number theory and pseudorandomness diagnostics is the mismatch between \emph{local statistical tests} and \emph{global deterministic structure}. Standard test suites such as NIST SP~800-22~\cite{Ba10}, universal dictionary compressors such as LZMA, and short-lag sample autocorrelations measure distributional regularity within bounded bit windows. As NIST SP~800-22 explicitly cautions~\cite{Ba10}, passing statistical tests is a necessary condition for unpredictability, not a proof of structural randomness. Conversely, purely number-theoretic expansion maps can fail to expose an exact closed-form generator when the chosen map breaks the algebraic symmetry of the underlying object.
+
+Three concrete phenomena from our experiments motivate a unified diagnostic framework:
+\begin{enumerate}
+  \item \emph{Local blindness to arithmetic and $2$-adic structure:} The parity output of a second-order coupled square-root carry chain over primes (\texttt{MASH-2 sqrt(p\_k)}) passes $8/9$ NIST SP~800-22 tests, saturates the LZMA container ceiling ($1.024$), and exhibits small short-lag autocorrelation ($\max_{1\le h\le 6}|\hat{\rho}_h| = 0.0383$), yet an out-of-sample order-$6$ context predictor extracts $+0.02652\text{ bits/symbol}$ of predictive cross-entropy reduction~\texttt{[emp]}. Likewise, \texttt{LCG-31 (bit 16)} passes $8/9$ NIST tests, attains $\mathrm{LZMA}=1.024$, and yields negative gains on direct, stride, and consecutive shift-XOR ($1\le h\le 8$) predictors, yet is shattered at $+0.13457\text{ bits}$ by a dyadic shift-XOR probe at $h = 2^{13} = 8{,}192$ governed by the Lifting-the-Exponent (LTE) lemma~\texttt{[emp]}.
+  \item \emph{Map blindness to explicit constants:} On the real line, $\cos(1)$ and $\sin(1)$ appear indistinguishable from Lebesgue-generic numbers in continued fractions ($\#\CF = 1{,}559$ and $1{,}557$, Khinchin geometric means $2.6613$ and $2.6735$) and Engel expansions ($\#\Engel = 83$ and $91$), yet their Pierce expansions certify $\#\Pierce = 333$ terms---nearly four times the generic $69\text{--}96$ range---because their alternating Taylor factorials align term-for-term with Pierce's alternating map (Theorem~\ref{thm:pierce-trig}).
+  \item \emph{Transformation fragility vs.\ invariance:} Replacing $e - 2$ by its complement $1 - (e - 2)$ or Gauss iterate $\{1/(e-2)\}$ leaves the $\CF$ geometric mean invariant ($6.0877 \to 6.1026, 6.0999$), whereas the linear Engel progression $[2, 3, 4, 5, \dots]$ ($\#\Engel = 665$) collapses instantaneously to generic exponential growth ($\#\Engel = 78$ and $81$; Theorem~\ref{thm:mobius-engel}). Similarly, projecting the carried prime-root chain $\sqrt{p_k}$ through multiplicative Model~B parity ($r_k = \{b r_{k-1} + \sqrt{p_k}\}$, $b \in \{2, 10\}$) erases local binary correlation ($9/9$ NIST, zero out-of-sample gain) despite the integer carries obeying an exact Bernoulli skew-product law~\cite{LP26e}.
+\end{enumerate}
+
+Building on the interval-certified expansion engine \texttt{ceexp}~\cite{LP26,LP26joss}, formal Laurent duality~\cite{LP26b,LP26c}, residue and carry dynamics~\cite{LP26d,LP26e}, and the Nicolian operator family~\cite{LP26f}, we organize these behaviors into an operational complexity hierarchy.
+
+\begin{definition}[Leonian Complexity Hierarchy $\LH_0\text{--}\LH_5$]\label{def:leonian}
+Given a fixed finite sample budget (for real constants, $D = 1{,}600$ decimal digits; for binary streams, $N = 20{,}000$ bits) and a reference white-noise calibration (\texttt{os.urandom}, \texttt{ChaCha20}), we stratify deterministic objects into six nested operational classes according to the minimal diagnostic lens required to distinguish them from i.i.d.\ Bernoulli$(1/2)$ noise without false positives:
+\begin{itemize}
+  \item \textbf{Level $\LH_0$ (Automatic, periodic, and Sturmian streams):} Detected directly by dictionary compression ($\mathrm{LZMA} \ll 1$), finite or strongly anomalous $\CF$/L\"uroth geometry, or direct order-$k$ context entropy ($\Delta H_{\mathrm{OOS}}^{(6)} \gg 0$). Examples: periodic words, Fibonacci word, Thue--Morse, Rudin--Shapiro, Dragon paperfolding, Baum--Sweet, Kolakoski, and Sturmian rotation $\{n\varphi\} > 1/2$.
+  \item \textbf{Level $\LH_1$ (Linear/low-modulus PRNGs and single-map algebraic constants):} In bitstreams, pass or nearly pass standard frequency/runs checks while breaking under $\F_2$ Berlekamp--Massey linear complexity (\texttt{Xorshift32}, \texttt{LFSR}), dyadic LTE shift-XOR probes $h = 2^t$ (\texttt{LCG-20}, \texttt{LCG-31 bit 16}), or stride decimation (\texttt{BBS small}). In $\R$, real constants revealed by a single \texttt{ceexp} map or geometric ratio $\#\Luroth/\#\CF$ ($e-2$ in Engel, $\cos 1/\sin 1$ in Pierce, $\varphi-1$ and $\sqrt{3}-1$ in L\"uroth traps, $C_{10}$ and Liouville in $\CF$).
+  \item \textbf{Level $\LH_2$ (Modular, Nicolian, and prime-residue streams):} Incompressible by LZMA ($1.024$) and generic under $2{,}500$-bit $\CF$/L\"uroth ($K_N \approx 2.6\text{--}2.8$), yet broken by prime-indexed consecutive-residue anti-bias (Lemke Oliver--Soundararajan~\cite{LOS16}), finite-modulus CRT factorization, or Chebotarev splitting: Legendre symbols $\left(\frac{b}{p}\right)$, $p \bmod 4$, inverse Nicolian $N_{10}^{(-1)}(p) > 1/2$, and $\mathrm{CE}_2$.
+  \item \textbf{Level $\LH_3$ (Coupled carry chains and higher-order root dynamics):} Sequences generated by nonlinear modulo-$1$ accumulation of irrational roots (\texttt{Model A} $\sqrt{n}$, $\sqrt{p_k}$, $\sqrt[3]{n}$, and \texttt{MASH-2}), where \texttt{MASH-2 sqrt(p\_k)} already passes $8/9$ NIST and saturates $\mathrm{LZMA}=1.024$ while retaining positive out-of-sample cross-entropy gain ($\Delta H_{\mathrm{OOS}}^{(6)} \approx +0.027\text{ bits}$) and Bernoulli carry autocorrelations~\cite{LP26e}.
+  \item \textbf{Level $\LH_4$ (Classical constants in raw binary representation):} Binary expansions of $\pi, e, \varphi, \sqrt{2}, \gamma, \ln 2, i^i, \zeta(3)$ pass $9/9$ NIST tests, saturate $\mathrm{LZMA}=1.024$, and yield $\Delta H_{\mathrm{OOS}} \le 0$ across all local bit probes, yet lifting their $2{,}500$-bit prefix to $[m 2^{-2500}, (m+1)2^{-2500}]$ in \texttt{ceexp} immediately isolates quadratics ($\varphi-1, \sqrt{2}-1$) and $e-2$ from the generic Khinchin floor.
+  \item \textbf{Level $\LH_5$ (One-way projection and arithmetic/cryptographic horizon):} Streams on which both $9$-test NIST batteries and all local/dyadic statistical probes up to $N = 20{,}000$ remain indistinguishable from white noise ($\Delta H_{\mathrm{OOS}} \le 0$), splitting into $\LH_{5a}$ (\emph{projection or sample-bounded loss despite short generators}: Model~B carry parity, \texttt{LCG-31 bit 30} with LTE threshold beyond $N$, \texttt{BBS med}, single-bit Mersenne Twister, and generic $\LH_4$ bitstreams such as $\pi, \gamma, \ln 2, i^i, \zeta(3)$) and $\LH_{5b}$ (\emph{deep analytic or cryptographic barriers}: Liouville $\lambda(n)$, M\"obius $\mu(n)$ governed by Chowla/Sarnak~\cite{Ch65,Sa11}, \texttt{SHA-256}, \texttt{ChaCha20}~\cite{NL18}, and \texttt{os.urandom}).
+\end{itemize}
+\end{definition}
+
+\subsection*{Conventions and Scientific Transparency}
+For $x \in (0, 1)$, we follow the exact five expansion conventions of \texttt{ceexp}~\cite{LP26,LP26e}:
+\begin{itemize}
+  \item $\CF(x) = [0; a_1, a_2, \dots]$ via Gauss map $T_G(x) = \{1/x\}$, $a_k = \lfloor 1/x_{k-1} \rfloor$;
+  \item $\Engel(x) = [a_1, a_2, \dots]$ via $a_k = \lceil 1/x_{k-1} \rceil$, $x_k = a_k x_{k-1} - 1$, $x = \sum_{k=1}^\infty (a_1 \cdots a_k)^{-1}$;
+  \item $\Pierce(x) = [b_1, b_2, \dots]$ via $b_k = \lfloor 1/x_{k-1} \rfloor$, $x_k = 1 - b_k x_{k-1}$, $x = \sum_{k=1}^\infty (-1)^{k-1}(b_1 \cdots b_k)^{-1}$;
+  \item $\Greedy(x) = [g_1, g_2, \dots]$ via $g_k = \lceil 1/x_{k-1} \rceil$, $x_k = x_{k-1} - 1/g_k$, $x = \sum_{k=1}^\infty g_k^{-1}$;
+  \item $\Luroth(x) = [a_1, a_2, \dots]$ via $a_k = \lceil 1/x_{k-1} \rceil \ge 2$ ($a(1)=2$), $x_k = T_L(x_{k-1}) := (a_k - 1)(a_k x_{k-1} - 1)$.
+\end{itemize}
+Every \texttt{ceexp} output in this work is obtained from exact rational intervals $[L, U] \subset (0, 1)$ via \texttt{certify\_\allowbreak rational\_\allowbreak interval} and checked using \texttt{verify\_\allowbreak certificate} with \texttt{strict\_\allowbreak maximal=True}. Throughout, proved theorems, propositions, and corollaries are strictly separated from finite-sample empirical measurements, which are explicitly tagged \texttt{[emp]}.
+
+% ===========================================================================
+\section{Multi-Map Fingerprints on 32 Constants and Cross-Operations}\label{sec:constants}
+% ===========================================================================
+
+To probe how individual expansion maps react to algebraic structure, imaginary-derived expressions, and nonlinear transformations, we certify $32$ real numbers in $(0, 1)$ to $D = 1{,}600$ decimal digits across all five \texttt{ceexp} maps ($160$ certificates, capped at $2{,}000$ terms for $\CF, \Engel, \Pierce, \Luroth$ and $24$ terms for $\Greedy$).
+
+\subsection{M\"obius Invariance of Continued Fractions vs.\ Engel Breakdown on \texorpdfstring{$e - 2$}{e-2}}
+
+For a regular continued fraction $x = [0; a_1, a_2, \dots] \in (0, 1) \setminus \Q$ with convergents $p_n/q_n$, define the finite-$N$ Khinchin geometric mean and L\'evy growth rate by
+\[
+  K_N(x) := \left(\prod_{k=1}^N a_k\right)^{1/N}, \qquad
+  \lambda_N(x) := \frac{\ln q_N}{N}.
+\]
+For Lebesgue-almost every $x \in (0, 1)$, $\lim_{N\to\infty} K_N(x) = K_0 \approx 2.685452$~\cite{Kh64} and $\lim_{N\to\infty} \lambda_N(x) = \lambda_{\CF} := \frac{\pi^2}{12\ln 2} \approx 1.186569$, while both Engel and Pierce denominators satisfy $\lim_{k\to\infty} \frac{\ln a_k}{k} = 1$~\cite{ERS58,Ga76,Sh86}. The next theorem proves why $\CF$ respects $\mathrm{PGL}_2(\Z)$ fractional linear symmetries while Engel collapses under them.
+
+\begin{theorem}[M\"obius Invariance of $\CF$ vs.\ Engel Breakdown on $e - 2$]\label{thm:mobius-engel}
+Let $R(x) := 1 - x$ and $T_G(x) := \{1/x\}$ on $(0, 1) \setminus \Q$.
+\begin{enumerate}
+  \item \emph{Exact $\CF$ reflection and $\mathrm{PGL}_2(\Z)$ asymptotic invariance:} For every $x = [0; a_1, a_2, a_3, \dots] \in (0, 1) \setminus \Q$,
+    \begin{equation}\label{eq:cf-reflection}
+      R(x) =
+      \begin{cases}
+        [0;\, a_2 + 1,\, a_3,\, a_4,\, \dots] & \text{if } a_1 = 1, \\
+        [0;\, 1,\, a_1 - 1,\, a_2,\, a_3,\, \dots] & \text{if } a_1 \ge 2,
+      \end{cases}
+      \qquad
+      T_G(x) = [0;\, a_2,\, a_3,\, a_4,\, \dots].
+    \end{equation}
+    Consequently, for every $N \ge 2$,
+    \[
+      \frac{K_{N-1}(T_G(x))}{K_N(x)^{N/(N-1)}} = a_1^{-1/(N-1)}, \qquad
+      \frac{K_{N-1}(R(x))}{K_N(x)^{N/(N-1)}} = \left(\frac{a_2 + 1}{a_2}\right)^{1/(N-1)} \quad (a_1 = 1),
+    \]
+    and more generally for any unimodular M\"obius transformation $M(x) = \frac{Ax + B}{Cx + D}$ ($AD - BC = \pm 1$, $A,B,C,D \in \Z$), the continued fraction tail of $\{M(x)\}$ coincides with that of $x$ beyond a finite bounded prefix, so $\lim_{N\to\infty} K_N(\{M(x)\})/K_N(x) = 1$ and $\lim_{N\to\infty} (\lambda_N(\{M(x)\}) - \lambda_N(x)) = 0$.
+  \item \emph{Euler specialization on $e - 2$:} Writing Euler's continued fraction $e - 2 = [0; 1, 2, 1, \allowbreak 1, 4, 1, \dots, 1, 2k, 1, \dots]$,
+    \[
+      1 - (e - 2) = [0; 3, 1, 1, 4, 1, 1, 6, \dots], \qquad
+      \{1/(e - 2)\} = [0; 2, 1, 1, 4, 1, 1, 6, \dots],
+    \]
+    sharing the exact block sequence $(1, 2k, 1)_{k \ge 2}$ from index $k = 2$ onward and diverging identically via $K_{3m}(e - 2) = (2^m m!)^{1/(3m)} = \bigl(\frac{2m}{e}\bigr)^{1/3}(1 + o(1))$. At $D = 1{,}600$ decimal digits, $\CF$ certifies $903$ terms ($K_{902} = 6.0877$, $\lambda_{902} = 2.0403$, max term $602$) for $e - 2$ and $902$ terms each for $1 - (e - 2)$ ($K_{901} = 6.1026$) and $\{1/(e-2)\}$ ($K_{901} = 6.0999$).
+  \item \emph{Engel factorial resonance of $e - 2$ vs.\ reflection/Gauss breakdown:}
+    For $e - 2 = \sum_{j=2}^\infty 1/j!$, every Engel denominator is $a_k(e - 2) = k + 1$ ($k \ge 1$), with exact $k$-th remainder $r_k = \sum_{j=k+2}^\infty \frac{(k+1)!}{j!} \in (\frac{1}{k+2}, \frac{1}{k+1})$ and sub-exponential growth $\frac{\ln a_k}{k} = \frac{\ln(k+1)}{k} \to 0$. At $D = 1{,}600$ digits, $q_K = (K+1)!$ certifies $K = 665$ terms ($\frac{\ln a_{665}}{665} = 0.0098$). By contrast, under $R(x) = 1 - x$, the Engel remainders of $y_0 = 3 - e$ satisfy
+    \[
+      y_k = A_k - B_k e = \{-B_k e\} = 1 - \{B_k e\}, \qquad B_k = \prod_{j=1}^k a_j(y_0),
+    \]
+    conjugating the positive-side Taylor attractor $\{+m!\, e\} \to 0^+$ into $1 - \{+m!\, e\} \to 1^-$ near the expanding fixed point $1$ of $T_E(z) = 2z - 1$ on $(1/2, 1]$, and under $T_G(x) = \frac{3-e}{e-2}$ the linear form $(A_k+B_k)e - (2A_k+3B_k) = -(e-2)z_k$ blocks factorial cancellation. Explicitly, $1-(e-2)$ begins $[4, 8, 67, 266, 9757, 47749, \dots]$ and $\{1/(e-2)\}$ begins $[3, 6, 17, 61, 71, 1408, \dots]$; because Engel sequences are non-decreasing ($a_{k+1} \ge a_k$), these early jumps permanently lock out linear growth, collapsing the $1{,}600$-digit certified counts from $665$ to $\#\Engel = 78$ ($\frac{\ln a_{78}}{78} = 1.1343$) and $\#\Engel = 81$ ($\frac{\ln a_{81}}{81} = 1.0597$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), if $x = [0; 1, a_2, a_3, \dots] = \frac{1}{1 + y}$ with $y = [0; a_2, a_3, \dots] \in (0, 1)$, then
+\[
+  1 - x = \frac{y}{1 + y} = \frac{1}{1 + y^{-1}} = \frac{1}{1 + a_2 + [0; a_3, \dots]} = [0; a_2 + 1, a_3, a_4, \dots].
+\]
+If instead $a_1 \ge 2$, write $x = \frac{1}{a_1 + y}$, giving
+\[
+  1 - x = \frac{a_1 - 1 + y}{a_1 + y} = \frac{1}{1 + \frac{1}{(a_1 - 1) + y}} = [0; 1, a_1 - 1, a_2, a_3, \dots].
+\]
+The Gauss identity $T_G(x) = [0; a_2, a_3, \dots]$ holds by definition. Taking geometric means over the first $N-1$ positive quotients yields the two finite-$N$ ratios directly. For general $M \in \mathrm{PGL}_2(\Z)$ with $|\det M| = 1$, applying $M$ to the convergent matrices $\begin{pmatrix} p_{k-1} & p_k \\ q_{k-1} & q_k \end{pmatrix}$ preserves determinant $\pm 1$ and maps tail quotients onto identical tail quotients once the transformed convergent pair enters the positive non-decreasing Euclidean regime (Serret--Raney reduction), leaving at most finitely many initial partial quotients altered.
+
+Part~(2) specializes~\eqref{eq:cf-reflection} to Euler's expansion $a_1 = 1, a_2 = 2$; since $300$ complete $(1, 2k, 1)$ blocks plus $(1, 602)$ comprise $902$ positive terms, $\prod_{k=1}^m (2k) = 2^m m!$ and Stirling's formula yield $K_{3m}(e - 2) \sim (2m/e)^{1/3}$, with $K_{902}(e-2) = 6.0877$, $K_{901}(1-(e-2)) = \bigl(\frac{3}{2}\bigr)^{1/901} K_{901}(\{1/(e-2)\}) = 6.1026$, and $K_{901}(\{1/(e-2)\}) = 6.0999$.
+
+For~(3), set $r_0 := e - 2 = \sum_{j=2}^\infty 1/j!$ and inductively $r_k := \sum_{j=k+2}^\infty \frac{(k+1)!}{j!}$ for $k \ge 0$. For every $k \ge 0$,
+\begin{align*}
+  \frac{1}{k+2} < r_k
+  &= \frac{1}{k+2}\left(1 + \frac{1}{k+3} + \frac{1}{(k+3)(k+4)} + \cdots\right) \\
+  &< \frac{1}{k+2} \sum_{m=0}^\infty (k+3)^{-m} = \frac{k+3}{(k+2)^2} < \frac{1}{k+1},
+\end{align*}
+because $(k+1)(k+3) = k^2 + 4k + 3 < (k+2)^2$ for all $k \ge 0$. Hence $k+1 < 1/r_k < k+2$, forcing $a_{k+1} = \lceil 1/r_k \rceil = k + 2$ and next remainder $(k+2)r_k - 1 = r_{k+1}$ for all $k \ge 0$. By Stirling's estimate, certification at precision $D = 1{,}600$ stops near $\log_{10}((K+1)!) \approx 1{,}600$, yielding $K = 665$ ($\log_{10}(666!) \approx 1591.2$, $\frac{\ln 666}{665} = 0.0098$). For $y_0 = 1 - (e-2) = 3 - e$, induction on $y_k = a_k y_{k-1} - 1$ gives $y_k \equiv -B_k e \pmod 1$ with $y_k \in (0, 1)$, so $y_k = \{-B_k e\} = 1 - \{B_k e\}$: any multiplier hitting near $0^+$ for $+e$ flips near $1^-$ for $-e$, and since $T_E(x) \le \frac{1}{a_k - 1}$ enforces $a_{k+1} \ge a_k$, the certified prefixes $[4, 8, 67, 266, 9757, \dots]$ and $[3, 6, 17, 61, 71, 1408, \dots]$ force exponential amplification $\sum_{k=1}^K \ln a_k \approx \frac{c}{2}K^2 \approx D \ln 10$, giving $K \approx \sqrt{2 D \ln 10 / c} \approx 78\text{--}81$ at $D = 1{,}600$.
+\end{proof}
+
+As a sanity check on Case~B of~\eqref{eq:cf-reflection}, $\pi - 3$ ($a_1 = 7 \ge 2$) certifies $\#\CF = 1{,}553$ ($[0; 7, 15, 1, 292, \dots]$, $K = 2.6806$), while $1 - (\pi - 3)$ certifies $[0; 1, 6, 15, 1, 292, \dots]$ ($\#\CF = 1{,}554$, $K = 2.6786$) and $\{1/(\pi - 3)\}$ certifies $[0; 15, 1, 292, \dots]$ ($\#\CF = 1{,}554$, $K = 2.6814$), matching the exact prefix rule~\eqref{eq:cf-reflection} on the shared tail while remaining in the generic Engel regime ($\#\Engel = 94, 82, 90$).
+
+\subsection{Alternating Factorial Alignment in Pierce and Hyperbolic Wick Dual}
+
+We next explain the sharpest positive-vs.-negative anomaly observed among imaginary-derived constants in our atlas: $\cos(1) = \mathrm{Re}(e^i)$ and $\sin(1) = \mathrm{Im}(e^i)$.
+
+\begin{theorem}[Alternating Factorial Alignment in Pierce and Hyperbolic Wick Dual]\label{thm:pierce-trig}
+Let $b_k(x)$ denote the $k$-th Pierce denominator of $x \in (0, 1)$ and $a_k(x)$ its $k$-th Engel denominator.
+\begin{enumerate}
+  \item \emph{Exact Pierce expansions of $\cos(1)$ and $\sin(1)$:} Unconditionally for all $k \ge 2$ (with $b_1 = 1$),
+    \begin{align*}
+      b_k(\cos 1) &= (2k - 3)(2k - 2), & \prod_{j=1}^k b_j(\cos 1) &= (2k - 2)! & \text{for all } k \ge 1, \\
+      b_k(\sin 1) &= (2k - 2)(2k - 1), & \prod_{j=1}^k b_j(\sin 1) &= (2k - 1)! & \text{for all } k \ge 1.
+    \end{align*}
+    Consequently, both constants exhibit quadratic term growth $b_k \sim 4k^2$ ($\frac{\ln b_k}{k} \to 0$) and certify exactly $\#\Pierce = 333$ terms at $D = 1{,}600$ decimal digits ($\frac{\ln b_{333}}{333} = 0.0390$, $\approx 4\times$ the generic $69\text{--}96$ range), while remaining metric-generic in $\CF$ ($\#\CF = 1{,}559, 1{,}557$; $K_N = 2.6613, 2.6735$) and Engel ($\#\Engel = 83, 91$; growth $0.9135, 0.9980$).
+  \item \emph{Hyperbolic Wick-rotation dual in Engel:} Under Wick rotation $i \mapsto 1$, the alternating signs become strictly positive, transferring the exact quadratic factorial alignment from Pierce to Engel: for all $k \ge 1$,
+    \begin{align*}
+      a_k(\cosh 1 - 1) &= (2k - 1)(2k), & \prod_{j=1}^k a_j(\cosh 1 - 1) &= (2k)!, \\
+      a_k(\sinh 1 - 1) &= (2k)(2k + 1), & \prod_{j=1}^k a_j(\sinh 1 - 1) &= (2k + 1)!,
+    \end{align*}
+    certifying $\#\Engel = 332$ terms at $D = 1{,}600$ digits while leaving Pierce generic ($\#\Pierce = 82$ and $79$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), $\cos(1) = \sum_{k=1}^\infty \frac{(-1)^{k-1}}{(2k-2)!} \in (\frac{1}{2}, 1)$ gives $b_1 = \lfloor 1/\cos(1) \rfloor = 1$. Define $b_k := (2k-3)(2k-2)$ for $k \ge 2$ so that $\prod_{j=1}^k b_j = (2k-2)!$ for all $k \ge 1$. For every $k \ge 2$, the Pierce remainder $r_{k-1}$ equals the alternating tail
+\[
+  r_{k-1} = \sum_{j=k}^\infty \frac{(-1)^{j-k} (2k-4)!}{(2j-2)!}
+  = \frac{1}{b_k} - \frac{1}{b_k b_{k+1}} + \frac{1}{b_k b_{k+1} b_{k+2}} - \cdots.
+\]
+Since the terms are strictly positive and strictly decreasing, $\frac{1}{b_k} - \frac{1}{b_k b_{k+1}} < r_{k-1} < \frac{1}{b_k}$. Moreover,
+\[
+  b_{k+1} - b_k = (2k-1)(2k) - (2k-3)(2k-2) = 8k - 6 \ge 10 > 1 \qquad (\forall\, k \ge 2),
+\]
+so $(b_k + 1)(b_{k+1} - 1) = b_k b_{k+1} + (b_{k+1} - b_k - 1) > b_k b_{k+1}$, which gives $\frac{1}{b_k + 1} < \frac{1}{b_k} - \frac{1}{b_k b_{k+1}} < r_{k-1} < \frac{1}{b_k}$. Thus $b_k < 1/r_{k-1} < b_k + 1$, forcing $\lfloor 1/r_{k-1} \rfloor = b_k$ and $1 - b_k r_{k-1} = b_k(\frac{1}{b_k} - r_{k-1}) = r_k$ by induction.
+
+The exact same argument applies to $\sin(1) = \sum_{k=1}^\infty \frac{(-1)^{k-1}}{(2k-1)!} \in (\frac{1}{2}, 1)$ with $b_1 = 1$ and $b_k := (2k-2)(2k-1)$ ($k \ge 2$), where $\prod_{j=1}^k b_j = (2k-1)!$ and $b_{k+1} - b_k = 8k - 2 \ge 14 > 1$. Because Engel expansions represent $x$ as a strictly positive sum $\sum (a_1 \cdots a_k)^{-1}$, the negative signs in $\cos(1)$ and $\sin(1)$ misalign with Engel just as in Theorem~\ref{thm:mobius-engel}(3).
+
+For~(2), $\cosh(1) - 1 = \sum_{k=1}^\infty \frac{1}{(2k)!}$ satisfies $a_1 \cdots a_k = (2k)!$ with $a_k = (2k-1)(2k)$. At step $k-1$, the tail $r_{k-1} = \frac{1}{a_k}\bigl(1 + \frac{1}{a_{k+1}} + \frac{1}{a_{k+1}a_{k+2}} + \cdots\bigr)$ satisfies $\frac{1}{a_k} < r_{k-1} < \frac{1}{a_k}\frac{a_{k+1}}{a_{k+1}-1} < \frac{1}{a_k - 1}$ because $a_{k+1} = (2k+1)(2k+2) > a_k$ for all $k \ge 1$, giving $a_k = \lceil 1/r_{k-1} \rceil = (2k-1)(2k)$. Analogously, $\sinh(1) - 1 = \sum_{k=1}^\infty \frac{1}{(2k+1)!}$ yields $a_k = (2k)(2k+1)$. Dropping the leading term $1$ reduces the $1{,}600$-digit factorial count from $333$ to $332$.
+\end{proof}
+
+\subsection{The Geometric Ratio \texorpdfstring{$\#\Luroth / \#\CF$}{Luroth/CF} Across the 32-Constant Atlas}
+
+Across all five maps, the certified-length ratio $\#\Luroth / \#\CF$ acts as a scale-free geometric classifier separating five distinct regimes.
+
+\begin{proposition}[Metric Baseline of $\#\Luroth / \#\CF$]\label{prop:luroth-cf}
+For Lebesgue-almost every $x \in (0, 1)$, let $\lambda_L := \sum_{m=2}^\infty \frac{\ln(m(m-1))}{m(m-1)} \approx 2.046277$ denote the L\"uroth cylinder Lyapunov exponent~\cite{JV69,DK02} and $\lambda_{\CF} = \frac{\pi^2}{12\ln 2} \approx 1.186569$. At $D$ decimal digits of input precision, interval certification terminates near $2\ln q_{N_{\CF}} \approx D \ln 10$ for $\CF$ and $\sum_{k=1}^{N_L} \ln(a_k(a_k-1)) \approx D \ln 10$ for $\Luroth$, yielding the asymptotic generic ratio
+\[
+  \rho_{\mathrm{gen}} := \lim_{D \to \infty} \frac{N_L(D)}{N_{\CF}(D)} = \frac{2\lambda_{\CF}}{\lambda_L} \approx 1.159734.
+\]
+\end{proposition}
+
+\begin{proof}
+Under the invariant Lebesgue measure on $(0, 1)$, the L\"uroth cylinder $I_L(a_1, \dots, a_n)$ has exact length $\prod_{k=1}^n (a_k(a_k-1))^{-1}$ and digit probability $\mathbb{P}(a = m) = (m(m-1))^{-1}$ ($m \ge 2$), so by Birkhoff's ergodic theorem $\frac{1}{n} \ln |I_L(a_1,\dots,a_n)|^{-1} \to \lambda_L$ almost everywhere. Since an interval of width $10^{-D}$ ceases to certify terms once the cylinder width reaches $O(10^{-D})$, we have $N_L(D) \sim (D\ln 10)/\lambda_L$. For $\CF$, a convergent $p_n/q_n$ spans width $\sim (q_n q_{n+1})^{-1} \approx q_n^{-2}$, so by L\'evy's theorem $N_{\CF}(D) \sim (D\ln 10)/(2\lambda_{\CF})$. Dividing gives $2\lambda_{\CF}/\lambda_L \approx 1.159734$ (at $D = 1{,}600$, $N_{\CF} \approx 1{,}552$ and $N_L \approx 1{,}800$).
+\end{proof}
+
+Table~\ref{tab:atlas32} summarizes the full $32$-constant certified atlas \texttt{[emp]}. Four sharp geometric regimes emerge in $\#\Luroth / \#\CF$:
+\begin{enumerate}
+  \item \emph{Quadratic L\"uroth trap collapses ($\approx 0.015$):} Both $\varphi - 1$ ($\#\Luroth = 31$, prefix $[2, 5, 2, 3, 2, 4, 2, 2, \allowbreak 162, 2, 2, 51842, \dots]$) and $\sqrt{3} - 1$ ($\#\Luroth = 30$, prefix $[2, 3, 2, 2, 8, 2, 2, \allowbreak 98, 2, 2, 18818, \dots]$) enter the doubly-exponential invariant L\"uroth trap manifold $y(u)$ of Paper~3~\cite{LP26c} at $y(9)$ and $y(2)$, respectively, while their bounded $\CF$ expansions reach the $2{,}000$-term cap ($\#\Luroth/\#\CF = 0.0155$ and $0.0150$). In contrast, $\varphi^{-2}$ and $\sqrt{2}-1$ avoid $y(u)$, yielding generic $\#\Luroth = 1{,}809, 1{,}787$ ($\#\Luroth/\#\CF = 0.9045, 0.8935$ against the $2{,}000$-term $\CF$ cap).
+  \item \emph{Generic transcendental and cross-operated floor ($1.1216\text{--}1.2144$):} All $21$ non-quadratic, non-$e$-orbit constants and operations ($\pi-3$, $\gamma$, $\ln 2$, $\zeta(2)-1$, $\zeta(3)-1$, $G$, $i^i$, $e^{-\pi}$, $\cos 1$, $\sin 1$, $\{\mathrm{Im}(\zeta\text{-zero}_1)\}$, $\arg(3+4i)/(2\pi)$, $\mathrm{CE}_{10}$, $1-(\pi-3)$, $\{1/(\pi-3)\}$, $\{\pi\pm e\}$, $\{\pi\varphi\}$, $\{e/\pi\}$, $\sqrt{\pi-3}$, $\{i^i+\varphi\}$) cluster tightly around $\rho_{\mathrm{gen}} = 1.1597$, with $\#\CF \in [1{,}515, 1{,}598]$, $K_N \in [2.5727, 2.7689]$, $\#\Engel \in [74, 96]$, and $\#\Pierce \in [69, 96]$ (save $\cos 1, \sin 1$ at $\#\Pierce = 333$). The $2{,}000$-prime Half-Nicolian Legendre constant $\mathcal{L}_2$~\cite{LP26f} (width $2^{-2000}$) also sits cleanly inside this floor at $\#\Luroth/\#\CF = 1.1586$ ($K = 2.6967$).
+  \item \emph{Arithmetic $\CF$ progression ($1.94\text{--}2.09$):} The $e-2$ M\"obius orbit ($e-2, 1-(e-2), \{1/(e-2)\}$) and binary Champernowne $C_2$ preserve generic $\#\Luroth$ ($\sim 1{,}752\text{--}1{,}882$) while cutting $\#\CF$ roughly in half ($902\text{--}950$), placing $\#\Luroth/\#\CF \in [1.9402, 2.0865]$.
+  \item \emph{Lacunary and base-$10$ concatenation anomalies ($28.11$ and $45.15$):} Liouville's $\sum_{k=1}^7 10^{-k!}$ produces a $480$-digit partial quotient ($\#\CF = 63$, $\#\Luroth/\#\CF = 28.1111$) and $C_{10}$ produces a $166$-digit partial quotient ($\#\CF = 39$, $\#\Luroth/\#\CF = 45.1538$, including its $85$-step run of $2$'s in L\"uroth~\cite{LP26b}), while $\Luroth$ continues smoothly to $1{,}761\text{--}1{,}771$ terms.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Certified $5$-map atlas across $32$ constants and cross-operations at $D = 1{,}600$ decimal digits (\texttt{[emp]}, $2{,}000$-term cap for $\CF/\Engel/\Pierce/\Luroth$; $24$-term cap for $\Greedy$). Bold highlights indicate structural anomalies detected by specific maps ($K_N$, $\#\Engel$, $\#\Pierce$, or $\#\Luroth/\#\CF$).}\label{tab:atlas32}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+Constant & $\#\CF$ & $K_N$ & $\mathrm{maxD}$ & $\#\Engel$ & $g_{\Engel}$ & $\#\Pierce$ & $g_{\Pierce}$ & $\#\Luroth$ & $\#\Greedy$ & $\Luroth/\CF$ \\
+\midrule
+$\pi - 3$ & $1553$ & $2.681$ & $5$ & $94$ & $0.768$ & $78$ & $1.163$ & $1773$ & $10$ & $1.1417$ \\
+$e - 2$ & $\mathbf{903}$ & $\mathbf{6.088}$ & $3$ & $\mathbf{665}$ & $\mathbf{0.010}$ & $81$ & $1.040$ & $1752$ & $11$ & $\mathbf{1.9402}$ \\
+$\varphi - 1$ & $\mathbf{2000}$ & $\mathbf{1.000}$ & $1$ & $104$ & $0.710$ & $14$ & $50.115$ & $\mathbf{31}$ & $11$ & $\mathbf{0.0155}$ \\
+$\varphi^{-2} = (3-\sqrt{5})/2$ & $\mathbf{2000}$ & $\mathbf{1.000}$ & $1$ & $10$ & $49.276$ & $13$ & $53.970$ & $1809$ & $10$ & $0.9045$ \\
+$\sqrt{2} - 1$ & $\mathbf{2000}$ & $\mathbf{2.000}$ & $1$ & $83$ & $1.142$ & $13$ & $32.950$ & $1787$ & $11$ & $0.8935$ \\
+$\sqrt{3} - 1$ & $\mathbf{2000}$ & $\mathbf{1.414}$ & $1$ & $87$ & $0.960$ & $13$ & $24.617$ & $\mathbf{30}$ & $11$ & $\mathbf{0.0150}$ \\
+$\gamma$ (Euler--Mascheroni) & $1530$ & $2.733$ & $4$ & $74$ & $1.175$ & $87$ & $0.917$ & $1858$ & $10$ & $1.2144$ \\
+$\ln(2)$ & $1582$ & $2.619$ & $4$ & $87$ & $0.919$ & $91$ & $0.938$ & $1790$ & $11$ & $1.1315$ \\
+$\zeta(2) - 1$ & $1598$ & $2.573$ & $4$ & $82$ & $1.028$ & $96$ & $0.785$ & $1853$ & $11$ & $1.1596$ \\
+$\zeta(3) - 1$ (Ap\'ery) & $1586$ & $2.610$ & $3$ & $79$ & $1.052$ & $87$ & $0.928$ & $1844$ & $10$ & $1.1627$ \\
+Catalan $G$ & $1548$ & $2.706$ & $4$ & $86$ & $0.962$ & $82$ & $1.029$ & $1797$ & $12$ & $1.1609$ \\
+Liouville $\sum 10^{-k!}$ & $\mathbf{63}$ & $\mathbf{3.98\cdot 10^{11}}$ & $\mathbf{480}$ & $5$ & $44.210$ & $9$ & $128.945$ & $1771$ & $6$ & $\mathbf{28.1111}$ \\
+\midrule
+$i^i = e^{-\pi/2}$ & $1535$ & $2.737$ & $5$ & $79$ & $1.063$ & $80$ & $1.098$ & $1776$ & $10$ & $1.1570$ \\
+$e^{-\pi} = (-1)^i$ & $1526$ & $2.747$ & $4$ & $74$ & $1.260$ & $81$ & $1.004$ & $1721$ & $9$ & $1.1278$ \\
+$\cos(1) = \mathrm{Re}(e^i)$ & $1559$ & $2.661$ & $4$ & $83$ & $0.914$ & $\mathbf{333}$ & $\mathbf{0.039}$ & $1835$ & $10$ & $1.1770$ \\
+$\sin(1) = \mathrm{Im}(e^i)$ & $1557$ & $2.674$ & $4$ & $91$ & $0.998$ & $\mathbf{333}$ & $\mathbf{0.039}$ & $1783$ & $11$ & $1.1452$ \\
+$\{\mathrm{Im}(\zeta\text{-zero}_1)\}$ & $1540$ & $2.725$ & $5$ & $81$ & $1.008$ & $87$ & $0.957$ & $1869$ & $10$ & $1.2136$ \\
+$\arg(3+4i)/(2\pi)$ & $1556$ & $2.688$ & $4$ & $86$ & $0.843$ & $92$ & $0.836$ & $1788$ & $10$ & $1.1491$ \\
+\midrule
+Champernowne $C_{10}$ & $\mathbf{39}$ & $\mathbf{88095.3}$ & $\mathbf{166}$ & $\mathbf{147}$ & $0.558$ & $20$ & $16.819$ & $1761$ & $10$ & $\mathbf{45.1538}$ \\
+Champernowne $C_2$ & $\mathbf{950}$ & $\mathbf{5.526}$ & $\mathbf{149}$ & $84$ & $0.972$ & $78$ & $1.059$ & $1859$ & $11$ & $\mathbf{1.9568}$ \\
+Copeland--Erd\H{o}s $\mathrm{CE}_{10}$ & $1541$ & $2.703$ & $4$ & $91$ & $0.865$ & $91$ & $0.878$ & $1868$ & $10$ & $1.2122$ \\
+Half-Nicolian $\mathcal{L}_2$ ($2000p$) & $580$ & $2.697$ & $3$ & $53$ & $0.820$ & $45$ & $1.274$ & $672$ & $9$ & $1.1586$ \\
+\midrule
+$1 - (\pi - 3)$ & $1554$ & $2.679$ & $5$ & $82$ & $1.167$ & $79$ & $1.148$ & $1755$ & $11$ & $1.1293$ \\
+$1 - (e - 2)$ & $\mathbf{902}$ & $\mathbf{6.103}$ & $3$ & $78$ & $1.134$ & $80$ & $1.053$ & $1882$ & $10$ & $\mathbf{2.0865}$ \\
+$\{1 / (\pi - 3)\}$ & $1554$ & $2.681$ & $5$ & $90$ & $0.830$ & $76$ & $1.036$ & $1743$ & $9$ & $1.1216$ \\
+$\{1 / (e - 2)\}$ & $\mathbf{902}$ & $\mathbf{6.100}$ & $3$ & $81$ & $1.060$ & $86$ & $0.940$ & $1823$ & $10$ & $\mathbf{2.0211}$ \\
+$\{\pi + e\}$ & $1577$ & $2.618$ & $4$ & $96$ & $0.811$ & $78$ & $1.204$ & $1773$ & $11$ & $1.1243$ \\
+$\{\pi - e\}$ & $1548$ & $2.686$ & $4$ & $91$ & $0.867$ & $86$ & $1.012$ & $1782$ & $11$ & $1.1512$ \\
+$\{\pi \cdot \varphi\}$ & $1571$ & $2.641$ & $4$ & $82$ & $1.097$ & $83$ & $1.005$ & $1805$ & $10$ & $1.1489$ \\
+$\{e / \pi\}$ & $1541$ & $2.713$ & $4$ & $90$ & $0.894$ & $69$ & $1.272$ & $1801$ & $11$ & $1.1687$ \\
+$\sqrt{\pi - 3}$ & $1568$ & $2.645$ & $4$ & $77$ & $1.133$ & $86$ & $0.930$ & $1801$ & $10$ & $1.1486$ \\
+$\{i^i + \varphi\}$ & $1515$ & $2.769$ & $4$ & $88$ & $0.957$ & $91$ & $0.975$ & $1826$ & $11$ & $1.2053$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Linear Champernowne Families and Cross-Scale Coupling}\label{sec:linear-scales}
+% ===========================================================================
+
+We next investigate how multi-map structure behaves across linear arithmetic-progression concatenation families and how coupling between paired sequences $(X, Y)$ transforms as we ascend from linear to quadratic, exponential, and prime scales.
+
+\subsection{Linear Champernowne Families and Formal Laurent Classification}
+
+For an arithmetic progression $u_n = an + c$ ($a \ge 1$, $u_n \ge 1$), let $C_{u_n}$ denote its decimal concatenation constant at $D = 1{,}600$ digits: specifically $C_{10}$ ($u_n = n$), $C_{\mathrm{even}}$ ($2n$), $C_{\mathrm{odd}}$ ($2n-1$), $C_{3n}$ ($3n$), and $C_{5n}$ ($5n$), together with their exact interval-arithmetic combinations $C_{\mathrm{even}} \pm C_{\mathrm{odd}}$, $2C_{10} - C_{\mathrm{even}}$, $\{C_{\mathrm{even}}/C_{10}\}$, $\{C_{\mathrm{odd}}/C_{10}\}$, and $C_{10}\cdot C_{\mathrm{even}}$.
+
+\begin{table}[ht]
+\centering
+\caption{Linear Champernowne family constants and cross-operations at $D = 1{,}600$ decimal digits (\texttt{[emp]}). Every linear combination and quotient retains giant $\CF$ partial quotients ($59\text{--}498$ digits) and depressed $\#\CF$.}\label{tab:exp04}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Constant / Operation & $\#\CF$ & $K_N(\CF)$ & $\max\text{dig}_{\CF}$ & $\#\Engel$ & $\Engel[:4]$ & $\#\Pierce$ & $\#\Luroth$ \\
+\midrule
+$C_{10}$ ($n$: $0.12345\dots$) & $39$ & $88{,}095.25$ & $166$ & $147$ & $[9, 10, 10, 10]$ & $20$ & $1761$ \\
+$C_{\mathrm{even}}$ ($2n$: $0.246810\dots$) & $32$ & $1{,}122.11$ & $81$ & $100$ & $[5, 5, 6, 47]$ & $26$ & $2000$ \\
+$C_{\mathrm{odd}}$ ($2n-1$: $0.13579\dots$) & $46$ & $126.83$ & $80$ & $102$ & $[8, 12, 28, 154]$ & $19$ & $1826$ \\
+$C_{3n}$ ($3n$: $0.36912\dots$) & $30$ & $152.53$ & $54$ & $117$ & $[3, 10, 14, 33]$ & $22$ & $1877$ \\
+$C_{5n}$ ($5n$: $0.51015\dots$) & $97$ & $948{,}459.07$ & $498$ & $108$ & $[2, 50, 66, 298]$ & $13$ & $2000$ \\
+\midrule
+$C_{\mathrm{even}} + C_{\mathrm{odd}}$ & $46$ & $121.23$ & $83$ & $98$ & $[3, 7, 29, 241]$ & $11$ & $2000$ \\
+$C_{\mathrm{even}} - C_{\mathrm{odd}}$ & $30$ & $2{,}052.01$ & $82$ & $116$ & $[10, 10, 10, 53]$ & $27$ & $1869$ \\
+$2C_{10} - C_{\mathrm{even}}$ & $135$ & $21.95$ & $74$ & $35$ & $[9666, 75223, 170692, 834714]$ & $44$ & $1861$ \\
+$\{C_{\mathrm{even}} / C_{10}\}$ & $158$ & $13.83$ & $72$ & $101$ & $[2, 2, 2, 2]$ & $79$ & $1850$ \\
+$\{C_{\mathrm{odd}} / C_{10}\}$ & $144$ & $18.67$ & $73$ & $85$ & $[11, 11, 12, 16]$ & $84$ & $1814$ \\
+$C_{10} \cdot C_{\mathrm{even}}$ & $340$ & $5.97$ & $59$ & $82$ & $[33, 182, 195, 1080]$ & $82$ & $1747$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:exp04} reveals two complementary facts~\texttt{[emp]}. First, $2C_{10} - C_{\mathrm{even}} \approx 0.000103456\dots$ starts at $a_1(\CF) = 9{,}665$ ($a_1(\Engel) = 9{,}666$) because $2n$ matches $2\times(0.123)$ on the first three digits ($0.246$) before diverging at $n = 4, 5$ due to base-$10$ carries. Second, every cross-operation ($+$, $-$, $/$, and even $C_{10} \cdot C_{\mathrm{even}}$) retains anomalously large $\CF$ partial quotients ($59\text{--}83$ digits, $K_N \in [5.97, 2{,}052.01]$), because block-wise rational approximants $R_{u, k}$ of fixed decimal block length provide simultaneous super-quadratic rational approximations that propagate through bounded-coefficient arithmetic.
+
+At the algebraic level before base-$10$ digit breaks occur, Paper~2~\cite{LP26b} shows that all fixed-digit concatenation constants are governed by their formal generating series $F(t) = \sum_{n=1}^\infty u_n t^n \in \Q((t))$ ($t = 1/b$).
+
+\begin{proposition}[Unified Formal Laurent Class of Linear Progressions]\label{prop:laurent-linear}
+For every arithmetic progression $u_n = an + c$ ($a \in \Z_{\ge 1}$, $a + c > 0$), the generating function
+\[
+  F_{a,c}(t) = \sum_{n=1}^\infty (an + c) t^n = \frac{(a + c)t - c t^2}{(1 - t)^2} \in \Q(t)
+\]
+belongs to the finite rational termination class in the formal Laurent engine \texttt{formal\_rational\_tree} of \texttt{ceexp}:
+\begin{enumerate}
+  \item Every formal Pierce tree terminates (\texttt{terminated=True}): explicitly, at depth $6$, $u_n = n$ produces $1$ branch of degree profile $(1, 2)$; $u_n = 2n$ produces $2$ branches of profile $(1, 2)$; $u_n = 2n - 1$ produces $2$ branches of profile $(1, 2, 2)$; and $u_n = 3n$ produces $5$ branches of profile $(1, 1, 2, 2)$.
+  \item Every formal L\"uroth tree has bounded degree profile $(1, 0, 0, 0)$ (splitting across $1, 2, 1, 3$ congruence branches for $n, 2n, 2n-1, 3n$, respectively).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Because $F_{a,c}(t) \in \Q(t)$ with $F_{a,c}(0) = 0$ and leading term $(a+c)t$, the formal Laurent quasipolynomial dichotomy of~\cite[Theorem~2]{LP26b} implies that any rational generating function $N(t)/D(t)$ induces a finite branch tree over congruence classes modulo $\operatorname{lcm}$ of leading denominators ($1, 2, 3$ for $a = 1, 2, 3$) that terminates in Pierce once the formal Laurent remainder vanishes identically. Direct exact symbolic evaluation via \texttt{formal\_rational\_tree} on $N(t)/D(t)$ with $D(t) = (1 - t)^2$ certifies all branch counts, degree profiles, and termination flags with zero floating-point arithmetic.
+\end{proof}
+
+\subsection{Cross-Scale Coupling: Concatenation Collapse vs.\ Carry and CRT Invariance}
+
+To measure how generator coupling degrades or survives across growth scales (\emph{Linear} $\to$ \emph{Quadratic} $\to$ \emph{Exponential} $\to$ \emph{Primes}), we evaluate three lenses on paired sequences $(X, Y)$:
+\begin{enumerate}
+  \item \emph{Base-$10$ concatenation lens ($D = 1{,}200$ digits):} $\#\CF$ and $K_N$ of $X$ and $|X - Y|$.
+  \item \emph{Additive carry lens (\texttt{Model A}):} Pearson correlation $\rho(c_X, c_Y)$, lag-$1$ cross-correlation $\rho(c_X[k], c_Y[k-1])$, and empirical mutual information $I(c_X; c_Y)$ in bits between the coupled root-carry streams $r_k = \{r_{k-1} + \sqrt{x_k}\}$ ($N = 5{,}000$; $N = 1{,}000$ for Fibonacci/Lucas).
+  \item \emph{Multi-base Nicolian lens over primes $7 \le p \le 200{,}000$ ($17{,}979$ primes):} $\rho$ and $I$ between indicator bits $\1[N_{b_1}^{(\star)}(p) > 1/2]$ and $\1[N_{b_2}^{(\star)}(p) > 1/2]$.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Cross-scale coupling across decimal concatenation ($D = 1{,}200$ digits), Model~A carry streams, and multi-base Nicolian prime indicators (\texttt{[emp]}). Decimal concatenation loses exponential and prime coupling entirely, whereas Model~A carries recover prime coupling ($I = 0.12973\text{ bits}$) and $(N_6^{(-1)}, N_9^{(-1)})$ obeys an exact CRT mutual-information law.}\label{tab:exp05}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Scale / Lens & Pair $(X, Y)$ & \multicolumn{3}{c}{$X_{\CF}$ / $\rho(c_X, c_Y)$} & \multicolumn{3}{c}{$|X-Y|_{\CF}$ / $\rho_{\mathrm{lag1}}$ / $I$ (bits)} \\
+\midrule
+Concat (Linear) & $(2n, 2n-1)$ & $\#31$ & $K=1385.70$ & $81\text{d}$ & $\#28$ & $K=3237.16$ & $82\text{d}$ \\
+Concat (Linear) & $(3n+1, 3n+2)$ & $\#20$ & $K=2520.91$ & $54\text{d}$ & $\#6$ & $K=3.97\cdot 10^{12}$ & $59\text{d}$ \\
+Concat (Quad) & $((n+1)^2, n^2)$ & $\#296$ & $K=13.64$ & $179\text{d}$ & $\#291$ & $K=14.54$ & $179\text{d}$ \\
+Concat (Quad) & $(n^2, n^2+1)$ & $\#287$ & $K=15.31$ & $178\text{d}$ & $\#302$ & $K=13.06$ & $174\text{d}$ \\
+Concat (Expon) & $(F_n, L_n)$ & $\#1190$ & $K=2.62$ & $5\text{d}$ & $\#1156$ & $K=2.71$ & $3\text{d}$ \\
+Concat (Expon) & $(F_{n+2}, F_n)$ & $\#1194$ & $K=2.60$ & $4\text{d}$ & $\#1160$ & $K=2.70$ & $4\text{d}$ \\
+Concat (Primes) & $(p_{2k}, p_{2k-1})$ & $\#1199$ & $K=2.58$ & $3\text{d}$ & $\#1182$ & $K=2.61$ & $4\text{d}$ \\
+Concat (Primes) & $(p_{k+1}, p_k)$ & $\#1171$ & $K=2.68$ & $4\text{d}$ & $\#1219$ & $K=2.50$ & $5\text{d}$ \\
+\midrule
+Carry Model~A & $\sqrt{2n}$ vs.\ $\sqrt{2n-1}$ & \multicolumn{3}{c}{$\rho = +0.33197$} & $\rho_1 = +0.26982$ & \multicolumn{2}{r}{$I = 0.08102$} \\
+Carry Model~A & $\sqrt{n}$ vs.\ $\sqrt{n+1}$ & \multicolumn{3}{c}{$\rho = -0.03743$} & $\rho_1 = \mathbf{+1.00000}$ & \multicolumn{2}{r}{$I = 0.00101$} \\
+Carry Model~A & $\sqrt{n^2+1}$ vs.\ $\sqrt{n^2+2}$ & \multicolumn{3}{c}{$\rho = -0.00113$} & $\rho_1 = -0.00113$ & \multicolumn{2}{r}{$I = 0.00000$} \\
+Carry Model~A & $\sqrt{F_{n+2}}$ vs.\ $\sqrt{F_n}$ & \multicolumn{3}{c}{$\rho = -0.02630$} & $\rho_1 = +0.04480$ & \multicolumn{2}{r}{$I = 0.00050$} \\
+Carry Model~A & $\sqrt{F_n}$ vs.\ $\sqrt{L_n}$ & \multicolumn{3}{c}{$\rho = -0.00651$} & $\rho_1 = -0.04957$ & \multicolumn{2}{r}{$I = 0.00003$} \\
+Carry Model~A & $\sqrt{p_{2k}}$ vs.\ $\sqrt{p_{2k-1}}$ & \multicolumn{3}{c}{$\rho = +0.25839$} & $\rho_1 = +0.12284$ & \multicolumn{2}{r}{$I = 0.04871$} \\
+Carry Model~A & $\sqrt{p_{k+1}}$ vs.\ $\sqrt{p_k}$ & \multicolumn{3}{c}{$\rho = \mathbf{+0.41760}$} & $\rho_1 = +0.17983$ & \multicolumn{2}{r}{$I = \mathbf{0.12973}$} \\
+\midrule
+Half-Nicolian & $N_2^{(1/2)}$ vs.\ $N_3^{(1/2)}$ & \multicolumn{3}{c}{$\rho = -0.00507$} & \multicolumn{3}{r}{$I = 0.00002$} \\
+Half-Nicolian & $N_2^{(1/2)}$ vs.\ $N_6^{(1/2)}$ & \multicolumn{3}{c}{$\rho = -0.00329$} & \multicolumn{3}{r}{$I = 0.00001$} \\
+Inv Nicolian & $N_2^{(-1)}$ vs.\ $N_3^{(-1)}$ & \multicolumn{3}{c}{$\rho = 0.00000$} & \multicolumn{3}{r}{$I = 0.00000$} \\
+Inv Nicolian & $N_4^{(-1)}$ vs.\ $N_6^{(-1)}$ & \multicolumn{3}{c}{$\rho = -0.00328$} & \multicolumn{3}{r}{$I = 0.00001$} \\
+Inv Nicolian & $N_6^{(-1)}$ vs.\ $N_9^{(-1)}$ & \multicolumn{3}{c}{$\rho = \mathbf{+0.33307}$} & \multicolumn{3}{r}{$I = \mathbf{0.08157}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:exp05} reveals a sharp cross-scale separation~\texttt{[emp]}:
+\begin{itemize}
+  \item In base-$10$ concatenation, linear pairs remain aligned and quadratic pairs retain weak alignment ($\#\CF \approx 287\text{--}302$, $K_N \approx 13\text{--}15$), whereas exponential ($F_n, L_n$) and prime ($p_{k+1}, p_k$) pairs collapse completely to generic Khinchin noise ($K_N \in [2.50, 2.71]$, $\max\text{dig} \le 5$) because a single digit-length mismatch ($L_{10}(x_n) \neq L_{10}(y_n)$) shifts all subsequent blocks out of decimal phase.
+  \item Moving to the scale-invariant Model~A carry space eliminates decimal-boundary shifts: $\sqrt{n}$ vs.\ $\sqrt{n+1}$ recovers exact deterministic shift alignment ($\rho_{\mathrm{lag1}} = 1.00000$, since $c_{n+1}[k-1] = c_n[k]$ identically once $\{\sqrt{1}\} = 0$ resets $r_0$), and on prime roots $\sqrt{p_{k+1}}$ vs.\ $\sqrt{p_k}$---where concatenation was completely blind---Model~A captures $\rho = +0.41760$ and $I = 0.12973\text{ bits}$ via slow phase drift $\sqrt{p_{k+1}} - \sqrt{p_k} \approx \frac{\ln p_k}{2\sqrt{p_k}} \to 0$~\cite{LP26e}.
+  \item On primes, the multi-base Inverse Nicolian pairing $(N_6^{(-1)}, N_9^{(-1)})$ exhibits $\rho = +0.33307$ and $I = 0.08157\text{ bits}$, whereas $(N_4^{(-1)}, N_6^{(-1)})$ gives $\rho \approx 0, I \approx 0$. We prove this exact law from Paper~7~\cite{LP26f}.
+\end{itemize}
+
+\begin{proposition}[Exact CRT Mutual-Information Law for Multi-Base Inverse Nicolians]\label{prop:crt-nicolian-mi}
+For primes $p \ge 5$, set $X_b(p) := \1\!\bigl[N_b^{(-1)}(p) > \frac{1}{2}\bigr]$. Then unconditionally under Dirichlet's prime-progression theorem:
+\begin{enumerate}
+  \item For $(b_1, b_2) = (2, 3)$, $X_2(p) = 1$ identically, giving limiting correlation $\rho = 0$ and mutual information $I(X_2; X_3) = 0$.
+  \item For $(b_1, b_2) = (4, 6)$, $X_4(p) = \1[p \equiv 1 \pmod 4]$ and $X_6(p) = \1[p \equiv 1 \pmod 3]$, which decouple by the Chinese Remainder Theorem ($\gcd(4, 3) = 1$), giving $\rho = 0$ and $I(X_4; X_6) = 0$.
+  \item For $(b_1, b_2) = (6, 9)$, both indicators are functions of $p \bmod 9$: specifically, over the $6$ equiprobable reduced classes $p \bmod 9 \in \{1, 2, 4, 5, 7, 8\}$,
+    \[
+      (X_6, X_9) =
+      \begin{cases}
+        (1, 1) & p \equiv 1, 7 \pmod 9, \\
+        (1, 0) & p \equiv 4 \pmod 9, \\
+        (0, 1) & p \equiv 5 \pmod 9, \\
+        (0, 0) & p \equiv 2, 8 \pmod 9,
+      \end{cases}
+    \]
+    yielding limiting Pearson correlation and Shannon mutual information
+    \[
+      \rho(X_6, X_9) = \frac{1}{3} = 0.33333\dots, \qquad
+      I(X_6; X_9) = 1 - H_2\!\left(\frac{1}{3}\right) = \frac{5}{3} - \log_2 3 \approx 0.081704\text{ bits}.
+    \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+By~\cite[Theorem~2.1]{LP26f}, for every prime $p \nmid b$ with $r = p \bmod b$ and $c_r = (-r)^{-1} \bmod b \in \{1, \dots, b-1\}$, we have $N_b^{(-1)}(p) = \frac{c_r}{b} + \frac{1}{bp}$. Hence $N_b^{(-1)}(p) > \frac{1}{2}$ holds for $p \nmid b$ if and only if $c_r \ge b/2$ (noting that $c_r = b/2$ yields $\frac{1}{2} + \frac{1}{bp} > \frac{1}{2}$).
+\begin{itemize}
+  \item At $b = 2$: $p \equiv 1 \pmod 2 \implies c_1 = 1 = b/2$, so $X_2(p) = 1$ for all $p \ge 3$.
+  \item At $b = 4$: $p \bmod 4 \in \{1, 3\}$ gives $c_1 = 3 \ge 2$ and $c_3 = 1 < 2$, so $X_4(p) = \1[p \equiv 1 \pmod 4]$.
+  \item At $b = 6$: $p \bmod 6 \in \{1, 5\}$ gives $c_1 = 5 \ge 3$ and $c_5 = 1 < 3$, so $X_6(p) = \1[p \equiv 1 \pmod 6] = \1[p \equiv 1 \pmod 3]$.
+  \item At $b = 9$: $p \bmod 9 \in \{1, 2, 4, 5, 7, 8\}$ gives $c_r = (-r)^{-1} \bmod 9 \in \{8, 4, 2, 7, 5, 1\}$, so $c_r \ge 5$ holds if and only if $p \equiv 1, 5, 7 \pmod 9$.
+\end{itemize}
+Combining $X_6(p) = \1[p \equiv 1 \pmod 3]$ with $X_9(p) = \1[p \equiv 1, 5, 7 \pmod 9]$ over the $6$ residue classes mod~$9$---which are asymptotically equidistributed among primes by Dirichlet's theorem---gives joint probabilities $\mathbb{P}(1,1) = \mathbb{P}(0,0) = 2/6 = 1/3$ and $\mathbb{P}(1,0) = \mathbb{P}(0,1) = 1/6$. Since $\E[X_6] = \E[X_9] = 1/2$ and $\Var(X_6) = \Var(X_9) = 1/4$, we obtain $\Cov(X_6, X_9) = \frac{1}{3} - \frac{1}{4} = \frac{1}{12}$, hence $\rho = \frac{1/12}{1/4} = \frac{1}{3}$ and
+\[
+  I(X_6; X_9) = 2 \cdot \frac{1}{3}\log_2\!\left(\frac{1/3}{1/4}\right) + 2 \cdot \frac{1}{6}\log_2\!\left(\frac{1/6}{1/4}\right) = \frac{5}{3} - \log_2 3 \approx 0.081704\text{ bits}.
+\]
+Similarly, by CRT mod~$12$, $(X_4, X_6)$ populates all $4$ pairs $(0,0),(0,1),(1,0),(1,1)$ with probability $1/4$, giving $\rho = 0, I = 0$.
+\end{proof}
+
+Notice that for Half-Nicolian pairs $(N_2^{(1/2)}, N_3^{(1/2)})$ and $(N_2^{(1/2)}, N_6^{(1/2)})$, quadratic reciprocity and the Chebotarev density theorem over the independent quadratic fields $\Q(\sqrt{2})$ and $\Q(\sqrt{3})$ likewise yield asymptotic independence ($\rho = 0, I = 0$; empirically $-0.00507, -0.00329$ and $\le 2\cdot 10^{-5}\text{ bits}$).
+
+% ===========================================================================
+\section{The 42-Sequence Benchmark: NIST SP~800-22 vs.\ Multi-Lens Probes}\label{sec:benchmark}
+% ===========================================================================
+
+We evaluate $42$ binary streams of length $N = 20{,}000$ bits---together with a deterministic RFC~8439 \texttt{ChaCha20} control ($20$ rounds, zero key/nonce)---under four orthogonal diagnostic batteries~\texttt{[emp]}:
+\begin{enumerate}
+  \item \emph{NIST SP~800-22 (9 core tests, pass threshold $p \ge 0.01$):} Monobit, Block Frequency ($M=128$), Runs, Longest Run ($M=128$), DFT Spectral ($2^{14}$ prefix), Serial ($m=2$), Approximate Entropy ($m=2$), Cumulative Sums (Forward), and Linear Complexity (Berlekamp--Massey over $\F_2$, $M=500$, $40$ blocks).
+  \item \emph{5-map \texttt{ceexp} geometric lift:} Reconstructing the $2{,}500$-bit dyadic interval $[m 2^{-2500}, (m+1)2^{-2500}]$ ($m = \sum_{j=0}^{2499} b_j 2^{2499-j}$) and extracting $K_N(\CF)$ and $\#\Luroth/\#\CF$.
+  \item \emph{Local linear and compression baselines:} Maximum short-lag autocorrelation $\max_{1 \le h \le 6} |\hat{\rho}_h|$ on $\pm 1$ bits, and LZMA byte compression ratio (preset~$6$; incompressible $2{,}500$-byte payloads incur a $60$-byte container header, yielding $2{,}560/2{,}500 = 1.024$).
+  \item \emph{Out-of-sample (OOS) cross-entropy reduction $\Delta H_{\mathrm{OOS}}^{(k)}$:} Splitting $b$ into training half $S_{\mathrm{tr}}$ ($10{,}000$ bits) and test half $S_{\mathrm{te}}$ ($10{,}000$ bits), we measure $\Delta H_{\mathrm{OOS}}^{(k)} := \hat{H}_0(S_{\mathrm{te}}) - \hat{H}_k(S_{\mathrm{te}} \mid S_{\mathrm{tr}})$ using Laplace add-$1$ smoothing (in bits/symbol) on four transforms: direct ($k=6$), consecutive shift-XOR $\max_{1\le h \le 8} \Delta H_{\mathrm{OOS}}^{(6)}(b_i \oplus b_{i+h})$, dyadic LTE shift-XOR $\max_{0 \le t \le 13} \Delta H_{\mathrm{OOS}}^{(6)}(b_i \oplus b_{i+2^t})$ ($h \in \{1, \dots, 8192\}$), and decimation stride $\max_{m \in \{2,3,4,5,7,8\}} \Delta H_{\mathrm{OOS}}^{(5)}(b_{mi})$.
+\end{enumerate}
+
+Table~\ref{tab:bench42} presents all $42$ benchmark rows grouped by the Leonian Complexity Hierarchy ($\LH_0 \to \LH_1 \to \LH_2 \to \LH_3 \to \LH_4 \to \LH_{5a} \to \LH_{5b}$), alongside the deterministic \texttt{ChaCha20} control.
+
+\begin{table}[ht]
+\centering
+\caption{Full $42$-sequence benchmark ($N = 20{,}000$ bits) plus deterministic \texttt{ChaCha20} control, grouped by Leonian levels $\LH_0\text{--}\LH_5$ (\texttt{[emp]}). In $\LH_4$, all $8$ classical constants pass $9/9$ NIST and return $\Delta H_{\mathrm{OOS}} \le 0$, yet the $2{,}500$-bit \texttt{ceexp} lift isolates $\varphi-1$, $\sqrt{2}-1$, and $e-2$.}\label{tab:bench42}
+\tiny
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Level & Sequence & NIST & $K(\CF)$ & $\Luroth/\CF$ & $\max|\hat{\rho}|$ & LZMA & $\mathrm{OOS}_d$ & $\mathrm{XOR}_{1..8}$ & $\mathrm{Dyad}_{2^t}$ & $\mathrm{Stride}$ \\
+\midrule
+$\LH_0$ & \texttt{Periodica(7)} & $0/9$ & $1.888$ & $222.200$ & $0.1667$ & $0.037$ & $+0.98423$ & $+0.98425$ & $+0.98423$ & $+0.98322$ \\
+$\LH_0$ & \texttt{Fibonacci word} & $0/9$ & --- & $65.846$ & $0.6181$ & $0.051$ & $+0.73205$ & $+0.89156$ & $+0.85664$ & $+0.81052$ \\
+$\LH_0$ & \texttt{Thue-Morse} & $3/9$ & $3.175$ & $1.264$ & $0.3335$ & $0.053$ & $+0.66497$ & $+0.83090$ & $+7.05791^\dagger$ & $+0.66456$ \\
+$\LH_0$ & \texttt{Rudin-Shapiro} & $6/9$ & $2.571$ & $1.132$ & $0.0003$ & $0.062$ & $+0.63677$ & $+0.80931$ & $+0.99933$ & $+0.41798$ \\
+$\LH_0$ & \texttt{Paperfolding (Dragon)} & $5/9$ & $2.862$ & $1.192$ & $0.5001$ & $0.056$ & $+0.68482$ & $+0.74636$ & $+0.70023$ & $+0.99942$ \\
+$\LH_0$ & \texttt{Baum-Sweet} & $0/9$ & $2.664$ & $1.123$ & $0.5945$ & $0.062$ & $+0.14432$ & $+0.34999$ & $+0.34999$ & $+0.28285$ \\
+$\LH_0$ & \texttt{Kolakoski} & $5/9$ & $2.654$ & $1.255$ & $0.5554$ & $0.392$ & $+0.59051$ & $+0.56380$ & $+0.56380$ & $+0.44667$ \\
+$\LH_0$ & \texttt{Rotacion \{n*phi\}>1/2} & $3/9$ & --- & $122.429$ & $0.8886$ & $0.059$ & $+0.81244$ & $+0.81726$ & $+0.81062$ & $+0.81549$ \\
+\midrule
+$\LH_1$ & \texttt{LFSR grado 20} & $2/9$ & $3.032$ & $1.318$ & $0.0380$ & $1.024$ & $-0.00982$ & $-0.00187$ & $-0.00187$ & $-0.00428$ \\
+$\LH_1$ & \texttt{LCG-20 (bit 19)} & $8/9$ & $2.548$ & $1.129$ & $0.0120$ & $0.952$ & $-0.00456$ & $+0.00243$ & $\mathbf{+0.63556}$ & $\mathbf{+0.30897}$ \\
+$\LH_1$ & \texttt{LCG-31 (bit 16)} & $8/9$ & $2.698$ & $1.187$ & $0.0087$ & $1.024$ & $-0.00474$ & $-0.00262$ & $\mathbf{+0.13457}$ & $-0.00441$ \\
+$\LH_1$ & \texttt{Xorshift32 (bit 31)} & $8/9^\ddagger$ & $2.617$ & $1.165$ & $0.0086$ & $1.024$ & $-0.00530$ & $-0.00272$ & $-0.00272$ & $-0.00226$ \\
+$\LH_1$ & \texttt{BBS small (2003*2011)} & $5/9$ & $2.884$ & $\mathbf{2.262}$ & $0.0728$ & $0.104$ & $+0.07816$ & $+0.08836$ & $+0.08920$ & $\mathbf{+0.25988}$ \\
+\midrule
+$\LH_2$ & \texttt{Legendre (2/p)} & $5/9$ & $2.779$ & $1.192$ & $0.1194$ & $1.024$ & $+0.00787$ & $-0.00116$ & $-0.00344$ & $-0.00606$ \\
+$\LH_2$ & \texttt{Legendre (3/p)} & $5/9$ & $2.579$ & $1.185$ & $0.0982$ & $1.024$ & $-0.00007$ & $-0.00304$ & $-0.00123$ & $-0.00510$ \\
+$\LH_2$ & \texttt{Legendre (10/p)} & $6/9$ & $2.681$ & $1.090$ & $0.0443$ & $1.024$ & $-0.00216$ & $-0.00120$ & $-0.00111$ & $+0.00003$ \\
+$\LH_2$ & \texttt{Gauss split (p\%4==1)} & $4/9$ & $2.631$ & $1.085$ & $0.1709$ & $1.024$ & $+0.02021$ & $+0.00001$ & $+0.00001$ & $-0.00311$ \\
+$\LH_2$ & \texttt{Inv N\_10\^{}(-1)(p) > 1/2} & $5/9$ & $2.568$ & $1.132$ & $0.1099$ & $1.024$ & $+0.01273$ & $+0.00502$ & $+0.00502$ & $+0.00441$ \\
+$\LH_2$ & \texttt{Gauss Nic |(2+i)\^{}p|>p/2} & $0/9^\S$ & $0.000$ & $0.000$ & $0.0000$ & $0.034$ & $0.00000$ & $0.00000$ & $0.00000$ & $0.00000$ \\
+$\LH_2$ & \texttt{CE\_2 concat primos} & $3/9$ & $2.671$ & $1.142$ & $0.0453$ & $1.024$ & $+0.00310$ & $-0.00216$ & $-0.00207$ & $-0.00688$ \\
+\midrule
+$\LH_3$ & \texttt{Model A sqrt(n)} & $5/9$ & $2.780$ & $1.190$ & $0.3060$ & $0.707$ & $+0.44991$ & $+0.49592$ & $+0.49592$ & $+0.22030$ \\
+$\LH_3$ & \texttt{Model A sqrt(p\_k)} & $4/9$ & $3.027$ & $1.289$ & $0.2518$ & $0.878$ & $+0.35662$ & $+0.30509$ & $+0.30509$ & $+0.07570$ \\
+$\LH_3$ & \texttt{Model A cbrt(n)} & $5/9$ & $2.564$ & $1.137$ & $0.3315$ & $0.645$ & $+0.47257$ & $+0.53309$ & $+0.53309$ & $+0.27192$ \\
+$\LH_3$ & \texttt{MASH-2 sqrt(n) par} & $5/9$ & $2.495$ & $1.146$ & $0.0294$ & $1.024$ & $+0.02820$ & $+0.04552$ & $+0.04552$ & $-0.00234$ \\
+$\LH_3$ & \texttt{MASH-2 sqrt(p\_k) par} & $\mathbf{8/9}$ & $2.782$ & $1.189$ & $0.0383$ & $\mathbf{1.024}$ & $\mathbf{+0.02652}$ & $\mathbf{+0.02376}$ & $+0.02376$ & $-0.00171$ \\
+\midrule
+$\LH_4$ & \texttt{bits(pi - 3)} & $9/9$ & $2.639$ & $1.141$ & $0.0080$ & $1.024$ & $-0.00425$ & $-0.00222$ & $-0.00061$ & $-0.00045$ \\
+$\LH_4$ & \texttt{bits(e - 2)} & $9/9$ & $\mathbf{4.890}$ & $\mathbf{1.672}$ & $0.0074$ & $1.024$ & $-0.00415$ & $-0.00302$ & $-0.00302$ & $-0.00216$ \\
+$\LH_4$ & \texttt{bits(phi - 1)} & $9/9$ & $\mathbf{1.000}$ & $\mathbf{0.016}$ & $0.0153$ & $1.024$ & $-0.00615$ & $-0.00183$ & $-0.00180$ & $-0.00463$ \\
+$\LH_4$ & \texttt{bits(sqrt(2) - 1)} & $9/9$ & $\mathbf{2.000}$ & $\mathbf{0.838}$ & $0.0132$ & $1.024$ & $-0.00689$ & $-0.00181$ & $-0.00181$ & $-0.00144$ \\
+$\LH_4$ & \texttt{bits(gamma)} & $9/9$ & $2.745$ & $1.226$ & $0.0161$ & $1.024$ & $-0.00406$ & $-0.00172$ & $-0.00164$ & $-0.00370$ \\
+$\LH_4$ & \texttt{bits(ln 2)} & $9/9$ & $2.551$ & $1.153$ & $0.0137$ & $1.024$ & $-0.00386$ & $-0.00284$ & $-0.00228$ & $-0.00199$ \\
+$\LH_4$ & \texttt{bits(i\^{}i = e\^{}\{-pi/2\})} & $9/9$ & $2.711$ & $1.117$ & $0.0104$ & $1.024$ & $-0.00370$ & $-0.00158$ & $-0.00261$ & $-0.00100$ \\
+$\LH_4$ & \texttt{bits(zeta(3) - 1)} & $9/9$ & $2.715$ & $1.194$ & $0.0100$ & $1.024$ & $-0.00358$ & $-0.00216$ & $-0.00260$ & $-0.00134$ \\
+\midrule
+$\LH_{5a}$ & \texttt{Model B b=2 sqrt(p\_k)} & $9/9$ & $3.037$ & $1.294$ & $0.0112$ & $1.024$ & $-0.00588$ & $-0.00312$ & $-0.00312$ & $-0.00385$ \\
+$\LH_{5a}$ & \texttt{Model B b=10 sqrt(p\_k)} & $9/9$ & $2.713$ & $1.245$ & $0.0115$ & $1.024$ & $-0.00569$ & $-0.00286$ & $-0.00024$ & $-0.00384$ \\
+$\LH_{5a}$ & \texttt{LCG-31 (bit 30)} & $9/9$ & $2.645$ & $1.116$ & $0.0097$ & $1.024$ & $-0.00182$ & $-0.00357$ & $-0.00357$ & $-0.00437$ \\
+$\LH_{5a}$ & \texttt{BBS med (10007*10079)} & $9/9$ & $2.765$ & $1.211$ & $0.0051$ & $1.024$ & $-0.00530$ & $-0.00227$ & $-0.00240$ & $-0.00367$ \\
+$\LH_{5a}$ & \texttt{Mersenne Twister} & $8/9$ & $2.707$ & $1.154$ & $0.0107$ & $1.024$ & $-0.00353$ & $-0.00075$ & $-0.00176$ & $-0.00110$ \\
+\midrule
+$\LH_{5b}$ & \texttt{Liouville lambda(n)} & $9/9$ & $2.765$ & $1.168$ & $0.0092$ & $1.024$ & $-0.00606$ & $-0.00418$ & $-0.00289$ & $-0.00085$ \\
+$\LH_{5b}$ & \texttt{Mobius mu(n)==+1} & $9/9$ & $2.653$ & $1.163$ & $0.0069$ & $1.024$ & $-0.00558$ & $-0.00432$ & $-0.00270$ & $-0.00477$ \\
+$\LH_{5b}$ & \texttt{SHA-256(n) bit 0} & $8/9^\ddagger$ & $2.517$ & $1.107$ & $0.0222$ & $1.024$ & $-0.00368$ & $-0.00345$ & $-0.00241$ & $-0.00561$ \\
+$\LH_{5b}$ & \texttt{os.urandom (CSPRNG)} & $9/9$ & $2.667$ & $1.124$ & $0.0057$ & $1.024$ & $-0.00454$ & $-0.00218$ & $-0.00218$ & $-0.00455$ \\
+$\LH_{5b}$ & \texttt{ChaCha20 (RFC 8439)} [ctrl] & $9/9$ & $2.701$ & $1.100$ & $0.0103$ & $1.024$ & $-0.00505$ & $-0.00273$ & $-0.00183$ & $-0.00246$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\dagger$Non-stationary parity flip across $i = 8{,}192$ under $h = 2^{13}$ penalizes the order-$0$ marginal $\hat{H}_0(S_{\mathrm{te}})$.
+$^\ddagger$\texttt{Xorshift32} fails \texttt{linear\_comp} by true $\F_2$-linear collapse ($\bar{L} = 32.00$, $p = 0$), whereas \texttt{SHA-256} ($\bar{L} = 250.60$, $p = 0.00049$) and \texttt{MASH-2 sqrt(p\_k)} ($\bar{L} = 250.45$, $p = 0.00875$) match the random mean $250.22$.
+$^\S$Identically zero for all $p > 10$ by Frobenius norm preservation (Proposition~\ref{prop:frobenius-zero}).}
+\end{table}
+
+\subsection{Exact Structural Mechanisms Explaining Key Benchmark Signatures}
+
+\begin{proposition}[$2$-adic LTE Dyadic Horizon for Truncated LCGs]\label{prop:lte-lcg}
+Consider a linear congruential generator $X_{n+1} \equiv a X_n + c \pmod{2^m}$ with output bit $b_n = (X_n \gg j) \bmod 2$.
+\begin{enumerate}
+  \item For \texttt{LCG-31} ($m = 31$, $a = 1{,}103{,}515{,}245 \equiv 1 \pmod 4$, $v_2(a-1) = 2$, $c = 12{,}345$ odd), the Lifting-the-Exponent lemma gives for every $t \ge 0$
+    \[
+      v_2(a^{2^t} - 1) = t + 2, \qquad v_2\!\left(\frac{a^{2^t} - 1}{a - 1}\right) = t,
+    \]
+    so $X_{n+2^t} \equiv (1 + 2^{t+2} u) X_n + 2^t v \pmod{2^{31}}$ with odd $u, v$. Consequently, at $h = 2^{13} = 8{,}192$, bit $j = 16$ of $X_{n+h} \oplus X_n$ depends only on the sparse low-order bits $\{0, 1, 13, 14, 15, 16\}$ of $X_n$, triggering the $+0.13457\text{ bits}$ dyadic detection despite failing all short-shift XOR probes ($1 \le h \le 8$). By contrast, bit $j = 30$ sits $15$ bit-positions above $t+2 = 15$, mixing $15$ lower bits and pushing the dyadic LTE threshold beyond $N = 20{,}000$ (\texttt{Dyad = -0.00357}).
+  \item For \texttt{LCG-20} ($m = 20$, $a = 48{,}271 \equiv 3 \pmod 4$, $v_2(a-1) = 1$, $v_2(a+1) = 4$), LTE gives $v_2(a^{2^t} - 1) = t + 4$ for $t \ge 1$ and $v_2\bigl(\frac{a^{2^t}-1}{a-1}\bigr) = t + 3$, with exact state period $2^{17} = 131{,}072$. At $t = 12$ ($h = 4{,}096$), $a^{4096} \equiv 1 - 2^{16} \pmod{2^{20}}$ and $X_n \bmod 16$ alternates with period $2$ ($X_{n+1} \equiv -X_n + 9 \pmod{16}$), producing strong alternating structure in $b_n \oplus b_{n+4096}$ ($\mathrm{Dyad} = +0.63556\text{ bits}$); at $t = 13$ ($h = 8{,}192$), the difference shifts only by $\pm 2^{17} X_n + 2^{16}$, driving the marginal flip frequency down to $0.1308$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For $a \equiv 1 \pmod 4$, LTE for $2$-adic valuations yields $v_2(a^{2^t}-1) = v_2(a-1) + t$, and subtracting $v_2(a-1)$ yields $v_2\bigl(\frac{a^{2^t}-1}{a-1}\bigr) = t$. Substituting into $X_{n+2^t} \equiv a^{2^t} X_n + c\frac{a^{2^t}-1}{a-1} \pmod{2^m}$ isolates bits $0\dots 1$ via $2^{t+2} u X_n$ and bits $t\dots j$ via carries when $t+2 \le j$. For $a = 48{,}271 \equiv -1 \pmod{16}$, $a^{2^t} - 1 = (a-1)(a+1)\prod_{i=1}^{t-1}(a^{2^i}+1)$ has $v_2(a^{2^i}+1) = 1$ for all $i \ge 1$, giving $v_2(a^{2^t}-1) = 1 + 4 + (t-1) = t + 4$. Direct modular evaluation confirms $a^{4096} - 1 \equiv 15\cdot 2^{16} \pmod{2^{20}}$, addend $17 \cdot 2^{15}$, and $2^{17}$-periodicity.
+\end{proof}
+
+\begin{proposition}[Frobenius Norm Collapse of Gaussian Nicolian Thresholding]\label{prop:frobenius-zero}
+In the Gaussian integer ring $\Z[i]$, let $\alpha = a + bi$ ($a, b \in \Z$) and let $p$ be any odd prime. Define the norm residue $N_{\Z[i]}(\alpha^p) \bmod p$. Then unconditionally
+\[
+  |(a + bi)^p \bmod p|^2 \equiv (a^2 + b^2)^p \equiv a^2 + b^2 \pmod p.
+\]
+Hence for $\alpha = 2 + i$, $|(2+i)^p \bmod p|^2 = 5$ for every prime $p > 5$, so the threshold indicator $\1[|(2+i)^p \bmod p|^2 \bmod p > p/2]$ in Table~\ref{tab:bench42} is identically $0$ for every prime $p > 10$.
+\end{proposition}
+
+\begin{proof}
+By Fermat's Little Theorem in $\Z[i]/p\Z[i]$, $(a + bi)^p \equiv a^p + i^p b^p \equiv a + (\pm 1)bi \pmod p$ according as $p \equiv \pm 1 \pmod 4$. Thus the reduced norm modulo $p$ is $a^2 + b^2 \pmod p$, which equals $5 < p/2$ whenever $a=2, b=1$ and $p > 10$. (As shown in~\cite{LP26f} and exploratory sweeps, replacing the norm by the normalized imaginary part $\mathrm{Im}((a+bi)^p \bmod p)/p$ instead cleanly reveals the Frobenius split/inert bifurcation between $p \equiv 1 \pmod 4$ and $p \equiv 3 \pmod 4$.)
+\end{proof}
+
+\subsection{Honest Scientific Calibration of the \texorpdfstring{$\LH_5$}{L\_5} Horizon}
+
+To avoid overstating the reach of multi-lens diagnostics, we highlight four explicit honesty controls directly visible in Table~\ref{tab:bench42}:
+\begin{enumerate}
+  \item \emph{NIST $8/9$ vs.\ true linear collapse:} Three $\LH_1/\LH_3/\LH_{5b}$ streams fail only \texttt{linear\_comp} or \texttt{block\_freq} at $\alpha = 0.01$: \texttt{Xorshift32} ($\bar{L} = 32.00$, $p = 0.00000$) suffers genuine $\F_2$-linear degree-$32$ collapse; by contrast, \texttt{SHA-256(n) bit 0} ($\bar{L} = 250.60 \in [249, 255]$, $p = 0.00049$) and \texttt{MASH-2 sqrt(p\_k)} ($\bar{L} = 250.45$, $p = 0.00875$) match the theoretical i.i.d.\ mean $250 + 2/9 \approx 250.22$ and exhibit only a $40$-block $\chi^2$ fluctuation (expected with probability $1 - 0.99^9 \approx 8.65\%$ per $9$-test run under the null), while \texttt{Mersenne Twister} fails \texttt{block\_freq} marginally at $p = 0.00927$ (1-bit output over $20{,}000$ calls sits well below full-word $624\times 32$-bit state recovery).
+  \item \emph{Non-stationary artifact in Thue--Morse:} The anomalous value $\mathrm{Dyad} = +7.05791$ on \texttt{Thue-Morse} arises because for $h = 2^{13} = 8{,}192$, $t_i \oplus t_{i+8192} = 1$ identically across $0 \le i < 8{,}192$ in the training half before carries invert the polarity in the test half, inflating the order-$0$ marginal cross-entropy $\hat{H}_0(S_{\mathrm{te}})$.
+  \item \emph{Where $\LH_{5a}$ projection loss begins:} Under expansive Model~B carry parity ($b=2, 10$), bit-$30$ truncation of \texttt{LCG-31}, \texttt{BBS med}, and raw binary bits of generic $\LH_4$ constants ($\pi, \gamma, \ln 2, i^i, \zeta(3)$), all finite-sample statistical and $2{,}500$-bit \texttt{ceexp} probes return $\Delta H_{\mathrm{OOS}} \le 0$ and generic $K_N \approx 2.5\text{--}3.0$.
+  \item \emph{The $\LH_{5b}$ barrier:} Neither \texttt{Liouville $\lambda(n)$}, \texttt{M\"obius $\mu(n)==+1$}, \texttt{SHA-256}, \texttt{ChaCha20}, nor \texttt{os.urandom} yields a signal above $0.000\text{ bits}$ under any probe in our suite, reflecting the analytic hardness of Chowla--Sarnak correlations~\cite{Ch65,Sa11} and cryptographic pseudorandomness~\cite{NL18}.
+\end{enumerate}
+
+% ===========================================================================
+\section{Conclusion and Open Problems}\label{sec:conclusion}
+% ===========================================================================
+
+The Leonian Complexity Hierarchy $\LH_0\text{--}\LH_5$ resolves both halves of the generator--lens paradox. On real constants, pairing all five \texttt{ceexp} maps exposes closed-form factorial structures ($\Engel(e-2) = [k+1]$, $\Pierce(\cos 1, \sin 1)$, and their hyperbolic Wick duals in Engel) and invariant L\"uroth traps ($\varphi-1, \sqrt{3}-1$) while explaining why M\"obius symmetries preserve $\CF$ statistics yet shatter Engel alignment. Across sequences and growth scales, scale-invariant Model~A carries and multi-base Nicolian indicators bypass decimal digit-length misalignment to recover prime-root mutual information ($0.12973\text{ bits}$) and exact CRT correlation ($\rho = 1/3$, $I = \frac{5}{3} - \log_2 3$), while dyadic LTE shift-XOR and order-$6$ out-of-sample cross-entropy probes pierce $8/9$-NIST-passing generators such as \texttt{LCG-31 (bit 16)} and \texttt{MASH-2 sqrt(p\_k)}.
+
+Four open problems emerge naturally from this work:
+\begin{enumerate}
+  \item \emph{Higher-order factorial and hypergeometric alignments:} Classify all hypergeometric and Bessel-type real constants whose alternating or positive power series align exactly with Pierce or Engel denominators beyond Theorem~\ref{thm:pierce-trig}.
+  \item \emph{Sharp sample-complexity thresholds at the $\LH_{5a}$ boundary:} Establish exact asymptotic sample-size bounds $N(m, j)$ governing when dyadic LTE probes $h = 2^t$ and high-order context estimators distinguish bit-$j$ truncated LCGs and small-modulus BBS streams from white noise.
+  \item \emph{Rigorous carry equidistribution beyond frozen slopes:} Prove unconditionally that \texttt{Model B} and \texttt{MASH-2} prime-root remainders are equidistributed modulo~$1$ and characterize whether higher-order multi-bit projections preserve non-zero mutual information across prime gaps.
+  \item \emph{Computational hardness separation at $\LH_{5b}$:} Formalize quantitative lower bounds on local finite-context cross-entropy detectors for $\lambda(n)$ and $\mu(n)$ conditioned on Chowla's conjecture or quantitative Sarnak bounds.
+\end{enumerate}
+
+\subsection*{Reproducibility}
+Every exact theorem check (Theorems~\ref{thm:mobius-engel}--\ref{thm:pierce-trig}, Propositions~\ref{prop:luroth-cf}--\ref{prop:frobenius-zero}), all $160$ strict-maximal SHA-256 certificates across the $32$-constant atlas at $1{,}600$ decimal digits (including $2$-step Newton refinement of $\mathrm{Im}(\zeta\text{-zero}_1)$), all $11$ linear Champernowne cases and formal Laurent trees, all cross-scale coupling and CRT mutual-information verifications, and the $\LH_0\text{--}\LH_5$ benchmark ($24$ representative streams by default in $\approx 15\text{ s}$, or all $41$ deterministic benchmark streams plus \texttt{ChaCha20} in $\approx 35\text{ s}$ via \texttt{--full-42}) are reproduced from a clean checkout without external files via:
+\[
+  \texttt{PYTHONPATH=src python3 paper9/verify\_paper9.py}
+\]
+(Note that the single non-deterministic \texttt{os.urandom} control row in Table~\ref{tab:bench42} records the fixed snapshot from our benchmark run while \texttt{verify\_paper9.py} uses deterministic \texttt{ChaCha20} alongside all $41$ deterministic sequences.)
+
+\begin{thebibliography}{99}
+
+\bibitem{Ba10}
+L.~E. Bassham~III, A.~L. Rukhin, J.~Soto, J.~R. Nechvatal, M.~E. Smid, E.~B. Barker, S.~D. Leigh, M.~Levenson, M.~Vangel, D.~L. Banks, N.~A. Heckert, J.~F. Dray, and S.~Vo,
+\emph{A Statistical Test Suite for Random and Pseudorandom Number Generators for Cryptographic Applications},
+NIST Special Publication 800-22, Revision~1a, National Institute of Standards and Technology, Gaithersburg, MD, 2010.
+
+\bibitem{Ch33}
+D.~G. Champernowne,
+\emph{The construction of decimals normal in the scale of ten},
+J.\ London Math.\ Soc.\ \textbf{8} (1933), 254--260.
+
+\bibitem{Ch65}
+S.~Chowla,
+\emph{The Riemann Hypothesis and Hilbert's Tenth Problem},
+Mathematics and Its Applications, vol.~4, Gordon and Breach, New York, 1965.
+
+\bibitem{CE46}
+A.~H. Copeland and P.~Erd\H{o}s,
+\emph{Note on normal numbers},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), 857--860.
+
+\bibitem{DK02}
+K.~Dajani and C.~Kraaikamp,
+\emph{Ergodic Theory of Numbers},
+Carus Mathematical Monographs \textbf{29}, Mathematical Association of America, Washington, DC, 2002.
+
+\bibitem{ERS58}
+P.~Erd\H{o}s, A.~R\'enyi, and P.~Sz\"usz,
+\emph{On Engel's and Sylvester's series},
+Ann.\ Univ.\ Sci.\ Budapest.\ E\"otv\"os Sect.\ Math.\ \textbf{1} (1958), 7--32.
+
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer-Verlag, Berlin, 1976.
+
+\bibitem{JV69}
+H.~Jager and C.~de Vroedt,
+\emph{L\"uroth series and their ergodic properties},
+Indag.\ Math.\ \textbf{31} (1969), 31--42.
+
+\bibitem{Kh64}
+A.~Ya. Khinchin,
+\emph{Continued Fractions},
+University of Chicago Press, Chicago, 1964 (transl.\ from 3rd Russian ed., 1961).
+
+\bibitem{LOS16}
+R.~J. Lemke~Oliver and K.~Soundararajan,
+\emph{Unexpected biases in the distribution of consecutive primes},
+Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{113} (2016), no.~31, E4446--E4454.
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants},
+preprint, Zenodo, 2026, \texttt{doi:10.5281/zenodo.24693622}.
+
+\bibitem{LP26b}
+N.~Le\'on Parra,
+\emph{Formal Laurent dichotomies, L\"uroth perturbations, and $m$-bonacci remainder chains for concatenation constants},
+preprint, 2026.
+
+\bibitem{LP26c}
+N.~Le\'on Parra,
+\emph{Doubly-exponential L\"uroth traps, exact Pierce reflection involutions, and formal Laurent duality in unit-fraction expansions},
+preprint, 2026.
+
+\bibitem{LP26d}
+N.~Le\'on Parra,
+\emph{Residues, resonances, and $\mathcal{P}_b$-adic extinction: arithmetic dynamics of the concatenation-residue operator},
+preprint, 2026.
+
+\bibitem{LP26joss}
+N.~Le\'on Parra,
+\emph{\texttt{ceexp}: Interval-certified expansions and precision benchmarks of concatenation-normal constants},
+Zenodo, v1.4.8, 2026, \texttt{doi:10.5281/zenodo.24693622}.
+
+\bibitem{LP26e}
+N.~Le\'on Parra,
+\emph{Prime-square-root rationalizations, Richaud--Degert collapse laws, and multi-sequence remainder chains across five expansion maps},
+preprint, 2026.
+
+\bibitem{LP26f}
+N.~Le\'on Parra,
+\emph{Inverse, higher-order, fractional, and vectorial Nicolian residue operators},
+preprint, 2026.
+
+\bibitem{NL18}
+Y.~Nir and A.~Langley,
+\emph{ChaCha20 and Poly1305 for IETF Protocols},
+IRTF RFC~8439, June 2018.
+
+\bibitem{Sa11}
+P.~Sarnak,
+\emph{Three lectures on the M\"obius function, randomness and dynamics},
+lecture notes, Institute for Advanced Study, Princeton, 2011.
+
+\bibitem{Sh86}
+J.~O. Shallit,
+\emph{Metric theory of Pierce expansions},
+Fibonacci Quart.\ \textbf{24} (1986), no.~1, 22--40.
+
+\end{thebibliography}
+
+\end{document}
