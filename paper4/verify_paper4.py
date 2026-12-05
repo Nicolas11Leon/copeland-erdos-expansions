@@ -627,7 +627,7 @@ def verify_theorem_2() -> None:
     # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
     M_CERT = 1_024
     H_CERT = (1, 2, 3, 4, 5, 6, 8)
-    max_h = 32
+    max_h = 128
     y2_frac = [Fraction(pow(2, n, L_vals[n - 1]), L_vals[n - 1]) for n in range(1, M_CERT + max_h + 1)]
     assert y2_frac[0] == 0 and y2_frac[1] == 0
     assert all(y2_frac[n - 1] > 0 for n in range(3, M_CERT + max_h + 1))
@@ -841,6 +841,83 @@ def verify_theorem_2() -> None:
         f"refined crossing root N_* = {N_star_approx:.6f} in (911.324, 911.325), "
         f"certified limit rho_32(2) = {float(rho32_lo):+.12f} (~ +0.00037892)."
     )
+
+    # 2C(3d) [EXACT / CERTIFIED] General permanent-positivity threshold N_+(h) (Cor. cor:permanent-positivity)
+    # Exact Taylor certification of sqrt(e/2) = 1.165822...
+    e_lo = sum(Fraction(1, math.factorial(k)) for k in range(15))
+    e_hi = e_lo + Fraction(1, math.factorial(14) * 14)
+    assert Fraction(11_658_215, 10**7) ** 2 < e_lo / 2 <= e_hi / 2 < Fraction(11_658_225, 10**7) ** 2
+
+    M_POS = 512
+    S_512 = S_y2_prefix[M_POS]
+    eps_S_512 = (r_rat ** (M_POS + 1)) / (1 - r_rat)
+    eps_B_512 = (r_rat ** (2 * M_POS + 2)) / (1 - r_rat * r_rat)
+    S_hi_512 = S_512 + eps_S_512
+
+    # (h, N_+(h), strict_prev_ub, strict_unif_lb, rounded_S_sqrt_h_Ah_x100, rounded_root_x1e6)
+    pos_cases = (
+        (32, 912, Fraction(-254_700, 10**12), Fraction(530_560, 10**12), 90_570, 1_237_371),
+        (40, 9_307, Fraction(-476_200, 10**15), Fraction(442_000, 10**15), 928_819, 1_256_667),
+        (48, 15_351, Fraction(-174_900, 10**15), Fraction(70_200, 10**15), 1_534_545, 1_222_394),
+        (64, 284_154, Fraction(-37_760, 10**18), Fraction(13_750, 10**18), 28_412_784, 1_216_779),
+        (96, 9_710_626, Fraction(-9_854, 10**22), Fraction(9_509, 10**22), 971_061_979, 1_182_453),
+        (128, 6_334_673_162, Fraction(-8_518, 10**30), Fraction(7_817, 10**31), 633_467_314_772, 1_192_823),
+    )
+
+    print(
+        f"\n[EXACT / CERTIFIED PASS] General permanent-positivity threshold N_+(h) "
+        f"(Cor. cor:permanent-positivity, M={M_POS} exact products + RS tail):"
+    )
+    print(
+        f"  {'h':>3} | {'N_+(h) [exact]':>15} | {'C_{N+-1,h} ub [exact]':>21} | "
+        f"{'C_{>=N+,h} lb [exact]':>21} | {'S*sqrt(h/A_h)':>15} | {'N_+(h)^(1/h)':>12}"
+    )
+    print("  " + "-" * 102)
+    for h, n_plus, prev_ub_lim, unif_lb_lim, asymp_x100, root_x1e6 in pos_cases:
+        n_prev = n_plus - 1
+        assert n_prev - h > M_POS > 101
+        A_512_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(M_POS))
+        S_h = S_y2_prefix[h]
+        assert S_hi_512 > S_hi_512 - S_h > 0
+        eps_A_512_h = (r_rat ** h) * eps_B_512
+
+        # Exact upper bound at N = N_+(h) - 1 proving C_{N_+(h)-1, h} < 0
+        c_prev_ub = (
+            (A_512_h + eps_A_512_h)
+            - (S_512 / n_prev) * (S_512 - S_h)
+            - Fraction(h) * (S_512 * S_512) / (n_prev * n_prev)
+        )
+        # Exact uniform lower bound for ALL N >= N_+(h) proving C_{N, h} > 0
+        c_unif_lb = (
+            A_512_h
+            - (S_hi_512 / n_plus) * (S_hi_512 - S_h)
+            - Fraction(h) * (S_hi_512 * S_hi_512) / (n_plus * n_plus)
+        )
+        assert c_prev_ub < prev_ub_lim < 0, f"Negativity check failed for h={h}"
+        assert c_unif_lb > unif_lb_lim > 0, f"Uniform positivity check failed for h={h}"
+
+        # Exact Fraction brackets for S*sqrt(h/A_h) and N_+(h)^(1/h)
+        A_1024_h = sum(y2_frac[i] * y2_frac[i + h] for i in range(M_CERT))
+        A_lo_h, A_hi_h = A_1024_h, A_1024_h + (r_rat ** h) * eps_B_max
+        sq_lo = h * (S_lo * S_lo) / A_hi_h
+        sq_hi = h * (S_hi * S_hi) / A_lo_h
+        assert (
+            Fraction(2 * asymp_x100 - 1, 200) ** 2
+            < sq_lo
+            <= sq_hi
+            < Fraction(2 * asymp_x100 + 1, 200) ** 2
+        ), f"Asymptotic S*sqrt(h/A_h) bracket failed for h={h}"
+        assert (
+            Fraction(2 * root_x1e6 - 1, 2 * 10**6) ** h
+            < n_plus
+            < Fraction(2 * root_x1e6 + 1, 2 * 10**6) ** h
+        ), f"Root N_+(h)^(1/h) bracket failed for h={h}"
+
+        print(
+            f"  {h:3d} | {n_plus:15,d} | < {float(c_prev_ub):+19.4e} | "
+            f"> {float(c_unif_lb):+19.4e} | {asymp_x100 / 100:15.2f} | {root_x1e6 / 10**6:12.6f}"
+        )
+    print(f"  Asymptotic growth rate limit sqrt(e/2) = {math.sqrt(math.e / 2):.6f} (certified in (1.1658215, 1.1658225)).")
 
     # 2C(2) & 2C(3b) [EXACT multi-lag punctuated identity] + [EMPIRICAL multi-lag autocorrelations]
     print(f"\n[EXACT + EMPIRICAL] Theorem 2C (b >= 3 on L_n, N = {N_LCM:,}, lags h = 1, 2, 3):")
