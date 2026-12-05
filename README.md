@@ -12,7 +12,7 @@
 
 On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
-**Author:** Nicolás León Parra · **Development branch (`qa`):** `v1.5.0.dev0` *(PyPI stable: `v1.4.8`)* · **Code:** MIT · **Text & data:** CC BY 4.0
+**Author:** Nicolás León Parra · **Version:** `v1.5.0` · **Code:** MIT · **Text & data:** CC BY 4.0
 
 ---
 
@@ -80,7 +80,7 @@ PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -
 
 ---
 
-## What is new in `v1.5.0` (`qa`)
+## What is new in `v1.5.0`
 
 - **Portable Archival Certificates (`ceexp.certificate`, `schema_version = 2`):**
   - Frozen `ExpansionCertificate` with engine-independent streaming SHA-256 digests (**47% lower peak RAM** on 1M-digit CF certificates), `guarantee_level` (`builtin_interval_cylinder`, `custom_interval_certifier`, `user_assumed_interval_cylinders`), preserved effective `max_terms` and `guard`, and `certify_rational_interval()`.
