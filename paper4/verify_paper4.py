@@ -926,9 +926,13 @@ def verify_theorem_2() -> None:
         ), f"Root N_+(h)^(1/h) bracket failed for h={h}"
 
         asymp_str = f"{asymp_x100 // 100:,}.{asymp_x100 % 100:02d}"
+        prev_str = f"{float(prev_ub_lim):+.4e}"
+        unif_str = f"{float(unif_lb_lim):+.4e}"
+        assert c_prev_ub < Fraction(prev_str) < 0, f"Printed upper bound failed for h={h}: {prev_str}"
+        assert c_unif_lb > Fraction(unif_str) > 0, f"Printed lower bound failed for h={h}: {unif_str}"
         print(
-            f"  {h:3d} | {n_plus:25,d} | < {float(c_prev_ub):+19.4e} | "
-            f"> {float(c_unif_lb):+19.4e} | {asymp_str:>28} | {root_x1e6 / 10**6:12.6f}"
+            f"  {h:3d} | {n_plus:25,d} | < {prev_str:>19} | "
+            f"> {unif_str:>19} | {asymp_str:>28} | {root_x1e6 / 10**6:12.6f}"
         )
     print(f"  Asymptotic growth rate limit sqrt(e/2) = {math.sqrt(math.e / 2):.6f} (certified in (1.1658215, 1.1658225)).")
 

@@ -1069,10 +1069,19 @@ def verify_certificate(
 
     if n_cert <= n_exp and all(a == b for a, b in zip(cert_terms, recomputed)):
         if n_cert == n_exp:
+            ok_detail = (
+                (
+                    f"verified {n_cert} terms for {cert.algorithm} under the "
+                    f"user-assumed interval-cylinder hypothesis "
+                    f"(not independently proved for custom expanders)"
+                )
+                if cert.guarantee_level == GUARANTEE_USER_ASSUMED
+                else f"verified {n_cert} certified terms for {cert.algorithm}"
+            )
             return CertificateVerification(
                 ok=True,
                 status="OK",
-                detail=f"verified {n_cert} certified terms for {cert.algorithm}",
+                detail=ok_detail,
                 expected_terms_sha256=expected_terms_sha,
                 expected_interval_sha256=expected_interval_sha,
             )
