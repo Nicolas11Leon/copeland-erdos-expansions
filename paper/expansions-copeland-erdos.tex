@@ -120,7 +120,7 @@ Consecutive primes in residue classes and clusters & Classical & \cite{Sh00,BFTB
 Certified Engel, Pierce, and greedy prefixes of $\C$ & New (certified) & Prop.~\ref{prop:certificate}, Sec.~\ref{sec:classical} \\
 General iff Pierce stability-and-jump theorem & New & Thm.~\ref{thm:pierce-general} \\
 General iff Engel left-perturbation run-length theorem & New & Thm.~\ref{thm:engel-general} \\
-Three-regime prefixes for $C_b$, $k$-Fibonacci, and recurrences & New & Thms.~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:engel-cb}; Cors.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-families}; Prop.~\ref{prop:pierce-geom-sharp} \\
+Three-regime prefixes for $C_b$, $k$-Fibonacci, and recurrences & New & Thms.~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:engel-cb}; Cors.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-families}, \ref{cor:engel-geom-sharp}; Prop.~\ref{prop:pierce-geom-sharp} \\
 Exact Pierce prefix and quadratic growth for $\mathrm{CE}_b$ & New & Thm.~\ref{thm:pierce-ce}, Prop.~\ref{prop:pierce-ce-comp} \\
 Block-wise precision law and common-prefix length & New & Prop.~\ref{prop:bounds}, Lem.~\ref{lem:prime-nonsparsity}, Cor.~\ref{cor:precision}, Prop.~\ref{prop:common-prefix} \\
 Residue characterization and heuristic oscillation & New & Props.~\ref{prop:rounding}--\ref{prop:qr-oscillation}, Cor.~\ref{cor:square} \\
@@ -1017,7 +1017,8 @@ not admit a $2$-term Engel expansion: $a_1 = b - k + 1$ leaves $x_2 = \frac{b - 
 \leavevmode
 \begin{enumerate}
   \item \emph{Geometric powers ($G_b^{(c)}$, $c \ge 2$):} Since $\frac{1}{b-c} = \langle b - c \rangle$,
-    every $b \ge c^2 + 1$ yields an initial Engel run at $b - c + 1$ of exact length
+    every $b \ge c^2 + 1$ (and every $b \ge c^2 - c - 1$ when $c \ge 3$; see
+    Corollary~\ref{cor:engel-geom-sharp}) yields an initial Engel run at $b - c + 1$ of exact length
     $R = \lfloor -\ln((b-c)\Delta_b^{(c)}) / \ln(b-c+1) \rfloor = \log_c b + O(1) \ge 1$.
   \item \emph{Complete $k$-Fibonacci family ($F_b^{(k)}$, all $k \ge 1$, all bases $b \ge k + 2$):}
     The generating rational has exact $2$-term Engel expansion
@@ -1078,9 +1079,29 @@ $0 < \theta_b < b^{-4}$.
 \end{itemize}
 \end{proof}
 
+\begin{corollary}[Optimal geometric-power Engel threshold]\label{cor:engel-geom-sharp}
+For every integer $c \ge 3$ and every base $b \ge 2$, the first Engel digit and initial run length
+$R$ at $b - c + 1$ of $G_b^{(c)} = 0.\,1\,c\,c^2\,c^3\dots_b$ satisfy
+\[
+  a_1\bigl(G_b^{(c)}\bigr) = b - c + 1 \iff R \ge 1 \iff b \ge c^2 - c - 1.
+\]
+\end{corollary}
+
+\begin{proof}
+For $b \le c$, $b - c + 1 \le 1 < 2 \le a_1(G_b^{(c)})$. For $b \ge c + 1$, the Engel first-digit
+condition $a_1(G_b^{(c)}) = \lceil 1/G_b^{(c)} \rceil = b - c + 1$ is equivalent to
+$\frac{1}{b - c + 1} \le G_b^{(c)} < \frac{1}{b - c}$. By the proof of
+Proposition~\ref{prop:pierce-geom-sharp}, the strict inequalities
+$\frac{1}{b - c + 1} < G_b^{(c)} < \frac{1}{b - c}$ hold for every $b \ge c^2 - c - 1$ (where
+$b - c \ge 2$ and Theorem~\ref{thm:engel-general} applied to $\frac{1}{b - c} = \langle b - c \rangle$
+yields $R \ge 1$), whereas $G_b^{(c)} < \frac{1}{b - c + 1}$ strictly for all
+$c + 1 \le b \le c^2 - c - 2$.
+\end{proof}
+
 Together, Theorems~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:pierce-ce},
-\ref{thm:engel-general}, and~\ref{thm:engel-cb} together with Proposition~\ref{prop:pierce-ce-comp}
-and Corollaries~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, and~\ref{cor:engel-families}
+\ref{thm:engel-general}, and~\ref{thm:engel-cb} together with Propositions~\ref{prop:pierce-geom-sharp}
+and~\ref{prop:pierce-ce-comp} and Corollaries~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac},
+\ref{cor:engel-families}, and~\ref{cor:engel-geom-sharp}
 establish the dual three-regime classification summarised in Table~\ref{tab:regimes}: among the proven families, polynomial growth
 ($L(b) = \Theta(b)$) yields super-exponential Pierce jumps $b^{\Theta(b)}$ and linear Engel runs
 $R = b - 3$; exponential recurrences ($L(b) = \log_\alpha b + O(1)$) yield super-polynomial Pierce
