@@ -17,6 +17,7 @@ import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
 import difflib
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -1392,8 +1393,31 @@ def load_allowlist(allowlist_path: Path | None = None) -> dict[str, dict[str, ob
     return {str(k): v for k, v in raw_entries.items() if isinstance(v, dict)}
 
 
+def compute_entry_sha256(raw_text: str) -> str:
+    """Compute the SHA-256 hex digest of normalized bibliography entry text."""
+    normalized = re.sub(r"\s+", " ", strip_latex_accents(raw_text)).strip().lower()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 def allowlist_matches(entry: BibEntry, spec: dict[str, object]) -> tuple[bool, str]:
     """Verify that a no-ID *entry* matches its allowlist metadata specification."""
+    if "entry_sha256" in spec:
+        expected_raw = spec["entry_sha256"]
+        if isinstance(expected_raw, str) and expected_raw.strip():
+            expected_hashes = [expected_raw.strip().lower()]
+        elif isinstance(expected_raw, list) and expected_raw and all(
+            isinstance(item, str) and item.strip() for item in expected_raw
+        ):
+            expected_hashes = [item.strip().lower() for item in expected_raw]
+        else:
+            return False, "invalid allowlist 'entry_sha256' schema"
+        actual_hash = compute_entry_sha256(entry.raw_text)
+        if actual_hash not in expected_hashes:
+            return (
+                False,
+                f"entry_sha256 mismatch: actual {actual_hash} not in {expected_hashes}",
+            )
+
     year_val = spec.get("year")
     allow_year = int(year_val) if isinstance(year_val, int) else None
     raw_author = str(spec.get("author") or "").strip()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -544,6 +545,103 @@ class TestBibcheckOffline(unittest.TestCase):
             self.assertTrue(any(abs(s - 2.9) < 0.01 for s in sleeps))
         finally:
             bibcheck._LAST_ARXIV_REQUEST_TS = orig_last
+
+    def test_allowlist_entry_sha256_invalidated_on_edit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            original_raw = (
+                "J.~H.~E.~Cohn,\n"
+                "\\emph{On square Fibonacci numbers},\n"
+                "J.\\ London Math.\\ Soc.\\ \\textbf{39} (1964), 537--540."
+            )
+            valid_hash = bibcheck.compute_entry_sha256(original_raw)
+            allowlist_file = tmp_path / "allowlist.json"
+            allowlist_file.write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "Co64": {
+                                "author": "J. H. E. Cohn",
+                                "title": "On square Fibonacci numbers",
+                                "year": 1964,
+                                "entry_sha256": valid_hash,
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            tex = tmp_path / "paper.tex"
+            tex.write_text(
+                f"\\begin{{thebibliography}}{{9}}\n\\bibitem{{Co64}}\n{original_raw}\n\\end{{thebibliography}}\n",
+                encoding="utf-8",
+            )
+            code_ok, msgs_ok = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_ok, 0, msg="\n".join(msgs_ok))
+
+            # Support list of hashes (e.g. same key formatted slightly differently across papers)
+            allowlist_file.write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "Co64": {
+                                "author": "J. H. E. Cohn",
+                                "title": "On square Fibonacci numbers",
+                                "year": 1964,
+                                "entry_sha256": ["0" * 64, valid_hash],
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            code_list_ok, msgs_list_ok = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_list_ok, 0, msg="\n".join(msgs_list_ok))
+
+            # Editing a number (pages 537--540 -> 537--541) must invalidate entry_sha256
+            edited_num_raw = original_raw.replace("537--540", "537--541")
+            tex.write_text(
+                f"\\begin{{thebibliography}}{{9}}\n\\bibitem{{Co64}}\n{edited_num_raw}\n\\end{{thebibliography}}\n",
+                encoding="utf-8",
+            )
+            code_num, msgs_num = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_num, 1, msg="\n".join(msgs_num))
+            self.assertIn("entry_sha256 mismatch", "\n".join(msgs_num))
+
+            # Editing a word (London -> Oxford) must invalidate entry_sha256
+            edited_word_raw = original_raw.replace("London", "Oxford")
+            tex.write_text(
+                f"\\begin{{thebibliography}}{{9}}\n\\bibitem{{Co64}}\n{edited_word_raw}\n\\end{{thebibliography}}\n",
+                encoding="utf-8",
+            )
+            code_word, msgs_word = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_word, 1, msg="\n".join(msgs_word))
+            self.assertIn("entry_sha256 mismatch", "\n".join(msgs_word))
 
     def test_repo_papers_pass_offline(self) -> None:
         # Structural, duplicate, format, and allowlist offline checks pass on paper*/.
