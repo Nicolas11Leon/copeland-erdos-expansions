@@ -247,8 +247,8 @@ def kbonacci_positive(k: int, count: int) -> list[int]:
 
 
 def verify_theorem_2_1_universal_manifold() -> None:
-    """Verify Theorem 2.1: Five-map characterization of U_C (u + u^-1 = C)."""
-    print("[THM 2.1] Verifying Universal Elliptic Unit Manifold U_C for 3 <= C <= 50...")
+    """Verify Theorem 2.1: Five-map characterization of hyperbolic quadratic units U_C (u + u^-1 = C)."""
+    print("[THM 2.1] Verifying hyperbolic quadratic units U_C for 3 <= C <= 50...")
     for C in range(3, 51):
         D = C * C - 4
         s_D = math.isqrt(D)
@@ -1002,10 +1002,10 @@ def verify_proposition_fib_triple_relation() -> None:
     n_bench = 1_000
     with localcontext() as ctx:
         ctx.prec = 110
-        f0 = Decimal(F[n_bench])
-        f1 = Decimal(F[n_bench + 1])
-        f2 = Decimal(F[n_bench + 2])
-        f4 = Decimal(F[n_bench + 4])
+        f0 = Decimal(int(F[n_bench]))
+        f1 = Decimal(int(F[n_bench + 1]))
+        f2 = Decimal(int(F[n_bench + 2]))
+        f4 = Decimal(int(F[n_bench + 4]))
         direct = f4.sqrt() - f2.sqrt() - f0.sqrt()
         rationalized = Decimal(2) / (
             (f1 + (f0 * f2).sqrt()) * (f4.sqrt() + f2.sqrt() + f0.sqrt())
@@ -1115,10 +1115,10 @@ def verify_proposition_lucas_boundary_locked() -> None:
         ctx.prec = 120
         s_acc = Decimal(0)
         for n_idx in range(1, 2 * 75 + 2):
-            fl = _isqrt(L[n_idx])
-            s_acc += Decimal(L[n_idx]).sqrt() - Decimal(fl)
+            fl = int(_isqrt(L[n_idx]))
+            s_acc += Decimal(int(L[n_idx])).sqrt() - Decimal(fl)
         r_151 = s_acc - int(s_acc)
-        u_155 = Decimal(L[2 * 75 + 5]).sqrt() - Decimal(_isqrt(L[2 * 75 + 5]))
+        u_155 = Decimal(int(L[2 * 75 + 5])).sqrt() - Decimal(int(_isqrt(L[2 * 75 + 5])))
         c0_dec = (r_151 - u_155) % Decimal(1)
         if c0_dec < 0:
             c0_dec += Decimal(1)
