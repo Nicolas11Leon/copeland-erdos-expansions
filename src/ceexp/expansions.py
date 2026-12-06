@@ -20,10 +20,8 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 from typing import Any
 
-try:
-    import gmpy2
-except ImportError:  # pragma: no cover - optional dependency
-    gmpy2 = None
+from . import _backend
+from ._backend import gmpy2 as gmpy2
 
 from .constant import int_from_base_digits, int_from_digits
 
@@ -192,8 +190,9 @@ def _luroth_unit_endpoint_count(lo: int, d: int) -> int:
 
 def _digits_to_mpz_or_int(digits: str) -> int:
     """Parse validated ASCII decimal digits directly via gmpy2.mpz when GMP is installed."""
-    if gmpy2 is not None:
-        return gmpy2.mpz(digits, 10) if digits else gmpy2.mpz(0)
+    if _backend.gmpy2 is not None:
+        val: int = _backend.gmpy2.mpz(digits, 10) if digits else _backend.gmpy2.mpz(0)
+        return val
     return int_from_digits(digits)
 
 
@@ -213,7 +212,7 @@ def _certified_single_pass_reference(
     if lo <= 0:
         return []
     hi = lo + 1
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     if mode == "pierce" and hi >= d:
         return []
 
@@ -317,10 +316,10 @@ def _interval_iterate(
 
 def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
     """Exact balanced-tree composition of affine maps x -> (alpha * x + beta * d) / d."""
-    use_mpz = gmpy2 is not None
+    use_mpz = _backend.gmpy2 is not None
 
     def leaf(t: int) -> tuple[int, int]:
-        tv: int = gmpy2.mpz(t) if use_mpz else t
+        tv: int = _backend.gmpy2.mpz(t) if use_mpz else t
         if mode == "engel":
             return tv, -1
         if mode == "pierce":
@@ -369,7 +368,7 @@ def _certify_rec_map(
             if k > 0:
                 out.extend([2] * k)
                 if need_map:
-                    p2 = gmpy2.mpz(1) << k if gmpy2 is not None else 1 << k
+                    p2 = _backend.gmpy2.mpz(1) << k if _backend.gmpy2 is not None else 1 << k
                     acc_map = _merge_affine(acc_map, (p2, 1 - p2))
             break
         bits = d.bit_length()
@@ -444,7 +443,7 @@ def _certified_block_recursive(
     if lo <= 0:
         return []
     hi = lo + 1
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     if mode == "pierce" and hi >= d:
         return []
     return _certify_rec(mode, lo, hi, d, max_terms, base_bits)
@@ -479,8 +478,13 @@ def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
             a3 = 1
             for q in terms[i:j]:
                 a0, a1, a2, a3 = a2, a3, a0 - q * a2, a1 - q * a3
-            if gmpy2 is not None:
-                return gmpy2.mpz(a0), gmpy2.mpz(a1), gmpy2.mpz(a2), gmpy2.mpz(a3)
+            if _backend.gmpy2 is not None:
+                return (
+                    _backend.gmpy2.mpz(a0),
+                    _backend.gmpy2.mpz(a1),
+                    _backend.gmpy2.mpz(a2),
+                    _backend.gmpy2.mpz(a3),
+                )
             return a0, a1, a2, a3
         mid = (i + j) // 2
         a0, a1, a2, a3 = tree(i, mid)
@@ -605,7 +609,7 @@ def _certified_cf_block_recursive(
     if n_len == 0 or max_terms == 0:
         return []
     lo = _digits_to_mpz_or_int(digits)
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
 
 
@@ -665,7 +669,7 @@ def _certified_greedy_digits(digits: str, max_terms: int | None = None) -> list[
     lo = _digits_to_mpz_or_int(digits)
     if lo <= 0:
         return []
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     return _certify_greedy_interval(lo, lo + 1, d, max_terms)
 
 
@@ -863,8 +867,8 @@ def certified_interval(
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
     n = _digits_to_mpz_or_int(digits)
-    if gmpy2 is not None:
-        d = gmpy2.mpz(10) ** len(digits)
+    if _backend.gmpy2 is not None:
+        d = _backend.gmpy2.mpz(10) ** len(digits)
         if builtin_target is pierce and (n <= 0 or n + 1 >= d):
             return []
         return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
@@ -883,9 +887,9 @@ def _certify_fast_base_digits(
     """Certify a built-in expansion on [L_b, L_b + b^-M] from validated base-b digits."""
     n_len = len(bd_tuple)
     lo_int = int_from_base_digits(bd_tuple, base)
-    if gmpy2 is not None:
-        lo: int = gmpy2.mpz(lo_int)
-        d: int = gmpy2.mpz(base) ** n_len
+    if _backend.gmpy2 is not None:
+        lo: int = _backend.gmpy2.mpz(lo_int)
+        d: int = _backend.gmpy2.mpz(base) ** n_len
     else:
         lo = lo_int
         d = base**n_len
@@ -966,9 +970,9 @@ def certified_base_interval(
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
     lo_int = int_from_base_digits(bd_tuple, base)
-    if gmpy2 is not None:
-        lo_c: int = gmpy2.mpz(lo_int)
-        d_c: int = gmpy2.mpz(base) ** n_len
+    if _backend.gmpy2 is not None:
+        lo_c: int = _backend.gmpy2.mpz(lo_int)
+        d_c: int = _backend.gmpy2.mpz(base) ** n_len
     else:
         lo_c = lo_int
         d_c = base**n_len

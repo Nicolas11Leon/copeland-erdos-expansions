@@ -124,7 +124,7 @@ def _power_exponent(
     if isinstance(alpha, float):
         if not math.isfinite(alpha) or alpha <= 0.0:
             raise ValueError(f"{name} must be > 0, got {alpha}")
-        return math.floor(n**alpha)
+        return int(math.floor(n**alpha))
     raise TypeError(
         f"{name} must be an int, Fraction, or float, got {type(alpha).__name__}"
     )

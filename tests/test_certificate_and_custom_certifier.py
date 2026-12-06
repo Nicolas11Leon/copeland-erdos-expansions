@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -16,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 import ceexp
-import ceexp.expansions as _exp
+import ceexp._backend as _backend
 from ceexp import (
     ExpansionCertificate,
     certified_base_interval,
@@ -327,9 +328,9 @@ class TestExpansionCertificate(unittest.TestCase):
 
     def test_stdlib_vs_gmpy2_hash_parity_all_five_builtins(self) -> None:
         digits = copeland_erdos_digits(300)
-        real_gmpy2 = _exp.gmpy2
+        real_gmpy2 = _backend.gmpy2
         for algo in ("engel", "pierce", "luroth", "continued_fraction", "greedy_egyptian"):
-            with mock.patch.object(_exp, "gmpy2", None):
+            with mock.patch.object(_backend, "gmpy2", None):
                 cert_std = certify_expansion(algo, digits)
             self.assertEqual(cert_std.engine, "stdlib")
             self.assertTrue(verify_certificate(cert_std))
@@ -342,7 +343,7 @@ class TestExpansionCertificate(unittest.TestCase):
                 self.assertEqual(cert_gmp.interval_sha256, cert_std.interval_sha256, algo)
                 # Cross-engine verification: verify stdlib cert under gmpy2 and vice versa
                 self.assertTrue(verify_certificate(cert_std))
-                with mock.patch.object(_exp, "gmpy2", None):
+                with mock.patch.object(_backend, "gmpy2", None):
                     self.assertTrue(verify_certificate(cert_gmp))
 
     def test_huge_greedy_terms_json_roundtrip(self) -> None:
@@ -1501,7 +1502,7 @@ class TestDecimalMapsAndBatchCertification(unittest.TestCase):
 
         # Verify digits string is parsed into an integer at most once across all 5 maps
         digs = copeland_erdos_digits(80)
-        if _exp.gmpy2 is not None:
+        if _backend.gmpy2 is not None:
             with mock.patch(
                 "ceexp.certificate._digits_to_mpz_or_int",
                 wraps=ceexp.certificate._digits_to_mpz_or_int,
@@ -1524,8 +1525,6 @@ class TestDecimalMapsAndBatchCertification(unittest.TestCase):
             ceexp.certify_decimal_maps("2357", maps=["unknown_algo"])
         with self.assertRaises(TypeError):
             ceexp.certify_decimal_maps("2357", maps="engel")  # type: ignore[arg-type]
-        with self.assertRaises(TypeError):
-            ceexp.certify_decimal_maps("2357", strict_maximal="yes")  # type: ignore[arg-type]
 
     def test_certify_batch_workers_and_fallback(self) -> None:
         self.assertEqual(ceexp.certify_batch([]), [])
@@ -1556,10 +1555,16 @@ class TestDecimalMapsAndBatchCertification(unittest.TestCase):
             ceexp.certify_batch([("engel", "2357")], max_workers=0)
         with self.assertRaises(TypeError):
             ceexp.certify_batch([("engel", "2357")], max_workers=True)  # type: ignore[arg-type]
-        with self.assertRaises(TypeError):
-            ceexp.certify_batch([("engel", "2357")], strict_maximal=1)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             ceexp.certify_batch([("bad_algo", "2357")])
+
+    def test_certify_batch_and_decimal_maps_no_dead_strict_maximal_param(self) -> None:
+        assert "strict_maximal" not in inspect.signature(ceexp.certify_batch).parameters
+        assert "strict_maximal" not in inspect.signature(ceexp.certify_decimal_maps).parameters
+        with self.assertRaises(TypeError):
+            ceexp.certify_batch([("engel", "2357")], strict_maximal=True)  # type: ignore[call-arg]
+        with self.assertRaises(TypeError):
+            ceexp.certify_decimal_maps("2357", strict_maximal=True)  # type: ignore[call-arg]
 
 
 if __name__ == "__main__":
