@@ -1921,7 +1921,7 @@ def write_tables_tex(
     )
     lines.append(
         r"$\sinh(t)$ vs.\ $\sin(t)$ & $b,\; 6b^2,\; 20b^2,\; 42b^2$ & "
-        r"Wick duality $\forall k\ge 1$ (no boundary hits) \\"
+        r"$t\mapsto it$ duality $\forall k\ge 1$ (no boundary hits) \\"
     )
     lines.append(
         r"$t{+}\tfrac{3t^3}{1+t^2+3t^4}$ vs.\ $t{-}\tfrac{3t^3}{1-t^2+3t^4}$ & "
