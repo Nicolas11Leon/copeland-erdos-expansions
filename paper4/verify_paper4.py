@@ -801,8 +801,23 @@ def verify_theorem_2() -> None:
     assert wrap_b2_ge7 == 0, "Unexpected wrap-around for b=2, n>=7"
 
     # 2C(3a) [EXACT / CERTIFIED] Rigorous Fraction intervals for multi-lag rho_h(2), h in {1,2,3,4,5,6,8}
-    # Using exact Fraction sum of first M = 1024 terms + Rosser-Schoenfeld (1962) Thm 10:
-    # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
+    # Rosser-Schoenfeld (1962) Thm 10 gives theta(x) > x*(1 - 1/(2 ln x)) > 0.92*x > 0.84*x for x >= 563.
+    # For 101 <= n <= 600, verify theta(n) > 0.84*n exactly in integer arithmetic via exp(0.84) < 58/25 < P(n)^(1/n):
+    x_084 = Fraction(84, 100)
+    exp_084_ub = sum(x_084 ** t / math.factorial(t) for t in range(15)) + (
+        (x_084 ** 15) / (math.factorial(15) * (1 - x_084 / 16))
+    )
+    assert exp_084_ub < Fraction(58, 25)
+    primes_600 = set(sieve_primes(600))
+    primorial = 1
+    for n_chk in range(1, 601):
+        if n_chk in primes_600:
+            primorial *= n_chk
+        if n_chk >= 101:
+            assert primorial * (25 ** n_chk) > (58 ** n_chk), (
+                f"Finite bound theta(n) > 0.84*n failed at n={n_chk}"
+            )
+    # Combining both gives psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
     M_CERT = 1_024
     H_CERT = (1, 2, 3, 4, 5, 6, 8)
     max_h = 256

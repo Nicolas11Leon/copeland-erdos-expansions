@@ -608,8 +608,12 @@ $\rho_2(2) > \rho_1(2)$.
 \end{proposition}
 
 \begin{proof}
-By Rosser and Schoenfeld~\cite[Theorem~10]{RS62}, $\psi(n) \ge \theta(n) > 0.84 n$ for all
-$n \ge 101$. Hence for all $n \ge 101$ (and $b = 2$),
+By Rosser and Schoenfeld~\cite[Theorem~10]{RS62}, $\theta(x) > x\bigl(1 - \frac{1}{2\ln x}\bigr)$
+for all $x \ge 563$; since $1 - \frac{1}{2\ln 563} > 0.92 > 0.84$, this yields
+$\psi(n) \ge \theta(n) > 0.84 n$ for all $n \ge 563$. Combining this with exact finite verification
+of $\prod_{p \le n} p > (58/25)^n > e^{0.84 n}$ for all $101 \le n \le 600$ in
+\texttt{verify\_paper4.py} establishes $\psi(n) \ge \theta(n) > 0.84 n$ for every $n \ge 101$.
+Hence for all $n \ge 101$ (and $b = 2$),
 \begin{equation}\label{eq:rs-decay}
   0 < y_n = \frac{2^n}{L_n} = e^{n \ln 2 - \psi(n)} < e^{-(0.84 - \ln 2)n} < r^n,
   \qquad r := \frac{864}{1000} > e^{-(0.84 - \ln 2)} \approx 0.86342.
