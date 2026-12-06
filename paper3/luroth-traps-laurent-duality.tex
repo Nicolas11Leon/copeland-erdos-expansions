@@ -10,7 +10,7 @@
 \hypersetup{
   pdftitle={Doubly-Exponential Luroth Traps, Exact Pierce Reflection Involutions, and Formal Laurent Duality in Unit-Fraction Expansions},
   pdfauthor={Nicol\'as Le\'on Parra},
-  pdfkeywords={Luroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell equation, reflection involution, formal Laurent series, Wick rotation}
+  pdfkeywords={Luroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell equation, reflection involution, formal Laurent series, imaginary substitution}
 }
 
 \newtheorem{theorem}{Theorem}
@@ -40,51 +40,30 @@
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
 \date{December 4, 2026}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11D09, 11J70, 11K55}
-\keywords{L\"uroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell unit, reflection involution, formal Laurent series, Wick rotation}
+\keywords{L\"uroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell unit, reflection involution, formal Laurent series, substitution $t \mapsto it$}
 
 \begin{document}
 
 \begin{abstract}
-We establish three structural phenomena governing classical unit-fraction expansions (L\"uroth,
-Pierce, and Engel). First, we uncover a doubly-exponential \emph{invariant L\"uroth trap manifold}
-$y(u) = 1 - (u^2 - 1)\alpha(u)^2$ ($u \ge 2$, $\alpha(u) = u - \sqrt{u^2 - 1}$) satisfying the
-exact $3$-step functional identity $T_L^3(y(u)) = y(2u^2 - 1)$ with emitted digits $(2, 2, 2u^2)$.
-For the quadratic family $x_m = \sqrt{m^2 - 1} - (m - 1)$ ($m \ge 2$), we prove that the initial
-run of $2$'s in $\Luroth(x_m)$ has exact length $L(m) = \lfloor \log_2(m - 1)\rfloor + 1$, that
-$x_m$ enters $y(m)$ directly at step $L(m) + 1$ \emph{if and only if} $m = 2^r + 1$ ($r \ge 0$),
-and---via a $2$-adic valuation obstruction on the $\sqrt{m^2-1}$ coordinate---that $x_m$ can
-\emph{never} hit the fundamental trap $y(m)$ at any step $n \ge 1$ when $m \neq 2^r + 1$.
-Exploiting the recurrence $u_{k+1} = 2u_k^2 - 1$ accelerates trap-digit generation by over
-$30\times$ and reduces peak memory by $13.5\times$ at $54{,}186$-bit digits relative to direct
-quadratic iteration.
+We establish three structural results on L\"uroth, Pierce, and Engel expansions. First, we
+identify a doubly-exponential \emph{invariant L\"uroth trap manifold}
+$y(u) = 1 - (u^2{-}1)\alpha(u)^2$ ($u \ge 2$, $\alpha(u) = u - \sqrt{u^2{-}1}$) satisfying
+$T_L^3(y(u)) = y(2u^2{-}1)$ with digits $(2, 2, 2u^2)$. For $x_m = \sqrt{m^2{-}1} - (m{-}1)$
+($m \ge 2$), the initial run of $2$'s has length $L(m) = \lfloor \log_2(m{-}1)\rfloor + 1$,
+direct entry $T_L^{L+1}(x_m) = y(m)$ occurs \emph{if and only if} $m = 2^r + 1$, and a $2$-adic
+valuation obstruction on the $\sqrt{m^2{-}1}$ coordinate precludes late entry into $y(m)$ for
+$m \neq 2^r + 1$.
 
-Second, in sharp contrast to this sparse binary selection in L\"uroth expansions, we prove a
-complete piecewise reflection involution $\Phi(\Pierce(x)) = \Pierce(1 - x)$ on all of $(0, 1)$
-(including the fixed point $x = 1/2$ and finite rational endpoints) together with a
-self-contained $6$-line proof of the cubic Pierce recurrence $c_{k+1} = c_k^3 - 3c_k$, showing
-that $\Pierce(x_m)$ collapses into doubly-exponential twin pairs $(c_k - 1, c_k + 1)$ for
-\emph{every} integer $m \ge 2$.
+Second, we prove a piecewise reflection involution $\Phi(\Pierce(x)) = \Pierce(1-x)$ on $(0,1)$
+and give a short self-contained proof of Shallit's cubic recurrence $c_{k+1} = c_k^3 - 3c_k$,
+yielding twin pairs $(c_k{-}1, c_k{+}1)$ in $\Pierce(x_m)$ for every $m \ge 2$.
 
-Third, we establish a general formal $t \mapsto -t$ Engel--Pierce duality theorem in $\Q((t))$
-with an exact odd-tail boundary obstruction criterion, refine its Wick-rotated $t \mapsto it$
-counterpart to an explicitly dual-congruence conditional theorem tracking both $b^2 \bmod M$
-and $-b^2 \bmod M$ (illustrated by an explicit mod-$3$ branch counterexample), and prove an
-\emph{Obstruction Family Theorem} for $f_h(t) = t + t^3/(1 + h t^4)$ ($1 \le h < b^2$)
-together with a \emph{Divisor-Termination and Regime-Flip Law}, a complementary
-\emph{Engel Divisor-Counting and Simultaneous-Termination Theorem}, and a
-\emph{Bijective Divisor Parametrization Theorem} $(u, v) \mapsto Bu/(u + v)$
-($u \mid B$, $v \mid B + 1$, $(u + v) \mid B$, $B = b^2$) classifying all $412$ simultaneous
-$3$-digit terminations among $2{,}686{,}500$ pairs ($2 \le b \le 200$, alongside $7{,}282$ Engel,
-$5{,}240$ Pierce, $100$ equal-third-digit midpoints, and complementary off-midpoint families at
-$h = B/3$ for odd multiples of $3$ and $h = 2B/3$ for $6 \mid b$), a $k$-menu pairwise
-compatibility and $2^{k-1}$ exponential positive-dependence theorem with an exact equality
-characterization, and a general coefficient criterion determining
-the first breaking step $k$. Finally, we prove a universal length-$2$ Engel repetition theorem
-for alternating odd analytic functions $t - c_3 t^3 + O(t^5)$ ($0 < c_3 < 1$) with exact
-congruence-class formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ and unconditional
-polynomial-inequality proofs of the thresholds $b \ge 3$ ($\sin$) and $b \ge 5$ ($\arctan$).
-All theorems and tables are certified with zero floating-point arithmetic by an accompanying
-reproducible Python script.
+Third, we establish formal $t \mapsto -t$ Engel--Pierce duality in $\Q((t))$ with an odd-tail
+boundary criterion, analyze its conditional $t \mapsto it$ counterpart across dual classes
+$\pm b^2 \bmod M$, classify the obstruction family $t \pm t^3/(1+ht^4)$ via divisor-counting,
+bijective parametrization, and a $2^{k-1}$ positive-dependence bound for compatible $k$-menus, and
+prove a length-$2$ Engel repetition theorem for alternating odd series including $\sin(1/b)$ and
+$\arctan(1/b)$. Results are certified in exact arithmetic by \texttt{paper3/verify\_paper3.py}.
 \end{abstract}
 
 \maketitle
@@ -93,38 +72,39 @@ reproducible Python script.
 
 Unit-fraction expansions represent real numbers $x \in (0, 1]$ through greedy reciprocals and
 remainder maps that display striking algebraic rigidity on special irrational and analytic
-families~\cite{ERS58,Ga76,Sh86,LP26,LP26b}. While the metric theory of generic L\"uroth, Pierce,
-and Engel expansions is classical~\cite{ERS58,Ga76,Sh86}, the exact interaction between
-algebraic symmetries, invariant remainder manifolds, and formal Laurent series in $\Q((t))$
-remains far less systematically charted.
+families~\cite{Lu83,ERS58,Ga76,Sh84,Sh86,LP26,LP26b}. While the metric and ergodic theory of
+generic L\"uroth, Pierce, and Engel expansions is classical~\cite{ERS58,Ga76,Sh86,ES91,BBDK96},
+the exact interaction between algebraic symmetries, invariant remainder manifolds, and formal
+Laurent series in $\Q((t))$ remains far less systematically charted.
 
 To maintain strict scientific transparency, we distinguish classical background from the new
 contributions established in this paper:
 \begin{itemize}
   \item \emph{Classical background.} The continued-fraction reflection
     $1 - [0; a_1, a_2, \dots] = [0; 1, a_1 - 1, a_2, \dots]$ is classical. For Pierce expansions,
-    the alternating series structure underlying $1 - x$ and the closed form
-    $\Pierce(\sin(1/b)) = [b, 6b^2, 20b^2, \dots]$ appear in Shallit~\cite{Sh86}, as do
-    quadratic irrationals with doubly-exponential Engel and Pierce expansions (cf.\ Sierpi\'nski
-    and Shallit~\cite{Sh86}). The exponential closed forms $\Engel(e - 1) = \Pierce(1 - e^{-1})
+    quadratic irrationals with doubly-exponential expansions governed by the cubic recurrence
+    $c_{k+1} = c_k^3 - 3c_k$ were established by Shallit~\cite{Sh84} (see also Sierpi\'nski and
+    Shallit~\cite{Sh86}), while the alternating series structure underlying $1 - x$, length
+    bounds~\cite{ES91}, and the closed form $\Pierce(\sin(1/b)) = [b, 6b^2, 20b^2, \dots]$
+    appear in Shallit~\cite{Sh84,Sh86}. The exponential closed forms $\Engel(e - 1) = \Pierce(1 - e^{-1})
     = [1, 2, 3, \dots]$ are likewise classical.
   \item \emph{New contributions.}
     (1)~The invariant L\"uroth trap manifold $y(u)$ with $T_L^3(y(u)) = y(2u^2 - 1)$, the exact
     necessary and sufficient binary selection criterion $m = 2^r + 1$ for direct entry
-    (Theorem~\ref{thm:luroth-trap}), and the unconditional $2$-adic obstruction excluding late
+    (Theorem~\ref{thm:luroth-trap}), and the $2$-adic obstruction excluding late
     entry into the fundamental trap $y(m)$ for all $m \neq 2^r + 1$
     (Theorem~\ref{thm:no-late-fundamental}), together with genuine late-entry examples such as
     $\varphi - 1 \to y(9)$ and $\fracpart(\sqrt{D})$ for $D \in \{12, 32, 42\}$ and a two-stage
     algorithmic benchmark (Section~\ref{sec:benchmark}).
     (2)~The complete canonical Pierce reflection involution $\Phi$ on all of $(0, 1)$ with
-    direct canonicality verification and odd-root application (Theorem~\ref{thm:pierce-reflect}),
-    paired with a self-contained elementary proof of the cubic Pierce recurrence
-    (Theorem~\ref{thm:pell-pierce}).
+    direct canonicality verification and odd-root application (Lemma~\ref{lem:pierce-reflect}),
+    paired with a short self-contained elementary proof of Shallit's cubic Pell--Pierce recurrence
+    and its extension to $x_m = 1 - \alpha(m)$ (Proposition~\ref{prop:pell-pierce}).
     (3)~The general formal $t \mapsto -t$ Engel--Pierce duality theorem in $\Q((t))$ with its
     exact odd-tail boundary obstruction criterion (Theorem~\ref{thm:laurent-duality}), the
-    dual-congruence conditional Wick-rotated $t \mapsto it$ duality theorem, general
+    dual-congruence conditional $t \mapsto it$ duality theorem, general
     first-breaking-step criterion, and mod-$3$ branch counterexample
-    (Theorem~\ref{thm:wick-conditional} and Remark~\ref{rem:wick-mod3}), the Obstruction Family
+    (Theorem~\ref{thm:it-conditional} and Remark~\ref{rem:it-mod3}), the Obstruction Family
     Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
     the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
     divisor parametrization of all simultaneous $3$-digit terminations with its complementary
@@ -135,7 +115,7 @@ contributions established in this paper:
     Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
     and~\ref{cor:joint-density}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
-    formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with unconditional
+    formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with rigorous
     Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
     (Theorem~\ref{thm:engel-rep} and Proposition~\ref{prop:trig-thresholds}).
 \end{itemize}
@@ -425,7 +405,7 @@ recurrence for \emph{every} $m \ge 2$. This stems from two clean algebraic mecha
 $x \leftrightarrow 1 - x$ involution on all of $(0, 1)$ and a self-contained $2$-step cubic
 identity on $\alpha(m)$.
 
-\begin{theorem}[Exact $x \leftrightarrow 1 - x$ Pierce Reflection Involution]\label{thm:pierce-reflect}
+\begin{lemma}[Exact $x \leftrightarrow 1 - x$ Pierce Reflection Involution]\label{lem:pierce-reflect}
 Let $\C_P$ denote the set of all canonical (finite or infinite) greedy Pierce digit sequences
 representing real numbers in $(0, 1)$. Define $\Phi : \C_P \to \C_P$ by
 \[
@@ -442,7 +422,7 @@ Then:
   \item $\Phi(\Pierce(x)) = \Pierce(1 - x)$ for every $x \in (0, 1)$;
   \item $\Phi \circ \Phi = \mathrm{id}_{\C_P}$, with unique fixed point $[2]$ ($x = 1/2$).
 \end{enumerate}
-\end{theorem}
+\end{lemma}
 
 \begin{proof}
 Let $x \in (0, 1)$ have canonical greedy Pierce expansion $B = \Pierce(x) = [b_1, b_2, \dots]$.
@@ -477,33 +457,35 @@ arithmetic shift on $a_1$), Pierce reflection performs \emph{zero arithmetic}---
 or deleting $1$. By contrast, both Engel and L\"uroth expansions break $x \leftrightarrow 1 - x$
 symmetry: for example, $\Engel(3/10) = [4, 5]$ whereas $\Engel(7/10) = [2, 3, 5]$. Moreover, for
 any odd integer $r = 2k + 1$ and any non-$r$-th power integer $m \ge 2$,
-$\fracpart(\sqrt[r]{-m}) = 1 - \fracpart(\sqrt[r]{m})$, so Theorem~\ref{thm:pierce-reflect}
+$\fracpart(\sqrt[r]{-m}) = 1 - \fracpart(\sqrt[r]{m})$, so Lemma~\ref{lem:pierce-reflect}
 implies $\Pierce(\fracpart(\sqrt[r]{-m})) = \Phi(\Pierce(\fracpart(\sqrt[r]{m})))$ identically to
 all orders.
 \end{remark}
 
-\begin{theorem}[Self-Contained Cubic Pell--Pierce Recurrence]\label{thm:pell-pierce}
+\begin{proposition}[Cubic Pell--Pierce Recurrence; Shallit~{\cite{Sh84}}]\label{prop:pell-pierce}
 \leavevmode
 \begin{enumerate}
-  \item For every integer $c \ge 3$, let $a = \frac{c - \sqrt{c^2 - 4}}{2} \in (0, 1/2)$ be the
-    root of $a + a^{-1} = c$ in $(0, 1/2)$. Then the first two greedy Pierce digits of $a$ are
-    $c - 1$ and $c + 1$, and the second remainder is identically $a^3$. Consequently,
+  \item \emph{(Shallit~\cite{Sh84}.)} For every integer $c \ge 3$, let
+    $a = \frac{c - \sqrt{c^2 - 4}}{2} \in (0, 1/2)$ be the root of $a + a^{-1} = c$ in $(0, 1/2)$.
+    Then the first two greedy Pierce digits of $a$ are $c - 1$ and $c + 1$, and the second
+    remainder is identically $a^3$. Consequently,
     \[
       \Pierce(a) = [c_1 - 1,\; c_1 + 1,\; c_2 - 1,\; c_2 + 1,\; \dots],
       \qquad c_1 = c, \quad c_{k+1} = c_k^3 - 3c_k.
     \]
   \item For \emph{every} integer $m \ge 2$, taking $c = 2m$ and applying
-    Theorem~\ref{thm:pierce-reflect} to $x_m = 1 - \alpha(m)$ yields
+    Lemma~\ref{lem:pierce-reflect} to $x_m = 1 - \alpha(m)$ yields
     \[
       \Pierce\bigl(\sqrt{m^2 - 1} - (m - 1)\bigr)
       = [1,\; c_1 - 1,\; c_1 + 1,\; c_2 - 1,\; c_2 + 1,\; \dots],
       \qquad c_1 = 2m, \quad c_{k+1} = c_k^3 - 3c_k.
     \]
 \end{enumerate}
-\end{theorem}
+\end{proposition}
 
 \begin{proof}
-Since $a^{-1} = c - a$ and $0 < a < 1/2 < 1$, we have $c - 1 < a^{-1} < c$, so
+We include the following short self-contained derivation of Shallit's formula~\cite{Sh84} for
+completeness. Since $a^{-1} = c - a$ and $0 < a < 1/2 < 1$, we have $c - 1 < a^{-1} < c$, so
 $b_1 = \lfloor a^{-1} \rfloor = c - 1$ and the first remainder is
 \[
   x_2 = 1 - (c - 1)a = 1 - (a^2 + 1) + a = a(1 - a).
@@ -524,11 +506,11 @@ second remainder gives
 \]
 Now $a' := a^3 \in (0, 1/8) \subset (0, 1/2)$ satisfies
 $a' + (a')^{-1} = (a + a^{-1})^3 - 3(a + a^{-1}) = c^3 - 3c \in \Z_{\ge 18}$, so induction
-completes Part~1. Part~2 follows immediately from Theorem~\ref{thm:pierce-reflect} with
+completes Part~1. Part~2 follows immediately from Lemma~\ref{lem:pierce-reflect} with
 $a = \alpha(m) \in (0, 1/2)$ and $c = 2m \ge 4$.
 \end{proof}
 
-\section{Formal Laurent Duality, Conditional Wick Rotation, and Obstruction Families}\label{sec:duality}
+\section{Formal Laurent Duality, the Substitution \texorpdfstring{$t \mapsto it$}{t -> it}, and Obstruction Families}\label{sec:duality}
 
 We now turn to the formal Laurent branching engine in $\Q((t))$ ($t = 1/b$) introduced
 in~\cite{LP26b}. Given $f(t) = \sum_{n=1}^\infty u_n t^n \in t\Q[[t]]$ with $u_1 > 0$, define
@@ -617,18 +599,18 @@ $b, 2b + 1$), then hit a boundary at $k = 3$ with odd tail order $s = 1$ and pos
 coefficient $\alpha_1 = +3/5$, producing $q_3^{(E)}(b) = 6b - 5$ versus $q_3^{(P)}(b) = 6b + 6$
 and triggering a degree jump to $d_4^{(P)} = 2$ ($q_4^{(P)}(b) = 10b^2 + 10b + 1$).
 
-\subsection{Conditional Wick-rotated \texorpdfstring{$t \mapsto it$}{t -> it} duality and obstruction families}
+\subsection{Conditional duality under the substitution \texorpdfstring{$t \mapsto it$}{t -> it} and obstruction families}
 
 For an odd power series $f(t) = t + \sum_{j=1}^\infty c_j t^{2j+1} \in t\Q[[t]]$ with $c_1 > 0$,
-define its Wick-rotated dual
+define its transformed dual under the substitution $t \mapsto it$:
 \[
   \tilde{f}(t) := -i\,f(it) = t + \sum_{j=1}^\infty (-1)^j c_j t^{2j+1}.
 \]
-Because $f_2(t)$ and $\tilde{f}_2(t)$ are power series in $u = t^2$, Wick duality reduces to
+Because $f_2(t)$ and $\tilde{f}_2(t)$ are power series in $u = t^2$, $t \mapsto it$ duality reduces to
 Theorem~\ref{thm:laurent-duality} in the variable $u$---\emph{conditioned} on the non-obstruction
 hypotheses holding at each step $k \ge 2$.
 
-\begin{theorem}[Conditional Wick-Rotated Duality and First-Breaking-Step Criterion]\label{thm:wick-conditional}
+\begin{theorem}[Conditional $t \mapsto it$ Duality and First-Breaking-Step Criterion]\label{thm:it-conditional}
 Let $f(t) = \sum_{j=0}^\infty c_j t^{2j+1}$ with $c_0 > 0$, $c_0^{-1} \in \Z$, and $c_1 > 0$, and
 let $\tilde{f}(t) = -i f(it)$. Write $u := t^2$ and $B := u^{-1} = b^2$. For a congruence class
 $b \equiv r \pmod M$ (working modulo a common modulus $M$ in $B$), let
@@ -649,7 +631,7 @@ $\tilde{F}_k(u) = -F_k(-u)$ on $B \equiv R \pmod M$.
     $\tilde{f}_j(t) = -F_j(-u)$ have odd $u$-order $d_j^{(u)}$ for $2 \le j \le k$, and write
     $1/F_k(u) = P_k(u^{-1}) + \sum_{s \ge s_k} \alpha_{k,s} u^s$ ($\alpha_{k,s_k} \neq 0$).
     \begin{enumerate}
-      \item[(a)] \emph{(Dual-branch Wick duality across $b^2 \bmod M$ and $-b^2 \bmod M$.)}
+      \item[(a)] \emph{(Dual-branch $t \mapsto it$ duality across $b^2 \bmod M$ and $-b^2 \bmod M$.)}
         Step $k$ preserves $u$-level Laurent duality between the Pierce branch of $\tilde{F}_k$
         on $B \equiv R_+ \pmod M$ and the Engel branch of $F_k$ on $B \equiv R_- \pmod M$---that
         is,
@@ -661,7 +643,7 @@ $\tilde{F}_k(u) = -F_k(-u)$ on $B \equiv R \pmod M$.
         ---if either $P_k(-r^2) \notin \Z$ or $s_k$ is even. Conversely, step $k$ is the
         \emph{first} breaking step of dual-branch duality on $b \equiv r \pmod M$ if and only if
         $P_k(-r^2) \in \Z$ and $s_k$ is \emph{odd}.
-      \item[(b)] \emph{(Same-branch Wick duality.)} Equality with the reflected Engel
+      \item[(b)] \emph{(Same-branch $t \mapsto it$ duality.)} Equality with the reflected Engel
         polynomial from the \emph{same} $b^2$-class $R_+$, namely
         $Q_k^{(P, R_+)}(b^2) = -Q_k^{(E, R_+)}(-b^2)$ together with
         $\tilde{F}_{k+1}(u) = -F_{k+1}(-u)$, holds on $b \equiv r \pmod M$ if and only if
@@ -674,12 +656,12 @@ $\tilde{F}_k(u) = -F_k(-u)$ on $B \equiv R \pmod M$.
       \frac{1}{F_2(u)} = \frac{1}{c_1} u^{-1} - \frac{c_2}{c_1^2}
       + \frac{c_2^2 - c_1 c_3}{c_1^3} u + \cdots,
     \]
-    so $P_2(B) = \frac{1}{c_1} B - \frac{c_2}{c_1^2}$. Then dual-branch Wick duality breaks
+    so $P_2(B) = \frac{1}{c_1} B - \frac{c_2}{c_1^2}$. Then dual-branch $t \mapsto it$ duality breaks
     immediately at step $k = 2$ on $b \equiv r \pmod M$ if and only if
     $P_2(-r^2) = -\frac{r^2}{c_1} - \frac{c_2}{c_1^2} \in \Z$ and the smallest index $s_u \ge 1$
     with $[u^{s_u}](1/F_2(u)) \neq 0$ is odd. In particular, whenever $c_1^{-1} \in \Z$,
     $c_2 = 0$, and $c_3 \neq 0$, we have $M = 1$ ($R_+ = R_- = 0$) and $P_2(0) = 0 \in \Z$, so
-    step~$2$ breaks Wick duality for \emph{every} integer $b$, with an immediate degree jump from
+    step~$2$ breaks $t \mapsto it$ duality for \emph{every} integer $b$, with an immediate degree jump from
     $2$ to $4$ on the Pierce side if $c_3 < 0$ (and on the Engel side if $c_3 > 0$).
 \end{enumerate}
 \end{theorem}
@@ -705,7 +687,7 @@ with $-Q_k^{(E, R_+)}(-b^2)$ identically on $b \equiv r \pmod M$ if and only if
 $Q_k^{(E, R_-)} = Q_k^{(E, R_+)}$.
 \end{proof}
 
-\begin{remark}[Mod-$3$ Congruence-Branch Counterexample]\label{rem:wick-mod3}
+\begin{remark}[Mod-$3$ Congruence-Branch Counterexample]\label{rem:it-mod3}
 Testing only $b^2 \bmod M$ (i.e., $P_k(r^2) \notin \Z$) is insufficient when
 $b^2 \not\equiv -b^2 \pmod M$. Consider $F(u) = \frac{3u}{1 + u + 3u^2}$ together with
 \[
@@ -724,11 +706,11 @@ modulo $M = 3$ are
   Q_2^{(P, 2)}(B) &= \frac{B - 2}{3}.
 \end{align*}
 For $b \equiv 0 \pmod 3$ ($b \ge 6$), $R_+ = R_- = 0$, $P_2(0) = \frac{1}{3} \notin \Z$, and
-exact Wick duality holds at step~$2$: $Q_2^{(P, 0)}(b^2) = \frac{b^2}{3} - 1 = -Q_2^{(E, 0)}(-b^2)$.
+exact $t \mapsto it$ duality holds at step~$2$: $Q_2^{(P, 0)}(b^2) = \frac{b^2}{3} - 1 = -Q_2^{(E, 0)}(-b^2)$.
 By contrast, for every $b \not\equiv 0 \pmod 3$ ($b \ge 4$), we have $R_+ = b^2 \bmod 3 = 1$
 while $R_- = (-b^2) \bmod 3 = 2$. Although $P_2(1) = \frac{2}{3} \notin \Z$, the dual class
 hits the boundary $P_2(-1) \equiv P_2(2) = 1 \in \Z$ with odd tail $s_2 = 1$, triggering
-Theorem~\ref{thm:wick-conditional}(2a) and~(3): $\gamma_2^{(P)}(1) = 0$ whereas
+Theorem~\ref{thm:it-conditional}(2a) and~(3): $\gamma_2^{(P)}(1) = 0$ whereas
 $\eta_2^{(E)}(2) = 1$. Consequently, for all $b \not\equiv 0 \pmod 3$ ($b \ge 4$),
 \[
   \Pierce\bigl(\tilde{f}(1/b)\bigr)
@@ -758,7 +740,7 @@ breaks at $k = 3$.
 \leavevmode
 \begin{enumerate}
   \item For every pair of integers $(b, h)$ with $b \ge 2$ and $1 \le h < b^2$, consider the
-    Wick-dual rational functions
+    rational functions paired under the substitution $t \mapsto it$:
     \[
       f_h(t) := t + \frac{t^3}{1 + h t^4}, \qquad
       \tilde{f}_h(t) := -i f_h(it) = t - \frac{t^3}{1 + h t^4}.
@@ -781,7 +763,7 @@ breaks at $k = 3$.
     \end{enumerate}
   \item \emph{(Even-tail survival at $k = 2$, breaking at $k = 3$.)} For
     $f(t) = t + \frac{t^3}{1 + t^6}$ and $\tilde{f}(t) = t - \frac{t^3}{1 - t^6}$, we have
-    $1/F_2(u) = u^{-1} + u^2$ ($s_u = 2$ even). For every integer $b \ge 2$, Wick duality
+    $1/F_2(u) = u^{-1} + u^2$ ($s_u = 2$ even). For every integer $b \ge 2$, $t \mapsto it$ duality
     survives the boundary hit at step~$2$ ($a_2^{(E)} = b^2 + 1$, $b_2^{(P)} = b^2 - 1$) and
     breaks at step~$3$ ($s_u = 1$ odd), yielding
     \[
@@ -1380,11 +1362,11 @@ $A_i \mid u_i(u_i + 2)$ are pairwise coprime and odd with $v_i' = 1$, satisfying
 Theorem~\ref{thm:k-menu-bound}(3) for every $k \ge 2$ (and $k = 1$ is trivial).
 \end{proof}
 
-By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, Wick duality holds \emph{unconditionally} for all
+By contrast, for $\sinh(1/b)$ and $\sin(1/b)$, $t \mapsto it$ duality holds for all
 $k \ge 1$ because no boundary hit ever occurs; we record their closed forms separately via the
 direct factorial product.
 
-\begin{proposition}[Unconditional Closed Forms for $\sin(1/b)$ and $\sinh(1/b)$]\label{prop:sin-sinh}
+\begin{proposition}[Closed Forms for $\sin(1/b)$ and $\sinh(1/b)$]\label{prop:sin-sinh}
 For all integers $b \ge 1$ (for $\sin$, cf.\ Shallit~\cite{Sh86}) and $b \ge 2$ (for $\sinh$),
 \begin{align*}
   \Pierce\bigl(\sin(1/b)\bigr) &= \bigl[b,\; 6b^2,\; 20b^2,\; 42b^2,\; \dots,\;
@@ -1457,7 +1439,7 @@ $\lfloor (3b + 5)/2 \rfloor$ across both residue classes modulo~$2$ (Table~\ref{
 
 \TableEngelCongruence
 
-\begin{proposition}[Unconditional Third-Digit Thresholds for $\sin(1/b)$ and $\arctan(1/b)$]\label{prop:trig-thresholds}
+\begin{proposition}[Certified Third-Digit Thresholds for $\sin(1/b)$ and $\arctan(1/b)$]\label{prop:trig-thresholds}
 The third-digit formulas of Theorem~\ref{thm:engel-rep} hold unconditionally for \emph{all}
 integers $b \ge 3$ in the case of $\sin(1/b)$ and for \emph{all} integers $b \ge 5$ (as well as
 $b = 3$) in the case of $\arctan(1/b)$.
@@ -1466,7 +1448,7 @@ $b = 3$) in the case of $\arctan(1/b)$.
 \begin{proof}
 For $t = 1/b$ ($b \ge 2$), the Taylor series of both $\sin(t)$ and $\arctan(t)$ are alternating
 with strictly decreasing term magnitudes, so the degree-$5$ and degree-$7$ partial sums
-bracket $x_1 = f(1/b)$ unconditionally:
+bracket $x_1 = f(1/b)$ for every $b \ge 2$:
 \[
   S_7(1/b) < f(1/b) < S_5(1/b),
 \]
@@ -1492,7 +1474,7 @@ respectively), whence $L_2(b) > \frac{1}{b+1}$ and $S_7(1/b) > \frac{1}{b+1}$. O
 $S_5(1/b) < \frac{1}{b}$ trivially for $b \ge 1$, and
 $b\,U_2^{\sin}(b) - 1 = \frac{-20b^4 - 20b^3 + b^2 + b}{120b^5} < 0$ while
 $b\,U_2^{\arctan}(b) - 1 = \frac{-5b^4 - 5b^3 + 3b^2 + 3b}{15b^5} < 0$ for all $b \ge 1$.
-Because the Engel map $x \mapsto (b+1)x - 1$ is strictly increasing, it follows unconditionally
+Because the Engel map $x \mapsto (b+1)x - 1$ is strictly increasing, it follows
 for every $b \ge 2$ that $a_1 = a_2 = b + 1$ and $L_3(b) < x_3 < U_3(b)$.
 
 To certify $a_3 = \lceil 1/x_3 \rceil = q_3(b)$, it suffices to prove
@@ -1545,7 +1527,7 @@ $P_{\mathrm{hi}}^{(r)}(b) := 2 D_5^{\arctan}(b) - (3b + c_r - 2) N_{U,3}^{\arcta
 \end{align*}
 Again, substituting $b = b_{\min}(r) + u$ ($u \ge 0$) produces strictly positive constant terms
 and entirely nonnegative coefficients in $u$ in all four polynomials, proving
-$a_3 = \lfloor (3b + 5)/2 \rfloor$ unconditionally for all $b \ge 5$ (and $b = 3$).
+$a_3 = \lfloor (3b + 5)/2 \rfloor$ for all $b \ge 5$ (and $b = 3$).
 \end{proof}
 
 \section{Computational Verification and Reproducibility}\label{sec:verify}
@@ -1563,7 +1545,7 @@ repository root verifies with $0$ errors:
     $m = 2^{r+1} - 1$ ($2 \le r \le 15$); $300$-step exact searches for all $42$ non-$(2^r + 1)$
     values in $2 \le m \le 49$ ($0$ hits on any $y(u_j)$); and all four late-entry examples in
     Remark~\ref{rem:late-entry}.
-  \item \emph{Theorems~\ref{thm:pierce-reflect}--\ref{thm:pell-pierce}:} all endpoints $1/k$
+  \item \emph{Lemma~\ref{lem:pierce-reflect} and Proposition~\ref{prop:pell-pierce}:} all endpoints $1/k$
     ($2 \le k \le 100$), all $3{,}043$ reduced fractions $p/q \in (0, 1)$ with $q \le 100$, the
     cubic Pierce recurrence for $c = 3$ and $2 \le m \le 35$, and $9$ certified odd-root pairs
     $\fracpart(\sqrt[r]{k}) \leftrightarrow \fracpart(\sqrt[r]{-k})$ ($r \in \{3, 5\}$,
@@ -1573,7 +1555,7 @@ repository root verifies with $0$ errors:
     and Propositions~\ref{prop:sin-sinh}--\ref{prop:trig-thresholds}:} $12$-step formal duality
     for $e^t - 1$ vs.\ $1 - e^{-t}$; all $22$ congruence branches of a generic non-boundary series
     at depth~$2$; the $k = 3$ odd-tail obstruction for $-\ln(1 - t)$ vs.\ $\ln(1 + t)$; the mod-$3$
-    Wick counterexample $F(u) = 3u/(1 + u + 3u^2)$ ($4 \le b \le 50$, including exact
+    $t \mapsto it$ counterexample $F(u) = 3u/(1 + u + 3u^2)$ ($4 \le b \le 50$, including exact
     \texttt{Fraction} Engel and Pierce sequences at $b = 4, 7$) and
     non-boundary branch-shift example $3u/(1 + 3u^2)$; all $22{,}100$ exact $(b, h)$ pairs
     ($2 \le b \le 40$, $1 \le h < b^2$) for Theorem~\ref{thm:obstruction-family} and all
@@ -1607,17 +1589,37 @@ repository root verifies with $0$ errors:
     fourteen polynomial inequalities in Proposition~\ref{prop:trig-thresholds}.
 \end{itemize}
 
+\subsection*{Disclosure statement}
+The author reports there are no competing interests to declare.
+
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding
+assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering
+assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
+proofs, certified exact computations, and scientific conclusions were independently verified and
+approved by the author, who takes full responsibility for the content of the publication.
+
 \begin{thebibliography}{9}
+
+\bibitem{BBDK96}
+J.~Barrionuevo, R.~M. Burton, K.~Dajani, and C.~Kraaikamp,
+\emph{Ergodic properties of generalized L\"uroth series},
+Acta Arith.\ \textbf{74} (1996), no.~4, 311--327, \doi{10.4064/aa-74-4-311-327}.
 
 \bibitem{ERS58}
 P.~Erd\H{o}s, A.~R\'enyi, and P.~Sz\"usz,
 \emph{On Engel's and Sylvester's series},
 Ann.\ Univ.\ Sci.\ Budapest.\ E\"otv\"os Sect.\ Math.\ \textbf{1} (1958), 7--32.
 
+\bibitem{ES91}
+P.~Erd\H{o}s and J.~O. Shallit,
+\emph{New bounds on the length of finite Pierce and Engel series},
+J.\ Th\'eor.\ Nombres Bordeaux \textbf{3} (1991), no.~1, 43--53, \doi{10.5802/jtnb.41}.
+
 \bibitem{Ga76}
 J.~Galambos,
 \emph{Representations of Real Numbers by Infinite Series},
-Lecture Notes in Mathematics, vol.~502, Springer-Verlag, Berlin, 1976.
+Lecture Notes in Mathematics, vol.~502, Springer-Verlag, Berlin, 1976, \doi{10.1007/BFb0081642}.
 
 \bibitem{LP26}
 N.~Le\'on Parra,
@@ -1629,6 +1631,16 @@ N.~Le\'on Parra,
 \emph{Formal Laurent dichotomies, L\"uroth perturbations, and $m$-bonacci remainder chains for
 concatenation constants},
 preprint, 2026.
+
+\bibitem{Lu83}
+J.~L\"uroth,
+\emph{Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe},
+Math.\ Ann.\ \textbf{21} (1883), 411--423, \doi{10.1007/BF01443883}.
+
+\bibitem{Sh84}
+J.~O. Shallit,
+\emph{Some predictable Pierce expansions},
+Fibonacci Quart.\ \textbf{22} (1984), no.~4, 332--335, \doi{10.1080/00150517.1984.12429869}.
 
 \bibitem{Sh86}
 J.~O. Shallit,
