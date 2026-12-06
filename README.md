@@ -118,11 +118,11 @@ Every built-in map is validated against **eight** OEIS reference sequences (6 ex
 
 | Manuscript | Focus & main proved results | Source & verifier |
 | :--- | :--- | :--- |
-| **Paper 1** (`v1.0.11`) | Dual three-regime Pierce–Engel perturbation classification across Champernowne, $k$-Fibonacci, geometric, Jacobsthal, Chebyshev, and Copeland–Erdős; residue algebraic structure & QR non-convergence. | [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) |
+| **Paper 1** (preprint) | Dual three-regime Pierce–Engel perturbation classification across Champernowne, $k$-Fibonacci, geometric, Jacobsthal, Chebyshev, and Copeland–Erdős; residue algebraic structure & conditional QR non-convergence. | [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) |
 | **Paper 2** (`v1.0.17`) | Unified formal Laurent theory (`ceexp.laurent`) across Pierce, Engel & Lüroth; general Lüroth perturbation theorem; $m$-bonacci eventual period $L = \operatorname{lcm}(1, \dots, D_m(m))$; exact $O(\sqrt{t})$ Lüroth block sum. | [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) |
 | **Paper 3** | Doubly-exponential Lüroth trap $T_L^3(y(u)) = y(2u^2 - 1)$ & $2$-adic no-late-entry obstruction; Pierce reflection involution; formal/Wick Laurent duality & obstruction family $f_h(t)$; bijective divisor parametrization, fixed-ratio/joint density, and $k$-menu $2^{k-1}$ dependence bound. | [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) · [`paper3/verify_paper3.py`](paper3/verify_paper3.py) |
 | **Paper 4** | Fermat–CRT residue identities & exact cofactor biases; punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1,\dots,n)$ ($\lim \rho_h(2)^{1/h} = 2/e$ vs. conditional $b^{-h}$); macro-lag sign-flip law & permanent-positivity thresholds $N_+(h)$ certified through $h = 256$; $\mathcal{P}_b$-adic extinction. | [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) · [`paper4/verify_paper4.py`](paper4/verify_paper4.py) |
-| **Paper 5 (JOSS)** | Software paper documenting `ceexp`'s interval-cylinder guarantees, portable `schema_version = 2` certificates, 10M-digit scalability, and audio/CODATA applications. | [`paper/paper.md`](paper/paper.md) · [`paper/reproduce_joss_table.py`](paper/reproduce_joss_table.py) |
+| **Paper 5 (JOSS)** | Software paper documenting `ceexp` (`v1.5.0` on Zenodo) interval-cylinder guarantees, portable `schema_version = 2` certificates, 10M-digit scalability, and audio/CODATA applications. | [`paper/paper.md`](paper/paper.md) · [`paper/reproduce_joss_table.py`](paper/reproduce_joss_table.py) |
 
 ---
 
@@ -150,8 +150,9 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## How to cite
 
-- **Zenodo Concept DOI (always resolves to the latest release):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
-- Structured metadata: [`CITATION.cff`](CITATION.cff)
+- **Software (`ceexp` `v1.5.0`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+- **Paper 1 companion preprint (`LP26` in [`refs/self.bib`](refs/self.bib)):** [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf)
+- Structured software metadata: [`CITATION.cff`](CITATION.cff)
 
 ## Resumen en español
 
