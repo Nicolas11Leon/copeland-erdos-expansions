@@ -45,27 +45,47 @@ jobs:
           python-version: "3.12"
       - name: Install mypy and ruff
         run: pip install mypy ruff
-      - name: Static checks on src/ceexp, tests, benchmarks, and research scripts
+      - name: Static checks on src/ceexp, tests, scripts, benchmarks, and research scripts
         run: |
-          ruff check --select E,F,W --ignore E501 src/ceexp tests benchmarks paper/reproduce_joss_table.py paper/reproduce_applications.py paper6/verify_paper6.py paper7/verify_paper7.py
+          ruff check --select E,F,W --ignore E501 src/ceexp tests scripts/bibcheck.py benchmarks paper/reproduce_joss_table.py paper/reproduce_applications.py paper6/verify_paper6.py paper7/verify_paper7.py
           mypy --ignore-missing-imports --warn-unused-ignores --warn-redundant-casts --disallow-untyped-defs src/ceexp
 
   verify-research:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [stdlib, gmpy2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install optional gmpy2 for gmpy2 backend
+        if: matrix.backend == 'gmpy2'
+        run: pip install gmpy2
+      - name: Verify Papers 3, 4, 6, 7, and JOSS reproduction scripts (${{ matrix.backend }})
+        run: |
+          python3 paper3/verify_paper3.py
+          python3 paper4/verify_paper4.py
+          PYTHONPATH=src python3 paper6/verify_paper6.py
+          PYTHONPATH=src python3 paper7/verify_paper7.py
+          PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify
+          PYTHONPATH=src python3 paper/reproduce_applications.py --verify
+
+  bibcheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install optional gmpy2 for fast JOSS 1M-digit verification
-        run: pip install gmpy2
-      - name: Verify Papers 3, 4, 7, and JOSS reproduction scripts
-        run: |
-          python3 paper3/verify_paper3.py
-          python3 paper4/verify_paper4.py
-          PYTHONPATH=src python3 paper7/verify_paper7.py
-          PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify
-          PYTHONPATH=src python3 paper/reproduce_applications.py --verify
+      - name: Offline bibliography format, duplicate, and structural check
+        continue-on-error: false
+        run: python3 scripts/bibcheck.py --offline
+      - name: Online bibliography verification against Crossref/DataCite & arXiv
+        continue-on-error: false
+        run: python3 scripts/bibcheck.py --online --verbose
 
   build-package:
     runs-on: ubuntu-latest
