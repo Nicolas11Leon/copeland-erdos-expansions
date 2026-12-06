@@ -1,0 +1,130 @@
+{
+  "entries": {
+    "Be40": {
+      "author": "A. S. Besicovitch",
+      "title": "On the linear independence of fractional powers of integers",
+      "year": 1940,
+      "verified_against": "J. London Math. Soc. 15 (1940), 3-6; Crossref DOI 10.1112/jlms/s1-15.1.3"
+    },
+    "CE46": {
+      "author": "A. H. Copeland and P. Erdos",
+      "title": "Note on normal numbers",
+      "year": 1946,
+      "verified_against": "Bull. Amer. Math. Soc. 52 (1946), 857-860; Crossref DOI 10.1090/S0002-9904-1946-08657-7"
+    },
+    "Ch33": {
+      "author": "D. G. Champernowne",
+      "title": "The construction of decimals normal in the scale of ten",
+      "year": 1933,
+      "verified_against": "J. London Math. Soc. 8 (1933), 254-260; Crossref DOI 10.1112/jlms/s1-8.4.254"
+    },
+    "Co64": {
+      "author": "J. H. E. Cohn",
+      "title": "On square Fibonacci numbers",
+      "year": 1964,
+      "verified_against": "J. London Math. Soc. 39 (1964), 537-540; zbMATH 0121.04404"
+    },
+    "DFI95": {
+      "author": "W. Duke, J. B. Friedlander, and H. Iwaniec",
+      "title": "Equidistribution of roots of a quadratic congruence to prime moduli",
+      "year": 1995,
+      "verified_against": "Ann. of Math. (2) 141 (1995), 423-441; Crossref DOI 10.2307/2118527"
+    },
+    "DK02": {
+      "author": "K. Dajani and C. Kraaikamp",
+      "title": "Ergodic Theory of Numbers",
+      "year": 2002,
+      "verified_against": "Carus Mathematical Monographs 29, MAA, 2002; Crossref DOI 10.5948/upo9781614440277"
+    },
+    "EP85": {
+      "author": "P. Erdos and C. Pomerance",
+      "title": "On the normal number of prime factors of phi(n)",
+      "year": 1985,
+      "verified_against": "Rocky Mountain J. Math. 15 (1985), 343-352; Crossref DOI 10.1216/rmj-1985-15-2-343"
+    },
+    "ERS58": {
+      "author": "P. Erdos, A. Renyi, and P. Szusz",
+      "title": "On Engel's and Sylvester's series",
+      "year": 1958,
+      "verified_against": "Ann. Univ. Sci. Budapest. Eotvos Sect. Math. 1 (1958), 7-32; zbMATH 0107.27002 (no Crossref DOI)"
+    },
+    "JV69": {
+      "author": "H. Jager and C. de Vroedt",
+      "title": "Luroth series and their ergodic properties",
+      "year": 1969,
+      "verified_against": "Indag. Math. 31 (1969), 31-42; Crossref DOI 10.1016/1385-7258(69)90023-7"
+    },
+    "KN74": {
+      "author": "L. Kuipers and H. Niederreiter",
+      "title": "Uniform Distribution of Sequences",
+      "year": 1974,
+      "verified_against": "Wiley-Interscience, New York, 1974; ISBN 978-0-471-51045-1, zbMATH 0281.10001"
+    },
+    "KP05": {
+      "author": "P. Kurlberg and C. Pomerance",
+      "title": "On the periods of linear congruential and power generators",
+      "year": 2005,
+      "verified_against": "Acta Arith. 119 (2005), 149-169; Crossref DOI 10.4064/aa119-2-2"
+    },
+    "LMT93": {
+      "author": "R. Lidl, G. L. Mullen, and G. Turnwald",
+      "title": "Dickson Polynomials",
+      "year": 1993,
+      "verified_against": "Pitman Monographs and Surveys in Pure and Applied Mathematics 65, Longman, 1993; ISBN 978-0-582-09119-1"
+    },
+    "Mo12": {
+      "author": "P. Moree",
+      "title": "Artin's primitive root conjecture -- a survey",
+      "year": 2012,
+      "verified_against": "Integers 12 (2012), A13; zbMATH 1271.11002 and Crossref DOI 10.1515/integers-2012-0043"
+    },
+    "Na82": {
+      "author": "M. Nair",
+      "title": "On Chebyshev-type inequalities for primes",
+      "year": 1982,
+      "verified_against": "Amer. Math. Monthly 89 (1982), 126-129; Crossref DOI 10.1080/00029890.1982.11995398"
+    },
+    "OEIS": {
+      "author": "OEIS Foundation Inc.",
+      "title": "The On-Line Encyclopedia of Integer Sequences",
+      "year": null,
+      "verified_against": "Official living database https://oeis.org (no DOI)"
+    },
+    "PR": {
+      "author": "C. Doty-Humphrey",
+      "title": "PractRand",
+      "year": 2018,
+      "verified_against": "Official software distribution v0.94 at https://pracrand.sourceforge.net (no DOI)"
+    },
+    "RS62": {
+      "author": "J. B. Rosser and L. Schoenfeld",
+      "title": "Approximate formulas for some functions of prime numbers",
+      "year": 1962,
+      "verified_against": "Illinois J. Math. 6 (1962), 64-94; Crossref DOI 10.1215/ijm/1255631807"
+    },
+    "Ri66": {
+      "author": "C. Richaud",
+      "title": "Sur la resolution des equations x^2 - Ay^2 = 1",
+      "year": 1866,
+      "verified_against": "Atti Accad. Pontif. Nuovi Lincei 19 (1866), 177-182; historical 19th-century memoir (no DOI)"
+    },
+    "Ri90": {
+      "author": "Rivlin",
+      "title": "Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory",
+      "year": 1990,
+      "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified by external audit and Wiley catalog."
+    },
+    "Sh86": {
+      "author": "J. O. Shallit",
+      "title": "Metric theory of Pierce expansions",
+      "year": 1986,
+      "verified_against": "Fibonacci Quart. 24 (1986), 22-40; Crossref DOI 10.1080/00150517.1986.12429786"
+    },
+    "St12": {
+      "author": "R. P. Stanley",
+      "title": "Enumerative Combinatorics, Volume 1",
+      "year": 2012,
+      "verified_against": "2nd ed., Cambridge Studies in Advanced Mathematics 49, Cambridge Univ. Press, 2012; ISBN 978-1-107-01542-5"
+    }
+  }
+}

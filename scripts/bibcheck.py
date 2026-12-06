@@ -14,7 +14,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
+import difflib
 import json
 from pathlib import Path
 import re
@@ -151,6 +153,17 @@ USER_AGENT = (
     "(https://github.com/Nicolas11Leon/copeland-erdos-expansions; "
     "mailto:leonparranicolas@gmail.com)"
 )
+AUTHOR_STOPWORDS = frozenset(
+    {"and", "und", "et", "van", "von", "de", "la", "del", "der", "den", "da", "di", "le"}
+)
+TITLE_FALLBACK_STOPWORDS = frozenset(
+    {"an", "and", "as", "at", "by", "for", "in", "is", "it", "its", "of", "on", "or", "the", "to", "via"}
+)
+DEFAULT_ALLOWLIST_PATH = Path(__file__).resolve().parent / "bibcheck_allowlist.json"
+TITLE_SEQ_MIN_SIMILARITY = 0.70
+TITLE_KW_MIN_RATIO = 0.60
+SELF_TITLE_MIN_SIMILARITY = 0.80
+YEAR_MAX_DRIFT = 1
 
 
 @dataclass(frozen=True)
@@ -164,6 +177,7 @@ class IdentifierOccurrence:
     authors_text: str
     title_text: str
     context_text: str
+    year_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -179,15 +193,18 @@ class BibEntry:
     dois: tuple[str, ...]
     arxiv_ids: tuple[str, ...]
     has_url: bool
+    entry_type: str = ""
+    path: Path | None = None
 
 
 @dataclass(frozen=True)
 class RemoteMetadata:
-    """Author surnames and title returned by Crossref, DataCite, or arXiv."""
+    """Author surnames, title, and publication year from a remote registry."""
 
     source: str
     authors: tuple[str, ...]
     title: str
+    year: int | None = None
 
 
 def _clean_doi(raw: str) -> str:
@@ -200,13 +217,44 @@ def _clean_doi(raw: str) -> str:
     return doi
 
 
+def _replace_texorpdfstring(text: str) -> str:
+    """Replace ``\\texorpdfstring{tex}{pdf}`` with its plain PDF fallback."""
+    out: list[str] = []
+    idx = 0
+    marker = "\\texorpdfstring"
+    n = len(text)
+    while idx < n:
+        pos = text.find(marker, idx)
+        if pos == -1:
+            out.append(text[idx:])
+            break
+        out.append(text[idx:pos])
+        cur = pos + len(marker)
+        while cur < n and text[cur].isspace():
+            cur += 1
+        if cur < n and text[cur] == "{":
+            _, cur = _extract_braced_value(text, cur)
+            while cur < n and text[cur].isspace():
+                cur += 1
+            if cur < n and text[cur] == "{":
+                fallback, cur = _extract_braced_value(text, cur)
+                out.append(f" {fallback} ")
+                idx = cur
+                continue
+        out.append(marker)
+        idx = pos + len(marker)
+    return "".join(out)
+
+
 def strip_latex_accents(text: str) -> str:
     """Convert LaTeX diacritics and commands into plain ASCII-friendly text."""
+    s = _replace_texorpdfstring(text)
     # Braced and unbraced LaTeX accent commands such as {\"u}, \H{o}, \'e, \"u
-    s = re.sub(r"\{\\(?:['\"`^~.=Huvckrb])\{?([A-Za-z])\}?\}", r"\1", text)
+    s = re.sub(r"\{\\(?:['\"`^~.=Huvckrb])\{?([A-Za-z])\}?\}", r"\1", s)
     s = re.sub(r"\\(?:['\"`^~.=Huvckrb])\{([A-Za-z])\}", r"\1", s)
     s = re.sub(r"\\(?:['\"`^~.=])([A-Za-z])", r"\1", s)
     s = re.sub(r"\\(?:emph|textit|textbf|texttt|url|doi|text)\{([^{}]*)\}", r" \1 ", s)
+    s = s.replace("\\\\", " ").replace(r"\&", " ").replace(r"\_", " ")
     s = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?", " ", s)
     s = s.replace("{", "").replace("}", "").replace("~", " ")
     # Fold Unicode combining marks (e.g., ö -> o, ó -> o)
@@ -215,10 +263,30 @@ def strip_latex_accents(text: str) -> str:
     return re.sub(r"\s+", " ", folded).strip()
 
 
+def normalize_title(text: str) -> str:
+    """Normalize a LaTeX or Unicode title to lowercase alphanumeric words."""
+    clean = strip_latex_accents(text).lower()
+    return re.sub(r"[^a-z0-9]+", " ", clean).strip()
+
+
 def _tokenize_words(text: str) -> set[str]:
     """Return lowercase alphanumeric tokens from normalized text."""
     clean = strip_latex_accents(text).lower()
     return set(re.findall(r"[a-z0-9]{2,}", clean))
+
+
+def _author_tokens(text: str) -> set[str]:
+    """Return normalized author surname/name tokens, excluding conjunctions and particles."""
+    return {w for w in _tokenize_words(text) if w not in AUTHOR_STOPWORDS}
+
+
+def _title_keywords(text: str) -> set[str]:
+    """Return significant title keywords (>=4 chars, excluding stopwords)."""
+    words = _tokenize_words(text)
+    kw = {w for w in words if len(w) >= 4 and w not in STOPWORDS}
+    if kw:
+        return kw
+    return {w for w in words if w not in TITLE_FALLBACK_STOPWORDS}
 
 
 def extract_dois(text: str) -> list[str]:
@@ -341,6 +409,7 @@ def parse_bibtex_entries(text: str) -> list[BibEntry]:
                 dois=tuple(dois),
                 arxiv_ids=tuple(arxiv_ids),
                 has_url=has_url,
+                entry_type=entry_type,
             )
         )
         idx = end_idx
@@ -397,6 +466,7 @@ def parse_tex_bibitems(text: str) -> list[BibEntry]:
                     dois=dois,
                     arxiv_ids=arxiv_ids,
                     has_url=has_url,
+                    entry_type="bibitem",
                 )
             )
     return entries
@@ -431,14 +501,32 @@ def discover_files(paths: list[str] | None) -> list[Path]:
     return unique
 
 
-def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
-    """Run offline checks on one ``.tex`` or ``.bib`` file and collect identifiers."""
+def _analyze_file_with_entries(
+    path: Path,
+) -> tuple[list[str], list[IdentifierOccurrence], list[BibEntry]]:
+    """Run offline checks on one ``.tex`` or ``.bib`` file and return parsed entries."""
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
     occurrences: list[IdentifierOccurrence] = []
 
     is_bib = path.suffix.lower() == ".bib"
-    entries = parse_bibtex_entries(text) if is_bib else parse_tex_bibitems(text)
+    parsed_entries = parse_bibtex_entries(text) if is_bib else parse_tex_bibitems(text)
+    entries = [
+        BibEntry(
+            source_kind=e.source_kind,
+            key=e.key,
+            raw_text=e.raw_text,
+            authors_text=e.authors_text,
+            title_text=e.title_text,
+            year_text=e.year_text,
+            dois=e.dois,
+            arxiv_ids=e.arxiv_ids,
+            has_url=e.has_url,
+            entry_type=e.entry_type,
+            path=path,
+        )
+        for e in parsed_entries
+    ]
 
     if is_bib and not entries and text.strip():
         errors.append(f"{path}: BibTeX file contains no parseable entries")
@@ -496,6 +584,7 @@ def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
                     authors_text=entry.authors_text,
                     title_text=entry.title_text,
                     context_text=entry.raw_text,
+                    year_text=entry.year_text,
                 )
             )
 
@@ -519,6 +608,7 @@ def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
                     authors_text=entry.authors_text,
                     title_text=entry.title_text,
                     context_text=entry.raw_text,
+                    year_text=entry.year_text,
                 )
             )
 
@@ -576,6 +666,12 @@ def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
                 )
             )
 
+    return errors, occurrences, entries
+
+
+def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
+    """Run offline checks on one ``.tex`` or ``.bib`` file and collect identifiers."""
+    errors, occurrences, _ = _analyze_file_with_entries(path)
     return errors, occurrences
 
 
@@ -604,6 +700,41 @@ def _http_get(url: str, timeout: float, retries: int = 3) -> tuple[int, bytes]:
     return 500, b""
 
 
+def _extract_crossref_year(msg: dict[str, object]) -> int | None:
+    """Extract the earliest publication year from a Crossref work payload."""
+    for field in ("issued", "published-print", "published-online", "published"):
+        val = msg.get(field)
+        if isinstance(val, dict):
+            parts = val.get("date-parts")
+            if isinstance(parts, list) and parts and isinstance(parts[0], list) and parts[0]:
+                yr = parts[0][0]
+                if isinstance(yr, int):
+                    return yr
+    return None
+
+
+def _parse_crossref_work(
+    msg: dict[str, object], *, source: str = "Crossref"
+) -> RemoteMetadata:
+    """Convert a Crossref ``message`` work dict into ``RemoteMetadata``."""
+    authors: list[str] = []
+    raw_authors = msg.get("author") or []
+    if isinstance(raw_authors, list):
+        for author in raw_authors:
+            if isinstance(author, dict):
+                family = str(author.get("family") or author.get("name") or "")
+                if family:
+                    authors.append(family)
+    raw_titles = msg.get("title") or []
+    title = str(raw_titles[0]) if isinstance(raw_titles, list) and raw_titles else ""
+    raw_subtitles = msg.get("subtitle") or []
+    if isinstance(raw_subtitles, list) and raw_subtitles and raw_subtitles[0]:
+        sub = str(raw_subtitles[0])
+        title = f"{title}: {sub}" if title else sub
+    year = _extract_crossref_year(msg)
+    return RemoteMetadata(source=source, authors=tuple(authors), title=title, year=year)
+
+
 def fetch_doi_metadata(doi: str, timeout: float) -> RemoteMetadata:
     """Query Crossref (and DataCite on 404) for official DOI metadata."""
     encoded = urllib.parse.quote(doi, safe="/")
@@ -611,28 +742,29 @@ def fetch_doi_metadata(doi: str, timeout: float) -> RemoteMetadata:
     status, body = _http_get(cr_url, timeout=timeout)
     if status == 200:
         msg = json.loads(body.decode("utf-8"))["message"]
-        authors: list[str] = []
-        for author in msg.get("author", []):
-            family = author.get("family") or author.get("name") or ""
-            if family:
-                authors.append(family)
-        titles = msg.get("title") or []
-        title = titles[0] if titles else ""
-        return RemoteMetadata(source="Crossref", authors=tuple(authors), title=title)
+        return _parse_crossref_work(msg, source="Crossref")
 
     if status == 404:
         dc_url = f"https://api.datacite.org/dois/{encoded}"
         dc_status, dc_body = _http_get(dc_url, timeout=timeout)
         if dc_status == 200:
             attrs = json.loads(dc_body.decode("utf-8"))["data"]["attributes"]
-            authors = []
+            authors: list[str] = []
             for creator in attrs.get("creators", []):
                 name = creator.get("familyName") or creator.get("name") or ""
                 if name:
                     authors.append(name)
             titles = attrs.get("titles") or []
             title = titles[0].get("title", "") if titles else ""
-            return RemoteMetadata(source="DataCite", authors=tuple(authors), title=title)
+            pub_year = attrs.get("publicationYear")
+            year = (
+                int(pub_year)
+                if isinstance(pub_year, (int, str)) and str(pub_year).isdigit()
+                else None
+            )
+            return RemoteMetadata(
+                source="DataCite", authors=tuple(authors), title=title, year=year
+            )
         raise RuntimeError(f"DOI '{doi}' not found on Crossref or DataCite (HTTP 404)")
 
     raise RuntimeError(f"Crossref returned HTTP {status} for DOI '{doi}'")
@@ -666,29 +798,89 @@ def fetch_arxiv_metadata(arxiv_id: str, timeout: float) -> RemoteMetadata:
             parts = name_el.text.strip().split()
             if parts:
                 authors.append(parts[-1])
-    return RemoteMetadata(source="arXiv", authors=tuple(authors), title=title)
+    pub_el = entry.find("atom:published", ns)
+    year: int | None = None
+    if pub_el is not None and pub_el.text:
+        ym = re.match(r"(\d{4})", pub_el.text.strip())
+        if ym:
+            year = int(ym.group(1))
+    return RemoteMetadata(source="arXiv", authors=tuple(authors), title=title, year=year)
+
+
+def fetch_bibliographic_metadata(
+    entry: BibEntry, timeout: float
+) -> RemoteMetadata | None:
+    """Query Crossref bibliographic search for an external entry lacking DOI/arXiv."""
+    clean_authors = re.sub(r"[,;\s]+$", "", strip_latex_accents(entry.authors_text))
+    clean_title = strip_latex_accents(entry.title_text)
+    parts = [p for p in (clean_authors, clean_title, entry.year_text or "") if p]
+    query = " ".join(parts).strip() or strip_latex_accents(entry.raw_text)
+    url = (
+        "https://api.crossref.org/works?query.bibliographic="
+        + urllib.parse.quote(query)
+        + "&rows=1"
+    )
+    status, body = _http_get(url, timeout=timeout)
+    if status != 200:
+        raise RuntimeError(f"Crossref bibliographic search returned HTTP {status}")
+    items = json.loads(body.decode("utf-8")).get("message", {}).get("items", [])
+    if not items:
+        return None
+    return _parse_crossref_work(items[0], source="Crossref-search")
 
 
 def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple[bool, str]:
-    """Check whether cited author surnames or title keywords match remote metadata."""
-    remote_author_tokens = _tokenize_words(" ".join(remote.authors))
-    remote_title_tokens = {
-        w for w in _tokenize_words(remote.title) if len(w) >= 4 and w not in STOPWORDS
-    }
+    """Verify strict author, title, and publication-year match against remote metadata."""
+    remote_author_tokens = _author_tokens(" ".join(remote.authors))
+    remote_title_tokens = _title_keywords(remote.title)
 
     if occ.entry_key is not None:
-        cited_author_tokens = _tokenize_words(occ.authors_text)
-        cited_title_tokens = {
-            w for w in _tokenize_words(occ.title_text) if len(w) >= 4 and w not in STOPWORDS
-        }
+        cited_author_tokens = _author_tokens(occ.authors_text)
         author_overlap = sorted(cited_author_tokens & remote_author_tokens)
+        if remote_author_tokens and not author_overlap:
+            return (
+                False,
+                f"author mismatch: cited {occ.authors_text!r} vs "
+                f"{remote.source} {list(remote.authors)!r}",
+            )
+
+        cited_title_tokens = _title_keywords(occ.title_text)
         title_overlap = sorted(cited_title_tokens & remote_title_tokens)
-        if author_overlap or title_overlap:
-            return True, f"authors={author_overlap}, title_keywords={title_overlap}"
+        if not title_overlap:
+            return (
+                False,
+                f"title mismatch (0 overlapping keywords): cited {occ.title_text!r} "
+                f"vs {remote.source} {remote.title!r}",
+            )
+
+        cited_title_norm = normalize_title(occ.title_text)
+        remote_title_norm = normalize_title(remote.title)
+        seq_ratio = difflib.SequenceMatcher(None, cited_title_norm, remote_title_norm).ratio()
+        kw_ratio = len(title_overlap) / len(cited_title_tokens)
+        min_kw = 2 if len(cited_title_tokens) >= 2 else 1
+        title_ok = seq_ratio >= TITLE_SEQ_MIN_SIMILARITY or (
+            kw_ratio >= TITLE_KW_MIN_RATIO and len(title_overlap) >= min_kw
+        )
+        if not title_ok:
+            return (
+                False,
+                f"title similarity too low (seq={seq_ratio:.2f}, "
+                f"keywords={len(title_overlap)}/{len(cited_title_tokens)}): "
+                f"cited {occ.title_text!r} vs {remote.source} {remote.title!r}",
+            )
+
+        if occ.year_text is not None and remote.year is not None:
+            cited_year = int(occ.year_text)
+            if abs(cited_year - remote.year) > YEAR_MAX_DRIFT:
+                return (
+                    False,
+                    f"year mismatch: cited {cited_year} vs {remote.source} {remote.year}",
+                )
+
+        author_info = author_overlap if remote_author_tokens else ["unavailable-in-remote"]
         return (
-            False,
-            f"cited ({occ.authors_text!r} / {occ.title_text!r}) did not match "
-            f"{remote.source} ({list(remote.authors)!r} / {remote.title!r})",
+            True,
+            f"authors={author_info}, title_keywords={title_overlap}, seq={seq_ratio:.2f}",
         )
 
     # Inline reference outside bibliography block: check surrounding context tokens
@@ -702,12 +894,165 @@ def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple
     )
 
 
+def is_self_citation(entry: BibEntry) -> bool:
+    """Return True if *entry* is an author self-citation (``LP26*`` or León/Leon)."""
+    if entry.key.startswith("LP26"):
+        return True
+    norm_authors = strip_latex_accents(entry.authors_text).lower()
+    author_tokens = set(re.findall(r"[a-z]+", norm_authors))
+    return "leon" in author_tokens
+
+
+def _extract_latex_title(text: str) -> str | None:
+    """Extract the argument of ``\\title{...}`` (or ``\\title[short]{...}``)."""
+    m = re.search(r"\\title\b", text)
+    if not m:
+        return None
+    idx = m.end()
+    n = len(text)
+    while idx < n and text[idx].isspace():
+        idx += 1
+    if idx < n and text[idx] == "[":
+        close_sq = text.find("]", idx + 1)
+        if close_sq == -1:
+            return None
+        idx = close_sq + 1
+        while idx < n and text[idx].isspace():
+            idx += 1
+    if idx < n and text[idx] == "{":
+        val, _ = _extract_braced_value(text, idx)
+        return val.strip()
+    return None
+
+
+def _extract_citation_cff_title(repo_root: Path) -> str | None:
+    """Read the top-level ``title:`` field from ``CITATION.cff`` if present."""
+    cff = repo_root / "CITATION.cff"
+    if not cff.is_file():
+        return None
+    for line in cff.read_text(encoding="utf-8").splitlines():
+        m = re.match(r'^title:\s*["\']?(.+?)["\']?\s*$', line)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
+def discover_manuscript_titles(repo_root: Path) -> dict[Path, str]:
+    """Read real ``\\title{...}`` strings from ``paper/expansions-copeland-erdos.tex`` and ``paper*/*.tex``."""
+    titles: dict[Path, str] = {}
+    candidates: list[Path] = []
+    main_p1 = repo_root / "paper" / "expansions-copeland-erdos.tex"
+    if main_p1.is_file():
+        candidates.append(main_p1)
+    for paper_dir in sorted(repo_root.glob("paper*")):
+        if paper_dir.is_dir():
+            for tex in sorted(paper_dir.glob("*.tex")):
+                if tex not in candidates:
+                    candidates.append(tex)
+    for tex in candidates:
+        raw_title = _extract_latex_title(tex.read_text(encoding="utf-8"))
+        if raw_title:
+            titles[tex] = raw_title
+    return titles
+
+
+def check_self_citations(
+    repo_root: Path,
+    entries: Sequence[BibEntry | tuple[Path, BibEntry]],
+) -> list[str]:
+    """Verify that every self-citation matches a real manuscript title (>= 0.80)."""
+    manuscript_titles = discover_manuscript_titles(repo_root)
+    if not manuscript_titles:
+        return []
+    norm_manuscripts = {p: normalize_title(t) for p, t in manuscript_titles.items()}
+    cff_title = _extract_citation_cff_title(repo_root)
+
+    errors: list[str] = []
+    for item in entries:
+        if isinstance(item, tuple):
+            loc, entry = item
+        else:
+            entry = item
+            loc = entry.path or Path("<entry>")
+        if not is_self_citation(entry):
+            continue
+
+        cited_norm = normalize_title(entry.title_text)
+        if entry.entry_type == "software" and cff_title:
+            cff_ratio = difflib.SequenceMatcher(
+                None, cited_norm, normalize_title(cff_title)
+            ).ratio()
+            if cff_ratio >= SELF_TITLE_MIN_SIMILARITY:
+                continue
+
+        best_ratio = max(
+            difflib.SequenceMatcher(None, cited_norm, real_norm).ratio()
+            for real_norm in norm_manuscripts.values()
+        )
+        if best_ratio < SELF_TITLE_MIN_SIMILARITY:
+            errors.append(
+                f"{loc} [{entry.key}]: self-citation title mismatch "
+                f"(best SequenceMatcher={best_ratio:.2f} < {SELF_TITLE_MIN_SIMILARITY:.2f}): "
+                f"{entry.title_text!r}"
+            )
+    return errors
+
+
+def load_allowlist(allowlist_path: Path | None = None) -> dict[str, dict[str, object]]:
+    """Load verified no-ID external entries from ``scripts/bibcheck_allowlist.json``."""
+    path = allowlist_path or DEFAULT_ALLOWLIST_PATH
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    raw_entries = data.get("entries", {})
+    if not isinstance(raw_entries, dict):
+        raise ValueError(f"Invalid allowlist schema in {path}: 'entries' must be an object")
+    return {str(k): v for k, v in raw_entries.items() if isinstance(v, dict)}
+
+
+def allowlist_matches(entry: BibEntry, spec: dict[str, object]) -> tuple[bool, str]:
+    """Verify that a no-ID *entry* matches its allowlist metadata specification."""
+    year_val = spec.get("year")
+    allow_year = int(year_val) if isinstance(year_val, int) else None
+    remote = RemoteMetadata(
+        source="allowlist",
+        authors=(str(spec.get("author") or ""),),
+        title=str(spec.get("title") or ""),
+        year=allow_year,
+    )
+    occ = IdentifierOccurrence(
+        kind="allowlist",
+        value=entry.key,
+        path=entry.path or Path("<entry>"),
+        entry_key=entry.key,
+        authors_text=entry.authors_text,
+        title_text=entry.title_text,
+        context_text=entry.raw_text,
+        year_text=entry.year_text,
+    )
+    return metadata_matches(occ, remote)
+
+
+def _find_repo_root(files: Sequence[Path]) -> Path:
+    """Locate the repository root containing ``paper*/`` manuscripts."""
+    script_root = Path(__file__).resolve().parent.parent
+    for candidate in [Path.cwd().resolve(), *(f.resolve().parent for f in files), script_root]:
+        for base in (candidate, *candidate.parents):
+            if (base / "paper" / "expansions-copeland-erdos.tex").is_file():
+                return base
+    return script_root
+
+
 def run_checks(
     paths: list[str] | None,
     *,
     online: bool = False,
     timeout: float = 15.0,
     verbose: bool = False,
+    strict_no_id: bool = False,
+    skip_self_titles: bool = False,
+    allowlist_path: Path | None = None,
+    repo_root: Path | None = None,
 ) -> tuple[int, list[str]]:
     """Run offline (and optionally online) bibliography checks.
 
@@ -718,20 +1063,64 @@ def run_checks(
         return 1, ["No .tex or .bib files found to check."]
 
     errors: list[str] = []
+    warnings: list[str] = []
     all_occurrences: list[IdentifierOccurrence] = []
+    all_entries: list[BibEntry] = []
 
     for fpath in files:
-        file_errors, occs = analyze_file(fpath)
+        file_errors, occs, entries = _analyze_file_with_entries(fpath)
         errors.extend(file_errors)
         all_occurrences.extend(occs)
+        all_entries.extend(entries)
+
+    effective_repo_root = repo_root or _find_repo_root(files)
+    if not skip_self_titles:
+        errors.extend(check_self_citations(effective_repo_root, all_entries))
+
+    allowlist = load_allowlist(allowlist_path)
+    external_no_id = [
+        e
+        for e in all_entries
+        if not e.dois and not e.arxiv_ids and not is_self_citation(e)
+    ]
 
     messages: list[str] = [
         f"Scanned {len(files)} file(s); found {len(all_occurrences)} identifier occurrence(s)."
     ]
 
-    if online and not errors:
+    unlisted_no_id: list[BibEntry] = []
+    for entry in external_no_id:
+        loc = entry.path or Path("<entry>")
+        if entry.key in allowlist:
+            ok, detail = allowlist_matches(entry, allowlist[entry.key])
+            if not ok:
+                errors.append(f"{loc} [{entry.key}] (allowlist): {detail}")
+            elif verbose:
+                messages.append(
+                    f"  OK allowlist:{entry.key} [{loc.name}:{entry.key}] ({detail})"
+                )
+        else:
+            unlisted_no_id.append(entry)
+            if not online:
+                msg = (
+                    f"{loc} [{entry.key}]: external entry has no DOI/arXiv "
+                    "and is not in scripts/bibcheck_allowlist.json"
+                )
+                if strict_no_id:
+                    errors.append(msg)
+                else:
+                    warnings.append(f"WARNING: {msg}")
+
+    if online:
         cache: dict[tuple[str, str], RemoteMetadata] = {}
         for occ in all_occurrences:
+            fmt_err = (
+                validate_doi_format(occ.value)
+                if occ.kind == "doi"
+                else validate_arxiv_format(occ.value)
+            )
+            if fmt_err:
+                continue
             key = (occ.kind, occ.value)
             try:
                 if key not in cache:
@@ -756,6 +1145,39 @@ def run_checks(
                     f"{occ.path} [{occ.entry_key or 'inline'}] ({occ.kind}:{occ.value}): {exc}"
                 )
 
+        for entry in unlisted_no_id:
+            loc = entry.path or Path("<entry>")
+            try:
+                time.sleep(0.15)
+                remote_opt = fetch_bibliographic_metadata(entry, timeout=timeout)
+                if remote_opt is None:
+                    errors.append(
+                        f"{loc} [{entry.key}] (no-id): not in allowlist and "
+                        "Crossref bibliographic search returned no match"
+                    )
+                    continue
+                occ = IdentifierOccurrence(
+                    kind="crossref-query",
+                    value=entry.key,
+                    path=loc,
+                    entry_key=entry.key,
+                    authors_text=entry.authors_text,
+                    title_text=entry.title_text,
+                    context_text=entry.raw_text,
+                    year_text=entry.year_text,
+                )
+                matched, detail = metadata_matches(occ, remote_opt)
+                if not matched:
+                    errors.append(f"{loc} [{entry.key}] (no-id): {detail}")
+                elif verbose:
+                    messages.append(
+                        f"  OK no-id:{entry.key} via {remote_opt.source} "
+                        f"[{loc.name}:{entry.key}] ({detail})"
+                    )
+            except Exception as exc:
+                errors.append(f"{loc} [{entry.key}] (no-id): {exc}")
+
+    messages.extend(warnings)
     if errors:
         messages.extend(f"ERROR: {err}" for err in errors)
         return 1, messages
@@ -778,7 +1200,23 @@ def main(argv: list[str] | None = None) -> int:
     mode_group.add_argument(
         "--online",
         action="store_true",
-        help="Verify DOIs and arXiv IDs online against Crossref/DataCite and arXiv.",
+        help="Verify DOIs, arXiv IDs, and unlisted no-ID references online.",
+    )
+    parser.add_argument(
+        "--strict-no-id",
+        action="store_true",
+        help="Fail in --offline mode on external references lacking DOI/arXiv and not allowlisted.",
+    )
+    parser.add_argument(
+        "--skip-self-titles",
+        action="store_true",
+        help="Skip self-citation title consistency checks (intended only for standalone files outside the repo).",
+    )
+    parser.add_argument(
+        "--allowlist",
+        type=Path,
+        default=None,
+        help="Optional path to a JSON allowlist for external entries without DOI/arXiv.",
     )
     parser.add_argument(
         "--timeout",
@@ -804,6 +1242,9 @@ def main(argv: list[str] | None = None) -> int:
         online=bool(args.online),
         timeout=args.timeout,
         verbose=args.verbose,
+        strict_no_id=bool(args.strict_no_id),
+        skip_self_titles=bool(args.skip_self_titles),
+        allowlist_path=args.allowlist,
     )
     stream = sys.stderr if code != 0 else sys.stdout
     for msg in messages:
