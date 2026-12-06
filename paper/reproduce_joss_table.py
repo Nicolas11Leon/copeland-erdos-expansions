@@ -283,7 +283,7 @@ def print_summary(report: dict[str, Any]) -> None:
     print("\n### Table 2: Differentiated 1,000,000-digit performance on C")
     print(
         "| Expansion | (a) Top-20 pre-loaded (ms) | (b) Full pre-loaded (s) | "
-        "(c) End-to-end top-20 (ms) | (c) End-to-end full (s) | Certified terms | Full SHA-256 (prefix) |"
+        "(c) End-to-end top-20 (ms) | (c) End-to-end full [sum: gen + (b)] (s) | Certified terms | Full SHA-256 (prefix) |"
     )
     print("| :--- | ---: | ---: | ---: | ---: | ---: | :--- |")
     for name, _ in EXPANSION_ORDER:
@@ -294,7 +294,7 @@ def print_summary(report: dict[str, Any]) -> None:
             f"{p['full_certified_count']:,} | `{p['full_certified_sha256'][:16]}` |"
         )
     print(
-        "\nNote: Wall-clock timings above are measured on the local host; "
+        "\nNote: Column (c) end-to-end full is reported as the sum digit_gen_s + (b); wall-clock timings above are measured on the local host; "
         "--verify checks deterministic counts, divergence indices, and SHA-256 hashes only."
     )
 
