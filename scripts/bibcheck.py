@@ -50,101 +50,153 @@ VALID_ARXIV_OLD_RE = re.compile(r"^[a-z-]+(?:\.[A-Z]{2})?/\d{7}(?:v\d+)?$")
 
 STOPWORDS = frozenset(
     {
+        # English function words
+        "a",
         "about",
-        "abstract",
-        "acta",
-        "algebraic",
-        "amer",
-        "annals",
-        "applications",
-        "approx",
-        "approximate",
-        "arxiv",
-        "berlin",
-        "bull",
-        "camb",
-        "cambridge",
-        "certain",
-        "comp",
-        "comput",
-        "constant",
-        "constants",
-        "construction",
-        "continued",
-        "decimal",
-        "decimals",
-        "defined",
-        "development",
-        "digital",
-        "edition",
-        "equations",
-        "ergodic",
-        "expansion",
-        "expansions",
-        "finite",
+        "after",
+        "all",
+        "among",
+        "an",
+        "and",
+        "any",
+        "are",
+        "as",
+        "at",
+        "be",
+        "before",
+        "between",
+        "both",
+        "but",
+        "by",
+        "can",
+        "during",
+        "each",
+        "for",
         "from",
-        "functions",
-        "general",
-        "handbook",
-        "heidelberg",
-        "infinite",
-        "integers",
-        "international",
+        "had",
+        "has",
+        "have",
+        "her",
+        "here",
+        "his",
+        "how",
+        "in",
         "into",
-        "journal",
-        "lecture",
-        "london",
-        "math",
-        "mathematical",
-        "mathematics",
-        "monographs",
-        "monthly",
-        "new",
-        "note",
-        "notes",
-        "number",
-        "numbers",
-        "online",
+        "is",
+        "it",
+        "its",
+        "more",
+        "most",
+        "no",
+        "not",
+        "of",
+        "on",
+        "or",
+        "other",
+        "our",
+        "out",
         "over",
-        "paper",
-        "papers",
-        "preprint",
-        "press",
-        "proceedings",
-        "properties",
-        "quart",
-        "real",
-        "representations",
-        "research",
-        "review",
-        "scale",
-        "science",
-        "series",
-        "software",
+        "same",
+        "several",
+        "should",
+        "so",
         "some",
-        "special",
-        "springer",
-        "statistical",
-        "studies",
-        "survey",
-        "tables",
+        "such",
+        "than",
         "that",
+        "the",
         "their",
         "them",
-        "theory",
+        "then",
+        "there",
         "these",
+        "they",
         "this",
+        "those",
         "through",
-        "transactions",
+        "to",
         "under",
-        "university",
         "upon",
-        "using",
-        "version",
-        "volume",
+        "via",
+        "was",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "who",
         "with",
-        "work",
-        "zenodo",
+        "within",
+        "without",
+        # German function words
+        "als",
+        "am",
+        "auf",
+        "aus",
+        "bei",
+        "bis",
+        "das",
+        "dem",
+        "den",
+        "der",
+        "des",
+        "die",
+        "durch",
+        "ein",
+        "eine",
+        "einem",
+        "einen",
+        "einer",
+        "eines",
+        "fur",
+        "gegen",
+        "im",
+        "mit",
+        "nach",
+        "ohne",
+        "uber",
+        "um",
+        "und",
+        "unter",
+        "vom",
+        "von",
+        "vor",
+        "wie",
+        "zu",
+        "zum",
+        "zur",
+        # French function words
+        "au",
+        "aux",
+        "avec",
+        "ce",
+        "ces",
+        "dans",
+        "de",
+        "des",
+        "du",
+        "elle",
+        "en",
+        "et",
+        "il",
+        "la",
+        "le",
+        "les",
+        "leur",
+        "leurs",
+        "mais",
+        "ou",
+        "par",
+        "pour",
+        "que",
+        "qui",
+        "sans",
+        "ses",
+        "son",
+        "sur",
+        "un",
+        "une",
     }
 )
 
@@ -156,14 +208,15 @@ USER_AGENT = (
 AUTHOR_STOPWORDS = frozenset(
     {"and", "und", "et", "van", "von", "de", "la", "del", "der", "den", "da", "di", "le"}
 )
-TITLE_FALLBACK_STOPWORDS = frozenset(
-    {"an", "and", "as", "at", "by", "for", "in", "is", "it", "its", "of", "on", "or", "the", "to", "via"}
-)
+AUTHOR_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv", "inc", "corp", "ltd"})
 DEFAULT_ALLOWLIST_PATH = Path(__file__).resolve().parent / "bibcheck_allowlist.json"
 TITLE_SEQ_MIN_SIMILARITY = 0.70
-TITLE_KW_MIN_RATIO = 0.60
+TITLE_OFFICIAL_COVERAGE_MIN = 0.80
+TITLE_SHORT_MAX_CONTENT_WORDS = 6
 SELF_TITLE_MIN_SIMILARITY = 0.80
 YEAR_MAX_DRIFT = 1
+ARXIV_MIN_INTERVAL_SEC = 3.0
+_LAST_ARXIV_REQUEST_TS = 0.0
 
 
 @dataclass(frozen=True)
@@ -178,6 +231,9 @@ class IdentifierOccurrence:
     title_text: str
     context_text: str
     year_text: str | None = None
+    volume_text: str | None = None
+    first_page_text: str | None = None
+    source_kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -195,16 +251,21 @@ class BibEntry:
     has_url: bool
     entry_type: str = ""
     path: Path | None = None
+    volume_text: str | None = None
+    first_page_text: str | None = None
 
 
 @dataclass(frozen=True)
 class RemoteMetadata:
-    """Author surnames, title, and publication year from a remote registry."""
+    """Author surnames, title, year, volume, and page from a remote registry."""
 
     source: str
     authors: tuple[str, ...]
     title: str
     year: int | None = None
+    volume: str | None = None
+    first_page: str | None = None
+    issue: str | None = None
 
 
 def _clean_doi(raw: str) -> str:
@@ -246,6 +307,26 @@ def _replace_texorpdfstring(text: str) -> str:
     return "".join(out)
 
 
+_GREEK_LATEX_MAP: tuple[tuple[str, str], ...] = (
+    (r"\\varphi\b", " phi "),
+    (r"\\phi\b", " phi "),
+    (r"\\alpha\b", " alpha "),
+    (r"\\beta\b", " beta "),
+    (r"\\gamma\b", " gamma "),
+    (r"\\delta\b", " delta "),
+    (r"\\varepsilon\b", " epsilon "),
+    (r"\\epsilon\b", " epsilon "),
+    (r"\\theta\b", " theta "),
+    (r"\\lambda\b", " lambda "),
+    (r"\\mu\b", " mu "),
+    (r"\\pi\b", " pi "),
+    (r"\\sigma\b", " sigma "),
+    (r"\\tau\b", " tau "),
+    (r"\\psi\b", " psi "),
+    (r"\\omega\b", " omega "),
+)
+
+
 def strip_latex_accents(text: str) -> str:
     """Convert LaTeX diacritics and commands into plain ASCII-friendly text."""
     s = _replace_texorpdfstring(text)
@@ -253,6 +334,8 @@ def strip_latex_accents(text: str) -> str:
     s = re.sub(r"\{\\(?:['\"`^~.=Huvckrb])\{?([A-Za-z])\}?\}", r"\1", s)
     s = re.sub(r"\\(?:['\"`^~.=Huvckrb])\{([A-Za-z])\}", r"\1", s)
     s = re.sub(r"\\(?:['\"`^~.=])([A-Za-z])", r"\1", s)
+    for pat, repl in _GREEK_LATEX_MAP:
+        s = re.sub(pat, repl, s)
     s = re.sub(r"\\(?:emph|textit|textbf|texttt|url|doi|text)\{([^{}]*)\}", r" \1 ", s)
     s = s.replace("\\\\", " ").replace(r"\&", " ").replace(r"\_", " ")
     s = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?", " ", s)
@@ -281,12 +364,67 @@ def _author_tokens(text: str) -> set[str]:
 
 
 def _title_keywords(text: str) -> set[str]:
-    """Return significant title keywords (>=4 chars, excluding stopwords)."""
+    """Return significant content words (>=3 chars, excluding function stopwords)."""
     words = _tokenize_words(text)
-    kw = {w for w in words if len(w) >= 4 and w not in STOPWORDS}
+    kw = {w for w in words if len(w) >= 3 and w not in STOPWORDS}
     if kw:
         return kw
-    return {w for w in words if w not in TITLE_FALLBACK_STOPWORDS}
+    return {w for w in words if w not in STOPWORDS}
+
+
+def _word_matches_set(word: str, target_words: set[str]) -> bool:
+    """Return True if *word* matches *target_words* exactly or via simple singular/plural."""
+    if word in target_words:
+        return True
+    candidates: list[str] = [f"{word}s", f"{word}es"]
+    if word.endswith("s") and len(word) > 3:
+        candidates.append(word[:-1])
+    if word.endswith("es") and len(word) > 4:
+        candidates.append(word[:-2])
+    if word.endswith("ies") and len(word) > 4:
+        candidates.append(f"{word[:-3]}y")
+    if word.endswith("y") and len(word) > 3:
+        candidates.append(f"{word[:-1]}ies")
+    return any(c in target_words for c in candidates)
+
+
+def _split_cited_authors(authors_text: str, *, is_bibtex: bool) -> tuple[list[set[str]], bool]:
+    """Split cited author text into per-author surname/name token sets and an ``et al.`` flag."""
+    cleaned = re.sub(r"\\(?:emph|textit)\s*\{?\s*$", "", authors_text).strip()
+    plain = strip_latex_accents(cleaned)
+    has_et_al = bool(re.search(r"\bet\s+al\.?\b", plain, re.I))
+    plain = re.sub(r"\bet\s+al\.?\b", " ", plain, flags=re.I)
+
+    if is_bibtex:
+        raw_parts = re.split(r"\s+and\s+", plain, flags=re.I)
+    else:
+        raw_parts = re.split(r",\s+and\s+|\s+and\s+|,\s*", plain, flags=re.I)
+
+    authors: list[set[str]] = []
+    for part in raw_parts:
+        seg = part.strip(" ,;.")
+        if not seg:
+            continue
+        if is_bibtex and "," in seg:
+            surname_part = seg.split(",", 1)[0]
+            tokens = _author_tokens(surname_part) or _author_tokens(seg)
+        else:
+            tokens = _author_tokens(seg)
+        tokens = {t for t in tokens if t not in AUTHOR_SUFFIXES}
+        if tokens:
+            authors.append(tokens)
+    return authors, has_et_al
+
+
+def _extract_first_page(page_text: str | None) -> str | None:
+    """Extract the starting page token from a page or page-range string."""
+    if not page_text:
+        return None
+    cleaned = strip_latex_accents(page_text).strip()
+    if not cleaned:
+        return None
+    first = re.split(r"[-–—]+", cleaned, maxsplit=1)[0].strip(" .,;:")
+    return first or None
 
 
 def extract_dois(text: str) -> list[str]:
@@ -394,6 +532,9 @@ def parse_bibtex_entries(text: str) -> list[BibEntry]:
         year_raw = fields.get("year", "")
         year_m = YEAR_RE.search(year_raw)
         year = year_m.group(1) if year_m else None
+        volume_raw = strip_latex_accents(fields.get("volume", "")).strip()
+        volume = volume_raw or None
+        first_page = _extract_first_page(fields.get("pages", ""))
         doi_field = fields.get("doi", "")
         dois = extract_dois(doi_field) if doi_field else extract_dois(raw_entry)
         arxiv_ids = extract_arxiv_ids(raw_entry)
@@ -410,6 +551,8 @@ def parse_bibtex_entries(text: str) -> list[BibEntry]:
                 arxiv_ids=tuple(arxiv_ids),
                 has_url=has_url,
                 entry_type=entry_type,
+                volume_text=volume,
+                first_page_text=first_page,
             )
         )
         idx = end_idx
@@ -427,6 +570,59 @@ def _extract_bibitem_title(raw_entry: str) -> str:
         if m:
             return m.group(1).strip()
     return ""
+
+
+def _extract_bibitem_volume_and_page(
+    raw_entry: str, title: str
+) -> tuple[str | None, str | None]:
+    """Extract volume and starting page from the bibliographic tail of a ``\\bibitem``."""
+    tail = raw_entry
+    if title:
+        pos = raw_entry.find(title)
+        if pos != -1:
+            tail = raw_entry[pos + len(title) :]
+    cleaned = re.sub(r"\\(?:doi|url)\{[^}]*\}", " ", tail)
+    cleaned = re.sub(r"https?://\S+", " ", cleaned)
+    cleaned = ARXIV_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\bzbMATH\s*\S+", " ", cleaned, flags=re.I)
+
+    volume: str | None = None
+    m_bf = re.search(
+        r"(?:\\textbf\{([^}]+)\}|\{\\bf\s+([^}]+)\})\s*(?:\(\d+\)\s*)?(?:\(\s*(?:1[6-9]\d{2}|20\d{2})\s*\)|,)",
+        cleaned,
+    )
+    if m_bf:
+        cand = (m_bf.group(1) or m_bf.group(2) or "").strip()
+        if re.search(r"\d", cand):
+            volume = cand
+    if volume is None:
+        m_vol = re.search(r"\bvol\.~?\s*([A-Za-z0-9-]+)", cleaned, flags=re.I)
+        if m_vol and re.search(r"\d", m_vol.group(1)):
+            volume = m_vol.group(1).strip()
+    if volume is None:
+        m_plain = re.search(
+            r"(?:^|[\s,])([A-Za-z0-9-]+)\s*(?:\(\d+\)\s*)?\(\s*(?:1[6-9]\d{2}|20\d{2})\s*\)",
+            cleaned,
+        )
+        if m_plain and re.search(r"\d", m_plain.group(1)):
+            volume = m_plain.group(1).strip()
+
+    m_yr = re.search(r"\(\s*(?:1[6-9]\d{2}|20\d{2})\s*\)", cleaned)
+    page_scope = cleaned[m_yr.end() :] if m_yr else cleaned
+    range_pat = r"\b(\d+)\s*(?:--|-|–)\s*\d+\b" if m_yr else r"\b(\d+)\s*(?:--|–)\s*\d+\b"
+    first_page: str | None = None
+    m_range = re.search(range_pat, page_scope)
+    if m_range:
+        first_page = m_range.group(1)
+    elif m_yr:
+        m_single = re.search(
+            r"^\s*,\s*(?:no\.~?\s*\d+\s*,\s*)?(?:pp?\.\s*)?(\d+)\s*[.,;]",
+            page_scope,
+            flags=re.I,
+        )
+        if m_single:
+            first_page = m_single.group(1)
+    return volume, first_page
 
 
 def parse_tex_bibitems(text: str) -> list[BibEntry]:
@@ -452,6 +648,7 @@ def parse_tex_bibitems(text: str) -> list[BibEntry]:
                 authors = raw.split(",", 1)[0] if "," in raw else raw
             year_m = YEAR_RE.search(raw)
             year = year_m.group(1) if year_m else None
+            volume, first_page = _extract_bibitem_volume_and_page(raw, title)
             dois = tuple(extract_dois(raw))
             arxiv_ids = tuple(extract_arxiv_ids(raw))
             has_url = "\\url{" in raw or "http://" in raw or "https://" in raw
@@ -467,6 +664,8 @@ def parse_tex_bibitems(text: str) -> list[BibEntry]:
                     arxiv_ids=arxiv_ids,
                     has_url=has_url,
                     entry_type="bibitem",
+                    volume_text=volume,
+                    first_page_text=first_page,
                 )
             )
     return entries
@@ -524,6 +723,8 @@ def _analyze_file_with_entries(
             has_url=e.has_url,
             entry_type=e.entry_type,
             path=path,
+            volume_text=e.volume_text,
+            first_page_text=e.first_page_text,
         )
         for e in parsed_entries
     ]
@@ -585,6 +786,9 @@ def _analyze_file_with_entries(
                     title_text=entry.title_text,
                     context_text=entry.raw_text,
                     year_text=entry.year_text,
+                    volume_text=entry.volume_text,
+                    first_page_text=entry.first_page_text,
+                    source_kind=entry.source_kind,
                 )
             )
 
@@ -609,6 +813,9 @@ def _analyze_file_with_entries(
                     title_text=entry.title_text,
                     context_text=entry.raw_text,
                     year_text=entry.year_text,
+                    volume_text=entry.volume_text,
+                    first_page_text=entry.first_page_text,
+                    source_kind=entry.source_kind,
                 )
             )
 
@@ -676,9 +883,15 @@ def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
 
 
 def _http_get(url: str, timeout: float, retries: int = 3) -> tuple[int, bytes]:
-    """Perform an HTTP GET with polite User-Agent and 429/5xx backoff."""
+    """Perform an HTTP GET with polite User-Agent, arXiv rate spacing, and retry backoff."""
+    global _LAST_ARXIV_REQUEST_TS
+    is_arxiv = urllib.parse.urlsplit(url).netloc.lower() == "export.arxiv.org"
     delay = 0.75
     for attempt in range(retries + 1):
+        if is_arxiv and _LAST_ARXIV_REQUEST_TS > 0.0:
+            elapsed = time.monotonic() - _LAST_ARXIV_REQUEST_TS
+            if elapsed < ARXIV_MIN_INTERVAL_SEC:
+                time.sleep(ARXIV_MIN_INTERVAL_SEC - elapsed)
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -691,12 +904,15 @@ def _http_get(url: str, timeout: float, retries: int = 3) -> tuple[int, bytes]:
                 delay *= 2.0
                 continue
             return exc.code, b""
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
             if attempt < retries:
                 time.sleep(delay)
                 delay *= 2.0
                 continue
             raise RuntimeError(f"Network error fetching {url}: {exc}") from exc
+        finally:
+            if is_arxiv:
+                _LAST_ARXIV_REQUEST_TS = time.monotonic()
     return 500, b""
 
 
@@ -732,7 +948,21 @@ def _parse_crossref_work(
         sub = str(raw_subtitles[0])
         title = f"{title}: {sub}" if title else sub
     year = _extract_crossref_year(msg)
-    return RemoteMetadata(source=source, authors=tuple(authors), title=title, year=year)
+    raw_vol = msg.get("volume")
+    volume = str(raw_vol).strip() if raw_vol not in (None, "") else None
+    raw_issue = msg.get("issue")
+    issue = str(raw_issue).strip() if raw_issue not in (None, "") else None
+    raw_page = msg.get("page")
+    first_page = _extract_first_page(str(raw_page)) if raw_page not in (None, "") else None
+    return RemoteMetadata(
+        source=source,
+        authors=tuple(authors),
+        title=title,
+        year=year,
+        volume=volume,
+        first_page=first_page,
+        issue=issue,
+    )
 
 
 def fetch_doi_metadata(doi: str, timeout: float) -> RemoteMetadata:
@@ -829,45 +1059,169 @@ def fetch_bibliographic_metadata(
     return _parse_crossref_work(items[0], source="Crossref-search")
 
 
+def _check_authors_match(
+    occ: IdentifierOccurrence, remote: RemoteMetadata
+) -> tuple[bool, str, list[str]]:
+    """Verify strict author surname containment and author count against *remote*."""
+    remote_author_groups = [
+        {t for t in _author_tokens(ra) if t not in AUTHOR_SUFFIXES}
+        for ra in remote.authors
+    ]
+    remote_author_groups = [g for g in remote_author_groups if g]
+    if not remote_author_groups:
+        return True, "", ["unavailable-in-remote"]
+
+    is_bibtex = occ.source_kind == "bibtex" or occ.path.suffix.lower() == ".bib"
+    cited_author_groups, has_et_al = _split_cited_authors(
+        occ.authors_text, is_bibtex=is_bibtex
+    )
+    if not cited_author_groups:
+        return (
+            False,
+            f"author mismatch: cited {occ.authors_text!r} vs "
+            f"{remote.source} {list(remote.authors)!r}",
+            [],
+        )
+
+    if not has_et_al and len(cited_author_groups) != len(remote_author_groups):
+        return (
+            False,
+            f"author count mismatch: cited {len(cited_author_groups)} author(s) "
+            f"({occ.authors_text!r}) vs {remote.source} {len(remote_author_groups)} "
+            f"author(s) ({list(remote.authors)!r})",
+            [],
+        )
+
+    used_remote_indices: set[int] = set()
+    matched_tokens: list[str] = []
+    for cited_group in cited_author_groups:
+        matched_idx: int | None = None
+        overlap: list[str] = []
+        for idx, remote_group in enumerate(remote_author_groups):
+            if idx in used_remote_indices:
+                continue
+            common = sorted(cited_group & remote_group)
+            if common:
+                matched_idx = idx
+                overlap = common
+                break
+        if matched_idx is None:
+            return (
+                False,
+                f"author mismatch: cited author {sorted(cited_group)!r} in "
+                f"{occ.authors_text!r} not found in {remote.source} {list(remote.authors)!r}",
+                [],
+            )
+        used_remote_indices.add(matched_idx)
+        matched_tokens.extend(overlap)
+
+    return True, "", sorted(set(matched_tokens))
+
+
+def _eval_title_against_target(
+    cited_title: str,
+    cited_kw: set[str],
+    target_title: str,
+    target_kw: set[str],
+    remote_source: str,
+) -> tuple[bool, str, list[str], float]:
+    """Evaluate strict content-word containment, coverage, and SequenceMatcher."""
+    overlap = sorted(w for w in cited_kw if _word_matches_set(w, target_kw))
+    if not overlap:
+        return (
+            False,
+            f"title mismatch (0 overlapping keywords): cited {cited_title!r} "
+            f"vs {remote_source} {target_title!r}",
+            [],
+            0.0,
+        )
+
+    missing_cited = sorted(w for w in cited_kw if not _word_matches_set(w, target_kw))
+    if missing_cited:
+        return (
+            False,
+            f"title word mismatch (missing from {remote_source}: {missing_cited}): "
+            f"cited {cited_title!r} vs {remote_source} {target_title!r}",
+            overlap,
+            0.0,
+        )
+
+    matched_target = [w for w in target_kw if _word_matches_set(w, cited_kw)]
+    coverage = len(matched_target) / len(target_kw) if target_kw else 0.0
+    if coverage < TITLE_OFFICIAL_COVERAGE_MIN:
+        return (
+            False,
+            f"title coverage too low ({len(matched_target)}/{len(target_kw)} = "
+            f"{coverage:.2f} < {TITLE_OFFICIAL_COVERAGE_MIN:.2f}): "
+            f"cited {cited_title!r} vs {remote_source} {target_title!r}",
+            overlap,
+            0.0,
+        )
+
+    seq_ratio = difflib.SequenceMatcher(
+        None, normalize_title(cited_title), normalize_title(target_title)
+    ).ratio()
+    if seq_ratio < TITLE_SEQ_MIN_SIMILARITY:
+        return (
+            False,
+            f"title similarity too low (seq={seq_ratio:.2f} < "
+            f"{TITLE_SEQ_MIN_SIMILARITY:.2f}): cited {cited_title!r} "
+            f"vs {remote_source} {target_title!r}",
+            overlap,
+            seq_ratio,
+        )
+    return True, "", overlap, seq_ratio
+
+
+def _check_title_match(
+    cited_title: str, remote_title: str, remote_source: str
+) -> tuple[bool, str, list[str], float]:
+    """Verify strict title match, cleanly allowing omitted ``: subtitle`` on books."""
+    cited_kw = _title_keywords(cited_title)
+    remote_kw = _title_keywords(remote_title)
+    if not cited_kw or not remote_kw:
+        return (
+            False,
+            f"title mismatch (empty keywords): cited {cited_title!r} vs {remote_source} {remote_title!r}",
+            [],
+            0.0,
+        )
+
+    ok, err, overlap, seq_ratio = _eval_title_against_target(
+        cited_title, cited_kw, remote_title, remote_kw, remote_source
+    )
+    if ok:
+        return True, "", overlap, seq_ratio
+
+    # Allow short title without subtitle when remote title has ":" and cited title omits ":"
+    if ":" in remote_title and ":" not in cited_title:
+        main_part = remote_title.split(":", 1)[0].strip()
+        main_kw = _title_keywords(main_part)
+        if main_kw and (len(main_kw) >= 2 or cited_kw == main_kw):
+            ok_sub, _, overlap_sub, seq_sub = _eval_title_against_target(
+                cited_title, cited_kw, main_part, main_kw, remote_source
+            )
+            if ok_sub:
+                return True, "", overlap_sub, seq_sub
+
+    return False, err, overlap, seq_ratio
+
+
 def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple[bool, str]:
-    """Verify strict author, title, and publication-year match against remote metadata."""
+    """Verify strict author, title, year, volume, and starting-page match."""
     remote_author_tokens = _author_tokens(" ".join(remote.authors))
     remote_title_tokens = _title_keywords(remote.title)
 
     if occ.entry_key is not None:
-        cited_author_tokens = _author_tokens(occ.authors_text)
-        author_overlap = sorted(cited_author_tokens & remote_author_tokens)
-        if remote_author_tokens and not author_overlap:
-            return (
-                False,
-                f"author mismatch: cited {occ.authors_text!r} vs "
-                f"{remote.source} {list(remote.authors)!r}",
-            )
+        author_ok, author_err, author_info = _check_authors_match(occ, remote)
+        if not author_ok:
+            return False, author_err
 
-        cited_title_tokens = _title_keywords(occ.title_text)
-        title_overlap = sorted(cited_title_tokens & remote_title_tokens)
-        if not title_overlap:
-            return (
-                False,
-                f"title mismatch (0 overlapping keywords): cited {occ.title_text!r} "
-                f"vs {remote.source} {remote.title!r}",
-            )
-
-        cited_title_norm = normalize_title(occ.title_text)
-        remote_title_norm = normalize_title(remote.title)
-        seq_ratio = difflib.SequenceMatcher(None, cited_title_norm, remote_title_norm).ratio()
-        kw_ratio = len(title_overlap) / len(cited_title_tokens)
-        min_kw = 2 if len(cited_title_tokens) >= 2 else 1
-        title_ok = seq_ratio >= TITLE_SEQ_MIN_SIMILARITY or (
-            kw_ratio >= TITLE_KW_MIN_RATIO and len(title_overlap) >= min_kw
+        title_ok, title_err, title_overlap, seq_ratio = _check_title_match(
+            occ.title_text, remote.title, remote.source
         )
         if not title_ok:
-            return (
-                False,
-                f"title similarity too low (seq={seq_ratio:.2f}, "
-                f"keywords={len(title_overlap)}/{len(cited_title_tokens)}): "
-                f"cited {occ.title_text!r} vs {remote.source} {remote.title!r}",
-            )
+            return False, title_err
 
         if occ.year_text is not None and remote.year is not None:
             cited_year = int(occ.year_text)
@@ -877,7 +1231,33 @@ def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple
                     f"year mismatch: cited {cited_year} vs {remote.source} {remote.year}",
                 )
 
-        author_info = author_overlap if remote_author_tokens else ["unavailable-in-remote"]
+        if occ.volume_text is not None and remote.volume is not None:
+            v_cited = occ.volume_text.strip().lower()
+            v_remote = remote.volume.strip().lower()
+            allowed_vols = {v_remote}
+            if (
+                remote.year is not None
+                and v_remote == str(remote.year)
+                and remote.issue
+            ):
+                allowed_vols.add(remote.issue.strip().lower())
+            if v_cited not in allowed_vols:
+                return (
+                    False,
+                    f"volume mismatch: cited {occ.volume_text!r} vs "
+                    f"{remote.source} {remote.volume!r}",
+                )
+
+        if occ.first_page_text is not None and remote.first_page is not None:
+            p_cited = occ.first_page_text.strip().lower()
+            p_remote = remote.first_page.strip().lower()
+            if p_cited != p_remote:
+                return (
+                    False,
+                    f"first page mismatch: cited {occ.first_page_text!r} vs "
+                    f"{remote.source} {remote.first_page!r}",
+                )
+
         return (
             True,
             f"authors={author_info}, title_keywords={title_overlap}, seq={seq_ratio:.2f}",
@@ -1014,9 +1394,15 @@ def allowlist_matches(entry: BibEntry, spec: dict[str, object]) -> tuple[bool, s
     """Verify that a no-ID *entry* matches its allowlist metadata specification."""
     year_val = spec.get("year")
     allow_year = int(year_val) if isinstance(year_val, int) else None
+    raw_author = str(spec.get("author") or "").strip()
+    allow_authors = tuple(
+        part.strip(" ,;.")
+        for part in re.split(r",\s+and\s+|\s+and\s+|,\s*", raw_author, flags=re.I)
+        if part.strip(" ,;.")
+    )
     remote = RemoteMetadata(
         source="allowlist",
-        authors=(str(spec.get("author") or ""),),
+        authors=allow_authors,
         title=str(spec.get("title") or ""),
         year=allow_year,
     )
@@ -1029,6 +1415,9 @@ def allowlist_matches(entry: BibEntry, spec: dict[str, object]) -> tuple[bool, s
         title_text=entry.title_text,
         context_text=entry.raw_text,
         year_text=entry.year_text,
+        volume_text=entry.volume_text,
+        first_page_text=entry.first_page_text,
+        source_kind=entry.source_kind,
     )
     return metadata_matches(occ, remote)
 
@@ -1165,6 +1554,9 @@ def run_checks(
                     title_text=entry.title_text,
                     context_text=entry.raw_text,
                     year_text=entry.year_text,
+                    volume_text=entry.volume_text,
+                    first_page_text=entry.first_page_text,
+                    source_kind=entry.source_kind,
                 )
                 matched, detail = metadata_matches(occ, remote_opt)
                 if not matched:
