@@ -1103,6 +1103,30 @@ $|\Pcf^{\mathrm{cf}} - u/v| \gg_\varepsilon v^{-(2 + \varepsilon)}$ for every $\
 Combined with Dirichlet's lower bound $\mu \ge 2$ for every irrational, $\mu(\Pcf^{\mathrm{cf}}) = 2$.
 \end{proof}
 
+\begin{corollary}[Explicit irrationality measure for $\Pcf^{\mathrm{cf}}$]\label{cor:pcf-measure}
+For every rational $u/v \in \Q$ with denominator $v \ge 3$,
+\[
+  \left|\Pcf^{\mathrm{cf}} - \frac{u}{v}\right|
+  \;\gg\; \frac{1}{v^2 \sqrt{\ln v \cdot \ln\ln v}},
+\]
+strictly sharpening the exponent bound $\mu(\Pcf^{\mathrm{cf}}) = 2$ of Theorem~\ref{thm:pcf}.
+\end{corollary}
+
+\begin{proof}
+If $|\Pcf^{\mathrm{cf}} - u/v| \ge \frac{1}{2v^2}$, the bound holds immediately. Otherwise, by
+Legendre's theorem, $u/v = p_n/q_n$ for a continued-fraction convergent with $q_n \le v$. Since
+$q_n \ge \varphi^{n-1}$ forces $n + 1 = O(\ln q_n) = O(\ln v)$ (with $q_n \ge 3$ for large $v$),
+the partial-quotient bound from Theorem~\ref{thm:pcf} gives
+$A_{n+1} \le 2\sqrt{c_0(n+1)\ln(n+3)} = O\bigl(\sqrt{\ln v \cdot \ln\ln v}\bigr)$. Therefore
+\[
+  \left|\Pcf^{\mathrm{cf}} - \frac{u}{v}\right|
+  = \left|\Pcf^{\mathrm{cf}} - \frac{p_n}{q_n}\right|
+  > \frac{1}{(A_{n+1} + 2) q_n^2}
+  \ge \frac{1}{(A_{n+1} + 2) v^2}
+  \;\gg\; \frac{1}{v^2 \sqrt{\ln v \cdot \ln\ln v}}. \qedhere
+\]
+\end{proof}
+
 \subsection*{Exact Interval Certification across All Five \texttt{ceexp} Maps}
 Every constant in Sections~\ref{sec:chains}--\ref{sec:modelC} is certified with zero floating-point
 uncertainty in \texttt{paper6/verify\_paper6.py} using \texttt{ceexp.certify\_rational\_interval}
