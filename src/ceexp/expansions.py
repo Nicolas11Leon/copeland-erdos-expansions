@@ -11,7 +11,6 @@ Definitions (x > 0):
   Greedy (Fibonacci-Sylvester) Egyptian fraction:
            x = 1/g1 + 1/g2 + ...,  g_k = ceil(1/x_k),  x_{k+1} = x_k - 1/g_k
 """
-# Internal lab note: "Leonian" multi-map interval engine (source-only).
 from __future__ import annotations
 
 import functools

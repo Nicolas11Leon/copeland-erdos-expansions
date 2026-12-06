@@ -5,8 +5,10 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 import math
 import unittest
+from unittest import mock
 
 from ceexp import (
+    _backend,
     FibonacciTripleResidual,
     QuadraticUnitExpansions,
     RootChainResult,
@@ -18,7 +20,7 @@ from ceexp import (
     quadratic_unit_expansions,
     verify_certificate,
 )
-from ceexp.experimental import lucas_sequence, nth_root_chain
+from ceexp.experimental import lucas_sequence, nth_root_chain, rootchains as exp_rootchains
 from ceexp import rootchains as rootchains_shim
 
 
@@ -233,6 +235,73 @@ class TestRootChains(unittest.TestCase):
             lucas_sequence(True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             fibonacci_triple_residual(0)
+
+    def test_force_stdlib_uses_pure_python_and_restores_backend(self) -> None:
+        prev_gmpy2 = _backend.gmpy2
+        prev_has_gmpy2 = _backend.HAS_GMPY2
+
+        with _backend.force_stdlib():
+            self.assertIsNone(_backend.gmpy2)
+            self.assertFalse(_backend.HAS_GMPY2)
+            with mock.patch.object(
+                exp_rootchains.math, "isqrt", wraps=math.isqrt
+            ) as mock_isqrt:
+                s_val = exp_rootchains._isqrt(10**40 + 7)
+                self.assertIs(type(s_val), int)
+                self.assertEqual(s_val, 10**20)
+
+                r2_val, ex2 = exp_rootchains._iroot(10**40, 2)
+                self.assertIs(type(r2_val), int)
+                self.assertEqual((r2_val, ex2), (10**20, True))
+
+                r3_val, ex3 = exp_rootchains._iroot(10**30 + 5, 3)
+                self.assertIs(type(r3_val), int)
+                self.assertEqual((r3_val, ex3), (10**10, False))
+
+                r3_ex, ex3_true = exp_rootchains._iroot(27, 3)
+                self.assertIs(type(r3_ex), int)
+                self.assertEqual((r3_ex, ex3_true), (3, True))
+
+                quad_res = quadratic_unit_expansions(3, steps=4)
+                self.assertEqual(quad_res.continued_fraction, (0, 2, 1, 1))
+
+                chain_b2 = certified_root_chain([2, 3, 5, 7], base=2, model="B")
+                chain_b3 = nth_root_chain([2, 3, 5, 7], m=3, base=2, model="B")
+                fib_res = fibonacci_triple_residual(20, prec_bits=128)
+                self.assertGreater(fib_res.lower_bound, 0)
+                self.assertGreater(mock_isqrt.call_count, 0)
+
+        self.assertIs(_backend.gmpy2, prev_gmpy2)
+        self.assertEqual(_backend.HAS_GMPY2, prev_has_gmpy2)
+        restored_b2 = certified_root_chain([2, 3, 5, 7], base=2, model="B")
+        restored_b3 = nth_root_chain([2, 3, 5, 7], m=3, base=2, model="B")
+        self.assertEqual(restored_b2.carries, chain_b2.carries)
+        self.assertEqual(restored_b3.carries, chain_b3.carries)
+
+        if prev_gmpy2 is not None:
+            with (
+                mock.patch.object(
+                    prev_gmpy2, "isqrt", wraps=prev_gmpy2.isqrt
+                ) as mock_g_isqrt,
+                mock.patch.object(
+                    prev_gmpy2, "iroot", wraps=prev_gmpy2.iroot
+                ) as mock_g_iroot,
+            ):
+                self.assertEqual(exp_rootchains._isqrt(10**40), 10**20)
+                self.assertEqual(exp_rootchains._iroot(27, 3), (3, True))
+                self.assertEqual(mock_g_isqrt.call_count, 1)
+                self.assertEqual(mock_g_iroot.call_count, 1)
+
+                with _backend.force_stdlib():
+                    self.assertEqual(exp_rootchains._isqrt(10**40), 10**20)
+                    self.assertEqual(exp_rootchains._iroot(27, 3), (3, True))
+                    self.assertEqual(mock_g_isqrt.call_count, 1)
+                    self.assertEqual(mock_g_iroot.call_count, 1)
+
+                self.assertEqual(exp_rootchains._isqrt(10**40), 10**20)
+                self.assertEqual(exp_rootchains._iroot(27, 3), (3, True))
+                self.assertEqual(mock_g_isqrt.call_count, 2)
+                self.assertEqual(mock_g_iroot.call_count, 2)
 
 
 if __name__ == "__main__":

@@ -845,7 +845,7 @@ def verify_theorems_3_to_5() -> dict[str, object]:
     assert tr_ln_e[3].polynomial == (Fraction(-2), Fraction(6))
     assert tr_ln_p[3].polynomial == (Fraction(1), Fraction(10), Fraction(10))
 
-    # 3d. Wick Theorem mod-3 congruence-branch counterexample:
+    # 3d. Conditional t -> it mod-3 congruence-branch counterexample:
     #     F(u) = 3u / (1 + u + 3u^2), f(t) = t[1 + F(t^2)], tilde_f(t) = t[1 + F(-t^2)]
     from ceexp.laurent import _rational_series_coeffs
 
@@ -876,7 +876,7 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         p_terms = pierce_exact_fraction(tf_val)
         assert e_terms[0] == b and p_terms[0] == b
         if b % 3 == 0:
-            # b^2 == -b^2 == 0 (mod 3): exact step-2 Wick duality holds (when b >= 6)
+            # b^2 == -b^2 == 0 (mod 3): exact step-2 t -> it duality holds (when b >= 6)
             assert p_terms[1] == B // 3 - 1
             q_refl = -(te_w[0].polynomials[0][0] + te_w[0].polynomials[0][1] * (-B))
             assert q_refl.denominator == 1 and p_terms[1] == q_refl.numerator
@@ -1601,11 +1601,11 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             tf_s2[deg - 1] = Fraction(-1)
     te_s2 = trace_formal_branch(f_s2, "engel", 4, residue=0)
     tp_s2 = trace_formal_branch(tf_s2, "pierce", 4, residue=0)
-    # Step 2 preserves Wick duality: E = b^2 + 1, P = b^2 - 1 (both gamma = 1, even t-tail 4 => s_u = 2)
+    # Step 2 preserves t -> it duality: E = b^2 + 1, P = b^2 - 1 (both gamma = 1, even t-tail 4 => s_u = 2)
     assert te_s2[1].polynomial == (Fraction(1), Fraction(0), Fraction(1))
     assert tp_s2[1].polynomial == (Fraction(-1), Fraction(0), Fraction(1))
     assert te_s2[1].gamma == Fraction(1) and tp_s2[1].gamma == Fraction(1)
-    # Step 3 breaks Wick duality: E = b^2 + 1 (keeps deg 2), P = b^2 (jumps to deg 4 at step 4)
+    # Step 3 breaks t -> it duality: E = b^2 + 1 (keeps deg 2), P = b^2 (jumps to deg 4 at step 4)
     assert te_s2[2].polynomial == (Fraction(1), Fraction(0), Fraction(1))
     assert tp_s2[2].polynomial == (Fraction(0), Fraction(0), Fraction(1))
     assert te_s2[3].degree == 2 and tp_s2[3].degree == 4
@@ -1619,7 +1619,7 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         assert e_terms[:3] == [b, b * b + 1, b * b + 1]
         assert p_terms[:4] == [b, b * b - 1, b * b, b**4 + b * b + 1]
 
-    # 4c. Wick-rotated duality for sinh(t) vs sin(t): 12 formal steps + intervals b=1..20 / b=2..20
+    # 4c. t -> it duality for sinh(t) vs sin(t): 12 formal steps + intervals b=1..20 / b=2..20
     sin_c = [
         Fraction((-1) ** ((n - 1) // 2), math.factorial(n)) if n % 2 == 1 else Fraction(0)
         for n in range(1, 60)
@@ -1834,7 +1834,7 @@ def verify_theorems_3_to_5() -> dict[str, object]:
 
     print(
         f"  [PASS] exp duality (12 steps), 22-branch duality, ln obstruction (k=3), "
-        f"Wick mod-3 counterexample (b=4..50, exact b=4/7 Engel+Pierce), "
+        f"t -> it mod-3 counterexample (b=4..50, exact b=4/7 Engel+Pierce), "
         f"ALL {pair_count} (b,h) pairs (b<=40) & {pair_count_200} Divisor-Termination pairs "
         f"(b<=200: {engel_term_count} Engel, {pierce_term_count} Pierce, {simul_term_count}/{simul_term_count} bijective simultaneous, "
         f"{equal_3rd_count} equal-3rd midpoints, {off_mid3_count} odd-3k off-midpoints, {comp_6k_count} complementary 6|b), "

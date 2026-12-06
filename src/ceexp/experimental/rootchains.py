@@ -11,6 +11,7 @@ Implements core computational primitives from Paper 6:
   - Exact high-precision evaluation of the Fibonacci square-root triple residual
     sqrt(F_{n+4}) - sqrt(F_{n+2}) - sqrt(F_n) and its Binet asymptotic leading term.
 """
+# Original colloquial lab name by the author: "Leonian" carry-chain, n-th root chain, and multi-map engine (source-only).
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -19,11 +20,7 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 import math
 
-try:
-    from gmpy2 import iroot as _gmpy2_iroot, isqrt as _isqrt
-except ImportError:  # pragma: no cover - optional backend
-    from math import isqrt as _isqrt
-    _gmpy2_iroot = None
+from .. import _backend
 
 __all__ = [
     "FibonacciTripleResidual",
@@ -51,6 +48,14 @@ def _reduce_quad(a: int, b: int, c: int) -> tuple[int, int, int]:
         a, b, c = -a, -b, -c
     g = math.gcd(math.gcd(abs(a), abs(b)), c)
     return a // g, b // g, c // g
+
+
+def _isqrt(n: int) -> int:
+    """Return ``floor(sqrt(n))`` using ``gmpy2.isqrt`` when active, else ``math.isqrt``."""
+    gmpy2_mod = _backend.gmpy2
+    if gmpy2_mod is not None:
+        return int(gmpy2_mod.isqrt(n))
+    return math.isqrt(n)
 
 
 def _floor_quad(a: int, b: int, c: int, d: int) -> int:
@@ -236,11 +241,12 @@ def _iroot(n: int, m: int) -> tuple[int, bool]:
     """Return ``(floor(n**(1/m)), is_exact)`` for integers ``n >= 0`` and ``m >= 1``."""
     if m == 1:
         return n, True
-    if _gmpy2_iroot is not None:
-        r, exact = _gmpy2_iroot(n, m)
+    gmpy2_mod = _backend.gmpy2
+    if gmpy2_mod is not None:
+        r, exact = gmpy2_mod.iroot(n, m)
         return int(r), bool(exact)
     if m == 2:
-        r = int(_isqrt(n))
+        r = math.isqrt(n)
         return r, r * r == n
     if n <= 1:
         return n, True
@@ -283,7 +289,6 @@ class RootChainResult:
     root_order: int = 2
 
 
-# Original lab nickname: "Leonian" carry-chain / multi-map complexity notes (source-only).
 def certified_root_chain(
     values: Sequence[int],
     base: int = 2,
@@ -414,7 +419,6 @@ def certified_root_chain(
     )
 
 
-# Lab alias: "Leonian" n-th root carry-chain convenience entry point (source-only).
 def nth_root_chain(
     values: Sequence[int],
     m: int = 3,
