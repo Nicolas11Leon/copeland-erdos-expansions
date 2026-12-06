@@ -43,44 +43,26 @@ L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithme
 \begin{document}
 
 \begin{abstract}
-We compute and certify the Engel, Pierce and greedy Egyptian-fraction expansions of the
-Copeland--Erd\H{o}s constant $\C = 0.2357111317\ldots$ (\EngelTerms, \PierceTerms{} and
-\GreedyTerms{} terms proved from $10^6$ digits by exact outward-rounded interval arithmetic,
-implemented via recursive divide-and-conquer affine block composition) and compare them
-across $200{,}000$ certified digits against base-$b$ Champernowne constants $C_b$
-($b \in \{2,3,5,10,16\}$), base-$b$ prime concatenations $\mathrm{CE}_b$, a $1$-prefixed shift
-$(1+\C)/10$, composite and square concatenations, and random controls. While $\C$ and all prime,
-composite and square controls are consistent with typical metric behaviour
-(e.g.\ $\ln(a_{2000})/2000 = 1.010$ for $\C$, compatible with the metric limit~$1$, and at most $2$
-Engel repetitions; the asymptotic limit itself remains open), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long constant
-runs in Engel ($67$ repetitions in $C_{10}$, $191$ in $C_{16}$) and extreme denominator jumps in
-Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$).
+We compute and certify the Engel, Pierce, and greedy Egyptian-fraction expansions of the
+Copeland--Erd\H{o}s constant $\C = 0.2357111317\ldots$ (\EngelTerms, \PierceTerms, and
+\GreedyTerms{} terms proved from $10^6$ digits by exact outward-rounded interval arithmetic via
+recursive divide-and-conquer affine block composition). Across $200{,}000$ certified digits, $\C$,
+base-$b$ prime concatenations $\mathrm{CE}_b$, and composite and square controls remain consistent
+with typical metric growth, whereas base-$b$ Champernowne constants $C_b$ exhibit long constant
+Engel runs and extreme Pierce denominator jumps that intensify monotonically with~$b$.
 
-To explain this contrast across concatenation families, we prove two general exact \emph{if and only
-if} perturbation theorems for finite unit-fraction rationals: a Pierce perturbation stability-and-jump
-theorem covering both perturbation signs, and an Engel left-perturbation run-length theorem valid
-for every real $x = r - \delta \in (0, 1)$ (including boundary termination, without requiring
-irrationality). Together they establish a dual three-regime classification across base-$b$
-concatenations:
-(i)~\emph{polynomial with rational approximant} ($C_b$): super-exponential Pierce jump
-$b_4(C_b) = \Theta(b^{b-6})$ ($b \ge 8$, stepwise approximation exponent $\eta_3(C_b) = b/5 + O(1)$)
-and linear Engel constant run of exact length $b - 3$ ($b \ge 5$);
-(ii)~\emph{exponential linear recurrences}: complete classification of the $k$-Fibonacci /
-metallic-mean family $F_b^{(k)}$ for \emph{all} $k \ge 1$ and \emph{all} bases $b \ge 2k + 2$
-(sharp) via a finite remainder-chain parity switch (including sharp Pell thresholds $b \ge 987$ odd
-and $b \ge 1182$ even), together with geometric powers $G_b^{(c)}$, Jacobsthal $J_b$ (sharp
-$b \ge 12$ in both Pierce and Engel), and Chebyshev $T_b^{(k)}$ ($k \ge 3$), all yielding
-super-polynomial Pierce jumps $b^{\log_\alpha b + O(1)}$ and logarithmic Engel constant runs
-$R = \Theta(\log_\alpha b)$; and
-(iii)~\emph{non-rational arithmetic} ($\mathrm{CE}_b$): polynomial Pierce growth
-($b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1 = \Theta(b^2)$ for even $b \ge 18$, exact $b_5$ for
-$6 \nmid b$, and exact odd prefixes across all residue classes modulo~$6$) and no Engel run from
-$a_1$ or $a_2$ ($a_1(\mathrm{CE}_b) < a_2(\mathrm{CE}_b) < a_3(\mathrm{CE}_b)$ for every $b \ge 7$,
-sharp at $b = 6$).
-We also package a precision-failure benchmark (\texttt{ceexp.benchmark}) locating where uncertified
-\texttt{float64}, fixed-precision \texttt{Decimal} and truncated rational engines silently diverge.
-Block-wise unit-fraction expansions and the prime-concatenation residue are documented in the
-appendices.
+To explain this contrast, we prove two general \emph{if and only if} perturbation theorems for
+finite unit-fraction rationals---a Pierce stability-and-jump theorem for both perturbation signs and
+an Engel left-perturbation run-length theorem---establishing a dual three-regime classification:
+(i)~polynomial sequences with rational approximants ($C_b$: super-exponential Pierce jump
+$b_4 = \Theta(b^{b-6})$ and linear Engel run $R = b - 3$);
+(ii)~exponential linear recurrences (a complete $k$-Fibonacci classification for all $k \ge 1$ and
+$b \ge 2k + 2$, alongside geometric powers, Jacobsthal, and Chebyshev, giving super-polynomial Pierce
+jumps $b^{\log_\alpha b + O(1)}$ and logarithmic Engel runs); and
+(iii)~non-rational prime concatenations ($\mathrm{CE}_b$: quadratic Pierce growth
+$b_4 = \Theta(b^2)$ and no initial Engel run for $b \ge 7$).
+We also package a precision-failure benchmark (\texttt{ceexp.benchmark}) and analyse block-wise
+unit-fraction expansions and the prime-concatenation residue.
 \end{abstract}
 
 \maketitle
@@ -121,7 +103,33 @@ Catalan's constant (A118323). We found no record of the corresponding expansions
     randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness}.
 \end{enumerate}
 All code, data, tests and logs are publicly available (Section~\ref{sec:data}); background notation
-is summarised in Section~\ref{sec:background}.
+is summarised in Section~\ref{sec:background}. Table~\ref{tab:status} separates the classical
+context used here from the new theorems and conditional propositions established in this paper.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\toprule
+Result & Status (New / Classical) & Reference \\ \midrule
+Base-$10$ normality of $C_{10}$ and $\C$ & Classical & \cite{Ch33,CE46} \\
+Engel, Pierce, Sylvester expansions and metric theory & Classical & \cite{Pi29,Sy80,ERS58,Ga76,Sh86,ES91} \\
+Algebraic approximation of concatenation decimals & Classical & \cite{Am91} \\
+Consecutive primes in residue classes and clusters & Classical & \cite{Sh00,BFTB15,Ma16} \\ \midrule
+Certified Engel, Pierce, and greedy prefixes of $\C$ & New (certified) & Prop.~\ref{prop:certificate}, Sec.~\ref{sec:classical} \\
+General iff Pierce stability-and-jump theorem & New & Thm.~\ref{thm:pierce-general} \\
+General iff Engel left-perturbation run-length theorem & New & Thm.~\ref{thm:engel-general} \\
+Three-regime prefixes for $C_b$, $k$-Fibonacci, and recurrences & New & Thms.~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:engel-cb}; Cors.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-families} \\
+Exact Pierce prefix and quadratic growth for $\mathrm{CE}_b$ & New & Thm.~\ref{thm:pierce-ce}, Prop.~\ref{prop:pierce-ce-comp} \\
+Block-wise precision law and common-prefix length & New & Prop.~\ref{prop:bounds}, Lem.~\ref{lem:prime-nonsparsity}, Cor.~\ref{cor:precision}, Prop.~\ref{prop:common-prefix} \\
+Residue characterization and heuristic oscillation & New & Props.~\ref{prop:rounding}--\ref{prop:qr-oscillation}, Cor.~\ref{cor:square} \\
+Convergence $Q_b(N) \to 1$ when $b$ is a square & New & Cor.~\ref{cor:qr-all-bases}(1) \\
+Non-convergence of $Q(N)$ and $Q_b(N)$ (non-square $b$) & New (conditional) & Prop.~\ref{thm:qr-nonconvergence}, Cor.~\ref{cor:qr-all-bases}(2) \\ \bottomrule
+\end{tabular}
+\caption{Summary of classical context, unconditional new results, and conditional propositions.}
+\label{tab:status}
+\end{table}
 
 \section{Background}\label{sec:background}
 
@@ -324,6 +332,13 @@ Two structural facts emerge from Table~\ref{tab:champernowne}:
     primes ($3$ in Engel vs.\ $7.69$ PNT expected; $5$ in Pierce vs.\ $7.16$ expected) and
     small-prime divisibility ($52.3\%, 31.2\%, 21.0\%, 14.0\%$ by $2,3,5,7$ in Engel).
 \end{enumerate}
+
+This contrast also reflects a classical Diophantine-approximation distinction: Amou~\cite{Am91}
+established sharp bounds for the approximation of Champernowne-type decimal fractions by algebraic
+numbers, exploiting the periodic-like block structure of integer concatenations that brings $C_b$
+exceptionally close to low-complexity rational approximants (such as $b/(b-1)^2$). By contrast,
+the irregular spacing of the primes prevents $\mathrm{CE}_b$ from admitting comparably tight
+early rational approximations.
 
 The early Pierce jumps of concatenation constants generated by linear recurrences are governed by
 a general stability-and-jump principle for real perturbations of finite Pierce rationals:
@@ -1048,7 +1063,16 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
     what is the asymptotic order of $\sum_{n\le N} 1/\ord_{p_n}(10)$?
 \end{enumerate}
 
-\section{Data and code availability}\label{sec:data}
+\section{AI usage, data and code availability}\label{sec:data}
+\subsection*{AI usage disclosure}
+AI coding and writing assistants were used during the preparation of this manuscript for LaTeX
+drafting and editorial refinement, as well as for scaffolding software utilities and unit tests.
+Every mathematical statement, proof, symbolic derivation, and numerical table was independently
+verified by the author and cross-checked against exact outward-rounded interval arithmetic and
+automated unit tests; the author takes full responsibility for the accuracy and integrity of the
+work.
+
+\subsection*{Data and code availability}
 Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
 \doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the
 package \texttt{ceexp} (pure Python standard library by default, with recursive divide-and-conquer
@@ -1324,14 +1348,19 @@ $|f_{j+1} - f_j| \ge \frac{9}{10}\cdot 0.45 - o(1) = 0.405 - o(1)$, whence
 $|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge 0.2025 - o(1)$.
 \end{proof}
 
-\begin{theorem}[Unconditional non-convergence of the observed quadratic-residue proportion]\label{thm:qr-nonconvergence}
+\begin{proposition}[Conditional non-convergence of the observed quadratic-residue proportion]\label{thm:qr-nonconvergence}
 Let $Q(N) := \frac{1}{N}\,\#\{n \le N : p_n \notin \{2, 5\},\, \leg{r(n)}{p_n} = 1\}$ be the observed
-cumulative proportion of quadratic residues. Then $(Q(N))_{N \ge 1}$ has no limit as $N \to \infty$.
-\end{theorem}
+cumulative proportion of quadratic residues, and for each $j \ge 2$ let
+$I_j := \{n : 10^{j-1} \le p_n < 10^j\}$ have size $M_j := |I_j| = \pi(10^j) - \pi(10^{j-1})$.
+Assume the following uniform local consecutive-pair hypothesis: for each $a \in \{1, 7\}$, there
+exists $\delta_a > 0$ such that for all sufficiently large odd~$j$, the decadic interval
+$[B, 10B)$ ($B = 10^{j-1}$) contains at least $\delta_a M_j$ consecutive prime pairs
+$(p_n, p_{n+1})$ satisfying $p_n \equiv p_{n+1} \equiv a \pmod{40}$. Then $(Q(N))_{N \ge 1}$ has
+no limit as $N \to \infty$.
+\end{proposition}
 
 \begin{proof}
-For each $j \ge 2$, let $I_j := \{n : 10^{j-1} \le p_n < 10^j\}$ be the block of $j$-digit primes,
-of size $M_j := |I_j| = \pi(10^j) - \pi(10^{j-1})$, and let
+For each $j \ge 2$, let
 $U_j := \frac{1}{M_j}\,\#\{n \in I_j : \leg{r(n)}{p_n} = 1\}$ be the within-block quadratic-residue
 proportion. By the prime number theorem, $\pi(10^{j-1})/\pi(10^j) = \frac{1}{10}(1 + o(1))$, so each
 block carries asymptotic weight $M_j/\pi(10^j) = \frac{9}{10}(1 + o(1))$ of the cumulative count up
@@ -1349,18 +1378,16 @@ $q \in \{\frac{1}{2}, 1\}$ as the only possible limits.
 On every odd-$j$ block $I_j$ (primes in $[B, 10B)$ with $B = 10^{j-1}$), $d(n)$ alternates parity at
 each step. Thus $\frac{1}{2}M_j + O(1)$ indices in $I_j$ have $d(n)$ even and automatically satisfy
 $\leg{r(n)}{p_n} = 1$, while the remaining indices have $d(n)$ odd and satisfy
-$\leg{r(n)}{p_n} = \leg{10}{p_n}$. Applying Maynard's local prime-cluster
-estimate~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} inside $[B, 10B)$ (with $x = B/20$
-in~\cite[eq.~(6.24)]{Ma16}), there exist absolute constants $\delta_1, \delta_7 > 0$ such that for
-all sufficiently large odd~$j$, at least $\delta_1 M_j$ consecutive prime pairs $(p_n, p_{n+1})$ in
-$I_j$ satisfy $p_n \equiv p_{n+1} \equiv 1 \pmod{40}$, and at least $\delta_7 M_j$ consecutive prime
-pairs in $I_j$ satisfy $p_n \equiv p_{n+1} \equiv 7 \pmod{40}$. Because $d(n)$ alternates parity
-across $I_j$, every consecutive pair $(p_n, p_{n+1})$ inside $I_j$ contains \emph{exactly one} index
-with $d$ odd: each $(1, 1) \bmod 40$ pair contributes a quadratic residue ($\leg{10}{p} = 1$) at its
-odd-$d$ member on top of the $\frac{1}{2}M_j + O(1)$ even-$d$ indices, whereas each
-$(7, 7) \bmod 40$ pair contributes a quadratic non-residue ($\leg{10}{p} = -1$) at its odd-$d$
-member. Since each prime belongs to at most two consecutive pairs, setting $c_+ := \delta_1 / 4 > 0$
-and $c_- := \delta_7 / 4 > 0$ gives
+$\leg{r(n)}{p_n} = \leg{10}{p_n}$. By the assumed uniform local consecutive-pair hypothesis on
+$[B, 10B)$, for all sufficiently large odd~$j$ there are at least $\delta_1 M_j$ consecutive prime
+pairs $(p_n, p_{n+1})$ in $I_j$ with $p_n \equiv p_{n+1} \equiv 1 \pmod{40}$ and at least
+$\delta_7 M_j$ consecutive prime pairs in $I_j$ with $p_n \equiv p_{n+1} \equiv 7 \pmod{40}$.
+Because $d(n)$ alternates parity across $I_j$, every consecutive pair $(p_n, p_{n+1})$ inside $I_j$
+contains \emph{exactly one} index with $d$ odd: each $(1, 1) \bmod 40$ pair contributes a quadratic
+residue ($\leg{10}{p} = 1$) at its odd-$d$ member on top of the $\frac{1}{2}M_j + O(1)$ even-$d$
+indices, whereas each $(7, 7) \bmod 40$ pair contributes a quadratic non-residue
+($\leg{10}{p} = -1$) at its odd-$d$ member. Since each prime belongs to at most two consecutive
+pairs, setting $c_+ := \delta_1 / 4 > 0$ and $c_- := \delta_7 / 4 > 0$ gives
 \[
   \frac{1}{2} + c_+ \le U_j \le 1 - c_-
 \]
@@ -1369,38 +1396,52 @@ cannot converge.
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:qr-nonconvergence} establishes non-convergence of the observed sequence $(Q(N))$
-without assuming independence between $\leg{10}{p_n}$ and the parity of $d(n)$; the explicit jump
-lower bound $0.2025 - o(1)$ in Proposition~\ref{prop:qr-oscillation} remains specific to the
-heuristic curve $(H_j)$.
+Proposition~\ref{thm:qr-nonconvergence} establishes non-convergence of $(Q(N))$ without assuming
+global independence between $\leg{10}{p_n}$ and the parity of $d(n)$, conditional on the stated
+uniform local consecutive-pair hypothesis in $[B, 10B)$. In the surrounding literature on consecutive
+primes in arithmetic progressions, Shiu~\cite{Sh00} proved the existence of arbitrarily long strings
+of congruent consecutive primes, Banks, Freiberg, and Turnage-Butterbaugh~\cite{BFTB15} obtained
+positive proportions of consecutive primes in tuples using Maynard--Tao sieve methods, and
+Maynard~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} established positive global density for dense prime
+clusters in subsets. Because Maynard's theorem provides a positive global density rather than a
+uniform positive proportion localized inside every decadic interval $[B, 10B)$ for all sufficiently
+large odd~$j$, the uniform localization in $[B, 10B)$ is stated explicitly as a hypothesis in
+Proposition~\ref{thm:qr-nonconvergence}. The explicit jump lower bound $0.2025 - o(1)$ in
+Proposition~\ref{prop:qr-oscillation} remains specific to the heuristic curve $(H_j)$.
 \end{remark}
 
-\begin{corollary}[Complete classification across all integer bases $b \ge 2$]\label{cor:qr-all-bases}
+\begin{corollary}[Base-$b$ classification: unconditional for squares, conditional for non-squares]\label{cor:qr-all-bases}
 For every integer base $b \ge 2$, let
-$Q_b(N) := \frac{1}{N}\,\#\{n \le N : p_n \nmid 2b,\, \leg{r_b(n)}{p_n} = 1\}$. Then
-$(Q_b(N))_{N \ge 1}$ converges \emph{if and only if} $b$ is a perfect square, in which case
-$\lim_{N \to \infty} Q_b(N) = 1$. Whenever $b$ is not a perfect square, $(Q_b(N))$ has no limit,
-and its set of limit points is the non-degenerate closed interval
-$[\liminf_{N \to \infty} Q_b(N),\, \limsup_{N \to \infty} Q_b(N)]$.
+$Q_b(N) := \frac{1}{N}\,\#\{n \le N : p_n \nmid 2b,\, \leg{r_b(n)}{p_n} = 1\}$.
+\begin{enumerate}
+  \item If $b$ is a perfect square, then $\lim_{N \to \infty} Q_b(N) = 1$ unconditionally.
+  \item If $b$ is not a perfect square, fix reduced residue classes $a_+, a_- \bmod 4b$ with
+    $\leg{b}{a_+} = +1$ and $\leg{b}{a_-} = -1$, and assume the analogous uniform local
+    consecutive-pair hypothesis: there exist $\delta_+, \delta_- > 0$ such that for all
+    sufficiently large odd~$j$, the block $[b^{j-1}, b^j)$ (of size
+    $M_j^{(b)} := \pi(b^j) - \pi(b^{j-1})$) contains at least $\delta_+ M_j^{(b)}$ consecutive
+    prime pairs $\equiv a_+ \pmod{4b}$ and at least $\delta_- M_j^{(b)}$ consecutive prime pairs
+    $\equiv a_- \pmod{4b}$. Then $(Q_b(N))_{N \ge 1}$ has no limit, and its set of limit points is
+    the non-degenerate closed interval
+    $[\liminf_{N \to \infty} Q_b(N),\, \limsup_{N \to \infty} Q_b(N)]$.
+\end{enumerate}
 \end{corollary}
 
 \begin{proof}
 If $b$ is a perfect square, Corollary~\ref{cor:square} gives $\leg{r_b(n)}{p_n} = 1$ for every
-prime $p_n \nmid 2b$, whence $Q_b(N) = 1 - O(1/N) \to 1$. Conversely, suppose $b \ge 2$ is not a
-perfect square. By quadratic reciprocity, $\chi_b(p) := \leg{b}{p}$ defines a non-principal
-quadratic Dirichlet character modulo~$4b$, taking the values $+1$ and $-1$ on equally many reduced
-residue classes modulo~$4b$; fix reduced classes $a_+, a_- \bmod 4b$ with $\chi_b(a_+) = +1$ and
-$\chi_b(a_-) = -1$. Repeating the proof of Theorem~\ref{thm:qr-nonconvergence} on the base-$b$
-blocks $[b^{j-1}, b^j)$ (each carrying asymptotic weight $1 - 1/b$ of $\pi(b^j)$ by the prime
-number theorem), every even-$j$ block locks $d_b(n) \bmod 2$ and restricts any putative limit of
-$(Q_b(N))$ to $\{\frac{1}{2}, 1\}$. On every sufficiently large odd-$j$ block $[B, bB)$
-($B = b^{j-1}$), $d_b(n)$ alternates parity and Maynard's local prime-cluster
-estimate~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} provides positive proportions of consecutive
-prime pairs in $a_+ \bmod 4b$ and in $a_- \bmod 4b$ (for $b = 2$, discarding the $O(\log B)$ local
-windows crossing the upper endpoint $2B$ loses $o(M_j)$ pairs), bounding the within-block
-proportion strictly inside $[\frac{1}{2} + c_+, 1 - c_-]$ and ruling out both $\frac{1}{2}$ and
-$1$. Finally, since $|Q_b(N+1) - Q_b(N)| \le \frac{1}{N+1} \to 0$, every value between
-$\liminf Q_b(N)$ and $\limsup Q_b(N)$ is a limit point of $(Q_b(N))$.
+prime $p_n \nmid 2b$, whence $Q_b(N) = 1 - O(1/N) \to 1$ unconditionally. Conversely, suppose
+$b \ge 2$ is not a perfect square. By quadratic reciprocity, $\chi_b(p) := \leg{b}{p}$ defines a
+non-principal quadratic Dirichlet character modulo~$4b$, taking the values $+1$ and $-1$ on equally
+many reduced residue classes modulo~$4b$, so such classes $a_+, a_- \bmod 4b$ exist. Repeating the
+proof of Proposition~\ref{thm:qr-nonconvergence} on the base-$b$ blocks $[b^{j-1}, b^j)$ (each
+carrying asymptotic weight $1 - 1/b$ of $\pi(b^j)$ by the prime number theorem), every even-$j$
+block locks $d_b(n) \bmod 2$ and restricts any putative limit of $(Q_b(N))$ to $\{\frac{1}{2}, 1\}$.
+On every sufficiently large odd-$j$ block $[B, bB)$ ($B = b^{j-1}$), $d_b(n)$ alternates parity and
+the assumed uniform local consecutive-pair hypothesis on $[B, bB)$ bounds the within-block
+proportion strictly inside $[\frac{1}{2} + c_+, 1 - c_-]$ (with $c_\pm := \delta_\pm / 4 > 0$),
+ruling out both $\frac{1}{2}$ and~$1$. Finally, since
+$|Q_b(N+1) - Q_b(N)| \le \frac{1}{N+1} \to 0$, every value between $\liminf Q_b(N)$ and
+$\limsup Q_b(N)$ is a limit point of $(Q_b(N))$.
 \end{proof}
 
 \begin{figure}[htbp]
@@ -1486,6 +1527,11 @@ $\log_2 p_n$ bits.
 
 {\raggedright
 \begin{thebibliography}{99}
+\bibitem{Am91} M.~Amou, \emph{Approximation to certain transcendental decimal fractions by algebraic numbers},
+  J. Number Theory \textbf{37} (1991), no.~2, 231--241. \doi{10.1016/S0022-314X(05)80039-3}
+\bibitem{BFTB15} W.~D. Banks, T.~Freiberg and C.~L. Turnage-Butterbaugh,
+  \emph{Consecutive primes in tuples}, Acta Arith. \textbf{167} (2015), no.~3, 261--266.
+  \doi{10.4064/aa167-3-4}
 \bibitem{Ch33} D.~G. Champernowne, \emph{The construction of decimals normal in the scale of ten},
   J. London Math. Soc. \textbf{s1-8} (1933), 254--260. \doi{10.1112/jlms/s1-8.4.254}
 \bibitem{CE46} A.~H. Copeland and P.~Erd\H{o}s, \emph{Note on normal numbers}, Bull. Amer. Math. Soc.
@@ -1516,6 +1562,8 @@ $\log_2 p_n$ bits.
   \url{https://pracrand.sourceforge.net}.
 \bibitem{Sh86} J.~O. Shallit, \emph{Metric theory of Pierce expansions}, Fibonacci Quart. \textbf{24}
   (1986), 22--40. \doi{10.1080/00150517.1986.12429786}
+\bibitem{Sh00} D.~K.~L. Shiu, \emph{Strings of congruent primes}, J. London Math. Soc. (2)
+  \textbf{61} (2000), no.~2, 359--373. \doi{10.1112/S0024610799007863}
 \bibitem{Sy80} J.~J. Sylvester, \emph{On a point in the theory of vulgar fractions}, Amer. J. Math.
   \textbf{3} (1880), 332--335. \doi{10.2307/2369261}
 \end{thebibliography}
