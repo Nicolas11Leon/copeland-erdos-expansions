@@ -108,6 +108,12 @@
       "year": 1866,
       "verified_against": "Atti Accad. Pontif. Nuovi Lincei 19 (1866), 177-182; historical 19th-century memoir (no DOI)"
     },
+    "Ri90": {
+      "author": "Rivlin",
+      "title": "Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory",
+      "year": 1990,
+      "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified by external audit and Wiley catalog."
+    },
     "Sh86": {
       "author": "J. O. Shallit",
       "title": "Metric theory of Pierce expansions",
