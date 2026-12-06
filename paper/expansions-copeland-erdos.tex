@@ -120,7 +120,7 @@ Consecutive primes in residue classes and clusters & Classical & \cite{Sh00,BFTB
 Certified Engel, Pierce, and greedy prefixes of $\C$ & New (certified) & Prop.~\ref{prop:certificate}, Sec.~\ref{sec:classical} \\
 General iff Pierce stability-and-jump theorem & New & Thm.~\ref{thm:pierce-general} \\
 General iff Engel left-perturbation run-length theorem & New & Thm.~\ref{thm:engel-general} \\
-Three-regime prefixes for $C_b$, $k$-Fibonacci, and recurrences & New & Thms.~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:engel-cb}; Cors.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-families} \\
+Three-regime prefixes for $C_b$, $k$-Fibonacci, and recurrences & New & Thms.~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:engel-cb}; Cors.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-families}; Prop.~\ref{prop:pierce-geom-sharp} \\
 Exact Pierce prefix and quadratic growth for $\mathrm{CE}_b$ & New & Thm.~\ref{thm:pierce-ce}, Prop.~\ref{prop:pierce-ce-comp} \\
 Block-wise precision law and common-prefix length & New & Prop.~\ref{prop:bounds}, Lem.~\ref{lem:prime-nonsparsity}, Cor.~\ref{cor:precision}, Prop.~\ref{prop:common-prefix} \\
 Residue characterization and heuristic oscillation & New & Props.~\ref{prop:rounding}--\ref{prop:qr-oscillation}, Cor.~\ref{cor:square} \\
@@ -671,6 +671,66 @@ For (3), $\frac{1}{b-k} - \frac{1}{(b-k)(b^2-kb+1)} = \frac{b}{b^2-kb+1}$ identi
 $Q_2(b_2^2 - 1) < b^7$, and for $b > u_8^{(k)}$ ($L \ge 9$) we have
 $R_L = b^{-(L-1)}\frac{u_L b - u_{L-1}}{b^2 - kb + 1} < \frac{k b^2}{b^2 - kb + 1} b^{-8}$, so
 $Q_2(b_2^2 - 1)\Delta_b < \frac{kb}{b^2 - kb + 1} < 1$ and Part~2 applies.
+\end{proof}
+
+\begin{proposition}[Optimal geometric-power first-digit threshold]\label{prop:pierce-geom-sharp}
+For every integer $c \ge 3$ and every base $b \ge 2$, the Pierce expansion of
+$G_b^{(c)} = 0.\,1\,c\,c^2\,c^3\dots_b$ satisfies
+\[
+  b_1\bigl(G_b^{(c)}\bigr) = b - c \iff b \ge c^2 - c - 1.
+\]
+\end{proposition}
+
+\begin{proof}
+For $b \le c$, $b - c \le 0 < 1 \le b_1(G_b^{(c)})$, so $b_1(G_b^{(c)}) \ne b - c$. Assume henceforth
+that $b \ge c + 1$. First, $G_b^{(c)} < \frac{1}{b - c}$ holds for every $b \ge c + 1$: for
+$b \ge c^2 + 1$ this follows from Corollary~\ref{cor:pierce-geom-cheb-jac}(1), while for
+$c + 1 \le b \le c^2$ the integer $c^2 \ge b$ occupies $d_2 \ge 2$ base-$b$ digits with leading
+digit $\lfloor c^2 / b^{d_2-1} \rfloor \le \lfloor c^2 / (c+1) \rfloor = c - 1$, so
+$G_b^{(c)} < \frac{1}{b} + \frac{c}{b^2} + \frac{c}{b^3} < \frac{1}{b} + \frac{c}{b^2} + \frac{c^2}{b^2(b-c)} = \frac{1}{b - c}$
+(since $b - c < cb$). Hence $b_1(G_b^{(c)}) = b - c$ if and only if
+$G_b^{(c)} > \frac{1}{b - c + 1}$.
+
+For every $b \ge c^2 - c$, we have $G_b^{(c)} > \frac{1}{b} + \frac{c}{b^2}$ and
+\[
+  b^2(b - c + 1)\left(\frac{1}{b} + \frac{c}{b^2} - \frac{1}{b - c + 1}\right) = b - c^2 + c \ge 0,
+\]
+so $G_b^{(c)} > \frac{1}{b - c + 1}$ and $b_1(G_b^{(c)}) = b - c$. For $c = 3$, the remaining
+bases with $b \ge c + 1$ are $b = 4$ (where $3^2 = 9 = (21)_4$ gives
+$G_4^{(3)} < \frac{1}{4} + \frac{3}{16} + \frac{10}{256} < \frac{1}{2}$, so $b_1 = 2 \ne 1$) and
+$b = 5$ (where $3^3 = 27 = (102)_5$ occupies $3$ digits and
+$G_5^{(3)} > \frac{1}{5} + \frac{3}{25} + \frac{9}{625} = \frac{209}{625} > \frac{1}{3}$, so
+$b_1 = 2 = b - 3$).
+
+Finally, let $c \ge 4$. For $c + 1 \le b \le c^2 - c - 1$, we have $c < b < c^2 < b^2$, so $c$ and
+$c^2$ occupy $1$ and $2$ base-$b$ digits respectively. When $b \in \{c^2 - c - 2,\, c^2 - c - 1\}$,
+we also have $b < c^3 < b^2$ (since $(c^2 - c - 2)^2 - c^3 = c^4 - 3c^3 - 3c^2 + 4c + 4 > 0$ for
+$c \ge 4$), so $c, c^2, c^3$ occupy $1, 2, 2$ digits and writing
+$G_b^{(c)} = \frac{1}{b} + \frac{c}{b^2} + \frac{c^2}{b^4} + \frac{c^3}{b^6} + R$ ($0 < R < b^{-6}$)
+yields
+\[
+  b^2(b - c + 1)\left(G_b^{(c)} - \frac{1}{b - c + 1}\right)
+  = (b - c^2 + c) + \frac{c^2(b - c + 1)}{b^2} + \frac{c^3(b - c + 1)}{b^4} + b^2(b - c + 1)R.
+\]
+At $b = c^2 - c - 1$, $b - c + 1 = c^2 - 2c$ and the first two terms sum to
+\[
+  -1 + \frac{c^2(c^2 - 2c)}{(c^2 - c - 1)^2}
+  = -1 + \left(1 + \frac{c^2 - 2c - 1}{b^2}\right)
+  = \frac{c^2 - 2c - 1}{b^2} > 0,
+\]
+while the remaining two terms are strictly positive, proving $G_b^{(c)} > \frac{1}{b - c + 1}$ and
+$b_1(G_b^{(c)}) = b - c$. Conversely, for every $c + 1 \le b \le c^2 - c - 2$, since $c^2$ occupies
+$2$ digits ($c^2 < b^2$), the tail after $c$ is strictly less than $\frac{c^2 + 1}{b^4}$, giving
+\[
+  b^2(b - c + 1)\left(G_b^{(c)} - \frac{1}{b - c + 1}\right)
+  < -(c^2 - c - b) + \frac{(c^2 + 1)(b - c + 1)}{b^2}.
+\]
+At $b = c^2 - c - 2$, this right-hand side is $-2 + (1 + O(1/c)) < 0$, and explicitly
+$2b^2 - (c^2 + 1)(b - c + 1) = c^4 - 2c^3 - 6c^2 + 10c + 9 > 0$ for all $c \ge 4$. For
+$c + 1 \le b \le c^2 - c - 3$, concavity of $b \mapsto (c^2 - c - b)b$ on $[c + 1,\, c^2 - c - 3]$
+gives $(c^2 - c - b)b \ge \min\{(c^2 - 2c - 1)(c + 1),\, 3(c^2 - c - 3)\} > c^2 + 1$, hence
+$(c^2 - c - b)b^2 > (c^2 + 1)b > (c^2 + 1)(b - c + 1)$. Thus $G_b^{(c)} < \frac{1}{b - c + 1}$
+and $b_1(G_b^{(c)}) \ne b - c$ for all $b \le c^2 - c - 2$.
 \end{proof}
 
 \emph{Numerical observation on $m$-bonacci ($m \ge 3$):} Checking $m \in \{3, 4, 5\}$ across
