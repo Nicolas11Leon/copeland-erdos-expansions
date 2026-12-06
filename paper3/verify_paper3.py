@@ -1799,6 +1799,39 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         assert lo_sh[0] > 0 and all(c >= 0 for c in lo_sh), f"atan lo_sh failed for r={r}, b_min={b_min}"
         assert hi_sh[0] > 0 and all(c >= 0 for c in hi_sh), f"atan hi_sh failed for r={r}, b_min={b_min}"
 
+    # tanh(1/b): S_5(1/b) = (15 b^4 - 5 b^2 + 2) / (15 b^5),
+    #            S_7(1/b) = (315 b^6 - 105 b^4 + 42 b^2 - 17) / (315 b^7)
+    N5_th = (Fraction(2), Fraction(0), Fraction(-5), Fraction(0), Fraction(15))
+    D5_th = (Fraction(0),) * 5 + (Fraction(15),)
+    N7_th = (Fraction(-17), Fraction(0), Fraction(42), Fraction(0), Fraction(-105), Fraction(0), Fraction(315))
+    D7_th = (Fraction(0),) * 7 + (Fraction(315),)
+
+    num_U2_th = _poly_sub(_poly_mul(bp1, N5_th), D5_th)
+    num_L3_th = _poly_sub(_poly_mul(bp1_sq, N7_th), _poly_mul(bp2, D7_th))
+    num_U3_th = _poly_sub(_poly_mul(bp1_sq, N5_th), _poly_mul(bp2, D5_th))
+    assert all(c <= 0 for c in _poly_shift(_poly_sub(_poly_mul((Fraction(0), Fraction(1)), N5_th), D5_th), 1))
+    assert all(c <= 0 for c in _poly_shift(_poly_sub(_poly_mul((Fraction(0), Fraction(1)), num_U2_th), D5_th), 1))
+    sh_l3_th = _poly_shift(num_L3_th, 2)
+    assert sh_l3_th[0] > 0 and all(c >= 0 for c in sh_l3_th)
+    sh_s7_th = _poly_shift(_poly_sub(_poly_mul(bp1, N7_th), D7_th), 1)
+    assert sh_s7_th[0] > 0 and all(c >= 0 for c in sh_s7_th)
+
+    # Step 3 for tanh(1/b): b >= 5 and b = 3, plus failure at b = 4 (a_3 = 9)
+    for r, cr, b_min in ((0, 4, 6), (1, 5, 5), (1, 5, 3)):
+        lo_poly = _poly_sub(_poly_mul((Fraction(cr), Fraction(3)), num_L3_th), _poly_mul((Fraction(2),), D7_th))
+        hi_poly = _poly_sub(_poly_mul((Fraction(2),), D5_th), _poly_mul((Fraction(cr - 2), Fraction(3)), num_U3_th))
+        lo_sh = _poly_shift(lo_poly, b_min)
+        hi_sh = _poly_shift(hi_poly, 1)
+        assert lo_sh[0] > 0 and all(c >= 0 for c in lo_sh), f"tanh lo_sh failed for r={r}, b_min={b_min}"
+        assert hi_sh[0] > 0 and all(c >= 0 for c in hi_sh), f"tanh hi_sh failed for r={r}, b_min={b_min}"
+        if r == 0:
+            # Verify b=4 failure of Q*L_3 > 1 and 1/9 < L_3(4) < U_3(4) < 1/8
+            p_lo_4 = sum(c * (4**i) for i, c in enumerate(lo_poly))
+            assert p_lo_4 == -168080
+            L3_4 = Fraction(sum(c * (4**i) for i, c in enumerate(num_L3_th)), 315 * (4**7))
+            U3_4 = Fraction(sum(c * (4**i) for i, c in enumerate(num_U3_th)), 15 * (4**5))
+            assert Fraction(1, 9) < L3_4 < U3_4 < Fraction(1, 8)
+
     print(
         f"  [PASS] exp duality (12 steps), 22-branch duality, ln obstruction (k=3), "
         f"Wick mod-3 counterexample (b=4..50, exact b=4/7 Engel+Pierce), "

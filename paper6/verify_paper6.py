@@ -296,6 +296,9 @@ def verify_theorem_2_1_universal_manifold() -> None:
                 assert l_terms[4:6] == [2, 3], f"Luroth (2,3) mismatch C={C}: {l_terms}"
             elif C % 3 == 1:
                 assert l_terms[3:5] == [(C + 2) // 3, 3], f"Luroth mod-1 mismatch C={C}: {l_terms}"
+                assert l_terms[5] == (36 * C * C - 6 * C - 107 + 143) // 144, (
+                    f"Luroth a_6 exact formula mismatch C={C}: {l_terms}"
+                )
                 # Verify 1/x_5 = C^2/4 - C/24 - 107/144 + O(1/C) via exact rational interval
                 A5, B5, C5 = l_states[4]
                 x5_lo, x5_hi = quad_rational_interval(A5, B5, C5, D, prec_bits=256)

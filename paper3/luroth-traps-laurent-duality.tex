@@ -1448,16 +1448,23 @@ $\lfloor (3b + 5)/2 \rfloor$ across both residue classes modulo~$2$ (Table~\ref{
 
 \TableEngelCongruence
 
-\begin{proposition}[Certified Third-Digit Thresholds for $\sin(1/b)$ and $\arctan(1/b)$]\label{prop:trig-thresholds}
+\begin{proposition}[Certified Third-Digit Thresholds for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$]\label{prop:trig-thresholds}
 The third-digit formulas of Theorem~\ref{thm:engel-rep} hold unconditionally for \emph{all}
 integers $b \ge 3$ in the case of $\sin(1/b)$ and for \emph{all} integers $b \ge 5$ (as well as
-$b = 3$) in the case of $\arctan(1/b)$.
+$b = 3$) in the cases of $\arctan(1/b)$ and $\tanh(1/b)$.
 \end{proposition}
 
 \begin{proof}
-For $t = 1/b$ ($b \ge 2$), the Taylor series of both $\sin(t)$ and $\arctan(t)$ are alternating
-with strictly decreasing term magnitudes, so the degree-$5$ and degree-$7$ partial sums
-bracket $x_1 = f(1/b)$ for every $b \ge 2$:
+For $t = 1/b$ ($b \ge 2$), the Taylor series of $\sin(t)$ and $\arctan(t)$ are alternating
+with strictly decreasing term magnitudes. Likewise, the Taylor series
+$\tanh(t) = \sum_{n=1}^{\infty} (-1)^{n-1} c_{2n-1} t^{2n-1}$ has coefficients
+$c_{2n-1} = \frac{2^{2n}(2^{2n}-1)|B_{2n}|}{(2n)!} = \frac{8}{\pi^2}\sum_{m=0}^{\infty}\bigl(\frac{2}{(2m+1)\pi}\bigr)^{2n-2}(2m+1)^{-2}$,
+so it is alternating and consecutive term magnitudes satisfy
+\[
+  \frac{c_{2n+1}}{c_{2n-1}}\,t^2 < \frac{4}{\pi^2}\,t^2 < 0.4053\,t^2 \le 0.1014 < 1 \qquad (0 < t \le 1/2).
+\]
+Consequently, the degree-$5$ and degree-$7$ partial sums bracket $x_1 = f(1/b)$ for all three
+functions and every $b \ge 2$:
 \[
   S_7(1/b) < f(1/b) < S_5(1/b),
 \]
@@ -1466,8 +1473,11 @@ where
   S_5^{\sin}(1/b) &= \frac{120b^4 - 20b^2 + 1}{120b^5}, &
   S_7^{\sin}(1/b) &= \frac{5040b^6 - 840b^4 + 42b^2 - 1}{5040b^7}, \\
   S_5^{\arctan}(1/b) &= \frac{15b^4 - 5b^2 + 3}{15b^5}, &
-  S_7^{\arctan}(1/b) &= \frac{105b^6 - 35b^4 + 21b^2 - 15}{105b^7}.
+  S_7^{\arctan}(1/b) &= \frac{105b^6 - 35b^4 + 21b^2 - 15}{105b^7}, \\
+  S_5^{\tanh}(1/b) &= \frac{15b^4 - 5b^2 + 2}{15b^5}, &
+  S_7^{\tanh}(1/b) &= \frac{315b^6 - 105b^4 + 42b^2 - 17}{315b^7}
 \end{align*}
+(i.e.\ $S_5^{\tanh}(t) = t - t^3/3 + 2t^5/15$ and $S_7^{\tanh}(t) = S_5^{\tanh}(t) - 17t^7/315$).
 Writing $L_2(b) := (b+1)S_7(1/b) - 1$, $U_2(b) := (b+1)S_5(1/b) - 1$,
 $L_3(b) := (b+1)L_2(b) - 1 = (b+1)^2 S_7(1/b) - (b+2)$, and
 $U_3(b) := (b+1)U_2(b) - 1 = (b+1)^2 S_5(1/b) - (b+2)$, direct expansion yields
@@ -1475,21 +1485,28 @@ $U_3(b) := (b+1)U_2(b) - 1 = (b+1)^2 S_5(1/b) - (b+2)$, direct expansion yields
   L_3^{\sin}(b) &= \frac{4200b^6 - 1680b^5 - 798b^4 + 84b^3 + 41b^2 - 2b - 1}{5040b^7}, \\
   U_3^{\sin}(b) &= \frac{100b^4 - 40b^3 - 19b^2 + 2b + 1}{120b^5}, \\
   L_3^{\arctan}(b) &= \frac{70b^6 - 70b^5 - 14b^4 + 42b^3 + 6b^2 - 30b - 15}{105b^7}, \\
-  U_3^{\arctan}(b) &= \frac{10b^4 - 10b^3 - 2b^2 + 6b + 3}{15b^5}.
+  U_3^{\arctan}(b) &= \frac{10b^4 - 10b^3 - 2b^2 + 6b + 3}{15b^5}, \\
+  L_3^{\tanh}(b) &= \frac{210b^6 - 210b^5 - 63b^4 + 84b^3 + 25b^2 - 34b - 17}{315b^7}, \\
+  U_3^{\tanh}(b) &= \frac{10b^4 - 10b^3 - 3b^2 + 4b + 2}{15b^5}.
 \end{align*}
-For every $b \ge 2$, both numerators of $L_3$ are strictly positive (in $u = b - 2 \ge 0$, every
-Taylor-shifted coefficient is strictly positive, with constant terms $203{,}103$ and $2{,}301$
-respectively), whence $L_2(b) > \frac{1}{b+1}$ and $S_7(1/b) > \frac{1}{b+1}$. On the upper side,
-$S_5(1/b) < \frac{1}{b}$ trivially for $b \ge 1$, and
-$b\,U_2^{\sin}(b) - 1 = \frac{-20b^4 - 20b^3 + b^2 + b}{120b^5} < 0$ while
-$b\,U_2^{\arctan}(b) - 1 = \frac{-5b^4 - 5b^3 + 3b^2 + 3b}{15b^5} < 0$ for all $b \ge 1$.
+For every $b \ge 2$, all three numerators of $L_3$ are strictly positive: in $u = b - 2 \ge 0$, every
+Taylor-shifted coefficient is strictly positive, with constant terms $203{,}103$, $2{,}301$, and
+$6{,}399$ respectively (for $\tanh$, the largest real roots of the numerators of
+$S_7^{\tanh}(1/b) - \frac{1}{b+1}$, $b S_5^{\tanh}(1/b) - 1$, $L_3^{\tanh}(b)$, and
+$b U_2^{\tanh}(b) - 1$ are approximately $0.70$, $0.63$, $1.02$, and $0.63$). Hence
+$L_2(b) > \frac{1}{b+1}$ and $S_7(1/b) > \frac{1}{b+1}$ for all $b \ge 2$. On the upper side,
+$S_5(1/b) < \frac{1}{b}$ trivially for $b \ge 1$, while
+$b\,U_2^{\sin}(b) - 1 = \frac{-20b^4 - 20b^3 + b^2 + b}{120b^5} < 0$,
+$b\,U_2^{\arctan}(b) - 1 = \frac{-5b^4 - 5b^3 + 3b^2 + 3b}{15b^5} < 0$, and
+$b\,U_2^{\tanh}(b) - 1 = \frac{-5b^4 - 5b^3 + 2b^2 + 2b}{15b^5} < 0$ for all $b \ge 1$.
 Because the Engel map $x \mapsto (b+1)x - 1$ is strictly increasing, it follows
 for every $b \ge 2$ that $a_1 = a_2 = b + 1$ and $L_3(b) < x_3 < U_3(b)$.
 
 To certify $a_3 = \lceil 1/x_3 \rceil = q_3(b)$, it suffices to prove
 $1/q_3(b) \le L_3(b)$ and $U_3(b) < 1/(q_3(b) - 1)$. Write $L_3(b) = N_{L,3}(b)/D_7(b)$ and
 $U_3(b) = N_{U,3}(b)/D_5(b)$ with $D_7^{\sin}(b) = 5040b^7$, $D_5^{\sin}(b) = 120b^5$,
-$D_7^{\arctan}(b) = 105b^7$, and $D_5^{\arctan}(b) = 15b^5$.
+$D_7^{\arctan}(b) = 105b^7$, $D_5^{\arctan}(b) = 15b^5$, $D_7^{\tanh}(b) = 315b^7$, and
+$D_5^{\tanh}(b) = 15b^5$.
 
 \emph{Case 1: $\sin(1/b)$ ($b \ge 3$).} Across the five residue classes $b \equiv r \pmod 5$,
 $q_3(b) = \lfloor (6b+7)/5 \rfloor = (6b + c_r)/5$ with
@@ -1537,6 +1554,30 @@ $P_{\mathrm{hi}}^{(r)}(b) := 2 D_5^{\arctan}(b) - (3b + c_r - 2) N_{U,3}^{\arcta
 Again, substituting $b = b_{\min}(r) + u$ ($u \ge 0$) produces strictly positive constant terms
 and entirely nonnegative coefficients in $u$ in all four polynomials, proving
 $a_3 = \lfloor (3b + 5)/2 \rfloor$ for all $b \ge 5$ (and $b = 3$).
+
+\emph{Case 3: $\tanh(1/b)$ ($b \ge 5$, and $b = 3$).} With $Q = q_3(b) = \lfloor (3b+5)/2 \rfloor = (3b + c_r)/2$,
+$(c_0, c_1) = (4, 5)$, $b_{\min}(0) = 6$, and $b_{\min}(1) = 3$, clearing denominators by
+$2 D_7^{\tanh}(b) = 630b^7$ and $2 D_5^{\tanh}(b) = 30b^5$ yields
+$P_{\mathrm{lo}}^{(r)}(b) := (3b + c_r) N_{L,3}^{\tanh}(b) - 2 D_7^{\tanh}(b)$ and
+$P_{\mathrm{hi}}^{(r)}(b) := 2 D_5^{\tanh}(b) - (3b + c_r - 2) N_{U,3}^{\tanh}(b)$:
+\begin{align*}
+  P_{\mathrm{lo}}^{(0)}(b) &= 210b^6 - 1029b^5 + 411b^3 - 2b^2 - 187b - 68 && (b \ge 6), \\
+  P_{\mathrm{lo}}^{(1)}(b) &= 420b^6 - 1239b^5 - 63b^4 + 495b^3 + 23b^2 - 221b - 85 && (b \ge 3), \\
+  P_{\mathrm{hi}}^{(0)}(b) &= 10b^4 + 29b^3 - 6b^2 - 14b - 4 && (b \ge 1), \\
+  P_{\mathrm{hi}}^{(1)}(b) &= 39b^3 - 3b^2 - 18b - 6 && (b \ge 1).
+\end{align*}
+Here $P_{\mathrm{lo}}^{(0)}$ has largest real root $\approx 4.82$ and substituting $b = 6 + u$
+($u \ge 0$) gives constant term $1{,}883{,}770$ and nonnegative coefficients in $u$, while
+$P_{\mathrm{lo}}^{(1)}$ has largest real root $\approx 2.87$ and substituting $b = 3 + u$ gives
+constant term $12{,}824$ and nonnegative coefficients in $u$; thus $Q L_3^{\tanh}(b) > 1$ holds
+for all odd $b \ge 3$ and all even $b \ge 6$. Meanwhile, $P_{\mathrm{hi}}^{(0)}$ and
+$P_{\mathrm{hi}}^{(1)}$ have largest real roots $\approx 0.80$ and $\approx 0.84$ respectively (with
+strictly positive constant terms and nonnegative coefficients in $u = b - 1 \ge 0$), so
+$1 - (Q - 1) U_3^{\tanh}(b) > 0$ holds for every $b \ge 1$. This establishes
+$a_3 = \lfloor (3b + 5)/2 \rfloor$ for $b = 3$ and all $b \ge 5$. Finally, at $b = 4$
+($Q = \lfloor 17/2 \rfloor = 8$), the lower bound fails because $P_{\mathrm{lo}}^{(0)}(4) = -168{,}080 < 0$;
+explicitly, $\frac{1}{9} < L_3^{\tanh}(4) = \frac{126{,}923}{1{,}032{,}192} < x_3 < U_3^{\tanh}(4) = \frac{63}{512} < \frac{1}{8}$,
+forcing $a_3 = 9$ rather than $8$.
 \end{proof}
 
 \section{Computational Verification and Reproducibility}\label{sec:verify}
@@ -1596,7 +1637,7 @@ repository root verifies with $0$ errors:
     ($1 \le b \le 20$), $\sinh(1/b)$ ($2 \le b \le 20$), Engel prefixes of $\sin(1/b)$ and
     $\arctan(1/b)$ ($2 \le b \le 25$), and Engel prefixes of $\tanh(1/b)$ ($2 \le b \le 100$); and
     exact Taylor-shifted symbolic verification of all
-    fourteen polynomial inequalities in Proposition~\ref{prop:trig-thresholds}.
+    eighteen polynomial inequalities in Proposition~\ref{prop:trig-thresholds}.
 \end{itemize}
 
 \subsection*{Disclosure statement}
