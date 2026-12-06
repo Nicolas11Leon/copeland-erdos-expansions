@@ -31,11 +31,11 @@ from .constant import (
     int_from_digits,
     int_to_digits,
 )
+from ._backend import gmpy2 as _gmpy2
 from .expansions import (
     certified_interval,
     continued_fraction,
     engel,
-    gmpy2 as _gmpy2,
     luroth,
     pierce,
 )

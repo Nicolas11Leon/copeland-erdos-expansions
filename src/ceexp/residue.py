@@ -197,4 +197,4 @@ def rounding_identity_holds(p: int, d: int) -> bool:
     """10^d - round(10^d/p) * p equals the centred residue (paper: the residue is the rounding error)."""
     r = pow(10, d, p)
     a = (2 * 10**d + p) // (2 * p)
-    return 10**d - a * p == (r if 2 * r < p else r - p)
+    return bool(10**d - a * p == (r if 2 * r < p else r - p))

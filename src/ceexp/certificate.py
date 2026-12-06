@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, NoReturn
 
-from . import expansions as _exp
+from . import _backend
 from .constant import int_from_base_digits, int_from_digits, int_to_digits
 from .expansions import (
     _ceil_div_rem,
@@ -81,14 +81,14 @@ _PORTABLE_JSON_INT_BITS = _PORTABLE_JSON_INT_THRESHOLD.bit_length()
 
 
 def _active_engine() -> str:
-    return "gmpy2" if _exp.gmpy2 is not None else "stdlib"
+    return "gmpy2" if _backend.gmpy2 is not None else "stdlib"
 
 
 def _canonical_int_str(value: int) -> str:
     """Format an arbitrary-size integer as canonical decimal ASCII without str-digit limits."""
     if value.bit_length() < _PORTABLE_JSON_INT_BITS:
         return str(value)
-    gmpy2_mod = _exp.gmpy2
+    gmpy2_mod = _backend.gmpy2
     if gmpy2_mod is not None:
         return str(gmpy2_mod.mpz(value))
     return f"-{int_to_digits(-value)}" if value < 0 else int_to_digits(value)
@@ -105,7 +105,7 @@ def _parse_json_int_token(token: str) -> int:
     digit_len = len(token) - (1 if is_neg else 0)
     if limit == 0 or digit_len <= limit:
         return int(token)
-    gmpy2_mod = _exp.gmpy2
+    gmpy2_mod = _backend.gmpy2
     if gmpy2_mod is not None:
         return int(gmpy2_mod.mpz(token))
     if is_neg:
@@ -156,7 +156,7 @@ def _compute_terms_sha256(terms: Sequence[int]) -> str:
     h = hashlib.sha256(b"ceexp:terms:v1:")
     limit = sys.get_int_max_str_digits()
     safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
-    gmpy2_mod = _exp.gmpy2
+    gmpy2_mod = _backend.gmpy2
     for start in range(0, len(terms), _TERMS_HASH_CHUNK_SIZE):
         chunk = terms[start : start + _TERMS_HASH_CHUNK_SIZE]
         if limit == 0:
@@ -741,9 +741,9 @@ def certify_rational_interval(
             kw_c["max_terms"] = effective_max_terms
         if effective_guard is not None:
             kw_c["guard"] = effective_guard
-        lo_vc = _exp.gmpy2.mpz(lo_int) if _exp.gmpy2 is not None else lo_int
-        hi_vc = _exp.gmpy2.mpz(hi_int) if _exp.gmpy2 is not None else hi_int
-        den_vc = _exp.gmpy2.mpz(den_int) if _exp.gmpy2 is not None else den_int
+        lo_vc = _backend.gmpy2.mpz(lo_int) if _backend.gmpy2 is not None else lo_int
+        hi_vc = _backend.gmpy2.mpz(hi_int) if _backend.gmpy2 is not None else hi_int
+        den_vc = _backend.gmpy2.mpz(den_int) if _backend.gmpy2 is not None else den_int
         terms_list = [
             int(t) for t in common_prefix(fn(lo_vc, den_vc, **kw_c), fn(hi_vc, den_vc, **kw_c))
         ]
@@ -803,10 +803,10 @@ def _certify_builtin_rational_interval(
     """Certify a built-in map over [lo/den, hi/den], honoring domain boundaries for all guards."""
     if max_terms == 0:
         return []
-    if _exp.gmpy2 is not None:
-        lo_v: int = _exp.gmpy2.mpz(lo)
-        hi_v: int = _exp.gmpy2.mpz(hi)
-        den_v: int = _exp.gmpy2.mpz(den)
+    if _backend.gmpy2 is not None:
+        lo_v: int = _backend.gmpy2.mpz(lo)
+        hi_v: int = _backend.gmpy2.mpz(hi)
+        den_v: int = _backend.gmpy2.mpz(den)
     else:
         lo_v, hi_v, den_v = lo, hi, den
     if _builtin_domain_empty(algo, lo_v, hi_v, den_v):
@@ -831,10 +831,10 @@ def _recertify_rational_interval(
     """Re-certify a built-in expansion directly on the rational interval [lo/den, hi/den]."""
     if max_terms == 0:
         return []
-    if _exp.gmpy2 is not None:
-        lo_v: int = _exp.gmpy2.mpz(lo)
-        hi_v: int = _exp.gmpy2.mpz(hi)
-        den_v: int = _exp.gmpy2.mpz(den)
+    if _backend.gmpy2 is not None:
+        lo_v: int = _backend.gmpy2.mpz(lo)
+        hi_v: int = _backend.gmpy2.mpz(hi)
+        den_v: int = _backend.gmpy2.mpz(den)
     else:
         lo_v, hi_v, den_v = lo, hi, den
     if algo == "continued_fraction":
@@ -1261,7 +1261,6 @@ def certify_decimal_maps(
     *,
     base: int = 10,
     max_terms: int | None = None,
-    strict_maximal: bool = True,
 ) -> dict[str, ExpansionCertificate]:
     """Certify multiple built-in maps over the same decimal interval in a single pass.
 
@@ -1274,8 +1273,6 @@ def certify_decimal_maps(
     """
     from . import __version__
 
-    if not isinstance(strict_maximal, bool):
-        raise TypeError(f"strict_maximal must be bool, got {type(strict_maximal).__name__}")
     if isinstance(base, bool) or not isinstance(base, int) or base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
     if not isinstance(digits, str):
@@ -1323,9 +1320,9 @@ def certify_decimal_maps(
     def _get_bounds() -> tuple[int, int, int]:
         nonlocal parsed_bounds
         if parsed_bounds is None:
-            if _exp.gmpy2 is not None:
+            if _backend.gmpy2 is not None:
                 lo_v = _digits_to_mpz_or_int(digits)
-                den_v = _exp.gmpy2.mpz(base) ** n_len
+                den_v = _backend.gmpy2.mpz(base) ** n_len
             else:
                 lo_v = int_from_digits(digits)
                 den_v = base ** n_len
@@ -1385,7 +1382,6 @@ def certify_batch(
     tasks: Sequence[tuple[str, str]],
     *,
     max_workers: int | None = None,
-    strict_maximal: bool = True,
 ) -> list[ExpansionCertificate]:
     """Certify a batch of ``(expansion, digits)`` tasks, optionally in parallel processes.
 
@@ -1395,8 +1391,6 @@ def certify_batch(
 
     Guarantee: Certified (builtin_interval_cylinder for built-in maps).
     """
-    if not isinstance(strict_maximal, bool):
-        raise TypeError(f"strict_maximal must be bool, got {type(strict_maximal).__name__}")
     if max_workers is not None:
         if isinstance(max_workers, bool) or not isinstance(max_workers, int):
             raise TypeError(f"max_workers must be int or None, got {type(max_workers).__name__}")

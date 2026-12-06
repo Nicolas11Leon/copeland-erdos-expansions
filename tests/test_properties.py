@@ -2,6 +2,7 @@
 
 import decimal
 import math
+import os
 import random
 import sys
 import unittest
@@ -367,7 +368,6 @@ class TestProperties(unittest.TestCase):
             self.assertGreaterEqual(len(pierce_decimal(s, 20)), 1)
 
     def test_digit_validation_and_int_max_str_digits_640(self) -> None:
-        import os
         import subprocess
         import sys
         from pathlib import Path
@@ -752,9 +752,16 @@ if HAS_HYPOTHESIS:
             )
 else:
     class TestHypothesisProperties(unittest.TestCase):
-        @unittest.skip("hypothesis is not installed")
-        def test_hypothesis_properties_skipped(self) -> None:
-            pass
+        if os.environ.get("CI", "").strip().lower() not in ("", "0", "false", "no"):
+
+            def test_hypothesis_properties_required_in_ci(self) -> None:
+                self.fail("hypothesis is required in CI")
+
+        else:
+
+            @unittest.skip("hypothesis is not installed")
+            def test_hypothesis_properties_skipped(self) -> None:
+                pass
 
 
 if __name__ == "__main__":
