@@ -137,6 +137,8 @@ def quadratic_unit_expansions(C: int, steps: int = 8) -> QuadraticUnitExpansions
     For integer trace C >= 3, t = (C - sqrt(C^2 - 4)) / 2 lies in (0, 1).
     Also returns the exact Engel trace recurrence C_{k+1} = C_k^2 - 2 and
     Pierce trace recurrence D_{k+1} = D_k^3 - 3*D_k (Paper 6, Theorem 2.1).
+
+    Guarantee: Exact.
     """
     c_i = _require_int(C, "C", min_value=3)
     steps_i = _require_int(steps, "steps", min_value=1)
@@ -181,6 +183,8 @@ def quad_rational_interval(
     """Return an exact rational interval [lo, hi] bracketing (A + B*sqrt(D)) / C.
 
     Width is at most 1 / (C * 2^prec_bits) (zero when B^2*D is a perfect square).
+
+    Guarantee: Certified (exact rational interval containment).
     """
     a_i = _require_int(A, "A")
     b_i = _require_int(B, "B")
@@ -279,6 +283,7 @@ class RootChainResult:
     root_order: int = 2
 
 
+# Original lab nickname: "Leonian" carry-chain / multi-map complexity notes (source-only).
 def certified_root_chain(
     values: Sequence[int],
     base: int = 2,
@@ -311,6 +316,8 @@ def certified_root_chain(
         Number of autocorrelation lags to compute (default 3).
     root_order:
         Root order m >= 2 (default 2 for square roots).
+
+    Guarantee: Certified (0-ambiguity integer carries; remainder diagnostics are float summaries).
     """
     if not values:
         raise ValueError("values must be non-empty")
@@ -407,6 +414,7 @@ def certified_root_chain(
     )
 
 
+# Lab alias: "Leonian" n-th root carry-chain convenience entry point (source-only).
 def nth_root_chain(
     values: Sequence[int],
     m: int = 3,
@@ -420,6 +428,8 @@ def nth_root_chain(
 
     Convenience wrapper around ``certified_root_chain(..., root_order=m)``
     for ``m >= 2`` (default ``m = 3`` for cube roots).
+
+    Guarantee: Certified (0-ambiguity integer carries; remainder diagnostics are float summaries).
     """
     m_i = _require_int(m, "m", min_value=2)
     return certified_root_chain(
@@ -436,6 +446,8 @@ def lucas_sequence(n: int) -> list[int]:
     """Generate the first ``n`` exact Lucas numbers ``[L_0, L_1, ..., L_{n-1}]``.
 
     Defined by ``L_0 = 2``, ``L_1 = 1``, and ``L_k = L_{k-1} + L_{k-2}`` for ``k >= 2``.
+
+    Guarantee: Exact.
     """
     n_i = _require_int(n, "n", min_value=0)
     if n_i == 0:
@@ -506,6 +518,8 @@ def fibonacci_triple_residual(
       - Sign is provably `(-1)^n` and `Delta_n != 0` for all finite `n >= 1`.
       - `asymptotic_prediction` and `relative_error` are computed in arbitrary-exponent
         `decimal.Decimal` arithmetic so large `n` (e.g. `n = 2000`) never underflow.
+
+    Guarantee: Certified (exact Fraction interval bounds via Cassini double-rationalization).
     """
     n_i = _require_int(n, "n", min_value=1)
     p_i = _require_int(prec_bits, "prec_bits", min_value=64)

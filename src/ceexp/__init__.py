@@ -6,6 +6,8 @@ import warnings
 from .certificate import (
     CertificateVerification,
     ExpansionCertificate,
+    certify_batch,
+    certify_decimal_maps,
     certify_expansion,
     certify_rational_interval,
     verify_certificate,
@@ -98,6 +100,8 @@ __all__ = [
     "certified_base_interval",
     "certified_interval",
     "certified_root_chain",
+    "certify_batch",
+    "certify_decimal_maps",
     "certify_expansion",
     "certify_legendre_constant",
     "certify_rational_interval",

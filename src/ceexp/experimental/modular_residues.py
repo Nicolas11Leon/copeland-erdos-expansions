@@ -232,8 +232,12 @@ def _fp2_pow(
     return res
 
 
+# Original colloquial lab name by the author: "Nicolian" operator family (source-only easter egg).
 def modular_residue_operator(b: int, n: int) -> Fraction:
-    """Exact standard modular residue operator N_b(n) = (b^n mod n) / n."""
+    """Exact standard modular residue operator N_b(n) = (b^n mod n) / n.
+
+    Guarantee: Exact.
+    """
     b_i = _require_int(b, "b", min_value=2)
     n_i = _require_int(n, "n", min_value=1)
     if n_i == 1:
@@ -241,10 +245,13 @@ def modular_residue_operator(b: int, n: int) -> Fraction:
     return Fraction(pow(b_i, n_i, n_i), n_i)
 
 
+# Lab alias: "inverse Nicolian" operator N_b^{(-1)}(n) (source-only).
 def inverse_modular_residue(b: int, n: int) -> Fraction:
     """Exact inverse modular residue operator N_b^{(-1)}(n) = ((b^{-1})^n mod n) / n.
 
     Requires gcd(b, n) == 1.
+
+    Guarantee: Exact.
     """
     b_i = _require_int(b, "b", min_value=2)
     n_i = _require_int(n, "n", min_value=1)
@@ -259,7 +266,10 @@ def inverse_modular_residue(b: int, n: int) -> Fraction:
 
 
 def kth_power_modular_residue(b: int, k: int, n: int) -> Fraction:
-    """Exact k-th power modular residue operator N_b^{[k]}(n) = (b^{n^k} mod n) / n."""
+    """Exact k-th power modular residue operator N_b^{[k]}(n) = (b^{n^k} mod n) / n.
+
+    Guarantee: Exact.
+    """
     b_i = _require_int(b, "b", min_value=2)
     k_i = _require_int(k, "k", min_value=1)
     n_i = _require_int(n, "n", min_value=1)
@@ -268,8 +278,12 @@ def kth_power_modular_residue(b: int, k: int, n: int) -> Fraction:
     return Fraction(pow(b_i, pow(n_i, k_i), n_i), n_i)
 
 
+# Lab alias: "half-Nicolian" operator N_b^{(1/2)}(n) (source-only).
 def half_modular_residue(b: int, n: int) -> Fraction:
-    """Exact half-order modular residue operator N_b^{(1/2)}(n) = (b^{floor(n/2)} mod n) / n."""
+    """Exact half-order modular residue operator N_b^{(1/2)}(n) = (b^{floor(n/2)} mod n) / n.
+
+    Guarantee: Exact.
+    """
     b_i = _require_int(b, "b", min_value=2)
     n_i = _require_int(n, "n", min_value=1)
     if n_i == 1:
@@ -277,8 +291,12 @@ def half_modular_residue(b: int, n: int) -> Fraction:
     return Fraction(pow(b_i, n_i // 2, n_i), n_i)
 
 
+# Lab alias: "fractional Nicolian" operator N_b^{(1/x)}(n) (source-only).
 def fractional_modular_residue(b: int, x: int, n: int) -> Fraction:
-    """Exact fractional modular residue operator N_b^{(1/x)}(n) = (b^{floor((n-1)/x)} mod n) / n."""
+    """Exact fractional modular residue operator N_b^{(1/x)}(n) = (b^{floor((n-1)/x)} mod n) / n.
+
+    Guarantee: Exact.
+    """
     b_i = _require_int(b, "b", min_value=2)
     x_i = _require_int(x, "x", min_value=1)
     n_i = _require_int(n, "n", min_value=1)
@@ -287,6 +305,7 @@ def fractional_modular_residue(b: int, x: int, n: int) -> Fraction:
     return Fraction(pow(b_i, (n_i - 1) // x_i, n_i), n_i)
 
 
+# Lab alias: "partial / vectorial Nicolian" operator in [0, 1)^d (source-only).
 def partial_modular_residue(
     bases: Sequence[int],
     n: int,
@@ -314,6 +333,8 @@ def partial_modular_residue(
         Exponent parameter used when mode == "kth_power" (k >= 1).
     x:
         Root parameter used when mode == "fractional" (x >= 1).
+
+    Guarantee: Exact.
     """
     if not bases:
         raise ValueError("bases must be non-empty")
@@ -358,6 +379,8 @@ def is_full_product_lattice(bases: Sequence[int]) -> bool:
 
     By Theorem 5(c) of Paper 7, Lambda_b = prod_i Lambda_{b_i} holds if and only if
     gcd(b_i, b_j) in {1, 2} for every pair 1 <= i < j <= d.
+
+    Guarantee: Exact.
     """
     if not bases:
         raise ValueError("bases must be non-empty")
@@ -378,6 +401,8 @@ def hypercube_corner_rank(
     By Theorem 5(b) of Paper 7, the vectorial half-order residue operator concentrates
     on exactly 2^r corners of {0, 1}^d, where r is the F_2-rank of the
     squarefree prime-factor incidence matrix of `bases`.
+
+    Guarantee: Exact.
     """
     if not bases:
         raise ValueError("bases must be non-empty")
@@ -448,6 +473,8 @@ def discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult:
       - In F_{p^2}^*, t^{p - (Delta/p)} = 1 and D_{p - (Delta/p)}(C, 1) == 2 (mod p).
       - Regime is "split" when (Delta/p) = +1 (order divides p - 1) and
         "inert" when (Delta/p) = -1 (order divides p + 1).
+
+    Guarantee: Exact.
     """
     c_i = _require_int(C, "C", min_value=3)
     p_i = _require_int(p, "p", min_value=3)
@@ -490,6 +517,8 @@ def legendre_bitstream(b: int, n_primes: int) -> tuple[int, int]:
     Packs bits into bytes (`bytearray` + `int.from_bytes`) to avoid O(N^2) big-int
     shifts on long prefixes, using O(1) quadratic-reciprocity residue tables for
     b in {2, 3, 5, 10} and direct integer Euler exponentiation for general bases b >= 2.
+
+    Guarantee: Exact.
     """
     b_i = _require_int(b, "b", min_value=2)
     n_i = _require_int(n_primes, "n_primes", min_value=1)
@@ -554,6 +583,8 @@ def certify_legendre_constant(
     Constructs the exact dyadic interval [num / 2^N, (num + 1) / 2^N] from the
     first `n_primes` odd primes and returns an `ExpansionCertificate` via
     `ceexp.certify_rational_interval`.
+
+    Guarantee: Certified.
     """
     num, n_bits = legendre_bitstream(b, n_primes)
     den = 1 << n_bits
@@ -575,6 +606,8 @@ def fractional_linear_residue(
     Exact via integer arithmetic ``((p - 1) * num) // den`` when ``alpha`` is
     a ``Fraction`` or ``int``. When ``alpha`` is a ``float``, uses IEEE-754
     floating-point approximation ``math.floor((p - 1) * alpha)`` (not exact).
+
+    Guarantee: Exact (for ``int``/``Fraction``); Heuristic (for ``float``).
     """
     p_i = _require_int(p, "p", min_value=2)
     b_i = _require_int(base, "base", min_value=2)
@@ -596,6 +629,8 @@ def power_residue(
     ``_iroot(n**alpha.numerator, alpha.denominator)`` when ``alpha`` is an
     ``int`` or ``Fraction``. When ``alpha`` is a ``float``, uses floating-point
     approximation ``math.floor(n**alpha)`` (not exact).
+
+    Guarantee: Exact (for ``int``/``Fraction``); Heuristic (for ``float``).
     """
     n_i = _require_int(n, "n", min_value=2)
     b_i = _require_int(base, "base", min_value=2)
@@ -617,6 +652,8 @@ def bivariate_residue(
 
     Exact when ``alpha`` and ``beta`` are ``Fraction`` or ``int``; uses IEEE-754
     floating-point approximation for ``float`` parameters.
+
+    Guarantee: Exact (for ``int``/``Fraction``); Heuristic (for ``float``).
     """
     p_i = _require_int(p, "p", min_value=2)
     b1_i = _require_int(b1, "b1", min_value=2)
@@ -626,6 +663,7 @@ def bivariate_residue(
     return Fraction((pow(b1_i, e1, p_i) * pow(b2_i, e2, p_i)) % p_i, p_i)
 
 
+# Lab alias: "matrix Nicolian" operator in GL_2(Z/pZ) (source-only).
 def matrix_residue_gl2(
     matrix: tuple[int, int, int, int],
     p: int,
@@ -643,6 +681,8 @@ def matrix_residue_gl2(
     Exact when ``alpha`` is a ``Fraction`` or ``int``; uses IEEE-754
     floating-point approximation for ``order_base * alpha`` when ``alpha`` is
     a ``float``.
+
+    Guarantee: Exact (for ``int``/``Fraction``); Heuristic (for ``float``).
     """
     if isinstance(matrix, (str, bytes)) or not isinstance(matrix, Sequence):
         raise TypeError(f"matrix must be a 4-tuple of ints, got {type(matrix).__name__}")
@@ -690,6 +730,8 @@ def iterated_inverse_residue(
     ``r_k = inverse_modular_residue(base, x_k)`` and advances
     ``x_{k+1} = r_k.numerator`` until ``steps`` values are collected or the
     orbit hits ``x_k < 2`` or a modulus not coprime to ``base``.
+
+    Guarantee: Exact.
     """
     cur = _require_int(p, "p", min_value=2)
     b_i = _require_int(base, "base", min_value=2)

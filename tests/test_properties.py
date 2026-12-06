@@ -1,6 +1,7 @@
 """Randomized property-based tests for ceexp invariants and thread safety."""
 
 import decimal
+import math
 import random
 import sys
 import unittest
@@ -13,7 +14,19 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
 from ceexp import benchmark, verify  # noqa: E402
+from ceexp.experimental.modular_residues import (  # noqa: E402
+    _power_exponent,
+    bivariate_residue,
+    modular_residue_operator,
+)
 from ceexp.residue import _prime_factors  # noqa: E402
+
+try:
+    from hypothesis import given, settings, strategies as st
+
+    HAS_HYPOTHESIS = True
+except ImportError:  # pragma: no cover - optional dev dependency
+    HAS_HYPOTHESIS = False
 
 
 class TestProperties(unittest.TestCase):
@@ -555,6 +568,193 @@ class TestProperties(unittest.TestCase):
                 full = ceexp.certified_interval(fn, sub)
                 self.assertEqual(ceexp.certified_interval(fn, sub, max_terms=20), full[:20])
                 self.assertEqual(ceexp.certified_interval(fn, sub, max_terms=len(full) + 1), full)
+
+
+def _exact_cf_oracle(p: int, q: int) -> list[int]:
+    out: list[int] = []
+    n, d = p, q
+    while d > 0:
+        a, r = divmod(n, d)
+        out.append(a)
+        if r == 0:
+            break
+        n, d = d, r
+    return out
+
+
+def _exact_engel_oracle(p: int, q: int) -> list[int]:
+    out: list[int] = []
+    n = p
+    while n > 0:
+        a = (q + n - 1) // n
+        out.append(a)
+        n = a * n - q
+    return out
+
+
+def _exact_pierce_oracle(p: int, q: int) -> list[int]:
+    out: list[int] = []
+    n = p
+    while n > 0:
+        b = q // n
+        out.append(b)
+        n = q - b * n
+    return out
+
+
+def _exact_greedy_oracle(p: int, q: int, cap: int = 64) -> list[int]:
+    out: list[int] = []
+    n, d = p, q
+    while n > 0 and len(out) < cap:
+        g = (d + n - 1) // n
+        out.append(g)
+        n, d = n * g - d, d * g
+    return out
+
+
+def _exact_luroth_oracle(p: int, q: int, steps: int = 16) -> list[int]:
+    out: list[int] = []
+    x = Fraction(p, q)
+    for _ in range(steps):
+        if x <= 0:
+            break
+        if x == 1:
+            a = 2
+        else:
+            a = (x.denominator + x.numerator - 1) // x.numerator
+        out.append(a)
+        x = (a - 1) * (a * x - 1)
+    return out
+
+
+if HAS_HYPOTHESIS:
+    _SMALL_PRIMES = [
+        p for p in range(3, 250) if all(p % d != 0 for d in range(2, isqrt(p) + 1))
+    ]
+
+    class TestHypothesisProperties(unittest.TestCase):
+        @given(
+            q=st.integers(min_value=2, max_value=200),
+            data=st.data(),
+        )
+        @settings(max_examples=50, deadline=None)
+        def test_property_point_interval_five_maps_exact_and_reconstruct(
+            self, q: int, data: st.DataObject
+        ) -> None:
+            p = data.draw(st.integers(min_value=1, max_value=q - 1))
+            g = math.gcd(p, q)
+            p_red, q_red = p // g, q // g
+            x = Fraction(p_red, q_red)
+
+            # 1. Continued fraction
+            cf_cert = ceexp.certify_rational_interval("continued_fraction", x, x)
+            self.assertEqual(list(cf_cert.terms), _exact_cf_oracle(p_red, q_red))
+            self.assertTrue(ceexp.verify_certificate(cf_cert, strict_maximal=True).ok)
+            cf_val = Fraction(cf_cert.terms[-1], 1)
+            for a in reversed(cf_cert.terms[:-1]):
+                cf_val = a + Fraction(1, 1) / cf_val
+            self.assertEqual(cf_val, x)
+
+            # 2. Engel
+            en_cert = ceexp.certify_rational_interval("engel", x, x)
+            self.assertEqual(list(en_cert.terms), _exact_engel_oracle(p_red, q_red))
+            self.assertTrue(ceexp.verify_certificate(en_cert, strict_maximal=True).ok)
+            en_val = Fraction(0)
+            prod = 1
+            for a in en_cert.terms:
+                prod *= a
+                en_val += Fraction(1, prod)
+            self.assertEqual(en_val, x)
+
+            # 3. Pierce
+            pi_cert = ceexp.certify_rational_interval("pierce", x, x)
+            self.assertEqual(list(pi_cert.terms), _exact_pierce_oracle(p_red, q_red))
+            self.assertTrue(ceexp.verify_certificate(pi_cert, strict_maximal=True).ok)
+            pi_val = Fraction(0)
+            prod = 1
+            for idx, b in enumerate(pi_cert.terms):
+                prod *= b
+                pi_val += Fraction((-1) ** idx, prod)
+            self.assertEqual(pi_val, x)
+
+            # 4. Luroth (finite prefix since rational expansions are eventually periodic)
+            lu_steps = 16
+            lu_cert = ceexp.certify_rational_interval("luroth", x, x, max_terms=lu_steps)
+            self.assertEqual(list(lu_cert.terms), _exact_luroth_oracle(p_red, q_red, lu_steps))
+            self.assertTrue(ceexp.verify_certificate(lu_cert, strict_maximal=True).ok)
+            lu_sum = Fraction(0)
+            prefix_prod = 1
+            for a in lu_cert.terms:
+                lu_sum += Fraction(1, a * prefix_prod)
+                prefix_prod *= a * (a - 1)
+            if len(lu_cert.terms) < lu_steps:
+                self.assertEqual(lu_sum, x)
+            else:
+                self.assertLessEqual(lu_sum, x)
+                self.assertLessEqual(x, lu_sum + Fraction(1, prefix_prod))
+
+            # 5. Greedy Egyptian
+            gr_cert = ceexp.certify_rational_interval("greedy_egyptian", x, x)
+            self.assertEqual(list(gr_cert.terms), _exact_greedy_oracle(p_red, q_red, cap=64))
+            self.assertTrue(ceexp.verify_certificate(gr_cert, strict_maximal=True).ok)
+            gr_val = sum((Fraction(1, denom) for denom in gr_cert.terms), Fraction(0))
+            if len(gr_cert.terms) < 64:
+                self.assertEqual(gr_val, x)
+            else:
+                self.assertLessEqual(gr_val, x)
+                self.assertLess(x - gr_val, Fraction(1, gr_cert.terms[-1]))
+
+        @given(
+            n=st.integers(min_value=2, max_value=10**9),
+            a=st.integers(min_value=1, max_value=5),
+            b=st.integers(min_value=1, max_value=5),
+            k=st.integers(min_value=2, max_value=200),
+        )
+        @settings(max_examples=80, deadline=None)
+        def test_property_power_exponent_exact_oracle_and_inequality(
+            self, n: int, a: int, b: int, k: int
+        ) -> None:
+            alpha = Fraction(a, b)
+            r = _power_exponent(n, alpha)
+            self.assertLessEqual(r**b, n**a)
+            self.assertLess(n**a, (r + 1) ** b)
+            self.assertEqual(_power_exponent(k**b, alpha), k**a)
+
+        @given(
+            p=st.sampled_from(_SMALL_PRIMES),
+            k=st.integers(min_value=1, max_value=5),
+            data=st.data(),
+        )
+        @settings(max_examples=80, deadline=None)
+        def test_property_modular_residue_fermat_and_bivariate_ridge(
+            self, p: int, k: int, data: st.DataObject
+        ) -> None:
+            b = data.draw(st.integers(min_value=2, max_value=p - 1))
+            self.assertEqual(modular_residue_operator(b, p), Fraction(b % p, p))
+
+            u = data.draw(st.integers(min_value=0, max_value=p - 1))
+            v = data.draw(st.integers(min_value=0, max_value=p - 1))
+            alpha = Fraction(u, p - 1)
+            beta = Fraction(v, p - 1)
+            self.assertEqual(
+                bivariate_residue(p, b, b**k, alpha, beta),
+                Fraction(pow(b, u + k * v, p), p),
+            )
+
+            # Exact ridge alpha + k * beta == 1 collapses to 1/p
+            v_ridge = data.draw(st.integers(min_value=0, max_value=(p - 1) // k))
+            u_ridge = (p - 1) - k * v_ridge
+            self.assertEqual(
+                bivariate_residue(
+                    p, b, b**k, Fraction(u_ridge, p - 1), Fraction(v_ridge, p - 1)
+                ),
+                Fraction(1, p),
+            )
+else:
+    class TestHypothesisProperties(unittest.TestCase):
+        @unittest.skip("hypothesis is not installed")
+        def test_hypothesis_properties_skipped(self) -> None:
+            pass
 
 
 if __name__ == "__main__":

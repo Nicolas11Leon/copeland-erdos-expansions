@@ -46,6 +46,7 @@ ceexp-bench = "ceexp.benchmark:main"
 experiments = ["numpy>=1.26", "scipy>=1.11"]
 benchmark = ["mpmath>=1.2"]
 fast = ["gmpy2>=2.1"]
+dev = ["hypothesis>=6.100"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
