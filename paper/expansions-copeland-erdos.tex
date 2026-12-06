@@ -396,7 +396,7 @@ For every integer $b \ge 4$,
   \frac{1}{b-2} - \frac{1}{(b-2)\,b(b-2)} + \frac{1}{(b-2)\,b(b-2)\,(b-1)^2}
   \;=\; \frac{b}{(b-1)^2}.
 \]
-Moreover, for every base $b \ge 8$, the Pierce expansion of the base-$b$ Champernowne constant
+Moreover, for every base $b \ge 8$ (sharp: $b = 7$ yields $b_3(C_7) = 38 \ne 36$), the Pierce expansion of the base-$b$ Champernowne constant
 $C_b$ begins with exact first three terms
 \[
   b_1(C_b) = b - 2, \qquad b_2(C_b) = b(b - 2), \qquad b_3(C_b) = (b - 1)^2,
@@ -708,7 +708,7 @@ Let $\mathrm{CE}_b = \sum_{k=1}^\infty p_k b^{-D_k}$ denote the base-$b$ Copelan
     \]
     Furthermore, $b_3(\mathrm{CE}_b) = \frac{3b - 1}{2}$ for every $b \ge 11$ with $b \equiv 5 \pmod 6$,
     $b_3(\mathrm{CE}_b) = \lfloor \frac{6b - 4}{7} \rfloor$ for every $b \ge 7$ with $b \equiv 1 \pmod 6$,
-    and $b_3(\mathrm{CE}_b) = 6b + 24$ for every $b \ge 81$ with $b \equiv 3 \pmod 6$.
+    and $b_3(\mathrm{CE}_b) = \bigl\lfloor \frac{6b(b+1)}{b-3} \bigr\rfloor = 6b + 24 + \bigl\lfloor \frac{72}{b-3} \bigr\rfloor$ for every $b \ge 15$ with $b \equiv 3 \pmod 6$ (stabilizing to $b_3(\mathrm{CE}_b) = 6b + 24$ at the sharp threshold $b \ge 81$, where $72/(b-3) < 1$, whereas $b = 75$ yields $475 = 6b + 25$).
 \end{enumerate}
 In particular, $b_4(\mathrm{CE}_b) = \Theta(b^2)$ grows only quadratically in $b$, whereas
 $b_4(C_b) = \Theta(b^{b-6})$ grows super-exponentially (Theorem~\ref{thm:pierce-cb}). Quantitatively,
@@ -848,15 +848,32 @@ For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \the
     With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
     $b_3 x_3 < 1 - \frac{2}{21b} + \frac{58}{21b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
     (since $2b > 58$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
-  \item If $b \equiv 3 \pmod 6$ ($b \ge 81$), $b_2 = \frac{2b - 3}{3}$ gives
+  \item If $b \equiv 3 \pmod 6$ ($b \ge 15$), $b_2 = \frac{2b - 3}{3}$ gives
     $B_{12} := b_1 b_2 = \frac{b^2}{3} - \frac{3b}{2} + \frac{3}{2} < \frac{b^2}{3}$ and
     $x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} + \frac{33}{2b^5} + B_{12}\theta_b$.
-    Using $0 < B_{12}\theta_b < \frac{1}{3b^3}$ yields
-    $\frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} < x_3 < \frac{1}{6b} - \frac{2}{3b^2} + \frac{1}{b^3}$
-    for $b \ge 15$. With $b_3 = 6b + 24$,
-    $b_3 x_3 < 1 - \frac{10}{b^2} + \frac{24}{b^3} < 1$ for all $b \ge 3$, and
-    $(b_3 + 1)x_3 > 1 + \frac{1}{6b}\bigl(1 - \frac{76}{b} - \frac{116}{b^2} - \frac{900}{b^3}\bigr) > 1$
-    for all $b \ge 81$ (at $b = 81$, $\frac{76}{81} + \frac{116}{81^2} + \frac{900}{81^3} < 0.96 < 1$).
+    Since $p_6 = 13 < b$, we may write $\theta_b = \frac{13}{b^6} + \phi_b$ with $0 < \phi_b < b^{-6}$,
+    so $0 < B_{12}\phi_b < \frac{1}{3b^4}$ and
+    \[
+      x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{5}{3b^4} - \frac{3}{b^5} + \frac{39}{2b^6} + B_{12}\phi_b.
+    \]
+    Inverting this Laurent series yields
+    $1/x_3 = 6b + 24 + \frac{72}{b} + \frac{252}{b^2} + O(b^{-3})$, whereas
+    $F(b) := \frac{6b(b+1)}{b-3} = 6b + 24 + \frac{72}{b-3} = 6b + 24 + \frac{72}{b} + \frac{216}{b^2} + O(b^{-3})$,
+    so $1/x_3 - F(b) = \frac{36}{b^2} + O(b^{-3}) > 0$ (which is $< \frac{1}{b-3}$ for $b \ge 45$ and
+    strictly $< \frac{6}{b-3}$ for every $b \ge 15$). Explicitly, writing $b - 3 = 6k$ ($k \ge 2$),
+    $q := \lfloor F(b) \rfloor = 6b + 24 + \lfloor 12/k \rfloor$ satisfies
+    $q \le F(b) < F(b) + \frac{6}{b-3} \le q + 1$. Using $0 < B_{12}\phi_b < \frac{1}{3b^4}$,
+    clearing denominators gives
+    \begin{align*}
+      (b - 3) - 6b(b+1)x_3 &> \frac{4b^3 + 26b^2 - 99b - 117}{b^5} > 0 && (b \ge 15),\\
+      (6b^2 + 6b + 6)x_3 - (b - 3) &> \frac{b^5 - 10b^4 - 24b^3 + 89b^2 + 99b + 117}{b^6} > 0 && (b \ge 15),
+    \end{align*}
+    since $b^2 - 10b - 24 = (b-12)(b+2) > 0$ for $b \ge 13$. Thus
+    $q x_3 \le F(b) x_3 < 1 < (F(b) + \frac{6}{b-3}) x_3 \le (q + 1) x_3$, proving
+    $b_3(\mathrm{CE}_b) = \lfloor \frac{6b(b+1)}{b-3} \rfloor$ for all $b \ge 15$ with
+    $b \equiv 3 \pmod 6$ (with $b = 15, 21, 27$ giving $120, 154, 189$ also independently
+    confirmed by direct certification). Since $72/(b-3) = 1$ at $b = 75$ and $0 < 72/(b-3) < 1$
+    for $b \ge 81$, $b_3(\mathrm{CE}_b)$ stabilizes to $6b + 24$ at the sharp threshold $b = 81$.
 \end{itemize}
 \end{proof}
 
@@ -1334,21 +1351,38 @@ rising on $5$-digit primes from $0.540$ to $0.728$).
 \begin{proposition}[Non-convergence of the heuristic curve]\label{prop:qr-oscillation}
 Let $f_j$ denote the cumulative fraction of primes $p_n < 10^j$ with $d(n)$ even, and let
 $H_j := \frac{1}{2}(1 + f_j)$ be the prediction of Heuristic~\ref{heur:qr} at the end of the
-$j$-digit prime block. Then $|H_{j+1} - H_j| \ge 0.2025 - o(1)$ for every odd $j \to \infty$; in
-particular, the heuristic curve $(H_j)$ has no limit.
+$j$-digit prime block. Then $|H_{j+1} - H_j| \ge \frac{9}{44} - o(1) \approx 0.20455 - o(1)$ for
+every odd $j \to \infty$ (optimal asymptotic constant); in particular, the heuristic curve $(H_j)$
+has no limit.
 \end{proposition}
 
 \begin{proof}
-By the prime number theorem, $\pi(10^j)/\pi(10^{j+1}) = \frac{1}{10}(1 + o(1))$, so the
-$(j+1)$-digit block carries asymptotic weight $9/10$ and the prefix carries weight $1/10$. For
-odd $j$, $d(n)$ alternates parity across the $j$-digit block, forcing
-$f_j \in [\frac{9}{20} - o(1),\, \frac{11}{20} + o(1)] = [0.45 - o(1),\, 0.55 + o(1)]$. On the
-next (even) block of $(j+1)$-digit primes, Proposition~\ref{prop:parity} locks $d(n)$ either
-constantly even ($f_{j+1} = \frac{1}{10}f_j + \frac{9}{10} + o(1)$) or constantly odd
-($f_{j+1} = \frac{1}{10}f_j + o(1)$). In either case
-$|f_{j+1} - f_j| \ge \frac{9}{10}\cdot 0.45 - o(1) = 0.405 - o(1)$, whence
-$|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge 0.2025 - o(1)$.
+Set $w_j := \pi(10^j)/\pi(10^{j+1})$. By the prime number theorem,
+$w_j = \frac{1}{10} + \frac{1}{10j} + O(j^{-2}) = \frac{1}{10} + o(1)$, so each $(j+1)$-digit block
+carries asymptotic weight $1 - w_j \to 9/10$. On every even block $j + 1$,
+Proposition~\ref{prop:parity} locks $d(n)$ to a constant parity $\chi_{j+1} \in \{0, 1\}$, giving
+$f_{j+1} = w_j f_j + (1 - w_j)\chi_{j+1}$; on every odd block $j$, $d(n)$ alternates parity,
+giving $f_j = w_{j-1} f_{j-1} + (1 - w_{j-1})(\frac{1}{2} + o(1))$. Composing two steps from odd
+$j - 2$ to odd $j$ yields
+\[
+  f_j = \frac{1}{100}\,f_{j-2} + \frac{9}{100}\,\chi_{j-1} + \frac{9}{20} + o(1),
+  \qquad \chi_{j-1} \in \{0, 1\}.
+\]
+Since the contraction $x \mapsto \frac{1}{100}x + \frac{9}{100}\chi + \frac{9}{20}$ ($\chi \in [0, 1]$)
+maps $[0, 1]$ into the invariant limiting interval $[\frac{5}{11}, \frac{6}{11}]$ (with fixed
+points $\frac{9/20}{99/100} = \frac{5}{11}$ at $\chi = 0$ and $\frac{54/100}{99/100} = \frac{6}{11}$
+at $\chi = 1$), every odd $j$ satisfies $f_j \in [\frac{5}{11} - o(1),\, \frac{6}{11} + o(1)]$
+as $j \to \infty$. On the subsequent even block $j + 1$, whether $\chi_{j+1} = 1$
+($f_{j+1} - f_j = \frac{9}{10}(1 - f_j) + o(1)$) or $\chi_{j+1} = 0$
+($f_j - f_{j+1} = \frac{9}{10}f_j + o(1)$), we obtain
+$|f_{j+1} - f_j| \ge \frac{9}{10}\cdot\frac{5}{11} - o(1) = \frac{9}{22} - o(1)$, whence
+$|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge \frac{9}{44} - o(1) \approx 0.20455 - o(1)$.
 \end{proof}
+
+\noindent\emph{Effective note.} Because the weight error $w_j - \frac{1}{10} = \Theta(1/j)$ decays
+logarithmically slowly, pre-asymptotic jumps lie slightly below $\frac{9}{44}$: for instance, at
+$j = 11$, $w_{11} = \pi(10^{11})/\pi(10^{12}) \approx 0.1095$ (with $f_{11} \approx 0.5485$) gives a
+$\chi_{12} = 1$ step of $|H_{12} - H_{11}| \approx 0.2010 < 0.2025 < \frac{9}{44}$.
 
 \begin{proposition}[Conditional non-convergence of the observed quadratic-residue proportion]\label{thm:qr-nonconvergence}
 Let $Q(N) := \frac{1}{N}\,\#\{n \le N : p_n \notin \{2, 5\},\, \leg{r(n)}{p_n} = 1\}$ be the observed
@@ -1408,7 +1442,7 @@ Maynard~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} established positive global dens
 clusters in subsets. Because Maynard's theorem provides a positive global density rather than a
 uniform positive proportion localized inside every decadic interval $[B, 10B)$ for all sufficiently
 large odd~$j$, the uniform localization in $[B, 10B)$ is stated explicitly as a hypothesis in
-Proposition~\ref{thm:qr-nonconvergence}. The explicit jump lower bound $0.2025 - o(1)$ in
+Proposition~\ref{thm:qr-nonconvergence}. The explicit jump lower bound $\frac{9}{44} - o(1)$ in
 Proposition~\ref{prop:qr-oscillation} remains specific to the heuristic curve $(H_j)$.
 \end{remark}
 

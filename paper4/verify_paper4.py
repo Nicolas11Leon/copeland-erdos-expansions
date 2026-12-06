@@ -871,6 +871,28 @@ def verify_theorem_2() -> None:
         print(f"    {h:2d} | 0.{d12:012d}...           | {w_f:19.3e} | {rth:14.6f} | {ac_emp:18.6f}")
     print(f"  Confirmed non-monotonic rise rho_2(2) > rho_1(2) (!= 1/2), decay to rho_8(2), asymptotic limit 2/e = {2 / math.e:.6f}.")
 
+    # Certified convergence-speed sweep rho_h(2)^(1/h) for h in {5, 10, 20, 40, 80} (Theorem 2E)
+    expected_2e_roots = (
+        (5, 879_225),
+        (10, 792_838),
+        (20, 762_948),
+        (40, 735_088),
+        (80, 742_029),
+    )
+    print("  Certified rho_h(2)^(1/h) approach to 2/e = 0.735759:")
+    for h_r, root_x1e6 in expected_2e_roots:
+        A_h_r = sum(y2_frac[i] * y2_frac[i + h_r] for i in range(M_CERT))
+        eps_A_r = (r_rat ** h_r) * eps_B_max
+        lo_r = A_h_r / (B_M + eps_B_max)
+        hi_r = (A_h_r + eps_A_r) / B_M
+        assert (
+            Fraction(2 * root_x1e6 - 1, 2 * 10**6) ** h_r
+            < lo_r
+            <= hi_r
+            < Fraction(2 * root_x1e6 + 1, 2 * 10**6) ** h_r
+        ), f"rho_{h_r}(2)^(1/{h_r}) bracket mismatch"
+        print(f"    h={h_r:2d}: rho_h(2) in ({float(lo_r):.6e}, {float(hi_r):.6e}), rho_h(2)^(1/h) = {root_x1e6 / 10**6:.6f}")
+
     # 2C(3c) [EXACT / CERTIFIED] Macro-lag finite-sample sign-flip law (Prop. prop:macro-lag-sign-flip)
     S_M = sum(y2_frac[:M_CERT])
     eps_S_max = (r_rat ** (M_CERT + 1)) / (1 - r_rat)
@@ -1293,6 +1315,55 @@ def verify_theorem_2() -> None:
         print(
             f"  {b:3d} | {h1_s:>17} | {h2_s:>17} | "
             f"{ac1:9.5f} ({1/b:.4f}) | {ac2:9.5f} ({1/b**2:.4f}) | {ac3:9.5f} ({1/b**3:.4f})"
+        )
+
+    # 2C(3g) [EMPIRICAL] Conditional Prop. prop:2D-b3 numerical evidence at b = 3 up to N = 50,000
+    N_B3_MAX = 50_000
+    spf_b3 = list(range(N_B3_MAX + 1))
+    for i_p in range(2, math.isqrt(N_B3_MAX) + 1):
+        if spf_b3[i_p] == i_p:
+            for j_p in range(i_p * i_p, N_B3_MAX + 1, i_p):
+                if spf_b3[j_p] == j_p:
+                    spf_b3[j_p] = i_p
+
+    L_b3 = 1
+    rem_b3 = 0
+    ys_b3: list[float] = []
+    for n_b3 in range(1, N_B3_MAX + 1):
+        p_b3 = spf_b3[n_b3]
+        is_pp_b3 = False
+        if n_b3 >= 2:
+            t_b3 = n_b3
+            while t_b3 % p_b3 == 0:
+                t_b3 //= p_b3
+            is_pp_b3 = t_b3 == 1
+        if is_pp_b3:
+            L_b3 *= p_b3
+            rem_b3 = pow(3, n_b3, L_b3)
+        else:
+            rem_b3 = (3 * rem_b3) % L_b3
+        if n_b3 <= N_LCM:
+            assert L_b3 == L_vals[n_b3 - 1]
+            assert rem_b3 == pow(3, n_b3, L_b3)
+        bl_b3 = L_b3.bit_length()
+        if bl_b3 <= 60:
+            ys_b3.append(rem_b3 / L_b3)
+        else:
+            shift_b3 = bl_b3 - 60
+            ys_b3.append((rem_b3 >> shift_b3) / (L_b3 >> shift_b3))
+
+    print("\n[EMPIRICAL] Conditional Proposition prop:2D-b3 (b = 3, y_n = {3^n / L_n} for n <= 50,000):")
+    for n_chk_b3 in (20_000, 50_000):
+        sub_b3 = ys_b3[:n_chk_b3]
+        ks_b3 = ks_uniform(sub_b3)
+        ac1_b3 = sample_autocorr(sub_b3, 1)
+        ac2_b3 = sample_autocorr(sub_b3, 2)
+        ac3_b3 = sample_autocorr(sub_b3, 3)
+        print(
+            f"  N={n_chk_b3:6,d}: KS={ks_b3:.6f}, "
+            f"ac1={ac1_b3:.6f} (1/3=0.333333), "
+            f"ac2={ac2_b3:.6f} (1/9=0.111111), "
+            f"ac3={ac3_b3:.6f} (1/27=0.037037)"
         )
 
 

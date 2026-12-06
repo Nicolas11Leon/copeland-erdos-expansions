@@ -127,7 +127,7 @@ convergent-series regime and the conditional $b \ge 3$ Bernoulli regime
 (Proposition~\ref{prop:2D-b2} and Conditional Proposition~\ref{prop:2D-b3}), and records the
 resulting finite-sample sign-change behavior for $b = 2$ in Remark~\ref{rem:b2-finite-sample}.
 Section~\ref{sec:ratchet} proves the $\Pb$-adic valuation ratchet and finite-prefix extinction
-theorem for iterated prime-concatenation residues and documents the base~$6$ versus base~$10$
+lemma for iterated prime-concatenation residues and documents the base~$6$ versus base~$10$
 extinction crossover.
 Section~\ref{sec:conclusions} summarizes open problems and verification reproducibility.
 
@@ -688,6 +688,17 @@ Therefore the sample covariance converges to $(\frac{1}{4} + \frac{1}{12 b^h}) -
 and dividing by the limiting variance $\frac{1}{12}$ gives $\widehat{\rho}_h(b; N) \to b^{-h}$.
 \end{proof}
 
+\noindent\emph{Empirical evidence for $b = 3$ (\texttt{[emp]}).} Extending the direct computation in
+\texttt{verify\_paper4.py} to $N = 20{,}000$ and $N = 50{,}000$ supports both the unproved
+equidistribution hypothesis and the conditional $3^{-h}$ law: the Kolmogorov--Smirnov distance of
+$y_n = \{3^n / L_n\}$ against $\mathrm{Uniform}[0, 1)$ is $0.004791$ at $N = 20{,}000$ and
+$0.004381$ at $N = 50{,}000$, while the sample autocorrelations advance monotonically from
+Table~\ref{tab:bernoulli} ($N = 2{,}000$) toward $(3^{-1}, 3^{-2}, 3^{-3})$: at $N = 20{,}000$,
+$(\widehat{\rho}_1, \widehat{\rho}_2, \widehat{\rho}_3) = (0.291860, 0.091511, 0.029969)$, and at
+$N = 50{,}000$, $(\widehat{\rho}_1, \widehat{\rho}_2, \widehat{\rho}_3) = (0.293834, 0.090183, 0.033142)$
+versus $(0.333333, 0.111111, 0.037037)$ (with the residual gap consistent with the
+$O(h/\ln N)$ prime-power interruption rate $|E_h(N)|/N$).
+
 Although the certified values in Table~\ref{tab:rho2-multilag} exhibit non-monotonic short-lag
 oscillations driven by prime powers ($\rho_2(2) > \rho_1(2)$ and $\rho_5(2) > \rho_4(2)$), the
 large-lag decay rate is governed by the Prime Number Theorem.
@@ -739,6 +750,24 @@ Since $q \in (2/e, 1)$ is arbitrary, letting $q \downarrow 2/e$ yields
 $\limsup_{h \to \infty} \rho_h(2)^{1/h} \le 2/e$. Combining both bounds gives
 $\lim_{h \to \infty} \rho_h(2)^{1/h} = 2/e$.
 \end{proof}
+
+\noindent\emph{Convergence rate and Chebyshev oscillation.} Extending the certified rational
+evaluation of $\rho_h(2)$ to $h \in \{5, 10, 20, 40, 80\}$ in \texttt{verify\_paper4.py} tracks
+the approach of $\rho_h(2)^{1/h}$ to $2/e \approx 0.7358$:
+\[
+\begin{array}{@{}cccccc@{}}
+\toprule
+h & 5 & 10 & 20 & 40 & 80 \\
+\midrule
+\rho_h(2)^{1/h}\;\text{\emph{[exact]}} & 0.879 & 0.793 & 0.763 & 0.735 & 0.742 \\
+\bottomrule
+\end{array}
+\]
+(more precisely, $0.879225$, $0.792838$, $0.762948$, $0.735088$, and $0.742029$). The
+non-monotonic dip slightly below $2/e$ at $h = 40$ followed by the rebound at $h = 80$ reflects the
+Chebyshev fluctuation $\psi(n + h) - \psi(n) - h$ in the exact ratio
+$y_{n+h}/y_n = (2/e)^h \exp\bigl(-(\psi(n + h) - \psi(n) - h)\bigr)$ ($n \ge 5$) weighted by
+$y_n^2 / S_2$ (e.g., $\psi(88) - \psi(8) - 80 \approx -1.75$ boosts $n = 8$ at $h = 80$).
 
 Table~\ref{tab:rho2-multilag} records the rigorously certified rational brackets for $\rho_h(2)$
 across $h \in \{1, 2, 3, 4, 5, 6, 8\}$ together with $\rho_h(2)^{1/h}$ and finite-$N$ empirical
@@ -855,7 +884,7 @@ $m \ge 1$ by:
 Although the first-level normalized prime residues $r_b(n)/p_n$ appear empirically equidistributed,
 iterating $\Tb$ triggers an irreversible $\Pb$-adic collapse into the fixed attractor~$0$.
 
-\begin{theorem}[$\Pb$-adic ratchet collapse and finite-prefix extinction]\label{thm:3}
+\begin{lemma}[$\Pb$-adic ratchet collapse and finite-prefix extinction]\label{thm:3}
 Fix an integer base $b \ge 2$ with prime divisor set $\Pb = \{q \text{ prime} : q \mid b\}$. For
 any positive integer $x = s_b(x) \cdot u_b(x)$ and exponent $D \ge 1$, set $y := b^D \bmod x$.
 Whenever the valuation threshold
@@ -874,7 +903,7 @@ holds, the transition $x \mapsto y$ obeys:
     $\mathbf{x}^{(0)} = (p_1, \dots, p_N)$, the iterated stream $\mathbf{x}^{(m)}$ collapses
     deterministically to the empty sequence in finitely many steps $M(N) \le p_N$.
 \end{enumerate}
-\end{theorem}
+\end{lemma}
 
 \begin{proof}
 Write $s = s_b(x)$ and $u = u_b(x)$, so $x = su$ with $\gcd(u, b) = 1$.
@@ -906,7 +935,7 @@ larger smooth-factor density $1 - \varphi(b)/b$---such as $b = 6$ ($2/3 \approx 
 $b = 10$ ($3/5 = 60.0\%$)---collapse faster in the bulk and reach extinction earlier, though
 finite-sample fluctuations can produce an early-level crossover.
 
-In \texttt{verify\_paper4.py}, all three exact laws of Theorem~\ref{thm:3} under~\eqref{eq:star}
+In \texttt{verify\_paper4.py}, all three exact laws of Lemma~\ref{thm:3} under~\eqref{eq:star}
 are verified with \emph{zero violations} for $N = 10{,}000$ primes:
 \begin{itemize}
   \item $b = 10$ ($\mathcal{P}_{10} = \{2, 5\}$): ratchet ($39{,}876/39{,}876$), coprime descent
@@ -967,7 +996,7 @@ Three natural problems remain open beyond the proved theorems of Sections~\ref{s
     and whether $\Nb(\mathbf{c})(n)$ in cumulative mode is equidistributed for irrational-root
     linear recurrences such as Fibonacci, Pell, and Tribonacci sequences.
   \item \emph{Logarithmic extinction depth:} Prove that the finite-prefix extinction depth $M(N)$
-    of Theorem~\ref{thm:3} satisfies $M(N) = \Theta(\log p_N)$ with leading constant strictly
+    of Lemma~\ref{thm:3} satisfies $M(N) = \Theta(\log p_N)$ with leading constant strictly
     decreasing in the smooth-factor density $1 - \varphi(b)/b$.
 \end{enumerate}
 

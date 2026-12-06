@@ -814,6 +814,16 @@ $\sum_{b \in \mathcal{B}_m} \frac{1}{b} = \frac{1}{2}\ln 2 + O(2^{-m})$. Summing
 and all $m \le \log_2 B + O(1)$ divides by $\ln B$ to yield $\log_2\!\left(\frac{(a-1)^2}{a(a-2)}\right)$.
 \end{proof}
 
+\begin{remark}[Shifted Jager--de Vroedt law]\label{rem:jv69-shift}
+The block density $\frac{1}{(a-1)(a-2)}$ in Corollary~\ref{cor:luroth-post-run} is precisely the
+classical first-digit L\"uroth distribution $\mathbb{P}(\lceil 1/U \rceil = n) = \frac{1}{n(n-1)}$
+of Jager and de Vroedt~\cite{JV69} shifted by one ($n = a - 1$). Indeed, writing
+$b_k \in \mathcal{B}_m$ in terms of $t := c \cdot 2^m$ and $h := 2k - 1$ as in
+Theorem~\ref{thm:luroth-exact-formula} below, one has $A(b_k) - 1 = \lceil t/h \rceil$ for all
+odd $h > \kappa_c$ (with $\kappa_3 = 6$, $\kappa_5 = 14$), while $U := h/t$ becomes asymptotically
+uniform on $(0, 1]$ as $m \to \infty$.
+\end{remark}
+
 \begin{corollary}[Divergent block moments of the post-run L\"uroth denominator]\label{cor:luroth-moments}
 Fix a parity ($c = 3$ even, $c = 5$ odd), put $t := c \cdot 2^m$, and let $A(b) := a_{\mathrm{next}}^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b)$
 over the complete block $\mathcal{B}_m$ of $|\mathcal{B}_m| = t/2$ bases. Although $A(b) = 3$ on
@@ -1018,11 +1028,14 @@ satisfies:
     The threshold $b = 30$ is sharp (failures at $b = 18 \mapsto 110 \ne 98$ and
     $b = 24 \mapsto 180 \ne 179$).
   \item \emph{Odd bases $b \equiv 3 \pmod 6$, for all $b \ge 81$:}
-    $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 3}{3},\; 6b + 24\bigr)$ and
+    $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 3}{3},\; 6b + 24\bigr)$ (extending the
+    unified formula $b_3(\mathrm{CE}_b) = \lfloor \frac{6b(b+1)}{b-3} \rfloor$ valid for all
+    $b \ge 15$ in~\cite{LP26}, which stabilizes to $6b + 24$ at $b \ge 81$) and
     \[
       b_4(\mathrm{CE}_b) = \left\lfloor \frac{4b^2 + 2b - 7}{48} \right\rfloor.
     \]
-    The threshold $b = 81$ is sharp (at $b = 75$, $b_3 = 6b + 25$ and $b_4 = 68{,}450$).
+    The threshold $b = 81$ is sharp (at $b = 75$, $b_3 = \lfloor 6b(b+1)/(b-3) \rfloor = 6b + 25 = 475$
+    and $b_4 = 68{,}450$).
   \item \emph{Odd bases $b \equiv 5 \pmod 6$, for all $b \ge 245$:}
     $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 4}{3},\; \frac{3b - 1}{2}\bigr)$ and
     \[
