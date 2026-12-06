@@ -340,6 +340,8 @@ def strip_latex_accents(text: str) -> str:
     s = s.replace("\\\\", " ").replace(r"\&", " ").replace(r"\_", " ")
     s = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?", " ", s)
     s = s.replace("{", "").replace("}", "").replace("~", " ")
+    # Separate Unicode superscripts from preceding digits so "10⁹" matches LaTeX "10^9"
+    s = re.sub(r"(\d)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)", r"\1 \2", s)
     # Fold Unicode combining marks (e.g., ö -> o, ó -> o)
     decomposed = unicodedata.normalize("NFKD", s)
     folded = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
