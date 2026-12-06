@@ -39,6 +39,7 @@
 \newcommand{\Var}{\operatorname{Var}}
 \newcommand{\Cov}{\operatorname{Cov}}
 \newcommand{\E}{\mathbb{E}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
 \setlength{\emergencystretch}{2em}
 
 \title[Prime-Root Rationalizations and Multi-Sequence Chains]{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps}
@@ -52,48 +53,11 @@
 \begin{document}
 
 \begin{abstract}
-We investigate the arithmetic and dynamical structure of square-root sequences across all five
-certified expansion maps of \texttt{ceexp} (continued fraction, Engel, Pierce, greedy Egyptian, and
-L\"uroth), separating exact proved theorems from clearly labeled empirical observations
-(\texttt{[emp]}).
+We investigate square-root and cube-root arithmetic across the five certified expansion maps of \texttt{ceexp} (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
 
-First, we establish a five-map characterization of the \emph{Universal Elliptic Unit Manifold}
-$\U_C$ ($u + u^{-1} = C \in \Z_{\ge 3}$, $u \in (0, 1)$): $\CF(u) = [0; C-1, \overline{1, C-2}]$,
-$\Engel(u) = [C_1, C_2, \dots]$ with $C_{k+1} = C_k^2 - 2$, $\Pierce(u) = [D_1 - 1, D_1 + 1, \dots]$
-with $D_{k+1} = D_k^3 - 3D_k$, $\Greedy(u) = [G_1, G_2, \dots]$ with
-$G_k = \prod_{j=1}^k C_j = (u^{-2^k} - u^{2^k})/\sqrt{C^2 - 4}$, and for $C \ge 4$ a universal
-three-term L\"uroth palindrome $[C, C+1, C]$ followed by $a_4 = \lfloor C/3 \rfloor + 1$ and,
-whenever $3 \mid C$ ($C \ge 6$), $(a_5, a_6) = (2, 3)$ unconditionally (while $C = 3$ maps via
-$T_L^3(u) = u^6 \in \U_{322}$). Rationalizing $\sqrt{m^2 \pm r} - m$ exposes a sign-opposite
-\emph{Richaud--Degert collapse dichotomy} whenever $r \mid 2m$ ($q = 2m/r$): the positive branch
-$D = m^2 + r$ (covering primes $p = m^2 + 1$, $4m^2 + 1$, $m^2 + 2$, and even-$m$ $m^2 + 4$)
-collapses in $\Pierce$ into $\U_{rq^2 + 2}$, whereas the negative branch $D = m^2 - r$ (covering
-primes $p = m^2 - 2$) collapses in $\Engel$ into $\U_{rq^2 - 2}$. Via Cassini's identity
-($F_{2n-1} F_{2n+1} = F_{2n}^2 + 1$ and $F_{2n} F_{2n+2} = F_{2n+1}^2 - 1$) and the
-Fibonacci--Lucas norm $5 F_n^2 + 4(-1)^n = L_n^2$, we prove that Cassini-product roots
-$\alpha_n^{\mathrm{Fib}}$ and $\beta_n^{\mathrm{Fib}}$ fall directly on the $+1$ Pierce and $-1$
-Engel branches while $\varphi^{-2k} \in \U_{L_{2k}}$ and $\varphi^{-(2k+1)}$ map into
-$\U_{L_{4k+2}}$, whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse. On the reflected
-complement $1 - \alpha$, we also prove an exact $2$-adic Engel selection law, a Sylvester greedy
-Egyptian collapse law, and the late L\"uroth trap entry $\Luroth(\sqrt{5} - 2) \to y(9)$.
+First, we give a five-map characterization of the hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$, $|C|>2$), unifying predictable Pierce expansions, quadratic Engel and Sylvester reciprocal series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$; $(a_5,a_6)=(2,3)$ for $3\mid C\ge 6$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; reflected complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
 
-Second, we analyze coupled remainder and carry chains---additive Model~A
-($r_k = \{r_{k-1} + \sqrt{x_k}\}$) and multiplicative Model~B
-($r_k^{(b)} = \{b r_{k-1}^{(b)} + \sqrt{x_k}\}$ for $b \ge 2$)---across six square-root
-families: primes $\sqrt{p_k}$, naturals $\sqrt{n}$, evens $\sqrt{2n}$, odds $\sqrt{2n-1}$,
-Fibonacci $\sqrt{F_n}$, and $k$-bonacci $\sqrt{T_n^{(k)}}$ ($k = 3, 4, 5$). We prove exact
-square-collision counts alongside Cohn's theorem that no Fibonacci term $F_n$ ($n > 12$) is a perfect square, an exact
-$O(1/\sqrt{N})$ sawtooth block-mean and carry-bias law for $\sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$ with
-$O(1/N)$ remainder via even--odd floor pairing, and a sharp carry-autocorrelation dichotomy:
-slowly varying sequences ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$) follow the frozen-slope
-law $\rho_1^{\mathrm{rot}}(c^{(b)}) = -(b-1)/(b^2+2)$ and $\rho_{h \ge 2}^{\mathrm{rot}} = 1/(b^2+2)$,
-whereas exponentially growing sequences ($\sqrt{F_n}, \sqrt{T_n^{(k)}}$) track the
-independent-slope law $\rho_1^{\mathrm{iid}}(c^{(b)}) = -b/(b^2+2)$ ($= -1/3$ for both $b=1, 2$)
-and $\rho_{h \ge 2}^{\mathrm{iid}} = 0$---while for $\sqrt{F_n}$ we prove the exact triple linear
-dependence $\sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n} = (-1)^n \frac{5^{3/4}}{2\varphi^3}\varphi^{-3n/2} + O(\varphi^{-7n/2})$,
-rigorously ruling out $3$-way i.i.d.\ uniformity at lags $(0, 2, 4)$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}}) = 2$ for the
-prime CF-period concatenation $\Pcf^{\mathrm{cf}}$ and certify $11$ constants across all five
-\texttt{ceexp} maps ($55$ independent SHA-256 certificates) in \texttt{verify\_paper6.py}.
+Second, we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending the modular residue operator $N_b$)---proving exact telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ stochastic heuristics. We prove a Cassini obstruction ruling out $3$-way independence for $\{\sqrt{F_n}\}$ and, via the classical Lucas identity $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}})=2$ and verify $55$ SHA-256 \texttt{ceexp} certificates.
 \end{abstract}
 
 \maketitle
@@ -107,15 +71,16 @@ $p$ sits close to a square, and its algebraic rationalization
 \begin{equation}\label{eq:rat}
   \sqrt{p} - a = \frac{p - a^2}{\sqrt{p} + a}
 \end{equation}
-exposes a hidden quadratic unit structure across Richaud--Degert families~\cite{LP26b,LP26c,Sh86}.
-In earlier work~\cite{LP26c}, the elliptic Pell family $x_m = \sqrt{m^2 - 1} - (m - 1)$ (whose
+exposes a hidden quadratic unit structure across Richaud--Degert families~\cite{Ri66,De58,LP26b,LP26c,Sh84,Sh86}.
+In earlier work~\cite{LP26c}, the norm-$+1$ hyperbolic Pell family $x_m = \sqrt{m^2 - 1} - (m - 1)$ (whose
 radicand $m^2 - 1$ is composite for every $m \ge 3$) was shown to collapse universally in Pierce
 expansions while selecting only $m = 2^r + 1$ for direct entry into an invariant L\"uroth trap
 manifold $y(u)$. Passing from $m^2 - 1$ to prime-rich families such as $p = m^2 + 1$,
 $p = 4m^2 + 1$, $p = m^2 \pm 2$, and $p = m^2 + 4$ reverses the sign of the norm equation from
-elliptic ($a + a^{-1} = c$) to hyperbolic ($a^{-1} - a = c$) and introduces a scaled denominator $r$
+norm-$+1$ ($a + a^{-1} = c$, $c > 2$) to norm-$-1$ ($a^{-1} - a = c$) and introduces a scaled denominator $r$
 in~\eqref{eq:rat}; the same algebraic mechanism captures Cassini products of Fibonacci numbers
-$\sqrt{F_{m-1} F_{m+1}}$ and Fibonacci--Lucas units $\varphi^{-n}$.
+$\sqrt{F_{m-1} F_{m+1}}$ and Fibonacci--Lucas units $\varphi^{-n}$ (connecting to classical reciprocal
+series~\cite{Go74}).
 
 At the same time, coupling consecutive square roots $\sqrt{x_k}$ into sequential remainder
 chains---passing the fractional residue $r_{k-1} \in [0, 1)$ forward under additive ($b = 1$) or
@@ -150,22 +115,24 @@ conventions implemented in \texttt{ceexp}~\cite{LP26}:
 To uphold strict scientific transparency, every proved algebraic or analytic statement is labeled
 as a Theorem, Proposition, or Corollary with a complete proof verified in exact integer or rational
 arithmetic, while finite-sample statistical quantities ($N = 50{,}000$ for primes, naturals, evens,
-odds; $N = 5{,}000$ for Fibonacci; $N = 2{,}000$ for $k$-bonacci) are explicitly tagged \texttt{[emp]}.
+odds, and Model~A cube roots; $N = 10{,}000$ for Model~B cube roots; $N = 5{,}000$ for Fibonacci
+and Lucas; $N = 2{,}000$ for $k$-bonacci) are explicitly tagged \texttt{[emp]}.
 
 % ===========================================================================
-\section{The Universal Elliptic Unit Manifold \texorpdfstring{$\U_C$}{U\_C} Across Five Maps}\label{sec:manifold}
+\section{Hyperbolic Quadratic Units \texorpdfstring{$\U_C$}{U\_C} Across Five Maps}\label{sec:manifold}
 % ===========================================================================
 
 Every Richaud--Degert collapse uncovered in Section~\ref{sec:rd} operates by landing, after one or
-more prefix steps, onto a single one-parameter quadratic family.
+more prefix steps, onto a single one-parameter family of hyperbolic quadratic units.
 
-\begin{definition}[Universal Elliptic Unit Manifold]
-For every integer $C \ge 3$, let
+\begin{definition}[Hyperbolic Quadratic Units]
+For every integer $C \ge 3$ (more generally $|C| > 2$), let
 \[
   u_C := \frac{C - \sqrt{C^2 - 4}}{2} \in (0, 1)
 \]
-denote the unique solution in $(0, 1)$ to $u + u^{-1} = C$ (equivalently $u^2 - C u + 1 = 0$). We
-call $\U_C := \{u_C\}$ the \emph{elliptic unit manifold} of trace $C$.
+denote the unique solution in $(0, 1)$ to $u + u^{-1} = C$ (equivalently $u^2 - C u + 1 = 0$, with
+positive discriminant $C^2 - 4 > 0$ and real reciprocal roots $u_C, u_C^{-1} \neq \pm 1$). We
+call $\U_C := \{u_C\}$ the family of \emph{hyperbolic quadratic units} of trace $C$.
 \end{definition}
 
 Note that $u_C < \frac{1}{C - 1}$ for all $C \ge 3$, since $(C-1)^2 - C(C-1) + 1 = 2 - C < 0$ while
@@ -220,9 +187,10 @@ where $C - 2 \ge 1$ and $1 - u \in (0, 1)$, establishing the purely periodic tai
 
 \emph{(2) Engel.} Because $u^{-1} = C - u \in (C - 1, C)$, $a_1 = \lceil u^{-1} \rceil = C$ and
 $x_1 = C u - 1 = (u + u^{-1}) u - 1 = u^2$. Since $u^2 + u^{-2} = (u + u^{-1})^2 - 2 = C^2 - 2 \ge 7$,
-induction on $k$ yields $a_k = C_k$ and $x_k = u^{2^k}$.
+induction on $k$ yields $a_k = C_k$ and $x_k = u^{2^k}$ (cf.\ classical Fibonacci/quadratic reciprocal
+series~\cite{Go74}).
 
-\emph{(3) Pierce.} For completeness we note the self-contained proof from~\cite{LP26c}: $b_1 = \lfloor C - u \rfloor = C - 1$,
+\emph{(3) Pierce.} For completeness we note the proof following Shallit~\cite{Sh84,Sh86} and~\cite{LP26c}: $b_1 = \lfloor C - u \rfloor = C - 1$,
 $x_1 = 1 - (C - 1)u = u(1 - u)$, $1/x_1 = C - u + 1 + u/(1-u) = C + 1 + u^2/(1-u) \in (C+1, C+2)$
 for $u < 1/2$ (note $u_3 = (3-\sqrt{5})/2 < 1/2$), so $b_2 = C + 1$ and
 $x_2 = 1 - (C+1)(u - u^2) = u^3 \in \U_{C^3 - 3C}$. Induction completes~(3).
@@ -306,8 +274,10 @@ and~(5a)--(5b) applied to $C = 322 \equiv 1 \pmod 3$ produce $[322, 323, 322, 10
 \section{Richaud--Degert Prime-Root Families and Sign-Opposite Collapse}\label{sec:rd}
 % ===========================================================================
 
-Rationalizing the fractional part of $\sqrt{m^2 \pm r}$ separates prime-producing quadratic
-families into two algebraically dual regimes governed by whether the norm sign is $+r$ or $-r$.
+Rationalizing the fractional part of $\sqrt{m^2 \pm r}$ separates classical Richaud--Degert
+prime-producing quadratic families~\cite{Ri66,De58} into two algebraically dual regimes governed by
+whether the norm sign is $+r$ or $-r$ (extending predictable Pierce and Engel expansions of quadratic
+units~\cite{Sh84,Sh86,Go74}).
 
 \begin{theorem}[Richaud--Degert $+r$ vs.\ $-r$ Collapse Dichotomy]\label{thm:rd}
 Let $m \ge 1$ and $r \ge 1$ be integers such that $r \mid 2m$, and put $q := 2m/r \in \Z_{\ge 1}$.
@@ -590,7 +560,7 @@ Let $(x_k)_{k \ge 1}$ be a sequence of positive integers and set $r_0 := 0$.
     $p_k$), $\K_{\sqrt{n}}$ (naturals $n$), $\K_{\sqrt{2n}}$ (evens $2n$), $\K_{\sqrt{2n-1}}$
     (odds $2n-1$), $\K_{\sqrt{F_n}}$ (Fibonacci $F_n$, $n \ge 1$), and $\K_{\sqrt{T_n^{(k)}}}$
     ($k$-bonacci positive stream $x_m = T_{m+k-2}^{(k)}$, $m \ge 1$).
-  \item \emph{Model~B (coupled Nicolian-root chain in base $b \ge 2$):} For $k \ge 1$, set
+  \item \emph{Model~B (coupled modular-residue root chain in base $b \ge 2$, extending the operator $N_b$ of~\cite{LP26d}):} For $k \ge 1$, set
     $r_k^{(b)} := \{b r_{k-1}^{(b)} + \sqrt{x_k}\} \in [0, 1)$ and
     $c_k^{(b)} := \lfloor b r_{k-1}^{(b)} + \sqrt{x_k} \rfloor - \lfloor \sqrt{x_k} \rfloor \in \{0, 1, \dots, b\}$,
     with carry constant $\K_{\sqrt{x}}^{(b)} := \sum_{k=1}^\infty c_k^{(b)} b^{-k}$.
@@ -708,12 +678,14 @@ $b^{-k} c_k^{(b)} - b^{-k} \{\sqrt{x_k}\} = b^{-(k-1)} r_{k-1}^{(b)} - b^{-k} r_
 telescopes over $1 \le k \le N$ to~(2). Since $r_N^{(b)} \in [0, 1)$, $b^{-N} r_N^{(b)} \to 0$, proving~(3).
 \end{proof}
 
-The six square-root families split into two sharp dynamical regimes according to how $u_k = \{\sqrt{x_k}\}$
-evolves: \emph{slowly varying} sequences ($p_k, n, 2n, 2n-1$), where $u_k$ stays nearly constant
-over local windows (the \emph{frozen-slope} model), versus \emph{exponentially growing} recurrences
-($F_n, T_n^{(k)}$), where consecutive slopes $u_k, u_{k+1}$ appear asymptotically uncorrelated and
-track the \emph{independent-slope} lag-$1$ carry law. For Fibonacci roots, however, a subtle
-three-term algebraic obstruction prevents full mutual independence.
+Empirically, the square-root carry chains of Models~A and~B split into two main heuristic dynamical
+regimes according to how $u_k = \{\sqrt{x_k}\}$ evolves: \emph{slowly varying} sequences
+($p_k, n, 2n, 2n-1$), where $u_k$ stays nearly constant over local windows (modeled via the
+\emph{frozen-slope} heuristic), versus \emph{exponentially growing} recurrences ($F_n, T_n^{(k)}$),
+where consecutive slopes $u_k, u_{k+1}$ behave empirically as uncorrelated and track the
+\emph{independent-slope (i.i.d.)} heuristic lag-$1$ carry law. Neither stochastic heuristic constitutes
+an equidistribution proof for the deterministic sequences themselves; indeed, for Fibonacci roots, a
+subtle three-term algebraic obstruction prevents full mutual independence.
 
 \begin{proposition}[Exact Cassini Rationalization and Fibonacci Square-Root Dependence at Lags $(0, 2, 4)$]\label{prop:fib-triple-relation}
 Let $(F_n)_{n \ge 1}$ be the Fibonacci sequence and $\varphi = \frac{1+\sqrt{5}}{2}$. Set $\Delta_n := \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}$. Then for every integer $n \ge 1$:
@@ -772,11 +744,11 @@ $\{z \equiv x + y \pmod 1\}$ in $(\R/\Z)^3$ is $O(\varepsilon) \to 0$, no $3$-wa
 law on $[0, 1)^3$ can hold for $(u_n, u_{n+2}, u_{n+4})$. In \texttt{verify\_paper6.py}, the integer identities underlying~\eqref{eq:fib-triple-exact} are verified for all $1 \le n \le 10{,}000$, $512$-bit bounds confirm~\eqref{eq:fib-triple} at $n = 20, 50, 100$ ($+2.12132 \times 10^{-7}$, $+8.35914 \times 10^{-17}$, $+1.77047 \times 10^{-32}$), and at $n = 1{,}000$ with $110$ decimal digits direct subtraction suffers catastrophic cancellation ($\sim 10^{-5}$) whereas~\eqref{eq:fib-triple-exact} evaluates $\Delta_{1000} = 1.30248944 \times 10^{-314}$ accurately (also serving as a multiprecision cancellation benchmark in \texttt{ceexp.fibonacci\_triple\_residual}).
 \end{proof}
 
-\begin{theorem}[Bernoulli Resonance and Frozen- vs.\ Independent-Slope Carry Dichotomy]\label{thm:bernoulli}
+\begin{theorem}[Bernoulli Resonance for the Frozen-Slope and i.i.d.\ Heuristic Models]\label{thm:bernoulli}
 Fix an integer $b \ge 1$, let $B_2(t) := t^2 - t + \frac{1}{6}$, $f(r) := r - \frac{1}{2}$, and
 $S_h(b) := \sum_{j=0}^{h-1} b^j$.
 \begin{enumerate}
-  \item \emph{Frozen-slope Bernoulli remainder resonance:} Let $(r_0, u) \sim \mathrm{Unif}([0, 1)^2)$
+  \item \emph{Frozen-slope heuristic Bernoulli remainder resonance:} Let $(r_0, u) \sim \mathrm{Unif}([0, 1)^2)$
     evolve via $r_k = \{b r_{k-1} + u\}$ and $c_k^{(b)} = \lfloor b r_{k-1} + u \rfloor$. Conditioned
     on $u \in [0, 1)$, the lag-$h$ remainder correlation for every $h \ge 1$ is
     \[
@@ -784,7 +756,7 @@ $S_h(b) := \sum_{j=0}^{h-1} b^j$.
     \]
     which equals $+b^{-1}$ at $u \in \{0, 1\}$ and $-\frac{1}{2}b^{-1}$ at $u = \frac{1}{2}$ for $h = 1$,
     while integrating to zero globally: $\rho_h(r) := \int_0^1 \rho_h(r \mid u)\,du = 0$ ($\forall\, h \ge 1$).
-  \item \emph{Frozen-slope carry autocorrelation law:} In the frozen-slope model of~(1),
+  \item \emph{Frozen-slope heuristic carry autocorrelation law:} In the frozen-slope heuristic model of~(1),
     $\E[c_k^{(b)}] = \frac{b}{2}$, $\Var(c_k^{(b)}) = \frac{b^2 + 2}{12}$, and for every $b \ge 1, h \ge 1$,
     \[
       \rho_h^{\mathrm{rot}}\bigl(c^{(b)}\bigr) := \frac{\Cov(c_k^{(b)}, c_{k+h}^{(b)})}{\Var(c_k^{(b)})}
@@ -793,7 +765,7 @@ $S_h(b) := \sum_{j=0}^{h-1} b^j$.
         \dfrac{1}{b^2 + 2} & \text{if } h \ge 2.
       \end{cases}
     \]
-  \item \emph{Independent-slope carry autocorrelation law:} Now let $r_0, u_1, u_2, \dots \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Unif}([0, 1))$
+  \item \emph{Independent-slope (i.i.d.) heuristic carry autocorrelation law:} Now let $r_0, u_1, u_2, \dots \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Unif}([0, 1))$
     evolve via $r_k = \{b r_{k-1} + u_k\}$ and $c_k^{(b)} = \lfloor b r_{k-1} + u_k \rfloor$. Then
     $r_k \sim \mathrm{Unif}([0, 1))$ with $\E[f(r_i)f(r_j)] = 0$ ($i \neq j$),
     $\E[c_k^{(b)}] = \frac{b}{2}$, $\Var(c_k^{(b)}) = \frac{b^2 + 2}{12}$, and for every $b \ge 1, h \ge 1$,
@@ -828,27 +800,166 @@ is unchanged, $\Cov(c_k^{(b)}, c_{k+1}^{(b)}) = -b\E[f(r_k)^2] = -\frac{b}{12}$,
 $\Cov(c_k^{(b)}, c_{k+h}^{(b)}) = 0$ for all $h \ge 2$. Dividing by $\frac{b^2+2}{12}$ yields~(3).
 \end{proof}
 
-\begin{remark}[Multi-Family Empirical Dynamics across Six Square-Root Families \texttt{[emp]}]
+\begin{proposition}[Boundary-Locked Period-4 Regime for Lucas Roots \texorpdfstring{$\sqrt{L_n}$}{sqrt(L\_n)}]\label{prop:lucas-boundary-locked}
+Let $(L_n)_{n \ge 0}$ ($L_0 = 2, L_1 = 1$) be the Lucas sequence and $\varphi = \frac{1 + \sqrt{5}}{2}$. Then:
+\begin{enumerate}
+  \item \emph{(Exact boundary-locking via the classical Lucas identity $L_{2n} = L_n^2 - 2(-1)^n$)} For every $k \ge 1$,
+    the classical Lucas identity $L_{2n} = L_n^2 - 2(-1)^n$ at $n = 2k$ gives
+    $L_{4k} = L_{2k}^2 - 2 \in \bigl((L_{2k}-1)^2, L_{2k}^2\bigr)$, so
+    $\lfloor \sqrt{L_{4k}} \rfloor = L_{2k} - 1$ and
+    \begin{equation}\label{eq:lucas-4k}
+      \{\sqrt{L_{4k}}\} = 1 - \delta_{4k},
+      \qquad
+      \delta_{4k} := \frac{2}{L_{2k} + \sqrt{L_{2k}^2 - 2}}
+      \in \left(\frac{1}{L_{2k}},\, \frac{2}{2L_{2k}-1}\right)
+      = \varphi^{-2k} + O\!\left(\varphi^{-6k}\right) \to 1^-,
+    \end{equation}
+    which sits on the negative Richaud--Degert $r = 2$ branch of Theorem~\ref{thm:rd}(2b) with
+    $m = L_{2k} \ge 3$ and forces Model~A ($b=1$) carry $c_{4k} = 1$ (with
+    $r_{4k} = r_{4k-1} - \delta_{4k}$) whenever $r_{4k-1} \ge \delta_{4k}$. Symmetrically, for every
+    $k \ge 0$, $L_{4k+2} = L_{2k+1}^2 + 2 \in \bigl(L_{2k+1}^2, (L_{2k+1}+1)^2\bigr)$, so
+    $\lfloor \sqrt{L_{4k+2}} \rfloor = L_{2k+1}$, and
+    \begin{equation}\label{eq:lucas-4k2}
+      \{\sqrt{L_{4k+2}}\} = \varepsilon_{4k+2}
+      := \frac{2}{\sqrt{L_{2k+1}^2 + 2} + L_{2k+1}}
+      \in \left(\frac{1}{L_{2k+1}+1}, \frac{1}{L_{2k+1}}\right)
+      = \varphi^{-(2k+1)} + O(\varphi^{-6k-3}) \to 0^+,
+    \end{equation}
+    which sits on the positive Richaud--Degert $r = 2$ branch of Theorem~\ref{thm:rd}(1) with
+    $m = L_{2k+1} \ge 1$ and forces Model~A carry $c_{4k+2} = 0$ (with
+    $r_{4k+2} = r_{4k+1} + \varepsilon_{4k+2}$) whenever $r_{4k+1} < 1 - \varepsilon_{4k+2}$.
+  \item \emph{(Boundary-locked period-$4$ skew-product carry law)} Consider the Model~A ($b=1$)
+    process $(c_n)_{n \ge 1}$ locked on even indices ($c_{4k} = 1$, $c_{4k+2} = 0$) while odd-step
+    carries $c_{2j+1} = \lfloor r_{2j} + u_{2j+1} \rfloor$ evolve via $r_{2j+1} = \{r_{2j-1} + u_{2j+1}\}$
+    with independent slopes $r_1, u_3, u_5, \dots \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Unif}([0, 1))$.
+    Then $\E[c_n] = \frac{1}{2}$, $\Var(c_n) = \frac{1}{4}$, and the exact lag-$h$ carry
+    autocorrelation is period-$4$ alternating:
+    \[
+      \rho_1^{\mathrm{BL}}(c) = 0, \qquad
+      \rho_2^{\mathrm{BL}}(c) = -\frac{2}{3}, \qquad
+      \rho_3^{\mathrm{BL}}(c) = 0, \qquad
+      \rho_4^{\mathrm{BL}}(c) = +\frac{1}{2}
+    \]
+    (more generally $\rho_{2m+1}^{\mathrm{BL}}(c) = 0$, $\rho_{4m}^{\mathrm{BL}}(c) = +\frac{1}{2}$,
+    and $\rho_{4m+2}^{\mathrm{BL}}(c) = -\frac{1}{2}$ for all $m \ge 1$), while in Model~B
+    ($b \ge 1$) with boundary-locked even transitions ($u_{2m} \in \{0^+, 1^-\}$) and uniform
+    odd transitions, Theorem~\ref{thm:bernoulli}(1) yields the remainder autocorrelation
+    $\rho_1^{\mathrm{BL}}(r^{(b)}) = \frac{1}{2b}$.
+  \item \emph{(Exact odd-subsequence golden-shift telescoping of $\sqrt{L_n}$)} On the deterministic
+    Lucas sequence itself, Binet's formula yields $L_{2j+5} - L_{2j+3} - L_{2j+1} = 2 L_{2j+2}$
+    and $L_{2j+2}^2 - L_{2j+1} L_{2j+3} = 5$, giving the positive residual
+    $\sqrt{L_{2j+5}} - \sqrt{L_{2j+3}} - \sqrt{L_{2j+1}} = O(\varphi^{-3j})$. Because Model~A
+    sums $\sum_{j=0}^m \varphi^{j+1/2} = \varphi^{m+5/2} - \varphi^{3/2}$, the odd remainders
+    converge modulo~$1$ onto the shifted relation
+    $r_{2m+1} \equiv \{\sqrt{L_{2m+5}}\} - C_0 + O(\varphi^{-2m}) \pmod 1$
+    ($C_0 = 0.12619321\ldots$), evolving under the area-preserving map
+    $(U, V) \mapsto (V, \{U + V + C_0\})$ on $[0, 1)^2$. Since
+    $\Pr(V < U \text{ and } \{U + V + C_0\} < V) = \frac{1}{4} - \frac{C_0(1-C_0)}{2}$, the
+    deterministic odd-subsequence lag-$1$ carry correlation shifts from $-\frac{1}{3}$ to
+    $-2C_0(1-C_0) \approx -0.22054$, shifting $\rho_2$ on $\sqrt{L_n}$ from $-\frac{2}{3}$ to
+    $\rho_2^{\mathrm{Lucas}}(C_0) = -\frac{1}{2} - C_0(1 - C_0) \approx -0.61027$ while preserving
+    $\rho_1 = \rho_3 = 0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), Binet's formula $L_n = \varphi^n + \bar{\varphi}^n$ ($\varphi \bar{\varphi} = -1$) yields
+the classical Lucas identity $L_{2n} = L_n^2 - 2(-1)^n$ (since $L_n^2 = \varphi^{2n} + \bar{\varphi}^{2n} + 2(\varphi\bar{\varphi})^n = L_{2n} + 2(-1)^n$).
+Setting $n = 2k$ ($k \ge 1$, $L_{2k} \ge 3$) gives $L_{4k} = L_{2k}^2 - 2$; since
+$L_{4k} - (L_{2k}-1)^2 = 2L_{2k} - 3 \ge 3 > 0$, $\lfloor \sqrt{L_{4k}} \rfloor = L_{2k} - 1$,
+and rationalizing $1 - \{\sqrt{L_{4k}}\} = L_{2k} - \sqrt{L_{2k}^2 - 2}$ yields~\eqref{eq:lucas-4k}
+with $2L_{2k} - 1 < L_{2k} + \sqrt{L_{2k}^2 - 2} < 2L_{2k}$. Setting $n = 2k+1$ ($k \ge 0$,
+$L_{2k+1} \ge 1$) gives $L_{4k+2} = L_{2k+1}^2 + 2$; since $(L_{2k+1}+1)^2 - L_{4k+2} = 2L_{2k+1} - 1 \ge 1 > 0$,
+$\lfloor \sqrt{L_{4k+2}} \rfloor = L_{2k+1}$, and rationalizing $\sqrt{L_{2k+1}^2 + 2} - L_{2k+1}$
+yields~\eqref{eq:lucas-4k2}. The Richaud--Degert identifications follow directly from
+Theorem~\ref{thm:rd}(1) and~(2b), and the Model~A carry locks follow from
+$c_n = 1 \iff r_{n-1} + \{\sqrt{L_n}\} \ge 1$.
+
+For~(2), averaging uniformly over the four residue classes $n \bmod 4 \in \{0, 1, 2, 3\}$ gives
+$\E[c_n] = \frac{1}{4}(1 + \frac{1}{2} + 0 + \frac{1}{2}) = \frac{1}{2}$. Letting $\tilde{c}_n := c_n - \frac{1}{2}$,
+we have $\tilde{c}_{4k} = +\frac{1}{2}$, $\tilde{c}_{4k+2} = -\frac{1}{2}$, and $\tilde{c}_{2j+1} \in \{-\frac{1}{2}, +\frac{1}{2}\}$
+with $\E[\tilde{c}_{2j+1}] = 0$ and $\Var(\tilde{c}_{2j+1}) = \frac{1}{4}$, so $\Var(c_n) = \frac{1}{4}$.
+At any odd lag $h = 2m + 1$, every pair $(n, n+h)$ couples one even-index constant $\pm \frac{1}{2}$
+with one odd-index $\tilde{c}_{2j+1}$ of mean~$0$, so $\Cov(c_n, c_{n+2m+1}) = 0$ and
+$\rho_{2m+1}^{\mathrm{BL}}(c) = 0$. At lag $h = 2$, even classes ($n \equiv 0, 2 \pmod 4$) yield
+$(+\frac{1}{2})(-\frac{1}{2}) = -\frac{1}{4}$, while odd classes ($n \equiv 1, 3 \pmod 4$) form consecutive
+odd carries with $\Cov(c_{2j-1}, c_{2j+1}) = -\frac{1}{3} \cdot \frac{1}{4} = -\frac{1}{12}$ by
+Theorem~\ref{thm:bernoulli}(3) at $b = 1$; averaging over the four classes gives
+$\Cov(c_n, c_{n+2}) = \frac{1}{4}(-\frac{1}{4} - \frac{1}{12} - \frac{1}{4} - \frac{1}{12}) = -\frac{1}{6}$
+and hence $\rho_2^{\mathrm{BL}}(c) = (-1/6)/(1/4) = -\frac{2}{3}$. Similarly, for $h = 4m$ ($m \ge 1$),
+even classes yield $+\frac{1}{4}$ and odd classes yield~$0$ by Theorem~\ref{thm:bernoulli}(3), giving
+$\rho_{4m}^{\mathrm{BL}}(c) = +\frac{1}{2}$; for $h = 4m+2$ ($m \ge 1$), even classes yield $-\frac{1}{4}$
+and odd classes yield~$0$, giving $\rho_{4m+2}^{\mathrm{BL}}(c) = -\frac{1}{2}$. For Model~B remainders,
+averaging $\rho_1(r \mid u \in \{0, 1\}) = +b^{-1}$ from Theorem~\ref{thm:bernoulli}(1) on the
+boundary-locked even steps with~$0$ on uniform odd steps yields $\rho_1^{\mathrm{BL}}(r^{(b)}) = \frac{1}{2b}$.
+
+For~(3), $L_{2j+5} = 2 L_{2j+3} + L_{2j+2} = L_{2j+3} + 2L_{2j+2} + L_{2j+1}$ and Binet's
+formula give $L_{2j+2}^2 - L_{2j+1} L_{2j+3} = 5(-1)^{2j+2} = 5$; double rationalization as in
+Proposition~\ref{prop:fib-triple-relation} yields $\sqrt{L_{2j+5}} - \sqrt{L_{2j+3}} - \sqrt{L_{2j+1}} = O(\varphi^{-3j})$.
+Because $\frac{1}{\varphi - 1} = \varphi$, summing the geometric tail gives
+$r_{2m+1} \equiv \sum_{n=1}^{2m+1} \sqrt{L_n} \equiv \sqrt{L_{2m+5}} - C_0 + O(\varphi^{-2m}) \pmod 1$
+with $C_0 = 0.12619321\ldots$ (as $r_{4k} - r_{4k-1} = -\delta_{4k}$ and $r_{4k+2} - r_{4k+1} = \varepsilon_{4k+2}$
+contribute a convergent exponential series). Setting $U = r_{2m-3}$ and $V = r_{2m-1}$, we have
+$W = r_{2m+1} \equiv \{U + V + C_0\} \pmod 1$ up to $O(\varphi^{-2m})$, and
+$c_{2m-1} = \mathbf{1}[V < U]$ and $c_{2m+1} = \mathbf{1}[W < V]$. For any $c \in [0, 1)$, decomposing
+$A_c := \{(u, v) \in [0, 1)^2 : v < u,\, \{u+v+c\} < v\}$ by $\lfloor u+v+c \rfloor \in \{0, 1, 2\}$ rules out~$0$
+($u+v+c > v$) and yields two triangles:
+$\{\frac{1-c}{2} < u < 1-c,\; 1-c-u \le v < u\}$ of area $\frac{(1-c)^2}{4}$, and
+$\{1-\frac{c}{2} < u < 1,\; 2-c-u \le v < u\}$ of area $\frac{c^2}{4}$, totaling
+$\frac{(1-c)^2 + c^2}{4} = \frac{1}{4} - \frac{c(1-c)}{2}$. Thus
+$\rho_1^{\mathrm{odd}}(C_0) = -2C_0(1-C_0)$ and $\rho_2^{\mathrm{Lucas}}(C_0) = -\frac{1}{2} - C_0(1-C_0) \approx -0.61027$.
+In \texttt{verify\_paper6.py}, exact $256$-bit interval certification for $L_1, \dots, L_{5000}$
+confirms $0$ ambiguous carries, $c_{4k} = 1$ for all $1{,}250/1{,}250$ multiples of~$4$, and
+$c_{4k+2} = 0$ for all $1{,}250/1{,}250$ terms $4k+2$, alongside exact \texttt{Fraction} triangle-area
+and period-$4$ checks.
+\end{proof}
+
+\begin{remark}[Multi-Family Empirical Dynamics across Square-Root and Cube-Root Families \texttt{[emp]}]
 Tables~\ref{tab:emp-multi} and~\ref{tab:emp-chains} summarize the empirical discrepancy ($D_N^*, D_N$),
-sample means, and lag-$h$ autocorrelations (computed with exact interval-certified carries, $0$
-ambiguous carries on every step) across all six families: primes $\sqrt{p_k}$ ($N=50{,}000$),
-naturals $\sqrt{n}$ ($50{,}000$), evens $\sqrt{2n}$ ($50{,}000$), odds $\sqrt{2n-1}$ ($50{,}000$),
-Fibonacci $\sqrt{F_n}$ ($5{,}000$), and $k$-bonacci $\sqrt{T_n^{(k)}}$ ($2{,}000$ for $k=3, 4, 5$).
-The measurements confirm every proved prediction:
+sample means, and lag-$h$ autocorrelations (computed with exact integer \texttt{isqrt} / \texttt{iroot3}
+interval-certified carries, $0$ ambiguous carries on every step) across seven square-root families---primes
+$\sqrt{p_k}$ ($N=50{,}000$), naturals $\sqrt{n}$ ($50{,}000$), evens $\sqrt{2n}$ ($50{,}000$), odds
+$\sqrt{2n-1}$ ($50{,}000$), Fibonacci $\sqrt{F_n}$ ($5{,}000$), Lucas $\sqrt{L_n}$ ($5{,}000$), and
+$k$-bonacci $\sqrt{T_n^{(k)}}$ ($2{,}000$ for $k=3, 4, 5$)---together with cube-root chains
+$\sqrt[3]{p_k}, \sqrt[3]{n}$ ($50{,}000$ in Model~A, $10{,}000$ in Model~B). The measurements confirm
+every proved prediction and expose a sharp cube-root extension:
 \begin{itemize}
   \item \emph{Block-mean carry bias:} At $N = 50{,}000$, $\bar{c}_N$ in Model~A equals $0.49744$ for
     $\sqrt{n}$ vs.\ $0.49838$ for both $\sqrt{2n}$ and $\sqrt{2n-1}$, matching Theorem~\ref{thm:collisions-blockmean}(2)'s
     exact sawtooth predictions $0.49744$ ($\theta_1 = 0.608$), $0.49839$ ($\theta_2 = 0.228$), and
     $0.49840$ ($\theta_3 = 0.225$).
-  \item \emph{Frozen-slope vs.\ i.i.d.-slope carry dichotomy:} In both Model~A ($b=1$) and Model~B
-    ($b=2$), the four slowly varying families ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$) match
-    Theorem~\ref{thm:bernoulli}(2) ($\rho_1 \approx 0$ at $b=1$, $-1/6$ at $b=2$, with positive
+  \item \emph{Three-regime square-root carry trichotomy (frozen-slope heuristic vs.\ i.i.d.\ heuristic vs.\ boundary-locked Lucas):}
+    In both Model~A ($b=1$) and Model~B ($b=2$), the four slowly varying families ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$)
+    match the frozen-slope heuristic of Theorem~\ref{thm:bernoulli}(2) ($\rho_1 \approx 0$ at $b=1$, $-1/6$ at $b=2$, with positive
     plateaus $\rho_{2,3} \approx +1/3$ at $b=1$ and $+1/6$ at $b=2$). Conversely, Fibonacci $\sqrt{F_n}$
-    and all three $k$-bonacci families $\sqrt{T_n^{(3,4,5)}}$ snap directly onto Theorem~\ref{thm:bernoulli}(3):
+    and all three $k$-bonacci families $\sqrt{T_n^{(3,4,5)}}$ closely track the i.i.d.\ heuristic of Theorem~\ref{thm:bernoulli}(3):
     $\widehat{\rho}_1(c) \approx -1/3$ for \emph{both} $b=1$ and $b=2$ ($-0.33139$ and $-0.32746$
     on $\sqrt{F_n}$), while $\widehat{\rho}_{2,3}(c) \approx 0$ (consistent with
     Proposition~\ref{prop:fib-triple-relation}, which rules out $3$-way independence at lags
-    $(0, 2, 4)$ without obstructing pairwise lag-$1$ decorrelation).
+    $(0, 2, 4)$ without obstructing pairwise lag-$1$ decorrelation). By stark contrast, Lucas
+    $\sqrt{L_n}$ ($N=5{,}000$) exhibits Proposition~\ref{prop:lucas-boundary-locked}'s boundary-locked
+    period-$4$ regime: in Model~A, $\widehat{\rho}_{1,2,3}(c) = (+0.00018,\, -0.61867,\, -0.00022)$
+    and lags $4$--$6$ are $(+0.46236,\, +0.00058,\, -0.49422)$ (matching the golden-shift prediction
+    $\rho_2^{\mathrm{Lucas}}(C_0) \approx -0.61027$ and $\rho_4 \approx +1/2$, $\rho_6 \approx -1/2$),
+    while $\widehat{\rho}_1(r) = +0.51820$ in Model~A and $+0.26124$ in Model~B ($b=2$) track
+    $\frac{1}{2b} \in \{0.500, 0.250\}$ and Model~B carries split cleanly into $c_{4k}^{(2)} \in \{1, 2\}$
+    vs.\ $c_{4k+2}^{(2)} \in \{0, 1\}$ with $\widehat{\rho}_{1,2,3}(c^{(2)}) = (-0.11412,\, -0.35289,\, +0.01166)$.
+  \item \emph{Cubic-root chains $\sqrt[3]{n}$ and $\sqrt[3]{p_k}$ \texttt{[emp]}:} Extending exact
+    interval tracking from \texttt{isqrt} to integer floor cube roots \texttt{iroot3} ($0$ ambiguous
+    carries) confirms Besicovitch linear independence~\cite{Be40} (zero remainder collisions for $\sqrt[3]{p_k}$)
+    alongside exact cube collisions $\lfloor N^{1/3} \rfloor$ for $\sqrt[3]{n}$. Because cube blocks
+    $[M^3, (M+1)^3)$ have length $3M^2 + 3M + 1$ and $t \mapsto (M^3 + t)^{1/3} - M$ has positive
+    integrated density excess over $1/2$, the natural cube-root block-mean bias flips both sign and
+    scaling relative to~\eqref{eq:bias-n}: $\bar{c}_N - \frac{1}{2} = \frac{1/4 + \frac{3}{2}(\theta^2-\theta)}{N^{1/3}} + O(N^{-2/3})$
+    ($\theta := (N - M^3)/(3M^2 + 3M + 1)$), verified at cube boundaries ($0.51119$ vs.\ $0.51244$ at
+    $N=7{,}999$; $0.50655$ vs.\ $0.50693$ at $N=46{,}655$) and at $N=50{,}000$ ($\theta=0.8366$,
+    $\bar{c}_N = 0.50098$ vs.\ $0.50122$). Furthermore, since $\{\sqrt[3]{x_k}\}$ varies at rate
+    $O(x_k^{-2/3})$---even slower than $\{\sqrt{x_k}\}$---both $\sqrt[3]{p_k}$ and $\sqrt[3]{n}$ lock
+    even more tightly onto the frozen-slope heuristic of Theorem~\ref{thm:bernoulli}(2): at $N=50{,}000$
+    in Model~A, $\widehat{\rho}_{1,2,3}(c) = (-0.00726,\, +0.32245,\, +0.32436)$ for $\sqrt[3]{p_k}$
+    and $(-0.01154,\, +0.32329,\, +0.32452)$ for $\sqrt[3]{n}$, while at $N=10{,}000$ in Model~B
+    ($b=2$), $\widehat{\rho}_{1,2,3}(c) = (-0.15935,\, +0.16042,\, +0.14609)$ for $\sqrt[3]{p_k}$
+    and $(-0.15151,\, +0.16387,\, +0.16871)$ for $\sqrt[3]{n}$.
   \item \emph{Bernoulli resonance on primes:} Conditioning Model~B ($b=2, 3, 10$) at $h=1$ on
     $u = \{\sqrt{p_k}\}$ resolves the sign flip of Theorem~\ref{thm:bernoulli}(1): near-square primes
     ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579, +0.2328, +0.0652$ versus sample-slope-weighted
@@ -861,7 +972,7 @@ The measurements confirm every proved prediction:
 
 \begin{table}[ht]
 \centering
-\caption{Multi-family empirical (\texttt{[emp]}) comparison for Model~A ($b=1$) and Model~B ($b=2$), interval-certified ($0$ ambiguous carries).}
+\caption{Multi-family empirical (\texttt{[emp]}) comparison for Model~A ($b=1$) and Model~B ($b=2$) across square-root and cube-root chains, interval-certified ($0$ ambiguous carries).}
 \label{tab:emp-multi}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -873,7 +984,10 @@ $\sqrt{p_k}$ ($50\mathrm{k}$) & A ($b=1$) & $0.50190$ & $0.49952$ & $0.00573$ & 
 $\sqrt{n}$ ($50\mathrm{k}$)   & A ($b=1$) & $0.49981$ & $0.49744$ & $0.00253$ & $0.00465$ & $-0.00161$ & $-0.01249$ & $+0.31623$ & $+0.30430$ & rot: $0,\; +\tfrac{1}{3}$ \\
 $\sqrt{2n}$ ($50\mathrm{k}$)  & A ($b=1$) & $0.49558$ & $0.49838$ & $0.01011$ & $0.01314$ & $+0.00978$ & $-0.00547$ & $+0.32009$ & $+0.29087$ & rot: $0,\; +\tfrac{1}{3}$ \\
 $\sqrt{2n-1}$ ($50\mathrm{k}$)& A ($b=1$) & $0.50141$ & $0.49838$ & $0.00500$ & $0.00585$ & $-0.00016$ & $-0.01163$ & $+0.30893$ & $+0.29575$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt[3]{p_k}$ ($50\mathrm{k}$) & A ($b=1$) & $0.49911$ & $0.49946$ & $0.00349$ & $0.00558$ & $+0.00067$ & $-0.00726$ & $+0.32245$ & $+0.32436$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt[3]{n}$ ($50\mathrm{k}$)   & A ($b=1$) & $0.50113$ & $0.50098$ & $0.01103$ & $0.01601$ & $+0.01209$ & $-0.01154$ & $+0.32329$ & $+0.32452$ & rot: $0,\; +\tfrac{1}{3}$ \\
 $\sqrt{F_n}$ ($5\mathrm{k}$)  & A ($b=1$) & $0.49582$ & $0.50780$ & $0.01423$ & $0.01730$ & $+0.00384$ & $-0.33139$ & $-0.00986$ & $+0.02317$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{L_n}$ ($5\mathrm{k}$)  & A ($b=1$) & $0.48553$ & $0.50200$ & $0.03177$ & $0.03582$ & $+0.51820$ & $+0.00018$ & $-0.61867$ & $-0.00022$ & BL-4: $0,\; -\tfrac{2}{3}$ \\
 $\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.48515$& $0.49200$ & $0.03561$ & $0.03981$ & $-0.03614$ & $-0.34100$ & $-0.00425$ & $+0.00328$ & iid: $-\tfrac{1}{3},\; 0$ \\
 $\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.49581$& $0.50250$ & $0.01719$ & $0.02791$ & $-0.01322$ & $-0.37372$ & $+0.07305$ & $+0.00148$ & iid: $-\tfrac{1}{3},\; 0$ \\
 $\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.50145$& $0.49750$ & $0.02505$ & $0.04143$ & $-0.00587$ & $-0.31569$ & $-0.01604$ & $+0.02753$ & iid: $-\tfrac{1}{3},\; 0$ \\
@@ -882,7 +996,10 @@ $\sqrt{p_k}$ ($50\mathrm{k}$) & B ($b=2$) & $0.50184$ & $1.00134$ & $0.00428$ & 
 $\sqrt{n}$ ($50\mathrm{k}$)   & B ($b=2$) & $0.50166$ & $0.99908$ & $0.00483$ & $0.00666$ & $-0.00006$ & $-0.17198$ & $+0.15762$ & $+0.14873$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
 $\sqrt{2n}$ ($50\mathrm{k}$)  & B ($b=2$) & $0.50022$ & $0.99860$ & $0.00264$ & $0.00498$ & $+0.00362$ & $-0.16909$ & $+0.15003$ & $+0.15051$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
 $\sqrt{2n-1}$ ($50\mathrm{k}$)& B ($b=2$) & $0.49986$ & $0.99824$ & $0.00319$ & $0.00601$ & $+0.00012$ & $-0.17536$ & $+0.15603$ & $+0.14647$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt[3]{p_k}$ ($10\mathrm{k}$) & B ($b=2$) & $0.50788$ & $1.00940$ & $0.01914$ & $0.02298$ & $+0.00757$ & $-0.15935$ & $+0.16042$ & $+0.14609$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt[3]{n}$ ($10\mathrm{k}$)   & B ($b=2$) & $0.50117$ & $0.99430$ & $0.00637$ & $0.00972$ & $+0.01324$ & $-0.15151$ & $+0.16387$ & $+0.16871$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
 $\sqrt{F_n}$ ($5\mathrm{k}$)  & B ($b=2$) & $0.50024$ & $1.00800$ & $0.00782$ & $0.01465$ & $-0.00804$ & $-0.32746$ & $-0.02602$ & $+0.02735$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{L_n}$ ($5\mathrm{k}$)  & B ($b=2$) & $0.49829$ & $1.00020$ & $0.00719$ & $0.01236$ & $+0.26124$ & $-0.11412$ & $-0.35289$ & $+0.01166$ & BL-4 ($b=2$) \\
 $\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.49603$& $0.98800$ & $0.01469$ & $0.02644$ & $-0.00500$ & $-0.35320$ & $-0.00124$ & $+0.01846$ & iid: $-\tfrac{1}{3},\; 0$ \\
 $\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.49207$& $0.99400$ & $0.03201$ & $0.04911$ & $-0.00425$ & $-0.31863$ & $-0.00947$ & $+0.01875$ & iid: $-\tfrac{1}{3},\; 0$ \\
 $\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50782$& $1.00450$ & $0.02016$ & $0.02871$ & $+0.00397$ & $-0.32783$ & $-0.03143$ & $+0.05159$ & iid: $-\tfrac{1}{3},\; 0$ \\
@@ -1081,15 +1198,16 @@ Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
   \item \emph{Equidistribution of the coupled prime-root orbit:} Prove unconditionally that
     $r_k = \{\sum_{j=1}^k \sqrt{p_j}\}$ and $r_k^{(b)} = \{b r_{k-1}^{(b)} + \sqrt{p_k}\}$ are
     equidistributed modulo~$1$, upgrading the \texttt{[emp]} carry-autocorrelation laws of
-    Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains} from the frozen-slope skew-product
+    Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains} from the frozen-slope skew-product heuristic
     Theorem~\ref{thm:bernoulli}(2) to the full prime-root trajectories.
-  \item \emph{Pairwise mixing of Fibonacci and $k$-bonacci fractional roots:} Prove
-    that $\{\sqrt{F_n}\}$ and $\{\sqrt{T_n^{(k)}}\}$ are equidistributed and pairwise
-    asymptotically independent modulo~$1$ (noting that for $\{\sqrt{F_n}\}$,
+  \item \emph{Pairwise mixing of Fibonacci, odd-Lucas, and $k$-bonacci fractional roots:} Prove
+    that $\{\sqrt{F_n}\}$, the odd Lucas subsequence $\{\sqrt{L_{2m+1}}\}$, and $\{\sqrt{T_n^{(k)}}\}$
+    are equidistributed and pairwise asymptotically independent modulo~$1$ (noting that for $\{\sqrt{F_n}\}$,
     Proposition~\ref{prop:fib-triple-relation} rigorously rules out $3$-way independence at lags
-    $(0, 2, 4)$, so pairwise independence is the sharp target), upgrading the \texttt{[emp]}
-    $\rho_1^{\mathrm{iid}} \approx -1/3$ carry-autocorrelation signature of
-    Table~\ref{tab:emp-multi} to Theorem~\ref{thm:bernoulli}(3).
+    $(0, 2, 4)$, while for $\{\sqrt{L_n}\}$ Proposition~\ref{prop:lucas-boundary-locked} proves
+    boundary-locking on even indices and reduces the odd subsequence to the $C_0$-shifted golden map),
+    upgrading the \texttt{[emp]} $\rho_1^{\mathrm{iid}} \approx -1/3$ carry-autocorrelation signature of
+    Table~\ref{tab:emp-multi} from the i.i.d.\ heuristic Theorem~\ref{thm:bernoulli}(3).
   \item \emph{Non-Fermat Richaud--Degert L\"uroth traps:} Does $\Luroth(\alpha_m^+)$ enter any
     higher Pell trap $y(u_j)$ ($j \ge 1$) for any $m \ge 3$ beyond $\sqrt{5} - 2 \to y(9)$?
   \item \emph{Normality and transcendence of $\Pcf^{\mathrm{dec}}$ and the carry constants:}
@@ -1100,11 +1218,18 @@ Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
 
 Every exact theorem verification, $55$-certificate \texttt{ceexp} check, and interval-certified
 multi-family empirical table in this manuscript is reproduced from a clean checkout via
-\texttt{PYTHONPATH=src python3 paper6/verify\_paper6.py} (using \texttt{gmpy2.isqrt} when
-available, with a pure-stdlib \texttt{math.isqrt} fallback completing in $\approx 156\,\mathrm{s}$
+\texttt{PYTHONPATH=src python3 paper6/verify\_paper6.py} (using \texttt{gmpy2.isqrt}/\texttt{gmpy2.iroot} when
+available, with a pure-stdlib \texttt{math.isqrt}/Newton-\texttt{iroot3} fallback completing in $\approx 221\,\mathrm{s}$
 on $8$ CPU cores).
 
-\begin{thebibliography}{9}
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding
+assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering
+assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
+proofs, certified interval computations, and scientific conclusions were independently verified and
+approved by the author, who takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{12}
 
 \bibitem{Be40}
 A.~S.~Besicovitch,
@@ -1115,6 +1240,16 @@ J.\ London Math.\ Soc.\ \textbf{15} (1940), 3--6.
 J.~H.~E.~Cohn,
 \emph{On square Fibonacci numbers},
 J.\ London Math.\ Soc.\ \textbf{39} (1964), 537--540.
+
+\bibitem{De58}
+G.~Degert,
+\emph{\"Uber die Bestimmung der Grundeinheit gewisser reell-quadratischer Zahlk\"orper},
+Abh.\ Math.\ Sem.\ Univ.\ Hamburg \textbf{22} (1958), 92--97. \doi{10.1007/BF02941943}
+
+\bibitem{Go74}
+I.~J.~Good,
+\emph{A reciprocal series of Fibonacci numbers},
+Fibonacci Quart.\ \textbf{12}(4) (1974), 346. \doi{10.1080/00150517.1974.12430704}
 
 \bibitem{LP26}
 N.~Le\'on Parra,
@@ -1136,13 +1271,23 @@ N.~Le\'on Parra,
 \emph{Residues, resonances, and $\mathcal{P}_b$-adic extinction: arithmetic dynamics of the concatenation-residue operator},
 preprint, 2026.
 
+\bibitem{Ri66}
+C.~Richaud,
+\emph{Sur la r\'esolution des \'equations $x^2 - Ay^2 = \pm 1$},
+Atti Accad.\ Pontif.\ Nuovi Lincei \textbf{19} (1866), 177--182.
+
 \bibitem{RS62}
 J.~B.~Rosser and L.~Schoenfeld,
 \emph{Approximate formulas for some functions of prime numbers},
 Illinois J.\ Math.\ \textbf{6} (1962), 64--94.
 
+\bibitem{Sh84}
+J.~O.~Shallit,
+\emph{Some predictable Pierce expansions},
+Fibonacci Quart.\ \textbf{22}(4) (1984), 332--335. \doi{10.1080/00150517.1984.12429869}
+
 \bibitem{Sh86}
-J.~Shallit,
+J.~O.~Shallit,
 \emph{Metric theory of Pierce expansions},
 Fibonacci Quart.\ \textbf{24} (1986), 22--40.
 

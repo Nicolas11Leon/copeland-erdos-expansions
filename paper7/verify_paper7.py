@@ -2,7 +2,7 @@
 """
 verify_paper7.py
 Self-contained verification script for Paper 7:
-  "Inverse, Higher-Order, Fractional, and Vectorial Nicolian Residue Operators"
+  "Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators"
 
 Uses pure Python 3 standard library plus the local `ceexp` package for
 Legendre-symbol cross-checks and certified multi-map interval expansions.
@@ -159,17 +159,17 @@ def fractional_nicolian(b: int, x: int, n: int) -> Fraction:
 
 
 # ---------------------------------------------------------------------------
-# Section 1: Inverse Nicolian Operator N_b^{(-1)}(n)
+# Section 1: Inverse Modular Residue Operator N_b^{(-1)}(n)
 # ---------------------------------------------------------------------------
 
 
 def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
     """Verify Theorems 1A, 1B, closed-form variance, and composite CRT law."""
     print("=" * 72)
-    print("[SECTION 1] Inverse Nicolian Operator N_b^{(-1)}(n)")
+    print("[SECTION 1] Inverse Modular Residue Operator N_b^{(-1)}(n)")
     print("=" * 72)
 
-    # 1. Exact Rational Band Collapse on primes p <= 30,000
+    # 1. Exact Fermat modular-inverse formula on primes p <= 30,000
     primes_30k = [p for p in primes_200k if p <= 30_000]
     bases = [2, 3, 4, 5, 6, 8, 9, 10, 12]
     prime_checks = 0
@@ -182,9 +182,9 @@ def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
             assert 1 <= c_r < b
             expected = Fraction(c_r, b) + Fraction(1, b * p)
             observed = inverse_nicolian(b, p)
-            assert observed == expected, f"Band collapse fail: b={b}, p={p}"
+            assert observed == expected, f"Band formula fail: b={b}, p={p}"
             prime_checks += 1
-    print(f"  [EXACT] Theorem 1 (Rational Band Collapse) verified on {prime_checks:,} pairs (p <= 30,000).")
+    print(f"  [EXACT] Theorem 1 (Fermat Prime Inverse Formula) verified on {prime_checks:,} pairs (p <= 30,000).")
 
     # 2. Exact closed-form prime variance formula for 2 <= b <= 120
     var_table: dict[int, Fraction] = {}
@@ -319,17 +319,17 @@ def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Section 2: k-th Power Nicolian Operator N_b^{[k]}(n)
+# Section 2: k-th Power Modular Residue Operator N_b^{[k]}(n)
 # ---------------------------------------------------------------------------
 
 
 def verify_section2_kth_power(primes_200k: list[int], lpf_10k: list[int]) -> None:
-    """Verify Theorem 2 (prime invariance, composite CRT, torsion-kernel shift)."""
+    """Verify Theorem 2 (Fermat prime congruence, composite CRT, torsion-kernel shift)."""
     print("=" * 72)
-    print("[SECTION 2] k-th Power Nicolian Operator N_b^{[k]}(n)")
+    print("[SECTION 2] k-th Power Modular Residue Operator N_b^{[k]}(n)")
     print("=" * 72)
 
-    # 1. Prime Invariance for all primes p <= 20,000 (direct b^{p^k} mod p up to 2,000)
+    # 1. Fermat prime congruence b^{p^k} == b (mod p) for all primes p <= 20,000
     primes_20k = [p for p in primes_200k if p <= 20_000]
     inv_checks = 0
     for b in (2, 3, 5, 10):
@@ -341,7 +341,7 @@ def verify_section2_kth_power(primes_200k: list[int], lpf_10k: list[int]) -> Non
                 if p <= 2_000 or k <= 3:
                     assert pow(b, p ** k, p) == base_val
                 inv_checks += 1
-    print(f"  [EXACT] Theorem 2 (Prime Invariance) verified on {inv_checks:,} (b, p, k) triples (p <= 20,000; direct b^(p^k) for p <= 2,000 and k <= 3).")
+    print(f"  [EXACT] Theorem 2 (Fermat Prime Congruence b^(p^k)==b mod p) verified on {inv_checks:,} (b, p, k) triples (p <= 20,000).")
 
     # 2. Composite Fermat-CRT Identity for N_b^{[k]}(mp)
     crt_checks = 0
@@ -483,7 +483,7 @@ def verify_section2_kth_power(primes_200k: list[int], lpf_10k: list[int]) -> Non
 
 
 # ---------------------------------------------------------------------------
-# Section 3: Half-Nicolian Operator N_b^{(1/2)}(n)
+# Section 3: Half-Exponent Residue Operator N_b^{(1/2)}(n)
 # ---------------------------------------------------------------------------
 
 
@@ -520,9 +520,9 @@ def _fp2_pow_t(exp: int, c: int, p: int) -> tuple[int, int]:
 
 
 def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) -> None:
-    """Verify Theorem 3 (Euler-Legendre dichotomy, composite parity law, max variance)."""
+    """Verify Theorem 3 (Euler's criterion, composite parity law, max variance)."""
     print("=" * 72)
-    print("[SECTION 3] Half-Nicolian Operator N_b^{(1/2)}(n)")
+    print("[SECTION 3] Half-Exponent Residue Operator N_b^{(1/2)}(n)")
     print("=" * 72)
 
     primes_25k = [p for p in primes_200k if 3 <= p <= 25_000]
@@ -541,7 +541,7 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
             if b == 10:
                 assert (leg == 1) == ten_is_square_mod(p)
             qr_checks += 1
-    print(f"  [EXACT] Theorem 3 (Euler-Legendre Dichotomy & ceexp.legendre match) verified on {qr_checks:,} odd prime pairs (p <= 25,000).")
+    print(f"  [EXACT] Theorem 3 (Euler's Criterion & ceexp.legendre match) verified on {qr_checks:,} odd prime pairs (p <= 25,000).")
 
     # Composite parity congruence N_b^{(1/2)}(kp)
     comp_checks = 0
@@ -558,7 +558,7 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
                 leg = legendre(b, p)
                 assert rem % p == (leg * pow(b, (k - 1) // 2, p)) % p
             comp_checks += 1
-    print(f"  [EXACT] Composite Half-Nicolian parity law verified on {comp_checks:,} tuples (n <= 5,000).")
+    print(f"  [EXACT] Composite half-exponent parity law verified on {comp_checks:,} tuples (n <= 5,000).")
 
     # Discriminant Bridge (Proposition prop:discriminant-bridge): Papers 6 x 7
     primes_1k = [p for p in primes_200k if 3 <= p <= 1_000]
@@ -615,14 +615,14 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
 
 
 # ---------------------------------------------------------------------------
-# Section 4: Fractional 1/x-th Nicolian Operator N_b^{(1/x)}(n)
+# Section 4: Fractional 1/x-th Residue Operator N_b^{(1/x)}(n)
 # ---------------------------------------------------------------------------
 
 
 def verify_section4_fractional(primes_200k: list[int]) -> None:
     """Verify Theorem 4 (roots-of-unity spectrum, exact reflection/pairing laws, densities)."""
     print("=" * 72)
-    print("[SECTION 4] Fractional 1/x-th Nicolian Operator N_b^{(1/x)}(n)")
+    print("[SECTION 4] Fractional 1/x-th Residue Operator N_b^{(1/x)}(n)")
     print("=" * 72)
 
     primes_25k = [p for p in primes_200k if p <= 25_000]
@@ -698,7 +698,7 @@ def verify_section4_fractional(primes_200k: list[int]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Section 5: Partial & Vectorial Nicolian Operators in [0, 1)^d
+# Section 5: Partial & Vectorial Residue Operators in [0, 1)^d
 # ---------------------------------------------------------------------------
 
 
@@ -772,16 +772,16 @@ def f2_rank_and_allowed_corners(
 
 
 def verify_section5_vectorial(primes_200k: list[int]) -> None:
-    """Verify Theorem 5: Radial Line Collapse, Hypercube-Corner Rank Law, Rational Lattice Collapse."""
+    """Verify Theorem 5: trivial prime reduction, F_2-subspace corner law, CRT lattice structure."""
     print("=" * 72)
-    print("[SECTION 5] Partial & Vectorial Nicolian Operators in [0, 1)^d")
+    print("[SECTION 5] Partial & Vectorial Residue Operators in [0, 1)^d")
     print("=" * 72)
 
     primes_25k = [p for p in primes_200k if p <= 25_000]
     odd_primes_25k = [p for p in primes_25k if p >= 3]
     odd_primes_200k = [p for p in primes_200k if p >= 3]
 
-    # (a) Radial Line Collapse for N_b(p) and N_b^{[k]}(p)
+    # (a) Trivial prime reduction b_i mod p = b_i for N_b(p) and N_b^{[k]}(p)
     radial_checks = 0
     for bases in ((2, 3), (2, 3, 5), (2, 3, 6), (3, 5, 10)):
         max_b = max(bases)
@@ -797,9 +797,9 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
                 vec_k = tuple(Fraction(pow(bi, pow(p, k, p - 1), p), p) for bi in bases)
                 assert vec_k == expected
             radial_checks += 1
-    print(f"  [EXACT] Theorem 5(a) (Radial Line Collapse, k=1,2,3) verified on {radial_checks:,} (b-vec, p) pairs (p <= 25,000).")
+    print(f"  [EXACT] Theorem 5(a) (Trivial prime reduction b_i mod p = b_i, k=1,2,3) verified on {radial_checks:,} (b-vec, p) pairs (p <= 25,000).")
 
-    # (b) Hypercube-Corner Rank Law for N_b^{(1/2)}(p)
+    # (b) F_2-Subspace Corner Law for N_b^{(1/2)}(p)
     corner_exact_checks = 0
     test_vectors = (
         (2, 3, 5),
@@ -808,7 +808,7 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
         (2, 4, 8),
         (4, 9),
     )
-    print("  [EXACT & EMP] Theorem 5(b) (Hypercube-Corner Rank Law on odd primes p <= 200,000):")
+    print("  [EXACT & EMP] Theorem 5(b) (F_2-Subspace Corner Law on odd primes p <= 200,000):")
     for bases in test_vectors:
         d = len(bases)
         rank, allowed = f2_rank_and_allowed_corners(bases)
@@ -845,9 +845,9 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
         )
     print(f"  [EXACT] Theorem 5(b) Fraction identity & subspace membership verified on {corner_exact_checks:,} (b-vec, p) pairs (p <= 25,000).")
 
-    # (c) Rational Lattice Collapse for N_b^{(-1)}(p)
+    # (c) Vectorial CRT Lattice Structure for N_b^{(-1)}(p)
     lattice_exact_checks = 0
-    print("  [EXACT & EMP] Theorem 5(c) (Rational Lattice Collapse on primes p <= 200,000):")
+    print("  [EXACT & EMP] Theorem 5(c) (Vectorial CRT Lattice Structure on primes p <= 200,000):")
     for bases in ((2, 3), (3, 5), (4, 6), (6, 9), (2, 3, 5)):
         d = len(bases)
         big_l = math.lcm(*bases)
@@ -879,8 +879,22 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
                 if math.gcd(c2, 6) == 1
             }
             assert unique_pts == cart_46 and len(unique_pts) == 4
+            cov_46 = sum(
+                (pt[0] - Fraction(1, 2)) * (pt[1] - Fraction(1, 2))
+                for pt in unique_pts
+            ) / phi_l
+            assert cov_46 == Fraction(0)
         if bases == (6, 9):
             assert len(unique_pts) == 6 < 12 == prod_size
+            cov_69 = sum(
+                (pt[0] - Fraction(1, 2)) * (pt[1] - Fraction(1, 2))
+                for pt in unique_pts
+            ) / phi_l
+            var6 = sum((pt[0] - Fraction(1, 2)) ** 2 for pt in unique_pts) / phi_l
+            var9 = sum((pt[1] - Fraction(1, 2)) ** 2 for pt in unique_pts) / phi_l
+            assert cov_69 == Fraction(1, 54)
+            assert var6 == Fraction(1, 9) and var9 == Fraction(25, 324)
+            assert (cov_69 * cov_69) / (var6 * var9) == Fraction(1, 25)  # exact corr = +1/5
 
         # Verify exact centroid == (1/2, ..., 1/2)
         for coord in range(d):
@@ -897,23 +911,43 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
             assert vec == expected
             lattice_exact_checks += 1
 
-        # Empirical frequency across p <= 200,000
+        # Empirical frequency (and (4,6) vs (6,9) coordinate correlation) across p <= 200,000
         lat_counts: dict[tuple[Fraction, ...], int] = {pt: 0 for pt in unique_pts}
         total = 0
+        xs_emp: list[float] = []
+        ys_emp: list[float] = []
+        track_corr = bases in ((4, 6), (6, 9))
         for p in primes_200k:
             if math.gcd(p, big_l) != 1:
                 continue
             lat_counts[lattice_map[p % big_l]] += 1
             total += 1
+            if track_corr:
+                xs_emp.append(pow(pow(bases[0], -1, p), p, p) / p)
+                ys_emp.append(pow(pow(bases[1], -1, p), p, p) / p)
         assert all(cnt > 0 for cnt in lat_counts.values())
         freqs = [cnt / total for cnt in lat_counts.values()]
         tag = "FULL" if pairwise_ok else "PROPER"
+        corr_msg = ""
+        if track_corr:
+            mx = sum(xs_emp) / total
+            my = sum(ys_emp) / total
+            cov_emp = sum((x - mx) * (y - my) for x, y in zip(xs_emp, ys_emp)) / total
+            vx_emp = sum((x - mx) ** 2 for x in xs_emp) / total
+            vy_emp = sum((y - my) ** 2 for y in ys_emp) / total
+            emp_corr = cov_emp / math.sqrt(vx_emp * vy_emp)
+            if bases == (4, 6):
+                assert abs(emp_corr) < 0.01
+                corr_msg = f", corr={emp_corr:+.6f} (theo 0)"
+            else:
+                assert abs(emp_corr - 0.2) < 0.005
+                corr_msg = f", corr={emp_corr:+.6f} (theo +1/5=0.200000)"
         print(
             f"    b={bases!s:10s} L={big_l:2d} phi(L)={phi_l:2d} ({tag:6s}): "
             f"{len(unique_pts)}/{prod_size} pts, centroid=(1/2)^{d}, "
-            f"freq in [{min(freqs):.5f}, {max(freqs):.5f}] (theo {1.0 / phi_l:.5f}, n={total:,})"
+            f"freq in [{min(freqs):.5f}, {max(freqs):.5f}] (theo {1.0 / phi_l:.5f}, n={total:,}){corr_msg}"
         )
-    print(f"  [EXACT] Theorem 5(c) Rational Lattice Collapse verified on {lattice_exact_checks:,} (b-vec, p) pairs (p <= 25,000).")
+    print(f"  [EXACT] Theorem 5(c) Vectorial CRT Lattice Structure verified on {lattice_exact_checks:,} (b-vec, p) pairs (p <= 25,000).")
 
     # Exhaustive iff criterion check: Lambda_b == prod Lambda_{b_i} iff gcd(b_i, b_j) in {1, 2}
     # 2,016 pairs (2 <= b1 < b2 <= 65) + 286 triples (2 <= b1 < b2 < b3 <= 14) = 2,302 cases
@@ -954,7 +988,7 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Section 6: ceexp Expansion Certificates for Half-Nicolian Constants L_b
+# Section 6: ceexp Expansion Certificates for Half-Exponent Constants L_b
 # ---------------------------------------------------------------------------
 
 
@@ -1028,7 +1062,7 @@ def verify_section6_ceexp_certificates() -> None:
 
     total_certs = 0
     den = 1 << n_bits
-    print(f"  [L_b (Half-Nicolian Legendre binary constants), N={n_bits:,} odd primes (p_1=3..p_2000={odd_primes[-1]:,}), width 2^{{-{n_bits}}}]")
+    print(f"  [L_b (Half-exponent Legendre binary constants), N={n_bits:,} odd primes (p_1=3..p_2000={odd_primes[-1]:,}), width 2^{{-{n_bits}}}]")
     print(f"  [PERF] Residue-table Legendre bit-stream generation (4 bases x {n_bits:,} primes): {t_bits * 1_000:.3f} ms (exact integer Euler match verified).")
 
     t_certs_start = time.perf_counter()

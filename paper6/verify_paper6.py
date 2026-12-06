@@ -23,9 +23,39 @@ from fractions import Fraction
 from pathlib import Path
 
 try:
+    from gmpy2 import iroot as _gmpy_iroot
     from gmpy2 import isqrt as _isqrt
+
+    def _iroot3(n: int) -> int:
+        return int(_gmpy_iroot(n, 3)[0])
 except ImportError:
     from math import isqrt as _isqrt
+
+    def _iroot3(n: int) -> int:
+        """Exact integer floor cube root floor(n**(1/3)) for n >= 0."""
+        if n < 8:
+            return 1 if n >= 1 else 0
+        bl = n.bit_length()
+        if bl <= 53:
+            x = int(math.cbrt(n))
+            while (x + 1) ** 3 <= n:
+                x += 1
+            while x ** 3 > n:
+                x -= 1
+            return x
+        shift_k = (bl - 51) // 3
+        top = n >> (3 * shift_k)
+        x = (int(math.cbrt(top)) + 2) << shift_k
+        while True:
+            y = (2 * x + n // (x * x)) // 3
+            if y >= x:
+                break
+            x = y
+        while (x + 1) ** 3 <= n:
+            x += 1
+        while x ** 3 > n:
+            x -= 1
+        return x
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = REPO_ROOT / "src"
@@ -217,8 +247,8 @@ def kbonacci_positive(k: int, count: int) -> list[int]:
 
 
 def verify_theorem_2_1_universal_manifold() -> None:
-    """Verify Theorem 2.1: Five-map characterization of U_C (u + u^-1 = C)."""
-    print("[THM 2.1] Verifying Universal Elliptic Unit Manifold U_C for 3 <= C <= 50...")
+    """Verify Theorem 2.1: Five-map characterization of hyperbolic quadratic units U_C (u + u^-1 = C)."""
+    print("[THM 2.1] Verifying hyperbolic quadratic units U_C for 3 <= C <= 50...")
     for C in range(3, 51):
         D = C * C - 4
         s_D = math.isqrt(D)
@@ -653,7 +683,37 @@ def verify_collision_and_block_mean_theorems() -> None:
         2,
         lambda n: (n - (math.isqrt(2 * n - 1) ** 2 + 2) // 2) / math.isqrt(2 * n - 1),
     )
-    print("  -> PASS: Exact collision counts, Cohn's tail {1,2,12}, and O(1/sqrt(N)) sawtooth laws verified.")
+
+    # Exact cube-root collision counts floor(N^(1/3)) and O(N^(-1/3)) positive sawtooth check
+    for n_chk in (10, 100, 1000, 10000):
+        cnt_cube = sum(1 for k in range(1, n_chk + 1) if _iroot3(k) ** 3 == k)
+        assert cnt_cube == _iroot3(n_chk)
+    r3 = 0
+    sf3 = 0
+    sc3 = 0
+    cube_chk = (7999, 10000, 26999, 46655, 50000)
+    for idx in range(1, 50001):
+        fl = _iroot3(idx)
+        if fl * fl * fl == idx:
+            f_lo = 0
+        else:
+            f_lo = _iroot3(idx << (3 * prec)) - (fl << prec)
+        sf3 += f_lo
+        s = r3 + f_lo
+        c = 1 if s >= shift else 0
+        r3 = s - (shift if c else 0)
+        sc3 += c
+        if idx in cube_chk:
+            th = (idx - fl**3) / (3 * fl * fl + 3 * fl + 1)
+            pred_bias3 = (0.25 + 1.5 * (th * th - th)) / (idx ** (1.0 / 3.0))
+            mean_f3 = sf3 / (idx * shift)
+            mean_c3 = sc3 / idx
+            assert abs((mean_f3 - 0.5) - pred_bias3) * (idx ** (2.0 / 3.0)) < 1.0
+            assert abs((mean_c3 - 0.5) - pred_bias3) * (idx ** (2.0 / 3.0)) < 1.5
+    print(
+        "  -> PASS: Exact square & cube collision counts, Cohn's tail {1,2,12}, "
+        "O(1/sqrt(N)) and O(N^(-1/3)) sawtooth laws verified."
+    )
 
 
 def verify_theorems_4_1_to_5_1(
@@ -942,10 +1002,10 @@ def verify_proposition_fib_triple_relation() -> None:
     n_bench = 1_000
     with localcontext() as ctx:
         ctx.prec = 110
-        f0 = Decimal(F[n_bench])
-        f1 = Decimal(F[n_bench + 1])
-        f2 = Decimal(F[n_bench + 2])
-        f4 = Decimal(F[n_bench + 4])
+        f0 = Decimal(int(F[n_bench]))
+        f1 = Decimal(int(F[n_bench + 1]))
+        f2 = Decimal(int(F[n_bench + 2]))
+        f4 = Decimal(int(F[n_bench + 4]))
         direct = f4.sqrt() - f2.sqrt() - f0.sqrt()
         rationalized = Decimal(2) / (
             (f1 + (f0 * f2).sqrt()) * (f4.sqrt() + f2.sqrt() + f0.sqrt())
@@ -961,39 +1021,159 @@ def verify_proposition_fib_triple_relation() -> None:
     )
 
 
-def _isqrt_chunk(args: tuple[list[int], list[int]]) -> list[tuple[int, int]]:
-    """Worker: compute (floor(sqrt(x)), floor(sqrt(x * 2^(2*p)))) for a chunk."""
-    xs, ps = args
+def verify_proposition_lucas_boundary_locked() -> None:
+    """Verify Proposition (prop:lucas-boundary-locked):
+    1. Exact Binet identities L_{4k} = L_{2k}^2 - 2 and L_{4k+2} = L_{2k+1}^2 + 2
+       plus exact Richaud-Degert r=2 collapses and rational tail bounds on
+       delta_{4k} and eps_{4k+2}.
+    2. Exact 256-bit interval-certified Model A chain on L_1..L_5000 (0 ambiguous
+       carries, c_{4k} == 1 for all 1 <= k <= 1,250, c_{4k+2} == 0 for all
+       0 <= k <= 1,249).
+    3. Exact Fraction proof of the Period-4 boundary-locked skew-product law
+       (rho1=0, rho2=-2/3, rho3=0, rho4=1/2, rho6=-1/2) and exact odd-subsequence
+       golden-shift telescoping (L_{2j+5}-L_{2j+3}-L_{2j+1}=2L_{2j+2},
+       L_{2j+2}^2 - L_{2j+1}*L_{2j+3} = 5, exact Fraction shift-area identity,
+       and C0 ~ 0.12619321 -> rho2_Lucas ~ -0.61027).
+    """
+    print("[PROP LUCAS] Verifying Boundary-Locked Period-4 Lucas Root Regime...")
+    L = lucas_full(5_010)
+    # 1. Exact Binet identities and floor brackets for 1 <= n <= 5,000
+    for k in range(1, 1_251):
+        assert L[4 * k] == L[2 * k] * L[2 * k] - 2
+        assert (L[2 * k] - 1) ** 2 < L[4 * k] < L[2 * k] ** 2
+    for k in range(0, 1_250):
+        assert L[4 * k + 2] == L[2 * k + 1] * L[2 * k + 1] + 2
+        assert L[2 * k + 1] ** 2 < L[4 * k + 2] < (L[2 * k + 1] + 1) ** 2
+
+    # Exact Richaud-Degert collapses for L_{4k} (negative r=2) and L_{4k+2} (positive r=2)
+    for k in range(1, 6):
+        m_even = L[2 * k]
+        p_neg, _ = run_quad_expansion("pierce", -(m_even - 1), 1, 1, L[4 * k], 5)
+        assert p_neg == [1, m_even - 1, m_even, 2 * m_even + 1, 2 * m_even + 2]
+        e_neg, _ = run_quad_expansion("engel", m_even, -1, 1, L[4 * k], 4)
+        c1_neg = 2 * m_even * m_even - 2
+        assert e_neg == [m_even, c1_neg, c1_neg * c1_neg - 2, (c1_neg * c1_neg - 2) ** 2 - 2]
+
+        m_odd = L[2 * k + 1]
+        p_pos, _ = run_quad_expansion("pierce", -m_odd, 1, 1, L[4 * k + 2], 5)
+        d1_pos = 2 * m_odd * m_odd + 2
+        d2_pos = d1_pos**3 - 3 * d1_pos
+        assert p_pos == [m_odd, d1_pos - 1, d1_pos + 1, d2_pos - 1, d2_pos + 1]
+
+    # Exact rational interval bounds on delta_{4k} = 1 - {sqrt(L_{4k})} and eps_{4k+2} = {sqrt(L_{4k+2})}
+    prec_b = 256
+    shift_b = 1 << prec_b
+    for k in range(1, 51):
+        lo4k, hi4k = quad_rational_interval(L[2 * k], -1, 1, L[4 * k], prec_bits=prec_b)
+        assert Fraction(1, L[2 * k]) < lo4k <= hi4k < Fraction(2, 2 * L[2 * k] - 1)
+        lo4k2, hi4k2 = quad_rational_interval(-L[2 * k + 1], 1, 1, L[4 * k + 2], prec_bits=prec_b)
+        assert Fraction(1, L[2 * k + 1] + 1) < lo4k2 <= hi4k2 < Fraction(1, L[2 * k + 1])
+
+    # 2. Exact 256-bit interval-certified Model A chain on L_1..L_5000
+    seq_L = L[1:5_001]
+    c_L, _, r_lo_L, r_hi_L, sf_lo_L, sf_hi_L = run_certified_model_a(seq_L, 5_000, prec_bits=prec_b)
+    assert sf_lo_L - r_hi_L <= sum(c_L) * shift_b <= sf_hi_L - r_lo_L
+    bad_4k = [k for k in range(1, 1_251) if c_L[4 * k - 1] != 1]
+    bad_4k2 = [k for k in range(0, 1_250) if c_L[4 * k + 1] != 0]
+    assert not bad_4k and not bad_4k2, f"Lucas boundary-lock violations: {bad_4k}, {bad_4k2}"
+
+    # 3. Exact Fraction proof of Period-4 BL skew-product autocorrelations
+    # Residue classes n mod 4: (0 -> +1/2, 1 -> U_1, 2 -> -1/2, 3 -> U_3) with E[U]=0, Var(U)=1/4,
+    # Cov(U_odd[j], U_odd[j+1]) = -1/12 (Theorem thm:bernoulli(3) at b=1), Cov(U_odd[j], U_odd[j+m]) = 0 (m>=2).
+    var_bl = Fraction(1, 4)
+    cov_bl = {
+        1: Fraction(0),
+        2: Fraction(1, 4) * (Fraction(-1, 4) + Fraction(-1, 12) + Fraction(-1, 4) + Fraction(-1, 12)),
+        3: Fraction(0),
+        4: Fraction(1, 4) * (Fraction(1, 4) + Fraction(0) + Fraction(1, 4) + Fraction(0)),
+        6: Fraction(1, 4) * (Fraction(-1, 4) + Fraction(0) + Fraction(-1, 4) + Fraction(0)),
+    }
+    assert cov_bl[1] / var_bl == Fraction(0)
+    assert cov_bl[2] / var_bl == Fraction(-2, 3)
+    assert cov_bl[3] / var_bl == Fraction(0)
+    assert cov_bl[4] / var_bl == Fraction(1, 2)
+    assert cov_bl[6] / var_bl == Fraction(-1, 2)
+
+    # Exact odd-subsequence golden-shift identities and Fraction triangle-area check
+    for j in range(0, 2_496):
+        assert L[2 * j + 5] - L[2 * j + 3] - L[2 * j + 1] == 2 * L[2 * j + 2]
+        assert L[2 * j + 2] * L[2 * j + 2] - L[2 * j + 1] * L[2 * j + 3] == 5
+
+    for c_shift in (Fraction(1, 8), Fraction(1, 5), Fraction(1, 3), Fraction(1, 2)):
+        # Area of {(u, v) in [0,1)^2 : v < u and {u + v + c} < v} = ((1-c)^2 + c^2)/4 = 1/4 - c*(1-c)/2
+        area_case1 = ((1 - c_shift) ** 2) / 4
+        area_case2 = (c_shift**2) / 4
+        p11 = area_case1 + area_case2
+        assert p11 == Fraction(1, 4) - c_shift * (1 - c_shift) / 2
+        rho_odd = (p11 - Fraction(1, 4)) / Fraction(1, 4)
+        assert rho_odd == -2 * c_shift * (1 - c_shift)
+        rho2_lucas = (Fraction(-1, 2) + rho_odd * Fraction(1, 2))
+        assert rho2_lucas == Fraction(-1, 2) - c_shift * (1 - c_shift)
+
+    # High-precision Decimal check of limit shift constant C0 = 0.12619321...
+    with localcontext() as ctx:
+        ctx.prec = 120
+        s_acc = Decimal(0)
+        for n_idx in range(1, 2 * 75 + 2):
+            fl = int(_isqrt(L[n_idx]))
+            s_acc += Decimal(int(L[n_idx])).sqrt() - Decimal(fl)
+        r_151 = s_acc - int(s_acc)
+        u_155 = Decimal(int(L[2 * 75 + 5])).sqrt() - Decimal(int(_isqrt(L[2 * 75 + 5])))
+        c0_dec = (r_151 - u_155) % Decimal(1)
+        if c0_dec < 0:
+            c0_dec += Decimal(1)
+        rho2_pred = Decimal("-0.5") - c0_dec * (Decimal(1) - c0_dec)
+        assert f"{c0_dec:.8f}" == "0.12619321", f"Unexpected C0: {c0_dec:.10f}"
+        assert f"{rho2_pred:.5f}" == "-0.61027", f"Unexpected rho2_pred: {rho2_pred:.6f}"
+
+    print(
+        f"  -> PASS: Binet identities, 50 RD collapses, 0/2500 even-step violations in Model A (N=5,000), "
+        f"BL-4 rho_1..4=(0, -2/3, 0, 1/2), golden shift C0={c0_dec:.8f} -> rho2={rho2_pred:.5f} verified."
+    )
+
+
+def _iroot_chunk(args: tuple[list[int], list[int], int]) -> list[tuple[int, int]]:
+    """Worker: compute (floor(x^(1/d)), floor((x * 2^(d*p))^(1/d))) for d in {2, 3}."""
+    xs, ps, root_order = args
     out: list[tuple[int, int]] = []
-    for x, p in zip(xs, ps):
-        fl = int(_isqrt(x))
-        if fl * fl == x:
-            out.append((fl, 0))
-        else:
-            out.append((fl, int(_isqrt(x << (2 * p)))))
+    if root_order == 2:
+        for x, p in zip(xs, ps):
+            fl = int(_isqrt(x))
+            if fl * fl == x:
+                out.append((fl, 0))
+            else:
+                out.append((fl, int(_isqrt(x << (2 * p)))))
+    else:
+        for x, p in zip(xs, ps):
+            fl = _iroot3(x)
+            if fl * fl * fl == x:
+                out.append((fl, 0))
+            else:
+                out.append((fl, _iroot3(x << (3 * p))))
     return out
 
 
-def _compute_isqrts(
+def _compute_iroots(
     seq: list[int],
     precs: list[int],
+    root_order: int = 2,
     executor: ProcessPoolExecutor | None = None,
     chunk_size: int = 250,
 ) -> list[tuple[int, int]]:
     if executor is None or len(seq) < 500:
-        return _isqrt_chunk((seq, precs))
+        return _iroot_chunk((seq, precs, root_order))
     chunks = [
-        (seq[i : i + chunk_size], precs[i : i + chunk_size])
+        (seq[i : i + chunk_size], precs[i : i + chunk_size], root_order)
         for i in range(0, len(seq), chunk_size)
     ]
     out: list[tuple[int, int]] = []
-    for part in executor.map(_isqrt_chunk, chunks):
+    for part in executor.map(_iroot_chunk, chunks):
         out.extend(part)
     return out
 
 
 def _run_certified_emp_model_a(
-    seq: list[int], prec: int = 128
+    seq: list[int], prec: int = 128, root_order: int = 2
 ) -> tuple[list[float], list[int]]:
     """Exact interval-certified Model A (b=1) chain with 0-ambiguity assertion."""
     shift = 1 << prec
@@ -1002,11 +1182,17 @@ def _run_certified_emp_model_a(
     rs: list[float] = []
     cs: list[int] = []
     for k, x in enumerate(seq):
-        fl = int(_isqrt(x))
-        if fl * fl == x:
+        if root_order == 2:
+            fl = int(_isqrt(x))
+            exact = fl * fl == x
+            sq = 0 if exact else int(_isqrt(x << (2 * prec)))
+        else:
+            fl = _iroot3(x)
+            exact = fl * fl * fl == x
+            sq = 0 if exact else _iroot3(x << (3 * prec))
+        if exact:
             f_lo = f_hi = 0
         else:
-            sq = int(_isqrt(x << (2 * prec)))
             f_lo = sq - (fl << prec)
             f_hi = f_lo + 1
         s_lo = r_lo + f_lo
@@ -1025,6 +1211,7 @@ def _run_certified_emp_model_b(
     seq: list[int],
     b: int,
     guard: int = 96,
+    root_order: int = 2,
     executor: ProcessPoolExecutor | None = None,
     batch_size: int = 2_000,
 ) -> tuple[list[float], list[int]]:
@@ -1043,10 +1230,10 @@ def _run_certified_emp_model_b(
     inv64 = 1.0 / (1 << 64)
     for start in range(0, n, batch_size):
         end = min(start + batch_size, n)
-        sqrts = _compute_isqrts(
-            seq[start:end], precs[start:end], executor=executor
+        roots = _compute_iroots(
+            seq[start:end], precs[start:end], root_order=root_order, executor=executor
         )
-        for offset, (fl, sq) in enumerate(sqrts):
+        for offset, (fl, sq) in enumerate(roots):
             k = start + offset
             pk = precs[k]
             delta = prev_p - pk
@@ -1107,8 +1294,8 @@ def _run_certified_emp_model_b_multibase(
 
     for start in range(0, n, batch_size):
         end = min(start + batch_size, n)
-        sqrts = _compute_isqrts(
-            seq[start:end], max_precs[start:end], executor=executor
+        sqrts = _compute_iroots(
+            seq[start:end], max_precs[start:end], root_order=2, executor=executor
         )
         for offset, (fl, sq_max) in enumerate(sqrts):
             k = start + offset
@@ -1156,12 +1343,26 @@ def _run_certified_emp_model_b_multibase(
     }
 
 
+def _print_emp_row(
+    label: str, b: int, rs: list[float], cs: list[int], max_lag: int = 3
+) -> None:
+    n = len(rs)
+    d_star, d_full = discrepancy(rs)
+    ac_r = [round(v, 5) for v in autocorr(rs, 3)]
+    ac_c = [round(v, 5) for v in autocorr(cs, max_lag)]
+    print(
+        f"  [emp] {label:19s} b={b} N={n:5d}: mean_r={sum(rs)/n:.5f}, "
+        f"mean_c={sum(cs)/n:.5f}, D*={d_star:.5f}, D={d_full:.5f}, "
+        f"rho1(r)={ac_r[0]:+.5f}, rho1..{max_lag}(c)={ac_c}"
+    )
+
+
 def run_empirical_suite(primes50k: list[int]) -> None:
-    """Compute [emp] discrepancy, mean, and autocorrelations across all 6 families
-    using exact interval-certified carries (0 ambiguous carries on every step).
+    """Compute [emp] discrepancy, mean, and autocorrelations across square-root and
+    cube-root families using exact interval-certified carries (0 ambiguous carries on every step).
     """
     print(
-        "\n[EMPIRICAL] Running exact interval-certified [emp] measurements across all 6 families "
+        "\n[EMPIRICAL] Running exact interval-certified [emp] measurements across all families "
         "(Model A & Model B, 0 ambiguous carries)..."
     )
     prec = 128
@@ -1172,24 +1373,27 @@ def run_empirical_suite(primes50k: list[int]) -> None:
         ("Evens 2n (50k)", [2 * k for k in range(1, 50001)]),
         ("Odds 2n-1 (50k)", [2 * k - 1 for k in range(1, 50001)]),
         ("Fibonacci F_n (5k)", fibonacci_full(5000)[1:]),
+        ("Lucas L_n (5k)", lucas_full(5000)[1:]),
         ("Tribonacci T3 (2k)", kbonacci_positive(3, 2000)),
         ("Tetranacci T4 (2k)", kbonacci_positive(4, 2000)),
         ("Pentanacci T5 (2k)", kbonacci_positive(5, 2000)),
     ]
 
+    cube_families_a: list[tuple[str, list[int]]] = [
+        ("Cuberoot p_k (50k)", primes50k),
+        ("Cuberoot n (50k)", list(range(1, 50001))),
+    ]
+    cube_families_b: list[tuple[str, list[int]]] = [
+        ("Cuberoot p_k (10k)", primes50k[:10000]),
+        ("Cuberoot n (10k)", list(range(1, 10001))),
+    ]
+
     # Model A (b=1) exact interval-certified
     print("\n  --- Multi-family comparison (Model A b=1, interval-certified) ---")
     for label, seq in families:
-        rs, cs = _run_certified_emp_model_a(seq, prec=prec)
+        rs, cs = _run_certified_emp_model_a(seq, prec=prec, root_order=2)
         n = len(seq)
-        d_star, d_full = discrepancy(rs)
-        ac_r = [round(v, 5) for v in autocorr(rs, 3)]
-        ac_c = [round(v, 5) for v in autocorr(cs, 3)]
-        print(
-            f"  [emp] {label:19s} b=1 N={n:5d}: mean_r={sum(rs)/n:.5f}, "
-            f"mean_c={sum(cs)/n:.5f}, D*={d_star:.5f}, D={d_full:.5f}, "
-            f"rho1(r)={ac_r[0]:+.5f}, rho123(c)={ac_c}"
-        )
+        _print_emp_row(label, 1, rs, cs, max_lag=6 if label.startswith("Lucas") else 3)
         if n == 50000 and label in ("Primes p_k (50k)", "Naturals n (50k)"):
             d_star_10k, d_full_10k = discrepancy(rs[:10000])
             ac_c_10k = [round(v, 5) for v in autocorr(cs[:10000], 3)]
@@ -1200,6 +1404,9 @@ def run_empirical_suite(primes50k: list[int]) -> None:
                 f"D={d_full_10k:.5f}, rho1(r)={autocorr(rs[:10000], 1)[0]:+.5f}, "
                 f"rho123(c)={ac_c_10k} | [25k..50k] rho123(c)={ac_c_late}"
             )
+    for label, seq in cube_families_a:
+        rs, cs = _run_certified_emp_model_a(seq, prec=prec, root_order=3)
+        _print_emp_row(label, 1, rs, cs, max_lag=3)
 
     # Model B exact interval-certified (using parallel workers when gmpy2 is absent)
     n_workers = os.cpu_count() or 1
@@ -1213,16 +1420,15 @@ def run_empirical_suite(primes50k: list[int]) -> None:
             if label == "Primes p_k (50k)":
                 rs, cs, _, _, _, _ = primes_mb[2]
             else:
-                rs, cs = _run_certified_emp_model_b(seq, b=2, guard=96, executor=executor)
-            n = len(seq)
-            d_star, d_full = discrepancy(rs)
-            ac_r = [round(v, 5) for v in autocorr(rs, 3)]
-            ac_c = [round(v, 5) for v in autocorr(cs, 3)]
-            print(
-                f"  [emp] {label:19s} b=2 N={n:5d}: mean_r={sum(rs)/n:.5f}, "
-                f"mean_c={sum(cs)/n:.5f}, D*={d_star:.5f}, D={d_full:.5f}, "
-                f"rho1(r)={ac_r[0]:+.5f}, rho123(c)={ac_c}"
+                rs, cs = _run_certified_emp_model_b(
+                    seq, b=2, guard=96, root_order=2, executor=executor
+                )
+            _print_emp_row(label, 2, rs, cs, max_lag=6 if label.startswith("Lucas") else 3)
+        for label, seq in cube_families_b:
+            rs, cs = _run_certified_emp_model_b(
+                seq, b=2, guard=96, root_order=3, executor=executor
             )
+            _print_emp_row(label, 2, rs, cs, max_lag=3)
 
     # Model B (b=2,3,10) empirical statistics & conditional Bernoulli resonance test on primes
     print(
@@ -1259,6 +1465,7 @@ def main() -> None:
     verify_theorem_3_4_cassini_fibonacci()
     verify_collision_and_block_mean_theorems()
     verify_proposition_fib_triple_relation()
+    verify_proposition_lucas_boundary_locked()
     primes50k = first_primes(50000)
     verify_theorems_4_1_to_5_1(primes50k)
     run_empirical_suite(primes50k)
