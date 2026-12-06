@@ -435,18 +435,18 @@ Fix an integer $C \in \Z$ with $|C| \ge 3$ and discriminant $\Delta := C^2 - 4 \
 \end{proposition}
 
 \begin{proof}
-(1) The quadratic polynomial $f_C(T) := T^2 - CT + 1 \in \F_p[T]$ has discriminant $\Delta = C^2 - 4 \not\equiv 0 \pmod p$, so its roots $t, t^{-1} \in \F_{p^2}^\times$ are distinct; in particular $t^2 \neq 1$, whence $\ord(t) \ge 3$. The Frobenius automorphism $\mathrm{Frob}_p : x \mapsto x^p$ on $\F_{p^2}$ permutes $\{t, t^{-1}\}$:
+(1) The quadratic polynomial $f_C(T) := T^2 - CT + 1 \in \F_p[T]$ has discriminant $\Delta = C^2 - 4 \not\equiv 0 \pmod p$, so its roots $t, t^{-1} \in \F_{p^2}^\times$ are distinct; in particular $t^2 \neq 1$, whence $\ord(t) \ge 3$. The Frobenius automorphism $\mathrm{Frob}_p : x \mapsto x^p$ on $\F_{p^2}$~\cite{LN97} permutes $\{t, t^{-1}\}$:
 \begin{itemize}
   \item If $\left(\frac{\Delta}{p}\right) = +1$, then $\sqrt{\Delta} \in \F_p$, so $t = (C \pm \sqrt{\Delta})/2 \in \F_p^\times$, giving $t^p = t$ and hence $t^{p-1} = 1$.
   \item If $\left(\frac{\Delta}{p}\right) = -1$, then $f_C$ is irreducible over $\F_p$, so $t \notin \F_p$ and $\mathrm{Frob}_p(t) = t^p$ must equal the conjugate root $t^{-1}$, giving $t^{p+1} = 1$.
 \end{itemize}
-Thus $t^{p - (\Delta/p)} = 1$, i.e., $\ord(t) \mid \bigl(p - (\Delta/p)\bigr)$. Since $\gcd(p - 1, p + 1) = 2$ while $\ord(t) \ge 3$, $\ord(t)$ cannot divide $p + (\Delta/p)$, proving $t^{p + (\Delta/p)} \neq 1$. Because $C_k = D_{2^{k-1}}(C, 1) = t^{2^{k-1}} + t^{-2^{k-1}}$ and $D_k = D_{3^{k-1}}(C, 1) = t^{3^{k-1}} + t^{-3^{k-1}}$ in $\F_p$ ($k \ge 1$) by the Dickson composition identity $D_m(D_n(x, 1), 1) = D_{mn}(x, 1)$~\cite{LMT93}, both modular orbits are determined by $2^{k-1}, 3^{k-1} \bmod \ord(t)$ up to sign.
+Thus $t^{p - (\Delta/p)} = 1$, i.e., $\ord(t) \mid \bigl(p - (\Delta/p)\bigr)$. Since $\gcd(p - 1, p + 1) = 2$ while $\ord(t) \ge 3$, $\ord(t)$ cannot divide $p + (\Delta/p)$, proving $t^{p + (\Delta/p)} \neq 1$. Because $C_k = D_{2^{k-1}}(C, 1) = t^{2^{k-1}} + t^{-2^{k-1}}$ and $D_k = D_{3^{k-1}}(C, 1) = t^{3^{k-1}} + t^{-3^{k-1}}$ in $\F_p$ ($k \ge 1$) by the Dickson composition identity $D_m(D_n(x, 1), 1) = D_{mn}(x, 1)$~\cite{LMT93,LN97}, both modular orbits are determined by $2^{k-1}, 3^{k-1} \bmod \ord(t)$ up to sign.
 
 (2) The first equivalence in each line is Theorem~\ref{thm:half-qr}(1). For any integer $n \ge 1$, the identity $(t^n - 1)^2 = t^n(t^n + t^{-n} - 2) = t^n\bigl(D_n(C, 1) - 2\bigr)$ in $\F_{p^2}$ shows that $D_n(C, 1) \equiv 2 \pmod p \iff t^n = 1 \iff \ord(t) \mid n$. Applying this to $n = p \mp 1$ and combining with~\eqref{eq:discriminant-bridge} completes the proof.
 \end{proof}
 
 \begin{remark}[Chebyshev functional graphs and joint Engel--Pierce periods]\label{rem:gassert}
-The functional graphs of Chebyshev/Dickson maps over $\F_p$ have been analyzed structurally by Gassert~\cite{Gas12}. Within the Paper~6 $\times$ Paper~7 bridge, fixing a quadratic trace $C \ge 3$ and varying $p$ couples two distinct dynamical actions on the same subgroup $\langle t \rangle \le \F_{p^2}^\times$: squaring ($C_k = D_{2^{k-1}}(C,1)$) and cubing ($D_k = D_{3^{k-1}}(C,1)$). For example, at $(C, p) = (3, 7)$ ($\Delta = 5$, inert since $(5/7)=-1$, $\ord(t) \mid 8$), the Engel orbit reaches a fixed point after three steps while the Pierce orbit enters a $2$-cycle immediately. Determining the joint distribution of the Engel and Pierce orbit periods as $p$ varies for fixed $C$ remains an attractive open problem.
+The functional graphs of Chebyshev and Dickson maps ($D_n(2x, 1) = 2T_n(x)$, where $T_n$ denotes the $n$-th Chebyshev polynomial of the first kind~\cite{Ri90}) over finite fields $\F_p$~\cite{LN97} have been analyzed structurally by Gassert~\cite{Gas12}. Within the Paper~6 $\times$ Paper~7 bridge, fixing a quadratic trace $C \ge 3$ and varying $p$ couples two distinct dynamical actions on the same subgroup $\langle t \rangle \le \F_{p^2}^\times$: squaring ($C_k = D_{2^{k-1}}(C,1)$) and cubing ($D_k = D_{3^{k-1}}(C,1)$). For example, at $(C, p) = (3, 7)$ ($\Delta = 5$, inert since $(5/7)=-1$, $\ord(t) \mid 8$), the Engel orbit reaches a fixed point after three steps while the Pierce orbit enters a $2$-cycle immediately. Determining the joint distribution of the Engel and Pierce orbit periods as $p$ varies for fixed $C$ remains an attractive open problem.
 \end{remark}
 
 In \texttt{verify\_paper7.py}, Proposition~\ref{prop:discriminant-bridge} (including the exact $\F_{p^2}^\times$ identity~\eqref{eq:discriminant-bridge}, the Dickson trace criterion, and the iterative Engel/Pierce recurrence checks for $1 \le k \le 5$) is verified across all $2{,}974/2{,}974$ admissible $(C, p)$ pairs with $3 \le C \le 20$ and odd primes $p \le 1{,}000$ ($1{,}414$ split and $1{,}560$ inert).
@@ -714,22 +714,33 @@ preprint, \texttt{arXiv:1209.4396}, 2012.
 K.~Ireland and M.~Rosen,
 \emph{A Classical Introduction to Modern Number Theory},
 2nd ed., Graduate Texts in Mathematics, vol.~84, Springer, New York, 1990.
-\doi{10.1007/978-1-4757-1779-2}
+\doi{10.1007/978-1-4757-2103-4}
 
 \bibitem{LMT93}
 R.~Lidl, G.~L.~Mullen, and G.~Turnwald,
 \emph{Dickson Polynomials},
 Pitman Monographs and Surveys in Pure and Applied Mathematics, vol.~65, Longman Scientific \& Technical, Harlow, 1993.
 
+\bibitem{LN97}
+R.~Lidl and H.~Niederreiter,
+\emph{Finite Fields},
+2nd ed., Encyclopedia of Mathematics and Its Applications, vol.~20, Cambridge University Press, Cambridge, 1997.
+\doi{10.1017/CBO9780511525926}
+
 \bibitem{LP26}
 N.~Le\'on Parra,
-\emph{Pierce, Engel, and L\"uroth expansions of Copeland--Erd\H{o}s and Champernowne concatenation constants},
-preprint, 2026.
+\emph{Engel and Pierce expansions of concatenation-normal constants},
+Zenodo, 2026. \doi{10.5281/zenodo.24693622}
 
 \bibitem{LP26d}
 N.~Le\'on Parra,
-\emph{Residues, resonances, and $\mathcal{P}_b$-adic extinction: arithmetic dynamics of the concatenation-residue operator},
+\emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
 preprint, 2026.
+
+\bibitem{Ri90}
+T.~J.~Rivlin,
+\emph{Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory},
+2nd ed., Wiley, New York, 1990.
 
 \end{thebibliography}
 
