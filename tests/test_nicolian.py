@@ -4,9 +4,11 @@ from __future__ import annotations
 from fractions import Fraction
 import types
 import unittest
+import warnings
 
 import ceexp
 from ceexp import nicolian as nicolian_module
+from ceexp import verify_certificate
 from ceexp.experimental import (
     DiscriminantBridgeResult,
     bivariate_residue,
@@ -26,21 +28,8 @@ from ceexp.experimental import (
     partial_modular_residue,
     power_residue,
 )
+from ceexp.experimental import modular_residues as modular_residues_module
 from ceexp.experimental.modular_residues import _power_exponent
-from ceexp.nicolian import (
-    bivariate_nicolian,
-    fractional_linear_nicolian,
-    fractional_nicolian,
-    half_nicolian,
-    inverse_nicolian,
-    iterated_inverse_nicolian,
-    kth_power_nicolian,
-    matrix_nicolian_gl2,
-    nicolian,
-    partial_nicolian,
-    power_nicolian,
-)
-from ceexp import verify_certificate
 
 
 class TestModularResidues(unittest.TestCase):
@@ -50,36 +39,145 @@ class TestModularResidues(unittest.TestCase):
         self.assertIs(ceexp.nicolian, nicolian_module)
         self.assertNotIn("nicolian", ceexp.__all__)
 
-        # New experimental symbols are kept out of top-level `ceexp.__all__`
+        # No `*_nicolian` (or any `"nicolian"`) name appears in top-level `ceexp.__all__`
+        for exported_name in ceexp.__all__:
+            self.assertNotIn("nicolian", exported_name.lower())
+
+        # New experimental symbols and legacy aliases are kept out of top-level `ceexp.__all__`
         for exp_name in (
             "bivariate_nicolian",
             "bivariate_residue",
             "fractional_linear_nicolian",
             "fractional_linear_residue",
+            "fractional_nicolian",
+            "half_nicolian",
+            "inverse_nicolian",
             "iterated_inverse_nicolian",
             "iterated_inverse_residue",
+            "kth_power_nicolian",
             "lucas_sequence",
             "matrix_nicolian_gl2",
             "matrix_residue_gl2",
             "modular_residue_operator",
             "nth_root_chain",
+            "partial_nicolian",
             "power_nicolian",
             "power_residue",
         ):
             self.assertNotIn(exp_name, ceexp.__all__)
 
-        # Shim aliases point directly to the non-eponymous experimental functions
-        self.assertIs(nicolian, modular_residue_operator)
-        self.assertIs(inverse_nicolian, inverse_modular_residue)
-        self.assertIs(kth_power_nicolian, kth_power_modular_residue)
-        self.assertIs(half_nicolian, half_modular_residue)
-        self.assertIs(fractional_nicolian, fractional_modular_residue)
-        self.assertIs(partial_nicolian, partial_modular_residue)
-        self.assertIs(fractional_linear_nicolian, fractional_linear_residue)
-        self.assertIs(power_nicolian, power_residue)
-        self.assertIs(bivariate_nicolian, bivariate_residue)
-        self.assertIs(matrix_nicolian_gl2, matrix_residue_gl2)
-        self.assertIs(iterated_inverse_nicolian, iterated_inverse_residue)
+        # Shim aliases wrap the non-eponymous experimental functions
+        shim_pairs = [
+            ("nicolian", modular_residue_operator),
+            ("inverse_nicolian", inverse_modular_residue),
+            ("kth_power_nicolian", kth_power_modular_residue),
+            ("half_nicolian", half_modular_residue),
+            ("fractional_nicolian", fractional_modular_residue),
+            ("partial_nicolian", partial_modular_residue),
+            ("fractional_linear_nicolian", fractional_linear_residue),
+            ("power_nicolian", power_residue),
+            ("bivariate_nicolian", bivariate_residue),
+            ("matrix_nicolian_gl2", matrix_residue_gl2),
+            ("iterated_inverse_nicolian", iterated_inverse_residue),
+        ]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            for alias_name, canonical_fn in shim_pairs:
+                alias_fn = getattr(nicolian_module, alias_name)
+                self.assertIs(getattr(alias_fn, "__wrapped__", alias_fn), canonical_fn)
+
+    def test_deprecated_nicolian_aliases_emit_deprecation_warning(self) -> None:
+        alias_samples: list[tuple[str, object, tuple[object, ...]]] = [
+            ("inverse_nicolian", inverse_modular_residue, (2, 5)),
+            ("kth_power_nicolian", kth_power_modular_residue, (2, 2, 5)),
+            ("half_nicolian", half_modular_residue, (2, 5)),
+            ("fractional_nicolian", fractional_modular_residue, (2, 3, 7)),
+            ("partial_nicolian", partial_modular_residue, ((2, 3), 5)),
+            ("fractional_linear_nicolian", fractional_linear_residue, (7, 2, Fraction(1, 2))),
+            ("power_nicolian", power_residue, (9, 2, Fraction(3, 2))),
+            ("bivariate_nicolian", bivariate_residue, (11, 2, 3, Fraction(1, 5), Fraction(2, 5))),
+            ("matrix_nicolian_gl2", matrix_residue_gl2, ((1, 1, 1, 0), 11, Fraction(1))),
+            ("iterated_inverse_nicolian", iterated_inverse_residue, (5, 2, 3)),
+        ]
+
+        # 1. Accessing legacy `*_nicolian` aliases from top-level `ceexp` emits DeprecationWarning
+        for alias_name, canonical_fn, args in alias_samples:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                fn = getattr(ceexp, alias_name)
+            dep_warnings = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+            self.assertGreaterEqual(len(dep_warnings), 1, f"Missing DeprecationWarning for ceexp.{alias_name}")
+            msg = str(dep_warnings[0].message)
+            self.assertIn("v2.0", msg)
+            self.assertIn(f"ceexp.experimental.modular_residues.{canonical_fn.__name__}", msg)  # type: ignore[attr-defined]
+            self.assertIs(fn, canonical_fn)
+            self.assertEqual(fn(*args), canonical_fn(*args))  # type: ignore[operator]
+
+        # 2. Accessing AND calling legacy aliases from `ceexp.nicolian` both emit DeprecationWarning
+        shim_samples = [("nicolian", modular_residue_operator, (2, 5)), *alias_samples]
+        for alias_name, canonical_fn, args in shim_samples:
+            with warnings.catch_warnings(record=True) as access_caught:
+                warnings.simplefilter("always")
+                shim_fn = getattr(nicolian_module, alias_name)
+            access_deps = [w for w in access_caught if issubclass(w.category, DeprecationWarning)]
+            self.assertGreaterEqual(
+                len(access_deps), 1, f"Missing access DeprecationWarning for ceexp.nicolian.{alias_name}"
+            )
+            self.assertIn("v2.0", str(access_deps[0].message))
+            self.assertIn(
+                f"ceexp.experimental.modular_residues.{canonical_fn.__name__}",  # type: ignore[attr-defined]
+                str(access_deps[0].message),
+            )
+
+            with warnings.catch_warnings(record=True) as call_caught:
+                warnings.simplefilter("always")
+                got = shim_fn(*args)
+            call_deps = [w for w in call_caught if issubclass(w.category, DeprecationWarning)]
+            self.assertGreaterEqual(
+                len(call_deps), 1, f"Missing call DeprecationWarning for ceexp.nicolian.{alias_name}"
+            )
+            self.assertIn("v2.0", str(call_deps[0].message))
+            self.assertEqual(got, canonical_fn(*args))  # type: ignore[operator]
+
+        # 3. `from ceexp import ...` and `from ceexp.nicolian import ...` emit DeprecationWarning
+        for stmt in (
+            "from ceexp import inverse_nicolian",
+            "from ceexp.nicolian import half_nicolian",
+        ):
+            with warnings.catch_warnings(record=True) as import_caught:
+                warnings.simplefilter("always")
+                exec(stmt, {})
+            import_deps = [w for w in import_caught if issubclass(w.category, DeprecationWarning)]
+            self.assertGreaterEqual(len(import_deps), 1, f"Missing DeprecationWarning for `{stmt}`")
+            self.assertIn("v2.0", str(import_deps[0].message))
+
+        # 4. Unknown attributes still raise AttributeError
+        with self.assertRaises(AttributeError):
+            getattr(ceexp, "nonexistent_nicolian_symbol")
+        with self.assertRaises(AttributeError):
+            getattr(nicolian_module, "nonexistent_nicolian_symbol")
+
+    def test_canonical_modular_residues_emit_no_deprecation_warning(self) -> None:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            _ = modular_residues_module.modular_residue_operator(2, 5)
+            _ = modular_residues_module.inverse_modular_residue(2, 5)
+            _ = modular_residues_module.kth_power_modular_residue(2, 2, 5)
+            _ = modular_residues_module.half_modular_residue(2, 5)
+            _ = modular_residues_module.fractional_modular_residue(2, 3, 7)
+            _ = modular_residues_module.partial_modular_residue((2, 3), 5)
+            _ = modular_residues_module.fractional_linear_residue(7, 2, Fraction(1, 2))
+            _ = modular_residues_module.power_residue(9, 2, Fraction(3, 2))
+            _ = modular_residues_module.bivariate_residue(11, 2, 3, Fraction(1, 5), Fraction(2, 5))
+            _ = modular_residues_module.matrix_residue_gl2((1, 1, 1, 0), 11, Fraction(1))
+            _ = modular_residues_module.iterated_inverse_residue(5, 2, 3)
+            _ = modular_residues_module.is_full_product_lattice((2, 3))
+            _ = modular_residues_module.hypercube_corner_rank((2, 3))
+            _ = modular_residues_module.discriminant_bridge(3, 7)
+            _ = modular_residues_module.legendre_bitstream(2, 10)
+            _ = modular_residues_module.certify_legendre_constant(2, 16)
+        dep_warnings = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+        self.assertEqual(dep_warnings, [])
 
     def test_five_members_basic_identities(self) -> None:
         # At n = 1 all five members equal 0
