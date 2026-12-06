@@ -778,6 +778,20 @@ def arctan_interval(b: int, n_terms: int = 44) -> tuple[Fraction, Fraction]:
     return (min(s, s_prev), max(s, s_prev))
 
 
+def tanh_interval(b: int, n_terms: int = 30) -> tuple[Fraction, Fraction]:
+    """Certified rational interval [lo, hi] for tanh(1/b) = (e^(2/b) - 1)/(e^(2/b) + 1) (b >= 2)."""
+    x = Fraction(2, b)
+    s = Fraction(0)
+    term = Fraction(1)
+    for k in range(n_terms):
+        s += term
+        term = term * x / (k + 1)
+    # Since x <= 1 and n_terms >= 2, tail sum < 2 * term
+    lo_exp = s
+    hi_exp = s + 2 * term
+    return (lo_exp - 1) / (lo_exp + 1), (hi_exp - 1) / (hi_exp + 1)
+
+
 def verify_theorems_3_to_5() -> dict[str, object]:
     print("\n" + "=" * 72)
     print("THEOREMS 3-5: Formal Laurent Duality, Obstruction Families & Engel Repetition")
@@ -1674,9 +1688,27 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         b_test = 10 + br.residue
         assert br.evaluate(b_test)[2] == (3 * b_test + 5) // 2
 
-    # Exact rational interval verification for b = 2..25
-    # Asymptotic q_3 formula holds for all b >= 3 (sin) and b >= 5 (arctan);
-    # finite low-base exceptions: sin(1/2) has a_3=4, arctan(1/2) has a_3=6, arctan(1/4) has a_3=9.
+    # Verify exact O(1/b) tails in 1/f_3(1/b): sin -> +21/50, arctan -> +9/5, tanh -> +39/20
+    def _f3_inv_o1b_coeff(coeffs: list[Fraction]) -> Fraction:
+        f = [Fraction(0)] + list(coeffs)
+        f2 = [f[k + 1] + f[k] for k in range(len(f) - 1)]
+        f2[0] -= 1
+        f3 = [f2[k + 1] + f2[k] for k in range(len(f2) - 1)]
+        f3[0] -= 1
+        g = f3[1:]  # g[0] + g[1]*t + g[2]*t^2 + ...
+        inv0 = Fraction(1, g[0])
+        inv1 = -(g[1] * inv0) / g[0]
+        inv2 = -(g[1] * inv1 + g[2] * inv0) / g[0]
+        return inv2
+
+    assert _f3_inv_o1b_coeff(sin_c) == Fraction(21, 50)
+    assert _f3_inv_o1b_coeff(atan_c) == Fraction(9, 5)
+    assert _f3_inv_o1b_coeff(tanh_c) == Fraction(39, 20)
+
+    # Exact rational interval verification for b = 2..25 (sin, arctan) and b = 2..100 (tanh)
+    # Asymptotic q_3 formula holds for all b >= 3 (sin), and b = 3 or b >= 5 (arctan, tanh);
+    # finite low-base exceptions: sin(1/2) -> a_3=4; arctan(1/2) -> 6, arctan(1/4) -> 9;
+    # tanh(1/2) -> a_3=7, tanh(1/4) -> a_3=9.
     for b in range(2, 26):
         lo_s, hi_s = sin_interval(b, n_terms=26)
         e_sin = certified_engel_interval(lo_s, hi_s, 4)
@@ -1697,6 +1729,18 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert e_atan[2] == 9
         else:
             assert e_atan[2] == (3 * b + 5) // 2
+
+    for b in range(2, 101):
+        lo_t, hi_t = tanh_interval(b, n_terms=30)
+        e_tanh = certified_engel_interval(lo_t, hi_t, 4)
+        assert len(e_tanh) >= 3, f"tanh(1/{b}) failed to certify 3 terms: {e_tanh}"
+        assert e_tanh[0] == b + 1 and e_tanh[1] == b + 1 and e_tanh[2] > b + 1
+        if b == 2:
+            assert e_tanh[2] == 7, f"tanh(1/2) exception mismatch: {e_tanh}"
+        elif b == 4:
+            assert e_tanh[2] == 9, f"tanh(1/4) exception mismatch: {e_tanh}"
+        else:
+            assert e_tanh[2] == (3 * b + 5) // 2, f"tanh(1/{b}): {e_tanh}"
 
     # 5b. Unconditional symbolic polynomial proof of third-digit thresholds:
     #     S_7(1/b) < f(1/b) < S_5(1/b) => L_3(b) < x_3 < U_3(b) for all b >= 2.
@@ -1768,7 +1812,7 @@ def verify_theorems_3_to_5() -> dict[str, object]:
         f"k-menu theorem across {triple_total} triples of 19 pos-density ratios (1<=u,v<=8: {triple_incompat} incompat, {triple_compat} compat, min factor={min_triple_factor} at {{1/2,1/6,7/8}}, {triple_eq_count} Case-1 equality triples + Case-2 {{1/3,5/7,11/13}} & 220 triples) "
         f"& {{1/3,2/3,1/6}} period-30 (20,8,2), E[X]=2/5, Var(X)=28/75, "
         f"even-tail survival/step-3 break (b=2..20), sin/sinh closed forms (b=1..20 / 2..20), "
-        f"and symbolic + interval Engel congruence thresholds for sin(1/b) & arctan(1/b). 0 errors."
+        f"and symbolic + interval Engel congruence thresholds for sin(1/b), arctan(1/b), and tanh(1/b) (b=2..100). 0 errors."
     )
     return {
         "sin_tree": sin_tree,

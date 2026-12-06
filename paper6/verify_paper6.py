@@ -248,8 +248,8 @@ def kbonacci_positive(k: int, count: int) -> list[int]:
 
 def verify_theorem_2_1_universal_manifold() -> None:
     """Verify Theorem 2.1: Five-map characterization of hyperbolic quadratic units U_C (u + u^-1 = C)."""
-    print("[THM 2.1] Verifying hyperbolic quadratic units U_C for 3 <= C <= 50...")
-    for C in range(3, 51):
+    print("[THM 2.1] Verifying hyperbolic quadratic units U_C for 3 <= C <= 100 and C = 322...")
+    for C in list(range(3, 101)) + [322]:
         D = C * C - 4
         s_D = math.isqrt(D)
         if s_D * s_D == D:
@@ -285,15 +285,37 @@ def verify_theorem_2_1_universal_manifold() -> None:
             assert t == g_acc, f"Greedy mismatch at C={C}"
             c_cur = c_cur * c_cur - 2
 
-        # 5. Luroth: [C, C+1, C, floor(C/3)+1] for C >= 4; (a5,a6)=(2,3) when 3 | C, C >= 6
-        l_terms, l_states = run_quad_expansion("luroth", A0, B0, C0, D, 6)
+        # 5. Luroth: [C, C+1, C, floor(C/3)+1] for C >= 4 + complete mod-3 law for a_5
+        l_terms, l_states = run_quad_expansion("luroth", A0, B0, C0, D, 10)
         if C == 3:
-            assert l_terms == [3, 4, 2, 322, 323, 322]
+            assert l_terms == [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7]
             assert l_states[2] == (161, -72, 1)  # u^6 in U_322
         else:
             assert l_terms[:4] == [C, C + 1, C, C // 3 + 1], f"Luroth mismatch C={C}: {l_terms}"
             if C % 3 == 0:
                 assert l_terms[4:6] == [2, 3], f"Luroth (2,3) mismatch C={C}: {l_terms}"
+            elif C % 3 == 1:
+                assert l_terms[3:5] == [(C + 2) // 3, 3], f"Luroth mod-1 mismatch C={C}: {l_terms}"
+                # Verify 1/x_5 = C^2/4 - C/24 - 107/144 + O(1/C) via exact rational interval
+                A5, B5, C5 = l_states[4]
+                x5_lo, x5_hi = quad_rational_interval(A5, B5, C5, D, prec_bits=256)
+                inv_x5_lo, inv_x5_hi = 1 / x5_hi, 1 / x5_lo
+                asymp_6 = Fraction(C * C, 4) - Fraction(C, 24) - Fraction(107, 144)
+                assert abs(inv_x5_lo - asymp_6) < Fraction(1, 10 * C)
+                assert abs(inv_x5_hi - asymp_6) < Fraction(1, 10 * C)
+                if C == 322:
+                    assert l_terms[:7] == [322, 323, 322, 108, 3, 25907, 7]
+            else:
+                assert l_terms[3:5] == [(C + 1) // 3, -(-(3 * C + 7) // 2)], (
+                    f"Luroth mod-2 mismatch C={C}: {l_terms}"
+                )
+
+    # Exact ceexp.certify_rational_interval check for Luroth((3 - sqrt(5))/2)
+    lo3, hi3 = quad_rational_interval(3, -1, 2, 5, prec_bits=2048)
+    cert3 = certify_rational_interval("luroth", lo3, hi3, max_terms=10)
+    ver3 = verify_certificate(cert3)
+    assert ver3.ok, f"Certificate failed for U_3 Luroth: {ver3}"
+    assert list(cert3.terms) == [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7]
 
     # Cross-check against ceexp.certify_rational_interval for C in {4, 6, 18}
     for C in (4, 6, 18):
@@ -305,7 +327,10 @@ def verify_theorem_2_1_universal_manifold() -> None:
             assert ver.ok, f"Certificate failed for U_{C} {algo}: {ver}"
             exact_terms, _ = run_quad_expansion(algo, C, -1, 2, D, 6)
             assert list(cert.terms[: len(cert.terms)]) == exact_terms[: len(cert.terms)]
-    print("  -> PASS: All 5 expansions verified exactly for 3 <= C <= 50 + ceexp cross-check.")
+    print(
+        "  -> PASS: All 5 expansions verified exactly for 3 <= C <= 100 and C = 322 "
+        "(including complete mod-3 Luroth law and ceexp check for U_3)."
+    )
 
 
 def verify_theorem_3_1_and_cor_3_2_richaud_degert() -> None:
