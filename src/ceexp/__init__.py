@@ -1,4 +1,8 @@
 """ceexp: expansions, block-wise unit-fraction series and residues of the Copeland-Erdos constant."""
+import importlib
+from typing import Any
+import warnings
+
 from .certificate import (
     CertificateVerification,
     ExpansionCertificate,
@@ -30,6 +34,15 @@ from .expansions import (
     luroth,
     pierce,
 )
+from .experimental import modular_residues as _modular_residues
+from .experimental.modular_residues import (
+    DiscriminantBridgeResult,
+    certify_legendre_constant,
+    discriminant_bridge,
+    hypercube_corner_rank,
+    is_full_product_lattice,
+    legendre_bitstream,
+)
 from .laurent import (
     FormalStep,
     LaurentBranch,
@@ -39,19 +52,6 @@ from .laurent import (
     formal_pierce_tree,
     formal_rational_tree,
     trace_formal_branch,
-)
-from .nicolian import (
-    DiscriminantBridgeResult,
-    certify_legendre_constant,
-    discriminant_bridge,
-    fractional_nicolian,
-    half_nicolian,
-    hypercube_corner_rank,
-    inverse_nicolian,
-    is_full_product_lattice,
-    kth_power_nicolian,
-    legendre_bitstream,
-    partial_nicolian,
 )
 from .residue import (
     legendre,
@@ -118,22 +118,17 @@ __all__ = [
     "formal_luroth_tree",
     "formal_pierce_tree",
     "formal_rational_tree",
-    "fractional_nicolian",
     "greedy_egyptian",
-    "half_nicolian",
     "hypercube_corner_rank",
     "int_from_base_digits",
     "int_from_digits",
     "int_to_digits",
-    "inverse_nicolian",
     "is_full_product_lattice",
-    "kth_power_nicolian",
     "legendre",
     "legendre_bitstream",
     "luroth",
     "multiplicative_order",
     "nico_leon_series",
-    "partial_nicolian",
     "pierce",
     "prime_blockwise_series",
     "primes_up_to",
@@ -145,3 +140,31 @@ __all__ = [
     "trace_formal_branch",
     "verify_certificate",
 ]
+
+_DEPRECATED_NICOLIAN_ALIASES: dict[str, str] = {
+    "bivariate_nicolian": "bivariate_residue",
+    "fractional_linear_nicolian": "fractional_linear_residue",
+    "fractional_nicolian": "fractional_modular_residue",
+    "half_nicolian": "half_modular_residue",
+    "inverse_nicolian": "inverse_modular_residue",
+    "iterated_inverse_nicolian": "iterated_inverse_residue",
+    "kth_power_nicolian": "kth_power_modular_residue",
+    "matrix_nicolian_gl2": "matrix_residue_gl2",
+    "partial_nicolian": "partial_modular_residue",
+    "power_nicolian": "power_residue",
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name == "nicolian":
+        return importlib.import_module(".nicolian", __name__)
+    target_name = _DEPRECATED_NICOLIAN_ALIASES.get(name)
+    if target_name is not None:
+        warnings.warn(
+            f"ceexp.{name} is deprecated since v1.6 and will be removed in v2.0; "
+            f"use ceexp.experimental.modular_residues.{target_name} instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return getattr(_modular_residues, target_name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

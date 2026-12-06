@@ -109,9 +109,9 @@ Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the cons
 - `ten_is_square_mod(p: int) -> bool` (exact mod-40 criterion for `(10/p) = +1`)
 - `rounding_identity_holds(p: int, d: int) -> bool` (checks `10^d - round(10^d/p) * p` equals centred residue)
 
-## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`, shim `ceexp.nicolian`)
+## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`, deprecated shim `ceexp.nicolian`)
 
-Rational and algebraic primitives from Papers 7–8 (including the Papers 6×7 discriminant bridge). Non-eponymous primary names live in `ceexp.experimental` (`ceexp.nicolian` re-exports backwards-compatible aliases without colliding with `ceexp.nicolian` as a module):
+Rational and algebraic primitives from Papers 7–8 (including the Papers 6×7 discriminant bridge). Non-eponymous primary names live in `ceexp.experimental` (`*_nicolian` aliases in `ceexp.nicolian` and legacy top-level `ceexp` attribute access are deprecated since `v1.6` with `DeprecationWarning` and scheduled for removal in `v2.0`):
 
 - `modular_residue_operator(b: int, n: int) -> Fraction`: standard residue operator $N_b(n) = (b^n \bmod n) / n$ (alias `nicolian`).
 - `inverse_modular_residue(b: int, n: int) -> Fraction`: inverse operator $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$ (alias `inverse_nicolian`).
