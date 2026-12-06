@@ -309,9 +309,19 @@ def verify_theorem_2_1_universal_manifold() -> None:
                 if C == 322:
                     assert l_terms[:7] == [322, 323, 322, 108, 3, 25907, 7]
             else:
-                assert l_terms[3:5] == [(C + 1) // 3, -(-(3 * C + 7) // 2)], (
-                    f"Luroth mod-2 mismatch C={C}: {l_terms}"
-                )
+                if C == 5:
+                    assert l_terms[:8] == [5, 6, 5, 2, 11, 13, 2, 2], (
+                        f"Luroth C=5 mismatch: {l_terms}"
+                    )
+                elif C % 6 == 2:
+                    assert l_terms[3:7] == [(C + 1) // 3, (3 * C + 8) // 2, 2, 2], (
+                        f"Luroth mod-6==2 mismatch C={C}: {l_terms}"
+                    )
+                else:
+                    assert C % 6 == 5 and C >= 11
+                    assert l_terms[3:6] == [(C + 1) // 3, (3 * C + 7) // 2, 3], (
+                        f"Luroth mod-6==5 mismatch C={C}: {l_terms}"
+                    )
 
     # Exact ceexp.certify_rational_interval check for Luroth((3 - sqrt(5))/2)
     lo3, hi3 = quad_rational_interval(3, -1, 2, 5, prec_bits=2048)
