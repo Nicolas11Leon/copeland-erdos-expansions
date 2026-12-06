@@ -1,26 +1,5 @@
 {
   "entries": {
-    "Co64": {
-      "author": "J. H. E. Cohn",
-      "title": "On square Fibonacci numbers",
-      "year": 1964,
-      "verified_against": "J. London Math. Soc. 39 (1964), 537-540; zbMATH 0121.04404",
-      "entry_sha256": "dcab196657129eadc6c4a4403da786981affc017d6e091e414201789e114013c"
-    },
-    "DK02": {
-      "author": "K. Dajani and C. Kraaikamp",
-      "title": "Ergodic Theory of Numbers",
-      "year": 2002,
-      "verified_against": "Carus Mathematical Monographs 29, MAA, 2002; Crossref DOI 10.5948/upo9781614440277",
-      "entry_sha256": "da00745636eb21fa4f80cc1352560b8031161b8973dd7d09795a076e8ade4aac"
-    },
-    "EP85": {
-      "author": "P. Erdos and C. Pomerance",
-      "title": "On the normal number of prime factors of phi(n)",
-      "year": 1985,
-      "verified_against": "Rocky Mountain J. Math. 15 (1985), 343-352; Crossref DOI 10.1216/rmj-1985-15-2-343",
-      "entry_sha256": "95a637882f098c796de9f211e0457f2945888544aadca25892e08cb572d792bb"
-    },
     "ERS58": {
       "author": "P. Erdos, A. Renyi, and P. Szusz",
       "title": "On Engel's and Sylvester's series",
@@ -31,13 +10,6 @@
         "28a3fe4e80df08959620fb303a93f27071c0fb80346a6545ebfce41fcf102234"
       ]
     },
-    "JV69": {
-      "author": "H. Jager and C. de Vroedt",
-      "title": "Luroth series and their ergodic properties",
-      "year": 1969,
-      "verified_against": "Indag. Math. 31 (1969), 31-42; Crossref DOI 10.1016/1385-7258(69)90023-7",
-      "entry_sha256": "c7bbca67d089e17b0bb80cf99de5b3ad67b3e76747d90cf359667ba14dc0fbbe"
-    },
     "KN74": {
       "author": "L. Kuipers and H. Niederreiter",
       "title": "Uniform Distribution of Sequences",
@@ -45,33 +17,12 @@
       "verified_against": "Wiley-Interscience, New York, 1974; ISBN 978-0-471-51045-1, zbMATH 0281.10001",
       "entry_sha256": "e064cf55c1fc3d0aa4c7f56a5f04961df877c9c389719372b35b93f513a6b736"
     },
-    "KP05": {
-      "author": "P. Kurlberg and C. Pomerance",
-      "title": "On the periods of linear congruential and power generators",
-      "year": 2005,
-      "verified_against": "Acta Arith. 119 (2005), 149-169; Crossref DOI 10.4064/aa119-2-2",
-      "entry_sha256": "a0eaf81fc559a355927bbdd67fc393ac340a3fa3769c0dd85559f191a3683352"
-    },
     "LMT93": {
       "author": "R. Lidl, G. L. Mullen, and G. Turnwald",
       "title": "Dickson Polynomials",
       "year": 1993,
       "verified_against": "Pitman Monographs and Surveys in Pure and Applied Mathematics 65, Longman, 1993; ISBN 978-0-582-09119-1",
       "entry_sha256": "f1e630c362846145ca907d7e270b385ba26dfd63fb194e9f6865b5a8ecd5515a"
-    },
-    "Mo12": {
-      "author": "P. Moree",
-      "title": "Artin's primitive root conjecture -- a survey",
-      "year": 2012,
-      "verified_against": "Integers 12 (2012), A13; zbMATH 1271.11002 and Crossref DOI 10.1515/integers-2012-0043",
-      "entry_sha256": "87752eccad8c495d6acc88d3e40e188c5c707804e053c0882d419b01c67c7f52"
-    },
-    "Na82": {
-      "author": "M. Nair",
-      "title": "On Chebyshev-type inequalities for primes",
-      "year": 1982,
-      "verified_against": "Amer. Math. Monthly 89 (1982), 126-129; Crossref DOI 10.1080/00029890.1982.11995398",
-      "entry_sha256": "a3a5a3836535596156acd5b813c800ef22be7ce9e7420ee832d8df8dadfb8780"
     },
     "OEIS": {
       "author": "OEIS Foundation Inc.",
@@ -87,13 +38,6 @@
       "verified_against": "Official software distribution v0.94 at https://pracrand.sourceforge.net (no DOI)",
       "entry_sha256": "d0ed6174b4d380eac2b5fa630dc906fdf7ec994e4c661d74d6a48b827c9c3def"
     },
-    "RS62": {
-      "author": "J. B. Rosser and L. Schoenfeld",
-      "title": "Approximate formulas for some functions of prime numbers",
-      "year": 1962,
-      "verified_against": "Illinois J. Math. 6 (1962), 64-94; Crossref DOI 10.1215/ijm/1255631807",
-      "entry_sha256": "ea5e7352f0d5025eb0250313b02f840ace21c992283b55a604c4efaa020d7684"
-    },
     "Ri66": {
       "author": "C. Richaud",
       "title": "Sur la resolution des equations x^2 - Ay^2 = 1",
@@ -105,25 +49,8 @@
       "author": "Rivlin",
       "title": "Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory",
       "year": 1990,
-      "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified by external audit and Wiley catalog.",
+      "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified against Wiley catalog.",
       "entry_sha256": "955d2ea1ca61732ededac0b4579f7a5773294b3cf7e5756ee9297517dcd59900"
-    },
-    "Sh86": {
-      "author": "J. O. Shallit",
-      "title": "Metric theory of Pierce expansions",
-      "year": 1986,
-      "verified_against": "Fibonacci Quart. 24 (1986), 22-40; Crossref DOI 10.1080/00150517.1986.12429786",
-      "entry_sha256": [
-        "7083625a1220c07cd3ce8e1506dc7e6e5a9897e498268b689863e9286a493f08",
-        "b8d854781719c5b5cf8b0aa70ede86edd3d21d495e37835f07b979e765e413d5"
-      ]
-    },
-    "St12": {
-      "author": "R. P. Stanley",
-      "title": "Enumerative Combinatorics, Volume 1",
-      "year": 2012,
-      "verified_against": "2nd ed., Cambridge Studies in Advanced Mathematics 49, Cambridge Univ. Press, 2012; ISBN 978-1-107-01542-5",
-      "entry_sha256": "025dd58b3256f8bf7d439efbc68a143068e13fb6d810cbb1184d0b6410678bae"
     }
   }
 }

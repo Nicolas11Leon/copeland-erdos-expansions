@@ -3,6 +3,9 @@ import unittest
 
 from ceexp import (blockwise_series, blocks, certified, certified_interval, copeland_erdos_digits, engel,
                    first_primes, greedy_egyptian, pierce)
+import ceexp._backend as _backend
+import ceexp.expansions as _exp
+from ceexp.expansions import _digits_to_mpz_or_int
 from ceexp.verify import engel_decimal, matching_digits, pierce_decimal, reconstruct
 
 DIGITS = copeland_erdos_digits(6000)
@@ -41,6 +44,31 @@ class TestExpansions(unittest.TestCase):
     def test_greedy_first_terms(self):
         terms = certified_interval(greedy_egyptian, DIGITS)
         self.assertEqual(terms[:5], [5, 29, 815, 725041, 857823500393])
+
+    def test_force_stdlib_disables_and_restores_backend(self):
+        prev_gmpy2 = _backend.gmpy2
+        prev_has_gmpy2 = _backend.HAS_GMPY2
+        prev_exp_gmpy2 = _exp.gmpy2
+        with _backend.force_stdlib():
+            self.assertIsNone(_backend.gmpy2)
+            self.assertFalse(_backend.HAS_GMPY2)
+            self.assertIsNone(_exp.gmpy2)
+            val = _digits_to_mpz_or_int("12345")
+            self.assertIs(type(val), int)
+            self.assertEqual(val, 12345)
+        self.assertIs(_backend.gmpy2, prev_gmpy2)
+        self.assertEqual(_backend.HAS_GMPY2, prev_has_gmpy2)
+        self.assertIs(_exp.gmpy2, prev_exp_gmpy2)
+        if prev_gmpy2 is not None:
+            self.assertIs(type(_digits_to_mpz_or_int("12345")), type(prev_gmpy2.mpz(12345)))
+
+        with self.assertRaises(RuntimeError):
+            with _backend.force_stdlib():
+                self.assertIsNone(_backend.gmpy2)
+                raise RuntimeError("boom")
+        self.assertIs(_backend.gmpy2, prev_gmpy2)
+        self.assertEqual(_backend.HAS_GMPY2, prev_has_gmpy2)
+        self.assertIs(_exp.gmpy2, prev_exp_gmpy2)
 
 
 class TestBlockwiseSeries(unittest.TestCase):
