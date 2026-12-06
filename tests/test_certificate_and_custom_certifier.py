@@ -1469,5 +1469,98 @@ assert sys.get_int_max_str_digits() == 640
         self.assertEqual(proc.returncode, 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
 
 
+class TestDecimalMapsAndBatchCertification(unittest.TestCase):
+    def test_certify_decimal_maps_matches_individual_and_parses_once(self) -> None:
+        digits_cases = [
+            ("", None),
+            ("000", None),
+            ("99", None),
+            ("23571113171923293137", None),
+            (copeland_erdos_digits(120), None),
+            (copeland_erdos_digits(120), 5),
+        ]
+        for digits, max_terms in digits_cases:
+            got = ceexp.certify_decimal_maps(digits, max_terms=max_terms)
+            self.assertEqual(
+                set(got.keys()),
+                {"engel", "pierce", "luroth", "continued_fraction", "greedy_egyptian"},
+            )
+            for algo, cert in got.items():
+                expected = certify_expansion(algo, digits, max_terms=max_terms)
+                self.assertEqual(cert, expected)
+                self.assertEqual(cert.terms_sha256, expected.terms_sha256)
+                self.assertEqual(cert.interval_sha256, expected.interval_sha256)
+                ver = verify_certificate(cert, strict_maximal=True)
+                self.assertTrue(ver.ok, ver)
+
+        # Subset + alias handling
+        sub = ceexp.certify_decimal_maps("2357111317", maps=["cf", "engel", "cf"])
+        self.assertEqual(list(sub.keys()), ["continued_fraction", "engel"])
+        self.assertEqual(sub["continued_fraction"], certify_expansion("continued_fraction", "2357111317"))
+        self.assertEqual(ceexp.certify_decimal_maps("2357", maps=[]), {})
+
+        # Verify digits string is parsed into an integer at most once across all 5 maps
+        digs = copeland_erdos_digits(80)
+        if _exp.gmpy2 is not None:
+            with mock.patch(
+                "ceexp.certificate._digits_to_mpz_or_int",
+                wraps=ceexp.certificate._digits_to_mpz_or_int,
+            ) as parse_spy:
+                res = ceexp.certify_decimal_maps(digs)
+            self.assertEqual(parse_spy.call_count, 1)
+        else:
+            with mock.patch(
+                "ceexp.certificate.int_from_digits",
+                wraps=ceexp.certificate.int_from_digits,
+            ) as parse_spy:
+                res = ceexp.certify_decimal_maps(digs)
+            self.assertEqual(parse_spy.call_count, 1)
+        self.assertEqual(len(res), 5)
+
+    def test_certify_decimal_maps_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            ceexp.certify_decimal_maps("2357", base=2)
+        with self.assertRaises(ValueError):
+            ceexp.certify_decimal_maps("2357", maps=["unknown_algo"])
+        with self.assertRaises(TypeError):
+            ceexp.certify_decimal_maps("2357", maps="engel")  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            ceexp.certify_decimal_maps("2357", strict_maximal="yes")  # type: ignore[arg-type]
+
+    def test_certify_batch_workers_and_fallback(self) -> None:
+        self.assertEqual(ceexp.certify_batch([]), [])
+        d1 = copeland_erdos_digits(60)
+        d2 = "999983"
+        single = ceexp.certify_batch([("engel", d1)])
+        self.assertEqual(single, [certify_expansion("engel", d1)])
+
+        tasks = [
+            ("engel", d1),
+            ("pierce", d1),
+            ("luroth", d2),
+            ("continued_fraction", d1),
+            ("greedy_egyptian", d2),
+        ]
+        expected = [certify_expansion(algo, digs) for algo, digs in tasks]
+
+        res_seq = ceexp.certify_batch(tasks, max_workers=1)
+        self.assertEqual(res_seq, expected)
+
+        res_par = ceexp.certify_batch(tasks, max_workers=2)
+        self.assertEqual(res_par, expected)
+        for cert in res_par:
+            self.assertTrue(verify_certificate(cert, strict_maximal=True).ok)
+
+    def test_certify_batch_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            ceexp.certify_batch([("engel", "2357")], max_workers=0)
+        with self.assertRaises(TypeError):
+            ceexp.certify_batch([("engel", "2357")], max_workers=True)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            ceexp.certify_batch([("engel", "2357")], strict_maximal=1)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            ceexp.certify_batch([("bad_algo", "2357")])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ Definitions (x > 0):
   Greedy (Fibonacci-Sylvester) Egyptian fraction:
            x = 1/g1 + 1/g2 + ...,  g_k = ceil(1/x_k),  x_{k+1} = x_k - 1/g_k
 """
+# Internal lab note: "Leonian" multi-map interval engine (source-only).
 from __future__ import annotations
 
 import functools
@@ -103,6 +104,11 @@ def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, .
 
 
 def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
+    """Engel expansion of n/d with precision-budget guard truncation.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -120,6 +126,11 @@ def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list
 
 
 def pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
+    """Pierce expansion of n/d in (0, 1) with precision-budget guard truncation.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     if not 0 < n < d:
         raise ValueError("Pierce expansion needs 0 < x < 1")
@@ -139,6 +150,11 @@ def pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> lis
 
 
 def greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]:
+    """Greedy (Fibonacci-Sylvester) Egyptian fraction expansion of n/d.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -799,6 +815,9 @@ def certified_interval(
       - Passing a custom ``expansion`` callable without ``interval_certifier``
         preserves backward-compatible endpoint comparison and emits a
         ``UserWarning`` unless ``assume_interval_cylinders=True`` is explicitly set.
+
+    Guarantee: Certified (built-in maps and ``interval_certifier``); Heuristic
+    when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     _validate_certifier_args(expansion, interval_certifier)
     _validate_decimal_digits(digits)
@@ -903,6 +922,9 @@ def certified_base_interval(
     custom maps, pass ``expansion=None`` with an exact
     ``interval_certifier(lo, hi, max_terms)``, or set
     ``assume_interval_cylinders=True`` to silence the ``UserWarning``.
+
+    Guarantee: Certified (built-in maps and ``interval_certifier``); Heuristic
+    when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     _validate_certifier_args(expansion, interval_certifier)
     bd_tuple = _validate_base_digits(base_digits, base)
@@ -961,6 +983,8 @@ def certified(
     """Deprecated heuristic check: terms that agree when precision is cut by `ratio`.
 
     Use ``certified_interval`` for a formal mathematical proof of every returned term.
+
+    Guarantee: Heuristic (deprecated precision-halving check).
     """
     warnings.warn(
         "certified() is a precision-halving heuristic; use certified_interval() for a "
@@ -975,7 +999,11 @@ def certified(
 
 
 def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
-    """Luroth expansion: a_k = ceil(1/x_k) for x_k < 1 (and a(1) = 2), x_{k+1} = (a_k - 1)(a_k x_k - 1)."""
+    """Luroth expansion: a_k = ceil(1/x_k) for x_k < 1 (and a(1) = 2), x_{k+1} = (a_k - 1)(a_k x_k - 1).
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -996,7 +1024,11 @@ def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> lis
 
 
 def continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
-    """Regular continued fraction [a_0; a_1, ...] via Euclidean division."""
+    """Regular continued fraction [a_0; a_1, ...] via Euclidean division.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -1018,7 +1050,10 @@ def continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int 
 def detect_constant_runs(
     terms: Sequence[int], min_length: int = 2
 ) -> list[tuple[int, int, int]]:
-    """Return ``(start_0based, length, value)`` for maximal constant runs of length >= `min_length`."""
+    """Return ``(start_0based, length, value)`` for maximal constant runs of length >= `min_length`.
+
+    Guarantee: Exact.
+    """
     if min_length < 2:
         raise ValueError("min_length must be >= 2")
     n = len(terms)
@@ -1037,7 +1072,10 @@ def detect_constant_runs(
 def detect_periodic_echoes(
     terms: Sequence[int], min_repeats: int = 3, max_period: int = 12
 ) -> list[tuple[int, int, tuple[int, ...]]]:
-    """Return ``(start_0based, repeats, cycle)`` for contiguous primitive periodic blocks (period >= 2)."""
+    """Return ``(start_0based, repeats, cycle)`` for contiguous primitive periodic blocks (period >= 2).
+
+    Guarantee: Exact.
+    """
     if min_repeats < 2:
         raise ValueError("min_repeats must be >= 2")
     if max_period < 2:

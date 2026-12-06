@@ -6,8 +6,10 @@ rational interval ``[lo_num / den, hi_num / den]``, together with SHA-256 digest
 both the interval specification and the certified term sequence, JSON serialization,
 and stateless independent verification (``verify_certificate``).
 """
+# Internal lab note: "Nicolian" / "Leonian" certification pipeline artifacts (source-only).
 from __future__ import annotations
 
+import concurrent.futures
 import functools
 import hashlib
 import json
@@ -22,6 +24,9 @@ from . import expansions as _exp
 from .constant import int_from_base_digits, int_from_digits, int_to_digits
 from .expansions import (
     _ceil_div_rem,
+    _certified_block_recursive,
+    _certified_cf_block_recursive,
+    _certified_greedy_digits,
     _certify_greedy_interval,
     _certify_rec,
     _certify_rec_cf,
@@ -567,6 +572,9 @@ def certify_expansion(
     Accepts either a built-in algorithm name (``"engel"``, ``"pierce"``, ``"luroth"``,
     ``"continued_fraction"``, ``"greedy_egyptian"``), a callable expansion function, or
     ``expansion=None`` together with an exact ``interval_certifier(lo, hi, max_terms)``.
+
+    Guarantee: Certified (for built-in maps and ``interval_certifier``); Heuristic
+    when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     from . import __version__
 
@@ -673,6 +681,9 @@ def certify_rational_interval(
     ``digits=None`` and ``base_digits=None``) in the returned ``ExpansionCertificate``,
     allowing ``verify_certificate`` to verify built-in maps strictly from the stored JSON
     rational bounds without any external callback.
+
+    Guarantee: Certified (for built-in maps and ``interval_certifier``); Heuristic
+    when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     from . import __version__
 
@@ -906,6 +917,8 @@ def verify_certificate(
          certified prefixes) or ``ok=False, status="NON_MAXIMAL_PREFIX"`` when
          ``strict_maximal=True``; any differing or excess term yields
          ``"TERMS_MISMATCH"``.
+
+    Guarantee: Certified (stateless cryptographic and interval re-certification).
     """
     if expansion is not None and interval_certifier is not None:
         raise ValueError("pass either expansion or interval_certifier, not both")
@@ -1218,9 +1231,203 @@ def verify_certificate(
     )
 
 
+def _certify_decimal_prefix_or_full(
+    algo_name: str,
+    digits: str,
+    max_terms: int,
+    get_bounds: Callable[[], tuple[int, int, int]],
+) -> list[int]:
+    """Use prefix-doubling for finite ``max_terms``, falling back to shared parsed bounds."""
+    k = 32
+    n_len = len(digits)
+    while k * 16 < n_len * 15:
+        prefix = digits[:k]
+        if algo_name == "continued_fraction":
+            res = _certified_cf_block_recursive(prefix, max_terms=max_terms)
+        elif algo_name == "greedy_egyptian":
+            res = _certified_greedy_digits(prefix, max_terms=max_terms)
+        else:
+            res = _certified_block_recursive(algo_name, prefix, max_terms=max_terms)
+        if len(res) >= max_terms:
+            return res[:max_terms]
+        k *= 2
+    lo_v, hi_v, den_v = get_bounds()
+    return _recertify_rational_interval(algo_name, lo_v, hi_v, den_v, max_terms)
+
+
+def certify_decimal_maps(
+    digits: str,
+    maps: Sequence[str] | None = None,
+    *,
+    base: int = 10,
+    max_terms: int | None = None,
+    strict_maximal: bool = True,
+) -> dict[str, ExpansionCertificate]:
+    """Certify multiple built-in maps over the same decimal interval in a single pass.
+
+    Parses ``digits`` into an exact integer and computes ``base ** len(digits)`` at
+    most once, reusing the shared rational interval ``(lo, lo + 1, den)`` and
+    canonical interval strings across every requested map instead of re-parsing
+    ``digits`` for each map.
+
+    Guarantee: Certified (builtin_interval_cylinder for all built-in maps).
+    """
+    from . import __version__
+
+    if not isinstance(strict_maximal, bool):
+        raise TypeError(f"strict_maximal must be bool, got {type(strict_maximal).__name__}")
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    if not isinstance(digits, str):
+        raise TypeError(f"digits must be str, got {type(digits).__name__}")
+    if base != 10:
+        raise ValueError(
+            "string digits are only supported for base=10; pass a Sequence[int] to certify_expansion"
+        )
+    _validate_decimal_digits(digits)
+    max_terms = _validate_max_terms(max_terms)
+
+    if maps is None:
+        selected_maps = tuple(_BUILTIN_ALGORITHMS.keys())
+    else:
+        if isinstance(maps, (str, bytes)):
+            raise TypeError("maps must be a sequence of algorithm names, not str/bytes")
+        resolved: list[str] = []
+        seen: set[str] = set()
+        for raw_name in maps:
+            if not isinstance(raw_name, str):
+                raise TypeError(f"map name must be str, got {type(raw_name).__name__}")
+            key = _ALGORITHM_ALIASES.get(raw_name, raw_name)
+            if key not in _BUILTIN_ALGORITHMS:
+                valid = ", ".join(sorted(_BUILTIN_ALGORITHMS))
+                raise ValueError(f"unknown algorithm {raw_name!r}; expected one of: {valid}")
+            if key not in seen:
+                seen.add(key)
+                resolved.append(key)
+        selected_maps = tuple(resolved)
+
+    if not selected_maps:
+        return {}
+
+    n_len = len(digits)
+    if n_len == 0:
+        lo_num, hi_num, den_str = "0", "1", "1"
+    else:
+        lo_num = digits.lstrip("0") or "0"
+        hi_num = _increment_decimal_str(digits)
+        den_str = "1" + "0" * n_len
+
+    engine = _active_engine()
+    parsed_bounds: tuple[int, int, int] | None = None
+
+    def _get_bounds() -> tuple[int, int, int]:
+        nonlocal parsed_bounds
+        if parsed_bounds is None:
+            if _exp.gmpy2 is not None:
+                lo_v = _digits_to_mpz_or_int(digits)
+                den_v = _exp.gmpy2.mpz(base) ** n_len
+            else:
+                lo_v = int_from_digits(digits)
+                den_v = base ** n_len
+            parsed_bounds = (lo_v, lo_v + 1, den_v)
+        return parsed_bounds
+
+    results: dict[str, ExpansionCertificate] = {}
+    for algo_name in selected_maps:
+        if n_len == 0 or max_terms == 0:
+            terms_list: list[int] = []
+        elif max_terms is not None and max_terms > 0 and n_len > 64:
+            terms_list = _certify_decimal_prefix_or_full(
+                algo_name, digits, max_terms, _get_bounds
+            )
+        else:
+            lo_v, hi_v, den_v = _get_bounds()
+            terms_list = _recertify_rational_interval(algo_name, lo_v, hi_v, den_v, max_terms)
+
+        terms_tuple = tuple(int(t) for t in terms_list)
+        results[algo_name] = ExpansionCertificate(
+            algorithm=algo_name,
+            base=base,
+            digits=digits,
+            base_digits=None,
+            lo_num=lo_num,
+            hi_num=hi_num,
+            den=den_str,
+            max_terms=max_terms,
+            terms=terms_tuple,
+            terms_sha256=_compute_terms_sha256(terms_tuple),
+            interval_sha256=_compute_interval_sha256(
+                algo_name,
+                base,
+                lo_num,
+                hi_num,
+                den_str,
+                max_terms,
+                GUARANTEE_BUILTIN,
+                None,
+            ),
+            ceexp_version=__version__,
+            engine=engine,
+            guarantee_level=GUARANTEE_BUILTIN,
+            guard=None,
+            schema_version=SCHEMA_VERSION,
+        )
+    return results
+
+
+def _certify_batch_worker(task: tuple[str, str]) -> ExpansionCertificate:
+    """Module-level picklable worker for ``certify_batch``."""
+    expansion, digits = task
+    return certify_expansion(expansion, digits)
+
+
+def certify_batch(
+    tasks: Sequence[tuple[str, str]],
+    *,
+    max_workers: int | None = None,
+    strict_maximal: bool = True,
+) -> list[ExpansionCertificate]:
+    """Certify a batch of ``(expansion, digits)`` tasks, optionally in parallel processes.
+
+    Uses ``concurrent.futures.ProcessPoolExecutor`` when ``len(tasks) > 1`` and
+    ``max_workers != 1``, falling back cleanly to in-process execution when
+    ``len(tasks) <= 1`` or ``max_workers == 1``.
+
+    Guarantee: Certified (builtin_interval_cylinder for built-in maps).
+    """
+    if not isinstance(strict_maximal, bool):
+        raise TypeError(f"strict_maximal must be bool, got {type(strict_maximal).__name__}")
+    if max_workers is not None:
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int):
+            raise TypeError(f"max_workers must be int or None, got {type(max_workers).__name__}")
+        if max_workers < 1:
+            raise ValueError(f"max_workers must be >= 1, got {max_workers}")
+
+    task_list: list[tuple[str, str]] = []
+    for item in tasks:
+        if not isinstance(item, tuple) or len(item) != 2:
+            raise ValueError("each task must be a (expansion, digits) 2-tuple")
+        expansion, digits = item
+        if not isinstance(expansion, str) or not isinstance(digits, str):
+            raise TypeError("each task must be a (str, str) tuple of (expansion, digits)")
+        _resolve_expander(expansion, None, None, None, None)
+        _validate_decimal_digits(digits)
+        task_list.append((expansion, digits))
+
+    if not task_list:
+        return []
+    if len(task_list) <= 1 or max_workers == 1:
+        return [_certify_batch_worker(task) for task in task_list]
+
+    with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
+        return list(executor.map(_certify_batch_worker, task_list))
+
+
 __all__ = [
     "CertificateVerification",
     "ExpansionCertificate",
+    "certify_batch",
+    "certify_decimal_maps",
     "certify_expansion",
     "certify_rational_interval",
     "verify_certificate",
