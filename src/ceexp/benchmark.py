@@ -31,7 +31,7 @@ from .constant import (
     int_from_digits,
     int_to_digits,
 )
-from ._backend import gmpy2 as _gmpy2
+from . import _backend
 from .expansions import (
     certified_interval,
     continued_fraction,
@@ -226,7 +226,7 @@ def run_benchmark(
     cases: dict[str, Any] = {}
     report: dict[str, Any] = {
         "n_digits": n_digits,
-        "backend": "gmpy2" if _gmpy2 is not None else "python-int",
+        "backend": "gmpy2" if _backend.gmpy2 is not None else "python-int",
         "mpmath_version": getattr(mpmath, "__version__", None),
         "cases": cases,
     }
@@ -355,7 +355,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 f"({data['certified_elapsed_ms']:.0f}ms{mem_str}) -> {summary}"
             )
     print(f"Saved report to {out_path}")
-    if _gmpy2 is None:
+    if _backend.gmpy2 is None:
         print('Tip: install optional GMP acceleration (`pip install "ceexp[fast]"`) for up to 8x faster certification.')
 
 

@@ -6,7 +6,6 @@ rational interval ``[lo_num / den, hi_num / den]``, together with SHA-256 digest
 both the interval specification and the certified term sequence, JSON serialization,
 and stateless independent verification (``verify_certificate``).
 """
-# Internal lab note: "Nicolian" / "Leonian" certification pipeline artifacts (source-only).
 from __future__ import annotations
 
 import concurrent.futures
