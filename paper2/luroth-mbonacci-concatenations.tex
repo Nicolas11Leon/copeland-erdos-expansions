@@ -35,40 +35,23 @@
 \begin{document}
 
 \begin{abstract}
-We elevate our earlier Pierce--Engel classification of base-$b$ concatenation constants~\cite{LP26}
-into a unified structural theory covering all three classical unit-fraction expansions (Pierce,
-Engel, and L\"uroth). First, we prove a general \emph{if and only if} perturbation theorem for
-L\"uroth expansions covering both perturbation signs and valid for all real
-$x = r \mp \Delta \in (0, 1)$ without requiring irrationality: finite L\"uroth rationals exhibit
-an asymmetric dichotomy (left perturbations trigger a $+1$ jump followed by an exact run of
-$M = \lfloor -\log_2 \delta \rfloor$ consecutive $2$'s; right perturbations preserve the full
-prefix and emit a single giant denominator), while eventually periodic rationals entering any
-$q$-cycle $C = [c_0, \dots, c_{q-1}]$ ($q \ge 1$, not all~$2$) induce exact two-sided trapping with
-opposite exit directions and sharp $\Lambda$-adic thresholds. Applied to base-$b$ Champernowne
-constants $C_b$ via closed-form block approximants $R_{b,k}$, this predicts with zero integer error
-every certified anomaly across $b \in \{2, 4, 6, 8, 9, 10, 12, 16\}$---including $5{,}046$
-consecutive $2$'s in $C_9$, $1{,}866$ in $C_{16}$, $85$ consecutive $8$'s in $C_{10}$, and $127$
-consecutive repeats of $[2, 9]$ in $C_{12}$---whereas $\mathrm{CE}_b$ ($2 \le b \le 60$) matches
-the i.i.d.\ L\"uroth--Khinchin baseline. Second, resolving the open observation of~\cite{LP26}, we
-prove that for every $m \ge 3$ and $b \ge m$, the $m$-bonacci generating rational $b^{m-1}/D_m(b)$
-has universal $4$-term Pierce prefix $[b-2,\, b-1,\, b,\, (D_m(b)-(b-m))/(b-1)]$ with fifth
-remainder $r_5 = D_m(m) \bmod (b-m)$, where $D_m(m) = ((m-2)m^m + 1)/(m-1)$, yielding exact
-length-$4$/$5$ criteria and eventual periodicity for $b > m + D_m(m)$. Third, we establish a
-unified formal Laurent theory in $\mathbb{Q}((t))$ ($t = 1/b$) for arbitrary nonnegative integer
-concatenations $(u_n)$: on each congruence branch at fixed index $k$, Pierce and Engel denominators
-obey a \emph{quasipolynomial--jump/run dichotomy} (growing quasipolynomially with non-decreasing
-degree, or terminating formally iff $\sum u_n t^n \in \mathbb{Q}(t)$ has finite branch-specific
-expansion, triggering a super-polynomial jump or constant run), proving that both $b_k(\mathrm{CE}_b)$
-and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial for \emph{every} fixed
-$k \ge 1$. In sharp contrast, L\"uroth expansions undergo \emph{formal order-$0$ collapse}: we
-prove that for every even $b \ge 8$ (sharp) and every odd $b \ge 9$ (sharp), the L\"uroth expansion
-of $\mathrm{CE}_b$ begins with $[b/2, 2, 3]$ or $[(b-1)/2, 5]$ followed by an exact logarithmic run
-of $\lfloor \log_2((b-3)/3) \rfloor$ or $\lfloor \log_2((b-4)/5) \rfloor$ consecutive $2$'s, so
-$a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all sufficiently large
-$b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
-$b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
-$b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.8}.
+We establish a unified theory of Pierce, Engel, and L\"uroth expansions for base-$b$
+concatenation constants, resolving the open questions of~\cite{LP26}. First, in $\mathbb{Q}((t))$
+($t = 1/b$), Pierce and Engel denominators of arbitrary nonnegative integer concatenations obey a
+\emph{quasipolynomial--jump/run dichotomy} on each congruence branch: they either grow
+quasipolynomially with non-decreasing degree, or trigger a super-polynomial jump (Pierce) or
+constant run (Engel) iff the formal series terminates rationally. Consequently, $b_k(\mathrm{CE}_b)$
+and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial for every fixed $k \ge 1$,
+with $9$-prime polynomial thresholds certifying $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and
+$b_4(\mathrm{CE}_b)$ ($b \equiv 3, 5 \pmod 6$, $b \ge 81, 245$). Second, L\"uroth expansions
+undergo \emph{order-$0$ collapse}: a general \emph{if and only if} perturbation theorem explains
+every Champernowne anomaly $C_b$ versus the i.i.d.\ baseline of $\mathrm{CE}_b$, while for
+$\mathrm{CE}_b$ every even $b \ge 8$ and odd $b \ge 9$ begins with $[b/2, 2, 3]$ or $[(b-1)/2, 5]$
+followed by an exact logarithmic run of $2$'s and closed-form post-run denominator
+$A(b_k) = 2 + \lfloor t/h - \kappa_c/h^2 \rfloor$, giving $O(\sqrt{t})$ block sums. Third, for
+every $m \ge 3$ and $b \ge m$, the $m$-bonacci rational $b^{m-1}/D_m(b)$ has universal $4$-term
+Pierce prefix and fifth remainder $r_5 = D_m(m) \bmod (b - m)$, yielding exact length-$4/5$
+criteria and eventual periodicity. All results are verified in \texttt{ceexp v1.4.8}.
 \end{abstract}
 
 \maketitle
@@ -261,7 +244,7 @@ $C_{16}$ & $R_{16,2}$ & Finite ($L=64$) & Run of $2$'s at pos.\ $64$ & 1866 & 18
 \label{tab:luroth-cb}
 \end{table}
 
-By the ergodic theorem for L\"uroth series~\cite{JV69,DK02}, for Lebesgue-almost every
+By the ergodic theorem for L\"uroth series~\cite{JV69,BBDK96,DK02}, for Lebesgue-almost every
 $x \in (0, 1)$ the digits $a_k(x)$ are i.i.d.\ with $\mathbb{P}(a_k = n) = \frac{1}{n(n-1)}$ and
 satisfy $\lim_{K \to \infty} \frac{1}{K}\sum_{k=1}^K \ln a_k = \sum_{n=2}^\infty \frac{\ln n}{n(n-1)} \approx 1.257747$.
 Sweeping $\mathrm{CE}_b$ across all $59$ bases $2 \le b \le 60$ at $N = 15{,}000$ decimal digits
@@ -436,7 +419,7 @@ produce super-polynomial Pierce jumps and constant Engel runs) with prime concat
 $\mathrm{CE}_b$ (which produce residue-class polynomial formulas modulo $2, 6, 18, 42$). We now
 prove a unified structural theory in the field of formal Laurent series $\mathbb{Q}((t))$
 ($t = 1/b$) covering all three classical expansions: Pierce and Engel obey a shared
-quasipolynomial--jump/run dichotomy with non-decreasing degree, whereas L\"uroth undergoes a
+quasipolynomial--jump/run dichotomy~\cite[Ch.~4]{St12} with non-decreasing degree, whereas L\"uroth undergoes a
 striking collapse to order~$0$.
 
 \begin{theorem}[Unified quasipolynomial--jump/run dichotomy for Pierce and Engel]\label{thm:dichotomy}
@@ -926,18 +909,54 @@ giving $h^2 R < (6h + 49 + 36/h)/b$. Checking the three cases for odd $h$:
 (iv)~$h \ge 7$: $h \nmid 3 \cdot 2^m$ and $6/h^2 < 1/h$ force $1 - \{X\} \ge 1/h$, while
 $hR < (6 + 49/7 + 36/49)/100 < 14/100 < 1$.
 
-\emph{Odd case ($c = 5$, $\kappa_5 = 14$, $t = b - h - 4$, $b \ge 325$):} writing
-$N_{\mathrm{odd}}(b) := b^5 - t(b^4 + 4b^3 + 2b^2 + 23b - 33 - (b - 3)(b - 1)\varepsilon) > h b^4$,
-direct expansion yields
+\emph{Odd case ($c = 5$, $\kappa_5 = 14$, $t = b - h - 4$, $b \ge 325$, $1 \le h \le t - 1$):} writing
+$N_{\mathrm{odd}}(b) := b^5 - t(b^4 + 4b^3 + 2b^2 + 23b - 33 - (b - 3)(b - 1)\varepsilon)$, the
+difference $N_{\mathrm{odd}}(b) - h b^4$ is affine-linear in $\varepsilon$ with positive slope
+$t(b - 3)(b - 1) > 0$; since $\varepsilon > 13/b$, evaluating at $\varepsilon = 13/b$ yields
+\[
+  N_{\mathrm{odd}}(b) - h b^4
+  > (4h + 14)b^3 + (2h - 2)b^2 + (10h + 21)b + (19h + 115) - \frac{39h + 156}{b} > 0
+\]
+for every $b \ge 325$ and $h \ge 1$ (since $2h - 2 \ge 0$ and $(19h + 115) > (39h + 156)/b$).
+Hence $N_{\mathrm{odd}}(b) > h b^4 > 0$. Setting
+$P(\varepsilon) := h^2 b^5 - (bh - 4h - 14)N_{\mathrm{odd}}(b)$, direct expansion yields
 \begin{align*}
-  h^2 b^5 - (bh - 4h - 14)N_{\mathrm{odd}}(b)
+  P(\varepsilon)
   &= (14h^2 + 127h + 196)b^3 - (15h^2 + 157h + 210)b^2 \\
   &\quad + (125h^2 + 954h + 1750)b - (132h^2 + 990h + 1848) \\
   &\quad - (bh - 4h - 14)t(b - 3)(b - 1)\varepsilon.
 \end{align*}
-Checking the two endpoints $\varepsilon = 13/b$ and $\varepsilon = 14/b$ on this explicit integer
-polynomial for $b \ge 325$ (and $1 \le h < b/2$) shows that it is strictly positive for all
-$h \ge 1$ ($R > 0$) and satisfies $h^2 R < (14h + 114 + 196/h)/b$. Checking all odd $h$:
+For every $b \ge 325$ and every valid $h \in \{1, 3, \dots, t - 1\}$ (so $t = b - h - 4 \ge 2$ and
+$bh - 4h - 14 = h(b - 4) - 14 \ge 307 > 0$), the coefficient $-(bh - 4h - 14)t(b - 3)(b - 1)$
+is strictly negative; thus $P(\varepsilon)$ is affine-linear and strictly decreasing in
+$\varepsilon$. Because $13/b < \varepsilon < 14/b$, strict monotonicity gives
+$P(14/b) < P(\varepsilon) < P(13/b)$, and we bound both endpoints algebraically for all
+$b \ge 325$ and $h \ge 1$:
+\begin{itemize}
+  \item \emph{Lower endpoint ($\varepsilon = 14/b$):} grouping by powers of $h$ gives
+    \begin{align*}
+      P(14/b)
+      &= \Bigl(14b^3 - b^2 + 13b + 134 - \frac{168}{b}\Bigr)h^2
+       + \Bigl(113b^3 + 11b^2 + 44b + 1026 - \frac{1260}{b}\Bigr)h \\
+      &\quad + \Bigl(196b^3 - 14b^2 + 182b + 1876 - \frac{2352}{b}\Bigr) > 0,
+    \end{align*}
+    because each parenthesized coefficient of $h^2$, $h$, and $1$ is strictly positive for all
+    $b \ge 325$ (indeed already for $b \ge 2$). Hence $P(\varepsilon) > P(14/b) > 0$, giving $R > 0$.
+  \item \emph{Upper endpoint ($\varepsilon = 13/b$):} subtracting $P(13/b)$ from
+    $(14h^2 + 114h + 196)b^3$ and grouping by powers of $h$ gives
+    \begin{align*}
+      (14h^2 + 114h + 196)b^3 - P(13/b)
+      &= \Bigl(2b^2 - 21b - 115 + \frac{156}{b}\Bigr)h^2
+       + \Bigl(b^2 - 109b - 882 + \frac{1170}{b}\Bigr)h \\
+      &\quad + \Bigl(28b^2 - 294b - 1610 + \frac{2184}{b}\Bigr) > 0
+    \end{align*}
+    for all $b \ge 325$ and $h \ge 1$, since $2b^2 - 21b - 115 > 0$,
+    $b^2 - 109b - 882 = b(b - 109) - 882 \ge 325 \cdot 216 - 882 > 0$, and
+    $28b^2 - 294b - 1610 > 0$. Therefore $P(\varepsilon) < P(13/b) < (14h^2 + 114h + 196)b^3$;
+    dividing by $h^2 N_{\mathrm{odd}}(b) > h^3 b^4$ yields
+    $h^2 R < (14h + 114 + 196/h)/b$.
+\end{itemize}
+Checking all odd $h$:
 (i)~$h = 1$: $R < 324/325 < 1 = 1 - \{X\}$;
 (ii)~$h = 5$: $1 - \{X\} = 14/25$ while $25R < 223.2/325 < 1$;
 (iii)~$h \in \{3, 7, 9, 11, 13\}$: $1 - \{X\} \ge 1/h^2$ while
@@ -1055,6 +1074,12 @@ fractions, formal Laurent branching in $\mathbb{Q}((t))$ for Pierce, Engel, and 
 expansions, and run/echo detectors. Source repository:
 \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}.
 
+\subsection*{Acknowledgements}
+The exact closed-form post-run L\"uroth denominator formula in Theorem~\ref{thm:luroth-exact-formula}
+(together with its periodic correction structure) was discovered computationally from certified
+experimental data generated with \texttt{ceexp} before being proved analytically. The author also
+thanks the maintainers of the OEIS and the open-source Python and \texttt{gmpy2} communities.
+
 \subsection*{Disclosure statement}
 The author reports there are no competing interests to declare.
 
@@ -1067,6 +1092,9 @@ approved by the author, who takes full responsibility for the content of the pub
 
 {\raggedright
 \begin{thebibliography}{9}
+\bibitem{BBDK96} R.~Barrionuevo, R.~M. Burton, K.~Dajani, and C.~Kraaikamp,
+  \emph{Ergodic properties of generalized L\"uroth series}, Acta Arith. \textbf{74} (1996),
+  no.~4, 311--327. \doi{10.4064/aa-74-4-311-327}
 \bibitem{DK02} K.~Dajani and C.~Kraaikamp, \emph{Ergodic Theory of Numbers}, Carus Mathematical
   Monographs \textbf{29}, Mathematical Association of America, Washington, DC, 2002.
 \bibitem{ES91} P.~Erd\H{o}s and J.~O. Shallit, \emph{New bounds on the length of finite Pierce and Engel series},
@@ -1079,6 +1107,8 @@ approved by the author, who takes full responsibility for the content of the pub
   Zenodo (2026), Version 1.0. \doi{10.5281/zenodo.24693622}
 \bibitem{Lu83} J.~L\"uroth, \emph{Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe},
   Math. Ann. \textbf{21} (1883), 411--423. \doi{10.1007/BF01443883}
+\bibitem{St12} R.~P. Stanley, \emph{Enumerative Combinatorics, Volume~1}, 2nd ed., Cambridge
+  Studies in Advanced Mathematics \textbf{49}, Cambridge University Press, Cambridge, 2012.
 \end{thebibliography}
 }
 
