@@ -14,12 +14,12 @@ from ceexp import (
     certify_rational_interval,
     fibonacci_triple_residual,
     first_primes,
-    lucas_sequence,
-    nth_root_chain,
     quad_rational_interval,
     quadratic_unit_expansions,
     verify_certificate,
 )
+from ceexp.experimental import lucas_sequence, nth_root_chain
+from ceexp import rootchains as rootchains_shim
 
 
 class TestRootChains(unittest.TestCase):
@@ -202,6 +202,11 @@ class TestRootChains(unittest.TestCase):
         res_a3 = nth_root_chain(primes, m=3, base=1, model="A")
         self.assertEqual(res_a3.root_order, 3)
         self.assertTrue(all(c in (0, 1) for c in res_a3.carries))
+
+        # Backwards-compatibility shim `ceexp.rootchains` re-exports experimental symbols
+        self.assertIs(rootchains_shim.certified_root_chain, certified_root_chain)
+        self.assertIs(rootchains_shim.lucas_sequence, lucas_sequence)
+        self.assertIs(rootchains_shim.nth_root_chain, nth_root_chain)
 
     def test_validation_errors(self) -> None:
         with self.assertRaises(TypeError):
