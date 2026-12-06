@@ -109,28 +109,34 @@ Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the cons
 - `ten_is_square_mod(p: int) -> bool` (exact mod-40 criterion for `(10/p) = +1`)
 - `rounding_identity_holds(p: int, d: int) -> bool` (checks `10^d - round(10^d/p) * p` equals centred residue)
 
-## Nicolian Operator Family & Vectorial Lattices (`ceexp.nicolian`)
+## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`, shim `ceexp.nicolian`)
 
-Exact rational and algebraic primitives from Paper 7 (including the Papers 6×7 discriminant bridge):
+Rational and algebraic primitives from Papers 7–8 (including the Papers 6×7 discriminant bridge). Non-eponymous primary names live in `ceexp.experimental` (`ceexp.nicolian` re-exports backwards-compatible aliases without colliding with `ceexp.nicolian` as a module):
 
-- `nicolian(b: int, n: int) -> Fraction`: standard Nicolian $N_b(n) = (b^n \bmod n) / n$.
-- `inverse_nicolian(b: int, n: int) -> Fraction`: inverse Nicolian $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$.
-- `kth_power_nicolian(b: int, k: int, n: int) -> Fraction`: $k$-th power Nicolian $N_b^{[k]}(n) = (b^{n^k} \bmod n) / n$.
-- `half_nicolian(b: int, n: int) -> Fraction`: Half-Nicolian $N_b^{(1/2)}(n) = (b^{\lfloor n/2 \rfloor} \bmod n) / n$.
-- `fractional_nicolian(b: int, x: int, n: int) -> Fraction`: fractional Nicolian $N_b^{(1/x)}(n) = (b^{\lfloor (n-1)/x \rfloor} \bmod n) / n$.
-- `partial_nicolian(bases: Sequence[int], n: int, *, active_axes: Sequence[int] | None = None, mode: str = "standard", k: int = 1, x: int = 2) -> tuple[Fraction, ...]`: evaluates vectorial (`active_axes=None`) or partial (`active_axes` subset of axes) Nicolian operators in $[0, 1)^d$ across any of the five modes.
+- `modular_residue_operator(b: int, n: int) -> Fraction`: standard residue operator $N_b(n) = (b^n \bmod n) / n$ (alias `nicolian`).
+- `inverse_modular_residue(b: int, n: int) -> Fraction`: inverse operator $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$ (alias `inverse_nicolian`).
+- `kth_power_modular_residue(b: int, k: int, n: int) -> Fraction`: $k$-th power operator $N_b^{[k]}(n) = (b^{n^k} \bmod n) / n$ (alias `kth_power_nicolian`).
+- `half_modular_residue(b: int, n: int) -> Fraction`: half-order operator $N_b^{(1/2)}(n) = (b^{\lfloor n/2 \rfloor} \bmod n) / n$ (alias `half_nicolian`).
+- `fractional_modular_residue(b: int, x: int, n: int) -> Fraction`: fractional operator $N_b^{(1/x)}(n) = (b^{\lfloor (n-1)/x \rfloor} \bmod n) / n$ (alias `fractional_nicolian`).
+- `partial_modular_residue(bases: Sequence[int], n: int, *, active_axes: Sequence[int] | None = None, mode: str = "standard", k: int = 1, x: int = 2) -> tuple[Fraction, ...]`: evaluates vectorial (`active_axes=None`) or partial (`active_axes` subset of axes) operators in $[0, 1)^d$ across any of the five modes (alias `partial_nicolian`).
+- `fractional_linear_residue(p: int, base: int = 2, alpha: int | Fraction | float = Fraction(1, 2)) -> Fraction`: evaluates $(b^{\lfloor (p-1)\alpha \rfloor} \bmod p) / p$ (exact for `int`/`Fraction`; floating-point approximation for `float`; alias `fractional_linear_nicolian`).
+- `power_residue(n: int, base: int = 2, alpha: int | Fraction | float = Fraction(3, 2)) -> Fraction`: evaluates $(b^{\lfloor n^\alpha \rfloor} \bmod n) / n$ (exact via `_iroot(n**num, den)` for `int`/`Fraction`; floating-point approximation for `float`; alias `power_nicolian`).
+- `bivariate_residue(p: int, b1: int = 2, b2: int = 3, alpha: int | Fraction | float = Fraction(1, 2), beta: int | Fraction | float = Fraction(1, 2)) -> Fraction`: 2D bivariate operator $((b_1^{e_1} b_2^{e_2}) \bmod p) / p$ (exact for `int`/`Fraction`; alias `bivariate_nicolian`).
+- `matrix_residue_gl2(matrix: tuple[int, int, int, int], p: int, alpha: int | Fraction | float = Fraction(1, 2), *, use_p_plus_1: bool = False) -> dict[str, object]`: exact matrix binary exponentiation in $\mathrm{GL}_2(\mathbb{Z}/p\mathbb{Z})$ (exact for `int`/`Fraction`; alias `matrix_nicolian_gl2`).
+- `iterated_inverse_residue(p: int, base: int = 2, steps: int = 5) -> list[Fraction]`: exact iterated orbit of `inverse_modular_residue(base, cur)` advancing `cur = r_k.numerator` (alias `iterated_inverse_nicolian`).
 - `is_full_product_lattice(bases: Sequence[int]) -> bool`: exact Theorem 5(c) iff criterion $\Lambda_{\mathbf{b}} = \prod_i \Lambda_{b_i} \iff \gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$.
 - `hypercube_corner_rank(bases: Sequence[int]) -> tuple[int, frozenset[tuple[int, ...]]]`: $\mathbb{F}_2$-rank $r$ of `bases` in $\mathbb{Q}^\times / (\mathbb{Q}^\times)^2$ and exact $2^r$-element allowed corner subspace $W_{\mathbf{b}} \le \mathbb{F}_2^d$.
-- `discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult`: bridges quadratic unit $t + t^{-1} = C$ ($\Delta = C^2 - 4$) and Half-Nicolian $N_\Delta^{(1/2)}(p)$, returning split/inert regime, Dickson trace $D_{p - (\Delta/p)}(C, 1) \bmod p$, and exact $\mathbb{F}_{p^2}^\times$ verification.
+- `discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult`: bridges quadratic unit $t + t^{-1} = C$ ($\Delta = C^2 - 4$) and $N_\Delta^{(1/2)}(p)$, returning split/inert regime, Dickson trace $D_{p - (\Delta/p)}(C, 1) \bmod p$, and exact $\mathbb{F}_{p^2}^\times$ verification.
 - `legendre_bitstream(b: int, n_primes: int) -> tuple[int, int]` / `certify_legendre_constant(b: int, n_primes: int, algorithm: str = "continued_fraction", *, max_terms: int | None = None) -> ExpansionCertificate`: fast residue-table / Euler Legendre bit-stream generator and one-call `ceexp` certification of $L_b$.
 
-## Quadratic Units & Certified Root Chains (`ceexp.rootchains`)
+## Experimental Quadratic Units & Certified Root Chains (`ceexp.experimental.rootchains`, shim `ceexp.rootchains`)
 
-Exact quadratic-field and interval-certified carry/remainder chain primitives from Paper 6:
+Quadratic-field and interval-certified carry/remainder chain primitives from Paper 6:
 
 - `quadratic_unit_expansions(C: int, steps: int = 8) -> QuadraticUnitExpansions`: exact $\mathbb{Q}(\sqrt{C^2 - 4})$ prefixes of all five classical maps (`continued_fraction`, `engel`, `pierce`, `luroth`, `greedy_egyptian`) for $t^2 - Ct + 1 = 0$ ($C \ge 3$), plus Engel traces $C_{k+1} = C_k^2 - 2$ and Pierce traces $D_{k+1} = D_k^3 - 3D_k$.
 - `quad_rational_interval(A: int, B: int, C: int, D: int, *, prec_bits: int = 256) -> tuple[Fraction, Fraction]`: exact rational interval `[lo, hi]` bracketing $(A + B\sqrt{D})/C$.
-- `certified_root_chain(values: Sequence[int], base: int = 2, *, model: str = "B", guard_bits: int = 96, max_lag: int = 3) -> RootChainResult`: exact shrinking-precision interval-certified Model A (`base=1`) and Model B (`base >= 2`) remainder/carry chains with 0-ambiguity verification on every carry step and full diagnostics (means, lag autocorrelations, star and Kolmogorov–Smirnov discrepancies).
+- `certified_root_chain(values: Sequence[int], base: int = 2, *, model: str = "B", guard_bits: int = 96, max_lag: int = 3, root_order: int = 2) -> RootChainResult` and `nth_root_chain(values, m=3, ...)`: shrinking-precision interval-certified Model A (`base=1`) and Model B (`base >= 2`) $m$-th root carry chains with 0-ambiguity integer carry verification and float remainder/discrepancy diagnostics.
+- `lucas_sequence(n: int) -> list[int]`: exact Lucas numbers $L_0 = 2, L_1 = 1, L_k = L_{k-1} + L_{k-2}$.
 - `fibonacci_triple_residual(n: int, *, prec_bits: int = 256) -> FibonacciTripleResidual`: certified exact `Fraction` interval bounds (`lower_bound <= Delta_n <= upper_bound`) on $\sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}$ computed via the cancellation-free Cassini double-rationalization identity (no float rounding loss or overflow at `prec_bits >= 1024`), paired with arbitrary-exponent `Decimal` Binet asymptotic prediction $(-1)^n \frac{5^{3/4}}{2\varphi^3}\varphi^{-3n/2}$ and relative error.
 
 ## CLI (`ceexp` / `ceexp-bench`)

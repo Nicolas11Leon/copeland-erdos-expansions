@@ -51,7 +51,6 @@ from .nicolian import (
     is_full_product_lattice,
     kth_power_nicolian,
     legendre_bitstream,
-    nicolian,
     partial_nicolian,
 )
 from .residue import (
@@ -134,7 +133,6 @@ __all__ = [
     "luroth",
     "multiplicative_order",
     "nico_leon_series",
-    "nicolian",
     "partial_nicolian",
     "pierce",
     "prime_blockwise_series",
