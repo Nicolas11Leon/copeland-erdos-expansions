@@ -50,8 +50,8 @@ We establish three structural bodies of results on L\"uroth, Pierce, and Engel e
 we identify a doubly-exponential \emph{invariant L\"uroth trap manifold}
 $y(u) = 1 - (u^2{-}1)\alpha(u)^2$ ($u \ge 2$, $\alpha(u) = u - \sqrt{u^2{-}1}$) satisfying
 $T_L^3(y(u)) = y(2u^2{-}1)$ with digits $(2, 2, 2u^2)$. We prove that $T_L^3$ on the trap
-manifold is topologically and algebraically conjugate to angle doubling $\theta \mapsto 2\theta$
-via $u_k = \cosh(2^{k-1}\operatorname{arccosh} u) = T_{2^{k-1}}(u)$, explain the parity dichotomy
+manifold satisfies an exact angle-doubling semiconjugacy formula $\Psi^{-1}(T_L^3(y(u))) = 2\Psi^{-1}(y(u))$
+with $u_k = \cosh(2^{k-1}\operatorname{arccosh} u) = T_{2^{k-1}}(u)$, explain the parity dichotomy
 for higher Chebyshev degrees $T_n$ (a $2$-adic isometry obstruction ruling out odd-$T_n$ traps
 for $T_L$ versus Pierce angle-tripling $T_3$ and cross-manifold $T_n \to T_2$ L\"uroth injection),
 and classify all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap manifold. For
@@ -328,7 +328,7 @@ $2m(m^2 - 1)$. Because $a \le m$ and $2^{r+1} \le 2m - 4$,
 so $T_L(z_m) \neq y(m)$ in every case.
 \end{proof}
 
-\begin{proposition}[Angle-Doubling Conjugacy on $\mathcal{T}_2$ and Dyadic $T_{2^r}$ Hierarchy]\label{prop:angle-doubling}
+\begin{proposition}[Exact Angle-Doubling Semiconjugacy on $\mathcal{T}_2$ and Dyadic $T_{2^r}$ Hierarchy]\label{prop:angle-doubling}
 Let $\mathcal{T}_2 := \{y(u) : u \in \Z_{\ge 2}\} \subset (3/4, 1)$ denote the invariant L\"uroth trap
 manifold, and set $\Theta_2 := \{\operatorname{arccosh}(u) : u \in \Z_{\ge 2}\} = \{-\ln \alpha(u) :
 u \in \Z_{\ge 2}\}$. Define $\Psi : (0, \infty) \to (3/4, 1)$ by
@@ -339,11 +339,13 @@ u \in \Z_{\ge 2}\}$. Define $\Psi : (0, \infty) \to (3/4, 1)$ by
 Then:
 \begin{enumerate}
   \item $\Psi$ is a smooth strictly decreasing diffeomorphism onto $(3/4, 1)$ (with derivative
-    $\Psi'(\theta) = -e^{-2\theta}(1 - e^{-2\theta}) < 0$) that restricts to a bijection and
-    homeomorphism $\Psi|_{\Theta_2} : \Theta_2 \xrightarrow{\sim} \mathcal{T}_2$.
-  \item Under $\Psi|_{\Theta_2}$, the three-step return map $T_L^3|_{\mathcal{T}_2}$ is
-    topologically and algebraically conjugate to angle doubling $D_2(\theta) := 2\theta$ via the
-    degree-$2$ Chebyshev polynomial $T_2(u) = 2u^2 - 1$:
+    $\Psi'(\theta) = -e^{-2\theta}(1 - e^{-2\theta}) < 0$) that restricts to a bijection
+    $\Psi|_{\Theta_2} : \Theta_2 \xrightarrow{\sim} \mathcal{T}_2$ between the discrete sets
+    $\Theta_2$ and $\mathcal{T}_2$.
+  \item Under $\Psi|_{\Theta_2}$, the three-step return map $T_L^3|_{\mathcal{T}_2}$ satisfies the
+    exact semiconjugacy formula with angle doubling $D_2(\theta) := 2\theta$ via the degree-$2$
+    Chebyshev polynomial $T_2(u) = 2u^2 - 1$ (the hyperbolic counterpart of the classical
+    Chebyshev--doubling semiconjugacy $T_n(\cos\theta) = \cos(n\theta)$; cf.\ Adler--Rivlin~\cite{AR64}):
     \[
       \Psi^{-1}\bigl(T_L^3(y(u))\bigr) = 2\,\Psi^{-1}\bigl(y(u)\bigr),
       \qquad
@@ -373,13 +375,13 @@ Differentiating with respect to $\theta > 0$ gives
 $\Psi'(\theta) = -e^{-2\theta}(1 - e^{-2\theta}) < 0$, with $\lim_{\theta \downarrow 0} \Psi(\theta) = 1$
 and $\lim_{\theta \to \infty} \Psi(\theta) = 3/4$. Hence $\Psi : (0, \infty) \xrightarrow{\sim} (3/4, 1)$
 is a $C^\infty$ diffeomorphism, and since $\Psi(\Theta_2) = \mathcal{T}_2$, its restriction
-$\Psi|_{\Theta_2} : \Theta_2 \xrightarrow{\sim} \mathcal{T}_2$ is a homeomorphism in the subspace
-topologies.
+$\Psi|_{\Theta_2} : \Theta_2 \xrightarrow{\sim} \mathcal{T}_2$ is a bijection between the discrete
+subspaces $\Theta_2$ and $\mathcal{T}_2$.
 
 By Theorem~\ref{thm:luroth-trap}(1), $T_L^3(y(u)) = y(2u^2 - 1) = y(T_2(u))$ for every
 $u \in \Z_{\ge 2}$. Substituting $u = \cosh\theta$ into $T_2(u) = 2\cosh^2\theta - 1 = \cosh(2\theta)$
 gives $\Psi^{-1}(T_L^3(y(u))) = \operatorname{arccosh}(T_2(u)) = 2\theta = 2\,\Psi^{-1}(y(u))$,
-proving topological and algebraic conjugacy to $\theta \mapsto 2\theta$. Induction on $k \ge 1$
+proving the exact angle-doubling semiconjugacy formula. Induction on $k \ge 1$
 then gives $\Psi^{-1}(T_L^{3(k-1)}(y(u))) = 2^{k-1}\operatorname{arccosh} u$, whence
 $u_k = \cosh(2^{k-1}\operatorname{arccosh} u) = T_{2^{k-1}}(u)$ and
 $T_L^{3r}(y(u)) = y(T_{2^r}(u))$.
@@ -401,8 +403,9 @@ Chebyshev polynomials of the first and second kinds ($n \ge 2$). Then:
     $Y(u) = \frac{A(u) + B(u)\sqrt{u^2 - 1}}{C(u)}$ ($A, B, C \in \Z[u]$, $B \not\equiv 0$)
     admitting an integer orbit $u_1 \ge 2$, $u_{k+1} = T_n(u_k)$ ($B(u_k)C(u_k) \neq 0$) with
     $T_L^{m_k}(Y(u_k)) = Y(u_{k+1})$ ($m_k \ge 1$) for all $k \ge 1$.
-  \item \emph{(Pierce angle-tripling conjugacy for $T_3$ and odd-power $T_{3^r}$.)} By contrast,
-    for the greedy Pierce map $T_P(x) = 1 - \lfloor 1/x \rfloor x$ on
+  \item \emph{(Pierce angle-tripling semiconjugacy for $T_3$ and odd-power $T_{3^r}$; Shallit~\cite{Sh84}.)}
+    By contrast, building on Shallit's cubic Pell--Pierce recurrence~\cite{Sh84} (Proposition~\ref{prop:pell-pierce}(1)
+    with $c = 2u$), for the greedy Pierce map $T_P(x) = 1 - \lfloor 1/x \rfloor x$ on
     $\mathcal{T}_P := \{\alpha(u) : 2u \in \Z_{\ge 3}\}$, the two-step return map satisfies
     \[
       T_P^2\bigl(\alpha(u)\bigr) = \alpha(u)^3 = \alpha\bigl(T_3(u)\bigr)
@@ -410,8 +413,8 @@ Chebyshev polynomials of the first and second kinds ($n \ge 2$). Then:
     \]
     escaping the L\"uroth $2$-adic obstruction because $(2u - 1)(2u + 1) = 4u^2 - 1 = U_2(u)$ is
     odd whenever $u \in \Z$. Under $\Phi_P(\alpha(u)) := \operatorname{arccosh}(u) = -\ln\alpha(u)$,
-    $T_P^2|_{\mathcal{T}_P}$ is topologically and algebraically conjugate to angle tripling
-    $\theta \mapsto 3\theta$, yielding $u_k = \cosh(3^{k-1}\operatorname{arccosh} u) = T_{3^{k-1}}(u)$
+    $T_P^2|_{\mathcal{T}_P}$ satisfies the exact semiconjugacy formula
+    $\Phi_P(T_P^2(\alpha(u))) = 3\Phi_P(\alpha(u))$, yielding $u_k = \cosh(3^{k-1}\operatorname{arccosh} u) = T_{3^{k-1}}(u)$
     and $T_P^{2r}(\alpha(u)) = \alpha(T_{3^r}(u))$ for all $r \ge 1$.
   \item \emph{(Cross-manifold $T_n \to T_2$ L\"uroth injection.)} For every integer $n \ge 2$ and
     every $u \in \Z_{\ge 2}$, set $v := T_n(u)$, $e := v_2(v - 1) \ge 0$, and
@@ -461,8 +464,8 @@ $v_2\bigl(B(u_{1+p})/C(u_{1+p})\bigr) = v_2\bigl(B(u_1)/C(u_1)\bigr)$, a contrad
 (2) Setting $c = 2u \in \Z_{\ge 3}$ in Proposition~\ref{prop:pell-pierce}(1) gives
 $a = \alpha(u) = (c - \sqrt{c^2 - 4})/2 = u - \sqrt{u^2 - 1}$ (since $\alpha(u) + \alpha(u)^{-1} = 2u$),
 so $T_P^2(\alpha(u)) = \alpha(u)^3 = \alpha(T_3(u))$ with digits $(2u - 1, 2u + 1)$. Since
-$T_3(\cosh\theta) = \cosh(3\theta)$, $\Phi_P$ conjugates $T_P^2|_{\mathcal{T}_P}$ to
-$\theta \mapsto 3\theta$ (homeomorphically on $\operatorname{arccosh}(\tfrac{1}{2}\Z_{\ge 3})$),
+$T_3(\cosh\theta) = \cosh(3\theta)$, $\Phi_P$ intertwines $T_P^2|_{\mathcal{T}_P}$ with
+$\theta \mapsto 3\theta$ via $\Phi_P(T_P^2(\alpha(u))) = 3\Phi_P(\alpha(u))$ on the discrete set $\operatorname{arccosh}(\tfrac{1}{2}\Z_{\ge 3})$,
 giving $u_k = T_{3^{k-1}}(u)$ and $T_P^{2r}(\alpha(u)) = \alpha(T_{3^r}(u))$.
 
 (3) Since $u \ge 2$ and $n \ge 2$, we have $v = T_n(u) \ge 7$ and
@@ -1927,12 +1930,12 @@ from the repository root regenerates the deterministic tables while printing ben
     orbits of $x_m$ for $2 \le m \le 35$; Case~4 of Theorem~\ref{thm:no-late-fundamental} for
     $m = 2^{r+1} - 1$ ($2 \le r \le 15$); $300$-step exact searches for all $42$ non-$(2^r + 1)$
     values in $2 \le m \le 49$ ($0$ hits on any $y(u_j)$); all four late-entry examples in
-    Remark~\ref{rem:late-entry}; exact angle-doubling conjugacy $u_k = T_{2^{k-1}}(u)$ across
+    Remark~\ref{rem:late-entry}; exact angle-doubling semiconjugacy formula $u_k = T_{2^{k-1}}(u)$ across
     $95$ $(u, k)$ states ($2 \le u \le 20$, $1 \le k \le 5$) and dyadic $T_{2^r}$ returns;
     symbolic $T_n(u) \equiv \pm u \pmod 2$, $U_{n-1}(u) \equiv 1 \pmod 2$, and bijection mod $2^M$
     ($1 \le M \le 6$) for odd $n \in \{3, 5, 7, 9\}$ alongside $70$ exact Pierce $T_3$/$T_{3^r}$
-    states ($3 \le 2u \le 30$) and $27$ cross-manifold $w_n(u) \to y(T_n(u))$ injections
-    ($2 \le u \le 10$, $n \in \{3, 4, 5\}$); and $63$ quadratic-classification round-trip
+    states ($3 \le 2u \le 30$) and $195$ cross-manifold $w_n(u) \to y(T_n(u))$ injections
+    ($2 \le u \le 14$, $2 \le n \le 16$); and $63$ quadratic-classification round-trip
     preimage, $2$-adic budget, and negative-$B$ non-entry checks across $D \in \{2, 3, 5, 7, 11\}$.
   \item \emph{Lemma~\ref{lem:pierce-reflect} and Proposition~\ref{prop:pell-pierce}:} all endpoints $1/k$
     ($2 \le k \le 100$), all $3{,}043$ reduced fractions $p/q \in (0, 1)$ with $q \le 100$, the
@@ -1990,7 +1993,12 @@ assistance in structuring Python verification scripts and unit tests. All mathem
 proofs, certified exact computations, and scientific conclusions were independently verified and
 approved by the author, who takes full responsibility for the content of the publication.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{10}
+
+\bibitem{AR64}
+R.~L. Adler and T.~J. Rivlin,
+\emph{Ergodic and mixing properties of Chebyshev polynomials},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{15} (1964), no.~5, 794--796, \doi{10.1090/S0002-9939-1964-0202968-3}.
 
 \bibitem{BBDK96}
 J.~Barrionuevo, R.~M. Burton, K.~Dajani, and C.~Kraaikamp,
