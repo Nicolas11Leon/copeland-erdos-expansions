@@ -1012,6 +1012,158 @@ class TestPaper2Theorems(unittest.TestCase):
         t40 = 3 * (1 << 40)
         self.assertEqual(t40 + div_sum(t40) - div_sum(t40 // 2) - 7, 52_235_727_089_961)
 
+    def test_dichotomy_effective_thresholds_b0(self) -> None:
+        """Verify Theorem (effective b_0(j)) and Corollary (explicit CE_b B_0(k) thresholds)."""
+        primes = ceexp.first_primes(30)
+
+        def laurent_mul(a_poly: dict[int, Fraction], b_poly: dict[int, Fraction]) -> dict[int, Fraction]:
+            out: dict[int, Fraction] = {}
+            for ea, ca in a_poly.items():
+                for eb, cb in b_poly.items():
+                    val = out.get(ea + eb, Fraction(0)) + ca * cb
+                    if val:
+                        out[ea + eb] = val
+                    elif ea + eb in out:
+                        del out[ea + eb]
+            return out
+
+        def laurent_sub(a_poly: dict[int, Fraction], b_poly: dict[int, Fraction]) -> dict[int, Fraction]:
+            out = dict(a_poly)
+            for eb, cb in b_poly.items():
+                val = out.get(eb, Fraction(0)) - cb
+                if val:
+                    out[eb] = val
+                elif eb in out:
+                    del out[eb]
+            return out
+
+        def effective_b0(kind: str, steps: int, residue: int, n_extra: int = 0) -> tuple[int, int, list]:
+            trace = ceexp.trace_formal_branch(primes, kind, steps=steps, residue=residue)
+            d_cum = 0
+            n_trunc = 0
+            for st in trace:
+                s_j = st.tail_order if st.boundary_hit else 0
+                assert s_j is not None
+                n_trunc = max(n_trunc, d_cum + 2 * st.degree + s_j + 1)
+                d_cum += st.degree
+            n_trunc += n_extra
+
+            w_tilde: dict[int, Fraction] = {n: Fraction(primes[n - 1]) for n in range(1, n_trunc + 1)}
+            q_prod = Fraction(1)
+            d_cum = 0
+            b0 = 1 + primes[n_trunc - 1]
+            for st in trace:
+                d_prev = st.degree
+                q_t = {-m: c for m, c in enumerate(st.polynomial) if c != 0}
+                q_norm = sum(abs(c) for c in st.polynomial)
+                prod = laurent_mul(q_t, w_tilde)
+                w_next = (
+                    laurent_sub({0: Fraction(1)}, prod)
+                    if kind == "pierce"
+                    else laurent_sub(prod, {0: Fraction(1)})
+                )
+                u_tilde = laurent_sub(w_tilde, w_next)
+                q_next = q_prod * q_norm
+                q_u = q_prod * (1 + q_norm)
+                d_next = d_cum + d_prev
+                for poly_dict, q_err in ((w_next, q_next), (u_tilde, q_u)):
+                    e_min = min(poly_dict)
+                    lam = poly_dict[e_min]
+                    self.assertGreater(lam, 0)
+                    gap = (n_trunc - d_next) - e_min
+                    self.assertGreaterEqual(gap, 1)
+                    tail = sum(
+                        abs(c) / (Fraction(2) ** (e - e_min - 1))
+                        for e, c in poly_dict.items()
+                        if e > e_min
+                    )
+                    c_bound = tail + q_err / (Fraction(2) ** (gap - 1))
+                    b0 = max(b0, math.floor(c_bound / lam) + 1)
+                w_tilde = w_next
+                q_prod = q_next
+                d_cum = d_next
+            return b0, n_trunc, trace
+
+        expected_pierce = {1: (11, 12), 2: (49, 24), 3: (710, 352), 4: (130_383, 63_705)}
+        expected_engel = {1: (10, 12), 2: (21, 18), 3: (120, 90), 4: (33_314, 18_708)}
+        for kind, expected_map in (("pierce", expected_pierce), ("engel", expected_engel)):
+            tree_fn = ceexp.formal_pierce_tree if kind == "pierce" else ceexp.formal_engel_tree
+            exp_fn = ceexp.pierce if kind == "pierce" else ceexp.engel
+            for k in range(1, 5):
+                branches = tree_fn(primes, k)
+                b0_min = max(effective_b0(kind, k, br.residue, n_extra=0)[0] for br in branches)
+                b0_plus2 = max(effective_b0(kind, k, br.residue, n_extra=2)[0] for br in branches)
+                self.assertEqual((b0_min, b0_plus2), expected_map[k])
+                if k == 4:
+                    for br in branches:
+                        b0_br, n_br, _ = effective_b0(kind, k, br.residue, n_extra=0)
+                        b_test = b0_br + ((br.residue - b0_br) % br.modulus)
+                        digs = ceexp.concatenation_digits(n_br + 6, b_test)
+                        got = ceexp.certified_base_interval(exp_fn, digs, base=b_test, max_terms=k)
+                        self.assertEqual(got[:k], br.evaluate(b_test))
+
+        # Featured branches in Corollary (effective CE_b) and Section 5 / Remark
+        featured = [
+            ("pierce", 5, 0, 18, 75),
+            ("pierce", 5, 6, 18, 209),
+            ("pierce", 5, 12, 18, 212),
+            ("pierce", 4, 3, 24, 276),
+            ("pierce", 4, 9, 24, 284),
+            ("pierce", 4, 15, 24, 276),
+            ("pierce", 4, 21, 24, 276),
+            ("pierce", 4, 5, 6, 753),
+            ("pierce", 4, 31, 42, 45_842),
+            ("pierce", 6, 0, 3042, 41_525),
+            ("engel", 4, 0, 6, 1_711),
+        ]
+        for kind, k, res, mod, exp_b0 in featured:
+            b0_br, n_br, trace = effective_b0(kind, k, res, n_extra=2)
+            self.assertEqual(b0_br, exp_b0)
+            b_test = b0_br + ((res - b0_br) % mod)
+            exp_fn = ceexp.pierce if kind == "pierce" else ceexp.engel
+            digs = ceexp.concatenation_digits(n_br + 8, b_test)
+            got = ceexp.certified_base_interval(exp_fn, digs, base=b_test, max_terms=k)
+            pred = [int(ceexp.eval_poly(st.polynomial, b_test)) for st in trace]
+            self.assertEqual(got[:k], pred)
+
+    def test_tribonacci_minimal_period_360360(self) -> None:
+        """Verify L = 360,360 is an exact period on b >= 18 and no L/p is a period."""
+        period_l = math.lcm(*range(1, 15))
+        self.assertEqual(period_l, 360_360)
+        self.assertEqual(period_l, (2**3) * (3**2) * 5 * 7 * 11 * 13)
+
+        def pierce_len3(b: int) -> int:
+            dm = b * (b * (b - 1) - 1) - 1
+            n, d = b * b, dm
+            cnt = 0
+            while n:
+                _, n = divmod(d, n)
+                cnt += 1
+            return cnt
+
+        # Exact period across all 360,360 consecutive bases b in [18, 18 + L)
+        for b in range(18, 18 + period_l):
+            self.assertEqual(pierce_len3(b), pierce_len3(b + period_l))
+
+        # Onset sharpness: b = 17 fails periodicity (length 5 != length at 17 + L)
+        self.assertEqual(pierce_len3(17), 5)
+        self.assertNotEqual(pierce_len3(17), pierce_len3(17 + period_l))
+
+        # No proper divisor L/p (p in {2, 3, 5, 7, 11, 13}) is a period: explicit minimal witnesses
+        witnesses = [
+            (2, 378, 12, 14),
+            (3, 560, 10, 12),
+            (5, 20, 10, 8),
+            (7, 18, 7, 9),
+            (11, 168, 11, 14),
+            (13, 28, 8, 10),
+        ]
+        for p, b_wit, len_b, len_shifted in witnesses:
+            self.assertGreaterEqual(b_wit, 18)
+            self.assertEqual(pierce_len3(b_wit), len_b)
+            self.assertEqual(pierce_len3(b_wit + period_l // p), len_shifted)
+            self.assertNotEqual(len_b, len_shifted)
+
 
 if __name__ == "__main__":
     unittest.main()
