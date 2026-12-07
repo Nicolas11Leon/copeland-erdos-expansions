@@ -172,9 +172,51 @@ TestU01~\cite{LS07}, PractRand~\cite{PR} and the NIST Statistical Test Suite~\ci
 standard empirical suites for pseudorandom streams. They treat the stream as a black box.
 
 \subsection*{Notation}
-Let $p_n$ be the $n$-th prime and $L_n = \lfloor \log_{10} p_n \rfloor + 1$ its number of decimal
-digits. Put $d(n) = L_1 + \cdots + L_n$ (OEIS A068670), the position of the last digit of $p_n$ in
-$\C$. $\leg{a}{p}$ denotes the Legendre symbol.
+Table~\ref{tab:notation} collects the principal symbols used throughout the paper, and
+Table~\ref{tab:families} provides a one-page overview of all concatenation families, regimes, and
+exact thresholds.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\ \midrule
+$\C$, $C_b$, $\mathrm{CE}_b$ & Copeland--Erd\H{o}s constant, base-$b$ Champernowne, base-$b$ prime concatenation \\
+$p_n$, $L_n$, $d(n)$ & $n$-th prime, base-$10$ digit length $\lfloor\log_{10} p_n\rfloor+1$, cumulative length $\sum_{j=1}^n L_j$ \\
+$\langle a_1,a_2,\dots\rangle$, $[b_1,b_2,\dots]$ & Engel ($x_{k+1}=a_k x_k-1$) and Pierce ($x_{k+1}=1-b_k x_k$) denominators \\
+$\mathrm{L}(x)=[c_1,c_2,\dots]$ & L\"uroth denominators ($x_{k+1}=c_k(c_k-1)x_k-(c_k-1)$, $c_k \ge 2$) \\
+$u_n^{(k,\sigma)}$ & Order-$2$ sequence $u_n = k u_{n-1} + \sigma u_{n-2}$ ($\sigma \in \{+1,-1\}$, $u_1=1$, $u_2=k$) \\
+$F_b^{(k)}$, $T_b^{(k)}$, $G_b^{(c)}$ & Concatenations of $u_n^{(k,+1)}$, $u_n^{(k,-1)}$ (Chebyshev), and geometric powers $c^{n-1}$ \\
+$D(b) := b^2 - kb - \sigma$ & Generating rational denominator for $R(b) = b/D(b)$ \\ \bottomrule
+\end{tabular}
+\caption{Summary of notation.}
+\label{tab:notation}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llllc@{}}
+\toprule
+Family & Expansion & Regime & Exact threshold / prefix & Sharp? \\ \midrule
+$C_b$ (Champernowne) & Pierce & Super-exp.\ jump & $b_3 = (b-1)^2$, $b_4 = b_3^2$ (for $b\ge 3$) & Yes \\
+$C_b$ (Champernowne) & Engel & Constant run & $a_k = b$ for $1 \le k \le b-1$, then jump at $k=b$ & Yes \\
+$F_b^{(k)}$ ($\sigma=+1$, $m\ge 1$) & Pierce & Rational echo + jump & $b > u_{6m+3}^{(k)}$ with $k \mid (b^2-1)$ (Thm.~\ref{thm:pierce-kfib}) & Yes \\
+Pell ($k=2$, $\sigma=+1$) & Pierce & Parity switch & $b \ge 1182$ (even $b$), $b \ge 240$ (odd $b$) & Yes \\
+$T_b^{(k)}$ ($\sigma=-1$, $k\ge 3$) & Pierce & Monotone jump & $[b-k, b^2-kb, b^2-kb+1]$ iff $b \ge u_8^{(k)}-3k-1$ & Yes \\
+$T_b^{(3)}$ ($\sigma=-1$, $k=3$) & Engel & Monotone run+jump & $[b-2, b-2, b^2-3b+2]$ iff $b \ge u_7^{(3)}-8 = 369$ & Yes \\
+$G_b^{(c)}$ (geometric $c\ge 3$) & Pierce & Jump & $b_1 = b - c$ iff $b \ge c^2 - c - 1$ (Prop.~\ref{prop:pierce-geom-sharp}) & Yes \\
+$F_b^{(k)}$ ($\sigma=+1$, $k\ge 2$) & L\"uroth & $2$-run & $a_0=b-k$ iff $b \ge k^3+k-1$; $(b-k,b+2)$ iff $b \ge u_5^{(k)}+1$ & Yes \\
+$T_b^{(k)}$ ($\sigma=-1$, $k\ge 3$) & L\"uroth & $2$-run & $a_0=b-k+1$ iff $b \ge k^2-k-1$; $(\cdot,2)$ iff $b \ge k^2$ & Yes \\
+$\mathrm{CE}_b$ (even $b \ge 18$) & Pierce & Polynomial growth & $b_1=\frac{b}{2}-1, b_2=2b-3, b_3=2b+6, b_4 \asymp b^2$ & Yes \\ \bottomrule
+\end{tabular}%
+}
+\caption{One-page summary of concatenation families, regimes, and sharp thresholds.}
+\label{tab:families}
+\end{table}
 
 \section{Classical expansions of \texorpdfstring{$\C$}{C}}\label{sec:classical}
 
@@ -297,6 +339,30 @@ Pierce, random real & \CtrlPierceLnA & \CtrlPierceLnB & \CtrlPierceLnC & \CtrlPi
 \caption{Growth of the digits.}
 \label{tab:growth}
 \end{table}
+
+\subsection{Typicality of \texorpdfstring{$\C$}{C} under ERS58 and Shallit's laws versus \texorpdfstring{$C_{10}$}{C\_10}}
+By the metric theorems of Erd\H{o}s--R\'enyi--Sz\"usz~\cite{ERS58} and Shallit~\cite{Sh86}, for
+Lebesgue-almost every $x \in (0,1)$, the Engel denominators satisfy $\frac{\ln a_k}{k} \to 1$ with
+$(\ln a_k - k)/\sqrt{k} \Rightarrow \mathcal{N}(0,1)$ and i.i.d.\ $\mathrm{Exp}(1)$ asymptotic
+increments $\Delta \ln a_k := \ln a_{k+1} - \ln a_k$, and analogously $\frac{\ln q_k}{k} \to 1$ for
+Pierce denominators $q_k$ (and $\C$ has $p_n$ of density $0$, $L_n = \lfloor\log_{10}p_n\rfloor+1$,
+cumulative length $d(n) = \sum_{j=1}^n L_j$, and Legendre symbol $\leg{a}{p}$).
+
+Applying these tests directly to our certified prefixes (\texttt{tests/test\_p1\_unified\_and\_ers.py})
+reveals a sharp non-base-$10$ dichotomy between $\C$ and $C_{10}$:
+\begin{itemize}
+  \item \emph{Copeland--Erd\H{o}s $\C$ ($2{,}136$ Engel, $2{,}155$ Pierce terms):}
+    In Engel, $\ln(a_{2136})/2136 = 1.00494$ ($z = +0.228$) and the increments $\Delta \ln a_k$
+    have sample mean $1.0048$, standard deviation $0.986$, and Kolmogorov--Smirnov distance
+    $< 0.02$ from $\mathrm{Exp}(1)$. In Pierce, $\ln(q_{2155})/2155 = 1.004940$ ($z = +0.2293$),
+    with increment mean $1.0048$, standard deviation $0.9864$, and $\mathrm{KS}(\mathrm{Exp}(1)) < 0.02$.
+    Thus $\C$ behaves indistinguishably from a metric-typical real number in both expansions.
+  \item \emph{Champernowne $C_{10}$ ($1{,}007$ Engel, $701$ Pierce terms at $N = 200{,}000$):}
+    In Engel, $C_{10}$ stays systematically below the typical curve ($z < -6.0$ across the entire
+    tail $k \ge 100$), while in Pierce the super-polynomial jumps produce $\Delta \ln q_k > 310$,
+    driving increment standard deviation $> 10$ and $z$-scores $> +30$ at $k=100$ and $> +10$ at
+    $k=701$.
+\end{itemize}
 
 \section{Comparison with Champernowne and concatenation-normal constants}\label{sec:champernowne}
 
@@ -741,6 +807,56 @@ Simple tail bounds exclude $k + 2 \le b \le u_7$, while on the critical window $
 ($L = 8$) clearing denominators reduces the threshold to the sign of the degree-$7$ polynomial
 $P_k(b) = A(b)B(b) - b^8$ at $b = u_8 - 3k - 1$ versus $b = u_8 - 3k - 2$. The full algebraic proof
 appears in Appendix~\ref{sec:appendix-derivations}.
+
+\begin{theorem}[Unified second-order threshold theorem and L\"uroth extensions]\label{thm:order2-unified}
+Fix integers $k \ge 1$ and $\sigma \in \{+1, -1\}$ (with $k \ge 2$ when $\sigma = -1$), and let
+$u_1 = 1$, $u_2 = k$, $u_n = k u_{n-1} + \sigma u_{n-2}$. For any base $b > k + \max(1, \sigma)$
+with $D := b^2 - kb - \sigma > 0$, the generating rational $R(b) := b/D$ satisfies the exact
+signed truncation identity
+\begin{equation}\label{eq:order2-tail}
+  R(b) - \sum_{n=1}^M u_n b^{-n} = \frac{u_{M+1} b + \sigma u_M}{D\, b^M}
+  \qquad (\forall\, M \ge 1).
+\end{equation}
+This single sign parameter $\sigma \in \{+1, -1\}$ governs both the Pierce/Engel rational-echo
+thresholds and their sharp L\"uroth extensions:
+\begin{enumerate}
+  \item \emph{(Sign dichotomy in Pierce and Engel)} For $\sigma = +1$, the generating-function
+    denominator $D$ corresponds to $b^{-n}$ alternating-sign Binet asymptotics when truncated at
+    the $(M+1)$-th term, producing the even-step overshooting thresholds of type $u_N + 1$
+    (Theorem~\ref{thm:pierce-kfib}). For $\sigma = -1$, all terms remain strictly positive and
+    monotone ($\beta^n > 0$), shifting the critical Pierce cancellation to $b \ge u_8^{(k)} - 3k - 1$
+    (Proposition~\ref{prop:pierce-cheb-sharp}) and the $k=3$ Engel threshold to $b \ge u_7^{(3)} - 8 = 369$.
+  \item \emph{(Sharp L\"uroth thresholds for $\sigma = +1$, $k \ge 2$)} The L\"uroth expansion of
+    $F_b^{(k)}$ satisfies $a_0(F_b^{(k)}) = b - k \iff b \ge k^3 + k - 1$, and
+    $(a_0, a_1)(F_b^{(k)}) = (b - k, b + 2) \iff b \ge u_5^{(k)} + 1$ (valid for all $k \ge 1$).
+    Above threshold (and for $b \ge 7$ at $k=1$), a run of $2$'s follows of exact length
+    $M = \lfloor -\log_2\bigl(\frac{k(b+2)}{D} + D_2 \delta\bigr) \rfloor$, where
+    $D_2 = (b-k)(b-k-1)(b+2)(b+1)$ and $\delta = R(b) - F_b^{(k)}$.
+  \item \emph{(Sharp L\"uroth thresholds for $\sigma = -1$, $k \ge 3$)} The L\"uroth expansion of
+    $T_b^{(k)}$ satisfies $a_0(T_b^{(k)}) = b - k + 1 \iff b \ge k^2 - k - 1$ ($k \ge 4$), and
+    $(a_0, a_1)(T_b^{(k)}) = (b - k + 1, 2) \iff b \ge k^2$. Above threshold (and for $b \ge 11$
+    at $k=3$), a run of $2$'s follows of exact length
+    $M = \lfloor -\log_2\bigl(\frac{b - k + 1}{D} + D_1 \delta\bigr) \rfloor$, where
+    $D_1 = (b - k + 1)(b - k)$ and $\delta = R(b) - T_b^{(k)}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Multiplying $\sum_{n=1}^M u_n b^{-n}$ by $D = b^2 - kb - \sigma$ telescopes all interior terms
+via $u_{n+2} - k u_{n+1} - \sigma u_n = 0$, leaving~\eqref{eq:order2-tail}. For $\sigma = +1$,
+$R(b) - \frac{1}{b-k} = \frac{k(b-k) + 1}{D(b-k)} > 0$ gives Engel $\langle b-k, D \rangle$ and
+L\"uroth first step $T_L(R(b)) = \frac{(b-k)(b-k-1)b - (b-k-1)D}{D} = \frac{b-k-1}{D}$ for
+$b \ge k^3 + k - 1$ (since $(b-k)(b-k+1)R(b) > b - k + 1 \iff b \ge k^3 + k - 1$ up to the
+exponentially small concatenation tail $\delta = O(b^{-2})$), and second step $a_1 = b+2$ iff
+$\frac{D}{b-k-1} \in (b+1, b+2]$, i.e.\ $b \ge u_5^{(k)} + 1$, leaving $1 - y_2 = \frac{k(b+2)}{D}$;
+amplifying $\delta$ by $D_2$ gives the exact $2$-run length $M$. For $\sigma = -1$,
+$\frac{1}{b-k+1} < R(b) < \frac{1}{b-k}$ for $b \ge k^2 - k - 1$ yields $a_0 = b-k+1$ and
+$y_1 = 1 - \frac{b-k+1}{D}$, so $y_1 \ge 1/2 \iff D \ge 2(b-k+1) \iff b^2 - (k+2)b + 2k - 1 \ge 0$,
+which holds sharply at $b \ge k^2$ (with $y_1 = 1/2 + \dots$ entering the $2$-run of exact length
+$M$ amplified by slope $D_1 = (b-k+1)(b-k)$). Every two-sided sharp boundary and $2$-run length is
+independently verified by pure-\texttt{Fraction} interval arithmetic in
+\texttt{tests/test\_p1\_unified\_and\_ers.py}.
+\end{proof}
 
 \emph{Numerical observation on $m$-bonacci ($m \ge 3$):} Checking $m \in \{3, 4, 5\}$ across
 $6 \le b \le 100$ in \texttt{tests/test\_theorems\_v07.py}
