@@ -20,8 +20,6 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-import ceexp
-
 FIG_DIR = ROOT / "paper2" / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -38,6 +36,8 @@ plt.rcParams.update(
 
 def make_luroth_chi2_figure(n_dec: int = 1_000_000) -> dict[str, float | int]:
     """Certify Luroth digits of C and plot observed vs. Jager-de Vroedt law."""
+    import ceexp
+
     digs = ceexp.copeland_erdos_digits(n_dec)
     terms = ceexp.certified_interval(ceexp.luroth, digs)
     n_total = len(terms)
