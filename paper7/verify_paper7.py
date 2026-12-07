@@ -127,7 +127,7 @@ def euler_phi(n: int) -> int:
     return res
 
 
-def inverse_nicolian(b: int, n: int) -> Fraction:
+def inverse_modular_residue(b: int, n: int) -> Fraction:
     """Exact N_b^{(-1)}(n) = ((b^{-1})^n mod n) / n for gcd(b, n) = 1."""
     if math.gcd(b, n) != 1:
         raise ValueError(f"gcd({b}, {n}) != 1")
@@ -137,21 +137,21 @@ def inverse_nicolian(b: int, n: int) -> Fraction:
     return Fraction(pow(b_inv, n, n), n)
 
 
-def kth_power_nicolian(b: int, k: int, n: int) -> Fraction:
+def kth_power_modular_residue(b: int, k: int, n: int) -> Fraction:
     """Exact N_b^{[k]}(n) = (b^{n^k} mod n) / n."""
     if n == 1:
         return Fraction(0)
     return Fraction(pow(b, pow(n, k), n), n)
 
 
-def half_nicolian(b: int, n: int) -> Fraction:
+def half_modular_residue(b: int, n: int) -> Fraction:
     """Exact N_b^{(1/2)}(n) = (b^{floor(n/2)} mod n) / n."""
     if n == 1:
         return Fraction(0)
     return Fraction(pow(b, n // 2, n), n)
 
 
-def fractional_nicolian(b: int, x: int, n: int) -> Fraction:
+def fractional_modular_residue(b: int, x: int, n: int) -> Fraction:
     """Exact N_b^{(1/x)}(n) = (b^{floor((n-1)/x)} mod n) / n."""
     if n == 1:
         return Fraction(0)
@@ -181,7 +181,7 @@ def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
             c_r = pow(-r, -1, b)
             assert 1 <= c_r < b
             expected = Fraction(c_r, b) + Fraction(1, b * p)
-            observed = inverse_nicolian(b, p)
+            observed = inverse_modular_residue(b, p)
             assert observed == expected, f"Band formula fail: b={b}, p={p}"
             prime_checks += 1
     print(f"  [EXACT] Theorem 1 (Fermat Prime Inverse Formula) verified on {prime_checks:,} pairs (p <= 30,000).")
@@ -216,7 +216,7 @@ def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
     # 3. Empirical prime mean & variance up to p <= 200,000
     print("  [EMP] Prime mean and variance convergence on p <= 200,000:")
     for b in (2, 3, 4, 5, 6, 10):
-        vals = [float(inverse_nicolian(b, p)) for p in primes_200k if b % p != 0]
+        vals = [float(inverse_modular_residue(b, p)) for p in primes_200k if b % p != 0]
         cnt = len(vals)
         emp_mean = sum(vals) / cnt
         emp_var = sum((v - emp_mean) ** 2 for v in vals) / cnt
@@ -250,7 +250,7 @@ def verify_section1_inverse(primes_200k: list[int], lpf_10k: list[int]) -> None:
             assert (big_c * p + 1) % bk == 0
             assert 1 <= rem_expected < n
             expected = Fraction(big_c, k * bk) + Fraction(1, k * bk * p)
-            observed = inverse_nicolian(b, n)
+            observed = inverse_modular_residue(b, n)
             assert observed == expected, f"Composite CRT fail: b={b}, k={k}, p={p}"
             crt_checks += 1
     print(f"  [EXACT] Composite Inverse Fermat-CRT Identity verified on {crt_checks:,} triples (n <= 10,000, k <= 40).")
@@ -519,7 +519,7 @@ def _fp2_pow_t(exp: int, c: int, p: int) -> tuple[int, int]:
     return ra, rb
 
 
-def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) -> None:
+def verify_section3_half_modular_residue(primes_200k: list[int], lpf_10k: list[int]) -> None:
     """Verify Theorem 3 (Euler's criterion, composite parity law, max variance)."""
     print("=" * 72)
     print("[SECTION 3] Half-Exponent Residue Operator N_b^{(1/2)}(n)")
@@ -530,10 +530,10 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
     for b in (2, 3, 4, 5, 9, 10):
         for p in primes_25k:
             if b % p == 0:
-                assert half_nicolian(b, p) == Fraction(0)
+                assert half_modular_residue(b, p) == Fraction(0)
                 continue
             leg = legendre(b, p)
-            obs = half_nicolian(b, p)
+            obs = half_modular_residue(b, p)
             if leg == 1:
                 assert obs == Fraction(1, p)
             else:
@@ -572,7 +572,7 @@ def verify_section3_half_nicolian(primes_200k: list[int], lpf_10k: list[int]) ->
                 continue
             leg = legendre(delta, p)
             assert leg in (1, -1)
-            # Half-Nicolian signal matches Legendre symbol
+            # Half-exponent modular residue signal matches Legendre symbol
             half_rem = pow(delta, p >> 1, p)
             if leg == 1:
                 assert half_rem == 1
@@ -636,16 +636,16 @@ def verify_section4_fractional(primes_200k: list[int]) -> None:
             for p in split_primes:
                 if b % p == 0:
                     continue
-                val = fractional_nicolian(b, x, p)
+                val = fractional_modular_residue(b, x, p)
                 r = val.numerator if val.denominator == p else (val.numerator * (p // val.denominator))
                 assert pow(r, x, p) == 1
                 root_checks += 1
                 if x == 3 and r != 1:
-                    val2 = fractional_nicolian(b * b, 3, p)
+                    val2 = fractional_modular_residue(b * b, 3, p)
                     assert val + val2 == Fraction(p - 1, p), f"Cubic reflection fail at b={b}, p={p}"
                     cubic_refl_checks += 1
                 if x == 4 and pow(b, (p - 1) // 2, p) == p - 1:
-                    val3 = fractional_nicolian(b ** 3, 4, p)
+                    val3 = fractional_modular_residue(b ** 3, 4, p)
                     assert val + val3 == Fraction(1), f"Quartic reflection fail at b={b}, p={p}"
                     quartic_refl_checks += 1
 
@@ -683,7 +683,7 @@ def verify_section4_fractional(primes_200k: list[int]) -> None:
                 if p <= 500:
                     xth_sub = {pow(z, x, p) for z in range(1, p)}
                     assert (pow(b, (p - 1) // x, p) == 1) == ((b % p) in xth_sub)
-                if fractional_nicolian(b, x, p) == Fraction(1, p):
+                if fractional_modular_residue(b, x, p) == Fraction(1, p):
                     r1_cnt += 1
                 oracle_5k_checks += 1
             assert abs(r1_cnt / len(usable) - 1.0 / x) < 0.035, (
@@ -840,7 +840,7 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
         for p in odd_primes_25k:
             if any(bi % p == 0 for bi in bases):
                 continue
-            vec = tuple(half_nicolian(bi, p) for bi in bases)
+            vec = tuple(half_modular_residue(bi, p) for bi in bases)
             eps = tuple(1 if legendre(bi, p) == -1 else 0 for bi in bases)
             assert eps in allowed, f"Forbidden corner {eps} for b={bases}, p={p}"
             expected = tuple(Fraction(e) + Fraction(1 - 2 * e, p) for e in eps)
@@ -927,7 +927,7 @@ def verify_section5_vectorial(primes_200k: list[int]) -> None:
         for p in primes_25k:
             if math.gcd(p, big_l) != 1:
                 continue
-            vec = tuple(inverse_nicolian(bi, p) for bi in bases)
+            vec = tuple(inverse_modular_residue(bi, p) for bi in bases)
             q_pt = lattice_map[p % big_l]
             expected = tuple(q_pt[i] + Fraction(1, bases[i] * p) for i in range(d))
             assert vec == expected
@@ -1118,6 +1118,49 @@ def verify_section6_ceexp_certificates() -> None:
 # ---------------------------------------------------------------------------
 
 
+def verify_section7_variances_and_rank() -> None:
+    """Verify exact composite inverse variances and k-th power counterexample (2,1,3005)."""
+    print("\n--- Section 7: Exact Variances and (2,1,3005) Sharpness ---")
+    expected_inv = {
+        (2, 5): (Fraction(33, 64), Fraction(1699, 20480)),
+        (3, 7): (Fraction(4375, 8748), Fraction(44641013, 535692528)),
+    }
+    for (b, k), (exp_mu, exp_var) in expected_inv.items():
+        d = mult_order(b, k)
+        L = math.lcm(k * (b**k), d)
+        b_inv_k = pow(b, -1, k)
+        mod_kbk = k * (b**k)
+        vals: list[Fraction] = []
+        for r in range(1, L):
+            if math.gcd(r, L) != 1:
+                continue
+            c_bk = (-pow(r, -1, b**k)) % (b**k)
+            c_k = ((pow(b_inv_k, k * (r - 1), k) - 1) * pow(r, -1, k)) % k
+            inv_bk_mod_k = pow(b**k, -1, k)
+            t = ((c_k - c_bk) * inv_bk_mod_k) % k
+            c_val = (c_bk + (b**k) * t) % mod_kbk
+            vals.append(Fraction(c_val, mod_kbk))
+        mu = sum(vals) / len(vals)
+        var = sum((v - mu) ** 2 for v in vals) / len(vals)
+        assert mu == exp_mu and var == exp_var
+    print("  [EXACT] Inverse CRT exceptions verified: (2,5) Var=1699/20480, (3,7) Var=44641013/535692528.")
+
+    b, m = 2, 3005
+    d = mult_order(b, m)
+    L = math.lcm(m, d)
+    vals_m: list[Fraction] = []
+    for r in range(1, L):
+        if math.gcd(r, L) == 1:
+            rhs = (pow(b, m * r, m) - pow(b, m, m)) % m
+            j = (rhs * pow(r, -1, m)) % m
+            vals_m.append(Fraction(j, m))
+    mu_m = sum(vals_m) / len(vals_m)
+    rho_m = Fraction(vals_m.count(Fraction(0)), len(vals_m))
+    assert d == 100 and math.gcd(m, d) == 5
+    assert rho_m == Fraction(1, 8) and mu_m == Fraction(2, 5) != Fraction(1, 2) - rho_m / 2
+    print("  [EXACT] Sharpness counterexample (2, 1, 3005): rho=1/8, mu=2/5 != 7/16 verified.")
+
+
 def main() -> None:
     """Run full Paper 7 verification suite."""
     t0 = time.perf_counter()
@@ -1126,10 +1169,11 @@ def main() -> None:
 
     verify_section1_inverse(primes_200k, lpf_10k)
     verify_section2_kth_power(primes_200k, lpf_10k)
-    verify_section3_half_nicolian(primes_200k, lpf_10k)
+    verify_section3_half_modular_residue(primes_200k, lpf_10k)
     verify_section4_fractional(primes_200k)
     verify_section5_vectorial(primes_200k)
     verify_section6_ceexp_certificates()
+    verify_section7_variances_and_rank()
 
     elapsed = time.perf_counter() - t0
     print("=" * 72)
