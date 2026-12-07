@@ -672,6 +672,28 @@ def verify_section4_fractional(primes_200k: list[int]) -> None:
     print(f"  [EXACT] Quartic non-residue reflection N_b^(1/4)(p) + N_(b^3)^(1/4)(p) = 1 verified on {quartic_refl_checks:,} pairs.")
     print(f"  [EXACT] Root-sum identity sum_{{zeta != 1}} zeta == -1 (mod p) verified on {poly_sum_checks:,} (x, p) pairs; even-x integer sum = (x/2)p on {even_sum_checks:,} pairs.")
 
+    # Independent oracle of thm:fractional densities on primes p <= 5,000 for x in {2, 3, 4}, b in {2, 3, 5}
+    oracle_5k_checks = 0
+    for x in (2, 3, 4):
+        split_5k = [p for p in primes_5k if p % x == 1]
+        for b in (2, 3, 5):
+            usable = [p for p in split_5k if b % p != 0]
+            r1_cnt = 0
+            for p in usable:
+                if p <= 500:
+                    xth_sub = {pow(z, x, p) for z in range(1, p)}
+                    assert (pow(b, (p - 1) // x, p) == 1) == ((b % p) in xth_sub)
+                if fractional_nicolian(b, x, p) == Fraction(1, p):
+                    r1_cnt += 1
+                oracle_5k_checks += 1
+            assert abs(r1_cnt / len(usable) - 1.0 / x) < 0.035, (
+                f"thm:fractional 5k density mismatch at x={x}, b={b}"
+            )
+    print(
+        f"  [EXACT & EMP] thm:fractional independent oracle verified on {oracle_5k_checks:,} (x, b, p) triples "
+        f"(p <= 5,000, x in {{2,3,4}}, b in {{2,3,5}}, densities within 0.035 of 1/x)."
+    )
+
     # Empirical Chebotarev densities, means, and variances on p <= 200,000
     print("  [EMP] Spectrum statistics on p <= 200,000 with p == 1 (mod x):")
     for x in (3, 4, 5):
