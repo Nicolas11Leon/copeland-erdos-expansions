@@ -24,6 +24,13 @@
       "verified_against": "Pitman Monographs and Surveys in Pure and Applied Mathematics 65, Longman, 1993; ISBN 978-0-582-09119-1",
       "entry_sha256": "f1e630c362846145ca907d7e270b385ba26dfd63fb194e9f6865b5a8ecd5515a"
     },
+    "LO77": {
+      "author": "J. C. Lagarias and A. M. Odlyzko",
+      "title": "Effective versions of the Chebotarev density theorem",
+      "year": 1977,
+      "verified_against": "Algebraic Number Fields: L-functions and Galois properties (Proc. Sympos., Univ. Durham, 1975), ed. A. Frohlich, Academic Press, London, 1977, pp. 409-464; ISBN 978-0-12-268960-4, MR0447191",
+      "entry_sha256": "f05f176767a9fb7fae9c74b67715f9a6e91bfd435f9e78cac141feee77598434"
+    },
     "OEIS": {
       "author": "OEIS Foundation Inc.",
       "title": "The On-Line Encyclopedia of Integer Sequences",
