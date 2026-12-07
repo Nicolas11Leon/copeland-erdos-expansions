@@ -457,7 +457,7 @@ class DiscriminantBridgeResult:
     p: int
     discriminant: int
     legendre_symbol: int
-    half_nicolian_value: Fraction
+    half_modular_residue_value: Fraction
     regime: str
     order_modulus: int
     dickson_trace_mod_p: int
@@ -500,7 +500,7 @@ def discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult:
         p=p_i,
         discriminant=delta,
         legendre_symbol=leg,
-        half_nicolian_value=hn,
+        half_modular_residue_value=hn,
         regime=regime,
         order_modulus=order_mod,
         dickson_trace_mod_p=dickson_val,
