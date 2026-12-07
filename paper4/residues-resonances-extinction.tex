@@ -61,19 +61,23 @@ $n = kp$ ($p \nmid bk$ prime), show that the zero-residue density over $(\Z/L\Z)
 $\rho_b(k) = 1/\varphi(d_b(k))$, and establish the exact cofactor bias
 $\frac{1}{2} - \mu_b(k) = \frac{1}{2\varphi(d_b(k))}$ whenever $\gcd(m, d_b(k)) \mid 2$. We
 decompose $M_b(N) - \frac{1}{2}$ into the Fermat--CRT covered regime (proving its finite-$K$
-$-C_b(K+1)/\ln N$ asymptotic) and its density-$1$ complement, stating the global $O(1/\ln N)$ law
-as a conjecture.
+$-C_b(K+1)/\ln N$ asymptotic) and its density-$1$ complement, prove an unconditional upper bound
+on $|\Delta_b^{\mathrm{comp}}(N)|$ below $\frac{1}{2} - \Omega(\frac{\ln\ln N}{\ln N})$, and
+state the full $O(1/\ln N)$ law as a conjecture.
 
 Second, in cumulative mode, Jacobsthal numbers in base~$2$ and $2^n + 1$ in base~$8$ converge to
 exact period-$4$ and period-$12$ limits. In linear mode on $L_n = \lcm(1,\dots,n)$, the
 inequality $2 < e < 3$ separates $b = 2$ (where $y_n = 2^n/L_n$ for all $n \ge 7$ with zero
-modular reductions, reducing $\widehat{\rho}_h(2; N)$ to a convergent-series ratio obeying
-$\rho_h(2)^{1/h} \to 2/e$) from $b \ge 3$ (where $b^{-h}$ autocorrelation holds conditionally
-on unproved equidistribution).
+modular reductions, yielding a general certified-bracket lemma for exponentially decaying
+autocorrelations that cuts sample complexity by up to $2.44 \times 10^6\times$ over direct
+simulation at tolerance $10^{-8}$ and proves $\rho_h(2)^{1/h} \to 2/e$) from $b \ge 3$ (where we
+prove an unconditional density-$1$ reduction to prime-power-free windows, with $b^{-h}$
+autocorrelation following conditionally on equidistribution).
 
-Third, for iterated prime-concatenation residues, a monotone $\Pb$-adic valuation ratchet forces
-strict coprime-part descent and finite-prefix extinction. Exact verifications and tables are
-reproduced by \texttt{paper4/verify\_paper4.py}.
+Third, for iterated concatenation residues starting from any positive integer sequence (including
+primes, odd composites, and Fibonacci numbers), a monotone $\Pb$-adic valuation ratchet forces
+strict coprime-part descent and finite-prefix extinction. Exact verifications and pinned tables
+are reproduced by \texttt{paper4/verify\_paper4.py}, with all empirical scaling grouped separately.
 \end{abstract}
 
 \maketitle
@@ -263,9 +267,9 @@ $2^{ka} - 2^k \bmod 5$.
 \subsection{Exact two-sum decomposition and the global mean conjecture}
 
 For each $N \ge 2$, partition $\{1, \dots, N\}$ into the \emph{Fermat--CRT covered set}
-\[
+\begin{equation}\label{eq:covered-def}
   \mathcal{A}_b(N) := \bigl\{ 2 \le n \le N : p = P^+(n),\; k = n/p,\; p \nmid bk,\; b^k < n \bigr\}
-\]
+\end{equation}
 and its \emph{complement} $\mathcal{B}_b(N) := \{1, \dots, N\} \setminus \mathcal{A}_b(N)$.
 Observe that $n = kp \in \mathcal{A}_b(N)$ requires $b^k < n \le N$, so $1 \le k < \log_b N$ and
 $p > \max(P^+(k), b^k/k)$. Writing
@@ -315,8 +319,39 @@ $r \in (\Z/L\Z)^\times$ and $1 \le k \le K$ yields $-\frac{1}{\ln N}\sum_{k=1}^K
 \end{proof}
 
 Proposition~\ref{prop:covered} proves the exact $O(1/\ln N)$ deficit on any fixed finite set of
-cofactors, but leaves open the uniform tail $K < k < \log_b N$ and, crucially, the density-$1$
-complement $\mathcal{B}_b(N)$. We therefore state the global mean law strictly as a conjecture.
+cofactors, situating the global sample mean $M_b(N)$ relative to the classical residue sequence
+$2^n \bmod n$ (OEIS~\texttt{A015910} and Kurlberg--Pomerance~\cite{KP05}). While proving the full
+vanishing $\ln N \cdot \Delta_b^{\mathrm{comp}}(N) \to 0$ remains open, the disjointness of large-prime
+multiples already yields an unconditional upper bound strictly below the trivial $1/2$ threshold,
+improving by $\Omega((\ln\ln N)/\ln N)$ (and in particular for $b = 2$).
+
+\begin{proposition}[Unconditional upper bound on the complementary term]\label{prop:comp-bound}
+For every base $b \ge 2$ and every integer $N \ge b^2$, set
+$p_0(N, k) := \max\{\lfloor \log_b N \rfloor, \lfloor b^k / k \rfloor\}$. Then every integer
+$n = kp \le N$ with $1 \le k < \log_b N$ and prime $p > p_0(N, k)$ satisfies $n \in \mathcal{A}_b(N)$
+and has a unique representation $(k, p)$ (since $p = P^+(n) > k$). Consequently,
+\[
+  \bigl|\Delta_b^{\mathrm{comp}}(N)\bigr|
+  \le \frac{1}{2} - \frac{1}{2N} \sum_{1 \le k < \log_b N}
+  \max\bigl\{0,\; \pi(N/k) - \pi(p_0(N, k))\bigr\}
+  = \frac{1}{2} - \Omega_b\!\left(\frac{\ln\ln N}{\ln N}\right).
+\]
+\end{proposition}
+
+\begin{proof}
+Because $0 \le (b^n \bmod n)/n < 1$, every $n \in \mathcal{B}_b(N)$ contributes at most $1/2$ in
+absolute value, so $|\Delta_b^{\mathrm{comp}}(N)| \le \frac{|\mathcal{B}_b(N)|}{2N} = \frac{1}{2} - \frac{|\mathcal{A}_b(N)|}{2N}$.
+For any $1 \le k < \log_b N$ and any prime $p$ with $p_0(N, k) < p \le N/k$, we have
+$p > \log_b N > k \ge P^+(k)$ (so $p \nmid k$ and $P^+(kp) = p$) and $p > b^k / k$ (so $kp \le N$
+lies in $\mathcal{A}_b(N)$ by~\eqref{eq:covered-def}). Uniqueness of $p = P^+(n)$ makes the sets
+$\{kp : p_0(N,k) < p \le N/k\}$ pairwise disjoint across $1 \le k < \log_b N$, proving the stated
+finite-$N$ inequality. Restricting the sum to $1 \le k \le \frac{1}{2}\log_b N$ (where
+$p_0(N, k) \le \sqrt{N}$ and $N/k \ge 2N/\log_b N$) gives
+$\pi(N/k) - \pi(p_0(N,k)) \gg \frac{N}{k \ln N}$ by Chebyshev's bounds, and summing $1/k$ over
+$1 \le k \le \frac{1}{2}\log_b N$ yields the $\Omega_b((\ln\ln N)/\ln N)$ saving.
+\end{proof}
+
+We therefore state the full $O(1/\ln N)$ law strictly as a conjecture.
 
 \begin{conjecture}[Global asymptotic mean-value law for $M_b(N)$]\label{conj:global-mean}
 For every integer base $b \ge 2$, define the intermediate cofactor tail ($K \ge 1$) by
@@ -347,35 +382,6 @@ where $\Delta_b^{\mathrm{cov},(K)}(N)$ sums over $n \in \mathcal{A}_b^{(K)}(N)$.
 \end{enumerate}
 \end{conjecture}
 
-Table~\ref{tab:cofactor-tail} illustrates the order-of-limits subtlety in part~(2) of
-Conjecture~\ref{conj:global-mean} for $b = 2$, computed by caching the per-cofactor sums
-$S_b(N, k) := \sum_{n=kp \in \mathcal{A}_b(N)} (\frac{b^n \bmod n}{n} - \frac{1}{2})$ once per
-$k < \log_b N$ in \texttt{verify\_paper4.py} (which also reports the corresponding $b \in \{3, 10\}$
-values). At fixed $N$, increasing the cutoff $K$ shrinks $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; K)$
-toward zero; at fixed $K = 12$, however, the scaled tail grows in magnitude from $-0.0002$ at
-$N = 10^5$ to $-0.0683$ at $N = 10^6$ and $-0.1453$ at $N = 10^7$ as new cofactors
-$12 < k < \log_2 N$ enter. This growth at fixed $K$ demonstrates why uniform control across $N$
-is the decisive open ingredient in Conjecture~\ref{conj:global-mean}.
-
-\begin{table}[ht]
-\centering
-\caption{Multi-$K$ intermediate cofactor tail $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; K)$
-\emph{[emp]} for $b = 2$ across $N \in \{10^5, 10^6, 10^7\}$ and $K \in \{4, 8, 12\}$,
-evaluated from cached per-cofactor sums $S_2(N, k)$ in \texttt{verify\_paper4.py}.}\label{tab:cofactor-tail}
-\small
-\setlength{\tabcolsep}{7pt}
-\begin{tabular}{@{}rrrr@{}}
-\toprule
-$N$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 4)$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 8)$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 12)$ \\
- & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
-\midrule
-$10^5$ & $-0.4801$ & $-0.1800$ & $-0.0002$ \\
-$10^6$ & $-0.5638$ & $-0.2714$ & $-0.0683$ \\
-$10^7$ & $-0.6281$ & $-0.3453$ & $-0.1453$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 For finite $N$, integrating the exact residue shift $\{j_b(k,r)/k + b^k/(kt)\}$ against the PNT
 density $dt/\ln t$ yields the zero-parameter integral predictor
 \[
@@ -383,8 +389,10 @@ density $dt/\ln t$ yields the zero-parameter integral predictor
   \int_{\max(P^+(k),\, b^k/k)}^{N/k} \frac{\frac{1}{2} - \mu_b(k, t)}{\ln t}\,dt,
 \]
 where $\mu_b(k, t) := \frac{1}{\varphi(L)} \sum_{r \in (\Z/L\Z)^\times} \{j_b(k, r)/k + b^k/(kt)\}$.
+Empirical scaling data for $\Delta_2^{\mathrm{tail}}(N; K)$, the two-sum decomposition up to
+$N = 10^7$, and cumulative-mode attenuation are grouped in Section~\ref{sec:empirical}.
 
-\subsection{Verification and empirical complement scaling}
+\subsection{Exact algebraic verification summary}
 
 All exact algebraic theorems of this section are verified with zero discrepancies by the
 self-contained script \texttt{verify\_paper4.py}:
@@ -395,55 +403,14 @@ self-contained script \texttt{verify\_paper4.py}:
     ($b \in \{2, 3, 10\}$, $1 \le k \le 150$), and $\frac{1}{2}-\mu_b(k) = \frac{1}{2\varphi(d_b(k))}$
     verified on all $444/444$ pairs satisfying $\gcd(m, d_b(k)) \mid 2$, together with the exact
     composite exception $b=2, k=1255$ of Remark~\ref{rem:composite-exception}.
-  \item Proposition~\ref{prop:covered} and Conjecture~\ref{conj:global-mean} consistency:
-    independently verified in pure \texttt{Fraction} and trial-division integer arithmetic (zero
-    sieve or helper shortcuts) across all $108$ pairs $(b, k)$ with $2 \le b \le 10$ and
-    $1 \le k \le 12$ (confirming $C_b(K+1) > 0$), all $22{,}491$ pairs $(b, n)$ with $2 \le n \le
-    2{,}500$ ($7{,}108$ covered elements, $6{,}256$ no-wrap inequalities for $p > b^k$), and $27$
-    finite-$K$ covered sums ($K \in \{2, 4, 6\}$) with $0$ exceptions.
+  \item Proposition~\ref{prop:covered}, Proposition~\ref{prop:comp-bound}, and
+    Conjecture~\ref{conj:global-mean} consistency: independently verified in pure \texttt{Fraction}
+    and trial-division integer arithmetic (zero sieve or helper shortcuts) across all $108$ pairs
+    $(b, k)$ with $2 \le b \le 10$ and $1 \le k \le 12$ (confirming $C_b(K+1) > 0$), all
+    $22{,}491$ pairs $(b, n)$ with $2 \le n \le 2{,}500$ ($7{,}108$ covered elements, $6{,}256$
+    no-wrap inequalities for $p > b^k$), and $27$ finite-$K$ covered sums ($K \in \{2, 4, 6\}$) with
+    $0$ exceptions.
 \end{itemize}
-
-To test Conjecture~\ref{conj:global-mean} directly, Table~\ref{tab:complement} reports the exact
-two-sum decomposition~\eqref{eq:two-sum} across $N \in \{10^5, 10^6, 10^7\}$ and
-$b \in \{2, 3, 10\}$, reusing a single prime sieve up to $10^7$ ($0.472\,\mathrm{s}$). Across all
-three bases, as $N$ increases from $10^5$ to $10^7$, the complement density $1 - |\mathcal{A}_b(N)|/N$
-rises toward~$1$, yet its $\ln N$-scaled contribution $\ln N \cdot \Delta_b^{\mathrm{comp}}(N)$
-shrinks steadily toward~$0$ (from $-0.087$ to $-0.022$ in base~$2$, $-0.082$ to $-0.015$ in
-base~$3$, and $-0.075$ to $-0.022$ in base~$10$), leaving $98.4\%$--$99.1\%$ of the entire
-$O(1/\ln N)$ deficit inside the Fermat--CRT covered set $\mathcal{A}_b(N)$.
-
-\begin{table}[ht]
-\centering
-\caption{Exact two-sum decomposition $M_b(N) - \frac{1}{2} = \Delta_b^{\mathrm{cov}}(N) + \Delta_b^{\mathrm{comp}}(N)$
-for $b \in \{2, 3, 10\}$ up to $N = 10^7$. Columns are labeled \emph{[exact]} (exact finite sum of
-Theorem~\ref{thm:1B} weights), \emph{[pred]} (zero-parameter PNT+CRT integral), or \emph{[emp]}
-(empirical finite-$N$ averages).}\label{tab:complement}
-\small
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{@{}rrrrrrrrr@{}}
-\toprule
-$b$ & $N$ & $|\mathcal{A}_b|/N$ & $M_b(N)$ & $M_b^{\mathrm{PNT}}$ & $C_b(\log_b N)$ & $\ln N \cdot \Delta^{\mathrm{tot}}$ & $\ln N \cdot \Delta^{\mathrm{cov}}$ & $\ln N \cdot \Delta^{\mathrm{comp}}$ \\
- & & \emph{[exact]} & \emph{[emp]} & \emph{[pred]} & \emph{[exact]} & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
-\midrule
-2  & $10^5$ & 0.35341 & 0.345698 & 0.352045 & 1.507189 & $-1.77646$ & $-1.68951$ & $-0.08696$ \\
-2  & $10^6$ & 0.30344 & 0.369758 & 0.373585 & 1.546706 & $-1.79935$ & $-1.74295$ & $-0.05640$ \\
-2  & $10^7$ & 0.26664 & 0.387880 & 0.389223 & 1.603371 & $-1.80716$ & $-1.78472$ & $-0.02243$ \\
-\addlinespace[3pt]
-3  & $10^5$ & 0.29618 & 0.367632 & 0.373924 & 1.378770 & $-1.52395$ & $-1.44175$ & $-0.08220$ \\
-3  & $10^6$ & 0.25815 & 0.384837 & 0.387749 & 1.431800 & $-1.59104$ & $-1.54759$ & $-0.04345$ \\
-3  & $10^7$ & 0.22896 & 0.399358 & 0.400250 & 1.468888 & $-1.62216$ & $-1.60694$ & $-0.01522$ \\
-\addlinespace[3pt]
-10 & $10^5$ & 0.20603 & 0.399479 & 0.405402 & 1.041667 & $-1.15729$ & $-1.08272$ & $-0.07457$ \\
-10 & $10^6$ & 0.18601 & 0.409475 & 0.412479 & 1.141667 & $-1.25065$ & $-1.20675$ & $-0.04390$ \\
-10 & $10^7$ & 0.16921 & 0.417927 & 0.419225 & 1.225000 & $-1.32286$ & $-1.30113$ & $-0.02173$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-In cumulative digit-length mode $D_b(n) = \sum_{j=1}^n L_b(j)$ at $N = 10^5$, the bias collapses
-by more than an order of magnitude ($0.487333$ for $b=2$, $0.490354$ for $b=3$, $0.493965$ for
-$b=10$), because $D_b(n) \approx n \log_b n$ decouples the exponent from $n = kp$ and breaks the
-Fermat alignment $b^{kp} \equiv b^k \pmod p$.
 
 % ===========================================================================
 \section{Exact Resonances and the Autocorrelation Dichotomy}\label{sec:resonances}
@@ -654,6 +621,30 @@ $\rho_1(2)$ lies in $(0.674613235,\, 0.674613236)$ with bracket width $< 4.56 \t
 and certifies all lags $h \in \{1,2,3,4,5,6,8\}$ in Table~\ref{tab:rho2-multilag}.
 \end{proof}
 
+\begin{lemma}[Unconditional density-$1$ reduction for $b \ge 3$]\label{lem:uncond-reduction-b3}
+Fix $b \ge 3$ and any integer lag $h \ge 1$, and let $y_n := \{b^n / L_n\}$. Let
+$E_h(N) := \{1 \le n \le N - h : \{n+1, \dots, n+h\} \text{ contains a prime power}\}$. Then
+$|E_h(N)| \le h\,\pi^*(N) = O_h(N/\ln N)$, so the prime-power-free windows
+$\{1,\dots,N-h\} \setminus E_h(N)$ have asymptotic density~$1$, and unconditionally as
+$N \to \infty$,
+\[
+  \frac{1}{N - h}\sum_{n=1}^{N-h} y_n y_{n+h}
+  = \frac{1}{N - h}\sum_{n=1}^{N-h} y_n \{b^h y_n\} + O\!\left(\frac{h}{\ln N}\right).
+\]
+In particular, whenever $\liminf_{N \to \infty} \frac{1}{N}\sum_{n=1}^N (y_n - \bar{y}_N)^2 > 0$,
+$\widehat{\rho}_h(b; N)$ is asymptotically determined solely by the $1$-step punctuated Bernoulli
+cross-moment $\frac{1}{N-h}\sum_{n=1}^{N-h} y_n \{b^h y_n\}$ over the density-$1$
+prime-power-free index set.
+\end{lemma}
+
+\begin{proof}
+Each prime power $q \le N$ belongs to at most $h$ windows $\{n+1, \dots, n+h\}$, so
+$|E_h(N)| \le h\,\pi^*(N) = O(h N / \ln N)$ by Chebyshev's bound on prime-power counts.
+For every $n \in \{1, \dots, N-h\} \setminus E_h(N)$, Proposition~\ref{prop:2C} gives
+$y_{n+h} = \{b^h y_n\}$ identically. Since $|y_n y_{n+h} - y_n \{b^h y_n\}| \le 1$ on $E_h(N)$,
+the difference of the two averages is bounded in magnitude by $|E_h(N)|/(N-h) = O(h/\ln N) \to 0$.
+\end{proof}
+
 \begin{condprop}[Conditional multi-lag autocorrelation for $b \ge 3$]\label{prop:2D-b3}
 Fix $b \ge 3$ and any integer lag $h \ge 1$. Conditionally on the unproved hypothesis that
 $(y_n)_{n \ge 1} = (\{b^n / L_n\})_{n \ge 1}$ is equidistributed modulo~$1$ in $[0, 1)$, we have
@@ -693,16 +684,8 @@ Therefore the sample covariance converges to $(\frac{1}{4} + \frac{1}{12 b^h}) -
 and dividing by the limiting variance $\frac{1}{12}$ gives $\widehat{\rho}_h(b; N) \to b^{-h}$.
 \end{proof}
 
-\noindent\emph{Empirical evidence for $b = 3$ (\texttt{[emp]}).} Extending the direct computation in
-\texttt{verify\_paper4.py} to $N = 20{,}000$ and $N = 50{,}000$ supports both the unproved
-equidistribution hypothesis and the conditional $3^{-h}$ law: the Kolmogorov--Smirnov distance of
-$y_n = \{3^n / L_n\}$ against $\mathrm{Uniform}[0, 1)$ is $0.004791$ at $N = 20{,}000$ and
-$0.004381$ at $N = 50{,}000$, while the sample autocorrelations advance monotonically from
-Table~\ref{tab:bernoulli} ($N = 2{,}000$) toward $(3^{-1}, 3^{-2}, 3^{-3})$: at $N = 20{,}000$,
-$(\widehat{\rho}_1, \widehat{\rho}_2, \widehat{\rho}_3) = (0.291860, 0.091511, 0.029969)$, and at
-$N = 50{,}000$, $(\widehat{\rho}_1, \widehat{\rho}_2, \widehat{\rho}_3) = (0.293834, 0.090183, 0.033142)$
-versus $(0.333333, 0.111111, 0.037037)$ (with the residual gap consistent with the
-$O(h/\ln N)$ prime-power interruption rate $|E_h(N)|/N$).
+Finite-sample empirical evidence for Conditional Proposition~\ref{prop:2D-b3} at $b = 3$
+($N \le 50{,}000$) is collected in Section~\ref{sec:empirical}.
 
 Although the certified values in Table~\ref{tab:rho2-multilag} exhibit non-monotonic short-lag
 oscillations driven by prime powers ($\rho_2(2) > \rho_1(2)$ and $\rho_5(2) > \rho_4(2)$), the
@@ -861,6 +844,36 @@ applies to any exponentially decaying sequence such as $z_n = (3/4)^n$, also ver
 \texttt{verify\_paper4.py}.
 \end{remark}
 
+\begin{lemma}[General certified-bracket lemma for exponentially decaying autocorrelations]\label{lem:general-certified-bracket}
+Let $(y_n)_{n \ge 1}$ be any sequence of nonnegative rational numbers such that
+$0 \le y_n \le C r^n$ for all $n \ge M$ (with constants $C > 0$, $0 < r < 1$, and cutoff
+$M \ge 1$) and $B_{\mathrm{lo}} := \sum_{n=1}^{M-1} y_n^2 > 0$. For any integer lag $h \ge 1$, set
+$A_{h,\mathrm{lo}} := \sum_{n=1}^{M-1} y_n y_{n+h}$,
+$\delta_B := \frac{C^2 r^{2M}}{1 - r^2}$, and
+$\delta_{A,h} := \frac{C^2 r^{2M+h}}{1 - r^2}$. Then the limiting autocorrelation
+$\rho_h(y) := (\sum_{n=1}^\infty y_n y_{n+h}) / (\sum_{n=1}^\infty y_n^2)$ lies in the exact
+computable rational interval
+\[
+  \rho_h(y) \in \left[\frac{A_{h,\mathrm{lo}}}{B_{\mathrm{lo}} + \delta_B},\;
+  \frac{A_{h,\mathrm{lo}} + \delta_{A,h}}{B_{\mathrm{lo}}}\right],
+\]
+requiring only the first $M - 1 + h$ terms of $(y_n)$, with total bracket width
+$w_h(M) \le \frac{\delta_{A,h}}{B_{\mathrm{lo}}} + \frac{A_{h,\mathrm{lo}} \delta_B}{B_{\mathrm{lo}}^2} = O(r^{2M})$
+(whereas direct simulation of $\widehat{\rho}_h(y; N)$ incurs an $O(1/N)$ or $O(h/N^2)$
+centering bias).
+\end{lemma}
+
+\begin{proof}
+Because $0 \le y_n \le C r^n$ for all $n \ge M$, summing geometric series bounds the tails
+$0 \le \sum_{n=M}^\infty y_n^2 \le C^2 \sum_{n=M}^\infty r^{2n} = \delta_B$ and
+$0 \le \sum_{n=M}^\infty y_n y_{n+h} \le C^2 r^h \sum_{n=M}^\infty r^{2n} = \delta_{A,h}$.
+Monotonicity of $u/v$ in $u \ge 0$ and $v > 0$ yields the claimed rational enclosure, and
+subtracting the lower endpoint from the upper endpoint gives
+$\frac{A_{h,\mathrm{lo}} + \delta_{A,h}}{B_{\mathrm{lo}}} - \frac{A_{h,\mathrm{lo}}}{B_{\mathrm{lo}} + \delta_B}
+= \frac{\delta_{A,h}}{B_{\mathrm{lo}}} + \frac{A_{h,\mathrm{lo}}\delta_B}{B_{\mathrm{lo}}(B_{\mathrm{lo}} + \delta_B)}
+\le \frac{\delta_{A,h}}{B_{\mathrm{lo}}} + \frac{A_{h,\mathrm{lo}}\delta_B}{B_{\mathrm{lo}}^2}$.
+\end{proof}
+
 \begin{remark}[Computational savings of the certified bracket over direct simulation]\label{rem:cert-vs-sim}
 The same finite-sample centering mechanism makes Proposition~\ref{prop:2D-b2} dramatically
 cheaper than direct simulation of $\widehat{\rho}_h(2; N)$. Because the Rosser--Schoenfeld
@@ -927,8 +940,9 @@ Since $r_b(n) = 0 \iff p_n \mid b$, the two constants satisfy exact rational aff
 \end{align*}
 
 \begin{definition}[Iterated residue operator $\Tb$]\label{def:iterated}
-Starting from $\mathbf{x}^{(0)} = (p_1, p_2, \dots)$, define $\mathbf{x}^{(m)}$ inductively for
-$m \ge 1$ by:
+Starting from any positive integer sequence $\mathbf{x}^{(0)} = (c_1, c_2, \dots)$ (with prime
+concatenation $\mathbf{x}^{(0)} = (p_1, p_2, \dots)$ as our primary arithmetic instance), define
+$\mathbf{x}^{(m)}$ inductively for $m \ge 1$ by:
 \begin{enumerate}
   \item $D^{(m-1)}(k) := \sum_{j=1}^k L_b(x_j^{(m-1)})$,
   \item $y_k^{(m)} := b^{D^{(m-1)}(k)} \bmod x_k^{(m-1)}$,
@@ -938,9 +952,10 @@ $m \ge 1$ by:
 \end{definition}
 
 Although the first-level normalized prime residues $r_b(n)/p_n$ appear empirically equidistributed,
-iterating $\Tb$ triggers an irreversible $\Pb$-adic collapse into the fixed attractor~$0$.
+iterating $\Tb$ on \emph{any} initial positive integer sequence triggers an irreversible $\Pb$-adic
+collapse into the fixed attractor~$0$.
 
-\begin{lemma}[$\Pb$-adic ratchet collapse and finite-prefix extinction]\label{thm:3}
+\begin{lemma}[General $\Pb$-adic ratchet collapse and finite-prefix extinction]\label{thm:3}
 Fix an integer base $b \ge 2$ with prime divisor set $\Pb = \{q \text{ prime} : q \mid b\}$. For
 any positive integer $x = s_b(x) \cdot u_b(x)$ and exponent $D \ge 1$, set $y := b^D \bmod x$.
 Whenever the valuation threshold
@@ -955,9 +970,11 @@ holds, the transition $x \mapsto y$ obeys:
     $x$ is $b$-smooth).
   \item \emph{(Strict coprime-part descent)} If $u_b(x) > 1$, then $y > 0$ and
     $1 \le u_b(y) \le u_b(x) - 1 < u_b(x)$.
-  \item \emph{(Finite-prefix total extinction)} For every finite initial prefix
-    $\mathbf{x}^{(0)} = (p_1, \dots, p_N)$, the iterated stream $\mathbf{x}^{(m)}$ collapses
-    deterministically to the empty sequence in finitely many steps $M(N) \le p_N$.
+  \item \emph{(Finite-prefix total extinction for arbitrary sequences)} For every finite initial
+    prefix $\mathbf{x}^{(0)} = (c_1, \dots, c_N)$ of positive integers (e.g., primes, odd
+    composites, or Fibonacci numbers), the iterated stream $\mathbf{x}^{(m)}$ collapses
+    deterministically to the empty sequence in finitely many steps
+    $M(N) \le \max_{1 \le j \le N} c_j$ (in particular $M(N) \le p_N$ for primes).
 \end{enumerate}
 \end{lemma}
 
@@ -978,7 +995,7 @@ $s_b(u') \ge 1$ gives $u_b(y) = u'/s_b(u') \le u' \le u - 1 < u$.
 (4) Even if~\eqref{eq:star} fails (which can only occur near the very head of the stream where
 $D < v_q(x)/v_q(b)$), we always have $0 \le y = b^D \bmod x \le x - 1 < x$ for every
 surviving term $x \ge 1$. Thus $\max(\mathbf{x}^{(m)}) < \max(\mathbf{x}^{(m-1)})$ strictly at
-every iteration until $\mathbf{x}^{(m)} = \varnothing$ in at most $p_N$ steps.
+every iteration until $\mathbf{x}^{(m)} = \varnothing$ in at most $\max_{1 \le j \le N} c_j$ steps.
 \end{proof}
 
 \subsection{Verified collapse dynamics and the base \texorpdfstring{$6$}{6} versus base \texorpdfstring{$10$}{10} crossover}
@@ -1034,6 +1051,91 @@ Lvl & Alive & CumAbs & $\operatorname{mean}(u)$ & $\E[v_2]$ & $\E[v_5]$ & Alive 
 \bottomrule
 \end{tabular}
 \end{table}
+
+% ===========================================================================
+\section{Empirical Scaling and Finite-Sample Evidence \texorpdfstring{\texttt{[emp]}}{[emp]}}\label{sec:empirical}
+% ===========================================================================
+
+This section groups all finite-sample empirical measurements (\texttt{[emp]}) separated from the
+proved theorems and exact rational computations of Sections~\ref{sec:fermat-crt}--\ref{sec:ratchet}.
+
+\subsection{Intermediate cofactor tail and complement scaling ($N \le 10^7$)}
+
+Table~\ref{tab:cofactor-tail} illustrates the order-of-limits subtlety in part~(2) of
+Conjecture~\ref{conj:global-mean} for $b = 2$, computed by caching the per-cofactor sums
+$S_b(N, k) := \sum_{n=kp \in \mathcal{A}_b(N)} (\frac{b^n \bmod n}{n} - \frac{1}{2})$ once per
+$k < \log_b N$ in \texttt{verify\_paper4.py}. At fixed $N$, increasing the cutoff $K$ shrinks
+$\ln(N)\,\Delta_2^{\mathrm{tail}}(N; K)$ toward zero; at fixed $K = 12$, however, the scaled tail
+grows in magnitude from $-0.0002$ at $N = 10^5$ to $-0.0683$ at $N = 10^6$ and $-0.1453$ at
+$N = 10^7$ as new cofactors $12 < k < \log_2 N$ enter.
+
+\begin{table}[ht]
+\centering
+\caption{Multi-$K$ intermediate cofactor tail $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; K)$
+\emph{[emp]} for $b = 2$ across $N \in \{10^5, 10^6, 10^7\}$ and $K \in \{4, 8, 12\}$,
+evaluated from cached per-cofactor sums $S_2(N, k)$ in \texttt{verify\_paper4.py}.}\label{tab:cofactor-tail}
+\small
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$N$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 4)$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 8)$ & $\ln(N)\,\Delta_2^{\mathrm{tail}}(N; 12)$ \\
+ & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
+\midrule
+$10^5$ & $-0.4801$ & $-0.1800$ & $-0.0002$ \\
+$10^6$ & $-0.5638$ & $-0.2714$ & $-0.0683$ \\
+$10^7$ & $-0.6281$ & $-0.3453$ & $-0.1453$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:complement} reports the exact two-sum decomposition~\eqref{eq:two-sum} across
+$N \in \{10^5, 10^6, 10^7\}$ and $b \in \{2, 3, 10\}$, reusing a single prime sieve up to $10^7$
+($0.472\,\mathrm{s}$). Across all three bases, as $N$ increases from $10^5$ to $10^7$, the
+complement density $1 - |\mathcal{A}_b(N)|/N$ rises toward~$1$, yet $\ln N \cdot
+\Delta_b^{\mathrm{comp}}(N)$ shrinks toward~$0$, leaving $98.4\%$--$99.1\%$ of the $O(1/\ln N)$
+deficit inside $\mathcal{A}_b(N)$. In cumulative digit-length mode $D_b(n) = \sum_{j=1}^n L_b(j)$
+at $N = 10^5$, the bias collapses by more than an order of magnitude ($0.487333$ for $b=2$,
+$0.490354$ for $b=3$, $0.493965$ for $b=10$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact two-sum decomposition $M_b(N) - \frac{1}{2} = \Delta_b^{\mathrm{cov}}(N) + \Delta_b^{\mathrm{comp}}(N)$
+for $b \in \{2, 3, 10\}$ up to $N = 10^7$. Columns are labeled \emph{[exact]} (exact finite sum of
+Theorem~\ref{thm:1B} weights), \emph{[pred]} (zero-parameter PNT+CRT integral), or \emph{[emp]}
+(empirical finite-$N$ averages).}\label{tab:complement}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$b$ & $N$ & $|\mathcal{A}_b|/N$ & $M_b(N)$ & $M_b^{\mathrm{PNT}}$ & $C_b(\log_b N)$ & $\ln N \cdot \Delta^{\mathrm{tot}}$ & $\ln N \cdot \Delta^{\mathrm{cov}}$ & $\ln N \cdot \Delta^{\mathrm{comp}}$ \\
+ & & \emph{[exact]} & \emph{[emp]} & \emph{[pred]} & \emph{[exact]} & \emph{[emp]} & \emph{[emp]} & \emph{[emp]} \\
+\midrule
+2  & $10^5$ & 0.35341 & 0.345698 & 0.352045 & 1.507189 & $-1.77646$ & $-1.68951$ & $-0.08696$ \\
+2  & $10^6$ & 0.30344 & 0.369758 & 0.373585 & 1.546706 & $-1.79935$ & $-1.74295$ & $-0.05640$ \\
+2  & $10^7$ & 0.26664 & 0.387880 & 0.389223 & 1.603371 & $-1.80716$ & $-1.78472$ & $-0.02243$ \\
+\addlinespace[3pt]
+3  & $10^5$ & 0.29618 & 0.367632 & 0.373924 & 1.378770 & $-1.52395$ & $-1.44175$ & $-0.08220$ \\
+3  & $10^6$ & 0.25815 & 0.384837 & 0.387749 & 1.431800 & $-1.59104$ & $-1.54759$ & $-0.04345$ \\
+3  & $10^7$ & 0.22896 & 0.399358 & 0.400250 & 1.468888 & $-1.62216$ & $-1.60694$ & $-0.01522$ \\
+\addlinespace[3pt]
+10 & $10^5$ & 0.20603 & 0.399479 & 0.405402 & 1.041667 & $-1.15729$ & $-1.08272$ & $-0.07457$ \\
+10 & $10^6$ & 0.18601 & 0.409475 & 0.412479 & 1.141667 & $-1.25065$ & $-1.20675$ & $-0.04390$ \\
+10 & $10^7$ & 0.16921 & 0.417927 & 0.419225 & 1.225000 & $-1.32286$ & $-1.30113$ & $-0.02173$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Empirical equidistribution and autocorrelation for $b = 3$ ($N \le 50{,}000$)}
+
+Extending the direct computation in \texttt{verify\_paper4.py} to $N = 20{,}000$ and $N = 50{,}000$
+supports both the unproved equidistribution hypothesis and Conditional Proposition~\ref{prop:2D-b3}:
+the Kolmogorov--Smirnov distance of $y_n = \{3^n / L_n\}$ against $\mathrm{Uniform}[0, 1)$ is
+$0.004791$ at $N = 20{,}000$ and $0.004381$ at $N = 50{,}000$, while the sample autocorrelations
+advance monotonically from Table~\ref{tab:bernoulli} ($N = 2{,}000$) toward $(3^{-1}, 3^{-2},
+3^{-3})$: at $N = 20{,}000$, $(\widehat{\rho}_1, \widehat{\rho}_2, \widehat{\rho}_3) =
+(0.291860, 0.091511, 0.029969)$, and at $N = 50{,}000$, $(\widehat{\rho}_1, \widehat{\rho}_2,
+\widehat{\rho}_3) = (0.293834, 0.090183, 0.033142)$ versus $(0.333333, 0.111111, 0.037037)$ (with
+the residual gap consistent with the $O(h/\ln N)$ prime-power interruption rate $|E_h(N)|/N$).
 
 % ===========================================================================
 \section{Open Problems and Reproducibility}\label{sec:conclusions}

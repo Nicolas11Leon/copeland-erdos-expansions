@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exact verification suite and LaTeX table generator for Paper 3:
-"Doubly-Exponential Luroth Traps, Exact Pierce Reflection Involutions,
-and Formal Laurent Duality in Unit-Fraction Expansions".
+"Doubly-Exponential Luroth Traps, Pierce Reflection, Formal Laurent Duality,
+and Divisor-Spectrum Menu Densities".
 
 Uses exact Python `fractions.Fraction`, exact quadratic-field arithmetic
 in Q(sqrt(D)), exact rational interval arithmetic, an independent pure-Python
@@ -35,7 +35,6 @@ from ceexp.laurent import (  # noqa: E402
     formal_pierce_tree,
     trace_formal_branch,
 )
-
 
 # =============================================================================
 # Helper utilities: exact expansions for Fractions, quadratic irrationals,
@@ -76,9 +75,7 @@ def is_canonical_finite_pierce(terms: list[int]) -> bool:
     for i in range(len(terms) - 1):
         if terms[i] >= terms[i + 1]:
             return False
-    if len(terms) >= 2 and terms[-1] < terms[-2] + 2:
-        return False
-    return True
+    return not (len(terms) >= 2 and terms[-1] < terms[-2] + 2)
 
 
 def pierce_reflect_rule(terms: list[int]) -> list[int]:
@@ -198,7 +195,7 @@ def luroth_quad_exact(
         states.append((a, b, c))
         k = quad_ceil_inv(a, b, c, D)
         out.append(k)
-        a, b, c = (k - 1) * (k * a - c), (k - 1) * k * b, c
+        a, b = (k - 1) * (k * a - c), (k - 1) * k * b
     return out, states
 
 
@@ -212,7 +209,7 @@ def pierce_quad_exact(a: int, b: int, c: int, D: int, steps: int) -> list[int]:
         c //= g
         k = quad_floor_inv(a, b, c, D)
         out.append(k)
-        a, b, c = c - k * a, -k * b, c
+        a, b = c - k * a, -k * b
     return out
 
 
@@ -376,6 +373,201 @@ def verify_theorem_1() -> dict[str, object]:
         "generic_max": max(generic_max.values()),
         "generic_argmax": max(generic_max, key=generic_max.get),
     }
+
+
+def _chebyshev_tu(n: int, u: int) -> tuple[int, int]:
+    """Return exact (T_n(u), U_{n-1}(u)) via Chebyshev recurrence for n >= 1."""
+    t_prev, t_cur = 1, u
+    u_prev, u_cur = 0, 1
+    for _ in range(2, n + 1):
+        t_prev, t_cur = t_cur, 2 * u * t_cur - t_prev
+        u_prev, u_cur = u_cur, 2 * u * u_cur - u_prev
+    return t_cur, u_cur
+
+
+def _chebyshev_tu_poly(n: int) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Return exact integer-coefficient polynomials (T_n(u), U_{n-1}(u)) in ascending u."""
+    t_prev, t_cur = [1], [0, 1]
+    u_prev, u_cur = [0], [1]
+    for _ in range(2, n + 1):
+        t_next = [0] + [2 * c for c in t_cur]
+        for idx, c in enumerate(t_prev):
+            t_next[idx] -= c
+        t_prev, t_cur = t_cur, t_next
+        u_next = [0] + [2 * c for c in u_cur]
+        for idx, c in enumerate(u_prev):
+            u_next[idx] -= c
+        u_prev, u_cur = u_cur, u_next
+    return tuple(t_cur), tuple(u_cur)
+
+
+def _luroth_preimage_p_m(digits: list[int]) -> tuple[int, int]:
+    """Return (p, M) such that (tau_{a_1} o ... o tau_{a_N})(y) = (p + y) / M."""
+    m_prod = 1
+    p_frac = Fraction(0)
+    for a in reversed(digits):
+        p_frac = Fraction(1, a) + p_frac / (a * (a - 1))
+        m_prod *= a * (a - 1)
+    p_exact = p_frac * m_prod
+    assert p_exact.denominator == 1
+    return int(p_exact), m_prod
+
+
+def verify_chebyshev_and_classification() -> None:
+    """Verify Angle-Doubling Conjugacy, Higher Chebyshev Traps T_n, and Classification Prop."""
+    print("\n" + "=" * 72)
+    print("CHEBYSHEV CONJUGACY, HIGHER T_n TRAPS & QUADRATIC CLASSIFICATION")
+    print("=" * 72)
+
+    # 1. Angle-Doubling Conjugacy Proposition: u_k = cosh(2^(k-1) arccosh u) = T_{2^(k-1)}(u)
+    conj_checks = 0
+    for u in range(2, 21):
+        d_u = u * u - 1
+        y_a, y_b = -(u * u * (2 * u * u - 3)), 2 * u * (u * u - 1)
+        # Verify y(u) = 1 - (1 - alpha(u)^2)^2 / 4 in Q(sqrt(u^2 - 1))
+        # alpha(u)^2 = (2u^2 - 1) - 2u*sqrt(d_u)
+        a2_a, a2_b = 2 * u * u - 1, -2 * u
+        one_minus_a2_a, one_minus_a2_b = 1 - a2_a, -a2_b
+        sq_a = one_minus_a2_a * one_minus_a2_a + one_minus_a2_b * one_minus_a2_b * d_u
+        sq_b = 2 * one_minus_a2_a * one_minus_a2_b
+        assert 4 * y_a == 4 - sq_a and 4 * y_b == -sq_b
+
+        u_cur = u
+        # Track T_L^{3(k-1)}(y(u)) exact states across k = 1..5
+        terms, states = luroth_quad_exact(y_a, y_b, 1, d_u, 15)
+        for k in range(1, 6):
+            t_pow, u_pow = _chebyshev_tu(1 << (k - 1), u)
+            assert t_pow == u_cur
+            st_a, st_b, st_c = states[3 * (k - 1)]
+            assert st_c == 1
+            exp_a = -(u_cur * u_cur * (2 * u_cur * u_cur - 3))
+            # Note sqrt(u_cur^2 - 1) = U_{2^(k-1)-1}(u) * sqrt(u^2 - 1)
+            assert (u_cur * u_cur - 1) == d_u * (u_pow * u_pow)
+            assert st_a == exp_a and st_b == 2 * u_cur * (u_cur * u_cur - 1) * u_pow
+            if k < 5:
+                assert terms[3 * (k - 1) : 3 * k] == [2, 2, 2 * u_cur * u_cur]
+            u_cur = 2 * u_cur * u_cur - 1
+            conj_checks += 1
+        # Verify dyadic T_{2^r} return for r = 1..4
+        for r in range(1, 5):
+            t_2r, _ = _chebyshev_tu(1 << r, u)
+            assert is_trap_state(*states[3 * r], d_u) == t_2r
+
+    # 2. Higher Chebyshev Traps T_n: Luroth 2-adic impossibility for odd n vs Pierce T_3/T_{3^r}
+    for n_odd in (3, 5, 7, 9):
+        t_poly, u_poly = _chebyshev_tu_poly(n_odd)
+        # U_{n-1}(u) === 1 (mod 2) identically as a polynomial
+        assert u_poly[0] % 2 != 0 and all(c % 2 == 0 for c in u_poly[1:])
+        # T_n(u) === +-u (mod 2) identically as a polynomial
+        assert t_poly[0] == 0 and abs(t_poly[1]) % 2 == 1
+        assert all(c % 2 == 0 for idx, c in enumerate(t_poly) if idx != 1)
+        # Bijection on Z / 2^M Z for M = 1..6
+        for m_exp in range(1, 7):
+            mod = 1 << m_exp
+            imgs = {_chebyshev_tu(n_odd, x)[0] % mod for x in range(mod)}
+            assert len(imgs) == mod
+
+    # Exact Pierce angle-tripling T_P^2(alpha(u)) = alpha(T_3(u)) and T_{3^r} hierarchy
+    pierce_t3_checks = 0
+    for c_half in range(3, 31):
+        # c_half = 2u; when even (u in Z>=2) we check exact T_3(u) on Z[sqrt(u^2-1)]
+        if c_half % 2 == 0:
+            u = c_half // 2
+            d_u = u * u - 1
+            p_terms = pierce_quad_exact(u, -1, 1, d_u, 8)
+            u_cur = u
+            expected_p: list[int] = []
+            for k in range(1, 5):
+                t_3k, _ = _chebyshev_tu(3 ** (k - 1), u)
+                assert t_3k == u_cur
+                expected_p.extend([2 * u_cur - 1, 2 * u_cur + 1])
+                u_cur = 4 * u_cur**3 - 3 * u_cur
+                pierce_t3_checks += 1
+            assert p_terms == expected_p
+        else:
+            # Half-integer u = c_half / 2 (e.g., c = 3 -> u = 3/2)
+            d_c = c_half * c_half - 4
+            p_terms = pierce_quad_exact(c_half, -1, 2, d_c, 8)
+            c_cur = c_half
+            expected_p = []
+            for _ in range(4):
+                expected_p.extend([c_cur - 1, c_cur + 1])
+                c_cur = c_cur**3 - 3 * c_cur
+            assert p_terms == expected_p
+            pierce_t3_checks += 1
+
+    # Cross-manifold T_n -> T_2 Luroth injection: w_n(u) = 1 - m_odd * alpha(u)^n -> y(T_n(u))
+    cross_checks = 0
+    for n_cheb in (3, 4, 5):
+        for u in range(2, 11):
+            d_u = u * u - 1
+            v, u_nm1 = _chebyshev_tu(n_cheb, u)
+            e_val = ((v - 1) & -(v - 1)).bit_length() - 1
+            m_odd = (v - 1) >> e_val
+            w_a, w_b = 1 - m_odd * v, m_odd * u_nm1
+            terms, states = luroth_quad_exact(w_a, w_b, 1, d_u, e_val + 8)
+            assert terms[: e_val + 2] == [2] * (e_val + 1) + [v + 1]
+            assert is_trap_state(*states[e_val + 2], d_u) == v
+            assert terms[e_val + 2 : e_val + 5] == [2, 2, 2 * v * v]
+            if n_cheb == 3 and u == 2:
+                assert terms[:8] == [2, 27, 2, 2, 1352, 2, 2, 3650402]
+            cross_checks += 1
+
+    # 3. Quadratic Classification Proposition: backward preimage tree & 2-adic budget
+    class_checks = 0
+    late_verified = [
+        (-1, 1, 2, 5, 9, 4, [2, 5, 2, 3, 2, 4]),
+        (-3, 2, 1, 3, 7, 4, [3, 2, 2, 8]),
+        (-5, 4, 1, 2, 17, 12, [2, 4, 2, 2, 18]),
+        (-6, 1, 1, 42, 13, 2, [3, 2, 2, 2, 14]),
+    ]
+    for a0, b0, c0, d_sf, u_j, k_j, pref in late_verified:
+        assert u_j * u_j - d_sf * k_j * k_j == 1
+        p_pre, m_pre = _luroth_preimage_p_m(pref)
+        assert 1 <= p_pre < m_pre
+        assert m_pre % c0 == 0
+        q_mc = m_pre // c0
+        assert q_mc * b0 == 2 * u_j * (k_j**3) * d_sf
+        assert q_mc * a0 - p_pre == -(u_j * u_j * (2 * u_j * u_j - 3))
+        b_target = 2 * u_j * (k_j**3) * d_sf * c0
+        v2_budget = ((b_target // b0) & -(b_target // b0)).bit_length() - 1
+        assert len(pref) <= v2_budget
+        class_checks += 1
+
+    # Constructive backward -> forward round-trip across squarefree D in {2, 3, 5, 7, 11}
+    pell_fund = {2: (3, 2), 3: (2, 1), 5: (9, 4), 7: (8, 3), 11: (10, 3)}
+    test_prefixes = ([2, 3], [4, 2, 5], [2, 2, 3, 6], [3, 5, 2, 2, 4])
+    for d_sf, (u1, k1) in pell_fund.items():
+        # Test first two Pell solutions (u_1, K_1) and (u_2, K_2)
+        u2 = u1 * u1 + d_sf * k1 * k1
+        k2 = 2 * u1 * k1
+        for u_j, k_j in ((u1, k1), (u2, k2)):
+            assert u_j * u_j - d_sf * k_j * k_j == 1
+            for pref in test_prefixes:
+                p_pre, m_pre = _luroth_preimage_p_m(pref)
+                a_x = p_pre - u_j * u_j * (2 * u_j * u_j - 3)
+                b_x = 2 * u_j * (k_j**3) * d_sf
+                c_x = m_pre
+                g = math.gcd(math.gcd(abs(a_x), abs(b_x)), c_x)
+                a_r, b_r, c_r = a_x // g, b_x // g, c_x // g
+                terms, states = luroth_quad_exact(a_r, b_r, c_r, d_sf, len(pref) + 6)
+                assert terms[: len(pref)] == pref
+                assert is_trap_state(*states[len(pref)], d_sf) == u_j
+                assert terms[len(pref) : len(pref) + 3] == [2, 2, 2 * u_j * u_j]
+                class_checks += 1
+
+    # Negative-B non-entry check: alpha(m) = m - sqrt(m^2 - 1) has B < 0, never hits y(u)
+    for m in range(2, 21):
+        d_m = m * m - 1
+        _, st_neg = luroth_quad_exact(m, -1, 1, d_m, 100)
+        assert all(st[1] < 0 and is_trap_state(*st, d_m) is None for st in st_neg)
+        class_checks += 1
+
+    print(
+        f"  [PASS] Angle-doubling conjugacy ({conj_checks} u,k states), odd T_n 2-adic isometry & "
+        f"Pierce T_3 ({pierce_t3_checks} checks), cross-manifold T_n->T_2 ({cross_checks} checks), "
+        f"and quadratic classification ({class_checks} round-trip/non-entry checks). 0 errors."
+    )
 
 
 # =============================================================================
@@ -1152,6 +1344,18 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert len(adm_bases) == r_v
             assert {b % period for b in adm_bases} == res_crt
             ratio_adm_count += len(adm_bases)
+            # Explicit quantitative counting bound |E(N)| <= R(v) (Lemma lem:residue-counting & Cor. cor:ratio-density)
+            delta_uv = Fraction(r_v, period)
+            for n_chk in (2, 10, 25, period - 1, period, period + 1, 2 * period + 7):
+                if n_chk < 2:
+                    continue
+                cnt_n = sum(1 for b in range(2, n_chk + 1) if b % period in res_crt)
+                err_n = cnt_n - delta_uv * n_chk
+                rem_frac = Fraction(n_chk % period, period)
+                assert -r_v * rem_frac <= err_n <= r_v * (1 - rem_frac)
+                assert abs(err_n) <= r_v
+                if n_chk % period == 0 or r_v == 0:
+                    assert err_n == 0
     assert ratio_pair_count == 255
 
     # Concrete example h = B/6: (u, v) = (1, 5), A = 6, v = 5, Av = 30, R(5) = 2,
@@ -1234,6 +1438,20 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert adm_joint == exp_count
             assert Fraction(adm_joint, period_joint) == exp_density
             joint_adm_total += adm_joint
+            # Explicit quantitative counting bound |E(N)| <= R(V) (Cor. cor:joint-density)
+            for n_chk in (2, 17, period_joint - 1, period_joint, period_joint + 5):
+                if n_chk < 2:
+                    continue
+                cnt_j = sum(
+                    1 for b in range(2, n_chk + 1) if (b % L == 0) and ((b * b + 1) % V == 0)
+                )
+                err_j = cnt_j - exp_density * n_chk
+                if g_lv > 1 or exp_count == 0:
+                    assert cnt_j == 0 and err_j == 0
+                else:
+                    assert abs(err_j) <= exp_count
+                    if n_chk % period_joint == 0:
+                        assert err_j == 0
     assert joint_pair_count == 276
 
     # Theorem thm:k-menu-bound (k=2 check across first 24 ratios, plus full k=3 and k=2,3,4 benchmark):
@@ -1380,6 +1598,19 @@ def verify_theorems_3_to_5() -> dict[str, object]:
             assert (factor == 4) == eq_cond
             if factor == 4:
                 triple_eq_count += 1
+        # Quantitative counting error bound |E(N)| <= R(V) for k=3 menus (Theorem thm:k-menu-bound)
+        if triple_total <= 40:
+            delta_t = Fraction(exp_cnt, period_t)
+            for n_chk in (2, 29, period_t, period_t + 11):
+                if n_chk < 2:
+                    continue
+                cnt_t = sum(
+                    1 for b in range(2, n_chk + 1) if (b % L == 0) and ((b * b + 1) % V == 0)
+                )
+                err_t = cnt_t - delta_t * n_chk
+                assert abs(err_t) <= exp_cnt
+                if g_lv > 1 or n_chk % period_t == 0:
+                    assert err_t == 0
 
     assert triple_total == 969
     assert triple_incompat == 643
@@ -2266,7 +2497,7 @@ def verify_independent_duality_and_menu_oracle() -> None:
 
     # B1. sinh(t) vs sin(t): 6 u-steps (k=2..7), zero breaks
     sinh_c = [Fraction(1, math.factorial(2 * j + 1)) for j in range(20)]
-    tr_sinh_u, tr_sin_u = _check_it_pair("sinh/sin", sinh_c, u_steps=6, expected_first_break_by_res={0: None})
+    _tr_sinh_u, tr_sin_u = _check_it_pair("sinh/sin", sinh_c, u_steps=6, expected_first_break_by_res={0: None})
     for idx in range(6):
         k_orig = idx + 2
         expected_poly = (Fraction(0), Fraction((2 * k_orig - 2) * (2 * k_orig - 1)))
@@ -2274,7 +2505,7 @@ def verify_independent_duality_and_menu_oracle() -> None:
 
     # B2. artanh(t) vs arctan(t): 2 u-steps (k=2, 3), zero breaks across mod-M classes
     atanh_c = [Fraction(1, 2 * j + 1) for j in range(18)]
-    tr_atanh_u, tr_atan_u = _check_it_pair("artanh/arctan", atanh_c, u_steps=2)
+    _tr_atanh_u, tr_atan_u = _check_it_pair("artanh/arctan", atanh_c, u_steps=2)
     # Cross-check against direct Fraction interval evaluation at b = 10, 11
     for b in (10, 11):
         B = b * b
@@ -2691,6 +2922,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     t1_data = verify_theorem_1()
+    verify_chebyshev_and_classification()
     bench_data = run_trap_benchmark()
     verify_theorem_2()
     t35_data = verify_theorems_3_to_5()
