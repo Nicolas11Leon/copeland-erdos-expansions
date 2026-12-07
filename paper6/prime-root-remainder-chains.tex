@@ -55,9 +55,9 @@
 \begin{abstract}
 We investigate square- and cube-root arithmetic across the five certified \texttt{ceexp} expansion maps (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
 
-First, we characterize hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$) across all five maps, unifying predictable Pierce expansions, quadratic Engel/Sylvester series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$) with closed-form $(a_4,a_5,a_6)$ modulo~$3$, a period-$24$ $a_7$ law for $C\equiv 1\pmod 3$ (sole exception $C=13$), $(a_6,a_7)=(2,2)$ for $C\equiv 2\pmod 6$ ($C\ge 8$), and $a_6=3$ for $C\equiv 5\pmod 6$ ($C\ge 11$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
+First, in Part~I we characterize hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$) across all five maps, completing the predictable-expansion classification for quadratic units: we unify Pierce expansions, quadratic Engel/Sylvester series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$), and prove a Laurent-dichotomy theorem in $t=1/C$ that predicts and establishes closed-form $(a_4,\dots,a_9)$ laws across all residue classes modulo~$3$ and~$24$ (including period-$24$ stabilization of $(a_7,a_8,a_9)$ for $C \equiv 1 \pmod 3$, quadratic $a_7$ for $C \equiv 0 \pmod 3$, and $2$-runs for $C \equiv 2,5 \pmod 6$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
 
-Second, we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending $N_b$)---proving telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ heuristics. We prove a Cassini obstruction against $3$-way independence for $\{\sqrt{F_n}\}$ and, via $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}})=2$ and verify $55$ SHA-256 \texttt{ceexp} certificates.
+Second, in Part~II we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending $N_b$)---proving telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ heuristics. We prove a Cassini obstruction against $3$-way independence for $\{\sqrt{F_n}\}$ and, via $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, for Model~C ($\Pcf^{\mathrm{cf}}$) we prove $\mu(\Pcf^{\mathrm{cf}})=2$ together with the explicit irrationality measure $\left|\Pcf^{\mathrm{cf}} - u/v\right| \gg v^{-2}(\ln v \cdot \ln\ln v)^{-1/2}$ (Corollary~\ref{cor:pcf-measure}), and verify $55$ SHA-256 \texttt{ceexp} certificates.
 \end{abstract}
 
 \maketitle
@@ -118,12 +118,19 @@ arithmetic, while finite-sample statistical quantities ($N = 50{,}000$ for prime
 odds, and Model~A cube roots; $N = 10{,}000$ for Model~B cube roots; $N = 5{,}000$ for Fibonacci
 and Lucas; $N = 2{,}000$ for $k$-bonacci) are explicitly tagged \texttt{[emp]}.
 
+The manuscript is organized into two parts: **Part~I** (Sections~\ref{sec:manifold}--\ref{sec:rd}) develops the five-expansion classification of hyperbolic quadratic units $\U_C$, its Laurent-dichotomy theorem predicting $a_8, a_9$, and the Richaud--Degert / Fibonacci collapse bridges; **Part~II** (Sections~\ref{sec:chains}--\ref{sec:open}) develops the coupled root carry chains (Models~A and~B), Model~C continued-fraction period concatenation and explicit irrationality measure, and full reproducible verification.
+
+\part{Quadratic Units, Richaud--Degert Collapse, and the Five-Expansion Dichotomy}
+
 % ===========================================================================
 \section{Hyperbolic Quadratic Units \texorpdfstring{$\U_C$}{U\_C} Across Five Maps}\label{sec:manifold}
 % ===========================================================================
 
-Every Richaud--Degert collapse uncovered in Section~\ref{sec:rd} operates by landing, after one or
-more prefix steps, onto a single one-parameter family of hyperbolic quadratic units.
+Classical work by Shallit~\cite{Sh84} initiated the study of ``predictable'' simple and
+Pierce-type series expansions whose denominators follow closed-form polynomial or recurrence
+laws. Here we provide the complete five-expansion classification for the one-parameter family of
+hyperbolic quadratic units $\U_C$, onto which every Richaud--Degert collapse in
+Section~\ref{sec:rd} lands after one or more prefix steps.
 
 \begin{definition}[Hyperbolic Quadratic Units]
 For every integer $C \ge 3$ (more generally $|C| > 2$), let
@@ -408,6 +415,89 @@ Since $u^6 + u^{-6} = (u^2 + u^{-2})^3 - 3(u^2 + u^{-2}) = 7^3 - 21 = 322$, we h
 Applying~(5a)--(5b) to $C = 322$ yields $(a_4, a_5, a_6, a_7, a_8, a_9) = (322, 323, 322, 108, 3, 25907)$ (noting $\frac{322^2}{4} - \frac{322}{24} - \frac{107}{144} = 25906 + \frac{121}{144}$ with $O(1/C)$ correction $-\frac{1}{864 \cdot 322} + O(322^{-2}) \approx -4.2\times 10^{-6}$), and $322 \equiv 10 \pmod{24}$ gives $a_{10} = 7$ (also confirmed by exact quadratic-field certification), establishing $\Luroth\bigl(\frac{3-\sqrt{5}}{2}\bigr) = [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7, \dots]$.
 \end{proof}
 
+\begin{theorem}[Laurent dichotomy for L\"uroth expansions of $\U_C$]\label{thm:uc-dichotomy}
+Set $t := 1/C$, so $u_C = \frac{1 - \sqrt{1 - 4t^2}}{2t} = \sum_{n=0}^\infty C_n t^{2n+1} \in \Q((t))$.
+For every integer step $k \ge 1$ and every residue class $C \equiv r \pmod M$ on which the preceding
+L\"uroth digits $a_1, \dots, a_{k-1}$ are rational functions in $\Q(C)$, the reciprocal remainder
+$1/x_{k-1}(t) \in \Q((t))$ falls into exactly one of two regimes for sufficiently large $C \ge C_0(k, r)$:
+\begin{enumerate}
+  \item \emph{(Pole / quasipolynomial regime)} $1/x_{k-1}(t)$ has a pole of order $d_k \ge 1$ at
+    $t = 0$, i.e.\ $1/x_{k-1}(t) = \sum_{j=-d_k}^\infty \beta_j t^j$ ($\beta_{-d_k} > 0$). Then
+    $a_k(u_C) = \bigl\lceil \sum_{j=-d_k}^0 \beta_j C^{-j} + \beta_1 C^{-1} + \cdots \bigr\rceil$
+    is eventually quasipolynomial in $C$ of degree $d_k$ (with period $M_k$ dividing the common
+    denominator of $\beta_{-d_k}, \dots, \beta_0$, modulo finitely many boundary transitions where
+    the fractional part crosses $0$ via the $\beta_1 C^{-1}$ tail).
+  \item \emph{(Constant / periodic-class or $2$-run regime)} $x_{k-1}(t) = c_k + \gamma_1 t + O(t^2)$
+    with $c_k \in (0, 1] \cap \Q$ (determined by $C \bmod M_{k-1}$).
+    \begin{itemize}
+      \item If $c_k < 1$ and $1/c_k \notin \Z$, then $a_k(u_C) = \lceil 1/c_k \rceil$ is eventually
+        constant on the class $C \equiv r \pmod M$; if $1/c_k = m \in \Z_{\ge 2}$, then $a_k = m$ when
+        $\gamma_1 > 0$ and $a_k = m + 1$ when $\gamma_1 < 0$ for all large $C$.
+      \item If $c_k = 1$ with $\gamma_1 < 0$, then $x_{k-1} = 1 - |\gamma_1| C^{-1} + O(C^{-2})$
+        enters a run of $2$'s of exact length $\lfloor -\log_2(|\gamma_1| C^{-1} + O(C^{-2})) \rfloor
+        = \log_2 C + O(1)$.
+    \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $u_C \in \Q((t))$ has rational coefficients and each L\"uroth step $T_L(x) = a(a-1)x - (a-1)$
+with $a \in \Q(C)$ is affine over $\Q(C)$, induction on $k$ shows $x_{k-1}(t) \in \Q((t))$. Because
+$x_{k-1} \in (0, 1)$ for all $C \ge 3$, its constant term satisfies $c_k = \lim_{t \to 0^+} x_{k-1}(t)
+\in [0, 1]$. If $c_k = 0$, $x_{k-1}(t) = \alpha_{d_k} t^{d_k} + \dots$ ($d_k \ge 1, \alpha_{d_k} > 0$)
+gives a pole of order $d_k$ in $1/x_{k-1}(t)$, and $\lceil \cdot \rceil$ evaluates to a quasipolynomial
+of degree $d_k$ modulo the denominator of its non-negative powers of $t^{-1}$ (except near integer
+crossings governed by $\operatorname{sgn}(\beta_1)$). If $c_k \in (0, 1)$, Taylor expansion of
+$1/x_{k-1}$ around $c_k$ gives $\lceil 1/c_k - (\gamma_1/c_k^2)C^{-1} + O(C^{-2}) \rceil$, stabilizing
+for $C$ large according to $1/c_k \notin \Z$ or $\operatorname{sgn}(\gamma_1)$. Finally, if $c_k = 1$
+with $\gamma_1 < 0$, $T_L(x) = 2x - 1$ doubles $1 - x$ at each step until $1 - T_L^m(x) > 1/2$,
+producing the logarithmic $2$-run.
+\end{proof}
+
+\begin{corollary}[Exact closed-form laws for $a_7, a_8, a_9$ of $\U_C$]\label{cor:uc-a8-a9}
+Applying Theorem~\ref{thm:uc-dichotomy} to the four branches of Theorem~\ref{thm:UC}(5) yields:
+\begin{enumerate}
+  \item \emph{Branch $C \equiv 1 \pmod 3$:} Here $1/x_5(t) = \frac{1}{4t^2} - \frac{1}{24t} - \frac{107}{144}
+    - \frac{t}{864} + O(t^2)$, so after quadratic $a_6$, the digits $(a_7, a_8, a_9)$ are all
+    eventually periodic modulo~$24$:
+    \begin{center}
+    \small
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lcccccccc@{}}
+    \toprule
+    $C \bmod 24$ & $1$ & $4$ & $7$ & $10$ & $13$ & $16$ & $19$ & $22$ \\ \midrule
+    $(a_7, a_8, a_9)$ & $(2,15,2)$ & $(2,2,2)$ & $(2,2,8)$ & $(7,2,3)$ & $(29,6,2)$ & $(3,3,2)$ & $(4,3,2)$ & $(2,4,2)$ \\
+    \bottomrule
+    \end{tabular}
+    \end{center}
+    This table holds for all $C \ge 4$ except at finitely many boundary values: $C = 7 \mapsto (2,2,12)$,
+    $C = 10 \mapsto (7,2,255)$, $C = 13 \mapsto (30,2,2)$, $C = 25 \mapsto (2,16,2)$, $C = 37 \mapsto (29,6,4)$,
+    $C = 49 \mapsto (2,15,3)$, and the $C \equiv 19 \pmod{24}$ transition where
+    $a_9 = 3$ for $19 \le C \le 643$, and $a_9 = 2$ sharply for all $C \ge 667$ (as $-t/864$ crosses
+    the $1/2$ boundary). In particular, $a_8(u_C)$ stabilizes for all $C \ge 37$.
+  \item \emph{Branches $C \equiv 2 \pmod 6$ and $C \equiv 5 \pmod 6$:} In both branches $x_6(t) = 1 - O(t)$,
+    so $(a_7, a_8, a_9) = (2, 2, 2)$ for all $C \ge 26$ ($C \equiv 2 \pmod 6$, exceptions $C \in \{8,14,20\}$)
+    and for all $C \ge 71$ ($C \equiv 5 \pmod 6$, last exception $C = 65 \mapsto (2,2,3)$).
+  \item \emph{Branch $C \equiv 0 \pmod 3$ ($C \ge 6$):} Here $a_6 = 3$ is constant and
+    $1/x_6(t) = \frac{1}{24t^2} - \frac{1}{432t} - \frac{1007}{7776} + \frac{71}{139968}t + O(t^2)$,
+    so $a_7(u_C) = \lceil 1/x_6 \rceil$ is quadratic of leading term $C^2/24$, while its fractional
+    part modulo~$1$ varies periodically modulo~$7776$ (shifted at finite crossings of the
+    $\frac{71}{139968 C}$ tail, e.g.\ $C = 321 \mapsto a_8 = 3$ vs.\ $C = 327 \mapsto a_8 = 2$),
+    determining $(a_8, a_9)$ explicitly from $(1/x_6) \bmod 1$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Exact series substitution in $\Q((t))$ gives $1/x_5(t)$ for $C \equiv 1 \pmod 3$ and $1/x_6(t)$ for
+$C \equiv 0 \pmod 3$, as well as $x_6(t) = 1 - \frac{5}{4}t + O(t^2)$ ($C \equiv 2 \pmod 6$) and
+$x_6(t) = 1 - \frac{9}{4}t + O(t^2)$ ($C \equiv 5 \pmod 6$). Evaluating the exact fractional remainder
+of $a_6$ modulo $24$ for $C \equiv 1 \pmod 3$ shows $x_6(t)$ stays strictly inside the open interior of
+each cylinder for $a_7, a_8, a_9$, with the single $O(1/C)$ boundary crossing in $C \equiv 19 \pmod{24}$
+occurring sharply between $C = 643$ and $C = 667$. All threshold boundaries ($C \le 5{,}000$) are
+verified independently without floating-point arithmetic in \texttt{tests/test\_p6\_units\_dichotomy.py}
+and \texttt{verify\_paper6.py}.
+\end{proof}
+
 % ===========================================================================
 \section{Richaud--Degert Prime-Root Families and Sign-Opposite Collapse}\label{sec:rd}
 % ===========================================================================
@@ -680,6 +770,8 @@ $|\lambda_1 \lambda_2| \approx 1.356 > 1$). Consequently, the $2 \times 2$ Hanke
 $T_{n-1}^{(k)} T_{n+1}^{(k)} - (T_n^{(k)})^2$ oscillates and grows exponentially rather than
 remaining $\pm 1$, preventing a constant-norm Richaud--Degert bridge.
 \end{remark}
+
+\part{Prime-Root Remainder Chains, Carry Dynamics, and Irrationality Measures}
 
 % ===========================================================================
 \section{Coupled Multi-Sequence Root Carry Chains (Model A and Model B)}\label{sec:chains}
