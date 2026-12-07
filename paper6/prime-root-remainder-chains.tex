@@ -53,11 +53,11 @@
 \begin{document}
 
 \begin{abstract}
-We investigate square-root and cube-root arithmetic across the five certified expansion maps of \texttt{ceexp} (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
+We investigate square- and cube-root arithmetic across the five certified \texttt{ceexp} expansion maps (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
 
-First, we give a five-map characterization of the hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$, $|C|>2$), unifying predictable Pierce expansions, quadratic Engel and Sylvester reciprocal series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$) with closed-form $(a_4,a_5,a_6)$ across all residue classes modulo~$3$ (plus a periodic modulo-$24$ law for $a_7$ when $C\equiv 1\pmod 3$ with unique exception $C=13$, $(a_6,a_7)=(2,2)$ for $C\equiv 2\pmod 6$, $C\ge 8$, and $a_6=3$ for $C\equiv 5\pmod 6$, $C\ge 11$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; reflected complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
+First, we characterize hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$) across all five maps, unifying predictable Pierce expansions, quadratic Engel/Sylvester series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$) with closed-form $(a_4,a_5,a_6)$ modulo~$3$, a period-$24$ $a_7$ law for $C\equiv 1\pmod 3$ (sole exception $C=13$), $(a_6,a_7)=(2,2)$ for $C\equiv 2\pmod 6$ ($C\ge 8$), and $a_6=3$ for $C\equiv 5\pmod 6$ ($C\ge 11$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
 
-Second, we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending the modular residue operator $N_b$)---proving exact telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ stochastic heuristics. We prove a Cassini obstruction ruling out $3$-way independence for $\{\sqrt{F_n}\}$ and, via the classical Lucas identity $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}})=2$ and verify $55$ SHA-256 \texttt{ceexp} certificates.
+Second, we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending $N_b$)---proving telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ heuristics. We prove a Cassini obstruction against $3$-way independence for $\{\sqrt{F_n}\}$ and, via $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}})=2$ and verify $55$ SHA-256 \texttt{ceexp} certificates.
 \end{abstract}
 
 \maketitle
@@ -349,7 +349,7 @@ $\Q(\sqrt{C^2 - 4})$: at $C = 4, 7, 10, 16, 19, 22, 25, 28, 31, 34$, $x_6$ round
 $0.889085$, $0.771190$, $0.154809$, $0.406171$, $0.282657$, $0.658022$, $0.533257$, $0.909420$, $0.784115$, $0.159342$,
 lying strictly inside $\bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$ and confirming
 $a_7 = a_7^* \in \{2, 2, 7, 3, 4, 2, 2, 2, 2, 7\}$ respectively. At the sole remaining value
-$C = 13$ ($m = 5$, $f = \frac{5}{144}$, $\lceil A(13) \rceil = 42$), the negative term
+$C = 13$ ($m = 5$, $f = \frac{5}{144}$, $\lceil A(13) \rceil = 41$), the negative term
 $-f(1-f)x_5 \approx -8.18 \times 10^{-4}$ outweighs $(A+2f-1)(Ax_5-1) \approx +4.45 \times 10^{-4}$
 and pushes $x_6 \approx 0.034349$ past $\frac{1}{29} \approx 0.034483$ into
 $(\frac{1}{30}, \frac{1}{29})$, producing the unique exception $a_7 = 30$.

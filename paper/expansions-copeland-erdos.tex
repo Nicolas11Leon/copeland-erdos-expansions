@@ -773,7 +773,7 @@ and $b_2 < b^2$, we obtain
 \[
   \delta = R_L - T_L
   > \frac{u_L b - (b - 1)}{b^{L-1} b^2} - \frac{u_L + 1}{b^{L+1}}
-  = \frac{u_L(b - 1) - (b + 1)}{b^{L+1}}
+  > \frac{u_L(b - 1) - (b + 1)}{b^{L+1}}
   \ge \frac{(b - 1)^2 - 2}{b^{L+1}} > 0
 \]
 for all $b \ge 5$. Hence $\varepsilon = T_b^{(k)} - r = -\delta < 0$, and by Part~2 of
@@ -807,28 +807,29 @@ $Q_2(b_2^2 - 1)R_8 = \frac{(b - k)^2(b_2 + 1)(u_8 b - u_7)}{b^6}$, we have
 \]
 where
 \begin{align*}
-  A(b) &:= (b - k)^2(b_2 + 1) = b^4 - 3k b^3 + (2k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2,\\
+  A(b) &:= (b - k)^2(b_2 + 1) = b^4 - 3k b^3 + (3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2,\\
   B(b) &:= b^2(u_8 b - u_7) - b_2 u_8 = u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b - u_8.
 \end{align*}
 \begin{itemize}
   \item \emph{For $u_8 - 3k - 1 \le b \le u_8$:} Since $\delta < R_8 - u_8 b^{-9}$, it suffices
-    to show $P_k(b) < 0$. Because $(k^3 + 4k)b > 2k^2$ and $u_8 > 0$, we have
-    $A(b) < b^4 - 3k b^3 + (2k^2 + 2)b^2$ and $B(b) < u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b$.
+    to show $P_k(b) < 0$. Because $k(k^2 b + 4b - 2k) > 0$ and $u_8 > 0$, we have
+    $A(b) < b^4 - 3k b^3 + (3k^2 + 2)b^2$ and $B(b) < u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b$.
     Multiplying these bounds gives
     \begin{align*}
-      P_k(b) &< b^6\bigl(-b^2 + u_8 b - (3k + 1)u_8 - u_7\bigr) + b^5\bigl((2k^2 + 4k + 2)u_8 + 3k u_7\bigr) \\
-      &\quad - b^3\Bigl(\bigl(3k^2 u_8 + (2k^2 + 2)(u_8 + u_7)\bigr)b - (2k^2 + 2)k u_8\Bigr).
+      P_k(b) &< b^6\bigl(-b^2 + u_8 b - (3k + 1)u_8 - u_7\bigr) + b^5\bigl((3k^2 + 4k + 2)u_8 + 3k u_7\bigr) \\
+      &\quad - b^3\Bigl(\bigl(3k^2 u_8 + (3k^2 + 2)(u_8 + u_7)\bigr)b - (3k^2 + 2)k u_8\Bigr).
     \end{align*}
     The third term is negative since $b > u_7 > k$. In the first term, setting
     $d := u_8 - b \in [0, 3k + 1]$ gives
     $-b^2 + u_8 b - (3k + 1)u_8 - u_7 = b(d - 3k - 1) - (3k + 1)d - u_7 \le -u_7$. Since
     $u_8 < k u_7$ and $u_8 > (k - 1)u_7$ (inductively $u_n/u_{n-1} > k - 1$ for $k \ge 3$),
-    we have $b \ge u_8 - 3k - 1 > (k - 1)u_7 - 3k - 1 > (2k^2 + 4k + 2)k + 3k$ for all
-    $k \ge 3$ (at $k = 3$, $754 - 10 = 744 > 105$; for $k \ge 4$, $u_7 > 11k^4$), whence
-    $u_7 b > (2k^2 + 4k + 2)u_8 + 3k u_7$ and $P_k(b) < 0$.
+    we have $b \ge u_8 - 3k - 1 > (k - 1)u_7 - 3k - 1 > (3k^2 + 4k + 2)k + 3k$ for all
+    $k \ge 3$ (the difference $f(k) := (k - 1)u_7 - 3k - 1 - \bigl((3k^2 + 4k + 2)k + 3k\bigr)$
+    has largest real root $\approx 2.41$ and $f(3) = 612$, giving $744 > 132$ at $k = 3$; for
+    $k \ge 4$, $u_7 > 11k^4$), whence $u_7 b > (3k^2 + 4k + 2)u_8 + 3k u_7$ and $P_k(b) < 0$.
   \item \emph{For $u_7 + 1 \le b \le u_8 - 3k - 2$:} Using $Q_2(b_2^2 - 1) < b^7$, we obtain
     $Q_2(b_2^2 - 1)\delta - 1 > \bigl(P_k(b) - (u_9 + 1)b^4\bigr)/b^8$. Meanwhile
-    $(2k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2 > 0$ (as $b > u_7 > k^3$) and $k u_8 b - u_8 > 0$, so
+    $(3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2 > 0$ (as $b > u_7 > k^3$) and $k u_8 b - u_8 > 0$, so
     $A(b) > b^4 - 3k b^3$ and $B(b) > u_8 b^3 - (u_8 + u_7)b^2$, giving
     \[
       P_k(b) > b^6\bigl((b - 3k - 1)(u_8 - b - 3k - 1) - (3k + 1)^2 - u_7\bigr) + 3k(u_8 + u_7)b^5.

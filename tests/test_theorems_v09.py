@@ -130,6 +130,41 @@ class TestTheoremsV09(unittest.TestCase):
             self.assertLess(pref[0], pref[1], f"run at a_1 for b={b}")
             self.assertLess(pref[1], pref[2], f"run at a_2 for b={b}")
 
+    def test_chebyshev_sharp_threshold_k3_to_k6(self) -> None:
+        # Optimal Chebyshev Pierce threshold (prop:pierce-cheb-sharp):
+        # T_b^(k) begins with [b - k, b^2 - kb, b^2 - kb + 1] iff b >= u_8^(k) - 3k - 1.
+        for k in (3, 4, 5, 6):
+            u = _linear_rec(1, k, k, -1, 16)
+            u8 = u[7]
+            for b, should_match in (
+                (u8 - 3 * k - 2, False),
+                (u8 - 3 * k - 1, True),
+                (u8, True),
+            ):
+                digs: list[int] = []
+                for val in u:
+                    digs.extend(ceexp.digits_in_base(val, b))
+                    if len(digs) >= 16:
+                        break
+                digs = digs[:16]
+                num = 0
+                for d in digs:
+                    num = num * b + d
+                den = b**16
+                cert = ceexp.certify_rational_interval(
+                    "pierce",
+                    Fraction(num, den),
+                    Fraction(num + 1, den),
+                    max_terms=6,
+                )
+                self.assertTrue(ceexp.verify_certificate(cert).ok)
+                self.assertGreaterEqual(len(cert.terms), 3, f"insufficient terms at k={k}, b={b}")
+                expected_prefix = (b - k, b * b - k * b, b * b - k * b + 1)
+                if should_match:
+                    self.assertEqual(cert.terms[:3], expected_prefix, f"failed at k={k}, b={b}")
+                else:
+                    self.assertNotEqual(cert.terms[:3], expected_prefix, f"unexpected match at k={k}, b={b}")
+
 
 if __name__ == "__main__":
     unittest.main()
