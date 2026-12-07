@@ -1,0 +1,33 @@
+{
+  "n_digits": 1000000,
+  "terms_total": 969344,
+  "partial_quotients": 969343,
+  "khinchin_observed": 2.68916,
+  "khinchin_theoretical": 2.685452,
+  "levy_observed": 1.187703,
+  "levy_theoretical": 1.186569,
+  "gk_ks_k999": 0.000637,
+  "gk_tv_k999": 0.003074,
+  "gk_probs": {
+    "1": {
+      "observed": 0.414589,
+      "theoretical": 0.415037
+    },
+    "2": {
+      "observed": 0.169859,
+      "theoretical": 0.169925
+    },
+    "3": {
+      "observed": 0.093604,
+      "theoretical": 0.093109
+    },
+    "4": {
+      "observed": 0.058755,
+      "theoretical": 0.058894
+    },
+    "5": {
+      "observed": 0.040541,
+      "theoretical": 0.040642
+    }
+  }
+}

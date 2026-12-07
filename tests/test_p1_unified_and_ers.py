@@ -160,6 +160,24 @@ class TestERSAndShallitExperiment(unittest.TestCase):
         self.assertAlmostEqual(statistics.stdev(prc_inc), 0.9864, places=3)
         self.assertLess(_ks_exp1(prc_inc), 0.02)
 
+        # Fixed-k z-scores for k in {250, 500, 1000, 1500, 2000} (unconditioned on precision cutoff).
+        ks_check = (250, 500, 1000, 1500, 2000)
+        eng_z_expected = (-0.31, 0.17, 0.52, -0.08, 0.47)
+        prc_z_expected = (-0.47, -0.19, -0.44, -0.57, -0.01)
+        for k, ze, zp in zip(ks_check, eng_z_expected, prc_z_expected):
+            self.assertAlmostEqual((eng_logs[k - 1] - k) / math.sqrt(k), ze, places=2)
+            self.assertAlmostEqual((prc_logs[k - 1] - k) / math.sqrt(k), zp, places=2)
+
+        # Verify paper/numbers.tex is synchronized with certified data and CF typicality JSON.
+        numbers_tex = (ROOT / "paper" / "numbers.tex").read_text(encoding="utf-8")
+        self.assertIn(f"\\newcommand{{\\EngelLnFinal}}{{{eng_logs[-1] / len(c_eng):.6f}}}", numbers_tex)
+        self.assertIn(f"\\newcommand{{\\EngelZFinal}}{{{z_eng:+.4f}}}", numbers_tex)
+        self.assertIn(f"\\newcommand{{\\EngelIncKS}}{{{_ks_exp1(eng_inc):.4f}}}", numbers_tex)
+        self.assertIn(f"\\newcommand{{\\PierceLnFinal}}{{{prc_logs[-1] / len(c_prc):.6f}}}", numbers_tex)
+        self.assertIn(f"\\newcommand{{\\PierceZFinal}}{{{z_prc:+.4f}}}", numbers_tex)
+        self.assertIn(f"\\newcommand{{\\PierceIncKS}}{{{_ks_exp1(prc_inc):.4f}}}", numbers_tex)
+        self.assertIn("\\newcommand{\\CFTerms}{969{,}344}", numbers_tex)
+
     def test_c10_certified_ers58_shallit86_contrast(self) -> None:
         digits = _champ10_digits(200_000)
         c10_eng = certified_interval(engel, digits)
@@ -295,7 +313,8 @@ class TestUnifiedOrder2Oracle(unittest.TestCase):
                 else:
                     self.assertNotEqual(terms[:5], expected, f"k-Fib m=1 passed early at k={k}, b={b}")
 
-        # 4. Pell (k = 2, sigma = +1) even sharp threshold: 1180 fails, 1182 passes.
+        # 4. Pell (k = 2, sigma = +1) even sharp threshold: 1180 fails, 1182 passes;
+        #    odd sharp threshold: 241, 243, 501, 983, 985 fail, 987, 989 pass.
         pell = _order2_seq(2, 1, count=20)
         for b, should_pass in ((1180, False), (1182, True)):
             lo, hi = _concat_interval(pell, b, num_digits=25)
@@ -306,6 +325,32 @@ class TestUnifiedOrder2Oracle(unittest.TestCase):
                 self.assertEqual(terms[:5], expected)
             else:
                 self.assertNotEqual(terms[:5], expected)
+        for b, should_pass in ((241, False), (243, False), (501, False), (983, False), (985, False), (987, True), (989, True)):
+            lo, hi = _concat_interval(pell, b, num_digits=25)
+            terms = _oracle_certify_interval("pierce", lo, hi, max_terms=7)
+            den = b * b - 2 * b - 1
+            expected = (b - 3, b - 2, b + 1, (den - 1) // 2, (den + 1) // 2)
+            if should_pass:
+                self.assertEqual(terms[:5], expected)
+            else:
+                self.assertNotEqual(terms[:5], expected)
+
+        # 5. Champernowne C_b Pierce prefix [b-2, b(b-2), (b-1)^2] for b >= 8 (fails b=3,5,7)
+        #    and Engel [b-1, b,...,b, a_{b-1} >= b+1] for b >= 3.
+        integers = list(range(1, 60))
+        for b in (3, 5, 7, 8, 9, 10):
+            lo, hi = _concat_interval(integers, b, num_digits=60)
+            p_terms = _oracle_certify_interval("pierce", lo, hi, max_terms=5)
+            p_exp = (b - 2, b * (b - 2), (b - 1) ** 2)
+            if b >= 8:
+                self.assertEqual(p_terms[:3], p_exp)
+            else:
+                self.assertNotEqual(p_terms[:3], p_exp)
+            e_terms = _oracle_certify_interval("engel", lo, hi, max_terms=b + 1)
+            self.assertEqual(e_terms[0], b - 1)
+            for j in range(1, b - 2):
+                self.assertEqual(e_terms[j], b)
+            self.assertGreaterEqual(e_terms[b - 2], b + 1)
 
     def test_luroth_sharp_thresholds_sigma_plus_one(self) -> None:
         # 1. First-digit threshold a_0(F_b^(k)) = b - k iff b >= k^3 + k - 1 (k >= 2).
