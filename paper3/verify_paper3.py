@@ -4,15 +4,19 @@
 and Formal Laurent Duality in Unit-Fraction Expansions".
 
 Uses exact Python `fractions.Fraction`, exact quadratic-field arithmetic
-in Q(sqrt(D)), exact rational interval arithmetic, and `ceexp.laurent`
-imported relative to the repository root (zero hardcoded paths).
+in Q(sqrt(D)), exact rational interval arithmetic, an independent pure-Python
+formal Laurent & menu oracle (zero calls to `ceexp.laurent`), and
+`ceexp.laurent` imported relative to the repository root.
 Zero floating-point approximations are used in any mathematical assertion.
 
-Running this script verifies every theorem in the manuscript and regenerates
-`paper3/tables_generated.tex` automatically.
+Running this script verifies every theorem in the manuscript, regenerates
+the 100% deterministic mathematical tables in `paper3/tables_generated.tex`,
+and prints timing/memory benchmarks to stdout (pass `--write-benchmarks` to
+also update `paper3/benchmarks_generated.tex`).
 """
 from __future__ import annotations
 
+import argparse
 import itertools
 import math
 import sys
@@ -1864,7 +1868,597 @@ def verify_theorems_3_to_5() -> dict[str, object]:
 
 
 # =============================================================================
-# Auto-generate paper3/tables_generated.tex
+# VERIFICATION 6: Independent Pure-Python Formal Laurent & Menu Oracle
+# (Uses ONLY fractions.Fraction, tuples/lists, and math -- ZERO calls to ceexp)
+# =============================================================================
+
+
+def _ora_trim(order: int, coeffs: tuple[Fraction, ...]) -> tuple[int, tuple[Fraction, ...]] | None:
+    """Strip leading zero terms from a formal Laurent series (order, coeffs)."""
+    i = 0
+    n = len(coeffs)
+    while i < n and coeffs[i] == 0:
+        i += 1
+    if i == n:
+        return None
+    return (order + i, tuple(coeffs[i:]))
+
+
+def _ora_inv(order: int, coeffs: tuple[Fraction, ...], max_len: int) -> tuple[int, tuple[Fraction, ...]]:
+    """Pure-Python multiplicative inverse 1 / S(t) truncated to max_len terms."""
+    c0 = coeffs[0]
+    inv = [Fraction(1) / c0]
+    n_c = len(coeffs)
+    for k in range(1, max_len):
+        s = Fraction(0)
+        for j in range(1, min(k + 1, n_c)):
+            s += coeffs[j] * inv[k - j]
+        inv.append(-s / c0)
+    return (-order, tuple(inv))
+
+
+def _ora_mul(
+    s1: tuple[int, tuple[Fraction, ...]],
+    s2: tuple[int, tuple[Fraction, ...]],
+    max_len: int,
+) -> tuple[int, tuple[Fraction, ...]] | None:
+    """Pure-Python product of two formal Laurent series truncated to max_len terms."""
+    d1, c1 = s1
+    d2, c2 = s2
+    n = min(max_len, len(c1) + len(c2) - 1)
+    out = [Fraction(0)] * n
+    for i, a in enumerate(c1):
+        if i >= n:
+            break
+        if a == 0:
+            continue
+        for j, b in enumerate(c2):
+            if i + j >= n:
+                break
+            out[i + j] += a * b
+    return _ora_trim(d1 + d2, tuple(out))
+
+
+def _ora_rational_series(
+    num: tuple[Fraction | int, ...],
+    den: tuple[Fraction | int, ...],
+    max_len: int,
+) -> tuple[int, tuple[Fraction, ...]]:
+    """Pure-Python series expansion of N(t) / D(t) around t = 0."""
+    d0 = Fraction(den[0])
+    if d0 == 0:
+        raise ValueError("Denominator constant term must be nonzero")
+    out: list[Fraction] = []
+    for k in range(max_len):
+        acc = Fraction(num[k]) if k < len(num) else Fraction(0)
+        for j in range(1, min(k + 1, len(den))):
+            acc -= Fraction(den[j]) * out[k - j]
+        out.append(acc / d0)
+    trimmed = _ora_trim(0, tuple(out))
+    assert trimmed is not None
+    return trimmed
+
+
+def _ora_poly_eval(poly: tuple[Fraction, ...], x: int | Fraction) -> Fraction:
+    """Evaluate sum_m poly[m] * x^m in pure Fraction arithmetic."""
+    val = Fraction(0)
+    xp = Fraction(1)
+    xf = Fraction(x)
+    for coeff in poly:
+        val += coeff * xp
+        xp *= xf
+    return val
+
+
+def _ora_poly_neg_arg(poly: tuple[Fraction, ...]) -> tuple[Fraction, ...]:
+    """Return q*(b) = -q(-b) for a polynomial tuple."""
+    return tuple((-((-1) ** i)) * c for i, c in enumerate(poly))
+
+
+def _ora_extract_principal_and_tail(
+    inv_order: int, inv_coeffs: tuple[Fraction, ...]
+) -> tuple[tuple[Fraction, ...], int | None, Fraction | None]:
+    """Split 1/S(t) = P(t^{-1}) + R(t) into principal polynomial tuple and tail."""
+    assert inv_order <= 0
+    deg = -inv_order
+    poly = [Fraction(0)] * (deg + 1)
+    for idx in range(min(deg + 1, len(inv_coeffs))):
+        power_of_t = inv_order + idx
+        poly[-power_of_t] = inv_coeffs[idx]
+    tail_idx = deg + 1
+    while tail_idx < len(inv_coeffs) and inv_coeffs[tail_idx] == 0:
+        tail_idx += 1
+    if tail_idx >= len(inv_coeffs):
+        return (tuple(poly), None, None)
+    tail_order = inv_order + tail_idx
+    return (tuple(poly), tail_order, inv_coeffs[tail_idx])
+
+
+def _ora_expand_tree(
+    series: tuple[int, tuple[Fraction, ...]],
+    mode: str,
+    steps: int,
+    max_len: int = 36,
+) -> list[dict[str, object]]:
+    """Pure-Python congruence-branching formal Engel/Pierce engine (no ceexp.laurent)."""
+
+    def _rec(
+        cur_s: tuple[int, tuple[Fraction, ...]] | None,
+        step_idx: int,
+        mod: int,
+        res: int,
+        polys: tuple[tuple[Fraction, ...], ...],
+        degs: tuple[int, ...],
+        gammas: tuple[Fraction, ...],
+        bhits: tuple[bool, ...],
+        torders: tuple[int | None, ...],
+        tleads: tuple[Fraction | None, ...],
+    ) -> list[dict[str, object]]:
+        if step_idx > steps or cur_s is None:
+            return [
+                {
+                    "modulus": mod,
+                    "residue": res,
+                    "polynomials": polys,
+                    "degrees": degs,
+                    "gammas": gammas,
+                    "boundary_hits": bhits,
+                    "tail_orders": torders,
+                    "tail_leadings": tleads,
+                }
+            ]
+        d_k, c_k = cur_s
+        assert d_k >= 1 and c_k[0] > 0
+        # Preserve enough precision to read positive-order tails after cancellation
+        work_len = max(len(c_k), d_k + 12)
+        inv_d, inv_c = _ora_inv(d_k, c_k, work_len)
+        p_poly, s_tail, alpha_tail = _ora_extract_principal_and_tail(inv_d, inv_c)
+
+        den_lcm = 1
+        for coeff in p_poly[1:]:
+            den_lcm = math.lcm(den_lcm, coeff.denominator)
+        new_mod = math.lcm(mod, den_lcm)
+        step_mult = new_mod // mod
+        step_variants: list[
+            tuple[int, int, tuple[Fraction, ...], Fraction, bool, tuple[int, tuple[Fraction, ...]] | None]
+        ] = []
+
+        for k_lift in range(step_mult):
+            new_res = res + k_lift * mod
+            p_val = _ora_poly_eval(p_poly, new_res)
+            is_bh = p_val.denominator == 1
+            if not is_bh:
+                frac_p = p_val - math.floor(p_val)
+                if mode == "engel":
+                    delta = Fraction(1) - frac_p
+                    q_poly = (p_poly[0] + delta, *p_poly[1:])
+                else:
+                    delta = frac_p
+                    q_poly = (p_poly[0] - delta, *p_poly[1:])
+            else:
+                if s_tail is None:
+                    # Exact rational termination: 1/S(t) = P(t^{-1}) with zero tail
+                    delta = Fraction(0)
+                    q_poly = p_poly
+                elif mode == "engel":
+                    assert alpha_tail is not None
+                    delta = Fraction(1) if alpha_tail > 0 else Fraction(0)
+                    q_poly = (p_poly[0] + delta, *p_poly[1:])
+                else:
+                    assert alpha_tail is not None
+                    delta = Fraction(1) if alpha_tail < 0 else Fraction(0)
+                    q_poly = (p_poly[0] - delta, *p_poly[1:])
+
+            # Build q(t^{-1}) as a formal Laurent tuple in t: lowest power -deg
+            q_deg = len(q_poly) - 1
+            q_laurent_coeffs = tuple(q_poly[q_deg - j] for j in range(q_deg + 1))
+            prod = _ora_mul((-q_deg, q_laurent_coeffs), cur_s, len(c_k))
+            if prod is None:
+                next_s = (0, (Fraction(-1),)) if mode == "engel" else (0, (Fraction(1),))
+            else:
+                p_ord, p_cfs = prod
+                if mode == "engel":
+                    assert p_ord == 0
+                    updated = (p_cfs[0] - 1, *p_cfs[1:])
+                    next_s = _ora_trim(0, updated)
+                else:
+                    assert p_ord == 0
+                    updated = (1 - p_cfs[0], *(-c for c in p_cfs[1:]))
+                    next_s = _ora_trim(0, updated)
+            step_variants.append((new_mod, new_res, q_poly, delta, is_bh, next_s))
+
+        # Collapse spurious modulus splits when all lifted classes yield identical step data
+        first_sig = step_variants[0][2:]
+        if all(v[2:] == first_sig for v in step_variants):
+            step_variants = [(mod, res, *first_sig)]
+
+        branches: list[dict[str, object]] = []
+        for v_mod, v_res, q_poly, delta, is_bh, next_s in step_variants:
+            branches.extend(
+                _rec(
+                    next_s,
+                    step_idx + 1,
+                    v_mod,
+                    v_res,
+                    (*polys, q_poly),
+                    (*degs, d_k),
+                    (*gammas, delta),
+                    (*bhits, is_bh),
+                    (*torders, s_tail),
+                    (*tleads, alpha_tail),
+                )
+            )
+        return branches
+
+    return _rec(series, 1, 1, 0, (), (), (), (), (), ())
+
+
+def verify_independent_duality_and_menu_oracle() -> None:
+    print("\n" + "=" * 72)
+    print("ORACLE: Independent Pure-Python Formal Laurent & Menu Verification")
+    print("=" * 72)
+
+    # ------------------------------------------------------------------
+    # (A) Independent check of thm:laurent-duality (t -> -t)
+    # ------------------------------------------------------------------
+    # A1. exp(t) - 1 vs 1 - exp(-t): 8 steps, odd order, no boundary hit
+    n_terms = 36
+    s_exp_e = (1, tuple(Fraction(1, math.factorial(n)) for n in range(1, n_terms + 1)))
+    s_exp_p = (1, tuple(Fraction((-1) ** (n - 1), math.factorial(n)) for n in range(1, n_terms + 1)))
+    tr_exp_e = _ora_expand_tree(s_exp_e, "engel", 8)
+    tr_exp_p = _ora_expand_tree(s_exp_p, "pierce", 8)
+    assert len(tr_exp_e) == len(tr_exp_p) == 1
+    for pe, pp in zip(tr_exp_e[0]["polynomials"], tr_exp_p[0]["polynomials"]):  # type: ignore[arg-type]
+        assert pp == _ora_poly_neg_arg(pe)
+    assert tr_exp_e[0]["gammas"] == tr_exp_p[0]["gammas"]
+
+    # A2. Generic branching series across all 22 congruence classes at depth 2
+    c_gen = [Fraction(2, 3), Fraction(1, 5), Fraction(3, 7), Fraction(1, 11), Fraction(2, 13)] + [
+        Fraction(1, 2 * n + 3) for n in range(6, 30)
+    ]
+    s_gen_e = (1, tuple(c_gen))
+    s_gen_p = (1, tuple((-1) ** i * c for i, c in enumerate(c_gen)))
+    tree_gen_e = _ora_expand_tree(s_gen_e, "engel", 2)
+    tree_gen_p = _ora_expand_tree(s_gen_p, "pierce", 2)
+    assert len(tree_gen_e) == len(tree_gen_p) == 22
+    by_mr_e = {(br["modulus"], br["residue"]): br for br in tree_gen_e}
+    for br_p in tree_gen_p:
+        mod_p = int(br_p["modulus"])  # type: ignore[arg-type]
+        res_p = int(br_p["residue"])  # type: ignore[arg-type]
+        br_e = by_mr_e[(mod_p, (-res_p) % mod_p)]
+        assert br_p["degrees"] == br_e["degrees"]
+        assert br_p["gammas"] == br_e["gammas"]
+        for pe, pp in zip(br_e["polynomials"], br_p["polynomials"]):  # type: ignore[arg-type]
+            assert pp == _ora_poly_neg_arg(pe)
+
+    # A3. Odd-tail boundary hits:
+    #   (i) -ln(1-t) vs ln(1+t) (alpha_1 = +3/5 > 0 at k=3 -> Pierce degree jump 1->2)
+    s_ln_e = (1, tuple(Fraction(1, n) for n in range(1, 32)))
+    s_ln_p = (1, tuple(Fraction((-1) ** (n - 1), n) for n in range(1, 32)))
+    tr_ln_e = _ora_expand_tree(s_ln_e, "engel", 4)[0]
+    tr_ln_p = _ora_expand_tree(s_ln_p, "pierce", 4)[0]
+    assert tr_ln_p["polynomials"][:2] == tuple(  # type: ignore[index]
+        _ora_poly_neg_arg(p) for p in tr_ln_e["polynomials"][:2]  # type: ignore[index]
+    )
+    assert tr_ln_e["boundary_hits"][2] and tr_ln_p["boundary_hits"][2]  # type: ignore[index]
+    assert tr_ln_e["tail_orders"][2] == 1 and tr_ln_e["tail_leadings"][2] == Fraction(3, 5)  # type: ignore[index]
+    assert tr_ln_e["degrees"][3] == 1 and tr_ln_p["degrees"][3] == 2  # type: ignore[index]
+
+    #   (ii) Negative odd tail alpha_1 < 0 vs positive odd tail alpha_1 > 0 at step 1:
+    #   t/(1 - t^2) has 1/f = t^{-1} - t (alpha_1 = -1 < 0 -> Engel jumps degree 1->2)
+    #   t/(1 + t^2) has 1/f = t^{-1} + t (alpha_1 = +1 > 0 -> Pierce jumps degree 1->2)
+    s_neg_tail = _ora_rational_series((0, 1), (1, 0, -1), 24)
+    s_pos_tail = _ora_rational_series((0, 1), (1, 0, 1), 24)
+    tr_nt_e = _ora_expand_tree(s_neg_tail, "engel", 2)[0]
+    tr_nt_p = _ora_expand_tree(s_neg_tail, "pierce", 2)[0]
+    assert tr_nt_e["tail_orders"][0] == 1 and tr_nt_e["tail_leadings"][0] == Fraction(-1)  # type: ignore[index]
+    assert tr_nt_e["gammas"][0] == 0 and tr_nt_p["gammas"][0] == 1  # type: ignore[index]
+    assert tr_nt_e["degrees"] == (1, 2) and tr_nt_p["degrees"] == (1, 1)
+
+    tr_pt_e = _ora_expand_tree(s_pos_tail, "engel", 2)[0]
+    tr_pt_p = _ora_expand_tree(s_pos_tail, "pierce", 2)[0]
+    assert tr_pt_e["tail_orders"][0] == 1 and tr_pt_e["tail_leadings"][0] == Fraction(1)  # type: ignore[index]
+    assert tr_pt_e["gammas"][0] == 1 and tr_pt_p["gammas"][0] == 0  # type: ignore[index]
+    assert tr_pt_e["degrees"] == (1, 1) and tr_pt_p["degrees"] == (1, 2)
+
+    # A4. Even-tail boundary survival in t -> -t: t/(1 + t^3) vs t/(1 - t^3)
+    # 1/f = t^{-1} + t^2 (s = 2 even -> survives k=1, then breaks at k=2 with s = 1 odd!)
+    s_ev_e = _ora_rational_series((0, 1), (1, 0, 0, 1), 24)
+    s_ev_p = _ora_rational_series((0, 1), (1, 0, 0, -1), 24)
+    tr_ev_e = _ora_expand_tree(s_ev_e, "engel", 2)[0]
+    tr_ev_p = _ora_expand_tree(s_ev_p, "pierce", 2)[0]
+    assert tr_ev_e["boundary_hits"][0] and tr_ev_e["tail_orders"][0] == 2  # type: ignore[index]
+    assert tr_ev_p["polynomials"][0] == _ora_poly_neg_arg(tr_ev_e["polynomials"][0])  # type: ignore[index]
+    assert tr_ev_e["gammas"][0] == tr_ev_p["gammas"][0] == Fraction(1)  # type: ignore[index]
+    assert tr_ev_e["boundary_hits"][1] and tr_ev_e["tail_orders"][1] == 1  # type: ignore[index]
+    assert tr_ev_p["polynomials"][1] != _ora_poly_neg_arg(tr_ev_e["polynomials"][1])  # type: ignore[index]
+
+    # A5. Non-odd series with even-power terms: f(t) = t + (1/2)t^2 + (1/3)t^3 + ... vs -f(-t)
+    s_mix_e = (1, tuple(Fraction(1, n) for n in range(1, 26)))
+    s_mix_p = (1, tuple(Fraction((-1) ** (n - 1), n) for n in range(1, 26)))
+    tr_mix_e = _ora_expand_tree(s_mix_e, "engel", 2)
+    tr_mix_p = _ora_expand_tree(s_mix_p, "pierce", 2)
+    assert len(tr_mix_e) == len(tr_mix_p) == 1  # non-boundary at k=1,2 for -ln(1-t) -> ln(1+t)
+    for step_idx in (0, 1):
+        assert tr_mix_p[0]["polynomials"][step_idx] == _ora_poly_neg_arg(  # type: ignore[index]
+            tr_mix_e[0]["polynomials"][step_idx]  # type: ignore[index]
+        )
+
+    # Mixed even/odd-power non-boundary series: t + (2/3)t^2 + (1/5)t^3 + ...
+    c_even_mix = [Fraction(1), Fraction(2, 3)] + [Fraction(1, 2 * n + 1) for n in range(2, 26)]
+    s_em_e = (1, tuple(c_even_mix))
+    s_em_p = (1, tuple((-1) ** i * c for i, c in enumerate(c_even_mix)))
+    tr_em_e = _ora_expand_tree(s_em_e, "engel", 2)
+    tr_em_p = _ora_expand_tree(s_em_p, "pierce", 2)
+    assert len(tr_em_e) == len(tr_em_p) == 2
+    by_em_e = {(br["modulus"], br["residue"]): br for br in tr_em_e}
+    for br_p in tr_em_p:
+        mod_p = int(br_p["modulus"])  # type: ignore[arg-type]
+        res_p = int(br_p["residue"])  # type: ignore[arg-type]
+        br_e = by_em_e[(mod_p, (-res_p) % mod_p)]
+        for pe, pp in zip(br_e["polynomials"], br_p["polynomials"]):  # type: ignore[arg-type]
+            assert pp == _ora_poly_neg_arg(pe)
+
+    # ------------------------------------------------------------------
+    # (B) Independent check of thm:it-conditional (t -> it) on odd & even-tail series
+    # ------------------------------------------------------------------
+    def _check_it_pair(
+        name: str,
+        odd_coeffs_c: list[Fraction],
+        u_steps: int,
+        expected_first_break_by_res: dict[int, int | None] | None = None,
+    ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+        """Verify step-1 reduction f_2(t)=F_2(u), tilde_f_2(t)=-F_2(-u) and u-level duality."""
+        c0 = odd_coeffs_c[0]
+        assert c0 > 0 and c0.denominator == 1 or c0 == 1
+        # Step 1 directly in t
+        f_t = (1, tuple(odd_coeffs_c[j // 2] if j % 2 == 0 else Fraction(0) for j in range(2 * len(odd_coeffs_c))))
+        tf_t = (
+            1,
+            tuple(
+                ((-1) ** (j // 2)) * odd_coeffs_c[j // 2] if j % 2 == 0 else Fraction(0)
+                for j in range(2 * len(odd_coeffs_c))
+            ),
+        )
+        tr_t_e = _ora_expand_tree(f_t, "engel", 1)[0]
+        tr_t_p = _ora_expand_tree(tf_t, "pierce", 1)[0]
+        q1 = (Fraction(0), Fraction(1) / c0)
+        assert tr_t_e["polynomials"][0] == q1 and tr_t_p["polynomials"][0] == q1  # type: ignore[index]
+
+        # Reduced u = t^2 series F_2(u) and -F_2(-u)
+        F2 = (1, tuple(c / c0 for c in odd_coeffs_c[1:]))
+        tF2 = (1, tuple(((-1) ** idx) * (c / c0) for idx, c in enumerate(odd_coeffs_c[1:])))
+        tr_u_e = _ora_expand_tree(F2, "engel", u_steps)
+        tr_u_p = _ora_expand_tree(tF2, "pierce", u_steps)
+        mod_u = math.lcm(*(int(br["modulus"]) for br in tr_u_e + tr_u_p))  # type: ignore[arg-type]
+
+        def _find_branch(tree: list[dict[str, object]], target_r: int) -> dict[str, object]:
+            matches = [br for br in tree if target_r % int(br["modulus"]) == int(br["residue"])]  # type: ignore[arg-type]
+            assert len(matches) == 1, f"{name}: expected unique branch for R={target_r}, got {len(matches)}"
+            return matches[0]
+
+        for r_plus in range(mod_u):
+            br_p = _find_branch(tr_u_p, r_plus)
+            r_minus = (-r_plus) % mod_u
+            br_e = _find_branch(tr_u_e, r_minus)
+            # Find first breaking step per Theorem thm:it-conditional(2a)
+            first_break: int | None = None
+            for s_idx in range(u_steps):
+                if br_e["boundary_hits"][s_idx]:  # type: ignore[index]
+                    tail_ord = br_e["tail_orders"][s_idx]  # type: ignore[index]
+                    assert tail_ord is not None
+                    if tail_ord % 2 == 1:
+                        first_break = s_idx + 2  # k = s_idx + 2 in original t-steps
+                        break
+            if expected_first_break_by_res is not None:
+                exp_b = expected_first_break_by_res[r_plus % len(expected_first_break_by_res)]
+                assert first_break == exp_b, (
+                    f"{name} r+={r_plus}: expected break {exp_b}, got {first_break}"
+                )
+            limit_idx = u_steps if first_break is None else (first_break - 2)
+            for s_idx in range(limit_idx):
+                assert br_p["polynomials"][s_idx] == _ora_poly_neg_arg(br_e["polynomials"][s_idx])  # type: ignore[index]
+                assert br_p["gammas"][s_idx] == br_e["gammas"][s_idx]  # type: ignore[index]
+            if first_break is not None:
+                b_idx = first_break - 2
+                assert br_p["polynomials"][b_idx] != _ora_poly_neg_arg(br_e["polynomials"][b_idx])  # type: ignore[index]
+        return tr_u_e, tr_u_p
+
+    # B1. sinh(t) vs sin(t): 6 u-steps (k=2..7), zero breaks
+    sinh_c = [Fraction(1, math.factorial(2 * j + 1)) for j in range(20)]
+    tr_sinh_u, tr_sin_u = _check_it_pair("sinh/sin", sinh_c, u_steps=6, expected_first_break_by_res={0: None})
+    for idx in range(6):
+        k_orig = idx + 2
+        expected_poly = (Fraction(0), Fraction((2 * k_orig - 2) * (2 * k_orig - 1)))
+        assert tr_sin_u[0]["polynomials"][idx] == expected_poly  # type: ignore[index]
+
+    # B2. artanh(t) vs arctan(t): 2 u-steps (k=2, 3), zero breaks across mod-M classes
+    atanh_c = [Fraction(1, 2 * j + 1) for j in range(18)]
+    tr_atanh_u, tr_atan_u = _check_it_pair("artanh/arctan", atanh_c, u_steps=2)
+    # Cross-check against direct Fraction interval evaluation at b = 10, 11
+    for b in (10, 11):
+        B = b * b
+        br_p = next(
+            br for br in tr_atan_u if B % int(br["modulus"]) == int(br["residue"])  # type: ignore[arg-type]
+        )
+        lo_at, hi_at = arctan_interval(b)
+        p_terms = certified_pierce_interval(lo_at, hi_at, 3)
+        assert p_terms[0] == b
+        assert Fraction(p_terms[1]) == _ora_poly_eval(br_p["polynomials"][0], B)  # type: ignore[index]
+        assert Fraction(p_terms[2]) == _ora_poly_eval(br_p["polynomials"][1], B)  # type: ignore[index]
+
+    # B3. Mod-3 branch flip: F(u) = 3u/(1 + u + 3u^2)
+    # Note: for integer b, R+ = b^2 mod 3 lies in {0, 1}; R+ = 1 breaks at k=2 via R- = 2,
+    # while the non-square residue R+ = 2 survives k=2 (R- = 1) and breaks at k=3.
+    f_mod3_u = _ora_rational_series((0, 3), (1, 1, 3), 18)
+    f_mod3_c = [Fraction(1)] + list(f_mod3_u[1])
+    _check_it_pair(
+        "mod3-flip",
+        f_mod3_c,
+        u_steps=2,
+        expected_first_break_by_res={0: None, 1: 2, 2: 3},
+    )
+
+    # B4. Non-boundary mod-3 dual-branch shift: F_sym(u) = 3u/(1 + 3u^2)
+    f_sym_u = _ora_rational_series((0, 3), (1, 0, 3), 16)
+    f_sym_c = [Fraction(1)] + list(f_sym_u[1])
+    tr_sym_e, tr_sym_p = _check_it_pair(
+        "mod3-sym",
+        f_sym_c,
+        u_steps=1,
+        expected_first_break_by_res={0: 2, 1: None, 2: None},
+    )
+    # Explicit check: same-branch reflection fails on R+ = 1 while dual-branch R- = 2 succeeds
+    e_by_r = {int(br["residue"]): br for br in tr_sym_e}  # type: ignore[arg-type]
+    p_by_r = {int(br["residue"]): br for br in tr_sym_p}  # type: ignore[arg-type]
+    assert p_by_r[1]["polynomials"][0] == _ora_poly_neg_arg(e_by_r[2]["polynomials"][0])  # type: ignore[index]
+    assert p_by_r[1]["polynomials"][0] != _ora_poly_neg_arg(e_by_r[1]["polynomials"][0])  # type: ignore[index]
+
+    # B5. Odd-tail family f_h(t) = t + t^3/(1 + h*t^4) for h in {1, 2, 3}: immediate break at k=2 (s_u=1)
+    for h_val in (1, 2, 3):
+        fh_u = _ora_rational_series((0, 1), (1, 0, h_val), 18)
+        fh_c = [Fraction(1)] + list(fh_u[1])
+        _check_it_pair(f"fh(h={h_val})", fh_c, u_steps=2, expected_first_break_by_res={0: 2})
+
+    # B6. Even-tail s_u=2 survival: t + t^3/(1 + t^6) -> survives k=2, breaks at k=3
+    s2_u = _ora_rational_series((0, 1), (1, 0, 0, 1), 18)
+    _check_it_pair("even-su=2", [Fraction(1)] + list(s2_u[1]), u_steps=3, expected_first_break_by_res={0: 3})
+
+    # B7. Higher odd-tail s_u=3 (breaks at k=2) vs higher even-tail s_u=4 (survives k=2, breaks at k=3)
+    s3_u = _ora_rational_series((0, 1), (1, 0, 0, 0, 1), 20)
+    _check_it_pair("odd-su=3", [Fraction(1)] + list(s3_u[1]), u_steps=2, expected_first_break_by_res={0: 2})
+    s4_u = _ora_rational_series((0, 1), (1, 0, 0, 0, 0, 1), 22)
+    tr_s4_e, tr_s4_p = _check_it_pair(
+        "even-su=4", [Fraction(1)] + list(s4_u[1]), u_steps=3, expected_first_break_by_res={0: 3}
+    )
+    # Cross-check even-tail s_u=4 against exact Fraction greedy algorithms at b = 3, 4
+    for b in (3, 4):
+        B = b * b
+        f_s4_val = Fraction(1, b) + Fraction(1, b**3) / (1 + Fraction(1, b**10))
+        tf_s4_val = Fraction(1, b) - Fraction(1, b**3) / (1 - Fraction(1, b**10))
+        e_s4 = engel_exact_fraction(f_s4_val, max_terms=6)
+        p_s4 = pierce_exact_fraction(tf_s4_val)
+        assert e_s4[1] == _ora_poly_eval(tr_s4_e[0]["polynomials"][0], B)  # type: ignore[index]
+        assert p_s4[1] == _ora_poly_eval(tr_s4_p[0]["polynomials"][0], B)  # type: ignore[index]
+        assert p_s4[1] == B - 1 and e_s4[1] == B + 1
+
+    # ------------------------------------------------------------------
+    # (C) Independent check of thm:k-menu-bound(3) equality characterization
+    # ------------------------------------------------------------------
+    def _ora_factor(n: int) -> dict[int, int]:
+        out: dict[int, int] = {}
+        d = 2
+        rem = n
+        while d * d <= rem:
+            while rem % d == 0:
+                out[d] = out.get(d, 0) + 1
+                rem //= d
+            d += 1 if d == 2 else 2
+        if rem > 1:
+            out[rem] = out.get(rem, 0) + 1
+        return out
+
+    def _ora_crt_params(u: int, v: int) -> tuple[int, int, Fraction]:
+        assert math.gcd(u, v) == 1
+        A = 1
+        for p, e in _ora_factor(u * (u + v)).items():
+            A *= p ** ((e + 1) // 2)
+        rv = sum(1 for x in range(v) if (x * x + 1) % v == 0)
+        return A, rv, Fraction(rv, A * v)
+
+    # Representative menus (Case 1 equalities, Case 1 strict >, Case 2 equalities, Case 2 strict >, incompatible)
+    menu_cases: list[tuple[str, list[tuple[int, int]], bool, bool]] = [
+        ("Case1 k=2 eq {1/2, 1/6}", [(1, 1), (1, 5)], True, True),
+        ("Case1 k=2 eq {1/2, 3/4}", [(1, 1), (3, 1)], True, True),
+        ("Case1 k=2 eq {1/2, 7/8}", [(1, 1), (7, 1)], True, True),
+        ("Case1 k=2 strict {1/6, 3/4} (gcd(A/2)=3)", [(1, 5), (3, 1)], True, False),
+        ("Case1 k=2 strict {3/8, 7/8} (both 4|A)", [(3, 5), (7, 1)], True, False),
+        ("Case1 k=3 eq {1/2, 1/6, 7/8}", [(1, 1), (1, 5), (7, 1)], True, True),
+        ("Case1 k=3 strict {1/2, 1/6, 3/4} (gcd(A/2)=3)", [(1, 1), (1, 5), (3, 1)], True, False),
+        ("Case1 k=3 eq {1/2, 1/6, 1/14}", [(1, 1), (1, 5), (1, 13)], True, True),
+        ("Case1 k=3 strict {1/6, 1/26, 7/8} (shared v=5)", [(1, 5), (1, 25), (7, 1)], True, False),
+        ("Case1 k=4 eq {1/2, 1/6, 7/8, 1/38}", [(1, 1), (1, 5), (7, 1), (1, 37)], True, True),
+        ("Case2 k=2 eq {1/3, 5/7}", [(1, 2), (5, 2)], True, True),
+        ("Case2 k=3 eq {1/3, 5/7, 11/13}", [(1, 2), (5, 2), (11, 2)], True, True),
+        ("Case2 k=3 strict {1/3, 3/5, 5/7} (shared A)", [(1, 2), (3, 2), (5, 2)], True, False),
+        ("Case2 k=3 strict {1/3, 1/11, 3/13} (shared v'=5)", [(1, 2), (1, 10), (3, 10)], True, False),
+        ("Incompat {1/2, 1/3}", [(1, 1), (1, 2)], False, False),
+        ("Incompat {1/3, 2/3, 1/6}", [(1, 2), (2, 1), (1, 5)], False, False),
+    ]
+    checked_menus = 0
+    for label, uvs, exp_compat, exp_eq in menu_cases:
+        params = [_ora_crt_params(u, v) for u, v in uvs]
+        if any(rv == 0 for _, rv, _ in params):
+            continue
+        checked_menus += 1
+        k_m = len(uvs)
+        L = math.lcm(*(p[0] for p in params))
+        V = math.lcm(*(v for _, v in uvs))
+        is_compat = math.gcd(L, V) == 1
+        assert is_compat == exp_compat, f"{label}: compat mismatch"
+
+        # Brute-force full-period check on [2, lcm(L,V)+1] against original 3-digit termination conditions
+        period = math.lcm(L, V)
+        adm = 0
+        for b in range(2, period + 2):
+            B = b * b
+            B2 = B * B
+            ok = True
+            for u, v in uvs:
+                if B % (u + v) != 0:
+                    ok = False
+                    break
+                h_uv = (B // (u + v)) * u
+                if B2 % h_uv != 0 or (B2 + h_uv) % (B - h_uv) != 0:
+                    ok = False
+                    break
+            if ok:
+                adm += 1
+        d_joint = Fraction(adm, period)
+        if not is_compat:
+            assert adm == 0 and d_joint == 0
+            continue
+
+        prod_d = Fraction(1)
+        for _, _, d_i in params:
+            prod_d *= d_i
+        ratio = d_joint / prod_d
+        assert ratio >= 2 ** (k_m - 1)
+        # Check exact Case 1 / Case 2 equality iff
+        all_v_odd = all(v % 2 == 1 for _, v in uvs)
+        all_v_2odd = all(v % 4 == 2 for _, v in uvs)
+        assert all_v_odd or all_v_2odd
+        if all_v_odd:
+            eq_alg = all(
+                math.gcd(params[i][0] // 2, params[j][0] // 2) == 1
+                and math.gcd(uvs[i][1], uvs[j][1]) == 1
+                for i in range(k_m)
+                for j in range(i + 1, k_m)
+            )
+        else:
+            eq_alg = all(
+                math.gcd(params[i][0], params[j][0]) == 1
+                and math.gcd(uvs[i][1] // 2, uvs[j][1] // 2) == 1
+                for i in range(k_m)
+                for j in range(i + 1, k_m)
+            )
+        assert (ratio == 2 ** (k_m - 1)) == eq_alg == exp_eq, (
+            f"{label}: ratio={ratio}, eq_alg={eq_alg}, exp_eq={exp_eq}"
+        )
+
+    print(
+        "  [PASS] Independent pure-Python oracle (0 ceexp.laurent calls): "
+        "t -> -t duality (exp, 22-branch generic, -ln(1-t)/ln(1+t), +/- odd tails, "
+        "even-tail s=2 survival, mixed even-power perturbation), "
+        "t -> it duality (sinh/sin, artanh/arctan, mod-3 flip & sym, f_h, "
+        "even-tail s_u=2,4 & odd-tail s_u=3), "
+        f"and {checked_menus} k-menu Case 1/2 equality & incompatibility tests. 0 errors."
+    )
+
+
+# =============================================================================
+# Auto-generate paper3/tables_generated.tex (100% deterministic math tables)
+# and optionally paper3/benchmarks_generated.tex (--write-benchmarks)
 # =============================================================================
 
 
@@ -1883,7 +2477,6 @@ def _fmt_linear_q3(poly: tuple[Fraction, ...]) -> str:
 
 def write_tables_tex(
     t1_data: dict[str, object],
-    bench_data: dict[str, object],
     t35_data: dict[str, object],
 ) -> Path:
     out_path = Path(__file__).resolve().parent / "tables_generated.tex"
@@ -1930,38 +2523,6 @@ def write_tables_tex(
         rf"through $80$ steps (global max digit ${t1_data['generic_max']}$ at "
         rf"$m={t1_data['generic_argmax']}$).}} \\"
     )
-    lines.append(r"\bottomrule")
-    lines.append(r"\end{tabular}")
-    lines.append(r"\end{table}")
-    lines.append(r"}")
-    lines.append("")
-
-    # Table 2: Performance benchmark
-    lines.append(r"\newcommand{\TableTrapBenchmark}{%")
-    lines.append(r"\begin{table}[htbp]")
-    lines.append(r"\centering")
-    lines.append(
-        r"\caption{Trap-digit generation benchmark starting from $y(5)$: exact quadratic "
-        r"L\"uroth iteration versus the exact recurrence $u_{k+1}=2u_k^2-1$ "
-        r"(auto-generated by \texttt{verify\_paper3.py}).}"
-    )
-    lines.append(r"\label{tab:trap-benchmark}")
-    lines.append(r"\small")
-    lines.append(r"\begin{tabular}{@{}rrrrrrrr@{}}")
-    lines.append(r"\toprule")
-    lines.append(
-        r"Cycles $K$ & Digits & Max bits & Direct (ms) & Direct (KB) & "
-        r"Recurrence (ms) & Recurrence (KB) & Speedup \\"
-    )
-    lines.append(r"\midrule")
-    for row in bench_data["rows"]:  # type: ignore[union-attr]
-        bits_tex = f"{row['max_bits']:,}".replace(",", "{,}")
-        lines.append(
-            f"${row['cycles']}$ & ${row['steps']}$ & ${bits_tex}$ & "
-            f"${row['t_dir_ms']:.3f}$ & ${row['mem_dir_kb']:.1f}$ & "
-            f"${row['t_rec_ms']:.3f}$ & ${row['mem_rec_kb']:.1f}$ & "
-            f"${row['speedup']:.1f}\\times$ \\\\"
-        )
     lines.append(r"\bottomrule")
     lines.append(r"\end{tabular}")
     lines.append(r"\end{table}")
@@ -2059,41 +2620,89 @@ def write_tables_tex(
     lines.append(r"\end{tabular}")
     lines.append(r"\end{table}")
     lines.append(r"}")
-    lines.append("")
-
-    # Also emit scalar macros for benchmark detection numbers so text stays synced
-    lines.append(
-        rf"\newcommand{{\BenchBitwiseUs}}{{{bench_data['t_bit_us']:.2f}}}"
-    )
-    lines.append(
-        rf"\newcommand{{\BenchDirectSimUs}}{{{bench_data['t_sim_us']:.1f}}}"
-    )
-    lines.append(
-        rf"\newcommand{{\BenchDetectSpeedup}}{{{bench_data['t_sim_us'] / bench_data['t_bit_us']:.0f}}}"
-    )
-    for row in t35_data["k_menu_bench"]:  # type: ignore[union-attr]
-        k_word = {2: "Two", 3: "Three", 4: "Four"}[int(row["k"])]
-        lines.append(
-            rf"\newcommand{{\BenchMenuK{k_word}Speedup}}{{{row['speedup']:.0f}}}"
-        )
-        lines.append(
-            rf"\newcommand{{\BenchMenuK{k_word}CrtMs}}{{{row['t_crt_ms']:.3f}}}"
-        )
-        lines.append(
-            rf"\newcommand{{\BenchMenuK{k_word}EnumMs}}{{{row['t_enum_ms']:.1f}}}"
-        )
 
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path
 
 
-def main() -> None:
+def write_benchmarks_tex(
+    bench_data: dict[str, object],
+    t35_data: dict[str, object],
+) -> Path:
+    out_path = Path(__file__).resolve().parent / "benchmarks_generated.tex"
+    lines: list[str] = [
+        "% Auto-generated by paper3/verify_paper3.py --write-benchmarks -- DO NOT EDIT BY HAND.",
+        "",
+        r"\newcommand{\TableTrapBenchmark}{%",
+        r"\begin{table}[htbp]",
+        r"\centering",
+        (
+            r"\caption{Trap-digit generation benchmark starting from $y(5)$: exact quadratic "
+            r"L\"uroth iteration versus the exact recurrence $u_{k+1}=2u_k^2-1$ "
+            r"(auto-generated by \texttt{verify\_paper3.py --write-benchmarks}).}"
+        ),
+        r"\label{tab:trap-benchmark}",
+        r"\small",
+        r"\begin{tabular}{@{}rrrrrrrr@{}}",
+        r"\toprule",
+        (
+            r"Cycles $K$ & Digits & Max bits & Direct (ms) & Direct (KB) & "
+            r"Recurrence (ms) & Recurrence (KB) & Speedup \\"
+        ),
+        r"\midrule",
+    ]
+    for row in bench_data["rows"]:  # type: ignore[union-attr]
+        bits_tex = f"{row['max_bits']:,}".replace(",", "{,}")
+        lines.append(
+            f"${row['cycles']}$ & ${row['steps']}$ & ${bits_tex}$ & "
+            f"${row['t_dir_ms']:.3f}$ & ${row['mem_dir_kb']:.1f}$ & "
+            f"${row['t_rec_ms']:.3f}$ & ${row['mem_rec_kb']:.1f}$ & "
+            f"${row['speedup']:.1f}\\times$ \\\\"
+        )
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\end{table}",
+            r"}",
+            "",
+            rf"\newcommand{{\BenchBitwiseUs}}{{{bench_data['t_bit_us']:.2f}}}",
+            rf"\newcommand{{\BenchDirectSimUs}}{{{bench_data['t_sim_us']:.1f}}}",
+            rf"\newcommand{{\BenchDetectSpeedup}}{{{bench_data['t_sim_us'] / bench_data['t_bit_us']:.0f}}}",
+        ]
+    )
+    for row in t35_data["k_menu_bench"]:  # type: ignore[union-attr]
+        k_word = {2: "Two", 3: "Three", 4: "Four"}[int(row["k"])]
+        lines.append(rf"\newcommand{{\BenchMenuK{k_word}Speedup}}{{{row['speedup']:.0f}}}")
+        lines.append(rf"\newcommand{{\BenchMenuK{k_word}CrtMs}}{{{row['t_crt_ms']:.3f}}}")
+        lines.append(rf"\newcommand{{\BenchMenuK{k_word}EnumMs}}{{{row['t_enum_ms']:.1f}}}")
+
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out_path
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Verify Paper 3 theorems and generate deterministic LaTeX tables.")
+    parser.add_argument(
+        "--write-benchmarks",
+        action="store_true",
+        help="Also overwrite paper3/benchmarks_generated.tex with timing/memory benchmark measurements.",
+    )
+    args = parser.parse_args(argv)
+
     t1_data = verify_theorem_1()
     bench_data = run_trap_benchmark()
     verify_theorem_2()
     t35_data = verify_theorems_3_to_5()
-    tex_path = write_tables_tex(t1_data, bench_data, t35_data)
-    print(f"\nGenerated LaTeX tables: {tex_path}")
+    verify_independent_duality_and_menu_oracle()
+
+    tex_path = write_tables_tex(t1_data, t35_data)
+    print(f"\nGenerated deterministic LaTeX tables: {tex_path}")
+    if args.write_benchmarks:
+        bench_path = write_benchmarks_tex(bench_data, t35_data)
+        print(f"Updated LaTeX benchmarks: {bench_path}")
+    else:
+        print("Benchmarks kept on stdout only (pass --write-benchmarks to update benchmarks_generated.tex).")
     print("ALL PAPER 3 VERIFICATIONS PASSED WITH 0 ERRORS.")
 
 

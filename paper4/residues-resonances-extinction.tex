@@ -395,6 +395,12 @@ self-contained script \texttt{verify\_paper4.py}:
     ($b \in \{2, 3, 10\}$, $1 \le k \le 150$), and $\frac{1}{2}-\mu_b(k) = \frac{1}{2\varphi(d_b(k))}$
     verified on all $444/444$ pairs satisfying $\gcd(m, d_b(k)) \mid 2$, together with the exact
     composite exception $b=2, k=1255$ of Remark~\ref{rem:composite-exception}.
+  \item Proposition~\ref{prop:covered} and Conjecture~\ref{conj:global-mean} consistency:
+    independently verified in pure \texttt{Fraction} and trial-division integer arithmetic (zero
+    sieve or helper shortcuts) across all $108$ pairs $(b, k)$ with $2 \le b \le 10$ and
+    $1 \le k \le 12$ (confirming $C_b(K+1) > 0$), all $22{,}491$ pairs $(b, n)$ with $2 \le n \le
+    2{,}500$ ($7{,}108$ covered elements, $6{,}256$ no-wrap inequalities for $p > b^k$), and $27$
+    finite-$K$ covered sums ($K \in \{2, 4, 6\}$) with $0$ exceptions.
 \end{itemize}
 
 To test Conjecture~\ref{conj:global-mean} directly, Table~\ref{tab:complement} reports the exact
@@ -854,6 +860,57 @@ $1{,}589{,}097{,}205{,}322{,}085{,}199$ at $h = 256$). The same elementary cente
 applies to any exponentially decaying sequence such as $z_n = (3/4)^n$, also verified in
 \texttt{verify\_paper4.py}.
 \end{remark}
+
+\begin{remark}[Computational savings of the certified bracket over direct simulation]\label{rem:cert-vs-sim}
+The same finite-sample centering mechanism makes Proposition~\ref{prop:2D-b2} dramatically
+cheaper than direct simulation of $\widehat{\rho}_h(2; N)$. Because the Rosser--Schoenfeld
+decay bound~\eqref{eq:rs-decay} applies for all $n \ge 101$, taking the minimal cutoff $M = 101$
+requires only $N_{\mathrm{cert}}(h) = 101 + h$ sequence terms $y_1, \dots, y_{101+h}$ and
+already yields certified bracket widths $w_h(101) < 7.2 \times 10^{-13} \ll 10^{-8}$ for every
+lag $h \ge 1$. By contrast,~\eqref{eq:centered-cross-sum-id} shows that direct simulation suffers
+an $O(1/N)$ centering bias at small $h$ (crossing zero near $h = 16$) followed by an
+$O(h/N^2)$ bias once $c_1(h) = \rho_h(2)(h + S^2/B) - S(S - S_h)/B = O(r^h)$ becomes
+negligible, forcing $N_{\mathrm{sim}}(h, \varepsilon) \sim S\sqrt{h/(B\varepsilon)}$ at
+moderate and large lags.
+
+Table~\ref{tab:cert-vs-sim} reports the exact sample-size thresholds
+$N_{\mathrm{sim}}(h, \varepsilon) := \min\{N_0 > h : |\widehat{\rho}_h(2; N) - \rho_h(2)| \le
+\varepsilon \text{ for all } N \ge N_0\}$ across $h \in \{1, 2, 4, 8, 16, 32, 64, 128\}$ and
+$\varepsilon \in \{10^{-4}, 10^{-6}, 10^{-8}\}$. The certified bracket saves sequence evaluations
+starting immediately at $h = 1$ for every tolerance $\varepsilon \le 10^{-4}$ (with minimum
+savings $8.8\times$ at the $h = 16$ bias-cancellation dip, rising to $2.44 \times 10^6\times$ at
+$h = 1, \varepsilon = 10^{-8}$). A theoretical crossover $N_{\mathrm{cert}} \approx
+N_{\mathrm{sim}}$ occurs only at $h \approx S^2/(B\varepsilon) \approx 9.71/\varepsilon \ge
+9.7 \times 10^4$, where $\rho_h(2) \approx (2/e)^h \ll \varepsilon$. Since $\log_2 L_n =
+\Theta(n)$ makes sequence generation quadratic in $N$, a $k\times$ reduction in $N$ yields
+roughly $k^2\times$ bit-complexity savings (e.g., at $h = 1, \varepsilon = 10^{-4}$, exact
+\texttt{Fraction} certification with $N_{\mathrm{cert}} = 102$ achieves a $> 500\times$ runtime
+speedup over direct simulation up to $N_{\mathrm{sim}} = 24{,}877$ in \texttt{verify\_paper4.py}).
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Exact sample-size savings of Proposition~\ref{prop:2D-b2} ($M = 101$,
+$N_{\mathrm{cert}} = 101 + h$ terms) versus direct simulation $N_{\mathrm{sim}}(h, \varepsilon)$
+for $|\widehat{\rho}_h(2; N) - \rho_h(2)| \le \varepsilon$ across
+$\varepsilon \in \{10^{-4}, 10^{-6}, 10^{-8}\}$ (all columns \emph{[exact]}).}\label{tab:cert-vs-sim}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$h$ & $N_{\mathrm{cert}}$ & $w_h(101)$ & $N_{\mathrm{sim}}(10^{-4})$ & Ratio & $N_{\mathrm{sim}}(10^{-6})$ & Ratio & $N_{\mathrm{sim}}(10^{-8})$ & Ratio \\
+\midrule
+1   & 102 & $7.14 \times 10^{-13}$ & 24,877 & $243.9\times$ & 2,485,973 & $24{,}372\times$ & 248,595,531 & $2.44 \times 10^6\times$ \\
+2   & 103 & $6.70 \times 10^{-13}$ & 15,666 & $152.1\times$ & 1,563,318 & $15{,}178\times$ & 156,328,521 & $1.52 \times 10^6\times$ \\
+4   & 105 & $4.79 \times 10^{-13}$ & 10,720 & $102.1\times$ & 1,065,311 & $10{,}146\times$ & 106,524,373 & $1.01 \times 10^6\times$ \\
+8   & 109 & $2.21 \times 10^{-13}$ &  7,912 &  $72.6\times$ &   778,036 &  $7{,}138\times$ &  77,790,243 & $7.14 \times 10^5\times$ \\
+16  & 117 & $5.04 \times 10^{-14}$ &  1,024 &   $8.8\times$ &    50,946 &    $435\times$ &   5,397,883 & $4.61 \times 10^4\times$ \\
+32  & 133 & $4.49 \times 10^{-15}$ &  1,727 &  $13.0\times$ &    12,793 &     $96\times$ &   1,128,047 & $8{,}482\times$ \\
+64  & 165 & $4.01 \times 10^{-17}$ &  2,531 &  $15.3\times$ &    24,970 &    $151\times$ &     249,358 & $1{,}511\times$ \\
+128 & 229 & $3.47 \times 10^{-21}$ &  3,596 &  $15.7\times$ &    35,330 &    $154\times$ &     352,674 & $1{,}540\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ===========================================================================
 \section{\texorpdfstring{$\Pb$}{P\_b}-adic Ratchet Collapse of Iterated Prime-Concatenation Residues}\label{sec:ratchet}
