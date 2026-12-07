@@ -52,14 +52,15 @@ L\"uroth formal Laurent dichotomy (capturing order-$0$ collapse, positive-order 
 explicit effective thresholds $b_0^{\mathrm{L}}(k, r)$): a general \emph{if and only if}
 perturbation theorem explains every Champernowne anomaly $C_b$ versus the Jager--de Vroedt
 baseline of $\mathrm{CE}_b$ (confirmed by a Pearson $\chi^2$ test on $1{,}125{,}611$ certified
-L\"uroth digits of $\mathcal{C}$, $\chi^2 = 33.53$, $p = 0.0209$, vs.\ $\chi^2 = 110{,}511.8$ for
+($\chi^2$ test on $1{,}125{,}611$ certified
+L\"uroth digits of $\mathcal{C}$, $\chi^2 = 33.53$, $p = 0.0209$, $p_{\mathrm{Holm}} = 0.0834$, vs.\ $\chi^2 = 110{,}511.8$ for
 $C_{10}$), while for $\mathrm{CE}_b$ every even $b \ge 8$ and odd $b \ge 9$ begins with
 $[b/2, 2, 3]$ or $[(b-1)/2, 5]$ followed by an exact logarithmic run of $2$'s and closed-form
 post-run denominator $A(b_k) = 2 + \lfloor t/h - \kappa_c/h^2 \rfloor$, giving $O(\sqrt{t})$ block
 sums and a uniform shifted Jager--de Vroedt error bound $< 1/|\mathcal{B}_m|$. Third, for every
 $m \ge 3$ and $b \ge m$, the $m$-bonacci rational $b^{m-1}/D_m(b)$ has universal $4$-term Pierce
 prefix and fifth remainder $r_5 = D_m(m) \bmod (b - m)$, yielding exact length-$4/5$ criteria and
-eventual periodicity. All results are verified in \texttt{ceexp v1.4.8}.
+eventual periodicity. All results are verified in \texttt{ceexp v1.6.0}.
 \end{abstract}
 
 \maketitle
@@ -85,7 +86,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 We resolve all four questions below, situating the parametric congruence-branch dichotomy alongside
 Schinzel's classical theory of parametric continued fractions~\cite{Sc61,Sc62}. Every theorem,
 formal Laurent tree, statistical normality test, and polynomial certificate is independently
-implemented and verified in \texttt{ceexp v1.4.8} (\texttt{ceexp.laurent},
+implemented and verified in \texttt{ceexp v1.6.0} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval},
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}, and
 \texttt{tests/\allowbreak test\_\allowbreak p2\_\allowbreak luroth\_\allowbreak dichotomy.py}).
@@ -285,33 +286,44 @@ $1.257523$ versus the theoretical value $1.257747$ ($-0.018\%$), the longest run
 length $19$ (matching $\log_2(N/2) \approx 19.1$), and the longest $2$-cycle echo has $5$ repeats.
 At $N = 225{,}690$ certified terms (the $200{,}000$-decimal-digit prefix), Pearson's test gives
 $\chi^2 = 22.5119$ on $\mathrm{df} = 19$ ($p = 0.2595$), showing no detectable departure from
-normality. At full $N = 1{,}125{,}611$ scale, the high statistical power detects a mild
-finite-prefix discrepancy that remains consistent at the $1\%$ significance level
-($\chi^2 = 33.5306$, $\mathrm{df} = 19$, $p = 0.0209$ at $K = 20$; $p \in [0.0111, 0.0297]$ across
-$K \in \{15, 20, 25, 30, 50, 100\}$), attributable to the slow $O(1/\ln N)$ prime-density drift of
-prime concatenations. By contrast, Champernowne's constant $C_{10}$ over $1{,}000{,}000$ decimal
-digits ($N = 1{,}152{,}549$ certified L\"uroth terms) gives Khinchin mean $1.229750$ and rejects
-Jager--de Vroedt normality decisively ($\chi^2 = 110{,}511.8$ at $K = 20$) owing to the
-rational-perturbation runs and echoes predicted by Theorem~\ref{thm:luroth-general}.
+normality. At full $N = 1{,}125{,}611$ scale, the pre-specified $K = 20$ cutoff yields
+$\chi^2 = 33.5306$ ($\mathrm{df} = 19$, unadjusted $p = 0.0209$), and across the six tested
+cutoffs $K \in \{15, 20, 25, 30, 50, 100\}$ unadjusted $p$-values lie in $[0.0111, 0.0297]$;
+after Holm--Bonferroni correction for multiple testing across all six cutoffs, none remain
+significant at the $5\%$ level ($p_{\mathrm{Holm}} \in [0.0668, 0.0834]$; $p_{\mathrm{Holm}} = 0.0834$
+at $K = 20$). To test whether the unadjusted signal reflects a systematic drift, we partition
+the $1{,}125{,}611$ certified terms into five disjoint contiguous blocks of $225{,}122$ digits
+($225{,}123$ in Block~5) at $K = 20$ ($\mathrm{df} = 19$): Block~1 gives $p = 0.231$
+($\chi^2 = 23.15$), Block~2 gives $p = 0.002$ ($\chi^2 = 41.21$), Block~3 gives $p = 0.014$
+($\chi^2 = 34.89$), Block~4 gives $p = 0.806$ ($\chi^2 = 13.60$), and Block~5 gives $p = 0.719$
+($\chi^2 = 15.05$). Thus the departure is concentrated in Blocks~2 and~3 rather than a monotonic
+drift, and is driven by localized bin fluctuations ($a = 12$ with $z = -3.401$ and $a = 3$ with
+$z = -2.919$ in Block~2; $a = 16$ with $z = +2.808$ and $a = 10$ with $z = -2.466$ in Block~3)
+rather than long runs of $2$'s (the longest run of $2$'s, of length $19$, occurs in Block~4 where
+$p = 0.806$, whereas Blocks~2 and~3 have maximum run lengths $17$ and $15$). By contrast,
+Champernowne's constant $C_{10}$ over $1{,}000{,}000$ decimal digits ($N = 1{,}152{,}549$ certified
+L\"uroth terms) gives Khinchin mean $1.229750$ and rejects Jager--de Vroedt normality decisively
+($\chi^2 = 110{,}511.8$ at $K = 20$) owing to the rational-perturbation runs and echoes predicted
+by Theorem~\ref{thm:luroth-general}.
 
 \begin{table}[htbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}rrrrrrrrr@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrrrrrr@{}}
 \toprule
-$n$ & Observed $O_n$ & Expected $E_n$ & $z_n$ & \hspace{1em} & Cutoff $K$ & $\mathrm{df}$ & $\chi^2$ & $p$-value \\ \midrule
-$2$ & $563{,}639$ & $562{,}805.50$ & $+1.111$ & & $15$ & $14$ & $26.6856$ & $0.0211$ \\
-$3$ & $186{,}599$ & $187{,}601.83$ & $-2.315$ & & $20$ & $19$ & $33.5306$ & $0.0209$ \\
-$4$ & $93{,}624$ & $93{,}800.92$ & $-0.578$ & & $25$ & $24$ & $38.6495$ & $0.0297$ \\
-$5$ & $56{,}768$ & $56{,}280.55$ & $+2.055$ & & $30$ & $29$ & $46.5083$ & $0.0209$ \\
-$6$ & $37{,}700$ & $37{,}520.37$ & $+0.927$ & & $50$ & $49$ & $72.6864$ & $0.0156$ \\
-$7$ & $26{,}799$ & $26{,}800.26$ & $-0.008$ & & $100$ & $99$ & $133.9446$ & $0.0111$ \\
-$8$ & $19{,}989$ & $20{,}100.20$ & $-0.784$ & & \multicolumn{4}{l}{Prefix $200\mathrm{k}$ ($N = 225{,}690$, $K = 20$):} \\
-$9$ & $15{,}744$ & $15{,}633.49$ & $+0.884$ & & \multicolumn{4}{r}{$\chi^2 = 22.5119,\;\; \mathrm{df} = 19,\;\; p = 0.2595$} \\
-$10$ & $12{,}221$ & $12{,}506.79$ & $-2.555$ & & \multicolumn{4}{l}{Tail $>20$: $O = 56{,}387$, $E = 56{,}280.55$} \\ \bottomrule
+$n$ & Observed $O_n$ & Expected $E_n$ & $z_n$ & \hspace{0.8em} & Cutoff $K$ & $\mathrm{df}$ & $\chi^2$ & $p$-value & $p_{\mathrm{Holm}}$ \\ \midrule
+$2$ & $563{,}639$ & $562{,}805.50$ & $+1.111$ & & $15$ & $14$ & $26.6856$ & $0.0211$ & $0.0834$ \\
+$3$ & $186{,}599$ & $187{,}601.83$ & $-2.315$ & & $20$ & $19$ & $33.5306$ & $0.0209$ & $0.0834$ \\
+$4$ & $93{,}624$ & $93{,}800.92$ & $-0.578$ & & $25$ & $24$ & $38.6495$ & $0.0297$ & $0.0834$ \\
+$5$ & $56{,}768$ & $56{,}280.55$ & $+2.055$ & & $30$ & $29$ & $46.5083$ & $0.0209$ & $0.0834$ \\
+$6$ & $37{,}700$ & $37{,}520.37$ & $+0.927$ & & $50$ & $49$ & $72.6864$ & $0.0156$ & $0.0781$ \\
+$7$ & $26{,}799$ & $26{,}800.26$ & $-0.008$ & & $100$ & $99$ & $133.9446$ & $0.0111$ & $0.0668$ \\
+$8$ & $19{,}989$ & $20{,}100.20$ & $-0.784$ & & \multicolumn{5}{l}{Prefix $200\mathrm{k}$ ($N = 225{,}690$, $K = 20$):} \\
+$9$ & $15{,}744$ & $15{,}633.49$ & $+0.884$ & & \multicolumn{5}{r}{$\chi^2 = 22.5119,\;\; \mathrm{df} = 19,\;\; p = 0.2595$} \\
+$10$ & $12{,}221$ & $12{,}506.79$ & $-2.555$ & & \multicolumn{5}{l}{5 blocks ($K=20$): $p = 0.231, 0.002, 0.014, 0.806, 0.719$} \\ \bottomrule
 \end{tabular}
-\caption{Pearson $\chi^2$ goodness-of-fit test on $N = 1{,}125{,}611$ certified L\"uroth digits of $\C$ (from $10^6$ decimal digits) against the Jager--de Vroedt law $P(a=n) = \frac{1}{n(n-1)}$ ($z_n = (O_n - E_n)/\sqrt{E_n}$).}
+\caption{Pearson $\chi^2$ goodness-of-fit test on $N = 1{,}125{,}611$ certified L\"uroth digits of $\C$ (from $10^6$ decimal digits) against the Jager--de Vroedt law $P(a=n) = \frac{1}{n(n-1)}$ ($z_n = (O_n - E_n)/\sqrt{E_n}$), with Holm--Bonferroni adjusted $p$-values across the six cutoffs $K$ and the five-block partition at $K = 20$.}
 \label{tab:chi2-ce10}
 \end{table}
 
@@ -692,7 +704,7 @@ Exhaustively certifying every integer base $2 \le b \le B_0(k)$ establishes the 
 quasipolynomiality onsets $b_{\mathrm{on}}^{\mathrm{P}}(k) = 4, 7, 76, 18{,}056$ (last failures at
 $b = 3, 6, 75, 18{,}055 \equiv 37 \pmod{462}$) and $b_{\mathrm{on}}^{\mathrm{E}}(k) = 4, 8, 13, 1{,}569$
 (last failures at $b = 3, 7, 12, 1{,}568 \equiv 98 \pmod{210}$); all thresholds across the paper are
-synthesized in Table~\ref{tab:master-thresholds}.
+synthesized in Table~\ref{tab:master-thresholds} (Appendix~\ref{app:thresholds}).
 \end{corollary}
 
 \begin{proof}
@@ -791,40 +803,6 @@ $8$ & --- & --- & --- & --- & $2$ & $\frac{158995200}{141739883}$ & $M_8 \approx
 \end{tabular}
 \caption{Formal Laurent trees of Theorem~\ref{thm:dichotomy} on $\mathrm{CE}_b$ via \texttt{ceexp.laurent}: Pierce and Engel branch counts for $k \le 4$ and exact $b \equiv 0 \pmod{M_k}$ Pierce trajectory for $k \le 8$.}
 \label{tab:dichotomy-ce}
-\end{table}
-
-\begin{table}[htbp]
-\centering
-\scriptsize
-\setlength{\tabcolsep}{2.6pt}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}llrrrrr@{}}
-\toprule
-Regime / Expansion & Index or class & Period (br.) & Sharp / emp.\ onset & Last fail & $B_0(N_{\min})$ & $B_0(N_{\min}{+}2)$ \\ \midrule
-Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $11$ & $12$ \\
-Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 2$ (global) & $6$ ($4$) & $7$ & $6$ & $49$ & $24$ \\
-Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 3$ (global) & $42$ ($10$) & $76$ & $75$ & $710$ & $352$ \\
-Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 4$ (global) & $27{,}627{,}600$ ($90$) & $18{,}056$ & $18{,}055$ & $130{,}383$ & $63{,}705$ \\
-Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $10$ & $12$ \\
-Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 2$ (global) & $6$ ($4$) & $8$ & $7$ & $21$ & $18$ \\
-Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 3$ (global) & $42$ ($10$) & $13$ & $12$ & $120$ & $90$ \\
-Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 4$ (global) & $53{,}633{,}580$ ($109$) & $1{,}569$ & $1{,}568$ & $33{,}314$ & $18{,}708$ \\
-L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $10$ & $12$ \\
-L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 2$ (global) & $2$ ($2$) & $8$ & $7$ & $65$ & $41$ \\
-L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 3$ (global) & $2$ ($2$) & $14$ & $13$ & $129$ & $82$ \\
-L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 4$ (global) & $2$ ($2$) & $24$ & $23$ & $258$ & $164$ \\
-L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 5$ (global) & $2$ ($2$) & $44$ & $43$ & $516$ & $327$ \\ \midrule
-Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_5$, $6 \mid b$ & $18$ ($3$) & $30$ & $24$ & --- & $212$ \\
-Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_4$, $b \equiv 3 \pmod 6$ & $24$ ($4$) & $81$ & $75$ & --- & $284$ \\
-Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_4$, $b \equiv 5 \pmod 6$ & $6$ ($1$) & $245$ & $239$ & --- & $753$ \\
-Pierce $\mathrm{CE}_b$ (Rem.) & $b_4$, $b \equiv 31 \pmod{42}$ & $42$ ($1$) & $14{,}143$ & $14{,}101$ & --- & $45{,}842$ \\
-Engel $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-engel-222}) & $a_3 = a_4$, $6 \mid b$ & $6$ ($1$) & $222$ & $216$ & --- & $1{,}711$ \\
-L\"uroth $\mathrm{CE}_b$ (Thm.~\ref{thm:ce-luroth}) & Initial run (even / odd) & $2$ ($2$) & $8$ / $9$ & $6$ / $7$ & --- & --- \\
-$m$-bonacci Pierce (Cor.~\ref{cor:mbonacci-onset}) & $m = 3, 4, 5$ periodicity & $L_m$ & $18, 176, 2{,}350$ & $17, 175, 2{,}349$ & --- & --- \\ \bottomrule
-\end{tabular}%
-}
-\caption{Unified master threshold table: exact exhaustively certified empirical onsets (and last failures) versus proved effective upper bounds $B_0(N_{\min})$ and $B_0(N_{\min}+2)$ across Pierce, Engel, L\"uroth, and $m$-bonacci regimes.}
-\label{tab:master-thresholds}
 \end{table}
 
 We now extend the effective formal Laurent dichotomy machinery of Theorem~\ref{thm:dichotomy}
@@ -1444,7 +1422,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.8} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.6.0} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued
@@ -1467,6 +1445,45 @@ assistant, 2026) for English language editing, \LaTeX{} typesetting, and softwar
 assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
 proofs, certified interval computations, and scientific conclusions were independently verified and
 approved by the author, who takes full responsibility for the content of the publication.
+
+\appendix
+\section{Unified onset-threshold table}\label{app:thresholds}
+
+Table~\ref{tab:master-thresholds} consolidates all exhaustively certified empirical onsets, last failures, and proved effective upper bounds $B_0(N_{\min})$ and $B_0(N_{\min}+2)$ across the Pierce, Engel, L\"uroth, and $m$-bonacci regimes of the paper.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Regime / Expansion & Index or class & Period (br.) & Sharp / emp.\ onset & Last fail & $B_0(N_{\min})$ & $B_0(N_{\min}{+}2)$ \\ \midrule
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $11$ & $12$ \\
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 2$ (global) & $6$ ($4$) & $7$ & $6$ & $49$ & $24$ \\
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 3$ (global) & $42$ ($10$) & $76$ & $75$ & $710$ & $352$ \\
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 4$ (global) & $27{,}627{,}600$ ($90$) & $18{,}056$ & $18{,}055$ & $130{,}383$ & $63{,}705$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $10$ & $12$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 2$ (global) & $6$ ($4$) & $8$ & $7$ & $21$ & $18$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 3$ (global) & $42$ ($10$) & $13$ & $12$ & $120$ & $90$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 4$ (global) & $53{,}633{,}580$ ($109$) & $1{,}569$ & $1{,}568$ & $33{,}314$ & $18{,}708$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $10$ & $12$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 2$ (global) & $2$ ($2$) & $8$ & $7$ & $65$ & $41$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 3$ (global) & $2$ ($2$) & $14$ & $13$ & $129$ & $82$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 4$ (global) & $2$ ($2$) & $24$ & $23$ & $258$ & $164$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 5$ (global) & $2$ ($2$) & $44$ & $43$ & $516$ & $327$ \\ \midrule
+Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_5$, $6 \mid b$ & $18$ ($3$) & $30$ & $24$ & --- & $212$ \\
+Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_4$, $b \equiv 3 \pmod 6$ & $24$ ($4$) & $81$ & $75$ & --- & $284$ \\
+Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_4$, $b \equiv 5 \pmod 6$ & $6$ ($1$) & $245$ & $239$ & --- & $753$ \\
+Pierce $\mathrm{CE}_b$ (Rem.) & $b_4$, $b \equiv 31 \pmod{42}$ & $42$ ($1$) & $14{,}143$ & $14{,}101$ & --- & $45{,}842$ \\
+Engel $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-engel-222}) & $a_3 = a_4$, $6 \mid b$ & $6$ ($1$) & $222$ & $216$ & --- & $1{,}711$ \\
+L\"uroth $\mathrm{CE}_b$ (Thm.~\ref{thm:ce-luroth}) & Initial run (even / odd) & $2$ ($2$) & $8$ / $9$ & $6$ / $7$ & --- & --- \\
+$m$-bonacci Pierce (Cor.~\ref{cor:mbonacci-onset}) & $m = 3, 4, 5$ periodicity & $L_m$ & $18, 176, 2{,}350$ & $17, 175, 2{,}349$ & --- & --- \\ \bottomrule
+\end{tabular}%
+}
+\caption{Unified master threshold table: exact exhaustively certified empirical onsets (and last failures) versus proved effective upper bounds $B_0(N_{\min})$ and $B_0(N_{\min}+2)$ across Pierce, Engel, L\"uroth, and $m$-bonacci regimes.}
+\label{tab:master-thresholds}
+\end{table}
 
 {\raggedright
 \begin{thebibliography}{9}

@@ -415,43 +415,84 @@ Since $u^6 + u^{-6} = (u^2 + u^{-2})^3 - 3(u^2 + u^{-2}) = 7^3 - 21 = 322$, we h
 Applying~(5a)--(5b) to $C = 322$ yields $(a_4, a_5, a_6, a_7, a_8, a_9) = (322, 323, 322, 108, 3, 25907)$ (noting $\frac{322^2}{4} - \frac{322}{24} - \frac{107}{144} = 25906 + \frac{121}{144}$ with $O(1/C)$ correction $-\frac{1}{864 \cdot 322} + O(322^{-2}) \approx -4.2\times 10^{-6}$), and $322 \equiv 10 \pmod{24}$ gives $a_{10} = 7$ (also confirmed by exact quadratic-field certification), establishing $\Luroth\bigl(\frac{3-\sqrt{5}}{2}\bigr) = [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7, \dots]$.
 \end{proof}
 
-\begin{theorem}[Laurent dichotomy for L\"uroth expansions of $\U_C$]\label{thm:uc-dichotomy}
-Set $t := 1/C$, so $u_C = \frac{1 - \sqrt{1 - 4t^2}}{2t} = \sum_{n=0}^\infty C_n t^{2n+1} \in \Q((t))$.
+\begin{theorem}[Effective Laurent dichotomy for L\"uroth expansions of $\U_C$]\label{thm:uc-dichotomy}
+Set $t := 1/C$, so $u_C = \frac{1 - \sqrt{1 - 4t^2}}{2t} = \sum_{n=0}^\infty C_n t^{2n+1} \in \Q((t))$,
+where $C_n = \frac{1}{n+1}\binom{2n}{n}$ are the Catalan numbers.
 For every integer step $k \ge 1$ and every residue class $C \equiv r \pmod M$ on which the preceding
-L\"uroth digits $a_1, \dots, a_{k-1}$ are rational functions in $\Q(C)$, the reciprocal remainder
-$1/x_{k-1}(t) \in \Q((t))$ falls into exactly one of two regimes for sufficiently large $C \ge C_0(k, r)$:
+L\"uroth digits $a_1, \dots, a_{k-1}$ are rational functions in $\Q(C)$ (hence polynomials
+$q_j \in \Q[C]$ of degree $d_{j-1} \ge 0$), the reciprocal remainder
+$1/x_{k-1}(t) \in \Q((t))$ falls into exactly one of two regimes for all $C \ge C_0(k, r)$:
 \begin{enumerate}
   \item \emph{(Pole / quasipolynomial regime)} $1/x_{k-1}(t)$ has a pole of order $d_k \ge 1$ at
     $t = 0$, i.e.\ $1/x_{k-1}(t) = \sum_{j=-d_k}^\infty \beta_j t^j$ ($\beta_{-d_k} > 0$). Then
     $a_k(u_C) = \bigl\lceil \sum_{j=-d_k}^0 \beta_j C^{-j} + \beta_1 C^{-1} + \cdots \bigr\rceil$
-    is eventually quasipolynomial in $C$ of degree $d_k$ (with period $M_k$ dividing the common
-    denominator of $\beta_{-d_k}, \dots, \beta_0$, modulo finitely many boundary transitions where
-    the fractional part crosses $0$ via the $\beta_1 C^{-1}$ tail).
+    equals a polynomial $q_k(C) = P_k(C) + \eta_k \in \Q[C]$ of degree $d_k$ on each sub-class
+    $C \equiv r' \pmod{M_k}$ on which $\phi_k := \{P_k(C)\}$ is constant (where $P_k(C) := \sum_{j=-d_k}^0 \beta_j C^{-j}$
+    and $\eta_k \in \{1-\phi_k, 0, 1\}$), with at most finitely many boundary transitions below $C_0(k, r)$
+    where the fractional part crosses $0$ via the $\beta_1 C^{-1}$ tail.
   \item \emph{(Constant / periodic-class or $2$-run regime)} $x_{k-1}(t) = c_k + \gamma_1 t + O(t^2)$
     with $c_k \in (0, 1] \cap \Q$ (determined by $C \bmod M_{k-1}$).
     \begin{itemize}
-      \item If $c_k < 1$ and $1/c_k \notin \Z$, then $a_k(u_C) = \lceil 1/c_k \rceil$ is eventually
+      \item If $c_k < 1$ and $1/c_k \notin \Z$, then $a_k(u_C) = \lceil 1/c_k \rceil$ is
         constant on the class $C \equiv r \pmod M$; if $1/c_k = m \in \Z_{\ge 2}$, then $a_k = m$ when
-        $\gamma_1 > 0$ and $a_k = m + 1$ when $\gamma_1 < 0$ for all large $C$.
+        $\gamma_1 > 0$ and $a_k = m + 1$ when $\gamma_1 < 0$ for all $C \ge C_0(k, r)$.
       \item If $c_k = 1$ with $\gamma_1 < 0$, then $x_{k-1} = 1 - |\gamma_1| C^{-1} + O(C^{-2})$
         enters a run of $2$'s of exact length $\lfloor -\log_2(|\gamma_1| C^{-1} + O(C^{-2})) \rfloor
         = \log_2 C + O(1)$.
     \end{itemize}
 \end{enumerate}
+Moreover, $C_0(k, r)$ is explicitly computable via the effective L\"uroth Laurent threshold
+machinery of~\cite{LP26b}: setting $\Delta_j := 2\sum_{i=1}^j d_{i-1}$ ($\Delta_0 := 0$),
+$\widehat{\Delta}_j := \Delta_{j-1} + d_{j-1}$, $s_j := \operatorname{ord}_t(1/x_{j-1} - P_j)$
+when $\phi_j = 0$ (and $s_j := 0$ when $\phi_j > 0$), fixing any odd truncation
+$N = 2M_0 + 1 \ge \max_{1 \le j \le k}(\Delta_{j-1} + 2d_{j-1} + s_j + 1)$ with
+$\widetilde{z}_0(t) := \sum_{n=0}^{M_0} C_n t^{2n+1}$, and propagating
+$\widetilde{y}_j := q_j(t^{-1})\widetilde{z}_{j-1} - 1$,
+$\widetilde{u}_j := 1 - (q_j(t^{-1}) - 1)\widetilde{z}_{j-1}$,
+$\widetilde{z}_j := (q_j(t^{-1}) - 1)\widetilde{y}_j$, one has
+\begin{equation}\label{eq:uc-C0}
+  C_0(k, r) := \max_{r' \bmod M_k} \max\!\left(
+    3,\; \left\lceil \sqrt{\tfrac{9}{5} C_{M_0+1}} \right\rceil,\;
+    \max_{1 \le j \le k} \max\!\left(
+      \left\lfloor \frac{C_j^{\mathrm{L}}}{\lambda_j} \right\rfloor + 1,\;
+      \left\lfloor \frac{C_j^{\mathrm{L}\prime}}{\mu_j} \right\rfloor + 1
+    \right)
+  \right),
+\end{equation}
+where $r'$ ranges over the sub-classes modulo $M_k$ refining $C \equiv r \pmod M$, $\lambda_j, \mu_j > 0$
+are the leading coefficients of $y_j(t), u_j(t)$ (of orders $\nu_j, \nu_j' \in \{d_{j-1}, d_{j-1} + s_j\}$), and
+\begin{align*}
+  C_j^{\mathrm{L}} &:= \sum_{m = \nu_j + 1}^N |\widetilde{y}_{j,m}|\, 2^{-(m - \nu_j - 1)}
+    + 2^{-(N - \widehat{\Delta}_j - \nu_j - 1)} \|q_j\|_1 \prod_{\ell=1}^{j-1} \|q_\ell\|_1 \|q_\ell - 1\|_1, \\
+  C_j^{\mathrm{L}\prime} &:= \sum_{m = \nu_j' + 1}^N |\widetilde{u}_{j,m}|\, 2^{-(m - \nu_j' - 1)}
+    + 2^{-(N - \widehat{\Delta}_j - \nu_j' - 1)} \|q_j - 1\|_1 \prod_{\ell=1}^{j-1} \|q_\ell\|_1 \|q_\ell - 1\|_1.
+\end{align*}
 \end{theorem}
 
 \begin{proof}
-Since $u_C \in \Q((t))$ has rational coefficients and each L\"uroth step $T_L(x) = a(a-1)x - (a-1)$
-with $a \in \Q(C)$ is affine over $\Q(C)$, induction on $k$ shows $x_{k-1}(t) \in \Q((t))$. Because
-$x_{k-1} \in (0, 1)$ for all $C \ge 3$, its constant term satisfies $c_k = \lim_{t \to 0^+} x_{k-1}(t)
-\in [0, 1]$. If $c_k = 0$, $x_{k-1}(t) = \alpha_{d_k} t^{d_k} + \dots$ ($d_k \ge 1, \alpha_{d_k} > 0$)
-gives a pole of order $d_k$ in $1/x_{k-1}(t)$, and $\lceil \cdot \rceil$ evaluates to a quasipolynomial
-of degree $d_k$ modulo the denominator of its non-negative powers of $t^{-1}$ (except near integer
-crossings governed by $\operatorname{sgn}(\beta_1)$). If $c_k \in (0, 1)$, Taylor expansion of
-$1/x_{k-1}$ around $c_k$ gives $\lceil 1/c_k - (\gamma_1/c_k^2)C^{-1} + O(C^{-2}) \rceil$, stabilizing
-for $C$ large according to $1/c_k \notin \Z$ or $\operatorname{sgn}(\gamma_1)$. Finally, if $c_k = 1$
-with $\gamma_1 < 0$, $T_L(x) = 2x - 1$ doubles $1 - x$ at each step until $1 - T_L^m(x) > 1/2$,
-producing the logarithmic $2$-run.
+Since $a_j \in \Q(C)$ takes integer values for all large $C \equiv r \pmod M$, Euclidean division in
+$\Q[C]$ forces $a_j = q_j \in \Q[C]$ to be a polynomial of degree $d_{j-1} \ge 0$. Because
+$u_C \in \Q((t))$ has rational coefficients and each L\"uroth step $T_L(x) = q_j(q_j - 1)x - (q_j - 1)$
+is affine over $\Q(C)$, induction on $k$ shows $x_{k-1}(t) \in \Q((t))$ with
+$c_k = \lim_{t \to 0^+} x_{k-1}(t) \in [0, 1]$. The dichotomy between $c_k = 0$ (pole of order
+$d_k \ge 1$ in $1/x_{k-1}(t)$), $c_k \in (0, 1)$, and $c_k = 1$ with $\gamma_1 < 0$ (where
+$T_L(x) = 2x - 1$ doubles $1 - x$ until $1 - T_L^m(x) > 1/2$) then follows as in~\cite{LP26b}.
+
+To obtain the explicit threshold~\eqref{eq:uc-C0}, observe that the Catalan ratio satisfies
+$C_{n+1}/C_n = (4n+2)/(n+2) < 4$ for all $n \ge 0$. Hence for every $C \ge 3$ (so $4/C^2 \le 4/9$)
+and $N = 2M_0 + 1$, the truncation remainder $\varepsilon_0(C) := u_C - \widetilde{z}_0(1/C)$ satisfies
+\[
+  0 < \varepsilon_0(C) = \sum_{n=M_0+1}^\infty C_n C^{-(2n+1)}
+  \le C_{M_0+1} C^{-(2M_0+3)} \sum_{j=0}^\infty \left(\frac{4}{9}\right)^j
+  = \frac{9}{5} C_{M_0+1} C^{-2} \cdot C^{-N}.
+\]
+Whenever $C \ge \max\bigl(3, \lceil \sqrt{\tfrac{9}{5} C_{M_0+1}} \rceil\bigr)$, we have
+$0 < \varepsilon_0(C) \le C^{-N}$. Applying the effective Laurent propagation bound of~\cite{LP26b}
+with $b = C \ge 3 > 2$ directly yields $|y_j(1/C) - \lambda_j C^{-\nu_j}| \le C_j^{\mathrm{L}} C^{-\nu_j - 1}$
+and $|u_j(1/C) - \mu_j C^{-\nu_j'}| \le C_j^{\mathrm{L}\prime} C^{-\nu_j' - 1}$. Thus
+$y_j(1/C) > 0$ and $u_j(1/C) > 0$ hold for every $1 \le j \le k$ whenever $C \ge C_0(k, r)$,
+certifying $x_{j-1}(1/C) \in (\frac{1}{q_j(C)}, \frac{1}{q_j(C)-1})$ and $a_j(u_C) = q_j(C)$
+unconditionally.
 \end{proof}
 
 \begin{corollary}[Exact closed-form laws for $a_7, a_8, a_9$ of $\U_C$]\label{cor:uc-a8-a9}

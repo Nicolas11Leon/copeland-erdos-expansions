@@ -498,8 +498,8 @@ def verify_chebyshev_and_classification() -> None:
 
     # Cross-manifold T_n -> T_2 Luroth injection: w_n(u) = 1 - m_odd * alpha(u)^n -> y(T_n(u))
     cross_checks = 0
-    for n_cheb in (3, 4, 5):
-        for u in range(2, 11):
+    for n_cheb in range(2, 17):
+        for u in range(2, 15):
             d_u = u * u - 1
             v, u_nm1 = _chebyshev_tu(n_cheb, u)
             e_val = ((v - 1) & -(v - 1)).bit_length() - 1
@@ -512,6 +512,7 @@ def verify_chebyshev_and_classification() -> None:
             if n_cheb == 3 and u == 2:
                 assert terms[:8] == [2, 27, 2, 2, 1352, 2, 2, 3650402]
             cross_checks += 1
+    assert cross_checks == 195
 
     # 3. Quadratic Classification Proposition: backward preimage tree & 2-adic budget
     class_checks = 0
@@ -564,7 +565,7 @@ def verify_chebyshev_and_classification() -> None:
         class_checks += 1
 
     print(
-        f"  [PASS] Angle-doubling conjugacy ({conj_checks} u,k states), odd T_n 2-adic isometry & "
+        f"  [PASS] Angle-doubling semiconjugacy ({conj_checks} u,k states), odd T_n 2-adic isometry & "
         f"Pierce T_3 ({pierce_t3_checks} checks), cross-manifold T_n->T_2 ({cross_checks} checks), "
         f"and quadratic classification ({class_checks} round-trip/non-entry checks). 0 errors."
     )

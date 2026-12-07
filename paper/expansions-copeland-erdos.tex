@@ -202,10 +202,10 @@ $D(b) := b^2 - kb - \sigma$ & Generating rational denominator for $R(b) = b/D(b)
 \begin{tabular}{@{}llllc@{}}
 \toprule
 Family & Expansion & Regime & Exact threshold / prefix & Sharp? \\ \midrule
-$C_b$ (Champernowne) & Pierce & Super-exp.\ jump & $b_3 = (b-1)^2$, $b_4 = b_3^2$ (for $b\ge 3$) & Yes \\
-$C_b$ (Champernowne) & Engel & Constant run & $a_k = b$ for $1 \le k \le b-1$, then jump at $k=b$ & Yes \\
-$F_b^{(k)}$ ($\sigma=+1$, $m\ge 1$) & Pierce & Rational echo + jump & $b > u_{6m+3}^{(k)}$ with $k \mid (b^2-1)$ (Thm.~\ref{thm:pierce-kfib}) & Yes \\
-Pell ($k=2$, $\sigma=+1$) & Pierce & Parity switch & $b \ge 1182$ (even $b$), $b \ge 240$ (odd $b$) & Yes \\
+$C_b$ (Champernowne) & Pierce & Super-exp.\ jump & $[b-2, b(b-2), (b-1)^2]$ for $b\ge 8$ (fails at $b=3,5,7$), super-exp.\ $b_4$ ($C_{10}$: $18{,}868$) & Yes \\
+$C_b$ (Champernowne) & Engel & Constant run & $a_1=b-1$, $a_2=\dots=a_{b-2}=b$, $a_{b-1}\ge b+1$ ($C_{10}$: $[9,10^7,53,\dots]$) & Yes \\
+$F_b^{(k)}$ ($\sigma=+1$, $m=1$) & Pierce & Rational echo + jump & $b > u_9^{(k)}$ with $k \mid (b^2-1)$ ($k \ge 2$; Thm.~\ref{thm:pierce-kfib}) & Yes \\
+Pell ($k=2$, $\sigma=+1$) & Pierce & Parity switch & $b \ge 1182$ (even $b$), $b \ge 987$ (odd $b$) & Yes \\
 $T_b^{(k)}$ ($\sigma=-1$, $k\ge 3$) & Pierce & Monotone jump & $[b-k, b^2-kb, b^2-kb+1]$ iff $b \ge u_8^{(k)}-3k-1$ & Yes \\
 $T_b^{(3)}$ ($\sigma=-1$, $k=3$) & Engel & Monotone run+jump & $[b-2, b-2, b^2-3b+2]$ iff $b \ge u_7^{(3)}-8 = 369$ & Yes \\
 $G_b^{(c)}$ (geometric $c\ge 3$) & Pierce & Jump & $b_1 = b - c$ iff $b \ge c^2 - c - 1$ (Prop.~\ref{prop:pierce-geom-sharp}) & Yes \\
@@ -351,12 +351,27 @@ cumulative length $d(n) = \sum_{j=1}^n L_j$, and Legendre symbol $\leg{a}{p}$).
 Applying these tests directly to our certified prefixes (\texttt{tests/test\_p1\_unified\_and\_ers.py})
 reveals a sharp non-base-$10$ dichotomy between $\C$ and $C_{10}$:
 \begin{itemize}
-  \item \emph{Copeland--Erd\H{o}s $\C$ ($2{,}136$ Engel, $2{,}155$ Pierce terms):}
-    In Engel, $\ln(a_{2136})/2136 = 1.00494$ ($z = +0.228$) and the increments $\Delta \ln a_k$
-    have sample mean $1.0048$, standard deviation $0.986$, and Kolmogorov--Smirnov distance
-    $< 0.02$ from $\mathrm{Exp}(1)$. In Pierce, $\ln(q_{2155})/2155 = 1.004940$ ($z = +0.2293$),
-    with increment mean $1.0048$, standard deviation $0.9864$, and $\mathrm{KS}(\mathrm{Exp}(1)) < 0.02$.
-    Thus $\C$ behaves indistinguishably from a metric-typical real number in both expansions.
+  \item \emph{Copeland--Erd\H{o}s $\C$ (\EngelTerms{} Engel, \PierceTerms{} Pierce terms):}
+    In Engel, $\ln(a_{2136})/2136 = \EngelLnFinal$ ($z = \EngelZFinal$) and the increments $\Delta \ln a_k$
+    have sample mean $\EngelIncMean$, standard deviation $\EngelIncStd$, and Kolmogorov--Smirnov distance
+    $\EngelIncKS$ from $\mathrm{Exp}(1)$. In Pierce, $\ln(q_{2155})/2155 = \PierceLnFinal$ ($z = \PierceZFinal$),
+    with increment mean $\PierceIncMean$, standard deviation $\PierceIncStd$, and $\mathrm{KS}(\mathrm{Exp}(1)) = \PierceIncKS$.
+    Because the certification cutoff is governed by the cumulative denominator product
+    $\sum_{j=1}^k \ln a_j \approx N \ln 10$ (respectively $\sum_{j=1}^k \ln q_j \approx N \ln 10$),
+    the terminal $z$-score at $K_{\max}(N)$ is slightly constrained by conditioning on stopping near $N \ln 10$;
+    evaluating at fixed $k \in \{250, 500, 1000, 1500, 2000\}$ removes this conditioning and gives
+    $z$-scores $\EngelZAtA, \EngelZAtB, \EngelZAtC, \EngelZAtD, \EngelZAtE$ in Engel and
+    $\PierceZAtA, \PierceZAtB, \PierceZAtC, \PierceZAtD, \PierceZAtE$ in Pierce, all well within
+    standard $\mathcal{N}(0,1)$ fluctuations.
+  \item \emph{Continued fraction of $\C$ (\CFTerms{} certified terms, \CFPartialQuotients{} partial quotients $a_1, \dots, a_M$):}
+    Across the $10^6$-digit certified regular continued fraction, the empirical geometric mean is
+    $\CFKhinchinObs$ versus Khinchin's constant $K_0 \approx \CFKhinchinTh$ ($+0.14\%$), and the
+    continuant growth rate $\frac{1}{M}\ln q_M = \CFLevyObs$ matches L\'evy's constant
+    $\frac{\pi^2}{12\ln 2} \approx \CFLevyTh$ ($+0.10\%$). The partial-quotient frequencies follow the
+    Gauss--Kuzmin law $p_k = \log_2\bigl(1 + \frac{1}{k(k+2)}\bigr)$ closely (for $k=1,2,3$:
+    $\CFGkPOneObs$ vs.\ $\CFGkPOneTh$, $\CFGkPTwoObs$ vs.\ $\CFGkPTwoTh$, $\CFGkPThreeObs$ vs.\ $\CFGkPThreeTh$),
+    with discrete Kolmogorov--Smirnov distance $\CFGkKS$ and total variation $\CFGkTV$ over $1 \le k < 1000$.
+    Thus $\C$ behaves indistinguishably from a metric-typical real number across Engel, Pierce, and continued fractions.
   \item \emph{Champernowne $C_{10}$ ($1{,}007$ Engel, $701$ Pierce terms at $N = 200{,}000$):}
     In Engel, $C_{10}$ stays systematically below the typical curve ($z < -6.0$ across the entire
     tail $k \ge 100$), while in Pierce the super-polynomial jumps produce $\Delta \ln q_k > 310$,
@@ -817,15 +832,8 @@ signed truncation identity
   R(b) - \sum_{n=1}^M u_n b^{-n} = \frac{u_{M+1} b + \sigma u_M}{D\, b^M}
   \qquad (\forall\, M \ge 1).
 \end{equation}
-This single sign parameter $\sigma \in \{+1, -1\}$ governs both the Pierce/Engel rational-echo
-thresholds and their sharp L\"uroth extensions:
+This identity yields sharp L\"uroth thresholds for both signs:
 \begin{enumerate}
-  \item \emph{(Sign dichotomy in Pierce and Engel)} For $\sigma = +1$, the generating-function
-    denominator $D$ corresponds to $b^{-n}$ alternating-sign Binet asymptotics when truncated at
-    the $(M+1)$-th term, producing the even-step overshooting thresholds of type $u_N + 1$
-    (Theorem~\ref{thm:pierce-kfib}). For $\sigma = -1$, all terms remain strictly positive and
-    monotone ($\beta^n > 0$), shifting the critical Pierce cancellation to $b \ge u_8^{(k)} - 3k - 1$
-    (Proposition~\ref{prop:pierce-cheb-sharp}) and the $k=3$ Engel threshold to $b \ge u_7^{(3)} - 8 = 369$.
   \item \emph{(Sharp L\"uroth thresholds for $\sigma = +1$, $k \ge 2$)} The L\"uroth expansion of
     $F_b^{(k)}$ satisfies $a_0(F_b^{(k)}) = b - k \iff b \ge k^3 + k - 1$, and
     $(a_0, a_1)(F_b^{(k)}) = (b - k, b + 2) \iff b \ge u_5^{(k)} + 1$ (valid for all $k \ge 1$).
@@ -841,21 +849,84 @@ thresholds and their sharp L\"uroth extensions:
 \end{enumerate}
 \end{theorem}
 
+\begin{remark}[Sign dichotomy in Pierce and Engel]\label{rem:order2-sign-dichotomy}
+The single sign parameter $\sigma \in \{+1, -1\}$ in~\eqref{eq:order2-tail} also explains the
+Pierce/Engel threshold shift: for $\sigma = +1$, the generating denominator $D$ corresponds to
+alternating-sign Binet asymptotics when truncated at the $(M+1)$-th term, producing the even-step
+overshooting thresholds of type $u_N + 1$ (Theorem~\ref{thm:pierce-kfib}). For $\sigma = -1$, all
+terms remain strictly positive and monotone ($\beta^n > 0$), shifting the critical Pierce
+cancellation to $b \ge u_8^{(k)} - 3k - 1$ (Proposition~\ref{prop:pierce-cheb-sharp}) and the
+$k=3$ Engel threshold to $b \ge u_7^{(3)} - 8 = 369$.
+\end{remark}
+
 \begin{proof}
 Multiplying $\sum_{n=1}^M u_n b^{-n}$ by $D = b^2 - kb - \sigma$ telescopes all interior terms
-via $u_{n+2} - k u_{n+1} - \sigma u_n = 0$, leaving~\eqref{eq:order2-tail}. For $\sigma = +1$,
-$R(b) - \frac{1}{b-k} = \frac{k(b-k) + 1}{D(b-k)} > 0$ gives Engel $\langle b-k, D \rangle$ and
-L\"uroth first step $T_L(R(b)) = \frac{(b-k)(b-k-1)b - (b-k-1)D}{D} = \frac{b-k-1}{D}$ for
-$b \ge k^3 + k - 1$ (since $(b-k)(b-k+1)R(b) > b - k + 1 \iff b \ge k^3 + k - 1$ up to the
-exponentially small concatenation tail $\delta = O(b^{-2})$), and second step $a_1 = b+2$ iff
-$\frac{D}{b-k-1} \in (b+1, b+2]$, i.e.\ $b \ge u_5^{(k)} + 1$, leaving $1 - y_2 = \frac{k(b+2)}{D}$;
-amplifying $\delta$ by $D_2$ gives the exact $2$-run length $M$. For $\sigma = -1$,
-$\frac{1}{b-k+1} < R(b) < \frac{1}{b-k}$ for $b \ge k^2 - k - 1$ yields $a_0 = b-k+1$ and
-$y_1 = 1 - \frac{b-k+1}{D}$, so $y_1 \ge 1/2 \iff D \ge 2(b-k+1) \iff b^2 - (k+2)b + 2k - 1 \ge 0$,
-which holds sharply at $b \ge k^2$ (with $y_1 = 1/2 + \dots$ entering the $2$-run of exact length
-$M$ amplified by slope $D_1 = (b-k+1)(b-k)$). Every two-sided sharp boundary and $2$-run length is
-independently verified by pure-\texttt{Fraction} interval arithmetic in
-\texttt{tests/test\_p1\_unified\_and\_ers.py}.
+via $u_{n+2} - k u_{n+1} - \sigma u_n = 0$, leaving~\eqref{eq:order2-tail}. For any concatenation
+$X_b \in \{F_b^{(k)}, T_b^{(k)}\}$, let $L := \min\{j \ge 1 : u_j \ge b\}$ ($L \ge 3$ since
+$u_1 = 1 < k = u_2 < b$). Because $u_1, \dots, u_{L-1}$ are single base-$b$ digits whereas $u_n$
+($n \ge L$) has $d_n \ge 2$ digits,~\eqref{eq:order2-tail} at $M = L - 1$ gives
+$\delta := R(b) - X_b = R_L - T_L$, where $R_L = \frac{u_L b + \sigma u_{L-1}}{D b^{L-1}}$ and the
+base-$b$ tail $T_L$ starting at $u_L$ satisfies $0 < T_L < \frac{u_L + 1}{b^{L+1}}$ (and
+$T_L > \frac{u_L}{b^{L+1}}$ whenever $d_L = 2$, i.e.\ $b \le u_L < b^2$). In particular,
+$\delta > 0$ for all $b > k + \max(1, \sigma)$ and $\delta = O(b^{2-L})$ is polynomially small
+in $b^{-1}$.
+
+Note first the exact identity $R(b) - \frac{1}{b-k} = \frac{\sigma}{(b-k)D}$.
+\begin{itemize}
+  \item \emph{Part~1 ($\sigma = +1$):} Here $R(b) - \frac{1}{b-k} = \frac{1}{(b-k)D} > 0$ (giving
+    Engel $\langle b-k, D \rangle$) and $R(b) < \frac{1}{b-k-1}$, so $a_0(R(b)) = b-k$ and
+    $T_L(R(b)) = \frac{b-k-1}{D}$. Since $F_b^{(k)} = R(b) - \delta < R(b)$, we have
+    $a_0(F_b^{(k)}) = b - k \iff (b-k)D\delta < 1$. For $k \ge 2$:
+    (i)~if $L = 3$ ($k+2 \le b \le u_3 = k^2+1$), then $D < b^2$ and $T_3 < \frac{u_3+1}{b^4}$ yield
+    $(b-k)D\delta > \frac{(b-k)(u_3(b-1)+k-1)}{b^2} \ge \frac{2(k^2+1)(b-1)}{b^2} > 1$;
+    (ii)~if $L = 4$ ($k^2+2 \le b \le u_4 = k^3+2k$), then
+    $\frac{1}{(b-k)D} - R_4 = \frac{b - k^3 - k}{b^3(b-k)}$, which is $\ge 0$ for $b \ge k^3 + k$
+    (so $\delta < R_4 \le \frac{1}{(b-k)D}$), equals $-\frac{1}{b^3(b-k)}$ at $b = k^3+k-1$ where
+    $d_4 = 2$ gives $T_4 > \frac{k^3+2k}{b^5} > \frac{1}{b^3(b-k)}$ (as
+    $(k^3+2k)(b-k) - b^2 = k^3 - k^2 - 1 > 0$), and for $k^2+2 \le b \le k^3+k-2$ satisfies
+    $R_4 - \frac{1}{(b-k)D} = \frac{k^3+k-b}{b^3(b-k)} > \frac{k^3+2k+1}{b^5} > T_4$ (by concavity of
+    $b(k^3+k-b)$, whose minimum on $[k^2+2, k^3+k-2]$ exceeds $k^3+2k+1$);
+    (iii)~if $L \ge 5$ ($b > u_4$), then $u_L < (k+1)b$ gives
+    $(b-k)D\delta < \frac{(b-k)((k+1)b^2+b)}{b^{L-1}} < \frac{k+2}{b} < 1$.
+    Thus $a_0(F_b^{(k)}) = b-k \iff b \ge k^3+k-1$.
+
+    When $a_0 = b-k$ (including $k=1$, $b \ge 6$), $y_1(F_b^{(k)}) = \frac{b-k-1}{D} - (b-k)(b-k-1)\delta$.
+    Since $\frac{b-k-1}{D} < \frac{1}{b+1}$ and $\frac{b-k-1}{D} - \frac{1}{b+2} = \frac{b-2k-1}{(b+2)D}$,
+    we get $a_1(F_b^{(k)}) = b+2 \iff (b-k)(b-k-1)(b+2)D\delta < b - 2k - 1$.
+    For $L \le 4$ ($b \le u_4$), $(b-k)D\delta > 1$ when $b < k^3+k-1$ (and for $b \in [k^3+k-1, u_4]$,
+    $L = 4$ gives $(b-k)(b-k-1)(b+2)D\delta \asymp (b-k)(b-k-1)(b+2)u_4/b^2 > b$);
+    for $L = 5$ ($u_4 < b \le u_5$), $T_5 < \frac{u_5+1}{b^6}$ yields
+    $(b-k)(b-k-1)(b+2)D\delta > b - 2k - 1$ across $u_4 < b \le u_5$ (since the leading coefficient
+    $u_5 - b \ge 0$ and the lower-order terms in $b^3$ are positive);
+    and for $L \ge 6$ ($b \ge u_5+1$), $u_L < (k+1)b$ gives
+    $(b-k)(b-k-1)(b+2)D\delta < \frac{(b-k)(b-k-1)(b+2)(k+2)b^2}{b^5} < k + 2 \le b - 2k - 1$
+    (since $u_5 + 1 \ge 3k + 3$, with equality at $k = 1, b = 6$).
+    Above threshold, $T_L(R(b))$ at $a_1 = b+2$ has $1 - y_2(R(b)) = \frac{k(b+2)}{D}$, and
+    amplifying $\delta$ by $D_2 = (b-k)(b-k-1)(b+2)(b+1)$ yields the exact $2$-run length $M$.
+
+  \item \emph{Part~2 ($\sigma = -1$):} Here $R(b) - \frac{1}{b-k+1} = \frac{b-1}{(b-k+1)D} > 0$ and
+    $R(b) < \frac{1}{b-k}$ (since $R(b) - \frac{1}{b-k} = \frac{-1}{(b-k)D} < 0$), so
+    $a_0(R(b)) = b-k+1$ and $a_0(T_b^{(k)}) = b-k+1 \iff (b-k+1)D\delta < b - 1$.
+    For $k \ge 4$: if $L \ge 4$ ($b \ge k^2$), then $u_L < k b$ gives
+    $(b-k+1)D\delta < \frac{(b-k+1)k b^2}{b^3} < b - 1$. If $L = 3$ ($k+2 \le b \le u_3 = k^2-1$),
+    $R_3 = \frac{(k^2-1)b - k}{D b^2}$ satisfies $(b-k+1)D R_3 - (b-1) = 0$ identically at
+    $b = k^2 - k$ (and is $< 0$ for $k^2-k < b \le k^2-1$), so $\delta < R_3$ immediately gives
+    $a_0 = b-k+1$ for $b \ge k^2-k$. At $b = k^2-k-1$, $d_3 = d_4 = 2$ (as $u_3 = k^2-1 < u_4 = k^3-2k < b^2$),
+    so $T_3 > \frac{u_3}{b^4} + \frac{u_4}{b^6}$ gives $(b-k+1)D(R_3 - T_3) - (b-1) < 0$ for all $k \ge 4$;
+    conversely at $b \le k^2-k-2$, $T_3 < \frac{k^2}{b^4}$ yields $(b-k+1)D(R_3 - T_3) > b - 1$.
+
+    For $a_1(T_b^{(k)}) = 2$ ($k \ge 3$), $y_1(R(b)) = 1 - \frac{b-k+1}{D}$, so
+    $y_1(T_b^{(k)}) \ge \frac{1}{2} \iff 2(b-k+1)(b-k)D\delta \le D - 2(b-k+1) = b^2 - (k+2)b + 2k - 1$.
+    For $L = 3$ ($k+2 \le b \le k^2-1$), $T_3 < \frac{k^2}{b^4}$ gives
+    $2(b-k+1)(b-k)D(R_3 - T_3) > b^2 - (k+2)b + 2k - 1$ (including $b = k^2-1$, where
+    $R_3 = \frac{b^2 - k}{D b^2}$). For $L = 4$ ($b = k^2$ and $k^2 < b \le u_4$), at $b = k^2$ we
+    already have $2(b-k+1)(b-k)D R_4 < b^2 - (k+2)b + 2k - 1$ (numerator difference
+    $k^9 - 3k^8 + 2k^7 + \dots > 0$ for $k \ge 3$), and for $L \ge 4$ with $b \ge k^2$ the bound
+    $u_L < k b$ keeps $2(b-k+1)(b-k)D\delta < 2k(b-k+1)(b-k)/b < b^2 - (k+2)b + 2k - 1$.
+    Amplifying $\delta$ by slope $D_1 = (b-k+1)(b-k)$ gives the exact $2$-run length $M$.
+\end{itemize}
+Every two-sided sharp boundary and $2$-run length is independently verified by pure-\texttt{Fraction}
+interval arithmetic in \texttt{tests/test\_p1\_unified\_and\_ers.py}.
 \end{proof}
 
 \emph{Numerical observation on $m$-bonacci ($m \ge 3$):} Checking $m \in \{3, 4, 5\}$ across
