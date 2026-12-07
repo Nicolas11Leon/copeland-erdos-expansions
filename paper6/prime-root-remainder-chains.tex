@@ -39,7 +39,7 @@
 \newcommand{\Var}{\operatorname{Var}}
 \newcommand{\Cov}{\operatorname{Cov}}
 \newcommand{\E}{\mathbb{E}}
-\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
 \setlength{\emergencystretch}{2em}
 
 \title[Prime-Root Rationalizations and Multi-Sequence Chains]{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps}
@@ -984,7 +984,7 @@ Let $(L_n)_{n \ge 0}$ ($L_0 = 2, L_1 = 1$) be the Lucas sequence and $\varphi = 
     odd transitions, Theorem~\ref{thm:bernoulli}(1) yields the remainder autocorrelation
     $\rho_1^{\mathrm{BL}}(r^{(b)}) = \frac{1}{2b}$.
   \item \emph{(Exact odd-subsequence golden-shift telescoping of $\sqrt{L_n}$)} On the deterministic
-    Lucas sequence itself, Binet's formula yields $L_{2j+5} - L_{2j+3} - L_{2j+1} = 2 L_{2j+2}$
+    Lucas sequence, Binet's formula gives $L_{2j+5} - L_{2j+3} - L_{2j+1} = 2 L_{2j+2}$
     and $L_{2j+2}^2 - L_{2j+1} L_{2j+3} = 5$, giving the positive residual
     $\sqrt{L_{2j+5}} - \sqrt{L_{2j+3}} - \sqrt{L_{2j+1}} = O(\varphi^{-3j})$. Because Model~A
     sums $\sum_{j=0}^m \varphi^{j+1/2} = \varphi^{m+5/2} - \varphi^{3/2}$, the odd remainders
@@ -1100,15 +1100,15 @@ every proved prediction and expose a sharp cube-root extension:
     and $(-0.15151,\, +0.16387,\, +0.16871)$ for $\sqrt[3]{n}$.
   \item \emph{Bernoulli resonance on primes:} Conditioning Model~B ($b=2, 3, 10$) at $h=1$ on
     $u = \{\sqrt{p_k}\}$ resolves the sign flip of Theorem~\ref{thm:bernoulli}(1): near-square primes
-    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579, +0.2328, +0.0652$ versus sample-slope-weighted
-    theoretical window averages $+0.359053, +0.239368, +0.071811$, whereas midpoint primes
-    ($u \in [0.4, 0.6]$) give $-0.2387, -0.1649, -0.0472$ versus sample-slope-weighted theoretical
-    window averages $-0.239913, -0.159942, -0.047983$ (compared with the pointwise center values
+    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579$, $+0.2328$, $+0.0652$ versus sample-slope-weighted
+    theoretical window averages $+0.359053$, $+0.239368$, $+0.071811$, whereas midpoint primes
+    ($u \in [0.4, 0.6]$) give $-0.2387$, $-0.1649$, $-0.0472$ versus sample-slope-weighted theoretical
+    window averages $-0.239913$, $-0.159942$, $-0.047983$ (compared with the pointwise center values
     $-\frac{1}{2}b^{-1} = -0.2500, -0.1667, -0.0500$ at $u = \frac{1}{2}$).
 \end{itemize}
 \end{remark}
 
-\begin{table}[ht]
+\begin{table}[htbp]
 \centering
 \caption{Multi-family empirical (\texttt{[emp]}) comparison for Model~A ($b=1$) and Model~B ($b=2$) across square-root and cube-root chains, interval-certified ($0$ ambiguous carries).}
 \label{tab:emp-multi}
@@ -1145,7 +1145,7 @@ $\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50782$& $1.00450$ & $0.02016$ 
 \end{tabular}
 \end{table}
 
-\begin{table}[ht]
+\begin{table}[htbp]
 \centering
 \caption{Empirical (\texttt{[emp]}) window and multi-base statistics for $\sqrt{p_k}$ and $\sqrt{n}$ ($N$ up to $50{,}000$, interval-certified).}
 \label{tab:emp-chains}
@@ -1237,9 +1237,9 @@ $A_{n+1} \le 2\sqrt{c_0(n+1)\ln(n+3)} = O\bigl(\sqrt{\ln v \cdot \ln\ln v}\bigr)
 
 \subsection*{Exact Interval Certification across All Five \texttt{ceexp} Maps}
 Every constant in Sections~\ref{sec:chains}--\ref{sec:modelC} is certified with zero floating-point
-uncertainty in \texttt{paper6/verify\_paper6.py} using \texttt{ceexp.certify\_rational\_interval}
-(and \texttt{certify\_expansion} for $\Pcf^{\mathrm{dec}}$) and independently verified via
-\texttt{verify\_certificate()}:
+uncertainty in \nolinkurl{paper6/verify_paper6.py} using \nolinkurl{ceexp.certify_rational_interval}
+(and \nolinkurl{certify_expansion} for $\Pcf^{\mathrm{dec}}$) and independently verified via
+\nolinkurl{verify_certificate()}:
 \begin{itemize}
   \item \emph{Model~A ($\K_{\sqrt{p}}, \K_{\sqrt{n}}, \K_{\sqrt{2n}}, \K_{\sqrt{2n-1}}$ at $N=10{,}000$;
     $\K_{\sqrt{F_n}}$ at $N=5{,}000$; $\K_{\sqrt{T_n^{(3)}}}$ at $N=2{,}000$):} Interval-tracked
@@ -1259,7 +1259,7 @@ Tables~\ref{tab:certs-modelA} and~\ref{tab:certs-modelBC} record all $55$ verifi
 ($11$ constants $\times$ $5$ expansion maps) with exact certified term counts, leading prefixes,
 and truncated SHA-256 digests.
 
-\begin{table}[ht]
+\begin{table}[htbp]
 \centering
 \caption{Certified \texttt{ceexp} prefixes and SHA-256 digests for Model~A constants ($30$ certificates).}
 \label{tab:certs-modelA}
@@ -1308,7 +1308,7 @@ $\K_{\sqrt{T_n^{(3)}}}$ ($N=2\cdot 10^3$) & \texttt{engel} & $47$ & $(24, 26, 70
 \end{tabular}
 \end{table}
 
-\begin{table}[ht]
+\begin{table}[htbp]
 \centering
 \caption{Certified \texttt{ceexp} prefixes and SHA-256 digests for Model~B and Model~C constants ($25$ certificates).}
 \label{tab:certs-modelBC}
@@ -1357,8 +1357,8 @@ $\Pcf^{\mathrm{dec}}$ ($4086$ digits) & \texttt{engel} & $132$ & $(5, 17, 19, 23
 
 Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
 \begin{enumerate}
-  \item \emph{Equidistribution of the coupled prime-root orbit:} Prove unconditionally that
-    $r_k = \{\sum_{j=1}^k \sqrt{p_j}\}$ and $r_k^{(b)} = \{b r_{k-1}^{(b)} + \sqrt{p_k}\}$ are
+  \item \emph{Equidistribution of the coupled prime-root orbit:} Prove unconditionally that the
+    remainders $r_k = \{\sum_{j=1}^k \sqrt{p_j}\}$ and $r_k^{(b)} = \{b r_{k-1}^{(b)} + \sqrt{p_k}\}$ are
     equidistributed modulo~$1$, upgrading the \texttt{[emp]} carry-autocorrelation laws of
     Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains} from the frozen-slope skew-product heuristic
     Theorem~\ref{thm:bernoulli}(2) to the full prime-root trajectories.
@@ -1378,11 +1378,12 @@ Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
     would follow from non-eventual periodicity of $(c_k)$).
 \end{enumerate}
 
-Every exact theorem verification, $55$-certificate \texttt{ceexp} check, and interval-certified
-multi-family empirical table in this manuscript is reproduced from a clean checkout via
-\texttt{PYTHONPATH=src python3 paper6/verify\_paper6.py} (using \texttt{gmpy2.isqrt}/\texttt{gmpy2.iroot} when
-available, with a pure-stdlib \texttt{math.isqrt}/Newton-\texttt{iroot3} fallback completing in $\approx 221\,\mathrm{s}$
-on $8$ CPU cores).
+Every exact theorem verification, independent pure-\nolinkurl{math.isqrt} Model~A/B oracle check
+($N=500$ on $\sqrt{p_k}, \sqrt{F_n}, \sqrt{L_n}$), $55$-certificate \texttt{ceexp} check, and
+interval-certified multi-family empirical table in this manuscript is reproduced from a clean
+checkout via \nolinkurl{PYTHONPATH=src python3 paper6/verify_paper6.py} (completing in
+$\approx 18\,\mathrm{s}$ with \texttt{gmpy2} and under $90\,\mathrm{s}$ in pure stdlib via
+Zimmermann Karatsuba \texttt{isqrt} and precision-doubling \texttt{iroot3} on $8$ CPU cores).
 
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding
