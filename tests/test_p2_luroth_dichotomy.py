@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-import ceexp
+import ceexp  # noqa: E402
 
 
 def _pure_fraction_luroth_certify_concat(
