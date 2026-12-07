@@ -25,8 +25,12 @@ def _ks_exp1(increments: list[float]) -> float:
     return best
 
 
-fmt = lambda v: f"{v:.3f}" if isinstance(v, float) else f"{v:,}".replace(",", "{,}")
-ln = lambda d, k: fmt(d[str(k)]) if str(k) in d else "---"
+def fmt(v):
+    return f"{v:.3f}" if isinstance(v, float) else f"{v:,}".replace(",", "{,}")
+
+
+def ln(d, k):
+    return fmt(d[str(k)]) if str(k) in d else "---"
 for key in ("engel", "pierce"):
     assert rep[key]["extends_with_2N"] and rep[key]["decimal_agrees"], f"{key}: independent check failed"
 assert rep["greedy"]["extends_with_2N"], "greedy: independent check failed"

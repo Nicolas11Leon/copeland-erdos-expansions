@@ -56,3 +56,15 @@ Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-
 | Pierce | 6,787 | 6.55 s | 106.1 MiB |
 | Continued fraction | 9,701,394 | 31.29 s | 259.6 MiB |
 | Lüroth | 11,254,679 | 31.12 s | 207.6 MiB |
+
+## Comparison with general-purpose interval libraries (`paper/benchmark_comparison.py`)
+
+`ceexp` complements `gmpy2`, `mpmath`, FLINT/Arb, SymPy, and PARI/GP by pairing exact base-$b$ cylinder enclosures with balanced-tree affine composition and $2 \times 2$ unimodular half-GCD certification. In live measurements on $\mathcal{C}$ (`paper/benchmark_comparison.py`, Python 3.12), naive iterative interval evaluation in `mpmath.iv` requires `57.93 ms` for $N=1{,}000$ Lüroth digits versus `2.40 ms` (`stdlib`) and `1.96 ms` (`gmpy2`) in `ceexp`. Against `python-flint` (`flint.arb`), `ceexp` scales from `3.28 ms` (`stdlib`) / `1.18 ms` (`gmpy2`) vs. `13.49 ms` (`flint.arb`) at $N=10^4$ Pierce digits to `111.72 ms` (`stdlib`) / `17.64 ms` (`gmpy2`) vs. `1072.57 ms` (`flint.arb`) at $N=10^5$ Pierce digits (`9.6x`–`60.8x` faster than iterative `arb` stepping due to $O(N^2)$ loop cost versus `ceexp`'s divide-and-conquer blocks):
+
+| Capability / Benchmark ($\mathcal{C}$) | `ceexp` (`stdlib` / `gmpy2`) | `python-flint` (`arb`) | `mpmath` (`mpf`/`iv`) | `PARI/GP` |
+| :--- | :--- | :--- | :--- | :--- |
+| Certified Engel / Pierce / Lüroth / Egyptian | Built-in (`10^6+` digits) | Manual outward loop only | Manual `iv` loop only | Not built-in |
+| Certified CF from finite base-$b$ prefix | Unimodular half-GCD | Manual ball `contfrac` | No built-in certifier | `contfrac` (float/real) |
+| Formal $\mathbb{Q}((t))$ Laurent branching | Built-in (`ceexp.laurent`) | Polynomial/series only | No | `Laurent` series only |
+| Tamper-evident JSON & OEIS `verify_bfile` | `schema_version=2` + SHA-256 | No | No | No |
+| $N=10^4$ CF / $N=10^5$ Pierce runtime | `20.6 / 111.7 ms` (`11.5 / 17.6 ms` `gmpy2`) | `347.3 / 1072.6 ms` | `O(N^2)` unpractical | Not built-in |
