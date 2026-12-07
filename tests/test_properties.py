@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
-from ceexp import benchmark, verify  # noqa: E402
+from ceexp import _backend, benchmark, verify  # noqa: E402
 from ceexp.experimental.modular_residues import (  # noqa: E402
     _power_exponent,
     bivariate_residue,
@@ -750,6 +750,76 @@ if HAS_HYPOTHESIS:
                 ),
                 Fraction(1, p),
             )
+
+        @given(
+            digits=st.text(alphabet="0123456789", min_size=2, max_size=200),
+        )
+        @settings(max_examples=50, deadline=None)
+        def test_property_backend_invariance_decimal_intervals_five_maps(
+            self, digits: str
+        ) -> None:
+            algos = (
+                "continued_fraction",
+                "engel",
+                "pierce",
+                "luroth",
+                "greedy_egyptian",
+            )
+            had_gmpy2 = _backend.HAS_GMPY2
+            for algo in algos:
+                fn = getattr(ceexp, algo)
+                terms_out = ceexp.certified_interval(fn, digits)
+                cert_out = ceexp.certify_expansion(algo, digits)
+                with _backend.force_stdlib():
+                    terms_in = ceexp.certified_interval(fn, digits)
+                    cert_in = ceexp.certify_expansion(algo, digits)
+                self.assertEqual(terms_out, terms_in)
+                self.assertEqual(cert_out.terms, cert_in.terms)
+                self.assertEqual(list(cert_out.terms), terms_out)
+                self.assertEqual(cert_out.terms_sha256, cert_in.terms_sha256)
+                self.assertEqual(cert_out.interval_sha256, cert_in.interval_sha256)
+                self.assertEqual(cert_in.engine, "stdlib")
+                if had_gmpy2:
+                    self.assertEqual(cert_out.engine, "gmpy2")
+
+        @given(
+            q1=st.integers(min_value=2, max_value=300),
+            q2=st.integers(min_value=2, max_value=300),
+            data=st.data(),
+        )
+        @settings(max_examples=50, deadline=None)
+        def test_property_backend_invariance_rational_intervals_five_maps(
+            self, q1: int, q2: int, data: st.DataObject
+        ) -> None:
+            p1 = data.draw(st.integers(min_value=0, max_value=q1))
+            p2 = data.draw(st.integers(min_value=0, max_value=q2))
+            r1 = Fraction(p1, q1)
+            r2 = Fraction(p2, q2)
+            lo = min(r1, r2)
+            hi = max(r1, r2)
+            algos = (
+                "continued_fraction",
+                "engel",
+                "pierce",
+                "luroth",
+                "greedy_egyptian",
+            )
+            had_gmpy2 = _backend.HAS_GMPY2
+            for algo in algos:
+                max_terms = 16 if (algo == "luroth" and lo == hi) else None
+                cert_out = ceexp.certify_rational_interval(
+                    algo, lo, hi, max_terms=max_terms
+                )
+                with _backend.force_stdlib():
+                    cert_in = ceexp.certify_rational_interval(
+                        algo, lo, hi, max_terms=max_terms
+                    )
+                self.assertEqual(cert_out.terms, cert_in.terms)
+                self.assertEqual(cert_out.terms_sha256, cert_in.terms_sha256)
+                self.assertEqual(cert_out.interval_sha256, cert_in.interval_sha256)
+                self.assertEqual(cert_in.engine, "stdlib")
+                if had_gmpy2:
+                    self.assertEqual(cert_out.engine, "gmpy2")
 else:
     class TestHypothesisProperties(unittest.TestCase):
         if os.environ.get("CI", "").strip().lower() not in ("", "0", "false", "no"):
