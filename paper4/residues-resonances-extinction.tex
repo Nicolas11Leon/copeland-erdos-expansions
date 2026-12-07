@@ -320,7 +320,11 @@ $r \in (\Z/L\Z)^\times$ and $1 \le k \le K$ yields $-\frac{1}{\ln N}\sum_{k=1}^K
 
 Proposition~\ref{prop:covered} proves the exact $O(1/\ln N)$ deficit on any fixed finite set of
 cofactors, situating the global sample mean $M_b(N)$ relative to the classical residue sequence
-$2^n \bmod n$ (OEIS~\texttt{A015910} and Kurlberg--Pomerance~\cite{KP05}). While proving the full
+$2^n \bmod n$ (OEIS~\texttt{A015910}; see Guy~\cite[Problem~F10]{Gu04} for its divisibility and
+value-set problems, such as $2^n \equiv 1 \pmod n$ having no solution $n > 1$ and
+$2^n \equiv 2 \pmod n$ characterizing primes and base-$2$ pseudoprimes, together with
+Erd\H{o}s--Pomerance~\cite{EP85} and Kurlberg--Pomerance~\cite{KP05} on the multiplicative order
+$\ord_n(b)$ and power-generator periods). While proving the full
 vanishing $\ln N \cdot \Delta_b^{\mathrm{comp}}(N) \to 0$ remains open, the disjointness of large-prime
 multiples already yields an unconditional upper bound strictly below the trivial $1/2$ threshold,
 improving by $\Omega((\ln\ln N)/\ln N)$ (and in particular for $b = 2$).
@@ -350,6 +354,18 @@ $p_0(N, k) \le \sqrt{N}$ and $N/k \ge 2N/\log_b N$) gives
 $\pi(N/k) - \pi(p_0(N,k)) \gg \frac{N}{k \ln N}$ by Chebyshev's bounds, and summing $1/k$ over
 $1 \le k \le \frac{1}{2}\log_b N$ yields the $\Omega_b((\ln\ln N)/\ln N)$ saving.
 \end{proof}
+
+\begin{remark}[Gap between Proposition~\ref{prop:comp-bound} and Conjecture~\ref{conj:global-mean}(1)]\label{rem:comp-gap}
+There remains a wide quantitative gap between the unconditional upper bound
+$\frac{1}{2} - \Omega_b((\ln\ln N)/\ln N)$ of Proposition~\ref{prop:comp-bound} and the
+$o(1/\ln N)$ bound required by Conjecture~\ref{conj:global-mean}(1). Specifically, the covered set
+$\mathcal{A}_b(N)$ of large-prime multiples $n = kp$ ($1 \le k < \log_b N$) captures only
+asymptotic density $\Theta((\ln\ln N)/\ln N) \to 0$ of $[1, N]$, while every uncovered integer
+$n \in \mathcal{B}_b(N)$ is bounded trivially by $|(b^n \bmod n)/n - \frac{1}{2}| \le \frac{1}{2}$
+without exploiting cancellation. Closing this gap from $\frac{1}{2} - o(1)$ down to $o(1/\ln N)$
+requires showing equidistribution of $(b^n \bmod n)/n$ on the density-$1$ complementary set
+$\mathcal{B}_b(N)$ of integers with $P^+(n) \le \max(\log_b N, b^k/k)$ (cf.\ Kurlberg--Pomerance~\cite{KP05}).
+\end{remark}
 
 We therefore state the full $O(1/\ln N)$ law strictly as a conjecture.
 
@@ -1188,6 +1204,11 @@ Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), 857--860. \doi{10.1090/S0002-9904
 P.~Erd\H{o}s and C.~Pomerance,
 \emph{On the normal number of prime factors of $\varphi(n)$},
 Rocky Mountain J.\ Math.\ \textbf{15} (1985), 343--352. \doi{10.1216/rmj-1985-15-2-343}
+
+\bibitem{Gu04}
+R.~K.~Guy,
+\emph{Unsolved Problems in Number Theory},
+3rd ed., Problem Books in Mathematics, Springer, New York, 2004. \doi{10.1007/978-0-387-26677-0}
 
 \bibitem{KN74}
 L.~Kuipers and H.~Niederreiter,
