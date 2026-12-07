@@ -41,7 +41,9 @@ concatenation constants, resolving the open questions of~\cite{LP26}. First, in 
 \emph{quasipolynomial--jump/run dichotomy} on each congruence branch: they either grow
 quasipolynomially with non-decreasing degree, or trigger a super-polynomial jump (Pierce) or
 constant run (Engel) iff the formal series terminates rationally. Consequently, $b_k(\mathrm{CE}_b)$
-and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial for every fixed $k \ge 1$,
+and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial for every fixed $k \ge 1$ above an
+explicitly computable effective threshold $B_0(k)$ (e.g.\ $B_0^{\mathrm{P}}(k) \le 11, 49, 710, 130{,}383$
+and $B_0^{\mathrm{E}}(k) \le 10, 21, 120, 33{,}314$ for $k = 1, 2, 3, 4$),
 with $9$-prime polynomial thresholds certifying $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and
 $b_4(\mathrm{CE}_b)$ ($b \equiv 3, 5 \pmod 6$, $b \ge 81, 245$). Second, L\"uroth expansions
 undergo \emph{order-$0$ collapse}: a general \emph{if and only if} perturbation theorem explains
@@ -450,11 +452,35 @@ $b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following 
 \begin{enumerate}
   \item \emph{Quasipolynomial branch:} If $r_j(t) \not\equiv 0$ whenever $\phi = 0$ for every
     $1 \le j \le k$ along the branch, then there exist an integer-valued polynomial
-    $q_{k,r}(b) \in \mathbb{Q}[b]$ of degree $d_{k-1} \ge 1$ and an effective threshold
-    $b_0(k, r)$ such that the $k$-th denominator equals $q_{k,r}(b)$ for all $b \ge b_0(k, r)$
-    with $b \equiv r \pmod{M_k}$. Moreover, $1 = d_0 \le d_1 \le \cdots \le d_{k-1}$ is
-    non-decreasing along the branch, increasing strictly ($d_j = d_{j-1} + s$) if and only if
-    $\gamma_j = 0$ (Pierce: $\phi = 0, \alpha_s > 0$) or $\eta_j = 0$ (Engel: $\phi = 0, \alpha_s < 0$).
+    $q_{k,r}(b) \in \mathbb{Q}[b]$ of degree $d_{k-1} \ge 1$ and an explicit effective threshold
+    $b_0(k, r) := \max_{1 \le j \le k} b_0(j)$ such that the $k$-th denominator equals
+    $q_{k,r}(b)$ for all $b \ge b_0(k, r)$ with $b \equiv r \pmod{M_k}$. Specifically, letting
+    $D_j := \sum_{i=1}^j d_{i-1}$ ($D_0 := 0$), setting $s_j := 0$ when $\phi_j := \{P_j(b)\} > 0$
+    and $s_j := \operatorname{ord}_t(r_j) \ge 1$ when $\phi_j = 0$, fixing any truncation
+    $N \ge \max_{1 \le j \le k}(D_{j-1} + 2d_{j-1} + s_j + 1)$, and defining
+    $\widetilde{w}_0(t) := \sum_{n=1}^N u_n t^n$,
+    $\widetilde{w}_j(t) := 1 - q_j(t^{-1})\widetilde{w}_{j-1}(t)$ (Pierce) or
+    $q_j(t^{-1})\widetilde{w}_{j-1}(t) - 1$ (Engel), and
+    $\widetilde{u}_j(t) := \widetilde{w}_{j-1}(t) - \widetilde{w}_j(t)$, the series
+    $w_j(t)$ and $w_{j-1}(t) - w_j(t)$ have exact orders $d_j, d_j' \in \{d_{j-1}, d_{j-1} + s_j\}$
+    and positive leading coefficients $\lambda_j, \mu_j > 0$ matching $\widetilde{w}_j, \widetilde{u}_j$,
+    and with $\|f\|_1 := \sum_m |f_m|$ and tail bounds
+    \begin{align*}
+      C_j &:= \sum_{m = d_j + 1}^N |\widetilde{w}_{j,m}|\,2^{-(m - d_j - 1)}
+             + 2^{-(N - D_j - d_j - 1)} \prod_{\ell=1}^j \|q_\ell\|_1, \\
+      C_j' &:= \sum_{m = d_j' + 1}^N |\widetilde{u}_{j,m}|\,2^{-(m - d_j' - 1)}
+             + 2^{-(N - D_j - d_j' - 1)} (1 + \|q_j\|_1)\prod_{\ell=1}^{j-1} \|q_\ell\|_1,
+    \end{align*}
+    every step $1 \le j \le k$ holds unconditionally once
+    \[
+      b \ge b_0(j) := \max\!\left(1 + \max_{1 \le n \le N} u_n,\;\;
+        \left\lfloor \frac{C_j}{\lambda_j} \right\rfloor + 1,\;\;
+        \left\lfloor \frac{C_j'}{\mu_j} \right\rfloor + 1\right).
+    \]
+    Moreover, $1 = d_0 \le d_1 \le \cdots \le d_{k-1}$ is non-decreasing along the branch,
+    increasing strictly ($d_j = d_{j-1} + s_j$) if and only if
+    $\gamma_j = 0$ (Pierce: $\phi_j = 0, \alpha_{j,s_j} > 0$) or
+    $\eta_j = 0$ (Engel: $\phi_j = 0, \alpha_{j,s_j} < 0$).
   \item \emph{Terminal anomaly branch:} If $\phi = 0$ and $r_j(t) \equiv 0$ identically at a
     minimal index $j \le k$ along the branch, then $w_j(t) \equiv 0$, which occurs if and only if
     $F(t) \in \mathbb{Q}(t)$ coincides with the finite branch-specific formal Pierce or Engel
@@ -483,35 +509,76 @@ $b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following 
 \end{theorem}
 
 \begin{proof}
-For any $N \ge 1$ and $b > \max_{1 \le n \le N} u_n$, the first $N$ terms are single base-$b$
-digits, so $x_b = F_N(1/b) + O(b^{-N})$ where $F_N(t) = \sum_{n=1}^N u_n t^n$. Induct on
-$j = 1, \dots, k$ with $D_{j-1} := \sum_{i=1}^{j-1} d_{i-1}$. For each $i$, let $w_i^{(N)}(t)$ and
-$r_i^{(N)}(t)$ denote the finite truncations of the formal series $w_i(t)$ and $r_i(t)$ modulo
-$t^N$ (so evaluating at $t = 1/b$ requires no convergence hypothesis on $F$). On
-$b \equiv r \pmod{M_{j-1}}$, assume $q_1(b), \dots, q_{j-1}(b)$ certify the first $j - 1$
-denominators and that the true remainder satisfies
-$w_{j-1}(x_b) = w_{j-1}^{(N)}(1/b) + O(b^{-(N - D_{j-1})})$, where $w_{j-1}(t)$ has order
-$d = d_{j-1} \ge 1$ and positive leading coefficient $c_d > 0$. Writing $b = M_{j-1} m + r$, let
-$L_j \ge 1$ be the least common denominator of the non-constant coefficients of
-$P_j(M_{j-1} m + r) \in \mathbb{Q}[m]$; then $\phi = \{P_j(b)\}$ is constant on each subclass
-modulo $M_j = M_{j-1} L_j$, and
-\[
-  \frac{1}{w_{j-1}(x_b)}
-  = P_j(b) + r_j^{(N - D_{j-1} - 2d)}(1/b) + O\!\left(b^{-(N - D_{j-1} - 2d)}\right).
-\]
-If $\phi > 0$, choosing $N > D_{j-1} + 2d$ forces $r_j^{(N - D_{j-1} - 2d)}(1/b) + O(b^{-(N - D_{j-1} - 2d)}) = O(b^{-1})$,
-so for large $b$ we obtain $\lfloor 1/w_{j-1}(x_b) \rfloor = P_j(b) - \phi$ (Pierce) and
-$\lceil 1/w_{j-1}(x_b) \rceil = P_j(b) + (1 - \phi)$ (Engel). If $\phi = 0$ and
-$r_j(t) = \alpha_s t^s + \cdots \not\equiv 0$ ($\alpha_s \ne 0$), choosing
-$N > D_{j-1} + 2d + s$ makes the truncation error $o(b^{-s})$, strictly dominated by
-$|\alpha_s| b^{-s}$ for large $b$, certifying both signs of $\alpha_s$ for both floor (Pierce) and
-ceiling (Engel). The update formulas then satisfy the exact identities
+Fix $N \ge 1$ and set $F_N(t) := \sum_{n=1}^N u_n t^n$. For any $b \ge 1 + \max_{1 \le n \le N} u_n$
+(which automatically satisfies $b \ge 2$ since $u_1 \ge 1$), the first $N$ terms $(u_1, \dots, u_N)$
+are single base-$b$ digits, so the concatenation tail $\varepsilon_0 := x_b - F_N(1/b)$ satisfies
+$0 < \varepsilon_0 \le \sum_{m=N+1}^\infty (b - 1)b^{-m} = b^{-N}$ (strictly positive because
+$(u_n)_{n \ge 1}$ has infinitely many nonzero terms). No convergence hypothesis on $F(t)$ is
+needed.
+
+For~(1), along a branch on which $r_j(t) \not\equiv 0$ whenever $\phi_j = 0$ ($1 \le j \le k$),
+induct on $j = 1, \dots, k$ with $D_j := \sum_{i=1}^j d_{i-1}$ ($D_0 := 0$). At step~$j$,
+$w_{j-1}(t)$ has order $d_{j-1} \ge 1$ and positive leading coefficient $c_{j-1} > 0$, so
+$1/w_{j-1}(t) = P_j(t^{-1}) + r_j(t)$ with $\deg P_j = d_{j-1}$ and $r_j(t) \in t\,\mathbb{Q}[[t]]$.
+Writing $b = M_{j-1} m + r$, let $L_j \ge 1$ be the least common denominator of the non-constant
+coefficients of $P_j(M_{j-1} m + r) \in \mathbb{Q}[m]$; then $\phi_j := \{P_j(b)\} \in [0, 1) \cap \mathbb{Q}$
+is constant on each subclass modulo $M_j = M_{j-1} L_j$, and both $q_j(b) = P_j(b) - \gamma_j$
+(Pierce) and $q_j(b) = P_j(b) + \eta_j$ (Engel) are integer-valued on the subclass. The formal
+identities
 \[
   1 - \bigl(P_j(t^{-1}) - \gamma_j\bigr)\, w_{j-1}(t) = \bigl(\gamma_j + r_j(t)\bigr)\, w_{j-1}(t), \qquad
-  \bigl(P_j(t^{-1}) + \eta_j\bigr)\, w_{j-1}(t) - 1 = \bigl(\eta_j - r_j(t)\bigr)\, w_{j-1}(t),
+  \bigl(P_j(t^{-1}) + \eta_j\bigr)\, w_{j-1}(t) - 1 = \bigl(\eta_j - r_j(t)\bigr)\, w_{j-1}(t)
 \]
-preserving positive leading coefficients and lifting order from $d$ to $d + s$ iff $\gamma_j = 0$
-(Pierce) or $\eta_j = 0$ (Engel). This proves~(1).
+give $w_j(t)$ and $u_j(t) := w_{j-1}(t) - w_j(t)$. When $\phi_j > 0$, setting $s_j = 0$ gives
+$(d_j, \lambda_j) = (d_{j-1}, \theta_j c_{j-1})$ and $(d_j', \mu_j) = (d_{j-1}, (1-\theta_j)c_{j-1})$
+with $\theta_j = \gamma_j = \phi_j \in (0, 1)$ (Pierce) or $\theta_j = \eta_j = 1 - \phi_j \in (0, 1)$
+(Engel). When $\phi_j = 0$, writing $r_j(t) = \alpha_{j, s_j} t^{s_j} + \cdots$ with
+$s_j \ge 1$ and $\alpha_{j, s_j} \ne 0$, the update yields positive leading coefficients
+$\lambda_j, \mu_j \in \{c_{j-1}, |\alpha_{j, s_j}| c_{j-1}\}$ and orders
+$d_j, d_j' \in \{d_{j-1}, d_{j-1} + s_j\}$, with $d_j = d_{j-1} + s_j$ iff $\gamma_j = 0$
+(Pierce: $\alpha_{j, s_j} > 0$) or $\eta_j = 0$ (Engel: $\alpha_{j, s_j} < 0$).
+
+Now choose $N \ge \max_{1 \le j \le k}(D_{j-1} + 2 d_{j-1} + s_j + 1)$ and set
+$\widetilde{w}_0(t) := F_N(t)$, defining $\widetilde{w}_j(t)$ and $\widetilde{u}_j(t)$ by the
+same affine recurrences as $w_j(t)$ and $u_j(t)$. By induction on~$j$,
+\[
+  w_j(t) - \widetilde{w}_j(t)
+  = (\mp 1)^j \left(\prod_{\ell=1}^j q_\ell(t^{-1})\right)\!\bigl(F(t) - F_N(t)\bigr)
+  \in t^{N + 1 - D_j}\,\mathbb{Q}[[t]],
+\]
+and the same holds for $u_j(t) - \widetilde{u}_j(t)$ (since $D_j > D_{j-1}$). Because
+$D_j = D_{j-1} + d_{j-1}$, we have $N - D_j \ge d_{j-1} + s_j + 1 \ge \max(d_j, d_j') + 1$, so
+$N + 1 - D_j \ge \max(d_j, d_j') + 2$; hence $\widetilde{w}_j(t) = \lambda_j t^{d_j} + \sum_{m=d_j+1}^N \widetilde{w}_{j,m} t^m$
+and $\widetilde{u}_j(t) = \mu_j t^{d_j'} + \sum_{m=d_j'+1}^N \widetilde{u}_{j,m} t^m$ are exact
+polynomials in $t$ of degree $\le N$ sharing the leading terms $\lambda_j t^{d_j}$ and
+$\mu_j t^{d_j'}$. Assume inductively that $q_1(b), \dots, q_{j-1}(b)$ are the true first $j - 1$
+denominators of $x_b$ (with $x_0 = y_0 = x_b \in (0, 1)$), and set
+$x_j^{\mathrm{cand}} := 1 - q_j(b) x_{j-1}$ (Pierce) or $q_j(b) y_{j-1} - 1$ (Engel). Propagating
+$x_b = F_N(1/b) + \varepsilon_0$ through the same $j$ affine maps gives
+\[
+  x_j^{\mathrm{cand}} = \lambda_j b^{-d_j} + R_j(b), \qquad
+  R_j(b) := \sum_{m = d_j + 1}^N \widetilde{w}_{j, m} b^{-m}
+    + (\mp 1)^j \left(\prod_{\ell=1}^j q_\ell(b)\right)\varepsilon_0,
+\]
+and likewise $x_{j-1} - x_j^{\mathrm{cand}} = \mu_j b^{-d_j'} + R_j'(b)$ with
+$R_j'(b) := \sum_{m = d_j' + 1}^N \widetilde{u}_{j,m} b^{-m} + (\mp 1)^{j-1}(\prod_{\ell=1}^{j-1} q_\ell(b))(1 \pm q_j(b))\varepsilon_0$
+(plus for Pierce, minus for Engel). Since $|q_\ell(b)| \le \|q_\ell\|_1 b^{d_{\ell-1}}$ and
+$|1 \pm q_j(b)| \le (1 + \|q_j\|_1)b^{d_{j-1}}$ for all $b \ge 1$, while $0 < \varepsilon_0 \le b^{-N}$
+and $b^{-(m - d_j - 1)} \le 2^{-(m - d_j - 1)}$ for all $b \ge 2$ and $m \ge d_j + 1$ (and
+$b^{-(N - D_j - d_j - 1)} \le 2^{-(N - D_j - d_j - 1)}$ since $N - D_j \ge \max(d_j, d_j') + 1$),
+we obtain the explicit tail bounds
+\[
+  |R_j(b)| \le \frac{C_j}{b^{d_j + 1}}, \qquad |R_j'(b)| \le \frac{C_j'}{b^{d_j' + 1}}
+\]
+for every $b \ge 1 + \max_{1 \le n \le N} u_n \ge 2$. Therefore, whenever $b \ge b_0(j)$, we have
+$b > C_j / \lambda_j$ and $b > C_j' / \mu_j$, forcing $|R_j(b)| < \lambda_j b^{-d_j}$ and
+$|R_j'(b)| < \mu_j b^{-d_j'}$. Thus $0 < x_j^{\mathrm{cand}} < x_{j-1}$, which is equivalent to
+$q_j(b) < 1/x_{j-1} < q_j(b) + 1$ in Pierce (giving $\lfloor 1/x_{j-1} \rfloor = q_j(b)$ and
+$x_j = x_j^{\mathrm{cand}} \in (0, 1)$) and to $q_j(b) - 1 < 1/y_{j-1} < q_j(b)$ in Engel
+(giving $\lceil 1/y_{j-1} \rceil = q_j(b)$ and $y_j = x_j^{\mathrm{cand}} \in (0, 1)$), since
+$q_j(b) \in \mathbb{Z}$ on $b \equiv r \pmod{M_k}$. By induction, all steps $1 \le j \le k$ are
+certified for every $b \ge b_0(k, r) := \max_{1 \le j \le k} b_0(j)$ with $b \equiv r \pmod{M_k}$.
+This proves~(1).
 
 For~(2), $\phi = 0$ and $r_j(t) \equiv 0$ iff $w_{j-1}(t) = 1/P_j(t^{-1})$, which unwinds directly
 to $F(t) = \sum_{i=1}^j (\mp 1)^{i-1} / \prod_{\ell=1}^i q_\ell(t^{-1}) \in \mathbb{Q}(t)$ (minus
@@ -526,12 +593,37 @@ adjusts accordingly). Applying the Pierce perturbation theorem and Engel left-pe
 of~\cite{LP26} to $F(1/b) - \Delta_b$ yields all stated jump and run-length formulas.
 \end{proof}
 
-\begin{corollary}[Universal quasipolynomiality of $\mathrm{CE}_b$ in Pierce and Engel]\label{cor:ce-quasipoly}
+\begin{corollary}[Effective universal quasipolynomiality of $\mathrm{CE}_b$ in Pierce and Engel]\label{cor:ce-quasipoly}
 For every fixed index $k \ge 1$, both the $k$-th Pierce denominator $b_k(\mathrm{CE}_b)$ and the
-$k$-th Engel denominator $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial in $b$
-of degree $\ge 1$; in particular, $\mathrm{CE}_b$ never experiences a terminal-anomaly
+$k$-th Engel denominator $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial in $b$
+of degree $\ge 1$ for all $b \ge B_0(k) := \max_{r \bmod M_k} b_0(k, r)$, where $b_0(k, r)$ is the
+explicitly computable effective branch threshold of Theorem~\ref{thm:dichotomy} applied to
+$u_n = p_n$; in particular, $\mathrm{CE}_b$ never experiences a terminal-anomaly
 super-polynomial jump or diverging constant run driven by formal termination (Case~(2) of
-Theorem~\ref{thm:dichotomy}) at any fixed index $k$.
+Theorem~\ref{thm:dichotomy}) at any fixed index $k$. Evaluating $B_0(k)$ at minimal truncation
+$N_{\min}(k, r) := \max_{1 \le j \le k}(D_{j-1} + 2d_{j-1} + s_j + 1)$ (resp.\ $N_{\min} + 2$)
+certifies exact global thresholds
+\[
+  B_0^{\mathrm{P}}(k) =
+  \begin{cases}
+    11\; (12), & k = 1, \\
+    49\; (24), & k = 2, \\
+    710\; (352), & k = 3, \\
+    130{,}383\; (63{,}705), & k = 4,
+  \end{cases}
+  \qquad\qquad
+  B_0^{\mathrm{E}}(k) =
+  \begin{cases}
+    10\; (12), & k = 1, \\
+    21\; (18), & k = 2, \\
+    120\; (90), & k = 3, \\
+    33{,}314\; (18{,}708), & k = 4
+  \end{cases}
+\]
+across all $90$ Pierce and $109$ Engel branches, as well as $b_0 \le 212$ ($6 \mid b$, $k = 5$),
+$b_0 \le 284$ ($b \equiv 3 \pmod 6$, $k = 4$), $b_0 \le 753$ ($b \equiv 5 \pmod 6$, $k = 4$),
+$b_0 = 45{,}842$ ($b \equiv 31 \pmod{42}$, $k = 4$), $b_0 = 41{,}525$ ($b \equiv 0 \pmod{3{,}042}$,
+$k = 6$), and $b_0 = 1{,}711$ ($6 \mid b$, Engel $k = 4$) at $N = N_{\min} + 2$.
 \end{corollary}
 
 \begin{proof}
@@ -544,7 +636,12 @@ have $r \ge 2$. Yet the dominant terms $n^r \sum_{|\lambda_i|=1,\, \deg P_i = r}
 cannot be $o(n^r)$ (by linear independence of distinct characters $\lambda_i^n$ via a Vandermonde
 matrix, $\limsup_{n\to\infty} |p_n|/n^r > 0$), contradicting $p_n / n^2 \to 0$. Thus
 $F_{\mathrm{CE}}(t) \notin \mathbb{Q}(t)$, so Case~(2) of Theorem~\ref{thm:dichotomy} cannot occur
-on any branch at any index $j \ge 1$ in either Pierce or Engel.
+on any branch at any index $j \ge 1$ in either Pierce or Engel. Consequently, every branch modulo
+$M_k$ lies in Case~(1) of Theorem~\ref{thm:dichotomy}, yielding the effective global threshold
+$B_0(k) = \max_{r \bmod M_k} b_0(k, r)$ (where $1 + \max_{1 \le n \le N} p_n = 1 + p_N$).
+Computing $b_0(k, r)$ in exact $\mathbb{Q}$ arithmetic across the full trees from
+\texttt{ceexp.laurent} (verified in \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py})
+yields all stated numerical thresholds.
 \end{proof}
 
 Corollary~\ref{cor:ce-quasipoly} rules out unbounded runs caused by formal termination, but does
@@ -1012,8 +1109,9 @@ $h \in \{1, 3, 5, 7, 9, 11, 13\}$ for $c = 5$) yields $E_3(m)$ and $E_5(m)$ dire
 
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
 
-Theorem~\ref{thm:dichotomy} guarantees eventual quasipolynomiality for every $k$, and our
-$9$-prime polynomial interval method yields explicit sharp thresholds $b_0$ for three key classes:
+Theorem~\ref{thm:dichotomy} and Corollary~\ref{cor:ce-quasipoly} already provide explicit
+effective thresholds $B_0(k)$ for every $k \ge 1$, and our
+$9$-prime polynomial interval method sharpens them to exact minimal thresholds $b_0$ for three key classes:
 
 \begin{proposition}[Universal deeper Pierce terms of $\mathrm{CE}_b$]\label{prop:ce-deep}
 For every base $b$ in the stated residue class and range, the Pierce expansion of $\mathrm{CE}_b$
