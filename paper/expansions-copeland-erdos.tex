@@ -100,7 +100,9 @@ Catalan's constant (A118323). We found no record of the corresponding expansions
     term where uncertified \texttt{float64}, \texttt{Decimal} and truncated rational engines silently
     diverge (Section~\ref{sec:benchmark}).
   \item Block-wise unit-fraction expansions of $\C$, the prime-concatenation residue $r(n)$, and
-    randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness}.
+    randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness},
+    together with the full $200{,}000$-digit comparison table and deferred deep-term derivations
+    in Appendices~\ref{sec:appendix-champernowne}--\ref{sec:appendix-derivations}.
 \end{enumerate}
 \noindent\textbf{Unifying jump/streak principle.}
 Theoretically, Theorems~\ref{thm:pierce-general} and~\ref{thm:engel-general} expose a single
@@ -300,36 +302,10 @@ Pierce, random real & \CtrlPierceLnA & \CtrlPierceLnB & \CtrlPierceLnC & \CtrlPi
 
 Although both $\C$ and the base-$10$ Champernowne constant $C_{10} = 0.1234567891011\ldots$ are
 normal in base~$10$, their certified Engel and Pierce expansions at $N = 200{,}000$ decimal digits
-behave sharply differently (Table~\ref{tab:champernowne}). For base-$b$ constants converted to
+behave sharply differently (the full 15-constant comparison appears in
+Table~\ref{tab:champernowne}, Appendix~\ref{sec:appendix-champernowne}). For base-$b$ constants converted to
 decimal, $B = \lceil N \log_b 10 \rceil + 64$ base-$b$ digits (including $64$ guard digits) are
 generated so that the truncation error is strictly below $10^{-N}$.
-
-\begin{table}[htbp]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrrrr@{}}
-\toprule
-Constant & \shortstack[r]{Engel\\terms} & \shortstack[r]{Rep.\\(max run)} & \shortstack[r]{Engel\\$\frac{\ln a_{800}}{800}$} & \shortstack[r]{Pierce\\terms} & \shortstack[r]{Pierce\\$\frac{\ln a_{50}}{50}$} & \shortstack[r]{Pierce\\$\frac{\ln a_{800}}{800}$} \\ \midrule
-$\C$ (Copeland--Erd\H{o}s, base 10) & 951 & 1 (2) & 1.0238 & 961 & 0.8452 & 0.9961 \\
-$\C_1 = (1+\C)/10$ & 964 & 1 (2) & 0.9899 & 954 & 1.1387 & 1.0034 \\
-Odd primes (base 10) & 950 & 1 (2) & 1.0296 & 950 & 1.1359 & 0.9975 \\
-Composites (base 10) & 951 & 1 (2) & 0.9972 & 924 & 0.9768 & 1.0595 \\
-Squares $n^2$ (base 10) & 979 & 0 (1) & 0.9775 & 927 & 1.0986 & 1.0576 \\
-Copeland--Erd\H{o}s, base 2 & 982 & 2 (2) & 0.9485 & 960 & 0.8994 & 1.0077 \\
-Copeland--Erd\H{o}s, base 3 & 948 & 1 (2) & 1.0093 & 991 & 1.0062 & 0.9249 \\
-Copeland--Erd\H{o}s, base 5 & 982 & 1 (2) & 0.9616 & 950 & 0.9847 & 1.0074 \\
-Copeland--Erd\H{o}s, base 16 & 940 & 0 (1) & 1.0333 & 952 & 0.7075 & 1.0222 \\ \midrule
-Champernowne $C_2$ (A066716) & 955 & 2 (2) & 0.9894 & 952 & 1.0613 & 0.9917 \\
-Champernowne $C_3$ & 982 & 10 (7) & 0.9586 & 998 & 0.9039 & 0.8929 \\
-Champernowne $C_5$ & 959 & 11 (11) & 1.0074 & 940 & 1.8811 & 1.0139 \\
-Champernowne $C_{10}$ & 1007 & 67 (62) & 0.9617 & 701 & 7.3738 & --- \\
-Champernowne $C_{16}$ & 1141 & 191 (180) & 0.7791 & 404 & 20.1268 & --- \\ \midrule
-Random controls (3 seeds) & 916--984 & 0--1 (1--2) & 0.9505--1.0772 & 930--1019 & 0.9735--1.0623 & 0.8813--1.0466 \\ \bottomrule
-\end{tabular}
-\caption{Certified Engel and Pierce metrics at $N = 200{,}000$ decimal digits (\texttt{champernowne\_comparison.json}, \texttt{variants\_and\_arithmetic.json}).}
-\label{tab:champernowne}
-\end{table}
 
 Two structural facts emerge from Table~\ref{tab:champernowne}:
 \begin{enumerate}
@@ -759,91 +735,12 @@ $b \ge u_8^{(k)} - 3k - 1$:
 (for example $b \ge 977 = 987 - 10$ for $k = 3$, and $b \ge 10{,}851 = 10{,}864 - 13$ for $k = 4$).
 \end{proposition}
 
-\begin{proof}
-Write $u_n := u_n^{(k)}$, $b_1 := b - k \ge 2$, $b_2 := b^2 - kb + 1 \ge b_1 + 2$, $Q_2 := b_1 b_2$,
-and $r := \frac{b}{b_2} = [b_1, b_2] = \sum_{n=1}^\infty u_n b^{-n}$. Set
-$L := \min\{j \ge 1 : u_j \ge b\}$; since $u_1 = 1 < k = u_2 < b$, we have $L \ge 3$. Because
-$u_1, \dots, u_{L-1}$ each occupy one base-$b$ digit whereas every $u_n$ ($n \ge L$) occupies
-$d_n \ge 2$ digits, the gap $\delta := r - T_b^{(k)}$ equals $R_L - T_L$, where
-$R_L = b^{-(L-1)}\frac{u_L b - u_{L-1}}{b_2}$ and $T_L$ is the base-$b$ tail starting from $u_L$.
-Note that $T_L < \frac{u_L + 1}{b^{L+1}}$ unconditionally (if $d_L = 2$ then
-$T_L - u_L b^{-(L+1)} < b^{-(L+1)}$, while if $d_L \ge 3$ then
-$T_L < (u_L + 1)b^{-(L - 1 + d_L)} < (u_L + 1)b^{-(L+1)}$). Since $u_{L-1} \le b - 1 < b \le u_L$
-and $b_2 < b^2$, we obtain
-\[
-  \delta = R_L - T_L
-  > \frac{u_L b - (b - 1)}{b^{L-1} b^2} - \frac{u_L + 1}{b^{L+1}}
-  > \frac{u_L(b - 1) - (b + 1)}{b^{L+1}}
-  \ge \frac{(b - 1)^2 - 2}{b^{L+1}} > 0
-\]
-for all $b \ge 5$. Hence $\varepsilon = T_b^{(k)} - r = -\delta < 0$, and by Part~2 of
-Theorem~\ref{thm:pierce-general}, $T_b^{(k)}$ begins with $[b - k,\; b^2 - kb,\; b^2 - kb + 1]$
-if and only if $Q_2(b_2^2 - 1)\delta < 1$. Because Corollary~\ref{cor:pierce-geom-cheb-jac}(3)
-already covers $b > u_8$, it suffices to analyze $k + 2 \le b \le u_8$. Using
-$b_2 - 1 = b(b - k)$, we have $Q_2(b_2^2 - 1) = b(b - k)^2 b_2(b_2 + 1)$.
-
-\emph{Case 1 ($k + 2 \le b \le u_7$, so $3 \le L \le 7$).}
-Multiplying the lower bound on $\delta$ by $Q_2(b_2^2 - 1)$ gives
-\[
-  Q_2(b_2^2 - 1)\delta
-  > \frac{(b - k)^2 b_2(b_2 + 1)\bigl((b - 1)^2 - 2\bigr)}{b^L}.
-\]
-If $k + 2 \le b < 2k$, then $u_3 = k^2 - 1 \ge 2k$ ($k \ge 3$) forces $L = 3$; since
-$b - k \ge 2$, $b_2 \ge 2k + 5$, and $(b - 1)^2 - 2 \ge (k + 1)^2 - 2 > k^2$, the right-hand side
-exceeds $\frac{4(2k + 5)(2k + 6)k^2}{(2k)^3} > 1$. If $2k \le b \le u_7$, then $b \ge 6$,
-$b - k \ge b/2$, $b_2 > b^2/2$, and $(b - 1)^2 - 2 > b^2/2$, whence
-$Q_2(b_2^2 - 1)\delta > \frac{b^{8 - L}}{32}$. For $3 \le L \le 6$ this is at least
-$b^2/32 \ge 36/32 > 1$, while for $L = 7$ we have $b > u_6 \ge u_6^{(3)} = 144$ and
-$b/32 > 4 > 1$. Thus $Q_2(b_2^2 - 1)\delta > 1$ for all $k + 2 \le b \le u_7$.
-
-\emph{Case 2 ($u_7 < b \le u_8$, so $L = 8$).}
-Here $u_7 = k^6 - 5k^4 + 6k^2 - 1 > k^3$ ($k \ge 3$) and $u_n < k u_{n-1}$, so
-$b \le u_8 < u_9 < k^2 u_7 < b^2$. Consequently $u_8$ and $u_9$ each occupy $2$ base-$b$ digits,
-yielding $\frac{u_8}{b^9} < T_8 < \frac{u_8}{b^9} + \frac{u_9 + 1}{b^{11}}$. Since
-$Q_2(b_2^2 - 1)R_8 = \frac{(b - k)^2(b_2 + 1)(u_8 b - u_7)}{b^6}$, we have
-\[
-  Q_2(b_2^2 - 1)\left(R_8 - \frac{u_8}{b^9}\right) - 1 = \frac{P_k(b)}{b^8},
-  \qquad P_k(b) := A(b)B(b) - b^8,
-\]
-where
-\begin{align*}
-  A(b) &:= (b - k)^2(b_2 + 1) = b^4 - 3k b^3 + (3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2,\\
-  B(b) &:= b^2(u_8 b - u_7) - b_2 u_8 = u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b - u_8.
-\end{align*}
-\begin{itemize}
-  \item \emph{For $u_8 - 3k - 1 \le b \le u_8$:} Since $\delta < R_8 - u_8 b^{-9}$, it suffices
-    to show $P_k(b) < 0$. Because $k(k^2 b + 4b - 2k) > 0$ and $u_8 > 0$, we have
-    $A(b) < b^4 - 3k b^3 + (3k^2 + 2)b^2$ and $B(b) < u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b$.
-    Multiplying these bounds gives
-    \begin{align*}
-      P_k(b) &< b^6\bigl(-b^2 + u_8 b - (3k + 1)u_8 - u_7\bigr) + b^5\bigl((3k^2 + 4k + 2)u_8 + 3k u_7\bigr) \\
-      &\quad - b^3\Bigl(\bigl(3k^2 u_8 + (3k^2 + 2)(u_8 + u_7)\bigr)b - (3k^2 + 2)k u_8\Bigr).
-    \end{align*}
-    The third term is negative since $b > u_7 > k$. In the first term, setting
-    $d := u_8 - b \in [0, 3k + 1]$ gives
-    $-b^2 + u_8 b - (3k + 1)u_8 - u_7 = b(d - 3k - 1) - (3k + 1)d - u_7 \le -u_7$. Since
-    $u_8 < k u_7$ and $u_8 > (k - 1)u_7$ (inductively $u_n/u_{n-1} > k - 1$ for $k \ge 3$),
-    we have $b \ge u_8 - 3k - 1 > (k - 1)u_7 - 3k - 1 > (3k^2 + 4k + 2)k + 3k$ for all
-    $k \ge 3$ (the difference $f(k) := (k - 1)u_7 - 3k - 1 - \bigl((3k^2 + 4k + 2)k + 3k\bigr)$
-    has largest real root $\approx 2.41$ and $f(3) = 612$, giving $744 > 132$ at $k = 3$; for
-    $k \ge 4$, $u_7 > 11k^4$), whence $u_7 b > (3k^2 + 4k + 2)u_8 + 3k u_7$ and $P_k(b) < 0$.
-  \item \emph{For $u_7 + 1 \le b \le u_8 - 3k - 2$:} Using $Q_2(b_2^2 - 1) < b^7$, we obtain
-    $Q_2(b_2^2 - 1)\delta - 1 > \bigl(P_k(b) - (u_9 + 1)b^4\bigr)/b^8$. Meanwhile
-    $(3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2 > 0$ (as $b > u_7 > k^3$) and $k u_8 b - u_8 > 0$, so
-    $A(b) > b^4 - 3k b^3$ and $B(b) > u_8 b^3 - (u_8 + u_7)b^2$, giving
-    \[
-      P_k(b) > b^6\bigl((b - 3k - 1)(u_8 - b - 3k - 1) - (3k + 1)^2 - u_7\bigr) + 3k(u_8 + u_7)b^5.
-    \]
-    By concavity of $b \mapsto (b - 3k - 1)(u_8 - b - 3k - 1)$ on $[u_7 + 1,\, u_8 - 3k - 2]$,
-    the bracket attains its minimum at an endpoint: at $b = u_8 - 3k - 2$ it equals
-    $u_8 - u_7 - 9k^2 - 12k - 4 > k^2$ (for $k = 3$, $987 - 377 - 121 = 489 > 9$; for
-    $k \ge 4$, $u_8 - u_7 > (k - 2)u_7 > 22k^4$), and at $b = u_7 + 1$ it equals
-    $(u_7 - 3k)(u_8 - u_7 - 3k - 2) - (3k + 1)^2 - u_7 > k^2$. Since
-    $u_9 + 1 < k^2 u_7 + 1 < k^2 b^2$, we conclude $P_k(b) > k^2 b^6 > (u_9 + 1)b^4$, so
-    $Q_2(b_2^2 - 1)\delta > 1$.
-\end{itemize}
-This proves the threshold $b \ge u_8^{(k)} - 3k - 1$ is sharp for every $k \ge 3$.
-\end{proof}
+\noindent\emph{Proof summary.} Expressing $\delta = r - T_b^{(k)} = R_L - T_L > 0$, Part~2 of
+Theorem~\ref{thm:pierce-general} reduces the three-term prefix condition to $Q_2(b_2^2 - 1)\delta < 1$.
+Simple tail bounds exclude $k + 2 \le b \le u_7$, while on the critical window $u_7 < b \le u_8$
+($L = 8$) clearing denominators reduces the threshold to the sign of the degree-$7$ polynomial
+$P_k(b) = A(b)B(b) - b^8$ at $b = u_8 - 3k - 1$ versus $b = u_8 - 3k - 2$. The full algebraic proof
+appears in Appendix~\ref{sec:appendix-derivations}.
 
 \emph{Numerical observation on $m$-bonacci ($m \ge 3$):} Checking $m \in \{3, 4, 5\}$ across
 $6 \le b \le 100$ in \texttt{tests/test\_theorems\_v07.py}
@@ -890,164 +787,12 @@ of $\mathrm{CE}_b$ has denominator $Q_3 = b_1 b_2 b_3 = 2b^3 - b^2 - 15b + 18$ a
 distance $|\mathrm{CE}_b - P_3/Q_3| = x_4 / Q_3 = 3b^{-5}(1 + O(b^{-1}))$.
 \end{theorem}
 
-\begin{proof}
-\textbf{Part 1 (even bases $b = 2m \ge 16$).} For $b \ge 16$, the first five primes $2, 3, 5, 7, 11$
-are single base-$b$ digits and $p_6 = 13 < b$, so
-$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
-$\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
-\begin{enumerate}
-  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathrm{CE}_b > \frac{2}{2m} = \frac{1}{m}$, and
-    $\mathrm{CE}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$.
-    Thus $b_1 = m - 1 = b/2 - 1$ and
-    \[
-      x_2 = 1 - (m-1)\mathrm{CE}_b
-          = \frac{2m^2 + m + 5}{8m^3} - \frac{7(m-1)}{16m^4} - (m-1)\theta_b.
-    \]
-  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$,
-    $(4m - 3)\frac{2m^2 + m + 5}{8m^3} = 1 - \frac{(2m - 15)(m - 1)}{8m^3} < 1$, so $(4m - 3)x_2 < 1$.
-    For the lower bound, the $m^2$ term cancels identically:
-    \[
-      (4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{18m - 10}{8m^3}.
-    \]
-    The subtracted tail satisfies
-    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3}$,
-    and $\frac{7}{4m^2} + \frac{3}{2m^3} < \frac{18m - 10}{8m^3} \iff 14m + 12 < 18m - 10 \iff 4m > 22$,
-    which holds for all $m \ge 6$ (in particular $m \ge 8$). Hence $(4m - 2)x_2 > 1$, giving
-    $b_2 = 4m - 3$ and
-    \[
-      x_3 = 1 - (4m - 3)x_2
-          = \frac{4m^3 - 6m^2 - 19m + 21}{16m^4} + (4m - 3)(m - 1)\theta_b.
-    \]
-  \item \emph{Step 3 ($b_3 = 4m + 6 = 2b + 6$):} Using $\theta_b < \frac{12}{32m^5}$,
-    \[
-      (4m + 6)x_3
-      < 1 - \frac{112m^2 + 30m - 126}{16m^4} + (4m + 6)(4m - 3)(m - 1)\frac{12}{32m^5}
-      < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
-    \]
-    for all $m \ge 8$ (since $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$, giving at most $96m^2/(16m^4)$).
-    For the lower bound, using $\theta_b > \frac{11}{b^5} + \frac{13}{b^6}$ (valid for all $b \ge 14$),
-    \[
-      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4}
-                      + (4m + 7)(4m - 3)(m - 1)\left(\frac{11}{b^5} + \frac{13}{b^6}\right) > 1,
-    \]
-    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the
-    $11/b^5 + 13/b^6$ lower bound for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact
-    rational arithmetic in \texttt{tests/test\_theorems\_v05.py},
-    \texttt{test\_\allowbreak theorem\_\allowbreak pierce\_\allowbreak ce\_\allowbreak step3\_\allowbreak exact\_\allowbreak rational\_\allowbreak check}).
-  \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
-    seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
-    $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
-    $b_1 b_2 b_3 = (b/2 - 1)(2b - 3)(2b + 6) = 2b^3 - b^2 - 15b + 18$ and
-    $1 - b_3 + b_2 b_3 = 4b^2 + 4b - 23$, direct expansion gives
-    \[
-      x_4 = 1 - b_3 x_3
-          = \frac{6}{b^2} + \frac{18}{b^4} + \frac{14}{b^5} + \frac{21}{b^6} - \frac{306}{b^7}
-            - (2b^3 - b^2 - 15b + 18)\phi_b.
-    \]
-    Since $\phi_b < b^{-7}$, the negative terms satisfy
-    $(2b^3 - b^2 - 15b + 18)\phi_b + \frac{306}{b^7} < \frac{2}{b^4} + \frac{306}{b^7} < \frac{18}{b^4} + \frac{14}{b^5}$
-    for all $b \ge 18$, so $x_4 > \frac{6}{b^2}$. Because $b_4 + 1 = \lceil b^2/6 \rceil \ge b^2/6$,
-    we get $(b_4 + 1)x_4 > 1$. Conversely, since $\phi_b > 0$ and $b \ge 18$,
-    $x_4 < \frac{6}{b^2} + \frac{20}{b^4}$, while $b_4 = \lceil b^2/6 \rceil - 1 \le \frac{b^2 - 4}{6}$
-    for every even $b$ (equality when $3 \nmid b$, strictly smaller when $3 \mid b$). Hence
-    \[
-      b_4 x_4 < \frac{b^2 - 4}{6}\left(\frac{6}{b^2} + \frac{20}{b^4}\right)
-              = 1 - \frac{2}{3b^2} - \frac{40}{3b^4} < 1.
-    \]
-    Thus $b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$ for every even $b \ge 18$.
-  \item \emph{Step 5 ($b_5 = (b - 1)(b - 3)$ for even $b \ge 44$ with $6 \nmid b$):} For $b \ge 44$,
-    the first ten primes $2, 3, 5, 7, 11, 13, 17, 19, 23, 29$ are single digits in base $b$, so
-    $\mathrm{CE}_b = \sum_{k=1}^{10} p_k b^{-k} + \eta_b$ with $0 < \eta_b < b^{-10}$. When $6 \nmid b$,
-    $b_4 = (b^2 - 4)/6$, so $B_{1234} := b_1 b_2 b_3 b_4 = \frac{1}{3}b^5 - \frac{1}{6}b^4 - \frac{23}{6}b^3 + \frac{11}{3}b^2 + 10b - 12 < \frac{1}{3}b^5$
-    and direct expansion gives
-    \[
-      x_5 = 1 - b_4 x_4
-          = \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{20}{3b^5} - \frac{28}{3b^6}
-            - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} - \frac{348}{b^{10}}
-            + B_{1234}\eta_b.
-    \]
-    Since $0 < B_{1234}\eta_b < \frac{1}{3b^5}$ and $-\frac{28}{3b^6} - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} < 0$
-    for $b \ge 44$, we obtain $x_5 < \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{19}{3b^5}$.
-    Multiplying by $b_5 = b^2 - 4b + 3$ cancels $b^{-1}$ and $b^{-2}$ identically:
-    \[
-      b_5 x_5 < 1 - \frac{139}{3b^3} + \frac{193}{3b^4} - \frac{19}{b^5} < 1 \qquad (b \ge 44).
-    \]
-    Conversely, since $\eta_b > 0$ and $\frac{28}{3b} + \frac{245}{6b^2} + \frac{348}{b^5} < \frac{1}{3}$
-    for $b \ge 44$, we have $x_5 > \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{7}{b^5}$, and
-    multiplying by $b_5 + 1 = b^2 - 4b + 4$ gives
-    \[
-      (b_5 + 1)x_5 > 1 + \frac{b - 43}{b^3} + \frac{80}{b^4} - \frac{28}{b^5} > 1 \qquad (b \ge 44).
-    \]
-    Hence $b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$ for every even $b \ge 44$ with $6 \nmid b$.
-\end{enumerate}
-
-\textbf{Part 2 (odd bases $b = 2m + 1 \ge 7$).} For $b = 7$, interval certification gives
-$[2, 3, 5, 7]$. For $b \ge 9$, the primes $2, 3, 5, 7$ are single digits in base $b$, so
-$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \psi_b$ with
-$0 < \psi_b < b^{-4}$. Since $\mathrm{CE}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
-($4m^2 + 5m > 4m^2 + 4m + 1$) and $\mathrm{CE}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$,
-we obtain $b_1 = m - 1 = \frac{b-3}{2}$ and
-\[
-  x_2 = 1 - \frac{b-3}{2}\mathrm{CE}_b
-      = \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4} - \frac{b-3}{2}\psi_b.
-\]
-Using $0 < \frac{b-3}{2}\psi_b < \frac{1}{2b^3}$ gives
-$\frac{3}{2b} + \frac{2}{b^2} + \frac{7}{2b^3} < x_2 < \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}$.
-Set $b_2 = \lfloor 2b/3 \rfloor - 1 \le \frac{2b - 3}{3}$. Then for all $b \ge 9$,
-\[
-  b_2 x_2 < \frac{2b - 3}{3}\left(\frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}\right)
-          = 1 - \frac{1}{6b} + \frac{2}{3b^2} + \frac{3}{b^3} - \frac{21}{2b^4}
-          < 1 - \frac{1}{18b} < 1,
-\]
-since $\frac{2}{3b^2} + \frac{3}{b^3} \le \frac{1}{9b}$ for $b \ge 9$. For the lower bound:
-if $b \equiv 0 \pmod 3$, then $b_2 + 1 = \frac{2b}{3}$ and $(b_2 + 1)x_2 > \frac{2b}{3} \cdot \frac{3}{2b} = 1$;
-if $b \equiv 1$ or $2 \pmod 3$, then $b_2 + 1 \ge \frac{2b - 2}{3}$ and
-$(b_2 + 1)x_2 > \frac{2b - 2}{3}\bigl(\frac{3}{2b} + \frac{2}{b^2}\bigr) = 1 + \frac{1}{3b} - \frac{4}{3b^2} > 1$
-for all $b \ge 5$. Hence $b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$ for every odd $b \ge 7$.
-
-For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \theta_b$ ($0 < \theta_b < b^{-5}$):
-\begin{itemize}
-  \item If $b \equiv 5 \pmod 6$ ($b \ge 17$; $b = 11$ gives $[4, 6, 16]$ in \texttt{tests/test\_theorems\_v05.py}),
-    $b_2 = \frac{2b - 4}{3}$ gives
-    $x_3 = 1 - b_2 x_2 = \frac{2}{3b} + \frac{2}{b^3} - \frac{13}{3b^4} + \frac{22}{b^5} + \frac{b^2 - 5b + 6}{3}\theta_b$,
-    so $\frac{2}{3b} < x_3 < \frac{2}{3b} + \frac{7}{3b^3}$. With $b_3 = \frac{3b - 1}{2}$,
-    $b_3 x_3 < 1 - \frac{1}{3b} + \frac{7}{2b^2} - \frac{7}{6b^3} < 1$ for $b \ge 11$ and
-    $(b_3 + 1)x_3 > \frac{3b + 1}{2} \cdot \frac{2}{3b} = 1 + \frac{1}{3b} > 1$.
-  \item If $b \equiv 1 \pmod 6$ ($b \ge 31$; $b \in \{7, 13, 19, 25\}$ are verified in
-    \texttt{tests/test\_theorems\_v05.py}), $b_2 = \frac{2b - 5}{3}$ gives
-    $x_3 = \frac{7}{6b} + \frac{2}{3b^2} + \frac{10}{3b^3} - \frac{8}{3b^4} + \frac{55}{2b^5} + (\frac{b^2}{3} - \frac{11b}{6} + \frac{5}{2})\theta_b$,
-    so $\frac{7}{6b} + \frac{2}{3b^2} < x_3 < \frac{7}{6b} + \frac{2}{3b^2} + \frac{11}{3b^3}$ for $b \ge 13$.
-    With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
-    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{58}{21b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
-    (since $2b > 58$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
-  \item If $b \equiv 3 \pmod 6$ ($b \ge 15$), $b_2 = \frac{2b - 3}{3}$ gives
-    $B_{12} := b_1 b_2 = \frac{b^2}{3} - \frac{3b}{2} + \frac{3}{2} < \frac{b^2}{3}$ and
-    $x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} + \frac{33}{2b^5} + B_{12}\theta_b$.
-    Since $p_6 = 13 < b$, we may write $\theta_b = \frac{13}{b^6} + \phi_b$ with $0 < \phi_b < b^{-6}$,
-    so $0 < B_{12}\phi_b < \frac{1}{3b^4}$ and
-    \[
-      x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{5}{3b^4} - \frac{3}{b^5} + \frac{39}{2b^6} + B_{12}\phi_b.
-    \]
-    Inverting this Laurent series yields
-    $1/x_3 = 6b + 24 + \frac{72}{b} + \frac{252}{b^2} + O(b^{-3})$, whereas
-    $F(b) := \frac{6b(b+1)}{b-3} = 6b + 24 + \frac{72}{b-3} = 6b + 24 + \frac{72}{b} + \frac{216}{b^2} + O(b^{-3})$,
-    so $1/x_3 - F(b) = \frac{36}{b^2} + O(b^{-3}) > 0$ (which is $< \frac{1}{b-3}$ for $b \ge 45$ and
-    strictly $< \frac{6}{b-3}$ for every $b \ge 15$). Explicitly, writing $b - 3 = 6k$ ($k \ge 2$),
-    $q := \lfloor F(b) \rfloor = 6b + 24 + \lfloor 12/k \rfloor$ satisfies
-    $q \le F(b) < F(b) + \frac{6}{b-3} \le q + 1$. Using $0 < B_{12}\phi_b < \frac{1}{3b^4}$,
-    clearing denominators gives
-    \begin{align*}
-      (b - 3) - 6b(b+1)x_3 &> \frac{4b^3 + 26b^2 - 99b - 117}{b^5} > 0 && (b \ge 15),\\
-      (6b^2 + 6b + 6)x_3 - (b - 3) &> \frac{b^5 - 10b^4 - 24b^3 + 89b^2 + 99b + 117}{b^6} > 0 && (b \ge 15),
-    \end{align*}
-    since $b^2 - 10b - 24 = (b-12)(b+2) > 0$ for $b \ge 13$. Thus
-    $q x_3 \le F(b) x_3 < 1 < (F(b) + \frac{6}{b-3}) x_3 \le (q + 1) x_3$, proving
-    $b_3(\mathrm{CE}_b) = \lfloor \frac{6b(b+1)}{b-3} \rfloor$ for all $b \ge 15$ with
-    $b \equiv 3 \pmod 6$ (with $b = 15, 21, 27$ giving $120, 154, 189$ also independently
-    confirmed by direct certification). Since $72/(b-3) = 1$ at $b = 75$ and $0 < 72/(b-3) < 1$
-    for $b \ge 81$, $b_3(\mathrm{CE}_b)$ stabilizes to $6b + 24$ at the sharp threshold $b = 81$.
-\end{itemize}
-\end{proof}
+\noindent\emph{Proof summary.} Since the leading primes $2, 3, 5, 7, \dots$ are single base-$b$ digits
+for $b \ge 16$ (even) and $b \ge 9$ (odd), expanding $\mathrm{CE}_b = \sum_{k=1}^m p_k b^{-k} + \theta_b$
+and iterating $x_{j+1} = 1 - b_j x_j$ cancels successive leading $b^{-j}$ powers down to $b_5(\mathrm{CE}_b)$
+for even $b \ge 44$ ($6 \nmid b$) and splits odd bases into residue classes modulo~$6$, where Laurent-series
+inversion of $1/x_3$ at $b \equiv 3 \pmod 6$ gives $b_3(\mathrm{CE}_b) = \lfloor 6b(b+1)/(b-3) \rfloor$.
+The complete step-by-step derivation is given in Appendix~\ref{sec:appendix-derivations}.
 
 \begin{proposition}[Computational verification for small even bases]\label{prop:pierce-ce-comp}
 Interval certification in \texttt{tests/test\_theorems\_v05.py} confirms that $\mathrm{CE}_6$ begins
@@ -1753,6 +1498,290 @@ bytes (the tool crashed in our build), and any cryptographic analysis, which
 Proposition~\ref{prop:character} makes moot. As a generator the residue produces about $3.1$ million
 values per second in C, roughly 280 times slower than xoshiro256**, and each value carries only
 $\log_2 p_n$ bits.
+
+\section{Full \texorpdfstring{$200{,}000$}{200,000}-digit concatenation comparison}\label{sec:appendix-champernowne}
+
+Table~\ref{tab:champernowne} records the full $N = 200{,}000$-digit certified Engel and Pierce
+comparison across $\C$, shifted prime, composite, square, and base-$b$ prime and Champernowne
+concatenations discussed in Section~\ref{sec:champernowne}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Constant & \shortstack[r]{Engel\\terms} & \shortstack[r]{Rep.\\(max run)} & \shortstack[r]{Engel\\$\frac{\ln a_{800}}{800}$} & \shortstack[r]{Pierce\\terms} & \shortstack[r]{Pierce\\$\frac{\ln a_{50}}{50}$} & \shortstack[r]{Pierce\\$\frac{\ln a_{800}}{800}$} \\ \midrule
+$\C$ (Copeland--Erd\H{o}s, base 10) & 951 & 1 (2) & 1.0238 & 961 & 0.8452 & 0.9961 \\
+$\C_1 = (1+\C)/10$ & 964 & 1 (2) & 0.9899 & 954 & 1.1387 & 1.0034 \\
+Odd primes (base 10) & 950 & 1 (2) & 1.0296 & 950 & 1.1359 & 0.9975 \\
+Composites (base 10) & 951 & 1 (2) & 0.9972 & 924 & 0.9768 & 1.0595 \\
+Squares $n^2$ (base 10) & 979 & 0 (1) & 0.9775 & 927 & 1.0986 & 1.0576 \\
+Copeland--Erd\H{o}s, base 2 & 982 & 2 (2) & 0.9485 & 960 & 0.8994 & 1.0077 \\
+Copeland--Erd\H{o}s, base 3 & 948 & 1 (2) & 1.0093 & 991 & 1.0062 & 0.9249 \\
+Copeland--Erd\H{o}s, base 5 & 982 & 1 (2) & 0.9616 & 950 & 0.9847 & 1.0074 \\
+Copeland--Erd\H{o}s, base 16 & 940 & 0 (1) & 1.0333 & 952 & 0.7075 & 1.0222 \\ \midrule
+Champernowne $C_2$ (A066716) & 955 & 2 (2) & 0.9894 & 952 & 1.0613 & 0.9917 \\
+Champernowne $C_3$ & 982 & 10 (7) & 0.9586 & 998 & 0.9039 & 0.8929 \\
+Champernowne $C_5$ & 959 & 11 (11) & 1.0074 & 940 & 1.8811 & 1.0139 \\
+Champernowne $C_{10}$ & 1007 & 67 (62) & 0.9617 & 701 & 7.3738 & --- \\
+Champernowne $C_{16}$ & 1141 & 191 (180) & 0.7791 & 404 & 20.1268 & --- \\ \midrule
+Random controls (3 seeds) & 916--984 & 0--1 (1--2) & 0.9505--1.0772 & 930--1019 & 0.9735--1.0623 & 0.8813--1.0466 \\ \bottomrule
+\end{tabular}
+\caption{Certified Engel and Pierce metrics at $N = 200{,}000$ decimal digits (\texttt{champernowne\_comparison.json}, \texttt{variants\_and\_arithmetic.json}).}
+\label{tab:champernowne}
+\end{table}
+
+\section{Deferred technical proofs: Chebyshev threshold and deep \texorpdfstring{$\mathrm{CE}_b$}{CE\_b} terms}\label{sec:appendix-derivations}
+
+This appendix records the full algebraic derivations deferred from Section~\ref{sec:champernowne}:
+the sharp Chebyshev threshold (Proposition~\ref{prop:pierce-cheb-sharp}) and the deep Pierce prefix
+derivations for $\mathrm{CE}_b$ across even and odd bases modulo~$6$ (Theorem~\ref{thm:pierce-ce}).
+
+\begin{proof}[Proof of Proposition~\ref{prop:pierce-cheb-sharp}]
+Write $u_n := u_n^{(k)}$, $b_1 := b - k \ge 2$, $b_2 := b^2 - kb + 1 \ge b_1 + 2$, $Q_2 := b_1 b_2$,
+and $r := \frac{b}{b_2} = [b_1, b_2] = \sum_{n=1}^\infty u_n b^{-n}$. Set
+$L := \min\{j \ge 1 : u_j \ge b\}$; since $u_1 = 1 < k = u_2 < b$, we have $L \ge 3$. Because
+$u_1, \dots, u_{L-1}$ each occupy one base-$b$ digit whereas every $u_n$ ($n \ge L$) occupies
+$d_n \ge 2$ digits, the gap $\delta := r - T_b^{(k)}$ equals $R_L - T_L$, where
+$R_L = b^{-(L-1)}\frac{u_L b - u_{L-1}}{b_2}$ and $T_L$ is the base-$b$ tail starting from $u_L$.
+Note that $T_L < \frac{u_L + 1}{b^{L+1}}$ unconditionally (if $d_L = 2$ then
+$T_L - u_L b^{-(L+1)} < b^{-(L+1)}$, while if $d_L \ge 3$ then
+$T_L < (u_L + 1)b^{-(L - 1 + d_L)} < (u_L + 1)b^{-(L+1)}$). Since $u_{L-1} \le b - 1 < b \le u_L$
+and $b_2 < b^2$, we obtain
+\[
+  \delta = R_L - T_L
+  > \frac{u_L b - (b - 1)}{b^{L-1} b^2} - \frac{u_L + 1}{b^{L+1}}
+  > \frac{u_L(b - 1) - (b + 1)}{b^{L+1}}
+  \ge \frac{(b - 1)^2 - 2}{b^{L+1}} > 0
+\]
+for all $b \ge 5$. Hence $\varepsilon = T_b^{(k)} - r = -\delta < 0$, and by Part~2 of
+Theorem~\ref{thm:pierce-general}, $T_b^{(k)}$ begins with $[b - k,\; b^2 - kb,\; b^2 - kb + 1]$
+if and only if $Q_2(b_2^2 - 1)\delta < 1$. Because Corollary~\ref{cor:pierce-geom-cheb-jac}(3)
+already covers $b > u_8$, it suffices to analyze $k + 2 \le b \le u_8$. Using
+$b_2 - 1 = b(b - k)$, we have $Q_2(b_2^2 - 1) = b(b - k)^2 b_2(b_2 + 1)$.
+
+\emph{Case 1 ($k + 2 \le b \le u_7$, so $3 \le L \le 7$).}
+Multiplying the lower bound on $\delta$ by $Q_2(b_2^2 - 1)$ gives
+\[
+  Q_2(b_2^2 - 1)\delta
+  > \frac{(b - k)^2 b_2(b_2 + 1)\bigl((b - 1)^2 - 2\bigr)}{b^L}.
+\]
+If $k + 2 \le b < 2k$, then $u_3 = k^2 - 1 \ge 2k$ ($k \ge 3$) forces $L = 3$; since
+$b - k \ge 2$, $b_2 \ge 2k + 5$, and $(b - 1)^2 - 2 \ge (k + 1)^2 - 2 > k^2$, the right-hand side
+exceeds $\frac{4(2k + 5)(2k + 6)k^2}{(2k)^3} > 1$. If $2k \le b \le u_7$, then $b \ge 6$,
+$b - k \ge b/2$, $b_2 > b^2/2$, and $(b - 1)^2 - 2 > b^2/2$, whence
+$Q_2(b_2^2 - 1)\delta > \frac{b^{8 - L}}{32}$. For $3 \le L \le 6$ this is at least
+$b^2/32 \ge 36/32 > 1$, while for $L = 7$ we have $b > u_6 \ge u_6^{(3)} = 144$ and
+$b/32 > 4 > 1$. Thus $Q_2(b_2^2 - 1)\delta > 1$ for all $k + 2 \le b \le u_7$.
+
+\emph{Case 2 ($u_7 < b \le u_8$, so $L = 8$).}
+Here $u_7 = k^6 - 5k^4 + 6k^2 - 1 > k^3$ ($k \ge 3$) and $u_n < k u_{n-1}$, so
+$b \le u_8 < u_9 < k^2 u_7 < b^2$. Consequently $u_8$ and $u_9$ each occupy $2$ base-$b$ digits,
+yielding $\frac{u_8}{b^9} < T_8 < \frac{u_8}{b^9} + \frac{u_9 + 1}{b^{11}}$. Since
+$Q_2(b_2^2 - 1)R_8 = \frac{(b - k)^2(b_2 + 1)(u_8 b - u_7)}{b^6}$, we have
+\[
+  Q_2(b_2^2 - 1)\left(R_8 - \frac{u_8}{b^9}\right) - 1 = \frac{P_k(b)}{b^8},
+  \qquad P_k(b) := A(b)B(b) - b^8,
+\]
+where
+\begin{align*}
+  A(b) &:= (b - k)^2(b_2 + 1) = b^4 - 3k b^3 + (3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2,\\
+  B(b) &:= b^2(u_8 b - u_7) - b_2 u_8 = u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b - u_8.
+\end{align*}
+\begin{itemize}
+  \item \emph{For $u_8 - 3k - 1 \le b \le u_8$:} Since $\delta < R_8 - u_8 b^{-9}$, it suffices
+    to show $P_k(b) < 0$. Because $k(k^2 b + 4b - 2k) > 0$ and $u_8 > 0$, we have
+    $A(b) < b^4 - 3k b^3 + (3k^2 + 2)b^2$ and $B(b) < u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b$.
+    Multiplying these bounds gives
+    \begin{align*}
+      P_k(b) &< b^6\bigl(-b^2 + u_8 b - (3k + 1)u_8 - u_7\bigr) + b^5\bigl((3k^2 + 4k + 2)u_8 + 3k u_7\bigr) \\
+      &\quad - b^3\Bigl(\bigl(3k^2 u_8 + (3k^2 + 2)(u_8 + u_7)\bigr)b - (3k^2 + 2)k u_8\Bigr).
+    \end{align*}
+    The third term is negative since $b > u_7 > k$. In the first term, setting
+    $d := u_8 - b \in [0, 3k + 1]$ gives
+    $-b^2 + u_8 b - (3k + 1)u_8 - u_7 = b(d - 3k - 1) - (3k + 1)d - u_7 \le -u_7$. Since
+    $u_8 < k u_7$ and $u_8 > (k - 1)u_7$ (inductively $u_n/u_{n-1} > k - 1$ for $k \ge 3$),
+    we have $b \ge u_8 - 3k - 1 > (k - 1)u_7 - 3k - 1 > (3k^2 + 4k + 2)k + 3k$ for all
+    $k \ge 3$ (the difference $f(k) := (k - 1)u_7 - 3k - 1 - \bigl((3k^2 + 4k + 2)k + 3k\bigr)$
+    has largest real root $\approx 2.41$ and $f(3) = 612$, giving $744 > 132$ at $k = 3$; for
+    $k \ge 4$, $u_7 > 11k^4$), whence $u_7 b > (3k^2 + 4k + 2)u_8 + 3k u_7$ and $P_k(b) < 0$.
+  \item \emph{For $u_7 + 1 \le b \le u_8 - 3k - 2$:} Using $Q_2(b_2^2 - 1) < b^7$, we obtain
+    $Q_2(b_2^2 - 1)\delta - 1 > \bigl(P_k(b) - (u_9 + 1)b^4\bigr)/b^8$. Meanwhile
+    $(3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2 > 0$ (as $b > u_7 > k^3$) and $k u_8 b - u_8 > 0$, so
+    $A(b) > b^4 - 3k b^3$ and $B(b) > u_8 b^3 - (u_8 + u_7)b^2$, giving
+    \[
+      P_k(b) > b^6\bigl((b - 3k - 1)(u_8 - b - 3k - 1) - (3k + 1)^2 - u_7\bigr) + 3k(u_8 + u_7)b^5.
+    \]
+    By concavity of $b \mapsto (b - 3k - 1)(u_8 - b - 3k - 1)$ on $[u_7 + 1,\, u_8 - 3k - 2]$,
+    the bracket attains its minimum at an endpoint: at $b = u_8 - 3k - 2$ it equals
+    $u_8 - u_7 - 9k^2 - 12k - 4 > k^2$ (for $k = 3$, $987 - 377 - 121 = 489 > 9$; for
+    $k \ge 4$, $u_8 - u_7 > (k - 2)u_7 > 22k^4$), and at $b = u_7 + 1$ it equals
+    $(u_7 - 3k)(u_8 - u_7 - 3k - 2) - (3k + 1)^2 - u_7 > k^2$. Since
+    $u_9 + 1 < k^2 u_7 + 1 < k^2 b^2$, we conclude $P_k(b) > k^2 b^6 > (u_9 + 1)b^4$, so
+    $Q_2(b_2^2 - 1)\delta > 1$.
+\end{itemize}
+This proves the threshold $b \ge u_8^{(k)} - 3k - 1$ is sharp for every $k \ge 3$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:pierce-ce}]
+\textbf{Part 1 (even bases $b = 2m \ge 16$).} For $b \ge 16$, the first five primes $2, 3, 5, 7, 11$
+are single base-$b$ digits and $p_6 = 13 < b$, so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
+$\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
+\begin{enumerate}
+  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathrm{CE}_b > \frac{2}{2m} = \frac{1}{m}$, and
+    $\mathrm{CE}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$.
+    Thus $b_1 = m - 1 = b/2 - 1$ and
+    \[
+      x_2 = 1 - (m-1)\mathrm{CE}_b
+          = \frac{2m^2 + m + 5}{8m^3} - \frac{7(m-1)}{16m^4} - (m-1)\theta_b.
+    \]
+  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$,
+    $(4m - 3)\frac{2m^2 + m + 5}{8m^3} = 1 - \frac{(2m - 15)(m - 1)}{8m^3} < 1$, so $(4m - 3)x_2 < 1$.
+    For the lower bound, the $m^2$ term cancels identically:
+    \[
+      (4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{18m - 10}{8m^3}.
+    \]
+    The subtracted tail satisfies
+    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3}$,
+    and $\frac{7}{4m^2} + \frac{3}{2m^3} < \frac{18m - 10}{8m^3} \iff 14m + 12 < 18m - 10 \iff 4m > 22$,
+    which holds for all $m \ge 6$ (in particular $m \ge 8$). Hence $(4m - 2)x_2 > 1$, giving
+    $b_2 = 4m - 3$ and
+    \[
+      x_3 = 1 - (4m - 3)x_2
+          = \frac{4m^3 - 6m^2 - 19m + 21}{16m^4} + (4m - 3)(m - 1)\theta_b.
+    \]
+  \item \emph{Step 3 ($b_3 = 4m + 6 = 2b + 6$):} Using $\theta_b < \frac{12}{32m^5}$,
+    \[
+      (4m + 6)x_3
+      < 1 - \frac{112m^2 + 30m - 126}{16m^4} + (4m + 6)(4m - 3)(m - 1)\frac{12}{32m^5}
+      < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
+    \]
+    for all $m \ge 8$ (since $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$, giving at most $96m^2/(16m^4)$).
+    For the lower bound, using $\theta_b > \frac{11}{b^5} + \frac{13}{b^6}$ (valid for all $b \ge 14$),
+    \[
+      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4}
+                      + (4m + 7)(4m - 3)(m - 1)\left(\frac{11}{b^5} + \frac{13}{b^6}\right) > 1,
+    \]
+    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the
+    $11/b^5 + 13/b^6$ lower bound for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact
+    rational arithmetic in \texttt{tests/test\_theorems\_v05.py},
+    \texttt{test\_\allowbreak theorem\_\allowbreak pierce\_\allowbreak ce\_\allowbreak step3\_\allowbreak exact\_\allowbreak rational\_\allowbreak check}).
+  \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
+    seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
+    $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
+    $b_1 b_2 b_3 = (b/2 - 1)(2b - 3)(2b + 6) = 2b^3 - b^2 - 15b + 18$ and
+    $1 - b_3 + b_2 b_3 = 4b^2 + 4b - 23$, direct expansion gives
+    \[
+      x_4 = 1 - b_3 x_3
+          = \frac{6}{b^2} + \frac{18}{b^4} + \frac{14}{b^5} + \frac{21}{b^6} - \frac{306}{b^7}
+            - (2b^3 - b^2 - 15b + 18)\phi_b.
+    \]
+    Since $\phi_b < b^{-7}$, the negative terms satisfy
+    $(2b^3 - b^2 - 15b + 18)\phi_b + \frac{306}{b^7} < \frac{2}{b^4} + \frac{306}{b^7} < \frac{18}{b^4} + \frac{14}{b^5}$
+    for all $b \ge 18$, so $x_4 > \frac{6}{b^2}$. Because $b_4 + 1 = \lceil b^2/6 \rceil \ge b^2/6$,
+    we get $(b_4 + 1)x_4 > 1$. Conversely, since $\phi_b > 0$ and $b \ge 18$,
+    $x_4 < \frac{6}{b^2} + \frac{20}{b^4}$, while $b_4 = \lceil b^2/6 \rceil - 1 \le \frac{b^2 - 4}{6}$
+    for every even $b$ (equality when $3 \nmid b$, strictly smaller when $3 \mid b$). Hence
+    \[
+      b_4 x_4 < \frac{b^2 - 4}{6}\left(\frac{6}{b^2} + \frac{20}{b^4}\right)
+              = 1 - \frac{2}{3b^2} - \frac{40}{3b^4} < 1.
+    \]
+    Thus $b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$ for every even $b \ge 18$.
+  \item \emph{Step 5 ($b_5 = (b - 1)(b - 3)$ for even $b \ge 44$ with $6 \nmid b$):} For $b \ge 44$,
+    the first ten primes $2, 3, 5, 7, 11, 13, 17, 19, 23, 29$ are single digits in base $b$, so
+    $\mathrm{CE}_b = \sum_{k=1}^{10} p_k b^{-k} + \eta_b$ with $0 < \eta_b < b^{-10}$. When $6 \nmid b$,
+    $b_4 = (b^2 - 4)/6$, so $B_{1234} := b_1 b_2 b_3 b_4 = \frac{1}{3}b^5 - \frac{1}{6}b^4 - \frac{23}{6}b^3 + \frac{11}{3}b^2 + 10b - 12 < \frac{1}{3}b^5$
+    and direct expansion gives
+    \[
+      x_5 = 1 - b_4 x_4
+          = \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{20}{3b^5} - \frac{28}{3b^6}
+            - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} - \frac{348}{b^{10}}
+            + B_{1234}\eta_b.
+    \]
+    Since $0 < B_{1234}\eta_b < \frac{1}{3b^5}$ and $-\frac{28}{3b^6} - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} < 0$
+    for $b \ge 44$, we obtain $x_5 < \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{19}{3b^5}$.
+    Multiplying by $b_5 = b^2 - 4b + 3$ cancels $b^{-1}$ and $b^{-2}$ identically:
+    \[
+      b_5 x_5 < 1 - \frac{139}{3b^3} + \frac{193}{3b^4} - \frac{19}{b^5} < 1 \qquad (b \ge 44).
+    \]
+    Conversely, since $\eta_b > 0$ and $\frac{28}{3b} + \frac{245}{6b^2} + \frac{348}{b^5} < \frac{1}{3}$
+    for $b \ge 44$, we have $x_5 > \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{7}{b^5}$, and
+    multiplying by $b_5 + 1 = b^2 - 4b + 4$ gives
+    \[
+      (b_5 + 1)x_5 > 1 + \frac{b - 43}{b^3} + \frac{80}{b^4} - \frac{28}{b^5} > 1 \qquad (b \ge 44).
+    \]
+    Hence $b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$ for every even $b \ge 44$ with $6 \nmid b$.
+\end{enumerate}
+
+\textbf{Part 2 (odd bases $b = 2m + 1 \ge 7$).} For $b = 7$, interval certification gives
+$[2, 3, 5, 7]$. For $b \ge 9$, the primes $2, 3, 5, 7$ are single digits in base $b$, so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \psi_b$ with
+$0 < \psi_b < b^{-4}$. Since $\mathrm{CE}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
+($4m^2 + 5m > 4m^2 + 4m + 1$) and $\mathrm{CE}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$,
+we obtain $b_1 = m - 1 = \frac{b-3}{2}$ and
+\[
+  x_2 = 1 - \frac{b-3}{2}\mathrm{CE}_b
+      = \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4} - \frac{b-3}{2}\psi_b.
+\]
+Using $0 < \frac{b-3}{2}\psi_b < \frac{1}{2b^3}$ gives
+$\frac{3}{2b} + \frac{2}{b^2} + \frac{7}{2b^3} < x_2 < \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}$.
+Set $b_2 = \lfloor 2b/3 \rfloor - 1 \le \frac{2b - 3}{3}$. Then for all $b \ge 9$,
+\[
+  b_2 x_2 < \frac{2b - 3}{3}\left(\frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}\right)
+          = 1 - \frac{1}{6b} + \frac{2}{3b^2} + \frac{3}{b^3} - \frac{21}{2b^4}
+          < 1 - \frac{1}{18b} < 1,
+\]
+since $\frac{2}{3b^2} + \frac{3}{b^3} \le \frac{1}{9b}$ for $b \ge 9$. For the lower bound:
+if $b \equiv 0 \pmod 3$, then $b_2 + 1 = \frac{2b}{3}$ and $(b_2 + 1)x_2 > \frac{2b}{3} \cdot \frac{3}{2b} = 1$;
+if $b \equiv 1$ or $2 \pmod 3$, then $b_2 + 1 \ge \frac{2b - 2}{3}$ and
+$(b_2 + 1)x_2 > \frac{2b - 2}{3}\bigl(\frac{3}{2b} + \frac{2}{b^2}\bigr) = 1 + \frac{1}{3b} - \frac{4}{3b^2} > 1$
+for all $b \ge 5$. Hence $b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$ for every odd $b \ge 7$.
+
+For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \theta_b$ ($0 < \theta_b < b^{-5}$):
+\begin{itemize}
+  \item If $b \equiv 5 \pmod 6$ ($b \ge 17$; $b = 11$ gives $[4, 6, 16]$ in \texttt{tests/test\_theorems\_v05.py}),
+    $b_2 = \frac{2b - 4}{3}$ gives
+    $x_3 = 1 - b_2 x_2 = \frac{2}{3b} + \frac{2}{b^3} - \frac{13}{3b^4} + \frac{22}{b^5} + \frac{b^2 - 5b + 6}{3}\theta_b$,
+    so $\frac{2}{3b} < x_3 < \frac{2}{3b} + \frac{7}{3b^3}$. With $b_3 = \frac{3b - 1}{2}$,
+    $b_3 x_3 < 1 - \frac{1}{3b} + \frac{7}{2b^2} - \frac{7}{6b^3} < 1$ for $b \ge 11$ and
+    $(b_3 + 1)x_3 > \frac{3b + 1}{2} \cdot \frac{2}{3b} = 1 + \frac{1}{3b} > 1$.
+  \item If $b \equiv 1 \pmod 6$ ($b \ge 31$; $b \in \{7, 13, 19, 25\}$ are verified in
+    \texttt{tests/test\_theorems\_v05.py}), $b_2 = \frac{2b - 5}{3}$ gives
+    $x_3 = \frac{7}{6b} + \frac{2}{3b^2} + \frac{10}{3b^3} - \frac{8}{3b^4} + \frac{55}{2b^5} + (\frac{b^2}{3} - \frac{11b}{6} + \frac{5}{2})\theta_b$,
+    so $\frac{7}{6b} + \frac{2}{3b^2} < x_3 < \frac{7}{6b} + \frac{2}{3b^2} + \frac{11}{3b^3}$ for $b \ge 13$.
+    With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
+    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{58}{21b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
+    (since $2b > 58$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
+  \item If $b \equiv 3 \pmod 6$ ($b \ge 15$), $b_2 = \frac{2b - 3}{3}$ gives
+    $B_{12} := b_1 b_2 = \frac{b^2}{3} - \frac{3b}{2} + \frac{3}{2} < \frac{b^2}{3}$ and
+    $x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} + \frac{33}{2b^5} + B_{12}\theta_b$.
+    Since $p_6 = 13 < b$, we may write $\theta_b = \frac{13}{b^6} + \phi_b$ with $0 < \phi_b < b^{-6}$,
+    so $0 < B_{12}\phi_b < \frac{1}{3b^4}$ and
+    \[
+      x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{5}{3b^4} - \frac{3}{b^5} + \frac{39}{2b^6} + B_{12}\phi_b.
+    \]
+    Inverting this Laurent series yields
+    $1/x_3 = 6b + 24 + \frac{72}{b} + \frac{252}{b^2} + O(b^{-3})$, whereas
+    $F(b) := \frac{6b(b+1)}{b-3} = 6b + 24 + \frac{72}{b-3} = 6b + 24 + \frac{72}{b} + \frac{216}{b^2} + O(b^{-3})$,
+    so $1/x_3 - F(b) = \frac{36}{b^2} + O(b^{-3}) > 0$ (which is $< \frac{1}{b-3}$ for $b \ge 45$ and
+    strictly $< \frac{6}{b-3}$ for every $b \ge 15$). Explicitly, writing $b - 3 = 6k$ ($k \ge 2$),
+    $q := \lfloor F(b) \rfloor = 6b + 24 + \lfloor 12/k \rfloor$ satisfies
+    $q \le F(b) < F(b) + \frac{6}{b-3} \le q + 1$. Using $0 < B_{12}\phi_b < \frac{1}{3b^4}$,
+    clearing denominators gives
+    \begin{align*}
+      (b - 3) - 6b(b+1)x_3 &> \frac{4b^3 + 26b^2 - 99b - 117}{b^5} > 0 && (b \ge 15),\\
+      (6b^2 + 6b + 6)x_3 - (b - 3) &> \frac{b^5 - 10b^4 - 24b^3 + 89b^2 + 99b + 117}{b^6} > 0 && (b \ge 15),
+    \end{align*}
+    since $b^2 - 10b - 24 = (b-12)(b+2) > 0$ for $b \ge 13$. Thus
+    $q x_3 \le F(b) x_3 < 1 < (F(b) + \frac{6}{b-3}) x_3 \le (q + 1) x_3$, proving
+    $b_3(\mathrm{CE}_b) = \lfloor \frac{6b(b+1)}{b-3} \rfloor$ for all $b \ge 15$ with
+    $b \equiv 3 \pmod 6$ (with $b = 15, 21, 27$ giving $120, 154, 189$ also independently
+    confirmed by direct certification). Since $72/(b-3) = 1$ at $b = 75$ and $0 < 72/(b-3) < 1$
+    for $b \ge 81$, $b_3(\mathrm{CE}_b)$ stabilizes to $6b + 24$ at the sharp threshold $b = 81$.
+\end{itemize}
+\end{proof}
 
 {\raggedright
 \begin{thebibliography}{99}
