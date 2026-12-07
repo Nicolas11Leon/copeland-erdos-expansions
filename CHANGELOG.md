@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased (1.6.0)
+- **`ceexp._backend` (`force_stdlib()` context manager & documentation)**:
+  - Added and documented `ceexp._backend.force_stdlib()` in `docs/api.md` (`**Guarantee:** Testing/benchmarking utility`) to temporarily disable the optional `gmpy2` backend (`_backend.gmpy2 = None`, `_backend.HAS_GMPY2 = False`, `ceexp.expansions.gmpy2 = None`) and restore it on exit for deterministic `stdlib` vs. `gmpy2` differential testing and benchmarking.
+  - **Thread-safety warning:** `force_stdlib()` is **not thread-safe** because it mutates module-level global variables (`_backend.gmpy2`, `_backend.HAS_GMPY2`, `ceexp.expansions.gmpy2`); restrict usage to single-threaded test and benchmark contexts.
+- **`tests/test_properties.py` (Hypothesis backend-invariance properties)**:
+  - Added Hypothesis property tests (`test_property_backend_invariance_decimal_intervals_five_maps`, `test_property_backend_invariance_rational_intervals_five_maps`) verifying that all five built-in maps (`continued_fraction`, `engel`, `pierce`, `luroth`, `greedy_egyptian`) produce bit-for-bit identical certified terms, `terms_sha256`, and `interval_sha256` digests on decimal and rational intervals outside vs. inside `with ceexp._backend.force_stdlib():`.
+- **`benchmarks/bench_batch.py` & `docs/api.md` (`certify_batch` scaling at $10^5$ digits)**:
+  - Added `benchmarks/bench_batch.py` comparing serial (`max_workers=1`) vs. parallel (`max_workers=min(4, os.cpu_count())`) `certify_batch()` execution over 8 constants of `100,000` digits (`3.14x` speedup in `stdlib`: `2.3179 s -> 0.7390 s`; `3.17x` speedup in `gmpy2`: `1.2137 s -> 0.3823 s` across `442,285` terms) alongside a `1,000`-digit control (`0.80x` / `0.74x` due to process-pool spawn/IPC overhead), and documented the measured timings and parallelism break-even criterion in `docs/api.md`.
+
 ## 1.5.0 (2026-12-05)
 Addresses the independent audit findings on cross-environment JSON certificate portability, segmented odd-only prime generation, Paper 4 small-lag blind certification, Paper 3 constructive all-$k$ equality, historical certificate compatibility, guarantee-aware prefix diagnostics, zero-copy certificate comparison, greedy Egyptian cylinder documentation and single-division optimization, base-`b` prefix-doubling, custom-expander certification, certificate schema versioning, `guard` fidelity, boundary consistency, input validation, greedy Egyptian interval certification, verification/hashing memory, and CF block composition, alongside Paper 3/4/5 pre-release polish:
 - **`ceexp.certificate` (Cross-environment portable JSON certificates & GMP fast decimal formatting)**:
