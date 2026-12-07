@@ -124,6 +124,7 @@ jobs:
             texlive-latex-recommended \
             texlive-latex-extra \
             texlive-fonts-recommended \
+            lmodern \
             latexmk
       - name: Compile all 6 papers and fail on Overfull boxes
         run: |
