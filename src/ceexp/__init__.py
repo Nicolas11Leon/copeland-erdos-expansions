@@ -80,7 +80,7 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.6.0.dev0"
+__version__ = "1.6.0"
 
 __all__ = [
     "BLOCK_RULES",

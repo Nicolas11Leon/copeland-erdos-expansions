@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
+import math
 import types
 import unittest
 import warnings
@@ -216,6 +217,134 @@ class TestModularResidues(unittest.TestCase):
                     fractional_modular_residue(2, 3, p) + fractional_modular_residue(4, 3, p),
                     Fraction(p - 1, p),
                 )
+
+    def test_inverse_composite_crt_exceptions_exact_fraction(self) -> None:
+        """Verify Theorem thm:inv-crt: mu_b^{(-1)}(k) = 33/64 at (2,5), 4375/8748 at (3,7), and 1/2 when gcd | 2."""
+
+        def exact_mu_inverse_crt(b: int, k: int) -> tuple[Fraction, int, int]:
+            assert math.gcd(b, k) == 1
+            bk = b**k
+            # Multiplicative order ord_k(b)
+            if k == 1:
+                omega = 1
+            else:
+                cur = b % k
+                omega = 1
+                while cur != 1:
+                    cur = (cur * b) % k
+                    omega += 1
+            d_bk = omega // math.gcd(omega, k)
+            g = math.gcd(k * bk, d_bk)
+            period_l = math.lcm(k * bk, omega)
+
+            total = Fraction(0)
+            unit_count = 0
+            bk_inv_mod_k = pow(bk, -1, k) if k > 1 else 0
+            for p_rep in range(1, period_l + 1):
+                if math.gcd(p_rep, period_l) != 1:
+                    continue
+                c_bk = pow(-(p_rep % bk), -1, bk)
+                if k == 1:
+                    big_c = c_bk
+                else:
+                    # Use positive exponent congruent to k*(1 - p_rep) mod omega
+                    exp_pos = (k * (1 - p_rep)) % omega
+                    c_k = ((pow(b, exp_pos, k) - 1) * pow(p_rep, -1, k)) % k
+                    t_crt = ((c_k - c_bk) * bk_inv_mod_k) % k
+                    big_c = c_bk + bk * t_crt
+                self.assertGreaterEqual(big_c, 1)
+                self.assertLess(big_c, k * bk)
+                total += Fraction(big_c, k * bk)
+                unit_count += 1
+            return total / unit_count, g, unit_count
+
+        # Sharp optimality exceptions (gcd > 2)
+        mu_2_5, g_2_5, phi_2_5 = exact_mu_inverse_crt(2, 5)
+        self.assertEqual(g_2_5, 4)
+        self.assertEqual(phi_2_5, 64)
+        self.assertEqual(mu_2_5, Fraction(33, 64))
+
+        mu_3_7, g_3_7, phi_3_7 = exact_mu_inverse_crt(3, 7)
+        self.assertEqual(g_3_7, 3)
+        self.assertEqual(phi_3_7, 8748)
+        self.assertEqual(mu_3_7, Fraction(4375, 8748))
+
+        # Zero-bias symmetry when gcd(k * b^k, d_b(k)) | 2
+        for b, k in ((2, 3), (2, 7), (2, 9), (3, 5), (5, 3)):
+            mu_val, g_val, _ = exact_mu_inverse_crt(b, k)
+            self.assertLessEqual(g_val, 2)
+            self.assertEqual(mu_val, Fraction(1, 2), f"Expected 1/2 for (b={b}, k={k})")
+
+        # Cross-check zero-wrap-around CRT formula against inverse_modular_residue on actual primes p
+        primes_check = [p for p in ceexp.primes_up_to(100) if p >= 11]
+        for b, k in ((2, 5), (3, 7)):
+            bk = b**k
+            bk_inv_mod_k = pow(bk, -1, k)
+            for p in primes_check:
+                c_bk = pow(-(p % bk), -1, bk)
+                c_k = ((pow(b, k * (1 - p), k) - 1) * pow(p, -1, k)) % k
+                big_c = c_bk + bk * (((c_k - c_bk) * bk_inv_mod_k) % k)
+                expected = Fraction(big_c, k * bk) + Fraction(1, k * bk * p)
+                self.assertEqual(inverse_modular_residue(b, k * p), expected)
+
+    def test_fractional_theorem_independent_oracle_primes_up_to_5000(self) -> None:
+        """Independent oracle of thm:fractional: x-th power residue densities on primes p <= 5,000 for x in {2,3,4}, b in {2,3,5}."""
+        primes_5k = ceexp.primes_up_to(5_000)
+
+        # 1. Brute-force subgroup oracle on p <= 500 without Euler's criterion:
+        #    N_b^{(1/x)}(p) == 1/p  <==>  b mod p in {z^x mod p : 1 <= z < p}
+        primes_500 = [p for p in primes_5k if p <= 500]
+        for x in (2, 3, 4):
+            for p in primes_500:
+                if p % x != 1:
+                    continue
+                xth_power_subgroup = {pow(z, x, p) for z in range(1, p)}
+                self.assertEqual(len(xth_power_subgroup), (p - 1) // x)
+                for b in (2, 3, 5):
+                    if b % p == 0:
+                        continue
+                    val = fractional_modular_residue(b, x, p)
+                    self.assertEqual(val == Fraction(1, p), (b % p) in xth_power_subgroup)
+
+        # 2. Full verification over all splitting primes p <= 5,000 for x in {2, 3, 4}, b in {2, 3, 5}
+        for x in (2, 3, 4):
+            split_primes = [p for p in primes_5k if p % x == 1]
+            for b in (2, 3, 5):
+                usable = [p for p in split_primes if b % p != 0]
+                self.assertGreater(len(usable), 300)
+                count_r_eq_1 = 0
+                count_r_eq_pm1 = 0
+                for p in usable:
+                    val = fractional_modular_residue(b, x, p)
+                    r = pow(b, (p - 1) // x, p)
+                    self.assertEqual(val, Fraction(r, p))
+                    self.assertEqual(pow(r, x, p), 1)
+                    if r == 1:
+                        count_r_eq_1 += 1
+                    if r == p - 1:
+                        count_r_eq_pm1 += 1
+                    # Exact reflection laws from thm:fractional(3)
+                    if x == 3 and r != 1:
+                        self.assertEqual(
+                            val + fractional_modular_residue(b * b, 3, p),
+                            Fraction(p - 1, p),
+                        )
+                    if x == 4 and pow(b, (p - 1) // 2, p) == p - 1:
+                        self.assertEqual(
+                            val + fractional_modular_residue(b**3, 4, p),
+                            Fraction(1),
+                        )
+
+                observed_density = count_r_eq_1 / len(usable)
+                expected_density = 1.0 / x  # None of b in {2,3,5} is a square/cube/4th power in Z
+                self.assertLess(
+                    abs(observed_density - expected_density),
+                    0.035,
+                    f"Density mismatch at x={x}, b={b}: got {observed_density:.5f} vs {expected_density:.5f}",
+                )
+                if x == 4:
+                    observed_neg1_density = count_r_eq_pm1 / len(usable)
+                    self.assertLess(abs(observed_neg1_density - 0.25), 0.025)
 
     def test_partial_and_vectorial_residues(self) -> None:
         bases = (2, 3, 5)
