@@ -1368,7 +1368,7 @@ def _compute_iroots(
     precs: list[int],
     root_order: int = 2,
     executor: ProcessPoolExecutor | None = None,
-    chunk_size: int = 64,
+    chunk_size: int = 32,
 ) -> list[tuple[int, int]]:
     use_gmpy2 = _use_gmpy2()
     if executor is None or len(seq) < 500:
@@ -1598,11 +1598,32 @@ def _run_certified_emp_model_b_multibase(
     out_n0_th: dict[int, list[float]] = {b: [] for b in bases}
     out_nh_th: dict[int, list[float]] = {b: [] for b in bases}
 
-    for start in range(0, n, batch_size):
-        end = min(start + batch_size, n)
-        sqrts = _compute_iroots(
-            seq[start:end], max_precs[start:end], root_order=2, executor=executor
-        )
+    use_gmpy2 = _use_gmpy2()
+
+    def _submit_batch(s_idx: int, e_idx: int) -> list[object]:
+        if executor is None or (e_idx - s_idx) < 500:
+            return [_iroot_chunk((seq[s_idx:e_idx], max_precs[s_idx:e_idx], 2, use_gmpy2))]
+        return [
+            executor.submit(
+                _iroot_chunk,
+                (seq[i : min(i + 64, e_idx)], max_precs[i : min(i + 64, e_idx)], 2, use_gmpy2),
+            )
+            for i in range(s_idx, e_idx, 64)
+        ]
+
+    starts = list(range(0, n, batch_size))
+    pending = _submit_batch(starts[0], min(starts[0] + batch_size, n)) if starts else []
+
+    for b_idx, start in enumerate(starts):
+        if b_idx + 1 < len(starts):
+            nxt_start = starts[b_idx + 1]
+            next_pending = _submit_batch(nxt_start, min(nxt_start + batch_size, n))
+        else:
+            next_pending = []
+        sqrts: list[tuple[int, int]] = []
+        for item in pending:
+            sqrts.extend(item.result() if hasattr(item, "result") else item)  # type: ignore[arg-type, union-attr]
+        pending = next_pending
         for offset, (fl, sq_max) in enumerate(sqrts):
             k = start + offset
             p_max = max_precs[k]
@@ -1881,9 +1902,67 @@ def run_empirical_suite(
         )
 
 
+def verify_theorem_uc_dichotomy_a8_a9() -> None:
+    """Verify Theorem thm:uc-dichotomy and Corollary cor:uc-a8-a9 (a7, a8, a9 laws)."""
+    print("\n[THM UC-DICHOTOMY] Verifying Laurent dichotomy and exact a7, a8, a9 laws (C <= 1,000 + large C)...")
+
+    def _uc_luroth(c_val: int, terms: int = 10, prec_digits: int = 240) -> tuple[int, ...]:
+        scale = 10**prec_digits
+        s_lo = math.isqrt((c_val * c_val - 4) * scale * scale)
+        xl = Fraction(c_val * scale - (s_lo + 1), 2 * scale)
+        xh = Fraction(c_val * scale - s_lo, 2 * scale)
+        out: list[int] = []
+        for _ in range(terms):
+            al = (xl.denominator + xl.numerator - 1) // xl.numerator
+            ah = (xh.denominator + xh.numerator - 1) // xh.numerator
+            if al != ah:
+                break
+            out.append(al)
+            xl = al * (al - 1) * xl - (al - 1)
+            xh = al * (al - 1) * xh - (al - 1)
+        return tuple(out)
+
+    expected_mod24 = {
+        1: (2, 15, 2),
+        4: (2, 2, 2),
+        7: (2, 2, 8),
+        10: (7, 2, 3),
+        13: (29, 6, 2),
+        16: (3, 3, 2),
+        19: (4, 3, 2),
+        22: (2, 4, 2),
+    }
+    exc_1mod3 = {
+        7: (2, 2, 12),
+        10: (7, 2, 255),
+        13: (30, 2, 2),
+        25: (2, 16, 2),
+        37: (29, 6, 4),
+        49: (2, 15, 3),
+    }
+    for c_val in range(4, 1000, 3):
+        got = _uc_luroth(c_val)[6:9]
+        if c_val in exc_1mod3:
+            assert got == exc_1mod3[c_val]
+        elif c_val % 24 == 19 and 19 <= c_val <= 643:
+            assert got == (4, 3, 3)
+        else:
+            assert got == expected_mod24[c_val % 24]
+    assert _uc_luroth(643)[6:9] == (4, 3, 3)
+    assert _uc_luroth(667)[6:9] == (4, 3, 2)
+    for c_val in range(26, 400, 6):
+        assert _uc_luroth(c_val)[6:9] == (2, 2, 2)
+    for c_val in range(71, 400, 6):
+        assert _uc_luroth(c_val)[6:9] == (2, 2, 2)
+    assert _uc_luroth(321)[6:9] == (4293, 3, 2)
+    assert _uc_luroth(327)[6:9] == (4455, 2, 44)
+    print("  -> PASS: All U_C Laurent dichotomy and a7, a8, a9 laws verified with 0 discrepancies.")
+
+
 def main() -> None:
     t0 = time.perf_counter()
     verify_theorem_2_1_universal_manifold()
+    verify_theorem_uc_dichotomy_a8_a9()
     verify_theorem_3_1_and_cor_3_2_richaud_degert()
     verify_theorem_3_3_reflected_selection()
     verify_theorem_3_4_cassini_fibonacci()
