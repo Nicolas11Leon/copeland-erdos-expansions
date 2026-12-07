@@ -8,9 +8,9 @@
 \usepackage{array}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
-  pdftitle={Doubly-Exponential Luroth Traps, Exact Pierce Reflection Involutions, and Formal Laurent Duality in Unit-Fraction Expansions},
+  pdftitle={Doubly-Exponential Luroth Traps, Pierce Reflection, Formal Laurent Duality, and Divisor-Spectrum Menu Densities},
   pdfauthor={Nicol\'as Le\'on Parra},
-  pdfkeywords={Luroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell equation, reflection involution, formal Laurent series, imaginary substitution}
+  pdfkeywords={Luroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Chebyshev polynomials, 2-adic isometry, Pell equation, reflection involution, formal Laurent series, imaginary substitution, divisor spectrum, menu density}
 }
 
 \newtheorem{theorem}{Theorem}
@@ -35,25 +35,28 @@
 \input{tables_generated}
 \input{benchmarks_generated}
 
-\title[Doubly-exponential L\"uroth traps and formal Laurent duality]{Doubly-exponential L\"uroth traps, exact Pierce reflection involutions, and formal Laurent duality in unit-fraction expansions}
+\title[L\"uroth traps, Laurent duality, and menu densities]{Doubly-exponential L\"uroth traps, Pierce reflection, formal Laurent duality, and divisor-spectrum menu densities}
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 4, 2026}
-\subjclass[2020]{Primary 11A67, 11Y60; Secondary 11D09, 11J70, 11K55}
-\keywords{L\"uroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Pell unit, reflection involution, formal Laurent series, substitution $t \mapsto it$}
+\date{December 7, 2026}
+\subjclass[2020]{Primary 11A67, 11Y60; Secondary 11D09, 11J70, 11K55, 11N25}
+\keywords{L\"uroth expansion, Pierce expansion, Engel expansion, invariant trap manifold, Chebyshev polynomials, $2$-adic isometry, Pell unit, reflection involution, formal Laurent series, divisor spectrum, menu density}
 
 \begin{document}
 
 \begin{abstract}
-We establish three structural results on L\"uroth, Pierce, and Engel expansions. First, we
-identify a doubly-exponential \emph{invariant L\"uroth trap manifold}
+We establish three structural bodies of results on L\"uroth, Pierce, and Engel expansions. First,
+we identify a doubly-exponential \emph{invariant L\"uroth trap manifold}
 $y(u) = 1 - (u^2{-}1)\alpha(u)^2$ ($u \ge 2$, $\alpha(u) = u - \sqrt{u^2{-}1}$) satisfying
-$T_L^3(y(u)) = y(2u^2{-}1)$ with digits $(2, 2, 2u^2)$. For $x_m = \sqrt{m^2{-}1} - (m{-}1)$
-($m \ge 2$), the initial run of $2$'s has length $L(m) = \lfloor \log_2(m{-}1)\rfloor + 1$,
-direct entry $T_L^{L+1}(x_m) = y(m)$ occurs \emph{if and only if} $m = 2^r + 1$, and a $2$-adic
-valuation obstruction on the $\sqrt{m^2{-}1}$ coordinate precludes late entry into $y(m)$ for
-$m \neq 2^r + 1$.
+$T_L^3(y(u)) = y(2u^2{-}1)$ with digits $(2, 2, 2u^2)$. We prove that $T_L^3$ on the trap
+manifold is topologically and algebraically conjugate to angle doubling $\theta \mapsto 2\theta$
+via $u_k = \cosh(2^{k-1}\operatorname{arccosh} u) = T_{2^{k-1}}(u)$, explain the parity dichotomy
+for higher Chebyshev degrees $T_n$ (a $2$-adic isometry obstruction ruling out odd-$T_n$ traps
+for $T_L$ versus Pierce angle-tripling $T_3$ and cross-manifold $T_n \to T_2$ L\"uroth injection),
+and classify all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap manifold. For
+$x_m = \sqrt{m^2{-}1} - (m{-}1)$ ($m \ge 2$), direct entry occurs \emph{if and only if}
+$m = 2^r + 1$, with a $2$-adic obstruction precluding late entry into $y(m)$ otherwise.
 
 Second, we prove a piecewise reflection involution $\Phi(\Pierce(x)) = \Pierce(1-x)$ on $(0,1)$
 and give a short self-contained proof of Shallit's cubic recurrence $c_{k+1} = c_k^3 - 3c_k$,
@@ -61,10 +64,12 @@ yielding twin pairs $(c_k{-}1, c_k{+}1)$ in $\Pierce(x_m)$ for every $m \ge 2$.
 
 Third, we establish formal $t \mapsto -t$ Engel--Pierce duality in $\Q((t))$ with an odd-tail
 boundary criterion, analyze its conditional $t \mapsto it$ counterpart across dual classes
-$\pm b^2 \bmod M$, classify the obstruction family $t \pm t^3/(1+ht^4)$ via divisor-counting,
-bijective parametrization, and a $2^{k-1}$ positive-dependence bound for compatible $k$-menus, and
-prove a length-$2$ Engel repetition theorem for alternating odd series including $\sin(1/b)$ and
-$\arctan(1/b)$. Results are certified in exact arithmetic by \texttt{paper3/verify\_paper3.py}.
+$\pm b^2 \bmod M$, prove a universal length-$2$ Engel repetition theorem for alternating odd
+series, and develop in Part~II the divisor-spectrum and menu-density theory of the obstruction
+family $t \pm t^3/(1+ht^4)$: exact divisor-counting laws, bijective $(u, v)$ parametrization,
+explicit counting asymptotics $\#\{2 \le b \le N : b \in S\} = \delta N + E(N)$ with
+$|E(N)| \le R(V)$, and a $2^{k-1}$ positive-dependence bound for compatible $k$-menus. Results
+are certified in exact arithmetic by \texttt{paper3/verify\_paper3.py}.
 \end{abstract}
 
 \maketitle
@@ -92,11 +97,15 @@ contributions established in this paper:
   \item \emph{New contributions.}
     (1)~The invariant L\"uroth trap manifold $y(u)$ with $T_L^3(y(u)) = y(2u^2 - 1)$, the exact
     necessary and sufficient binary selection criterion $m = 2^r + 1$ for direct entry
-    (Theorem~\ref{thm:luroth-trap}), and the $2$-adic obstruction excluding late
-    entry into the fundamental trap $y(m)$ for all $m \neq 2^r + 1$
-    (Theorem~\ref{thm:no-late-fundamental}), together with genuine late-entry examples such as
-    $\varphi - 1 \to y(9)$ and $\fracpart(\sqrt{D})$ for $D \in \{12, 32, 42\}$ and a two-stage
-    algorithmic benchmark (Section~\ref{sec:benchmark}).
+    (Theorem~\ref{thm:luroth-trap}), the topological and algebraic Angle-Doubling Conjugacy
+    $u_k = \cosh(2^{k-1}\operatorname{arccosh} u)$ (Proposition~\ref{prop:angle-doubling}), the
+    Higher Chebyshev Trap $T_n$ Dichotomy contrasting a $2$-adic isometry impossibility theorem for
+    odd $T_n$ in L\"uroth against Pierce angle-tripling $T_3$ and cross-manifold $T_n \to T_2$
+    injection (Theorem~\ref{thm:chebyshev-tn}), the $2$-adic obstruction excluding late entry into
+    $y(m)$ for $m \neq 2^r + 1$ (Theorem~\ref{thm:no-late-fundamental}), and the Classification
+    Proposition characterizing all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap
+    manifold (Proposition~\ref{prop:quad-classification}), together with genuine late-entry
+    examples and a two-stage algorithmic benchmark (Section~\ref{sec:benchmark}).
     (2)~The complete canonical Pierce reflection involution $\Phi$ on all of $(0, 1)$ with
     direct canonicality verification and odd-root application (Lemma~\ref{lem:pierce-reflect}),
     paired with a short self-contained elementary proof of Shallit's cubic Pell--Pierce recurrence
@@ -109,11 +118,12 @@ contributions established in this paper:
     Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
     the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
     divisor parametrization of all simultaneous $3$-digit terminations with its complementary
-    $6 \mid b$ family, fixed-ratio and joint menu asymptotic densities together with the $k$-menu
-    pairwise compatibility and $2^{k-1}$ exponential positive-dependence theorem, and the even-tail
-    survival example $t + t^3/(1 + t^6)$ (Theorems~\ref{thm:obstruction-family},
-    \ref{thm:engel-simultaneous}, \ref{thm:simultaneous-param}, and~\ref{thm:k-menu-bound}, and
-    Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
+    $6 \mid b$ family, quantitative residue-class counting bounds $|E(N)| \le R(V)$ for
+    fixed-ratio, joint, and $k$-menu densities together with the $2^{k-1}$ exponential
+    positive-dependence theorem, and the even-tail survival example $t + t^3/(1 + t^6)$
+    (Theorems~\ref{thm:obstruction-family}, \ref{thm:engel-simultaneous},
+    \ref{thm:simultaneous-param}, and~\ref{thm:k-menu-bound}, Lemma~\ref{lem:residue-counting},
+    and Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
     and~\ref{cor:joint-density}), and the
     universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
     formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with rigorous
@@ -318,6 +328,154 @@ $2m(m^2 - 1)$. Because $a \le m$ and $2^{r+1} \le 2m - 4$,
 so $T_L(z_m) \neq y(m)$ in every case.
 \end{proof}
 
+\begin{proposition}[Angle-Doubling Conjugacy on $\mathcal{T}_2$ and Dyadic $T_{2^r}$ Hierarchy]\label{prop:angle-doubling}
+Let $\mathcal{T}_2 := \{y(u) : u \in \Z_{\ge 2}\} \subset (3/4, 1)$ denote the invariant L\"uroth trap
+manifold, and set $\Theta_2 := \{\operatorname{arccosh}(u) : u \in \Z_{\ge 2}\} = \{-\ln \alpha(u) :
+u \in \Z_{\ge 2}\}$. Define $\Psi : (0, \infty) \to (3/4, 1)$ by
+\[
+  \Psi(\theta) := y(\cosh\theta) = 1 - \sinh^2(\theta)\,e^{-2\theta}
+  = 1 - \frac{(1 - e^{-2\theta})^2}{4}.
+\]
+Then:
+\begin{enumerate}
+  \item $\Psi$ is a smooth strictly decreasing diffeomorphism onto $(3/4, 1)$ (with derivative
+    $\Psi'(\theta) = -e^{-2\theta}(1 - e^{-2\theta}) < 0$) that restricts to a bijection and
+    homeomorphism $\Psi|_{\Theta_2} : \Theta_2 \xrightarrow{\sim} \mathcal{T}_2$.
+  \item Under $\Psi|_{\Theta_2}$, the three-step return map $T_L^3|_{\mathcal{T}_2}$ is
+    topologically and algebraically conjugate to angle doubling $D_2(\theta) := 2\theta$ via the
+    degree-$2$ Chebyshev polynomial $T_2(u) = 2u^2 - 1$:
+    \[
+      \Psi^{-1}\bigl(T_L^3(y(u))\bigr) = 2\,\Psi^{-1}\bigl(y(u)\bigr),
+      \qquad
+      T_L^3\bigl(y(u)\bigr) = y\bigl(T_2(u)\bigr) = \Psi(2\theta)
+      \qquad (u = \cosh\theta \in \Z_{\ge 2}).
+    \]
+  \item Iterating yields the closed-form orbit
+    \[
+      u_k = \cosh\bigl(2^{k-1}\operatorname{arccosh} u\bigr) = T_{2^{k-1}}(u),
+      \qquad
+      T_L^{3(k-1)}\bigl(y(u)\bigr) = y\bigl(\cosh(2^{k-1}\operatorname{arccosh} u)\bigr)
+      \qquad (k \ge 1),
+    \]
+    and in particular $T_L^{3r}(y(u)) = y(T_{2^r}(u))$ for every dyadic Chebyshev degree $n = 2^r$ ($r \ge 1$).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For any $\theta > 0$, writing $u = \cosh\theta > 1$ gives $\sqrt{u^2 - 1} = \sinh\theta$ and
+$\alpha(u) = \cosh\theta - \sinh\theta = e^{-\theta}$. Using $\sinh\theta = (e^\theta - e^{-\theta})/2$,
+\[
+  y(\cosh\theta) = 1 - \sinh^2(\theta)\,e^{-2\theta}
+  = 1 - \frac{(e^\theta - e^{-\theta})^2}{4}\,e^{-2\theta}
+  = 1 - \frac{(1 - e^{-2\theta})^2}{4} \in \left(\tfrac{3}{4}, 1\right).
+\]
+Differentiating with respect to $\theta > 0$ gives
+$\Psi'(\theta) = -e^{-2\theta}(1 - e^{-2\theta}) < 0$, with $\lim_{\theta \downarrow 0} \Psi(\theta) = 1$
+and $\lim_{\theta \to \infty} \Psi(\theta) = 3/4$. Hence $\Psi : (0, \infty) \xrightarrow{\sim} (3/4, 1)$
+is a $C^\infty$ diffeomorphism, and since $\Psi(\Theta_2) = \mathcal{T}_2$, its restriction
+$\Psi|_{\Theta_2} : \Theta_2 \xrightarrow{\sim} \mathcal{T}_2$ is a homeomorphism in the subspace
+topologies.
+
+By Theorem~\ref{thm:luroth-trap}(1), $T_L^3(y(u)) = y(2u^2 - 1) = y(T_2(u))$ for every
+$u \in \Z_{\ge 2}$. Substituting $u = \cosh\theta$ into $T_2(u) = 2\cosh^2\theta - 1 = \cosh(2\theta)$
+gives $\Psi^{-1}(T_L^3(y(u))) = \operatorname{arccosh}(T_2(u)) = 2\theta = 2\,\Psi^{-1}(y(u))$,
+proving topological and algebraic conjugacy to $\theta \mapsto 2\theta$. Induction on $k \ge 1$
+then gives $\Psi^{-1}(T_L^{3(k-1)}(y(u))) = 2^{k-1}\operatorname{arccosh} u$, whence
+$u_k = \cosh(2^{k-1}\operatorname{arccosh} u) = T_{2^{k-1}}(u)$ and
+$T_L^{3r}(y(u)) = y(T_{2^r}(u))$.
+\end{proof}
+
+\begin{theorem}[Higher Chebyshev Traps $T_n$: L\"uroth $2$-Adic Obstruction vs.\ Pierce Angle-Tripling]\label{thm:chebyshev-tn}
+Let $T_n(u) = \cosh(n\operatorname{arccosh} u)$ and
+$U_{n-1}(u) = \sinh(n\operatorname{arccosh} u)/\sinh(\operatorname{arccosh} u)$ denote the
+Chebyshev polynomials of the first and second kinds ($n \ge 2$). Then:
+\begin{enumerate}
+  \item \emph{(L\"uroth $2$-adic impossibility for every odd $n \ge 3$, in particular $T_3(u) = 4u^3 - 3u$.)}
+    For every odd integer $n \ge 3$, $T_n(u) = (-1)^{(n-1)/2} u + 2u P_n(u^2)$ with $P_n \in \Z[u]$
+    and $U_{n-1}(u) \equiv 1 \pmod 2$ identically in $\Z[u]$. Consequently, for all $x, y \in \Z$,
+    \[
+      v_2\bigl(T_n(x) - T_n(y)\bigr) = v_2(x - y),
+    \]
+    so $T_n$ acts as an exact $2$-adic isometry on $\Z_2$ and a bijection on $\Z / 2^M \Z$ for
+    every $M \ge 1$. It follows that there exists \emph{no} algebraic family
+    $Y(u) = \frac{A(u) + B(u)\sqrt{u^2 - 1}}{C(u)}$ ($A, B, C \in \Z[u]$, $B \not\equiv 0$)
+    admitting an integer orbit $u_1 \ge 2$, $u_{k+1} = T_n(u_k)$ ($B(u_k)C(u_k) \neq 0$) with
+    $T_L^{m_k}(Y(u_k)) = Y(u_{k+1})$ ($m_k \ge 1$) for all $k \ge 1$.
+  \item \emph{(Pierce angle-tripling conjugacy for $T_3$ and odd-power $T_{3^r}$.)} By contrast,
+    for the greedy Pierce map $T_P(x) = 1 - \lfloor 1/x \rfloor x$ on
+    $\mathcal{T}_P := \{\alpha(u) : 2u \in \Z_{\ge 3}\}$, the two-step return map satisfies
+    \[
+      T_P^2\bigl(\alpha(u)\bigr) = \alpha(u)^3 = \alpha\bigl(T_3(u)\bigr)
+      \qquad \text{with digits } (2u - 1,\, 2u + 1),
+    \]
+    escaping the L\"uroth $2$-adic obstruction because $(2u - 1)(2u + 1) = 4u^2 - 1 = U_2(u)$ is
+    odd whenever $u \in \Z$. Under $\Phi_P(\alpha(u)) := \operatorname{arccosh}(u) = -\ln\alpha(u)$,
+    $T_P^2|_{\mathcal{T}_P}$ is topologically and algebraically conjugate to angle tripling
+    $\theta \mapsto 3\theta$, yielding $u_k = \cosh(3^{k-1}\operatorname{arccosh} u) = T_{3^{k-1}}(u)$
+    and $T_P^{2r}(\alpha(u)) = \alpha(T_{3^r}(u))$ for all $r \ge 1$.
+  \item \emph{(Cross-manifold $T_n \to T_2$ L\"uroth injection.)} For every integer $n \ge 2$ and
+    every $u \in \Z_{\ge 2}$, set $v := T_n(u)$, $e := v_2(v - 1) \ge 0$, and
+    $m_{\mathrm{odd}} := (v - 1)/2^e$. Then $w_n(u) := 1 - m_{\mathrm{odd}}\,\alpha(u)^n
+    \in \Z[\sqrt{u^2 - 1}] \cap (0, 1)$ enters the $T_2$-trap at step $e + 2$ via
+    $T_L^{e+2}(w_n(u)) = y(T_n(u))$, with complete L\"uroth expansion
+    \[
+      \Luroth\bigl(w_n(u)\bigr) = \bigl[\underbrace{2, \dots, 2}_{e+1},\; T_n(u) + 1,\;
+        2,\; 2,\; 2T_n(u)^2,\; \dots\bigr]
+    \]
+    (for instance, $u = 2, n = 3$ gives $w_3(2) = 1 - 25\alpha(2)^3$ with expansion
+    $[2, 27, 2, 2,\allowbreak 1352,\allowbreak 2, 2,\allowbreak 3650402, \dots]$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) From $T_1(u) = u$, $T_2(u) = 2u^2 - 1$, and $T_n(u) = 2u T_{n-1}(u) - T_{n-2}(u)$, induction
+on odd $n \ge 1$ gives $T_n(u) \equiv -T_{n-2}(u) \pmod{2\Z[u]}$ and hence
+$T_n(u) = (-1)^{(n-1)/2} u + 2u P_n(u^2)$ with $P_n \in \Z[u]$. Likewise, $U_0(u) = 1$,
+$U_1(u) = 2u$, and $U_r(u) = 2u U_{r-1}(u) - U_{r-2}(u)$ give $U_{n-1}(u) \equiv 1 \pmod 2$ for
+every odd $n \ge 3$ and every $u \in \Z$. For any $x, y \in \Z$,
+\[
+  T_n(x) - T_n(y) = (x - y)\left((-1)^{(n-1)/2} + 2\frac{x P_n(x^2) - y P_n(y^2)}{x - y}\right),
+\]
+where the bracketed factor is an odd integer, proving $v_2(T_n(x) - T_n(y)) = v_2(x - y)$. Hence
+$T_n$ is injective---and therefore bijective---on $\Z / 2^M \Z$ for every $M \ge 1$.
+
+Suppose for contradiction that such a family $Y(u) = (A(u) + B(u)\sqrt{u^2 - 1})/C(u)$ and orbit
+$u_{k+1} = T_n(u_k)$ existed. Since $u_k \ge 2$, $u_k^2 - 1$ lies strictly between $(u_k - 1)^2$
+and $u_k^2$ and is non-square, so $1$ and $\sqrt{u_k^2 - 1}$ are $\Q$-linearly independent. Using
+$\sqrt{u_{k+1}^2 - 1} = U_{n-1}(u_k)\sqrt{u_k^2 - 1}$ and the fact that each L\"uroth step
+$T_L(x) = a(a - 1)x - (a - 1)$ multiplies the $\sqrt{u_k^2 - 1}$ coordinate by $a(a - 1) \in 2\Z_{\ge 1}$,
+the relation $T_L^{m_k}(Y(u_k)) = Y(u_{k+1})$ forces
+\[
+  \frac{B(u_{k+1})}{C(u_{k+1})}\,U_{n-1}(u_k) = M_k\,\frac{B(u_k)}{C(u_k)},
+  \qquad M_k = \prod_{j=1}^{m_k} a_{k,j}(a_{k,j} - 1) \in 2^{m_k}\Z_{\ge 1}.
+\]
+Because $v_2(U_{n-1}(u_k)) = 0$ and $v_2(M_k) \ge m_k \ge 1$, taking $2$-adic valuations yields
+\[
+  v_2\bigl(B(u_{k+1})/C(u_{k+1})\bigr) \ge v_2\bigl(B(u_k)/C(u_k)\bigr) + 1 \qquad (\forall\, k \ge 1).
+\]
+On the other hand, setting $M := \max\bigl(v_2(B(u_1)), v_2(C(u_1))\bigr) + 1$, the sequence
+$u_k \bmod 2^M$ is purely periodic because $T_n$ permutes $\Z / 2^M \Z$, so
+$u_{1+p} \equiv u_1 \pmod{2^M}$ for some $p \ge 1$. Thus
+$v_2\bigl(B(u_{1+p})/C(u_{1+p})\bigr) = v_2\bigl(B(u_1)/C(u_1)\bigr)$, a contradiction.
+
+(2) Setting $c = 2u \in \Z_{\ge 3}$ in Proposition~\ref{prop:pell-pierce}(1) gives
+$a = \alpha(u) = (c - \sqrt{c^2 - 4})/2 = u - \sqrt{u^2 - 1}$ (since $\alpha(u) + \alpha(u)^{-1} = 2u$),
+so $T_P^2(\alpha(u)) = \alpha(u)^3 = \alpha(T_3(u))$ with digits $(2u - 1, 2u + 1)$. Since
+$T_3(\cosh\theta) = \cosh(3\theta)$, $\Phi_P$ conjugates $T_P^2|_{\mathcal{T}_P}$ to
+$\theta \mapsto 3\theta$ (homeomorphically on $\operatorname{arccosh}(\tfrac{1}{2}\Z_{\ge 3})$),
+giving $u_k = T_{3^{k-1}}(u)$ and $T_P^{2r}(\alpha(u)) = \alpha(T_{3^r}(u))$.
+
+(3) Since $u \ge 2$ and $n \ge 2$, we have $v = T_n(u) \ge 7$ and
+$\alpha(v) = \alpha(u)^n = v - U_{n-1}(u)\sqrt{u^2 - 1} \in \Z[\sqrt{u^2 - 1}]$. As $m_{\mathrm{odd}}$
+is odd and $2^e m_{\mathrm{odd}} = v - 1$, we have
+$0 < 2^j m_{\mathrm{odd}}\,\alpha(v) \le (v - 1)\alpha(v) < \frac{v - 1}{2v - 1} < \frac{1}{2}$ for
+all $0 \le j \le e$. Thus $w_n(u) = 1 - m_{\mathrm{odd}}\,\alpha(v)$ lies in $(1/2, 1)$ and emits
+$e + 1$ initial digits $2$, arriving at
+$T_L^{e+1}(w_n(u)) = 1 - 2^{e+1} m_{\mathrm{odd}}\,\alpha(v) = 1 - 2(v - 1)\alpha(v) = \alpha(v)(2 - \alpha(v))$.
+By Step~3 of Theorem~\ref{thm:luroth-trap}(1), the next digit is $v + 1 = T_n(u) + 1$ and
+$T_L^{e+2}(w_n(u)) = y(v) = y(T_n(u))$.
+\end{proof}
+
 \subsection{A \texorpdfstring{$2$}{2}-adic obstruction excluding late entry into the fundamental trap}
 
 Theorem~\ref{thm:luroth-trap} characterizes \emph{direct} entry into $y(m)$ at step $L(m) + 1$.
@@ -401,6 +559,63 @@ whose norm equation relates to a Pell solution $u^2 - 1 = K^2 D$:
 Notably, $\varphi - 1 = (\sqrt{5} - 1)/2$ enters $y(9)$ through cylinder $I_4$ rather than
 $I_{10}$, demonstrating that $y(u)$ admits non-canonical preimages under $T_L$.
 \end{remark}
+
+\begin{proposition}[Classification of Quadratic Irrationals Entering the L\"uroth Trap Manifold]\label{prop:quad-classification}
+Let $D > 1$ be a squarefree integer, let $\mathcal{T}_2(D) := \mathcal{T}_2 \cap \Q(\sqrt{D})$ be
+the subset of L\"uroth trap points in $\Q(\sqrt{D})$, and for each $a \in \Z_{\ge 2}$ let
+$\tau_a(y) := \frac{1}{a} + \frac{y}{a(a - 1)}$ be the inverse cylinder branch of $T_L|_{I_a}$. Then:
+\begin{enumerate}
+  \item \emph{(Pell parametrization of $\mathcal{T}_2(D)$.)} A trap point $y(u)$ ($u \in \Z_{\ge 2}$)
+    lies in $\Q(\sqrt{D})$ if and only if $(u, K)$ solves the Pell equation $u^2 - D K^2 = 1$ for
+    some integer $K \ge 1$. Hence $\mathcal{T}_2(D) = \{y(u_j) : j \ge 1\}$ is countably infinite for
+    every squarefree $D > 1$, generated by the fundamental Pell unit $u_1 + K_1\sqrt{D}$, with
+    $y(u_j) = -u_j^2(2u_j^2 - 3) + 2 u_j K_j^3 D\sqrt{D} \in \Z[\sqrt{D}]$.
+  \item \emph{(Exact backward-orbit and arithmetic classification.)} An element
+    $x = \frac{A + B\sqrt{D}}{C} \in \Q(\sqrt{D}) \cap (0, 1)$ ($A, B, C \in \Z$, $C \ge 1$,
+    $\gcd(A, B, C) = 1$, $B \neq 0$) enters $\mathcal{T}_2$ at step $N \ge 0$ with prefix
+    $(a_1, \dots, a_N) \in \Z_{\ge 2}^N$ (i.e., $T_L^N(x) = y(u_j)$) \emph{if and only if}
+    $x = (\tau_{a_1} \circ \cdots \circ \tau_{a_N})(y(u_j)) = \frac{p + y(u_j)}{M}$ for some $j \ge 1$,
+    where $M := \prod_{i=1}^N a_i(a_i - 1)$ ($M = 1, p = 0$ if $N = 0$) and
+    $p \in \{0, \dots, M - 1\}$ is the unique integer with $\frac{p}{M} = \sum_{i=1}^N \frac{1}{a_i \prod_{l=1}^{i-1} a_l(a_l - 1)}$.
+    Equivalently, $x$ satisfies:
+    \[
+      B > 0, \qquad C \mid M, \qquad \frac{M}{C}\, B = 2 u_j K_j^3 D, \qquad
+      \frac{M}{C}\, A - p = -u_j^2(2u_j^2 - 3).
+    \]
+  \item \emph{(Sign obstruction and finite $2$-adic step budget.)} No element with $B < 0$
+    (such as $\alpha(m) = m - \sqrt{m^2 - 1}$) can ever enter $\mathcal{T}_2$. Moreover, for any fixed
+    $x = (A + B\sqrt{D})/C$ with $B > 0$ and any fixed target $y(u_j)$, entry $T_L^N(x) = y(u_j)$
+    requires $B \mid 2 u_j K_j^3 D C$ and bounds the pre-period length by
+    \[
+      N \le v_2(M) = v_2\!\left(\frac{2 u_j K_j^3 D C}{B}\right)
+    \]
+    (recovering the $2$-adic bound of Theorem~\ref{thm:no-late-fundamental} when $x = x_m$ and
+    $u_j = m$).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Writing $u^2 - 1 = K^2 D'$ with $D' > 1$ squarefree, we have
+$y(u) = -u^2(2u^2 - 3) + 2 u K (u^2 - 1)\sqrt{D'}$, which lies in $\Q(\sqrt{D})$ if and only if
+$D' = D$, i.e., $u^2 - D K^2 = 1$ with $u^2 - 1 = K^2 D$. Every squarefree $D > 1$ admits a
+fundamental Pell solution $(u_1, K_1)$ generating infinitely many solutions
+$u_j + K_j\sqrt{D} = (u_1 + K_1\sqrt{D})^j$ ($j \ge 1$).
+
+(2)--(3) Since $\tau_a(y) = \frac{1}{a} + \frac{y}{a(a-1)}$ maps $(0, 1)$ onto $(1/a, 1/(a-1))$
+for $a \ge 3$ and $(1/2, 1)$ for $a = 2$, $\tau_a$ is the exact inverse of $T_L|_{I_a}$ on $(0, 1)$.
+By induction on $N \ge 0$, $(\tau_{a_1} \circ \cdots \circ \tau_{a_N})(y) = (p + y)/M$ with
+$M = \prod_{i=1}^N a_i(a_i - 1) \in 2^N\Z_{\ge 1}$ and $0 \le p \le M - 1$ (specifically $p = 0$ if
+$N = 0$, and $1 \le p \le M - 1$ if $N \ge 1$). Hence $T_L^N(x) = y(u_j)$ with digits
+$(a_1, \dots, a_N)$ holds if and only if $x = (p + y(u_j))/M$. Clearing denominators by $C$ and
+equating rational and $\sqrt{D}$-parts in
+$M(A + B\sqrt{D}) = C(p - u_j^2(2u_j^2 - 3) + 2 u_j K_j^3 D\sqrt{D})$ yields
+$M B = 2 u_j K_j^3 D C$ and $M A - C p = -C u_j^2(2u_j^2 - 3)$. Because
+$M(A + B\sqrt{D})/C = p + y(u_j) \in \Z[\sqrt{D}]$ and $\gcd(A, B, C) = 1$, we have $C \mid M$
+(if a prime power $q^e \parallel C$ failed to divide $M$, then $q$ would divide both $A$ and $B$,
+contradicting $\gcd(A, B, C) = 1$). Since $M, C, 2 u_j K_j^3 D > 0$,
+we get $B > 0$, $(M/C)B = 2 u_j K_j^3 D$, and $(M/C)A - p = -u_j^2(2u_j^2 - 3)$. Finally,
+$M \in 2^N\Z_{\ge 1}$ gives $N \le v_2(M) = v_2(2 u_j K_j^3 D C / B)$.
+\end{proof}
 
 \TableLurothTraps
 
@@ -1276,12 +1491,52 @@ $b_3^{(P)} = \frac{3B}{2} + 1$.
 
 \section{Fixed-Ratio, Joint, and \texorpdfstring{$k$}{k}-Menu Asymptotic Densities}\label{sec:k-menu-densities}
 
+To convert residue-class characterizations into explicit finite-$N$ counting bounds with uniform
+error control, we record the elementary quantitative counting lemma used throughout this section.
+
+\begin{lemma}[Quantitative Residue-Class Counting]\label{lem:residue-counting}
+Let $M \ge 2$ and $R \ge 0$ be integers, and let $S \subset \Z_{\ge 2}$ be the intersection with
+$\Z_{\ge 2}$ of a union of $R$ distinct residue classes modulo~$M$, none of which equals
+$1 \bmod M$. Then for every integer $N \ge 2$, writing $\delta := R/M$,
+\[
+  \#\bigl\{2 \le b \le N : b \in S\bigr\} = \delta\, N + E(N),
+\]
+where the counting error $E(N)$ satisfies the exact bounds
+\[
+  -R\,\{N/M\} \le E(N) \le R\bigl(1 - \{N/M\}\bigr),
+  \qquad\text{and hence}\qquad
+  |E(N)| \le R
+\]
+(with $E(N) = 0$ whenever $R = 0$ or $M \mid N$, and $|E(N)| < R$ strictly whenever $R \ge 1$).
+In particular, $\lim_{N \to \infty} \#\{2 \le b \le N : b \in S\}/N = \delta$ with explicit error
+$|\#\{2 \le b \le N : b \in S\}/N - \delta| \le R/N$.
+\end{lemma}
+
+\begin{proof}
+If $R = 0$, then $S = \varnothing$ and $E(N) = 0$ for all $N \ge 2$. Assume $R \ge 1$, and let
+$r_1, \dots, r_R \in \{2, \dots, M\}$ be the unique representatives of the $R$ residue classes in
+$\{1, \dots, M\}$ (excluding $1$ by hypothesis). Write $N = qM + s$ with $q = \lfloor N/M \rfloor$
+and $s = N \bmod M = M\{N/M\} \in \{0, \dots, M - 1\}$. Because $1 \notin \{r_1, \dots, r_R\}$,
+each class $r_j \bmod M$ appears exactly $q + \mathbf{1}_{r_j \le s}$ times in $[2, N]$, so
+\[
+  \#\{2 \le b \le N : b \in S\}
+  = \sum_{j=1}^R \left(\frac{N - s}{M} + \mathbf{1}_{r_j \le s}\right)
+  = \frac{R}{M}\,N + E(N),
+  \qquad
+  E(N) := \sum_{j=1}^R \bigl(\mathbf{1}_{r_j \le s} - \{N/M\}\bigr).
+\]
+Since $0 \le \mathbf{1}_{r_j \le s} \le 1$, each summand lies in $[-\{N/M\},\, 1 - \{N/M\}]$, yielding
+$-R\{N/M\} \le E(N) \le R(1 - \{N/M\})$. When $M \mid N$, $s = 0$ forces $\mathbf{1}_{r_j \le 0} = 0$
+and $\{N/M\} = 0$, so $E(N) = 0 < R$; when $M \nmid N$, $\{N/M\} \in (0, 1)$, so
+$\max(\{N/M\}, 1 - \{N/M\}) < 1$ and $|E(N)| < R$.
+\end{proof}
+
 \begin{corollary}[Fixed-Ratio Asymptotic Density of Simultaneous $3$-Digit Terminations]\label{cor:ratio-density}
 Fix any coprime positive integers $u, v \ge 1$ ($\gcd(u, v) = 1$), and fix the parameter ratio
 $h/B = u/(u + v)$ (where $B = b^2$). Write the prime factorization
 $u(u + v) = \prod_p p^{e_p}$ and define
 \[
-  A := \prod_p p^{\lceil e_p / 2 \rceil},
+  A := \prod_p p^{\lceil e_p / 2 \rceil} \ge 2,
 \]
 so that $\gcd(A, v) = 1$. Define also $R(v) := \#\{x \bmod v : x^2 \equiv -1 \pmod v\}$, so that
 \[
@@ -1296,14 +1551,17 @@ where $\omega_{\mathrm{odd}}(v)$ denotes the number of distinct odd prime factor
     $\Engel(f_h(1/b))$ and $\Pierce(\tilde{f}_h(1/b))$ at ratio $h/B = u/(u + v)$ occurs for base
     $b \ge 2$ \emph{if and only if} $A \mid b$ and $v \mid (b^2 + 1)$. By the Chinese Remainder
     Theorem, the set of admissible bases $b \ge 2$ is a union of exactly $R(v)$ residue classes
-    modulo $A v$.
-  \item \emph{(Exact natural density.)} The natural density of bases $b \ge 2$ achieving
-    simultaneous $3$-digit termination at fixed ratio $h/B = u/(u + v)$ exists and equals
+    modulo $A v$ (none equal to $1 \bmod A v$, as $A \ge 2$).
+  \item \emph{(Quantitative counting law and natural density.)} For every integer $N \ge 2$,
     \[
-      \delta(u, v) := \lim_{N \to \infty}
-      \frac{\#\{2 \le b \le N : \tfrac{B u}{u + v} \in \mathcal{S}(B)\}}{N}
-      = \frac{R(v)}{A v}.
+      \#\bigl\{2 \le b \le N : \tfrac{B u}{u + v} \in \mathcal{S}(B)\bigr\}
+      = \delta(u, v)\, N + E_{u,v}(N),
+      \qquad \delta(u, v) := \frac{R(v)}{A v},
+      \qquad |E_{u,v}(N)| \le R(v)
     \]
+    (more sharply, $-R(v)\{N/(Av)\} \le E_{u,v}(N) \le R(v)(1 - \{N/(Av)\})$, with $E_{u,v}(N) = 0$
+    when $R(v) = 0$ or $Av \mid N$). Consequently, the natural density exists and equals
+    $\delta(u, v) = R(v)/(A v)$ with rate $O(1/N)$.
   \item \emph{(Explicit example $h = B/6$.)} For $(u, v) = (1, 5)$ ($h = B/6$), one has
     $u(u + v) = 6$, $A = 6$, $v = 5$, and $R(5) = 2$. The admissible bases are precisely the two
     residue classes $b \equiv 12, 18 \pmod{30}$, giving exact natural density
@@ -1341,9 +1599,11 @@ each satisfying $2x_0 \not\equiv 0 \pmod p$ and thus lifting uniquely modulo $p^
 lemma, giving $R(p^a) = 2$. Taking the product over all prime-power factors proves the closed
 formula for $R(v)$ and completes~(1).
 
-For~(2), every block of $A v$ consecutive integers contains exactly $R(v)$ admissible bases, so for
-any $N \ge 2$ the number of admissible bases $b \in [2, N]$ equals $\frac{R(v)}{A v} N + O(1)$.
-Dividing by $N$ and letting $N \to \infty$ gives $\delta(u, v) = R(v)/(A v)$.
+For~(2), since $u, v \ge 1$ imply $u(u + v) \ge 2$, we have $A \ge 2$ and hence $A v \ge 2$ with
+$1 \not\equiv 0 \pmod A$, so $1 \bmod Av$ is never admissible. Applying
+Lemma~\ref{lem:residue-counting} with $M = A v$ and $R = R(v)$ yields
+$\#\{2 \le b \le N : \frac{Bu}{u+v} \in \mathcal{S}(B)\} = \frac{R(v)}{Av} N + E_{u,v}(N)$ with
+$|E_{u,v}(N)| \le R(v)$ and $\delta(u, v) = R(v)/(Av)$.
 
 For~(3), setting $(u, v) = (1, 5)$ gives $u(u + v) = 6 = 2^1 \cdot 3^1$, $A = 6$, $A v = 30$, and
 $R(5) = 2$ (from $x^2 \equiv -1 \pmod 5 \iff x \equiv 2, 3 \pmod 5$). Combining $b \equiv 0 \pmod 6$
@@ -1369,19 +1629,28 @@ Then:
     \[
       L \mid b \qquad \text{and} \qquad V \mid (b^2 + 1).
     \]
-  \item \emph{(Joint natural density.)} The joint natural density of bases $b \ge 2$ achieving
-    simultaneous $3$-digit termination for both $r_1$ and $r_2$ exists and equals
+  \item \emph{(Quantitative joint counting law and natural density.)} For every integer $N \ge 2$,
     \[
-      \delta(r_1, r_2) := \lim_{N \to \infty}
-      \frac{\#\{2 \le b \le N : r_1 B,\, r_2 B \in \mathcal{S}(B)\}}{N}
+      \#\bigl\{2 \le b \le N : r_1 B,\, r_2 B \in \mathcal{S}(B)\bigr\}
+      = \delta(r_1, r_2)\, N + E_{r_1, r_2}(N),
+    \]
+    where
+    \[
+      \delta(r_1, r_2)
       = \begin{cases}
         0, & \text{if $\gcd(L, V) > 1$,}\\[4pt]
         \dfrac{R(V)}{L V}, & \text{if $\gcd(L, V) = 1$,}
       \end{cases}
+      \qquad\text{and}\qquad
+      |E_{r_1, r_2}(N)| \le \begin{cases}
+        0, & \text{if $\gcd(L, V) > 1$,}\\
+        R(V), & \text{if $\gcd(L, V) = 1$,}
+      \end{cases}
     \]
-    where $R(V) = \#\{x \bmod V : x^2 \equiv -1 \pmod V\}$ is given by
-    Corollary~\ref{cor:ratio-density}. In particular, whenever $\gcd(L, V) > 1$, the two ratios
-    $r_1$ and $r_2$ are mutually exclusive across all bases $b \ge 2$.
+    with $R(V) = \#\{x \bmod V : x^2 \equiv -1 \pmod V\}$ given by Corollary~\ref{cor:ratio-density}
+    (and $E_{r_1, r_2}(N) = 0$ whenever $R(V) = 0$ or $LV \mid N$). In particular, whenever
+    $\gcd(L, V) > 1$, the two ratios $r_1$ and $r_2$ are mutually exclusive across all bases
+    $b \ge 2$.
   \item \emph{(Finite arithmetic-probability menu $\{1/3, 2/3, 1/6\}$.)} Consider the ratio menu
     $\mathcal{M} = \{1/3, 2/3, 1/6\}$, corresponding to $(u, v) = (1, 2)$, $(2, 1)$, and $(1, 5)$
     with CRT parameters $(A, v) = (3, 2)$, $(6, 1)$, and $(6, 5)$ and individual densities $1/6$,
@@ -1418,9 +1687,10 @@ $p \mid 1$, a contradiction. Therefore no base $b \ge 2$ admits both $r_1$ and $
 as in Corollary~\ref{cor:ratio-density}, the Chinese Remainder Theorem gives a bijection between
 $\{b \bmod LV : L \mid b,\; b^2 \equiv -1 \pmod V\}$ and $\{x \bmod V : x^2 \equiv -1 \pmod V\}$,
 so the simultaneously admissible bases $b \ge 2$ form a union of exactly $R(V)$ residue classes
-modulo $LV$. Every block of $LV$ consecutive integers contains exactly $R(V)$ admissible bases,
-whence $\#\{2 \le b \le N : r_1 B, r_2 B \in \mathcal{S}(B)\} = \frac{R(V)}{LV} N + O(1)$ and
-$\delta(r_1, r_2) = R(V)/(LV)$.
+modulo $LV$ (none equal to $1 \bmod LV$, since $L \ge A_1 \ge 2$). Applying
+Lemma~\ref{lem:residue-counting} with $M = LV$ and $R = R(V)$ yields
+$\#\{2 \le b \le N : r_1 B, r_2 B \in \mathcal{S}(B)\} = \frac{R(V)}{LV} N + E_{r_1,r_2}(N)$ with
+$|E_{r_1,r_2}(N)| \le R(V)$ and $\delta(r_1, r_2) = R(V)/(LV)$.
 
 For~(3), the menu $\mathcal{M} = \{1/3, 2/3, 1/6\}$ corresponds to $(u, v) = (1, 2), (2, 1), (1, 5)$
 with $u(u + v) = 3, 6, 6$, yielding $(A, v) = (3, 2), (6, 1), (6, 5)$ respectively.
@@ -1460,9 +1730,14 @@ and let $\delta(r_1, \dots, r_k) := \lim_{N \to \infty}
 \frac{\#\{2 \le b \le N : r_i B \in \mathcal{S}(B) \text{ for all } 1 \le i \le k\}}{N}$
 ($B = b^2$). Then:
 \begin{enumerate}
-  \item \emph{(Pairwise-to-global compatibility criterion.)} A base $b \ge 2$ satisfies
-    $r_i B \in \mathcal{S}(B)$ for all $1 \le i \le k$ if and only if $L \mid b$ and
-    $V \mid (b^2 + 1)$. Moreover, the joint natural density exists and satisfies
+  \item \emph{(Pairwise-to-global compatibility criterion and quantitative counting error.)} A base
+    $b \ge 2$ satisfies $r_i B \in \mathcal{S}(B)$ for all $1 \le i \le k$ if and only if $L \mid b$
+    and $V \mid (b^2 + 1)$. Moreover, for every integer $N \ge 2$,
+    \[
+      \#\bigl\{2 \le b \le N : r_i B \in \mathcal{S}(B) \text{ for all } 1 \le i \le k\bigr\}
+      = \delta(r_1, \dots, r_k)\, N + E(N),
+    \]
+    where
     \[
       \begin{aligned}
         \delta(r_1, \dots, r_k) > 0
@@ -1472,7 +1747,9 @@ and let $\delta(r_1, \dots, r_k) := \lim_{N \to \infty}
       \end{aligned}
     \]
     Whenever $\gcd(L, V) = 1$, we have $\delta(r_1, \dots, r_k) = R(V)/(LV)$ with
-    $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$.
+    $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$ and $|E(N)| \le R(V)$ (strictly $< R(V)$ when
+    $LV \nmid N$, and $E(N) = 0$ when $LV \mid N$); whenever $\gcd(L, V) > 1$, $\delta = 0$ and
+    $E(N) = 0$.
   \item \emph{(Exponential positive-dependence lower bound.)} Whenever the menu is compatible
     ($\gcd(L, V) = 1$), a global parity dichotomy holds: either every $v_i$ is odd and
     $2 \mid A_i$ for all $i$, or every $v_i = 2 v_i'$ with $v_i'$ odd and $A_i$ odd for all
@@ -1521,8 +1798,10 @@ $\nu_2(V) = \max_i \nu_2(v_i) \le 1$ (so $4 \nmid V$) and every odd prime dividi
 some $v_i$ and is therefore $\equiv 1 \pmod 4$; hence $R(V) = 2^{\omega_{\mathrm{odd}}(V)} > 0$.
 By the Chinese Remainder Theorem, reduction modulo $V$ yields a bijection between
 $\{b \bmod LV : L \mid b,\, b^2 \equiv -1 \pmod V\}$ and $\{x \bmod V : x^2 \equiv -1 \pmod V\}$,
-so the admissible bases $b \ge 2$ form $R(V)$ residue classes modulo $LV$, giving
-$\delta(r_1, \dots, r_k) = R(V)/(LV) > 0$. Finally, a prime $p$ divides $\gcd(L, V)$ if and only
+so the admissible bases $b \ge 2$ form $R(V)$ residue classes modulo $LV$ (none equal to
+$1 \bmod LV$, since $L \ge A_1 \ge 2$). Applying Lemma~\ref{lem:residue-counting} with $M = LV$
+and $R = R(V)$ yields $\#\{2 \le b \le N : r_i B \in \mathcal{S}(B)\ \forall i\} = \frac{R(V)}{LV} N + E(N)$
+with $|E(N)| \le R(V)$ and $\delta(r_1, \dots, r_k) = R(V)/(LV) > 0$. Finally, a prime $p$ divides $\gcd(L, V)$ if and only
 if $p \mid A_i$ for some $i$ and $p \mid v_j$ for some $j$, so
 $\gcd(L, V) = 1 \iff \gcd(A_i, v_j) = 1$ for all $1 \le i, j \le k$. Since $\gcd(A_i, v_i) = 1$
 for every $i$, we have $\gcd(\operatorname{lcm}(A_i, A_j), \operatorname{lcm}(v_i, v_j)) = 1
@@ -1622,13 +1901,17 @@ Theorem~\ref{thm:k-menu-bound}(3) for every $k \ge 2$ (and $k = 1$ is trivial).
 \section{Computational Verification and Reproducibility}\label{sec:verify}
 
 All theorems, edge cases, benchmarks, and tables in Parts~I--II of this paper are verified
-with zero floating-point arithmetic by the standalone script \texttt{paper3/verify\_paper3.py},
-which imports only Python's standard library (\texttt{fractions.Fraction}, \texttt{math.isqrt})
-and the repository's formal Laurent engine \texttt{ceexp.laurent}. By default, running
-\texttt{PYTHONPATH=src python3 paper3/verify\_paper3.py} from the repository root regenerates only
-the deterministic mathematical tables in \texttt{paper3/tables\_generated.tex} while reporting
-wall-clock and memory benchmarks on \texttt{stdout} (passing \texttt{--write-benchmarks} updates
-\texttt{paper3/benchmarks\_generated.tex}). It verifies with $0$ errors:
+with zero floating-point arithmetic by the standalone script
+\texttt{paper3/\allowbreak verify\_paper3.py}, which imports only Python's standard library
+(\texttt{fractions.Fraction}, \texttt{math.isqrt}) and the repository's formal Laurent engine
+\texttt{ceexp.laurent}. Both generated \LaTeX{} files
+(\texttt{paper3/\allowbreak tables\_generated.tex} and
+\texttt{paper3/\allowbreak benchmarks\_generated.tex}) are tracked
+directly in the repository so \texttt{pdflatex} compiles cleanly from a fresh checkout without
+re-running benchmarks; running \texttt{PYTHONPATH=src python3 paper3/\allowbreak verify\_paper3.py}
+from the repository root regenerates the deterministic tables while printing benchmarks to
+\texttt{stdout} (passing \texttt{--write-benchmarks} updates
+\texttt{paper3/\allowbreak benchmarks\_generated.tex}). It verifies with $0$ errors:
 \begin{itemize}
   \item \emph{Independent pure-Python formal Laurent \& menu oracle (zero calls to
     \texttt{ceexp.laurent}):} an independent \texttt{Fraction}-and-tuple Laurent expansion and
@@ -1638,12 +1921,19 @@ wall-clock and memory benchmarks on \texttt{stdout} (passing \texttt{--write-ben
     $\operatorname{artanh}/\arctan$, mod-$3$ flip and non-boundary shift, $f_h$, and even/odd-tail
     families $s_u \in \{2, 3, 4\}$), and Theorem~\ref{thm:k-menu-bound}(3) across $16$ Case~1/Case~2
     equality, strict inequality, and incompatible $k$-menus ($k \in \{2, 3, 4\}$).
-  \item \emph{Theorems~\ref{thm:luroth-trap}--\ref{thm:no-late-fundamental}:} L\"uroth cylinder
+  \item \emph{Theorems~\ref{thm:luroth-trap}, \ref{thm:chebyshev-tn}, and~\ref{thm:no-late-fundamental}
+    and Propositions~\ref{prop:angle-doubling} and~\ref{prop:quad-classification}:} L\"uroth cylinder
     boundaries $I_2 = [1/2, 1]$ and $I_a = [1/a, 1/(a-1))$ ($2 \le a \le 20$); exact L\"uroth
     orbits of $x_m$ for $2 \le m \le 35$; Case~4 of Theorem~\ref{thm:no-late-fundamental} for
     $m = 2^{r+1} - 1$ ($2 \le r \le 15$); $300$-step exact searches for all $42$ non-$(2^r + 1)$
-    values in $2 \le m \le 49$ ($0$ hits on any $y(u_j)$); and all four late-entry examples in
-    Remark~\ref{rem:late-entry}.
+    values in $2 \le m \le 49$ ($0$ hits on any $y(u_j)$); all four late-entry examples in
+    Remark~\ref{rem:late-entry}; exact angle-doubling conjugacy $u_k = T_{2^{k-1}}(u)$ across
+    $95$ $(u, k)$ states ($2 \le u \le 20$, $1 \le k \le 5$) and dyadic $T_{2^r}$ returns;
+    symbolic $T_n(u) \equiv \pm u \pmod 2$, $U_{n-1}(u) \equiv 1 \pmod 2$, and bijection mod $2^M$
+    ($1 \le M \le 6$) for odd $n \in \{3, 5, 7, 9\}$ alongside $70$ exact Pierce $T_3$/$T_{3^r}$
+    states ($3 \le 2u \le 30$) and $27$ cross-manifold $w_n(u) \to y(T_n(u))$ injections
+    ($2 \le u \le 10$, $n \in \{3, 4, 5\}$); and $63$ quadratic-classification round-trip
+    preimage, $2$-adic budget, and negative-$B$ non-entry checks across $D \in \{2, 3, 5, 7, 11\}$.
   \item \emph{Lemma~\ref{lem:pierce-reflect} and Proposition~\ref{prop:pell-pierce}:} all endpoints $1/k$
     ($2 \le k \le 100$), all $3{,}043$ reduced fractions $p/q \in (0, 1)$ with $q \le 100$, the
     cubic Pierce recurrence for $c = 3$ and $2 \le m \le 35$, and $9$ certified odd-root pairs
@@ -1664,10 +1954,11 @@ wall-clock and memory benchmarks on \texttt{stdout} (passing \texttt{--write-ben
     equal-third-digit midpoints, $33$ odd-multiple-of-$3$ off-midpoints, $33$ complementary
     $6 \mid b$ pairs including $b = 6 \implies 110, 55$, $199$ cubic $h = b$ and regime-flip
     pairs, plus $O(\sqrt{B})$ divisor-counting and bijective $(u, v)$ enumeration speedup
-    benchmarks over direct pair scan); full-period $A v$ residue-class and $R(v)$ density
-    verification across all $255$ coprime pairs $1 \le u, v \le 20$ together with all $66$
-    admissible bases ($b \equiv 12, 18 \pmod{30}$) for $h = B/6$ in $2 \le b \le 1{,}000$
-    (Corollary~\ref{cor:ratio-density}); full-period $\operatorname{lcm}(L, V)$ joint-density
+    benchmarks over direct pair scan); full-period $A v$ residue-class, $R(v)$ density, and
+    explicit counting error $|E(N)| \le R(v)$ verification across all $255$ coprime pairs
+    $1 \le u, v \le 20$ together with all $66$ admissible bases ($b \equiv 12, 18 \pmod{30}$) for
+    $h = B/6$ in $2 \le b \le 1{,}000$ (Lemma~\ref{lem:residue-counting} and
+    Corollary~\ref{cor:ratio-density}); full-period $\operatorname{lcm}(L, V)$ joint-density
     verification across all $276$ distinct pairs of the first $24$ coprime ratios
     ($172$ with $\gcd(L, V) > 1$, $54$ with $\gcd(L, V) = 1$ and $R(V) = 0$, $50$ positive
     densities, $76$ period bases) together with the $\{1/3, 2/3, 1/6\}$ period-$30$ histogram

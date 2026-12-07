@@ -1840,6 +1840,98 @@ def verify_certified_vs_simulation_crossover() -> None:
     )
 
 
+def verify_new_lemmas_and_bounds() -> None:
+    """Verify Prop. comp-bound, Lemma general-certified-bracket, and generalized Theorem 3."""
+    print("\n" + "=" * 98)
+    print("PART 5: UNCONDITIONAL COMPLEMENT BOUND, GENERAL CERTIFIED BRACKET & GENERALIZED RATCHET")
+    print("=" * 98)
+
+    # 1. Proposition prop:comp-bound (disjoint prime multiples & exact inequality)
+    for b in (2, 3, 10):
+        for N in (5_000, 10_000):
+            primes = sieve_primes(N)
+            prime_set = set(primes)
+            covered: set[int] = set()
+            disjoint_count = 0
+            seen_disjoint: set[int] = set()
+            k_max = int(math.log(N, b))
+            for k in range(1, k_max + 1):
+                if b**k >= N * k:
+                    break
+                # Largest prime factor of k
+                lpf_k = 1
+                tmp = k
+                d = 2
+                while d * d <= tmp:
+                    while tmp % d == 0:
+                        lpf_k = d
+                        tmp //= d
+                    d += 1
+                if tmp > 1:
+                    lpf_k = tmp
+                p_min_cov = max(lpf_k, (b**k) // k)
+                p0_disjoint = max(k_max, (b**k) // k)
+                for p in primes:
+                    if p > N // k:
+                        break
+                    if p > p_min_cov:
+                        covered.add(k * p)
+                    if p > p0_disjoint:
+                        n_val = k * p
+                        assert n_val not in seen_disjoint
+                        seen_disjoint.add(n_val)
+                        disjoint_count += 1
+            comp_sum = Fraction(0)
+            for n in range(1, N + 1):
+                if n not in covered:
+                    comp_sum += Fraction(pow(b, n, n), n) - Fraction(1, 2)
+            delta_comp = abs(comp_sum) / N
+            bound = Fraction(1, 2) - Fraction(disjoint_count, 2 * N)
+            assert delta_comp <= bound < Fraction(1, 2), f"Failed comp-bound b={b}, N={N}"
+            assert seen_disjoint <= covered
+            _ = prime_set
+
+    # 2. Lemma lem:general-certified-bracket on exact geometric sequence z_n = (3/4)^n
+    r = Fraction(3, 4)
+    M = 20
+    B_lo = sum((r ** (2 * n)) for n in range(1, M))
+    delta_B = (r ** (2 * M)) / (1 - r * r)
+    for h in (1, 2, 4, 8):
+        A_lo = sum((r ** (2 * n + h)) for n in range(1, M))
+        delta_A = (r ** (2 * M + h)) / (1 - r * r)
+        lo_br = A_lo / (B_lo + delta_B)
+        hi_br = (A_lo + delta_A) / B_lo
+        exact_rho = r**h
+        assert lo_br <= exact_rho <= hi_br
+        width = hi_br - lo_br
+        bound_w = delta_A / B_lo + (A_lo * delta_B) / (B_lo * B_lo)
+        assert width <= bound_w
+
+    # 3. Generalized Lemma thm:3 on non-prime sequences: odd composites and Fibonacci numbers
+    odd_composites = [n for n in range(9, 400, 2) if any(n % d == 0 for d in range(3, math.isqrt(n) + 1))]
+    fibs: list[int] = [2, 3]
+    while len(fibs) < 28:
+        fibs.append(fibs[-1] + fibs[-2])
+    for name, seq0 in (("odd_composites", odd_composites), ("fibonacci", fibs)):
+        max_init = max(seq0)
+        for b in (6, 10):
+            seq = list(seq0)
+            steps = 0
+            while seq:
+                steps += 1
+                D = 0
+                nxt: list[int] = []
+                for x in seq:
+                    D += len(digits_in_base(x, b))
+                    y = pow(b, D, x)
+                    if y > 0:
+                        nxt.append(y)
+                assert not nxt or max(nxt) < max(seq)
+                seq = nxt
+            assert 1 <= steps <= max_init, f"{name} b={b}: steps={steps} > {max_init}"
+    print("[EXACT PASS] Prop. comp-bound, Lemma general-certified-bracket, and generalized Theorem 3 verified (0 errors).")
+
+
 def main() -> None:
     t0 = time.perf_counter()
     verify_theorem_1()
@@ -1847,6 +1939,7 @@ def main() -> None:
     verify_theorem_3()
     verify_prop_covered_independent()
     verify_certified_vs_simulation_crossover()
+    verify_new_lemmas_and_bounds()
     print(f"\nALL PAPER 4 VERIFICATIONS PASSED in {time.perf_counter() - t0:.2f}s.")
 
 
