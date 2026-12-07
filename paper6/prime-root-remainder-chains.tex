@@ -55,7 +55,7 @@
 \begin{abstract}
 We investigate square-root and cube-root arithmetic across the five certified expansion maps of \texttt{ceexp} (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
 
-First, we give a five-map characterization of the hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$, $|C|>2$), unifying predictable Pierce expansions, quadratic Engel and Sylvester reciprocal series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$) with closed-form $(a_4,a_5,a_6)$ across all residue classes modulo~$3$ (including $(a_6,a_7)=(2,2)$ for $C\equiv 2\pmod 6$, $C\ge 8$, and $a_6=3$ for $C\equiv 5\pmod 6$, $C\ge 11$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; reflected complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
+First, we give a five-map characterization of the hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$, $|C|>2$), unifying predictable Pierce expansions, quadratic Engel and Sylvester reciprocal series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$) with closed-form $(a_4,a_5,a_6)$ across all residue classes modulo~$3$ (plus a periodic modulo-$24$ law for $a_7$ when $C\equiv 1\pmod 3$ with unique exception $C=13$, $(a_6,a_7)=(2,2)$ for $C\equiv 2\pmod 6$, $C\ge 8$, and $a_6=3$ for $C\equiv 5\pmod 6$, $C\ge 11$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; reflected complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
 
 Second, we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending the modular residue operator $N_b$)---proving exact telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ stochastic heuristics. We prove a Cassini obstruction ruling out $3$-way independence for $\{\sqrt{F_n}\}$ and, via the classical Lucas identity $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, we prove $\mu(\Pcf^{\mathrm{cf}})=2$ and verify $55$ SHA-256 \texttt{ceexp} certificates.
 \end{abstract}
@@ -166,11 +166,18 @@ Then all five classical expansions of $u$ satisfy the following exact laws:
         \end{equation}
         and fourth digit $a_4 = \lfloor C/3 \rfloor + 1$.
       \item The digits $(a_4, a_5, a_6)$ are determined in closed form across all residue classes
-        modulo~$3$ for $C \ge 4$ (with $a_7$ also fixed when $C \equiv 2 \pmod 6$):
+        modulo~$3$ for $C \ge 4$, together with $a_7$ when $C \equiv 1 \pmod 3$ or $C \equiv 2 \pmod 6$:
         \begin{itemize}
           \item if $C \equiv 0 \pmod 3$ ($C \ge 6$), then $(a_4, a_5, a_6) = (\frac{C}{3} + 1,\, 2,\, 3)$;
           \item if $C \equiv 1 \pmod 3$ ($C \ge 4$), then $(a_4, a_5, a_6) = \bigl(\frac{C+2}{3},\, 3,\,
-            \bigl\lceil \frac{36C^2 - 6C - 107}{144} \bigr\rceil\bigr)$;
+            \bigl\lceil \frac{36C^2 - 6C - 107}{144} \bigr\rceil\bigr)$; moreover, setting
+            $r(C) := (36C^2 - 6C - 107) \bmod 144$, every $C \ne 13$ satisfies
+            \[
+              a_7 = \left\lceil \frac{144}{144 - r(C)} \right\rceil,
+            \]
+            which is purely periodic modulo~$24$ with $(C \bmod 24) \mapsto a_7$ given by
+            $1 \mapsto 2$, $4 \mapsto 2$, $7 \mapsto 2$, $10 \mapsto 7$, $13 \mapsto 29$,
+            $16 \mapsto 3$, $19 \mapsto 4$, $22 \mapsto 2$ (and unique exception $C = 13 \mapsto a_7 = 30$);
           \item if $C \equiv 2 \pmod 6$ ($C \ge 8$, even), then
             $(a_4, a_5, a_6, a_7) = \bigl(\frac{C+1}{3},\, \frac{3C+8}{2},\, 2,\, 2\bigr)$;
           \item if $C \equiv 5 \pmod 6$ ($C \ge 11$, odd), then
@@ -297,6 +304,56 @@ than $4.1 < 6$). Thus $A(C) - \frac{1}{144} < \frac{1}{x_5} < A(C)$, so the nega
 correction never crosses an integer and
 $a_6 = \bigl\lceil \frac{36C^2 - 6C - 107}{144} \bigr\rceil$ holds for all $C \equiv 1 \pmod 3$, $C \ge 4$.
 
+To determine $a_7$ for $C \equiv 1 \pmod 3$, put $r(C) := (36C^2 - 6C - 107) \bmod 144$,
+$m := 144 - r(C)$, and $f := \lceil A(C) \rceil - A(C) = m/144$. Writing $C = 24q + c_0$ with
+$c_0 \in \{1, 4, 7, 10, 13, 16, 19, 22\}$ gives $36C^2 - 6C \equiv 36c_0^2 - 6c_0 \pmod{144}$
+(since $144 \mid 36 \cdot 48$ and $144 \mid 6 \cdot 24$), so $r(C)$, $m$, and
+$a_7^* := \lceil 144/m \rceil$ depend only on $C \bmod 24$:
+\begin{align*}
+  (c_0, m, a_7^*) \in \bigl\{&(1,77,2),\, (4,131,2),\, (7,113,2),\, (10,23,7),\\
+  &(13,5,29),\, (16,59,3),\, (19,41,4),\, (22,95,2)\bigr\}.
+\end{align*}
+None of the eight values of $m$ divides $144$, so $1/f = 144/m$ is never an integer and
+$f \in \bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$.
+Since $a_6 = \lceil A(C) \rceil = A(C) + f$, the L\"uroth remainder $x_6 = (a_6 - 1)(a_6 x_5 - 1)$
+satisfies
+\[
+  x_6 = (A + f - 1)\bigl(f x_5 + (A x_5 - 1)\bigr),
+  \qquad
+  x_6 - f = (A + 2f - 1)(A x_5 - 1) - f(1 - f)x_5,
+\]
+where we write $A = A(C)$. Because $A x_5 - 1 > 0$, $A + 2f - 1 > 0$, $0 < f < 1$, and $x_5 > 0$,
+the two terms on the right have opposite signs, whence
+\[
+  -f(1 - f)x_5 \;<\; x_6 - f \;<\; (A + 2f - 1)(A x_5 - 1).
+\]
+Assume first that $C \ge 37$, so $0 < u \le u_{37} = \frac{37 - \sqrt{1365}}{2} < 0.028$.
+From $144A - 36u^{-2} = -6u^{-1} - 35 - 6u + 36u^2 < 0$ and $2f - 1 < 1$, we have
+$A + 2f - 1 < \frac{1}{4}u^{-2} + 1 < 0.251\,u^{-2}$, while the exact identity above yields
+$216(A x_5 - 1) < u^3(1 + 54u + 111u^3 + 73u^6 + 36u^8) < 2.52\,u^3$ and
+$x_5 < 4.03\,u^2 < 0.0032$. Consequently,
+\[
+  0 < (A + 2f - 1)(A x_5 - 1) < \frac{0.251 \cdot 2.52}{216}\,u < 8.4 \times 10^{-5}
+  < \frac{1}{1008} \le \frac{1}{a_7^* - 1} - f
+\]
+for every residue class $c_0$. For the lower bound, when $c_0 \ne 13$ we have
+$f - \frac{1}{a_7^*} \in \{\frac{5}{144},\allowbreak \frac{59}{144},\allowbreak \frac{41}{144},\allowbreak \frac{17}{1008},\allowbreak
+\frac{11}{144},\allowbreak \frac{5}{144},\allowbreak \frac{23}{144}\} \ge \frac{1}{144}$ whereas
+$f(1 - f)x_5 \le \frac{1}{4} x_5 < 8 \times 10^{-4} < \frac{1}{144}$; when $c_0 = 13$
+($m = 5$, $a_7^* = 29$), we have
+$f(1 - f)x_5 = \frac{5 \cdot 139}{144^2}x_5 < 1.1 \times 10^{-4} < \frac{1}{4176} = \frac{5}{144} - \frac{1}{29}$.
+Thus $x_6 \in \bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$ and $a_7 = a_7^*$ for all $C \ge 37$.
+
+Finally, we check the $11$ remaining bases $4 \le C \le 34$ ($C \equiv 1 \pmod 3$) directly in
+$\Q(\sqrt{C^2 - 4})$: at $C = 4, 7, 10, 16, 19, 22, 25, 28, 31, 34$, $x_6$ rounds to
+$0.889085$, $0.771190$, $0.154809$, $0.406171$, $0.282657$, $0.658022$, $0.533257$, $0.909420$, $0.784115$, $0.159342$,
+lying strictly inside $\bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$ and confirming
+$a_7 = a_7^* \in \{2, 2, 7, 3, 4, 2, 2, 2, 2, 7\}$ respectively. At the sole remaining value
+$C = 13$ ($m = 5$, $f = \frac{5}{144}$, $\lceil A(13) \rceil = 42$), the negative term
+$-f(1-f)x_5 \approx -8.18 \times 10^{-4}$ outweighs $(A+2f-1)(Ax_5-1) \approx +4.45 \times 10^{-4}$
+and pushes $x_6 \approx 0.034349$ past $\frac{1}{29} \approx 0.034483$ into
+$(\frac{1}{30}, \frac{1}{29})$, producing the unique exception $a_7 = 30$.
+
 Finally, let $C = 3k + 2$ ($k \ge 1$, $C \ge 5$), so $a_4 = k + 1 = \frac{C+1}{3}$. Substituting $C = u^{-1} + u$ and $k = (u^{-1} - 2 + u)/3$ into $x_4 = k\bigl((k+1)x_3 - 1\bigr)$ gives
 \[
   x_4 = \frac{2}{3}u - \frac{4}{3}u^2 + \frac{13}{9}u^3 - \frac{14}{9}u^4 + \frac{11}{9}u^5 - \frac{8}{9}u^6 + \frac{5}{9}u^7 - \frac{2}{9}u^8 + \frac{1}{9}u^9.
@@ -348,7 +405,7 @@ Finally, for~(5c) ($C = 3$, $u = \frac{3 - \sqrt{5}}{2}$),~\eqref{eq:luroth-x2} 
 $1/x_2 = 2 - \frac{u^4}{3(1 + u^2)} \in (1, 2)$, so $a_3 = 2$ and
 $x_3 = 6(u^4 + u^2) - 1$. Repeatedly substituting $u^2 = 3u - 1$ gives $x_3 = 144u - 55 = 161 - 72\sqrt{5} = u^6$.
 Since $u^6 + u^{-6} = (u^2 + u^{-2})^3 - 3(u^2 + u^{-2}) = 7^3 - 21 = 322$, we have $x_3 \in \U_{322}$ with $322 \equiv 1 \pmod 3$.
-Applying~(5a)--(5b) to $C = 322$ yields $(a_4, a_5, a_6, a_7, a_8, a_9) = (322, 323, 322, 108, 3, 25907)$ (noting $\frac{322^2}{4} - \frac{322}{24} - \frac{107}{144} = 25906 + \frac{121}{144}$ with $O(1/C)$ correction $-\frac{1}{864 \cdot 322} + O(322^{-2}) \approx -4.2\times 10^{-6}$), and exact quadratic-field certification gives $a_{10} = 7$, establishing $\Luroth\bigl(\frac{3-\sqrt{5}}{2}\bigr) = [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7, \dots]$.
+Applying~(5a)--(5b) to $C = 322$ yields $(a_4, a_5, a_6, a_7, a_8, a_9) = (322, 323, 322, 108, 3, 25907)$ (noting $\frac{322^2}{4} - \frac{322}{24} - \frac{107}{144} = 25906 + \frac{121}{144}$ with $O(1/C)$ correction $-\frac{1}{864 \cdot 322} + O(322^{-2}) \approx -4.2\times 10^{-6}$), and $322 \equiv 10 \pmod{24}$ gives $a_{10} = 7$ (also confirmed by exact quadratic-field certification), establishing $\Luroth\bigl(\frac{3-\sqrt{5}}{2}\bigr) = [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7, \dots]$.
 \end{proof}
 
 % ===========================================================================
