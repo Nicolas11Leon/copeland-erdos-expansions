@@ -24,38 +24,13 @@ from pathlib import Path
 
 try:
     from gmpy2 import iroot as _gmpy_iroot
-    from gmpy2 import isqrt as _isqrt
+    from gmpy2 import isqrt as _gmpy_isqrt
 
-    def _iroot3(n: int) -> int:
-        return int(_gmpy_iroot(n, 3)[0])
+    _HAS_GMPY2 = True
 except ImportError:
-    from math import isqrt as _isqrt
-
-    def _iroot3(n: int) -> int:
-        """Exact integer floor cube root floor(n**(1/3)) for n >= 0."""
-        if n < 8:
-            return 1 if n >= 1 else 0
-        bl = n.bit_length()
-        if bl <= 53:
-            x = int(math.cbrt(n))
-            while (x + 1) ** 3 <= n:
-                x += 1
-            while x ** 3 > n:
-                x -= 1
-            return x
-        shift_k = (bl - 51) // 3
-        top = n >> (3 * shift_k)
-        x = (int(math.cbrt(top)) + 2) << shift_k
-        while True:
-            y = (2 * x + n // (x * x)) // 3
-            if y >= x:
-                break
-            x = y
-        while (x + 1) ** 3 <= n:
-            x += 1
-        while x ** 3 > n:
-            x -= 1
-        return x
+    _gmpy_iroot = None
+    _gmpy_isqrt = None
+    _HAS_GMPY2 = False
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = REPO_ROOT / "src"
@@ -63,11 +38,163 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ceexp import (  # noqa: E402
+    _backend,
+    certified_root_chain,
     certify_expansion,
     certify_rational_interval,
     first_primes,
     verify_certificate,
 )
+
+
+def _use_gmpy2() -> bool:
+    return _HAS_GMPY2 and _backend.gmpy2 is not None
+
+
+def _isqrt(n: int) -> int:
+    if _use_gmpy2():
+        return int(_gmpy_isqrt(n))
+    if n.bit_length() <= 6144:
+        return math.isqrt(n)
+    return _zimm_sqrtrem(n)[0]
+
+
+def _zimm_sqrtrem(n: int) -> tuple[int, int]:
+    """Exact Zimmermann Karatsuba square root with remainder: n == s*s + r, 0 <= r < 2*s + 1."""
+    bl = n.bit_length()
+    if bl <= 6144:
+        s = math.isqrt(n)
+        return s, n - s * s
+    h = (bl - 1) // 4
+    s0, r0 = _zimm_sqrtrem(n >> (2 * h))
+    mask_h = (1 << h) - 1
+    a1 = (n >> h) & mask_h
+    a0 = n & mask_h
+    q, u = divmod((r0 << h) + a1, s0 << 1)
+    s = (s0 << h) + q
+    r = (u << h) + a0 - q * q
+    while r < 0:
+        r += (s << 1) - 1
+        s -= 1
+    while r >= (s << 1) + 1:
+        r -= (s << 1) + 1
+        s += 1
+    return s, r
+
+
+def _shifted_sqrtrem(x: int, p: int) -> tuple[int, int]:
+    """Exact floor(sqrt(x * 2^(2*p))) and remainder without full-width low-bit shifts."""
+    bl = x.bit_length() + 2 * p
+    if bl <= 6144:
+        n = x << (2 * p)
+        s = math.isqrt(n)
+        return s, n - s * s
+    h = (bl - 1) // 4
+    if h <= p:
+        s0, r0 = _shifted_sqrtrem(x, p - h)
+        q, u = divmod(r0 << h, s0 << 1)
+        s = (s0 << h) + q
+        r = (u << h) - q * q
+    else:
+        n = x << (2 * p)
+        s0, r0 = _zimm_sqrtrem(n >> (2 * h))
+        mask_h = (1 << h) - 1
+        a1 = (n >> h) & mask_h
+        a0 = n & mask_h
+        q, u = divmod((r0 << h) + a1, s0 << 1)
+        s = (s0 << h) + q
+        r = (u << h) + a0 - q * q
+    while r < 0:
+        r += (s << 1) - 1
+        s -= 1
+    while r >= (s << 1) + 1:
+        r -= (s << 1) + 1
+        s += 1
+    return s, r
+
+
+def _isqrt_shifted(x: int, p: int, use_gmpy2: bool | None = None) -> int:
+    """Exact floor(sqrt(x * 2^(2*p))) for x >= 0, p >= 0."""
+    if x <= 0:
+        return 0
+    if _use_gmpy2() if use_gmpy2 is None else use_gmpy2:
+        return int(_gmpy_isqrt(x << (2 * p)))
+    return _shifted_sqrtrem(x, p)[0]
+
+
+def _iroot3_small(n: int) -> int:
+    if n < 8:
+        return 1 if n >= 1 else 0
+    x = int(math.cbrt(n))
+    while (x + 1) ** 3 <= n:
+        x += 1
+    while x ** 3 > n:
+        x -= 1
+    return x
+
+
+def _iroot3(n: int) -> int:
+    """Exact integer floor cube root floor(n**(1/3)) for n >= 0."""
+    if _use_gmpy2():
+        return int(_gmpy_iroot(n, 3)[0])
+    if n < 8:
+        return 1 if n >= 1 else 0
+    bl = n.bit_length()
+    if bl <= 53:
+        return _iroot3_small(n)
+    shifts: list[int] = []
+    cur = bl
+    while cur > 153:
+        k = (cur + 5) // 6
+        shifts.append(k)
+        cur -= 3 * k
+    acc = sum(shifts)
+    x = int(math.cbrt(n >> (3 * acc))) + 2
+    for k in reversed(shifts):
+        acc -= k
+        sub = n >> (3 * acc)
+        x <<= k
+        x = (2 * x + sub // (x * x)) // 3
+        x = (2 * x + sub // (x * x)) // 3
+    while (x + 1) ** 3 <= n:
+        x += 1
+    while x ** 3 > n:
+        x -= 1
+    return x
+
+
+def _iroot3_shifted(x: int, p: int, use_gmpy2: bool | None = None) -> int:
+    """Exact floor((x * 2^(3*p))**(1/3)) for x >= 0, p >= 0."""
+    if x <= 0:
+        return 0
+    if _use_gmpy2() if use_gmpy2 is None else use_gmpy2:
+        return int(_gmpy_iroot(x << (3 * p), 3)[0])
+    bl = x.bit_length() + 3 * p
+    if bl <= 53:
+        return _iroot3_small(x << (3 * p))
+    shifts: list[int] = []
+    cur = bl
+    while cur > 153:
+        k = (cur + 5) // 6
+        shifts.append(k)
+        cur -= 3 * k
+    acc = sum(shifts)
+    rem3 = 3 * acc
+    top = (x << (3 * p - rem3)) if 3 * p >= rem3 else (x >> (rem3 - 3 * p))
+    r = int(math.cbrt(top)) + 2
+    for k in reversed(shifts):
+        acc -= k
+        rem3 = 3 * acc
+        sub = (x << (3 * p - rem3)) if 3 * p >= rem3 else (x >> (rem3 - 3 * p))
+        r <<= k
+        r = (2 * r + sub // (r * r)) // 3
+        r = (2 * r + sub // (r * r)) // 3
+    n_full = x << (3 * p)
+    while (r + 1) ** 3 <= n_full:
+        r += 1
+    while r ** 3 > n_full:
+        r -= 1
+    return r
 
 ALL_ALGOS = (
     "engel",
@@ -640,7 +767,11 @@ def run_certified_model_a(
 
 
 def run_certified_model_b(
-    seq: list[int], b: int, n_terms: int, prec_bits: int
+    seq: list[int],
+    b: int,
+    n_terms: int,
+    prec_bits: int,
+    precomputed_roots: list[tuple[int, int]] | None = None,
 ) -> tuple[list[int], int, int, int, int, int, int]:
     """Exact interval-tracked Model B carry chain r_k = {b*r_{k-1} + sqrt(p_k)}.
 
@@ -655,10 +786,18 @@ def run_certified_model_b(
     rhs_w_hi = 0
     for k in range(n_terms):
         x = seq[k]
-        fl = math.isqrt(x)
-        sq = math.isqrt(x << (2 * prec_bits))
-        f_lo = sq - (fl << prec_bits)
-        f_hi = f_lo if sq * sq == (x << (2 * prec_bits)) else f_lo + 1
+        if precomputed_roots is not None:
+            fl, sq = precomputed_roots[k]
+            if sq == 0:
+                f_lo = f_hi = 0
+            else:
+                f_lo = sq - (fl << prec_bits)
+                f_hi = f_lo + 1
+        else:
+            fl = math.isqrt(x)
+            sq = _isqrt_shifted(x, prec_bits)
+            f_lo = sq - (fl << prec_bits)
+            f_hi = f_lo if sq * sq == (x << (2 * prec_bits)) else f_lo + 1
         sum_f_lo += f_lo
         sum_f_hi += f_hi
         s_lo = b * r_lo + f_lo
@@ -666,8 +805,13 @@ def run_certified_model_b(
         c_lo = s_lo >> prec_bits
         c_hi = s_hi >> prec_bits
         assert c_lo == c_hi, f"Ambiguous Model B carry (b={b}) at step {k + 1}"
-        r_lo = s_lo - (c_lo << prec_bits)
-        r_hi = s_hi - (c_lo << prec_bits)
+        if c_lo:
+            c_shift = c_lo << prec_bits
+            r_lo = s_lo - c_shift
+            r_hi = s_hi - c_shift
+        else:
+            r_lo = s_lo
+            r_hi = s_hi
         carries.append(c_lo)
         rhs_w_lo = rhs_w_lo * b + f_lo
         rhs_w_hi = rhs_w_hi * b + f_hi
@@ -745,7 +889,7 @@ def verify_collision_and_block_mean_theorems() -> None:
         if fl * fl * fl == idx:
             f_lo = 0
         else:
-            f_lo = _iroot3(idx << (3 * prec)) - (fl << prec)
+            f_lo = _iroot3_shifted(idx, prec) - (fl << prec)
         sf3 += f_lo
         s = r3 + f_lo
         c = 1 if s >= shift else 0
@@ -766,6 +910,7 @@ def verify_collision_and_block_mean_theorems() -> None:
 
 def verify_theorems_4_1_to_5_1(
     primes: list[int],
+    executor: ProcessPoolExecutor | None = None,
 ) -> tuple[dict[str, tuple[Fraction, Fraction]], dict[str, str]]:
     """Verify Theorems 4.1-5.1 and certify all 11 constants x 5 maps (55 certificates)."""
     print("[THM 4.1 & 4.3] Verifying exact Model A and Model B telescoping & threshold laws...")
@@ -852,11 +997,21 @@ def verify_theorems_4_1_to_5_1(
     }
 
     # Model B exact certified runs: b=2 (N=10000), b=3 (N=6000), b=10 (N=3000)
+    # Precompute floor(2^10240 * sqrt(p_k)) once in parallel and shift down for p_b = 9600.
+    max_pb = 10240
+    roots_10k = _compute_iroots(
+        primes[:10000], [max_pb] * 10000, root_order=2, executor=executor, chunk_size=125
+    )
     model_b_specs = [(2, 10000, 10240), (3, 6000, 9600), (10, 3000, 10240)]
     for b, n_b, p_b in model_b_specs:
         shift_b = 1 << p_b
+        if p_b == max_pb:
+            pre_roots = roots_10k[:n_b]
+        else:
+            dshift = max_pb - p_b
+            pre_roots = [(fl, sq >> dshift if sq else 0) for fl, sq in roots_10k[:n_b]]
         cb, rb_lo, rb_hi, sfb_lo, sfb_hi, rw_lo, rw_hi = run_certified_model_b(
-            primes, b, n_b, p_b
+            primes, b, n_b, p_b, precomputed_roots=pre_roots
         )
         num_b = 0
         for c_val in cb:
@@ -1180,24 +1335,31 @@ def verify_proposition_lucas_boundary_locked() -> None:
     )
 
 
-def _iroot_chunk(args: tuple[list[int], list[int], int]) -> list[tuple[int, int]]:
+def _iroot_chunk(
+    args: tuple[list[int], list[int], int, bool],
+) -> list[tuple[int, int]]:
     """Worker: compute (floor(x^(1/d)), floor((x * 2^(d*p))^(1/d))) for d in {2, 3}."""
-    xs, ps, root_order = args
+    xs, ps, root_order, use_gmpy2 = args
     out: list[tuple[int, int]] = []
     if root_order == 2:
+        isqrt_fn = _gmpy_isqrt if use_gmpy2 and _gmpy_isqrt is not None else math.isqrt
         for x, p in zip(xs, ps):
-            fl = int(_isqrt(x))
+            fl = int(isqrt_fn(x))
             if fl * fl == x:
                 out.append((fl, 0))
             else:
-                out.append((fl, int(_isqrt(x << (2 * p)))))
+                out.append((fl, _isqrt_shifted(x, p, use_gmpy2=use_gmpy2)))
     else:
         for x, p in zip(xs, ps):
-            fl = _iroot3(x)
+            fl = (
+                int(_gmpy_iroot(x, 3)[0])
+                if use_gmpy2 and _gmpy_iroot is not None
+                else _iroot3_small(x) if x.bit_length() <= 53 else _iroot3_shifted(x, 0, use_gmpy2=False)
+            )
             if fl * fl * fl == x:
                 out.append((fl, 0))
             else:
-                out.append((fl, _iroot3(x << (3 * p))))
+                out.append((fl, _iroot3_shifted(x, p, use_gmpy2=use_gmpy2)))
     return out
 
 
@@ -1206,18 +1368,38 @@ def _compute_iroots(
     precs: list[int],
     root_order: int = 2,
     executor: ProcessPoolExecutor | None = None,
-    chunk_size: int = 250,
+    chunk_size: int = 64,
 ) -> list[tuple[int, int]]:
+    use_gmpy2 = _use_gmpy2()
     if executor is None or len(seq) < 500:
-        return _iroot_chunk((seq, precs, root_order))
+        return _iroot_chunk((seq, precs, root_order, use_gmpy2))
     chunks = [
-        (seq[i : i + chunk_size], precs[i : i + chunk_size], root_order)
+        (seq[i : i + chunk_size], precs[i : i + chunk_size], root_order, use_gmpy2)
         for i in range(0, len(seq), chunk_size)
     ]
     out: list[tuple[int, int]] = []
     for part in executor.map(_iroot_chunk, chunks):
         out.extend(part)
     return out
+
+
+def _square_decomp_table(limit: int) -> tuple[list[int], list[int]]:
+    """Return (s_part, d_part) with x = s_part[x]**2 * d_part[x] and d_part[x] squarefree."""
+    s_part = [1] * (limit + 1)
+    d_part = list(range(limit + 1))
+    is_prime_p = [True] * (math.isqrt(limit) + 1)
+    p = 2
+    while p * p <= limit:
+        if is_prime_p[p]:
+            for mult in range(p * p, len(is_prime_p), p):
+                is_prime_p[mult] = False
+            p2 = p * p
+            for m in range(p2, limit + 1, p2):
+                while d_part[m] % p2 == 0:
+                    d_part[m] //= p2
+                    s_part[m] *= p
+        p += 1
+    return s_part, d_part
 
 
 def _run_certified_emp_model_a(
@@ -1231,13 +1413,13 @@ def _run_certified_emp_model_a(
     cs: list[int] = []
     for k, x in enumerate(seq):
         if root_order == 2:
-            fl = int(_isqrt(x))
+            fl = _isqrt(x)
             exact = fl * fl == x
-            sq = 0 if exact else int(_isqrt(x << (2 * prec)))
+            sq = 0 if exact else _isqrt_shifted(x, prec)
         else:
             fl = _iroot3(x)
             exact = fl * fl * fl == x
-            sq = 0 if exact else _iroot3(x << (3 * prec))
+            sq = 0 if exact else _iroot3_shifted(x, prec)
         if exact:
             f_lo = f_hi = 0
         else:
@@ -1261,11 +1443,17 @@ def _run_certified_emp_model_b(
     guard: int = 96,
     root_order: int = 2,
     executor: ProcessPoolExecutor | None = None,
-    batch_size: int = 2_000,
+    batch_size: int = 4_000,
+    s_part: list[int] | None = None,
+    d_part: list[int] | None = None,
+    sq_cache: dict[int, tuple[int, int, int]] | None = None,
+    max_cache_d: int = 0,
+    populate_cache: bool = False,
 ) -> tuple[list[float], list[int]]:
     """Exact interval-certified Model B (b >= 2) chain using batched shrinking precision
     P_k = ceil((N - 1 - k) * log2(b)) + guard with 0-ambiguity assertion on every step.
-    Processes roots in bounded batches to reduce peak memory by ~87%.
+    Optionally reuses exact square-factor decompositions x = s^2 * d when s_part/d_part
+    and sq_cache are provided, falling back to full iroot on any boundary straddle.
     """
     n = len(seq)
     log2b = math.log2(b)
@@ -1276,11 +1464,76 @@ def _run_certified_emp_model_b(
     rs: list[float] = []
     cs: list[int] = []
     inv64 = 1.0 / (1 << 64)
+    use_reuse = (
+        root_order == 2
+        and s_part is not None
+        and d_part is not None
+        and sq_cache is not None
+    )
     for start in range(0, n, batch_size):
         end = min(start + batch_size, n)
-        roots = _compute_iroots(
-            seq[start:end], precs[start:end], root_order=root_order, executor=executor
-        )
+        if not use_reuse:
+            roots = _compute_iroots(
+                seq[start:end], precs[start:end], root_order=root_order, executor=executor
+            )
+        else:
+            assert s_part is not None and d_part is not None and sq_cache is not None
+            batch_len = end - start
+            roots = [(-1, 0)] * batch_len
+            todo_pos: list[int] = []
+            todo_x: list[int] = []
+            todo_p: list[int] = []
+            for offset in range(batch_len):
+                k = start + offset
+                x = seq[k]
+                pk = precs[k]
+                s = s_part[x]
+                if s == 1:
+                    todo_pos.append(offset)
+                    todo_x.append(x)
+                    todo_p.append(pk)
+                elif d_part[x] == 1:
+                    roots[offset] = (s, 0)
+            if todo_x:
+                computed = _compute_iroots(
+                    todo_x, todo_p, root_order=2, executor=executor
+                )
+                for offset, (fl, sq) in zip(todo_pos, computed):
+                    roots[offset] = (fl, sq)
+                    if populate_cache:
+                        x = seq[start + offset]
+                        if x <= max_cache_d:
+                            sq_cache[x] = (fl, sq, precs[start + offset])
+            # Resolve s > 1, d > 1 entries using exact bracket test on sq_cache[d]
+            fb_pos: list[int] = []
+            fb_x: list[int] = []
+            fb_p: list[int] = []
+            for offset in range(batch_len):
+                if roots[offset][0] != -1:
+                    continue
+                k = start + offset
+                x = seq[k]
+                pk = precs[k]
+                s = s_part[x]
+                d = d_part[x]
+                entry = sq_cache.get(d)
+                if entry is not None and entry[2] > pk:
+                    _, sq_d, p_d = entry
+                    delta = p_d - pk
+                    scaled = s * sq_d
+                    lo = scaled >> delta
+                    hi = (scaled + s - 1) >> delta
+                    if lo == hi:
+                        roots[offset] = (lo >> pk, lo)
+                        continue
+                fb_pos.append(offset)
+                fb_x.append(x)
+                fb_p.append(pk)
+            if fb_x:
+                fb_roots = _compute_iroots(fb_x, fb_p, root_order=2, executor=executor)
+                for offset, pair in zip(fb_pos, fb_roots):
+                    roots[offset] = pair
+
         for offset, (fl, sq) in enumerate(roots):
             k = start + offset
             pk = precs[k]
@@ -1301,8 +1554,13 @@ def _run_certified_emp_model_b(
             c_lo = s_lo >> pk
             c_hi = s_hi >> pk
             assert c_lo == c_hi, f"Ambiguous Model B carry (b={b}) at step {k + 1}"
-            r_lo = s_lo - (c_lo << pk)
-            r_hi = s_hi - (c_lo << pk)
+            if c_lo:
+                c_shift = c_lo << pk
+                r_lo = s_lo - c_shift
+                r_hi = s_hi - c_shift
+            else:
+                r_lo = s_lo
+                r_hi = s_hi
             prev_p = pk
             cs.append(c_lo)
             rs.append((r_lo >> (pk - 64)) * inv64)
@@ -1314,7 +1572,7 @@ def _run_certified_emp_model_b_multibase(
     bases: tuple[int, ...] = (2, 3, 10),
     guard: int = 96,
     executor: ProcessPoolExecutor | None = None,
-    batch_size: int = 2_000,
+    batch_size: int = 4_000,
 ) -> dict[
     int,
     tuple[list[float], list[int], list[float], list[float], list[float], list[float]],
@@ -1369,8 +1627,13 @@ def _run_certified_emp_model_b_multibase(
                 c_lo = s_lo >> pk
                 c_hi = s_hi >> pk
                 assert c_lo == c_hi, f"Ambiguous Model B carry (b={b}) at step {k + 1}"
-                r_lo = s_lo - (c_lo << pk)
-                r_hi = s_hi - (c_lo << pk)
+                if c_lo:
+                    c_shift = c_lo << pk
+                    r_lo = s_lo - c_shift
+                    r_hi = s_hi - c_shift
+                else:
+                    r_lo = s_lo
+                    r_hi = s_hi
                 r_cur_f = (r_lo >> (pk - 64)) * inv64
                 frac_f = (f_lo >> (pk - 64)) * inv64
                 out_cs[b].append(c_lo)
@@ -1405,7 +1668,71 @@ def _print_emp_row(
     )
 
 
-def run_empirical_suite(primes50k: list[int]) -> None:
+def verify_independent_model_ab_oracle(primes: list[int]) -> None:
+    """Independent pure-integer math.isqrt oracle for Models A and B (N = 500)
+    on sqrt(p_k), sqrt(F_n), and sqrt(L_n), without calling ceexp.rootchains.
+    Cross-checks 0 discrepancies on every carry against both Paper 6 engines and
+    ceexp.certified_root_chain.
+    """
+    print("[ORACLE] Verifying independent pure-math.isqrt Model A & B oracle (N=500)...")
+    n_terms = 500
+    oracle_seqs: list[tuple[str, list[int]]] = [
+        ("sqrt(p_k)", primes[:n_terms]),
+        ("sqrt(F_n)", fibonacci_full(n_terms)[1:]),
+        ("sqrt(L_n)", lucas_full(n_terms)[1:]),
+    ]
+
+    def _oracle_carries(seq: list[int], base: int, prec_bits: int) -> list[int]:
+        shift = 1 << prec_bits
+        r_lo = 0
+        r_hi = 0
+        carries: list[int] = []
+        for k, x in enumerate(seq):
+            fl = math.isqrt(x)
+            shifted = x << (2 * prec_bits)
+            sq = math.isqrt(shifted)
+            f_lo = sq - (fl << prec_bits)
+            f_hi = f_lo if sq * sq == shifted else f_lo + 1
+            s_lo = base * r_lo + f_lo
+            s_hi = base * r_hi + f_hi
+            c_lo = s_lo >> prec_bits
+            c_hi = s_hi >> prec_bits
+            assert c_lo == c_hi, f"Ambiguous oracle carry (b={base}) at step {k + 1}"
+            r_lo = s_lo - (c_lo * shift)
+            r_hi = s_hi - (c_lo * shift)
+            carries.append(c_lo)
+        return carries
+
+    checked_pairs = 0
+    for name, seq in oracle_seqs:
+        # Model A (b = 1)
+        oracle_a = _oracle_carries(seq, base=1, prec_bits=256)
+        eng_a, _, _, _, _, _ = run_certified_model_a(seq, n_terms, prec_bits=256)
+        assert oracle_a == eng_a, f"Model A oracle vs engine mismatch on {name}"
+        ceexp_a = list(certified_root_chain(seq, base=1, model="A").carries)
+        assert oracle_a == ceexp_a, f"Model A oracle vs ceexp mismatch on {name}"
+        checked_pairs += 1
+
+        # Model B (b = 2 for all 3 sequences; also b = 3, 10 for primes)
+        bases = (2, 3, 10) if name == "sqrt(p_k)" else (2,)
+        for base in bases:
+            prec_b = 768 if base == 2 else 2048
+            oracle_b = _oracle_carries(seq, base=base, prec_bits=prec_b)
+            _, emp_b = _run_certified_emp_model_b(seq, b=base, guard=96, root_order=2)
+            assert oracle_b == emp_b, f"Model B (b={base}) oracle vs emp mismatch on {name}"
+            ceexp_b = list(certified_root_chain(seq, base=base, model="B", guard_bits=96).carries)
+            assert oracle_b == ceexp_b, f"Model B (b={base}) oracle vs ceexp mismatch on {name}"
+            checked_pairs += 1
+
+    print(
+        f"  -> PASS: Independent math.isqrt oracle matched {checked_pairs} Model A/B chains "
+        f"(N={n_terms}, 0 discrepancies on all {checked_pairs * n_terms} carries)."
+    )
+
+
+def run_empirical_suite(
+    primes50k: list[int], executor: ProcessPoolExecutor | None = None
+) -> None:
     """Compute [emp] discrepancy, mean, and autocorrelations across square-root and
     cube-root families using exact interval-certified carries (0 ambiguous carries on every step).
     """
@@ -1456,17 +1783,63 @@ def run_empirical_suite(primes50k: list[int]) -> None:
         rs, cs = _run_certified_emp_model_a(seq, prec=prec, root_order=3)
         _print_emp_row(label, 1, rs, cs, max_lag=3)
 
-    # Model B exact interval-certified (using parallel workers when gmpy2 is absent)
-    n_workers = os.cpu_count() or 1
-    with ProcessPoolExecutor(max_workers=n_workers) as executor:
+    # Model B exact interval-certified (reusing parallel worker pool)
+    owns_executor = executor is None
+    if owns_executor:
+        n_workers = os.cpu_count() or 1
+        executor = ProcessPoolExecutor(max_workers=n_workers)
+    try:
         primes_mb = _run_certified_emp_model_b_multibase(
             primes50k, bases=(2, 3, 10), guard=96, executor=executor
         )
+
+        s_part, d_part = _square_decomp_table(100_000)
+        nat_sq_cache: dict[int, tuple[int, int, int]] = {}
 
         print("\n  --- Multi-family comparison (Model B b=2, interval-certified) ---")
         for label, seq in families:
             if label == "Primes p_k (50k)":
                 rs, cs, _, _, _, _ = primes_mb[2]
+            elif label == "Naturals n (50k)":
+                rs, cs = _run_certified_emp_model_b(
+                    seq,
+                    b=2,
+                    guard=96,
+                    root_order=2,
+                    executor=executor,
+                    s_part=s_part,
+                    d_part=d_part,
+                    sq_cache=nat_sq_cache,
+                    max_cache_d=25_000,
+                    populate_cache=True,
+                )
+            elif label == "Evens 2n (50k)":
+                rs, cs = _run_certified_emp_model_b(
+                    seq,
+                    b=2,
+                    guard=96,
+                    root_order=2,
+                    executor=executor,
+                    s_part=s_part,
+                    d_part=d_part,
+                    sq_cache=nat_sq_cache,
+                )
+                nat_sq_cache.clear()
+            elif label == "Odds 2n-1 (50k)":
+                odd_sq_cache: dict[int, tuple[int, int, int]] = {}
+                rs, cs = _run_certified_emp_model_b(
+                    seq,
+                    b=2,
+                    guard=96,
+                    root_order=2,
+                    executor=executor,
+                    s_part=s_part,
+                    d_part=d_part,
+                    sq_cache=odd_sq_cache,
+                    max_cache_d=11_111,
+                    populate_cache=True,
+                )
+                odd_sq_cache.clear()
             else:
                 rs, cs = _run_certified_emp_model_b(
                     seq, b=2, guard=96, root_order=2, executor=executor
@@ -1477,6 +1850,9 @@ def run_empirical_suite(primes50k: list[int]) -> None:
                 seq, b=2, guard=96, root_order=3, executor=executor
             )
             _print_emp_row(label, 2, rs, cs, max_lag=3)
+    finally:
+        if owns_executor and executor is not None:
+            executor.shutdown(wait=True)
 
     # Model B (b=2,3,10) empirical statistics & conditional Bernoulli resonance test on primes
     print(
@@ -1515,8 +1891,11 @@ def main() -> None:
     verify_proposition_fib_triple_relation()
     verify_proposition_lucas_boundary_locked()
     primes50k = first_primes(50000)
-    verify_theorems_4_1_to_5_1(primes50k)
-    run_empirical_suite(primes50k)
+    verify_independent_model_ab_oracle(primes50k)
+    n_workers = os.cpu_count() or 1
+    with ProcessPoolExecutor(max_workers=n_workers) as executor:
+        verify_theorems_4_1_to_5_1(primes50k, executor=executor)
+        run_empirical_suite(primes50k, executor=executor)
     elapsed = time.perf_counter() - t0
     print(f"\nALL PAPER 6 VERIFICATIONS PASSED in {elapsed:.2f}s.")
 
