@@ -23,6 +23,17 @@ jobs:
         run: |
           PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m coverage run --source=ceexp -m unittest discover -s tests -v
           python3 -m coverage report -m --fail-under=88
+      - name: Verify docs/tutorial.md Python code blocks
+        run: |
+          PYTHONPATH=src python3 -c '
+          import pathlib, re
+          text = pathlib.Path("docs/tutorial.md").read_text(encoding="utf-8")
+          blocks = re.findall(r"```python\n(.*?)```", text, re.DOTALL)
+          assert blocks, "No Python code blocks found in docs/tutorial.md"
+          for i, code in enumerate(blocks, 1):
+              exec(compile(code, f"docs/tutorial.md#block-{i}", "exec"), {})
+          print(f"Executed {len(blocks)} tutorial code blocks successfully.")
+          '
 
   test-optional-backends:
     runs-on: ubuntu-latest
@@ -47,7 +58,7 @@ jobs:
         run: pip install mypy ruff
       - name: Static checks on src/ceexp, tests, scripts, benchmarks, and research scripts
         run: |
-          ruff check --select E,F,W --ignore E501 src/ceexp tests scripts/bibcheck.py benchmarks paper/reproduce_joss_table.py paper/reproduce_applications.py paper6/verify_paper6.py paper7/verify_paper7.py
+          ruff check --select E,F,W --ignore E501 src/ceexp tests scripts/bibcheck.py benchmarks paper/ paper2/ paper3/verify_paper3.py paper4/verify_paper4.py paper6/verify_paper6.py paper7/verify_paper7.py
           mypy --strict --ignore-missing-imports src/ceexp
 
   verify-research:
@@ -100,3 +111,39 @@ jobs:
         run: |
           python -m build
           twine check dist/*
+
+  compile-papers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install TeX Live and latexmk
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base \
+            texlive-latex-recommended \
+            texlive-latex-extra \
+            texlive-fonts-recommended \
+            latexmk
+      - name: Compile all 6 papers and fail on Overfull boxes
+        run: |
+          set -euo pipefail
+          PAPERS=(
+            paper/expansions-copeland-erdos.tex
+            paper2/luroth-mbonacci-concatenations.tex
+            paper3/luroth-traps-laurent-duality.tex
+            paper4/residues-resonances-extinction.tex
+            paper6/prime-root-remainder-chains.tex
+            paper7/modular-residue-operators.tex
+          )
+          for tex in "${PAPERS[@]}"; do
+            dir=$(dirname "$tex")
+            file=$(basename "$tex")
+            echo "=== Compiling $tex ==="
+            (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file")
+            log="${tex%.tex}.log"
+            if grep -n "Overfull" "$log"; then
+              echo "::error file=$tex::Overfull box detected in $log"
+              exit 1
+            fi
+          done

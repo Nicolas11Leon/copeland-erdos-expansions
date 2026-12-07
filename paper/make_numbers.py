@@ -6,8 +6,12 @@ root = Path(__file__).resolve().parent.parent
 res = root / "experiments" / "results"
 rep = json.loads((res / "certify_expansions.json").read_text())
 fig = json.loads((res / "figure_summary.json").read_text())
-fmt = lambda v: f"{v:.3f}" if isinstance(v, float) else f"{v:,}".replace(",", "{,}")
-ln = lambda d, k: fmt(d[str(k)]) if str(k) in d else "---"
+def fmt(v):
+    return f"{v:.3f}" if isinstance(v, float) else f"{v:,}".replace(",", "{,}")
+
+
+def ln(d, k):
+    return fmt(d[str(k)]) if str(k) in d else "---"
 for key in ("engel", "pierce"):
     assert rep[key]["extends_with_2N"] and rep[key]["decimal_agrees"], f"{key}: independent check failed"
 assert rep["greedy"]["extends_with_2N"], "greedy: independent check failed"

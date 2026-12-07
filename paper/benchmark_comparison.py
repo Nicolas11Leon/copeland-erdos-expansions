@@ -391,7 +391,12 @@ def print_report(report: dict[str, Any]) -> None:
     oeis = report["oeis_verification"]
     print("\n### Table C: OEIS b-file verification and simulated float64 corruption detection")
     for row in oeis["verified_sequences"]:
-        print(f"  - {row['sequence']} ({row['description']}): status={row['status']} ({row['checked']}/{row['total']}) — {row['detail']}")
+        count_str = (
+            f"{row['checked']}/{row['checked']} published; {row['total']} certified"
+            if row["checked"] != row["total"]
+            else f"{row['checked']}/{row['total']}"
+        )
+        print(f"  - {row['sequence']} ({row['description']}): status={row['status']} ({count_str}) — {row['detail']}")
     corrupt = oeis["simulated_float64_corruption"]
     print(f"  - Simulated float64 corruption ({corrupt['sequence']}): status={corrupt['status']}, ok={corrupt['ok']}, {corrupt['detail']}")
     partial = oeis["insufficient_digits_partial"]
