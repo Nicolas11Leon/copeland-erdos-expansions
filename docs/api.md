@@ -1,14 +1,48 @@
-# `ceexp` API Reference (`v1.6.0.dev0`)
+# `ceexp` API Reference (`v1.6.0`)
 
-`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
+`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.6.0.dev0"`)
+- `ceexp.__version__: str` (`"1.6.0"`)
 
 Guarantee legend used throughout this reference:
 - **Certified:** mathematically proved over the full input interval / bounds (zero unverified truncation or heuristic approximation).
 - **Exact:** deterministic algebraic or integer arithmetic without floating-point or interval approximation (exact on the stated domain).
 - **Heuristic:** truncated by a precision-budget heuristic, fixed decimal context, or IEEE-754 floating-point parameter.
+
+## API Stability Contract (Stable vs. Experimental)
+
+`ceexp` distinguishes explicitly between its SemVer-stable core API and research-stage experimental modules:
+
+| Tier | Modules / Entrypoints | Stability Policy |
+| :--- | :--- | :--- |
+| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
+| **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–8)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
+| **Internal (`ceexp._backend`)** | `ceexp._backend.force_stdlib()`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; `force_stdlib()` is non-thread-safe. |
+
+## Guarantee Levels Diagram
+
+Every certified computation in `ceexp` ascends four verification stages, culminating in independent pure-`Fraction` differential oracles:
+
+```mermaid
+flowchart LR
+    A["1. Exact Rational Bounds<br/>[lo_num/den, hi_num/den]<br/>(Fraction / decimal / base-b)"] --> B["2. Interval-Certified Prefix<br/>certified_interval / certify_*<br/>verify_certificate(strict_maximal=True)"]
+    B --> C["3. Bit-Parity Dual Backend<br/>gmpy2 &lt;-&gt; force_stdlib()<br/>identical terms &amp; SHA-256"]
+    C --> D["4. Independent Oracle<br/>tests/test_independent_oracle.py<br/>tests/test_rootchains_oracle.py<br/>(pure Fraction + isqrt only)"]
+```
+
+```text
+[1. Exact Rational]  0 <= lo <= hi (Fraction / decimal / base-b interval)
+        |
+        v
+[2. Interval-Certified]  certified_interval / certify_* -> ExpansionCertificate (schema v2)
+        |                  verify_certificate(..., strict_maximal=True) -> status == "OK"
+        v
+[3. Dual-Backend Parity] default (gmpy2)  === bit-for-bit ===  force_stdlib() (pure Python)
+        |                  identical terms, carries, terms_sha256, interval_sha256
+        v
+[4. Independent Oracle]  Zero internal helpers: pure Fraction + math.isqrt differential suites
+```
 
 ## Classical Expansions (`ceexp.expansions`)
 
@@ -171,24 +205,24 @@ Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the cons
 - `ten_is_square_mod(p: int) -> bool` — **Guarantee:** Exact *(for primes $p \neq 2, 5$, checks mod-40 criterion)*. Example: `ceexp.ten_is_square_mod(13)`
 - `rounding_identity_holds(p: int, d: int) -> bool` — **Guarantee:** Exact. Example: `ceexp.rounding_identity_holds(7, 6)`
 
-## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`, deprecated shim `ceexp.nicolian`)
+## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`)
 
-Rational and algebraic primitives from Papers 7–8 (including the Papers 6×7 discriminant bridge). Non-eponymous primary names live in `ceexp.experimental` (`*_nicolian` aliases in `ceexp.nicolian` and legacy top-level `ceexp` attribute access are deprecated since `v1.6` with `DeprecationWarning` and scheduled for removal in `v2.0`):
+Rational and algebraic primitives from Papers 7–8 (including the Papers 6×7 discriminant bridge). All canonical non-eponymous symbols live in `ceexp.experimental.modular_residues` (the pre-release `ceexp.nicolian` shim and `*_nicolian` aliases were removed prior to `v1.6.0`):
 
-- `modular_residue_operator(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Standard residue operator $N_b(n) = (b^n \bmod n) / n$ (alias `nicolian`). Example: `modular_residue_operator(2, 7)`
-- `inverse_modular_residue(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Inverse operator $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$ (alias `inverse_nicolian`). Example: `inverse_modular_residue(2, 7)`
-- `kth_power_modular_residue(b: int, k: int, n: int) -> Fraction` — **Guarantee:** Exact. $k$-th power operator $N_b^{[k]}(n) = (b^{n^k} \bmod n) / n$ (alias `kth_power_nicolian`). Example: `kth_power_modular_residue(2, 2, 7)`
-- `half_modular_residue(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Half-order operator $N_b^{(1/2)}(n) = (b^{\lfloor n/2 \rfloor} \bmod n) / n$ (alias `half_nicolian`). Example: `half_modular_residue(2, 7)`
-- `fractional_modular_residue(b: int, x: int, n: int) -> Fraction` — **Guarantee:** Exact. Fractional operator $N_b^{(1/x)}(n) = (b^{\lfloor (n-1)/x \rfloor} \bmod n) / n$ (alias `fractional_nicolian`). Example: `fractional_modular_residue(2, 3, 7)`
-- `partial_modular_residue(bases: Sequence[int], n: int, *, active_axes: Sequence[int] | None = None, mode: str = "standard", k: int = 1, x: int = 2) -> tuple[Fraction, ...]` — **Guarantee:** Exact. Evaluates vectorial (`active_axes=None`) or partial (`active_axes` subset of axes) operators in $[0, 1)^d$ across any of the five modes (alias `partial_nicolian`). Example: `partial_modular_residue((2, 3), 7, mode="half")`
-- `fractional_linear_residue(p: int, base: int = 2, alpha: int | Fraction | float = Fraction(1, 2)) -> Fraction` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)* . Evaluates $(b^{\lfloor (p-1)\alpha \rfloor} \bmod p) / p$ (alias `fractional_linear_nicolian`). Example: `fractional_linear_residue(11, 2, Fraction(1, 5))`
-- `power_residue(n: int, base: int = 2, alpha: int | Fraction | float = Fraction(3, 2)) -> Fraction` — **Guarantee:** Exact *(via `_iroot(n**num, den)` for `int` / `Fraction`)* / Heuristic *(for `float`)*. Evaluates $(b^{\lfloor n^\alpha \rfloor} \bmod n) / n$ (alias `power_nicolian`). Example: `power_residue(11, 2, Fraction(3, 2))`
-- `bivariate_residue(p: int, b1: int = 2, b2: int = 3, alpha: int | Fraction | float = Fraction(1, 2), beta: int | Fraction | float = Fraction(1, 2)) -> Fraction` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. 2D bivariate operator $((b_1^{e_1} b_2^{e_2}) \bmod p) / p$ (alias `bivariate_nicolian`). Example: `bivariate_residue(11, 2, 4, Fraction(1, 5), Fraction(2, 5))`
-- `matrix_residue_gl2(matrix: tuple[int, int, int, int], p: int, alpha: int | Fraction | float = Fraction(1, 2), *, use_p_plus_1: bool = False) -> dict[str, object]` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. Matrix binary exponentiation in $\mathrm{GL}_2(\mathbb{Z}/p\mathbb{Z})$ (alias `matrix_nicolian_gl2`). Example: `matrix_residue_gl2((1, 1, 1, 0), 11, Fraction(1))`
-- `iterated_inverse_residue(p: int, base: int = 2, steps: int = 5) -> list[Fraction]` — **Guarantee:** Exact. Iterated orbit of `inverse_modular_residue(base, cur)` advancing `cur = r_k.numerator` (alias `iterated_inverse_nicolian`). Example: `iterated_inverse_residue(73, base=2, steps=5)`
+- `modular_residue_operator(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Standard residue operator $N_b(n) = (b^n \bmod n) / n$. Example: `modular_residue_operator(2, 7)`
+- `inverse_modular_residue(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Inverse operator $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$. Example: `inverse_modular_residue(2, 7)`
+- `kth_power_modular_residue(b: int, k: int, n: int) -> Fraction` — **Guarantee:** Exact. $k$-th power operator $N_b^{[k]}(n) = (b^{n^k} \bmod n) / n$. Example: `kth_power_modular_residue(2, 2, 7)`
+- `half_modular_residue(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Half-order operator $N_b^{(1/2)}(n) = (b^{\lfloor n/2 \rfloor} \bmod n) / n$. Example: `half_modular_residue(2, 7)`
+- `fractional_modular_residue(b: int, x: int, n: int) -> Fraction` — **Guarantee:** Exact. Fractional operator $N_b^{(1/x)}(n) = (b^{\lfloor (n-1)/x \rfloor} \bmod n) / n$. Example: `fractional_modular_residue(2, 3, 7)`
+- `partial_modular_residue(bases: Sequence[int], n: int, *, active_axes: Sequence[int] | None = None, mode: str = "standard", k: int = 1, x: int = 2) -> tuple[Fraction, ...]` — **Guarantee:** Exact. Evaluates vectorial (`active_axes=None`) or partial (`active_axes` subset of axes) operators in $[0, 1)^d$ across any of the five modes. Example: `partial_modular_residue((2, 3), 7, mode="half")`
+- `fractional_linear_residue(p: int, base: int = 2, alpha: int | Fraction | float = Fraction(1, 2)) -> Fraction` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. Evaluates $(b^{\lfloor (p-1)\alpha \rfloor} \bmod p) / p$. Example: `fractional_linear_residue(11, 2, Fraction(1, 5))`
+- `power_residue(n: int, base: int = 2, alpha: int | Fraction | float = Fraction(3, 2)) -> Fraction` — **Guarantee:** Exact *(via `_iroot(n**num, den)` for `int` / `Fraction`)* / Heuristic *(for `float`)*. Evaluates $(b^{\lfloor n^\alpha \rfloor} \bmod n) / n$. Example: `power_residue(11, 2, Fraction(3, 2))`
+- `bivariate_residue(p: int, b1: int = 2, b2: int = 3, alpha: int | Fraction | float = Fraction(1, 2), beta: int | Fraction | float = Fraction(1, 2)) -> Fraction` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. 2D bivariate operator $((b_1^{e_1} b_2^{e_2}) \bmod p) / p$. Example: `bivariate_residue(11, 2, 4, Fraction(1, 5), Fraction(2, 5))`
+- `matrix_residue_gl2(matrix: tuple[int, int, int, int], p: int, alpha: int | Fraction | float = Fraction(1, 2), *, use_p_plus_1: bool = False) -> dict[str, object]` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. Matrix binary exponentiation in $\mathrm{GL}_2(\mathbb{Z}/p\mathbb{Z})$. Example: `matrix_residue_gl2((1, 1, 1, 0), 11, Fraction(1))`
+- `iterated_inverse_residue(p: int, base: int = 2, steps: int = 5) -> list[Fraction]` — **Guarantee:** Exact. Iterated orbit of `inverse_modular_residue(base, cur)` advancing `cur = r_k.numerator`. Example: `iterated_inverse_residue(73, base=2, steps=5)`
 - `is_full_product_lattice(bases: Sequence[int]) -> bool` — **Guarantee:** Exact. Theorem 5(c) iff criterion $\Lambda_{\mathbf{b}} = \prod_i \Lambda_{b_i} \iff \gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$. Example: `ceexp.is_full_product_lattice([2, 3, 5])`
 - `hypercube_corner_rank(bases: Sequence[int]) -> tuple[int, frozenset[tuple[int, ...]]]` — **Guarantee:** Exact. $\mathbb{F}_2$-rank $r$ of `bases` in $\mathbb{Q}^\times / (\mathbb{Q}^\times)^2$ and exact $2^r$-element allowed corner subspace $W_{\mathbf{b}} \le \mathbb{F}_2^d$. Example: `ceexp.hypercube_corner_rank([2, 3, 6])`
-- `discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult` — **Guarantee:** Exact. Bridges quadratic unit $t + t^{-1} = C$ ($\Delta = C^2 - 4$) and $N_\Delta^{(1/2)}(p)$, returning split/inert regime, Dickson trace $D_{p - (\Delta/p)}(C, 1) \bmod p$, and exact $\mathbb{F}_{p^2}^\times$ verification. Example: `ceexp.discriminant_bridge(3, 7)`
+- `discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult` — **Guarantee:** Exact. Bridges quadratic unit $t + t^{-1} = C$ ($\Delta = C^2 - 4$) and $N_\Delta^{(1/2)}(p)$, returning `half_modular_residue_value`, split/inert regime, Dickson trace $D_{p - (\Delta/p)}(C, 1) \bmod p$, and exact $\mathbb{F}_{p^2}^\times$ verification. Example: `ceexp.discriminant_bridge(3, 7)`
 - `legendre_bitstream(b: int, n_primes: int) -> tuple[int, int]` — **Guarantee:** Exact. Fast residue-table / Euler Legendre bit-stream generator for $L_b$. Example: `ceexp.legendre_bitstream(2, 16)`
 - `certify_legendre_constant(b: int, n_primes: int, algorithm: str = "continued_fraction", *, max_terms: int | None = None) -> ExpansionCertificate` — **Guarantee:** Certified. One-call `ceexp` certification of the half-order Legendre constant $L_b$. Example: `ceexp.certify_legendre_constant(2, 32)`
 

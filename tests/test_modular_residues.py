@@ -1,14 +1,13 @@
-"""Unit and mathematical-invariant tests for ceexp.experimental.modular_residues and ceexp.nicolian shim."""
+"""Unit and mathematical-invariant tests for ceexp.experimental.modular_residues."""
 from __future__ import annotations
 
-from fractions import Fraction
+import importlib
 import math
-import types
 import unittest
 import warnings
+from fractions import Fraction
 
 import ceexp
-from ceexp import nicolian as nicolian_module
 from ceexp import verify_certificate
 from ceexp.experimental import (
     DiscriminantBridgeResult,
@@ -34,129 +33,52 @@ from ceexp.experimental.modular_residues import _power_exponent
 
 
 class TestModularResidues(unittest.TestCase):
-    def test_module_namespace_no_collision_and_clean_public_api(self) -> None:
-        # `from ceexp import nicolian` resolves to the module, never the function
-        self.assertIsInstance(nicolian_module, types.ModuleType)
-        self.assertIs(ceexp.nicolian, nicolian_module)
-        self.assertNotIn("nicolian", ceexp.__all__)
+    def test_removed_nicolian_shim_and_clean_public_api(self) -> None:
+        # Unpublished `ceexp.nicolian` shim and `*_nicolian` aliases are removed before v1.6.0
+        self.assertFalse(hasattr(ceexp, "nicolian"))
+        with self.assertRaises(ImportError):
+            importlib.import_module("ceexp.nicolian")
 
         # No `*_nicolian` (or any `"nicolian"`) name appears in top-level `ceexp.__all__`
         for exported_name in ceexp.__all__:
             self.assertNotIn("nicolian", exported_name.lower())
 
-        # New experimental symbols and legacy aliases are kept out of top-level `ceexp.__all__`
-        for exp_name in (
+        removed_aliases = (
+            "nicolian",
             "bivariate_nicolian",
-            "bivariate_residue",
             "fractional_linear_nicolian",
-            "fractional_linear_residue",
             "fractional_nicolian",
             "half_nicolian",
             "inverse_nicolian",
             "iterated_inverse_nicolian",
-            "iterated_inverse_residue",
             "kth_power_nicolian",
-            "lucas_sequence",
             "matrix_nicolian_gl2",
+            "partial_nicolian",
+            "power_nicolian",
+        )
+        for alias_name in removed_aliases:
+            self.assertNotIn(alias_name, ceexp.__all__)
+            self.assertFalse(hasattr(ceexp, alias_name), f"Unexpected ceexp.{alias_name}")
+            self.assertFalse(
+                hasattr(modular_residues_module, alias_name),
+                f"Unexpected ceexp.experimental.modular_residues.{alias_name}",
+            )
+
+        # Experimental modular-residue symbols are kept out of top-level `ceexp.__all__`
+        for exp_name in (
+            "bivariate_residue",
+            "fractional_linear_residue",
+            "iterated_inverse_residue",
+            "lucas_sequence",
             "matrix_residue_gl2",
             "modular_residue_operator",
             "nth_root_chain",
-            "partial_nicolian",
-            "power_nicolian",
             "power_residue",
         ):
             self.assertNotIn(exp_name, ceexp.__all__)
 
-        # Shim aliases wrap the non-eponymous experimental functions
-        shim_pairs = [
-            ("nicolian", modular_residue_operator),
-            ("inverse_nicolian", inverse_modular_residue),
-            ("kth_power_nicolian", kth_power_modular_residue),
-            ("half_nicolian", half_modular_residue),
-            ("fractional_nicolian", fractional_modular_residue),
-            ("partial_nicolian", partial_modular_residue),
-            ("fractional_linear_nicolian", fractional_linear_residue),
-            ("power_nicolian", power_residue),
-            ("bivariate_nicolian", bivariate_residue),
-            ("matrix_nicolian_gl2", matrix_residue_gl2),
-            ("iterated_inverse_nicolian", iterated_inverse_residue),
-        ]
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-            for alias_name, canonical_fn in shim_pairs:
-                alias_fn = getattr(nicolian_module, alias_name)
-                self.assertIs(getattr(alias_fn, "__wrapped__", alias_fn), canonical_fn)
-
-    def test_deprecated_nicolian_aliases_emit_deprecation_warning(self) -> None:
-        alias_samples: list[tuple[str, object, tuple[object, ...]]] = [
-            ("inverse_nicolian", inverse_modular_residue, (2, 5)),
-            ("kth_power_nicolian", kth_power_modular_residue, (2, 2, 5)),
-            ("half_nicolian", half_modular_residue, (2, 5)),
-            ("fractional_nicolian", fractional_modular_residue, (2, 3, 7)),
-            ("partial_nicolian", partial_modular_residue, ((2, 3), 5)),
-            ("fractional_linear_nicolian", fractional_linear_residue, (7, 2, Fraction(1, 2))),
-            ("power_nicolian", power_residue, (9, 2, Fraction(3, 2))),
-            ("bivariate_nicolian", bivariate_residue, (11, 2, 3, Fraction(1, 5), Fraction(2, 5))),
-            ("matrix_nicolian_gl2", matrix_residue_gl2, ((1, 1, 1, 0), 11, Fraction(1))),
-            ("iterated_inverse_nicolian", iterated_inverse_residue, (5, 2, 3)),
-        ]
-
-        # 1. Accessing legacy `*_nicolian` aliases from top-level `ceexp` emits DeprecationWarning
-        for alias_name, canonical_fn, args in alias_samples:
-            with warnings.catch_warnings(record=True) as caught:
-                warnings.simplefilter("always")
-                fn = getattr(ceexp, alias_name)
-            dep_warnings = [w for w in caught if issubclass(w.category, DeprecationWarning)]
-            self.assertGreaterEqual(len(dep_warnings), 1, f"Missing DeprecationWarning for ceexp.{alias_name}")
-            msg = str(dep_warnings[0].message)
-            self.assertIn("v2.0", msg)
-            self.assertIn(f"ceexp.experimental.modular_residues.{canonical_fn.__name__}", msg)  # type: ignore[attr-defined]
-            self.assertIs(fn, canonical_fn)
-            self.assertEqual(fn(*args), canonical_fn(*args))  # type: ignore[operator]
-
-        # 2. Accessing AND calling legacy aliases from `ceexp.nicolian` both emit DeprecationWarning
-        shim_samples = [("nicolian", modular_residue_operator, (2, 5)), *alias_samples]
-        for alias_name, canonical_fn, args in shim_samples:
-            with warnings.catch_warnings(record=True) as access_caught:
-                warnings.simplefilter("always")
-                shim_fn = getattr(nicolian_module, alias_name)
-            access_deps = [w for w in access_caught if issubclass(w.category, DeprecationWarning)]
-            self.assertGreaterEqual(
-                len(access_deps), 1, f"Missing access DeprecationWarning for ceexp.nicolian.{alias_name}"
-            )
-            self.assertIn("v2.0", str(access_deps[0].message))
-            self.assertIn(
-                f"ceexp.experimental.modular_residues.{canonical_fn.__name__}",  # type: ignore[attr-defined]
-                str(access_deps[0].message),
-            )
-
-            with warnings.catch_warnings(record=True) as call_caught:
-                warnings.simplefilter("always")
-                got = shim_fn(*args)
-            call_deps = [w for w in call_caught if issubclass(w.category, DeprecationWarning)]
-            self.assertGreaterEqual(
-                len(call_deps), 1, f"Missing call DeprecationWarning for ceexp.nicolian.{alias_name}"
-            )
-            self.assertIn("v2.0", str(call_deps[0].message))
-            self.assertEqual(got, canonical_fn(*args))  # type: ignore[operator]
-
-        # 3. `from ceexp import ...` and `from ceexp.nicolian import ...` emit DeprecationWarning
-        for stmt in (
-            "from ceexp import inverse_nicolian",
-            "from ceexp.nicolian import half_nicolian",
-        ):
-            with warnings.catch_warnings(record=True) as import_caught:
-                warnings.simplefilter("always")
-                exec(stmt, {})
-            import_deps = [w for w in import_caught if issubclass(w.category, DeprecationWarning)]
-            self.assertGreaterEqual(len(import_deps), 1, f"Missing DeprecationWarning for `{stmt}`")
-            self.assertIn("v2.0", str(import_deps[0].message))
-
-        # 4. Unknown attributes still raise AttributeError
         with self.assertRaises(AttributeError):
-            getattr(ceexp, "nonexistent_nicolian_symbol")
-        with self.assertRaises(AttributeError):
-            getattr(nicolian_module, "nonexistent_nicolian_symbol")
+            _ = ceexp.nonexistent_modular_symbol
 
     def test_canonical_modular_residues_emit_no_deprecation_warning(self) -> None:
         with warnings.catch_warnings(record=True) as caught:
@@ -287,6 +209,147 @@ class TestModularResidues(unittest.TestCase):
                 expected = Fraction(big_c, k * bk) + Fraction(1, k * bk * p)
                 self.assertEqual(inverse_modular_residue(b, k * p), expected)
 
+    def test_kth_power_torsion_kernel_density_bias_and_divisibility_monotonicity(self) -> None:
+        """Verify Paper 7 Theorem thm:kth-torsion across 2 <= b <= 7, 1 <= m <= 30, and 5 values of k."""
+
+        def split_b_smooth(m: int, b: int) -> tuple[int, int]:
+            u = m
+            while True:
+                g = math.gcd(u, b)
+                if g == 1:
+                    break
+                while u % g == 0:
+                    u //= g
+            return m // u, u
+
+        def mult_order(b: int, u: int) -> int:
+            if u == 1:
+                return 1
+            cur = b % u
+            ord_val = 1
+            while cur != 1:
+                cur = (cur * b) % u
+                ord_val += 1
+            return ord_val
+
+        def euler_phi(n: int) -> int:
+            res = n
+            x = n
+            d = 2
+            while d * d <= x:
+                if x % d == 0:
+                    while x % d == 0:
+                        x //= d
+                    res -= res // d
+                d += 1
+            if x > 1:
+                res -= res // x
+            return res
+
+        k_values = (1, 2, 3, 4, 6)
+        div_pairs = [(k, ell) for k in k_values for ell in k_values if k < ell and ell % k == 0]
+        self.assertEqual(len(div_pairs), 7)
+
+        rho_checks = 0
+        bias_checks = 0
+        div_checks = 0
+        sample_primes = [p for p in ceexp.primes_up_to(60) if p >= 31]
+
+        for b in range(2, 8):
+            for m in range(1, 31):
+                _, u = split_b_smooth(m, b)
+                w = mult_order(b, u)
+                units_w = [r for r in range(1, w + 1) if math.gcd(r, w) == 1]
+                phi_w = len(units_w)
+                d_map: dict[int, int] = {}
+                zero_loci: dict[int, set[int]] = {}
+                rho_map: dict[int, Fraction] = {}
+
+                for k in k_values:
+                    d_k = w // math.gcd(w, m**k)
+                    d_map[k] = d_k
+                    big_l = math.lcm(m, w)
+
+                    # Theoretical density |K_k(d_k)| / phi(d_k)
+                    if d_k == 1:
+                        ker_size = 1
+                        phi_d = 1
+                    else:
+                        ker_size = sum(
+                            1
+                            for r in range(1, d_k + 1)
+                            if math.gcd(r, d_k) == 1 and pow(r, k, d_k) == 1
+                        )
+                        phi_d = euler_phi(d_k)
+                    pred_rho = Fraction(ker_size, phi_d)
+
+                    # Direct evaluation over (Z / L Z)^x
+                    zeros = 0
+                    tot = 0
+                    sum_j = Fraction(0)
+                    for r in range(1, big_l + 1):
+                        if math.gcd(r, big_l) != 1:
+                            continue
+                        rhs = (pow(b, (m**k) * (r**k), m) - pow(b, m**k, m)) % m if m > 1 else 0
+                        j = (rhs * pow(r, -1, m)) % m if m > 1 else 0
+                        tot += 1
+                        if j == 0:
+                            zeros += 1
+                        sum_j += Fraction(j, m)
+
+                    obs_rho = Fraction(zeros, tot)
+                    obs_bias = Fraction(1, 2) - sum_j / tot
+                    self.assertEqual(
+                        obs_rho,
+                        pred_rho,
+                        f"|K_k(d)|/phi(d) mismatch at b={b}, m={m}, k={k}",
+                    )
+                    rho_checks += 1
+
+                    if math.gcd(u, d_k) <= 2:
+                        self.assertEqual(
+                            obs_bias,
+                            pred_rho / 2,
+                            f"Composite k-torsion bias != rho/2 at b={b}, m={m}, k={k}",
+                        )
+                        bias_checks += 1
+
+                    target = 1 % d_k
+                    zset = {r for r in units_w if pow(r, k, d_k) == target}
+                    zero_loci[k] = zset
+                    rho_map[k] = Fraction(len(zset), phi_w)
+                    self.assertEqual(rho_map[k], pred_rho)
+
+                # Divisibility-chain monotonicity (k | ell)
+                for k, ell in div_pairs:
+                    self.assertEqual(d_map[k] % d_map[ell], 0)
+                    self.assertTrue(
+                        zero_loci[k].issubset(zero_loci[ell]),
+                        f"Kernel inclusion failed for b={b}, m={m}, k={k}, ell={ell}",
+                    )
+                    self.assertLessEqual(
+                        rho_map[k],
+                        rho_map[ell],
+                        f"Density monotonicity failed for b={b}, m={m}, k={k}, ell={ell}",
+                    )
+                    div_checks += 1
+
+                # Cross-check kth_power_modular_residue against the CRT formula on sample primes
+                for p in sample_primes[:2]:
+                    if (b * m) % p == 0:
+                        continue
+                    for k in (1, 2, 3):
+                        rhs_p = (
+                            (pow(b, (m**k) * (p**k), m) - pow(b, m**k, m)) % m if m > 1 else 0
+                        )
+                        j_p = (rhs_p * pow(p, -1, m)) % m if m > 1 else 0
+                        expected = (Fraction(j_p, m) + Fraction(pow(b, m**k), m * p)) % 1
+                        self.assertEqual(kth_power_modular_residue(b, k, m * p), expected)
+
+        self.assertEqual(rho_checks, 6 * 30 * 5)
+        self.assertGreater(bias_checks, 0)
+        self.assertEqual(div_checks, 6 * 30 * 7)
+
     def test_fractional_theorem_independent_oracle_primes_up_to_5000(self) -> None:
         """Independent oracle of thm:fractional: x-th power residue densities on primes p <= 5,000 for x in {2,3,4}, b in {2,3,5}."""
         primes_5k = ceexp.primes_up_to(5_000)
@@ -411,10 +474,10 @@ class TestModularResidues(unittest.TestCase):
                 self.assertTrue(res.unit_power_is_one)
                 if res.legendre_symbol == 1:
                     self.assertEqual(res.regime, "split")
-                    self.assertEqual(res.half_nicolian_value, Fraction(1, p))
+                    self.assertEqual(res.half_modular_residue_value, Fraction(1, p))
                 else:
                     self.assertEqual(res.regime, "inert")
-                    self.assertEqual(res.half_nicolian_value, Fraction(p - 1, p))
+                    self.assertEqual(res.half_modular_residue_value, Fraction(p - 1, p))
 
         # Ramified prime p | Delta raises ValueError (C=3 -> Delta=5, p=5)
         with self.assertRaises(ValueError):

@@ -1,7 +1,4 @@
 """ceexp: expansions, block-wise unit-fraction series and residues of the Copeland-Erdos constant."""
-import importlib
-from typing import Any
-import warnings
 
 from .certificate import (
     CertificateVerification,
@@ -36,7 +33,6 @@ from .expansions import (
     luroth,
     pierce,
 )
-from .experimental import modular_residues as _modular_residues
 from .experimental.modular_residues import (
     DiscriminantBridgeResult,
     certify_legendre_constant,
@@ -144,31 +140,3 @@ __all__ = [
     "trace_formal_branch",
     "verify_certificate",
 ]
-
-_DEPRECATED_NICOLIAN_ALIASES: dict[str, str] = {
-    "bivariate_nicolian": "bivariate_residue",
-    "fractional_linear_nicolian": "fractional_linear_residue",
-    "fractional_nicolian": "fractional_modular_residue",
-    "half_nicolian": "half_modular_residue",
-    "inverse_nicolian": "inverse_modular_residue",
-    "iterated_inverse_nicolian": "iterated_inverse_residue",
-    "kth_power_nicolian": "kth_power_modular_residue",
-    "matrix_nicolian_gl2": "matrix_residue_gl2",
-    "partial_nicolian": "partial_modular_residue",
-    "power_nicolian": "power_residue",
-}
-
-
-def __getattr__(name: str) -> Any:
-    if name == "nicolian":
-        return importlib.import_module(".nicolian", __name__)
-    target_name = _DEPRECATED_NICOLIAN_ALIASES.get(name)
-    if target_name is not None:
-        warnings.warn(
-            f"ceexp.{name} is deprecated since v1.6 and will be removed in v2.0; "
-            f"use ceexp.experimental.modular_residues.{target_name} instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return getattr(_modular_residues, target_name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
