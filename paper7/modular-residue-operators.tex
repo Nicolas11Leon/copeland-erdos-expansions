@@ -31,13 +31,14 @@
 \newcommand{\Pb}{\mathcal{P}_b}
 \newcommand{\Nb}{\mathcal{N}_b}
 \newcommand{\ord}{\operatorname{ord}}
+\newcommand{\Gal}{\operatorname{Gal}}
 \newcommand{\lcm}{\operatorname{lcm}}
 \newcommand{\rad}{\operatorname{rad}}
 \newcommand{\Var}{\operatorname{Var}}
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\1}{\mathbf{1}}
 \newcommand{\rank}{\operatorname{rank}}
-\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\nolinkurl{#1}}}
 \setlength{\emergencystretch}{2em}
 
 \title[Exponent-Variant Modular Residue Operators]{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators}
@@ -306,7 +307,7 @@ count primes $p \le X$ ($p \nmid bx$) lying in a union of conjugacy classes $\ma
 reflection residue).
 \begin{enumerate}
   \item \emph{(Unconditional effective bound)} By the effective Chebotarev density theorem of
-    Lagarias and Odlyzko~\cite{LO77}, there exist absolute computable constants $c_1, c_2 > 0$ such
+    Lagarias and Odlyzko~\cite{LO77}, for fixed $L$ there exist absolute computable constants $c_1, c_2 > 0$ such
     that for $X \ge \exp(c_1 n_L (\ln |d_L|)^2)$,
     \[
       \left|\pi_{\mathcal{C}}(X) - \frac{|\mathcal{C}|}{n_L}\operatorname{Li}(X)\right|
@@ -326,8 +327,7 @@ reflection residue).
 \end{proposition}
 
 \begin{proof}
-Parts~(1) and~(2) are direct applications of~\cite[Theorems~1.1 and~1.3]{LO77} to the splitting
-field $L = \Q(\zeta_x, b^{1/x})$, whose Frobenius conjugacy classes $\mathrm{Frob}_p$ classify
+Parts~(1) and~(2) are direct applications of~\cite[Theorems~1.1 and~1.3]{LO77} for fixed $L = \Q(\zeta_x, b^{1/x})$ (so that the dependence on $n_L = [L:\Q]$ in the implied $O$-constants is absorbed only because $L$ is fixed), whose Frobenius conjugacy classes $\mathrm{Frob}_p$ classify
 both $p \bmod x$ (via $\Q(\zeta_x) \subset L$) and the factorization of $T^x - b \pmod p$. When
 $L/\Q$ is abelian, the Kronecker--Weber theorem embeds $L$ into a cyclotomic field $\Q(\zeta_M)$,
 so $\mathcal{C}$ is a union of residue classes modulo~$M$ and the classical Siegel--Walfisz bound
@@ -564,7 +564,9 @@ divisors $\{q_1, \dots, q_s\}$ dividing $\prod_{i=1}^d b_i$. The following are e
 \begin{proof}
 Since $b_i > 0$, unique prime factorization gives $\prod_{i=1}^d b_i^{\varepsilon_i} \in (\Q^\times)^2
 \iff \sum_{i=1}^d \varepsilon_i v_{q_j}(b_i) \equiv 0 \pmod 2$ for all $1 \le j \le s$, proving
-$(1) \iff (2)$. By Kummer theory over $\Q$, the subfields $\Q(\sqrt{b_i})$ generate an elementary
+$(1) \iff (2)$. By Kummer theory over $\Q$ (and Besicovitch's linear-independence theorem for
+fractional powers~\cite{Be40}, whose quadratic case governs square roots of distinct squarefree
+integers), the subfields $\Q(\sqrt{b_i})$ generate an elementary
 abelian $2$-extension $K_{\mathbf{b}}/\Q$ whose Galois group $\Gal(K_{\mathbf{b}}/\Q) \cong \F_2^r$
 is dual to the $\F_2$-subspace spanned by $[b_1], \dots, [b_d]$ in $\Q^\times/(\Q^\times)^2$, giving
 $[K_{\mathbf{b}}:\Q] = 2^r$ and hence $(2) \iff (3)$. When $r = d$, every sign vector
@@ -574,17 +576,22 @@ density $2^{-d}$ at every corner.
 \end{proof}
 
 \begin{corollary}[Signed-base extension]\label{cor:sign-disjointness}
-If $\mathbf{b} = (b_1, \dots, b_d) \in (\Z \setminus \{0, \pm 1\})^d$ allows negative bases, then
-$\Q(\sqrt{-1})$ is linearly disjoint from $\Q(\sqrt{|b_1|}, \dots, \sqrt{|b_d|})$ whenever $-1$
-does not lie in the $\F_2$-span of $\{[b_1], \dots, [b_d]\}$ in $\Q^\times/(\Q^\times)^2$; adding a
-sign column $v_{-1}(b_i) := \mathbf{1}_{b_i < 0}$ to $E(\mathbf{b})$ preserves the exact equivalence
-$r = d \iff [K_{\mathbf{b}} : \Q] = 2^d$.
+Let $\mathbf{b} = (b_1, \dots, b_d) \in (\Z \setminus \{0, \pm 1\})^d$ allow negative bases, and let
+$K_{\mathbf{b}} := \Q(\sqrt{b_1}, \dots, \sqrt{b_d})$. Since $\Q(i) \cap \R = \Q$, the field
+$\Q(i)$ is unconditionally linearly disjoint from $\Q(\sqrt{|b_1|}, \dots, \sqrt{|b_d|})$, so
+$[-1] \in \Q^\times/(\Q^\times)^2$ is $\F_2$-independent of the positive squarefree parts
+$[|b_1|], \dots, [|b_d|]$. Consequently, appending the sign column $v_{-1}(b_i) := \1_{b_i < 0}$ to
+$E(|\mathbf{b}|)$ preserves the exact equivalence $r = d \iff [K_{\mathbf{b}} : \Q] = 2^d$, and
+strictly increases the $\F_2$-rank by $1$ whenever $(v_{-1}(b_i))_{i=1}^d$ is not in the column
+space of $E(|\mathbf{b}|)$ (i.e.\ when $-1$ is independent of the positive generators' squarefree
+parts, as for $\mathbf{b} = (-2, 2)$ where $[K_{\mathbf{b}}:\Q] = 4$).
 \end{corollary}
 
 \begin{proof}
-In $\Q^\times / (\Q^\times)^2$, $-1$ is independent of all positive rationals, so appending the sign
-bit $v_{-1}(b_i) \in \F_2$ extends the $\F_2$-linear independence criterion of Theorem~\ref{thm:maximal-rank}
-to arbitrary nonzero integer bases (including $\Q(\sqrt{-1})$ and $\Q(\sqrt{2})$).
+Under the decomposition $\Q^\times / (\Q^\times)^2 \cong \F_2 \oplus \bigoplus_q \F_2$ separating the
+sign class $[-1]$ from prime-valuation parities, appending the sign bit $v_{-1}(b_i) \in \F_2$
+extends the $\F_2$-linear independence criterion of Theorem~\ref{thm:maximal-rank} verbatim to
+arbitrary nonzero integer bases.
 \end{proof}
 
 % ===========================================================================
@@ -684,10 +691,18 @@ Fix $b \ge 2$ and $k \ge 1$.
       \lim_{X \to \infty} \frac{1}{\pi(X)} \sum_{\substack{p \le X,\, p > b^{m^k}}} N_b^{[k]}(mp)^t
       = \frac{1}{\varphi(L_k)} \sum_{r \in (\Z/L_k\Z)^\times} \left(\frac{j_b^{[k]}(m, r)}{m}\right)^t,
     \]
-    with $\operatorname{Var}(N_b^{[k]}(mp)) = \frac{1}{\varphi(L_k)}\sum_{r \in (\Z/L_k\Z)^\times}
-    (j_b^{[k]}(m, r)/m)^2 - \mu_b^{[k]}(m)^2$. Whenever $\gcd(u_b(m), d_b^{[k]}(m)) \mid 2$,
+    with
+    \[
+      \operatorname{Var}\bigl(N_b^{[k]}(mp)\bigr)
+      = \frac{1}{\varphi(L_k)}\sum_{r \in (\Z/L_k\Z)^\times} \left(\frac{j_b^{[k]}(m, r)}{m}\right)^2 - \mu_b^{[k]}(m)^2.
+    \]
+    Whenever $\gcd(u_b(m), d_b^{[k]}(m)) \mid 2$,
     $\mu_b^{[k]}(m) = \frac{1-\rho}{2}$ (Theorem~\ref{thm:kth-power}(2)), and for prime $m$ with
-    $d_b^{[k]}(m) = m - 1$ the variance simplifies to $\frac{(1-\rho)(1+3\rho)}{12} + O(m^{-2})$.
+    $d_b^{[k]}(m) = m - 1$ the variance is given by the exact closed form
+    \[
+      \operatorname{Var}\bigl(N_b^{[k]}(mp)\bigr)
+      = \frac{(1-\rho)(1+3\rho)}{12} - \frac{1-\rho}{6m}.
+    \]
   \item \emph{(Sharpness counterexample)} The condition $\gcd(u_b(m), d_b^{[k]}(m)) \mid 2$ is
     sharp: at $(b, k, m) = (2, 1, 3005)$ ($\ord_{3005}(2) = 100$, $\gcd(3005, 100) = 5$), the
     zero-residue density is $\rho = \frac{1}{8}$ (giving $\frac{1-\rho}{2} = \frac{7}{16}$),
@@ -700,9 +715,15 @@ Part~(1) follows immediately from Proposition~\ref{prop:fermat-prime-reduction} 
 for $p > b$) and $\sum_{p \le X} p^{-2} = O(1)$, $\pi(X) \sim X / \ln X$. For~(2), by
 Theorem~\ref{thm:kth-power}(1), $N_b^{[k]}(mp) = j_b^{[k]}(m, p \bmod L_k)/m + b^{m^k}/(mp)$ for
 all primes $p > b^{m^k}$, and Dirichlet's theorem gives equidistribution over $(\Z/L_k\Z)^\times$;
-when $m$ is prime and $d_b^{[k]}(m) = m - 1$, nonzero values $j/m$ cover $\{1/m, \dots, (m-1)/m\}$
-uniformly with weight $(1-\rho)/(m-1)$, giving second moment $\frac{1-\rho}{3} + O(m^{-2})$ and
-variance $\frac{1-\rho}{3} - \frac{(1-\rho)^2}{4} + O(m^{-2}) = \frac{(1-\rho)(1+3\rho)}{12} + O(m^{-2})$.
+when $m$ is prime and $d_b^{[k]}(m) = m - 1$, the nonzero values $j/m$ ($j \neq 0$) are uniform
+over the $(m-1)$ nonzero units $\{1, \dots, m-1\}$ modulo~$m$, each occurring with weight
+$(1-\rho)/(m-1)$, giving exact second moment
+\[
+  \frac{1-\rho}{m-1}\sum_{j=1}^{m-1}\left(\frac{j}{m}\right)^2
+  = \frac{(1-\rho)(2m-1)}{6m}
+  = \frac{1-\rho}{3} - \frac{1-\rho}{6m}
+\]
+and exact variance $\frac{1-\rho}{3} - \frac{1-\rho}{6m} - \frac{(1-\rho)^2}{4} = \frac{(1-\rho)(1+3\rho)}{12} - \frac{1-\rho}{6m}$.
 Part~(3) is verified by exact \texttt{Fraction} summation over the $\varphi(60100) = 24{,}000$ units of
 $(\Z/60100\Z)^\times$ (since $\lcm(3005, 100) = 60{,}100$) in \texttt{verify\_paper7.py}.
 \end{proof}
@@ -876,6 +897,11 @@ proofs, certified interval computations, and scientific conclusions were indepen
 approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{9}
+
+\bibitem{Be40}
+A.~S.~Besicovitch,
+\emph{On the linear independence of fractional powers of integers},
+J.\ London Math.\ Soc.\ \textbf{s1-15} (1940), 3--6. \doi{10.1112/jlms/s1-15.1.3}
 
 \bibitem{Da90}
 I.~B.~Damg\r{a}rd,

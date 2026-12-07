@@ -1160,6 +1160,33 @@ def verify_section7_variances_and_rank() -> None:
     assert rho_m == Fraction(1, 8) and mu_m == Fraction(2, 5) != Fraction(1, 2) - rho_m / 2
     print("  [EXACT] Sharpness counterexample (2, 1, 3005): rho=1/8, mu=2/5 != 7/16 verified.")
 
+    # Exact closed-form prime variance in Theorem thm:kth-variance(2):
+    # Var(N_b^{[k]}(mp)) = (1 - rho)(1 + 3*rho)/12 - (1 - rho)/(6m) for prime m with d = m - 1.
+    prime_kth_cases = [3, 5, 11, 13, 19, 29, 37, 53, 59, 61, 67, 83, 101]
+    var_by_m: dict[int, Fraction] = {}
+    for p_m in prime_kth_cases:
+        d_m = mult_order(2, p_m)
+        assert d_m == p_m - 1
+        L_m = math.lcm(p_m, d_m)
+        vals_p: list[Fraction] = []
+        for r in range(1, L_m):
+            if math.gcd(r, L_m) == 1:
+                rhs = (pow(2, p_m * r, p_m) - pow(2, p_m, p_m)) % p_m
+                j = (rhs * pow(r, -1, p_m)) % p_m
+                vals_p.append(Fraction(j, p_m))
+        mu_p = sum(vals_p) / len(vals_p)
+        var_p = sum((v - mu_p) ** 2 for v in vals_p) / len(vals_p)
+        rho_p = Fraction(vals_p.count(Fraction(0)), len(vals_p))
+        expected_var = (1 - rho_p) * (1 + 3 * rho_p) / 12 - (1 - rho_p) / (6 * p_m)
+        assert var_p == expected_var, f"Prime k-th variance mismatch at m={p_m}: {var_p} vs {expected_var}"
+        var_by_m[p_m] = var_p
+    assert abs(float(var_by_m[11]) - 0.09801136363636363) < 1e-12
+    assert abs(float(var_by_m[101]) - 0.08573483910891089) < 1e-12
+    print(
+        f"  [EXACT] Prime k-th variance formula (1-rho)(1+3rho)/12 - (1-rho)/(6m) verified for "
+        f"{len(prime_kth_cases)} primes (m=11 -> {float(var_by_m[11]):.6f}, m=101 -> {float(var_by_m[101]):.6f})."
+    )
+
 
 def main() -> None:
     """Run full Paper 7 verification suite."""
