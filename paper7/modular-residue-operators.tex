@@ -115,7 +115,7 @@ Note that on every odd integer $n = 2m + 1$, $\lfloor (n-1)/2 \rfloor = m = \lfl
 \subsection*{Summary of Main Results}
 Whereas the prime-level envelopes of Definition~\ref{def:family} follow from classical Fermat, Euler, and power-residue congruences~\cite{IR90,SL96} (grouped explicitly in Section~\ref{sec:prelim}), the genuinely new theorems of this paper establish four structural laws across composites, vectors, and splitting fields:
 \begin{enumerate}
-  \item \emph{Zero-wrap-around composite inverse law and sharp exceptions (Theorem~\ref{thm:inv-crt}):} For $N_b(kp)$ in~\cite{LP26d}, the Fermat--CRT formula required $p > b^k$ and left a systematic downward bias $1/(2\varphi(d_b(k)))$ on cofactors with $\gcd(u_b(k), d_b(k)) \mid 2$. By contrast, $N_b^{(-1)}(kp) = C_b^{(-1)}(k, p)/(kb^k) + 1/(kb^kp)$ holds \emph{without wrap-around for all primes $p \nmid bk$}, and its cofactor average satisfies $\mu_b^{(-1)}(k) = \frac{1}{2}$ whenever $\gcd(k b^k, d_b(k)) \mid 2$. This threshold is sharp: exhaustive rational summation reveals exact exceptions $\mu_2^{(-1)}(5) = \frac{33}{64}$ ($\gcd = 4$) and $\mu_3^{(-1)}(7) = \frac{4375}{8748}$ ($\gcd = 3$).
+  \item \emph{Zero-wrap-around composite inverse law (Theorem~\ref{thm:inv-crt}):} In~\cite{LP26d}, the Fermat--CRT formula for $N_b(kp)$ required $p > b^k$ and left a systematic downward bias $1/(2\varphi(d_b(k)))$ on cofactors with $\gcd(u_b(k), d_b(k)) \mid 2$. By contrast, $N_b^{(-1)}(kp) = C_b^{(-1)}(k, p)/(kb^k) + 1/(kb^kp)$ holds \emph{without wrap-around for all primes $p \nmid bk$}, and its cofactor average satisfies $\mu_b^{(-1)}(k) = \frac{1}{2}$ whenever $\gcd(k b^k, d_b(k)) \mid 2$. This threshold is sharp: exhaustive rational summation reveals exact exceptions $\mu_2^{(-1)}(5) = \frac{33}{64}$ ($\gcd = 4$) and $\mu_3^{(-1)}(7) = \frac{4375}{8748}$ ($\gcd = 3$).
   \item \emph{Vectorial $\F_2$-subspace corner law and CRT lattice threshold (Theorem~\ref{thm:vectorial}):} Under $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$, prime trajectories concentrate within distance $1/p$ of an $r$-dimensional $\F_2$-linear subspace $W_{\mathbf{b}} = (\ker M_{\mathbf{b}})^\perp \subseteq \{0, 1\}^d$ ($r = \rank_{\F_2}(\mathbf{b})$), populating strictly $2^r$ corners with uniform density $2^{-r}$. Under $\mathbf{N}_{\mathbf{b}}^{(-1)}(p)$, they approach a finite rational CRT lattice $\Lambda_{\mathbf{b}}$ of size $\varphi(L)$ ($L = \lcm(b_i)$) and centroid $(\frac{1}{2})^d$, which equals the full Cartesian product $\prod_{i=1}^d \Lambda_{b_i}$ if and only if $\gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$ (explaining e.g.\ zero correlation on $\Lambda_{(4,6)}$ versus exact correlation $+1/5$ on $\Lambda_{(6,9)}$).
   \item \emph{Composite $k$-torsion kernel biases and divisibility monotonicity (Theorem~\ref{thm:kth-power} and Proposition~\ref{prop:half-comp}):} For $N_b^{[k]}(mp)$, the zero-residue density and cofactor bias are governed by the $k$-torsion kernel $K_k(d_b^{[k]}(m)) \le (\Z/d_b^{[k]}(m)\Z)^\times$, increasing monotonically along divisibility chains $k \mid \ell$ while competing at finite $N$ against covered-window compression $m < (\log_b N)^{1/k}$. For $N_b^{(1/2)}(kp)$, parity splits the composite congruence cleanly by $k \bmod 2$ and $\left(\frac{b}{p}\right)$.
   \item \emph{Discriminant bridge and certified constants (Proposition~\ref{prop:discriminant-bridge} and Section~\ref{sec:ceexp}):} For Paper~6 quadratic traces $C \ge 3$ ($\Delta = C^2 - 4$), the half-exponent prime value $N_\Delta^{(1/2)}(p)$ detects the Frobenius splitting law $t^{p-(\Delta/p)} = 1$ in $\F_{p^2}^\times$ for Dickson, Engel, and Pierce trace recurrences; moreover, truncating the binary quadratic-nonresidue constants $\mathcal{L}_b$ ($b \in \{2, 3, 5, 10\}$) yields $20$ \texttt{ceexp} expansion certificates verified at \texttt{strict\_maximal=True}.
@@ -150,7 +150,7 @@ Table~\ref{tab:taxonomy} summarizes this division between our new structural mec
 \caption{Classical foundations versus genuinely new structural theorems and cryptographic bridges established in Paper~7.}\label{tab:classical-vs-novel}
 \scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}p{4.0cm}p{4.3cm}p{7.1cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{7.1cm}@{}}
 \toprule
 Classical foundation & Classical scope & New Paper~7 theorem / structural advance \\
 \midrule
@@ -852,8 +852,8 @@ The operators $N_b^{(1/2)}$, $\mathbf{N}_{\mathbf{b}}^{(1/2)}$, and $N_b^{[k]}$ 
 two classical families of number-theoretic pseudorandom generators:
 \begin{enumerate}
   \item \emph{Legendre-sequence bitstreams and multi-base equidistribution:} Damg\r{a}rd~\cite{Da90}
-    introduced Legendre-symbol sequences $\bigl(\left(\frac{a + j}{p}\right)\bigr)_{j \ge 0}$ as
-    cryptographic pseudorandom bit generators. In our framework, \texttt{ceexp}'s
+    introduced cryptographic pseudorandom bit generators from Legendre-symbol sequences
+    $\bigl(\left(\frac{a + j}{p}\right)\bigr)_{j \ge 0}$. In our framework, \texttt{ceexp}'s
     \texttt{legendre\_bitstream} evaluates the threshold indicator $\mathbf{1}\{N_b^{(1/2)}(p) > 1/2\}
     = \mathbf{1}\{\left(\frac{b}{p}\right) = -1\}$ across bases $\mathbf{b} = (b_1, \dots, b_d)$.
     Theorem~\ref{thm:vectorial}(1) and Theorem~\ref{thm:maximal-rank} give an exact algebraic
