@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.0 (2026-12-07)
+Phase 1 core engines, unified governance/audit tooling, and final P1/P2/P7/JOSS release polish:
+- **`ceexp.intervals` (`ExactInterval`, `certify_constant`, and Möbius–Teichmüller helpers)**:
+  - Added composable outward-rounded `ExactInterval(lo, hi)` rational enclosures (`+`, `-`, `*`, `/`, tight integer powers, `shift`, `reciprocal`, `.certify(...)`) and adaptive precision-doubling `certify_constant()` for `"e"`, `"pi"`, `"ln2"`, `"leonian_primes_base2"` ($\Lambda_2(\mathcal{P})$), `"teichmuller_real"` ($\Theta_{b,p}$), and arbitrary user-supplied series brackets, plus exact Möbius–Teichmüller $p$-adic helpers (`mobius`, `mobius_residue_antisequence`, `teichmuller_lift`, `teichmuller_digits`, `is_wieferich_prime`).
+- **`ceexp.algebraic` (`IntPolynomial`, `AlgebraicCertification`, `certify_algebraic`)**:
+  - Added exact minimal-polynomial real-root isolation and certification over $\mathbb{Z}[x]$ (Horner evaluation, content/primitive part, sign-preserving pseudo-remainder, GCD, square-free reduction, Sturm sequence root counting/isolation, rational sign-bisection refinement, and direct `ExpansionCertificate` generation), re-exporting `AlgebraicCertification`, `IntPolynomial`, and `certify_algebraic` at top-level `ceexp`.
+- **`ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`, presets)**:
+  - Added a unified exact and interval-certified Oppenheim expansion engine covering `ENGEL`, `LUROTH`, `SYLVESTER`, `CANTOR_PRODUCT`, and arbitrary user-defined positive rational schemes $(h(a), g(a))$ with $0 < h(a)/g(a) \le a - 1$, `make_oppenheim_certifier`, `reconstruct_oppenheim`, and `certify_oppenheim` (re-exporting `OppenheimScheme` and `certify_oppenheim` at top-level `ceexp`) with bit-for-bit `stdlib`/`gmpy2` parity.
+- **Reproducible paper audit & governance (`scripts/audit_all_papers.py`, `AGENTS.md`, `docs/terminology.md`)**:
+  - Added `scripts/audit_all_papers.py` (with `tests/test_audit_all_papers.py`) automating `latexmk -pdf -halt-on-error` compilation checks (`0 Overfull`, `0` undefined references), colloquial author-nickname leakage scanning, and paper verifier execution across all `paper*/` directories.
+  - Formalized project governance and phase-gate criteria in `AGENTS.md` and the bilingual author nomenclature registry in `docs/terminology.md`.
+- **Manuscript audit & JOSS polish (Papers 1, 2, 7 & JOSS)**:
+  - **Paper 1:** Unified structural classification and ERS58/CF typicality updates.
+  - **Paper 2 (`Version 1.1.0`):** Explicitly recorded five-block Bonferroni significance for Block 2 ($p = 0.002$, $p_{\mathrm{Bonf}} = 0.010$) and exact decimal-position alignment (Block 2 `199,466`–`399,503` inside 6-digit primes; Block 3 `399,503`–`599,971` crossing the 6-to-7-digit prime transition at `459,970`), trimmed the abstract strictly below `200` words, and synced `ceexp v1.7.0`.
+  - **Paper 7:** Resolved `Underfull \hbox` warnings in `modular-residue-operators.tex` down to `0` while maintaining `0 Overfull` and `0` undefined references.
+  - **JOSS (`paper/paper.md`, `paper/paper.bib`):** Updated to `ceexp 1.7.0`, added Phase 1 engines (`ExactInterval`/`certify_constant`, `ceexp.algebraic`, `ceexp.oppenheim`) and the $C_{10}$ continued-fraction certification example (`1,707` certified terms from $10^6$ digits due to a $\approx 411{,}100$-digit partial quotient), keeping `paper/paper.md` under `1,000` words.
+
 ## 1.6.0 (2026-12-07)
 - **Packaging & API cleanup (`src/ceexp/nicolian.py` removed, `ceexp.experimental.modular_residues`)**:
   - Removed the unpublished pre-release `ceexp.nicolian` compatibility shim (`src/ceexp/nicolian.py`) and all `*_nicolian` lazy aliases / `__getattr__` handling from `ceexp.__init__` prior to tagging `v1.6.0`, and renamed `DiscriminantBridgeResult.half_nicolian_value` to `half_modular_residue_value` in `ceexp.experimental.modular_residues`.
