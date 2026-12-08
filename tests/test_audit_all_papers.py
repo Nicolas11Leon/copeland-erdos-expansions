@@ -13,6 +13,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
+if not (SCRIPTS_DIR / "audit_all_papers.py").exists():
+    raise unittest.SkipTest("scripts/audit_all_papers.py is not packaged in sdist")
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 

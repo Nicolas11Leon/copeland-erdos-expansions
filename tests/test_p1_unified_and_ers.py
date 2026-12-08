@@ -130,6 +130,11 @@ def _ks_exp1(increments: list[float]) -> float:
 
 
 class TestERSAndShallitExperiment(unittest.TestCase):
+    @unittest.skipUnless(
+        (ROOT / "data" / "b_engel_copeland_erdos.txt").exists()
+        and (ROOT / "paper" / "numbers.tex").exists(),
+        "repository data/paper files are not packaged in sdist",
+    )
     def test_c_bfiles_exact_format_and_ers58_shallit86(self) -> None:
         c_eng = _load_bfile(ROOT / "data" / "b_engel_copeland_erdos.txt")
         c_prc = _load_bfile(ROOT / "data" / "b_pierce_copeland_erdos.txt")

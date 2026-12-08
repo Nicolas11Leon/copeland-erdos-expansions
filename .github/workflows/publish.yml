@@ -21,6 +21,8 @@ jobs:
             echo "Tag version ($TAG_VER) != ceexp.__version__ ($PKG_VER)" >&2
             exit 1
           fi
+      - name: Install hypothesis for CI property tests
+        run: pip install hypothesis
       - name: Run unit tests before building distributions
         run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
       - name: Install build and twine
