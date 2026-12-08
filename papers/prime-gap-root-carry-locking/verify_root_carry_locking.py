@@ -1,19 +1,42 @@
 #!/usr/bin/env python3
-"""Independent pure-Python verification oracle for:
+"""Independent verification oracle for:
   "Carry Phase-Locking in Consecutive Prime-Product Root Chains and
    Square-Freezing Dichotomies on Powerful and Achilles Numbers"
 
-Zero external or `ceexp` dependencies: uses only the Python standard library
-(`math`, `collections`, `time`) with exact integer-scaled `math.isqrt`
-interval tracking (0 ambiguous carries across all trajectories) and exact
-integer Lagrange continued-fraction reduction.
+Uses pure Python standard-library exact integer / Fraction arithmetic (zero
+external scientific packages such as numpy, scipy, sympy, or mpmath) for all
+exact inequalities, Lagrange continued fractions, Euler-Maclaurin zeta
+enclosures, and 0-ambiguous-carry trajectories, together with `ceexp`
+(`ceexp.algebraic`, `ceexp.certify_rational_interval`, `verify_certificate`)
+for machine-checkable dual-backend JSON certificates.
 """
+
 from __future__ import annotations
 
-from collections import Counter
+import hashlib
+import json
 import math
+import sys
 import time
+from collections import Counter
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
 
+# Allow running directly without PYTHONPATH=src.
+_REPO_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_REPO_SRC) not in sys.path:
+    sys.path.insert(0, str(_REPO_SRC))
+
+import ceexp
+from ceexp import (
+    ExactInterval,
+    IntPolynomial,
+    _backend,
+    certify_algebraic,
+    certify_rational_interval,
+    verify_certificate,
+)
 
 # ---------------------------------------------------------------------------
 # Exact integer utilities and pure-stdlib zeta evaluation (Euler-Maclaurin)
@@ -26,9 +49,7 @@ def sieve_primes(limit: int) -> list[int]:
     sieve[0] = sieve[1] = 0
     for i in range(2, math.isqrt(limit) + 1):
         if sieve[i]:
-            sieve[i * i : limit + 1 : i] = bytearray(
-                len(range(i * i, limit + 1, i))
-            )
+            sieve[i * i : limit + 1 : i] = bytearray(len(range(i * i, limit + 1, i)))
     return [i for i, flag in enumerate(sieve) if flag]
 
 
@@ -116,7 +137,7 @@ def is_perfect_power(n: int) -> bool:
         lo, hi = 2, 1 << ((max_k + k - 1) // k)
         while lo <= hi:
             mid = (lo + hi) >> 1
-            p = mid ** k
+            p = mid**k
             if p == n:
                 return True
             if p < n:
@@ -128,7 +149,7 @@ def is_perfect_power(n: int) -> bool:
 
 def gen_powerful_up_to(limit_x: int) -> list[int]:
     """Generate all powerful numbers <= limit_x via unique a^2 * b^3."""
-    b_lim = int(round(limit_x ** (1.0 / 3.0))) + 3
+    b_lim = round(limit_x ** (1.0 / 3.0)) + 3
     is_sqf = sieve_squarefree(b_lim)
     vals: list[int] = []
     for b in range(1, b_lim + 1):
@@ -167,10 +188,7 @@ def ks_uniform(xs: list[float]) -> float:
     for i, val in enumerate(v):
         d_plus = (i + 1) / n - val
         d_minus = val - i / n
-        if d_plus > d_max:
-            d_max = d_plus
-        if d_minus > d_max:
-            d_max = d_minus
+        d_max = max(d_max, d_plus, d_minus)
     return d_max
 
 
@@ -215,7 +233,7 @@ def run_model_b_exact(
 ) -> tuple[list[int], list[float], int]:
     """Exact interval-tracked Model B root chain in base b >= 2."""
     n = len(seq)
-    prec = int(math.ceil(n * math.log2(base))) + extra_bits
+    prec = math.ceil(n * math.log2(base)) + extra_bits
     shift53 = prec - 53
     inv53 = 1.0 / float(1 << 53)
     r_lo = 0
@@ -306,18 +324,22 @@ def verify_pillar_1_cf_and_bounds(primes: list[int]) -> None:
         # 2*m*R in ((2*m^2 - h^2)*scale - 2*m*s_hi, (2*m^2 - h^2)*scale - 2*m*s_lo)
         two_m_r_lo = (2 * m * m - h * h) * scale - 2 * m * s_hi
         two_m_r_hi = (2 * m * m - h * h) * scale - 2 * m * s_lo
-        h4 = h ** 4
+        h4 = h**4
         # Lower bound: 2*m*R > h^4 / (4 m^2)  <=>  4 m^2 * (2*m*R) > h^4 * scale
         assert 4 * m * m * two_m_r_lo > h4 * scale, f"Lower R bound failed at k={k}"
         # Tightest upper bound: 2*m*R < m^2 h^4 / (2m^2 - h^2)^2
         denom_tight = (2 * m * m - h * h) ** 2
-        assert denom_tight * two_m_r_hi < m * m * h4 * scale, f"Tight upper R bound failed at k={k}"
+        assert denom_tight * two_m_r_hi < m * m * h4 * scale, (
+            f"Tight upper R bound failed at k={k}"
+        )
         # Intermediate upper bound: m^2 / (2m^2 - h^2)^2 < 1 / (2m - h)^2
         assert m * m * ((2 * m - h) ** 2) < denom_tight
         # Outer upper bound: 1 / (2m (2m - h)^2) < 1 / (8 p^3)
-        assert 8 * (p ** 3) < 2 * m * ((2 * m - h) ** 2)
+        assert 8 * (p**3) < 2 * m * ((2 * m - h) ** 2)
 
-    print(f"  Verified Theorem 2.1 bounds & Theorem 2.2 (a0, a1=1, closed-form a2) for all 2 <= n <= {n_check:,}: 0 failures.")
+    print(
+        f"  Verified Theorem 2.1 bounds & Theorem 2.2 (a0, a1=1, closed-form a2) for all 2 <= n <= {n_check:,}: 0 failures."
+    )
 
     # 1b. Exact Twin-Prime CF [p; 1, 2p] and Cousin-Prime CF [p+1; 1, (p-1)/2, 2, (p-1)/2, 1, 2(p+1)]
     # across all primes p <= 10,000 (Theorem 2.3)
@@ -338,7 +360,9 @@ def verify_pillar_1_cf_and_bounds(primes: list[int]) -> None:
             a0, per = sqrt_cf_period(p * q)
             exp_per = (1, (p - 1) // 2, 2, (p - 1) // 2, 1, 2 * (p + 1))
             assert (a0, per) == (p + 1, exp_per), f"Cousin CF failed at p={p}"
-    print(f"  Verified exact Twin-Prime period-2 CF ({twin_count} pairs) and Cousin-Prime period-6 CF ({cousin_count} consecutive pairs) for p <= 10,000.")
+    print(
+        f"  Verified exact Twin-Prime period-2 CF ({twin_count} pairs) and Cousin-Prime period-6 CF ({cousin_count} consecutive pairs) for p <= 10,000."
+    )
 
     # 1c. General Richaud-Degert period-4 CF for h^2 | 2m, h >= 2, h^2 < m (Theorem 2.3(1))
     rd4_checked = 0
@@ -360,18 +384,24 @@ def verify_pillar_1_cf_and_bounds(primes: list[int]) -> None:
         for h in range(1, 201):
             divides = (2 * (p + h)) % (h * h) == 0
             assert divides == (h == 1), f"Exclusivity failed at p={p}, h={h}"
-    print(f"  Verified general period-4 RD CF ({rd4_checked} instances) and twin-prime exclusivity for all odd p <= 10,000, 1 <= h <= 200.")
+    print(
+        f"  Verified general period-4 RD CF ({rd4_checked} instances) and twin-prime exclusivity for all odd p <= 10,000, 1 <= h <= 200."
+    )
 
     # 1d. Sharpness counterexamples for floor equality ab = (m-1)^2 when h^2 = 2m - 1
     for h in (3, 5, 7, 9):
         a = ((h - 1) ** 2) // 2
         m = a + h
         assert a * (a + 2 * h) == (m - 1) ** 2
-    print("  Verified exact floor-equality square locus a = (h-1)^2/2 for odd h in {3, 5, 7, 9}.")
+    print(
+        "  Verified exact floor-equality square locus a = (h-1)^2/2 for odd h in {3, 5, 7, 9}."
+    )
 
 
-def verify_pillar_2_carry_locking(primes: list[int]) -> None:
-    print("\n=== [2] Carry Phase-Locking (Model A, Model B) and Triple-Product Contrast ===")
+def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
+    print(
+        "\n=== [2] Carry Phase-Locking (Model A, Model B) and Triple-Product Contrast ==="
+    )
     n_max = 100_000
     prec = 128
     scale = 1 << prec
@@ -391,6 +421,7 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> None:
     cur_run_1 = 0
     rems_a: list[float] = []
     checkpoints = {10, 50, 100, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000}
+    table_phase_slip_rows: list[dict[str, Any]] = []
 
     print(
         f"  {'N':>7s} {'p_N':>8s} {'Z(N)':>5s} {'c_bar':>8s} {'sum_eps':>8s} "
@@ -414,7 +445,9 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> None:
 
         if k >= 2:
             # Verify unconditional pointwise upper bound eps_k < g_k^2 / (8 p_k)
-            assert 8 * p * eps_hi < g * g * scale, f"Pointwise eps bound failed at k={k}"
+            assert 8 * p * eps_hi < g * g * scale, (
+                f"Pointwise eps bound failed at k={k}"
+            )
             w2_sum += (g * g) / (8.0 * p)
             lp = math.log(p)
             s_log2 += (lp * lp) / (8.0 * p)
@@ -436,8 +469,7 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> None:
             cur_run_1 = 0
         else:
             cur_run_1 += 1
-            if cur_run_1 > max_run_1:
-                max_run_1 = cur_run_1
+            max_run_1 = max(max_run_1, cur_run_1)
 
         # Exact Theorem 3.1 identity: Z(k) == ceil(sum_{j=1}^k eps_j)
         ceil_lo = (eps_sum_lo + scale - 1) // scale
@@ -450,6 +482,19 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> None:
             cr = (lp * lp) / 8.0
             eps_f = eps_sum_lo / float(scale)
             c_bar = 1.0 - z_count / k
+            table_phase_slip_rows.append(
+                {
+                    "N": k,
+                    "p_N": p,
+                    "Z_N": z_count,
+                    "c_bar": round(c_bar, 5),
+                    "sum_eps": round(eps_f, 4),
+                    "W2_N": round(w2_sum, 4),
+                    "lb_16": round(lb, 4),
+                    "cramer_8": round(cr, 4),
+                    "Z_over_cramer": round(z_count / cr, 4),
+                }
+            )
             print(
                 f"  {k:7d} {p:8d} {z_count:5d} {c_bar:8.5f} {eps_f:8.4f} "
                 f"{w2_sum:8.4f} {lb:10.4f} {cr:9.4f} {z_count / cr:8.4f}"
@@ -466,7 +511,9 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> None:
     )
     print(f"  Model A all {len(z_steps)} phase-slip steps: {[s[0] for s in z_steps]}")
     print(f"  Model A remainder autocorr lags 1..3: {[round(v, 5) for v in rem_ac_a]}")
-    print(f"  Ratio W2(100k) / sum(ln^2(p)/(8p)) = {w2_sum / s_log2:.5f} (floor 1.0, Cramer limit 2.0)")
+    print(
+        f"  Ratio W2(100k) / sum(ln^2(p)/(8p)) = {w2_sum / s_log2:.5f} (floor 1.0, Cramer limit 2.0)"
+    )
 
     # Model B (b=2 up to N=5,000; b=3 up to N=3,000) on consec_p2
     p2_5k = [primes[i] * primes[i + 1] for i in range(5_000)]
@@ -527,10 +574,13 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> None:
         f"carry_ac(1..3)={[round(v, 5) for v in sample_autocorr([float(v) for v in c_p3_b2], 3)]}, "
         f"rem_ac(1..3)={[round(v, 5) for v in sample_autocorr(r_p3_b2, 3)]}"
     )
+    return table_phase_slip_rows
 
 
-def verify_pillar_3_powerful_vs_achilles() -> None:
-    print("\n=== [3] Powerful Numbers Square-Freezing vs. Achilles Equidistribution ===")
+def verify_pillar_3_powerful_vs_achilles() -> dict[str, Any]:
+    print(
+        "\n=== [3] Powerful Numbers Square-Freezing vs. Achilles Equidistribution ==="
+    )
     z3 = zeta_real(3.0)
     z32 = zeta_real(1.5)
     z23 = zeta_real(2.0 / 3.0)
@@ -560,7 +610,7 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
         prod = 1.0
         for b in range(2, b_cut + 1):
             if sqf_big[b]:
-                prod *= 1.0 - h / (b ** 1.5)
+                prod *= 1.0 - h / (b**1.5)
         tail = math.exp(-h * (6.0 / (math.pi * math.pi)) * 2.0 / math.sqrt(b_cut))
         prod_inf[h] = prod * tail
     p11_inf = delta_inf * prod_inf[1]
@@ -578,8 +628,11 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
         f"  Bridge densities q1..q4: {q1_inf:.6f}, {q2_inf:.6f}, {q3_inf:.6f}, {q4_inf:.6f}"
     )
 
-    # Generate all powerful numbers <= 2e9 and verify uniqueness + max square run = 3
+    # Generate all powerful numbers 1 <= n <= 2e9 and verify uniqueness + max square run = 3
     pows_all = gen_powerful_up_to(2_000_000_000)
+    assert len(pows_all) == 95_313 and pows_all[0] == 1, (
+        f"Expected 95,313 powerful numbers starting at 1, got {len(pows_all)} starting at {pows_all[0]}"
+    )
     assert len(pows_all) == len(set(pows_all)), "Duplicate in a^2 * b^3!"
     max_sq_run = 0
     cur_sq_run = 0
@@ -588,8 +641,7 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
         r = math.isqrt(v)
         if r * r == v:
             cur_sq_run += 1
-            if cur_sq_run > max_sq_run:
-                max_sq_run = cur_sq_run
+            max_sq_run = max(max_sq_run, cur_sq_run)
             if cur_sq_run == 3 and first_run3 is None:
                 first_run3 = (pows_all[idx - 2], pows_all[idx - 1], v)
         else:
@@ -597,7 +649,8 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
     assert max_sq_run == 3, f"Expected max_sq_run == 3, got {max_sq_run}"
     assert first_run3 == (9, 16, 25), f"Unexpected first run of 3 squares: {first_run3}"
     print(
-        f"  Verified uniqueness of a^2 b^3 ({len(pows_all):,} powerful numbers <= 2e9), "
+        f"  Verified uniqueness of a^2 b^3 ({len(pows_all):,} powerful numbers 1 <= n <= 2e9, "
+        f"including n=1, i.e., {len(pows_all) - 1:,} terms >= 4), "
         f"max consecutive square run = 3 (first at {first_run3}), 0 runs >= 4."
     )
 
@@ -608,6 +661,7 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
     assert amb_pow == 0
     f_pow = [1 if math.isqrt(v) ** 2 == v else 0 for v in pow50]
 
+    table_powerful_conv_rows: list[dict[str, Any]] = []
     print(
         f"  {'N':>7s} {'a_N':>10s} {'sq_rate':>8s} {'BG_2nd':>8s} "
         f"{'c1_rate':>8s} {'pred_c1':>8s} {'rem_ac1':>8s}"
@@ -618,6 +672,17 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
         c1_r = sum(c_pow[:cp]) / cp
         pr_c1 = 0.5 * (1.0 - bg_2)
         rac1 = sample_autocorr(r_pow[:cp], max_lag=1)[0]
+        table_powerful_conv_rows.append(
+            {
+                "N": cp,
+                "a_N": pow50[cp - 1],
+                "sq_rate": round(sq_r, 5),
+                "bg_2nd": round(bg_2, 5),
+                "c1_rate": round(c1_r, 5),
+                "pred_c1": round(pr_c1, 5),
+                "rem_ac1": round(rac1, 5),
+            }
+        )
         print(
             f"  {cp:7d} {pow50[cp - 1]:10d} {sq_r:8.5f} {bg_2:8.5f} "
             f"{c1_r:8.5f} {pr_c1:8.5f} {rac1:8.5f}"
@@ -631,9 +696,10 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
     car_ac_5 = sample_autocorr([float(v) for v in c_pow], max_lag=5)
     d50 = sum(f_pow) / 50_000
     p11_50 = sum(1 for i in range(49_999) if f_pow[i] and f_pow[i + 1]) / 49_999
-    p111_50 = sum(
-        1 for i in range(49_998) if f_pow[i] and f_pow[i + 1] and f_pow[i + 2]
-    ) / 49_998
+    p111_50 = (
+        sum(1 for i in range(49_998) if f_pow[i] and f_pow[i + 1] and f_pow[i + 2])
+        / 49_998
+    )
     p1111_50 = sum(
         1
         for i in range(49_997)
@@ -675,11 +741,15 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
     c_pow_b2, r_pow_b2, amb_pow_b2 = run_model_b_exact(pow50[:5_000], base=2)
     assert amb_pow_b2 == 0
     d5 = sum(f_pow[:5_000]) / 5_000
+    pow_b2_c_ac = [
+        round(v, 5) for v in sample_autocorr([float(v) for v in c_pow_b2], 3)
+    ]
+    pow_b2_r_ac = [round(v, 5) for v in sample_autocorr(r_pow_b2, 3)]
     print(
-        f"  pow5 Model B (b=2): ambig=0, mean_c={sum(c_pow_b2)/5000:.5f} "
-        f"(pred 1-d5/2={1-0.5*d5:.5f}, inf={carry_b2_inf:.5f}), "
-        f"carry_ac(1..3)={[round(v, 5) for v in sample_autocorr([float(v) for v in c_pow_b2], 3)]}, "
-        f"rem_ac(1..3)={[round(v, 5) for v in sample_autocorr(r_pow_b2, 3)]}"
+        f"  pow5 Model B (b=2): ambig=0, mean_c={sum(c_pow_b2) / 5000:.5f} "
+        f"(pred 1-d5/2={1 - 0.5 * d5:.5f}, inf={carry_b2_inf:.5f}), "
+        f"carry_ac(1..3)={pow_b2_c_ac}, "
+        f"rem_ac(1..3)={pow_b2_r_ac}"
     )
 
     # Achilles numbers up to N = 20,000
@@ -693,22 +763,277 @@ def verify_pillar_3_powerful_vs_achilles() -> None:
     assert amb_ach == 0
     c_ach_b2, r_ach_b2, amb_ach_b2 = run_model_b_exact(ach20[:5_000], base=2)
     assert amb_ach_b2 == 0
+    ach_a_c_ac = [round(v, 5) for v in sample_autocorr([float(v) for v in c_ach], 3)]
+    ach_a_r_ac = [round(v, 5) for v in sample_autocorr(r_ach, 3)]
+    ach_b2_c_ac = [
+        round(v, 5) for v in sample_autocorr([float(v) for v in c_ach_b2], 3)
+    ]
+    ach_b2_r_ac = [round(v, 5) for v in sample_autocorr(r_ach_b2, 3)]
     print(
         f"  Achilles (N=20,000, a_N={x_ach:,}, A_pred={a_pred:.1f}): 0 squares, ambig=0"
     )
     print(
-        f"    Model A: mean_c={sum(c_ach)/20000:.5f} (th 0.5), mean_x={sum(x_ach_f)/20000:.5f}, "
+        f"    Model A: mean_c={sum(c_ach) / 20000:.5f} (th 0.5), mean_x={sum(x_ach_f) / 20000:.5f}, "
         f"KS(x)={ks_uniform(x_ach_f):.5f}, KS(r)={ks_uniform(r_ach):.5f}"
     )
+    print(f"    Model A: carry_ac(1..3)={ach_a_c_ac}, rem_ac(1..3)={ach_a_r_ac}")
     print(
-        f"    Model A: carry_ac(1..3)={[round(v, 5) for v in sample_autocorr([float(v) for v in c_ach], 3)]}, "
-        f"rem_ac(1..3)={[round(v, 5) for v in sample_autocorr(r_ach, 3)]}"
+        f"    Model B (b=2, N=5,000): ambig=0, mean_c={sum(c_ach_b2) / 5000:.5f} (th 1.0), "
+        f"carry_ac(1..3)={ach_b2_c_ac}, "
+        f"rem_ac(1..3)={ach_b2_r_ac}"
+    )
+    return {
+        "powerful_conv": table_powerful_conv_rows,
+        "pow_vs_ach": {
+            "powerful_a_50k": {
+                "c_bar": round(sum(c_pow) / 50_000, 5),
+                "ks_r": round(ks_uniform(r_pow), 5),
+                "rem_ac": [round(v, 5) for v in rem_ac_5],
+                "carry_ac": [round(v, 5) for v in car_ac_5],
+                "bridge_pred": [round(v, 5) for v in pred_car_ac_5],
+            },
+            "powerful_b2_5k": {
+                "c_bar": round(sum(c_pow_b2) / 5_000, 5),
+                "rem_ac": pow_b2_r_ac,
+                "carry_ac": pow_b2_c_ac,
+            },
+            "achilles_a_20k": {
+                "c_bar": round(sum(c_ach) / 20_000, 5),
+                "ks_r": round(ks_uniform(r_ach), 5),
+                "rem_ac": ach_a_r_ac,
+                "carry_ac": ach_a_c_ac,
+            },
+            "achilles_b2_5k": {
+                "c_bar": round(sum(c_ach_b2) / 5_000, 5),
+                "rem_ac": ach_b2_r_ac,
+                "carry_ac": ach_b2_c_ac,
+            },
+        },
+    }
+
+
+def _bernoulli_numbers(max_index: int) -> list[Fraction]:
+    """Compute exact Bernoulli numbers B_0..B_{max_index} in Fraction arithmetic."""
+    b_vals = [Fraction(0)] * (max_index + 1)
+    b_vals[0] = Fraction(1)
+    for m in range(1, max_index + 1):
+        b_vals[m] = -sum(math.comb(m + 1, k) * b_vals[k] for k in range(m)) / (m + 1)
+    return b_vals
+
+
+def _zeta3_euler_maclaurin_interval(
+    cutoff_n: int, em_terms: int, bernoulli: list[Fraction]
+) -> ExactInterval:
+    """Pure-stdlib exact rational Euler-Maclaurin enclosure for zeta(3)."""
+    partial = sum(Fraction(1, k**3) for k in range(1, cutoff_n))
+    tail = Fraction(1, 2 * cutoff_n * cutoff_n) + Fraction(1, 2 * cutoff_n**3)
+    em_sum = sum(
+        bernoulli[2 * j] * Fraction(2 * j + 1, 2) * Fraction(1, cutoff_n ** (2 * j + 2))
+        for j in range(1, em_terms + 1)
+    )
+    rem = (
+        bernoulli[2 * (em_terms + 1)]
+        * Fraction(2 * (em_terms + 1) + 1, 2)
+        * Fraction(1, cutoff_n ** (2 * (em_terms + 1) + 2))
+    )
+    base = partial + tail + em_sum
+    return ExactInterval(base + min(rem, Fraction(0)), base + max(rem, Fraction(0)))
+
+
+def _zeta32_euler_maclaurin_interval(
+    sqrt_n: int, em_terms: int, bernoulli: list[Fraction], bits: int = 512
+) -> ExactInterval:
+    """Pure-stdlib outward-rounded Euler-Maclaurin enclosure for zeta(3/2)."""
+    cutoff_n = sqrt_n * sqrt_n
+    scale = 1 << bits
+    exact_sq = Fraction(0)
+    s_lo = 0
+    s_hi = 0
+    for k in range(1, cutoff_n):
+        rk = math.isqrt(k)
+        if rk * rk == k:
+            exact_sq += Fraction(1, rk**3)
+        else:
+            r = math.isqrt(k * scale * scale)
+            q = r // (k * k)
+            s_lo += q
+            s_hi += q + 1
+    sum_iv = ExactInterval(
+        exact_sq + Fraction(s_lo, scale), exact_sq + Fraction(s_hi, scale)
+    )
+
+    def _falling_32(count: int) -> Fraction:
+        res = Fraction(1)
+        for idx in range(count):
+            res *= Fraction(3 + 2 * idx, 2)
+        return res
+
+    tail = Fraction(2, sqrt_n) + Fraction(1, 2 * cutoff_n * sqrt_n)
+    em_sum = sum(
+        (bernoulli[2 * j] / math.factorial(2 * j))
+        * _falling_32(2 * j - 1)
+        * Fraction(1, (cutoff_n ** (2 * j)) * sqrt_n)
+        for j in range(1, em_terms + 1)
+    )
+    rem = (
+        (bernoulli[2 * (em_terms + 1)] / math.factorial(2 * (em_terms + 1)))
+        * _falling_32(2 * (em_terms + 1) - 1)
+        * Fraction(1, (cutoff_n ** (2 * (em_terms + 1))) * sqrt_n)
+    )
+    tail_base = tail + em_sum
+    tail_iv = ExactInterval(
+        tail_base + min(rem, Fraction(0)), tail_base + max(rem, Fraction(0))
+    )
+    return sum_iv + tail_iv
+
+
+def _sha256_canonical(payload: Any) -> str:
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _assert_cert_dual_backend(
+    cert_default: ceexp.ExpansionCertificate,
+    cert_stdlib: ceexp.ExpansionCertificate,
+) -> dict[str, Any]:
+    """Verify strict_maximal=True on both backends and enforce bit-for-bit parity."""
+    ver_def = verify_certificate(cert_default, strict_maximal=True)
+    assert ver_def.ok and ver_def.status == "OK", (
+        f"Default backend verification failed: {ver_def}"
+    )
+    with _backend.force_stdlib():
+        ver_std = verify_certificate(cert_stdlib, strict_maximal=True)
+    assert ver_std.ok and ver_std.status == "OK", (
+        f"Stdlib backend verification failed: {ver_std}"
+    )
+    assert cert_default.terms == cert_stdlib.terms
+    assert cert_default.terms_sha256 == cert_stdlib.terms_sha256
+    assert cert_default.interval_sha256 == cert_stdlib.interval_sha256
+    assert (cert_default.lo_num, cert_default.hi_num, cert_default.den) == (
+        cert_stdlib.lo_num,
+        cert_stdlib.hi_num,
+        cert_stdlib.den,
+    )
+    out = cert_stdlib.to_dict()
+    out["strict_maximal_status"] = ver_std.status
+    return out
+
+
+def verify_pillar_4_ceexp_certificates(
+    table_phase_slip: list[dict[str, Any]],
+    pillar3_tables: dict[str, Any],
+) -> Path:
+    print("\n=== [4] ceexp Algebraic & Rational-Interval Certificates ===")
+    twin_primes = (3, 5, 11, 29)
+    cousin_primes = (3, 7, 13, 19)
+    alg_certs: dict[str, Any] = {}
+
+    for p in twin_primes:
+        rad = p * (p + 2)
+        poly = IntPolynomial((-rad, 0, 1))
+        lo = math.isqrt(rad)
+        hi = lo + 1
+        res_def = certify_algebraic(
+            poly, lo, hi, expansion="continued_fraction", max_terms=15, target_terms=15
+        )
+        with _backend.force_stdlib():
+            res_std = certify_algebraic(
+                poly,
+                lo,
+                hi,
+                expansion="continued_fraction",
+                max_terms=15,
+                target_terms=15,
+            )
+        expected = tuple([p] + [1, 2 * p] * 7)
+        assert res_std.terms == expected, f"Twin CF mismatch for p={p}: {res_std.terms}"
+        entry = _assert_cert_dual_backend(res_def.certificate, res_std.certificate)
+        entry["family"] = "twin_prime"
+        entry["p"] = p
+        entry["radicand"] = rad
+        alg_certs[f"sqrt({p}*{p + 2})"] = entry
+
+    for p in cousin_primes:
+        rad = p * (p + 4)
+        poly = IntPolynomial((-rad, 0, 1))
+        lo = math.isqrt(rad)
+        hi = lo + 1
+        res_def = certify_algebraic(
+            poly, lo, hi, expansion="continued_fraction", max_terms=19, target_terms=19
+        )
+        with _backend.force_stdlib():
+            res_std = certify_algebraic(
+                poly,
+                lo,
+                hi,
+                expansion="continued_fraction",
+                max_terms=19,
+                target_terms=19,
+            )
+        half_pm1 = (p - 1) // 2
+        expected = tuple([p + 1] + [1, half_pm1, 2, half_pm1, 1, 2 * (p + 1)] * 3)
+        assert res_std.terms == expected, (
+            f"Cousin CF mismatch for p={p}: {res_std.terms}"
+        )
+        entry = _assert_cert_dual_backend(res_def.certificate, res_std.certificate)
+        entry["family"] = "cousin_prime"
+        entry["p"] = p
+        entry["radicand"] = rad
+        alg_certs[f"sqrt({p}*{p + 4})"] = entry
+
+    # Pure-stdlib Euler-Maclaurin rational enclosure for delta_sq = zeta(3) / zeta(3/2)
+    bernoulli = _bernoulli_numbers(52)
+    z3_iv = _zeta3_euler_maclaurin_interval(1024, 24, bernoulli)
+    z3_cross = _zeta3_euler_maclaurin_interval(2048, 24, bernoulli)
+    assert max(z3_iv.lo, z3_cross.lo) <= min(z3_iv.hi, z3_cross.hi)
+
+    z32_iv = _zeta32_euler_maclaurin_interval(32, 24, bernoulli, bits=512)
+    z32_cross = _zeta32_euler_maclaurin_interval(45, 24, bernoulli, bits=512)
+    assert max(z32_iv.lo, z32_cross.lo) <= min(z32_iv.hi, z32_cross.hi)
+
+    delta_iv = z3_iv / z32_iv
+    carry_iv = (ExactInterval.point(1) - delta_iv) / 2
+
+    zeta_certs: dict[str, Any] = {}
+    for key, label, iv in (
+        ("delta_square", "zeta(3)/zeta(3/2)", delta_iv),
+        ("model_a_carry_rate", "(1 - zeta(3)/zeta(3/2))/2", carry_iv),
+    ):
+        cert_def = certify_rational_interval("continued_fraction", iv.lo, iv.hi)
+        with _backend.force_stdlib():
+            cert_std = certify_rational_interval("continued_fraction", iv.lo, iv.hi)
+        entry = _assert_cert_dual_backend(cert_def, cert_std)
+        entry["expression"] = label
+        zeta_certs[key] = entry
+
+    table_hashes = {
+        "tab_phase_slip_sha256": _sha256_canonical(table_phase_slip),
+        "tab_powerful_conv_sha256": _sha256_canonical(pillar3_tables["powerful_conv"]),
+        "tab_pow_vs_ach_sha256": _sha256_canonical(pillar3_tables["pow_vs_ach"]),
+    }
+
+    manifest = {
+        "schema_version": 1,
+        "paper": "prime-gap-root-carry-locking",
+        "ceexp_version": ceexp.__version__,
+        "dual_backend_parity": True,
+        "table_hashes": table_hashes,
+        "algebraic_certificates": alg_certs,
+        "zeta_interval_certificates": zeta_certs,
+    }
+    out_path = Path(__file__).resolve().parent / "paper13_certificates.json"
+    out_path.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     print(
-        f"    Model B (b=2, N=5,000): ambig=0, mean_c={sum(c_ach_b2)/5000:.5f} (th 1.0), "
-        f"carry_ac(1..3)={[round(v, 5) for v in sample_autocorr([float(v) for v in c_ach_b2], 3)]}, "
-        f"rem_ac(1..3)={[round(v, 5) for v in sample_autocorr(r_ach_b2, 3)]}"
+        f"  Certified {len(alg_certs)} algebraic CFs (twin + cousin primes) and "
+        f"2 Euler-Maclaurin zeta CFs ({len(zeta_certs['delta_square']['terms'])} and "
+        f"{len(zeta_certs['model_a_carry_rate']['terms'])} terms) in dual-backend strict_maximal=True."
     )
+    print(
+        f"  Wrote deterministic manifest {out_path.name} (table hashes: {len(table_hashes)})."
+    )
+    return out_path
 
 
 def main() -> None:
@@ -716,10 +1041,13 @@ def main() -> None:
     primes = sieve_primes(1_310_000)
     assert len(primes) > 100_002 and primes[99_999] == 1_299_709
     verify_pillar_1_cf_and_bounds(primes)
-    verify_pillar_2_carry_locking(primes)
-    verify_pillar_3_powerful_vs_achilles()
+    table_phase_slip = verify_pillar_2_carry_locking(primes)
+    pillar3_tables = verify_pillar_3_powerful_vs_achilles()
+    verify_pillar_4_ceexp_certificates(table_phase_slip, pillar3_tables)
     dt = time.perf_counter() - t0
-    print(f"\nALL VERIFICATIONS PASSED in {dt:.2f}s (0 discrepancies, 0 ambiguous carries).")
+    print(
+        f"\nALL VERIFICATIONS PASSED in {dt:.2f}s (0 discrepancies, 0 ambiguous carries)."
+    )
 
 
 if __name__ == "__main__":
