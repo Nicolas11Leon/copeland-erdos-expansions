@@ -60,7 +60,7 @@ Fifth, for companion matrices $M_{P,Q} \in M_2(\Z)$ ($p \nmid 2Q\Delta$), we pro
 \section{Introduction and Summary of Main Results}\label{sec:intro}
 % ===========================================================================
 
-Fix an integer base $b \ge 2$. In recent work on normalized modular power-residue dynamics~\cite{LP26d,LP26g}, the standard modular residue operator and its exponent variants were investigated primarily on prime moduli $p$ and squarefree or cofactor-structured composites $kp$. On prime moduli $p \nmid b$, Fermat's Little Theorem collapses $N_b(p) = (b \bmod p)/p \to 0^+$ and Euler's criterion concentrates $N_b^{(1/2)}(p)$ on $\{1/p, 1 - 1/p\} \to \{0^+, 1^-\}$. Passing from prime moduli $p$ to prime powers $p^r$ ($r \ge 2$), to powerful and mixed composite moduli $p^2 q$ and $p^2 q^2$, and to $2 \times 2$ companion matrices in $\GL_2(\Z/p^2\Z)$ reveals a far richer $p$-adic hierarchy governed by Fermat quotients, Wieferich primes~\cite{Wi09,CDP97,KR05}, and Lucas--Wieferich / Wall--Sun--Sun primes~\cite{Wa60,MR07,Ro19}.
+Fix an integer base $b \ge 2$. In recent work on normalized modular power-residue dynamics~\cite{LP26d,LP26g}, the standard modular residue operator and its exponent variants were investigated primarily on prime moduli $p$ and squarefree or cofactor-structured composites $kp$. On prime moduli $p \nmid b$, Fermat's Little Theorem collapses $N_b(p) = (b \bmod p)/p \to 0^+$ and Euler's criterion concentrates $N_b^{(1/2)}(p)$ on $\{1/p, 1 - 1/p\} \to \{0^+, 1^-\}$. Passing from prime moduli $p$ to prime powers $p^r$ ($r \ge 2$), to powerful and mixed composite moduli $p^2 q$ and $p^2 q^2$, and to $2 \times 2$ companion matrices in $\GL_2(\Z/p^2\Z)$ reveals a far richer $p$-adic hierarchy governed by Fermat quotients~\cite{HB96,Sh11}, Wieferich primes~\cite{Wi09,CDP97,KR05}, and Lucas--Wieferich / Wall--Sun--Sun primes~\cite{Wa60,MR07,Ro19}, extending matricial Fermat--Euler and trace congruences~\cite{Ar06,Za08}.
 
 To keep this manuscript completely self-contained, we begin by fixing the operator family and arithmetic invariants used throughout.
 
@@ -99,7 +99,25 @@ We also study the non-abelian companion-matrix analogue. Given integers $P, Q \i
   M_{P,Q} := \begin{pmatrix} P & -Q \\ 1 & 0 \end{pmatrix} \in M_2(\Z), \qquad
   J_{P,Q} := M_{P,Q} - \frac{P}{2} I = \begin{pmatrix} P/2 & -Q \\ 1 & -P/2 \end{pmatrix} \in \sltwo(\Z[1/2]),
 \]
-whose powers encode the Lucas sequences $U_n(P, Q)$ and $V_n(P, Q)$~\cite{Le30}. Three classical specializations serve as concrete benchmarks throughout: the Fibonacci matrix $F = M_{1,-1}$ ($\Delta = 5$), the Pell matrix $M_{2,-1}$ ($\Delta = 8$), and the Chebyshev matrix $M_{4,1}$ ($\Delta = 12$), alongside the non-unimodular companion $M_{3,-2}$ ($\Delta = 17$).
+whose powers encode the Lucas sequences $U_n(P, Q)$ and $V_n(P, Q)$~\cite{Le30}. Three classical specializations serve as concrete benchmarks throughout: the Fibonacci matrix $F = M_{1,-1}$ ($\Delta = 5$), the Pell matrix $M_{2,-1}$ ($\Delta = 8$), and the Chebyshev matrix $M_{4,1}$ ($\Delta = 12$), alongside the non-unimodular companion $M_{3,-2}$ ($\Delta = 17$). Table~\ref{tab:notation} collects the principal symbols used across Sections~\ref{sec:invariance}--\ref{sec:gl2}.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of primary operators and invariants.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Definition / Meaning & Reference \\
+\midrule
+$N_b(n),\, N_b^{(-1)}(n),\, N_b^{[k]}(n)$ & $(b^n\bmod n)/n$, $((b^{-1})^n\bmod n)/n$, $(b^{n^k}\bmod n)/n$ & Def.~\ref{def:operators} \\
+$N_b^{(1/2)}(n)$ & Half-exponent operator $(b^{\lfloor n/2\rfloor}\bmod n)/n$ & Def.~\ref{def:operators} \\
+$q_p(b),\, \omega_p(b)$ & Fermat quotient $(b^{p-1}-1)/p$ and valuation $v_p(b^{p-1}-1)$ & Def.~\ref{def:operators} \\
+$M_{P,Q},\, J_{P,Q}$ & Companion matrix $\binom{P\ -Q}{1\ \ \ 0}$ and traceless $M_{P,Q} - \frac{P}{2}I$ & Sec.~\ref{sec:gl2} \\
+$c_p(M),\, Q_p(M)$ & $(U_{p-\varepsilon}\bmod p^2)/p \in \F_p$ and $(M^{p-\varepsilon}-\lambda_p I)/p \bmod p$ & Thm.~\ref{thm:gl2-decomp} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection*{Summary of Main Theorems}
 Section~\ref{sec:invariance} establishes strengthened prime-power invariance $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ ($N_b^{[k]}(p^r) = N_b(p^r)$) and its exact $k$-independent $p$-adic valuation across $p \mid b$, odd $p \nmid b$, and $p = 2$ (Theorem~\ref{thm:invariance}), alongside generalized Fermat quotients and $v_p(b^{p^r} - b) = \omega_p(b)$ (Proposition~\ref{prop:gen-fermat}).
@@ -324,12 +342,19 @@ For (c), consider Lemma~\ref{lem:padic-binom} modulo $p^r$ ($r \ge 2$):
 In the $j = 1$ term, since $S_r \equiv 1 \pmod p$, the digit $q_{r-2}$ enters $\frac{S_r}{2} p \sum_{\ell=0}^{r-2} q_\ell p^\ell \bmod p^r$ solely at order $p^{r-1}$ with invertible coefficient $2^{-1} \bmod p$. In every term with $j \ge 2$, the factor $p^j$ truncates $q_p(b)^j$ modulo $p^{r-j}$, which depends only on $q_0, \dots, q_{r-1-j}$ (hence at most $q_0, \dots, q_{r-3}$). Separating the contribution of $q_{r-2}$ yields $d_{r-1} \equiv 2^{-1} q_{r-2} + F_r(q_0, \dots, q_{r-3}) \pmod p$. When $r = 2$, $b^{(p^2-1)/2} \equiv 1 + d_1 p \pmod{p^2}$ with $d_1 = (2^{-1} q_p(b)) \bmod p \in \{0, \dots, p-1\}$; since $1 + d_1 p \in [1, p^2 - p + 1] \subset [0, p^2)$, dividing by $p^2$ yields~\eqref{eq:half-r2-exact}.
 \end{proof}
 
-\subsection*{Empirical Transition from Collapse (\texorpdfstring{$r = 1$}{r = 1}) to Spread (\texorpdfstring{$r \ge 2$}{r >= 2})}
-Identity~\eqref{eq:half-r2-exact} and Theorem~\ref{thm:half-parity}(c) clarify why $N_b^{(1/2)}(p^r)$ undergoes an immediate distributional phase transition at $r = 2$. At $r = 1$, no Fermat-quotient digit enters and $N_b^{(1/2)}(p)$ collapses onto $\{1/p, 1 - 1/p\}$. At $r \ge 2$, the leading $p$-adic digit is affinely shifted by $q_{r-2} \bmod p$. Under the standard heuristic that normalized Fermat quotients $q_p(b)/p \bmod 1$ (and their higher $p$-adic digits) behave uniformly across primes~\cite{CDP97,EM97}, $N_b^{(1/2)}(p^r)$ is expected to equidistribute on $[0, 1)$ for every $r \ge 2$, even for odd $r$ where the units digit still remembers $\left(\frac{b}{p}\right)$. Table~\ref{tab:half-ks} records the exact empirical summary over all $302$ odd primes $p \le 2{,}000$ across bases $b \in \{2, 3, 5, 7, 10\}$ (pooled $n = 1{,}506$ coprime pairs per $r$), showing an immediate jump from Bernoulli variance $\approx 1/4$ ($D_{\mathrm{KS}} = 0.4692$) at $r = 1$ to $\mathrm{Uniform}[0, 1]$ mean $\approx 1/2$, variance $\approx 1/12 = 0.08333$, and non-significant Kolmogorov--Smirnov $p$-values for $r \in \{2, 3, 4\}$.
+\subsection*{Empirical Transition from Collapse (\texorpdfstring{$r = 1$}{r = 1}) to Spread (\texorpdfstring{$r \ge 2$}{r >= 2}) [emp]}
+Identity~\eqref{eq:half-r2-exact} and Theorem~\ref{thm:half-parity}(c) clarify why $N_b^{(1/2)}(p^r)$ undergoes an immediate distributional phase transition at $r = 2$. At $r = 1$, no Fermat-quotient digit enters and $N_b^{(1/2)}(p)$ collapses onto $\{1/p, 1 - 1/p\}$. At $r \ge 2$, the leading $p$-adic digit is affinely shifted by $q_{r-2} \bmod p$. Under the standard heuristic that normalized Fermat quotients $q_p(b)/p \bmod 1$ (and their higher $p$-adic digits) behave uniformly across primes~\cite{CDP97,EM97,HB96,Sh11}, $N_b^{(1/2)}(p^r)$ is expected to equidistribute on $[0, 1)$ for every $r \ge 2$, even for odd $r$ where the units digit still remembers $\left(\frac{b}{p}\right)$.
+
+Whereas Theorem~\ref{thm:half-parity} and~\eqref{eq:half-r2-exact} are proved exact algebraic identities, Table~\ref{tab:half-ks} records empirical uniformity diagnostics \texttt{[emp]} over all $302$ odd primes $p \le 2{,}000$ across bases $b \in \{2, 3, 5, 7, 10\}$ (pooled $n = 1{,}506$ coprime pairs per $r$), showing an immediate jump from Bernoulli variance $\approx 1/4$ ($D_{\mathrm{KS}} = 0.4692$) at $r = 1$ to $\mathrm{Uniform}[0, 1]$ mean $\approx 1/2$, variance $\approx 1/12 = 0.08333$, and non-significant Kolmogorov--Smirnov $p$-values for $r \in \{2, 3, 4\}$. Here and throughout Tables~\ref{tab:half-ks}, \ref{tab:p2q-p2q2}, and~\ref{tab:gl2-families}, all reported $p_{\mathrm{KS}}$ values are computed deterministically in pure Python via the \emph{Stephens (1970) finite-sample Kolmogorov modification}~\cite{St70},
+\[
+  z = \left(\sqrt{n} + 0.12 + \frac{0.11}{\sqrt{n}}\right) D_{\mathrm{KS}}, \qquad
+  p_{\mathrm{KS}} = \operatorname{clamp}_{[0,1]}\!\left(2 \sum_{k=1}^{99} (-1)^{k-1} e^{-2 k^2 z^2}\right)
+\]
+(exact Marsaglia--Tsang--Wang finite-sample $p$-values agree to within $\le 0.008$ and yield identical non-rejection decisions).
 
 \begin{table}[ht]
 \centering
-\caption{Distribution of $N_b^{(1/2)}(p^r)$ over odd primes $p \le 2{,}000$ ($p \nmid b$) for $b = 2$ ($n = 302$) and pooled across $b \in \{2, 3, 5, 7, 10\}$ ($n = 1{,}506$). Reference values for $\mathrm{Uniform}[0, 1]$ are $\mu = 0.5000$ and $\sigma^2 = 1/12 \approx 0.08333$.}
+\caption{Empirical distribution \texttt{[emp]} of $N_b^{(1/2)}(p^r)$ over odd primes $p \le 2{,}000$ ($p \nmid b$) for $b = 2$ ($n = 302$) and pooled across $b \in \{2, 3, 5, 7, 10\}$ ($n = 1{,}506$), with Stephens (1970)~\cite{St70} $p_{\mathrm{KS}}$. Reference values for $\mathrm{Uniform}[0, 1]$ are $\mu = 0.5000$ and $\sigma^2 = 1/12 \approx 0.08333$.}
 \label{tab:half-ks}
 \small
 \begin{tabular}{@{}ccccccccc@{}}
@@ -547,6 +572,14 @@ The prime-power invariance $N_b^{[2]}(n) = N_b(n)$ does not extend to powerful n
 Part (a) is immediate from $p - 1 \mid p^{r(k-1)} - 1$. For (b), set $n = 2^{2a+1} \cdot 7^{2c}$ ($a, c \ge 1$, $\gcd(2a+1, 2c) = 1$). Then $n$ is powerful (exponents $\ge 2$) and not a perfect power ($\gcd = 1$), hence an Achilles number. Modulo $3$, $2^{2a+1} \equiv 2 \pmod 3$ and $7^{2c} \equiv 1 \pmod 3$, so $n \equiv 2 \pmod 3$ and $n(n - 1) \equiv 2 \not\equiv 0 \pmod 3$. Yet for $b \in \{2, 3, 5, 10\}$ we have $7 \nmid b$ and $\ord_7(b) \in \{3, 6\}$, which is divisible by $3$; thus $\ord_7(b) \nmid n(n - 1)$, and Theorem~\ref{thm:radical-crt} gives $N_b^{[2]}(n) \neq N_b(n)$. Taking $a = c = 1$ gives $n = 392 = 2^3 \cdot 7^2$; direct verification of all powerful numbers $4 \le n < 392$ confirms minimality.
 \end{proof}
 
+\begin{remark}[Universal invariance sequence $\{n : \lambda(n) \mid n(n-1)\}$]\label{rem:lambda-seq}
+By Theorem~\ref{thm:radical-crt} ($k = 2$, noting that $p \mid b$ holds unconditionally), a modulus $n \ge 2$ satisfies the universal invariance $N_b^{[2]}(n) = N_b(n)$ for \emph{every} integer base $b \ge 2$ if and only if $\lambda(n) \mid n(n - 1)$, where $\lambda(n)$ is the Carmichael exponent of $(\Z/n\Z)^\times$. This set contains all primes ($\lambda(p) = p - 1$), all prime powers $p^r$ ($\lambda(p^r) \mid p^{r-1}(p-1)$ for $p$ odd and $\lambda(2^r) \mid 2^{r-1}$), and all Carmichael numbers ($\lambda(n) \mid n - 1$), together with a further infinite family of non-prime, non-Carmichael composite moduli whose first fifteen terms are
+\[
+  4,\, 6,\, 8,\, 9,\, 12,\, 16,\, 18,\, 20,\, 21,\, 24,\, 25,\, 27,\, 28,\, 32,\, 36,\, \dots
+\]
+(all verified across $2 \le n \le 500$ in \texttt{verify\_prime\_power\_residues.py}).
+\end{remark}
+
 Theorem~\ref{thm:radical-crt} clarifies quantitatively why powerful numbers still display elevated $N_b^{[2]}(n) = N_b(n)$ equality rates compared to generic integers, and why Achilles numbers sit markedly lower. Table~\ref{tab:powerful} reports exact counts across the first $2{,}000$ powerful numbers ($n \in [4, 974{,}700]$) and the first $2{,}000$ Achilles numbers ($n \in [72, 4{,}255{,}443]$). Among the first $2{,}000$ powerful numbers, $234$ are prime powers (passing at $100\%$) and $1{,}766$ have at least two distinct prime factors. Removing prime powers (and other perfect powers) immediately drops the base-$2$ invariance rate from $1024/2000 = 51.20\%$ ($44.73\%$ on composite powerful numbers) to $755/2000 = 37.75\%$ on Achilles numbers. Notice also that for $b = 7$, $7 \mid 392$ makes $392$ pass automatically, shifting the minimal powerful counterexample to $484 = 2^2 \cdot 11^2$ ($\ord_{11}(7) = 10$, $5 \nmid 484 \cdot 483$) and the minimal Achilles counterexample to $675 = 3^3 \cdot 5^2$ ($\ord_5(7) = 4$, $4 \nmid 675 \cdot 674$).
 
 \begin{table}[ht]
@@ -603,11 +636,11 @@ For (c), since $\ord_p(b) \mid (q^2 - 1)$ and $p^t \mid p^2$, we have $\ord_{p^2
 Set $y_q := (b^{p^2} q_q(b)) \bmod q \in \{0, 1, \dots, q - 1\}$ and $x := b^{p^2} + p^2 q\, y_q$. Clearly $x \equiv b^{p^2} \equiv b^{p^2 q^2} \pmod{p^2}$ and $x \equiv b^{p^2} + p^2 q\, b^{p^2} q_q(b) \equiv b^{p^2 q^2} \pmod{q^2}$. Because $p^2 q > b^{p^2}$, we have $0 < x < p^2 q + p^2 q(q - 1) = p^2 q^2$, so $x = b^{p^2 q^2} \bmod (p^2 q^2)$. Dividing by $p^2 q^2$ yields~\eqref{eq:p2q2-exact}. Finally, $y_q = 0 \iff q \mid b^{p^2} q_q(b) \iff q \mid q_q(b)$ (as $q \nmid b$).
 \end{proof}
 
-Table~\ref{tab:p2q-p2q2} confirms the sharp contrast between~\eqref{eq:p2q-collapse}--\eqref{eq:p2q-bands} and~\eqref{eq:p2q2-exact}: for $(p, b) \in \{(2, 3), (2, 5), (3, 2)\}$ over primes $q \le 3{,}000$ ($q > 100$, or $q > 200$ for $(2, 5)$) and for $(p, b) = (5, 2)$ over the first $100$ primes $q > 2^{25} = 33{,}554{,}432$ (where $51$ primes have $q \equiv 1 \pmod 4$ and collapse to $2^{25}/(25q)$ while $49$ have $q \equiv 3 \pmod 4$ and lock onto the bands $c/25 + 2^{25}/(25q)$), $N_b(p^2 q)$ departs drastically from uniformity ($D_{\mathrm{KS}} \in [0.47, 0.85]$), whereas $N_b(p^2 q^2)$ obeys~\eqref{eq:p2q2-exact} with $100\%$ exactness and restores full uniformity ($p_{\mathrm{KS}} \in [0.46, 0.93]$).
+Separating the proved exact algebraic laws of Theorem~\ref{thm:p2q-p2q2} from the empirical uniformity diagnostics \texttt{[emp]} (Stephens~\cite{St70} $p_{\mathrm{KS}}$), Table~\ref{tab:p2q-p2q2} confirms the sharp contrast between~\eqref{eq:p2q-collapse}--\eqref{eq:p2q-bands} and~\eqref{eq:p2q2-exact}: for $(p, b) \in \{(2, 3), (2, 5), (3, 2)\}$ over primes $q \le 3{,}000$ ($q > 100$, or $q > 200$ for $(2, 5)$) and for $(p, b) = (5, 2)$ over the first $100$ primes $q > 2^{25} = 33{,}554{,}432$ (where $51$ primes have $q \equiv 1 \pmod 4$ and collapse to $2^{25}/(25q)$ while $49$ have $q \equiv 3 \pmod 4$ and lock onto the bands $c/25 + 2^{25}/(25q)$), $N_b(p^2 q)$ departs drastically from uniformity ($D_{\mathrm{KS}} \in [0.47, 0.85]$), whereas $N_b(p^2 q^2)$ obeys~\eqref{eq:p2q2-exact} with $100\%$ exactness and restores empirical uniformity \texttt{[emp]} ($p_{\mathrm{KS}} \in [0.46, 0.93]$).
 
 \begin{table}[ht]
 \centering
-\caption{Empirical contrast between $N_b(p^2 q)$ (collapse/banding) and $N_b(p^2 q^2)$ (exact Fermat-quotient restoration) across primes $q$ in the no-wrap-around regime $p^2 q > b^{p^2}$.}
+\caption{Exact algebraic regimes of Theorem~\ref{thm:p2q-p2q2} contrasted with empirical KS diagnostics \texttt{[emp]} (Stephens~\cite{St70} $p_{\mathrm{KS}}$) for $N_b(p^2 q)$ vs.\ $N_b(p^2 q^2)$ in the no-wrap-around regime $p^2 q > b^{p^2}$.}
 \label{tab:p2q-p2q2}
 \small
 \begin{tabular}{@{}ccccccccc@{}}
@@ -628,7 +661,7 @@ $(5, 2)$ & first $100$ primes $> 2^{25}$ & $0.29720$ & $0.4700$ & $0.5288$ & $0.
 \section{Matrix Fermat--Lucas Quotients in \texorpdfstring{$\GL_2(\Z/p^2\Z)$}{GL2(Z/p\textasciicircum 2 Z)} and Wall--Sun--Sun Primes}\label{sec:gl2}
 % ===========================================================================
 
-We now lift the prime-power theory of Sections~\ref{sec:invariance}--\ref{sec:vandermonde} from scalar bases $b \in (\Z/p^2\Z)^\times$ to general $2 \times 2$ companion matrices $M = M_{P,Q} = \begin{pmatrix} P & -Q \\ 1 & 0 \end{pmatrix} \in M_2(\Z)$ with discriminant $\Delta = P^2 - 4Q \neq 0$.
+We now lift the prime-power theory of Sections~\ref{sec:invariance}--\ref{sec:vandermonde} from scalar bases $b \in (\Z/p^2\Z)^\times$ to general $2 \times 2$ companion matrices $M = M_{P,Q} = \begin{pmatrix} P & -Q \\ 1 & 0 \end{pmatrix} \in M_2(\Z)$ with discriminant $\Delta = P^2 - 4Q \neq 0$. Whereas Arnold~\cite{Ar06} established matricial Fermat--Euler congruences and Zarelua~\cite{Za08} studied congruences for traces of matrix powers, our decomposition separates $Q_p(M_{P,Q})$ explicitly into its scalar Fermat-quotient part and its traceless $\sltwo(\F_p)$ component, yielding rank-$0$/$2$ collapse for $Q = \pm 1$ and strengthened $\bmod\,p^3$ invariance.
 
 Recall the Lucas sequences $U_n = U_n(P, Q)$ and $V_n = V_n(P, Q)$ defined by
 \[
@@ -731,6 +764,10 @@ proving~\eqref{eq:Mp2m1}. Setting $Q = \pm 1$ ($q_p(Q) = 0$, $Q^{-1} = Q$) yield
 Theorem~\ref{thm:gl2-decomp}(b) resolves a subtle geometric distinction: for unimodular companions ($Q = \pm 1$), the matrix Fermat--Lucas quotient $Q_p(M)$ varies within a \emph{one-dimensional subspace} $\F_p \cdot J_{P,Q} \subset \sltwo(\F_p)$, yet every nonzero element $Q_p(M)$ is \emph{invertible of matrix rank $2$} over $\F_p$ (with determinant $-\frac{\Delta}{4} c_p(M)^2 \neq 0$). In particular, for the Fibonacci matrix $F = M_{1,-1}$, $J_{1,-1} = \begin{pmatrix} 2^{-1} & 1 \\ 1 & -2^{-1} \end{pmatrix}$ has determinant $-\frac{5}{4} \not\equiv 0 \pmod p$ for every $p \notin \{2, 5\}$.
 \end{remark}
 
+\begin{remark}[Algorithmic acceleration for Lucas--Wieferich searches]\label{rem:gl2-algo}
+Theorem~\ref{thm:gl2-decomp} also speeds up Lucas--Wieferich and Wall--Sun--Sun searches relative to direct $2 \times 2$ matrix exponentiation modulo $p^2$. Testing $Q_p(M) = 0$ (for $Q = \pm 1$) or $c_p(M) = 0$ reduces to evaluating $U_{p-\varepsilon}(P, Q) \bmod p^2$ at exponent $p - \varepsilon$ ($\varepsilon = \left(\frac{\Delta}{p}\right)$) rather than $M^{p^2 - 1} \bmod p^2$ (whose exponent has twice the bit-length). Using the splitting~\eqref{eq:Mn-split} of Lemma~\ref{lem:traceless}, a binary Lucas doubling ladder for $(U_m, V_m) \bmod p^2$ executes $O(\log p)$ scalar steps with $2$--$3$ multiplications modulo $p^2$ per step instead of $8$ multiplications per $2 \times 2$ matrix step.
+\end{remark}
+
 Finally, Theorem~\ref{thm:gl2-decomp}(c) implies a matrix analogue of Theorem~\ref{thm:invariance} and Corollary~\ref{cor:wieferich-lift} that lifts one full $p$-adic order above the modulus $p^r$ and characterizes Lucas--Wieferich (and Wall--Sun--Sun) primes via exact congruence lifting.
 
 \begin{theorem}[Strengthened matrix prime-power invariance and Lucas--Wieferich threshold]\label{thm:gl2-invariance}
@@ -781,13 +818,13 @@ We verified Theorems~\ref{thm:gl2-decomp} and~\ref{thm:gl2-invariance} exhaustiv
 \begin{itemize}
   \item Every single tested prime satisfies~\eqref{eq:Qp-decomp}, \eqref{eq:Mp2m1}, the matrix-rank dichotomy, and the strengthened invariance $M^{p^4} \equiv M^{p^2} \pmod{p^3}$.
   \item For Pell ($M_{2,-1}$) and Chebyshev ($M_{4,1}$), the $\bmod\,p^4$ lifting criterion $M^{p^4} \equiv M^{p^2} \pmod{p^4}$ detects the exact Lucas--Wieferich primes one-to-one: $p \in \{13, 31\}$ for Pell (note $P_7 = 169 = 13^2$ divides $P_{14}$ in the inert case, while $31^2 \mid P_{30}$ in the split case) and $p = 103$ for Chebyshev $M_{4,1}$ ($103^2 \mid U_{104}(4, 1)$, inert).
-  \item For the non-unimodular companion $M_{3,-2}$, the two components of~\eqref{eq:Qp-decomp} decouple cleanly: at $p = 83$, $c_{83}(M_{3,-2}) = 0$ ($83^2 \mid U_{84}(3, -2)$) yet $Q_{83}(M_{3,-2}) = \frac{\lambda_{83} q_{83}(-2)}{2} I \neq 0$ is purely scalar; conversely, at the base-$2$ Wieferich primes $p \in \{1093, 3511\}$, $q_p(-2) = q_p(2) \equiv 0 \pmod p$ collapses $Q_p(M_{3,-2})$ onto the traceless line $\F_p \cdot J_{3,-2}$.
-  \item For Fibonacci ($F = M_{1,-1}$), no Wall--Sun--Sun prime occurs up to $10{,}000$ (consistent with large-scale searches~\cite{MR07}), and the normalized coordinate $c_p(F)/p$ is statistically consistent with $\mathrm{Uniform}[0, 1]$ ($D_{\mathrm{KS}} = 0.0233$, $p_{\mathrm{KS}} = 0.5151$). Table~\ref{tab:near-wss} lists the six closest near-Wall--Sun--Sun primes $p \le 10{,}000$ ranked by symmetric distance $c_{\mathrm{sym}}/p := \min(c_p, p - c_p)/p$.
+  \item For the non-unimodular companion $M_{3,-2}$, the two components of~\eqref{eq:Qp-decomp} decouple cleanly: at $p = 83$, since $\Delta = 17$ satisfies $\left(\frac{17}{83}\right) = +1$ (split regime, $p - \varepsilon = 82$), we have $c_{83}(M_{3,-2}) = 0$ ($83^2 \mid U_{82}(3, -2)$, whereas $83 \nmid U_{84}(3, -2)$) yet $Q_{83}(M_{3,-2}) = \frac{\lambda_{83} q_{83}(-2)}{2} I \neq 0$ is purely scalar; conversely, at the base-$2$ Wieferich primes $p \in \{1093, 3511\}$, $q_p(-2) = q_p(2) \equiv 0 \pmod p$ collapses $Q_p(M_{3,-2})$ onto the traceless line $\F_p \cdot J_{3,-2}$.
+  \item For Fibonacci ($F = M_{1,-1}$), no Wall--Sun--Sun prime occurs up to $10{,}000$ (proved exact scan, consistent with large-scale searches~\cite{MR07}), and empirically \texttt{[emp]} the normalized coordinate $c_p(F)/p$ is statistically consistent with $\mathrm{Uniform}[0, 1]$ ($D_{\mathrm{KS}} = 0.0233$, Stephens~\cite{St70} $p_{\mathrm{KS}} = 0.5151$). Table~\ref{tab:near-wss} lists the six closest near-Wall--Sun--Sun primes $p \le 10{,}000$ ranked by symmetric distance $c_{\mathrm{sym}}/p := \min(c_p, p - c_p)/p$.
 \end{itemize}
 
 \begin{table}[ht]
 \centering
-\caption{Verification of Theorems~\ref{thm:gl2-decomp} and~\ref{thm:gl2-invariance} across all odd primes $p \le 10{,}000$ with $p \nmid Q\Delta$, with KS uniformity statistics for $c_p(M)/p$.}
+\caption{Exact algebraic verification of Theorems~\ref{thm:gl2-decomp} and~\ref{thm:gl2-invariance} across all odd primes $p \le 10{,}000$ ($p \nmid Q\Delta$), paired with empirical KS uniformity diagnostics \texttt{[emp]} (Stephens~\cite{St70} $p_{\mathrm{KS}}$) for $c_p(M)/p$.}
 \label{tab:gl2-families}
 \small
 \begin{tabular}{@{}lccccccc@{}}
@@ -825,7 +862,7 @@ $8623$ & inert ($-1$) & $8598$ & $25$ & $2.8992 \times 10^{-3}$ \\
 \section{Independent Verification Summary and Outlook}\label{sec:verification}
 % ===========================================================================
 
-All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in under $2\,\mathrm{s}$ (exit code~$0$). Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
+All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in under $2\,\mathrm{s}$ (exit code~$0$) and cross-checking all table rows and canonical SHA-256 digests against \texttt{paper12\_tables\_manifest.json}. Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, the universal sequence $\{n : \lambda(n) \mid n(n-1)\}$ up to $n \le 500$ (Remark~\ref{rem:lambda-seq}), $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ (including $M_{3,-2}$ at $p = 83$ with $83^2 \mid U_{82}$ and binary Lucas ladder parity) across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
 
 \subsection*{Outlook}
 Three natural extensions emerge directly from the machinery proved here:
@@ -838,8 +875,14 @@ Three natural extensions emerge directly from the machinery proved here:
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring the independent Python verification script. All mathematical theorems, proofs, verifications, and scientific conclusions were independently checked and approved by the author, who takes full responsibility for the content of the publication.
 
-\begin{thebibliography}{14}
+\begin{thebibliography}{19}
 \raggedright
+
+\bibitem{Ar06}
+V.~I.~Arnold,
+\emph{On the matricial version of Fermat--Euler congruences},
+Japan.\ J.\ Math.\ \textbf{1} (2006), no.~1, 1--24.
+\doi{10.1007/s11537-006-0501-6}
 
 \bibitem{CDP97}
 R.~Crandall, K.~Dilcher, and C.~Pomerance,
@@ -864,6 +907,11 @@ F.~Q.~Gouv\^ea,
 \emph{$p$-adic Numbers: An Introduction},
 3rd ed., Universitext, Springer, Cham, 2020.
 \doi{10.1007/978-3-030-47295-5}
+
+\bibitem{HB96}
+D.~R.~Heath-Brown,
+\emph{An estimate for Heilbronn's exponential sum},
+in \emph{Analytic Number Theory, Vol.~2} (Allerton Park, IL, 1995), Progr.\ Math., vol.~139, Birkh\"auser Boston, Boston, MA, 1996, pp.~451--463.
 
 \bibitem{IR90}
 K.~Ireland and M.~Rosen,
@@ -911,6 +959,18 @@ S.~S.~Rout,
 Funct.\ Approx.\ Comment.\ Math.\ \textbf{60} (2019), no.~2, 167--175.
 \doi{10.7169/facm/1709}
 
+\bibitem{Sh11}
+I.~E.~Shparlinski,
+\emph{Character sums with Fermat quotients},
+Q.\ J.\ Math.\ \textbf{62} (2011), no.~4, 1031--1043.
+\doi{10.1093/qmath/haq028}
+
+\bibitem{St70}
+M.~A.~Stephens,
+\emph{Use of the Kolmogorov--Smirnov, Cram\'er--Von Mises and related statistics without extensive tables},
+J.\ Roy.\ Statist.\ Soc.\ Ser.\ B \textbf{32} (1970), no.~1, 115--122.
+\doi{10.1111/j.2517-6161.1970.tb00821.x}
+
 \bibitem{Wa60}
 D.~D.~Wall,
 \emph{Fibonacci series modulo $m$},
@@ -922,6 +982,12 @@ A.~Wieferich,
 \emph{Zum letzten Fermatschen Theorem},
 J.\ Reine Angew.\ Math.\ \textbf{136} (1909), 293--302.
 \doi{10.1515/crll.1909.136.293}
+
+\bibitem{Za08}
+A.~V.~Zarelua,
+\emph{On congruences for the traces of powers of some matrices},
+Proc.\ Steklov Inst.\ Math.\ \textbf{263} (2008), no.~1, 78--98.
+\doi{10.1134/S008154380804007X}
 
 \end{thebibliography}
 
