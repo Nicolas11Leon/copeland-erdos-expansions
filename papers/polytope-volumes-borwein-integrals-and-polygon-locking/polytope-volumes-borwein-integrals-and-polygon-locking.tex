@@ -10,7 +10,7 @@
 \hypersetup{
   pdftitle={Polytope Volumes of F2-Subspace Corner Laws, Exact Arithmetic Borwein Integrals, Geometric Anti-Randomness Invariants, and Eternal Polygon Phase-Locking},
   pdfauthor={Nicol\'as Le\'on Parra},
-  pdfkeywords={demihypercube volume, Borwein integrals, powerful numbers, volume of revolution, carry autocorrelation, polygon phase-locking, anti-randomness, prime zeta function}
+  pdfkeywords={cut polytope, demihypercube volume, Borwein integrals, powerful numbers, Achilles numbers, disk volume of revolution, carry autocorrelation, Weyl equidistribution, polygon phase-locking}
 }
 
 \newtheorem{theorem}{Theorem}[section]
@@ -38,6 +38,7 @@
 \newcommand{\Prob}{\mathbb{P}}
 \newcommand{\1}{\mathbf{1}}
 \newcommand{\Dpoly}{\mathcal{D}_{\mathrm{poly}}}
+\newcommand{\CUT}{\operatorname{CUT}}
 \newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
 \setlength{\emergencystretch}{2em}
 
@@ -47,17 +48,12 @@
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
 \date{December 7, 2026}
 \subjclass[2020]{Primary 11K06, 52B11, 42A38; Secondary 11A15, 11N37, 11Y60, 60G10}
-\keywords{Demihypercube volume, hub-join polytope, Borwein sinc integrals, powerful numbers, disk volume of revolution, carry autocorrelation, stealth non-randomness, inscribed polygon deficit}
+\keywords{Cut polytope, demihypercube volume, hub-join polytope, Borwein sinc integrals, powerful numbers, Achilles numbers, disk volume of revolution, carry autocorrelation, stealth non-randomness, inscribed polygon deficit}
 
 \begin{document}
 
 \begin{abstract}
-Compactifying unbounded arithmetic sequences into the unit interval $[0, 1)$ or unit cube $[0, 1]^d$ brings modular residue operators, fractional square roots, and trigonometric averages under a single Euclidean and integral microscope. We establish four exact geometric-analytic results across this setting:
-(1) for the vectorial half-exponent modular residue operator $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p) \in [0, 1]^d$ on primes, the limiting convex hull $\mathcal{P}(\mathbf{b}) = \conv(V(\mathbf{b}))$ distinguishes base tuples of identical $\F_2$-rank via exact Euclidean volumes: a single parity relation of Hamming weight $s \ge 3$ produces a demihypercube product of volume $1 - 2^{s-1}/s!$ ($1/3$ for $s=3$, $2/3$ for $s=4$, $13/15$ for $s=5$), whereas $k$ weight-$3$ relations coupled through a shared hub base in $\R^{2k+1}$ generate an orthogonal cube join of exact volume $k! / (2k+1)!!$ ($1/3, 2/15, 2/35, 8/315$);
-(2) for exact arithmetic Borwein integrals $B(a_1, \dots, a_n) = \frac{2}{\pi}\int_0^\infty \sinc(x)\prod_{k=1}^n \sinc(x/a_k)\,dx$, odd primes remain identically $1$ through $p = 23$ ($\sum 1/p = 111429982/111546435$) before breaking at $p = 29$ by a $70/82$-digit rational deficit $\approx 1.8201 \times 10^{-12}$, semiprimes break at $s_{13} = 35$ ($\approx 4.4621 \times 10^{-19}$), $3$-almost primes at $a_{96}^{(3)} = 402$, and multiplicative Fibonacci numbers hit the exact critical equality $1/2+1/3+1/6 = 1$ before breaking at $18$ by $1/31104$; conversely, six infinite families—led by powerful numbers $n \ge 4$, whose reciprocal sum is $\frac{315\zeta(3)}{2\pi^4}-1 \approx 0.9436 < 1$—never break even in the infinite limit $n \to \infty$;
-(3) interpolating any sequence in $[0, 1)$ yields the exact disk-volume identity $V_{\mathrm{disk}}/\pi = \E[X^2] - \frac{1}{3}(1-\rho_1)\Var(X)$ and a one-dependent descent theorem for Model~A carry chains proving $\rho_1(c) = -1/3$ and $\rho_h(c) = 0$ ($h \ge 2$) for i.i.d.\ uniform inputs, forming a sharp anti-randomness battery that exposes stealth non-randomness in sequences passing Kolmogorov--Smirnov uniformity (RANDU, $\{k^2\phi\}$, logistic chaos, Collatz stopping ranks, and Van der Corput); and
-(4) normalized areas of regular inscribed $a_n$-gons $A_{\mathrm{poly}}(a_n)/\pi = \frac{a_n}{2\pi}\sin(2\pi/a_n)$ induce unconditional eternal finite-slip phase-locking in Model~A carry chains: odd primes experience exactly two phase slips forever ($p \in \{3, 11\}$, governed by $\Dpoly(\mathbb{P}_{\ge 3}) = 1.15914256\ldots$), all integers $n \ge 3$ exactly three ($n \in \{3, 5, 18\}$), and both semiprimes and squares exactly one.
-All theorems and tables are verified by an independent pure-Python oracle with zero external dependencies.
+Compactifying arithmetic sequences into $[0, 1)^d$ brings modular residues, fractional roots, and trigonometric averages under a unified Euclidean and Fourier lens. We prove four sets of results: (1) the limiting Legendre polytope $\mathcal{P}(\mathbf{b})$ of $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ is a binary linear code polytope---and for graphical tuples, the cut polytope $\CUT(G_{\mathbf{b}})$---yielding exact demihypercube volumes $1 - 2^{s-1}/s!$ ($h\gamma_s = \CUT(C_s)$) and hub-join volumes $k!/(2k+1)!!$ ($\CUT(K_{1,1,k})$ under $\F_2$-independence in $\Q^\times/(\Q^\times)^2$); (2) arithmetic Borwein sinc integrals yield exact rational breakdowns on primes, semiprimes, $3$-almost primes, and multiplicative Fibonacci numbers alongside six eternal non-breaking families (led by powerful numbers $\frac{315\zeta(3)}{2\pi^4}-1 < 1$ and Achilles numbers $0.069132\ldots$), unified with $h\gamma_s$ via corner-simplex slicing; (3) exact disk-volume ($V_{\mathrm{disk}}/\pi = \E_N^{\mathrm{tr}}[X^2] - \frac{1}{6}\mathrm{MSSD}_N$) and Model~A carry diagnostics unify von Neumann, Levene--Wolfowitz, and Holte--Diaconis--Fulman invariants, yield exact Weyl carry laws for $\{k\alpha\}$ and stealth-order $\{k^2\alpha\}$, and quantify the Lemke Oliver--Soundararajan bias in $N_2^{(1/2)}(p)$; and (4) inscribed $n$-gon deficits induce eternal finite-slip Model~A phase-locking ($2$ slips on odd primes, $3$ on $\Z_{\ge 3}$, $1$ on semiprimes and squares), with eight $120$-digit constants certified via \texttt{ceexp}.
 \end{abstract}
 
 \maketitle
@@ -66,11 +62,11 @@ All theorems and tables are verified by an independent pure-Python oracle with z
 \section{Introduction and Main Results}\label{sec:intro}
 % ===========================================================================
 
-A central obstacle when comparing arithmetic sequences across number theory is their wildly incompatible growth scales: primes grow like $n \log n$, squares like $n^2$, primorials like $e^{n \log n}$, and multiplicative Fibonacci sequences like $\exp(c \phi^n)$. Projecting an arithmetic object into the compact unit interval $[0, 1)$ or the unit hypercube $[0, 1]^d$—via modular residue operators $N_b(n) := (b^n \bmod n)/n$, half-exponent lifts $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$, fractional square roots $\{\sqrt{a_n}\}$, or normalized trigonometric ratios—places all such sequences on a common geometric stage. Once inside $[0, 1)^d$, Euclidean volumes, solids of revolution, arc variation, Fourier integrals, and additive carry chains become sharp arithmetic invariants capable of resolving structure invisible to one-dimensional empirical marginals.
+A central obstacle when comparing arithmetic sequences across number theory is their wildly incompatible growth scales: primes grow like $n \log n$, squares like $n^2$, primorials like $e^{n \log n}$, and multiplicative Fibonacci sequences like $\exp(c \phi^n)$. Projecting an arithmetic object into the compact unit interval $[0, 1)$ or the unit hypercube $[0, 1]^d$---via modular residue operators $N_b(n) := (b^n \bmod n)/n$, half-exponent lifts $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$, fractional square roots $\{\sqrt{a_n}\}$, or normalized trigonometric ratios---places all such sequences on a common geometric stage. Once inside $[0, 1)^d$, Euclidean volumes, solids of revolution, arc variation, Fourier integrals, and additive carry chains become sharp arithmetic invariants capable of resolving structure invisible to one-dimensional empirical marginals.
 
-This paper develops four self-contained geometric and integral theorems in that framework, united by exact rational or closed-form evaluations and verified end-to-end by an independent pure-Python oracle (\texttt{verify\_geom\_borwein.py}).
+This paper develops four interconnected geometric and integral theorems in that framework, united by exact rational or closed-form evaluations, a shared corner-simplex geometric bridge (Figure~\ref{fig:corner-bridge}), and end-to-end pure-Python verification (\texttt{verify\_geom\_borwein.py}, \texttt{antirandom\_table.py}, and \texttt{ceexp}~\cite{LP26sw}).
 
-\subsection{Polytope volumes of \texorpdfstring{$\F_2$}{F2}-subspace corner laws}
+\subsection{Cut polytopes and volumes of \texorpdfstring{$\F_2$}{F2}-subspace corner laws}
 Recall from~\cite{LP26g} that for a base tuple $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and odd primes $p \nmid \prod_{i=1}^d b_i$, the vectorial half-exponent modular residue operator
 \[
   \mathbf{N}_{\mathbf{b}}^{(1/2)}(p)
@@ -80,28 +76,32 @@ concentrates onto the binary corner set
 \[
   V(\mathbf{b}) := \left\{\left(\frac{1 - (b_1/p)}{2}, \dots, \frac{1 - (b_d/p)}{2}\right) : p \text{ odd prime},\ p \nmid \prod_{i=1}^d b_i\right\} \subseteq \{0, 1\}^d,
 \]
-which by quadratic reciprocity and Dirichlet's theorem on primes in arithmetic progressions is an $\F_2$-linear subspace of dimension $r = \rank_{\F_2}(\mathbf{b})$ (the $\F_2$-rank of the squarefree parts of $b_1, \dots, b_d$). While the cardinality $|V(\mathbf{b})| = 2^r$ depends only on the $\F_2$-rank, the Euclidean convex hull $\mathcal{P}(\mathbf{b}) := \conv(V(\mathbf{b})) \subseteq [0, 1]^d$ encodes finer coding-theoretic geometry—in particular, the Hamming weights and overlap topology of the parity-check code $V(\mathbf{b})^\perp \subset \F_2^d$.
+which by quadratic reciprocity and Dirichlet's theorem on primes in arithmetic progressions is an $\F_2$-linear code $C(\mathbf{b}) := V(\mathbf{b}) \subseteq \F_2^d$ of dimension $r = \rank_{\F_2}(\mathbf{b})$ (the $\F_2$-rank of the squarefree parts of $b_1, \dots, b_d$ in $\Q^\times/(\Q^\times)^2$). While the cardinality $|V(\mathbf{b})| = 2^r$ depends only on the $\F_2$-rank, the Euclidean convex hull $\mathcal{P}(\mathbf{b}) := \conv(C(\mathbf{b})) \subseteq [0, 1]^d$ is a binary linear code polytope encoding the Hamming weights and overlap topology of the parity-check code $C(\mathbf{b})^\perp \subset \F_2^d$. Whenever every squarefree part uses at most two basis classes from $\Q^\times/(\Q^\times)^2$, $C(\mathbf{b})$ is the cut space of an explicit graph $G_{\mathbf{b}}$, so $\mathcal{P}(\mathbf{b}) = \CUT(G_{\mathbf{b}})$~\cite{BM86,DL97}.
 
-\begin{theorem}[Demihypercube and Hub-Join Polytope Volumes]\label{thm:polytopes}
+\begin{theorem}[Demihypercube, Cut-Polytope, and Hub-Join Volumes]\label{thm:polytopes}
 Let $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ have $\F_2$-rank $r = \dim_{\F_2} V(\mathbf{b})$, and let $\mathcal{P}(\mathbf{b}) := \conv(V(\mathbf{b})) \subseteq [0, 1]^d$ be the Hausdorff limit of $\conv\{\mathbf{N}_{\mathbf{b}}^{(1/2)}(p) : p \le X,\ p \nmid 2\prod b_i\}$ as $X \to \infty$.
 \begin{enumerate}
   \item \emph{(Full rank)} If $r = d$, then $\mathcal{P}(\mathbf{b}) = [0, 1]^d$ and $\Vol_d(\mathcal{P}(\mathbf{b})) = 1$.
-  \item \emph{(Codimension $1$, minimal Hamming weight $s$)} If $r = d - 1$, let $s \ge 1$ be the Hamming weight of the unique nonzero parity check in $V(\mathbf{b})^\perp$. If $s \in \{1, 2\}$, then $\mathcal{P}(\mathbf{b})$ lies in a proper affine hyperplane of $\R^d$ and $\Vol_d(\mathcal{P}(\mathbf{b})) = 0$. If $s \ge 3$, then $\mathcal{P}(\mathbf{b})$ is isometric to $h\gamma_s \times [0, 1]^{d-s}$ (the product of the $s$-dimensional demihypercube and a $(d-s)$-cube) and has exact volume
+  \item \emph{(Codimension $1$, cycle cut polytope $\CUT(C_s)$)} If $r = d - 1$, let $s \ge 1$ be the Hamming weight of the unique nonzero parity check in $V(\mathbf{b})^\perp$. If $s \in \{1, 2\}$, then $\mathcal{P}(\mathbf{b})$ lies in a proper affine hyperplane of $\R^d$ and $\Vol_d(\mathcal{P}(\mathbf{b})) = 0$. If $s \ge 3$, then $\mathcal{P}(\mathbf{b})$ is isometric to $h\gamma_s \times [0, 1]^{d-s} \cong \CUT(C_s) \times [0, 1]^{d-s}$ and has exact volume
   \begin{equation}\label{eq:demi-vol}
     \Vol_d(\mathcal{P}(\mathbf{b})) = 1 - \frac{2^{s-1}}{s!}.
   \end{equation}
   \item \emph{(Block-disjoint parity checks)} If $V(\mathbf{b})^\perp$ admits a basis of parity checks with pairwise disjoint supports of sizes $s_1, \dots, s_m \ge 3$, then $\Vol_d(\mathcal{P}(\mathbf{b})) = \prod_{j=1}^m \bigl(1 - 2^{s_j-1}/s_j!\bigr)$.
-  \item \emph{(Hub-coupled codimension-$k$ join)} For any $k \ge 1$ and multiplicatively independent squarefree integers $p_0, p_1, \dots, p_k$, the $(2k+1)$-tuple $\mathbf{b} = (p_0, p_1, \dots, p_k, p_0 p_1, \dots, p_0 p_k)$ has $r = k+1$, affine dimension $2k+1$, and exact $(2k+1)$-dimensional volume
+  \item \emph{(Hub-coupled codimension-$k$ join $\CUT(K_{1,1,k})$)} Let $k \ge 1$ and let $p_0, p_1, \dots, p_k$ be squarefree integers whose classes in $\Q^\times / (\Q^\times)^2$ are $\F_2$-linearly independent (equivalently, no nonempty subproduct is a perfect square). Then the $(2k+1)$-tuple $\mathbf{b} = (p_0, p_1, \dots, p_k, p_0 p_1, \dots, p_0 p_k)$ has $\F_2$-rank $r = k + 1$, equals the cut polytope $\CUT(K_{1,1,k})$ of the complete tripartite graph $K_{1,1,k}$ on $k+2$ vertices, has affine dimension $2k + 1$, and has exact $(2k+1)$-dimensional volume
   \begin{equation}\label{eq:hub-vol}
     \Vol_{2k+1}(\mathcal{P}(\mathbf{b})) = \frac{2^k\, (k!)^2}{(2k+1)!} = \frac{k!}{(2k+1)!!}.
   \end{equation}
 \end{enumerate}
 \end{theorem}
 
-Theorem~\ref{thm:polytopes} yields striking separations among tuples of identical $\F_2$-rank: in $\R^3$ ($r = 2$, four vertices), $(2, 3, 6)$ forms the regular inscribed tetrahedron of volume $1/3$, whereas $(2, 3, 4)$ and $(2, 3, 18)$ collapse to volume $0$; in $\R^4$ ($r = 3$, eight vertices), $(2, 3, 5, 30)$ spans the $4$-dimensional demihypercube ($16$-cell) of volume $2/3$, whereas $(2, 3, 6, 5)$ and $(2, 3, 6, 10)$ span tetrahedral prisms of volume $1/3$; and in $\R^5, \R^7, \R^9$, the hub-coupled tuples achieve exact volumes $2/15$, $2/35$, and $8/315$.
+\begin{remark}[Sharpness of the $\F_2$-independence hypothesis]\label{rem:hub-sharpness}
+Ordinary multiplicative independence over $\Z$ is \emph{not} sufficient in Theorem~\ref{thm:polytopes}(4). For $k = 2$, consider $(p_0, p_1, p_2) = (6, 10, 15)$: its prime-exponent matrix over $\{2, 3, 5\}$ has determinant $\det \begin{pmatrix} 1 & 1 & 0 \\ 1 & 0 & 1 \\ 0 & 1 & 1 \end{pmatrix} = -2 \neq 0$, so $6^a 10^b 15^c = 1 \implies a = b = c = 0$. Yet $6 \cdot 10 \cdot 15 = 30^2$ gives a nontrivial relation in $\Q^\times/(\Q^\times)^2$, so $\mathbf{b} = (6, 10, 15, 60, 90)$ has $\F_2$-rank $r = 2 < 3$, only $|V(\mathbf{b})| = 4$ vertices (satisfying $x_0 \oplus y_1 \oplus y_2 = 0$), and $\Vol_5(\mathcal{P}(\mathbf{b})) = 0 \neq 2/15$. Distinct primes $p_0, \dots, p_k$ always satisfy the $\F_2$-independence hypothesis automatically.
+\end{remark}
+
+Theorem~\ref{thm:polytopes} yields sharp separations among tuples of identical $\F_2$-rank: in $\R^3$ ($r = 2$, four vertices), $(2, 3, 6)$ forms the regular inscribed tetrahedron $\CUT(K_3) = h\gamma_3$ of volume $1/3$, whereas $(2, 3, 4)$ and $(2, 3, 18)$ collapse to volume $0$; in $\R^4$ ($r = 3$, eight vertices), $(2, 3, 5, 30)$ spans $\CUT(C_4) = h\gamma_4$ of volume $2/3$, whereas $(2, 3, 6, 5)$ and $(2, 3, 6, 10)$ span tetrahedral prisms of volume $1/3$; and in $\R^5, \R^7, \R^9$, the hub-coupled tuples $\CUT(K_{1,1,k})$ achieve exact volumes $2/15$, $2/35$, and $8/315$.
 
 \subsection{Exact arithmetic Borwein integrals and eternal non-breaking families}
-Borwein and Borwein~\cite{BB01} discovered the celebrated phenomenon that the trigonometric sinc integral
+Borwein and Borwein~\cite{BB01} discovered that the trigonometric sinc integral
 \[
   B(a_1, \dots, a_n) := \frac{2}{\pi} \int_0^\infty \sinc(x) \prod_{k=1}^{n} \sinc\!\left(\frac{x}{a_k}\right) dx,
   \qquad \sinc(u) := \frac{\sin u}{u},
@@ -114,47 +114,95 @@ Let $(a_k)_{k \ge 1}$ be a strictly increasing sequence of integers $a_k \ge 2$.
   \item \emph{(Exact finite breakdowns)}
   \begin{itemize}
     \item All primes ($2, 3, 5, \dots$): $B(2, 3) = 1$, breaking at $p_3 = 5$ with exact deficit $1 - B(2, 3, 5) = 1/21600$.
-    \item Odd primes ($3, 5, 7, \dots$): $B(3, \dots, 23) = 1$ across eight consecutive odd primes ($\sum_{k=2}^9 1/p_k = 111429982/111546435 \approx 0.998956$), breaking at $p_{10} = 29$ with an exact rational deficit of $70/82$ decimal digits ($\approx 1.82013483 \times 10^{-12}$) and continued fraction $[0; 549409847639, 4, 2, 1, 2, \dots]$.
-    \item Semiprimes ($4, 6, 9, \dots$): $B(s_1, \dots, s_{12}) = 1$ ($\sum_{k=1}^{12} 1/s_k = 15271237/15315300 \approx 0.997123$), breaking at $s_{13} = 35$ with an exact $73/92$-digit deficit $\approx 4.46213690 \times 10^{-19}$.
-    \item $3$-almost primes ($8, 12, 18, \dots$): $B(a_1^{(3)}, \dots, a_{95}^{(3)}) = 1$ through $a_{95}^{(3)} = 399$ ($\sum \approx 0.999434$), breaking at $a_{96}^{(3)} = 402$.
+    \item Odd primes ($3, 5, 7, \dots$): $B(3, \dots, 23) = 1$ across eight consecutive odd primes ($\sum_{k=2}^9 1/p_k = 111429982/111546435 = 0.998956\ldots$), breaking at $p_{10} = 29$ with an exact rational deficit of $70/82$ decimal digits ($1.82013483\ldots \times 10^{-12}$) and continued fraction $[0; 549409847639, 4, 2, 1, 2, \dots]$.
+    \item Semiprimes ($4, 6, 9, \dots$): $B(s_1, \dots, s_{12}) = 1$ ($\sum_{k=1}^{12} 1/s_k = 15271237/15315300 = 0.997123\ldots$), breaking at $s_{13} = 35$ with an exact $73/92$-digit deficit $4.46213690\ldots \times 10^{-19}$.
+    \item $3$-almost primes ($8, 12, 18, \dots$): $B(a_1^{(3)}, \dots, a_{95}^{(3)}) = 1$ through $a_{95}^{(3)} = 399$ ($\sum = 0.9994343\ldots$), breaking at $a_{96}^{(3)} = 402$.
     \item Multiplicative Fibonacci $m_n = 2^{F_{n-2}} 3^{F_{n-1}}$ ($2, 3, 6, 18, \dots$): achieves the exact critical sum $\frac{1}{2}+\frac{1}{3}+\frac{1}{6} = 1$ with $B(2, 3, 6) = 1$, breaking at $m_4 = 18$ with exact deficit $1 - B(2, 3, 6, 18) = 1/31104 = 2^{-7} 3^{-5}$.
   \end{itemize}
   \item \emph{(Eternal non-breaking theorem)} Whenever $\sum_{k=1}^\infty 1/a_k \le 1$, one has $B(a_1, \dots, a_N) = 1$ for every $N \ge 1$ and, in the infinite limit,
   \begin{equation}\label{eq:borwein-eternal}
     \int_0^\infty \sinc(x) \prod_{k=1}^{\infty} \sinc\!\left(\frac{x}{a_k}\right) dx = \frac{\pi}{2}.
   \end{equation}
-  In particular, \eqref{eq:borwein-eternal} holds identically for all powerful numbers $n \ge 4$ (where $\sum_{\mathrm{pow} \ge 4} 1/n = \frac{315\zeta(3)}{2\pi^4} - 1 \approx 0.94359644 < 1$), factorials $n! \ge 2$ ($e - 2$), primorials $P_n$ ($\approx 0.705230$), squares $n^2 \ge 4$ ($\pi^2/6 - 1$), consecutive prime products $p_n p_{n+1}$ ($\approx 0.301089$), and Achilles numbers ($\approx 0.067277$).
+  In particular, \eqref{eq:borwein-eternal} holds identically for all powerful numbers $n \ge 4$ ($\frac{315\zeta(3)}{2\pi^4} - 1 = 0.9435964368\ldots$), factorials $n! \ge 2$ ($e - 2 = 0.7182818285\ldots$), primorials $P_n$ ($0.705230\ldots \in [0.7052301, 0.7052303]$), squares $n^2 \ge 4$ ($\pi^2/6 - 1 = 0.6449340668\ldots$), consecutive prime products $p_n p_{n+1}$ ($0.3010932\ldots \in [0.3010931, 0.3010934]$), and Achilles numbers, whose exact reciprocal sum is
+  \begin{equation}\label{eq:achilles-closed}
+    \sum_{n \in \mathrm{Ach}} \frac{1}{n}
+    = \left(\frac{\zeta(2)\zeta(3)}{\zeta(6)} - 1\right) + \sum_{k=2}^{\infty} \mu(k)\bigl(\zeta(k) - 1\bigr)
+    = 0.069132068415814338\ldots < 1.
+  \end{equation}
 \end{enumerate}
 \end{theorem}
 
-\subsection{Geometric anti-randomness invariants and carry autocorrelation}
-Consider a sequence $(X_k)_{k=1}^N \subset [0, 1)$ linearly interpolated as $f_N : [0, 1] \to [0, 1)$ with $f_N((k-1)/(N-1)) = X_k$, together with its Model~A additive carry chain~\cite{LP26f}
+\begin{figure}[t]
+\centering
+\small
+\fbox{\parbox{0.94\textwidth}{
+\textbf{Corner-Simplex Unification (Sections~\ref{sec:polytopes} and~\ref{sec:borwein}):}\\[3pt]
+$\bullet$ \emph{Demihypercube $h\gamma_s$:} $[0, 1]^s \setminus \bigcup_{v \in V_{\mathrm{odd}}^{(s)}} \{x : \sum |x_i - v_i| < 1\}$ removes $2^{s-1}$ disjoint congruent $s$-simplices of volume $1/s!$, leaving $\Vol_s(h\gamma_s) = 1 - 2^{s-1}/s!$.\\[2pt]
+$\bullet$ \emph{First-crossing Borwein deficit:} By Parseval~\cite{Sc03,BBB08}, $B(a_1, \dots, a_n) = \Prob(|\sum_{k=1}^n U_k/a_k| < 1)$ for $U_k \sim \mathrm{Uniform}[-1, 1]$. When $\sum 1/a_k > 1 \ge \sum 1/a_k - 2/a_{\max}$, the complement $1 - B$ slices off \emph{two} opposite congruent corner $n$-simplices from $[-1, 1]^n$, yielding $\frac{\prod a_k}{2^{n-1} n!}(\sum 1/a_k - 1)^n$.
+}}
+\caption{Geometric unification between $\F_2$ demihypercubes and first-crossing Borwein deficits via $L^1$ corner-simplex slicing.}\label{fig:corner-bridge}
+\end{figure}
+
+\subsection{Geometric anti-randomness invariants, classical connections, and Weyl carry laws}
+Consider a sequence $(X_k)_{k=1}^N \subset [0, 1)$ linearly interpolated as $f_N : [0, 1] \to [0, 1)$ with $f_N((k-1)/(N-1)) = X_k$, together with its Model~A additive carry chain~\cite{LP26f}:
 \[
   r_0 := 0, \qquad r_k + c_k = r_{k-1} + X_k, \qquad c_k \in \{0, 1\},\ r_k \in [0, 1).
 \]
+Define the trapezoidal second moment $\E_N^{\mathrm{tr}}[X^2] := \frac{1}{N-1}\bigl(\sum_{k=1}^N X_k^2 - \frac{X_1^2 + X_N^2}{2}\bigr)$ and the mean square successive difference $\mathrm{MSSD}_N := \frac{1}{N-1}\sum_{k=1}^{N-1} (X_{k+1} - X_k)^2$.
 
 \begin{theorem}[Disk Volume, Arc Variation, and Model~A Carry Autocorrelation]\label{thm:antirandom}
 \leavevmode
 \begin{enumerate}
-  \item \emph{(Exact disk-volume--autocorrelation identity)} For every $N \ge 2$ and $(X_k)_{k=1}^N \subset [0, 1)$, the disk volume of revolution $V_{\mathrm{disk}}(N) := \pi \int_0^1 f_N(t)^2\,dt$ satisfies
+  \item \emph{(Exact disk-volume--MSSD identity)} For every $N \ge 2$ and every $(X_k)_{k=1}^N \subset [0, 1)$, the disk volume of revolution $V_{\mathrm{disk}}(N) := \pi \int_0^1 f_N(t)^2\,dt$ satisfies the \emph{exact} zero-error identity
   \begin{equation}\label{eq:vdisk}
     \frac{V_{\mathrm{disk}}(N)}{\pi}
     = \frac{1}{N-1}\sum_{k=1}^{N-1} \frac{X_k^2 + X_k X_{k+1} + X_{k+1}^2}{3}
-    = \E_N[X^2] - \frac{1}{3}(1 - \rho_1)\Var_N(X) + O(N^{-1}),
+    = \E_N^{\mathrm{tr}}[X^2] - \frac{1}{6}\mathrm{MSSD}_N,
   \end{equation}
-  where $\rho_1$ is the lag-$1$ sample autocorrelation. Consequently, equal-mean ($A = 1/2$) sequences separate cleanly: $V_{\mathrm{disk}}/\pi = 1/4$ for $N_2^{(-1)}(p)$, $11/36$ for i.i.d.\ $\mathrm{Uniform}[0, 1)$ (and $\{\sqrt{a_k^{\mathrm{Ach}}}\}$), and $5/12$ for $N_2^{(1/2)}(p)$.
-  \item \emph{(Exact arc variation of irrational rotations)} For any irrational $\alpha \in (0, 1)$ and $X_k = \{k\alpha\}$, the mean vertical variation $\mathrm{ArcTV}_N := \frac{1}{N-1}\sum_{k=1}^{N-1}|X_{k+1} - X_k|$ converges to $2\alpha(1-\alpha)$ (compared to $1/3$ for i.i.d.\ $\mathrm{Uniform}[0, 1)$ and $1/2$ for the binary Van der Corput sequence).
-  \item \emph{(One-dependent descent theorem for Model~A carries)} If $(X_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, then the remainders $(r_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, the carries satisfy $c_k = \1_{\{r_k < r_{k-1}\}}$ identically for $k \ge 2$, and their exact lag-$h$ autocorrelation is
+  an affine functional of von Neumann's MSSD variance ratio~\cite{vN41}. Whenever $\E_N[X^2]$, $\Var_N(X)$, and the lag-$1$ sample autocorrelation $\rho_1$ converge, $\frac{V_{\mathrm{disk}}(N)}{\pi} = \E_N[X^2] - \frac{1}{3}(1 - \rho_1)\Var_N(X) + O(N^{-1})$. Consequently, among equal-mean ($A = 1/2$) sequences:
+  \begin{itemize}
+    \item \emph{[Theorem]} $V_{\mathrm{disk}}/\pi \to 1/4$ for $N_2^{(-1)}(p)$ and $V_{\mathrm{disk}}/\pi \to 11/36$ for i.i.d.\ $\mathrm{Uniform}[0, 1)$;
+    \item \emph{[Empirical \texttt{emp}]} $V_{\mathrm{disk}}/\pi \approx 11/36$ for $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ ($0.3055$ at $N=1{,}000$; 1D equidistribution is proved, whereas $\rho_1 \to 0$ is open);
+    \item \emph{[Theorem / Conditional]} For $N_2^{(1/2)}(p)$, whenever the limit $\rho_1 = \lim_{N\to\infty}\rho_1(N)$ exists, $V_{\mathrm{disk}}/\pi \to \frac{1}{2} - \frac{1-\rho_1}{12} = \frac{5+\rho_1}{12}$. In particular, $V_{\mathrm{disk}}/\pi \to 5/12$ is \emph{conditional} on asymptotic lag-$1$ uncorrelatedness ($\rho_1 \to 0$) of consecutive primes modulo~$8$ (Hardy--Littlewood); at finite $N$, the Lemke Oliver--Soundararajan bias~\cite{LOS16} induces $\rho_1 \approx -1.45 / \log p_N < 0$, keeping $V_{\mathrm{disk}}/\pi \approx 0.4087 < 5/12$ through $N = 10^5$.
+  \end{itemize}
+  \item \emph{(Arc variation)} For i.i.d.\ $\mathrm{Uniform}[0, 1)$, $\mathrm{ArcTV}_N := \frac{1}{N-1}\sum_{k=1}^{N-1}|X_{k+1} - X_k| \to 1/3$, versus $1/2$ for the binary Van der Corput sequence and $2\alpha(1-\alpha)$ for $X_k = \{k\alpha\}$ ($\alpha \in (0,1)\setminus\Q$).
+  \item \emph{(One-dependent descent theorem; Holte~\cite{Ho97}, Diaconis--Fulman~\cite{DF09}, Levene--Wolfowitz~\cite{LW44})} If $(X_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, then the remainders $(r_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, the carries satisfy $c_k = \1_{\{r_k < r_{k-1}\}}$ almost surely for $k \ge 2$, and their exact lag-$h$ autocorrelation is
   \begin{equation}\label{eq:carry-ac}
     \rho_1(c) = -\frac{1}{3}, \qquad \rho_h(c) = 0 \quad \text{for all } h \ge 2.
   \end{equation}
 \end{enumerate}
 \end{theorem}
 
-Combining Theorem~\ref{thm:antirandom} with $3$D torus plane-resonance detection (motivated by Marsaglia~\cite{Ma68} and extended to quadratic Weyl sequences $\{k^2\alpha\}$ via $X_{k+2} - 2X_{k+1} + X_k \equiv 2\alpha \pmod 1$) and order-$3$ Bandt--Pompe permutation entropy~\cite{BP02} exposes \emph{stealth non-randomness} across sequences that pass one-dimensional Kolmogorov--Smirnov uniformity cleanly (Section~\ref{sec:antirandom}).
+The next theorem elevates both linear and quadratic Weyl rotations in our diagnostic battery from purely empirical observations to exact analytic laws.
+
+\begin{theorem}[Exact Weyl Carry Laws and Quadratic Stealth-Order Theorem]\label{thm:weyl-carry}
+\leavevmode
+\begin{enumerate}
+  \item \emph{(General independent-remainder carry law)} Suppose $(X_k)$ is stationary with $\E[X_k] = \mu \in (0, 1)$ and $r_{k-1}$ is asymptotically $\mathrm{Uniform}[0, 1)$ independently of $(X_k, X_{k+1})$. Then
+  \begin{equation}\label{eq:rho1-general}
+    \rho_1(c) = \frac{\E\bigl[(X_k + X_{k+1} - 1)_+\bigr] - \mu^2}{\mu(1-\mu)},
+  \end{equation}
+  which reduces to $\rho_1(c) = 2\E|X_k + X_{k+1} - 1| - 1$ when $\mu = 1/2$ (note that~\eqref{eq:rho1-general} does \emph{not} equal $-\mathrm{ArcTV}$ for arbitrary joint laws; e.g.\ $X_{k+1} = 1 - X_k$ yields $\rho_1(c) = -1 \neq -1/2 = -\mathrm{ArcTV}$).
+  \item \emph{(Linear Weyl rotations)} For $X_k = \{k\alpha\}$ with $\alpha \in (0, 1) \setminus \Q$, the pair $(r_{k-1}, X_k)$ is equidistributed on $\T^2$, and
+  \[
+    \lim_{N\to\infty} \rho_1(c) = -2\alpha(1-\alpha) = -\lim_{N\to\infty} \mathrm{ArcTV}_N,
+    \qquad
+    \lim_{N\to\infty} \frac{V_{\mathrm{disk}}(N)}{\pi} = \frac{1}{3} - \frac{1}{6}\alpha(1-\alpha).
+  \]
+  \item \emph{(Quadratic Weyl stealth-order theorem)} For $X_k = \{k^2\alpha\}$ with $\alpha \in \R \setminus \Q$, the triple $\bigl(r_{k-1},\; X_k,\; \{(2k+1)\alpha\}\bigr)$ is equidistributed on $\T^3$. Consequently,
+  \[
+    \lim_{N\to\infty} \frac{V_{\mathrm{disk}}(N)}{\pi} = \frac{11}{36},
+    \qquad
+    \lim_{N\to\infty} \mathrm{ArcTV}_N = \frac{1}{3},
+    \qquad
+    \lim_{N\to\infty} \rho_1(c) = -\frac{1}{3},
+  \]
+  matching i.i.d.\ $\mathrm{Uniform}[0, 1)$ identically across $1$D marginals, $2$D pairs, disk volume, arc variation, and carry autocorrelation while confining $(X_k, X_{k+1}, X_{k+2})$ to a single $2$D torus hyperplane (Proposition~\ref{prop:3d-planes}).
+\end{enumerate}
+\end{theorem}
 
 \subsection{Eternal finite-slip phase-locking of regular inscribed polygons}
-For $n \ge 3$, the regular $n$-gon inscribed in the unit circle has area $A_{\mathrm{poly}}(n) = \frac{n}{2}\sin(2\pi/n) \in (0, \pi)$, so its normalized ratio $a(n) := \frac{n}{2\pi}\sin(2\pi/n) \in (0, 1)$ satisfies $1 - a(n) = \frac{2\pi^2}{3n^2} + O(n^{-4})$. In contrast to $\{\sqrt{p_n p_{n+1}}\}$, whose Model~A carry chain achieves asymptotic $100\%$ locking yet suffers infinitely many phase slips $Z(N) \gg (\log p_N)^2$, the summable polygon deficit produces \emph{eternal locking after a finite, exact number of slips}.
+For $n \ge 3$, the regular $n$-gon inscribed in the unit circle has area $A_{\mathrm{poly}}(n) = \frac{n}{2}\sin(2\pi/n) \in (0, \pi)$, so its normalized ratio $a(n) := \frac{n}{2\pi}\sin(2\pi/n) \in (0, 1)$ satisfies $1 - a(n) = \frac{2\pi^2}{3n^2} + O(n^{-4})$. In contrast to $\{\sqrt{p_n p_{n+1}}\}$, whose Model~A carry chain achieves asymptotic $100\%$ locking yet suffers infinitely many phase slips $Z(N) \gg (\log p_N)^2$ (as shown in the companion prime-gap study building on~\cite{LP26f}), the summable polygon deficit produces \emph{eternal locking after a finite, exact number of slips}.
 
 \begin{theorem}[Eternal Finite-Slip Polygon Locking]\label{thm:polygon}
 Let $(n_k)_{k \ge 1}$ be a strictly increasing sequence of integers $n_k \ge 3$ with $\sum_{k=1}^\infty n_k^{-2} < \infty$, define $a_k := \frac{n_k}{2\pi}\sin(2\pi/n_k) \in (0, 1)$, and set $\Dpoly := \sum_{k=1}^\infty (1 - a_k) < \infty$. If $\Dpoly \notin \Z$, then the total number of Model~A phase slips $Z(\infty) := \#\{k \ge 1 : c_k = 0\}$ is finite and equals $\lceil \Dpoly \rceil$. In particular:
@@ -165,17 +213,47 @@ Let $(n_k)_{k \ge 1}$ be a strictly increasing sequence of integers $n_k \ge 3$ 
     = \sum_{m=1}^{\infty} \frac{(-1)^{m-1} (2\pi)^{2m}}{(2m+1)!}\bigl(P(2m) - 2^{-2m}\bigr)
     = 1.159142560514654485\ldots \in (1, 2),
   \end{equation}
-  where $P(s) = \sum_p p^{-s}$ is the prime zeta function; consequently, Model~A experiences \emph{exactly two phase slips forever}, at $k = 1$ ($p = 3$) and $k = 4$ ($p = 11$), and locks at $c_k = 1$ for every $k \ge 5$ ($p \ge 13$).
-  \item For all integers $n_k = k + 2 \ge 3$, $\Dpoly(\Z_{\ge 3}) \approx 2.360906 \in (2, 3)$, yielding \emph{exactly three slips forever}, at $n \in \{3, 5, 18\}$ ($k \in \{1, 3, 16\}$).
-  \item For both semiprimes ($s_k \ge 4$, $\Dpoly \approx 0.8643 < 1$) and perfect squares ($n_k = (k+1)^2 \ge 4$, $\Dpoly \approx 0.4916 < 1$), Model~A experiences \emph{exactly one slip forever} (at $k = 1$, $n_1 = 4$), and locks at $c_k = 1$ for every $k \ge 2$.
+  where $P(s) = \sum_p p^{-s}$ is the prime zeta function; Model~A experiences \emph{exactly two phase slips forever}, at $k = 1$ ($p = 3$) and $k = 4$ ($p = 11$), and locks at $c_k = 1$ for every $k \ge 5$ ($p \ge 13$).
+  \item For all integers $n_k = k + 2 \ge 3$,
+  \[
+    \Dpoly(\Z_{\ge 3})
+    = \sum_{m=1}^{\infty} \frac{(-1)^{m-1} (2\pi)^{2m}}{(2m+1)!}\bigl(\zeta(2m) - 1 - 2^{-2m}\bigr)
+    = 2.360971302341275164\ldots \in (2, 3),
+  \]
+  yielding \emph{exactly three slips forever}, at $n \in \{3, 5, 18\}$ ($k \in \{1, 3, 16\}$).
+  \item For semiprimes ($s_k \ge 4$), $\Dpoly(\mathcal{A}^{(2)}) = 0.864473\ldots \in [0.864472, 0.864475] \subset (0, 1)$; for perfect squares ($n_k = (k+1)^2 \ge 4$), $\Dpoly(\square_{\ge 4}) = \sum_{m=1}^{\infty} \frac{(-1)^{m-1}(2\pi)^{2m}}{(2m+1)!}(\zeta(4m)-1) = 0.491613170559059202\ldots < 1$. Both families experience \emph{exactly one slip forever} (at $k = 1$, $n_1 = 4$) and lock at $c_k = 1$ for every $k \ge 2$.
 \end{enumerate}
 \end{theorem}
 
+Table~\ref{tab:epistemic} summarizes the epistemic classification of all main claims.
+
+\begin{table}[t]
+\centering
+\caption{Epistemic classification of main results in this paper.}\label{tab:epistemic}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{6.6cm}lp{5.8cm}@{}}
+\toprule
+Claim / invariant & Status & Governing mechanism or hypothesis \\
+\midrule
+Theorem~\ref{thm:polytopes}: $\Vol_d(\mathcal{P}(\mathbf{b}))$, $\CUT(C_s)$, $\CUT(K_{1,1,k})$ & \textbf{Theorem} & $\F_2$-subspace corner law + Beta integral \\
+Theorem~\ref{thm:borwein}: Borwein breaks \& $6$ eternal families & \textbf{Theorem} & Exact~\eqref{eq:borwein-formula}, DCT, Euler products, \eqref{eq:achilles-closed} \\
+Theorem~\ref{thm:antirandom}: exact $V_{\mathrm{disk}}$, $1/4$, $11/36$ i.i.d., $\rho_1(c)=-1/3$ & \textbf{Theorem} & Exact MSSD identity, Holte/LW44 \\
+Theorem~\ref{thm:weyl-carry}: $\{k\alpha\}$ and stealth $\{k^2\alpha\}$ laws & \textbf{Theorem} & $2$D/$3$D Weyl equidistribution + \eqref{eq:rho1-general} \\
+Theorem~\ref{thm:polygon}: eternal finite-slip locking ($2/3/1$ slips) & \textbf{Theorem} & Exact Taylor series + tail bound $\frac{2\pi^2}{3p}$ \\
+$V_{\mathrm{disk}}/\pi = 5/12$ for $N_2^{(1/2)}(p)$ & \textbf{Conditional} & Lag-$1$ uncorrelated primes $\bmod 8$ (H--L); LO--S bias at finite $N$ \\
+$V_{\mathrm{disk}}/\pi \approx 11/36$ for $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ & \textbf{Empirical \texttt{[emp]}} & $1$D equidistribution proved; $\rho_1 \to 0$ open ($0.3055$ at $N=10^3$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ===========================================================================
-\section{Euclidean Polytope Volumes of \texorpdfstring{$\mathbb{F}_2$}{F2}-Subspace Corner Laws}\label{sec:polytopes}
+\section{Euclidean Polytope Volumes and Cut Polytopes}\label{sec:polytopes}
 % ===========================================================================
 
-Let $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and write each $b_i = u_i y_i^2$ with $u_i$ squarefree. Identifying the multiplicative subgroup $\langle u_1, \dots, u_d \rangle \subset \Q^\times / (\Q^\times)^2$ with a subspace of $\F_2^{\pi(M)}$ (where $M = \max_i u_i$) yields a binary matrix $A(\mathbf{b})$ whose columns encode the prime exponents of $u_i$ modulo $2$. By quadratic reciprocity and Dirichlet's theorem on primes in arithmetic progressions (cf.~\cite{HW08,LP26g}), as $p$ ranges over all odd primes not dividing $\prod_{i=1}^d b_i$, the Legendre vector $\chi(p) := (\frac{1 - (b_i/p)}{2})_{i=1}^d \in \{0, 1\}^d$ attains every element of the $\F_2$-row-space $V(\mathbf{b}) \subseteq \F_2^d$ of dimension $r = \rank_{\F_2} A(\mathbf{b})$ with positive natural density $2^{-r}$. Because $(b_i^{(p-1)/2} \bmod p)/p$ equals $1/p \to 0$ when $(b_i/p) = +1$ and $(p-1)/p \to 1$ when $(b_i/p) = -1$, the finite convex hulls $\conv\{\mathbf{N}_{\mathbf{b}}^{(1/2)}(p) : p \le X,\ p \nmid 2\prod b_i\}$ converge in the Hausdorff metric on $[0, 1]^d$ to the $0/1$-polytope $\mathcal{P}(\mathbf{b}) := \conv(V(\mathbf{b}))$.
+Let $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and write each $b_i = u_i y_i^2$ with $u_i$ squarefree. Identifying the subgroup $\langle u_1, \dots, u_d \rangle \subset \Q^\times / (\Q^\times)^2$ with a subspace of $\F_2^{\pi(M)}$ (where $M = \max_i u_i$) yields a binary matrix $A(\mathbf{b})$ whose columns encode the prime exponents of $u_i$ modulo $2$. By quadratic reciprocity and Dirichlet's theorem on primes in arithmetic progressions (cf.~\cite{HW08,LP26g}), as $p$ ranges over odd primes not dividing $\prod_{i=1}^d b_i$, the Legendre vector $\chi(p) := (\frac{1 - (b_i/p)}{2})_{i=1}^d \in \{0, 1\}^d$ attains every element of the $\F_2$-row-space $C(\mathbf{b}) = V(\mathbf{b}) \subseteq \F_2^d$ of dimension $r = \rank_{\F_2} A(\mathbf{b})$ with positive natural density $2^{-r}$. Because $(b_i^{(p-1)/2} \bmod p)/p$ equals $1/p \to 0$ when $(b_i/p) = +1$ and $(p-1)/p \to 1$ when $(b_i/p) = -1$, the finite convex hulls converge in the Hausdorff metric on $[0, 1]^d$ to the $0/1$-polytope $\mathcal{P}(\mathbf{b}) := \conv(C(\mathbf{b}))$.
+
+If every $u_j$ is a product of at most two elements from a fixed $\F_2$-basis $\{e_1, \dots, e_r\}$ of $\langle u_1, \dots, u_d \rangle \subset \Q^\times/(\Q^\times)^2$, define a graph $G_{\mathbf{b}}$ on vertices $\{0_{\mathrm{root}}, 1, \dots, r\}$ by placing an edge $\{0_{\mathrm{root}}, u\}$ for each $u_j = e_u$ and $\{u, v\}$ for each $u_j = e_u e_v$. Evaluating $s \in \F_2^r$ (with $s_{0_{\mathrm{root}}} := 0$) gives $\chi_j = s_u \oplus s_v$ across edge $e = \{u, v\}$, i.e.\ the cut vector $\delta(\{w : s_w = 1\})$ of $G_{\mathbf{b}}$. Hence $V(\mathbf{b})$ is the cut space of $G_{\mathbf{b}}$ and $\mathcal{P}(\mathbf{b}) = \CUT(G_{\mathbf{b}})$~\cite{BM86,DL97}.
 
 \begin{lemma}[Disjoint Corner-Simplex Decomposition of the Demihypercube]\label{lem:demi}
 For every integer $s \ge 2$, let $V_{\mathrm{even}}^{(s)} := \{v \in \{0, 1\}^s : \sum_{i=1}^s v_i \equiv 0 \pmod 2\}$ and $V_{\mathrm{odd}}^{(s)} := \{0, 1\}^s \setminus V_{\mathrm{even}}^{(s)}$. For each $v \in V_{\mathrm{odd}}^{(s)}$, define the open corner simplex
@@ -197,76 +275,72 @@ Then:
 \[
   \sum_{i=1}^s |x_i - v_i| + \sum_{i=1}^s |x_i - w_i| \ge d_H(v, w) \ge 2.
 \]
-Hence no $x \in [0, 1]^s$ can satisfy both $\sum_i |x_i - v_i| < 1$ and $\sum_i |x_i - w_i| < 1$, proving $S_v \cap S_w = \emptyset$. By coordinate reflections $x_i \mapsto 1 - x_i$ on $\{i : v_i = 1\}$, each $S_v$ is congruent to the standard $s$-simplex $\{y \in [0, 1]^s : \sum_{i=1}^s y_i < 1\}$, which has volume $1/s!$.
+Hence no $x \in [0, 1]^s$ can lie in both $S_v$ and $S_w$. By coordinate reflections $x_i \mapsto 1 - x_i$ on $\{i : v_i = 1\}$, each $S_v$ is congruent to the standard $s$-simplex $\{y \in [0, 1]^s : \sum_{i=1}^s y_i < 1\}$ of volume $1/s!$.
 
-(2) Define $K_s := \{x \in [0, 1]^s : \sum_{i=1}^s |x_i - v_i| \ge 1 \text{ for all } v \in V_{\mathrm{odd}}^{(s)}\} = [0, 1]^s \setminus \bigcup_{v \in V_{\mathrm{odd}}^{(s)}} S_v$. Every $e \in V_{\mathrm{even}}^{(s)}$ differs from every $v \in V_{\mathrm{odd}}^{(s)}$ in at least one coordinate, so $\sum_i |e_i - v_i| \ge 1$; because $K_s$ is convex (an intersection of closed halfspaces), $h\gamma_s \subseteq K_s$. Conversely, suppose $x$ is an extreme point of $K_s$. We claim $x \in V_{\mathrm{even}}^{(s)}$. Suppose for contradiction that $x \notin \{0, 1\}^s$, and let $J := \{i : 0 < x_i < 1\} \neq \emptyset$. Because $x$ is a vertex of $K_s$, at least $|J|$ linearly independent constraints among the odd-vertex inequalities $\ell_v(x) := \sum_{i=1}^s |x_i - v_i| = 1$ must be active at $x$. Note that for any $v \in V_{\mathrm{odd}}^{(s)}$ with $\ell_v(x) = 1$,
-\[
-  \sum_{i \notin J} |x_i - v_i| + \sum_{i \in J} |x_i - v_i| = 1.
-\]
-Since $|x_i - v_i| \in (0, 1)$ for $i \in J$ and $|x_i - v_i| \in \{0, 1\}$ for $i \notin J$, we must have $v_i = x_i$ for all $i \notin J$ (otherwise $\ell_v(x) > 1$). Furthermore, if $|J| = 1$, say $J = \{i_0\}$, then for the unique $v \in V_{\mathrm{odd}}^{(s)}$ matching $x$ outside $i_0$ we have $|x_{i_0} - v_{i_0}| < 1$, contradicting $\ell_v(x) \ge 1$. Thus $|J| \ge 2$. If two distinct active odd vertices $v, w$ satisfied $\ell_v(x) = \ell_w(x) = 1$, then $v$ and $w$ agree outside $J$ and differ on a subset $D \subseteq J$ of even size $|D| \ge 2$, yielding
+(2) Define $K_s := \{x \in [0, 1]^s : \sum_{i=1}^s |x_i - v_i| \ge 1 \text{ for all } v \in V_{\mathrm{odd}}^{(s)}\} = [0, 1]^s \setminus \bigcup_{v \in V_{\mathrm{odd}}^{(s)}} S_v$. Every $e \in V_{\mathrm{even}}^{(s)}$ differs from every $v \in V_{\mathrm{odd}}^{(s)}$ in at least one coordinate, so $h\gamma_s \subseteq K_s$ by convexity. Conversely, let $x$ be an extreme point of $K_s$. Suppose for contradiction that $x \notin \{0, 1\}^s$, and let $J := \{i : 0 < x_i < 1\} \neq \emptyset$. Because $x$ is a vertex of $K_s$, at least $|J|$ linearly independent constraints $\ell_v(x) := \sum_{i=1}^s |x_i - v_i| = 1$ ($v \in V_{\mathrm{odd}}^{(s)}$) must be active at $x$. Any active $v$ must match $x$ on $i \notin J$ (since $|x_i - v_i| \in (0,1)$ for $i \in J$). If $|J| = 1$, say $J = \{i_0\}$, the unique $v \in V_{\mathrm{odd}}^{(s)}$ agreeing with $x$ outside $i_0$ gives $\ell_v(x) = |x_{i_0} - v_{i_0}| < 1$, impossible. Thus $|J| \ge 2$. If two distinct active odd vertices $v, w$ satisfied $\ell_v(x) = \ell_w(x) = 1$, then $v, w$ agree outside $J$ and differ on $D \subseteq J$ of even size $|D| \ge 2$, yielding
 \[
   2 = \ell_v(x) + \ell_w(x) = |D| + 2 \sum_{i \in J \setminus D} |x_i - v_i| \ge 2.
 \]
-Equality forces $|D| = 2$ and $J = D$, so $|J| = 2$, say $J = \{i_1, i_2\}$; then $v, w$ have opposite entries on $J$, so $\ell_v(x) = 1$ and $\ell_w(x) = 1$ give $x_{i_1} + (1 - x_{i_2}) = 1$ and $(1 - x_{i_1}) + x_{i_2} = 1$, which are the \emph{same} equation $x_{i_1} = x_{i_2}$ (rank $1 < |J| = 2$), contradicting that $x$ is a vertex. Hence at most one odd-vertex constraint can be linearly independent at $x$, contradicting $|J| \ge 2$. Therefore every vertex of $K_s$ lies in $\{0, 1\}^s \cap K_s = V_{\mathrm{even}}^{(s)}$, so $K_s = h\gamma_s$. By part (1), $\Vol_s(h\gamma_s) = 1 - 2^{s-1}/s!$.
+Equality forces $|D| = 2$ and $J = D$, say $J = \{i_1, i_2\}$; then $v, w$ have opposite entries on $J$, so $\ell_v(x) = 1$ and $\ell_w(x) = 1$ give $x_{i_1} + (1 - x_{i_2}) = 1$ and $(1 - x_{i_1}) + x_{i_2} = 1$, the \emph{same} equation $x_{i_1} = x_{i_2}$ (rank $1 < |J| = 2$), contradicting that $x$ is a vertex. Hence at most one constraint is linearly independent at $x$, contradicting $|J| \ge 2$. Thus every vertex of $K_s$ lies in $\{0, 1\}^s \cap K_s = V_{\mathrm{even}}^{(s)}$, so $K_s = h\gamma_s$ and $\Vol_s(h\gamma_s) = 1 - 2^{s-1}/s!$.
 \end{proof}
 
 \begin{proof}[Proof of Theorem~\ref{thm:polytopes}]
 (1) If $r = d$, then $V(\mathbf{b}) = \{0, 1\}^d$, so $\mathcal{P}(\mathbf{b}) = [0, 1]^d$ and $\Vol_d = 1$.
 
-(2) Let $c \in V(\mathbf{b})^\perp \setminus \{0\}$ be the unique nonzero parity check, with support $S := \{i : c_i = 1\}$ of size $s = |S|$. Reordering coordinates so $S = \{1, \dots, s\}$, we have $V(\mathbf{b}) = V_{\mathrm{even}}^{(s)} \times \{0, 1\}^{d-s}$, hence $\mathcal{P}(\mathbf{b}) = \conv(V_{\mathrm{even}}^{(s)}) \times [0, 1]^{d-s}$. If $s = 1$, $V_{\mathrm{even}}^{(1)} = \{0\}$ lies in $\{x_1 = 0\}$; if $s = 2$, $V_{\mathrm{even}}^{(2)} = \{(0,0), (1,1)\}$ lies in $\{x_1 = x_2\}$; in both cases $\Vol_d = 0$. If $s \ge 3$, Lemma~\ref{lem:demi} yields $\Vol_d(\mathcal{P}(\mathbf{b})) = \Vol_s(h\gamma_s) \cdot 1^{d-s} = 1 - 2^{s-1}/s!$.
+(2) Let $c \in V(\mathbf{b})^\perp \setminus \{0\}$ be the unique nonzero parity check, with support $S := \{i : c_i = 1\}$ of size $s = |S|$. Reordering coordinates so $S = \{1, \dots, s\}$, we have $V(\mathbf{b}) = V_{\mathrm{even}}^{(s)} \times \{0, 1\}^{d-s}$, the cut space of the cycle $C_s$ (with $d-s$ pendant root edges), so $\mathcal{P}(\mathbf{b}) = \conv(V_{\mathrm{even}}^{(s)}) \times [0, 1]^{d-s} \cong \CUT(C_s) \times [0, 1]^{d-s}$. If $s = 1$, $V_{\mathrm{even}}^{(1)} = \{0\}$ lies in $\{x_1 = 0\}$; if $s = 2$, $V_{\mathrm{even}}^{(2)} = \{(0,0), (1,1)\}$ lies in $\{x_1 = x_2\}$; in both cases $\Vol_d = 0$. If $s \ge 3$, Lemma~\ref{lem:demi} yields $\Vol_d(\mathcal{P}(\mathbf{b})) = 1 - 2^{s-1}/s!$.
 
-(3) Disjoint parity supports $S_1, \dots, S_m$ decompose $V(\mathbf{b})$ as the Cartesian product $V_{\mathrm{even}}^{(s_1)} \times \dots \times V_{\mathrm{even}}^{(s_m)} \times \{0, 1\}^{d - \sum s_j}$, and convex hulls commute with Cartesian products, so volumes multiply by Fubini's theorem.
+(3) Disjoint parity supports $S_1, \dots, S_m$ decompose $V(\mathbf{b})$ as $V_{\mathrm{even}}^{(s_1)} \times \dots \times V_{\mathrm{even}}^{(s_m)} \times \{0, 1\}^{d - \sum s_j}$, and convex hulls commute with Cartesian products, so volumes multiply.
 
-(4) For $\mathbf{b} = (p_0, p_1, \dots, p_k, p_0 p_1, \dots, p_0 p_k) \in \Z_{\ge 2}^{2k+1}$, label the ambient coordinates in $\{0, 1\}^{2k+1}$ as $(x_0, y_1, \dots, y_k, z_1, \dots, z_k)$. Multiplicative independence of $p_0, \dots, p_k$ implies that $x_0, y_1, \dots, y_k \in \{0, 1\}$ vary freely while $z_j = x_0 \oplus y_j$ for $1 \le j \le k$. Partitioning $V(\mathbf{b}) = V_0 \sqcup V_1$ according to $x_0 \in \{0, 1\}$ gives
+(4) For $\mathbf{b} = (p_0, p_1, \dots, p_k, p_0 p_1, \dots, p_0 p_k) \in \Z_{\ge 2}^{2k+1}$, label the ambient coordinates in $\{0, 1\}^{2k+1}$ as $(x_0, y_1, \dots, y_k, z_1, \dots, z_k)$. Because the classes $[p_0], [p_1], \dots, [p_k] \in \Q^\times/(\Q^\times)^2$ are $\F_2$-linearly independent, the signs $(x_0, y_1, \dots, y_k) \in \{0, 1\}^{k+1}$ vary freely over all $2^{k+1}$ choices while $z_j = x_0 \oplus y_j$ ($1 \le j \le k$). In the graphical dictionary on vertex set $\{0_{\mathrm{root}}, v_0, v_1, \dots, v_k\}$, $x_0$ is the cut indicator of $\{0_{\mathrm{root}}, v_0\}$, $y_j$ of $\{0_{\mathrm{root}}, v_j\}$, and $z_j = x_0 \oplus y_j$ of $\{v_0, v_j\}$; this is precisely the complete tripartite graph $K_{1,1,k}$ with apex vertices $\{0_{\mathrm{root}}, v_0\}$ and independent leaf set $\{v_1, \dots, v_k\}$, so $\mathcal{P}(\mathbf{b}) = \CUT(K_{1,1,k})$. Partitioning $V(\mathbf{b}) = V_0 \sqcup V_1$ by $x_0 \in \{0, 1\}$ gives
 \[
   V_0 = \{(0, u, u) : u \in \{0, 1\}^k\}, \qquad
   V_1 = \{(1, v, \mathbf{1} - v) : v \in \{0, 1\}^k\},
 \]
-where $\mathbf{1} = (1, \dots, 1) \in \{0, 1\}^k$. Their convex hulls $K_0 := \conv(V_0) = \{(0, u, u) : u \in [0, 1]^k\}$ and $K_1 := \conv(V_1) = \{(1, v, \mathbf{1} - v) : v \in [0, 1]^k\}$ lie in the parallel hyperplanes $\{x_0 = 0\}$ and $\{x_0 = 1\}$. Therefore $\mathcal{P}(\mathbf{b}) = \conv(K_0 \cup K_1)$ is the union over $t \in [0, 1]$ of the cross-sections
+where $\mathbf{1} = (1, \dots, 1) \in \{0, 1\}^k$. Their convex hulls $K_0 = \{(0, u, u) : u \in [0, 1]^k\}$ and $K_1 = \{(1, v, \mathbf{1} - v) : v \in [0, 1]^k\}$ lie in $\{x_0 = 0\}$ and $\{x_0 = 1\}$, so $\mathcal{P}(\mathbf{b}) = \conv(K_0 \cup K_1)$ is the union over $t \in [0, 1]$ of the cross-sections
 \[
   \mathcal{P}_t := \bigl\{(t,\; (1-t)u + t v,\; (1-t)u + t(\mathbf{1} - v)) : u, v \in [0, 1]^k\bigr\}.
 \]
-For each fixed $t \in (0, 1)$, consider the affine map $\Phi_t : [0, 1]^k \times [0, 1]^k \to \R^{2k}$ acting independently on each coordinate pair $(u_j, v_j) \mapsto \bigl((1-t)u_j + t v_j,\; (1-t)u_j + t(1 - v_j)\bigr)$. Its $2 \times 2$ block Jacobian is
+For each $t \in (0, 1)$, the affine map $\Phi_t : [0, 1]^k \times [0, 1]^k \to \R^{2k}$ acting on $(u_j, v_j) \mapsto \bigl((1-t)u_j + t v_j,\; (1-t)u_j + t(1 - v_j)\bigr)$ has $2 \times 2$ block Jacobian
 \[
   J_j(t) = \begin{pmatrix} 1 - t & t \\ 1 - t & -t \end{pmatrix}, \qquad
   \det J_j(t) = -2t(1 - t) \neq 0.
 \]
-Hence $\Phi_t$ is an affine bijection onto $\mathcal{P}_t$ with constant Jacobian magnitude $|\det D\Phi_t| = \prod_{j=1}^k 2t(1-t) = 2^k t^k (1-t)^k$. Integrating over $t \in [0, 1]$ by Fubini's theorem gives
+Hence $\Phi_t$ is an affine bijection onto $\mathcal{P}_t$ with $|\det D\Phi_t| = 2^k t^k (1-t)^k$. Integrating over $t \in [0, 1]$ gives
 \[
   \Vol_{2k+1}(\mathcal{P}(\mathbf{b}))
-  = \int_0^1 \Vol_{2k}(\mathcal{P}_t)\, dt
   = 2^k \int_0^1 t^k (1 - t)^k\, dt
   = 2^k\, B(k + 1, k + 1)
-  = \frac{2^k\, (k!)^2}{(2k + 1)!}.
+  = \frac{2^k\, (k!)^2}{(2k + 1)!}
+  = \frac{k!}{(2k+1)!!}. \qedhere
 \]
-Finally, factoring $(2k+1)! = (2k+1)!! \cdot 2^k k!$ cancels $2^k k!$ and leaves $k! / (2k+1)!!$.
 \end{proof}
 
 Table~\ref{tab:polytopes} compares the exact volumes of Theorem~\ref{thm:polytopes} against empirical convex hulls computed over the first $1{,}500$ primes $p > 31$.
 
 \begin{table}[t]
 \centering
-\caption{Exact $\F_2$-polytope volumes $\Vol_d(\mathcal{P}(\mathbf{b}))$ versus empirical hulls over $1{,}500$ primes $p > 31$.}\label{tab:polytopes}
+\caption{Exact $\F_2$-polytope volumes $\Vol_d(\mathcal{P}(\mathbf{b}))$ versus empirical hulls over $1{,}500$ primes $p > 31$. For $(2, 3, 4)$, $N_4^{(1/2)}(p) = 1/p$ lifts finite points off the limiting face $\{x_3 = 0\}$ by $O(1/p_0)$, producing the $0.0233$ finite-cutoff volume (which decays to $0$ as $O(1/p_0)$ when restricted to $p \ge p_0$).}\label{tab:polytopes}
 \footnotesize
-\setlength{\tabcolsep}{3.2pt}
+\setlength{\tabcolsep}{3.0pt}
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
-Base tuple $\mathbf{b}$ & Dim $d$ & $\F_2$-rank $r$ & Vertices & Aff.\ dim & Geometry & Exact $\Vol_d$ & Emp.\ ($1500$) \\
+Base tuple $\mathbf{b}$ & Dim $d$ & Rank $r$ & Vertices & Aff.\ dim & Geometry / Cut polytope & Exact $\Vol_d$ & Emp.\ ($1500$) \\
 \midrule
 $(2, 3)$ & $2$ & $2$ & $4$ & $2$ & Unit square $[0,1]^2$ & $1$ & $0.9997$ \\
 $(2, 8)$ & $2$ & $1$ & $2$ & $1$ & Diagonal segment & $0$ & $0.0000$ \\
 $(2, 3, 5)$ & $3$ & $3$ & $8$ & $3$ & Unit cube $[0,1]^3$ & $1$ & $0.9995$ \\
-$(2, 3, 6)$ & $3$ & $2$ & $4$ & $3$ & Tetrahedron $h\gamma_3$ ($k=1$) & $1/3$ & $0.3332$ \\
-$(2, 3, 4)$ & $3$ & $2$ & $4$ & $2$ & Face $\{x_3 = 0\}$ & $0$ & $0.0233$ \\
+$(2, 3, 6)$ & $3$ & $2$ & $4$ & $3$ & $\CUT(C_3) = h\gamma_3$ ($k=1$) & $1/3$ & $0.3332$ \\
+$(2, 3, 4)$ & $3$ & $2$ & $4$ & $2$ & Face $\{x_3 = 0\}$ ($1/p$ lift) & $0$ & $0.0233$ \\
 $(2, 3, 18)$ & $3$ & $2$ & $4$ & $2$ & Plane $\{x_3 = x_1\}$ & $0$ & $0.0000$ \\
 $(2, 3, 5, 7)$ & $4$ & $4$ & $16$ & $4$ & Unit $4$-cube $[0,1]^4$ & $1$ & $0.9994$ \\
-$(2, 3, 5, 30)$ & $4$ & $3$ & $8$ & $4$ & $4$D demihypercube $h\gamma_4$ & $2/3$ & $0.6662$ \\
+$(2, 3, 5, 30)$ & $4$ & $3$ & $8$ & $4$ & $\CUT(C_4) = h\gamma_4$ & $2/3$ & $0.6662$ \\
 $(2, 3, 6, 5)$ & $4$ & $3$ & $8$ & $4$ & Prism $h\gamma_3 \times [0,1]$ & $1/3$ & $0.3331$ \\
 $(2, 3, 6, 10)$ & $4$ & $3$ & $8$ & $4$ & Prism $h\gamma_3 \times [0,1]$ & $1/3$ & $0.3331$ \\
-$(2, 3, 5, 7, 210)$ & $5$ & $4$ & $16$ & $5$ & $5$D demihypercube $h\gamma_5$ & $13/15$ & --- \\
-$(2, 3, 5, 6, 10)$ & $5$ & $3$ & $8$ & $5$ & Hub-join ($k=2$) & $2/15$ & --- \\
+$(2, 3, 5, 7, 210)$ & $5$ & $4$ & $16$ & $5$ & $\CUT(C_5) = h\gamma_5$ & $13/15$ & --- \\
+$(2, 3, 5, 6, 10)$ & $5$ & $3$ & $8$ & $5$ & Hub-join $\CUT(K_{1,1,2})$ & $2/15$ & --- \\
+$(6, 10, 15, 60, 90)$ & $5$ & $2$ & $4$ & $3$ & Collapsed ($6\cdot 10\cdot 15=30^2$) & $0$ & $0.0000$ \\
 $(2, 3, 6, 5, 7, 35)$ & $6$ & $4$ & $16$ & $6$ & Product $h\gamma_3 \times h\gamma_3$ & $1/9$ & --- \\
-$(2, 3, 5, 7, 6, 10, 14)$ & $7$ & $4$ & $16$ & $7$ & Hub-join ($k=3$) & $2/35$ & --- \\
+$(2, 3, 5, 7, 6, 10, 14)$ & $7$ & $4$ & $16$ & $7$ & Hub-join $\CUT(K_{1,1,3})$ & $2/35$ & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -275,189 +349,151 @@ $(2, 3, 5, 7, 6, 10, 14)$ & $7$ & $4$ & $16$ & $7$ & Hub-join ($k=3$) & $2/35$ &
 \section{Exact Arithmetic Borwein Integrals and Eternal Non-Breaking}\label{sec:borwein}
 % ===========================================================================
 
-For positive reals $b_1, \dots, b_n > 0$ with $a_k := 1/b_k$, Borwein and Borwein~\cite[Theorem~1]{BB01} established the exact evaluation
+For positive reals $a_1, \dots, a_n > 0$, Borwein and Borwein~\cite[Theorem~1]{BB01} established the exact evaluation
 \begin{equation}\label{eq:borwein-formula}
   B(a_1, \dots, a_n)
   := \frac{2}{\pi} \int_0^\infty \sinc(x) \prod_{k=1}^{n} \sinc\!\left(\frac{x}{a_k}\right) dx
   = 1 - \frac{\prod_{k=1}^n a_k}{2^{n-1} n!} \sum_{\varepsilon \in \{\pm 1\}^n} \left(\prod_{k=1}^{n} \varepsilon_k\right) \left(\sum_{k=1}^{n} \frac{\varepsilon_k}{a_k} - 1\right)_+^n,
 \end{equation}
-where $(u)_+ := \max(0, u)$. In particular, whenever $\sum_{k=1}^n 1/a_k \le 1$, every term $(\sum \varepsilon_k / a_k - 1)_+$ vanishes and $B(a_1, \dots, a_n) = 1$ identically. When $a_1, \dots, a_n \in \Z_{\ge 2}$, the right-hand side of~\eqref{eq:borwein-formula} is an exact rational number computable without numerical quadrature error via branch-and-bound pruning of the $\varepsilon$-hypercube (visiting only sign vectors whose partial sum plus remaining suffix exceeds $1$).
+where $(u)_+ := \max(0, u)$. Equivalently, by Parseval's identity~\cite{Sc03,BBB08}, if $U_1, \dots, U_n$ are i.i.d.\ $\mathrm{Uniform}[-1, 1]$ random variables, then $\E[e^{ix U_k/a_k}] = \sinc(x/a_k)$ and
+\[
+  B(a_1, \dots, a_n) = \Prob\!\left(\left|\sum_{k=1}^n \frac{U_k}{a_k}\right| \le 1\right).
+\]
+In the first-crossing regime $s := \sum_{k=1}^n 1/a_k > 1 \ge s - 2/a_{\max}$, the complement $1 - B(a_1, \dots, a_n)$ equals the normalized volume of the two disjoint congruent corner $n$-simplices $\{u \in [-1, 1]^n : \sum u_k/a_k > 1\}$ and $\{u \in [-1, 1]^n : \sum u_k/a_k < -1\}$, matching the corner-simplex mechanism of Lemma~\ref{lem:demi} and collapsing~\eqref{eq:borwein-formula} to the single term $\varepsilon = (+1)^n$. When $a_1, \dots, a_n \in \Z_{\ge 2}$,~\eqref{eq:borwein-formula} is an exact rational number computable via branch-and-bound pruning of the $\varepsilon$-hypercube.
 
 \begin{proof}[Proof of Theorem~\ref{thm:borwein}]
-(1) For each finite sequence, evaluating~\eqref{eq:borwein-formula} in exact rational arithmetic via \texttt{verify\_geom\_borwein.py}—benchmarked against the classic odd-integer value of~\cite{BB01},
+(1) Evaluating~\eqref{eq:borwein-formula} in exact rational arithmetic via our verification script, benchmarked against the classic odd-integer value of~\cite{BB01},
 \[
   B(3, 5, 7, 9, 11, 13, 15) = \frac{467807924713440738696537864469}{467807924720320453655260875000},
 \]
-—produces the exact breakdown thresholds and rational deficits reported in Table~\ref{tab:borwein}. Note three clean structural highlights:
+---produces all exact breakdown thresholds and deficits in Table~\ref{tab:borwein}. Every first-crossing case satisfies $s - 2/a_{\max} \le 1$, so only $\varepsilon = (+1)^n$ contributes:
 \begin{itemize}
-  \item For all primes $[2, 3, 5]$, only $\varepsilon = (+1, +1, +1)$ gives $\sum \varepsilon_k/a_k = 31/30 > 1$, so~\eqref{eq:borwein-formula} collapses to a single term:
-  \[
-    1 - B(2, 3, 5) = \frac{2 \cdot 3 \cdot 5}{2^2 \cdot 3!} \left(\frac{1}{30}\right)^3 = \frac{30}{24 \cdot 27000} = \frac{1}{21600}.
-  \]
-  \item For multiplicative Fibonacci $[2, 3, 6, 18]$, $\frac{1}{2} + \frac{1}{3} + \frac{1}{6} = 1$ gives $B(2, 3, 6) = 1$ critically; at $n = 4$ ($a_4 = 18$), again only $\varepsilon = (+1, +1, +1, +1)$ exceeds $1$ (with excess $1/18$), yielding
-  \[
-    1 - B(2, 3, 6, 18) = \frac{2 \cdot 3 \cdot 6 \cdot 18}{2^3 \cdot 4!} \left(\frac{1}{18}\right)^4 = \frac{648}{192 \cdot 104976} = \frac{1}{31104} = \frac{1}{2^7 \cdot 3^5}.
-  \]
-  \item For odd primes $3, 5, \dots, 29$ ($n = 9$), again only $\varepsilon = (+1)^9$ exceeds $1$ (since subtracting the smallest reciprocal $2/29$ drops $111429982/111546435 + 1/29 - 2/29 < 1$), so the exact $70/82$-digit rational deficit is $\frac{\prod_{k=2}^{10} p_k}{2^8 \cdot 9!} \bigl(\sum_{k=2}^{10} p_k^{-1} - 1\bigr)^9 \approx 1.820134830668 \times 10^{-12}$.
+  \item For all primes $[2, 3, 5]$, $s = 31/30$ gives $1 - B(2, 3, 5) = \frac{2 \cdot 3 \cdot 5}{2^2 \cdot 3!} (1/30)^3 = 1/21600$.
+  \item For multiplicative Fibonacci $[2, 3, 6, 18]$, $\frac{1}{2} + \frac{1}{3} + \frac{1}{6} = 1$ gives $B(2, 3, 6) = 1$ critically; at $n = 4$ ($a_4 = 18$), $1 - B(2, 3, 6, 18) = \frac{2 \cdot 3 \cdot 6 \cdot 18}{2^3 \cdot 4!} (1/18)^4 = 1/31104 = 2^{-7} \cdot 3^{-5}$.
+  \item For odd primes $3, 5, \dots, 29$ ($n = 9$), $111429982/111546435 + 1/29 - 2/29 < 1$, giving an exact $70/82$-digit rational deficit $1.820134830668\ldots \times 10^{-12}$, and similarly for semiprimes $4, \dots, 35$ ($73/92$ digits, $4.462136896889\ldots \times 10^{-19}$).
 \end{itemize}
 
-(2) Assume $\sum_{k=1}^\infty 1/a_k \le 1$ with $a_k \ge 2$ strictly increasing. For every $N \ge 1$, $\sum_{k=1}^N 1/a_k \le 1$ gives $B(a_1, \dots, a_N) = 1$, i.e.\ $\int_0^\infty f_N(x)\,dx = \pi/2$ where $f_N(x) := \sinc(x) \prod_{k=1}^N \sinc(x/a_k)$. Since $|\sinc(u)| \le 1$ for all $u \in \R$ and $1 - \sinc(u) \le u^2/6$, the infinite product $f_\infty(x) := \sinc(x) \prod_{k=1}^\infty \sinc(x/a_k)$ converges pointwise on $[0, \infty)$ (as $\sum a_k^{-2} < \sum a_k^{-1} \le 1$). Moreover, for all $N \ge 1$,
-\[
-  |f_N(x)| \le |\sinc(x) \sinc(x/a_1)| \le \min\!\left(1,\; \frac{a_1}{x^2}\right) \in L^1([0, \infty)).
-\]
-By Lebesgue's Dominated Convergence Theorem,
-\[
-  \int_0^\infty \sinc(x) \prod_{k=1}^{\infty} \sinc\!\left(\frac{x}{a_k}\right) dx
-  = \lim_{N \to \infty} \int_0^\infty f_N(x)\, dx
-  = \frac{\pi}{2}.
-\]
-To verify the six canonical arithmetic families:
+(2) Assume $\sum_{k=1}^\infty 1/a_k \le 1$ with $a_k \ge 2$ strictly increasing. For every $N \ge 1$, $\sum_{k=1}^N 1/a_k \le 1$ gives $B(a_1, \dots, a_N) = 1$, i.e.\ $\int_0^\infty f_N(x)\,dx = \pi/2$ where $f_N(x) := \sinc(x) \prod_{k=1}^N \sinc(x/a_k)$. Since $|\sinc(u)| \le 1$ and $1 - \sinc(u) \le u^2/6$, $f_\infty(x)$ converges pointwise on $[0, \infty)$ (as $\sum a_k^{-2} < \sum a_k^{-1} \le 1$), and $|f_N(x)| \le \min(1, a_1 / x^2) \in L^1([0, \infty))$. Lebesgue's Dominated Convergence Theorem yields $\int_0^\infty f_\infty(x)\,dx = \pi/2$.
+For the six arithmetic families:
 \begin{itemize}
-  \item \emph{Powerful numbers $n \ge 4$:} Every powerful number $n \ge 1$ factors uniquely over primes with exponents $e_p \in \{0, 2, 3, 4, \dots\}$~\cite{Go70}. Therefore, for $\operatorname{Re}(s) > 1/2$,
-  \begin{align*}
-    \sum_{n \text{ powerful}} \frac{1}{n^s}
-    &= \prod_{p} \left(1 + \frac{1}{p^{2s}} + \frac{1}{p^{3s}} + \dots\right)
-    = \prod_{p} \left(1 + \frac{p^{-2s}}{1 - p^{-s}}\right) \\
-    &= \prod_{p} \frac{1 - p^{-6s}}{(1 - p^{-2s})(1 - p^{-3s})}
-    = \frac{\zeta(2s)\zeta(3s)}{\zeta(6s)}.
-  \end{align*}
-  Evaluating at $s = 1$ and subtracting the single term $n = 1$ yields
-  \[
-    \sum_{\substack{n \ge 4 \\ n \text{ powerful}}} \frac{1}{n}
-    = \frac{\zeta(2)\zeta(3)}{\zeta(6)} - 1
-    = \frac{(\pi^2/6)\zeta(3)}{\pi^6/945} - 1
-    = \frac{315\,\zeta(3)}{2\pi^4} - 1
-    = 0.9435964368\ldots < 1.
-  \]
-  \item \emph{Factorials $n! \ge 2$:} $\sum_{n \ge 2} 1/n! = e - 2 \approx 0.71828183 < 1$.
-  \item \emph{Squares $n^2 \ge 4$:} $\sum_{n \ge 2} 1/n^2 = \pi^2/6 - 1 \approx 0.64493407 < 1$.
-  \item \emph{Primorials $P_n$:} $\sum_{n \ge 1} 1/P_n < \sum_{n=1}^{15} 1/P_n + 2/P_{15} < 0.705231 < 1$.
-  \item \emph{Consecutive prime products $p_n p_{n+1}$:} $\sum_{n=1}^{2000} (p_n p_{n+1})^{-1} + p_{2001}^{-1} < 0.302 < 1$.
-  \item \emph{Achilles numbers:} Every Achilles number is powerful and non-square, so $\sum_{n \in \mathrm{Ach}} 1/n < (\frac{315\zeta(3)}{2\pi^4} - 1) - (\pi^2/6 - 1) \approx 0.2987 < 1$ (actual sum $\approx 0.0673$). \qedhere
+  \item \emph{Powerful numbers $n \ge 4$:} Unique factorization with prime exponents $e_p \in \{0, 2, 3, \dots\}$~\cite{Go70} gives $\sum_{n \text{ pow}} n^{-s} = \prod_p \frac{1 - p^{-6s}}{(1 - p^{-2s})(1 - p^{-3s})} = \frac{\zeta(2s)\zeta(3s)}{\zeta(6s)}$, so at $s = 1$ (subtracting $n = 1$), $\sum_{\mathrm{pow} \ge 4} 1/n = \frac{315\zeta(3)}{2\pi^4} - 1 = 0.9435964368\ldots < 1$.
+  \item \emph{Factorials $n! \ge 2$:} $e - 2 = 0.7182818285\ldots < 1$. \quad \emph{Squares $n^2 \ge 4$:} $\pi^2/6 - 1 = 0.6449340668\ldots < 1$.
+  \item \emph{Primorials $P_n$:} $\sum_{n=1}^{15} 1/P_n < \sum 1/P_n < \sum_{n=1}^{15} 1/P_n + 2/P_{15}$ places the sum in $[0.7052301, 0.7052303] < 1$.
+  \item \emph{Consecutive prime products $p_n p_{n+1}$:} Summing all $216{,}815$ consecutive pairs with $p_n \le 2{,}999{,}999$ yields $0.301093155\ldots$; since all primes $p \ge 5$ satisfy $\gcd(p, 6) = 1$, the remaining tail is bounded by $\sum_{m \ge P_M,\, \gcd(m,6)=1} m^{-2} < \frac{1}{3(P_M - 7)} < 1.112 \times 10^{-7}$, bracketing the limit in $[0.3010931, 0.3010934]$ ($0.3010932\ldots < 1$).
+  \item \emph{Achilles numbers:} Every perfect power $n \ge 2$ writes uniquely as $n = m^e$ ($e \ge 2$, $m$ not a perfect power), and M\"obius inversion $\sum_{k \ge 2,\, k \mid e} (-\mu(k)) = 1 - [e=1]$ yields the Goldbach--Euler identity $\sum_{n \ge 2\text{ perf.\ pow.}} 1/n = -\sum_{k=2}^\infty \mu(k)(\zeta(k)-1) = 0.8744643684\ldots$ Subtracting perfect powers $n \ge 2$ from powerful numbers $n \ge 4$ proves~\eqref{eq:achilles-closed} ($0.069132068415814338\ldots < 1$). \qedhere
 \end{itemize}
 \end{proof}
 
 \begin{remark}[$k$-almost primes always break]
-By Landau's asymptotic $a_n^{(k)} \sim \frac{(k-1)!\, n\log n}{(\log\log n)^{k-1}}$, the reciprocal sum $\sum_{\Omega(n)=k} 1/n$ diverges for every fixed $k \ge 1$. Hence every $k$-almost prime Borwein sequence breaks at a finite index $n_{\mathrm{break}}(k)$, growing rapidly with $k$: $n_{\mathrm{break}}(1) = 3$ ($p_3 = 5$), $n_{\mathrm{break}}(2) = 13$ ($s_{13} = 35$), and $n_{\mathrm{break}}(3) = 96$ ($a_{96}^{(3)} = 402$, after sitting at $0.9994343$ at $a_{95}^{(3)} = 399$).
+By Landau's asymptotic $a_n^{(k)} \sim \frac{(k-1)!\, n\log n}{(\log\log n)^{k-1}}$, the reciprocal sum $\sum_{\Omega(n)=k} 1/n$ diverges for every fixed $k \ge 1$. Hence every $k$-almost prime Borwein sequence breaks at a finite index $n_{\mathrm{break}}(k)$: $n_{\mathrm{break}}(1) = 3$ ($p_3 = 5$), $n_{\mathrm{break}}(2) = 13$ ($s_{13} = 35$), and $n_{\mathrm{break}}(3) = 96$ ($a_{96}^{(3)} = 402$, after sitting at $0.9994343\ldots$ at $a_{95}^{(3)} = 399$).
 \end{remark}
 
 \begin{table}[t]
 \centering
-\caption{Exact arithmetic Borwein breakdown thresholds and eternal non-breaking families.}\label{tab:borwein}
+\caption{Exact arithmetic Borwein breakdown thresholds and eternal non-breaking families (rigorous tail brackets in proof).}\label{tab:borwein}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{3.2pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Arithmetic sequence $(a_k)$ & Break index & Last term $= 1$ & Pre-break $\sum 1/a_k$ & Exact deficit $1 - B$ \\
+Arithmetic sequence $(a_k)$ & Break index & Last $= 1$ & Pre-break $\sum 1/a_k$ & Exact deficit $1 - B$ \\
 \midrule
-All primes ($2, 3, 5, \dots$) & $k = 3$ ($p_3 = 5$) & $3$ & $5/6 \approx 0.833333$ & $1/21600$ \\
-Odd primes ($3, 5, \dots, 29$) & $k = 9$ ($p_{10} = 29$) & $23$ & $111429982/111546435$ & $1.820135 \times 10^{-12}$ \\
-Semiprimes ($4, 6, \dots, 35$) & $k = 13$ ($s_{13} = 35$) & $34$ & $15271237/15315300$ & $4.462137 \times 10^{-19}$ \\
-$3$-almost primes ($8, \dots, 402$) & $k = 96$ ($a_{96}^{(3)} = 402$) & $399$ & $0.9994343$ & $> 0$ \\
+All primes ($2, 3, 5, \dots$) & $k = 3$ ($p_3 = 5$) & $3$ & $5/6 = 0.833333\ldots$ & $1/21600$ \\
+Odd primes ($3, 5, \dots, 29$) & $k = 9$ ($p_{10} = 29$) & $23$ & $111429982/111546435$ & $1.820135\ldots \times 10^{-12}$ \\
+Semiprimes ($4, 6, \dots, 35$) & $k = 13$ ($s_{13} = 35$) & $34$ & $15271237/15315300$ & $4.462137\ldots \times 10^{-19}$ \\
+$3$-almost primes ($8, \dots, 402$) & $k = 96$ ($a_{96}^{(3)} = 402$) & $399$ & $0.9994343\ldots$ & $> 0$ \\
 Mult.\ Fibonacci ($2, 3, 6, 18$) & $k = 4$ ($m_4 = 18$) & $6$ & $1$ (exact critical) & $1/31104$ \\
 \midrule
-Powerful ($n \ge 4$) & Never ($\infty$) & all & $\frac{315\zeta(3)}{2\pi^4}-1 \approx 0.943596$ & $0$ identically \\
-Factorials ($n! \ge 2$) & Never ($\infty$) & all & $e - 2 \approx 0.718282$ & $0$ identically \\
-Primorials ($P_n$) & Never ($\infty$) & all & $\approx 0.705230$ & $0$ identically \\
-Squares ($n^2 \ge 4$) & Never ($\infty$) & all & $\pi^2/6 - 1 \approx 0.644934$ & $0$ identically \\
-Consec.\ primes ($p_n p_{n+1}$) & Never ($\infty$) & all & $\approx 0.301089$ & $0$ identically \\
-Achilles numbers & Never ($\infty$) & all & $\approx 0.067277$ & $0$ identically \\
+Powerful ($n \ge 4$) & Never ($\infty$) & all & $\frac{315\zeta(3)}{2\pi^4}-1 = 0.943596\ldots$ & $0$ identically \\
+Factorials ($n! \ge 2$) & Never ($\infty$) & all & $e - 2 = 0.718282\ldots$ & $0$ identically \\
+Primorials ($P_n$) & Never ($\infty$) & all & $0.705230\ldots$ & $0$ identically \\
+Squares ($n^2 \ge 4$) & Never ($\infty$) & all & $\pi^2/6 - 1 = 0.644934\ldots$ & $0$ identically \\
+Consec.\ primes ($p_n p_{n+1}$) & Never ($\infty$) & all & $0.3010932\ldots$ & $0$ identically \\
+Achilles numbers & Never ($\infty$) & all & Eq.~\eqref{eq:achilles-closed} $= 0.069132\ldots$ & $0$ identically \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 % ===========================================================================
-\section{Geometric Anti-Randomness Invariants and Stealth Non-Randomness}\label{sec:antirandom}
+\section{Geometric Anti-Randomness Invariants and Weyl Carry Laws}\label{sec:antirandom}
 % ===========================================================================
 
-A classical pitfall in experimental number theory and pseudorandomness testing is relying on one-dimensional empirical uniformity (mean, variance, or the Kolmogorov--Smirnov statistic $D_{\mathrm{KS}}$). Sequences such as linear congruential generators~\cite{Ma68}, deterministic chaotic maps transformed through their invariant CDF, irrational rotations, and square-root fractional parts routinely pass $D_{\mathrm{KS}}$ at $p > 0.05$ while harboring rigid geometric structure. We now prove Theorem~\ref{thm:antirandom} and establish the $3$D torus plane-resonance mechanism that exposes such stealth non-randomness.
+A classical pitfall in experimental number theory and pseudorandomness testing is relying on one-dimensional empirical uniformity ($D_{\mathrm{KS}}$). Sequences such as linear congruential generators~\cite{Ma68}, chaotic maps transformed through their invariant CDF, irrational rotations, and square-root fractional parts routinely pass $D_{\mathrm{KS}}$ at $p > 0.05$ while harboring rigid geometric structure. We now prove Theorems~\ref{thm:antirandom} and~\ref{thm:weyl-carry}, clarify the Lemke Oliver--Soundararajan prime bias in $N_2^{(1/2)}(p)$, and establish the $3$D torus plane-resonance mechanism.
 
 \begin{proof}[Proof of Theorem~\ref{thm:antirandom}]
-(1) On each subinterval $I_k = [\frac{k-1}{N-1}, \frac{k}{N-1}]$ of width $h = \frac{1}{N-1}$, the linear interpolant is $f_N(t) = X_k + (X_{k+1} - X_k) u$ with $u \in [0, 1]$. Integrating its square directly gives
-\[
-  \int_{I_k} f_N(t)^2\, dt
-  = h \int_0^1 \bigl(X_k(1 - u) + X_{k+1} u\bigr)^2 du
-  = \frac{h}{3}\bigl(X_k^2 + X_k X_{k+1} + X_{k+1}^2\bigr).
-\]
-Summing over $k = 1, \dots, N-1$ yields the first equality of~\eqref{eq:vdisk}. Rewriting
+(1) On each subinterval $I_k = [\frac{k-1}{N-1}, \frac{k}{N-1}]$ of width $h = \frac{1}{N-1}$, integrating $f_N(t) = X_k(1 - u) + X_{k+1} u$ ($u \in [0, 1]$) gives $\int_{I_k} f_N(t)^2\,dt = \frac{h}{3}(X_k^2 + X_k X_{k+1} + X_{k+1}^2)$. Using the exact algebraic identity
 \[
   \frac{X_k^2 + X_k X_{k+1} + X_{k+1}^2}{3}
   = \frac{X_k^2 + X_{k+1}^2}{2} - \frac{(X_{k+1} - X_k)^2}{6}
 \]
-and observing that $\frac{1}{N-1}\sum_{k=1}^{N-1} (X_{k+1} - X_k)^2 = 2(1 - \rho_1)\Var_N(X) + O(N^{-1})$ gives
-\[
-  \frac{V_{\mathrm{disk}}(N)}{\pi} = \E_N[X^2] - \frac{1}{3}(1 - \rho_1)\Var_N(X) + O(N^{-1}).
-\]
-Evaluating the limit for three equal-mean ($A = 1/2$) families:
+and summing over $k = 1, \dots, N-1$ yields~\eqref{eq:vdisk} with zero remainder. When the sample moments converge, $\E_N^{\mathrm{tr}}[X^2] = \E_N[X^2] + O(N^{-1})$ and $\mathrm{MSSD}_N = 2(1 - \rho_1)\Var_N(X) + O(N^{-1})$, giving $\E_N[X^2] - \frac{1}{3}(1 - \rho_1)\Var_N(X) + O(N^{-1})$. Specifically:
 \begin{itemize}
-  \item $N_2^{(-1)}(p) = \frac{p+1}{2p} \to \frac{1}{2}$ has $\E[X^2] = 1/4$, $\Var(X) = 0 \implies V_{\mathrm{disk}}/\pi = 1/4$.
-  \item I.i.d.\ $\mathrm{Uniform}[0, 1)$ has $\E[X^2] = 1/3$, $\Var(X) = 1/12$, $\rho_1 = 0 \implies V_{\mathrm{disk}}/\pi = \frac{1}{3} - \frac{1}{36} = \frac{11}{36}$.
-  \item $N_2^{(1/2)}(p)$ concentrates on $\{0, 1\}$ with equal probabilities $1/2$ and asymptotic $\rho_1 = 0$, giving $\E[X^2] = 1/2$, $\Var(X) = 1/4 \implies V_{\mathrm{disk}}/\pi = \frac{1}{2} - \frac{1}{12} = \frac{5}{12}$.
+  \item $N_2^{(-1)}(p) = \frac{p+1}{2p} \to \frac{1}{2}$ has $\E[X^2] = 1/4$, $\Var(X) = 0 \implies V_{\mathrm{disk}}/\pi \to 1/4$.
+  \item I.i.d.\ $\mathrm{Uniform}[0, 1)$ has $\E[X^2] = 1/3$, $\Var(X) = 1/12$, $\rho_1 = 0 \implies V_{\mathrm{disk}}/\pi \to 11/36$. For $\{\sqrt{a_k^{\mathrm{Ach}}}\}$, companion prime-gap work proves $1$D equidistribution ($\E[X^2]=1/3, \Var(X)=1/12$), while $\rho_1 \to 0$ remains empirical ($V_{\mathrm{disk}}/\pi \approx 0.3055$ at $N=1{,}000$).
+  \item $N_2^{(1/2)}(p)$ concentrates on $\{0, 1\}$ with equal probabilities $1/2$ by Dirichlet's theorem, so $\E[X^2] = 1/2$, $\Var(X) = 1/4$, and whenever $\rho_1 = \lim \rho_1(N)$ exists, $V_{\mathrm{disk}}/\pi \to \frac{1}{2} - \frac{1-\rho_1}{12} = \frac{5+\rho_1}{12}$.
 \end{itemize}
 
-(2) For $X_k = \{k\alpha\}$ with $\alpha \in (0, 1) \setminus \Q$, the step $X_{k+1} - X_k$ equals $+\alpha$ whenever $X_k \in [0, 1-\alpha)$ and equals $-(1 - \alpha)$ whenever $X_k \in [1-\alpha, 1)$. By Weyl's equidistribution theorem~\cite{We16}, $X_k$ visits $[0, 1-\alpha)$ with asymptotic frequency $1 - \alpha$ and $[1-\alpha, 1)$ with frequency $\alpha$. Hence
-\[
-  \lim_{N \to \infty} \mathrm{ArcTV}_N
-  = (1 - \alpha)\cdot \alpha + \alpha \cdot (1 - \alpha)
-  = 2\alpha(1 - \alpha).
-\]
-For i.i.d.\ $\mathrm{Uniform}[0, 1)$, $\E[|U - V|] = \iint_{[0,1]^2} |u - v|\,du\,dv = 1/3$. For the binary Van der Corput sequence, even and odd indices alternate between $[0, 1/2)$ and $[1/2, 1)$ with average separation $1/2$.
+(2) For $X_k = \{k\alpha\}$ ($\alpha \in (0, 1) \setminus \Q$), $X_{k+1} - X_k = \alpha$ for $X_k \in [0, 1-\alpha)$ and $-(1-\alpha)$ for $X_k \in [1-\alpha, 1)$. By Weyl's theorem~\cite{We16}, these regimes occur with frequencies $1 - \alpha$ and $\alpha$, so $\mathrm{ArcTV}_N \to (1-\alpha)\alpha + \alpha(1-\alpha) = 2\alpha(1-\alpha)$. For i.i.d.\ $\mathrm{Uniform}[0,1)$, $\E|U-V| = 1/3$; for binary Van der Corput, even/odd terms alternate across $1/2$ with mean separation $1/2$.
 
-(3) Let $(X_k)_{k \ge 1}$ be i.i.d.\ $\mathrm{Uniform}[0, 1)$ and define $r_0 = 0$, $r_k = \{r_{k-1} + X_k\}$, $c_k = \lfloor r_{k-1} + X_k \rfloor$. Since adding an independent $\mathrm{Uniform}[0, 1)$ random variable modulo $1$ to any fixed $r \in [0, 1)$ yields a $\mathrm{Uniform}[0, 1)$ distribution independent of $r$, induction shows that $r_1, r_2, \dots$ are \emph{mutually independent} $\mathrm{Uniform}[0, 1)$ random variables. Moreover, for every $k \ge 2$, since $X_k \in [0, 1)$ almost surely we have $r_{k-1} + X_k \ge 1 \iff r_k = r_{k-1} + X_k - 1 < r_{k-1}$, i.e.\
+(3) If $(X_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, then $(r_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$ and $r_{k-1} + X_k \ge 1 \iff r_k = r_{k-1} + X_k - 1 < r_{k-1}$, giving the descent representation $c_k = \1_{\{r_k < r_{k-1}\}}$ ($k \ge 2$)~\cite{Ho97,DF09}. For $h \ge 2$, $(r_{k-1}, r_k)$ and $(r_{k+h-1}, r_{k+h})$ are independent, so $\rho_h(c) = 0$. For $h = 1$, $\Prob(c_k = c_{k+1} = 1) = \Prob(r_{k-1} > r_k > r_{k+1}) = 1/6$ by symmetry~\cite{LW44}, giving $\Cov(c_k, c_{k+1}) = \frac{1}{6} - \frac{1}{4} = -\frac{1}{12}$ and $\rho_1(c) = -1/3$. \qedhere
+\end{proof}
+
+\begin{remark}[Quantifying the Lemke Oliver--Soundararajan bias in $N_2^{(1/2)}(p)$]\label{rem:los-bias}
+Although $V_{\mathrm{disk}}/\pi \to 5/12 = 0.416667\ldots$ follows conditionally from $\rho_1 \to 0$ (Hardy--Littlewood), consecutive primes modulo $8$ exhibit a persistent negative lag-$1$ bias~\cite{LOS16}. Direct computation over odd primes yields:
+at $N = 2{,}000$ ($p_N = 17{,}393$): $\rho_1 = -0.1453$, $\rho_1 \log p_N = -1.42$, $V_{\mathrm{disk}}/\pi = 0.4063$;
+at $N = 50{,}000$ ($p_N = 611{,}957$): $\rho_1 = -0.1106$, $\rho_1 \log p_N = -1.47$, $V_{\mathrm{disk}}/\pi = 0.4084$;
+at $N = 100{,}000$ ($p_N = 1{,}299{,}721$): $\rho_1 = -0.1031$, $\rho_1 \log p_N = -1.45$, $V_{\mathrm{disk}}/\pi = 0.4087$.
+Across the entire accessible range, $V_{\mathrm{disk}}/\pi$ tracks $\frac{5+\rho_1}{12}$ closely while remaining strictly below $5/12$.
+\end{remark}
+
+\begin{proof}[Proof of Theorem~\ref{thm:weyl-carry}]
+(1) Let $U = r_{k-1} \sim \mathrm{Uniform}[0, 1)$ be independent of $(X_k, X_{k+1}) = (x, y) \in [0, 1)^2$. Then $c_k = 1 \iff U \in [1 - x, 1)$, in which case $r_k = U + x - 1$, and $c_{k+1} = 1 \iff U + x - 1 + y \ge 1 \iff U \ge 2 - x - y$. Since $2 - x - y \ge 1 - x$ for $y < 1$, the event $\{c_k = c_{k+1} = 1 \mid x, y\}$ is $\{U \in [2 - x - y, 1)\}$ of probability $(x + y - 1)_+$. Dividing $\E[(X_k + X_{k+1} - 1)_+] - \mu^2$ by $\mu(1-\mu)$ gives~\eqref{eq:rho1-general}. When $\mu = 1/2$, $(u)_+ = \frac{u + |u|}{2}$ and $\E[X_k + X_{k+1} - 1] = 0$ yield $\rho_1(c) = 2\E|X_k + X_{k+1} - 1| - 1$.
+
+(2) For $X_k = \{k\alpha\}$ with $\alpha \in (0, 1) \setminus \Q$, $r_{k-1} = \bigl\{\frac{k(k-1)}{2}\alpha\bigr\}$. For any $(h_1, h_2) \in \Z^2 \setminus \{(0,0)\}$, $h_1 \frac{k(k-1)}{2}\alpha + h_2 k\alpha = \frac{h_1\alpha}{2}k^2 + (h_2 - \frac{h_1}{2})\alpha k$ has an irrational leading coefficient, so $(r_{k-1}, X_k)$ is equidistributed on $\T^2$ by Weyl's criterion~\cite{We16}. Writing $U = r_{k-1}$, $V = X_k$, and $X_{k+1} = \{V + \alpha\}$, the event $\{c_k = c_{k+1} = 1\}$ has area
 \[
-  c_k = \1_{\{r_k < r_{k-1}\}} \qquad \text{almost surely for all } k \ge 2.
+  \int_{(1-\alpha)/2}^{1-\alpha} (2V + \alpha - 1)\,dV + \int_{1-\alpha/2}^{1} (2V + \alpha - 2)\,dV
+  = \frac{(1-\alpha)^2 + \alpha^2}{4},
 \]
-This one-dependent descent representation yields~\eqref{eq:carry-ac} immediately:
-\begin{itemize}
-  \item For any $h \ge 2$, the variable pairs $(r_{k-1}, r_k)$ and $(r_{k+h-1}, r_{k+h})$ share no index, hence $c_k$ and $c_{k+h}$ are independent and $\rho_h(c) = 0$.
-  \item For $h = 1$, $\E[c_k] = \Prob(r_k < r_{k-1}) = 1/2$, $\Var(c_k) = 1/4$, and by symmetry of the six orderings of three i.i.d.\ uniforms $(r_{k-1}, r_k, r_{k+1})$,
-  \[
-    \Prob(c_k = 1,\ c_{k+1} = 1) = \Prob(r_{k-1} > r_k > r_{k+1}) = \frac{1}{3!} = \frac{1}{6}.
-  \]
-  Thus $\Cov(c_k, c_{k+1}) = \frac{1}{6} - \frac{1}{4} = -\frac{1}{12}$ and $\rho_1(c) = \frac{-1/12}{1/4} = -\frac{1}{3}$. \qedhere
-\end{itemize}
+so $\rho_1(c) \to \frac{((1-\alpha)^2 + \alpha^2)/4 - 1/4}{1/4} = -2\alpha(1-\alpha) = -\lim \mathrm{ArcTV}_N$. Likewise, $\mathrm{MSSD}_N \to (1-\alpha)\alpha^2 + \alpha(1-\alpha)^2 = \alpha(1-\alpha)$, and~\eqref{eq:vdisk} gives $V_{\mathrm{disk}}(N)/\pi \to \frac{1}{3} - \frac{1}{6}\alpha(1-\alpha)$.
+
+(3) For $X_k = \{k^2\alpha\}$ ($\alpha \in \R \setminus \Q$), we have $r_{k-1} = \bigl\{\frac{(k-1)k(2k-1)}{6}\alpha\bigr\}$ and $X_{k+1} = \{X_k + Y_k\}$ where $Y_k := \{(2k+1)\alpha\}$. For any $(h_1, h_2, h_3) \in \Z^3 \setminus \{0\}$, the polynomial $h_1 \frac{(k-1)k(2k-1)}{6}\alpha + h_2 k^2\alpha + h_3(2k+1)\alpha$ has degree $3$, $2$, or $1$ with irrational leading coefficient ($\frac{h_1}{3}\alpha$, $h_2\alpha$, or $2h_3\alpha$), so $(r_{k-1}, X_k, Y_k)$ is equidistributed on $\T^3$ by Weyl's criterion. Because $(u, x, y) \mapsto (u, x, \{x+y\})$ is measure-preserving on $\T^3$, $(r_{k-1}, X_k, X_{k+1})$ is also equidistributed on $\T^3$, forcing $V_{\mathrm{disk}}/\pi \to 11/36$, $\mathrm{ArcTV} \to 1/3$, and $\rho_1(c) \to 2\E|U+V-1| - 1 = -1/3$ identically.
 \end{proof}
 
 \begin{proposition}[$3$D Torus Plane-Resonance of Quadratic Weyl and LCG Sequences]\label{prop:3d-planes}
 \leavevmode
 \begin{enumerate}
-  \item For any $\alpha \in \R$, the quadratic Weyl sequence $X_k = \{k^2 \alpha\}$ satisfies the exact second-difference plane relation
-  \[
-    X_{k+2} - 2 X_{k+1} + X_k \equiv 2\alpha \pmod 1 \qquad (\forall\, k \ge 1).
-  \]
-  Consequently, every $3$D delay triple $(X_k, X_{k+1}, X_{k+2}) \in \T^3$ lies on a single affine torus hyperplane normal to $\mathbf{n} = (1, -2, 1)$, generating a Dirac spike at wavevector $\mathbf{n}$ in the $3$D discrete Fourier spectrum even while passing $1$D uniformity, disk-volume, arc-variation, Model~A carry, and order-$3$ permutation entropy tests.
-  \item For the classical IBM RANDU generator $x_{k+1} \equiv 65539\, x_k \pmod{2^{31}}$, the factorization $65539 = 2^{16} + 3$ gives $(65539 - 3)^2 = 2^{32} \equiv 0 \pmod{2^{31}}$, forcing $x_{k+2} - 6 x_{k+1} + 9 x_k \equiv 0 \pmod{2^{31}}$ and confining all normalized triples $(X_k, X_{k+1}, X_{k+2}) \in [0, 1)^3$ to $15$ parallel Marsaglia hyperplanes~\cite{Ma68}.
+  \item For any $\alpha \in \R$, $X_k = \{k^2 \alpha\}$ satisfies $X_{k+2} - 2 X_{k+1} + X_k \equiv 2\alpha \pmod 1$ for all $k \ge 1$, confining every $(X_k, X_{k+1}, X_{k+2}) \in \T^3$ to a single affine torus hyperplane normal to $\mathbf{n} = (1, -2, 1)$.
+  \item For IBM RANDU $x_{k+1} \equiv 65539\, x_k \pmod{2^{31}}$, $(65539 - 3)^2 = 2^{32} \equiv 0 \pmod{2^{31}}$ forces $x_{k+2} - 6 x_{k+1} + 9 x_k \equiv 0 \pmod{2^{31}}$, confining all triples in $[0, 1)^3$ to $15$ Marsaglia hyperplanes~\cite{Ma68}.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-(1) Expand $(k+2)^2 - 2(k+1)^2 + k^2 = (k^2 + 4k + 4) - (2k^2 + 4k + 2) + k^2 = 2$ identically and reduce modulo $1$.
-(2) Since $x_{k+1} \equiv 65539\, x_k$ and $x_{k+2} \equiv 65539^2 x_k \pmod{2^{31}}$, we have $x_{k+2} - 6 x_{k+1} + 9 x_k \equiv (65539 - 3)^2 x_k = 2^{32} x_k \equiv 0 \pmod{2^{31}}$. Dividing by $2^{31}$ yields $X_{k+2} - 6 X_{k+1} + 9 X_k \in \Z$, which takes values in $\{-5, -4, \dots, 9\}$ on $[0, 1)^3$ ($15$ parallel planes).
+(1) $(k+2)^2 - 2(k+1)^2 + k^2 = 2$ identically. (2) $x_{k+2} - 6x_{k+1} + 9x_k \equiv (65539 - 3)^2 x_k \equiv 0 \pmod{2^{31}}$, so $X_{k+2} - 6X_{k+1} + 9X_k \in \{-5, \dots, 9\}$.
 \end{proof}
 
-Table~\ref{tab:antirandom} illustrates our integrated anti-randomness battery across representative arithmetic, chaotic, and pseudorandom sequences ($N = 2{,}000$, using order-$3$ normalized Bandt--Pompe permutation entropy $H_{\mathrm{perm}} \in [0, 1]$~\cite{BP02} and peak-to-mean $3$D $32^3$-grid FFT power). Crucially, $\{k^2\phi\}$ fools every $1$D, $2$D, carry, and permutation-entropy diagnostic ($V_{\mathrm{disk}}/\pi = 0.3049$, $\mathrm{ArcTV} = 0.3270$, $\rho_1(c) = -0.328$, $H_{\mathrm{perm}} = 0.9999$) before exploding to $1164.9\times$ in the $3$D torus FFT (matching RANDU's $1195.9\times$), whereas higher-power modular operators $N_2(p^2)$ and $N_2^{(1/2)}(p^3)$ pass all ten diagnostics on par with PCG64 and $4$-digit blocks of $\pi$.
+Table~\ref{tab:antirandom} presents the reproducible output of \texttt{antirandom\_\allowbreak table.py} (committed as \texttt{paper14\_\allowbreak antirandom\_\allowbreak table.csv}), computing $p_{\mathrm{KS}}$ (Stephens 1970), $V_{\mathrm{disk}}/\pi$, $\mathrm{ArcTV}$, $\rho_1(c)$, peak-to-mean $3$D $32^3$ FFT power, and order-$3$ normalized Bandt--Pompe permutation entropy $H_{\mathrm{perm}} \in [0, 1]$~\cite{BP02} in pure Python.
 
 \begin{table}[t]
 \centering
-\caption{Geometric, carry, $3$D-spectral, and permutation-entropy anti-randomness battery ($N = 2{,}000$ unless noted).}\label{tab:antirandom}
+\caption{Reproducible anti-randomness battery (\texttt{antirandom\_table.py}, $N = 2{,}000$ unless noted; seeds: PCG64 \texttt{20261207}, RANDU $x_0 = 1$, logistic $u_0 = 0.2718281828459045$ in $1500$-digit \texttt{Decimal}, $\pi$ $4$-digit blocks from digit~$1$, Collatz $n = 2 \dots 2001$ mid-rank).}\label{tab:antirandom}
 \small
+\setlength{\tabcolsep}{4.0pt}
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
 Sequence in $[0, 1)$ & $p_{\mathrm{KS}}$ & $V_{\mathrm{disk}}/\pi$ & $\mathrm{ArcTV}$ & $\rho_1(c)$ & $3$D FFT & $H_{\mathrm{perm}}$ & Verdict \\
 \midrule
 \emph{i.i.d.\ $\mathrm{Uniform}[0,1)$ theory} & --- & $0.3056$ & $0.3333$ & $-0.333$ & $\sim 10\times$ & $1.0000$ & Baseline \\
-PCG64 control & $0.0565$ & $0.2939$ & $0.3303$ & $-0.341$ & $10.2\times$ & $0.9997$ & Pseudo-i.i.d.\ OK \\
-$\pi$ ($4$-digit blocks) & $0.0892$ & $0.2945$ & $0.3270$ & $-0.358$ & $11.3\times$ & $0.9999$ & Pseudo-i.i.d.\ OK \\
-$N_2(p^2)$ ($N = 1200$) & $0.3256$ & $0.2955$ & $0.3277$ & $-0.322$ & $10.8\times$ & $0.9995$ & Pseudo-i.i.d.\ OK \\
-$N_2^{(1/2)}(p^3)$ ($N = 1000$) & $0.9167$ & $0.3044$ & $0.3378$ & $-0.341$ & $9.8\times$ & $0.9978$ & Pseudo-i.i.d.\ OK \\
+PCG64 control & $0.1210$ & $0.3093$ & $0.3339$ & $-0.359$ & $9.7\times$ & $0.9993$ & Pseudo-i.i.d.\ OK \\
+$\pi$ ($4$-digit blocks) & $0.0893$ & $0.2946$ & $0.3270$ & $-0.358$ & $11.3\times$ & $0.9999$ & Pseudo-i.i.d.\ OK \\
+$N_2(p^2)$ ($N = 1200$) & $0.3274$ & $0.2955$ & $0.3277$ & $-0.322$ & $10.8\times$ & $0.9995$ & Pseudo-i.i.d.\ OK \\
+$N_2^{(1/2)}(p^3)$ ($N = 1000$) & $0.9198$ & $0.3044$ & $0.3378$ & $-0.341$ & $9.8\times$ & $0.9978$ & Pseudo-i.i.d.\ OK \\
 \midrule
-RANDU LCG (1968) & $0.7670$ & $0.3034$ & $0.3363$ & $-0.342$ & $\mathbf{1195.9\times}$ & $1.0000$ & \textbf{Stealth order} \\
-Quadratic Weyl $\{k^2\phi\}$ & $0.4685$ & $0.3049$ & $0.3270$ & $-0.328$ & $\mathbf{1164.9\times}$ & $0.9999$ & \textbf{Stealth order} \\
-Logistic $r=4$ (exact CDF) & $0.5285$ & $0.3098$ & $0.3350$ & $-0.365$ & $31.1\times$ & $\mathbf{0.8402}$ & \textbf{Stealth order} \\
-Weyl rotation $\{k\phi\}$ & $1.0000$ & $0.2941$ & $\mathbf{0.4721}$ & $\mathbf{-0.466}$ & $78.2\times$ & $\mathbf{0.6006}$ & \textbf{Stealth order} \\
+RANDU LCG (1968) & $0.7700$ & $0.3034$ & $0.3363$ & $-0.342$ & $\mathbf{1195.9\times}$ & $1.0000$ & \textbf{Stealth order} \\
+Quadratic Weyl $\{k^2\phi\}$ & $0.4706$ & $0.3049$ & $0.3270$ & $-0.328$ & $\mathbf{1164.8\times}$ & $0.9999$ & \textbf{Stealth order} \\
+Logistic $r=4$ (exact CDF) & $0.9780$ & $0.3056$ & $0.3320$ & $-0.298$ & $31.4\times$ & $\mathbf{0.8370}$ & \textbf{Stealth order} \\
+Weyl rotation $\{k\phi\}$ & $1.0000$ & $0.2941$ & $\mathbf{0.4721}$ & $\mathbf{-0.466}$ & $78.3\times$ & $\mathbf{0.6006}$ & \textbf{Stealth order} \\
 Weyl rotation $\{k\sqrt{2}\}$ & $1.0000$ & $0.2926$ & $\mathbf{0.4853}$ & $\mathbf{-0.480}$ & $85.9\times$ & $\mathbf{0.5761}$ & \textbf{Stealth order} \\
-$\{\sqrt{p_k}\}$ & $0.6002$ & $0.3185$ & $\mathbf{0.1119}$ & $\mathbf{-0.130}$ & $\mathbf{380.5\times}$ & $\mathbf{0.2690}$ & \textbf{Stealth order} \\
-Collatz steps (rank-unif.) & $1.0000$ & $0.3125$ & $\mathbf{0.2432}$ & $\mathbf{-0.253}$ & $\mathbf{111.5\times}$ & $\mathbf{0.8610}$ & \textbf{Stealth order} \\
+$\{\sqrt{p_k}\}$ & $0.6029$ & $0.3185$ & $\mathbf{0.1119}$ & $\mathbf{-0.130}$ & $\mathbf{380.5\times}$ & $\mathbf{0.2690}$ & \textbf{Stealth order} \\
+Collatz steps (rank-unif.) & $1.0000$ & $0.3126$ & $\mathbf{0.2432}$ & $\mathbf{-0.253}$ & $\mathbf{111.5\times}$ & $\mathbf{0.8610}$ & \textbf{Stealth order} \\
 Van der Corput binary & $1.0000$ & $0.2852$ & $\mathbf{0.5000}$ & $\mathbf{-0.803}$ & $24.6\times$ & $\mathbf{0.7737}$ & \textbf{Stealth order} \\
 \bottomrule
 \end{tabular}
@@ -468,7 +504,7 @@ Van der Corput binary & $1.0000$ & $0.2852$ & $\mathbf{0.5000}$ & $\mathbf{-0.80
 % ===========================================================================
 
 \subsection{Proof of eternal finite-slip polygon locking}
-Let $a(n) := \frac{n}{2\pi}\sin(2\pi/n)$ for $n \ge 3$, and set $\varepsilon(n) := 1 - a(n)$. Since the alternating Taylor series of $\sin u$ has monotonically decreasing terms for $0 < u \le 2\pi/3$, we have
+Let $a(n) := \frac{n}{2\pi}\sin(2\pi/n)$ for $n \ge 3$, and set $\varepsilon(n) := 1 - a(n)$. Since the alternating Taylor series of $\sin u$ has monotonically decreasing terms for $0 < u \le 2\pi/3$,
 \begin{equation}\label{eq:poly-taylor}
   \varepsilon(n)
   = \sum_{m=1}^{\infty} \frac{(-1)^{m-1} (2\pi)^{2m}}{(2m+1)!\, n^{2m}},
@@ -477,45 +513,49 @@ Let $a(n) := \frac{n}{2\pi}\sin(2\pi/n)$ for $n \ge 3$, and set $\varepsilon(n) 
 \end{equation}
 
 \begin{proof}[Proof of Theorem~\ref{thm:polygon}]
-For any sequence $(a_k)_{k \ge 1} \subset (0, 1)$, iterating $r_k + c_k = r_{k-1} + a_k$ from $r_0 = 0$ gives $\sum_{k=1}^N c_k = \lfloor \sum_{k=1}^N a_k \rfloor$, hence the cumulative phase-slip count $Z(N) := \#\{1 \le k \le N : c_k = 0\} = N - \sum_{k=1}^N c_k$ obeys
+Following the telescopic phase-slip identity developed for Model~A remainder chains~\cite{LP26f} (and its companion prime-gap sequel), iterating $r_k + c_k = r_{k-1} + a_k$ from $r_0 = 0$ gives $\sum_{k=1}^N c_k = \lfloor \sum_{k=1}^N a_k \rfloor$, so $Z(N) := \#\{1 \le k \le N : c_k = 0\}$ obeys
 \[
   Z(N) = N - \left\lfloor N - \sum_{k=1}^{N} \varepsilon(n_k) \right\rfloor = \left\lceil \sum_{k=1}^{N} \varepsilon(n_k) \right\rceil
 \]
-whenever $\sum_{k=1}^N \varepsilon(n_k) \notin \Z$ (and in all cases $Z(N) \le \lceil \sum_{k=1}^N \varepsilon(n_k) \rceil$ since $r_k \in [0, 1)$). If $\Dpoly := \sum_{k=1}^\infty \varepsilon(n_k) < \infty$ and $\Dpoly \notin \Z$, then $\sum_{k=1}^N \varepsilon(n_k)$ increases strictly to $\Dpoly$ and eventually enters $(\lfloor \Dpoly \rfloor, \Dpoly) \subset (\lfloor \Dpoly \rfloor, \lceil \Dpoly \rceil)$, so $Z(N)$ stabilizes permanently at $\lceil \Dpoly \rceil$.
+whenever $\sum_{k=1}^N \varepsilon(n_k) \notin \Z$ (and $Z(N) \le \lceil \sum_{k=1}^N \varepsilon(n_k) \rceil$ in general since $r_k \in [0, 1)$). If $\Dpoly := \sum_{k=1}^\infty \varepsilon(n_k) < \infty$ and $\Dpoly \notin \Z$, then $\sum_{k=1}^N \varepsilon(n_k)$ increases strictly into $(\lfloor \Dpoly \rfloor, \Dpoly)$, locking $Z(N)$ eternally at $\lceil \Dpoly \rceil$.
 
-(1) Summing~\eqref{eq:poly-taylor} over all odd primes $p \ge 3$ and interchanging the absolutely convergent double sum ($\sum_{m \ge 1} \frac{(2\pi)^{2m}}{(2m+1)!}(P(2m) - 2^{-2m}) < \sum_{m \ge 1} \frac{(2\pi/3)^{2m}}{(2m+1)!} \cdot \frac{9}{8} < \infty$) yields~\eqref{eq:dpoly-primes}. Truncating at $p_{2001} = 17393$ and bounding the infinite tail via~\eqref{eq:poly-taylor} by
+(1) Summing~\eqref{eq:poly-taylor} over odd primes $p \ge 3$ and interchanging the absolutely convergent double sum yields~\eqref{eq:dpoly-primes}. Truncating at $p_{2001} = 17393$ and bounding the infinite tail via~\eqref{eq:poly-taylor} by
 \[
   \sum_{p > 17393} \varepsilon(p)
   < \frac{2\pi^2}{3} \sum_{n > 17393} \frac{1}{n^2}
   < \frac{2\pi^2}{3 \cdot 17393}
   < 3.79 \times 10^{-4}
 \]
-encloses $\Dpoly(\mathbb{P}_{\ge 3}) \in [1.159107, 1.159486] \subset (1, 2)$ unconditionally (matching~\eqref{eq:dpoly-primes} to $1.15914256\ldots$). Evaluating the first four odd primes ($p = 3, 5, 7, 11$) locates slip $\#1$ at $k = 1$ ($p = 3$, $\varepsilon(3) = 1 - \frac{3\sqrt{3}}{4\pi} \approx 0.586503$) and slip $\#2$ at $k = 4$ ($p = 11$, where the cumulative deficit crosses $1$ from $0.96009$ to $1.01434$). Because the remaining infinite tail is bounded by $0.146 < r_4 \approx 0.98566$, no further slip can ever occur, locking $c_k = 1$ for every $k \ge 5$.
+encloses $\Dpoly(\mathbb{P}_{\ge 3}) \in [1.159107, 1.159486] \subset (1, 2)$ unconditionally (matching~\eqref{eq:dpoly-primes} to $1.15914256\ldots$). Evaluating the first four odd primes ($p = 3, 5, 7, 11$) locates slip $\#1$ at $k = 1$ ($p = 3$, $\varepsilon(3) = 1 - \frac{3\sqrt{3}}{4\pi} = 0.586503\ldots$) and slip $\#2$ at $k = 4$ ($p = 11$, where the cumulative deficit crosses $1$ from $0.958650\ldots$ to $1.012148\ldots$). Because $r_4 = 0.987852\ldots$ while the remaining infinite tail is $0.146995\ldots$ (and bounded above by $0.14734 < 0.987852$ from the enclosing interval $[1.159107, 1.159486]$), no further slip can ever occur, locking $c_k = 1$ for every $k \ge 5$.
 
-(2)--(3) Applying the same tail bound $\frac{2\pi^2}{3 n_M}$ yields $\Dpoly(\Z_{\ge 3}) \in (2.360, 2.362) \subset (2, 3)$ with exact slips at $n \in \{3, 5, 18\}$; $\Dpoly(\mathcal{A}^{(2)}) \in (0.864, 0.866) \subset (0, 1)$ with sole slip at $s_1 = 4$; and $\Dpoly(\square_{\ge 4}) \in (0.491, 0.492) \subset (0, 1)$ with sole slip at $2^2 = 4$.
+(2)--(3) Summing~\eqref{eq:poly-taylor} over $\Z_{\ge 3}$ and $\square_{\ge 4}$ yields the stated exact zeta series. For semiprimes $s_k \le 3\cdot 10^6$, partial summation gives $0.8644722\ldots$ with tail bounded by $\frac{2\pi^2}{3 \cdot 3\cdot 10^6} < 2.20 \times 10^{-6}$, enclosing $\Dpoly(\mathcal{A}^{(2)}) \in [0.864472, 0.864475] \subset (0, 1)$, so both semiprimes and squares experience a sole slip at $n_1 = 4$.
 \end{proof}
 
 \subsection{Prime hyperball volumes, Weyl spiral chirality, and geometric integer feedback}
 We record three complementary geometric measurements from our verification suite (Table~\ref{tab:hyperballs}):
 \begin{enumerate}
-  \item \emph{Prime hyperball volumes:} Summing the volumes of $d$-dimensional Euclidean balls of radii $1/p$ over all primes yields $V_d(\mathbb{P}) = \frac{\pi^{d/2}}{\Gamma(d/2 + 1)} P(d)$. Using $150$-digit evaluations of $P(d) = \sum_{k \ge 1} \frac{\mu(k)}{k} \log \zeta(kd)$, certifying the fractional parts $\{V_d(\mathbb{P})\}$ for $d \in \{2, 3, 4, 5\}$ and $\{\Dpoly(\mathbb{P}_{\ge 3})\}$ to $110$--$120$ decimal digits via \texttt{ceexp} (identical under default and \texttt{force\_stdlib()}) yields typical Gauss--Kuzmin Khinchin means ($2.23$--$3.09$).
+  \item \emph{Prime hyperball volumes and certified constants:} Summing the volumes of $d$-dimensional Euclidean balls of radii $1/p$ over all primes yields $V_d(\mathbb{P}) = \frac{\pi^{d/2}}{\Gamma(d/2 + 1)} P(d)$. Evaluating $P(d) = \sum_{k \ge 1} \frac{\mu(k)}{k} \log \zeta(kd)$, $\Dpoly(\mathbb{P}_{\ge 3})$, $\Dpoly(\Z_{\ge 3})$, $\Dpoly(\square_{\ge 4})$, and $\sum_{\mathrm{Ach}} 1/n$ to $155$ decimal digits via Euler--Maclaurin \texttt{Decimal} $\zeta$ and certifying their fractional parts $\{x\}$ over $120$-digit rational brackets via \texttt{ceexp}~\cite{LP26sw} (identical under default and \texttt{force\_stdlib()} at \texttt{strict\_maximal=True}) yields typical Gauss--Kuzmin Khinchin means ($2.17$--$2.98$).
   \item \emph{Weyl exponential spiral chirality:} For $Z_N = \sum_{k=1}^N e^{2\pi i X_k}$ ($N = 1{,}000$), the oriented swept area $\frac{1}{2}\sum \operatorname{Im}(\overline{Z_k} Z_{k+1})$ exposes opposite curvature chiralities between $\{\sqrt{p_k p_{k+1}}\}$ ($+10{,}859.3$, $R/N = 0.9923$) and $N_2^{(-1)}(p)$ ($-2{,}482.1$, $R/N = 0.9991$), while $\{\sqrt{a_k^{\mathrm{pow}}}\}$ drifts linearly at $R/N = 0.4952 \to \zeta(3)/\zeta(3/2)$ versus the random walk of $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ ($R = 9.90$).
   \item \emph{Modular feedback on Pythagorean prime areas:} Let $A_n := p_n p_{n+1}(p_{n+1}^2 - p_n^2)$ be the integer area of the Pythagorean triangle generated by consecutive primes $p_n \ge 5$. Since $p^2 \equiv 1 \pmod{24}$ implies $24 \mid A_n$ (verified $\gcd_n A_n = 24$ across $399$ pairs), feeding $(A_n)$ into the modular residue operator $N_b$ collapses the higher-order invariance $N_2^{[2]}(A_n) = N_2(A_n)$ to $5/399 \approx 1.25\%$.
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Certified continued-fraction invariants ($110$--$120$ digits) of prime hyperball volumes $V_d(\mathbb{P})$ and $\Dpoly(\mathbb{P}_{\ge 3})$.}\label{tab:hyperballs}
+\caption{Certified continued-fraction invariants (\texttt{paper14\_certificates.json}, $120$-digit rational brackets of fractional parts $\{x\}$). Here $\#\mathrm{Lu}/\#\mathrm{CF}$ denotes the ratio of certified L\"uroth term count to certified continued-fraction term count on the same $120$-digit bracket; $V_3(\mathbb{P})$ reaches $138$ CF terms because its Khinchin geometric mean ($2.1738$) is below the Gauss--Kuzmin constant $K_0 \approx 2.68545$, slowing convergent denominator growth.}\label{tab:hyperballs}
 \small
+\setlength{\tabcolsep}{4.0pt}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Geometric constant & Numerical value & CF len & Khinchin & $\#\mathrm{Lu}/\#\mathrm{CF}$ & CF prefix of $\{x\}$ \\
 \midrule
-$V_2(\mathbb{P}) = \pi P(2)$ & $1.4207771724059488\ldots$ & $116$ & $2.7300$ & $1.0776$ & $[0; 2, 2, 1, 1, 1, \dots]$ \\
-$V_3(\mathbb{P}) = \frac{4}{3}\pi P(3)$ & $0.7320440316601263\ldots$ & $134$ & $2.2333$ & $1.0299$ & $[0; 1, 2, 1, 2, 1, \dots]$ \\
-$V_4(\mathbb{P}) = \frac{1}{2}\pi^2 P(4)$ & $0.3799459155354494\ldots$ & $127$ & $2.3499$ & $1.1260$ & $[0; 2, 1, 1, 1, 2, \dots]$ \\
-$V_5(\mathbb{P}) = \frac{8}{15}\pi^2 P(5)$ & $0.1882068682241951\ldots$ & $106$ & $3.0892$ & $1.1981$ & $[0; 5, 3, 5, 4, 1, \dots]$ \\
-$\Dpoly(\mathbb{P}_{\ge 3})$ & $1.1591425605146545\ldots$ & $109$ & $2.6401$ & $1.3119$ & $[0; 6, 3, 1, 1, 9, \dots]$ \\
+$V_2(\mathbb{P}) = \pi P(2)$ & $1.4207771724059488\ldots$ & $115$ & $2.7419$ & $1.0087$ & $[0; 2, 2, 1, 1, 1, \dots]$ \\
+$V_3(\mathbb{P}) = \frac{4}{3}\pi P(3)$ & $0.7320440316601263\ldots$ & $138$ & $2.1738$ & $0.9928$ & $[0; 1, 2, 1, 2, 1, \dots]$ \\
+$V_4(\mathbb{P}) = \frac{1}{2}\pi^2 P(4)$ & $0.3799459155354494\ldots$ & $127$ & $2.3725$ & $1.0630$ & $[0; 2, 1, 1, 1, 2, \dots]$ \\
+$V_5(\mathbb{P}) = \frac{8}{15}\pi^2 P(5)$ & $0.1882068682241951\ldots$ & $110$ & $2.9810$ & $1.1636$ & $[0; 5, 3, 5, 4, 1, \dots]$ \\
+$\Dpoly(\mathbb{P}_{\ge 3})$ & $1.1591425605146545\ldots$ & $112$ & $2.8758$ & $1.3929$ & $[0; 6, 3, 1, 1, 9, \dots]$ \\
+$\Dpoly(\Z_{\ge 3})$ & $2.3609713023412752\ldots$ & $113$ & $2.7641$ & $1.2920$ & $[0; 2, 1, 3, 2, 1, \dots]$ \\
+$\Dpoly(\square_{\ge 4})$ & $0.4916131705590592\ldots$ & $109$ & $2.9008$ & $1.1468$ & $[0; 2, 29, 3, 4, 5, \dots]$ \\
+$\sum_{n \in \mathrm{Ach}} 1/n$ & $0.0691320684158143\ldots$ & $127$ & $2.3633$ & $1.0551$ & $[0; 14, 2, 6, 1, 1, \dots]$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -524,22 +564,34 @@ $\Dpoly(\mathbb{P}_{\ge 3})$ & $1.1591425605146545\ldots$ & $109$ & $2.6401$ & $
 \section{Independent Verification and Reproducibility}\label{sec:verify}
 % ===========================================================================
 
-The standalone script \texttt{verify\_geom\_borwein.py} accompanies this manuscript and executes six deterministic verification suites in under one second ($0.56\,$s on standard Python~3). Sections~1--5 constitute a zero-dependency pure-Python oracle (using only \texttt{fractions.Fraction}, \texttt{decimal.Decimal}, \texttt{math}, and \texttt{itertools}) verifying:
-(i) odd-simplex disjointness, halfspace separation, and exact volumes $1 - 2^{s-1}/s!$ for $s = 2, \dots, 6$, the hub-join Beta integral $k! / (2k+1)!!$ for $k = 1, \dots, 4$, and Legendre corner realization across $12$ base tuples over $1{,}500$ primes;
-(ii) the Borwein--Borwein benchmark and all exact rational breakdown deficits (including the $70/82$-digit odd-prime deficit at $p=29$ and $73/92$-digit semiprime deficit at $s=35$) plus rigorous Euler-product and tail upper bounds $< 1$ for all six eternal families;
-(iii) the exact disk-volume identity, Weyl rotation arc variation $2\alpha(1-\alpha)$, Model~A descent identity $c_k = \1_{\{r_k < r_{k-1}\}}$ with $\rho_1(c) = -1/3$, $\rho_{2,3}(c) = 0$ over $10^5$ steps, and exact $3$D torus plane residuals for $\{k^2\phi\}$ ($< 10^{-35}$ in $50$-digit \texttt{Decimal}) and RANDU ($0 \pmod{2^{31}}$);
-(iv) rigorous arbitrary-precision bounds proving eternal finite-slip polygon locking on odd primes ($2$ slips), integers ($3$ slips), semiprimes ($1$ slip), and squares ($1$ slip); and
-(v) universal $24$-divisibility of Pythagorean prime areas.
-Section~6 performs a secondary differential cross-check confirming bit-for-bit agreement of \texttt{ceexp} continued-fraction certificates and SHA-256 hashes against the pure-Python oracle under both default and \texttt{force\_stdlib()} backends.
+The scripts \texttt{verify\_geom\_borwein.py} and \texttt{antirandom\_table.py}, together with the committed data artifacts \texttt{paper14\_antirandom\_table.csv} and \texttt{paper14\_certificates.json}, execute end-to-end in pure Python~3 using only standard-library arithmetic in Sections~1--5 and cross-checking \texttt{ceexp}~\cite{LP26sw} in Section~6:
+(i) demihypercube odd-simplex disjointness ($s = 2 \dots 6$), hub-join Beta integrals ($k = 1 \dots 4$), the sharpness counterexample $(6, 10, 15)$, and vertex-for-vertex equality $\mathcal{P}(\mathbf{b}) = \CUT(C_s)$ and $\CUT(K_{1,1,k})$ ($k=1,2,3$);
+(ii) exact rational Borwein deficits, corner-simplex agreement, $\ge 25$-digit closed forms, and tail brackets over primes $\le 3\cdot 10^6$;
+(iii) the exact $\E^{\mathrm{tr}}/\mathrm{MSSD}$ identity, Lemke Oliver--Soundararajan bias at $N \in \{2{,}000, 50{,}000, 100{,}000\}$, fixed-point Weyl theorems ($N = 100{,}000$), $3$D torus planes, and SHA-256 verification of \texttt{paper14\_antirandom\_table.csv};
+(iv) exact polygon-locking bounds and closed forms;
+(v) $24$-divisibility of Pythagorean prime areas; and
+(vi) bit-for-bit verification of all $12$ \texttt{ceexp} certificates at \texttt{strict\_maximal=True} across default and \texttt{force\_stdlib()} backends.
 
-\begin{thebibliography}{12}
+\begin{thebibliography}{22}
 \raggedright
+
+\bibitem{BBB08}
+R.~Baillie, D.~Borwein, and J.~M.~Borwein,
+\emph{Surprising sinc sums and integrals},
+Amer.\ Math.\ Monthly \textbf{115} (2008), no.~10, 888--901.
+\doi{10.1080/00029890.2008.11920606}
 
 \bibitem{BP02}
 C.~Bandt and B.~Pompe,
 \emph{Permutation entropy: a natural complexity measure for time series},
 Phys.\ Rev.\ Lett.\ \textbf{88} (2002), no.~17, 174102.
 \doi{10.1103/PhysRevLett.88.174102}
+
+\bibitem{BM86}
+F.~Barahona and A.~R.~Mahjoub,
+\emph{On the cut polytope},
+Math.\ Programming \textbf{36} (1986), no.~2, 157--173.
+\doi{10.1007/bf02592023}
 
 \bibitem{BB01}
 D.~Borwein and J.~M.~Borwein,
@@ -553,6 +605,18 @@ A.~H.~Copeland and P.~Erd\H{o}s,
 Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), no.~10, 857--860.
 \doi{10.1090/S0002-9904-1946-08657-7}
 
+\bibitem{DL97}
+M.~M.~Deza and M.~Laurent,
+\emph{Geometry of Cuts and Metrics},
+Algorithms and Combinatorics, vol.~15, Springer, Berlin, 1997.
+\doi{10.1007/978-3-642-04295-9}
+
+\bibitem{DF09}
+P.~Diaconis and J.~Fulman,
+\emph{Carries, shuffling, and symmetric functions},
+Adv.\ in Appl.\ Math.\ \textbf{43} (2009), no.~2, 176--196.
+\doi{10.1016/j.aam.2009.02.002}
+
 \bibitem{Go70}
 S.~W.~Golomb,
 \emph{Powerful numbers},
@@ -565,6 +629,29 @@ G.~H.~Hardy and E.~M.~Wright,
 6th ed., Oxford University Press, Oxford, 2008.
 \doi{10.1093/oso/9780199219858.001.0001}
 
+\bibitem{Ho97}
+J.~M.~Holte,
+\emph{Carries, combinatorics, and an amazing matrix},
+Amer.\ Math.\ Monthly \textbf{104} (1997), no.~2, 138--149.
+\doi{10.1080/00029890.1997.11990612}
+
+\bibitem{LOS16}
+R.~J.~Lemke Oliver and K.~Soundararajan,
+\emph{Unexpected biases in the distribution of consecutive primes},
+Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{113} (2016), no.~28, E3986--E3992.
+\doi{10.1073/pnas.1605366113}
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants},
+preprint, 2026.
+
+\bibitem{LP26sw}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
+software v1.7.0, Zenodo, 2026.
+\doi{10.5281/zenodo.24693622}
+
 \bibitem{LP26f}
 N.~Le\'on Parra,
 \emph{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps},
@@ -575,11 +662,29 @@ N.~Le\'on Parra,
 \emph{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
 preprint, 2026.
 
+\bibitem{LW44}
+H.~Levene and J.~Wolfowitz,
+\emph{The covariance matrix of runs up and down},
+Ann.\ Math.\ Statist.\ \textbf{15} (1944), no.~1, 58--69.
+\doi{10.1214/aoms/1177731314}
+
 \bibitem{Ma68}
 G.~Marsaglia,
 \emph{Random numbers fall mainly in the planes},
 Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{61} (1968), no.~1, 25--28.
 \doi{10.1073/pnas.61.1.25}
+
+\bibitem{Sc03}
+B.~Schmuland,
+\emph{Random harmonic series},
+Amer.\ Math.\ Monthly \textbf{110} (2003), no.~5, 407--416.
+\doi{10.1080/00029890.2003.11919978}
+
+\bibitem{vN41}
+J.~von Neumann,
+\emph{Distribution of the ratio of the mean square successive difference to the variance},
+Ann.\ Math.\ Statist.\ \textbf{12} (1941), no.~4, 367--395.
+\doi{10.1214/aoms/1177731677}
 
 \bibitem{We16}
 H.~Weyl,

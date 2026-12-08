@@ -5,23 +5,36 @@
 
 Sections 1-5 are a 100% pure-Python stdlib independent oracle (zero `ceexp`, numpy,
 or scipy imports required). Section 6 performs a secondary differential cross-check
-against `ceexp` under both default and `force_stdlib()` backends.
+against `ceexp` under both default and `force_stdlib()` backends and verifies the
+committed `paper14_certificates.json` artifact.
 """
 from __future__ import annotations
 
-from decimal import Decimal, getcontext
-from fractions import Fraction
+import argparse
+import hashlib
 import itertools
+import json
 import math
-from pathlib import Path
 import random
 import sys
 import time
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from pathlib import Path
+
+PAPER_DIR = Path(__file__).resolve().parent
+CERTS_PATH = PAPER_DIR / "paper14_certificates.json"
+CSV_PATH = PAPER_DIR / "paper14_antirandom_table.csv"
+
+_SMALL_SIN_CUTOFF = 1000
+_FIRST_ODD_PRIME = 3
+_FIVE_TWELFTHS = 5.0 / 12.0
 
 
 # =============================================================================
-# Pure-Python Arithmetic Primitives
+# Pure-Python Arithmetic & High-Precision Primitives (No Global State Mutation)
 # =============================================================================
+
 
 def sieve_primes(limit: int) -> list[int]:
     is_p = bytearray(b"\x01") * (limit + 1)
@@ -45,20 +58,41 @@ def sieve_omega(limit: int) -> list[int]:
     return om
 
 
+def sieve_mobius(limit: int) -> list[int]:
+    mu = [0] * (limit + 1)
+    mu[1] = 1
+    ps: list[int] = []
+    is_c = bytearray(limit + 1)
+    for i in range(2, limit + 1):
+        if not is_c[i]:
+            ps.append(i)
+            mu[i] = -1
+        for p in ps:
+            ip = i * p
+            if ip > limit:
+                break
+            is_c[ip] = 1
+            if i % p == 0:
+                mu[ip] = 0
+                break
+            mu[ip] = -mu[i]
+    return mu
+
+
 def is_perfect_power(n: int) -> bool:
     if n <= 1:
         return True
     for k in range(2, n.bit_length() + 1):
-        r = int(round(n ** (1.0 / k)))
+        r = round(n ** (1.0 / k))
         for cand in (r - 1, r, r + 1):
-            if cand >= 2 and cand ** k == n:
+            if cand >= 2 and cand**k == n:
                 return True
     return False
 
 
 def generate_powerful_and_achilles(limit: int) -> tuple[list[int], list[int]]:
     pow_set: set[int] = set()
-    b_max = int(round(limit ** (1.0 / 3.0))) + 2
+    b_max = round(limit ** (1.0 / 3.0)) + 2
     for b in range(1, b_max + 1):
         b3 = b * b * b
         if b3 > limit:
@@ -95,14 +129,211 @@ def pure_cf_interval(lo: Fraction, hi: Fraction) -> list[int]:
     return out
 
 
+def decimal_pi(prec: int = 70) -> Decimal:
+    """Pure-Python Machin formula for pi to `prec` decimal digits."""
+    with localcontext() as ctx:
+        ctx.prec = prec + 14
+
+        def arctan_inv(m: int) -> Decimal:
+            m2 = m * m
+            term = Decimal(1) / Decimal(m)
+            total = term
+            k = 1
+            eps = Decimal(10) ** (-(prec + 10))
+            while True:
+                term = -term / Decimal(m2)
+                add = term / Decimal(2 * k + 1)
+                if abs(add) < eps:
+                    break
+                total += add
+                k += 1
+            return total
+
+        pi_val = Decimal(4) * (Decimal(4) * arctan_inv(5) - arctan_inv(239))
+    with localcontext() as ctx:
+        ctx.prec = prec
+        return +pi_val
+
+
+def decimal_sin(x: Decimal, prec: int = 70) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = prec + 12
+        x2 = x * x
+        term = x
+        total = x
+        k = 1
+        eps = Decimal(10) ** (-(prec + 8))
+        while abs(term) >= eps:
+            term = -term * x2 / Decimal((2 * k) * (2 * k + 1))
+            total += term
+            k += 1
+    with localcontext() as ctx:
+        ctx.prec = prec
+        return +total
+
+
+def decimal_ln(x: Decimal, prec: int = 70) -> Decimal:
+    """Natural logarithm for x >= 1 via 2*artanh((x-1)/(x+1))."""
+    with localcontext() as ctx:
+        ctx.prec = prec + 14
+        y = (x - Decimal(1)) / (x + Decimal(1))
+        y2 = y * y
+        term = y
+        total = y
+        k = 1
+        eps = Decimal(10) ** (-(prec + 10))
+        while True:
+            term *= y2
+            add = term / Decimal(2 * k + 1)
+            if abs(add) < eps:
+                break
+            total += add
+            k += 1
+        val = Decimal(2) * total
+    with localcontext() as ctx:
+        ctx.prec = prec
+        return +val
+
+
+def build_bernoulli(max_even: int) -> list[Fraction]:
+    b_nums = [Fraction(0)] * (max_even + 1)
+    b_nums[0] = Fraction(1)
+    for m in range(1, max_even + 1):
+        s_b = Fraction(0)
+        for k in range(m):
+            s_b += math.comb(m + 1, k) * b_nums[k]
+        b_nums[m] = -s_b / (m + 1)
+    return b_nums
+
+
+_BERNOULLI_CACHE = build_bernoulli(100)
+
+
+def decimal_zeta(s: int, prec: int = 155) -> Decimal:
+    """High-precision Riemann zeta(s) for integer s >= 2 via Euler--Maclaurin."""
+    if s >= 550:
+        with localcontext() as ctx:
+            ctx.prec = prec
+            return Decimal(1) + Decimal(2) ** (-s)
+    n_cut = 90
+    m_terms = 45
+    with localcontext() as ctx:
+        ctx.prec = prec + 15
+        eps = Decimal(10) ** (-(prec + 12))
+        if s * math.log10(n_cut) > prec + 12:
+            tot = Decimal(1)
+            for n in range(2, n_cut + 1):
+                add = Decimal(n) ** (-s)
+                tot += add
+                if add < eps:
+                    break
+        else:
+            tot = sum(Decimal(n) ** (-s) for n in range(1, n_cut))
+            tot += Decimal(n_cut) ** (1 - s) / Decimal(s - 1)
+            tot += Decimal(n_cut) ** (-s) / Decimal(2)
+            rising = Decimal(s)
+            inv_n2 = Decimal(n_cut) ** (-2)
+            n_pow = Decimal(n_cut) ** (-(s + 1))
+            fact = 2
+            for k in range(1, m_terms + 1):
+                b2k = Decimal(_BERNOULLI_CACHE[2 * k].numerator) / Decimal(
+                    _BERNOULLI_CACHE[2 * k].denominator
+                )
+                term = (b2k / Decimal(fact)) * rising * n_pow
+                tot += term
+                if abs(term) < eps:
+                    break
+                rising *= Decimal(s + 2 * k - 1) * Decimal(s + 2 * k)
+                n_pow *= inv_n2
+                fact *= (2 * k + 1) * (2 * k + 2)
+    with localcontext() as ctx:
+        ctx.prec = prec
+        return +tot
+
+
+def compute_closed_form_constants(prec: int = 155) -> dict[str, Decimal]:
+    """Evaluate V_d(P) (d=2..5), D_poly(P>=3), D_poly(Z>=3), D_poly(sq>=4), and Sum_Ach 1/n."""
+    mu = sieve_mobius(550)
+    with localcontext() as ctx:
+        ctx.prec = prec + 15
+        pi_d = decimal_pi(prec + 10)
+        two_pi = Decimal(2) * pi_d
+
+        def prime_zeta(s: int) -> Decimal:
+            tot = Decimal(0)
+            for k in range(1, 551):
+                if mu[k] == 0:
+                    continue
+                ks = k * s
+                if ks > 550:
+                    break
+                zk = decimal_zeta(ks, prec + 10)
+                tot += (Decimal(mu[k]) / Decimal(k)) * decimal_ln(zk, prec + 10)
+            return tot
+
+        v2 = pi_d * prime_zeta(2)
+        v3 = (Decimal(4) / Decimal(3)) * pi_d * prime_zeta(3)
+        v4 = (Decimal(1) / Decimal(2)) * pi_d * pi_d * prime_zeta(4)
+        v5 = (Decimal(8) / Decimal(15)) * pi_d * pi_d * prime_zeta(5)
+
+        d_p3 = Decimal(0)
+        d_z3 = Decimal(0)
+        d_sq = Decimal(0)
+        eps = Decimal(10) ** (-(prec + 8))
+        for m in range(1, 120):
+            coeff = ((-1) ** (m - 1)) * (two_pi ** (2 * m)) / Decimal(math.factorial(2 * m + 1))
+            if abs(coeff) < eps:
+                break
+            pm = prime_zeta(2 * m) - Decimal(2) ** (-2 * m)
+            z2m = decimal_zeta(2 * m, prec + 10)
+            z4m = decimal_zeta(4 * m, prec + 10)
+            d_p3 += coeff * pm
+            d_z3 += coeff * (z2m - Decimal(1) - Decimal(2) ** (-2 * m))
+            d_sq += coeff * (z4m - Decimal(1))
+
+        z2 = pi_d * pi_d / Decimal(6)
+        z3 = decimal_zeta(3, prec + 10)
+        z6 = (pi_d**6) / Decimal(945)
+        ach = z2 * z3 / z6 - Decimal(1)
+        for k in range(2, 530):
+            if mu[k] != 0:
+                ach += Decimal(mu[k]) * (decimal_zeta(k, prec + 10) - Decimal(1))
+
+    out: dict[str, Decimal] = {}
+    with localcontext() as ctx:
+        ctx.prec = prec
+        for k_name, val in [
+            ("V2_primes", v2),
+            ("V3_primes", v3),
+            ("V4_primes", v4),
+            ("V5_primes", v5),
+            ("D_poly_odd_primes", d_p3),
+            ("D_poly_integers_ge3", d_z3),
+            ("D_poly_squares_ge4", d_sq),
+            ("achilles_reciprocal_sum", ach),
+        ]:
+            out[k_name] = +val
+    return out
+
+
 # =============================================================================
-# Section 1: F_2 Polytope Volumes (Demihypercubes & Hub-Join Theorem)
+# Section 1: F_2 Polytope Volumes, Sharpness Counterexample, & Cut Polytopes
 # =============================================================================
+
+
+def _cut_vectors_of_graph(num_vertices: int, edges: list[tuple[int, int]]) -> set[tuple[int, ...]]:
+    """Return all cut vectors in {0, 1}^{|E|} of a graph on {0, ..., num_vertices-1}."""
+    cuts: set[tuple[int, ...]] = set()
+    for bits in itertools.product((0, 1), repeat=num_vertices - 1):
+        assign = (0, *bits)
+        cuts.add(tuple(assign[u] ^ assign[v] for u, v in edges))
+    return cuts
+
 
 def verify_section_1_polytopes(primes: list[int]) -> None:
-    print("[1/6] Verifying F_2 Demihypercube (1 - 2^{s-1}/s!) & Hub-Join (k!/(2k+1)!!) Theorems...")
+    print("[1/6] Verifying F_2 Demihypercubes, Hub-Join Sharpness (6,10,15), & Cut Polytopes CUT(K_{1,1,k})...")
 
-    # 1a. Verify disjointness & exact facet separation of all 2^{s-1} odd corner simplices for s=2..6
+    # 1a. Odd corner-simplex disjointness & demihypercube volumes s=2..6
     expected_demi = {
         2: Fraction(0, 1),
         3: Fraction(1, 3),
@@ -115,21 +346,17 @@ def verify_section_1_polytopes(primes: list[int]) -> None:
         even_verts = [v for v in itertools.product((0, 1), repeat=s) if sum(v) % 2 == 0]
         assert len(odd_verts) == 1 << (s - 1)
         assert len(even_verts) == 1 << (s - 1)
-        # Pairwise Hamming distance >= 2 between distinct odd vertices (proves open corner simplices disjoint!)
         for i in range(len(odd_verts)):
             for j in range(i + 1, len(odd_verts)):
                 d_h = sum(a != b for a, b in zip(odd_verts[i], odd_verts[j]))
                 assert d_h >= 2, (s, odd_verts[i], odd_verts[j])
-        # Every even vertex satisfies sum |e_i - v_i| >= 1 for every odd vertex v
         for e in even_verts:
             for v in odd_verts:
-                l1 = sum(abs(a - b) for a, b in zip(e, v))
-                assert l1 >= 1
+                assert sum(abs(a - b) for a, b in zip(e, v)) >= 1
         vol = Fraction(1, 1) - Fraction(1 << (s - 1), math.factorial(s))
         assert vol == exp_vol, (s, vol, exp_vol)
 
-    # 1b. Verify Hub-Join exact Jacobian-Beta integral identity k!/(2k+1)!! = 2^k (k!)^2 / (2k+1)!
-    #     and exact bijectivity of slice map phi_t(u, v) on [0,1]^k x [0,1]^k for k=1..4!
+    # 1b. Hub-Join Jacobian-Beta identity k!/(2k+1)!! = 2^k (k!)^2 / (2k+1)! for k=1..4
     expected_hub = {
         1: Fraction(1, 3),
         2: Fraction(2, 15),
@@ -137,25 +364,42 @@ def verify_section_1_polytopes(primes: list[int]) -> None:
         4: Fraction(8, 315),
     }
     for k, exp_v in expected_hub.items():
-        # Exact double factorial (2k+1)!!
         dfac = 1
         for m in range(1, 2 * k + 2, 2):
             dfac *= m
         v1 = Fraction(math.factorial(k), dfac)
         v2 = Fraction((1 << k) * (math.factorial(k) ** 2), math.factorial(2 * k + 1))
         assert v1 == v2 == exp_v
-        # Verify exact binomial Beta integral: 2^k * sum_{j=0}^k (-1)^j C(k,j) / (k + j + 1)
         beta_exact = Fraction(1 << k, 1) * sum(
             Fraction((-1) ** j * math.comb(k, j), k + j + 1) for j in range(k + 1)
         )
         assert beta_exact == exp_v, (k, beta_exact, exp_v)
-        # Verify exact determinant of 2k x 2k slice Jacobian at t = 1/3 is (-2 t (1-t))^k
         t_fr = Fraction(1, 3)
         det_block = (1 - t_fr) * (-t_fr) - t_fr * (1 - t_fr)
-        assert abs(det_block ** k) == Fraction(1 << k, 1) * (t_fr ** k) * ((1 - t_fr) ** k)
+        assert abs(det_block**k) == Fraction(1 << k, 1) * (t_fr**k) * ((1 - t_fr) ** k)
 
-    # 1c. Verify Legendre corner realization on first 1,500 primes p > 31 for all 11 base tuples
+    # 1c. Sharpness counterexample (p_0, p_1, p_2) = (6, 10, 15):
+    #     Multiplicatively independent over Z (det = -2 != 0), yet 6*10*15 = 30^2!
+    #     Thus b = (6, 10, 15, 60, 90) has F_2-rank 2, only 4 vertices, and Vol_5 = 0 != 2/15.
+    mat = [[1, 1, 0], [1, 0, 1], [0, 1, 1]]
+    det_mat = (
+        mat[0][0] * (mat[1][1] * mat[2][2] - mat[1][2] * mat[2][1])
+        - mat[0][1] * (mat[1][0] * mat[2][2] - mat[1][2] * mat[2][0])
+        + mat[0][2] * (mat[1][0] * mat[2][1] - mat[1][1] * mat[2][0])
+    )
+    assert det_mat == -2
+    assert 6 * 10 * 15 == 30 * 30
     odd_primes = [p for p in primes if p > 31][:1500]
+    bad_hub = (6, 10, 15, 60, 90)
+    bad_corners = {
+        tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bad_hub) for p in odd_primes
+    }
+    assert len(bad_corners) == 4, len(bad_corners)
+    assert all((c[0] ^ c[1] ^ c[2]) == 0 for c in bad_corners)
+
+    # 1d. Legendre corner realization & vertex-for-vertex Cut-Polytope verification
+    #     - Cycle cut space CUT(C_s) == h\gamma_s for s = 3, 4, 5
+    #     - Complete tripartite graph cut space CUT(K_{1,1,k}) == Hub-Join for k = 1, 2, 3
     base_specs = [
         ((2, 3), 4),
         ((2, 8), 2),
@@ -170,29 +414,47 @@ def verify_section_1_polytopes(primes: list[int]) -> None:
         ((2, 3, 5, 6, 10), 8),
         ((2, 3, 5, 7, 6, 10, 14), 16),
     ]
+    corner_sets: dict[tuple[int, ...], set[tuple[int, ...]]] = {}
     for bases, exp_corners in base_specs:
         corners = {
-            tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bases)
-            for p in odd_primes
+            tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bases) for p in odd_primes
         }
         assert len(corners) == exp_corners, (bases, len(corners), exp_corners)
-        # For (2,3,5,30) verify all 8 corners have even parity; for (2,3,5,6,10) verify both hub relations
-        if bases == (2, 3, 5, 30):
-            assert all(sum(c) % 2 == 0 for c in corners)
-        if bases == (2, 3, 5, 6, 10):
-            assert all((c[0] ^ c[1] ^ c[3]) == 0 and (c[0] ^ c[2] ^ c[4]) == 0 for c in corners)
-        if bases == (2, 3, 5, 7, 6, 10, 14):
-            assert all(
-                (c[0] ^ c[1] ^ c[4]) == 0 and (c[0] ^ c[2] ^ c[5]) == 0 and (c[0] ^ c[3] ^ c[6]) == 0
-                for c in corners
-            )
+        corner_sets[bases] = corners
 
-    print("  OK: Demihypercubes (s=2..6), Hub-Join Beta theorem (k=1..4), and 12 Legendre base tuples verified.")
+    # Verify (2, 3, 4): exact face x_3 = 0, while N_4^(1/2)(p) = 1/p lifts finite points
+    assert all(c[2] == 0 for c in corner_sets[(2, 3, 4)])
+    assert all(pow(4, (p - 1) // 2, p) == 1 for p in odd_primes[:50])
+
+    # Cycle graphs C_s: edges (0, 1), (1, 2), ..., (s-1, 0) give even-weight cut space = h\gamma_s
+    for s, bases in [(3, (2, 3, 6)), (4, (2, 3, 5, 30))]:
+        c_edges = [(i, (i + 1) % s) for i in range(s)]
+        assert corner_sets[bases] == _cut_vectors_of_graph(s, c_edges)
+    c5_corners = {
+        tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in (2, 3, 5, 7, 210))
+        for p in odd_primes
+    }
+    assert c5_corners == _cut_vectors_of_graph(5, [(i, (i + 1) % 5) for i in range(5)])
+
+    # Hub-Join K_{1,1,k}: vertices 0 (root), 1 (hub p_0), and leaves 2..k+1 (p_1..p_k).
+    # Edge order matches b = (p_0, p_1..p_k, p_0*p_1..p_0*p_k):
+    # (0,1), (0,2)..(0,k+1), (1,2)..(1,k+1)
+    hub_tuples = {
+        1: (2, 3, 6),
+        2: (2, 3, 5, 6, 10),
+        3: (2, 3, 5, 7, 6, 10, 14),
+    }
+    for k, bases in hub_tuples.items():
+        k11k_edges = [(0, 1)] + [(0, j) for j in range(2, k + 2)] + [(1, j) for j in range(2, k + 2)]
+        assert corner_sets[bases] == _cut_vectors_of_graph(k + 2, k11k_edges), k
+
+    print("  OK: Demihypercubes, Hub-Join sharpness (6,10,15), CUT(C_s), and CUT(K_{1,1,k}) (k=1..3) verified.")
 
 
 # =============================================================================
 # Section 2: Exact Arithmetic Borwein Integrals & Eternal Non-Breaking Theorem
 # =============================================================================
+
 
 def exact_borwein_ratio(a_list: list[int]) -> Fraction:
     """Exact rational (2/pi) * int_0^inf sinc(x) * prod_{a in a_list} sinc(x / a) dx."""
@@ -225,26 +487,43 @@ def exact_borwein_ratio(a_list: list[int]) -> Fraction:
     return Fraction(1, 1) - (deficit_sum * prod_a / denom)
 
 
-def verify_section_2_borwein(primes: list[int], om: list[int]) -> Fraction:
-    print("[2/6] Verifying Exact Arithmetic Borwein Integrals & Eternal Non-Breaking Theorem...")
+def first_crossing_corner_deficit(a_list: list[int]) -> Fraction:
+    """Exact corner-simplex deficit prod(a_k)/(2^{n-1} n!) * (sum 1/a_k - 1)^n."""
+    s = sum(Fraction(1, a) for a in a_list)
+    a_max = max(a_list)
+    assert s > 1
+    assert s - Fraction(2, a_max) <= 1
+    n = len(a_list)
+    prod_a = 1
+    for a in a_list:
+        prod_a *= a
+    return Fraction(prod_a, (1 << (n - 1)) * math.factorial(n)) * ((s - 1) ** n)
 
-    # 2a. Classic Borwein-Borwein (2001) control: [3, 5, 7, 9, 11, 13, 15]
+
+def verify_section_2_borwein(
+    primes: list[int],
+    om: list[int],
+    closed_forms: dict[str, Decimal],
+) -> dict[str, Fraction]:
+    print("[2/6] Verifying Exact Borwein Integrals, Corner-Simplex Identity, & Eternal Families...")
+
+    # 2a. Classic Borwein-Borwein (2001) control
     classic = exact_borwein_ratio([3, 5, 7, 9, 11, 13, 15])
     assert classic == Fraction(467807924713440738696537864469, 467807924720320453655260875000)
 
     # 2b. All primes starting at 2: breaks at p_3 = 5 with exact deficit 1/21600
     assert exact_borwein_ratio([2, 3]) == 1
     def_p235 = Fraction(1, 1) - exact_borwein_ratio([2, 3, 5])
-    assert def_p235 == Fraction(1, 21600), def_p235
+    assert def_p235 == Fraction(1, 21600) == first_crossing_corner_deficit([2, 3, 5])
 
-    # 2c. Odd primes: equals 1 through p = 23 (8 consecutive primes!), breaks at p = 29
+    # 2c. Odd primes: equals 1 through p = 23, breaks at p = 29
     odd_8 = [3, 5, 7, 11, 13, 17, 19, 23]
     sum_odd_8 = sum(Fraction(1, p) for p in odd_8)
     assert sum_odd_8 == Fraction(111429982, 111546435) < 1
     assert exact_borwein_ratio(odd_8) == 1
-    odd_9 = odd_8 + [29]
+    odd_9 = [*odd_8, 29]
     def_odd29 = Fraction(1, 1) - exact_borwein_ratio(odd_9)
-    assert def_odd29 > 0
+    assert def_odd29 == first_crossing_corner_deficit(odd_9)
     assert len(str(def_odd29.numerator)) == 70 and len(str(def_odd29.denominator)) == 82
     assert abs(float(def_odd29) - 1.820134830668e-12) < 1e-22
     cf_odd29 = pure_cf_of_fraction(def_odd29)
@@ -257,7 +536,8 @@ def verify_section_2_borwein(primes: list[int], om: list[int]) -> Fraction:
     assert sum_s12 == Fraction(15271237, 15315300) < 1
     assert exact_borwein_ratio(semis[:12]) == 1
     def_s13 = Fraction(1, 1) - exact_borwein_ratio(semis[:13])
-    assert def_s13 > 0 and len(str(def_s13.numerator)) == 73 and len(str(def_s13.denominator)) == 92
+    assert def_s13 == first_crossing_corner_deficit(semis[:13])
+    assert len(str(def_s13.numerator)) == 73 and len(str(def_s13.denominator)) == 92
     assert abs(float(def_s13) - 4.462136896889e-19) < 1e-29
 
     # 2e. 3-almost primes: holds through k = 95 (a_95 = 399), breaks at k = 96 (a_96 = 402)
@@ -267,284 +547,382 @@ def verify_section_2_borwein(primes: list[int], om: list[int]) -> Fraction:
     assert a3[94] == 399 and a3[95] == 402
     assert s3_95 < 1 < s3_96
 
-    # 2f. Multiplicative Fibonacci: exact critical sum = 1 at [2, 3, 6], breaks at 18 with exact deficit 1/31104
+    # 2f. Multiplicative Fibonacci: exact critical sum = 1 at [2, 3, 6], breaks at 18
     assert sum(Fraction(1, x) for x in [2, 3, 6]) == 1
     assert exact_borwein_ratio([2, 3, 6]) == 1
     def_fm4 = Fraction(1, 1) - exact_borwein_ratio([2, 3, 6, 18])
-    assert def_fm4 == Fraction(1, 31104), def_fm4
+    assert def_fm4 == Fraction(1, 31104) == first_crossing_corner_deficit([2, 3, 6, 18])
 
-    # 2g. Eternal Non-Breaking Theorem: rigorous upper bounds < 1 for all 6 infinite families
-    #     Powerful n >= 4: prod_p (1 + 1/(p(p-1))) - 1 = zeta(2)*zeta(3)/zeta(6) - 1 = 315*zeta(3)/(2*pi^4) - 1
-    #     Compute zeta(3) to 30 digits in pure Python via Euler acceleration / direct sum + integral bound
-    getcontext().prec = 50
-    # Powerful upper bound via exact Euler product:
-    # For p <= 5000: prod (1 + 1/(p(p-1))); tail prod_{p>5000} (1 + 1/(p(p-1))) < exp(sum_{n>5000} 1/(n(n-1))) = exp(1/5000)
-    prod_pow = Decimal(1)
-    for p in primes:
-        prod_pow *= Decimal(1) + Decimal(1) / Decimal(p * (p - 1))
-    pow_lower = prod_pow - Decimal(1)
-    pow_upper = prod_pow * (Decimal(1) / Decimal(primes[-1])).exp() - Decimal(1)
-    assert Decimal("0.9435") < pow_lower < pow_upper < Decimal("0.9438") < Decimal(1)
+    # 2g. Eternal Non-Breaking Theorem: closed forms & rigorous tail brackets < 1
+    #     (i) Powerful n >= 4: 315 * zeta(3) / (2 * pi^4) - 1
+    with localcontext() as ctx:
+        ctx.prec = 60
+        pi_d = decimal_pi(60)
+        z3 = decimal_zeta(3, 60)
+        pow_exact = (Decimal(315) * z3) / (Decimal(2) * (pi_d**4)) - Decimal(1)
+        assert abs(pow_exact - Decimal("0.9435964368207592050570703626")) < Decimal("1e-26")
 
-    # Factorials n! >= 2: e - 2 < 0.7183 < 1
+    #     (ii) Factorials n! >= 2: e - 2
     e_sum = sum(Fraction(1, math.factorial(n)) for n in range(2, 25)) + Fraction(2, math.factorial(25))
     assert e_sum < Fraction(72, 100) < 1
 
-    # Squares n^2 >= 4: pi^2/6 - 1 < 0.645 < 1 (exact upper bound via sum_{n=2}^{500} 1/n^2 + 1/500)
+    #     (iii) Squares n^2 >= 4: pi^2/6 - 1
     sq_ub = sum(Fraction(1, n * n) for n in range(2, 501)) + Fraction(1, 500)
     assert sq_ub < Fraction(65, 100) < 1
 
-    # Primorials P_n: sum_{k=1}^{15} 1/P_k + 2/P_15 < 0.706 < 1
+    #     (iv) Primorials P_n: sum_{k=1}^{15} 1/P_k + 2/P_15 < 0.705231 < 1
     pr_ub = Fraction(0, 1)
-    P = 1
+    primorial = 1
     for p in primes[:15]:
-        P *= p
-        pr_ub += Fraction(1, P)
-    pr_ub += Fraction(2, P)
-    assert pr_ub < Fraction(71, 100) < 1
+        primorial *= p
+        pr_ub += Fraction(1, primorial)
+    pr_ub += Fraction(2, primorial)
+    assert pr_ub < Fraction(705231, 1000000) < 1
 
-    # Consecutive prime products p_n p_{n+1}: tail bounded by sum_{n >= p_2000} 1/n^2 < 1/p_2000
-    cp2_ub = sum(1.0 / (primes[i] * primes[i + 1]) for i in range(2000)) + 1.0 / primes[2000]
-    assert 0.300 < cp2_ub < 0.303 < 1.0
+    #     (v) Consecutive prime products sum_{n>=1} 1/(p_n p_{n+1}) over primes <= 3*10^6 + tail bound
+    #         Tail bound: for p_n >= P_last >= 5, sum_{n >= M} 1/(p_n p_{n+1}) < sum_{m >= P_last, gcd(m,6)=1} 1/m^2 < 1/(3*(P_last - 7))
+    cp2_lo = sum(1.0 / (primes[i] * primes[i + 1]) for i in range(len(primes) - 1))
+    p_last = primes[-1]
+    cp2_tail = 1.0 / (3.0 * (p_last - 7))
+    cp2_ub = cp2_lo + cp2_tail
+    assert 0.3010931 < cp2_lo < cp2_ub < 0.3010934
+    assert cp2_ub < 1.0
 
-    # Achilles: strictly subset of powerful \ squares => sum < pow_upper - (pi^2/6 - 1) < 0.30 < 1
-    powerful, achilles = generate_powerful_and_achilles(300000)
-    ach_emp = sum(1.0 / a for a in achilles)
-    assert 0.066 < ach_emp < 0.070 < float(pow_upper) - 0.644 < 1.0
+    #     (vi) Achilles reciprocal sum: exact closed form verified to >= 25 digits
+    ach_exact = closed_forms["achilles_reciprocal_sum"]
+    ach_ref = Decimal("0.0691320684158143383627190420")
+    assert abs(ach_exact - ach_ref) < Decimal("1e-25"), (ach_exact, ach_ref)
+    _powerful, achilles_300k = generate_powerful_and_achilles(300000)
+    ach_trunc = sum(1.0 / a for a in achilles_300k)
+    assert 0.06727 < ach_trunc < 0.06728 < float(ach_exact) < 1.0
 
     print(
-        f"  OK: Borwein breaks verified (p=5: 1/21600, odd p=29: {float(def_odd29):.4e}, "
-        f"semi s=35: {float(def_s13):.4e}, 3-almost a_96=402, fib_mult 18: 1/31104) + 6 eternal families < 1."
+        f"  OK: Borwein breaks (1/21600, 1/31104, odd p=29, semi s=35, a_96=402), "
+        f"Achilles={str(ach_exact)[:18]}..., consec primes in [{cp2_lo:.7f}, {cp2_ub:.7f}]."
     )
-    return def_odd29
+    return {
+        "borwein_primes_235": def_p235,
+        "borwein_fib_mult_18": def_fm4,
+        "borwein_odd_primes_29": def_odd29,
+        "borwein_semiprimes_35": def_s13,
+    }
 
 
 # =============================================================================
-# Section 3: Revolution Volume, Arc Variation, Model-A rho_1=-1/3, 3D Planes
+# Section 3: Exact Disk Volume, LO-S Bias, Weyl Theorems, & Anti-Randomness CSV
 # =============================================================================
 
-def verify_section_3_anti_randomness(primes: list[int], om: list[int]) -> None:
-    print("[3/6] Verifying Revolution-Volume Identity, Model-A rho_1=-1/3, Weyl ArcTV & 3D Torus Planes...")
 
-    # 3a. Exact finite-N disk volume identity:
-    #     V_disk/pi = (1/(N-1)) sum (X_k^2 + X_k X_{k+1} + X_{k+1}^2)/3
-    #     verify against E[X^2] - (1/3)(1 - rho_1)*Var(X) on arithmetic sequences
-    N = 1000
-    odd_p = [p for p in primes if p > 2][:N]
-    powerful, achilles = generate_powerful_and_achilles(300000)
+def _linear_fixed_point_stats(alpha_int: int, scale: int, n: int) -> tuple[float, float, float]:
+    """Compute (V_disk/pi, ArcTV, rho1(c)) for {k * alpha} in exact integer arithmetic."""
+    xs = [((k * alpha_int) % scale) / float(scale) for k in range(1, n + 1)]
+    v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n - 1)) / (n - 1)
+    arc_tv = sum(abs(xs[i + 1] - xs[i]) for i in range(n - 1)) / (n - 1)
+    r = 0
+    cs: list[int] = []
+    for k in range(1, n + 1):
+        s = r + ((k * alpha_int) % scale)
+        if s >= scale:
+            c = 1
+            r = s - scale
+        else:
+            c = 0
+            r = s
+        cs.append(c)
+    mc = sum(cs) / n
+    vc = sum((c - mc) ** 2 for c in cs) / n
+    rho1_c = (sum((cs[i] - mc) * (cs[i + 1] - mc) for i in range(n - 1)) / (n - 1)) / vc
+    return v_disk, arc_tv, rho1_c
+
+
+def _quadratic_fixed_point_stats(alpha_int: int, scale: int, n: int) -> tuple[float, float, float]:
+    """Compute (V_disk/pi, ArcTV, rho1(c)) for {k^2 * alpha} in exact integer arithmetic."""
+    xs = [((k * k * alpha_int) % scale) / float(scale) for k in range(1, n + 1)]
+    v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n - 1)) / (n - 1)
+    arc_tv = sum(abs(xs[i + 1] - xs[i]) for i in range(n - 1)) / (n - 1)
+    r = 0
+    cs: list[int] = []
+    for k in range(1, n + 1):
+        s = r + ((k * k * alpha_int) % scale)
+        if s >= scale:
+            c = 1
+            r = s - scale
+        else:
+            c = 0
+            r = s
+        cs.append(c)
+    mc = sum(cs) / n
+    vc = sum((c - mc) ** 2 for c in cs) / n
+    rho1_c = (sum((cs[i] - mc) * (cs[i + 1] - mc) for i in range(n - 1)) / (n - 1)) / vc
+    return v_disk, arc_tv, rho1_c
+
+
+def verify_section_3_anti_randomness(primes: list[int]) -> None:
+    print("[3/6] Verifying Exact E^tr/MSSD Identity, LO-S Prime Bias, Weyl Theorems, & CSV Reproducibility...")
+
+    # 3a. Exact zero-error identity V_disk/pi == E_N^{tr}[X^2] - (1/6) MSSD_N
+    n_seq = 1000
+    odd_p = [p for p in primes if p >= _FIRST_ODD_PRIME]
+    _powerful, achilles = generate_powerful_and_achilles(300000)
 
     def sqrt_f(x: int) -> float:
         r = math.isqrt(x)
         return 0.0 if r * r == x else math.sqrt(x) - r
 
     seqs = {
-        "N2_inv_p": [pow(pow(2, -1, p), p, p) / p for p in odd_p],
-        "N2_half_p": [pow(2, (p - 1) // 2, p) / p for p in odd_p],
-        "sqrt_consec_p2": [sqrt_f(primes[i] * primes[i + 1]) for i in range(N)],
-        "sqrt_powerful": [sqrt_f(a) for a in powerful[:N]],
-        "sqrt_achilles": [sqrt_f(a) for a in achilles[:N]],
-        "weyl_phi": [(k * ((1.0 + math.sqrt(5.0)) / 2.0)) % 1.0 for k in range(1, N + 1)],
-        "weyl_sqrt2": [(k * math.sqrt(2.0)) % 1.0 for k in range(1, N + 1)],
+        "N2_inv_p": [pow(pow(2, -1, p), p, p) / p for p in odd_p[:n_seq]],
+        "N2_half_p": [pow(2, (p - 1) // 2, p) / p for p in odd_p[:n_seq]],
+        "sqrt_achilles": [sqrt_f(a) for a in achilles[:n_seq]],
+        "weyl_phi": [(k * ((1.0 + math.sqrt(5.0)) / 2.0)) % 1.0 for k in range(1, n_seq + 1)],
     }
 
     for name, xs in seqs.items():
         m = len(xs)
         v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(m - 1)) / (m - 1)
-        mu = sum(xs) / m
-        ex2 = sum(x * x for x in xs) / m
-        var = ex2 - mu * mu
-        if var > 1e-12:
-            cov1 = sum((xs[i] - mu) * (xs[i + 1] - mu) for i in range(m - 1)) / (m - 1)
-            rho1 = cov1 / var
-        else:
-            rho1 = 0.0
-        v_id = ex2 - (1.0 - rho1) * var / 3.0
-        assert abs(v_disk - v_id) < 1e-3, (name, v_disk, v_id)
-
-        arc_tv = sum(abs(xs[i + 1] - xs[i]) for i in range(m - 1)) / (m - 1)
+        e_tr = (sum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (m - 1)
+        mssd = sum((xs[i + 1] - xs[i]) ** 2 for i in range(m - 1)) / (m - 1)
+        assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14, (name, v_disk, e_tr - mssd / 6.0)
         if name == "N2_inv_p":
-            assert abs(v_disk - 0.25) < 2e-3 and arc_tv < 1e-3
-        elif name == "N2_half_p":
-            assert abs(v_disk - 5.0 / 12.0) < 0.02 and abs(arc_tv - 0.5) < 0.08
+            assert abs(v_disk - 0.25) < 2e-3
         elif name == "sqrt_achilles":
-            assert abs(v_disk - 11.0 / 36.0) < 0.015 and abs(arc_tv - 1.0 / 3.0) < 0.015
-        elif name == "weyl_phi":
-            alpha = (math.sqrt(5.0) - 1.0) / 2.0
-            assert abs(arc_tv - 2.0 * alpha * (1.0 - alpha)) < 1e-3
-        elif name == "weyl_sqrt2":
-            alpha = math.sqrt(2.0) - 1.0
-            assert abs(arc_tv - 2.0 * alpha * (1.0 - alpha)) < 1e-3
+            assert abs(v_disk - 11.0 / 36.0) < 0.015
 
-    # 3b. Exact Model-A carry-autocorrelation theorem: rho_1(c) = -1/3, rho_h(c) = 0 (h >= 2)
-    #     Verify exact 1-dependent descent identity c_k == (r_k < r_{k-1}) and Monte Carlo convergence
+    # 3b. Conditional 5/12 vs real Lemke Oliver--Soundararajan (2016) bias in N_2^{(1/2)}(p)
+    #     Report N = 2000, 50000, 100000 and explicitly assert negative bias rho1 < -0.09, V_disk/pi < 0.410 < 5/12
+    for n_los in (2000, 50000, 100000):
+        ps = odd_p[:n_los]
+        xs = [pow(2, (p - 1) // 2, p) / p for p in ps]
+        v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n_los - 1)) / (n_los - 1)
+        mu = sum(xs) / n_los
+        var = sum(x * x for x in xs) / n_los - mu * mu
+        rho1 = (sum((xs[i] - mu) * (xs[i + 1] - mu) for i in range(n_los - 1)) / (n_los - 1)) / var
+        e_tr = (sum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (n_los - 1)
+        mssd = sum((xs[i + 1] - xs[i]) ** 2 for i in range(n_los - 1)) / (n_los - 1)
+        assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14
+        assert abs(v_disk - (5.0 + rho1) / 12.0) < 2e-3, (n_los, v_disk, rho1)
+        assert -0.16 < rho1 < -0.09, (n_los, rho1)
+        assert -1.6 < rho1 * math.log(ps[-1]) < -1.3, (n_los, rho1 * math.log(ps[-1]))
+        assert v_disk < 0.410
+        assert (_FIVE_TWELFTHS - v_disk) > 0.007
+
+    # 3c. New Linear & Quadratic Weyl Theorems (exact fixed-point arithmetic at N = 100,000)
+    scale = 10**30
+    phi_m1 = (math.isqrt(5 * scale * scale) - scale) // 2
+    sqrt2_m1 = math.isqrt(2 * scale * scale) - scale
+    n_weyl = 100000
+    for a_int in (phi_m1, sqrt2_m1):
+        alpha = a_int / float(scale)
+        v_d, arc_tv, rho1_c = _linear_fixed_point_stats(a_int, scale, n_weyl)
+        assert abs(v_d - (1.0 / 3.0 - alpha * (1.0 - alpha) / 6.0)) < 1e-4
+        assert abs(arc_tv - 2.0 * alpha * (1.0 - alpha)) < 1e-4
+        assert abs(rho1_c - (-2.0 * alpha * (1.0 - alpha))) < 5e-3
+
+    # Quadratic Weyl stealth-order theorem for {k^2 * phi}: V_disk/pi -> 11/36, ArcTV -> 1/3, rho1(c) -> -1/3
+    v_dq, arc_q, rho1_q = _quadratic_fixed_point_stats(phi_m1, scale, n_weyl)
+    assert abs(v_dq - 11.0 / 36.0) < 1e-3
+    assert abs(arc_q - 1.0 / 3.0) < 1e-3
+    assert abs(rho1_q - (-1.0 / 3.0)) < 5e-3
+
+    # Counterexample distinguishing rho1(c) = 2*E|X_k + X_{k+1} - 1| - 1 from -ArcTV:
+    # For Y = 1 - X with X ~ U[0,1), E|X + Y - 1| = 0 => rho1(c) = -1, while ArcTV_pair = E|1 - 2X| = 1/2.
+    rng_ce = random.Random(17)
+    r_ce = 0.0
+    cs_ce: list[int] = []
+    arc_pair = 0.0
+    n_ce = 50000
+    prev_x = 0.0
+    for step in range(n_ce):
+        if step % 2 == 0:
+            x = rng_ce.random()
+            prev_x = x
+        else:
+            x = 1.0 - prev_x
+            arc_pair += abs(x - prev_x)
+        s = r_ce + x
+        c = 1 if s >= 1.0 else 0
+        r_ce = s - c
+        cs_ce.append(c)
+    mc_ce = sum(cs_ce) / n_ce
+    vc_ce = sum((c - mc_ce) ** 2 for c in cs_ce) / n_ce
+    even_cov = sum((cs_ce[i] - mc_ce) * (cs_ce[i + 1] - mc_ce) for i in range(0, n_ce - 1, 2)) / (n_ce // 2)
+    assert abs((even_cov / vc_ce) - (-1.0)) < 0.02
+    assert abs((arc_pair / (n_ce // 2)) - 0.5) < 0.01
+
+    # 3d. Model-A carry descent identity c_k == (r_k < r_{k-1}), rho_1 = -1/3, rho_{2,3} = 0
     rng = random.Random(20261207)
-    M = 100000
+    m_mc = 100000
     r = 0.0
-    cs: list[int] = []
-    for _ in range(M):
+    cs_mc: list[int] = []
+    for _ in range(m_mc):
         x = rng.random()
         s = r + x
         c = 1 if s >= 1.0 else 0
         r_new = s - c
         assert c == (1 if r_new < r else 0)
         r = r_new
-        cs.append(c)
-    mc = sum(cs) / M
-    vc = sum((c - mc) ** 2 for c in cs) / M
+        cs_mc.append(c)
+    mc = sum(cs_mc) / m_mc
+    vc = sum((c - mc) ** 2 for c in cs_mc) / m_mc
     for lag, target in [(1, -1.0 / 3.0), (2, 0.0), (3, 0.0)]:
-        cov = sum((cs[i] - mc) * (cs[i + lag] - mc) for i in range(M - lag)) / (M - lag)
-        rho = cov / vc
-        assert abs(rho - target) < 0.015, (lag, rho, target)
+        cov = sum((cs_mc[i] - mc) * (cs_mc[i + lag] - mc) for i in range(m_mc - lag)) / (m_mc - lag)
+        assert abs((cov / vc) - target) < 0.015
 
-    # 3c. Exact 3D torus plane relations for Quadratic Weyl {k^2 * alpha} and RANDU!
-    #     Quadratic Weyl: X_{k+2} - 2 X_{k+1} + X_k == 2*alpha (mod 1) identically!
-    getcontext().prec = 50
-    phi_d = (Decimal(1) + Decimal(5).sqrt()) / Decimal(2)
-    two_phi_mod1 = (Decimal(2) * phi_d) % Decimal(1)
-    max_qw_err = Decimal(0)
-    for k in range(1, 5000):
-        x0 = (Decimal(k * k) * phi_d) % Decimal(1)
-        x1 = (Decimal((k + 1) ** 2) * phi_d) % Decimal(1)
-        x2 = (Decimal((k + 2) ** 2) * phi_d) % Decimal(1)
-        res = (x2 - Decimal(2) * x1 + x0 - two_phi_mod1) % Decimal(1)
-        err = min(res, Decimal(1) - res)
-        if err > max_qw_err:
-            max_qw_err = err
-    assert max_qw_err < Decimal("1e-35"), max_qw_err
+    # 3e. Exact 3D torus plane relations for {k^2 * phi} and RANDU
+    with localcontext() as ctx:
+        ctx.prec = 50
+        phi_d = (Decimal(1) + Decimal(5).sqrt()) / Decimal(2)
+        two_phi_mod1 = (Decimal(2) * phi_d) % Decimal(1)
+        max_qw_err = Decimal(0)
+        for k in range(1, 5000):
+            x0 = (Decimal(k * k) * phi_d) % Decimal(1)
+            x1 = (Decimal((k + 1) ** 2) * phi_d) % Decimal(1)
+            x2 = (Decimal((k + 2) ** 2) * phi_d) % Decimal(1)
+            res = (x2 - Decimal(2) * x1 + x0 - two_phi_mod1) % Decimal(1)
+            err = min(res, Decimal(1) - res)
+            max_qw_err = max(max_qw_err, err)
+        assert max_qw_err < Decimal("1e-35"), max_qw_err
 
-    #     RANDU (IBM 1968): x_{k+1} = 65539 x_k mod 2^31 => x_{k+2} - 6 x_{k+1} + 9 x_k == 0 (mod 2^31)!
-    #     Proof: 65539 = 2^16 + 3 => (65539 - 3)^2 = 2^32 == 0 (mod 2^31) => x_{k+2} - 6 x_{k+1} + 9 x_k == 0!
     assert (65539 - 3) ** 2 % (1 << 31) == 0
     xr = 1
-    r_seq = []
+    r_seq: list[int] = []
     for _ in range(5000):
         xr = (65539 * xr) & 0x7FFFFFFF
         r_seq.append(xr)
     for i in range(len(r_seq) - 2):
         assert (r_seq[i + 2] - 6 * r_seq[i + 1] + 9 * r_seq[i]) % (1 << 31) == 0
 
-    print("  OK: Disk-volume identity, Model-A descent rho_1=-1/3 & rho_2,3=0, Weyl ArcTV, and 3D plane equations verified.")
+    # 3f. Reproducibility check against `antirandom_table.py` and committed CSV SHA-256
+    if str(PAPER_DIR) not in sys.path:
+        sys.path.insert(0, str(PAPER_DIR))
+    import antirandom_table
+
+    assert CSV_PATH.is_file(), f"Missing committed CSV: {CSV_PATH}"
+    expected_csv = antirandom_table.render_csv(antirandom_table.build_antirandom_rows())
+    actual_csv = CSV_PATH.read_text(encoding="utf-8")
+    assert actual_csv == expected_csv, "paper14_antirandom_table.csv does not match deterministic generator"
+    csv_sha = hashlib.sha256(actual_csv.encode("utf-8")).hexdigest()
+    assert csv_sha == "a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856", csv_sha
+
+    print("  OK: E^tr/MSSD, LO-S bias, linear/quadratic Weyl theorems, 3D planes, & CSV sha256 verified.")
 
 
 # =============================================================================
-# Section 4: Eternal Finite-Slip Polygon Locking Theorem & Exact Slip Counts
+# Section 4: Eternal Finite-Slip Polygon Locking Theorem & Exact Closed Forms
 # =============================================================================
 
-def decimal_pi(prec: int = 70) -> Decimal:
-    """Pure-Python Chudnovsky / Machin formula for pi to `prec` decimal digits."""
-    getcontext().prec = prec + 10
 
-    def arctan_inv(m: int) -> Decimal:
-        # arctan(1/m) = sum_{k>=0} (-1)^k / ((2k+1) m^{2k+1})
-        m2 = m * m
-        term = Decimal(1) / Decimal(m)
-        total = term
-        k = 1
-        while True:
-            term = -term / Decimal(m2)
-            add = term / Decimal(2 * k + 1)
-            if abs(add) < Decimal(10) ** (-(prec + 6)):
-                break
-            total += add
-            k += 1
-        return total
+def verify_section_4_polygon_locking(
+    primes: list[int],
+    closed_forms: dict[str, Decimal],
+) -> None:
+    print("[4/6] Verifying Eternal Polygon Locking, tex:493 Numbers, & Closed Forms...")
 
-    pi_val = Decimal(4) * (Decimal(4) * arctan_inv(5) - arctan_inv(239))
-    getcontext().prec = prec
-    return +pi_val
+    with localcontext() as ctx:
+        ctx.prec = 60
+        pi_d = decimal_pi(60)
+        two_pi = Decimal(2) * pi_d
 
+        odd_primes = [p for p in primes if p >= _FIRST_ODD_PRIME]
+        p_cut = odd_primes[1999]  # 17393
+        s_part = Decimal(0)
+        r_a = Decimal(0)
+        slips_p: list[tuple[int, int]] = []
+        s_at_3 = Decimal(0)
+        s_at_4 = Decimal(0)
+        r_at_4 = Decimal(0)
 
-def decimal_sin(x: Decimal, prec: int = 70) -> Decimal:
-    getcontext().prec = prec + 10
-    x2 = x * x
-    term = x
-    total = x
-    k = 1
-    while True:
-        term = -term * x2 / Decimal((2 * k) * (2 * k + 1))
-        if abs(term) < Decimal(10) ** (-(prec + 6)):
-            break
-        total += term
-        k += 1
-    getcontext().prec = prec
-    return +total
+        for idx, p in enumerate(odd_primes[:2000], 1):
+            val = (Decimal(p) / two_pi) * decimal_sin(two_pi / Decimal(p), 55)
+            s_part += Decimal(1) - val
+            s = r_a + val
+            c = 1 if s >= Decimal(1) else 0
+            r_a = s - Decimal(c)
+            if c == 0:
+                slips_p.append((idx, p))
+            if idx == 3:
+                s_at_3 = s_part
+            if idx == 4:
+                s_at_4 = s_part
+                r_at_4 = r_a
 
+        tail_ub = (Decimal(2) * pi_d * pi_d / Decimal(3)) / Decimal(p_cut)
+        d_lo = s_part
+        d_hi = s_part + tail_ub
+        assert Decimal("1.159107") < d_lo < d_hi < Decimal("1.159486")
+        assert slips_p == [(1, 3), (4, 11)], slips_p
 
-def verify_section_4_polygon_locking(primes: list[int], om: list[int]) -> Decimal:
-    print("[4/6] Verifying Eternal Finite-Slip Polygon Locking Theorem (Primes, Integers, Semiprimes, Squares)...")
-    pi_d = decimal_pi(60)
-    two_pi = Decimal(2) * pi_d
+        # Assert ALL four numbers fixed in tex:493!
+        assert abs(s_at_3 - Decimal("0.9586501841")) < Decimal("1e-9"), s_at_3
+        assert abs(s_at_4 - Decimal("1.0121479402")) < Decimal("1e-9"), s_at_4
+        assert abs(r_at_4 - Decimal("0.9878520598")) < Decimal("1e-9"), r_at_4
+        rem_def_ub = d_hi - s_at_4
+        rem_exact = closed_forms["D_poly_odd_primes"] - s_at_4
+        assert Decimal("0.146") < rem_exact < rem_def_ub < Decimal("0.14734") < r_at_4
+        assert abs(rem_exact - Decimal("0.1469946203")) < Decimal("1e-9"), rem_exact
 
-    # Rigorous pure-Python verification of D_poly(odd primes) using first 2000 odd primes + exact tail bound!
-    # For every n >= 3: 0 < 1 - (n/(2*pi)) sin(2*pi/n) < (2*pi)^2 / (6 n^2) = 2*pi^2 / (3 n^2)
-    odd_primes = primes[1:]  # p >= 3
-    p_cut = odd_primes[1999]  # 2000th odd prime = 17393
-    s_part = Decimal(0)
-    r_a = Decimal(0)
-    slips_p: list[tuple[int, int]] = []
-    for idx, p in enumerate(odd_primes[:2000], 1):
-        val = (Decimal(p) / two_pi) * decimal_sin(two_pi / Decimal(p), 50)
-        s_part += Decimal(1) - val
-        s = r_a + val
-        c = 1 if s >= Decimal(1) else 0
-        r_a = s - Decimal(c)
-        if c == 0:
-            slips_p.append((idx, p))
+        # Verify closed forms to >= 25 digits
+        assert abs(closed_forms["D_poly_odd_primes"] - Decimal("1.15914256051465448527528759")) < Decimal("1e-25")
+        assert abs(closed_forms["D_poly_integers_ge3"] - Decimal("2.36097130234127516362559286")) < Decimal("1e-25")
+        assert abs(closed_forms["D_poly_squares_ge4"] - Decimal("0.49161317055905920160683273")) < Decimal("1e-25")
 
-    # Rigorous upper bound on remaining infinite prime tail:
-    # sum_{p > p_cut} 2*pi^2 / (3 p^2) < (2*pi^2/3) * sum_{n > p_cut} 1/n^2 < (2*pi^2/3) / p_cut
-    tail_ub = (Decimal(2) * pi_d * pi_d / Decimal(3)) / Decimal(p_cut)
-    D_lo = s_part
-    D_hi = s_part + tail_ub
-    # Proves UNCONDITIONALLY 1 < D_poly < 2, and since slip #2 already occurred at idx 4 (p=11)
-    # with remaining deficit after p=11 strictly < r_a(4) < 1, ZERO further slips can EVER occur!
-    assert Decimal("1.158") < D_lo < D_hi < Decimal("1.160")
-    assert slips_p == [(1, 3), (4, 11)], slips_p
-    # Rigorous check that remaining sum after p=11 is strictly < r_a at step 4 (guarantees eternal c_k=1 for k>=5!)
-    r_at_4 = Decimal(0)
-    s_first_4 = Decimal(0)
-    for p in odd_primes[:4]:
-        val = (Decimal(p) / two_pi) * decimal_sin(two_pi / Decimal(p), 50)
-        s_first_4 += Decimal(1) - val
-        s = r_at_4 + val
-        r_at_4 = s - (Decimal(1) if s >= 1 else Decimal(0))
-    rem_def_ub = D_hi - s_first_4
-    assert rem_def_ub < r_at_4, (rem_def_ub, r_at_4)
-
-    # Also verify exact eternal slip counts on integers (3), semiprimes (1), squares (1)!
-    def check_family_slips(seq: list[int], expected_slips: list[tuple[int, int]], expected_ceil: int) -> None:
+    # Verify slip counts on integers (3), semiprimes up to 3*10^6 (1), squares (1)
+    def check_family_slips(
+        seq: list[int],
+        expected_slips: list[tuple[int, int]],
+        expected_ceil: int,
+    ) -> tuple[float, float]:
         r_cur = 0.0
         slips: list[tuple[int, int]] = []
         tot = 0.0
+        two_pi_f = 2.0 * math.pi
         for idx, n in enumerate(seq, 1):
-            val = (n / (2.0 * math.pi)) * math.sin(2.0 * math.pi / n)
-            tot += 1.0 - val
+            if n < _SMALL_SIN_CUTOFF:
+                val = (n / two_pi_f) * math.sin(two_pi_f / n)
+                eps = 1.0 - val
+            else:
+                u2 = (two_pi_f / n) ** 2
+                eps = u2 / 6.0 * (1.0 - u2 / 20.0 * (1.0 - u2 / 42.0))
+                val = 1.0 - eps
+            tot += eps
             s = r_cur + val
             c = 1 if s >= 1.0 else 0
             r_cur = s - c
             if c == 0:
                 slips.append((idx, n))
-        # Tail bound < (2*pi^2/3) / seq[-1]
-        tb = (2.0 * math.pi ** 2 / 3.0) / seq[-1]
+        tb = (2.0 * math.pi**2 / 3.0) / seq[-1]
         assert math.ceil(tot) == math.ceil(tot + tb) == expected_ceil, (tot, tot + tb, expected_ceil)
         assert slips == expected_slips, (slips, expected_slips)
+        return tot, tot + tb
 
-    semis = [n for n in range(4, 10001) if om[n] == 2]
+    # Generate all semiprimes <= 3*10^6 directly from primes
+    n_semi_max = 3_000_000
+    semis_list: list[int] = []
+    for i, p in enumerate(primes):
+        if p * p > n_semi_max:
+            break
+        lim_q = n_semi_max // p
+        for j in range(i, len(primes)):
+            q = primes[j]
+            if q > lim_q:
+                break
+            semis_list.append(p * q)
+    semis_list.sort()
+
     check_family_slips(list(range(3, 25000)), [(1, 3), (3, 5), (16, 18)], 3)
-    check_family_slips(semis, [(1, 4)], 1)
+    semi_lo, semi_hi = check_family_slips(semis_list, [(1, 4)], 1)
+    assert 0.864472 < semi_lo < semi_hi < 0.864475, (semi_lo, semi_hi)
     check_family_slips([n * n for n in range(2, 5000)], [(1, 4)], 1)
 
     print(
-        f"  OK: Unconditional eternal polygon locking proved: odd primes 2 slips [(1,3),(4,11)] "
-        f"(D in [{float(D_lo):.6f}, {float(D_hi):.6f}]), integers 3 slips [(1,3),(3,5),(16,18)], "
-        f"semiprimes 1 slip, squares 1 slip."
+        f"  OK: Polygon locking verified; tex:493 tail={float(rem_exact):.6f} (<0.14734 < r_4={float(r_at_4):.6f}); "
+        f"semiprimes in [{semi_lo:.6f}, {semi_hi:.6f}]."
     )
-    return D_lo
 
 
 # =============================================================================
 # Section 5: Geometric Integer Feedback (Pythagorean 24-Divisibility & N_b^[2])
 # =============================================================================
+
 
 def verify_section_5_geometric_feedback(primes: list[int]) -> None:
     print("[5/6] Verifying Pythagorean Prime-Area 24-Divisibility & Modular Feedback...")
@@ -560,53 +938,153 @@ def verify_section_5_geometric_feedback(primes: list[int]) -> None:
             eq2_2 += 1
     assert g_all == 24
     assert eq2_2 / (len(odd_p) - 1) < 0.03
-    print(f"  OK: 24 | p_n p_{{n+1}}(p_{{n+1}}^2 - p_n^2) for all 399 pairs (gcd=24); N_2^[2]=N_2 collapses to {eq2_2}/{len(odd_p)-1}.")
+    print(f"  OK: 24 | p_n p_{{n+1}}(p_{{n+1}}^2 - p_n^2) for 399 pairs (gcd=24); collapse {eq2_2}/{len(odd_p)-1}.")
 
 
 # =============================================================================
-# Section 6: Secondary Differential Cross-Check Against `ceexp` (Dual Backend)
+# Section 6: Secondary Differential Cross-Check & JSON Certificate Verification
 # =============================================================================
 
-def verify_section_6_ceexp_crosscheck(def_odd29: Fraction) -> None:
-    print("[6/6] Secondary differential cross-check against `ceexp` (default & force_stdlib)...")
+
+def build_certificates(
+    closed_forms: dict[str, Decimal],
+    borwein_deficits: dict[str, Fraction],
+) -> dict[str, object]:
+    """Build deterministic `ceexp` strict-maximal certificates across both backends."""
     repo_src = Path(__file__).resolve().parents[2] / "src"
     if repo_src.is_dir() and str(repo_src) not in sys.path:
         sys.path.insert(0, str(repo_src))
     from ceexp import _backend, certify_rational_interval, verify_certificate
 
-    # Cross-check exact rational Borwein breakdown deficits: all primes (1/21600), fib_mult (1/31104), odd primes (p=29)
-    cases = [
-        ("borwein_primes_235", Fraction(1, 21600), Fraction(1, 21600)),
-        ("borwein_fib_mult_18", Fraction(1, 31104), Fraction(1, 31104)),
-        ("borwein_odd_primes_29", def_odd29, def_odd29),
-    ]
-    for label, lo, hi in cases:
-        oracle_cf = tuple(pure_cf_of_fraction(lo))
-        c_def = certify_rational_interval("continued_fraction", lo, hi)
+    certs_out: dict[str, object] = {}
+
+    # Exact rational Borwein breakdown deficits
+    for label, frac in borwein_deficits.items():
+        oracle_cf = tuple(pure_cf_of_fraction(frac))
+        c_def = certify_rational_interval("continued_fraction", frac, frac)
         assert verify_certificate(c_def, strict_maximal=True).ok
         assert c_def.terms == oracle_cf
         with _backend.force_stdlib():
-            c_std = certify_rational_interval("continued_fraction", lo, hi)
+            c_std = certify_rational_interval("continued_fraction", frac, frac)
             assert verify_certificate(c_std, strict_maximal=True).ok
             assert c_std.terms == oracle_cf
             assert c_std.terms_sha256 == c_def.terms_sha256
-    print(f"  OK: All 3 exact Borwein deficits match pure-Python oracle identically across default & force_stdlib (ceexp HAS_GMPY2={_backend.HAS_GMPY2}).")
+        certs_out[label] = {
+            "exact_fraction": f"{frac.numerator}/{frac.denominator}",
+            "continued_fraction": c_std.to_dict(),
+        }
+
+    # 120-digit rational brackets for fractional parts {x} of transcendental/zeta constants
+    with localcontext() as ctx:
+        ctx.prec = 155
+        frac_specs: list[tuple[str, str, str]] = []
+        for label, val in closed_forms.items():
+            frac_part = val - int(val)
+            digits = f"{frac_part:.120f}".split(".")[1]
+            frac_specs.append((label, f"{val:.20f}", digits))
+
+    for label, approx_str, digits in frac_specs:
+        den = 10 ** len(digits)
+        num = int(digits)
+        lo = Fraction(max(0, num - 1), den)
+        hi = Fraction(num + 1, den)
+        oracle_cf = tuple(pure_cf_interval(lo, hi))
+
+        cf_def = certify_rational_interval("continued_fraction", lo, hi)
+        lu_def = certify_rational_interval("luroth", lo, hi)
+        assert verify_certificate(cf_def, strict_maximal=True).ok
+        assert verify_certificate(lu_def, strict_maximal=True).ok
+        assert cf_def.terms == oracle_cf
+
+        with _backend.force_stdlib():
+            cf_std = certify_rational_interval("continued_fraction", lo, hi)
+            lu_std = certify_rational_interval("luroth", lo, hi)
+            assert verify_certificate(cf_std, strict_maximal=True).ok
+            assert verify_certificate(lu_std, strict_maximal=True).ok
+            assert cf_std.terms == oracle_cf
+            assert cf_std.terms_sha256 == cf_def.terms_sha256
+            assert lu_std.terms_sha256 == lu_def.terms_sha256
+
+        terms = cf_std.terms
+        khinchin = math.exp(sum(math.log(t) for t in terms[1:]) / (len(terms) - 1))
+        certs_out[label] = {
+            "value_approx": approx_str,
+            "cf_len": len(terms),
+            "lu_len": len(lu_std.terms),
+            "lu_over_cf": round(len(lu_std.terms) / len(terms), 4),
+            "khinchin_mean": round(khinchin, 4),
+            "continued_fraction": cf_std.to_dict(),
+            "luroth": lu_std.to_dict(),
+        }
+
+    return {
+        "schema": "paper14_certificates/v1",
+        "ceexp_version": "1.7.0",
+        "certificates": certs_out,
+    }
 
 
-def main() -> int:
+def verify_section_6_ceexp_crosscheck(
+    closed_forms: dict[str, Decimal],
+    borwein_deficits: dict[str, Fraction],
+    write_certs: bool = False,
+) -> None:
+    print("[6/6] Secondary differential cross-check against `ceexp` & JSON certificate gate...")
+    repo_src = Path(__file__).resolve().parents[2] / "src"
+    if repo_src.is_dir() and str(repo_src) not in sys.path:
+        sys.path.insert(0, str(repo_src))
+    from ceexp import ExpansionCertificate, _backend, verify_certificate
+
+    payload = build_certificates(closed_forms, borwein_deficits)
+    rendered = json.dumps(payload, sort_keys=True, indent=2) + "\n"
+    if write_certs:
+        CERTS_PATH.write_text(rendered, encoding="utf-8", newline="\n")
+    assert CERTS_PATH.is_file(), f"Missing committed certificates JSON: {CERTS_PATH}"
+    committed_raw = CERTS_PATH.read_text(encoding="utf-8")
+    assert committed_raw == rendered, "Committed paper14_certificates.json differs from regenerated output"
+
+    loaded = json.loads(committed_raw)["certificates"]
+    for label, entry in loaded.items():
+        cf_cert = ExpansionCertificate.from_dict(entry["continued_fraction"])
+        assert verify_certificate(cf_cert, strict_maximal=True).ok, label
+        with _backend.force_stdlib():
+            assert verify_certificate(cf_cert, strict_maximal=True).ok, label
+        if "luroth" in entry:
+            lu_cert = ExpansionCertificate.from_dict(entry["luroth"])
+            assert verify_certificate(lu_cert, strict_maximal=True).ok, label
+            with _backend.force_stdlib():
+                assert verify_certificate(lu_cert, strict_maximal=True).ok, label
+
+    cert_sha = hashlib.sha256(committed_raw.encode("utf-8")).hexdigest()
+    print(
+        f"  OK: {len(loaded)} certificates verified (strict_maximal=True, default & force_stdlib), "
+        f"HAS_GMPY2={_backend.HAS_GMPY2}, json_sha256={cert_sha[:16]}..."
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verify Paper 14 results and certificates.")
+    parser.add_argument(
+        "--write-certs",
+        action="store_true",
+        help="Regenerate paper14_certificates.json before verifying.",
+    )
+    args = parser.parse_args(argv)
+
     t0 = time.perf_counter()
     print("=" * 78)
     print("Verification Suite: Polytope Volumes, Borwein Integrals & Polygon Locking")
     print("=" * 78)
-    primes = sieve_primes(25000)
-    om = sieve_omega(12000)
+    primes = sieve_primes(3_000_000)
+    om = sieve_omega(12_000)
+    closed_forms = compute_closed_form_constants(prec=155)
 
     verify_section_1_polytopes(primes)
-    def_odd29 = verify_section_2_borwein(primes, om)
-    verify_section_3_anti_randomness(primes, om)
-    verify_section_4_polygon_locking(primes, om)
+    borwein_deficits = verify_section_2_borwein(primes, om, closed_forms)
+    verify_section_3_anti_randomness(primes)
+    verify_section_4_polygon_locking(primes, closed_forms)
     verify_section_5_geometric_feedback(primes)
-    verify_section_6_ceexp_crosscheck(def_odd29)
+    verify_section_6_ceexp_crosscheck(closed_forms, borwein_deficits, write_certs=args.write_certs)
 
     print("=" * 78)
     print(f"ALL 6 VERIFICATION SUITES PASSED in {time.perf_counter() - t0:.2f}s (0 failures)")
