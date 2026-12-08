@@ -370,13 +370,23 @@ reveals a sharp non-base-$10$ dichotomy between $\C$ and $C_{10}$:
     $\frac{\pi^2}{12\ln 2} \approx \CFLevyTh$ ($+0.10\%$). The partial-quotient frequencies follow the
     Gauss--Kuzmin law $p_k = \log_2\bigl(1 + \frac{1}{k(k+2)}\bigr)$ closely (for $k=1,2,3$:
     $\CFGkPOneObs$ vs.\ $\CFGkPOneTh$, $\CFGkPTwoObs$ vs.\ $\CFGkPTwoTh$, $\CFGkPThreeObs$ vs.\ $\CFGkPThreeTh$),
-    with discrete Kolmogorov--Smirnov distance $\CFGkKS$ and total variation $\CFGkTV$ over $1 \le k < 1000$.
+    with discrete Kolmogorov--Smirnov distance $\CFGkKS$ and total variation $\CFGkTV$ over $1 \le k < 1000$~\cite{IK02,Le29}.
+    Note that the observed continuant rate $\frac{1}{M}\ln q_M = \CFLevyObs$ on an $N$-digit truncation
+    reflects Lochs's theorem~\cite{Lo64} ($M/N \to \frac{6\ln 2 \ln 10}{\pi^2} \approx 0.9703$ a.e.):
+    at the certification cutoff $|x - p_M/q_M| \asymp (q_M q_{M+1})^{-1} \approx 10^{-N}$ we have
+    $q_M \approx 10^{N/2}$, so $\frac{1}{M}\ln q_M \approx \frac{N\ln 10}{2M} = 1.187704$ at $N = 10^6$,
+    matching L\'evy's constant because $\C$'s Lochs ratio $\CFTerms/10^6 = 0.969344$ matches $0.9703$.
     Thus $\C$ behaves indistinguishably from a metric-typical real number across Engel, Pierce, and continued fractions.
-  \item \emph{Champernowne $C_{10}$ ($1{,}007$ Engel, $701$ Pierce terms at $N = 200{,}000$):}
-    In Engel, $C_{10}$ stays systematically below the typical curve ($z < -6.0$ across the entire
-    tail $k \ge 100$), while in Pierce the super-polynomial jumps produce $\Delta \ln q_k > 310$,
-    driving increment standard deviation $> 10$ and $z$-scores $> +30$ at $k=100$ and $> +10$ at
-    $k=701$.
+  \item \emph{Champernowne $C_{10}$ ($1{,}007$ Engel, $701$ Pierce terms at $N = 200{,}000$; $2{,}190$ Engel, $1{,}707$ CF terms at $N = 10^6$):}
+    In Engel, $z(k) = (\ln a_k - k)/\sqrt{k}$ remains negative throughout $100 \le k \le 2{,}190$, but
+    the initial anomaly dilutes steadily over the tail: $z = -6.96$ at $k=100$, $-2.15$ at $k=500$,
+    $-1.03$ at $k=1000$ (reaching $-0.90$ on $k \le 1007$), $-0.97$ at $k=1500$, and $-1.43$ at
+    $k=2000$ on $10^6$ digits. Persistent non-typicality instead sits in Pierce---where super-polynomial
+    jumps produce $\Delta \ln q_k > 310$, increment standard deviation $> 10$, and $z$-scores $> +30$ at
+    $k=100$ and $> +10$ at $k=701$---and most dramatically in the continued fraction: at $N = 10^6$,
+    $C_{10}$ certifies only $1{,}707$ terms (Lochs ratio $0.0017$ vs.\ $0.9703$ typical and $0.969344$
+    for $\C$), because three giant partial quotients ($411{,}100$, $33{,}102$, and $33{,}056$ decimal
+    digits) absorb nearly the entire precision budget.
 \end{itemize}
 
 \section{Comparison with Champernowne and concatenation-normal constants}\label{sec:champernowne}
@@ -398,9 +408,11 @@ Two structural facts emerge from Table~\ref{tab:champernowne}:
     certifiable terms from $\approx 960$ down to $701$ in $C_{10}$ and $404$ in $C_{16}$).
   \item \textbf{Typicality of $\C$ and sequence controls:} $\C$, $\C_1$, $\mathrm{CE}_2, \mathrm{CE}_3, \mathrm{CE}_5, \mathrm{CE}_{16}$,
     odd primes, composites and squares all remain indistinguishable from random reals at this scale.
-    In addition, the first $600$ certified denominators of $\C$ match random controls in probable
-    primes ($3$ in Engel vs.\ $7.69$ PNT expected; $5$ in Pierce vs.\ $7.16$ expected) and
-    small-prime divisibility ($52.3\%, 31.2\%, 21.0\%, 14.0\%$ by $2,3,5,7$ in Engel).
+    In addition, the first $600$ certified denominators of $\C$ align with random controls in
+    small-prime divisibility ($52.3\%, 31.2\%, 21.0\%, 14.0\%$ by $2,3,5,7$ in Engel) and Pierce
+    probable primes ($5$ vs.\ $7.16$ PNT expected, Poisson $P(X \le 5) \approx 0.28$), whereas
+    Engel probable primes are borderline low ($3$ vs.\ $7.69$ expected, Poisson $P(X \le 3) \approx 0.05$)
+    rather than strong evidence of randomness.
 \end{enumerate}
 
 This contrast also reflects a classical Diophantine-approximation distinction: Amou~\cite{Am91}
@@ -893,11 +905,17 @@ Note first the exact identity $R(b) - \frac{1}{b-k} = \frac{\sigma}{(b-k)D}$.
     When $a_0 = b-k$ (including $k=1$, $b \ge 6$), $y_1(F_b^{(k)}) = \frac{b-k-1}{D} - (b-k)(b-k-1)\delta$.
     Since $\frac{b-k-1}{D} < \frac{1}{b+1}$ and $\frac{b-k-1}{D} - \frac{1}{b+2} = \frac{b-2k-1}{(b+2)D}$,
     we get $a_1(F_b^{(k)}) = b+2 \iff (b-k)(b-k-1)(b+2)D\delta < b - 2k - 1$.
-    For $L \le 4$ ($b \le u_4$), $(b-k)D\delta > 1$ when $b < k^3+k-1$ (and for $b \in [k^3+k-1, u_4]$,
-    $L = 4$ gives $(b-k)(b-k-1)(b+2)D\delta \asymp (b-k)(b-k-1)(b+2)u_4/b^2 > b$);
-    for $L = 5$ ($u_4 < b \le u_5$), $T_5 < \frac{u_5+1}{b^6}$ yields
-    $(b-k)(b-k-1)(b+2)D\delta > b - 2k - 1$ across $u_4 < b \le u_5$ (since the leading coefficient
-    $u_5 - b \ge 0$ and the lower-order terms in $b^3$ are positive);
+    For $L \le 4$ ($b \le u_4$), $(b-k)D\delta > 1$ already excludes $b < k^3+k-1$; on
+    $b \in [k^3+k-1, u_4]$ ($L = 4$, $k \ge 2$), using $D < b^2$, $T_4 < \frac{u_4+1}{b^5}$, and
+    $u_4 \ge b$ gives $D\delta > \frac{u_4(b-1) + k^2}{b^3} > \frac{b-1}{b^2}$, whence
+    $(b-k)(b-k-1)(b+2)D\delta > \frac{(b-k)(b-k-1)(b+2)(b-1)}{b^2} > b - 2k - 1$ because
+    $(b+2)(b-1) = b^2 + b - 2 > b^2$ and
+    $(b-k)(b-k-1) - (b - 2k - 1) = b(b - 2k - 2) + k^2 + 3k + 1 > 0$ for $b \ge k^3+k-1 \ge 9$;
+    for $L = 5$ ($u_4 < b \le u_5$), $D < b^2$, $T_5 < \frac{u_5+1}{b^6}$, $u_5 \ge b$, and
+    $u_4 \ge 3$ give $D\delta > \frac{u_5(b-1) + u_4 - 1}{b^4} > \frac{b-1}{b^3}$, so
+    $(b-k)(b-k-1)(b+2)D\delta - (b - 2k - 1) > \frac{1}{b^3}\bigl(b^3 + (k^2 - k - 3)b^2 + (k^2 + 5k + 2)b - 2k(k + 1)\bigr) > 0$
+    across $b \ge u_4 + 1 = k^3 + 2k + 1$ ($k \ge 1$), since $b + k^2 - k - 3 \ge k^3 + k^2 + k - 2 \ge 1 > 0$
+    and $(k^2 + 5k + 2)b - 2k(k + 1) > k(k + 1)(b - 2) > 0$ (as $b \ge 4$);
     and for $L \ge 6$ ($b \ge u_5+1$), $u_L < (k+1)b$ gives
     $(b-k)(b-k-1)(b+2)D\delta < \frac{(b-k)(b-k-1)(b+2)(k+2)b^2}{b^5} < k + 2 \le b - 2k - 1$
     (since $u_5 + 1 \ge 3k + 3$, with equality at $k = 1, b = 6$).
@@ -920,8 +938,13 @@ Note first the exact identity $R(b) - \frac{1}{b-k} = \frac{\sigma}{(b-k)D}$.
     For $L = 3$ ($k+2 \le b \le k^2-1$), $T_3 < \frac{k^2}{b^4}$ gives
     $2(b-k+1)(b-k)D(R_3 - T_3) > b^2 - (k+2)b + 2k - 1$ (including $b = k^2-1$, where
     $R_3 = \frac{b^2 - k}{D b^2}$). For $L = 4$ ($b = k^2$ and $k^2 < b \le u_4$), at $b = k^2$ we
-    already have $2(b-k+1)(b-k)D R_4 < b^2 - (k+2)b + 2k - 1$ (numerator difference
-    $k^9 - 3k^8 + 2k^7 + \dots > 0$ for $k \ge 3$), and for $L \ge 4$ with $b \ge k^2$ the bound
+    already have $2(b-k+1)(b-k)D R_4 < b^2 - (k+2)b + 2k - 1$, since clearing the denominator
+    $b^3 = k^6$ leaves the exact numerator difference
+    $k(k^4 - k^3 + 1)(k^5 - 2k^4 + 2k^2 - 4k + 2)$, which is strictly positive for $k \ge 3$ by
+    substituting $k = 3 + t$ ($t \ge 0$):
+    $k^4 - k^3 + 1 = t^4 + 11t^3 + 45t^2 + 81t + 55 > 0$ and
+    $k^5 - 2k^4 + 2k^2 - 4k + 2 = t^5 + 13t^4 + 66t^3 + 164t^2 + 197t + 89 > 0$,
+    and for $L \ge 4$ with $b \ge k^2$ the bound
     $u_L < k b$ keeps $2(b-k+1)(b-k)D\delta < 2k(b-k+1)(b-k)/b < b^2 - (k+2)b + 2k - 1$.
     Amplifying $\delta$ by slope $D_1 = (b-k+1)(b-k)$ gives the exact $2$-run length $M$.
 \end{itemize}
@@ -1989,6 +2012,14 @@ For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \the
   Mathematics \textbf{502}, Springer, 1976. \doi{10.1007/BFb0081642}
 \bibitem{Ho67} C.~Hooley, \emph{On Artin's conjecture}, J. Reine Angew. Math. \textbf{225} (1967),
   209--220. \doi{10.1515/crll.1967.225.209}
+\bibitem{IK02} M.~Iosifescu and C.~Kraaikamp, \emph{Metrical Theory of Continued Fractions},
+  Mathematics and Its Applications \textbf{547}, Kluwer Academic Publishers, Dordrecht, 2002.
+  \doi{10.1007/978-94-015-9940-5}
+\bibitem{Le29} P.~L\'evy, \emph{Sur les lois de probabilit\'e dont d\'ependent les quotients complets
+  et incomplets d'une fraction continue}, Bull. Soc. Math. France (1929), t.~57, 178--194.
+  \doi{10.24033/bsmf.1150}
+\bibitem{Lo64} G.~Lochs, \emph{Vergleich der Genauigkeit von Dezimalbruch und Kettenbruch},
+  Abh. Math. Sem. Univ. Hamburg \textbf{27} (1964), 142--144. \doi{10.1007/BF02993063}
 \bibitem{LS07} P.~L'Ecuyer and R.~Simard, \emph{TestU01: A C library for empirical testing of random
   number generators}, ACM Trans. Math. Software \textbf{33} (2007), Art.~22, 1--40.
   \doi{10.1145/1268776.1268777}
