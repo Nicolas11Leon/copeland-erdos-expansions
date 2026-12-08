@@ -27,10 +27,10 @@ All 12 open Pull Requests (`US-01` through `US-12`) modify **strictly disjoint f
    - **PR `#184` (`US-09`, P12):** Adds `papers/prime-power-residue-conservation/`.
    - **PR `#183` (`US-10`, P13):** Adds `papers/prime-gap-root-carry-locking/`.
    - **PR `#182` (`US-11`, P14):** Adds `papers/polytope-volumes-borwein-integrals-and-polygon-locking/`.
-4. **Step 4 — Merge US-12 PR (`PENDING_US12_PR`, `feat/us12-release-checklist-and-backlog`):**
+4. **Step 4 — Merge US-12 PR ([#191](https://github.com/Nicolas11Leon/copeland-erdos-expansions/pull/191), `feat/us12-release-checklist-and-backlog`):**
    - Adds `docs/BACKLOG.md` and `docs/release_v160_checklist.md`.
 
-**Conflict-Free Rationale:** Across all 12 PRs (`#168`, `#169`, `#170`, `#182`–`#189`, and `PENDING_US12_PR`), no two PRs modify the same file path relative to `origin/qa`. Every PR only creates new files or (solely in `#168`) edits the top-level package/documentation registry files.
+**Conflict-Free Rationale:** Across all 12 PRs (`#168`, `#169`, `#170`, `#182`–`#189`, and `#191`), no two PRs modify the same file path relative to `origin/qa`. Every PR only creates new files or (solely in `#168`) edits the top-level package/documentation registry files.
 
 ---
 
