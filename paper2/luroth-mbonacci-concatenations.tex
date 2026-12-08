@@ -39,28 +39,19 @@
 We establish a unified theory of Pierce, Engel, and L\"uroth expansions for base-$b$
 concatenation constants, resolving the open questions of~\cite{LP26}. First, in $\mathbb{Q}((t))$
 ($t = 1/b$), Pierce and Engel denominators of arbitrary nonnegative integer concatenations obey a
-\emph{quasipolynomial--jump/run dichotomy} on each congruence branch: they either grow
-quasipolynomially with non-decreasing degree, or trigger a super-polynomial jump (Pierce) or
-constant run (Engel) iff the formal series terminates rationally. Consequently, $b_k(\mathrm{CE}_b)$
-and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial for every fixed $k \ge 1$ above an
-explicitly computable effective threshold $B_0(k)$ (with $B_0^{\mathrm{P}}(k) \le 11, 24, 352, 63{,}705$
-and empirical onsets $4, 7, 76, 18{,}056$; $B_0^{\mathrm{E}}(k) \le 10, 18, 90, 18{,}708$ and
-empirical onsets $4, 8, 13, 1{,}569$ for $k = 1, 2, 3, 4$),
-with $9$-prime polynomial thresholds certifying $b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and
-$b_4(\mathrm{CE}_b)$ ($b \equiv 3, 5 \pmod 6$, $b \ge 81, 245$). Second, we prove an effective
-L\"uroth formal Laurent dichotomy (capturing order-$0$ collapse, positive-order lifting, and
-explicit effective thresholds $b_0^{\mathrm{L}}(k, r)$): a general \emph{if and only if}
-perturbation theorem explains every Champernowne anomaly $C_b$ versus the Jager--de Vroedt
-baseline of $\mathrm{CE}_b$ (confirmed by a Pearson $\chi^2$ test on $1{,}125{,}611$ certified
-($\chi^2$ test on $1{,}125{,}611$ certified
-L\"uroth digits of $\mathcal{C}$, $\chi^2 = 33.53$, $p = 0.0209$, $p_{\mathrm{Holm}} = 0.0834$, vs.\ $\chi^2 = 110{,}511.8$ for
-$C_{10}$), while for $\mathrm{CE}_b$ every even $b \ge 8$ and odd $b \ge 9$ begins with
-$[b/2, 2, 3]$ or $[(b-1)/2, 5]$ followed by an exact logarithmic run of $2$'s and closed-form
-post-run denominator $A(b_k) = 2 + \lfloor t/h - \kappa_c/h^2 \rfloor$, giving $O(\sqrt{t})$ block
-sums and a uniform shifted Jager--de Vroedt error bound $< 1/|\mathcal{B}_m|$. Third, for every
-$m \ge 3$ and $b \ge m$, the $m$-bonacci rational $b^{m-1}/D_m(b)$ has universal $4$-term Pierce
-prefix and fifth remainder $r_5 = D_m(m) \bmod (b - m)$, yielding exact length-$4/5$ criteria and
-eventual periodicity. All results are verified in \texttt{ceexp v1.6.0}.
+\emph{quasipolynomial--jump/run dichotomy} on each congruence branch: they grow quasipolynomially or
+trigger a super-polynomial jump (Pierce) or constant run (Engel) iff the formal series terminates
+rationally. Hence $b_k(\mathrm{CE}_b)$ and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial
+above effective thresholds $B_0(k)$, with $9$-prime polynomial certificates for $b_5(\mathrm{CE}_b)$
+($6\mid b$, $b\ge 30$) and $b_4(\mathrm{CE}_b)$ ($b\equiv 3,5\pmod 6$, $b\ge 81,245$).
+Second, we prove an effective L\"uroth formal Laurent dichotomy and an \emph{iff} perturbation
+theorem explaining Champernowne anomalies $C_b$ versus $\mathrm{CE}_b$ (confirmed on $1{,}125{,}611$
+certified digits of $\C$: $p_{\mathrm{Holm}} = 0.0834$ vs.\ $\chi^2 = 110{,}511.8$ for $C_{10}$).
+For $\mathrm{CE}_b$, even $b\ge 8$ and odd $b\ge 9$ start with $[b/2,2,3]$ or $[(b-1)/2,5]$, a
+logarithmic run of $2$'s, and $A(b_k)=2+\lfloor t/h-\kappa_c/h^2\rfloor$, giving $O(\sqrt{t})$
+block sums and uniform Jager--de Vroedt error $<1/|\mathcal{B}_m|$. Third, for $m\ge 3$ and $b\ge m$,
+$b^{m-1}/D_m(b)$ has a universal $4$-term Pierce prefix, remainder $r_5=D_m(m)\bmod(b-m)$,
+length-$4/5$ criteria, and eventual periodicity. Verified in \texttt{ceexp v1.7.0}.
 \end{abstract}
 
 \maketitle
@@ -86,7 +77,7 @@ rational-perturbation theorems. Four fundamental questions remained open:
 We resolve all four questions below, situating the parametric congruence-branch dichotomy alongside
 Schinzel's classical theory of parametric continued fractions~\cite{Sc61,Sc62}. Every theorem,
 formal Laurent tree, statistical normality test, and polynomial certificate is independently
-implemented and verified in \texttt{ceexp v1.6.0} (\texttt{ceexp.laurent},
+implemented and verified in \texttt{ceexp v1.7.0} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval},
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}, and
 \texttt{tests/\allowbreak test\_\allowbreak p2\_\allowbreak luroth\_\allowbreak dichotomy.py}).
@@ -294,13 +285,17 @@ significant at the $5\%$ level ($p_{\mathrm{Holm}} \in [0.0668, 0.0834]$; $p_{\m
 at $K = 20$). To test whether the unadjusted signal reflects a systematic drift, we partition
 the $1{,}125{,}611$ certified terms into five disjoint contiguous blocks of $225{,}122$ digits
 ($225{,}123$ in Block~5) at $K = 20$ ($\mathrm{df} = 19$): Block~1 gives $p = 0.231$
-($\chi^2 = 23.15$), Block~2 gives $p = 0.002$ ($\chi^2 = 41.21$), Block~3 gives $p = 0.014$
-($\chi^2 = 34.89$), Block~4 gives $p = 0.806$ ($\chi^2 = 13.60$), and Block~5 gives $p = 0.719$
-($\chi^2 = 15.05$). Thus the departure is concentrated in Blocks~2 and~3 rather than a monotonic
-drift, and is driven by localized bin fluctuations ($a = 12$ with $z = -3.401$ and $a = 3$ with
-$z = -2.919$ in Block~2; $a = 16$ with $z = +2.808$ and $a = 10$ with $z = -2.466$ in Block~3)
-rather than long runs of $2$'s (the longest run of $2$'s, of length $19$, occurs in Block~4 where
-$p = 0.806$, whereas Blocks~2 and~3 have maximum run lengths $17$ and $15$). By contrast,
+($\chi^2 = 23.15$), Block~2 gives $p = 0.002$ ($\chi^2 = 41.21$, remaining significant under
+Bonferroni correction across the five blocks with $p_{\mathrm{Bonf}} = 0.010$), Block~3 gives
+$p = 0.014$ ($\chi^2 = 34.89$), Block~4 gives $p = 0.806$ ($\chi^2 = 13.60$), and Block~5 gives
+$p = 0.719$ ($\chi^2 = 15.05$). In terms of the decimal prefix of $\C$, Block~2 spans decimal
+positions $199{,}466$ to $399{,}503$ (lying entirely inside $6$-digit primes), whereas Block~3 spans
+positions $399{,}503$ to $599{,}971$ and crosses the $6$-to-$7$-digit prime transition at position
+$459{,}970$. Thus the departure is localized rather than a monotonic drift, and is driven by
+isolated bin fluctuations ($a = 12$ with $z = -3.401$ and $a = 3$ with $z = -2.919$ in Block~2;
+$a = 16$ with $z = +2.808$ and $a = 10$ with $z = -2.466$ in Block~3) rather than long runs of
+$2$'s (the longest run of $2$'s, of length $19$, occurs in Block~4 where $p = 0.806$, whereas
+Blocks~2 and~3 have maximum run lengths $17$ and $15$). By contrast,
 Champernowne's constant $C_{10}$ over $1{,}000{,}000$ decimal digits ($N = 1{,}152{,}549$ certified
 L\"uroth terms) gives Khinchin mean $1.229750$ and rejects Jager--de Vroedt normality decisively
 ($\chi^2 = 110{,}511.8$ at $K = 20$) owing to the rational-perturbation runs and echoes predicted
@@ -1422,7 +1417,7 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.6.0} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.7.0} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued
