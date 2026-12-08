@@ -7,6 +7,7 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage[hidelinks]{hyperref}
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do-}
 \hypersetup{
   pdftitle={Retrospective Sigma-Delta Duality, Class-I Hyperuniformity of Root Carry Chains, and Zeta-Locked d-th Root Polygonal Stars},
   pdfauthor={Nicol\'as Le\'on Parra},
@@ -52,10 +53,10 @@ First, we prove an exact retrospective contractive duality $r_k = \sum_{j=1}^{M}
 Second, recasting $e_k := c_k - u_k = b r_{k-1} - r_k$ as a first-order gain-$b$ Sigma--Delta modulator, we derive the universal noise-shaping spectrum $S_e(\omega) = (b^2 + 1 - 2b\cos\omega)/12$ and the generalized carry autocorrelation $\rho_1(c) = (\rho_1(u) - b)/(b^2 + 2)$, $\rho_h(c) = \rho_h(u)/(b^2 + 2)$ ($h \ge 2$), generalizing the i.i.d.\ formula of Paper~6 to autocorrelated inputs and exposing a $53$-bit IEEE-754 floating-point collapse on $\{k\varphi^{-1}\}$ at $b = 2$.
 Third, we prove the unified window-variance identity $\Var(W_L^{(b)}) = \frac{(b-1)^2}{12}L + \frac{b}{6}$, isolating $b = 1$ as the unique critical point exhibiting Class-I hyperuniformity ($\Var(W_L^{(1)}) \to 1/6$, $S_e(\omega) \sim \omega^2/12$), and we certify the prime-root carry constant $\Lambda_2(\PP) = \sum_{j=1}^\infty \{\sqrt{p_j}\} 2^{-j}$ across five classical expansions using \texttt{ceexp}.
 
-In Part~II, we classify the unit-step exponential-sum polygons $z_N^{(d)} = \sum_{j=1}^N \exp(2\pi i \sum_{m=1}^j \{\sqrt[d]{m}\})$ for all integer root degrees $d \ge 2$.
-Using exact rational Euler--Maclaurin block polynomials $P_d(k) \in \Q[k]$ and summation by parts, we prove the closed-form cumulative phase congruence $\Phi_d(m) \equiv -m^{d+1}/(d+1) - m/2 \pmod 1$ and the exact minimal period $M_d$ in terms of $\rad(d+1)$.
-This induces a complete trichotomy: even $d$ produces bounded self-similar antipodal stars scaling as $\Theta(N^{(d-1)/(2d)})$---which are regular $C_{2(d+1)}$ stars if and only if $d + 1$ is an odd prime or a Carmichael number (e.g.\ $d = 2 \Rightarrow C_6$, $d = 4 \Rightarrow C_{10}$, $d = 560 \Rightarrow C_{1122}$)---whereas odd $d$ has non-vanishing cycle drift $|Z_{\mathrm{cyc}}| > 0$ and forms ballistic zigzag beams scaling as $\Theta(N^{(d+1)/(2d)})$.
-Finally, we prove that the per-block Euler--Maclaurin error decays as $-\frac{d-1}{12d}k^{-d} + O(k^{-d-1})$ and telescopes to the real-axis constant $\zeta(-1/d)$, permanently locking the asymptotic orientation of every $d$-th root polygon to $2\pi\zeta(-1/d)$ without angular drift.
+In Part~II, we classify the unit-step exponential-sum polygons $z_N^{(d)} = \sum_{j=1}^N \exp(2\pi i \sum_{m=1}^j \{\sqrt[d]{m}\})$ for all integer $d \ge 2$.
+Using exact rational Euler--Maclaurin block polynomials $P_d(k) \in \Q[k]$ and summation by parts, we prove the phase congruence $\Phi_d(m) \equiv -m^{d+1}/(d+1) - m/2 \pmod 1$ and the exact minimal period $M_d$ across all parities and $2$-adic valuations.
+This yields a complete trichotomy: even $d$ produces bounded antipodal stars scaling asymptotically as $\Theta(N^{(d-1)/(2d)})$---regular $C_{2(d+1)}$ stars if and only if $d + 1$ is an odd prime or Carmichael number ($d = 2 \Rightarrow C_6$, $d = 560 \Rightarrow C_{1122}$)---whereas odd $d$ exhibits cycle drift $Z_{\mathrm{cyc}}^{(d)} \neq 0$ (proved in closed form for $d = 2q - 1$ with $|Z_{\mathrm{cyc}}| = \sqrt{q}$ and $d = 2^a - 1$ with $|Z_{\mathrm{cyc}}| = 2\sin(\pi/2^a)$, and certified via \texttt{ceexp.algebraic} for $d = 3, 5, 7$), forming ballistic beams scaling as $\Theta(N^{(d+1)/(2d)})$.
+Finally, we prove that the per-block Euler--Maclaurin error decays as $-\frac{d-1}{12d}k^{-d} + O(k^{-d-1})$ and telescopes to $\zeta(-1/d)$, locking every $d$-th root polygon's asymptotic orientation to $2\pi\zeta(-1/d)$.
 \end{abstract}
 
 \maketitle
@@ -64,13 +65,13 @@ Finally, we prove that the per-block Euler--Maclaurin error decays as $-\frac{d-
 \section{Introduction and Overview}\label{sec:intro}
 % ===========================================================================
 
-In Paper~6~\cite{LP26f}, we introduced coupled root remainder and carry chains driven by fractional square roots $\{\sqrt{x_k}\}$ under two regimes: the additive chain (Model~A, $b = 1$) and the expanding base-$b$ chain (Model~B, $b \ge 2$). While Paper~6 focused on Richaud--Degert quadratic-unit rationalizations, exact carry thresholds, and i.i.d.\ carry autocorrelation heuristics $\rho_1(c) \approx -b/(b^2+2)$, two deeper structural questions remained open:
+Building on Papers~1 and~6~\cite{LP26,LP26f}, we investigate coupled root remainder and carry chains driven by fractional square roots $\{\sqrt{x_k}\}$ under two regimes: the additive chain (Model~A, $b = 1$) and the expanding base-$b$ chain (Model~B, $b \ge 2$). While Paper~6~\cite{LP26f} focused on Richaud--Degert quadratic-unit rationalizations, exact carry thresholds, and i.i.d.\ carry autocorrelation heuristics $\rho_1(c) \approx -b/(b^2+2)$, two deeper structural questions remained open:
 \begin{enumerate}
   \item What exact global identity links the discrete carry stream $(c_k)$ back to the underlying real driving sequence $(u_k)$ when the forward dynamics is inverted retrospectively, and how does the spectral and variance structure transition at $b = 1$?
   \item When the fractional $d$-th roots $\{\sqrt[d]{n}\}$ drive unit-step cumulative-angle polygons in $\C$, why does $d = 2$ produce a tightly locked six-pointed star ($C_6$ symmetry), and what exact geometric law governs arbitrary degree $d \ge 2$?
 \end{enumerate}
 
-Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26} script \texttt{paper9/verify\_paper9.py} (zero external numerical dependencies, runtime under $3\,\mathrm{s}$).
+Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime under $8\,\mathrm{s}$).
 
 \part{Retrospective Sigma--Delta Duality and Class-I Hyperuniformity}
 
@@ -122,13 +123,13 @@ For~(2), if $c_k(r_0) = c_k(r_0')$ for all $k \ge 1$, then~\eqref{eq:gen-id} for
 For~(3), suppose $(c_j')$ is generated by~\eqref{eq:carry-rec} from the same $(r_0, (u_j))$ and differs first at index $k$. Since $r_{k-1}' = r_{k-1}$, we have $s_k' = s_k$, so $r_k' = s_k - c_k' = r_k + (c_k - c_k')$. As $r_k \in [0, 1)$ and $c_k - c_k' \in \Z \setminus \{0\}$, either $r_k' \ge 1$ or $r_k' < 0$, contradicting $r_k' \in [0, 1)$.
 \end{proof}
 
-In \texttt{verify\_paper9.py}, identity~\eqref{eq:retro} is verified in exact \texttt{Fraction} arithmetic with zero residual across $192$ configurations (six driving sequences, $b \in \{2, 3, 5, 10\}$, $M = 100$), and in \texttt{exp22b} to $2.61 \times 10^{-551}$ at $M = 500$ ($550$-digit precision, truncation error $\le 2.999 \times 10^{-151} < 2^{-500}$). On $\{\sqrt{p_k}\}$ at $b = 2$, flipping $(c_5, c_6) = (1, 0) \mapsto (0, 2)$ preserves $\sum c_j 2^{-j}$ identically yet forces the illegal state $r_5' = 1.036223 \ge 1$.
+In \texttt{verify\_paper9.py}, identity~\eqref{eq:retro} is verified in exact \texttt{Fraction} arithmetic with zero residual across $192$ configurations (four driving sequences, $b \in \{2, 3, 5, 10\}$, $M = 100$), and in self-contained $560$-digit \texttt{Decimal} arithmetic at $M = 500$ on $\{\sqrt{p_k}\}$ ($b = 2$, $r_0 = 1/7$), yielding residual $2.00 \times 10^{-560}$ and truncation error $2.3286 \times 10^{-151} < 2^{-500} \approx 3.055 \times 10^{-151}$. On $\{\sqrt{p_k}\}$ at $b = 2$, flipping $(c_5, c_6) = (1, 0) \mapsto (0, 2)$ preserves $\sum c_j 2^{-j}$ identically yet forces the illegal state $r_5' = 1.036223 \ge 1$.
 
 % ===========================================================================
 \section{Universal Sigma--Delta Noise-Shaping and Generalized Autocorrelation}\label{sec:sigmadelta}
 % ===========================================================================
 
-Equation~\eqref{eq:quant-err}, $e_k = c_k - u_k = b r_{k-1} - r_k$, shows that the carry chain~\eqref{eq:carry-rec} is structurally a first-order discrete-time Sigma--Delta ($\Sigma\Delta$) quantizer~\cite{Gr90} with feedback gain $b$: the quantization error $e_k$ is passed through the causal FIR noise-transfer filter $H_b(z) = b z^{-1} - 1$.
+Equation~\eqref{eq:quant-err}, $e_k = c_k - u_k = b r_{k-1} - r_k$, shows that the carry chain~\eqref{eq:carry-rec} is structurally a first-order discrete-time Sigma--Delta ($\Sigma\Delta$) quantizer~\cite{Gr90,DD03} with feedback gain $b$: the quantization error $e_k$ is passed through the causal FIR noise-transfer filter $H_b(z) = b z^{-1} - 1$. Unlike classical unit-gain dithered $\Sigma\Delta$ modulators used in oversampled bandlimited signal reconstruction~\cite{Gr90,DD03}, where feedback gain $b = 1$ yields a spectral null at $\omega = 0$ and bounded quantization error, here the base parameter $b \ge 1$ acts as an explicit bifurcation knob tuning the low-frequency noise floor $(b-1)^2/12$ continuously from exact spectral suppression ($b = 1$) to diffusive amplification ($b \ge 2$).
 
 \begin{theorem}[Universal noise-shaping spectrum and generalized carry autocorrelation]\label{thm:sigmadelta}
 Suppose the remainders $(r_k)$ are asymptotically equidistributed on $[0, 1)$ and pairwise uncorrelated ($\Var(r_k) = 1/12$, $\Cov(r_k, r_{k+h}) = 0$ for $h \ge 1$), and that $(u_k)$ is stationary with $\Var(u_k) = 1/12$, lag-$h$ autocorrelation $\rho_h(u)$, and $\Cov(u_k, r_j) = 0$ for all $k, j$. Then for every $b \ge 1$:
@@ -156,29 +157,33 @@ Since $e_k = b r_{k-1} - r_k$ and $\Cov(r_i, r_j) = \frac{1}{12}\delta_{i,j}$, w
 Taking the discrete-time Fourier transform $S_e(\omega) = \sum_{h \in \Z} \Cov(e_k, e_{k+h}) e^{-ih\omega}$ gives~\eqref{eq:psd}. For $c_k = u_k + e_k$, orthogonality $\Cov(u_k, r_j) = 0$ yields $\Cov(u_k, e_{k+h}) = 0$, so $\Cov(c_k, c_{k+h}) = \Cov(u_k, u_{k+h}) + \Cov(e_k, e_{k+h})$. Setting $h = 0$ gives $\Var(c_k) = \frac{1}{12} + \frac{b^2+1}{12} = \frac{b^2+2}{12}$, and dividing $\Cov(c_k, c_{k+h})$ by $\Var(c_k)$ proves~\eqref{eq:gen-rho}.
 \end{proof}
 
-\begin{remark}[Reconciling Paper~6 and the $53$-bit IEEE-754 collapse trap]\label{rem:float64-trap}
-Formula~\eqref{eq:gen-rho} strictly generalizes the i.i.d.\ prediction $\rho_1^{\mathrm{iid}}(c) = -b/(b^2+2)$ of Paper~6~\cite{LP26f}, which holds precisely when $\rho_h(u) = 0$ (confirmed on i.i.d.\ uniform and quadratic Weyl $\{k^2\varphi^{-1}\}$ inputs). For slowly varying sequences such as $\{\sqrt{p_k}\}$ ($\rho_1(u) = +0.8227$ at $N = 10{,}000$), $\{\sqrt{n}\}$ ($+0.9415$), and $\{\sqrt[3]{p_k}\}$ ($+0.9735$), $\rho_1(c)$ shifts strongly from $-b/(b^2+2)$ yet tracks~\eqref{eq:gen-rho} across all bases, while $S_e(\omega)$ and $\rho_1(e)$ remain strictly universal (Table~\ref{tab:sigmadelta}).
+\begin{remark}[Epistemic scope of Theorems~\ref{thm:sigmadelta} and~\ref{thm:hyperuniformity}]\label{rem:epistemic-sd}
+Theorems~\ref{thm:sigmadelta} and~\ref{thm:hyperuniformity} are exact, unconditional algebraic identities under the stated second-order hypotheses on $(u_k)$ and $(r_k)$. When applied to deterministic arithmetic sequences such as $\{\sqrt{p_k}\}$, $\{\sqrt{n}\}$, $\{\sqrt[3]{p_k}\}$, $\{k\varphi^{-1}\}$, and $\{k^2\varphi^{-1}\}$, asymptotic equidistribution and uncorrelatedness of the remainders $(r_k)$ are not proved unconditionally for prime-root inputs; accordingly, the agreement reported in Table~\ref{tab:sigmadelta} is explicitly empirical (\texttt{[emp]}).
+\end{remark}
 
-Furthermore, for linear Weyl driving $u_k = \{k\varphi^{-1}\}$ at $b = 2$ ($r_0 = 0$), induction on~\eqref{eq:carry-rec} yields the closed form $r_k = \{(2^{k+1} - k - 2)\varphi^{-1}\}$. Under naive IEEE-754 \texttt{float64} arithmetic, multiplying by $2$ shifts out all $53$ significand bits of $\varphi^{-1}$ after $53$ steps, collapsing $r_k$ to the negatively correlated linear orbit $\{-(k+2)\varphi^{-1}\}$ and destroying the spectrum ($R^2 = -0.0989$, \texttt{verify\_paper9.py}). Evaluating the exact integer recurrence in high precision completely restores~\eqref{eq:psd} and~\eqref{eq:gen-rho}: $R^2 = 0.9919$, $\rho_1(c) = -0.3980$ versus theoretical $(7 - 12\varphi^{-1} - 2)/6 = -0.4027$.
+\begin{remark}[Reconciling Paper~6 and the $53$-bit IEEE-754 collapse trap]\label{rem:float64-trap}
+Formula~\eqref{eq:gen-rho} strictly generalizes the i.i.d.\ prediction $\rho_1^{\mathrm{iid}}(c) = -b/(b^2+2)$ of Paper~6~\cite{LP26f}, which holds precisely when $\rho_h(u) = 0$ (confirmed on i.i.d.\ uniform and quadratic Weyl $\{k^2\varphi^{-1}\}$ inputs). For slowly varying sequences such as $\{\sqrt{p_k}\}$ ($\rho_1(u) = +0.9340$ at $N = 100{,}000$), $\{\sqrt{n}\}$ ($+0.9813$), and $\{\sqrt[3]{p_k}\}$ ($+0.9937$), $\rho_1(c)$ shifts strongly from $-b/(b^2+2)$ yet tracks~\eqref{eq:gen-rho} across all bases, while $S_e(\omega)$ and $\rho_1(e)$ remain strictly universal (Table~\ref{tab:sigmadelta}).
+
+Furthermore, for linear Weyl driving $u_k = \{k\varphi^{-1}\}$ at $b = 2$ ($r_0 = 0$), induction on~\eqref{eq:carry-rec} yields the closed form $r_k = \{(2^{k+1} - k - 2)\varphi^{-1}\}$. Under naive IEEE-754 \texttt{float64} arithmetic, multiplying by $2$ shifts out all $53$ significand bits of $\varphi^{-1}$ after $53$ steps, collapsing $r_k$ to the negatively correlated linear orbit $\{-(k+2)\varphi^{-1}\}$ and destroying the spectrum ($R^2 = +0.0032$ at $N_{\mathrm{fft}} = 65{,}536$, \texttt{verify\_paper9.py}). Evaluating the exact integer recurrence in high precision completely restores~\eqref{eq:psd} and~\eqref{eq:gen-rho}: $R^2 = 0.9976$, $\rho_1(c) = -0.4054$ versus theoretical $(7 - 12\varphi^{-1} - 2)/6 = -0.4027$.
 \end{remark}
 
 \begin{table}[ht]
 \centering
-\caption{Empirical verification of Theorem~\ref{thm:sigmadelta} ($N = 10{,}000$, $20$ uniform bins on $(0, \pi]$) and Theorem~\ref{thm:hyperuniformity} ($b = 1$ vs.\ $b = 2$ sliding window variance at $L = 1{,}000$).}\label{tab:sigmadelta}
+\caption{Empirical verification (\texttt{[emp]}) of Theorem~\ref{thm:sigmadelta} ($N = 100{,}000$, $N_{\mathrm{fft}} = 65{,}536$, $20$ uniform bins on $(0, \pi]$, seed \texttt{20261207}) and Theorem~\ref{thm:hyperuniformity} ($b = 1$ vs.\ $b = 2$ non-overlapping window variance at $L = 100$, $R = 1{,}000$ windows; theory $1/6 \approx 0.1667$ and $100/12 + 1/3 \approx 8.67$, reported as $\text{mean} \pm \mathrm{SE}$).}\label{tab:sigmadelta}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-Input $u_k$ & $\rho_1(u)$ & $b$ & PSD $R^2$ & $\rho_1(e)$ (th.) & $\rho_1(c)$ & Gen.~\eqref{eq:gen-rho} & $\Var(W_{1000}^{(1)})$ & $\Var(W_{1000}^{(2)})$ \\
+Input $u_k$ & $\rho_1(u)$ & $b$ & PSD $R^2$ & $\rho_1(e)$ (th.) & $\rho_1(c)$ & Gen.~\eqref{eq:gen-rho} & $\Var(W_{100}^{(1)})$ & $\Var(W_{100}^{(2)})$ \\
 \midrule
-$\{\sqrt{p_k}\}$ & $+0.8227$ & $1$ & $0.9919$ & $-0.5079$ ($-0.500$) & $-0.0639$ & $-0.0591$ & $0.1675$ & --- \\
-$\{\sqrt{p_k}\}$ & $+0.8227$ & $2$ & $0.9846$ & $-0.3970$ ($-0.400$) & $-0.1920$ & $-0.1962$ & --- & $37.06$ \\
-$\{\sqrt{p_k}\}$ & $+0.8227$ & $3$ & $0.9862$ & $-0.3056$ ($-0.300$) & $-0.2055$ & $-0.1979$ & --- & --- \\
-$\{\sqrt{n}\}$ & $+0.9415$ & $1$ & $0.9911$ & $-0.4998$ ($-0.500$) & $-0.0195$ & $-0.0195$ & $0.1675$ & $86.34$ \\
-$\{\sqrt[3]{p_k}\}$ & $+0.9735$ & $1$ & $0.9914$ & $-0.4995$ ($-0.500$) & $-0.0049$ & $-0.0088$ & $0.1664$ & $61.77$ \\
-$\{k\varphi^{-1}\}$ (exact) & $-0.4164$ & $2$ & $0.9873$ & $-0.3956$ ($-0.400$) & $-0.3977$ & $-0.4027$ & $0.1672$ & $75.71$ \\
-$\{k^2\varphi^{-1}\}$ & $+0.0027$ & $2$ & $0.9790$ & $-0.4013$ ($-0.400$) & $-0.3346$ & $-0.3329$ & $0.1644$ & $74.79$ \\
-i.i.d.\ $U[0,1)$ & $-0.0065$ & $2$ & $0.9906$ & $-0.4041$ ($-0.400$) & $-0.3377$ & $-0.3344$ & $0.1674$ & $32.21$ \\
+$\{\sqrt{p_k}\}$ & $+0.9340$ & $1$ & $0.9994$ & $-0.5010$ ($-0.500$) & $-0.0237$ & $-0.0220$ & $0.1594$ & --- \\
+$\{\sqrt{p_k}\}$ & $+0.9340$ & $2$ & $0.9982$ & $-0.3984$ ($-0.400$) & $-0.1762$ & $-0.1777$ & --- & $8.76 \pm 0.42$ \\
+$\{\sqrt{p_k}\}$ & $+0.9340$ & $3$ & $0.9944$ & $-0.3017$ ($-0.300$) & $-0.1881$ & $-0.1878$ & --- & --- \\
+$\{\sqrt{n}\}$ & $+0.9813$ & $1$ & $0.9973$ & $-0.5004$ ($-0.500$) & $-0.0075$ & $-0.0062$ & $0.1738$ & $8.58 \pm 0.42$ \\
+$\{\sqrt[3]{p_k}\}$ & $+0.9937$ & $1$ & $0.9995$ & $-0.4989$ ($-0.500$) & $+0.0004$ & $-0.0021$ & $0.1653$ & $8.32 \pm 0.41$ \\
+$\{k\varphi^{-1}\}$ (exact) & $-0.4164$ & $2$ & $0.9976$ & $-0.4052$ ($-0.400$) & $-0.4054$ & $-0.4027$ & $0.1739$ & $8.13 \pm 0.37$ \\
+$\{k^2\varphi^{-1}\}$ & $+0.0007$ & $2$ & $0.9979$ & $-0.3980$ ($-0.400$) & $-0.3279$ & $-0.3332$ & $0.1668$ & $8.86 \pm 0.39$ \\
+i.i.d.\ $U[0,1)$ & $+0.0029$ & $2$ & $0.9978$ & $-0.4020$ ($-0.400$) & $-0.3351$ & $-0.3329$ & $0.1738$ & $8.45 \pm 0.37$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -187,7 +192,7 @@ i.i.d.\ $U[0,1)$ & $-0.0065$ & $2$ & $0.9906$ & $-0.4041$ ($-0.400$) & $-0.3377$
 \section{Critical Class-I Hyperuniformity at $b = 1$ and \texttt{ceexp} Certification}\label{sec:hyperuniformity}
 % ===========================================================================
 
-For a stationary discrete-time fluctuation sequence $(e_k)$ with centered partial window sum $W_L^{(b)}(m) := \sum_{k=m+1}^{m+L} (e_k - \E[e_k])$, a system is \emph{Class-I hyperuniform}~\cite{To18} if $\Var(W_L)$ stays uniformly $O(1)$ (surface-area scaling in $1\mathrm{D}$) rather than growing diffusively as $\Theta(L)$, equivalently $S_e(\omega) \sim C\omega^\alpha$ as $\omega \to 0^+$ with $\alpha > 1$.
+For a stationary discrete-time fluctuation sequence $(e_k)$ with centered partial window sum $W_L^{(b)}(m) := \sum_{k=m+1}^{m+L} (e_k - \E[e_k])$, a system is \emph{Class-I hyperuniform}~\cite{TS03,To18} if $\Var(W_L)$ stays uniformly $O(1)$ (surface-area scaling in $1\mathrm{D}$) rather than growing diffusively as $\Theta(L)$, equivalently if the structure factor / power spectral density exhibits algebraic low-frequency suppression $S_e(\omega) \sim C\omega^\alpha$ as $\omega \to 0^+$ with $\alpha > 1$ (here $S_e(\omega) \sim \omega^2 / 12$, i.e.\ $\alpha = 2$, matching standard $1\mathrm{D}$ Class-I stealthy/hyperuniform order~\cite{TS03,To18}).
 
 \begin{theorem}[Unified window-variance law and critical Class-I hyperuniformity]\label{thm:hyperuniformity}
 Let $\tilde{r}_k := r_k - \E[r_k]$ under the hypotheses of Theorem~\ref{thm:sigmadelta}.
@@ -216,14 +221,14 @@ Because the $L + 1$ variables $\tilde{r}_m, \tilde{r}_{m+1}, \dots, \tilde{r}_{m
 Setting $b = 1$ annihilates $(b-1)^2$ and leaves $\Var(W_L^{(1)}) = 1/6$ identically.
 \end{proof}
 
-Empirically on $N = 10{,}000$ terms (Table~\ref{tab:sigmadelta}), all six driving sequences yield $\Var(W_L^{(1)}) \in [0.1637, 0.1703]$ across $L \in \{10, 50, 200, 1000\}$ (matching $1/6 \approx 0.1667$) and low-frequency spectral exponents $\alpha \in [2.004, 2.021]$ ($C \in [0.0800, 0.0839]$ vs.\ $1/12 \approx 0.0833$).
+Empirically on $N = 100{,}000$ terms ($R = 1{,}000$ non-overlapping windows of length $L = 100$, Table~\ref{tab:sigmadelta}), all six driving sequences yield $\Var(W_{100}^{(1)}) \in [0.1594, 0.1739]$ (matching $1/6 \approx 0.1667$, with $\mathrm{SE} \approx 0.0062$), whereas at $b = 2$ all six sequences yield $\Var(W_{100}^{(2)}) \in [8.13, 8.86]$ with $\mathrm{SE} \in [0.37, 0.42]$ (all within $1.5\,\mathrm{SE}$ of $100/12 + 1/3 \approx 8.67$), and low-frequency spectral exponents $\alpha \in [1.9317, 2.1021]$ ($N_{\mathrm{fft}} = 65{,}536$).
 
 \begin{proposition}[Interval certification of $\Lambda_2(\PP)$ via \texttt{ceexp}]\label{prop:lambda2}
 Define the prime-root carry-generating constant $\Lambda_2(\PP) := \sum_{j=1}^\infty \{\sqrt{p_j}\} 2^{-j} = \sum_{j=1}^\infty c_j^{(2)} 2^{-j}$ ($r_0 = 0$). For every truncation $M \ge 1$, let $S_M := \sum_{j=1}^M c_j^{(2)} 2^{-j}$. Then $\Lambda_2(\PP)$ satisfies the sharp rational enclosure
 \begin{equation}\label{eq:lambda-bracket}
   S_M < \Lambda_2(\PP) < S_M + 2 \cdot 2^{-M}.
 \end{equation}
-Running \texttt{ceexp.certified\_root\_chain}~\cite{LP26} on the first $M = 300$ primes (zero-ambiguity shrinking-precision integer arithmetic) and certifying~\eqref{eq:lambda-bracket} via \texttt{ceexp.certify\_rational\_interval} proves the strict-maximal prefixes in Table~\ref{tab:lambda2}.
+Running \texttt{ceexp.certified\_root\_chain}~\cite{LP26sw} on the first $M = 300$ primes (zero-ambiguity shrinking-precision integer arithmetic) and certifying~\eqref{eq:lambda-bracket} via \texttt{ceexp.certify\_rational\_interval} proves the strict-maximal prefixes in Table~\ref{tab:lambda2}.
 \end{proposition}
 
 \begin{proof}
@@ -263,7 +268,7 @@ For each integer root degree $d \ge 2$, define the cumulative-angle unit-step po
   \theta_N^{(d)} := 2\pi \sum_{j=1}^{N} \{\sqrt[d]{j}\}, \qquad
   z_N^{(d)} := \sum_{n=1}^{N} \exp\!\bigl(i \theta_n^{(d)}\bigr),
 \end{equation}
-where $\{\sqrt[d]{j}\} = j^{1/d} - \lfloor j^{1/d} \rfloor$. Between consecutive perfect $d$-th powers $k^d \le j \le (k+1)^d - 1$, $\lfloor j^{1/d} \rfloor = k$ is constant. Near $j = k^d$, $\{\sqrt[d]{j}\} \approx 0$ (or $1^-$ just below $k^d$), so consecutive step directions align into a coherent straight \emph{Fresnel arm} of length $\Theta(k^{(d-1)/2})$ oriented at angle $\theta_{k^d}^{(d)}$; near the midpoint of the block, $\{\sqrt[d]{j}\} \approx 1/2$ causes alternating step cancellations that form a compact knot. The global geometry of $(z_N^{(d)})$ is therefore governed completely by the block-by-block phase increments $\sum_{j=k^d}^{(k+1)^d-1} \{\sqrt[d]{j}\} \bmod 1$.
+where $\{\sqrt[d]{j}\} = j^{1/d} - \lfloor j^{1/d} \rfloor$. Exponential-sum polygons of fractional-part angles belong to the classical geometry of \emph{curlicues}~\cite{DM81,BeGo88}; whereas classical curlicue renormalization treats quadratic Weyl phases $\{n^2\alpha\}$~\cite{BeGo88}, here the algebraic root blocks $k^d \le j \le (k+1)^d - 1$ ($\lfloor j^{1/d} \rfloor = k$ constant) produce exact rational block polynomials $P_d(k) \in \Q[k]$, Korselt--Carmichael regularity conditions, and permanent global orientation locking to $\zeta(-1/d)$. Specifically, writing $j = k^d + t$, Taylor expansion gives $j^{1/d} - k = \frac{t}{d k^{d-1}} + O(t^2 k^{1-2d})$, so the cumulative phase $\sum_{s=1}^t \{\sqrt[d]{k^d + s}\} \approx \frac{t(t+1)}{2 d k^{d-1}}$ defines a quadratic-phase Fresnel / van der Corput zone of length $t = \Theta(k^{(d-1)/2})$ near $j = k^d$, aligning consecutive unit steps into a coherent straight \emph{Fresnel arm} oriented at angle $\theta_{k^d}^{(d)}$; near the midpoint of the block, $\{\sqrt[d]{j}\} \approx 1/2$ causes alternating step cancellations that form a compact knot. The global geometry of $(z_N^{(d)})$ is therefore governed by the block-by-block phase increments $\sum_{j=k^d}^{(k+1)^d-1} \{\sqrt[d]{j}\} \bmod 1$.
 
 \begin{theorem}[Exact block polynomial and closed-form cumulative phase]\label{thm:block-poly}
 For every integer $d \ge 2$ and $k \ge 0$, define the leading Euler--Maclaurin block polynomial
@@ -326,28 +331,65 @@ For every integer $d \ge 2$ with $n = d + 1$ and $R = \rad(n)$:
       R, & d \equiv 3 \pmod 4 \;\;(4 \mid n).
     \end{cases}
   \end{equation}
-  \item \emph{Even $d$ --- bounded antipodal stars and the Korselt--Carmichael regularity law:} Whenever $d$ is even, $\Phi_d(m + R) \equiv \Phi_d(m) + \frac{1}{2} \pmod 1$ for every $m \in \Z$, so $Z_{\mathrm{cyc}}^{(d)} = 0$ identically and the polygon forms a bounded self-similar antipodal star scaling as $R_{\max}(N) = \Theta(N^{(d-1)/(2d)})$. Moreover, the step $\Phi_d(m+1) - \Phi_d(m) \bmod 1$ is constant (producing a regular $C_{2n}$ star $\{2n/(d-1)\}$) \emph{if and only if} $n = d + 1$ is either an odd prime or a Carmichael number.
-  \item \emph{Odd $d$ --- non-canceling cyclotomic drift and ballistic zigzag beams:} Whenever $d$ is odd, $\Phi_d(-m) \equiv \Phi_d(m) \pmod 1$ and the full-modulus sum $S_n := \sum_{m=0}^{n-1} \exp(2\pi i \Phi_d(m)) = \frac{n}{M_d} Z_{\mathrm{cyc}}^{(d)}$ factors by the Chinese Remainder Theorem as $S_n = S_{\mathrm{even}}(2^a) \prod_{q^e \parallel u} S_q(q^e)$ ($n = 2^a u$, $u$ odd), with $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i u^{-1}/2^a}) \neq 0$. Whenever $S_n \neq 0$ (verified for all odd $3 \le d \le 59$), consecutive cycles accumulate coherently rather than canceling, yielding a ballistic zigzag beam scaling as $R_{\max}(N) = \Theta(N^{(d+1)/(2d)})$---a full factor $N^{1/d}$ larger than a single Fresnel arm $\Theta(k^{(d-1)/2})$.
+  \item \emph{Even $d$ --- bounded antipodal stars and the Korselt--Carmichael regularity law:} Whenever $d$ is even, $\Phi_d(m + R) \equiv \Phi_d(m) + \frac{1}{2} \pmod 1$ for every $m \in \Z$, so $Z_{\mathrm{cyc}}^{(d)} = 0$ identically and the polygon forms a bounded self-similar antipodal star (with asymptotic Fresnel-arm envelope $R_{\max}(N) = \Theta(N^{(d-1)/(2d)})$ \texttt{[Heur./Asymp.]}). Moreover, the step $\Phi_d(m+1) - \Phi_d(m) \bmod 1$ is constant (producing a regular $C_{2n}$ star $\{2n/(d-1)\}$) \emph{if and only if} $n = d + 1$ is either an odd prime or a Carmichael number.
+  \item \emph{Odd $d$ --- non-canceling cyclotomic drift and ballistic zigzag beams:} Whenever $d$ is odd, $\Phi_d(-m) \equiv \Phi_d(m) \pmod 1$ and the full-modulus sum $S_n := \sum_{m=0}^{n-1} \exp(2\pi i \Phi_d(m)) = \frac{n}{M_d} Z_{\mathrm{cyc}}^{(d)}$ factors by the Chinese Remainder Theorem as $S_n = S_{\mathrm{even}}(2^a) \prod_{q^e \parallel u} S_q(q^e)$ ($n = 2^a u$, $u$ odd), with $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i u^{-1}/2^a}) \neq 0$. Whenever $Z_{\mathrm{cyc}}^{(d)} \neq 0$ (verified numerically for all odd $3 \le d \le 999$ and proved unconditionally for two infinite families in Proposition~\ref{prop:zcyc-closed-form}), consecutive cycles accumulate coherently rather than canceling, yielding a ballistic zigzag beam with asymptotic envelope $R_{\max}(N) = \Theta(N^{(d+1)/(2d)})$ \texttt{[Heur./Asymp.]}---a full factor $N^{1/d}$ larger than a single Fresnel arm $\Theta(k^{(d-1)/2})$.
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}
-Write $n = \prod_q q^{e_q}$. For any prime power $q^e \parallel n$ with $e \ge 1$, the shift $(m + q)^n - m^n = \sum_{j=1}^n \binom{n}{j} m^{n-j} q^j$ satisfies $v_q\bigl(\binom{n}{j} q^j\bigr) = v_q(n) - v_q(j) + j \ge e$ for all $j \ge 1$ (since $j - v_q(j) \ge 1$ for $j \ge 1$, and strictly $\ge e + 1$ for $j \ge 2$ when $q$ is odd or $j \ge 3$ when $q = 2$). For $q = 2$ and $e \ge 2$, the $j = 2$ term has $v_2\bigl(\binom{n}{2} 2^2\bigr) = e - 1 + 2 = e + 1 > e$. Thus $(m + R)^n \equiv m^n \pmod n$ for all $m \in \Z$.
+Write $n = \prod_q q^{e_q}$. For any prime power $q^e \parallel n$ with $e \ge 1$, the shift $(m + q)^n - m^n = \sum_{j=1}^n \binom{n}{j} m^{n-j} q^j$ satisfies
+\[
+  v_q\!\left(\binom{n}{j} q^j\right) = v_q(n) - v_q(j) + v_q\!\left(\binom{n-1}{j-1}\right) + j \ge v_q(n) - v_q(j) + j \ge e
+\]
+for all $j \ge 1$ (since $\binom{n}{j} = \frac{n}{j}\binom{n-1}{j-1}$ and $j - v_q(j) \ge 1$ for $j \ge 1$, and strictly $\ge e + 1$ for $j \ge 2$ when $q$ is odd or $j \ge 3$ when $q = 2$). For $q = 2$ and $j = 2$ with $e \ge 2$, $\binom{n-1}{1} = n - 1$ is odd so $v_2\binom{n-1}{1} = 0$, giving exact equality $v_2\bigl(\binom{n}{2} 2^2\bigr) = e - 1 + 0 + 2 = e + 1 > e$. Thus $(m + R)^n \equiv m^n \pmod n$ for all $m \in \Z$.
 
 If $d$ is even, $n$ and $R$ are odd, so
 \[
   \Phi_d(m + R) - \Phi_d(m) \equiv -\frac{(m+R)^n - m^n}{n} - \frac{R}{2} \equiv -\frac{1}{2} \equiv \frac{1}{2} \pmod 1.
 \]
-Hence $2R$ is a period, antipodal pairs $m$ and $m + R$ cancel in $Z_{\mathrm{cyc}}^{(d)} = 0$, and no proper divisor of $2R$ can be a period: if $M$ is a period, then $m = 0$ gives $M^n/n + M/2 \in \Z$, forcing $q \mid M$ for every odd prime $q \mid n$ (so $R \mid M$), and $R$ itself shifts $\Phi_d$ by $1/2 \not\equiv 0$, forcing $M_d = 2R$. Constant step $\Phi_d(m) \equiv m \cdot \frac{d-1}{2n} \pmod 1$ holds for all $m \in \Z$ if and only if $m^n \equiv m \pmod n$ for all $m \in \Z$, which by Korselt's criterion~\cite{Ap76} holds if and only if $n$ is squarefree and $(q - 1) \mid (n - 1)$ for every prime $q \mid n$---that is, $n$ is an odd prime or a Carmichael number!
+Hence $2R$ is a period, antipodal pairs $m$ and $m + R$ cancel in $Z_{\mathrm{cyc}}^{(d)} = 0$, and no proper divisor of $2R$ can be a period: if $M$ is a period, then $m = 0$ gives $\Phi_d(M) = -M^n/n - M/2 \in \Z$, so $n \mid 2M^n$, forcing $q \mid M$ for every odd prime $q \mid n$ (so $R \mid M$), while $R$ itself shifts $\Phi_d$ by $1/2 \not\equiv 0$, forcing $M_d = 2R$. Constant step $\Phi_d(m) \equiv m \cdot \frac{d-1}{2n} \pmod 1$ holds for all $m \in \Z$ if and only if $m^n \equiv m \pmod n$ for all $m \in \Z$, which by Korselt's criterion~\cite{Ap76} holds if and only if $n$ is squarefree and $(q - 1) \mid (n - 1)$ for every prime $q \mid n$---that is, $n$ is an odd prime or a Carmichael number.
 
-If $d$ is odd, then $n = 2^a u$ is even ($a \ge 1$, $u$ odd) and $m^n = (-m)^n$, giving $\Phi_d(-m) \equiv \Phi_d(m) \pmod 1$. At $a = 1$ ($d \equiv 1 \pmod 4$), $n = 2u$ and $m^{2u} \equiv m \pmod 2$, so $-\frac{m^{2u}}{2u} - \frac{m}{2} = -\frac{m^{2u} + um}{2u}$ has even numerator and reduces to denominator $u$; the period is therefore $M_d = \rad(u) = R/2$. At $a \ge 2$ ($d \equiv 3 \pmod 4$), $R = 2\rad(u)$ is even, so $R/2$ is an integer; evaluating $\Phi_d(R/2)$ at $a = 2$ shows $2 \nmid (R/2)$ while $4 \mid n$, forcing $2 \mid M_d$ and hence $M_d = R$. The CRT factorization of $S_n$ splits $m \equiv y_0 \pmod{2^a}$ and $m \equiv y_q \pmod{q^e}$: because $y_0^n \equiv 0 \pmod{2^a}$ for even $y_0$ and $y_0^n \equiv 1 \pmod{2^a}$ for odd $y_0$ (as $\varphi(2^a) = 2^{a-1} \mid 2^a \mid n$), the $2$-adic factor evaluates explicitly to $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i \alpha/2^a}) \neq 0$ where $\alpha \equiv u^{-1} \pmod{2^a}$. Finally, each block $k$ contributes a Fresnel arm of length $\Theta(k^{(d-1)/2})$: when $Z_{\mathrm{cyc}}^{(d)} = 0$, consecutive cycles cancel to leading order leaving the single-arm envelope $\Theta(k_{\max}^{(d-1)/2}) = \Theta(N^{(d-1)/(2d)})$; when $Z_{\mathrm{cyc}}^{(d)} \neq 0$, summing $k^{(d-1)/2}$ over $k \le k_{\max} \sim N^{1/d}$ gives $\Theta(k_{\max}^{(d+1)/2}) = \Theta(N^{(d+1)/(2d)})$.
+If $d$ is odd, then $n = 2^a u$ is even ($a \ge 1$, $u$ odd) and $m^n = (-m)^n$, giving $\Phi_d(-m) \equiv \Phi_d(m) \pmod 1$. To prove~\eqref{eq:Md}, note first that if $M \ge 1$ is any period of $\Phi_d(m) \bmod 1$, then $\Phi_d(M) = -M^n/n - M/2 \in \Z$ implies $n \mid (2M^n + nM)$, hence $n \mid 2M^n$. For every odd prime $q \mid u$, $q \nmid 2$ forces $q \mid M^n$ and thus $q \mid M$, so $\rad(u) \mid M$.
+\begin{itemize}
+  \item When $a = 1$ ($d \equiv 1 \pmod 4$, $n = 2u$), both $u$ and $R/2 = \rad(u)$ are odd. Modulo $u$, $(m + \rad(u))^{2u} \equiv m^{2u} \pmod u$ by the prime-power congruence above; modulo $2$, $(m + \rad(u))^{2u} - m^{2u} \equiv (m+1) - m \equiv 1 \equiv u\rad(u) \pmod 2$. Hence $(m + \rad(u))^{2u} - m^{2u} + u\rad(u)$ is divisible by $2u$, so $\Phi_d(m + \rad(u)) \equiv \Phi_d(m) \pmod 1$. Since $\rad(u) \mid M$ for every period $M$, the minimal period is $M_d = \rad(u) = R/2$.
+  \item When $a \ge 2$ ($d \equiv 3 \pmod 4$, $4 \mid n$), $R = 2\rad(u)$ is even, so $(m+R)^n \equiv m^n \pmod n$ and $R/2 \in \Z$ imply $\Phi_d(m + R) \equiv \Phi_d(m) \pmod 1$; hence $R$ is a period. Conversely, $n \mid 2M^n$ gives $2^a \mid 2M^n$, so $2^{a-1} \mid M^n$. Since $a - 1 \ge 1$, this forces $2 \mid M$. Combined with $\rad(u) \mid M$ and $\gcd(2, \rad(u)) = 1$, every period $M$ satisfies $R = 2\rad(u) \mid M$, proving $M_d = R$ rigorously for every $a \ge 2$.
+\end{itemize}
+The CRT factorization of $S_n$ splits $m \equiv y_0 \pmod{2^a}$ and $m \equiv y_q \pmod{q^e}$: because $y_0^n \equiv 0 \pmod{2^a}$ for even $y_0$ and $y_0^n \equiv 1 \pmod{2^a}$ for odd $y_0$ (as $\varphi(2^a) = 2^{a-1} \mid 2^a \mid n$), the $2$-adic factor evaluates explicitly to $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i \alpha/2^a}) \neq 0$ where $\alpha \equiv u^{-1} \pmod{2^a}$. Finally, under the heuristic/asymptotic Fresnel-arm scaling (\texttt{[Heur./Asymp.]}), each block $k$ contributes an arm of length $\Theta(k^{(d-1)/2})$: when $Z_{\mathrm{cyc}}^{(d)} = 0$, consecutive cycles cancel to leading order leaving the single-arm envelope $\Theta(k_{\max}^{(d-1)/2}) = \Theta(N^{(d-1)/(2d)})$; when $Z_{\mathrm{cyc}}^{(d)} \neq 0$, summing $k^{(d-1)/2}$ over $k \le k_{\max} \sim N^{1/d}$ gives $\Theta(k_{\max}^{(d+1)/2}) = \Theta(N^{(d+1)/(2d)})$.
 \end{proof}
 
-Table~\ref{tab:stars} summarizes the classification for $d = 2, \dots, 8$ plus the smallest Carmichael regularity example $d = 560$ ($n = 561 = 3 \cdot 11 \cdot 17$, producing a regular $C_{1122}$ star $\{1122/559\}$), all verified in \texttt{verify\_paper9.py} alongside exact period and CRT checks through $d = 60$.
+\begin{proposition}[Closed-form cyclotomic drift in two infinite odd-$d$ families]\label{prop:zcyc-closed-form}
+The cycle sum $Z_{\mathrm{cyc}}^{(d)}$ is strictly non-zero in the following two infinite families of odd degrees:
+\begin{enumerate}
+  \item \emph{Doubled-prime family $n = 2q$ ($q$ odd prime, $d = 2q - 1 \equiv 1 \pmod 4$):} We have $M_d = q$ and $\Phi_d(m) \equiv -\bar{2} m^2 / q \pmod 1$, where $\bar{2} = \frac{q+1}{2}$ satisfies $2\bar{2} \equiv 1 \pmod q$. Consequently, $Z_{\mathrm{cyc}}^{(2q-1)} = \sum_{m=0}^{q-1} \exp(-2\pi i \bar{2} m^2 / q)$ is a pure quadratic Gauss sum with exact modulus
+  \begin{equation}\label{eq:zcyc-gauss}
+    \bigl|Z_{\mathrm{cyc}}^{(2q-1)}\bigr| = \sqrt{q} > 0 \qquad (d = 5, 9, 13, 21, \dots).
+  \end{equation}
+  \item \emph{Pure power-of-two family $n = 2^a$ ($a \ge 2$, $d = 2^a - 1 \equiv 3 \pmod 4$):} We have $M_d = 2$, $\Phi_d(0) = 0$, and $\Phi_d(1) \equiv \frac{1}{2} - \frac{1}{2^a} \pmod 1$. Consequently,
+  \begin{equation}\label{eq:zcyc-pow2}
+    Z_{\mathrm{cyc}}^{(2^a - 1)} = 1 - e^{-2\pi i / 2^a}, \qquad
+    \bigl|Z_{\mathrm{cyc}}^{(2^a - 1)}\bigr| = 2\sin\!\left(\frac{\pi}{2^a}\right) > 0 \qquad (d = 3, 7, 15, 31, \dots).
+  \end{equation}
+\end{enumerate}
+Furthermore, using \texttt{ceexp.algebraic} (\texttt{IntPolynomial} and \texttt{certify\_algebraic})~\cite{LP26sw}, the continued-fraction expansions of $|Z_{\mathrm{cyc}}^{(3)}| = \sqrt{2}$ ($x^2 - 2$, $101$ terms), $|Z_{\mathrm{cyc}}^{(5)}| = \sqrt{3}$ ($x^2 - 3$, $134$ terms), and $|Z_{\mathrm{cyc}}^{(7)}| = \sqrt{2 - \sqrt{2}}$ ($x^4 - 4x^2 + 2$, $79$ terms) are formally certified to $256$-bit isolating precision and archived in \texttt{paper9\_certificates.json}.
+\end{proposition}
+
+\begin{proof}
+For~(1), $n = 2q$ has $a = 1$ and $u = q$, so Theorem~\ref{thm:trichotomy}(1) gives $M_d = q$. For each $m \in \Z$, $m^{2q} + qm$ is even, and by Fermat's Little Theorem $m^{2q} \equiv m^2 \pmod q$; thus writing $k_m := (m^{2q} + qm)/2 \in \Z$, we have $2k_m \equiv m^2 \pmod q$, so $k_m \equiv \bar{2}m^2 \pmod q$ and $\Phi_d(m) \equiv -k_m/q \equiv -\bar{2}m^2/q \pmod 1$. Squaring the modulus of $Z_{\mathrm{cyc}}^{(2q-1)} = \sum_{m=0}^{q-1} \zeta_q^{-\bar{2}m^2}$ ($\zeta_q := e^{2\pi i / q}$) and substituting $x = y + t \pmod q$ yields
+\[
+  \bigl|Z_{\mathrm{cyc}}^{(2q-1)}\bigr|^2
+  = \sum_{t=0}^{q-1} \zeta_q^{-\bar{2}t^2} \sum_{y=0}^{q-1} \zeta_q^{-2\bar{2}ty}
+  = \sum_{t=0}^{q-1} \zeta_q^{-\bar{2}t^2} \sum_{y=0}^{q-1} \zeta_q^{-ty} = q,
+\]
+because the inner character sum equals $q$ at $t = 0$ and $0$ for $1 \le t \le q - 1$, proving~\eqref{eq:zcyc-gauss}.
+
+For~(2), $n = 2^a$ ($a \ge 2$) has $u = 1$ and $R = 2$, so Theorem~\ref{thm:trichotomy}(1) gives $M_d = 2$. Since $\Phi_d(0) = 0$ and $\Phi_d(1) \equiv -2^{-a} - 1/2 \equiv 1/2 - 2^{-a} \pmod 1$, we obtain $e^{2\pi i \Phi_d(1)} = -e^{-2\pi i / 2^a}$, giving $Z_{\mathrm{cyc}}^{(2^a-1)} = 1 - e^{-2\pi i / 2^a}$ and modulus $|1 - e^{-2\pi i / 2^a}| = 2\sin(\pi/2^a) > 0$ since $0 < \pi/2^a \le \pi/4 < \pi$.
+\end{proof}
+
+Table~\ref{tab:stars} summarizes the classification for $d = 2, \dots, 8$ plus the smallest Carmichael regularity example $d = 560$ ($n = 561 = 3 \cdot 11 \cdot 17$, producing a regular $C_{1122}$ star $\{1122/559\}$), all verified in \texttt{verify\_paper9.py} alongside exact period and CRT checks through $d = 60$, non-vanishing $|Z_{\mathrm{cyc}}^{(d)}| > 0$ for all odd $3 \le d \le 999$ (minimum $2\sin(\pi/512) \approx 0.012272$ at $d = 511$), and closed-form checks for $53$ odd primes $q \le 251$ and $2 \le a \le 10$.
 
 \begin{table}[ht]
 \centering
-\caption{Exact Euler--Maclaurin classification of $d$-th root polygons (Theorems~\ref{thm:block-poly}--\ref{thm:zeta-lock}), verified directly on unit-step polygons for $d = 2..5$.}\label{tab:stars}
+\caption{Exact Euler--Maclaurin classification of $d$-th root polygons (Theorems~\ref{thm:block-poly}--\ref{thm:zeta-lock} and Proposition~\ref{prop:zcyc-closed-form}), verified directly on unit-step polygons for $d = 2..5$.}\label{tab:stars}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}rrlrrllr@{}}
@@ -358,10 +400,10 @@ $2$ & $6$ & $[0, \tfrac{1}{6}, \tfrac{1}{3}, \tfrac{1}{2}, \tfrac{2}{3}, \tfrac{
 $3$ & $2$ & $[0, \tfrac{1}{4}]$ & $\sqrt{2}$ & $N^{2/3}$ & Ballistic $90^\circ$ beam & $C_4 = 0.999$ & $-0.277343$ \\
 $4$ & $10$ & $[0, \tfrac{3}{10}, \tfrac{3}{5}, \tfrac{9}{10}, \dots]$ & $0$ & $N^{3/8}$ & Regular $C_{10}$ star $\{10/3\}$ & $C_{10} = 0.999$ & $-0.320451$ \\
 $5$ & $3$ & $[0, \tfrac{1}{3}, \tfrac{1}{3}]$ & $\sqrt{3}$ & $N^{3/5}$ & Ballistic $120^\circ$ beam & $C_3 = 1.000$ & $-0.349666$ \\
-$6$ & $14$ & $[0, \tfrac{5}{14}, \tfrac{5}{7}, \tfrac{1}{14}, \dots]$ & $0$ & $N^{5/12}$ & Regular $C_{14}$ star $\{14/5\}$ & $C_{14}$ & $-0.370953$ \\
-$7$ & $2$ & $[0, \tfrac{3}{8}]$ & $\sqrt{2-\sqrt{2}}$ & $N^{4/7}$ & Ballistic $135^\circ$ beam & $C_8$ & $-0.387143$ \\
-$8$ & $6$ & $[0, \tfrac{7}{18}, \tfrac{1}{9}, \tfrac{1}{2}, \tfrac{8}{9}, \tfrac{11}{18}]$ & $0$ & $N^{7/16}$ & Antipodal $C_2$ $6$-arm star & $C_2$ & $-0.399850$ \\
-$560$ & $1122$ & $m \cdot \tfrac{559}{1122} \bmod 1$ & $0$ & $N^{559/1120}$ & Regular $C_{1122}$ (Carmichael) & $C_{1122}$ & $-0.498186$ \\
+$6$ & $14$ & $[0, \tfrac{5}{14}, \tfrac{5}{7}, \tfrac{1}{14}, \dots]$ & $0$ & $N^{5/12}$ & Regular $C_{14}$ star $\{14/5\}$ & $C_{14}$ & $-0.370738$ \\
+$7$ & $2$ & $[0, \tfrac{3}{8}]$ & $\sqrt{2-\sqrt{2}}$ & $N^{4/7}$ & Ballistic $135^\circ$ beam & $C_8$ & $-0.386643$ \\
+$8$ & $6$ & $[0, \tfrac{7}{18}, \tfrac{1}{9}, \tfrac{1}{2}, \tfrac{8}{9}, \tfrac{11}{18}]$ & $0$ & $N^{7/16}$ & Antipodal $C_2$ $6$-arm star & $C_2$ & $-0.399070$ \\
+$560$ & $1122$ & $m \cdot \tfrac{559}{1122} \bmod 1$ & $0$ & $N^{559/1120}$ & Regular $C_{1122}$ (Carmichael) & $C_{1122}$ & $-0.498362$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -418,13 +460,13 @@ In \texttt{verify\_paper9.py}, Theorem~\ref{thm:zeta-lock} is verified to machin
 \section{Reproducibility}\label{sec:repro}
 % ===========================================================================
 
-All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT factorizations, Korselt--Carmichael boundary checks ($d = 560$), polygon harmonic audits, float64-trap demonstrations, and strict-maximal \texttt{ceexp} certificates of $\Lambda_2(\PP)$ are verified in \texttt{paper9/verify\_paper9.py} via:
-\[
-  \texttt{PYTHONPATH=src python3 paper9/verify\_paper9.py}
-\]
-which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in under $3\,\mathrm{s}$ with zero external dependencies.
+All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT factorizations, odd-$d$ non-vanishing checks ($3 \le d \le 999$), Korselt--Carmichael boundary checks ($d = 560$), polygon harmonic audits, float64-trap demonstrations, deterministic data provenance (\texttt{paper9\_data\_manifest.json}), and strict-maximal \texttt{ceexp}~\cite{LP26sw} interval and algebraic certificates (\texttt{paper9\_certificates.json}) of $\Lambda_2(\PP)$ and $|Z_{\mathrm{cyc}}^{(d)}|$ are verified in \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} via:
+\begin{center}
+  \small\texttt{PYTHONPATH=src python3 }\nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py}
+\end{center}
+which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in under $8\,\mathrm{s}$ with zero external dependencies.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{11}
 
 \bibitem{Ap76}
 T.~M.~Apostol,
@@ -436,6 +478,21 @@ A.~S.~Besicovitch,
 \emph{On the linear independence of fractional powers of integers},
 J.\ London Math.\ Soc.\ \textbf{s1-15} (1940), 3--6. \doi{10.1112/jlms/s1-15.1.3}
 
+\bibitem{BeGo88}
+M.~V.~Berry and J.~Goldberg,
+\emph{Renormalisation of curlicues},
+Nonlinearity \textbf{1} (1988), 1--26. \doi{10.1088/0951-7715/1/1/001}
+
+\bibitem{DD03}
+I.~Daubechies and R.~DeVore,
+\emph{Approximating a bandlimited function using very coarsely quantized data: A family of stable sigma-delta modulators of arbitrary order},
+Ann.\ of Math.\ (2) \textbf{158} (2003), 679--710. \doi{10.4007/annals.2003.158.679}
+
+\bibitem{DM81}
+F.~M.~Dekking and M.~Mend\`es France,
+\emph{Uniform distribution modulo one: a geometrical viewpoint},
+J.\ reine angew.\ Math.\ \textbf{329} (1981), 143--153. \doi{10.1515/crll.1981.329.143}
+
 \bibitem{Gr90}
 R.~M.~Gray,
 \emph{Quantization noise spectra},
@@ -444,12 +501,22 @@ IEEE Trans.\ Inform.\ Theory \textbf{36}(6) (1990), 1220--1244. \doi{10.1109/18.
 \bibitem{LP26}
 N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants},
-Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+preprint, 2026, \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}.
 
 \bibitem{LP26f}
 N.~Le\'on Parra,
 \emph{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps},
 preprint, 2026.
+
+\bibitem{LP26sw}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
+version~1.7.0, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+
+\bibitem{TS03}
+S.~Torquato and F.~H.~Stillinger,
+\emph{Local density fluctuations, hyperuniformity, and order metrics},
+Phys.\ Rev.\ E \textbf{68} (2003), 041113. \doi{10.1103/PhysRevE.68.041113}
 
 \bibitem{To18}
 S.~Torquato,
