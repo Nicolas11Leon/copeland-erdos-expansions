@@ -17,6 +17,13 @@
       "verified_against": "Wiley-Interscience, New York, 1974; ISBN 978-0-471-51045-1, zbMATH 0281.10001",
       "entry_sha256": "e064cf55c1fc3d0aa4c7f56a5f04961df877c9c389719372b35b93f513a6b736"
     },
+    "La09": {
+      "author": "E. Landau",
+      "title": "Handbuch der Lehre von der Verteilung der Primzahlen",
+      "year": 1909,
+      "verified_against": "B. G. Teubner, Leipzig, 1909; historical two-volume treatise (no Crossref DOI)",
+      "entry_sha256": "01f9eccb3cce9deba7460785b30c0f74eb00ca9db2181166990a44a7b3829219"
+    },
     "LMT93": {
       "author": "R. Lidl, G. L. Mullen, and G. Turnwald",
       "title": "Dickson Polynomials",

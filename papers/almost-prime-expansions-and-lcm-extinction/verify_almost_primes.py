@@ -18,12 +18,13 @@ Run from repository root:
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
 import time
+from collections.abc import Callable
 from fractions import Fraction
-from typing import Callable
-
+from pathlib import Path
 
 # =============================================================================
 # Independent Pure-Python Oracle (ZERO `ceexp` imports)
@@ -359,25 +360,25 @@ def _verify_universal_bivariate_proofs() -> None:
     def x5_val(b: Fraction, M: Fraction, r5: Fraction, t5: Fraction) -> Fraction:
         return M * (Fraction(1) / b + Fraction(3, 2) / b**2 + Fraction(9, 4) / b**3 + Fraction(5, 2) / b**4 + r5 / b**5) + t5 / b**5
 
+    r5_k3 = Fraction(27, 8)
     for t5_int in (0, 1):
         t5 = Fraction(t5_int)
         # k >= 3: b >= (27/8)*M + 1, M >= 8
-        r5 = Fraction(27, 8)
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5: 8 * M * (b**5) * (1 - (2 * b + 3) * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv)))),
-            r5, 8, 5, 2, f"P1_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * (1 - (2 * b + 3) * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv)))),
+            r5_k3, 8, 5, 2, f"P1_k>=3(t5={t5_int})",
         )
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5: 8 * M * (b**5) * ((2 * b + 4) * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv))) - 1),
-            r5, 8, 5, 2, f"P2_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * ((2 * b + 4) * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv))) - 1),
+            r5_k3, 8, 5, 2, f"P2_k>=3(t5={t5_int})",
         )
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5: 8 * M * (b**5) * (1 - (2 * b + 4) * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1)),
-            r5, 8, 5, 2, f"E1_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * (1 - (2 * b + 4) * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1)),
+            r5_k3, 8, 5, 2, f"E1_k>=3(t5={t5_int})",
         )
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5: 8 * M * (b**5) * ((2 * b + 5) * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1) - 1),
-            r5, 8, 5, 2, f"E2_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * ((2 * b + 5) * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1) - 1),
+            r5_k3, 8, 5, 2, f"E2_k>=3(t5={t5_int})",
         )
         # Sharp failure of Pierce b3 at b = 3*M + 2 for ALL M >= 4: 1 - (2b+4)*r2 > 0 and (2b+5)*r2 - 1 > 0
         def x_fail(b: Fraction, M: Fraction, dv: Fraction = t5) -> Fraction:
@@ -559,10 +560,6 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     # Compute 4*b^7 * r3_7(b, theta7) directly from exact polynomial recursion!
     for t7 in (0, 1):
         # X7(b) = sum_{j=1}^7 S_j * b^(7-j) + t7  (so x7 = X7 / b^7)
-        x7_num = [Fraction(t7)]
-        for j in range(6, -1, -1):
-            # degree of S_{j+1} * b^{7-(j+1)} is 6 - j
-            pass
         x7_num = [Fraction(0)] * 7
         for j in range(7):
             x7_num[6 - j] = Fraction(sps[j])
@@ -624,6 +621,48 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     assert e517[:6] == [129, 1032, 1039, 1043, 1072, 1076], e517
     assert e521[:6] == [130, 1040, 1047, 1051, 1079, 273726], e521
     assert e10001[:6] == [2500, 20000, 20007, 20011, 20039, 21108], e10001
+
+    # 3B2. Exact Engel a_6 = 2b + 1049 (b >= B* = 544,477) via 10-digit Taylor-shift & Laurent inversion
+    def build_e5_4b10(t10: int) -> list[Fraction]:
+        x10_num = [Fraction(0)] * 10
+        for j in range(10):
+            x10_num[9 - j] = Fraction(sps[j])
+        x10_num[0] += Fraction(t10)
+        b10 = [Fraction(0)] * 10 + [Fraction(1)]
+        four_b10 = [Fraction(4) * c for c in b10]
+        e1_ = _poly_sub(_poly_mul([Fraction(-1), Fraction(1)], x10_num), four_b10)
+        e2_ = _poly_sub(_poly_mul([Fraction(-2), Fraction(2)], e1_), four_b10)
+        e3_ = _poly_sub(_poly_mul([Fraction(5), Fraction(2)], e2_), four_b10)
+        e4_ = _poly_sub(_poly_mul([Fraction(9), Fraction(2)], e3_), four_b10)
+        return _poly_sub(_poly_mul([Fraction(37), Fraction(2)], e4_), four_b10)
+
+    # Verify exact Laurent expansion 1/e_5 = 2b + 1048 + 543958/b + 282313074/b^2 + O(b^-3)
+    e5_top = build_e5_4b10(0)
+    # 4*b^10*e5 = 4*b^9 * (c1 + c2/b + c3/b^2 + c4/b^3 + ...)
+    c_e5 = [e5_top[9 - i] / 4 for i in range(4)]
+    inv_e5: list[Fraction] = [Fraction(0)] * 4
+    inv_e5[0] = Fraction(1) / c_e5[0]
+    for idx in range(1, 4):
+        inv_e5[idx] = -sum(c_e5[m] * inv_e5[idx - m] for m in range(1, idx + 1)) / c_e5[0]
+    assert inv_e5 == [Fraction(2), Fraction(1048), Fraction(543958), Fraction(282313074)], inv_e5
+
+    for t10 in (0, 1):
+        e5_4b10 = build_e5_4b10(t10)
+        four_b10 = [Fraction(0)] * 10 + [Fraction(4)]
+        f_lo = _poly_sub(four_b10, _poly_mul([Fraction(1048), Fraction(2)], e5_4b10))
+        f_hi = _poly_sub(_poly_mul([Fraction(1049), Fraction(2)], e5_4b10), four_b10)
+        _assert_positive_from(f_lo, 544477, f"Engel a6 lo (t10={t10})")
+        _assert_positive_from(f_hi, 544477, f"Engel a6 hi (t10={t10})")
+        assert _poly_eval(f_hi, 544473) < 0, f"Engel a6 should exceed 2b+1049 at b=544473 (t10={t10})"
+
+    # Exact Fraction interval certifications at sharp threshold B* = 544,477 and large bases
+    e544473 = cert(sps, 544473, "engel", 6, 20)
+    e544477 = cert(sps, 544477, "engel", 6, 20)
+    assert e544473[5] == 2 * 544473 + 1050 == 1089996, e544473
+    assert e544477[5] == 2 * 544477 + 1049 == 1090003, e544477
+    for big_b in (10**6 + 1, 10**7 + 1, 10**8 + 1):
+        ebig = cert(sps, big_b, "engel", 6, 15)
+        assert ebig[5] == 2 * big_b + 1049, (big_b, ebig)
 
     # 3C. Modulo-12 Engel & Pierce sharp thresholds (with exact Taylor-shift proofs)
     for t6 in (0, 1):
@@ -907,13 +946,40 @@ def verify_section_5_unconditional_n_last(spf: list[int], omega: list[int]) -> N
 
 def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
     print("[6/8] Verifying Landau trough & Three-Phase Non-Monotonic Reappearance...")
-    # 6A. Analytic f_k^min values and geometric decay
+    # 6A. Analytic x_k^* and f_k^min values (to 4+ sig figs) and geometric decay
     f2 = math.e / 2.0
     f3 = (math.e**2) / 8.0
     f4 = (math.e**3) / 36.0
     assert f2 > math.log(3.0)
     assert math.log(2.0) < f3 < math.log(3.0)
     assert f4 < math.log(2.0)
+
+    expected_xk_table = {
+        2: 1.52e1,
+        3: 1.62e3,
+        4: 5.28e8,
+        5: 5.15e23,
+        6: 2.85e64,
+    }
+    expected_fk_table = {
+        2: 1.359141,
+        3: 0.923632,
+        4: 0.557932,
+        5: 0.319911,
+        6: 0.178096,
+        7: 0.097277,
+        8: 0.052432,
+    }
+    for k in range(2, 9):
+        fk = math.factorial(k - 1) / ((k - 1) ** (k - 1)) * ((math.e / 2.0) ** (k - 1))
+        assert abs(fk - expected_fk_table[k]) < 1e-6, (k, fk, expected_fk_table[k])
+        if k <= 6:
+            xk = math.exp(math.e ** (k - 1))
+            assert abs(xk - expected_xk_table[k]) / xk < 5e-3, (k, xk, expected_xk_table[k])
+            # Also verify 4-sig-fig precision against high-precision reference values
+            ref_4sig = {2: 15.154, 3: 1618.2, 4: 5.2849e8, 5: 5.1484e23, 6: 2.8511e64}[k]
+            assert abs(xk - ref_4sig) / xk < 1e-4, (k, xk, ref_4sig)
+
     for k in range(2, 20):
         fk = math.factorial(k - 1) / ((k - 1) ** (k - 1)) * ((math.e / 2.0) ** (k - 1))
         fk1 = math.factorial(k) / (k**k) * ((math.e / 2.0) ** k)
@@ -967,7 +1033,10 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
         ge_intervals.append((start, len(seq4)))
 
     assert len(ge_intervals) == 29, len(ge_intervals)
+    finite_iv4 = ge_intervals[:-1]
+    assert len(finite_iv4) == 28, len(finite_iv4)
     assert ge_intervals[0] == (6100, 6101), ge_intervals[0]
+    assert finite_iv4[-1][1] < 7453, finite_iv4[-1]
     assert ge_intervals[-1][0] == 7454, ge_intervals[-1]
 
     # Exact big-integer check of EVERY endpoint of all 29 intervals!
@@ -1004,24 +1073,37 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
                 break
         assert first_hit == (exp_n, exp_a), (k, first_hit, (exp_n, exp_a))
 
-    # 6E. Exact k = 3 trough minimum (n = 423, a_n = 1675) and k = 3, b = 3 reappearance (n = 17)
+    # 6E. Exact k = 3 trough minimum (n = 423, a_n = 1675) and k = 3, b = 3 reappearance (n = 17, 9 finite + 10th continuous)
     seq3 = [n for n in range(2, limit + 1) if omega[n] == 3]
     L3 = 1
-    first_3 = None
-    for n in range(1, 30):
+    iv3: list[tuple[int, int]] = []
+    in_ge3 = False
+    start3 = 0
+    for n in range(1, 501):
         L3 = math.lcm(L3, seq3[n - 1])
-        if (3**n) >= L3:
-            first_3 = (n, seq3[n - 1])
-            break
-    assert first_3 == (17, 75), first_3
+        cond3 = (3**n) >= L3
+        if cond3 and not in_ge3:
+            in_ge3 = True
+            start3 = n
+        elif not cond3 and in_ge3:
+            in_ge3 = False
+            iv3.append((start3, n - 1))
+    if in_ge3:
+        iv3.append((start3, 500))
+    finite_iv3 = iv3[:-1]
+    assert len(iv3) == 10, len(iv3)
+    assert len(finite_iv3) == 9, len(finite_iv3)
+    assert iv3[0] == (17, 17) and seq3[17 - 1] == 75, (iv3[0], seq3[16])
+    assert finite_iv3[-1] == (83, 84), finite_iv3[-1]
+    assert iv3[-1][0] == 87, iv3[-1]
     min_r3 = min(
         (sum(theta[_int_root_floor(an >> (3 - e), e)] for e in range(1, 4)) / n, n, an)
         for n, an in enumerate(seq3, 1)
     )
     assert min_r3[1] == 423 and min_r3[2] == 1675, min_r3
     print(
-        f"  OK: k=4,b=2 (29 intervals, 6100..7454, {len(endpoints)} exact big-int boundary checks), "
-        f"k=5..8 first reappearances, k=3 trough (n=423, a=1675), and k>=9 contraction verified."
+        f"  OK: k=4,b=2 (28 finite + 29th continuous, 6100..7454, {len(endpoints)} exact big-int checks), "
+        f"k=5..8 first reappearances, k=3 trough (n=423, a=1675; 9 finite + 10th continuous), and k>=9 contraction verified."
     )
 
 
@@ -1054,9 +1136,17 @@ def verify_section_7_table_checkpoints(spf: list[int], omega: list[int]) -> None
 # Section 8: Secondary Differential Cross-Check Against `ceexp` (Dual Backend)
 # =============================================================================
 
-def verify_section_8_ceexp_crosscheck(omega: list[int]) -> None:
+def _concat_base_digits(seq: list[int], b: int, n_digits: int) -> list[int]:
+    digs: list[int] = []
+    for val in seq:
+        digs.extend(_digits_in_base(val, b))
+        if len(digs) >= n_digits:
+            return digs[:n_digits]
+    raise RuntimeError(f"Sequence too short for {n_digits} base-{b} digits")
+
+
+def verify_section_8_ceexp_crosscheck(omega: list[int], *, write_certs: bool = False) -> None:
     print("[8/8] Secondary differential cross-check against `ceexp` (default & force_stdlib)...")
-    from pathlib import Path
     repo_src = Path(__file__).resolve().parents[2] / "src"
     if repo_src.is_dir() and str(repo_src) not in sys.path:
         sys.path.insert(0, str(repo_src))
@@ -1073,6 +1163,7 @@ def verify_section_8_ceexp_crosscheck(omega: list[int]) -> None:
         (2, 462, 45, 6), (2, 466, 45, 6), (2, 517, 55, 6), (2, 521, 55, 6),
         (2, 112, 45, 5), (2, 116, 45, 5), (2, 224, 45, 5), (2, 228, 45, 5),
         (2, 61, 45, 5), (2, 65, 45, 5), (2, 125, 45, 5), (2, 129, 45, 5),
+        (2, 544473, 20, 6), (2, 544477, 20, 6), (2, 10**6 + 1, 15, 6),
         (3, 34, 40, 5), (3, 41, 45, 5), (3, 49, 45, 5), (3, 410, 45, 5), (3, 418, 45, 5),
         (4, 66, 40, 5), (4, 65, 40, 5),
         (5, 130, 40, 5), (5, 129, 40, 5),
@@ -1085,7 +1176,8 @@ def verify_section_8_ceexp_crosscheck(omega: list[int]) -> None:
             for mode, oracle_fn in ORACLE_MAPS.items():
                 expected = oracle_fn(lo, hi, mt)
                 cert = ceexp.certify_rational_interval(mode, lo, hi, max_terms=mt)
-                assert ceexp.verify_certificate(cert).ok
+                ver = ceexp.verify_certificate(cert, strict_maximal=True)
+                assert ver.ok and ver.status == "OK", (k, b, mode, ver)
                 assert list(cert.terms) == expected, (k, b, mode, cert.terms, expected)
                 count += 1
         return count
@@ -1095,14 +1187,60 @@ def verify_section_8_ceexp_crosscheck(omega: list[int]) -> None:
         assert _backend.gmpy2 is None
         n_stdlib = run_ceexp_checks()
     assert n_default == n_stdlib == len(test_cases) * 4
+
+    # Deterministic JSON certificates for SE_b sharpness witnesses
+    cert_path = Path(__file__).resolve().parent / "paper10_certificates.json"
+    witness_specs: list[tuple[int, str, int]] = [
+        (462, "pierce_b4_fail", 15),
+        (466, "pierce_b4_pass", 15),
+        (517, "engel_a5_fail", 15),
+        (521, "engel_a5_pass", 15),
+        (544473, "engel_a6_fail", 15),
+        (544477, "engel_a6_pass", 15),
+        (10**6 + 1, "engel_a6_asymptotic", 15),
+    ]
+    if write_certs:
+        records: list[dict[str, object]] = []
+        for b, role, nd in witness_specs:
+            digs = _concat_base_digits(seqs[2], b, nd)
+            for mode in ORACLE_MAPS:
+                c = ceexp.certify_expansion(mode, digs, base=b, max_terms=6)
+                ver = ceexp.verify_certificate(c, strict_maximal=True)
+                assert ver.ok and ver.status == "OK", (b, mode, ver)
+                records.append({"constant": f"SE_{b}", "role": role, "certificate": c.to_dict()})
+        payload = {
+            "paper": "P10",
+            "ceexp_version": ceexp.__version__,
+            "strict_maximal": True,
+            "certificates": records,
+        }
+        cert_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    assert cert_path.is_file(), f"Missing committed certificates file: {cert_path}"
+    loaded = json.loads(cert_path.read_text(encoding="utf-8"))
+    certs_list = loaded["certificates"]
+    assert len(certs_list) == len(witness_specs) * len(ORACLE_MAPS)
+
+    def verify_saved_certs() -> None:
+        for rec in certs_list:
+            c = ceexp.ExpansionCertificate.from_dict(rec["certificate"])
+            ver = ceexp.verify_certificate(c, strict_maximal=True)
+            assert ver.ok and ver.status == "OK", (rec["constant"], rec["role"], c.algorithm, ver)
+
+    verify_saved_certs()
+    with _backend.force_stdlib():
+        assert _backend.gmpy2 is None
+        verify_saved_certs()
+
     print(
-        f"  OK: {n_default} certifications matched pure-Python oracle identically under "
-        f"default ({active_backend}) and force_stdlib() (0 discrepancies)."
+        f"  OK: {n_default} certifications + {len(certs_list)} strict-maximal JSON certificates "
+        f"matched pure-Python oracle identically under default ({active_backend}) and force_stdlib() (0 discrepancies)."
     )
 
 
 def main() -> int:
     t0 = time.perf_counter()
+    write_certs = "--write-certs" in sys.argv[1:]
     spf, omega = _sieve_spf_and_omega(600_000)
 
     verify_section_1_prefix(omega)
@@ -1112,7 +1250,7 @@ def main() -> int:
     verify_section_5_unconditional_n_last(spf, omega)
     verify_section_6_landau_trough(spf, omega)
     verify_section_7_table_checkpoints(spf, omega)
-    verify_section_8_ceexp_crosscheck(omega)
+    verify_section_8_ceexp_crosscheck(omega, write_certs=write_certs)
 
     elapsed = time.perf_counter() - t0
     print(f"\nALL 8 VERIFICATION SUITES PASSED in {elapsed:.2f}s (0 failures).")
