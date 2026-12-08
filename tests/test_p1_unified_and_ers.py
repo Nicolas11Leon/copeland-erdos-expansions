@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from ceexp import certified_interval, engel, pierce  # noqa: E402
+from ceexp import certified_interval, continued_fraction, engel, pierce  # noqa: E402
 
 
 # --- Pure-Python independent oracle (Fraction/int only; zero ceexp calls) ---
@@ -201,7 +201,10 @@ class TestERSAndShallitExperiment(unittest.TestCase):
 
         eng_logs = [math.log(v) for v in c10_eng]
         z_eng_tail = [(eng_logs[k - 1] - k) / math.sqrt(k) for k in range(100, len(c10_eng) + 1)]
-        self.assertLess(z_eng_tail[0], -6.0)
+        self.assertAlmostEqual((eng_logs[99] - 100) / math.sqrt(100), -6.96, places=2)
+        self.assertAlmostEqual((eng_logs[499] - 500) / math.sqrt(500), -2.15, places=2)
+        self.assertAlmostEqual((eng_logs[999] - 1000) / math.sqrt(1000), -1.03, places=2)
+        self.assertAlmostEqual(max(z_eng_tail), -0.90, places=2)
         self.assertTrue(all(z < 0.0 for z in z_eng_tail))
 
         prc_logs = [math.log(v) for v in c10_prc]
@@ -211,6 +214,28 @@ class TestERSAndShallitExperiment(unittest.TestCase):
         self.assertGreater(statistics.stdev(prc_inc), 10.0)
         self.assertGreater(z_prc_tail[0], 30.0)
         self.assertGreater(z_prc_tail[-1], 10.0)
+
+        # Extend C_10 Engel trajectory and Lochs CF contrast to N = 1,000,000 digits.
+        digits_1m = _champ10_digits(1_000_000)
+        c10_eng_1m = certified_interval(engel, digits_1m)
+        self.assertEqual(len(c10_eng_1m), 2190)
+        eng_logs_1m = [math.log(v) for v in c10_eng_1m]
+        for k, z_exp in ((100, -6.96), (500, -2.15), (1000, -1.03), (1500, -0.97), (2000, -1.43)):
+            self.assertAlmostEqual((eng_logs_1m[k - 1] - k) / math.sqrt(k), z_exp, places=2)
+        self.assertTrue(
+            all((eng_logs_1m[k - 1] - k) / math.sqrt(k) < 0.0 for k in range(100, len(c10_eng_1m) + 1))
+        )
+
+        c10_cf_1m = certified_interval(continued_fraction, digits_1m)
+        self.assertEqual(len(c10_cf_1m), 1707)
+        self.assertAlmostEqual(len(c10_cf_1m) / 1_000_000, 0.001707, places=6)
+        old_limit = sys.get_int_max_str_digits()
+        sys.set_int_max_str_digits(0)
+        try:
+            top3_digits = sorted((len(str(a)) for a in c10_cf_1m[1:]), reverse=True)[:3]
+        finally:
+            sys.set_int_max_str_digits(old_limit)
+        self.assertEqual(top3_digits, [411_100, 33_102, 33_056])
 
 
 class TestUnifiedOrder2Oracle(unittest.TestCase):
@@ -466,6 +491,42 @@ class TestUnifiedOrder2Oracle(unittest.TestCase):
                     break
             self.assertEqual(obs_m, m_lo)
             self.assertGreaterEqual(obs_m, 3)
+
+    def test_order2_proof_algebraic_bounds(self) -> None:
+        # 1. Part 1 (sigma=+1) L=4 and L=5 explicit bounding polynomials.
+        for k in range(1, 7):
+            u4 = k**3 + 2 * k
+            u5 = k**4 + 3 * k**2 + 1
+            if k >= 2:
+                for b in range(k**3 + k - 1, u4 + 1):
+                    lhs = (b - k) * (b - k - 1) * (b + 2) * (b - 1)
+                    self.assertGreater(lhs, b**2 * (b - 2 * k - 1))
+            for b in range(u4 + 1, u5 + 1):
+                cubic = (
+                    b**3
+                    + (k**2 - k - 3) * b**2
+                    + (k**2 + 5 * k + 2) * b
+                    - 2 * k * (k + 1)
+                )
+                self.assertEqual(
+                    cubic,
+                    (b - k) * (b - k - 1) * (b + 2) * (b - 1) - b**3 * (b - 2 * k - 1),
+                )
+                self.assertGreater(cubic, 0)
+
+        # 2. Part 2 (sigma=-1) L=4 at b=k^2 exact factorization and shifted k=3+t expansion.
+        for t in range(0, 10):
+            k = 3 + t
+            b = k * k
+            u3 = k**2 - 1
+            u4 = k**3 - 2 * k
+            diff = (b**2 - (k + 2) * b + 2 * k - 1) * b**3 - 2 * (b - k + 1) * (b - k) * (u4 * b - u3)
+            f1 = k**4 - k**3 + 1
+            f2 = k**5 - 2 * k**4 + 2 * k**2 - 4 * k + 2
+            self.assertEqual(diff, k * f1 * f2)
+            self.assertEqual(f1, t**4 + 11 * t**3 + 45 * t**2 + 81 * t + 55)
+            self.assertEqual(f2, t**5 + 13 * t**4 + 66 * t**3 + 164 * t**2 + 197 * t + 89)
+            self.assertGreater(diff, 0)
 
 
 if __name__ == "__main__":
