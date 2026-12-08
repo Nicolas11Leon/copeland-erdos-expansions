@@ -6,6 +6,7 @@
 \usepackage{amssymb,amsmath,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
   pdftitle={Formal Laurent dichotomies, Luroth perturbations, and m-bonacci remainder chains for concatenation constants},
@@ -28,47 +29,29 @@
 \author{Nicol\'as Le\'on Parra}
 \email{n.leonp@javeriana.edu.co}
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
-\date{December 3, 2026. Version 1.0.17}
+\date{December 7, 2026. Version 1.1.0}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11B39, 11K16, 11K55}
 \keywords{L\"uroth expansion, Pierce expansion, Engel expansion, Champernowne constant, Copeland--Erd\H{o}s constant, $m$-bonacci sequence, quasipolynomial, formal Laurent series, interval arithmetic}
 
 \begin{document}
 
 \begin{abstract}
-We elevate our earlier Pierce--Engel classification of base-$b$ concatenation constants~\cite{LP26}
-into a unified structural theory covering all three classical unit-fraction expansions (Pierce,
-Engel, and L\"uroth). First, we prove a general \emph{if and only if} perturbation theorem for
-L\"uroth expansions covering both perturbation signs and valid for all real
-$x = r \mp \Delta \in (0, 1)$ without requiring irrationality: finite L\"uroth rationals exhibit
-an asymmetric dichotomy (left perturbations trigger a $+1$ jump followed by an exact run of
-$M = \lfloor -\log_2 \delta \rfloor$ consecutive $2$'s; right perturbations preserve the full
-prefix and emit a single giant denominator), while eventually periodic rationals entering any
-$q$-cycle $C = [c_0, \dots, c_{q-1}]$ ($q \ge 1$, not all~$2$) induce exact two-sided trapping with
-opposite exit directions and sharp $\Lambda$-adic thresholds. Applied to base-$b$ Champernowne
-constants $C_b$ via closed-form block approximants $R_{b,k}$, this predicts with zero integer error
-every certified anomaly across $b \in \{2, 4, 6, 8, 9, 10, 12, 16\}$---including $5{,}046$
-consecutive $2$'s in $C_9$, $1{,}866$ in $C_{16}$, $85$ consecutive $8$'s in $C_{10}$, and $127$
-consecutive repeats of $[2, 9]$ in $C_{12}$---whereas $\mathrm{CE}_b$ ($2 \le b \le 60$) matches
-the i.i.d.\ L\"uroth--Khinchin baseline. Second, resolving the open observation of~\cite{LP26}, we
-prove that for every $m \ge 3$ and $b \ge m$, the $m$-bonacci generating rational $b^{m-1}/D_m(b)$
-has universal $4$-term Pierce prefix $[b-2,\, b-1,\, b,\, (D_m(b)-(b-m))/(b-1)]$ with fifth
-remainder $r_5 = D_m(m) \bmod (b-m)$, where $D_m(m) = ((m-2)m^m + 1)/(m-1)$, yielding exact
-length-$4$/$5$ criteria and eventual periodicity for $b > m + D_m(m)$. Third, we establish a
-unified formal Laurent theory in $\mathbb{Q}((t))$ ($t = 1/b$) for arbitrary nonnegative integer
-concatenations $(u_n)$: on each congruence branch at fixed index $k$, Pierce and Engel denominators
-obey a \emph{quasipolynomial--jump/run dichotomy} (growing quasipolynomially with non-decreasing
-degree, or terminating formally iff $\sum u_n t^n \in \mathbb{Q}(t)$ has finite branch-specific
-expansion, triggering a super-polynomial jump or constant run), proving that both $b_k(\mathrm{CE}_b)$
-and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial for \emph{every} fixed
-$k \ge 1$. In sharp contrast, L\"uroth expansions undergo \emph{formal order-$0$ collapse}: we
-prove that for every even $b \ge 8$ (sharp) and every odd $b \ge 9$ (sharp), the L\"uroth expansion
-of $\mathrm{CE}_b$ begins with $[b/2, 2, 3]$ or $[(b-1)/2, 5]$ followed by an exact logarithmic run
-of $\lfloor \log_2((b-3)/3) \rfloor$ or $\lfloor \log_2((b-4)/5) \rfloor$ consecutive $2$'s, so
-$a_k^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b) = 2$ for every fixed $k \ge 4$ and all sufficiently large
-$b$. Explicit $9$-prime polynomial interval certificates prove sharp universal thresholds for
-$b_5(\mathrm{CE}_b)$ ($6 \mid b$, $b \ge 30$) and $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$,
-$b \ge 81$; $b \equiv 5 \pmod 6$, $b \ge 245$). All theorems, formal Laurent trees, and
-certificates are implemented and verified in \texttt{ceexp v1.4.8}.
+We establish a unified theory of Pierce, Engel, and L\"uroth expansions for base-$b$
+concatenation constants, resolving the open questions of~\cite{LP26}. First, in $\mathbb{Q}((t))$
+($t = 1/b$), Pierce and Engel denominators of arbitrary nonnegative integer concatenations obey a
+\emph{quasipolynomial--jump/run dichotomy} on each congruence branch: they grow quasipolynomially or
+trigger a super-polynomial jump (Pierce) or constant run (Engel) iff the formal series terminates
+rationally. Hence $b_k(\mathrm{CE}_b)$ and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial
+above effective thresholds $B_0(k)$, with $9$-prime polynomial certificates for $b_5(\mathrm{CE}_b)$
+($6\mid b$, $b\ge 30$) and $b_4(\mathrm{CE}_b)$ ($b\equiv 3,5\pmod 6$, $b\ge 81,245$).
+Second, we prove an effective L\"uroth formal Laurent dichotomy and an \emph{iff} perturbation
+theorem explaining Champernowne anomalies $C_b$ versus $\mathrm{CE}_b$ (confirmed on $1{,}125{,}611$
+certified digits of $\C$: $p_{\mathrm{Holm}} = 0.0834$ vs.\ $\chi^2 = 110{,}511.8$ for $C_{10}$).
+For $\mathrm{CE}_b$, even $b\ge 8$ and odd $b\ge 9$ start with $[b/2,2,3]$ or $[(b-1)/2,5]$, a
+logarithmic run of $2$'s, and $A(b_k)=2+\lfloor t/h-\kappa_c/h^2\rfloor$, giving $O(\sqrt{t})$
+block sums and uniform Jager--de Vroedt error $<1/|\mathcal{B}_m|$. Third, for $m\ge 3$ and $b\ge m$,
+$b^{m-1}/D_m(b)$ has a universal $4$-term Pierce prefix, remainder $r_5=D_m(m)\bmod(b-m)$,
+length-$4/5$ criteria, and eventual periodicity. Verified in \texttt{ceexp v1.7.0}.
 \end{abstract}
 
 \maketitle
@@ -91,10 +74,13 @@ rational-perturbation theorems. Four fundamental questions remained open:
     odd classes modulo~$6$) be certified with sharp universal thresholds for all $b \ge b_0$?
 \end{enumerate}
 
-We resolve all four questions below. Every theorem, formal Laurent tree, and polynomial certificate
-is independently implemented and verified in \texttt{ceexp v1.4.8} (\texttt{ceexp.laurent},
-\texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval}, and
-\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}).
+We resolve all four questions below, situating the parametric congruence-branch dichotomy alongside
+Schinzel's classical theory of parametric continued fractions~\cite{Sc61,Sc62}. Every theorem,
+formal Laurent tree, statistical normality test, and polynomial certificate is independently
+implemented and verified in \texttt{ceexp v1.7.0} (\texttt{ceexp.laurent},
+\texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval},
+\texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}, and
+\texttt{tests/\allowbreak test\_\allowbreak p2\_\allowbreak luroth\_\allowbreak dichotomy.py}).
 
 \section{General L\"uroth perturbation theorem}\label{sec:luroth-general}
 
@@ -261,7 +247,7 @@ $C_{16}$ & $R_{16,2}$ & Finite ($L=64$) & Run of $2$'s at pos.\ $64$ & 1866 & 18
 \label{tab:luroth-cb}
 \end{table}
 
-By the ergodic theorem for L\"uroth series~\cite{JV69,DK02}, for Lebesgue-almost every
+By the ergodic theorem for L\"uroth series~\cite{JV69,BBDK96,DK02}, for Lebesgue-almost every
 $x \in (0, 1)$ the digits $a_k(x)$ are i.i.d.\ with $\mathbb{P}(a_k = n) = \frac{1}{n(n-1)}$ and
 satisfy $\lim_{K \to \infty} \frac{1}{K}\sum_{k=1}^K \ln a_k = \sum_{n=2}^\infty \frac{\ln n}{n(n-1)} \approx 1.257747$.
 Sweeping $\mathrm{CE}_b$ across all $59$ bases $2 \le b \le 60$ at $N = 15{,}000$ decimal digits
@@ -276,6 +262,72 @@ $\approx 13.1$) and every $2$-cycle echo has $\le 5$ repeats (maximum $5$ at $b 
 anomalous runs or echoes above the generic i.i.d.\ baseline. In the same $59$-base
 sweep, the Engel expansion of $\mathrm{CE}_b$ has \emph{zero} constant runs of length $\ge 3$ ($53$
 bases have maximum run $1$, and only $b \in \{2, 3, 5, 6, 10, 20\}$ reach length $2$).
+
+To test directly whether the base-$10$ Copeland--Erd\H{o}s constant $\C = \mathrm{CE}_{10}$ behaves
+like a L\"uroth-normal number, we certified all $N = 1{,}125{,}611$ L\"uroth digits determined by
+the first $1{,}000{,}000$ decimal digits of $\C$ via \texttt{ceexp.certified\_interval} and
+performed a Pearson $\chi^2$ goodness-of-fit test against the Jager--de Vroedt invariant
+distribution $p_n = \frac{1}{n(n-1)}$ ($n = 2, \dots, K$, plus the tail bin $n > K$ of probability
+$1/K$). Table~\ref{tab:chi2-ce10} reports the observed and expected counts for the leading bins
+$n \le 10$ alongside the $\chi^2$ summary across $K \in \{15, 20, 25, 30, 50, 100\}$, and
+Figure~\ref{fig:luroth-chi2} displays the $K = 20$ distribution and standardized residuals. Every bin
+$2 \le n \le 20$ agrees with $N/(n(n-1))$ within $|z_n| \le 2.555$ (for instance $a = 2$ occurs
+$563{,}639$ times vs.\ $562{,}805.50$ expected, $+0.15\%$), the empirical L\"uroth--Khinchin mean is
+$1.257523$ versus the theoretical value $1.257747$ ($-0.018\%$), the longest run of $2$'s has
+length $19$ (matching $\log_2(N/2) \approx 19.1$), and the longest $2$-cycle echo has $5$ repeats.
+At $N = 225{,}690$ certified terms (the $200{,}000$-decimal-digit prefix), Pearson's test gives
+$\chi^2 = 22.5119$ on $\mathrm{df} = 19$ ($p = 0.2595$), showing no detectable departure from
+normality. At full $N = 1{,}125{,}611$ scale, the pre-specified $K = 20$ cutoff yields
+$\chi^2 = 33.5306$ ($\mathrm{df} = 19$, unadjusted $p = 0.0209$), and across the six tested
+cutoffs $K \in \{15, 20, 25, 30, 50, 100\}$ unadjusted $p$-values lie in $[0.0111, 0.0297]$;
+after Holm--Bonferroni correction for multiple testing across all six cutoffs, none remain
+significant at the $5\%$ level ($p_{\mathrm{Holm}} \in [0.0668, 0.0834]$; $p_{\mathrm{Holm}} = 0.0834$
+at $K = 20$). To test whether the unadjusted signal reflects a systematic drift, we partition
+the $1{,}125{,}611$ certified terms into five disjoint contiguous blocks of $225{,}122$ digits
+($225{,}123$ in Block~5) at $K = 20$ ($\mathrm{df} = 19$): Block~1 gives $p = 0.231$
+($\chi^2 = 23.15$), Block~2 gives $p = 0.002$ ($\chi^2 = 41.21$, remaining significant under
+Bonferroni correction across the five blocks with $p_{\mathrm{Bonf}} = 0.010$), Block~3 gives
+$p = 0.014$ ($\chi^2 = 34.89$), Block~4 gives $p = 0.806$ ($\chi^2 = 13.60$), and Block~5 gives
+$p = 0.719$ ($\chi^2 = 15.05$). In terms of the decimal prefix of $\C$, Block~2 spans decimal
+positions $199{,}466$ to $399{,}503$ (lying entirely inside $6$-digit primes), whereas Block~3 spans
+positions $399{,}503$ to $599{,}971$ and crosses the $6$-to-$7$-digit prime transition at position
+$459{,}970$. Thus the departure is localized rather than a monotonic drift, and is driven by
+isolated bin fluctuations ($a = 12$ with $z = -3.401$ and $a = 3$ with $z = -2.919$ in Block~2;
+$a = 16$ with $z = +2.808$ and $a = 10$ with $z = -2.466$ in Block~3) rather than long runs of
+$2$'s (the longest run of $2$'s, of length $19$, occurs in Block~4 where $p = 0.806$, whereas
+Blocks~2 and~3 have maximum run lengths $17$ and $15$). By contrast,
+Champernowne's constant $C_{10}$ over $1{,}000{,}000$ decimal digits ($N = 1{,}152{,}549$ certified
+L\"uroth terms) gives Khinchin mean $1.229750$ and rejects Jager--de Vroedt normality decisively
+($\chi^2 = 110{,}511.8$ at $K = 20$) owing to the rational-perturbation runs and echoes predicted
+by Theorem~\ref{thm:luroth-general}.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrrrrrr@{}}
+\toprule
+$n$ & Observed $O_n$ & Expected $E_n$ & $z_n$ & \hspace{0.8em} & Cutoff $K$ & $\mathrm{df}$ & $\chi^2$ & $p$-value & $p_{\mathrm{Holm}}$ \\ \midrule
+$2$ & $563{,}639$ & $562{,}805.50$ & $+1.111$ & & $15$ & $14$ & $26.6856$ & $0.0211$ & $0.0834$ \\
+$3$ & $186{,}599$ & $187{,}601.83$ & $-2.315$ & & $20$ & $19$ & $33.5306$ & $0.0209$ & $0.0834$ \\
+$4$ & $93{,}624$ & $93{,}800.92$ & $-0.578$ & & $25$ & $24$ & $38.6495$ & $0.0297$ & $0.0834$ \\
+$5$ & $56{,}768$ & $56{,}280.55$ & $+2.055$ & & $30$ & $29$ & $46.5083$ & $0.0209$ & $0.0834$ \\
+$6$ & $37{,}700$ & $37{,}520.37$ & $+0.927$ & & $50$ & $49$ & $72.6864$ & $0.0156$ & $0.0781$ \\
+$7$ & $26{,}799$ & $26{,}800.26$ & $-0.008$ & & $100$ & $99$ & $133.9446$ & $0.0111$ & $0.0668$ \\
+$8$ & $19{,}989$ & $20{,}100.20$ & $-0.784$ & & \multicolumn{5}{l}{Prefix $200\mathrm{k}$ ($N = 225{,}690$, $K = 20$):} \\
+$9$ & $15{,}744$ & $15{,}633.49$ & $+0.884$ & & \multicolumn{5}{r}{$\chi^2 = 22.5119,\;\; \mathrm{df} = 19,\;\; p = 0.2595$} \\
+$10$ & $12{,}221$ & $12{,}506.79$ & $-2.555$ & & \multicolumn{5}{l}{5 blocks ($K=20$): $p = 0.231, 0.002, 0.014, 0.806, 0.719$} \\ \bottomrule
+\end{tabular}
+\caption{Pearson $\chi^2$ goodness-of-fit test on $N = 1{,}125{,}611$ certified L\"uroth digits of $\C$ (from $10^6$ decimal digits) against the Jager--de Vroedt law $P(a=n) = \frac{1}{n(n-1)}$ ($z_n = (O_n - E_n)/\sqrt{E_n}$), with Holm--Bonferroni adjusted $p$-values across the six cutoffs $K$ and the five-block partition at $K = 20$.}
+\label{tab:chi2-ce10}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/luroth_chi2_histogram.pdf}
+\caption{Observed L\"uroth digit frequencies of $\C$ ($N = 1{,}125{,}611$ certified terms from $10^6$ decimal digits) compared with the Jager--de Vroedt law $1/(n(n-1))$ (left) and standardized Pearson residuals $z_n$ for $2 \le n \le 20$ plus the $>20$ tail bin (right).}
+\label{fig:luroth-chi2}
+\end{figure}
 
 \section{Complete \texorpdfstring{$m$}{m}-bonacci Pierce remainder-chain theorem}\label{sec:mbonacci}
 
@@ -433,11 +485,15 @@ $m = 3, 4, 5$).
 
 The empirical three-regime table of~\cite{LP26} contrasted polynomial/rational concatenations (which
 produce super-polynomial Pierce jumps and constant Engel runs) with prime concatenations
-$\mathrm{CE}_b$ (which produce residue-class polynomial formulas modulo $2, 6, 18, 42$). We now
+$\mathrm{CE}_b$ (which produce residue-class polynomial formulas modulo $2, 6, 18, 42$). This
+congruence-class bifurcation recalls the classical parametric continued-fraction theory of
+Schinzel~\cite{Sc61,Sc62}, where the periodicity and partial-quotient length of $\sqrt{f(n)}$ split
+according to congruence conditions on the parameter $n$ and Pell-type rational termination. We now
 prove a unified structural theory in the field of formal Laurent series $\mathbb{Q}((t))$
-($t = 1/b$) covering all three classical expansions: Pierce and Engel obey a shared
-quasipolynomial--jump/run dichotomy with non-decreasing degree, whereas L\"uroth undergoes a
-striking collapse to order~$0$.
+($t = 1/b$) covering all three classical unit-fraction expansions: Pierce and Engel obey a shared
+quasipolynomial--jump/run dichotomy~\cite[Ch.~4]{St12} with non-decreasing degree, whereas L\"uroth
+obeys an analogous effective formal Laurent dichotomy marked by order-$0$ collapse and occasional
+positive-order lifting.
 
 \begin{theorem}[Unified quasipolynomial--jump/run dichotomy for Pierce and Engel]\label{thm:dichotomy}
 Let $(u_n)_{n \ge 1}$ be a sequence of nonnegative integers with $u_1 \ge 1$ and infinitely many
@@ -467,11 +523,35 @@ $b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following 
 \begin{enumerate}
   \item \emph{Quasipolynomial branch:} If $r_j(t) \not\equiv 0$ whenever $\phi = 0$ for every
     $1 \le j \le k$ along the branch, then there exist an integer-valued polynomial
-    $q_{k,r}(b) \in \mathbb{Q}[b]$ of degree $d_{k-1} \ge 1$ and an effective threshold
-    $b_0(k, r)$ such that the $k$-th denominator equals $q_{k,r}(b)$ for all $b \ge b_0(k, r)$
-    with $b \equiv r \pmod{M_k}$. Moreover, $1 = d_0 \le d_1 \le \cdots \le d_{k-1}$ is
-    non-decreasing along the branch, increasing strictly ($d_j = d_{j-1} + s$) if and only if
-    $\gamma_j = 0$ (Pierce: $\phi = 0, \alpha_s > 0$) or $\eta_j = 0$ (Engel: $\phi = 0, \alpha_s < 0$).
+    $q_{k,r}(b) \in \mathbb{Q}[b]$ of degree $d_{k-1} \ge 1$ and an explicit effective threshold
+    $b_0(k, r) := \max_{1 \le j \le k} b_0(j)$ such that the $k$-th denominator equals
+    $q_{k,r}(b)$ for all $b \ge b_0(k, r)$ with $b \equiv r \pmod{M_k}$. Specifically, letting
+    $D_j := \sum_{i=1}^j d_{i-1}$ ($D_0 := 0$), setting $s_j := 0$ when $\phi_j := \{P_j(b)\} > 0$
+    and $s_j := \operatorname{ord}_t(r_j) \ge 1$ when $\phi_j = 0$, fixing any truncation
+    $N \ge \max_{1 \le j \le k}(D_{j-1} + 2d_{j-1} + s_j + 1)$, and defining
+    $\widetilde{w}_0(t) := \sum_{n=1}^N u_n t^n$,
+    $\widetilde{w}_j(t) := 1 - q_j(t^{-1})\widetilde{w}_{j-1}(t)$ (Pierce) or
+    $q_j(t^{-1})\widetilde{w}_{j-1}(t) - 1$ (Engel), and
+    $\widetilde{u}_j(t) := \widetilde{w}_{j-1}(t) - \widetilde{w}_j(t)$, the series
+    $w_j(t)$ and $w_{j-1}(t) - w_j(t)$ have exact orders $d_j, d_j' \in \{d_{j-1}, d_{j-1} + s_j\}$
+    and positive leading coefficients $\lambda_j, \mu_j > 0$ matching $\widetilde{w}_j, \widetilde{u}_j$,
+    and with $\|f\|_1 := \sum_m |f_m|$ and tail bounds
+    \begin{align*}
+      C_j &:= \sum_{m = d_j + 1}^N |\widetilde{w}_{j,m}|\,2^{-(m - d_j - 1)}
+             + 2^{-(N - D_j - d_j - 1)} \prod_{\ell=1}^j \|q_\ell\|_1, \\
+      C_j' &:= \sum_{m = d_j' + 1}^N |\widetilde{u}_{j,m}|\,2^{-(m - d_j' - 1)}
+             + 2^{-(N - D_j - d_j' - 1)} (1 + \|q_j\|_1)\prod_{\ell=1}^{j-1} \|q_\ell\|_1,
+    \end{align*}
+    every step $1 \le j \le k$ holds unconditionally once
+    \[
+      b \ge b_0(j) := \max\!\left(1 + \max_{1 \le n \le N} u_n,\;\;
+        \left\lfloor \frac{C_j}{\lambda_j} \right\rfloor + 1,\;\;
+        \left\lfloor \frac{C_j'}{\mu_j} \right\rfloor + 1\right).
+    \]
+    Moreover, $1 = d_0 \le d_1 \le \cdots \le d_{k-1}$ is non-decreasing along the branch,
+    increasing strictly ($d_j = d_{j-1} + s_j$) if and only if
+    $\gamma_j = 0$ (Pierce: $\phi_j = 0, \alpha_{j,s_j} > 0$) or
+    $\eta_j = 0$ (Engel: $\phi_j = 0, \alpha_{j,s_j} < 0$).
   \item \emph{Terminal anomaly branch:} If $\phi = 0$ and $r_j(t) \equiv 0$ identically at a
     minimal index $j \le k$ along the branch, then $w_j(t) \equiv 0$, which occurs if and only if
     $F(t) \in \mathbb{Q}(t)$ coincides with the finite branch-specific formal Pierce or Engel
@@ -500,35 +580,76 @@ $b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following 
 \end{theorem}
 
 \begin{proof}
-For any $N \ge 1$ and $b > \max_{1 \le n \le N} u_n$, the first $N$ terms are single base-$b$
-digits, so $x_b = F_N(1/b) + O(b^{-N})$ where $F_N(t) = \sum_{n=1}^N u_n t^n$. Induct on
-$j = 1, \dots, k$ with $D_{j-1} := \sum_{i=1}^{j-1} d_{i-1}$. For each $i$, let $w_i^{(N)}(t)$ and
-$r_i^{(N)}(t)$ denote the finite truncations of the formal series $w_i(t)$ and $r_i(t)$ modulo
-$t^N$ (so evaluating at $t = 1/b$ requires no convergence hypothesis on $F$). On
-$b \equiv r \pmod{M_{j-1}}$, assume $q_1(b), \dots, q_{j-1}(b)$ certify the first $j - 1$
-denominators and that the true remainder satisfies
-$w_{j-1}(x_b) = w_{j-1}^{(N)}(1/b) + O(b^{-(N - D_{j-1})})$, where $w_{j-1}(t)$ has order
-$d = d_{j-1} \ge 1$ and positive leading coefficient $c_d > 0$. Writing $b = M_{j-1} m + r$, let
-$L_j \ge 1$ be the least common denominator of the non-constant coefficients of
-$P_j(M_{j-1} m + r) \in \mathbb{Q}[m]$; then $\phi = \{P_j(b)\}$ is constant on each subclass
-modulo $M_j = M_{j-1} L_j$, and
-\[
-  \frac{1}{w_{j-1}(x_b)}
-  = P_j(b) + r_j^{(N - D_{j-1} - 2d)}(1/b) + O\!\left(b^{-(N - D_{j-1} - 2d)}\right).
-\]
-If $\phi > 0$, choosing $N > D_{j-1} + 2d$ forces $r_j^{(N - D_{j-1} - 2d)}(1/b) + O(b^{-(N - D_{j-1} - 2d)}) = O(b^{-1})$,
-so for large $b$ we obtain $\lfloor 1/w_{j-1}(x_b) \rfloor = P_j(b) - \phi$ (Pierce) and
-$\lceil 1/w_{j-1}(x_b) \rceil = P_j(b) + (1 - \phi)$ (Engel). If $\phi = 0$ and
-$r_j(t) = \alpha_s t^s + \cdots \not\equiv 0$ ($\alpha_s \ne 0$), choosing
-$N > D_{j-1} + 2d + s$ makes the truncation error $o(b^{-s})$, strictly dominated by
-$|\alpha_s| b^{-s}$ for large $b$, certifying both signs of $\alpha_s$ for both floor (Pierce) and
-ceiling (Engel). The update formulas then satisfy the exact identities
+Fix $N \ge 1$ and set $F_N(t) := \sum_{n=1}^N u_n t^n$. For any $b \ge 1 + \max_{1 \le n \le N} u_n$
+(which automatically satisfies $b \ge 2$ since $u_1 \ge 1$), the first $N$ terms $(u_1, \dots, u_N)$
+are single base-$b$ digits, so the concatenation tail $\varepsilon_0 := x_b - F_N(1/b)$ satisfies
+$0 < \varepsilon_0 \le \sum_{m=N+1}^\infty (b - 1)b^{-m} = b^{-N}$ (strictly positive because
+$(u_n)_{n \ge 1}$ has infinitely many nonzero terms). No convergence hypothesis on $F(t)$ is
+needed.
+
+For~(1), along a branch on which $r_j(t) \not\equiv 0$ whenever $\phi_j = 0$ ($1 \le j \le k$),
+induct on $j = 1, \dots, k$ with $D_j := \sum_{i=1}^j d_{i-1}$ ($D_0 := 0$). At step~$j$,
+$w_{j-1}(t)$ has order $d_{j-1} \ge 1$ and positive leading coefficient $c_{j-1} > 0$, so
+$1/w_{j-1}(t) = P_j(t^{-1}) + r_j(t)$ with $\deg P_j = d_{j-1}$ and $r_j(t) \in t\,\mathbb{Q}[[t]]$.
+Writing $b = M_{j-1} m + r$, let $L_j \ge 1$ be the least common denominator of the non-constant
+coefficients of $P_j(M_{j-1} m + r) \in \mathbb{Q}[m]$; then $\phi_j := \{P_j(b)\} \in [0, 1) \cap \mathbb{Q}$
+is constant on each subclass modulo $M_j = M_{j-1} L_j$, and both $q_j(b) = P_j(b) - \gamma_j$
+(Pierce) and $q_j(b) = P_j(b) + \eta_j$ (Engel) are integer-valued on the subclass. The formal
+identities
 \[
   1 - \bigl(P_j(t^{-1}) - \gamma_j\bigr)\, w_{j-1}(t) = \bigl(\gamma_j + r_j(t)\bigr)\, w_{j-1}(t), \qquad
-  \bigl(P_j(t^{-1}) + \eta_j\bigr)\, w_{j-1}(t) - 1 = \bigl(\eta_j - r_j(t)\bigr)\, w_{j-1}(t),
+  \bigl(P_j(t^{-1}) + \eta_j\bigr)\, w_{j-1}(t) - 1 = \bigl(\eta_j - r_j(t)\bigr)\, w_{j-1}(t)
 \]
-preserving positive leading coefficients and lifting order from $d$ to $d + s$ iff $\gamma_j = 0$
-(Pierce) or $\eta_j = 0$ (Engel). This proves~(1).
+give $w_j(t)$ and $u_j(t) := w_{j-1}(t) - w_j(t)$. When $\phi_j > 0$, setting $s_j = 0$ gives
+$(d_j, \lambda_j) = (d_{j-1}, \theta_j c_{j-1})$ and $(d_j', \mu_j) = (d_{j-1}, (1-\theta_j)c_{j-1})$
+with $\theta_j = \gamma_j = \phi_j \in (0, 1)$ (Pierce) or $\theta_j = \eta_j = 1 - \phi_j \in (0, 1)$
+(Engel). When $\phi_j = 0$, writing $r_j(t) = \alpha_{j, s_j} t^{s_j} + \cdots$ with
+$s_j \ge 1$ and $\alpha_{j, s_j} \ne 0$, the update yields positive leading coefficients
+$\lambda_j, \mu_j \in \{c_{j-1}, |\alpha_{j, s_j}| c_{j-1}\}$ and orders
+$d_j, d_j' \in \{d_{j-1}, d_{j-1} + s_j\}$, with $d_j = d_{j-1} + s_j$ iff $\gamma_j = 0$
+(Pierce: $\alpha_{j, s_j} > 0$) or $\eta_j = 0$ (Engel: $\alpha_{j, s_j} < 0$).
+
+Now choose $N \ge \max_{1 \le j \le k}(D_{j-1} + 2 d_{j-1} + s_j + 1)$ and set
+$\widetilde{w}_0(t) := F_N(t)$, defining $\widetilde{w}_j(t)$ and $\widetilde{u}_j(t)$ by the
+same affine recurrences as $w_j(t)$ and $u_j(t)$. By induction on~$j$,
+\[
+  w_j(t) - \widetilde{w}_j(t)
+  = (\mp 1)^j \left(\prod_{\ell=1}^j q_\ell(t^{-1})\right)\!\bigl(F(t) - F_N(t)\bigr)
+  \in t^{N + 1 - D_j}\,\mathbb{Q}[[t]],
+\]
+and the same holds for $u_j(t) - \widetilde{u}_j(t)$ (since $D_j > D_{j-1}$). Because
+$D_j = D_{j-1} + d_{j-1}$, we have $N - D_j \ge d_{j-1} + s_j + 1 \ge \max(d_j, d_j') + 1$, so
+$N + 1 - D_j \ge \max(d_j, d_j') + 2$; hence $\widetilde{w}_j(t) = \lambda_j t^{d_j} + \sum_{m=d_j+1}^N \widetilde{w}_{j,m} t^m$
+and $\widetilde{u}_j(t) = \mu_j t^{d_j'} + \sum_{m=d_j'+1}^N \widetilde{u}_{j,m} t^m$ are exact
+polynomials in $t$ of degree $\le N$ sharing the leading terms $\lambda_j t^{d_j}$ and
+$\mu_j t^{d_j'}$. Assume inductively that $q_1(b), \dots, q_{j-1}(b)$ are the true first $j - 1$
+denominators of $x_b$ (with $x_0 = y_0 = x_b \in (0, 1)$), and set
+$x_j^{\mathrm{cand}} := 1 - q_j(b) x_{j-1}$ (Pierce) or $q_j(b) y_{j-1} - 1$ (Engel). Propagating
+$x_b = F_N(1/b) + \varepsilon_0$ through the same $j$ affine maps gives
+\[
+  x_j^{\mathrm{cand}} = \lambda_j b^{-d_j} + R_j(b), \qquad
+  R_j(b) := \sum_{m = d_j + 1}^N \widetilde{w}_{j, m} b^{-m}
+    + (\mp 1)^j \left(\prod_{\ell=1}^j q_\ell(b)\right)\varepsilon_0,
+\]
+and likewise $x_{j-1} - x_j^{\mathrm{cand}} = \mu_j b^{-d_j'} + R_j'(b)$ with
+$R_j'(b) := \sum_{m = d_j' + 1}^N \widetilde{u}_{j,m} b^{-m} + (\mp 1)^{j-1}(\prod_{\ell=1}^{j-1} q_\ell(b))(1 \pm q_j(b))\varepsilon_0$
+(plus for Pierce, minus for Engel). Since $|q_\ell(b)| \le \|q_\ell\|_1 b^{d_{\ell-1}}$ and
+$|1 \pm q_j(b)| \le (1 + \|q_j\|_1)b^{d_{j-1}}$ for all $b \ge 1$, while $0 < \varepsilon_0 \le b^{-N}$
+and $b^{-(m - d_j - 1)} \le 2^{-(m - d_j - 1)}$ for all $b \ge 2$ and $m \ge d_j + 1$ (and
+$b^{-(N - D_j - d_j - 1)} \le 2^{-(N - D_j - d_j - 1)}$ since $N - D_j \ge \max(d_j, d_j') + 1$),
+we obtain the explicit tail bounds
+\[
+  |R_j(b)| \le \frac{C_j}{b^{d_j + 1}}, \qquad |R_j'(b)| \le \frac{C_j'}{b^{d_j' + 1}}
+\]
+for every $b \ge 1 + \max_{1 \le n \le N} u_n \ge 2$. Therefore, whenever $b \ge b_0(j)$, we have
+$b > C_j / \lambda_j$ and $b > C_j' / \mu_j$, forcing $|R_j(b)| < \lambda_j b^{-d_j}$ and
+$|R_j'(b)| < \mu_j b^{-d_j'}$. Thus $0 < x_j^{\mathrm{cand}} < x_{j-1}$, which is equivalent to
+$q_j(b) < 1/x_{j-1} < q_j(b) + 1$ in Pierce (giving $\lfloor 1/x_{j-1} \rfloor = q_j(b)$ and
+$x_j = x_j^{\mathrm{cand}} \in (0, 1)$) and to $q_j(b) - 1 < 1/y_{j-1} < q_j(b)$ in Engel
+(giving $\lceil 1/y_{j-1} \rceil = q_j(b)$ and $y_j = x_j^{\mathrm{cand}} \in (0, 1)$), since
+$q_j(b) \in \mathbb{Z}$ on $b \equiv r \pmod{M_k}$. By induction, all steps $1 \le j \le k$ are
+certified for every $b \ge b_0(k, r) := \max_{1 \le j \le k} b_0(j)$ with $b \equiv r \pmod{M_k}$.
+This proves~(1).
 
 For~(2), $\phi = 0$ and $r_j(t) \equiv 0$ iff $w_{j-1}(t) = 1/P_j(t^{-1})$, which unwinds directly
 to $F(t) = \sum_{i=1}^j (\mp 1)^{i-1} / \prod_{\ell=1}^i q_\ell(t^{-1}) \in \mathbb{Q}(t)$ (minus
@@ -543,12 +664,42 @@ adjusts accordingly). Applying the Pierce perturbation theorem and Engel left-pe
 of~\cite{LP26} to $F(1/b) - \Delta_b$ yields all stated jump and run-length formulas.
 \end{proof}
 
-\begin{corollary}[Universal quasipolynomiality of $\mathrm{CE}_b$ in Pierce and Engel]\label{cor:ce-quasipoly}
+\begin{corollary}[Effective universal quasipolynomiality of $\mathrm{CE}_b$ in Pierce and Engel]\label{cor:ce-quasipoly}
 For every fixed index $k \ge 1$, both the $k$-th Pierce denominator $b_k(\mathrm{CE}_b)$ and the
-$k$-th Engel denominator $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are eventually quasipolynomial in $b$
-of degree $\ge 1$; in particular, $\mathrm{CE}_b$ never experiences a terminal-anomaly
+$k$-th Engel denominator $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial in $b$
+of degree $\ge 1$ for all $b \ge B_0(k) := \max_{r \bmod M_k} b_0(k, r)$, where $b_0(k, r)$ is the
+explicitly computable effective branch threshold of Theorem~\ref{thm:dichotomy} applied to
+$u_n = p_n$; in particular, $\mathrm{CE}_b$ never experiences a terminal-anomaly
 super-polynomial jump or diverging constant run driven by formal termination (Case~(2) of
-Theorem~\ref{thm:dichotomy}) at any fixed index $k$.
+Theorem~\ref{thm:dichotomy}) at any fixed index $k$. Evaluating $B_0(k)$ at minimal truncation
+$N_{\min}(k, r) := \max_{1 \le j \le k}(D_{j-1} + 2d_{j-1} + s_j + 1)$ (resp.\ $N_{\min} + 2$)
+certifies computed effective thresholds (upper bounds for the onset)
+\[
+  B_0^{\mathrm{P}}(k) =
+  \begin{cases}
+    11\; (12), & k = 1, \\
+    49\; (24), & k = 2, \\
+    710\; (352), & k = 3, \\
+    130{,}383\; (63{,}705), & k = 4,
+  \end{cases}
+  \qquad\qquad
+  B_0^{\mathrm{E}}(k) =
+  \begin{cases}
+    10\; (12), & k = 1, \\
+    21\; (18), & k = 2, \\
+    120\; (90), & k = 3, \\
+    33{,}314\; (18{,}708), & k = 4
+  \end{cases}
+\]
+across all $90$ Pierce and $109$ Engel branches, as well as $b_0 \le 212$ ($6 \mid b$, $k = 5$),
+$b_0 \le 284$ ($b \equiv 3 \pmod 6$, $k = 4$), $b_0 \le 753$ ($b \equiv 5 \pmod 6$, $k = 4$),
+$b_0 = 45{,}842$ ($b \equiv 31 \pmod{42}$, $k = 4$), $b_0 = 41{,}525$ ($b \equiv 0 \pmod{3{,}042}$,
+$k = 6$), and $b_0 = 1{,}711$ ($6 \mid b$, Engel $k = 4$) at $N = N_{\min} + 2$.
+Exhaustively certifying every integer base $2 \le b \le B_0(k)$ establishes the exact empirical
+quasipolynomiality onsets $b_{\mathrm{on}}^{\mathrm{P}}(k) = 4, 7, 76, 18{,}056$ (last failures at
+$b = 3, 6, 75, 18{,}055 \equiv 37 \pmod{462}$) and $b_{\mathrm{on}}^{\mathrm{E}}(k) = 4, 8, 13, 1{,}569$
+(last failures at $b = 3, 7, 12, 1{,}568 \equiv 98 \pmod{210}$); all thresholds across the paper are
+synthesized in Table~\ref{tab:master-thresholds} (Appendix~\ref{app:thresholds}).
 \end{corollary}
 
 \begin{proof}
@@ -561,7 +712,12 @@ have $r \ge 2$. Yet the dominant terms $n^r \sum_{|\lambda_i|=1,\, \deg P_i = r}
 cannot be $o(n^r)$ (by linear independence of distinct characters $\lambda_i^n$ via a Vandermonde
 matrix, $\limsup_{n\to\infty} |p_n|/n^r > 0$), contradicting $p_n / n^2 \to 0$. Thus
 $F_{\mathrm{CE}}(t) \notin \mathbb{Q}(t)$, so Case~(2) of Theorem~\ref{thm:dichotomy} cannot occur
-on any branch at any index $j \ge 1$ in either Pierce or Engel.
+on any branch at any index $j \ge 1$ in either Pierce or Engel. Consequently, every branch modulo
+$M_k$ lies in Case~(1) of Theorem~\ref{thm:dichotomy}, yielding the effective global threshold
+$B_0(k) = \max_{r \bmod M_k} b_0(k, r)$ (where $1 + \max_{1 \le n \le N} p_n = 1 + p_N$).
+Computing $b_0(k, r)$ in exact $\mathbb{Q}$ arithmetic across the full trees from
+\texttt{ceexp.laurent} (verified in \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py})
+yields all stated numerical thresholds.
 \end{proof}
 
 Corollary~\ref{cor:ce-quasipoly} rules out unbounded runs caused by formal termination, but does
@@ -643,6 +799,170 @@ $8$ & --- & --- & --- & --- & $2$ & $\frac{158995200}{141739883}$ & $M_8 \approx
 \caption{Formal Laurent trees of Theorem~\ref{thm:dichotomy} on $\mathrm{CE}_b$ via \texttt{ceexp.laurent}: Pierce and Engel branch counts for $k \le 4$ and exact $b \equiv 0 \pmod{M_k}$ Pierce trajectory for $k \le 8$.}
 \label{tab:dichotomy-ce}
 \end{table}
+
+We now extend the effective formal Laurent dichotomy machinery of Theorem~\ref{thm:dichotomy}
+rigorously to L\"uroth expansions. Because the L\"uroth map $T(y) = a(a - 1)y - (a - 1)$ on
+$I_a = [1/a, 1/(a - 1))$ ($I_2 = [1/2, 1]$) is piecewise affine with exact integer slope
+$a(a - 1)$, each step scales concatenation truncation errors quadratically in $q_\ell(b)$ while
+typically collapsing the formal series order from $d_{j-1} \ge 1$ to $d_j = 0$, yet permitting a
+lift back to positive order $d_j = s_j \ge 1$ whenever a right-side cylinder boundary is met.
+
+\begin{theorem}[Effective formal Laurent dichotomy for L\"uroth expansions]\label{thm:luroth-dichotomy}
+Let $(u_n)_{n \ge 1}$ be a sequence of nonnegative integers with $u_1 \ge 1$ and infinitely many
+nonzero terms, let $F(t) := \sum_{n=1}^\infty u_n t^n \in \mathbb{Z}[[t]]$, and let
+$x_b := \sum_{n=1}^\infty u_n b^{-n} \in (0, 1)$. Fix $k \ge 1$. Starting from $z_0(t) = F(t)$
+(order $d_0 = 1$), inductively on each congruence branch $b \equiv r \pmod{M_{j-1}}$ where
+$z_{j-1}(t)$ has order $d_{j-1} \ge 0$ and leading coefficient $c_{j-1} > 0$, write
+\[
+  \frac{1}{z_{j-1}(t)} = P_j(t^{-1}) + r_j(t), \qquad
+  P_j(b) \in \mathbb{Q}[b] \text{ of degree } d_{j-1} \ge 0, \quad r_j(t) \in t\,\mathbb{Q}[[t]]
+\]
+(when $d_{j-1} = 0$, $P_j = 1/c_{j-1} \in \mathbb{Q}$ is constant), refine to subclasses modulo
+$M_j$ on which $\phi_j := \{P_j(b)\} \in [0, 1) \cap \mathbb{Q}$ is constant (no splitting when
+$d_{j-1} = 0$), and set $\eta_j := 1 - \phi_j$ if $\phi_j > 0$, $\eta_j := 1$ if $\phi_j = 0$ and
+$\alpha_{j, s_j} > 0$, or $\eta_j := 0$ if $\phi_j = 0$ and either $r_j \equiv 0$ or
+$\alpha_{j, s_j} < 0$ (where $r_j(t) = \alpha_{j, s_j} t^{s_j} + \cdots$). Define
+$q_j(b) := P_j(b) + \eta_j$ and
+\[
+  y_j(t) := \bigl(\eta_j - r_j(t)\bigr) z_{j-1}(t), \qquad
+  z_j(t) := \bigl(q_j(t^{-1}) - 1\bigr) y_j(t), \qquad
+  u_j(t) := \bigl(1 - \eta_j + r_j(t)\bigr) z_{j-1}(t).
+\]
+Then there exists a finite partition of $\mathbb{Z}$ into congruence branches
+$b \equiv r \pmod{M_k}$ such that, on each branch, exactly one of the following holds:
+\begin{enumerate}
+  \item \emph{Non-terminating branch (order-$0$ collapse and positive-order lift):} If
+    $r_j(t) \not\equiv 0$ whenever $\phi_j = 0$ for all $1 \le j \le k$, then at every step
+    $1 \le j \le k$ we have $q_j(b) \in \mathbb{Z}_{\ge 2}$ on the branch (for large~$b$),
+    $y_j(t)$ and $u_j(t)$ have exact orders $\nu_j, \nu_j' \in \{d_{j-1}, d_{j-1} + s_j\}$
+    (where $s_j := 0$ if $\phi_j > 0$ and $s_j := \operatorname{ord}_t(r_j) \ge 1$ if
+    $\phi_j = 0$) with strictly positive leading coefficients $\lambda_j, \mu_j > 0$, and $z_j(t)$
+    has order
+    \[
+      d_j = \nu_j - d_{j-1} =
+      \begin{cases}
+        0 \text{ (collapse to } c_j = \eta_j \in (0, 1]\text{)}, & \text{if } \eta_j > 0, \\
+        s_j \ge 1 \text{ (right-boundary lift)}, & \text{if } \eta_j = 0.
+      \end{cases}
+    \]
+    Moreover, setting $\Delta_j := 2 \sum_{i=1}^j d_{i-1}$ ($\Delta_0 := 0$) and
+    $\widehat{\Delta}_j := \Delta_{j-1} + d_{j-1}$, fixing any truncation
+    $N \ge \max_{1 \le j \le k}(\Delta_{j-1} + 2d_{j-1} + s_j + 1)$, defining $\widetilde{z}_0(t) := \sum_{n=1}^N u_n t^n$ and recursively
+    \[
+      \widetilde{y}_j(t) := q_j(t^{-1}) \widetilde{z}_{j-1}(t) - 1, \qquad
+      \widetilde{u}_j(t) := 1 - \bigl(q_j(t^{-1}) - 1\bigr) \widetilde{z}_{j-1}(t), \qquad
+      \widetilde{z}_j(t) := \bigl(q_j(t^{-1}) - 1\bigr) \widetilde{y}_j(t),
+    \]
+    and setting
+    \begin{align*}
+      C_j^{\mathrm{L}} &:= \sum_{m = \nu_j + 1}^N |\widetilde{y}_{j,m}|\, 2^{-(m - \nu_j - 1)}
+        + 2^{-(N - \widehat{\Delta}_j - \nu_j - 1)} \|q_j\|_1 \prod_{\ell=1}^{j-1} \|q_\ell\|_1 \|q_\ell - 1\|_1, \\
+      C_j^{\mathrm{L}\prime} &:= \sum_{m = \nu_j' + 1}^N |\widetilde{u}_{j,m}|\, 2^{-(m - \nu_j' - 1)}
+        + 2^{-(N - \widehat{\Delta}_j - \nu_j' - 1)} \|q_j - 1\|_1 \prod_{\ell=1}^{j-1} \|q_\ell\|_1 \|q_\ell - 1\|_1,
+    \end{align*}
+    the L\"uroth denominators satisfy $a_j^{\mathrm{L\ddot{u}r}}(x_b) = q_j(b)$ for all
+    $1 \le j \le k$ unconditionally for every $b \equiv r \pmod{M_k}$ with
+    \[
+      b \ge b_0^{\mathrm{L}}(k, r) := \max_{1 \le j \le k} b_0^{\mathrm{L}}(j),
+      \qquad
+      b_0^{\mathrm{L}}(j) := \max\!\left(1 + \max_{1 \le n \le N} u_n,\;\;
+        \left\lfloor \frac{C_j^{\mathrm{L}}}{\lambda_j} \right\rfloor + 1,\;\;
+        \left\lfloor \frac{C_j^{\mathrm{L}\prime}}{\mu_j} \right\rfloor + 1\right).
+    \]
+  \item \emph{Terminal rational branch:} If $\phi_j = 0$ and $r_j(t) \equiv 0$ identically at a
+    minimal index $j \le k$ along the branch, then $z_j(t) \equiv 0$ and $F(t) \in \mathbb{Q}(t)$
+    coincides with the finite formal L\"uroth rational $[q_1(t^{-1}), \dots, q_j(t^{-1})]$. Under
+    $u_{L(b)} \ge b$ with $F(1/b) - x_b = \Theta(b^{-(L(b)-1)}) > 0$, Theorem~\ref{thm:luroth-general}(1)
+    yields $a_j^{\mathrm{L\ddot{u}r}}(x_b) = q_j(b) + 1$ followed by a logarithmic run of $2$'s of
+    exact length $(L(b) - 1 - \Delta_j)\log_2 b + O(1)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Fix $N \ge \max_{1 \le j \le k}(\Delta_{j-1} + 2d_{j-1} + s_j + 1)$ and set $F_N(t) := \sum_{n=1}^N u_n t^n$.
+For every $b \ge 1 + \max_{1 \le n \le N} u_n \ge 2$, the concatenation remainder satisfies
+$0 < \varepsilon_0 := x_b - F_N(1/b) \le b^{-N}$.
+
+In~(1), since $r_j \not\equiv 0$ whenever $\phi_j = 0$, we first verify by induction on~$j$ that
+$u_j(t) \not\equiv 0$, $\lambda_j, \mu_j > 0$, and $q_j(b) \ge 2$ for large~$b$ (and in fact for
+all $b \ge b_0^{\mathrm{L}}(k, r)$). Because $y_j = (\eta_j - r_j) z_{j-1}$, if $\phi_j > 0$ then
+$\eta_j = 1 - \phi_j \in (0, 1)$, so $(\nu_j, \lambda_j) = (d_{j-1}, \eta_j c_{j-1})$ and
+$(\nu_j', \mu_j) = (d_{j-1}, \phi_j c_{j-1})$. If $\phi_j = 0$ and $\alpha_{j, s_j} > 0$, then
+$\eta_j = 1$, giving $(\nu_j, \lambda_j) = (d_{j-1}, c_{j-1})$ and
+$(\nu_j', \mu_j) = (d_{j-1} + s_j, \alpha_{j, s_j} c_{j-1})$. If $\phi_j = 0$ and
+$\alpha_{j, s_j} < 0$, then $\eta_j = 0$, giving
+$(\nu_j, \lambda_j) = (d_{j-1} + s_j, |\alpha_{j, s_j}| c_{j-1})$ and
+$(\nu_j', \mu_j) = (d_{j-1}, c_{j-1})$. In particular, $1 - \eta_j + r_j(t)$ never vanishes
+identically (as $\eta_j = 1$ requires $r_j \not\equiv 0$), so $\lambda_j, \mu_j > 0$ and
+$\nu_j, \nu_j' \in \{d_{j-1}, d_{j-1} + s_j\}$ always hold. Because $q_j(t^{-1}) - 1$ has order
+$-d_{j-1}$ and leading coefficient $c_{j-1}^{-1}$ (unless $d_{j-1} = 0$ and $q_j = 1$, which is
+excluded below), $z_j = (q_j(t^{-1}) - 1) y_j$ has order $d_j = \nu_j - d_{j-1} \in \{0, s_j\}$
+with $d_j = 0$ iff $\eta_j > 0$.
+
+Now propagate $x_b = F_N(1/b) + \varepsilon_0$ through the L\"uroth affine maps
+$z_\ell^{\mathrm{cand}} = (q_\ell(b) - 1)(q_\ell(b) z_{\ell-1}^{\mathrm{cand}} - 1)$. Since the
+linear multiplier at step~$\ell$ is $q_\ell(b)(q_\ell(b) - 1)$ of degree $2d_{\ell-1}$, induction on~$j$ gives
+\[
+  z_{j-1}(t) - \widetilde{z}_{j-1}(t)
+  = \left(\prod_{\ell=1}^{j-1} q_\ell(t^{-1})\bigl(q_\ell(t^{-1}) - 1\bigr)\right)\!\bigl(F(t) - F_N(t)\bigr)
+  \in t^{N + 1 - \Delta_{j-1}}\,\mathbb{Q}[[t]],
+\]
+and multiplying by $q_j(t^{-1})$ or $q_j(t^{-1}) - 1$ (degree $d_{j-1}$) yields
+$y_j(t) - \widetilde{y}_j(t),\, u_j(t) - \widetilde{u}_j(t) \in t^{N + 1 - \widehat{\Delta}_j}\,\mathbb{Q}[[t]]$.
+Because $N - \widehat{\Delta}_j \ge d_{j-1} + s_j + 1 \ge \max(\nu_j, \nu_j') + 1$, the Laurent
+polynomials $\widetilde{y}_j$ and $\widetilde{u}_j$ (whose powers of $t$ lie in $[\nu_j, N]$ and
+$[\nu_j', N]$) match the exact leading terms $\lambda_j t^{\nu_j}$ and $\mu_j t^{\nu_j'}$.
+Evaluating at $t = 1/b$ yields $y_j^{\mathrm{cand}} = \lambda_j b^{-\nu_j} + R_j^{(y)}(b)$ and
+$u_j^{\mathrm{cand}} = \mu_j b^{-\nu_j'} + R_j^{(u)}(b)$ with
+$|R_j^{(y)}(b)| \le C_j^{\mathrm{L}} b^{-\nu_j - 1}$ and
+$|R_j^{(u)}(b)| \le C_j^{\mathrm{L}\prime} b^{-\nu_j' - 1}$ for all
+$b \ge 1 + \max_{1 \le n \le N} u_n \ge 2$ (using $|q_\ell(b)| \le \|q_\ell\|_1 b^{d_{\ell-1}}$,
+$|q_\ell(b) - 1| \le \|q_\ell - 1\|_1 b^{d_{\ell-1}}$, $0 < \varepsilon_0 \le b^{-N}$, and
+$N - \widehat{\Delta}_j - \nu_j - 1 \ge 0$).
+
+Assume inductively that $q_1(b), \dots, q_{j-1}(b) \in \mathbb{Z}_{\ge 2}$ are the true first
+$j - 1$ L\"uroth denominators of $x_b$ and that $0 < z_{j-1} < 1$ (for $j = 1$, $z_0 = x_b \in (0, 1)$).
+When $b \ge b_0^{\mathrm{L}}(j)$, we obtain $y_j^{\mathrm{cand}} > 0$ and $u_j^{\mathrm{cand}} > 0$.
+Since $0 < z_{j-1} < 1$, the inequality $q_j(b) z_{j-1} - 1 = y_j^{\mathrm{cand}} > 0$ forces
+$q_j(b) > 1/z_{j-1} > 1$, so the integer $q_j(b)$ automatically satisfies $q_j(b) \ge 2$ (note
+also that if $d_{j-1} = 0$ and $c_{j-1} = 1$, then $z_{j-1}(x_b) < 1$ forces
+$\alpha_{j, s_j} > 0$, hence $\eta_j = 1$ and $q_j = 2$). Simultaneously,
+$u_j^{\mathrm{cand}} = 1 - (q_j(b) - 1) z_{j-1} > 0$ gives $z_{j-1} < \frac{1}{q_j(b) - 1}$, while
+$y_j^{\mathrm{cand}} > 0$ gives $z_{j-1} > \frac{1}{q_j(b)}$. Thus
+$z_{j-1} \in (\frac{1}{q_j(b)}, \frac{1}{q_j(b) - 1}) \subset I_{q_j(b)}$, proving
+$a_j^{\mathrm{L\ddot{u}r}}(x_b) = q_j(b)$. Finally, the exact algebraic identity
+$1 - (q_j - 1)(q_j z_{j-1} - 1) = q_j\bigl(1 - (q_j - 1)z_{j-1}\bigr) = q_j u_j^{\mathrm{cand}} > 0$
+together with $z_j = (q_j(b) - 1) y_j^{\mathrm{cand}} > 0$ ensures $0 < z_j < 1$, advancing the
+induction to step $j + 1$.
+
+In~(2), $\phi_j = 0$ and $r_j(t) \equiv 0$ imply $z_{j-1}(t) = 1/P_j(t^{-1}) = 1/q_j(t^{-1})$, so
+$y_j(t) \equiv 0$, $z_j(t) \equiv 0$, and $F(t) = [q_1(t^{-1}), \dots, q_j(t^{-1})] \in \mathbb{Q}(t)$
+(if $d_{j-1} = 0$ and $c_{j-1} = 1$, then $1 - z_{j-1} = q_{j-1} u_{j-1} \equiv 0$, contradicting
+$u_{j-1} \not\equiv 0$, so $q_j \ge 2$ always). Applying Theorem~\ref{thm:luroth-general}(1) to
+$F(1/b) - \Delta_b$ with $\delta = q_j(b)(q_j(b) + 1) D_{j-1}(b) \Delta_b = \Theta(b^{\Delta_j - (L(b) - 1)})$
+gives $a_j^{\mathrm{L\ddot{u}r}}(x_b) = q_j(b) + 1$ followed by a run of $2$'s of length
+$\lfloor \log_2(1/\delta) \rfloor = (L(b) - 1 - \Delta_j)\log_2 b + O(1)$.
+\end{proof}
+
+\begin{corollary}[Effective L\"uroth branch thresholds for $\mathrm{CE}_b$]\label{cor:ce-luroth-b0}
+Applying Theorem~\ref{thm:luroth-dichotomy} to $u_n = p_n$ yields two congruence branches
+modulo~$2$ for every $k \ge 1$ ($q_1 = b/2$ for even~$b$, $q_1 = (b-1)/2$ for odd~$b$, followed by
+degree-$0$ constant trajectories $[2, 3, 2, \dots]$ and $[5, 2, 2, \dots]$). Evaluating
+$B_0^{\mathrm{L}}(k) := \max_{r \bmod 2} b_0^{\mathrm{L}}(k, r)$ in exact $\mathbb{Q}$ arithmetic at
+$N = N_{\min}$ (resp.\ $N_{\min} + 2$) gives the effective thresholds
+$B_0^{\mathrm{L}}(k) = 10, 65, 129, 258, 516$ (resp.\ $12, 41, 82, 164, 327$) for
+$k = 1, 2, 3, 4, 5$, while exhaustive verification over $2 \le b \le B_0^{\mathrm{L}}(k)$ yields
+the sharp empirical onsets $b_{\mathrm{on}}^{\mathrm{L}}(k) = 4, 8, 14, 24, 44$ (Table~\ref{tab:master-thresholds}).
+\end{corollary}
+
+\begin{proof}
+Since $F_{\mathrm{CE}}(t) \notin \mathbb{Q}(t)$ (proof of Corollary~\ref{cor:ce-quasipoly}), Case~(2)
+cannot occur. Evaluating $b_0^{\mathrm{L}}(k, r)$ for $r \in \{0, 1\}$ in \texttt{ceexp.laurent}
+gives the stated upper bounds, and direct interval certification across $2 \le b \le 516$ confirms
+the exact last failures at $b = 3, 7, 13, 23, 43$ (verified independently against a pure-rational
+oracle in \texttt{tests/test\_p2\_luroth\_dichotomy.py}, alongside non-$\mathrm{CE}_b$ sequences
+exhibiting order-$0 \to 1$ lifting and $s_1 = 2$ quadratic branching).
+\end{proof}
 
 In stark contrast to Pierce and Engel, the extra factor $(a_1(b) - 1) \asymp b$ in the L\"uroth map
 $z_1 = (a_1 - 1)(a_1 z_0 - 1)$ cancels the $O(t)$ order of $F(t)$: on every congruence branch with
@@ -831,6 +1151,16 @@ $\sum_{b \in \mathcal{B}_m} \frac{1}{b} = \frac{1}{2}\ln 2 + O(2^{-m})$. Summing
 and all $m \le \log_2 B + O(1)$ divides by $\ln B$ to yield $\log_2\!\left(\frac{(a-1)^2}{a(a-2)}\right)$.
 \end{proof}
 
+\begin{remark}[Shifted Jager--de Vroedt law]\label{rem:jv69-shift}
+The block density $\frac{1}{(a-1)(a-2)}$ in Corollary~\ref{cor:luroth-post-run} is precisely the
+classical first-digit L\"uroth distribution $\mathbb{P}(\lceil 1/U \rceil = n) = \frac{1}{n(n-1)}$
+of Jager and de Vroedt~\cite{JV69} shifted by one ($n = a - 1$). Indeed, writing
+$b_k \in \mathcal{B}_m$ in terms of $t := c \cdot 2^m$ and $h := 2k - 1$ as in
+Theorem~\ref{thm:luroth-exact-formula} below, one has $A(b_k) - 1 = \lceil t/h \rceil$ for all
+odd $h > \kappa_c$ (with $\kappa_3 = 6$, $\kappa_5 = 14$), while $U := h/t$ becomes asymptotically
+uniform on $(0, 1]$ as $m \to \infty$.
+\end{remark}
+
 \begin{corollary}[Divergent block moments of the post-run L\"uroth denominator]\label{cor:luroth-moments}
 Fix a parity ($c = 3$ even, $c = 5$ odd), put $t := c \cdot 2^m$, and let $A(b) := a_{\mathrm{next}}^{\mathrm{L\ddot{u}r}}(\mathrm{CE}_b)$
 over the complete block $\mathcal{B}_m$ of $|\mathcal{B}_m| = t/2$ bases. Although $A(b) = 3$ on
@@ -926,18 +1256,54 @@ giving $h^2 R < (6h + 49 + 36/h)/b$. Checking the three cases for odd $h$:
 (iv)~$h \ge 7$: $h \nmid 3 \cdot 2^m$ and $6/h^2 < 1/h$ force $1 - \{X\} \ge 1/h$, while
 $hR < (6 + 49/7 + 36/49)/100 < 14/100 < 1$.
 
-\emph{Odd case ($c = 5$, $\kappa_5 = 14$, $t = b - h - 4$, $b \ge 325$):} writing
-$N_{\mathrm{odd}}(b) := b^5 - t(b^4 + 4b^3 + 2b^2 + 23b - 33 - (b - 3)(b - 1)\varepsilon) > h b^4$,
-direct expansion yields
+\emph{Odd case ($c = 5$, $\kappa_5 = 14$, $t = b - h - 4$, $b \ge 325$, $1 \le h \le t - 1$):} writing
+$N_{\mathrm{odd}}(b) := b^5 - t(b^4 + 4b^3 + 2b^2 + 23b - 33 - (b - 3)(b - 1)\varepsilon)$, the
+difference $N_{\mathrm{odd}}(b) - h b^4$ is affine-linear in $\varepsilon$ with positive slope
+$t(b - 3)(b - 1) > 0$; since $\varepsilon > 13/b$, evaluating at $\varepsilon = 13/b$ yields
+\[
+  N_{\mathrm{odd}}(b) - h b^4
+  > (4h + 14)b^3 + (2h - 2)b^2 + (10h + 21)b + (19h + 115) - \frac{39h + 156}{b} > 0
+\]
+for every $b \ge 325$ and $h \ge 1$ (since $2h - 2 \ge 0$ and $(19h + 115) > (39h + 156)/b$).
+Hence $N_{\mathrm{odd}}(b) > h b^4 > 0$. Setting
+$P(\varepsilon) := h^2 b^5 - (bh - 4h - 14)N_{\mathrm{odd}}(b)$, direct expansion yields
 \begin{align*}
-  h^2 b^5 - (bh - 4h - 14)N_{\mathrm{odd}}(b)
+  P(\varepsilon)
   &= (14h^2 + 127h + 196)b^3 - (15h^2 + 157h + 210)b^2 \\
   &\quad + (125h^2 + 954h + 1750)b - (132h^2 + 990h + 1848) \\
   &\quad - (bh - 4h - 14)t(b - 3)(b - 1)\varepsilon.
 \end{align*}
-Checking the two endpoints $\varepsilon = 13/b$ and $\varepsilon = 14/b$ on this explicit integer
-polynomial for $b \ge 325$ (and $1 \le h < b/2$) shows that it is strictly positive for all
-$h \ge 1$ ($R > 0$) and satisfies $h^2 R < (14h + 114 + 196/h)/b$. Checking all odd $h$:
+For every $b \ge 325$ and every valid $h \in \{1, 3, \dots, t - 1\}$ (so $t = b - h - 4 \ge 2$ and
+$bh - 4h - 14 = h(b - 4) - 14 \ge 307 > 0$), the coefficient $-(bh - 4h - 14)t(b - 3)(b - 1)$
+is strictly negative; thus $P(\varepsilon)$ is affine-linear and strictly decreasing in
+$\varepsilon$. Because $13/b < \varepsilon < 14/b$, strict monotonicity gives
+$P(14/b) < P(\varepsilon) < P(13/b)$, and we bound both endpoints algebraically for all
+$b \ge 325$ and $h \ge 1$:
+\begin{itemize}
+  \item \emph{Lower endpoint ($\varepsilon = 14/b$):} grouping by powers of $h$ gives
+    \begin{align*}
+      P(14/b)
+      &= \Bigl(14b^3 - b^2 + 13b + 134 - \frac{168}{b}\Bigr)h^2
+       + \Bigl(113b^3 + 11b^2 + 44b + 1026 - \frac{1260}{b}\Bigr)h \\
+      &\quad + \Bigl(196b^3 - 14b^2 + 182b + 1876 - \frac{2352}{b}\Bigr) > 0,
+    \end{align*}
+    because each parenthesized coefficient of $h^2$, $h$, and $1$ is strictly positive for all
+    $b \ge 325$ (indeed already for $b \ge 2$). Hence $P(\varepsilon) > P(14/b) > 0$, giving $R > 0$.
+  \item \emph{Upper endpoint ($\varepsilon = 13/b$):} subtracting $P(13/b)$ from
+    $(14h^2 + 114h + 196)b^3$ and grouping by powers of $h$ gives
+    \begin{align*}
+      (14h^2 + 114h + 196)b^3 - P(13/b)
+      &= \Bigl(2b^2 - 21b - 115 + \frac{156}{b}\Bigr)h^2
+       + \Bigl(b^2 - 109b - 882 + \frac{1170}{b}\Bigr)h \\
+      &\quad + \Bigl(28b^2 - 294b - 1610 + \frac{2184}{b}\Bigr) > 0
+    \end{align*}
+    for all $b \ge 325$ and $h \ge 1$, since $2b^2 - 21b - 115 > 0$,
+    $b^2 - 109b - 882 = b(b - 109) - 882 \ge 325 \cdot 216 - 882 > 0$, and
+    $28b^2 - 294b - 1610 > 0$. Therefore $P(\varepsilon) < P(13/b) < (14h^2 + 114h + 196)b^3$;
+    dividing by $h^2 N_{\mathrm{odd}}(b) > h^3 b^4$ yields
+    $h^2 R < (14h + 114 + 196/h)/b$.
+\end{itemize}
+Checking all odd $h$:
 (i)~$h = 1$: $R < 324/325 < 1 = 1 - \{X\}$;
 (ii)~$h = 5$: $1 - \{X\} = 14/25$ while $25R < 223.2/325 < 1$;
 (iii)~$h \in \{3, 7, 9, 11, 13\}$: $1 - \{X\} \ge 1/h^2$ while
@@ -983,8 +1349,9 @@ $h \in \{1, 3, 5, 7, 9, 11, 13\}$ for $c = 5$) yields $E_3(m)$ and $E_5(m)$ dire
 
 \section{Explicit universal Pierce thresholds for \texorpdfstring{$\mathrm{CE}_b$}{CE\_b}}\label{sec:ce-deep}
 
-Theorem~\ref{thm:dichotomy} guarantees eventual quasipolynomiality for every $k$, and our
-$9$-prime polynomial interval method yields explicit sharp thresholds $b_0$ for three key classes:
+Theorem~\ref{thm:dichotomy} and Corollary~\ref{cor:ce-quasipoly} already provide explicit
+effective thresholds $B_0(k)$ for every $k \ge 1$, and our
+$9$-prime polynomial interval method sharpens them to exact minimal thresholds $b_0$ for three key classes:
 
 \begin{proposition}[Universal deeper Pierce terms of $\mathrm{CE}_b$]\label{prop:ce-deep}
 For every base $b$ in the stated residue class and range, the Pierce expansion of $\mathrm{CE}_b$
@@ -999,11 +1366,14 @@ satisfies:
     The threshold $b = 30$ is sharp (failures at $b = 18 \mapsto 110 \ne 98$ and
     $b = 24 \mapsto 180 \ne 179$).
   \item \emph{Odd bases $b \equiv 3 \pmod 6$, for all $b \ge 81$:}
-    $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 3}{3},\; 6b + 24\bigr)$ and
+    $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 3}{3},\; 6b + 24\bigr)$ (extending the
+    unified formula $b_3(\mathrm{CE}_b) = \lfloor \frac{6b(b+1)}{b-3} \rfloor$ valid for all
+    $b \ge 15$ in~\cite{LP26}, which stabilizes to $6b + 24$ at $b \ge 81$) and
     \[
       b_4(\mathrm{CE}_b) = \left\lfloor \frac{4b^2 + 2b - 7}{48} \right\rfloor.
     \]
-    The threshold $b = 81$ is sharp (at $b = 75$, $b_3 = 6b + 25$ and $b_4 = 68{,}450$).
+    The threshold $b = 81$ is sharp (at $b = 75$, $b_3 = \lfloor 6b(b+1)/(b-3) \rfloor = 6b + 25 = 475$
+    and $b_4 = 68{,}450$).
   \item \emph{Odd bases $b \equiv 5 \pmod 6$, for all $b \ge 245$:}
     $(b_1, b_2, b_3) = \bigl(\frac{b - 3}{2},\; \frac{2b - 4}{3},\; \frac{3b - 1}{2}\bigr)$ and
     \[
@@ -1047,13 +1417,19 @@ $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
-implemented and verified in \texttt{ceexp v1.4.8} (module \texttt{ceexp.laurent} and test suites
+implemented and verified in \texttt{ceexp v1.7.0} (module \texttt{ceexp.laurent} and test suites
 \texttt{test\_laurent.py} and \texttt{test\_paper2\_theorems.py} under \texttt{tests/}; archived
 at \doi{10.5281/zenodo.24693622}, code under MIT and text/data under CC~BY~4.0). The package
 provides native base-$b$ certification, $2 \times 2$ matrix half-GCD certification for continued
 fractions, formal Laurent branching in $\mathbb{Q}((t))$ for Pierce, Engel, and L\"uroth
 expansions, and run/echo detectors. Source repository:
 \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}.
+
+\subsection*{Acknowledgements}
+The exact closed-form post-run L\"uroth denominator formula in Theorem~\ref{thm:luroth-exact-formula}
+(together with its periodic correction structure) was discovered computationally from certified
+experimental data generated with \texttt{ceexp} before being proved analytically. The author also
+thanks the maintainers of the OEIS and the open-source Python and \texttt{gmpy2} communities.
 
 \subsection*{Disclosure statement}
 The author reports there are no competing interests to declare.
@@ -1065,20 +1441,70 @@ assistance in structuring Python verification scripts and unit tests. All mathem
 proofs, certified interval computations, and scientific conclusions were independently verified and
 approved by the author, who takes full responsibility for the content of the publication.
 
+\appendix
+\section{Unified onset-threshold table}\label{app:thresholds}
+
+Table~\ref{tab:master-thresholds} consolidates all exhaustively certified empirical onsets, last failures, and proved effective upper bounds $B_0(N_{\min})$ and $B_0(N_{\min}+2)$ across the Pierce, Engel, L\"uroth, and $m$-bonacci regimes of the paper.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Regime / Expansion & Index or class & Period (br.) & Sharp / emp.\ onset & Last fail & $B_0(N_{\min})$ & $B_0(N_{\min}{+}2)$ \\ \midrule
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $11$ & $12$ \\
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 2$ (global) & $6$ ($4$) & $7$ & $6$ & $49$ & $24$ \\
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 3$ (global) & $42$ ($10$) & $76$ & $75$ & $710$ & $352$ \\
+Pierce $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 4$ (global) & $27{,}627{,}600$ ($90$) & $18{,}056$ & $18{,}055$ & $130{,}383$ & $63{,}705$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $10$ & $12$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 2$ (global) & $6$ ($4$) & $8$ & $7$ & $21$ & $18$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 3$ (global) & $42$ ($10$) & $13$ & $12$ & $120$ & $90$ \\
+Engel $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-quasipoly}) & $k = 4$ (global) & $53{,}633{,}580$ ($109$) & $1{,}569$ & $1{,}568$ & $33{,}314$ & $18{,}708$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 1$ (global) & $2$ ($2$) & $4$ & $3$ & $10$ & $12$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 2$ (global) & $2$ ($2$) & $8$ & $7$ & $65$ & $41$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 3$ (global) & $2$ ($2$) & $14$ & $13$ & $129$ & $82$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 4$ (global) & $2$ ($2$) & $24$ & $23$ & $258$ & $164$ \\
+L\"uroth $\mathrm{CE}_b$ (Cor.~\ref{cor:ce-luroth-b0}) & $k = 5$ (global) & $2$ ($2$) & $44$ & $43$ & $516$ & $327$ \\ \midrule
+Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_5$, $6 \mid b$ & $18$ ($3$) & $30$ & $24$ & --- & $212$ \\
+Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_4$, $b \equiv 3 \pmod 6$ & $24$ ($4$) & $81$ & $75$ & --- & $284$ \\
+Pierce $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-deep}) & $b_4$, $b \equiv 5 \pmod 6$ & $6$ ($1$) & $245$ & $239$ & --- & $753$ \\
+Pierce $\mathrm{CE}_b$ (Rem.) & $b_4$, $b \equiv 31 \pmod{42}$ & $42$ ($1$) & $14{,}143$ & $14{,}101$ & --- & $45{,}842$ \\
+Engel $\mathrm{CE}_b$ (Prop.~\ref{prop:ce-engel-222}) & $a_3 = a_4$, $6 \mid b$ & $6$ ($1$) & $222$ & $216$ & --- & $1{,}711$ \\
+L\"uroth $\mathrm{CE}_b$ (Thm.~\ref{thm:ce-luroth}) & Initial run (even / odd) & $2$ ($2$) & $8$ / $9$ & $6$ / $7$ & --- & --- \\
+$m$-bonacci Pierce (Cor.~\ref{cor:mbonacci-onset}) & $m = 3, 4, 5$ periodicity & $L_m$ & $18, 176, 2{,}350$ & $17, 175, 2{,}349$ & --- & --- \\ \bottomrule
+\end{tabular}%
+}
+\caption{Unified master threshold table: exact exhaustively certified empirical onsets (and last failures) versus proved effective upper bounds $B_0(N_{\min})$ and $B_0(N_{\min}+2)$ across Pierce, Engel, L\"uroth, and $m$-bonacci regimes.}
+\label{tab:master-thresholds}
+\end{table}
+
 {\raggedright
 \begin{thebibliography}{9}
+\bibitem{BBDK96} R.~Barrionuevo, R.~M. Burton, K.~Dajani, and C.~Kraaikamp,
+  \emph{Ergodic properties of generalized L\"uroth series}, Acta Arith. \textbf{74} (1996),
+  no.~4, 311--327. \doi{10.4064/aa-74-4-311-327}
 \bibitem{DK02} K.~Dajani and C.~Kraaikamp, \emph{Ergodic Theory of Numbers}, Carus Mathematical
   Monographs \textbf{29}, Mathematical Association of America, Washington, DC, 2002.
+  \doi{10.5948/upo9781614440277}
 \bibitem{ES91} P.~Erd\H{o}s and J.~O. Shallit, \emph{New bounds on the length of finite Pierce and Engel series},
   J. Th\'eor. Nombres Bordeaux \textbf{3} (1991), 43--53. \doi{10.5802/jtnb.41}
 \bibitem{Ga76} J.~Galambos, \emph{Representations of real numbers by infinite series}, Lecture Notes in
   Mathematics \textbf{502}, Springer, 1976. \doi{10.1007/BFb0081642}
 \bibitem{JV69} H.~Jager and C.~de Vroedt, \emph{L\"uroth series and their ergodic properties},
-  Indag. Math. \textbf{31} (1969), 31--42.
+  Indag. Math. (Proc.) \textbf{72} (1969), 31--42. \doi{10.1016/1385-7258(69)90023-7}
 \bibitem{LP26} N.~Le\'on Parra, \emph{Engel and Pierce expansions of concatenation-normal constants},
   Zenodo (2026), Version 1.0. \doi{10.5281/zenodo.24693622}
 \bibitem{Lu83} J.~L\"uroth, \emph{Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe},
   Math. Ann. \textbf{21} (1883), 411--423. \doi{10.1007/BF01443883}
+\bibitem{Sc61} A.~Schinzel, \emph{On some problems of the arithmetical theory of continued fractions},
+  Acta Arith. \textbf{6} (1961), no.~4, 393--413. \doi{10.4064/aa-6-4-393-413}
+\bibitem{Sc62} A.~Schinzel, \emph{On some problems of the arithmetical theory of continued fractions~II},
+  Acta Arith. \textbf{7} (1962), no.~3, 287--298. \doi{10.4064/aa-7-3-287-298}
+\bibitem{St12} R.~P. Stanley, \emph{Enumerative Combinatorics}, Volume~1, 2nd ed., Cambridge
+  Studies in Advanced Mathematics \textbf{49}, Cambridge University Press, Cambridge, 2012.
+  \doi{10.1017/CBO9781139058520}
 \end{thebibliography}
 }
 

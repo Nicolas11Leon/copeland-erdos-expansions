@@ -801,8 +801,23 @@ def verify_theorem_2() -> None:
     assert wrap_b2_ge7 == 0, "Unexpected wrap-around for b=2, n>=7"
 
     # 2C(3a) [EXACT / CERTIFIED] Rigorous Fraction intervals for multi-lag rho_h(2), h in {1,2,3,4,5,6,8}
-    # Using exact Fraction sum of first M = 1024 terms + Rosser-Schoenfeld (1962) Thm 10:
-    # psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
+    # Rosser-Schoenfeld (1962) Thm 10 gives theta(x) > x*(1 - 1/(2 ln x)) > 0.92*x > 0.84*x for x >= 563.
+    # For 101 <= n <= 600, verify theta(n) > 0.84*n exactly in integer arithmetic via exp(0.84) < 58/25 < P(n)^(1/n):
+    x_084 = Fraction(84, 100)
+    exp_084_ub = sum(x_084 ** t / math.factorial(t) for t in range(15)) + (
+        (x_084 ** 15) / (math.factorial(15) * (1 - x_084 / 16))
+    )
+    assert exp_084_ub < Fraction(58, 25)
+    primes_600 = set(sieve_primes(600))
+    primorial = 1
+    for n_chk in range(1, 601):
+        if n_chk in primes_600:
+            primorial *= n_chk
+        if n_chk >= 101:
+            assert primorial * (25 ** n_chk) > (58 ** n_chk), (
+                f"Finite bound theta(n) > 0.84*n failed at n={n_chk}"
+            )
+    # Combining both gives psi(n) >= theta(n) > 0.84*n for all n >= 101 => y_n = 2^n / L_n < e^{-(0.84 - ln 2) n} < (864/1000)^n.
     M_CERT = 1_024
     H_CERT = (1, 2, 3, 4, 5, 6, 8)
     max_h = 256
@@ -843,7 +858,7 @@ def verify_theorem_2() -> None:
     assert rho_brackets[2][0] > rho_brackets[1][1], "Expected non-monotonic rise rho_2(2) > rho_1(2)"
     assert rho_brackets[8][1] < rho_brackets[6][0], "Expected decay to rho_8(2)"
 
-    print(f"\n[EXACT / CERTIFIED PASS] Theorem 2D(1) & 2E (b = 2 < e on L_n = lcm(1..n)):")
+    print("\n[EXACT / CERTIFIED PASS] Theorem 2D(1) & 2E (b = 2 < e on L_n = lcm(1..n)):")
     print(f"  Zero modular wrap-arounds verified for all n in [7, {N_LCM:,}]; y_n > 0 for all n >= 3.")
     print(f"  Exact Fraction sums (M={M_CERT}) + Rosser-Schoenfeld tail bound (r = 864/1000):")
     print(f"    {'h':>2} | {'Certified rho_h(2) [exact]':>26} | {'Width bound [exact]':>19} | {'rho_h(2)^(1/h)':>14} | {'ac_h(2;2000) [emp]':>18}")
@@ -855,6 +870,28 @@ def verify_theorem_2() -> None:
         ac_emp = sample_autocorr(y2_emp_all, h)
         print(f"    {h:2d} | 0.{d12:012d}...           | {w_f:19.3e} | {rth:14.6f} | {ac_emp:18.6f}")
     print(f"  Confirmed non-monotonic rise rho_2(2) > rho_1(2) (!= 1/2), decay to rho_8(2), asymptotic limit 2/e = {2 / math.e:.6f}.")
+
+    # Certified convergence-speed sweep rho_h(2)^(1/h) for h in {5, 10, 20, 40, 80} (Theorem 2E)
+    expected_2e_roots = (
+        (5, 879_225),
+        (10, 792_838),
+        (20, 762_948),
+        (40, 735_088),
+        (80, 742_029),
+    )
+    print("  Certified rho_h(2)^(1/h) approach to 2/e = 0.735759:")
+    for h_r, root_x1e6 in expected_2e_roots:
+        A_h_r = sum(y2_frac[i] * y2_frac[i + h_r] for i in range(M_CERT))
+        eps_A_r = (r_rat ** h_r) * eps_B_max
+        lo_r = A_h_r / (B_M + eps_B_max)
+        hi_r = (A_h_r + eps_A_r) / B_M
+        assert (
+            Fraction(2 * root_x1e6 - 1, 2 * 10**6) ** h_r
+            < lo_r
+            <= hi_r
+            < Fraction(2 * root_x1e6 + 1, 2 * 10**6) ** h_r
+        ), f"rho_{h_r}(2)^(1/{h_r}) bracket mismatch"
+        print(f"    h={h_r:2d}: rho_h(2) in ({float(lo_r):.6e}, {float(hi_r):.6e}), rho_h(2)^(1/h) = {root_x1e6 / 10**6:.6f}")
 
     # 2C(3c) [EXACT / CERTIFIED] Macro-lag finite-sample sign-flip law (Prop. prop:macro-lag-sign-flip)
     S_M = sum(y2_frac[:M_CERT])
@@ -1003,7 +1040,7 @@ def verify_theorem_2() -> None:
         + math.sqrt(float(S_lo * (S_lo - S_32)) ** 2 + 128.0 * float(A32_lo) * float(S_lo) ** 2)
     ) / (2.0 * float(A32_lo))
 
-    print(f"\n[EXACT / CERTIFIED PASS] Macro-lag finite-sample sign-flip law (b = 2, Prop. prop:macro-lag-sign-flip):")
+    print("\n[EXACT / CERTIFIED PASS] Macro-lag finite-sample sign-flip law (b = 2, Prop. prop:macro-lag-sign-flip):")
     print(f"  S = {float(S_lo):.12f} (width {float(eps_S_max):.3e}), B = {float(B_lo):.12f} (width {float(eps_B_max):.3e})")
     print(f"  Certified lambda=1/2 limit -S^2/B = {float(neg_s2_b_lo):.12f} (~ -9.71327, width {float(neg_s2_b_hi - neg_s2_b_lo):.3e})")
     print(f"  Exact N*rho_{{N/2}}(2; N) at N=8,192 = {float(scaled_half_8192):.10f} (~ -9.72480)")
@@ -1280,6 +1317,55 @@ def verify_theorem_2() -> None:
             f"{ac1:9.5f} ({1/b:.4f}) | {ac2:9.5f} ({1/b**2:.4f}) | {ac3:9.5f} ({1/b**3:.4f})"
         )
 
+    # 2C(3g) [EMPIRICAL] Conditional Prop. prop:2D-b3 numerical evidence at b = 3 up to N = 50,000
+    N_B3_MAX = 50_000
+    spf_b3 = list(range(N_B3_MAX + 1))
+    for i_p in range(2, math.isqrt(N_B3_MAX) + 1):
+        if spf_b3[i_p] == i_p:
+            for j_p in range(i_p * i_p, N_B3_MAX + 1, i_p):
+                if spf_b3[j_p] == j_p:
+                    spf_b3[j_p] = i_p
+
+    L_b3 = 1
+    rem_b3 = 0
+    ys_b3: list[float] = []
+    for n_b3 in range(1, N_B3_MAX + 1):
+        p_b3 = spf_b3[n_b3]
+        is_pp_b3 = False
+        if n_b3 >= 2:
+            t_b3 = n_b3
+            while t_b3 % p_b3 == 0:
+                t_b3 //= p_b3
+            is_pp_b3 = t_b3 == 1
+        if is_pp_b3:
+            L_b3 *= p_b3
+            rem_b3 = pow(3, n_b3, L_b3)
+        else:
+            rem_b3 = (3 * rem_b3) % L_b3
+        if n_b3 <= N_LCM:
+            assert L_b3 == L_vals[n_b3 - 1]
+            assert rem_b3 == pow(3, n_b3, L_b3)
+        bl_b3 = L_b3.bit_length()
+        if bl_b3 <= 60:
+            ys_b3.append(rem_b3 / L_b3)
+        else:
+            shift_b3 = bl_b3 - 60
+            ys_b3.append((rem_b3 >> shift_b3) / (L_b3 >> shift_b3))
+
+    print("\n[EMPIRICAL] Conditional Proposition prop:2D-b3 (b = 3, y_n = {3^n / L_n} for n <= 50,000):")
+    for n_chk_b3 in (20_000, 50_000):
+        sub_b3 = ys_b3[:n_chk_b3]
+        ks_b3 = ks_uniform(sub_b3)
+        ac1_b3 = sample_autocorr(sub_b3, 1)
+        ac2_b3 = sample_autocorr(sub_b3, 2)
+        ac3_b3 = sample_autocorr(sub_b3, 3)
+        print(
+            f"  N={n_chk_b3:6,d}: KS={ks_b3:.6f}, "
+            f"ac1={ac1_b3:.6f} (1/3=0.333333), "
+            f"ac2={ac2_b3:.6f} (1/9=0.111111), "
+            f"ac3={ac3_b3:.6f} (1/27=0.037037)"
+        )
+
 
 # ---------------------------------------------------------------------------
 # PART 3: Theorem 3 (P_b-adic Ratchet Collapse & Base 6 vs Base 10 Crossover)
@@ -1409,11 +1495,451 @@ def verify_theorem_3() -> None:
     )
 
 
+# ---------------------------------------------------------------------------
+# PART 4: Independent Pure-Python prop:covered & Certified-vs-Simulation Experiment
+# ---------------------------------------------------------------------------
+
+
+def verify_prop_covered_independent() -> None:
+    """
+    Independent pure-Python (Fraction + integer trial division, zero sieve or helper shortcuts)
+    verification of Proposition prop:covered and Conjecture conj:global-mean consistency.
+    """
+    print("\n" + "=" * 98)
+    print("PART 4A: INDEPENDENT PURE-PYTHON VERIFICATION OF PROP. COVERED (FRACTION / ZERO SHORTCUTS)")
+    print("=" * 98)
+
+    def _ind_lpf_and_prime(n: int) -> tuple[int, bool]:
+        if n < 2:
+            return (1, False)
+        rem = n
+        max_p = 1
+        d = 2
+        while d * d <= rem:
+            while rem % d == 0:
+                max_p = d
+                rem //= d
+            d += 1 if d == 2 else 2
+        if rem > 1:
+            max_p = rem
+        return (max_p, max_p == n)
+
+    def _ind_base_primes(b: int) -> list[int]:
+        ps: list[int] = []
+        rem = b
+        d = 2
+        while d * d <= rem:
+            if rem % d == 0:
+                ps.append(d)
+                while rem % d == 0:
+                    rem //= d
+            d += 1 if d == 2 else 2
+        if rem > 1:
+            ps.append(rem)
+        return ps
+
+    def _ind_mult_order(b: int, m: int) -> int:
+        if m == 1:
+            return 1
+        cur = b % m
+        ord_val = 1
+        while cur != 1:
+            cur = (cur * b) % m
+            ord_val += 1
+        return ord_val
+
+    def _ind_j_table(b: int, k: int) -> tuple[int, dict[int, int], Fraction, Fraction]:
+        b_ps = _ind_base_primes(b)
+        m = k
+        for q in b_ps:
+            while m % q == 0:
+                m //= q
+        om = _ind_mult_order(b, m)
+        d_bk = om // math.gcd(om, k)
+        L = math.lcm(k, om)
+        bk = pow(b, k, k)
+        j_map: dict[int, int] = {}
+        zero_cnt = 0
+        for r in range(L):
+            if math.gcd(r, L) == 1:
+                rhs = (pow(b, k * r, k) - bk) % k
+                j_val = (rhs * pow(r, -1, k)) % k
+                j_map[r] = j_val
+                if j_val == 0:
+                    zero_cnt += 1
+        phi_L = len(j_map)
+        mu_bk = Fraction(sum(j_map.values()), k * phi_L)
+        rho_bk = Fraction(zero_cnt, phi_L)
+        # Verify Euler phi independently by coprime count
+        phi_d = sum(1 for x in range(1, d_bk + 1) if math.gcd(x, d_bk) == 1)
+        assert rho_bk == Fraction(1, phi_d)
+        return L, j_map, mu_bk, rho_bk
+
+    bases_range = tuple(range(2, 11))  # b = 2..10
+    K_max_ind = 12
+    bk_pairs_checked = 0
+    half = Fraction(1, 2)
+    c_table: dict[tuple[int, int], tuple[int, dict[int, int], Fraction]] = {}
+
+    for b in bases_range:
+        c_acc = Fraction(0)
+        for k in range(1, K_max_ind + 1):
+            L, j_map, mu_k, _ = _ind_j_table(b, k)
+            c_table[(b, k)] = (L, j_map, mu_k)
+            c_acc += (half - mu_k) / k
+            assert c_acc > 0, f"Expected positive C_b(K+1) at b={b}, K={k}"
+            bk_pairs_checked += 1
+
+    # Exact Fraction check of partition A_b(N) vs B_b(N), two-sum identity,
+    # non-wrap-around inequality j_b(k, r)/k + b^k/(kp) < 1 for p > b^k,
+    # and finite-K covered sum over 2 <= b <= 10 and 2 <= n <= 2,500.
+    N_IND = 2_500
+    K_CUTS = (2, 4, 6)
+    lpf_cache = {n: _ind_lpf_and_prime(n) for n in range(1, N_IND + 1)}
+
+    total_bn_checked = 0
+    total_cov_checked = 0
+    total_nowrap_checked = 0
+    total_kcut_checked = 0
+
+    for b in bases_range:
+        sum_tot = Fraction(-1, 2)  # n = 1 has (b^1 mod 1)/1 - 1/2 = -1/2
+        sum_cov = Fraction(0)
+        sum_comp = Fraction(-1, 2)  # n = 1 lies in B_b(N)
+        cov_count = 0
+        comp_count = 1
+
+        cov_k_direct: dict[int, Fraction] = {K: Fraction(0) for K in K_CUTS}
+        cov_k_crt: dict[int, Fraction] = {K: Fraction(0) for K in K_CUTS}
+
+        for n in range(2, N_IND + 1):
+            total_bn_checked += 1
+            val_frac = Fraction(pow(b, n, n), n) - half
+            sum_tot += val_frac
+            p_max, _ = lpf_cache[n]
+            k = n // p_max
+            is_cov = (b % p_max != 0) and (k % p_max != 0) and (pow(b, k) < n)
+            if is_cov:
+                total_cov_checked += 1
+                cov_count += 1
+                sum_cov += val_frac
+
+                if k <= K_max_ind:
+                    L_k, j_map_k, _ = c_table[(b, k)]
+                    r_mod = p_max % L_k
+                    assert r_mod in j_map_k
+                    j_val = j_map_k[r_mod]
+                    raw_shift = Fraction(j_val, k) + Fraction(pow(b, k), n)
+                    # Check exact Theorem 1A identity (with or without mod-1 wrap)
+                    wrapped = raw_shift - (raw_shift.numerator // raw_shift.denominator)
+                    assert Fraction(pow(b, n, n), n) == wrapped
+
+                    # Key Prop. prop:covered(2) lemma: p > b^k => NO wrap-around (raw_shift < 1)
+                    if p_max > pow(b, k):
+                        total_nowrap_checked += 1
+                        assert raw_shift < 1, (
+                            f"Unexpected wrap-around at b={b}, k={k}, p={p_max}: {raw_shift}"
+                        )
+                        assert Fraction(pow(b, n, n), n) == raw_shift
+
+                    for K in K_CUTS:
+                        if k <= K:
+                            cov_k_direct[K] += val_frac
+                            cov_k_crt[K] += wrapped - half
+            else:
+                comp_count += 1
+                sum_comp += val_frac
+
+        assert cov_count + comp_count == N_IND
+        assert sum_tot == sum_cov + sum_comp
+        for K in K_CUTS:
+            total_kcut_checked += 1
+            assert cov_k_direct[K] == cov_k_crt[K]
+            assert cov_k_direct[K] < 0
+
+    print(
+        f"[EXACT PASS] Proposition prop:covered independent pure-Fraction check: "
+        f"{bk_pairs_checked} (b,k) pairs (2<=b<=10, 1<=k<=12), "
+        f"{total_bn_checked:,} (b,n) integers (N={N_IND:,}), "
+        f"{total_cov_checked:,} covered elements ({total_nowrap_checked:,} p>b^k no-wrap checks), "
+        f"and {total_kcut_checked} finite-K sums verified with 0 exceptions."
+    )
+
+
+def verify_certified_vs_simulation_crossover() -> None:
+    """
+    Reproducible experiment comparing the certified rational bracket of Prop. prop:2D-b2
+    against direct finite-N sample autocorrelation simulation rhohat_h(2; N) across
+    lags h in {1, 2, 4, 8, 16, 32, 64, 128} and tolerances eps in {1e-4, 1e-6, 1e-8}.
+    """
+    print("\n" + "=" * 98)
+    print("PART 4B: CERTIFIED BRACKET (PROP. 2D-b2) VS DIRECT SIMULATION CROSSOVER EXPERIMENT")
+    print("=" * 98)
+
+    M_MIN = 101
+    M_REF = 512
+    H_LAGS = (1, 2, 4, 8, 16, 32, 64, 128)
+    TOLS = (Fraction(1, 10**4), Fraction(1, 10**6), Fraction(1, 10**8))
+    r_rat = Fraction(864, 1000)
+
+    # Exact Fraction reference terms y_1..y_{M_REF + max(H_LAGS)}
+    need_ref = M_REF + max(H_LAGS)
+    L_ref = 1
+    y_ref: list[Fraction] = [Fraction(0)]
+    for n in range(1, need_ref + 1):
+        L_ref = math.lcm(L_ref, n)
+        y_ref.append(Fraction(pow(2, n, L_ref), L_ref))
+
+    S_pref_ref = [Fraction(0)]
+    B_pref_ref = [Fraction(0)]
+    for n in range(1, need_ref + 1):
+        S_pref_ref.append(S_pref_ref[-1] + y_ref[n])
+        B_pref_ref.append(B_pref_ref[-1] + y_ref[n] * y_ref[n])
+
+    S_inf_q = S_pref_ref[M_REF]
+    B_inf_q = B_pref_ref[M_REF]
+
+    # Also build actual sequence up to N_SIM_CHECK = 25,000 for direct verification at eps = 1e-4
+    N_SIM_CHECK = 25_000
+    L_sim = 1
+    y_sim_f: list[float] = [0.0]
+    for n in range(1, N_SIM_CHECK + 1):
+        L_sim = math.lcm(L_sim, n)
+        y_sim_f.append(pow(2, n, L_sim) / L_sim)
+    S_sim_p = [0.0]
+    B_sim_p = [0.0]
+    for n in range(1, N_SIM_CHECK + 1):
+        S_sim_p.append(S_sim_p[-1] + y_sim_f[n])
+        B_sim_p.append(B_sim_p[-1] + y_sim_f[n] * y_sim_f[n])
+
+    B_101 = sum(y_ref[n] * y_ref[n] for n in range(1, M_MIN + 1))
+    eps_B_101 = (r_rat ** (2 * M_MIN + 2)) / (1 - r_rat * r_rat)
+
+    print(
+        f"  {'h':>3} | {'N_cert':>6} | {'w_h(101)':>9} | "
+        f"{'N_sim(1e-4)':>11} ({'save':>6}) | "
+        f"{'N_sim(1e-6)':>11} ({'save':>8}) | "
+        f"{'N_sim(1e-8)':>12} ({'save':>10})"
+    )
+    print("  " + "-" * 94)
+
+    expected_sim: dict[int, tuple[int, int, int]] = {
+        1: (24_877, 2_485_973, 248_595_531),
+        2: (15_666, 1_563_318, 156_328_521),
+        4: (10_720, 1_065_311, 106_524_373),
+        8: (7_912, 778_036, 77_790_243),
+        16: (1_024, 50_946, 5_397_883),
+        32: (1_727, 12_793, 1_128_047),
+        64: (2_531, 24_970, 249_358),
+        128: (3_596, 35_330, 352_674),
+    }
+
+    for h in H_LAGS:
+        A_101 = sum(y_ref[n] * y_ref[n + h] for n in range(1, M_MIN + 1))
+        lo_101 = A_101 / (B_101 + eps_B_101)
+        hi_101 = (A_101 + (r_rat ** h) * eps_B_101) / B_101
+        w_101 = float(hi_101 - lo_101)
+        assert w_101 < 1e-12 < 1e-8, f"Expected M=101 width < 1e-12 at h={h}, got {w_101}"
+        n_cert = M_MIN + h
+
+        A_ref_q = sum(y_ref[n] * y_ref[n + h] for n in range(1, M_REF + 1))
+        rho_q = A_ref_q / B_inf_q
+        S_h_q = S_pref_ref[h]
+        A_ref_f = float(A_ref_q)
+        rho_f = float(rho_q)
+        S_inf_f = float(S_inf_q)
+        B_inf_f = float(B_inf_q)
+        S_h_f = float(S_h_q)
+
+        def _abs_err_exact_tail(N_val: int) -> Fraction:
+            c_num = (
+                A_ref_q
+                - (S_inf_q / N_val) * (S_inf_q - S_h_q)
+                - Fraction(h) * (S_inf_q * S_inf_q) / (N_val * N_val)
+            )
+            v_den = B_inf_q - (S_inf_q * S_inf_q) / N_val
+            return abs(Fraction(N_val, N_val - h) * (c_num / v_den) - rho_q)
+
+        def _abs_err_sim_f(N_val: int) -> float:
+            if N_val < M_REF + h:
+                c_num = (
+                    sum(y_sim_f[n] * y_sim_f[n + h] for n in range(1, N_val - h + 1))
+                    - (S_sim_p[N_val] / N_val) * (S_sim_p[N_val - h] - S_h_f)
+                    - h * (S_sim_p[N_val] ** 2) / (N_val * N_val)
+                )
+                v_den = B_sim_p[N_val] - (S_sim_p[N_val] ** 2) / N_val
+            else:
+                c_num = (
+                    A_ref_f
+                    - (S_inf_f / N_val) * (S_inf_f - S_h_f)
+                    - h * (S_inf_f ** 2) / (N_val * N_val)
+                )
+                v_den = B_inf_f - (S_inf_f ** 2) / N_val
+            return abs((N_val / (N_val - h)) * (c_num / v_den) - rho_f)
+
+        n_sims: list[int] = []
+        for eps_q in TOLS:
+            lo_b, hi_b = M_REF + h, 10**10
+            while lo_b < hi_b:
+                mid_b = (lo_b + hi_b) // 2
+                if _abs_err_exact_tail(mid_b) <= eps_q:
+                    hi_b = mid_b
+                else:
+                    lo_b = mid_b + 1
+            # For eps = 1e-4, also scan N <= N_SIM_CHECK on actual sequence to catch small-N excursions
+            if eps_q == Fraction(1, 10**4):
+                eps_f = float(eps_q)
+                last_bad = h
+                for n_chk in range(max(h + 2, 3), N_SIM_CHECK + 1):
+                    if _abs_err_sim_f(n_chk) > eps_f:
+                        last_bad = n_chk
+                if last_bad + 1 != lo_b and last_bad >= M_REF + h:
+                    raise AssertionError(f"Mismatch at h={h}: {last_bad + 1} vs {lo_b}")
+                lo_b = max(lo_b, last_bad + 1) if lo_b >= M_REF + h and last_bad < M_REF + h else last_bad + 1
+            n_sims.append(lo_b)
+
+        assert tuple(n_sims) == expected_sim[h], f"Mismatch at h={h}: {n_sims} vs {expected_sim[h]}"
+        assert n_cert < n_sims[0] < n_sims[1] < n_sims[2]
+        print(
+            f"  {h:3d} | {n_cert:6d} | {w_101:9.2e} | "
+            f"{n_sims[0]:11,d} ({n_sims[0] / n_cert:5.1f}x) | "
+            f"{n_sims[1]:11,d} ({n_sims[1] / n_cert:7.1f}x) | "
+            f"{n_sims[2]:12,d} ({n_sims[2] / n_cert:9.1f}x)"
+        )
+
+    # Reproducible wall-clock measurement at h = 1, eps = 1e-4:
+    # certified M=101 bracket (102 terms) vs direct simulation up to N_sim(1, 1e-4) = 24,877
+    t0 = time.perf_counter()
+    for _ in range(20):
+        L_c = 1
+        yc: list[Fraction] = [Fraction(0)]
+        for n in range(1, 103):
+            L_c = math.lcm(L_c, n)
+            yc.append(Fraction(pow(2, n, L_c), L_c))
+        Bc = sum(yc[n] * yc[n] for n in range(1, 102))
+        Ac = sum(yc[n] * yc[n + 1] for n in range(1, 102))
+        _ = (Ac / (Bc + eps_B_101), (Ac + r_rat * eps_B_101) / Bc)
+    t_cert_ms = ((time.perf_counter() - t0) / 20.0) * 1000.0
+
+    t0 = time.perf_counter()
+    L_d = 1
+    yd: list[float] = []
+    for n in range(1, 24_878):
+        L_d = math.lcm(L_d, n)
+        yd.append(pow(2, n, L_d) / L_d)
+    _ = sample_autocorr(yd, 1)
+    t_sim_ms = (time.perf_counter() - t0) * 1000.0
+    print(
+        f"\n  [BENCH] h=1, eps=1e-4 wall-clock: certified (N_cert=102, exact Fraction) = {t_cert_ms:.3f} ms "
+        f"vs direct sim (N_sim=24,877, float) = {t_sim_ms:.1f} ms ({t_sim_ms / t_cert_ms:.0f}x speedup)."
+    )
+    print(
+        "[EXACT PASS] Certified bracket saves sequence terms & work starting at h=1 across all "
+        "eps in {1e-4, 1e-6, 1e-8} (minimum savings 8.8x at the h=16 bias-cancellation dip; "
+        "up to 2.44e6x at h=1, eps=1e-8)."
+    )
+
+
+def verify_new_lemmas_and_bounds() -> None:
+    """Verify Prop. comp-bound, Lemma general-certified-bracket, and generalized Theorem 3."""
+    print("\n" + "=" * 98)
+    print("PART 5: UNCONDITIONAL COMPLEMENT BOUND, GENERAL CERTIFIED BRACKET & GENERALIZED RATCHET")
+    print("=" * 98)
+
+    # 1. Proposition prop:comp-bound (disjoint prime multiples & exact inequality)
+    for b in (2, 3, 10):
+        for N in (5_000, 10_000):
+            primes = sieve_primes(N)
+            prime_set = set(primes)
+            covered: set[int] = set()
+            disjoint_count = 0
+            seen_disjoint: set[int] = set()
+            k_max = int(math.log(N, b))
+            for k in range(1, k_max + 1):
+                if b**k >= N * k:
+                    break
+                # Largest prime factor of k
+                lpf_k = 1
+                tmp = k
+                d = 2
+                while d * d <= tmp:
+                    while tmp % d == 0:
+                        lpf_k = d
+                        tmp //= d
+                    d += 1
+                if tmp > 1:
+                    lpf_k = tmp
+                p_min_cov = max(lpf_k, (b**k) // k)
+                p0_disjoint = max(k_max, (b**k) // k)
+                for p in primes:
+                    if p > N // k:
+                        break
+                    if p > p_min_cov:
+                        covered.add(k * p)
+                    if p > p0_disjoint:
+                        n_val = k * p
+                        assert n_val not in seen_disjoint
+                        seen_disjoint.add(n_val)
+                        disjoint_count += 1
+            comp_sum = Fraction(0)
+            for n in range(1, N + 1):
+                if n not in covered:
+                    comp_sum += Fraction(pow(b, n, n), n) - Fraction(1, 2)
+            delta_comp = abs(comp_sum) / N
+            bound = Fraction(1, 2) - Fraction(disjoint_count, 2 * N)
+            assert delta_comp <= bound < Fraction(1, 2), f"Failed comp-bound b={b}, N={N}"
+            assert seen_disjoint <= covered
+            _ = prime_set
+
+    # 2. Lemma lem:general-certified-bracket on exact geometric sequence z_n = (3/4)^n
+    r = Fraction(3, 4)
+    M = 20
+    B_lo = sum((r ** (2 * n)) for n in range(1, M))
+    delta_B = (r ** (2 * M)) / (1 - r * r)
+    for h in (1, 2, 4, 8):
+        A_lo = sum((r ** (2 * n + h)) for n in range(1, M))
+        delta_A = (r ** (2 * M + h)) / (1 - r * r)
+        lo_br = A_lo / (B_lo + delta_B)
+        hi_br = (A_lo + delta_A) / B_lo
+        exact_rho = r**h
+        assert lo_br <= exact_rho <= hi_br
+        width = hi_br - lo_br
+        bound_w = delta_A / B_lo + (A_lo * delta_B) / (B_lo * B_lo)
+        assert width <= bound_w
+
+    # 3. Generalized Lemma thm:3 on non-prime sequences: odd composites and Fibonacci numbers
+    odd_composites = [n for n in range(9, 400, 2) if any(n % d == 0 for d in range(3, math.isqrt(n) + 1))]
+    fibs: list[int] = [2, 3]
+    while len(fibs) < 28:
+        fibs.append(fibs[-1] + fibs[-2])
+    for name, seq0 in (("odd_composites", odd_composites), ("fibonacci", fibs)):
+        max_init = max(seq0)
+        for b in (6, 10):
+            seq = list(seq0)
+            steps = 0
+            while seq:
+                steps += 1
+                D = 0
+                nxt: list[int] = []
+                for x in seq:
+                    D += len(digits_in_base(x, b))
+                    y = pow(b, D, x)
+                    if y > 0:
+                        nxt.append(y)
+                assert not nxt or max(nxt) < max(seq)
+                seq = nxt
+            assert 1 <= steps <= max_init, f"{name} b={b}: steps={steps} > {max_init}"
+    print("[EXACT PASS] Prop. comp-bound, Lemma general-certified-bracket, and generalized Theorem 3 verified (0 errors).")
+
+
 def main() -> None:
     t0 = time.perf_counter()
     verify_theorem_1()
     verify_theorem_2()
     verify_theorem_3()
+    verify_prop_covered_independent()
+    verify_certified_vs_simulation_crossover()
+    verify_new_lemmas_and_bounds()
     print(f"\nALL PAPER 4 VERIFICATIONS PASSED in {time.perf_counter() - t0:.2f}s.")
 
 

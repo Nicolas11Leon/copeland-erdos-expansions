@@ -19,6 +19,7 @@ import tracemalloc
 from typing import Any
 
 import ceexp
+from ceexp._backend import force_stdlib
 import ceexp.expansions as _exp
 
 
@@ -43,9 +44,7 @@ def _profile_call(fn: Any, *args: Any, **kwargs: Any) -> tuple[Any, float, str]:
 def profile_stdlib_cf_100k() -> None:
     print("=== 1. Stdlib Continued Fractions at 100,000 digits ===")
     digits = ceexp.copeland_erdos_digits(100_000)
-    saved_gmpy2 = _exp.gmpy2
-    try:
-        _exp.gmpy2 = None
+    with force_stdlib():
         # Breakdown: digit parsing + power of 10 vs recursive certification
         t0 = time.perf_counter()
         lo = _exp._digits_to_mpz_or_int(digits)
@@ -64,8 +63,6 @@ def profile_stdlib_cf_100k() -> None:
         print(f"  10**100000    : {t_pow10:.4f} s ({100.0 * t_pow10 / elapsed:.1f}%)")
         print("cProfile top 15 by tottime:")
         print(stats_txt)
-    finally:
-        _exp.gmpy2 = saved_gmpy2
 
 
 def profile_gmp_1m() -> None:

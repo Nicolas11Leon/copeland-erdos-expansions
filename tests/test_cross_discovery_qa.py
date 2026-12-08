@@ -6,7 +6,7 @@ import unittest
 from fractions import Fraction
 from unittest import mock
 
-import ceexp.expansions as _exp
+import ceexp._backend as _backend
 from ceexp import (
     ExpansionCertificate,
     certify_expansion,
@@ -132,7 +132,7 @@ class TestLibraryCrossPaper3(unittest.TestCase):
     def test_obstruction_family_theorem7_and_cross_engine_parity(self) -> None:
         # Paper 3 Theorem 7: f_h(t) = t + t^3 / (1 + h t^4) vs tilde_f_h(t) = t - t^3 / (1 + h t^4)
         # At t = 1/b: Engel(f_h(1/b)) = [b, b^2 + 1, ...], Pierce(tilde_f_h(1/b)) = [b, b^2, ...]
-        real_gmpy2 = _exp.gmpy2
+        real_gmpy2 = _backend.gmpy2
         n_digits = 80
         for b in (3, 5, 7):
             b2 = b * b
@@ -154,7 +154,7 @@ class TestLibraryCrossPaper3(unittest.TestCase):
                 self.assertEqual(cert_e.terms_sha256, _compute_terms_sha256(cert_e.terms))
                 self.assertEqual(cert_p.terms_sha256, _compute_terms_sha256(cert_p.terms))
 
-                with mock.patch.object(_exp, "gmpy2", None):
+                with mock.patch.object(_backend, "gmpy2", None):
                     cert_e_std = certify_expansion(engel, dig_e, max_terms=2)
                     cert_p_std = certify_expansion(pierce, dig_p, max_terms=2)
                 self.assertEqual(cert_e_std.engine, "stdlib")

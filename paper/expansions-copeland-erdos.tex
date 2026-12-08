@@ -35,7 +35,7 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 3, 2026. Version 1.0.11}
+\date{December 6, 2026. Version 1.1.0}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -43,44 +43,26 @@ L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithme
 \begin{document}
 
 \begin{abstract}
-We compute and certify the Engel, Pierce and greedy Egyptian-fraction expansions of the
-Copeland--Erd\H{o}s constant $\C = 0.2357111317\ldots$ (\EngelTerms, \PierceTerms{} and
-\GreedyTerms{} terms proved from $10^6$ digits by exact outward-rounded interval arithmetic,
-implemented via recursive divide-and-conquer affine block composition) and compare them
-across $200{,}000$ certified digits against base-$b$ Champernowne constants $C_b$
-($b \in \{2,3,5,10,16\}$), base-$b$ prime concatenations $\mathrm{CE}_b$, a $1$-prefixed shift
-$(1+\C)/10$, composite and square concatenations, and random controls. While $\C$ and all prime,
-composite and square controls are consistent with typical metric behaviour
-(e.g.\ $\ln(a_{2000})/2000 = 1.010$ for $\C$, compatible with the metric limit~$1$, and at most $2$
-Engel repetitions; the asymptotic limit itself remains open), $C_b$ exhibits a dual anomaly that intensifies monotonically with~$b$: long constant
-runs in Engel ($67$ repetitions in $C_{10}$, $191$ in $C_{16}$) and extreme denominator jumps in
-Pierce ($\ln(a_{50})/50 = 7.3738$ in $C_{10}$, $20.1268$ in $C_{16}$).
+We compute and certify the Engel, Pierce, and greedy Egyptian-fraction expansions of the
+Copeland--Erd\H{o}s constant $\C = 0.2357111317\ldots$ (\EngelTerms, \PierceTerms, and
+\GreedyTerms{} terms proved from $10^6$ digits by exact outward-rounded interval arithmetic via
+recursive divide-and-conquer affine block composition). Across $200{,}000$ certified digits, $\C$,
+base-$b$ prime concatenations $\mathrm{CE}_b$, and composite and square controls remain consistent
+with typical metric growth, whereas base-$b$ Champernowne constants $C_b$ exhibit long constant
+Engel runs and extreme Pierce denominator jumps that intensify monotonically with~$b$.
 
-To explain this contrast across concatenation families, we prove two general exact \emph{if and only
-if} perturbation theorems for finite unit-fraction rationals: a Pierce perturbation stability-and-jump
-theorem covering both perturbation signs, and an Engel left-perturbation run-length theorem valid
-for every real $x = r - \delta \in (0, 1)$ (including boundary termination, without requiring
-irrationality). Together they establish a dual three-regime classification across base-$b$
-concatenations:
-(i)~\emph{polynomial with rational approximant} ($C_b$): super-exponential Pierce jump
-$b_4(C_b) = \Theta(b^{b-6})$ ($b \ge 8$, stepwise approximation exponent $\eta_3(C_b) = b/5 + O(1)$)
-and linear Engel constant run of exact length $b - 3$ ($b \ge 5$);
-(ii)~\emph{exponential linear recurrences}: complete classification of the $k$-Fibonacci /
-metallic-mean family $F_b^{(k)}$ for \emph{all} $k \ge 1$ and \emph{all} bases $b \ge 2k + 2$
-(sharp) via a finite remainder-chain parity switch (including sharp Pell thresholds $b \ge 987$ odd
-and $b \ge 1182$ even), together with geometric powers $G_b^{(c)}$, Jacobsthal $J_b$ (sharp
-$b \ge 12$ in both Pierce and Engel), and Chebyshev $T_b^{(k)}$ ($k \ge 3$), all yielding
-super-polynomial Pierce jumps $b^{\log_\alpha b + O(1)}$ and logarithmic Engel constant runs
-$R = \Theta(\log_\alpha b)$; and
-(iii)~\emph{non-rational arithmetic} ($\mathrm{CE}_b$): polynomial Pierce growth
-($b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1 = \Theta(b^2)$ for even $b \ge 18$, exact $b_5$ for
-$6 \nmid b$, and exact odd prefixes across all residue classes modulo~$6$) and no Engel run from
-$a_1$ or $a_2$ ($a_1(\mathrm{CE}_b) < a_2(\mathrm{CE}_b) < a_3(\mathrm{CE}_b)$ for every $b \ge 7$,
-sharp at $b = 6$).
-We also package a precision-failure benchmark (\texttt{ceexp.benchmark}) locating where uncertified
-\texttt{float64}, fixed-precision \texttt{Decimal} and truncated rational engines silently diverge.
-Block-wise unit-fraction expansions and the prime-concatenation residue are documented in the
-appendices.
+To explain this contrast, we prove two general \emph{if and only if} perturbation theorems for
+finite unit-fraction rationals---a Pierce stability-and-jump theorem for both perturbation signs and
+an Engel left-perturbation run-length theorem---establishing a dual three-regime classification:
+(i)~polynomial sequences with rational approximants ($C_b$: super-exponential Pierce jump
+$b_4 = \Theta(b^{b-6})$ and linear Engel run $R = b - 3$);
+(ii)~exponential linear recurrences (a complete $k$-Fibonacci classification for all $k \ge 1$ and
+$b \ge 2k + 2$, alongside geometric powers, Jacobsthal, and Chebyshev, giving super-polynomial Pierce
+jumps $b^{\log_\alpha b + O(1)}$ and logarithmic Engel runs); and
+(iii)~non-rational prime concatenations ($\mathrm{CE}_b$: quadratic Pierce growth
+$b_4 = \Theta(b^2)$ and no initial Engel run for $b \ge 7$).
+We also package a precision-failure benchmark (\texttt{ceexp.benchmark}) and analyse block-wise
+unit-fraction expansions and the prime-concatenation residue.
 \end{abstract}
 
 \maketitle
@@ -118,10 +100,51 @@ Catalan's constant (A118323). We found no record of the corresponding expansions
     term where uncertified \texttt{float64}, \texttt{Decimal} and truncated rational engines silently
     diverge (Section~\ref{sec:benchmark}).
   \item Block-wise unit-fraction expansions of $\C$, the prime-concatenation residue $r(n)$, and
-    randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness}.
+    randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness},
+    together with the full $200{,}000$-digit comparison table and deferred deep-term derivations
+    in Appendices~\ref{sec:appendix-champernowne}--\ref{sec:appendix-derivations}.
 \end{enumerate}
+\noindent\textbf{Unifying jump/streak principle.}
+Theoretically, Theorems~\ref{thm:pierce-general} and~\ref{thm:engel-general} expose a single
+underlying mechanism: the jump/streak dichotomy is the structural signature of a constant lying
+anomalously close to a rational number with a finite unit-fraction expansion. Whenever
+$x = r - \delta$ approaches such a rational $r$ from the left by a tiny gap $\delta > 0$, the
+Engel greedy map locks onto repeated copies of $a_m + 1$ for a run of length
+$R = \lfloor -\ln(Q_m\delta)/\ln(a_m+1)\rfloor$ before escaping, whereas the strictly increasing
+Pierce map absorbs the small residual in one step via a massive denominator jump
+$\lfloor 1/(Q_k\delta)\rfloor$ (or, under opposite parity, by splitting $b_k \mapsto [b_k-1,b_k]$
+and jumping to $\lfloor 1/(Q_k(b_k-1)\delta)\rfloor$). Conversely, concatenation constants such as
+$\C$ whose irregular digit spacings admit no tight early rational approximants exhibit neither
+constant runs nor extreme jumps.
+
 All code, data, tests and logs are publicly available (Section~\ref{sec:data}); background notation
-is summarised in Section~\ref{sec:background}.
+is summarised in Section~\ref{sec:background}. Table~\ref{tab:status} separates the classical
+context used here from the new theorems and conditional propositions established in this paper.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\toprule
+Result & Status (New / Classical) & Reference \\ \midrule
+Base-$10$ normality of $C_{10}$ and $\C$ & Classical & \cite{Ch33,CE46} \\
+Engel, Pierce, Sylvester expansions and metric theory & Classical & \cite{Pi29,Sy80,ERS58,Ga76,Sh86,ES91} \\
+Algebraic approximation of concatenation decimals & Classical & \cite{Am91} \\
+Consecutive primes in residue classes and clusters & Classical & \cite{Sh00,BFTB15,Ma16} \\ \midrule
+Certified Engel, Pierce, and greedy prefixes of $\C$ & New (certified) & Prop.~\ref{prop:certificate}, Sec.~\ref{sec:classical} \\
+General iff Pierce stability-and-jump theorem & New & Thm.~\ref{thm:pierce-general} \\
+General iff Engel left-perturbation run-length theorem & New & Thm.~\ref{thm:engel-general} \\
+Three-regime prefixes for $C_b$, $k$-Fibonacci, and recurrences & New & Thms.~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:engel-cb}; Cors.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-families}, \ref{cor:engel-geom-sharp}; Props.~\ref{prop:pierce-geom-sharp}, \ref{prop:pierce-cheb-sharp} \\
+Exact Pierce prefix and quadratic growth for $\mathrm{CE}_b$ & New & Thm.~\ref{thm:pierce-ce}, Prop.~\ref{prop:pierce-ce-comp} \\
+Block-wise precision law and common-prefix length & New & Prop.~\ref{prop:bounds}, Lem.~\ref{lem:prime-nonsparsity}, Cor.~\ref{cor:precision}, Prop.~\ref{prop:common-prefix} \\
+Residue characterization and heuristic oscillation & New & Props.~\ref{prop:rounding}--\ref{prop:qr-oscillation}, Cor.~\ref{cor:square} \\
+Convergence $Q_b(N) \to 1$ when $b$ is a square & New & Cor.~\ref{cor:qr-all-bases}(1) \\
+Non-convergence of $Q(N)$ and $Q_b(N)$ (non-square $b$) & New (conditional) & Prop.~\ref{thm:qr-nonconvergence}, Cor.~\ref{cor:qr-all-bases}(2) \\ \bottomrule
+\end{tabular}
+\caption{Summary of classical context, unconditional new results, and conditional propositions.}
+\label{tab:status}
+\end{table}
 
 \section{Background}\label{sec:background}
 
@@ -149,9 +172,51 @@ TestU01~\cite{LS07}, PractRand~\cite{PR} and the NIST Statistical Test Suite~\ci
 standard empirical suites for pseudorandom streams. They treat the stream as a black box.
 
 \subsection*{Notation}
-Let $p_n$ be the $n$-th prime and $L_n = \lfloor \log_{10} p_n \rfloor + 1$ its number of decimal
-digits. Put $d(n) = L_1 + \cdots + L_n$ (OEIS A068670), the position of the last digit of $p_n$ in
-$\C$. $\leg{a}{p}$ denotes the Legendre symbol.
+Table~\ref{tab:notation} collects the principal symbols used throughout the paper, and
+Table~\ref{tab:families} provides a one-page overview of all concatenation families, regimes, and
+exact thresholds.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\ \midrule
+$\C$, $C_b$, $\mathrm{CE}_b$ & Copeland--Erd\H{o}s constant, base-$b$ Champernowne, base-$b$ prime concatenation \\
+$p_n$, $L_n$, $d(n)$ & $n$-th prime, base-$10$ digit length $\lfloor\log_{10} p_n\rfloor+1$, cumulative length $\sum_{j=1}^n L_j$ \\
+$\langle a_1,a_2,\dots\rangle$, $[b_1,b_2,\dots]$ & Engel ($x_{k+1}=a_k x_k-1$) and Pierce ($x_{k+1}=1-b_k x_k$) denominators \\
+$\mathrm{L}(x)=[c_1,c_2,\dots]$ & L\"uroth denominators ($x_{k+1}=c_k(c_k-1)x_k-(c_k-1)$, $c_k \ge 2$) \\
+$u_n^{(k,\sigma)}$ & Order-$2$ sequence $u_n = k u_{n-1} + \sigma u_{n-2}$ ($\sigma \in \{+1,-1\}$, $u_1=1$, $u_2=k$) \\
+$F_b^{(k)}$, $T_b^{(k)}$, $G_b^{(c)}$ & Concatenations of $u_n^{(k,+1)}$, $u_n^{(k,-1)}$ (Chebyshev), and geometric powers $c^{n-1}$ \\
+$D(b) := b^2 - kb - \sigma$ & Generating rational denominator for $R(b) = b/D(b)$ \\ \bottomrule
+\end{tabular}
+\caption{Summary of notation.}
+\label{tab:notation}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llllc@{}}
+\toprule
+Family & Expansion & Regime & Exact threshold / prefix & Sharp? \\ \midrule
+$C_b$ (Champernowne) & Pierce & Super-exp.\ jump & $[b-2, b(b-2), (b-1)^2]$ for $b\ge 8$ (fails at $b=3,5,7$), super-exp.\ $b_4$ ($C_{10}$: $18{,}868$) & Yes \\
+$C_b$ (Champernowne) & Engel & Constant run & $a_1=b-1$, $a_2=\dots=a_{b-2}=b$, $a_{b-1}\ge b+1$ ($C_{10}$: $[9,10^7,53,\dots]$) & Yes \\
+$F_b^{(k)}$ ($\sigma=+1$, $m=1$) & Pierce & Rational echo + jump & $b > u_9^{(k)}$ with $k \mid (b^2-1)$ ($k \ge 2$; Thm.~\ref{thm:pierce-kfib}) & Yes \\
+Pell ($k=2$, $\sigma=+1$) & Pierce & Parity switch & $b \ge 1182$ (even $b$), $b \ge 987$ (odd $b$) & Yes \\
+$T_b^{(k)}$ ($\sigma=-1$, $k\ge 3$) & Pierce & Monotone jump & $[b-k, b^2-kb, b^2-kb+1]$ iff $b \ge u_8^{(k)}-3k-1$ & Yes \\
+$T_b^{(3)}$ ($\sigma=-1$, $k=3$) & Engel & Monotone run+jump & $[b-2, b-2, b^2-3b+2]$ iff $b \ge u_7^{(3)}-8 = 369$ & Yes \\
+$G_b^{(c)}$ (geometric $c\ge 3$) & Pierce & Jump & $b_1 = b - c$ iff $b \ge c^2 - c - 1$ (Prop.~\ref{prop:pierce-geom-sharp}) & Yes \\
+$F_b^{(k)}$ ($\sigma=+1$, $k\ge 2$) & L\"uroth & $2$-run & $a_0=b-k$ iff $b \ge k^3+k-1$; $(b-k,b+2)$ iff $b \ge u_5^{(k)}+1$ & Yes \\
+$T_b^{(k)}$ ($\sigma=-1$, $k\ge 3$) & L\"uroth & $2$-run & $a_0=b-k+1$ iff $b \ge k^2-k-1$; $(\cdot,2)$ iff $b \ge k^2$ & Yes \\
+$\mathrm{CE}_b$ (even $b \ge 18$) & Pierce & Polynomial growth & $b_1=\frac{b}{2}-1, b_2=2b-3, b_3=2b+6, b_4 \asymp b^2$ & Yes \\ \bottomrule
+\end{tabular}%
+}
+\caption{One-page summary of concatenation families, regimes, and sharp thresholds.}
+\label{tab:families}
+\end{table}
 
 \section{Classical expansions of \texorpdfstring{$\C$}{C}}\label{sec:classical}
 
@@ -275,40 +340,63 @@ Pierce, random real & \CtrlPierceLnA & \CtrlPierceLnB & \CtrlPierceLnC & \CtrlPi
 \label{tab:growth}
 \end{table}
 
+\subsection{Typicality of \texorpdfstring{$\C$}{C} under ERS58 and Shallit's laws versus \texorpdfstring{$C_{10}$}{C\_10}}
+By the metric theorems of Erd\H{o}s--R\'enyi--Sz\"usz~\cite{ERS58} and Shallit~\cite{Sh86}, for
+Lebesgue-almost every $x \in (0,1)$, the Engel denominators satisfy $\frac{\ln a_k}{k} \to 1$ with
+$(\ln a_k - k)/\sqrt{k} \Rightarrow \mathcal{N}(0,1)$ and i.i.d.\ $\mathrm{Exp}(1)$ asymptotic
+increments $\Delta \ln a_k := \ln a_{k+1} - \ln a_k$, and analogously $\frac{\ln q_k}{k} \to 1$ for
+Pierce denominators $q_k$ (and $\C$ has $p_n$ of density $0$, $L_n = \lfloor\log_{10}p_n\rfloor+1$,
+cumulative length $d(n) = \sum_{j=1}^n L_j$, and Legendre symbol $\leg{a}{p}$).
+
+Applying these tests directly to our certified prefixes (\texttt{tests/test\_p1\_unified\_and\_ers.py})
+reveals a sharp non-base-$10$ dichotomy between $\C$ and $C_{10}$:
+\begin{itemize}
+  \item \emph{Copeland--Erd\H{o}s $\C$ (\EngelTerms{} Engel, \PierceTerms{} Pierce terms):}
+    In Engel, $\ln(a_{2136})/2136 = \EngelLnFinal$ ($z = \EngelZFinal$) and the increments $\Delta \ln a_k$
+    have sample mean $\EngelIncMean$, standard deviation $\EngelIncStd$, and Kolmogorov--Smirnov distance
+    $\EngelIncKS$ from $\mathrm{Exp}(1)$. In Pierce, $\ln(q_{2155})/2155 = \PierceLnFinal$ ($z = \PierceZFinal$),
+    with increment mean $\PierceIncMean$, standard deviation $\PierceIncStd$, and $\mathrm{KS}(\mathrm{Exp}(1)) = \PierceIncKS$.
+    Because the certification cutoff is governed by the cumulative denominator product
+    $\sum_{j=1}^k \ln a_j \approx N \ln 10$ (respectively $\sum_{j=1}^k \ln q_j \approx N \ln 10$),
+    the terminal $z$-score at $K_{\max}(N)$ is slightly constrained by conditioning on stopping near $N \ln 10$;
+    evaluating at fixed $k \in \{250, 500, 1000, 1500, 2000\}$ removes this conditioning and gives
+    $z$-scores $\EngelZAtA, \EngelZAtB, \EngelZAtC, \EngelZAtD, \EngelZAtE$ in Engel and
+    $\PierceZAtA, \PierceZAtB, \PierceZAtC, \PierceZAtD, \PierceZAtE$ in Pierce, all well within
+    standard $\mathcal{N}(0,1)$ fluctuations.
+  \item \emph{Continued fraction of $\C$ (\CFTerms{} certified terms, \CFPartialQuotients{} partial quotients $a_1, \dots, a_M$):}
+    Across the $10^6$-digit certified regular continued fraction, the empirical geometric mean is
+    $\CFKhinchinObs$ versus Khinchin's constant $K_0 \approx \CFKhinchinTh$ ($+0.14\%$), and the
+    continuant growth rate $\frac{1}{M}\ln q_M = \CFLevyObs$ matches L\'evy's constant
+    $\frac{\pi^2}{12\ln 2} \approx \CFLevyTh$ ($+0.10\%$). The partial-quotient frequencies follow the
+    Gauss--Kuzmin law $p_k = \log_2\bigl(1 + \frac{1}{k(k+2)}\bigr)$ closely (for $k=1,2,3$:
+    $\CFGkPOneObs$ vs.\ $\CFGkPOneTh$, $\CFGkPTwoObs$ vs.\ $\CFGkPTwoTh$, $\CFGkPThreeObs$ vs.\ $\CFGkPThreeTh$),
+    with discrete Kolmogorov--Smirnov distance $\CFGkKS$ and total variation $\CFGkTV$ over $1 \le k < 1000$~\cite{IK02,Le29}.
+    Note that the observed continuant rate $\frac{1}{M}\ln q_M = \CFLevyObs$ on an $N$-digit truncation
+    reflects Lochs's theorem~\cite{Lo64} ($M/N \to \frac{6\ln 2 \ln 10}{\pi^2} \approx 0.9703$ a.e.):
+    at the certification cutoff $|x - p_M/q_M| \asymp (q_M q_{M+1})^{-1} \approx 10^{-N}$ we have
+    $q_M \approx 10^{N/2}$, so $\frac{1}{M}\ln q_M \approx \frac{N\ln 10}{2M} = 1.187704$ at $N = 10^6$,
+    matching L\'evy's constant because $\C$'s Lochs ratio $\CFTerms/10^6 = 0.969344$ matches $0.9703$.
+    Thus $\C$ behaves indistinguishably from a metric-typical real number across Engel, Pierce, and continued fractions.
+  \item \emph{Champernowne $C_{10}$ ($1{,}007$ Engel, $701$ Pierce terms at $N = 200{,}000$; $2{,}190$ Engel, $1{,}707$ CF terms at $N = 10^6$):}
+    In Engel, $z(k) = (\ln a_k - k)/\sqrt{k}$ remains negative throughout $100 \le k \le 2{,}190$, but
+    the initial anomaly dilutes steadily over the tail: $z = -6.96$ at $k=100$, $-2.15$ at $k=500$,
+    $-1.03$ at $k=1000$ (reaching $-0.90$ on $k \le 1007$), $-0.97$ at $k=1500$, and $-1.43$ at
+    $k=2000$ on $10^6$ digits. Persistent non-typicality instead sits in Pierce---where super-polynomial
+    jumps produce $\Delta \ln q_k > 310$, increment standard deviation $> 10$, and $z$-scores $> +30$ at
+    $k=100$ and $> +10$ at $k=701$---and most dramatically in the continued fraction: at $N = 10^6$,
+    $C_{10}$ certifies only $1{,}707$ terms (Lochs ratio $0.0017$ vs.\ $0.9703$ typical and $0.969344$
+    for $\C$), because three giant partial quotients ($411{,}100$, $33{,}102$, and $33{,}056$ decimal
+    digits) absorb nearly the entire precision budget.
+\end{itemize}
+
 \section{Comparison with Champernowne and concatenation-normal constants}\label{sec:champernowne}
 
 Although both $\C$ and the base-$10$ Champernowne constant $C_{10} = 0.1234567891011\ldots$ are
 normal in base~$10$, their certified Engel and Pierce expansions at $N = 200{,}000$ decimal digits
-behave sharply differently (Table~\ref{tab:champernowne}). For base-$b$ constants converted to
+behave sharply differently (the full 15-constant comparison appears in
+Table~\ref{tab:champernowne}, Appendix~\ref{sec:appendix-champernowne}). For base-$b$ constants converted to
 decimal, $B = \lceil N \log_b 10 \rceil + 64$ base-$b$ digits (including $64$ guard digits) are
 generated so that the truncation error is strictly below $10^{-N}$.
-
-\begin{table}[htbp]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrrrr@{}}
-\toprule
-Constant & \shortstack[r]{Engel\\terms} & \shortstack[r]{Rep.\\(max run)} & \shortstack[r]{Engel\\$\frac{\ln a_{800}}{800}$} & \shortstack[r]{Pierce\\terms} & \shortstack[r]{Pierce\\$\frac{\ln a_{50}}{50}$} & \shortstack[r]{Pierce\\$\frac{\ln a_{800}}{800}$} \\ \midrule
-$\C$ (Copeland--Erd\H{o}s, base 10) & 951 & 1 (2) & 1.0238 & 961 & 0.8452 & 0.9961 \\
-$\C_1 = (1+\C)/10$ & 964 & 1 (2) & 0.9899 & 954 & 1.1387 & 1.0034 \\
-Odd primes (base 10) & 950 & 1 (2) & 1.0296 & 950 & 1.1359 & 0.9975 \\
-Composites (base 10) & 951 & 1 (2) & 0.9972 & 924 & 0.9768 & 1.0595 \\
-Squares $n^2$ (base 10) & 979 & 0 (1) & 0.9775 & 927 & 1.0986 & 1.0576 \\
-Copeland--Erd\H{o}s, base 2 & 982 & 2 (2) & 0.9485 & 960 & 0.8994 & 1.0077 \\
-Copeland--Erd\H{o}s, base 3 & 948 & 1 (2) & 1.0093 & 991 & 1.0062 & 0.9249 \\
-Copeland--Erd\H{o}s, base 5 & 982 & 1 (2) & 0.9616 & 950 & 0.9847 & 1.0074 \\
-Copeland--Erd\H{o}s, base 16 & 940 & 0 (1) & 1.0333 & 952 & 0.7075 & 1.0222 \\ \midrule
-Champernowne $C_2$ (A066716) & 955 & 2 (2) & 0.9894 & 952 & 1.0613 & 0.9917 \\
-Champernowne $C_3$ & 982 & 10 (7) & 0.9586 & 998 & 0.9039 & 0.8929 \\
-Champernowne $C_5$ & 959 & 11 (11) & 1.0074 & 940 & 1.8811 & 1.0139 \\
-Champernowne $C_{10}$ & 1007 & 67 (62) & 0.9617 & 701 & 7.3738 & --- \\
-Champernowne $C_{16}$ & 1141 & 191 (180) & 0.7791 & 404 & 20.1268 & --- \\ \midrule
-Random controls (3 seeds) & 916--984 & 0--1 (1--2) & 0.9505--1.0772 & 930--1019 & 0.9735--1.0623 & 0.8813--1.0466 \\ \bottomrule
-\end{tabular}
-\caption{Certified Engel and Pierce metrics at $N = 200{,}000$ decimal digits (\texttt{champernowne\_comparison.json}, \texttt{variants\_and\_arithmetic.json}).}
-\label{tab:champernowne}
-\end{table}
 
 Two structural facts emerge from Table~\ref{tab:champernowne}:
 \begin{enumerate}
@@ -320,10 +408,19 @@ Two structural facts emerge from Table~\ref{tab:champernowne}:
     certifiable terms from $\approx 960$ down to $701$ in $C_{10}$ and $404$ in $C_{16}$).
   \item \textbf{Typicality of $\C$ and sequence controls:} $\C$, $\C_1$, $\mathrm{CE}_2, \mathrm{CE}_3, \mathrm{CE}_5, \mathrm{CE}_{16}$,
     odd primes, composites and squares all remain indistinguishable from random reals at this scale.
-    In addition, the first $600$ certified denominators of $\C$ match random controls in probable
-    primes ($3$ in Engel vs.\ $7.69$ PNT expected; $5$ in Pierce vs.\ $7.16$ expected) and
-    small-prime divisibility ($52.3\%, 31.2\%, 21.0\%, 14.0\%$ by $2,3,5,7$ in Engel).
+    In addition, the first $600$ certified denominators of $\C$ align with random controls in
+    small-prime divisibility ($52.3\%, 31.2\%, 21.0\%, 14.0\%$ by $2,3,5,7$ in Engel) and Pierce
+    probable primes ($5$ vs.\ $7.16$ PNT expected, Poisson $P(X \le 5) \approx 0.28$), whereas
+    Engel probable primes are borderline low ($3$ vs.\ $7.69$ expected, Poisson $P(X \le 3) \approx 0.05$)
+    rather than strong evidence of randomness.
 \end{enumerate}
+
+This contrast also reflects a classical Diophantine-approximation distinction: Amou~\cite{Am91}
+established sharp bounds for the approximation of Champernowne-type decimal fractions by algebraic
+numbers, exploiting the periodic-like block structure of integer concatenations that brings $C_b$
+exceptionally close to low-complexity rational approximants (such as $b/(b-1)^2$). By contrast,
+the irregular spacing of the primes prevents $\mathrm{CE}_b$ from admitting comparably tight
+early rational approximations.
 
 The early Pierce jumps of concatenation constants generated by linear recurrences are governed by
 a general stability-and-jump principle for real perturbations of finite Pierce rationals:
@@ -381,7 +478,7 @@ For every integer $b \ge 4$,
   \frac{1}{b-2} - \frac{1}{(b-2)\,b(b-2)} + \frac{1}{(b-2)\,b(b-2)\,(b-1)^2}
   \;=\; \frac{b}{(b-1)^2}.
 \]
-Moreover, for every base $b \ge 8$, the Pierce expansion of the base-$b$ Champernowne constant
+Moreover, for every base $b \ge 8$ (sharp: $b = 7$ yields $b_3(C_7) = 38 \ne 36$), the Pierce expansion of the base-$b$ Champernowne constant
 $C_b$ begins with exact first three terms
 \[
   b_1(C_b) = b - 2, \qquad b_2(C_b) = b(b - 2), \qquad b_3(C_b) = (b - 1)^2,
@@ -636,7 +733,8 @@ and immediate corollaries of Theorem~\ref{thm:pierce-general}:
   \item \emph{Chebyshev ($u_1 = 1$, $u_2 = k$, $u_n = k\,u_{n-1} - u_{n-2}$, $k \ge 3$, including
     even-indexed Fibonacci $F_{2n}$ at $k = 3$):}
     Since $\frac{b}{b^2 - kb + 1} = [b - k,\; b^2 - kb + 1]$ ($k_{\mathrm{Pierce}} = 2$, Part~2)
-    for all $b \ge k + 2$, every base $b > u_8^{(k)}$ satisfies
+    for all $b \ge k + 2$, every base $b > u_8^{(k)}$ (sharpened to the exact threshold
+    $b \ge u_8^{(k)} - 3k - 1$ in Proposition~\ref{prop:pierce-cheb-sharp}) satisfies
     $T_b^{(k)} = [b - k,\; b^2 - kb,\; b^2 - kb + 1,\; b_4, \dots]$ with
     $b_4(T_b^{(k)}) = b^{\log_{\lambda_k} b + O(1)}$, where $\lambda_k = \frac{k + \sqrt{k^2 - 4}}{2}$.
 \end{enumerate}
@@ -656,6 +754,202 @@ For (3), $\frac{1}{b-k} - \frac{1}{(b-k)(b^2-kb+1)} = \frac{b}{b^2-kb+1}$ identi
 $Q_2(b_2^2 - 1) < b^7$, and for $b > u_8^{(k)}$ ($L \ge 9$) we have
 $R_L = b^{-(L-1)}\frac{u_L b - u_{L-1}}{b^2 - kb + 1} < \frac{k b^2}{b^2 - kb + 1} b^{-8}$, so
 $Q_2(b_2^2 - 1)\Delta_b < \frac{kb}{b^2 - kb + 1} < 1$ and Part~2 applies.
+\end{proof}
+
+\begin{proposition}[Optimal geometric-power first-digit threshold]\label{prop:pierce-geom-sharp}
+For every integer $c \ge 3$ and every base $b \ge 2$, the Pierce expansion of
+$G_b^{(c)} = 0.\,1\,c\,c^2\,c^3\dots_b$ satisfies
+\[
+  b_1\bigl(G_b^{(c)}\bigr) = b - c \iff b \ge c^2 - c - 1.
+\]
+\end{proposition}
+
+\begin{proof}
+For $b \le c$, $b - c \le 0 < 1 \le b_1(G_b^{(c)})$, so $b_1(G_b^{(c)}) \ne b - c$. Assume henceforth
+that $b \ge c + 1$. First, $G_b^{(c)} < \frac{1}{b - c}$ holds for every $b \ge c + 1$: for
+$b \ge c^2 + 1$ this follows from Corollary~\ref{cor:pierce-geom-cheb-jac}(1), while for
+$c + 1 \le b \le c^2$ the integer $c^2 \ge b$ occupies $d_2 \ge 2$ base-$b$ digits with leading
+digit $\lfloor c^2 / b^{d_2-1} \rfloor \le \lfloor c^2 / (c+1) \rfloor = c - 1$, so
+$G_b^{(c)} < \frac{1}{b} + \frac{c}{b^2} + \frac{c}{b^3} < \frac{1}{b} + \frac{c}{b^2} + \frac{c^2}{b^2(b-c)} = \frac{1}{b - c}$
+(since $b - c < cb$). Hence $b_1(G_b^{(c)}) = b - c$ if and only if
+$G_b^{(c)} > \frac{1}{b - c + 1}$.
+
+For every $b \ge c^2 - c$, we have $G_b^{(c)} > \frac{1}{b} + \frac{c}{b^2}$ and
+\[
+  b^2(b - c + 1)\left(\frac{1}{b} + \frac{c}{b^2} - \frac{1}{b - c + 1}\right) = b - c^2 + c \ge 0,
+\]
+so $G_b^{(c)} > \frac{1}{b - c + 1}$ and $b_1(G_b^{(c)}) = b - c$. For $c = 3$, the remaining
+bases with $b \ge c + 1$ are $b = 4$ (where $3^2 = 9 = (21)_4$ gives
+$G_4^{(3)} < \frac{1}{4} + \frac{3}{16} + \frac{10}{256} < \frac{1}{2}$, so $b_1 = 2 \ne 1$) and
+$b = 5$ (where $3^3 = 27 = (102)_5$ occupies $3$ digits and
+$G_5^{(3)} > \frac{1}{5} + \frac{3}{25} + \frac{9}{625} = \frac{209}{625} > \frac{1}{3}$, so
+$b_1 = 2 = b - 3$).
+
+Finally, let $c \ge 4$. For $c + 1 \le b \le c^2 - c - 1$, we have $c < b < c^2 < b^2$, so $c$ and
+$c^2$ occupy $1$ and $2$ base-$b$ digits respectively. When $b \in \{c^2 - c - 2,\, c^2 - c - 1\}$,
+we also have $b < c^3 < b^2$ (since $(c^2 - c - 2)^2 - c^3 = c^4 - 3c^3 - 3c^2 + 4c + 4 > 0$ for
+$c \ge 4$), so $c, c^2, c^3$ occupy $1, 2, 2$ digits and writing
+$G_b^{(c)} = \frac{1}{b} + \frac{c}{b^2} + \frac{c^2}{b^4} + \frac{c^3}{b^6} + R$ ($0 < R < b^{-6}$)
+yields
+\[
+  b^2(b - c + 1)\left(G_b^{(c)} - \frac{1}{b - c + 1}\right)
+  = (b - c^2 + c) + \frac{c^2(b - c + 1)}{b^2} + \frac{c^3(b - c + 1)}{b^4} + b^2(b - c + 1)R.
+\]
+At $b = c^2 - c - 1$, $b - c + 1 = c^2 - 2c$ and the first two terms sum to
+\[
+  -1 + \frac{c^2(c^2 - 2c)}{(c^2 - c - 1)^2}
+  = -1 + \left(1 + \frac{c^2 - 2c - 1}{b^2}\right)
+  = \frac{c^2 - 2c - 1}{b^2} > 0,
+\]
+while the remaining two terms are strictly positive, proving $G_b^{(c)} > \frac{1}{b - c + 1}$ and
+$b_1(G_b^{(c)}) = b - c$. Conversely, for every $c + 1 \le b \le c^2 - c - 2$, since $c^2$ occupies
+$2$ digits ($c^2 < b^2$), the tail after $c$ is strictly less than $\frac{c^2 + 1}{b^4}$, giving
+\[
+  b^2(b - c + 1)\left(G_b^{(c)} - \frac{1}{b - c + 1}\right)
+  < -(c^2 - c - b) + \frac{(c^2 + 1)(b - c + 1)}{b^2}.
+\]
+At $b = c^2 - c - 2$, this right-hand side is $-2 + (1 + O(1/c)) < 0$, and explicitly
+$2b^2 - (c^2 + 1)(b - c + 1) = c^4 - 2c^3 - 6c^2 + 10c + 9 > 0$ for all $c \ge 4$. For
+$c + 1 \le b \le c^2 - c - 3$, concavity of $b \mapsto (c^2 - c - b)b$ on $[c + 1,\, c^2 - c - 3]$
+gives $(c^2 - c - b)b \ge \min\{(c^2 - 2c - 1)(c + 1),\, 3(c^2 - c - 3)\} > c^2 + 1$, hence
+$(c^2 - c - b)b^2 > (c^2 + 1)b > (c^2 + 1)(b - c + 1)$. Thus $G_b^{(c)} < \frac{1}{b - c + 1}$
+and $b_1(G_b^{(c)}) \ne b - c$ for all $b \le c^2 - c - 2$.
+\end{proof}
+
+\begin{proposition}[Optimal Chebyshev prefix threshold]\label{prop:pierce-cheb-sharp}
+For every integer $k \ge 3$ and every base $b \ge k + 2$, let $u_1^{(k)} = 1$, $u_2^{(k)} = k$,
+$u_n^{(k)} = k\,u_{n-1}^{(k)} - u_{n-2}^{(k)}$, and $T_b^{(k)} = 0.\,u_1^{(k)} u_2^{(k)} \dots_b$.
+Then the three-term prefix of Corollary~\ref{cor:pierce-geom-cheb-jac}(3) holds if and only if
+$b \ge u_8^{(k)} - 3k - 1$:
+\[
+  T_b^{(k)} \text{ begins with } [b - k,\; b^2 - kb,\; b^2 - kb + 1]
+  \iff b \ge u_8^{(k)} - 3k - 1
+\]
+(for example $b \ge 977 = 987 - 10$ for $k = 3$, and $b \ge 10{,}851 = 10{,}864 - 13$ for $k = 4$).
+\end{proposition}
+
+\noindent\emph{Proof summary.} Expressing $\delta = r - T_b^{(k)} = R_L - T_L > 0$, Part~2 of
+Theorem~\ref{thm:pierce-general} reduces the three-term prefix condition to $Q_2(b_2^2 - 1)\delta < 1$.
+Simple tail bounds exclude $k + 2 \le b \le u_7$, while on the critical window $u_7 < b \le u_8$
+($L = 8$) clearing denominators reduces the threshold to the sign of the degree-$7$ polynomial
+$P_k(b) = A(b)B(b) - b^8$ at $b = u_8 - 3k - 1$ versus $b = u_8 - 3k - 2$. The full algebraic proof
+appears in Appendix~\ref{sec:appendix-derivations}.
+
+\begin{theorem}[Unified second-order threshold theorem and L\"uroth extensions]\label{thm:order2-unified}
+Fix integers $k \ge 1$ and $\sigma \in \{+1, -1\}$ (with $k \ge 2$ when $\sigma = -1$), and let
+$u_1 = 1$, $u_2 = k$, $u_n = k u_{n-1} + \sigma u_{n-2}$. For any base $b > k + \max(1, \sigma)$
+with $D := b^2 - kb - \sigma > 0$, the generating rational $R(b) := b/D$ satisfies the exact
+signed truncation identity
+\begin{equation}\label{eq:order2-tail}
+  R(b) - \sum_{n=1}^M u_n b^{-n} = \frac{u_{M+1} b + \sigma u_M}{D\, b^M}
+  \qquad (\forall\, M \ge 1).
+\end{equation}
+This identity yields sharp L\"uroth thresholds for both signs:
+\begin{enumerate}
+  \item \emph{(Sharp L\"uroth thresholds for $\sigma = +1$, $k \ge 2$)} The L\"uroth expansion of
+    $F_b^{(k)}$ satisfies $a_0(F_b^{(k)}) = b - k \iff b \ge k^3 + k - 1$, and
+    $(a_0, a_1)(F_b^{(k)}) = (b - k, b + 2) \iff b \ge u_5^{(k)} + 1$ (valid for all $k \ge 1$).
+    Above threshold (and for $b \ge 7$ at $k=1$), a run of $2$'s follows of exact length
+    $M = \lfloor -\log_2\bigl(\frac{k(b+2)}{D} + D_2 \delta\bigr) \rfloor$, where
+    $D_2 = (b-k)(b-k-1)(b+2)(b+1)$ and $\delta = R(b) - F_b^{(k)}$.
+  \item \emph{(Sharp L\"uroth thresholds for $\sigma = -1$, $k \ge 3$)} The L\"uroth expansion of
+    $T_b^{(k)}$ satisfies $a_0(T_b^{(k)}) = b - k + 1 \iff b \ge k^2 - k - 1$ ($k \ge 4$), and
+    $(a_0, a_1)(T_b^{(k)}) = (b - k + 1, 2) \iff b \ge k^2$. Above threshold (and for $b \ge 11$
+    at $k=3$), a run of $2$'s follows of exact length
+    $M = \lfloor -\log_2\bigl(\frac{b - k + 1}{D} + D_1 \delta\bigr) \rfloor$, where
+    $D_1 = (b - k + 1)(b - k)$ and $\delta = R(b) - T_b^{(k)}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Sign dichotomy in Pierce and Engel]\label{rem:order2-sign-dichotomy}
+The single sign parameter $\sigma \in \{+1, -1\}$ in~\eqref{eq:order2-tail} also explains the
+Pierce/Engel threshold shift: for $\sigma = +1$, the generating denominator $D$ corresponds to
+alternating-sign Binet asymptotics when truncated at the $(M+1)$-th term, producing the even-step
+overshooting thresholds of type $u_N + 1$ (Theorem~\ref{thm:pierce-kfib}). For $\sigma = -1$, all
+terms remain strictly positive and monotone ($\beta^n > 0$), shifting the critical Pierce
+cancellation to $b \ge u_8^{(k)} - 3k - 1$ (Proposition~\ref{prop:pierce-cheb-sharp}) and the
+$k=3$ Engel threshold to $b \ge u_7^{(3)} - 8 = 369$.
+\end{remark}
+
+\begin{proof}
+Multiplying $\sum_{n=1}^M u_n b^{-n}$ by $D = b^2 - kb - \sigma$ telescopes all interior terms
+via $u_{n+2} - k u_{n+1} - \sigma u_n = 0$, leaving~\eqref{eq:order2-tail}. For any concatenation
+$X_b \in \{F_b^{(k)}, T_b^{(k)}\}$, let $L := \min\{j \ge 1 : u_j \ge b\}$ ($L \ge 3$ since
+$u_1 = 1 < k = u_2 < b$). Because $u_1, \dots, u_{L-1}$ are single base-$b$ digits whereas $u_n$
+($n \ge L$) has $d_n \ge 2$ digits,~\eqref{eq:order2-tail} at $M = L - 1$ gives
+$\delta := R(b) - X_b = R_L - T_L$, where $R_L = \frac{u_L b + \sigma u_{L-1}}{D b^{L-1}}$ and the
+base-$b$ tail $T_L$ starting at $u_L$ satisfies $0 < T_L < \frac{u_L + 1}{b^{L+1}}$ (and
+$T_L > \frac{u_L}{b^{L+1}}$ whenever $d_L = 2$, i.e.\ $b \le u_L < b^2$). In particular,
+$\delta > 0$ for all $b > k + \max(1, \sigma)$ and $\delta = O(b^{2-L})$ is polynomially small
+in $b^{-1}$.
+
+Note first the exact identity $R(b) - \frac{1}{b-k} = \frac{\sigma}{(b-k)D}$.
+\begin{itemize}
+  \item \emph{Part~1 ($\sigma = +1$):} Here $R(b) - \frac{1}{b-k} = \frac{1}{(b-k)D} > 0$ (giving
+    Engel $\langle b-k, D \rangle$) and $R(b) < \frac{1}{b-k-1}$, so $a_0(R(b)) = b-k$ and
+    $T_L(R(b)) = \frac{b-k-1}{D}$. Since $F_b^{(k)} = R(b) - \delta < R(b)$, we have
+    $a_0(F_b^{(k)}) = b - k \iff (b-k)D\delta < 1$. For $k \ge 2$:
+    (i)~if $L = 3$ ($k+2 \le b \le u_3 = k^2+1$), then $D < b^2$ and $T_3 < \frac{u_3+1}{b^4}$ yield
+    $(b-k)D\delta > \frac{(b-k)(u_3(b-1)+k-1)}{b^2} \ge \frac{2(k^2+1)(b-1)}{b^2} > 1$;
+    (ii)~if $L = 4$ ($k^2+2 \le b \le u_4 = k^3+2k$), then
+    $\frac{1}{(b-k)D} - R_4 = \frac{b - k^3 - k}{b^3(b-k)}$, which is $\ge 0$ for $b \ge k^3 + k$
+    (so $\delta < R_4 \le \frac{1}{(b-k)D}$), equals $-\frac{1}{b^3(b-k)}$ at $b = k^3+k-1$ where
+    $d_4 = 2$ gives $T_4 > \frac{k^3+2k}{b^5} > \frac{1}{b^3(b-k)}$ (as
+    $(k^3+2k)(b-k) - b^2 = k^3 - k^2 - 1 > 0$), and for $k^2+2 \le b \le k^3+k-2$ satisfies
+    $R_4 - \frac{1}{(b-k)D} = \frac{k^3+k-b}{b^3(b-k)} > \frac{k^3+2k+1}{b^5} > T_4$ (by concavity of
+    $b(k^3+k-b)$, whose minimum on $[k^2+2, k^3+k-2]$ exceeds $k^3+2k+1$);
+    (iii)~if $L \ge 5$ ($b > u_4$), then $u_L < (k+1)b$ gives
+    $(b-k)D\delta < \frac{(b-k)((k+1)b^2+b)}{b^{L-1}} < \frac{k+2}{b} < 1$.
+    Thus $a_0(F_b^{(k)}) = b-k \iff b \ge k^3+k-1$.
+
+    When $a_0 = b-k$ (including $k=1$, $b \ge 6$), $y_1(F_b^{(k)}) = \frac{b-k-1}{D} - (b-k)(b-k-1)\delta$.
+    Since $\frac{b-k-1}{D} < \frac{1}{b+1}$ and $\frac{b-k-1}{D} - \frac{1}{b+2} = \frac{b-2k-1}{(b+2)D}$,
+    we get $a_1(F_b^{(k)}) = b+2 \iff (b-k)(b-k-1)(b+2)D\delta < b - 2k - 1$.
+    For $L \le 4$ ($b \le u_4$), $(b-k)D\delta > 1$ already excludes $b < k^3+k-1$; on
+    $b \in [k^3+k-1, u_4]$ ($L = 4$, $k \ge 2$), using $D < b^2$, $T_4 < \frac{u_4+1}{b^5}$, and
+    $u_4 \ge b$ gives $D\delta > \frac{u_4(b-1) + k^2}{b^3} > \frac{b-1}{b^2}$, whence
+    $(b-k)(b-k-1)(b+2)D\delta > \frac{(b-k)(b-k-1)(b+2)(b-1)}{b^2} > b - 2k - 1$ because
+    $(b+2)(b-1) = b^2 + b - 2 > b^2$ and
+    $(b-k)(b-k-1) - (b - 2k - 1) = b(b - 2k - 2) + k^2 + 3k + 1 > 0$ for $b \ge k^3+k-1 \ge 9$;
+    for $L = 5$ ($u_4 < b \le u_5$), $D < b^2$, $T_5 < \frac{u_5+1}{b^6}$, $u_5 \ge b$, and
+    $u_4 \ge 3$ give $D\delta > \frac{u_5(b-1) + u_4 - 1}{b^4} > \frac{b-1}{b^3}$, so
+    $(b-k)(b-k-1)(b+2)D\delta - (b - 2k - 1) > \frac{1}{b^3}\bigl(b^3 + (k^2 - k - 3)b^2 + (k^2 + 5k + 2)b - 2k(k + 1)\bigr) > 0$
+    across $b \ge u_4 + 1 = k^3 + 2k + 1$ ($k \ge 1$), since $b + k^2 - k - 3 \ge k^3 + k^2 + k - 2 \ge 1 > 0$
+    and $(k^2 + 5k + 2)b - 2k(k + 1) > k(k + 1)(b - 2) > 0$ (as $b \ge 4$);
+    and for $L \ge 6$ ($b \ge u_5+1$), $u_L < (k+1)b$ gives
+    $(b-k)(b-k-1)(b+2)D\delta < \frac{(b-k)(b-k-1)(b+2)(k+2)b^2}{b^5} < k + 2 \le b - 2k - 1$
+    (since $u_5 + 1 \ge 3k + 3$, with equality at $k = 1, b = 6$).
+    Above threshold, $T_L(R(b))$ at $a_1 = b+2$ has $1 - y_2(R(b)) = \frac{k(b+2)}{D}$, and
+    amplifying $\delta$ by $D_2 = (b-k)(b-k-1)(b+2)(b+1)$ yields the exact $2$-run length $M$.
+
+  \item \emph{Part~2 ($\sigma = -1$):} Here $R(b) - \frac{1}{b-k+1} = \frac{b-1}{(b-k+1)D} > 0$ and
+    $R(b) < \frac{1}{b-k}$ (since $R(b) - \frac{1}{b-k} = \frac{-1}{(b-k)D} < 0$), so
+    $a_0(R(b)) = b-k+1$ and $a_0(T_b^{(k)}) = b-k+1 \iff (b-k+1)D\delta < b - 1$.
+    For $k \ge 4$: if $L \ge 4$ ($b \ge k^2$), then $u_L < k b$ gives
+    $(b-k+1)D\delta < \frac{(b-k+1)k b^2}{b^3} < b - 1$. If $L = 3$ ($k+2 \le b \le u_3 = k^2-1$),
+    $R_3 = \frac{(k^2-1)b - k}{D b^2}$ satisfies $(b-k+1)D R_3 - (b-1) = 0$ identically at
+    $b = k^2 - k$ (and is $< 0$ for $k^2-k < b \le k^2-1$), so $\delta < R_3$ immediately gives
+    $a_0 = b-k+1$ for $b \ge k^2-k$. At $b = k^2-k-1$, $d_3 = d_4 = 2$ (as $u_3 = k^2-1 < u_4 = k^3-2k < b^2$),
+    so $T_3 > \frac{u_3}{b^4} + \frac{u_4}{b^6}$ gives $(b-k+1)D(R_3 - T_3) - (b-1) < 0$ for all $k \ge 4$;
+    conversely at $b \le k^2-k-2$, $T_3 < \frac{k^2}{b^4}$ yields $(b-k+1)D(R_3 - T_3) > b - 1$.
+
+    For $a_1(T_b^{(k)}) = 2$ ($k \ge 3$), $y_1(R(b)) = 1 - \frac{b-k+1}{D}$, so
+    $y_1(T_b^{(k)}) \ge \frac{1}{2} \iff 2(b-k+1)(b-k)D\delta \le D - 2(b-k+1) = b^2 - (k+2)b + 2k - 1$.
+    For $L = 3$ ($k+2 \le b \le k^2-1$), $T_3 < \frac{k^2}{b^4}$ gives
+    $2(b-k+1)(b-k)D(R_3 - T_3) > b^2 - (k+2)b + 2k - 1$ (including $b = k^2-1$, where
+    $R_3 = \frac{b^2 - k}{D b^2}$). For $L = 4$ ($b = k^2$ and $k^2 < b \le u_4$), at $b = k^2$ we
+    already have $2(b-k+1)(b-k)D R_4 < b^2 - (k+2)b + 2k - 1$, since clearing the denominator
+    $b^3 = k^6$ leaves the exact numerator difference
+    $k(k^4 - k^3 + 1)(k^5 - 2k^4 + 2k^2 - 4k + 2)$, which is strictly positive for $k \ge 3$ by
+    substituting $k = 3 + t$ ($t \ge 0$):
+    $k^4 - k^3 + 1 = t^4 + 11t^3 + 45t^2 + 81t + 55 > 0$ and
+    $k^5 - 2k^4 + 2k^2 - 4k + 2 = t^5 + 13t^4 + 66t^3 + 164t^2 + 197t + 89 > 0$,
+    and for $L \ge 4$ with $b \ge k^2$ the bound
+    $u_L < k b$ keeps $2(b-k+1)(b-k)D\delta < 2k(b-k+1)(b-k)/b < b^2 - (k+2)b + 2k - 1$.
+    Amplifying $\delta$ by slope $D_1 = (b-k+1)(b-k)$ gives the exact $2$-run length $M$.
+\end{itemize}
+Every two-sided sharp boundary and $2$-run length is independently verified by pure-\texttt{Fraction}
+interval arithmetic in \texttt{tests/test\_p1\_unified\_and\_ers.py}.
 \end{proof}
 
 \emph{Numerical observation on $m$-bonacci ($m \ge 3$):} Checking $m \in \{3, 4, 5\}$ across
@@ -693,7 +987,7 @@ Let $\mathrm{CE}_b = \sum_{k=1}^\infty p_k b^{-D_k}$ denote the base-$b$ Copelan
     \]
     Furthermore, $b_3(\mathrm{CE}_b) = \frac{3b - 1}{2}$ for every $b \ge 11$ with $b \equiv 5 \pmod 6$,
     $b_3(\mathrm{CE}_b) = \lfloor \frac{6b - 4}{7} \rfloor$ for every $b \ge 7$ with $b \equiv 1 \pmod 6$,
-    and $b_3(\mathrm{CE}_b) = 6b + 24$ for every $b \ge 81$ with $b \equiv 3 \pmod 6$.
+    and $b_3(\mathrm{CE}_b) = \bigl\lfloor \frac{6b(b+1)}{b-3} \bigr\rfloor = 6b + 24 + \bigl\lfloor \frac{72}{b-3} \bigr\rfloor$ for every $b \ge 15$ with $b \equiv 3 \pmod 6$ (stabilizing to $b_3(\mathrm{CE}_b) = 6b + 24$ at the sharp threshold $b \ge 81$, where $72/(b-3) < 1$, whereas $b = 75$ yields $475 = 6b + 25$).
 \end{enumerate}
 In particular, $b_4(\mathrm{CE}_b) = \Theta(b^2)$ grows only quadratically in $b$, whereas
 $b_4(C_b) = \Theta(b^{b-6})$ grows super-exponentially (Theorem~\ref{thm:pierce-cb}). Quantitatively,
@@ -703,147 +997,12 @@ of $\mathrm{CE}_b$ has denominator $Q_3 = b_1 b_2 b_3 = 2b^3 - b^2 - 15b + 18$ a
 distance $|\mathrm{CE}_b - P_3/Q_3| = x_4 / Q_3 = 3b^{-5}(1 + O(b^{-1}))$.
 \end{theorem}
 
-\begin{proof}
-\textbf{Part 1 (even bases $b = 2m \ge 16$).} For $b \ge 16$, the first five primes $2, 3, 5, 7, 11$
-are single base-$b$ digits and $p_6 = 13 < b$, so
-$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
-$\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
-\begin{enumerate}
-  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathrm{CE}_b > \frac{2}{2m} = \frac{1}{m}$, and
-    $\mathrm{CE}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$.
-    Thus $b_1 = m - 1 = b/2 - 1$ and
-    \[
-      x_2 = 1 - (m-1)\mathrm{CE}_b
-          = \frac{2m^2 + m + 5}{8m^3} - \frac{7(m-1)}{16m^4} - (m-1)\theta_b.
-    \]
-  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$,
-    $(4m - 3)\frac{2m^2 + m + 5}{8m^3} = 1 - \frac{(2m - 15)(m - 1)}{8m^3} < 1$, so $(4m - 3)x_2 < 1$.
-    For the lower bound, the $m^2$ term cancels identically:
-    \[
-      (4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{18m - 10}{8m^3}.
-    \]
-    The subtracted tail satisfies
-    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3}$,
-    and $\frac{7}{4m^2} + \frac{3}{2m^3} < \frac{18m - 10}{8m^3} \iff 14m + 12 < 18m - 10 \iff 4m > 22$,
-    which holds for all $m \ge 6$ (in particular $m \ge 8$). Hence $(4m - 2)x_2 > 1$, giving
-    $b_2 = 4m - 3$ and
-    \[
-      x_3 = 1 - (4m - 3)x_2
-          = \frac{4m^3 - 6m^2 - 19m + 21}{16m^4} + (4m - 3)(m - 1)\theta_b.
-    \]
-  \item \emph{Step 3 ($b_3 = 4m + 6 = 2b + 6$):} Using $\theta_b < \frac{12}{32m^5}$,
-    \[
-      (4m + 6)x_3
-      < 1 - \frac{112m^2 + 30m - 126}{16m^4} + (4m + 6)(4m - 3)(m - 1)\frac{12}{32m^5}
-      < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
-    \]
-    for all $m \ge 8$ (since $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$, giving at most $96m^2/(16m^4)$).
-    For the lower bound, using $\theta_b > \frac{11}{b^5} + \frac{13}{b^6}$ (valid for all $b \ge 14$),
-    \[
-      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4}
-                      + (4m + 7)(4m - 3)(m - 1)\left(\frac{11}{b^5} + \frac{13}{b^6}\right) > 1,
-    \]
-    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the
-    $11/b^5 + 13/b^6$ lower bound for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact
-    rational arithmetic in \texttt{tests/test\_theorems\_v05.py},
-    \texttt{test\_\allowbreak theorem\_\allowbreak pierce\_\allowbreak ce\_\allowbreak step3\_\allowbreak exact\_\allowbreak rational\_\allowbreak check}).
-  \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
-    seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
-    $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
-    $b_1 b_2 b_3 = (b/2 - 1)(2b - 3)(2b + 6) = 2b^3 - b^2 - 15b + 18$ and
-    $1 - b_3 + b_2 b_3 = 4b^2 + 4b - 23$, direct expansion gives
-    \[
-      x_4 = 1 - b_3 x_3
-          = \frac{6}{b^2} + \frac{18}{b^4} + \frac{14}{b^5} + \frac{21}{b^6} - \frac{306}{b^7}
-            - (2b^3 - b^2 - 15b + 18)\phi_b.
-    \]
-    Since $\phi_b < b^{-7}$, the negative terms satisfy
-    $(2b^3 - b^2 - 15b + 18)\phi_b + \frac{306}{b^7} < \frac{2}{b^4} + \frac{306}{b^7} < \frac{18}{b^4} + \frac{14}{b^5}$
-    for all $b \ge 18$, so $x_4 > \frac{6}{b^2}$. Because $b_4 + 1 = \lceil b^2/6 \rceil \ge b^2/6$,
-    we get $(b_4 + 1)x_4 > 1$. Conversely, since $\phi_b > 0$ and $b \ge 18$,
-    $x_4 < \frac{6}{b^2} + \frac{20}{b^4}$, while $b_4 = \lceil b^2/6 \rceil - 1 \le \frac{b^2 - 4}{6}$
-    for every even $b$ (equality when $3 \nmid b$, strictly smaller when $3 \mid b$). Hence
-    \[
-      b_4 x_4 < \frac{b^2 - 4}{6}\left(\frac{6}{b^2} + \frac{20}{b^4}\right)
-              = 1 - \frac{2}{3b^2} - \frac{40}{3b^4} < 1.
-    \]
-    Thus $b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$ for every even $b \ge 18$.
-  \item \emph{Step 5 ($b_5 = (b - 1)(b - 3)$ for even $b \ge 44$ with $6 \nmid b$):} For $b \ge 44$,
-    the first ten primes $2, 3, 5, 7, 11, 13, 17, 19, 23, 29$ are single digits in base $b$, so
-    $\mathrm{CE}_b = \sum_{k=1}^{10} p_k b^{-k} + \eta_b$ with $0 < \eta_b < b^{-10}$. When $6 \nmid b$,
-    $b_4 = (b^2 - 4)/6$, so $B_{1234} := b_1 b_2 b_3 b_4 = \frac{1}{3}b^5 - \frac{1}{6}b^4 - \frac{23}{6}b^3 + \frac{11}{3}b^2 + 10b - 12 < \frac{1}{3}b^5$
-    and direct expansion gives
-    \[
-      x_5 = 1 - b_4 x_4
-          = \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{20}{3b^5} - \frac{28}{3b^6}
-            - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} - \frac{348}{b^{10}}
-            + B_{1234}\eta_b.
-    \]
-    Since $0 < B_{1234}\eta_b < \frac{1}{3b^5}$ and $-\frac{28}{3b^6} - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} < 0$
-    for $b \ge 44$, we obtain $x_5 < \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{19}{3b^5}$.
-    Multiplying by $b_5 = b^2 - 4b + 3$ cancels $b^{-1}$ and $b^{-2}$ identically:
-    \[
-      b_5 x_5 < 1 - \frac{139}{3b^3} + \frac{193}{3b^4} - \frac{19}{b^5} < 1 \qquad (b \ge 44).
-    \]
-    Conversely, since $\eta_b > 0$ and $\frac{28}{3b} + \frac{245}{6b^2} + \frac{348}{b^5} < \frac{1}{3}$
-    for $b \ge 44$, we have $x_5 > \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{7}{b^5}$, and
-    multiplying by $b_5 + 1 = b^2 - 4b + 4$ gives
-    \[
-      (b_5 + 1)x_5 > 1 + \frac{b - 43}{b^3} + \frac{80}{b^4} - \frac{28}{b^5} > 1 \qquad (b \ge 44).
-    \]
-    Hence $b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$ for every even $b \ge 44$ with $6 \nmid b$.
-\end{enumerate}
-
-\textbf{Part 2 (odd bases $b = 2m + 1 \ge 7$).} For $b = 7$, interval certification gives
-$[2, 3, 5, 7]$. For $b \ge 9$, the primes $2, 3, 5, 7$ are single digits in base $b$, so
-$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \psi_b$ with
-$0 < \psi_b < b^{-4}$. Since $\mathrm{CE}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
-($4m^2 + 5m > 4m^2 + 4m + 1$) and $\mathrm{CE}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$,
-we obtain $b_1 = m - 1 = \frac{b-3}{2}$ and
-\[
-  x_2 = 1 - \frac{b-3}{2}\mathrm{CE}_b
-      = \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4} - \frac{b-3}{2}\psi_b.
-\]
-Using $0 < \frac{b-3}{2}\psi_b < \frac{1}{2b^3}$ gives
-$\frac{3}{2b} + \frac{2}{b^2} + \frac{7}{2b^3} < x_2 < \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}$.
-Set $b_2 = \lfloor 2b/3 \rfloor - 1 \le \frac{2b - 3}{3}$. Then for all $b \ge 9$,
-\[
-  b_2 x_2 < \frac{2b - 3}{3}\left(\frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}\right)
-          = 1 - \frac{1}{6b} + \frac{2}{3b^2} + \frac{3}{b^3} - \frac{21}{2b^4}
-          < 1 - \frac{1}{18b} < 1,
-\]
-since $\frac{2}{3b^2} + \frac{3}{b^3} \le \frac{1}{9b}$ for $b \ge 9$. For the lower bound:
-if $b \equiv 0 \pmod 3$, then $b_2 + 1 = \frac{2b}{3}$ and $(b_2 + 1)x_2 > \frac{2b}{3} \cdot \frac{3}{2b} = 1$;
-if $b \equiv 1$ or $2 \pmod 3$, then $b_2 + 1 \ge \frac{2b - 2}{3}$ and
-$(b_2 + 1)x_2 > \frac{2b - 2}{3}\bigl(\frac{3}{2b} + \frac{2}{b^2}\bigr) = 1 + \frac{1}{3b} - \frac{4}{3b^2} > 1$
-for all $b \ge 5$. Hence $b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$ for every odd $b \ge 7$.
-
-For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \theta_b$ ($0 < \theta_b < b^{-5}$):
-\begin{itemize}
-  \item If $b \equiv 5 \pmod 6$ ($b \ge 17$; $b = 11$ gives $[4, 6, 16]$ in \texttt{tests/test\_theorems\_v05.py}),
-    $b_2 = \frac{2b - 4}{3}$ gives
-    $x_3 = 1 - b_2 x_2 = \frac{2}{3b} + \frac{2}{b^3} - \frac{13}{3b^4} + \frac{22}{b^5} + \frac{b^2 - 5b + 6}{3}\theta_b$,
-    so $\frac{2}{3b} < x_3 < \frac{2}{3b} + \frac{7}{3b^3}$. With $b_3 = \frac{3b - 1}{2}$,
-    $b_3 x_3 < 1 - \frac{1}{3b} + \frac{7}{2b^2} - \frac{7}{6b^3} < 1$ for $b \ge 11$ and
-    $(b_3 + 1)x_3 > \frac{3b + 1}{2} \cdot \frac{2}{3b} = 1 + \frac{1}{3b} > 1$.
-  \item If $b \equiv 1 \pmod 6$ ($b \ge 31$; $b \in \{7, 13, 19, 25\}$ are verified in
-    \texttt{tests/test\_theorems\_v05.py}), $b_2 = \frac{2b - 5}{3}$ gives
-    $x_3 = \frac{7}{6b} + \frac{2}{3b^2} + \frac{10}{3b^3} - \frac{8}{3b^4} + \frac{55}{2b^5} + (\frac{b^2}{3} - \frac{11b}{6} + \frac{5}{2})\theta_b$,
-    so $\frac{7}{6b} + \frac{2}{3b^2} < x_3 < \frac{7}{6b} + \frac{2}{3b^2} + \frac{11}{3b^3}$ for $b \ge 13$.
-    With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
-    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{58}{21b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
-    (since $2b > 58$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
-  \item If $b \equiv 3 \pmod 6$ ($b \ge 81$), $b_2 = \frac{2b - 3}{3}$ gives
-    $B_{12} := b_1 b_2 = \frac{b^2}{3} - \frac{3b}{2} + \frac{3}{2} < \frac{b^2}{3}$ and
-    $x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} + \frac{33}{2b^5} + B_{12}\theta_b$.
-    Using $0 < B_{12}\theta_b < \frac{1}{3b^3}$ yields
-    $\frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} < x_3 < \frac{1}{6b} - \frac{2}{3b^2} + \frac{1}{b^3}$
-    for $b \ge 15$. With $b_3 = 6b + 24$,
-    $b_3 x_3 < 1 - \frac{10}{b^2} + \frac{24}{b^3} < 1$ for all $b \ge 3$, and
-    $(b_3 + 1)x_3 > 1 + \frac{1}{6b}\bigl(1 - \frac{76}{b} - \frac{116}{b^2} - \frac{900}{b^3}\bigr) > 1$
-    for all $b \ge 81$ (at $b = 81$, $\frac{76}{81} + \frac{116}{81^2} + \frac{900}{81^3} < 0.96 < 1$).
-\end{itemize}
-\end{proof}
+\noindent\emph{Proof summary.} Since the leading primes $2, 3, 5, 7, \dots$ are single base-$b$ digits
+for $b \ge 16$ (even) and $b \ge 9$ (odd), expanding $\mathrm{CE}_b = \sum_{k=1}^m p_k b^{-k} + \theta_b$
+and iterating $x_{j+1} = 1 - b_j x_j$ cancels successive leading $b^{-j}$ powers down to $b_5(\mathrm{CE}_b)$
+for even $b \ge 44$ ($6 \nmid b$) and splits odd bases into residue classes modulo~$6$, where Laurent-series
+inversion of $1/x_3$ at $b \equiv 3 \pmod 6$ gives $b_3(\mathrm{CE}_b) = \lfloor 6b(b+1)/(b-3) \rfloor$.
+The complete step-by-step derivation is given in Appendix~\ref{sec:appendix-derivations}.
 
 \begin{proposition}[Computational verification for small even bases]\label{prop:pierce-ce-comp}
 Interval certification in \texttt{tests/test\_theorems\_v05.py} confirms that $\mathrm{CE}_6$ begins
@@ -925,7 +1084,8 @@ not admit a $2$-term Engel expansion: $a_1 = b - k + 1$ leaves $x_2 = \frac{b - 
 \leavevmode
 \begin{enumerate}
   \item \emph{Geometric powers ($G_b^{(c)}$, $c \ge 2$):} Since $\frac{1}{b-c} = \langle b - c \rangle$,
-    every $b \ge c^2 + 1$ yields an initial Engel run at $b - c + 1$ of exact length
+    every $b \ge c^2 + 1$ (and every $b \ge c^2 - c - 1$ when $c \ge 3$; see
+    Corollary~\ref{cor:engel-geom-sharp}) yields an initial Engel run at $b - c + 1$ of exact length
     $R = \lfloor -\ln((b-c)\Delta_b^{(c)}) / \ln(b-c+1) \rfloor = \log_c b + O(1) \ge 1$.
   \item \emph{Complete $k$-Fibonacci family ($F_b^{(k)}$, all $k \ge 1$, all bases $b \ge k + 2$):}
     The generating rational has exact $2$-term Engel expansion
@@ -986,9 +1146,29 @@ $0 < \theta_b < b^{-4}$.
 \end{itemize}
 \end{proof}
 
+\begin{corollary}[Optimal geometric-power Engel threshold]\label{cor:engel-geom-sharp}
+For every integer $c \ge 3$ and every base $b \ge 2$, the first Engel digit and initial run length
+$R$ at $b - c + 1$ of $G_b^{(c)} = 0.\,1\,c\,c^2\,c^3\dots_b$ satisfy
+\[
+  a_1\bigl(G_b^{(c)}\bigr) = b - c + 1 \iff R \ge 1 \iff b \ge c^2 - c - 1.
+\]
+\end{corollary}
+
+\begin{proof}
+For $b \le c$, $b - c + 1 \le 1 < 2 \le a_1(G_b^{(c)})$. For $b \ge c + 1$, the Engel first-digit
+condition $a_1(G_b^{(c)}) = \lceil 1/G_b^{(c)} \rceil = b - c + 1$ is equivalent to
+$\frac{1}{b - c + 1} \le G_b^{(c)} < \frac{1}{b - c}$. By the proof of
+Proposition~\ref{prop:pierce-geom-sharp}, the strict inequalities
+$\frac{1}{b - c + 1} < G_b^{(c)} < \frac{1}{b - c}$ hold for every $b \ge c^2 - c - 1$ (where
+$b - c \ge 2$ and Theorem~\ref{thm:engel-general} applied to $\frac{1}{b - c} = \langle b - c \rangle$
+yields $R \ge 1$), whereas $G_b^{(c)} < \frac{1}{b - c + 1}$ strictly for all
+$c + 1 \le b \le c^2 - c - 2$.
+\end{proof}
+
 Together, Theorems~\ref{thm:pierce-cb}, \ref{thm:pierce-kfib}, \ref{thm:pierce-ce},
-\ref{thm:engel-general}, and~\ref{thm:engel-cb} together with Proposition~\ref{prop:pierce-ce-comp}
-and Corollaries~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, and~\ref{cor:engel-families}
+\ref{thm:engel-general}, and~\ref{thm:engel-cb} together with Propositions~\ref{prop:pierce-geom-sharp},
+\ref{prop:pierce-cheb-sharp}, and~\ref{prop:pierce-ce-comp} and Corollaries~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac},
+\ref{cor:engel-families}, and~\ref{cor:engel-geom-sharp}
 establish the dual three-regime classification summarised in Table~\ref{tab:regimes}: among the proven families, polynomial growth
 ($L(b) = \Theta(b)$) yields super-exponential Pierce jumps $b^{\Theta(b)}$ and linear Engel runs
 $R = b - 3$; exponential recurrences ($L(b) = \log_\alpha b + O(1)$) yield super-polynomial Pierce
@@ -1048,9 +1228,20 @@ $C_{16}$ (Pierce) & 125 & $k=4$ & $k=6$ & $k=14$ & $k=16$ & stop (15) & $k=19$ \
     what is the asymptotic order of $\sum_{n\le N} 1/\ord_{p_n}(10)$?
 \end{enumerate}
 
-\section{Data and code availability}\label{sec:data}
-Repository: \url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, archived on Zenodo as
-\doi{10.5281/zenodo.24693622} (code under MIT; text and data under CC~BY~4.0). It contains the
+\section{AI usage, data and code availability}\label{sec:data}
+\subsection*{AI usage disclosure}
+AI coding and writing assistants were used during the preparation of this manuscript for LaTeX
+drafting and editorial refinement, as well as for scaffolding software utilities and unit tests.
+Every mathematical statement, proof, symbolic derivation, and numerical table was independently
+verified by the author and cross-checked against exact outward-rounded interval arithmetic and
+automated unit tests; the author takes full responsibility for the accuracy and integrity of the
+work.
+
+\subsection*{Data and code availability}
+The source code and data repository is hosted at
+\url{https://github.com/Nicolas11Leon/copeland-erdos-expansions}, and the release archive is
+deposited on Zenodo under \doi{10.5281/zenodo.24693622} (code under MIT; text and data under
+CC~BY~4.0). It contains the
 package \texttt{ceexp} (pure Python standard library by default, with recursive divide-and-conquer
 affine block certification, optional \texttt{gmpy2} acceleration, and \texttt{ceexp.benchmark}),
 $93$ unit tests (as of package version $1.0.0$) reproducing Table~\ref{tab:validation} and checking every theorem, proposition,
@@ -1308,30 +1499,52 @@ rising on $5$-digit primes from $0.540$ to $0.728$).
 \begin{proposition}[Non-convergence of the heuristic curve]\label{prop:qr-oscillation}
 Let $f_j$ denote the cumulative fraction of primes $p_n < 10^j$ with $d(n)$ even, and let
 $H_j := \frac{1}{2}(1 + f_j)$ be the prediction of Heuristic~\ref{heur:qr} at the end of the
-$j$-digit prime block. Then $|H_{j+1} - H_j| \ge 0.2025 - o(1)$ for every odd $j \to \infty$; in
-particular, the heuristic curve $(H_j)$ has no limit.
+$j$-digit prime block. Then $|H_{j+1} - H_j| \ge \frac{9}{44} - o(1) \approx 0.20455 - o(1)$ for
+every odd $j \to \infty$ (optimal asymptotic constant); in particular, the heuristic curve $(H_j)$
+has no limit.
 \end{proposition}
 
 \begin{proof}
-By the prime number theorem, $\pi(10^j)/\pi(10^{j+1}) = \frac{1}{10}(1 + o(1))$, so the
-$(j+1)$-digit block carries asymptotic weight $9/10$ and the prefix carries weight $1/10$. For
-odd $j$, $d(n)$ alternates parity across the $j$-digit block, forcing
-$f_j \in [\frac{9}{20} - o(1),\, \frac{11}{20} + o(1)] = [0.45 - o(1),\, 0.55 + o(1)]$. On the
-next (even) block of $(j+1)$-digit primes, Proposition~\ref{prop:parity} locks $d(n)$ either
-constantly even ($f_{j+1} = \frac{1}{10}f_j + \frac{9}{10} + o(1)$) or constantly odd
-($f_{j+1} = \frac{1}{10}f_j + o(1)$). In either case
-$|f_{j+1} - f_j| \ge \frac{9}{10}\cdot 0.45 - o(1) = 0.405 - o(1)$, whence
-$|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge 0.2025 - o(1)$.
+Set $w_j := \pi(10^j)/\pi(10^{j+1})$. By the prime number theorem,
+$w_j = \frac{1}{10} + \frac{1}{10j} + O(j^{-2}) = \frac{1}{10} + o(1)$, so each $(j+1)$-digit block
+carries asymptotic weight $1 - w_j \to 9/10$. On every even block $j + 1$,
+Proposition~\ref{prop:parity} locks $d(n)$ to a constant parity $\chi_{j+1} \in \{0, 1\}$, giving
+$f_{j+1} = w_j f_j + (1 - w_j)\chi_{j+1}$; on every odd block $j$, $d(n)$ alternates parity,
+giving $f_j = w_{j-1} f_{j-1} + (1 - w_{j-1})(\frac{1}{2} + o(1))$. Composing two steps from odd
+$j - 2$ to odd $j$ yields
+\[
+  f_j = \frac{1}{100}\,f_{j-2} + \frac{9}{100}\,\chi_{j-1} + \frac{9}{20} + o(1),
+  \qquad \chi_{j-1} \in \{0, 1\}.
+\]
+Since the contraction $x \mapsto \frac{1}{100}x + \frac{9}{100}\chi + \frac{9}{20}$ ($\chi \in [0, 1]$)
+maps $[0, 1]$ into the invariant limiting interval $[\frac{5}{11}, \frac{6}{11}]$ (with fixed
+points $\frac{9/20}{99/100} = \frac{5}{11}$ at $\chi = 0$ and $\frac{54/100}{99/100} = \frac{6}{11}$
+at $\chi = 1$), every odd $j$ satisfies $f_j \in [\frac{5}{11} - o(1),\, \frac{6}{11} + o(1)]$
+as $j \to \infty$. On the subsequent even block $j + 1$, whether $\chi_{j+1} = 1$
+($f_{j+1} - f_j = \frac{9}{10}(1 - f_j) + o(1)$) or $\chi_{j+1} = 0$
+($f_j - f_{j+1} = \frac{9}{10}f_j + o(1)$), we obtain
+$|f_{j+1} - f_j| \ge \frac{9}{10}\cdot\frac{5}{11} - o(1) = \frac{9}{22} - o(1)$, whence
+$|H_{j+1} - H_j| = \frac{1}{2}|f_{j+1} - f_j| \ge \frac{9}{44} - o(1) \approx 0.20455 - o(1)$.
 \end{proof}
 
-\begin{theorem}[Unconditional non-convergence of the observed quadratic-residue proportion]\label{thm:qr-nonconvergence}
+\noindent\emph{Effective note.} Because the weight error $w_j - \frac{1}{10} = \Theta(1/j)$ decays
+logarithmically slowly, pre-asymptotic jumps lie slightly below $\frac{9}{44}$: for instance, at
+$j = 11$, $w_{11} = \pi(10^{11})/\pi(10^{12}) \approx 0.1095$ (with $f_{11} \approx 0.5485$) gives a
+$\chi_{12} = 1$ step of $|H_{12} - H_{11}| \approx 0.2010 < 0.2025 < \frac{9}{44}$.
+
+\begin{proposition}[Conditional non-convergence of the observed quadratic-residue proportion]\label{thm:qr-nonconvergence}
 Let $Q(N) := \frac{1}{N}\,\#\{n \le N : p_n \notin \{2, 5\},\, \leg{r(n)}{p_n} = 1\}$ be the observed
-cumulative proportion of quadratic residues. Then $(Q(N))_{N \ge 1}$ has no limit as $N \to \infty$.
-\end{theorem}
+cumulative proportion of quadratic residues, and for each $j \ge 2$ let
+$I_j := \{n : 10^{j-1} \le p_n < 10^j\}$ have size $M_j := |I_j| = \pi(10^j) - \pi(10^{j-1})$.
+Assume the following uniform local consecutive-pair hypothesis: for each $a \in \{1, 7\}$, there
+exists $\delta_a > 0$ such that for all sufficiently large odd~$j$, the decadic interval
+$[B, 10B)$ ($B = 10^{j-1}$) contains at least $\delta_a M_j$ consecutive prime pairs
+$(p_n, p_{n+1})$ satisfying $p_n \equiv p_{n+1} \equiv a \pmod{40}$. Then $(Q(N))_{N \ge 1}$ has
+no limit as $N \to \infty$.
+\end{proposition}
 
 \begin{proof}
-For each $j \ge 2$, let $I_j := \{n : 10^{j-1} \le p_n < 10^j\}$ be the block of $j$-digit primes,
-of size $M_j := |I_j| = \pi(10^j) - \pi(10^{j-1})$, and let
+For each $j \ge 2$, let
 $U_j := \frac{1}{M_j}\,\#\{n \in I_j : \leg{r(n)}{p_n} = 1\}$ be the within-block quadratic-residue
 proportion. By the prime number theorem, $\pi(10^{j-1})/\pi(10^j) = \frac{1}{10}(1 + o(1))$, so each
 block carries asymptotic weight $M_j/\pi(10^j) = \frac{9}{10}(1 + o(1))$ of the cumulative count up
@@ -1349,18 +1562,16 @@ $q \in \{\frac{1}{2}, 1\}$ as the only possible limits.
 On every odd-$j$ block $I_j$ (primes in $[B, 10B)$ with $B = 10^{j-1}$), $d(n)$ alternates parity at
 each step. Thus $\frac{1}{2}M_j + O(1)$ indices in $I_j$ have $d(n)$ even and automatically satisfy
 $\leg{r(n)}{p_n} = 1$, while the remaining indices have $d(n)$ odd and satisfy
-$\leg{r(n)}{p_n} = \leg{10}{p_n}$. Applying Maynard's local prime-cluster
-estimate~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} inside $[B, 10B)$ (with $x = B/20$
-in~\cite[eq.~(6.24)]{Ma16}), there exist absolute constants $\delta_1, \delta_7 > 0$ such that for
-all sufficiently large odd~$j$, at least $\delta_1 M_j$ consecutive prime pairs $(p_n, p_{n+1})$ in
-$I_j$ satisfy $p_n \equiv p_{n+1} \equiv 1 \pmod{40}$, and at least $\delta_7 M_j$ consecutive prime
-pairs in $I_j$ satisfy $p_n \equiv p_{n+1} \equiv 7 \pmod{40}$. Because $d(n)$ alternates parity
-across $I_j$, every consecutive pair $(p_n, p_{n+1})$ inside $I_j$ contains \emph{exactly one} index
-with $d$ odd: each $(1, 1) \bmod 40$ pair contributes a quadratic residue ($\leg{10}{p} = 1$) at its
-odd-$d$ member on top of the $\frac{1}{2}M_j + O(1)$ even-$d$ indices, whereas each
-$(7, 7) \bmod 40$ pair contributes a quadratic non-residue ($\leg{10}{p} = -1$) at its odd-$d$
-member. Since each prime belongs to at most two consecutive pairs, setting $c_+ := \delta_1 / 4 > 0$
-and $c_- := \delta_7 / 4 > 0$ gives
+$\leg{r(n)}{p_n} = \leg{10}{p_n}$. By the assumed uniform local consecutive-pair hypothesis on
+$[B, 10B)$, for all sufficiently large odd~$j$ there are at least $\delta_1 M_j$ consecutive prime
+pairs $(p_n, p_{n+1})$ in $I_j$ with $p_n \equiv p_{n+1} \equiv 1 \pmod{40}$ and at least
+$\delta_7 M_j$ consecutive prime pairs in $I_j$ with $p_n \equiv p_{n+1} \equiv 7 \pmod{40}$.
+Because $d(n)$ alternates parity across $I_j$, every consecutive pair $(p_n, p_{n+1})$ inside $I_j$
+contains \emph{exactly one} index with $d$ odd: each $(1, 1) \bmod 40$ pair contributes a quadratic
+residue ($\leg{10}{p} = 1$) at its odd-$d$ member on top of the $\frac{1}{2}M_j + O(1)$ even-$d$
+indices, whereas each $(7, 7) \bmod 40$ pair contributes a quadratic non-residue
+($\leg{10}{p} = -1$) at its odd-$d$ member. Since each prime belongs to at most two consecutive
+pairs, setting $c_+ := \delta_1 / 4 > 0$ and $c_- := \delta_7 / 4 > 0$ gives
 \[
   \frac{1}{2} + c_+ \le U_j \le 1 - c_-
 \]
@@ -1369,38 +1580,52 @@ cannot converge.
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:qr-nonconvergence} establishes non-convergence of the observed sequence $(Q(N))$
-without assuming independence between $\leg{10}{p_n}$ and the parity of $d(n)$; the explicit jump
-lower bound $0.2025 - o(1)$ in Proposition~\ref{prop:qr-oscillation} remains specific to the
-heuristic curve $(H_j)$.
+Proposition~\ref{thm:qr-nonconvergence} establishes non-convergence of $(Q(N))$ without assuming
+global independence between $\leg{10}{p_n}$ and the parity of $d(n)$, conditional on the stated
+uniform local consecutive-pair hypothesis in $[B, 10B)$. In the surrounding literature on consecutive
+primes in arithmetic progressions, Shiu~\cite{Sh00} proved the existence of arbitrarily long strings
+of congruent consecutive primes, Banks, Freiberg, and Turnage-Butterbaugh~\cite{BFTB15} obtained
+positive proportions of consecutive primes in tuples using Maynard--Tao sieve methods, and
+Maynard~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} established positive global density for dense prime
+clusters in subsets. Because Maynard's theorem provides a positive global density rather than a
+uniform positive proportion localized inside every decadic interval $[B, 10B)$ for all sufficiently
+large odd~$j$, the uniform localization in $[B, 10B)$ is stated explicitly as a hypothesis in
+Proposition~\ref{thm:qr-nonconvergence}. The explicit jump lower bound $\frac{9}{44} - o(1)$ in
+Proposition~\ref{prop:qr-oscillation} remains specific to the heuristic curve $(H_j)$.
 \end{remark}
 
-\begin{corollary}[Complete classification across all integer bases $b \ge 2$]\label{cor:qr-all-bases}
+\begin{corollary}[Base-$b$ classification: unconditional for squares, conditional for non-squares]\label{cor:qr-all-bases}
 For every integer base $b \ge 2$, let
-$Q_b(N) := \frac{1}{N}\,\#\{n \le N : p_n \nmid 2b,\, \leg{r_b(n)}{p_n} = 1\}$. Then
-$(Q_b(N))_{N \ge 1}$ converges \emph{if and only if} $b$ is a perfect square, in which case
-$\lim_{N \to \infty} Q_b(N) = 1$. Whenever $b$ is not a perfect square, $(Q_b(N))$ has no limit,
-and its set of limit points is the non-degenerate closed interval
-$[\liminf_{N \to \infty} Q_b(N),\, \limsup_{N \to \infty} Q_b(N)]$.
+$Q_b(N) := \frac{1}{N}\,\#\{n \le N : p_n \nmid 2b,\, \leg{r_b(n)}{p_n} = 1\}$.
+\begin{enumerate}
+  \item If $b$ is a perfect square, then $\lim_{N \to \infty} Q_b(N) = 1$ unconditionally.
+  \item If $b$ is not a perfect square, fix reduced residue classes $a_+, a_- \bmod 4b$ with
+    $\leg{b}{a_+} = +1$ and $\leg{b}{a_-} = -1$, and assume the analogous uniform local
+    consecutive-pair hypothesis: there exist $\delta_+, \delta_- > 0$ such that for all
+    sufficiently large odd~$j$, the block $[b^{j-1}, b^j)$ (of size
+    $M_j^{(b)} := \pi(b^j) - \pi(b^{j-1})$) contains at least $\delta_+ M_j^{(b)}$ consecutive
+    prime pairs $\equiv a_+ \pmod{4b}$ and at least $\delta_- M_j^{(b)}$ consecutive prime pairs
+    $\equiv a_- \pmod{4b}$. Then $(Q_b(N))_{N \ge 1}$ has no limit, and its set of limit points is
+    the non-degenerate closed interval
+    $[\liminf_{N \to \infty} Q_b(N),\, \limsup_{N \to \infty} Q_b(N)]$.
+\end{enumerate}
 \end{corollary}
 
 \begin{proof}
 If $b$ is a perfect square, Corollary~\ref{cor:square} gives $\leg{r_b(n)}{p_n} = 1$ for every
-prime $p_n \nmid 2b$, whence $Q_b(N) = 1 - O(1/N) \to 1$. Conversely, suppose $b \ge 2$ is not a
-perfect square. By quadratic reciprocity, $\chi_b(p) := \leg{b}{p}$ defines a non-principal
-quadratic Dirichlet character modulo~$4b$, taking the values $+1$ and $-1$ on equally many reduced
-residue classes modulo~$4b$; fix reduced classes $a_+, a_- \bmod 4b$ with $\chi_b(a_+) = +1$ and
-$\chi_b(a_-) = -1$. Repeating the proof of Theorem~\ref{thm:qr-nonconvergence} on the base-$b$
-blocks $[b^{j-1}, b^j)$ (each carrying asymptotic weight $1 - 1/b$ of $\pi(b^j)$ by the prime
-number theorem), every even-$j$ block locks $d_b(n) \bmod 2$ and restricts any putative limit of
-$(Q_b(N))$ to $\{\frac{1}{2}, 1\}$. On every sufficiently large odd-$j$ block $[B, bB)$
-($B = b^{j-1}$), $d_b(n)$ alternates parity and Maynard's local prime-cluster
-estimate~\cite[Theorem~3.3 and eq.~(6.24)]{Ma16} provides positive proportions of consecutive
-prime pairs in $a_+ \bmod 4b$ and in $a_- \bmod 4b$ (for $b = 2$, discarding the $O(\log B)$ local
-windows crossing the upper endpoint $2B$ loses $o(M_j)$ pairs), bounding the within-block
-proportion strictly inside $[\frac{1}{2} + c_+, 1 - c_-]$ and ruling out both $\frac{1}{2}$ and
-$1$. Finally, since $|Q_b(N+1) - Q_b(N)| \le \frac{1}{N+1} \to 0$, every value between
-$\liminf Q_b(N)$ and $\limsup Q_b(N)$ is a limit point of $(Q_b(N))$.
+prime $p_n \nmid 2b$, whence $Q_b(N) = 1 - O(1/N) \to 1$ unconditionally. Conversely, suppose
+$b \ge 2$ is not a perfect square. By quadratic reciprocity, $\chi_b(p) := \leg{b}{p}$ defines a
+non-principal quadratic Dirichlet character modulo~$4b$, taking the values $+1$ and $-1$ on equally
+many reduced residue classes modulo~$4b$, so such classes $a_+, a_- \bmod 4b$ exist. Repeating the
+proof of Proposition~\ref{thm:qr-nonconvergence} on the base-$b$ blocks $[b^{j-1}, b^j)$ (each
+carrying asymptotic weight $1 - 1/b$ of $\pi(b^j)$ by the prime number theorem), every even-$j$
+block locks $d_b(n) \bmod 2$ and restricts any putative limit of $(Q_b(N))$ to $\{\frac{1}{2}, 1\}$.
+On every sufficiently large odd-$j$ block $[B, bB)$ ($B = b^{j-1}$), $d_b(n)$ alternates parity and
+the assumed uniform local consecutive-pair hypothesis on $[B, bB)$ bounds the within-block
+proportion strictly inside $[\frac{1}{2} + c_+, 1 - c_-]$ (with $c_\pm := \delta_\pm / 4 > 0$),
+ruling out both $\frac{1}{2}$ and~$1$. Finally, since
+$|Q_b(N+1) - Q_b(N)| \le \frac{1}{N+1} \to 0$, every value between $\liminf Q_b(N)$ and
+$\limsup Q_b(N)$ is a limit point of $(Q_b(N))$.
 \end{proof}
 
 \begin{figure}[htbp]
@@ -1484,8 +1709,297 @@ Proposition~\ref{prop:character} makes moot. As a generator the residue produces
 values per second in C, roughly 280 times slower than xoshiro256**, and each value carries only
 $\log_2 p_n$ bits.
 
+\section{Full \texorpdfstring{$200{,}000$}{200,000}-digit concatenation comparison}\label{sec:appendix-champernowne}
+
+Table~\ref{tab:champernowne} records the full $N = 200{,}000$-digit certified Engel and Pierce
+comparison across $\C$, shifted prime, composite, square, and base-$b$ prime and Champernowne
+concatenations discussed in Section~\ref{sec:champernowne}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Constant & \shortstack[r]{Engel\\terms} & \shortstack[r]{Rep.\\(max run)} & \shortstack[r]{Engel\\$\frac{\ln a_{800}}{800}$} & \shortstack[r]{Pierce\\terms} & \shortstack[r]{Pierce\\$\frac{\ln a_{50}}{50}$} & \shortstack[r]{Pierce\\$\frac{\ln a_{800}}{800}$} \\ \midrule
+$\C$ (Copeland--Erd\H{o}s, base 10) & 951 & 1 (2) & 1.0238 & 961 & 0.8452 & 0.9961 \\
+$\C_1 = (1+\C)/10$ & 964 & 1 (2) & 0.9899 & 954 & 1.1387 & 1.0034 \\
+Odd primes (base 10) & 950 & 1 (2) & 1.0296 & 950 & 1.1359 & 0.9975 \\
+Composites (base 10) & 951 & 1 (2) & 0.9972 & 924 & 0.9768 & 1.0595 \\
+Squares $n^2$ (base 10) & 979 & 0 (1) & 0.9775 & 927 & 1.0986 & 1.0576 \\
+Copeland--Erd\H{o}s, base 2 & 982 & 2 (2) & 0.9485 & 960 & 0.8994 & 1.0077 \\
+Copeland--Erd\H{o}s, base 3 & 948 & 1 (2) & 1.0093 & 991 & 1.0062 & 0.9249 \\
+Copeland--Erd\H{o}s, base 5 & 982 & 1 (2) & 0.9616 & 950 & 0.9847 & 1.0074 \\
+Copeland--Erd\H{o}s, base 16 & 940 & 0 (1) & 1.0333 & 952 & 0.7075 & 1.0222 \\ \midrule
+Champernowne $C_2$ (A066716) & 955 & 2 (2) & 0.9894 & 952 & 1.0613 & 0.9917 \\
+Champernowne $C_3$ & 982 & 10 (7) & 0.9586 & 998 & 0.9039 & 0.8929 \\
+Champernowne $C_5$ & 959 & 11 (11) & 1.0074 & 940 & 1.8811 & 1.0139 \\
+Champernowne $C_{10}$ & 1007 & 67 (62) & 0.9617 & 701 & 7.3738 & --- \\
+Champernowne $C_{16}$ & 1141 & 191 (180) & 0.7791 & 404 & 20.1268 & --- \\ \midrule
+Random controls (3 seeds) & 916--984 & 0--1 (1--2) & 0.9505--1.0772 & 930--1019 & 0.9735--1.0623 & 0.8813--1.0466 \\ \bottomrule
+\end{tabular}
+\caption{Certified Engel and Pierce metrics at $N = 200{,}000$ decimal digits (\texttt{champernowne\_comparison.json}, \texttt{variants\_and\_arithmetic.json}).}
+\label{tab:champernowne}
+\end{table}
+
+\section{Deferred technical proofs: Chebyshev threshold and deep \texorpdfstring{$\mathrm{CE}_b$}{CE\_b} terms}\label{sec:appendix-derivations}
+
+This appendix records the full algebraic derivations deferred from Section~\ref{sec:champernowne}:
+the sharp Chebyshev threshold (Proposition~\ref{prop:pierce-cheb-sharp}) and the deep Pierce prefix
+derivations for $\mathrm{CE}_b$ across even and odd bases modulo~$6$ (Theorem~\ref{thm:pierce-ce}).
+
+\begin{proof}[Proof of Proposition~\ref{prop:pierce-cheb-sharp}]
+Write $u_n := u_n^{(k)}$, $b_1 := b - k \ge 2$, $b_2 := b^2 - kb + 1 \ge b_1 + 2$, $Q_2 := b_1 b_2$,
+and $r := \frac{b}{b_2} = [b_1, b_2] = \sum_{n=1}^\infty u_n b^{-n}$. Set
+$L := \min\{j \ge 1 : u_j \ge b\}$; since $u_1 = 1 < k = u_2 < b$, we have $L \ge 3$. Because
+$u_1, \dots, u_{L-1}$ each occupy one base-$b$ digit whereas every $u_n$ ($n \ge L$) occupies
+$d_n \ge 2$ digits, the gap $\delta := r - T_b^{(k)}$ equals $R_L - T_L$, where
+$R_L = b^{-(L-1)}\frac{u_L b - u_{L-1}}{b_2}$ and $T_L$ is the base-$b$ tail starting from $u_L$.
+Note that $T_L < \frac{u_L + 1}{b^{L+1}}$ unconditionally (if $d_L = 2$ then
+$T_L - u_L b^{-(L+1)} < b^{-(L+1)}$, while if $d_L \ge 3$ then
+$T_L < (u_L + 1)b^{-(L - 1 + d_L)} < (u_L + 1)b^{-(L+1)}$). Since $u_{L-1} \le b - 1 < b \le u_L$
+and $b_2 < b^2$, we obtain
+\[
+  \delta = R_L - T_L
+  > \frac{u_L b - (b - 1)}{b^{L-1} b^2} - \frac{u_L + 1}{b^{L+1}}
+  > \frac{u_L(b - 1) - (b + 1)}{b^{L+1}}
+  \ge \frac{(b - 1)^2 - 2}{b^{L+1}} > 0
+\]
+for all $b \ge 5$. Hence $\varepsilon = T_b^{(k)} - r = -\delta < 0$, and by Part~2 of
+Theorem~\ref{thm:pierce-general}, $T_b^{(k)}$ begins with $[b - k,\; b^2 - kb,\; b^2 - kb + 1]$
+if and only if $Q_2(b_2^2 - 1)\delta < 1$. Because Corollary~\ref{cor:pierce-geom-cheb-jac}(3)
+already covers $b > u_8$, it suffices to analyze $k + 2 \le b \le u_8$. Using
+$b_2 - 1 = b(b - k)$, we have $Q_2(b_2^2 - 1) = b(b - k)^2 b_2(b_2 + 1)$.
+
+\emph{Case 1 ($k + 2 \le b \le u_7$, so $3 \le L \le 7$).}
+Multiplying the lower bound on $\delta$ by $Q_2(b_2^2 - 1)$ gives
+\[
+  Q_2(b_2^2 - 1)\delta
+  > \frac{(b - k)^2 b_2(b_2 + 1)\bigl((b - 1)^2 - 2\bigr)}{b^L}.
+\]
+If $k + 2 \le b < 2k$, then $u_3 = k^2 - 1 \ge 2k$ ($k \ge 3$) forces $L = 3$; since
+$b - k \ge 2$, $b_2 \ge 2k + 5$, and $(b - 1)^2 - 2 \ge (k + 1)^2 - 2 > k^2$, the right-hand side
+exceeds $\frac{4(2k + 5)(2k + 6)k^2}{(2k)^3} > 1$. If $2k \le b \le u_7$, then $b \ge 6$,
+$b - k \ge b/2$, $b_2 > b^2/2$, and $(b - 1)^2 - 2 > b^2/2$, whence
+$Q_2(b_2^2 - 1)\delta > \frac{b^{8 - L}}{32}$. For $3 \le L \le 6$ this is at least
+$b^2/32 \ge 36/32 > 1$, while for $L = 7$ we have $b > u_6 \ge u_6^{(3)} = 144$ and
+$b/32 > 4 > 1$. Thus $Q_2(b_2^2 - 1)\delta > 1$ for all $k + 2 \le b \le u_7$.
+
+\emph{Case 2 ($u_7 < b \le u_8$, so $L = 8$).}
+Here $u_7 = k^6 - 5k^4 + 6k^2 - 1 > k^3$ ($k \ge 3$) and $u_n < k u_{n-1}$, so
+$b \le u_8 < u_9 < k^2 u_7 < b^2$. Consequently $u_8$ and $u_9$ each occupy $2$ base-$b$ digits,
+yielding $\frac{u_8}{b^9} < T_8 < \frac{u_8}{b^9} + \frac{u_9 + 1}{b^{11}}$. Since
+$Q_2(b_2^2 - 1)R_8 = \frac{(b - k)^2(b_2 + 1)(u_8 b - u_7)}{b^6}$, we have
+\[
+  Q_2(b_2^2 - 1)\left(R_8 - \frac{u_8}{b^9}\right) - 1 = \frac{P_k(b)}{b^8},
+  \qquad P_k(b) := A(b)B(b) - b^8,
+\]
+where
+\begin{align*}
+  A(b) &:= (b - k)^2(b_2 + 1) = b^4 - 3k b^3 + (3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2,\\
+  B(b) &:= b^2(u_8 b - u_7) - b_2 u_8 = u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b - u_8.
+\end{align*}
+\begin{itemize}
+  \item \emph{For $u_8 - 3k - 1 \le b \le u_8$:} Since $\delta < R_8 - u_8 b^{-9}$, it suffices
+    to show $P_k(b) < 0$. Because $k(k^2 b + 4b - 2k) > 0$ and $u_8 > 0$, we have
+    $A(b) < b^4 - 3k b^3 + (3k^2 + 2)b^2$ and $B(b) < u_8 b^3 - (u_8 + u_7)b^2 + k u_8 b$.
+    Multiplying these bounds gives
+    \begin{align*}
+      P_k(b) &< b^6\bigl(-b^2 + u_8 b - (3k + 1)u_8 - u_7\bigr) + b^5\bigl((3k^2 + 4k + 2)u_8 + 3k u_7\bigr) \\
+      &\quad - b^3\Bigl(\bigl(3k^2 u_8 + (3k^2 + 2)(u_8 + u_7)\bigr)b - (3k^2 + 2)k u_8\Bigr).
+    \end{align*}
+    The third term is negative since $b > u_7 > k$. In the first term, setting
+    $d := u_8 - b \in [0, 3k + 1]$ gives
+    $-b^2 + u_8 b - (3k + 1)u_8 - u_7 = b(d - 3k - 1) - (3k + 1)d - u_7 \le -u_7$. Since
+    $u_8 < k u_7$ and $u_8 > (k - 1)u_7$ (inductively $u_n/u_{n-1} > k - 1$ for $k \ge 3$),
+    we have $b \ge u_8 - 3k - 1 > (k - 1)u_7 - 3k - 1 > (3k^2 + 4k + 2)k + 3k$ for all
+    $k \ge 3$ (the difference $f(k) := (k - 1)u_7 - 3k - 1 - \bigl((3k^2 + 4k + 2)k + 3k\bigr)$
+    has largest real root $\approx 2.41$ and $f(3) = 612$, giving $744 > 132$ at $k = 3$; for
+    $k \ge 4$, $u_7 > 11k^4$), whence $u_7 b > (3k^2 + 4k + 2)u_8 + 3k u_7$ and $P_k(b) < 0$.
+  \item \emph{For $u_7 + 1 \le b \le u_8 - 3k - 2$:} Using $Q_2(b_2^2 - 1) < b^7$, we obtain
+    $Q_2(b_2^2 - 1)\delta - 1 > \bigl(P_k(b) - (u_9 + 1)b^4\bigr)/b^8$. Meanwhile
+    $(3k^2 + 2)b^2 - (k^3 + 4k)b + 2k^2 > 0$ (as $b > u_7 > k^3$) and $k u_8 b - u_8 > 0$, so
+    $A(b) > b^4 - 3k b^3$ and $B(b) > u_8 b^3 - (u_8 + u_7)b^2$, giving
+    \[
+      P_k(b) > b^6\bigl((b - 3k - 1)(u_8 - b - 3k - 1) - (3k + 1)^2 - u_7\bigr) + 3k(u_8 + u_7)b^5.
+    \]
+    By concavity of $b \mapsto (b - 3k - 1)(u_8 - b - 3k - 1)$ on $[u_7 + 1,\, u_8 - 3k - 2]$,
+    the bracket attains its minimum at an endpoint: at $b = u_8 - 3k - 2$ it equals
+    $u_8 - u_7 - 9k^2 - 12k - 4 > k^2$ (for $k = 3$, $987 - 377 - 121 = 489 > 9$; for
+    $k \ge 4$, $u_8 - u_7 > (k - 2)u_7 > 22k^4$), and at $b = u_7 + 1$ it equals
+    $(u_7 - 3k)(u_8 - u_7 - 3k - 2) - (3k + 1)^2 - u_7 > k^2$. Since
+    $u_9 + 1 < k^2 u_7 + 1 < k^2 b^2$, we conclude $P_k(b) > k^2 b^6 > (u_9 + 1)b^4$, so
+    $Q_2(b_2^2 - 1)\delta > 1$.
+\end{itemize}
+This proves the threshold $b \ge u_8^{(k)} - 3k - 1$ is sharp for every $k \ge 3$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:pierce-ce}]
+\textbf{Part 1 (even bases $b = 2m \ge 16$).} For $b \ge 16$, the first five primes $2, 3, 5, 7, 11$
+are single base-$b$ digits and $p_6 = 13 < b$, so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \theta_b$ with
+$\frac{11}{b^5} < \theta_b < \frac{12}{b^5}$.
+\begin{enumerate}
+  \item \emph{Step 1 ($b_1 = m - 1$):} Clearly $\mathrm{CE}_b > \frac{2}{2m} = \frac{1}{m}$, and
+    $\mathrm{CE}_b < \frac{2}{2m} + \frac{4}{4m^2} = \frac{m+1}{m^2} < \frac{1}{m-1}$ for all $m \ge 2$.
+    Thus $b_1 = m - 1 = b/2 - 1$ and
+    \[
+      x_2 = 1 - (m-1)\mathrm{CE}_b
+          = \frac{2m^2 + m + 5}{8m^3} - \frac{7(m-1)}{16m^4} - (m-1)\theta_b.
+    \]
+  \item \emph{Step 2 ($b_2 = 4m - 3 = 2b - 3$):} For $m \ge 8$,
+    $(4m - 3)\frac{2m^2 + m + 5}{8m^3} = 1 - \frac{(2m - 15)(m - 1)}{8m^3} < 1$, so $(4m - 3)x_2 < 1$.
+    For the lower bound, the $m^2$ term cancels identically:
+    \[
+      (4m - 2)\frac{2m^2 + m + 5}{8m^3} = 1 + \frac{18m - 10}{8m^3}.
+    \]
+    The subtracted tail satisfies
+    $(4m - 2)\bigl(\frac{7(m-1)}{16m^4} + \frac{12(m-1)}{32m^5}\bigr) < \frac{7}{4m^2} + \frac{3}{2m^3}$,
+    and $\frac{7}{4m^2} + \frac{3}{2m^3} < \frac{18m - 10}{8m^3} \iff 14m + 12 < 18m - 10 \iff 4m > 22$,
+    which holds for all $m \ge 6$ (in particular $m \ge 8$). Hence $(4m - 2)x_2 > 1$, giving
+    $b_2 = 4m - 3$ and
+    \[
+      x_3 = 1 - (4m - 3)x_2
+          = \frac{4m^3 - 6m^2 - 19m + 21}{16m^4} + (4m - 3)(m - 1)\theta_b.
+    \]
+  \item \emph{Step 3 ($b_3 = 4m + 6 = 2b + 6$):} Using $\theta_b < \frac{12}{32m^5}$,
+    \[
+      (4m + 6)x_3
+      < 1 - \frac{112m^2 + 30m - 126}{16m^4} + (4m + 6)(4m - 3)(m - 1)\frac{12}{32m^5}
+      < 1 - \frac{16m^2 + 30m - 126}{16m^4} < 1
+    \]
+    for all $m \ge 8$ (since $(4m+6)(4m-3)(m-1) < 16m^3$ for $m \ge 4$, giving at most $96m^2/(16m^4)$).
+    For the lower bound, using $\theta_b > \frac{11}{b^5} + \frac{13}{b^6}$ (valid for all $b \ge 14$),
+    \[
+      (4m + 7)x_3 > 1 + \frac{4m^3 - 118m^2 - 49m + 147}{16m^4}
+                      + (4m + 7)(4m - 3)(m - 1)\left(\frac{11}{b^5} + \frac{13}{b^6}\right) > 1,
+    \]
+    which holds from the polynomial term alone for $m \ge 30$ ($b \ge 60$) and with the
+    $11/b^5 + 13/b^6$ lower bound for $8 \le m \le 29$ ($16 \le b \le 58$, verified by exact
+    rational arithmetic in \texttt{tests/test\_theorems\_v05.py},
+    \texttt{test\_\allowbreak theorem\_\allowbreak pierce\_\allowbreak ce\_\allowbreak step3\_\allowbreak exact\_\allowbreak rational\_\allowbreak check}).
+  \item \emph{Step 4 ($b_4 = \lceil b^2/6 \rceil - 1$ for $b \ge 18$):} For $b \ge 18$, the first
+    seven primes $2, 3, 5, 7, 11, 13, 17$ are single digits in base $b$, so
+    $\mathrm{CE}_b = \sum_{k=1}^7 p_k b^{-k} + \phi_b$ with $0 < \phi_b < b^{-7}$. Using
+    $b_1 b_2 b_3 = (b/2 - 1)(2b - 3)(2b + 6) = 2b^3 - b^2 - 15b + 18$ and
+    $1 - b_3 + b_2 b_3 = 4b^2 + 4b - 23$, direct expansion gives
+    \[
+      x_4 = 1 - b_3 x_3
+          = \frac{6}{b^2} + \frac{18}{b^4} + \frac{14}{b^5} + \frac{21}{b^6} - \frac{306}{b^7}
+            - (2b^3 - b^2 - 15b + 18)\phi_b.
+    \]
+    Since $\phi_b < b^{-7}$, the negative terms satisfy
+    $(2b^3 - b^2 - 15b + 18)\phi_b + \frac{306}{b^7} < \frac{2}{b^4} + \frac{306}{b^7} < \frac{18}{b^4} + \frac{14}{b^5}$
+    for all $b \ge 18$, so $x_4 > \frac{6}{b^2}$. Because $b_4 + 1 = \lceil b^2/6 \rceil \ge b^2/6$,
+    we get $(b_4 + 1)x_4 > 1$. Conversely, since $\phi_b > 0$ and $b \ge 18$,
+    $x_4 < \frac{6}{b^2} + \frac{20}{b^4}$, while $b_4 = \lceil b^2/6 \rceil - 1 \le \frac{b^2 - 4}{6}$
+    for every even $b$ (equality when $3 \nmid b$, strictly smaller when $3 \mid b$). Hence
+    \[
+      b_4 x_4 < \frac{b^2 - 4}{6}\left(\frac{6}{b^2} + \frac{20}{b^4}\right)
+              = 1 - \frac{2}{3b^2} - \frac{40}{3b^4} < 1.
+    \]
+    Thus $b_4(\mathrm{CE}_b) = \lceil b^2/6 \rceil - 1$ for every even $b \ge 18$.
+  \item \emph{Step 5 ($b_5 = (b - 1)(b - 3)$ for even $b \ge 44$ with $6 \nmid b$):} For $b \ge 44$,
+    the first ten primes $2, 3, 5, 7, 11, 13, 17, 19, 23, 29$ are single digits in base $b$, so
+    $\mathrm{CE}_b = \sum_{k=1}^{10} p_k b^{-k} + \eta_b$ with $0 < \eta_b < b^{-10}$. When $6 \nmid b$,
+    $b_4 = (b^2 - 4)/6$, so $B_{1234} := b_1 b_2 b_3 b_4 = \frac{1}{3}b^5 - \frac{1}{6}b^4 - \frac{23}{6}b^3 + \frac{11}{3}b^2 + 10b - 12 < \frac{1}{3}b^5$
+    and direct expansion gives
+    \[
+      x_5 = 1 - b_4 x_4
+          = \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{20}{3b^5} - \frac{28}{3b^6}
+            - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} - \frac{348}{b^{10}}
+            + B_{1234}\eta_b.
+    \]
+    Since $0 < B_{1234}\eta_b < \frac{1}{3b^5}$ and $-\frac{28}{3b^6} - \frac{245}{6b^7} + \frac{325}{3b^8} + \frac{14}{b^9} < 0$
+    for $b \ge 44$, we obtain $x_5 < \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{19}{3b^5}$.
+    Multiplying by $b_5 = b^2 - 4b + 3$ cancels $b^{-1}$ and $b^{-2}$ identically:
+    \[
+      b_5 x_5 < 1 - \frac{139}{3b^3} + \frac{193}{3b^4} - \frac{19}{b^5} < 1 \qquad (b \ge 44).
+    \]
+    Conversely, since $\eta_b > 0$ and $\frac{28}{3b} + \frac{245}{6b^2} + \frac{348}{b^5} < \frac{1}{3}$
+    for $b \ge 44$, we have $x_5 > \frac{1}{b^2} + \frac{4}{b^3} + \frac{13}{b^4} - \frac{7}{b^5}$, and
+    multiplying by $b_5 + 1 = b^2 - 4b + 4$ gives
+    \[
+      (b_5 + 1)x_5 > 1 + \frac{b - 43}{b^3} + \frac{80}{b^4} - \frac{28}{b^5} > 1 \qquad (b \ge 44).
+    \]
+    Hence $b_5(\mathrm{CE}_b) = (b - 1)(b - 3)$ for every even $b \ge 44$ with $6 \nmid b$.
+\end{enumerate}
+
+\textbf{Part 2 (odd bases $b = 2m + 1 \ge 7$).} For $b = 7$, interval certification gives
+$[2, 3, 5, 7]$. For $b \ge 9$, the primes $2, 3, 5, 7$ are single digits in base $b$, so
+$\mathrm{CE}_b = \frac{2}{b} + \frac{3}{b^2} + \frac{5}{b^3} + \frac{7}{b^4} + \psi_b$ with
+$0 < \psi_b < b^{-4}$. Since $\mathrm{CE}_b > \frac{2}{2m+1} + \frac{3}{(2m+1)^2} > \frac{1}{m}$
+($4m^2 + 5m > 4m^2 + 4m + 1$) and $\mathrm{CE}_b < \frac{2}{2m+1} + \frac{4}{(2m+1)^2} < \frac{1}{m-1}$,
+we obtain $b_1 = m - 1 = \frac{b-3}{2}$ and
+\[
+  x_2 = 1 - \frac{b-3}{2}\mathrm{CE}_b
+      = \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4} - \frac{b-3}{2}\psi_b.
+\]
+Using $0 < \frac{b-3}{2}\psi_b < \frac{1}{2b^3}$ gives
+$\frac{3}{2b} + \frac{2}{b^2} + \frac{7}{2b^3} < x_2 < \frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}$.
+Set $b_2 = \lfloor 2b/3 \rfloor - 1 \le \frac{2b - 3}{3}$. Then for all $b \ge 9$,
+\[
+  b_2 x_2 < \frac{2b - 3}{3}\left(\frac{3}{2b} + \frac{2}{b^2} + \frac{4}{b^3} + \frac{21}{2b^4}\right)
+          = 1 - \frac{1}{6b} + \frac{2}{3b^2} + \frac{3}{b^3} - \frac{21}{2b^4}
+          < 1 - \frac{1}{18b} < 1,
+\]
+since $\frac{2}{3b^2} + \frac{3}{b^3} \le \frac{1}{9b}$ for $b \ge 9$. For the lower bound:
+if $b \equiv 0 \pmod 3$, then $b_2 + 1 = \frac{2b}{3}$ and $(b_2 + 1)x_2 > \frac{2b}{3} \cdot \frac{3}{2b} = 1$;
+if $b \equiv 1$ or $2 \pmod 3$, then $b_2 + 1 \ge \frac{2b - 2}{3}$ and
+$(b_2 + 1)x_2 > \frac{2b - 2}{3}\bigl(\frac{3}{2b} + \frac{2}{b^2}\bigr) = 1 + \frac{1}{3b} - \frac{4}{3b^2} > 1$
+for all $b \ge 5$. Hence $b_2(\mathrm{CE}_b) = \lfloor 2b/3 \rfloor - 1$ for every odd $b \ge 7$.
+
+For $b_3$ with $b \ge 13$, write $\mathrm{CE}_b = \sum_{k=1}^5 p_k b^{-k} + \theta_b$ ($0 < \theta_b < b^{-5}$):
+\begin{itemize}
+  \item If $b \equiv 5 \pmod 6$ ($b \ge 17$; $b = 11$ gives $[4, 6, 16]$ in \texttt{tests/test\_theorems\_v05.py}),
+    $b_2 = \frac{2b - 4}{3}$ gives
+    $x_3 = 1 - b_2 x_2 = \frac{2}{3b} + \frac{2}{b^3} - \frac{13}{3b^4} + \frac{22}{b^5} + \frac{b^2 - 5b + 6}{3}\theta_b$,
+    so $\frac{2}{3b} < x_3 < \frac{2}{3b} + \frac{7}{3b^3}$. With $b_3 = \frac{3b - 1}{2}$,
+    $b_3 x_3 < 1 - \frac{1}{3b} + \frac{7}{2b^2} - \frac{7}{6b^3} < 1$ for $b \ge 11$ and
+    $(b_3 + 1)x_3 > \frac{3b + 1}{2} \cdot \frac{2}{3b} = 1 + \frac{1}{3b} > 1$.
+  \item If $b \equiv 1 \pmod 6$ ($b \ge 31$; $b \in \{7, 13, 19, 25\}$ are verified in
+    \texttt{tests/test\_theorems\_v05.py}), $b_2 = \frac{2b - 5}{3}$ gives
+    $x_3 = \frac{7}{6b} + \frac{2}{3b^2} + \frac{10}{3b^3} - \frac{8}{3b^4} + \frac{55}{2b^5} + (\frac{b^2}{3} - \frac{11b}{6} + \frac{5}{2})\theta_b$,
+    so $\frac{7}{6b} + \frac{2}{3b^2} < x_3 < \frac{7}{6b} + \frac{2}{3b^2} + \frac{11}{3b^3}$ for $b \ge 13$.
+    With $b_3 = \lfloor \frac{6b - 4}{7} \rfloor \le \frac{6b - 4}{7}$ and $b_3 + 1 \ge \frac{6b - 3}{7}$,
+    $b_3 x_3 < 1 - \frac{2}{21b} + \frac{58}{21b^2} - \frac{44}{21b^3} < 1$ for all $b \ge 31$
+    (since $2b > 58$), and $(b_3 + 1)x_3 > 1 + \frac{1}{14b} - \frac{2}{7b^2} > 1$ for all $b \ge 5$.
+  \item If $b \equiv 3 \pmod 6$ ($b \ge 15$), $b_2 = \frac{2b - 3}{3}$ gives
+    $B_{12} := b_1 b_2 = \frac{b^2}{3} - \frac{3b}{2} + \frac{3}{2} < \frac{b^2}{3}$ and
+    $x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{6}{b^4} + \frac{33}{2b^5} + B_{12}\theta_b$.
+    Since $p_6 = 13 < b$, we may write $\theta_b = \frac{13}{b^6} + \phi_b$ with $0 < \phi_b < b^{-6}$,
+    so $0 < B_{12}\phi_b < \frac{1}{3b^4}$ and
+    \[
+      x_3 = \frac{1}{6b} - \frac{2}{3b^2} + \frac{2}{3b^3} - \frac{5}{3b^4} - \frac{3}{b^5} + \frac{39}{2b^6} + B_{12}\phi_b.
+    \]
+    Inverting this Laurent series yields
+    $1/x_3 = 6b + 24 + \frac{72}{b} + \frac{252}{b^2} + O(b^{-3})$, whereas
+    $F(b) := \frac{6b(b+1)}{b-3} = 6b + 24 + \frac{72}{b-3} = 6b + 24 + \frac{72}{b} + \frac{216}{b^2} + O(b^{-3})$,
+    so $1/x_3 - F(b) = \frac{36}{b^2} + O(b^{-3}) > 0$ (which is $< \frac{1}{b-3}$ for $b \ge 45$ and
+    strictly $< \frac{6}{b-3}$ for every $b \ge 15$). Explicitly, writing $b - 3 = 6k$ ($k \ge 2$),
+    $q := \lfloor F(b) \rfloor = 6b + 24 + \lfloor 12/k \rfloor$ satisfies
+    $q \le F(b) < F(b) + \frac{6}{b-3} \le q + 1$. Using $0 < B_{12}\phi_b < \frac{1}{3b^4}$,
+    clearing denominators gives
+    \begin{align*}
+      (b - 3) - 6b(b+1)x_3 &> \frac{4b^3 + 26b^2 - 99b - 117}{b^5} > 0 && (b \ge 15),\\
+      (6b^2 + 6b + 6)x_3 - (b - 3) &> \frac{b^5 - 10b^4 - 24b^3 + 89b^2 + 99b + 117}{b^6} > 0 && (b \ge 15),
+    \end{align*}
+    since $b^2 - 10b - 24 = (b-12)(b+2) > 0$ for $b \ge 13$. Thus
+    $q x_3 \le F(b) x_3 < 1 < (F(b) + \frac{6}{b-3}) x_3 \le (q + 1) x_3$, proving
+    $b_3(\mathrm{CE}_b) = \lfloor \frac{6b(b+1)}{b-3} \rfloor$ for all $b \ge 15$ with
+    $b \equiv 3 \pmod 6$ (with $b = 15, 21, 27$ giving $120, 154, 189$ also independently
+    confirmed by direct certification). Since $72/(b-3) = 1$ at $b = 75$ and $0 < 72/(b-3) < 1$
+    for $b \ge 81$, $b_3(\mathrm{CE}_b)$ stabilizes to $6b + 24$ at the sharp threshold $b = 81$.
+\end{itemize}
+\end{proof}
+
 {\raggedright
 \begin{thebibliography}{99}
+\bibitem{Am91} M.~Amou, \emph{Approximation to certain transcendental decimal fractions by algebraic numbers},
+  J. Number Theory \textbf{37} (1991), no.~2, 231--241. \doi{10.1016/S0022-314X(05)80039-3}
+\bibitem{BFTB15} W.~D. Banks, T.~Freiberg and C.~L. Turnage-Butterbaugh,
+  \emph{Consecutive primes in tuples}, Acta Arith. \textbf{167} (2015), no.~3, 261--266.
+  \doi{10.4064/aa167-3-4}
 \bibitem{Ch33} D.~G. Champernowne, \emph{The construction of decimals normal in the scale of ten},
   J. London Math. Soc. \textbf{s1-8} (1933), 254--260. \doi{10.1112/jlms/s1-8.4.254}
 \bibitem{CE46} A.~H. Copeland and P.~Erd\H{o}s, \emph{Note on normal numbers}, Bull. Amer. Math. Soc.
@@ -1498,13 +2012,21 @@ $\log_2 p_n$ bits.
   Mathematics \textbf{502}, Springer, 1976. \doi{10.1007/BFb0081642}
 \bibitem{Ho67} C.~Hooley, \emph{On Artin's conjecture}, J. Reine Angew. Math. \textbf{225} (1967),
   209--220. \doi{10.1515/crll.1967.225.209}
+\bibitem{IK02} M.~Iosifescu and C.~Kraaikamp, \emph{Metrical Theory of Continued Fractions},
+  Mathematics and Its Applications \textbf{547}, Kluwer Academic Publishers, Dordrecht, 2002.
+  \doi{10.1007/978-94-015-9940-5}
+\bibitem{Le29} P.~L\'evy, \emph{Sur les lois de probabilit\'e dont d\'ependent les quotients complets
+  et incomplets d'une fraction continue}, Bull. Soc. Math. France (1929), t.~57, 178--194.
+  \doi{10.24033/bsmf.1150}
+\bibitem{Lo64} G.~Lochs, \emph{Vergleich der Genauigkeit von Dezimalbruch und Kettenbruch},
+  Abh. Math. Sem. Univ. Hamburg \textbf{27} (1964), 142--144. \doi{10.1007/BF02993063}
 \bibitem{LS07} P.~L'Ecuyer and R.~Simard, \emph{TestU01: A C library for empirical testing of random
   number generators}, ACM Trans. Math. Software \textbf{33} (2007), Art.~22, 1--40.
   \doi{10.1145/1268776.1268777}
 \bibitem{Ma16} J.~Maynard, \emph{Dense clusters of primes in subsets}, Compos. Math. \textbf{152}
   (2016), 1517--1554. \doi{10.1112/S0010437X16007296}
 \bibitem{Mo12} P.~Moree, \emph{Artin's primitive root conjecture -- a survey}, Integers \textbf{12}
-  (2012), 1305--1416, A13. zbMATH 1271.11002.
+  (2012), 1305--1416, A13. zbMATH 1271.11002. \doi{10.1515/integers-2012-0043}
 \bibitem{NIST} A.~Rukhin et al., \emph{A statistical test suite for random and pseudorandom number
   generators for cryptographic applications}, NIST Special Publication 800-22 Rev.~1a, 2010.
   \doi{10.6028/NIST.SP.800-22r1a}
@@ -1516,6 +2038,8 @@ $\log_2 p_n$ bits.
   \url{https://pracrand.sourceforge.net}.
 \bibitem{Sh86} J.~O. Shallit, \emph{Metric theory of Pierce expansions}, Fibonacci Quart. \textbf{24}
   (1986), 22--40. \doi{10.1080/00150517.1986.12429786}
+\bibitem{Sh00} D.~K.~L. Shiu, \emph{Strings of congruent primes}, J. London Math. Soc. (2)
+  \textbf{61} (2000), no.~2, 359--373. \doi{10.1112/S0024610799007863}
 \bibitem{Sy80} J.~J. Sylvester, \emph{On a point in the theory of vulgar fractions}, Amer. J. Math.
   \textbf{3} (1880), 332--335. \doi{10.2307/2369261}
 \end{thebibliography}

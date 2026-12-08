@@ -1,7 +1,10 @@
 """Tests for the scaled precision-failure benchmark and new expansions."""
 
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from ceexp import (  # noqa: E402
+    _backend,
     benchmark,
     certified_interval,
     continued_fraction,
@@ -66,6 +70,41 @@ class TestPrecisionBenchmark(unittest.TestCase):
         self.assertEqual(data["n_digits"], 50000)
         self.assertIn("luroth", data["cases"]["copeland_erdos_10"])
         self.assertIn("continued_fraction", data["cases"]["copeland_erdos_10"])
+
+    def test_force_stdlib_switches_benchmark_backend_and_restores(self) -> None:
+        prev_gmpy2 = _backend.gmpy2
+        prev_has_gmpy2 = _backend.HAS_GMPY2
+        with _backend.force_stdlib():
+            self.assertIsNone(_backend.gmpy2)
+            self.assertFalse(_backend.HAS_GMPY2)
+            report = benchmark.run_benchmark(
+                n_digits=400,
+                decimal_precs=(50,),
+                trunc_digits=(),
+                modes=("engel",),
+            )
+            self.assertEqual(report["backend"], "python-int")
+
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                out_json = Path(tmp_dir) / "bench.json"
+                stdout_buf = io.StringIO()
+                with contextlib.redirect_stdout(stdout_buf):
+                    benchmark.main(["200", "--output", str(out_json)])
+                self.assertIn("backend=python-int", stdout_buf.getvalue())
+                self.assertIn('pip install "ceexp[fast]"', stdout_buf.getvalue())
+                saved = json.loads(out_json.read_text(encoding="utf-8"))
+                self.assertEqual(saved["backend"], "python-int")
+
+        self.assertIs(_backend.gmpy2, prev_gmpy2)
+        self.assertEqual(_backend.HAS_GMPY2, prev_has_gmpy2)
+        restored_report = benchmark.run_benchmark(
+            n_digits=400,
+            decimal_precs=(50,),
+            trunc_digits=(),
+            modes=("engel",),
+        )
+        expected_backend = "gmpy2" if prev_gmpy2 is not None else "python-int"
+        self.assertEqual(restored_report["backend"], expected_backend)
 
 
 if __name__ == "__main__":

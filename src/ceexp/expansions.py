@@ -19,10 +19,8 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 from typing import Any
 
-try:
-    import gmpy2
-except ImportError:  # pragma: no cover - optional dependency
-    gmpy2 = None
+from . import _backend
+from ._backend import gmpy2 as gmpy2
 
 from .constant import int_from_base_digits, int_from_digits
 
@@ -103,6 +101,11 @@ def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, .
 
 
 def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
+    """Engel expansion of n/d with precision-budget guard truncation.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -120,6 +123,11 @@ def engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list
 
 
 def pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
+    """Pierce expansion of n/d in (0, 1) with precision-budget guard truncation.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     if not 0 < n < d:
         raise ValueError("Pierce expansion needs 0 < x < 1")
@@ -139,6 +147,11 @@ def pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> lis
 
 
 def greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]:
+    """Greedy (Fibonacci-Sylvester) Egyptian fraction expansion of n/d.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -176,8 +189,9 @@ def _luroth_unit_endpoint_count(lo: int, d: int) -> int:
 
 def _digits_to_mpz_or_int(digits: str) -> int:
     """Parse validated ASCII decimal digits directly via gmpy2.mpz when GMP is installed."""
-    if gmpy2 is not None:
-        return gmpy2.mpz(digits, 10) if digits else gmpy2.mpz(0)
+    if _backend.gmpy2 is not None:
+        val: int = _backend.gmpy2.mpz(digits, 10) if digits else _backend.gmpy2.mpz(0)
+        return val
     return int_from_digits(digits)
 
 
@@ -197,7 +211,7 @@ def _certified_single_pass_reference(
     if lo <= 0:
         return []
     hi = lo + 1
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     if mode == "pierce" and hi >= d:
         return []
 
@@ -301,10 +315,10 @@ def _interval_iterate(
 
 def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
     """Exact balanced-tree composition of affine maps x -> (alpha * x + beta * d) / d."""
-    use_mpz = gmpy2 is not None
+    use_mpz = _backend.gmpy2 is not None
 
     def leaf(t: int) -> tuple[int, int]:
-        tv: int = gmpy2.mpz(t) if use_mpz else t
+        tv: int = _backend.gmpy2.mpz(t) if use_mpz else t
         if mode == "engel":
             return tv, -1
         if mode == "pierce":
@@ -353,7 +367,7 @@ def _certify_rec_map(
             if k > 0:
                 out.extend([2] * k)
                 if need_map:
-                    p2 = gmpy2.mpz(1) << k if gmpy2 is not None else 1 << k
+                    p2 = _backend.gmpy2.mpz(1) << k if _backend.gmpy2 is not None else 1 << k
                     acc_map = _merge_affine(acc_map, (p2, 1 - p2))
             break
         bits = d.bit_length()
@@ -428,7 +442,7 @@ def _certified_block_recursive(
     if lo <= 0:
         return []
     hi = lo + 1
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     if mode == "pierce" and hi >= d:
         return []
     return _certify_rec(mode, lo, hi, d, max_terms, base_bits)
@@ -463,8 +477,13 @@ def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
             a3 = 1
             for q in terms[i:j]:
                 a0, a1, a2, a3 = a2, a3, a0 - q * a2, a1 - q * a3
-            if gmpy2 is not None:
-                return gmpy2.mpz(a0), gmpy2.mpz(a1), gmpy2.mpz(a2), gmpy2.mpz(a3)
+            if _backend.gmpy2 is not None:
+                return (
+                    _backend.gmpy2.mpz(a0),
+                    _backend.gmpy2.mpz(a1),
+                    _backend.gmpy2.mpz(a2),
+                    _backend.gmpy2.mpz(a3),
+                )
             return a0, a1, a2, a3
         mid = (i + j) // 2
         a0, a1, a2, a3 = tree(i, mid)
@@ -589,7 +608,7 @@ def _certified_cf_block_recursive(
     if n_len == 0 or max_terms == 0:
         return []
     lo = _digits_to_mpz_or_int(digits)
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
 
 
@@ -649,7 +668,7 @@ def _certified_greedy_digits(digits: str, max_terms: int | None = None) -> list[
     lo = _digits_to_mpz_or_int(digits)
     if lo <= 0:
         return []
-    d: int = gmpy2.mpz(10) ** n_len if gmpy2 is not None else 10**n_len
+    d: int = _backend.gmpy2.mpz(10) ** n_len if _backend.gmpy2 is not None else 10**n_len
     return _certify_greedy_interval(lo, lo + 1, d, max_terms)
 
 
@@ -799,6 +818,9 @@ def certified_interval(
       - Passing a custom ``expansion`` callable without ``interval_certifier``
         preserves backward-compatible endpoint comparison and emits a
         ``UserWarning`` unless ``assume_interval_cylinders=True`` is explicitly set.
+
+    Guarantee: Certified (built-in maps and ``interval_certifier``); Heuristic
+    when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     _validate_certifier_args(expansion, interval_certifier)
     _validate_decimal_digits(digits)
@@ -844,8 +866,8 @@ def certified_interval(
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
     n = _digits_to_mpz_or_int(digits)
-    if gmpy2 is not None:
-        d = gmpy2.mpz(10) ** len(digits)
+    if _backend.gmpy2 is not None:
+        d = _backend.gmpy2.mpz(10) ** len(digits)
         if builtin_target is pierce and (n <= 0 or n + 1 >= d):
             return []
         return [int(t) for t in common_prefix(expansion(n, d, **kw), expansion(n + 1, d, **kw))]
@@ -864,9 +886,9 @@ def _certify_fast_base_digits(
     """Certify a built-in expansion on [L_b, L_b + b^-M] from validated base-b digits."""
     n_len = len(bd_tuple)
     lo_int = int_from_base_digits(bd_tuple, base)
-    if gmpy2 is not None:
-        lo: int = gmpy2.mpz(lo_int)
-        d: int = gmpy2.mpz(base) ** n_len
+    if _backend.gmpy2 is not None:
+        lo: int = _backend.gmpy2.mpz(lo_int)
+        d: int = _backend.gmpy2.mpz(base) ** n_len
     else:
         lo = lo_int
         d = base**n_len
@@ -903,6 +925,9 @@ def certified_base_interval(
     custom maps, pass ``expansion=None`` with an exact
     ``interval_certifier(lo, hi, max_terms)``, or set
     ``assume_interval_cylinders=True`` to silence the ``UserWarning``.
+
+    Guarantee: Certified (built-in maps and ``interval_certifier``); Heuristic
+    when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     _validate_certifier_args(expansion, interval_certifier)
     bd_tuple = _validate_base_digits(base_digits, base)
@@ -944,9 +969,9 @@ def certified_base_interval(
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
     lo_int = int_from_base_digits(bd_tuple, base)
-    if gmpy2 is not None:
-        lo_c: int = gmpy2.mpz(lo_int)
-        d_c: int = gmpy2.mpz(base) ** n_len
+    if _backend.gmpy2 is not None:
+        lo_c: int = _backend.gmpy2.mpz(lo_int)
+        d_c: int = _backend.gmpy2.mpz(base) ** n_len
     else:
         lo_c = lo_int
         d_c = base**n_len
@@ -961,6 +986,8 @@ def certified(
     """Deprecated heuristic check: terms that agree when precision is cut by `ratio`.
 
     Use ``certified_interval`` for a formal mathematical proof of every returned term.
+
+    Guarantee: Heuristic (deprecated precision-halving check).
     """
     warnings.warn(
         "certified() is a precision-halving heuristic; use certified_interval() for a "
@@ -975,7 +1002,11 @@ def certified(
 
 
 def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
-    """Luroth expansion: a_k = ceil(1/x_k) for x_k < 1 (and a(1) = 2), x_{k+1} = (a_k - 1)(a_k x_k - 1)."""
+    """Luroth expansion: a_k = ceil(1/x_k) for x_k < 1 (and a(1) = 2), x_{k+1} = (a_k - 1)(a_k x_k - 1).
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -996,7 +1027,11 @@ def luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> lis
 
 
 def continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]:
-    """Regular continued fraction [a_0; a_1, ...] via Euclidean division."""
+    """Regular continued fraction [a_0; a_1, ...] via Euclidean division.
+
+    Guarantee: Heuristic (exact step arithmetic with guard-digit truncation; use
+    ``certified_interval`` for a formal interval proof).
+    """
     max_terms = _validate_max_terms(max_terms)
     budget = _digits(d) - guard
     out: list[int] = []
@@ -1018,7 +1053,10 @@ def continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int 
 def detect_constant_runs(
     terms: Sequence[int], min_length: int = 2
 ) -> list[tuple[int, int, int]]:
-    """Return ``(start_0based, length, value)`` for maximal constant runs of length >= `min_length`."""
+    """Return ``(start_0based, length, value)`` for maximal constant runs of length >= `min_length`.
+
+    Guarantee: Exact.
+    """
     if min_length < 2:
         raise ValueError("min_length must be >= 2")
     n = len(terms)
@@ -1037,7 +1075,10 @@ def detect_constant_runs(
 def detect_periodic_echoes(
     terms: Sequence[int], min_repeats: int = 3, max_period: int = 12
 ) -> list[tuple[int, int, tuple[int, ...]]]:
-    """Return ``(start_0based, repeats, cycle)`` for contiguous primitive periodic blocks (period >= 2)."""
+    """Return ``(start_0based, repeats, cycle)`` for contiguous primitive periodic blocks (period >= 2).
+
+    Guarantee: Exact.
+    """
     if min_repeats < 2:
         raise ValueError("min_repeats must be >= 2")
     if max_period < 2:

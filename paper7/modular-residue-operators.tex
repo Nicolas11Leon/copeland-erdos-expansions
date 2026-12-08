@@ -1,0 +1,982 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={modular residue operator, modular arithmetic, Chinese Remainder Theorem, Euler criterion, power-residue characters, vectorial operators, Fermat-CRT identity, ceexp}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Pb}{\mathcal{P}_b}
+\newcommand{\Nb}{\mathcal{N}_b}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\Gal}{\operatorname{Gal}}
+\newcommand{\lcm}{\operatorname{lcm}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\nolinkurl{#1}}}
+\setlength{\emergencystretch}{2em}
+
+\title[Exponent-Variant Modular Residue Operators]{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 5, 2026}
+\subjclass[2020]{Primary 11A07, 11A15, 11N37; Secondary 11K38, 11R45, 11Y60}
+\keywords{Modular residue operator, modular inverse, Fermat--CRT identity, torsion kernel, Euler's criterion, power-residue characters, vectorial $\mathbb{F}_2$-corner law, CRT lattice, interval certification}
+
+\begin{document}
+
+\begin{abstract}
+We extend the modular residue operator $N_b(n) := (b^n \bmod n)/n \in [0, 1)$ of Paper~4 to five exponent-variant operators: the inverse $N_b^{(-1)}(n)$, the $k$-th power $N_b^{[k]}(n)$, the half-exponent $N_b^{(1/2)}(n)$, the fractional $N_b^{(1/x)}(n)$, and multi-base vectorial lifts $\mathbf{N}_{\mathbf{b}}^{(\star)}(n) \in [0, 1)^d$.
+
+Our primary contributions govern composite Fermat--CRT structure, $k$-torsion kernels, closed-form variance laws, multi-base Kummer geometry, effective Chebotarev rates, and quadratic-unit splitting:
+(1) a zero-wrap-around composite law for $N_b^{(-1)}(kp)$ ($p \nmid bk$) yielding exact zero-bias symmetry $\mu_b^{(-1)}(k) = 1/2$ whenever $\gcd(kb^k, d_b(k)) \mid 2$, closed-form limiting $t$-th moments and variance via a Bernoulli--M\"obius coprime lemma, and exact moments/variances at the two sharp optimality exceptions $\mu_2^{(-1)}(5) = 33/64$ ($\Var = 1699/20480$) and $\mu_3^{(-1)}(7) = 4375/8748$ ($\Var = 44641013/535692528$);
+(2) an $\F_2$-subspace corner law for $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ populating strictly $2^r$ corners of $\{0,1\}^d$ ($r = \rank_{\F_2}(\mathbf{b})$) with density $2^{-r}$, an exact Kummer-theoretic characterization of maximal $\F_2$-rank $r = d$ (extending cleanly to signed bases), and the vectorial CRT full-product lattice criterion $\Lambda_{\mathbf{b}} = \prod_{i=1}^d \Lambda_{b_i} \iff \gcd(b_i,b_j)\in\{1,2\}$;
+(3) composite $k$-torsion kernel biases $\rho_b^{[k]}(m)/2 = |K_k(d_b^{[k]}(m))|/(2\varphi(d_b^{[k]}(m)))$ for $N_b^{[k]}(mp)$ obeying divisibility-chain monotonicity ($k \mid \ell$), an exact closed-form limiting variance theorem (with sharpness counterexample $(2, 1, 3005)$ where $\mu = 2/5 \neq 7/16$), and half-exponent composite parity laws;
+(4) effective unconditional, GRH, and Siegel--Walfisz convergence rates for $N_b^{(1/x)}(p)$, plus concrete connections to Damg\r{a}rd's Legendre pseudorandom generators and Friedlander--Pomerance--Shparlinski power-generator periods; and
+(5) a Frobenius discriminant bridge $t^{p-(\Delta/p)} = 1$ in $\F_{p^2}^\times$ connecting $N_\Delta^{(1/2)}(p)$ to Dickson, Engel, and Pierce trace recurrences, alongside exact cubic/quartic root-reflection identities and twenty certified dyadic brackets via \texttt{ceexp}.
+
+On prime inputs, the baseline envelopes follow cleanly from classical preliminaries—Fermat's Little Theorem, Euler's criterion, and power-residue characters—which we collect concisely before developing our composite, vectorial, and discriminant-bridge theorems.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and Main Contributions}\label{sec:intro}
+% ===========================================================================
+
+Fix an integer base $b \ge 2$. In Paper~4~\cite{LP26d} of this series, we investigated the linear-mode modular residue operator
+\[
+  N_b(n) := \frac{b^n \bmod n}{n} = \left\{\frac{b^n}{n}\right\} \in [0, 1) \qquad (n \ge 1),
+\]
+showing that its slow convergence toward $\frac{1}{2}$ is governed by an exact Fermat--CRT structure on composite integers $n = kp$ divisible by a large prime factor $p \nmid bk$, while on primes $p \nmid b$ itself $N_b(p) = (b \bmod p)/p \to 0^+$ vanishes by trivial reduction $b \bmod p = b$ ($p > b$). Here $\{x\} := x - \lfloor x \rfloor$ denotes the fractional part of $x \in \R$, $v_q(n)$ the $q$-adic valuation of $n$, $\rad(b) := \prod_{q \mid b} q$ the radical of $b$, $\omega(b)$ the number of distinct prime factors of $b$, and $\ord_m(b)$ the multiplicative order of $b$ in $(\Z/m\Z)^\times$ for $\gcd(m, b) = 1$. Every positive integer $m \ge 1$ admits the unique factorization $m = s_b(m)\,u_b(m)$, where $s_b(m)$ is $b$-smooth and $\gcd(u_b(m), b) = 1$.
+
+A natural structural question arises: how does the modular residue spectrum on composites, multi-base vectors, and quadratic trace orbits transform when the linear exponentiation $b^n \bmod n$ is replaced by algebraic inversion, higher polynomial powers $n^k$, fractional exponents $\lfloor n/2 \rfloor$ and $\lfloor (n-1)/x \rfloor$, or simultaneous evaluation in $[0, 1)^d$?
+
+\begin{definition}[The five-member exponent-variant modular residue operator family]\label{def:family}
+For an integer base $b \ge 2$, a base vector $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ ($d \ge 1$), and a positive integer $n \ge 1$, define:
+\begin{enumerate}
+  \item \emph{Inverse modular residue operator} (for $\gcd(b, n) = 1$):
+    \[
+      N_b^{(-1)}(n) := \frac{(b^{-1})^n \bmod n}{n} \in [0, 1),
+    \]
+    where $b^{-1}$ denotes the multiplicative inverse of $b$ modulo $n$ (with $N_b^{(-1)}(1) := 0$).
+  \item \emph{$k$-th power modular residue operator} (for $k \in \Z_{\ge 1}$):
+    \[
+      N_b^{[k]}(n) := \frac{b^{n^k} \bmod n}{n} \in [0, 1),
+    \]
+    so that $N_b^{[1]}(n) = N_b(n)$ recovers the linear-mode operator of~\cite{LP26d}.
+  \item \emph{Half-exponent residue operator}:
+    \[
+      N_b^{(1/2)}(n) := \frac{b^{\lfloor n/2 \rfloor} \bmod n}{n} \in [0, 1).
+    \]
+  \item \emph{Fractional $1/x$-th residue operator} (for $x \in \Z_{\ge 2}$):
+    \[
+      N_b^{(1/x)}(n) := \frac{b^{\lfloor (n-1)/x \rfloor} \bmod n}{n} \in [0, 1).
+    \]
+  \item \emph{Partial and vectorial residue operators} in $[0, 1)^d \subset \R^d$: each coordinate $N_{b_i}^{(\star)}(n)$ is a \emph{partial residue operator} along axis $i \in \{1, \dots, d\}$, assembling into the vectorial operators
+    \begin{align*}
+      \mathbf{N}_{\mathbf{b}}(n) &:= \bigl(N_{b_1}(n), \dots, N_{b_d}(n)\bigr), &
+      \mathbf{N}_{\mathbf{b}}^{[k]}(n) &:= \bigl(N_{b_1}^{[k]}(n), \dots, N_{b_d}^{[k]}(n)\bigr), \\
+      \mathbf{N}_{\mathbf{b}}^{(1/2)}(n) &:= \bigl(N_{b_1}^{(1/2)}(n), \dots, N_{b_d}^{(1/2)}(n)\bigr), &
+      \mathbf{N}_{\mathbf{b}}^{(-1)}(n) &:= \bigl(N_{b_1}^{(-1)}(n), \dots, N_{b_d}^{(-1)}(n)\bigr),
+    \end{align*}
+    with $\mathbf{N}_{\mathbf{b}}^{(-1)}(n)$ defined whenever $\gcd(n, \lcm(b_1, \dots, b_d)) = 1$.
+\end{enumerate}
+\end{definition}
+
+Note that on every odd integer $n = 2m + 1$, $\lfloor (n-1)/2 \rfloor = m = \lfloor n/2 \rfloor$, so $N_b^{(1/x)}\big|_{x=2}$ and $N_b^{(1/2)}$ coincide identically on all odd integers, and in particular on all odd primes.
+
+\subsection*{Summary of Main Results}
+Whereas the prime-level envelopes of Definition~\ref{def:family} follow from classical Fermat, Euler, and power-residue congruences~\cite{IR90,SL96} (grouped explicitly in Section~\ref{sec:prelim}), the genuinely new theorems of this paper establish four structural laws across composites, vectors, and splitting fields:
+\begin{enumerate}
+  \item \emph{Zero-wrap-around composite inverse law (Theorem~\ref{thm:inv-crt}):} In~\cite{LP26d}, the Fermat--CRT formula for $N_b(kp)$ required $p > b^k$ and left a systematic downward bias $1/(2\varphi(d_b(k)))$ on cofactors with $\gcd(u_b(k), d_b(k)) \mid 2$. By contrast, $N_b^{(-1)}(kp) = C_b^{(-1)}(k, p)/(kb^k) + 1/(kb^kp)$ holds \emph{without wrap-around for all primes $p \nmid bk$}, and its cofactor average satisfies $\mu_b^{(-1)}(k) = \frac{1}{2}$ whenever $\gcd(k b^k, d_b(k)) \mid 2$. This threshold is sharp: exhaustive rational summation reveals exact exceptions $\mu_2^{(-1)}(5) = \frac{33}{64}$ ($\gcd = 4$) and $\mu_3^{(-1)}(7) = \frac{4375}{8748}$ ($\gcd = 3$).
+  \item \emph{Vectorial $\F_2$-subspace corner law and CRT lattice threshold (Theorem~\ref{thm:vectorial}):} Under $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$, prime trajectories concentrate within distance $1/p$ of an $r$-dimensional $\F_2$-linear subspace $W_{\mathbf{b}} = (\ker M_{\mathbf{b}})^\perp \subseteq \{0, 1\}^d$ ($r = \rank_{\F_2}(\mathbf{b})$), populating strictly $2^r$ corners with uniform density $2^{-r}$. Under $\mathbf{N}_{\mathbf{b}}^{(-1)}(p)$, they approach a finite rational CRT lattice $\Lambda_{\mathbf{b}}$ of size $\varphi(L)$ ($L = \lcm(b_i)$) and centroid $(\frac{1}{2})^d$, which equals the full Cartesian product $\prod_{i=1}^d \Lambda_{b_i}$ if and only if $\gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$ (explaining e.g.\ zero correlation on $\Lambda_{(4,6)}$ versus exact correlation $+1/5$ on $\Lambda_{(6,9)}$).
+  \item \emph{Composite $k$-torsion kernel biases and divisibility monotonicity (Theorem~\ref{thm:kth-power} and Proposition~\ref{prop:half-comp}):} For $N_b^{[k]}(mp)$, the zero-residue density and cofactor bias are governed by the $k$-torsion kernel $K_k(d_b^{[k]}(m)) \le (\Z/d_b^{[k]}(m)\Z)^\times$, increasing monotonically along divisibility chains $k \mid \ell$ while competing at finite $N$ against covered-window compression $m < (\log_b N)^{1/k}$. For $N_b^{(1/2)}(kp)$, parity splits the composite congruence cleanly by $k \bmod 2$ and $\left(\frac{b}{p}\right)$.
+  \item \emph{Discriminant bridge and certified constants (Proposition~\ref{prop:discriminant-bridge} and Section~\ref{sec:ceexp}):} For Paper~6 quadratic traces $C \ge 3$ ($\Delta = C^2 - 4$), the half-exponent prime value $N_\Delta^{(1/2)}(p)$ detects the Frobenius splitting law $t^{p-(\Delta/p)} = 1$ in $\F_{p^2}^\times$ for Dickson, Engel, and Pierce trace recurrences; moreover, truncating the binary quadratic-nonresidue constants $\mathcal{L}_b$ ($b \in \{2, 3, 5, 10\}$) yields $20$ \texttt{ceexp} expansion certificates verified at \texttt{strict\_maximal=True}.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Spectral taxonomy of the five exponent-variant modular residue operators on primes $p \nmid b$ (or $p \nmid L = \lcm(b_i)$) and composites.}\label{tab:taxonomy}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Operator & New composite / multi-base law & Prime baseline (Sec.~\ref{sec:prelim}) & Limiting prime law & Prime $(\mu, \sigma^2)$ / geometry \\
+\midrule
+$N_b^{[1]} = N_b$ & Fermat--CRT bias & $b/p \to 0^+$ & $\delta_0$ & $(0, 0)$ \\
+$N_b^{(-1)}$ & Zero-bias ($\gcd \mid 2$); $\frac{33}{64}, \frac{4375}{8748}$ & $\frac{c_r}{b} + \frac{1}{bp}$ ($p \equiv r \bmod b$) & $\frac{1}{\varphi(b)}\sum_{(c,b)=1}\delta_{c/b}$ & $(\frac{1}{2}, \frac{1}{12} + \frac{(-1)^{\omega(b)}\rad(b)}{6b^2})$ \\
+$N_b^{[k]}$ & $k$-torsion $K_k(d_b^{[k]})$, $k \mid \ell$ & $b/p \to 0^+$ & $\delta_0$ & $(0, 0)$ \\
+$N_b^{(1/2)}$ & Parity split; $\Delta$-bridge & $\{1/p,\, 1-1/p\}$ ($p \ge 3$) & $\frac{1}{2}\delta_0 + \frac{1}{2}\delta_1$ (non-sq) & $(\frac{1}{2}, \frac{1}{4})$ (non-sq); $(0,0)$ (sq) \\
+$N_b^{(1/x)}$ & Splitting, refl.\ laws & $\mu_x(\F_p)/p$ ($p \equiv 1 \bmod x$) & $\frac{1}{x}\delta_0 + \cdots$ & $(\frac{q-1}{2q}, \frac{(q-1)(q+3)}{12q^2})^\dagger$ ($q$ odd) \\
+$\mathbf{N}_{\mathbf{b}}^{(\star)}$ & $\F_2$ $2^r$ corners; CRT $\gcd\le 2$ & $\frac{1}{p}\mathbf{b}$; $\{0,1\}^d$; $\Lambda_{\mathbf{b}} + \frac{1}{p}\mathbf{b}^{-1}$ & Ray; $2^r$ pts; $\varphi(L)$ pts & $\R_{>0}\mathbf{b}$; $W_{\mathbf{b}}$; centroid $(\frac{1}{2})^d$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\dagger$For $b \notin \Z^q$, conditional on equidistribution of non-trivial $q$-th roots in $[0,1)$; power-character density $1/q$ at $1/p$ and cubic pair-averaged mean $1/3$ ($p \equiv 1 \pmod 3$) are unconditional.}
+\end{table}
+
+Table~\ref{tab:taxonomy} summarizes this division between our new structural mechanisms and the prime-level baselines, and Table~\ref{tab:classical-vs-novel} maps each classical pillar directly to our new theorems. Section~\ref{sec:prelim} collects the classical prime preliminaries cleanly in one place (including effective Chebotarev rates); Sections~\ref{sec:inverse}--\ref{sec:prng} develop our new composite, vectorial, $k$-torsion, discriminant-bridge, \texttt{ceexp} certification, and PRNG results; and Section~\ref{sec:outlook} outlines four open extensions. Throughout, proved theorems are separated strictly from conditional equidistribution hypotheses and finite-sample statistics.
+
+\begin{table}[ht]
+\centering
+\caption{Classical foundations versus genuinely new structural theorems and cryptographic bridges established in Paper~7.}\label{tab:classical-vs-novel}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{7.1cm}@{}}
+\toprule
+Classical foundation & Classical scope & New Paper~7 theorem / structural advance \\
+\midrule
+Fermat's Little Theorem~\cite{IR90} & Prime congruence $b^p \equiv b \pmod p$ & Prime inverse band collapse (Thm.~\ref{thm:inv-collapse}); $k$-th power prime collapse (Prop.~\ref{prop:fermat-prime-reduction}); zero-wrap-around inverse CRT \& sharp exceptions $\frac{33}{64}, \frac{4375}{8748}$ (Thm.~\ref{thm:inv-crt}) \\
+M\"obius inversion \& Euler totients~\cite{IR90} & Totient sums over $(\Z/b\Z)^\times$ & Closed-form prime variance $\sigma_b^2$ (Thm.~\ref{thm:inv-moments}); arbitrary $t$-th moments (Lem.~\ref{lem:bernoulli-mobius-moments}); composite inverse variance (Thm.~\ref{thm:inv-crt-variance}); $k$-th power composite variance \& counterexample $(2,1,3005)$ (Thm.~\ref{thm:kth-variance}) \\
+Euler's criterion \& Dirichlet's theorem~\cite{IR90} & Quadratic residues $\left(\frac{b}{p}\right)$ & Maximal-variance prime dichotomy (Thm.~\ref{thm:half-qr}); composite parity split (Prop.~\ref{prop:half-comp}); $\F_2$ corner law \& CRT $\gcd \le 2$ lattice criterion (Thm.~\ref{thm:vectorial}); Kummer $r=d$ characterization (Thm.~\ref{thm:maximal-rank}, Cor.~\ref{cor:sign-disjointness}) \\
+Power-residue splitting \& Chebotarev~\cite{IR90,SL96}; Lagarias--Odlyzko~\cite{LO77} & Splitting density $1/[K_x:L_x]$ \& effective bounds & Roots-of-unity spectrum, cubic/quartic reflection laws (Thm.~\ref{thm:fractional}); explicit unconditional (Siegel zero), GRH, and Siegel--Walfisz rates for $N_b^{(1/x)}$ (Prop.~\ref{prop:effective-chebotarev}) \\
+Lehmer Lucas divisibility~\cite{Le30}; Dickson/Chebyshev maps~\cite{LMT93,LN97,Gas12} & Rank of apparition in $\F_{p^2}^\times$ & Frobenius discriminant bridge $t^{p-(\Delta/p)} = 1$ for Paper~6 Engel/Pierce traces (Prop.~\ref{prop:discriminant-bridge}); $20$ strict-maximal \texttt{ceexp} certificates for $\mathcal{L}_b$ (Sec.~\ref{sec:ceexp}) \\
+Damg\r{a}rd~\cite{Da90}; Friedlander--Pomerance--Shparlinski~\cite{FPS01} & Legendre PRNGs; power-generator period $\lambda(n)$ & Exact $d$-bit equidistribution iff $r=d$, rank-deficit leakage $2^\delta$, and $k$-torsion statistical profile of $x \mapsto x^k \bmod n$ (Sec.~\ref{sec:prng}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Classical Prime Preliminaries}\label{sec:prelim}
+% ===========================================================================
+
+To isolate the classical prime-level consequences of Fermat's Little Theorem, Euler's criterion, and power-residue characters~\cite{IR90} before presenting our new composite, vectorial, and splitting-field theorems, we summarize the prime spectra of Definition~\ref{def:family} in this brief preliminary section.
+
+\subsection{Fermat's Little Theorem: prime inverse bands, variance, and trivial reduction}
+
+\begin{theorem}[Prime Modular-Inverse Formula via Fermat's Little Theorem]\label{thm:inv-collapse}
+Fix an integer base $b \ge 2$. Let $p$ be any prime with $p \nmid b$, let $r := p \bmod b \in \{1, \dots, b-1\}$ (with $\gcd(r, b) = 1$), and let
+\[
+  c_r := (-r)^{-1} \bmod b \in \{1, \dots, b-1\}
+\]
+be the unique residue modulo $b$ satisfying $c_r p + 1 \equiv 0 \pmod b$. Then, as a direct consequence of Fermat's Little Theorem~\cite{IR90},
+\begin{equation}\label{eq:inv-collapse}
+  (b^{-1})^p \bmod p = \frac{c_r p + 1}{b}, \qquad\text{and hence}\qquad
+  N_b^{(-1)}(p) = \frac{c_r}{b} + \frac{1}{bp}.
+\end{equation}
+In particular, $N_2^{(-1)}(p) = \frac{1}{2} + \frac{1}{2p}$ for all odd primes $p$, while $N_3^{(-1)}(p)$ equals $\frac{2}{3} + \frac{1}{3p}$ for $p \equiv 1 \pmod 3$ and $\frac{1}{3} + \frac{1}{3p}$ for $p \equiv 2 \pmod 3$.
+\end{theorem}
+
+\begin{proof}
+Since $p \nmid b$, Fermat's Little Theorem~\cite{IR90} gives $(b^{-1})^p \equiv b^{-1} \pmod p$. By definition of $c_r$, $m_p := (c_r p + 1)/b \in \Z$ satisfies $b \cdot m_p = c_r p + 1 \equiv 1 \pmod p$, so $m_p \equiv (b^{-1})^p \pmod p$. Because $1 \le c_r \le b - 1$ and $p \ge 2$, we have
+\[
+  0 < m_p = \frac{c_r p + 1}{b} \le \frac{(b - 1)p + 1}{b} = p - \frac{p - 1}{b} < p,
+\]
+so $m_p = (b^{-1})^p \bmod p$. Dividing by $p$ yields~\eqref{eq:inv-collapse}; substituting $b = 2, 3$ gives the examples.
+\end{proof}
+
+\begin{theorem}[Prime Mean Symmetry and Closed-Form Prime Variance]\label{thm:inv-moments}
+For every integer base $b \ge 2$:
+\begin{enumerate}
+  \item The limiting Ces\`aro mean of $N_b^{(-1)}(p)$ over primes $p \nmid b$ is $\frac{1}{2}$.
+  \item The limiting prime variance is the exact rational
+    \begin{equation}\label{eq:sigma-b}
+      \sigma_b^2 := \lim_{N \to \infty} \frac{1}{\pi(N)} \sum_{\substack{p \le N \\ p \nmid b}} \left(N_b^{(-1)}(p) - \frac{1}{2}\right)^2 = \frac{1}{12} + \frac{(-1)^{\omega(b)}\,\rad(b)}{6b^2}.
+    \end{equation}
+    In particular, $\sigma_b^2 = 0$ uniquely at $b = 2$, $\sigma_b^2$ achieves its global maximum $\sigma_6^2 = \frac{1}{9}$ at $b = 6$, and $\lim_{b \to \infty} \sigma_b^2 = \frac{1}{12}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Dirichlet's theorem in Prime Number Theorem form, primes $p \nmid b$ equidistribute over $(\Z/b\Z)^\times$, $r \mapsto c_r = (-r)^{-1} \bmod b$ permutes $(\Z/b\Z)^\times$, and $\frac{1}{\pi(N)}\sum_{p \le N}\frac{1}{bp} \to 0$. The involution $c \mapsto b - c$ pairs $c/b$ with $1 - c/b$, giving mean $\frac{1}{2}$. For~\eqref{eq:sigma-b}, M\"obius inversion on $\gcd(c, b) = 1$ ($b \ge 2$, where $\sum_{d \mid b}\mu(d) = 0$ cancels the quadratic term) yields
+\[
+  \sum_{\substack{1 \le c < b \\ \gcd(c, b) = 1}} c^2
+  = \sum_{d \mid b} \mu(d)\, d^2 \sum_{1 \le j \le b/d} j^2
+  = \frac{b^2 \varphi(b)}{3} + \frac{b}{6}\prod_{q \mid b}(1 - q).
+\]
+Using $\prod_{q \mid b}(1 - q) = (-1)^{\omega(b)}\varphi(b)\rad(b)/b$ and expanding $\frac{1}{\varphi(b)}\sum (c/b - \frac{1}{2})^2$ gives~\eqref{eq:sigma-b}. Since $\rad(b) \le b$, $\frac{\rad(b)}{6b^2} \le \frac{1}{6b}$, attaining $\frac{1}{12}$ uniquely at $b=2$ and the positive peak $\frac{1}{12} + \frac{1}{36} = \frac{1}{9}$ at $b = 6$.
+\end{proof}
+
+\begin{proposition}[Fermat Prime Reduction for $N_b^{[k]}(p)$ and $\mathbf{N}_{\mathbf{b}}^{[k]}(p)$]\label{prop:fermat-prime-reduction}
+For every prime $p$, base $b \ge 2$, and integer $k \ge 1$, Fermat's Little Theorem~\cite{IR90} gives $b^{p^k} \equiv b \pmod p$, so $N_b^{[k]}(p) = N_b(p) = (b \bmod p)/p$. Consequently, for any base vector $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and any prime $p > \max_{1 \le i \le d} b_i$,
+\[
+  \mathbf{N}_{\mathbf{b}}^{[k]}(p) = \mathbf{N}_{\mathbf{b}}(p) = \frac{1}{p}\,\mathbf{b} \in \R_{>0}\cdot\mathbf{b} \subset [0, 1)^d.
+\]
+\end{proposition}
+
+\begin{proof}
+If $p \mid b$ or $p = 2$, $b^{p^k} \equiv b \pmod p$ is immediate. For $p \ge 3$ and $p \nmid b$, $p \equiv 1 \pmod{p-1}$ implies $p^k \equiv 1 \pmod{p-1}$, so $b^{p^k} \equiv b \pmod p$. For $p > \max_i b_i$, $b_i \bmod p = b_i$ in every coordinate.
+\end{proof}
+
+\subsection{Euler's criterion: half-exponent prime dichotomy}
+
+\begin{theorem}[Euler's Criterion and Maximal Prime Variance]\label{thm:half-qr}
+Fix an integer base $b \ge 2$.
+\begin{enumerate}
+  \item For every odd prime $p \nmid b$, Euler's criterion~\cite{IR90} yields
+    \[
+      N_b^{(1/2)}(p) = \begin{cases}
+        \dfrac{1}{p} \to 0^+ & \text{if } \left(\dfrac{b}{p}\right) = +1, \\[10pt]
+        1 - \dfrac{1}{p} \to 1^- & \text{if } \left(\dfrac{b}{p}\right) = -1,
+      \end{cases}
+    \]
+    computed by \texttt{ceexp.residue.legendre} (for $b = 10$ and $p \notin \{2, 5\}$, $N_{10}^{(1/2)}(p) = 1/p \iff p \equiv \pm 1, \pm 3, \pm 9, \pm 13 \pmod{40}$ via \texttt{ten\_is\_square\_mod}~\cite{LP26}).
+  \item Over odd primes, the limiting prime mean $\mu$ and variance $\sigma^2$ are $(\mu, \sigma^2) = (0, 0)$ if $b$ is a perfect square, and $(\mu, \sigma^2) = (\frac{1}{2}, \frac{1}{4})$ (attaining the Popoviciu upper bound on $[0, 1]$) if $b$ is not a square.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Since $\lfloor p/2 \rfloor = (p-1)/2$, Euler's criterion~\cite{IR90} gives $b^{(p-1)/2} \equiv \left(\frac{b}{p}\right) \pmod p$, yielding $1/p$ or $(p-1)/p = 1 - 1/p$; base~$10$ follows from quadratic reciprocity. (2) If $b = t^2$, $\left(\frac{b}{p}\right) = +1$ for all $p \nmid 2b$. If $b = s^2 d$ with squarefree $d > 1$, $\left(\frac{d}{p}\right)$ is a primitive quadratic character modulo $|D| \le 4d$, so Dirichlet's theorem gives limiting law $\frac{1}{2}\delta_0 + \frac{1}{2}\delta_1$ with mean $\frac{1}{2}$ and variance $\frac{1}{4}$.
+\end{proof}
+
+\subsection{Power-residue characters: the \texorpdfstring{$1/x$}{1/x}-th prime spectrum and reflection laws}
+
+\begin{theorem}[Roots-of-Unity Spectrum, Power-Character Density, and Reflection Laws]\label{thm:fractional}
+Fix $b \ge 2$ and an integer $x \ge 2$. Let $p \equiv 1 \pmod x$ be a prime with $p \nmid b$, and set $r := b^{(p-1)/x} \bmod p \in \{1, \dots, p-1\}$ so that $N_b^{(1/x)}(p) = r/p$.
+\begin{enumerate}
+  \item We have $r \in \mu_x(\F_p) := \{z \in \F_p^\times : z^x \equiv 1 \pmod p\}$, with $r = 1$ ($N_b^{(1/x)}(p) = 1/p$) if and only if $b$ is an $x$-th power residue modulo $p$~\cite{IR90}.
+  \item Let $K_x := \Q(\zeta_x, b^{1/x})$ and $L_x := \Q(\zeta_x)$. Among primes $p \equiv 1 \pmod x$, the power-residue condition $(b/p)_x = 1$ (equivalently $N_b^{(1/x)}(p) = 1/p$) has asymptotic density $1/[K_x : L_x]$ by classical power-character splitting~\cite{IR90} and the Chebotarev density theorem~\cite{SL96}. In particular, this density is $1/q$ when $x = q$ is prime and $b \notin \Z^q$; when $x = 4$ and $b \notin \Z^2$, $r = 1$ and $r = p - 1$ each have density $1/4$ (or $1/2$ each if $b \in \Z^2 \setminus \Z^4$).
+  \item \emph{(Exact root-sum and reflection identities)} Let $1 = \zeta_0, \zeta_1, \dots, \zeta_{x-1} \in \{1, \dots, p-1\}$ be the $x$ distinct elements of $\mu_x(\F_p)$. Then $\sum_{j=1}^{x-1} \zeta_j \equiv -1 \pmod p$. For $x = 3$, non-cubic residues ($b^{(p-1)/3} \not\equiv 1 \pmod p$) satisfy $r_1 + r_2 = p - 1$ in $\Z$ and the reflection identity
+    \begin{equation}\label{eq:cubic-reflection}
+      N_b^{(1/3)}(p) + N_{b^2}^{(1/3)}(p) = 1 - \frac{1}{p},
+    \end{equation}
+    yielding the unconditional pair-averaged mean $\frac{1}{3}$ over $p \equiv 1 \pmod 3$ when $b \notin \Z^3$. For even $x$, pairing $\zeta$ with $p - \zeta$ gives $\sum_{j=0}^{x-1}\zeta_j = \frac{x}{2}p$ in $\Z$; in particular, for $x = 4$ and $\left(\frac{b}{p}\right) = -1$,
+    \begin{equation}\label{eq:quartic-reflection}
+      N_b^{(1/4)}(p) + N_{b^3}^{(1/4)}(p) = 1.
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Since $\F_p^\times$ is cyclic of order $p - 1$ and $x \mid (p-1)$, $r^x \equiv b^{p-1} \equiv 1 \pmod p$ and $b \in (\F_p^\times)^x \iff r = 1$.
+(2) Primes $p \equiv 1 \pmod x$ ($p \nmid xb$) are precisely those splitting completely in $L_x$, while $(b/p)_x = 1 \iff p$ splits completely in $K_x$, so Chebotarev~\cite{SL96} gives density $1/[K_x : L_x]$. For prime $x = q$ and $b \notin \Z^q$, any proper factor of $T^q - b$ over $L_q$ would place $b^{d/q} \in L_q$ ($1 \le d < q$) and hence $b^{1/q} \in L_q$, contradicting $q \nmid (q-1) = [L_q : \Q]$. For $x = 4$ and $b \notin \Z^2$, Capelli's theorem rules out reducibility of $T^4 - b$ over $\Q(i)$ since $\Q(i) \cap \R = \Q$ and $-4b = (u+iv)^4 < 0$ forces $u = \pm v$ and $b = u^4$, so $[K_4 : \Q(i)] = 4$; meanwhile $r \in \{1, p-1\} \iff \left(\frac{b}{p}\right) = +1$ holds on half of $p \equiv 1 \pmod 4$ since $\sqrt{b} \notin \Q(i)$.
+(3) Vieta's formula on $T^x - 1 \equiv 0 \pmod p$ gives $\sum_{j=0}^{x-1} \zeta_j \equiv 0 \pmod p$. For $x = 3$, $0 < r_1 + r_2 < 2p$ and $r_1 + r_2 \equiv -1 \pmod p$ force $r_1 + r_2 = p - 1$, proving~\eqref{eq:cubic-reflection}; averaging $\frac{1}{2}(N_b^{(1/3)}(p) + N_{b^2}^{(1/3)}(p))$ over $p \equiv 1 \pmod 3$ assigns $1/p \to 0$ with density $1/3$ and $\frac{1}{2}(1 - 1/p) \to \frac{1}{2}$ with density $2/3$, yielding mean $\frac{1}{3}$. For even $x$, $\zeta \mapsto p - \zeta$ partitions $\mu_x(\F_p)$ into $x/2$ pairs summing to $p$; for $x = 4$ and $\left(\frac{b}{p}\right) = -1$, $r_3 \equiv r^3 \equiv -r \pmod p$ gives $r + r_3 = p$ and~\eqref{eq:quartic-reflection}.
+\end{proof}
+
+\begin{remark}[Empirical equidistribution of non-trivial roots]\label{rem:dfi}
+For $x = 3$ and $x = 4$, the non-trivial roots satisfy $T^2 + T + 1 \equiv 0 \pmod p$ and $T^2 + 1 \equiv 0 \pmod p$, whose full root sets are proved equidistributed modulo~$1$ by Duke, Friedlander, and Iwaniec~\cite{DFI95}. Assuming Frobenius-selected roots equidistribute in $[0, 1)$, the limiting prime law on $p \equiv 1 \pmod x$ is $\frac{1}{q}\delta_0 + \frac{q-1}{q}\mathrm{Uniform}[0,1]$ for odd prime $q$ ($\mu_q = \frac{q-1}{2q}$, $\sigma_q^2 = \frac{(q-1)(q+3)}{12q^2}$) and $\frac{1}{4}\delta_0 + \frac{1}{4}\delta_1 + \frac{1}{2}\mathrm{Uniform}[0,1]$ for $x = 4$ non-square ($\mu = \frac{1}{2}$, $\sigma^2 = \frac{1}{6}$), matching Table~\ref{tab:fractional-emp} up to $p \le 200{,}000$.
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Empirical spectrum of $N_b^{(1/x)}(p)$ on primes $p \le 200{,}000$ with $p \equiv 1 \pmod x$, alongside theoretical power-character densities and predicted moments of Remark~\ref{rem:dfi}.}\label{tab:fractional-emp}
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$x$ & $b$ & Primes & $\Pr(r=1)$ \emph{[emp]} & Theory & Emp.\ $\mu$ & Emp.\ $\sigma^2$ & Predicted $(\mu, \sigma^2)$ \\
+\midrule
+$3$ & $2$ & $8{,}988$ & $0.33233$ & $1/3$ & $0.33313$ & $0.11115$ & $(0.33333,\, 0.11111)$ \\
+$3$ & $3$ & $8{,}988$ & $0.33122$ & $1/3$ & $0.33359$ & $0.11112$ & $(0.33333,\, 0.11111)$ \\
+$3$ & $10$ & $8{,}988$ & $0.33211$ & $1/3$ & $0.33644$ & $0.11228$ & $(0.33333,\, 0.11111)$ \\
+\midrule
+$4$ & $2$ & $8{,}977$ & $0.24696$ & $1/4$ & $0.50156$ & $0.16502$ & $(0.50000,\, 0.16667)$ \\
+$4$ & $4$ & $8{,}977$ & $0.49749$ & $1/2$ & $0.50247$ & $0.24989$ & $(0.50000,\, 0.25000)$ \\
+$4$ & $10$ & $8{,}976$ & $0.24933$ & $1/4$ & $0.50085$ & $0.16563$ & $(0.50000,\, 0.16667)$ \\
+\midrule
+$5$ & $2$ & $4{,}478$ & $0.19607$ & $1/5$ & $0.40294$ & $0.10606$ & $(0.40000,\, 0.10667)$ \\
+$5$ & $3$ & $4{,}478$ & $0.20076$ & $1/5$ & $0.39250$ & $0.10505$ & $(0.40000,\, 0.10667)$ \\
+$5$ & $10$ & $4{,}478$ & $0.20389$ & $1/5$ & $0.39512$ & $0.10612$ & $(0.40000,\, 0.10667)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Effective Chebotarev convergence rates for $N_b^{(1/x)}$]\label{prop:effective-chebotarev}
+Fix $b \ge 2$ and an integer $x \ge 2$, and let $L := \Q(\zeta_x, b^{1/x})$ be the splitting field of
+$T^x - b$ over $\Q$ with degree $n_L := [L:\Q]$ and discriminant $d_L$. Let $\pi_{\mathcal{C}}(X)$
+count primes $p \le X$ ($p \nmid bx$) lying in a union of conjugacy classes $\mathcal{C} \subset \Gal(L/\Q)$
+(in particular, primes $p \equiv 1 \pmod x$ yielding $N_b^{(1/x)}(p) = \mu_x(\F_p)/p$ or a prescribed
+reflection residue).
+\begin{enumerate}
+  \item \emph{(Unconditional effective bound)} By the effective Chebotarev density theorem of
+    Lagarias and Odlyzko~\cite{LO77}, for fixed $L$ there exist absolute computable constants $c_1, c_2 > 0$ such
+    that for $X \ge \exp(c_1 n_L (\ln |d_L|)^2)$,
+    \[
+      \left|\pi_{\mathcal{C}}(X) - \frac{|\mathcal{C}|}{n_L}\operatorname{Li}(X)\right|
+      \le \frac{|\mathcal{C}|}{n_L}\operatorname{Li}(X^{\beta_0}) + O\!\left(X \exp\!\left(-c_2 \sqrt{\frac{\ln X}{n_L}}\right)\right),
+    \]
+    where the exceptional term $\operatorname{Li}(X^{\beta_0})$ is present only if the Dedekind zeta
+    function $\zeta_L(s)$ has a real Siegel zero $\beta_0 \in (1 - (4 \ln |d_L|)^{-1}, 1)$.
+  \item \emph{(Conditional GRH bound)} Assuming the Generalized Riemann Hypothesis for $\zeta_L(s)$~\cite{LO77},
+    \[
+      \left|\pi_{\mathcal{C}}(X) - \frac{|\mathcal{C}|}{n_L}\operatorname{Li}(X)\right|
+      = O\!\left(\frac{|\mathcal{C}|}{n_L} X^{1/2}\bigl(\ln X + \ln |d_L| / n_L\bigr)\right).
+    \]
+  \item \emph{(Abelian Siegel--Walfisz regime)} Whenever $L/\Q$ is abelian (e.g.\ $x = 2$, or
+    $b \in \Z^x$ where $L = \Q(\zeta_x)$), the Siegel--Walfisz theorem yields unconditionally for
+    every $A > 0$ that $\pi_{\mathcal{C}}(X) = \frac{|\mathcal{C}|}{n_L}\operatorname{Li}(X) + O_A(X (\ln X)^{-A})$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Parts~(1) and~(2) are direct applications of~\cite[Theorems~1.1 and~1.3]{LO77} for fixed $L = \Q(\zeta_x, b^{1/x})$ (so that the dependence on $n_L = [L:\Q]$ in the implied $O$-constants is absorbed only because $L$ is fixed), whose Frobenius conjugacy classes $\mathrm{Frob}_p$ classify
+both $p \bmod x$ (via $\Q(\zeta_x) \subset L$) and the factorization of $T^x - b \pmod p$. When
+$L/\Q$ is abelian, the Kronecker--Weber theorem embeds $L$ into a cyclotomic field $\Q(\zeta_M)$,
+so $\mathcal{C}$ is a union of residue classes modulo~$M$ and the classical Siegel--Walfisz bound
+gives~(3) without non-abelian $L$-function machinery.
+\end{proof}
+
+% ===========================================================================
+\section{Composite Inverse Fermat--CRT Law and Zero-Bias Thresholds}\label{sec:inverse}
+% ===========================================================================
+
+We now turn to our core structural theorems. For the linear operator $N_b(kp)$ in~\cite{LP26d}, the Fermat--CRT decomposition required $p > b^k$ to avoid modular wrap-around and produced a systematic downward bias $\frac{1}{2} - \mu_b(k) = \frac{1}{2\varphi(d_b(k))}$ on every cofactor $k$ satisfying $\gcd(u_b(k), d_b(k)) \mid 2$ (including $k = 1$ and all prime powers $u_b(k) = q^a$). Remarkably, for the inverse operator $N_b^{(-1)}(kp)$, wrap-around disappears \emph{for all primes $p \nmid bk$}, and the cofactor bias vanishes completely under a sharp divisibility threshold.
+
+\begin{theorem}[Composite Inverse Fermat--CRT Law, Zero-Bias Symmetry, and Sharp Exceptions]\label{thm:inv-crt}
+Fix $b \ge 2$ and a cofactor $k \ge 1$ with $\gcd(b, k) = 1$, and let $p$ be any prime with $p \nmid bk$. Let $C_b^{(-1)}(k, p) \in \{1, \dots, k b^k - 1\}$ be the unique residue modulo $k b^k$ defined via the Chinese Remainder Theorem ($\gcd(b^k, k) = 1$) by
+\begin{equation}\label{eq:C-inv-crt}
+  C_b^{(-1)}(k, p) \equiv -p^{-1} \pmod{b^k}, \qquad
+  C_b^{(-1)}(k, p) \equiv \bigl(b^{k(1-p)} - 1\bigr) p^{-1} \pmod{k}.
+\end{equation}
+Then:
+\begin{enumerate}
+  \item \emph{(Zero-wrap-around Fermat--CRT identity)} For every admissible $(b, k, p)$,
+    \begin{equation}\label{eq:inv-crt-id}
+      (b^{-1})^{kp} \bmod kp = \frac{C_b^{(-1)}(k, p)\, p + 1}{b^k}, \qquad
+      N_b^{(-1)}(kp) = \frac{C_b^{(-1)}(k, p)}{k b^k} + \frac{1}{k b^k p}.
+    \end{equation}
+  \item \emph{(Periodicity and exact zero-bias symmetry)} Let $\omega := \ord_k(b)$, $d_b(k) := \omega/\gcd(\omega, k)$, and $L^{(-1)} := \lcm(k b^k, \omega)$. Then $C_b^{(-1)}(k, p)$ depends only on $p \bmod L^{(-1)}$. Whenever $\gcd(k b^k, d_b(k)) \mid 2$, the average over $(\Z/L^{(-1)}\Z)^\times$ is exact:
+    \[
+      \mu_b^{(-1)}(k) := \frac{1}{\varphi(L^{(-1)})} \sum_{p \in (\Z/L^{(-1)}\Z)^\times} \frac{C_b^{(-1)}(k, p)}{k b^k} = \frac{1}{2}.
+    \]
+  \item \emph{(Sharp optimality exceptions)} The condition $\gcd(k b^k, d_b(k)) \mid 2$ is sharp: at $(b, k) = (2, 5)$ ($\gcd(160, 4) = 4$), $\mu_2^{(-1)}(5) = \frac{33}{64} = \frac{1}{2} + \frac{1}{64}$; at $(b, k) = (3, 7)$ ($\gcd(7\cdot 3^7, 6) = 3$), $\mu_3^{(-1)}(7) = \frac{4375}{8748} = \frac{1}{2} + \frac{1}{8748}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Since $C := C_b^{(-1)}(k, p) \equiv -p^{-1} \pmod{b^k}$, we have $C \not\equiv 0 \pmod{b^k}$ and hence $1 \le C \le k b^k - 1$; moreover $b^k \mid (Cp + 1)$, so $R := (Cp + 1)/b^k \in \Z$. Modulo $p$, $b^k R = Cp + 1 \equiv 1 \pmod p$, so $R \equiv b^{-k} \equiv (b^{-1})^{kp} \pmod p$ by Fermat's Little Theorem. Modulo $k$,~\eqref{eq:C-inv-crt} gives $b^k R = Cp + 1 \equiv b^{k(1-p)} \pmod k$, so cancelling $b^k$ ($\gcd(b, k) = 1$) gives $R \equiv b^{-kp} \equiv (b^{-1})^{kp} \pmod k$. By CRT ($\gcd(k, p) = 1$), $R \equiv (b^{-1})^{kp} \pmod{kp}$. Finally, $1 \le C \le k b^k - 1$ and $p \ge 2$ imply
+\[
+  1 \le \frac{Cp + 1}{b^k} \le \frac{(k b^k - 1)p + 1}{b^k} = kp - \frac{p - 1}{b^k} < kp,
+\]
+so $R = (b^{-1})^{kp} \bmod kp$ without wrap-around, and dividing by $kp$ gives~\eqref{eq:inv-crt-id}.
+
+(2) Because $b^k$ and $k$ are coprime, $C_b^{(-1)}(k, p)$ is determined by $p \bmod b^k$, $p \bmod k$, and $b^{k(1-p)} \bmod k$. Now $b^{k(1-p')} \equiv b^{k(1-p)} \pmod k \iff \omega \mid k(p' - p) \iff d_b(k) \mid (p' - p)$. Hence $C_b^{(-1)}(k, p)$ depends only on $p \bmod L^{(-1)}$ since $\lcm(k b^k, d_b(k)) \mid L^{(-1)}$. Let $M := \lcm(k b^k, d_b(k))$. When $g := \gcd(k b^k, d_b(k)) \mid 2$, for any $p \in (\Z/M\Z)^\times$ we have $-p \equiv p \pmod g$, so by CRT there exists a unique involution $\tau : (\Z/M\Z)^\times \to (\Z/M\Z)^\times$ satisfying
+\[
+  \tau(p) \equiv -p \pmod{k b^k}, \qquad \tau(p) \equiv p \pmod{d_b(k)}.
+\]
+Under $\tau$, $b^{k(1 - \tau(p))} \equiv b^{k(1 - p)} \pmod k$, while $\tau(p)^{-1} \equiv -p^{-1} \pmod{k b^k}$. By~\eqref{eq:C-inv-crt}, both CRT congruences for $C_b^{(-1)}(k, \tau(p))$ negate modulo $k b^k$:
+\[
+  C_b^{(-1)}(k, \tau(p)) \equiv -C_b^{(-1)}(k, p) \pmod{k b^k}.
+\]
+Because $1 \le C_b^{(-1)}(k, p) \le k b^k - 1$, this forces $C_b^{(-1)}(k, \tau(p)) = k b^k - C_b^{(-1)}(k, p)$, so each pair $\{p, \tau(p)\}$ averages to $\frac{1}{2}$. Since $(\Z/L^{(-1)}\Z)^\times \to (\Z/M\Z)^\times$ has uniform fibers of size $\varphi(L^{(-1)})/\varphi(M)$, $\mu_b^{(-1)}(k) = \frac{1}{2}$.
+
+(3) Exhaustive exact \texttt{Fraction} summation over $(\Z/160\Z)^\times$ ($\varphi(160) = 64$) for $(2, 5)$ and $(\Z/30618\Z)^\times$ ($\varphi(30618) = 8{,}748$) for $(3, 7)$ yields $\frac{33}{64}$ and $\frac{4375}{8748}$, respectively.
+\end{proof}
+
+\begin{lemma}[Bernoulli--M\"obius coprime moments]\label{lem:bernoulli-mobius-moments}
+For any integer $m \ge 2$ and any integer $t \ge 1$, the $t$-th raw moment of the uniform residue
+distribution on $\{c/m : c \in (\Z/m\Z)^\times\}$ is
+\[
+  M_t(m) := \frac{1}{\varphi(m)} \sum_{\substack{1 \le c < m \\ \gcd(c,m)=1}} \left(\frac{c}{m}\right)^t
+  = \frac{1}{\varphi(m)} \sum_{d \mid m} \mu(d)\, S_t(m/d),
+\]
+where $S_t(n) := \sum_{j=1}^n (j/n)^t$ (in particular $M_1(m) = \frac{1}{2}$ and
+$M_2(m) = \frac{1}{3} + \frac{(-1)^{\omega(m)}\rad(m)}{6 m^2}$ for $m \ge 2$, matching
+Theorem~\ref{thm:inv-moments} for $m = b$).
+\end{lemma}
+
+\begin{proof}
+By M\"obius inversion $\mathbf{1}_{\gcd(c,m)=1} = \sum_{d \mid \gcd(c,m)} \mu(d)$, writing $c = dj$
+with $1 \le j \le m/d$ gives $(c/m)^t = (j/(m/d))^t$ and hence
+$\sum_{\gcd(c,m)=1} (c/m)^t = \sum_{d \mid m} \mu(d) S_t(m/d)$. For $t = 2$,
+$S_2(n) = \frac{n}{3} + \frac{1}{2} + \frac{1}{6n}$; summing against $\mu(d)$ over $d \mid m$ yields
+$\frac{1}{3}\sum_{d \mid m} \mu(d)\frac{m}{d} = \frac{\varphi(m)}{3}$, $\frac{1}{2}\sum_{d \mid m}\mu(d) = 0$
+(for $m \ge 2$), and $\frac{1}{6m}\sum_{d\mid m}\mu(d)d = \frac{1}{6m}\prod_{q \mid m}(1 - q)
+= \frac{(-1)^{\omega(m)}\prod_{q\mid m}(q-1)}{6m}$. Dividing by $\varphi(m) = \frac{m}{\rad(m)}\prod_{q\mid m}(q-1)$
+cancels $\prod_{q\mid m}(q-1)$ and gives $M_2(m) = \frac{1}{3} + \frac{(-1)^{\omega(m)}\rad(m)}{6m^2}$.
+\end{proof}
+
+\begin{theorem}[Composite inverse moments and variance]\label{thm:inv-crt-variance}
+Under the hypotheses of Theorem~\ref{thm:inv-crt}, the limiting $t$-th moment and variance of
+$N_b^{(-1)}(kp)$ over primes $p \nmid bk$ are given by the exact finite-group average over
+$(\Z/L^{(-1)}\Z)^\times$:
+\[
+  \lim_{X \to \infty} \frac{1}{\pi(X)} \sum_{\substack{p \le X \\ p \nmid bk}} N_b^{(-1)}(kp)^t
+  = \frac{1}{\varphi(L^{(-1)})} \sum_{r \in (\Z/L^{(-1)}\Z)^\times} \left(\frac{C_b^{(-1)}(k, r)}{k b^k}\right)^t,
+\]
+with $\operatorname{Var}(N_b^{(-1)}(kp)) = \frac{1}{12} + \frac{(-1)^{\omega(b)}\rad(b)}{6b^2}$ when
+$k = 1$. At the two sharp exceptions of Theorem~\ref{thm:inv-crt}(3), the exact limiting variances
+are $\operatorname{Var}(N_2^{(-1)}(5p)) = \frac{1699}{20480}$ and
+$\operatorname{Var}(N_3^{(-1)}(7p)) = \frac{44641013}{535692528}$.
+\end{theorem}
+
+\begin{proof}
+By Theorem~\ref{thm:inv-crt}(1), $N_b^{(-1)}(kp) = C_b^{(-1)}(k, p)/(kb^k) + 1/(kb^kp)$ for every
+prime $p \nmid bk$, and $C_b^{(-1)}(k, p)$ depends only on $p \bmod L^{(-1)}$. By Dirichlet's theorem
+on primes in arithmetic progressions, primes $p \le X$ distribute asymptotically uniformly over the
+$\varphi(L^{(-1)})$ coprime classes $r \in (\Z/L^{(-1)}\Z)^\times$, while $1/(kb^kp) \to 0$.
+For $k = 1$, $C_b^{(-1)}(1, r) \equiv -r^{-1} \pmod b$ permutes $(\Z/b\Z)^\times$ uniformly, so
+Lemma~\ref{lem:bernoulli-mobius-moments} ($m=b, t=2$) gives $M_2(b) - \frac{1}{4} = \frac{1}{12} + \frac{(-1)^{\omega(b)}\rad(b)}{6b^2}$.
+Summing $\bigl(C_b^{(-1)}(k,r)/(kb^k)\bigr)^2$ in exact \texttt{Fraction} arithmetic over
+$(\Z/160\Z)^\times$ and $(\Z/30618\Z)^\times$ gives $\frac{1699}{20480}$ and $\frac{44641013}{535692528}$.
+\end{proof}
+
+Theorem~\ref{thm:inv-crt} explains the striking global contrast in Table~\ref{tab:inv-moments}: whereas $N_b(kp)$ in Paper~4~\cite{LP26d} suffers a $1/(2\varphi(d_b(k)))$ downward bias on every cofactor $k \ge 1$ with $\gcd(u_b(k), d_b(k)) \mid 2$ (leaving $M_b(10^5) \in [0.345, 0.400]$ and $M_b^{\mathrm{cop}}(10^5) \in [0.330, 0.348]$), $N_b^{(-1)}(kp)$ has \emph{zero} cofactor bias on primes and on all $\gcd(k b^k, d_b(k)) \mid 2$ cofactors, propelling $M_b^{(-1)}(10^5)$ into $[0.493, 0.498]$. Moreover, Theorem~\ref{thm:inv-collapse} is verified exactly on $29{,}193$ prime pairs ($p \le 30{,}000$) and Theorem~\ref{thm:inv-crt}(1) on all admissible composite triples with $n \le 10{,}000, k \le 40$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact limiting prime variance $\sigma_b^2$ (Theorem~\ref{thm:inv-moments}) versus empirical prime statistics ($p \le 200{,}000$), plus global Ces\`aro comparison at $N=10^5$: direct $M_b(10^5)$ over all integers, direct $M_b^{\mathrm{cop}}(10^5)$ over $\gcd(n,b)=1$, and inverse $M_b^{(-1)}(10^5)$.}\label{tab:inv-moments}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$b$ & $\omega(b)$ & $\sigma_b^2$ \emph{[exact]} & $\sigma_b^2$ \emph{[num]} & Emp.\ $\mu_p$ & Emp.\ $\sigma_p^2$ & $M_b(10^5)$ & $M_b^{\mathrm{cop}}(10^5)$ & $M_b^{(-1)}(10^5)$ \\
+\midrule
+$2$ & $1$ & $0$ & $0.000000$ & $0.500063$ & $0.000003$ & $0.345698$ & $0.330645$ & $0.495722$ \\
+$3$ & $1$ & $1/36$ & $0.027778$ & $0.499980$ & $0.027776$ & $0.367632$ & $0.347346$ & $0.493254$ \\
+$4$ & $1$ & $1/16$ & $0.062500$ & $0.499628$ & $0.062498$ & --- & --- & --- \\
+$5$ & $1$ & $1/20$ & $0.050000$ & $0.500001$ & $0.049869$ & --- & --- & --- \\
+$6$ & $2$ & $1/9$ & $0.111111$ & $0.499907$ & $0.111110$ & --- & --- & --- \\
+$10$ & $2$ & $1/10$ & $0.100000$ & $0.499722$ & $0.099806$ & $0.399479$ & $0.340071$ & $0.497863$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Vectorial \texorpdfstring{$\mathbb{F}_2$}{F2}-Corner Law and CRT Full-Product Lattice Criterion}\label{sec:vectorial}
+% ===========================================================================
+
+Evaluating multiple bases $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ simultaneously lifts the scalar operators into the $d$-dimensional unit hypercube $[0, 1)^d \subset \R^d$. While $\mathbf{N}_{\mathbf{b}}^{[k]}(p) = \frac{1}{p}\mathbf{b}$ collapses onto a single ray for $p > \max_i b_i$ by Proposition~\ref{prop:fermat-prime-reduction}, the half-exponent and inverse vectorial operators obey two exact structural laws: an $\F_2$-subspace corner law and a Chinese Remainder Theorem full-product lattice criterion.
+
+To state the $\F_2$-subspace corner law precisely, let $S = \{q_1, \dots, q_t\}$ be the finite set of all distinct primes dividing $\prod_{i=1}^d b_i$ with odd exponent in at least one $b_i$, and let $M_{\mathbf{b}} \in \F_2^{t \times d}$ be the binary matrix with entry $(M_{\mathbf{b}})_{j,i} := v_{q_j}(b_i) \bmod 2 \in \F_2$. Its columns $\mathbf{v}_1, \dots, \mathbf{v}_d \in \F_2^t$ represent the classes of $b_1, \dots, b_d$ in the $\F_2$-vector space $\Q^\times / (\Q^\times)^2$, and its rank
+\[
+  r := \rank_{\F_2}(\mathbf{b}) := \rank_{\F_2}(M_{\mathbf{b}}) = \dim_{\F_2}\operatorname{span}_{\F_2}\{\bar{b}_1, \dots, \bar{b}_d\} \in \{0, 1, \dots, d\}
+\]
+measures the exact multiplicative independence of the bases modulo squares. Define the $r$-dimensional $\F_2$-linear subspace of $\{0, 1\}^d = \F_2^d$,
+\[
+  W_{\mathbf{b}} := (\ker M_{\mathbf{b}})^\perp = \operatorname{rowspace}(M_{\mathbf{b}}) \subseteq \F_2^d,
+  \qquad |W_{\mathbf{b}}| = 2^r.
+\]
+
+\begin{theorem}[Vectorial $\F_2$-Corner Law and CRT Full-Product Criterion in {$[0, 1)^d$}]\label{thm:vectorial}
+Fix a base vector $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ ($d \ge 1$) and set $L := \lcm(b_1, \dots, b_d)$ and $\mathbf{b}^{-1} := (b_1^{-1}, \dots, b_d^{-1}) \in (0, 1)^d$.
+\begin{enumerate}
+  \item \emph{($\F_2$-Subspace Corner Law)} For every odd prime $p \nmid \prod_{i=1}^d b_i$, define the binary corner vector $\boldsymbol{\varepsilon}(p) = (\varepsilon_1(p), \dots, \varepsilon_d(p)) \in \{0, 1\}^d$ by $\varepsilon_i(p) := \1\!\bigl[\left(\frac{b_i}{p}\right) = -1\bigr]$. Then
+    \begin{equation}\label{eq:vec-half}
+      \mathbf{N}_{\mathbf{b}}^{(1/2)}(p) = \boldsymbol{\varepsilon}(p) + \frac{1}{p}\bigl(\mathbf{1} - 2\boldsymbol{\varepsilon}(p)\bigr),
+      \qquad
+      \bigl\|\mathbf{N}_{\mathbf{b}}^{(1/2)}(p) - \boldsymbol{\varepsilon}(p)\bigr\|_\infty = \frac{1}{p},
+    \end{equation}
+    where $\mathbf{1} = (1, \dots, 1)$. Moreover:
+    \begin{itemize}
+      \item \emph{(Deterministic subspace bound)} $\boldsymbol{\varepsilon}(p) \in W_{\mathbf{b}}$ for every odd prime $p \nmid \prod b_i$, so at most $2^r$ corners of $\{0, 1\}^d$ can ever be populated.
+      \item \emph{(Exact population and equidistribution)} Because all $b_i \ge 2$ are positive, \emph{every} corner $\boldsymbol{\varepsilon} \in W_{\mathbf{b}}$ is populated by infinitely many primes with exact asymptotic prime density $2^{-r}$. Thus strictly $2^r$ corners of $\{0, 1\}^d$ are populated in the limit.
+    \end{itemize}
+  \item \emph{(Vectorial CRT Lattice Structure and Full-Product Criterion)} For every prime $p \nmid L$, writing $r_p := p \bmod L \in (\Z/L\Z)^\times$ and $c_i(r_p) := (-r_p)^{-1} \bmod b_i \in \{1, \dots, b_i - 1\}$,
+    \begin{equation}\label{eq:vec-inv}
+      \mathbf{N}_{\mathbf{b}}^{(-1)}(p) = \mathbf{q}(r_p) + \frac{1}{p}\,\mathbf{b}^{-1},
+      \qquad
+      \mathbf{q}(r_p) := \left(\frac{c_1(r_p)}{b_1}, \dots, \frac{c_d(r_p)}{b_d}\right) \in (0, 1)^d.
+    \end{equation}
+    The map $\Phi_{\mathbf{b}} : (\Z/L\Z)^\times \to (0, 1)^d$, $r \mapsto \mathbf{q}(r)$, is injective; its image $\Lambda_{\mathbf{b}} := \Phi_{\mathbf{b}}((\Z/L\Z)^\times)$ is a finite rational CRT lattice of exact cardinality $|\Lambda_{\mathbf{b}}| = \varphi(L)$ with centroid $(\frac{1}{2}, \dots, \frac{1}{2})$, and each point $\mathbf{q} \in \Lambda_{\mathbf{b}}$ is populated by primes $p \nmid L$ with exact asymptotic density $1/\varphi(L)$. Furthermore, writing $\Lambda_{b_i} := \{c/b_i : 1 \le c < b_i,\, \gcd(c, b_i) = 1\}$, we have $\Lambda_{\mathbf{b}} = \prod_{i=1}^d \Lambda_{b_i}$ (the full Cartesian product) if and only if $\gcd(b_i, b_j) \in \{1, 2\}$ for all $1 \le i < j \le d$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Equation~\eqref{eq:vec-half} follows coordinatewise from Theorem~\ref{thm:half-qr}(1), since $1/p = 0 + (1 - 0)/p$ when $\varepsilon_i(p) = 0$ and $1 - 1/p = 1 + (1 - 2)/p$ when $\varepsilon_i(p) = 1$. For any linear relation $\boldsymbol{\alpha} = (\alpha_1, \dots, \alpha_d) \in \ker M_{\mathbf{b}} \subseteq \F_2^d$, lifting $\alpha_i \in \{0, 1\}$ gives $\prod_{i=1}^d b_i^{\alpha_i} = s^2$ for some positive integer $s$. By complete multiplicativity of the Legendre symbol,
+\[
+  (-1)^{\sum_{i=1}^d \alpha_i \varepsilon_i(p)}
+  = \prod_{i=1}^d \left(\frac{b_i}{p}\right)^{\alpha_i}
+  = \left(\frac{s^2}{p}\right) = +1,
+\]
+so $\boldsymbol{\alpha} \cdot \boldsymbol{\varepsilon}(p) = 0$ in $\F_2$, proving $\boldsymbol{\varepsilon}(p) \in (\ker M_{\mathbf{b}})^\perp = W_{\mathbf{b}}$ and the upper bound $|W_{\mathbf{b}}| = 2^r$.
+
+To prove exact population and uniform density $2^{-r}$ on $W_{\mathbf{b}}$, select indices $1 \le i_1 < \cdots < i_r \le d$ such that columns $\mathbf{v}_{i_1}, \dots, \mathbf{v}_{i_r}$ form a basis of $\operatorname{colspace}(M_{\mathbf{b}})$ ($r = 0$ is trivial since $W_{\mathbf{b}} = \{\mathbf{0}\}$). Because every $\mathbf{v}_i$ is a unique $\F_2$-linear combination of $\mathbf{v}_{i_1}, \dots, \mathbf{v}_{i_r}$, the projection $\boldsymbol{\varepsilon} \mapsto (\varepsilon_{i_1}, \dots, \varepsilon_{i_r})$ is an isomorphism $W_{\mathbf{b}} \xrightarrow{\sim} \F_2^r$. For any non-empty $J \subseteq \{1, \dots, r\}$, let $D_J$ be the squarefree part of $\prod_{j \in J} b_{i_j}$. Because $b_{i_j} \ge 2$ are positive and $\sum_{j \in J} \mathbf{v}_{i_j} \neq \mathbf{0}$, we have $D_J > 1$, so $p \mapsto \left(\frac{D_J}{p}\right)$ is a non-principal quadratic Dirichlet character modulo $4D_J$. By Dirichlet's theorem,
+\[
+  \lim_{N \to \infty} \frac{1}{\pi(N)} \sum_{\substack{3 \le p \le N \\ p \nmid \prod b_i}} \prod_{j \in J} \left(\frac{b_{i_j}}{p}\right)
+  = \lim_{N \to \infty} \frac{1}{\pi(N)} \sum_{p \le N} \left(\frac{D_J}{p}\right) = 0.
+\]
+For any $\boldsymbol{\varepsilon} \in W_{\mathbf{b}}$ with $s_j := (-1)^{\varepsilon_{i_j}} \in \{\pm 1\}$ ($1 \le j \le r$), expanding the indicator gives
+\[
+  \1\bigl[\boldsymbol{\varepsilon}(p) = \boldsymbol{\varepsilon}\bigr]
+  = \frac{1}{2^r} \prod_{j=1}^r \left(1 + s_j \left(\frac{b_{i_j}}{p}\right)\right)
+  = \frac{1}{2^r} + \frac{1}{2^r} \sum_{\emptyset \neq J \subseteq \{1,\dots,r\}} \left(\prod_{j \in J} s_j\right) \left(\frac{D_J}{p}\right).
+\]
+Averaging over odd primes $p \le N$ ($p \nmid \prod b_i$) and letting $N \to \infty$ kills every non-empty $J$-sum, yielding exact asymptotic density $2^{-r}$ on every corner $\boldsymbol{\varepsilon} \in W_{\mathbf{b}}$.
+
+(2) For $p \nmid L$, Theorem~\ref{thm:inv-collapse} applied coordinatewise gives~\eqref{eq:vec-inv}. If $\mathbf{q}(r) = \mathbf{q}(r')$ for $r, r' \in (\Z/L\Z)^\times$, then $c_i(r) = c_i(r')$ forces $b_i \mid (r - r')$ for all $i$, hence $L \mid (r - r')$ and $r = r'$, proving injectivity ($|\Lambda_{\mathbf{b}}| = \varphi(L)$). The involution $r \mapsto L - r$ yields $\mathbf{q}(L - r) = \mathbf{1} - \mathbf{q}(r)$ and centroid $(\frac{1}{2}, \dots, \frac{1}{2})$, while Dirichlet's theorem modulo $L$ assigns each $\mathbf{q}(r)$ density $1/\varphi(L)$.
+
+For the full-product criterion, if $g_{ij} := \gcd(b_i, b_j) \in \{1, 2\}$ for all $1 \le i < j \le d$, then any $(c_1/b_1, \dots, c_d/b_d) \in \prod_{i=1}^d \Lambda_{b_i}$ defines $r_i := (-c_i)^{-1} \bmod b_i \in (\Z/b_i\Z)^\times$. Since $\varphi(1) = \varphi(2) = 1$, $(\Z/g_{ij}\Z)^\times$ is trivial, forcing $r_i \equiv r_j \pmod{g_{ij}}$ automatically for all $i < j$. By the generalized CRT, there exists a unique $r \in (\Z/L\Z)^\times$ with $r \equiv r_i \pmod{b_i}$ for all $i$, so $\Phi_{\mathbf{b}}(r) = (c_1/b_1, \dots, c_d/b_d)$ and $\Lambda_{\mathbf{b}} = \prod_{i=1}^d \Lambda_{b_i}$. Conversely, if $g := \gcd(b_i, b_j) \ge 3$ for some $i < j$, then $+1 \not\equiv -1 \pmod g$ are distinct units modulo $g$; choosing $r_i = 1 \in (\Z/b_i\Z)^\times$ and $r_j = -1 \in (\Z/b_j\Z)^\times$ produces a point in $\prod_{k=1}^d \Lambda_{b_k}$ with $i$-th and $j$-th coordinates $(b_i - 1)/b_i$ and $1/b_j$, which cannot lie in $\Lambda_{\mathbf{b}}$ since $r \equiv 1 \pmod{b_i}$ and $r \equiv -1 \pmod{b_j}$ would force $1 \equiv -1 \pmod g$.
+\end{proof}
+
+\begin{remark}[Independence, multiplicative coupling, and the $\gcd \in \{1, 2\}$ lattice threshold]\label{rem:vectorial-examples}
+Theorem~\ref{thm:vectorial}(1) cleanly separates independent bases from coupled bases: $\mathbf{b} = (2, 3, 5)$ ($\rank_{\F_2} = 3$) populates all $8$ corners of $\{0, 1\}^3$ with density $1/8$, whereas $\mathbf{b} = (2, 3, 6)$ ($\rank_{\F_2} = 2$, $2 \cdot 3 \cdot 6 = 6^2$) restricts strictly to the $4$ even-parity corners $\{(0,0,0), (0,1,1), (1,0,1), (1,1,0)\}$ with $0$ forbidden primes; in dimension~$7$, $\mathbf{b} = (2, 3, 5, 6, 10, 15, 30)$ collapses $128$ corners onto $8$. For Theorem~\ref{thm:vectorial}(2), $\mathbf{b} = (4, 6)$ has $\gcd(4, 6) = 2$ yet fills all of $\Lambda_4 \times \Lambda_6$ ($\varphi(12) = 4$), whereas $\mathbf{b} = (6, 9)$ has $\gcd(6, 9) = 3$ and collapses to $\varphi(18) = 6 < 12$ points. Across the $17{,}982$ primes $p \le 200{,}000$ ($p \nmid L$), $\Lambda_{(4,6)}$ is uncorrelated ($\operatorname{corr}_{\lim} = 0$, empirical $-0.003342$), whereas $\Lambda_{(6,9)}$ binds $5/6$ to $\{2/9, 5/9, 8/9\}$ and $1/6$ to $\{1/9, 4/9, 7/9\}$, giving exact covariance $1/54$, variances $1/9$ and $25/324$, and exact correlation $+1/5 = +0.200000$ (empirical $+0.199786$). In \texttt{verify\_paper7.py}, the $\gcd \in \{1, 2\}$ criterion is verified exhaustively across $2{,}016$ pairs ($2 \le b_1 < b_2 \le 65$) and $286$ triples ($2 \le b_1 < b_2 < b_3 \le 14$)---$2{,}302$ cases with $0$ exceptions (Table~\ref{tab:vectorial}).
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Verification of Theorem~\ref{thm:vectorial}(1)--(2) on primes $p \le 200{,}000$: exact $\F_2$-ranks, populated corners ($0$ forbidden), exact CRT lattice sizes $\varphi(L)$ versus $\prod \varphi(b_i)$, and observed frequency ranges versus theory.}\label{tab:vectorial}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Operator & Base vector $\mathbf{b}$ & Dim / Mod & Exact target & Primes $n$ & Emp.\ freq.\ range & Theory \\
+\midrule
+$\mathbf{N}_{\mathbf{b}}^{(1/2)}$ & $(2, 3, 5)$ & $d=3,\, r=3$ & $8/8$ corners & $17{,}981$ & $[0.12235,\, 0.12608]$ & $1/8 = 0.12500$ \\
+$\mathbf{N}_{\mathbf{b}}^{(1/2)}$ & $(2, 3, 6)$ & $d=3,\, r=2$ & $4/8$ corners & $17{,}982$ & $[0.24753,\, 0.25170]$ & $1/4 = 0.25000$ \\
+$\mathbf{N}_{\mathbf{b}}^{(1/2)}$ & $(2,3,5,6,10,15,30)$ & $d=7,\, r=3$ & $8/128$ corners & $17{,}981$ & $[0.12235,\, 0.12608]$ & $1/8 = 0.12500$ \\
+$\mathbf{N}_{\mathbf{b}}^{(1/2)}$ & $(2, 4, 8)$ & $d=3,\, r=1$ & $2/8$ corners & $17{,}983$ & $[0.49919,\, 0.50081]$ & $1/2 = 0.50000$ \\
+$\mathbf{N}_{\mathbf{b}}^{(1/2)}$ & $(4, 9)$ & $d=2,\, r=0$ & $1/4$ corners & $17{,}982$ & $[1.00000,\, 1.00000]$ & $1 = 1.00000$ \\
+\midrule
+$\mathbf{N}_{\mathbf{b}}^{(-1)}$ & $(2, 3)$ & $L=6$ & $2/2$ pts (full) & $17{,}982$ & $[0.49983,\, 0.50017]$ & $1/2 = 0.50000$ \\
+$\mathbf{N}_{\mathbf{b}}^{(-1)}$ & $(3, 5)$ & $L=15$ & $8/8$ pts (full) & $17{,}982$ & $[0.12368,\, 0.12613]$ & $1/8 = 0.12500$ \\
+$\mathbf{N}_{\mathbf{b}}^{(-1)}$ & $(4, 6)$ & $L=12$ & $4/4$ pts (full) & $17{,}982$ & $[0.24869,\, 0.25114]$ & $1/4 = 0.25000$ \\
+$\mathbf{N}_{\mathbf{b}}^{(-1)}$ & $(6, 9)$ & $L=18$ & $6/12$ pts (proper) & $17{,}982$ & $[0.16628,\, 0.16694]$ & $1/6 = 0.16667$ \\
+$\mathbf{N}_{\mathbf{b}}^{(-1)}$ & $(2, 3, 5)$ & $L=30$ & $8/8$ pts (full) & $17{,}981$ & $[0.12369,\, 0.12613]$ & $1/8 = 0.12500$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Kummer characterization of maximal $\F_2$-rank $r = d$]\label{thm:maximal-rank}
+Let $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and let $E(\mathbf{b}) \in \F_2^{d \times s}$
+be the exponent-parity matrix whose $(i, j)$ entry is $v_{q_j}(b_i) \bmod 2$ across the prime
+divisors $\{q_1, \dots, q_s\}$ dividing $\prod_{i=1}^d b_i$. The following are equivalent:
+\begin{enumerate}
+  \item The corner rank in Theorem~\ref{thm:vectorial}(1) is maximal: $r = \rank_{\F_2}(\mathbf{b}) = d$,
+    so $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ populates all $2^d$ corners of $\{0, 1\}^d$ with equal
+    limiting density $2^{-d}$.
+  \item The classes $[b_1], \dots, [b_d]$ are $\F_2$-linearly independent in $\Q^\times / (\Q^\times)^2$,
+    i.e.\ $\prod_{i=1}^d b_i^{\varepsilon_i} \in (\Q^\times)^2$ with $\varepsilon_i \in \{0, 1\}$ implies
+    $\varepsilon_1 = \dots = \varepsilon_d = 0$.
+  \item The multiquadratic extension $K_{\mathbf{b}} := \Q(\sqrt{b_1}, \dots, \sqrt{b_d})$ has
+    maximal degree $[K_{\mathbf{b}} : \Q] = 2^d$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $b_i > 0$, unique prime factorization gives $\prod_{i=1}^d b_i^{\varepsilon_i} \in (\Q^\times)^2
+\iff \sum_{i=1}^d \varepsilon_i v_{q_j}(b_i) \equiv 0 \pmod 2$ for all $1 \le j \le s$, proving
+$(1) \iff (2)$. By Kummer theory over $\Q$ (and Besicovitch's linear-independence theorem for
+fractional powers~\cite{Be40}, whose quadratic case governs square roots of distinct squarefree
+integers), the subfields $\Q(\sqrt{b_i})$ generate an elementary
+abelian $2$-extension $K_{\mathbf{b}}/\Q$ whose Galois group $\Gal(K_{\mathbf{b}}/\Q) \cong \F_2^r$
+is dual to the $\F_2$-subspace spanned by $[b_1], \dots, [b_d]$ in $\Q^\times/(\Q^\times)^2$, giving
+$[K_{\mathbf{b}}:\Q] = 2^r$ and hence $(2) \iff (3)$. When $r = d$, every sign vector
+$(\eta_1, \dots, \eta_d) \in \{\pm 1\}^d$ is realized by a unique $\sigma \in \Gal(K_{\mathbf{b}}/\Q)$,
+and Chebotarev's density theorem (or Dirichlet's theorem via quadratic reciprocity) gives limiting
+density $2^{-d}$ at every corner.
+\end{proof}
+
+\begin{corollary}[Signed-base extension]\label{cor:sign-disjointness}
+Let $\mathbf{b} = (b_1, \dots, b_d) \in (\Z \setminus \{0, \pm 1\})^d$ allow negative bases, and let
+$K_{\mathbf{b}} := \Q(\sqrt{b_1}, \dots, \sqrt{b_d})$. Since $\Q(i) \cap \R = \Q$, the field
+$\Q(i)$ is unconditionally linearly disjoint from $\Q(\sqrt{|b_1|}, \dots, \sqrt{|b_d|})$, so
+$[-1] \in \Q^\times/(\Q^\times)^2$ is $\F_2$-independent of the positive squarefree parts
+$[|b_1|], \dots, [|b_d|]$. Consequently, appending the sign column $v_{-1}(b_i) := \1_{b_i < 0}$ to
+$E(|\mathbf{b}|)$ preserves the exact equivalence $r = d \iff [K_{\mathbf{b}} : \Q] = 2^d$, and
+strictly increases the $\F_2$-rank by $1$ whenever $(v_{-1}(b_i))_{i=1}^d$ is not in the column
+space of $E(|\mathbf{b}|)$ (i.e.\ when $-1$ is independent of the positive generators' squarefree
+parts, as for $\mathbf{b} = (-2, 2)$ where $[K_{\mathbf{b}}:\Q] = 4$).
+\end{corollary}
+
+\begin{proof}
+Under the decomposition $\Q^\times / (\Q^\times)^2 \cong \F_2 \oplus \bigoplus_q \F_2$ separating the
+sign class $[-1]$ from prime-valuation parities, appending the sign bit $v_{-1}(b_i) \in \F_2$
+extends the $\F_2$-linear independence criterion of Theorem~\ref{thm:maximal-rank} verbatim to
+arbitrary nonzero integer bases.
+\end{proof}
+
+% ===========================================================================
+\section{Composite \texorpdfstring{$k$}{k}-Torsion Kernels, Divisibility Monotonicity, and Half-Exponent Parity}\label{sec:kth}
+% ===========================================================================
+
+Although $N_b^{[k]}(p) = N_b(p)$ on primes by Proposition~\ref{prop:fermat-prime-reduction}, replacing $n$ by $n^k$ in the exponent alters the composite Fermat--CRT kernel via $k$-torsion subgroups of $(\Z/d\Z)^\times$.
+
+\begin{theorem}[Composite $k$-th Power Fermat--CRT Law, $k$-Torsion Kernels, and Monotonicity]\label{thm:kth-power}
+Fix $b \ge 2$ and an integer power $k \ge 1$.
+\begin{enumerate}
+  \item \emph{(Composite Fermat--CRT identity)} For any composite $n = mp$ with $m \ge 1$ and $p$ prime satisfying $p \nmid bm$, define $j_b^{[k]}(m, p) \in \{0, 1, \dots, m - 1\}$ uniquely by
+    \[
+      j_b^{[k]}(m, p) \cdot p \equiv b^{m^k p^k} - b^{m^k} \pmod m.
+    \]
+    Then
+    \begin{equation}\label{eq:kth-crt}
+      N_b^{[k]}(mp) = \left\{\frac{j_b^{[k]}(m, p)}{m} + \frac{b^{m^k}}{mp}\right\}.
+    \end{equation}
+    In particular, whenever $m^k \not\equiv m \pmod{\ord_p(b)}$, the modulo-$p$ seed shifts from $b^m \bmod p$ ($k=1$) to $b^{m^k} \bmod p$.
+  \item \emph{($k$-torsion kernel density and cofactor bias)} Write $m = s \cdot u$ with $s = s_b(m)$ and $u = u_b(m)$, let $\omega := \ord_u(b)$, $L := \lcm(m, \omega)$, $d_b^{[k]}(m) := \omega / \gcd(\omega, m^k)$, and define the $k$-torsion kernel
+    \[
+      K_k(d) := \bigl\{r \in (\Z/d\Z)^\times : r^k \equiv 1 \pmod d\bigr\}.
+    \]
+    Then over $r \in (\Z/L\Z)^\times$, the zero density $\rho_b^{[k]}(m) := \frac{1}{\varphi(L)}\#\{r : j_b^{[k]}(m, r) = 0\}$ is
+    \begin{equation}\label{eq:kth-rho}
+      \rho_b^{[k]}(m) = \frac{\bigl|K_k\bigl(d_b^{[k]}(m)\bigr)\bigr|}{\varphi\bigl(d_b^{[k]}(m)\bigr)},
+    \end{equation}
+    and whenever $\gcd(u, d_b^{[k]}(m)) \mid 2$, the cofactor mean $\mu_b^{[k]}(m) := \frac{1}{\varphi(L)}\sum_{r \in (\Z/L\Z)^\times} \frac{j_b^{[k]}(m, r)}{m}$ satisfies
+    \begin{equation}\label{eq:kth-bias}
+      \frac{1}{2} - \mu_b^{[k]}(m) = \frac{\rho_b^{[k]}(m)}{2} = \frac{\bigl|K_k\bigl(d_b^{[k]}(m)\bigr)\bigr|}{2\,\varphi\bigl(d_b^{[k]}(m)\bigr)}.
+    \end{equation}
+  \item \emph{(Divisibility monotonicity)} Whenever $k \mid \ell$, we have $d_b^{[\ell]}(m) \mid d_b^{[k]}(m)$ and the lifted torsion zero-loci $\widetilde{K}_k := \{r \in (\Z/\omega\Z)^\times : d_b^{[k]}(m) \mid (r^k - 1)\}$ satisfy $\widetilde{K}_k \subseteq \widetilde{K}_\ell$ (reducing to $K_k(\omega) \subseteq K_\ell(\omega)$ whenever $\gcd(\omega, m) = 1$). Consequently,
+    \begin{equation}\label{eq:kth-div-mono}
+      \rho_b^{[k]}(m) \le \rho_b^{[\ell]}(m),
+    \end{equation}
+    and whenever $\gcd(u, d_b^{[k]}(m)) \mid 2$, one also has $\gcd(u, d_b^{[\ell]}(m)) \mid 2$ and hence $\frac{1}{2} - \mu_b^{[k]}(m) \le \frac{1}{2} - \mu_b^{[\ell]}(m)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Since $p \nmid b$, Proposition~\ref{prop:fermat-prime-reduction} yields $p^k \equiv 1 \pmod{p-1}$ for odd $p$ (and $b^{m^k 2^k} \equiv b^{m^k} \pmod 2$), so $b^{m^k p^k} \equiv b^{m^k} \pmod p$. Setting $R := b^{m^k} + j_b^{[k]}(m, p) \cdot p$, we have $R \equiv b^{m^k} \equiv b^{m^k p^k} \pmod p$ and $R \equiv b^{m^k p^k} \pmod m$. By CRT, $b^{m^k p^k} \equiv R \pmod{mp}$; dividing by $mp$ and taking fractional parts gives~\eqref{eq:kth-crt}.
+
+(2) By Lemma~2.1 of~\cite{LP26d}, $s \mid b^m \mid b^{m^k}$ (since $m^k \ge m$ for $k \ge 1$), and $s \mid b^{m^k r^k}$. Since $\gcd(r, s) = 1$, $s \mid j_b^{[k]}(m, r)$, so writing $j_b^{[k]}(m, r) = s \cdot j'(r)$ with $j'(r) \in \{0, \dots, u-1\}$, we have
+\[
+  j_b^{[k]}(m, r) = 0
+  \iff u \mid b^{m^k}\bigl(b^{m^k(r^k - 1)} - 1\bigr)
+  \iff \omega \mid m^k(r^k - 1)
+  \iff d_b^{[k]}(m) \mid (r^k - 1).
+\]
+Because $d_b^{[k]}(m) \mid \omega \mid L$, the surjection $(\Z/L\Z)^\times \to (\Z/d_b^{[k]}(m)\Z)^\times$ has uniform fibers, so the preimage of $K_k(d_b^{[k]}(m))$ has exact density $|K_k(d_b^{[k]}(m))|/\varphi(d_b^{[k]}(m))$, proving~\eqref{eq:kth-rho}. Moreover, $b^{m^k r^k} - b^{m^k} \bmod u$ depends only on $r \bmod d_b^{[k]}(m)$. When $g := \gcd(u, d_b^{[k]}(m)) \mid 2$, on every non-kernel coset $r \equiv a \pmod{d_b^{[k]}(m)}$ ($a \notin K_k(d_b^{[k]}(m))$), the CRT involution $(z \bmod u,\, a \bmod d_b^{[k]}(m)) \mapsto (-z \bmod u,\, a \bmod d_b^{[k]}(m))$ pairs $j'(r) \in \{1, \dots, u-1\}$ with $u - j'(r)$, giving exact average $\frac{1}{2}$ off $K_k(d_b^{[k]}(m))$ and $0$ on $K_k(d_b^{[k]}(m))$, establishing~\eqref{eq:kth-bias}.
+
+(3) If $k \mid \ell$, then $m^k \mid m^\ell$, so $\gcd(\omega, m^k) \mid \gcd(\omega, m^\ell)$ and $d_b^{[\ell]}(m) \mid d_b^{[k]}(m)$. Since $(r^k - 1) \mid (r^\ell - 1)$ for all $r \in \Z$, every $r \in \widetilde{K}_k$ satisfies $d_b^{[\ell]}(m) \mid d_b^{[k]}(m) \mid (r^k - 1) \mid (r^\ell - 1)$, giving $\widetilde{K}_k \subseteq \widetilde{K}_\ell$ and hence~\eqref{eq:kth-div-mono}. Finally, $d_b^{[\ell]}(m) \mid d_b^{[k]}(m)$ preserves $\gcd(u, d_b^{[\cdot]}(m)) \mid 2$, yielding bias monotonicity via~\eqref{eq:kth-bias}.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Exact $k$-torsion amplification of $(\rho_b^{[k]}(m),\, \frac{1}{2} - \mu_b^{[k]}(m))$ across $k \in \{1, 2, 3\}$ and $b \in \{2, 3, 10\}$, together with the finite-$M$ bias sum $C_b^{[k]}(51) = \sum_{m=1}^{50}(\frac{1}{2} - \mu_b^{[k]}(m))/m$ and finite-$N$ empirical global mean $M_b^{[k]}(10^5)$.}\label{tab:kth-shift}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$b$ & $m$ & $k=1$ $(\rho, \text{bias})$ & $k=2$ $(\rho, \text{bias})$ & $k=3$ $(\rho, \text{bias})$ & $k$ & $C_b^{[k]}(51)$ \emph{[exact]} & $M_b^{[k]}(10^5)$ \emph{[emp]} \\
+\midrule
+$2$ & $5$ & $(1/2,\, 1/4)$ & $(1,\, 1/2)$ & $(1/2,\, 1/4)$ & $1$ & $1.810711$ & $0.345698$ \\
+$2$ & $13$ & $(1/4,\, 1/8)$ & $(1,\, 1/2)$ & $(1/4,\, 1/8)$ & $2$ & $2.097763$ & $0.399860$ \\
+$2$ & $19$ & $(1/6,\, 1/12)$ & $(1/3,\, 1/6)$ & $(1/2,\, 1/4)$ & $3$ & $1.840224$ & $0.419190$ \\
+$2$ & $37$ & $(1/12,\, 1/24)$ & $(1/3,\, 1/6)$ & $(1/4,\, 1/8)$ & & & \\
+\midrule
+$3$ & $7$ & $(1/2,\, 1/4)$ & $(1,\, 1/2)$ & $(1/2,\, 1/4)$ & $1$ & $1.819049$ & $0.367632$ \\
+$3$ & $19$ & $(1/6,\, 1/12)$ & $(1/3,\, 1/6)$ & $(1/2,\, 1/4)$ & $2$ & $2.089155$ & $0.412767$ \\
+$3$ & $37$ & $(1/6,\, 1/12)$ & $(1/3,\, 1/6)$ & $(1/2,\, 1/4)$ & $3$ & $1.852553$ & $0.430285$ \\
+\midrule
+$10$ & $7$ & $(1/2,\, 1/4)$ & $(1,\, 1/2)$ & $(1/2,\, 1/4)$ & $1$ & $1.980370$ & $0.399479$ \\
+$10$ & $19$ & $(1/6,\, 1/12)$ & $(1/3,\, 1/6)$ & $(1/2,\, 1/4)$ & $2$ & $2.139415$ & $0.434615$ \\
+$10$ & $37$ & $(1/2,\, 1/4)$ & $(1,\, 1/2)$ & $(1/2,\, 1/4)$ & $3$ & $2.009369$ & $0.446020$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Divisibility-ordered torsion amplification vs.\ covered-window compression]\label{rem:kth-competing}
+Table~\ref{tab:kth-shift} exposes a finite-versus-asymptotic competition. On any fixed cofactor $m$ (for $N > b^{m^k}$), Theorem~\ref{thm:kth-power}(3) guarantees monotonicity along divisibility chains $k \mid \ell$ (verified across all $5{,}280$ strict inclusions in $\{1, 2, 3, 4, 6, 12\}$ for $b \in \{2, 3, 5, 10\}$, $1 \le m \le 110$). Across non-divisible pairs, bias is \emph{not} monotone: at $b = 2, m = 37$ ($\ord_{37}(2) = 36$), $K_2(36) = \{\pm 1, \pm 17\}$ gives $1/6$ ($k=2$), whereas $K_3(36) = \{1, 13, 25\}$ drops to $1/8$ ($k=3$, $2 \nmid 3$), before $K_6(36) = (\Z/36\Z)^\times$ reaches $1/2$ at $k=6$. Meanwhile, at finite $N = 10^5$, the non-wrap-around range shrinks to $m < (\log_b N)^{1/k}$ (from $m \le 16$ at $k=1$ to $m \le 2$ at $k=3$ for $b=2$), moving $M_b^{[k]}(10^5)$ upward toward $\frac{1}{2}$ even though $C_b^{[2]}(51)$ and $C_b^{[3]}(51)$ exceed $C_b^{[1]}(51)$.
+\end{remark}
+
+\begin{theorem}[Limiting moments and variance of $N_b^{[k]}$ on primes and cofactors]\label{thm:kth-variance}
+Fix $b \ge 2$ and $k \ge 1$.
+\begin{enumerate}
+  \item \emph{(Vanishing prime variance)} Over prime inputs $p \nmid b$, $N_b^{[k]}(p) = b/p \to 0$,
+    so both the limiting prime mean and prime variance vanish: $\mu_{\mathrm{prime}}(N_b^{[k]}) = 0$
+    and $\operatorname{Var}_{\mathrm{prime}}(N_b^{[k]}) = 0$ (explicitly,
+    $\frac{1}{\pi(X)}\sum_{p \le X} N_b^{[k]}(p)^2 = O(b^2 (\ln X)/X)$).
+  \item \emph{(Composite cofactor moments and variance)} For any cofactor $m \ge 2$ with
+    $\gcd(b, m) = 1$, write $L_k := \lcm(m, \ord_m(b))$ and
+    $j_b^{[k]}(m, r) := \bigl(b^{(mr)^k} - b^{m^k}\bigr) r^{-1} \bmod m \in \{0, \dots, m-1\}$.
+    Over primes $p \nmid bm$, the limiting $t$-th moment and variance are
+    \[
+      \lim_{X \to \infty} \frac{1}{\pi(X)} \sum_{\substack{p \le X,\, p > b^{m^k}}} N_b^{[k]}(mp)^t
+      = \frac{1}{\varphi(L_k)} \sum_{r \in (\Z/L_k\Z)^\times} \left(\frac{j_b^{[k]}(m, r)}{m}\right)^t,
+    \]
+    with
+    \[
+      \operatorname{Var}\bigl(N_b^{[k]}(mp)\bigr)
+      = \frac{1}{\varphi(L_k)}\sum_{r \in (\Z/L_k\Z)^\times} \left(\frac{j_b^{[k]}(m, r)}{m}\right)^2 - \mu_b^{[k]}(m)^2.
+    \]
+    Whenever $\gcd(u_b(m), d_b^{[k]}(m)) \mid 2$,
+    $\mu_b^{[k]}(m) = \frac{1-\rho}{2}$ (Theorem~\ref{thm:kth-power}(2)), and for prime $m$ with
+    $d_b^{[k]}(m) = m - 1$ the variance is given by the exact closed form
+    \[
+      \operatorname{Var}\bigl(N_b^{[k]}(mp)\bigr)
+      = \frac{(1-\rho)(1+3\rho)}{12} - \frac{1-\rho}{6m}.
+    \]
+  \item \emph{(Sharpness counterexample)} The condition $\gcd(u_b(m), d_b^{[k]}(m)) \mid 2$ is
+    sharp: at $(b, k, m) = (2, 1, 3005)$ ($\ord_{3005}(2) = 100$, $\gcd(3005, 100) = 5$), the
+    zero-residue density is $\rho = \frac{1}{8}$ (giving $\frac{1-\rho}{2} = \frac{7}{16}$),
+    whereas exact summation over $(\Z/300500\Z)^\times$ yields $\mu_2^{[1]}(3005) = \frac{2}{5} \ne \frac{7}{16}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows immediately from Proposition~\ref{prop:fermat-prime-reduction} ($N_b^{[k]}(p) = b/p$
+for $p > b$) and $\sum_{p \le X} p^{-2} = O(1)$, $\pi(X) \sim X / \ln X$. For~(2), by
+Theorem~\ref{thm:kth-power}(1), $N_b^{[k]}(mp) = j_b^{[k]}(m, p \bmod L_k)/m + b^{m^k}/(mp)$ for
+all primes $p > b^{m^k}$, and Dirichlet's theorem gives equidistribution over $(\Z/L_k\Z)^\times$;
+when $m$ is prime and $d_b^{[k]}(m) = m - 1$, the nonzero values $j/m$ ($j \neq 0$) are uniform
+over the $(m-1)$ nonzero units $\{1, \dots, m-1\}$ modulo~$m$, each occurring with weight
+$(1-\rho)/(m-1)$, giving exact second moment
+\[
+  \frac{1-\rho}{m-1}\sum_{j=1}^{m-1}\left(\frac{j}{m}\right)^2
+  = \frac{(1-\rho)(2m-1)}{6m}
+  = \frac{1-\rho}{3} - \frac{1-\rho}{6m}
+\]
+and exact variance $\frac{1-\rho}{3} - \frac{1-\rho}{6m} - \frac{(1-\rho)^2}{4} = \frac{(1-\rho)(1+3\rho)}{12} - \frac{1-\rho}{6m}$.
+Part~(3) is verified by exact \texttt{Fraction} summation over the $\varphi(60100) = 24{,}000$ units of
+$(\Z/60100\Z)^\times$ (since $\lcm(3005, 100) = 60{,}100$) in \texttt{verify\_paper7.py}.
+\end{proof}
+
+\begin{proposition}[Composite Half-Exponent Parity Law]\label{prop:half-comp}
+Let $b \ge 2$, $k \ge 1$, and let $p \nmid 2bk$ be an odd prime. Then
+\[
+  b^{\lfloor kp/2 \rfloor} \equiv \begin{cases}
+    b^{k/2} \pmod p & \text{if } k \text{ is even,} \\
+    \left(\dfrac{b}{p}\right) b^{(k-1)/2} \pmod p & \text{if } k \text{ is odd.}
+  \end{cases}
+\]
+\end{proposition}
+
+\begin{proof}
+If $k = 2m$, $\lfloor kp/2 \rfloor = mp$ and Fermat's Little Theorem yields $b^{mp} \equiv b^m \pmod p$. If $k = 2m + 1$, $\lfloor kp/2 \rfloor = mp + (p-1)/2$, so $b^{\lfloor kp/2 \rfloor} \equiv b^m \cdot b^{(p-1)/2} \equiv \left(\frac{b}{p}\right) b^{(k-1)/2} \pmod p$.
+\end{proof}
+
+In \texttt{verify\_paper7.py}, Theorem~\ref{thm:half-qr} is verified against \texttt{ceexp.legendre} and \texttt{ten\_is\_square\_mod} on $16{,}562$ odd prime pairs ($p \le 25{,}000$), Proposition~\ref{prop:half-comp} is verified on $9{,}223$ composite tuples ($n \le 5{,}000$), and on $3 \le p \le 200{,}000$ ($17{,}983$ primes) non-square bases $b \in \{2, 3, 5, 10\}$ achieve empirical prime variances $0.249885$--$0.249895$ (versus $\frac{1}{4}$), while square bases $b \in \{4, 9\}$ achieve $0.000011$ and $0.000005$ (versus $0$).
+
+% ===========================================================================
+\section{Quadratic-Unit Discriminant Bridge to Dickson, Engel, and Pierce Orbits}\label{sec:bridge}
+% ===========================================================================
+
+The half-exponent operator of Theorem~\ref{thm:half-qr} directly classifies Frobenius splitting in quadratic trace recurrences arising from Paper~6.
+
+\begin{proposition}[Discriminant Bridge to Dickson, Engel, and Pierce Trace Recurrences]\label{prop:discriminant-bridge}
+Fix an integer $C \in \Z$ with $|C| \ge 3$ and discriminant $\Delta := C^2 - 4 \ge 5$, and let $p \nmid 2\Delta$ be an odd prime. Let $t \in \F_{p^2}^\times$ be a root of $T^2 - CT + 1 = 0$ (so $t + t^{-1} = C$ in $\F_{p^2}$), and let $D_n(x, 1) \in \Z[x]$ denote the $n$-th Dickson polynomial of the first kind~\cite{LMT93}, characterized by $D_n(t + t^{-1}, 1) = t^n + t^{-n}$, which generates the Paper~6 Engel trace recurrence $C_{k+1} = C_k^2 - 2$ ($C_1 = C$, hence $C_k = D_{2^{k-1}}(C, 1)$ for $k \ge 1$) and Pierce trace recurrence $D_{k+1} = D_k^3 - 3D_k$ ($D_1 = C$, hence $D_k = D_{3^{k-1}}(C, 1)$ for $k \ge 1$). Then:
+\begin{enumerate}
+  \item In the splitting field $\F_{p^2}^\times$,
+    \begin{equation}\label{eq:discriminant-bridge}
+      t^{p - \left(\frac{\Delta}{p}\right)} = 1 \qquad\text{and}\qquad t^{p + \left(\frac{\Delta}{p}\right)} \neq 1,
+    \end{equation}
+    so the multiplicative order $\ord_{\F_{p^2}^\times}(t)$ governing the modular Engel and Pierce trace orbits divides $p - 1$ when $\left(\frac{\Delta}{p}\right) = +1$ and divides $p + 1$ when $\left(\frac{\Delta}{p}\right) = -1$ (and never divides both), recovering Lehmer's divisibility law~\cite{Le30} for the Lucas sequence $U_n(C, 1) = (t^n - t^{-n})/(t - t^{-1})$ (whose rank of apparition satisfies $U_n \equiv 0 \pmod p \iff t^{2n} = 1$, whereas the companion trace $V_n(C, 1) = D_n(C, 1) = t^n + t^{-n}$ satisfies $V_n \equiv 0 \pmod p \iff t^{2n} = -1$ and need not vanish modulo $p$, e.g., $C = 3$, $p = 11$, where $\ord(t) = 5$ and $V_n \bmod 11$ cycles through $2, 3, 7, 7, 3$).
+  \item Equivalently, the half-exponent prime signal $N_\Delta^{(1/2)}(p)$ of Theorem~\ref{thm:half-qr} classifies the exact split/inert trace-order regime:
+    \begin{align*}
+      N_\Delta^{(1/2)}(p) = \frac{1}{p}
+      &\iff \left(\frac{\Delta}{p}\right) = +1
+       \iff \ord(t) \mid (p - 1)
+       \iff D_{p-1}(C, 1) \equiv 2 \pmod p, \\
+      N_\Delta^{(1/2)}(p) = 1 - \frac{1}{p}
+      &\iff \left(\frac{\Delta}{p}\right) = -1
+       \iff \ord(t) \mid (p + 1)
+       \iff D_{p+1}(C, 1) \equiv 2 \pmod p.
+    \end{align*}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) The quadratic polynomial $f_C(T) := T^2 - CT + 1 \in \F_p[T]$ has discriminant $\Delta = C^2 - 4 \not\equiv 0 \pmod p$, so its roots $t, t^{-1} \in \F_{p^2}^\times$ are distinct; in particular $t^2 \neq 1$, whence $\ord(t) \ge 3$. The Frobenius automorphism $\mathrm{Frob}_p : x \mapsto x^p$ on $\F_{p^2}$~\cite{LN97} permutes $\{t, t^{-1}\}$:
+\begin{itemize}
+  \item If $\left(\frac{\Delta}{p}\right) = +1$, then $\sqrt{\Delta} \in \F_p$, so $t = (C \pm \sqrt{\Delta})/2 \in \F_p^\times$, giving $t^p = t$ and hence $t^{p-1} = 1$.
+  \item If $\left(\frac{\Delta}{p}\right) = -1$, then $f_C$ is irreducible over $\F_p$, so $t \notin \F_p$ and $\mathrm{Frob}_p(t) = t^p = t^{-1}$, giving $t^{p+1} = 1$.
+\end{itemize}
+Thus $t^{p - (\Delta/p)} = 1$, i.e., $\ord(t) \mid \bigl(p - (\Delta/p)\bigr)$. Since $\gcd(p - 1, p + 1) = 2$ while $\ord(t) \ge 3$, $\ord(t)$ cannot divide $p + (\Delta/p)$, proving $t^{p + (\Delta/p)} \neq 1$. Because $C_k = D_{2^{k-1}}(C, 1) = t^{2^{k-1}} + t^{-2^{k-1}}$ and $D_k = D_{3^{k-1}}(C, 1) = t^{3^{k-1}} + t^{-3^{k-1}}$ in $\F_p$ ($k \ge 1$) by the Dickson composition identity $D_m(D_n(x, 1), 1) = D_{mn}(x, 1)$~\cite{LMT93,LN97}, both modular orbits are determined by $2^{k-1}, 3^{k-1} \bmod \ord(t)$ up to sign.
+
+(2) The first equivalence in each line is Theorem~\ref{thm:half-qr}(1). For any $n \ge 1$, the identity $(t^n - 1)^2 = t^n(t^n + t^{-n} - 2) = t^n\bigl(D_n(C, 1) - 2\bigr)$ in $\F_{p^2}$ shows that $D_n(C, 1) \equiv 2 \pmod p \iff t^n = 1 \iff \ord(t) \mid n$. Applying this to $n = p \mp 1$ and combining with~\eqref{eq:discriminant-bridge} completes the proof.
+\end{proof}
+
+\begin{remark}[Chebyshev functional graphs and joint Engel--Pierce periods]\label{rem:gassert}
+The functional graphs of Chebyshev and Dickson maps ($D_n(2x, 1) = 2T_n(x)$, where $T_n$ denotes the $n$-th Chebyshev polynomial of the first kind~\cite{Ri90}) over finite fields $\F_p$~\cite{LN97} have been analyzed structurally by Gassert~\cite{Gas12}. Within the Paper~6 $\times$ Paper~7 bridge, fixing a quadratic trace $C \ge 3$ and varying $p$ couples squaring ($C_k = D_{2^{k-1}}(C,1)$) and cubing ($D_k = D_{3^{k-1}}(C,1)$) on $\langle t \rangle \le \F_{p^2}^\times$; e.g., at $(C, p) = (3, 7)$ ($\Delta = 5$, inert, $\ord(t) \mid 8$), the Engel orbit hits a fixed point after three steps while the Pierce orbit enters a $2$-cycle immediately. In \texttt{verify\_paper7.py}, Proposition~\ref{prop:discriminant-bridge} (including~\eqref{eq:discriminant-bridge}, the Dickson trace criterion, and iterative Engel/Pierce checks for $1 \le k \le 5$) is verified across all $2{,}974/2{,}974$ admissible $(C, p)$ pairs with $3 \le C \le 20$ and odd $p \le 1{,}000$ ($1{,}414$ split, $1{,}560$ inert).
+\end{remark}
+
+% ===========================================================================
+\section{Certified Operator Constants via \texttt{ceexp} and Reproducibility}\label{sec:ceexp}
+% ===========================================================================
+
+Because the half-exponent prime indicator generates an infinite deterministic binary stream governed by Theorem~\ref{thm:half-qr}, it defines natural operator-encoded real constants suitable for high-precision interval certification in \texttt{ceexp}~\cite{LP26}.
+
+\begin{definition}[Half-exponent Legendre binary constants]\label{def:constants}
+Let $p_1 = 3 < p_2 = 5 < p_3 = 7 < \cdots$ be the sequence of all odd primes. For each non-square base $b \in \{2, 3, 5, 10\}$, define
+\[
+  \mathcal{L}_b := \sum_{k=1}^{\infty} \1\!\left[N_b^{(1/2)}(p_k) > \frac{1}{2}\right] 2^{-k} \in (0, 1).
+\]
+\end{definition}
+
+By Theorem~\ref{thm:half-qr}(1), $\mathcal{L}_b$ encodes the exact quadratic non-residue stream $\left(\frac{b}{p_k}\right) = -1$ over all odd primes ($p_k \nmid b$, with bit~$0$ at the finitely many odd $p_k \mid b$). Since $b \in \{2, 3, 5, 10\}$ is not a perfect square, infinitely many tail bits are $0$ and infinitely many are $1$ by Dirichlet's theorem. Consequently, truncating $\mathcal{L}_b$ to its first $N = 2{,}000$ odd primes ($p_1 = 3$ through $p_{2000} = 17{,}393$) with exact integer numerator $A_b(2000) \in \Z$ yields the strict dyadic rational enclosure
+\[
+  \frac{A_b(2000)}{2^{2000}} < \mathcal{L}_b < \frac{A_b(2000) + 1}{2^{2000}}
+\]
+of width $2^{-2000}$. Passing $[A_b(2000)/2^{2000},\, (A_b(2000)+1)/2^{2000}]$ to \texttt{certify\_rational\_interval} in \texttt{ceexp} and verifying each output with \texttt{verify\_certificate(cert, strict\_maximal=True)} certifies $20$ maximal expansion prefixes across all five built-in maps (\texttt{continued\_fraction}, \texttt{engel}, \texttt{pierce}, \texttt{luroth}, \texttt{greedy\_egyptian}), all returning \texttt{status="OK"} with reproducible SHA-256 digests (Table~\ref{tab:ceexp-certs}).
+
+\begin{table}[ht]
+\centering
+\caption{Certified maximal prefix lengths, leading terms, and \texttt{terms\_sha256} prefixes (first $12$ hex digits) for $\mathcal{L}_b$ ($b \in \{2, 3, 5, 10\}$) from $N = 2{,}000$ odd primes (width $2^{-2000}$) across all five \texttt{ceexp} maps, verified with \texttt{strict\_maximal=True}.}\label{tab:ceexp-certs}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Constant & \texttt{ceexp} map & Certified len & Leading terms & \texttt{terms\_sha256} (12-hex prefix) \\
+\midrule
+$\mathcal{L}_2$ & \texttt{continued\_fraction} & $580$ & $[0, 1, 5, 1, 6]$ & \texttt{45ff4fadf743} \\
+$\mathcal{L}_2$ & \texttt{engel} & $53$ & $[2, 2, 3, 4, 1240]$ & \texttt{3d95b2235181} \\
+$\mathcal{L}_2$ & \texttt{pierce} & $45$ & $[1, 6, 7, 8, 177]$ & \texttt{7bacaded6046} \\
+$\mathcal{L}_2$ & \texttt{luroth} & $672$ & $[2, 2, 3, 2, 1240]$ & \texttt{e35f1503990d} \\
+$\mathcal{L}_2$ & \texttt{greedy\_egyptian} & $9$ & $[2, 3, 48, 59487, 46699788213]$ & \texttt{ff0955348bdf} \\
+\midrule
+$\mathcal{L}_3$ & \texttt{continued\_fraction} & $578$ & $[0, 2, 2, 22, 4]$ & \texttt{5cf50b1687d7} \\
+$\mathcal{L}_3$ & \texttt{engel} & $52$ & $[3, 5, 38, 126, 215]$ & \texttt{a757d2c5f7cb} \\
+$\mathcal{L}_3$ & \texttt{pierce} & $60$ & $[2, 5, 56, 102, 104]$ & \texttt{674f0391b7c5} \\
+$\mathcal{L}_3$ & \texttt{luroth} & $699$ & $[3, 3, 3, 2, 2]$ & \texttt{94ae1c5f6e34} \\
+$\mathcal{L}_3$ & \texttt{greedy\_egyptian} & $9$ & $[3, 15, 566, 628832, 2546086877072]$ & \texttt{9f88c5cdce1a} \\
+\midrule
+$\mathcal{L}_5$ & \texttt{continued\_fraction} & $620$ & $[0, 1, 2, 10, 1]$ & \texttt{61905e86bbbe} \\
+$\mathcal{L}_5$ & \texttt{engel} & $43$ & $[2, 3, 17, 556, 708]$ & \texttt{1687b0a01969} \\
+$\mathcal{L}_5$ & \texttt{pierce} & $49$ & $[1, 3, 33, 36, 243]$ & \texttt{1e56955d4a11} \\
+$\mathcal{L}_5$ & \texttt{luroth} & $715$ & $[2, 3, 9, 3, 2]$ & \texttt{c32c05e8da11} \\
+$\mathcal{L}_5$ & \texttt{greedy\_egyptian} & $9$ & $[2, 6, 102, 56632, 897575006859]$ & \texttt{601948f200fe} \\
+\midrule
+$\mathcal{L}_{10}$ & \texttt{continued\_fraction} & $562$ & $[0, 4, 1, 1, 1]$ & \texttt{7788c0b88ef0} \\
+$\mathcal{L}_{10}$ & \texttt{engel} & $48$ & $[5, 12, 78, 141, 237]$ & \texttt{8cf01619e7a1} \\
+$\mathcal{L}_{10}$ & \texttt{pierce} & $53$ & $[4, 7, 13, 18, 100]$ & \texttt{4e9f7c0ae048} \\
+$\mathcal{L}_{10}$ & \texttt{luroth} & $700$ & $[5, 3, 39, 4, 5]$ & \texttt{829ae99e9078} \\
+$\mathcal{L}_{10}$ & \texttt{greedy\_egyptian} & $9$ & $[5, 60, 4647, 224428594, 66206785233748452]$ & \texttt{582961a6c63f} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every exact identity, torsion-kernel table, divisibility-monotonicity check, discriminant bridge verification, vectorial rank, full-lattice, and correlation check, empirical estimate, and full $64$-character SHA-256 \texttt{ceexp} interval certificate in this paper is reproduced deterministically from a clean checkout in under $10\,\mathrm{s}$ by running \texttt{PYTHONPATH=src python3 paper7/verify\_paper7.py} (with residue-table Legendre bit-stream generation taking $\approx 1\text{--}2\,\mathrm{ms}$ across all four bases and the $20$ strict-maximal \texttt{ceexp} certifications taking $\approx 0.03\,\mathrm{s}$).
+
+% ===========================================================================
+\section{Connections to Pseudorandom Number Generators}\label{sec:prng}
+% ===========================================================================
+
+The operators $N_b^{(1/2)}$, $\mathbf{N}_{\mathbf{b}}^{(1/2)}$, and $N_b^{[k]}$ connect directly to
+two classical families of number-theoretic pseudorandom generators:
+\begin{enumerate}
+  \item \emph{Legendre-sequence bitstreams and multi-base equidistribution:} Damg\r{a}rd~\cite{Da90}
+    introduced cryptographic pseudorandom bit generators from Legendre-symbol sequences
+    $\bigl(\left(\frac{a + j}{p}\right)\bigr)_{j \ge 0}$. In our framework, \texttt{ceexp}'s
+    \texttt{legendre\_bitstream} evaluates the threshold indicator $\mathbf{1}\{N_b^{(1/2)}(p) > 1/2\}
+    = \mathbf{1}\{\left(\frac{b}{p}\right) = -1\}$ across bases $\mathbf{b} = (b_1, \dots, b_d)$.
+    Theorem~\ref{thm:vectorial}(1) and Theorem~\ref{thm:maximal-rank} give an exact algebraic
+    design criterion: a $d$-base Legendre bitstream achieves exact uniform joint $d$-bit
+    equidistribution (density $2^{-d}$ per corner) if and only if $\rank_{\F_2}(\mathbf{b}) = d$;
+    any rank deficit $\delta = d - r > 0$ concentrates all prime outputs onto a $2^r$-element
+    coset subspace, inflating per-corner density by $2^\delta$ and creating an immediate
+    linear-algebraic distinguisher.
+  \item \emph{Power generators $x \mapsto x^k \bmod n$ and $k$-torsion statistical bias:}
+    Friedlander, Pomerance, and Shparlinski~\cite{FPS01} analyzed the period and distribution of the
+    power generator $x \mapsto x^k \bmod n$ (including the RSA and Blum--Blum--Shub regimes) via
+    Carmichael's function $\lambda(n)$ and subgroup torsion. Our $k$-torsion kernel
+    $K_k(d_b^{[k]}(m)) = \{u \in (\Z/d_b^{[k]}(m)\Z)^\times : u^k \equiv 1 \pmod{d_b^{[k]}(m)}\}$
+    in Theorems~\ref{thm:kth-power} and~\ref{thm:kth-variance} quantifies the exact arithmetic
+    statistical bias of $b^{n^k} \bmod n$ on composite moduli $n = mp$: the zero-residue spike
+    density $\rho = |K_k(d_b^{[k]}(m))|/\varphi(d_b^{[k]}(m))$, downward mean shift $\rho/2$, and
+    exact variance depend monotonically on $k$ along divisibility chains $k \mid \ell$.
+\end{enumerate}
+
+% ===========================================================================
+\section{Outlook and Open Directions}\label{sec:outlook}
+% ===========================================================================
+
+The operators analyzed in Sections~\ref{sec:inverse}--\ref{sec:bridge} open four natural structural extensions connecting Gaussian reciprocity, real-parameter analytic resonances, non-abelian Frobenius spectra, and $2$-adic arithmetic dynamics:
+\begin{enumerate}
+  \item \emph{Complex modular residue operators in $\Z[i]$ and Gaussian Frobenius splitting:}
+    For a Gaussian base $\beta = a + bi \in \Z[i]$ ($|\beta|^2 > 1$) and modulus $z \in \Z[i]\setminus\{0\}$, define $N_\beta^{\Z[i]}(z) := (\beta^{N(z)} \bmod z)/z$ with canonical coordinatewise reduction modulo $z$. Along odd rational primes $p \nmid N(\beta)$, the Frobenius endomorphism $w \mapsto w^p$ on $\Z[i]/(p)$ splits sharply by $p \bmod 4$: for split primes $p \equiv 1 \pmod 4$ ($\Z[i]/(p) \cong \F_p \times \F_p$), $\beta^p \equiv \beta \pmod p$ reduces to $\beta/p \to 0$, whereas for inert primes $p \equiv 3 \pmod 4$ ($\Z[i]/(p) \cong \F_{p^2}$), Frobenius acts as conjugation $\beta^p \equiv \bar{\beta} \equiv a - bi \pmod p$, reflecting the normalized imaginary component across~$1$ ($1 - b/p \to 1^-$ for $1 \le b < p$ under $[0, p)^2/p$ reduction). Passing to Gaussian-prime half-exponent operators $\beta^{(N(\pi)-1)/2} \bmod \pi$ links directly to quartic reciprocity in $\Z[i]$~\cite{IR90}.
+  \item \emph{Continuous fractional parameter $N_b^{(\alpha,\mathrm{lin})}(p)$ and bivariate $2$D spectra:}
+    Replacing $1/x$ ($x \in \Z_{\ge 2}$) in Theorem~\ref{thm:fractional} by a continuous exponent parameter $\alpha \in (0, 1]$ via $N_b^{(\alpha,\mathrm{lin})}(p) := (b^{\lfloor \alpha(p-1) \rfloor} \bmod p)/p$ produces a Thoma\'e-like resonance landscape: at every rational $\alpha = u/v$ ($\gcd(u, v) = 1$, $v \ge 2$), splitting primes $p \equiv 1 \pmod v$ restrict $b^{u(p-1)/v} \bmod p$ to $\mu_v(\F_p)$ and create point-mass spikes at $0$ governed by order-$v$ power-residue characters~\cite{IR90} alongside discrete residue-class clusters across $p \bmod v$, whereas irrational $\alpha \notin \Q$ disrupts periodic divisibility alignment and is expected to flatten the limiting prime measure toward $\mathrm{Uniform}[0, 1]$. Lifting simultaneously to two exponents $(\alpha_1, \alpha_2)$ and bases $(b_1, b_2)$ yields a bivariate $2$D operator in $[0, 1)^2$ governed at rational pairs $(u_1/v_1, u_2/v_2)$ by joint Galois extensions $\Q(\zeta_{\lcm(v_1, v_2)}, b_1^{1/v_1}, b_2^{1/v_2})/\Q$, generalizing the $\F_2^d$ corner law of Theorem~\ref{thm:vectorial}(1) to multi-cyclic torsion products $\mu_{v_1} \times \mu_{v_2}$.
+  \item \emph{Matrix modular-residue extensions in $\mathrm{GL}_2(\F_p)$ and $\mathrm{GL}_3(\F_p)$:}
+    Replacing scalar bases by integer matrices $A \in M_d(\Z)$ ($p \nmid \det A$) defines $N_A(p) := (A^p \bmod p)/p \in [0, 1)^{d \times d}$, directly lifting Proposition~\ref{prop:discriminant-bridge}'s companion matrix $A_C = \bigl(\begin{smallmatrix} C & -1 \\ 1 & 0 \end{smallmatrix}\bigr) \in \mathrm{SL}_2(\Z)$ ($\Delta = C^2 - 4$). For $A \in \mathrm{GL}_2(\F_p)$ with characteristic polynomial $\chi_A(T) = T^2 - \tau T + \delta$ and $\Delta = \tau^2 - 4\delta$, the half-exponent signal $N_\Delta^{(1/2)}(p)$ separates split Frobenius ($A^p \equiv A \pmod p$) from inert Frobenius ($A^p \equiv \tau I - A = \delta A^{-1} \pmod p$, $A^{p+1} \equiv \delta I \pmod p$). In $\mathrm{GL}_3(\F_p)$, $A^p \bmod p$ instead decomposes by the $S_3$ Frobenius cycle type $(1,1,1)$, $(1,2)$, or $(3)$ of $\chi_A$ (with $A^{p^2+p+1} \equiv (\det A)I \pmod p$ in the inert cubic case), bridging Proposition~\ref{prop:discriminant-bridge} to the cubic spectrum of Theorem~\ref{thm:fractional}.
+  \item \emph{Iterated $2$-adic descent orbit $p \mapsto (p+1)/2$ of $N_2^{(-1)}$:}
+    By Theorem~\ref{thm:inv-collapse}, every odd prime $p$ satisfies $N_2^{(-1)}(p) = \frac{1}{2} + \frac{1}{2p}$ with exact integer numerator $(2^{-1})^p \bmod p = (p+1)/2$. Iterating the numerator map $T_2(n) := (n + 1)/2$ from $n_0 = p$ yields $n_j - 1 = (p - 1)/2^j$ for $0 \le j \le v_2(p-1)$: the exact run length before hitting an even integer equals $v_2(p-1)$ (averaging to $2$ over primes by Dirichlet's theorem), while trajectories remaining prime at every step form reversed Cunningham chains of the second kind ($q_{j-1} = 2q_j - 1$). Extending to the full $2$-adic odd-part map $n \mapsto (n+1)/2^{v_2(n+1)}$ or iterating $n \mapsto (2^{-1})^n \bmod n$ directly on odd integers couples base-$2$ Fermat pseudoprime dynamics with $2$-adic valuation trees.
+\end{enumerate}
+
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding
+assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering
+assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
+proofs, certified interval computations, and scientific conclusions were independently verified and
+approved by the author, who takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{9}
+
+\bibitem{Be40}
+A.~S.~Besicovitch,
+\emph{On the linear independence of fractional powers of integers},
+J.\ London Math.\ Soc.\ \textbf{s1-15} (1940), 3--6. \doi{10.1112/jlms/s1-15.1.3}
+
+\bibitem{Da90}
+I.~B.~Damg\r{a}rd,
+\emph{On the randomness of {Legendre} and {Jacobi} sequences},
+in \emph{Advances in Cryptology --- {CRYPTO} '88}, Lecture Notes in Comput.\ Sci., vol.~403,
+Springer, New York, 1990, pp.~163--172. \doi{10.1007/0-387-34799-2_13}
+
+\bibitem{DFI95}
+W.~Duke, J.~B.~Friedlander, and H.~Iwaniec,
+\emph{Equidistribution of roots of a quadratic congruence to prime moduli},
+Ann.\ of Math.\ (2) \textbf{141} (1995), 423--441.
+\doi{10.2307/2118527}
+
+\bibitem{FPS01}
+J.~B.~Friedlander, C.~Pomerance, and I.~E.~Shparlinski,
+\emph{Period of the power generator and small values of {Carmichael's} function},
+Math.\ Comp.\ \textbf{70} (2001), no.~236, 1591--1605.
+\doi{10.1090/S0025-5718-00-01282-5}
+
+\bibitem{Gas12}
+T.~A.~Gassert,
+\emph{Chebyshev action on finite fields},
+preprint, \texttt{arXiv:1209.4396}, 2012.
+
+\bibitem{IR90}
+K.~Ireland and M.~Rosen,
+\emph{A Classical Introduction to Modern Number Theory},
+2nd ed., Graduate Texts in Mathematics, vol.~84, Springer, New York, 1990.
+\doi{10.1007/978-1-4757-2103-4}
+
+\bibitem{Le30}
+D.~H.~Lehmer,
+\emph{An extended theory of Lucas' functions},
+Ann.\ of Math.\ (2) \textbf{31} (1930), 419--448.
+\doi{10.2307/1968235}
+
+\bibitem{LMT93}
+R.~Lidl, G.~L.~Mullen, and G.~Turnwald,
+\emph{Dickson Polynomials},
+Pitman Monographs and Surveys in Pure and Applied Mathematics, vol.~65, Longman Scientific \& Technical, Harlow, 1993.
+
+\bibitem{LN97}
+R.~Lidl and H.~Niederreiter,
+\emph{Finite Fields},
+2nd ed., Encyclopedia of Mathematics and Its Applications, vol.~20, Cambridge University Press, Cambridge, 1997.
+\doi{10.1017/CBO9780511525926}
+
+\bibitem{LO77}
+J.~C.~Lagarias and A.~M.~Odlyzko,
+\emph{Effective versions of the {Chebotarev} density theorem},
+in \emph{Algebraic Number Fields: $L$-functions and {Galois} properties}
+(Durham Sympos., ed.\ A.~Fr\"ohlich),
+Academic Press, London, 1977, pp.~409--464.
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants},
+Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+
+\bibitem{LP26d}
+N.~Le\'on Parra,
+\emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
+preprint, 2026.
+
+\bibitem{Ri90}
+T.~J.~Rivlin,
+\emph{Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory},
+2nd ed., Wiley, New York, 1990.
+
+\bibitem{SL96}
+P.~Stevenhagen and H.~W.~Lenstra, Jr.,
+\emph{Chebotar\"ev and his density theorem},
+Math.\ Intelligencer \textbf{18} (1996), no.~2, 26--37.
+\doi{10.1007/BF03027290}
+
+\end{thebibliography}
+
+\end{document}

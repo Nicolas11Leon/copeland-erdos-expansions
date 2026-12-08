@@ -1,45 +1,118 @@
-# `ceexp` API Reference (`v1.5.0.dev0`)
+# `ceexp` API Reference (`v1.7.0`)
 
-`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata).
+`ceexp` provides interval-certified unit-fraction expansions, exact minimal-polynomial algebraic root certification, generalized Oppenheim schemes, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.5.0.dev0"`)
+- `ceexp.__version__: str` (`"1.7.0"`)
+
+Guarantee legend used throughout this reference:
+- **Certified:** mathematically proved over the full input interval / bounds (zero unverified truncation or heuristic approximation).
+- **Exact:** deterministic algebraic or integer arithmetic without floating-point or interval approximation (exact on the stated domain).
+- **Heuristic:** truncated by a precision-budget heuristic, fixed decimal context, or IEEE-754 floating-point parameter.
+
+## API Stability Contract (Stable vs. Experimental)
+
+`ceexp` distinguishes explicitly between its SemVer-stable core API and research-stage experimental modules:
+
+| Tier | Modules / Entrypoints | Stability Policy |
+| :--- | :--- | :--- |
+| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.algebraic` (`IntPolynomial`, `AlgebraicCertification`, `certify_algebraic`), `ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
+| **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–9)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
+| **Internal (`ceexp._backend`)** | `ceexp._backend.force_stdlib()`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; `force_stdlib()` is non-thread-safe. |
+
+## Guarantee Levels Diagram
+
+Every certified computation in `ceexp` ascends four verification stages, culminating in independent pure-`Fraction` differential oracles:
+
+```mermaid
+flowchart LR
+    A["1. Exact Rational Bounds<br/>[lo_num/den, hi_num/den]<br/>(Fraction / decimal / base-b)"] --> B["2. Interval-Certified Prefix<br/>certified_interval / certify_*<br/>verify_certificate(strict_maximal=True)"]
+    B --> C["3. Bit-Parity Dual Backend<br/>gmpy2 &lt;-&gt; force_stdlib()<br/>identical terms &amp; SHA-256"]
+    C --> D["4. Independent Oracle<br/>tests/test_independent_oracle.py<br/>tests/test_rootchains_oracle.py<br/>(pure Fraction + isqrt only)"]
+```
+
+```text
+[1. Exact Rational]  0 <= lo <= hi (Fraction / decimal / base-b interval)
+        |
+        v
+[2. Interval-Certified]  certified_interval / certify_* -> ExpansionCertificate (schema v2)
+        |                  verify_certificate(..., strict_maximal=True) -> status == "OK"
+        v
+[3. Dual-Backend Parity] default (gmpy2)  === bit-for-bit ===  force_stdlib() (pure Python)
+        |                  identical terms, carries, terms_sha256, interval_sha256
+        v
+[4. Independent Oracle]  Zero internal helpers: pure Fraction + math.isqrt differential suites
+```
 
 ## Classical Expansions (`ceexp.expansions`)
 
 - `certified_interval(expansion, digits: str, *, interval_certifier=None, assume_interval_cylinders: bool = False, **kw) -> list[int]`  
+  **Guarantee:** Certified *(for the 5 built-in maps or an explicit `interval_certifier`; Heuristic when a custom `expansion` callable is passed without `interval_certifier`)*.  
   Proves every returned term for all $x \in [0.\text{digits},\; 0.\text{digits} + 10^{-N}]$.
   - **Interval-Cylinder Theorem (mathematical scope):** Endpoint agreement $\operatorname{prefix}(L) \supseteq w$ and $\operatorname{prefix}(U) \supseteq w$ implies $\operatorname{prefix}(x) \supseteq w$ for every $x \in [L, U]$ if and only if every prefix cylinder $C(w) = \{x \in (0, 1) : \operatorname{prefix}(x) \supseteq w\}$ is an interval (quasimonotonicity). This property holds for all five built-in maps (`engel`, `pierce`, `luroth`, `continued_fraction`, and `greedy_egyptian`).
   - Uses recursive divide-and-conquer affine block certification for `engel`, `pierce`, and `luroth`, recursive $2\times 2$ unimodular matrix half-GCD certification for `continued_fraction` (keeping `_certified_single_pass_reference` and `_cf_single_pass_reference` as differential-test oracles), and exact rational interval recurrence ($\lceil 1/\text{lo}\rceil = \lceil 1/\text{hi}\rceil$) for `greedy_egyptian`, automatically using `gmpy2.mpz` when installed (`pip install "ceexp[fast]"`).
   - For arbitrary custom maps whose prefix cylinders are not known to be intervals, pass `expansion=None` with an exact `interval_certifier(lo: Fraction, hi: Fraction, max_terms: int | None) -> list[int]` (passing both `expansion` and `interval_certifier`, or neither, raises `ValueError`). Passing a custom `expansion` without `interval_certifier` preserves backward-compatible endpoint comparison and emits a `UserWarning` unless `assume_interval_cylinders=True` is explicitly set.
+  - Example: `ceexp.certified_interval(ceexp.engel, "2357111317192329", max_terms=4)`
 - `certified_base_interval(expansion, base_digits: Sequence[int], base: int = 10, *, interval_certifier=None, assume_interval_cylinders: bool = False, **kw) -> list[int]`  
-  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead (validating every `base_digits` element strictly as a non-`bool` `int` in `[0, base)`, and rejecting `bool` / non-`int` `max_terms` with `TypeError`). For built-in fast maps with finite `max_terms > 0` and `len(base_digits) > 64`, uses adaptive prefix-doubling after up-front digit validation. Supports the same `interval_certifier` and `assume_interval_cylinders` contract as `certified_interval`.
+  **Guarantee:** Certified *(for the 5 built-in maps or an explicit `interval_certifier`; Heuristic when a custom `expansion` callable is passed without `interval_certifier`)*.  
+  Certifies terms valid for all $x \in [L_b, L_b + b^{-M}]$ directly in `base >= 2` without decimal conversion overhead (validating every `base_digits` element strictly as a non-`bool` `int` in `[0, base)`, and rejecting `bool` / non-`int` `max_terms` with `TypeError`). For built-in fast maps with finite `max_terms > 0` and `len(base_digits) > 64`, uses adaptive prefix-doubling after up-front digit validation. Supports the same `interval_certifier` and `assume_interval_cylinders` contract as `certified_interval`.  
+  Example: `ceexp.certified_base_interval(ceexp.luroth, [1, 1, 1], base=2)`
 - `detect_constant_runs(terms: Sequence[int], min_length: int = 2) -> list[tuple[int, int, int]]`  
-  Returns `(start_0based, length, value)` for maximal contiguous constant runs.
+  **Guarantee:** Exact.  
+  Returns `(start_0based, length, value)` for maximal contiguous constant runs.  
+  Example: `ceexp.detect_constant_runs([2, 2, 2, 5])  # [(0, 3, 2)]`
 - `detect_periodic_echoes(terms: Sequence[int], min_repeats: int = 3, max_period: int = 12) -> list[tuple[int, int, tuple[int, ...]]]`  
-  Returns `(start_0based, repeats, cycle)` for contiguous primitive periodic blocks (`period >= 2`).
-- `engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
-- `pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
-- `luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
-- `continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`
-- `greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]`
-- `certified(...)` *(deprecated)*: precision-halving heuristic; prefer `certified_interval`.
+  **Guarantee:** Exact.  
+  Returns `(start_0based, repeats, cycle)` for contiguous primitive periodic blocks (`period >= 2`).  
+  Example: `ceexp.detect_periodic_echoes([3, 5, 3, 5, 3, 5])  # [(0, 3, (3, 5))]`
+- `engel(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`  
+  **Guarantee:** Heuristic *(exact step arithmetic truncated by a floating-point `guard`-digit precision budget; use `certified_interval` for interval certification)*.  
+  Example: `ceexp.engel(235711, 10**6, max_terms=2, guard=0)`
+- `pierce(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`  
+  **Guarantee:** Heuristic *(exact step arithmetic truncated by a floating-point `guard`-digit precision budget; use `certified_interval` for interval certification)*.  
+  Example: `ceexp.pierce(235711, 10**6, max_terms=2, guard=0)`
+- `luroth(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`  
+  **Guarantee:** Heuristic *(exact step arithmetic truncated by a floating-point `guard`-digit precision budget; use `certified_interval` for interval certification)*.  
+  Example: `ceexp.luroth(2 * 10**50, 5 * 10**50, max_terms=3)`
+- `continued_fraction(n: int, d: int, max_terms: int | None = None, guard: int = 40) -> list[int]`  
+  **Guarantee:** Heuristic *(exact Euclidean step arithmetic truncated by a floating-point `guard`-digit precision budget; use `certified_interval` for interval certification)*.  
+  Example: `ceexp.continued_fraction(235711, 10**6, max_terms=4, guard=0)`
+- `greedy_egyptian(n: int, d: int, max_terms: int | None = 64, guard: int = 40) -> list[int]`  
+  **Guarantee:** Heuristic *(exact step arithmetic truncated by `guard`-digit precision budget and `max_terms=64`; use `certified_interval` for interval certification)*.  
+  Example: `ceexp.greedy_egyptian(3 * 10**50, 7 * 10**50, max_terms=4)`
+- `certified(...)` *(deprecated)*  
+  **Guarantee:** Heuristic *(precision-halving check; prefer `certified_interval`)*.
 
 ## Exportable Certificates (`ceexp.certificate`)
 
 Pure-stdlib, self-contained certification artifacts with engine-independent SHA-256 digests (bit-identical across `stdlib` and `gmpy2`) and stateless independent verification:
 
-- `ExpansionCertificate` *(frozen dataclass)*:
+- `ExpansionCertificate` *(frozen dataclass)* — **Guarantee:** Certified.  
   - Fields: `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `terms`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine` (`"gmpy2"` or `"stdlib"`), `guarantee_level` (`"builtin_interval_cylinder"`, `"custom_interval_certifier"`, or `"user_assumed_interval_cylinders"`), `guard` (`int | None`, default `None`), `schema_version` (`int`, default `2`).
-  - Property `interval -> tuple[Fraction, Fraction]`: exact rational endpoints `(lo_num/den, hi_num/den)`.
+  - Property `interval -> tuple[Fraction, Fraction]` (**Guarantee:** Exact): exact rational endpoints `(lo_num/den, hi_num/den)`.
   - Serialization: `to_dict()`, `from_dict(data)`, `to_json(indent=None)`, `from_json(payload)`. Emits `schema_version = 2` (hashing both `guarantee_level` and `guard` into `interval_sha256`). Uses a fixed portable JSON emission threshold (`_PORTABLE_JSON_INT_DIGITS = 600`, strictly below Python's minimum `640` limit) so any term with `abs(t) >= 10**600` triggers canonical decimal string encoding regardless of the emitter's `sys.get_int_max_str_digits()`, using `str(gmpy2.mpz(t))` when `gmpy2` is installed for fast byte-identical serialization. `from_json()` also falls back to exact `int_from_digits` / `gmpy2.mpz` integer-token parsing (`parse_int`) without mutating `sys.set_int_max_str_digits()` to read legacy unquoted JSON integer terms exceeding the reader's limit while preserving strict JSON syntax and metadata-type validation; `from_dict()` also parses legacy `schema_version = 1` dictionaries (defaulting `guarantee_level` when omitted) so `verify_certificate()` can diagnose them cleanly as `"LEGACY_SCHEMA_V1"`.
 - `certify_expansion(expansion, digits, *, base: int = 10, max_terms: int | None = None, guard: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
-  Certifies an expansion prefix (accepting a built-in name such as `"engel"` / `"pierce"` / `"luroth"` / `"continued_fraction"` / `"greedy_egyptian"`, a callable, keyword-only `functools.partial` bindings whose effective `max_terms` and `guard` are faithfully extracted and conflict-checked against explicit arguments, or `expansion=None` with `interval_certifier=...`) and packages the result into an `ExpansionCertificate` (computing `terms_sha256` via chunked streaming hashing in 4,096-term batches). Strictly validates non-`bool` integer `base_digits` and `max_terms` (`TypeError` on `bool` or non-`int`). When `expansion` resolves to a built-in map, passing an explicit `algorithm` that differs from its canonical identifier raises `ValueError`.
+  **Guarantee:** Certified *(for built-in maps or `interval_certifier`; Heuristic for custom `expansion` callables without `interval_certifier`)*.  
+  Certifies an expansion prefix (accepting a built-in name such as `"engel"` / `"pierce"` / `"luroth"` / `"continued_fraction"` / `"greedy_egyptian"`, a callable, keyword-only `functools.partial` bindings whose effective `max_terms` and `guard` are faithfully extracted and conflict-checked against explicit arguments, or `expansion=None` with `interval_certifier=...`) and packages the result into an `ExpansionCertificate` (computing `terms_sha256` via chunked streaming hashing in 4,096-term batches). Strictly validates non-`bool` integer `base_digits` and `max_terms` (`TypeError` on `bool` or non-`int`). When `expansion` resolves to a built-in map, passing an explicit `algorithm` that differs from its canonical identifier raises `ValueError`.  
+  Example: `cert = ceexp.certify_expansion("engel", ceexp.copeland_erdos_digits(200))`
 - `certify_rational_interval(expansion, lo: Fraction | int, hi: Fraction | int, *, max_terms: int | None = None, guard: int | None = None, interval_certifier=None, assume_interval_cylinders: bool = False, algorithm: str | None = None) -> ExpansionCertificate`  
+  **Guarantee:** Certified *(for built-in maps or `interval_certifier`; Heuristic for custom `expansion` callables without `interval_certifier`)*.  
   Certifies an expansion prefix directly over an exact rational interval `[lo, hi]` (`0 <= lo <= hi`), storing canonical rational bounds `[lo_num / den, hi_num / den]` (`digits=None`, `base_digits=None`) so built-in maps (including `greedy_egyptian` via exact rational recurrence and non-default `guard` settings) can be verified statelessly from JSON bounds without callbacks.
-  - **Domain boundaries (uniform across all `guard` values):** Pierce is defined on the open interval $(0, 1)$, so whenever `lo <= 0` or `hi >= 1` (including `[lo, 1]` intervals such as `[Fraction(1, 2), Fraction(1, 1)]` whose upper endpoint `1` lies outside $(0, 1)$), no non-empty prefix holds across the closed interval and `certify_rational_interval("pierce", ...)` consistently returns an empty certified prefix `()` for all `guard` settings (`None`, `0`, `40`, `45`, …) without raising `ValueError`. Likewise, `luroth` returns `()` when `lo <= 0` or `hi > 1`, and `engel` / `greedy_egyptian` return `()` when `lo <= 0`.
+  - **Domain boundaries (uniform across all `guard` values):** Pierce is defined on the open interval $(0, 1)$, so whenever `lo <= 0` or `hi >= 1` (including `[lo, 1]` intervals such as `[Fraction(1, 2), Fraction(1, 1)]` whose upper endpoint `1` lies outside $(0, 1)$), no non-empty prefix holds across the closed interval and `certify_rational_interval("pierce", ...)` consistently returns an empty certified prefix `()` for all `guard` settings (`None`, `0`, `40`, `45`, …) without raising `ValueError`. Likewise, `luroth` returns `()` when `lo <= 0` or `hi > 1`, and `engel` / `greedy_egyptian` return `()` when `lo <= 0`.  
+  Example: `cert = ceexp.certify_rational_interval("continued_fraction", Fraction(3, 7), Fraction(3, 7))`
+- `certify_decimal_maps(digits: str, maps: Sequence[str] | None = None, *, base: int = 10, max_terms: int | None = None) -> dict[str, ExpansionCertificate]`  
+  **Guarantee:** Certified.  
+  Certifies multiple built-in maps (defaulting to all five built-in maps) over the same decimal interval `[0.digits, 0.digits + 10^-N]`, parsing `digits` into an integer and computing `base ** len(digits)` at most once and reusing the shared interval across every map. Produces bit-identical certificates and SHA-256 digests to calling `certify_expansion(m, digits, max_terms=max_terms)` individually.  
+  Example: `certs = ceexp.certify_decimal_maps(ceexp.copeland_erdos_digits(500), ["engel", "pierce"])`
+- `certify_batch(tasks: Sequence[tuple[str, str]], *, max_workers: int | None = None) -> list[ExpansionCertificate]`  
+  **Guarantee:** Certified.  
+  Certifies a batch of `(expansion, digits)` tasks using `concurrent.futures.ProcessPoolExecutor` with a picklable module-level worker, falling back cleanly to in-process execution when `len(tasks) <= 1` or `max_workers == 1`. On macOS and Windows (`spawn` start method), callers running `certify_batch` in parallel must guard their entry point with `if __name__ == "__main__":`.  
+  - **When parallelism pays off (`benchmarks/bench_batch.py`):** Because creating the worker pool and pickling inputs/certificates introduces `~12–13 ms` of fixed overhead, parallelism is **slower** on short inputs (`8` tasks × `1,000` digits, `4,453` total terms on an 8-CPU Intel Core i5-10300H @ 2.50 GHz, Python 3.12.3, `max_workers=4`: `0.0105 s` serial vs. `0.0132 s` parallel, `0.80x` in `stdlib`; `0.0094 s` vs. `0.0127 s`, `0.74x` in `gmpy2`) and **only pays off when total per-batch work comfortably exceeds process-pool + IPC cost** — typically **$\ge 2$ large tasks of $\ge 10^5$ digits**, yielding hardware- and system-load-dependent speedups of **typically ~2–3× on 8-CPU machines** (`8` tasks × `100,000` digits across Copeland–Erdős, Champernowne, and periodic expansions on `continued_fraction`, `luroth`, `engel`, `pierce`, `442,285` total terms, `max_workers=4`: measured `2.3179 s` serial vs. `0.7390 s` parallel / `3.14x` in `stdlib` and `1.2137 s` vs. `0.3823 s` / `3.17x` in `gmpy2` on an idle Intel Core i5-10300H @ 2.50 GHz, and `~2.2x–2.3x` under concurrent load on independent 8-CPU runs, with identical SHA-256 digests). Use `max_workers=1` for small digit lengths ($\le 10^4$ digits) or short `max_terms`-capped queries.  
+  Example: `certs = ceexp.certify_batch([("engel", "23571113"), ("pierce", "23571113")], max_workers=2)`
 - `verify_certificate(cert: ExpansionCertificate, *, recompute: bool = True, strict_maximal: bool = False, expansion=None, interval_certifier=None, assume_interval_cylinders: bool = False) -> CertificateVerification`  
-  Independently verifies `schema_version` (`2`), interval consistency, `guarantee_level`, `guard`, `interval_sha256`, `terms_sha256`, and (when `recompute=True`) re-certifies the interval/prefix (from `digits`, `base_digits`, or directly from `[lo_num/den, hi_num/den]`, passing `cert.guard` when present) without mutating state. When all archived `cert.terms` match a strict prefix of the current engine's longer re-certified prefix, returns `ok=True, status="OK_PREFIX_CERTIFIED"` by default (`strict_maximal=False`) for archive-safe backward compatibility with older engines, or `ok=False, status="NON_MAXIMAL_PREFIX"` when `strict_maximal=True`; any differing or excess term returns `TERMS_MISMATCH`. Legacy `schema_version = 1` certificates return `ok=False, status="LEGACY_SCHEMA_V1"` with re-emission guidance instead of a confusing `HASH_MISMATCH`. Returns `CertificateVerification(ok, status, detail, expected_terms_sha256, expected_interval_sha256)` (truthy iff `ok=True`), with `status` in `{"OK", "OK_PREFIX_CERTIFIED", "NON_MAXIMAL_PREFIX", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"}`.
+  **Guarantee:** Certified.  
+  Independently verifies `schema_version` (`2`), interval consistency, `guarantee_level`, `guard`, `interval_sha256`, `terms_sha256`, and (when `recompute=True`) re-certifies the interval/prefix (from `digits`, `base_digits`, or directly from `[lo_num/den, hi_num/den]`, passing `cert.guard` when present) without mutating state. When all archived `cert.terms` match a strict prefix of the current engine's longer re-certified prefix, returns `ok=True, status="OK_PREFIX_CERTIFIED"` by default (`strict_maximal=False`) for archive-safe backward compatibility with older engines, or `ok=False, status="NON_MAXIMAL_PREFIX"` when `strict_maximal=True`; any differing or excess term yields `TERMS_MISMATCH`. Legacy `schema_version = 1` certificates return `ok=False, status="LEGACY_SCHEMA_V1"` with re-emission guidance instead of a confusing `HASH_MISMATCH`. Returns `CertificateVerification(ok, status, detail, expected_terms_sha256, expected_interval_sha256)` (truthy iff `ok=True`), with `status` in `{"OK", "OK_PREFIX_CERTIFIED", "NON_MAXIMAL_PREFIX", "HASH_MISMATCH", "INTERVAL_MISMATCH", "TERMS_MISMATCH", "UNSUPPORTED_ALGORITHM", "LEGACY_SCHEMA_V1"}`.  
+  Example: `res = ceexp.verify_certificate(cert, strict_maximal=True)`
 
 ### Long-Term Archival & Self-Interpretability (`schema_version = 2`)
 
@@ -56,43 +129,110 @@ Every `schema_version = 2` JSON artifact is designed to be **self-interpretable*
   - `NON_MAXIMAL_PREFIX` (`ok=False`, `strict_maximal=True`): same strict-prefix relation, rejected when the verifier explicitly enforces maximality against the current engine.
 - **Unified guarantee phrasing across all verification states:** `CertificateVerification.detail` preserves the `guarantee_level` distinction consistently across `OK`, `OK_PREFIX_CERTIFIED`, and `NON_MAXIMAL_PREFIX`: built-in and `custom_interval_certifier` certificates state that archived terms are `"certified"` / `"mathematically certified"`, whereas `user_assumed_interval_cylinders` certificates qualify all three states as matching `"under the user-assumed interval-cylinder hypothesis (not independently proved for custom expanders)"`.
 
+## Exact Intervals, Constant Synthesis & Möbius–Teichmüller Helpers (`ceexp.intervals`)
+
+Zero-dependency Phase 1 primitives built solely on exact Python integers and `fractions.Fraction` (`ExactInterval` and `certify_constant` are re-exported from top-level `ceexp`):
+
+- `ExactInterval(lo: Fraction, hi: Fraction)` *(frozen dataclass)* — **Guarantee:** Exact.  
+  Closed exact rational enclosure $[lo, hi]$ ($lo \le hi$; rejects `bool` and floats with `TypeError`, coerces exact `int` endpoints to `Fraction`).
+  - Constructors: `ExactInterval.point(value)`, `ExactInterval.from_bounds(lo, hi)`, `ExactInterval.from_decimal_digits(digits)`.
+  - Properties & predicates: `width`, `midpoint`, `is_point`, `contains(x)` (scalar `Fraction | int` or sub-interval `ExactInterval`; also `x in iv`), `overlaps(other)`, `intersect(other)`, `hull(other)`.
+  - Exact outward-safe arithmetic: `+`, `-`, `*`, `/`, unary `+`/`-`/`abs`, `shift(delta)`, `reciprocal()` (raises `ZeroDivisionError` whenever $0 \in [lo, hi]$), and tight integer powers `iv ** n` (zero dependency blowup on even powers straddling $0$).
+  - `.certify(expansion, *, max_terms=None, guard=None, interval_certifier=None, assume_interval_cylinders=False, algorithm=None) -> ExpansionCertificate`: delegates directly to `certify_rational_interval`.  
+  Example: `ExactInterval(Fraction(2, 5), Fraction(41, 100)).certify("continued_fraction")`
+- `certify_constant(expansion, term_or_bracket, *, tail_bound=None, precision_steps=None, max_terms=None, guard=None, interval_certifier=None, assume_interval_cylinders=False, algorithm=None, base=2, prime=5) -> ExpansionCertificate`  
+  **Guarantee:** Certified *(for built-in maps or `interval_certifier` over proved input enclosures)*.  
+  High-level adaptive precision-doubling driver certifying any real constant defined by:
+  1. A built-in named constant (`str` in `BUILTIN_CONSTANTS`): `"e"` ($\sum 1/k!$ via binary splitting), `"ln2"` ($2\operatorname{artanh}(1/3)$ via binary splitting), `"pi"` (Machin formula $16\arctan(1/5) - 4\arctan(1/239)$ with alternating binary splitting), `"leonian_primes_base2"` (synonym `"prime_root_carry_base2"`, $\Lambda_2(\mathcal{P}) = \sum c_j^{(2)} 2^{-j} = \sum \{\sqrt{p_j}\} 2^{-j}$ via `certified_root_chain`), or `"teichmuller_real"` ($\Theta_{b,p} = \sum_{k=0}^\infty d_k p^{-(k+1)}$ via exact $p$-adic Hensel lift, configurable via `base` and `prime`, default `(2, 5)`).
+  2. A static `ExactInterval` or `(lo, hi)` rational tuple.
+  3. A user-supplied series callable `partial_sum_fn(N) -> ExactInterval | tuple[Fraction, Fraction]` (with `tail_bound=None`), or `partial_sum_fn(N) -> Fraction` paired with `tail_bound(N)` returning either a non-negative symmetric error bound $E_N \ge 0$ (`[S_N - E_N, S_N + E_N]`) or a directed interval `(tail_lo, tail_hi)` / `ExactInterval` (`[S_N + tail_lo, S_N + tail_hi]`). Automatically advances along `precision_steps` (default doubling `16, 32, ..., 4096`) until `max_terms` terms are certified or the precision budget is exhausted.  
+  Example: `cert = ceexp.certify_constant("continued_fraction", "pi", max_terms=15)`
+- Built-in exact bracket helpers (`ceexp.intervals`): `e_interval(n_terms=32)`, `ln2_interval(n_terms=32)`, `pi_interval(n_terms=32)`, `leonian_primes_interval(n_primes=64, *, base=2, guard_bits=96)`, `teichmuller_real_interval(base=2, prime=5, precision=64)` — **Guarantee:** Certified.
+- Möbius–Teichmüller $p$-adic helpers (`ceexp.intervals`, Paper 8):
+  - `mobius(n: int) -> int` — **Guarantee:** Exact. Exact Möbius function $\mu(n) \in \{-1, 0, 1\}$.
+  - `mobius_residue_antisequence(b: int, n: int) -> int` — **Guarantee:** Exact. Dirichlet convolution $g_b(n) = (\mu * f_b)(n)$ for $f_b(d) = b^d \bmod d$ ($f_b(1) = 0$), satisfying $g_b(p^k) = d_{k-1}(b, p) p^{k-1}$.
+  - `teichmuller_lift(b: int, p: int, precision: int) -> int` — **Guarantee:** Exact. Quadratic Hensel lift of $\omega_p(b) \bmod p^{\text{precision}}$.
+  - `teichmuller_digits(b: int, p: int, count: int) -> tuple[int, ...]` — **Guarantee:** Exact. Canonical little-endian $p$-adic digits $(d_0, \dots, d_{\text{count}-1})$ of $\omega_p(b)$.
+  - `is_wieferich_prime(p: int, base: int = 2) -> bool` — **Guarantee:** Exact. Exact Wieferich criterion $b^{p-1} \equiv 1 \pmod{p^2}$ (equivalently $g_b(p^2) = 0$ for $1 \le b < p$).
+
+## Algebraic Root Isolation & Certification (`ceexp.algebraic`)
+
+Zero-dependency exact univariate polynomial engine over $\mathbb{Z}[x]$ (`IntPolynomial`, `AlgebraicCertification`, and `certify_algebraic` are re-exported from top-level `ceexp`):
+
+- `IntPolynomial(coeffs: Sequence[int])` — **Guarantee:** Exact. Immutable integer polynomial $P(x) = \sum_{i=0}^d c_i x^i$ in ascending power order (`IntPolynomial.from_descending` for descending order), supporting exact `+`, `-`, `*`, Horner `eval`/`sign_at`, `derivative`, `content`, `primitive_part`, sign-preserving `pseudo_rem`, `exact_div`, `gcd`, `square_free_part`, and `cauchy_bound`.
+- `sturm_sequence`, `count_real_roots`, `isolate_roots`, `refine_root` — **Guarantee:** Exact. Sturm-chain real-root counting, automatic isolating intervals, and exact rational sign-bisection refinement.
+- `certify_algebraic(poly, lo=None, hi=None, *, expansion="continued_fraction", max_terms=None, target_terms=None, precision_bits=None, tol=None, root_index=None, guard=None, verify_unique=True, max_bisection_steps=16384) -> AlgebraicCertification` — **Guarantee:** Certified. Isolates (automatically via Sturm or within `[lo, hi]`) and refines a real algebraic root to produce an `AlgebraicCertification(polynomial, lo, hi, certificate, exact_rational, bisection_steps)` wrapping a verified `ExpansionCertificate`.  
+  Example: `ceexp.certify_algebraic([-1, 2, 1], 0, 1, expansion="continued_fraction", max_terms=10)`
+
+## Generalized Oppenheim Expansions (`ceexp.oppenheim`)
+
+Unified exact point and interval-certified engine for generalized Oppenheim maps $x_{k+1} = (a_k x_k - 1) h(a_k)/g(a_k)$ with $0 < h(a)/g(a) \le a - 1$ (`OppenheimScheme` and `certify_oppenheim` are re-exported from top-level `ceexp`):
+
+- `OppenheimScheme(name: str, h, g=_const_one, unit_term: int = 1)` — **Guarantee:** Exact *(parameterization)* / Certified *(`.interval_certifier()`)*. Presets: `ENGEL`, `LUROTH`, `SYLVESTER` (greedy Egyptian), and `CANTOR_PRODUCT` ($h(a)=1, g(a)=a+1$).
+- `oppenheim_expansion(n, d, scheme=ENGEL, ...)` / `oppenheim_interval_certifier(lo, hi, max_terms=None, *, scheme=ENGEL)` / `make_oppenheim_certifier(scheme)` / `reconstruct_oppenheim(terms, scheme=ENGEL)` — **Guarantee:** Certified *(for `oppenheim_interval_certifier` and `make_oppenheim_certifier`)* / Exact *(`reconstruct_oppenheim`)*.
+- `certify_oppenheim(lo, hi=None, scheme=ENGEL, *, max_terms=None, algorithm=None) -> ExpansionCertificate` — **Guarantee:** Certified (`custom_interval_certifier`). Packages an Oppenheim interval proof into a portable `ExpansionCertificate` verifiable with `verify_certificate(cert, interval_certifier=scheme.interval_certifier())`.  
+  Example: `ceexp.certify_oppenheim(Fraction(3, 7), scheme=SYLVESTER, max_terms=4)`
+
 ## Verification & Reconstruction (`ceexp.verify`)
 
 - `verify_bfile(path: Path, expansion, digits: str, expected_offset: int | None = None) -> BFileVerification`  
-  Verifies an OEIS b-file against `certified_interval`, requiring exactly 2 integer columns per data line and consecutive indices starting at `expected_offset` (defaults to `0` for `continued_fraction` / `functools.partial(continued_fraction, ...)`, `1` otherwise; custom `@functools.wraps` decorators should pass `expected_offset` explicitly), returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified). Handles arbitrary-size integers (>4300 digits).
-- `parse_bfile(path: Path) -> list[tuple[int, int]]`
-- `reconstruct(terms: list[int], alternating: bool, n_digits: int) -> str` (Engel / Pierce Horner reconstruction)
-- `reconstruct_luroth(terms: list[int], n_digits: int) -> str`
-- `engel_decimal(digits: str, count: int)` / `pierce_decimal(digits: str, count: int)` (isolated `decimal.localcontext()`)
+  **Guarantee:** Certified.  
+  Verifies an OEIS b-file against `certified_interval`, requiring exactly 2 integer columns per data line and consecutive indices starting at `expected_offset` (defaults to `0` for `continued_fraction` / `functools.partial(continued_fraction, ...)`, `1` otherwise; custom `@functools.wraps` decorators should pass `expected_offset` explicitly), returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified). Handles arbitrary-size integers (>4300 digits).  
+  Example: `res = verify_bfile(Path("b_engel.txt"), ceexp.engel, "23571113")`
+- `parse_bfile(path: Path) -> list[tuple[int, int]]`  
+  **Guarantee:** Exact.  
+  Example: `rows = parse_bfile(Path("b_engel.txt"))`
+- `reconstruct(terms: list[int], alternating: bool, n_digits: int) -> str`  
+  **Guarantee:** Certified *(outward integer Horner bounds with exact `Fraction` fallback)*.  
+  Engel (`alternating=False`) / Pierce (`alternating=True`) Horner reconstruction of leading fractional digits.  
+  Example: `reconstruct([5, 6, 40], alternating=False, n_digits=6)`
+- `reconstruct_luroth(terms: list[int], n_digits: int) -> str`  
+  **Guarantee:** Certified *(outward integer Horner bounds with exact `Fraction` fallback)*.  
+  Example: `reconstruct_luroth([2, 2, 2], n_digits=4)  # "8750"`
+- `engel_decimal(digits: str, count: int)` / `pierce_decimal(digits: str, count: int)`  
+  **Guarantee:** Heuristic *(isolated `decimal.localcontext()` with fixed precision `len(digits) + 60`)*.  
+  Example: `engel_decimal("23571113", 3)`
 
 ## Constants & Digit Utilities (`ceexp.constant`)
 
-- `copeland_erdos_digits(n_digits: int) -> str` (segmented odd-only `bytearray` sieve yielding primes incrementally and stopping immediately at `n_digits`)
-- `champernowne_digits(n_digits: int, base: int = 10) -> list[int]`
-- `concatenation_digits(n_digits: int, base: int = 10) -> list[int]` (segmented odd-only prime sieve)
-- `digits_in_base(n: int, base: int = 10) -> list[int]` (validated `n >= 1`, `base >= 2`)
-- `cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]` (`d(n)`, OEIS A068670 for base 10)
-- `first_primes(count: int) -> list[int]` (single-pass Rosser–Schoenfeld sieve)
-- `primes_up_to(limit: int) -> list[int]`
-- `int_from_base_digits(digits: Sequence[int], base: int) -> int` (divide-and-conquer base-`b` to `int`)
-- `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` (thread-safe divide-and-conquer)
+- `copeland_erdos_digits(n_digits: int) -> str` — **Guarantee:** Exact. Segmented odd-only `bytearray` sieve yielding primes incrementally and stopping immediately at `n_digits`. Example: `ceexp.copeland_erdos_digits(10)`
+- `champernowne_digits(n_digits: int, base: int = 10) -> list[int]` — **Guarantee:** Exact. Example: `ceexp.champernowne_digits(10, base=2)`
+- `concatenation_digits(n_digits: int, base: int = 10) -> list[int]` — **Guarantee:** Exact. Segmented odd-only prime sieve in arbitrary `base >= 2`. Example: `ceexp.concatenation_digits(10, base=2)`
+- `digits_in_base(n: int, base: int = 10) -> list[int]` — **Guarantee:** Exact. Validated `n >= 1`, `base >= 2`. Example: `ceexp.digits_in_base(13, base=2)`
+- `cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]` — **Guarantee:** Exact. Computes `d(n)` (OEIS A068670 for base 10). Example: `ceexp.cumulative_digit_counts([2, 3, 5])`
+- `first_primes(count: int) -> list[int]` — **Guarantee:** Exact. Single-pass Rosser–Schoenfeld sieve. Example: `ceexp.first_primes(5)`
+- `primes_up_to(limit: int) -> list[int]` — **Guarantee:** Exact. Sieve of Eratosthenes. Example: `ceexp.primes_up_to(20)`
+- `int_from_base_digits(digits: Sequence[int], base: int) -> int` — **Guarantee:** Exact. Divide-and-conquer base-`b` to `int`. Example: `ceexp.int_from_base_digits([1, 0, 1], 2)`
+- `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` — **Guarantee:** Exact. Thread-safe divide-and-conquer conversions without mutating global limits. Example: `ceexp.int_from_digits("2357")`
 
 ## Formal Laurent Branching Engine (`ceexp.laurent`)
 
 Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the constructive quasipolynomial–jump/run dichotomy and order-$0$ collapse engine for any integer concatenation $F(t) = \sum_{n \ge 1} u_n t^n$:
 
 - `formal_pierce_tree(coeffs, steps, *, max_branches=4096, exact=False) -> list[LaurentBranch]`  
-  Computes all congruence branches $b \equiv r \pmod{M_k}$, integer-valued polynomials, degrees, and boundary constants $\gamma_j$ for the Pierce expansion. Raises `ValueError` on indeterminate vanishing boundaries unless `exact=True` (exact finite polynomial).
+  **Guarantee:** Exact.  
+  Computes all congruence branches $b \equiv r \pmod{M_k}$, integer-valued polynomials, degrees, and boundary constants $\gamma_j$ for the Pierce expansion. Raises `ValueError` on indeterminate vanishing boundaries unless `exact=True` (exact finite polynomial).  
+  Example: `ceexp.formal_pierce_tree([2, 3, 5], steps=2)`
 - `formal_engel_tree(coeffs, steps, *, max_branches=4096, exact=False) -> list[LaurentBranch]`  
-  Same formal branching engine for the Engel expansion.
+  **Guarantee:** Exact.  
+  Same formal branching engine for the Engel expansion.  
+  Example: `ceexp.formal_engel_tree([2, 3, 5], steps=2)`
 - `formal_luroth_tree(coeffs, steps, *, max_branches=4096, exact=False) -> list[LaurentBranch]`  
-  Same formal branching engine for the Lüroth expansion (tracking order-$0$ collapse and lifts back to positive order).
+  **Guarantee:** Exact.  
+  Same formal branching engine for the Lüroth expansion (tracking order-$0$ collapse and lifts back to positive order).  
+  Example: `ceexp.formal_luroth_tree([2, 3, 5], steps=2)`
 - `formal_rational_tree(num, den, expansion, steps, *, max_branches=4096) -> list[LaurentBranch]`  
-  Algebraically certifies formal termination (`branch.terminated=True`) in $\mathbb{Q}(t)$ for an exact rational generating function $N(t)/D(t)$ with automatic precision doubling.
+  **Guarantee:** Certified.  
+  Algebraically certifies formal termination (`branch.terminated=True`) in $\mathbb{Q}(t)$ for an exact rational generating function $N(t)/D(t)$ with automatic precision doubling.  
+  Example: `ceexp.formal_rational_tree([1], [1, -1], "pierce", steps=3)`
 - `trace_formal_branch(coeffs, expansion, steps, *, residue=0, exact=False) -> list[FormalStep]`  
-  Traces a single congruence trajectory $b \equiv \text{residue} \pmod{M_k}$ to arbitrary depth without branch explosion.
+  **Guarantee:** Exact.  
+  Traces a single congruence trajectory $b \equiv \text{residue} \pmod{M_k}$ to arbitrary depth without branch explosion.  
+  Example: `ceexp.trace_formal_branch([2, 3, 5], "pierce", steps=2, residue=0)`
 - `eval_poly(coeffs, base) -> Fraction` / `LaurentBranch.evaluate(base) -> list[int]`  
-  Evaluates branch polynomials exactly at a matching base.
+  **Guarantee:** Exact.  
+  Evaluates branch polynomials exactly at a matching base.  
+  Example: `ceexp.eval_poly([Fraction(1, 2), Fraction(1, 2)], 3)`
 - `LaurentBranch` fields: `modulus`, `residue`, `polynomials`, `degrees`, `gammas`, `terminated`, `termination_step`, `next_order`.
 - `FormalStep` fields: `step`, `degree`, `polynomial`, `leading_coeff`, `gamma`, `boundary_hit`, `tail_order`, `tail_leading`, `modulus_bound`, `terminated`.
 
@@ -100,14 +240,52 @@ Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the cons
 
 - `BLOCK_RULES`: `("prime", "digit", "mod_base", "digital_root")`
 - `CARRY_MODES`: `("ceil", "signed", "none")`
-- `blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]]`
-- `blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]`
-- `prime_blockwise_series(n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil") -> list[SeriesTerm]` (`nico_leon_series` kept as backwards-compatible alias). Each `SeriesTerm` exposes `denominator`, `u` (float), and lazy `u_exact` (`fractions.Fraction`).
-- `residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[int]]`
-- `multiplicative_order(a: int, p: int) -> int` (Pollard's rho factorization of `p - 1`, validated domain)
-- `legendre(a: int, p: int) -> int` (validated odd-prime domain)
-- `ten_is_square_mod(p: int) -> bool` (exact mod-40 criterion for `(10/p) = +1`)
-- `rounding_identity_holds(p: int, d: int) -> bool` (checks `10^d - round(10^d/p) * p` equals centred residue)
+- `blocks(primes: list[int], rule: str, base: int = 10) -> list[tuple[int, int]]` — **Guarantee:** Exact. Example: `ceexp.blocks([2, 3, 5], "prime", 10)`
+- `blockwise_series(blks: list[tuple[int, int]], base: int = 10, carry: str = "ceil") -> list[SeriesTerm]` — **Guarantee:** Exact *(exact integer denominators and lazy `u_exact: Fraction`; `u` is a 9-digit `float` summary)*. Example: `ceexp.blockwise_series([(2, 1), (3, 1)], base=10)`
+- `prime_blockwise_series(n_primes: int, rule: str = "prime", base: int = 10, carry: str = "ceil") -> list[SeriesTerm]` (`nico_leon_series` kept as backwards-compatible alias) — **Guarantee:** Exact *(exact denominators and lazy `u_exact: Fraction`; `u` is a `float` summary)*. Example: `ceexp.prime_blockwise_series(5, rule="prime")`
+- `residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[int]]` — **Guarantee:** Exact. Example: `ceexp.residues(5, base=10)`
+- `multiplicative_order(a: int, p: int) -> int` — **Guarantee:** Exact *(Pollard's rho factorization of `p - 1`; primality deterministic below $2^{64}$, BPSW probable prime above $2^{64}$)*. Example: `ceexp.multiplicative_order(10, 7)  # 6`
+- `legendre(a: int, p: int) -> int` — **Guarantee:** Exact *(primality deterministic below $2^{64}$, BPSW probable prime above $2^{64}$)*. Example: `ceexp.legendre(10, 7)`
+- `ten_is_square_mod(p: int) -> bool` — **Guarantee:** Exact *(for primes $p \neq 2, 5$, checks mod-40 criterion)*. Example: `ceexp.ten_is_square_mod(13)`
+- `rounding_identity_holds(p: int, d: int) -> bool` — **Guarantee:** Exact. Example: `ceexp.rounding_identity_holds(7, 6)`
+
+## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`)
+
+Rational and algebraic primitives from Papers 7–8 (including the Papers 6×7 discriminant bridge). All canonical non-eponymous symbols live in `ceexp.experimental.modular_residues` (the pre-release `ceexp.nicolian` shim and `*_nicolian` aliases were removed prior to `v1.6.0`):
+
+- `modular_residue_operator(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Standard residue operator $N_b(n) = (b^n \bmod n) / n$. Example: `modular_residue_operator(2, 7)`
+- `inverse_modular_residue(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Inverse operator $N_b^{(-1)}(n) = ((b^{-1})^n \bmod n) / n$ for $\gcd(b, n) = 1$. Example: `inverse_modular_residue(2, 7)`
+- `kth_power_modular_residue(b: int, k: int, n: int) -> Fraction` — **Guarantee:** Exact. $k$-th power operator $N_b^{[k]}(n) = (b^{n^k} \bmod n) / n$. Example: `kth_power_modular_residue(2, 2, 7)`
+- `half_modular_residue(b: int, n: int) -> Fraction` — **Guarantee:** Exact. Half-order operator $N_b^{(1/2)}(n) = (b^{\lfloor n/2 \rfloor} \bmod n) / n$. Example: `half_modular_residue(2, 7)`
+- `fractional_modular_residue(b: int, x: int, n: int) -> Fraction` — **Guarantee:** Exact. Fractional operator $N_b^{(1/x)}(n) = (b^{\lfloor (n-1)/x \rfloor} \bmod n) / n$. Example: `fractional_modular_residue(2, 3, 7)`
+- `partial_modular_residue(bases: Sequence[int], n: int, *, active_axes: Sequence[int] | None = None, mode: str = "standard", k: int = 1, x: int = 2) -> tuple[Fraction, ...]` — **Guarantee:** Exact. Evaluates vectorial (`active_axes=None`) or partial (`active_axes` subset of axes) operators in $[0, 1)^d$ across any of the five modes. Example: `partial_modular_residue((2, 3), 7, mode="half")`
+- `fractional_linear_residue(p: int, base: int = 2, alpha: int | Fraction | float = Fraction(1, 2)) -> Fraction` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. Evaluates $(b^{\lfloor (p-1)\alpha \rfloor} \bmod p) / p$. Example: `fractional_linear_residue(11, 2, Fraction(1, 5))`
+- `power_residue(n: int, base: int = 2, alpha: int | Fraction | float = Fraction(3, 2)) -> Fraction` — **Guarantee:** Exact *(via `_iroot(n**num, den)` for `int` / `Fraction`)* / Heuristic *(for `float`)*. Evaluates $(b^{\lfloor n^\alpha \rfloor} \bmod n) / n$. Example: `power_residue(11, 2, Fraction(3, 2))`
+- `bivariate_residue(p: int, b1: int = 2, b2: int = 3, alpha: int | Fraction | float = Fraction(1, 2), beta: int | Fraction | float = Fraction(1, 2)) -> Fraction` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. 2D bivariate operator $((b_1^{e_1} b_2^{e_2}) \bmod p) / p$. Example: `bivariate_residue(11, 2, 4, Fraction(1, 5), Fraction(2, 5))`
+- `matrix_residue_gl2(matrix: tuple[int, int, int, int], p: int, alpha: int | Fraction | float = Fraction(1, 2), *, use_p_plus_1: bool = False) -> dict[str, object]` — **Guarantee:** Exact *(for `int` / `Fraction`)* / Heuristic *(for `float`)*. Matrix binary exponentiation in $\mathrm{GL}_2(\mathbb{Z}/p\mathbb{Z})$. Example: `matrix_residue_gl2((1, 1, 1, 0), 11, Fraction(1))`
+- `iterated_inverse_residue(p: int, base: int = 2, steps: int = 5) -> list[Fraction]` — **Guarantee:** Exact. Iterated orbit of `inverse_modular_residue(base, cur)` advancing `cur = r_k.numerator`. Example: `iterated_inverse_residue(73, base=2, steps=5)`
+- `is_full_product_lattice(bases: Sequence[int]) -> bool` — **Guarantee:** Exact. Theorem 5(c) iff criterion $\Lambda_{\mathbf{b}} = \prod_i \Lambda_{b_i} \iff \gcd(b_i, b_j) \in \{1, 2\}$ for all $i < j$. Example: `ceexp.is_full_product_lattice([2, 3, 5])`
+- `hypercube_corner_rank(bases: Sequence[int]) -> tuple[int, frozenset[tuple[int, ...]]]` — **Guarantee:** Exact. $\mathbb{F}_2$-rank $r$ of `bases` in $\mathbb{Q}^\times / (\mathbb{Q}^\times)^2$ and exact $2^r$-element allowed corner subspace $W_{\mathbf{b}} \le \mathbb{F}_2^d$. Example: `ceexp.hypercube_corner_rank([2, 3, 6])`
+- `discriminant_bridge(C: int, p: int) -> DiscriminantBridgeResult` — **Guarantee:** Exact. Bridges quadratic unit $t + t^{-1} = C$ ($\Delta = C^2 - 4$) and $N_\Delta^{(1/2)}(p)$, returning `half_modular_residue_value`, split/inert regime, Dickson trace $D_{p - (\Delta/p)}(C, 1) \bmod p$, and exact $\mathbb{F}_{p^2}^\times$ verification. Example: `ceexp.discriminant_bridge(3, 7)`
+- `legendre_bitstream(b: int, n_primes: int) -> tuple[int, int]` — **Guarantee:** Exact. Fast residue-table / Euler Legendre bit-stream generator for $L_b$. Example: `ceexp.legendre_bitstream(2, 16)`
+- `certify_legendre_constant(b: int, n_primes: int, algorithm: str = "continued_fraction", *, max_terms: int | None = None) -> ExpansionCertificate` — **Guarantee:** Certified. One-call `ceexp` certification of the half-order Legendre constant $L_b$. Example: `ceexp.certify_legendre_constant(2, 32)`
+
+## Experimental Quadratic Units & Certified Root Chains (`ceexp.experimental.rootchains`, shim `ceexp.rootchains`)
+
+Quadratic-field and interval-certified carry/remainder chain primitives from Paper 6:
+
+- `quadratic_unit_expansions(C: int, steps: int = 8) -> QuadraticUnitExpansions` — **Guarantee:** Exact. Exact $\mathbb{Q}(\sqrt{C^2 - 4})$ prefixes of all five classical maps (`continued_fraction`, `engel`, `pierce`, `luroth`, `greedy_egyptian`) for $t^2 - Ct + 1 = 0$ ($C \ge 3$), plus Engel traces $C_{k+1} = C_k^2 - 2$ and Pierce traces $D_{k+1} = D_k^3 - 3D_k$. Example: `ceexp.quadratic_unit_expansions(3, steps=4)`
+- `quad_rational_interval(A: int, B: int, C: int, D: int, *, prec_bits: int = 256) -> tuple[Fraction, Fraction]` — **Guarantee:** Certified. Exact rational interval `[lo, hi]` bracketing $(A + B\sqrt{D})/C$. Example: `ceexp.quad_rational_interval(3, -1, 2, 5, prec_bits=128)`
+- `certified_root_chain(values: Sequence[int], base: int = 2, *, model: str = "B", guard_bits: int = 96, max_lag: int = 3, root_order: int = 2) -> RootChainResult` and `nth_root_chain(values, m=3, ...)` — **Guarantee:** Certified *(carries are 0-ambiguity interval-certified; remainder and discrepancy outputs are quantized IEEE-754 `float` diagnostics)*. Shrinking-precision interval-certified Model A (`base=1`) and Model B (`base >= 2`) $m$-th root carry chains. Example: `ceexp.certified_root_chain([2, 3, 5, 7], base=2)`
+- `lucas_sequence(n: int) -> list[int]` — **Guarantee:** Exact. Exact Lucas numbers $L_0 = 2, L_1 = 1, L_k = L_{k-1} + L_{k-2}$. Example: `lucas_sequence(6)  # [2, 1, 3, 4, 7, 11]`
+- `fibonacci_triple_residual(n: int, *, prec_bits: int = 256) -> FibonacciTripleResidual` — **Guarantee:** Certified *(exact `Fraction` interval bounds `lower_bound <= Delta_n <= upper_bound` via cancellation-free Cassini double-rationalization; `asymptotic_prediction` / `relative_error` use arbitrary-exponent `Decimal`)*. Evaluates $\sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}$ without float rounding loss or overflow. Example: `ceexp.fibonacci_triple_residual(10, prec_bits=256)`
+
+## Internal Backend Utilities (`ceexp._backend`)
+
+- `ceexp._backend.force_stdlib() -> Iterator[None]` *(context manager)*  
+  **Guarantee:** Testing/benchmarking utility.  
+  Temporarily disables the optional `gmpy2` arithmetic backend inside a `with` block so `ceexp` runs exclusively on the pure-Python `stdlib` path (`_backend.gmpy2 = None`, `_backend.HAS_GMPY2 = False`, and `ceexp.expansions.gmpy2 = None`), restoring the prior backend state in `finally`. **Warning — not thread-safe:** because `force_stdlib()` mutates module-level global variables, it must never be used concurrently across multiple threads or interleaved with multithreaded execution; restrict usage to single-threaded tests and benchmarks.  
+  Example: `with ceexp._backend.force_stdlib(): terms = ceexp.certified_interval(ceexp.engel, "23571113")`
 
 ## CLI (`ceexp` / `ceexp-bench`)
 

@@ -1,0 +1,1592 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Prime-Square-Root Rationalizations, Richaud-Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={prime square roots, Richaud-Degert families, Cassini identity, Fibonacci, k-bonacci, Engel expansion, Pierce expansion, Luroth expansion, greedy Egyptian fraction, continued fraction, carry chain, Bernoulli polynomial, ExpansionCertificate}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\U}{\mathcal{U}}
+\newcommand{\K}{\mathcal{K}}
+\newcommand{\Pcf}{\mathcal{P}_{\mathrm{CF}}}
+\newcommand{\fracpart}{\operatorname{frac}}
+\newcommand{\Pierce}{\operatorname{Pierce}}
+\newcommand{\Engel}{\operatorname{Engel}}
+\newcommand{\Luroth}{\operatorname{L\ddot{u}roth}}
+\newcommand{\Greedy}{\operatorname{Greedy}}
+\newcommand{\CF}{\operatorname{CF}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\setlength{\emergencystretch}{2em}
+
+\title[Prime-Root Rationalizations and Multi-Sequence Chains]{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 5, 2026}
+\subjclass[2020]{Primary 11A67, 11A55; Secondary 11B39, 11D09, 11J70, 11K38}
+\keywords{Prime square roots, Richaud--Degert quadratic fields, Cassini identity, Fibonacci and $k$-bonacci numbers, Engel expansion, Pierce expansion, L\"uroth expansion, greedy Egyptian fraction, carry chain, Bernoulli polynomial}
+
+\begin{document}
+
+\begin{abstract}
+We investigate square- and cube-root arithmetic across the five certified \texttt{ceexp} expansion maps (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
+
+First, in Part~I we characterize hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$) across all five maps, completing the predictable-expansion classification for quadratic units: we unify Pierce expansions, quadratic Engel/Sylvester series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$), and prove a Laurent-dichotomy theorem in $t=1/C$ that predicts and establishes closed-form $(a_4,\dots,a_9)$ laws across all residue classes modulo~$3$ and~$24$ (including period-$24$ stabilization of $(a_7,a_8,a_9)$ for $C \equiv 1 \pmod 3$, quadratic $a_7$ for $C \equiv 0 \pmod 3$, and $2$-runs for $C \equiv 2,5 \pmod 6$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
+
+Second, in Part~II we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending $N_b$)---proving telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ heuristics. We prove a Cassini obstruction against $3$-way independence for $\{\sqrt{F_n}\}$ and, via $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, for Model~C ($\Pcf^{\mathrm{cf}}$) we prove $\mu(\Pcf^{\mathrm{cf}})=2$ together with the explicit irrationality measure $\left|\Pcf^{\mathrm{cf}} - u/v\right| \gg v^{-2}(\ln v \cdot \ln\ln v)^{-1/2}$ (Corollary~\ref{cor:pcf-measure}), and verify $55$ SHA-256 \texttt{ceexp} certificates.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and Preliminaries}\label{sec:intro}
+% ===========================================================================
+
+The fractional part of a prime square root $\sqrt{p}$ lies near the boundary of $[0, 1)$ whenever
+$p$ sits close to a square, and its algebraic rationalization
+\begin{equation}\label{eq:rat}
+  \sqrt{p} - a = \frac{p - a^2}{\sqrt{p} + a}
+\end{equation}
+exposes a hidden quadratic unit structure across Richaud--Degert families~\cite{Ri66,De58,LP26b,LP26c,Sh84,Sh86}.
+In earlier work~\cite{LP26c}, the norm-$+1$ hyperbolic Pell family $x_m = \sqrt{m^2 - 1} - (m - 1)$ (whose
+radicand $m^2 - 1$ is composite for every $m \ge 3$) was shown to collapse universally in Pierce
+expansions while selecting only $m = 2^r + 1$ for direct entry into an invariant L\"uroth trap
+manifold $y(u)$. Passing from $m^2 - 1$ to prime-rich families such as $p = m^2 + 1$,
+$p = 4m^2 + 1$, $p = m^2 \pm 2$, and $p = m^2 + 4$ reverses the sign of the norm equation from
+norm-$+1$ ($a + a^{-1} = c$, $c > 2$) to norm-$-1$ ($a^{-1} - a = c$) and introduces a scaled denominator $r$
+in~\eqref{eq:rat}; the same algebraic mechanism captures Cassini products of Fibonacci numbers
+$\sqrt{F_{m-1} F_{m+1}}$ and Fibonacci--Lucas units $\varphi^{-n}$ (connecting to classical reciprocal
+series~\cite{Go74}).
+
+At the same time, coupling consecutive square roots $\sqrt{x_k}$ into sequential remainder
+chains---passing the fractional residue $r_{k-1} \in [0, 1)$ forward under additive ($b = 1$) or
+expanding base-$b$ ($b \ge 2$) maps---reveals two starkly different dynamical regimes depending on
+the growth rate of $x_k$: slowly varying sequences ($p_k$, $n$, $2n$, $2n-1$) vs.\ exponentially
+growing linear recurrences ($F_n$ and $k$-Fibonacci / $m$-bonacci $T_n^{(k)}$ for $k = 3, 4, 5$).
+Throughout, we fix standard indexing $F_0 = 0, F_1 = 1, F_{n+1} = F_n + F_{n-1}$ (with Lucas
+numbers $L_0 = 2, L_1 = 1, L_{n+1} = L_n + L_{n-1}$) and standard $k$-bonacci indexing
+$T_0^{(k)} = \dots = T_{k-2}^{(k)} = 0$, $T_{k-1}^{(k)} = 1$,
+$T_n^{(k)} = \sum_{j=1}^k T_{n-j}^{(k)}$ ($n \ge k$), taking the positive stream
+$x_m := T_{m+k-2}^{(k)}$ ($m \ge 1$, so $x_1 = x_2 = 1$ for every $k \ge 2$). The resulting binary
+and $b$-ary carry constants generalize the Copeland--Erd\H{o}s concatenation constants
+of~\cite{LP26,LP26d}.
+
+\subsection*{Conventions for the five \texttt{ceexp} expansion maps}
+For $x \in (0, 1)$ (with $x \notin \Q$ when infinite expansions are discussed), we adopt the exact
+conventions implemented in \texttt{ceexp}~\cite{LP26}:
+\begin{itemize}
+  \item \emph{Continued fraction ($\CF$):} $\CF(x) = [0; a_1, a_2, \dots]$ with $a_k = \lfloor 1/x_{k-1} \rfloor$,
+    $x_0 = x$, and $x_k = 1/x_{k-1} - a_k$.
+  \item \emph{Engel expansion ($\Engel$):} $a_k = \lceil 1/x_{k-1} \rceil$, $x_0 = x$,
+    $x_k = a_k x_{k-1} - 1$, representing $x = \sum_{k=1}^\infty (a_1 \cdots a_k)^{-1}$.
+  \item \emph{Pierce expansion ($\Pierce$):} $b_k = \lfloor 1/x_{k-1} \rfloor$, $x_0 = x$,
+    $x_k = 1 - b_k x_{k-1}$, representing $x = \sum_{k=1}^\infty (-1)^{k-1} (b_1 \cdots b_k)^{-1}$.
+  \item \emph{Greedy Egyptian (Fibonacci--Sylvester, $\Greedy$):} $g_k = \lceil 1/x_{k-1} \rceil$,
+    $x_0 = x$, $x_k = x_{k-1} - 1/g_k$, representing $x = \sum_{k=1}^\infty g_k^{-1}$.
+  \item \emph{L\"uroth expansion ($\Luroth$):} $a_k = \lceil 1/x_{k-1} \rceil \ge 2$, $x_0 = x$,
+    $x_k = T_L(x_{k-1}) := (a_k - 1)(a_k x_{k-1} - 1)$ (with $T_L(1) = 1$, $a = 2$ on
+    $I_2 = [1/2, 1]$).
+\end{itemize}
+
+To uphold strict scientific transparency, every proved algebraic or analytic statement is labeled
+as a Theorem, Proposition, or Corollary with a complete proof verified in exact integer or rational
+arithmetic, while finite-sample statistical quantities ($N = 50{,}000$ for primes, naturals, evens,
+odds, and Model~A cube roots; $N = 10{,}000$ for Model~B cube roots; $N = 5{,}000$ for Fibonacci
+and Lucas; $N = 2{,}000$ for $k$-bonacci) are explicitly tagged \texttt{[emp]}.
+
+The manuscript is organized into two parts: **Part~I** (Sections~\ref{sec:manifold}--\ref{sec:rd}) develops the five-expansion classification of hyperbolic quadratic units $\U_C$, its Laurent-dichotomy theorem predicting $a_8, a_9$, and the Richaud--Degert / Fibonacci collapse bridges; **Part~II** (Sections~\ref{sec:chains}--\ref{sec:open}) develops the coupled root carry chains (Models~A and~B), Model~C continued-fraction period concatenation and explicit irrationality measure, and full reproducible verification.
+
+\part{Quadratic Units, Richaud--Degert Collapse, and the Five-Expansion Dichotomy}
+
+% ===========================================================================
+\section{Hyperbolic Quadratic Units \texorpdfstring{$\U_C$}{U\_C} Across Five Maps}\label{sec:manifold}
+% ===========================================================================
+
+Classical work by Shallit~\cite{Sh84} initiated the study of ``predictable'' simple and
+Pierce-type series expansions whose denominators follow closed-form polynomial or recurrence
+laws. Here we provide the complete five-expansion classification for the one-parameter family of
+hyperbolic quadratic units $\U_C$, onto which every Richaud--Degert collapse in
+Section~\ref{sec:rd} lands after one or more prefix steps.
+
+\begin{definition}[Hyperbolic Quadratic Units]
+For every integer $C \ge 3$ (more generally $|C| > 2$), let
+\[
+  u_C := \frac{C - \sqrt{C^2 - 4}}{2} \in (0, 1)
+\]
+denote the unique solution in $(0, 1)$ to $u + u^{-1} = C$ (equivalently $u^2 - C u + 1 = 0$, with
+positive discriminant $C^2 - 4 > 0$ and real reciprocal roots $u_C, u_C^{-1} \neq \pm 1$). We
+call $\U_C := \{u_C\}$ the family of \emph{hyperbolic quadratic units} of trace $C$.
+\end{definition}
+
+Note that $u_C < \frac{1}{C - 1}$ for all $C \ge 3$, since $(C-1)^2 - C(C-1) + 1 = 2 - C < 0$ while
+$0 < u_C < 1$. Moreover, $C^2 - 4$ is never a perfect square for $C \ge 3$, because $(C-1)^2 < C^2 - 4 < C^2$
+for $C \ge 3$.
+
+\begin{theorem}[Five-Map Characterization of $\U_C$]\label{thm:UC}
+Let $C \ge 3$ and $u = u_C \in (0, 1)$ satisfy $u + u^{-1} = C$. Define the Chebyshev-type sequences
+\[
+  C_1 = C, \quad C_{k+1} = C_k^2 - 2;
+  \qquad
+  D_1 = C, \quad D_{k+1} = D_k^3 - 3 D_k;
+  \qquad
+  G_k = \prod_{j=1}^k C_j.
+\]
+Then all five classical expansions of $u$ satisfy the following exact laws:
+\begin{enumerate}
+  \item \emph{Continued fraction:} $\CF(u) = [0; C - 1, \overline{1, C - 2}]$ (reducing to
+    $[0; 2, \overline{1}]$ when $C = 3$).
+  \item \emph{Engel:} $\Engel(u) = [C_1, C_2, C_3, \dots]$, with exact $k$-th remainder $u^{2^{k-1}}$.
+  \item \emph{Pierce:} $\Pierce(u) = [D_1 - 1, D_1 + 1, D_2 - 1, D_2 + 1, \dots]$, with exact
+    $2k$-th remainder $u^{3^k}$.
+  \item \emph{Greedy Egyptian:} $\Greedy(u) = [G_1, G_2, G_3, \dots]$, where
+    $G_k = \frac{u^{-2^k} - u^{2^k}}{\sqrt{C^2 - 4}}$ and the $k$-th remainder is $u^{2^k}/G_k$.
+  \item \emph{L\"uroth:}
+    \begin{enumerate}
+      \item For all $C \ge 4$, $\Luroth(u)$ begins with the exact $3$-term palindrome
+        $[C, C + 1, C]$, with $T_L^2(u) = C u^2(1 + u^2)$ satisfying
+        \begin{equation}\label{eq:luroth-x2}
+          \frac{1}{T_L^2(u)} = C - \frac{3}{C} - \frac{u^4}{C(1 + u^2)},
+        \end{equation}
+        and fourth digit $a_4 = \lfloor C/3 \rfloor + 1$.
+      \item The digits $(a_4, a_5, a_6)$ are determined in closed form across all residue classes
+        modulo~$3$ for $C \ge 4$, together with $a_7$ when $C \equiv 1 \pmod 3$ or $C \equiv 2 \pmod 6$:
+        \begin{itemize}
+          \item if $C \equiv 0 \pmod 3$ ($C \ge 6$), then $(a_4, a_5, a_6) = (\frac{C}{3} + 1,\, 2,\, 3)$;
+          \item if $C \equiv 1 \pmod 3$ ($C \ge 4$), then $(a_4, a_5, a_6) = \bigl(\frac{C+2}{3},\, 3,\,
+            \bigl\lceil \frac{36C^2 - 6C - 107}{144} \bigr\rceil\bigr)$; moreover, setting
+            $r(C) := (36C^2 - 6C - 107) \bmod 144$, every $C \ne 13$ satisfies
+            \[
+              a_7 = \left\lceil \frac{144}{144 - r(C)} \right\rceil,
+            \]
+            which is purely periodic modulo~$24$ with $(C \bmod 24) \mapsto a_7$ given by
+            $1 \mapsto 2$, $4 \mapsto 2$, $7 \mapsto 2$, $10 \mapsto 7$, $13 \mapsto 29$,
+            $16 \mapsto 3$, $19 \mapsto 4$, $22 \mapsto 2$ (and unique exception $C = 13 \mapsto a_7 = 30$);
+          \item if $C \equiv 2 \pmod 6$ ($C \ge 8$, even), then
+            $(a_4, a_5, a_6, a_7) = \bigl(\frac{C+1}{3},\, \frac{3C+8}{2},\, 2,\, 2\bigr)$;
+          \item if $C \equiv 5 \pmod 6$ ($C \ge 11$, odd), then
+            $(a_4, a_5, a_6) = \bigl(\frac{C+1}{3},\, \frac{3C+7}{2},\, 3\bigr)$, while at $C = 5$
+            one has $(a_4, a_5, a_6, a_7, a_8) = (2, 11, 13, 2, 2)$.
+        \end{itemize}
+      \item At $C = 3$, $T_L^3(u) = u^6 \in \U_{322}$ with $322 \equiv 1 \pmod 3$, yielding
+        \[
+          \Luroth\bigl(\tfrac{3-\sqrt{5}}{2}\bigr) = [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7, \dots].
+        \]
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Because $u + u^{-1} = C$ and $0 < u < 1$, we have $u^{-1} = C - u \in (C - 1, C)$.
+
+\emph{(1) Continued fraction.} Since $\lfloor u^{-1} \rfloor = C - 1$, the first remainder is
+$x_1 = (C - u) - (C - 1) = 1 - u$. Then
+\[
+  \frac{1}{1 - u} = 1 + \frac{u}{1 - u} = 1 + \frac{1}{u^{-1} - 1} = 1 + \frac{1}{C - 2 + (1 - u)},
+\]
+where $C - 2 \ge 1$ and $1 - u \in (0, 1)$, establishing the purely periodic tail $\overline{1, C - 2}$.
+
+\emph{(2) Engel.} Because $u^{-1} = C - u \in (C - 1, C)$, $a_1 = \lceil u^{-1} \rceil = C$ and
+$x_1 = C u - 1 = (u + u^{-1}) u - 1 = u^2$. Since $u^2 + u^{-2} = (u + u^{-1})^2 - 2 = C^2 - 2 \ge 7$,
+induction on $k$ yields $a_k = C_k$ and $x_k = u^{2^k}$ (cf.\ classical Fibonacci/quadratic reciprocal
+series~\cite{Go74}).
+
+\emph{(3) Pierce.} For completeness we note the proof following Shallit~\cite{Sh84,Sh86} and~\cite{LP26c}: $b_1 = \lfloor C - u \rfloor = C - 1$,
+$x_1 = 1 - (C - 1)u = u(1 - u)$, $1/x_1 = C - u + 1 + u/(1-u) = C + 1 + u^2/(1-u) \in (C+1, C+2)$
+for $u < 1/2$ (note $u_3 = (3-\sqrt{5})/2 < 1/2$), so $b_2 = C + 1$ and
+$x_2 = 1 - (C+1)(u - u^2) = u^3 \in \U_{C^3 - 3C}$. Induction completes~(3).
+
+\emph{(4) Greedy Egyptian.} We prove by induction on $k \ge 1$ that the remainder after $k - 1$ steps
+is $r_{k-1} = u^{2^{k-1}} / G_{k-1}$ (with $G_0 := 1$) and $g_k = G_k$. Assume
+$r_{k-1} = u^{2^{k-1}} / G_{k-1}$. Using $u^{2^{k-1}} + u^{-2^{k-1}} = C_k$, we have
+\[
+  \frac{1}{r_{k-1}} = G_{k-1} \bigl(C_k - u^{2^{k-1}}\bigr) = G_k - G_{k-1} u^{2^{k-1}}.
+\]
+On the other hand, factoring $u^{-2^{k-1}} - u^{2^{k-1}} = \prod_{j=1}^{k-1} C_j \cdot (u^{-1} - u) = G_{k-1}\sqrt{C^2 - 4}$
+gives
+\[
+  0 < G_{k-1} u^{2^{k-1}} = \frac{u^{2^{k-1}}(u^{-2^{k-1}} - u^{2^{k-1}})}{\sqrt{C^2 - 4}}
+  = \frac{1 - u^{2^k}}{\sqrt{C^2 - 4}} < \frac{1}{\sqrt{5}} < 1 \qquad (\forall\, C \ge 3).
+\]
+Hence $g_k = \lceil 1/r_{k-1} \rceil = G_k$, and the next remainder is
+\[
+  r_k = \frac{u^{2^{k-1}}}{G_{k-1}} - \frac{1}{G_{k-1} C_k} = \frac{C_k u^{2^{k-1}} - 1}{G_k} = \frac{u^{2^k}}{G_k}.
+\]
+
+\emph{(5) L\"uroth.} At step~$1$, $a_1 = \lceil C - u \rceil = C$, so $x_1 = T_L(u) = (C - 1)(C u - 1) = (C - 1) u^2$.
+At step~$2$, since $u^{-2} = C^2 - 2 - u^2$ and $C^2 - 1 = (C - 1)(C + 1)$,
+\[
+  \frac{1}{x_1} = \frac{C^2 - 2 - u^2}{C - 1} = C + 1 - \frac{1 + u^2}{C - 1}.
+\]
+Because $u < \frac{1}{C - 1} \le \frac{1}{2}$ for $C \ge 3$, we have
+$0 < \frac{1 + u^2}{C - 1} < \frac{1 + 1/(C-1)^2}{C - 1} < 1$ (at $C = 3$, $(1 + u_3^2)/2 \approx 0.573 < 1$),
+so $a_2 = C + 1$ for all $C \ge 3$. Using $(C^2 - 2) u^2 - 1 = u^4$, we obtain
+\[
+  x_2 = T_L(x_1) = C\bigl((C^2 - 1)u^2 - 1\bigr) = C(u^4 + u^2).
+\]
+Substituting $u^{-2} = C^2 - 2 - u^2$ and $(C^2 - 2)u^2 = 1 + u^4$ yields
+\[
+  \frac{1}{x_2} = \frac{C^2 - 2 - u^2}{C(1 + u^2)} = C - \frac{2 + (C^2 + 1)u^2}{C(1 + u^2)}
+  = C - \frac{3(1 + u^2) + u^4}{C(1 + u^2)} = C - \frac{3}{C} - \frac{u^4}{C(1 + u^2)},
+\]
+proving~\eqref{eq:luroth-x2}.
+
+For $C \ge 4$, $0 < \frac{3}{C} + \frac{u^4}{C(1 + u^2)} \le \frac{3}{4} + \frac{1}{4 \cdot 3^4} < 1$,
+hence $a_3 = C$ and
+\[
+  x_3 = (C - 1)(C x_2 - 1) = (C - 1)\bigl(C^2(u^4 + u^2) - 1\bigr)
+  = (C - 1) u^2 (3 + 3u^2 + u^4),
+\]
+where we used $C^2 u^2 - 1 = 2u^2 + u^4$. Inverting $x_3$ via $u^{-2} = C^2 - 2 - u^2$ and
+comparing against $\lfloor C/3 \rfloor + 1$: let $C = 3k + s$ with $k \ge 1$ and $s \in \{0, 1, 2\}$
+(if $k = 1$, $s \ge 1$). Write $1/x_3 = (C^2 - 2 - u^2)/\bigl((C-1)(3 + 3u^2 + u^4)\bigr)$. Since
+$C^2 - 2 = (C - 1)(C + 1) - 1$,
+\[
+  \frac{C^2 - 2}{3(C - 1)} = \frac{C + 1}{3} - \frac{1}{3(C - 1)}
+  = k + \frac{s + 1}{3} - \frac{1}{3(C - 1)}.
+\]
+As $u^2 < \frac{1}{(C-1)^2} \le \frac{1}{9}$, the positive terms $3u^2 + u^4$ in the denominator
+and $-u^2$ in the numerator reduce $1/x_3$ below $\frac{C^2 - 2}{3(C-1)}$ by less than $1/3$ for
+every $C \ge 4$ (verified directly at $C = 4$ where $1/x_3 \approx 1.4416 \in (1, 2)$ and $C = 5$
+where $1/x_3 \approx 1.8321 \in (1, 2)$, and for $C \ge 6$ since
+$\frac{1}{x_3} > \frac{C + 1}{3} - \frac{1}{3(C-1)} - \frac{u^2(3+u^2)(C+1)}{9} - \frac{u^2}{3(C-1)} > k$),
+while remaining strictly below $k + 1$ because $(s+1)/3 \le 1$ and $\frac{1}{3(C-1)} > 0$. Thus
+$k < 1/x_3 < k + 1$, giving $a_4 = k + 1 = \lfloor C/3 \rfloor + 1$.
+
+For~(5b), we treat the three residue classes $C \equiv 0, 1, 2 \pmod 3$ in turn. First, let $C = 3k$ ($k \ge 2$). Then $a_4 = k + 1$ and $x_4 = k\bigl((k+1)x_3 - 1\bigr)$.
+Expanding $(k+1)(3k - 1) = 3k^2 + 2k - 1$ and substituting $9k^2 u^2 = C^2 u^2 = 1 + 2u^2 + u^4$
+and $9k^3 u^4 = k u^2 (1 + 2u^2 + u^4)$ yields the exact polynomial identity
+\[
+  x_4 - \frac{2}{3} = \frac{4}{3}u^2 + \left(6k^2 + \frac{2}{3}\right)u^4 + (3k^3 + 2k^2)u^6 > 0.
+\]
+For $k \ge 2$, $u \le u_6 = 3 - 2\sqrt{2} < 0.172$, $u^2 < 0.03$, and $k^2 u^2 < 0.118$, whence
+$0 < x_4 - \frac{2}{3} < 0.07 < \frac{1}{12} = \frac{3}{4} - \frac{2}{3}$. Thus
+$x_4 \in (\frac{2}{3}, \frac{3}{4}) \subset (\frac{1}{2}, 1)$, so $a_5 = 2$ and
+$x_5 = 2x_4 - 1 \in (\frac{1}{3}, \frac{1}{2})$, giving $a_6 = 3$.
+
+Next, let $C = 3k + 1$ ($k \ge 1$), so $a_4 = k + 1 = \frac{C+2}{3}$. Writing $C = u^{-1} + u$ and $k = (u^{-1} - 1 + u)/3$ in $x_3 = (C - 1)u^2(3 + 3u^2 + u^4)$ and $x_4 = k\bigl((k+1)x_3 - 1\bigr)$ gives the positive polynomial identity
+\[
+  x_4 - \frac{1}{3} = \frac{2}{3}u^2 + \frac{1}{9}u^3 + \frac{2}{3}u^4 + \frac{1}{3}u^5 + \frac{2}{9}u^6 + \frac{1}{3}u^7 + \frac{1}{9}u^9 > 0.
+\]
+For $C \ge 4$, $u \le u_4 = 2 - \sqrt{3} < 0.268$ ($u^2 < 0.072$), whence $0 < x_4 - \frac{1}{3} < 0.06 < \frac{1}{6}$. Hence $x_4 \in (\frac{1}{3}, \frac{1}{2})$, giving $a_5 = 3$ and
+$x_5 = 2(3x_4 - 1) = u^2\bigl(4 + \frac{2}{3}u + 4u^2 + 2u^3 + \frac{4}{3}u^4 + 2u^5 + \frac{2}{3}u^7\bigr)$.
+Since $u^{-2} = C^2 - 2 - u^2 = C^2 - 2 + O(C^{-2})$ and $u = C^{-1} + O(C^{-3})$, inverting $x_5$ yields
+\[
+  \frac{1}{x_5} = \frac{C^2 - 2 - u^2}{4 + \frac{2}{3}u + 4u^2 + O(u^3)} = A(C) - \frac{1}{864C} + O\!\left(\frac{1}{C^2}\right),
+  \qquad A(C) := \frac{36C^2 - 6C - 107}{144}.
+\]
+Because $36C^2 - 6C - 107$ is always odd (never divisible by~$144$), the fractional part of $A(C)$
+is at least $1/144$, so $\lceil A(C) \rceil - 1 \le A(C) - \frac{1}{144} < A(C) \le \lceil A(C) \rceil$.
+Substituting $C = u^{-1} + u$ into $x_5$ yields the two exact identities
+\begin{align*}
+  216\bigl(A(C)x_5 - 1\bigr) &= u^3 + u^4(54 - 9u) + u^6(110 + 27u + 48u^2) + u^9(73 - 6u) + 36u^{11} > 0, \\
+  216\Bigl(\bigl(A(C) - \tfrac{1}{144}\bigr)x_5 - 1\Bigr) &= u^2\bigl(-6 + 48u^2 - 12u^3 + 108u^4 + 24u^5 \\
+  &\qquad\quad + 48u^6 + 72u^7 - 6u^8 + 36u^9\bigr) < 0
+\end{align*}
+for all $C \ge 4$ ($0 < u \le 2 - \sqrt{3} < 0.268$, where the positive terms after $-6$ sum to less
+than $4.1 < 6$). Thus $A(C) - \frac{1}{144} < \frac{1}{x_5} < A(C)$, so the negative $O(1/C)$
+correction never crosses an integer and
+$a_6 = \bigl\lceil \frac{36C^2 - 6C - 107}{144} \bigr\rceil$ holds for all $C \equiv 1 \pmod 3$, $C \ge 4$.
+
+To determine $a_7$ for $C \equiv 1 \pmod 3$, put $r(C) := (36C^2 - 6C - 107) \bmod 144$,
+$m := 144 - r(C)$, and $f := \lceil A(C) \rceil - A(C) = m/144$. Writing $C = 24q + c_0$ with
+$c_0 \in \{1, 4, 7, 10, 13, 16, 19, 22\}$ gives $36C^2 - 6C \equiv 36c_0^2 - 6c_0 \pmod{144}$
+(since $144 \mid 36 \cdot 48$ and $144 \mid 6 \cdot 24$), so $r(C)$, $m$, and
+$a_7^* := \lceil 144/m \rceil$ depend only on $C \bmod 24$:
+\begin{align*}
+  (c_0, m, a_7^*) \in \bigl\{&(1,77,2),\, (4,131,2),\, (7,113,2),\, (10,23,7),\\
+  &(13,5,29),\, (16,59,3),\, (19,41,4),\, (22,95,2)\bigr\}.
+\end{align*}
+None of the eight values of $m$ divides $144$, so $1/f = 144/m$ is never an integer and
+$f \in \bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$.
+Since $a_6 = \lceil A(C) \rceil = A(C) + f$, the L\"uroth remainder $x_6 = (a_6 - 1)(a_6 x_5 - 1)$
+satisfies
+\[
+  x_6 = (A + f - 1)\bigl(f x_5 + (A x_5 - 1)\bigr),
+  \qquad
+  x_6 - f = (A + 2f - 1)(A x_5 - 1) - f(1 - f)x_5,
+\]
+where we write $A = A(C)$. Because $A x_5 - 1 > 0$, $A + 2f - 1 > 0$, $0 < f < 1$, and $x_5 > 0$,
+the two terms on the right have opposite signs, whence
+\[
+  -f(1 - f)x_5 \;<\; x_6 - f \;<\; (A + 2f - 1)(A x_5 - 1).
+\]
+Assume first that $C \ge 37$, so $0 < u \le u_{37} = \frac{37 - \sqrt{1365}}{2} < 0.028$.
+From $144A - 36u^{-2} = -6u^{-1} - 35 - 6u + 36u^2 < 0$ and $2f - 1 < 1$, we have
+$A + 2f - 1 < \frac{1}{4}u^{-2} + 1 < 0.251\,u^{-2}$, while the exact identity above yields
+$216(A x_5 - 1) < u^3(1 + 54u + 111u^3 + 73u^6 + 36u^8) < 2.52\,u^3$ and
+$x_5 < 4.03\,u^2 < 0.0032$. Consequently,
+\[
+  0 < (A + 2f - 1)(A x_5 - 1) < \frac{0.251 \cdot 2.52}{216}\,u < 8.4 \times 10^{-5}
+  < \frac{1}{1008} \le \frac{1}{a_7^* - 1} - f
+\]
+for every residue class $c_0$. For the lower bound, when $c_0 \ne 13$ we have
+$f - \frac{1}{a_7^*} \in \{\frac{5}{144},\allowbreak \frac{59}{144},\allowbreak \frac{41}{144},\allowbreak \frac{17}{1008},\allowbreak
+\frac{11}{144},\allowbreak \frac{5}{144},\allowbreak \frac{23}{144}\} \ge \frac{1}{144}$ whereas
+$f(1 - f)x_5 \le \frac{1}{4} x_5 < 8 \times 10^{-4} < \frac{1}{144}$; when $c_0 = 13$
+($m = 5$, $a_7^* = 29$), we have
+$f(1 - f)x_5 = \frac{5 \cdot 139}{144^2}x_5 < 1.1 \times 10^{-4} < \frac{1}{4176} = \frac{5}{144} - \frac{1}{29}$.
+Thus $x_6 \in \bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$ and $a_7 = a_7^*$ for all $C \ge 37$.
+
+Finally, we check the $11$ remaining bases $4 \le C \le 34$ ($C \equiv 1 \pmod 3$) directly in
+$\Q(\sqrt{C^2 - 4})$: at $C = 4, 7, 10, 16, 19, 22, 25, 28, 31, 34$, $x_6$ rounds to
+$0.889085$, $0.771190$, $0.154809$, $0.406171$, $0.282657$, $0.658022$, $0.533257$, $0.909420$, $0.784115$, $0.159342$,
+lying strictly inside $\bigl(\frac{1}{a_7^*}, \frac{1}{a_7^* - 1}\bigr)$ and confirming
+$a_7 = a_7^* \in \{2, 2, 7, 3, 4, 2, 2, 2, 2, 7\}$ respectively. At the sole remaining value
+$C = 13$ ($m = 5$, $f = \frac{5}{144}$, $\lceil A(13) \rceil = 41$), the negative term
+$-f(1-f)x_5 \approx -8.18 \times 10^{-4}$ outweighs $(A+2f-1)(Ax_5-1) \approx +4.45 \times 10^{-4}$
+and pushes $x_6 \approx 0.034349$ past $\frac{1}{29} \approx 0.034483$ into
+$(\frac{1}{30}, \frac{1}{29})$, producing the unique exception $a_7 = 30$.
+
+Finally, let $C = 3k + 2$ ($k \ge 1$, $C \ge 5$), so $a_4 = k + 1 = \frac{C+1}{3}$. Substituting $C = u^{-1} + u$ and $k = (u^{-1} - 2 + u)/3$ into $x_4 = k\bigl((k+1)x_3 - 1\bigr)$ gives
+\[
+  x_4 = \frac{2}{3}u - \frac{4}{3}u^2 + \frac{13}{9}u^3 - \frac{14}{9}u^4 + \frac{11}{9}u^5 - \frac{8}{9}u^6 + \frac{5}{9}u^7 - \frac{2}{9}u^8 + \frac{1}{9}u^9.
+\]
+Multiplying by $\frac{3}{2}C + 3 = \frac{3}{2}(u^{-1} + u) + 3$ and $\frac{3}{2}C + \frac{7}{2}$ produces the exact identities
+\begin{align*}
+  \left(\frac{3C}{2} + 3\right)x_4 - 1 &= -\frac{5}{6}u^2 - \frac{2}{3}u^4 + \frac{1}{3}u^8 + \frac{1}{6}u^{10} < 0,\\
+  \left(\frac{3C}{2} + \frac{7}{2}\right)x_4 - 1 &= u\left(\frac{1}{3} - \frac{3}{2}u\right) + u^3\left(\frac{13}{18} - \frac{13}{9}u\right) + u^5\left(\frac{11}{18} - \frac{4}{9}u\right) \\
+  &\quad + \frac{5}{18}u^7 + \frac{2}{9}u^8 + \frac{1}{18}u^9 + \frac{1}{6}u^{10} > 0,
+\end{align*}
+valid for all $0 < u \le u_5 = \frac{5 - \sqrt{21}}{2} < 0.209$. Consequently $\frac{3C}{2} + 3 < \frac{1}{x_4} < \frac{3C}{2} + \frac{7}{2}$, which places $1/x_4$ inside $\bigl(\frac{3C+5}{2}, \frac{3C+7}{2}\bigr)$ when $C$ is odd and inside $\bigl(\frac{3C+6}{2}, \frac{3C+8}{2}\bigr)$ when $C$ is even, establishing $a_5 = \lceil (3C+7)/2 \rceil$ for all $C \equiv 2 \pmod 3$ ($C \ge 5$).
+
+To determine $a_6$ (and $a_7$ when $C$ is even), we split $C \equiv 2 \pmod 3$ by parity.
+When $C \equiv 2 \pmod 6$ ($C \ge 8$), we have $a_5 = \frac{3C + 8}{2} = \frac{3}{2}(u^{-1} + u) + 4$,
+and substituting into $x_5 = (a_5 - 1)(a_5 x_4 - 1)$ yields the exact polynomial identity
+\[
+  x_5 = 1 - \frac{5}{4}u - \frac{10}{3}u^2 - \frac{9}{4}u^3 - \frac{8}{3}u^4 - u^5
+        + \frac{1}{2}u^7 + \frac{4}{3}u^8 + \frac{3}{4}u^9 + \frac{2}{3}u^{10} + \frac{1}{4}u^{11}.
+\]
+Setting $y := 2x_5 - 1$ gives
+\[
+  y = 1 - \frac{5}{2}u - \frac{20}{3}u^2 - \frac{9}{2}u^3 - \frac{16}{3}u^4 - 2u^5
+      + u^7 + \frac{8}{3}u^8 + \frac{3}{2}u^9 + \frac{4}{3}u^{10} + \frac{1}{2}u^{11}.
+\]
+For every $C \ge 8$, $0 < u \le u_8 = 4 - \sqrt{15} < 0.13$ (since $3.87^2 = 14.9769 < 15$). Thus the
+positive tail satisfies
+$u^7 + \frac{8}{3}u^8 + \frac{3}{2}u^9 + \frac{4}{3}u^{10} + \frac{1}{2}u^{11} < 2u^7 < \frac{5}{2}u$,
+so $y < 1$, while the five negative terms satisfy
+$\frac{5}{2}u + \frac{20}{3}u^2 + \frac{9}{2}u^3 + \frac{16}{3}u^4 + 2u^5 < 0.45 < \frac{1}{2}$,
+so $y > \frac{1}{2}$. Hence $y = 2x_5 - 1 \in (\frac{1}{2}, 1)$, which implies
+$x_5 = \frac{1 + y}{2} \in (\frac{3}{4}, 1) \subset (\frac{1}{2}, 1)$ (so $a_6 = 2$ and
+$x_6 = 2x_5 - 1 = y$) and immediately $x_6 \in (\frac{1}{2}, 1)$ (so $a_7 = 2$).
+
+When $C \equiv 5 \pmod 6$ ($C \ge 5$), we have $a_5 = \frac{3C + 7}{2} = \frac{3}{2}(u^{-1} + u) + \frac{7}{2}$,
+and $x_5 = (a_5 - 1)(a_5 x_4 - 1)$ expands to
+\[
+  x_5 = \frac{1}{2} - \frac{17}{12}u - \frac{13}{6}u^2 - \frac{47}{18}u^3 - \frac{29}{18}u^4 - \frac{47}{36}u^5
+        + \frac{2}{9}u^6 + \frac{13}{36}u^7 + \frac{19}{18}u^8 + \frac{13}{18}u^9 + \frac{1}{2}u^{10} + \frac{1}{4}u^{11}.
+\]
+For all $C \ge 5$ ($0 < u \le u_5 < 0.21$), the positive tail is strictly smaller than
+$u^6 < \frac{17}{12}u$, so $x_5 < \frac{1}{2}$. Whenever $C \ge 11$, we have
+$0 < u \le u_{11} = \frac{11 - \sqrt{117}}{2} < 0.1$ (since $10.8^2 = 116.64 < 117$), and the five
+negative terms sum to at most $\frac{598027}{3600000} < \frac{1}{6}$, giving
+$x_5 \in (\frac{1}{3}, \frac{1}{2})$ and hence $a_6 = 3$. At the sole remaining value $C = 5$,
+$x_5 \approx 0.08266 \in (\frac{1}{13}, \frac{1}{12})$, and exact quadratic-field evaluation yields
+$(a_4, a_5, a_6, a_7, a_8) = (2, 11, 13, 2, 2)$.
+
+Finally, for~(5c) ($C = 3$, $u = \frac{3 - \sqrt{5}}{2}$),~\eqref{eq:luroth-x2} gives
+$1/x_2 = 2 - \frac{u^4}{3(1 + u^2)} \in (1, 2)$, so $a_3 = 2$ and
+$x_3 = 6(u^4 + u^2) - 1$. Repeatedly substituting $u^2 = 3u - 1$ gives $x_3 = 144u - 55 = 161 - 72\sqrt{5} = u^6$.
+Since $u^6 + u^{-6} = (u^2 + u^{-2})^3 - 3(u^2 + u^{-2}) = 7^3 - 21 = 322$, we have $x_3 \in \U_{322}$ with $322 \equiv 1 \pmod 3$.
+Applying~(5a)--(5b) to $C = 322$ yields $(a_4, a_5, a_6, a_7, a_8, a_9) = (322, 323, 322, 108, 3, 25907)$ (noting $\frac{322^2}{4} - \frac{322}{24} - \frac{107}{144} = 25906 + \frac{121}{144}$ with $O(1/C)$ correction $-\frac{1}{864 \cdot 322} + O(322^{-2}) \approx -4.2\times 10^{-6}$), and $322 \equiv 10 \pmod{24}$ gives $a_{10} = 7$ (also confirmed by exact quadratic-field certification), establishing $\Luroth\bigl(\frac{3-\sqrt{5}}{2}\bigr) = [3, 4, 2, 322, 323, 322, 108, 3, 25907, 7, \dots]$.
+\end{proof}
+
+\begin{theorem}[Effective Laurent dichotomy for L\"uroth expansions of $\U_C$]\label{thm:uc-dichotomy}
+Set $t := 1/C$, so $u_C = \frac{1 - \sqrt{1 - 4t^2}}{2t} = \sum_{n=0}^\infty C_n t^{2n+1} \in \Q((t))$,
+where $C_n = \frac{1}{n+1}\binom{2n}{n}$ are the Catalan numbers.
+For every integer step $k \ge 1$ and every residue class $C \equiv r \pmod M$ on which the preceding
+L\"uroth digits $a_1, \dots, a_{k-1}$ are rational functions in $\Q(C)$ (hence polynomials
+$q_j \in \Q[C]$ of degree $d_{j-1} \ge 0$), the reciprocal remainder
+$1/x_{k-1}(t) \in \Q((t))$ falls into exactly one of two regimes for all $C \ge C_0(k, r)$:
+\begin{enumerate}
+  \item \emph{(Pole / quasipolynomial regime)} $1/x_{k-1}(t)$ has a pole of order $d_k \ge 1$ at
+    $t = 0$, i.e.\ $1/x_{k-1}(t) = \sum_{j=-d_k}^\infty \beta_j t^j$ ($\beta_{-d_k} > 0$). Then
+    $a_k(u_C) = \bigl\lceil \sum_{j=-d_k}^0 \beta_j C^{-j} + \beta_1 C^{-1} + \cdots \bigr\rceil$
+    equals a polynomial $q_k(C) = P_k(C) + \eta_k \in \Q[C]$ of degree $d_k$ on each sub-class
+    $C \equiv r' \pmod{M_k}$ on which $\phi_k := \{P_k(C)\}$ is constant (where $P_k(C) := \sum_{j=-d_k}^0 \beta_j C^{-j}$
+    and $\eta_k \in \{1-\phi_k, 0, 1\}$), with at most finitely many boundary transitions below $C_0(k, r)$
+    where the fractional part crosses $0$ via the $\beta_1 C^{-1}$ tail.
+  \item \emph{(Constant / periodic-class or $2$-run regime)} $x_{k-1}(t) = c_k + \gamma_1 t + O(t^2)$
+    with $c_k \in (0, 1] \cap \Q$ (determined by $C \bmod M_{k-1}$).
+    \begin{itemize}
+      \item If $c_k < 1$ and $1/c_k \notin \Z$, then $a_k(u_C) = \lceil 1/c_k \rceil$ is
+        constant on the class $C \equiv r \pmod M$; if $1/c_k = m \in \Z_{\ge 2}$, then $a_k = m$ when
+        $\gamma_1 > 0$ and $a_k = m + 1$ when $\gamma_1 < 0$ for all $C \ge C_0(k, r)$.
+      \item If $c_k = 1$ with $\gamma_1 < 0$, then $x_{k-1} = 1 - |\gamma_1| C^{-1} + O(C^{-2})$
+        enters a run of $2$'s of exact length $\lfloor -\log_2(|\gamma_1| C^{-1} + O(C^{-2})) \rfloor
+        = \log_2 C + O(1)$.
+    \end{itemize}
+\end{enumerate}
+Moreover, $C_0(k, r)$ is explicitly computable via the effective L\"uroth Laurent threshold
+machinery of~\cite{LP26b}: setting $\Delta_j := 2\sum_{i=1}^j d_{i-1}$ ($\Delta_0 := 0$),
+$\widehat{\Delta}_j := \Delta_{j-1} + d_{j-1}$, $s_j := \operatorname{ord}_t(1/x_{j-1} - P_j)$
+when $\phi_j = 0$ (and $s_j := 0$ when $\phi_j > 0$), fixing any odd truncation
+$N = 2M_0 + 1 \ge \max_{1 \le j \le k}(\Delta_{j-1} + 2d_{j-1} + s_j + 1)$ with
+$\widetilde{z}_0(t) := \sum_{n=0}^{M_0} C_n t^{2n+1}$, and propagating
+$\widetilde{y}_j := q_j(t^{-1})\widetilde{z}_{j-1} - 1$,
+$\widetilde{u}_j := 1 - (q_j(t^{-1}) - 1)\widetilde{z}_{j-1}$,
+$\widetilde{z}_j := (q_j(t^{-1}) - 1)\widetilde{y}_j$, one has
+\begin{equation}\label{eq:uc-C0}
+  C_0(k, r) := \max_{r' \bmod M_k} \max\!\left(
+    3,\; \left\lceil \sqrt{\tfrac{9}{5} C_{M_0+1}} \right\rceil,\;
+    \max_{1 \le j \le k} \max\!\left(
+      \left\lfloor \frac{C_j^{\mathrm{L}}}{\lambda_j} \right\rfloor + 1,\;
+      \left\lfloor \frac{C_j^{\mathrm{L}\prime}}{\mu_j} \right\rfloor + 1
+    \right)
+  \right),
+\end{equation}
+where $r'$ ranges over the sub-classes modulo $M_k$ refining $C \equiv r \pmod M$, $\lambda_j, \mu_j > 0$
+are the leading coefficients of $y_j(t), u_j(t)$ (of orders $\nu_j, \nu_j' \in \{d_{j-1}, d_{j-1} + s_j\}$), and
+\begin{align*}
+  C_j^{\mathrm{L}} &:= \sum_{m = \nu_j + 1}^N |\widetilde{y}_{j,m}|\, 2^{-(m - \nu_j - 1)}
+    + 2^{-(N - \widehat{\Delta}_j - \nu_j - 1)} \|q_j\|_1 \prod_{\ell=1}^{j-1} \|q_\ell\|_1 \|q_\ell - 1\|_1, \\
+  C_j^{\mathrm{L}\prime} &:= \sum_{m = \nu_j' + 1}^N |\widetilde{u}_{j,m}|\, 2^{-(m - \nu_j' - 1)}
+    + 2^{-(N - \widehat{\Delta}_j - \nu_j' - 1)} \|q_j - 1\|_1 \prod_{\ell=1}^{j-1} \|q_\ell\|_1 \|q_\ell - 1\|_1.
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+Since $a_j \in \Q(C)$ takes integer values for all large $C \equiv r \pmod M$, Euclidean division in
+$\Q[C]$ forces $a_j = q_j \in \Q[C]$ to be a polynomial of degree $d_{j-1} \ge 0$. Because
+$u_C \in \Q((t))$ has rational coefficients and each L\"uroth step $T_L(x) = q_j(q_j - 1)x - (q_j - 1)$
+is affine over $\Q(C)$, induction on $k$ shows $x_{k-1}(t) \in \Q((t))$ with
+$c_k = \lim_{t \to 0^+} x_{k-1}(t) \in [0, 1]$. The dichotomy between $c_k = 0$ (pole of order
+$d_k \ge 1$ in $1/x_{k-1}(t)$), $c_k \in (0, 1)$, and $c_k = 1$ with $\gamma_1 < 0$ (where
+$T_L(x) = 2x - 1$ doubles $1 - x$ until $1 - T_L^m(x) > 1/2$) then follows as in~\cite{LP26b}.
+
+To obtain the explicit threshold~\eqref{eq:uc-C0}, observe that the Catalan ratio satisfies
+$C_{n+1}/C_n = (4n+2)/(n+2) < 4$ for all $n \ge 0$. Hence for every $C \ge 3$ (so $4/C^2 \le 4/9$)
+and $N = 2M_0 + 1$, the truncation remainder $\varepsilon_0(C) := u_C - \widetilde{z}_0(1/C)$ satisfies
+\[
+  0 < \varepsilon_0(C) = \sum_{n=M_0+1}^\infty C_n C^{-(2n+1)}
+  \le C_{M_0+1} C^{-(2M_0+3)} \sum_{j=0}^\infty \left(\frac{4}{9}\right)^j
+  = \frac{9}{5} C_{M_0+1} C^{-2} \cdot C^{-N}.
+\]
+Whenever $C \ge \max\bigl(3, \lceil \sqrt{\tfrac{9}{5} C_{M_0+1}} \rceil\bigr)$, we have
+$0 < \varepsilon_0(C) \le C^{-N}$. Applying the effective Laurent propagation bound of~\cite{LP26b}
+with $b = C \ge 3 > 2$ directly yields $|y_j(1/C) - \lambda_j C^{-\nu_j}| \le C_j^{\mathrm{L}} C^{-\nu_j - 1}$
+and $|u_j(1/C) - \mu_j C^{-\nu_j'}| \le C_j^{\mathrm{L}\prime} C^{-\nu_j' - 1}$. Thus
+$y_j(1/C) > 0$ and $u_j(1/C) > 0$ hold for every $1 \le j \le k$ whenever $C \ge C_0(k, r)$,
+certifying $x_{j-1}(1/C) \in (\frac{1}{q_j(C)}, \frac{1}{q_j(C)-1})$ and $a_j(u_C) = q_j(C)$
+unconditionally.
+\end{proof}
+
+\begin{corollary}[Exact closed-form laws for $a_7, a_8, a_9$ of $\U_C$]\label{cor:uc-a8-a9}
+Applying Theorem~\ref{thm:uc-dichotomy} to the four branches of Theorem~\ref{thm:UC}(5) yields:
+\begin{enumerate}
+  \item \emph{Branch $C \equiv 1 \pmod 3$:} Here $1/x_5(t) = \frac{1}{4t^2} - \frac{1}{24t} - \frac{107}{144}
+    - \frac{t}{864} + O(t^2)$, so after quadratic $a_6$, the digits $(a_7, a_8, a_9)$ are all
+    eventually periodic modulo~$24$:
+    \begin{center}
+    \small
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lcccccccc@{}}
+    \toprule
+    $C \bmod 24$ & $1$ & $4$ & $7$ & $10$ & $13$ & $16$ & $19$ & $22$ \\ \midrule
+    $(a_7, a_8, a_9)$ & $(2,15,2)$ & $(2,2,2)$ & $(2,2,8)$ & $(7,2,3)$ & $(29,6,2)$ & $(3,3,2)$ & $(4,3,2)$ & $(2,4,2)$ \\
+    \bottomrule
+    \end{tabular}
+    \end{center}
+    This table holds for all $C \ge 4$ except at finitely many boundary values: $C = 7 \mapsto (2,2,12)$,
+    $C = 10 \mapsto (7,2,255)$, $C = 13 \mapsto (30,2,2)$, $C = 25 \mapsto (2,16,2)$, $C = 37 \mapsto (29,6,4)$,
+    $C = 49 \mapsto (2,15,3)$, and the $C \equiv 19 \pmod{24}$ transition where
+    $a_9 = 3$ for $19 \le C \le 643$, and $a_9 = 2$ sharply for all $C \ge 667$ (as $-t/864$ crosses
+    the $1/2$ boundary). In particular, $a_8(u_C)$ stabilizes for all $C \ge 37$.
+  \item \emph{Branches $C \equiv 2 \pmod 6$ and $C \equiv 5 \pmod 6$:} In both branches $x_6(t) = 1 - O(t)$,
+    so $(a_7, a_8, a_9) = (2, 2, 2)$ for all $C \ge 26$ ($C \equiv 2 \pmod 6$, exceptions $C \in \{8,14,20\}$)
+    and for all $C \ge 71$ ($C \equiv 5 \pmod 6$, last exception $C = 65 \mapsto (2,2,3)$).
+  \item \emph{Branch $C \equiv 0 \pmod 3$ ($C \ge 6$):} Here $a_6 = 3$ is constant and
+    $1/x_6(t) = \frac{1}{24t^2} - \frac{1}{432t} - \frac{1007}{7776} + \frac{71}{139968}t + O(t^2)$,
+    so $a_7(u_C) = \lceil 1/x_6 \rceil$ is quadratic of leading term $C^2/24$, while its fractional
+    part modulo~$1$ varies periodically modulo~$7776$ (shifted at finite crossings of the
+    $\frac{71}{139968 C}$ tail, e.g.\ $C = 321 \mapsto a_8 = 3$ vs.\ $C = 327 \mapsto a_8 = 2$),
+    determining $(a_8, a_9)$ explicitly from $(1/x_6) \bmod 1$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Exact series substitution in $\Q((t))$ gives $1/x_5(t)$ for $C \equiv 1 \pmod 3$ and $1/x_6(t)$ for
+$C \equiv 0 \pmod 3$, as well as $x_6(t) = 1 - \frac{5}{4}t + O(t^2)$ ($C \equiv 2 \pmod 6$) and
+$x_6(t) = 1 - \frac{9}{4}t + O(t^2)$ ($C \equiv 5 \pmod 6$). Evaluating the exact fractional remainder
+of $a_6$ modulo $24$ for $C \equiv 1 \pmod 3$ shows $x_6(t)$ stays strictly inside the open interior of
+each cylinder for $a_7, a_8, a_9$, with the single $O(1/C)$ boundary crossing in $C \equiv 19 \pmod{24}$
+occurring sharply between $C = 643$ and $C = 667$. All threshold boundaries ($C \le 5{,}000$) are
+verified independently without floating-point arithmetic in \texttt{tests/test\_p6\_units\_dichotomy.py}
+and \texttt{verify\_paper6.py}.
+\end{proof}
+
+% ===========================================================================
+\section{Richaud--Degert Prime-Root Families and Sign-Opposite Collapse}\label{sec:rd}
+% ===========================================================================
+
+Rationalizing the fractional part of $\sqrt{m^2 \pm r}$ separates classical Richaud--Degert
+prime-producing quadratic families~\cite{Ri66,De58} into two algebraically dual regimes governed by
+whether the norm sign is $+r$ or $-r$ (extending predictable Pierce and Engel expansions of quadratic
+units~\cite{Sh84,Sh86,Go74}).
+
+\begin{theorem}[Richaud--Degert $+r$ vs.\ $-r$ Collapse Dichotomy]\label{thm:rd}
+Let $m \ge 1$ and $r \ge 1$ be integers such that $r \mid 2m$, and put $q := 2m/r \in \Z_{\ge 1}$.
+\begin{enumerate}
+  \item \emph{Positive Richaud--Degert branch ($D = m^2 + r$ non-square; covers primes
+    $p = m^2 + 1$, $4m^2 + 1$, $m^2 + 2$, and even-$m$ $m^2 + 4$).} Let
+    $\alpha := \sqrt{m^2 + r} - m = \frac{r}{\sqrt{m^2 + r} + m} \in (0, 1)$, so that
+    $r\alpha^{-1} - \alpha = 2m$. Then:
+    \begin{enumerate}
+      \item $1 - q\alpha = \alpha^2 / r \in \U_C$ with $C = r q^2 + 2 = \frac{4m^2}{r} + 2 \ge 4$.
+        Consequently,
+        \[
+          \Pierce(\alpha) = [q, D_1 - 1, D_1 + 1, D_2 - 1, D_2 + 1, \dots],
+          \qquad D_1 = \frac{4m^2}{r} + 2, \quad D_{k+1} = D_k^3 - 3 D_k,
+        \]
+        and whenever $q \ge 2$, $\Pierce(1 - \alpha) = [1] + \Pierce(\alpha)$.
+      \item $\CF(\alpha) = [0; \overline{q, 2m}]$ (period~$1$ when $r = 1$, period~$2$ when $r \ge 2$).
+      \item For $r = 1$ ($\alpha_m^+ = \sqrt{m^2 + 1} - m$, $m \ge 2$), $\Engel(\alpha_m^+)$ begins
+        $[2m + 1, 2m + 2, \dots]$ and $\Greedy(\alpha_m^+)$ begins $[2m + 1, (2m+1)^2 + 3, \dots]$.
+    \end{enumerate}
+  \item \emph{Negative Richaud--Degert branch ($D = m^2 - r$ non-square, $1 \le r < 2m$; covers
+    primes $p = m^2 - 2$ for every $m \ge 2$).} Let $\beta := m - \sqrt{m^2 - r} \in (0, 1)$,
+    so that $r\beta^{-1} + \beta = 2m$. Then:
+    \begin{enumerate}
+      \item $q\beta - 1 = \beta^2 / r \in \U_C$ with $C = r q^2 - 2 = \frac{4m^2}{r} - 2 \ge 6$.
+        Consequently,
+        \[
+          \Engel(\beta) = [q, C_1, C_2, C_3, \dots],
+          \qquad C_1 = \frac{4m^2}{r} - 2, \quad C_{k+1} = C_k^2 - 2.
+        \]
+      \item For $r = 2$ and every $m \ge 3$ ($q = m$, covering primes $p = m^2 - 2 = 7, 23, 47, 79, \dots$),
+        $\{\sqrt{m^2 - 2}\} = 1 - \beta$ satisfies
+        \begin{align*}
+          \CF(\{\sqrt{m^2 - 2}\}) &= [0; \overline{1, m - 2, 1, 2m - 2}], \\
+          \Pierce(\{\sqrt{m^2 - 2}\}) &= [1, m - 1, m, 2m + 1, 2m + 2, \dots].
+        \end{align*}
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Part~(1).} Since $r/\alpha - \alpha = 2m$, dividing by $r$ gives $\alpha^{-1} = q + \alpha/r$.
+Because $r \mid 2m$ and $m^2 + r$ is non-square, $r \le 2m$, and in fact $\alpha/r = \frac{1}{\sqrt{m^2+r}+m} < 1$
+for all $m \ge 1, r \ge 1$. Hence $b_1 = \lfloor \alpha^{-1} \rfloor = q$, and the first Pierce
+remainder is
+\[
+  x_1 = 1 - q\alpha = 1 - \frac{2m}{r}\alpha = \frac{r - 2m\alpha}{r} = \frac{\alpha^2}{r}.
+\]
+Setting $u := \alpha^2/r$, squaring $r/\alpha - \alpha = 2m$ gives
+\[
+  u^{-1} + u = \frac{r}{\alpha^2} + \frac{\alpha^2}{r} = \frac{(r/\alpha - \alpha)^2 + 2r}{r} = \frac{4m^2}{r} + 2 = rq^2 + 2 \ge 4.
+\]
+Thus $u \in \U_{rq^2+2}$, so Theorem~\ref{thm:UC}(3) proves~(1a). The reflection $\Pierce(1 - \alpha) = [1] + \Pierce(\alpha)$
+for $q \ge 2$ follows from the Pierce reflection involution~\cite[Theorem~2.1]{LP26c} because $\alpha < 1/q \le 1/2$.
+For~(1b), $\alpha^{-1} = q + \frac{\alpha}{r} = q + \frac{1}{2m + \alpha}$ directly yields $[0; \overline{q, 2m}]$.
+For~(1c) ($r = 1$, $m \ge 2$), $\alpha^{-1} = 2m + \alpha \in (2m, 2m+1)$ gives $a_1 = g_1 = 2m + 1$.
+In Engel, $x_1 = (2m+1)\alpha - 1 = \alpha(1 - \alpha)$ and
+$x_1^{-1} = 2m + 1 + \frac{2\alpha - \alpha^2}{1 - \alpha}$; since $\alpha \le \sqrt{5}-2 < \frac{3-\sqrt{5}}{2}$,
+$0 < \frac{2\alpha - \alpha^2}{1-\alpha} < 1$, giving $a_2 = 2m + 2$. In Greedy Egyptian,
+$r_1 = \alpha - \frac{1}{2m+1} = \frac{\alpha(1-\alpha)}{2m+1}$, so
+$r_1^{-1} = (2m+1)^2 + 2 + 3\alpha + \frac{\alpha^3}{1-\alpha}$; for $m \ge 2$,
+$0 < 3\alpha + \frac{\alpha^3}{1-\alpha} < 0.75 < 1$, giving $g_2 = (2m+1)^2 + 3$.
+
+\emph{Part~(2).} From $r/\beta + \beta = 2m$ we have $\beta^{-1} = q - \beta/r$. Since $1 \le r < 2m$,
+$q = 2m/r \ge 2$ and $\beta/r = \frac{1}{m + \sqrt{m^2 - r}} \in (0, 1)$, so $a_1 = \lceil \beta^{-1} \rceil = q$.
+The first Engel remainder is
+\[
+  x_1 = q\beta - 1 = \frac{2m\beta - r}{r} = \frac{\beta^2}{r} =: u.
+\]
+Squaring $r/\beta + \beta = 2m$ yields $u^{-1} + u = \frac{4m^2}{r} - 2 = rq^2 - 2$. Since $r < 2m$
+and $r \mid 2m$, either $q = 2$ (forcing $r = m \ge 2$, so $rq^2 - 2 = 4m - 2 \ge 6$) or $q \ge 3$
+(so $rq^2 - 2 \ge 9 - 2 = 7$). Thus $u \in \U_{rq^2 - 2}$ and Theorem~\ref{thm:UC}(2) gives~(2a).
+
+For~(2b) ($r = 2, q = m \ge 3$), note $(m-1)^2 < m^2 - 2 < m^2$, so $\{\sqrt{m^2-2}\} = 1 - \beta \in (1/2, 1)$.
+Direct computation of the periodic CF of $\sqrt{m^2 - 2}$ gives $[m - 1; \overline{1, m - 2, 1, 2m - 2}]$.
+In Pierce, $b_1 = 1$ leaves $\beta$; $1/\beta = m - \beta/2 \in (m-1, m)$ gives $b_2 = m - 1$ and
+$x_2 = \beta(1 - \beta/2)$. Inverting $x_2$ gives
+\[
+  \frac{1}{x_2} = \frac{1}{\beta} + \frac{1}{2 - \beta} = m + \frac{1}{2} - \frac{\beta(1 - \beta)}{2(2 - \beta)} \in \left(m, m + \frac{1}{2}\right),
+\]
+so $b_3 = m$ and $x_3 = 1 - m x_2 = \frac{(m - 1)\beta^2}{2}$. Using $\frac{2}{\beta^2} + \frac{\beta^2}{2} = 2m^2 - 2$
+gives
+\[
+  \frac{1}{x_3} = \frac{2m^2 - 2 - \beta^2/2}{m - 1} = 2m + 2 - \frac{\beta^2}{2(m - 1)} \in (2m + 1, 2m + 2),
+\]
+so $b_4 = 2m + 1$. Finally, substituting $(m^2 - 1)\beta^2 = 1 + \frac{\beta^4}{4}$ into
+$x_4 = 1 - (2m+1)\frac{(m-1)\beta^2}{2} = \frac{(m-1)\beta^2}{2} - \frac{\beta^4}{4}$ yields
+$(2m+2)x_4 = 1 - \frac{2m+1}{4}\beta^4 < 1$ and
+$(2m+3)x_4 = 1 + \frac{\beta^2}{2}\bigl(m - 1 - (m+1)\beta^2\bigr) > 1$ (since $\beta < 1/m \le 1/3$),
+so $b_5 = 2m + 2$.
+\end{proof}
+
+\begin{corollary}[Half-Integer Richaud--Degert Scaling for $p = m^2 + 4$]\label{cor:m2plus4}
+For every odd integer $m = 2k + 1 \ge 3$ (covering primes $p = 13, 29, 53, 173, 229, \dots$), the
+half-fractional part $\omega_m := \frac{1}{2}\{\sqrt{m^2 + 4}\} = \frac{\sqrt{m^2 + 4} - m}{2}$
+satisfies $\omega_m^{-1} - \omega_m = m$, hence $1 - m\omega_m = \omega_m^2 \in \U_{m^2 + 2}$ and
+\[
+  \Pierce\!\left(\frac{\{\sqrt{m^2 + 4}\}}{2}\right) = [m, D_1 - 1, D_1 + 1, D_2 - 1, D_2 + 1, \dots],
+  \qquad D_1 = m^2 + 2,\quad D_{k+1} = D_k^3 - 3D_k,
+\]
+while $\CF(\{\sqrt{m^2 + 4}\}) = [0; \overline{k, 1, 1, k, 2m}]$.
+\end{corollary}
+
+\begin{proof}
+Since $\lfloor \sqrt{(2k+1)^2 + 4} \rfloor = 2k + 1 = m$ for $k \ge 1$, $\{\sqrt{m^2+4}\} = 2\omega_m$.
+Because $(\sqrt{m^2+4}-m)(\sqrt{m^2+4}+m) = 4$, $\omega_m^{-1} = \frac{\sqrt{m^2+4}+m}{2} = m + \omega_m$,
+so $b_1 = m$, $1 - m\omega_m = \omega_m^2$, and $\omega_m^2 + \omega_m^{-2} = m^2 + 2$, placing
+$\omega_m^2 \in \U_{m^2+2}$ and concluding by Theorem~\ref{thm:UC}(3). The period-$5$ CF follows
+from the standard Richaud--Degert reduction of $\sqrt{(2k+1)^2 + 4}$.
+\end{proof}
+
+Whereas $\alpha = \sqrt{m^2 + r} - m$ collapses universally in Pierce, its reflection
+$1 - \alpha$ exhibits sharp $2$-adic and Sylvester arithmetic selection in Engel, Greedy
+Egyptian, and L\"uroth expansions.
+
+\begin{theorem}[Reflected Selection Laws for $1 - \alpha$]\label{thm:reflected}
+Let $D = m^2 + r$ be non-square with $r \mid 2m$, $q = 2m/r \ge 2$, $\alpha = \sqrt{m^2+r}-m$,
+and $u = \alpha^2 / r \in \U_{C_1}$ ($C_1 = rq^2 + 2$, $C_{j+1} = C_j^2 - 2$).
+\begin{enumerate}
+  \item \emph{Engel $2$-adic selection law:}
+    \begin{enumerate}
+      \item $T_E^k(1 - \alpha) = u$ directly after $k$ twos if and only if $q = 2^k$ ($k \ge 1$), giving
+        $\Engel(1 - \alpha) = [\underbrace{2, \dots, 2}_{k}, C_1, C_2, \dots]$ (covering all Fermat
+        primes $p = 2^{2^t} + 1$ at $r = 1$).
+      \item More generally, let $k \ge 1$ and $1 \le j \le k$, put $d := 2^j$, and suppose
+        $q = (d + 1) 2^{k - j}$ satisfies $d \mid C_1$ (in particular $j = 1, d = 2, q = 3\cdot 2^{k-1}$
+        whenever $2 \mid rq^2 + 2$, and the sporadic solution $j = 2, d = 4, q = 5, r = 2$ for $D = 27$).
+        Then $\Engel(1 - \alpha)$ emits $k$ twos, followed by $d + 1$, $C_1/d$, and enters
+        $u^2 \in \U_{C_2}$:
+        \[
+          \Engel(1 - \alpha) = [\underbrace{2, \dots, 2}_{k},\; d + 1,\; C_1 / d,\; C_2,\; C_3,\; \dots].
+        \]
+    \end{enumerate}
+  \item \emph{Sylvester greedy Egyptian law:} Let $\Greedy\bigl(\frac{q-1}{q}\bigr) = [e_1, \dots, e_s]$
+    be the finite greedy expansion of $\frac{q-1}{q}$ with remainders $R_i = \frac{q-1}{q} - \sum_{\ell=1}^{i-1} e_\ell^{-1}$
+    ($1 \le i \le s$). Whenever
+    $u < q \cdot \min_{1 \le i \le s} \bigl(\frac{1}{e_i - 1} - R_i\bigr)$ (which holds
+    unconditionally for $q \in \{2, 3, 4, 6, 12\}$ across all $r \ge 1$, as well as $q = 5, r \ge 4$
+    and $q = 7, r \ge 14$),
+    \[
+      \Greedy(1 - \alpha) = [e_1, \dots, e_s,\; q G_1,\; q G_2,\; q G_3,\; \dots],
+      \qquad G_k = \prod_{\ell=1}^k C_\ell.
+    \]
+  \item \emph{L\"uroth late trap entry and $q = 2^k$ palindrome:}
+    \begin{enumerate}
+      \item At $m = 2, r = 1$ ($p = 5$), $\Luroth(\sqrt{5} - 2) = [5, 2, 3, 2, 4] + \Luroth(y(9))$,
+        entering the invariant L\"uroth trap manifold $y(u)$ of~\cite{LP26c} at step~$5$ with exact
+        coordinate $y(9) = -12879 + 5760\sqrt{5}$.
+      \item For $q = 2^k$ ($k \ge 1$), $\Luroth(1 - \alpha) = [\underbrace{2, \dots, 2}_{k}] + \Luroth(u)$
+        inherits the $[C_1, C_1 + 1, C_1, \lfloor C_1/3 \rfloor + 1]$ palindrome of Theorem~\ref{thm:UC}(5),
+        and $(a_{k+4}, a_{k+5}, a_{k+6}) = (\frac{C_1 + 3}{3}, 2, 3)$ whenever $r \equiv 1 \pmod 3$
+        (covering all primes $p = 4^k + 1$).
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{(1)} Since $\alpha = (1 - u)/q$, if $2^i \alpha < 1/2$ for $0 \le i \le k - 1$ then
+$T_E^k(1 - \alpha) = 1 - 2^k \alpha$ with $k$ emitted twos. For $q = 2^k$, $2^{k-1}\alpha = \frac{1-u}{2} < \frac{1}{2}$
+and $1 - 2^k\alpha = u \in \U_{C_1}$; conversely, $1 - 2^s \alpha = u = 1 - q\alpha$ forces $q = 2^s$.
+In~(1b), $q = 2^k + 2^{k-j} > 2^k$ implies $2^{k-1}\alpha < \frac{2^{k-1}}{q} < \frac{1}{2}$, so $k$
+twos are emitted and $x_k = 1 - \frac{2^k}{q}(1 - u) = \frac{1 + d u}{d + 1}$ (using $q - 2^k = \frac{q}{d+1}$
+and $\frac{2^k}{q} = \frac{d}{d+1}$). Because $d < q$ and $u < \frac{1}{C_1 - 1} = \frac{1}{rq^2 + 1}$, we
+have $d^2 u < \frac{q^2}{rq^2 + 1} < 1$, whence $\frac{1}{d+1} < \frac{1 + du}{d+1} < \frac{1}{d}$, so
+$a_{k+1} = d + 1$ and $x_{k+1} = (d + 1)x_k - 1 = d u$. Then $d \mid C_1$ gives
+$\frac{1}{du} = \frac{C_1 - u}{d} = \frac{C_1}{d} - \frac{u}{d} \in (\frac{C_1}{d} - 1, \frac{C_1}{d})$,
+so $a_{k+2} = C_1/d$ and $x_{k+2} = C_1 u - 1 = u^2 \in \U_{C_2}$, finishing by Theorem~\ref{thm:UC}(2).
+
+\emph{(2)} Writing $1 - \alpha = \frac{q-1}{q} + \frac{u}{q}$, the hypothesis
+$\frac{u}{q} < \frac{1}{e_i - 1} - R_i$ guarantees at each step $1 \le i \le s$ that
+$\frac{1}{e_i} \le R_i + \frac{u}{q} < \frac{1}{e_i - 1}$, so $\Greedy$ emits $[e_1, \dots, e_s]$
+and reaches exact remainder $u/q$. For $u/q$, induction using $G_{\ell-1} u^{2^{\ell-1}} < \frac{1}{\sqrt{C_1^2 - 4}}$
+from Theorem~\ref{thm:UC}(4) gives
+\[
+  q G_{\ell-1} u^{2^{\ell-1}} < \frac{q}{\sqrt{(rq^2 + 2)^2 - 4}} < \frac{q}{r q^2} \le \frac{1}{q} < 1,
+\]
+so $\lceil q G_{\ell-1} u^{-2^{\ell-1}} \rceil = q G_{\ell}$ and the remainder updates to $u^{2^\ell}/(q G_\ell)$
+for every $\ell \ge 1$. Checking $\min_i (\frac{1}{e_i - 1} - R_i)$ gives $1/2$ ($q=2$), $1/30$ ($q=3$),
+$1/12$ ($q=4$), $1/6$ ($q=6$), and $1/132$ ($q=12$), so $u < \frac{1}{rq^2 + 1}$ satisfies the
+bound for every $r \ge 1$ (and for $q=5, 7$, the thresholds $u < 1/76$ and $u < 1/246$ hold
+respectively for $r \ge 4$ and $r \ge 14$).
+
+\emph{(3)} Direct quadratic-field evaluation of $\Luroth(\sqrt{5} - 2)$ yields
+$T_L^5(\sqrt{5} - 2) = -12879 + 5760\sqrt{5} = y(9)$ with prefix $[5, 2, 3, 2, 4]$ (note
+$9^2 - 1 = 4^2 \cdot 5$). For $q = 2^k$, since $T_L(1 - \varepsilon) = 1 - 2\varepsilon$ for
+$\varepsilon \in (0, 1/2)$, $k$ iterations give $T_L^k(1 - \alpha) = 1 - 2^k\alpha = u \in \U_{C_1}$;
+and when $r \equiv 1 \pmod 3$, $C_1 = r \cdot 4^k + 2 \equiv 1 \cdot 1 + 2 \equiv 0 \pmod 3$,
+so Theorem~\ref{thm:UC}(5b) yields $(a_{k+4}, a_{k+5}, a_{k+6}) = (\frac{C_1 + 3}{3}, 2, 3)$.
+\end{proof}
+
+\begin{theorem}[Cassini--Richaud--Degert and Fibonacci--Lucas Bridges]\label{thm:cassini}
+Let $(F_n)_{n \ge 0}$ ($F_0 = 0, F_1 = 1$) and $(L_n)_{n \ge 0}$ ($L_0 = 2, L_1 = 1$) be the
+standard Fibonacci and Lucas sequences, and let $\varphi = \frac{1+\sqrt{5}}{2}$. Then:
+\begin{enumerate}
+  \item \emph{Cassini $+1$ Pierce branch:} For every $n \ge 1$, Cassini's identity gives
+    $F_{2n-1} F_{2n+1} = F_{2n}^2 + 1$ (non-square). Setting
+    $\alpha_n^{\mathrm{Fib}} := \sqrt{F_{2n-1} F_{2n+1}} - F_{2n} \in (0, 1)$ places
+    $\alpha_n^{\mathrm{Fib}}$ on Theorem~\ref{thm:rd}(1) with $r = 1$, $m = F_{2n}$,
+    $q = 2 F_{2n}$, and $D_1 = 4 F_{2n}^2 + 2$:
+    \[
+      \Pierce(\alpha_n^{\mathrm{Fib}}) = [2 F_{2n},\; D_1 - 1,\; D_1 + 1,\; D_2 - 1,\; D_2 + 1,\; \dots],
+      \qquad
+      \CF(\alpha_n^{\mathrm{Fib}}) = [0; \overline{2 F_{2n}}].
+    \]
+    Moreover, on the reflected complement $1 - \alpha_n^{\mathrm{Fib}}$, Theorem~\ref{thm:reflected}
+    selects $n = 1$ ($q = 2$), $n = 2$ ($q = 6$, yielding $\Engel = [2, 2, 3, 19, 1442, \dots]$
+    and $\Greedy = [2, 3, 228, 328776, \dots]$), and $n = 3$ ($q = 16 = 2^4$, yielding
+    $\Engel = [2, 2, 2, 2, 258, 66562, \dots]$ and
+    $\Luroth = [2, 2, 2, 2, 258, 259, 258, 87, 2, 3, \dots]$).
+  \item \emph{Cassini $-1$ Engel branch:} For every $n \ge 1$, Cassini's identity gives
+    $F_{2n} F_{2n+2} = F_{2n+1}^2 - 1$ (non-square since $F_{2n+1} \ge 2$). Setting
+    $\beta_n^{\mathrm{Fib}} := F_{2n+1} - \sqrt{F_{2n} F_{2n+2}} \in (0, 1)$ places
+    $\beta_n^{\mathrm{Fib}}$ on Theorem~\ref{thm:rd}(2) with $r = 1$, $m = F_{2n+1}$,
+    $q = 2 F_{2n+1}$, and $C_1 = 4 F_{2n+1}^2 - 2$:
+    \[
+      \Engel(\beta_n^{\mathrm{Fib}}) = [2 F_{2n+1},\; C_1,\; C_1^2 - 2,\; (C_1^2 - 2)^2 - 2,\; \dots].
+    \]
+  \item \emph{Fibonacci--Lucas $\U_C$ bridge:} For every $n \ge 0$, $5 F_n^2 + 4(-1)^n = L_n^2$
+    (so $\sqrt{5 F_n^2 + 4(-1)^n} = L_n \in \Z$). Conversely:
+    \begin{enumerate}
+      \item For even $n = 2k \ge 2$, $\frac{L_{2k} - \sqrt{5} F_{2k}}{2} = \varphi^{-2k} \in \U_{L_{2k}}$
+        satisfies all five laws of Theorem~\ref{thm:UC} with trace $C = L_{2k} \ge 3$.
+      \item For odd $n = 2k + 1 \ge 1$, $\omega_{2k+1}^{\mathrm{Fib}} := \frac{\sqrt{5} F_{2k+1} - L_{2k+1}}{2} = \varphi^{-(2k+1)}$
+        satisfies $(\omega_{2k+1}^{\mathrm{Fib}})^{-1} - \omega_{2k+1}^{\mathrm{Fib}} = L_{2k+1}$
+        and $1 - L_{2k+1}\omega_{2k+1}^{\mathrm{Fib}} = (\omega_{2k+1}^{\mathrm{Fib}})^2 \in \U_{L_{4k+2}}$,
+        yielding
+        $\Pierce(\varphi^{-(2k+1)}) = [L_{2k+1}, D_1 - 1, D_1 + 1, \dots]$ with
+        $D_1 = L_{2k+1}^2 + 2 = L_{4k+2}$.
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By the standard Fibonacci recurrence, $F_{m-1} F_{m+1} - F_m^2 = (-1)^m$ for all $m \ge 1$
+(note carefully the parity under $F_0 = 0, F_1 = 1$: even center $m = 2n$ gives $+1$, while odd
+center $m = 2n+1$ gives $-1$). Since $F_{2n}^2 + 1$ lies strictly between $F_{2n}^2$ and
+$(F_{2n}+1)^2$, and $F_{2n+1}^2 - 1$ lies strictly between $(F_{2n+1}-1)^2$ and $F_{2n+1}^2$ for
+$F_{2n+1} \ge 2$, both radicands are non-square. Substituting $r = 1$ and $m = F_{2n}$ into
+Theorem~\ref{thm:rd}(1) proves~(1) (with $n = 1, 2, 3$ satisfying $q \in \{2, 6, 16\}$ and
+$2 \mid C_1 = 4F_{2n}^2 + 2$ in Theorem~\ref{thm:reflected}), while substituting $r = 1$ and
+$m = F_{2n+1}$ into Theorem~\ref{thm:rd}(2) proves~(2).
+
+For~(3), Binet's formulas $F_n = (\varphi^n - \bar{\varphi}^n)/\sqrt{5}$ and
+$L_n = \varphi^n + \bar{\varphi}^n$ (with $\bar{\varphi} = -\varphi^{-1}$) immediately yield
+$L_n^2 - 5 F_n^2 = 4(\varphi\bar{\varphi})^n = 4(-1)^n$ and
+$\frac{L_n - \sqrt{5} F_n}{2} = \bar{\varphi}^n = (-1)^n \varphi^{-n}$. For $n = 2k \ge 2$,
+$\varphi^{-2k} + \varphi^{2k} = L_{2k} \ge 3$, so $\varphi^{-2k} \in \U_{L_{2k}}$. For
+$n = 2k+1 \ge 1$, $\varphi^{2k+1} - \varphi^{-(2k+1)} = L_{2k+1}$ gives
+$1 - L_{2k+1}\varphi^{-(2k+1)} = \varphi^{-(4k+2)} \in \U_{L_{4k+2}}$ with
+$L_{2k+1}^2 + 2 = (\varphi^{2k+1} - \varphi^{-(2k+1)})^2 + 2 = \varphi^{4k+2} + \varphi^{-(4k+2)} = L_{4k+2}$,
+completing~(3) via Corollary~\ref{cor:m2plus4} and Theorem~\ref{thm:UC}(3).
+\end{proof}
+
+\begin{remark}[Why $k$-bonacci ($k \ge 3$) escapes Cassini--Richaud--Degert collapse]\label{rem:kbonacci}
+The Cassini identity $F_{m-1} F_{m+1} - F_m^2 = (-1)^m$ holds because the Fibonacci companion
+matrix $\bigl(\begin{smallmatrix} 1 & 1 \\ 1 & 0 \end{smallmatrix}\bigr)$ is $2 \times 2$ with
+determinant $-1$. For $k$-bonacci sequences $T_n^{(k)}$ with $k \ge 3$, the characteristic
+polynomial $x^k - \sum_{j=0}^{k-1} x^j$ has degree $k \ge 3$ and $k$ distinct roots
+$\lambda_1, \dots, \lambda_k$ satisfying $|\lambda_1 \lambda_2| = |\lambda_3 \cdots \lambda_k|^{-1} > 1$
+(for Tribonacci $k=3$, $|\lambda_1| \approx 1.839$, $|\lambda_2| = |\lambda_3| \approx 0.737$, so
+$|\lambda_1 \lambda_2| \approx 1.356 > 1$). Consequently, the $2 \times 2$ Hankel defect
+$T_{n-1}^{(k)} T_{n+1}^{(k)} - (T_n^{(k)})^2$ oscillates and grows exponentially rather than
+remaining $\pm 1$, preventing a constant-norm Richaud--Degert bridge.
+\end{remark}
+
+\part{Prime-Root Remainder Chains, Carry Dynamics, and Irrationality Measures}
+
+% ===========================================================================
+\section{Coupled Multi-Sequence Root Carry Chains (Model A and Model B)}\label{sec:chains}
+% ===========================================================================
+
+We now couple an arbitrary positive integer sequence $(x_k)_{k \ge 1}$ by feeding each fractional
+remainder forward into the next square root $\sqrt{x_k}$.
+
+\begin{definition}[Models A and B]
+Let $(x_k)_{k \ge 1}$ be a sequence of positive integers and set $r_0 := 0$.
+\begin{itemize}
+  \item \emph{Model~A (additive carry chain):} For $k \ge 1$, set $s_k := \sqrt{x_k} + r_{k-1}$,
+    $a_k := \lfloor s_k \rfloor$, remainder $r_k := s_k - a_k \in [0, 1)$, and binary carry
+    $c_k := a_k - \lfloor \sqrt{x_k} \rfloor \in \{0, 1\}$. Define the carry constant
+    $\K_{\sqrt{x}} := \sum_{k=1}^\infty c_k 2^{-k} \in [0, 1]$, yielding $\K_{\sqrt{p}}$ (primes
+    $p_k$), $\K_{\sqrt{n}}$ (naturals $n$), $\K_{\sqrt{2n}}$ (evens $2n$), $\K_{\sqrt{2n-1}}$
+    (odds $2n-1$), $\K_{\sqrt{F_n}}$ (Fibonacci $F_n$, $n \ge 1$), and $\K_{\sqrt{T_n^{(k)}}}$
+    ($k$-bonacci positive stream $x_m = T_{m+k-2}^{(k)}$, $m \ge 1$).
+  \item \emph{Model~B (coupled modular-residue root chain in base $b \ge 2$, extending the operator $N_b$ of~\cite{LP26d}):} For $k \ge 1$, set
+    $r_k^{(b)} := \{b r_{k-1}^{(b)} + \sqrt{x_k}\} \in [0, 1)$ and
+    $c_k^{(b)} := \lfloor b r_{k-1}^{(b)} + \sqrt{x_k} \rfloor - \lfloor \sqrt{x_k} \rfloor \in \{0, 1, \dots, b\}$,
+    with carry constant $\K_{\sqrt{x}}^{(b)} := \sum_{k=1}^\infty c_k^{(b)} b^{-k}$.
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[Model~A Exact Identities, Irrationality, and Thresholds]\label{thm:modelA}
+For any positive integer sequence $(x_k)_{k \ge 1}$ and every $N \ge 1$:
+\begin{enumerate}
+  \item \emph{Exact telescoping carry identity:} $\sum_{k=1}^N c_k = \sum_{k=1}^N \{\sqrt{x_k}\} - r_N$,
+    so the carry density satisfies $\bar{c}_N := \frac{1}{N}\sum_{k=1}^N c_k = \frac{1}{N}\sum_{k=1}^N \{\sqrt{x_k}\} - \frac{r_N}{N}$.
+  \item \emph{Strict irrationality and collision-free trajectory for primes:} When $x_k = p_k$,
+    every $r_k \in (0, 1)$ is irrational and $r_j \neq r_k$ for all $j \neq k$.
+  \item \emph{Square-bracket carry thresholds:} If $x_k = m^2 + r$ ($1 \le r \le 2m$), then
+    $c_k = 1 \iff r_{k-1} \ge 1 - \frac{r}{\sqrt{m^2 + r} + m}$; if $x_k = m^2 - r$ ($1 \le r \le 2m - 2$),
+    then $c_k = 1 \iff r_{k-1} \ge \frac{r}{m + \sqrt{m^2 - r}}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By definition, $r_k - r_{k-1} = \{\sqrt{x_k}\} - c_k$; summing over $k = 1, \dots, N$ telescopes
+$r_N - r_0 = r_N$ to give~(1). For~(2), $r_k = \{\sum_{j=1}^k \sqrt{p_j}\}$ and
+$r_k - r_j \equiv \sum_{i=j+1}^k \sqrt{p_i} \pmod 1$ for $k > j$. By Besicovitch's theorem~\cite{Be40},
+the square roots of distinct squarefree integers (in particular distinct primes) are linearly
+independent over $\Q$, so neither $\sum_{j=1}^k \sqrt{p_j}$ nor $\sum_{i=j+1}^k \sqrt{p_i}$ can be an
+integer. Part~(3) follows immediately from $c_k = 1 \iff r_{k-1} + \{\sqrt{x_k}\} \ge 1$ together with~\eqref{eq:rat}.
+\end{proof}
+
+By contrast with primes, polynomial and Fibonacci chains incur exact square-root collisions
+whenever $\sqrt{x_k} \in \Z$, forcing $c_k = 0$ and $r_k = r_{k-1}$, while the sublinear spacing
+of squares creates an exact $O(1/\sqrt{N})$ downward bias in $\bar{c}_N$.
+
+\begin{theorem}[Exact Collision Densities, Cohn's Tail, and $O(1/\sqrt{N})$ Sawtooth Block-Mean Law]\label{thm:collisions-blockmean}
+Let $N \ge 2$.
+\begin{enumerate}
+  \item \emph{Exact trivial integer-collision counts in $[1, N]$:} A step $k$ satisfies
+    $\{\sqrt{x_k}\} = 0$ (hence $c_k = 0$ and $r_k = r_{k-1}$) at:
+    \begin{enumerate}
+      \item $x_k = k$ ($\sqrt{n}$): $k = m^2$, exact count $\lfloor \sqrt{N} \rfloor$;
+      \item $x_k = 2k$ ($\sqrt{2n}$): $k = 2m^2$, exact count $\lfloor \sqrt{N/2} \rfloor$;
+      \item $x_k = 2k - 1$ ($\sqrt{2n-1}$): $k = 2m^2 - 2m + 1$ ($m \ge 1$), exact count
+        $\lfloor (\sqrt{2N - 1} + 1)/2 \rfloor$;
+      \item $x_k = F_k$ ($\sqrt{F_n}$): by Cohn's theorem~\cite{Co64}, the only perfect squares in
+        $(F_k)_{k \ge 0}$ are $F_0 = 0, F_1 = F_2 = 1, F_{12} = 144$. Consequently, for all $k > 12$,
+        $\sqrt{F_k}$ is irrational and never incurs a trivial collision ($\{\sqrt{F_k}\} = 0$).
+    \end{enumerate}
+  \item \emph{Exact $O(1/\sqrt{N})$ sawtooth block-mean and carry-bias law:} Define the intra-block
+    fractional positions $\theta_1(N) := \frac{N - M_1^2}{2M_1} \in [0, 1]$ ($M_1 := \lfloor\sqrt{N}\rfloor$),
+    $\theta_2(N) := \frac{N - \lceil M_2^2/2 \rceil}{M_2} \in [0, 1]$ ($M_2 := \lfloor\sqrt{2N}\rfloor$), and
+    $\theta_3(N) := \frac{N - \lceil (M_3^2+1)/2 \rceil}{M_3} \in [0, 1]$ ($M_3 := \lfloor\sqrt{2N-1}\rfloor$).
+    Then
+    \begin{align}
+      \frac{1}{N} \sum_{k=1}^N \{\sqrt{k}\} &= \frac{1}{2} + \frac{-\frac{1}{3} + \theta_1(N)^2 - \theta_1(N)}{\sqrt{N}} + O\!\left(\frac{1}{N}\right), \label{eq:bias-n} \\
+      \frac{1}{N} \sum_{k=1}^N \{\sqrt{2k}\} &= \frac{1}{2} + \frac{-\frac{1}{3} + \theta_2(N)^2 - \theta_2(N)}{\sqrt{2N}} + O\!\left(\frac{1}{N}\right), \label{eq:bias-2n} \\
+      \frac{1}{N} \sum_{k=1}^N \{\sqrt{2k-1}\} &= \frac{1}{2} + \frac{-\frac{1}{3} + \theta_3(N)^2 - \theta_3(N)}{\sqrt{2N}} + O\!\left(\frac{1}{N}\right). \label{eq:bias-2n1}
+    \end{align}
+    By Theorem~\ref{thm:modelA}(1), $\bar{c}_N$ obeys the identical asymptotics~\eqref{eq:bias-n}--\eqref{eq:bias-2n1}.
+    In particular, at complete square boundaries ($\theta_i(N) \in \{0, 1\}$), the $1/\sqrt{N}$
+    coefficient equals $-\frac{1}{3}$ for $\sqrt{n}$ and $-\frac{1}{3\sqrt{2}}$ for both $\sqrt{2n}$
+    and $\sqrt{2n-1}$, while across all $N$ the coefficient remains strictly negative in
+    $[-\frac{7}{12}, -\frac{1}{3}]$ (resp.\ $[-\frac{7}{12\sqrt{2}}, -\frac{1}{3\sqrt{2}}]$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1a)--(1c) follow immediately from $2k = (2m)^2 \iff k = 2m^2$ and
+$2k - 1 = (2m - 1)^2 \iff k = 2m^2 - 2m + 1$ ($m \ge 1$), while~(1d) is~\cite[Theorem~1]{Co64}.
+
+For~(2), expand $\sqrt{1 + t} - 1 = \frac{t}{2} - \frac{t^2}{8} + \frac{t^3}{16} + O(t^4)$ uniformly
+for $t \in [0, 3]$. On a complete floor-block $B_m = \{m^2 + j : 0 \le j \le 2m\}$ of $\sqrt{k}$,
+setting $t = j/m^2$ and summing over $0 \le j \le 2m$ gives
+$\sum_{j=0}^{2m} \bigl(\frac{j}{2m} - \frac{1}{2}\bigr) = 0$,
+$-\sum_{j=0}^{2m} \frac{j^2}{8m^3} = -\frac{1}{3} - \frac{1}{4m} + O(m^{-2})$, and
+$+\sum_{j=0}^{2m} \frac{j^3}{16m^5} = +\frac{1}{4m} + O(m^{-2})$. The $1/m$ terms cancel
+identically, leaving $\sum_{k \in B_m} (\{\sqrt{k}\} - \frac{1}{2}) = -\frac{1}{3} + O(m^{-2})$.
+Summing over $m = 1, \dots, M_1 - 1$ gives $-\frac{M_1}{3} + O(1)$. On the terminal partial block
+$k = M_1^2 + j$ ($0 \le j \le L$, $L = N - M_1^2$),
+$\sum_{j=0}^L (\frac{j}{2M_1} - \frac{1}{2} + O(M_1^{-1})) = \frac{L^2}{4M_1} - \frac{L}{2} + O(1) = M_1(\theta_1^2 - \theta_1) + O(1)$.
+Dividing by $N = M_1^2 + O(M_1)$ proves~\eqref{eq:bias-n}.
+
+For $\sqrt{2k}$, each integer floor $f = \lfloor \sqrt{2k} \rfloor$ spans a sub-block $I_f^{(2)}$:
+\begin{itemize}
+  \item If $f = 2m$ is even, $2k = f^2 + 2j$ ($0 \le j \le f$, $f+1$ terms), yielding
+    $\sum (\frac{2j}{2f} - \frac{1}{2}) = 0$, $-\sum \frac{4j^2}{8f^3} = -\frac{1}{6} - \frac{1}{4f} + O(f^{-2})$,
+    and $+\sum \frac{8j^3}{16f^5} = +\frac{1}{8f} + O(f^{-2})$, for a block excess of $-\frac{1}{6} - \frac{1}{8f} + O(f^{-2})$.
+  \item If $f = 2m+1$ is odd, $2k = f^2 + 2j + 1$ ($0 \le j \le f - 1$, $f$ terms), yielding
+    $\sum_{j=0}^{f-1} (\frac{2j+1}{2f} - \frac{1}{2}) = 0$,
+    $-\sum \frac{(2j+1)^2}{8f^3} = -\frac{1}{6} + O(f^{-2})$, and
+    $+\sum \frac{(2j+1)^3}{16f^5} = +\frac{1}{8f} + O(f^{-2})$, for a block excess of $-\frac{1}{6} + \frac{1}{8f} + O(f^{-2})$.
+\end{itemize}
+Pairing consecutive floors $(2m, 2m+1)$ cancels $-\frac{1}{8(2m)} + \frac{1}{8(2m+1)} = O(m^{-2})$.
+Summing over $1 \le f < M_2$ therefore gives $-\frac{M_2}{6} + O(1)$. On the terminal partial
+sub-block ($f = M_2$, $0 \le j \le L$ with $L = N - \lceil M_2^2/2 \rceil = \theta_2 M_2 + O(1)$),
+$\sum_{j=0}^L (\frac{j}{M_2} - \frac{1}{2} + O(M_2^{-1})) = \frac{L^2}{2M_2} - \frac{L}{2} + O(1) = \frac{M_2(\theta_2^2 - \theta_2)}{2} + O(1)$.
+Adding $-\frac{M_2}{6} + O(1)$ and dividing by $N = \frac{1}{2}M_2^2 + O(M_2)$ (with
+$M_2 = \sqrt{2N} + O(1)$) yields~\eqref{eq:bias-2n} with $O(1/N)$ error. Exactly the same pairing
+(odd $f = 2m-1$ giving $-\frac{1}{6} - \frac{1}{8f}$ and even $f = 2m$ giving $-\frac{1}{6} + \frac{1}{8f}$)
+proves~\eqref{eq:bias-2n1}.
+\end{proof}
+
+\begin{theorem}[Model~B Exact Base-$b$ Telescoping Identity]\label{thm:modelB}
+For every positive integer sequence $(x_k)_{k \ge 1}$, every integer $b \ge 2$, and every $N \ge 1$:
+\begin{enumerate}
+  \item $\sum_{k=1}^N c_k^{(b)} = \sum_{k=1}^N \{\sqrt{x_k}\} + (b - 1)\sum_{k=1}^{N-1} r_k^{(b)} - r_N^{(b)}$.
+  \item $\sum_{k=1}^N c_k^{(b)} b^{-k} = \sum_{k=1}^N \{\sqrt{x_k}\} b^{-k} - b^{-N} r_N^{(b)}$.
+  \item Passing to $N \to \infty$ gives the exact series identity
+    $\K_{\sqrt{x}}^{(b)} = \sum_{k=1}^\infty c_k^{(b)} b^{-k} = \sum_{k=1}^\infty \{\sqrt{x_k}\} b^{-k}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $r_k^{(b)} = b r_{k-1}^{(b)} + \{\sqrt{x_k}\} - c_k^{(b)}$ with $r_0^{(b)} = 0$, summing over
+$1 \le k \le N$ gives~(1). Multiplying by $b^{-k}$ yields
+$b^{-k} c_k^{(b)} - b^{-k} \{\sqrt{x_k}\} = b^{-(k-1)} r_{k-1}^{(b)} - b^{-k} r_k^{(b)}$, which
+telescopes over $1 \le k \le N$ to~(2). Since $r_N^{(b)} \in [0, 1)$, $b^{-N} r_N^{(b)} \to 0$, proving~(3).
+\end{proof}
+
+Empirically, the square-root carry chains of Models~A and~B split into two main heuristic dynamical
+regimes according to how $u_k = \{\sqrt{x_k}\}$ evolves: \emph{slowly varying} sequences
+($p_k, n, 2n, 2n-1$), where $u_k$ stays nearly constant over local windows (modeled via the
+\emph{frozen-slope} heuristic), versus \emph{exponentially growing} recurrences ($F_n, T_n^{(k)}$),
+where consecutive slopes $u_k, u_{k+1}$ behave empirically as uncorrelated and track the
+\emph{independent-slope (i.i.d.)} heuristic lag-$1$ carry law. Neither stochastic heuristic constitutes
+an equidistribution proof for the deterministic sequences themselves; indeed, for Fibonacci roots, a
+subtle three-term algebraic obstruction prevents full mutual independence.
+
+\begin{proposition}[Exact Cassini Rationalization and Fibonacci Square-Root Dependence at Lags $(0, 2, 4)$]\label{prop:fib-triple-relation}
+Let $(F_n)_{n \ge 1}$ be the Fibonacci sequence and $\varphi = \frac{1+\sqrt{5}}{2}$. Set $\Delta_n := \sqrt{F_{n+4}} - \sqrt{F_{n+2}} - \sqrt{F_n}$. Then for every integer $n \ge 1$:
+\begin{enumerate}
+  \item \emph{(Exact Cassini double-rationalization identity)}
+    \begin{equation}\label{eq:fib-triple-exact}
+      \Delta_n
+      = \frac{2(-1)^n}{\bigl(F_{n+1} + \sqrt{F_n F_{n+2}}\bigr)\bigl(\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}\bigr)}.
+    \end{equation}
+    In particular, $\Delta_n$ has exact sign $(-1)^n$ and \emph{never vanishes} for any finite $n \ge 1$.
+  \item \emph{(Asymptotic decay and subtorus concentration)}
+    \begin{equation}\label{eq:fib-triple}
+      \Delta_n
+      = (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right),
+    \end{equation}
+    where $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{3/4}(\sqrt{5} - 2)}{2} \approx 0.394670428$. In particular, the fractional parts $u_n = \{\sqrt{F_n}\}$ satisfy
+    \begin{equation}\label{eq:fib-triple-mod1}
+      u_{n+4} - u_{n+2} - u_n \equiv (-1)^n \frac{5^{3/4}}{2\varphi^3}\,\varphi^{-3n/2} + O\!\left(\varphi^{-7n/2}\right) \pmod 1,
+    \end{equation}
+    so the triple $(u_n, u_{n+2}, u_{n+4})$ concentrates at rate $O(\varphi^{-3n/2})$ onto the two-dimensional subtorus $\{(x, y, z) \in (\R/\Z)^3 : z \equiv x + y \pmod 1\}$. Consequently, $(u_n)_{n \ge 1}$ cannot obey a $3$-way i.i.d.\ uniform law at lags $(0, 2, 4)$ (nor full mutual independence), even though pairwise margins may remain asymptotically independent and the lag-$1$ carry autocorrelation stays close to $-1/3$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), multiply and divide $\Delta_n$ by $\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}$. Since $F_{n+4} = F_{n+3} + F_{n+2} = 2F_{n+2} + F_{n+1} = F_{n+2} + 2F_{n+1} + F_n$, we have the exact integer identity $F_{n+4} - F_{n+2} - F_n = 2F_{n+1}$, giving
+\[
+  \Delta_n
+  = \frac{F_{n+4} - (\sqrt{F_{n+2}} + \sqrt{F_n})^2}{\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}}
+  = \frac{2\bigl(F_{n+1} - \sqrt{F_n F_{n+2}}\bigr)}{\sqrt{F_{n+4}} + \sqrt{F_{n+2}} + \sqrt{F_n}}.
+\]
+Rationalizing the numerator by $F_{n+1} + \sqrt{F_n F_{n+2}} > 0$ and applying Cassini's identity $F_{n+1}^2 - F_n F_{n+2} = (-1)^n$ yields~\eqref{eq:fib-triple-exact}. Because both factors in the denominator are strictly positive for all $n \ge 1$, $\operatorname{sgn}(\Delta_n) = (-1)^n$ and $\Delta_n \neq 0$ for every finite $n \ge 1$.
+
+For~(2), by Binet's formula, $F_m = \frac{\varphi^m}{\sqrt{5}}\bigl(1 - (-1)^m \varphi^{-2m}\bigr)$ for every
+$m \ge 1$, where $\varphi^{-2m} \le \varphi^{-2} < 0.382$. Taking square roots and applying
+$\sqrt{1 - t} = 1 - \frac{t}{2} + O(t^2)$ uniformly for $|t| \le \varphi^{-2}$ yields
+\[
+  \sqrt{F_m} = 5^{-1/4}\varphi^{m/2} - \frac{(-1)^m}{2\cdot 5^{1/4}}\varphi^{-3m/2} + O\!\left(\varphi^{-7m/2}\right).
+\]
+Applying this expansion to $m \in \{n, n+2, n+4\}$ (all of the same parity $(-1)^m = (-1)^n$), the
+leading $O(\varphi^{n/2})$ terms cancel identically because $\varphi^2 - \varphi - 1 = 0$:
+\[
+  \varphi^{(n+4)/2} - \varphi^{(n+2)/2} - \varphi^{n/2} = \varphi^{n/2}(\varphi^2 - \varphi - 1) = 0.
+\]
+Collecting the $O(\varphi^{-3n/2})$ terms gives
+\[
+  \Delta_n
+  = \frac{(-1)^n}{2\cdot 5^{1/4}}\bigl(1 + \varphi^{-3} - \varphi^{-6}\bigr)\varphi^{-3n/2}
+    + O\!\left(\varphi^{-7n/2}\right).
+\]
+Since $\varphi^3 - \varphi^{-3} = L_3 = 4$, we have
+$1 + \varphi^{-3} - \varphi^{-6} = \varphi^{-3}(\varphi^3 + 1 - \varphi^{-3}) = 5\varphi^{-3} = 5(\sqrt{5} - 2)$,
+which simplifies the leading constant to $\frac{5^{3/4}}{2\varphi^3} = \frac{5^{3/4}(\sqrt{5}-2)}{2}$
+and proves~\eqref{eq:fib-triple}. Reducing~\eqref{eq:fib-triple} modulo~$1$ gives~\eqref{eq:fib-triple-mod1}.
+Because the three-dimensional Lebesgue measure of an $\varepsilon$-neighborhood of the hypersurface
+$\{z \equiv x + y \pmod 1\}$ in $(\R/\Z)^3$ is $O(\varepsilon) \to 0$, no $3$-way i.i.d.\ uniform
+law on $[0, 1)^3$ can hold for $(u_n, u_{n+2}, u_{n+4})$. In \texttt{verify\_paper6.py}, the integer identities underlying~\eqref{eq:fib-triple-exact} are verified for all $1 \le n \le 10{,}000$, $512$-bit bounds confirm~\eqref{eq:fib-triple} at $n = 20, 50, 100$ ($+2.12132 \times 10^{-7}$, $+8.35914 \times 10^{-17}$, $+1.77047 \times 10^{-32}$), and at $n = 1{,}000$ with $110$ decimal digits direct subtraction suffers catastrophic cancellation ($\sim 10^{-5}$) whereas~\eqref{eq:fib-triple-exact} evaluates $\Delta_{1000} = 1.30248944 \times 10^{-314}$ accurately (also serving as a multiprecision cancellation benchmark in \texttt{ceexp.fibonacci\_triple\_residual}).
+\end{proof}
+
+\begin{theorem}[Bernoulli Resonance for the Frozen-Slope and i.i.d.\ Heuristic Models]\label{thm:bernoulli}
+Fix an integer $b \ge 1$, let $B_2(t) := t^2 - t + \frac{1}{6}$, $f(r) := r - \frac{1}{2}$, and
+$S_h(b) := \sum_{j=0}^{h-1} b^j$.
+\begin{enumerate}
+  \item \emph{Frozen-slope heuristic Bernoulli remainder resonance:} Let $(r_0, u) \sim \mathrm{Unif}([0, 1)^2)$
+    evolve via $r_k = \{b r_{k-1} + u\}$ and $c_k^{(b)} = \lfloor b r_{k-1} + u \rfloor$. Conditioned
+    on $u \in [0, 1)$, the lag-$h$ remainder correlation for every $h \ge 1$ is
+    \[
+      \rho_h(r \mid u) := 12\,\E\bigl[f(r_0) f(r_h) \mid u\bigr] = \frac{6 B_2\bigl(\{S_h(b) u\}\bigr)}{b^h},
+    \]
+    which equals $+b^{-1}$ at $u \in \{0, 1\}$ and $-\frac{1}{2}b^{-1}$ at $u = \frac{1}{2}$ for $h = 1$,
+    while integrating to zero globally: $\rho_h(r) := \int_0^1 \rho_h(r \mid u)\,du = 0$ ($\forall\, h \ge 1$).
+  \item \emph{Frozen-slope heuristic carry autocorrelation law:} In the frozen-slope heuristic model of~(1),
+    $\E[c_k^{(b)}] = \frac{b}{2}$, $\Var(c_k^{(b)}) = \frac{b^2 + 2}{12}$, and for every $b \ge 1, h \ge 1$,
+    \[
+      \rho_h^{\mathrm{rot}}\bigl(c^{(b)}\bigr) := \frac{\Cov(c_k^{(b)}, c_{k+h}^{(b)})}{\Var(c_k^{(b)})}
+      = \begin{cases}
+        -\dfrac{b - 1}{b^2 + 2} & \text{if } h = 1, \\[10pt]
+        \dfrac{1}{b^2 + 2} & \text{if } h \ge 2.
+      \end{cases}
+    \]
+  \item \emph{Independent-slope (i.i.d.) heuristic carry autocorrelation law:} Now let $r_0, u_1, u_2, \dots \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Unif}([0, 1))$
+    evolve via $r_k = \{b r_{k-1} + u_k\}$ and $c_k^{(b)} = \lfloor b r_{k-1} + u_k \rfloor$. Then
+    $r_k \sim \mathrm{Unif}([0, 1))$ with $\E[f(r_i)f(r_j)] = 0$ ($i \neq j$),
+    $\E[c_k^{(b)}] = \frac{b}{2}$, $\Var(c_k^{(b)}) = \frac{b^2 + 2}{12}$, and for every $b \ge 1, h \ge 1$,
+    \[
+      \rho_h^{\mathrm{iid}}\bigl(c^{(b)}\bigr) := \frac{\Cov(c_k^{(b)}, c_{k+h}^{(b)})}{\Var(c_k^{(b)})}
+      = \begin{cases}
+        -\dfrac{b}{b^2 + 2} & \text{if } h = 1, \\[10pt]
+        0 & \text{if } h \ge 2.
+      \end{cases}
+    \]
+    In particular, $\rho_1^{\mathrm{iid}}(c^{(b)}) = -\frac{1}{3}$ for both $b = 1$ and $b = 2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), $r \mapsto \{b r + u\}$ preserves Lebesgue measure on $[0, 1)$, so $r_k \mid u \sim \mathrm{Unif}(0, 1)$
+and $r_h = \{b^h r_0 + S_h(b) u\}$. Applying Parseval's identity in $r_0 \in [0, 1)$ to
+$f(r) = -\sum_{n \neq 0} \frac{e^{2\pi i n r}}{2\pi i n}$ selects $n = -m b^h$, yielding
+$\E[f(r_0) f(r_h) \mid u] = \sum_{m \neq 0} \frac{e^{2\pi i m S_h(b) u}}{4\pi^2 b^h m^2} = \frac{1}{2b^h} B_2(\{S_h(b) u\})$,
+and $\int_0^1 B_2(\{S_h(b) u\})\,du = \int_0^1 B_2(t)\,dt = 0$.
+
+For~(2), $c_k^{(b)} - \frac{b}{2} = b f(r_{k-1}) - f(r_k) + f(u)$. Since $\E[f(r_i)f(r_j)] = 0$ ($i \neq j$)
+and $\E[f(r_i)f(u)] = 0$, we obtain $\Var(c_k^{(b)}) = \frac{b^2 + 2}{12}$,
+$\Cov(c_k^{(b)}, c_{k+1}^{(b)}) = -b\E[f(r_k)^2] + \E[f(u)^2] = -\frac{b-1}{12}$, and
+$\Cov(c_k^{(b)}, c_{k+h}^{(b)}) = \E[f(u)^2] = \frac{1}{12}$ for $h \ge 2$.
+
+For~(3), independence of $u_k$ from $r_{k-1}$ keeps $r_k \sim \mathrm{Unif}(0, 1)$, so that
+$\E[f(r_k) f(u_k)] = 0$ (as $\E[f(r_k) \mid u_k] = 0$) and $\E[f(r_i)f(r_j)] = 0$ ($i \neq j$).
+Writing $c_k^{(b)} - \frac{b}{2} = b f(r_{k-1}) - f(r_k) + f(u_k)$, the cross-term
+$\E[f(u_k)f(u_{k+h})]$ now vanishes for every $h \ge 1$! Hence $\Var(c_k^{(b)}) = \frac{b^2+2}{12}$
+is unchanged, $\Cov(c_k^{(b)}, c_{k+1}^{(b)}) = -b\E[f(r_k)^2] = -\frac{b}{12}$, and
+$\Cov(c_k^{(b)}, c_{k+h}^{(b)}) = 0$ for all $h \ge 2$. Dividing by $\frac{b^2+2}{12}$ yields~(3).
+\end{proof}
+
+\begin{proposition}[Boundary-Locked Period-4 Regime for Lucas Roots \texorpdfstring{$\sqrt{L_n}$}{sqrt(L\_n)}]\label{prop:lucas-boundary-locked}
+Let $(L_n)_{n \ge 0}$ ($L_0 = 2, L_1 = 1$) be the Lucas sequence and $\varphi = \frac{1 + \sqrt{5}}{2}$. Then:
+\begin{enumerate}
+  \item \emph{(Exact boundary-locking via the classical Lucas identity $L_{2n} = L_n^2 - 2(-1)^n$)} For every $k \ge 1$,
+    the classical Lucas identity $L_{2n} = L_n^2 - 2(-1)^n$ at $n = 2k$ gives
+    $L_{4k} = L_{2k}^2 - 2 \in \bigl((L_{2k}-1)^2, L_{2k}^2\bigr)$, so
+    $\lfloor \sqrt{L_{4k}} \rfloor = L_{2k} - 1$ and
+    \begin{equation}\label{eq:lucas-4k}
+      \{\sqrt{L_{4k}}\} = 1 - \delta_{4k},
+      \qquad
+      \delta_{4k} := \frac{2}{L_{2k} + \sqrt{L_{2k}^2 - 2}}
+      \in \left(\frac{1}{L_{2k}},\, \frac{2}{2L_{2k}-1}\right)
+      = \varphi^{-2k} + O\!\left(\varphi^{-6k}\right) \to 1^-,
+    \end{equation}
+    which sits on the negative Richaud--Degert $r = 2$ branch of Theorem~\ref{thm:rd}(2b) with
+    $m = L_{2k} \ge 3$ and forces Model~A ($b=1$) carry $c_{4k} = 1$ (with
+    $r_{4k} = r_{4k-1} - \delta_{4k}$) whenever $r_{4k-1} \ge \delta_{4k}$. Symmetrically, for every
+    $k \ge 0$, $L_{4k+2} = L_{2k+1}^2 + 2 \in \bigl(L_{2k+1}^2, (L_{2k+1}+1)^2\bigr)$, so
+    $\lfloor \sqrt{L_{4k+2}} \rfloor = L_{2k+1}$, and
+    \begin{equation}\label{eq:lucas-4k2}
+      \{\sqrt{L_{4k+2}}\} = \varepsilon_{4k+2}
+      := \frac{2}{\sqrt{L_{2k+1}^2 + 2} + L_{2k+1}}
+      \in \left(\frac{1}{L_{2k+1}+1}, \frac{1}{L_{2k+1}}\right)
+      = \varphi^{-(2k+1)} + O(\varphi^{-6k-3}) \to 0^+,
+    \end{equation}
+    which sits on the positive Richaud--Degert $r = 2$ branch of Theorem~\ref{thm:rd}(1) with
+    $m = L_{2k+1} \ge 1$ and forces Model~A carry $c_{4k+2} = 0$ (with
+    $r_{4k+2} = r_{4k+1} + \varepsilon_{4k+2}$) whenever $r_{4k+1} < 1 - \varepsilon_{4k+2}$.
+  \item \emph{(Boundary-locked period-$4$ skew-product carry law)} Consider the Model~A ($b=1$)
+    process $(c_n)_{n \ge 1}$ locked on even indices ($c_{4k} = 1$, $c_{4k+2} = 0$) while odd-step
+    carries $c_{2j+1} = \lfloor r_{2j} + u_{2j+1} \rfloor$ evolve via $r_{2j+1} = \{r_{2j-1} + u_{2j+1}\}$
+    with independent slopes $r_1, u_3, u_5, \dots \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Unif}([0, 1))$.
+    Then $\E[c_n] = \frac{1}{2}$, $\Var(c_n) = \frac{1}{4}$, and the exact lag-$h$ carry
+    autocorrelation is period-$4$ alternating:
+    \[
+      \rho_1^{\mathrm{BL}}(c) = 0, \qquad
+      \rho_2^{\mathrm{BL}}(c) = -\frac{2}{3}, \qquad
+      \rho_3^{\mathrm{BL}}(c) = 0, \qquad
+      \rho_4^{\mathrm{BL}}(c) = +\frac{1}{2}
+    \]
+    (more generally $\rho_{2m+1}^{\mathrm{BL}}(c) = 0$, $\rho_{4m}^{\mathrm{BL}}(c) = +\frac{1}{2}$,
+    and $\rho_{4m+2}^{\mathrm{BL}}(c) = -\frac{1}{2}$ for all $m \ge 1$), while in Model~B
+    ($b \ge 1$) with boundary-locked even transitions ($u_{2m} \in \{0^+, 1^-\}$) and uniform
+    odd transitions, Theorem~\ref{thm:bernoulli}(1) yields the remainder autocorrelation
+    $\rho_1^{\mathrm{BL}}(r^{(b)}) = \frac{1}{2b}$.
+  \item \emph{(Exact odd-subsequence golden-shift telescoping of $\sqrt{L_n}$)} On the deterministic
+    Lucas sequence, Binet's formula gives $L_{2j+5} - L_{2j+3} - L_{2j+1} = 2 L_{2j+2}$
+    and $L_{2j+2}^2 - L_{2j+1} L_{2j+3} = 5$, giving the positive residual
+    $\sqrt{L_{2j+5}} - \sqrt{L_{2j+3}} - \sqrt{L_{2j+1}} = O(\varphi^{-3j})$. Because Model~A
+    sums $\sum_{j=0}^m \varphi^{j+1/2} = \varphi^{m+5/2} - \varphi^{3/2}$, the odd remainders
+    converge modulo~$1$ onto the shifted relation
+    $r_{2m+1} \equiv \{\sqrt{L_{2m+5}}\} - C_0 + O(\varphi^{-2m}) \pmod 1$
+    ($C_0 = 0.12619321\ldots$), evolving under the area-preserving map
+    $(U, V) \mapsto (V, \{U + V + C_0\})$ on $[0, 1)^2$. Since
+    $\Pr(V < U \text{ and } \{U + V + C_0\} < V) = \frac{1}{4} - \frac{C_0(1-C_0)}{2}$, the
+    deterministic odd-subsequence lag-$1$ carry correlation shifts from $-\frac{1}{3}$ to
+    $-2C_0(1-C_0) \approx -0.22054$, shifting $\rho_2$ on $\sqrt{L_n}$ from $-\frac{2}{3}$ to
+    $\rho_2^{\mathrm{Lucas}}(C_0) = -\frac{1}{2} - C_0(1 - C_0) \approx -0.61027$ while preserving
+    $\rho_1 = \rho_3 = 0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), Binet's formula $L_n = \varphi^n + \bar{\varphi}^n$ ($\varphi \bar{\varphi} = -1$) yields
+the classical Lucas identity $L_{2n} = L_n^2 - 2(-1)^n$ (since $L_n^2 = \varphi^{2n} + \bar{\varphi}^{2n} + 2(\varphi\bar{\varphi})^n = L_{2n} + 2(-1)^n$).
+Setting $n = 2k$ ($k \ge 1$, $L_{2k} \ge 3$) gives $L_{4k} = L_{2k}^2 - 2$; since
+$L_{4k} - (L_{2k}-1)^2 = 2L_{2k} - 3 \ge 3 > 0$, $\lfloor \sqrt{L_{4k}} \rfloor = L_{2k} - 1$,
+and rationalizing $1 - \{\sqrt{L_{4k}}\} = L_{2k} - \sqrt{L_{2k}^2 - 2}$ yields~\eqref{eq:lucas-4k}
+with $2L_{2k} - 1 < L_{2k} + \sqrt{L_{2k}^2 - 2} < 2L_{2k}$. Setting $n = 2k+1$ ($k \ge 0$,
+$L_{2k+1} \ge 1$) gives $L_{4k+2} = L_{2k+1}^2 + 2$; since $(L_{2k+1}+1)^2 - L_{4k+2} = 2L_{2k+1} - 1 \ge 1 > 0$,
+$\lfloor \sqrt{L_{4k+2}} \rfloor = L_{2k+1}$, and rationalizing $\sqrt{L_{2k+1}^2 + 2} - L_{2k+1}$
+yields~\eqref{eq:lucas-4k2}. The Richaud--Degert identifications follow directly from
+Theorem~\ref{thm:rd}(1) and~(2b), and the Model~A carry locks follow from
+$c_n = 1 \iff r_{n-1} + \{\sqrt{L_n}\} \ge 1$.
+
+For~(2), averaging uniformly over the four residue classes $n \bmod 4 \in \{0, 1, 2, 3\}$ gives
+$\E[c_n] = \frac{1}{4}(1 + \frac{1}{2} + 0 + \frac{1}{2}) = \frac{1}{2}$. Letting $\tilde{c}_n := c_n - \frac{1}{2}$,
+we have $\tilde{c}_{4k} = +\frac{1}{2}$, $\tilde{c}_{4k+2} = -\frac{1}{2}$, and $\tilde{c}_{2j+1} \in \{-\frac{1}{2}, +\frac{1}{2}\}$
+with $\E[\tilde{c}_{2j+1}] = 0$ and $\Var(\tilde{c}_{2j+1}) = \frac{1}{4}$, so $\Var(c_n) = \frac{1}{4}$.
+At any odd lag $h = 2m + 1$, every pair $(n, n+h)$ couples one even-index constant $\pm \frac{1}{2}$
+with one odd-index $\tilde{c}_{2j+1}$ of mean~$0$, so $\Cov(c_n, c_{n+2m+1}) = 0$ and
+$\rho_{2m+1}^{\mathrm{BL}}(c) = 0$. At lag $h = 2$, even classes ($n \equiv 0, 2 \pmod 4$) yield
+$(+\frac{1}{2})(-\frac{1}{2}) = -\frac{1}{4}$, while odd classes ($n \equiv 1, 3 \pmod 4$) form consecutive
+odd carries with $\Cov(c_{2j-1}, c_{2j+1}) = -\frac{1}{3} \cdot \frac{1}{4} = -\frac{1}{12}$ by
+Theorem~\ref{thm:bernoulli}(3) at $b = 1$; averaging over the four classes gives
+$\Cov(c_n, c_{n+2}) = \frac{1}{4}(-\frac{1}{4} - \frac{1}{12} - \frac{1}{4} - \frac{1}{12}) = -\frac{1}{6}$
+and hence $\rho_2^{\mathrm{BL}}(c) = (-1/6)/(1/4) = -\frac{2}{3}$. Similarly, for $h = 4m$ ($m \ge 1$),
+even classes yield $+\frac{1}{4}$ and odd classes yield~$0$ by Theorem~\ref{thm:bernoulli}(3), giving
+$\rho_{4m}^{\mathrm{BL}}(c) = +\frac{1}{2}$; for $h = 4m+2$ ($m \ge 1$), even classes yield $-\frac{1}{4}$
+and odd classes yield~$0$, giving $\rho_{4m+2}^{\mathrm{BL}}(c) = -\frac{1}{2}$. For Model~B remainders,
+averaging $\rho_1(r \mid u \in \{0, 1\}) = +b^{-1}$ from Theorem~\ref{thm:bernoulli}(1) on the
+boundary-locked even steps with~$0$ on uniform odd steps yields $\rho_1^{\mathrm{BL}}(r^{(b)}) = \frac{1}{2b}$.
+
+For~(3), $L_{2j+5} = 2 L_{2j+3} + L_{2j+2} = L_{2j+3} + 2L_{2j+2} + L_{2j+1}$ and Binet's
+formula give $L_{2j+2}^2 - L_{2j+1} L_{2j+3} = 5(-1)^{2j+2} = 5$; double rationalization as in
+Proposition~\ref{prop:fib-triple-relation} yields $\sqrt{L_{2j+5}} - \sqrt{L_{2j+3}} - \sqrt{L_{2j+1}} = O(\varphi^{-3j})$.
+Because $\frac{1}{\varphi - 1} = \varphi$, summing the geometric tail gives
+$r_{2m+1} \equiv \sum_{n=1}^{2m+1} \sqrt{L_n} \equiv \sqrt{L_{2m+5}} - C_0 + O(\varphi^{-2m}) \pmod 1$
+with $C_0 = 0.12619321\ldots$ (as $r_{4k} - r_{4k-1} = -\delta_{4k}$ and $r_{4k+2} - r_{4k+1} = \varepsilon_{4k+2}$
+contribute a convergent exponential series). Setting $U = r_{2m-3}$ and $V = r_{2m-1}$, we have
+$W = r_{2m+1} \equiv \{U + V + C_0\} \pmod 1$ up to $O(\varphi^{-2m})$, and
+$c_{2m-1} = \mathbf{1}[V < U]$ and $c_{2m+1} = \mathbf{1}[W < V]$. For any $c \in [0, 1)$, decomposing
+$A_c := \{(u, v) \in [0, 1)^2 : v < u,\, \{u+v+c\} < v\}$ by $\lfloor u+v+c \rfloor \in \{0, 1, 2\}$ rules out~$0$
+($u+v+c > v$) and yields two triangles:
+$\{\frac{1-c}{2} < u < 1-c,\; 1-c-u \le v < u\}$ of area $\frac{(1-c)^2}{4}$, and
+$\{1-\frac{c}{2} < u < 1,\; 2-c-u \le v < u\}$ of area $\frac{c^2}{4}$, totaling
+$\frac{(1-c)^2 + c^2}{4} = \frac{1}{4} - \frac{c(1-c)}{2}$. Thus
+$\rho_1^{\mathrm{odd}}(C_0) = -2C_0(1-C_0)$ and $\rho_2^{\mathrm{Lucas}}(C_0) = -\frac{1}{2} - C_0(1-C_0) \approx -0.61027$.
+In \texttt{verify\_paper6.py}, exact $256$-bit interval certification for $L_1, \dots, L_{5000}$
+confirms $0$ ambiguous carries, $c_{4k} = 1$ for all $1{,}250/1{,}250$ multiples of~$4$, and
+$c_{4k+2} = 0$ for all $1{,}250/1{,}250$ terms $4k+2$, alongside exact \texttt{Fraction} triangle-area
+and period-$4$ checks.
+\end{proof}
+
+\begin{remark}[Multi-Family Empirical Dynamics across Square-Root and Cube-Root Families \texttt{[emp]}]
+Tables~\ref{tab:emp-multi} and~\ref{tab:emp-chains} summarize the empirical discrepancy ($D_N^*, D_N$),
+sample means, and lag-$h$ autocorrelations (computed with exact integer \texttt{isqrt} / \texttt{iroot3}
+interval-certified carries, $0$ ambiguous carries on every step) across seven square-root families---primes
+$\sqrt{p_k}$ ($N=50{,}000$), naturals $\sqrt{n}$ ($50{,}000$), evens $\sqrt{2n}$ ($50{,}000$), odds
+$\sqrt{2n-1}$ ($50{,}000$), Fibonacci $\sqrt{F_n}$ ($5{,}000$), Lucas $\sqrt{L_n}$ ($5{,}000$), and
+$k$-bonacci $\sqrt{T_n^{(k)}}$ ($2{,}000$ for $k=3, 4, 5$)---together with cube-root chains
+$\sqrt[3]{p_k}, \sqrt[3]{n}$ ($50{,}000$ in Model~A, $10{,}000$ in Model~B). The measurements confirm
+every proved prediction and expose a sharp cube-root extension:
+\begin{itemize}
+  \item \emph{Block-mean carry bias:} At $N = 50{,}000$, $\bar{c}_N$ in Model~A equals $0.49744$ for
+    $\sqrt{n}$ vs.\ $0.49838$ for both $\sqrt{2n}$ and $\sqrt{2n-1}$, matching Theorem~\ref{thm:collisions-blockmean}(2)'s
+    exact sawtooth predictions $0.49744$ ($\theta_1 = 0.608$), $0.49839$ ($\theta_2 = 0.228$), and
+    $0.49840$ ($\theta_3 = 0.225$).
+  \item \emph{Three-regime square-root carry trichotomy (frozen-slope heuristic vs.\ i.i.d.\ heuristic vs.\ boundary-locked Lucas):}
+    In both Model~A ($b=1$) and Model~B ($b=2$), the four slowly varying families ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$)
+    match the frozen-slope heuristic of Theorem~\ref{thm:bernoulli}(2) ($\rho_1 \approx 0$ at $b=1$, $-1/6$ at $b=2$, with positive
+    plateaus $\rho_{2,3} \approx +1/3$ at $b=1$ and $+1/6$ at $b=2$). Conversely, Fibonacci $\sqrt{F_n}$
+    and all three $k$-bonacci families $\sqrt{T_n^{(3,4,5)}}$ closely track the i.i.d.\ heuristic of Theorem~\ref{thm:bernoulli}(3):
+    $\widehat{\rho}_1(c) \approx -1/3$ for \emph{both} $b=1$ and $b=2$ ($-0.33139$ and $-0.32746$
+    on $\sqrt{F_n}$), while $\widehat{\rho}_{2,3}(c) \approx 0$ (consistent with
+    Proposition~\ref{prop:fib-triple-relation}, which rules out $3$-way independence at lags
+    $(0, 2, 4)$ without obstructing pairwise lag-$1$ decorrelation). By stark contrast, Lucas
+    $\sqrt{L_n}$ ($N=5{,}000$) exhibits Proposition~\ref{prop:lucas-boundary-locked}'s boundary-locked
+    period-$4$ regime: in Model~A, $\widehat{\rho}_{1,2,3}(c) = (+0.00018,\, -0.61867,\, -0.00022)$
+    and lags $4$--$6$ are $(+0.46236,\, +0.00058,\, -0.49422)$ (matching the golden-shift prediction
+    $\rho_2^{\mathrm{Lucas}}(C_0) \approx -0.61027$ and $\rho_4 \approx +1/2$, $\rho_6 \approx -1/2$),
+    while $\widehat{\rho}_1(r) = +0.51820$ in Model~A and $+0.26124$ in Model~B ($b=2$) track
+    $\frac{1}{2b} \in \{0.500, 0.250\}$ and Model~B carries split cleanly into $c_{4k}^{(2)} \in \{1, 2\}$
+    vs.\ $c_{4k+2}^{(2)} \in \{0, 1\}$ with $\widehat{\rho}_{1,2,3}(c^{(2)}) = (-0.11412,\, -0.35289,\, +0.01166)$.
+  \item \emph{Cubic-root chains $\sqrt[3]{n}$ and $\sqrt[3]{p_k}$ \texttt{[emp]}:} Extending exact
+    interval tracking from \texttt{isqrt} to integer floor cube roots \texttt{iroot3} ($0$ ambiguous
+    carries) confirms Besicovitch linear independence~\cite{Be40} (zero remainder collisions for $\sqrt[3]{p_k}$)
+    alongside exact cube collisions $\lfloor N^{1/3} \rfloor$ for $\sqrt[3]{n}$. Because cube blocks
+    $[M^3, (M+1)^3)$ have length $3M^2 + 3M + 1$ and $t \mapsto (M^3 + t)^{1/3} - M$ has positive
+    integrated density excess over $1/2$, the natural cube-root block-mean bias flips both sign and
+    scaling relative to~\eqref{eq:bias-n}: $\bar{c}_N - \frac{1}{2} = \frac{1/4 + \frac{3}{2}(\theta^2-\theta)}{N^{1/3}} + O(N^{-2/3})$
+    ($\theta := (N - M^3)/(3M^2 + 3M + 1)$), verified at cube boundaries ($0.51119$ vs.\ $0.51244$ at
+    $N=7{,}999$; $0.50655$ vs.\ $0.50693$ at $N=46{,}655$) and at $N=50{,}000$ ($\theta=0.8366$,
+    $\bar{c}_N = 0.50098$ vs.\ $0.50122$). Furthermore, since $\{\sqrt[3]{x_k}\}$ varies at rate
+    $O(x_k^{-2/3})$---even slower than $\{\sqrt{x_k}\}$---both $\sqrt[3]{p_k}$ and $\sqrt[3]{n}$ lock
+    even more tightly onto the frozen-slope heuristic of Theorem~\ref{thm:bernoulli}(2): at $N=50{,}000$
+    in Model~A, $\widehat{\rho}_{1,2,3}(c) = (-0.00726,\, +0.32245,\, +0.32436)$ for $\sqrt[3]{p_k}$
+    and $(-0.01154,\, +0.32329,\, +0.32452)$ for $\sqrt[3]{n}$, while at $N=10{,}000$ in Model~B
+    ($b=2$), $\widehat{\rho}_{1,2,3}(c) = (-0.15935,\, +0.16042,\, +0.14609)$ for $\sqrt[3]{p_k}$
+    and $(-0.15151,\, +0.16387,\, +0.16871)$ for $\sqrt[3]{n}$.
+  \item \emph{Bernoulli resonance on primes:} Conditioning Model~B ($b=2, 3, 10$) at $h=1$ on
+    $u = \{\sqrt{p_k}\}$ resolves the sign flip of Theorem~\ref{thm:bernoulli}(1): near-square primes
+    ($u \in [0, 0.1) \cup (0.9, 1)$) give $+0.3579$, $+0.2328$, $+0.0652$ versus sample-slope-weighted
+    theoretical window averages $+0.359053$, $+0.239368$, $+0.071811$, whereas midpoint primes
+    ($u \in [0.4, 0.6]$) give $-0.2387$, $-0.1649$, $-0.0472$ versus sample-slope-weighted theoretical
+    window averages $-0.239913$, $-0.159942$, $-0.047983$ (compared with the pointwise center values
+    $-\frac{1}{2}b^{-1} = -0.2500, -0.1667, -0.0500$ at $u = \frac{1}{2}$).
+\end{itemize}
+\end{remark}
+
+\begin{table}[htbp]
+\centering
+\caption{Multi-family empirical (\texttt{[emp]}) comparison for Model~A ($b=1$) and Model~B ($b=2$) across square-root and cube-root chains, interval-certified ($0$ ambiguous carries).}
+\label{tab:emp-multi}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+Chain ($N$) & Model & $\bar{r}_N$ & $\bar{c}_N$ & $D_N^*$ & $D_N$ & $\widehat{\rho}_1(r)$ & $\widehat{\rho}_1(c)$ & $\widehat{\rho}_2(c)$ & $\widehat{\rho}_3(c)$ & Regime $\rho_{1,2}$ \\
+\midrule
+$\sqrt{p_k}$ ($50\mathrm{k}$) & A ($b=1$) & $0.50190$ & $0.49952$ & $0.00573$ & $0.00693$ & $+0.00085$ & $-0.03302$ & $+0.27613$ & $+0.23923$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt{n}$ ($50\mathrm{k}$)   & A ($b=1$) & $0.49981$ & $0.49744$ & $0.00253$ & $0.00465$ & $-0.00161$ & $-0.01249$ & $+0.31623$ & $+0.30430$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt{2n}$ ($50\mathrm{k}$)  & A ($b=1$) & $0.49558$ & $0.49838$ & $0.01011$ & $0.01314$ & $+0.00978$ & $-0.00547$ & $+0.32009$ & $+0.29087$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt{2n-1}$ ($50\mathrm{k}$)& A ($b=1$) & $0.50141$ & $0.49838$ & $0.00500$ & $0.00585$ & $-0.00016$ & $-0.01163$ & $+0.30893$ & $+0.29575$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt[3]{p_k}$ ($50\mathrm{k}$) & A ($b=1$) & $0.49911$ & $0.49946$ & $0.00349$ & $0.00558$ & $+0.00067$ & $-0.00726$ & $+0.32245$ & $+0.32436$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt[3]{n}$ ($50\mathrm{k}$)   & A ($b=1$) & $0.50113$ & $0.50098$ & $0.01103$ & $0.01601$ & $+0.01209$ & $-0.01154$ & $+0.32329$ & $+0.32452$ & rot: $0,\; +\tfrac{1}{3}$ \\
+$\sqrt{F_n}$ ($5\mathrm{k}$)  & A ($b=1$) & $0.49582$ & $0.50780$ & $0.01423$ & $0.01730$ & $+0.00384$ & $-0.33139$ & $-0.00986$ & $+0.02317$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{L_n}$ ($5\mathrm{k}$)  & A ($b=1$) & $0.48553$ & $0.50200$ & $0.03177$ & $0.03582$ & $+0.51820$ & $+0.00018$ & $-0.61867$ & $-0.00022$ & BL-4: $0,\; -\tfrac{2}{3}$ \\
+$\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.48515$& $0.49200$ & $0.03561$ & $0.03981$ & $-0.03614$ & $-0.34100$ & $-0.00425$ & $+0.00328$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.49581$& $0.50250$ & $0.01719$ & $0.02791$ & $-0.01322$ & $-0.37372$ & $+0.07305$ & $+0.00148$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& A ($b=1$)& $0.50145$& $0.49750$ & $0.02505$ & $0.04143$ & $-0.00587$ & $-0.31569$ & $-0.01604$ & $+0.02753$ & iid: $-\tfrac{1}{3},\; 0$ \\
+\midrule
+$\sqrt{p_k}$ ($50\mathrm{k}$) & B ($b=2$) & $0.50184$ & $1.00134$ & $0.00428$ & $0.00608$ & $+0.00022$ & $-0.18429$ & $+0.13302$ & $+0.11945$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{n}$ ($50\mathrm{k}$)   & B ($b=2$) & $0.50166$ & $0.99908$ & $0.00483$ & $0.00666$ & $-0.00006$ & $-0.17198$ & $+0.15762$ & $+0.14873$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{2n}$ ($50\mathrm{k}$)  & B ($b=2$) & $0.50022$ & $0.99860$ & $0.00264$ & $0.00498$ & $+0.00362$ & $-0.16909$ & $+0.15003$ & $+0.15051$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{2n-1}$ ($50\mathrm{k}$)& B ($b=2$) & $0.49986$ & $0.99824$ & $0.00319$ & $0.00601$ & $+0.00012$ & $-0.17536$ & $+0.15603$ & $+0.14647$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt[3]{p_k}$ ($10\mathrm{k}$) & B ($b=2$) & $0.50788$ & $1.00940$ & $0.01914$ & $0.02298$ & $+0.00757$ & $-0.15935$ & $+0.16042$ & $+0.14609$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt[3]{n}$ ($10\mathrm{k}$)   & B ($b=2$) & $0.50117$ & $0.99430$ & $0.00637$ & $0.00972$ & $+0.01324$ & $-0.15151$ & $+0.16387$ & $+0.16871$ & rot: $-\tfrac{1}{6},\; +\tfrac{1}{6}$ \\
+$\sqrt{F_n}$ ($5\mathrm{k}$)  & B ($b=2$) & $0.50024$ & $1.00800$ & $0.00782$ & $0.01465$ & $-0.00804$ & $-0.32746$ & $-0.02602$ & $+0.02735$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{L_n}$ ($5\mathrm{k}$)  & B ($b=2$) & $0.49829$ & $1.00020$ & $0.00719$ & $0.01236$ & $+0.26124$ & $-0.11412$ & $-0.35289$ & $+0.01166$ & BL-4 ($b=2$) \\
+$\sqrt{T_n^{(3)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.49603$& $0.98800$ & $0.01469$ & $0.02644$ & $-0.00500$ & $-0.35320$ & $-0.00124$ & $+0.01846$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(4)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.49207$& $0.99400$ & $0.03201$ & $0.04911$ & $-0.00425$ & $-0.31863$ & $-0.00947$ & $+0.01875$ & iid: $-\tfrac{1}{3},\; 0$ \\
+$\sqrt{T_n^{(5)}}$ ($2\mathrm{k}$)& B ($b=2$)& $0.50782$& $1.00450$ & $0.02016$ & $0.02871$ & $+0.00397$ & $-0.32783$ & $-0.03143$ & $+0.05159$ & iid: $-\tfrac{1}{3},\; 0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Empirical (\texttt{[emp]}) window and multi-base statistics for $\sqrt{p_k}$ and $\sqrt{n}$ ($N$ up to $50{,}000$, interval-certified).}
+\label{tab:emp-chains}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Chain ($N$) & $\bar{r}_N$ & $\bar{c}_N$ & $D_N^*$ & $D_N$ & $\widehat{\rho}_1(r)$ & $\widehat{\rho}_1(c)$ & $\widehat{\rho}_2(c)$ & $\widehat{\rho}_3(c)$ & Theory $\rho_{1,2}^{\mathrm{rot}}(c)$ \\
+\midrule
+A, $p_k$ ($10\mathrm{k}$) & $0.50071$ & $0.49900$ & $0.00744$ & $0.01354$ & $-0.00676$ & $-0.06391$ & $0.22924$ & $0.15314$ & $0,\; 0.33333$ \\
+A, $p_k$ $[25\mathrm{k},50\mathrm{k}]$ & --- & --- & --- & --- & --- & $-0.02036$ & $0.29002$ & $0.27423$ & $0,\; 0.33333$ \\
+A, $n$ ($10\mathrm{k}$) & $0.49920$ & $0.49660$ & $0.00580$ & $0.00992$ & $-0.00451$ & $-0.02495$ & $0.29603$ & $0.27595$ & $0,\; 0.33333$ \\
+A, $n$ $[25\mathrm{k},50\mathrm{k}]$ & --- & --- & --- & --- & --- & $-0.00974$ & $0.32273$ & $0.31382$ & $0,\; 0.33333$ \\
+\midrule
+B, $b=2$ ($50\mathrm{k}$) & $0.50184$ & $1.00134$ & $0.00428$ & $0.00608$ & $+0.00022$ & $-0.18429$ & $0.13302$ & $0.11945$ & $-0.16667,\; 0.16667$ \\
+B, $b=3$ ($50\mathrm{k}$) & $0.49863$ & $1.49676$ & $0.00363$ & $0.00537$ & $-0.01068$ & $-0.19874$ & $0.07783$ & $0.07316$ & $-0.18182,\; 0.09091$ \\
+B, $b=10$ ($50\mathrm{k}$)& $0.50094$ & $5.00792$ & $0.00443$ & $0.00601$ & $-0.00041$ & $-0.09112$ & $0.00800$ & $0.00763$ & $-0.08824,\; 0.00980$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Model C: Continued-Fraction Period Concatenation and Five-Map Certification}\label{sec:modelC}
+% ===========================================================================
+
+By Lagrange's theorem, every prime square root has a finite purely periodic tail
+$\sqrt{p_k} = [a_0(p_k); \overline{a_1(p_k), \dots, a_{L_k}(p_k)}]$ with $L_k \ge 1$,
+$a_{L_k}(p_k) = 2 a_0(p_k)$, and $1 \le a_j(p_k) \le 2 a_0(p_k)$. Concatenating the finite period
+blocks $(a_1(p_k), \dots, a_{L_k}(p_k))$ for $k = 1, 2, \dots$ produces an integer stream
+$(A_n)_{n \ge 1} = (2, 1, 2, 4, 1, 1, 1, 4, 3, 6, \dots)$, defining both the pure
+continued-fraction concatenation constant
+\[
+  \Pcf^{\mathrm{cf}} := [0; A_1, A_2, A_3, \dots] \in (0, 1)
+\]
+and its base-$10$ Copeland--Erd\H{o}s-style serialization
+\[
+  \Pcf^{\mathrm{dec}} := 0.\,2\,1\,2\,4\,1\,1\,1\,4\,3\,6\,1\,1\,1\,1\,6\,8\dots \in (0, 1).
+\]
+
+\begin{theorem}[Non-Quadratic Irrationality and Exact Irrationality Exponent of $\Pcf^{\mathrm{cf}}$]\label{thm:pcf}
+The constant $\Pcf^{\mathrm{cf}}$ is a non-quadratic irrational with exact irrationality exponent
+$\mu(\Pcf^{\mathrm{cf}}) = 2$ (and in particular is not a Liouville number).
+\end{theorem}
+
+\begin{proof}
+Since $(A_n)_{n \ge 1}$ is infinite, $\Pcf^{\mathrm{cf}}$ is irrational. Because every prime $p_k$
+contributes $L_k \ge 1$ partial quotients and $a_{L_k}(p_k) = 2\lfloor\sqrt{p_k}\rfloor \to \infty$,
+$(A_n)$ is unbounded and hence cannot be eventually periodic, so $\Pcf^{\mathrm{cf}}$ is not
+quadratic irrational by Lagrange's theorem.
+
+Moreover, the $n$-th partial quotient $A_n$ belongs to the period of some prime $p_k$ with $k \le n$.
+By Chebyshev's prime-counting bound~\cite{RS62}, $p_n \le c_0 n \ln(n + 2)$ for an absolute constant
+$c_0 > 0$, whence
+\[
+  1 \le A_n \le 2\sqrt{p_k} \le 2\sqrt{p_n} \le 2\sqrt{c_0 n \ln(n + 2)} \qquad (\forall\, n \ge 1).
+\]
+On the other hand, the continued-fraction denominators $q_n$ satisfy $q_n \ge F_{n+1} \ge \varphi^{n-1}$
+($\varphi = \frac{1 + \sqrt{5}}{2}$). Consequently, $A_{n+1} = o(q_n^\varepsilon)$ for every
+$\varepsilon > 0$. Since every rational $u/v$ with $|\Pcf^{\mathrm{cf}} - u/v| < \frac{1}{2v^2}$ is
+a convergent $p_n/q_n$ by Legendre's theorem and satisfies
+$|\Pcf^{\mathrm{cf}} - p_n/q_n| > \frac{1}{(A_{n+1} + 2) q_n^2}$, it follows that
+$|\Pcf^{\mathrm{cf}} - u/v| \gg_\varepsilon v^{-(2 + \varepsilon)}$ for every $\varepsilon > 0$.
+Combined with Dirichlet's lower bound $\mu \ge 2$ for every irrational, $\mu(\Pcf^{\mathrm{cf}}) = 2$.
+\end{proof}
+
+\begin{corollary}[Explicit irrationality measure for $\Pcf^{\mathrm{cf}}$]\label{cor:pcf-measure}
+For every rational $u/v \in \Q$ with denominator $v \ge 3$,
+\[
+  \left|\Pcf^{\mathrm{cf}} - \frac{u}{v}\right|
+  \;\gg\; \frac{1}{v^2 \sqrt{\ln v \cdot \ln\ln v}},
+\]
+strictly sharpening the exponent bound $\mu(\Pcf^{\mathrm{cf}}) = 2$ of Theorem~\ref{thm:pcf}.
+\end{corollary}
+
+\begin{proof}
+If $|\Pcf^{\mathrm{cf}} - u/v| \ge \frac{1}{2v^2}$, the bound holds immediately. Otherwise, by
+Legendre's theorem, $u/v = p_n/q_n$ for a continued-fraction convergent with $q_n \le v$. Since
+$q_n \ge \varphi^{n-1}$ forces $n + 1 = O(\ln q_n) = O(\ln v)$ (with $q_n \ge 3$ for large $v$),
+the partial-quotient bound from Theorem~\ref{thm:pcf} gives
+$A_{n+1} \le 2\sqrt{c_0(n+1)\ln(n+3)} = O\bigl(\sqrt{\ln v \cdot \ln\ln v}\bigr)$. Therefore
+\[
+  \left|\Pcf^{\mathrm{cf}} - \frac{u}{v}\right|
+  = \left|\Pcf^{\mathrm{cf}} - \frac{p_n}{q_n}\right|
+  > \frac{1}{(A_{n+1} + 2) q_n^2}
+  \ge \frac{1}{(A_{n+1} + 2) v^2}
+  \;\gg\; \frac{1}{v^2 \sqrt{\ln v \cdot \ln\ln v}}. \qedhere
+\]
+\end{proof}
+
+\subsection*{Exact Interval Certification across All Five \texttt{ceexp} Maps}
+Every constant in Sections~\ref{sec:chains}--\ref{sec:modelC} is certified with zero floating-point
+uncertainty in \nolinkurl{paper6/verify_paper6.py} using \nolinkurl{ceexp.certify_rational_interval}
+(and \nolinkurl{certify_expansion} for $\Pcf^{\mathrm{dec}}$) and independently verified via
+\nolinkurl{verify_certificate()}:
+\begin{itemize}
+  \item \emph{Model~A ($\K_{\sqrt{p}}, \K_{\sqrt{n}}, \K_{\sqrt{2n}}, \K_{\sqrt{2n-1}}$ at $N=10{,}000$;
+    $\K_{\sqrt{F_n}}$ at $N=5{,}000$; $\K_{\sqrt{T_n^{(3)}}}$ at $N=2{,}000$):} Interval-tracked
+    $256$-bit fixed-point iteration yields $0$ ambiguous carries (plus $500$-term lookahead for
+    $N \ge 5{,}000$ and $200$-term lookahead for $N = 2{,}000$ confirming both $0$ and $1$ in the
+    tail), establishing strict dyadic brackets of width $2^{-N}$.
+  \item \emph{Model~B ($\K_{\sqrt{p}}^{(b)}$ for $b \in \{2, 3, 10\}$):} Exact interval-tracked
+    arithmetic with $10{,}240$ bits ($b = 2$, $N = 10{,}000$), $9{,}600$ bits ($b = 3$, $N = 6{,}000$),
+    and $10{,}240$ bits ($b = 10$, $N = 3{,}000$) yields $0$ ambiguous carries, confirms Theorem~\ref{thm:modelB}(2),
+    and supplies exact base-$b$ brackets of width $\frac{b}{b-1} b^{-N}$.
+  \item \emph{Model~C ($\Pcf^{\mathrm{cf}}$ and $\Pcf^{\mathrm{dec}}$):} The first $N = 200$ primes
+    generate $3{,}593$ CF period terms and $4{,}086$ decimal digits; appending the $3{,}594$-th term
+    forms an exact convergent bracket $[p_{M+1}/q_{M+1}, (p_{M+1}+p_M)/(q_{M+1}+q_M)]$ for
+    $\Pcf^{\mathrm{cf}}$ that certifies all $3{,}593$ period digits in $\CF$.
+\end{itemize}
+Tables~\ref{tab:certs-modelA} and~\ref{tab:certs-modelBC} record all $55$ verified certificates
+($11$ constants $\times$ $5$ expansion maps) with exact certified term counts, leading prefixes,
+and truncated SHA-256 digests.
+
+\begin{table}[htbp]
+\centering
+\caption{Certified \texttt{ceexp} prefixes and SHA-256 digests for Model~A constants ($30$ certificates).}
+\label{tab:certs-modelA}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llrlcc@{}}
+\toprule
+Constant & Algorithm & Terms & Certified Prefix & \texttt{interval\_sha256} & \texttt{terms\_sha256} \\
+\midrule
+$\K_{\sqrt{p}}$ ($N=10^4$) & \texttt{engel} & $106$ & $(4, 4, 7, 7, 9, 15, \dots)$ & \texttt{9ddf30c5a509} & \texttt{3d1874e5e66d} \\
+& \texttt{pierce} & $111$ & $(3, 31, 39, 377, 2432, \dots)$ & \texttt{2f0b4c056a76} & \texttt{b7a5c6e3504a} \\
+& \texttt{luroth} & $3395$ & $(4, 2, 2, 3, 2, 2, \dots)$ & \texttt{edd4836267fa} & \texttt{8e32f2cb488e} \\
+& \texttt{continued\_fraction} & $2962$ & $(0, 3, 10, 3, 1, 2, \dots)$ & \texttt{02857c3e6d13} & \texttt{f46bcfb7d4e6} \\
+& \texttt{greedy\_egyptian} & $11$ & $(4, 14, 701, 1926275, \dots)$ & \texttt{637ec35c5140} & \texttt{6d4e30ef4a19} \\
+\midrule
+$\K_{\sqrt{n}}$ ($N=10^4$) & \texttt{engel} & $121$ & $(8, 11, 17, 27, 147, \dots)$ & \texttt{04b76ce1a45b} & \texttt{f519dac9f146} \\
+& \texttt{pierce} & $103$ & $(7, 24, 39, 406, 1418, \dots)$ & \texttt{ea1472d95b8e} & \texttt{40384de25d1c} \\
+& \texttt{luroth} & $3376$ & $(8, 2, 3, 10, 5, 7, \dots)$ & \texttt{43a54526914f} & \texttt{17f6eaa4ceec} \\
+& \texttt{continued\_fraction} & $2885$ & $(0, 7, 3, 2, 1, 1, \dots)$ & \texttt{1499a932e7de} & \texttt{33ea7b2772de} \\
+& \texttt{greedy\_egyptian} & $11$ & $(8, 83, 113397, 19309321804, \dots)$ & \texttt{bbb5861c398b} & \texttt{efa72771b2cc} \\
+\midrule
+$\K_{\sqrt{2n}}$ ($N=10^4$) & \texttt{engel} & $110$ & $(12, 25, 78, 990, 1082, \dots)$ & \texttt{36028c7831f3} & \texttt{7fcf49f43801} \\
+& \texttt{pierce} & $114$ & $(11, 21, 33, 71, 76, \dots)$ & \texttt{e88e06ed8291} & \texttt{332c48a119cb} \\
+& \texttt{luroth} & $3406$ & $(12, 3, 2, 3, 12, 3, \dots)$ & \texttt{3a099f1bee27} & \texttt{22c454ef50a5} \\
+& \texttt{continued\_fraction} & $2950$ & $(0, 11, 1, 1, 7, 7, \dots)$ & \texttt{b829700c3ec7} & \texttt{3a2c6ec20517} \\
+& \texttt{greedy\_egyptian} & $10$ & $(12, 297, 109791, \dots)$ & \texttt{011ca60bdeb0} & \texttt{f61215efb0f6} \\
+\midrule
+$\K_{\sqrt{2n-1}}$ ($N=10^4$) & \texttt{engel} & $113$ & $(14, 21, 23, 342, 598, \dots)$ & \texttt{4700a7c0faa6} & \texttt{d56b436604ee} \\
+& \texttt{pierce} & $122$ & $(13, 39, 71, 126, 551, \dots)$ & \texttt{5023cc010eb0} & \texttt{d8bea486708d} \\
+& \texttt{luroth} & $3421$ & $(14, 2, 4, 2, 101, 2, \dots)$ & \texttt{78b24ec12cda} & \texttt{33cf02ec1fbc} \\
+& \texttt{continued\_fraction} & $2922$ & $(0, 13, 2, 1, 28, 16, \dots)$ & \texttt{e3600979efc1} & \texttt{cfbefb674a98} \\
+& \texttt{greedy\_egyptian} & $10$ & $(14, 282, 279359, \dots)$ & \texttt{af3eab236ed4} & \texttt{50054fbd9b8b} \\
+\midrule
+$\K_{\sqrt{F_n}}$ ($N=5\cdot 10^3$) & \texttt{engel} & $77$ & $(12, 71, 118, 161, 342, \dots)$ & \texttt{244a12ee7a0d} & \texttt{7931b8d92962} \\
+& \texttt{pierce} & $79$ & $(11, 14, 63, 64, 295, \dots)$ & \texttt{4dd83bf69c9e} & \texttt{8f9f30dfc66f} \\
+& \texttt{luroth} & $1668$ & $(12, 7, 2, 8, 296, 4, \dots)$ & \texttt{ebbfa1f61df2} & \texttt{35b2fb400811} \\
+& \texttt{continued\_fraction} & $1469$ & $(0, 11, 1, 4, 1, 18, \dots)$ & \texttt{a7407a29fb98} & \texttt{e48cd65081ae} \\
+& \texttt{greedy\_egyptian} & $9$ & $(12, 845, 3501221, \dots)$ & \texttt{34a47321a5d8} & \texttt{f7660222c33f} \\
+\midrule
+$\K_{\sqrt{T_n^{(3)}}}$ ($N=2\cdot 10^3$) & \texttt{engel} & $47$ & $(24, 26, 70, 73, 300, \dots)$ & \texttt{6895c3b9d603} & \texttt{b08dcbcf8986} \\
+& \texttt{pierce} & $44$ & $(23, 233, 239, 1734, 1840, \dots)$ & \texttt{4baade41d5d6} & \texttt{d043c563803d} \\
+& \texttt{luroth} & $675$ & $(24, 2, 2, 2, 6, 3, \dots)$ & \texttt{b11af8dfcb33} & \texttt{813f9dfcee73} \\
+& \texttt{continued\_fraction} & $565$ & $(0, 23, 10, 7, 1, 2, \dots)$ & \texttt{8258a8c95dae} & \texttt{10934aa6b21f} \\
+& \texttt{greedy\_egyptian} & $8$ & $(24, 616, 417378, \dots)$ & \texttt{3b59b907347b} & \texttt{8fdf292a89cf} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Certified \texttt{ceexp} prefixes and SHA-256 digests for Model~B and Model~C constants ($25$ certificates).}
+\label{tab:certs-modelBC}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llrlcc@{}}
+\toprule
+Constant & Algorithm & Terms & Certified Prefix & \texttt{interval\_sha256} & \texttt{terms\_sha256} \\
+\midrule
+$\K_{\sqrt{p}}^{(2)}$ ($N=10^4$) & \texttt{engel} & $119$ & $(3, 3, 3, 15, 23, 186, \dots)$ & \texttt{516145e2ced5} & \texttt{115583fd5185} \\
+& \texttt{pierce} & $122$ & $(2, 31, 85, 87, 216, \dots)$ & \texttt{34409e0997bc} & \texttt{551c7952663c} \\
+& \texttt{luroth} & $3391$ & $(3, 2, 2, 2, 5, 2, \dots)$ & \texttt{4093149403da} & \texttt{75cce0c409be} \\
+& \texttt{continued\_fraction} & $2959$ & $(0, 2, 15, 5, 2, 14, \dots)$ & \texttt{27941cfa21a6} & \texttt{b3341f53c1d7} \\
+& \texttt{greedy\_egyptian} & $12$ & $(3, 7, 128, 17995, \dots)$ & \texttt{b8afc8c980a3} & \texttt{6983794be05a} \\
+\midrule
+$\K_{\sqrt{p}}^{(3)}$ ($N=6\cdot 10^3$) & \texttt{engel} & $98$ & $(5, 6, 7, 15, 38, 2085, \dots)$ & \texttt{12fe65dedb9f} & \texttt{72f82a790bf4} \\
+& \texttt{pierce} & $107$ & $(4, 21, 36, 67, 74, \dots)$ & \texttt{04dea69bbee4} & \texttt{7cf4c1fd2c39} \\
+& \texttt{luroth} & $3192$ & $(5, 2, 2, 14, 3, 3, \dots)$ & \texttt{f9673cece0da} & \texttt{f8bd1787df60} \\
+& \texttt{continued\_fraction} & $2736$ & $(0, 4, 5, 6, 1, 3, \dots)$ & \texttt{5327a2c70ea5} & \texttt{7f2f7030e1f0} \\
+& \texttt{greedy\_egyptian} & $11$ & $(5, 27, 723, 1118898, \dots)$ & \texttt{f315882cf12b} & \texttt{284d5ae0a135} \\
+\midrule
+$\K_{\sqrt{p}}^{(10)}$ ($N=3\cdot 10^3$) & \texttt{engel} & $108$ & $(21, 34, 53, 101, 323, \dots)$ & \texttt{399a6d796a2e} & \texttt{020838963bd8} \\
+& \texttt{pierce} & $128$ & $(20, 52, 122, 167, 307, \dots)$ & \texttt{ff0ded15f1af} & \texttt{e05071d6e328} \\
+& \texttt{luroth} & $3429$ & $(21, 2, 6, 2, 2, 2, \dots)$ & \texttt{043afd4fd651} & \texttt{21f7856c7cec} \\
+& \texttt{continued\_fraction} & $2931$ & $(0, 20, 2, 1, 1, 3, \dots)$ & \texttt{906bbdfb4317} & \texttt{ff305d87a4fe} \\
+& \texttt{greedy\_egyptian} & $10$ & $(21, 701, 1398958, \dots)$ & \texttt{24817ee2528a} & \texttt{5a34632fcc58} \\
+\midrule
+$\Pcf^{\mathrm{cf}}$ ($200$ primes) & \texttt{engel} & $125$ & $(3, 9, 25, 43, 46, \dots)$ & \texttt{96eef55650cd} & \texttt{d3a791952bf6} \\
+& \texttt{pierce} & $135$ & $(2, 3, 4, 13, 34, \dots)$ & \texttt{bcc7baa27ab6} & \texttt{2556bfe5aec3} \\
+& \texttt{luroth} & $4114$ & $(3, 5, 2, 4, 29, 5, \dots)$ & \texttt{a2b2fdc251d1} & \texttt{289e0f22855e} \\
+& \texttt{continued\_fraction} & $3594$ & $(0, 2, 1, 2, 4, 1, \dots)$ & \texttt{2e4b44a63f1e} & \texttt{eef23805c7ce} \\
+& \texttt{greedy\_egyptian} & $11$ & $(3, 26, 10848, 148404116, \dots)$ & \texttt{d8a49e9b9e2a} & \texttt{a2d655044fb5} \\
+\midrule
+$\Pcf^{\mathrm{dec}}$ ($4086$ digits) & \texttt{engel} & $132$ & $(5, 17, 19, 23, 84, \dots)$ & \texttt{91226b807bb0} & \texttt{a54673409d44} \\
+& \texttt{pierce} & $142$ & $(4, 6, 10, 46, 52, \dots)$ & \texttt{93e17df90942} & \texttt{16de6ad8306d} \\
+& \texttt{luroth} & $4700$ & $(5, 5, 2, 2, 2, 2, \dots)$ & \texttt{45be21050d09} & \texttt{3f23aa7b3b70} \\
+& \texttt{continued\_fraction} & $3992$ & $(0, 4, 1, 2, 2, 2, \dots)$ & \texttt{561583db24eb} & \texttt{effea7638997} \\
+& \texttt{greedy\_egyptian} & $11$ & $(5, 81, 15276, 410525668, \dots)$ & \texttt{93f0b60b997c} & \texttt{4f7dd33b864e} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Open Problems and Reproducibility}\label{sec:open}
+% ===========================================================================
+
+Four natural problems remain open beyond Theorems~\ref{thm:UC}--\ref{thm:pcf}:
+\begin{enumerate}
+  \item \emph{Equidistribution of the coupled prime-root orbit:} Prove unconditionally that the
+    remainders $r_k = \{\sum_{j=1}^k \sqrt{p_j}\}$ and $r_k^{(b)} = \{b r_{k-1}^{(b)} + \sqrt{p_k}\}$ are
+    equidistributed modulo~$1$, upgrading the \texttt{[emp]} carry-autocorrelation laws of
+    Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains} from the frozen-slope skew-product heuristic
+    Theorem~\ref{thm:bernoulli}(2) to the full prime-root trajectories.
+  \item \emph{Pairwise mixing of Fibonacci, odd-Lucas, and $k$-bonacci fractional roots:} Prove
+    that $\{\sqrt{F_n}\}$, the odd Lucas subsequence $\{\sqrt{L_{2m+1}}\}$, and $\{\sqrt{T_n^{(k)}}\}$
+    are equidistributed and pairwise asymptotically independent modulo~$1$ (noting that for $\{\sqrt{F_n}\}$,
+    Proposition~\ref{prop:fib-triple-relation} rigorously rules out $3$-way independence at lags
+    $(0, 2, 4)$, while for $\{\sqrt{L_n}\}$ Proposition~\ref{prop:lucas-boundary-locked} proves
+    boundary-locking on even indices and reduces the odd subsequence to the $C_0$-shifted golden map),
+    upgrading the \texttt{[emp]} $\rho_1^{\mathrm{iid}} \approx -1/3$ carry-autocorrelation signature of
+    Table~\ref{tab:emp-multi} from the i.i.d.\ heuristic Theorem~\ref{thm:bernoulli}(3).
+  \item \emph{Non-Fermat Richaud--Degert L\"uroth traps:} Does $\Luroth(\alpha_m^+)$ enter any
+    higher Pell trap $y(u_j)$ ($j \ge 1$) for any $m \ge 3$ beyond $\sqrt{5} - 2 \to y(9)$?
+  \item \emph{Normality and transcendence of $\Pcf^{\mathrm{dec}}$ and the carry constants:}
+    Determine whether $\Pcf^{\mathrm{dec}}$ is normal in base~$10$ and whether $\K_{\sqrt{p}}$,
+    $\K_{\sqrt{F_n}}$, or $\K_{\sqrt{T_n^{(3)}}}$ is transcendental (or even irrational, which
+    would follow from non-eventual periodicity of $(c_k)$).
+\end{enumerate}
+
+Every exact theorem verification, independent pure-\nolinkurl{math.isqrt} Model~A/B oracle check
+($N=500$ on $\sqrt{p_k}, \sqrt{F_n}, \sqrt{L_n}$), $55$-certificate \texttt{ceexp} check, and
+interval-certified multi-family empirical table in this manuscript is reproduced from a clean
+checkout via \nolinkurl{PYTHONPATH=src python3 paper6/verify_paper6.py} (completing in
+$\approx 18\,\mathrm{s}$ with \texttt{gmpy2} and under $90\,\mathrm{s}$ in pure stdlib via
+Zimmermann Karatsuba \texttt{isqrt} and precision-doubling \texttt{iroot3} on $8$ CPU cores).
+
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding
+assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering
+assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
+proofs, certified interval computations, and scientific conclusions were independently verified and
+approved by the author, who takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{12}
+
+\bibitem{Be40}
+A.~S.~Besicovitch,
+\emph{On the linear independence of fractional powers of integers},
+J.\ London Math.\ Soc.\ \textbf{s1-15} (1940), 3--6. \doi{10.1112/jlms/s1-15.1.3}
+
+\bibitem{Co64}
+J.~H.~E.~Cohn,
+\emph{On square Fibonacci numbers},
+J.\ London Math.\ Soc.\ \textbf{s1-39} (1964), 537--540. \doi{10.1112/jlms/s1-39.1.537}
+
+\bibitem{De58}
+G.~Degert,
+\emph{\"Uber die Bestimmung der Grundeinheit gewisser reell-quadratischer Zahlk\"orper},
+Abh.\ Math.\ Sem.\ Univ.\ Hamburg \textbf{22} (1958), 92--97. \doi{10.1007/BF02941943}
+
+\bibitem{Go74}
+I.~J.~Good,
+\emph{A reciprocal series of Fibonacci numbers},
+Fibonacci Quart.\ \textbf{12}(4) (1974), 346. \doi{10.1080/00150517.1974.12430704}
+
+\bibitem{LP26}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants},
+Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+
+\bibitem{LP26b}
+N.~Le\'on Parra,
+\emph{Formal Laurent dichotomies, L\"uroth perturbations, and $m$-bonacci remainder chains for concatenation constants},
+preprint, 2026.
+
+\bibitem{LP26c}
+N.~Le\'on Parra,
+\emph{Doubly-exponential L\"uroth traps, Pierce reflection, formal Laurent duality, and divisor-spectrum menu densities},
+preprint, 2026.
+
+\bibitem{LP26d}
+N.~Le\'on Parra,
+\emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
+preprint, 2026.
+
+\bibitem{Ri66}
+C.~Richaud,
+\emph{Sur la r\'esolution des \'equations $x^2 - Ay^2 = \pm 1$},
+Atti Accad.\ Pontif.\ Nuovi Lincei \textbf{19} (1866), 177--182.
+
+\bibitem{RS62}
+J.~B.~Rosser and L.~Schoenfeld,
+\emph{Approximate formulas for some functions of prime numbers},
+Illinois J.\ Math.\ \textbf{6} (1962), 64--94. \doi{10.1215/ijm/1255631807}
+
+\bibitem{Sh84}
+J.~O.~Shallit,
+\emph{Some predictable Pierce expansions},
+Fibonacci Quart.\ \textbf{22}(4) (1984), 332--335. \doi{10.1080/00150517.1984.12429869}
+
+\bibitem{Sh86}
+J.~O.~Shallit,
+\emph{Metric theory of Pierce expansions},
+Fibonacci Quart.\ \textbf{24} (1986), 22--40. \doi{10.1080/00150517.1986.12429786}
+
+\end{thebibliography}
+
+\end{document}

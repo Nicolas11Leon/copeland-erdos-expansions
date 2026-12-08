@@ -1,7 +1,15 @@
 """ceexp: expansions, block-wise unit-fraction series and residues of the Copeland-Erdos constant."""
+
+from .algebraic import (
+    AlgebraicCertification,
+    IntPolynomial,
+    certify_algebraic,
+)
 from .certificate import (
     CertificateVerification,
     ExpansionCertificate,
+    certify_batch,
+    certify_decimal_maps,
     certify_expansion,
     certify_rational_interval,
     verify_certificate,
@@ -30,6 +38,18 @@ from .expansions import (
     luroth,
     pierce,
 )
+from .experimental.modular_residues import (
+    DiscriminantBridgeResult,
+    certify_legendre_constant,
+    discriminant_bridge,
+    hypercube_corner_rank,
+    is_full_product_lattice,
+    legendre_bitstream,
+)
+from .intervals import (
+    ExactInterval,
+    certify_constant,
+)
 from .laurent import (
     FormalStep,
     LaurentBranch,
@@ -40,12 +60,25 @@ from .laurent import (
     formal_rational_tree,
     trace_formal_branch,
 )
+from .oppenheim import (
+    OppenheimScheme,
+    certify_oppenheim,
+)
 from .residue import (
     legendre,
     multiplicative_order,
     residues,
     rounding_identity_holds,
     ten_is_square_mod,
+)
+from .rootchains import (
+    FibonacciTripleResidual,
+    QuadraticUnitExpansions,
+    RootChainResult,
+    certified_root_chain,
+    fibonacci_triple_residual,
+    quad_rational_interval,
+    quadratic_unit_expansions,
 )
 from .series import (
     BLOCK_RULES,
@@ -56,22 +89,37 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.5.0"
+__version__ = "1.7.0"
 
 __all__ = [
+    "AlgebraicCertification",
     "BLOCK_RULES",
     "CARRY_MODES",
     "CertificateVerification",
+    "DiscriminantBridgeResult",
+    "ExactInterval",
     "ExpansionCertificate",
+    "FibonacciTripleResidual",
     "FormalStep",
+    "IntPolynomial",
     "LaurentBranch",
+    "OppenheimScheme",
+    "QuadraticUnitExpansions",
+    "RootChainResult",
     "__version__",
     "blocks",
     "blockwise_series",
     "certified",
     "certified_base_interval",
     "certified_interval",
+    "certified_root_chain",
+    "certify_algebraic",
+    "certify_batch",
+    "certify_constant",
+    "certify_decimal_maps",
     "certify_expansion",
+    "certify_legendre_constant",
+    "certify_oppenheim",
     "certify_rational_interval",
     "champernowne_digits",
     "concatenation_digits",
@@ -81,24 +129,31 @@ __all__ = [
     "detect_constant_runs",
     "detect_periodic_echoes",
     "digits_in_base",
+    "discriminant_bridge",
     "engel",
     "eval_poly",
+    "fibonacci_triple_residual",
     "first_primes",
     "formal_engel_tree",
     "formal_luroth_tree",
     "formal_pierce_tree",
     "formal_rational_tree",
     "greedy_egyptian",
+    "hypercube_corner_rank",
     "int_from_base_digits",
     "int_from_digits",
     "int_to_digits",
+    "is_full_product_lattice",
     "legendre",
+    "legendre_bitstream",
     "luroth",
     "multiplicative_order",
     "nico_leon_series",
     "pierce",
     "prime_blockwise_series",
     "primes_up_to",
+    "quad_rational_interval",
+    "quadratic_unit_expansions",
     "residues",
     "rounding_identity_holds",
     "ten_is_square_mod",

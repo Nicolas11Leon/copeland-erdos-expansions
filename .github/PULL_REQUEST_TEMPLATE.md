@@ -1,0 +1,21 @@
+## 1. Issue / Hallazgo de Auditoría
+<!-- Referencia al issue o hallazgo que resuelve este PR -->
+Closes #
+
+## 2. Clasificación de Resultados y Referencias Verificadas
+| Resultado | Nuevo o Clásico | Referencia verificada |
+| :--- | :--- | :--- |
+| <!-- p. ej., Teorema X.Y / Script / Workflow --> | <!-- Nuevo / Clásico / Infraestructura --> | <!-- DOI / arXiv / Archivo / Script verificado --> |
+
+## 3. Jobs de CI y Comandos de Verificación Ejecutados
+Marcar y reportar la salida exacta de los comandos ejecutados (incluyendo variantes con y sin `gmpy2`):
+
+- [ ] `PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v` (`stdlib`, sin `gmpy2`)
+- [ ] `PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v` (con `gmpy2` + `mpmath`)
+- [ ] `ruff check --select E,F,W --ignore E501 ...` y `mypy ... src/ceexp`
+- [ ] `verify-research` (`stdlib`): `paper3/verify_paper3.py`, `paper4/verify_paper4.py`, `paper6/verify_paper6.py`, `paper7/verify_paper7.py`, `paper/reproduce_joss_table.py --verify`, `paper/reproduce_applications.py --verify`
+- [ ] `verify-research` (`gmpy2`): mismos verificadores con `gmpy2` instalado
+- [ ] `python3 scripts/bibcheck.py --offline` y `python3 scripts/bibcheck.py --online`
+
+## 4. Riesgos y Notas de Alcance
+- <!-- Cambios fuera de alcance no incluidos, limitaciones conocidas, o impacto en compatibilidad -->

@@ -1,0 +1,659 @@
+"""Offline unit tests for scripts/bibcheck.py."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import bibcheck  # noqa: E402
+
+
+class TestBibcheckOffline(unittest.TestCase):
+    def test_extract_dois_and_arxiv_ids(self) -> None:
+        sample = (
+            r"\bibitem{A} A.~Author, \emph{Title}, J. Math. (2020). "
+            r"\doi{10.1090/S0002-9904-1946-08657-7}."
+            "\n"
+            r"\bibitem{B} B.~Author, \emph{Preprint}, \texttt{arXiv:1209.4396}, 2012."
+            "\n"
+            r"Archived at 10.5281/zenodo.24693622, and see arXiv:2401.12345v2."
+        )
+        self.assertEqual(
+            bibcheck.extract_dois(sample),
+            ["10.1090/S0002-9904-1946-08657-7", "10.5281/zenodo.24693622"],
+        )
+        self.assertEqual(
+            bibcheck.extract_arxiv_ids(sample),
+            ["1209.4396", "2401.12345v2"],
+        )
+
+    def test_strip_latex_accents_preserves_words(self) -> None:
+        self.assertEqual(bibcheck.strip_latex_accents(r"L{\"u}roth, J."), "Luroth, J.")
+        self.assertEqual(bibcheck.strip_latex_accents(r"P.~Erd\H{o}s"), "P. Erdos")
+        self.assertEqual(bibcheck.strip_latex_accents(r"Le{\'o}n Parra"), "Leon Parra")
+
+    def test_offline_rejects_missing_year_and_title(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "bad.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{NoYear} J.~Doe, \\emph{A Real Title}, J. Math.\n"
+                "\\bibitem{NoTitle} J.~Doe, 2020.\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            code, msgs = bibcheck.run_checks([str(tex)], online=False)
+            self.assertEqual(code, 1)
+            joined = "\n".join(msgs)
+            self.assertIn("missing publication year", joined)
+            self.assertIn("missing title", joined)
+
+    def test_offline_rejects_duplicates_and_corrupt_patterns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "dup.bib"
+            bib.write_text(
+                "@article{KeyOne,\n"
+                "  author = {Doe, J.},\n"
+                "  title = {First Paper},\n"
+                "  year = {2021},\n"
+                "  doi = {10.5802/jtnb.41}\n"
+                "}\n"
+                "@article{KeyOne,\n"
+                "  author = {Doe, J.},\n"
+                "  title = {Second Paper TODO},\n"
+                "  year = {2022},\n"
+                "  doi = {10.5802/jtnb.41}\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            code, msgs = bibcheck.run_checks([str(bib)], online=False)
+            self.assertEqual(code, 1)
+            joined = "\n".join(msgs)
+            self.assertIn("duplicate citation key 'KeyOne'", joined)
+            self.assertIn("duplicate DOI '10.5802/jtnb.41'", joined)
+            self.assertIn("unresolved placeholder token", joined)
+
+    def test_offline_rejects_malformed_arxiv_and_placeholder_doi(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "corrupt.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Fake} A.~Author, \\emph{Test}, preprint, arXiv:badid, 2024.\n"
+                "\\bibitem{FakeDoi} B.~Author, \\emph{Test Two}, 2024, \\doi{10.1234/fake.99}.\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            code, msgs = bibcheck.run_checks([str(tex)], online=False)
+            self.assertEqual(code, 1)
+            joined = "\n".join(msgs)
+            self.assertIn("malformed arXiv ID", joined)
+            self.assertIn("placeholder DOI", joined)
+
+    def test_metadata_matches_author_or_title_and_catches_mismatch(self) -> None:
+        occ = bibcheck.IdentifierOccurrence(
+            kind="doi",
+            value="10.1007/BF01443883",
+            path=Path("paper/paper.bib"),
+            entry_key="Luroth1883",
+            authors_text=r"L{\"u}roth, J.",
+            title_text="Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe",
+            context_text="",
+        )
+        good_remote = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("Lüroth",),
+            title="Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe",
+        )
+        ok, _ = bibcheck.metadata_matches(occ, good_remote)
+        self.assertTrue(ok)
+
+        wrong_remote = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("CompletelyDifferent",),
+            title="Unrelated Quantum Gravity Monograph",
+        )
+        ok_bad, _ = bibcheck.metadata_matches(occ, wrong_remote)
+        self.assertFalse(ok_bad)
+
+    def test_metadata_matches_requires_both_author_and_title(self) -> None:
+        occ = bibcheck.IdentifierOccurrence(
+            kind="doi",
+            value="10.1007/BF01443883",
+            path=Path("paper/paper.bib"),
+            entry_key="Luroth1883",
+            authors_text=r"L{\"u}roth, J.",
+            title_text="Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe",
+            context_text="",
+            year_text="1883",
+        )
+        # Same author, unrelated title -> must fail
+        wrong_title = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("Lüroth",),
+            title="Unrelated Quantum Gravity Monograph",
+            year=1883,
+        )
+        ok_title, _ = bibcheck.metadata_matches(occ, wrong_title)
+        self.assertFalse(ok_title)
+
+        # Same title, unrelated author -> must fail
+        wrong_author = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("CompletelyDifferent",),
+            title="Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe",
+            year=1883,
+        )
+        ok_author, _ = bibcheck.metadata_matches(occ, wrong_author)
+        self.assertFalse(ok_author)
+
+    def test_regression_fake_title_real_arxiv_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "fake_arxiv_title.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{La13}\n"
+                "J.~C.~Lagarias,\n"
+                "\\emph{The arithmetic derivative and its generalizations},\n"
+                "preprint, \\texttt{arXiv:1303.1856}, 2013.\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            real_lagarias = bibcheck.RemoteMetadata(
+                source="arXiv",
+                authors=("Lagarias",),
+                title="Euler's constant: Euler's work and modern developments",
+                year=2013,
+            )
+            with mock.patch.object(bibcheck, "fetch_arxiv_metadata", return_value=real_lagarias):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            joined = "\n".join(msgs)
+            self.assertIn("La13", joined)
+            self.assertIn("0 overlapping keywords", joined)
+
+    def test_regression_fabricated_no_id_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "fabricated_no_id.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Inv24}\n"
+                "Q.~Inventado,\n"
+                "\\emph{On Imaginary Hyperbolic Congruences},\n"
+                "Ann.\\ Fict.\\ Math.\\ (2024), 1--10.\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(bibcheck, "fetch_bibliographic_metadata", return_value=None):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            self.assertIn("Inv24", "\n".join(msgs))
+
+            unrelated = bibcheck.RemoteMetadata(
+                source="Crossref-search",
+                authors=("RealAuthor",),
+                title="Completely Unrelated Paper on Topology",
+                year=2024,
+            )
+            with mock.patch.object(
+                bibcheck, "fetch_bibliographic_metadata", return_value=unrelated
+            ):
+                code2, msgs2 = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code2, 1, msg="\n".join(msgs2))
+            self.assertIn("Inv24", "\n".join(msgs2))
+
+    def test_regression_wrong_edition_year_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "wrong_edition_year.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{IR90}\n"
+                "K.~Ireland and M.~Rosen,\n"
+                "\\emph{A Classical Introduction to Modern Number Theory},\n"
+                "2nd ed., Springer, New York, 1990.\n"
+                "\\doi{10.1007/978-1-4757-1779-2}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            remote_1982 = bibcheck.RemoteMetadata(
+                source="Crossref",
+                authors=("Ireland", "Rosen"),
+                title="A Classical Introduction to Modern Number Theory",
+                year=1982,
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=remote_1982):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            joined = "\n".join(msgs)
+            self.assertIn("IR90", joined)
+            self.assertIn("year mismatch: cited 1990 vs Crossref 1982", joined)
+
+    def test_self_citation_consistency_detects_desync(self) -> None:
+        synced = bibcheck.BibEntry(
+            source_kind="bibitem",
+            key="LP26",
+            raw_text="",
+            authors_text=r"N.~Le\'on Parra",
+            title_text="Engel and Pierce expansions of concatenation-normal constants",
+            year_text="2026",
+            dois=(),
+            arxiv_ids=(),
+            has_url=False,
+            entry_type="bibitem",
+            path=Path("paper2/test.tex"),
+        )
+        self.assertEqual(bibcheck.check_self_citations(ROOT, [synced]), [])
+
+        desynced = bibcheck.BibEntry(
+            source_kind="bibitem",
+            key="LP26",
+            raw_text="",
+            authors_text=r"N.~Le\'on Parra",
+            title_text="Pierce and Engel expansions of Copeland--Erdos constants",
+            year_text="2026",
+            dois=(),
+            arxiv_ids=(),
+            has_url=False,
+            entry_type="bibitem",
+            path=Path("paper3/test.tex"),
+        )
+        errs = bibcheck.check_self_citations(ROOT, [desynced])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("self-citation title mismatch", errs[0])
+
+    def test_offline_strict_no_id_rejects_unlisted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "unlisted_no_id.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Unk24}\n"
+                "Q.~Inventado,\n"
+                "\\emph{On Imaginary Hyperbolic Congruences},\n"
+                "Ann.\\ Fict.\\ Math.\\ (2024), 1--10.\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            code_warn, msgs_warn = bibcheck.run_checks(
+                [str(tex)], online=False, strict_no_id=False, skip_self_titles=True
+            )
+            self.assertEqual(code_warn, 0, msg="\n".join(msgs_warn))
+            self.assertIn("WARNING:", "\n".join(msgs_warn))
+
+            code_strict, msgs_strict = bibcheck.run_checks(
+                [str(tex)], online=False, strict_no_id=True, skip_self_titles=True
+            )
+            self.assertEqual(code_strict, 1, msg="\n".join(msgs_strict))
+            self.assertIn("Unk24", "\n".join(msgs_strict))
+
+    def test_regression_t4_wrong_volume_and_pages_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "t4_wrong_vol_pages.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Sh84}\n"
+                "J.~O.~Shallit,\n"
+                "\\emph{Some predictable Pierce expansions},\n"
+                "Fibonacci Quart.\\ 29 (1984), 101--105.\n"
+                "\\doi{10.1080/00150517.1984.12429869}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            real_shallit = bibcheck.RemoteMetadata(
+                source="Crossref",
+                authors=("Shallit",),
+                title="Some Predictable Pierce Expansions",
+                year=1984,
+                volume="22",
+                first_page="332",
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_shallit):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            joined = "\n".join(msgs)
+            self.assertIn("Sh84", joined)
+            self.assertIn("volume mismatch", joined)
+
+            # Matching volume (22) with wrong pages (101--105) must still fail on first page
+            tex_vol_ok = Path(tmp) / "t4_wrong_pages_only.tex"
+            tex_vol_ok.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Sh84}\n"
+                "J.~O.~Shallit,\n"
+                "\\emph{Some predictable Pierce expansions},\n"
+                "Fibonacci Quart.\\ \\textbf{22}(4) (1984), 101--105.\n"
+                "\\doi{10.1080/00150517.1984.12429869}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_shallit):
+                code_p, msgs_p = bibcheck.run_checks(
+                    [str(tex_vol_ok)], online=True, skip_self_titles=True
+                )
+            self.assertEqual(code_p, 1, msg="\n".join(msgs_p))
+            self.assertIn("first page mismatch", "\n".join(msgs_p))
+
+    def test_regression_t5_single_title_word_swapped_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "t5_swapped_title.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Sh84}\n"
+                "J.~O.~Shallit,\n"
+                "\\emph{Some predictable Engel expansions},\n"
+                "Fibonacci Quart.\\ \\textbf{22}(4) (1984), 332--335.\n"
+                "\\doi{10.1080/00150517.1984.12429869}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            real_shallit = bibcheck.RemoteMetadata(
+                source="Crossref",
+                authors=("Shallit",),
+                title="Some Predictable Pierce Expansions",
+                year=1984,
+                volume="22",
+                first_page="332",
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_shallit):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            joined = "\n".join(msgs)
+            self.assertIn("Sh84", joined)
+            self.assertIn("engel", joined)
+
+    def test_regression_t6_missing_coauthors_and_swapped_word_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "t6_bbdk96.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{BBDK96}\n"
+                "K.~Dajani and C.~Kraaikamp,\n"
+                "\\emph{Ergodic properties of generalized Engel series},\n"
+                "Acta Arith.\\ \\textbf{74} (1996), no.~4, 311--327.\n"
+                "\\doi{10.4064/aa-74-4-311-327}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            real_bbdk = bibcheck.RemoteMetadata(
+                source="Crossref",
+                authors=("Barrionuevo", "Burton", "Dajani", "Kraaikamp"),
+                title="Ergodic properties of generalized Lüroth series",
+                year=1996,
+                volume="74",
+                first_page="311",
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_bbdk):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            self.assertIn("BBDK96", "\n".join(msgs))
+
+    def test_missing_coauthors_with_identical_title_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "missing_coauthors.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{BBDK96}\n"
+                "K.~Dajani and C.~Kraaikamp,\n"
+                "\\emph{Ergodic properties of generalized L\\\"uroth series},\n"
+                "Acta Arith.\\ \\textbf{74} (1996), no.~4, 311--327.\n"
+                "\\doi{10.4064/aa-74-4-311-327}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            real_bbdk = bibcheck.RemoteMetadata(
+                source="Crossref",
+                authors=("Barrionuevo", "Burton", "Dajani", "Kraaikamp"),
+                title="Ergodic properties of generalized Lüroth series",
+                year=1996,
+                volume="74",
+                first_page="311",
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_bbdk):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            joined = "\n".join(msgs)
+            self.assertIn("BBDK96", joined)
+            self.assertIn("author count mismatch", joined)
+
+    def test_et_al_and_book_subtitle_omission_pass_while_swapped_subtitle_fails(self) -> None:
+        occ_etal = bibcheck.IdentifierOccurrence(
+            kind="doi",
+            value="10.6028/NIST.SP.800-22r1a",
+            path=Path("paper/test.tex"),
+            entry_key="NIST",
+            authors_text=r"A.~Rukhin et al., \emph{",
+            title_text="A statistical test suite for random and pseudorandom number generators for cryptographic applications",
+            context_text="",
+            year_text="2010",
+            source_kind="bibitem",
+        )
+        remote_nist = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("Bassham", "Rukhin", "Soto", "Nechvatal", "Smid"),
+            title="A statistical test suite for random and pseudorandom number generators for cryptographic applications",
+            year=2010,
+        )
+        ok_etal, _ = bibcheck.metadata_matches(occ_etal, remote_nist)
+        self.assertTrue(ok_etal)
+
+        occ_short_book = bibcheck.IdentifierOccurrence(
+            kind="doi",
+            value="10.1000/book",
+            path=Path("paper/test.tex"),
+            entry_key="Ri90",
+            authors_text=r"T.~J.~Rivlin, \emph{",
+            title_text="Chebyshev Polynomials",
+            context_text="",
+            year_text="1990",
+            source_kind="bibitem",
+        )
+        remote_book = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("Rivlin",),
+            title="Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory",
+            year=1990,
+        )
+        ok_book, _ = bibcheck.metadata_matches(occ_short_book, remote_book)
+        self.assertTrue(ok_book)
+
+        occ_bad_book = bibcheck.IdentifierOccurrence(
+            kind="doi",
+            value="10.1000/book",
+            path=Path("paper/test.tex"),
+            entry_key="Ri90",
+            authors_text=r"T.~J.~Rivlin, \emph{",
+            title_text="Chebyshev Expansions",
+            context_text="",
+            year_text="1990",
+            source_kind="bibitem",
+        )
+        ok_bad_book, _ = bibcheck.metadata_matches(occ_bad_book, remote_book)
+        self.assertFalse(ok_bad_book)
+
+    def test_bibtex_wrong_volume_or_page_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "bad_vol.bib"
+            bib.write_text(
+                "@article{Shallit1984,\n"
+                "  author = {Shallit, Jeffrey O.},\n"
+                "  title = {Some predictable {Pierce} expansions},\n"
+                "  journal = {The Fibonacci Quarterly},\n"
+                "  volume = {29},\n"
+                "  pages = {101--105},\n"
+                "  year = {1984},\n"
+                "  doi = {10.1080/00150517.1984.12429869}\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            real_shallit = bibcheck.RemoteMetadata(
+                source="Crossref",
+                authors=("Shallit",),
+                title="Some Predictable Pierce Expansions",
+                year=1984,
+                volume="22",
+                first_page="332",
+            )
+            with mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_shallit):
+                code, msgs = bibcheck.run_checks([str(bib)], online=True, skip_self_titles=True)
+            self.assertEqual(code, 1, msg="\n".join(msgs))
+            self.assertIn("volume mismatch", "\n".join(msgs))
+
+    def test_http_get_retries_timeout_and_spaces_arxiv(self) -> None:
+        class _DummyResp:
+            status = 200
+
+            def __enter__(self) -> "_DummyResp":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def read(self) -> bytes:
+                return b"ok"
+
+        sleeps: list[float] = []
+        calls = {"n": 0}
+
+        def fake_urlopen(req: object, timeout: float = 0.0) -> _DummyResp:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise TimeoutError("The read operation timed out")
+            return _DummyResp()
+
+        orig_last = bibcheck._LAST_ARXIV_REQUEST_TS
+        try:
+            bibcheck._LAST_ARXIV_REQUEST_TS = 0.0
+            with (
+                mock.patch.object(bibcheck.urllib.request, "urlopen", side_effect=fake_urlopen),
+                mock.patch.object(bibcheck.time, "sleep", side_effect=sleeps.append),
+                mock.patch.object(bibcheck.time, "monotonic", side_effect=[100.0, 100.1, 100.2, 103.5]),
+            ):
+                status, body = bibcheck._http_get(
+                    "https://export.arxiv.org/api/query?id_list=1209.4396", timeout=5.0, retries=2
+                )
+            self.assertEqual((status, body), (200, b"ok"))
+            self.assertEqual(calls["n"], 2)
+            # First retry sleeps 0.75s, and second attempt enforces remaining 3.0s arXiv spacing
+            self.assertTrue(any(s >= 0.75 for s in sleeps))
+            self.assertTrue(any(abs(s - 2.9) < 0.01 for s in sleeps))
+        finally:
+            bibcheck._LAST_ARXIV_REQUEST_TS = orig_last
+
+    def test_allowlist_entry_sha256_invalidated_on_edit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            original_raw = (
+                "J.~H.~E.~Cohn,\n"
+                "\\emph{On square Fibonacci numbers},\n"
+                "J.\\ London Math.\\ Soc.\\ \\textbf{39} (1964), 537--540."
+            )
+            valid_hash = bibcheck.compute_entry_sha256(original_raw)
+            allowlist_file = tmp_path / "allowlist.json"
+            allowlist_file.write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "Co64": {
+                                "author": "J. H. E. Cohn",
+                                "title": "On square Fibonacci numbers",
+                                "year": 1964,
+                                "entry_sha256": valid_hash,
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            tex = tmp_path / "paper.tex"
+            tex.write_text(
+                f"\\begin{{thebibliography}}{{9}}\n\\bibitem{{Co64}}\n{original_raw}\n\\end{{thebibliography}}\n",
+                encoding="utf-8",
+            )
+            code_ok, msgs_ok = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_ok, 0, msg="\n".join(msgs_ok))
+
+            # Support list of hashes (e.g. same key formatted slightly differently across papers)
+            allowlist_file.write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "Co64": {
+                                "author": "J. H. E. Cohn",
+                                "title": "On square Fibonacci numbers",
+                                "year": 1964,
+                                "entry_sha256": ["0" * 64, valid_hash],
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            code_list_ok, msgs_list_ok = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_list_ok, 0, msg="\n".join(msgs_list_ok))
+
+            # Editing a number (pages 537--540 -> 537--541) must invalidate entry_sha256
+            edited_num_raw = original_raw.replace("537--540", "537--541")
+            tex.write_text(
+                f"\\begin{{thebibliography}}{{9}}\n\\bibitem{{Co64}}\n{edited_num_raw}\n\\end{{thebibliography}}\n",
+                encoding="utf-8",
+            )
+            code_num, msgs_num = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_num, 1, msg="\n".join(msgs_num))
+            self.assertIn("entry_sha256 mismatch", "\n".join(msgs_num))
+
+            # Editing a word (London -> Oxford) must invalidate entry_sha256
+            edited_word_raw = original_raw.replace("London", "Oxford")
+            tex.write_text(
+                f"\\begin{{thebibliography}}{{9}}\n\\bibitem{{Co64}}\n{edited_word_raw}\n\\end{{thebibliography}}\n",
+                encoding="utf-8",
+            )
+            code_word, msgs_word = bibcheck.run_checks(
+                [str(tex)],
+                online=False,
+                strict_no_id=True,
+                skip_self_titles=True,
+                allowlist_path=allowlist_file,
+            )
+            self.assertEqual(code_word, 1, msg="\n".join(msgs_word))
+            self.assertIn("entry_sha256 mismatch", "\n".join(msgs_word))
+
+    def test_repo_papers_pass_offline(self) -> None:
+        # Structural, duplicate, format, and allowlist offline checks pass on paper*/.
+        # Self-citation title drift on qa is verified separately by test_self_citation_consistency_detects_desync.
+        code, msgs = bibcheck.run_checks(
+            [str(p) for p in sorted(ROOT.glob("paper*")) if p.is_dir()],
+            online=False,
+            strict_no_id=True,
+            skip_self_titles=True,
+        )
+        self.assertEqual(code, 0, msg="\n".join(msgs))
+
+
+if __name__ == "__main__":
+    unittest.main()

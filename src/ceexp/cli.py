@@ -9,8 +9,8 @@ from pathlib import Path
 from collections.abc import Sequence
 
 from . import __version__
-from .benchmark import EXPANSIONS, _champernowne_digits, main as bench_main
-from .constant import copeland_erdos_digits, int_to_digits
+from .benchmark import EXPANSIONS, main as bench_main
+from .constant import champernowne_digits, copeland_erdos_digits, int_to_digits
 from .expansions import certified_interval, greedy_egyptian
 from .residue import multiplicative_order
 from .verify import BFileFormatError, verify_bfile
@@ -68,7 +68,7 @@ def _resolve_digits(args: argparse.Namespace) -> str:
         )
     n_digits = 5000 if args.digits is None else args.digits
     if args.constant == "champernowne-10":
-        return "".join(str(d) for d in _champernowne_digits(n_digits, 10))
+        return "".join(str(d) for d in champernowne_digits(n_digits, 10))
     return copeland_erdos_digits(n_digits)
 
 

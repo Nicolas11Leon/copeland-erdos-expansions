@@ -1,0 +1,63 @@
+{
+  "entries": {
+    "ERS58": {
+      "author": "P. Erdos, A. Renyi, and P. Szusz",
+      "title": "On Engel's and Sylvester's series",
+      "year": 1958,
+      "verified_against": "Ann. Univ. Sci. Budapest. Eotvos Sect. Math. 1 (1958), 7-32; zbMATH 0107.27002 (no Crossref DOI)",
+      "entry_sha256": [
+        "f6bed8a7751d7fd23f0988fb491007a639f1d04a55f118dd98ee46e5817d11cd",
+        "28a3fe4e80df08959620fb303a93f27071c0fb80346a6545ebfce41fcf102234"
+      ]
+    },
+    "KN74": {
+      "author": "L. Kuipers and H. Niederreiter",
+      "title": "Uniform Distribution of Sequences",
+      "year": 1974,
+      "verified_against": "Wiley-Interscience, New York, 1974; ISBN 978-0-471-51045-1, zbMATH 0281.10001",
+      "entry_sha256": "e064cf55c1fc3d0aa4c7f56a5f04961df877c9c389719372b35b93f513a6b736"
+    },
+    "LMT93": {
+      "author": "R. Lidl, G. L. Mullen, and G. Turnwald",
+      "title": "Dickson Polynomials",
+      "year": 1993,
+      "verified_against": "Pitman Monographs and Surveys in Pure and Applied Mathematics 65, Longman, 1993; ISBN 978-0-582-09119-1",
+      "entry_sha256": "f1e630c362846145ca907d7e270b385ba26dfd63fb194e9f6865b5a8ecd5515a"
+    },
+    "LO77": {
+      "author": "J. C. Lagarias and A. M. Odlyzko",
+      "title": "Effective versions of the Chebotarev density theorem",
+      "year": 1977,
+      "verified_against": "Algebraic Number Fields: L-functions and Galois properties (Proc. Sympos., Univ. Durham, 1975), ed. A. Frohlich, Academic Press, London, 1977, pp. 409-464; ISBN 978-0-12-268960-4, MR0447191",
+      "entry_sha256": "f05f176767a9fb7fae9c74b67715f9a6e91bfd435f9e78cac141feee77598434"
+    },
+    "OEIS": {
+      "author": "OEIS Foundation Inc.",
+      "title": "The On-Line Encyclopedia of Integer Sequences",
+      "year": null,
+      "verified_against": "Official living database https://oeis.org (no DOI)",
+      "entry_sha256": "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf"
+    },
+    "PR": {
+      "author": "C. Doty-Humphrey",
+      "title": "PractRand",
+      "year": 2018,
+      "verified_against": "Official software distribution v0.94 at https://pracrand.sourceforge.net (no DOI)",
+      "entry_sha256": "d0ed6174b4d380eac2b5fa630dc906fdf7ec994e4c661d74d6a48b827c9c3def"
+    },
+    "Ri66": {
+      "author": "C. Richaud",
+      "title": "Sur la resolution des equations x^2 - Ay^2 = 1",
+      "year": 1866,
+      "verified_against": "Atti Accad. Pontif. Nuovi Lincei 19 (1866), 177-182; historical 19th-century memoir (no DOI)",
+      "entry_sha256": "8c877846cfdeacb32a2cbd6dc158b6a48b2463fcca34020fef35260b8773823b"
+    },
+    "Ri90": {
+      "author": "Rivlin",
+      "title": "Chebyshev Polynomials: From Approximation Theory to Algebra and Number Theory",
+      "year": 1990,
+      "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified against Wiley catalog.",
+      "entry_sha256": "955d2ea1ca61732ededac0b4579f7a5773294b3cf7e5756ee9297517dcd59900"
+    }
+  }
+}
