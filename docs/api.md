@@ -16,8 +16,8 @@ Guarantee legend used throughout this reference:
 
 | Tier | Modules / Entrypoints | Stability Policy |
 | :--- | :--- | :--- |
-| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
-| **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–8)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
+| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
+| **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–9)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
 | **Internal (`ceexp._backend`)** | `ceexp._backend.force_stdlib()`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; `force_stdlib()` is non-thread-safe. |
 
 ## Guarantee Levels Diagram
@@ -128,6 +128,32 @@ Every `schema_version = 2` JSON artifact is designed to be **self-interpretable*
   - `OK_PREFIX_CERTIFIED` (`ok=True`, default `strict_maximal=False`): all archived terms match a strict prefix of a longer prefix certified by the current engine (for example, historical `schema_version=2` 5-term `greedy_egyptian` certificates verified under an improved 6-term engine), keeping older archives valid as mathematical engines improve.
   - `NON_MAXIMAL_PREFIX` (`ok=False`, `strict_maximal=True`): same strict-prefix relation, rejected when the verifier explicitly enforces maximality against the current engine.
 - **Unified guarantee phrasing across all verification states:** `CertificateVerification.detail` preserves the `guarantee_level` distinction consistently across `OK`, `OK_PREFIX_CERTIFIED`, and `NON_MAXIMAL_PREFIX`: built-in and `custom_interval_certifier` certificates state that archived terms are `"certified"` / `"mathematically certified"`, whereas `user_assumed_interval_cylinders` certificates qualify all three states as matching `"under the user-assumed interval-cylinder hypothesis (not independently proved for custom expanders)"`.
+
+## Exact Intervals, Constant Synthesis & Möbius–Teichmüller Helpers (`ceexp.intervals`)
+
+Zero-dependency Phase 1 primitives built solely on exact Python integers and `fractions.Fraction` (`ExactInterval` and `certify_constant` are re-exported from top-level `ceexp`):
+
+- `ExactInterval(lo: Fraction, hi: Fraction)` *(frozen dataclass)* — **Guarantee:** Exact.  
+  Closed exact rational enclosure $[lo, hi]$ ($lo \le hi$; rejects `bool` and floats with `TypeError`, coerces exact `int` endpoints to `Fraction`).
+  - Constructors: `ExactInterval.point(value)`, `ExactInterval.from_bounds(lo, hi)`, `ExactInterval.from_decimal_digits(digits)`.
+  - Properties & predicates: `width`, `midpoint`, `is_point`, `contains(x)` (scalar `Fraction | int` or sub-interval `ExactInterval`; also `x in iv`), `overlaps(other)`, `intersect(other)`, `hull(other)`.
+  - Exact outward-safe arithmetic: `+`, `-`, `*`, `/`, unary `+`/`-`/`abs`, `shift(delta)`, `reciprocal()` (raises `ZeroDivisionError` whenever $0 \in [lo, hi]$), and tight integer powers `iv ** n` (zero dependency blowup on even powers straddling $0$).
+  - `.certify(expansion, *, max_terms=None, guard=None, interval_certifier=None, assume_interval_cylinders=False, algorithm=None) -> ExpansionCertificate`: delegates directly to `certify_rational_interval`.  
+  Example: `ExactInterval(Fraction(2, 5), Fraction(41, 100)).certify("continued_fraction")`
+- `certify_constant(expansion, term_or_bracket, *, tail_bound=None, precision_steps=None, max_terms=None, guard=None, interval_certifier=None, assume_interval_cylinders=False, algorithm=None, base=2, prime=5) -> ExpansionCertificate`  
+  **Guarantee:** Certified *(for built-in maps or `interval_certifier` over proved input enclosures)*.  
+  High-level adaptive precision-doubling driver certifying any real constant defined by:
+  1. A built-in named constant (`str` in `BUILTIN_CONSTANTS`): `"e"` ($\sum 1/k!$ via binary splitting), `"ln2"` ($2\operatorname{artanh}(1/3)$ via binary splitting), `"pi"` (Machin formula $16\arctan(1/5) - 4\arctan(1/239)$ with alternating binary splitting), `"leonian_primes_base2"` (synonym `"prime_root_carry_base2"`, $\Lambda_2(\mathcal{P}) = \sum c_j^{(2)} 2^{-j} = \sum \{\sqrt{p_j}\} 2^{-j}$ via `certified_root_chain`), or `"teichmuller_real"` ($\Theta_{b,p} = \sum_{k=0}^\infty d_k p^{-(k+1)}$ via exact $p$-adic Hensel lift, configurable via `base` and `prime`, default `(2, 5)`).
+  2. A static `ExactInterval` or `(lo, hi)` rational tuple.
+  3. A user-supplied series callable `partial_sum_fn(N) -> ExactInterval | tuple[Fraction, Fraction]` (with `tail_bound=None`), or `partial_sum_fn(N) -> Fraction` paired with `tail_bound(N)` returning either a non-negative symmetric error bound $E_N \ge 0$ (`[S_N - E_N, S_N + E_N]`) or a directed interval `(tail_lo, tail_hi)` / `ExactInterval` (`[S_N + tail_lo, S_N + tail_hi]`). Automatically advances along `precision_steps` (default doubling `16, 32, ..., 4096`) until `max_terms` terms are certified or the precision budget is exhausted.  
+  Example: `cert = ceexp.certify_constant("continued_fraction", "pi", max_terms=15)`
+- Built-in exact bracket helpers (`ceexp.intervals`): `e_interval(n_terms=32)`, `ln2_interval(n_terms=32)`, `pi_interval(n_terms=32)`, `leonian_primes_interval(n_primes=64, *, base=2, guard_bits=96)`, `teichmuller_real_interval(base=2, prime=5, precision=64)` — **Guarantee:** Certified.
+- Möbius–Teichmüller $p$-adic helpers (`ceexp.intervals`, Paper 8):
+  - `mobius(n: int) -> int` — **Guarantee:** Exact. Exact Möbius function $\mu(n) \in \{-1, 0, 1\}$.
+  - `mobius_residue_antisequence(b: int, n: int) -> int` — **Guarantee:** Exact. Dirichlet convolution $g_b(n) = (\mu * f_b)(n)$ for $f_b(d) = b^d \bmod d$ ($f_b(1) = 0$), satisfying $g_b(p^k) = d_{k-1}(b, p) p^{k-1}$.
+  - `teichmuller_lift(b: int, p: int, precision: int) -> int` — **Guarantee:** Exact. Quadratic Hensel lift of $\omega_p(b) \bmod p^{\text{precision}}$.
+  - `teichmuller_digits(b: int, p: int, count: int) -> tuple[int, ...]` — **Guarantee:** Exact. Canonical little-endian $p$-adic digits $(d_0, \dots, d_{\text{count}-1})$ of $\omega_p(b)$.
+  - `is_wieferich_prime(p: int, base: int = 2) -> bool` — **Guarantee:** Exact. Exact Wieferich criterion $b^{p-1} \equiv 1 \pmod{p^2}$ (equivalently $g_b(p^2) = 0$ for $1 \le b < p$).
 
 ## Verification & Reconstruction (`ceexp.verify`)
 

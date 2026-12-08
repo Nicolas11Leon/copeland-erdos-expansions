@@ -41,6 +41,10 @@ from .experimental.modular_residues import (
     is_full_product_lattice,
     legendre_bitstream,
 )
+from .intervals import (
+    ExactInterval,
+    certify_constant,
+)
 from .laurent import (
     FormalStep,
     LaurentBranch,
@@ -83,6 +87,7 @@ __all__ = [
     "CARRY_MODES",
     "CertificateVerification",
     "DiscriminantBridgeResult",
+    "ExactInterval",
     "ExpansionCertificate",
     "FibonacciTripleResidual",
     "FormalStep",
@@ -97,6 +102,7 @@ __all__ = [
     "certified_interval",
     "certified_root_chain",
     "certify_batch",
+    "certify_constant",
     "certify_decimal_maps",
     "certify_expansion",
     "certify_legendre_constant",
