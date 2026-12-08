@@ -1,0 +1,591 @@
+{
+  "carmichael_exact": {
+    "b2_positive_294409": {
+      "chernick_k": 6,
+      "factors": [
+        37,
+        73,
+        109
+      ],
+      "g_2": 2,
+      "n": 294409,
+      "pairwise_f2": {
+        "37*109": 2,
+        "37*73": 2,
+        "73*109": 2
+      }
+    },
+    "b3_positive_512461": {
+      "factors": [
+        31,
+        61,
+        271
+      ],
+      "g_3": 3,
+      "n": 512461,
+      "pairwise_f3": {
+        "31*271": 3,
+        "31*61": 3,
+        "61*271": 3
+      }
+    },
+    "chernick_k_lt_400": {
+      "count": 16,
+      "positive_k": [
+        6,
+        100,
+        216,
+        370
+      ]
+    },
+    "three_prime_carmichael_lt_3e6": {
+      "count": 31,
+      "max_g2": 2,
+      "nonnegative_n": [
+        294409
+      ]
+    }
+  },
+  "ceexp_certificates": [
+    {
+      "algorithm": "continued_fraction",
+      "b": 2,
+      "certified_len": 314,
+      "constant": "Theta_{2,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "9d1854370b2d493d01af4fecd4a7065d781eee7f19452076837083c50b137e38",
+      "leading_terms": [
+        0,
+        2,
+        5,
+        1,
+        1,
+        2
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "c8d08ebbd78993633a6be95233505c52ac01ccbb4ab0e92cb1945947c2784ec3"
+    },
+    {
+      "algorithm": "engel",
+      "b": 2,
+      "certified_len": 32,
+      "constant": "Theta_{2,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "80cacc0db292ef2f046b48417d1962dea3ddc4ee6d5adfa9c66e8d24b3012227",
+      "leading_terms": [
+        3,
+        3,
+        8,
+        27,
+        271,
+        836
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "97212bd2c5945beeaea19e9dced80fa760c003d01f08b3bfdc050aba9ad6b564"
+    },
+    {
+      "algorithm": "pierce",
+      "b": 2,
+      "certified_len": 39,
+      "constant": "Theta_{2,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "8b64c140dfa2eb111b41f7c9bb78be08d590f9fd33406de130829a59c9ac56ce",
+      "leading_terms": [
+        2,
+        12,
+        80,
+        114,
+        116,
+        143
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "976e82102dedc4a753831e57de17984597675fa1af84b8e7372f8648f3da3ec6"
+    },
+    {
+      "algorithm": "luroth",
+      "b": 2,
+      "certified_len": 385,
+      "constant": "Theta_{2,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "e1b429486e43d0b66800ff411e1aa31521594c491f24ab5ba976515b7919924f",
+      "leading_terms": [
+        3,
+        2,
+        2,
+        81,
+        4,
+        2
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "24a22416e9a6948082c37292c02993cbf8056e687dbbc8e30b7eb2c4fd6c8ca3"
+    },
+    {
+      "algorithm": "continued_fraction",
+      "b": 3,
+      "certified_len": 339,
+      "constant": "Theta_{3,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "67470b74609d392143666eb4fbb1198553c0c5f2dab1c2661aa33ea5595cd8f4",
+      "leading_terms": [
+        0,
+        1,
+        2,
+        1,
+        6,
+        3
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "038c3371a130d03d07dd2bddb5b4a9ed12fe3d94a3bdac6bd3730398cee6bc3b"
+    },
+    {
+      "algorithm": "engel",
+      "b": 3,
+      "certified_len": 46,
+      "constant": "Theta_{3,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "a66c60ad62cefe6d9da92c91141969e64d1df190fca399d0707810ac3698539f",
+      "leading_terms": [
+        2,
+        3,
+        3,
+        3,
+        46,
+        58
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "1f3e9d9cec6394226a7a40347bf01f43be45e73b7b77001f41c20d3159c08d40"
+    },
+    {
+      "algorithm": "pierce",
+      "b": 3,
+      "certified_len": 45,
+      "constant": "Theta_{3,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "00058795228893b1d687fcf123dfd9ec4a375f2d79d7b78bd46ca15b146821a6",
+      "leading_terms": [
+        1,
+        3,
+        4,
+        9,
+        22,
+        37
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "86fca52462cd268f8a0a37b155873999882e0204b30e8d4ecc641ff8a2be6316"
+    },
+    {
+      "algorithm": "luroth",
+      "b": 3,
+      "certified_len": 401,
+      "constant": "Theta_{3,5}",
+      "depth_R": 500,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "a69c2fbd7bb4758b105629e4e0fa405606a5467d2eb47e15d54038d1b0e1815a",
+      "leading_terms": [
+        2,
+        3,
+        2,
+        2,
+        2,
+        7
+      ],
+      "p": 5,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "fe066fb07f7b5555474f5b02b510e32a0ba9383f466e0c92b710989f2627ba69"
+    },
+    {
+      "algorithm": "continued_fraction",
+      "b": 2,
+      "certified_len": 333,
+      "constant": "Theta_{2,7}",
+      "depth_R": 400,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "1b346618e127a687bf3f59909ae3579f771f2a85cd00bd0992461e2b540c9076",
+      "leading_terms": [
+        0,
+        2,
+        1,
+        1,
+        2,
+        3
+      ],
+      "p": 7,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "38d307065f737e94b78d6cc8b7dcec9ffe1ded574baf17dfd4d6bf16860dafd2"
+    },
+    {
+      "algorithm": "engel",
+      "b": 2,
+      "certified_len": 38,
+      "constant": "Theta_{2,7}",
+      "depth_R": 400,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "2973730d41dbfe63e4a133f11b9041784006c055ff23f5b8b93568b1846828e6",
+      "leading_terms": [
+        3,
+        7,
+        10,
+        12,
+        144,
+        392
+      ],
+      "p": 7,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "348aaeb3ed86398d68da61911e4fbcfe181beb9d31f27fe4f82d89be83c92e6a"
+    },
+    {
+      "algorithm": "pierce",
+      "b": 2,
+      "certified_len": 37,
+      "constant": "Theta_{2,7}",
+      "depth_R": 400,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "e4f00dbcb17be1765e7093e280a8ef8d46650e917aac93fae527923d7beebc0f",
+      "leading_terms": [
+        2,
+        4,
+        11,
+        45,
+        91,
+        226
+      ],
+      "p": 7,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "b376b7e767dc2b372e6663419346398a094d5bae605743ee5cb39f22eec2e0fe"
+    },
+    {
+      "algorithm": "luroth",
+      "b": 2,
+      "certified_len": 388,
+      "constant": "Theta_{2,7}",
+      "depth_R": 400,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "06fd4f217e80274b176de046a91ee2bf50f99963caa4527fd1c64dce5d52ee14",
+      "leading_terms": [
+        3,
+        4,
+        2,
+        2,
+        5,
+        63
+      ],
+      "p": 7,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "9e1094de5364e0112900db0c802bfb965bbda5260d378bfd81c86d8b560d050a"
+    },
+    {
+      "algorithm": "continued_fraction",
+      "b": 2,
+      "certified_len": 305,
+      "constant": "Theta_{2,11}",
+      "depth_R": 300,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "eb7b6ff6eb80fbb0336f363d5cf8463a416a414056f8428aad5fee628668bc38",
+      "leading_terms": [
+        0,
+        3,
+        1,
+        2,
+        1,
+        2
+      ],
+      "p": 11,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "279bc887812e14bb1799d52478fe9684a1147b633a291bfcd30162509b54e7ac"
+    },
+    {
+      "algorithm": "engel",
+      "b": 2,
+      "certified_len": 33,
+      "constant": "Theta_{2,11}",
+      "depth_R": 300,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "2e4b097052d8355ba5fb313bae1812d43524ab9b655de2e1b7154845b6d1b34b",
+      "leading_terms": [
+        4,
+        14,
+        77,
+        184,
+        284,
+        327
+      ],
+      "p": 11,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "6050a64f355b4b809d51ff45b46f2b217eb2fe5137c1a94a5282a5deb95de9a5"
+    },
+    {
+      "algorithm": "pierce",
+      "b": 2,
+      "certified_len": 36,
+      "constant": "Theta_{2,11}",
+      "depth_R": 300,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "acca40fc97eec9133e6a7b0fa879b0c0ed78d80a91c79a7dc78dbdc0a46ab0da",
+      "leading_terms": [
+        3,
+        5,
+        46,
+        56,
+        100,
+        113
+      ],
+      "p": 11,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "c85db36760416979ff2b879df844f527c0558066ede7895db6d3afba84634bfc"
+    },
+    {
+      "algorithm": "luroth",
+      "b": 2,
+      "certified_len": 371,
+      "constant": "Theta_{2,11}",
+      "depth_R": 300,
+      "guarantee_level": "builtin_interval_cylinder",
+      "interval_sha256": "144e0ab8c69974289338479259b2902260c6378dc2c12ce116a5ed07218cfd0e",
+      "leading_terms": [
+        4,
+        5,
+        3,
+        20,
+        45,
+        4
+      ],
+      "p": 11,
+      "schema_version": 2,
+      "status": "OK",
+      "stdlib_parity": true,
+      "strict_maximal": true,
+      "terms_sha256": "17e427c7a0e5ad9717e19a2367e9c6c7d05c42723dbcee2eb1bb95f6ab502c22"
+    }
+  ],
+  "ceexp_version": "1.7.0",
+  "global_extrema_b2_50k": {
+    "limit": 50000,
+    "max": {
+      "denominator": 6438,
+      "factorization": "2^2 * 3 * 29 * 37",
+      "g_2": 14126,
+      "n": 12876,
+      "numerator": 7063
+    },
+    "min": {
+      "denominator": 1082,
+      "factorization": "2^2 * 3 * 5 * 541",
+      "g_2": -26010,
+      "n": 32460,
+      "numerator": -867
+    },
+    "sign_counts": {
+      "negative": 7151,
+      "positive": 42724,
+      "zero": 125
+    }
+  },
+  "schema": "ceexp-paper8-manifest-v1",
+  "wieferich_census": {
+    "bases": [
+      2,
+      3,
+      5,
+      7,
+      10
+    ],
+    "census_sha256": "677fff2fa2cf5f321b52979d10797368d97def2b431be89ee4a105a106c7532b",
+    "entries_summary": {
+      "10": {
+        "count": 1227,
+        "d1_zero_all": [
+          3,
+          487
+        ],
+        "d1_zero_p_gt_b": [
+          487
+        ],
+        "d2_zero_all": [
+          3,
+          19,
+          7561
+        ],
+        "d2_zero_p_gt_b": [
+          19,
+          7561
+        ],
+        "d3_zero_all": [
+          3,
+          17,
+          7211
+        ],
+        "d3_zero_p_gt_b": [
+          17,
+          7211
+        ],
+        "super_wieferich": [],
+        "wieferich_primes": [
+          3,
+          487
+        ]
+      },
+      "2": {
+        "count": 1228,
+        "d1_zero_all": [
+          1093,
+          3511
+        ],
+        "d1_zero_p_gt_b": [
+          1093,
+          3511
+        ],
+        "d2_zero_all": [
+          3343
+        ],
+        "d2_zero_p_gt_b": [
+          3343
+        ],
+        "d3_zero_all": [],
+        "d3_zero_p_gt_b": [],
+        "super_wieferich": [],
+        "wieferich_primes": [
+          1093,
+          3511
+        ]
+      },
+      "3": {
+        "count": 1227,
+        "d1_zero_all": [
+          11
+        ],
+        "d1_zero_p_gt_b": [
+          11
+        ],
+        "d2_zero_all": [
+          103
+        ],
+        "d2_zero_p_gt_b": [
+          103
+        ],
+        "d3_zero_all": [
+          29,
+          739
+        ],
+        "d3_zero_p_gt_b": [
+          29,
+          739
+        ],
+        "super_wieferich": [],
+        "wieferich_primes": [
+          11
+        ]
+      },
+      "5": {
+        "count": 1227,
+        "d1_zero_all": [],
+        "d1_zero_p_gt_b": [],
+        "d2_zero_all": [
+          7,
+          17,
+          953
+        ],
+        "d2_zero_p_gt_b": [
+          7,
+          17,
+          953
+        ],
+        "d3_zero_all": [
+          13,
+          6553
+        ],
+        "d3_zero_p_gt_b": [
+          13,
+          6553
+        ],
+        "super_wieferich": [],
+        "wieferich_primes": []
+      },
+      "7": {
+        "count": 1227,
+        "d1_zero_all": [
+          3
+        ],
+        "d1_zero_p_gt_b": [],
+        "d2_zero_all": [
+          3
+        ],
+        "d2_zero_p_gt_b": [],
+        "d3_zero_all": [
+          3,
+          19,
+          263
+        ],
+        "d3_zero_p_gt_b": [
+          19,
+          263
+        ],
+        "super_wieferich": [],
+        "wieferich_primes": [
+          5
+        ]
+      }
+    },
+    "odd_primes_count": 1228,
+    "prime_limit": 10000,
+    "total_checks": 6136
+  }
+}

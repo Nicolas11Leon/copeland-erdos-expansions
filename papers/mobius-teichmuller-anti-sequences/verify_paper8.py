@@ -12,24 +12,61 @@ empirical statistics.
 """
 from __future__ import annotations
 
-from collections import Counter
-from fractions import Fraction
+import hashlib
+import json
 import math
-from pathlib import Path
 import sys
 import time
+from collections import Counter
+from fractions import Fraction
+from pathlib import Path
 
 # Allow running either with PYTHONPATH=src or directly from repo root.
-_REPO_SRC = Path(__file__).resolve().parent.parent / "src"
+_REPO_SRC = Path(__file__).resolve().parent.parent.parent / "src"
 if str(_REPO_SRC) not in sys.path:
     sys.path.insert(0, str(_REPO_SRC))
 
+from ceexp import __version__ as CEEXP_VERSION  # noqa: E402
 from ceexp import certify_rational_interval, verify_certificate  # noqa: E402
-
+from ceexp._backend import force_stdlib  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Number-theoretic helpers (pure stdlib)
 # ---------------------------------------------------------------------------
+
+
+_MR_BASES_64: tuple[int, ...] = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
+
+
+def is_prime(n: int) -> bool:
+    """Deterministic primality test for all 0 <= n < 3.317e24 via trial + Miller-Rabin."""
+    if n < 2:
+        return False
+    for p in _MR_BASES_64:
+        if n == p:
+            return True
+        if n % p == 0:
+            return False
+    if n < 41 * 41:
+        return True
+    d = n - 1
+    s = 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for a in _MR_BASES_64:
+        if a >= n:
+            break
+        x = pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = (x * x) % n
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
 
 
 def sieve_primes_mu_spf(limit: int) -> tuple[list[int], list[int], list[int]]:
@@ -238,10 +275,7 @@ def uniform_ks_stat(xs: list[float]) -> float:
     for i, x in enumerate(s, 1):
         d1 = i / n - x
         d2 = x - (i - 1) / n
-        if d1 > d_max:
-            d_max = d1
-        if d2 > d_max:
-            d_max = d2
+        d_max = max(d_max, d1, d2)
     return d_max
 
 
@@ -521,7 +555,7 @@ def verify_theorems_1_2_3(primes_500: list[int]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def verify_theorem_4(primes_10k: list[int]) -> None:
+def verify_theorem_4(primes_10k: list[int]) -> dict[str, object]:
     print("=" * 74)
     print("[THEOREM 4] Shift Identity & Wieferich / Higher-Order Zero Census (p <= 10,000)")
     print("=" * 74)
@@ -536,8 +570,15 @@ def verify_theorem_4(primes_10k: list[int]) -> None:
         7: ([3], [5], [3], [3, 19, 263]),
         10: ([3, 487], [3, 487], [3, 19, 7561], [3, 17, 7211]),
     }
+    for groups in expected_zeros.values():
+        for plist in groups:
+            for p_const in plist:
+                assert is_prime(p_const), f"{p_const} must be prime"
 
     shift_checks = 0
+    census_hasher = hashlib.sha256()
+    entries_summary: dict[str, dict[str, object]] = {}
+
     for b in (2, 3, 5, 7, 10):
         z_d1: list[int] = []
         z_wief: list[int] = []
@@ -546,10 +587,12 @@ def verify_theorem_4(primes_10k: list[int]) -> None:
         z_super: list[int] = []
         u1: list[float] = []
         u2: list[float] = []
+        pair_count = 0
 
         for p in odd_primes:
             if b % p == 0:
                 continue
+            pair_count += 1
             p2 = p * p
             p3 = p2 * p
             p4 = p3 * p
@@ -571,6 +614,7 @@ def verify_theorem_4(primes_10k: list[int]) -> None:
             shift_checks += 1
 
             is_wief = bp_m1_p2 == 1
+            census_hasher.update(f"{b},{p},{d1},{d2},{d3},{int(is_wief)}\n".encode("ascii"))
             if is_wief:
                 z_wief.append(p)
             if pow(b, p - 1, p3) == 1:
@@ -591,6 +635,17 @@ def verify_theorem_4(primes_10k: list[int]) -> None:
         exp_d1, exp_w, exp_d2, exp_d3 = expected_zeros[b]
         assert z_d1 == exp_d1 and z_wief == exp_w and z_d2 == exp_d2 and z_d3 == exp_d3
         assert z_super == []
+        entries_summary[str(b)] = {
+            "count": pair_count,
+            "d1_zero_all": z_d1,
+            "d1_zero_p_gt_b": [p for p in z_d1 if p > b],
+            "wieferich_primes": z_wief,
+            "d2_zero_all": z_d2,
+            "d2_zero_p_gt_b": [p for p in z_d2 if p > b],
+            "d3_zero_all": z_d3,
+            "d3_zero_p_gt_b": [p for p in z_d3 if p > b],
+            "super_wieferich": z_super,
+        }
         m1, v1, m2, v2, corr = mean_var_corr(u1, u2)
         ks1 = uniform_ks_stat(u1)
         ks2 = uniform_ks_stat(u2)
@@ -610,6 +665,14 @@ def verify_theorem_4(primes_10k: list[int]) -> None:
     print(
         "  [EXACT] Census verified (Wieferich, d2=0, d3=0, 0 super-Wieferich, order-5 g_2(7^5)=g_3(7^5)=0)."
     )
+    return {
+        "prime_limit": 10_000,
+        "odd_primes_count": len(odd_primes),
+        "bases": [2, 3, 5, 7, 10],
+        "total_checks": shift_checks,
+        "census_sha256": census_hasher.hexdigest(),
+        "entries_summary": entries_summary,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -622,7 +685,7 @@ def verify_theorem_5(
     mu_50k: list[int],
     spf_50k: list[int],
     g_map: dict[int, list[int]],
-) -> None:
+) -> dict[str, object]:
     print("=" * 74)
     print("[THEOREM 5] Semiprime Fermat-PSP Equivalence, Sharp p <= b Taxonomy & Carmichael")
     print("=" * 74)
@@ -720,6 +783,8 @@ def verify_theorem_5(
         10: [(111, 3, 37), (9999997, 7, 1428571)],
     }
     for b, exp_list in expected_fp_all_n.items():
+        for _, p_exp, q_exp in exp_list:
+            assert is_prime(p_exp) and is_prime(q_exp)
         found: list[tuple[int, int, int]] = []
         for p in primes_50k:
             if p >= b:
@@ -728,16 +793,26 @@ def verify_theorem_5(
                 continue
             rp = b % p
             for q in prime_factors_trial(b**p - rp):
+                assert is_prime(q)
                 if q > b and pow(b, q - 1, p) == 1:
                     n = p * q
                     assert pow(b, n, n) - rp - b == -b
                     found.append((n, p, q))
         assert found == exp_list
 
-    # Sharpness counterexample for ord_p(b) | (q-1): b=12, p=5, q=24883 divides 12^5 - 2
-    assert (12**5 - 2) % 24883 == 0
-    assert pow(12, 24883 - 1, 5) != 1
-    assert pow(12, 5 * 24883, 5 * 24883) - (12 % 5) - 12 != -12
+    # Sharpness counterexample for ord_p(b) | (q-1) and genuine b=12 FP:
+    # 12^5 - 2 = 2 * 5 * 149 * 167 (all prime factors verified)
+    for p_c in (2, 5, 149, 167):
+        assert is_prime(p_c)
+    assert 12**5 - 2 == 2 * 5 * 149 * 167
+    # Genuine b=12 false positive: n = 745 = 5 * 149 (ord_5(12) = 4 | 148)
+    g12_745 = pow(12, 745, 745) - (12 % 5) - (12 % 149)
+    assert pow(12, 149 - 1, 5) == 1
+    assert g12_745 == -12 and pow(12, 744, 745) != 1
+    # Genuine prime sharpness counterexample: q = 167 (n = 835 = 5 * 167, ord_5(12) = 4 nmid 166)
+    g12_835 = pow(12, 835, 835) - (12 % 5) - (12 % 167)
+    assert pow(12, 167 - 1, 5) != 1
+    assert g12_835 == 489 and g12_835 != -12
 
     # Carmichael numbers <= 50,000 and exact 3-prime formula
     carm_count = 0
@@ -747,6 +822,8 @@ def verify_theorem_5(
         fac = factorize_spf(n, spf_50k)
         if is_carmichael(n, fac):
             carm_count += 1
+            for p_f, _ in fac:
+                assert is_prime(p_f)
             for b in (2, 3, 5, 7, 10):
                 assert g_map[b][n] < 0
             if len(fac) == 3:
@@ -773,6 +850,7 @@ def verify_theorem_5(
 
     # Sharp positive Carmichael counterexample n = 294,409 = 37 * 73 * 109
     p1, p2, p3 = 37, 73, 109
+    assert all(is_prime(p) for p in (p1, p2, p3))
     n_carm = p1 * p2 * p3
     assert n_carm == 294_409
     assert all((n_carm - 1) % (p - 1) == 0 for p in (p1, p2, p3))
@@ -780,16 +858,122 @@ def verify_theorem_5(
     g2_carm = 4 * 2 - (f_std(2, p1 * p2) + f_std(2, p1 * p3) + f_std(2, p2 * p3))
     assert g2_carm == 2
 
+    # Theorem (3-Prime Carmichael Bound): all 31 three-prime Carmichaels < 3e6
+    carm3_limit = 3_000_000
+    primes_1000 = [p for p in primes_50k if 3 <= p <= 1000]
+    carm3_list: list[tuple[int, int, int, int]] = []
+    for i, q1 in enumerate(primes_1000):
+        if q1**3 >= carm3_limit:
+            break
+        for q2 in primes_1000[i + 1 :]:
+            q12 = q1 * q2
+            if q12 * q2 >= carm3_limit:
+                break
+            m = q12 - 1
+            lcm_12 = math.lcm(q1 - 1, q2 - 1)
+            for k in range(1, q1 + 1):
+                if m % k == 0:
+                    q3 = m // k + 1
+                    if (
+                        q3 > q2
+                        and q12 * q3 < carm3_limit
+                        and (q12 * q3 - 1) % lcm_12 == 0
+                        and is_prime(q3)
+                    ):
+                        carm3_list.append((q12 * q3, q1, q2, q3))
+    carm3_list.sort()
+    assert len(carm3_list) == 31
+
+    carm3_nonneg: list[int] = []
+    carm3_max_g2 = -10**9
+    for n3, q1, q2, q3 in carm3_list:
+        assert is_prime(q1) and is_prime(q2) and is_prime(q3)
+        pairs = (q1 * q2, q1 * q3, q2 * q3)
+        f_pairs = [f_std(2, pr) for pr in pairs]
+        assert all(fv >= 2 for fv in f_pairs)
+        g2_val = 8 - sum(f_pairs)
+        assert g2_val <= 2
+        assert (g2_val == 2) == all(fv == 2 for fv in f_pairs)
+        carm3_max_g2 = max(carm3_max_g2, g2_val)
+        if g2_val >= 0:
+            carm3_nonneg.append(n3)
+    assert carm3_max_g2 == 2 and carm3_nonneg == [294_409]
+
+    # Corollary (Chernick Criterion): all 16 Chernick numbers (6k+1)(12k+1)(18k+1), k < 400
+    chernick_cases: list[tuple[int, int, int]] = []
+    for k in range(1, 400):
+        c1, c2, c3 = 6 * k + 1, 12 * k + 1, 18 * k + 1
+        if is_prime(c1) and is_prime(c2) and is_prime(c3):
+            nc = c1 * c2 * c3
+            assert all((nc - 1) % (p - 1) == 0 for p in (c1, c2, c3))
+            g2_ch = 8 - (f_std(2, c1 * c2) + f_std(2, c1 * c3) + f_std(2, c2 * c3))
+            is_pos_cond = (k % 2 == 0) and (pow(2, (c3 - 1) // 3, c3) == 1)
+            if is_pos_cond:
+                assert g2_ch == 2
+            else:
+                assert g2_ch <= -5
+            chernick_cases.append((k, nc, g2_ch))
+    assert len(chernick_cases) == 16
+    chernick_pos_k = [k for k, _, g_val in chernick_cases if g_val > 0]
+    assert chernick_pos_k == [6, 100, 216, 370]
+
+    # Base-3 sharp positive hit: n = 512,461 = 31 * 61 * 271
+    b3_factors = (31, 61, 271)
+    assert all(is_prime(p) for p in b3_factors)
+    n_b3 = 31 * 61 * 271
+    assert n_b3 == 512_461
+    assert all((n_b3 - 1) % (p - 1) == 0 for p in b3_factors)
+    assert f_std(3, 31 * 61) == 3 and f_std(3, 31 * 271) == 3 and f_std(3, 61 * 271) == 3
+    g3_b3 = 4 * 3 - (f_std(3, 31 * 61) + f_std(3, 31 * 271) + f_std(3, 61 * 271))
+    assert g3_b3 == 3
+
     print(
         f"  [EXACT] Semiprime p>b biconditional verified on {total_pgtb:,}/39,452 pairs across 6 bases."
     )
     print(
-        "  [EXACT] Sharp p<=b taxonomy (all FP/FN/non-coprime + complete N catalog + b=12 counterexample) verified."
+        "  [EXACT] Sharp p<=b taxonomy (all FP/FN/non-coprime + complete N catalog + b=12 q=167/745) verified."
     )
     print(
         f"  [EXACT] All {carm_count} Carmichael numbers (5 bases) and {psp2_count} base-2 PSPs <= 50,000 have g<0; "
         f"sharp positive Carmichael n={n_carm}=37*73*109 has g_2={g2_carm}."
     )
+    print(
+        f"  [EXACT] 3-prime Carmichael bound verified on {len(carm3_list)}/31 cases < 3e6 (unique >=0: 294,409); "
+        f"Chernick criterion verified on {len(chernick_cases)}/16 cases k<400 (pos k={chernick_pos_k}); "
+        f"base-3 hit g_3(512,461)={g3_b3}."
+    )
+    return {
+        "b2_positive_294409": {
+            "n": n_carm,
+            "factors": [p1, p2, p3],
+            "pairwise_f2": {
+                f"{p1}*{p2}": f_std(2, p1 * p2),
+                f"{p1}*{p3}": f_std(2, p1 * p3),
+                f"{p2}*{p3}": f_std(2, p2 * p3),
+            },
+            "g_2": g2_carm,
+            "chernick_k": 6,
+        },
+        "b3_positive_512461": {
+            "n": n_b3,
+            "factors": list(b3_factors),
+            "pairwise_f3": {
+                "31*61": f_std(3, 31 * 61),
+                "31*271": f_std(3, 31 * 271),
+                "61*271": f_std(3, 61 * 271),
+            },
+            "g_3": g3_b3,
+        },
+        "three_prime_carmichael_lt_3e6": {
+            "count": len(carm3_list),
+            "max_g2": carm3_max_g2,
+            "nonnegative_n": carm3_nonneg,
+        },
+        "chernick_k_lt_400": {
+            "count": len(chernick_cases),
+            "positive_k": chernick_pos_k,
+        },
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -802,7 +986,7 @@ def verify_theorem_6(
     spf_50k: list[int],
     f_map: dict[int, list[int]],
     g_map: dict[int, list[int]],
-) -> None:
+) -> tuple[dict[str, object], list[dict[str, object]]]:
     print("=" * 74)
     print("[THEOREM 6] Dirichlet--Cesaro Identity, Global Distribution & ceexp Certification")
     print("=" * 74)
@@ -856,6 +1040,9 @@ def verify_theorem_6(
 
     assert argmin_n == 32_460 and min_frac == Fraction(-867, 1082)
     assert argmax_n == 12_876 and max_frac == Fraction(7063, 6438)
+    assert all(is_prime(p) for p in (2, 3, 5, 29, 37, 541))
+    assert argmin_n == (2**2) * 3 * 5 * 541
+    assert argmax_n == (2**2) * 3 * 29 * 37
     assert len(zeros_n) == 125 and neg_cnt == 7151 and pos_cnt == 42_724
 
     zero_tax: Counter[str] = Counter()
@@ -938,8 +1125,10 @@ def verify_theorem_6(
     }
 
     numerators: dict[tuple[int, int, int], int] = {}
+    cert_records: list[dict[str, object]] = []
     cert_count = 0
     for (b, p, depth), map_specs in expected_certs.items():
+        assert is_prime(p)
         om = hensel_teichmuller(b, p, depth)
         digits = base_p_digits(om, p, depth)
         # Cross-check leading 5 terms directly from g_b(p^r) / p^{2r-1}
@@ -970,6 +1159,33 @@ def verify_theorem_6(
             assert ver.status == "OK"
             assert len(cert.terms) == exp_len
             assert cert.terms_sha256[:12] == exp_sha
+
+            with force_stdlib():
+                cert_std = certify_rational_interval(mp, lo, hi)
+                ver_std = verify_certificate(cert_std, strict_maximal=True)
+            assert ver_std.status == "OK"
+            assert cert_std.terms == cert.terms
+            assert cert_std.terms_sha256 == cert.terms_sha256
+            assert cert_std.interval_sha256 == cert.interval_sha256
+
+            cert_records.append(
+                {
+                    "algorithm": mp,
+                    "b": b,
+                    "certified_len": len(cert.terms),
+                    "constant": f"Theta_{{{b},{p}}}",
+                    "depth_R": depth,
+                    "guarantee_level": cert.guarantee_level,
+                    "interval_sha256": cert.interval_sha256,
+                    "leading_terms": list(cert.terms[:6]),
+                    "p": p,
+                    "schema_version": cert.schema_version,
+                    "status": ver.status,
+                    "stdlib_parity": True,
+                    "strict_maximal": True,
+                    "terms_sha256": cert.terms_sha256,
+                }
+            )
             cert_count += 1
 
     # Exact complementarity law: Theta_{2,5} + Theta_{3,5} = 6/5
@@ -977,18 +1193,45 @@ def verify_theorem_6(
     print(
         f"  [EXACT] Certified {cert_count}/16 strict-maximal ceexp certificates for "
         f"Theta_{{2,5}}, Theta_{{3,5}}, Theta_{{2,7}}, Theta_{{2,11}} "
-        f"(and verified Theta_{{2,5}} + Theta_{{3,5}} = 6/5)."
+        f"(default + force_stdlib() parity; Theta_{{2,5}} + Theta_{{3,5}} = 6/5)."
     )
 
+    global_extrema = {
+        "limit": limit,
+        "min": {
+            "n": argmin_n,
+            "factorization": format_factorization(factorize_spf(argmin_n, spf_50k)),
+            "g_2": g2[argmin_n],
+            "numerator": min_frac.numerator,
+            "denominator": min_frac.denominator,
+        },
+        "max": {
+            "n": argmax_n,
+            "factorization": format_factorization(factorize_spf(argmax_n, spf_50k)),
+            "g_2": g2[argmax_n],
+            "numerator": max_frac.numerator,
+            "denominator": max_frac.denominator,
+        },
+        "sign_counts": {
+            "positive": pos_cnt,
+            "negative": neg_cnt,
+            "zero": len(zeros_n),
+        },
+    }
+    return global_extrema, cert_records
 
-def main() -> None:
+
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    write_manifest = "--write-manifest" in args
+
     t0 = time.perf_counter()
     primes_50k, mu_50k, spf_50k = sieve_primes_mu_spf(50_000)
     primes_500 = [p for p in primes_50k if p <= 500]
     primes_10k = [p for p in primes_50k if p <= 10_000]
 
     verify_theorems_1_2_3(primes_500)
-    verify_theorem_4(primes_10k)
+    census_manifest = verify_theorem_4(primes_10k)
 
     f_map: dict[int, list[int]] = {}
     g_map: dict[int, list[int]] = {}
@@ -997,8 +1240,29 @@ def main() -> None:
         f_map[b] = fb
         g_map[b] = gb
 
-    verify_theorem_5(primes_50k, mu_50k, spf_50k, g_map)
-    verify_theorem_6(mu_50k, spf_50k, f_map, g_map)
+    carmichael_manifest = verify_theorem_5(primes_50k, mu_50k, spf_50k, g_map)
+    global_extrema_manifest, cert_records = verify_theorem_6(mu_50k, spf_50k, f_map, g_map)
+
+    manifest = {
+        "schema": "ceexp-paper8-manifest-v1",
+        "ceexp_version": CEEXP_VERSION,
+        "wieferich_census": census_manifest,
+        "global_extrema_b2_50k": global_extrema_manifest,
+        "carmichael_exact": carmichael_manifest,
+        "ceexp_certificates": cert_records,
+    }
+    manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    manifest_path = Path(__file__).with_name("paper8_certificates.json")
+    if write_manifest:
+        manifest_path.write_text(manifest_text, encoding="utf-8")
+        print(f"  [MANIFEST] Wrote {manifest_path}")
+    else:
+        assert manifest_path.is_file(), f"Missing manifest: {manifest_path}"
+        assert manifest_path.read_text(encoding="utf-8") == manifest_text, (
+            f"Manifest drift detected in {manifest_path}; rerun with --write-manifest."
+        )
+        manifest_sha = hashlib.sha256(manifest_text.encode("utf-8")).hexdigest()
+        print(f"  [EXACT] Verified deterministic manifest {manifest_path.name} (sha256={manifest_sha[:16]}...).")
 
     elapsed = time.perf_counter() - t0
     print("=" * 74)
