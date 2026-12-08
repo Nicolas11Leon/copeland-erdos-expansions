@@ -1,5 +1,10 @@
 """ceexp: expansions, block-wise unit-fraction series and residues of the Copeland-Erdos constant."""
 
+from .algebraic import (
+    AlgebraicCertification,
+    IntPolynomial,
+    certify_algebraic,
+)
 from .certificate import (
     CertificateVerification,
     ExpansionCertificate,
@@ -55,6 +60,10 @@ from .laurent import (
     formal_rational_tree,
     trace_formal_branch,
 )
+from .oppenheim import (
+    OppenheimScheme,
+    certify_oppenheim,
+)
 from .residue import (
     legendre,
     multiplicative_order,
@@ -80,9 +89,10 @@ from .series import (
     prime_blockwise_series,
 )
 
-__version__ = "1.6.0"
+__version__ = "1.7.0"
 
 __all__ = [
+    "AlgebraicCertification",
     "BLOCK_RULES",
     "CARRY_MODES",
     "CertificateVerification",
@@ -91,7 +101,9 @@ __all__ = [
     "ExpansionCertificate",
     "FibonacciTripleResidual",
     "FormalStep",
+    "IntPolynomial",
     "LaurentBranch",
+    "OppenheimScheme",
     "QuadraticUnitExpansions",
     "RootChainResult",
     "__version__",
@@ -101,11 +113,13 @@ __all__ = [
     "certified_base_interval",
     "certified_interval",
     "certified_root_chain",
+    "certify_algebraic",
     "certify_batch",
     "certify_constant",
     "certify_decimal_maps",
     "certify_expansion",
     "certify_legendre_constant",
+    "certify_oppenheim",
     "certify_rational_interval",
     "champernowne_digits",
     "concatenation_digits",

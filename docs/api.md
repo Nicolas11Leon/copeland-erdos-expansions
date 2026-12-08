@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v1.6.0`)
+# `ceexp` API Reference (`v1.7.0`)
 
-`ceexp` provides interval-certified unit-fraction expansions, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
+`ceexp` provides interval-certified unit-fraction expansions, exact minimal-polynomial algebraic root certification, generalized Oppenheim schemes, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.6.0"`)
+- `ceexp.__version__: str` (`"1.7.0"`)
 
 Guarantee legend used throughout this reference:
 - **Certified:** mathematically proved over the full input interval / bounds (zero unverified truncation or heuristic approximation).
@@ -16,7 +16,7 @@ Guarantee legend used throughout this reference:
 
 | Tier | Modules / Entrypoints | Stability Policy |
 | :--- | :--- | :--- |
-| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
+| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.algebraic` (`IntPolynomial`, `AlgebraicCertification`, `certify_algebraic`), `ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
 | **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–9)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
 | **Internal (`ceexp._backend`)** | `ceexp._backend.force_stdlib()`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; `force_stdlib()` is non-thread-safe. |
 
@@ -154,6 +154,24 @@ Zero-dependency Phase 1 primitives built solely on exact Python integers and `fr
   - `teichmuller_lift(b: int, p: int, precision: int) -> int` — **Guarantee:** Exact. Quadratic Hensel lift of $\omega_p(b) \bmod p^{\text{precision}}$.
   - `teichmuller_digits(b: int, p: int, count: int) -> tuple[int, ...]` — **Guarantee:** Exact. Canonical little-endian $p$-adic digits $(d_0, \dots, d_{\text{count}-1})$ of $\omega_p(b)$.
   - `is_wieferich_prime(p: int, base: int = 2) -> bool` — **Guarantee:** Exact. Exact Wieferich criterion $b^{p-1} \equiv 1 \pmod{p^2}$ (equivalently $g_b(p^2) = 0$ for $1 \le b < p$).
+
+## Algebraic Root Isolation & Certification (`ceexp.algebraic`)
+
+Zero-dependency exact univariate polynomial engine over $\mathbb{Z}[x]$ (`IntPolynomial`, `AlgebraicCertification`, and `certify_algebraic` are re-exported from top-level `ceexp`):
+
+- `IntPolynomial(coeffs: Sequence[int])` — **Guarantee:** Exact. Immutable integer polynomial $P(x) = \sum_{i=0}^d c_i x^i$ in ascending power order (`IntPolynomial.from_descending` for descending order), supporting exact `+`, `-`, `*`, Horner `eval`/`sign_at`, `derivative`, `content`, `primitive_part`, sign-preserving `pseudo_rem`, `exact_div`, `gcd`, `square_free_part`, and `cauchy_bound`.
+- `sturm_sequence`, `count_real_roots`, `isolate_roots`, `refine_root` — **Guarantee:** Exact. Sturm-chain real-root counting, automatic isolating intervals, and exact rational sign-bisection refinement.
+- `certify_algebraic(poly, lo=None, hi=None, *, expansion="continued_fraction", max_terms=None, target_terms=None, precision_bits=None, tol=None, root_index=None, guard=None, verify_unique=True, max_bisection_steps=16384) -> AlgebraicCertification` — **Guarantee:** Certified. Isolates (automatically via Sturm or within `[lo, hi]`) and refines a real algebraic root to produce an `AlgebraicCertification(polynomial, lo, hi, certificate, exact_rational, bisection_steps)` wrapping a verified `ExpansionCertificate`.  
+  Example: `ceexp.certify_algebraic([-1, 2, 1], 0, 1, expansion="continued_fraction", max_terms=10)`
+
+## Generalized Oppenheim Expansions (`ceexp.oppenheim`)
+
+Unified exact point and interval-certified engine for generalized Oppenheim maps $x_{k+1} = (a_k x_k - 1) h(a_k)/g(a_k)$ with $0 < h(a)/g(a) \le a - 1$ (`OppenheimScheme` and `certify_oppenheim` are re-exported from top-level `ceexp`):
+
+- `OppenheimScheme(name: str, h, g=_const_one, unit_term: int = 1)` — **Guarantee:** Exact *(parameterization)* / Certified *(`.interval_certifier()`)*. Presets: `ENGEL`, `LUROTH`, `SYLVESTER` (greedy Egyptian), and `CANTOR_PRODUCT` ($h(a)=1, g(a)=a+1$).
+- `oppenheim_expansion(n, d, scheme=ENGEL, ...)` / `oppenheim_interval_certifier(lo, hi, max_terms=None, *, scheme=ENGEL)` / `make_oppenheim_certifier(scheme)` / `reconstruct_oppenheim(terms, scheme=ENGEL)` — **Guarantee:** Certified *(for `oppenheim_interval_certifier` and `make_oppenheim_certifier`)* / Exact *(`reconstruct_oppenheim`)*.
+- `certify_oppenheim(lo, hi=None, scheme=ENGEL, *, max_terms=None, algorithm=None) -> ExpansionCertificate` — **Guarantee:** Certified (`custom_interval_certifier`). Packages an Oppenheim interval proof into a portable `ExpansionCertificate` verifiable with `verify_certificate(cert, interval_certifier=scheme.interval_certifier())`.  
+  Example: `ceexp.certify_oppenheim(Fraction(3, 7), scheme=SYLVESTER, max_terms=4)`
 
 ## Verification & Reconstruction (`ceexp.verify`)
 
