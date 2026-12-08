@@ -58,7 +58,7 @@ We establish a complete three-tier Diophantine theory for $x_b(m_1, m_2)$ govern
 \]
 (up to $\frac{3\phi}{\sqrt{5}} \approx 2.17082$, and $\frac{3}{2 c_D} \le \frac{3\phi}{2} \approx 2.42705$ along consecutive wrap-around steps), proving transcendence via Roth's theorem alone and proving that $R_n$ are literal continued-fraction convergents followed by super-exponentially growing giant partial quotients.
 
-We classify all four Roth-transcendental regimes---optimal partial cancellation ($c_D = \phi^{-1}$), single-prime extinction (archetype $x_{60}(2, 3)$, with zero trailing zeros, a $14$-term pure unit-fraction prefix, and $\mu \ge 2.14828$), double-prime extinction (e.g.\ $x_{3006}(2, 3)$ and $x_{4518}(2, 3)$), and single-prime bases exceeding the sharp threshold $m_2 > m_1^{3\phi - 1}$ (including prime bases such as $x_{17}(2, 17)$ and zero-trailing-zero decimal constants $x_{10}(3, 5^t)$ for $t \ge 3$, contrasted with provable failure for $x_{10}(3, 2^t)$). Secondary complementary and nested-mediant convergent families account to the exact integer for every partial quotient exceeding $10^3$ in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ (reaching $199$ decimal digits at $a_{643}$), verified independently and cross-checked with \texttt{ceexp}.
+We classify all five Roth-transcendental regimes---optimal partial cancellation ($c_D = \phi^{-1}$), $q$-extinct single-prime extinction (archetype $x_{60}(2, 3)$, with zero trailing zeros, a $14$-term pure unit-fraction prefix, and $\mu \ge 2.14828$), mirror $p$-extinct single-prime extinction (archetype $x_{666}(2, 3)$, with $\mu \ge 2.16892$), double-prime extinction (e.g.\ $x_{3006}(2, 3)$ and $x_{4518}(2, 3)$), and single-prime-dividing-$b$ bases exceeding the sharp threshold $m_2 > m_1^{3\phi - 1}$ (including prime bases such as $x_{17}(2, 17)$ and zero-trailing-zero decimal constants $x_{10}(3, 5^t)$ for $t \ge 3$, contrasted with provable failure for $x_{10}(3, 2^t)$)---exhausting all $(\alpha, \beta \ge 1)$ distinct-prime bases unconditionally. Secondary complementary and nested-mediant convergent families account to the exact integer for every partial quotient exceeding $10^3$ in the certified continued fraction of $x_{60}(2, 3)$ (reaching $199$ decimal digits at $a_{643}$ and $72$ digits at the complementary step $a_{863}$), verified independently and cross-checked with \texttt{ceexp}.
 \end{abstract}
 
 \maketitle
@@ -67,7 +67,7 @@ We classify all four Roth-transcendental regimes---optimal partial cancellation 
 \section{Introduction and Main Results}\label{sec:intro}
 % ===========================================================================
 
-Base-$b$ concatenation constants of integer sequences occupy a classical intersection of transcendental number theory, normal numbers, and continued fractions. Following Champernowne~\cite{Ch33} and Copeland--Erd\H{o}s~\cite{CE46}, concatenations of polynomially growing sequences are known to be $b$-normal and (in Champernowne's case) transcendental with exact irrationality exponent $\mu(C_b) = b$~\cite{Bu12}, whereas lacunary series with exponentially spaced digits such as the Fibonacci binary constant $\sum_{k \ge 1} 2^{-F_k}$ of Davison~\cite{Da77} and Adams--Davison~\cite{AD77} or the Fredholm-type series $\sum_{k \ge 0} b^{-2^k}$ of Shallit~\cite{Sh79} exhibit explicit continued-fraction architectures with structured partial quotients. More recently, Adamczewski and Bugeaud~\cite{AB07} established via Schmidt's Subspace Theorem~\cite{Sc80} that irrational algebraic numbers cannot have low-complexity (e.g.\ automatic) base-$b$ expansions; see~\cite{Bu12} for a comprehensive account.
+Base-$b$ concatenation constants of integer sequences occupy a classical intersection of transcendental number theory, normal numbers, and continued fractions. Following Champernowne~\cite{Ch33}, Mahler~\cite{Ma37} (who proved the transcendence of Champernowne-type decimal concatenations), Copeland--Erd\H{o}s~\cite{CE46}, and Amou~\cite{Am91} (who refined algebraic approximation bounds for polynomial concatenations), concatenations of polynomially growing sequences are known to be $b$-normal and (in Champernowne's case) transcendental with exact irrationality exponent $\mu(C_b) = b$~\cite{Bu12}. By contrast, lacunary series with exponentially spaced digits such as the Fibonacci binary constant $\sum_{k \ge 1} 2^{-F_k}$ of Davison~\cite{Da77} and Adams--Davison~\cite{AD77} or the Fredholm-type Mahler series $\sum_{k \ge 0} b^{-2^k}$ of Shallit~\cite{Sh79} (see also Nishioka~\cite{Ni96} for Mahler-function transcendence) exhibit explicit continued-fraction architectures with structured partial quotients. More recently, Adamczewski and Bugeaud~\cite{AB07} established via Schmidt's Subspace Theorem~\cite{Sc80} that irrational algebraic numbers cannot have low-complexity (e.g.\ automatic) base-$b$ expansions, and Bugeaud and Kim~\cite{BK19} determined sharp irrationality exponents for Sturmian numbers governed by Fibonacci-type word combinatorics; see~\cite{Bu12} for a comprehensive account. To our knowledge, the present work provides the first exact reduced denominator factorization for doubly-exponential multiplicative concatenation constants.
 
 In this paper we study a natural doubly-exponential multiplicative analogue: base-$b$ concatenations of \emph{multiplicative Fibonacci sequences}. Fix integers $m_1, m_2, b \ge 2$, let $(F_k)_{k \ge -1}$ denote the Fibonacci sequence indexed by $F_{-1} = 1$, $F_0 = 0$, $F_1 = 1$, and $F_k = F_{k-1} + F_{k-2}$ for $k \ge 2$, and set $\phi := \frac{1+\sqrt{5}}{2}$ and $\psi := \frac{1-\sqrt{5}}{2} = -\phi^{-1}$. Define the multiplicative Fibonacci sequence $(m_k)_{k \ge 1}$ recursively by
 \begin{equation}\label{eq:mk-def}
@@ -151,17 +151,17 @@ Fix arbitrary integers $m_1, m_2, b \ge 2$ (including the power-of-$b$ case).
 \end{enumerate}
 \end{theorem}
 
-Theorem~\ref{thm:ridout-transcendence} explains why $x_{10}(2, 3)$ and $x_{100}(2, 3)$ are transcendental ($c_D \approx 0.89284 < 1$) yet display completely mundane continued-fraction partial quotients, whereas triples crossing the Roth threshold~\eqref{eq:roth-threshold} exhibit exponentially exploding partial quotients. Our third main theorem gives a sharp global lower bound for $c_D$ and classifies all four regimes realizing~\eqref{eq:roth-threshold}.
+Theorem~\ref{thm:ridout-transcendence} explains why $x_{10}(2, 3)$ and $x_{100}(2, 3)$ are transcendental ($c_D \approx 0.89284 < 1$) yet display completely mundane continued-fraction partial quotients, whereas triples crossing the Roth threshold~\eqref{eq:roth-threshold} exhibit exponentially exploding partial quotients. Our third main theorem gives a sharp global lower bound for $c_D$ and classifies all five regimes realizing~\eqref{eq:roth-threshold}.
 
-\begin{theorem}[Global Minimum of $c_D$ and Four-Regime Classification]\label{thm:classification}
+\begin{theorem}[Global Minimum of $c_D$ and Five-Regime Classification]\label{thm:classification}
 For all $m_1, m_2, b \ge 2$, the denominator-growth constant $c_D(m_1, m_2; b)$ satisfies the sharp global bounds
 \begin{equation}\label{eq:cD-min}
   \phi^{-1} \le c_D(m_1, m_2; b) \le 1,
 \end{equation}
-with $c_D(m_1, m_2; b) = \phi^{-1}$ if and only if $\rad(m_1 m_2) \mid b$ and $\lambda_r(m_1, m_2; b) > 0$ for every prime $r \mid m_1 m_2$. Consequently, the Roth-transcendental criterion~\eqref{eq:roth-threshold} is realized by explicit infinite families in all four arithmetic regimes:
+with $c_D(m_1, m_2; b) = \phi^{-1}$ if and only if $\rad(m_1 m_2) \mid b$ and $\lambda_r(m_1, m_2; b) > 0$ for every prime $r \mid m_1 m_2$. Consequently, the Roth-transcendental criterion~\eqref{eq:roth-threshold} is realized by explicit infinite families across five arithmetic regimes:
 \begin{enumerate}
-  \item \emph{(Optimal partial cancellation, $c_D = \phi^{-1}$, $\mu \ge \frac{3\phi}{\sqrt{5}} \approx 2.17082$)} For any distinct primes $p, q$, any integer $k \ge 1$, and any integer $M$ with $\gcd(M, pq) = 1$ and $1 \le M < (p^{\phi^{-1}} q^\phi)^k$, the base $b = (pq)^k M$ achieves $c_D(p, q; b) = \phi^{-1}$. Whenever $M > 1$, every block $d_b(m_k)$ has zero trailing zeros (e.g.\ $b \in \{30, 42\}$ for $k = 1$ and $26$ bases $b = 36M$ for $k = 2$ when $(p, q) = (2, 3)$).
-  \item \emph{(Single-prime extinction, $\lambda_q < 0 < \lambda_p$)} For distinct primes $p, q$ and $b = p^\alpha q^\beta M$ ($\alpha, \beta \ge 1$, $\gcd(M, pq) = 1$) with $(p^\phi q^{\phi^2})^\beta < b < (p^{\phi^2} q^{\phi^3})^\alpha$, the prime $q$ undergoes total denominator extinction ($v_q(T_k) \to +\infty$) and
+  \item \emph{(Optimal partial cancellation, $\lambda_p > 0$ and $\lambda_q > 0$, $c_D = \phi^{-1}$, $\mu \ge \frac{3\phi}{\sqrt{5}} \approx 2.17082$)} For any distinct primes $p, q$, integers $\alpha, \beta \ge 1$, and any integer $M \ge 1$ with $\gcd(M, pq) = 1$, the base $b = p^\alpha q^\beta M$ achieves $c_D(p, q; b) = \phi^{-1}$ if and only if $b < \min\bigl((p^{\phi^2} q^{\phi^3})^\alpha,\, (p^\phi q^{\phi^2})^\beta\bigr)$ (for $\alpha = \beta = k$, this simplifies to $1 \le M < (p^{\phi^{-1}} q^\phi)^k$). Whenever $M > 1$, every block $d_b(m_k)$ has zero trailing zeros (for $(p, q) = (2, 3)$, this includes $b \in \{6, 12, 30, 42, 90, 180\}$ and all $26$ zero-trailing-zero bases $b = 36M$ with $2 \le M \le 82$, $\gcd(M, 6) = 1$).
+  \item \emph{($q$-extinct single-prime extinction, $\lambda_q < 0 < \lambda_p$)} For distinct primes $p, q$ and $b = p^\alpha q^\beta M$ ($\alpha, \beta \ge 1$, $\gcd(M, pq) = 1$) with $(p^\phi q^{\phi^2})^\beta < b < (p^{\phi^2} q^{\phi^3})^\alpha$, the prime $q$ undergoes total denominator extinction ($v_q(T_k) \to +\infty$) and
     \[
       c_D(p, q; b) = 1 - \frac{\beta \ln q}{\ln b} - \frac{\ln p}{\phi^2 \ln p + \phi^3 \ln q}.
     \]
@@ -171,11 +171,17 @@ with $c_D(m_1, m_2; b) = \phi^{-1}$ if and only if $\rad(m_1 m_2) \mid b$ and $\
     \begin{equation}\label{eq:single-prime-thresh}
       m_2 > m_1^{3\phi - 1}, \qquad 3\phi - 1 = \frac{1 + 3\sqrt{5}}{2} \approx 3.85410197.
     \end{equation}
-    In particular, prime bases $b = q$ with $m_1 = 2$ are Roth-transcendental for every prime $q \ge 17$ ($2^{3\phi - 1} \approx 14.4611$, so $q = 13$ fails while $q = 17$ succeeds with $\mu \ge 2.00784$), and in ordinary decimal base $b = 10$ every zero-trailing-zero constant $x_{10}(m_1, 5^t)$ with $\gcd(m_1, 10) = 1$ and $5^t > m_1^{3\phi - 1}$ (e.g.\ $x_{10}(3, 125)$ with $\mu \ge 2.01712$) is Roth-transcendental, whereas no constant $x_{10}(m_1, 2^t)$ with $\gcd(m_1, 10) = 1$ can ever satisfy~\eqref{eq:roth-threshold} because $\phi^2 \ln 2 < \ln 10$ forces $c_D \ge \log_{10} 5 \approx 0.69897 > \frac{3}{2\sqrt{5}}$.
+    In particular, single-prime bases $b = q$ with $m_1 = 2$ are Roth-transcendental for every prime $q \ge 17$ ($2^{3\phi - 1} \approx 14.4611$, so $q = 13$ fails while $q = 17$ succeeds with $\mu \ge 2.00784$), and in ordinary decimal base $b = 10$ every zero-trailing-zero constant $x_{10}(m_1, 5^t)$ with $\gcd(m_1, 10) = 1$ and $5^t > m_1^{3\phi - 1}$ (e.g.\ $x_{10}(3, 125)$ with $\mu \ge 2.01712$) is Roth-transcendental, whereas no constant $x_{10}(m_1, 2^t)$ with $\gcd(m_1, 10) = 1$ can ever satisfy~\eqref{eq:roth-threshold} because $\phi^2 \ln 2 < \ln 10$ forces $c_D \ge \log_{10} 5 \approx 0.69897 > \frac{3}{2\sqrt{5}}$.
+  \item \emph{(Mirror $p$-extinct single-prime extinction, $\lambda_p < 0 < \lambda_q$)} For distinct primes $p, q$ and $b = p^\alpha q^\beta M$ ($\alpha, \beta \ge 1$, $\gcd(M, pq) = 1$) with $(p^{\phi^2} q^{\phi^3})^\alpha < b < (p^\phi q^{\phi^2})^\beta$, the prime $p$ associated with $m_1$ undergoes total denominator extinction ($v_p(T_k) \to +\infty$) while $q$ persists, and
+    \begin{equation}\label{eq:cD-mirror}
+      c_D(p, q; b) = 1 - \frac{\alpha \ln p}{\ln b} - \frac{\ln q}{\phi \ln p + \phi^2 \ln q}.
+    \end{equation}
+    For $(p, q) = (2, 3)$, this yields the zero-trailing-zero archetype $b = 666 = 2 \cdot 3^2 \cdot 37$ ($c_D \approx 0.618575$, $\mu \ge 2.16892$), exactly $43$ Roth-transcendental bases $b = 18M$ ($37 \le M \le 163$, $\gcd(M, 6) = 1$), and exactly $994$ Roth-transcendental bases $b = 54M$ ($13 \le M \le 2{,}993$, $\gcd(M, 6) = 1$, starting at $b = 702$ with $\mu \ge 2.16592$).
 \end{enumerate}
+Moreover, for distinct primes $(m_1, m_2) = (p, q)$ and every base $b = p^\alpha q^\beta M$ with $\alpha, \beta \ge 1$ and $\gcd(M, pq) = 1$, Regimes~(1), (2), (3), and~(5) form an \emph{exhaustive partition} with zero boundary exceptions, because Lemma~\ref{lem:asymptotics-lambda}(3) rules out $\lambda_p = 0$ and $\lambda_q = 0$.
 \end{theorem}
 
-Table~\ref{tab:hierarchy} summarizes this three-tier hierarchy. Section~\ref{sec:dynamics} establishes the digit-length recurrence, the unconditional wrap-around lemma, the Gelfond--Schneider non-vanishing of $\lambda_r$, and a brief remark on $3$-smooth modular-residue invariance. Section~\ref{sec:telescoping} proves the unified four- and five-term collapse identities and the exact reduced denominator factorization (Theorem~\ref{thm:exact-den}). Section~\ref{sec:proofs} proves Theorems~\ref{thm:main-roth} and~\ref{thm:ridout-transcendence}. Section~\ref{sec:classification} proves Theorem~\ref{thm:classification} and analyzes the archetype $x_{60}(2, 3)$ up to $n = 25$. Section~\ref{sec:secondary} develops the two secondary convergent families---complementary steps ($\delta_n = -1, \delta_{n-1} = 0$) and ten-term nested mediants $R_n^*$---and Section~\ref{sec:certified} presents certified continued-fraction audits across $13$ constants verified by both an independent pure-Python oracle and \texttt{ceexp}~\cite{LP26}, together with three open problems.
+Table~\ref{tab:hierarchy} summarizes this three-tier hierarchy. Section~\ref{sec:dynamics} establishes the digit-length recurrence, the unconditional wrap-around lemma, the Gelfond--Schneider non-vanishing of $\lambda_r$, and a brief remark linking $3$-smooth modular-residue invariance to Carmichael's function. Section~\ref{sec:telescoping} proves the unified four- and five-term collapse identities and the exact reduced denominator factorization (Theorem~\ref{thm:exact-den}) with an explicit effective threshold $N_0$. Section~\ref{sec:proofs} proves Theorems~\ref{thm:main-roth} and~\ref{thm:ridout-transcendence}. Section~\ref{sec:classification} proves Theorem~\ref{thm:classification} and analyzes the archetype $x_{60}(2, 3)$ up to $n = 25$. Section~\ref{sec:secondary} develops the two secondary convergent families---complementary steps ($\delta_n = -1, \delta_{n-1} = 0$) and ten-term nested mediants $R_n^*$---and Section~\ref{sec:certified} presents certified continued-fraction audits across $15$ constants verified by both an independent pure-Python oracle and \texttt{ceexp}~\cite{LP26,LP26sw}, together with three open problems.
 
 \begin{table}[ht]
 \centering
@@ -538,7 +544,7 @@ for all sufficiently large $n$. This rules out $x_b \in \Q$ immediately, and by 
 \section{Classification of Roth-Transcendental Families and Sharp Thresholds}\label{sec:classification}
 % ===========================================================================
 
-We now prove Theorem~\ref{thm:classification} and illustrate every theoretical feature quantitatively on the archetype $x_{60}(2, 3)$ and across all four regimes.
+We now prove Theorem~\ref{thm:classification} and illustrate every theoretical feature quantitatively on the archetype $x_{60}(2, 3)$ and across all five regimes.
 
 \begin{proof}[Proof of Theorem~\ref{thm:classification}]
 \emph{Universal lower bound~\eqref{eq:cD-min}.} Using $\max(0, y) \ge y$ for every $y \in \R$ and restricting the prime sum to $r \mid b$,
@@ -556,9 +562,9 @@ Equality holds in the second inequality if and only if every prime dividing $m_1
   \lambda_p = \alpha - \frac{\ln b}{\phi^2 \ln p + \phi^3 \ln q}, \qquad
   \lambda_q = \beta - \frac{\ln b}{\phi \ln p + \phi^2 \ln q}.
 \end{equation}
-Thus $\lambda_p > 0$ iff $b < (p^{\phi^2} q^{\phi^3})^\alpha$, and $\lambda_q > 0$ iff $b < (p^\phi q^{\phi^2})^\beta$. Setting $\alpha = \beta = k \ge 1$ so $b = (pq)^k M$, the stricter constraint is $\lambda_q > 0 \iff (pq)^k M < (p^\phi q^{\phi^2})^k \iff M < (p^{\phi - 1} q^{\phi^2 - 1})^k = (p^{\phi^{-1}} q^\phi)^k$. Whenever this holds, $c_D(p, q; b) = \phi^{-1}$ and Theorem~\ref{thm:main-roth} gives $\mu(x_b(p, q)) \ge \frac{3\phi}{\sqrt{5}} = \frac{3}{2} + \frac{3}{2\sqrt{5}} \approx 2.17082 > 2$. For $(p, q) = (2, 3)$, $2^{\phi^{-1}} 3^\phi \approx 9.0789$, giving $M \in \{1, 5, 7\}$ ($b \in \{6, 30, 42\}$) for $k = 1$ and the $27$ integers $1 \le M \le 82$ coprime to $6$ (of which $26$ have $M > 1$ and zero trailing zeros) for $k = 2$.
+Thus $\lambda_p > 0$ iff $b < (p^{\phi^2} q^{\phi^3})^\alpha$, and $\lambda_q > 0$ iff $b < (p^\phi q^{\phi^2})^\beta$. Both hold simultaneously if and only if $b < \min\bigl((p^{\phi^2} q^{\phi^3})^\alpha,\, (p^\phi q^{\phi^2})^\beta\bigr)$, in which case $c_D(p, q; b) = \phi^{-1}$ and Theorem~\ref{thm:main-roth} gives $\mu(x_b(p, q)) \ge \frac{3\phi}{\sqrt{5}} = \frac{3}{2} + \frac{3}{2\sqrt{5}} \approx 2.17082 > 2$. In particular, for $(p, q) = (2, 3)$, $p^{\phi^2} q^{\phi^3} \approx 644.50$ and $p^\phi q^{\phi^2} \approx 54.47$, covering not only the diagonal family $\alpha = \beta = k$ ($M < (p^{\phi^{-1}} q^\phi)^k$: $b \in \{6, 30, 42\}$ for $k = 1$ and $26$ zero-trailing-zero bases $b = 36M$, $2 \le M \le 82$, for $k = 2$) but also asymmetric powers such as $b = 12 = 2^2\cdot 3$, $b = 90 = 2\cdot 3^2\cdot 5$, and $b = 180 = 2^2\cdot 3^2\cdot 5$.
 
-\emph{Regime (2): Single-prime extinction.} Under $(p^\phi q^{\phi^2})^\beta < b < (p^{\phi^2} q^{\phi^3})^\alpha$,~\eqref{eq:lam-pq} gives $\lambda_q < 0 < \lambda_p$. Hence $\max(0, \lambda_q) = 0$, and~\eqref{eq:cD-def} evaluates to
+\emph{Regime (2): $q$-extinct single-prime extinction.} Under $(p^\phi q^{\phi^2})^\beta < b < (p^{\phi^2} q^{\phi^3})^\alpha$,~\eqref{eq:lam-pq} gives $\lambda_q < 0 < \lambda_p$. Hence $\max(0, \lambda_q) = 0$, and~\eqref{eq:cD-def} evaluates to
 \[
   c_D(p, q; b) = \frac{\ln M + \lambda_p \ln p}{\ln b}
   = \frac{\ln(p^\alpha M)}{\ln b} - \frac{\ln p}{\phi^2 \ln p + \phi^3 \ln q}
@@ -566,7 +572,7 @@ Thus $\lambda_p > 0$ iff $b < (p^{\phi^2} q^{\phi^3})^\alpha$, and $\lambda_q > 
 \]
 Evaluating for $(p, q) = (2, 3)$ yields $c_D = 0.624518$ ($\mu \ge 2.14828$) at $b = 60$, $c_D = 0.644894$ ($\mu \ge 2.08040$) at $b = 84$, and $c_D = 0.663367$ ($\mu \ge 2.02247$) at $b = 120$.
 
-\emph{Regime (3): Double-prime extinction.} When $b > \max\bigl((p^{\phi^2} q^{\phi^3})^\alpha, (p^\phi q^{\phi^2})^\beta\bigr)$, both $\lambda_p < 0$ and $\lambda_q < 0$, so $v_p(T_k), v_q(T_k) \to +\infty$ and~\eqref{eq:cD-def} collapses to $c_D(p, q; b) = \frac{\ln M}{\ln b}$. The Roth condition~\eqref{eq:roth-threshold} becomes $\frac{\ln M}{\ln(p^\alpha q^\beta) + \ln M} < \frac{3}{2\sqrt{5}}$, equivalently $M < (p^\alpha q^\beta)^{\frac{3}{2\sqrt{5} - 3}}$. For $(p, q) = (2, 3)$ and $(\alpha, \beta) = (1, 2)$, we have $p^{\phi^2} q^{\phi^3} \approx 644.91$, $(p^\phi q^{\phi^2})^2 \approx 2970.39$ (so $18M > 2970.39 \iff M \ge 166$), and $18^{3/(2\sqrt{5} - 3)} \approx 361.40$ (so $M \le 361$). Counting integers $M \in [166, 361]$ coprime to $6$ yields exactly $66$ bases $b = 18M$ ($M = 167, 169, \dots, 361$), notably $b = 3006$ ($M = 167$, $\mu \ge 2.09933$) and $b = 4518$ ($M = 251$, $\mu \ge 2.04345$).
+\emph{Regime (3): Double-prime extinction.} When $b > \max\bigl((p^{\phi^2} q^{\phi^3})^\alpha, (p^\phi q^{\phi^2})^\beta\bigr)$, both $\lambda_p < 0$ and $\lambda_q < 0$, so $v_p(T_k), v_q(T_k) \to +\infty$ and~\eqref{eq:cD-def} collapses to $c_D(p, q; b) = \frac{\ln M}{\ln b}$. The Roth condition~\eqref{eq:roth-threshold} becomes $\frac{\ln M}{\ln(p^\alpha q^\beta) + \ln M} < \frac{3}{2\sqrt{5}}$, equivalently $M < (p^\alpha q^\beta)^{\frac{3}{2\sqrt{5} - 3}}$. For $(p, q) = (2, 3)$ and $(\alpha, \beta) = (1, 2)$, we have $p^{\phi^2} q^{\phi^3} \approx 644.50$, $(p^\phi q^{\phi^2})^2 \approx 2967.51$ (so $18M > 2967.51 \iff M \ge 165$), and $18^{3/(2\sqrt{5} - 3)} \approx 361.40$ (so $M \le 361$). Counting integers $M \in [165, 361]$ coprime to $6$ yields exactly $66$ bases $b = 18M$ ($M = 167, 169, \dots, 361$), notably $b = 3006$ ($M = 167$, $\mu \ge 2.09933$) and $b = 4518$ ($M = 251$, $\mu \ge 2.04345$).
 
 \emph{Regime (4): Single-prime-dividing-$b$ regime and base-$10$ asymmetry.} When $\gcd(m_1, b) = 1$, $\rad(m_2) \mid b$, and $\lambda_r > 0$ for all $r \mid m_2$, we have
 \[
@@ -581,13 +587,21 @@ Dividing by $\phi = \frac{1+\sqrt{5}}{2}$ gives $\frac{\ln m_1}{\ln m_2} < \frac
 \[
   \frac{\ln m_2}{\ln m_1} > \frac{22}{3\sqrt{5} - 1} = \frac{22(3\sqrt{5} + 1)}{44} = \frac{1 + 3\sqrt{5}}{2} = 3\phi - 1 \approx 3.85410197,
 \]
-proving~\eqref{eq:single-prime-thresh}. For $m_1 = 2$ and prime base $b = q = m_2$, we have $\rho = \phi \log_q 2 + \phi^2 > 1$ (so $\lambda_q = 1 - 1/\rho > 0$ automatically) and $2^{3\phi - 1} \approx 14.46107$, so $q = 13$ fails ($c_D \approx 0.67270$) while every prime $q \ge 17$ succeeds ($c_D(2, 17; 17) \approx 0.66820$, $\mu \ge 2.00784$).
+proving~\eqref{eq:single-prime-thresh}. For $m_1 = 2$ and single-prime base $b = q = m_2$, we have $\rho = \phi \log_q 2 + \phi^2 > 1$ (so $\lambda_q = 1 - 1/\rho > 0$ automatically) and $2^{3\phi - 1} \approx 14.46107$, so $q = 13$ fails ($c_D \approx 0.67270$) while every prime $q \ge 17$ succeeds ($c_D(2, 17; 17) \approx 0.66820$, $\mu \ge 2.00784$).
 
 In base $b = 10$ with $\gcd(m_1, 10) = 1$:
 \begin{itemize}
   \item If $m_2 = 5^t$, then $\lambda_5 = 1 - t/\rho > 0 \iff \phi \ln m_1 + t(\phi^2 \ln 5 - \ln 10) > 0$, which holds for \emph{all} $t \ge 1$ because $\phi^2 \ln 5 - \ln 10 \approx 1.9110 > 0$. Thus every $(m_1, 5^t)$ with $5^t > m_1^{3\phi - 1}$ satisfies~\eqref{eq:roth-threshold} with zero trailing zeros (for $m_1 = 3$, $3^{3\phi - 1} \approx 69.0040$, so $t = 2$ fails while every $t \ge 3$ succeeds, starting with $x_{10}(3, 125)$ giving $c_D \approx 0.66513$, $\mu \ge 2.01712$).
-  \item If $m_2 = 2^t$, then $\lambda_2 = 1 - \frac{t \ln 10}{\phi \ln m_1 + t \phi^2 \ln 2}$ satisfies $\max(0, \lambda_2) \ge 0$, so the prime $5 \mid 10$ alone contributes $\frac{\ln 5}{\ln 10} = \log_{10} 5 \approx 0.698970$ to~\eqref{eq:cD-def}. Hence $c_D(m_1, 2^t; 10) \ge \log_{10} 5 > \frac{3}{2\sqrt{5}}$ for every $m_1$ coprime to $10$ and every $t \ge 1$ (and for large $t$, since $\phi^2 \ln 2 - \ln 10 \approx -0.4879 < 0$, we have $\lambda_2 < 0$ and $c_D = \log_{10} 5$ identically, as at $x_{10}(3, 128)$). \qedhere
+  \item If $m_2 = 2^t$, then $\lambda_2 = 1 - \frac{t \ln 10}{\phi \ln m_1 + t \phi^2 \ln 2}$ satisfies $\max(0, \lambda_2) \ge 0$, so the prime $5 \mid 10$ alone contributes $\frac{\ln 5}{\ln 10} = \log_{10} 5 \approx 0.698970$ to~\eqref{eq:cD-def}. Hence $c_D(m_1, 2^t; 10) \ge \log_{10} 5 > \frac{3}{2\sqrt{5}}$ for every $m_1$ coprime to $10$ and every $t \ge 1$ (and for large $t$, since $\phi^2 \ln 2 - \ln 10 \approx -0.4879 < 0$, we have $\lambda_2 < 0$ and $c_D = \log_{10} 5$ identically, as at $x_{10}(3, 128)$).
 \end{itemize}
+
+\emph{Regime (5): Mirror $p$-extinct single-prime extinction and exhaustiveness.} Symmetrically to Regime~(2), under $(p^{\phi^2} q^{\phi^3})^\alpha < b < (p^\phi q^{\phi^2})^\beta$, equation~\eqref{eq:lam-pq} yields $\lambda_p < 0 < \lambda_q$. Hence $\max(0, \lambda_p) = 0$ and~\eqref{eq:cD-def} evaluates to
+\[
+  c_D(p, q; b) = \frac{\ln M + \lambda_q \ln q}{\ln b}
+  = \frac{\ln(q^\beta M)}{\ln b} - \frac{\ln q}{\phi \ln p + \phi^2 \ln q}
+  = 1 - \frac{\alpha \ln p}{\ln b} - \frac{\ln q}{\phi \ln p + \phi^2 \ln q},
+\]
+proving~\eqref{eq:cD-mirror}. For $(p, q) = (2, 3)$ and $(\alpha, \beta) = (1, 2)$ ($b = 18M$), the mirror window $644.50 < 18M < 2967.51$ corresponds to $36 \le M \le 164$; the $43$ integers $M \in [37, 163]$ coprime to $6$ all satisfy $c_D < \frac{3}{2\sqrt{5}}$, starting at $b = 666 = 2\cdot 3^2\cdot 37$ ($\lambda_2 \approx -0.00507 < 0 < \lambda_3 \approx +0.37376$, $c_D = 1 - \frac{\ln 2}{\ln 666} - \frac{\ln 3}{\phi\ln 2 + \phi^2\ln 3} \approx 0.618575$, $\mu \ge 2.16892$). Similarly, for $(\alpha, \beta) = (1, 3)$ ($b = 54M$), the mirror window $644.50 < 54M < (2^\phi 3^{\phi^2})^3 \approx 161{,}655.05$ gives $12 \le M \le 2{,}993$, yielding exactly $994$ Roth-transcendental bases ($13 \le M \le 2{,}993$, $\gcd(M, 6) = 1$, starting at $b = 702$ with $c_D \approx 0.619431$, $\mu \ge 2.16592$). Finally, for any distinct primes $p, q$ and $b = p^\alpha q^\beta M$ ($\alpha, \beta \ge 1$, $\gcd(M, pq) = 1$), Lemma~\ref{lem:asymptotics-lambda}(3) guarantees $\lambda_p \neq 0$ and $\lambda_q \neq 0$, so $(\operatorname{sgn}\lambda_p, \operatorname{sgn}\lambda_q) \in \{+, -\}^2$ partitions all such bases exhaustively into Regimes~(1) $(+,+)$, (2) $(+,-)$, (5) $(-,+)$, and (3) $(-,-)$.
 \end{proof}
 
 \subsection*{Detailed analysis of the archetype \texorpdfstring{$x_{60}(2, 3)$}{x\_60(2,3)}}
@@ -596,7 +610,7 @@ For $(m_1, m_2, b) = (2, 3, 60)$, we have $\rho = \frac{\phi \ln 2 + \phi^2 \ln 
   \item $v_3(T_k) = F_{k-1} - S_k$ attains its global minimum $-3$ on $5 \le k \le 12$ (hence $C_3 = 3$), vanishes at $k = 14$ ($F_{13} = S_{14} = 233$), and is strictly positive for all $k \ge 15$ (reaching $v_3(T_{25}) = 1{,}082$). Because $v_2(T_k) < 0$ and $v_5(T_k) = -S_k < 0$ for all $k \ge 1$, the first $14$ terms $T_1, \dots, T_{14}$ are \emph{pure unit fractions} $1/D_k$ (e.g.\ $T_{14} = 2^{-322} 5^{-233}$).
   \item Theorem~\ref{thm:classification}(2) gives $c_D(2, 3; 60) = 1 - \frac{\ln 3}{\ln 60} - \frac{\ln 2}{\phi^2 \ln 2 + \phi^3 \ln 3} \approx 0.6245179903$, yielding unconditional $\mu(x_{60}(2, 3)) \ge \frac{3}{\sqrt{5}\, c_D} \approx 2.1482820468$ (and $\frac{3}{2 c_D} \approx 2.4018523457$ along consecutive $\delta_{n-1} = \delta_n = 0$ steps).
 \end{itemize}
-Table~\ref{tab:x60-n25} displays all ten wrap-around indices $9 \le n \le 25$ of $x_{60}(2, 3)$ (with exact reduced denominators $Q_n$ confirmed by Theorem~\ref{thm:exact-den}), showing monotonic convergence toward $2.14828$ (when $\delta_{n-1} = -1$, reaching $2.14780$ at $n = 25$) and $2.40185$ (when $\delta_{n-1} = 0$, reaching $2.39931$ at $n = 21$). Table~\ref{tab:regimes} compiles exact invariants across $21$ representative triples spanning all four regimes, Ridout-only bases, and the coprime base $(3, 7, 10)$.
+Table~\ref{tab:x60-n25} displays all ten wrap-around indices $9 \le n \le 25$ of $x_{60}(2, 3)$ (with exact reduced denominators $Q_n$ confirmed by Theorem~\ref{thm:exact-den}), showing monotonic convergence toward $2.14828$ (when $\delta_{n-1} = -1$, reaching $2.14780$ at $n = 25$) and $2.40185$ (when $\delta_{n-1} = 0$, reaching $2.39931$ at $n = 21$). Table~\ref{tab:regime-map} summarizes the five Roth-transcendental regimes in closed form, and Table~\ref{tab:regimes} compiles exact invariants together with the effective denominator threshold $N_0$ of Theorem~\ref{thm:exact-den} across $23$ representative triples spanning all five regimes, Ridout-only bases, and the coprime base $(3, 7, 10)$.
 
 \begin{table}[ht]
 \centering
@@ -623,39 +637,60 @@ $25$ & $-1$ & $17294$ & $45286$ & $14934.263$ & $32075.853$ & $2.14780$ \\
 
 \begin{table}[ht]
 \centering
-\caption{Diophantine invariants across all four Roth-transcendental regimes, Ridout-only bases, and a coprime base ($1/c_D$ is the $b$-smooth Ridout exponent of $\Sigma_n$; $\mu_{-1} = \frac{3}{\sqrt{5}\, c_D}$ is the unconditional Roth bound; $\mu_0 = \frac{3}{2 c_D}$ is the consecutive wrap-around exponent).}\label{tab:regimes}
+\caption{Summary of the five Roth-transcendental regimes of Theorem~\ref{thm:classification} ($b = p^\alpha q^\beta M$ with $\gcd(M, pq) = 1$ in Regimes~1, 2, 3, 5).}\label{tab:regime-map}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{@{}llrrrrrrl@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llll@{}}
 \toprule
-Regime & $(m_1, m_2; b)$ & $\rho$ & $c_D$ & $1/c_D$ & $\mu_{-1}$ & $\mu_0$ & Trail.\ 0s & Status \\
+Regime & Sign / divisibility condition & Closed form for $c_D$ & Archetype ($\mu_{-1}$) \\
 \midrule
-Optimal ($M=1$) & $(2, 3; 6)$      & $2.2312$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & Yes & Roth ($\mu > 2$) \\
-Optimal ($M=1$) & $(2, 3; 12)$     & $1.6088$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & Yes & Roth ($\mu > 2$) \\
-Optimal ($M>1$) & $(2, 3; 30)$     & $1.1754$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
-Optimal ($M>1$) & $(2, 3; 42)$     & $1.0696$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
-Optimal ($M>1$) & $(2, 3; 90)$     & $0.8884$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
-Optimal ($M>1$) & $(2, 3; 180)$    & $0.7698$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
-Optimal (dec.)  & $(2, 5; 10)$     & $2.3170$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & Yes & Roth ($\mu > 2$) \\
-Optimal ($M>1$) & $(2, 5; 70)$     & $1.2558$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
-Optimal ($M>1$) & $(3, 5; 210)$    & $1.1204$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
+1. Optimal & $\lambda_p > 0,\ \lambda_q > 0$ & $\phi^{-1} \approx 0.618034$ & $(2,3; 30),\ (2,3; 90)$ ($2.17082$) \\
+2. $q$-extinct & $\lambda_q < 0 < \lambda_p$ & $1 - \frac{\beta\ln q}{\ln b} - \frac{\ln p}{\phi^2\ln p + \phi^3\ln q}$ & $(2,3; 60)$ ($2.14828$) \\
+3. Double-extinct & $\lambda_p < 0,\ \lambda_q < 0$ & $\ln M / \ln b$ & $(2,3; 3006)$ ($2.09933$) \\
+4. Single-prime & $\gcd(m_1,b)=1,\ \rad(m_2)\mid b$ & $1 - \frac{\ln m_2}{\phi\ln m_1 + \phi^2\ln m_2}$ & $(3,125; 10),\ (2,17; 17)$ ($2.01712$) \\
+5. $p$-extinct (mirror) & $\lambda_p < 0 < \lambda_q$ & $1 - \frac{\alpha\ln p}{\ln b} - \frac{\ln q}{\phi\ln p + \phi^2\ln q}$ & $(2,3; 666),\ (2,3; 702)$ ($2.16892$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Diophantine invariants and effective denominator threshold $N_0$ (Theorem~\ref{thm:exact-den}) across all five Roth-transcendental regimes, Ridout-only bases, and a coprime base ($1/c_D$ is the $b$-smooth Ridout exponent of $\Sigma_n$; $\mu_{-1} = \frac{3}{\sqrt{5}\, c_D}$; $\mu_0 = \frac{3}{2 c_D}$).}\label{tab:regimes}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llrrrrrrrl@{}}
+\toprule
+Regime & $(m_1, m_2; b)$ & $N_0$ & $\rho$ & $c_D$ & $1/c_D$ & $\mu_{-1}$ & $\mu_0$ & Trail.\ 0s & Status \\
 \midrule
-$q$-extinct     & $(2, 3; 60)$     & $0.9764$ & $0.624518$ & $1.60123$ & $2.14828$ & $2.40185$ & No  & Roth ($\mu > 2$) \\
-$q$-extinct     & $(2, 3; 84)$     & $0.9023$ & $0.644894$ & $1.55064$ & $2.08040$ & $2.32596$ & No  & Roth ($\mu > 2$) \\
-$q$-extinct     & $(2, 3; 120)$    & $0.8350$ & $0.663367$ & $1.50746$ & $2.02247$ & $2.26119$ & No  & Roth ($\mu > 2$) \\
+Optimal ($\alpha{=}\beta, M{=}1$) & $(2, 3; 6)$      & $10$ & $2.2312$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & Yes & Roth ($\mu > 2$) \\
+Optimal ($\alpha{\neq}\beta, M{=}1$) & $(2, 3; 12)$   & $11$ & $1.6088$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & Yes & Roth ($\mu > 2$) \\
+Optimal ($\alpha{=}\beta, M{>}1$) & $(2, 3; 30)$     & $14$ & $1.1754$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
+Optimal ($\alpha{=}\beta, M{>}1$) & $(2, 3; 42)$     & $16$ & $1.0696$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
+Optimal ($\alpha{\neq}\beta, M{>}1$) & $(2, 3; 90)$   & $13$ & $0.8884$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
+Optimal ($\alpha{=}\beta, M{>}1$) & $(2, 3; 180)$    & $12$ & $0.7698$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
+Optimal (dec.)  & $(2, 5; 10)$     & $10$ & $2.3170$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & Yes & Roth ($\mu > 2$) \\
+Optimal ($M{>}1$) & $(2, 5; 70)$   & $13$ & $1.2558$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
+Optimal ($M{>}1$) & $(3, 5; 210)$  & $15$ & $1.1204$ & $0.618034$ & $1.61803$ & $2.17082$ & $2.42705$ & No  & Roth ($\mu > 2$) \\
 \midrule
-Double-extinct  & $(2, 3; 3006)$   & $0.4992$ & $0.639081$ & $1.56475$ & $2.09933$ & $2.34712$ & No  & Roth ($\mu > 2$) \\
-Double-extinct  & $(2, 3; 4518)$   & $0.4750$ & $0.656555$ & $1.52310$ & $2.04345$ & $2.28465$ & No  & Roth ($\mu > 2$) \\
+$q$-extinct (Reg.~2) & $(2, 3; 60)$  & $18$ & $0.9764$ & $0.624518$ & $1.60123$ & $2.14828$ & $2.40185$ & No  & Roth ($\mu > 2$) \\
+$q$-extinct (Reg.~2) & $(2, 3; 84)$  & $15$ & $0.9023$ & $0.644894$ & $1.55064$ & $2.08040$ & $2.32596$ & No  & Roth ($\mu > 2$) \\
+$q$-extinct (Reg.~2) & $(2, 3; 120)$ & $14$ & $0.8350$ & $0.663367$ & $1.50746$ & $2.02247$ & $2.26119$ & No  & Roth ($\mu > 2$) \\
 \midrule
-Single-prime    & $(3, 125; 10)$   & $6.2618$ & $0.665126$ & $1.50348$ & $2.01712$ & $2.25521$ & No  & Roth ($\mu > 2$) \\
-Single-prime    & $(2, 17; 17)$    & $3.0139$ & $0.668203$ & $1.49655$ & $2.00784$ & $2.24483$ & Yes & Roth ($\mu > 2$) \\
-Single-prime    & $(2, 17; 51)$    & $2.1718$ & $0.668203$ & $1.49655$ & $2.00784$ & $2.24483$ & No  & Roth ($\mu > 2$) \\
+$p$-extinct (Reg.~5) & $(2, 3; 666)$ & $24$ & $0.6149$ & $0.618575$ & $1.61662$ & $2.16892$ & $2.42493$ & No  & Roth ($\mu > 2$) \\
+$p$-extinct (Reg.~5) & $(2, 3; 702)$ & $22$ & $0.6100$ & $0.619431$ & $1.61438$ & $2.16592$ & $2.42158$ & No  & Roth ($\mu > 2$) \\
 \midrule
-Ridout-only     & $(2, 3; 10)$     & $1.7362$ & $0.892842$ & $1.12002$ & $1.50266$ & $1.68003$ & No  & Ridout trans. \\
-Ridout-only     & $(2, 3; 100)$    & $0.8681$ & $0.892842$ & $1.12002$ & $1.50266$ & $1.68003$ & No  & Ridout trans. \\
-Ridout-only     & $(3, 128; 10)$   & $6.2887$ & $0.698970$ & $1.43068$ & $1.91945$ & $2.14601$ & No  & Ridout trans. \\
+Double-extinct (Reg.~3) & $(2, 3; 3006)$ & $26$ & $0.4992$ & $0.639081$ & $1.56475$ & $2.09933$ & $2.34712$ & No  & Roth ($\mu > 2$) \\
+Double-extinct (Reg.~3) & $(2, 3; 4518)$ & $18$ & $0.4750$ & $0.656555$ & $1.52310$ & $2.04345$ & $2.28465$ & No  & Roth ($\mu > 2$) \\
 \midrule
-Coprime         & $(3, 7; 10)$     & $2.9845$ & $1.000000$ & $1.00000$ & $1.34164$ & $1.50000$ & No  & Irrational \\
+Single-prime (Reg.~4) & $(3, 125; 10)$ & $12$ & $6.2618$ & $0.665126$ & $1.50348$ & $2.01712$ & $2.25521$ & No  & Roth ($\mu > 2$) \\
+Single-prime (Reg.~4) & $(2, 17; 17)$  & $12$ & $3.0139$ & $0.668203$ & $1.49655$ & $2.00784$ & $2.24483$ & Yes & Roth ($\mu > 2$) \\
+Single-prime (Reg.~4) & $(2, 17; 51)$  & $12$ & $2.1718$ & $0.668203$ & $1.49655$ & $2.00784$ & $2.24483$ & No  & Roth ($\mu > 2$) \\
+\midrule
+Ridout-only     & $(2, 3; 10)$     & $11$ & $1.7362$ & $0.892842$ & $1.12002$ & $1.50266$ & $1.68003$ & No  & Ridout trans. \\
+Ridout-only     & $(2, 3; 100)$    & $11$ & $0.8681$ & $0.892842$ & $1.12002$ & $1.50266$ & $1.68003$ & No  & Ridout trans. \\
+Ridout-only     & $(3, 128; 10)$   & $13$ & $6.2887$ & $0.698970$ & $1.43068$ & $1.91945$ & $2.14601$ & No  & Ridout trans. \\
+\midrule
+Coprime         & $(3, 7; 10)$     & $12$ & $2.9845$ & $1.000000$ & $1.00000$ & $1.34164$ & $1.50000$ & No  & Irrational \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -679,7 +714,11 @@ and is therefore a regular continued-fraction convergent of $x_b(m_1, m_2)$ foll
 Because Theorem~\ref{thm:exact-den} applies verbatim to both $\delta_n = 0$ and $\delta_n = -1$, the condition $\delta_{n-1} = 0$ gives $\log_b Q_n = \frac{2}{\phi}\, c_D L_n + O(n)$, while Lemma~\ref{lem:error-bounds}(2) gives $-\log_b(x_b - R_n) = \phi L_n + O(n)$. Dividing yields~\eqref{eq:comp-exp}, and Legendre's theorem yields convergent membership whenever $\frac{\phi^2}{2 c_D} > 2$.
 \end{proof}
 
-At $n = 16$ ($\delta_{16} = -1, \delta_{15} = 0$), Corollary~\ref{cor:complementary} reproduces to the exact integer convergent $p_{366}/q_{366}$ of $x_{30}(2, 3)$ (followed by the $28$-digit $a_{367}$) and convergent $p_{256}/q_{256}$ of $x_6(2, 3)$ (followed by the $33$-digit $a_{257}$); in $x_{60}(2, 3)$, $n = 13$ ($\delta_{13} = -1, \delta_{12} = 0$) reproduces convergent $p_{102}/q_{102}$ (followed by $a_{103} = 61$), while $n = 18$ produces a $71$-decimal-digit partial quotient.
+At $n = 16$ ($\delta_{16} = -1, \delta_{15} = 0$), Corollary~\ref{cor:complementary} reproduces to the exact integer convergent $p_{366}/q_{366}$ of $x_{30}(2, 3)$ (followed by the $28$-digit $a_{367}$) and convergent $p_{256}/q_{256}$ of $x_6(2, 3)$ (followed by the $33$-digit $a_{257}$); in $x_{60}(2, 3)$, $n = 13$ ($\delta_{13} = -1, \delta_{12} = 0$) reproduces convergent $p_{102}/q_{102}$ (followed by $a_{103} = 61$), while $n = 18$ ($\delta_{18} = -1, \delta_{17} = 0$) reproduces convergent $p_{862}/q_{862}$ ($\mathrm{dec}(q_{862}) = 828$) followed by the $72$-decimal-digit partial quotient $a_{863} = 454688485286\ldots 845537$.
+
+\begin{remark}[Arithmetic shape of the early giant partial quotients of $x_{60}(2, 3)$]\label{rem:27a}
+The two smallest giant partial quotients of $x_{60}(2, 3)$ satisfy the exact identities $27\, a_{59} = 2^{9} 5^{8} - 11$ (i.e.\ $a_{59} = 7{,}407{,}407$) and $27\, a_{77} = 2^{19} 5^{15} - 70$ (i.e.\ $a_{77} = 592{,}592{,}592{,}592{,}590$), both asserted in \texttt{verify\_mult\_fib.py}. Both are partial quotients of the base-$60$ constant (not of a decimal constant); they reflect the interaction of the unit-fraction prefix $T_1, \dots, T_{14}$ (denominators $2^i 5^j$) with the factor $3^3$ in the telescoped numerator. The same shape does not persist beyond $a_{77}$: for the larger giants $a_{377}, a_{509}, a_{553}, a_{643}$ the quantity $27 a$ is not of the form $2^i 5^j - c$ with small $c$.
+\end{remark}
 
 Whenever a five-step wrap-around resonance occurs, a \emph{nested mediant} combining $R_n$ and $R_{n-1}$ triggers a second cascade of five additional term cancellations, collapsing ten consecutive terms down to $T_{n-10}$.
 
@@ -753,7 +792,7 @@ Because $0 < \sum_{k=K+1}^{\infty} T_k < b^{-S_K}$ for every truncation order $K
 \]
 strictly brackets $x_b(m_1, m_2)$. Executing the Euclidean algorithm in parallel on $(N_K, b^{S_K})$ and $(N_K + 1, b^{S_K})$ certifies the maximal guaranteed prefix of regular continued-fraction partial quotients of $x_b(m_1, m_2)$.
 
-Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $13$ certified continued-fraction expansions spanning all four Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms).
+A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}). Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms).
 
 \begin{table}[ht]
 \centering
@@ -779,7 +818,7 @@ $R_{17}$    & Primary ($\delta_{16} = \delta_{17} = 0$) & $642$ & $515$ & $199$ 
 
 \begin{table}[ht]
 \centering
-\caption{Certified continued fractions across $13$ multiplicative Fibonacci concatenations, verified identically by the pure-Python oracle and \texttt{ceexp v1.6.0} (\texttt{strict\_maximal=True}, default backend and \texttt{force\_stdlib()}).}\label{tab:ceexp-certs}
+\caption{Certified continued fractions across $15$ multiplicative Fibonacci concatenations, verified identically by the pure-Python oracle and \texttt{ceexp v1.7.0} (\texttt{strict\_maximal=True}, default backend and \texttt{force\_stdlib()}).}\label{tab:ceexp-certs}
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}llrrrlr@{}}
@@ -787,6 +826,8 @@ $R_{17}$    & Primary ($\delta_{16} = \delta_{17} = 0$) & $642$ & $515$ & $199$ 
 Constant & Regime & $K$ & $S_K$ & Certified terms & Largest PQ (index, dec.\ digits) & \texttt{terms\_sha256[:12]} \\
 \midrule
 $x_{60}(2, 3)$    & $q$-extinct     & $17$ & $971$  & $861$  & $a_{643}$ ($199$ digits) & \texttt{ac255af3f2e2} \\
+$x_{60}(2, 3)$    & $q$-extinct     & $19$ & $2531$ & $3355$ & $a_{643}$ ($199$ digits); $a_{863}$ ($72$ digits) & \texttt{5990a17e45cc} \\
+$x_{666}(2, 3)$   & $p$-extinct (mirror) & $17$ & $614$ & $1004$ & $a_{383}$ ($119$ digits) & \texttt{185c56c55714} \\
 $x_{30}(2, 3)$    & Optimal ($M>1$) & $16$ & $724$  & $694$  & $a_{273}$ ($76$ digits)  & \texttt{4bc038453f75} \\
 $x_{42}(2, 3)$    & Optimal ($M>1$) & $16$ & $662$  & $707$  & $a_{321}$ ($75$ digits)  & \texttt{9d419351e224} \\
 $x_{120}(2, 3)$   & $q$-extinct     & $17$ & $832$  & $1519$ & $a_{399}$ ($50$ digits)  & \texttt{caa07d4acb64} \\
@@ -809,7 +850,7 @@ Every algebraic identity, prime-valuation factorization, Table~\ref{tab:x60-n25}
 \[
   \texttt{python3 papers/multiplicative-fibonacci-concatenations/verify\_mult\_fib.py}.
 \]
-Part~A of the script implements a completely independent pure-Python oracle (zero \texttt{ceexp} imports) using \texttt{fractions.Fraction} and exact parallel Euclidean interval continued fractions; Part~B cross-checks all $13$ constants via \texttt{ceexp.certify\_rational\_interval}~\cite{LP26} under both the default backend (\texttt{gmpy2} when installed) and \texttt{force\_stdlib()}, asserting \texttt{verify\_certificate(..., strict\_maximal=True).ok} and byte-for-byte identical term sequences and SHA-256 digests.
+Part~A of the script implements a completely independent pure-Python oracle (zero \texttt{ceexp} imports) using \texttt{fractions.Fraction} and exact parallel Euclidean interval continued fractions; Part~B cross-checks all $15$ constants via \texttt{ceexp.certify\_rational\_interval}~\cite{LP26sw} under both the default backend (\texttt{gmpy2} when installed) and \texttt{force\_stdlib()}, asserting \texttt{verify\_certificate(..., strict\_maximal=True).ok} and byte-for-byte identical term sequences and SHA-256 digests.
 
 \subsection*{Open Problems}
 Our results leave three concrete Diophantine problems open:
@@ -841,11 +882,23 @@ W.~W.~Adams and J.~L.~Davison,
 Proc.\ Amer.\ Math.\ Soc.\ \textbf{65} (1977), no.~2, 194--198.
 \doi{10.1090/S0002-9939-1977-0441879-4}
 
+\bibitem{Am91}
+M.~Amou,
+\emph{Approximation to certain transcendental decimal fractions by algebraic numbers},
+J.\ Number Theory \textbf{37} (1991), no.~2, 231--241.
+\doi{10.1016/S0022-314X(05)80039-3}
+
 \bibitem{Ba75}
 A.~Baker,
 \emph{Transcendental Number Theory},
 Cambridge University Press, Cambridge, 1975.
 \doi{10.1017/CBO9780511565977}
+
+\bibitem{BK19}
+Y.~Bugeaud and D.~H.~Kim,
+\emph{A new complexity function, repetitions in {S}turmian words, and irrationality exponents of {S}turmian numbers},
+Trans.\ Amer.\ Math.\ Soc.\ \textbf{371} (2019), no.~5, 3281--3308.
+\doi{10.1090/tran/7378}
 
 \bibitem{Bu12}
 Y.~Bugeaud,
@@ -874,13 +927,28 @@ Proc.\ Amer.\ Math.\ Soc.\ \textbf{63} (1977), no.~1, 29--32.
 \bibitem{LP26}
 N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants},
-Zenodo, 2026.
-\doi{10.5281/zenodo.24693622}
+preprint, 2026.
+
+\bibitem{LP26sw}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
+software v1.7.0, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
 
 \bibitem{LP26d}
 N.~Le\'on Parra,
 \emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
 preprint, 2026.
+
+\bibitem{Ma37}
+K.~Mahler,
+\emph{Arithmetische Eigenschaften einer Klasse von Dezimalbr\"uchen},
+Proc.\ Akad.\ Wetensch.\ Amsterdam \textbf{40} (1937), 421--428.
+
+\bibitem{Ni96}
+K.~Nishioka,
+\emph{Mahler Functions and Transcendence},
+Springer-Verlag, Berlin, 1996 (Lecture Notes in Math., no.~1631).
+\doi{10.1007/BFb0093672}
 
 \bibitem{Ri57}
 D.~Ridout,

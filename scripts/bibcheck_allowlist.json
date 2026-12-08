@@ -58,6 +58,13 @@
       "year": 1990,
       "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified against Wiley catalog.",
       "entry_sha256": "955d2ea1ca61732ededac0b4579f7a5773294b3cf7e5756ee9297517dcd59900"
+    },
+    "Ma37": {
+      "author": "K. Mahler",
+      "title": "Arithmetische Eigenschaften einer Klasse von Dezimalbrüchen",
+      "year": 1937,
+      "verified_against": "Proc. Akad. Wetensch. Amsterdam 40 (1937), 421-428 (no Crossref DOI)",
+      "entry_sha256": "827e013d03c161f412d9330ddf8da720ff156dd5758d35684a3e72d7de16d7e5"
     }
   }
 }

@@ -32,7 +32,7 @@ Architecture:
        (Remark 2.3).
 
   Part B (Secondary ceexp Dual-Backend Cross-Check):
-    Certifies 12 constants across all regimes with ceexp.certify_rational_interval
+    Certifies 15 constants across all five regimes with ceexp.certify_rational_interval
     under BOTH the default backend (gmpy2 when available) and force_stdlib(),
     asserting verify_certificate(..., strict_maximal=True).ok, identical terms,
     identical SHA-256 digests, and exact agreement with the pure-Python oracle.
@@ -40,11 +40,15 @@ Architecture:
 Run from repository root:
     python3 papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py
 """
+
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import sys
 import time
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 
@@ -54,7 +58,7 @@ from pathlib import Path
 
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
 ROTH_CD_THRESHOLD = 3.0 / (2.0 * math.sqrt(5.0))  # 0.6708203932499369
-COMPLEMENTARY_CD_THRESHOLD = (PHI**2) / 4.0       # 0.6545084971874737
+COMPLEMENTARY_CD_THRESHOLD = (PHI**2) / 4.0  # 0.6545084971874737
 MEDIANT_CD_THRESHOLD = (55.0 - 2.0 * PHI) / 82.0  # 0.6312674636890270
 
 
@@ -101,8 +105,7 @@ def exact_base_length(m1: int, a: int, m2: int, c: int, b: int) -> tuple[int, in
     """Return exact (m, L) where m = m1^a * m2^c and b^{L-1} <= m < b^L."""
     m = pow(m1, a) * pow(m2, c)
     est = int((a * math.log(m1) + c * math.log(m2)) / math.log(b)) + 1
-    if est < 1:
-        est = 1
+    est = max(est, 1)
     while pow(b, est - 1) > m:
         est -= 1
     while pow(b, est) <= m:
@@ -311,7 +314,10 @@ def check_2_and_3_unified_collapse_and_exact_denominator() -> None:
 
             # Proposition 3.1(1): 4-term collapse
             b_dnm1 = Fraction(1) if ds[n - 1] == 0 else Fraction(1, b)
-            rhs4 = mn * sum(ts[1 : n - 3], Fraction(0)) + b_dnm1 * ((wnm2 + 1) ** 2) * ts[n - 4]
+            rhs4 = (
+                mn * sum(ts[1 : n - 3], Fraction(0))
+                + b_dnm1 * ((wnm2 + 1) ** 2) * ts[n - 4]
+            )
             assert num_n == rhs4
             if ds[n] == 0:
                 assert rn == sum(ts[1 : n + 1], Fraction(0)) - (wnm1 - 1) * ts[n] / mn
@@ -352,11 +358,13 @@ def check_2_and_3_unified_collapse_and_exact_denominator() -> None:
                     if er * ls[k] - ukm2 >= 0:
                         ready = False
                 # Check v_r(w_tilde_n) < v_r(w_{n-1}) < 0
-                v_wtilde = (
-                    er * (ls[n - 1] + ls[n - 2])
-                    - (f1.get(r, 0) * (fib(n - 5) + fib(n - 6)) + f2.get(r, 0) * (fib(n - 4) + fib(n - 5)))
+                v_wtilde = er * (ls[n - 1] + ls[n - 2]) - (
+                    f1.get(r, 0) * (fib(n - 5) + fib(n - 6))
+                    + f2.get(r, 0) * (fib(n - 4) + fib(n - 5))
                 )
-                v_wnm1 = er * ls[n - 1] - (f1.get(r, 0) * fib(n - 5) + f2.get(r, 0) * fib(n - 4))
+                v_wnm1 = er * ls[n - 1] - (
+                    f1.get(r, 0) * fib(n - 5) + f2.get(r, 0) * fib(n - 4)
+                )
                 if not (v_wtilde < v_wnm1 < 0):
                     ready = False
             if not ready:
@@ -380,7 +388,11 @@ def check_2_and_3_unified_collapse_and_exact_denominator() -> None:
                 vr = vp(rem, r)
                 er = fb.get(r, 0)
                 cr = max(
-                    max(0, er * ss[k] - (f1.get(r, 0) * fib(k - 2) + f2.get(r, 0) * fib(k - 1)))
+                    max(
+                        0,
+                        er * ss[k]
+                        - (f1.get(r, 0) * fib(k - 2) + f2.get(r, 0) * fib(k - 1)),
+                    )
                     for k in range(1, n + 1)
                 )
                 assert vr <= cr
@@ -435,7 +447,9 @@ def check_4_archetype_up_to_n25() -> None:
         else:
             e2 = 2 * ss[n - 5] - fib(n - 7)
             e5 = ss[n - 5]
-        e3 = 3 if n != 10 else 4  # At n=10 (pre-asymptotic), v3(w_10)=0 gives extra factor of 3
+        e3 = (
+            3 if n != 10 else 4
+        )  # At n=10 (pre-asymptotic), v3(w_10)=0 gives extra factor of 3
         if n <= 21:
             s_tail = ss[n - 4]
             base_den = pow(60, s_tail)
@@ -466,7 +480,9 @@ def check_4_archetype_up_to_n25() -> None:
 
         # Exact error: (w_{n-1} - 1)/M_n * T_n + T_{n+1} + ...
         # Note T_{n+1}/(T_n/w_{n-2}) < 60^{-(L_n - L_{n-3} - 2)} < 10^{-100} for n >= 15
-        log_tn = (fib(n - 2) * math.log(2.0) + fib(n - 1) * math.log(3.0)) / math.log(60.0) - ss[n]
+        log_tn = (fib(n - 2) * math.log(2.0) + fib(n - 1) * math.log(3.0)) / math.log(
+            60.0
+        ) - ss[n]
         err_factor = (wnm1 - 1) / mn
         log_ef = log60_int(err_factor.numerator) - log60_int(err_factor.denominator)
         log_err_neg = -(log_tn + log_ef)
@@ -482,7 +498,9 @@ def check_4_archetype_up_to_n25() -> None:
         )
         rows_verified += 1
     assert rows_verified == 10
-    print("  PASS: All 10 wrap-around indices (9 <= n <= 25) verified; mu_25 = 2.14780 -> 2.14828.")
+    print(
+        "  PASS: All 10 wrap-around indices (9 <= n <= 25) verified; mu_25 = 2.14780 -> 2.14828."
+    )
 
 
 def check_5_four_regime_classification() -> None:
@@ -493,11 +511,21 @@ def check_5_four_regime_classification() -> None:
     # k = 1: M < 2^{phi^-1} * 3^phi = 9.0789... => M in {1, 5, 7} (b = 6, 30, 42)
     bound_k1 = (2.0 ** (1.0 / PHI)) * (3.0**PHI)
     assert 9.0 < bound_k1 < 10.0
-    opt_k1 = [m for m in range(1, 20) if math.gcd(m, 6) == 1 and compute_constants(2, 3, 6 * m)["c_D"] <= 1.0 / PHI + 1e-12]
+    opt_k1 = [
+        m
+        for m in range(1, 20)
+        if math.gcd(m, 6) == 1
+        and compute_constants(2, 3, 6 * m)["c_D"] <= 1.0 / PHI + 1e-12
+    ]
     assert opt_k1 == [1, 5, 7]
 
     # k = 2: M < bound_k1^2 = 82.426... => 27 integers coprime to 6 in [1, 82]
-    opt_k2 = [m for m in range(1, 90) if math.gcd(m, 6) == 1 and compute_constants(2, 3, 36 * m)["c_D"] <= 1.0 / PHI + 1e-12]
+    opt_k2 = [
+        m
+        for m in range(1, 90)
+        if math.gcd(m, 6) == 1
+        and compute_constants(2, 3, 36 * m)["c_D"] <= 1.0 / PHI + 1e-12
+    ]
     expected_k2 = [m for m in range(1, 83) if math.gcd(m, 6) == 1]
     assert opt_k2 == expected_k2 and len(opt_k2) == 27
 
@@ -541,10 +569,26 @@ def check_5_four_regime_classification() -> None:
 
     # 5e. Print full Table 2 classification summary
     table_cases = [
-        (2, 3, 6), (2, 3, 10), (2, 3, 12), (2, 3, 30), (2, 3, 42), (2, 3, 60),
-        (2, 3, 84), (2, 3, 90), (2, 3, 100), (2, 3, 120), (2, 3, 180),
-        (2, 3, 3006), (2, 3, 4518), (2, 5, 10), (3, 125, 10), (3, 128, 10),
-        (2, 17, 17), (2, 17, 51), (2, 5, 70), (3, 5, 210),
+        (2, 3, 6),
+        (2, 3, 10),
+        (2, 3, 12),
+        (2, 3, 30),
+        (2, 3, 42),
+        (2, 3, 60),
+        (2, 3, 84),
+        (2, 3, 90),
+        (2, 3, 100),
+        (2, 3, 120),
+        (2, 3, 180),
+        (2, 3, 3006),
+        (2, 3, 4518),
+        (2, 5, 10),
+        (3, 125, 10),
+        (3, 128, 10),
+        (2, 17, 17),
+        (2, 17, 51),
+        (2, 5, 70),
+        (3, 5, 210),
     ]
     for m1, m2, b in table_cases:
         c = compute_constants(m1, m2, b)
@@ -557,9 +601,13 @@ def check_5_four_regime_classification() -> None:
     )
 
 
-def check_6_and_7_secondary_families_and_complete_cf_accounting() -> dict[str, tuple[list[int], int, int, int]]:
+def check_6_and_7_secondary_families_and_complete_cf_accounting() -> dict[
+    str, tuple[list[int], int, int, int]
+]:
     """Verify Corollary 6.1, Proposition 6.2, and complete CF accounting of x_60(2,3)."""
-    print("[Check 6 & 7] Secondary families (Sec 6) & Complete CF accounting of x_60(2, 3)")
+    print(
+        "[Check 6 & 7] Secondary families (Sec 6) & Complete CF accounting of x_60(2, 3)"
+    )
     oracle_cache: dict[str, tuple[list[int], int, int, int]] = {}
 
     # 6a. Exact accounting of ALL PQs > 10^3 in x_60(2, 3) (K = 17, S_17 = 971)
@@ -575,7 +623,9 @@ def check_6_and_7_secondary_families_and_complete_cf_accounting() -> dict[str, t
     ws_60: list[Fraction | None] = data_60["w"]  # type: ignore[assignment]
     ds_60: list[int] = data_60["delta"]  # type: ignore[assignment]
 
-    def build_rn(ts: list[Fraction], ws: list[Fraction | None], n: int) -> tuple[Fraction, Fraction]:
+    def build_rn(
+        ts: list[Fraction], ws: list[Fraction | None], n: int
+    ) -> tuple[Fraction, Fraction]:
         wnm1 = ws[n - 1]
         wnm2 = ws[n - 2]
         assert wnm1 is not None and wnm2 is not None
@@ -681,7 +731,9 @@ def check_8_modular_residue_invariance() -> None:
                 checked += 1
             if b % 6 == 0 and n >= 3:
                 assert r1 == 0
-    print(f"  PASS: Verified b^(m_n^k) == b^(m_n) (mod m_n) across {checked} (n, b, k) triples.")
+    print(
+        f"  PASS: Verified b^(m_n^k) == b^(m_n) (mod m_n) across {checked} (n, b, k) triples."
+    )
 
 
 # ===========================================================================
@@ -691,18 +743,20 @@ def check_8_modular_residue_invariance() -> None:
 
 def check_9_ceexp_dual_backend(
     oracle_cache: dict[str, tuple[list[int], int, int, int]],
-) -> None:
-    """Cross-check 12 constants via ceexp under default backend and force_stdlib()."""
+) -> list[dict[str, object]]:
+    """Cross-check 15 constants via ceexp under default backend and force_stdlib()."""
     print("[Check 9] Secondary ceexp dual-backend cross-check (default & force_stdlib)")
     repo_src = Path(__file__).resolve().parent.parent.parent / "src"
     if str(repo_src) not in sys.path:
         sys.path.insert(0, str(repo_src))
 
-    import ceexp  # noqa: PLC0415
-    from ceexp._backend import HAS_GMPY2, force_stdlib  # noqa: PLC0415
+    import ceexp
+    from ceexp._backend import HAS_GMPY2, force_stdlib
 
     specs = [
         ("x_60(2,3)", 2, 3, 60, 17),
+        ("x_60(2,3)@K19", 2, 3, 60, 19),
+        ("x_666(2,3)", 2, 3, 666, 17),
         ("x_30(2,3)", 2, 3, 30, 16),
         ("x_42(2,3)", 2, 3, 42, 16),
         ("x_120(2,3)", 2, 3, 120, 17),
@@ -721,10 +775,13 @@ def check_9_ceexp_dual_backend(
         f"  {'Constant':12s} | {'K':>2} | {'S_K':>4} | {'CF len':>6} | "
         f"{'max PQ idx (dec digits)':>24} | {'terms_sha256[:12]':>17}"
     )
+    rows: list[dict[str, object]] = []
     for name, m1, m2, b, k_terms in specs:
         if name in oracle_cache:
             oracle_pqs, lo, hi, den = oracle_cache[name]
-            sk = compute_sequence_data(m1, m2, b, k_terms, build_fractions=False)["S"][k_terms]  # type: ignore[index]
+            sk = compute_sequence_data(m1, m2, b, k_terms, build_fractions=False)["S"][
+                k_terms
+            ]  # type: ignore[index]
         else:
             lo, hi, den, sk = oracle_bracket(m1, m2, b, k_terms)
             oracle_pqs = oracle_cf_interval(lo, hi, den)
@@ -738,7 +795,9 @@ def check_9_ceexp_dual_backend(
         with force_stdlib():
             cert_std = ceexp.certify_rational_interval("continued_fraction", lo_f, hi_f)
             ver_std = ceexp.verify_certificate(cert_std, strict_maximal=True)
-            assert ver_std.ok, f"Stdlib verification failed for {name}: {ver_std.status}"
+            assert ver_std.ok, (
+                f"Stdlib verification failed for {name}: {ver_std.status}"
+            )
 
         assert cert_def.terms == cert_std.terms
         assert cert_def.terms_sha256 == cert_std.terms_sha256
@@ -746,11 +805,255 @@ def check_9_ceexp_dual_backend(
 
         max_a = max(oracle_pqs)
         max_idx = oracle_pqs.index(max_a)
+        rows.append(
+            {
+                "constant": name,
+                "m1": m1,
+                "m2": m2,
+                "b": b,
+                "K": k_terms,
+                "S_K": sk,
+                "certified_terms": len(oracle_pqs),
+                "max_pq_index": max_idx,
+                "max_pq_digits": len(str(max_a)),
+                "terms_sha256": cert_def.terms_sha256,
+                "strict_maximal": True,
+            }
+        )
         print(
             f"  {name:12s} | {k_terms:2d} | {sk:4d} | {len(oracle_pqs):6d} | "
             f"{f'a[{max_idx}] ({len(str(max_a))}d)':>24} | {cert_def.terms_sha256[:12]:>17}"
         )
-    print(f"  PASS: All {len(specs)} constants certified identically by oracle, default, and stdlib.")
+    print(
+        f"  PASS: All {len(specs)} constants certified identically by oracle, default, and stdlib."
+    )
+    return rows
+
+
+# ===========================================================================
+# PART C: AUDIT ROUND 2 (a_863, 27*a identities, mirror Regime 5, N_0)
+# ===========================================================================
+
+N0_EXPECTED: dict[tuple[int, int, int], int] = {
+    (2, 3, 6): 10,
+    (2, 3, 12): 11,
+    (2, 3, 30): 14,
+    (2, 3, 42): 16,
+    (2, 3, 90): 13,
+    (2, 3, 180): 12,
+    (2, 5, 10): 10,
+    (2, 5, 70): 13,
+    (3, 5, 210): 15,
+    (2, 3, 60): 18,
+    (2, 3, 84): 15,
+    (2, 3, 120): 14,
+    (2, 3, 666): 24,
+    (2, 3, 702): 22,
+    (2, 3, 3006): 26,
+    (2, 3, 4518): 18,
+    (3, 125, 10): 12,
+    (2, 17, 17): 12,
+    (2, 17, 51): 12,
+    (2, 3, 10): 11,
+    (2, 3, 100): 11,
+    (3, 128, 10): 13,
+    (3, 7, 10): 12,
+}
+
+
+def lengths_via_logs(
+    m1: int, m2: int, b: int, kmax: int
+) -> tuple[list[int], list[int]]:
+    """Digit lengths L_k and sums S_k via 80-digit Decimal logarithms (no huge integers).
+
+    Valid for kmax <= 60 (guard digits > 40) whenever (m1, m2) are not both powers of b.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 80
+        lb = Decimal(b).ln()
+        l1 = Decimal(m1).ln() / lb
+        l2 = Decimal(m2).ln() / lb
+        ls = [0]
+        ss = [0]
+        for k in range(1, kmax + 1):
+            val = Decimal(fib(k - 2)) * l1 + Decimal(fib(k - 1)) * l2
+            frac = val - int(val)
+            if frac < Decimal("1e-40") or frac > 1 - Decimal("1e-40"):
+                # m_k is (numerically) an exact power b^n: certify exactly via prime exponents
+                n_exp = int(val.to_integral_value())
+                fa, fc = fib(k - 2), fib(k - 1)
+                primes = (
+                    set(prime_factors(b))
+                    | set(prime_factors(m1))
+                    | set(prime_factors(m2))
+                )
+                for r in primes:
+                    lhs = vp(m1, r) * fa + vp(m2, r) * fc
+                    assert lhs == n_exp * vp(b, r), (m1, m2, b, k)
+                ls.append(n_exp + 1)
+            else:
+                assert Decimal("1e-40") < frac < 1 - Decimal("1e-40"), (m1, m2, b, k)
+                ls.append(int(val) + 1)
+            ss.append(ss[-1] + ls[-1])
+    return ls, ss
+
+
+def effective_n0(m1: int, m2: int, b: int, kmax: int = 40) -> int:
+    """Smallest N_0 >= 6 such that all readiness conditions of Theorem 3.2 hold for k >= N_0 - 5."""
+    c = compute_constants(m1, m2, b)
+    p_plus: dict[int, int] = c["P_plus"]  # type: ignore[assignment]
+    p_minus: set[int] = c["P_minus"]  # type: ignore[assignment]
+    fb, f1, f2 = prime_factors(b), prime_factors(m1), prime_factors(m2)
+    ls, ss = lengths_via_logs(m1, m2, b, kmax)
+    exact = compute_sequence_data(m1, m2, b, 16, build_fractions=False)["L"]
+    assert ls[:17] == exact, (m1, m2, b)
+    last_fail = 0
+    for r, er in p_plus.items():
+        min_t = 10**18
+        for k in range(1, kmax + 1):
+            vtk = f1.get(r, 0) * fib(k - 2) + f2.get(r, 0) * fib(k - 1) - er * ss[k]
+            vwk = (
+                er * ls[k] - (f1.get(r, 0) * fib(k - 4) + f2.get(r, 0) * fib(k - 3))
+                if k >= 3
+                else 0
+            )
+            if not (k >= 3 and vwk >= er + 1 and vtk < min_t and vtk < 0):
+                last_fail = max(last_fail, k)
+            min_t = min(min_t, vtk)
+    for r in p_minus:
+        er = fb.get(r, 0)
+        prev = 10**18
+        for k in range(1, kmax + 1):
+            vwk = (
+                er * ls[k] - (f1.get(r, 0) * fib(k - 4) + f2.get(r, 0) * fib(k - 3))
+                if k >= 3
+                else 0
+            )
+            if not (k >= 4 and vwk < 0 and vwk < prev):
+                last_fail = max(last_fail, k)
+            prev = vwk
+    assert last_fail < kmax - 5, (m1, m2, b, last_fail)
+    return max(6, last_fail + 6)
+
+
+def check_10_audit_round_two() -> dict[str, object]:
+    """Verify the 72-digit a_863, 27*a identities, mirror Regime (5), Regime (1) labels, and N_0."""
+    print("[Check 10] Audit round 2: a_863, 27*a identities, mirror Regime (5), N_0")
+    manifest: dict[str, object] = {}
+
+    # 10a. x_60(2,3) at K = 19: R_18 = p_862/q_862 followed by the 72-digit a_863
+    lo, hi, den, sk = oracle_bracket(2, 3, 60, 19)
+    assert sk == 2531
+    pqs = oracle_cf_interval(lo, hi, den)
+    assert len(pqs) == 3355
+    assert len(str(pqs[863])) == 72
+    convs = oracle_convergents(pqs[:870])
+    p862, q862 = convs[862]
+    data = compute_sequence_data(2, 3, 60, 18, build_fractions=True)
+    ts: list[Fraction] = data["T"]  # type: ignore[assignment]
+    ws: list[Fraction | None] = data["w"]  # type: ignore[assignment]
+    ds: list[int] = data["delta"]  # type: ignore[assignment]
+    assert (ds[18], ds[17]) == (-1, 0)
+    w17, w16 = ws[17], ws[16]
+    assert w17 is not None and w16 is not None
+    m18 = w17 * w16 + w17 - 1
+    r18 = sum(ts[1:18], Fraction(0)) + ts[17] / m18
+    assert (r18.numerator, r18.denominator) == (p862, q862)
+    assert len(str(q862)) == 828
+    manifest["a_863_digits"] = 72
+    manifest["q_862_digits"] = 828
+
+    # 10b. 27*a identities for the two smallest giants of x_60(2,3)
+    assert 27 * pqs[59] == 2**9 * 5**8 - 11
+    assert 27 * pqs[77] == 2**19 * 5**15 - 70
+
+    # 10c. Regime (1) labels b = 12 = 2^2 3, b = 90 = 2 3^2 5, 180 (alpha != beta), c_D = phi^-1
+    for b in (12, 90, 180):
+        cdv = compute_constants(2, 3, b)
+        assert abs(cdv["c_D"] - 1.0 / PHI) < 1e-12  # type: ignore[operator]
+        assert all(v > 0 for v in cdv["lams"].values())  # type: ignore[attr-defined]
+
+    # 10d. Mirror Regime (5): b = 666 and counts of Roth bases
+    c666 = compute_constants(2, 3, 666)
+    lams666: dict[int, float] = c666["lams"]  # type: ignore[assignment]
+    assert lams666[2] < 0 < lams666[3]
+    mirror = (
+        1
+        - math.log(2) / math.log(666)
+        - math.log(3) / (PHI * math.log(2) + PHI**2 * math.log(3))
+    )
+    assert abs(c666["c_D"] - mirror) < 1e-12  # type: ignore[operator]
+    assert abs(c666["c_D"] - 0.618575) < 5e-7 and abs(c666["mu_A"] - 2.16892) < 5e-6  # type: ignore[operator]
+
+    def mirror_roth(base_mult: int, mmax: int) -> list[int]:
+        out = []
+        for m in range(1, mmax):
+            if math.gcd(m, 6) != 1:
+                continue
+            cc = compute_constants(2, 3, base_mult * m)
+            lm: dict[int, float] = cc["lams"]  # type: ignore[assignment]
+            if lm[2] < 0 < lm[3] and cc["mu_A"] > 2.0:  # type: ignore[operator]
+                out.append(m)
+        return out
+
+    m18 = mirror_roth(18, 400)
+    m54 = mirror_roth(54, 4000)
+    assert len(m18) == 43 and (m18[0], m18[-1]) == (37, 163)
+    assert len(m54) == 994 and (m54[0], m54[-1]) == (13, 2993)
+    assert abs(compute_constants(2, 3, 702)["mu_A"] - 2.16592) < 5e-6  # type: ignore[operator]
+    manifest["mirror_bases_18M"] = len(m18)
+    manifest["mirror_bases_54M"] = len(m54)
+
+    # 10e. Exhaustiveness for (p, q) = (2, 3), b = 2^a 3^c M: no boundary lambda = 0 (all signs strict)
+    for a_ in (1, 2, 3):
+        for c_ in (1, 2, 3):
+            for m in (1, 5, 7, 11, 13, 17, 19, 23, 25, 29, 31, 37):
+                lm = compute_constants(2, 3, 2**a_ * 3**c_ * m)["lams"]
+                assert lm[2] != 0 and lm[3] != 0  # type: ignore[index]
+
+    # 10f. Effective N_0 for 23 triples
+    n0_table = {}
+    for triple, expected in N0_EXPECTED.items():
+        got = effective_n0(*triple)
+        assert got == expected, (triple, got, expected)
+        n0_table["%d,%d;%d" % triple] = got
+    manifest["N0"] = n0_table
+    print(
+        f"  PASS: a_863 has 72 digits and R_18 = p_862/q_862; 27a identities; b = 12, 90, 180 optimal; "
+        f"mirror b = 666 (43 + 994 bases); N_0 verified for {len(n0_table)} triples."
+    )
+    return manifest
+
+
+MANIFEST_NAME = "paper11_certificates.json"
+
+
+def finalize_manifest(
+    rows: list[dict[str, object]], extra: dict[str, object], write: bool
+) -> None:
+    """Compare (or with --write-manifest, write) the deterministic certificate manifest."""
+    import ceexp
+
+    manifest = {
+        "paper": "multiplicative-fibonacci-concatenations",
+        "ceexp_version": ceexp.__version__,
+        "certificates": rows,
+        **extra,
+    }
+    blob = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    path = Path(__file__).resolve().parent / MANIFEST_NAME
+    if write:
+        path.write_text(blob, encoding="utf-8")
+        print(
+            f"  Wrote {MANIFEST_NAME} (sha256 {hashlib.sha256(blob.encode()).hexdigest()})"
+        )
+    else:
+        assert path.read_text(encoding="utf-8") == blob, (
+            f"{MANIFEST_NAME} out of date; run with --write-manifest"
+        )
+        print(
+            f"  PASS: {MANIFEST_NAME} matches (sha256 {hashlib.sha256(blob.encode()).hexdigest()[:16]})"
+        )
 
 
 def main() -> int:
@@ -764,7 +1067,9 @@ def main() -> int:
     check_5_four_regime_classification()
     oracle_cache = check_6_and_7_secondary_families_and_complete_cf_accounting()
     check_8_modular_residue_invariance()
-    check_9_ceexp_dual_backend(oracle_cache)
+    rows = check_9_ceexp_dual_backend(oracle_cache)
+    extra = check_10_audit_round_two()
+    finalize_manifest(rows, extra, write="--write-manifest" in sys.argv)
     print("=" * 78)
     print(f"ALL CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
     print("=" * 78)
