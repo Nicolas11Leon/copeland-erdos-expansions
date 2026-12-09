@@ -19,6 +19,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import sys
 import time
 from decimal import Decimal, localcontext
@@ -45,6 +46,7 @@ from ceexp import __version__ as _CEEXP_VERSION  # noqa: E402
 
 CERT_JSON_PATH = _HERE / "paper9_certificates.json"
 MANIFEST_JSON_PATH = _HERE / "paper9_data_manifest.json"
+README_PATH = _HERE / "README.md"
 SEED = 20261207
 SIGMADELTA_N = 100_000
 SIGMADELTA_FFT_N = 65_536
@@ -254,11 +256,13 @@ def welch_psd_binned(
     seg_len: int = 4096,
     hop: int = 2048,
     n_bins: int = 20,
+    b: int = 1,
 ) -> dict[str, Any]:
-    """Compute Hann-windowed Welch PSD at b=1, binned on log-spaced frequencies.
+    """Compute Hann-windowed Welch PSD, binned on log-spaced frequencies.
 
-    Returns binned coordinates (omega, S_theory, S_emp), log-log R^2 vs
-    S_e(omega) = (1 - cos(omega))/6, and low-frequency slope alpha (omega <= 0.5).
+    Removes the global mean (not per-segment means, whose telescoping sums at
+    b=1 would inject an O(1) low-frequency leakage term) and compares against
+    S_e(omega) = (b^2 + 1 - 2*b*cos(omega)) / 12.
     """
     hann = [0.5 * (1.0 - math.cos(2.0 * math.pi * n / seg_len)) for n in range(seg_len)]
     norm = sum(w * w for w in hann)
@@ -291,7 +295,9 @@ def welch_psd_binned(
         if sub:
             w_mean = sum(w for w, _ in sub) / len(sub)
             p_mean = sum(p for _, p in sub) / len(sub)
-            th_mean = sum((1.0 - math.cos(w)) / 6.0 for w, _ in sub) / len(sub)
+            th_mean = sum(
+                (b * b + 1.0 - 2.0 * b * math.cos(w)) / 12.0 for w, _ in sub
+            ) / len(sub)
             bins.append(
                 {
                     "omega": float(f"{w_mean:.6f}"),
@@ -300,16 +306,16 @@ def welch_psd_binned(
                 }
             )
 
-    l_emp = [math.log10(b["s_emp"]) for b in bins]
-    l_th = [math.log10(b["s_theory"]) for b in bins]
+    l_emp = [math.log10(item["s_emp"]) for item in bins]
+    l_th = [math.log10(item["s_theory"]) for item in bins]
     m_th = sum(l_th) / len(l_th)
     ss_res = sum((a - t) ** 2 for a, t in zip(l_emp, l_th))
     ss_tot = sum((t - m_th) ** 2 for t in l_th)
     r2_log = 1.0 - ss_res / ss_tot if ss_tot > 1e-18 else 1.0
 
-    low = [b for b in bins if b["omega"] <= 0.5]
-    xs = [math.log(b["omega"]) for b in low]
-    ys = [math.log(b["s_emp"]) for b in low]
+    low = [item for item in bins if item["omega"] <= 0.5]
+    xs = [math.log(item["omega"]) for item in low]
+    ys = [math.log(item["s_emp"]) for item in low]
     mx = sum(xs) / len(xs)
     my = sum(ys) / len(ys)
     alpha = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum(
@@ -579,7 +585,10 @@ def verify_theorem1_duality_and_injectivity() -> None:
 
 
 def compute_sigmadelta_table_data() -> tuple[
-    dict[str, float], list[dict[str, Any]], dict[str, Any]
+    dict[str, float],
+    list[dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
 ]:
     """Deterministically generate Table 1 (tab:sigmadelta), Welch PSD, and trap metrics.
 
@@ -619,7 +628,8 @@ def compute_sigmadelta_table_data() -> tuple[
     ]
 
     rows: list[dict[str, Any]] = []
-    welch_series: dict[str, dict[str, Any]] = {}
+    welch_b1: dict[str, dict[str, Any]] = {}
+    welch_b2: dict[str, dict[str, Any]] = {}
     trap_info: dict[str, float] = {
         "r2_float64": round(r2_f64, 4),
         "rho1_r_float64": round(rho1_r_f64, 4),
@@ -630,13 +640,15 @@ def compute_sigmadelta_table_data() -> tuple[
         rho2_u = sample_autocorr(u, 2)
         c1, _, e1 = run_carry_chain_float(u, 1, 0.0)
         if name in ("sqrt(p_k)", "weyl_linear"):
-            welch_series[name] = welch_psd_binned(e1)
+            welch_b1[name] = welch_psd_binned(e1, b=1)
         v1, se1, r_cnt1 = nonoverlapping_window_var(e1, L)
         assert r_cnt1 == SIGMADELTA_R
         if name == "weyl_linear":
             c2, e2 = c_weyl_b2, e_weyl_b2
         else:
             c2, _, e2 = run_carry_chain_float(u, 2, 0.0)
+        if name in ("sqrt(p_k)", "weyl_linear"):
+            welch_b2[name] = welch_psd_binned(e2, b=2)
         v2, se2, r_cnt2 = nonoverlapping_window_var(e2, L)
         assert r_cnt2 == SIGMADELTA_R
 
@@ -698,13 +710,14 @@ def compute_sigmadelta_table_data() -> tuple[
                     "se_w100_b2": round(se2, 2) if show_v2 else None,
                 }
             )
-    return trap_info, rows, welch_series
+    return trap_info, rows, welch_b1, welch_b2
 
 
 def verify_theorem2_and_theorem3(
     trap_info: dict[str, float],
     rows: list[dict[str, Any]],
-    welch_series: dict[str, dict[str, Any]],
+    welch_b1: dict[str, dict[str, Any]],
+    welch_b2: dict[str, dict[str, Any]],
 ) -> None:
     """Verify Theorems 2 & 3: algebraic laws, exact Weyl state, float64 trap, and Table 1."""
     print("\n" + "=" * 74)
@@ -865,7 +878,7 @@ def verify_theorem2_and_theorem3(
         f"(R={SIGMADELTA_R} non-overlapping L={SIGMADELTA_L} windows; Var(W_100^(2)) ~ 8.67)."
     )
     for key in ("sqrt(p_k)", "weyl_linear"):
-        w_info = welch_series[key]
+        w_info = welch_b1[key]
         assert w_info["r2_log"] > 0.999, (
             f"Welch log-R2 failed for {key}: {w_info['r2_log']}"
         )
@@ -875,6 +888,22 @@ def verify_theorem2_and_theorem3(
         print(
             f"  [EMP]   Welch PSD (b=1, {w_info['n_segments']}x{w_info['seg_len']}, 50% overlap) "
             f"{key:<11s}: log-R^2={w_info['r2_log']:.6f}, alpha={w_info['alpha']:.4f}."
+        )
+    for key in ("sqrt(p_k)", "weyl_linear"):
+        w2_info = welch_b2[key]
+        assert w2_info["r2_log"] > 0.96, (
+            f"Welch b=2 log-R2 failed for {key}: {w2_info['r2_log']}"
+        )
+        assert abs(w2_info["alpha"]) < 0.15, (
+            f"Welch b=2 slope not flat for {key}: {w2_info['alpha']}"
+        )
+        assert w2_info["bins"][0]["s_emp"] > 0.05, (
+            f"Welch b=2 low-freq floor missing for {key}: {w2_info['bins'][0]['s_emp']}"
+        )
+        print(
+            f"  [EMP]   Welch PSD (b=2, {w2_info['n_segments']}x{w2_info['seg_len']}, 50% overlap) "
+            f"{key:<11s}: log-R^2={w2_info['r2_log']:.6f}, alpha={w2_info['alpha']:.4f} "
+            f"(non-hyperuniform S_e(0)=1/12)."
         )
 
 
@@ -987,6 +1016,20 @@ def compute_ceexp_certificates() -> dict[str, Any]:
     }
 
 
+def _assert_readme_sha256(artifact_path: Path) -> str:
+    """Assert that README.md records the exact SHA-256 of artifact_path."""
+    assert README_PATH.is_file(), f"Missing README: {README_PATH}"
+    actual_sha = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+    readme_text = README_PATH.read_text(encoding="utf-8")
+    pattern = rf"^\|\s*`{re.escape(artifact_path.name)}`\s*\|\s*`([0-9a-f]{{64}})`\s*\|"
+    match = re.search(pattern, readme_text, flags=re.MULTILINE)
+    assert match is not None and match.group(1) == actual_sha, (
+        f"README.md sha256 mismatch for {artifact_path.name}: "
+        f"{match.group(1) if match else None} != {actual_sha}"
+    )
+    return actual_sha
+
+
 def verify_proposition4_and_algebraic_certs(
     computed_certs: dict[str, Any],
 ) -> None:
@@ -1035,6 +1078,7 @@ def verify_proposition4_and_algebraic_certs(
         assert c_comm.terms == c_live.terms
         assert c_comm.terms_sha256 == c_live.terms_sha256
         assert c_comm.interval_sha256 == c_live.interval_sha256
+    _assert_readme_sha256(CERT_JSON_PATH)
     print(
         f"  [EXACT] All 8 committed certificates in {CERT_JSON_PATH.name} match default & stdlib bit-for-bit."
     )
@@ -1095,7 +1139,7 @@ def verify_theorem5_block_polynomial() -> None:
 
 
 def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
-    """Verify Theorem 6, closed-form Z_cyc families, odd d <= 999, and polygons d=2..5."""
+    """Verify Theorem 6, unconditional odd-d non-vanishing CRT/LTE factors (d <= 2001), and polygons d=2..5."""
     print("\n" + "=" * 74)
     print("[THEOREM 6] Complete Symmetry Trichotomy & Closed-Form Z_cyc Families")
     print("=" * 74)
@@ -1171,9 +1215,13 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
             assert abs(z_cyc) > 0.05
             odd_beams += 1
 
-    # Verify non-vanishing |Z_cyc| > 0 for all odd 3 <= d <= 2001
+    # Verify non-vanishing |Z_cyc| > 0, CRT factorization, and LTE local factors
+    # L_q = q^{e-1}(1 + k_q * eta_q) for all odd 3 <= d <= 2001
     min_abs_z = 1e9
     min_d = -1
+    local_factors_checked = 0
+    min_local_inner = 1e9
+    min_local_info = (-1, -1, -1, -1)
     for d in range(3, 2002, 2):
         n = d + 1
         R = radical(n)
@@ -1183,10 +1231,61 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
             for m in range(M_d)
         )
         az = abs(z_cyc)
-        assert az > 0.005, f"|Z_cyc| collapsed at odd d={d}: {az}"
+        a_max = n.bit_length() - 1
+        dyn_thresh = 2.0 * math.sin(math.pi / (1 << a_max))
+        assert az >= dyn_thresh * (1.0 - 1e-11), (
+            f"|Z_cyc| below 2*sin(pi/2^{a_max}) at odd d={d}: {az} < {dyn_thresh}"
+        )
         if az < min_abs_z:
             min_abs_z = az
             min_d = d
+
+        a = 0
+        u = n
+        while u % 2 == 0:
+            u //= 2
+            a += 1
+        alpha = pow(u, -1, 1 << a)
+        s_even = (1 << (a - 1)) * (1.0 - cmath.exp(-2j * math.pi * alpha / (1 << a)))
+        assert abs(s_even) > 1e-9
+        prod_crt = s_even
+        for q, e in prime_power_factors(u):
+            qe = q**e
+            gamma = pow(n // qe, -1, qe)
+            for y in range(qe):
+                if y % q == 0:
+                    assert pow(y, n, qe) == 0
+                else:
+                    assert pow(y, n, qe) == pow(y % q, n, qe)
+            kq = math.gcd(n, q - 1)
+            assert kq >= 2 and kq % 2 == 0
+            im_counts: dict[int, int] = {}
+            for y in range(1, q):
+                w = pow(y, n, qe)
+                im_counts[w] = im_counts.get(w, 0) + 1
+            assert len(im_counts) * kq == q - 1
+            assert all(cnt == kq for cnt in im_counts.values())
+            eta_q = sum(
+                cmath.exp(-2j * math.pi * ((gamma * w) % qe) / qe) for w in im_counts
+            )
+            inner = 1.0 + kq * eta_q
+            abs_inner = abs(inner)
+            assert abs_inner > 0.01, (
+                f"Local factor |1+k_q*eta_q| collapsed at d={d}, q={q}: {abs_inner}"
+            )
+            if abs_inner < min_local_inner:
+                min_local_inner = abs_inner
+                min_local_info = (d, q, e, kq)
+            lq_direct = sum(
+                cmath.exp(-2j * math.pi * ((gamma * pow(y, n, qe)) % qe) / qe)
+                for y in range(qe)
+            )
+            lq_lte = (q ** (e - 1)) * inner
+            assert abs(lq_direct - lq_lte) < 1e-9
+            prod_crt *= lq_lte
+            local_factors_checked += 1
+        z_crt = (M_d / n) * prod_crt
+        assert abs(z_cyc - z_crt) < 1e-8, f"CRT product mismatch at d={d}"
     assert min_d == 1023 and abs(min_abs_z - 2.0 * math.sin(math.pi / 1024.0)) < 1e-12
 
     # Verify infinite family 1: n = 2*q (q odd prime, d = 2q-1) -> |Z_cyc| = sqrt(q)
@@ -1239,7 +1338,12 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
         f"and {pow2_checked} powers 2^a<=1024 (|Z|=2sin(pi/2^a));"
     )
     print(
-        f"          |Z_cyc| > 0 verified for all odd 3<=d<=2001 (min={min_abs_z:.6f} at d={min_d}=2^10-1)."
+        f"          |Z_cyc| >= 2*sin(pi/2^floor(log2(d+1))) verified for all odd 3<=d<=2001 "
+        f"(min={min_abs_z:.6f} at d={min_d}=2^10-1);"
+    )
+    print(
+        f"          CRT + LTE L_q = q^(e-1)*(1+k_q*eta_q) verified across {local_factors_checked} odd local factors "
+        f"(min |1+k_q*eta_q|={min_local_inner:.6f} at d={min_local_info[0]}, q={min_local_info[1]}, k_q={min_local_info[3]})."
     )
 
     # Actual unit-step polygons for d = 2, 3, 4, 5
@@ -1477,7 +1581,8 @@ def verify_theorem7_euler_maclaurin_and_zeta_lock(
 def build_data_manifest(
     trap_info: dict[str, float],
     tab_sigmadelta: list[dict[str, Any]],
-    welch_series: dict[str, dict[str, Any]],
+    welch_b1: dict[str, dict[str, Any]],
+    welch_b2: dict[str, dict[str, Any]],
     tab_stars: list[dict[str, Any]],
     thm7_checks: dict[str, dict[str, float]],
 ) -> dict[str, Any]:
@@ -1495,7 +1600,8 @@ def build_data_manifest(
         },
         "float64_trap": trap_info,
         "tab_sigmadelta": tab_sigmadelta,
-        "welch_psd_b1": welch_series,
+        "welch_psd_b1": welch_b1,
+        "welch_psd_b2": welch_b2,
         "tab_stars": tab_stars,
         "theorem7_checks": thm7_checks,
     }
@@ -1507,7 +1613,7 @@ def build_data_manifest(
 
 
 def verify_manifest(live_manifest: dict[str, Any]) -> None:
-    """Verify committed paper9_data_manifest.json matches live computation and SHA-256."""
+    """Verify committed paper9_data_manifest.json matches live computation, SHA-256, and README."""
     assert MANIFEST_JSON_PATH.is_file(), f"Missing manifest: {MANIFEST_JSON_PATH}"
     committed = json.loads(MANIFEST_JSON_PATH.read_text(encoding="utf-8"))
     check_copy = {k: v for k, v in committed.items() if k != "manifest_sha256"}
@@ -1516,8 +1622,10 @@ def verify_manifest(live_manifest: dict[str, Any]) -> None:
     ).hexdigest()
     assert committed["manifest_sha256"] == recomputed_sha
     assert committed == live_manifest, "Data manifest mismatch vs committed JSON!"
+    file_sha = _assert_readme_sha256(MANIFEST_JSON_PATH)
     print(
-        f"  [EXACT] Committed {MANIFEST_JSON_PATH.name} verified (sha256={recomputed_sha[:16]}...)."
+        f"  [EXACT] Committed {MANIFEST_JSON_PATH.name} & README sha256 verified "
+        f"(content={recomputed_sha[:12]}..., file={file_sha[:12]}...)."
     )
 
 
@@ -1536,8 +1644,8 @@ def main(argv: list[str] | None = None) -> None:
     print("Paper 9 Self-Contained Verification Suite (stdlib + ceexp)")
 
     verify_theorem1_duality_and_injectivity()
-    trap_info, sd_rows, welch_series = compute_sigmadelta_table_data()
-    verify_theorem2_and_theorem3(trap_info, sd_rows, welch_series)
+    trap_info, sd_rows, welch_b1, welch_b2 = compute_sigmadelta_table_data()
+    verify_theorem2_and_theorem3(trap_info, sd_rows, welch_b1, welch_b2)
 
     computed_certs = compute_ceexp_certificates()
     if args.write_artifacts:
@@ -1554,7 +1662,7 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     manifest = build_data_manifest(
-        trap_info, sd_rows, welch_series, tab_stars_rows, thm7_checks
+        trap_info, sd_rows, welch_b1, welch_b2, tab_stars_rows, thm7_checks
     )
     if args.write_artifacts:
         MANIFEST_JSON_PATH.write_text(

@@ -74,7 +74,7 @@ Building on Papers~1 and~6~\cite{LP26,LP26f}, we investigate coupled root remain
   \item When the fractional $d$-th roots $\{\sqrt[d]{n}\}$ drive unit-step cumulative-angle polygons in $\C$, why does $d = 2$ produce a tightly locked six-pointed star ($C_6$ symmetry), and what exact geometric law governs arbitrary degree $d \ge 2$?
 \end{enumerate}
 
-Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime $\approx 9$--$10\,\mathrm{s}$ on a laptop CPU).
+Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime $\approx 10$--$11\,\mathrm{s}$ on a laptop CPU).
 
 \part{Retrospective Sigma--Delta Duality and Class-I Hyperuniformity}
 
@@ -226,28 +226,40 @@ Setting $b = 1$ annihilates $(b-1)^2$ and leaves $\Var(W_L^{(1)}) = 1/6$ identic
 
 Empirically on $N = 100{,}000$ terms ($R = 1{,}000$ non-overlapping windows of length $L = 100$, Table~\ref{tab:sigmadelta}), all six driving sequences yield $\Var(W_{100}^{(1)}) \in [0.1594, 0.1739]$ (matching $1/6 \approx 0.1667$, with $\mathrm{SE} \approx 0.0062$), whereas at $b = 2$ all six sequences yield $\Var(W_{100}^{(2)}) \in [8.13, 8.86]$ with $\mathrm{SE} \in [0.37, 0.42]$ (all within $1.5\,\mathrm{SE}$ of $100/12 + 1/3 \approx 8.67$), and low-frequency spectral exponents $\alpha \in [1.9317, 2.1021]$ ($N_{\mathrm{fft}} = 65{,}536$).
 
-To resolve the low-frequency $\omega \to 0^+$ regime directly without single-periodogram variance, Figure~\ref{fig:welch-psd} displays the Hann-windowed Welch power spectral density ($47$ segments of length $4{,}096$ with $50\%$ overlap, averaged into $20$ log-spaced bins) for $b = 1$ under $\{\sqrt{p_k}\}$ and $\{k\varphi\}$ ($\{k\varphi\} = \{k\varphi^{-1}\}$). Both deterministic driving sequences track the exact spectrum $S_e(\omega) = (1 - \cos\omega)/6 \sim \omega^2/12$ across more than six decades of spectral power ($R^2_{\log} = 0.999766$, $\alpha = 2.0060$ for $\{\sqrt{p_k}\}$; $R^2_{\log} = 0.999555$, $\alpha = 1.9615$ for $\{k\varphi\}$). This matches the classical first-order $\Sigma\Delta$ quantization noise spectrum of Gray~\cite{Gr90} and Daubechies--DeVore~\cite{DD03}: when the quantizer error is modeled as white noise of variance $\Delta^2/12$ ($\Delta = 1$), the noise-transfer filter $(1 - z^{-1})$ yields $S_e(\omega) = \frac{1}{6}(1-\cos\omega) \sim \frac{1}{12}\omega^2$ (whereas $k$-th order $\Sigma\Delta$ loops~\cite{Gr90,DD03} produce $\omega^{2k}$ shaping). In oversampled bandlimited reconstruction~\cite{DD03}, this $\omega^2$ suppression in $[0, \pi/\lambda]$ produces $O(\lambda^{-3/2})$ $L^2$ error; in the present arithmetic setting, the same spectral null at $\omega = 0$ manifests in real space as Class-I hyperuniformity $\Var(W_L^{(1)}) = 1/6 = O(1)$.
+To resolve the low-frequency $\omega \to 0^+$ regime directly without single-periodogram variance, Figure~\ref{fig:welch-psd} displays the Hann-windowed Welch power spectral density over $47$ segments of length $4{,}096$ with $50\%$ overlap, averaged into $20$ log-spaced bins (global mean removed; per-segment detrending would inject an $O(1)$ leakage term at the lowest bins because segment sums of $e_k$ telescope), contrasting $b = 1$ under $\{\sqrt{p_k}\}$ and $\{k\varphi\}$ ($\{k\varphi\} = \{k\varphi^{-1}\}$) against Model~B ($b = 2$) under $\{\sqrt{p_k}\}$. At $b = 1$, both deterministic driving sequences track $S_e(\omega) = (1 - \cos\omega)/6 \sim \omega^2/12$ across more than six decades of spectral power ($R^2_{\log} = 0.999766$, $\alpha = 2.0060$ for $\{\sqrt{p_k}\}$; $R^2_{\log} = 0.999555$, $\alpha = 1.9615$ for $\{k\varphi\}$), whereas at $b = 2$ the spectrum follows $S_e(\omega) = (5 - 4\cos\omega)/12$ and saturates at the non-hyperuniform low-frequency plateau $S_e(0) = 1/12$ ($R^2_{\log} = 0.991506$, $\alpha = 0.0358$ for $\{\sqrt{p_k}\}$; similarly $R^2_{\log} = 0.971237$, $\alpha = 0.0612$ for $\{k\varphi\}$). This matches the classical first-order $\Sigma\Delta$ quantization noise spectrum of Gray~\cite{Gr90} and Daubechies--DeVore~\cite{DD03}: when the quantizer error is modeled as white noise of variance $\Delta^2/12$ ($\Delta = 1$), the noise-transfer filter $(1 - z^{-1})$ yields $S_e(\omega) = \frac{1}{6}(1-\cos\omega) \sim \frac{1}{12}\omega^2$ (whereas $k$-th order $\Sigma\Delta$ loops~\cite{Gr90,DD03} produce $\omega^{2k}$ shaping). In oversampled bandlimited reconstruction over $[0, \pi/\lambda]$, under the additive white-noise model, this $\omega^2$ suppression yields $O(\lambda^{-3/2})$ RMS error, while~\cite{DD03} prove deterministic $O(\lambda^{-k})$ bounds for $k$-th order schemes; in the present arithmetic setting, the same spectral null at $\omega = 0$ manifests in real space as Class-I hyperuniformity $\Var(W_L^{(1)}) = 1/6 = O(1)$, making $\{\sqrt{p_k}\}$ and $\{k\varphi\}$ natural parameter-free deterministic test signals for first-order $\Sigma\Delta$ modulators.
 
 \begin{figure}[ht]
 \centering
 \begin{tikzpicture}
 \begin{loglogaxis}[
   width=0.84\textwidth,
-  height=5.6cm,
+  height=6.0cm,
   xlabel={Angular frequency $\omega$},
   ylabel={Power spectral density $S_e(\omega)$},
   xmin=0.0012, xmax=3.5,
-  ymin=1e-7, ymax=0.6,
+  ymin=1e-7, ymax=1.5,
   grid=both,
   minor grid style={gray!15},
   major grid style={gray!30},
-  legend pos=north west,
-  legend style={font=\footnotesize, draw=gray!50, fill=white, fill opacity=0.85, text opacity=1},
+  legend pos=south east,
+  legend style={font=\footnotesize, draw=gray!50, fill=white, fill opacity=0.9, text opacity=1},
   tick label style={font=\footnotesize},
   label style={font=\small}
 ]
+\addplot[teal!80!black, thick, dashed, domain=0.0014:3.14159, samples=120] {(5 - 4*cos(deg(x)))/12};
+\addlegendentry{Theory $b=2$: $(5 - 4\cos\omega)/12$}
+\addplot[teal!80!black, only marks, mark=square, mark size=1.8pt] coordinates {
+  (0.001534,0.07405751) (0.003068,0.0914453) (0.004602,0.08508241)
+  (0.006136,0.09459116) (0.008437,0.07624238) (0.012272,0.08363875)
+  (0.018408,0.08749282) (0.027612,0.0900771) (0.039884,0.08513877)
+  (0.058291,0.09235809) (0.085903,0.084371) (0.125786,0.08666766)
+  (0.184078,0.09186169) (0.269214,0.0970587) (0.393466,0.1116004)
+  (0.575243,0.1338551) (0.842922,0.195059) (1.234855,0.3077835)
+  (1.807796,0.4992599) (2.64535,0.6896909)
+};
+\addlegendentry{$\{\sqrt{p_k}\}$ ($b=2$, $\alpha=0.0358$)}
 \addplot[black, thick, domain=0.0014:3.14159, samples=120] {(1 - cos(deg(x)))/6};
-\addlegendentry{Theory $S_e(\omega) = (1 - \cos\omega)/6$}
+\addlegendentry{Theory $b=1$: $(1 - \cos\omega)/6$}
 \addplot[blue!75!black, only marks, mark=o, mark size=2pt] coordinates {
   (0.001534,2.136692e-07) (0.003068,6.983957e-07) (0.004602,1.496127e-06)
   (0.006136,3.419151e-06) (0.008437,6.464475e-06) (0.012272,1.162927e-05)
@@ -270,7 +282,7 @@ To resolve the low-frequency $\omega \to 0^+$ regime directly without single-per
 \addlegendentry{$\{k\varphi\}$ ($b=1$, $\alpha=1.9615$)}
 \end{loglogaxis}
 \end{tikzpicture}
-\caption{Welch power spectral density of $e_k = c_k - u_k$ at $b = 1$ ($N = 100{,}000$, $47$ Hann-windowed segments of length $4{,}096$ with $50\%$ overlap, $20$ log-spaced bins; deterministic data in \texttt{paper9\_data\_manifest.json}). Both $\{\sqrt{p_k}\}$ ($R^2_{\log} = 0.999766$) and $\{k\varphi\}$ ($R^2_{\log} = 0.999555$) follow $S_e(\omega) = (1 - \cos\omega)/6 \sim \omega^2/12$ across six decades.}\label{fig:welch-psd}
+\caption{Welch power spectral density of $e_k = c_k - u_k$ contrasting Class-I hyperuniformity at $b = 1$ against non-hyperuniform Model~B at $b = 2$ over $N = 100{,}000$ terms from $47$ Hann-windowed segments of length $4{,}096$ with $50\%$ overlap and $20$ log-spaced bins (global mean removed; per-segment detrending would inject an $O(1)$ leakage term at the lowest bins because segment sums of $e_k$ telescope). At $b = 1$, $\{\sqrt{p_k}\}$ ($R^2_{\log} = 0.999766$, $\alpha = 2.0060$) and $\{k\varphi\}$ ($R^2_{\log} = 0.999555$, $\alpha = 1.9615$) follow $S_e(\omega) = (1 - \cos\omega)/6 \sim \omega^2/12$ across six decades; at $b = 2$, $\{\sqrt{p_k}\}$ ($R^2_{\log} = 0.991506$, $\alpha = 0.0358$) tracks $S_e(\omega) = (5 - 4\cos\omega)/12$ down to the flat floor $S_e(0) = 1/12$. Deterministic data are archived in \texttt{paper9\_data\_manifest.json}.}\label{fig:welch-psd}
 \end{figure}
 
 \begin{proposition}[Interval certification of $\Lambda_2(\PP)$ via \texttt{ceexp}]\label{prop:lambda2}
@@ -382,7 +394,7 @@ For every integer $d \ge 2$ with $n = d + 1$ and $R = \rad(n)$:
     \end{cases}
   \end{equation}
   \item \emph{Even $d$ --- bounded antipodal stars and the Korselt--Carmichael regularity law:} Whenever $d$ is even, $\Phi_d(m + R) \equiv \Phi_d(m) + \frac{1}{2} \pmod 1$ for every $m \in \Z$, so $Z_{\mathrm{cyc}}^{(d)} = 0$ identically and the polygon forms a bounded self-similar antipodal star (with asymptotic Fresnel-arm envelope $R_{\max}(N) = \Theta(N^{(d-1)/(2d)})$ \texttt{[Heur./Asymp.]}). Moreover, the step $\Phi_d(m+1) - \Phi_d(m) \bmod 1$ is constant (producing a regular $C_{2n}$ star $\{2n/(d-1)\}$) \emph{if and only if} $n = d + 1$ is either an odd prime or a Carmichael number.
-  \item \emph{Odd $d$ --- non-canceling cyclotomic drift and ballistic zigzag beams:} Whenever $d$ is odd, $\Phi_d(-m) \equiv \Phi_d(m) \pmod 1$ and the full-modulus sum $S_n := \sum_{m=0}^{n-1} \exp(2\pi i \Phi_d(m)) = \frac{n}{M_d} Z_{\mathrm{cyc}}^{(d)}$ factors by the Chinese Remainder Theorem as $S_n = S_{\mathrm{even}}(2^a) \prod_{q^e \parallel u} S_q(q^e)$ ($n = 2^a u$, $u$ odd), with $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i u^{-1}/2^a}) \neq 0$. Whenever $Z_{\mathrm{cyc}}^{(d)} \neq 0$ (verified numerically for all odd $3 \le d \le 999$ and proved unconditionally for two infinite families in Proposition~\ref{prop:zcyc-closed-form}), consecutive cycles accumulate coherently rather than canceling, yielding a ballistic zigzag beam with asymptotic envelope $R_{\max}(N) = \Theta(N^{(d+1)/(2d)})$ \texttt{[Heur./Asymp.]}---a full factor $N^{1/d}$ larger than a single Fresnel arm $\Theta(k^{(d-1)/2})$.
+  \item \emph{Odd $d$ --- unconditional non-canceling cyclotomic drift and ballistic zigzag beams:} Whenever $d$ is odd, $\Phi_d(-m) \equiv \Phi_d(m) \pmod 1$, the full-modulus sum $S_n := \sum_{m=0}^{n-1} \exp(2\pi i \Phi_d(m)) = \frac{n}{M_d} Z_{\mathrm{cyc}}^{(d)}$ factors by the Chinese Remainder Theorem as $S_n = S_{\mathrm{even}}(2^a) \prod_{q^e \parallel n,\, q\textnormal{ odd}} L_q$ ($n = 2^a u$, $u$ odd), with $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i \alpha/2^a}) \neq 0$ ($\alpha \equiv u^{-1} \pmod{2^a}$), and unconditionally $Z_{\mathrm{cyc}}^{(d)} \neq 0$ for every odd $d \ge 3$ (Proposition~\ref{prop:zcyc-nonvanishing}; closed forms for two infinite families in Proposition~\ref{prop:zcyc-closed-form}). Consequently, consecutive cycles accumulate coherently rather than canceling, yielding a ballistic zigzag beam with asymptotic envelope $R_{\max}(N) = \Theta(N^{(d+1)/(2d)})$ \texttt{[Heur./Asymp.]}---a full factor $N^{1/d}$ larger than a single Fresnel arm $\Theta(k^{(d-1)/2})$.
 \end{enumerate}
 \end{theorem}
 
@@ -404,7 +416,47 @@ If $d$ is odd, then $n = 2^a u$ is even ($a \ge 1$, $u$ odd) and $m^n = (-m)^n$,
   \item When $a = 1$ ($d \equiv 1 \pmod 4$, $n = 2u$), both $u$ and $R/2 = \rad(u)$ are odd. Modulo $u$, $(m + \rad(u))^{2u} \equiv m^{2u} \pmod u$ by the prime-power congruence above; modulo $2$, $(m + \rad(u))^{2u} - m^{2u} \equiv (m+1) - m \equiv 1 \equiv u\rad(u) \pmod 2$. Hence $(m + \rad(u))^{2u} - m^{2u} + u\rad(u)$ is divisible by $2u$, so $\Phi_d(m + \rad(u)) \equiv \Phi_d(m) \pmod 1$. Since $\rad(u) \mid M$ for every period $M$, the minimal period is $M_d = \rad(u) = R/2$.
   \item When $a \ge 2$ ($d \equiv 3 \pmod 4$, $4 \mid n$), $R = 2\rad(u)$ is even, so $(m+R)^n \equiv m^n \pmod n$ and $R/2 \in \Z$ imply $\Phi_d(m + R) \equiv \Phi_d(m) \pmod 1$; hence $R$ is a period. Conversely, $n \mid 2M^n$ gives $2^a \mid 2M^n$, so $2^{a-1} \mid M^n$. Since $a - 1 \ge 1$, this forces $2 \mid M$. Combined with $\rad(u) \mid M$ and $\gcd(2, \rad(u)) = 1$, every period $M$ satisfies $R = 2\rad(u) \mid M$, proving $M_d = R$ rigorously for every $a \ge 2$.
 \end{itemize}
-The CRT factorization of $S_n$ splits $m \equiv y_0 \pmod{2^a}$ and $m \equiv y_q \pmod{q^e}$: because $y_0^n \equiv 0 \pmod{2^a}$ for even $y_0$ and $y_0^n \equiv 1 \pmod{2^a}$ for odd $y_0$ (as $\varphi(2^a) = 2^{a-1} \mid 2^a \mid n$), the $2$-adic factor evaluates explicitly to $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i \alpha/2^a}) \neq 0$ where $\alpha \equiv u^{-1} \pmod{2^a}$. Finally, under the heuristic/asymptotic Fresnel-arm scaling (\texttt{[Heur./Asymp.]}), each block $k$ contributes an arm of length $\Theta(k^{(d-1)/2})$: when $Z_{\mathrm{cyc}}^{(d)} = 0$, consecutive cycles cancel to leading order leaving the single-arm envelope $\Theta(k_{\max}^{(d-1)/2}) = \Theta(N^{(d-1)/(2d)})$; when $Z_{\mathrm{cyc}}^{(d)} \neq 0$, summing $k^{(d-1)/2}$ over $k \le k_{\max} \sim N^{1/d}$ gives $\Theta(k_{\max}^{(d+1)/2}) = \Theta(N^{(d+1)/(2d)})$.
+The CRT factorization of $S_n$ splits $m \equiv y_0 \pmod{2^a}$ and $m \equiv y_q \pmod{q^e}$: because $y_0^n \equiv 0 \pmod{2^a}$ for even $y_0$ and $y_0^n \equiv 1 \pmod{2^a}$ for odd $y_0$ (as $\varphi(2^a) = 2^{a-1} \mid 2^a \mid n$), the $2$-adic factor evaluates explicitly to $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e^{-2\pi i \alpha/2^a}) \neq 0$ where $\alpha \equiv u^{-1} \pmod{2^a}$ (as $\alpha$ is odd and $a \ge 1$, $\alpha / 2^a \notin \Z$). By Proposition~\ref{prop:zcyc-nonvanishing} below (whose proof depends only on part~(1) and this CRT splitting), every odd local factor satisfies $L_q \neq 0$, whence $Z_{\mathrm{cyc}}^{(d)} \neq 0$ unconditionally for every odd $d \ge 3$. Finally, under the heuristic/asymptotic Fresnel-arm scaling (\texttt{[Heur./Asymp.]}), each block $k$ contributes an arm of length $\Theta(k^{(d-1)/2})$: when $Z_{\mathrm{cyc}}^{(d)} = 0$, consecutive cycles cancel to leading order leaving the single-arm envelope $\Theta(k_{\max}^{(d-1)/2}) = \Theta(N^{(d-1)/(2d)})$; when $Z_{\mathrm{cyc}}^{(d)} \neq 0$, summing $k^{(d-1)/2}$ over $k \le k_{\max} \sim N^{1/d}$ gives $\Theta(k_{\max}^{(d+1)/2}) = \Theta(N^{(d+1)/(2d)})$.
+\end{proof}
+
+\begin{proposition}[Non-vanishing of $Z_{\mathrm{cyc}}^{(d)}$ for all odd $d$]\label{prop:zcyc-nonvanishing}
+Let $d \ge 3$ be odd and write $n = d + 1 = 2^a u$ with $a \ge 1$ and $u \ge 1$ odd. With $e(x) := e^{2\pi i x}$, the Chinese Remainder Theorem splits $S_n = \sum_{m=0}^{n-1} e(\Phi_d(m))$ as
+\begin{equation}\label{eq:crt-sn}
+  S_n = S_{\mathrm{even}}(2^a) \prod_{\substack{q^e \parallel n \\ q\textnormal{ odd}}} L_q,
+  \qquad
+  L_q := \sum_{y \bmod q^e} e\!\left(-\frac{\gamma_q y^n}{q^e}\right),
+\end{equation}
+where $\gamma_q \equiv (n/q^e)^{-1} \pmod{q^e}$ is a unit modulo $q$ and $S_{\mathrm{even}}(2^a) = 2^{a-1}(1 - e(-\alpha/2^a)) \neq 0$ ($\alpha \equiv u^{-1} \pmod{2^a}$). For every odd prime power $q^e \parallel n$,
+\begin{equation}\label{eq:lq-lte}
+  L_q = q^{e-1}\bigl(1 + k_q \eta_q\bigr), \qquad k_q := \gcd(n, q - 1) \ge 2,
+\end{equation}
+where $\eta_q$ is a sum of $q^e$-th roots of unity and hence an algebraic integer. Consequently $L_q \neq 0$ for every odd $q^e \parallel n$, so $Z_{\mathrm{cyc}}^{(d)} \neq 0$ unconditionally for all odd $d \ge 3$, with exact product modulus
+\begin{equation}\label{eq:zcyc-prod}
+  \bigl|Z_{\mathrm{cyc}}^{(d)}\bigr|
+  = \frac{M_d}{n}\,\bigl|S_{\mathrm{even}}(2^a)\bigr|
+  \prod_{\substack{q^e \parallel n \\ q\textnormal{ odd}}} q^{e-1}\bigl|1 + k_q \eta_q\bigr| > 0.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Because $2^a$ and the odd prime powers $q^e \parallel n$ are pairwise coprime with product $n$, choosing $\alpha \equiv u^{-1} \pmod{2^a}$ and $\gamma_q \equiv (n/q^e)^{-1} \pmod{q^e}$ yields the partial-fraction congruence $1/n \equiv \alpha/2^a + \sum_{q^e \parallel n,\, q\text{ odd}} \gamma_q / q^e \pmod 1$ (multiplying by $n$ checks both modulo $2^a$ and modulo each $q^e$). Under the CRT bijection $m \bmod n \leftrightarrow (y_0 \bmod 2^a,\; (y_q \bmod q^e)_{q^e \parallel n,\, q\text{ odd}})$, we have $m/2 \equiv y_0/2 \pmod 1$ and $m^n/q^e \equiv y_q^n/q^e \pmod 1$, so
+\[
+  \Phi_d(m) \equiv \left(-\frac{\alpha y_0^n}{2^a} - \frac{y_0}{2}\right)
+  + \sum_{\substack{q^e \parallel n \\ q\text{ odd}}} \left(-\frac{\gamma_q y_q^n}{q^e}\right) \pmod 1,
+\]
+producing~\eqref{eq:crt-sn} with $S_{\mathrm{even}}(2^a) \neq 0$ as proved in Theorem~\ref{thm:trichotomy}.
+
+Fix an odd prime power $q^e \parallel n$ ($e \ge 1$). Since $n \ge q^e \ge 3^e > e$, every $y$ divisible by $q$ satisfies $v_q(y^n) \ge n > e$, so $y^n \equiv 0 \pmod{q^e}$. The $q^{e-1}$ multiples of $q$ in $\{0, \dots, q^e - 1\}$ therefore contribute $q^{e-1} \cdot e(0) = q^{e-1}$ to $L_q$. For integers $y \neq y'$ with $q \nmid y$ and $y \equiv y' \pmod q$, since $q$ is odd and $v_q(n) = e$, the Lifting-The-Exponent (LTE) lemma gives
+\[
+  v_q(y^n - y'^n) = v_q(y - y') + v_q(n) \ge 1 + e > e,
+\]
+so $y^n \equiv y'^n \pmod{q^e}$. Thus $y^n \bmod q^e$ depends only on $y \bmod q$. Because each class $a \in (\Z/q\Z)^\times$ has $q^{e-1}$ lifts modulo $q^e$, factoring out $q^{e-1}$ yields
+\[
+  L_q = q^{e-1}\!\left(1 + \sum_{a \in (\Z/q\Z)^\times} e\!\left(-\frac{\gamma_q \varphi(a)}{q^e}\right)\right),
+\]
+where $\varphi : (\Z/q\Z)^\times \to (\Z/q^e\Z)^\times$, $\varphi(y \bmod q) := y^n \bmod q^e$, is a well-defined group homomorphism (in fact taking values in $\mu_{q-1}((\Z/q^e\Z)^\times)$, as $y^{q-1} \equiv 1 \pmod q$ implies $(y^n)^{q-1} \equiv 1 \pmod{q^e}$ by LTE). Since $q$ is odd, $(\Z/q^e\Z)^\times$ is cyclic of order $q^{e-1}(q-1)$; let $\tilde{g}$ be a primitive root modulo $q^e$, so $g := \tilde{g} \bmod q$ generates $(\Z/q\Z)^\times$. Writing $a \equiv g^t \pmod q$ ($0 \le t < q - 1$), invariance modulo $q$ gives $\varphi(a) \equiv \tilde{g}^{tn} \pmod{q^e}$, which equals $1 \pmod{q^e}$ if and only if $q^{e-1}(q-1) \mid tn$. As $q^e \mid n$ and $\gcd(q, q-1) = 1$, we have $\gcd(n, q^{e-1}(q-1)) = q^{e-1}k_q$ with $k_q := \gcd(n, q-1)$, so $a \in \ker\varphi$ if and only if $((q-1)/k_q) \mid t$. Hence $|\ker\varphi| = k_q$. Moreover, $n = d + 1$ and $q - 1$ are both even, so $2 \mid k_q$ and $k_q \ge 2$.
+
+Each element $w \in \operatorname{im}(\varphi)$ occurs with multiplicity $k_q$, giving~\eqref{eq:lq-lte} with $\eta_q := \sum_{w \in \operatorname{im}(\varphi)} e(-\gamma_q w / q^e)$. Since every summand of $\eta_q$ is a $q^e$-th root of unity, $\eta_q$ is an algebraic integer. If $L_q = 0$, then $1 + k_q \eta_q = 0$, forcing $\eta_q = -1/k_q \in \Q$; however, $k_q \ge 2$ implies $-1/k_q \notin \Z$, contradicting the fact that the only rational algebraic integers are $\Z$. Thus $L_q \neq 0$ for every odd $q^e \parallel n$. When $u = 1$ ($n = 2^a$), the product in~\eqref{eq:crt-sn} has no odd factors and $S_n = S_{\mathrm{even}}(2^a) \neq 0$; hence $S_n \neq 0$ for every odd $d \ge 3$. By Theorem~\ref{thm:trichotomy}(1), $M_d \mid n$ is a period of $\Phi_d(m) \bmod 1$, so $S_n = \frac{n}{M_d} Z_{\mathrm{cyc}}^{(d)}$, proving $Z_{\mathrm{cyc}}^{(d)} \neq 0$ and~\eqref{eq:zcyc-prod}.
 \end{proof}
 
 \begin{proposition}[Closed-form cyclotomic drift in two infinite odd-$d$ families]\label{prop:zcyc-closed-form}
@@ -435,11 +487,11 @@ because the inner character sum equals $q$ at $t = 0$ and $0$ for $1 \le t \le q
 For~(2), $n = 2^a$ ($a \ge 2$) has $u = 1$ and $R = 2$, so Theorem~\ref{thm:trichotomy}(1) gives $M_d = 2$. Since $\Phi_d(0) = 0$ and $\Phi_d(1) \equiv -2^{-a} - 1/2 \equiv 1/2 - 2^{-a} \pmod 1$, we obtain $e^{2\pi i \Phi_d(1)} = -e^{-2\pi i / 2^a}$, giving $Z_{\mathrm{cyc}}^{(2^a-1)} = 1 - e^{-2\pi i / 2^a}$ and modulus $|1 - e^{-2\pi i / 2^a}| = 2\sin(\pi/2^a) > 0$ since $0 < \pi/2^a \le \pi/4 < \pi$.
 \end{proof}
 
-Table~\ref{tab:stars} summarizes the classification for $d = 2, \dots, 8$ plus the smallest Carmichael regularity example $d = 560$ ($n = 561 = 3 \cdot 11 \cdot 17$, producing a regular $C_{1122}$ star $\{1122/559\}$), all verified in \texttt{verify\_paper9.py} alongside exact period and CRT checks through $d = 60$, non-vanishing $|Z_{\mathrm{cyc}}^{(d)}| > 0$ for all odd $3 \le d \le 2001$ (minimum $2\sin(\pi/1024) \approx 0.006136$ at $d = 1023$), and closed-form checks for $53$ odd primes $q \le 251$ and $2 \le a \le 10$.
+Table~\ref{tab:stars} summarizes the classification for $d = 2, \dots, 8$ plus the smallest Carmichael regularity example $d = 560$ ($n = 561 = 3 \cdot 11 \cdot 17$, producing a regular $C_{1122}$ star $\{1122/559\}$), all verified in \texttt{verify\_paper9.py} alongside exact period and CRT checks through $d = 60$, the CRT/LTE local-factor formula~\eqref{eq:lq-lte}--\eqref{eq:zcyc-prod} across all $1{,}629$ odd local factors for $3 \le d \le 2001$ (minimum $|1 + k_q \eta_q| \approx 0.059222$ at $d = 1957$, $q = 89$, $k_q = 22$) and dynamic lower-bound sweep $|Z_{\mathrm{cyc}}^{(d)}| \ge 2\sin(\pi / 2^{\lfloor \log_2(d+1) \rfloor})$ (minimum $2\sin(\pi/1024) \approx 0.006136$ at $d = 1023$), plus closed-form checks for $53$ odd primes $q \le 251$ and $2 \le a \le 10$.
 
 \begin{table}[ht]
 \centering
-\caption{Exact Euler--Maclaurin classification of $d$-th root polygons (Theorems~\ref{thm:block-poly}--\ref{thm:zeta-lock} and Proposition~\ref{prop:zcyc-closed-form}), verified directly on unit-step polygons for $d = 2..5$.}\label{tab:stars}
+\caption{Exact Euler--Maclaurin classification of $d$-th root polygons (Theorems~\ref{thm:block-poly}--\ref{thm:zeta-lock} and Propositions~\ref{prop:zcyc-nonvanishing}--\ref{prop:zcyc-closed-form}), verified directly on unit-step polygons for $d = 2..5$.}\label{tab:stars}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}rrlrrllr@{}}
@@ -510,11 +562,11 @@ In \texttt{verify\_paper9.py}, Theorem~\ref{thm:zeta-lock} is verified to machin
 \section{Reproducibility}\label{sec:repro}
 % ===========================================================================
 
-All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT factorizations, odd-$d$ non-vanishing checks ($3 \le d \le 2001$), Korselt--Carmichael boundary checks ($d = 560$), polygon harmonic audits, float64-trap demonstrations, Welch spectral audits, deterministic data provenance (\texttt{paper9\_data\_manifest.json}), and strict-maximal \texttt{ceexp}~\cite{LP26sw} interval and algebraic certificates (\texttt{paper9\_certificates.json}) of $\Lambda_2(\PP)$ and $|Z_{\mathrm{cyc}}^{(d)}|$ are verified in \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} via:
+All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT factorizations, odd-$d$ CRT/LTE local-factor and non-vanishing sweeps ($3 \le d \le 2001$, $1{,}629$ local factors), Korselt--Carmichael boundary checks ($d = 560$), polygon harmonic audits, float64-trap demonstrations, Welch spectral audits ($b = 1$ vs.\ $b = 2$), deterministic data provenance (\texttt{paper9\_data\_manifest.json} with README SHA-256 verification), and strict-maximal \texttt{ceexp}~\cite{LP26sw} interval and algebraic certificates (\texttt{paper9\_certificates.json}) of $\Lambda_2(\PP)$ and $|Z_{\mathrm{cyc}}^{(d)}|$ are verified in \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} via:
 \begin{center}
   \small\texttt{PYTHONPATH=src python3 }\nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py}
 \end{center}
-which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in about $9$--$10\,\mathrm{s}$ on a laptop CPU with zero external dependencies.
+which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in about $10$--$11\,\mathrm{s}$ on a laptop CPU with zero external dependencies.
 
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts. All mathematical conjectures, proofs, certified interval computations, and scientific conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
