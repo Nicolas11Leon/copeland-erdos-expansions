@@ -840,6 +840,108 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         ebig = cert(sps, big_b, "engel", 6, 15)
         assert ebig[5] == 2 * big_b + 1049, (big_b, ebig)
 
+    # 3B3. Engel linear persistence through a_147 (u_4 positivity to order 143) & sharp a_7 threshold B**
+    def _series_mul(
+        va: int, ca: list[Fraction], vb: int, cb: list[Fraction], n: int
+    ) -> tuple[int, list[Fraction]]:
+        out = [Fraction(0)] * n
+        for i in range(min(n, len(ca))):
+            if ca[i]:
+                for j in range(min(n - i, len(cb))):
+                    out[i + j] += ca[i] * cb[j]
+        return va + vb, out
+
+    def _series_inv(va: int, ca: list[Fraction], n: int) -> tuple[int, list[Fraction]]:
+        k = 0
+        while ca[k] == 0:
+            k += 1
+        ca = ca[k:]
+        va += k
+        m_lim = min(n, len(ca))
+        out = [Fraction(0)] * m_lim
+        out[0] = Fraction(1) / ca[0]
+        for m in range(1, m_lim):
+            out[m] = -sum(ca[i] * out[m - i] for i in range(1, m + 1)) / ca[0]
+        return -va, out
+
+    sps150 = _first_k_almost_primes(omega, 2, 150)
+    ve, ce = 1, [Fraction(v) for v in sps150[:149]]
+    va, ca = -1, [Fraction(1, 4), Fraction(-1, 4)]
+    vp, cp = _series_mul(va, ca, ve, ce, len(ce))
+    assert vp == 0 and cp[0] == 1
+    ve, ce = 1, cp[1:]
+    for j_step in range(1, 5):
+        vr, cr = _series_inv(ve, ce, len(ce))
+        assert vr == -1 and cr[0] == 2
+        c_val, u_ser = cr[1], cr[2:]
+        first_nz = next(v for v in u_ser if v != 0)
+        if j_step == 4:
+            assert c_val == 36
+            assert len(u_ser) == 143
+            assert all(v > 0 and v.denominator == 1 for v in u_ser)
+            assert [int(v) for v in u_ser[:6]] == [
+                506,
+                6582,
+                82904,
+                1029546,
+                12703572,
+                156285330,
+            ]
+            break
+        vp, cp = _series_mul(
+            -1, [Fraction(2), c_val + (1 if first_nz > 0 else 0)], ve, ce, len(ce)
+        )
+        assert vp == 0 and cp[0] == 1
+        ve, ce = 1, cp[1:]
+
+    # Verify positivity-propagation recursion c_{j+1} = c_j + 2*gamma_j, gamma_{j+1} = 2*gamma_j^2 + (c_j+1)*gamma_j + 2*delta_j
+    for j_step in range(4, 7):
+        vr, cr = _series_inv(ve, ce, len(ce))
+        c_val, u_ser = cr[1], cr[2:]
+        pred_c = c_val + 2 * u_ser[0]
+        pred_g = 2 * (u_ser[0] ** 2) + (c_val + 1) * u_ser[0] + 2 * u_ser[1]
+        vp, cp = _series_mul(-1, [Fraction(2), c_val + 1], ve, ce, len(ce))
+        assert vp == 0 and cp[0] == 1
+        ve, ce = 1, cp[1:]
+        vr2, cr2 = _series_inv(ve, ce, len(ce))
+        assert cr2[1] == pred_c and cr2[2] == pred_g
+        if j_step == 4:
+            assert (pred_c, pred_g) == (1048, 543958)
+        elif j_step == 5:
+            assert (pred_c, pred_g) == (1088964, 592915849618)
+
+    # Exact 12-digit Taylor-shift positivity proof for a_7 = 2b + 1,088,965 (b >= B** = 592,916,394,097)
+    def build_e6_4b12(t12: int) -> list[Fraction]:
+        x12_num = [Fraction(0)] * 12
+        for j in range(12):
+            x12_num[11 - j] = Fraction(sps[j])
+        x12_num[0] += Fraction(t12)
+        b12 = [Fraction(0)] * 12 + [Fraction(1)]
+        four_b12 = [Fraction(4) * c for c in b12]
+        e1_ = _poly_sub(_poly_mul([Fraction(-1), Fraction(1)], x12_num), four_b12)
+        e2_ = _poly_sub(_poly_mul([Fraction(-2), Fraction(2)], e1_), four_b12)
+        e3_ = _poly_sub(_poly_mul([Fraction(5), Fraction(2)], e2_), four_b12)
+        e4_ = _poly_sub(_poly_mul([Fraction(9), Fraction(2)], e3_), four_b12)
+        e5_ = _poly_sub(_poly_mul([Fraction(37), Fraction(2)], e4_), four_b12)
+        return _poly_sub(_poly_mul([Fraction(1049), Fraction(2)], e5_), four_b12)
+
+    for t12 in (0, 1):
+        e6_4b12 = build_e6_4b12(t12)
+        four_b12 = [Fraction(4) * c for c in ([Fraction(0)] * 12 + [Fraction(1)])]
+        g_lo = _poly_sub(four_b12, _poly_mul([Fraction(1088964), Fraction(2)], e6_4b12))
+        g_hi = _poly_sub(_poly_mul([Fraction(1088965), Fraction(2)], e6_4b12), four_b12)
+        _assert_positive_from(g_lo, 592916394097, f"Engel a7 lo (t12={t12})")
+        _assert_positive_from(g_hi, 592916394097, f"Engel a7 hi (t12={t12})")
+        assert _poly_eval(g_hi, 592916394093) < 0, (
+            f"Engel a7 should exceed 2b+1088965 at b=592916394093 (t12={t12})"
+        )
+
+    e_a7_fail = cert(sps, 592_916_394_093, "engel", 7, 20)
+    e_a7_pass = cert(sps, 592_916_394_097, "engel", 7, 20)
+    assert e_a7_fail[6] == 2 * 592_916_394_093 + 1_088_966, e_a7_fail
+    assert e_a7_pass[6] == 2 * 592_916_394_097 + 1_088_965, e_a7_pass
+    assert cert(sps, 10**12 + 1, "engel", 7, 20)[6] == 2 * (10**12 + 1) + 1_088_965
+
     # 3C. Modulo-12 Engel & Pierce sharp thresholds (with exact Taylor-shift proofs)
     for t6 in (0, 1):
         x6_num = [Fraction(0)] * 6
