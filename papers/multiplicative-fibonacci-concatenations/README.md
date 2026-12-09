@@ -17,7 +17,7 @@ This manuscript develops a complete three-tier Diophantine theory for base-$b$ c
 
 ## Verification & Build Commands
 
-Run the full verification suite (pure Python stdlib exact oracle + `ceexp v1.7.0` dual-backend cross-check under default and `force_stdlib()`, runtime $\approx 1.2\,\mathrm{s}$):
+Run the full verification suite (pure Python stdlib exact oracle + `ceexp v1.7.0` dual-backend cross-check under default and `force_stdlib()`, runtime about $6.5\,\mathrm{s}$, under $8\,\mathrm{s}$):
 
 ```bash
 PYTHONPATH=src python3 papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py
@@ -46,5 +46,5 @@ python3 scripts/bibcheck.py --online papers/multiplicative-fibonacci-concatenati
 ## Artifact Digests
 
 - `ceexp` version: `1.7.0`
-- `paper11_certificates.json` SHA-256: `d6f30d23a288eba8abde55d7674fcd13f533e7bf0d4241e0f5f7457f224c0ba2`
-- Compiled `multiplicative-fibonacci-concatenations.pdf` SHA-256 (21 pages): `29fa7e631bedacb5e27e8d3d05c552a34e3534f15acadd6f60cd1b7bf78542c2`
+- `paper11_certificates.json` SHA-256: `cb2bcc4c1ca9612b217ee67019a693bd71992c3b771b20316799b67a69e90473`
+- Compiled `multiplicative-fibonacci-concatenations.pdf` SHA-256 (22 pages): `eba22a4d9d20c6cee338b0491012d1817d0facd23f934ca71b1e2742bf43cb8e`

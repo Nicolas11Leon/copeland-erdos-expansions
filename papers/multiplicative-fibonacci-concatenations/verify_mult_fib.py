@@ -808,12 +808,17 @@ def check_9_ceexp_dual_backend(
         cc_mu = compute_constants(m1, m2, b)
         q_prev_m, q_curr_m = 1, 0
         best_mu_k3, best_mu_idx = -1.0, -1
+        best_mu_q50, best_mu_q50_idx = -1.0, -1
+        q_thresh = 10**50
         for k_m, a_km in enumerate(oracle_pqs[:-1]):
             q_curr_m, q_prev_m = a_km * q_curr_m + q_prev_m, q_curr_m
             if k_m >= 3:
                 mu_val = 2.0 + math.log(oracle_pqs[k_m + 1]) / math.log(q_curr_m)
                 if mu_val > best_mu_k3:
                     best_mu_k3, best_mu_idx = mu_val, k_m
+                if q_curr_m >= q_thresh and mu_val > best_mu_q50:
+                    best_mu_q50, best_mu_q50_idx = mu_val, k_m
+        assert best_mu_q50_idx != -1, f"No q_k >= 10^50 found for {name}"
         rows.append(
             {
                 "constant": name,
@@ -825,6 +830,8 @@ def check_9_ceexp_dual_backend(
                 "mu_minus_1": round(float(cc_mu["mu_A"]), 5),  # type: ignore[arg-type]
                 "max_mu_emp_k3": round(best_mu_k3, 5),
                 "max_mu_emp_idx": best_mu_idx,
+                "max_mu_emp_q50": round(best_mu_q50, 5),
+                "max_mu_emp_q50_idx": best_mu_q50_idx,
                 "mu_0": round(float(cc_mu["mu_B"]), 5),  # type: ignore[arg-type]
                 "certified_terms": len(oracle_pqs),
                 "max_pq_index": max_idx,
@@ -1008,8 +1015,7 @@ def wrap_around_frequencies_1m() -> dict[str, dict[str, object]]:
             n_idx += 1
             s = lp + lc
             margin = abs(s - local_one)
-            if margin < min_margin:
-                min_margin = margin
+            min_margin = min(min_margin, margin)
             if s >= local_one:
                 d = 0
                 lp, lc = lc, s - local_one
@@ -1037,8 +1043,8 @@ def wrap_around_frequencies_1m() -> dict[str, dict[str, object]]:
             th_curr = new_curr >> shift_per_block
             cur_bits -= shift_per_block
 
-    assert min_margin > (1 << 50), (
-        f"Insufficient guard margin: {min_margin.bit_length()}"
+    assert min_margin > 4 * (f1000 + f1001), (
+        f"Insufficient guard margin: {min_margin.bit_length()} <= {(4 * (f1000 + f1001)).bit_length()}"
     )
     return out
 
@@ -1090,10 +1096,13 @@ def check_10_audit_round_two() -> dict[str, object]:
     sig18 = sum(ts[1:19], Fraction(0))
     d_1211 = 2**4 * 3**21 * 5**2 * (w17 + Fraction(59, 60) * w16 - 1)
     assert d_1211.denominator == 1
-    r_1211 = Fraction(
-        d_1211.numerator * r18.numerator - 59**2 * sig18.numerator,
-        d_1211.numerator * r18.denominator - 59**2 * sig18.denominator,
-    )
+    num_1211 = 59**2 * sig18.numerator - d_1211.numerator * r18.numerator
+    den_1211 = 59**2 * sig18.denominator - d_1211.numerator * r18.denominator
+    assert num_1211 > 0 and den_1211 > 0
+    g_1211 = math.gcd(num_1211, den_1211)
+    assert math.gcd(g_1211, 30) == 1
+    assert len(str(g_1211)) == 664
+    r_1211 = Fraction(num_1211, den_1211)
     assert (r_1211.numerator, r_1211.denominator) == (p1211, q1211)
     manifest["a_1212_digits"] = 62
     manifest["q_1211_digits"] = 1083

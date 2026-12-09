@@ -248,7 +248,7 @@ Writing $d_k := 1 + \delta_k \in \{0, 1\}$, multiplying $\theta_k - \theta_{k-1}
 \[
   \phi \theta_{N-1} + \theta_{N-2} = \sum_{j=0}^{\infty} d_{N+j}\, \phi^{-j} \qquad (N \ge 3),
 \]
-providing an immediate second proof of Lemma~\ref{lem:inf-wrap}. Dynamically, $(\theta_{k-1}, \theta_k)$ is the forward orbit of $(\{\log_b m_1\}, \{\log_b m_2\})$ under the hyperbolic toral automorphism $(u, v) \mapsto (v, u + v \bmod 1)$ on $\T^2 = \R^2/\Z^2$. The condition $\delta_n = 0$ corresponds to the upper triangle $\{u + v \ge 1\}$ (area $1/2$), while consecutive wrap-around $\delta_{n-1} = \delta_n = 0$ corresponds to $\{u + v \ge 1,\; u + 2v \ge 2\}$ (area $1/4$). Although Lebesgue-almost every initial point visits the latter region with frequency $1/4$, there exist measure-zero invariant Cantor sets avoiding it (namely orbits with $\phi \theta_{n-1} + \theta_{n-2} \le \phi$ for all $n \ge N$, corresponding to $d_k d_{k+1} = 0$). Proving unconditionally that the specific point $(\{\log_b m_1\}, \{\log_b m_2\})$ hits $\{u + 2v \ge 2\}$ infinitely often remains open; crucially, Theorem~\ref{thm:main-roth} requires only Lemma~\ref{lem:inf-wrap} and is therefore $100\%$ unconditional.
+providing an immediate second proof of Lemma~\ref{lem:inf-wrap}. Dynamically, $(\theta_{k-1}, \theta_k)$ is the forward orbit of $(\{\log_b m_1\}, \{\log_b m_2\})$ under the mixing hyperbolic toral automorphism $(u, v) \mapsto (v, u + v \bmod 1)$ on $\T^2 = \R^2/\Z^2$, so Lebesgue-almost every orbit is equidistributed on $\T^2$. The condition $\delta_n = 0$ corresponds to the upper triangle $\{u + v \ge 1\}$ (area $1/2$), while consecutive wrap-around $\delta_{n-1} = \delta_n = 0$ corresponds to $\{u + v \ge 1,\; u + 2v \ge 2\}$ (area $1/4$). Thus $1/2$ and $1/4$ are the expected asymptotic frequencies for almost every initial point, although there exist measure-zero invariant Cantor sets avoiding $\{u + 2v \ge 2\}$ (namely orbits with $\phi \theta_{n-1} + \theta_{n-2} \le \phi$ for all $n \ge N$, corresponding to $d_k d_{k+1} = 0$). Proving unconditionally that the specific point $(\{\log_b m_1\}, \{\log_b m_2\})$ is generic (or hits $\{u + 2v \ge 2\}$ infinitely often) remains open; crucially, Theorem~\ref{thm:main-roth} requires only Lemma~\ref{lem:inf-wrap} and is therefore $100\%$ unconditional.
 \end{remark}
 
 We next establish the exact Binet asymptotics of $L_k$ and $S_k$ and prove that no prime dividing $b$ can lie on the boundary $\lambda_r = 0$.
@@ -802,12 +802,18 @@ Because $0 < \sum_{k=K+1}^{\infty} T_k < b^{-S_K}$ for every truncation order $K
 \]
 strictly brackets $x_b(m_1, m_2)$. Executing the Euclidean algorithm in parallel on $(N_K, b^{S_K})$ and $(N_K + 1, b^{S_K})$ certifies the maximal guaranteed prefix of regular continued-fraction partial quotients of $x_b(m_1, m_2)$.
 
-A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}), as well as a $62$-digit partial quotient $a_{1212}$ at convergent $p_{1211}/q_{1211}$ ($1{,}083$-digit denominator with $v_2(q_{1211}) = 207$, $v_3(q_{1211}) = 3$, $v_5(q_{1211}) = 148$, and a $916$-digit cofactor). Because $\delta_{19} = \delta_{18} = -1$, $p_{1211}/q_{1211}$ is neither a primary/complementary $R_n$ nor a second-order $R_n^*$, but rather the exact signed mediant
+Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}), as well as a $62$-digit partial quotient $a_{1212}$ at convergent $p_{1211}/q_{1211}$ (Remark~\ref{rem:a1212}). Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms).
+
+\begin{remark}[Signed-mediant origin of $a_{1212}$]\label{rem:a1212}
+At $K = 19$, the $62$-digit partial quotient $a_{1212}$ sits at the convergent $p_{1211}/q_{1211}$, whose $1{,}083$-digit denominator satisfies $v_2(q_{1211}) = 207$, $v_3(q_{1211}) = 3$, and $v_5(q_{1211}) = 148$ with a $916$-digit cofactor. Because $\delta_{19} = \delta_{18} = -1$, $p_{1211}/q_{1211}$ is neither a primary/complementary $R_n$ nor a second-order $R_n^*$, but rather the exact signed mediant
 \[
-  \frac{p_{1211}}{q_{1211}} = \frac{d\, P_{18} - 59^2 A_{18}}{d\, Q_{18} - 59^2 B_{18}},
+  \frac{p_{1211}}{q_{1211}} = \frac{59^2 A_{18} - d\, P_{18}}{59^2 B_{18} - d\, Q_{18}},
   \qquad d = 2^4 \cdot 3^{21} \cdot 5^2 \bigl(w_{17} + \tfrac{59}{60} w_{16} - 1\bigr) \in \mathbb{Z},
 \]
-between $R_{18} = P_{18}/Q_{18}$ and $\Sigma_{18} = A_{18}/B_{18}$ (in lowest terms), which preserves the $2^{207} \cdot 3^3 \cdot 5^{148}$ smooth signature since $v_2(d Q_{18}) = 207 < v_2(B_{18})$, $v_5(d Q_{18}) = 148 < v_5(B_{18})$, and $v_3(B_{18}) = 3 < v_3(d Q_{18})$. Across all $3{,}355$ certified terms, among the indices $k \ge 3$ (for $k \le 2$, $q_k \le 117$ and $\mu_k^{\mathrm{emp}} := 2 + \frac{\ln a_{k+1}}{\ln q_k}$ carries no asymptotic information), the two largest empirical irrationality exponents are $\mu_{508}^{\mathrm{emp}} \approx 2.3804$ ($a_{509}$ of $122$ digits, $q_{508}$ of $320$ digits, matching $R_{16}$) and $\mu_{642}^{\mathrm{emp}} \approx 2.3853$ ($a_{643}$ of $199$ digits, $q_{642}$ of $515$ digits, matching $R_{17}$); both are consistent with the predicted $\delta_{n-1} = \delta_n = 0$ branch $\mu_0 = \frac{3}{2 c_D} \approx 2.40185$ and lie well above the unconditional lower bound $\mu_{-1} \approx 2.14828$. Proving unconditionally that $\mu(x_{60}(2, 3)) \ge 2.40185$, however, remains open, as it requires establishing that $\delta_{n-1} = \delta_n = 0$ occurs infinitely often (Open Problem~2; Table~\ref{tab:wrap-freq} tracks the empirical frequency up to $n = 10^6$). Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms), and Table~\ref{tab:mu-comparison} compares $\mu_{-1}$, $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$, and $\mu_0$ across all $15$ certificates.
+between the reduced rationals $R_{18} = P_{18}/Q_{18}$ and $\Sigma_{18} = A_{18}/B_{18}$ (not in lowest terms: numerator and denominator share a $664$-digit factor coprime to $30$, so the $2$-, $3$- and $5$-adic valuations pass to $q_{1211}$). This preserves the $2^{207} \cdot 3^3 \cdot 5^{148}$ smooth signature since $v_2(d Q_{18}) = 207 < v_2(B_{18})$, $v_5(d Q_{18}) = 148 < v_5(B_{18})$, and $v_3(B_{18}) = 3 < v_3(d Q_{18})$.
+\end{remark}
+
+Table~\ref{tab:mu-comparison} compares $\mu_{-1}$, the empirical maxima $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ and $\max_{q_k \ge 10^{50}} \mu_k^{\mathrm{emp}}$ (where $\mu_k^{\mathrm{emp}} := 2 + \frac{\ln a_{k+1}}{\ln q_k}$), and $\mu_0$ across all $15$ certificates. On $x_{60}(2, 3)$ at $K = 19$, the two largest exponents over $k \ge 3$ are $\mu_{508}^{\mathrm{emp}} \approx 2.38041$ ($a_{509}$ of $122$ digits, $q_{508}$ of $320$ digits, matching $R_{16}$) and $\mu_{642}^{\mathrm{emp}} \approx 2.38530$ ($a_{643}$ of $199$ digits, $q_{642}$ of $515$ digits, matching $R_{17}$); both lie well above $\mu_{-1} \approx 2.14828$ and approach $\mu_0 = \frac{3}{2 c_D} \approx 2.40185$. Filtering to the asymptotic tail $q_k \ge 10^{50}$ removes small-$k$ fluctuations and shows how closely the tail approaches $\mu_0$ whenever giant partial quotients occur (whereas for the Ridout-only bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ with $\mu_0 < 2$, the tail maximum arises from generic $3$- and $4$-digit partial quotients). Proving unconditionally that $\mu(x_{60}(2, 3)) \ge 2.40185$ remains open, as it requires establishing that $\delta_{n-1} = \delta_n = 0$ occurs infinitely often (Open Problem~2). Since $\theta_n = \{\theta_{n-1} + \theta_{n-2}\}$ is the orbit of the mixing toral automorphism $(x, y) \mapsto (y, x + y)$ on $\T^2$ (Remark~\ref{rem:torus}), almost every orbit is equidistributed; hence $1/2$ and $1/4$ are the expected frequencies for almost every initial point, and Open Problem~2 asks whether $(\{\log_{60} 2\}, \{\log_{60} 3\})$ is generic (tracked up to $n = 10^6$ in Table~\ref{tab:wrap-freq}).
 
 \begin{table}[ht]
 \centering
@@ -862,36 +868,36 @@ $x_{100}(2, 3)$   & Ridout-only     & $16$ & $539$  & $1043$ & $a_{145}$ ($4$ di
 
 \begin{table}[ht]
 \centering
-\caption{Comparison of the unconditional bound $\mu_{-1} = \frac{3}{\sqrt{5}\,c_D}$, the maximum empirical exponent $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ across certified continued-fraction terms, and the consecutive wrap-around exponent $\mu_0 = \frac{3}{2 c_D}$ for all $15$ certificates of Table~\ref{tab:ceexp-certs}. Small-index maxima ($k \le 10$) reflect finite-$q_k$ fluctuations, whereas large-$k$ maxima ($k = 642, 144$) approach $\mu_0$ from below.}\label{tab:mu-comparison}
+\caption{Comparison of the unconditional bound $\mu_{-1} = \frac{3}{\sqrt{5}\,c_D}$, the maximum empirical exponent $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ across certified continued-fraction terms, the asymptotic tail maximum over $q_k \ge 10^{50}$ (with maximizing index $k$), and the consecutive wrap-around exponent $\mu_0 = \frac{3}{2 c_D}$ for all $15$ certificates of Table~\ref{tab:ceexp-certs}.}\label{tab:mu-comparison}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{}lrrrr@{}}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Constant ($K$) & $\mu_{-1}$ & $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ & Argmax $k$ & $\mu_0$ \\
+Constant ($K$) & $\mu_{-1}$ & $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ & Argmax $k$ & max over $q_k \ge 10^{50}$ & $\mu_0$ \\
 \midrule
-$x_{60}(2, 3)$ ($K = 17$)   & $2.14828$ & $2.38530$ & $642$ & $2.40185$ \\
-$x_{60}(2, 3)$ ($K = 19$)   & $2.14828$ & $2.38530$ & $642$ & $2.40185$ \\
-$x_{666}(2, 3)$ ($K = 17$)  & $2.16892$ & $2.43176$ & $4$   & $2.42493$ \\
-$x_{30}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.76530$ & $6$   & $2.42705$ \\
-$x_{42}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.82594$ & $8$   & $2.42705$ \\
-$x_{120}(2, 3)$ ($K = 17$)  & $2.02247$ & $2.41853$ & $4$   & $2.26119$ \\
-$x_{6}(2, 3)$ ($K = 16$)    & $2.17082$ & $2.70957$ & $6$   & $2.42705$ \\
-$x_{12}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.38917$ & $144$ & $2.42705$ \\
-$x_{10}(2, 5)$ ($K = 16$)   & $2.17082$ & $2.55927$ & $10$  & $2.42705$ \\
-$x_{10}(3, 125)$ ($K = 15$) & $2.01712$ & $2.28068$ & $48$  & $2.25521$ \\
-$x_{17}(2, 17)$ ($K = 16$)  & $2.00784$ & $2.65854$ & $3$   & $2.24483$ \\
-$x_{3006}(2, 3)$ ($K = 17$) & $2.09933$ & $2.44310$ & $4$   & $2.34712$ \\
-$x_{4518}(2, 3)$ ($K = 17$) & $2.04345$ & $2.44630$ & $4$   & $2.28465$ \\
+$x_{60}(2, 3)$ ($K = 17$)   & $2.14828$ & $2.38530$ & $642$ & $2.38530$ ($642$) & $2.40185$ \\
+$x_{60}(2, 3)$ ($K = 19$)   & $2.14828$ & $2.38530$ & $642$ & $2.38530$ ($642$) & $2.40185$ \\
+$x_{666}(2, 3)$ ($K = 17$)  & $2.16892$ & $2.43176$ & $4$   & $2.36507$ ($382$) & $2.42493$ \\
+$x_{30}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.76530$ & $6$   & $2.37659$ ($272$) & $2.42705$ \\
+$x_{42}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.82594$ & $8$   & $2.36969$ ($320$) & $2.42705$ \\
+$x_{120}(2, 3)$ ($K = 17$)  & $2.02247$ & $2.41853$ & $4$   & $2.23085$ ($398$) & $2.26119$ \\
+$x_{6}(2, 3)$ ($K = 16$)    & $2.17082$ & $2.70957$ & $6$   & $2.40438$ ($190$) & $2.42705$ \\
+$x_{12}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.38917$ & $144$ & $2.38917$ ($144$) & $2.42705$ \\
+$x_{10}(2, 5)$ ($K = 16$)   & $2.17082$ & $2.55927$ & $10$  & $2.39607$ ($266$) & $2.42705$ \\
+$x_{10}(3, 125)$ ($K = 15$) & $2.01712$ & $2.28068$ & $48$  & $2.24813$ ($888$) & $2.25521$ \\
+$x_{17}(2, 17)$ ($K = 16$)  & $2.00784$ & $2.65854$ & $3$   & $2.22926$ ($872$) & $2.24483$ \\
+$x_{3006}(2, 3)$ ($K = 17$) & $2.09933$ & $2.44310$ & $4$   & $2.30540$ ($932$) & $2.34712$ \\
+$x_{4518}(2, 3)$ ($K = 17$) & $2.04345$ & $2.44630$ & $4$   & $2.11533$ ($178$) & $2.28465$ \\
 \midrule
-$x_{10}(2, 3)$ ($K = 16$)   & $1.50266$ & $2.93491$ & $6$   & $1.68003$ \\
-$x_{100}(2, 3)$ ($K = 16$)  & $1.50266$ & $2.17046$ & $6$   & $1.68003$ \\
+$x_{10}(2, 3)$ ($K = 16$)   & $1.50266$ & $2.93491$ & $6$   & $2.03125$ ($155$) & $1.68003$ \\
+$x_{100}(2, 3)$ ($K = 16$)  & $1.50266$ & $2.17046$ & $6$   & $2.05212$ ($144$) & $1.68003$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[ht]
 \centering
-\caption{Exact wrap-around counts and empirical frequencies for $x_{60}(2, 3)$ up to $n = 10^6$, computed via $702{,}000$-bit fixed-point log-lengths ($\theta_n = \{\theta_{n-1} + \theta_{n-2}\}$; minimum threshold margin $> 2^{50}$ across all $10^6$ steps). The observed frequencies converge toward the equidistribution predictions $1/2$ and $1/4$ on $[0, 1)^2$.}\label{tab:wrap-freq}
+\caption{Exact wrap-around counts and empirical frequencies for $x_{60}(2, 3)$ up to $n = 10^6$, computed via $702{,}000$-bit fixed-point log-lengths ($\theta_n = \{\theta_{n-1} + \theta_{n-2}\}$; minimum margin $\approx 2^{-20}$, far above the propagated truncation bound $2^{-104}$ across all $10^6$ steps). Since $(\theta_{n-1}, \theta_n)$ is the orbit of the mixing toral automorphism $(x, y) \mapsto (y, x + y)$ on $\T^2$, almost every orbit is equidistributed with expected frequencies $1/2$ and $1/4$.}\label{tab:wrap-freq}
 \footnotesize
 \setlength{\tabcolsep}{6pt}
 \begin{tabular}{@{}rrrrr@{}}
@@ -908,7 +914,7 @@ $10^6$ & $500{,}325$ & $0.500326$ & $250{,}287$ & $0.250288$ \\
 \end{table}
 
 \subsection*{Reproducibility}
-Every algebraic identity, prime-valuation factorization, Table~\ref{tab:x60-n25} entry up to $n = 25$, four-regime threshold, secondary convergent match, Remark~\ref{rem:mod-inv} check, and Table~\ref{tab:ceexp-certs} certificate is reproduced deterministically in under $1\,\mathrm{s}$ by running
+Every algebraic identity, prime-valuation factorization, Table~\ref{tab:x60-n25} entry up to $n = 25$, four-regime threshold, secondary convergent match, Remark~\ref{rem:mod-inv} check, and Table~\ref{tab:ceexp-certs} certificate is reproduced deterministically in about $6.5\,\mathrm{s}$ (under $8\,\mathrm{s}$) by running
 \[
   \texttt{python3 papers/multiplicative-fibonacci-concatenations/verify\_mult\_fib.py}.
 \]
