@@ -170,7 +170,7 @@ class DecimalInterval:
         raise TypeError(f"Unsupported operand type: {type(other)!r}")
 
     def __neg__(self) -> DecimalInterval:
-        return DecimalInterval(-self.hi, -self.lo, self.prec)
+        return DecimalInterval(self.hi.copy_negate(), self.lo.copy_negate(), self.prec)
 
     def __add__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
         b = self._coerce(other)
@@ -250,32 +250,52 @@ class DecimalInterval:
     def __rtruediv__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
         return self._coerce(other).__truediv__(self)
 
+    @staticmethod
+    def _pow_nonneg(iv: DecimalInterval, k: int) -> DecimalInterval:
+        """Strictly outward-rounded binary exponentiation for iv.lo >= 0, k > 0."""
+        res = DecimalInterval.from_int(1, iv.prec)
+        base = iv
+        exp = k
+        while exp > 0:
+            if exp & 1:
+                res = res * base
+            exp >>= 1
+            if exp > 0:
+                base = base * base
+        return res
+
     def pow_int(self, n: int) -> DecimalInterval:
         if n == 0:
             return DecimalInterval.from_int(1, self.prec)
-        if self.lo <= 0 and n < 0:
-            raise ZeroDivisionError("Negative power of interval containing <= 0")
-        if self.lo < 0 and n > 0:
-            res = DecimalInterval.from_int(1, self.prec)
-            for _ in range(n):
-                res = res * self
-            return res
-        with localcontext() as ctx:
-            ctx.prec = self.prec
+        if (
+            self.lo == self.hi
+            and abs(n) <= 10000
+            and self.lo == self.lo.to_integral_value()
+        ):
+            m = int(self.lo)
+            if m == 0 and n < 0:
+                raise ZeroDivisionError("Negative power of interval containing zero")
             if n > 0:
-                ctx.rounding = ROUND_FLOOR
-                lo = self.lo**n
-                ctx.rounding = ROUND_CEILING
-                hi = self.hi**n
-            else:
-                k = -n
-                ctx.rounding = ROUND_CEILING
-                hi_pow = self.hi**k
-                ctx.rounding = ROUND_FLOOR
-                lo_pow = self.lo**k
-                lo = Decimal(1) / hi_pow
-                ctx.rounding = ROUND_CEILING
-                hi = Decimal(1) / lo_pow
+                return DecimalInterval.from_int(m**n, self.prec)
+            return DecimalInterval.from_fraction(Fraction(1, m ** (-n)), self.prec)
+        if n < 0:
+            if self.lo <= 0 <= self.hi:
+                raise ZeroDivisionError("Negative power of interval containing zero")
+            return DecimalInterval.from_int(1, self.prec) / self.pow_int(-n)
+        if self.lo >= 0:
+            return self._pow_nonneg(self, n)
+        if self.hi <= 0:
+            pos = self._pow_nonneg(-self, n)
+            return pos if n % 2 == 0 else -pos
+        if n % 2 == 0:
+            m = max(self.lo.copy_negate(), self.hi)
+            hi = self._pow_nonneg(DecimalInterval(m, m, self.prec), n).hi
+            return DecimalInterval(Decimal(0), hi, self.prec)
+        neg_lo = self.lo.copy_negate()
+        lo = self._pow_nonneg(
+            DecimalInterval(neg_lo, neg_lo, self.prec), n
+        ).hi.copy_negate()
+        hi = self._pow_nonneg(DecimalInterval(self.hi, self.hi, self.prec), n).hi
         return DecimalInterval(lo, hi, self.prec)
 
     def width(self) -> Decimal:
@@ -1366,6 +1386,61 @@ def verify_unit_zeta_and_intervals(
             ctx.prec = 180
             diff = abs(z_iv.midpoint() - ex_iv.midpoint())
         assert diff < tol_150, f"zeta({s_even}) error {diff} >= 1e-150"
+
+    # Rigorous outward-rounded pow_int unit tests (signs, zero-crossing, negative powers, random Fractions)
+    for bad_iv in (
+        DecimalInterval.from_int(0, 10),
+        DecimalInterval(Decimal(-2), Decimal(3), 10),
+        DecimalInterval(Decimal(-2), Decimal(0), 10),
+        DecimalInterval(Decimal(0), Decimal(2), 10),
+    ):
+        for neg_exp in (-1, -2, -5):
+            try:
+                bad_iv.pow_int(neg_exp)
+            except ZeroDivisionError:
+                pass
+            else:
+                raise AssertionError(
+                    f"Expected ZeroDivisionError for {bad_iv}.pow_int({neg_exp})"
+                )
+
+    straddle = DecimalInterval(Decimal(-2), Decimal(3), 10)
+    assert straddle.pow_int(0) == DecimalInterval.from_int(1, 10)
+    assert straddle.pow_int(2) == DecimalInterval(Decimal(0), Decimal(9), 10)
+    assert straddle.pow_int(3) == DecimalInterval(Decimal(-8), Decimal(27), 10)
+    assert DecimalInterval(Decimal(-3), Decimal(2), 10).pow_int(2) == DecimalInterval(
+        Decimal(0), Decimal(9), 10
+    )
+    neg_iv = DecimalInterval(Decimal(-3), Decimal(-2), 20)
+    neg_inv2 = neg_iv.pow_int(-2)
+    assert Fraction(neg_inv2.lo) <= Fraction(1, 9)
+    assert Fraction(1, 4) <= Fraction(neg_inv2.hi)
+    neg_inv3 = neg_iv.pow_int(-3)
+    assert Fraction(neg_inv3.lo) <= Fraction(-1, 8)
+    assert Fraction(-1, 27) <= Fraction(neg_inv3.hi)
+
+    rng_pow = random.Random(20261209)
+    for _ in range(500):
+        prec = rng_pow.choice((6, 10, 18, 35))
+        a = Fraction(rng_pow.randint(-50, 50), rng_pow.randint(1, 17))
+        b = a + Fraction(rng_pow.randint(0, 40), rng_pow.randint(1, 13))
+        lo_d = DecimalInterval.from_fraction(a, prec).lo
+        hi_d = DecimalInterval.from_fraction(b, prec).hi
+        iv = DecimalInterval(lo_d, hi_d, prec)
+        n_exp = rng_pow.randint(-12, 12)
+        if n_exp < 0 and lo_d <= 0 <= hi_d:
+            continue
+        res = iv.pow_int(n_exp)
+        samples = [a, b, (a + b) / 2]
+        if a <= 0 <= b and n_exp >= 0:
+            samples.append(Fraction(0))
+        for q in samples:
+            exact = Fraction(1) if n_exp == 0 else q**n_exp
+            assert Fraction(res.lo) <= exact <= Fraction(res.hi), (
+                f"pow_int enclosure failed for [{a}, {b}]**{n_exp} at prec={prec}"
+            )
+        if lo_d < 0 < hi_d and n_exp > 0 and n_exp % 2 == 0:
+            assert res.lo == Decimal(0)
 
     # Rigorous stopping check: insufficient parameters must raise RuntimeError
     try:

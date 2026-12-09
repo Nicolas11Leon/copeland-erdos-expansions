@@ -33,6 +33,6 @@ python3 scripts/bibcheck.py --online \
 
 | Artifact | Description | SHA-256 |
 |---|---|---|
-| `polytope-volumes-borwein-integrals-and-polygon-locking.pdf` | Compiled 14-page manuscript (0 Overfull) | `2d27683710402160636a8d61f8686230b6c75b558a3c43be3252ae27f97632ff` |
-| `paper14_antirandom_table.csv` | Deterministic `tab:antirandom` dataset (12 rows) | `a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856` |
-| `paper14_certificates.json` | 20 `ceexp v1.7.0` `strict_maximal=True` certificates across 12 entries | `becd89e423208c0f643973abe5a020068554281673b9c012dcac44b5f51fce50` |
+| `polytope-volumes-borwein-integrals-and-polygon-locking.pdf` | Compiled 14-page manuscript (0 Overfull) | `b1cf40bdfbb43100ae5bf49669606dcb22bbe94e71c3ccfb9d8fe0df5a8ca5ef` |
+| `paper14_antirandom_table.csv` | Deterministic `tab:antirandom` dataset (12 rows) | `b1cf40bdfbb43100ae5bf49669606dcb22bbe94e71c3ccfb9d8fe0df5a8ca5ef` |
+| `paper14_certificates.json` | 20 `ceexp v1.7.0` `strict_maximal=True` certificates across 12 entries | `b1cf40bdfbb43100ae5bf49669606dcb22bbe94e71c3ccfb9d8fe0df5a8ca5ef` |
