@@ -10,7 +10,7 @@
 \hypersetup{
   pdftitle={M\"obius--Teichm\"uller Anti-Sequences of Modular Residue Operators: Exact p-adic Digit Extraction, Wieferich Criteria, and Dirichlet--Ces\`aro Laws},
   pdfauthor={Nicol\'as Le\'on Parra},
-  pdfkeywords={M\"obius inversion, Teichm\"uller representative, p-adic digits, Lifting the Exponent, Wieferich prime, Fermat quotient, quadratic reciprocity, Fermat pseudoprime, Carmichael number, Dirichlet convolution, ceexp}
+  pdfkeywords={M\"obius inversion, Teichm\"uller representative, p-adic digits, Lifting the Exponent, Wieferich prime, Fermat quotient, Euler criterion, Fermat pseudoprime, Carmichael number, Dirichlet convolution, ceexp}
 }
 
 \newtheorem{theorem}{Theorem}
@@ -44,7 +44,7 @@
 \address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
 \date{December 7, 2026}
 \subjclass[2020]{Primary 11A25, 11A07, 11S05; Secondary 11A15, 11N37, 11Y11, 11Y60}
-\keywords{M\"obius inversion, Teichm\"uller representative, $p$-adic digits, Lifting the Exponent, Wieferich prime, Fermat quotient, quadratic reciprocity, Fermat pseudoprime, Carmichael number, Dirichlet convolution, interval certification}
+\keywords{M\"obius inversion, Teichm\"uller representative, $p$-adic digits, Lifting the Exponent, Wieferich prime, Fermat quotient, Euler criterion, Fermat pseudoprime, Carmichael number, Dirichlet convolution, interval certification}
 
 \begin{document}
 
@@ -114,16 +114,16 @@ the Fermat quotient of $b$ to base $p$ ($p \nmid b$). Table~\ref{tab:summary-res
 \caption{Summary of the main results of this paper, their exact scope, and their sharp boundary regimes.}\label{tab:summary-results}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{7.2cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{5.1cm}>{\raggedright\arraybackslash}p{6.1cm}@{}}
 \toprule
-Result & Exact law / identity & Sharp boundary regime / key consequence \\
+Result & Status & Exact law / identity & Sharp boundary regime / key consequence \\
 \midrule
-Theorem~\ref{thm:teichmuller} & $g_b(p^r) = d_{r-1} p^{r-1}$ ($r \ge 1$) for $\omega_p(b) = \sum d_j p^j$ & Exact LTE valuation $v_p(b^{p^r}-\omega_p(b)) = v_p(b^{p-1}-1)+r \ge r+1$ \\
-Proposition~\ref{prop:boundary} & $p = 2$: $g_b^{(\star)}(2)=1$, $g_b^{(\star)}(2^r)=0$ ($r \ge 2$); $p \mid b$: $0$ & $v_2(b^{2^r}-1) \ge r+2$ collapses $\omega_2^{\mu_2}(b)=-1$ to $+1$ \\
-Theorem~\ref{thm:variants} & $g_b^{(-1)} \leftrightarrow \omega_p(b)^{-1}$; $g_b^{[k]} = g_b$; $g_b^{(1/2)} \leftrightarrow \alpha_p(b)$ & $O(p)$ coupling; excess $(k-1)r$; universal Wieferich $a_1 \equiv 2^{-1} q_p(b) \pmod p$ \\
-Theorem~\ref{thm:wieferich} & $d_1 \equiv b_1 + b_0 q_p(b) \pmod p$; $m$-th order Wieferich & Explains $p<b$ false positives ($b=7, p=3$) and false negatives ($b=7, p=5$) \\
-Theorem~\ref{thm:semiprimes}, Thm.~\ref{thm:carmichael-bound}, Cor.~\ref{cor:chernick} & Semiprime $p > b$: $g_b(pq) = -b \iff$ base-$b$ Fermat PSP; $g_2(pqr) \le 2$ & Finite $p \le b$ FP catalog; Chernick $g_2 = +2 \iff 2 \mid k$ and $2$ cubic res.\ mod $18k+1$ \\
-Theorem~\ref{thm:dirichlet-theta} & $\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{1}{X}\sum_{m\le X}\frac{\mu(m)}{m}\sum_{d\le X/m} N_b(d)$ & Conditional limit $\frac{6}{\pi^2}\mu_b$; $\Theta_{b,p} \in \Q \iff b \equiv \pm 1 \pmod p$; $16$ \texttt{ceexp} certs \\
+Theorem~\ref{thm:teichmuller} & Theorem & $g_b(p^r) = d_{r-1} p^{r-1}$ ($r \ge 1$) for $\omega_p(b) = \sum d_j p^j$ & Exact LTE valuation $v_p(b^{p^r}-\omega_p(b)) = v_p(b^{p-1}-1)+r \ge r+1$ \\
+Proposition~\ref{prop:boundary} & Theorem & $p = 2$: $g_b^{(\star)}(2)=1$, $g_b^{(\star)}(2^r)=0$ ($r \ge 2$); $p \mid b$: $0$ & $v_2(b^{2^r}-1) \ge r+2$ collapses $\omega_2^{\mu_2}(b)=-1$ to $+1$ \\
+Theorem~\ref{thm:variants} & Theorem & $g_b^{(-1)} \leftrightarrow \omega_p(b)^{-1}$; $g_b^{[k]} = g_b$; $g_b^{(1/2)} \leftrightarrow \alpha_p(b)$ & $O(p)$ coupling; excess $(k-1)r$; universal Wieferich $a_1 \equiv 2^{-1} q_p(b) \pmod p$ \\
+Theorem~\ref{thm:wieferich} & Theorem & $d_1 \equiv b_1 + b_0 q_p(b) \pmod p$; $m$-th order Wieferich & Explains $p<b$ false positives ($b=7, p=3$) and false negatives ($b=7, p=5$) \\
+Theorem~\ref{thm:semiprimes}, Thm.~\ref{thm:carmichael-bound}, Cor.~\ref{cor:chernick} & Theorem & Semiprime $p > b$: $g_b(pq) = -b \iff$ base-$b$ Fermat PSP; $g_2(pqr) \le 2$ & Finite $p \le b$ FP catalog; Chernick $g_2 = +2 \iff 2 \mid k$ and $2$ cubic res.\ mod $18k+1$ \\
+Theorem~\ref{thm:dirichlet-theta} & Thm.\ / Cond. & $\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{1}{X}\sum_{m\le X}\frac{\mu(m)}{m}\sum_{d\le X/m} N_b(d)$ & Conditional limit $\frac{6}{\pi^2}\mu_b$; $\Theta_{b,p} \in \Q \iff b \equiv \pm 1 \pmod p$; $16$ \texttt{ceexp} certs \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -220,12 +220,12 @@ From~\eqref{eq:lte-p2}, $b^{2^r} \equiv 1 \pmod{2^{r+2}}$ and a fortiori $b^{2^r
 \end{proof}
 
 % ===========================================================================
-\section{Variant Lift Parity and the Quadratic-Reciprocity Dichotomy}\label{sec:variants}
+\section{Variant Lift Parity and the Euler--Criterion Dichotomy}\label{sec:variants}
 % ===========================================================================
 
-We now determine the exact prime-power behavior of the three exponent-variant anti-sequences $g_b^{(-1)}, g_b^{[k]}, g_b^{(1/2)}$ for odd primes $p \nmid b$. Whereas inversion lifts cleanly to $\omega_p(b)^{-1}$ and $k$-th powers leave the truncated anti-sequence unchanged while accelerating $p$-adic convergence by $(k-1)r$ valuations, the half-exponent operator couples the quadratic character $\left(\frac{b}{p}\right)$ to a canonical $1$-unit square root $\alpha_p(b) \in 1 + p\Z_p$ whose leading non-trivial digit yields a universal Wieferich detector free of any $p > b$ restriction.
+We now determine the exact prime-power behavior of the three exponent-variant anti-sequences $g_b^{(-1)}, g_b^{[k]}, g_b^{(1/2)}$ for odd primes $p \nmid b$. Whereas inversion lifts cleanly to $\omega_p(b)^{-1}$ and $k$-th powers leave the truncated anti-sequence unchanged while accelerating $p$-adic convergence by $(k-1)r$ valuations, the half-exponent operator couples the quadratic character $\left(\frac{b}{p}\right)$ via Euler's criterion to a canonical $1$-unit square root $\alpha_p(b) \in 1 + p\Z_p$ whose leading non-trivial digit yields a universal Wieferich detector free of any $p > b$ restriction.
 
-\begin{theorem}[Variant Lift Parity and Quadratic-Reciprocity Dichotomy]\label{thm:variants}
+\begin{theorem}[Variant Lift Parity and Euler--Criterion Dichotomy]\label{thm:variants}
 Let $b \ge 2$ be an integer, let $p$ be an odd prime with $p \nmid b$, and write $\omega_p(b) = \sum_{j=0}^{\infty} d_j\, p^j \in \Z_p^\times$.
 \begin{enumerate}
   \item \emph{(Inverse lift and $O(p)$ digit coupling)} Let $\omega_p(b)^{-1} = \sum_{j=0}^{\infty} \tilde{d}_j\, p^j \in \mu_{p-1}(\Z_p)$ ($\tilde{d}_j \in \{0, \dots, p-1\}$). Then for every $r \ge 1$,
@@ -590,11 +590,11 @@ Fix an integer base $b \ge 2$.
   \item \emph{(Irrationality, complementarity, and strict rational enclosure of $\Theta_{b,p}$)} Let $p$ be an odd prime with $p \nmid b$. Then:
     \begin{enumerate}
       \item $\Theta_{b,p} \in \Q \iff b \equiv \pm 1 \pmod p$: specifically, $\Theta_{b,p} = 1/p$ when $b \equiv 1 \pmod p$, $\Theta_{b,p} = 1$ when $b \equiv -1 \pmod p$, and $\Theta_{b,p} \in (0, 1) \setminus \Q$ is \emph{unconditionally irrational} whenever $b \not\equiv \pm 1 \pmod p$.
-      \item Whenever $b' \ge 2$ satisfies $b + b' \equiv 0 \pmod p$, the complementary identity
+      \item For every odd prime $p$ and any $b' \ge 2$ satisfying $b + b' \equiv 0 \pmod p$ (in particular $b' = p - b$ for $2 \le b \le p - 2$, and including $b \equiv 1, b' \equiv p - 1 \pmod p$ when extended to $b = 1$), the complementary identity
         \begin{equation}\label{eq:theta-comp}
-          \Theta_{b,p} + \Theta_{b',p} = \frac{p + 1}{p}
+          \Theta_{b,p} + \Theta_{b',p} = 1 + \frac{1}{p} = \frac{p + 1}{p}
         \end{equation}
-        holds exactly (e.g.\ $\Theta_{2,5} + \Theta_{3,5} = \frac{6}{5}$).
+        holds exactly (e.g.\ $\Theta_{b,p} + \Theta_{p-b,p} = 1 + 1/p$, and $\Theta_{2,5} + \Theta_{3,5} = \frac{6}{5}$).
       \item Whenever $b \not\equiv \pm 1 \pmod p$, truncating~\eqref{eq:theta-def} at depth $R \ge 1$ with integer numerator $A_R := \sum_{j=0}^{R-1} d_j\, p^{R-1-j}$ yields the unconditionally strict rational enclosure
         \begin{equation}\label{eq:theta-bracket}
           \frac{A_R}{p^R} < \Theta_{b,p} < \frac{A_R + 1}{p^R}

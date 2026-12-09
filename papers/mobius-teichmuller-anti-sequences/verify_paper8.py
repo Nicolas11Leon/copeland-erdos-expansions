@@ -10,6 +10,7 @@ strict-maximal interval certifications of the real Teichmuller--Mobius constants
 Theta_{b,p}. Clearly separates [EXACT] theorem verifications from [EMP]
 empirical statistics.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -279,7 +280,9 @@ def uniform_ks_stat(xs: list[float]) -> float:
     return d_max
 
 
-def mean_var_corr(xs: list[float], ys: list[float]) -> tuple[float, float, float, float, float]:
+def mean_var_corr(
+    xs: list[float], ys: list[float]
+) -> tuple[float, float, float, float, float]:
     """Return (mean_x, var_x, mean_y, var_y, pearson_r) in pure stdlib."""
     n = len(xs)
     mx = sum(xs) / n
@@ -298,7 +301,9 @@ def mean_var_corr(xs: list[float], ys: list[float]) -> tuple[float, float, float
 
 def verify_theorems_1_2_3(primes_500: list[int]) -> None:
     print("=" * 74)
-    print("[THEOREM 1, PROPOSITION 2, THEOREM 3] Prime-Power p-adic Extraction & Variants")
+    print(
+        "[THEOREM 1, PROPOSITION 2, THEOREM 3] Prime-Power p-adic Extraction & Variants"
+    )
     print("=" * 74)
 
     odd_primes = [p for p in primes_500 if p >= 3]
@@ -345,7 +350,9 @@ def verify_theorems_1_2_3(primes_500: list[int]) -> None:
 
             # Theorem 3(1) O(p) digit-coupling congruence
             c0 = (d_digits[0] * d_inv_digits[0]) // p
-            assert (d_digits[0] * d_inv_digits[1] + d_digits[1] * d_inv_digits[0] + c0) % p == 0
+            assert (
+                d_digits[0] * d_inv_digits[1] + d_digits[1] * d_inv_digits[0] + c0
+            ) % p == 0
             inv_coupling += 1
 
             # Theorem 3(3) alpha_p(b) and universal Wieferich law
@@ -456,11 +463,15 @@ def verify_theorems_1_2_3(primes_500: list[int]) -> None:
                         alpha_prev = alpha_max % pr_prev
                         twisted = f_half_vals[r] - leg * f_half_vals[r - 1]
                         if r % 2 == 0:
-                            assert g_h == (a_digits[r - 1] - 1) * pr_prev + 2 * alpha_prev
+                            assert (
+                                g_h == (a_digits[r - 1] - 1) * pr_prev + 2 * alpha_prev
+                            )
                             assert twisted == (a_digits[r - 1] + 1) * pr_prev
                             half_qnr_even += 1
                         else:
-                            assert g_h == (p - a_digits[r - 1]) * pr_prev - 2 * alpha_prev
+                            assert (
+                                g_h == (p - a_digits[r - 1]) * pr_prev - 2 * alpha_prev
+                            )
                             assert twisted == (p - a_digits[r - 1]) * pr_prev
                             half_qnr_odd += 1
                         half_twisted += 1
@@ -557,7 +568,9 @@ def verify_theorems_1_2_3(primes_500: list[int]) -> None:
 
 def verify_theorem_4(primes_10k: list[int]) -> dict[str, object]:
     print("=" * 74)
-    print("[THEOREM 4] Shift Identity & Wieferich / Higher-Order Zero Census (p <= 10,000)")
+    print(
+        "[THEOREM 4] Shift Identity & Wieferich / Higher-Order Zero Census (p <= 10,000)"
+    )
     print("=" * 74)
 
     odd_primes = [p for p in primes_10k if p >= 3]
@@ -614,7 +627,9 @@ def verify_theorem_4(primes_10k: list[int]) -> dict[str, object]:
             shift_checks += 1
 
             is_wief = bp_m1_p2 == 1
-            census_hasher.update(f"{b},{p},{d1},{d2},{d3},{int(is_wief)}\n".encode("ascii"))
+            census_hasher.update(
+                f"{b},{p},{d1},{d2},{d3},{int(is_wief)}\n".encode("ascii")
+            )
             if is_wief:
                 z_wief.append(p)
             if pow(b, p - 1, p3) == 1:
@@ -687,7 +702,9 @@ def verify_theorem_5(
     g_map: dict[int, list[int]],
 ) -> dict[str, object]:
     print("=" * 74)
-    print("[THEOREM 5] Semiprime Fermat-PSP Equivalence, Sharp p <= b Taxonomy & Carmichael")
+    print(
+        "[THEOREM 5] Semiprime Fermat-PSP Equivalence, Sharp p <= b Taxonomy & Carmichael"
+    )
     print("=" * 74)
 
     limit = 50_000
@@ -835,7 +852,11 @@ def verify_theorem_5(
                             + (b % p1)
                             + (b % p2)
                             + (b % p3)
-                            - (f_std(b, p1 * p2) + f_std(b, p1 * p3) + f_std(b, p2 * p3))
+                            - (
+                                f_std(b, p1 * p2)
+                                + f_std(b, p1 * p3)
+                                + f_std(b, p2 * p3)
+                            )
                         )
                         assert g_map[b][n] == exp_c
     assert carm_count == 12
@@ -885,7 +906,7 @@ def verify_theorem_5(
     assert len(carm3_list) == 31
 
     carm3_nonneg: list[int] = []
-    carm3_max_g2 = -10**9
+    carm3_max_g2 = -(10**9)
     for n3, q1, q2, q3 in carm3_list:
         assert is_prime(q1) and is_prime(q2) and is_prime(q3)
         pairs = (q1 * q2, q1 * q3, q2 * q3)
@@ -923,7 +944,9 @@ def verify_theorem_5(
     n_b3 = 31 * 61 * 271
     assert n_b3 == 512_461
     assert all((n_b3 - 1) % (p - 1) == 0 for p in b3_factors)
-    assert f_std(3, 31 * 61) == 3 and f_std(3, 31 * 271) == 3 and f_std(3, 61 * 271) == 3
+    assert (
+        f_std(3, 31 * 61) == 3 and f_std(3, 31 * 271) == 3 and f_std(3, 61 * 271) == 3
+    )
     g3_b3 = 4 * 3 - (f_std(3, 31 * 61) + f_std(3, 31 * 271) + f_std(3, 61 * 271))
     assert g3_b3 == 3
 
@@ -988,14 +1011,27 @@ def verify_theorem_6(
     g_map: dict[int, list[int]],
 ) -> tuple[dict[str, object], list[dict[str, object]]]:
     print("=" * 74)
-    print("[THEOREM 6] Dirichlet--Cesaro Identity, Global Distribution & ceexp Certification")
+    print(
+        "[THEOREM 6] Dirichlet--Cesaro Identity, Global Distribution & ceexp Certification"
+    )
     print("=" * 74)
 
     # 1. Independent sieve vs divisor-sum cross-check on g_2
-    check_indices = list(range(1, 2001)) + [4096, 10000, 12345, 29341, 30030, 41041, 46657, 50000]
+    check_indices = list(range(1, 2001)) + [
+        4096,
+        10000,
+        12345,
+        29341,
+        30030,
+        41041,
+        46657,
+        50000,
+    ]
     for idx in check_indices:
         assert g_map[2][idx] == g_direct_from_divisors(2, idx, mu_50k)
-    print(f"  [EXACT] Dirichlet sieve cross-checked against divisor sum on {len(check_indices)} indices.")
+    print(
+        f"  [EXACT] Dirichlet sieve cross-checked against divisor sum on {len(check_indices)} indices."
+    )
 
     # 2. Exact Fraction Dirichlet--Cesaro convolution identity at X = 2,000 for b in {2, 3, 5}
     x_id = 2000
@@ -1011,7 +1047,9 @@ def verify_theorem_6(
             if mu_50k[m] != 0:
                 rhs += Fraction(mu_50k[m], m) * prefix[x_id // m]
         assert lhs == rhs
-    print(f"  [EXACT] Exact Fraction Dirichlet--Cesaro identity verified at X={x_id} for b in {{2,3,5}}.")
+    print(
+        f"  [EXACT] Exact Fraction Dirichlet--Cesaro identity verified at X={x_id} for b in {{2,3,5}}."
+    )
 
     # 3. Exact global distribution of g_2(n)/n over 1 <= n <= 50,000
     limit = 50_000
@@ -1188,12 +1226,40 @@ def verify_theorem_6(
             )
             cert_count += 1
 
-    # Exact complementarity law: Theta_{2,5} + Theta_{3,5} = 6/5
+    # Exact complementarity law: Theta_{b,p} + Theta_{p-b,p} = 1 + 1/p
     assert numerators[(2, 5, 500)] + numerators[(3, 5, 500)] + 1 == 6 * (5**499)
+    comp_primes = [3, 5, 7, 11, 13, 17, 19]
+    comp_depth = 60
+    comp_pairs = 0
+    for cp in comp_primes:
+        denom_cp = cp**comp_depth
+        target_sum = Fraction(1) + Fraction(1, cp)
+        assert target_sum == Fraction(cp + 1, cp)
+        for cb in range(1, cp):
+            om_b = hensel_teichmuller(cb, cp, comp_depth)
+            om_c = hensel_teichmuller(cp - cb, cp, comp_depth)
+            d_b = base_p_digits(om_b, cp, comp_depth)
+            d_c = base_p_digits(om_c, cp, comp_depth)
+            assert d_c[0] == cp - d_b[0]
+            assert all(d_c[j] == cp - 1 - d_b[j] for j in range(1, comp_depth))
+            num_b = 0
+            for d in d_b:
+                num_b = num_b * cp + d
+            num_c = 0
+            for d in d_c:
+                num_c = num_c * cp + d
+            assert (
+                Fraction(num_b, denom_cp)
+                + Fraction(num_c, denom_cp)
+                + Fraction(1, denom_cp)
+                == target_sum
+            )
+            comp_pairs += 1
     print(
         f"  [EXACT] Certified {cert_count}/16 strict-maximal ceexp certificates for "
         f"Theta_{{2,5}}, Theta_{{3,5}}, Theta_{{2,7}}, Theta_{{2,11}} "
-        f"(default + force_stdlib() parity; Theta_{{2,5}} + Theta_{{3,5}} = 6/5)."
+        f"(default + force_stdlib() parity) and complementarity Theta_{{b,p}} + "
+        f"Theta_{{p-b,p}} = 1 + 1/p across {comp_pairs} pairs for p in {comp_primes}."
     )
 
     global_extrema = {
@@ -1241,7 +1307,9 @@ def main(argv: list[str] | None = None) -> None:
         g_map[b] = gb
 
     carmichael_manifest = verify_theorem_5(primes_50k, mu_50k, spf_50k, g_map)
-    global_extrema_manifest, cert_records = verify_theorem_6(mu_50k, spf_50k, f_map, g_map)
+    global_extrema_manifest, cert_records = verify_theorem_6(
+        mu_50k, spf_50k, f_map, g_map
+    )
 
     manifest = {
         "schema": "ceexp-paper8-manifest-v1",
@@ -1262,7 +1330,9 @@ def main(argv: list[str] | None = None) -> None:
             f"Manifest drift detected in {manifest_path}; rerun with --write-manifest."
         )
         manifest_sha = hashlib.sha256(manifest_text.encode("utf-8")).hexdigest()
-        print(f"  [EXACT] Verified deterministic manifest {manifest_path.name} (sha256={manifest_sha[:16]}...).")
+        print(
+            f"  [EXACT] Verified deterministic manifest {manifest_path.name} (sha256={manifest_sha[:16]}...)."
+        )
 
     elapsed = time.perf_counter() - t0
     print("=" * 74)
