@@ -280,6 +280,7 @@ class RemoteMetadata:
     volume: str | None = None
     first_page: str | None = None
     issue: str | None = None
+    years: tuple[int, ...] = ()
 
 
 def _clean_doi(raw: str) -> str:
@@ -958,17 +959,45 @@ def _http_get(url: str, timeout: float, retries: int = 3) -> tuple[int, bytes]:
     return 500, b""
 
 
-def _extract_crossref_year(msg: dict[str, object]) -> int | None:
-    """Extract the earliest publication year from a Crossref work payload."""
-    for field in ("issued", "published-print", "published-online", "published"):
-        val = msg.get(field)
-        if isinstance(val, dict):
-            parts = val.get("date-parts")
-            if isinstance(parts, list) and parts and isinstance(parts[0], list) and parts[0]:
-                yr = parts[0][0]
-                if isinstance(yr, int):
-                    return yr
+def _extract_date_parts_year(val: object) -> int | None:
+    """Extract an integer year from a Crossref date dict (``date-parts``)."""
+    if not isinstance(val, dict):
+        return None
+    parts = val.get("date-parts")
+    if isinstance(parts, list) and parts and isinstance(parts[0], list) and parts[0]:
+        yr = parts[0][0]
+        if isinstance(yr, int) and not isinstance(yr, bool):
+            return yr
     return None
+
+
+def _extract_crossref_years(msg: dict[str, object]) -> tuple[int, ...]:
+    """Collect all distinct publication years across Crossref date fields."""
+    years: list[int] = []
+    seen: set[int] = set()
+
+    def _add(val: object) -> None:
+        yr = _extract_date_parts_year(val)
+        if yr is not None and yr not in seen:
+            seen.add(yr)
+            years.append(yr)
+
+    for field in ("issued", "published-print", "published-online", "published"):
+        _add(msg.get(field))
+
+    journal_issue = msg.get("journal-issue")
+    if isinstance(journal_issue, dict):
+        _add(journal_issue)
+        for subfield in ("published-print", "published-online", "published", "issued"):
+            _add(journal_issue.get(subfield))
+
+    return tuple(years)
+
+
+def _extract_crossref_year(msg: dict[str, object]) -> int | None:
+    """Extract the primary publication year from a Crossref work payload."""
+    years = _extract_crossref_years(msg)
+    return years[0] if years else None
 
 
 def _parse_crossref_work(
@@ -989,7 +1018,8 @@ def _parse_crossref_work(
     if isinstance(raw_subtitles, list) and raw_subtitles and raw_subtitles[0]:
         sub = str(raw_subtitles[0])
         title = f"{title}: {sub}" if title else sub
-    year = _extract_crossref_year(msg)
+    years = _extract_crossref_years(msg)
+    year = years[0] if years else None
     raw_vol = msg.get("volume")
     volume = str(raw_vol).strip() if raw_vol not in (None, "") else None
     raw_issue = msg.get("issue")
@@ -1004,6 +1034,7 @@ def _parse_crossref_work(
         volume=volume,
         first_page=first_page,
         issue=issue,
+        years=years,
     )
 
 
@@ -1265,12 +1296,19 @@ def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple
         if not title_ok:
             return False, title_err
 
-        if occ.year_text is not None and remote.year is not None:
+        candidate_years: tuple[int, ...] = remote.years
+        if not candidate_years and remote.year is not None:
+            candidate_years = (remote.year,)
+        elif remote.year is not None and remote.year not in candidate_years:
+            candidate_years = (remote.year, *candidate_years)
+
+        if occ.year_text is not None and candidate_years:
             cited_year = int(occ.year_text)
-            if abs(cited_year - remote.year) > YEAR_MAX_DRIFT:
+            if all(abs(cited_year - ry) > YEAR_MAX_DRIFT for ry in candidate_years):
+                years_desc = "/".join(str(ry) for ry in candidate_years)
                 return (
                     False,
-                    f"year mismatch: cited {cited_year} vs {remote.source} {remote.year}",
+                    f"year mismatch: cited {cited_year} vs {remote.source} {years_desc}",
                 )
 
         if occ.volume_text is not None and remote.volume is not None:
@@ -1278,8 +1316,8 @@ def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple
             v_remote = remote.volume.strip().lower()
             allowed_vols = {v_remote}
             if (
-                remote.year is not None
-                and v_remote == str(remote.year)
+                candidate_years
+                and any(v_remote == str(ry) for ry in candidate_years)
                 and remote.issue
             ):
                 allowed_vols.add(remote.issue.strip().lower())

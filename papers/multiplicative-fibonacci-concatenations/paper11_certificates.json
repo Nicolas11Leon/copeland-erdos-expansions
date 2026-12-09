@@ -25,6 +25,9 @@
     "3,7;10": 12
   },
   "a_1212_digits": 62,
+  "a_1557_digits_x666": 138,
+  "a_3665_digits": 348,
+  "a_4389_digits": 65,
   "a_863_digits": 72,
   "ceexp_version": "1.7.0",
   "certificates": [
@@ -67,6 +70,25 @@
       "terms_sha256": "5990a17e45cc4a1884657a89a7d158a2c8dbd23e5033a854a79de3119dd5e68d"
     },
     {
+      "K": 20,
+      "S_K": 4091,
+      "b": 60,
+      "certified_terms": 4941,
+      "constant": "x_60(2,3)@K20",
+      "m1": 2,
+      "m2": 3,
+      "max_mu_emp_idx": 642,
+      "max_mu_emp_k3": 2.3853,
+      "max_mu_emp_q50": 2.3853,
+      "max_mu_emp_q50_idx": 642,
+      "max_pq_digits": 348,
+      "max_pq_index": 3665,
+      "mu_0": 2.40185,
+      "mu_minus_1": 2.14828,
+      "strict_maximal": true,
+      "terms_sha256": "feaeb45a2e5c93ccd0db94534729c7602928f1badb0f345b9b6e6fe78a7117ec"
+    },
+    {
       "K": 17,
       "S_K": 614,
       "b": 666,
@@ -84,6 +106,25 @@
       "mu_minus_1": 2.16892,
       "strict_maximal": true,
       "terms_sha256": "185c56c55714885ed32d20afba7eb4c0e19c313ef7588d1158f159b9c1f89369"
+    },
+    {
+      "K": 19,
+      "S_K": 1597,
+      "b": 666,
+      "certified_terms": 2812,
+      "constant": "x_666(2,3)@K19",
+      "m1": 2,
+      "m2": 3,
+      "max_mu_emp_idx": 4,
+      "max_mu_emp_k3": 2.43176,
+      "max_mu_emp_q50": 2.36507,
+      "max_mu_emp_q50_idx": 382,
+      "max_pq_digits": 138,
+      "max_pq_index": 1557,
+      "mu_0": 2.42493,
+      "mu_minus_1": 2.16892,
+      "strict_maximal": true,
+      "terms_sha256": "83f42a817f4cf78577941d095cad5fbdad87b1960e5efa2dd7c12736c2904cce"
     },
     {
       "K": 16,
@@ -318,6 +359,9 @@
   "mirror_bases_54M": 994,
   "paper": "multiplicative-fibonacci-concatenations",
   "q_1211_digits": 1083,
+  "q_1556_digits_x666": 1329,
+  "q_3664_digits": 2405,
+  "q_4388_digits": 3123,
   "q_862_digits": 828,
   "wrap_around_freq_1m": {
     "100": {
@@ -350,5 +394,7 @@
       "freq_0": 0.500326,
       "freq_00": 0.250288
     }
-  }
+  },
+  "x60_k20_generic_gt1000": 3,
+  "x60_k20_generic_gt10000": 0
 }

@@ -32,10 +32,12 @@ Architecture:
        (Remark 2.3).
 
   Part B (Secondary ceexp Dual-Backend Cross-Check):
-    Certifies 15 constants across all five regimes with ceexp.certify_rational_interval
-    under BOTH the default backend (gmpy2 when available) and force_stdlib(),
-    asserting verify_certificate(..., strict_maximal=True).ok, identical terms,
-    identical SHA-256 digests, and exact agreement with the pure-Python oracle.
+    Certifies 17 certificates (14 constants across all five regimes, including
+    K = 20 for x_60(2, 3) and K = 19 for mirror x_666(2, 3)) with
+    ceexp.certify_rational_interval under BOTH the default backend (gmpy2 when
+    available) and force_stdlib(), asserting verify_certificate(...,
+    strict_maximal=True).ok, identical terms, identical SHA-256 digests, and
+    exact agreement with the pure-Python oracle.
 
 Run from repository root:
     python3 papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py
@@ -46,6 +48,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 import time
 from decimal import Decimal, localcontext
@@ -214,6 +217,18 @@ def oracle_bracket(m1: int, m2: int, b: int, k_terms: int) -> tuple[int, int, in
     for k in range(1, k_terms + 1):
         lo += ms[k] * pow(b, sk - ss[k])
     return lo, lo + 1, den, sk
+
+
+def build_rn(
+    ts: list[Fraction], ws: list[Fraction | None], n: int
+) -> tuple[Fraction, Fraction]:
+    """Construct exact telescoping rational R_n = sum_{k<n} T_k + T_{n-1}/M_n and M_n."""
+    wnm1 = ws[n - 1]
+    wnm2 = ws[n - 2]
+    assert wnm1 is not None and wnm2 is not None
+    mn = wnm1 * wnm2 + wnm1 - 1
+    rn = sum(ts[1:n], Fraction(0)) + ts[n - 1] / mn
+    return rn, mn
 
 
 # ---------------------------------------------------------------------------
@@ -623,16 +638,6 @@ def check_6_and_7_secondary_families_and_complete_cf_accounting() -> dict[
     ws_60: list[Fraction | None] = data_60["w"]  # type: ignore[assignment]
     ds_60: list[int] = data_60["delta"]  # type: ignore[assignment]
 
-    def build_rn(
-        ts: list[Fraction], ws: list[Fraction | None], n: int
-    ) -> tuple[Fraction, Fraction]:
-        wnm1 = ws[n - 1]
-        wnm2 = ws[n - 2]
-        assert wnm1 is not None and wnm2 is not None
-        mn = wnm1 * wnm2 + wnm1 - 1
-        rn = sum(ts[1:n], Fraction(0)) + ts[n - 1] / mn
-        return rn, mn
-
     # Map every giant PQ > 10^3 in x_60(2, 3)
     giants_60 = {idx: a for idx, a in enumerate(pqs_60) if a > 1000}
     assert sorted(giants_60.keys()) == [59, 77, 377, 509, 553, 643]
@@ -744,7 +749,7 @@ def check_8_modular_residue_invariance() -> None:
 def check_9_ceexp_dual_backend(
     oracle_cache: dict[str, tuple[list[int], int, int, int]],
 ) -> list[dict[str, object]]:
-    """Cross-check 15 constants via ceexp under default backend and force_stdlib()."""
+    """Cross-check 17 certificates via ceexp under default backend and force_stdlib()."""
     print("[Check 9] Secondary ceexp dual-backend cross-check (default & force_stdlib)")
     repo_src = Path(__file__).resolve().parent.parent.parent / "src"
     if str(repo_src) not in sys.path:
@@ -756,7 +761,9 @@ def check_9_ceexp_dual_backend(
     specs = [
         ("x_60(2,3)", 2, 3, 60, 17),
         ("x_60(2,3)@K19", 2, 3, 60, 19),
+        ("x_60(2,3)@K20", 2, 3, 60, 20),
         ("x_666(2,3)", 2, 3, 666, 17),
+        ("x_666(2,3)@K19", 2, 3, 666, 19),
         ("x_30(2,3)", 2, 3, 30, 16),
         ("x_42(2,3)", 2, 3, 42, 16),
         ("x_120(2,3)", 2, 3, 120, 17),
@@ -772,7 +779,7 @@ def check_9_ceexp_dual_backend(
     ]
     print(f"  ceexp {ceexp.__version__} (HAS_GMPY2={HAS_GMPY2})")
     print(
-        f"  {'Constant':12s} | {'K':>2} | {'S_K':>4} | {'CF len':>6} | "
+        f"  {'Constant':14s} | {'K':>2} | {'S_K':>4} | {'CF len':>6} | "
         f"{'max PQ idx (dec digits)':>24} | {'terms_sha256[:12]':>17}"
     )
     rows: list[dict[str, object]] = []
@@ -785,6 +792,7 @@ def check_9_ceexp_dual_backend(
         else:
             lo, hi, den, sk = oracle_bracket(m1, m2, b, k_terms)
             oracle_pqs = oracle_cf_interval(lo, hi, den)
+            oracle_cache[name] = (oracle_pqs, lo, hi, den)
         lo_f = Fraction(lo, den)
         hi_f = Fraction(hi, den)
 
@@ -841,11 +849,24 @@ def check_9_ceexp_dual_backend(
             }
         )
         print(
-            f"  {name:12s} | {k_terms:2d} | {sk:4d} | {len(oracle_pqs):6d} | "
+            f"  {name:14s} | {k_terms:2d} | {sk:4d} | {len(oracle_pqs):6d} | "
             f"{f'a[{max_idx}] ({len(str(max_a))}d)':>24} | {cert_def.terms_sha256[:12]:>17}"
         )
+
+    # Tail column (q_k >= 10^50) stays strictly below mu_0 in 15 of 17 certificates;
+    # the only 2 exceptions are x_10(2,3) and x_100(2,3) where mu_0 < 2.
+    below_mu0 = [r for r in rows if r["max_mu_emp_q50"] < r["mu_0"]]  # type: ignore[operator]
+    above_mu0 = [r["constant"] for r in rows if r["max_mu_emp_q50"] >= r["mu_0"]]  # type: ignore[operator]
+    assert len(rows) == 17 and len(below_mu0) == 15
+    assert above_mu0 == ["x_10(2,3)", "x_100(2,3)"]
+    assert all(
+        r["mu_0"] < 2.0 < r["max_mu_emp_q50"]  # type: ignore[operator]
+        for r in rows
+        if r["constant"] in above_mu0
+    )
     print(
-        f"  PASS: All {len(specs)} constants certified identically by oracle, default, and stdlib."
+        f"  PASS: All {len(specs)} certificates verified identically by oracle, default, and stdlib "
+        f"(15/17 tail maxima < mu_0)."
     )
     return rows
 
@@ -1043,21 +1064,44 @@ def wrap_around_frequencies_1m() -> dict[str, dict[str, object]]:
             th_curr = new_curr >> shift_per_block
             cur_bits -= shift_per_block
 
+    # Error-bound derivation (all values measured in local units of 2^{-800}):
+    # 1. Each 1000-step block transition applies A = [[F_999, F_1000], [F_1000, F_1001]]
+    #    mod 1 (& mask is exact mod 2^cur_bits), whose l_inf operator norm is
+    #    ||A||_inf = F_1000 + F_1001 = F_1002 < 2^{694.47}.
+    # 2. The 700-bit right shift (cur_bits -= 700) adds < 1 ulp of 2^{-(cur_bits-700)}.
+    #    Since F_1002 / 2^700 < 2^{-5.53} < 1/46, the carried state error eps_b satisfies
+    #    eps_{b+1} <= F_1002 * eps_b + 2^{-cur_bits_{b+1}}, giving
+    #    eps_b <= 1.03 * 2^{-cur_bits_b} <= 1.03 * 2^{-2700} << 2^{-800} for 0 <= b <= 999.
+    # 3. Inside each block, truncating (th_prev, th_curr) to 800 local bits (>> sh) adds
+    #    <= 1 local unit (2^{-800}) per coordinate, and up to 1000 exact integer steps
+    #    propagate coordinate error by at most F_1000 + F_1001 = F_1002, yielding
+    #    total error in `s` < (F_1000 + F_1001) * (1 + 2^{-1899}) < 2 * (F_1000 + F_1001).
+    # 4. The factor 4 in 4 * (f1000 + f1001) conservatively budgets <= 1 local unit from
+    #    local truncation, <= 1 local unit for the carried shifted block state, and a 2x
+    #    safety guard margin, yielding 4 * F_1002 * 2^{-800} = 2^{-103.53} < 2^{-103.5}.
     assert min_margin > 4 * (f1000 + f1001), (
         f"Insufficient guard margin: {min_margin.bit_length()} <= {(4 * (f1000 + f1001)).bit_length()}"
     )
     return out
 
 
-def check_10_audit_round_two() -> dict[str, object]:
-    """Verify the 72-digit a_863, 27*a identities, mirror Regime (5), Regime (1) labels, and N_0."""
-    print("[Check 10] Audit round 2: a_863, 27*a identities, mirror Regime (5), N_0")
+def check_10_audit_round_two(
+    oracle_cache: dict[str, tuple[list[int], int, int, int]] | None = None,
+) -> dict[str, object]:
+    """Verify K=19/K=20 x_60(2,3), mirror K=19 x_666(2,3), 27*a, Regime (5), and N_0."""
+    print(
+        "[Check 10] Audit round 2: K=19/K=20, mirror x_666@K19, 27*a, Regime (5), N_0"
+    )
     manifest: dict[str, object] = {}
 
     # 10a. x_60(2,3) at K = 19: R_18 = p_862/q_862 followed by the 72-digit a_863
-    lo, hi, den, sk = oracle_bracket(2, 3, 60, 19)
+    if oracle_cache and "x_60(2,3)@K19" in oracle_cache:
+        pqs, _, _, _ = oracle_cache["x_60(2,3)@K19"]
+        sk = 2531
+    else:
+        lo, hi, den, sk = oracle_bracket(2, 3, 60, 19)
+        pqs = oracle_cf_interval(lo, hi, den)
     assert sk == 2531
-    pqs = oracle_cf_interval(lo, hi, den)
     assert len(pqs) == 3355
     assert len(str(pqs[863])) == 72
     q_prev, q_curr = 1, 0
@@ -1072,15 +1116,14 @@ def check_10_audit_round_two() -> dict[str, object]:
     assert abs(mu_emp[1][0] - 2.3804) < 5e-5
     convs = oracle_convergents(pqs[:1215])
     p862, q862 = convs[862]
-    data = compute_sequence_data(2, 3, 60, 18, build_fractions=True)
+    data = compute_sequence_data(2, 3, 60, 21, build_fractions=True)
     ts: list[Fraction] = data["T"]  # type: ignore[assignment]
     ws: list[Fraction | None] = data["w"]  # type: ignore[assignment]
     ds: list[int] = data["delta"]  # type: ignore[assignment]
     assert (ds[18], ds[17]) == (-1, 0)
     w17, w16 = ws[17], ws[16]
     assert w17 is not None and w16 is not None
-    m18 = w17 * w16 + w17 - 1
-    r18 = sum(ts[1:18], Fraction(0)) + ts[17] / m18
+    r18, _ = build_rn(ts, ws, 18)
     assert (r18.numerator, r18.denominator) == (p862, q862)
     assert len(str(q862)) == 828
     manifest["a_863_digits"] = 72
@@ -1106,6 +1149,156 @@ def check_10_audit_round_two() -> dict[str, object]:
     assert (r_1211.numerator, r_1211.denominator) == (p1211, q1211)
     manifest["a_1212_digits"] = 62
     manifest["q_1211_digits"] = 1083
+
+    # 10a-ter. x_60(2,3) at K = 20: R_20 (348d a_3665), shifted mediant R_21^dag (65d a_4389),
+    # complete classification of all PQs > 10^4 (and > 10^30), and generic large-PQ deficit.
+    if oracle_cache and "x_60(2,3)@K20" in oracle_cache:
+        pqs20, _, _, _ = oracle_cache["x_60(2,3)@K20"]
+    else:
+        lo20, hi20, den20, sk20 = oracle_bracket(2, 3, 60, 20)
+        assert sk20 == 4091
+        pqs20 = oracle_cf_interval(lo20, hi20, den20)
+    assert len(pqs20) == 4941
+    assert pqs20[:3355] == pqs
+    convs20 = oracle_convergents(pqs20)
+
+    # Primary R_20 -> convs20[3664] followed by 348-digit a_3665
+    assert (ds[20], ds[19]) == (0, -1)
+    r20, m20 = build_rn(ts, ws, 20)
+    p3664, q3664 = convs20[3664]
+    assert (r20.numerator, r20.denominator) == (p3664, q3664)
+    assert len(str(q3664)) == 2405
+    assert vp(q3664, 2) == 829 and vp(q3664, 3) == 3 and vp(q3664, 5) == 603
+    assert len(str(pqs20[3665])) == 348
+    mu_3664 = 2.0 + math.log(pqs20[3665]) / math.log(q3664)
+    assert abs(mu_3664 - 2.14431) < 5e-6
+
+    # Shifted nested mediant R_21^dag (delta_19 = -1, delta_20 = delta_21 = delta_16 = delta_15 = 0)
+    # -> convs20[4388] followed by 65-digit a_4389, with smooth signature (82, 3, 58) matching T_11
+    assert (ds[21], ds[20], ds[19], ds[16], ds[15]) == (0, 0, -1, 0, 0)
+    r21, m21 = build_rn(ts, ws, 21)
+    w15 = ws[15]
+    assert w15 is not None
+    wt21 = w16 - 59 * (w15 - 1)
+    wt20 = 60 * (w15 - 1)
+    r21_dag = (wt21 * m21 * r21 + wt20 * m20 * r20) / (wt21 * m21 + wt20 * m20)
+    p4388, q4388 = convs20[4388]
+    assert (r21_dag.numerator, r21_dag.denominator) == (p4388, q4388)
+    assert len(str(q4388)) == 3123
+    assert vp(q4388, 2) == 82 and vp(q4388, 3) == 3 and vp(q4388, 5) == 58
+    cof_4388 = q4388 // (2**82 * 3**3 * 5**58)
+    assert len(str(cof_4388)) == 3057
+    assert len(str(pqs20[4389])) == 65
+
+    # Every PQ > 10^4 (and > 10^30) in all 4,941 terms belongs to {R_n, R_n^*, R_n^dag, signed mediants}
+    explained_k20 = {59, 77, 377, 509, 553, 643, 863, 1212, 3665, 4389}
+    assert {i for i, a in enumerate(pqs20) if a > 10**4} == explained_k20
+    assert {i for i, a in enumerate(pqs20) if a > 10**30} == {
+        509,
+        643,
+        863,
+        1212,
+        3665,
+        4389,
+    }
+    generic_k19 = [
+        (i, pqs20[i])
+        for i in range(1, 3355)
+        if pqs20[i] > 1000 and i not in explained_k20
+    ]
+    generic_k20 = [
+        (i, pqs20[i])
+        for i in range(1, len(pqs20))
+        if pqs20[i] > 1000 and i not in explained_k20
+    ]
+    assert generic_k19 == [(3291, 1228)]
+    assert generic_k20 == [(3291, 1228), (4115, 5424), (4556, 3488)]
+    manifest["a_3665_digits"] = 348
+    manifest["q_3664_digits"] = 2405
+    manifest["a_4389_digits"] = 65
+    manifest["q_4388_digits"] = 3123
+    manifest["x60_k20_generic_gt1000"] = len(generic_k20)
+    manifest["x60_k20_generic_gt10000"] = 0
+
+    # 10a-quater. Mirror Regime (5) x_666(2,3) at K = 19: complete accounting of all PQs > 10^30
+    if oracle_cache and "x_666(2,3)@K19" in oracle_cache:
+        pqs666, _, _, _ = oracle_cache["x_666(2,3)@K19"]
+    else:
+        lo6, hi6, den6, sk6 = oracle_bracket(2, 3, 666, 19)
+        assert sk6 == 1597
+        pqs666 = oracle_cf_interval(lo6, hi6, den6)
+    assert len(pqs666) == 2812
+    convs666 = oracle_convergents(pqs666)
+    cmap666 = {qc: (idx, pc) for idx, (pc, qc) in enumerate(convs666)}
+    d666 = compute_sequence_data(2, 3, 666, 20, build_fractions=True)
+    ts6: list[Fraction] = d666["T"]  # type: ignore[assignment]
+    ws6: list[Fraction | None] = d666["w"]  # type: ignore[assignment]
+    for n6, exp_idx in [
+        (12, 104),
+        (13, 148),
+        (14, 200),
+        (15, 272),
+        (16, 382),
+        (17, 502),
+        (18, 1128),
+        (19, 1556),
+    ]:
+        rn6, _ = build_rn(ts6, ws6, n6)
+        ci6, pi6 = cmap666[rn6.denominator]
+        assert pi6 == rn6.numerator and ci6 == exp_idx
+    assert len(str(pqs666[1557])) == 138
+    assert len(str(convs666[1556][1])) == 1329
+    # Nested mediant R_17^* -> convs666[424] (12d a_425)
+    r17_6, m17_6 = build_rn(ts6, ws6, 17)
+    r16_6, m16_6 = build_rn(ts6, ws6, 16)
+    w12_6, w11_6 = ws6[12], ws6[11]
+    assert w12_6 is not None and w11_6 is not None
+    r17_star_6 = (w12_6 * m17_6 * r17_6 + (w11_6 - 1) * m16_6 * r16_6) / (
+        w12_6 * m17_6 + (w11_6 - 1) * m16_6
+    )
+    assert (r17_star_6.numerator, r17_star_6.denominator) == convs666[424]
+    # Shifted nested mediant R_19^dag -> convs666[1374] (36d a_1375)
+    r19_6, m19_6 = build_rn(ts6, ws6, 19)
+    r18_6, m18_6 = build_rn(ts6, ws6, 18)
+    w14_6, w13_6 = ws6[14], ws6[13]
+    assert w14_6 is not None and w13_6 is not None
+    wt19_6 = w14_6 - 665 * (w13_6 - 1)
+    wt18_6 = 666 * (w13_6 - 1)
+    r19_dag_6 = (wt19_6 * m19_6 * r19_6 + wt18_6 * m18_6 * r18_6) / (
+        wt19_6 * m19_6 + wt18_6 * m18_6
+    )
+    assert (r19_dag_6.numerator, r19_dag_6.denominator) == convs666[1374]
+    assert len(str(pqs666[1375])) == 36
+    # Signed mediants (665^2 * Sigma_n - d_n * R_n) for n=17 (a_718, 35d) and n=19 (a_2052, 124d)
+    for n_sm, coeff_p, exp_c_idx, exp_digits in [
+        (17, 2**4 * 3**4 * 37**2, 717, 35),
+        (19, 2**6 * 3**6 * 37**3, 2051, 124),
+    ]:
+        rn_sm, _ = build_rn(ts6, ws6, n_sm)
+        sig_sm = sum(ts6[1 : n_sm + 1], Fraction(0))
+        wnm1_6, wnm2_6 = ws6[n_sm - 1], ws6[n_sm - 2]
+        assert wnm1_6 is not None and wnm2_6 is not None
+        d_sm = coeff_p * (wnm1_6 + Fraction(665, 666) * wnm2_6 - 1)
+        assert d_sm.denominator == 1
+        r_sm = Fraction(
+            665**2 * sig_sm.numerator - d_sm.numerator * rn_sm.numerator,
+            665**2 * sig_sm.denominator - d_sm.numerator * rn_sm.denominator,
+        )
+        assert (r_sm.numerator, r_sm.denominator) == convs666[exp_c_idx]
+        assert len(str(pqs666[exp_c_idx + 1])) == exp_digits
+    assert {i for i, a in enumerate(pqs666) if a > 10**30} == {
+        201,
+        273,
+        383,
+        503,
+        718,
+        1129,
+        1375,
+        1557,
+        2052,
+    }
+    manifest["a_1557_digits_x666"] = 138
+    manifest["q_1556_digits_x666"] = 1329
 
     # 10b. 27*a identities for the two smallest giants of x_60(2,3)
     assert 27 * pqs[59] == 2**9 * 5**8 - 11
@@ -1184,9 +1377,8 @@ def check_10_audit_round_two() -> dict[str, object]:
     assert freq_1m["1000000"]["count_00"] == 250287
     manifest["wrap_around_freq_1m"] = freq_1m
     print(
-        f"  PASS: a_863 (72d) & a_1212 (62d, signed mediant) verified; 27a identities; "
-        f"b = 12, 90, 180 optimal; mirror b = 666 (43 + 994 bases); N_0 (23 triples); "
-        f"(0,0) freq@10^6 = {freq_1m['1000000']['freq_00']}."
+        f"  PASS: K=19/K=20 x_60 (a_3665 348d, a_4389 65d), mirror x_666@K19 (9 PQs > 10^30), "
+        f"27a, b=12,90,180, N_0 (23 triples), (0,0) freq@10^6 = {freq_1m['1000000']['freq_00']}."
     )
     return manifest
 
@@ -1207,7 +1399,8 @@ def finalize_manifest(
         **extra,
     }
     blob = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-    path = Path(__file__).resolve().parent / MANIFEST_NAME
+    paper_dir = Path(__file__).resolve().parent
+    path = paper_dir / MANIFEST_NAME
     if write:
         path.write_text(blob, encoding="utf-8")
         print(
@@ -1217,8 +1410,42 @@ def finalize_manifest(
         assert path.read_text(encoding="utf-8") == blob, (
             f"{MANIFEST_NAME} out of date; run with --write-manifest"
         )
+        cert_sha256 = hashlib.sha256(blob.encode()).hexdigest()
+        readme_path = paper_dir / "README.md"
+        if readme_path.is_file():
+            readme_text = readme_path.read_text(encoding="utf-8")
+            assert cert_sha256 in readme_text, (
+                f"README.md JSON SHA-256 stale; expected {cert_sha256}"
+            )
+            assert (
+                "build artifact (not committed; hash depends on TeX distribution)"
+                in readme_text
+            ), "README.md missing non-reproducible PDF artifact note"
+            assert (
+                re.search(
+                    r"multiplicative-fibonacci-concatenations\.pdf[^\n]*[0-9a-f]{64}",
+                    readme_text,
+                )
+                is None
+            ), "README.md must not list a static SHA-256 for the untracked compiled PDF"
+            m_pp = re.search(
+                r"multiplicative-fibonacci-concatenations\.pdf`\s*\((\d+)\s+pages?\)",
+                readme_text,
+            )
+            assert m_pp is not None, "README.md missing compiled PDF page count"
+            log_path = paper_dir / "multiplicative-fibonacci-concatenations.log"
+            if log_path.is_file():
+                log_text = log_path.read_text(encoding="utf-8", errors="replace")
+                m_log = re.search(
+                    r"Output written on multiplicative-fibonacci-concatenations\.pdf \((\d+) pages?,",
+                    log_text,
+                )
+                if m_log is not None:
+                    assert int(m_log.group(1)) == int(m_pp.group(1)), (
+                        f"README page count ({m_pp.group(1)}) != TeX log ({m_log.group(1)})"
+                    )
         print(
-            f"  PASS: {MANIFEST_NAME} matches (sha256 {hashlib.sha256(blob.encode()).hexdigest()[:16]})"
+            f"  PASS: {MANIFEST_NAME} and README.md match (sha256 {cert_sha256[:16]})"
         )
 
 
@@ -1234,7 +1461,7 @@ def main() -> int:
     oracle_cache = check_6_and_7_secondary_families_and_complete_cf_accounting()
     check_8_modular_residue_invariance()
     rows = check_9_ceexp_dual_backend(oracle_cache)
-    extra = check_10_audit_round_two()
+    extra = check_10_audit_round_two(oracle_cache)
     finalize_manifest(rows, extra, write="--write-manifest" in sys.argv)
     print("=" * 78)
     print(f"ALL CHECKS PASSED in {time.perf_counter() - t0:.2f}s")

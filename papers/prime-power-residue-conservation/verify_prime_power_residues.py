@@ -24,10 +24,11 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
-MANIFEST_PATH = Path(__file__).resolve().with_name("paper12_tables_manifest.json")
-SEARCH_MANIFEST_PATH = (
-    Path(__file__).resolve().with_name("paper12_search_manifest.json")
-)
+PAPER_DIR = Path(__file__).resolve().parent
+MANIFEST_PATH = PAPER_DIR / "paper12_tables_manifest.json"
+SEARCH_MANIFEST_PATH = PAPER_DIR / "paper12_search_manifest.json"
+README_PATH = PAPER_DIR / "README.md"
+TEX_PATH = PAPER_DIR / "prime-power-residue-conservation.tex"
 STEPHENS_METHOD_DESC = (
     "Stephens (1970) finite-sample Kolmogorov modification: "
     "z = (sqrt(n) + 0.12 + 0.11 / sqrt(n)) * D_KS evaluated on the "
@@ -835,9 +836,10 @@ def verify_universal_lambda_sequence() -> list[int]:
     return composite_non_pp_non_carmichael[:15]
 
 
-def verify_class_iv_counting_1e6() -> dict[str, Any]:
-    """Count class (iv) moduli, A124240 overlap, and mixed terms up to 10^6."""
-    limit = 1_000_000
+def _count_class_iv(
+    limit: int, ordered_checkpoints: list[int]
+) -> dict[int, tuple[int, int, int]]:
+    """Count class (iv) moduli, A124240 overlap, and mixed terms up to limit."""
     spf = list(range(limit + 1))
     for i in range(2, math.isqrt(limit) + 1):
         if spf[i] == i:
@@ -846,28 +848,6 @@ def verify_class_iv_counting_1e6() -> dict[str, Any]:
     cnt_iv = 0
     cnt_a124240_iv = 0
     cnt_mixed_iv = 0
-    ordered_checkpoints = [
-        100,
-        200,
-        500,
-        1_000,
-        2_000,
-        5_000,
-        10_000,
-        20_000,
-        50_000,
-        100_000,
-        150_000,
-        200_000,
-        250_000,
-        300_000,
-        400_000,
-        500_000,
-        600_000,
-        750_000,
-        800_000,
-        1_000_000,
-    ]
     checkpoints = set(ordered_checkpoints)
     recorded: dict[int, tuple[int, int, int]] = {}
 
@@ -907,6 +887,36 @@ def verify_class_iv_counting_1e6() -> dict[str, Any]:
         if n in checkpoints:
             recorded[n] = (cnt_iv, cnt_a124240_iv, cnt_mixed_iv)
 
+    return recorded
+
+
+def verify_class_iv_counting_1e6() -> dict[str, Any]:
+    """Count class (iv) moduli, A124240 overlap, and mixed terms up to 10^6."""
+    limit = 1_000_000
+    ordered_checkpoints = [
+        100,
+        200,
+        500,
+        1_000,
+        2_000,
+        5_000,
+        10_000,
+        20_000,
+        50_000,
+        100_000,
+        150_000,
+        200_000,
+        250_000,
+        300_000,
+        400_000,
+        500_000,
+        600_000,
+        750_000,
+        800_000,
+        1_000_000,
+    ]
+    recorded = _count_class_iv(limit, ordered_checkpoints)
+
     assert recorded[100] == (22, 16, 6)
     assert recorded[1_000] == (139, 78, 61)
     assert recorded[10_000] == (663, 316, 347)
@@ -935,10 +945,7 @@ def verify_class_iv_counting_1e6() -> dict[str, Any]:
         ),
     }
 
-    tex_path = (
-        Path(__file__).resolve().with_name("prime-power-residue-conservation.tex")
-    )
-    tex_text = tex_path.read_text(encoding="utf-8")
+    tex_text = TEX_PATH.read_text(encoding="utf-8")
     fig_match = re.search(
         r"\\begin\{loglogaxis\}(.*?)\\label\{fig:class-iv-count\}",
         tex_text,
@@ -949,8 +956,8 @@ def verify_class_iv_counting_1e6() -> dict[str, Any]:
     coord_blocks = re.findall(
         r"coordinates\s*\{\s*(.*?)\s*\};", fig_block, flags=re.DOTALL
     )
-    assert len(coord_blocks) == 2, (
-        f"Expected 2 coordinate series in fig:class-iv-count, got {len(coord_blocks)}"
+    assert len(coord_blocks) == 3, (
+        f"Expected 3 coordinate series in fig:class-iv-count, got {len(coord_blocks)}"
     )
     tex_civ = [
         (int(x), int(y)) for x, y in re.findall(r"\((\d+),\s*(\d+)\)", coord_blocks[0])
@@ -958,13 +965,20 @@ def verify_class_iv_counting_1e6() -> dict[str, Any]:
     tex_cmix = [
         (int(x), int(y)) for x, y in re.findall(r"\((\d+),\s*(\d+)\)", coord_blocks[1])
     ]
+    tex_ca124 = [
+        (int(x), int(y)) for x, y in re.findall(r"\((\d+),\s*(\d+)\)", coord_blocks[2])
+    ]
     assert tex_civ == [(p["x"], p["c_iv"]) for p in points], (
         "fig:class-iv-count C_iv coordinates out of sync with verifier!"
     )
     assert tex_cmix == [(p["x"], p["c_mix"]) for p in points], (
         "fig:class-iv-count C_mix coordinates out of sync with verifier!"
     )
+    assert tex_ca124 == [(p["x"], p["c_a124240"]) for p in points], (
+        "fig:class-iv-count C_A124240 coordinates out of sync with verifier!"
+    )
 
+    cnt_iv, cnt_a124240_iv, cnt_mixed_iv = recorded[limit]
     print(
         "  PASS: Class (iv) counting up to 10^6 verified: "
         f"C_iv(10^6)={cnt_iv} (A124240={cnt_a124240_iv}, mixed={cnt_mixed_iv}); "
@@ -977,9 +991,24 @@ def verify_class_iv_counting_1e6() -> dict[str, Any]:
     }
 
 
-def verify_section_5() -> tuple[
-    list[dict[str, Any]], list[dict[str, Any]], list[int], dict[str, Any]
-]:
+def verify_class_iv_counting_1e7() -> None:
+    """Optional extended count of class (iv) moduli up to 10^7."""
+    limit = 10_000_000
+    checkpoints = [1_000_000, 2_500_000, 5_000_000, 7_500_000, 10_000_000]
+    recorded = _count_class_iv(limit, checkpoints)
+    assert recorded[1_000_000] == (10652, 4272, 6380)
+    assert recorded[10_000_000] == (40572, 15273, 25299)
+    slope_1e6_1e7 = math.log10(recorded[10_000_000][0] / recorded[1_000_000][0])
+    cnt_iv, cnt_a124240, cnt_mix = recorded[10_000_000]
+    print(
+        f"  EXTENDED: C_iv(10^7)={cnt_iv} (A124240={cnt_a124240}, mixed={cnt_mix}), "
+        f"decade slope [10^6, 10^7]={slope_1e6_1e7:.6f}"
+    )
+
+
+def verify_section_5(
+    run_extended: bool = False,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[int], dict[str, Any]]:
     print("=== Section 5: Radical CRT Criterion & p^2 q vs p^2 q^2 Collapse ===")
     bases = (2, 3, 5, 7, 10)
 
@@ -1004,6 +1033,13 @@ def verify_section_5() -> tuple[
 
     univ_seq_15 = verify_universal_lambda_sequence()
     class_iv_summary = verify_class_iv_counting_1e6()
+    if run_extended:
+        verify_class_iv_counting_1e7()
+    else:
+        print(
+            "  NOTE: Class (iv) 10^7 extended count skipped "
+            "(pass --extended to run)."
+        )
 
     powerful = gen_powerful(2_000, 1_200_000)
     powerful_big = gen_powerful(5_000, 6_000_000)
@@ -1204,8 +1240,8 @@ def verify_m32_p83_index() -> None:
     )
 
 
-def benchmark_lucas_vs_mat2() -> None:
-    """Benchmark binary Lucas ladder vs 2x2 matrix exponentiation M^{p-eps} mod p^2."""
+def benchmark_lucas_vs_mat2(run_timing: bool = False) -> None:
+    """Verify Lucas-vs-mat2 parity on [10^6, 10^7] primes and optionally benchmark timing."""
     bench_primes = [
         1_000_003,
         1_000_033,
@@ -1235,6 +1271,17 @@ def benchmark_lucas_vs_mat2() -> None:
         u_bin, _ = lucas_uv_binary(1, -1, exp, p2)
         assert u_bin == m_pow[2]
 
+    print(
+        f"  PASS: Binary Lucas ladder parity verified on {len(cases)} primes "
+        "in [10^6, 10^7]."
+    )
+    if not run_timing:
+        print(
+            "  NOTE: Lucas-vs-mat2 wall-clock timing benchmark skipped "
+            "(pass --bench to run)."
+        )
+        return
+
     reps = 100
     while True:
         t0 = time.perf_counter()
@@ -1262,7 +1309,6 @@ def benchmark_lucas_vs_mat2() -> None:
                 lucas_uv_binary(1, -1, exp, p2)
         t_luc = time.perf_counter() - t0
 
-        assert t_mat >= 0.2 and t_luc >= 0.2
         mat_times.append(t_mat)
         luc_times.append(t_luc)
         speedups.append(t_mat / t_luc)
@@ -1274,20 +1320,20 @@ def benchmark_lucas_vs_mat2() -> None:
     max_speedup = max(speedups)
     print(
         f"  BENCHMARK: p in [10^6, 10^7] M^(p-eps) mod p^2 "
-        f"({len(cases)} primes x {reps} reps, {num_repeats} timeit trials >= 0.2s): "
+        f"({len(cases)} primes x {reps} reps, {num_repeats} trials): "
         f"mat2_med={med_mat:.4f}s, lucas_med={med_luc:.4f}s, "
         f"median={med_speedup:.2f}x (range {min_speedup:.2f}x--{max_speedup:.2f}x)"
     )
 
 
-def verify_section_6() -> tuple[
+def verify_section_6(run_bench: bool = False) -> tuple[
     list[dict[str, Any]],
     list[dict[str, Any]],
     dict[str, dict[str, Any]],
 ]:
     print("=== Section 6: GL_2(Z/p^2 Z) Matrix Fermat-Lucas Quotients ===")
     verify_m32_p83_index()
-    benchmark_lucas_vs_mat2()
+    benchmark_lucas_vs_mat2(run_timing=run_bench)
     odd_primes_10k = [p for p in primes_up_to(10_000) if p >= 3]
 
     families = [
@@ -1638,6 +1684,72 @@ def build_manifest(
     }
 
 
+def verify_readme_digests(
+    manifest: dict[str, Any],
+    search_manifest: dict[str, Any],
+) -> None:
+    """Assert every committed manifest SHA-256 digest in README.md matches disk."""
+    assert README_PATH.is_file(), f"Missing README: {README_PATH}"
+    readme_text = README_PATH.read_text(encoding="utf-8")
+
+    assert "build artifact (not committed; hash depends on TeX distribution)" in readme_text, (
+        "README.md must document PDF build artifact as non-reproducible across TeX distributions"
+    )
+    assert not re.search(
+        r"prime-power-residue-conservation\.pdf[^\n]*\n[^\n]*[0-9a-f]{64}",
+        readme_text,
+    ), "README.md must not list a static SHA-256 for the untracked compiled PDF"
+
+    expected_files = {
+        MANIFEST_PATH.name: (
+            hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest(),
+            "tables canonical sha256",
+            manifest["manifest_tables_sha256"],
+        ),
+        SEARCH_MANIFEST_PATH.name: (
+            hashlib.sha256(SEARCH_MANIFEST_PATH.read_bytes()).hexdigest(),
+            "searches canonical sha256",
+            search_manifest["manifest_searches_sha256"],
+        ),
+    }
+    for fname, (expected_fsha, canon_label, expected_csha) in expected_files.items():
+        m_fsha = re.search(
+            rf"\(`{re.escape(fname)}`\)[^\n]*:\**\s*\n\s*`file sha256:\s*([0-9a-f]{{64}})`",
+            readme_text,
+        )
+        assert m_fsha is not None and m_fsha.group(1) == expected_fsha, (
+            f"README.md file sha256 mismatch for {fname}: "
+            f"{m_fsha.group(1) if m_fsha else None} != {expected_fsha}"
+        )
+        m_csha = re.search(
+            rf"`{re.escape(canon_label)}:\s*([0-9a-f]{{64}})`",
+            readme_text,
+        )
+        assert m_csha is not None and m_csha.group(1) == expected_csha, (
+            f"README.md {canon_label} mismatch for {fname}: "
+            f"{m_csha.group(1) if m_csha else None} != {expected_csha}"
+        )
+
+    for bullet_match in re.finditer(
+        r"\(`([^`]+)`\)[^\n]*:\**\s*\n\s*`file sha256:\s*([0-9a-f]{64})`",
+        readme_text,
+    ):
+        row_file, row_sha = bullet_match.group(1), bullet_match.group(2)
+        target = PAPER_DIR / row_file
+        assert target.is_file(), (
+            f"README.md lists SHA-256 for uncommitted artifact {row_file}"
+        )
+        actual_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+        assert row_sha == actual_sha, (
+            f"README.md sha256 mismatch for {row_file}: {row_sha} != {actual_sha}"
+        )
+
+    print(
+        f"  PASS: README.md SHA-256 digests verified against disk "
+        f"({MANIFEST_PATH.name}, {SEARCH_MANIFEST_PATH.name})."
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Verify Paper 12 theorems, tables, and JSON manifest."
@@ -1647,14 +1759,26 @@ def main() -> None:
         action="store_true",
         help="Write paper12_tables_manifest.json instead of asserting against it.",
     )
+    parser.add_argument(
+        "--bench",
+        action="store_true",
+        help="Run the optional Lucas-vs-mat2 wall-clock timing benchmark.",
+    )
+    parser.add_argument(
+        "--extended",
+        action="store_true",
+        help="Run the optional class (iv) count up to 10^7.",
+    )
     args = parser.parse_args()
 
     t0 = time.perf_counter()
     verify_section_2()
     half_rows = verify_section_3()
     wieferich_rows = verify_section_4()
-    powerful_rows, p2q_rows, univ_seq_15, class_iv_summary = verify_section_5()
-    gl2_rows, near_wss_rows, search_records = verify_section_6()
+    powerful_rows, p2q_rows, univ_seq_15, class_iv_summary = verify_section_5(
+        run_extended=args.extended
+    )
+    gl2_rows, near_wss_rows, search_records = verify_section_6(run_bench=args.bench)
 
     manifest = build_manifest(
         half_rows=half_rows,
@@ -1702,6 +1826,7 @@ def main() -> None:
             f"  PASS: {SEARCH_MANIFEST_PATH.name} verified "
             f"(searches_sha256={search_manifest['manifest_searches_sha256']})"
         )
+        verify_readme_digests(manifest, search_manifest)
 
     elapsed = time.perf_counter() - t0
     print(f"\nALL VERIFICATION CHECKS PASSED (exit 0) in {elapsed:.2f}s.")

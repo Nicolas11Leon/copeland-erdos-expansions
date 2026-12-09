@@ -14,6 +14,7 @@ Run via:
 from __future__ import annotations
 
 import argparse
+import base64
 import cmath
 import hashlib
 import json
@@ -22,6 +23,7 @@ import random
 import re
 import sys
 import time
+import zlib
 from decimal import Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
@@ -46,7 +48,9 @@ from ceexp import __version__ as _CEEXP_VERSION  # noqa: E402
 
 CERT_JSON_PATH = _HERE / "paper9_certificates.json"
 MANIFEST_JSON_PATH = _HERE / "paper9_data_manifest.json"
+EXACT_CHAINS_JSON_PATH = _HERE / "paper9_exact_chains_100k.json"
 README_PATH = _HERE / "README.md"
+TEX_PATH = _HERE / "sigmadelta-hyperuniformity-droot-stars.tex"
 SEED = 20261207
 SIGMADELTA_N = 100_000
 SIGMADELTA_FFT_N = 65_536
@@ -584,16 +588,214 @@ def verify_theorem1_duality_and_injectivity() -> None:
     )
 
 
-def compute_sigmadelta_table_data() -> tuple[
+def run_exact_root_chain_adaptive(
+    vals: list[int], k_root: int, b: int, guard: int = 160
+) -> tuple[list[int], float, int]:
+    """Exact fixed-point integer carry chain with adaptive shrinking precision W_k.
+
+    At step k (0-indexed over n = len(vals)), uses W_k = ceil((n - k)*log2(b)) + guard
+    fractional bits, ensuring accumulated truncation error stays < 2*n * 2^{-guard}.
+    Uses gmpy2 when available for FFT-accelerated large-integer roots, or pure stdlib.
+    """
+    n = len(vals)
+    W0 = math.ceil(n * math.log2(b)) + guard
+    W_prev = W0
+    inv53 = 2.0**-53
+    min_dist_nonint = 1.0
+    exact_ties = 0
+    c_out: list[int] = []
+
+    use_gmpy2 = _backend.HAS_GMPY2
+    if use_gmpy2:
+        import gmpy2  # type: ignore[import-untyped]
+
+        mpz = gmpy2.mpz
+        r_g = mpz(0)
+        for k, v in enumerate(vals):
+            Wk = math.ceil((n - k) * math.log2(b)) + guard
+            shift = W_prev - Wk
+            if shift:
+                r_g >>= shift
+            if k_root == 2:
+                root_g = gmpy2.isqrt(mpz(v) << (2 * Wk))
+            elif k_root == 3:
+                root_g = gmpy2.iroot(mpz(v) << (3 * Wk), 3)[0]
+            else:
+                raise ValueError(f"Unsupported root degree {k_root}")
+            mask_g = (mpz(1) << Wk) - 1
+            u_g = root_g & mask_g
+            s_g = b * r_g + u_g
+            ck = int(s_g >> Wk)
+            r_g = s_g & mask_g
+            W_prev = Wk
+            rf = float(r_g >> (Wk - 53)) * inv53
+            if k_root == 2 and math.isqrt(v) ** 2 == v and r_g == 0:
+                exact_ties += 1
+            else:
+                d_z = min(rf, 1.0 - rf)
+                if d_z < min_dist_nonint:
+                    min_dist_nonint = d_z
+            c_out.append(ck)
+    else:
+        r_i = 0
+        for k, v in enumerate(vals):
+            Wk = math.ceil((n - k) * math.log2(b)) + guard
+            shift = W_prev - Wk
+            if shift:
+                r_i >>= shift
+            if k_root == 2:
+                root_i = math.isqrt(v << (2 * Wk))
+            elif k_root == 3:
+                root_i = iroot(v << (3 * Wk), 3)
+            else:
+                raise ValueError(f"Unsupported root degree {k_root}")
+            mask_i = (1 << Wk) - 1
+            u_i = root_i & mask_i
+            s_i = b * r_i + u_i
+            ck = s_i >> Wk
+            r_i = s_i & mask_i
+            W_prev = Wk
+            rf = (r_i >> (Wk - 53)) * inv53
+            if k_root == 2 and math.isqrt(v) ** 2 == v and r_i == 0:
+                exact_ties += 1
+            else:
+                d_z = min(rf, 1.0 - rf)
+                if d_z < min_dist_nonint:
+                    min_dist_nonint = d_z
+            c_out.append(ck)
+    return c_out, min_dist_nonint, exact_ties
+
+
+def run_weyl_quadratic_b2_exact_int(
+    n: int, guard: int = 160
+) -> tuple[list[float], list[float]]:
+    """Exact fixed-point b=2 carry chain for u_k = {k^2 * phi^{-1}}."""
+    W = n + guard
+    scale = 1 << W
+    mask = scale - 1
+    sh = W - 53
+    inv53 = 2.0**-53
+    s5 = math.isqrt(5 << (2 * W))
+    phi_w = (s5 - scale) >> 1
+    r = 0
+    c_out: list[float] = []
+    e_out: list[float] = []
+    for k in range(1, n + 1):
+        u = ((k * k) * phi_w) & mask
+        uf = (u >> sh) * inv53
+        s = (r << 1) + u
+        ck = s >> W
+        r = s & mask
+        c_out.append(float(ck))
+        e_out.append(ck - uf)
+    return c_out, e_out
+
+
+def run_dyadic_exact_b2_int(
+    u_floats: list[float], guard: int = 160
+) -> tuple[list[float], list[float]]:
+    """Exact fixed-point b=2 carry chain for 53-bit dyadic float inputs without rounding."""
+    n = len(u_floats)
+    W = n + guard
+    mask = (1 << W) - 1
+    sh = W - 53
+    r = 0
+    c_out: list[float] = []
+    e_out: list[float] = []
+    for uk in u_floats:
+        ui = int(uk * (1 << 53)) << sh
+        s = (r << 1) + ui
+        ck = s >> W
+        r = s & mask
+        c_out.append(float(ck))
+        e_out.append(ck - uk)
+    return c_out, e_out
+
+
+def _load_or_verify_exact_100k_chains(
+    primes_N: list[int], recompute_exact: bool = False
+) -> tuple[dict[str, list[int]], dict[str, Any]]:
+    """Verify exact N=100,000 root carry chains (live prefix + full certificate/recompute)."""
+    N = SIGMADELTA_N
+    assert EXACT_CHAINS_JSON_PATH.is_file(), f"Missing {EXACT_CHAINS_JSON_PATH}"
+    committed_chains = json.loads(EXACT_CHAINS_JSON_PATH.read_text(encoding="utf-8"))
+    specs = [
+        ("sqrt_p_b2", primes_N, 2, 2),
+        ("sqrt_p_b3", primes_N, 2, 3),
+        ("sqrt_n_b2", list(range(1, N + 1)), 2, 2),
+        ("cbrt_p_b2", primes_N, 3, 2),
+    ]
+    decoded: dict[str, list[int]] = {}
+    cert_summaries: dict[str, Any] = {}
+    n_live = 2000
+
+    for key, vals, kr, b in specs:
+        entry = committed_chains[key]
+        assert entry["N"] == N and entry["b"] == b and entry["k_root"] == kr
+        assert entry["guard_bits"] >= 160
+        assert entry["min_dist_to_Z_noninteger"] > 2.0**-128
+        raw = zlib.decompress(base64.b64decode(entry["carries_zlib_b64"]))
+        assert hashlib.sha256(raw).hexdigest() == entry["carries_sha256"]
+        c_full = list(raw)
+        assert len(c_full) == N
+
+        # Live pure-stdlib/gmpy2 prefix verification from scratch (k=1..2000)
+        c_prefix, md_prefix, _ = run_exact_root_chain_adaptive(
+            vals[:n_live], kr, b, guard=160
+        )
+        assert c_prefix == c_full[:n_live], f"Live exact prefix mismatch for {key}"
+        assert md_prefix > 2.0**-128
+
+        if recompute_exact:
+            c_recomp, md_full, ties_full = run_exact_root_chain_adaptive(
+                vals, kr, b, guard=160
+            )
+            sha_recomp = hashlib.sha256(bytes(c_recomp)).hexdigest()
+            assert sha_recomp == entry["carries_sha256"], (
+                f"Full exact recompute mismatch for {key}"
+            )
+            assert ties_full == entry["exact_integer_ties"]
+            assert md_full > 2.0**-128
+
+        decoded[key] = c_full
+        cert_summaries[key] = {
+            "N": N,
+            "b": b,
+            "k_root": kr,
+            "W0": entry["W0"],
+            "guard_bits": entry["guard_bits"],
+            "min_dist_to_Z_noninteger": entry["min_dist_to_Z_noninteger"],
+            "carries_sha256": entry["carries_sha256"],
+        }
+
+    # Live check of first float64-vs-exact carry divergence index across b=2..10 on sqrt(p_k)
+    uf_300 = [math.sqrt(p) - math.isqrt(p) for p in primes_N[:300]]
+    div_expected = {2: 52, 3: 35, 4: 28, 5: 25, 6: 21, 7: 20, 8: 18, 9: 18, 10: 18}
+    for b_div, exp_step in div_expected.items():
+        cf_d, _, _ = run_carry_chain_float(uf_300, b_div, 0.0)
+        ce_d, _, _ = run_exact_root_chain_adaptive(primes_N[:300], 2, b_div, guard=160)
+        first_step = next(i + 1 for i in range(300) if int(cf_d[i]) != ce_d[i])
+        assert first_step == exp_step, (
+            f"Float64 divergence step mismatch at b={b_div}: {first_step} != {exp_step}"
+        )
+
+    return decoded, cert_summaries
+
+
+def compute_sigmadelta_table_data(
+    recompute_exact: bool = False,
+) -> tuple[
     dict[str, float],
     list[dict[str, Any]],
     dict[str, dict[str, Any]],
     dict[str, dict[str, Any]],
+    dict[str, Any],
 ]:
     """Deterministically generate Table 1 (tab:sigmadelta), Welch PSD, and trap metrics.
 
     Uses N = 100,000 terms, non-overlapping windows of length L = 100 (R = 1,000 windows),
     N_fft = 65,536 for radix-2 FFT PSD, r0 = 0.0, and fixed RNG seed 20261207.
+    All deterministic driving chains use exact fixed-point integer arithmetic.
     """
     N = SIGMADELTA_N
     N_fft = SIGMADELTA_FFT_N
@@ -603,20 +805,28 @@ def compute_sigmadelta_table_data() -> tuple[
     phi_128 = (s5_128 - (1 << 128)) >> 1
     mask_128 = (1 << 128) - 1
     inv_128 = 2.0**-128
+    mask_64 = (1 << 64) - 1
+    inv_64 = 2.0**-64
     rng = random.Random(SEED)
 
-    u_sqrt_p = [math.sqrt(p) - math.isqrt(p) for p in primes_N]
-    u_sqrt_n = [math.sqrt(k) - math.isqrt(k) for k in range(1, N + 1)]
-    u_cbrt_p = [p ** (1.0 / 3.0) - iroot(p, 3) for p in primes_N]
+    u_sqrt_p = [((math.isqrt(p << 128)) & mask_64) * inv_64 for p in primes_N]
+    u_sqrt_n = [((math.isqrt(k << 128)) & mask_64) * inv_64 for k in range(1, N + 1)]
+    u_cbrt_p = [((iroot(p << 192, 3)) & mask_64) * inv_64 for p in primes_N]
     u_weyl_lin = [((k * phi_128) & mask_128) * inv_128 for k in range(1, N + 1)]
     u_weyl_quad = [(((k * k) * phi_128) & mask_128) * inv_128 for k in range(1, N + 1)]
     u_iid = [rng.random() for _ in range(N)]
+
+    exact_carries, exact_certs = _load_or_verify_exact_100k_chains(
+        primes_N, recompute_exact=recompute_exact
+    )
 
     # Exact bit-accurate Weyl linear b=2 vs float64 collapse trap
     _, r_f64, e_f64 = run_carry_chain_float(u_weyl_lin, 2, 0.0)
     r2_f64, _, _ = psd_fit_r2(e_f64[:N_fft], 2)
     rho1_r_f64 = sample_autocorr(r_f64[1:], 1)
     c_weyl_b2, _, e_weyl_b2 = run_weyl_linear_b2_exact_int(N)
+    c_wquad_b2, e_wquad_b2 = run_weyl_quadratic_b2_exact_int(N)
+    c_iid_b2, e_iid_b2 = run_dyadic_exact_b2_int(u_iid)
 
     specs: list[tuple[str, list[float], list[int]]] = [
         ("sqrt(p_k)", u_sqrt_p, [1, 2, 3]),
@@ -635,6 +845,7 @@ def compute_sigmadelta_table_data() -> tuple[
         "rho1_r_float64": round(rho1_r_f64, 4),
     }
 
+    rho_tol = 3.0 / math.sqrt(N)
     for name, u, bs in specs:
         rho1_u = sample_autocorr(u, 1)
         rho2_u = sample_autocorr(u, 2)
@@ -645,8 +856,24 @@ def compute_sigmadelta_table_data() -> tuple[
         assert r_cnt1 == SIGMADELTA_R
         if name == "weyl_linear":
             c2, e2 = c_weyl_b2, e_weyl_b2
+        elif name == "weyl_quadratic":
+            c2, e2 = c_wquad_b2, e_wquad_b2
+        elif name == "iid_uniform":
+            c2, e2 = c_iid_b2, e_iid_b2
+        elif name == "sqrt(p_k)":
+            c2_int = exact_carries["sqrt_p_b2"]
+            c2 = [float(ck) for ck in c2_int]
+            e2 = [ck - uk for ck, uk in zip(c2_int, u)]
+        elif name == "sqrt(n)":
+            c2_int = exact_carries["sqrt_n_b2"]
+            c2 = [float(ck) for ck in c2_int]
+            e2 = [ck - uk for ck, uk in zip(c2_int, u)]
+        elif name == "cbrt(p_k)":
+            c2_int = exact_carries["cbrt_p_b2"]
+            c2 = [float(ck) for ck in c2_int]
+            e2 = [ck - uk for ck, uk in zip(c2_int, u)]
         else:
-            c2, _, e2 = run_carry_chain_float(u, 2, 0.0)
+            raise ValueError(f"Unexpected spec {name}")
         if name in ("sqrt(p_k)", "weyl_linear"):
             welch_b2[name] = welch_psd_binned(e2, b=2)
         v2, se2, r_cnt2 = nonoverlapping_window_var(e2, L)
@@ -657,8 +884,12 @@ def compute_sigmadelta_table_data() -> tuple[
                 c, e = c1, e1
             elif b == 2:
                 c, e = c2, e2
+            elif b == 3 and name == "sqrt(p_k)":
+                c3_int = exact_carries["sqrt_p_b3"]
+                c = [float(ck) for ck in c3_int]
+                e = [ck - uk for ck, uk in zip(c3_int, u)]
             else:
-                c, _, e = run_carry_chain_float(u, b, 0.0)
+                raise ValueError(f"Unsupported b={b} for {name}")
             r2, _, alpha = psd_fit_r2(e[:N_fft], b)
             rho1_e = sample_autocorr(e, 1)
             rho1_c = sample_autocorr(c, 1)
@@ -667,11 +898,11 @@ def compute_sigmadelta_table_data() -> tuple[
             gen2 = rho2_u / (b * b + 2.0)
 
             assert r2 > 0.99, f"PSD fit failed for {name} b={b}: R2={r2}"
-            assert abs(rho1_e - (-b / (b * b + 1.0))) < 0.01
-            assert abs(rho1_c - gen1) < 0.01, (
+            assert abs(rho1_e - (-b / (b * b + 1.0))) < rho_tol
+            assert abs(rho1_c - gen1) < rho_tol, (
                 f"rho1(c) mismatch {name} b={b}: {rho1_c} vs {gen1}"
             )
-            assert abs(rho2_c - gen2) < 0.01, (
+            assert abs(rho2_c - gen2) < rho_tol, (
                 f"rho2(c) mismatch {name} b={b}: {rho2_c} vs {gen2}"
             )
             if b == 1:
@@ -710,7 +941,7 @@ def compute_sigmadelta_table_data() -> tuple[
                     "se_w100_b2": round(se2, 2) if show_v2 else None,
                 }
             )
-    return trap_info, rows, welch_b1, welch_b2
+    return trap_info, rows, welch_b1, welch_b2, exact_certs
 
 
 def verify_theorem2_and_theorem3(
@@ -786,10 +1017,10 @@ def verify_theorem2_and_theorem3(
     # 4. Assert exact Table 1 (tab:sigmadelta) values printed in manuscript
     expected_table = [
         ("sqrt(p_k)", 1, 0.9340, 0.9994, -0.5010, -0.0237, -0.0220, 0.1594, None, None),
-        ("sqrt(p_k)", 2, 0.9340, 0.9982, -0.3984, -0.1762, -0.1777, None, 8.76, 0.42),
-        ("sqrt(p_k)", 3, 0.9340, 0.9944, -0.3017, -0.1881, -0.1878, None, None, None),
-        ("sqrt(n)", 1, 0.9813, 0.9973, -0.5004, -0.0075, -0.0062, 0.1738, 8.58, 0.42),
-        ("cbrt(p_k)", 1, 0.9937, 0.9995, -0.4989, 0.0004, -0.0021, 0.1653, 8.32, 0.41),
+        ("sqrt(p_k)", 2, 0.9340, 0.9980, -0.3991, -0.1807, -0.1777, None, 8.92, 0.38),
+        ("sqrt(p_k)", 3, 0.9340, 0.9908, -0.3061, -0.1950, -0.1878, None, None, None),
+        ("sqrt(n)", 1, 0.9813, 0.9973, -0.5004, -0.0075, -0.0062, 0.1738, 8.44, 0.41),
+        ("cbrt(p_k)", 1, 0.9937, 0.9995, -0.4989, 0.0004, -0.0021, 0.1653, 8.86, 0.49),
         (
             "weyl_linear",
             2,
@@ -806,25 +1037,25 @@ def verify_theorem2_and_theorem3(
             "weyl_quadratic",
             2,
             0.0007,
-            0.9979,
-            -0.3980,
-            -0.3279,
+            0.9983,
+            -0.3985,
+            -0.3340,
             -0.3332,
             0.1668,
-            8.86,
-            0.39,
+            8.43,
+            0.38,
         ),
         (
             "iid_uniform",
             2,
             0.0029,
-            0.9978,
-            -0.4020,
-            -0.3351,
+            0.9980,
+            -0.4025,
+            -0.3353,
             -0.3329,
             0.1738,
-            8.45,
-            0.37,
+            8.43,
+            0.36,
         ),
     ]
     assert len(rows) == len(expected_table)
@@ -1583,12 +1814,13 @@ def build_data_manifest(
     tab_sigmadelta: list[dict[str, Any]],
     welch_b1: dict[str, dict[str, Any]],
     welch_b2: dict[str, dict[str, Any]],
+    exact_certs: dict[str, Any],
     tab_stars: list[dict[str, Any]],
     thm7_checks: dict[str, dict[str, float]],
 ) -> dict[str, Any]:
     """Assemble deterministic data provenance manifest with canonical SHA-256."""
     payload: dict[str, Any] = {
-        "schema_version": 1,
+        "schema_version": 2,
         "seed": SEED,
         "sigmadelta_params": {
             "N": SIGMADELTA_N,
@@ -1599,6 +1831,7 @@ def build_data_manifest(
             "r0": 0.0,
         },
         "float64_trap": trap_info,
+        "exact_100k_chains": exact_certs,
         "tab_sigmadelta": tab_sigmadelta,
         "welch_psd_b1": welch_b1,
         "welch_psd_b2": welch_b2,
@@ -1610,6 +1843,35 @@ def build_data_manifest(
     )
     payload["manifest_sha256"] = hashlib.sha256(canonical).hexdigest()
     return payload
+
+
+def verify_tex_and_readme_sync(
+    rows: list[dict[str, Any]], welch_b2: dict[str, dict[str, Any]]
+) -> None:
+    """Assert Table 1, Welch b=2 curve/annotations, and README PDF artifact note stay in sync."""
+    tex_text = TEX_PATH.read_text(encoding="utf-8")
+    for row in rows:
+        if row["rho1_c"] < 0:
+            r1c_str = f"$-{abs(row['rho1_c']):.4f}$"
+        else:
+            r1c_str = f"$+{row['rho1_c']:.4f}$"
+        assert r1c_str in tex_text, (
+            f"TeX missing Table 1 rho1(c) {r1c_str} for {row['input']} b={row['b']}"
+        )
+        r2_str = f"${row['psd_r2']:.4f}$"
+        assert r2_str in tex_text, (
+            f"TeX missing Table 1 PSD R2 {r2_str} for {row['input']} b={row['b']}"
+        )
+    w_sp2 = welch_b2["sqrt(p_k)"]
+    assert f"R^2_{{\\log}} = {w_sp2['r2_log']:.6f}" in tex_text
+    assert f"\\alpha={w_sp2['alpha']:.4f}" in tex_text
+    for pt in w_sp2["bins"]:
+        coord = f"({pt['omega']:.6g},{pt['s_emp']:.7g})"
+        assert coord in tex_text, f"TeX Welch b=2 missing coordinate {coord}"
+
+    readme_text = README_PATH.read_text(encoding="utf-8")
+    assert "build artifact (not committed; hash depends on TeX distribution)" in readme_text
+    _assert_readme_sha256(EXACT_CHAINS_JSON_PATH)
 
 
 def verify_manifest(live_manifest: dict[str, Any]) -> None:
@@ -1638,13 +1900,20 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Write/refresh paper9_certificates.json and paper9_data_manifest.json before verifying.",
     )
+    parser.add_argument(
+        "--recompute-exact",
+        action="store_true",
+        help="Recompute all 4 full N=100,000 exact fixed-point chains from scratch (fast with gmpy2).",
+    )
     args = parser.parse_args(argv)
 
     t0 = time.perf_counter()
     print("Paper 9 Self-Contained Verification Suite (stdlib + ceexp)")
 
     verify_theorem1_duality_and_injectivity()
-    trap_info, sd_rows, welch_b1, welch_b2 = compute_sigmadelta_table_data()
+    trap_info, sd_rows, welch_b1, welch_b2, exact_certs = compute_sigmadelta_table_data(
+        recompute_exact=args.recompute_exact
+    )
     verify_theorem2_and_theorem3(trap_info, sd_rows, welch_b1, welch_b2)
 
     computed_certs = compute_ceexp_certificates()
@@ -1662,7 +1931,13 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     manifest = build_data_manifest(
-        trap_info, sd_rows, welch_b1, welch_b2, tab_stars_rows, thm7_checks
+        trap_info,
+        sd_rows,
+        welch_b1,
+        welch_b2,
+        exact_certs,
+        tab_stars_rows,
+        thm7_checks,
     )
     if args.write_artifacts:
         MANIFEST_JSON_PATH.write_text(
@@ -1670,6 +1945,7 @@ def main(argv: list[str] | None = None) -> None:
             encoding="utf-8",
         )
     verify_manifest(manifest)
+    verify_tex_and_readme_sync(sd_rows, welch_b2)
 
     elapsed = time.perf_counter() - t0
     print("\n" + "=" * 74)

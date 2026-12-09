@@ -25,6 +25,8 @@ Run the pure-Python stdlib verification oracle (verifies all theorems, counterex
 
 ```bash
 PYTHONPATH=src python3 papers/prime-power-residue-conservation/verify_prime_power_residues.py
+# Optional Lucas-vs-mat2 wall-clock benchmark and 10^7 class (iv) count:
+PYTHONPATH=src python3 papers/prime-power-residue-conservation/verify_prime_power_residues.py --bench --extended
 ```
 
 Verify bibliography DOIs and metadata online:
@@ -36,9 +38,12 @@ python3 scripts/bibcheck.py --online papers/prime-power-residue-conservation/pri
 ## Verification Metrics and Digests
 
 - **Environment:** `ceexp v1.7.0` (verification script is 100% pure Python 3 stdlib, zero external dependencies).
-- **Verifier runtime:** about 7s (under 8s, exit code 0).
-- **Compiled PDF (`prime-power-residue-conservation.pdf`, 20 pp., untracked build artifact):**
-  `sha256: 766ac2547249c1ceed875b2a523bde86d9e45d1c4b941fbce8633af2ed60f6b5`
+- **Verifier runtime:** about 3s (under 5s, exit code 0; `--bench` adds ~5s, `--extended` adds ~9.5s).
+- **Compiled PDF (`prime-power-residue-conservation.pdf`, 21 pp., untracked build artifact):**
+  build artifact (not committed; hash depends on TeX distribution)
 - **Table manifest (`paper12_tables_manifest.json`):**
-  `file sha256: f41c11356138912b0ceba60657c3d7461fa99eac145c736adcfe94ced50319c7`
+  `file sha256: 91281791c0969df2e14510fbaa9982860f23e4d4633fdcf8abebda003e388281`
   `tables canonical sha256: 240086fefa7a9ffd7abce41875670e01b8f1e787bee47f30d834adf84a3ba136`
+- **Search manifest (`paper12_search_manifest.json`):**
+  `file sha256: f5b36009df14686d3997a8c2bb920cbf25b5f6173fc8e562b3c49e5df8c5a19a`
+  `searches canonical sha256: 6c94f879e30a7e9d6fc4b420b6513fa871cbdecf03dcd5387725ace848bac906`

@@ -794,6 +794,78 @@ class TestBibcheckOffline(unittest.TestCase):
         for key in ("DK11", "La09", "Ma37", "HB96", "Se43"):
             self.assertIn(key, repo_allow)
 
+    def test_crossref_multiple_publication_years_accepts_print_year(self) -> None:
+        # Crossref works can report online-first 'issued' (e.g., 2016) and later 'published-print' (2018).
+        payload = {
+            "status": "ok",
+            "message": {
+                "author": [{"given": "Pierre", "family": "Dusart"}],
+                "title": ["Explicit estimates of some functions over primes"],
+                "issued": {"date-parts": [[2016, 10, 27]]},
+                "published-online": {"date-parts": [[2016, 10, 27]]},
+                "published-print": {"date-parts": [[2018, 1]]},
+                "journal-issue": {"issue": "1", "published-print": {"date-parts": [[2018, 1]]}},
+                "volume": "45",
+                "issue": "1",
+                "page": "227-251",
+            },
+        }
+        body = json.dumps(payload).encode("utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "du18.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Du18}\n"
+                "P.~Dusart,\n"
+                "\\emph{Explicit estimates of some functions over primes},\n"
+                "Ramanujan J.\\ \\textbf{45} (2018), no.~1, 227--251. "
+                "\\doi{10.1007/s11139-016-9839-4}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            empty_allow = Path(tmp) / "empty_allowlist.json"
+            empty_allow.write_text('{"entries": {}}\n', encoding="utf-8")
+            with mock.patch.object(bibcheck, "_http_get", return_value=(200, body)):
+                code, msgs = bibcheck.run_checks(
+                    [str(tex)],
+                    online=True,
+                    skip_self_titles=True,
+                    allowlist_path=empty_allow,
+                )
+            self.assertEqual(code, 0, msg="\n".join(msgs))
+
+            # Citing a year outside drift of all Crossref dates must still fail.
+            tex_bad = Path(tmp) / "du18_bad_year.tex"
+            tex_bad.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Du18}\n"
+                "P.~Dusart,\n"
+                "\\emph{Explicit estimates of some functions over primes},\n"
+                "Ramanujan J.\\ \\textbf{45} (2021), no.~1, 227--251. "
+                "\\doi{10.1007/s11139-016-9839-4}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(bibcheck, "_http_get", return_value=(200, body)):
+                code_bad, msgs_bad = bibcheck.run_checks(
+                    [str(tex_bad)],
+                    online=True,
+                    skip_self_titles=True,
+                    allowlist_path=empty_allow,
+                )
+            self.assertEqual(code_bad, 1, msg="\n".join(msgs_bad))
+            self.assertIn("year mismatch", "\n".join(msgs_bad))
+
+            # Years only inside journal-issue are also collected.
+            ji_msg: dict[str, object] = {
+                "author": [{"family": "Dusart"}],
+                "title": ["Explicit estimates of some functions over primes"],
+                "issued": {"date-parts": [[2016]]},
+                "journal-issue": {"published-print": {"date-parts": [[2018]]}},
+            }
+            ji_meta = bibcheck._parse_crossref_work(ji_msg)
+            self.assertEqual(ji_meta.years, (2016, 2018))
+
     def test_repo_papers_pass_offline(self) -> None:
         # Structural, duplicate, format, and allowlist offline checks pass on paper*/.
         # Self-citation title drift on qa is verified separately by test_self_citation_consistency_detects_desync.

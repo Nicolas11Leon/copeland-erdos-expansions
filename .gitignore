@@ -8,4 +8,13 @@ paper/*.aux
 paper/*.log
 paper/*.out
 paper/*.toc
+papers/**/*.aux
+papers/**/*.bbl
+papers/**/*.blg
+papers/**/*.fdb_latexmk
+papers/**/*.fls
+papers/**/*.log
+papers/**/*.out
+papers/**/*.pdf
+papers/**/*.toc
 raices_inexploradas.md

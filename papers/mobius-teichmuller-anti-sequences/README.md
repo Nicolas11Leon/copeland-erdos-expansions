@@ -7,7 +7,7 @@
 ## Build & Verify
 
 ```bash
-# Run all exact proofs, censuses, Carmichael/Chernick checks, and ceexp interval certifications (under 3 s)
+# Run all exact proofs, censuses, Carmichael/Chernick checks, and ceexp interval certifications (under 4 s)
 PYTHONPATH=src python3 papers/mobius-teichmuller-anti-sequences/verify_paper8.py
 
 # Compile PDF (0 Overfull, 0 undefined references)
@@ -20,7 +20,7 @@ python3 scripts/bibcheck.py --online papers/mobius-teichmuller-anti-sequences/mo
 
 ## Artifact Checksums (`ceexp v1.7.0`)
 
-- `mobius-teichmuller-anti-sequences.pdf` (17 pages, compiled with TeX Live 2026 `pdflatex`):
-  - SHA-256: `b597e1efdee4b46ac12fa2a747201fc5169f97baae3e4939163fc43d4e8bf7b8`
+- `mobius-teichmuller-anti-sequences.pdf` (18 pages, 0 Overfull boxes, compiled with TeX Live 2026 `pdflatex`):
+  - build artifact (not committed; hash depends on TeX distribution)
 - `paper8_certificates.json`:
-  - SHA-256: `43ad7f0fb448d7472517c42e550d7ecdd125b261ff124e4c2adb37a1c322b359`
+  - SHA-256: `991242fe26b99673bcaa56ef5f072c999ba108100a61446dc1a87df6ef919596`

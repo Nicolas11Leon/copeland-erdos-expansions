@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 import time
 from collections import Counter
@@ -266,6 +267,163 @@ def is_carmichael(n: int, fac: list[tuple[int, int]]) -> bool:
     if len(fac) < 3:
         return False
     return all(e == 1 and (n - 1) % (p - 1) == 0 for p, e in fac)
+
+
+def _divisors_from_spf(n: int, spf: list[int]) -> list[int]:
+    """Return all positive divisors of `n` using a precomputed spf table."""
+    divs = [1]
+    cur_n = n
+    while cur_n > 1:
+        p = spf[cur_n]
+        e = 0
+        while cur_n % p == 0:
+            cur_n //= p
+            e += 1
+        nxt: list[int] = []
+        pe = 1
+        for _ in range(e + 1):
+            for d in divs:
+                nxt.append(d * pe)
+            pe *= p
+        divs = nxt
+    return divs
+
+
+def enumerate_three_prime_carmichaels(
+    limit_x: int,
+) -> list[tuple[int, int, int, int]]:
+    """Enumerate all 3-prime Carmichael numbers n = p*q*r < limit_x (p < q < r).
+
+    Uses an exact Korselt/Pinch divisor parametrization:
+      L = gcd(p - 1, q - 1), u = (p - 1) / L, v = (q - 1) / L with gcd(u, v) = 1,
+      C = (p*q - 1) / (r - 1) in [2, p - 1], and (p + C) = m_v * v with m_v === -L (mod u).
+    """
+    p_max = round(limit_x ** (1.0 / 3.0)) + 10
+    while (p_max - 1) ** 3 >= limit_x:
+        p_max -= 1
+    q_max = math.isqrt(limit_x // 3) + 1
+
+    is_pr = bytearray([1]) * (q_max + 1)
+    is_pr[0] = 0
+    is_pr[1] = 0
+    for i in range(2, math.isqrt(q_max) + 1):
+        if is_pr[i]:
+            is_pr[i * i :: i] = bytearray(len(is_pr[i * i :: i]))
+    primes_p = [p for p in range(3, p_max) if is_pr[p]]
+
+    spf = list(range(p_max + 1))
+    for i in range(2, math.isqrt(p_max) + 1):
+        if spf[i] == i:
+            for j in range(i * i, p_max + 1, i):
+                if spf[j] == j:
+                    spf[j] = i
+
+    def _fast_prime(n: int) -> bool:
+        return bool(is_pr[n]) if n <= q_max else is_prime(n)
+
+    found: set[tuple[int, int, int, int]] = set()
+    gcd_ = math.gcd
+    for p in primes_p:
+        pm1 = p - 1
+        q_upper = math.isqrt(limit_x // p + 1) - 1
+        if q_upper <= p:
+            continue
+        two_pm1 = 2 * p - 1
+        p2 = p * p
+        for big_l in _divisors_from_spf(pm1, spf):
+            u = pm1 // big_l
+            mv0 = (-big_l) % u or u
+            v_min = (p + big_l) // big_l
+            mv_min_x = (p2 * big_l * big_l * v_min) // limit_x
+            mv_start = mv0
+            if mv_start < mv_min_x:
+                mv_start += u * ((mv_min_x - mv_start + u - 1) // u)
+            if mv_start * v_min > two_pm1:
+                continue
+            v_max_base = min(two_pm1 // mv_start, (q_upper - 1) // big_l)
+            if v_min > v_max_base:
+                continue
+            l_odd = big_l & 1
+            mv_max = two_pm1 // v_min
+            p2l2 = p2 * big_l * big_l
+            n_v = (v_max_base - v_min) // (2 if l_odd else 1) + 1
+            n_mv = (mv_max - mv_start) // u + 1
+
+            if n_v <= n_mv:
+                v0 = v_min + (1 if (l_odd and (v_min & 1)) else 0)
+                step = 2 if l_odd else 1
+                for v in range(v0, v_max_base + 1, step):
+                    q = 1 + big_l * v
+                    if not is_pr[q] or gcd_(u, v) != 1:
+                        continue
+                    pq = p * q
+                    r_max = (limit_x - 1) // pq
+                    if r_max <= q:
+                        continue
+                    upv = u + p * v
+                    m_max = (r_max - 1) // big_l
+                    if m_max <= v:
+                        continue
+                    c_min = max(2, (upv + m_max - 1) // m_max)
+                    c_max = min(p - 1, upv // (v + 1))
+                    if c_min > c_max:
+                        continue
+                    mv_lo = (p + c_min + v - 1) // v
+                    mv_hi = (p + c_max) // v
+                    mvs = (mv_hi - mv_lo) // u + 1
+                    m_lo = v + 1 + (1 if (l_odd and ((v + 1) & 1)) else 0)
+                    ms = (m_max - m_lo) // step + 1
+                    if ms <= mvs:
+                        for m in range(m_lo, m_max + 1, step):
+                            if upv % m == 0:
+                                c_val = upv // m
+                                if c_min <= c_val <= c_max and (p + c_val) % v == 0:
+                                    mv_val = (p + c_val) // v
+                                    if (mv_val + big_l) % u == 0:
+                                        r = 1 + big_l * m
+                                        if (q * r - 1) % pm1 == 0 and _fast_prime(r):
+                                            found.add((pq * r, p, q, r))
+                    else:
+                        mvs0 = mv0
+                        if mvs0 < mv_lo:
+                            mvs0 += u * ((mv_lo - mvs0 + u - 1) // u)
+                        for mv in range(mvs0, mv_hi + 1, u):
+                            c_val = mv * v - p
+                            if upv % c_val == 0:
+                                m = upv // c_val
+                                if not (l_odd and (m & 1)):
+                                    r = 1 + big_l * m
+                                    if (q * r - 1) % pm1 == 0 and _fast_prime(r):
+                                        found.add((pq * r, p, q, r))
+            else:
+                for mv in range(mv_start, mv_max + 1, u):
+                    if mv % p == 0:
+                        continue
+                    v_hi = min(two_pm1 // mv, v_max_base, (mv * limit_x) // p2l2)
+                    v_lo = max(v_min, (p + 2 + mv - 1) // mv)
+                    if v_lo > v_hi:
+                        continue
+                    step = 2 if l_odd else 1
+                    if l_odd and (v_lo & 1):
+                        v_lo += 1
+                    for v in range(v_lo, v_hi + 1, step):
+                        q = 1 + big_l * v
+                        if not is_pr[q] or gcd_(u, v) != 1:
+                            continue
+                        c_val = mv * v - p
+                        upv = u + p * v
+                        if upv % c_val == 0:
+                            m = upv // c_val
+                            if m > v and not (l_odd and (m & 1)):
+                                r = 1 + big_l * m
+                                pq = p * q
+                                if (
+                                    pq * r < limit_x
+                                    and (q * r - 1) % pm1 == 0
+                                    and _fast_prime(r)
+                                ):
+                                    found.add((pq * r, p, q, r))
+    return sorted(found)
 
 
 def uniform_ks_stat(xs: list[float]) -> float:
@@ -676,6 +834,40 @@ def verify_theorem_4(primes_10k: list[int]) -> dict[str, object]:
 
     assert shift_checks == 6136
 
+    # Scaling diagnostic up to p <= 100,000: confirm r_12 and D_KS decay as 1/sqrt(n)
+    primes_100k, _, _ = sieve_primes_mu_spf(100_000)
+    odd_primes_100k = [p for p in primes_100k if p >= 3]
+    assert len(odd_primes_100k) == 9591
+    scaling_100k: dict[str, dict[str, float | int]] = {}
+    for b in (2, 3, 5, 7, 10):
+        u1_hi: list[float] = []
+        u2_hi: list[float] = []
+        for p in odd_primes_100k:
+            if b % p == 0:
+                continue
+            p2 = p * p
+            p3 = p2 * p
+            f1 = b % p
+            f2 = pow(b, p2, p2)
+            f3 = pow(b, p3, p3)
+            u1_hi.append(((f2 - f1) // p) / p)
+            u2_hi.append(((f3 - f2) // p2) / p)
+        _, _, _, _, corr_hi = mean_var_corr(u1_hi, u2_hi)
+        ks1_hi = uniform_ks_stat(u1_hi)
+        ks2_hi = uniform_ks_stat(u2_hi)
+        assert ks1_hi < 0.015 and ks2_hi < 0.015 and abs(corr_hi) < 0.02
+        scaling_100k[str(b)] = {
+            "count": len(u1_hi),
+            "ks_u1": round(ks1_hi, 5),
+            "ks_u2": round(ks2_hi, 5),
+            "corr_12": round(corr_hi, 5),
+        }
+    print(
+        f"  [EMP] p<=100,000 scaling (n=9590..9591): max D_KS(u1)={max(v['ks_u1'] for v in scaling_100k.values()):.5f}, "
+        f"max D_KS(u2)={max(v['ks_u2'] for v in scaling_100k.values()):.5f}, "
+        f"b=7 r_12={scaling_100k['7']['corr_12']:+.5f}."
+    )
+
     # Order-5 zero g_2(7^5) = g_3(7^5) = 0, and verify 7^5 = 16,807 is unique odd prime power <= 50,000
     assert pow(2, 7**5, 7**5) - pow(2, 7**4, 7**4) == 0
     assert pow(3, 7**5, 7**5) - pow(3, 7**4, 7**4) == 0
@@ -692,6 +884,7 @@ def verify_theorem_4(primes_10k: list[int]) -> dict[str, object]:
         "total_checks": shift_checks,
         "census_sha256": census_hasher.hexdigest(),
         "entries_summary": entries_summary,
+        "scaling_100k": scaling_100k,
     }
 
 
@@ -998,6 +1191,116 @@ def verify_theorem_5(
             "all_le_b": True,
         }
 
+    # Extended exhaustive 3-prime Carmichael sweep up to 10^12
+    carm3_1e12_limit = 10**12
+    carm3_1e12 = enumerate_three_prime_carmichaels(carm3_1e12_limit)
+    assert len(carm3_1e12) == 1000
+    assert [x for x in carm3_1e12 if x[0] < carm3_limit] == carm3_list
+
+    expected_decade_counts = {
+        4: 7,
+        5: 12,
+        6: 23,
+        7: 47,
+        8: 84,
+        9: 172,
+        10: 335,
+        11: 590,
+        12: 1000,
+    }
+    for exp_dec, exp_cnt_dec in expected_decade_counts.items():
+        cutoff = 10**exp_dec
+        assert sum(1 for n3, _, _, _ in carm3_1e12 if n3 < cutoff) == exp_cnt_dec
+
+    for n3, q1, q2, q3 in carm3_1e12:
+        assert 3 <= q1 < q2 < q3 and n3 == q1 * q2 * q3 < carm3_1e12_limit
+        assert is_prime(q1) and is_prime(q2) and is_prime(q3)
+        assert (
+            (n3 - 1) % (q1 - 1) == 0
+            and (n3 - 1) % (q2 - 1) == 0
+            and (n3 - 1) % (q3 - 1) == 0
+        )
+
+    expected_1e12_sweep = {
+        2: (1000, 2, -88, 14, 5),
+        3: (999, 3, -63, 21, 11),
+        5: (997, 5, -145, 15, 3),
+        7: (994, 7, -144, 16, 7),
+        10: (997, 10, -64, 13, 2),
+    }
+    carm3_1e12_sweep: dict[str, dict[str, object]] = {}
+    for sb in (2, 3, 5, 7, 10):
+        count_cop = 0
+        max_gb = -(10**18)
+        max_n3 = -1
+        max_neg_gb = -(10**18)
+        pos_list: list[int] = []
+        chernick_pos_cnt = 0
+        for n3, q1, q2, q3 in carm3_1e12:
+            if math.gcd(sb, n3) != 1:
+                continue
+            count_cop += 1
+            if q1 > sb:
+                assert (
+                    f_std(sb, q1 * q2) >= 2
+                    and f_std(sb, q1 * q3) >= 2
+                    and f_std(sb, q2 * q3) >= 2
+                )
+            gb_val = (
+                f_std(sb, n3)
+                - (f_std(sb, q1 * q2) + f_std(sb, q1 * q3) + f_std(sb, q2 * q3))
+                + (f_std(sb, q1) + f_std(sb, q2) + f_std(sb, q3))
+            )
+            assert gb_val <= sb
+            if gb_val > max_gb:
+                max_gb = gb_val
+                max_n3 = n3
+            if gb_val < 0 and gb_val > max_neg_gb:
+                max_neg_gb = gb_val
+            if gb_val >= 0:
+                assert gb_val == sb
+                pos_list.append(n3)
+                if (q1 - 1) % 6 == 0 and q2 == 2 * q1 - 1 and q3 == 3 * q1 - 2:
+                    chernick_pos_cnt += 1
+        exp_c, exp_m, exp_mn, exp_pc, exp_chc = expected_1e12_sweep[sb]
+        assert (
+            count_cop == exp_c
+            and max_gb == exp_m
+            and max_neg_gb == exp_mn
+            and len(pos_list) == exp_pc
+            and chernick_pos_cnt == exp_chc
+        )
+        carm3_1e12_sweep[str(sb)] = {
+            "count_coprime": count_cop,
+            "max_g": max_gb,
+            "argmax_n": max_n3,
+            "max_negative_g": max_neg_gb,
+            "positive_count": len(pos_list),
+            "positive_chernick_count": chernick_pos_cnt,
+            "positive_n": pos_list,
+            "all_le_b": True,
+            "all_nonnegative_equal_b": True,
+        }
+
+    # Extended Chernick sweep for 1 <= k <= 10,000
+    chernick_10k: list[tuple[int, int, int]] = []
+    for k in range(1, 10_001):
+        c1, c2, c3 = 6 * k + 1, 12 * k + 1, 18 * k + 1
+        if is_prime(c1) and is_prime(c2) and is_prime(c3):
+            nc = c1 * c2 * c3
+            assert all((nc - 1) % (p - 1) == 0 for p in (c1, c2, c3))
+            g2_ch = 8 - (f_std(2, c1 * c2) + f_std(2, c1 * c3) + f_std(2, c2 * c3))
+            is_pos_cond = (k % 2 == 0) and (pow(2, (c3 - 1) // 3, c3) == 1)
+            if is_pos_cond:
+                assert g2_ch == 2
+            else:
+                assert g2_ch <= -5
+            chernick_10k.append((k, nc, g2_ch))
+    assert len(chernick_10k) == 159
+    chernick_10k_pos_k = [k for k, _, g_val in chernick_10k if g_val > 0]
+    chernick_10k_even = sum(1 for k, _, _ in chernick_10k if k % 2 == 0)
+    assert len(chernick_10k_pos_k) == 23 and chernick_10k_even == 76
+
     print(
         f"  [EXACT] Semiprime p>b biconditional verified on {total_pgtb:,}/39,452 pairs across 6 bases."
     )
@@ -1009,9 +1312,11 @@ def verify_theorem_5(
         f"sharp positive Carmichael n={n_carm}=37*73*109 has g_2={g2_carm}."
     )
     print(
-        f"  [EXACT] 3-prime Carmichael bound verified on {len(carm3_list)}/31 cases < 3e6 (unique >=0: 294,409); "
-        f"Chernick criterion verified on {len(chernick_cases)}/16 cases k<400 (pos k={chernick_pos_k}); "
-        f"base-3 hit g_3(512,461)={g3_b3}; coprime sweep b in {{3,5,7,10}} counts=(30,28,25,28), max_g=[3, -145, -144, -64] (all <= b)."
+        f"  [EXACT] 3-prime Carmichael bound verified on {len(carm3_list)}/31 cases < 3e6 (unique >=0: 294,409) "
+        f"and ALL {len(carm3_1e12)}/1,000 cases < 10^12 (coprime counts=(1000,999,997,994,997), "
+        f"all g_b <= b, positive hits=[14,21,15,16,13] all attaining +b); "
+        f"Chernick k<=10,000: {len(chernick_10k)}/159 cases ({len(chernick_10k_pos_k)}/23 with g_2=+2, "
+        f"{len(chernick_10k_pos_k)/len(chernick_10k):.4f} vs 1/6; {chernick_10k_even} even k)."
     )
     return {
         "b2_positive_294409": {
@@ -1041,9 +1346,23 @@ def verify_theorem_5(
             "nonnegative_n": carm3_nonneg,
             "base_sweep": carm3_base_sweep,
         },
+        "three_prime_carmichael_lt_1e12": {
+            "limit": carm3_1e12_limit,
+            "count": len(carm3_1e12),
+            "base_sweep": carm3_1e12_sweep,
+        },
         "chernick_k_lt_400": {
             "count": len(chernick_cases),
             "positive_k": chernick_pos_k,
+        },
+        "chernick_k_le_10000": {
+            "k_limit": 10_000,
+            "count": len(chernick_10k),
+            "even_k_count": chernick_10k_even,
+            "odd_k_count": len(chernick_10k) - chernick_10k_even,
+            "positive_count": len(chernick_10k_pos_k),
+            "positive_proportion": round(len(chernick_10k_pos_k) / len(chernick_10k), 6),
+            "positive_k": chernick_10k_pos_k,
         },
     }
 
@@ -1277,7 +1596,7 @@ def verify_theorem_6(
 
     # Exact complementarity law: Theta_{b,p} + Theta_{p-b,p} = 1 + 1/p
     assert numerators[(2, 5, 500)] + numerators[(3, 5, 500)] + 1 == 6 * (5**499)
-    comp_primes = [3, 5, 7, 11, 13, 17, 19]
+    comp_primes = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
     comp_depth = 60
     comp_pairs = 0
     for cp in comp_primes:
@@ -1304,6 +1623,7 @@ def verify_theorem_6(
                 == target_sum
             )
             comp_pairs += 1
+    assert comp_pairs == 312
     print(
         f"  [EXACT] Certified {cert_count}/16 strict-maximal ceexp certificates for "
         f"Theta_{{2,5}}, Theta_{{3,5}}, Theta_{{2,7}}, Theta_{{2,11}} "
@@ -1311,42 +1631,61 @@ def verify_theorem_6(
         f"Theta_{{p-b,p}} = 1 + 1/p across {comp_pairs} pairs for p in {comp_primes}."
     )
 
-    # Full Theta_{b,p} grid (2 <= b <= 10, odd primes 3 <= p <= 29) via complementarity
-    grid_primes = [3, 5, 7, 11, 13, 17, 19, 23, 29]
+    # Full Theta_{b,p} grid (2 <= b <= 10, odd primes 3 <= p <= 47) via complementarity
+    grid_primes = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
     grid_depth = 150
     grid_maps = ("continued_fraction", "engel", "pierce", "luroth")
     canonical_cache: dict[
-        tuple[int, int], tuple[int, dict[str, dict[str, object]]]
+        tuple[int, int], tuple[int, dict[str, dict[str, object]], tuple[int, ...]]
     ] = {}
     grid_boundary = 0
     grid_rational = 0
-    grid_irrational = 0
+    grid_canonical_i = 0
+    grid_complementary_istar = 0
     grid_canonical_certs = 0
     grid_records: list[dict[str, object]] = []
+    cf_samples: dict[str, list[tuple[int, int, int, tuple[int, ...]]]] = {
+        "I": [],
+        "I*": [],
+    }
 
     for gp in grid_primes:
         denom_gp = gp**grid_depth
         comp_total_num = (gp + 1) * (gp ** (grid_depth - 1)) - 1
+        target_sum_gp = Fraction(gp + 1, gp)
         for gb in range(2, 11):
             if gb % gp == 0:
                 grid_boundary += 1
-                grid_records.append({"b": gb, "p": gp, "regime": "boundary_zero"})
+                grid_records.append(
+                    {"b": gb, "p": gp, "regime": "boundary_zero", "code": "0"}
+                )
                 continue
             rem = gb % gp
             if rem == 1:
                 grid_rational += 1
                 grid_records.append(
-                    {"b": gb, "p": gp, "regime": "rational", "value": f"1/{gp}"}
+                    {
+                        "b": gb,
+                        "p": gp,
+                        "regime": "rational",
+                        "code": "Q",
+                        "value": f"1/{gp}",
+                    }
                 )
                 continue
             if rem == gp - 1:
                 grid_rational += 1
                 grid_records.append(
-                    {"b": gb, "p": gp, "regime": "rational", "value": "1"}
+                    {
+                        "b": gb,
+                        "p": gp,
+                        "regime": "rational",
+                        "code": "Q",
+                        "value": "1",
+                    }
                 )
                 continue
 
-            grid_irrational += 1
             r_min = min(rem, gp - rem)
             if (r_min, gp) not in canonical_cache:
                 om_r = hensel_teichmuller(r_min, gp, grid_depth)
@@ -1354,9 +1693,24 @@ def verify_theorem_6(
                 num_r = 0
                 for d_val in d_r:
                     num_r = num_r * gp + d_val
+                # Exact complementarity check at grid_depth for every canonical pair
+                om_comp = hensel_teichmuller(gp - r_min, gp, grid_depth)
+                d_comp = base_p_digits(om_comp, gp, grid_depth)
+                num_comp = 0
+                for d_val in d_comp:
+                    num_comp = num_comp * gp + d_val
+                assert num_r + num_comp == comp_total_num
+                assert (
+                    Fraction(num_r, denom_gp)
+                    + Fraction(num_comp, denom_gp)
+                    + Fraction(1, denom_gp)
+                    == target_sum_gp
+                )
+
                 lo_r = Fraction(num_r, denom_gp)
                 hi_r = Fraction(num_r + 1, denom_gp)
                 certs_r: dict[str, dict[str, object]] = {}
+                cf_terms_r: tuple[int, ...] = ()
                 for mp in grid_maps:
                     c_def = certify_rational_interval(mp, lo_r, hi_r)
                     v_def = verify_certificate(c_def, strict_maximal=True)
@@ -1367,20 +1721,25 @@ def verify_theorem_6(
                     assert v_std.status == "OK"
                     assert c_std.terms == c_def.terms
                     assert c_std.terms_sha256 == c_def.terms_sha256
+                    if mp == "continued_fraction":
+                        cf_terms_r = tuple(c_def.terms)
                     certs_r[mp] = {
                         "certified_len": len(c_def.terms),
                         "terms_sha256": c_def.terms_sha256,
                     }
                     grid_canonical_certs += 1
-                canonical_cache[(r_min, gp)] = (num_r, certs_r)
+                canonical_cache[(r_min, gp)] = (num_r, certs_r, cf_terms_r)
 
-            num_min, certs_min = canonical_cache[(r_min, gp)]
+            num_min, certs_min, cf_terms_min = canonical_cache[(r_min, gp)]
             if rem <= (gp - 1) // 2:
+                grid_canonical_i += 1
+                cf_samples["I"].append((gb, gp, rem, cf_terms_min))
                 grid_records.append(
                     {
                         "b": gb,
                         "p": gp,
                         "regime": "canonical_irrational",
+                        "code": "I",
                         "r": rem,
                         "depth_R": grid_depth,
                         "certificates": certs_min,
@@ -1388,28 +1747,46 @@ def verify_theorem_6(
                 )
             else:
                 # Derive exact interval via complementarity Theta_{r,p} + Theta_{p-r,p} = 1 + 1/p
+                grid_complementary_istar += 1
                 om_rem = hensel_teichmuller(rem, gp, grid_depth)
                 d_rem = base_p_digits(om_rem, gp, grid_depth)
                 num_rem = 0
                 for d_val in d_rem:
                     num_rem = num_rem * gp + d_val
                 assert num_rem == comp_total_num - num_min
+                assert (
+                    Fraction(num_min, denom_gp)
+                    + Fraction(num_rem, denom_gp)
+                    + Fraction(1, denom_gp)
+                    == target_sum_gp
+                )
                 lo_c = Fraction(num_rem, denom_gp)
                 hi_c = Fraction(num_rem + 1, denom_gp)
                 certs_c: dict[str, dict[str, object]] = {}
+                cf_terms_c: tuple[int, ...] = ()
                 for mp in grid_maps:
                     c_c = certify_rational_interval(mp, lo_c, hi_c)
                     v_c = verify_certificate(c_c, strict_maximal=True)
                     assert v_c.status == "OK"
+                    with force_stdlib():
+                        c_c_std = certify_rational_interval(mp, lo_c, hi_c)
+                        v_c_std = verify_certificate(c_c_std, strict_maximal=True)
+                    assert v_c_std.status == "OK"
+                    assert c_c_std.terms == c_c.terms
+                    assert c_c_std.terms_sha256 == c_c.terms_sha256
+                    if mp == "continued_fraction":
+                        cf_terms_c = tuple(c_c.terms)
                     certs_c[mp] = {
                         "certified_len": len(c_c.terms),
                         "terms_sha256": c_c.terms_sha256,
                     }
+                cf_samples["I*"].append((gb, gp, rem, cf_terms_c))
                 grid_records.append(
                     {
                         "b": gb,
                         "p": gp,
                         "regime": "complementary_irrational",
+                        "code": "I*",
                         "r": rem,
                         "complement_r": r_min,
                         "depth_R": grid_depth,
@@ -1417,13 +1794,74 @@ def verify_theorem_6(
                     }
                 )
 
-    assert grid_boundary == 6 and grid_rational == 12 and grid_irrational == 63
-    assert len(canonical_cache) == 45 and grid_canonical_certs == 180
+    grid_irrational = grid_canonical_i + grid_complementary_istar
+    assert grid_boundary == 6 and grid_rational == 12
+    assert grid_canonical_i == 93 and grid_complementary_istar == 15
+    assert grid_irrational == 108 and len(grid_records) == 126
+    assert len(canonical_cache) == 90 and grid_canonical_certs == 360
     print(
-        f"  [EXACT] Certified Theta_{{b,p}} grid (2<=b<=10, 3<=p<=29): 81 pairs "
-        f"({grid_boundary} boundary, {grid_rational} rational, {grid_irrational} irrational -> "
-        f"{len(canonical_cache)} canonical representatives, {grid_canonical_certs} strict-maximal certs with stdlib parity)."
+        f"  [EXACT] Certified Theta_{{b,p}} grid (2<=b<=10, 3<=p<=47): {len(grid_records)} pairs "
+        f"(0: {grid_boundary}, Q: {grid_rational}, I: {grid_canonical_i}, I*: {grid_complementary_istar}; "
+        f"irrational={grid_irrational} -> {len(canonical_cache)} canonical representatives, "
+        f"{grid_canonical_certs} strict-maximal certs with stdlib parity)."
     )
+
+    # Regime CF statistics: Khinchin geometric mean & Levy rate ln(q_n)/n for I vs I*
+    khinchin_ref = 2.6854520010653064
+    levy_ref = (math.pi * math.pi) / (12.0 * math.log(2.0))
+    regime_cf_stats: dict[str, dict[str, object]] = {}
+    for reg_key in ("I", "I*"):
+        samples = cf_samples[reg_key]
+        kh_vals: list[float] = []
+        lv_vals: list[float] = []
+        pq_lens: list[int] = []
+        all_pqs: list[int] = []
+        sum_log_q = 0.0
+        for _, _, _, terms in samples:
+            assert terms[0] == 0
+            pqs = terms[1:]
+            n_pq = len(pqs)
+            pq_lens.append(n_pq)
+            all_pqs.extend(pqs)
+            kh_vals.append(math.exp(sum(math.log(a) for a in pqs) / n_pq))
+            q_prev, q_curr = 0, 1
+            for a in pqs:
+                q_prev, q_curr = q_curr, a * q_curr + q_prev
+            log_qn = math.log(q_curr)
+            sum_log_q += log_qn
+            lv_vals.append(log_qn / n_pq)
+
+        tot_pq = len(all_pqs)
+        kh_pool = math.exp(sum(math.log(a) for a in all_pqs) / tot_pq)
+        kh_mean = sum(kh_vals) / len(kh_vals)
+        kh_sd = math.sqrt(sum((x - kh_mean) ** 2 for x in kh_vals) / len(kh_vals))
+        lv_pool = sum_log_q / tot_pq
+        lv_mean = sum(lv_vals) / len(lv_vals)
+        lv_sd = math.sqrt(sum((x - lv_mean) ** 2 for x in lv_vals) / len(lv_vals))
+        lv_se = lv_sd / math.sqrt(len(lv_vals))
+        assert abs(kh_mean - khinchin_ref) < 0.15
+        assert abs(lv_mean - levy_ref) < 0.05
+        regime_cf_stats[reg_key] = {
+            "pair_count": len(samples),
+            "distinct_constants": len({(r_v, p_v) for _, p_v, r_v, _ in samples}),
+            "total_partial_quotients": tot_pq,
+            "mean_pq_len": round(tot_pq / len(samples), 2),
+            "min_pq_len": min(pq_lens),
+            "max_pq_len": max(pq_lens),
+            "khinchin_pooled": round(kh_pool, 5),
+            "khinchin_mean": round(kh_mean, 5),
+            "khinchin_sd": round(kh_sd, 5),
+            "levy_pooled": round(lv_pool, 5),
+            "levy_mean": round(lv_mean, 5),
+            "levy_sd": round(lv_sd, 5),
+            "levy_se": round(lv_se, 5),
+        }
+        print(
+            f"  [EMP] CF stats regime {reg_key:2s} (pairs={len(samples):2d}, "
+            f"mean_pq={tot_pq / len(samples):5.1f}): "
+            f"K_pool={kh_pool:.4f}, K_mean={kh_mean:.4f} (sd={kh_sd:.4f}, ref={khinchin_ref:.4f}); "
+            f"Levy_pool={lv_pool:.4f}, Levy_mean={lv_mean:.4f} (sd={lv_sd:.4f}, se={lv_se:.4f}, ref={levy_ref:.4f})."
+        )
 
     global_extrema = {
         "limit": limit,
@@ -1454,12 +1892,99 @@ def verify_theorem_6(
         "total_pairs": len(grid_records),
         "boundary_zero_count": grid_boundary,
         "rational_count": grid_rational,
+        "canonical_i_count": grid_canonical_i,
+        "complementary_istar_count": grid_complementary_istar,
         "irrational_count": grid_irrational,
         "canonical_representatives": len(canonical_cache),
         "canonical_ceexp_certs": grid_canonical_certs,
+        "regime_cf_statistics": {
+            "khinchin_ref": round(khinchin_ref, 6),
+            "levy_ref": round(levy_ref, 6),
+            "regimes": regime_cf_stats,
+        },
         "pairs": grid_records,
     }
     return global_extrema, cert_records, theta_grid_summary
+
+
+def verify_doc_sync(
+    theta_grid_manifest: dict[str, object],
+    manifest_sha: str,
+) -> None:
+    """Assert tab:theta-grid cells/counts in .tex and hashes in README.md match verified outputs."""
+    base_dir = Path(__file__).resolve().parent
+    tex_path = base_dir / "mobius-teichmuller-anti-sequences.tex"
+    tex_text = tex_path.read_text(encoding="utf-8")
+
+    table_chunks = [
+        blk
+        for blk in tex_text.split(r"\begin{table}")
+        if r"\label{tab:theta-grid}" in blk
+    ]
+    assert len(table_chunks) == 1, "Could not locate unique tab:theta-grid in .tex"
+    tbl_block = table_chunks[0].split(r"\end{table}")[0]
+
+    cap_match = re.search(
+        r"\\caption\{(.*?)\}\\label\{tab:theta-grid\}",
+        tbl_block,
+        flags=re.DOTALL,
+    )
+    assert cap_match is not None, "Could not locate tab:theta-grid caption in .tex"
+    cap_text = cap_match.group(1)
+
+    expected_cap_tokens = [
+        f"${theta_grid_manifest['total_pairs']}$ pairs",
+        f"${theta_grid_manifest['boundary_zero_count']}$ pairs",
+        f"${theta_grid_manifest['rational_count']}$ pairs",
+        f"${theta_grid_manifest['canonical_i_count']}$ pairs",
+        f"${theta_grid_manifest['complementary_istar_count']}$ pairs",
+        f"${theta_grid_manifest['canonical_representatives']}$ distinct canonical",
+        f"${theta_grid_manifest['canonical_ceexp_certs']}$ \\texttt{{ceexp}} certificates",
+    ]
+    for tok in expected_cap_tokens:
+        assert tok in cap_text, f"Missing caption token '{tok}' in tab:theta-grid"
+
+    tabular_blocks = re.findall(
+        r"\\begin\{tabular\}.*?\\end\{tabular\}",
+        tbl_block,
+        flags=re.DOTALL,
+    )
+    assert len(tabular_blocks) == 2, (
+        f"Expected 2 split tabular blocks in tab:theta-grid, got {len(tabular_blocks)}"
+    )
+    parsed_cells: dict[tuple[int, int], str] = {}
+    for tab in tabular_blocks:
+        hdr_match = re.search(r"\$b\s*\\backslash\s*p\$\s*&(.*?)\\\\", tab)
+        assert hdr_match is not None, "Missing prime header row in tab:theta-grid"
+        primes_row = [int(p_str) for p_str in re.findall(r"\$(\d+)\$", hdr_match.group(1))]
+        data_rows = re.findall(
+            r"^\s*\$(\d+)\$\s*&(.*?)\\\\", tab, flags=re.MULTILINE
+        )
+        assert len(data_rows) == 9, f"Expected 9 b-rows in subtable, got {len(data_rows)}"
+        for b_str, cells_raw in data_rows:
+            b_val = int(b_str)
+            cells = re.findall(r"\\texttt\{(0|Q|I\*?)\}", cells_raw)
+            assert len(cells) == len(primes_row), (
+                f"Column mismatch at b={b_val}: {len(cells)} vs {len(primes_row)}"
+            )
+            for p_val, code in zip(primes_row, cells):
+                parsed_cells[(b_val, p_val)] = code
+
+    pairs_raw = theta_grid_manifest["pairs"]
+    assert isinstance(pairs_raw, list)
+    expected_cells = {(rec["b"], rec["p"]): rec["code"] for rec in pairs_raw}
+    assert len(parsed_cells) == len(expected_cells) == 126
+    assert parsed_cells == expected_cells, "tab:theta-grid cells out of sync with verifier"
+
+    readme_path = base_dir / "README.md"
+    readme_text = readme_path.read_text(encoding="utf-8")
+    assert "build artifact (not committed; hash depends on TeX distribution)" in readme_text
+    assert manifest_sha in readme_text, (
+        f"README.md paper8_certificates.json SHA-256 mismatch (expected {manifest_sha})"
+    )
+    print(
+        "  [EXACT] Synced tab:theta-grid (.tex: 126/126 cells + caption counts) and README.md manifest SHA-256."
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -1493,22 +2018,23 @@ def main(argv: list[str] | None = None) -> None:
         "global_extrema_b2_50k": global_extrema_manifest,
         "carmichael_exact": carmichael_manifest,
         "ceexp_certificates": cert_records,
-        "theta_grid_b10_p29": theta_grid_manifest,
+        "theta_grid_b10_p47": theta_grid_manifest,
     }
     manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    manifest_sha = hashlib.sha256(manifest_text.encode("utf-8")).hexdigest()
     manifest_path = Path(__file__).with_name("paper8_certificates.json")
     if write_manifest:
         manifest_path.write_text(manifest_text, encoding="utf-8")
-        print(f"  [MANIFEST] Wrote {manifest_path}")
+        print(f"  [MANIFEST] Wrote {manifest_path} (sha256={manifest_sha})")
     else:
         assert manifest_path.is_file(), f"Missing manifest: {manifest_path}"
         assert manifest_path.read_text(encoding="utf-8") == manifest_text, (
             f"Manifest drift detected in {manifest_path}; rerun with --write-manifest."
         )
-        manifest_sha = hashlib.sha256(manifest_text.encode("utf-8")).hexdigest()
         print(
             f"  [EXACT] Verified deterministic manifest {manifest_path.name} (sha256={manifest_sha[:16]}...)."
         )
+        verify_doc_sync(theta_grid_manifest, manifest_sha)
 
     elapsed = time.perf_counter() - t0
     print("=" * 74)

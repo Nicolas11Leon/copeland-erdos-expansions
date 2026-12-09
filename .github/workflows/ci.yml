@@ -90,18 +90,28 @@ jobs:
       - name: Verify research papers and JOSS reproduction scripts (${{ matrix.backend }})
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           shopt -s nullglob
+          failed=0
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
             for script in "${d}"verify_*.py; do
               echo "=== Verifying $script ==="
-              PYTHONPATH=src python3 "$script"
+              if ! PYTHONPATH=src python3 "$script"; then
+                echo "::error file=$script::Verification script failed: $script"
+                failed=1
+              fi
             done
           done
-          PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify
-          PYTHONPATH=src python3 paper/reproduce_applications.py --verify
+          for joss_script in paper/reproduce_joss_table.py paper/reproduce_applications.py; do
+            echo "=== Verifying $joss_script --verify ==="
+            if ! PYTHONPATH=src python3 "$joss_script" --verify; then
+              echo "::error file=$joss_script::JOSS verification failed: $joss_script --verify"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   bibcheck:
     runs-on: ubuntu-latest
@@ -147,11 +157,12 @@ jobs:
             texlive-fonts-recommended \
             lmodern \
             latexmk
-      - name: Compile all LaTeX manuscripts and fail on Overfull boxes
+      - name: Compile all LaTeX manuscripts and check logs
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           shopt -s nullglob
+          failed=0
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
@@ -162,11 +173,25 @@ jobs:
               dir=$(dirname "$tex")
               file=$(basename "$tex")
               echo "=== Compiling $tex ==="
-              (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file")
+              if ! (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file"); then
+                echo "::error file=$tex::LaTeX compilation failed for $tex"
+                failed=1
+                continue
+              fi
               log="${tex%.tex}.log"
+              if [ ! -f "$log" ]; then
+                echo "::error file=$tex::Expected log file missing: $log"
+                failed=1
+                continue
+              fi
               if grep -n "Overfull" "$log"; then
                 echo "::error file=$tex::Overfull box detected in $log"
-                exit 1
+                failed=1
+              fi
+              if grep -nE "LaTeX Warning: Reference .* undefined|LaTeX Warning: Citation .* undefined|There were undefined references" "$log"; then
+                echo "::error file=$tex::Undefined reference or citation detected in $log"
+                failed=1
               fi
             done
           done
+          exit "$failed"

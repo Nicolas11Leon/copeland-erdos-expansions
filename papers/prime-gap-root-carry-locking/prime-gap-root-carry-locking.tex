@@ -276,7 +276,7 @@ We now apply Theorem~\ref{thm:thresholds} to consecutive prime products $p_n p_{
 Let $E_1(N) := \#\{2 \le n \le N : h_n^2 - h_n > p_n - 1\}$ denote the number of odd-prime indices up to $N$ violating~\eqref{eq:a1-thresh}. Then:
 \begin{enumerate}
   \item \emph{(Unconditional)} For every $\varepsilon > 0$, $E_1(N) \ll_\varepsilon p_N^{1/4 + \varepsilon} \ll_\varepsilon (N \log N)^{1/4 + \varepsilon} = o(N)$. In particular, $a_1(\{\sqrt{p_n p_{n+1}}\}) = 1$ and $a_2(\{\sqrt{p_n p_{n+1}}\}) = \lceil (8p_n + 4g_n)/g_n^2 \rceil - 2$ hold on a set of primes of asymptotic density~$1$.
-  \item \emph{(Conditional on Cram\'er's conjecture~\cite{Cr36})} If $g_n = O((\log p_n)^2)$, then $E_1(N)$ is bounded (there are at most finitely many exceptions). Empirically (\texttt{[emp]}), $E_1(100{,}000) = 0$.
+  \item \emph{(Conditional on Cram\'er's conjecture~\cite{Cr36})} If $g_n = O((\log p_n)^2)$, then $E_1(N)$ is bounded (there are at most finitely many exceptions). Empirically (\texttt{[emp]}), $E_1(10^8) = 0$ (verified exhaustively up to $N = 10^5$ with $192$-bit integer bounds and extended to $N = 10^8$ via segmented sieve in Section~\ref{sec:locking-emp}).
 \end{enumerate}
 \end{corollary}
 
@@ -375,7 +375,7 @@ For the Model~A chain on consecutive prime products $a_k = p_k p_{k+1}$:
   \item \emph{(Conditional refinements)}
     \begin{enumerate}
       \item Assuming the Riemann Hypothesis ($D_2(x) \ll x (\log x)^3$~\cite{Se43}; cf.~\cite{HB82}), $Z(N) \ll (\log p_N)^4$.
-      \item Assuming Cram\'er's conjecture $g_n \ll (\log p_n)^2$~\cite{Cr36}, $Z(N) \ll (\log p_N)^3$, and $Z(N) = \lceil W_2(N) + C_{\mathrm{slip}} + o(1) \rceil$ where $C_{\mathrm{slip}} := \varepsilon_1 + \sum_{k=2}^\infty (\varepsilon_k - \frac{g_k^2}{8p_k}) \approx +0.27906$ converges absolutely.
+      \item Assuming Cram\'er's conjecture $g_n \ll (\log p_n)^2$~\cite{Cr36}, $Z(N) \ll (\log p_N)^3$, and $Z(N) = \lceil W_2(N) + C_{\mathrm{slip}} + o(1) \rceil$, where $C_{\mathrm{slip}} := \varepsilon_1 + \sum_{k=2}^\infty (\varepsilon_k - \frac{g_k^2}{8p_k}) \approx +0.279015$ ($+0.27902$ to five decimals) converges absolutely; since $\varepsilon_k - \frac{g_k^2}{8p_k} < 0$ termwise by~\eqref{eq:eps-pointwise}, its partial sums $S_N := \varepsilon_1 + \sum_{k=2}^N (\varepsilon_k - \frac{g_k^2}{8p_k})$ decrease monotonically ($+0.279060$ at $N = 10^5$, $+0.279020$ at $10^6$, and $+0.279015$ at $10^7$ and $10^8$), with Poisson tail $\approx -0.375\,(\log p_N)^2 / p_N$ beyond $N$ (Section~\ref{sec:locking-emp}).
       \item Assuming the Cram\'er--Gallagher--Heath-Brown second-moment asymptotic $D_2(x) \sim 2 x \log x$~\cite{Cr36,Ga76,HB82} together with $g_n = o(\sqrt{p_n})$,
         \begin{equation}\label{eq:Z-cramer}
           Z(N) \sim W_2(N) \sim \frac{1}{8}(\log p_N)^2,
@@ -444,7 +444,7 @@ gives
 \]
 Letting $\eta \to 0^+$ makes $\frac{\eta}{(1 + \eta)\log(1 + \eta)} \to 1$, proving~\eqref{eq:Z-lower-uncond}.
 
-For~(3a), substituting $D_2(t) \ll t(\log t)^3$ into~\eqref{eq:abel-W2} yields $W_2(N) \ll (\log p_N)^3 + \int_3^{p_N} \frac{(\log t)^3}{t}\,dt \ll (\log p_N)^4$. For~(3b), $g_k \ll (\log p_k)^2$ implies $D_2(t) \ll (\log t)^2 \sum_{p_k \le t} g_k \ll t (\log t)^2$, so~\eqref{eq:abel-W2} gives $Z(N) \ll (\log p_N)^3$; moreover $k \in G$ for all sufficiently large $k$, so~\eqref{eq:higher-order-conv} gives the absolute convergence of $C_{\mathrm{slip}}$ and $\sum_{k=1}^N \varepsilon_k = W_2(N) + C_{\mathrm{slip}} + o(1)$. Finally, for~(3c), substituting $D_2(t) = (2 + o(1)) t \log t$ into~\eqref{eq:abel-W2} gives
+For~(3a), substituting $D_2(t) \ll t(\log t)^3$ into~\eqref{eq:abel-W2} yields $W_2(N) \ll (\log p_N)^3 + \int_3^{p_N} \frac{(\log t)^3}{t}\,dt \ll (\log p_N)^4$. For~(3b), $g_k \ll (\log p_k)^2$ implies $D_2(t) \ll (\log t)^2 \sum_{p_k \le t} g_k \ll t (\log t)^2$, so~\eqref{eq:abel-W2} gives $Z(N) \ll (\log p_N)^3$; moreover $k \in G$ for all sufficiently large $k$, so~\eqref{eq:higher-order-conv} gives the absolute convergence of $C_{\mathrm{slip}}$ and $\sum_{k=1}^N \varepsilon_k = W_2(N) + C_{\mathrm{slip}} + o(1)$. Since $\varepsilon_k - \frac{g_k^2}{8p_k} < 0$ for every $k \ge 2$ by~\eqref{eq:eps-pointwise}, the partial sums $S_N$ decrease strictly with $N$ (giving $C_{\mathrm{slip}} < S_N$), while $\varepsilon_k - \frac{g_k^2}{8p_k} \approx -\frac{h_k^3}{2p_k^2}$ yields the Poisson tail estimate in Section~\ref{sec:locking-emp}. Finally, for~(3c), substituting $D_2(t) = (2 + o(1)) t \log t$ into~\eqref{eq:abel-W2} gives
 \[
   W_2(N) = O(\log p_N) + \frac{1}{8}\int_3^{p_N} \frac{(2 + o(1))\log t}{t}\,dt = \left(\frac{1}{8} + o(1)\right)(\log p_N)^2,
 \]
@@ -452,7 +452,7 @@ and $g_n = o(\sqrt{p_n})$ puts all large $k$ in $G$, so~\eqref{eq:higher-order-c
 \end{proof}
 
 \begin{remark}[The factor-of-$2$ gap between $\frac{1}{16}$ and $\frac{1}{8}$]
-The ratio $2$ between Cram\'er--Gallagher's $\frac{1}{8}(\log p_N)^2$ and the unconditional Cauchy--Schwarz lower bound $\frac{1}{16}(\log p_N)^2$ has a transparent probabilistic origin. Equality in Cauchy--Schwarz corresponds to uniform prime gaps $g_k \approx \log p_k$, where $\sum_{p_k \le x} \frac{(\log p_k)^2}{8p_k} = \frac{1}{16}(\log x)^2 + O(1)$ (by Mertens' theorem and integration by parts, the $O(\log x)$ term cancels identically). By contrast, under Gallagher's exponential gap model $g_k / \log p_k \sim \mathrm{Exp}(1)$~\cite{Ga76}, $\E[Y^2] = 2(\E[Y])^2$ doubles the second moment. At finite $N$, the negative Hardy--Littlewood singular-series correction to the short-interval variance~\cite{MS04} lowers $\E[g_k^2]/(\log p_k)^2$ below $2$ by $O(\frac{\log\log p_k}{\log p_k})$, which explains why $Z(N) / (\frac{1}{8}(\log p_N)^2) \approx 0.80$ near $N = 100{,}000$ while climbing slowly toward~$1$ (Table~\ref{tab:phase-slip}).
+The ratio $2$ between Cram\'er--Gallagher's $\frac{1}{8}(\log p_N)^2$ and the unconditional Cauchy--Schwarz lower bound $\frac{1}{16}(\log p_N)^2$ has a transparent probabilistic origin. Equality in Cauchy--Schwarz corresponds to uniform prime gaps $g_k \approx \log p_k$, where $\sum_{p_k \le x} \frac{(\log p_k)^2}{8p_k} = \frac{1}{16}(\log x)^2 + O(1)$ (by Mertens' theorem and integration by parts, the $O(\log x)$ term cancels identically). By contrast, under Gallagher's exponential gap model $g_k / \log p_k \sim \mathrm{Exp}(1)$~\cite{Ga76}, $\E[Y^2] = 2(\E[Y])^2$ doubles the second moment. At finite $N$, the negative Hardy--Littlewood singular-series correction to the short-interval variance~\cite{MS04} lowers $\E[g_k^2]/(\log p_k)^2$ below $2$ by $O(\frac{\log\log p_k}{\log p_k})$, which explains why $Z(N) / (\frac{1}{8}(\log p_N)^2) \approx 0.807$ near $N = 10^5$ (Table~\ref{tab:phase-slip}) while climbing slowly through $0.817$, $0.819$, and $0.836$ across $N = 10^6, 10^7, 10^8$ toward~$1$ (Table~\ref{tab:phase-slip-ext}).
 \end{remark}
 
 We now turn to the expanding Model~B dynamics on consecutive prime products $a_k = p_k p_{k+1}$. Remarkably, whereas uniform-slope Model~B chains have carry mean $\frac{b}{2}$, variance $\frac{b^2 + 2}{12}$, and negative lag-$1$ carry autocorrelation, upper-boundary locking $x_k = 1 - \varepsilon_k \to 1^-$ shifts the carry alphabet from $\{0, \dots, b\}$ onto $\{1, \dots, b\}$ and decorrelates carries completely.
@@ -509,9 +509,9 @@ Similarly, for any fixed $h \ge 1$, setting $f(r) := r - \frac{1}{2}$, both $f(r
 since the base-$b$ digits $d_1(r), d_{h+1}(r)$ are independent on $([0, 1), \lambda)$ and $\int_0^1 f(r) f(\{b^h r\})\,dr = \frac{1}{12 b^h}$ by Parseval's identity on $f(r) = -\sum_{n \neq 0} \frac{e^{2\pi i n r}}{2\pi i n}$ (matching~\cite{LP26f} at $u = 1^-$). Dividing by $\Var(r) = \frac{1}{12}$ and $\Var(c^{(b)}) = \frac{b^2 - 1}{12}$ establishes~\eqref{eq:modelB-ac}.
 \end{proof}
 
-\subsection{Empirical Verification up to \texorpdfstring{$N = 100{,}000$}{N = 100,000} and Contrast with Triple Prime Products \texttt{[emp]}}\label{sec:locking-emp}
+\subsection{Empirical Verification up to \texorpdfstring{$N = 10^8$}{N = 10\^{}8} and Contrast with Triple Prime Products \texttt{[emp]}}\label{sec:locking-emp}
 
-Using exact $128$-bit (Model~A) and $5{,}200$-bit (Model~B) integer-scaled \texttt{math.isqrt} arithmetic in \nolinkurl{verify_root_carry_locking.py} ($0$ ambiguous carries across all trajectories), we verified Theorems~\ref{thm:rem-bounds}--\ref{thm:modelB-lock} up to $N = 100{,}000$ primes ($p_{100{,}000} = 1{,}299{,}709$). Every single index $2 \le k \le 100{,}000$ satisfies both~\eqref{eq:a1-thresh} and the exact closed-form $a_2$ law~\eqref{eq:a1-a2-exact}, and the zero-error identity $Z(k) = \lceil \sum_{j=1}^k \varepsilon_j \rceil$ holds with $0$ discrepancies across all $100{,}000$ steps.
+Using exact $128$-bit (Model~A) and $5{,}200$-bit (Model~B) integer-scaled \texttt{math.isqrt} arithmetic in \nolinkurl{verify_root_carry_locking.py} ($0$ ambiguous carries across all trajectories), we verified Theorems~\ref{thm:rem-bounds}--\ref{thm:modelB-lock} along the full carry chain up to $N = 100{,}000$ primes ($p_{100{,}000} = 1{,}299{,}709$). Every single index $2 \le k \le 100{,}000$ satisfies both~\eqref{eq:a1-thresh} and the exact closed-form $a_2$ law~\eqref{eq:a1-a2-exact}, and the zero-error identity $Z(k) = \lceil \sum_{j=1}^k \varepsilon_j \rceil$ holds with $0$ discrepancies across all $100{,}000$ steps (Table~\ref{tab:phase-slip}). Writing $\Sigma(N) := \sum_{k=2}^N \frac{(\log p_k)^2}{8p_k}$ and applying the exact identity~\eqref{eq:Z-exact} directly via a segmented prime sieve (\texttt{--extended}), we further extend the phase-slip and second-moment census by three orders of magnitude to $N = 10^8$ ($p_{10^8} = 2{,}038{,}074{,}743$, Table~\ref{tab:phase-slip-ext} and Figure~\ref{fig:phase-slip-ratio}).
 
 \begin{table}[ht]
 \centering
@@ -537,15 +537,32 @@ $100{,}000$ & $1{,}299{,}709$ & $20$ & $0.99980$ & $19.5368$ & $19.2578$ & $12.3
 \end{tabular}
 \end{table}
 
+\begin{table}[ht]
+\centering
+\caption{Extended phase-slip and second-moment census via~\eqref{eq:Z-exact} ($N = 10^5$ to $10^8$, \texttt{[emp]}), reporting nearest-integer distance $\mathrm{dist}_\Z := |\sum_{k=1}^N \varepsilon_k - \operatorname{round}(\sum_{k=1}^N \varepsilon_k)|$, $\Sigma(N) := \sum_{k=2}^N \frac{(\log p_k)^2}{8p_k}$, unweighted mean $\langle g_k^2 / (\log p_k)^2 \rangle_{2 \le k \le N}$, and $C_{\mathrm{slip}}$ partial sums $S_N := \varepsilon_1 + \sum_{k=2}^N (\varepsilon_k - \frac{g_k^2}{8p_k})$.}\label{tab:phase-slip-ext}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$N$ & $p_N$ & $Z(N)$ & $\sum_{k=1}^N \varepsilon_k$ & $\mathrm{dist}_\Z$ & $\frac{Z(N)}{(\log p_N)^2}$ & $\frac{W_2(N)}{\Sigma(N)}$ & $\langle g_k^2 / (\log p_k)^2 \rangle$ & $S_N$ \\
+\midrule
+$10^5$ & $1{,}299{,}709$ & $20$ & $19.5368$ & $0.463$ & $0.10092$ & $1.59965$ & $1.650$ & $+0.279060$ \\
+$10^6$ & $15{,}485{,}863$ & $28$ & $27.5688$ & $0.431$ & $0.10216$ & $1.62622$ & $1.693$ & $+0.279020$ \\
+$10^7$ & $179{,}424{,}673$ & $37$ & $36.9625$ & $0.037$ & $0.10244$ & $1.65049$ & $1.727$ & $+0.279015$ \\
+$10^8$ & $2{,}038{,}074{,}743$ & $48$ & $47.7299$ & $0.270$ & $0.10447$ & $1.67271$ & $1.754$ & $+0.279015$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{figure}[ht]
 \centering
 \begin{tikzpicture}
 \begin{semilogxaxis}[
-  width=0.86\textwidth,
-  height=5.6cm,
+  width=0.88\textwidth,
+  height=5.9cm,
   xlabel={$N$ (log scale)},
-  ylabel={$Z(N) / (\log p_N)^2$},
-  xmin=8, xmax=130000,
+  ylabel={Normalized ratio},
+  xmin=8, xmax=250000000,
   ymin=0.045, ymax=0.28,
   ytick={0.0625, 0.100, 0.125, 0.175, 0.225, 0.275},
   yticklabels={$1/16$, $0.100$, $1/8$, $0.175$, $0.225$, $0.275$},
@@ -555,7 +572,7 @@ $100{,}000$ & $1{,}299{,}709$ & $20$ & $0.99980$ & $19.5368$ & $19.2578$ & $12.3
   legend style={font=\scriptsize, draw=gray!60, fill=white, fill opacity=0.9}
 ]
 \addplot[
-  thick, blue!75!black, mark=*, mark size=1.8pt,
+  thick, blue!75!black, mark=*, mark size=1.7pt,
   error bars/.cd, y dir=both, y explicit
 ] coordinates {
   (10, 0.17639) +- (0, 0.08819)
@@ -569,27 +586,58 @@ $100{,}000$ & $1{,}299{,}709$ & $20$ & $0.99980$ & $19.5368$ & $19.2578$ & $12.3
   (20000, 0.09878) +- (0, 0.00659)
   (50000, 0.10139) +- (0, 0.00563)
   (100000, 0.10092) +- (0, 0.00505)
+  (1000000, 0.10216) +- (0, 0.00365)
+  (10000000, 0.10244) +- (0, 0.00277)
+  (100000000, 0.10447) +- (0, 0.00218)
 };
-\addlegendentry{Exact $Z(N)/(\log p_N)^2 \pm 1/(\log p_N)^2$ (\texttt{[emp]})}
+\addlegendentry{$Z(N)/(\log p_N)^2 \pm 1/(\log p_N)^2$ (\texttt{[emp]})}
 
-\addplot[thick, dashed, red!75!black, domain=8:130000, samples=2] {0.125};
+\addplot[
+  thick, orange!85!black, mark=square*, mark size=1.4pt
+] coordinates {
+  (10, 0.12972)
+  (50, 0.10818)
+  (100, 0.10370)
+  (500, 0.09878)
+  (1000, 0.09830)
+  (2000, 0.09811)
+  (5000, 0.09838)
+  (10000, 0.09844)
+  (20000, 0.09890)
+  (50000, 0.09947)
+  (100000, 0.09998)
+  (1000000, 0.10164)
+  (10000000, 0.10316)
+  (100000000, 0.10454)
+};
+\addlegendentry{Weighted moment $W_2(N) / (16\,\Sigma(N))$ (\texttt{[emp]})}
+
+\addplot[thick, dashed, red!75!black, domain=8:250000000, samples=2] {0.125};
 \addlegendentry{Cram\'er--Gallagher limit $1/8 = 0.125$}
 
-\addplot[thick, dotted, teal!70!black, domain=8:130000, samples=2] {0.0625};
+\addplot[thick, dotted, teal!70!black, domain=8:250000000, samples=2] {0.0625};
 \addlegendentry{Cauchy--Schwarz floor $1/16 = 0.0625$}
 \end{semilogxaxis}
 \end{tikzpicture}
-\caption{Evolution of the normalized phase-slip count $Z(N)/(\log p_N)^2$ from Table~\ref{tab:phase-slip} ($10 \le N \le 100{,}000$, \texttt{[emp]}) with $\pm 1/(\log p_N)^2$ integer-granularity error bars, shown between the unconditional Cauchy--Schwarz floor~$1/16$ and the conditional Cram\'er--Gallagher asymptotic~$1/8$.}\label{fig:phase-slip-ratio}
+\caption{Normalized phase-slip count $Z(N)/(\log p_N)^2$ (with $\pm 1/(\log p_N)^2$ granularity bars) alongside the scaled weighted second moment $W_2(N)/(16\,\Sigma(N))$ over $10 \le N \le 10^8$ from Tables~\ref{tab:phase-slip}--\ref{tab:phase-slip-ext} (\texttt{[emp]}), between the Cauchy--Schwarz floor~$1/16$ and the conditional Cram\'er--Gallagher asymptotic~$1/8$.}\label{fig:phase-slip-ratio}
 \end{figure}
 
-Table~\ref{tab:phase-slip} and Figure~\ref{fig:phase-slip-ratio} display the full trajectory of $Z(N)$:
+Up to $N = 100{,}000$, the $20$ Model~A phase slips ($c_k = 0$) occur exclusively at indices
+\begin{align*}
+  k \in \{&1,\, 5,\, 20,\, 47,\, 111,\, 217,\, 409,\, 701,\, 1183,\, 1911, \\
+          &3017,\, 4612,\, 7006,\, 10418,\, 15202,\, 21921,\, 31171,\, 43969,\, 61191,\, 84509\},
+\end{align*}
+with longest uninterrupted locked run of $23{,}317$ consecutive carries $c_k = 1$ (between $k = 61{,}191$ and $k = 84{,}509$).
+
+Over $10^2 \le N \le 10^5$, because $Z(N) \le 20$ is a small integer count with discretization granularity $\pm 1/(\log p_N)^2$, the observed ratio $Z(N)/(\log p_N)^2$ in Table~\ref{tab:phase-slip} and Figure~\ref{fig:phase-slip-ratio} remains flat at $\approx 0.10$ ($0.0973$--$0.1049$) with no visible upward trend. Meanwhile, the partial sums $S_N := \varepsilon_1 + \sum_{k=2}^N \bigl(\varepsilon_k - \frac{g_k^2}{8p_k}\bigr)$ decrease strictly monotonically because every $k \ge 2$ satisfies $\varepsilon_k - \frac{g_k^2}{8p_k} < 0$ unconditionally by~\eqref{eq:eps-pointwise}. Across $N = 10^5, 10^6, 10^7, 10^8$, $S_N$ descends from $+0.279060$ and $+0.279020$ to $+0.279015$ at both $10^7$ and $10^8$, pinning $C_{\mathrm{slip}} \approx +0.279015$ ($+0.27902$ to five decimals). To explain the observed $-4.5 \times 10^{-5}$ tail beyond $N = 10^5$, Theorem~\ref{thm:rem-bounds} yields $\varepsilon_k - \frac{g_k^2}{8p_k} \approx -\frac{h_k^3}{2p_k^2} = -\frac{g_k^3}{16 p_k^2}$ for $k \in G$; under Gallagher's Poisson gap model ($\E[g_k^3] \approx 6(\log p_k)^3$~\cite{Ga76}), summing against the prime density $1/\log t$ estimates the remaining tail from $p_N$ as $\approx -\frac{3}{8}\int_{p_N}^\infty \frac{(\log t)^2}{t^2}\,dt \sim -0.375\,\frac{(\log p_N)^2}{p_N}$ (giving $\approx -5.7 \times 10^{-5}$ from $p_{10^5} = 1{,}299{,}709$, slightly larger in magnitude than the observed $-4.5 \times 10^{-5}$ due to small-prime sieving suppression of large gaps).
+
+What distinguishes the Cram\'er--Gallagher regime asymptotically is the second-moment variance of prime gaps relative to $\log p_k$: whereas uniform gaps ($g_k \sim \log p_k$) would saturate at the unconditional Cauchy--Schwarz floor~$1/16$, \texttt{[Cond.]} under the uniform Hardy--Littlewood prime-$k$-tuple conjecture, Gallagher's Poisson gap model ($\E[g_k^2] \sim 2(\log p_k)^2$~\cite{Ga76}) doubles the normalized slope to~$1/8$ (Theorem~\ref{thm:phase-lock}(3c)). Defining $\Sigma(N) := \sum_{k=2}^N \frac{(\log p_k)^2}{8p_k}$, the $(\log p_k)^2/p_k$-weighted second moment at $N = 10^5$ is $W_2(10^5)/\Sigma(10^5) = 1.59965$ (while the unweighted mean of $g_k^2/(\log p_k)^2$ over $2 \le k \le 10^5$ is $1.650$), sitting squarely between the Cauchy--Schwarz floor~$1$ and the Cram\'er--Gallagher limit~$2$.
+
+\texttt{[Heur.]} Extending the computation via~\eqref{eq:Z-exact} to $N = 10^8$ ($p_{10^8} = 2{,}038{,}074{,}743$, Table~\ref{tab:phase-slip-ext}) exposes the slow upward drift that remained hidden below $N = 10^5$: all primes $2 \le k \le 10^8$ satisfy~\eqref{eq:a1-thresh} ($E_1(10^8) = 0$) and every checkpoint sum $\sum_{k=1}^N \varepsilon_k$ stays at distance $\ge 0.037$ from the nearest integer (over nine orders of magnitude above floating-point rounding), while $Z(N)/(\log p_N)^2$ climbs steadily from $0.10092$ ($Z = 20$) through $0.10216$ ($Z = 28$) and $0.10244$ ($Z = 37$) to $0.10447$ ($Z = 48$). Simultaneously, $W_2(N)/\Sigma(N)$ rises monotonically from $1.59965$ to $1.67271$ (and the unweighted mean of $g_k^2/(\log p_k)^2$ rises from $1.650$ to $1.754$). Under the quantitative Hardy--Littlewood short-interval sieve analysis of Montgomery and Soundararajan~\cite{MS04}, small-prime singular-series constraints depress the short-interval variance below the Cram\'er--Gallagher Poisson prediction by $O\bigl(\frac{\log\log p_N}{\log p_N}\bigr)$ (via the $-\log H$ / local-factor shift in $\log(x/H) + 1 - \gamma - \log(2\pi)$), explaining both why $W_2(N)/\Sigma(N)$ sits near $1.60$--$1.67$ over $10^5 \le N \le 10^8$ and why $Z(N)/(\log p_N)^2$ and $W_2(N)/(16\,\Sigma(N))$ track each other upward at logarithmic speed toward~$1/8$ (Figure~\ref{fig:phase-slip-ratio}).
+
+Because the Model~A remainder $r_k = 1 - \{\sum_{j=1}^k \varepsilon_j\}$ drifts slowly downward by $\varepsilon_k \asymp (\log p_k)^2 / p_k$ per step between rare phase-slip resets, successive remainders are strongly correlated over $N = 100{,}000$, with empirical lag-$1,2,3$ autocorrelations $\widehat{\rho}_{1,2,3}(r) = (0.99886, 0.99777, 0.99669)$.
+
 \begin{itemize}
-  \item \emph{All $20$ Model~A phase slips up to $N = 100{,}000$:} $c_k = 0$ occurs exclusively at indices
-    \begin{align*}
-      k \in \{&1,\, 5,\, 20,\, 47,\, 111,\, 217,\, 409,\, 701,\, 1183,\, 1911, \\
-              &3017,\, 4612,\, 7006,\, 10418,\, 15202,\, 21921,\, 31171,\, 43969,\, 61191,\, 84509\},
-    \end{align*}
-    with longest uninterrupted locked run of $23{,}317$ consecutive carries $c_k = 1$ (between $k = 61{,}191$ and $k = 84{,}509$). The difference $\sum_{k=1}^N \varepsilon_k - W_2(N)$ stabilizes rapidly to $C_{\mathrm{slip}} \approx +0.279060$, while the ratio $W_2(100{,}000) / \sum_{k=2}^{100{,}000} \frac{(\log p_k)^2}{8p_k} = 1.59965$ sits cleanly between the unconditional Cauchy--Schwarz floor~$1$ and the Cram\'er--Gallagher limit~$2$. What distinguishes the Cram\'er--Gallagher regime at large scale is the second-moment variance of prime gaps: whereas constant-spacing gaps ($g_k \sim \log p_k$) would saturate at the unconditional Cauchy--Schwarz floor~$1/16$, \texttt{[Cond.]} under the uniform Hardy--Littlewood prime-$k$-tuple conjecture, Gallagher's Poisson gap model ($\E[g_k^2] \sim 2(\log p_k)^2$~\cite{Ga76}) doubles the normalized asymptotic slope to~$1/8$. Because $Z(N) \le 20$ is a small integer count over $N \le 100{,}000$ (discretization granularity $\pm 1/(\log p_N)^2$), the observed ratio is flat at $\approx 0.10$ for $10^2 \le N \le 10^5$ ($0.0973$--$0.1049$) with no visible upward trend over this range. \texttt{[Heur.]} Support for the $1/8$ limit comes instead from the gap second-moment statistic averaged across all $10^5$ primes, $\E[g_k^2]/(\log p_k)^2 \approx 1.60$ (matching $W_2(100{,}000)/\sum \frac{(\log p_k)^2}{8p_k} = 1.59965$, still suppressed below~$2$ by small-prime sieving biases~\cite{MS04}, with heuristic approach toward~$1/8$ expected only at much larger $N$). Because $r_k$ drifts slowly downward by $\varepsilon_k \asymp (\log p_k)^2 / p_k$ per step, its lag-$1,2,3$ autocorrelations are $(0.99886, 0.99777, 0.99669)$.
   \item \emph{Model~B confirmation:} At $b = 2$ ($N = 5{,}000$, $0$ ambiguous carries), carries take counts $\{0: 6,\, 1: 2{,}537,\, 2: 2{,}457\}$ (matching the expected zero count $\frac{1}{2}\sum_{k=1}^{5000}\varepsilon_k \approx 5.60$), with $\bar{c}_N^{(2)} = 1.49020$ (theory $1.5$), $\Var = 0.25230$ (theory $0.25$), $\bar{r}_N^{(2)} = 0.49269$, $D_N(r) = 0.01567$, $\widehat{\rho}_{1,2,3}(r^{(2)}) = (0.50322, 0.24163, 0.12315)$ (theory $0.5, 0.25, 0.125$), and $\widehat{\rho}_{1,2,3}(c^{(2)}) = (0.01132, -0.01544, 0.00379)$ (theory $0, 0, 0$). At $b = 3$ ($N = 3{,}000$), counts are $\{0: 3,\, 1: 993,\, 2: 1{,}045,\, 3: 959\}$, with $\bar{c}_N^{(3)} = 1.98667$ (theory $2.0$), $\Var = 0.65449$ (theory $2/3$), and $\widehat{\rho}_{1,2,3}(r^{(3)}) = (0.32866, 0.13184, 0.05393)$ (theory $1/3, 1/9, 1/27$).
   \item \emph{Sharp contrast with triple prime products $\sqrt{p_k p_{k+1} p_{k+2}}$:} Unlike $p_k p_{k+1} = m_k^2 - h_k^2$, the cubic product $p_k p_{k+1} p_{k+2} = p_k^3 + O(p_k^2 g_k)$ lies at no structured distance from a perfect square: consecutive terms step by $\sim 3 p_k^2 g_k$, which swamps the local square-grid spacing $2 p_k^{3/2}$ by a factor $\gg p_k^{1/2}$. Empirically at $N = 20{,}000$ in Model~A ($0$ ambiguous carries), phase locking vanishes completely: $\bar{c}_N = 0.50225$, $\bar{x}_N = 0.50228$, $D_N(x) = 0.00812$, $D_N(r) = 0.00666$, $\widehat{\rho}_{1,2,3}(r) = (0.00183, -0.00185, 0.00387)$, and $\widehat{\rho}_{1,2,3}(c) = (-0.33559, -0.00762, 0.00573)$ (matching the i.i.d.\ signature $-\frac{1}{3}, 0, 0$ of~\cite{LP26f}). At $N = 5{,}000$ in Model~B ($b = 2$), $\bar{c}_N^{(2)} = 1.00400$ and $\widehat{\rho}_{1,2,3}(c^{(2)}) = (-0.33209, -0.02028, 0.00766)$.
 \end{itemize}
@@ -839,12 +887,12 @@ Table~\ref{tab:pow-vs-ach} confirms every signature of Theorem~\ref{thm:sq-runs}
 % ===========================================================================
 
 \subsection{Pure-Python Verification Oracle and \texttt{ceexp} Certificates}\label{sec:oracle}
-Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is reproduced deterministically from a clean checkout using exclusively the Python standard library and \texttt{ceexp v1.7.0} (zero external scientific packages):
+Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is verified deterministically from a clean checkout using exclusively the Python standard library and \texttt{ceexp v1.7.0} (zero external scientific packages):
 \begin{verbatim}
 PYTHONPATH=src python3 \
   papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
 \end{verbatim}
-Specifically, the oracle independently verifies: (1)~Theorems~\ref{thm:rem-bounds}--\ref{thm:thresholds} ($192$-bit integer-scaled \texttt{math.isqrt} bounds~\eqref{eq:R-chain}, exact floor, $a_1 = 1$, and closed-form $a_2$ across all $2 \le n \le 100{,}000$, plus the square locus $a = (h-1)^2/2$ for odd $h \in \{3, 5, 7, 9\}$); (2)~Theorem~\ref{thm:cf-periodic} via exact integer Lagrange reduction across all $205$ twin-prime and $202$ consecutive cousin-prime pairs up to $p \le 10{,}000$, $220$ period-$4$ Richaud--Degert instances, and twin-prime exclusivity for odd $p \le 10{,}000$, $1 \le h \le 200$; (3)~Theorems~\ref{thm:slip-id}--\ref{thm:modelB-lock} across $N \le 100{,}000$ ($128$-bit Model~A, $0$ ambiguous carries, $0$ discrepancies in $Z(N) = \lceil \sum \varepsilon_k \rceil$), exact Model~B telescoping~\eqref{eq:modelB-tel} at $b = 2$ ($5{,}160$-bit, $N = 5{,}000$) and $b = 3$ ($4{,}915$-bit, $N = 3{,}000$), and the triple-product contrast ($N = 20{,}000$); (4)~Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac} (pure-stdlib Euler--Maclaurin rational enclosures for $\zeta(3)$ and $\zeta(3/2)$, uniqueness of $a^2 b^3$ and maximum square run~$3$ across all $95{,}313$ powerful numbers $1 \le n \le 2 \times 10^9$ (including $n = 1$, i.e., $95{,}312$ terms $\ge 4$), infinite products~\eqref{eq:p-run-prod} at $B = 500{,}000$ with tail correction, and exact Model~A/B chains on powerful and Achilles numbers); and (5)~\texttt{ceexp v1.7.0} certificates (\texttt{ceexp.algebraic} for $\sqrt{p(p+2)}$ and $\sqrt{p(p+4)}$, plus \texttt{ceexp.certify\_rational\_interval} for $\delta_\square$ and $(1 - \delta_\square)/2$, all verified with \texttt{verify\_certificate(strict\_maximal=True)} across both default and \texttt{stdlib} backends and recorded in \nolinkurl{paper13_certificates.json}).
+Passing \texttt{--extended} recomputes the $N = 10^8$ segmented-sieve phase-slip and second-moment census (Table~\ref{tab:phase-slip-ext}) from scratch via~\eqref{eq:Z-exact}, while default execution validates the $N \le 10^5$ certificate suite, manifest hashes, \LaTeX{} numerical tables, and \texttt{README.md} digests in under $5\,\mathrm{s}$. Specifically, the oracle independently verifies: (1)~Theorems~\ref{thm:rem-bounds}--\ref{thm:thresholds} ($192$-bit integer-scaled \texttt{math.isqrt} bounds~\eqref{eq:R-chain}, exact floor, $a_1 = 1$, and closed-form $a_2$ across all $2 \le n \le 100{,}000$, plus the square locus $a = (h-1)^2/2$ for odd $h \in \{3, 5, 7, 9\}$); (2)~Theorem~\ref{thm:cf-periodic} via exact integer Lagrange reduction across all $205$ twin-prime and $202$ consecutive cousin-prime pairs up to $p \le 10{,}000$, $220$ period-$4$ Richaud--Degert instances, and twin-prime exclusivity for odd $p \le 10{,}000$, $1 \le h \le 200$; (3)~Theorems~\ref{thm:slip-id}--\ref{thm:modelB-lock} across $N \le 100{,}000$ ($128$-bit Model~A, $0$ ambiguous carries, $0$ discrepancies in $Z(N) = \lceil \sum \varepsilon_k \rceil$), exact Model~B telescoping~\eqref{eq:modelB-tel} at $b = 2$ ($5{,}160$-bit, $N = 5{,}000$) and $b = 3$ ($4{,}915$-bit, $N = 3{,}000$), the triple-product contrast ($N = 20{,}000$), and (under \texttt{--extended}) the $N = 10^8$ segmented-sieve check of~\eqref{eq:Z-exact} and~\eqref{eq:a1-thresh}; (4)~Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac} (pure-stdlib Euler--Maclaurin rational enclosures for $\zeta(3)$ and $\zeta(3/2)$, uniqueness of $a^2 b^3$ and maximum square run~$3$ across all $95{,}313$ powerful numbers $1 \le n \le 2 \times 10^9$ (including $n = 1$, i.e., $95{,}312$ terms $\ge 4$), infinite products~\eqref{eq:p-run-prod} at $B = 500{,}000$ with tail correction, and exact Model~A/B chains on powerful and Achilles numbers); and (5)~\texttt{ceexp v1.7.0} certificates (\texttt{ceexp.algebraic} for $\sqrt{p(p+2)}$ and $\sqrt{p(p+4)}$, plus \texttt{ceexp.certify\_rational\_interval} for $\delta_\square$ and $(1 - \delta_\square)/2$, all verified with \texttt{verify\_certificate(strict\_maximal=True)} across both default and \texttt{stdlib} backends and recorded alongside manifest hashes in \nolinkurl{paper13_certificates.json}).
 
 \subsection{Open Problems}\label{sec:open}
 Four natural problems remain open beyond Theorems~\ref{thm:rem-bounds}--\ref{thm:sq-runs}:

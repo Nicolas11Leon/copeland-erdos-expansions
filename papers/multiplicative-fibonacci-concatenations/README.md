@@ -13,11 +13,11 @@ This manuscript develops a complete three-tier Diophantine theory for base-$b$ c
    - Regime (3): Double-prime extinction ($x_{3006}(2, 3)$, $x_{4518}(2, 3)$);
    - Regime (4): Single-prime-dividing-$b$ threshold $m_2 > m_1^{3\phi - 1}$ and decimal $2$-vs-$5$ asymmetry;
    - Regime (5): Mirror $p$-extinct single-prime extinction (archetype $x_{666}(2, 3)$, $43$ bases $18M$ and $994$ bases $54M$).
-3. **Secondary convergents & certified continued fractions:** Complementary steps ($\delta_n = -1, \delta_{n-1} = 0$, including $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit $a_{863}$ of $x_{60}(2, 3)$) and $10$-term nested mediants $R_n^*$, accounting for every partial quotient $> 10^3$ in $x_{60}(2, 3)$.
+3. **Secondary convergents & certified continued fractions:** Complementary steps ($\delta_n = -1, \delta_{n-1} = 0$, including $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit $a_{863}$ of $x_{60}(2, 3)$), $10$-term nested mediants $R_n^*$ and shifted cousins $R_n^{\dagger}$, and signed mediants, accounting exactly for every partial quotient $> 10^3$ at $K = 17$ ($861$ terms) and every partial quotient $> 10^4$ at $K = 20$ ($4{,}941$ terms, up to $348$-digit $a_{3665}$) in $x_{60}(2, 3)$, plus $K = 19$ in mirror $x_{666}(2, 3)$.
 
 ## Verification & Build Commands
 
-Run the full verification suite (pure Python stdlib exact oracle + `ceexp v1.7.0` dual-backend cross-check under default and `force_stdlib()`, runtime about $6.5\,\mathrm{s}$, under $8\,\mathrm{s}$):
+Run the full verification suite (pure Python stdlib exact oracle + `ceexp v1.7.0` dual-backend cross-check across 17 certificates / 14 constants under default and `force_stdlib()`, runtime about $6.8\,\mathrm{s}$, under $8\,\mathrm{s}$):
 
 ```bash
 PYTHONPATH=src python3 papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py
@@ -46,5 +46,5 @@ python3 scripts/bibcheck.py --online papers/multiplicative-fibonacci-concatenati
 ## Artifact Digests
 
 - `ceexp` version: `1.7.0`
-- `paper11_certificates.json` SHA-256: `cb2bcc4c1ca9612b217ee67019a693bd71992c3b771b20316799b67a69e90473`
-- Compiled `multiplicative-fibonacci-concatenations.pdf` SHA-256 (22 pages): `eba22a4d9d20c6cee338b0491012d1817d0facd23f934ca71b1e2742bf43cb8e`
+- `paper11_certificates.json` SHA-256: `48fda13d836c8f2d375367fb926934666a59eed31ad13b5816ec97c822028b71`
+- Compiled `multiplicative-fibonacci-concatenations.pdf` (23 pages): build artifact (not committed; hash depends on TeX distribution)

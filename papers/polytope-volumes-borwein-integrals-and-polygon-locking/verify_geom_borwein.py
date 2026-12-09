@@ -1400,27 +1400,33 @@ def verify_section_5_geometric_feedback(primes: list[int]) -> None:
 def verify_unit_zeta_and_intervals(
     primes: list[int],
     closed_form_ivs: dict[str, DecimalInterval],
+    prec: int = 175,
+    n_cut: int = 200,
+    m_terms: int = 70,
 ) -> dict[str, dict[str, object]]:
-    """Unit tests for zeta(2,4,6) to 150 digits, stopping error, and independent consistency."""
+    """Unit tests for zeta(2,4,6), stopping error, and independent consistency."""
     print(
         "[0/6] Running unit tests for rigorous Euler--Maclaurin zeta & interval consistency..."
     )
-    pi_iv = decimal_pi_interval(prec=165)
+    zeta_prec = 160 if prec >= 175 else prec
+    pi_iv = decimal_pi_interval(prec=zeta_prec + 5)
     expected_zeta = {
         2: pi_iv.pow_int(2) / 6,
         4: pi_iv.pow_int(4) / 90,
         6: pi_iv.pow_int(6) / 945,
     }
-    tol_150 = Decimal("1e-150")
+    tol_check = Decimal("1e-150") if prec >= 175 else Decimal(10) ** (-(prec - 10))
     for s_even, ex_iv in expected_zeta.items():
-        z_iv = decimal_zeta_interval(s_even, prec=160)
+        z_iv = decimal_zeta_interval(
+            s_even, prec=zeta_prec, n_cut=n_cut, m_terms=m_terms
+        )
         assert z_iv.overlaps(ex_iv), (
             f"zeta({s_even}) interval does not overlap pi^{s_even} identity"
         )
         with localcontext() as ctx:
-            ctx.prec = 180
+            ctx.prec = zeta_prec + 20
             diff = abs(z_iv.midpoint() - ex_iv.midpoint())
-        assert diff < tol_150, f"zeta({s_even}) error {diff} >= 1e-150"
+        assert diff < tol_check, f"zeta({s_even}) error {diff} >= {tol_check}"
 
     # Rigorous outward-rounded pow_int unit tests (signs, zero-crossing, negative powers, random Fractions)
     for bad_iv in (
@@ -1456,12 +1462,12 @@ def verify_unit_zeta_and_intervals(
 
     rng_pow = random.Random(20261209)
     for _ in range(500):
-        prec = rng_pow.choice((6, 10, 18, 35))
+        rand_prec = rng_pow.choice((6, 10, 18, 35))
         a = Fraction(rng_pow.randint(-50, 50), rng_pow.randint(1, 17))
         b = a + Fraction(rng_pow.randint(0, 40), rng_pow.randint(1, 13))
-        lo_d = DecimalInterval.from_fraction(a, prec).lo
-        hi_d = DecimalInterval.from_fraction(b, prec).hi
-        iv = DecimalInterval(lo_d, hi_d, prec)
+        lo_d = DecimalInterval.from_fraction(a, rand_prec).lo
+        hi_d = DecimalInterval.from_fraction(b, rand_prec).hi
+        iv = DecimalInterval(lo_d, hi_d, rand_prec)
         n_exp = rng_pow.randint(-12, 12)
         if n_exp < 0 and lo_d <= 0 <= hi_d:
             continue
@@ -1472,7 +1478,7 @@ def verify_unit_zeta_and_intervals(
         for q in samples:
             exact = Fraction(1) if n_exp == 0 else q**n_exp
             assert Fraction(res.lo) <= exact <= Fraction(res.hi), (
-                f"pow_int enclosure failed for [{a}, {b}]**{n_exp} at prec={prec}"
+                f"pow_int enclosure failed for [{a}, {b}]**{n_exp} at prec={rand_prec}"
             )
         if lo_d < 0 < hi_d and n_exp > 0 and n_exp % 2 == 0:
             assert res.lo == Decimal(0)
@@ -1491,7 +1497,7 @@ def verify_unit_zeta_and_intervals(
     mu = sieve_mobius(650)
     p_max = primes[-1]
     for s in (2, 3, 4, 5):
-        pz_iv = prime_zeta_interval(s, mu, prec=175)
+        pz_iv = prime_zeta_interval(s, mu, prec=prec, n_cut=n_cut, m_terms=m_terms)
         with localcontext() as ctx:
             ctx.prec = 40
             ctx.rounding = ROUND_FLOOR
@@ -1504,17 +1510,21 @@ def verify_unit_zeta_and_intervals(
             f"P({s}) inconsistent with direct prime sum"
         )
 
-    # Independent closed-form consistency via alternative Euler-Maclaurin cutoff (n_cut=240, m_terms=75)
-    alt_ivs = compute_closed_form_intervals(prec=175, n_cut=240, m_terms=75)
+    # Independent closed-form consistency via alternative Euler-Maclaurin cutoff
+    alt_n_cut = n_cut + 40
+    alt_m_terms = m_terms + 5
+    alt_ivs = compute_closed_form_intervals(
+        prec=prec, n_cut=alt_n_cut, m_terms=alt_m_terms
+    )
     indep_refs: dict[str, dict[str, object]] = {}
     for label, iv in closed_form_ivs.items():
         alt_iv = alt_ivs[label]
         assert iv.overlaps(alt_iv), f"Independent EM interval mismatch for {label}"
-        assert iv.width() < tol_150, (
+        assert iv.width() < tol_check, (
             f"Bracket width too large for {label}: {iv.width()}"
         )
         indep_refs[label] = {
-            "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+            "method": f"Euler-Maclaurin (n_cut={alt_n_cut}, m_terms={alt_m_terms}, prec={prec})",
             "value_approx": f"{alt_iv.midpoint():.20f}",
             "overlaps_bracket": True,
         }
@@ -1523,7 +1533,10 @@ def verify_unit_zeta_and_intervals(
     if importlib.util.find_spec("mpmath") is not None:
         import mpmath
 
-        with mpmath.workdps(210):
+        mp_dps = prec + 35
+        mp_nstr = prec + 10
+        mp_tol = Decimal("1e-165") if prec >= 175 else Decimal(10) ** (-(prec - 5))
+        with mpmath.workdps(mp_dps):
             pi_m = mpmath.pi
             two_pi_m = 2 * pi_m
             mp_vals = {
@@ -1564,12 +1577,12 @@ def verify_unit_zeta_and_intervals(
             }
             for label, val in mp_vals.items():
                 iv = closed_form_ivs[label]
-                diff = abs(Decimal(mpmath.nstr(val, 185)) - iv.midpoint())
-                assert diff < Decimal("1e-165"), (label, diff)
+                diff = abs(Decimal(mpmath.nstr(val, mp_nstr)) - iv.midpoint())
+                assert diff < mp_tol, (label, diff)
         mpmath_checked = True
 
     print(
-        f"  OK: zeta(2,4,6) verified to >=150 digits, stopping guard tested, and all 8 intervals cross-checked "
+        f"  OK: zeta(2,4,6) verified to >={prec - 25} digits, stopping guard tested, and all 8 intervals cross-checked "
         f"(mpmath_ref={mpmath_checked})."
     )
     return indep_refs
@@ -1674,11 +1687,35 @@ def build_certificates(
     }
 
 
+def verify_zeta_interval_crosscheck(prec: int = 175) -> tuple[int, ...]:
+    """Cross-check P14 `decimal_zeta_interval` against `ceexp.zeta_interval`."""
+    from ceexp import _backend
+    from ceexp import zeta_interval as ceexp_zeta_interval
+
+    s_values = (2, 3, 4, 5, 6, 8, 10, 12)
+    for s in s_values:
+        p14_iv = decimal_zeta_interval(s, prec=prec)
+        lo1 = Fraction(p14_iv.lo)
+        hi1 = Fraction(p14_iv.hi)
+        ce_def = ceexp_zeta_interval(s, digits=prec)
+        assert max(lo1, ce_def.lo) <= min(hi1, ce_def.hi), (
+            f"ceexp.zeta_interval({s}) default mismatch"
+        )
+        with _backend.force_stdlib():
+            ce_std = ceexp_zeta_interval(s, digits=prec)
+            assert max(lo1, ce_std.lo) <= min(hi1, ce_std.hi), (
+                f"ceexp.zeta_interval({s}) stdlib mismatch"
+            )
+    return s_values
+
+
 def verify_section_6_ceexp_crosscheck(
     closed_form_ivs: dict[str, DecimalInterval],
     borwein_deficits: dict[str, Fraction],
     indep_refs: dict[str, dict[str, object]],
     write_certs: bool = False,
+    prec: int = 175,
+    quick: bool = False,
 ) -> None:
     print(
         "[6/6] Secondary differential cross-check against `ceexp` & JSON certificate gate..."
@@ -1688,15 +1725,18 @@ def verify_section_6_ceexp_crosscheck(
         sys.path.insert(0, str(repo_src))
     from ceexp import ExpansionCertificate, _backend, verify_certificate
 
+    zeta_s = verify_zeta_interval_crosscheck(prec=prec)
+
     payload = build_certificates(closed_form_ivs, borwein_deficits, indep_refs)
     rendered = json.dumps(payload, sort_keys=True, indent=2) + "\n"
     if write_certs:
         CERTS_PATH.write_text(rendered, encoding="utf-8", newline="\n")
     assert CERTS_PATH.is_file(), f"Missing committed certificates JSON: {CERTS_PATH}"
     committed_raw = CERTS_PATH.read_text(encoding="utf-8")
-    assert committed_raw == rendered, (
-        "Committed paper14_certificates.json differs from regenerated output"
-    )
+    if not quick:
+        assert committed_raw == rendered, (
+            "Committed paper14_certificates.json differs from regenerated output"
+        )
 
     loaded = json.loads(committed_raw)["certificates"]
     for label, entry in loaded.items():
@@ -1743,6 +1783,7 @@ def verify_section_6_ceexp_crosscheck(
         )
     print(
         f"  OK: {len(loaded)} certificates verified (strict_maximal=True, default & force_stdlib), "
+        f"ceexp.zeta_interval s={list(zeta_s)} overlapped, "
         f"HAS_GMPY2={_backend.HAS_GMPY2}, json_sha256={cert_sha[:16]}..."
     )
 
@@ -1756,7 +1797,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Regenerate paper14_certificates.json before verifying.",
     )
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Run reduced-precision (~60-digit) quick verification without regenerating JSON.",
+    )
     args = parser.parse_args(argv)
+    if args.quick and args.write_certs:
+        parser.error("--write-certs cannot be combined with --quick")
+
+    prec = 60 if args.quick else 175
+    n_cut = 80 if args.quick else 200
+    m_terms = 35 if args.quick else 70
 
     t0 = time.perf_counter()
     print("=" * 78)
@@ -1764,22 +1816,32 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 78)
     primes = sieve_primes(3_000_000)
     om = sieve_omega(12_000)
-    closed_form_ivs = compute_closed_form_intervals(prec=175)
+    closed_form_ivs = compute_closed_form_intervals(
+        prec=prec, n_cut=n_cut, m_terms=m_terms
+    )
     closed_forms = {k: iv.midpoint() for k, iv in closed_form_ivs.items()}
 
-    indep_refs = verify_unit_zeta_and_intervals(primes, closed_form_ivs)
+    indep_refs = verify_unit_zeta_and_intervals(
+        primes, closed_form_ivs, prec=prec, n_cut=n_cut, m_terms=m_terms
+    )
     verify_section_1_polytopes(primes)
     borwein_deficits = verify_section_2_borwein(primes, om, closed_forms)
     verify_section_3_anti_randomness(primes)
     verify_section_4_polygon_locking(primes, closed_forms)
     verify_section_5_geometric_feedback(primes)
     verify_section_6_ceexp_crosscheck(
-        closed_form_ivs, borwein_deficits, indep_refs, write_certs=args.write_certs
+        closed_form_ivs,
+        borwein_deficits,
+        indep_refs,
+        write_certs=args.write_certs,
+        prec=prec,
+        quick=args.quick,
     )
 
     print("=" * 78)
+    mode_tag = " [QUICK 60-digit]" if args.quick else ""
     print(
-        f"ALL 6 VERIFICATION SUITES PASSED in {time.perf_counter() - t0:.2f}s (0 failures)"
+        f"ALL 6 VERIFICATION SUITES PASSED{mode_tag} in {time.perf_counter() - t0:.2f}s (0 failures)"
     )
     print("=" * 78)
     return 0

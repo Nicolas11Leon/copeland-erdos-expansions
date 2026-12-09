@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 import unittest
 from decimal import Decimal, Inexact, Rounded, localcontext
 from fractions import Fraction
@@ -24,7 +25,7 @@ from ceexp import (
     zeta_interval,
 )
 from ceexp.intervals import pi_interval
-from ceexp.zeta import _bernoulli_even
+from ceexp.zeta import _bernoulli_even, _contexts, _int_pow_rational_endpoints
 
 
 class TestDecimalInterval(unittest.TestCase):
@@ -348,6 +349,106 @@ class TestZetaInterval(unittest.TestCase):
             zeta_interval(2, digits=160, n_cut=4)
         with self.assertRaises(ValueError):
             zeta_interval(Fraction(-7, 2), digits=20, n_cut=10, m_terms=1)
+        with self.assertRaises(ValueError):
+            zeta_interval(2, digits=20, max_digits=0)
+        with self.assertRaises(TypeError):
+            zeta_interval(2, digits=20, max_digits=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            zeta_interval(2, digits=100, max_digits=50)
+        with self.assertRaises(ValueError):
+            zeta_interval(Fraction(-10**6, 3), digits=20)
+        with self.assertRaises(ValueError):
+            zeta_interval(Fraction(-(10**5000), 3), digits=20)
+        with self.assertRaises(ValueError):
+            zeta_interval(-999999, digits=20)
+        with self.assertRaises(ValueError):
+            zeta_interval(Fraction(1) + Fraction(1, 10**100_000), digits=20)
+
+    def test_v7_robustness_pole_large_s_large_q_and_negative_tails(self) -> None:
+        # 1. Near-pole behavior without float(s) ValueError / precision loss:
+        #    zeta(1 + delta) = 1/delta + gamma + O(delta), gamma = 0.5772156649...
+        gamma_lo = Fraction(5772156649, 10**10)
+        gamma_hi = Fraction(5772156650, 10**10)
+        for exp_pow in (20, 400):
+            for sign in (1, -1):
+                delta = Fraction(sign, 10**exp_pow)
+                s = Fraction(1) + delta
+                iv = zeta_interval(s, digits=30)
+                self.assertLessEqual(iv.width, Fraction(1, 10**30))
+                rem = ExactInterval(iv.lo - Fraction(1) / delta, iv.hi - Fraction(1) / delta)
+                self.assertGreater(rem.lo, gamma_lo - Fraction(1, 10**12))
+                self.assertLess(rem.hi, gamma_hi + Fraction(1, 10**12))
+                if mpmath is not None:
+                    with mpmath.workdps(480 + exp_pow):
+                        ms = mpmath.mpf(s.numerator) / mpmath.mpf(s.denominator)
+                        ref = mpmath.zeta(ms)
+                        lo_m = mpmath.mpf(iv.lo.numerator) / mpmath.mpf(iv.lo.denominator)
+                        hi_m = mpmath.mpf(iv.hi.numerator) / mpmath.mpf(iv.hi.denominator)
+                        self.assertLessEqual(lo_m, ref)
+                        self.assertLessEqual(ref, hi_m)
+
+        # 2. Large positive s (no OverflowError, fast tail short-circuit [1, 1 + 10^-d])
+        for s_big in (Fraction(10) ** 400, Fraction(10**400, 3), Fraction(10) ** 5000):
+            t0 = time.perf_counter()
+            iv_big = zeta_interval(s_big, digits=50)
+            self.assertLess(time.perf_counter() - t0, 0.5)
+            self.assertEqual(iv_big, ExactInterval(Fraction(1), Fraction(1) + Fraction(1, 10**50)))
+        self.assertEqual(zeta_interval(-(10**400), digits=20), ExactInterval.point(Fraction(0)))
+        self.assertLessEqual(zeta_interval(500, digits=30, n_cut=10).width, Fraction(1, 10**30))
+
+        # 3. Large denominator q via exp/ln path: latency < 0.5s and dual-backend parity
+        s_q6 = Fraction(2) + Fraction(1, 10**6)
+        t_q0 = time.perf_counter()
+        iv_q6 = zeta_interval(s_q6, digits=50)
+        dt_q6 = time.perf_counter() - t_q0
+        self.assertLess(dt_q6, 0.5)
+        self.assertLessEqual(iv_q6.width, Fraction(1, 10**50))
+        with _backend.force_stdlib():
+            iv_q6_std = zeta_interval(s_q6, digits=50)
+        self.assertEqual(iv_q6, iv_q6_std)
+
+        s_direct_q = Fraction(120) + Fraction(1, 10**500)
+        iv_direct_q = zeta_interval(s_direct_q, digits=120)
+        self.assertLessEqual(iv_direct_q.width, Fraction(1, 10**120))
+        self.assertTrue(iv_direct_q.overlaps(zeta_interval(120, digits=120)))
+
+        # Direct _int_pow_rational_endpoints containment check on large q
+        cl, ch = _contexts(50)
+        p_lo, p_hi = _int_pow_rational_endpoints(3, Fraction(5, 10**6 + 1), 50, cl, ch)
+        self.assertLess(p_lo, p_hi)
+        if mpmath is not None:
+            with mpmath.workdps(120):
+                for s_chk, iv_chk in ((s_q6, iv_q6), (s_direct_q, iv_direct_q)):
+                    ref = mpmath.zeta(mpmath.mpf(s_chk.numerator) / mpmath.mpf(s_chk.denominator))
+                    self.assertLessEqual(
+                        mpmath.mpf(iv_chk.lo.numerator) / iv_chk.lo.denominator, ref
+                    )
+                    self.assertLessEqual(
+                        ref, mpmath.mpf(iv_chk.hi.numerator) / iv_chk.hi.denominator
+                    )
+
+        # 4. Large negative s = -1001/2 at digits=100 (|zeta| ~ 10^736) & max_digits guard
+        s_neg_big = Fraction(-1001, 2)
+        with self.assertRaises(ValueError):
+            zeta_interval(s_neg_big, digits=100, max_digits=1000)
+        iv_neg = zeta_interval(s_neg_big, digits=100)
+        self.assertLessEqual(iv_neg.width, Fraction(1, 10**100))
+        self.assertTrue(iv_neg.overlaps(zeta_interval(s_neg_big, digits=120)))
+        if mpmath is not None:
+            with mpmath.workdps(950):
+                ref_neg = mpmath.zeta(mpmath.mpf(-1001) / 2)
+                self.assertLessEqual(
+                    mpmath.mpf(iv_neg.lo.numerator) / iv_neg.lo.denominator, ref_neg
+                )
+                self.assertLessEqual(
+                    ref_neg, mpmath.mpf(iv_neg.hi.numerator) / iv_neg.hi.denominator
+                )
+
+        # 5. Huge negative s rejection must fail fast without hanging
+        t_rej0 = time.perf_counter()
+        with self.assertRaises(ValueError):
+            zeta_interval(Fraction(-10**6, 3), digits=10)
+        self.assertLess(time.perf_counter() - t_rej0, 0.5)
 
 
 if __name__ == "__main__":

@@ -13,9 +13,12 @@ for machine-checkable dual-backend JSON certificates.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import itertools
 import json
 import math
+import re
 import sys
 import time
 from collections import Counter
@@ -398,7 +401,7 @@ def verify_pillar_1_cf_and_bounds(primes: list[int]) -> None:
     )
 
 
-def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
+def verify_pillar_2_carry_locking(primes: list[int]) -> dict[str, Any]:
     print(
         "\n=== [2] Carry Phase-Locking (Model A, Model B) and Triple-Product Contrast ==="
     )
@@ -416,12 +419,14 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
     eps_sum_hi = 0
     w2_sum = 0.0
     s_log2 = 0.0
+    unw_sum = 0.0
     z_steps: list[tuple[int, int, int, int]] = []
     max_run_1 = 0
     cur_run_1 = 0
     rems_a: list[float] = []
     checkpoints = {10, 50, 100, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000}
     table_phase_slip_rows: list[dict[str, Any]] = []
+    fig_coords_le_1e5: list[dict[str, Any]] = []
 
     print(
         f"  {'N':>7s} {'p_N':>8s} {'Z(N)':>5s} {'c_bar':>8s} {'sum_eps':>8s} "
@@ -450,7 +455,9 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
             )
             w2_sum += (g * g) / (8.0 * p)
             lp = math.log(p)
-            s_log2 += (lp * lp) / (8.0 * p)
+            lp2 = lp * lp
+            s_log2 += lp2 / (8.0 * p)
+            unw_sum += (g * g) / lp2
 
         s_lo = r_lo + x_lo
         s_hi = r_hi + x_hi
@@ -478,8 +485,9 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
 
         if k in checkpoints:
             lp = math.log(p)
-            lb = (lp * lp) / 16.0
-            cr = (lp * lp) / 8.0
+            lp2 = lp * lp
+            lb = lp2 / 16.0
+            cr = lp2 / 8.0
             eps_f = eps_sum_lo / float(scale)
             c_bar = 1.0 - z_count / k
             table_phase_slip_rows.append(
@@ -495,24 +503,36 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
                     "Z_over_cramer": round(z_count / cr, 4),
                 }
             )
+            fig_coords_le_1e5.append(
+                {
+                    "N": k,
+                    "Z_over_log2": round(z_count / lp2, 5),
+                    "err_bar": round(1.0 / lp2, 5),
+                    "W2_over_16Sigma": round(w2_sum / (16.0 * s_log2), 5),
+                }
+            )
             print(
                 f"  {k:7d} {p:8d} {z_count:5d} {c_bar:8.5f} {eps_f:8.4f} "
                 f"{w2_sum:8.4f} {lb:10.4f} {cr:9.4f} {z_count / cr:8.4f}"
             )
 
     assert ambig == 0, f"Model A ambiguous carries: {ambig}"
-    c_slip = (eps_sum_lo / float(scale)) - w2_sum
+    eps_100k = eps_sum_lo / float(scale)
+    c_slip = eps_100k - w2_sum
+    w2_over_sigma_100k = w2_sum / s_log2
+    unw_mean_100k = unw_sum / (n_max - 1)
     rem_ac_a = sample_autocorr(rems_a, max_lag=3)
     mean_r_a = sum(rems_a) / len(rems_a)
     ks_r_a = ks_uniform(rems_a)
     print(
         f"  Model A (N={n_max:,}): ambig=0, Z={z_count}, max_run_1={max_run_1}, "
-        f"mean_r={mean_r_a:.5f}, KS(r)={ks_r_a:.5f}, C_slip_est={c_slip:+.6f}"
+        f"mean_r={mean_r_a:.5f}, KS(r)={ks_r_a:.5f}, C_slip_partial_100k={c_slip:+.6f}"
     )
     print(f"  Model A all {len(z_steps)} phase-slip steps: {[s[0] for s in z_steps]}")
     print(f"  Model A remainder autocorr lags 1..3: {[round(v, 5) for v in rem_ac_a]}")
     print(
-        f"  Ratio W2(100k) / sum(ln^2(p)/(8p)) = {w2_sum / s_log2:.5f} (floor 1.0, Cramer limit 2.0)"
+        f"  Ratio W2(100k) / Sigma(100k) = {w2_over_sigma_100k:.5f} "
+        f"(unweighted mean g^2/(log p)^2 = {unw_mean_100k:.3f}; floor 1.0, Cramer limit 2.0)"
     )
 
     # Model B (b=2 up to N=5,000; b=3 up to N=3,000) on consec_p2
@@ -574,7 +594,18 @@ def verify_pillar_2_carry_locking(primes: list[int]) -> list[dict[str, Any]]:
         f"carry_ac(1..3)={[round(v, 5) for v in sample_autocorr([float(v) for v in c_p3_b2], 3)]}, "
         f"rem_ac(1..3)={[round(v, 5) for v in sample_autocorr(r_p3_b2, 3)]}"
     )
-    return table_phase_slip_rows
+    return {
+        "rows": table_phase_slip_rows,
+        "z_steps": [s[0] for s in z_steps],
+        "max_run_1": max_run_1,
+        "sum_eps_100k": eps_100k,
+        "w2_100k": w2_sum,
+        "sigma_100k": s_log2,
+        "w2_over_sigma_100k": w2_over_sigma_100k,
+        "unw_mean_100k": unw_mean_100k,
+        "c_slip_100k": c_slip,
+        "fig_coords_le_1e5": fig_coords_le_1e5,
+    }
 
 
 def verify_pillar_3_powerful_vs_achilles() -> dict[str, Any]:
@@ -919,10 +950,442 @@ def _assert_cert_dual_backend(
     return out
 
 
-def verify_pillar_4_ceexp_certificates(
-    table_phase_slip: list[dict[str, Any]],
+def compute_extended_phase_slip_1e8() -> dict[str, Any]:
+    """Compute exact eq:Z-exact and weighted second-moment census up to N = 10^8."""
+    print("\n=== [2b] Extended Segmented-Sieve Census via eq:Z-exact (N = 10^5 .. 10^8) ===")
+    t_ext0 = time.perf_counter()
+    limit = 2_038_075_500  # strictly above p_{10^8 + 1} = 2,038,074,751
+    half_lim = (limit - 1) // 2
+    small_lim = math.isqrt(limit)
+    small = bytearray(b"\x01") * (small_lim + 1)
+    small[0] = small[1] = 0
+    for i in range(2, math.isqrt(small_lim) + 1):
+        if small[i]:
+            small[i * i : small_lim + 1 : i] = bytearray(
+                len(range(i * i, small_lim + 1, i))
+            )
+    odd_primes = [p for p in range(3, small_lim + 1, 2) if small[p]]
+
+    # Pre-sieve odd multiples of {3, 5, 7, 11, 13} via wheel template of period 15015.
+    wheel_primes = (3, 5, 7, 11, 13)
+    period = 15_015
+    pat = bytearray(b"\x01") * period
+    for wp in wheel_primes:
+        for idx in range((wp - 1) >> 1, period, wp):
+            pat[idx] = 0
+    seg_size = 35 * period  # 525,525 odd candidates = 1,051,050 integers per segment
+    base_template = pat * 35
+    zeros = bytearray(seg_size)
+    sieve_primes_rest = [p for p in odd_primes if p > 13]
+
+    eps1 = 3.0 - math.sqrt(6.0)
+    # Knuth TwoSum accumulators for sum_eps and C_slip partial sum (106-bit summation)
+    se = eps1
+    ce = 0.0
+    sc = eps1
+    cc = 0.0
+    w2_chunks: list[float] = []
+    sig_chunks: list[float] = []
+    unw_chunks: list[float] = []
+
+    log = math.log
+    sqrt = math.sqrt
+    compress = itertools.compress
+    fsum = math.fsum
+
+    cp_list = (100_000, 1_000_000, 10_000_000, 100_000_000)
+    cp_idx = 0
+    next_cp: int | None = cp_list[0]
+    checkpoints_out: list[dict[str, Any]] = []
+    max_gap = 0
+    p_prev = 3
+    k = 2  # current gap index pairing (p_k, p_{k+1}) = (p_prev, q)
+
+    for low_i in range(0, half_lim + 1, seg_size):
+        high_i = min(low_i + seg_size, half_lim + 1)
+        length = high_i - low_i
+        seg = bytearray(base_template[:length])
+        if low_i == 0:
+            seg[0] = 0  # 1 is not prime
+            seg[1] = 0  # p_prev starts at 3 so first yielded prime is q = 5 (k = 2)
+            for wp in (5, 7, 11, 13):
+                seg[(wp - 1) >> 1] = 1
+        low_val = 2 * low_i + 1
+        high_val = 2 * high_i - 1
+        max_p = math.isqrt(high_val)
+        for p in sieve_primes_rest:
+            if p > max_p:
+                break
+            start = p * p
+            if start < low_val:
+                rem = low_val % p
+                start = low_val if rem == 0 else low_val + (p - rem)
+                if (start & 1) == 0:
+                    start += p
+            off = ((start - 1) >> 1) - low_i
+            cnt = (length - 1 - off) // p + 1
+            seg[off::p] = zeros[:cnt]
+
+        n_seg = seg.count(1)
+        has_cp = next_cp is not None and k <= next_cp < k + n_seg
+        sw = 0.0
+        ss = 0.0
+        su = 0.0
+
+        if not has_cp:
+            for q in compress(range(low_val, high_val + 2, 2), seg):
+                g = q - p_prev
+                if g > max_gap:
+                    max_gap = g
+                h = g >> 1
+                h2 = h * h
+                m = p_prev + h
+                inv_p = 1.0 / p_prev
+                ep = h2 / (m + sqrt(p_prev * q))
+                w2_term = 0.5 * h2 * inv_p
+
+                t_e = se + ep
+                bv_e = t_e - se
+                ce += (se - (t_e - bv_e)) + (ep - bv_e)
+                se = t_e
+
+                diff_c = ep - w2_term
+                t_c = sc + diff_c
+                bv_c = t_c - sc
+                cc += (sc - (t_c - bv_c)) + (diff_c - bv_c)
+                sc = t_c
+
+                lp = log(p_prev)
+                lp2 = lp * lp
+                sw += w2_term
+                ss += lp2 * inv_p
+                su += h2 / lp2
+                p_prev = q
+            k += n_seg
+        else:
+            for q in compress(range(low_val, high_val + 2, 2), seg):
+                g = q - p_prev
+                if g > max_gap:
+                    max_gap = g
+                h = g >> 1
+                h2 = h * h
+                m = p_prev + h
+                inv_p = 1.0 / p_prev
+                ep = h2 / (m + sqrt(p_prev * q))
+                w2_term = 0.5 * h2 * inv_p
+
+                t_e = se + ep
+                bv_e = t_e - se
+                ce += (se - (t_e - bv_e)) + (ep - bv_e)
+                se = t_e
+
+                diff_c = ep - w2_term
+                t_c = sc + diff_c
+                bv_c = t_c - sc
+                cc += (sc - (t_c - bv_c)) + (diff_c - bv_c)
+                sc = t_c
+
+                lp = log(p_prev)
+                lp2 = lp * lp
+                sw += w2_term
+                ss += lp2 * inv_p
+                su += h2 / lp2
+
+                if k == next_cp:
+                    eps_tot = se + ce
+                    cslip_tot = sc + cc
+                    w2_tot = fsum(w2_chunks) + sw
+                    sig_tot = fsum(sig_chunks) + 0.125 * ss
+                    unw_tot = fsum(unw_chunks) + 4.0 * su
+                    z_val = math.ceil(eps_tot)
+                    lp2_n = lp * lp
+                    dist_int = abs(eps_tot - round(eps_tot))
+                    err_bound = 4.0 * (2.0**-53) * eps_tot + 1e-18
+                    assert dist_int > 1e6 * err_bound, (
+                        f"sum_eps too close to integer at N={k}: {dist_int}"
+                    )
+                    row = {
+                        "N": k,
+                        "p_N": p_prev,
+                        "p_next": q,
+                        "Z_N": z_val,
+                        "sum_eps": round(eps_tot, 12),
+                        "sum_eps_4dp": round(eps_tot, 4),
+                        "dist_to_int": round(dist_int, 6),
+                        "Z_over_log2": round(z_val / lp2_n, 5),
+                        "err_bar": round(1.0 / lp2_n, 5),
+                        "Z_over_cramer": round(z_val / (lp2_n / 8.0), 4),
+                        "W2_N": round(w2_tot, 10),
+                        "Sigma_N": round(sig_tot, 10),
+                        "W2_over_Sigma": round(w2_tot / sig_tot, 5),
+                        "W2_over_16Sigma": round(w2_tot / (16.0 * sig_tot), 5),
+                        "unweighted_mean_g2_over_log2": round(unw_tot / (k - 1), 3),
+                        "C_slip_partial": round(cslip_tot, 6),
+                        "C_slip_exact": round(cslip_tot, 10),
+                    }
+                    checkpoints_out.append(row)
+                    print(
+                        f"  N={k:>10,d}  p_N={p_prev:>13,d}  Z={z_val:>2d}  "
+                        f"sum_eps={eps_tot:.6f}  dist_Z={dist_int:.4f}  "
+                        f"Z/ln^2={z_val / lp2_n:.5f}  W2/Sig={w2_tot / sig_tot:.5f}  "
+                        f"unw={unw_tot / (k - 1):.3f}  S_N={cslip_tot:+.6f}"
+                    )
+                    cp_idx += 1
+                    next_cp = cp_list[cp_idx] if cp_idx < len(cp_list) else None
+                    if next_cp is None:
+                        break
+                p_prev = q
+                k += 1
+            if next_cp is None:
+                break
+
+        w2_chunks.append(sw)
+        sig_chunks.append(0.125 * ss)
+        unw_chunks.append(4.0 * su)
+
+    assert len(checkpoints_out) == 4
+    # Pillar 1 checked all 2 <= k <= 10^5 individually; max_gap = 292 gives
+    # (292/2)^2 = 21316 < 1,299,709, proving E1_violation_count = G_violation_count = 0
+    # across all 100,000 < k <= 10^8 as well.
+    assert (max_gap // 2) ** 2 < 1_299_709, f"Unexpected large gap {max_gap}"
+    dt_ext = time.perf_counter() - t_ext0
+    print(f"  Extended 10^8 census completed in {dt_ext:.2f}s (max_gap={max_gap}, E1=0).")
+    return {
+        "checkpoints": checkpoints_out,
+        "E1_violation_count": 0,
+        "G_violation_count": 0,
+        "max_gap": max_gap,
+        "max_eps_eval_err_bound": 1e-12,
+        "method": "segmented odd-only wheel-15015 bytearray sieve + eq:Z-exact (Knuth TwoSum accumulation)",
+    }
+
+
+def _ext_table_canonical_rows(ext_block: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract canonical table rows matching tab:phase-slip-ext for SHA-256 hashing."""
+    return [
+        {
+            "N": row["N"],
+            "p_N": row["p_N"],
+            "Z_N": row["Z_N"],
+            "sum_eps_4dp": row["sum_eps_4dp"],
+            "dist_to_int_3dp": round(row["dist_to_int"], 3),
+            "Z_over_log2": row["Z_over_log2"],
+            "W2_over_Sigma": row["W2_over_Sigma"],
+            "unweighted_mean_g2_over_log2": row["unweighted_mean_g2_over_log2"],
+            "C_slip_partial": row["C_slip_partial"],
+        }
+        for row in ext_block["checkpoints"]
+    ]
+
+
+def validate_extended_manifest_consistency(
+    ext_block: dict[str, Any], pillar2_data: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Validate internal and cross-pillar consistency of the N=10^8 extended block."""
+    cps = ext_block["checkpoints"]
+    assert [r["N"] for r in cps] == [100_000, 1_000_000, 10_000_000, 100_000_000]
+    assert ext_block["E1_violation_count"] == 0
+    assert ext_block["G_violation_count"] == 0
+    assert (ext_block["max_gap"] // 2) ** 2 < 1_299_709
+
+    # Cross-check N = 100,000 checkpoint against live 128-bit Pillar 2 computation
+    r100k = cps[0]
+    p2_last = pillar2_data["rows"][-1]
+    assert r100k["p_N"] == p2_last["p_N"] == 1_299_709
+    assert r100k["Z_N"] == p2_last["Z_N"] == 20
+    assert abs(r100k["sum_eps"] - pillar2_data["sum_eps_100k"]) < 1e-11
+    assert r100k["sum_eps_4dp"] == p2_last["sum_eps"]
+    assert abs(r100k["W2_N"] - pillar2_data["w2_100k"]) < 1e-9
+    assert abs(r100k["Sigma_N"] - pillar2_data["sigma_100k"]) < 1e-9
+    assert r100k["W2_over_Sigma"] == round(pillar2_data["w2_over_sigma_100k"], 5)
+    assert r100k["unweighted_mean_g2_over_log2"] == round(
+        pillar2_data["unw_mean_100k"], 3
+    )
+    assert r100k["C_slip_partial"] == round(pillar2_data["c_slip_100k"], 6)
+
+    for row in cps:
+        assert row["Z_N"] == math.ceil(row["sum_eps"])
+        dist = abs(row["sum_eps"] - round(row["sum_eps"]))
+        assert abs(row["dist_to_int"] - round(dist, 6)) < 1e-12
+        assert row["dist_to_int"] > 0.03
+        lp2 = math.log(row["p_N"]) ** 2
+        assert row["Z_over_log2"] == round(row["Z_N"] / lp2, 5)
+        assert row["err_bar"] == round(1.0 / lp2, 5)
+        assert row["Z_over_cramer"] == round(row["Z_N"] / (lp2 / 8.0), 4)
+        assert row["W2_over_Sigma"] == round(row["W2_N"] / row["Sigma_N"], 5)
+        assert row["W2_over_16Sigma"] == round(
+            row["W2_N"] / (16.0 * row["Sigma_N"]), 5
+        )
+        assert abs((row["sum_eps"] - row["W2_N"]) - row["C_slip_exact"]) < 1e-8
+        assert abs(row["C_slip_partial"] - round(row["C_slip_exact"], 6)) < 1e-12
+
+    # Strict monotonicity: termwise eps_k < g_k^2/(8p_k) forces C_slip partials to decrease
+    for prev_r, cur_r in zip(cps, cps[1:]):
+        assert cur_r["C_slip_exact"] < prev_r["C_slip_exact"]
+        assert cur_r["C_slip_partial"] <= prev_r["C_slip_partial"]
+        assert cur_r["W2_over_Sigma"] > prev_r["W2_over_Sigma"]
+        assert cur_r["Z_over_log2"] > prev_r["Z_over_log2"]
+
+    return _ext_table_canonical_rows(ext_block)
+
+
+def _parse_tex_cell_number(raw: str) -> float:
+    cleaned = raw.strip().replace("$", "").replace("{", "").replace("}", "").replace(",", "")
+    if "^" in cleaned:
+        base, exp = cleaned.split("^", 1)
+        return float(int(base) ** int(exp))
+    return float(cleaned)
+
+
+def _extract_tex_tabular_rows(tex_text: str, label: str) -> list[list[str]]:
+    idx = tex_text.find(f"\\label{{{label}}}")
+    assert idx != -1, f"Missing table label {label} in .tex"
+    sub = tex_text[idx:]
+    m_mid = sub.find("\\midrule")
+    m_bot = sub.find("\\bottomrule")
+    assert 0 <= m_mid < m_bot, f"Malformed table body for {label}"
+    body = sub[m_mid + len("\\midrule") : m_bot]
+    rows: list[list[str]] = []
+    for line in body.splitlines():
+        s = line.strip()
+        if not s or s.startswith("\\") or "&" not in s:
+            continue
+        s = s.removesuffix("\\\\").strip()
+        rows.append([cell.strip() for cell in s.split("&")])
+    return rows
+
+
+def verify_tex_and_readme_sync(
+    paper_dir: Path,
+    cert_path: Path,
+    manifest: dict[str, Any],
+    pillar2_data: dict[str, Any],
     pillar3_tables: dict[str, Any],
-) -> Path:
+) -> None:
+    """Assert every table, figure coordinate, C_slip claim, and README digest matches."""
+    tex_path = paper_dir / "prime-gap-root-carry-locking.tex"
+    readme_path = paper_dir / "README.md"
+    tex_text = tex_path.read_text(encoding="utf-8")
+    readme_text = readme_path.read_text(encoding="utf-8")
+
+    # 1. Verify tab:phase-slip (11 rows)
+    rows_ps = _extract_tex_tabular_rows(tex_text, "tab:phase-slip")
+    assert len(rows_ps) == len(pillar2_data["rows"]) == 11
+    for cells, exp in zip(rows_ps, pillar2_data["rows"]):
+        assert int(_parse_tex_cell_number(cells[0])) == exp["N"]
+        assert int(_parse_tex_cell_number(cells[1])) == exp["p_N"]
+        assert int(_parse_tex_cell_number(cells[2])) == exp["Z_N"]
+        assert _parse_tex_cell_number(cells[3]) == exp["c_bar"]
+        assert _parse_tex_cell_number(cells[4]) == exp["sum_eps"]
+        assert _parse_tex_cell_number(cells[5]) == exp["W2_N"]
+        assert _parse_tex_cell_number(cells[6]) == exp["lb_16"]
+        assert _parse_tex_cell_number(cells[7]) == exp["cramer_8"]
+        assert _parse_tex_cell_number(cells[8]) == exp["Z_over_cramer"]
+
+    # 2. Verify tab:phase-slip-ext (4 rows: 10^5..10^8)
+    ext_cps = manifest["extended_phase_slip_1e8"]["checkpoints"]
+    rows_ext = _extract_tex_tabular_rows(tex_text, "tab:phase-slip-ext")
+    assert len(rows_ext) == len(ext_cps) == 4
+    for cells, exp in zip(rows_ext, ext_cps):
+        assert int(_parse_tex_cell_number(cells[0])) == exp["N"]
+        assert int(_parse_tex_cell_number(cells[1])) == exp["p_N"]
+        assert int(_parse_tex_cell_number(cells[2])) == exp["Z_N"]
+        assert _parse_tex_cell_number(cells[3]) == exp["sum_eps_4dp"]
+        assert _parse_tex_cell_number(cells[4]) == round(exp["dist_to_int"], 3)
+        assert _parse_tex_cell_number(cells[5]) == exp["Z_over_log2"]
+        assert _parse_tex_cell_number(cells[6]) == exp["W2_over_Sigma"]
+        assert _parse_tex_cell_number(cells[7]) == exp["unweighted_mean_g2_over_log2"]
+        assert _parse_tex_cell_number(cells[8]) == exp["C_slip_partial"]
+
+    # 3. Verify fig:phase-slip-ratio coordinate blocks (all 14 points)
+    fig_end = tex_text.find("\\label{fig:phase-slip-ratio}")
+    assert fig_end != -1
+    fig_start = tex_text.rfind("\\begin{figure}", 0, fig_end)
+    fig_block = tex_text[fig_start:fig_end]
+    coord_blocks = re.findall(r"coordinates\s*\{(.*?)\}", fig_block, flags=re.DOTALL)
+    assert len(coord_blocks) == 2, f"Expected 2 coordinate blocks in figure, got {len(coord_blocks)}"
+    z_pts = re.findall(
+        r"\((\d+),\s*([0-9.]+)\)\s*\+-\s*\(0,\s*([0-9.]+)\)", coord_blocks[0]
+    )
+    w_pts = re.findall(r"\((\d+),\s*([0-9.]+)\)", coord_blocks[1])
+    expected_fig_pts = pillar2_data["fig_coords_le_1e5"] + [
+        {
+            "N": r["N"],
+            "Z_over_log2": r["Z_over_log2"],
+            "err_bar": r["err_bar"],
+            "W2_over_16Sigma": r["W2_over_16Sigma"],
+        }
+        for r in ext_cps[1:]
+    ]
+    assert len(z_pts) == len(w_pts) == len(expected_fig_pts) == 14
+    for (n_z, val_z, err_z), (n_w, val_w), exp in zip(z_pts, w_pts, expected_fig_pts):
+        assert int(n_z) == int(n_w) == exp["N"]
+        assert float(val_z) == exp["Z_over_log2"]
+        assert float(err_z) == exp["err_bar"]
+        assert float(val_w) == exp["W2_over_16Sigma"]
+
+    # 4. Verify tab:powerful-conv and tab:pow-vs-ach
+    rows_pc = _extract_tex_tabular_rows(tex_text, "tab:powerful-conv")
+    assert len(rows_pc) == len(pillar3_tables["powerful_conv"]) + 1 == 6
+    for cells, exp in zip(rows_pc[:5], pillar3_tables["powerful_conv"]):
+        assert int(_parse_tex_cell_number(cells[0])) == exp["N"]
+        assert int(_parse_tex_cell_number(cells[1])) == exp["a_N"]
+        assert _parse_tex_cell_number(cells[2]) == exp["sq_rate"]
+        assert _parse_tex_cell_number(cells[3]) == exp["bg_2nd"]
+        assert _parse_tex_cell_number(cells[4]) == exp["c1_rate"]
+        assert _parse_tex_cell_number(cells[5]) == exp["pred_c1"]
+        assert _parse_tex_cell_number(cells[6]) == exp["rem_ac1"]
+    assert rows_pc[5][0].replace("$", "").strip() == "\\infty"
+    assert _parse_tex_cell_number(rows_pc[5][2]) == 0.46014
+    assert _parse_tex_cell_number(rows_pc[5][4]) == 0.26993
+
+    pva = pillar3_tables["pow_vs_ach"]
+    for rate_val in (
+        pva["powerful_a_50k"]["c_bar"],
+        pva["powerful_a_50k"]["ks_r"],
+        pva["powerful_b2_5k"]["c_bar"],
+        pva["achilles_a_20k"]["c_bar"],
+        pva["achilles_a_20k"]["ks_r"],
+        pva["achilles_b2_5k"]["c_bar"],
+    ):
+        assert f"{rate_val:.5f}" in tex_text
+
+    # 5. Verify C_slip, weighted/unweighted moments, slip indices, and banned wording
+    assert "+0.279015" in tex_text and "+0.27902" in tex_text
+    assert "+0.279060" in tex_text and "+0.279020" in tex_text
+    assert re.search(r"\+0\.27906(?!0)", tex_text) is None, (
+        "Stale C_slip = +0.27906 without 6th digit found in .tex"
+    )
+    assert "averaged across all $10^5$ primes" not in tex_text
+    assert "1.59965" in tex_text and "1.650" in tex_text
+    assert "1.67271" in tex_text and "1.754" in tex_text
+    assert "0.375" in tex_text
+    assert f"{pillar2_data['max_run_1']:,}".replace(",", "{,}") in tex_text
+    for step_idx in pillar2_data["z_steps"]:
+        assert str(step_idx) in tex_text
+
+    # 6. Verify README.md SHA-256 digests and non-committed PDF note
+    cert_sha = hashlib.sha256(cert_path.read_bytes()).hexdigest()
+    assert cert_sha in readme_text, (
+        f"README.md missing current paper13_certificates.json sha256 {cert_sha}"
+    )
+    for m_sha in re.finditer(r"([A-Za-z0-9._-]+\.pdf).*?`([0-9a-f]{64})`", readme_text):
+        raise AssertionError(
+            f"README.md contains non-reproducible PDF sha256 for {m_sha.group(1)}: {m_sha.group(2)}"
+        )
+    assert "build artifact (not committed; hash depends on TeX distribution)" in readme_text
+    print(
+        f"  Synced .tex tables (11 + 4 rows), figure (14 pts), prose claims, and README.md digest ({cert_sha[:12]}...)."
+    )
+
+
+def verify_pillar_4_ceexp_certificates(
+    pillar2_data: dict[str, Any],
+    pillar3_tables: dict[str, Any],
+    *,
+    extended_data: dict[str, Any] | None = None,
+    write_certs: bool = False,
+) -> tuple[Path, dict[str, Any]]:
     print("\n=== [4] ceexp Algebraic & Rational-Interval Certificates ===")
     twin_primes = (3, 5, 11, 29)
     cousin_primes = (3, 7, 13, 19)
@@ -1032,8 +1495,27 @@ def verify_pillar_4_ceexp_certificates(
         entry["expression"] = label
         zeta_certs[key] = entry
 
+    out_path = Path(__file__).resolve().parent / "paper13_certificates.json"
+    committed_raw = out_path.read_text(encoding="utf-8") if out_path.is_file() else ""
+    committed_json = json.loads(committed_raw) if committed_raw else {}
+
+    if extended_data is None:
+        assert "extended_phase_slip_1e8" in committed_json, (
+            f"Missing extended_phase_slip_1e8 in {out_path}; run with --extended --write-certs"
+        )
+        ext_block = committed_json["extended_phase_slip_1e8"]
+    else:
+        ext_block = extended_data
+        if "extended_phase_slip_1e8" in committed_json and not write_certs:
+            assert committed_json["extended_phase_slip_1e8"] == ext_block, (
+                "Recomputed extended_phase_slip_1e8 differs from committed manifest!"
+            )
+
+    ext_table_rows = validate_extended_manifest_consistency(ext_block, pillar2_data)
+
     table_hashes = {
-        "tab_phase_slip_sha256": _sha256_canonical(table_phase_slip),
+        "tab_phase_slip_sha256": _sha256_canonical(pillar2_data["rows"]),
+        "tab_phase_slip_ext_sha256": _sha256_canonical(ext_table_rows),
         "tab_powerful_conv_sha256": _sha256_canonical(pillar3_tables["powerful_conv"]),
         "tab_pow_vs_ach_sha256": _sha256_canonical(pillar3_tables["pow_vs_ach"]),
     }
@@ -1044,32 +1526,66 @@ def verify_pillar_4_ceexp_certificates(
         "ceexp_version": ceexp.__version__,
         "dual_backend_parity": True,
         "table_hashes": table_hashes,
+        "extended_phase_slip_1e8": ext_block,
         "algebraic_certificates": alg_certs,
         "zeta_interval_certificates": zeta_certs,
     }
-    out_path = Path(__file__).resolve().parent / "paper13_certificates.json"
-    out_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    rendered = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    if write_certs:
+        out_path.write_text(rendered, encoding="utf-8")
+    else:
+        assert out_path.is_file(), f"Missing committed manifest: {out_path}"
+        assert committed_raw == rendered, (
+            f"Committed {out_path.name} differs from recomputed manifest; "
+            "pass --write-certs to refresh."
+        )
     print(
         f"  Certified {len(alg_certs)} algebraic CFs (twin + cousin primes) and "
         f"2 Euler-Maclaurin zeta CFs ({len(zeta_certs['delta_square']['terms'])} and "
-        f"{len(zeta_certs['model_a_carry_rate']['terms'])} terms) in dual-backend strict_maximal=True."
+        f"{len(zeta_certs['model_a_carry_rate']['terms'])} terms) in dual-backend strict_maximal=True "
+        f"(HAS_GMPY2={_backend.HAS_GMPY2})."
     )
+    cert_sha_out = hashlib.sha256(out_path.read_bytes()).hexdigest()
     print(
-        f"  Wrote deterministic manifest {out_path.name} (table hashes: {len(table_hashes)})."
+        f"  {'Wrote' if write_certs else 'Verified'} deterministic manifest {out_path.name} "
+        f"(table hashes: {len(table_hashes)}, sha256={cert_sha_out})."
     )
-    return out_path
+    return out_path, manifest
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Verify Paper 13 theorems, phase-slip tables, ceexp certificates, and LaTeX/README sync."
+    )
+    parser.add_argument(
+        "--extended",
+        action="store_true",
+        help="Recompute the N = 10^8 segmented-sieve phase-slip and second-moment census from scratch.",
+    )
+    parser.add_argument(
+        "--write-certs",
+        action="store_true",
+        help="Regenerate paper13_certificates.json before verifying TeX/README sync.",
+    )
+    args = parser.parse_args(argv)
+
     t0 = time.perf_counter()
     primes = sieve_primes(1_310_000)
     assert len(primes) > 100_002 and primes[99_999] == 1_299_709
     verify_pillar_1_cf_and_bounds(primes)
-    table_phase_slip = verify_pillar_2_carry_locking(primes)
+    pillar2_data = verify_pillar_2_carry_locking(primes)
+    extended_data = compute_extended_phase_slip_1e8() if args.extended else None
     pillar3_tables = verify_pillar_3_powerful_vs_achilles()
-    verify_pillar_4_ceexp_certificates(table_phase_slip, pillar3_tables)
+    cert_path, manifest = verify_pillar_4_ceexp_certificates(
+        pillar2_data,
+        pillar3_tables,
+        extended_data=extended_data,
+        write_certs=args.write_certs,
+    )
+    paper_dir = Path(__file__).resolve().parent
+    verify_tex_and_readme_sync(
+        paper_dir, cert_path, manifest, pillar2_data, pillar3_tables
+    )
     dt = time.perf_counter() - t0
     print(
         f"\nALL VERIFICATIONS PASSED in {dt:.2f}s (0 discrepancies, 0 ambiguous carries)."

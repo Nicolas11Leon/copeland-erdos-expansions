@@ -21,7 +21,15 @@ import math
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal
+from decimal import (
+    MAX_EMAX,
+    MIN_EMIN,
+    ROUND_CEILING,
+    ROUND_FLOOR,
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+)
 from fractions import Fraction
 
 from .certificate import ExpansionCertificate
@@ -40,6 +48,23 @@ _NEG_ONE = Decimal(-1)
 _EXACT_POW_MAX_EXP = 10_000
 _EXACT_POW_MAX_BITS = 256
 
+# Exact integer iroot is faster than Decimal exp/ln only for small denominator q
+# (especially q == 2 using C isqrt) and small intermediate digit count q * prec.
+_SMALL_IROOT_MAX_Q = 24
+_SMALL_IROOT_MAX_DIGITS = 4096
+
+# Rational upper bounds strictly exceeding log10(2) ~ 0.3010299956639812 and
+# log2(10) ~ 3.3219280948873623 so bit-length bounds remain rigorous without float.
+_LOG10_2_NUM = 30_103
+_LOG10_2_DEN = 100_000
+_LOG2_10_NUM = 33_219_281
+_LOG2_10_DEN = 10_000_000
+
+# Default upper limit on estimated working/result decimal digits to prevent
+# accidental multi-million-digit hangs on extreme negative s or extreme pole proximity.
+_DEFAULT_MAX_DIGITS = 50_000
+_LOG10_2PI_E = math.log10(2.0 * math.pi * math.e)
+
 _BERNOULLI_LOCK = threading.Lock()
 _BERNOULLI_EVEN: list[Fraction] = [Fraction(1)]  # _BERNOULLI_EVEN[k] == B_{2k}
 
@@ -53,8 +78,8 @@ __all__ = [
 def _contexts(prec: int) -> tuple[Context, Context]:
     """Return isolated ``(ROUND_FLOOR, ROUND_CEILING)`` Decimal contexts."""
     return (
-        Context(prec=prec, rounding=ROUND_FLOOR),
-        Context(prec=prec, rounding=ROUND_CEILING),
+        Context(prec=prec, rounding=ROUND_FLOOR, Emin=MIN_EMIN, Emax=MAX_EMAX),
+        Context(prec=prec, rounding=ROUND_CEILING, Emin=MIN_EMIN, Emax=MAX_EMAX),
     )
 
 
@@ -63,7 +88,8 @@ def _ensure_bernoulli_even(max_k: int) -> list[Fraction]:
     with _BERNOULLI_LOCK:
         if max_k < len(_BERNOULLI_EVEN):
             return _BERNOULLI_EVEN
-        target = max(max_k, 128)
+        # Geometric growth keeps incremental Euler--Maclaurin loops O(M^2) rather than O(M^3).
+        target = max(max_k + 32, (len(_BERNOULLI_EVEN) * 5) // 4, 128)
         tangent = [0] * (target + 1)
         tangent[1] = 1
         for k in range(2, target + 1):
@@ -90,8 +116,10 @@ def _bernoulli_even(k: int) -> Fraction:
 def _bernoulli_over_fact_decimal(k: int, prec: int) -> DecimalInterval:
     """Cached ``DecimalInterval`` for ``B_{2k} / (2k)!`` at precision ``prec``."""
     b2k = _bernoulli_even(k)
-    coeff = Fraction(b2k.numerator, b2k.denominator * math.factorial(2 * k))
-    return DecimalInterval.from_fraction(coeff, prec)
+    ctx_lo, ctx_hi = _contexts(prec)
+    num = Decimal(b2k.numerator)
+    den = Decimal(b2k.denominator * math.factorial(2 * k))
+    return DecimalInterval(ctx_lo.divide(num, den), ctx_hi.divide(num, den), prec)
 
 
 def _pow_nonneg_decimals(
@@ -168,6 +196,61 @@ def _int_iroot_decimal(
     return lo, hi
 
 
+def _int_pow_exp_ln_endpoints(
+    n: int,
+    exp: Fraction,
+    prec: int,
+    ctx_lo: Context,
+    ctx_hi: Context,
+) -> tuple[Decimal, Decimal]:
+    """Certified outward-rounded ``n**exp`` via ``exp(exp * ln(n))`` at guarded precision.
+
+    Uses ``Decimal.ln`` and ``Decimal.exp`` (documented as correctly rounded in
+    ``ROUND_HALF_EVEN``, i.e. error <= 0.5 ulp) widened conservatively by 2 ulps
+    in each direction at internal precision ``p_int = prec + arg_digits + 16``.
+    Because relative error of ``exp(u)`` equals absolute error of ``u``, adding
+    ``arg_digits >= ceil(log10(max(1, |exp| * ln(n))))`` keeps final relative width
+    at ~``10^-(prec + 14)`` before outward rounding to ``prec``.
+    """
+    p = exp.numerator
+    q = exp.denominator
+    abs_p = abs(p)
+
+    # Bound |exp| * ln(n) < 2^(alpha_bits + ceil(log2(n.bit_length()))) without float.
+    alpha_bits = max(0, abs_p.bit_length() - q.bit_length() + 1)
+    total_bits = alpha_bits + n.bit_length().bit_length()
+    arg_digits = (total_bits * _LOG10_2_NUM + (_LOG10_2_DEN - 1)) // _LOG10_2_DEN
+    p_int = prec + arg_digits + 16
+
+    ctx_p = Context(prec=p_int, rounding=ROUND_HALF_EVEN, Emin=MIN_EMIN, Emax=MAX_EMAX)
+    ctx_p_lo, ctx_p_hi = _contexts(p_int)
+
+    l_hat = ctx_p.ln(Decimal(n))
+    l_lo = ctx_p.next_minus(ctx_p.next_minus(l_hat))
+    l_hi = ctx_p.next_plus(ctx_p.next_plus(l_hat))
+
+    if q == 1:
+        a_lo = a_hi = Decimal(p)
+    else:
+        num_d = Decimal(p)
+        den_d = Decimal(q)
+        a_lo = ctx_p_lo.divide(num_d, den_d)
+        a_hi = ctx_p_hi.divide(num_d, den_d)
+
+    if p > 0:
+        u_lo = ctx_p_lo.multiply(a_lo, l_lo)
+        u_hi = ctx_p_hi.multiply(a_hi, l_hi)
+    else:
+        u_lo = ctx_p_lo.multiply(a_lo, l_hi)
+        u_hi = ctx_p_hi.multiply(a_hi, l_lo)
+
+    e_lo_raw = ctx_p.exp(u_lo)
+    e_hi_raw = ctx_p.exp(u_hi)
+    e_lo = max(_ZERO, ctx_p.next_minus(ctx_p.next_minus(e_lo_raw)))
+    e_hi = ctx_p.next_plus(ctx_p.next_plus(e_hi_raw))
+    return ctx_lo.plus(e_lo), ctx_hi.plus(e_hi)
+
+
 def _int_pow_rational_endpoints(
     n: int,
     exp: Fraction,
@@ -181,6 +264,10 @@ def _int_pow_rational_endpoints(
     p = exp.numerator
     q = exp.denominator
     abs_p = abs(p)
+    # Since n >= 2 and 2**4 = 16 > 10, |exp| >= 4*(prec + 16) implies 0 < n**exp < 10^-(prec + 16).
+    if p < 0 and abs_p >= q * 4 * (prec + 16):
+        return _ZERO, ctx_hi.plus(Decimal((0, (1,), -(prec + 16))))
+
     if q == 1:
         if abs_p <= _EXACT_POW_MAX_EXP and abs_p * n.bit_length() <= min(_EXACT_POW_MAX_BITS, 3 * prec):
             exact_pow = Decimal(n**abs_p)
@@ -192,6 +279,13 @@ def _int_pow_rational_endpoints(
         if p > 0:
             return pow_lo, pow_hi
         return ctx_lo.divide(_ONE, pow_hi), ctx_hi.divide(_ONE, pow_lo)
+
+    use_iroot = (
+        abs_p <= _EXACT_POW_MAX_EXP
+        and (q == 2 or (q <= _SMALL_IROOT_MAX_Q and q * (prec + 2) <= _SMALL_IROOT_MAX_DIGITS))
+    )
+    if not use_iroot:
+        return _int_pow_exp_ln_endpoints(n, exp, prec, ctx_lo, ctx_hi)
 
     if abs_p <= 4:
         r_lo, r_hi = _int_iroot_decimal(n**abs_p, q, prec, ctx_lo, ctx_hi)
@@ -458,7 +552,14 @@ class DecimalInterval:
             if (
                 abs(n_i) <= _EXACT_POW_MAX_EXP
                 and 0 <= val.adjusted() <= 64
-                and val == val.to_integral_value(context=Context(prec=max(self.prec, len(val.as_tuple().digits) + 8)))
+                and val
+                == val.to_integral_value(
+                    context=Context(
+                        prec=max(self.prec, len(val.as_tuple().digits) + 8),
+                        Emin=MIN_EMIN,
+                        Emax=MAX_EMAX,
+                    )
+                )
             ):
                 m = int(val)
                 if abs(n_i) * m.bit_length() <= min(_EXACT_POW_MAX_BITS, 3 * self.prec):
@@ -512,10 +613,10 @@ class DecimalInterval:
         r_hi = ctx_hi.sqrt(self.hi)
         # Verify exact squaring bounds independently of libmpdec's sqrt rounding.
         check_prec = max(2 * self.prec + 16, self.lo.adjusted() + 16, self.hi.adjusted() + 16)
-        ctx_exact = Context(prec=check_prec, rounding=ROUND_CEILING)
+        ctx_exact = Context(prec=check_prec, rounding=ROUND_CEILING, Emin=MIN_EMIN, Emax=MAX_EMAX)
         while ctx_exact.multiply(r_lo, r_lo) > self.lo:
             r_lo = ctx_lo.next_minus(r_lo)
-        ctx_exact_lo = Context(prec=check_prec, rounding=ROUND_FLOOR)
+        ctx_exact_lo = Context(prec=check_prec, rounding=ROUND_FLOOR, Emin=MIN_EMIN, Emax=MAX_EMAX)
         while ctx_exact_lo.multiply(r_hi, r_hi) < self.hi:
             r_hi = ctx_hi.next_plus(r_hi)
         return DecimalInterval(r_lo, r_hi, self.prec)
@@ -532,8 +633,8 @@ class DecimalInterval:
 
     def midpoint(self) -> Decimal:
         """Midpoint ``(lo + hi) / 2`` rounded at working precision ``prec``."""
-        ctx_mid = Context(prec=self.prec)
-        ctx_sum = Context(prec=self.prec + 4)
+        ctx_mid = Context(prec=self.prec, Emin=MIN_EMIN, Emax=MAX_EMAX)
+        ctx_sum = Context(prec=self.prec + 4, Emin=MIN_EMIN, Emax=MAX_EMAX)
         return ctx_mid.divide(ctx_sum.add(self.lo, self.hi), _TWO)
 
     def overlaps(self, other: DecimalInterval) -> bool:
@@ -648,7 +749,7 @@ def _euler_maclaurin_zeta_once(
                     return None
                 raise ValueError(
                     f"zeta_interval remainder {term_abs} exceeds 10^-{digits} "
-                    f"for s={s}, n_cut={n_cut}, m_terms={m_limit}"
+                    f"for s={_short_frac_repr(s)}, n_cut={n_cut}, m_terms={m_limit}"
                 )
             rem_iv = DecimalInterval(min(_ZERO, term_iv.lo), max(_ZERO, term_iv.hi), work_prec)
             res = tot + rem_iv
@@ -657,7 +758,7 @@ def _euler_maclaurin_zeta_once(
                     return None
                 raise ValueError(
                     f"zeta_interval enclosure width {res.width()} exceeds 10^-{digits} "
-                    f"for s={s}, n_cut={n_cut}, m_terms={m_limit}"
+                    f"for s={_short_frac_repr(s)}, n_cut={n_cut}, m_terms={m_limit}"
                 )
             return res
 
@@ -666,7 +767,7 @@ def _euler_maclaurin_zeta_once(
                 return None
             raise ValueError(
                 f"Euler-Maclaurin asymptotic series turned before reaching 10^-{digits} "
-                f"for s={s}, n_cut={n_cut}"
+                f"for s={_short_frac_repr(s)}, n_cut={n_cut}"
             )
 
         tot = tot + term_iv
@@ -678,8 +779,81 @@ def _euler_maclaurin_zeta_once(
     if not strict_user_params:  # pragma: no cover - defensive fallback
         return None
     raise ValueError(
-        f"Euler-Maclaurin did not reach bracketing condition for s={s}, m_terms={m_limit}"
+        f"Euler-Maclaurin did not reach bracketing condition for s={_short_frac_repr(s)}, m_terms={m_limit}"
     )
+
+
+def _short_int_repr(n: int) -> str:
+    """Format an integer safely below Python's 4300-digit int->str limit."""
+    if n.bit_length() < 13_000:
+        return str(n)
+    sign = "-" if n < 0 else ""
+    return f"~{sign}2^{n.bit_length()}"
+
+
+def _short_frac_repr(fr: Fraction) -> str:
+    """Format a Fraction safely below Python's 4300-digit int->str limit."""
+    if fr.denominator == 1:
+        return _short_int_repr(fr.numerator)
+    if max(fr.numerator.bit_length(), fr.denominator.bit_length()) < 13_000:
+        return str(fr)
+    return f"{_short_int_repr(fr.numerator)}/{_short_int_repr(fr.denominator)}"
+
+
+def _ceil_log2_10_mult(d: int) -> int:
+    """Exact integer upper bound on ``ceil(d * log2(10))`` without floating-point."""
+    return (d * _LOG2_10_NUM + (_LOG2_10_DEN - 1)) // _LOG2_10_DEN
+
+
+def _ceil_fraction(x: Fraction) -> int:
+    """Exact ``ceil(x)`` for a ``Fraction`` without floating-point conversion."""
+    return (x.numerator + x.denominator - 1) // x.denominator
+
+
+def _exact_pole_guard(s: Fraction) -> int:
+    """Exact bit-length upper bound on extra decimal digits needed near the ``s = 1`` pole."""
+    delta = abs(s - 1)
+    if delta.numerator >= delta.denominator:
+        return 0
+    diff_bits = delta.denominator.bit_length() - delta.numerator.bit_length() + 1
+    return (diff_bits * _LOG10_2_NUM + (_LOG10_2_DEN - 1)) // _LOG10_2_DEN + 2
+
+
+def _estimate_neg_zeta_mag_digits(t_floor: int) -> int:
+    """Upper-envelope estimate of decimal digits of ``|zeta(1 - t)|`` via Stirling."""
+    if t_floor.bit_length() > 60:
+        return t_floor
+    if t_floor < 18:
+        return 0
+    return max(
+        0,
+        math.ceil((t_floor - 0.5) * math.log10(t_floor) - t_floor * _LOG10_2PI_E) + 1,
+    )
+
+
+def _estimate_negative_zeta_work_digits(
+    s: Fraction,
+    d_req: int,
+    pole_guard: int,
+    n_cut: int | None,
+) -> tuple[int, int]:
+    """Estimate ``(magnitude_digits, working_prec)`` for ``s < 0`` without big arithmetic."""
+    abs_s_ceil = _ceil_fraction(-s)
+    if abs_s_ceil.bit_length() > 60:
+        return abs_s_ceil, abs_s_ceil + d_req + pole_guard
+    t_floor = 1 + ((-s.numerator) // s.denominator)
+    est_mag = _estimate_neg_zeta_mag_digits(t_floor)
+    est_n = (
+        n_cut
+        if n_cut is not None
+        else max(20, math.ceil(0.48 * (d_req + 24)) + abs_s_ceil + 8)
+    )
+    one_minus_s_ceil = _ceil_fraction(1 - s)
+    est_cancel = (
+        max(0, (one_minus_s_ceil * math.ceil(math.log10(max(2, est_n)) * 1000) + 999) // 1000)
+        + 4
+    )
+    return est_mag, d_req + 24 + pole_guard + est_cancel
 
 
 def _exact_nonpositive_integer_zeta(n: int) -> Fraction:
@@ -692,21 +866,43 @@ def _exact_nonpositive_integer_zeta(n: int) -> Fraction:
     return -_bernoulli_even((m + 1) // 2) / (m + 1)
 
 
+def _guard_nonpositive_integer_zeta(
+    n: int,
+    d_req: int,
+    max_digits: int | None,
+) -> Fraction:
+    """Return exact ``zeta(n)`` for ``n <= 0``, guarding huge odd negative integers."""
+    if n == 0 or n % 2 == 0:
+        return _exact_nonpositive_integer_zeta(n)
+    if max_digits is not None:
+        est_mag = _estimate_neg_zeta_mag_digits(1 - n)
+        if est_mag + d_req > max_digits:
+            raise ValueError(
+                f"Estimated magnitude ({_short_int_repr(est_mag)} digits) for s={_short_int_repr(n)} "
+                f"exceeds max_digits={max_digits}; pass a larger max_digits or max_digits=None to override"
+            )
+    return _exact_nonpositive_integer_zeta(n)
+
+
 def decimal_zeta_interval(
     s: RationalLike,
     digits: int = 50,
     *,
     n_cut: int | None = None,
     m_terms: int | None = None,
+    max_digits: int | None = _DEFAULT_MAX_DIGITS,
 ) -> DecimalInterval:
     """Return a certified ``DecimalInterval`` enclosing Riemann ``zeta(s)`` to ``digits`` digits.
 
     Supports any rational ``s != 1`` (`int` or `fractions.Fraction`):
     - Non-positive integers ``s <= 0`` are returned from exact Bernoulli formulas.
-    - Large ``s > 1`` automatically use direct finite truncation with rigorous
+    - Large ``s >= 3`` with ``2^{1-s} <= 10^{-digits}`` short-circuit to ``[1, 1 + 10^-digits]``.
+    - Moderately large ``s > 1`` automatically use direct finite truncation with rigorous
       integral tail bounds ``N^{-s} + N^{1-s}/(s - 1)``.
     - All remaining ``s != 1`` use Euler--Maclaurin summation with outward-rounded
       ``DecimalInterval`` arithmetic and rigorously bracketed remainder.
+    - ``max_digits`` (default ``50_000``, or ``None`` to disable) rejects inputs whose
+      estimated result magnitude or required working precision exceeds the digit budget.
 
     Guarantee: Certified (outward-rounded enclosure with guaranteed ``width <= 10^-digits``).
     """
@@ -716,19 +912,29 @@ def decimal_zeta_interval(
         _require_int(n_cut, "n_cut", min_value=1)
     if m_terms is not None:
         _require_int(m_terms, "m_terms", min_value=1)
+    max_digits_i = (
+        _require_int(max_digits, "max_digits", min_value=1)
+        if max_digits is not None
+        else None
+    )
     if s_frac == 1:
         raise ValueError("zeta_interval is undefined at the simple pole s = 1")
+    if max_digits_i is not None and d_req > max_digits_i:
+        raise ValueError(
+            f"Requested digits={d_req} exceeds max_digits={max_digits_i}; "
+            "pass a larger max_digits or max_digits=None to override"
+        )
 
     if s_frac.denominator == 1 and s_frac.numerator <= 0:
-        exact_val = _exact_nonpositive_integer_zeta(s_frac.numerator)
+        exact_val = _guard_nonpositive_integer_zeta(s_frac.numerator, d_req, max_digits_i)
         return DecimalInterval.from_fraction(exact_val, d_req + 24)
 
-    s_float = float(s_frac)
-    pole_guard = (
-        max(0, math.ceil(abs(math.log10(abs(s_float - 1.0)))))
-        if s_float < 2.0
-        else 0
-    )
+    pole_guard = _exact_pole_guard(s_frac)
+    if max_digits_i is not None and d_req + 24 + pole_guard > max_digits_i:
+        raise ValueError(
+            f"Estimated working precision ({d_req + 24 + pole_guard} digits due to pole proximity) "
+            f"exceeds max_digits={max_digits_i}; pass a larger max_digits or max_digits=None to override"
+        )
 
     # Fast paths for s > 1 when no explicit Euler-Maclaurin parameters were forced.
     if n_cut is None and m_terms is None and s_frac > 1:
@@ -737,46 +943,67 @@ def decimal_zeta_interval(
         eps_stop = Decimal((0, (1,), -(d_req + 14)))
         eps_req = Decimal((0, (1,), -d_req))
 
-        # 1. Very large s: zeta(s) in [1, 1 + 2^{-s} + 2^{1-s}/(s-1)]
-        two_lo, two_hi = _int_pow_rational_endpoints(2, -s_frac, work_prec, ctx_lo, ctx_hi)
-        two_iv = DecimalInterval(two_lo, two_hi, work_prec)
-        tail_factor = Fraction(1) + Fraction(2) / (s_frac - 1)
-        tail_iv = two_iv * tail_factor
-        if tail_iv.hi <= eps_stop:
-            res_large = DecimalInterval(_ONE, _ONE, work_prec) + DecimalInterval(
-                _ZERO, tail_iv.hi, work_prec
-            )
-            if res_large.width() <= eps_req:
-                return res_large
+        # 1. Very large s >= 3: zeta(s) - 1 <= 2^{-s} + 2^{1-s}/(s-1) <= 2^{1-s} <= 10^{-d_req}.
+        if s_frac >= 3 and s_frac >= _ceil_log2_10_mult(d_req) + 2:
+            return DecimalInterval(_ONE, ctx_hi.add(_ONE, eps_req), work_prec)
 
-        # 2. Moderately large s: <= 64 direct terms suffice without Bernoulli numbers
-        if s_float > 1.0 + 1e-6:
-            log10_target = (d_req + 16) / (s_float - 1.0)
-            if log10_target < 1.806:
-                n_dir = min(64, max(3, math.ceil(10.0**log10_target) + 2))
-                tot_dir = _direct_zeta_sum(s_frac, n_dir, work_prec, ctx_lo, ctx_hi)
-                n_lo, n_hi = _int_pow_rational_endpoints(n_dir, -s_frac, work_prec, ctx_lo, ctx_hi)
-                n_iv = DecimalInterval(n_lo, n_hi, work_prec)
-                tail_dir = n_iv * (Fraction(1) + Fraction(n_dir) / (s_frac - 1))
-                if tail_dir.hi <= eps_stop:
-                    res_dir = tot_dir + DecimalInterval(_ZERO, tail_dir.hi, work_prec)
-                    if res_dir.width() <= eps_req:
-                        return res_dir
+        # 2. Moderately large s: <= 64 direct terms suffice without Bernoulli numbers.
+        s_minus_1 = s_frac - 1
+        if s_minus_1 * 1806 > (d_req + 16) * 1000:
+            ratio = Fraction(d_req + 16, 1) / s_minus_1
+            ctx16_hi = Context(prec=16, rounding=ROUND_CEILING, Emin=MIN_EMIN, Emax=MAX_EMAX)
+            ratio_f = float(ctx16_hi.divide(Decimal(ratio.numerator), Decimal(ratio.denominator)))
+            n_dir = min(64, max(3, math.ceil(10.0**ratio_f) + 2))
+            tot_dir = _direct_zeta_sum(s_frac, n_dir, work_prec, ctx_lo, ctx_hi)
+            n_lo, n_hi = _int_pow_rational_endpoints(n_dir, -s_frac, work_prec, ctx_lo, ctx_hi)
+            n_iv = DecimalInterval(n_lo, n_hi, work_prec)
+            tail_dir = n_iv * (Fraction(1) + Fraction(n_dir) / s_minus_1)
+            if tail_dir.hi <= eps_stop:
+                res_dir = tot_dir + DecimalInterval(_ZERO, tail_dir.hi, work_prec)
+                if res_dir.width() <= eps_req:
+                    return res_dir
+
+    if s_frac < 0:
+        est_mag, est_work = _estimate_negative_zeta_work_digits(
+            s_frac, d_req, pole_guard, n_cut
+        )
+        if max_digits_i is not None and max(est_mag + d_req, est_work) > max_digits_i:
+            raise ValueError(
+                f"Estimated magnitude ({_short_int_repr(est_mag)} digits, "
+                f"working precision {_short_int_repr(est_work)} digits) "
+                f"for s={_short_frac_repr(s_frac)} exceeds max_digits={max_digits_i}; "
+                "pass a larger max_digits or max_digits=None to override"
+            )
+        extra_neg = _ceil_fraction(-s_frac)
+    else:
+        extra_neg = 0
 
     strict_user = n_cut is not None or m_terms is not None
-    extra_neg = math.ceil(abs(s_float)) if s_float < 0.0 else 0
     cur_n = (
         n_cut
         if n_cut is not None
         else max(20, math.ceil(0.48 * (d_req + 24)) + extra_neg + 8)
     )
     extra_guard = 0
+    one_minus_s_ceil = _ceil_fraction(1 - s_frac) if s_frac < 1 else 0
 
     for _attempt in range(6):
         cancel_guard = pole_guard + extra_guard
-        if s_float < 1.0:
-            cancel_guard += max(0, math.ceil((1.0 - s_float) * math.log10(max(2, cur_n)))) + 4
+        if s_frac < 1:
+            cancel_guard += (
+                max(
+                    0,
+                    (one_minus_s_ceil * math.ceil(math.log10(max(2, cur_n)) * 1000) + 999)
+                    // 1000,
+                )
+                + 4
+            )
         work_prec = d_req + 24 + cancel_guard
+        if max_digits_i is not None and work_prec > max_digits_i:
+            raise ValueError(
+                f"Required working precision ({_short_int_repr(work_prec)} digits) for s={_short_frac_repr(s_frac)} exceeds "
+                f"max_digits={max_digits_i}; pass a larger max_digits or max_digits=None to override"
+            )
         cur_m = (
             m_terms
             if m_terms is not None
@@ -795,7 +1022,7 @@ def decimal_zeta_interval(
         cur_n = int(cur_n * 1.5) + 8
         extra_guard += 16
 
-    raise ValueError(f"zeta_interval failed to converge to {d_req} digits for s={s_frac}")
+    raise ValueError(f"zeta_interval failed to converge to {d_req} digits for s={_short_frac_repr(s_frac)}")
 
 
 def zeta_interval(
@@ -804,6 +1031,7 @@ def zeta_interval(
     *,
     n_cut: int | None = None,
     m_terms: int | None = None,
+    max_digits: int | None = _DEFAULT_MAX_DIGITS,
 ) -> ExactInterval:
     """Return a certified ``ExactInterval`` enclosing Riemann ``zeta(s)`` to ``digits`` digits.
 
@@ -816,12 +1044,30 @@ def zeta_interval(
     """
     s_frac = _to_fraction(s, "s")
     d_req = _require_int(digits, "digits", min_value=1)
+    max_digits_i = (
+        _require_int(max_digits, "max_digits", min_value=1)
+        if max_digits is not None
+        else None
+    )
     if s_frac == 1:
         raise ValueError("zeta_interval is undefined at the simple pole s = 1")
+    if max_digits_i is not None and d_req > max_digits_i:
+        raise ValueError(
+            f"Requested digits={d_req} exceeds max_digits={max_digits_i}; "
+            "pass a larger max_digits or max_digits=None to override"
+        )
     if s_frac.denominator == 1 and s_frac.numerator <= 0:
         if n_cut is not None:
             _require_int(n_cut, "n_cut", min_value=1)
         if m_terms is not None:
             _require_int(m_terms, "m_terms", min_value=1)
-        return ExactInterval.point(_exact_nonpositive_integer_zeta(s_frac.numerator))
-    return decimal_zeta_interval(s_frac, d_req, n_cut=n_cut, m_terms=m_terms).to_exact_interval()
+        return ExactInterval.point(
+            _guard_nonpositive_integer_zeta(s_frac.numerator, d_req, max_digits_i)
+        )
+    return decimal_zeta_interval(
+        s_frac,
+        d_req,
+        n_cut=n_cut,
+        m_terms=m_terms,
+        max_digits=max_digits_i,
+    ).to_exact_interval()

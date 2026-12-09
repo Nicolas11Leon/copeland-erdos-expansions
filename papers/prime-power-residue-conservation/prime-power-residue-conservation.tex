@@ -656,11 +656,35 @@ By Theorem~\ref{thm:radical-crt}(iii) ($k = 2$), universal invariance across all
 };
 \addlegendentry{$C_{\mathrm{mix}}(x)$ (mixed, $6{,}380$ at $10^6$)}
 
+\addplot[thick, orange!80!black, mark=square, mark size=1.4pt] coordinates {
+  (100, 16)
+  (200, 27)
+  (500, 51)
+  (1000, 78)
+  (2000, 120)
+  (5000, 211)
+  (10000, 316)
+  (20000, 472)
+  (50000, 795)
+  (100000, 1173)
+  (150000, 1482)
+  (200000, 1741)
+  (250000, 1971)
+  (300000, 2180)
+  (400000, 2560)
+  (500000, 2902)
+  (600000, 3207)
+  (750000, 3637)
+  (800000, 3768)
+  (1000000, 4272)
+};
+\addlegendentry{$C_{\mathrm{A124240}}(x)$ ($\lambda \mid n$, $4{,}272$ at $10^6$)}
+
 \addplot[thick, dashed, red!75!black, domain=100000:1000000, samples=25] {6223.8 * x / (ln(x)^5.05)};
 \addlegendentry{Fit $6224\,x/(\log x)^{5.05}$ on $[10^5, 10^6]$}
 \end{loglogaxis}
 \end{tikzpicture}
-\caption{Log-log plot of the counting function $C_{\mathrm{(iv)}}(x)$ of class~(iv) moduli in Proposition~\ref{prop:lambda-seq} across $10^2 \le x \le 10^6$ (filled circles, $C_{\mathrm{(iv)}}(10^6) = 10{,}652$) together with the mixed-term subset $C_{\mathrm{mix}}(x)$ requiring both $n$ and $n-1$ (open circles, $C_{\mathrm{mix}}(10^6) = 6{,}380$) and the descriptive curve $6224\,x/(\log x)^{5.05}$ (empirical fit on $[10^5, 10^6]$; not an asymptotic claim; within $\pm 1.9\%$ across $[10^5, 10^6]$, rising to $4.1\%$ error at $x = 5 \times 10^4$). Decade log-log slopes $\Delta\log C_{\mathrm{(iv)}}/\Delta\log x$ are $0.678$ on $[10^3, 10^4]$, $0.615$ on $[10^4, 10^5]$, and $0.591$ on $[10^5, 10^6]$ (while the local fit slope $1 - 5.05/\log x \approx 0.60$ near $3 \times 10^5$).}
+\caption{Log-log plot of the counting function $C_{\mathrm{(iv)}}(x)$ of class~(iv) moduli in Proposition~\ref{prop:lambda-seq} across $10^2 \le x \le 10^6$ (filled circles, $C_{\mathrm{(iv)}}(10^6) = 10{,}652$), decomposed into the mixed-term subset $C_{\mathrm{mix}}(x)$ requiring both $n$ and $n-1$ (open circles, $C_{\mathrm{mix}}(10^6) = 6{,}380$) and the~\cite[A124240]{OEIS} subset $C_{\mathrm{A124240}}(x)$ with $\lambda(n) \mid n$ (open squares, $C_{\mathrm{A124240}}(10^6) = 4{,}272$), alongside the descriptive curve $6224\,x/(\log x)^{5.05}$ (empirical fit on $[10^5, 10^6]$; not an asymptotic claim; within $\pm 1.9\%$ across $[10^5, 10^6]$, rising to $4.1\%$ error at $x = 5 \times 10^4$). Decade log-log slopes $\Delta\log C_{\mathrm{(iv)}}/\Delta\log x$ are $0.678$ on $[10^3, 10^4]$, $0.615$ on $[10^4, 10^5]$, and $0.591$ on $[10^5, 10^6]$ (while the local fit slope $1 - 5.05/\log x \approx 0.60$ near $3 \times 10^5$).}
 \label{fig:class-iv-count}
 \end{figure}
 
@@ -849,7 +873,7 @@ Theorem~\ref{thm:gl2-decomp}(b) resolves a subtle geometric distinction: for uni
 \end{remark}
 
 \begin{remark}[Algorithmic acceleration for Lucas--Wieferich searches]\label{rem:gl2-algo}
-By Theorem~\ref{thm:gl2-decomp}(c), $M^{p^2 - 1} = (M^{p-\varepsilon})^{p+\varepsilon}$, so a direct matrix search for $Q_p(M) = 0$ (for $Q = \pm 1$) or $c_p(M) = 0$ already only needs to compute $M^{p-\varepsilon} \bmod p^2$ ($\varepsilon = \left(\frac{\Delta}{p}\right)$). Using the splitting~\eqref{eq:Mn-split} of Lemma~\ref{lem:traceless}, a binary Lucas doubling ladder for $(U_m, V_m) \bmod p^2$ at the same exponent $m = p - \varepsilon$ reduces the per-step cost from $8$ modular multiplications per $2 \times 2$ matrix step to $2$--$3$ scalar multiplications modulo $p^2$ per step (an algebraic reduction of roughly $2.5$--$3\times$). In the standalone pure-Python \texttt{timeit}-style benchmark ($5$ repetitions $\ge 0.2\,\mathrm{s}$ each) in \texttt{verify\_prime\_power\_residues.py} across primes $p \in [10^6, 10^7]$, the binary Lucas ladder achieves a median $\approx 2.17\times$ (range $2.08\times$--$2.22\times$) wall-clock speedup over direct $2 \times 2$ matrix exponentiation $M^{p-\varepsilon} \bmod p^2$. Repeating a classical Wall--Sun--Sun search up to $p < 2 \times 10^{14}$~\cite{MR07} (covering $\pi(2 \times 10^{14}) \approx 6.26 \times 10^{12}$ primes, each requiring at most $48$ binary doubling steps modulo $p^2$) with the scalar Lucas ladder therefore requires $\sim 10^{15}$ modular multiplications ($\sim 10^3$ CPU-hours in native 128-bit arithmetic), cutting the modular-multiplication count by roughly $2.5$--$3\times$ relative to direct $2 \times 2$ matrix powering.
+By Theorem~\ref{thm:gl2-decomp}(c), $M^{p^2 - 1} = (M^{p-\varepsilon})^{p+\varepsilon}$, so a direct matrix search for $Q_p(M) = 0$ (for $Q = \pm 1$) or $c_p(M) = 0$ already only needs to compute $M^{p-\varepsilon} \bmod p^2$ ($\varepsilon = \left(\frac{\Delta}{p}\right)$). Using the splitting~\eqref{eq:Mn-split} of Lemma~\ref{lem:traceless}, a binary Lucas doubling ladder for $(U_m, V_m) \bmod p^2$ at the same exponent $m = p - \varepsilon$ reduces the per-step cost from $8$ modular multiplications per $2 \times 2$ matrix step to $2$--$3$ scalar multiplications modulo $p^2$ per step (an algebraic reduction of roughly $2.5$--$3\times$). In the standalone pure-Python \texttt{timeit}-style benchmark ($5$ repetitions $\ge 0.2\,\mathrm{s}$ each) in \texttt{verify\_prime\_power\_residues.py --bench} across primes $p \in [10^6, 10^7]$, the binary Lucas ladder achieves a median $\approx 2.17\times$ (range $2.08\times$--$2.22\times$) wall-clock speedup over direct $2 \times 2$ matrix exponentiation $M^{p-\varepsilon} \bmod p^2$. Repeating a classical Wall--Sun--Sun search up to $p < 2 \times 10^{14}$~\cite{MR07} (covering $\pi(2 \times 10^{14}) \approx 6.26 \times 10^{12}$ primes, each requiring at most $48$ binary doubling steps modulo $p^2$) with the scalar Lucas ladder therefore requires $\sim 10^{15}$ modular multiplications ($\sim 10^3$ CPU-hours in native 128-bit arithmetic), cutting the modular-multiplication count by roughly $2.5$--$3\times$ relative to direct $2 \times 2$ matrix powering.
 \end{remark}
 
 Finally, Theorem~\ref{thm:gl2-decomp}(c) implies a matrix analogue of Theorem~\ref{thm:invariance} and Corollary~\ref{cor:wieferich-lift} that lifts one full $p$-adic order above the modulus $p^r$ and characterizes Lucas--Wieferich (and Wall--Sun--Sun) primes via exact congruence lifting.
@@ -946,7 +970,7 @@ $8623$ & inert ($-1$) & $8598$ & $25$ & $2.8992 \times 10^{-3}$ \\
 \section{Independent Verification Summary and Outlook}\label{sec:verification}
 % ===========================================================================
 
-All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in about $7\,\mathrm{s}$ (under $8\,\mathrm{s}$, exit code~$0$) and cross-checking all table rows and canonical SHA-256 digests against \texttt{paper12\_tables\_manifest.json}. Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, the universal sequence $\{n : \lambda(n) \mid n(n-1)\}$ with full class separation up to $n \le 500$ (Proposition~\ref{prop:lambda-seq}), $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ (including $M_{3,-2}$ at $p = 83$ with $83^2 \mid U_{82}$, binary Lucas ladder parity, and the $p \in [10^6, 10^7]$ Lucas-vs.-matrix benchmark) across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
+All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in about $3\,\mathrm{s}$ (under $5\,\mathrm{s}$, exit code~$0$) and cross-checking all table rows and canonical SHA-256 digests against \texttt{paper12\_tables\_manifest.json}, \texttt{paper12\_search\_manifest.json}, and \texttt{README.md}. Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, the universal sequence $\{n : \lambda(n) \mid n(n-1)\}$ with full class separation up to $n \le 500$ (Proposition~\ref{prop:lambda-seq}), $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ (including $M_{3,-2}$ at $p = 83$ with $83^2 \mid U_{82}$ and $20$-prime binary Lucas ladder parity in $[10^6, 10^7]$, with the optional wall-clock benchmark available via \texttt{--bench}) across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
 
 \subsection*{Outlook}
 Three natural extensions emerge directly from the machinery proved here:

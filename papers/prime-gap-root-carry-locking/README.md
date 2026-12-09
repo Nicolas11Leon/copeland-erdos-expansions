@@ -17,13 +17,19 @@ This manuscript analyzes two opposite boundary-collapse regimes in coupled squar
 
 ## Verification & Build Commands
 
-Run the full verification suite and regenerate `paper13_certificates.json` (pure Python stdlib exact arithmetic + `ceexp v1.7.0`, verified under both default and `force_stdlib()` backends, runtime about $4\,\mathrm{s}$, under $5\,\mathrm{s}$):
+Run the full verification suite and validate `paper13_certificates.json`, all LaTeX tables/figures, and `README.md` checksums (pure Python stdlib exact arithmetic + `ceexp v1.7.0`, verified under both default and `force_stdlib()` backends, runtime about $3\,\mathrm{s}$, under $5\,\mathrm{s}$):
 
 ```bash
 PYTHONPATH=src python3 papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
 ```
 
-Compile the LaTeX manuscript (0 errors, 0 Overfull boxes, 0 undefined references):
+Recompute the extended $N = 10^8$ segmented-sieve phase-slip and second-moment census (`eq:Z-exact`, Table `tab:phase-slip-ext`) from scratch (pass `--write-certs` to refresh `paper13_certificates.json`):
+
+```bash
+PYTHONPATH=src python3 papers/prime-gap-root-carry-locking/verify_root_carry_locking.py --extended
+```
+
+Compile the LaTeX manuscript (0 errors, 0 Overfull boxes, 0 Underfull boxes, 0 undefined references):
 
 ```bash
 cd papers/prime-gap-root-carry-locking
@@ -40,5 +46,8 @@ python3 scripts/bibcheck.py --online papers/prime-gap-root-carry-locking/prime-g
 ## Artifact Digests
 
 - `ceexp` version: `1.7.0`
-- `paper13_certificates.json` SHA-256: `7f81250f1bb2d767d16729cff69df2e687e44a7c91708f796e344bc279f5ce8d`
-- Compiled `prime-gap-root-carry-locking.pdf` SHA-256 (19 pages): `402ea6e1be6b22e3b133d48ac01f8243364f768a829c29382f3400fd0e50f9fb`
+
+| Artifact | Description | SHA-256 |
+|---|---|---|
+| `prime-gap-root-carry-locking.pdf` | Compiled 20-page manuscript (0 Overfull, 0 Underfull) | build artifact (not committed; hash depends on TeX distribution) |
+| `paper13_certificates.json` | Algebraic, Euler--Maclaurin zeta, table hashes, and $10^8$ census manifest | `aa1a57f4e7e7c8dae44570b4cecefee6daed6de3301626891e2e2f802e58adf4` |

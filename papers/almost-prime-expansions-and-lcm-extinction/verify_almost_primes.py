@@ -19,8 +19,10 @@ Run from repository root:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -846,7 +848,7 @@ def _verify_cauchy_tail_bounds(n_trunc: int = 149) -> None:
         )
 
 
-def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
+def _verify_u4_cauchy_bound(sps150: list[int]) -> dict[str, object]:
     """Prove u_{4,m} > 0 for all m >= 2 (and explicitly m = 144) via outward-rounded Cauchy & argument-principle bounds."""
     n_trunc = 149
     _verify_cauchy_tail_bounds(n_trunc=n_trunc)
@@ -995,10 +997,9 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
     # By conjugation symmetry e_4(bar(x)) = bar(e_4(x)), upper semicircle winding +1 => full circle winding = 2
     assert abs(total_arg - 2 * math.pi) < 0.25, f"Unexpected winding: {total_arg}"
 
-    # 4. Rigorous real enclosure of x_1 and e_4'(x_1)
+    # 4. Rigorous real enclosure of x_1 and e_4'(x_1) via outward-rounded bisection
     x1_lo = Decimal("0.0814946225")
     x1_hi = Decimal("0.0814946226")
-    x1_iv = _DI(x1_lo, x1_hi)
 
     def _eval_real_p_and_tail(x_iv: _DI) -> _DI:
         acc = p_coeffs[-1]
@@ -1016,6 +1017,20 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
 
     assert _eval_real_p_and_tail(_DI(x1_lo, x1_lo)).lo > 0
     assert _eval_real_p_and_tail(_DI(x1_hi, x1_hi)).hi < 0
+    for _ in range(150):
+        mid = _DI_LO.divide(_DI_LO.add(x1_lo, x1_hi), Decimal(2))
+        if mid <= x1_lo or mid >= x1_hi:
+            break
+        val_mid = _eval_real_p_and_tail(_DI(mid, mid))
+        if val_mid.lo > 0:
+            x1_lo = mid
+        elif val_mid.hi < 0:
+            x1_hi = mid
+        else:
+            break
+    assert _eval_real_p_and_tail(_DI(x1_lo, x1_lo)).lo > 0
+    assert _eval_real_p_and_tail(_DI(x1_hi, x1_hi)).hi < 0
+    x1_iv = _DI(x1_lo, x1_hi)
 
     # Derivative e_4'(x_1) on [x1_lo, x1_hi]
     dp_iv = dp_coeffs[-1]
@@ -1066,13 +1081,54 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
 
     # 6. Check Cauchy inequality at minimal order m = 2 (and m = 144): |rho|_lo / x1_hi^{m+1} > M_g_hi / R^m
     assert x1_hi < r_rad
+    cauchy_checks: dict[str, dict[str, str]] = {}
     for m_check in (2, 144):
         lhs_m = _DI_LO.divide(abs_rho_lo, _DI_HI.power(x1_hi, m_check + 1))
         rhs_m = _DI_HI.divide(m_g_hi, _DI_LO.power(r_rad, m_check))
         assert lhs_m > rhs_m, f"Cauchy bound failed at m={m_check}: {lhs_m} <= {rhs_m}"
+        cauchy_checks[f"m_{m_check}"] = {
+            "lhs_lo": str(lhs_m),
+            "rhs_hi": str(rhs_m),
+        }
+
+    enclosure_core: dict[str, object] = {
+        "description": (
+            "Outward-rounded Decimal interval enclosure of the dominant simple zero x_1 "
+            "of e_4(x) in |x| < 0.15, derivative e_4'(x_1), residue rho = 1/e_4'(x_1), "
+            "and contour bound M_g = max_{|x|=0.15} |g(x)|."
+        ),
+        "arithmetic": "pure-stdlib decimal.Decimal outward rounding (ROUND_FLOOR / ROUND_CEILING)",
+        "precision_digits": 45,
+        "n_truncation_semiprimes": n_trunc,
+        "contour_radius": str(r_rad),
+        "x1_interval": {
+            "lo": str(x1_lo),
+            "hi": str(x1_hi),
+            "width": str(_DI_HI.subtract(x1_hi, x1_lo)),
+        },
+        "e4_prime_x1_interval": {
+            "lo": str(de4_iv.lo),
+            "hi": str(de4_iv.hi),
+            "width": str(_DI_HI.subtract(de4_iv.hi, de4_iv.lo)),
+        },
+        "rho_interval": {
+            "lo": str(rho_iv.lo),
+            "hi": str(rho_iv.hi),
+            "width": str(_DI_HI.subtract(rho_iv.hi, rho_iv.lo)),
+        },
+        "M_g_upper_bound": str(m_g_hi),
+        "cauchy_inequality_checks": cauchy_checks,
+    }
+    enclosure_canonical = json.dumps(
+        enclosure_core, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return {
+        **enclosure_core,
+        "sha256": hashlib.sha256(enclosure_canonical).hexdigest(),
+    }
 
 
-def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
+def verify_section_3_deep_se_and_k3(omega: list[int]) -> dict[str, object]:
     print("[3/8] Verifying deep SE_b thresholds, bifurcation, Luroth mod-4, and k=3...")
     sps = _first_k_almost_primes(omega, 2, 120)
     seq3 = _first_k_almost_primes(omega, 3, 120)
@@ -1274,7 +1330,7 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         if j_step == 4:
             assert c_val == 36
             assert len(u_ser) == 143
-            assert all(v > 0 and v.denominator == 1 for v in u_ser)
+            assert all(v > 0 and v.denominator == 1 and int(v) % 2 == 0 for v in u_ser)
             assert [int(v) for v in u_ser[:6]] == [
                 506,
                 6582,
@@ -1291,9 +1347,11 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         ve, ce = 1, cp[1:]
 
     # Verify positivity-propagation recursion c_{j+1} = c_j + 2*gamma_j, gamma_{j+1} = 2*gamma_j^2 + (c_j+1)*gamma_j + 2*delta_j
-    for j_step in range(4, 7):
+    for j_step in range(4, 8):
         vr, cr = _series_inv(ve, ce, len(ce))
         c_val, u_ser = cr[1], cr[2:]
+        assert c_val.denominator == 1 and int(c_val) % 2 == 0
+        assert u_ser[0].denominator == 1 and int(u_ser[0]) % 4 == 2
         pred_c = c_val + 2 * u_ser[0]
         pred_g = 2 * (u_ser[0] ** 2) + (c_val + 1) * u_ser[0] + 2 * u_ser[1]
         vp, cp = _series_mul(-1, [Fraction(2), c_val + 1], ve, ce, len(ce))
@@ -1306,6 +1364,11 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
             assert (pred_c, pred_g) == (1048, 543958)
         elif j_step == 5:
             assert (pred_c, pred_g) == (1088964, 592915849618)
+        elif j_step == 6:
+            assert (pred_c, pred_g) == (
+                1185832788200,
+                703099700779161406119678,
+            )
 
     # Exact 12-digit Taylor-shift positivity proof for a_7 = 2b + 1,088,965 (b >= B** = 592,916,394,097)
     def build_e6_4b12(t12: int) -> list[Fraction]:
@@ -1339,8 +1402,102 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     assert e_a7_pass[6] == 2 * 592_916_394_097 + 1_088_965, e_a7_pass
     assert cert(sps, 10**12 + 1, "engel", 7, 20)[6] == 2 * (10**12 + 1) + 1_088_965
 
+    # Exact 14-digit binary search & Taylor-shift proof for a_8 = 2b + 1,185,832,788,201 (b >= B_8)
+    def build_e7_4b14(t14: int) -> list[Fraction]:
+        x14_num = [Fraction(0)] * 14
+        for j in range(14):
+            x14_num[13 - j] = Fraction(sps[j])
+        x14_num[0] += Fraction(t14)
+        b14 = [Fraction(0)] * 14 + [Fraction(1)]
+        four_b14 = [Fraction(4) * c for c in b14]
+        e1_ = _poly_sub(_poly_mul([Fraction(-1), Fraction(1)], x14_num), four_b14)
+        e2_ = _poly_sub(_poly_mul([Fraction(-2), Fraction(2)], e1_), four_b14)
+        e3_ = _poly_sub(_poly_mul([Fraction(5), Fraction(2)], e2_), four_b14)
+        e4_ = _poly_sub(_poly_mul([Fraction(9), Fraction(2)], e3_), four_b14)
+        e5_ = _poly_sub(_poly_mul([Fraction(37), Fraction(2)], e4_), four_b14)
+        e6_ = _poly_sub(_poly_mul([Fraction(1049), Fraction(2)], e5_), four_b14)
+        return _poly_sub(_poly_mul([Fraction(1088965), Fraction(2)], e6_), four_b14)
+
+    c7_val = 1_185_832_788_200
+    gamma7_val = 703_099_700_779_161_406_119_678
+    four_b14 = [Fraction(4) * c for c in ([Fraction(0)] * 14 + [Fraction(1)])]
+    e7_t0 = build_e7_4b14(0)
+    h_hi_t0 = _poly_sub(_poly_mul([Fraction(c7_val + 1), Fraction(2)], e7_t0), four_b14)
+    # O(log B_7) binary search over b = 4*m + 1 in [gamma7, gamma7 + 2*B_7]
+    m_lo = (gamma7_val - 1) // 4
+    m_hi = (gamma7_val + 2 * 592_916_394_097) // 4 + 1
+    assert _poly_eval(h_hi_t0, 4 * m_lo + 1) < 0
+    assert _poly_eval(h_hi_t0, 4 * m_hi + 1) > 0
+    while m_hi - m_lo > 1:
+        m_mid = (m_lo + m_hi) // 2
+        if _poly_eval(h_hi_t0, 4 * m_mid + 1) > 0:
+            m_hi = m_mid
+        else:
+            m_lo = m_mid
+    b8_fail = 4 * m_lo + 1
+    b8_pass = 4 * m_hi + 1
+    assert b8_pass == 703_099_700_779_754_322_513_773
+    assert b8_fail == b8_pass - 4 == 703_099_700_779_754_322_513_769
+    assert b8_pass == gamma7_val + 592_916_394_097 - 2
+
+    for t14 in (0, 1):
+        e7_4b14 = build_e7_4b14(t14)
+        h_lo = _poly_sub(four_b14, _poly_mul([Fraction(c7_val), Fraction(2)], e7_4b14))
+        h_hi = _poly_sub(
+            _poly_mul([Fraction(c7_val + 1), Fraction(2)], e7_4b14), four_b14
+        )
+        _assert_positive_from(h_lo, b8_pass, f"Engel a8 lo (t14={t14})")
+        _assert_positive_from(h_hi, b8_pass, f"Engel a8 hi (t14={t14})")
+        assert _poly_eval(h_hi, b8_fail) < 0, (
+            f"Engel a8 should exceed 2b+{c7_val + 1} at b={b8_fail} (t14={t14})"
+        )
+
+    e_a8_fail = cert(sps, b8_fail, "engel", 8, 20)
+    e_a8_pass = cert(sps, b8_pass, "engel", 8, 20)
+    assert e_a8_fail[7] == 2 * b8_fail + c7_val + 2, e_a8_fail
+    assert e_a8_pass[7] == 2 * b8_pass + c7_val + 1, e_a8_pass
+    assert cert(sps, 10**24 + 1, "engel", 8, 20)[7] == 2 * (10**24 + 1) + c7_val + 1
+    assert cert(sps, 10**12 + 1, "engel", 8, 20)[7] == 4_912_995_686_876
+
+    # Check Pierce k=2 1/r_3 positivity (448, 7118, 113158, ...) and k=3 Engel u_3 dyadic term 1229/2
+    vp_p, cp_p = _series_mul(
+        -1,
+        [Fraction(1, 4), Fraction(-1, 2)],
+        1,
+        [Fraction(v) for v in sps150[:149]],
+        149,
+    )
+    assert vp_p == 0
+    r_ser = [Fraction(1) - cp_p[0]] + [-c for c in cp_p[1:]]
+    vr_p, cr_p = 1, r_ser[1:]
+    for d_const in (-4, 3):
+        vp_p, cp_p = _series_mul(
+            -1, [Fraction(2), Fraction(d_const)], vr_p, cr_p, len(cr_p)
+        )
+        assert vp_p == 0
+        r_ser = [Fraction(1) - cp_p[0]] + [-c for c in cp_p[1:]]
+        vr_p, cr_p = 1, r_ser[1:]
+    vi_p, ci_p = _series_inv(vr_p, cr_p, len(cr_p))
+    assert vi_p == -1 and ci_p[0] == 2 and ci_p[1] == 28
+    u3_pierce = ci_p[2:]
+    assert all(v > 0 and v.denominator == 1 for v in u3_pierce)
+    assert [int(v) for v in u3_pierce[:4]] == [448, 7118, 113158, 1798792]
+
+    seq3_ser = _first_k_almost_primes(omega, 3, 20)
+    ve3, ce3 = 1, [Fraction(v) for v in seq3_ser[:18]]
+    vp3, cp3 = _series_mul(-1, [Fraction(1, 8), Fraction(-1, 8)], ve3, ce3, len(ce3))
+    assert vp3 == 0 and cp3[0] == 1
+    ve3, ce3 = 1, cp3[1:]
+    for d_e3 in (-2, 5):
+        vp3, cp3 = _series_mul(-1, [Fraction(2), Fraction(d_e3)], ve3, ce3, len(ce3))
+        assert vp3 == 0 and cp3[0] == 1
+        ve3, ce3 = 1, cp3[1:]
+    vi3, ci3 = _series_inv(ve3, ce3, len(ce3))
+    assert vi3 == -1 and ci3[0] == 2 and ci3[1] == 10
+    assert ci3[2:5] == [Fraction(37), Fraction(148), Fraction(1229, 2)]
+
     # 3B4. Rigorous Cauchy-bound proof of u_{4,m} > 0 for all m >= 2 (checked at m=2 and m=144; pure stdlib Decimal intervals)
-    _verify_u4_cauchy_bound(sps150)
+    cauchy_enclosure = _verify_u4_cauchy_bound(sps150)
 
     # 3C. Modulo-12 Engel & Pierce sharp thresholds (with exact Taylor-shift proofs)
     for t6 in (0, 1):
@@ -1443,9 +1600,10 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     assert e3_41 == [5, 80, 87, 94] and e3_49 == [6, 96, 103, 109]
 
     print(
-        "  OK: Pierce b_4 (462 fail / 466 pass, b_5~b^2/224), Engel a_5 (517 fail / 521 pass, "
-        "linear a_6), mod-12, Luroth mod-4, and k=3 depth-4 verified."
+        "  OK: Pierce b_4 (462 fail / 466 pass, b_5~b^2/224), Engel a_5..a_8 (517/521, 544473/544477, "
+        "592916394093/592916394097, B_8-4/B_8), mod-12, Luroth mod-4, and k=3 depth-4 verified."
     )
+    return cauchy_enclosure
 
 
 # =============================================================================
@@ -1887,7 +2045,10 @@ def _concat_base_digits(seq: list[int], b: int, n_digits: int) -> list[int]:
 
 
 def verify_section_8_ceexp_crosscheck(
-    omega: list[int], *, write_certs: bool = False
+    omega: list[int],
+    *,
+    write_certs: bool = False,
+    cauchy_enclosure: dict[str, object] | None = None,
 ) -> None:
     print(
         "[8/8] Secondary differential cross-check against `ceexp` (default & force_stdlib)..."
@@ -1925,6 +2086,9 @@ def verify_section_8_ceexp_crosscheck(
         (2, 544477, 20, 6),
         (2, 592916394093, 20, 7),
         (2, 592916394097, 20, 7),
+        (2, 703099700779754322513769, 20, 8),
+        (2, 703099700779754322513773, 20, 8),
+        (2, 10**24 + 1, 20, 8),
         (2, 10**6 + 1, 15, 6),
         (3, 34, 40, 5),
         (3, 41, 45, 5),
@@ -1957,7 +2121,8 @@ def verify_section_8_ceexp_crosscheck(
     assert n_default == n_stdlib == len(test_cases) * 4
 
     # Deterministic JSON certificates for SE_b sharpness witnesses
-    cert_path = Path(__file__).resolve().parent / "paper10_certificates.json"
+    paper_dir = Path(__file__).resolve().parent
+    cert_path = paper_dir / "paper10_certificates.json"
     witness_specs: list[tuple[int, str, int]] = [
         (462, "pierce_b4_fail", 15),
         (466, "pierce_b4_pass", 15),
@@ -1967,9 +2132,12 @@ def verify_section_8_ceexp_crosscheck(
         (544477, "engel_a6_pass", 15),
         (592916394093, "engel_a7_fail", 20),
         (592916394097, "engel_a7_pass", 20),
+        (703099700779754322513769, "engel_a8_fail", 20),
+        (703099700779754322513773, "engel_a8_pass", 20),
         (10**6 + 1, "engel_a6_asymptotic", 15),
     ]
     if write_certs:
+        assert cauchy_enclosure is not None, "cauchy_enclosure required for write_certs"
         records: list[dict[str, object]] = []
         for b, role, nd in witness_specs:
             digs = _concat_base_digits(seqs[2], b, nd)
@@ -1985,6 +2153,7 @@ def verify_section_8_ceexp_crosscheck(
             "paper": "P10",
             "ceexp_version": ceexp.__version__,
             "strict_maximal": True,
+            "cauchy_pole_enclosure": cauchy_enclosure,
             "certificates": records,
         }
         cert_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -1993,6 +2162,17 @@ def verify_section_8_ceexp_crosscheck(
     loaded = json.loads(cert_path.read_text(encoding="utf-8"))
     certs_list = loaded["certificates"]
     assert len(certs_list) == len(witness_specs) * len(ORACLE_MAPS)
+
+    # Verify standalone Cauchy pole enclosure object (interval, precision, sha256)
+    saved_enclosure = loaded["cauchy_pole_enclosure"]
+    saved_sha = saved_enclosure["sha256"]
+    saved_core = {k: v for k, v in saved_enclosure.items() if k != "sha256"}
+    recomputed_sha = hashlib.sha256(
+        json.dumps(saved_core, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    assert saved_sha == recomputed_sha, (saved_sha, recomputed_sha)
+    if cauchy_enclosure is not None:
+        assert saved_enclosure == cauchy_enclosure, "JSON Cauchy enclosure mismatch"
 
     def verify_saved_certs() -> None:
         for rec in certs_list:
@@ -2016,9 +2196,43 @@ def verify_section_8_ceexp_crosscheck(
         assert _backend.gmpy2 is None
         verify_saved_certs()
 
+    cert_sha256 = hashlib.sha256(cert_path.read_bytes()).hexdigest()
+    readme_path = paper_dir / "README.md"
+    if not write_certs and readme_path.is_file():
+        readme_text = readme_path.read_text(encoding="utf-8")
+        assert cert_sha256 in readme_text, (
+            f"README.md JSON SHA-256 stale; expected {cert_sha256}"
+        )
+        assert f"{len(certs_list)} `strict_maximal=True` certificates" in readme_text, (
+            f"README.md missing certificate count {len(certs_list)}"
+        )
+        assert (
+            "build artifact (not committed; hash depends on TeX distribution)"
+            in readme_text
+        ), "README.md missing non-reproducible PDF artifact note"
+        m_pp = re.search(
+            r"almost-prime-expansions-and-lcm-extinction\.pdf`,\s*(\d+)\s+pp\.",
+            readme_text,
+        )
+        assert m_pp is not None, "README.md missing compiled PDF page count"
+        readme_pages = int(m_pp.group(1))
+        log_path = paper_dir / "almost-prime-expansions-and-lcm-extinction.log"
+        if log_path.is_file():
+            log_text = log_path.read_text(encoding="utf-8", errors="replace")
+            m_log = re.search(
+                r"Output written on almost-prime-expansions-and-lcm-extinction\.pdf \((\d+) pages?,",
+                log_text,
+            )
+            if m_log is not None:
+                log_pages = int(m_log.group(1))
+                assert log_pages == readme_pages, (
+                    f"README page count ({readme_pages} pp.) != TeX log ({log_pages} pp.)"
+                )
+
     print(
         f"  OK: {n_default} certifications + {len(certs_list)} strict-maximal JSON certificates "
-        f"matched pure-Python oracle identically under default ({active_backend}) and force_stdlib() (0 discrepancies)."
+        f"+ Cauchy enclosure ({saved_sha[:12]}...) matched pure-Python oracle identically under default "
+        f"({active_backend}) and force_stdlib() (0 discrepancies; JSON sha256={cert_sha256[:12]}...)."
     )
 
 
@@ -2029,12 +2243,14 @@ def main() -> int:
 
     verify_section_1_prefix(omega)
     verify_section_2_universal_laws(omega)
-    verify_section_3_deep_se_and_k3(omega)
+    cauchy_enclosure = verify_section_3_deep_se_and_k3(omega)
     verify_section_4_valuation_and_chebyshev(spf, omega)
     verify_section_5_unconditional_n_last(spf, omega)
     verify_section_6_landau_trough(spf, omega)
     verify_section_7_table_checkpoints(spf, omega)
-    verify_section_8_ceexp_crosscheck(omega, write_certs=write_certs)
+    verify_section_8_ceexp_crosscheck(
+        omega, write_certs=write_certs, cauchy_enclosure=cauchy_enclosure
+    )
 
     elapsed = time.perf_counter() - t0
     print(f"\nALL 8 VERIFICATION SUITES PASSED in {elapsed:.2f}s (0 failures).")
