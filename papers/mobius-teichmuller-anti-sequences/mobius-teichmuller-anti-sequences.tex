@@ -6,6 +6,7 @@
 \usepackage{amssymb,amsmath,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
   pdftitle={M\"obius--Teichm\"uller Anti-Sequences of Modular Residue Operators: Exact p-adic Digit Extraction, Wieferich Criteria, and Dirichlet--Ces\`aro Laws},
@@ -101,7 +102,7 @@ On prime powers $n = p^r$ ($r \ge 1$), $\mu(1) = 1$, $\mu(p) = -1$, and $\mu(p^m
 \begin{equation}\label{eq:prime-power-diff}
   g_b^{(\star)}(p^r) = f_b^{(\star)}(p^r) - f_b^{(\star)}(p^{r-1}) \qquad (r \ge 1),
 \end{equation}
-with $g_b^{(\star)}(p) = f_b^{(\star)}(p)$ because $f_b^{(\star)}(1) = 0$. Remarkably, this single elementary difference turns modular exponentiation into an exact $p$-adic digit extractor for the Teichm\"uller representative~\cite{Te37,Ko84,Wa97,Ro00} of $b \bmod p$, connects directly to Fermat quotients and Wieferich primes~\cite{Wi09,Le05,Mo93,EM97,CDP97,KR05,DK11,Si88} as well as Fermat pseudoprimes~\cite{PSW80,Ca10,AGP94}, and bridges $p$-adic digit series to real interval certification in \texttt{ceexp}~\cite{LP26sw}.
+with $g_b^{(\star)}(p) = f_b^{(\star)}(p)$ because $f_b^{(\star)}(1) = 0$. Remarkably, this single elementary difference turns modular exponentiation into an exact $p$-adic digit extractor for the Teichm\"uller representative~\cite{Te37,Ko84,Wa97,Ro00} of $b \bmod p$, connects directly to Fermat quotients and Wieferich primes~\cite{Wi09,Le05,Mo93,EM97,CDP97,KR05,DK11,Si88} as well as Fermat pseudoprimes~\cite{PSW80,Ca10,AGP94}, and bridges $p$-adic digit series to real interval certification in \texttt{ceexp}~\cite{LP26sw}. Whereas the $p$-adic limit $b^{p^r} \to \omega_p(b)$ is classical~\cite{Ko84,Wa97,Ro00}, the M\"obius extraction $g_b(p^r) = d_{r-1} p^{r-1}$ and its corollaries are new.
 
 Throughout, $v_p(x)$ denotes the $p$-adic valuation of $x \in \Q_p$, $\Z_p$ the ring of $p$-adic integers, $\mu_m(\Z_p) := \{z \in \Z_p^\times : z^m = 1\}$ the group of $m$-th roots of unity in $\Z_p$, $\left(\frac{a}{p}\right)$ the Legendre symbol for odd prime $p$~\cite{IR90}, and
 \[
@@ -114,16 +115,18 @@ the Fermat quotient of $b$ to base $p$ ($p \nmid b$). Table~\ref{tab:summary-res
 \caption{Summary of the main results of this paper, their exact scope, and their sharp boundary regimes.}\label{tab:summary-results}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{5.1cm}>{\raggedright\arraybackslash}p{6.1cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
 \toprule
 Result & Status & Exact law / identity & Sharp boundary regime / key consequence \\
 \midrule
-Theorem~\ref{thm:teichmuller} & Theorem & $g_b(p^r) = d_{r-1} p^{r-1}$ ($r \ge 1$) for $\omega_p(b) = \sum d_j p^j$ & Exact LTE valuation $v_p(b^{p^r}-\omega_p(b)) = v_p(b^{p-1}-1)+r \ge r+1$ \\
-Proposition~\ref{prop:boundary} & Theorem & $p = 2$: $g_b^{(\star)}(2)=1$, $g_b^{(\star)}(2^r)=0$ ($r \ge 2$); $p \mid b$: $0$ & $v_2(b^{2^r}-1) \ge r+2$ collapses $\omega_2^{\mu_2}(b)=-1$ to $+1$ \\
-Theorem~\ref{thm:variants} & Theorem & $g_b^{(-1)} \leftrightarrow \omega_p(b)^{-1}$; $g_b^{[k]} = g_b$; $g_b^{(1/2)} \leftrightarrow \alpha_p(b)$ & $O(p)$ coupling; excess $(k-1)r$; universal Wieferich $a_1 \equiv 2^{-1} q_p(b) \pmod p$ \\
-Theorem~\ref{thm:wieferich} & Theorem & $d_1 \equiv b_1 + b_0 q_p(b) \pmod p$; $m$-th order Wieferich & Explains $p<b$ false positives ($b=7, p=3$) and false negatives ($b=7, p=5$) \\
-Theorem~\ref{thm:semiprimes}, Thm.~\ref{thm:carmichael-bound}, Cor.~\ref{cor:chernick} & Theorem & Semiprime $p > b$: $g_b(pq) = -b \iff$ base-$b$ Fermat PSP; $g_2(pqr) \le 2$ & Finite $p \le b$ FP catalog; Chernick $g_2 = +2 \iff 2 \mid k$ and $2$ cubic res.\ mod $18k+1$ \\
-Theorem~\ref{thm:dirichlet-theta} & Thm.\ / Cond. & $\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{1}{X}\sum_{m\le X}\frac{\mu(m)}{m}\sum_{d\le X/m} N_b(d)$ & Conditional limit $\frac{6}{\pi^2}\mu_b$; $\Theta_{b,p} \in \Q \iff b \equiv \pm 1 \pmod p$; $16$ \texttt{ceexp} certs \\
+Theorem~\ref{thm:teichmuller} & Proved & $g_b(p^r) = d_{r-1} p^{r-1}$ ($r \ge 1$) for $\omega_p(b) = \sum d_j p^j$ & Exact LTE valuation $v_p(b^{p^r}-\omega_p(b)) = v_p(b^{p-1}-1)+r \ge r+1$ \\
+Proposition~\ref{prop:boundary} & Proved & $p = 2$: $g_b^{(\star)}(2)=1$, $g_b^{(\star)}(2^r)=0$ ($r \ge 2$); $p \mid b$: $0$ & $v_2(b^{2^r}-1) \ge r+2$ collapses $\omega_2^{\mu_2}(b)=-1$ to $+1$ \\
+Theorem~\ref{thm:variants} & Proved & $g_b^{(-1)} \leftrightarrow \omega_p(b)^{-1}$; $g_b^{[k]} = g_b$; $g_b^{(1/2)} \leftrightarrow \alpha_p(b)$ & $O(p)$ coupling; excess $(k-1)r$; universal Wieferich $a_1 \equiv 2^{-1} q_p(b) \pmod p$ \\
+Theorem~\ref{thm:wieferich} & Proved & $d_1 \equiv b_1 + b_0 q_p(b) \pmod p$; $m$-th order Wieferich & Explains $p<b$ false positives ($b=7, p=3$) and false negatives ($b=7, p=5$) \\
+Table~\ref{tab:wieferich-census}, Fig.~\ref{fig:u1-histogram} & Empirical & Uniform$[0,1)$ diagnostics for $u_1 = d_1/p, u_2 = d_2/p$ ($p \le 10{,}000$) & $D_{\mathrm{KS}} \in [0.0156, 0.0270]$, $r_{12} \approx 0$; $0$ super-Wieferich primes \\
+Theorem~\ref{thm:semiprimes}, Thm.~\ref{thm:carmichael-bound}, Cor.~\ref{cor:chernick} & Proved & Semiprime $p > b$: $g_b(pq) = -b \iff$ base-$b$ Fermat PSP; $g_2(pqr) \le 2$ & Finite $p \le b$ FP catalog; Chernick $g_2 = +2 \iff 2 \mid k$ and $2$ cubic res.\ mod $18k+1$ \\
+Theorem~\ref{thm:dirichlet-theta}(1),(3) & Proved & $\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{1}{X}\sum_{m\le X}\frac{\mu(m)}{m}\sum_{d\le X/m} N_b(d)$ & $\Theta_{b,p} \in \Q \iff b \equiv \pm 1 \pmod p$; $\Theta_{b,p}+\Theta_{p-b,p}=1+1/p$; \texttt{ceexp} certs \\
+Theorem~\ref{thm:dirichlet-theta}(2) & Conditional & $\lim_{X\to\infty}\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{6}{\pi^2}\mu_b$ & Conditional on existence of $\mu_b = \lim_{X\to\infty}\frac{1}{X}\sum_{n\le X} N_b(n)$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -403,6 +406,79 @@ $10$ & $487$ & $3$ & $3, 487$ & $19, 7561$ & $17, 7211$ & $0.49360$ & $0.07969$ 
 \footnotesize{Columns $d_1{=}0$, $d_2{=}0$, and $d_3{=}0$ restrict to $p > b$; for $p < b$, $p = 3$ has $d_1 = d_2 = d_3 = \cdots = 0$ identically at both $b = 7$ and $b = 10$ via $b \equiv 1 \pmod 3$ (while $p = 3 \mid b$ is excluded only at $b = 3$, and $(b, p) = (10, 3)$ is genuinely Wieferich since $9 \mid 10^2 - 1$). No genuine super-Wieferich prime ($b^{p-1} \equiv 1 \pmod{p^3}$) occurs for $b \in \{2, 3, 5, 7, 10\}$ and odd $p \le 10{,}000$. Uniform$[0, 1)$ benchmark: $\mu = 0.50000$, $\Var = 1/12 \approx 0.08333$.}
 \end{table}
 
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1pt}
+\begin{picture}(360,152)(0,0)
+  % Axes
+  \put(42,26){\line(1,0){300}}
+  \put(42,26){\line(0,1){110}}
+  % Y-axis ticks (density 0.0, 0.5, 1.0, 1.2) -> y = 26 + 80 * density
+  \put(38,26){\line(1,0){4}}
+  \put(18,23){\makebox(18,6)[r]{\scriptsize $0.0$}}
+  \put(38,66){\line(1,0){4}}
+  \put(18,63){\makebox(18,6)[r]{\scriptsize $0.5$}}
+  \put(38,106){\line(1,0){4}}
+  \put(18,103){\makebox(18,6)[r]{\scriptsize $1.0$}}
+  \put(38,122){\line(1,0){4}}
+  \put(18,119){\makebox(18,6)[r]{\scriptsize $1.2$}}
+  \put(8,78){\makebox(12,10)[c]{\scriptsize $\hat{\rho}$}}
+  % Bars (width 24pt, step 30pt; height = round(80 * density) pt)
+  % Bin 0 [0.0,0.1): 123 -> dens 1.0016 -> 80.1pt
+  \put(45,26){\color{blue!30!white}\rule{24pt}{80.1pt}}
+  \put(45,26){\framebox(24,80.1){}}
+  \put(45,109){\makebox(24,8)[c]{\tiny $123$}}
+  % Bin 1 [0.1,0.2): 127 -> dens 1.0342 -> 82.7pt
+  \put(75,26){\color{blue!30!white}\rule{24pt}{82.7pt}}
+  \put(75,26){\framebox(24,82.7){}}
+  \put(75,111.5){\makebox(24,8)[c]{\tiny $127$}}
+  % Bin 2 [0.2,0.3): 127 -> dens 1.0342 -> 82.7pt
+  \put(105,26){\color{blue!30!white}\rule{24pt}{82.7pt}}
+  \put(105,26){\framebox(24,82.7){}}
+  \put(105,111.5){\makebox(24,8)[c]{\tiny $127$}}
+  % Bin 3 [0.3,0.4): 127 -> dens 1.0342 -> 82.7pt
+  \put(135,26){\color{blue!30!white}\rule{24pt}{82.7pt}}
+  \put(135,26){\framebox(24,82.7){}}
+  \put(135,111.5){\makebox(24,8)[c]{\tiny $127$}}
+  % Bin 4 [0.4,0.5): 120 -> dens 0.9772 -> 78.2pt
+  \put(165,26){\color{blue!30!white}\rule{24pt}{78.2pt}}
+  \put(165,26){\framebox(24,78.2){}}
+  \put(165,107){\makebox(24,8)[c]{\tiny $120$}}
+  % Bin 5 [0.5,0.6): 144 -> dens 1.1726 -> 93.8pt
+  \put(195,26){\color{blue!30!white}\rule{24pt}{93.8pt}}
+  \put(195,26){\framebox(24,93.8){}}
+  \put(195,122.5){\makebox(24,8)[c]{\tiny $144$}}
+  % Bin 6 [0.6,0.7): 113 -> dens 0.9202 -> 73.6pt
+  \put(225,26){\color{blue!30!white}\rule{24pt}{73.6pt}}
+  \put(225,26){\framebox(24,73.6){}}
+  \put(225,102.5){\makebox(24,8)[c]{\tiny $113$}}
+  % Bin 7 [0.7,0.8): 112 -> dens 0.9121 -> 73.0pt
+  \put(255,26){\color{blue!30!white}\rule{24pt}{73.0pt}}
+  \put(255,26){\framebox(24,73.0){}}
+  \put(255,102){\makebox(24,8)[c]{\tiny $112$}}
+  % Bin 8 [0.8,0.9): 124 -> dens 1.0098 -> 80.8pt
+  \put(285,26){\color{blue!30!white}\rule{24pt}{80.8pt}}
+  \put(285,26){\framebox(24,80.8){}}
+  \put(285,109.5){\makebox(24,8)[c]{\tiny $124$}}
+  % Bin 9 [0.9,1.0): 111 -> dens 0.9039 -> 72.3pt
+  \put(315,26){\color{blue!30!white}\rule{24pt}{72.3pt}}
+  \put(315,26){\framebox(24,72.3){}}
+  \put(315,101.5){\makebox(24,8)[c]{\tiny $111$}}
+  % Uniform[0,1) reference line at density 1.0 (y = 106)
+  \multiput(42,106)(6,0){50}{\color{red!75!black}\line(1,0){3.5}}
+  \put(262,135){\makebox(80,8)[r]{\scriptsize\color{red!75!black} $\mathrm{Uniform}[0,1)$ ($\rho=1$)}}
+  % X-axis labels
+  \put(36,14){\makebox(12,8)[c]{\scriptsize $0$}}
+  \put(96,14){\makebox(12,8)[c]{\scriptsize $0.2$}}
+  \put(156,14){\makebox(12,8)[c]{\scriptsize $0.4$}}
+  \put(216,14){\makebox(12,8)[c]{\scriptsize $0.6$}}
+  \put(276,14){\makebox(12,8)[c]{\scriptsize $0.8$}}
+  \put(336,14){\makebox(12,8)[c]{\scriptsize $1.0$}}
+  \put(152,2){\makebox(80,8)[c]{\scriptsize $u_1 = d_1/p$}}
+\end{picture}
+\caption{Empirical density histogram $\hat{\rho}$ of $u_1 = d_1/p$ for $b = 2$ across all $1{,}228$ odd primes $p \le 10{,}000$ ($10$ equal-width bins; exact counts shown above each bar), compared against the $\mathrm{Uniform}[0,1)$ density $\rho = 1$ (dashed red line; $D_{\mathrm{KS}} = 0.02615$).}\label{fig:u1-histogram}
+\end{figure}
+
 Table~\ref{tab:wieferich-census} records the complete verified census across all $1{,}228$ odd primes $p \le 10{,}000$ ($6{,}136/6{,}136$ exact checks of~\eqref{eq:shift-id} in \texttt{verify\_paper8.py}). Every classical Wieferich prime in range---$1093, 3511$ ($b=2$), $11$ ($b=3$), $5$ ($b=7$), and $3, 487$ ($b=10$)---is accounted for, with zero genuine super-Wieferich primes. From an algorithmic perspective, evaluating $g_b(p^2) \equiv 0 \pmod{p^2}$ (for $p > b$) or $g_b^{(1/2,\chi)}(p^2) = \frac{1-(b/p)}{2}p$ (for arbitrary $p \nmid b$) detects Wieferich primes in a single modular exponentiation modulo $p^2$, directly matching the arithmetic cost of Fermat-quotient searches~\cite{CDP97,KR05,DK11}, while checking $g_b(p^2) = g_b(p^3) = 0$ extends cleanly to super-Wieferich searches mod $p^3$. Moreover, at higher order $r = 5$, $g_2(7^5) = g_3(7^5) = 0$ ($7^5 = 16{,}807$, the \emph{unique} odd prime power $p^r \le 50{,}000$ where $g_2(p^r) = 0$) reflects the isolated digit $d_4 = 0$ of $\omega_7(2)$ (Table~\ref{tab:sample-digits}). Empirically, the normalized digits $d_1/p$ and $d_2/p$ exhibit means in $[0.4907, 0.5033]$, variances in $[0.0797, 0.0860]$ (versus $1/12 \approx 0.08333$), one-sample Kolmogorov--Smirnov statistics $D_{\mathrm{KS}} \in [0.0156, 0.0270]$ (all asymptotic $p$-values exceeding $0.31$), and near-zero correlations $|\operatorname{corr}(d_1/p, d_2/p)| \le 0.0643$, matching the standard heuristic~\cite{CDP97,DK11} that each digit $d_j$ behaves approximately uniformly in $\{0, \dots, p-1\}$ with expected zero count $\sum_{p \le X} 1/p \sim \ln\ln X$.
 
 % ===========================================================================
@@ -549,10 +625,10 @@ and in all other cases $g_2(n) \le -5 < 0$.
 \end{corollary}
 
 \begin{proof}
-For primes $p < q$, $pq$ is a base-$2$ Fermat pseudoprime if and only if $2^{q-1} \equiv 1 \pmod p$ and $2^{p-1} \equiv 1 \pmod q$ (since $pq - 1 = p(q - 1) + (p - 1)$). Here $(p_1 - 1) \mid (p_2 - 1)$ and $(p_1 - 1) \mid (p_3 - 1)$ hold identically ($6k \mid 12k, 18k$), so $2^{p_2 - 1} \equiv 2^{p_3 - 1} \equiv 1 \pmod{p_1}$ automatically. For $(p_1, p_2)$, $2^{p_1 - 1} = 2^{(p_2 - 1)/2} \equiv \left(\frac{2}{12k+1}\right) \pmod{p_2}$; since $12k + 1 \equiv 1$ or $5 \pmod 8$ according as $k$ is even or odd, quadratic reciprocity gives $\left(\frac{2}{12k+1}\right) = (-1)^k$, so $p_1 p_2$ is a base-$2$ pseudoprime iff $k$ is even. For $(p_1, p_3)$, $2^{p_1 - 1} = 2^{(p_3 - 1)/3} \equiv 1 \pmod{p_3}$ holds iff $2$ is a cubic residue modulo $p_3 = 18k + 1$. Finally, for $(p_2, p_3)$, $\ord_{p_2}(2) \mid 18k \iff \ord_{p_2}(2) \mid \gcd(12k, 18k) = 6k \iff 2 \mid k$, and $\ord_{p_3}(2) \mid 12k \iff \ord_{p_3}(2) \mid 6k \iff 2$ is a cubic residue mod $p_3$. Applying Theorem~\ref{thm:carmichael-bound}(2) establishes~\eqref{eq:chernick-iff}. Whenever either condition fails, at least one pair $(p_1, p_j)$ ($j \in \{2, 3\}$) fails to be a base-$2$ pseudoprime; yet $2^{p_j - 1} \equiv 1 \pmod{p_1}$ still forces $f_2(p_1 p_j) \equiv 2^{p_1 p_j} \equiv 2^{p_1} \equiv 2 \pmod{p_1}$, so $f_2(p_1 p_j) \ge p_1 + 2 = 6k + 3 \ge 9$, yielding $g_2(n) \le 8 - (9 + 2 + 2) = -5 < 0$.
+For primes $p < q$, $pq$ is a base-$2$ Fermat pseudoprime if and only if $2^{q-1} \equiv 1 \pmod p$ and $2^{p-1} \equiv 1 \pmod q$ (since $pq - 1 = p(q - 1) + (p - 1)$). Here $(p_1 - 1) \mid (p_2 - 1)$ and $(p_1 - 1) \mid (p_3 - 1)$ hold identically ($6k \mid 12k, 18k$), so $2^{p_2 - 1} \equiv 2^{p_3 - 1} \equiv 1 \pmod{p_1}$ automatically. For $(p_1, p_2)$, $2^{p_1 - 1} = 2^{(p_2 - 1)/2} \equiv \left(\frac{2}{12k+1}\right) \pmod{p_2}$; since $12k + 1 \equiv 1$ or $5 \pmod 8$ according as $k$ is even or odd, the second supplementary law $\left(\frac{2}{p}\right) = (-1)^{(p^2-1)/8}$ gives $\left(\frac{2}{12k+1}\right) = (-1)^k$, so $p_1 p_2$ is a base-$2$ pseudoprime iff $k$ is even. For $(p_1, p_3)$, $2^{p_1 - 1} = 2^{(p_3 - 1)/3} \equiv 1 \pmod{p_3}$ holds iff $2$ is a cubic residue modulo $p_3 = 18k + 1$. Finally, for $(p_2, p_3)$, $\ord_{p_2}(2) \mid 18k \iff \ord_{p_2}(2) \mid \gcd(12k, 18k) = 6k \iff 2 \mid k$, and $\ord_{p_3}(2) \mid 12k \iff \ord_{p_3}(2) \mid 6k \iff 2$ is a cubic residue mod $p_3$. Applying Theorem~\ref{thm:carmichael-bound}(2) establishes~\eqref{eq:chernick-iff}. Whenever either condition fails, at least one pair $(p_1, p_j)$ ($j \in \{2, 3\}$) fails to be a base-$2$ pseudoprime; yet $2^{p_j - 1} \equiv 1 \pmod{p_1}$ still forces $f_2(p_1 p_j) \equiv 2^{p_1 p_j} \equiv 2^{p_1} \equiv 2 \pmod{p_1}$, so $f_2(p_1 p_j) \ge p_1 + 2 = 6k + 3 \ge 9$, yielding $g_2(n) \le 8 - (9 + 2 + 2) = -5 < 0$.
 \end{proof}
 
-In \texttt{verify\_paper8.py}, Theorem~\ref{thm:carmichael-bound} is verified exhaustively across all $31$ three-prime Carmichael numbers $n < 3 \cdot 10^6$: all $93$ pairwise products satisfy $f_2(p_i p_j) \ge 2$, every case satisfies $g_2(n) \le 2$, and $n = 294{,}409 = 37 \cdot 73 \cdot 109$ ($k = 6$) is the unique non-negative instance. Similarly, Corollary~\ref{cor:chernick} is verified across all $16$ Chernick numbers with $k < 400$: $g_2(n) = +2$ occurs precisely at $k \in \{6, 100, 216, 370\}$, while the remaining $12$ cases all satisfy $g_2(n) \le -350$ (e.g.\ $g_2(1729) = -350$ at $k = 1$). At higher base $b = 3$, the same $4b - \sum f_b(p_i p_j)$ mechanism in~\eqref{eq:carm-formula} produces a sharp positive hit $g_3(512{,}461) = 12 - (3 + 3 + 3) = +3$ at $n = 512{,}461 = 31 \cdot 61 \cdot 271$.
+In \texttt{verify\_paper8.py}, Theorem~\ref{thm:carmichael-bound} is verified exhaustively across all $31$ three-prime Carmichael numbers $n < 3 \cdot 10^6$: all $93$ pairwise products satisfy $f_2(p_i p_j) \ge 2$, every case satisfies $g_2(n) \le 2$, and $n = 294{,}409 = 37 \cdot 73 \cdot 109$ ($k = 6$) is the unique non-negative instance. Similarly, Corollary~\ref{cor:chernick} is verified across all $16$ Chernick numbers with $k < 400$: $g_2(n) = +2$ occurs precisely at $k \in \{6, 100, 216, 370\}$, while the remaining $12$ cases all satisfy $g_2(n) \le -350$ (e.g.\ $g_2(1729) = -350$ at $k = 1$). At higher base $b = 3$, the same $4b - \sum f_b(p_i p_j)$ mechanism in~\eqref{eq:carm-formula} produces a sharp positive hit $g_3(512{,}461) = 12 - (3 + 3 + 3) = +3$ at $n = 512{,}461 = 31 \cdot 61 \cdot 271$; sweeping all $31$ three-prime Carmichael numbers $n < 3 \cdot 10^6$ across $b \in \{3, 5, 7, 10\}$ confirms $g_b(n) \le b$ throughout ($\max g_3 = +3$, $\max g_5 = -145$, $\max g_7 = -110$, $\max g_{10} = -64$).
 
 % ===========================================================================
 \section{Dirichlet--Ces\`aro Convolution Laws and Real Teichm\"uller--M\"obius Constants}\label{sec:dirichlet}
@@ -642,7 +718,7 @@ Since $\omega_p(b)^{p-1} = 1$ and $p - 1$ is even, the only rational roots of $X
 (3c) For $b \not\equiv \pm 1 \pmod p$, part~(3a) ensures that $(d_j)_{j \ge 0}$ is neither eventually $0$ nor eventually $p - 1$. Thus the tail $T_R := \sum_{j=R}^{\infty} d_j\, p^{-(j+1)}$ satisfies $0 < T_R < \sum_{j=R}^{\infty} (p-1)p^{-(j+1)} = p^{-R}$, establishing~\eqref{eq:theta-bracket}.
 \end{proof}
 
-Passing the strict rational bracket~\eqref{eq:theta-bracket} directly to \texttt{ceexp.certify\_rational\_interval}~\cite{LP26sw} and verifying every output with \texttt{verify\_certificate(cert, strict\_maximal=True)} certifies exact maximal expansion prefixes across continued fractions, Engel, Pierce, and L\"uroth series~\cite{Ga76}. Table~\ref{tab:ceexp-certs} presents $16$ strict-maximal certificates across $\Theta_{2,5}$ (primary), its exact complement $\Theta_{3,5} = \frac{6}{5} - \Theta_{2,5}$, $\Theta_{2,7}$ (whose fifth base-$7$ digit is the order-$5$ zero $d_4 = 0$), and $\Theta_{2,11}$.
+Passing the strict rational bracket~\eqref{eq:theta-bracket} directly to \texttt{ceexp.certify\_rational\_interval}~\cite{LP26sw} and verifying every output with \texttt{verify\_certificate(cert, strict\_maximal=True)} certifies exact maximal expansion prefixes across continued fractions, Engel, Pierce, and L\"uroth series~\cite{Ga76}. Table~\ref{tab:ceexp-certs} presents $16$ strict-maximal certificates across $\Theta_{2,5}$ (primary), its exact complement $\Theta_{3,5} = \frac{6}{5} - \Theta_{2,5}$, $\Theta_{2,7}$ (whose fifth base-$7$ digit is the order-$5$ zero $d_4 = 0$), and $\Theta_{2,11}$. In addition, \texttt{verify\_paper8.py} certifies the full $(b, p)$ grid $2 \le b \le 10$, odd primes $3 \le p \le 29$ ($81$ pairs) at depth $R = 150$: $6$ boundary zeros ($p \mid b$), $12$ rational cases ($b \equiv \pm 1 \pmod p$), and $63$ irrational pairs reduced via $b \bmod p$ and complementarity~\eqref{eq:theta-comp} to $45$ canonical representatives $2 \le r \le (p-1)/2$ ($180$ strict-maximal \texttt{ceexp} certificates with stdlib parity).
 
 \begin{table}[ht]
 \centering
@@ -714,7 +790,11 @@ $200{,}000$ & $0.2199341$ & $0.3543339$ & $0.2154092$ & $0.6206974$ & & & & & \\
 \end{table}
 
 \subsection*{Reproducibility and Open Directions}
-Every exact theorem check, boundary verification, Wieferich census entry, semiprime taxonomy, Carmichael and Chernick verification, exact \texttt{Fraction} Dirichlet--Ces\`aro check, global extremum, and all $16$ strict-maximal \texttt{ceexp} certificates (verified identically across both the default and pure-stdlib backends) are reproduced deterministically from a clean checkout in under $2\,\mathrm{s}$ via \texttt{PYTHONPATH=src python3 papers/mobius-teichmuller-anti-sequences/verify\_paper8.py}, matching the committed manifest \texttt{paper8\_certificates.json}.
+Every exact theorem check, boundary verification, Wieferich census entry, semiprime taxonomy, Carmichael and Chernick verification, exact \texttt{Fraction} Dirichlet--Ces\`aro check, global extremum, and all strict-maximal \texttt{ceexp} certificates (verified identically across both the default and pure-stdlib backends) are reproduced deterministically from a clean checkout in under $3\,\mathrm{s}$ via
+\begin{verbatim}
+PYTHONPATH=src python3 papers/mobius-teichmuller-anti-sequences/verify_paper8.py
+\end{verbatim}
+matching the committed manifest \texttt{paper8\_certificates.json}.
 
 Three open problems follow naturally from Theorems~\ref{thm:teichmuller}--\ref{thm:dirichlet-theta}:
 (i) determining whether $\Theta_{b,p}$ ($b \not\equiv \pm 1 \pmod p$) is transcendental (and whether its base-$p$ digits are normal), where Theorem~\ref{thm:dirichlet-theta}(3a) establishes unconditional irrationality;

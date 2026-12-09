@@ -664,6 +664,11 @@ def verify_theorem_4(primes_10k: list[int]) -> dict[str, object]:
         m1, v1, m2, v2, corr = mean_var_corr(u1, u2)
         ks1 = uniform_ks_stat(u1)
         ks2 = uniform_ks_stat(u2)
+        if b == 2:
+            hist_b2 = [0] * 10
+            for val in u1:
+                hist_b2[min(9, int(val * 10))] += 1
+            assert hist_b2 == [123, 127, 127, 127, 120, 144, 113, 112, 124, 111]
         print(
             f"  [EMP] b={b:2d} (n={len(u1)}): d1/p(mean={m1:.6f}, var={v1:.6f}, D={ks1:.5f}), "
             f"d2/p(mean={m2:.6f}, var={v2:.6f}, D={ks2:.5f}), r={corr:+.6f}"
@@ -950,6 +955,36 @@ def verify_theorem_5(
     g3_b3 = 4 * 3 - (f_std(3, 31 * 61) + f_std(3, 31 * 271) + f_std(3, 61 * 271))
     assert g3_b3 == 3
 
+    # Sweep b in {3, 5, 7, 10} across all 31 three-prime Carmichael numbers < 3e6
+    carm3_base_sweep: dict[str, dict[str, object]] = {}
+    expected_sweep = {
+        3: (3, [512_461]),
+        5: (-145, []),
+        7: (-110, []),
+        10: (-64, []),
+    }
+    for sb in (3, 5, 7, 10):
+        max_gb = -(10**9)
+        pos_gb: list[int] = []
+        for n3, q1, q2, q3 in carm3_list:
+            gb_val = (
+                f_std(sb, n3)
+                - (f_std(sb, q1 * q2) + f_std(sb, q1 * q3) + f_std(sb, q2 * q3))
+                + (f_std(sb, q1) + f_std(sb, q2) + f_std(sb, q3))
+            )
+            assert gb_val <= sb
+            max_gb = max(max_gb, gb_val)
+            if gb_val > 0:
+                pos_gb.append(n3)
+        exp_max_sb, exp_pos_sb = expected_sweep[sb]
+        assert max_gb == exp_max_sb and pos_gb == exp_pos_sb
+        carm3_base_sweep[str(sb)] = {
+            "count": len(carm3_list),
+            "max_g": max_gb,
+            "positive_n": pos_gb,
+            "all_le_b": True,
+        }
+
     print(
         f"  [EXACT] Semiprime p>b biconditional verified on {total_pgtb:,}/39,452 pairs across 6 bases."
     )
@@ -963,7 +998,7 @@ def verify_theorem_5(
     print(
         f"  [EXACT] 3-prime Carmichael bound verified on {len(carm3_list)}/31 cases < 3e6 (unique >=0: 294,409); "
         f"Chernick criterion verified on {len(chernick_cases)}/16 cases k<400 (pos k={chernick_pos_k}); "
-        f"base-3 hit g_3(512,461)={g3_b3}."
+        f"base-3 hit g_3(512,461)={g3_b3}; sweep b in {{3,5,7,10}} max_g=[3, -145, -110, -64] (all <= b)."
     )
     return {
         "b2_positive_294409": {
@@ -991,6 +1026,7 @@ def verify_theorem_5(
             "count": len(carm3_list),
             "max_g2": carm3_max_g2,
             "nonnegative_n": carm3_nonneg,
+            "base_sweep": carm3_base_sweep,
         },
         "chernick_k_lt_400": {
             "count": len(chernick_cases),
@@ -1262,6 +1298,111 @@ def verify_theorem_6(
         f"Theta_{{p-b,p}} = 1 + 1/p across {comp_pairs} pairs for p in {comp_primes}."
     )
 
+    # Full Theta_{b,p} grid (2 <= b <= 10, odd primes 3 <= p <= 29) via complementarity
+    grid_primes = [3, 5, 7, 11, 13, 17, 19, 23, 29]
+    grid_depth = 150
+    grid_maps = ("continued_fraction", "engel", "pierce", "luroth")
+    canonical_cache: dict[tuple[int, int], tuple[int, dict[str, str]]] = {}
+    grid_boundary = 0
+    grid_rational = 0
+    grid_irrational = 0
+    grid_canonical_certs = 0
+    grid_records: list[dict[str, object]] = []
+
+    for gp in grid_primes:
+        denom_gp = gp**grid_depth
+        comp_total_num = (gp + 1) * (gp ** (grid_depth - 1)) - 1
+        for gb in range(2, 11):
+            if gb % gp == 0:
+                grid_boundary += 1
+                grid_records.append({"b": gb, "p": gp, "regime": "boundary_zero"})
+                continue
+            rem = gb % gp
+            if rem == 1:
+                grid_rational += 1
+                grid_records.append(
+                    {"b": gb, "p": gp, "regime": "rational", "value": f"1/{gp}"}
+                )
+                continue
+            if rem == gp - 1:
+                grid_rational += 1
+                grid_records.append(
+                    {"b": gb, "p": gp, "regime": "rational", "value": "1"}
+                )
+                continue
+
+            grid_irrational += 1
+            r_min = min(rem, gp - rem)
+            if (r_min, gp) not in canonical_cache:
+                om_r = hensel_teichmuller(r_min, gp, grid_depth)
+                d_r = base_p_digits(om_r, gp, grid_depth)
+                num_r = 0
+                for d_val in d_r:
+                    num_r = num_r * gp + d_val
+                lo_r = Fraction(num_r, denom_gp)
+                hi_r = Fraction(num_r + 1, denom_gp)
+                shas_r: dict[str, str] = {}
+                for mp in grid_maps:
+                    c_def = certify_rational_interval(mp, lo_r, hi_r)
+                    v_def = verify_certificate(c_def, strict_maximal=True)
+                    assert v_def.status == "OK"
+                    with force_stdlib():
+                        c_std = certify_rational_interval(mp, lo_r, hi_r)
+                        v_std = verify_certificate(c_std, strict_maximal=True)
+                    assert v_std.status == "OK"
+                    assert c_std.terms_sha256 == c_def.terms_sha256
+                    shas_r[mp] = c_def.terms_sha256[:12]
+                    grid_canonical_certs += 1
+                canonical_cache[(r_min, gp)] = (num_r, shas_r)
+
+            num_min, shas_min = canonical_cache[(r_min, gp)]
+            if rem <= (gp - 1) // 2:
+                grid_records.append(
+                    {
+                        "b": gb,
+                        "p": gp,
+                        "regime": "canonical_irrational",
+                        "r": rem,
+                        "depth_R": grid_depth,
+                        "terms_sha256_12": shas_min,
+                    }
+                )
+            else:
+                # Derive exact interval via complementarity Theta_{r,p} + Theta_{p-r,p} = 1 + 1/p
+                om_rem = hensel_teichmuller(rem, gp, grid_depth)
+                d_rem = base_p_digits(om_rem, gp, grid_depth)
+                num_rem = 0
+                for d_val in d_rem:
+                    num_rem = num_rem * gp + d_val
+                assert num_rem == comp_total_num - num_min
+                lo_c = Fraction(num_rem, denom_gp)
+                hi_c = Fraction(num_rem + 1, denom_gp)
+                shas_c: dict[str, str] = {}
+                for mp in grid_maps:
+                    c_c = certify_rational_interval(mp, lo_c, hi_c)
+                    v_c = verify_certificate(c_c, strict_maximal=True)
+                    assert v_c.status == "OK"
+                    shas_c[mp] = c_c.terms_sha256[:12]
+                grid_records.append(
+                    {
+                        "b": gb,
+                        "p": gp,
+                        "regime": "complementary_irrational",
+                        "r": rem,
+                        "complement_r": r_min,
+                        "depth_R": grid_depth,
+                        "terms_sha256_12": shas_c,
+                    }
+                )
+
+    assert grid_boundary == 6 and grid_rational == 12 and grid_irrational == 63
+    assert len(canonical_cache) == 45 and grid_canonical_certs == 180
+    print(
+        f"  [EXACT] Certified Theta_{{b,p}} grid (2<=b<=10, 3<=p<=29): 81 pairs "
+        f"({grid_boundary} boundary, {grid_rational} rational, {grid_irrational} irrational -> "
+        f"{len(canonical_cache)} canonical representatives, {grid_canonical_certs} strict-maximal certs with stdlib parity)."
+    )
+
     global_extrema = {
         "limit": limit,
         "min": {
@@ -1284,7 +1425,19 @@ def verify_theorem_6(
             "zero": len(zeros_n),
         },
     }
-    return global_extrema, cert_records
+    theta_grid_summary = {
+        "b_range": [2, 10],
+        "primes": grid_primes,
+        "depth_R": grid_depth,
+        "total_pairs": len(grid_records),
+        "boundary_zero_count": grid_boundary,
+        "rational_count": grid_rational,
+        "irrational_count": grid_irrational,
+        "canonical_representatives": len(canonical_cache),
+        "canonical_ceexp_certs": grid_canonical_certs,
+        "pairs": grid_records,
+    }
+    return global_extrema, cert_records, theta_grid_summary
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -1307,7 +1460,7 @@ def main(argv: list[str] | None = None) -> None:
         g_map[b] = gb
 
     carmichael_manifest = verify_theorem_5(primes_50k, mu_50k, spf_50k, g_map)
-    global_extrema_manifest, cert_records = verify_theorem_6(
+    global_extrema_manifest, cert_records, theta_grid_manifest = verify_theorem_6(
         mu_50k, spf_50k, f_map, g_map
     )
 
@@ -1318,6 +1471,7 @@ def main(argv: list[str] | None = None) -> None:
         "global_extrema_b2_50k": global_extrema_manifest,
         "carmichael_exact": carmichael_manifest,
         "ceexp_certificates": cert_records,
+        "theta_grid_b10_p29": theta_grid_manifest,
     }
     manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     manifest_path = Path(__file__).with_name("paper8_certificates.json")

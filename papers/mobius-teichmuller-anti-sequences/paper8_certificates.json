@@ -39,6 +39,34 @@
       ]
     },
     "three_prime_carmichael_lt_3e6": {
+      "base_sweep": {
+        "10": {
+          "all_le_b": true,
+          "count": 31,
+          "max_g": -64,
+          "positive_n": []
+        },
+        "3": {
+          "all_le_b": true,
+          "count": 31,
+          "max_g": 3,
+          "positive_n": [
+            512461
+          ]
+        },
+        "5": {
+          "all_le_b": true,
+          "count": 31,
+          "max_g": -145,
+          "positive_n": []
+        },
+        "7": {
+          "all_le_b": true,
+          "count": 31,
+          "max_g": -110,
+          "positive_n": []
+        }
+      },
       "count": 31,
       "max_g2": 2,
       "nonnegative_n": [
@@ -440,6 +468,968 @@
     }
   },
   "schema": "ceexp-paper8-manifest-v1",
+  "theta_grid_b10_p29": {
+    "b_range": [
+      2,
+      10
+    ],
+    "boundary_zero_count": 6,
+    "canonical_ceexp_certs": 180,
+    "canonical_representatives": 45,
+    "depth_R": 150,
+    "irrational_count": 63,
+    "pairs": [
+      {
+        "b": 2,
+        "p": 3,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 3,
+        "p": 3,
+        "regime": "boundary_zero"
+      },
+      {
+        "b": 4,
+        "p": 3,
+        "regime": "rational",
+        "value": "1/3"
+      },
+      {
+        "b": 5,
+        "p": 3,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 6,
+        "p": 3,
+        "regime": "boundary_zero"
+      },
+      {
+        "b": 7,
+        "p": 3,
+        "regime": "rational",
+        "value": "1/3"
+      },
+      {
+        "b": 8,
+        "p": 3,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 9,
+        "p": 3,
+        "regime": "boundary_zero"
+      },
+      {
+        "b": 10,
+        "p": 3,
+        "regime": "rational",
+        "value": "1/3"
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 5,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "4bbd35c5a9ed",
+          "engel": "0fdec63ad8fe",
+          "luroth": "e421083ae9ef",
+          "pierce": "08a1808e9689"
+        }
+      },
+      {
+        "b": 3,
+        "complement_r": 2,
+        "depth_R": 150,
+        "p": 5,
+        "r": 3,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "b59dea2eeb5e",
+          "engel": "6d40d3473b47",
+          "luroth": "856a4372826e",
+          "pierce": "4dbc83a860c4"
+        }
+      },
+      {
+        "b": 4,
+        "p": 5,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 5,
+        "p": 5,
+        "regime": "boundary_zero"
+      },
+      {
+        "b": 6,
+        "p": 5,
+        "regime": "rational",
+        "value": "1/5"
+      },
+      {
+        "b": 7,
+        "depth_R": 150,
+        "p": 5,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "4bbd35c5a9ed",
+          "engel": "0fdec63ad8fe",
+          "luroth": "e421083ae9ef",
+          "pierce": "08a1808e9689"
+        }
+      },
+      {
+        "b": 8,
+        "complement_r": 2,
+        "depth_R": 150,
+        "p": 5,
+        "r": 3,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "b59dea2eeb5e",
+          "engel": "6d40d3473b47",
+          "luroth": "856a4372826e",
+          "pierce": "4dbc83a860c4"
+        }
+      },
+      {
+        "b": 9,
+        "p": 5,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 10,
+        "p": 5,
+        "regime": "boundary_zero"
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 7,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "8397a559cd1e",
+          "engel": "de24b813d37d",
+          "luroth": "971726476b2b",
+          "pierce": "ba4206ac9bb7"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 7,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "7b01106459a5",
+          "engel": "702c7589e3fb",
+          "luroth": "5909c68b9767",
+          "pierce": "634f76c7fdc6"
+        }
+      },
+      {
+        "b": 4,
+        "complement_r": 3,
+        "depth_R": 150,
+        "p": 7,
+        "r": 4,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "ee316545bb8a",
+          "engel": "9a29abded174",
+          "luroth": "26a0e558eaa8",
+          "pierce": "1a4720dca13f"
+        }
+      },
+      {
+        "b": 5,
+        "complement_r": 2,
+        "depth_R": 150,
+        "p": 7,
+        "r": 5,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "6be3d6c9f776",
+          "engel": "68d092dcd4ff",
+          "luroth": "21655286f9e8",
+          "pierce": "1e7576c84e78"
+        }
+      },
+      {
+        "b": 6,
+        "p": 7,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 7,
+        "p": 7,
+        "regime": "boundary_zero"
+      },
+      {
+        "b": 8,
+        "p": 7,
+        "regime": "rational",
+        "value": "1/7"
+      },
+      {
+        "b": 9,
+        "depth_R": 150,
+        "p": 7,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "8397a559cd1e",
+          "engel": "de24b813d37d",
+          "luroth": "971726476b2b",
+          "pierce": "ba4206ac9bb7"
+        }
+      },
+      {
+        "b": 10,
+        "depth_R": 150,
+        "p": 7,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "7b01106459a5",
+          "engel": "702c7589e3fb",
+          "luroth": "5909c68b9767",
+          "pierce": "634f76c7fdc6"
+        }
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 11,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "2933f243ae4b",
+          "engel": "ffdf2eb9af38",
+          "luroth": "dddbc3d30981",
+          "pierce": "17748b1d8001"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 11,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "0014561bc03d",
+          "engel": "e1bfec4a7e6c",
+          "luroth": "3386f85568bd",
+          "pierce": "8870c58ec2b5"
+        }
+      },
+      {
+        "b": 4,
+        "depth_R": 150,
+        "p": 11,
+        "r": 4,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "eb3b8fdc0cc8",
+          "engel": "5d7a508ce123",
+          "luroth": "1601c9925062",
+          "pierce": "1dff72d800cf"
+        }
+      },
+      {
+        "b": 5,
+        "depth_R": 150,
+        "p": 11,
+        "r": 5,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "854f55bd7f3f",
+          "engel": "2094d9fe8d50",
+          "luroth": "8c7a84c0aa1f",
+          "pierce": "d62dead8b920"
+        }
+      },
+      {
+        "b": 6,
+        "complement_r": 5,
+        "depth_R": 150,
+        "p": 11,
+        "r": 6,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "296af1b0d822",
+          "engel": "690912b52b92",
+          "luroth": "d724b545ed85",
+          "pierce": "8358f1bda03f"
+        }
+      },
+      {
+        "b": 7,
+        "complement_r": 4,
+        "depth_R": 150,
+        "p": 11,
+        "r": 7,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "6c8bc05edbae",
+          "engel": "588ad0d82223",
+          "luroth": "9fb70b75e48a",
+          "pierce": "2ffffcc1697c"
+        }
+      },
+      {
+        "b": 8,
+        "complement_r": 3,
+        "depth_R": 150,
+        "p": 11,
+        "r": 8,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "3470636cdb36",
+          "engel": "3a0799c621bc",
+          "luroth": "8555a520f54b",
+          "pierce": "4229aec90a74"
+        }
+      },
+      {
+        "b": 9,
+        "complement_r": 2,
+        "depth_R": 150,
+        "p": 11,
+        "r": 9,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "6eae4f6311ef",
+          "engel": "92b802c62969",
+          "luroth": "cc4e72026503",
+          "pierce": "3972b989de6d"
+        }
+      },
+      {
+        "b": 10,
+        "p": 11,
+        "regime": "rational",
+        "value": "1"
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 13,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "6a90641d13a0",
+          "engel": "df5265c65629",
+          "luroth": "2a09534d37b1",
+          "pierce": "026674b13815"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 13,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "5ca1cd00e42f",
+          "engel": "f7a3f4c57a75",
+          "luroth": "a4bd861b7af5",
+          "pierce": "1a2d096c74f3"
+        }
+      },
+      {
+        "b": 4,
+        "depth_R": 150,
+        "p": 13,
+        "r": 4,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "d3f28f8dbfc8",
+          "engel": "4f93d9a72385",
+          "luroth": "16be4cb8697c",
+          "pierce": "2025692579c8"
+        }
+      },
+      {
+        "b": 5,
+        "depth_R": 150,
+        "p": 13,
+        "r": 5,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "c34ebe0a0439",
+          "engel": "6d393502f78a",
+          "luroth": "73ce9459a820",
+          "pierce": "bd39ad2b498c"
+        }
+      },
+      {
+        "b": 6,
+        "depth_R": 150,
+        "p": 13,
+        "r": 6,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "7ebb0df83c3e",
+          "engel": "101d07cf81e0",
+          "luroth": "f582cfd754ea",
+          "pierce": "cb62ca57809f"
+        }
+      },
+      {
+        "b": 7,
+        "complement_r": 6,
+        "depth_R": 150,
+        "p": 13,
+        "r": 7,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "447b417f51fb",
+          "engel": "47e02b7f2ea5",
+          "luroth": "415d98f409cf",
+          "pierce": "ba0e07d2097b"
+        }
+      },
+      {
+        "b": 8,
+        "complement_r": 5,
+        "depth_R": 150,
+        "p": 13,
+        "r": 8,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "49e77cd40493",
+          "engel": "1e8af8b582d7",
+          "luroth": "70b17d146643",
+          "pierce": "69f809e92684"
+        }
+      },
+      {
+        "b": 9,
+        "complement_r": 4,
+        "depth_R": 150,
+        "p": 13,
+        "r": 9,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "ab303d860ec4",
+          "engel": "2ff7da3e1470",
+          "luroth": "c582f73c5b01",
+          "pierce": "763305841cc4"
+        }
+      },
+      {
+        "b": 10,
+        "complement_r": 3,
+        "depth_R": 150,
+        "p": 13,
+        "r": 10,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "05b7c65c7c84",
+          "engel": "aff6578cad5d",
+          "luroth": "8a570530ee6a",
+          "pierce": "5ef8f7662d10"
+        }
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 17,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "ffc13023bdf9",
+          "engel": "b46ddb3a8a67",
+          "luroth": "336fba4079cf",
+          "pierce": "15c6adbef03a"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 17,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "158d9c86b421",
+          "engel": "ccf433691e5e",
+          "luroth": "1103f15934eb",
+          "pierce": "cd0563467c3e"
+        }
+      },
+      {
+        "b": 4,
+        "depth_R": 150,
+        "p": 17,
+        "r": 4,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "99eef02547fe",
+          "engel": "5ecf6ef49cea",
+          "luroth": "88d071445302",
+          "pierce": "7cb2a621b9d7"
+        }
+      },
+      {
+        "b": 5,
+        "depth_R": 150,
+        "p": 17,
+        "r": 5,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "c228072f2b5e",
+          "engel": "da3e3d39228f",
+          "luroth": "3486b39433a9",
+          "pierce": "df8a4620c94d"
+        }
+      },
+      {
+        "b": 6,
+        "depth_R": 150,
+        "p": 17,
+        "r": 6,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "dca2a9b0b0f5",
+          "engel": "a9808c5bb8b3",
+          "luroth": "790900093778",
+          "pierce": "e898d9665a42"
+        }
+      },
+      {
+        "b": 7,
+        "depth_R": 150,
+        "p": 17,
+        "r": 7,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "0cb2582d5a15",
+          "engel": "159e4fdb2903",
+          "luroth": "fe110bfd3283",
+          "pierce": "7da9f1a29623"
+        }
+      },
+      {
+        "b": 8,
+        "depth_R": 150,
+        "p": 17,
+        "r": 8,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "cc1496e9f187",
+          "engel": "8ab744812ccc",
+          "luroth": "bf795b3f0960",
+          "pierce": "1f6da67cd272"
+        }
+      },
+      {
+        "b": 9,
+        "complement_r": 8,
+        "depth_R": 150,
+        "p": 17,
+        "r": 9,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "242ea030dbff",
+          "engel": "dfc7593f3735",
+          "luroth": "48a674cfa30c",
+          "pierce": "eb8fc8c14c7a"
+        }
+      },
+      {
+        "b": 10,
+        "complement_r": 7,
+        "depth_R": 150,
+        "p": 17,
+        "r": 10,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "d77725401633",
+          "engel": "cd0bef4eea37",
+          "luroth": "c8fbf52560e5",
+          "pierce": "f816245478e3"
+        }
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 19,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "bb7034ca754a",
+          "engel": "94fb9093e8cb",
+          "luroth": "2cdabbd9e876",
+          "pierce": "9b7623983de4"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 19,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "5a9ca77fa22f",
+          "engel": "acbcd9d4ccbe",
+          "luroth": "a7ae817f63af",
+          "pierce": "ff6493a528c3"
+        }
+      },
+      {
+        "b": 4,
+        "depth_R": 150,
+        "p": 19,
+        "r": 4,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "276c160e40e0",
+          "engel": "5c5ae63c80e1",
+          "luroth": "07dd5a75ebe9",
+          "pierce": "df2f9e23c0af"
+        }
+      },
+      {
+        "b": 5,
+        "depth_R": 150,
+        "p": 19,
+        "r": 5,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "74b74036d604",
+          "engel": "eed407b3acc5",
+          "luroth": "f0ce1136dec6",
+          "pierce": "d0b3816397ea"
+        }
+      },
+      {
+        "b": 6,
+        "depth_R": 150,
+        "p": 19,
+        "r": 6,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "d3925c1783cc",
+          "engel": "63871463c9c8",
+          "luroth": "16f1fef7153c",
+          "pierce": "495e876d9cb0"
+        }
+      },
+      {
+        "b": 7,
+        "depth_R": 150,
+        "p": 19,
+        "r": 7,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "98260a493610",
+          "engel": "5e4d5fc3bde3",
+          "luroth": "9e746d4d75c5",
+          "pierce": "e8e5e60a752a"
+        }
+      },
+      {
+        "b": 8,
+        "depth_R": 150,
+        "p": 19,
+        "r": 8,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "938fcee3e879",
+          "engel": "c424da506776",
+          "luroth": "deefc1bf8a2a",
+          "pierce": "eac1ae8455f8"
+        }
+      },
+      {
+        "b": 9,
+        "depth_R": 150,
+        "p": 19,
+        "r": 9,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "337552438a33",
+          "engel": "8ac0a6300b8e",
+          "luroth": "ea74e363df21",
+          "pierce": "2be30be5031a"
+        }
+      },
+      {
+        "b": 10,
+        "complement_r": 9,
+        "depth_R": 150,
+        "p": 19,
+        "r": 10,
+        "regime": "complementary_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "4a66b1df7abb",
+          "engel": "4132ce13978e",
+          "luroth": "f5645ae62713",
+          "pierce": "d042b543e072"
+        }
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 23,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "5347eb26ceb2",
+          "engel": "5158795ddc53",
+          "luroth": "171e0b398bec",
+          "pierce": "6c2a1d6b7206"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 23,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "e2e8fc82dc07",
+          "engel": "313bfc429684",
+          "luroth": "49518a95d138",
+          "pierce": "50bcea34206c"
+        }
+      },
+      {
+        "b": 4,
+        "depth_R": 150,
+        "p": 23,
+        "r": 4,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "7f1ecd8377e0",
+          "engel": "5a5549416ecd",
+          "luroth": "bad67bb3b5e0",
+          "pierce": "ea2aad8c2123"
+        }
+      },
+      {
+        "b": 5,
+        "depth_R": 150,
+        "p": 23,
+        "r": 5,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "ac3711b7f766",
+          "engel": "e2e862dfb811",
+          "luroth": "48d56d9b0db4",
+          "pierce": "1daf97c9d52f"
+        }
+      },
+      {
+        "b": 6,
+        "depth_R": 150,
+        "p": 23,
+        "r": 6,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "be47b2ea27d2",
+          "engel": "13302504f2d0",
+          "luroth": "99748843007a",
+          "pierce": "4f129b797f85"
+        }
+      },
+      {
+        "b": 7,
+        "depth_R": 150,
+        "p": 23,
+        "r": 7,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "c0dce5af7a17",
+          "engel": "4c3b8f53512e",
+          "luroth": "2be736e61fbc",
+          "pierce": "cf4eef9b0bbd"
+        }
+      },
+      {
+        "b": 8,
+        "depth_R": 150,
+        "p": 23,
+        "r": 8,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "69e8fa57ac05",
+          "engel": "5a0289292969",
+          "luroth": "a6968ba5f44d",
+          "pierce": "29db1b8b0529"
+        }
+      },
+      {
+        "b": 9,
+        "depth_R": 150,
+        "p": 23,
+        "r": 9,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "04275159d548",
+          "engel": "9cdbd32a46af",
+          "luroth": "33ee5e4247e9",
+          "pierce": "a4d793e4ed4b"
+        }
+      },
+      {
+        "b": 10,
+        "depth_R": 150,
+        "p": 23,
+        "r": 10,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "b6b1cffb3651",
+          "engel": "0410d1bea8ed",
+          "luroth": "35d9fe588785",
+          "pierce": "8886783b96c2"
+        }
+      },
+      {
+        "b": 2,
+        "depth_R": 150,
+        "p": 29,
+        "r": 2,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "26d905e488b1",
+          "engel": "300e8909d7fc",
+          "luroth": "ffccb7667cad",
+          "pierce": "6fad3ade5926"
+        }
+      },
+      {
+        "b": 3,
+        "depth_R": 150,
+        "p": 29,
+        "r": 3,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "984efe8a7180",
+          "engel": "1cea3a773ed6",
+          "luroth": "53a254064be4",
+          "pierce": "f6b44dcbbe68"
+        }
+      },
+      {
+        "b": 4,
+        "depth_R": 150,
+        "p": 29,
+        "r": 4,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "a838fec9f7ac",
+          "engel": "fd81b28dadaa",
+          "luroth": "0d70e21dd7a1",
+          "pierce": "2f607b58320c"
+        }
+      },
+      {
+        "b": 5,
+        "depth_R": 150,
+        "p": 29,
+        "r": 5,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "9bf6dcaebc0d",
+          "engel": "62b14c0ce9d6",
+          "luroth": "1872748024f9",
+          "pierce": "c126a04f6e93"
+        }
+      },
+      {
+        "b": 6,
+        "depth_R": 150,
+        "p": 29,
+        "r": 6,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "f31e8f39f13d",
+          "engel": "160d9ce31c4d",
+          "luroth": "6d6147f4d17a",
+          "pierce": "65d62f28ad6e"
+        }
+      },
+      {
+        "b": 7,
+        "depth_R": 150,
+        "p": 29,
+        "r": 7,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "0f3f0aca3e11",
+          "engel": "c9873a7a39ce",
+          "luroth": "2451039cd6c5",
+          "pierce": "94c15f6f28be"
+        }
+      },
+      {
+        "b": 8,
+        "depth_R": 150,
+        "p": 29,
+        "r": 8,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "7ee3b3ef30cf",
+          "engel": "58da870abbf1",
+          "luroth": "84650053c422",
+          "pierce": "3ffc2f449c45"
+        }
+      },
+      {
+        "b": 9,
+        "depth_R": 150,
+        "p": 29,
+        "r": 9,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "9b751306a573",
+          "engel": "ba3faf924c3b",
+          "luroth": "b8d320cfd925",
+          "pierce": "602cd20cd811"
+        }
+      },
+      {
+        "b": 10,
+        "depth_R": 150,
+        "p": 29,
+        "r": 10,
+        "regime": "canonical_irrational",
+        "terms_sha256_12": {
+          "continued_fraction": "7429d8dba87f",
+          "engel": "23ec05e8d1da",
+          "luroth": "d0e51dad554b",
+          "pierce": "4d0659c739bd"
+        }
+      }
+    ],
+    "primes": [
+      3,
+      5,
+      7,
+      11,
+      13,
+      17,
+      19,
+      23,
+      29
+    ],
+    "rational_count": 12,
+    "total_pairs": 81
+  },
   "wieferich_census": {
     "bases": [
       2,
