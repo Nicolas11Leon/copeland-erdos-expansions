@@ -7,6 +7,7 @@ mean vertical arc variation ArcTV, Model A carry lag-1 autocorrelation rho_1(c),
 3D 32^3 torus DFT/FFT peak-to-mean power ratio, and order-3 Bandt--Pompe
 normalized permutation entropy H_perm across 12 documented sequences.
 """
+
 from __future__ import annotations
 
 import cmath
@@ -136,6 +137,7 @@ def logistic_r4_exact_cdf(n: int = 2000, u0: str = "0.123456789") -> list[float]
 
 def collatz_rank_uniformized(n: int = 2000, start: int = 2) -> list[float]:
     """Compute total Collatz stopping times for m in [start, start + n) and rank-uniformize."""
+
     def stopping_time(m: int) -> int:
         steps = 0
         while m != 1:
@@ -211,7 +213,9 @@ def fft3d_peak_to_mean(xs: list[float], grid: int = 32) -> float:
 
     for iy in range(grid):
         for iz in range(grid):
-            col_f = _fft_1d_radix2([buf[ix * g2 + iy * grid + iz] for ix in range(grid)])
+            col_f = _fft_1d_radix2(
+                [buf[ix * g2 + iy * grid + iz] for ix in range(grid)]
+            )
             for ix in range(grid):
                 buf[ix * g2 + iy * grid + iz] = col_f[ix]
 
@@ -219,7 +223,9 @@ def fft3d_peak_to_mean(xs: list[float], grid: int = 32) -> float:
     return max(powers) / (sum(powers) / len(powers))
 
 
-def compute_diagnostics(xs: list[float]) -> tuple[float, float, float, float, float, float]:
+def compute_diagnostics(
+    xs: list[float],
+) -> tuple[float, float, float, float, float, float]:
     """Compute (p_KS, V_disk/pi, ArcTV, rho1(c), 3D FFT peak-to-mean, H_perm)."""
     n = len(xs)
     sxs = sorted(xs)
@@ -259,7 +265,9 @@ def compute_diagnostics(xs: list[float]) -> tuple[float, float, float, float, fl
         pat = tuple(sorted(range(3), key=lambda j: (xs[i + j], j)))
         counts[pat] = counts.get(pat, 0) + 1
     tot = n - 2
-    h_perm = -sum((cnt / tot) * math.log(cnt / tot) for cnt in counts.values()) / math.log(6.0)
+    h_perm = -sum(
+        (cnt / tot) * math.log(cnt / tot) for cnt in counts.values()
+    ) / math.log(6.0)
     return p_ks, v_disk, arc_tv, rho1_c, fft_ratio, h_perm
 
 

@@ -8,6 +8,7 @@ or scipy imports required). Section 6 performs a secondary differential cross-ch
 against `ceexp` under both default and `force_stdlib()` backends and verifies the
 committed `paper14_certificates.json` artifact.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,8 @@ import math
 import random
 import sys
 import time
-from decimal import Decimal, localcontext
+from dataclasses import dataclass
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 
@@ -129,30 +131,207 @@ def pure_cf_interval(lo: Fraction, hi: Fraction) -> list[int]:
     return out
 
 
+@dataclass(frozen=True)
+class DecimalInterval:
+    """Outward-rounded Decimal interval [lo, hi] at working precision `prec`."""
+
+    lo: Decimal
+    hi: Decimal
+    prec: int
+
+    def __post_init__(self) -> None:
+        if self.lo > self.hi:
+            raise ValueError(f"Invalid DecimalInterval: lo={self.lo} > hi={self.hi}")
+
+    @classmethod
+    def from_int(cls, n: int, prec: int) -> DecimalInterval:
+        d = Decimal(n)
+        return cls(d, d, prec)
+
+    @classmethod
+    def from_fraction(cls, fr: Fraction, prec: int) -> DecimalInterval:
+        num = Decimal(fr.numerator)
+        den = Decimal(fr.denominator)
+        with localcontext() as ctx:
+            ctx.prec = prec
+            ctx.rounding = ROUND_FLOOR
+            lo = num / den
+            ctx.rounding = ROUND_CEILING
+            hi = num / den
+        return cls(lo, hi, prec)
+
+    def _coerce(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        if isinstance(other, DecimalInterval):
+            return other
+        if isinstance(other, int):
+            return DecimalInterval.from_int(other, self.prec)
+        if isinstance(other, Fraction):
+            return DecimalInterval.from_fraction(other, self.prec)
+        raise TypeError(f"Unsupported operand type: {type(other)!r}")
+
+    def __neg__(self) -> DecimalInterval:
+        return DecimalInterval(-self.hi, -self.lo, self.prec)
+
+    def __add__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        b = self._coerce(other)
+        p = max(self.prec, b.prec)
+        with localcontext() as ctx:
+            ctx.prec = p
+            ctx.rounding = ROUND_FLOOR
+            lo = self.lo + b.lo
+            ctx.rounding = ROUND_CEILING
+            hi = self.hi + b.hi
+        return DecimalInterval(lo, hi, p)
+
+    def __radd__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        return self.__add__(other)
+
+    def __sub__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        b = self._coerce(other)
+        p = max(self.prec, b.prec)
+        with localcontext() as ctx:
+            ctx.prec = p
+            ctx.rounding = ROUND_FLOOR
+            lo = self.lo - b.hi
+            ctx.rounding = ROUND_CEILING
+            hi = self.hi - b.lo
+        return DecimalInterval(lo, hi, p)
+
+    def __rsub__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        return self._coerce(other).__sub__(self)
+
+    def __mul__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        b = self._coerce(other)
+        p = max(self.prec, b.prec)
+        with localcontext() as ctx:
+            ctx.prec = p
+            ctx.rounding = ROUND_FLOOR
+            lo = min(
+                self.lo * b.lo,
+                self.lo * b.hi,
+                self.hi * b.lo,
+                self.hi * b.hi,
+            )
+            ctx.rounding = ROUND_CEILING
+            hi = max(
+                self.lo * b.lo,
+                self.lo * b.hi,
+                self.hi * b.lo,
+                self.hi * b.hi,
+            )
+        return DecimalInterval(lo, hi, p)
+
+    def __rmul__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        return self.__mul__(other)
+
+    def __truediv__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        b = self._coerce(other)
+        if b.lo <= 0 <= b.hi:
+            raise ZeroDivisionError("Interval division by interval containing zero")
+        p = max(self.prec, b.prec)
+        with localcontext() as ctx:
+            ctx.prec = p
+            ctx.rounding = ROUND_FLOOR
+            lo = min(
+                self.lo / b.lo,
+                self.lo / b.hi,
+                self.hi / b.lo,
+                self.hi / b.hi,
+            )
+            ctx.rounding = ROUND_CEILING
+            hi = max(
+                self.lo / b.lo,
+                self.lo / b.hi,
+                self.hi / b.lo,
+                self.hi / b.hi,
+            )
+        return DecimalInterval(lo, hi, p)
+
+    def __rtruediv__(self, other: DecimalInterval | int | Fraction) -> DecimalInterval:
+        return self._coerce(other).__truediv__(self)
+
+    def pow_int(self, n: int) -> DecimalInterval:
+        if n == 0:
+            return DecimalInterval.from_int(1, self.prec)
+        if self.lo <= 0 and n < 0:
+            raise ZeroDivisionError("Negative power of interval containing <= 0")
+        if self.lo < 0 and n > 0:
+            res = DecimalInterval.from_int(1, self.prec)
+            for _ in range(n):
+                res = res * self
+            return res
+        with localcontext() as ctx:
+            ctx.prec = self.prec
+            if n > 0:
+                ctx.rounding = ROUND_FLOOR
+                lo = self.lo**n
+                ctx.rounding = ROUND_CEILING
+                hi = self.hi**n
+            else:
+                k = -n
+                ctx.rounding = ROUND_CEILING
+                hi_pow = self.hi**k
+                ctx.rounding = ROUND_FLOOR
+                lo_pow = self.lo**k
+                lo = Decimal(1) / hi_pow
+                ctx.rounding = ROUND_CEILING
+                hi = Decimal(1) / lo_pow
+        return DecimalInterval(lo, hi, self.prec)
+
+    def width(self) -> Decimal:
+        with localcontext() as ctx:
+            ctx.prec = self.prec
+            ctx.rounding = ROUND_CEILING
+            return self.hi - self.lo
+
+    def half_width(self) -> Decimal:
+        with localcontext() as ctx:
+            ctx.prec = self.prec
+            ctx.rounding = ROUND_CEILING
+            return (self.hi - self.lo) / Decimal(2)
+
+    def midpoint(self) -> Decimal:
+        with localcontext() as ctx:
+            ctx.prec = self.prec
+            return (self.lo + self.hi) / Decimal(2)
+
+    def overlaps(self, other: DecimalInterval) -> bool:
+        return max(self.lo, other.lo) <= min(self.hi, other.hi)
+
+
+def decimal_pi_interval(prec: int = 70) -> DecimalInterval:
+    """Rigorous Machin-formula interval for pi."""
+    work_prec = prec + 20
+    eps_stop = Decimal(10) ** (-(prec + 15))
+
+    def arctan_inv_iv(m: int) -> DecimalInterval:
+        total = DecimalInterval.from_int(0, work_prec)
+        m2 = m * m
+        m_pow = m
+        sign = 1
+        for k in range(2000):
+            den = (2 * k + 1) * m_pow
+            term_iv = DecimalInterval.from_fraction(Fraction(sign, den), work_prec)
+            term_abs = max(abs(term_iv.lo), abs(term_iv.hi))
+            if term_abs < eps_stop:
+                rem_iv = DecimalInterval(
+                    min(Decimal(0), term_iv.lo), max(Decimal(0), term_iv.hi), work_prec
+                )
+                return total + rem_iv
+            total = total + term_iv
+            m_pow *= m2
+            sign = -sign
+        raise RuntimeError(f"arctan_inv_iv({m}) failed to converge at prec={prec}")
+
+    return 4 * (4 * arctan_inv_iv(5) - arctan_inv_iv(239))
+
+
 def decimal_pi(prec: int = 70) -> Decimal:
     """Pure-Python Machin formula for pi to `prec` decimal digits."""
-    with localcontext() as ctx:
-        ctx.prec = prec + 14
-
-        def arctan_inv(m: int) -> Decimal:
-            m2 = m * m
-            term = Decimal(1) / Decimal(m)
-            total = term
-            k = 1
-            eps = Decimal(10) ** (-(prec + 10))
-            while True:
-                term = -term / Decimal(m2)
-                add = term / Decimal(2 * k + 1)
-                if abs(add) < eps:
-                    break
-                total += add
-                k += 1
-            return total
-
-        pi_val = Decimal(4) * (Decimal(4) * arctan_inv(5) - arctan_inv(239))
+    val = decimal_pi_interval(prec=prec).midpoint()
     with localcontext() as ctx:
         ctx.prec = prec
-        return +pi_val
+        return +val
 
 
 def decimal_sin(x: Decimal, prec: int = 70) -> Decimal:
@@ -172,24 +351,42 @@ def decimal_sin(x: Decimal, prec: int = 70) -> Decimal:
         return +total
 
 
+def decimal_ln_interval(x_iv: DecimalInterval, prec: int = 70) -> DecimalInterval:
+    """Rigorous natural logarithm interval for x >= 1 via 2*artanh((x-1)/(x+1))."""
+    if x_iv.lo < 1:
+        raise ValueError(f"decimal_ln_interval requires x >= 1, got lo={x_iv.lo}")
+    work_prec = max(x_iv.prec, prec + 20)
+    eps_stop = Decimal(10) ** (-(prec + 14))
+
+    def ln_point_iv(u: Decimal) -> DecimalInterval:
+        if u == 1:
+            return DecimalInterval.from_int(0, work_prec)
+        u_iv = DecimalInterval(u, u, work_prec)
+        y_iv = (u_iv - 1) / (u_iv + 1)
+        y2_iv = y_iv * y_iv
+        term_iv = y_iv
+        tot_iv = DecimalInterval.from_int(0, work_prec)
+        for k in range(3000):
+            with localcontext() as ctx:
+                ctx.prec = work_prec
+                ctx.rounding = ROUND_CEILING
+                tail_ub = (Decimal(2) * term_iv.hi) / (
+                    Decimal(2 * k + 1) * (Decimal(1) - y2_iv.hi)
+                )
+            if tail_ub < eps_stop:
+                return 2 * tot_iv + DecimalInterval(Decimal(0), tail_ub, work_prec)
+            tot_iv = tot_iv + term_iv / (2 * k + 1)
+            term_iv = term_iv * y2_iv
+        raise RuntimeError(f"decimal_ln_interval failed to converge for u={u}")
+
+    lo_iv = ln_point_iv(x_iv.lo)
+    hi_iv = ln_point_iv(x_iv.hi)
+    return DecimalInterval(lo_iv.lo, hi_iv.hi, work_prec)
+
+
 def decimal_ln(x: Decimal, prec: int = 70) -> Decimal:
     """Natural logarithm for x >= 1 via 2*artanh((x-1)/(x+1))."""
-    with localcontext() as ctx:
-        ctx.prec = prec + 14
-        y = (x - Decimal(1)) / (x + Decimal(1))
-        y2 = y * y
-        term = y
-        total = y
-        k = 1
-        eps = Decimal(10) ** (-(prec + 10))
-        while True:
-            term *= y2
-            add = term / Decimal(2 * k + 1)
-            if abs(add) < eps:
-                break
-            total += add
-            k += 1
-        val = Decimal(2) * total
+    val = decimal_ln_interval(DecimalInterval(x, x, prec + 20), prec=prec).midpoint()
     with localcontext() as ctx:
         ctx.prec = prec
         return +val
@@ -206,113 +403,243 @@ def build_bernoulli(max_even: int) -> list[Fraction]:
     return b_nums
 
 
-_BERNOULLI_CACHE = build_bernoulli(100)
+_BERNOULLI_CACHE = build_bernoulli(160)
+_ZETA_IV_CACHE: dict[tuple[int, int, int, int], DecimalInterval] = {}
+
+
+def decimal_zeta_interval(
+    s: int,
+    prec: int = 155,
+    n_cut: int = 200,
+    m_terms: int = 70,
+) -> DecimalInterval:
+    """Rigorous Euler--Maclaurin interval enclosure for Riemann zeta(s), integer s >= 2.
+
+    The remainder after `m_terms` Bernoulli terms is strictly bracketed between 0 and
+    the first omitted term. Raises RuntimeError if the remainder exceeds 10^-(prec+5).
+    """
+    cache_key = (s, prec, n_cut, m_terms)
+    cached = _ZETA_IV_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    if s < 2:
+        raise ValueError(f"decimal_zeta_interval requires integer s >= 2, got {s}")
+    if 2 * (m_terms + 1) >= len(_BERNOULLI_CACHE):
+        raise ValueError(f"m_terms={m_terms} exceeds _BERNOULLI_CACHE capacity")
+
+    work_prec = prec + 20
+    eps_req = Decimal(10) ** (-(prec + 5))
+    eps_stop = Decimal(10) ** (-(prec + 14))
+
+    if s * math.log10(2) > prec + 12:
+        tot = DecimalInterval.from_int(1, work_prec) + DecimalInterval.from_int(
+            2, work_prec
+        ).pow_int(-s)
+        with localcontext() as ctx:
+            ctx.prec = work_prec
+            ctx.rounding = ROUND_CEILING
+            tail_ub = (Decimal(3) ** (-s)) + (Decimal(3) ** (1 - s)) / Decimal(s - 1)
+        if tail_ub > eps_req:
+            raise RuntimeError(
+                f"decimal_zeta_interval(s={s}, prec={prec}) tail {tail_ub} exceeds 10^-{prec + 5}"
+            )
+        res = tot + DecimalInterval(Decimal(0), tail_ub, work_prec)
+        _ZETA_IV_CACHE[cache_key] = res
+        return res
+
+    if s * math.log10(n_cut) > prec + 12:
+        tot = DecimalInterval.from_int(0, work_prec)
+        for n in range(1, n_cut + 1):
+            tot = tot + DecimalInterval.from_int(n, work_prec).pow_int(-s)
+        with localcontext() as ctx:
+            ctx.prec = work_prec
+            ctx.rounding = ROUND_CEILING
+            tail_ub = (Decimal(n_cut) ** (1 - s)) / Decimal(s - 1)
+        if tail_ub > eps_req:
+            raise RuntimeError(
+                f"decimal_zeta_interval(s={s}, prec={prec}) tail {tail_ub} exceeds 10^-{prec + 5}"
+            )
+        res = tot + DecimalInterval(Decimal(0), tail_ub, work_prec)
+        _ZETA_IV_CACHE[cache_key] = res
+        return res
+
+    tot = DecimalInterval.from_int(0, work_prec)
+    for n in range(1, n_cut):
+        tot = tot + DecimalInterval.from_int(n, work_prec).pow_int(-s)
+    n_iv = DecimalInterval.from_int(n_cut, work_prec)
+    tot = tot + n_iv.pow_int(1 - s) / (s - 1) + n_iv.pow_int(-s) / 2
+
+    rising = s
+    fact = 2
+    n_pow = n_iv.pow_int(-(s + 1))
+    inv_n2 = n_iv.pow_int(-2)
+    for k in range(1, m_terms + 2):
+        b2k_iv = DecimalInterval.from_fraction(_BERNOULLI_CACHE[2 * k], work_prec)
+        term_iv = ((b2k_iv * rising) / fact) * n_pow
+        term_abs = max(abs(term_iv.lo), abs(term_iv.hi))
+        if k == m_terms + 1 or term_abs < eps_stop:
+            if term_abs > eps_req:
+                raise RuntimeError(
+                    f"decimal_zeta_interval(s={s}, prec={prec}, n_cut={n_cut}, m_terms={m_terms}) "
+                    f"remainder {term_abs} exceeds 10^-{prec + 5}"
+                )
+            rem_iv = DecimalInterval(
+                min(Decimal(0), term_iv.lo), max(Decimal(0), term_iv.hi), work_prec
+            )
+            res = tot + rem_iv
+            _ZETA_IV_CACHE[cache_key] = res
+            return res
+        tot = tot + term_iv
+        rising *= (s + 2 * k - 1) * (s + 2 * k)
+        n_pow = n_pow * inv_n2
+        fact *= (2 * k + 1) * (2 * k + 2)
+
+    raise RuntimeError("Unreachable state in decimal_zeta_interval")
 
 
 def decimal_zeta(s: int, prec: int = 155) -> Decimal:
-    """High-precision Riemann zeta(s) for integer s >= 2 via Euler--Maclaurin."""
-    if s >= 550:
-        with localcontext() as ctx:
-            ctx.prec = prec
-            return Decimal(1) + Decimal(2) ** (-s)
-    n_cut = 90
-    m_terms = 45
-    with localcontext() as ctx:
-        ctx.prec = prec + 15
-        eps = Decimal(10) ** (-(prec + 12))
-        if s * math.log10(n_cut) > prec + 12:
-            tot = Decimal(1)
-            for n in range(2, n_cut + 1):
-                add = Decimal(n) ** (-s)
-                tot += add
-                if add < eps:
-                    break
-        else:
-            tot = sum(Decimal(n) ** (-s) for n in range(1, n_cut))
-            tot += Decimal(n_cut) ** (1 - s) / Decimal(s - 1)
-            tot += Decimal(n_cut) ** (-s) / Decimal(2)
-            rising = Decimal(s)
-            inv_n2 = Decimal(n_cut) ** (-2)
-            n_pow = Decimal(n_cut) ** (-(s + 1))
-            fact = 2
-            for k in range(1, m_terms + 1):
-                b2k = Decimal(_BERNOULLI_CACHE[2 * k].numerator) / Decimal(
-                    _BERNOULLI_CACHE[2 * k].denominator
-                )
-                term = (b2k / Decimal(fact)) * rising * n_pow
-                tot += term
-                if abs(term) < eps:
-                    break
-                rising *= Decimal(s + 2 * k - 1) * Decimal(s + 2 * k)
-                n_pow *= inv_n2
-                fact *= (2 * k + 1) * (2 * k + 2)
+    """High-precision Riemann zeta(s) for integer s >= 2 via rigorous Euler--Maclaurin."""
+    val = decimal_zeta_interval(s, prec=prec).midpoint()
     with localcontext() as ctx:
         ctx.prec = prec
-        return +tot
+        return +val
 
 
-def compute_closed_form_constants(prec: int = 155) -> dict[str, Decimal]:
-    """Evaluate V_d(P) (d=2..5), D_poly(P>=3), D_poly(Z>=3), D_poly(sq>=4), and Sum_Ach 1/n."""
-    mu = sieve_mobius(550)
+def prime_zeta_interval(
+    s: int,
+    mu: list[int],
+    prec: int = 175,
+    n_cut: int = 200,
+    m_terms: int = 70,
+) -> DecimalInterval:
+    """Rigorous interval for P(s) = sum_{k>=1} (mu(k)/k) * ln(zeta(ks)) with tail bound."""
+    work_prec = prec + 20
+    tot = DecimalInterval.from_int(0, work_prec)
+    k_max = 0
+    for k in range(1, len(mu)):
+        if k * s > 620:
+            break
+        k_max = k
+        if mu[k] == 0:
+            continue
+        zk_iv = decimal_zeta_interval(
+            k * s, prec=prec + 10, n_cut=n_cut, m_terms=m_terms
+        )
+        ln_iv = decimal_ln_interval(zk_iv, prec=prec + 10)
+        tot = tot + ln_iv * Fraction(mu[k], k)
+
+    # Tail bound: |sum_{k > k_max} (mu(k)/k) * ln(zeta(ks))| <= sum_{k > k_max} (3/k) * 2^{-ks}
+    # <= 3 / ((k_max + 1) * (1 - 2^{-s})) * 2^{-(k_max + 1)*s}
     with localcontext() as ctx:
-        ctx.prec = prec + 15
-        pi_d = decimal_pi(prec + 10)
-        two_pi = Decimal(2) * pi_d
+        ctx.prec = work_prec
+        ctx.rounding = ROUND_CEILING
+        tail_ub = (Decimal(3) * (Decimal(2) ** (-(k_max + 1) * s))) / (
+            Decimal(k_max + 1) * (Decimal(1) - Decimal(2) ** (-s))
+        )
+    return tot + DecimalInterval(-tail_ub, tail_ub, work_prec)
 
-        def prime_zeta(s: int) -> Decimal:
-            tot = Decimal(0)
-            for k in range(1, 551):
-                if mu[k] == 0:
-                    continue
-                ks = k * s
-                if ks > 550:
-                    break
-                zk = decimal_zeta(ks, prec + 10)
-                tot += (Decimal(mu[k]) / Decimal(k)) * decimal_ln(zk, prec + 10)
-            return tot
 
-        v2 = pi_d * prime_zeta(2)
-        v3 = (Decimal(4) / Decimal(3)) * pi_d * prime_zeta(3)
-        v4 = (Decimal(1) / Decimal(2)) * pi_d * pi_d * prime_zeta(4)
-        v5 = (Decimal(8) / Decimal(15)) * pi_d * pi_d * prime_zeta(5)
+def compute_closed_form_intervals(
+    prec: int = 175,
+    n_cut: int = 200,
+    m_terms: int = 70,
+) -> dict[str, DecimalInterval]:
+    """Evaluate rigorous intervals for V_d(P) (d=2..5), D_poly, and Sum_Ach 1/n."""
+    mu = sieve_mobius(650)
+    work_prec = prec + 20
+    pi_iv = decimal_pi_interval(prec + 10)
+    two_pi_iv = 2 * pi_iv
 
-        d_p3 = Decimal(0)
-        d_z3 = Decimal(0)
-        d_sq = Decimal(0)
-        eps = Decimal(10) ** (-(prec + 8))
-        for m in range(1, 120):
-            coeff = ((-1) ** (m - 1)) * (two_pi ** (2 * m)) / Decimal(math.factorial(2 * m + 1))
-            if abs(coeff) < eps:
-                break
-            pm = prime_zeta(2 * m) - Decimal(2) ** (-2 * m)
-            z2m = decimal_zeta(2 * m, prec + 10)
-            z4m = decimal_zeta(4 * m, prec + 10)
-            d_p3 += coeff * pm
-            d_z3 += coeff * (z2m - Decimal(1) - Decimal(2) ** (-2 * m))
-            d_sq += coeff * (z4m - Decimal(1))
+    v2 = pi_iv * prime_zeta_interval(2, mu, prec=prec, n_cut=n_cut, m_terms=m_terms)
+    v3 = (
+        Fraction(4, 3)
+        * pi_iv
+        * prime_zeta_interval(3, mu, prec=prec, n_cut=n_cut, m_terms=m_terms)
+    )
+    v4 = (
+        Fraction(1, 2)
+        * pi_iv.pow_int(2)
+        * prime_zeta_interval(4, mu, prec=prec, n_cut=n_cut, m_terms=m_terms)
+    )
+    v5 = (
+        Fraction(8, 15)
+        * pi_iv.pow_int(2)
+        * prime_zeta_interval(5, mu, prec=prec, n_cut=n_cut, m_terms=m_terms)
+    )
 
-        z2 = pi_d * pi_d / Decimal(6)
-        z3 = decimal_zeta(3, prec + 10)
-        z6 = (pi_d**6) / Decimal(945)
-        ach = z2 * z3 / z6 - Decimal(1)
-        for k in range(2, 530):
-            if mu[k] != 0:
-                ach += Decimal(mu[k]) * (decimal_zeta(k, prec + 10) - Decimal(1))
+    d_p3 = DecimalInterval.from_int(0, work_prec)
+    d_z3 = DecimalInterval.from_int(0, work_prec)
+    d_sq = DecimalInterval.from_int(0, work_prec)
+    eps_stop = Decimal(10) ** (-(prec + 12))
+    two_pi_2 = two_pi_iv.pow_int(2)
+    pow_2pi = two_pi_2
+    fact = 6  # (2*1 + 1)!
+    sign = 1
+    for m in range(1, 140):
+        coeff_iv = (pow_2pi * sign) / fact
+        coeff_abs = max(abs(coeff_iv.lo), abs(coeff_iv.hi))
+        if m >= 10 and coeff_abs < eps_stop:
+            tail_ub = Decimal(2) * coeff_abs
+            rem_iv = DecimalInterval(-tail_ub, tail_ub, work_prec)
+            d_p3 = d_p3 + rem_iv
+            d_z3 = d_z3 + rem_iv
+            d_sq = d_sq + rem_iv
+            break
+        pm_iv = prime_zeta_interval(
+            2 * m, mu, prec=prec, n_cut=n_cut, m_terms=m_terms
+        ) - Fraction(1, 1 << (2 * m))
+        z2m_iv = decimal_zeta_interval(
+            2 * m, prec=prec + 10, n_cut=n_cut, m_terms=m_terms
+        )
+        z4m_iv = decimal_zeta_interval(
+            4 * m, prec=prec + 10, n_cut=n_cut, m_terms=m_terms
+        )
+        d_p3 = d_p3 + coeff_iv * pm_iv
+        d_z3 = d_z3 + coeff_iv * (z2m_iv - 1 - Fraction(1, 1 << (2 * m)))
+        d_sq = d_sq + coeff_iv * (z4m_iv - 1)
+        pow_2pi = pow_2pi * two_pi_2
+        fact *= (2 * m + 2) * (2 * m + 3)
+        sign = -sign
+    else:
+        raise RuntimeError("D_poly series failed to converge")
 
+    z2_iv = pi_iv.pow_int(2) / 6
+    z3_iv = decimal_zeta_interval(3, prec=prec + 10, n_cut=n_cut, m_terms=m_terms)
+    z6_iv = pi_iv.pow_int(6) / 945
+    ach_iv = (z2_iv * z3_iv) / z6_iv - 1
+    k_ach_max = 620
+    for k in range(2, k_ach_max + 1):
+        if mu[k] != 0:
+            zk_iv = decimal_zeta_interval(
+                k, prec=prec + 10, n_cut=n_cut, m_terms=m_terms
+            )
+            ach_iv = ach_iv + mu[k] * (zk_iv - 1)
+    with localcontext() as ctx:
+        ctx.prec = work_prec
+        ctx.rounding = ROUND_CEILING
+        ach_tail = Decimal(6) * (Decimal(2) ** (-(k_ach_max + 1)))
+    ach_iv = ach_iv + DecimalInterval(-ach_tail, ach_tail, work_prec)
+
+    return {
+        "V2_primes": v2,
+        "V3_primes": v3,
+        "V4_primes": v4,
+        "V5_primes": v5,
+        "D_poly_odd_primes": d_p3,
+        "D_poly_integers_ge3": d_z3,
+        "D_poly_squares_ge4": d_sq,
+        "achilles_reciprocal_sum": ach_iv,
+    }
+
+
+def compute_closed_form_constants(prec: int = 175) -> dict[str, Decimal]:
+    """Evaluate V_d(P) (d=2..5), D_poly(P>=3), D_poly(Z>=3), D_poly(sq>=4), and Sum_Ach 1/n."""
+    ivs = compute_closed_form_intervals(prec=prec)
     out: dict[str, Decimal] = {}
     with localcontext() as ctx:
         ctx.prec = prec
-        for k_name, val in [
-            ("V2_primes", v2),
-            ("V3_primes", v3),
-            ("V4_primes", v4),
-            ("V5_primes", v5),
-            ("D_poly_odd_primes", d_p3),
-            ("D_poly_integers_ge3", d_z3),
-            ("D_poly_squares_ge4", d_sq),
-            ("achilles_reciprocal_sum", ach),
-        ]:
-            out[k_name] = +val
+        for name, iv in ivs.items():
+            out[name] = +iv.midpoint()
     return out
 
 
@@ -321,7 +648,9 @@ def compute_closed_form_constants(prec: int = 155) -> dict[str, Decimal]:
 # =============================================================================
 
 
-def _cut_vectors_of_graph(num_vertices: int, edges: list[tuple[int, int]]) -> set[tuple[int, ...]]:
+def _cut_vectors_of_graph(
+    num_vertices: int, edges: list[tuple[int, int]]
+) -> set[tuple[int, ...]]:
     """Return all cut vectors in {0, 1}^{|E|} of a graph on {0, ..., num_vertices-1}."""
     cuts: set[tuple[int, ...]] = set()
     for bits in itertools.product((0, 1), repeat=num_vertices - 1):
@@ -331,7 +660,9 @@ def _cut_vectors_of_graph(num_vertices: int, edges: list[tuple[int, int]]) -> se
 
 
 def verify_section_1_polytopes(primes: list[int]) -> None:
-    print("[1/6] Verifying F_2 Demihypercubes, Hub-Join Sharpness (6,10,15), & Cut Polytopes CUT(K_{1,1,k})...")
+    print(
+        "[1/6] Verifying F_2 Demihypercubes, Hub-Join Sharpness (6,10,15), & Cut Polytopes CUT(K_{1,1,k})..."
+    )
 
     # 1a. Odd corner-simplex disjointness & demihypercube volumes s=2..6
     expected_demi = {
@@ -392,7 +723,8 @@ def verify_section_1_polytopes(primes: list[int]) -> None:
     odd_primes = [p for p in primes if p > 31][:1500]
     bad_hub = (6, 10, 15, 60, 90)
     bad_corners = {
-        tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bad_hub) for p in odd_primes
+        tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bad_hub)
+        for p in odd_primes
     }
     assert len(bad_corners) == 4, len(bad_corners)
     assert all((c[0] ^ c[1] ^ c[2]) == 0 for c in bad_corners)
@@ -417,7 +749,8 @@ def verify_section_1_polytopes(primes: list[int]) -> None:
     corner_sets: dict[tuple[int, ...], set[tuple[int, ...]]] = {}
     for bases, exp_corners in base_specs:
         corners = {
-            tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bases) for p in odd_primes
+            tuple(0 if pow(b, (p - 1) // 2, p) == 1 else 1 for b in bases)
+            for p in odd_primes
         }
         assert len(corners) == exp_corners, (bases, len(corners), exp_corners)
         corner_sets[bases] = corners
@@ -445,10 +778,16 @@ def verify_section_1_polytopes(primes: list[int]) -> None:
         3: (2, 3, 5, 7, 6, 10, 14),
     }
     for k, bases in hub_tuples.items():
-        k11k_edges = [(0, 1)] + [(0, j) for j in range(2, k + 2)] + [(1, j) for j in range(2, k + 2)]
+        k11k_edges = (
+            [(0, 1)]
+            + [(0, j) for j in range(2, k + 2)]
+            + [(1, j) for j in range(2, k + 2)]
+        )
         assert corner_sets[bases] == _cut_vectors_of_graph(k + 2, k11k_edges), k
 
-    print("  OK: Demihypercubes, Hub-Join sharpness (6,10,15), CUT(C_s), and CUT(K_{1,1,k}) (k=1..3) verified.")
+    print(
+        "  OK: Demihypercubes, Hub-Join sharpness (6,10,15), CUT(C_s), and CUT(K_{1,1,k}) (k=1..3) verified."
+    )
 
 
 # =============================================================================
@@ -505,11 +844,15 @@ def verify_section_2_borwein(
     om: list[int],
     closed_forms: dict[str, Decimal],
 ) -> dict[str, Fraction]:
-    print("[2/6] Verifying Exact Borwein Integrals, Corner-Simplex Identity, & Eternal Families...")
+    print(
+        "[2/6] Verifying Exact Borwein Integrals, Corner-Simplex Identity, & Eternal Families..."
+    )
 
     # 2a. Classic Borwein-Borwein (2001) control
     classic = exact_borwein_ratio([3, 5, 7, 9, 11, 13, 15])
-    assert classic == Fraction(467807924713440738696537864469, 467807924720320453655260875000)
+    assert classic == Fraction(
+        467807924713440738696537864469, 467807924720320453655260875000
+    )
 
     # 2b. All primes starting at 2: breaks at p_3 = 5 with exact deficit 1/21600
     assert exact_borwein_ratio([2, 3]) == 1
@@ -560,10 +903,14 @@ def verify_section_2_borwein(
         pi_d = decimal_pi(60)
         z3 = decimal_zeta(3, 60)
         pow_exact = (Decimal(315) * z3) / (Decimal(2) * (pi_d**4)) - Decimal(1)
-        assert abs(pow_exact - Decimal("0.9435964368207592050570703626")) < Decimal("1e-26")
+        assert abs(pow_exact - Decimal("0.9435964368207592050570703626")) < Decimal(
+            "1e-26"
+        )
 
     #     (ii) Factorials n! >= 2: e - 2
-    e_sum = sum(Fraction(1, math.factorial(n)) for n in range(2, 25)) + Fraction(2, math.factorial(25))
+    e_sum = sum(Fraction(1, math.factorial(n)) for n in range(2, 25)) + Fraction(
+        2, math.factorial(25)
+    )
     assert e_sum < Fraction(72, 100) < 1
 
     #     (iii) Squares n^2 >= 4: pi^2/6 - 1
@@ -613,10 +960,14 @@ def verify_section_2_borwein(
 # =============================================================================
 
 
-def _linear_fixed_point_stats(alpha_int: int, scale: int, n: int) -> tuple[float, float, float]:
+def _linear_fixed_point_stats(
+    alpha_int: int, scale: int, n: int
+) -> tuple[float, float, float]:
     """Compute (V_disk/pi, ArcTV, rho1(c)) for {k * alpha} in exact integer arithmetic."""
     xs = [((k * alpha_int) % scale) / float(scale) for k in range(1, n + 1)]
-    v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n - 1)) / (n - 1)
+    v_disk = sum(
+        (xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n - 1)
+    ) / (n - 1)
     arc_tv = sum(abs(xs[i + 1] - xs[i]) for i in range(n - 1)) / (n - 1)
     r = 0
     cs: list[int] = []
@@ -635,10 +986,14 @@ def _linear_fixed_point_stats(alpha_int: int, scale: int, n: int) -> tuple[float
     return v_disk, arc_tv, rho1_c
 
 
-def _quadratic_fixed_point_stats(alpha_int: int, scale: int, n: int) -> tuple[float, float, float]:
+def _quadratic_fixed_point_stats(
+    alpha_int: int, scale: int, n: int
+) -> tuple[float, float, float]:
     """Compute (V_disk/pi, ArcTV, rho1(c)) for {k^2 * alpha} in exact integer arithmetic."""
     xs = [((k * k * alpha_int) % scale) / float(scale) for k in range(1, n + 1)]
-    v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n - 1)) / (n - 1)
+    v_disk = sum(
+        (xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n - 1)
+    ) / (n - 1)
     arc_tv = sum(abs(xs[i + 1] - xs[i]) for i in range(n - 1)) / (n - 1)
     r = 0
     cs: list[int] = []
@@ -658,7 +1013,9 @@ def _quadratic_fixed_point_stats(alpha_int: int, scale: int, n: int) -> tuple[fl
 
 
 def verify_section_3_anti_randomness(primes: list[int]) -> None:
-    print("[3/6] Verifying Exact E^tr/MSSD Identity, LO-S Prime Bias, Weyl Theorems, & CSV Reproducibility...")
+    print(
+        "[3/6] Verifying Exact E^tr/MSSD Identity, LO-S Prime Bias, Weyl Theorems, & CSV Reproducibility..."
+    )
 
     # 3a. Exact zero-error identity V_disk/pi == E_N^{tr}[X^2] - (1/6) MSSD_N
     n_seq = 1000
@@ -673,15 +1030,24 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
         "N2_inv_p": [pow(pow(2, -1, p), p, p) / p for p in odd_p[:n_seq]],
         "N2_half_p": [pow(2, (p - 1) // 2, p) / p for p in odd_p[:n_seq]],
         "sqrt_achilles": [sqrt_f(a) for a in achilles[:n_seq]],
-        "weyl_phi": [(k * ((1.0 + math.sqrt(5.0)) / 2.0)) % 1.0 for k in range(1, n_seq + 1)],
+        "weyl_phi": [
+            (k * ((1.0 + math.sqrt(5.0)) / 2.0)) % 1.0 for k in range(1, n_seq + 1)
+        ],
     }
 
     for name, xs in seqs.items():
         m = len(xs)
-        v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(m - 1)) / (m - 1)
+        v_disk = sum(
+            (xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0
+            for i in range(m - 1)
+        ) / (m - 1)
         e_tr = (sum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (m - 1)
         mssd = sum((xs[i + 1] - xs[i]) ** 2 for i in range(m - 1)) / (m - 1)
-        assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14, (name, v_disk, e_tr - mssd / 6.0)
+        assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14, (
+            name,
+            v_disk,
+            e_tr - mssd / 6.0,
+        )
         if name == "N2_inv_p":
             assert abs(v_disk - 0.25) < 2e-3
         elif name == "sqrt_achilles":
@@ -692,10 +1058,15 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
     for n_los in (2000, 50000, 100000):
         ps = odd_p[:n_los]
         xs = [pow(2, (p - 1) // 2, p) / p for p in ps]
-        v_disk = sum((xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0 for i in range(n_los - 1)) / (n_los - 1)
+        v_disk = sum(
+            (xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0
+            for i in range(n_los - 1)
+        ) / (n_los - 1)
         mu = sum(xs) / n_los
         var = sum(x * x for x in xs) / n_los - mu * mu
-        rho1 = (sum((xs[i] - mu) * (xs[i + 1] - mu) for i in range(n_los - 1)) / (n_los - 1)) / var
+        rho1 = (
+            sum((xs[i] - mu) * (xs[i + 1] - mu) for i in range(n_los - 1)) / (n_los - 1)
+        ) / var
         e_tr = (sum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (n_los - 1)
         mssd = sum((xs[i + 1] - xs[i]) ** 2 for i in range(n_los - 1)) / (n_los - 1)
         assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14
@@ -744,7 +1115,9 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
         cs_ce.append(c)
     mc_ce = sum(cs_ce) / n_ce
     vc_ce = sum((c - mc_ce) ** 2 for c in cs_ce) / n_ce
-    even_cov = sum((cs_ce[i] - mc_ce) * (cs_ce[i + 1] - mc_ce) for i in range(0, n_ce - 1, 2)) / (n_ce // 2)
+    even_cov = sum(
+        (cs_ce[i] - mc_ce) * (cs_ce[i + 1] - mc_ce) for i in range(0, n_ce - 1, 2)
+    ) / (n_ce // 2)
     assert abs((even_cov / vc_ce) - (-1.0)) < 0.02
     assert abs((arc_pair / (n_ce // 2)) - 0.5) < 0.01
 
@@ -764,7 +1137,9 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
     mc = sum(cs_mc) / m_mc
     vc = sum((c - mc) ** 2 for c in cs_mc) / m_mc
     for lag, target in [(1, -1.0 / 3.0), (2, 0.0), (3, 0.0)]:
-        cov = sum((cs_mc[i] - mc) * (cs_mc[i + lag] - mc) for i in range(m_mc - lag)) / (m_mc - lag)
+        cov = sum(
+            (cs_mc[i] - mc) * (cs_mc[i + lag] - mc) for i in range(m_mc - lag)
+        ) / (m_mc - lag)
         assert abs((cov / vc) - target) < 0.015
 
     # 3e. Exact 3D torus plane relations for {k^2 * phi} and RANDU
@@ -799,11 +1174,17 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
     assert CSV_PATH.is_file(), f"Missing committed CSV: {CSV_PATH}"
     expected_csv = antirandom_table.render_csv(antirandom_table.build_antirandom_rows())
     actual_csv = CSV_PATH.read_text(encoding="utf-8")
-    assert actual_csv == expected_csv, "paper14_antirandom_table.csv does not match deterministic generator"
+    assert actual_csv == expected_csv, (
+        "paper14_antirandom_table.csv does not match deterministic generator"
+    )
     csv_sha = hashlib.sha256(actual_csv.encode("utf-8")).hexdigest()
-    assert csv_sha == "a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856", csv_sha
+    assert (
+        csv_sha == "a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856"
+    ), csv_sha
 
-    print("  OK: E^tr/MSSD, LO-S bias, linear/quadratic Weyl theorems, 3D planes, & CSV sha256 verified.")
+    print(
+        "  OK: E^tr/MSSD, LO-S bias, linear/quadratic Weyl theorems, 3D planes, & CSV sha256 verified."
+    )
 
 
 # =============================================================================
@@ -861,9 +1242,16 @@ def verify_section_4_polygon_locking(
         assert abs(rem_exact - Decimal("0.1469946203")) < Decimal("1e-9"), rem_exact
 
         # Verify closed forms to >= 25 digits
-        assert abs(closed_forms["D_poly_odd_primes"] - Decimal("1.15914256051465448527528759")) < Decimal("1e-25")
-        assert abs(closed_forms["D_poly_integers_ge3"] - Decimal("2.36097130234127516362559286")) < Decimal("1e-25")
-        assert abs(closed_forms["D_poly_squares_ge4"] - Decimal("0.49161317055905920160683273")) < Decimal("1e-25")
+        assert abs(
+            closed_forms["D_poly_odd_primes"] - Decimal("1.15914256051465448527528759")
+        ) < Decimal("1e-25")
+        assert abs(
+            closed_forms["D_poly_integers_ge3"]
+            - Decimal("2.36097130234127516362559286")
+        ) < Decimal("1e-25")
+        assert abs(
+            closed_forms["D_poly_squares_ge4"] - Decimal("0.49161317055905920160683273")
+        ) < Decimal("1e-25")
 
     # Verify slip counts on integers (3), semiprimes up to 3*10^6 (1), squares (1)
     def check_family_slips(
@@ -890,7 +1278,11 @@ def verify_section_4_polygon_locking(
             if c == 0:
                 slips.append((idx, n))
         tb = (2.0 * math.pi**2 / 3.0) / seq[-1]
-        assert math.ceil(tot) == math.ceil(tot + tb) == expected_ceil, (tot, tot + tb, expected_ceil)
+        assert math.ceil(tot) == math.ceil(tot + tb) == expected_ceil, (
+            tot,
+            tot + tb,
+            expected_ceil,
+        )
         assert slips == expected_slips, (slips, expected_slips)
         return tot, tot + tb
 
@@ -925,7 +1317,9 @@ def verify_section_4_polygon_locking(
 
 
 def verify_section_5_geometric_feedback(primes: list[int]) -> None:
-    print("[5/6] Verifying Pythagorean Prime-Area 24-Divisibility & Modular Feedback...")
+    print(
+        "[5/6] Verifying Pythagorean Prime-Area 24-Divisibility & Modular Feedback..."
+    )
     odd_p = [p for p in primes if p >= 5][:400]
     g_all = 0
     eq2_2 = 0
@@ -938,7 +1332,9 @@ def verify_section_5_geometric_feedback(primes: list[int]) -> None:
             eq2_2 += 1
     assert g_all == 24
     assert eq2_2 / (len(odd_p) - 1) < 0.03
-    print(f"  OK: 24 | p_n p_{{n+1}}(p_{{n+1}}^2 - p_n^2) for 399 pairs (gcd=24); collapse {eq2_2}/{len(odd_p)-1}.")
+    print(
+        f"  OK: 24 | p_n p_{{n+1}}(p_{{n+1}}^2 - p_n^2) for 399 pairs (gcd=24); collapse {eq2_2}/{len(odd_p) - 1}."
+    )
 
 
 # =============================================================================
@@ -946,9 +1342,83 @@ def verify_section_5_geometric_feedback(primes: list[int]) -> None:
 # =============================================================================
 
 
+def verify_unit_zeta_and_intervals(
+    primes: list[int],
+    closed_form_ivs: dict[str, DecimalInterval],
+) -> dict[str, dict[str, object]]:
+    """Unit tests for zeta(2,4,6) to 150 digits, stopping error, and independent consistency."""
+    print(
+        "[0/6] Running unit tests for rigorous Euler--Maclaurin zeta & interval consistency..."
+    )
+    pi_iv = decimal_pi_interval(prec=165)
+    expected_zeta = {
+        2: pi_iv.pow_int(2) / 6,
+        4: pi_iv.pow_int(4) / 90,
+        6: pi_iv.pow_int(6) / 945,
+    }
+    tol_150 = Decimal("1e-150")
+    for s_even, ex_iv in expected_zeta.items():
+        z_iv = decimal_zeta_interval(s_even, prec=160)
+        assert z_iv.overlaps(ex_iv), (
+            f"zeta({s_even}) interval does not overlap pi^{s_even} identity"
+        )
+        with localcontext() as ctx:
+            ctx.prec = 180
+            diff = abs(z_iv.midpoint() - ex_iv.midpoint())
+        assert diff < tol_150, f"zeta({s_even}) error {diff} >= 1e-150"
+
+    # Rigorous stopping check: insufficient parameters must raise RuntimeError
+    try:
+        decimal_zeta_interval(2, prec=160, n_cut=10, m_terms=5)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError(
+            "Expected RuntimeError when Euler-Maclaurin remainder exceeds 10^-(prec+5)"
+        )
+
+    # Independent prime-zeta consistency: Mobius-log interval vs direct prime sum + integral tail
+    mu = sieve_mobius(650)
+    p_max = primes[-1]
+    for s in (2, 3, 4, 5):
+        pz_iv = prime_zeta_interval(s, mu, prec=175)
+        with localcontext() as ctx:
+            ctx.prec = 40
+            ctx.rounding = ROUND_FLOOR
+            s_lo = sum(Decimal(1) / (Decimal(p) ** s) for p in primes)
+            ctx.rounding = ROUND_CEILING
+            s_hi = sum(Decimal(1) / (Decimal(p) ** s) for p in primes)
+            tail_ub = (Decimal(p_max) ** (1 - s)) / Decimal(s - 1)
+            direct_hi = s_hi + tail_ub
+        assert pz_iv.hi >= s_lo and pz_iv.lo <= direct_hi, (
+            f"P({s}) inconsistent with direct prime sum"
+        )
+
+    # Independent closed-form consistency via alternative Euler-Maclaurin cutoff (n_cut=240, m_terms=75)
+    alt_ivs = compute_closed_form_intervals(prec=175, n_cut=240, m_terms=75)
+    indep_refs: dict[str, dict[str, object]] = {}
+    for label, iv in closed_form_ivs.items():
+        alt_iv = alt_ivs[label]
+        assert iv.overlaps(alt_iv), f"Independent EM interval mismatch for {label}"
+        assert iv.width() < tol_150, (
+            f"Bracket width too large for {label}: {iv.width()}"
+        )
+        indep_refs[label] = {
+            "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+            "value_approx": f"{alt_iv.midpoint():.20f}",
+            "overlaps_bracket": True,
+        }
+
+    print(
+        "  OK: zeta(2,4,6) verified to >=150 digits, stopping guard tested, and all 8 intervals cross-checked."
+    )
+    return indep_refs
+
+
 def build_certificates(
-    closed_forms: dict[str, Decimal],
+    closed_form_ivs: dict[str, DecimalInterval],
     borwein_deficits: dict[str, Fraction],
+    indep_refs: dict[str, dict[str, object]],
 ) -> dict[str, object]:
     """Build deterministic `ceexp` strict-maximal certificates across both backends."""
     repo_src = Path(__file__).resolve().parents[2] / "src"
@@ -974,22 +1444,24 @@ def build_certificates(
             "continued_fraction": c_std.to_dict(),
         }
 
-    # 120-digit rational brackets for fractional parts {x} of transcendental/zeta constants
-    with localcontext() as ctx:
-        ctx.prec = 155
-        frac_specs: list[tuple[str, str, str]] = []
-        for label, val in closed_forms.items():
-            frac_part = val - int(val)
-            digits = f"{frac_part:.120f}".split(".")[1]
-            frac_specs.append((label, f"{val:.20f}", digits))
+    # Rigorous outward-rounded rational brackets for fractional parts {x}
+    for label, iv in closed_form_ivs.items():
+        ip_lo = int(iv.lo)
+        ip_hi = int(iv.hi)
+        assert ip_lo == ip_hi, (
+            f"Interval crosses integer boundary for {label}: [{iv.lo}, {iv.hi}]"
+        )
+        with localcontext() as ctx:
+            ctx.prec = iv.prec + 5
+            ctx.rounding = ROUND_FLOOR
+            lo_dec = iv.lo - ip_lo
+            ctx.rounding = ROUND_CEILING
+            hi_dec = iv.hi - ip_lo
+        lo = Fraction(lo_dec)
+        hi = Fraction(hi_dec)
+        assert Fraction(0) <= lo < hi < Fraction(1), (label, lo, hi)
 
-    for label, approx_str, digits in frac_specs:
-        den = 10 ** len(digits)
-        num = int(digits)
-        lo = Fraction(max(0, num - 1), den)
-        hi = Fraction(num + 1, den)
         oracle_cf = tuple(pure_cf_interval(lo, hi))
-
         cf_def = certify_rational_interval("continued_fraction", lo, hi)
         lu_def = certify_rational_interval("luroth", lo, hi)
         assert verify_certificate(cf_def, strict_maximal=True).ok
@@ -1007,8 +1479,11 @@ def build_certificates(
 
         terms = cf_std.terms
         khinchin = math.exp(sum(math.log(t) for t in terms[1:]) / (len(terms) - 1))
+        approx_str = f"{iv.midpoint():.20f}"
         certs_out[label] = {
             "value_approx": approx_str,
+            "bracket_half_width": f"{iv.half_width():.3e}",
+            "independent_reference": indep_refs[label],
             "cf_len": len(terms),
             "lu_len": len(lu_std.terms),
             "lu_over_cf": round(len(lu_std.terms) / len(terms), 4),
@@ -1025,23 +1500,28 @@ def build_certificates(
 
 
 def verify_section_6_ceexp_crosscheck(
-    closed_forms: dict[str, Decimal],
+    closed_form_ivs: dict[str, DecimalInterval],
     borwein_deficits: dict[str, Fraction],
+    indep_refs: dict[str, dict[str, object]],
     write_certs: bool = False,
 ) -> None:
-    print("[6/6] Secondary differential cross-check against `ceexp` & JSON certificate gate...")
+    print(
+        "[6/6] Secondary differential cross-check against `ceexp` & JSON certificate gate..."
+    )
     repo_src = Path(__file__).resolve().parents[2] / "src"
     if repo_src.is_dir() and str(repo_src) not in sys.path:
         sys.path.insert(0, str(repo_src))
     from ceexp import ExpansionCertificate, _backend, verify_certificate
 
-    payload = build_certificates(closed_forms, borwein_deficits)
+    payload = build_certificates(closed_form_ivs, borwein_deficits, indep_refs)
     rendered = json.dumps(payload, sort_keys=True, indent=2) + "\n"
     if write_certs:
         CERTS_PATH.write_text(rendered, encoding="utf-8", newline="\n")
     assert CERTS_PATH.is_file(), f"Missing committed certificates JSON: {CERTS_PATH}"
     committed_raw = CERTS_PATH.read_text(encoding="utf-8")
-    assert committed_raw == rendered, "Committed paper14_certificates.json differs from regenerated output"
+    assert committed_raw == rendered, (
+        "Committed paper14_certificates.json differs from regenerated output"
+    )
 
     loaded = json.loads(committed_raw)["certificates"]
     for label, entry in loaded.items():
@@ -1063,7 +1543,9 @@ def verify_section_6_ceexp_crosscheck(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Verify Paper 14 results and certificates.")
+    parser = argparse.ArgumentParser(
+        description="Verify Paper 14 results and certificates."
+    )
     parser.add_argument(
         "--write-certs",
         action="store_true",
@@ -1077,17 +1559,23 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 78)
     primes = sieve_primes(3_000_000)
     om = sieve_omega(12_000)
-    closed_forms = compute_closed_form_constants(prec=155)
+    closed_form_ivs = compute_closed_form_intervals(prec=175)
+    closed_forms = {k: iv.midpoint() for k, iv in closed_form_ivs.items()}
 
+    indep_refs = verify_unit_zeta_and_intervals(primes, closed_form_ivs)
     verify_section_1_polytopes(primes)
     borwein_deficits = verify_section_2_borwein(primes, om, closed_forms)
     verify_section_3_anti_randomness(primes)
     verify_section_4_polygon_locking(primes, closed_forms)
     verify_section_5_geometric_feedback(primes)
-    verify_section_6_ceexp_crosscheck(closed_forms, borwein_deficits, write_certs=args.write_certs)
+    verify_section_6_ceexp_crosscheck(
+        closed_form_ivs, borwein_deficits, indep_refs, write_certs=args.write_certs
+    )
 
     print("=" * 78)
-    print(f"ALL 6 VERIFICATION SUITES PASSED in {time.perf_counter() - t0:.2f}s (0 failures)")
+    print(
+        f"ALL 6 VERIFICATION SUITES PASSED in {time.perf_counter() - t0:.2f}s (0 failures)"
+    )
     print("=" * 78)
     return 0
 
