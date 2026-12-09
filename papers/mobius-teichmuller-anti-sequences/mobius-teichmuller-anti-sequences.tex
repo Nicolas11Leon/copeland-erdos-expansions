@@ -123,7 +123,7 @@ Theorem~\ref{thm:teichmuller} & Proved & $g_b(p^r) = d_{r-1} p^{r-1}$ ($r \ge 1$
 Proposition~\ref{prop:boundary} & Proved & $p = 2$: $g_b^{(\star)}(2)=1$, $g_b^{(\star)}(2^r)=0$ ($r \ge 2$); $p \mid b$: $0$ & $v_2(b^{2^r}-1) \ge r+2$ collapses $\omega_2^{\mu_2}(b)=-1$ to $+1$ \\
 Theorem~\ref{thm:variants} & Proved & $g_b^{(-1)} \leftrightarrow \omega_p(b)^{-1}$; $g_b^{[k]} = g_b$; $g_b^{(1/2)} \leftrightarrow \alpha_p(b)$ & $O(p)$ coupling; excess $(k-1)r$; universal Wieferich $a_1 \equiv 2^{-1} q_p(b) \pmod p$ \\
 Theorem~\ref{thm:wieferich} & Proved & $d_1 \equiv b_1 + b_0 q_p(b) \pmod p$; $m$-th order Wieferich & Explains $p<b$ false positives ($b=7, p=3$) and false negatives ($b=7, p=5$) \\
-Table~\ref{tab:wieferich-census}, Fig.~\ref{fig:u1-histogram} & Empirical & Uniform$[0,1)$ diagnostics for $u_1 = d_1/p, u_2 = d_2/p$ ($p \le 10{,}000$) & $D_{\mathrm{KS}} \in [0.0156, 0.0270]$, $r_{12} \approx 0$; $0$ super-Wieferich primes \\
+Table~\ref{tab:wieferich-census}, Fig.~\ref{fig:u1-histogram} & Empirical & Uniform$[0,1)$ diagnostics for $u_1 = d_1/p, u_2 = d_2/p$ ($p \le 10{,}000$) & $D_{\mathrm{KS}}(u_1) \in [0.0156, 0.0269]$, $|r_{12}| \le 0.065$; $0$ super-Wieferich primes \\
 Theorem~\ref{thm:semiprimes}, Thm.~\ref{thm:carmichael-bound}, Cor.~\ref{cor:chernick} & Proved & Semiprime $p > b$: $g_b(pq) = -b \iff$ base-$b$ Fermat PSP; $g_2(pqr) \le 2$ & Finite $p \le b$ FP catalog; Chernick $g_2 = +2 \iff 2 \mid k$ and $2$ cubic res.\ mod $18k+1$ \\
 Theorem~\ref{thm:dirichlet-theta}(1),(3) & Proved & $\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{1}{X}\sum_{m\le X}\frac{\mu(m)}{m}\sum_{d\le X/m} N_b(d)$ & $\Theta_{b,p} \in \Q \iff b \equiv \pm 1 \pmod p$; $\Theta_{b,p}+\Theta_{p-b,p}=1+1/p$; \texttt{ceexp} certs \\
 Theorem~\ref{thm:dirichlet-theta}(2) & Conditional & $\lim_{X\to\infty}\frac{1}{X}\sum_{n\le X}\frac{g_b(n)}{n} = \frac{6}{\pi^2}\mu_b$ & Conditional on existence of $\mu_b = \lim_{X\to\infty}\frac{1}{X}\sum_{n\le X} N_b(n)$ \\
@@ -628,7 +628,7 @@ and in all other cases $g_2(n) \le -5 < 0$.
 For primes $p < q$, $pq$ is a base-$2$ Fermat pseudoprime if and only if $2^{q-1} \equiv 1 \pmod p$ and $2^{p-1} \equiv 1 \pmod q$ (since $pq - 1 = p(q - 1) + (p - 1)$). Here $(p_1 - 1) \mid (p_2 - 1)$ and $(p_1 - 1) \mid (p_3 - 1)$ hold identically ($6k \mid 12k, 18k$), so $2^{p_2 - 1} \equiv 2^{p_3 - 1} \equiv 1 \pmod{p_1}$ automatically. For $(p_1, p_2)$, $2^{p_1 - 1} = 2^{(p_2 - 1)/2} \equiv \left(\frac{2}{12k+1}\right) \pmod{p_2}$; since $12k + 1 \equiv 1$ or $5 \pmod 8$ according as $k$ is even or odd, the second supplementary law $\left(\frac{2}{p}\right) = (-1)^{(p^2-1)/8}$ gives $\left(\frac{2}{12k+1}\right) = (-1)^k$, so $p_1 p_2$ is a base-$2$ pseudoprime iff $k$ is even. For $(p_1, p_3)$, $2^{p_1 - 1} = 2^{(p_3 - 1)/3} \equiv 1 \pmod{p_3}$ holds iff $2$ is a cubic residue modulo $p_3 = 18k + 1$. Finally, for $(p_2, p_3)$, $\ord_{p_2}(2) \mid 18k \iff \ord_{p_2}(2) \mid \gcd(12k, 18k) = 6k \iff 2 \mid k$, and $\ord_{p_3}(2) \mid 12k \iff \ord_{p_3}(2) \mid 6k \iff 2$ is a cubic residue mod $p_3$. Applying Theorem~\ref{thm:carmichael-bound}(2) establishes~\eqref{eq:chernick-iff}. Whenever either condition fails, at least one pair $(p_1, p_j)$ ($j \in \{2, 3\}$) fails to be a base-$2$ pseudoprime; yet $2^{p_j - 1} \equiv 1 \pmod{p_1}$ still forces $f_2(p_1 p_j) \equiv 2^{p_1 p_j} \equiv 2^{p_1} \equiv 2 \pmod{p_1}$, so $f_2(p_1 p_j) \ge p_1 + 2 = 6k + 3 \ge 9$, yielding $g_2(n) \le 8 - (9 + 2 + 2) = -5 < 0$.
 \end{proof}
 
-In \texttt{verify\_paper8.py}, Theorem~\ref{thm:carmichael-bound} is verified exhaustively across all $31$ three-prime Carmichael numbers $n < 3 \cdot 10^6$: all $93$ pairwise products satisfy $f_2(p_i p_j) \ge 2$, every case satisfies $g_2(n) \le 2$, and $n = 294{,}409 = 37 \cdot 73 \cdot 109$ ($k = 6$) is the unique non-negative instance. Similarly, Corollary~\ref{cor:chernick} is verified across all $16$ Chernick numbers with $k < 400$: $g_2(n) = +2$ occurs precisely at $k \in \{6, 100, 216, 370\}$, while the remaining $12$ cases all satisfy $g_2(n) \le -350$ (e.g.\ $g_2(1729) = -350$ at $k = 1$). At higher base $b = 3$, the same $4b - \sum f_b(p_i p_j)$ mechanism in~\eqref{eq:carm-formula} produces a sharp positive hit $g_3(512{,}461) = 12 - (3 + 3 + 3) = +3$ at $n = 512{,}461 = 31 \cdot 61 \cdot 271$; sweeping all $31$ three-prime Carmichael numbers $n < 3 \cdot 10^6$ across $b \in \{3, 5, 7, 10\}$ confirms $g_b(n) \le b$ throughout ($\max g_3 = +3$, $\max g_5 = -145$, $\max g_7 = -110$, $\max g_{10} = -64$).
+In \texttt{verify\_paper8.py}, Theorem~\ref{thm:carmichael-bound} is verified exhaustively across all $31$ three-prime Carmichael numbers $n < 3 \cdot 10^6$: all $93$ pairwise products satisfy $f_2(p_i p_j) \ge 2$, every case satisfies $g_2(n) \le 2$, and $n = 294{,}409 = 37 \cdot 73 \cdot 109$ ($k = 6$) is the unique non-negative instance. Similarly, Corollary~\ref{cor:chernick} is verified across all $16$ Chernick numbers with $k < 400$: $g_2(n) = +2$ occurs precisely at $k \in \{6, 100, 216, 370\}$, while the remaining $12$ cases all satisfy $g_2(n) \le -350$ (e.g.\ $g_2(1729) = -350$ at $k = 1$). At higher base $b = 3$, the same $4b - \sum f_b(p_i p_j)$ mechanism in~\eqref{eq:carm-formula} produces a sharp positive hit $g_3(512{,}461) = 12 - (3 + 3 + 3) = +3$ at $n = 512{,}461 = 31 \cdot 61 \cdot 271$; sweeping all three-prime Carmichael numbers $n < 3 \cdot 10^6$ coprime to $b$ across $b \in \{3, 5, 7, 10\}$ ($30, 28, 25, 28$ cases respectively) confirms $g_b(n) \le b$ throughout ($\max g_3 = +3$, $\max g_5 = -145$, $\max g_7 = -144$ at $n = 561$, $\max g_{10} = -64$).
 
 % ===========================================================================
 \section{Dirichlet--Ces\`aro Convolution Laws and Real Teichm\"uller--M\"obius Constants}\label{sec:dirichlet}
@@ -718,7 +718,7 @@ Since $\omega_p(b)^{p-1} = 1$ and $p - 1$ is even, the only rational roots of $X
 (3c) For $b \not\equiv \pm 1 \pmod p$, part~(3a) ensures that $(d_j)_{j \ge 0}$ is neither eventually $0$ nor eventually $p - 1$. Thus the tail $T_R := \sum_{j=R}^{\infty} d_j\, p^{-(j+1)}$ satisfies $0 < T_R < \sum_{j=R}^{\infty} (p-1)p^{-(j+1)} = p^{-R}$, establishing~\eqref{eq:theta-bracket}.
 \end{proof}
 
-Passing the strict rational bracket~\eqref{eq:theta-bracket} directly to \texttt{ceexp.certify\_rational\_interval}~\cite{LP26sw} and verifying every output with \texttt{verify\_certificate(cert, strict\_maximal=True)} certifies exact maximal expansion prefixes across continued fractions, Engel, Pierce, and L\"uroth series~\cite{Ga76}. Table~\ref{tab:ceexp-certs} presents $16$ strict-maximal certificates across $\Theta_{2,5}$ (primary), its exact complement $\Theta_{3,5} = \frac{6}{5} - \Theta_{2,5}$, $\Theta_{2,7}$ (whose fifth base-$7$ digit is the order-$5$ zero $d_4 = 0$), and $\Theta_{2,11}$. In addition, \texttt{verify\_paper8.py} certifies the full $(b, p)$ grid $2 \le b \le 10$, odd primes $3 \le p \le 29$ ($81$ pairs) at depth $R = 150$: $6$ boundary zeros ($p \mid b$), $12$ rational cases ($b \equiv \pm 1 \pmod p$), and $63$ irrational pairs reduced via $b \bmod p$ and complementarity~\eqref{eq:theta-comp} to $45$ canonical representatives $2 \le r \le (p-1)/2$ ($180$ strict-maximal \texttt{ceexp} certificates with stdlib parity).
+Passing the strict rational bracket~\eqref{eq:theta-bracket} directly to \texttt{ceexp.certify\_rational\_interval}~\cite{LP26sw} and verifying every output with \texttt{verify\_certificate(cert, strict\_maximal=True)} certifies exact maximal expansion prefixes across continued fractions, Engel, Pierce, and L\"uroth series~\cite{Ga76}. Table~\ref{tab:ceexp-certs} presents $16$ strict-maximal certificates across $\Theta_{2,5}$ (primary), its exact complement $\Theta_{3,5} = \frac{6}{5} - \Theta_{2,5}$, $\Theta_{2,7}$ (whose fifth base-$7$ digit is the order-$5$ zero $d_4 = 0$), and $\Theta_{2,11}$. In addition, \texttt{verify\_paper8.py} certifies the full $(b, p)$ grid $2 \le b \le 10$, odd primes $3 \le p \le 29$ ($81$ pairs, Table~\ref{tab:theta-grid}) at depth $R = 150$: $6$ boundary zeros ($p \mid b$), $12$ rational cases ($b \equiv \pm 1 \pmod p$), and $63$ irrational pairs ($48$ canonical \texttt{I} and $15$ complementary \texttt{I*}) reduced via $b \bmod p$ and complementarity~\eqref{eq:theta-comp} to $45$ canonical representatives $2 \le r \le (p-1)/2$ ($180$ strict-maximal \texttt{ceexp} certificates with stdlib parity).
 
 \begin{table}[ht]
 \centering
@@ -748,6 +748,28 @@ $\Theta_{2,11} \approx 0.268090318640$ & \texttt{continued\_fraction} & $305$ & 
 $\Theta_{2,11}$ & \texttt{engel} & $33$ & $[4, 14, 77, 184, 284, 327]$ & \texttt{6050a64f355b} \\
 $\Theta_{2,11}$ & \texttt{pierce} & $36$ & $[3, 5, 46, 56, 100, 113]$ & \texttt{c85db3676041} \\
 $\Theta_{2,11}$ & \texttt{luroth} & $371$ & $[4, 5, 3, 20, 45, 4]$ & \texttt{17e427c7a0e5} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Regime classification of the $81$ pairs $(b, p) \in \{2, \dots, 10\} \times \{3, \dots, 29\}$ at depth $R = 150$: \texttt{0} boundary zero ($p \mid b$, $6$ pairs); \texttt{Q} rational ($b \equiv \pm 1 \pmod p$, $12$ pairs); \texttt{I} canonical irrational ($2 \le (b \bmod p) \le (p-1)/2$, $48$ pairs); and \texttt{I*} complementary irrational ($15$ pairs reduced to \texttt{I} via~\eqref{eq:theta-comp}), yielding $45$ distinct canonical representatives ($180$ \texttt{ceexp} certificates).}\label{tab:theta-grid}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rccccccccc@{}}
+\toprule
+$b \backslash p$ & $3$ & $5$ & $7$ & $11$ & $13$ & $17$ & $19$ & $23$ & $29$ \\
+\midrule
+$2$  & \texttt{Q} & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$3$  & \texttt{0} & \texttt{I*} & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$4$  & \texttt{Q} & \texttt{Q}  & \texttt{I*} & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$5$  & \texttt{Q} & \texttt{0}  & \texttt{I*} & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$6$  & \texttt{0} & \texttt{Q}  & \texttt{Q}  & \texttt{I*} & \texttt{I}  & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$7$  & \texttt{Q} & \texttt{I}  & \texttt{0}  & \texttt{I*} & \texttt{I*} & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$8$  & \texttt{Q} & \texttt{I*} & \texttt{Q}  & \texttt{I*} & \texttt{I*} & \texttt{I}  & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$9$  & \texttt{0} & \texttt{Q}  & \texttt{I}  & \texttt{I*} & \texttt{I*} & \texttt{I*} & \texttt{I}  & \texttt{I} & \texttt{I} \\
+$10$ & \texttt{Q} & \texttt{0}  & \texttt{I}  & \texttt{Q}  & \texttt{I*} & \texttt{I*} & \texttt{I*} & \texttt{I} & \texttt{I} \\
 \bottomrule
 \end{tabular}
 \end{table}

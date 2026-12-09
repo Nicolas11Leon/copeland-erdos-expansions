@@ -955,32 +955,45 @@ def verify_theorem_5(
     g3_b3 = 4 * 3 - (f_std(3, 31 * 61) + f_std(3, 31 * 271) + f_std(3, 61 * 271))
     assert g3_b3 == 3
 
-    # Sweep b in {3, 5, 7, 10} across all 31 three-prime Carmichael numbers < 3e6
+    # Sweep b in {3, 5, 7, 10} across coprime 3-prime Carmichael numbers < 3e6
     carm3_base_sweep: dict[str, dict[str, object]] = {}
     expected_sweep = {
-        3: (3, [512_461]),
-        5: (-145, []),
-        7: (-110, []),
-        10: (-64, []),
+        3: (30, 3, 512_461, [512_461]),
+        5: (28, -145, 561, []),
+        7: (25, -144, 561, []),
+        10: (28, -64, 561, []),
     }
     for sb in (3, 5, 7, 10):
         max_gb = -(10**9)
+        max_n3 = -1
         pos_gb: list[int] = []
+        count_coprime = 0
         for n3, q1, q2, q3 in carm3_list:
+            if math.gcd(sb, n3) != 1:
+                continue
+            count_coprime += 1
             gb_val = (
                 f_std(sb, n3)
                 - (f_std(sb, q1 * q2) + f_std(sb, q1 * q3) + f_std(sb, q2 * q3))
                 + (f_std(sb, q1) + f_std(sb, q2) + f_std(sb, q3))
             )
             assert gb_val <= sb
-            max_gb = max(max_gb, gb_val)
+            if gb_val > max_gb:
+                max_gb = gb_val
+                max_n3 = n3
             if gb_val > 0:
                 pos_gb.append(n3)
-        exp_max_sb, exp_pos_sb = expected_sweep[sb]
-        assert max_gb == exp_max_sb and pos_gb == exp_pos_sb
+        exp_cnt_sb, exp_max_sb, exp_argmax_sb, exp_pos_sb = expected_sweep[sb]
+        assert (
+            count_coprime == exp_cnt_sb
+            and max_gb == exp_max_sb
+            and max_n3 == exp_argmax_sb
+            and pos_gb == exp_pos_sb
+        )
         carm3_base_sweep[str(sb)] = {
-            "count": len(carm3_list),
+            "count_coprime": count_coprime,
             "max_g": max_gb,
+            "argmax_n": max_n3,
             "positive_n": pos_gb,
             "all_le_b": True,
         }
@@ -998,7 +1011,7 @@ def verify_theorem_5(
     print(
         f"  [EXACT] 3-prime Carmichael bound verified on {len(carm3_list)}/31 cases < 3e6 (unique >=0: 294,409); "
         f"Chernick criterion verified on {len(chernick_cases)}/16 cases k<400 (pos k={chernick_pos_k}); "
-        f"base-3 hit g_3(512,461)={g3_b3}; sweep b in {{3,5,7,10}} max_g=[3, -145, -110, -64] (all <= b)."
+        f"base-3 hit g_3(512,461)={g3_b3}; coprime sweep b in {{3,5,7,10}} counts=(30,28,25,28), max_g=[3, -145, -144, -64] (all <= b)."
     )
     return {
         "b2_positive_294409": {
@@ -1302,7 +1315,9 @@ def verify_theorem_6(
     grid_primes = [3, 5, 7, 11, 13, 17, 19, 23, 29]
     grid_depth = 150
     grid_maps = ("continued_fraction", "engel", "pierce", "luroth")
-    canonical_cache: dict[tuple[int, int], tuple[int, dict[str, str]]] = {}
+    canonical_cache: dict[
+        tuple[int, int], tuple[int, dict[str, dict[str, object]]]
+    ] = {}
     grid_boundary = 0
     grid_rational = 0
     grid_irrational = 0
@@ -1341,7 +1356,7 @@ def verify_theorem_6(
                     num_r = num_r * gp + d_val
                 lo_r = Fraction(num_r, denom_gp)
                 hi_r = Fraction(num_r + 1, denom_gp)
-                shas_r: dict[str, str] = {}
+                certs_r: dict[str, dict[str, object]] = {}
                 for mp in grid_maps:
                     c_def = certify_rational_interval(mp, lo_r, hi_r)
                     v_def = verify_certificate(c_def, strict_maximal=True)
@@ -1350,12 +1365,16 @@ def verify_theorem_6(
                         c_std = certify_rational_interval(mp, lo_r, hi_r)
                         v_std = verify_certificate(c_std, strict_maximal=True)
                     assert v_std.status == "OK"
+                    assert c_std.terms == c_def.terms
                     assert c_std.terms_sha256 == c_def.terms_sha256
-                    shas_r[mp] = c_def.terms_sha256[:12]
+                    certs_r[mp] = {
+                        "certified_len": len(c_def.terms),
+                        "terms_sha256": c_def.terms_sha256,
+                    }
                     grid_canonical_certs += 1
-                canonical_cache[(r_min, gp)] = (num_r, shas_r)
+                canonical_cache[(r_min, gp)] = (num_r, certs_r)
 
-            num_min, shas_min = canonical_cache[(r_min, gp)]
+            num_min, certs_min = canonical_cache[(r_min, gp)]
             if rem <= (gp - 1) // 2:
                 grid_records.append(
                     {
@@ -1364,7 +1383,7 @@ def verify_theorem_6(
                         "regime": "canonical_irrational",
                         "r": rem,
                         "depth_R": grid_depth,
-                        "terms_sha256_12": shas_min,
+                        "certificates": certs_min,
                     }
                 )
             else:
@@ -1377,12 +1396,15 @@ def verify_theorem_6(
                 assert num_rem == comp_total_num - num_min
                 lo_c = Fraction(num_rem, denom_gp)
                 hi_c = Fraction(num_rem + 1, denom_gp)
-                shas_c: dict[str, str] = {}
+                certs_c: dict[str, dict[str, object]] = {}
                 for mp in grid_maps:
                     c_c = certify_rational_interval(mp, lo_c, hi_c)
                     v_c = verify_certificate(c_c, strict_maximal=True)
                     assert v_c.status == "OK"
-                    shas_c[mp] = c_c.terms_sha256[:12]
+                    certs_c[mp] = {
+                        "certified_len": len(c_c.terms),
+                        "terms_sha256": c_c.terms_sha256,
+                    }
                 grid_records.append(
                     {
                         "b": gb,
@@ -1391,7 +1413,7 @@ def verify_theorem_6(
                         "r": rem,
                         "complement_r": r_min,
                         "depth_R": grid_depth,
-                        "terms_sha256_12": shas_c,
+                        "certificates": certs_c,
                     }
                 )
 
