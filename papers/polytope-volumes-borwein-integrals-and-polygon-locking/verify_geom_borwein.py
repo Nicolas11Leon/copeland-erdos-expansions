@@ -255,16 +255,28 @@ class DecimalInterval:
     @staticmethod
     def _pow_nonneg(iv: DecimalInterval, k: int) -> DecimalInterval:
         """Strictly outward-rounded binary exponentiation for iv.lo >= 0, k > 0."""
-        res = DecimalInterval.from_int(1, iv.prec)
-        base = iv
+        # Non-negativity guarantees monotonicity, so ROUND_FLOOR on lo*lo and
+        # ROUND_CEILING on hi*hi match DecimalInterval.__mul__ without 4-way branching.
+        res_lo = Decimal(1)
+        res_hi = Decimal(1)
+        base_lo = iv.lo
+        base_hi = iv.hi
         exp = k
-        while exp > 0:
-            if exp & 1:
-                res = res * base
-            exp >>= 1
-            if exp > 0:
-                base = base * base
-        return res
+        with localcontext() as ctx:
+            ctx.prec = iv.prec
+            while exp > 0:
+                if exp & 1:
+                    ctx.rounding = ROUND_FLOOR
+                    res_lo = res_lo * base_lo
+                    ctx.rounding = ROUND_CEILING
+                    res_hi = res_hi * base_hi
+                exp >>= 1
+                if exp > 0:
+                    ctx.rounding = ROUND_FLOOR
+                    base_lo = base_lo * base_lo
+                    ctx.rounding = ROUND_CEILING
+                    base_hi = base_hi * base_hi
+        return DecimalInterval(res_lo, res_hi, iv.prec)
 
     def pow_int(self, n: int) -> DecimalInterval:
         if n == 0:
@@ -277,13 +289,25 @@ class DecimalInterval:
             m = int(self.lo)
             if m == 0 and n < 0:
                 raise ZeroDivisionError("Negative power of interval containing zero")
-            if n > 0:
-                return DecimalInterval.from_int(m**n, self.prec)
-            return DecimalInterval.from_fraction(Fraction(1, m ** (-n)), self.prec)
+            if abs(n) * m.bit_length() <= 4 * self.prec:
+                if n > 0:
+                    return DecimalInterval.from_int(m**n, self.prec)
+                return DecimalInterval.from_fraction(Fraction(1, m ** (-n)), self.prec)
         if n < 0:
             if self.lo <= 0 <= self.hi:
                 raise ZeroDivisionError("Negative power of interval containing zero")
-            return DecimalInterval.from_int(1, self.prec) / self.pow_int(-n)
+            pos = self.pow_int(-n)
+            if pos.lo <= 0 <= pos.hi:
+                raise ZeroDivisionError(
+                    "Interval underflowed across zero in negative power"
+                )
+            with localcontext() as ctx:
+                ctx.prec = self.prec
+                ctx.rounding = ROUND_FLOOR
+                lo = Decimal(1) / pos.hi
+                ctx.rounding = ROUND_CEILING
+                hi = Decimal(1) / pos.lo
+            return DecimalInterval(lo, hi, self.prec)
         if self.lo >= 0:
             return self._pow_nonneg(self, n)
         if self.hi <= 0:
@@ -1614,21 +1638,31 @@ def build_certificates(
             assert lu_std.terms_sha256 == lu_def.terms_sha256
 
         terms = cf_std.terms
-        khinchin = math.exp(sum(math.log(t) for t in terms[1:]) / (len(terms) - 1))
+        n_pq = len(terms) - 1
+        half_k = n_pq // 2
+        khinchin = math.exp(sum(math.log(t) for t in terms[1:]) / n_pq)
         q_prev, q_curr = 0, 1
-        for a in terms[1:]:
+        q_half = 1
+        for k, a in enumerate(terms[1:], start=1):
             q_prev, q_curr = q_curr, a * q_curr + q_prev
-        levy_rate = math.log(q_curr) / (len(terms) - 1)
+            if k == half_k:
+                q_half = q_curr
+        levy_rate = math.log(q_curr) / n_pq
+        levy_rate_half = math.log(q_half) / half_k
+        hw = iv.half_width()
+        n_hat = math.floor(0.5 * math.log(1.0 / float(hw)) / levy_rate_half)
         approx_str = f"{iv.midpoint():.20f}"
         certs_out[label] = {
             "value_approx": approx_str,
-            "bracket_half_width": f"{iv.half_width():.3e}",
+            "bracket_half_width": f"{hw:.3e}",
             "alt_parameter_crosscheck": indep_refs[label],
             "cf_len": len(terms),
             "lu_len": len(lu_std.terms),
             "lu_over_cf": round(len(lu_std.terms) / len(terms), 4),
             "khinchin_mean": round(khinchin, 4),
             "levy_rate": round(levy_rate, 4),
+            "levy_rate_half": round(levy_rate_half, 4),
+            "n_hat": n_hat,
             "continued_fraction": cf_std.to_dict(),
             "luroth": lu_std.to_dict(),
         }
@@ -1677,15 +1711,36 @@ def verify_section_6_ceexp_crosscheck(
                 assert verify_certificate(lu_cert, strict_maximal=True).ok, label
 
     cert_sha = hashlib.sha256(committed_raw.encode("utf-8")).hexdigest()
+    csv_sha = hashlib.sha256(CSV_PATH.read_bytes()).hexdigest()
     readme_text = (PAPER_DIR / "README.md").read_text(encoding="utf-8")
-    m_sha = re.search(
-        r"^\|\s*`paper14_certificates\.json`[^\n]*`([0-9a-f]{64})`\s*\|",
+    expected_hashes = {
+        "paper14_certificates.json": cert_sha,
+        "paper14_antirandom_table.csv": csv_sha,
+    }
+    for fname, expected_sha in expected_hashes.items():
+        m_sha = re.search(
+            rf"^\|\s*`{re.escape(fname)}`[^\n]*`([0-9a-f]{{64}})`\s*\|",
+            readme_text,
+            flags=re.MULTILINE,
+        )
+        assert m_sha is not None and m_sha.group(1) == expected_sha, (
+            f"README.md sha256 mismatch for {fname}: "
+            f"{m_sha.group(1) if m_sha else None} != {expected_sha}"
+        )
+    for row_match in re.finditer(
+        r"^\|\s*`([^`]+)`\s*\|[^|\n]*\|\s*`([0-9a-f]{64})`\s*\|",
         readme_text,
         flags=re.MULTILINE,
-    )
-    assert m_sha is not None and m_sha.group(1) == cert_sha, (
-        f"README.md sha256 mismatch: {m_sha.group(1) if m_sha else None} != {cert_sha}"
-    )
+    ):
+        row_file, row_sha = row_match.group(1), row_match.group(2)
+        target = PAPER_DIR / row_file
+        assert target.is_file(), (
+            f"README.md lists SHA-256 for uncommitted artifact {row_file}"
+        )
+        actual_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+        assert row_sha == actual_sha, (
+            f"README.md sha256 mismatch for {row_file}: {row_sha} != {actual_sha}"
+        )
     print(
         f"  OK: {len(loaded)} certificates verified (strict_maximal=True, default & force_stdlib), "
         f"HAS_GMPY2={_backend.HAS_GMPY2}, json_sha256={cert_sha[:16]}..."

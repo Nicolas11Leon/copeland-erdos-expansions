@@ -164,7 +164,7 @@ Define the trapezoidal second moment $\E_N^{\mathrm{tr}}[X^2] := \frac{1}{N-1}\b
   \begin{itemize}
     \item \emph{[Theorem]} $V_{\mathrm{disk}}/\pi \to 1/4$ for $N_2^{(-1)}(p)$ and $V_{\mathrm{disk}}/\pi \to 11/36$ for i.i.d.\ $\mathrm{Uniform}[0, 1)$;
     \item \emph{[Empirical \texttt{emp}]} $V_{\mathrm{disk}}/\pi \approx 11/36$ for $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ ($0.3055$ at $N=1{,}000$; 1D equidistribution is proved, whereas $\rho_1 \to 0$ is open);
-    \item \emph{[Theorem / Conditional]} For $N_2^{(1/2)}(p)$, whenever the limit $\rho_1 = \lim_{N\to\infty}\rho_1(N)$ exists, $V_{\mathrm{disk}}/\pi \to \frac{1}{2} - \frac{1-\rho_1}{12} = \frac{5+\rho_1}{12}$. In particular, $V_{\mathrm{disk}}/\pi \to 5/12$ is \emph{conditional} on asymptotic lag-$1$ uncorrelatedness ($\rho_1 \to 0$) of consecutive primes modulo~$8$ (Hardy--Littlewood); at finite $N$, the Lemke Oliver--Soundararajan bias~\cite{LOS16} induces $\rho_1 \approx -1.45 / \log p_N < 0$, keeping $V_{\mathrm{disk}}/\pi \approx 0.4087 < 5/12$ through $N = 10^5$.
+    \item \emph{[Theorem / Conditional]} For $N_2^{(1/2)}(p)$, whenever the limit $\rho_1 = \lim_{N\to\infty}\rho_1(N)$ exists, $V_{\mathrm{disk}}/\pi \to \frac{1}{2} - \frac{1-\rho_1}{12} = \frac{5+\rho_1}{12}$. In particular, $V_{\mathrm{disk}}/\pi \to 5/12$ is \emph{conditional} on asymptotic lag-$1$ uncorrelatedness ($\rho_1 \to 0$) of consecutive primes modulo~$8$ (Hardy--Littlewood); at finite $N$, the Lemke Oliver--Soundararajan bias~\cite{LOS16} induces $\rho_1 \approx -1.45 / \log p_{N+1} < 0$, keeping $V_{\mathrm{disk}}/\pi \approx 0.4087 < 5/12$ through $N = 10^5$ odd primes ($p_{N+1} = 1{,}299{,}721$).
   \end{itemize}
   \item \emph{(Arc variation)} For i.i.d.\ $\mathrm{Uniform}[0, 1)$, $\mathrm{ArcTV}_N := \frac{1}{N-1}\sum_{k=1}^{N-1}|X_{k+1} - X_k| \to 1/3$, versus $1/2$ for the binary Van der Corput sequence and $2\alpha(1-\alpha)$ for $X_k = \{k\alpha\}$ ($\alpha \in (0,1)\setminus\Q$).
   \item \emph{(One-dependent descent theorem; Holte~\cite{Ho97}, Diaconis--Fulman~\cite{DF09}, Levene--Wolfowitz~\cite{LW44})} If $(X_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, then the remainders $(r_k)_{k \ge 1}$ are i.i.d.\ $\mathrm{Uniform}[0, 1)$, the carries satisfy $c_k = \1_{\{r_k < r_{k-1}\}}$ almost surely for $k \ge 2$, and their exact lag-$h$ autocorrelation is
@@ -439,10 +439,10 @@ and summing over $k = 1, \dots, N-1$ yields~\eqref{eq:vdisk} with zero remainder
 \end{proof}
 
 \begin{remark}[Empirical: Quantifying the Lemke Oliver--Soundararajan bias in $N_2^{(1/2)}(p)$~\textnormal{\texttt{[emp]}}]\label{rem:los-bias}
-Although $V_{\mathrm{disk}}/\pi \to 5/12 = 0.416667\ldots$ follows conditionally from $\rho_1 \to 0$ (Hardy--Littlewood), consecutive primes modulo $8$ exhibit a persistent negative lag-$1$ bias~\cite{LOS16}. Direct computation over odd primes yields:
-at $N = 2{,}000$ ($p_N = 17{,}393$): $\rho_1 = -0.1453$, $\rho_1 \log p_N = -1.42$, $V_{\mathrm{disk}}/\pi = 0.4063$;
-at $N = 50{,}000$ ($p_N = 611{,}957$): $\rho_1 = -0.1106$, $\rho_1 \log p_N = -1.47$, $V_{\mathrm{disk}}/\pi = 0.4084$;
-at $N = 100{,}000$ ($p_N = 1{,}299{,}721$): $\rho_1 = -0.1031$, $\rho_1 \log p_N = -1.45$, $V_{\mathrm{disk}}/\pi = 0.4087$.
+Although $V_{\mathrm{disk}}/\pi \to 5/12 = 0.416667\ldots$ follows conditionally from $\rho_1 \to 0$ (Hardy--Littlewood), consecutive primes modulo $8$ exhibit a persistent negative lag-$1$ bias~\cite{LOS16}. Direct computation over the first $N$ odd primes $p_2, \dots, p_{N+1}$ (with standard indexing $p_1 = 2$) yields:
+at $N = 2{,}000$ ($p_{N+1} = 17{,}393$): $\rho_1 = -0.1453$, $\rho_1 \log p_{N+1} = -1.42$, $V_{\mathrm{disk}}/\pi = 0.4063$;
+at $N = 50{,}000$ ($p_{N+1} = 611{,}957$): $\rho_1 = -0.1106$, $\rho_1 \log p_{N+1} = -1.47$, $V_{\mathrm{disk}}/\pi = 0.4084$;
+at $N = 100{,}000$ ($p_{N+1} = 1{,}299{,}721$): $\rho_1 = -0.1031$, $\rho_1 \log p_{N+1} = -1.45$, $V_{\mathrm{disk}}/\pi = 0.4087$.
 Across the entire accessible range, $V_{\mathrm{disk}}/\pi$ tracks $\frac{5+\rho_1}{12}$ closely while remaining strictly below $5/12$.
 \end{remark}
 
@@ -500,6 +500,23 @@ Van der Corput binary & $1.0000$ & $0.2852$ & $\mathbf{0.5000}$ & $\mathbf{-0.80
 \end{tabular}
 \end{table}
 
+Table~\ref{tab:lcg-power} (\texttt{lcg\_power\_curve} in \texttt{antirandom\_table.py}) contrasts two distinct failure modes across sample sizes $N \in \{500, \dots, 10{,}000\}$. For the small LCG $x_{k+1} \equiv 5x_k \pmod{128}$ ($x_0 = 1$), the orbit has period $32$ on the coarse lattice $\{(4j+1)/128 : 0 \le j \le 31\}$ of mesh $1/32$, yielding an exact per-period Kolmogorov--Smirnov distance $D_{\mathrm{KS}} = 3/128 \approx 0.02344$; hence $\sqrt{N}\,D_{\mathrm{KS}}$ grows mechanically with $N$ and collapses $p_{\mathrm{KS}}$ at $N \gtrsim 2{,}000$, detecting $1$D grid resolution rather than serial structure. By contrast, IBM RANDU ($x_{k+1} \equiv 65539 x_k \pmod{2^{31}}$) has negligible $1$D discretization and stays invisible to $p_{\mathrm{KS}}$ through $N = 10{,}000$ ($p_{\mathrm{KS}} = 0.8127$), while its $3$D $32^3$ FFT peak-to-mean ratio scales linearly past $4{,}400\times$ due to the $15$ Marsaglia planes.
+
+\begin{table}[t]
+\centering
+\caption{Sample-size scaling of $(p_{\mathrm{KS}},\, 3\mathrm{D\ FFT})$ across $N$ (\texttt{lcg\_power\_curve}): coarse-grid discretization ($D_{\mathrm{KS}} = 3/128$) versus genuine $3$D hyperplane resonance.}\label{tab:lcg-power}
+\small
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Generator ($x_0 = 1$) & $N = 500$ & $N = 1{,}000$ & $N = 2{,}000$ & $N = 5{,}000$ & $N = 10{,}000$ \\
+\midrule
+Small LCG ($5x \bmod 128$) & $0.918 / 32.0\times$ & $0.558 / 32.0\times$ & $0.190 / 32.0\times$ & $0.0070 / 32.0\times$ & $\mathbf{2.9\!\times\!10^{-5}} / 32.0\times$ \\
+RANDU ($\bmod\,2^{31}$) & $0.303 / 313.4\times$ & $0.201 / 601.9\times$ & $0.770 / 1195.9\times$ & $0.432 / 2697.8\times$ & $0.813 / \mathbf{4419.6\times}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ===========================================================================
 \section{Eternal Finite-Slip Polygon Locking, Hyperball Volumes, and Geometric Feedback}\label{sec:polygon}
 % ===========================================================================
@@ -542,21 +559,21 @@ We record three complementary geometric measurements from our verification suite
 
 \begin{table}[t]
 \centering
-\caption{Certified continued-fraction invariants (\texttt{paper14\_certificates.json}, rigorous outward-rounded rational brackets of fractional parts $\{x\}$ with half-widths $\le 6.9 \times 10^{-187}$, i.e., $\ge 186$-digit enclosures). Here $\#\mathrm{Lu}/\#\mathrm{CF}$ denotes the ratio of certified L\"uroth term count to certified continued-fraction term count on the same bracket; $V_3(\mathbb{P})$ reaches $205$ CF terms because its empirical L\'evy rate ($1.054$) is below $\pi^2/(12\ln 2) \approx 1.18657$, slowing convergent denominator growth.}\label{tab:hyperballs}
+\caption{Certified continued-fraction invariants (\texttt{paper14\_certificates.json}, rigorous outward-rounded rational brackets of fractional parts $\{x\}$ with half-widths $w_{1/2} \le 6.9 \times 10^{-187}$, i.e., $\ge 186$-digit enclosures). Here $n = \#\mathrm{CF} - 1$ counts certified partial quotients $a_1, \dots, a_n$ (excluding $a_0 = 0$), $\hat{\gamma}_{1/2} := \frac{\ln q_{\lfloor n/2 \rfloor}}{\lfloor n/2 \rfloor}$ is the non-circular L\'evy rate estimated strictly from the prefix $k \le \lfloor n/2 \rfloor$, $\hat{n} := \lfloor \frac{1}{2}\ln(1/w_{1/2}) / \hat{\gamma}_{1/2} \rfloor$ is the resulting out-of-sample length prediction compared with certified $n$, and $\#\mathrm{Lu}/\#\mathrm{CF}$ is the L\"uroth-to-CF term ratio. In particular, $V_3(\mathbb{P})$ exhibits the lowest prefix rate ($\hat{\gamma}_{1/2} = 1.011 < \pi^2/(12\ln 2) \approx 1.18657$, predicting $\hat{n} = 214$ vs.\ $n = 204$), whereas $\Dpoly(\Z_{\ge 3})$ shortens from $\hat{n} = 190$ to $n = 154$ due to large second-half partial quotients ($a_{107} = 17{,}211$).}\label{tab:hyperballs}
 \small
 \setlength{\tabcolsep}{3.4pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-Geometric constant & Numerical value & CF len & Khinchin & $(1/n)\ln q_n$ & $\#\mathrm{Lu}/\#\mathrm{CF}$ & CF prefix of $\{x\}$ \\
+Geometric constant & Numerical value & $n / \hat{n}$ & Khinchin & $\hat{\gamma}_{1/2}$ & $\#\mathrm{Lu}/\#\mathrm{CF}$ & CF prefix of $\{x\}$ \\
 \midrule
-$V_2(\mathbb{P}) = \pi P(2)$ & $1.4207771724059488\ldots$ & $183$ & $2.6990$ & $1.186$ & $0.9945$ & $[0; 2, 2, 1, 1, 1, \dots]$ \\
-$V_3(\mathbb{P}) = \frac{4}{3}\pi P(3)$ & $0.7320440316601263\ldots$ & $205$ & $2.3081$ & $1.054$ & $1.0585$ & $[0; 1, 2, 1, 2, 1, \dots]$ \\
-$V_4(\mathbb{P}) = \frac{1}{2}\pi^2 P(4)$ & $0.3799459155354494\ldots$ & $200$ & $2.4024$ & $1.088$ & $1.1600$ & $[0; 2, 1, 1, 1, 2, \dots]$ \\
-$V_5(\mathbb{P}) = \frac{8}{15}\pi^2 P(5)$ & $0.1882068682241951\ldots$ & $172$ & $2.9545$ & $1.246$ & $1.2035$ & $[0; 5, 3, 5, 4, 1, \dots]$ \\
-$\Dpoly(\mathbb{P}_{\ge 3})$ & $1.1591425605146545\ldots$ & $184$ & $2.6501$ & $1.166$ & $1.2283$ & $[0; 6, 3, 1, 1, 9, \dots]$ \\
-$\Dpoly(\Z_{\ge 3})$ & $2.3609713023412752\ldots$ & $155$ & $3.3220$ & $1.397$ & $1.3935$ & $[0; 2, 1, 3, 2, 1, \dots]$ \\
-$\Dpoly(\square_{\ge 4})$ & $0.4916131705590592\ldots$ & $181$ & $2.6754$ & $1.187$ & $1.0939$ & $[0; 2, 29, 3, 4, 5, \dots]$ \\
-$\sum_{n \in \mathrm{Ach}} 1/n$ & $0.0691320684158143\ldots$ & $187$ & $2.5744$ & $1.144$ & $1.1925$ & $[0; 14, 2, 6, 1, 1, \dots]$ \\
+$V_2(\mathbb{P}) = \pi P(2)$ & $1.4207771724059488\ldots$ & $182 / 182$ & $2.6990$ & $1.189$ & $0.9945$ & $[0; 2, 2, 1, 1, 1, \dots]$ \\
+$V_3(\mathbb{P}) = \frac{4}{3}\pi P(3)$ & $0.7320440316601263\ldots$ & $204 / 214$ & $2.3081$ & $1.011$ & $1.0585$ & $[0; 1, 2, 1, 2, 1, \dots]$ \\
+$V_4(\mathbb{P}) = \frac{1}{2}\pi^2 P(4)$ & $0.3799459155354494\ldots$ & $199 / 204$ & $2.4024$ & $1.062$ & $1.1600$ & $[0; 2, 1, 1, 1, 2, \dots]$ \\
+$V_5(\mathbb{P}) = \frac{8}{15}\pi^2 P(5)$ & $0.1882068682241951\ldots$ & $171 / 172$ & $2.9545$ & $1.264$ & $1.2035$ & $[0; 5, 3, 5, 4, 1, \dots]$ \\
+$\Dpoly(\mathbb{P}_{\ge 3})$ & $1.1591425605146545\ldots$ & $183 / 182$ & $2.6501$ & $1.185$ & $1.2283$ & $[0; 6, 3, 1, 1, 9, \dots]$ \\
+$\Dpoly(\Z_{\ge 3})$ & $2.3609713023412752\ldots$ & $154 / 190$ & $3.3220$ & $1.133$ & $1.3935$ & $[0; 2, 1, 3, 2, 1, \dots]$ \\
+$\Dpoly(\square_{\ge 4})$ & $0.4916131705590592\ldots$ & $180 / 171$ & $2.6754$ & $1.260$ & $1.0939$ & $[0; 2, 29, 3, 4, 5, \dots]$ \\
+$\sum_{n \in \mathrm{Ach}} 1/n$ & $0.0691320684158143\ldots$ & $186 / 197$ & $2.5744$ & $1.084$ & $1.1925$ & $[0; 14, 2, 6, 1, 1, \dots]$ \\
 \bottomrule
 \end{tabular}
 \end{table}

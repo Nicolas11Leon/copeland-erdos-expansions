@@ -185,6 +185,7 @@
       },
       "khinchin_mean": 3.322,
       "levy_rate": 1.3965,
+      "levy_rate_half": 1.1328,
       "lu_len": 216,
       "lu_over_cf": 1.3935,
       "luroth": {
@@ -422,6 +423,7 @@
         ],
         "terms_sha256": "2f278af0f1050dce504647c315628cafffd7ba947a419c1ebd344ecb86c8485b"
       },
+      "n_hat": 190,
       "value_approx": "2.36097130234127516363"
     },
     "D_poly_odd_primes": {
@@ -637,6 +639,7 @@
       },
       "khinchin_mean": 2.6501,
       "levy_rate": 1.1655,
+      "levy_rate_half": 1.1851,
       "lu_len": 226,
       "lu_over_cf": 1.2283,
       "luroth": {
@@ -884,6 +887,7 @@
         ],
         "terms_sha256": "1c5799277cdf62fa4986e6d6d94d0791ce984d73d0491298f950cf9a8392d26a"
       },
+      "n_hat": 182,
       "value_approx": "1.15914256051465448528"
     },
     "D_poly_squares_ge4": {
@@ -1096,6 +1100,7 @@
       },
       "khinchin_mean": 2.6754,
       "levy_rate": 1.1871,
+      "levy_rate_half": 1.26,
       "lu_len": 198,
       "lu_over_cf": 1.0939,
       "luroth": {
@@ -1315,6 +1320,7 @@
         ],
         "terms_sha256": "526fb465715d73224971e10d99b022cee268f4c2062a8ce745e26ee88c21f909"
       },
+      "n_hat": 171,
       "value_approx": "0.49161317055905920161"
     },
     "V2_primes": {
@@ -1529,6 +1535,7 @@
       },
       "khinchin_mean": 2.699,
       "levy_rate": 1.1861,
+      "levy_rate_half": 1.189,
       "lu_len": 182,
       "lu_over_cf": 0.9945,
       "luroth": {
@@ -1732,6 +1739,7 @@
         ],
         "terms_sha256": "a999769c946ba465b4ff26fd48234a9213f1119af57f8e3822617d1fed56ff42"
       },
+      "n_hat": 182,
       "value_approx": "1.42077717240594879885"
     },
     "V3_primes": {
@@ -1968,6 +1976,7 @@
       },
       "khinchin_mean": 2.3081,
       "levy_rate": 1.0541,
+      "levy_rate_half": 1.0111,
       "lu_len": 217,
       "lu_over_cf": 1.0585,
       "luroth": {
@@ -2206,6 +2215,7 @@
         ],
         "terms_sha256": "80b96c97fb05b2c0ba06e0a218b6cf7f2396b72b359cc5393f1b176113e0ec66"
       },
+      "n_hat": 214,
       "value_approx": "0.73204403166012627201"
     },
     "V4_primes": {
@@ -2437,6 +2447,7 @@
       },
       "khinchin_mean": 2.4024,
       "levy_rate": 1.0881,
+      "levy_rate_half": 1.0617,
       "lu_len": 232,
       "lu_over_cf": 1.16,
       "luroth": {
@@ -2690,6 +2701,7 @@
         ],
         "terms_sha256": "5dc87f2d1d1f2468d91bc5d4172978c13f5f5b182d218fd3dfdef38e0e750bdb"
       },
+      "n_hat": 204,
       "value_approx": "0.37994591553544938196"
     },
     "V5_primes": {
@@ -2893,6 +2905,7 @@
       },
       "khinchin_mean": 2.9545,
       "levy_rate": 1.2458,
+      "levy_rate_half": 1.2643,
       "lu_len": 207,
       "lu_over_cf": 1.2035,
       "luroth": {
@@ -3121,6 +3134,7 @@
         ],
         "terms_sha256": "e7e1a1f818dc7c37746ab61939db28bea2b78c88cb3d76b37ddd5c6f9d9b4fe6"
       },
+      "n_hat": 172,
       "value_approx": "0.18820686822419510076"
     },
     "achilles_reciprocal_sum": {
@@ -3339,6 +3353,7 @@
       },
       "khinchin_mean": 2.5744,
       "levy_rate": 1.1437,
+      "levy_rate_half": 1.0844,
       "lu_len": 223,
       "lu_over_cf": 1.1925,
       "luroth": {
@@ -3583,6 +3598,7 @@
         ],
         "terms_sha256": "78a1ff018b6b0d19957f0031b0d4c1123fe89813a1c35484d21e1d6d4d1476d5"
       },
+      "n_hat": 197,
       "value_approx": "0.06913206841581433836"
     },
     "borwein_fib_mult_18": {

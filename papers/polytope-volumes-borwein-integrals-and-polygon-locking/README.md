@@ -14,10 +14,10 @@ Manuscript source (`polytope-volumes-borwein-integrals-and-polygon-locking.tex`)
 Run from the repository root:
 
 ```bash
-# 1. Regenerate anti-randomness CSV (100% pure Python stdlib, ~1.5s)
+# 1. Regenerate anti-randomness CSV (100% pure Python stdlib, ~3.8s)
 python3 papers/polytope-volumes-borwein-integrals-and-polygon-locking/antirandom_table.py
 
-# 2. Run full 6-part verification suite + ceexp dual-backend cross-check (~4.3s)
+# 2. Run full 6-part verification suite + ceexp dual-backend cross-check (~16s)
 PYTHONPATH=src python3 papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py
 
 # 3. Compile manuscript (0 Overfull boxes, 0 undefined refs/cites)
@@ -33,6 +33,6 @@ python3 scripts/bibcheck.py --online \
 
 | Artifact | Description | SHA-256 |
 |---|---|---|
-| `polytope-volumes-borwein-integrals-and-polygon-locking.pdf` | Compiled 14-page manuscript (0 Overfull) | `b1cf40bdfbb43100ae5bf49669606dcb22bbe94e71c3ccfb9d8fe0df5a8ca5ef` |
-| `paper14_antirandom_table.csv` | Deterministic `tab:antirandom` dataset (12 rows) | `b1cf40bdfbb43100ae5bf49669606dcb22bbe94e71c3ccfb9d8fe0df5a8ca5ef` |
-| `paper14_certificates.json` | 20 `ceexp v1.7.0` `strict_maximal=True` certificates across 12 entries | `929500436b348976e247ea4aa2558dbc3bba30bbc5ee1d9ef73d8b341433109c` |
+| `polytope-volumes-borwein-integrals-and-polygon-locking.pdf` | Compiled 15-page manuscript (0 Overfull) | build artifact (not committed; hash depends on TeX distribution) |
+| `paper14_antirandom_table.csv` | Deterministic `tab:antirandom` dataset (12 rows) | `a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856` |
+| `paper14_certificates.json` | 20 `ceexp v1.7.0` `strict_maximal=True` certificates across 12 entries | `22e8121c99b5d8cf7c06bac9dfee92a5b4555e501bf22ddd69899b8bbafe1d01` |
