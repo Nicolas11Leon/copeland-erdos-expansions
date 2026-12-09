@@ -7,7 +7,7 @@ Manuscript source (`polytope-volumes-borwein-integrals-and-polygon-locking.tex`)
 1. **Cut-Polytope & $\mathbb{F}_2$-Subspace Volumes:** Establish exact Euclidean volumes of limiting Legendre polytopes $\mathcal{P}(\mathbf{b}) = \operatorname{conv}(C(\mathbf{b}))$: demihypercubes $h\gamma_s = \mathrm{CUT}(C_s)$ with volume $1 - 2^{s-1}/s!$ ($s \ge 3$) and hub-joins $\mathrm{CUT}(K_{1,1,k})$ with volume $k!/(2k+1)!!$ under $\mathbb{F}_2$-linear independence in $\mathbb{Q}^\times/(\mathbb{Q}^\times)^2$ (with sharpness counterexample $(6, 10, 15)$).
 2. **Exact Arithmetic Borwein Integrals:** Compute exact rational breakdown deficits on primes ($1/21600$), odd primes ($p=29$, $70/82$-digit deficit), semiprimes ($s_{13}=35$, $73/92$-digit deficit), $3$-almost primes ($a_{96}^{(3)}=402$), and multiplicative Fibonacci ($1/31104$), alongside six eternal non-breaking families including the exact Goldbach--Euler Achilles sum ($0.069132068415814338\ldots$), unified with $h\gamma_s$ via $L^1$ corner-simplex slicing.
 3. **Geometric Anti-Randomness & Weyl Carry Laws:** Unify disk volume ($V_{\mathrm{disk}}/\pi = \mathbb{E}_N^{\mathrm{tr}}[X^2] - \frac{1}{6}\mathrm{MSSD}_N$) with von Neumann's MSSD ratio, Levene--Wolfowitz descent correlations, and Holte--Diaconis--Fulman carries; prove exact Weyl carry/disk laws for $\{k\alpha\}$ and stealth-order $\{k^2\alpha\}$; and quantify the Lemke Oliver--Soundararajan consecutive-prime bias in $N_2^{(1/2)}(p)$.
-4. **Eternal Finite-Slip Polygon Locking:** Prove exact eternal Model~A slip counts ($2$ on odd primes, $3$ on $\mathbb{Z}_{\ge 3}$, $1$ on semiprimes and squares) with closed-form zeta series and $120$-digit `ceexp` continued-fraction / L\"uroth certificates.
+4. **Eternal Finite-Slip Polygon Locking:** Prove exact eternal Model~A slip counts ($2$ on odd primes, $3$ on $\mathbb{Z}_{\ge 3}$, $1$ on semiprimes and squares) with closed-form zeta series and $\ge 186$-digit (half-width $\le 6.9 \times 10^{-187}$) `ceexp` continued-fraction / L\"uroth certificates.
 
 ## Compile & Verify Commands
 
@@ -35,4 +35,4 @@ python3 scripts/bibcheck.py --online \
 |---|---|---|
 | `polytope-volumes-borwein-integrals-and-polygon-locking.pdf` | Compiled 14-page manuscript (0 Overfull) | `2d27683710402160636a8d61f8686230b6c75b558a3c43be3252ae27f97632ff` |
 | `paper14_antirandom_table.csv` | Deterministic `tab:antirandom` dataset (12 rows) | `a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856` |
-| `paper14_certificates.json` | 12 `ceexp v1.7.0` `strict_maximal=True` certificates | `730af2817ff353a295de49f038d495e4b9b904f28d93150bc2ba49c07f3cd7bd` |
+| `paper14_certificates.json` | 20 `ceexp v1.7.0` `strict_maximal=True` certificates across 12 entries | `becd89e423208c0f643973abe5a020068554281673b9c012dcac44b5f51fce50` |
