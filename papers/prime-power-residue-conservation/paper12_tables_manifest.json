@@ -1,0 +1,491 @@
+{
+  "ceexp_version": "1.7.0",
+  "ks_method": "Stephens (1970) finite-sample Kolmogorov modification: z = (sqrt(n) + 0.12 + 0.11 / sqrt(n)) * D_KS evaluated on the asymptotic series 2 * sum_{k=1}^{99} (-1)^{k-1} * exp(-2 * k^2 * z^2), clamped to [0, 1].",
+  "manifest_tables_sha256": "240086fefa7a9ffd7abce41875670e01b8f1e787bee47f30d834adf84a3ba136",
+  "paper": "P12",
+  "tables": {
+    "tab:gl2-families": {
+      "epistemic_status": "mixed exact algebra + empirical KS [emp]",
+      "ks_method": "Stephens (1970)",
+      "rows": [
+        {
+          "P": 1,
+          "Q": -1,
+          "companion": "Fibonacci",
+          "cp_zero": [],
+          "d_ks": "0.0233",
+          "delta": 5,
+          "inert": 618,
+          "mean_cp_over_p": "0.4887",
+          "mod_p4_hits": [],
+          "n": 1227,
+          "p_ks": "0.5151",
+          "qp_Q_zero": [],
+          "qp_zero": [],
+          "split": 609,
+          "var_cp_over_p": "0.08442"
+        },
+        {
+          "P": 2,
+          "Q": -1,
+          "companion": "Pell",
+          "cp_zero": [
+            13,
+            31
+          ],
+          "d_ks": "0.0256",
+          "delta": 8,
+          "inert": 625,
+          "mean_cp_over_p": "0.5013",
+          "mod_p4_hits": [
+            13,
+            31
+          ],
+          "n": 1228,
+          "p_ks": "0.3932",
+          "qp_Q_zero": [],
+          "qp_zero": [
+            13,
+            31
+          ],
+          "split": 603,
+          "var_cp_over_p": "0.08831"
+        },
+        {
+          "P": 4,
+          "Q": 1,
+          "companion": "Chebyshev(P=4)",
+          "cp_zero": [
+            103
+          ],
+          "d_ks": "0.0305",
+          "delta": 12,
+          "inert": 620,
+          "mean_cp_over_p": "0.5067",
+          "mod_p4_hits": [
+            103
+          ],
+          "n": 1227,
+          "p_ks": "0.2011",
+          "qp_Q_zero": [],
+          "qp_zero": [
+            103
+          ],
+          "split": 607,
+          "var_cp_over_p": "0.07910"
+        },
+        {
+          "P": 3,
+          "Q": -2,
+          "companion": "Non-unimod(P=3,Q=-2)",
+          "cp_zero": [
+            83
+          ],
+          "d_ks": "0.0204",
+          "delta": 17,
+          "inert": 622,
+          "mean_cp_over_p": "0.4941",
+          "mod_p4_hits": [],
+          "n": 1227,
+          "p_ks": "0.6829",
+          "qp_Q_zero": [
+            1093,
+            3511
+          ],
+          "qp_zero": [],
+          "split": 605,
+          "var_cp_over_p": "0.08631"
+        }
+      ],
+      "sha256": "2df10daf6bfad06aeec346a639524576ab56466a53598755bafe51426b48fc21"
+    },
+    "tab:half-ks": {
+      "epistemic_status": "empirical [emp]",
+      "ks_method": "Stephens (1970)",
+      "rows": [
+        {
+          "b2": {
+            "d_ks": "0.4712",
+            "mean": "0.5147",
+            "n": 302,
+            "p_ks": "0.0000",
+            "variance": "0.24452"
+          },
+          "pooled": {
+            "d_ks": "0.4692",
+            "mean": "0.5124",
+            "n": 1506,
+            "p_ks": "0.0000",
+            "variance": "0.24501"
+          },
+          "r": 1
+        },
+        {
+          "b2": {
+            "d_ks": "0.0386",
+            "mean": "0.4840",
+            "n": 302,
+            "p_ks": "0.7514",
+            "variance": "0.08246"
+          },
+          "pooled": {
+            "d_ks": "0.0227",
+            "mean": "0.4924",
+            "n": 1506,
+            "p_ks": "0.4149",
+            "variance": "0.08179"
+          },
+          "r": 2
+        },
+        {
+          "b2": {
+            "d_ks": "0.0587",
+            "mean": "0.4814",
+            "n": 302,
+            "p_ks": "0.2421",
+            "variance": "0.08424"
+          },
+          "pooled": {
+            "d_ks": "0.0290",
+            "mean": "0.4925",
+            "n": 1506,
+            "p_ks": "0.1574",
+            "variance": "0.08233"
+          },
+          "r": 3
+        },
+        {
+          "b2": {
+            "d_ks": "0.0397",
+            "mean": "0.4982",
+            "n": 302,
+            "p_ks": "0.7193",
+            "variance": "0.08049"
+          },
+          "pooled": {
+            "d_ks": "0.0221",
+            "mean": "0.4953",
+            "n": 1506,
+            "p_ks": "0.4489",
+            "variance": "0.08076"
+          },
+          "r": 4
+        }
+      ],
+      "sha256": "4e5d26e5a61a1c1ee4af608f6ada16ea0c5c605f98eb6b7acb2d0531cf519fa2"
+    },
+    "tab:near-wss": {
+      "epistemic_status": "proved exact scan",
+      "rows": [
+        {
+          "c_sym": 1,
+          "c_sym_over_p": "9.4073e-04",
+          "cp": 1062,
+          "prime": 1063,
+          "regime": "inert"
+        },
+        {
+          "c_sym": 2,
+          "c_sym_over_p": "1.2338e-03",
+          "cp": 2,
+          "prime": 1621,
+          "regime": "split"
+        },
+        {
+          "c_sym": 1,
+          "c_sym_over_p": "1.3643e-03",
+          "cp": 1,
+          "prime": 733,
+          "regime": "inert"
+        },
+        {
+          "c_sym": 3,
+          "c_sym_over_p": "2.0229e-03",
+          "cp": 3,
+          "prime": 1483,
+          "regime": "inert"
+        },
+        {
+          "c_sym": 15,
+          "c_sym_over_p": "2.7169e-03",
+          "cp": 5506,
+          "prime": 5521,
+          "regime": "split"
+        },
+        {
+          "c_sym": 25,
+          "c_sym_over_p": "2.8992e-03",
+          "cp": 8598,
+          "prime": 8623,
+          "regime": "inert"
+        }
+      ],
+      "sha256": "d28d9638cb274b669e37197d6b7bc09451357970a085ba9a17c2980957684763"
+    },
+    "tab:p2q-p2q2": {
+      "epistemic_status": "mixed exact algebra + empirical KS [emp]",
+      "ks_method": "Stephens (1970)",
+      "rows": [
+        {
+          "b": 3,
+          "n": 405,
+          "p": 2,
+          "p2q": {
+            "d_ks": "0.8549",
+            "mean": "0.02706"
+          },
+          "p2q2": {
+            "d_ks": "0.0270",
+            "mean": "0.4933",
+            "p_ks": "0.9252",
+            "variance": "0.08280"
+          }
+        },
+        {
+          "b": 5,
+          "n": 384,
+          "p": 2,
+          "p2q": {
+            "d_ks": "0.5777",
+            "mean": "0.16073"
+          },
+          "p2q2": {
+            "d_ks": "0.0433",
+            "mean": "0.4928",
+            "p_ks": "0.4594",
+            "variance": "0.08043"
+          }
+        },
+        {
+          "b": 2,
+          "n": 405,
+          "p": 3,
+          "p2q": {
+            "d_ks": "0.7299",
+            "mean": "0.07602"
+          },
+          "p2q2": {
+            "d_ks": "0.0352",
+            "mean": "0.4944",
+            "p_ks": "0.6899",
+            "variance": "0.08639"
+          }
+        },
+        {
+          "b": 2,
+          "n": 100,
+          "p": 5,
+          "p2q": {
+            "d_ks": "0.4700",
+            "mean": "0.29720"
+          },
+          "p2q2": {
+            "d_ks": "0.0830",
+            "mean": "0.5288",
+            "p_ks": "0.4789",
+            "variance": "0.08711"
+          }
+        }
+      ],
+      "sha256": "f39868c849a956e202bd61908e53d808b81bd919d155525663084ca8f996abee"
+    },
+    "tab:powerful": {
+      "epistemic_status": "proved exact count",
+      "rows": [
+        {
+          "achilles_hits": 755,
+          "achilles_pct": "37.75%",
+          "base": 2,
+          "comp_powerful_hits": 790,
+          "comp_powerful_pct": "44.73%",
+          "min_achilles_fail": 392,
+          "min_powerful_fail": 392,
+          "powerful_hits": 1024,
+          "powerful_pct": "51.20%"
+        },
+        {
+          "achilles_hits": 755,
+          "achilles_pct": "37.75%",
+          "base": 3,
+          "comp_powerful_hits": 780,
+          "comp_powerful_pct": "44.17%",
+          "min_achilles_fail": 392,
+          "min_powerful_fail": 392,
+          "powerful_hits": 1014,
+          "powerful_pct": "50.70%"
+        },
+        {
+          "achilles_hits": 842,
+          "achilles_pct": "42.10%",
+          "base": 5,
+          "comp_powerful_hits": 832,
+          "comp_powerful_pct": "47.11%",
+          "min_achilles_fail": 392,
+          "min_powerful_fail": 392,
+          "powerful_hits": 1066,
+          "powerful_pct": "53.30%"
+        },
+        {
+          "achilles_hits": 819,
+          "achilles_pct": "40.95%",
+          "base": 7,
+          "comp_powerful_hits": 837,
+          "comp_powerful_pct": "47.40%",
+          "min_achilles_fail": 675,
+          "min_powerful_fail": 484,
+          "powerful_hits": 1071,
+          "powerful_pct": "53.55%"
+        },
+        {
+          "achilles_hits": 924,
+          "achilles_pct": "46.20%",
+          "base": 10,
+          "comp_powerful_hits": 914,
+          "comp_powerful_pct": "51.76%",
+          "min_achilles_fail": 392,
+          "min_powerful_fail": 392,
+          "powerful_hits": 1148,
+          "powerful_pct": "57.40%"
+        }
+      ],
+      "sha256": "49f28c1d2456d26d5f0a8c2426f38ab48ea857eb25ed2504a8eda876637df9f5"
+    },
+    "tab:wieferich": {
+      "epistemic_status": "proved exact scan",
+      "rows": [
+        {
+          "base": 2,
+          "omegas": [
+            2,
+            2
+          ],
+          "order3_r3": [],
+          "primes_scanned": 2761,
+          "residual_valuations": [
+            {
+              "prime": 1093,
+              "v_m2": 4,
+              "v_m3": 6,
+              "v_m4": 8
+            },
+            {
+              "prime": 3511,
+              "v_m2": 4,
+              "v_m3": 6,
+              "v_m4": 8
+            }
+          ],
+          "wieferich_r2": [
+            1093,
+            3511
+          ]
+        },
+        {
+          "base": 3,
+          "omegas": [
+            2
+          ],
+          "order3_r3": [],
+          "primes_scanned": 2761,
+          "residual_valuations": [
+            {
+              "prime": 11,
+              "v_m2": 4,
+              "v_m3": 6,
+              "v_m4": 8
+            }
+          ],
+          "wieferich_r2": [
+            11
+          ]
+        },
+        {
+          "base": 5,
+          "omegas": [
+            2,
+            2
+          ],
+          "order3_r3": [],
+          "primes_scanned": 2761,
+          "residual_valuations": [
+            {
+              "prime": 20771,
+              "v_m2": 4,
+              "v_m3": 6,
+              "v_m4": 8
+            }
+          ],
+          "wieferich_r2": [
+            2,
+            20771
+          ]
+        },
+        {
+          "base": 7,
+          "omegas": [
+            2
+          ],
+          "order3_r3": [],
+          "primes_scanned": 2761,
+          "residual_valuations": [
+            {
+              "prime": 5,
+              "v_m2": 4,
+              "v_m3": 6,
+              "v_m4": 8
+            }
+          ],
+          "wieferich_r2": [
+            5
+          ]
+        },
+        {
+          "base": 10,
+          "omegas": [
+            2,
+            2
+          ],
+          "order3_r3": [],
+          "primes_scanned": 2760,
+          "residual_valuations": [
+            {
+              "prime": 3,
+              "v_m2": 5,
+              "v_m3": 6,
+              "v_m4": 8
+            },
+            {
+              "prime": 487,
+              "v_m2": 4,
+              "v_m3": 6,
+              "v_m4": 8
+            }
+          ],
+          "wieferich_r2": [
+            3,
+            487
+          ]
+        }
+      ],
+      "sha256": "157b5909b597894deb99b2c5b5ac1f2090a47ff0b4598566f53b7829a14e8923"
+    }
+  },
+  "title": "Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients",
+  "universal_invariance_nonprime_noncarmichael_first15": [
+    6,
+    12,
+    18,
+    20,
+    21,
+    24,
+    28,
+    36,
+    40,
+    42,
+    45,
+    48,
+    52,
+    54,
+    60
+  ]
+}

@@ -1,0 +1,1083 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={modular residue operators, prime-power congruences, Fermat quotients, Wieferich primes, Vandermonde elimination, powerful numbers, Achilles numbers, Chinese Remainder Theorem, companion matrices, Wall-Sun-Sun primes}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\GL}{\operatorname{GL}}
+\newcommand{\sltwo}{\mathfrak{sl}_2}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\setlength{\emergencystretch}{2em}
+
+\title[Prime-Power Residues, Conservation Laws, and Matrix Fermat Quotients]{Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 7, 2026}
+\subjclass[2020]{Primary 11A07, 11B39, 11A15; Secondary 11S80, 11N37, 15B33}
+\keywords{Modular residue operators, prime-power congruences, Fermat quotients, Wieferich primes, Vandermonde elimination, powerful numbers, Achilles numbers, Chinese Remainder Theorem, companion matrices, Wall--Sun--Sun primes}
+
+\begin{document}
+
+\begin{abstract}
+We develop an algebraic theory of modular power-residue operators on prime-power, powerful, and mixed composite moduli, together with companion-matrix lifts in $\GL_2(\Z/p^2\Z)$.
+First, we prove a sharp prime-power invariance theorem: $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ holds for all primes $p$, integers $b$, and $r, k \ge 1$ ($N_b^{[k]}(p^r) = N_b(p^r)$), and determine the exact $k$-independent valuation $v_p(b^{p^{kr}} - b^{p^r})$ across all cases.
+Second, for $N_b^{(1/2)}(p^r)$ on odd prime powers ($p \nmid b$), we prove the parity dichotomy $b^{(p^r-1)/2} \equiv (\frac{b}{p})^r \pmod p$ and its mod-$p^2$/mod-$p^3$ expansions, showing how Fermat-quotient digits $q_p(b)$ drive the transition from $\{0^+, 1^-\}$ collapse ($r = 1$) to $[0, 1)$ spread ($r \ge 2$).
+Third, via Lagrange--Vandermonde elimination, we prove a universal mod-$p^m$ coupled conservation theorem for half-integer exponents whose residuals have exact valuation $m\,\omega_p(b)$ and characterize base-$b$ Wieferich primes one-to-one.
+Fourth, we prove the radical Chinese Remainder Theorem criterion for $N_b^{[k]}(n) = N_b(n)$, refuting extension to powerful and Achilles numbers (minimal counterexample $392 = 2^3 \cdot 7^2$ for $b \in \{2,3,5,10\}$), and contrast $p^2 q$ collapse/banding with $p^2 q^2$ Fermat-quotient restoration.
+Fifth, for companion matrices $M_{P,Q} \in M_2(\Z)$ ($p \nmid 2Q\Delta$), we decompose the matrix Fermat--Lucas quotient $Q_p(M_{P,Q}) \in M_2(\F_p)$, showing that unimodular companions ($Q = \pm 1$) collapse $Q_p(M_{P,Q})$ into the one-dimensional traceless line $\F_p \cdot (M_{P,Q} - \frac{P}{2}I)$ (vanishing iff $p$ is Lucas--Wieferich, or Wall--Sun--Sun for Fibonacci) and lift invariance to $M_{P,Q}^{p^{2k}} \equiv M_{P,Q}^{p^2} \pmod{p^3}$.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and Summary of Main Results}\label{sec:intro}
+% ===========================================================================
+
+Fix an integer base $b \ge 2$. In recent work on normalized modular power-residue dynamics~\cite{LP26d,LP26g}, the standard modular residue operator and its exponent variants were investigated primarily on prime moduli $p$ and squarefree or cofactor-structured composites $kp$. On prime moduli $p \nmid b$, Fermat's Little Theorem collapses $N_b(p) = (b \bmod p)/p \to 0^+$ and Euler's criterion concentrates $N_b^{(1/2)}(p)$ on $\{1/p, 1 - 1/p\} \to \{0^+, 1^-\}$. Passing from prime moduli $p$ to prime powers $p^r$ ($r \ge 2$), to powerful and mixed composite moduli $p^2 q$ and $p^2 q^2$, and to $2 \times 2$ companion matrices in $\GL_2(\Z/p^2\Z)$ reveals a far richer $p$-adic hierarchy governed by Fermat quotients~\cite{HB96,Sh11}, Wieferich primes~\cite{Wi09,CDP97,KR05}, and Lucas--Wieferich / Wall--Sun--Sun primes~\cite{Wa60,MR07,Ro19}, extending matricial Fermat--Euler and trace congruences~\cite{Ar06,Za08}.
+
+To keep this manuscript completely self-contained, we begin by fixing the operator family and arithmetic invariants used throughout.
+
+\begin{definition}[Modular power-residue operators and Fermat invariants]\label{def:operators}
+For an integer base $b \ge 2$ and integer modulus $n \ge 2$, define four normalized operators taking values in $[0, 1) \cap \Q$:
+\begin{enumerate}
+  \item \emph{Standard operator:}
+    \[
+      N_b(n) := \frac{b^n \bmod n}{n}.
+    \]
+  \item \emph{Inverse operator} (for $\gcd(b, n) = 1$, where $b^{-1}$ denotes the inverse of $b$ in $(\Z/n\Z)^\times$):
+    \[
+      N_b^{(-1)}(n) := \frac{(b^{-1})^n \bmod n}{n}.
+    \]
+  \item \emph{$k$-th power operator} (for $k \in \Z_{\ge 1}$):
+    \[
+      N_b^{[k]}(n) := \frac{b^{n^k} \bmod n}{n},
+    \]
+    so that $N_b^{[1]}(n) = N_b(n)$.
+  \item \emph{Half-exponent operator:}
+    \[
+      N_b^{(1/2)}(n) := \frac{b^{\lfloor n/2 \rfloor} \bmod n}{n},
+    \]
+    where $\lfloor n/2 \rfloor = (n-1)/2$ whenever $n$ is odd.
+\end{enumerate}
+Here $x \bmod n$ denotes the unique least nonnegative residue of $x$ in $\{0, 1, \dots, n-1\}$. For a prime $p$ and an integer $b$ with $p \nmid b$, we write
+\[
+  q_p(b) := \frac{b^{p-1} - 1}{p} \in \Z, \qquad
+  \omega_p(b) := v_p(b^{p-1} - 1) = 1 + v_p\bigl(q_p(b)\bigr) \in \Z_{\ge 1} \cup \{\infty\}
+\]
+for the integer \emph{Fermat quotient} and the \emph{Wieferich valuation} of $b$ at $p$ (with $v_p$ the $p$-adic valuation on $\Q$, and $\omega_p(b) < \infty$ whenever $|b| \ge 2$). A prime $p \nmid b$ is a \emph{base-$b$ Wieferich prime} if $\omega_p(b) \ge 2$ (equivalently $p \mid q_p(b)$), and an \emph{order-$r$ base-$b$ Wieferich prime} if $\omega_p(b) \ge r$.
+\end{definition}
+
+We also study the non-abelian companion-matrix analogue. Given integers $P, Q \in \Z$ with discriminant $\Delta := P^2 - 4Q \neq 0$, let
+\[
+  M_{P,Q} := \begin{pmatrix} P & -Q \\ 1 & 0 \end{pmatrix} \in M_2(\Z), \qquad
+  J_{P,Q} := M_{P,Q} - \frac{P}{2} I = \begin{pmatrix} P/2 & -Q \\ 1 & -P/2 \end{pmatrix} \in \sltwo(\Z[1/2]),
+\]
+whose powers encode the Lucas sequences $U_n(P, Q)$ and $V_n(P, Q)$~\cite{Le30}. Three classical specializations serve as concrete benchmarks throughout: the Fibonacci matrix $F = M_{1,-1}$ ($\Delta = 5$), the Pell matrix $M_{2,-1}$ ($\Delta = 8$), and the Chebyshev matrix $M_{4,1}$ ($\Delta = 12$), alongside the non-unimodular companion $M_{3,-2}$ ($\Delta = 17$). Table~\ref{tab:notation} collects the principal symbols used across Sections~\ref{sec:invariance}--\ref{sec:gl2}.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of primary operators and invariants.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Definition / Meaning & Reference \\
+\midrule
+$N_b(n),\, N_b^{(-1)}(n),\, N_b^{[k]}(n)$ & $(b^n\bmod n)/n$, $((b^{-1})^n\bmod n)/n$, $(b^{n^k}\bmod n)/n$ & Def.~\ref{def:operators} \\
+$N_b^{(1/2)}(n)$ & Half-exponent operator $(b^{\lfloor n/2\rfloor}\bmod n)/n$ & Def.~\ref{def:operators} \\
+$q_p(b),\, \omega_p(b)$ & Fermat quotient $(b^{p-1}-1)/p$ and valuation $v_p(b^{p-1}-1)$ & Def.~\ref{def:operators} \\
+$M_{P,Q},\, J_{P,Q}$ & Companion matrix $\binom{P\ -Q}{1\ \ \ 0}$ and traceless $M_{P,Q} - \frac{P}{2}I$ & Sec.~\ref{sec:gl2} \\
+$c_p(M),\, Q_p(M)$ & $(U_{p-\varepsilon}\bmod p^2)/p \in \F_p$ and $(M^{p-\varepsilon}-\lambda_p I)/p \bmod p$ & Thm.~\ref{thm:gl2-decomp} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Summary of Main Theorems}
+Section~\ref{sec:invariance} establishes strengthened prime-power invariance $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ ($N_b^{[k]}(p^r) = N_b(p^r)$) and its exact $k$-independent $p$-adic valuation across $p \mid b$, odd $p \nmid b$, and $p = 2$ (Theorem~\ref{thm:invariance}), alongside generalized Fermat quotients and $v_p(b^{p^r} - b) = \omega_p(b)$ (Proposition~\ref{prop:gen-fermat}).
+Section~\ref{sec:half} proves the half-exponent parity dichotomy $b^{(p^r-1)/2} \equiv (\frac{b}{p})^r \pmod p$, its mod-$p^2$ and mod-$p^3$ expansions, and the exact top-digit mechanism explaining the abrupt shift from $\{0^+, 1^-\}$ collapse at $r = 1$ to empirical uniformity for $r \ge 2$ (Theorem~\ref{thm:half-parity}).
+Section~\ref{sec:vandermonde} proves the universal mod-$p^m$ Vandermonde conservation theorem valid for all odd $p \nmid b$ (including $p \le m$) with Wieferich amplification $v_0 + m\,\omega_p(b)$ (Theorem~\ref{thm:vandermonde}), specializes it to $m = 2, 3, 4$ and a real two-branch $b = 2$ identity (Corollary~\ref{cor:m234} and Proposition~\ref{prop:b2-real}), and proves a one-to-one operator characterization of order-$r$ Wieferich primes (Theorem~\ref{thm:wieferich-equiv}).
+Section~\ref{sec:crt} proves the radical CRT criterion $N_b^{[k]}(n) = N_b(n) \iff \forall p \mid n\ (p \nmid b),\ \ord_p(b) \mid n(n^{k-1}-1)$ (Theorem~\ref{thm:radical-crt}), refuting extension to powerful~\cite{Go70} and Achilles moduli (Corollary~\ref{cor:powerful-refutation}), and establishes the sharp contrast between $p^2 q$ zero collapse/banding and exact $p^2 q^2$ Fermat-quotient restoration (Theorem~\ref{thm:p2q-p2q2}).
+Section~\ref{sec:gl2} lifts the theory to companion matrices $M_{P,Q} \in M_2(\Z)$ ($p \nmid 2Q\Delta$), proving the exact two-component decomposition of $Q_p(M_{P,Q})$, the one-dimensional traceless line $\F_p \cdot J_{P,Q}$ (and matrix rank $2$ vs.\ $0$ dichotomy) for unimodular $Q = \pm 1$ (Theorem~\ref{thm:gl2-decomp}), and strengthened matrix invariance $M_{P,Q}^{p^{2k}} \equiv M_{P,Q}^{p^2} \pmod{p^3}$ with $\bmod\,p^4$ lifting characterizing Lucas--Wieferich / Wall--Sun--Sun primes (Theorem~\ref{thm:gl2-invariance}).
+All theorems, counterexamples, and tables are independently verified in Section~\ref{sec:verification} by the standalone Python standard-library oracle \texttt{verify\_prime\_power\_residues.py}.
+
+% ===========================================================================
+\section{Sharp Prime-Power Invariance and Exact \texorpdfstring{$p$-adic}{p-adic} Valuation}\label{sec:invariance}
+% ===========================================================================
+
+We first collect three elementary $p$-adic facts in a single self-contained lemma so that all subsequent proofs require no unproved external claims (standard background on $\Z_p$ and classical congruences may be found in~\cite{IR90,Gou20}).
+
+\begin{lemma}[Elementary lifting and binomial integrality]\label{lem:lte}
+Let $p$ be a prime.
+\begin{enumerate}
+  \item[(a)] \emph{Odd-$p$ lifting:} If $p$ is odd, $x \in \Z$ satisfies $x \equiv 1 \pmod p$ with $x \neq 1$, and $n \in \Z_{\ge 1}$, then $v_p(x^n - 1) = v_p(x - 1) + v_p(n)$.
+  \item[(b)] \emph{$2$-adic lifting:} If $x \in \Z$ satisfies $x \equiv 1 \pmod 4$ with $x \neq 1$, and $n \in \Z_{\ge 1}$, then $v_2(x^n - 1) = v_2(x - 1) + v_2(n)$.
+  \item[(c)] \emph{$p$-adic binomial integrality:} Let $\Z_{(p)} := \{a/d \in \Q : p \nmid d\}$ be the localization of $\Z$ at $(p)$. For every $\beta \in \Z_{(p)}$ and every integer $j \ge 0$, the generalized binomial coefficient $\binom{\beta}{j} := \frac{1}{j!}\prod_{\ell=0}^{j-1} (\beta - \ell)$ lies in $\Z_{(p)}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (a), write $n = p^a s$ with $p \nmid s$. Since $x \equiv 1 \pmod p$, the factor $\sum_{j=0}^{s-1} x^j \equiv s \not\equiv 0 \pmod p$ is a $p$-adic unit, so $v_p(x^s - 1) = v_p(x - 1)$. Replacing $x$ by $x^s$, it suffices to show $v_p(y^p - 1) = v_p(y - 1) + 1$ for every $y = 1 + p^v u$ with $v \ge 1$ and $p \nmid u$. Indeed,
+\[
+  y^p - 1 = p^{v+1} u + \sum_{j=2}^{p-1} \binom{p}{j} p^{jv} u^j + p^{pv} u^p.
+\]
+For $2 \le j \le p-1$, $p \mid \binom{p}{j}$ gives $v_p(\binom{p}{j} p^{jv}) \ge 1 + 2v \ge v + 2$, and for $j = p \ge 3$, $pv \ge 3v \ge v + 2$. Hence $y^p - 1 \equiv p^{v+1} u \pmod{p^{v+2}}$, giving $v_p(y^p - 1) = v + 1$. Induction on $a$ yields (a).
+
+For (b), write $n = 2^a s$ with $s$ odd. Again $\sum_{j=0}^{s-1} x^j \equiv s \equiv 1 \pmod 2$, so $v_2(x^s - 1) = v_2(x - 1)$. For $y \equiv 1 \pmod 4$ with $y \neq 1$, $y^2 - 1 = (y - 1)(y + 1)$ and $y + 1 \equiv 2 \pmod 4$, so $v_2(y + 1) = 1$ and $v_2(y^2 - 1) = v_2(y - 1) + 1$. Induction on $a$ yields (b).
+
+For (c), the case $j = 0$ is trivial. For $j \ge 1$, put $w := v_p(j!)$. Since $\Z_{(p)} / p^{w+1}\Z_{(p)} \cong \Z / p^{w+1}\Z$, there exists an integer $A \in \Z_{\ge j}$ such that $A \equiv \beta \pmod{p^{w+1}}$ in $\Z_{(p)}$. Then
+\[
+  \prod_{\ell=0}^{j-1} (\beta - \ell) \equiv \prod_{\ell=0}^{j-1} (A - \ell) = j!\binom{A}{j} \equiv 0 \pmod{p^w} \qquad \text{in } \Z_{(p)}.
+\]
+Since $j! = p^w u$ with $p \nmid u$, dividing by $j!$ leaves an element of $\Z_{(p)}$.
+\end{proof}
+
+We now prove the sharp prime-power invariance law for all bases and all prime powers, establishing both the universal congruence modulo $p^{r+1}$ (one full $p$-adic order stronger than the modulus $p^r$) and its exact $p$-adic valuation.
+
+\begin{theorem}[Strengthened prime-power invariance and exact $p$-adic order]\label{thm:invariance}
+Let $p$ be a prime, $b \in \Z$, $r \ge 1$, and $k \ge 1$.
+\begin{enumerate}
+  \item[(a)] The congruence
+    \[
+      b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}
+    \]
+    holds unconditionally. Consequently, for every base $b \ge 2$, prime $p$, $r \ge 1$, and $k \ge 1$,
+    \[
+      N_b^{[k]}(p^r) = N_b(p^r).
+    \]
+  \item[(b)] If $b \in \Z \setminus \{0, \pm 1\}$ and $k \ge 2$, then the exact $p$-adic valuation of $b^{p^{kr}} - b^{p^r}$ is independent of $k$ and given by
+    \[
+      v_p\!\left(b^{p^{kr}} - b^{p^r}\right) =
+      \begin{cases}
+        v_p(b)\, p^r & \text{if } p \mid b, \\[4pt]
+        r + \omega_p(b) & \text{if } p \text{ is odd and } p \nmid b, \\[4pt]
+        r + v_2(b^2 - 1) - 1 & \text{if } p = 2 \text{ and } 2 \nmid b.
+      \end{cases}
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+If $k = 1$ or $b \in \{0, 1\}$, (a) is immediate; if $b = -1$, then $p^{kr}$ and $p^r$ have the same parity for every prime $p$ and $r, k \ge 1$, so $(-1)^{p^{kr}} = (-1)^{p^r}$. Assume henceforth that $b \in \Z \setminus \{0, \pm 1\}$ and $k \ge 2$. We prove (b) first and deduce (a).
+
+\emph{Case 1: $p \mid b$.} Write $v := v_p(b) \ge 1$. Since $k \ge 2$, $p^{kr} > p^r$, so
+\[
+  v_p(b^{p^{kr}}) = v\, p^{kr} > v\, p^r = v_p(b^{p^r}).
+\]
+By the ultrametric inequality, $v_p(b^{p^{kr}} - b^{p^r}) = v\, p^r$. Since $p^r \ge 2^r \ge r + 1$ for every prime $p \ge 2$ and every $r \ge 1$ (with $2^1 = 2 = 1 + 1$ and $2^{r+1} = 2 \cdot 2^r \ge 2r + 2 > r + 2$), both $b^{p^{kr}}$ and $b^{p^r}$ are divisible by $p^{r+1}$.
+
+\emph{Case 2: $p$ odd and $p \nmid b$.} Factor the difference as
+\[
+  b^{p^{kr}} - b^{p^r} = b^{p^r}\!\left(b^{p^r(p^{(k-1)r} - 1)} - 1\right).
+\]
+Set $m := (k - 1)r \ge 1$ and $S_m := (p^m - 1)/(p - 1) = 1 + p + \dots + p^{m-1}$. Because $S_m \equiv 1 \pmod p$, we have $v_p(S_m) = 0$. Writing $x := b^{p-1} \equiv 1 \pmod p$ (note $x > 1$ since $|b| \ge 2$ and $p - 1 \ge 2$ is even), we obtain
+\[
+  v_p\!\left(b^{p^{kr}} - b^{p^r}\right) = v_p\!\left(x^{p^r S_m} - 1\right) = v_p(x - 1) + v_p(p^r S_m) = \omega_p(b) + r
+\]
+by Lemma~\ref{lem:lte}(a). Since $\omega_p(b) \ge 1$, this is at least $r + 1$.
+
+\emph{Case 3: $p = 2$ and $2 \nmid b$.} Again $m = (k - 1)r \ge 1$, and $S_m = 2^m - 1$ is odd. Because $r \ge 1$, the exponent $2^r S_m = 2 \cdot 2^{r-1} S_m$ is even, and $x := b^2 \equiv 1 \pmod 8$ satisfies $x \equiv 1 \pmod 4$ with $x > 1$. By Lemma~\ref{lem:lte}(b),
+\[
+  v_2\!\left(b^{2^{kr}} - b^{2^r}\right) = v_2\!\left((b^2)^{2^{r-1} S_m} - 1\right) = v_2(b^2 - 1) + (r - 1) = r + v_2(b^2 - 1) - 1.
+\]
+Since $b$ is odd, $8 \mid (b^2 - 1)$, so $v_2(b^2 - 1) \ge 3$ and hence $r + v_2(b^2 - 1) - 1 \ge r + 2 > r + 1$.
+
+In all three cases $v_p(b^{p^{kr}} - b^{p^r}) \ge r + 1$, proving $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ and a fortiori modulo $p^r$, whence $N_b^{[k]}(p^r) = N_b(p^r)$.
+\end{proof}
+
+\begin{corollary}[Sharpness and Wieferich lifting threshold]\label{cor:wieferich-lift}
+Let $b \in \Z \setminus \{0, \pm 1\}$, $r \ge 1$, and $k \ge 2$.
+\begin{enumerate}
+  \item[(a)] For an odd prime $p \nmid b$, the congruence $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+2}}$ holds if and only if $p$ is a base-$b$ Wieferich prime ($\omega_p(b) \ge 2$). In particular, the modulus $p^{r+1}$ in Theorem~\ref{thm:invariance}(a) is sharp for every non-Wieferich odd prime $p \nmid b$.
+  \item[(b)] For $p = 2$ and odd $b$, $b^{2^{kr}} \equiv b^{2^r} \pmod{2^{r+2}}$ always holds, and it lifts to $\bmod\,2^{r+3}$ if and only if $b \equiv \pm 1 \pmod 8$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Part (a) follows directly from $v_p(b^{p^{kr}} - b^{p^r}) = r + \omega_p(b)$. For (b), $v_2(b^2 - 1) \ge 3$ always, and $v_2(b^2 - 1) \ge 4 \iff 16 \mid (b - 1)(b + 1) \iff b \equiv \pm 1 \pmod 8$.
+\end{proof}
+
+\begin{remark}
+While Theorem~\ref{thm:invariance}(a) holds already for $r = 1$, on prime moduli $N_b(p) = (b \bmod p)/p$ is trivial by Fermat's Little Theorem. For $r \ge 2$, by contrast, $N_b(p^r)$ fluctuates across $[0, 1)$ with the Fermat quotient digits of $b$, yet the entire hierarchy $\{N_b^{[k]}(p^r)\}_{k \ge 1}$ collapses identically onto $N_b(p^r)$.
+\end{remark}
+
+We close this section with two $p$-adic identities that link $b^{p^r}$ directly to the Fermat quotient $q_p(b)$ and its Wieferich valuation $\omega_p(b)$.
+
+\begin{proposition}[Generalized Fermat quotients, Euler product, and exact collapse valuation]\label{prop:gen-fermat}
+Let $p$ be a prime and $b \in \Z \setminus \{0, \pm 1\}$ with $p \nmid b$.
+\begin{enumerate}
+  \item[(a)] For every $r \ge 1$ (including $p = 2$),
+    \[
+      v_p\!\left(b^{p^r} - b\right) = v_p\!\left(b^{p-1} - 1\right) = \omega_p(b).
+    \]
+  \item[(b)] Assume $p$ is odd. For each $j \ge 1$, the $j$-th generalized Fermat quotient
+    \[
+      Q_j := \frac{b^{p^{j-1}(p-1)} - 1}{p^j} \in \Z
+    \]
+    satisfies $Q_j \equiv q_p(b) \pmod p$, and for every $r \ge 2$ one has the multiplicative decomposition
+    \[
+      b^{p^r} \equiv b \prod_{j=1}^{r-1} \bigl(1 + p^j Q_j\bigr) \pmod{p^r}.
+    \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (a), write $b^{p^r} - b = b(b^{p^r - 1} - 1)$. If $p$ is odd, then $p^r - 1 = (p - 1) S_r$ with $S_r = \sum_{j=0}^{r-1} p^j \equiv 1 \pmod p$, so Lemma~\ref{lem:lte}(a) gives $v_p((b^{p-1})^{S_r} - 1) = v_p(b^{p-1} - 1) + v_p(S_r) = \omega_p(b)$. If $p = 2$, then $2^r - 1$ is odd and $b$ is odd, so $\sum_{j=0}^{2^r - 2} b^j \equiv 2^r - 1 \equiv 1 \pmod 2$, giving $v_2(b^{2^r - 1} - 1) = v_2(b - 1) = \omega_2(b)$.
+
+For (b), $Q_1 = q_p(b)$ by definition. If $b^{p^{j-1}(p-1)} = 1 + p^j Q_j$ with $j \ge 1$ and $p$ odd, then raising to the $p$-th power as in the proof of Lemma~\ref{lem:lte}(a) gives
+\[
+  b^{p^j(p-1)} = (1 + p^j Q_j)^p \equiv 1 + p^{j+1} Q_j \pmod{p^{j+2}},
+\]
+so $Q_{j+1} \equiv Q_j \equiv q_p(b) \pmod p$ by induction. Finally, the telescoping identity $p^r - 1 = \sum_{j=1}^r p^{j-1}(p-1)$ yields
+\[
+  b^{p^r} = b \prod_{j=1}^r b^{p^{j-1}(p-1)} = b \prod_{j=1}^r \bigl(1 + p^j Q_j\bigr) \equiv b \prod_{j=1}^{r-1} \bigl(1 + p^j Q_j\bigr) \pmod{p^r},
+\]
+since $1 + p^r Q_r \equiv 1 \pmod{p^r}$.
+\end{proof}
+
+% ===========================================================================
+\section{Half-Exponent Parity Dichotomy and Higher-Digit Equidistribution}\label{sec:half}
+% ===========================================================================
+
+On prime moduli $p \nmid b$ ($p$ odd), Euler's criterion $b^{(p-1)/2} \equiv \left(\frac{b}{p}\right) \pmod p$ locks $N_b^{(1/2)}(p)$ onto $\{1/p, 1 - 1/p\}$. Passing to prime powers $p^r$ ($r \ge 2$) splits the behavior cleanly across base-$p$ scales: the lowest digit obeys a strict parity dichotomy in $r$, while the highest digit is driven linearly by the higher $p$-adic digits of $q_p(b)$.
+
+Throughout Sections~\ref{sec:half} and~\ref{sec:vandermonde}, for an odd prime $p \nmid b$ and $r \ge 1$, we write
+\[
+  S_r := \frac{p^r - 1}{p - 1} = \sum_{j=0}^{r-1} p^j, \qquad
+  u_p(b) := \left(\frac{b}{p}\right) b^{(p-1)/2} \in 1 + p\Z.
+\]
+Observe that $u_p(b)^2 = b^{p-1} = 1 + p\, q_p(b)$.
+
+\begin{lemma}[$p$-adic binomial expansion of sign-normalized half-powers]\label{lem:padic-binom}
+Let $p$ be an odd prime and $b \in \Z$ with $p \nmid b$. For any integer $k \in \Z$, set $\alpha := k/2 \in \frac{1}{2}\Z \subset \Z_{(p)}$. Then in the ring of $p$-adic integers $\Z_p$,
+\begin{equation}\label{eq:padic-series}
+  u_p(b)^{k S_r} = \sum_{j=0}^{\infty} \binom{\alpha S_r}{j} \bigl(p\, q_p(b)\bigr)^j,
+\end{equation}
+where every term $\binom{\alpha S_r}{j}(p\, q_p(b))^j$ lies in $p^{j\,\omega_p(b)}\Z_{(p)} \subseteq p^j \Z_p$. In particular, for every $m \ge 1$,
+\[
+  \left(\frac{b}{p}\right)^{kr} b^{k(p^r - 1)/2} \equiv \sum_{j=0}^{m-1} \binom{\alpha S_r}{j} p^j q_p(b)^j \pmod{p^m} \qquad \text{in } \Z_{(p)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $z := p\, q_p(b) \in p^{\omega_p(b)}\Z$. For every $\beta \in \Z_{(p)}$, Lemma~\ref{lem:lte}(c) gives $\binom{\beta}{j} \in \Z_{(p)} \subset \Z_p$, and since $v_p(z^j) = j\,\omega_p(b) \to \infty$, the series
+\[
+  E_z(\beta) := \sum_{j=0}^{\infty} \binom{\beta}{j} z^j \in 1 + p^{\omega_p(b)}\Z_p
+\]
+converges in $\Z_p$. Because $\sum_{a+c=j} \binom{\beta_1}{a}\binom{\beta_2}{c} = \binom{\beta_1+\beta_2}{j}$ is a polynomial identity in $(\beta_1, \beta_2)$ over $\Q$, Cauchy multiplication of absolutely convergent $p$-adic series gives $E_z(\beta_1 + \beta_2) = E_z(\beta_1) E_z(\beta_2)$ for all $\beta_1, \beta_2 \in \Z_{(p)}$, with $E_z(0) = 1$ and $E_z(1) = 1 + z$.
+
+In particular, $E_z(1/2)^2 = E_z(1) = 1 + z = u_p(b)^2$. Since both $E_z(1/2)$ and $u_p(b)$ lie in $1 + p\Z_p$ and $p$ is odd, their sum satisfies $E_z(1/2) + u_p(b) \equiv 2 \not\equiv 0 \pmod p$ and is a unit in $\Z_p$; hence $E_z(1/2) = u_p(b)$. Raising both sides to the integer power $k S_r$ yields
+\[
+  u_p(b)^{k S_r} = E_z(1/2)^{k S_r} = E_z\!\left(\frac{k}{2} S_r\right) = \sum_{j=0}^{\infty} \binom{\alpha S_r}{j} z^j.
+\]
+Finally, since $p$ is odd, $S_r = \sum_{j=0}^{r-1} p^j \equiv r \pmod 2$, so $\left(\frac{b}{p}\right)^{k S_r} = \left(\frac{b}{p}\right)^{kr}$ and $u_p(b)^{k S_r} = \left(\frac{b}{p}\right)^{kr} b^{k(p^r - 1)/2}$. Truncating~\eqref{eq:padic-series} at $j = m - 1$ gives the stated congruence modulo $p^m$ because every tail term $j \ge m$ satisfies $v_p(\binom{\alpha S_r}{j} z^j) \ge j\,\omega_p(b) \ge m$.
+\end{proof}
+
+\begin{theorem}[Half-exponent parity dichotomy and exact $p$-adic expansion]\label{thm:half-parity}
+Let $p$ be an odd prime, $b \ge 2$ an integer with $p \nmid b$, and $r \ge 1$.
+\begin{enumerate}
+  \item[(a)] \emph{Parity dichotomy modulo $p$:}
+    \[
+      b^{(p^r - 1)/2} \equiv \left(\frac{b}{p}\right)^r \pmod p.
+    \]
+    Hence even exponents $r$ erase the quadratic character $\left(\frac{b}{p}\right)$ modulo $p$ (forcing $b^{(p^r-1)/2} \equiv 1 \pmod p$), whereas odd exponents $r$ preserve it.
+  \item[(b)] \emph{Exact expansions modulo $p^2$ and $p^3$:} For $r \ge 2$,
+    \[
+      \left(\frac{b}{p}\right)^r b^{(p^r - 1)/2} \equiv 1 + \frac{1}{2}\, p\, q_p(b) \pmod{p^2},
+    \]
+    and for $r \ge 3$,
+    \[
+      \left(\frac{b}{p}\right)^r b^{(p^r - 1)/2} \equiv 1 + \frac{1}{2}(p + p^2)\, q_p(b) - \frac{1}{8}\, p^2 q_p(b)^2 \pmod{p^3}.
+    \]
+  \item[(c)] \emph{Exact top-digit mechanism:} Write $q_p(b) = \sum_{\ell \ge 0} q_\ell p^\ell$ in base $p$ ($0 \le q_\ell < p$). For every $r \ge 2$, the most significant base-$p$ digit $d_{r-1} \in \{0, 1, \dots, p-1\}$ of $\left(\frac{b}{p}\right)^r b^{(p^r - 1)/2} \bmod p^r$ satisfies
+    \[
+      d_{r-1} \equiv 2^{-1} q_{r-2} + F_r(q_0, \dots, q_{r-3}) \pmod p,
+    \]
+    where $F_r$ depends only on $p$ and the lower digits $q_0, \dots, q_{r-3}$. In particular, for $r = 2$,
+    \begin{equation}\label{eq:half-r2-exact}
+      N_b^{(1/2)}(p^2) = \frac{\bigl(2^{-1} q_p(b)\bigr) \bmod p}{p} + \frac{1}{p^2}.
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Setting $k = 1$ ($\alpha = 1/2$) in Lemma~\ref{lem:padic-binom} immediately gives $\left(\frac{b}{p}\right)^r b^{(p^r - 1)/2} \equiv 1 \pmod p$, proving (a). For (b), truncate Lemma~\ref{lem:padic-binom} at $m = 2$ and $m = 3$:
+\begin{align*}
+  \left(\frac{b}{p}\right)^r b^{(p^r - 1)/2}
+  &\equiv 1 + \frac{S_r}{2}\, p\, q_p(b) + \frac{\frac{S_r}{2}\bigl(\frac{S_r}{2} - 1\bigr)}{2}\, p^2 q_p(b)^2 \pmod{p^3}.
+\end{align*}
+Since $S_r \equiv 1 \pmod p$ for $r \ge 1$ and $S_r \equiv 1 + p \pmod{p^2}$ for $r \ge 2$, we obtain $\frac{S_r}{2} p \equiv \frac{1}{2} p \pmod{p^2}$ for $r \ge 2$, and $\frac{S_r}{2} p \equiv \frac{1}{2}(p + p^2) \pmod{p^3}$ alongside $\frac{1}{2} \cdot \frac{1}{2}(-\frac{1}{2}) = -\frac{1}{8} \pmod p$ for $r \ge 3$, establishing (b).
+
+For (c), consider Lemma~\ref{lem:padic-binom} modulo $p^r$ ($r \ge 2$):
+\[
+  \left(\frac{b}{p}\right)^r b^{(p^r - 1)/2}
+  \equiv 1 + \frac{S_r}{2}\, p\, q_p(b) + \sum_{j=2}^{r-1} \binom{S_r/2}{j} p^j q_p(b)^j \pmod{p^r}.
+\]
+In the $j = 1$ term, since $S_r \equiv 1 \pmod p$, the digit $q_{r-2}$ enters $\frac{S_r}{2} p \sum_{\ell=0}^{r-2} q_\ell p^\ell \bmod p^r$ solely at order $p^{r-1}$ with invertible coefficient $2^{-1} \bmod p$. In every term with $j \ge 2$, the factor $p^j$ truncates $q_p(b)^j$ modulo $p^{r-j}$, which depends only on $q_0, \dots, q_{r-1-j}$ (hence at most $q_0, \dots, q_{r-3}$). Separating the contribution of $q_{r-2}$ yields $d_{r-1} \equiv 2^{-1} q_{r-2} + F_r(q_0, \dots, q_{r-3}) \pmod p$. When $r = 2$, $b^{(p^2-1)/2} \equiv 1 + d_1 p \pmod{p^2}$ with $d_1 = (2^{-1} q_p(b)) \bmod p \in \{0, \dots, p-1\}$; since $1 + d_1 p \in [1, p^2 - p + 1] \subset [0, p^2)$, dividing by $p^2$ yields~\eqref{eq:half-r2-exact}.
+\end{proof}
+
+\subsection*{Empirical Transition from Collapse (\texorpdfstring{$r = 1$}{r = 1}) to Spread (\texorpdfstring{$r \ge 2$}{r >= 2}) [emp]}
+Identity~\eqref{eq:half-r2-exact} and Theorem~\ref{thm:half-parity}(c) clarify why $N_b^{(1/2)}(p^r)$ undergoes an immediate distributional phase transition at $r = 2$. At $r = 1$, no Fermat-quotient digit enters and $N_b^{(1/2)}(p)$ collapses onto $\{1/p, 1 - 1/p\}$. At $r \ge 2$, the leading $p$-adic digit is affinely shifted by $q_{r-2} \bmod p$. Under the standard heuristic that normalized Fermat quotients $q_p(b)/p \bmod 1$ (and their higher $p$-adic digits) behave uniformly across primes~\cite{CDP97,EM97,HB96,Sh11}, $N_b^{(1/2)}(p^r)$ is expected to equidistribute on $[0, 1)$ for every $r \ge 2$, even for odd $r$ where the units digit still remembers $\left(\frac{b}{p}\right)$.
+
+Whereas Theorem~\ref{thm:half-parity} and~\eqref{eq:half-r2-exact} are proved exact algebraic identities, Table~\ref{tab:half-ks} records empirical uniformity diagnostics \texttt{[emp]} over all $302$ odd primes $p \le 2{,}000$ across bases $b \in \{2, 3, 5, 7, 10\}$ (pooled $n = 1{,}506$ coprime pairs per $r$), showing an immediate jump from Bernoulli variance $\approx 1/4$ ($D_{\mathrm{KS}} = 0.4692$) at $r = 1$ to $\mathrm{Uniform}[0, 1]$ mean $\approx 1/2$, variance $\approx 1/12 = 0.08333$, and non-significant Kolmogorov--Smirnov $p$-values for $r \in \{2, 3, 4\}$. Here and throughout Tables~\ref{tab:half-ks}, \ref{tab:p2q-p2q2}, and~\ref{tab:gl2-families}, all reported $p_{\mathrm{KS}}$ values are computed deterministically in pure Python via the \emph{Stephens (1970) finite-sample Kolmogorov modification}~\cite{St70},
+\[
+  z = \left(\sqrt{n} + 0.12 + \frac{0.11}{\sqrt{n}}\right) D_{\mathrm{KS}}, \qquad
+  p_{\mathrm{KS}} = \operatorname{clamp}_{[0,1]}\!\left(2 \sum_{k=1}^{99} (-1)^{k-1} e^{-2 k^2 z^2}\right)
+\]
+(exact Marsaglia--Tsang--Wang finite-sample $p$-values agree to within $\le 0.008$ and yield identical non-rejection decisions).
+
+\begin{table}[ht]
+\centering
+\caption{Empirical distribution \texttt{[emp]} of $N_b^{(1/2)}(p^r)$ over odd primes $p \le 2{,}000$ ($p \nmid b$) for $b = 2$ ($n = 302$) and pooled across $b \in \{2, 3, 5, 7, 10\}$ ($n = 1{,}506$), with Stephens (1970)~\cite{St70} $p_{\mathrm{KS}}$. Reference values for $\mathrm{Uniform}[0, 1]$ are $\mu = 0.5000$ and $\sigma^2 = 1/12 \approx 0.08333$.}
+\label{tab:half-ks}
+\small
+\begin{tabular}{@{}ccccccccc@{}}
+\toprule
+& \multicolumn{4}{c}{Base $b = 2$ ($n = 302$)} & \multicolumn{4}{c}{Pooled $b \in \{2, 3, 5, 7, 10\}$ ($n = 1{,}506$)} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+$r$ & Mean & Variance & $D_{\mathrm{KS}}$ & $p_{\mathrm{KS}}$ & Mean & Variance & $D_{\mathrm{KS}}$ & $p_{\mathrm{KS}}$ \\
+\midrule
+$1$ & $0.5147$ & $0.24452$ & $0.4712$ & $<10^{-4}$ & $0.5124$ & $0.24501$ & $0.4692$ & $<10^{-4}$ \\
+$2$ & $0.4840$ & $0.08246$ & $0.0386$ & $0.7514$   & $0.4924$ & $0.08179$ & $0.0227$ & $0.4149$ \\
+$3$ & $0.4814$ & $0.08424$ & $0.0587$ & $0.2421$   & $0.4925$ & $0.08233$ & $0.0290$ & $0.1574$ \\
+$4$ & $0.4982$ & $0.08049$ & $0.0397$ & $0.7193$   & $0.4953$ & $0.08076$ & $0.0221$ & $0.4489$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Universal Vandermonde Conservation Laws and Wieferich Primes}\label{sec:vandermonde}
+% ===========================================================================
+
+Because each sign-normalized power $\left(\frac{b}{p}\right)^{2\alpha r} b^{\alpha(p^r - 1)}$ expands in Lemma~\ref{lem:padic-binom} as a polynomial of degree $j$ in $\alpha$ at order $p^j q_p(b)^j$ with zero constant term for $j \ge 1$, any linear combination whose weights annihilate $\alpha, \alpha^2, \dots, \alpha^{m-1}$ cancels the first $m - 1$ orders of $p\, q_p(b)$ \emph{simultaneously and identically over $\Q$}, regardless of whether $p \le m$. This yields a universal conservation theorem of arbitrary order $m$.
+
+\begin{theorem}[Universal mod-$p^m$ Vandermonde conservation theorem]\label{thm:vandermonde}
+Let $p$ be an odd prime, $b \in \Z \setminus \{0, \pm 1\}$ with $p \nmid b$, $r \ge 1$, and $m \ge 2$. Let $\alpha_1, \dots, \alpha_m \in \frac{1}{2}\Z \setminus \{0\}$ be pairwise distinct nonzero half-integers ($\alpha_i = k_i / 2$, $k_i \in \Z \setminus \{0\}$), and define
+\[
+  X_i := \left(\frac{b}{p}\right)^{k_i r} b^{k_i(p^r - 1)/2} = u_p(b)^{k_i S_r} \in \Z_{(p)}^\times \qquad (1 \le i \le m).
+\]
+Let $c_1, \dots, c_m \in \Z_{(p)}$ satisfy the Vandermonde annihilation system
+\begin{equation}\label{eq:vandermonde-sys}
+  \sum_{i=1}^m c_i \alpha_i^t = 0 \qquad (1 \le t \le m - 1),
+\end{equation}
+and put $C := \sum_{i=1}^m c_i$ (equivalently, $c_i = C\, L_i(0)$ where $L_i(0) := \prod_{\ell \neq i} \frac{\alpha_\ell}{\alpha_\ell - \alpha_i}$). Then:
+\begin{enumerate}
+  \item[(a)] \emph{Universal conservation and exact leading error:} The rational coefficient
+    \[
+      \kappa_m := \frac{(-1)^{m-1} C \prod_{i=1}^m \alpha_i}{m!}
+    \]
+    lies automatically in $\Z_{(p)}$, and for every odd prime $p \nmid b$ (without requiring $p > m$),
+    \begin{equation}\label{eq:vandermonde-master}
+      \sum_{i=1}^m c_i X_i \equiv C + \kappa_m\, S_r^m\, p^m q_p(b)^m \pmod{p^{m+1}} \qquad \text{in } \Z_{(p)}.
+    \end{equation}
+    In particular, $\sum_{i=1}^m c_i X_i \equiv C \pmod{p^m}$.
+  \item[(b)] \emph{Exact Wieferich valuation amplification:} Suppose $C \neq 0$ and put $v_0 := v_p(\kappa_m) \ge 0$. Whenever $v_0 < \omega_p(b)$ (in particular, unconditionally for all odd $p \nmid b$ whenever $v_0 = 0$),
+    \begin{equation}\label{eq:wieferich-amp}
+      v_p\!\left(\sum_{i=1}^m c_i X_i - C\right) = v_0 + m\,\omega_p(b).
+    \end{equation}
+    Consequently, whenever $v_0 = 0$, the congruence $\sum_{i=1}^m c_i X_i \equiv C \pmod{p^{m+1}}$ holds if and only if $p$ is a base-$b$ Wieferich prime (in which case it automatically lifts all the way to $\bmod\,p^{2m}$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $L_i(x) := \prod_{\ell \neq i} \frac{x - \alpha_\ell}{\alpha_i - \alpha_\ell} \in \Q[x]$ be the Lagrange basis polynomials for the distinct nodes $\alpha_1, \dots, \alpha_m$. By Lagrange interpolation, $\sum_{i=1}^m L_i(0) P(\alpha_i) = P(0)$ holds for every polynomial $P \in \Q[x]$ of degree at most $m - 1$. Because the Vandermonde matrix $(\alpha_i^t)_{0 \le t \le m-1,\, 1 \le i \le m}$ is nonsingular,~\eqref{eq:vandermonde-sys} together with $\sum_{i=1}^m c_i = C$ uniquely forces $c_i = C\, L_i(0)$ for all $i$.
+
+Now expand each $X_i$ in $\Z_p$ via Lemma~\ref{lem:padic-binom} and sum with weights $c_i \in \Z_{(p)}$:
+\begin{equation}\label{eq:vandermonde-series}
+  \sum_{i=1}^m c_i X_i - C = \sum_{j=1}^{\infty} \left(\sum_{i=1}^m c_i \binom{\alpha_i S_r}{j}\right) \bigl(p\, q_p(b)\bigr)^j.
+\end{equation}
+Consider the rational polynomials $P_j(x) := \binom{x S_r}{j} \in \Q[x]$ of degree $j$:
+\begin{itemize}
+  \item For $1 \le j \le m - 1$, $\deg P_j = j \le m - 1$ and $P_j(0) = 0$. Therefore
+    \[
+      \sum_{i=1}^m c_i \binom{\alpha_i S_r}{j} = C \sum_{i=1}^m L_i(0) P_j(\alpha_i) = C\, P_j(0) = 0 \qquad \text{identically in } \Q.
+    \]
+  \item For $j = m$, write $P_m(x) = \frac{S_r^m}{m!} x^m + \widetilde{P}_m(x)$ with $\deg \widetilde{P}_m \le m - 1$ and $\widetilde{P}_m(0) = 0$, so $\sum_{i=1}^m c_i \widetilde{P}_m(\alpha_i) = 0$. Write $x^m = \prod_{i=1}^m (x - \alpha_i) + R(x)$ where $\deg R \le m - 1$ and $R(0) = -\prod_{i=1}^m (-\alpha_i) = (-1)^{m-1} \prod_{i=1}^m \alpha_i$. Since $R(\alpha_i) = \alpha_i^m$ for each $i$,
+    \[
+      \sum_{i=1}^m c_i \binom{\alpha_i S_r}{m}
+      = \frac{C\, S_r^m}{m!} \sum_{i=1}^m L_i(0) R(\alpha_i)
+      = \frac{C\, S_r^m}{m!}\, R(0) = \kappa_m S_r^m.
+    \]
+    Moreover, every $c_i \in \Z_{(p)}$ and every $\binom{\alpha_i S_r}{m} \in \Z_{(p)}$ by Lemma~\ref{lem:lte}(c), while $S_r \equiv 1 \pmod p$ is a unit in $\Z_{(p)}$; hence $\kappa_m \in \Z_{(p)}$ automatically.
+  \item For every $j \ge m + 1$, $\sum_{i=1}^m c_i \binom{\alpha_i S_r}{j} \in \Z_{(p)}$, so the $j$-th term of~\eqref{eq:vandermonde-series} has $p$-adic valuation at least $j\,\omega_p(b) \ge (m + 1)\,\omega_p(b) \ge m + 1$.
+\end{itemize}
+Reducing~\eqref{eq:vandermonde-series} modulo $p^{m+1}$ immediately yields~\eqref{eq:vandermonde-master}, proving (a). For (b), since $v_p(S_r) = 0$, the $j = m$ term has exact valuation $v_0 + m\,\omega_p(b)$. Whenever $v_0 < \omega_p(b)$, every $j \ge m + 1$ term has valuation at least $(m + 1)\,\omega_p(b) > v_0 + m\,\omega_p(b)$, so the ultrametric inequality yields~\eqref{eq:wieferich-amp}.
+\end{proof}
+
+Specializing Theorem~\ref{thm:vandermonde} to $m = 2, 3, 4$ immediately produces our explicit coupled conservation laws for the modular residue operators of Definition~\ref{def:operators}.
+
+\begin{corollary}[Explicit coupled conservation laws for $m = 2, 3, 4$]\label{cor:m234}
+Let $p$ be an odd prime, $b \ge 2$ with $p \nmid b$, and $r \ge 1$. Write $\varepsilon_r := \left(\frac{b}{p}\right)^r \in \{+1, -1\}$, and interpret $b^{-1}$ as the inverse in $\Z_{(p)}^\times$.
+\begin{enumerate}
+  \item[(a)] \emph{Order-$p^2$ coupled law ($\alpha = (-1, \frac{1}{2})$, $c = (1, 2)$, $C = 3$):}
+    \[
+      b\,(b^{-1})^{p^r} + 2\,\varepsilon_r\, b^{(p^r - 1)/2} \equiv 3 + \frac{3}{4}\, S_r^2\, p^2 q_p(b)^2 \pmod{p^3},
+    \]
+    with exact residual valuation $2\,\omega_p(b)$ for every $p \ge 5$, and $1 + 2\,\omega_3(b)$ for $p = 3$ whenever $\omega_3(b) \ge 2$.
+  \item[(b)] \emph{Order-$p^2$ trace law ($\alpha = (-1, 1)$, $c = (1, 1)$, $C = 2$):}
+    \[
+      b^{-1} b^{p^r} + b\,(b^{-1})^{p^r} \equiv 2 + S_r^2\, p^2 q_p(b)^2 \pmod{p^3},
+    \]
+    with exact residual valuation $2\,\omega_p(b)$ for every odd $p \nmid b$.
+  \item[(c)] \emph{Order-$p^3$ three-term law ($\alpha = (-1, 1, \frac{1}{2})$, $c = (1, -3, 8)$, $C = 6$):}
+    \[
+      b\,(b^{-1})^{p^r} - 3\,b^{-1} b^{p^r} + 8\,\varepsilon_r\, b^{(p^r - 1)/2} \equiv 6 - \frac{1}{2}\, S_r^3\, p^3 q_p(b)^3 \pmod{p^4},
+    \]
+    with exact residual valuation $3\,\omega_p(b)$ for every odd prime $p \nmid b$ (including $p = 3$).
+  \item[(d)] \emph{Order-$p^4$ four-term laws:} For the symmetric nodes $\alpha = (-1, 1, \frac{1}{2}, -\frac{1}{2})$, $c = (-1, -1, 4, 4)$, $C = 6$,
+    \[
+      4\,\varepsilon_r\bigl(b^{(p^r - 1)/2} + b^{-(p^r - 1)/2}\bigr) - \bigl(b^{p^r - 1} + b^{-(p^r - 1)}\bigr)
+      \equiv 6 - \frac{1}{16}\, S_r^4\, p^4 q_p(b)^4 \pmod{p^5},
+    \]
+    with exact residual valuation $4\,\omega_p(b)$ for every odd prime $p \nmid b$. For the positive-power nodes $\alpha = (-1, 1, \frac{1}{2}, 2)$, $c = (1, -9, 16, 1)$, $C = 9$,
+    \[
+      b\,(b^{-1})^{p^r} - 9\,b^{-1} b^{p^r} + 16\,\varepsilon_r\, b^{(p^r - 1)/2} + b^{-2} b^{2 p^r}
+      \equiv 9 + \frac{3}{8}\, S_r^4\, p^4 q_p(b)^4 \pmod{p^5}.
+    \]
+\end{enumerate}
+Whenever $r \ge m$, replacing $b^{p^r}$, $(b^{-1})^{p^r}$, and $b^{(p^r - 1)/2}$ by their canonical operator residues $p^r N_b(p^r)$, $p^r N_b^{(-1)}(p^r)$, and $p^r N_b^{(1/2)}(p^r)$ modulo $p^r$ preserves each congruence modulo $p^m$.
+\end{corollary}
+
+\begin{proof}
+Each identity is a direct evaluation of $L_i(0)$ and $\kappa_m = (-1)^{m-1} C (\prod \alpha_i)/m!$ in Theorem~\ref{thm:vandermonde}, noting that $b(b^{-1})^{p^r} = b^{-(p^r - 1)} = X_{-1}$ and $b^{-1} b^{p^r} = b^{p^r - 1} = X_1$:
+(a) $L_{-1}(0) = \frac{1}{3}$, $L_{1/2}(0) = \frac{2}{3}$, $C = 3$, $\kappa_2 = (-1)(3)(-\frac{1}{2})/2 = \frac{3}{4}$;
+(b) $L_{-1}(0) = L_1(0) = \frac{1}{2}$, $C = 2$, $\kappa_2 = (-1)(2)(-1)/2 = 1$;
+(c) $L_{-1}(0) = \frac{1}{6}$, $L_1(0) = -\frac{1}{2}$, $L_{1/2}(0) = \frac{4}{3}$, $C = 6$, $\kappa_3 = (+1)(6)(-\frac{1}{2})/6 = -\frac{1}{2}$;
+(d) for $\{-1, 1, \frac{1}{2}, -\frac{1}{2}\}$, $L_{\pm 1}(0) = -\frac{1}{6}$, $L_{\pm 1/2}(0) = \frac{2}{3}$, $C = 6$, $\kappa_4 = (-1)(6)(\frac{1}{4})/24 = -\frac{1}{16}$;
+for $\{-1, 1, \frac{1}{2}, 2\}$, $L_{-1}(0) = L_2(0) = \frac{1}{9}$, $L_1(0) = -1$, $L_{1/2}(0) = \frac{16}{9}$, $C = 9$, $\kappa_4 = (-1)(9)(-1)/24 = \frac{3}{8}$.
+Since $v_p(-\frac{1}{2}) = v_p(-\frac{1}{16}) = 0$ for every odd prime $p$ and $v_p(\frac{3}{4}) = 0$ for $p \ge 5$ (while $v_3(\frac{3}{4}) = 1$), the residual valuations follow from~\eqref{eq:wieferich-amp}.
+\end{proof}
+
+\begin{proposition}[Real-valued two-branch conservation law for $b = 2$ on $p^2$]\label{prop:b2-real}
+For every odd prime $p$, let $u := \bigl(2^{-1} q_p(2)\bigr) \bmod p \in \{0, 1, \dots, p - 1\}$. Then the real-valued sum $N_2^{(-1)}(p^2) + N_2^{(1/2)}(p^2) \in (0, 2)$ takes strictly two values:
+\[
+  N_2^{(-1)}(p^2) + N_2^{(1/2)}(p^2) =
+  \begin{cases}
+    \dfrac{p^2 + 3}{2 p^2} & \text{if } 0 \le u \le \dfrac{p - 1}{2}, \\[10pt]
+    \dfrac{3 p^2 + 3}{2 p^2} & \text{if } \dfrac{p + 1}{2} \le u \le p - 1.
+  \end{cases}
+\]
+In particular, $N_2^{(-1)}(p^2) + N_2^{(1/2)}(p^2) \in \left\{\frac{1}{2} + \frac{3}{2p^2},\, \frac{3}{2} + \frac{3}{2p^2}\right\}$ for all odd primes $p$, while the individual value $N_2^{(-1)}(p^2) = \frac{p^2 + 1}{2p^2}$ (together with $N_2^{(1/2)}(p^2) = \frac{1}{p^2}$) holds if and only if $u = 0$, i.e.\ if and only if $p$ is a base-$2$ Wieferich prime.
+\end{proposition}
+
+\begin{proof}
+For $r = 2$ and $b = 2$, Theorem~\ref{thm:half-parity}(c) gives $r_{\mathrm{half}} := 2^{(p^2-1)/2} \bmod p^2 = 1 + u p$. Since $2^{-1} \equiv \frac{p^2 + 1}{2} \pmod{p^2}$, Corollary~\ref{cor:m234}(a) modulo $p^2$ reads $2 r_{\mathrm{inv}} + 2 r_{\mathrm{half}} \equiv 3 \pmod{p^2}$, hence
+\[
+  r_{\mathrm{inv}} \equiv \frac{p^2 + 3}{2} - r_{\mathrm{half}} = \frac{p^2 + 1}{2} - u p \pmod{p^2}.
+\]
+If $0 \le u \le (p - 1)/2$, then $\frac{p + 1}{2} \le \frac{p^2 + 1}{2} - u p \le \frac{p^2 + 1}{2} < p^2$, so $r_{\mathrm{inv}} = \frac{p^2 + 1}{2} - u p$ and $r_{\mathrm{inv}} + r_{\mathrm{half}} = \frac{p^2 + 3}{2}$. If $(p + 1)/2 \le u \le p - 1$, then $-p^2 < \frac{p^2 + 1}{2} - u p \le -\frac{p - 1}{2} < 0$, so adding $p^2$ gives $r_{\mathrm{inv}} = \frac{3p^2 + 1}{2} - u p$ and $r_{\mathrm{inv}} + r_{\mathrm{half}} = \frac{3p^2 + 3}{2}$. Dividing by $p^2$ yields the two-branch identity, and $r_{\mathrm{inv}} = \frac{p^2 + 1}{2} \iff u = 0 \iff p \mid q_p(2)$.
+\end{proof}
+
+\begin{theorem}[One-to-one operator characterization of order-$r$ Wieferich primes]\label{thm:wieferich-equiv}
+Let $b \ge 2$, $r \ge 2$, and let $p$ be a prime with $p \nmid b$. Then the following conditions are mutually equivalent:
+\begin{enumerate}
+  \item[(i)] $p$ is an order-$r$ base-$b$ Wieferich prime, i.e.\ $b^{p-1} \equiv 1 \pmod{p^r}$ ($\omega_p(b) \ge r$);
+  \item[(ii)] $N_b(p^r) = (b \bmod p^r)/p^r$;
+  \item[(iii)] $N_b^{[k]}(p^r) = (b \bmod p^r)/p^r$ for some (equivalently every) $k \ge 1$;
+  \item[(iv)] $N_b^{(-1)}(p^r) = (b^{-1} \bmod p^r)/p^r$.
+\end{enumerate}
+If $p$ is odd, (i)--(iv) are also equivalent to
+\begin{enumerate}
+  \item[(v)] $N_b^{(1/2)}(p^r) = \bigl(\left(\frac{b}{p}\right)^r \bmod p^r\bigr)/p^r$ (in particular $N_b^{(1/2)}(p^2) = 1/p^2$ when $r = 2$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Proposition~\ref{prop:gen-fermat}(a), $v_p(b^{p^r} - b) = \omega_p(b)$ for every prime $p \nmid b$, giving (i)$\iff$(ii). Theorem~\ref{thm:invariance}(a) gives (ii)$\iff$(iii). Since $(b^{-1})^{p^r} - b^{-1} = -b^{-p^r - 1}(b^{p^r} - b)$ in $\Z_{(p)}^\times$, we have $v_p((b^{-1})^{p^r} - b^{-1}) = \omega_p(b)$, giving (i)$\iff$(iv). Finally, for odd $p \nmid b$, $u_p(b)^2 - 1 = b^{p-1} - 1$ and $u_p(b) + 1 \equiv 2 \not\equiv 0 \pmod p$ imply $v_p(u_p(b) - 1) = \omega_p(b)$; Lemma~\ref{lem:lte}(a) then gives $v_p(u_p(b)^{S_r} - 1) = \omega_p(b) + v_p(S_r) = \omega_p(b)$, whence $b^{(p^r - 1)/2} \equiv \left(\frac{b}{p}\right)^r \pmod{p^r} \iff \omega_p(b) \ge r$, establishing (i)$\iff$(v).
+\end{proof}
+
+\subsection*{Exhaustive Verification up to \texorpdfstring{$p \le 25{,}000$}{p <= 25,000}}
+Table~\ref{tab:wieferich} records the exhaustive scan of Theorem~\ref{thm:wieferich-equiv} and Corollary~\ref{cor:m234} over all primes $p \le 25{,}000$ coprime to $b \in \{2, 3, 5, 7, 10\}$ (cf.~\cite{KR05}). All four operator criteria match the known Wieferich primes (including OEIS~\cite[A001220]{OEIS} for base~$2$ and OEIS~\cite[A014127]{OEIS} for base~$3$) one-to-one with zero false positives or misses, zero order-$3$ (super-Wieferich) solutions occur up to $25{,}000$, and every odd Wieferich prime exhibits the exact valuation jumps predicted by~\eqref{eq:wieferich-amp} — including the special $p = 3$ shift $v_3 = 1 + 2(2) = 5$ in the $m = 2$ law for $b = 10$ alongside $v_3 = 6, 8$ in the $m = 3, 4$ laws. Across the $302$ odd primes $p \le 2{,}000$, Proposition~\ref{prop:b2-real} partitions $N_2^{(-1)}(p^2) + N_2^{(1/2)}(p^2)$ cleanly into $155$ lower-branch primes and $147$ upper-branch primes.
+
+\begin{table}[ht]
+\centering
+\caption{Exhaustive Wieferich prime detection ($p \le 25{,}000$, $p \nmid b$) via Theorem~\ref{thm:wieferich-equiv} and exact residual valuations $v_p$ of the Corollary~\ref{cor:m234} laws ($m = 2, 3, 4_{\mathrm{sym}}$) at each odd Wieferich prime ($r = 2$).}
+\label{tab:wieferich}
+\small
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+Base $b$ & Primes scanned & Wieferich ($r = 2$) & Order-$3$ ($r = 3$) & $\omega_p(b)$ & $(v_p^{(m=2)},\, v_p^{(m=3)},\, v_p^{(m=4)})$ \\
+\midrule
+$2$  & $2{,}761$ & $1093,\ 3511$ & none & $2,\ 2$ & $(4,6,8),\ (4,6,8)$ \\
+$3$  & $2{,}761$ & $11$          & none & $2$     & $(4,6,8)$ \\
+$5$  & $2{,}761$ & $2,\ 20771$   & none & $2,\ 2$ & \text{---},\ $(4,6,8)$ \\
+$7$  & $2{,}761$ & $5$           & none & $2$     & $(4,6,8)$ \\
+$10$ & $2{,}760$ & $3,\ 487$     & none & $2,\ 2$ & $(5,6,8),\ (4,6,8)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Radical CRT Criterion on Powerful/Achilles Moduli and \texorpdfstring{$p^2 q$ vs.\ $p^2 q^2$}{p\textasciicircum 2 q vs. p\textasciicircum 2 q\textasciicircum 2} Collapse}\label{sec:crt}
+% ===========================================================================
+
+Because $N_b^{[k]}(p^r) = N_b(p^r)$ holds identically for every prime power $p^r$ ($r \ge 2$), it is natural to ask whether this invariance extends to all \emph{powerful} (or $2$-full) integers~\cite{Go70}, i.e.\ integers $n \ge 4$ satisfying $p \mid n \implies p^2 \mid n$, or to \emph{Achilles numbers} (powerful integers that are not perfect powers). We settle this question completely by proving an exact radical criterion valid for \emph{all} integers $n \ge 2$.
+
+\begin{theorem}[Exact radical CRT criterion for $k$-th power invariance]\label{thm:radical-crt}
+Fix an integer base $b \ge 2$, an integer $k \ge 2$, and an integer $n \ge 2$. Then the following three conditions are equivalent:
+\begin{enumerate}
+  \item[(i)] $N_b^{[k]}(n) = N_b(n)$ (equivalently $b^{n^k} \equiv b^n \pmod n$);
+  \item[(ii)] for every prime power $p^e \parallel n$ with $p \nmid b$, $\ord_{p^e}(b) \mid n(n^{k-1} - 1)$;
+  \item[(iii)] for every prime $p \mid n$ with $p \nmid b$, $\ord_p(b) \mid n(n^{k-1} - 1)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By the Chinese Remainder Theorem, $b^{n^k} \equiv b^n \pmod n$ holds if and only if $b^{n^k} \equiv b^n \pmod{p^e}$ for every prime power $p^e \parallel n$.
+If $p \mid b$, then $v_p(b^n) = v_p(b)\, n \ge n \ge p^e \ge 2^e > e$ for all $e \ge 1$, and $v_p(b^{n^k}) > v_p(b^n) > e$, so both $b^{n^k}$ and $b^n$ are $\equiv 0 \pmod{p^e}$ unconditionally.
+If $p \nmid b$, then $b \in (\Z/p^e\Z)^\times$, so cancelling $b^n$ gives
+\[
+  b^{n^k} \equiv b^n \pmod{p^e} \iff b^{n(n^{k-1} - 1)} \equiv 1 \pmod{p^e} \iff \ord_{p^e}(b) \mid n(n^{k-1} - 1),
+\]
+proving (i)$\iff$(ii).
+
+For (ii)$\iff$(iii), let $p^e \parallel n$ with $p \nmid b$. If $p = 2$, then $\ord_2(b) = 1$ and $\ord_{2^e}(b) \mid \varphi(2^e) = 2^{e-1} \mid 2^e \mid n$, so both (ii) and (iii) hold automatically at $p = 2$. If $p$ is odd, reduction modulo $p$ maps $(\Z/p^e\Z)^\times$ onto $(\Z/p\Z)^\times$ with kernel of order $p^{e-1}$, and $\gcd(p^{e-1}, p - 1) = 1$. Hence $\ord_{p^e}(b) = p^t \cdot \ord_p(b)$ for a unique integer $0 \le t \le e - 1$, with $\gcd(p^t, \ord_p(b)) = 1$. Because $p^t \mid p^{e-1} \mid p^e \mid n$ automatically, $\ord_{p^e}(b) \mid n(n^{k-1} - 1)$ holds if and only if $\ord_p(b) \mid n(n^{k-1} - 1)$.
+\end{proof}
+
+\begin{corollary}[Refutation on powerful and Achilles moduli; infinite counterexample families]\label{cor:powerful-refutation}
+The prime-power invariance $N_b^{[2]}(n) = N_b(n)$ does not extend to powerful numbers or Achilles numbers. In particular:
+\begin{enumerate}
+  \item[(a)] For every prime power $n = p^r$, condition (iii) of Theorem~\ref{thm:radical-crt} holds identically because $\ord_p(b) \mid (p - 1) \mid (p^{r(k-1)} - 1)$.
+  \item[(b)] For every base $b \in \{2, 3, 5, 10\}$ and all integers $a, c \ge 1$ with $\gcd(2a + 1, 2c) = 1$, the Achilles number $n = 2^{2a+1} \cdot 7^{2c}$ violates $N_b^{[2]}(n) = N_b(n)$. The smallest counterexample among both powerful and Achilles numbers for $b \in \{2, 3, 5, 10\}$ is $n = 392 = 2^3 \cdot 7^2$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Part (a) is immediate from $p - 1 \mid p^{r(k-1)} - 1$. For (b), set $n = 2^{2a+1} \cdot 7^{2c}$ ($a, c \ge 1$, $\gcd(2a+1, 2c) = 1$). Then $n$ is powerful (exponents $\ge 2$) and not a perfect power ($\gcd = 1$), hence an Achilles number. Modulo $3$, $2^{2a+1} \equiv 2 \pmod 3$ and $7^{2c} \equiv 1 \pmod 3$, so $n \equiv 2 \pmod 3$ and $n(n - 1) \equiv 2 \not\equiv 0 \pmod 3$. Yet for $b \in \{2, 3, 5, 10\}$ we have $7 \nmid b$ and $\ord_7(b) \in \{3, 6\}$, which is divisible by $3$; thus $\ord_7(b) \nmid n(n - 1)$, and Theorem~\ref{thm:radical-crt} gives $N_b^{[2]}(n) \neq N_b(n)$. Taking $a = c = 1$ gives $n = 392 = 2^3 \cdot 7^2$; direct verification of all powerful numbers $4 \le n < 392$ confirms minimality.
+\end{proof}
+
+\begin{proposition}[Universal invariance sequence $\{n : \lambda(n) \mid n(n-1)\}$]\label{prop:lambda-seq}
+By Theorem~\ref{thm:radical-crt} ($k = 2$, noting that primes $p \mid \gcd(n, b)$ impose no condition), a modulus $n \ge 2$ satisfies the universal invariance $N_b^{[2]}(n) = N_b(n)$ for \emph{every} integer base $b \ge 2$ if and only if $\lambda(n) \mid n(n - 1)$, where $\lambda(n)$ is the Carmichael exponent of $(\Z/n\Z)^\times$. This set partitions into four disjoint classes:
+\begin{enumerate}
+  \item[(i)] all primes $p$ ($\lambda(p) = p - 1$);
+  \item[(ii)] all proper prime powers $p^r$ ($r \ge 2$; $\lambda(p^r) \mid p^{r-1}(p-1)$ for odd $p$ and $\lambda(2^r) \mid 2^{r-1}$);
+  \item[(iii)] all Carmichael numbers ($\lambda(n) \mid n - 1$, odd squarefree composites); and
+  \item[(iv)] an infinite family of composite moduli that are neither prime powers nor Carmichael numbers, whose terms up to $100$ are
+  \[
+    6,\, 12,\, 18,\, 20,\, 21,\, 24,\, 28,\, 36,\, 40,\, 42,\, 45,\, 48,\, 52,\, 54,\, 60,\, 63,\, 66,\, 72,\, 80,\, 84,\, 96,\, 100
+  \]
+  (verified with class separation across $2 \le n \le 500$ in the verification script; no Carmichael numbers lie below $561$).
+\end{enumerate}
+In particular, $S := \{n \ge 2 : \lambda(n) \mid n(n-1)\}$ contains both $\{n \ge 2 : \lambda(n) \mid n\}$ (OEIS~\cite[A124240]{OEIS}, accounting for $16$ of the $22$ terms of class~(iv) up to $100$) and $\{n \ge 2 : \lambda(n) \mid n-1\}$ (classes~(i) and~(iii)), yet is strictly larger than their union: the remaining ``mixed'' terms require both factors $n$ and $n-1$ (e.g., $\lambda(21) = 6$ divides neither $21$ nor $20$, yet $6 \mid 21 \cdot 20 = 420$). Up to $100$, the mixed terms in class~(iv) are $21, 28, 45, 52, 63, 66$; up to $10^6$, class~(iv) has $10{,}652$ terms ($4{,}272$ from~\cite[A124240]{OEIS} and $6{,}380$ mixed; Figure~\ref{fig:class-iv-count}).
+\end{proposition}
+
+\begin{proof}
+By Theorem~\ref{thm:radical-crt}(iii) ($k = 2$), universal invariance across all $b \ge 2$ holds if and only if $\ord_p(b) \mid n(n-1)$ for every prime $p \mid n$ and every $b$ with $p \nmid b$. Taking $b$ to be a primitive root modulo $p$ ($\ord_p(b) = p - 1$) shows that this is equivalent to $(p - 1) \mid n(n - 1)$ for every $p \mid n$. For each $p^e \parallel n$, $\lambda(2^e) \mid 2^{e-1} \mid n$, while for odd $p$ the $p$-power part $p^{e-1}$ of $\lambda(p^e) = p^{e-1}(p - 1)$ divides $n$ and is coprime to $p - 1$; hence $\lambda(n) = \operatorname{lcm}_{p^e \parallel n} \lambda(p^e)$ divides $n(n-1)$ if and only if $(p-1) \mid n(n-1)$ for all $p \mid n$. Classes (i)--(iii) are immediate from $\lambda(n) \mid n(n-1)$ and are pairwise disjoint. To prove that class (iv) is infinite, consider the explicit subfamily $n = 3 \cdot 2^a$ ($a \ge 1$). Since $\lambda(3) = 2$ and $\lambda(2^a) \mid 2^{a-1}$ for all $a \ge 2$ (with $\lambda(2) = 1$), we have $\lambda(3 \cdot 2^a) = \operatorname{lcm}(2, \lambda(2^a)) \mid 2^a \mid n$, so $\lambda(n) \mid n(n-1)$. Moreover, $n = 3 \cdot 2^a$ is even (hence not a Carmichael number, as every Carmichael number is odd) and has two distinct prime factors $2$ and $3$ (hence is not a prime power).
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[
+  width=0.86\textwidth,
+  height=5.8cm,
+  xlabel={$x$ (log scale)},
+  ylabel={Count (log scale)},
+  xmin=80, xmax=1300000,
+  ymin=4, ymax=18000,
+  grid=major,
+  grid style={dotted, gray!50},
+  legend pos=north west,
+  legend style={font=\scriptsize, draw=gray!60, fill=white, fill opacity=0.9}
+]
+\addplot[thick, blue!75!black, mark=*, mark size=1.7pt] coordinates {
+  (100, 22)
+  (200, 43)
+  (500, 85)
+  (1000, 139)
+  (2000, 228)
+  (5000, 426)
+  (10000, 663)
+  (20000, 1020)
+  (50000, 1789)
+  (100000, 2730)
+  (150000, 3471)
+  (200000, 4117)
+  (250000, 4699)
+  (300000, 5248)
+  (400000, 6217)
+  (500000, 7081)
+  (600000, 7900)
+  (750000, 9002)
+  (800000, 9354)
+  (1000000, 10652)
+};
+\addlegendentry{$C_{\mathrm{(iv)}}(x)$ (total, $10{,}652$ at $10^6$)}
+
+\addplot[thick, teal!75!black, mark=o, mark size=1.7pt] coordinates {
+  (100, 6)
+  (200, 16)
+  (500, 34)
+  (1000, 61)
+  (2000, 108)
+  (5000, 215)
+  (10000, 347)
+  (20000, 548)
+  (50000, 994)
+  (100000, 1557)
+  (150000, 1989)
+  (200000, 2376)
+  (250000, 2728)
+  (300000, 3068)
+  (400000, 3657)
+  (500000, 4179)
+  (600000, 4693)
+  (750000, 5365)
+  (800000, 5586)
+  (1000000, 6380)
+};
+\addlegendentry{$C_{\mathrm{mix}}(x)$ (mixed, $6{,}380$ at $10^6$)}
+
+\addplot[thick, dashed, red!75!black, domain=100000:1000000, samples=25] {6223.8 * x / (ln(x)^5.05)};
+\addlegendentry{Fit $6224\,x/(\log x)^{5.05}$ on $[10^5, 10^6]$}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Log-log plot of the counting function $C_{\mathrm{(iv)}}(x)$ of class~(iv) moduli in Proposition~\ref{prop:lambda-seq} across $10^2 \le x \le 10^6$ (filled circles, $C_{\mathrm{(iv)}}(10^6) = 10{,}652$) together with the mixed-term subset $C_{\mathrm{mix}}(x)$ requiring both $n$ and $n-1$ (open circles, $C_{\mathrm{mix}}(10^6) = 6{,}380$) and the descriptive curve $6224\,x/(\log x)^{5.05}$ (empirical fit on $[10^5, 10^6]$; not an asymptotic claim; within $\pm 1.9\%$ across $[10^5, 10^6]$, rising to $4.1\%$ error at $x = 5 \times 10^4$). Decade log-log slopes $\Delta\log C_{\mathrm{(iv)}}/\Delta\log x$ are $0.678$ on $[10^3, 10^4]$, $0.615$ on $[10^4, 10^5]$, and $0.591$ on $[10^5, 10^6]$ (while the local fit slope $1 - 5.05/\log x \approx 0.60$ near $3 \times 10^5$).}
+\label{fig:class-iv-count}
+\end{figure}
+
+Theorem~\ref{thm:radical-crt} clarifies quantitatively why powerful numbers still display elevated $N_b^{[2]}(n) = N_b(n)$ equality rates compared to generic integers, and why Achilles numbers sit markedly lower. Table~\ref{tab:powerful} reports exact counts across the first $2{,}000$ powerful numbers ($n \in [4, 974{,}700]$) and the first $2{,}000$ Achilles numbers ($n \in [72, 4{,}255{,}443]$). Among the first $2{,}000$ powerful numbers, $234$ are prime powers (passing at $100\%$) and $1{,}766$ have at least two distinct prime factors. Removing prime powers (and other perfect powers) immediately drops the base-$2$ invariance rate from $1024/2000 = 51.20\%$ ($44.73\%$ on composite powerful numbers) to $755/2000 = 37.75\%$ on Achilles numbers. Notice also that for $b = 7$, $7 \mid 392$ makes $392$ pass automatically, shifting the minimal powerful counterexample to $484 = 2^2 \cdot 11^2$ ($\ord_{11}(7) = 10$, $5 \nmid 484 \cdot 483$) and the minimal Achilles counterexample to $675 = 3^3 \cdot 5^2$ ($\ord_5(7) = 4$, $4 \nmid 675 \cdot 674$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact $N_b^{[2]}(n) = N_b(n)$ equality rates over the first $2{,}000$ powerful numbers ($234$ prime powers + $1{,}766$ composite powerful numbers) and first $2{,}000$ Achilles numbers, with minimal counterexamples.}
+\label{tab:powerful}
+\small
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+Base $b$ & Powerful ($/2000$) & Comp.\ powerful ($/1766$) & Achilles ($/2000$) & Min.\ pow.\ fail & Min.\ Ach.\ fail \\
+\midrule
+$2$  & $1024\ (51.20\%)$ & $790\ (44.73\%)$ & $755\ (37.75\%)$ & $392 = 2^3 \cdot 7^2$ & $392 = 2^3 \cdot 7^2$ \\
+$3$  & $1014\ (50.70\%)$ & $780\ (44.17\%)$ & $755\ (37.75\%)$ & $392 = 2^3 \cdot 7^2$ & $392 = 2^3 \cdot 7^2$ \\
+$5$  & $1066\ (53.30\%)$ & $832\ (47.11\%)$ & $842\ (42.10\%)$ & $392 = 2^3 \cdot 7^2$ & $392 = 2^3 \cdot 7^2$ \\
+$7$  & $1071\ (53.55\%)$ & $837\ (47.40\%)$ & $819\ (40.95\%)$ & $484 = 2^2 \cdot 11^2$ & $675 = 3^3 \cdot 5^2$ \\
+$10$ & $1148\ (57.40\%)$ & $914\ (51.76\%)$ & $924\ (46.20\%)$ & $392 = 2^3 \cdot 7^2$ & $392 = 2^3 \cdot 7^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We next contrast the mixed modulus $p^2 q$ (one prime squared, one simple prime) against the fully powerful modulus $p^2 q^2$. On $p^2 q$, Fermat's Little Theorem pins the residue modulo $q$ to the constant $b^{p^2}$, driving zero collapse or discrete rational banding; squaring $q$ unlocks a $q$-adic Fermat quotient shift that restores full $[0, 1)$ spread except at Wieferich primes $q$.
+
+\begin{theorem}[Exact $p^2 q$ collapse/banding vs.\ $p^2 q^2$ Fermat-quotient restoration]\label{thm:p2q-p2q2}
+Fix a prime $p$ and an integer base $b \ge 2$ with $p \nmid b$, and let $q \neq p$ be any prime with $q \nmid b$.
+\begin{enumerate}
+  \item[(a)] \emph{Exact $p^2 q$ CRT criterion and zero collapse:} The congruence $b^{p^2 q} \equiv b^{p^2} \pmod{p^2 q}$ holds if and only if $\ord_p(b) \mid (q - 1)$. Consequently, whenever $\ord_p(b) \mid (q - 1)$ and $p^2 q > b^{p^2}$,
+    \begin{equation}\label{eq:p2q-collapse}
+      N_b(p^2 q) = \frac{b^{p^2}}{p^2 q} \longrightarrow 0 \qquad (q \to \infty).
+    \end{equation}
+    In particular, for $p = 2$ (all odd $b$) and $p = 3$ ($3 \nmid b$), $\ord_p(b) \mid 2$, so~\eqref{eq:p2q-collapse} holds for every odd prime $q > \max(3, b^{p^2}/p^2)$ with $q \nmid b$.
+  \item[(b)] \emph{Discrete rational bands on $p^2 q$ when $\ord_p(b) \nmid (q - 1)$:} If $\ord_p(b) \nmid (q - 1)$ and $q > b^{p^2}$, then setting $c := \bigl((b^{p^2 q} - b^{p^2}) q^{-1}\bigr) \bmod p^2$, one has $p \nmid c$ and
+    \begin{equation}\label{eq:p2q-bands}
+      N_b(p^2 q) = \frac{c}{p^2} + \frac{b^{p^2}}{p^2 q}.
+    \end{equation}
+  \item[(c)] \emph{Exact Fermat-quotient restoration on $p^2 q^2$:} Whenever $\ord_p(b) \mid (q^2 - 1)$ and $p^2 q > b^{p^2}$ (which holds for all primes $q > \max(p, b^{p^2}/p^2)$ with $q \nmid b$ whenever $p \in \{2, 3\}$ or $\ord_p(b) \mid 24$, including $p = 5, b = 2$),
+    \begin{equation}\label{eq:p2q2-exact}
+      N_b(p^2 q^2) = \frac{\bigl(b^{p^2} q_q(b)\bigr) \bmod q}{q} + \frac{b^{p^2}}{p^2 q^2}.
+    \end{equation}
+    In particular, $N_b(p^2 q^2) = b^{p^2}/(p^2 q^2)$ collapses if and only if $q$ is a base-$b$ Wieferich prime.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), Fermat's Little Theorem ($q \nmid b$) gives $b^{p^2 q} = (b^q)^{p^2} \equiv b^{p^2} \pmod q$ unconditionally. Modulo $p^2$, $b^{p^2 q} \equiv b^{p^2} \pmod{p^2} \iff \ord_{p^2}(b) \mid p^2(q - 1)$. As in the proof of Theorem~\ref{thm:radical-crt}, $\ord_{p^2}(b) = p^t \ord_p(b)$ with $t \in \{0, 1\}$, and $p^t \mid p^2$, so this holds if and only if $\ord_p(b) \mid (q - 1)$. When $p^2 q > b^{p^2}$, the integer $b^{p^2}$ is already the canonical residue in $[0, p^2 q)$, giving~\eqref{eq:p2q-collapse}.
+
+For (b), let $x := b^{p^2} + c q$ with $c = ((b^{p^2 q} - b^{p^2}) q^{-1}) \bmod p^2 \in \{0, 1, \dots, p^2 - 1\}$. Then $x \equiv b^{p^2} \equiv b^{p^2 q} \pmod q$ and $x \equiv b^{p^2 q} \pmod{p^2}$. Since $\ord_p(b) \nmid (q - 1)$ implies $b^{p^2 q} - b^{p^2} \equiv b(b^{q-1} - 1) \not\equiv 0 \pmod p$, we have $p \nmid c$, hence $1 \le c \le p^2 - 1$. Because $q > b^{p^2}$, $0 < x = b^{p^2} + c q < q + (p^2 - 1) q = p^2 q$, so $x = b^{p^2 q} \bmod (p^2 q)$, yielding~\eqref{eq:p2q-bands}.
+
+For (c), since $\ord_p(b) \mid (q^2 - 1)$ and $p^t \mid p^2$, we have $\ord_{p^2}(b) \mid p^2(q^2 - 1)$, whence $b^{p^2 q^2} \equiv b^{p^2} \pmod{p^2}$. Modulo $q^2$, writing $b^{q-1} = 1 + q\, q_q(b)$ gives
+\[
+  b^{p^2 q^2} = b^{p^2} \bigl(b^{q-1}\bigr)^{p^2(q+1)}
+  \equiv b^{p^2}\bigl(1 + p^2(q + 1) q\, q_q(b)\bigr)
+  \equiv b^{p^2} + b^{p^2} p^2 q\, q_q(b) \pmod{q^2}.
+\]
+Set $y_q := (b^{p^2} q_q(b)) \bmod q \in \{0, 1, \dots, q - 1\}$ and $x := b^{p^2} + p^2 q\, y_q$. Clearly $x \equiv b^{p^2} \equiv b^{p^2 q^2} \pmod{p^2}$ and $x \equiv b^{p^2} + p^2 q\, b^{p^2} q_q(b) \equiv b^{p^2 q^2} \pmod{q^2}$. Because $p^2 q > b^{p^2}$, we have $0 < x < p^2 q + p^2 q(q - 1) = p^2 q^2$, so $x = b^{p^2 q^2} \bmod (p^2 q^2)$. Dividing by $p^2 q^2$ yields~\eqref{eq:p2q2-exact}. Finally, $y_q = 0 \iff q \mid b^{p^2} q_q(b) \iff q \mid q_q(b)$ (as $q \nmid b$).
+\end{proof}
+
+Separating the proved exact algebraic laws of Theorem~\ref{thm:p2q-p2q2} from the empirical uniformity diagnostics \texttt{[emp]} (Stephens~\cite{St70} $p_{\mathrm{KS}}$), Table~\ref{tab:p2q-p2q2} confirms the sharp contrast between~\eqref{eq:p2q-collapse}--\eqref{eq:p2q-bands} and~\eqref{eq:p2q2-exact}: for $(p, b) \in \{(2, 3), (2, 5), (3, 2)\}$ over primes $q \le 3{,}000$ ($q > 100$, or $q > 200$ for $(2, 5)$) and for $(p, b) = (5, 2)$ over the first $100$ primes $q > 2^{25} = 33{,}554{,}432$ (where $51$ primes have $q \equiv 1 \pmod 4$ and collapse to $2^{25}/(25q)$ while $49$ have $q \equiv 3 \pmod 4$ and lock onto the bands $c/25 + 2^{25}/(25q)$), $N_b(p^2 q)$ departs drastically from uniformity ($D_{\mathrm{KS}} \in [0.47, 0.85]$), whereas $N_b(p^2 q^2)$ obeys~\eqref{eq:p2q2-exact} with $100\%$ exactness and restores empirical uniformity \texttt{[emp]} ($p_{\mathrm{KS}} \in [0.46, 0.93]$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact algebraic regimes of Theorem~\ref{thm:p2q-p2q2} contrasted with empirical KS diagnostics \texttt{[emp]} (Stephens~\cite{St70} $p_{\mathrm{KS}}$) for $N_b(p^2 q)$ vs.\ $N_b(p^2 q^2)$ in the no-wrap-around regime $p^2 q > b^{p^2}$.}
+\label{tab:p2q-p2q2}
+\small
+\begin{tabular}{@{}ccccccccc@{}}
+\toprule
+& & \multicolumn{2}{c}{$N_b(p^2 q)$} & \multicolumn{4}{c}{$N_b(p^2 q^2)$} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-8}
+$(p, b)$ & $q$-sample ($n$) & Mean & $D_{\mathrm{KS}}$ & Mean & Variance & $D_{\mathrm{KS}}$ & $p_{\mathrm{KS}}$ \\
+\midrule
+$(2, 3)$ & $100 < q \le 3000$ ($405$) & $0.02706$ & $0.8549$ & $0.4933$ & $0.08280$ & $0.0270$ & $0.9252$ \\
+$(2, 5)$ & $200 < q \le 3000$ ($384$) & $0.16073$ & $0.5777$ & $0.4928$ & $0.08043$ & $0.0433$ & $0.4594$ \\
+$(3, 2)$ & $100 < q \le 3000$ ($405$) & $0.07602$ & $0.7299$ & $0.4944$ & $0.08639$ & $0.0352$ & $0.6899$ \\
+$(5, 2)$ & first $100$ primes $> 2^{25}$ & $0.29720$ & $0.4700$ & $0.5288$ & $0.08711$ & $0.0830$ & $0.4789$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Matrix Fermat--Lucas Quotients in \texorpdfstring{$\GL_2(\Z/p^2\Z)$}{GL2(Z/p\textasciicircum 2 Z)} and Wall--Sun--Sun Primes}\label{sec:gl2}
+% ===========================================================================
+
+We now lift the prime-power theory of Sections~\ref{sec:invariance}--\ref{sec:vandermonde} from scalar bases $b \in (\Z/p^2\Z)^\times$ to general $2 \times 2$ companion matrices $M = M_{P,Q} = \begin{pmatrix} P & -Q \\ 1 & 0 \end{pmatrix} \in M_2(\Z)$ with discriminant $\Delta = P^2 - 4Q \neq 0$. Whereas Arnold~\cite{Ar06} established matricial Fermat--Euler congruences and Zarelua~\cite{Za08} studied congruences for traces of matrix powers, our decomposition separates $Q_p(M_{P,Q})$ explicitly into its scalar Fermat-quotient part and its traceless $\sltwo(\F_p)$ component, yielding rank-$0$/$2$ collapse for $Q = \pm 1$ and strengthened $\bmod\,p^3$ invariance.
+
+Recall the Lucas sequences $U_n = U_n(P, Q)$ and $V_n = V_n(P, Q)$ defined by
+\[
+  U_0 = 0,\ U_1 = 1,\ U_{n+1} = P U_n - Q U_{n-1}; \qquad
+  V_0 = 2,\ V_1 = P,\ V_{n+1} = P V_n - Q V_{n-1}.
+\]
+The key algebraic tool is an exact orthogonal splitting of $M^n$ into its scalar part and its traceless companion generator $J_{P,Q} := M_{P,Q} - \frac{P}{2} I$.
+
+\begin{lemma}[Traceless companion representation]\label{lem:traceless}
+For any $P, Q \in \Z$ with $\Delta = P^2 - 4Q$, let $M = M_{P,Q}$ and $J = J_{P,Q} = \begin{pmatrix} P/2 & -Q \\ 1 & -P/2 \end{pmatrix}$. Then:
+\[
+  \tr(J) = 0, \qquad J^2 = \frac{\Delta}{4} I, \qquad \det(J) = -\frac{\Delta}{4},
+\]
+and for every integer $n \ge 0$,
+\begin{equation}\label{eq:Mn-split}
+  M^n = \frac{V_n}{2}\, I + U_n\, J, \qquad V_n^2 - \Delta U_n^2 = 4 Q^n.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Direct multiplication gives $J^2 = \frac{P^2 - 4Q}{4} I = \frac{\Delta}{4} I$ and $\det(J) = -\frac{P^2}{4} + Q = -\frac{\Delta}{4}$. The identity $M^n = \frac{V_n}{2} I + U_n J$ holds at $n = 0$ ($I = I$) and $n = 1$ ($M = \frac{P}{2} I + J$), and both sides satisfy the Cayley--Hamilton recurrence $X_{n+1} = P X_n - Q X_{n-1}$ since $M^2 - P M + Q I = 0$. Taking determinants of~\eqref{eq:Mn-split} yields $Q^n = \det(M^n) = \frac{V_n^2}{4} - \frac{\Delta}{4} U_n^2$, i.e.\ $V_n^2 - \Delta U_n^2 = 4 Q^n$.
+\end{proof}
+
+\begin{theorem}[Two-component decomposition and one-dimensional subspace theorem]\label{thm:gl2-decomp}
+Let $P, Q \in \Z$ with $\Delta = P^2 - 4Q \neq 0$, let $p$ be an odd prime with $p \nmid Q\Delta$, and set $\varepsilon := \left(\frac{\Delta}{p}\right) \in \{+1, -1\}$ and $\lambda_p := Q^{(1 - \varepsilon)/2} \in \{1, Q\}$. Then:
+\begin{enumerate}
+  \item[(a)] \emph{Mod-$p$ Frobenius period and exact two-component decomposition:}
+    $M^{p - \varepsilon} \equiv \lambda_p I \pmod p$, and the \emph{matrix Fermat--Lucas quotient}
+    \[
+      Q_p(M) := \frac{M^{p - \varepsilon} - \lambda_p I}{p} \bmod p \in M_2(\F_p)
+    \]
+    decomposes identically as
+    \begin{equation}\label{eq:Qp-decomp}
+      Q_p(M) \equiv \frac{\lambda_p\, q_p(Q)}{2}\, I + c_p(M)\, J_{P,Q} \pmod p, \qquad
+      c_p(M) := \frac{U_{p - \varepsilon}(P, Q)}{p} \bmod p \in \F_p.
+    \end{equation}
+  \item[(b)] \emph{One-dimensional subspace collapse and matrix rank dichotomy for $Q = \pm 1$:}
+    If $Q \in \{+1, -1\}$, then $q_p(Q) = 0$ identically, so $Q_p(M) = c_p(M)\, J_{P,Q}$ lies in the one-dimensional subspace $\F_p \cdot J_{P,Q} \subset \sltwo(\F_p)$ (the unique traceless line in the commutative subalgebra $\F_p[M]$). Its determinant is $\det(Q_p(M)) \equiv -\frac{\Delta}{4}\, c_p(M)^2 \pmod p$, so its matrix rank over $\F_p$ satisfies the exact dichotomy
+    \[
+      \rank_{\F_p}\!\bigl(Q_p(M)\bigr) =
+      \begin{cases}
+        0 & \text{if } p^2 \mid U_{p - \varepsilon}(P, Q), \\
+        2 & \text{otherwise.}
+      \end{cases}
+    \]
+  \item[(c)] \emph{Exact expansion of $M^{p^2 - 1} \bmod p^2$:} In $\GL_2(\Z/p^2\Z)$,
+    \begin{equation}\label{eq:Mp2m1}
+      M^{p^2 - 1} \equiv
+      \begin{cases}
+        I + p\, Q_p(M) \pmod{p^2} & \text{if } \varepsilon = +1, \\[4pt]
+        \bigl(1 + \frac{1}{2}\, p\, q_p(Q)\bigr) I - p\, Q^{-1} c_p(M)\, J_{P,Q} \pmod{p^2} & \text{if } \varepsilon = -1.
+      \end{cases}
+    \end{equation}
+    In particular, when $Q = \pm 1$,
+    \[
+      M^{p^2 - 1} \equiv I + Q^{(1 - \varepsilon)/2} \varepsilon\, p\, c_p(M)\, J_{P,Q} \pmod{p^2},
+    \]
+    which reduces to $M^{p^2 - 1} \equiv I + p\, Q_p(M) \pmod{p^2}$ in both regimes when $Q = -1$, and to $M^{p^2 - 1} \equiv I + \varepsilon\, p\, Q_p(M) \pmod{p^2}$ when $Q = +1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $\alpha, \beta$ be the distinct roots of $X^2 - P X + Q = 0$ in $\F_{p^2}$ (distinct because $p \nmid \Delta$). Since $p \nmid Q$, $\alpha\beta = Q \in \F_p^\times$.
+If $\varepsilon = +1$, then $\alpha, \beta \in \F_p^\times$, so $\alpha^{p-1} = \beta^{p-1} = 1$, whence $U_{p-1} = (\alpha^{p-1} - \beta^{p-1})/(\alpha - \beta) \equiv 0 \pmod p$ and $V_{p-1} = \alpha^{p-1} + \beta^{p-1} \equiv 2 = 2\lambda_p \pmod p$.
+If $\varepsilon = -1$, then $\alpha, \beta \in \F_{p^2} \setminus \F_p$ are Frobenius conjugates ($\alpha^p = \beta$, $\beta^p = \alpha$), so $\alpha^{p+1} = \beta^{p+1} = \alpha\beta = Q$, whence $U_{p+1} \equiv 0 \pmod p$ and $V_{p+1} \equiv 2Q = 2\lambda_p \pmod p$.
+By Lemma~\ref{lem:traceless}, $M^{p-\varepsilon} = \frac{1}{2} V_{p-\varepsilon} I + U_{p-\varepsilon} J_{P,Q} \equiv \lambda_p I \pmod p$ in both regimes.
+
+To lift modulo $p^2$, observe that $p \mid U_{p-\varepsilon}$ implies $p^2 \mid \Delta U_{p-\varepsilon}^2$, so the determinant identity~\eqref{eq:Mn-split} reduces to
+\[
+  V_{p-\varepsilon}^2 \equiv 4 Q^{p - \varepsilon} = 4 \lambda_p^2 Q^{p - 1} = 4 \lambda_p^2\bigl(1 + p\, q_p(Q)\bigr) \pmod{p^2}
+\]
+(noting that $Q^{p-1} = \lambda_p^2 Q^{p-1}$ for $\varepsilon = +1$, and $Q^{p+1} = Q^2 Q^{p-1} = \lambda_p^2 Q^{p-1}$ for $\varepsilon = -1$). Because $V_{p-\varepsilon} \equiv 2\lambda_p \not\equiv 0 \pmod p$ and $p$ is odd, the unique square root congruent to $2\lambda_p \pmod p$ modulo $p^2$ is
+\[
+  V_{p-\varepsilon} \equiv 2\lambda_p\left(1 + \frac{1}{2}\, p\, q_p(Q)\right) \pmod{p^2}.
+\]
+Substituting this and $U_{p-\varepsilon} \equiv p\, c_p(M) \pmod{p^2}$ into~\eqref{eq:Mn-split} yields
+\[
+  M^{p-\varepsilon} - \lambda_p I \equiv p\left(\frac{\lambda_p\, q_p(Q)}{2}\, I + c_p(M)\, J_{P,Q}\right) \pmod{p^2},
+\]
+which divides by $p$ to give~\eqref{eq:Qp-decomp}, proving (a).
+
+For (b), when $Q = \pm 1$ and $p$ is odd, $q_p(\pm 1) = ((\pm 1)^{p-1} - 1)/p = 0$, so $Q_p(M) = c_p(M)\, J_{P,Q} \in \F_p \cdot J_{P,Q}$. By Lemma~\ref{lem:traceless}, $\det(Q_p(M)) = c_p(M)^2 \det(J_{P,Q}) = -\frac{\Delta}{4} c_p(M)^2 \pmod p$. Since $p \nmid 2\Delta$, $\det(Q_p(M)) \equiv 0 \pmod p \iff c_p(M) \equiv 0 \pmod p \iff Q_p(M) = 0$; hence $Q_p(M)$ has matrix rank $2$ whenever $c_p(M) \neq 0$, and rank $0$ when $p^2 \mid U_{p-\varepsilon}(P, Q)$.
+
+For (c), write $p^2 - 1 = (p - \varepsilon)(p + \varepsilon)$. Since $\lambda_p I$ commutes with $Q_p(M)$, binomial expansion modulo $p^2$ yields
+\[
+  M^{p^2 - 1} = \bigl(M^{p-\varepsilon}\bigr)^{p+\varepsilon}
+  \equiv \bigl(\lambda_p I + p\, Q_p(M)\bigr)^{p+\varepsilon}
+  \equiv \lambda_p^{p+\varepsilon} I + \varepsilon\,\lambda_p^{p+\varepsilon-1}\, p\, Q_p(M) \pmod{p^2}.
+\]
+When $\varepsilon = +1$, $\lambda_p = 1$, giving $I + p\, Q_p(M) \pmod{p^2}$. When $\varepsilon = -1$, $\lambda_p = Q$ and $p + \varepsilon = p - 1$, so $\lambda_p^{p-1} = 1 + p\, q_p(Q)$ and $\varepsilon\,\lambda_p^{p-2} \equiv -Q^{-1} \pmod p$; substituting~\eqref{eq:Qp-decomp} produces
+\begin{align*}
+  M^{p^2 - 1}
+  &\equiv \bigl(1 + p\, q_p(Q)\bigr) I - p\, Q^{-1}\!\left(\frac{Q\, q_p(Q)}{2}\, I + c_p(M)\, J_{P,Q}\right) \\
+  &= \left(1 + \frac{1}{2}\, p\, q_p(Q)\right) I - p\, Q^{-1} c_p(M)\, J_{P,Q} \pmod{p^2},
+\end{align*}
+proving~\eqref{eq:Mp2m1}. Setting $Q = \pm 1$ ($q_p(Q) = 0$, $Q^{-1} = Q$) yields the simplified unimodular formula immediately.
+\end{proof}
+
+\begin{remark}[Subspace dimension vs.\ matrix rank]\label{rem:subspace-vs-rank}
+Theorem~\ref{thm:gl2-decomp}(b) resolves a subtle geometric distinction: for unimodular companions ($Q = \pm 1$), the matrix Fermat--Lucas quotient $Q_p(M)$ varies within a \emph{one-dimensional subspace} $\F_p \cdot J_{P,Q} \subset \sltwo(\F_p)$, yet every nonzero element $Q_p(M)$ is \emph{invertible of matrix rank $2$} over $\F_p$ (with determinant $-\frac{\Delta}{4} c_p(M)^2 \neq 0$). In particular, for the Fibonacci matrix $F = M_{1,-1}$, $J_{1,-1} = \begin{pmatrix} 2^{-1} & 1 \\ 1 & -2^{-1} \end{pmatrix}$ has determinant $-\frac{5}{4} \not\equiv 0 \pmod p$ for every $p \notin \{2, 5\}$.
+\end{remark}
+
+\begin{remark}[Algorithmic acceleration for Lucas--Wieferich searches]\label{rem:gl2-algo}
+By Theorem~\ref{thm:gl2-decomp}(c), $M^{p^2 - 1} = (M^{p-\varepsilon})^{p+\varepsilon}$, so a direct matrix search for $Q_p(M) = 0$ (for $Q = \pm 1$) or $c_p(M) = 0$ already only needs to compute $M^{p-\varepsilon} \bmod p^2$ ($\varepsilon = \left(\frac{\Delta}{p}\right)$). Using the splitting~\eqref{eq:Mn-split} of Lemma~\ref{lem:traceless}, a binary Lucas doubling ladder for $(U_m, V_m) \bmod p^2$ at the same exponent $m = p - \varepsilon$ reduces the per-step cost from $8$ modular multiplications per $2 \times 2$ matrix step to $2$--$3$ scalar multiplications modulo $p^2$ per step (an algebraic reduction of roughly $2.5$--$3\times$). In the standalone pure-Python \texttt{timeit}-style benchmark ($5$ repetitions $\ge 0.2\,\mathrm{s}$ each) in \texttt{verify\_prime\_power\_residues.py} across primes $p \in [10^6, 10^7]$, the binary Lucas ladder achieves a median $\approx 2.17\times$ (range $2.08\times$--$2.22\times$) wall-clock speedup over direct $2 \times 2$ matrix exponentiation $M^{p-\varepsilon} \bmod p^2$. Repeating a classical Wall--Sun--Sun search up to $p < 2 \times 10^{14}$~\cite{MR07} (covering $\pi(2 \times 10^{14}) \approx 6.26 \times 10^{12}$ primes, each requiring at most $48$ binary doubling steps modulo $p^2$) with the scalar Lucas ladder therefore requires $\sim 10^{15}$ modular multiplications ($\sim 10^3$ CPU-hours in native 128-bit arithmetic), cutting the modular-multiplication count by roughly $2.5$--$3\times$ relative to direct $2 \times 2$ matrix powering.
+\end{remark}
+
+Finally, Theorem~\ref{thm:gl2-decomp}(c) implies a matrix analogue of Theorem~\ref{thm:invariance} and Corollary~\ref{cor:wieferich-lift} that lifts one full $p$-adic order above the modulus $p^r$ and characterizes Lucas--Wieferich (and Wall--Sun--Sun) primes via exact congruence lifting.
+
+\begin{theorem}[Strengthened matrix prime-power invariance and Lucas--Wieferich threshold]\label{thm:gl2-invariance}
+Let $M = M_{P,Q} \in M_2(\Z)$ with $\Delta = P^2 - 4Q \neq 0$, and let $p$ be an odd prime with $p \nmid Q\Delta$. Define
+\[
+  \omega_p(M) := \sup\bigl\{v \in \Z_{\ge 1} : M^{p^2 - 1} \equiv I \pmod{p^v}\bigr\} \in \Z_{\ge 1} \cup \{\infty\}.
+\]
+\begin{enumerate}
+  \item[(a)] Whenever $r \ge 1$ and $k \ge 1$ satisfy $2 \mid (k - 1)r$ (in particular, for every even $r \ge 2$ and all $k \ge 1$, or for every $r \ge 1$ and every odd $k \ge 1$),
+    \begin{equation}\label{eq:gl2-inv}
+      M^{p^{kr}} \equiv M^{p^r} \pmod{p^{r+1}}.
+    \end{equation}
+    In particular, $M^{p^{2k}} \equiv M^{p^2} \pmod{p^3}$ holds for every $k \ge 1$. (In the split regime $\left(\frac{\Delta}{p}\right) = +1$,~\eqref{eq:gl2-inv} holds for all $r \ge 1$ and $k \ge 1$ without parity restriction.)
+  \item[(b)] Whenever $r \ge 1$ and $k \ge 2$ satisfy $2 \mid (k - 1)r$, the congruence $M^{p^{kr}} \equiv M^{p^r} \pmod{p^v}$ holds if and only if $v \le r + \omega_p(M)$.
+  \item[(c)] When $Q \in \{+1, -1\}$, one has $\omega_p(M) \ge 2 \iff p^2 \mid U_{p - (\Delta/p)}(P, Q)$. Consequently, for every $k \ge 2$ and even $r \ge 2$,
+    \[
+      M^{p^{kr}} \equiv M^{p^r} \pmod{p^{r+2}} \iff Q_p(M) = 0 \iff p^2 \mid U_{p - (\Delta/p)}(P, Q).
+    \]
+    In particular, for the Fibonacci matrix $F = M_{1,-1}$ and any prime $p \notin \{2, 5\}$, the condition $F^{p^4} \equiv F^{p^2} \pmod{p^4}$ holds if and only if $p$ is a Wall--Sun--Sun prime.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By~\eqref{eq:Mp2m1}, $M^{p^2 - 1} \equiv I \pmod p$, so $\omega := \omega_p(M) \ge 1$. For any odd prime $p$, integer $v \ge 1$, and matrix $A \in M_2(\Z)$, the binomial expansion
+\[
+  (I + p^v A)^p = I + p^{v+1} A + \sum_{j=2}^{p-1} \binom{p}{j} p^{jv} A^j + p^{pv} A^p
+\]
+has $v_p(\binom{p}{j} p^{jv}) \ge 1 + 2v \ge v + 2$ for $2 \le j \le p - 1$ and $pv \ge 3v \ge v + 2$ for $j = p \ge 3$, yielding $(I + p^v A)^p \equiv I + p^{v+1} A \pmod{p^{v+2}}$. By induction on $r \ge 0$, $(I + p^v A)^{p^r} \equiv I + p^{v+r} A \pmod{p^{v+r+1}}$, and for any integer $T$ with $p \nmid T$,
+\begin{equation}\label{eq:mat-lte}
+  (I + p^v A)^{p^r T} \equiv I + T\, p^{v+r} A \pmod{p^{v+r+1}}.
+\end{equation}
+
+Now assume $2 \mid (k - 1)r$ with $k \ge 2$, and put $2t := (k - 1)r \ge 2$. Then
+\[
+  p^{kr} - p^r = p^r(p^{2t} - 1) = p^r(p^2 - 1) T, \qquad T := \sum_{j=0}^{t-1} p^{2j} \equiv 1 \pmod p,
+\]
+so $p \nmid T$. Since $\det(M) = Q$ is a $p$-adic unit, $M^{p^r}$ is invertible modulo every power of $p$, so $M^{p^{kr}} \equiv M^{p^r} \pmod{p^v} \iff (M^{p^2 - 1})^{p^r T} \equiv I \pmod{p^v}$. If $\omega = \infty$ (i.e.\ $M^{p^2 - 1} = I$ in $\GL_2(\Z)$, which occurs precisely for the finite-order companions $(P, Q) \in \{(0, \pm 1), (\pm 1, 1)\}$), then $(M^{p^2 - 1})^{p^r T} = I$ identically, so the congruence holds for all $v \ge 1$. If $\omega < \infty$, write $M^{p^2 - 1} = I + p^\omega A$ with $A \in M_2(\Z)$ and $A \not\equiv 0 \pmod p$. Applying~\eqref{eq:mat-lte} with $v = \omega$ yields
+\[
+  (M^{p^2 - 1})^{p^r T} \equiv I + T\, p^{\omega + r} A \pmod{p^{\omega + r + 1}}.
+\]
+Because $p \nmid T$ and $A \not\equiv 0 \pmod p$, this is congruent to $I \pmod{p^v}$ if and only if $v \le r + \omega$. This proves (b), and since $\omega \ge 1$, also proves (a) (in the split case $\varepsilon = +1$, Theorem~\ref{thm:gl2-decomp}(a) already gives $M^{p-1} \equiv I \pmod p$, so the same argument with $p - 1$ replacing $p^2 - 1$ removes the parity condition on $(k - 1)r$).
+
+For (c), when $Q = \pm 1$, Theorem~\ref{thm:gl2-decomp}(c) gives $M^{p^2 - 1} \equiv I + Q^{(1-\varepsilon)/2} \varepsilon\, p\, c_p(M)\, J_{P,Q} \pmod{p^2}$. Because the $(2, 1)$ entry of $J_{P,Q}$ is $1 \not\equiv 0 \pmod p$, we have $\omega_p(M) \ge 2 \iff c_p(M) \equiv 0 \pmod p \iff p^2 \mid U_{p - \varepsilon}(P, Q) \iff Q_p(M) = 0$. Combining this with (b) completes the proof.
+\end{proof}
+
+\subsection*{Exhaustive Verification on Four Companion Families up to \texorpdfstring{$p \le 10{,}000$}{p <= 10,000}}
+We verified Theorems~\ref{thm:gl2-decomp} and~\ref{thm:gl2-invariance} exhaustively over all odd primes $p \le 10{,}000$ with $p \nmid Q\Delta$ for four companion families: Fibonacci ($P = 1, Q = -1, \Delta = 5$; $1{,}227$ primes), Pell ($P = 2, Q = -1, \Delta = 8$; $1{,}228$ primes), Chebyshev ($P = 4, Q = 1, \Delta = 12$; $1{,}227$ primes), and the non-unimodular companion $M_{3,-2}$ ($P = 3, Q = -2, \Delta = 17$; $1{,}227$ primes). Table~\ref{tab:gl2-families} summarizes the exact results:
+\begin{itemize}
+  \item Every single tested prime satisfies~\eqref{eq:Qp-decomp}, \eqref{eq:Mp2m1}, the matrix-rank dichotomy, and the strengthened invariance $M^{p^4} \equiv M^{p^2} \pmod{p^3}$.
+  \item For Pell ($M_{2,-1}$) and Chebyshev ($M_{4,1}$), the $\bmod\,p^4$ lifting criterion $M^{p^4} \equiv M^{p^2} \pmod{p^4}$ detects the exact Lucas--Wieferich primes one-to-one: $p \in \{13, 31\}$ for Pell (note $P_7 = 169 = 13^2$ divides $P_{14}$ in the inert case, while $31^2 \mid P_{30}$ in the split case) and $p = 103$ for Chebyshev $M_{4,1}$ ($103^2 \mid U_{104}(4, 1)$, inert).
+  \item For the non-unimodular companion $M_{3,-2}$, the two components of~\eqref{eq:Qp-decomp} decouple cleanly: at $p = 83$, since $\Delta = 17$ satisfies $\left(\frac{17}{83}\right) = +1$ (split regime, $p - \varepsilon = 82$), we have $c_{83}(M_{3,-2}) = 0$ ($83^2 \mid U_{82}(3, -2)$, whereas $83 \nmid U_{84}(3, -2)$) yet $Q_{83}(M_{3,-2}) = \frac{\lambda_{83} q_{83}(-2)}{2} I \neq 0$ is purely scalar; conversely, at the base-$2$ Wieferich primes $p \in \{1093, 3511\}$, $q_p(-2) = q_p(2) \equiv 0 \pmod p$ collapses $Q_p(M_{3,-2})$ onto the traceless line $\F_p \cdot J_{3,-2}$.
+  \item For Fibonacci ($F = M_{1,-1}$), no Wall--Sun--Sun prime occurs up to $10{,}000$ (proved exact scan, consistent with large-scale searches~\cite{MR07}), and empirically \texttt{[emp]} the normalized coordinate $c_p(F)/p$ is statistically consistent with $\mathrm{Uniform}[0, 1]$ ($D_{\mathrm{KS}} = 0.0233$, Stephens~\cite{St70} $p_{\mathrm{KS}} = 0.5151$). Table~\ref{tab:near-wss} lists the six closest near-Wall--Sun--Sun primes $p \le 10{,}000$ ranked by symmetric distance $c_{\mathrm{sym}}/p := \min(c_p, p - c_p)/p$.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Exact algebraic verification of Theorems~\ref{thm:gl2-decomp} and~\ref{thm:gl2-invariance} across all odd primes $p \le 10{,}000$ ($p \nmid Q\Delta$), paired with empirical KS uniformity diagnostics \texttt{[emp]} (Stephens~\cite{St70} $p_{\mathrm{KS}}$) for $c_p(M)/p$.}
+\label{tab:gl2-families}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Companion $M_{P,Q}$ & $\Delta$ & $n$ (split / inert) & $c_p = 0$ & $Q_p = 0$ & $\bmod\,p^4$ hits & Mean$(c_p/p)$ & $D_{\mathrm{KS}}$ ($p_{\mathrm{KS}}$) \\
+\midrule
+Fibonacci $M_{1,-1}$    & $5$  & $1227$ ($609 / 618$) & none       & none       & none       & $0.4887$ & $0.0233$ ($0.5151$) \\
+Pell $M_{2,-1}$         & $8$  & $1228$ ($603 / 625$) & $13,\ 31$  & $13,\ 31$  & $13,\ 31$  & $0.5013$ & $0.0256$ ($0.3932$) \\
+Chebyshev $M_{4,1}$     & $12$ & $1227$ ($607 / 620$) & $103$      & $103$      & $103$      & $0.5067$ & $0.0305$ ($0.2011$) \\
+Non-unimod.\ $M_{3,-2}$ & $17$ & $1227$ ($605 / 622$) & $83$       & none       & none       & $0.4941$ & $0.0204$ ($0.6829$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Six closest near-Wall--Sun--Sun primes for $F = M_{1,-1}$ ($p \le 10{,}000$, $p \notin \{2, 5\}$) ordered by normalized symmetric distance $c_{\mathrm{sym}}/p = \min(c_p, p - c_p)/p$.}
+\label{tab:near-wss}
+\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+Prime $p$ & Regime $\left(\frac{5}{p}\right)$ & $c_p(F) \bmod p$ & $c_{\mathrm{sym}}$ & $c_{\mathrm{sym}} / p$ \\
+\midrule
+$1063$ & inert ($-1$) & $1062$ & $1$  & $9.4073 \times 10^{-4}$ \\
+$1621$ & split ($+1$) & $2$    & $2$  & $1.2338 \times 10^{-3}$ \\
+$733$  & inert ($-1$) & $1$    & $1$  & $1.3643 \times 10^{-3}$ \\
+$1483$ & inert ($-1$) & $3$    & $3$  & $2.0229 \times 10^{-3}$ \\
+$5521$ & split ($+1$) & $5506$ & $15$ & $2.7169 \times 10^{-3}$ \\
+$8623$ & inert ($-1$) & $8598$ & $25$ & $2.8992 \times 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Independent Verification Summary and Outlook}\label{sec:verification}
+% ===========================================================================
+
+All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in about $7\,\mathrm{s}$ (under $8\,\mathrm{s}$, exit code~$0$) and cross-checking all table rows and canonical SHA-256 digests against \texttt{paper12\_tables\_manifest.json}. Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, the universal sequence $\{n : \lambda(n) \mid n(n-1)\}$ with full class separation up to $n \le 500$ (Proposition~\ref{prop:lambda-seq}), $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ (including $M_{3,-2}$ at $p = 83$ with $83^2 \mid U_{82}$, binary Lucas ladder parity, and the $p \in [10^6, 10^7]$ Lucas-vs.-matrix benchmark) across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
+
+\subsection*{Outlook}
+Three natural extensions emerge directly from the machinery proved here:
+\begin{enumerate}
+  \item \emph{Higher-order fractional Vandermonde laws:} Theorem~\ref{thm:vandermonde} extends directly to nodes $\alpha_i \in \frac{1}{d}\Z \setminus \{0\}$ along primes $p \equiv 1 \pmod d$ once the $d$-th power-residue character normalizes $b^{(p-1)/d}$ into $1 + p\Z_p$, linking cubic and quartic residue operators to higher-order Fermat-quotient conservation.
+  \item \emph{Higher-rank companions in $\GL_d(\Z/p^2\Z)$:} For $d \ge 3$ (e.g.\ the $3 \times 3$ Tribonacci companion~\cite{Kl09}), $\F_p[M]$ has a $(d - 1)$-dimensional traceless subspace, pointing to an exact $(d - 1)$-dimensional collapse of unimodular matrix Fermat quotients whose vanishing characterizes higher-order recurrence Wieferich primes.
+  \item \emph{Effective equidistribution of higher $p$-adic digits:} Quantitative discrepancy bounds for $N_b^{(1/2)}(p^r)$ ($r \ge 2$) or $N_b(p^2 q^2)$ reduce via~\eqref{eq:half-r2-exact} and~\eqref{eq:p2q2-exact} to the open problem of equidistribution of normalized Fermat quotients $q_p(b)/p \bmod 1$ over primes.
+\end{enumerate}
+
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring the independent Python verification script. All mathematical theorems, proofs, verifications, and scientific conclusions were independently checked and approved by the author, who takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{19}
+\raggedright
+
+\bibitem{Ar06}
+V.~I.~Arnold,
+\emph{On the matricial version of Fermat--Euler congruences},
+Japan.\ J.\ Math.\ \textbf{1} (2006), no.~1, 1--24.
+\doi{10.1007/s11537-006-0501-6}
+
+\bibitem{CDP97}
+R.~Crandall, K.~Dilcher, and C.~Pomerance,
+\emph{A search for Wieferich and Wilson primes},
+Math.\ Comp.\ \textbf{66} (1997), no.~217, 433--450.
+\doi{10.1090/s0025-5718-97-00791-6}
+
+\bibitem{EM97}
+R.~Ernvall and T.~Mets\"ankyl\"a,
+\emph{On the $p$-divisibility of Fermat quotients},
+Math.\ Comp.\ \textbf{66} (1997), no.~219, 1353--1365.
+\doi{10.1090/s0025-5718-97-00843-0}
+
+\bibitem{Go70}
+S.~W.~Golomb,
+\emph{Powerful numbers},
+Amer.\ Math.\ Monthly \textbf{77} (1970), no.~8, 848--852.
+\doi{10.1080/00029890.1970.11992598}
+
+\bibitem{Gou20}
+F.~Q.~Gouv\^ea,
+\emph{$p$-adic Numbers: An Introduction},
+3rd ed., Universitext, Springer, Cham, 2020.
+\doi{10.1007/978-3-030-47295-5}
+
+\bibitem{HB96}
+D.~R.~Heath-Brown,
+\emph{An estimate for Heilbronn's exponential sum},
+in \emph{Analytic Number Theory, Vol.~2} (Allerton Park, IL, 1995), Progr.\ Math., vol.~139, Birkh\"auser Boston, Boston, MA, 1996, pp.~451--463.
+
+\bibitem{IR90}
+K.~Ireland and M.~Rosen,
+\emph{A Classical Introduction to Modern Number Theory},
+2nd ed., Graduate Texts in Mathematics, vol.~84, Springer, New York, 1990.
+\doi{10.1007/978-1-4757-2103-4}
+
+\bibitem{KR05}
+W.~Keller and J.~Richstein,
+\emph{Solutions of the congruence $a^{p-1} \equiv 1\ (\mathrm{mod}\ p^r)$},
+Math.\ Comp.\ \textbf{74} (2005), no.~250, 927--936.
+\doi{10.1090/s0025-5718-04-01666-7}
+
+\bibitem{Kl09}
+J.~Kla\v{s}ka,
+\emph{On Tribonacci-Wieferich Primes},
+Fibonacci Quart.\ \textbf{46-47} (2009), no.~4, 290--297.
+\doi{10.1080/00150517.2008.12428137}
+
+\bibitem{Le30}
+D.~H.~Lehmer,
+\emph{An extended theory of Lucas' functions},
+Ann.\ of Math.\ (2) \textbf{31} (1930), no.~3, 419--448.
+\doi{10.2307/1968235}
+
+\bibitem{LP26d}
+N.~Le\'on Parra,
+\emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
+preprint, 2026.
+
+\bibitem{LP26g}
+N.~Le\'on Parra,
+\emph{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
+preprint, 2026.
+
+\bibitem{MR07}
+R.~J.~McIntosh and E.~L.~Roettger,
+\emph{A search for Fibonacci--Wieferich and Wolstenholme primes},
+Math.\ Comp.\ \textbf{76} (2007), no.~260, 2087--2094.
+\doi{10.1090/s0025-5718-07-01955-2}
+
+\bibitem{OEIS}
+OEIS Foundation Inc.,
+\emph{The On-Line Encyclopedia of Integer Sequences},
+\url{https://oeis.org} (accessed 2026-12-08).
+
+\bibitem{Ro19}
+S.~S.~Rout,
+\emph{Lucas non-Wieferich primes in arithmetic progressions},
+Funct.\ Approx.\ Comment.\ Math.\ \textbf{60} (2019), no.~2, 167--175.
+\doi{10.7169/facm/1709}
+
+\bibitem{Sh11}
+I.~E.~Shparlinski,
+\emph{Character sums with Fermat quotients},
+Q.\ J.\ Math.\ \textbf{62} (2011), no.~4, 1031--1043.
+\doi{10.1093/qmath/haq028}
+
+\bibitem{St70}
+M.~A.~Stephens,
+\emph{Use of the Kolmogorov--Smirnov, Cram\'er--Von Mises and related statistics without extensive tables},
+J.\ Roy.\ Statist.\ Soc.\ Ser.\ B \textbf{32} (1970), no.~1, 115--122.
+\doi{10.1111/j.2517-6161.1970.tb00821.x}
+
+\bibitem{Wa60}
+D.~D.~Wall,
+\emph{Fibonacci series modulo $m$},
+Amer.\ Math.\ Monthly \textbf{67} (1960), no.~6, 525--532.
+\doi{10.1080/00029890.1960.11989541}
+
+\bibitem{Wi09}
+A.~Wieferich,
+\emph{Zum letzten Fermatschen Theorem},
+J.\ Reine Angew.\ Math.\ \textbf{136} (1909), 293--302.
+\doi{10.1515/crll.1909.136.293}
+
+\bibitem{Za08}
+A.~V.~Zarelua,
+\emph{On congruences for the traces of powers of some matrices},
+Proc.\ Steklov Inst.\ Math.\ \textbf{263} (2008), no.~1, 78--98.
+\doi{10.1134/S008154380804007X}
+
+\end{thebibliography}
+
+\end{document}

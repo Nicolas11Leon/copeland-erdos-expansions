@@ -17,6 +17,13 @@
         "28a3fe4e80df08959620fb303a93f27071c0fb80346a6545ebfce41fcf102234"
       ]
     },
+    "HB96": {
+      "author": "D. R. Heath-Brown",
+      "title": "An estimate for Heilbronn's exponential sum",
+      "year": 1996,
+      "verified_against": "Analytic Number Theory, Vol. 2 (Allerton Park, IL, 1995), Progr. Math. 139, Birkhauser Boston, 1996, pp. 451-463 (no Crossref chapter DOI)",
+      "entry_sha256": "6ddc3e99a2ff33cf5b649e0776fed075432a6ad3e314e5ca0ebf48d5578603c2"
+    },
     "KN74": {
       "author": "L. Kuipers and H. Niederreiter",
       "title": "Uniform Distribution of Sequences",
