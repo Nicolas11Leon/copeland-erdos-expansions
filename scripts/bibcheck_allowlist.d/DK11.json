@@ -1,0 +1,11 @@
+{
+  "entries": {
+    "DK11": {
+      "author": "F. G. Dorais and D. Klyve",
+      "title": "A Wieferich prime search up to 6.7 \\times 10^15",
+      "year": 2011,
+      "verified_against": "J. Integer Seq. 14 (2011), Article 11.9.2 (no Crossref DOI)",
+      "entry_sha256": "d4499ead1e9192900502c9055a977e8c21f3dd04d77b0d7f1fa79a6967f21f6b"
+    }
+  }
+}

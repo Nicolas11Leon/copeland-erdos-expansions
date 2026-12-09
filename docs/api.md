@@ -16,7 +16,7 @@ Guarantee legend used throughout this reference:
 
 | Tier | Modules / Entrypoints | Stability Policy |
 | :--- | :--- | :--- |
-| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.algebraic` (`IntPolynomial`, `AlgebraicCertification`, `certify_algebraic`), `ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
+| **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.zeta` (`DecimalInterval`, `decimal_zeta_interval`, `zeta_interval`), `ceexp.algebraic` (`IntPolynomial`, `AlgebraicCertification`, `certify_algebraic`), `ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
 | **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–9)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
 | **Internal (`ceexp._backend`)** | `ceexp._backend.force_stdlib()`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; `force_stdlib()` is non-thread-safe. |
 
@@ -154,6 +154,22 @@ Zero-dependency Phase 1 primitives built solely on exact Python integers and `fr
   - `teichmuller_lift(b: int, p: int, precision: int) -> int` — **Guarantee:** Exact. Quadratic Hensel lift of $\omega_p(b) \bmod p^{\text{precision}}$.
   - `teichmuller_digits(b: int, p: int, count: int) -> tuple[int, ...]` — **Guarantee:** Exact. Canonical little-endian $p$-adic digits $(d_0, \dots, d_{\text{count}-1})$ of $\omega_p(b)$.
   - `is_wieferich_prime(p: int, base: int = 2) -> bool` — **Guarantee:** Exact. Exact Wieferich criterion $b^{p-1} \equiv 1 \pmod{p^2}$ (equivalently $g_b(p^2) = 0$ for $1 \le b < p$).
+
+## Outward-Rounded Decimal Intervals & Riemann Zeta (`ceexp.zeta`)
+
+Shared arbitrary-precision outward-rounded Decimal interval arithmetic and certified Riemann zeta enclosures (`DecimalInterval`, `decimal_zeta_interval`, and `zeta_interval` are re-exported from top-level `ceexp`):
+
+- `DecimalInterval(lo: Decimal, hi: Decimal, prec: int)` *(frozen dataclass)* — **Guarantee:** Certified.  
+  Closed `Decimal` interval $[lo, hi]$ using isolated `decimal.Context(..., rounding=ROUND_FLOOR / ROUND_CEILING)` instances without mutating global `decimal.getcontext()`.
+  - Constructors: `DecimalInterval.point(value, prec=50)`, `DecimalInterval.from_int(n, prec)`, `DecimalInterval.from_fraction(fr, prec)`, `DecimalInterval.from_exact_interval(interval, prec)`.
+  - Conversions & certification: `.to_exact_interval() -> ExactInterval` (lossless conversion via `Fraction(Decimal)`), `.certify(...) -> ExpansionCertificate`.
+  - Operations: `+`, `-`, `*`, `/`, unary `+`/`-`/`abs`, `reciprocal()`, `sqrt()`, `root_int(q)`, and `pow_int(n)` / `** n` (bounding exact-integer shortcuts to `<= 256` bits and using fixed-precision outward-rounded binary multiplication `_pow_nonneg` for larger integer powers to avoid expensive giant `from_fraction` conversions).
+  - Predicates & summaries: `width()`, `half_width()`, `midpoint()`, `overlaps(other)`, `contains(x)` (`x in iv`).
+- `decimal_zeta_interval(s: int | Fraction, digits: int = 50, *, n_cut: int | None = None, m_terms: int | None = None) -> DecimalInterval` — **Guarantee:** Certified.  
+  Computes an outward-rounded `DecimalInterval` enclosing $\zeta(s)$ for any rational $s \neq 1$ with `width() <= 10^-digits` (exact Bernoulli identities for $s \le 0$, direct finite truncation with integral tail bounds for large $s > 1$, and Euler–Maclaurin summation with SPF prime-power reuse and rigorously bracketed remainder otherwise).
+- `zeta_interval(s: int | Fraction, digits: int = 50, *, n_cut: int | None = None, m_terms: int | None = None) -> ExactInterval` — **Guarantee:** Certified.  
+  Returns a certified exact rational `ExactInterval` enclosing $\zeta(s)$ (`width <= 10^-digits`), directly composable with `ExactInterval` arithmetic and `ceexp.certify_rational_interval`.  
+  Example: `ceexp.zeta_interval(3, digits=100).certify("continued_fraction")`
 
 ## Algebraic Root Isolation & Certification (`ceexp.algebraic`)
 

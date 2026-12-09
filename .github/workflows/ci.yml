@@ -55,14 +55,26 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install mypy and ruff
-        run: pip install mypy ruff
+        run: pip install mypy ruff==0.17.6
       - name: Static checks on src/ceexp, tests, scripts, benchmarks, and research scripts
+        shell: bash
         run: |
-          ruff check --select E,F,W --ignore E501 src/ceexp tests scripts/bibcheck.py benchmarks paper/ paper2/ paper3/verify_paper3.py paper4/verify_paper4.py paper6/verify_paper6.py paper7/verify_paper7.py
+          set -euo pipefail
+          shopt -s nullglob
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py benchmarks)
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for py in "${d}"*.py; do
+              ruff_targets+=("$py")
+            done
+          done
+          ruff check "${ruff_targets[@]}"
           mypy --strict --ignore-missing-imports src/ceexp
 
   verify-research:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -75,12 +87,19 @@ jobs:
       - name: Install optional gmpy2 for gmpy2 backend
         if: matrix.backend == 'gmpy2'
         run: pip install gmpy2
-      - name: Verify Papers 3, 4, 6, 7, and JOSS reproduction scripts (${{ matrix.backend }})
+      - name: Verify research papers and JOSS reproduction scripts (${{ matrix.backend }})
+        shell: bash
         run: |
-          python3 paper3/verify_paper3.py
-          python3 paper4/verify_paper4.py
-          PYTHONPATH=src python3 paper6/verify_paper6.py
-          PYTHONPATH=src python3 paper7/verify_paper7.py
+          set -euo pipefail
+          shopt -s nullglob
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for script in "${d}"verify_*.py; do
+              echo "=== Verifying $script ==="
+              PYTHONPATH=src python3 "$script"
+            done
+          done
           PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify
           PYTHONPATH=src python3 paper/reproduce_applications.py --verify
 
@@ -114,6 +133,7 @@ jobs:
 
   compile-papers:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install TeX Live and latexmk
@@ -123,28 +143,30 @@ jobs:
             texlive-latex-base \
             texlive-latex-recommended \
             texlive-latex-extra \
+            texlive-pictures \
             texlive-fonts-recommended \
             lmodern \
             latexmk
-      - name: Compile all 6 papers and fail on Overfull boxes
+      - name: Compile all LaTeX manuscripts and fail on Overfull boxes
+        shell: bash
         run: |
           set -euo pipefail
-          PAPERS=(
-            paper/expansions-copeland-erdos.tex
-            paper2/luroth-mbonacci-concatenations.tex
-            paper3/luroth-traps-laurent-duality.tex
-            paper4/residues-resonances-extinction.tex
-            paper6/prime-root-remainder-chains.tex
-            paper7/modular-residue-operators.tex
-          )
-          for tex in "${PAPERS[@]}"; do
-            dir=$(dirname "$tex")
-            file=$(basename "$tex")
-            echo "=== Compiling $tex ==="
-            (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file")
-            log="${tex%.tex}.log"
-            if grep -n "Overfull" "$log"; then
-              echo "::error file=$tex::Overfull box detected in $log"
-              exit 1
-            fi
+          shopt -s nullglob
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for tex in "${d}"*.tex; do
+              if ! grep -Eq '^[[:space:]]*\\documentclass\b' "$tex"; then
+                continue
+              fi
+              dir=$(dirname "$tex")
+              file=$(basename "$tex")
+              echo "=== Compiling $tex ==="
+              (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file")
+              log="${tex%.tex}.log"
+              if grep -n "Overfull" "$log"; then
+                echo "::error file=$tex::Overfull box detected in $log"
+                exit 1
+              fi
+            done
           done
