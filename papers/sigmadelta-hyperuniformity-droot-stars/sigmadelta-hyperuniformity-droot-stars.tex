@@ -47,16 +47,15 @@
 \begin{document}
 
 \begin{abstract}
-We establish two structural theories arising from fractional-root dynamics on integer sequences.
-In Part~I, we analyze the coupled base-$b$ root remainder and carry chain $s_k = b r_{k-1} + u_k$, $c_k = \lfloor s_k \rfloor \in \{0, \dots, b\}$, $r_k = \{s_k\} \in [0, 1)$ introduced in Paper~6 ($b = 1$: Model~A; $b \ge 2$: Model~B).
-First, we prove an exact retrospective contractive duality $r_k = \sum_{j=1}^{M} (c_{k+j} - u_{k+j})b^{-j} + r_{k+M}b^{-M}$ for every $b \ge 2$, yielding $\sum_{j=1}^\infty c_j b^{-j} = r_0 + \sum_{j=1}^\infty u_j b^{-j}$, strict injectivity on $r_0$ with exact Lyapunov exponent $\ln b$, and dynamical uniqueness despite the redundancy of the digit alphabet $\{0, \dots, b\}$.
-Second, recasting $e_k := c_k - u_k = b r_{k-1} - r_k$ as a first-order gain-$b$ Sigma--Delta modulator, we derive the universal noise-shaping spectrum $S_e(\omega) = (b^2 + 1 - 2b\cos\omega)/12$ and the generalized carry autocorrelation $\rho_1(c) = (\rho_1(u) - b)/(b^2 + 2)$, $\rho_h(c) = \rho_h(u)/(b^2 + 2)$ ($h \ge 2$), generalizing the i.i.d.\ formula of Paper~6 to autocorrelated inputs and exposing a $53$-bit IEEE-754 floating-point collapse on $\{k\varphi^{-1}\}$ at $b = 2$.
-Third, we prove the unified window-variance identity $\Var(W_L^{(b)}) = \frac{(b-1)^2}{12}L + \frac{b}{6}$, isolating $b = 1$ as the unique critical point exhibiting Class-I hyperuniformity ($\Var(W_L^{(1)}) \to 1/6$, $S_e(\omega) \sim \omega^2/12$), and we certify the prime-root carry constant $\Lambda_2(\PP) = \sum_{j=1}^\infty \{\sqrt{p_j}\} 2^{-j}$ across five classical expansions using \texttt{ceexp}.
+We establish two structural theories for fractional-root dynamics.
+In Part~I, we analyze the carry chain $s_k = b r_{k-1} + u_k$, $c_k = \lfloor s_k \rfloor$, $r_k = \{s_k\}$ ($b=1$: Model~A; $b \ge 2$: Model~B).
+For $b \ge 2$, we prove retrospective contractive duality $r_k = \sum_{j=1}^{M}(c_{k+j}-u_{k+j})b^{-j} + r_{k+M}b^{-M}$, yielding $\sum_{j=1}^\infty c_j b^{-j} = r_0 + \sum_{j=1}^\infty u_j b^{-j}$, injectivity on $r_0$ (Lyapunov exponent $\ln b$), and dynamical uniqueness.
+Recasting $e_k := c_k - u_k$ as a Sigma--Delta modulator, we derive the spectrum $S_e(\omega) = (b^2+1-2b\cos\omega)/12$, autocorrelation $\rho_1(c) = (\rho_1(u)-b)/(b^2+2)$ ($\rho_h(c) = \rho_h(u)/(b^2+2)$, $h \ge 2$), and a $53$-bit float64 collapse on $\{k\varphi^{-1}\}$ at $b=2$.
+We prove $\Var(W_L^{(b)}) = \frac{(b-1)^2}{12}L + \frac{b}{6}$, isolating $b=1$ as uniquely Class-I hyperuniform ($\Var \to 1/6$, $S_e(\omega) \sim \omega^2/12$), and certify $\Lambda_2(\PP)$ via \texttt{ceexp}.
 
-In Part~II, we classify the unit-step exponential-sum polygons $z_N^{(d)} = \sum_{j=1}^N \exp(2\pi i \sum_{m=1}^j \{\sqrt[d]{m}\})$ for all integer $d \ge 2$.
-Using exact rational Euler--Maclaurin block polynomials $P_d(k) \in \Q[k]$ and summation by parts, we prove the phase congruence $\Phi_d(m) \equiv -m^{d+1}/(d+1) - m/2 \pmod 1$ and the exact minimal period $M_d$ across all parities and $2$-adic valuations.
-This yields a complete trichotomy: even $d$ produces bounded antipodal stars scaling asymptotically as $\Theta(N^{(d-1)/(2d)})$---regular $C_{2(d+1)}$ stars if and only if $d + 1$ is an odd prime or Carmichael number ($d = 2 \Rightarrow C_6$, $d = 560 \Rightarrow C_{1122}$)---whereas odd $d$ exhibits cycle drift $Z_{\mathrm{cyc}}^{(d)} \neq 0$ (proved in closed form for $d = 2q - 1$ with $|Z_{\mathrm{cyc}}| = \sqrt{q}$ and $d = 2^a - 1$ with $|Z_{\mathrm{cyc}}| = 2\sin(\pi/2^a)$, and certified via \texttt{ceexp.algebraic} for $d = 3, 5, 7$), forming ballistic beams scaling as $\Theta(N^{(d+1)/(2d)})$.
-Finally, we prove that the per-block Euler--Maclaurin error decays as $-\frac{d-1}{12d}k^{-d} + O(k^{-d-1})$ and telescopes to $\zeta(-1/d)$, locking every $d$-th root polygon's asymptotic orientation to $2\pi\zeta(-1/d)$.
+In Part~II, we classify $z_N^{(d)} = \sum_{j=1}^N \exp(2\pi i \sum_{m=1}^j \{\sqrt[d]{m}\})$ ($d \ge 2$) via Euler--Maclaurin polynomials $P_d(k) \in \Q[k]$, proving $\Phi_d(m) \equiv -m^{d+1}/(d+1) - m/2 \pmod 1$ and minimal period $M_d$.
+Even $d$ yields bounded antipodal stars heuristically scaling as $\Theta(N^{(d-1)/(2d)})$---regular $C_{2(d+1)}$ iff $d+1$ is an odd prime or Carmichael number ($d=2 \Rightarrow C_6$, $d=560 \Rightarrow C_{1122}$)---while odd $d$ yields drift $Z_{\mathrm{cyc}}^{(d)} \neq 0$ ($\sqrt{q}$ for $d=2q-1$, $2\sin(\pi/2^a)$ for $d=2^a-1$; \texttt{ceexp.algebraic}-certified for $d=3,5,7$) and ballistic beams heuristically scaling as $\Theta(N^{(d+1)/(2d)})$.
+Finally, the block error $-\frac{d-1}{12d}k^{-d}+O(k^{-d-1})$ telescopes to $\zeta(-1/d)$, locking asymptotic polygon orientation to $2\pi\zeta(-1/d)$.
 \end{abstract}
 
 \maketitle
@@ -465,6 +464,9 @@ All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT facto
   \small\texttt{PYTHONPATH=src python3 }\nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py}
 \end{center}
 which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in under $8\,\mathrm{s}$ with zero external dependencies.
+
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts. All mathematical conjectures, proofs, certified interval computations, and scientific conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{11}
 

@@ -10,6 +10,7 @@ both the pure-stdlib and gmpy2 backends.
 Run via:
     PYTHONPATH=src python3 papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -137,12 +138,17 @@ def sample_autocorr(xs: list[float], lag: int) -> float:
     return num / denom
 
 
-def nonoverlapping_window_var(e_seq: list[float], window_len: int) -> tuple[float, float, int]:
+def nonoverlapping_window_var(
+    e_seq: list[float], window_len: int
+) -> tuple[float, float, int]:
     """Compute non-overlapping window variance and empirical standard error."""
     n_win = len(e_seq) // window_len
     used = n_win * window_len
     mu = sum(e_seq[:used]) / used
-    ws = [sum(e_seq[r * window_len + k] - mu for k in range(window_len)) for r in range(n_win)]
+    ws = [
+        sum(e_seq[r * window_len + k] - mu for k in range(window_len))
+        for r in range(n_win)
+    ]
     mean_w = sum(ws) / n_win
     devs = [(w - mean_w) ** 2 for w in ws]
     var_est = sum(devs) / (n_win - 1)
@@ -180,7 +186,9 @@ def radix2_fft(x: list[complex]) -> list[complex]:
     return a
 
 
-def psd_fit_r2(e_seq: list[float], b: int, n_bins: int = 20) -> tuple[float, float, float]:
+def psd_fit_r2(
+    e_seq: list[float], b: int, n_bins: int = 20
+) -> tuple[float, float, float]:
     """Compute binned periodogram R^2, mean ratio, and b=1 low-freq slope alpha.
 
     Uses a power-of-two prefix len(e_seq) == 2^m for exact radix-2 FFT.
@@ -227,7 +235,9 @@ def psd_fit_r2(e_seq: list[float], b: int, n_bins: int = 20) -> tuple[float, flo
         ys: list[float] = []
         for j in range(10):
             lo_e, hi_e = edges[j], edges[j + 1]
-            sub = [(freqs[k], psd[k]) for k in range(total_m) if lo_e <= freqs[k] < hi_e]
+            sub = [
+                (freqs[k], psd[k]) for k in range(total_m) if lo_e <= freqs[k] < hi_e
+            ]
             if len(sub) >= 5:
                 xs.append(math.log(sum(w for w, _ in sub) / len(sub)))
                 ys.append(math.log(sum(p for _, p in sub) / len(sub)))
@@ -312,15 +322,21 @@ def verify_theorem1_duality_and_injectivity() -> None:
 
     rat_seqs: dict[str, list[Fraction]] = {
         "sqrt_primes": [
-            Fraction((math.isqrt(p << (2 * prec_bits)) - (math.isqrt(p) << prec_bits)), scale)
+            Fraction(
+                (math.isqrt(p << (2 * prec_bits)) - (math.isqrt(p) << prec_bits)), scale
+            )
             for p in primes_120
         ],
         "sqrt_naturals": [
-            Fraction((math.isqrt(k << (2 * prec_bits)) - (math.isqrt(k) << prec_bits)), scale)
+            Fraction(
+                (math.isqrt(k << (2 * prec_bits)) - (math.isqrt(k) << prec_bits)), scale
+            )
             for k in range(1, 121)
         ],
         "cbrt_primes": [
-            Fraction((iroot(p << (3 * prec_bits), 3) - (iroot(p, 3) << prec_bits)), scale)
+            Fraction(
+                (iroot(p << (3 * prec_bits), 3) - (iroot(p, 3) << prec_bits)), scale
+            )
             for p in primes_120
         ],
         "weyl_linear": [
@@ -352,8 +368,12 @@ def verify_theorem1_duality_and_injectivity() -> None:
                     trunc_err = r[k] - s_trunc
                     assert 0 <= trunc_err < Fraction(1, b**M)
                     exact_checks += 1
-    print("  [EXACT] Retrospective identity r_k = sum_{j=1}^M (c_{k+j}-u_{k+j})b^{-j} + r_{k+M}b^{-M}")
-    print(f"          verified with ZERO rational residual across {exact_checks} (seq, b, r0, k) cases (M={M}).")
+    print(
+        "  [EXACT] Retrospective identity r_k = sum_{j=1}^M (c_{k+j}-u_{k+j})b^{-j} + r_{k+M}b^{-M}"
+    )
+    print(
+        f"          verified with ZERO rational residual across {exact_checks} (seq, b, r0, k) cases (M={M})."
+    )
 
     # High-precision M=500 Decimal verification on sqrt(p_k), b=2, r0=1/7 (self-contained, 560 digits)
     primes_500 = first_primes(500)
@@ -370,7 +390,9 @@ def verify_theorem1_duality_and_injectivity() -> None:
             r_500.append(s - ck)
         s_trunc_500 = Decimal(0)
         for j in range(500, 0, -1):
-            s_trunc_500 = (s_trunc_500 + Decimal(c_500[j - 1]) - u_500[j - 1]) / Decimal(2)
+            s_trunc_500 = (
+                s_trunc_500 + Decimal(c_500[j - 1]) - u_500[j - 1]
+            ) / Decimal(2)
         tail_500 = r_500[500] / (Decimal(2) ** 500)
         res_500 = abs(r0_500 - (s_trunc_500 + tail_500))
         trunc_err_500 = r0_500 - s_trunc_500
@@ -388,7 +410,12 @@ def verify_theorem1_duality_and_injectivity() -> None:
         ctx.prec = 160
         u_dec = [Decimal(p).sqrt() - math.isqrt(p) for p in primes_360]
         r0_base = Decimal(1) / Decimal(7)
-        deltas = [Decimal("1e-1"), Decimal("1e-10"), Decimal("1e-50"), Decimal("1e-100")]
+        deltas = [
+            Decimal("1e-1"),
+            Decimal("1e-10"),
+            Decimal("1e-50"),
+            Decimal("1e-100"),
+        ]
         sens_checks = 0
         for b in (2, 3, 5, 10):
             c0: list[int] = []
@@ -410,12 +437,19 @@ def verify_theorem1_duality_and_injectivity() -> None:
                 exp_neg = round(-float(delta.ln() / Decimal(10).ln()))
                 assert Decimal(b ** (k_div - 1)) * delta < Decimal(1)
                 bound_floor = math.floor(exp_neg * math.log(10) / math.log(b)) + 1
-                assert k_div <= bound_floor, f"Bound violated: b={b} delta={delta} k_div={k_div}"
+                assert k_div <= bound_floor, (
+                    f"Bound violated: b={b} delta={delta} k_div={k_div}"
+                )
                 if k_div > 1:
                     k_prev = k_div - 1
-                    amp_ratio = (r1_orb[k_prev] - r0_orb[k_prev]) / (Decimal(b**k_prev) * delta)
+                    amp_ratio = (r1_orb[k_prev] - r0_orb[k_prev]) / (
+                        Decimal(b**k_prev) * delta
+                    )
                     assert abs(amp_ratio - Decimal(1)) < Decimal("1e-40")
-                    lyap_emp = float((abs(r1_orb[k_prev] - r0_orb[k_prev]) / delta).ln()) / k_prev
+                    lyap_emp = (
+                        float((abs(r1_orb[k_prev] - r0_orb[k_prev]) / delta).ln())
+                        / k_prev
+                    )
                     assert abs(lyap_emp - math.log(b)) < 1e-12
                 sens_checks += 1
 
@@ -435,14 +469,22 @@ def verify_theorem1_duality_and_injectivity() -> None:
             err = abs(diff - Decimal("1e-10"))
             max_mod1_err = max(max_mod1_err, err)
         assert c_diffs_b1 == 0 and max_mod1_err < Decimal("1e-140")
-    print("  [EXACT] Injectivity, sharp bound k_div <= ceil(log_b(1/delta)) <= floor(log_b(1/delta))+1,")
-    print(f"          exact b^k amplification & Lyapunov ln(b) verified on {sens_checks} (b, delta) pairs;")
-    print(f"          b=1 contrast confirmed isometric (0 diffs in 360 steps, mod-1 shift err {max_mod1_err:.2e}).")
+    print(
+        "  [EXACT] Injectivity, sharp bound k_div <= ceil(log_b(1/delta)) <= floor(log_b(1/delta))+1,"
+    )
+    print(
+        f"          exact b^k amplification & Lyapunov ln(b) verified on {sens_checks} (b, delta) pairs;"
+    )
+    print(
+        f"          b=1 contrast confirmed isometric (0 diffs in 360 steps, mod-1 shift err {max_mod1_err:.2e})."
+    )
 
     # Abstract alphabet redundancy vs dynamical uniqueness on sqrt(p_k), b=2, r0=0
     res20 = certified_root_chain(first_primes(20), base=2, model="B")
     carries = list(res20.carries)
-    idx_flip = next(k for k in range(len(carries) - 1) if carries[k] >= 1 and carries[k + 1] == 0)
+    idx_flip = next(
+        k for k in range(len(carries) - 1) if carries[k] >= 1 and carries[k + 1] == 0
+    )
     assert idx_flip + 1 == 5 and (carries[idx_flip], carries[idx_flip + 1]) == (1, 0)
     alt = list(carries)
     alt[idx_flip] -= 1
@@ -452,8 +494,12 @@ def verify_theorem1_duality_and_injectivity() -> None:
     assert sum_orig == sum_alt
     implied_r = res20.remainders[idx_flip] + 1.0
     assert implied_r >= 1.0
-    print(f"  [EXACT] Alphabet redundancy vs dynamical uniqueness: step k={idx_flip + 1} flip (1,0)->(0,2)")
-    print(f"          preserves sum identically (diff=0) yet forces r'_5 = {implied_r:.6f} >= 1 (invalid).")
+    print(
+        f"  [EXACT] Alphabet redundancy vs dynamical uniqueness: step k={idx_flip + 1} flip (1,0)->(0,2)"
+    )
+    print(
+        f"          preserves sum identically (diff=0) yet forces r'_5 = {implied_r:.6f} >= 1 (invalid)."
+    )
 
 
 def compute_sigmadelta_table_data() -> tuple[dict[str, float], list[dict[str, Any]]]:
@@ -529,18 +575,28 @@ def compute_sigmadelta_table_data() -> tuple[dict[str, float], list[dict[str, An
 
             assert r2 > 0.99, f"PSD fit failed for {name} b={b}: R2={r2}"
             assert abs(rho1_e - (-b / (b * b + 1.0))) < 0.01
-            assert abs(rho1_c - gen1) < 0.01, f"rho1(c) mismatch {name} b={b}: {rho1_c} vs {gen1}"
-            assert abs(rho2_c - gen2) < 0.01, f"rho2(c) mismatch {name} b={b}: {rho2_c} vs {gen2}"
+            assert abs(rho1_c - gen1) < 0.01, (
+                f"rho1(c) mismatch {name} b={b}: {rho1_c} vs {gen1}"
+            )
+            assert abs(rho2_c - gen2) < 0.01, (
+                f"rho2(c) mismatch {name} b={b}: {rho2_c} vs {gen2}"
+            )
             if b == 1:
-                assert 1.85 <= alpha <= 2.15, f"Low-freq slope out of range for {name}: {alpha}"
+                assert 1.85 <= alpha <= 2.15, (
+                    f"Low-freq slope out of range for {name}: {alpha}"
+                )
             assert abs(v1 - 1.0 / 6.0) < 0.02, f"b=1 Var(W_100) off for {name}: {v1}"
             th_v2 = L / 12.0 + 1.0 / 3.0
-            assert abs(v2 - th_v2) <= 2.5 * se2, f"b=2 Var(W_100) outside 2.5 SE for {name}: {v2} +/- {se2}"
+            assert abs(v2 - th_v2) <= 2.5 * se2, (
+                f"b=2 Var(W_100) outside 2.5 SE for {name}: {v2} +/- {se2}"
+            )
 
             if name == "weyl_linear" and b == 2:
                 trap_info["r2_exact_int"] = round(r2, 4)
                 trap_info["rho1_c_exact_int"] = round(rho1_c, 4)
-                trap_info["rho1_c_theory"] = round((7.0 - 12.0 * ((math.sqrt(5.0) - 1.0) / 2.0) - 2.0) / 6.0, 4)
+                trap_info["rho1_c_theory"] = round(
+                    (7.0 - 12.0 * ((math.sqrt(5.0) - 1.0) / 2.0) - 2.0) / 6.0, 4
+                )
 
             show_v1 = (b == 1) or (name not in ("sqrt(p_k)",))
             show_v2 = (b == 2) or (name not in ("sqrt(p_k)",))
@@ -591,12 +647,17 @@ def verify_theorem2_and_theorem3(
             if b == 1:
                 assert var_closed == Fraction(1, 6)
     print("  [EXACT] Algebraic identities Var(e), Var(c), rho_1(e), rho_1(c), and")
-    print("          Var(W_L^(b)) = ((b-1)^2/12)*L + b/6 verified (unique 1/6 plateau at b=1).")
+    print(
+        "          Var(W_L^(b)) = ((b-1)^2/12)*L + b/6 verified (unique 1/6 plateau at b=1)."
+    )
 
     # 2. Exact telescoping bound at b=1 in Fraction (N=200)
     primes_200 = first_primes(200)
     scale = 1 << 64
-    u_rat = [Fraction(math.isqrt(p << 128) - (math.isqrt(p) << 64), scale) for p in primes_200]
+    u_rat = [
+        Fraction(math.isqrt(p << 128) - (math.isqrt(p) << 64), scale)
+        for p in primes_200
+    ]
     r0 = Fraction(371, 1000)
     r_cur = r0
     cum = Fraction(0)
@@ -607,7 +668,9 @@ def verify_theorem2_and_theorem3(
         cum += ck - uk
         assert cum == r0 - r_cur
         assert -1 < cum < 1
-    print("  [EXACT] Telescoping bound sum_{k=1}^N (c_k - u_k) = r_0 - r_N in (-1, 1) verified (N=200).")
+    print(
+        "  [EXACT] Telescoping bound sum_{k=1}^N (c_k - u_k) = r_0 - r_N in (-1, 1) verified (N=200)."
+    )
 
     # 3. Exact identity r_k = {(2^{k+1} - k - 2)*phi^{-1}} for u_k = {k*phi^{-1}}, b=2
     prec_chk = 400
@@ -620,7 +683,9 @@ def verify_theorem2_and_theorem3(
         r_int = ((r_int << 1) + uk) & mask_chk
         closed = (((1 << (k + 1)) - k - 2) * phi_chk) & mask_chk
         assert (r_int >> (prec_chk - 120)) == (closed >> (prec_chk - 120))
-    print("  [EXACT] Closed-form Weyl b=2 state identity r_k = {(2^{k+1}-k-2)*phi^{-1}} verified (k=1..250).")
+    print(
+        "  [EXACT] Closed-form Weyl b=2 state identity r_k = {(2^{k+1}-k-2)*phi^{-1}} verified (k=1..250)."
+    )
 
     # 4. Assert exact Table 1 (tab:sigmadelta) values printed in manuscript
     expected_table = [
@@ -629,9 +694,42 @@ def verify_theorem2_and_theorem3(
         ("sqrt(p_k)", 3, 0.9340, 0.9944, -0.3017, -0.1881, -0.1878, None, None, None),
         ("sqrt(n)", 1, 0.9813, 0.9973, -0.5004, -0.0075, -0.0062, 0.1738, 8.58, 0.42),
         ("cbrt(p_k)", 1, 0.9937, 0.9995, -0.4989, 0.0004, -0.0021, 0.1653, 8.32, 0.41),
-        ("weyl_linear", 2, -0.4164, 0.9976, -0.4052, -0.4054, -0.4027, 0.1739, 8.13, 0.37),
-        ("weyl_quadratic", 2, 0.0007, 0.9979, -0.3980, -0.3279, -0.3332, 0.1668, 8.86, 0.39),
-        ("iid_uniform", 2, 0.0029, 0.9978, -0.4020, -0.3351, -0.3329, 0.1738, 8.45, 0.37),
+        (
+            "weyl_linear",
+            2,
+            -0.4164,
+            0.9976,
+            -0.4052,
+            -0.4054,
+            -0.4027,
+            0.1739,
+            8.13,
+            0.37,
+        ),
+        (
+            "weyl_quadratic",
+            2,
+            0.0007,
+            0.9979,
+            -0.3980,
+            -0.3279,
+            -0.3332,
+            0.1668,
+            8.86,
+            0.39,
+        ),
+        (
+            "iid_uniform",
+            2,
+            0.0029,
+            0.9978,
+            -0.4020,
+            -0.3351,
+            -0.3329,
+            0.1738,
+            8.45,
+            0.37,
+        ),
     ]
     assert len(rows) == len(expected_table)
     for row, exp in zip(rows, expected_table):
@@ -648,14 +746,28 @@ def verify_theorem2_and_theorem3(
             e_se2,
         ) = exp
         assert row["input"] == e_in and row["b"] == e_b
-        assert row["rho1_u"] == e_r1u, f"{e_in} b={e_b} rho1_u {row['rho1_u']} != {e_r1u}"
+        assert row["rho1_u"] == e_r1u, (
+            f"{e_in} b={e_b} rho1_u {row['rho1_u']} != {e_r1u}"
+        )
         assert row["psd_r2"] == e_r2, f"{e_in} b={e_b} psd_r2 {row['psd_r2']} != {e_r2}"
-        assert row["rho1_e"] == e_r1e, f"{e_in} b={e_b} rho1_e {row['rho1_e']} != {e_r1e}"
-        assert row["rho1_c"] == e_r1c, f"{e_in} b={e_b} rho1_c {row['rho1_c']} != {e_r1c}"
-        assert row["rho1_c_gen"] == e_gen, f"{e_in} b={e_b} rho1_c_gen {row['rho1_c_gen']} != {e_gen}"
-        assert row["var_w100_b1"] == e_v1, f"{e_in} b={e_b} v1 {row['var_w100_b1']} != {e_v1}"
-        assert row["var_w100_b2"] == e_v2, f"{e_in} b={e_b} v2 {row['var_w100_b2']} != {e_v2}"
-        assert row["se_w100_b2"] == e_se2, f"{e_in} b={e_b} se2 {row['se_w100_b2']} != {e_se2}"
+        assert row["rho1_e"] == e_r1e, (
+            f"{e_in} b={e_b} rho1_e {row['rho1_e']} != {e_r1e}"
+        )
+        assert row["rho1_c"] == e_r1c, (
+            f"{e_in} b={e_b} rho1_c {row['rho1_c']} != {e_r1c}"
+        )
+        assert row["rho1_c_gen"] == e_gen, (
+            f"{e_in} b={e_b} rho1_c_gen {row['rho1_c_gen']} != {e_gen}"
+        )
+        assert row["var_w100_b1"] == e_v1, (
+            f"{e_in} b={e_b} v1 {row['var_w100_b1']} != {e_v1}"
+        )
+        assert row["var_w100_b2"] == e_v2, (
+            f"{e_in} b={e_b} v2 {row['var_w100_b2']} != {e_v2}"
+        )
+        assert row["se_w100_b2"] == e_se2, (
+            f"{e_in} b={e_b} se2 {row['se_w100_b2']} != {e_se2}"
+        )
 
     assert trap_info["r2_float64"] == 0.0032
     assert trap_info["r2_exact_int"] == 0.9976
@@ -726,7 +838,15 @@ def compute_ceexp_certificates() -> dict[str, Any]:
     alg_specs = [
         ("d3", 3, [-2, 0, 1], Fraction(1), Fraction(2), "sqrt(2)", (1, 2, 2, 2, 2)),
         ("d5", 5, [-3, 0, 1], Fraction(1), Fraction(2), "sqrt(3)", (1, 1, 2, 1, 2)),
-        ("d7", 7, [2, 0, -4, 0, 1], Fraction(1, 2), Fraction(1), "sqrt(2-sqrt(2))", (0, 1, 3, 3, 1)),
+        (
+            "d7",
+            7,
+            [2, 0, -4, 0, 1],
+            Fraction(1, 2),
+            Fraction(1),
+            "sqrt(2-sqrt(2))",
+            (0, 1, 3, 3, 1),
+        ),
     ]
     zcyc_certs: dict[str, dict[str, Any]] = {}
     for key, d_val, coeffs, a_lo, a_hi, expr, prefix5 in alg_specs:
@@ -745,7 +865,10 @@ def compute_ceexp_certificates() -> dict[str, Any]:
             assert ver_std.ok
             assert alg_std.terms == alg_def.terms
             assert alg_std.certificate.terms_sha256 == alg_def.certificate.terms_sha256
-            assert alg_std.certificate.interval_sha256 == alg_def.certificate.interval_sha256
+            assert (
+                alg_std.certificate.interval_sha256
+                == alg_def.certificate.interval_sha256
+            )
         zcyc_certs[key] = {
             "d": d_val,
             "expression": expr,
@@ -784,7 +907,9 @@ def verify_proposition4_and_algebraic_certs(
             f"sha={cert.terms_sha256[:12]} | prefix={cert.terms[:5]}"
         )
     excess_u = computed_certs["lambda2_primes"]["excess_units_M350"]
-    print(f"  [EXACT] M=300 vs M=350 excess = {excess_u:.6f} > 1 (sharp +2*2^-M bracket).")
+    print(
+        f"  [EXACT] M=300 vs M=350 excess = {excess_u:.6f} > 1 (sharp +2*2^-M bracket)."
+    )
 
     for key, entry in computed_certs["z_cyc_algebraic"].items():
         cert = ExpansionCertificate.from_dict(entry["certificate"])
@@ -793,23 +918,31 @@ def verify_proposition4_and_algebraic_certs(
             f"sha={cert.terms_sha256[:12]} | prefix={cert.terms[:6]}"
         )
 
-    assert CERT_JSON_PATH.is_file(), f"Missing committed certificates JSON: {CERT_JSON_PATH}"
+    assert CERT_JSON_PATH.is_file(), (
+        f"Missing committed certificates JSON: {CERT_JSON_PATH}"
+    )
     committed = json.loads(CERT_JSON_PATH.read_text(encoding="utf-8"))
     for algo, raw_live in computed_certs["lambda2_primes"]["certificates"].items():
         c_live = ExpansionCertificate.from_dict(raw_live)
-        c_comm = ExpansionCertificate.from_dict(committed["lambda2_primes"]["certificates"][algo])
+        c_comm = ExpansionCertificate.from_dict(
+            committed["lambda2_primes"]["certificates"][algo]
+        )
         assert verify_certificate(c_comm, strict_maximal=True).ok
         assert c_comm.terms == c_live.terms
         assert c_comm.terms_sha256 == c_live.terms_sha256
         assert c_comm.interval_sha256 == c_live.interval_sha256
     for key, entry_live in computed_certs["z_cyc_algebraic"].items():
         c_live = ExpansionCertificate.from_dict(entry_live["certificate"])
-        c_comm = ExpansionCertificate.from_dict(committed["z_cyc_algebraic"][key]["certificate"])
+        c_comm = ExpansionCertificate.from_dict(
+            committed["z_cyc_algebraic"][key]["certificate"]
+        )
         assert verify_certificate(c_comm, strict_maximal=True).ok
         assert c_comm.terms == c_live.terms
         assert c_comm.terms_sha256 == c_live.terms_sha256
         assert c_comm.interval_sha256 == c_live.interval_sha256
-    print(f"  [EXACT] All 8 committed certificates in {CERT_JSON_PATH.name} match default & stdlib bit-for-bit.")
+    print(
+        f"  [EXACT] All 8 committed certificates in {CERT_JSON_PATH.name} match default & stdlib bit-for-bit."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -853,11 +986,17 @@ def verify_theorem5_block_polynomial() -> None:
         for m in range(1, 4 * (d + 1) + 1):
             phi_acc += eval_poly_frac(coeffs, m - 1)
             pow_acc += m**d
-            exact_rhs = Fraction(pow_acc) - Fraction(m ** (d + 1), d + 1) - Fraction(m, 2)
+            exact_rhs = (
+                Fraction(pow_acc) - Fraction(m ** (d + 1), d + 1) - Fraction(m, 2)
+            )
             assert phi_acc == exact_rhs, f"Phi_d exact mismatch at d={d}, m={m}"
-            assert frac_mod1(phi_acc) == frac_mod1(Fraction(-(m ** (d + 1)), d + 1) - Fraction(m, 2))
+            assert frac_mod1(phi_acc) == frac_mod1(
+                Fraction(-(m ** (d + 1)), d + 1) - Fraction(m, 2)
+            )
     print("  [EXACT] Block polynomial P_d(k) and exact Faulhaber-telescoping identity")
-    print("          Phi_d(m) = sum_{j=1}^m j^d - m^{d+1}/(d+1) - m/2 verified for all 2 <= d <= 20.")
+    print(
+        "          Phi_d(m) = sum_{j=1}^m j^d - m^{d+1}/(d+1) - m/2 verified for all 2 <= d <= 20."
+    )
 
 
 def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
@@ -900,14 +1039,20 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
                 assert phi_mod1(d, m + R) == frac_mod1(phi_mod1(d, m) + Fraction(1, 2))
             assert abs(z_cyc) < 1e-11
             even_stars += 1
-            is_prime_n = len(prime_power_factors(n)) == 1 and prime_power_factors(n)[0][1] == 1
+            is_prime_n = (
+                len(prime_power_factors(n)) == 1 and prime_power_factors(n)[0][1] == 1
+            )
             step = Fraction(d - 1, 2 * n)
-            is_const = all(phi_mod1(d, m) == frac_mod1(m * step) for m in range(actual_M))
+            is_const = all(
+                phi_mod1(d, m) == frac_mod1(m * step) for m in range(actual_M)
+            )
             assert is_const == is_prime_n
             if is_const:
                 even_regular += 1
         else:
-            s_full = sum(cmath.exp(2j * math.pi * float(phi_mod1(d, m))) for m in range(n))
+            s_full = sum(
+                cmath.exp(2j * math.pi * float(phi_mod1(d, m))) for m in range(n)
+            )
             assert abs(s_full - (n / actual_M) * z_cyc) < 1e-9
             a = 0
             u = n
@@ -915,12 +1060,17 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
                 u //= 2
                 a += 1
             alpha = pow(u, -1, 1 << a)
-            s_even = (1 << (a - 1)) * (1.0 - cmath.exp(-2j * math.pi * alpha / (1 << a)))
+            s_even = (1 << (a - 1)) * (
+                1.0 - cmath.exp(-2j * math.pi * alpha / (1 << a))
+            )
             prod_factor = s_even
             for q, e in prime_power_factors(u):
                 qe = q**e
                 gamma = pow(n // qe, -1, qe)
-                s_q = sum(cmath.exp(-2j * math.pi * gamma * pow(y, n, qe) / qe) for y in range(qe))
+                s_q = sum(
+                    cmath.exp(-2j * math.pi * gamma * pow(y, n, qe) / qe)
+                    for y in range(qe)
+                )
                 prod_factor *= s_q
             assert abs(s_full - prod_factor) < 1e-9
             assert abs(z_cyc) > 0.05
@@ -954,7 +1104,9 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
         inv2 = (q + 1) // 2
         for m in range(q):
             assert phi_mod1(d, m) == frac_mod1(Fraction(-inv2 * m * m, q))
-        z_gauss = sum(cmath.exp(-2j * math.pi * ((inv2 * m * m) % q) / q) for m in range(q))
+        z_gauss = sum(
+            cmath.exp(-2j * math.pi * ((inv2 * m * m) % q) / q) for m in range(q)
+        )
         assert abs(abs(z_gauss) - math.sqrt(q)) < 1e-10
         gauss_checked += 1
 
@@ -977,12 +1129,16 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
     step_carm = Fraction(d_carm - 1, 2 * n_carm)
     for m in range(1, n_carm + 1):
         assert pow(m, n_carm, n_carm) == m % n_carm
-        assert frac_mod1(Fraction(-pow(m, n_carm, n_carm), n_carm) - Fraction(m, 2)) == frac_mod1(
-            m * step_carm
-        )
+        assert frac_mod1(
+            Fraction(-pow(m, n_carm, n_carm), n_carm) - Fraction(m, 2)
+        ) == frac_mod1(m * step_carm)
 
-    print("  [EXACT] Closed-form minimal period M_d and trichotomy verified for all 2 <= d <= 60:")
-    print(f"          {even_stars} even stars ({even_regular} regular prime stars, Z_cyc=0), {odd_beams} odd beams.")
+    print(
+        "  [EXACT] Closed-form minimal period M_d and trichotomy verified for all 2 <= d <= 60:"
+    )
+    print(
+        f"          {even_stars} even stars ({even_regular} regular prime stars, Z_cyc=0), {odd_beams} odd beams."
+    )
     print(
         f"  [EXACT] Closed-form Z_cyc verified on {gauss_checked} odd primes q<=251 (|Z|=sqrt(q)) "
         f"and {pow2_checked} powers 2^a<=1024 (|Z|=2sin(pi/2^a));"
@@ -1028,8 +1184,12 @@ def verify_theorem6_trichotomy_and_polygons() -> dict[int, float]:
             z += complex(math.cos(rad), math.sin(rad))
             z_pts.append(z)
         tail_ang = arm_angles[1:] if len(arm_angles) > 4 else arm_angles
-        c_dom = abs(sum(cmath.exp(-1j * dom_harm * a) for a in tail_ang)) / len(tail_ang)
-        assert round(c_dom, 3) == exp_c_dom, f"C_{dom_harm}^arm mismatch for d={d}: {c_dom}"
+        c_dom = abs(sum(cmath.exp(-1j * dom_harm * a) for a in tail_ang)) / len(
+            tail_ang
+        )
+        assert round(c_dom, 3) == exp_c_dom, (
+            f"C_{dom_harm}^arm mismatch for d={d}: {c_dom}"
+        )
         c_dom_out[d] = round(c_dom, 3)
         mean_z = sum(z_pts) / len(z_pts)
         max_r = max(abs(pt - mean_z) for pt in z_pts)
@@ -1065,7 +1225,9 @@ def zeta_neg_inv_d_stdlib(d: int, M: int = 50) -> Decimal:
             falling = Decimal(1)
             for i in range(two_r - 1):
                 falling *= s + Decimal(i)
-            coeff = Decimal(B.numerator) / Decimal(B.denominator * math.factorial(two_r))
+            coeff = Decimal(B.numerator) / Decimal(
+                B.denominator * math.factorial(two_r)
+            )
             val += coeff * falling * (Md ** (inv_d - Decimal(two_r - 1)))
         return +val
 
@@ -1116,10 +1278,16 @@ def verify_theorem7_euler_maclaurin_and_zeta_lock(
         for d in (2, 3, 4, 5, 6, 7, 8, 560):
             z_val = zeta_neg_inv_d_stdlib(d, M=50)
             z_chk = zeta_neg_inv_d_stdlib(d, M=100)
-            assert abs(z_val - z_chk) < Decimal("1e-20"), f"M=50/100 convergence failed for d={d}"
-            assert abs(z_val - zeta_refs[d]) < Decimal("1e-18"), f"zeta(-1/{d}) mismatch"
+            assert abs(z_val - z_chk) < Decimal("1e-20"), (
+                f"M=50/100 convergence failed for d={d}"
+            )
+            assert abs(z_val - zeta_refs[d]) < Decimal("1e-18"), (
+                f"zeta(-1/{d}) mismatch"
+            )
             z_6d = f"{z_val:.6f}"
-            assert z_6d == table_zeta_6d[d], f"6-decimal table mismatch for d={d}: {z_6d}"
+            assert z_6d == table_zeta_6d[d], (
+                f"6-decimal table mismatch for d={d}: {z_6d}"
+            )
             tab_stars_rows.append(
                 {
                     "d": d,
@@ -1130,7 +1298,9 @@ def verify_theorem7_euler_maclaurin_and_zeta_lock(
                     "zeta_neg_inv_d_6d": z_6d,
                 }
             )
-        print("  [EXACT] All 8 tab:stars zeta(-1/d) entries (d=2..8, 560) verified to 20 digits and 6-decimal rounding.")
+        print(
+            "  [EXACT] All 8 tab:stars zeta(-1/d) entries (d=2..8, 560) verified to 20 digits and 6-decimal rounding."
+        )
 
         direct_m_max = {2: 20, 3: 10, 4: 6, 5: 4}
         thm7_checks: dict[str, dict[str, float]] = {}
@@ -1157,14 +1327,18 @@ def verify_theorem7_euler_maclaurin_and_zeta_lock(
                     Decimal(k + 1) ** (1 - d) - Decimal(k) ** (1 - d)
                 )
                 c3 = inv_d * (inv_d - 1) * (inv_d - 2)
-                e_b4 = (Decimal(-1) / Decimal(720)) * c3 * (
-                    Decimal(k + 1) ** (1 - 3 * d) - Decimal(k) ** (1 - 3 * d)
+                e_b4 = (
+                    (Decimal(-1) / Decimal(720))
+                    * c3
+                    * (Decimal(k + 1) ** (1 - 3 * d) - Decimal(k) ** (1 - 3 * d))
                 )
                 last_ratio_b2 = float(eps / e_b2)
                 last_ratio_b4 = float((eps - e_b2) / e_b4)
 
             m_next = m_lim + 1
-            pred_cum = c_inf + (Decimal(1) / Decimal(12 * d)) * (Decimal(m_next) ** (1 - d))
+            pred_cum = c_inf + (Decimal(1) / Decimal(12 * d)) * (
+                Decimal(m_next) ** (1 - d)
+            )
             s_d = Decimal(-1) / Decimal(d)
             pred_b4_res = (s_d * (s_d + 1) * (s_d + 2) / Decimal(720)) * (
                 Decimal(m_next) ** (1 - 3 * d)
@@ -1180,18 +1354,15 @@ def verify_theorem7_euler_maclaurin_and_zeta_lock(
             direct_total = sum(
                 Decimal(j) ** inv_d - Decimal(iroot(j, d)) for j in range(1, m_next**d)
             )
-            assert (
-                abs(
-                    direct_total
-                    - (
-                        phi_m_dec
-                        + z_val
-                        + (Decimal(1) / Decimal(12 * d)) * (Decimal(m_next) ** (1 - d))
-                        + lock_res
-                    )
+            assert abs(
+                direct_total
+                - (
+                    phi_m_dec
+                    + z_val
+                    + (Decimal(1) / Decimal(12 * d)) * (Decimal(m_next) ** (1 - d))
+                    + lock_res
                 )
-                < Decimal("1e-28")
-            )
+            ) < Decimal("1e-28")
 
             thm7_checks[f"d{d}"] = {
                 "m": m_next,
@@ -1231,7 +1402,9 @@ def build_data_manifest(
         "tab_stars": tab_stars,
         "theorem7_checks": thm7_checks,
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
     payload["manifest_sha256"] = hashlib.sha256(canonical).hexdigest()
     return payload
 
@@ -1252,7 +1425,9 @@ def verify_manifest(live_manifest: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Verify Paper 9 theorems, data, and ceexp certificates.")
+    parser = argparse.ArgumentParser(
+        description="Verify Paper 9 theorems, data, and ceexp certificates."
+    )
     parser.add_argument(
         "--write-artifacts",
         action="store_true",
@@ -1277,7 +1452,9 @@ def main(argv: list[str] | None = None) -> None:
 
     verify_theorem5_block_polynomial()
     c_dom_out = verify_theorem6_trichotomy_and_polygons()
-    tab_stars_rows, thm7_checks = verify_theorem7_euler_maclaurin_and_zeta_lock(c_dom_out)
+    tab_stars_rows, thm7_checks = verify_theorem7_euler_maclaurin_and_zeta_lock(
+        c_dom_out
+    )
 
     manifest = build_data_manifest(trap_info, sd_rows, tab_stars_rows, thm7_checks)
     if args.write_artifacts:
