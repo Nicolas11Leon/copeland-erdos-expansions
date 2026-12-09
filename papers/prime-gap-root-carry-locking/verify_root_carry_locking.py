@@ -987,9 +987,35 @@ def verify_pillar_4_ceexp_certificates(
     z3_cross = _zeta3_euler_maclaurin_interval(2048, 24, bernoulli)
     assert max(z3_iv.lo, z3_cross.lo) <= min(z3_iv.hi, z3_cross.hi)
 
+    # Anchor rigorous enclosures against published 60-digit reference values:
+    # Apery's constant zeta(3) (OEIS A002117) and zeta(3/2) (OEIS A078434).
+    z3_ref_lo = Fraction(
+        1_2020569031_5959428539_9738161511_4499907649_8629234049_8881792271,
+        10**60,
+    )
+    z3_ref_hi = Fraction(
+        1_2020569031_5959428539_9738161511_4499907649_8629234049_8881792272,
+        10**60,
+    )
+    assert z3_ref_lo <= z3_iv.lo <= z3_iv.hi <= z3_ref_hi, (
+        "zeta(3) Euler-Maclaurin enclosure disagrees with 60-digit reference"
+    )
+
     z32_iv = _zeta32_euler_maclaurin_interval(32, 24, bernoulli, bits=512)
     z32_cross = _zeta32_euler_maclaurin_interval(45, 24, bernoulli, bits=512)
     assert max(z32_iv.lo, z32_cross.lo) <= min(z32_iv.hi, z32_cross.hi)
+
+    z32_ref_lo = Fraction(
+        2_6123753486_8548834334_8567567924_0716305708_0065240006_3407573328,
+        10**60,
+    )
+    z32_ref_hi = Fraction(
+        2_6123753486_8548834334_8567567924_0716305708_0065240006_3407573329,
+        10**60,
+    )
+    assert z32_ref_lo <= z32_iv.lo <= z32_iv.hi <= z32_ref_hi, (
+        "zeta(3/2) Euler-Maclaurin enclosure disagrees with 60-digit reference"
+    )
 
     delta_iv = z3_iv / z32_iv
     carry_iv = (ExactInterval.point(1) - delta_iv) / 2

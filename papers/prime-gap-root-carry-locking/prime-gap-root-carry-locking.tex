@@ -6,6 +6,9 @@
 \usepackage{amssymb,amsmath,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{xurl}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
   pdftitle={Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers},
@@ -33,6 +36,7 @@
 \newcommand{\1}{\mathbf{1}}
 \newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
 \setlength{\emergencystretch}{2em}
+\raggedbottom
 
 \title[Prime-Gap Root Carry-Locking and Square-Freezing Dichotomies]{Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers}
 \author{Nicol\'as Le\'on Parra}
@@ -47,9 +51,9 @@
 \begin{abstract}
 We establish two opposite boundary-collapse phenomena in coupled square-root remainder chains (additive Model~A, base-$b$ Model~B).
 
-First, for $a < b$ with $b - a = 2h$ and $m = a + h$, we prove sharp bounds on $m - \sqrt{ab}$, exact thresholds for $\lfloor\sqrt{ab}\rfloor = m - 1$ and $a_1(\{\sqrt{ab}\}) = 1$, and $a_2 = \lceil 2m/h^2 \rceil - 2$. Specializing classical Richaud--Degert continued fractions to odd primes, we prove $h^2 \mid 2(p+h)$ selects twin primes uniquely ($\sqrt{p(p+2)} = [p; \overline{1, 2p}]$) and derive a period-$6$ cousin-prime law. In Model~A on $x_k = \{\sqrt{p_k p_{k+1}}\} = 1 - \varepsilon_k$, elementary telescoping yields $Z(N) := \#\{k \le N : c_k = 0\} = \lceil \sum_{k=1}^N \varepsilon_k \rceil$ whenever $\sum_{k=1}^N \varepsilon_k \notin \Z$, while Besicovitch's theorem guarantees $\sum_{k=1}^N \varepsilon_k \notin \Q$ unconditionally. Coupling $\varepsilon_k < g_k^2/(8p_k)$ with unconditional second-moment bounds and Cauchy--Schwarz gives $\bar{c}_N = 1 - O_\varepsilon(N^{-3/4+\varepsilon}) \to 1$ ($100\%$ locking) and $Z(N) \ge (\frac{1}{16} - o(1))(\log p_N)^2 \to \infty$, making $Z(N)$ a gap-free observable of the weighted prime-gap second moment $W_2(N)$. In Model~B ($b \ge 2$), $\bar{c}_N^{(b)} - (b-1)\bar{r}_N^{(b)} \to 1$ unconditionally, contrasting with $\sqrt{p_n p_{n+1} p_{n+2}}$.
+First, for $b-a=2h>0$, $m=a+h$, we prove sharp bounds on $m-\sqrt{ab}$, exact thresholds for $\lfloor\sqrt{ab}\rfloor=m-1$ and $a_1(\{\sqrt{ab}\})=1$, and $a_2=\lceil 2m/h^2\rceil-2$. For odd primes, Richaud--Degert continued fractions yield twin-prime exclusivity ($h^2 \mid 2(p+h) \iff h=1$, $\sqrt{p(p+2)} = [p;\overline{1,2p}]$) and a period-$6$ cousin-prime law. In Model~A on $x_k = \{\sqrt{p_k p_{k+1}}\} = 1 - \varepsilon_k$, telescoping yields $Z(N) := \#\{k \le N : c_k = 0\} = \lceil \sum_{k=1}^N \varepsilon_k \rceil$ whenever $\sum_{k=1}^N \varepsilon_k \notin \Z$ (unconditional by Besicovitch's theorem). Coupling $\varepsilon_k < g_k^2/(8p_k)$ with second-moment bounds yields $\bar{c}_N = 1 - O_\varepsilon(N^{-3/4+\varepsilon}) \to 1$ ($100\%$ locking) and $Z(N) \ge (\frac{1}{16}-o(1))(\log p_N)^2 \to \infty$, making $Z(N)$ a gap-free observable of $W_2(N):=\sum_{k=2}^N g_k^2/(8p_k)$. In Model~B ($b \ge 2$), $\bar{c}_N^{(b)} - (b-1)\bar{r}_N^{(b)} \to 1$ unconditionally, contrasting with $\sqrt{p_n p_{n+1} p_{n+2}}$.
 
-Second, via $n = a^2 b^3$ and Weyl's criterion, $\{\sqrt{a_k^{\mathrm{pow}}}\}$ converges unconditionally to $\delta_\square \delta_0 + (1 - \delta_\square)\lambda_{[0,1)}$ ($\delta_\square = \zeta(3)/\zeta(3/2)$) while $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ is equidistributed mod~$1$, yielding Model~A carry rates $\frac{1-\delta_\square}{2} \approx 0.269930$ ($O(N^{-1/3})$ convergence) versus $\frac{1}{2}$. Finally, $2\sqrt{2} < 3$ caps consecutive powerful squares at run~$3$ with exact $(h+1)$-tuple densities; under a probabilistic freeze-bridge model, these give exact lag-$4$ remainder and lag-$5$ carry cutoffs matching the empirical chain (active-step pairwise independence remains open).
+Second, via $n = a^2 b^3$ and Weyl's criterion, $\{\sqrt{a_k^{\mathrm{pow}}}\}$ converges to $\delta_\square \delta_0 + (1-\delta_\square)\lambda_{[0,1)}$ ($\delta_\square = \zeta(3)/\zeta(3/2)$) while $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ is equidistributed mod~$1$, yielding Model~A carry rates $\frac{1-\delta_\square}{2} \approx 0.269930$ ($O(N^{-1/3})$ convergence) vs.\ $\frac{1}{2}$. Finally, $2\sqrt{2} < 3$ caps consecutive powerful squares at run~$3$ with exact $(h+1)$-tuple densities; a freeze-bridge model gives exact lag-$4$ remainder and lag-$5$ carry cutoffs matching empirical chains (pairwise independence remains open).
 \end{abstract}
 
 \maketitle
@@ -533,14 +537,56 @@ $100{,}000$ & $1{,}299{,}709$ & $20$ & $0.99980$ & $19.5368$ & $19.2578$ & $12.3
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:phase-slip} displays the full trajectory of $Z(N)$:
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{semilogxaxis}[
+  width=0.86\textwidth,
+  height=5.4cm,
+  xlabel={$N$ (log scale)},
+  ylabel={$Z(N) / (\log p_N)^2$},
+  xmin=8, xmax=130000,
+  ymin=0.045, ymax=0.19,
+  ytick={0.0625, 0.100, 0.125, 0.150, 0.175},
+  yticklabels={$1/16$, $0.100$, $1/8$, $0.150$, $0.175$},
+  grid=major,
+  grid style={dotted, gray!50},
+  legend pos=north east,
+  legend style={font=\scriptsize, draw=gray!60, fill=white, fill opacity=0.9}
+]
+\addplot[thick, blue!75!black, mark=*, mark size=1.8pt] coordinates {
+  (10, 0.17639)
+  (50, 0.13548)
+  (100, 0.10099)
+  (500, 0.10460)
+  (1000, 0.09927)
+  (2000, 0.10490)
+  (5000, 0.10304)
+  (10000, 0.09730)
+  (20000, 0.09878)
+  (50000, 0.10139)
+  (100000, 0.10092)
+};
+\addlegendentry{Exact $Z(N)/(\log p_N)^2$ (\texttt{[emp]})}
+
+\addplot[thick, dashed, red!75!black, domain=8:130000, samples=2] {0.125};
+\addlegendentry{Cram\'er--Gallagher limit $1/8 = 0.125$}
+
+\addplot[thick, dotted, teal!70!black, domain=8:130000, samples=2] {0.0625};
+\addlegendentry{Cauchy--Schwarz floor $1/16 = 0.0625$}
+\end{semilogxaxis}
+\end{tikzpicture}
+\caption{Evolution of the normalized phase-slip count $Z(N)/(\log p_N)^2$ from Table~\ref{tab:phase-slip} ($10 \le N \le 100{,}000$, \texttt{[emp]}) between the unconditional Cauchy--Schwarz floor~$1/16$ and the Cram\'er--Gallagher asymptotic~$1/8$.}\label{fig:phase-slip-ratio}
+\end{figure}
+
+Table~\ref{tab:phase-slip} and Figure~\ref{fig:phase-slip-ratio} display the full trajectory of $Z(N)$:
 \begin{itemize}
   \item \emph{All $20$ Model~A phase slips up to $N = 100{,}000$:} $c_k = 0$ occurs exclusively at indices
     \begin{align*}
       k \in \{&1,\, 5,\, 20,\, 47,\, 111,\, 217,\, 409,\, 701,\, 1183,\, 1911, \\
               &3017,\, 4612,\, 7006,\, 10418,\, 15202,\, 21921,\, 31171,\, 43969,\, 61191,\, 84509\},
     \end{align*}
-    with longest uninterrupted locked run of $23{,}317$ consecutive carries $c_k = 1$ (between $k = 61{,}191$ and $k = 84{,}509$). The difference $\sum_{k=1}^N \varepsilon_k - W_2(N)$ stabilizes rapidly to $C_{\mathrm{slip}} \approx +0.279060$, while the ratio $W_2(100{,}000) / \sum_{k=2}^{100{,}000} \frac{(\log p_k)^2}{8p_k} = 1.59965$ sits cleanly between the unconditional Cauchy--Schwarz floor~$1$ and the Cram\'er--Gallagher limit~$2$. Because $r_k$ drifts slowly downward by $\varepsilon_k \asymp (\log p_k)^2 / p_k$ per step, its lag-$1,2,3$ autocorrelations are $(0.99886, 0.99777, 0.99669)$.
+    with longest uninterrupted locked run of $23{,}317$ consecutive carries $c_k = 1$ (between $k = 61{,}191$ and $k = 84{,}509$). The difference $\sum_{k=1}^N \varepsilon_k - W_2(N)$ stabilizes rapidly to $C_{\mathrm{slip}} \approx +0.279060$, while the ratio $W_2(100{,}000) / \sum_{k=2}^{100{,}000} \frac{(\log p_k)^2}{8p_k} = 1.59965$ sits cleanly between the unconditional Cauchy--Schwarz floor~$1$ and the Cram\'er--Gallagher limit~$2$. What distinguishes the Cram\'er--Gallagher regime at large scale is precisely the second-moment variance of prime gaps: whereas constant-spacing gaps ($g_k \sim \log p_k$) would saturate at the Cauchy--Schwarz floor~$1/16$, Poisson-distributed gaps ($\E[g_k^2] \sim 2(\log p_k)^2$) double the normalized slope to~$1/8$; at $N = 100{,}000$ ($\log p_N \approx 14.08$), small-prime sieving biases (parity and divisibility by small primes) still suppress $\E[g_k^2]/(\log p_k)^2 \approx 1.60$, leaving $Z(N)/(\log p_N)^2 \approx 0.1009$ to approach $1/8 = 0.125$ slowly at rate $O(1/\log p_N)$. Because $r_k$ drifts slowly downward by $\varepsilon_k \asymp (\log p_k)^2 / p_k$ per step, its lag-$1,2,3$ autocorrelations are $(0.99886, 0.99777, 0.99669)$.
   \item \emph{Model~B confirmation:} At $b = 2$ ($N = 5{,}000$, $0$ ambiguous carries), carries take counts $\{0: 6,\, 1: 2{,}537,\, 2: 2{,}457\}$ (matching the expected zero count $\frac{1}{2}\sum_{k=1}^{5000}\varepsilon_k \approx 5.60$), with $\bar{c}_N^{(2)} = 1.49020$ (theory $1.5$), $\Var = 0.25230$ (theory $0.25$), $\bar{r}_N^{(2)} = 0.49269$, $D_N(r) = 0.01567$, $\widehat{\rho}_{1,2,3}(r^{(2)}) = (0.50322, 0.24163, 0.12315)$ (theory $0.5, 0.25, 0.125$), and $\widehat{\rho}_{1,2,3}(c^{(2)}) = (0.01132, -0.01544, 0.00379)$ (theory $0, 0, 0$). At $b = 3$ ($N = 3{,}000$), counts are $\{0: 3,\, 1: 993,\, 2: 1{,}045,\, 3: 959\}$, with $\bar{c}_N^{(3)} = 1.98667$ (theory $2.0$), $\Var = 0.65449$ (theory $2/3$), and $\widehat{\rho}_{1,2,3}(r^{(3)}) = (0.32866, 0.13184, 0.05393)$ (theory $1/3, 1/9, 1/27$).
   \item \emph{Sharp contrast with triple prime products $\sqrt{p_k p_{k+1} p_{k+2}}$:} Unlike $p_k p_{k+1} = m_k^2 - h_k^2$, the cubic product $p_k p_{k+1} p_{k+2} = p_k^3 + O(p_k^2 g_k)$ lies at no structured distance from a perfect square: consecutive terms step by $\sim 3 p_k^2 g_k$, which swamps the local square-grid spacing $2 p_k^{3/2}$ by a factor $\gg p_k^{1/2}$. Empirically at $N = 20{,}000$ in Model~A ($0$ ambiguous carries), phase locking vanishes completely: $\bar{c}_N = 0.50225$, $\bar{x}_N = 0.50228$, $D_N(x) = 0.00812$, $D_N(r) = 0.00666$, $\widehat{\rho}_{1,2,3}(r) = (0.00183, -0.00185, 0.00387)$, and $\widehat{\rho}_{1,2,3}(c) = (-0.33559, -0.00762, 0.00573)$ (matching the i.i.d.\ signature $-\frac{1}{3}, 0, 0$ of~\cite{LP26f}). At $N = 5{,}000$ in Model~B ($b = 2$), $\bar{c}_N^{(2)} = 1.00400$ and $\widehat{\rho}_{1,2,3}(c^{(2)}) = (-0.33209, -0.02028, 0.00766)$.
 \end{itemize}
@@ -790,7 +836,12 @@ Table~\ref{tab:pow-vs-ach} confirms every signature of Theorem~\ref{thm:sq-runs}
 % ===========================================================================
 
 \subsection{Pure-Python Verification Oracle and \texttt{ceexp} Certificates}\label{sec:oracle}
-Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is reproduced deterministically from a clean checkout via \texttt{PYTHONPATH=src python3}~\nolinkurl{papers/prime-gap-root-carry-locking/verify_root_carry_locking.py}, using exclusively the Python standard library and \texttt{ceexp v1.7.0} (zero external scientific packages). Specifically, the oracle independently verifies: (1)~Theorems~\ref{thm:rem-bounds}--\ref{thm:thresholds} ($192$-bit integer-scaled \texttt{math.isqrt} bounds~\eqref{eq:R-chain}, exact floor, $a_1 = 1$, and closed-form $a_2$ across all $2 \le n \le 100{,}000$, plus the square locus $a = (h-1)^2/2$ for odd $h \in \{3, 5, 7, 9\}$); (2)~Theorem~\ref{thm:cf-periodic} via exact integer Lagrange reduction across all $205$ twin-prime and $202$ consecutive cousin-prime pairs up to $p \le 10{,}000$, $220$ period-$4$ Richaud--Degert instances, and twin-prime exclusivity for odd $p \le 10{,}000$, $1 \le h \le 200$; (3)~Theorems~\ref{thm:slip-id}--\ref{thm:modelB-lock} across $N \le 100{,}000$ ($128$-bit Model~A, $0$ ambiguous carries, $0$ discrepancies in $Z(N) = \lceil \sum \varepsilon_k \rceil$), exact Model~B telescoping~\eqref{eq:modelB-tel} at $b = 2$ ($5{,}160$-bit, $N = 5{,}000$) and $b = 3$ ($4{,}915$-bit, $N = 3{,}000$), and the triple-product contrast ($N = 20{,}000$); (4)~Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac} (pure-stdlib Euler--Maclaurin rational enclosures for $\zeta(3)$ and $\zeta(3/2)$, uniqueness of $a^2 b^3$ and maximum square run~$3$ across all $95{,}313$ powerful numbers $1 \le n \le 2 \times 10^9$ (including $n = 1$, i.e., $95{,}312$ terms $\ge 4$), infinite products~\eqref{eq:p-run-prod} at $B = 500{,}000$ with tail correction, and exact Model~A/B chains on powerful and Achilles numbers); and (5)~\texttt{ceexp v1.7.0} certificates (\texttt{ceexp.algebraic} for $\sqrt{p(p+2)}$ and $\sqrt{p(p+4)}$, plus \texttt{ceexp.certify\_rational\_interval} for $\delta_\square$ and $(1 - \delta_\square)/2$, all verified with \texttt{verify\_certificate(strict\_maximal=True)} across both default and \texttt{stdlib} backends and recorded in \nolinkurl{paper13_certificates.json}).
+Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is reproduced deterministically from a clean checkout using exclusively the Python standard library and \texttt{ceexp v1.7.0} (zero external scientific packages):
+\begin{verbatim}
+PYTHONPATH=src python3 \
+  papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
+\end{verbatim}
+Specifically, the oracle independently verifies: (1)~Theorems~\ref{thm:rem-bounds}--\ref{thm:thresholds} ($192$-bit integer-scaled \texttt{math.isqrt} bounds~\eqref{eq:R-chain}, exact floor, $a_1 = 1$, and closed-form $a_2$ across all $2 \le n \le 100{,}000$, plus the square locus $a = (h-1)^2/2$ for odd $h \in \{3, 5, 7, 9\}$); (2)~Theorem~\ref{thm:cf-periodic} via exact integer Lagrange reduction across all $205$ twin-prime and $202$ consecutive cousin-prime pairs up to $p \le 10{,}000$, $220$ period-$4$ Richaud--Degert instances, and twin-prime exclusivity for odd $p \le 10{,}000$, $1 \le h \le 200$; (3)~Theorems~\ref{thm:slip-id}--\ref{thm:modelB-lock} across $N \le 100{,}000$ ($128$-bit Model~A, $0$ ambiguous carries, $0$ discrepancies in $Z(N) = \lceil \sum \varepsilon_k \rceil$), exact Model~B telescoping~\eqref{eq:modelB-tel} at $b = 2$ ($5{,}160$-bit, $N = 5{,}000$) and $b = 3$ ($4{,}915$-bit, $N = 3{,}000$), and the triple-product contrast ($N = 20{,}000$); (4)~Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac} (pure-stdlib Euler--Maclaurin rational enclosures for $\zeta(3)$ and $\zeta(3/2)$, uniqueness of $a^2 b^3$ and maximum square run~$3$ across all $95{,}313$ powerful numbers $1 \le n \le 2 \times 10^9$ (including $n = 1$, i.e., $95{,}312$ terms $\ge 4$), infinite products~\eqref{eq:p-run-prod} at $B = 500{,}000$ with tail correction, and exact Model~A/B chains on powerful and Achilles numbers); and (5)~\texttt{ceexp v1.7.0} certificates (\texttt{ceexp.algebraic} for $\sqrt{p(p+2)}$ and $\sqrt{p(p+4)}$, plus \texttt{ceexp.certify\_rational\_interval} for $\delta_\square$ and $(1 - \delta_\square)/2$, all verified with \texttt{verify\_certificate(strict\_maximal=True)} across both default and \texttt{stdlib} backends and recorded in \nolinkurl{paper13_certificates.json}).
 
 \subsection{Open Problems}\label{sec:open}
 Four natural problems remain open beyond Theorems~\ref{thm:rem-bounds}--\ref{thm:sq-runs}:
