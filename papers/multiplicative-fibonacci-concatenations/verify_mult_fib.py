@@ -947,6 +947,14 @@ def check_10_audit_round_two() -> dict[str, object]:
     pqs = oracle_cf_interval(lo, hi, den)
     assert len(pqs) == 3355
     assert len(str(pqs[863])) == 72
+    q_prev, q_curr = 1, 0
+    mu_emp: list[tuple[float, int]] = []
+    for k, a_k in enumerate(pqs[:-1]):
+        q_curr, q_prev = a_k * q_curr + q_prev, q_curr
+        if k >= 3:
+            mu_emp.append((2.0 + math.log(pqs[k + 1]) / math.log(q_curr), k))
+    mu_emp.sort(reverse=True)
+    assert [idx for _, idx in mu_emp[:2]] == [642, 508]
     convs = oracle_convergents(pqs[:870])
     p862, q862 = convs[862]
     data = compute_sequence_data(2, 3, 60, 18, build_fractions=True)
