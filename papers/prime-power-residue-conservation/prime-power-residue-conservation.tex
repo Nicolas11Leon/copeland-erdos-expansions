@@ -584,11 +584,94 @@ By Theorem~\ref{thm:radical-crt} ($k = 2$, noting that primes $p \mid \gcd(n, b)
   \]
   (verified with class separation across $2 \le n \le 500$ in the verification script; no Carmichael numbers lie below $561$).
 \end{enumerate}
+In particular, $S := \{n \ge 2 : \lambda(n) \mid n(n-1)\}$ contains both $\{n \ge 2 : \lambda(n) \mid n\}$ (OEIS~\cite[A124240]{OEIS}, accounting for $16$ of the $22$ terms of class~(iv) up to $100$) and $\{n \ge 2 : \lambda(n) \mid n-1\}$ (classes~(i) and~(iii)), yet is strictly larger than their union: the remaining ``mixed'' terms require both factors $n$ and $n-1$ (e.g., $\lambda(21) = 6$ divides neither $21$ nor $20$, yet $6 \mid 21 \cdot 20 = 420$). Up to $100$, the mixed terms in class~(iv) are $21, 28, 45, 52, 63, 66$; up to $10^6$, class~(iv) has $10{,}652$ terms ($4{,}272$ from~\cite[A124240]{OEIS} and $6{,}380$ mixed; Figure~\ref{fig:class-iv-count}).
 \end{proposition}
 
 \begin{proof}
 By Theorem~\ref{thm:radical-crt}(iii) ($k = 2$), universal invariance across all $b \ge 2$ holds if and only if $\ord_p(b) \mid n(n-1)$ for every prime $p \mid n$ and every $b$ with $p \nmid b$. Taking $b$ to be a primitive root modulo $p$ ($\ord_p(b) = p - 1$) shows that this is equivalent to $(p - 1) \mid n(n - 1)$ for every $p \mid n$. For each $p^e \parallel n$, $\lambda(2^e) \mid 2^{e-1} \mid n$, while for odd $p$ the $p$-power part $p^{e-1}$ of $\lambda(p^e) = p^{e-1}(p - 1)$ divides $n$ and is coprime to $p - 1$; hence $\lambda(n) = \operatorname{lcm}_{p^e \parallel n} \lambda(p^e)$ divides $n(n-1)$ if and only if $(p-1) \mid n(n-1)$ for all $p \mid n$. Classes (i)--(iii) are immediate from $\lambda(n) \mid n(n-1)$ and are pairwise disjoint. To prove that class (iv) is infinite, consider the explicit subfamily $n = 3 \cdot 2^a$ ($a \ge 1$). Since $\lambda(3) = 2$ and $\lambda(2^a) \mid 2^{a-1}$ for all $a \ge 2$ (with $\lambda(2) = 1$), we have $\lambda(3 \cdot 2^a) = \operatorname{lcm}(2, \lambda(2^a)) \mid 2^a \mid n$, so $\lambda(n) \mid n(n-1)$. Moreover, $n = 3 \cdot 2^a$ is even (hence not a Carmichael number, as every Carmichael number is odd) and has two distinct prime factors $2$ and $3$ (hence is not a prime power).
 \end{proof}
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1mm}
+\begin{picture}(124,60)
+  % Axes
+  \put(16,10){\vector(1,0){103}}
+  \put(16,10){\vector(0,1){45}}
+  % X ticks and labels (0 to 10^6)
+  \put(16,9){\line(0,1){2}} \put(16,6){\makebox(0,0)[t]{\footnotesize $0$}}
+  \put(36,9){\line(0,1){2}} \put(36,6){\makebox(0,0)[t]{\footnotesize $2\times 10^5$}}
+  \put(56,9){\line(0,1){2}} \put(56,6){\makebox(0,0)[t]{\footnotesize $4\times 10^5$}}
+  \put(76,9){\line(0,1){2}} \put(76,6){\makebox(0,0)[t]{\footnotesize $6\times 10^5$}}
+  \put(96,9){\line(0,1){2}} \put(96,6){\makebox(0,0)[t]{\footnotesize $8\times 10^5$}}
+  \put(116,9){\line(0,1){2}} \put(116,6){\makebox(0,0)[t]{\footnotesize $10^6$}}
+  \put(66,1.5){\makebox(0,0)[b]{\small $x$}}
+  % Y ticks and labels (0 to 12000)
+  \put(15,10){\line(1,0){2}} \put(14,10){\makebox(0,0)[r]{\footnotesize $0$}}
+  \put(15,24){\line(1,0){2}} \put(14,24){\makebox(0,0)[r]{\footnotesize $4{,}000$}}
+  \put(15,38){\line(1,0){2}} \put(14,38){\makebox(0,0)[r]{\footnotesize $8{,}000$}}
+  \put(15,52){\line(1,0){2}} \put(14,52){\makebox(0,0)[r]{\footnotesize $12{,}000$}}
+  % Total class (iv) count C_(iv)(x) (filled circles)
+  \put(21.00,16.26){\circle*{1.5}}
+  \put(26.00,19.55){\circle*{1.5}}
+  \put(31.00,22.15){\circle*{1.5}}
+  \put(36.00,24.41){\circle*{1.5}}
+  \put(41.00,26.45){\circle*{1.5}}
+  \put(46.00,28.37){\circle*{1.5}}
+  \put(51.00,30.13){\circle*{1.5}}
+  \put(56.00,31.76){\circle*{1.5}}
+  \put(61.00,33.33){\circle*{1.5}}
+  \put(66.00,34.78){\circle*{1.5}}
+  \put(71.00,36.26){\circle*{1.5}}
+  \put(76.00,37.65){\circle*{1.5}}
+  \put(81.00,38.96){\circle*{1.5}}
+  \put(86.00,40.26){\circle*{1.5}}
+  \put(91.00,41.51){\circle*{1.5}}
+  \put(96.00,42.74){\circle*{1.5}}
+  \put(101.00,43.93){\circle*{1.5}}
+  \put(106.00,45.04){\circle*{1.5}}
+  \put(111.00,46.12){\circle*{1.5}}
+  \put(116.00,47.28){\circle*{1.5}}
+  % Mixed-term count C_mix(x) (open circles)
+  \put(21.00,13.48){\circle{1.5}}
+  \put(26.00,15.45){\circle{1.5}}
+  \put(31.00,16.96){\circle{1.5}}
+  \put(36.00,18.32){\circle{1.5}}
+  \put(41.00,19.55){\circle{1.5}}
+  \put(46.00,20.74){\circle{1.5}}
+  \put(51.00,21.81){\circle{1.5}}
+  \put(56.00,22.80){\circle{1.5}}
+  \put(61.00,23.77){\circle{1.5}}
+  \put(66.00,24.63){\circle{1.5}}
+  \put(71.00,25.59){\circle{1.5}}
+  \put(76.00,26.43){\circle{1.5}}
+  \put(81.00,27.22){\circle{1.5}}
+  \put(86.00,27.99){\circle{1.5}}
+  \put(91.00,28.78){\circle{1.5}}
+  \put(96.00,29.55){\circle{1.5}}
+  \put(101.00,30.28){\circle{1.5}}
+  \put(106.00,30.96){\circle{1.5}}
+  \put(111.00,31.60){\circle{1.5}}
+  \put(116.00,32.33){\circle{1.5}}
+  % Empirical fit c * x / (log x)^theta (c = 6223.8, theta = 5.05)
+  \qbezier(21.00,16.52)(26.00,19.80)(31.00,22.01)
+  \qbezier(31.00,22.01)(36.00,24.29)(41.00,26.19)
+  \qbezier(41.00,26.19)(46.00,28.11)(51.00,29.81)
+  \qbezier(51.00,29.81)(56.00,31.52)(61.00,33.08)
+  \qbezier(61.00,33.08)(66.00,34.65)(71.00,36.11)
+  \qbezier(71.00,36.11)(76.00,37.58)(81.00,38.97)
+  \qbezier(81.00,38.97)(86.00,40.35)(91.00,41.67)
+  \qbezier(91.00,41.67)(96.00,43.00)(101.00,44.27)
+  \qbezier(101.00,44.27)(106.00,45.54)(111.00,46.76)
+  \qbezier(111.00,46.76)(113.50,47.37)(116.00,47.97)
+  % Legend
+  \put(22,49){\circle*{1.5}} \put(25,49){\makebox(0,0)[l]{\footnotesize $C_{\mathrm{(iv)}}(x)$ (total, $10{,}652$ at $10^6$)}}
+  \put(22,44.5){\circle{1.5}} \put(25,44.5){\makebox(0,0)[l]{\footnotesize $C_{\mathrm{mix}}(x)$ (mixed, $6{,}380$ at $10^6$)}}
+  \put(20.5,40){\line(1,0){3.5}} \put(25,40){\makebox(0,0)[l]{\footnotesize Fit $6224\,x/(\log x)^{5.05}$}}
+\end{picture}
+\caption{Counting function $C_{\mathrm{(iv)}}(x)$ of class~(iv) moduli in Proposition~\ref{prop:lambda-seq} up to $x = 10^6$ (filled circles) together with the mixed-term subset $C_{\mathrm{mix}}(x)$ requiring both $n$ and $n-1$ (open circles) and the log-log fit $6224\,x/(\log x)^{5.05}$ (solid curve, within $\pm 1.9\%$ across $x \in [10^5, 10^6]$).}
+\label{fig:class-iv-count}
+\end{figure}
 
 Theorem~\ref{thm:radical-crt} clarifies quantitatively why powerful numbers still display elevated $N_b^{[2]}(n) = N_b(n)$ equality rates compared to generic integers, and why Achilles numbers sit markedly lower. Table~\ref{tab:powerful} reports exact counts across the first $2{,}000$ powerful numbers ($n \in [4, 974{,}700]$) and the first $2{,}000$ Achilles numbers ($n \in [72, 4{,}255{,}443]$). Among the first $2{,}000$ powerful numbers, $234$ are prime powers (passing at $100\%$) and $1{,}766$ have at least two distinct prime factors. Removing prime powers (and other perfect powers) immediately drops the base-$2$ invariance rate from $1024/2000 = 51.20\%$ ($44.73\%$ on composite powerful numbers) to $755/2000 = 37.75\%$ on Achilles numbers. Notice also that for $b = 7$, $7 \mid 392$ makes $392$ pass automatically, shifting the minimal powerful counterexample to $484 = 2^2 \cdot 11^2$ ($\ord_{11}(7) = 10$, $5 \nmid 484 \cdot 483$) and the minimal Achilles counterexample to $675 = 3^3 \cdot 5^2$ ($\ord_5(7) = 4$, $4 \nmid 675 \cdot 674$).
 
@@ -775,7 +858,7 @@ Theorem~\ref{thm:gl2-decomp}(b) resolves a subtle geometric distinction: for uni
 \end{remark}
 
 \begin{remark}[Algorithmic acceleration for Lucas--Wieferich searches]\label{rem:gl2-algo}
-By Theorem~\ref{thm:gl2-decomp}(c), $M^{p^2 - 1} = (M^{p-\varepsilon})^{p+\varepsilon}$, so a direct matrix search for $Q_p(M) = 0$ (for $Q = \pm 1$) or $c_p(M) = 0$ already only needs to compute $M^{p-\varepsilon} \bmod p^2$ ($\varepsilon = \left(\frac{\Delta}{p}\right)$). Using the splitting~\eqref{eq:Mn-split} of Lemma~\ref{lem:traceless}, a binary Lucas doubling ladder for $(U_m, V_m) \bmod p^2$ at the same exponent $m = p - \varepsilon$ reduces the per-step cost from $8$ modular multiplications per $2 \times 2$ matrix step to $2$--$3$ scalar multiplications modulo $p^2$ per step (an algebraic reduction of roughly $2.5$--$3\times$). In the standalone pure-Python benchmark in \texttt{verify\_prime\_power\_residues.py} across primes $p \in [10^6, 10^7]$, the binary Lucas ladder achieves a measured $\approx 2.1\times$ wall-clock speedup over direct $2 \times 2$ matrix exponentiation $M^{p-\varepsilon} \bmod p^2$.
+By Theorem~\ref{thm:gl2-decomp}(c), $M^{p^2 - 1} = (M^{p-\varepsilon})^{p+\varepsilon}$, so a direct matrix search for $Q_p(M) = 0$ (for $Q = \pm 1$) or $c_p(M) = 0$ already only needs to compute $M^{p-\varepsilon} \bmod p^2$ ($\varepsilon = \left(\frac{\Delta}{p}\right)$). Using the splitting~\eqref{eq:Mn-split} of Lemma~\ref{lem:traceless}, a binary Lucas doubling ladder for $(U_m, V_m) \bmod p^2$ at the same exponent $m = p - \varepsilon$ reduces the per-step cost from $8$ modular multiplications per $2 \times 2$ matrix step to $2$--$3$ scalar multiplications modulo $p^2$ per step (an algebraic reduction of roughly $2.5$--$3\times$). In the standalone pure-Python \texttt{timeit}-style benchmark ($5$ repetitions $\ge 0.2\,\mathrm{s}$ each) in \texttt{verify\_prime\_power\_residues.py} across primes $p \in [10^6, 10^7]$, the binary Lucas ladder achieves a median $\approx 2.17\times$ (range $2.08\times$--$2.22\times$) wall-clock speedup over direct $2 \times 2$ matrix exponentiation $M^{p-\varepsilon} \bmod p^2$. Repeating a classical Wall--Sun--Sun search up to $p < 2 \times 10^{14}$~\cite{MR07} (covering $\pi(2 \times 10^{14}) \approx 6.26 \times 10^{12}$ primes, each requiring at most $48$ binary doubling steps modulo $p^2$) with the scalar Lucas ladder therefore requires $\sim 10^{15}$ modular multiplications ($\sim 10^3$ CPU-hours in native 128-bit arithmetic), cutting the modular-multiplication count by roughly $2.5$--$3\times$ relative to direct $2 \times 2$ matrix powering.
 \end{remark}
 
 Finally, Theorem~\ref{thm:gl2-decomp}(c) implies a matrix analogue of Theorem~\ref{thm:invariance} and Corollary~\ref{cor:wieferich-lift} that lifts one full $p$-adic order above the modulus $p^r$ and characterizes Lucas--Wieferich (and Wall--Sun--Sun) primes via exact congruence lifting.
@@ -966,7 +1049,7 @@ Math.\ Comp.\ \textbf{76} (2007), no.~260, 2087--2094.
 \bibitem{OEIS}
 OEIS Foundation Inc.,
 \emph{The On-Line Encyclopedia of Integer Sequences},
-\url{https://oeis.org}.
+\url{https://oeis.org} (accessed 2026-12-08).
 
 \bibitem{Ro19}
 S.~S.~Rout,

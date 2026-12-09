@@ -17,12 +17,17 @@ import argparse
 import hashlib
 import json
 import math
+import re
+import statistics
 import time
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 MANIFEST_PATH = Path(__file__).resolve().with_name("paper12_tables_manifest.json")
+SEARCH_MANIFEST_PATH = (
+    Path(__file__).resolve().with_name("paper12_search_manifest.json")
+)
 STEPHENS_METHOD_DESC = (
     "Stephens (1970) finite-sample Kolmogorov modification: "
     "z = (sqrt(n) + 0.12 + 0.11 / sqrt(n)) * D_KS evaluated on the "
@@ -792,13 +797,106 @@ def verify_universal_lambda_sequence() -> list[int]:
     assert [x for x in composite_non_pp_non_carmichael if x <= 100] == expected_le_100
     for a in range(1, 8):
         assert 3 * (2**a) in composite_non_pp_non_carmichael
+
+    readme_path = Path(__file__).resolve().with_name("README.md")
+    readme_lines = readme_path.read_text(encoding="utf-8").splitlines()
+    readme_line = readme_lines[11]
+    m_readme = re.search(r"infinite class \(`([^`]+),\s*\.\.\.`\)", readme_line)
+    assert m_readme is not None, (
+        f"Could not parse class (iv) from README.md:12: {readme_line}"
+    )
+    readme_terms = [int(x.strip()) for x in m_readme.group(1).split(",")]
+    assert composite_non_pp_non_carmichael[: len(readme_terms)] == readme_terms, (
+        f"README.md:12 class (iv) mismatch: {readme_terms} vs "
+        f"{composite_non_pp_non_carmichael[: len(readme_terms)]}"
+    )
+
+    tex_path = (
+        Path(__file__).resolve().with_name("prime-power-residue-conservation.tex")
+    )
+    tex_text = tex_path.read_text(encoding="utf-8")
+    m_tex = re.search(
+        r"whose terms up to \$100\$ are\s*\\\[\s*([0-9,\\ \n]+)\s*\\\]",
+        tex_text,
+    )
+    assert m_tex is not None, "Could not parse class (iv) terms <= 100 from .tex"
+    tex_terms = [int(x) for x in re.findall(r"\d+", m_tex.group(1))]
+    assert expected_le_100 == tex_terms, (
+        f".tex class (iv) <= 100 mismatch: {tex_terms} vs {expected_le_100}"
+    )
+
     print(
         f"  PASS: Universal sequence {{n : lambda(n) | n(n-1)}} verified up to n=500 "
         f"(prime_powers={len(prime_powers)}, carmichael={len(carmichael)}, "
         f"composite_other={len(composite_non_pp_non_carmichael)}); "
-        f"first 15 non-pp non-Carmichael terms = {composite_non_pp_non_carmichael[:15]}"
+        f"first 15 non-pp non-Carmichael terms = {composite_non_pp_non_carmichael[:15]} "
+        f"(synced with README.md:12 and .tex)"
     )
     return composite_non_pp_non_carmichael[:15]
+
+
+def verify_class_iv_counting_1e6() -> None:
+    """Count class (iv) moduli, A124240 overlap, and mixed terms up to 10^6."""
+    limit = 1_000_000
+    spf = list(range(limit + 1))
+    for i in range(2, math.isqrt(limit) + 1):
+        if spf[i] == i:
+            spf[i * i :: i] = [i] * ((limit - i * i) // i + 1)
+
+    cnt_iv = 0
+    cnt_a124240_iv = 0
+    cnt_mixed_iv = 0
+    checkpoints = {100, 1_000, 10_000, 100_000, 250_000, 500_000, 750_000, 1_000_000}
+    recorded: dict[int, tuple[int, int, int]] = {}
+
+    for n in range(2, limit + 1):
+        x = n
+        p1 = spf[x]
+        while x % p1 == 0:
+            x //= p1
+        if x > 1:
+            nn1 = n * (n - 1)
+            if nn1 % (p1 - 1) == 0:
+                ok = True
+                sqfree = n % (p1 * p1) != 0
+                carm = sqfree and ((n - 1) % (p1 - 1) == 0)
+                div_n = n % (p1 - 1) == 0
+                while x > 1:
+                    p = spf[x]
+                    x //= p
+                    if x % p == 0:
+                        sqfree = False
+                        carm = False
+                        while x % p == 0:
+                            x //= p
+                    if nn1 % (p - 1) != 0:
+                        ok = False
+                        break
+                    if carm and (n - 1) % (p - 1) != 0:
+                        carm = False
+                    if div_n and n % (p - 1) != 0:
+                        div_n = False
+                if ok and not carm:
+                    cnt_iv += 1
+                    if div_n:
+                        cnt_a124240_iv += 1
+                    else:
+                        cnt_mixed_iv += 1
+        if n in checkpoints:
+            recorded[n] = (cnt_iv, cnt_a124240_iv, cnt_mixed_iv)
+
+    assert recorded[100] == (22, 16, 6)
+    assert recorded[1_000] == (139, 78, 61)
+    assert recorded[10_000] == (663, 316, 347)
+    assert recorded[100_000] == (2730, 1173, 1557)
+    assert recorded[250_000] == (4699, 1971, 2728)
+    assert recorded[500_000] == (7081, 2902, 4179)
+    assert recorded[750_000] == (9002, 3637, 5365)
+    assert recorded[1_000_000] == (10652, 4272, 6380)
+    print(
+        "  PASS: Class (iv) counting up to 10^6 verified: "
+        f"C_iv(10^6)={cnt_iv} (A124240={cnt_a124240_iv}, mixed={cnt_mixed_iv})"
+    )
 
 
 def verify_section_5() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[int]]:
@@ -825,6 +923,7 @@ def verify_section_5() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list
                 crt_checks += 1
 
     univ_seq_15 = verify_universal_lambda_sequence()
+    verify_class_iv_counting_1e6()
 
     powerful = gen_powerful(2_000, 1_200_000)
     powerful_big = gen_powerful(5_000, 6_000_000)
@@ -1056,26 +1155,56 @@ def benchmark_lucas_vs_mat2() -> None:
         u_bin, _ = lucas_uv_binary(1, -1, exp, p2)
         assert u_bin == m_pow[2]
 
-    reps = 50
-    t0 = time.perf_counter()
-    for _ in range(reps):
-        for _, exp, p2 in cases:
-            mat2_pow(fib_mat, exp, p2)
-    t_mat = time.perf_counter() - t0
+    reps = 100
+    while True:
+        t0 = time.perf_counter()
+        for _ in range(reps):
+            for _, exp, p2 in cases:
+                lucas_uv_binary(1, -1, exp, p2)
+        if time.perf_counter() - t0 >= 0.2:
+            break
+        reps *= 2
 
-    t0 = time.perf_counter()
-    for _ in range(reps):
-        for _, exp, p2 in cases:
-            lucas_uv_binary(1, -1, exp, p2)
-    t_luc = time.perf_counter() - t0
-    assert t_mat > 0.0 and t_luc > 0.0
+    num_repeats = 5
+    mat_times: list[float] = []
+    luc_times: list[float] = []
+    speedups: list[float] = []
+    for _ in range(num_repeats):
+        t0 = time.perf_counter()
+        for _ in range(reps):
+            for _, exp, p2 in cases:
+                mat2_pow(fib_mat, exp, p2)
+        t_mat = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
+        for _ in range(reps):
+            for _, exp, p2 in cases:
+                lucas_uv_binary(1, -1, exp, p2)
+        t_luc = time.perf_counter() - t0
+
+        assert t_mat >= 0.2 and t_luc >= 0.2
+        mat_times.append(t_mat)
+        luc_times.append(t_luc)
+        speedups.append(t_mat / t_luc)
+
+    med_mat = statistics.median(mat_times)
+    med_luc = statistics.median(luc_times)
+    med_speedup = statistics.median(speedups)
+    min_speedup = min(speedups)
+    max_speedup = max(speedups)
     print(
-        f"  BENCHMARK: p in [10^6, 10^7] M^(p-eps) mod p^2 ({len(cases)} primes x {reps}): "
-        f"mat2={t_mat:.4f}s, lucas={t_luc:.4f}s, speedup={t_mat / t_luc:.2f}x"
+        f"  BENCHMARK: p in [10^6, 10^7] M^(p-eps) mod p^2 "
+        f"({len(cases)} primes x {reps} reps, {num_repeats} timeit trials >= 0.2s): "
+        f"mat2_med={med_mat:.4f}s, lucas_med={med_luc:.4f}s, "
+        f"median={med_speedup:.2f}x (range {min_speedup:.2f}x--{max_speedup:.2f}x)"
     )
 
 
-def verify_section_6() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def verify_section_6() -> tuple[
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    dict[str, dict[str, Any]],
+]:
     print("=== Section 6: GL_2(Z/p^2 Z) Matrix Fermat-Lucas Quotients ===")
     verify_m32_p83_index()
     benchmark_lucas_vs_mat2()
@@ -1140,6 +1269,7 @@ def verify_section_6() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
     gl2_rows: list[dict[str, Any]] = []
     near_wss_rows: list[dict[str, Any]] = []
+    search_records: dict[str, dict[str, Any]] = {}
 
     for name, p_param, q_param in families:
         delta = p_param * p_param - 4 * q_param
@@ -1153,6 +1283,7 @@ def verify_section_6() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         q_q_zero: list[int] = []
         cp_norm: list[float] = []
         fib_near: list[tuple[float, int, int, str, int]] = []
+        family_prime_log: list[list[int]] = []
 
         for p in odd_primes_10k:
             if q_param % p == 0 or delta % p == 0:
@@ -1250,6 +1381,7 @@ def verify_section_6() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                     assert mat2_pow(mat, p2**3, p3) == mat2_pow(mat, p2, p3)
 
             cp_norm.append(cp / p)
+            family_prime_log.append([p, eps, cp, q_q])
             if name == "Fibonacci":
                 csym = min(cp, p - cp)
                 fib_near.append(
@@ -1319,11 +1451,45 @@ def verify_section_6() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                     f"c_sym={csym:2d}, c_sym/p={norm:.6e}"
                 )
 
+        search_records[name] = {
+            "P": p_param,
+            "Q": q_param,
+            "delta": delta,
+            "prime_bound": 10_000,
+            "tested": tested,
+            "split": split_cnt,
+            "inert": inert_cnt,
+            "cp_zero": cp_zero,
+            "qp_zero": full_zero,
+            "mod_p4_hits": p4_hits,
+            "qp_Q_zero": q_q_zero,
+            "records_sha256": canonical_sha256(family_prime_log),
+        }
+
     print(
         "  PASS: All GL_2(Z/p^2 Z) decomposition, rank, and matrix-invariance "
         "checks passed."
     )
-    return gl2_rows, near_wss_rows
+    return gl2_rows, near_wss_rows, search_records
+
+
+def build_search_manifest(
+    search_records: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Build canonical manifest of Wall-Sun-Sun and Lucas-Wieferich search hashes."""
+    searches_with_hashes: dict[str, dict[str, Any]] = {}
+    for key, payload in search_records.items():
+        searches_with_hashes[key] = {
+            **payload,
+            "sha256": canonical_sha256(payload),
+        }
+    return {
+        "paper": "P12",
+        "ceexp_version": "1.7.0",
+        "scope": "Odd primes p <= 10000 coprime to Q * Delta",
+        "searches": searches_with_hashes,
+        "manifest_searches_sha256": canonical_sha256(searches_with_hashes),
+    }
 
 
 def build_manifest(
@@ -1402,7 +1568,7 @@ def main() -> None:
     half_rows = verify_section_3()
     wieferich_rows = verify_section_4()
     powerful_rows, p2q_rows, univ_seq_15 = verify_section_5()
-    gl2_rows, near_wss_rows = verify_section_6()
+    gl2_rows, near_wss_rows, search_records = verify_section_6()
 
     manifest = build_manifest(
         half_rows=half_rows,
@@ -1413,14 +1579,23 @@ def main() -> None:
         near_wss_rows=near_wss_rows,
         univ_seq_15=univ_seq_15,
     )
+    search_manifest = build_search_manifest(search_records)
     if args.write_manifest:
         MANIFEST_PATH.write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
+        SEARCH_MANIFEST_PATH.write_text(
+            json.dumps(search_manifest, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
         print(
             f"  WROTE {MANIFEST_PATH.name} "
             f"(tables_sha256={manifest['manifest_tables_sha256']})"
+        )
+        print(
+            f"  WROTE {SEARCH_MANIFEST_PATH.name} "
+            f"(searches_sha256={search_manifest['manifest_searches_sha256']})"
         )
     else:
         assert MANIFEST_PATH.is_file(), f"Missing manifest: {MANIFEST_PATH}"
@@ -1429,6 +1604,17 @@ def main() -> None:
         print(
             f"  PASS: {MANIFEST_PATH.name} verified "
             f"(tables_sha256={manifest['manifest_tables_sha256']})"
+        )
+        assert SEARCH_MANIFEST_PATH.is_file(), (
+            f"Missing search manifest: {SEARCH_MANIFEST_PATH}"
+        )
+        committed_search = json.loads(SEARCH_MANIFEST_PATH.read_text(encoding="utf-8"))
+        assert committed_search == search_manifest, (
+            "Search manifest mismatch against recomputed Wall-Sun-Sun/Lucas-Wieferich searches!"
+        )
+        print(
+            f"  PASS: {SEARCH_MANIFEST_PATH.name} verified "
+            f"(searches_sha256={search_manifest['manifest_searches_sha256']})"
         )
 
     elapsed = time.perf_counter() - t0

@@ -1,0 +1,88 @@
+{
+  "ceexp_version": "1.7.0",
+  "manifest_searches_sha256": "6c94f879e30a7e9d6fc4b420b6513fa871cbdecf03dcd5387725ace848bac906",
+  "paper": "P12",
+  "scope": "Odd primes p <= 10000 coprime to Q * Delta",
+  "searches": {
+    "Chebyshev(P=4)": {
+      "P": 4,
+      "Q": 1,
+      "cp_zero": [
+        103
+      ],
+      "delta": 12,
+      "inert": 620,
+      "mod_p4_hits": [
+        103
+      ],
+      "prime_bound": 10000,
+      "qp_Q_zero": [],
+      "qp_zero": [
+        103
+      ],
+      "records_sha256": "be1c44d512b5fd9322e184828301e25a1a61de578bf498d5ec9f789e2e158317",
+      "sha256": "e69175840c28323c60e53ff2c11b616e4400b9b7a5d76cf287f38e7cc5bc6c64",
+      "split": 607,
+      "tested": 1227
+    },
+    "Fibonacci": {
+      "P": 1,
+      "Q": -1,
+      "cp_zero": [],
+      "delta": 5,
+      "inert": 618,
+      "mod_p4_hits": [],
+      "prime_bound": 10000,
+      "qp_Q_zero": [],
+      "qp_zero": [],
+      "records_sha256": "da7cfef3e89f9990d5da763622b7d3174ce8c81230ae91a28cf1ef27e8bea1e6",
+      "sha256": "6e2368884d67572fc661d641c3a0afab30bad3be74ec5f6963456e8ddccd49f4",
+      "split": 609,
+      "tested": 1227
+    },
+    "Non-unimod(P=3,Q=-2)": {
+      "P": 3,
+      "Q": -2,
+      "cp_zero": [
+        83
+      ],
+      "delta": 17,
+      "inert": 622,
+      "mod_p4_hits": [],
+      "prime_bound": 10000,
+      "qp_Q_zero": [
+        1093,
+        3511
+      ],
+      "qp_zero": [],
+      "records_sha256": "c2e3947c36491f38cf41fa158408167b85db4ad96472a350e9630f3ffd88cb8b",
+      "sha256": "ae7158c1690df83b71b00042ecf17c240f56747f17dc8904d5ec311eeda91f85",
+      "split": 605,
+      "tested": 1227
+    },
+    "Pell": {
+      "P": 2,
+      "Q": -1,
+      "cp_zero": [
+        13,
+        31
+      ],
+      "delta": 8,
+      "inert": 625,
+      "mod_p4_hits": [
+        13,
+        31
+      ],
+      "prime_bound": 10000,
+      "qp_Q_zero": [],
+      "qp_zero": [
+        13,
+        31
+      ],
+      "records_sha256": "79f23d49ea68ab127e77c5a9150eb73ce2135ac15b89b4b6edd04e8f1b713f54",
+      "sha256": "44f376a67cd38981706e7ebbaf40d3464eb0e368ac6f1ee5199ad4260b85a483",
+      "split": 603,
+      "tested": 1228
+    }
+  }
+}
