@@ -6,6 +6,8 @@
 \usepackage{amssymb,amsmath,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
   pdftitle={Universal Modulo-2\string^k Expansions of k-Almost Prime Concatenation Constants and Non-Monotonic LCM Extinction},
@@ -50,7 +52,7 @@
 \begin{abstract}
 For $k \ge 1$, let $\Ak := \{n \ge 2 : \Omega(n) = k\}$ be the $k$-almost primes. We unify the base-$b$ concatenation constants $\AP_b^{(k)}$ with the running least common multiple $L_n^{(k)}$ and its modular overflow $b^n \bmod L_n^{(k)}$, both governed by~$2$.
 
-First, the \emph{Universal Prefix Theorem} proves $(a_1^{(k)}, \dots, a_4^{(k)}) = (2^k, 3\cdot 2^{k-1}, 9\cdot 2^{k-2}, 5\cdot 2^{k-1})$ for $k \ge 2$, yielding exact $\bmod\, 2^k$ laws for Pierce, Engel, L\"uroth, and continued fractions ($b > 5\cdot 2^{k-1}$), plus depth-$3$ branches $b_3 = 2b + 3$, $a_3 = 2b + 5$. Second, a \emph{Cascade Bifurcation Lemma} explains why $\SE_b = \AP_b^{(2)}$ exhibits Pierce quadratic escape ($b_4 = 2b + 28$ for $b \ge 466$; $b_5 \sim b^2/224$) versus Engel linear persistence ($a_5 = 2b + 37$ for $b \ge 521$; $a_6 = 2b + 1049$ for $b \ge B^* = 544{,}477$), alongside $\bmod\, 12$/$\bmod\, 4$ L\"uroth laws and $k \ge 3$ depth-$4$ bifurcation. Third, $v_p(L_n^{(k)}) = \#\{1 \le e \le k : p^e 2^{k-e} \le a_n^{(k)}\}$ implies $\frac{1}{n}\log L_n^{(k)} \sim \frac{(k-1)!}{2^{k-1}}\frac{\log n}{(\log\log n)^{k-1}} \to \infty$, collapsing the $2 < e < 3$ dichotomy, with $N_{\mathrm{last}}^{(2)}(10) = 103{,}448$. Fourth, $f_k(x)$ has a \emph{Landau trough} at $x_k^* = \exp(e^{k-1})$ ($f_k^{\min} \to 0$), driving an unconditional extinction--reappearance--re-extinction cycle for all $b \ge 2$ ($k \ge k_0(b)$) and for $b = 2$, $k \ge 4$ ($28$ finite intervals on $n \in [6{,}100, 7{,}453]$, continuous for $n \ge 7{,}454$).
+First, the \emph{Universal Prefix Theorem} proves $(a_1^{(k)}, \dots, a_4^{(k)}) = (2^k, 3\cdot 2^{k-1}, 9\cdot 2^{k-2}, 5\cdot 2^{k-1})$ for $k \ge 2$, yielding exact $\bmod\, 2^k$ laws for Pierce, Engel, L\"uroth, and continued fractions ($b > 5\cdot 2^{k-1}$), plus depth-$3$ branches $b_3 = 2b + 3$, $a_3 = 2b + 5$. Second, a \emph{Cascade Bifurcation Lemma} explains why $\SE_b = \AP_b^{(2)}$ exhibits Pierce quadratic escape ($b_4 = 2b + 28$ for $b \ge 466$; $b_5 \sim b^2/224$) versus unconditional all-depth Engel linear persistence ($a_{j+1} = 2b + c_j + 1$, with $a_7 = 2b + 1{,}088{,}965$ for $b \ge B^{**} = 592{,}916{,}394{,}097$), alongside $\bmod\, 12$/$\bmod\, 4$ L\"uroth laws and $k \ge 3$ depth-$4$ bifurcation. Third, $v_p(L_n^{(k)}) = \#\{1 \le e \le k : p^e 2^{k-e} \le a_n^{(k)}\}$ implies $\frac{1}{n}\log L_n^{(k)} \sim \frac{(k-1)!}{2^{k-1}}\frac{\log n}{(\log\log n)^{k-1}} \to \infty$, collapsing the $2 < e < 3$ dichotomy, with $N_{\mathrm{last}}^{(2)}(10) = 103{,}448$. Fourth, $f_k(x)$ has a \emph{Landau trough} at $x_k^* = \exp(e^{k-1})$ ($f_k^{\min} \to 0$), driving an unconditional extinction--reappearance--re-extinction cycle for all $b \ge 2$ ($k \ge k_0(b)$) and for $b = 2$, $k \ge 4$ ($28$ finite intervals on $n \in [6{,}100, 7{,}453]$, continuous for $n \ge 7{,}454$).
 \end{abstract}
 
 \maketitle
@@ -88,7 +90,7 @@ Every result below is proved unconditionally and verified independently in \text
   \item \emph{Universal prefix and $\bmod\, 2^k$ laws (Theorems~\ref{thm:prefix}, \ref{thm:universal-mod2k}, and~\ref{thm:depth3-special}):}
     For every $k \ge 2$, the universal prefix $(2^k, 3\cdot 2^{k-1}, 9\cdot 2^{k-2}, 5\cdot 2^{k-1})$ fixes exact $\bmod\, 2^k$ closed forms for Pierce $(b_1, b_2)$, Engel $(a_1, a_2)$, L\"uroth $(a_1, a_2)$, and period-$2^k$ continued fractions $(c_0, c_1, c_2, c_3)$ for all $b > 5\cdot 2^{k-1}$, together with universal depth-$3$ special branches $b_3 = 2b + 3$ ($b \equiv 2 \pmod{2^k}$, sharp at $b \ge 2^{k+2} + 2$ for every $k \ge 2$) and $a_3 = 2b + 5$ ($b \equiv 1 \pmod{2^k}$, $b > a_5^{(k)}$).
   \item \emph{Semiprime depth-$4$/$5$ thresholds and cascade bifurcation (Lemma~\ref{lem:cascade}, Theorems~\ref{thm:se-pierce}--\ref{thm:se-engel}, and Propositions~\ref{prop:k3-depth4}--\ref{prop:se-subclasses}):}
-    A general floor--ceiling bifurcation explains why $\SE_b$ exhibits Pierce quadratic escape ($b_4 = 2b + 28$ sharply for $b \ge 466$, $b_5 \sim b^2/224$) versus Engel linear persistence ($a_5 = 2b + 37$ sharply for $b \ge 521$, $a_6 = 2b + 1049$ sharply for $b \ge B^* = 544{,}477$), alongside universal depth-$4$ bifurcation for all $k \ge 3$ and sharp $\bmod\, 12$ and $\bmod\, 4$ L\"uroth laws for $\SE_b$.
+    A general floor--ceiling bifurcation explains why $\SE_b$ exhibits Pierce quadratic escape ($b_4 = 2b + 28$ sharply for $b \ge 466$, $b_5 \sim b^2/224$) versus Engel linear persistence ($a_5 = 2b + 37$ sharply for $b \ge 521$, $a_6 = 2b + 1049$ sharply for $b \ge B^* = 544{,}477$, and $a_7 = 2b + 1{,}088{,}965$ sharply for $b \ge B^{**} = 592{,}916{,}394{,}097$, with unconditional all-depth linear persistence), alongside universal depth-$4$ bifurcation for all $k \ge 3$ and sharp $\bmod\, 12$ and $\bmod\, 4$ L\"uroth laws for $\SE_b$.
   \item \emph{Valuation identity and superlinear LCM extinction (Theorems~\ref{thm:valuation}, \ref{thm:superlinear}, and~\ref{thm:nlast-exact}):}
     We prove $v_p(L_n^{(k)}) = \#\{1 \le e \le k : p^e 2^{k-e} \le a_n^{(k)}\}$ and $\log L_n^{(k)} = \sum_{e=1}^k \vartheta((a_n^{(k)}/2^{k-e})^{1/e})$, deducing $\frac{1}{n}\log L_n^{(k)} \sim \frac{(k-1)!}{2^{k-1}}\frac{\log n}{(\log\log n)^{k-1}} \to \infty$, finiteness of $\mathcal{O}^{(k)}(b) := \{n \ge 1 : b^n \ge L_n^{(k)}\}$ for every $k \ge 1$ and $b \ge 2$, and unconditional exact values of $N_{\mathrm{last}}^{(1)}(2..10)$ and $N_{\mathrm{last}}^{(2)}(b)$ for $b \in \{2, 3, 4, 5, 6, 7, 10\}$.
   \item \emph{Landau trough and three-phase non-monotonicity (Proposition~\ref{prop:trough} and Theorem~\ref{thm:three-phase}):}
@@ -502,7 +504,7 @@ We now resolve the persistence question for the linear Engel cascade on $\SE_b$ 
 \[
   \frac{1}{e_j(\SE_b)} = \frac{2}{x} + c_j + u_j(x), \qquad u_j(x) = \gamma_j x + \delta_j x^2 + \varepsilon_j x^3 + \cdots,
 \]
-derived from $\SE_b = \sum_{i=1}^N S_i x^i + \theta_N x^N$ ($\theta_N \in (0, 1)$), which determines $u_j(x)$ identically up to order $x^{N - j - 1}$.
+derived from $\SE_b = \sum_{i=1}^N S_i x^i + \theta_N x^N$ ($\theta_N \in (0, 1)$), which determines $u_j(x)$ identically up to order $x^{N - j - 3}$.
 
 \begin{lemma}[Positivity Propagation for Engel Remainders]\label{lem:positivity-prop}
 If $u_j(x) \in \Z_{\ge 0}[[x]]$ has all non-negative integer Taylor coefficients with $\gamma_j > 0$ and $c_j \in \Z_{\ge 0}$, then for all sufficiently large $b$:
@@ -532,7 +534,7 @@ As an immediate check on~\eqref{eq:se-engel-laurent}--\eqref{eq:se-engel-e5-laur
 For $\SE_b$ in the congruence class $b \equiv 1 \pmod 4$:
 \begin{enumerate}
   \item \emph{(Persistence through $a_{147}$):} For every $4 \le j \le 146$, one has $\gamma_j > 0$, $c_{j+1} = c_j + 2\gamma_j$, $\gamma_{j+1} = 2\gamma_j^2 + (c_j + 1)\gamma_j + 2\delta_j$, and $a_{j+1}(\SE_b) = 2b + c_j + 1$ for all sufficiently large $b$.
-  \item \emph{(All-depth condition):} The same linear persistence $a_{j+1}(\SE_b) = 2b + c_j + 1$ holds for \emph{all} $j \ge 4$ whenever $u_4(x)$ has non-negative Taylor coefficients to all orders.
+  \item \emph{(Unconditional all-depth persistence):} For \emph{every} $m \ge 1$, the Taylor coefficient $u_{4,m}$ of $u_4(x)$ is a strictly positive integer; consequently, $\gamma_j > 0$ and the linear cascade $a_{j+1}(\SE_b) = 2b + c_j + 1$ persist for \emph{all} $j \ge 4$ (for all sufficiently large $b \equiv 1 \pmod 4$).
   \item \emph{(Sharp $a_7$ threshold):} With $c_6 = 1{,}088{,}964$ and $\gamma_6 = 592{,}915{,}849{,}618$, one has
     \[
       a_7(\SE_b) = 2b + 1{,}088{,}965 \qquad\text{for all } b \equiv 1 \pmod 4 \text{ with } b \ge B^{**} := 592{,}916{,}394{,}097,
@@ -542,10 +544,65 @@ For $\SE_b$ in the congruence class $b \equiv 1 \pmod 4$:
 \end{theorem}
 
 \begin{proof}
-For~(1)--(2), exact rational-series iteration from the first $N = 150$ semiprimes (implemented in \texttt{verify\_almost\_primes.py}) shows that all $143$ valid Taylor coefficients of $u_4(x)$ are strictly positive integers ($506, 6582, 82{,}904, 1{,}029{,}546, 12{,}703{,}572, \dots$; by contrast, $u_1, u_2, u_3$ contain negative coefficients such as $\delta_3 = -6$, so positivity begins at $j = 4$). Because $\gamma_j$ depends only on the coefficients of $u_4$ up to order $j - 3$, Lemma~\ref{lem:positivity-prop} propagates positivity for $4 \le j \le 146$ (yielding $a_5, \dots, a_{147}$), and to all $j \ge 4$ if $u_4$ has non-negative coefficients throughout. (Empirically, the ratios $u_{4,m+1}/u_{4,m}$ decrease monotonically from $13.0079$ to $12.2707$, stabilizing from $m \approx 20$, matching a dominant simple positive real pole of $1/e_4(x)$ at $x_1 \approx 1/12.2707$.)
+For~(1), exact rational-series iteration from the first $N = 150$ semiprimes (implemented in \texttt{verify\_almost\_primes.py}) shows that all $143$ valid Taylor coefficients of $u_4(x)$ are strictly positive integers ($506, 6582, 82{,}904, 1{,}029{,}546, 12{,}703{,}572, \dots$; by contrast, $u_1, u_2, u_3$ contain negative coefficients such as $\delta_3 = -6$, so positivity begins at $j = 4$). Because $\gamma_j$ depends only on the coefficients of $u_4$ up to order $j - 3$, Lemma~\ref{lem:positivity-prop} propagates positivity for $4 \le j \le 146$ (yielding $a_5, \dots, a_{147}$).
+
+For~(2), we prove $u_{4,m} > 0$ for all $m \ge 144$ via a Cauchy bound around the dominant simple pole of $1/e_4(x)$. Because $2p_1 < 2p_2 < \dots < 2p_i$ are $i$ distinct semiprimes, $S_i \le 2p_i$ for all $i \ge 1$; combined with Rosser--Schoenfeld~\cite{RS62} ($p_i < i(\ln i + \ln\ln i) < i^2$ for $i \ge 6$, and $p_i \le i^2$ directly for $2 \le i \le 5$), we have $S_i \le 2i^2$ for all $i \ge 2$. Hence $F(x) := \sum_{i=1}^\infty S_i x^i$ and $e_4(x) = P_{149}(x) + A(x) R_{149}(x)$ (where $R_{149}(x) = \sum_{i \ge 150} S_i x^i$ and $A(x) = (1-x)(2-2x)(2+5x)(2+9x)/(4x^4)$) are analytic on $|x| < 1$. Outward-rounded complex interval arithmetic over $256$ boxes covering $|x| = R := 0.15$ (implemented in \texttt{verify\_almost\_primes.py} using the explicit tail $|R_{149}(x)| \le 2\sum_{i \ge 150} i^2 R^i$) proves $e_4(x) \neq 0$ on $|x| = 0.15$ with winding number~$2$. On the real axis, interval evaluation gives $e_4(0.0814946225) > 0 > e_4(0.0814946226)$, locating a zero $x_1 \in (0.0814946225, 0.0814946226)$ with $e_4'(x_1) < 0$ (near $-0.267422$). Together with $x = 0$, this accounts for both zeros in $|x| < 0.15$, so both are simple. Consequently,
+\[
+  g(x) := \frac{1}{e_4(x)} - \frac{2}{x} - 36 - \frac{\rho}{x - x_1},
+  \qquad \rho := \frac{1}{e_4'(x_1)} < 0,
+\]
+is analytic on $|x| \le R = 0.15$, and $u_{4,m} = |\rho| x_1^{-m-1} + g_m$ with $|g_m| \le M_g R^{-m}$ ($M_g := \max_{|x|=R} |g(x)|$). Because $x_1 < R$, the ratio $(M_g R^{-m})/(|\rho| x_1^{-m-1})$ decreases strictly with $m$. Interval verification at $m = 144$ confirms $|\rho| x_1^{-145} > M_g R^{-144}$ (with $M_g \approx 107$, leaving a margin exceeding $10^{37}$), proving $u_{4,m} > 0$ for all $m \ge 144$ and hence for all $m \ge 1$. Integrality of $u_{4,m}$ follows from $4e_4(x) \in 2x + x^2\Z[[x]]$, so Lemma~\ref{lem:positivity-prop} propagates linear persistence to all $j \ge 4$.
 
 For~(3), formal inversion at $j = 6$ gives $c_6 = 1048 + 2\cdot 543{,}958 = 1{,}088{,}964$ and $\gamma_6 = 592{,}915{,}849{,}618$. Writing $\SE_b = \sum_{i=1}^{12} S_i b^{-i} + \theta_{12} b^{-12}$ ($b > S_{12} = 34$, $\theta_{12} \in (0, 1)$) with $(S_{11}, S_{12}) = (33, 34)$, clearing $4b^{12}$ in $1 - (2b + 1{,}088{,}964)e_6$ and $(2b + 1{,}088{,}965)e_6 - 1$, and Taylor-shifting to $b = 592{,}916{,}394{,}097 + u$ ($u \ge 0$) produces strictly positive coefficients at both endpoints $\theta_{12} \in \{0, 1\}$, proving $a_7(\SE_b) = 2b + 1{,}088{,}965$ for all $b \ge B^{**}$. Sharpness at $b = 592{,}916{,}394{,}093$ is verified by exact rational interval certification in \texttt{verify\_almost\_primes.py}.
 \end{proof}
+
+\begin{remark}[Doubly exponential threshold growth]\label{rem:doubly-exp}
+From $\gamma_{j+1} \ge 2\gamma_j^2$ in Lemma~\ref{lem:positivity-prop}(2), one has $2\gamma_{j+1} \ge (2\gamma_j)^2$; induction from $j = 6$ ($\gamma_6 = 592{,}915{,}849{,}618$) yields the rigorous doubly exponential lower bound
+\[
+  \log_{10} \gamma_j \ge 2^{j-6}\log_{10}(2\gamma_6) - \log_{10} 2 \approx 12.074 \cdot 2^{j-6} - 0.301 \qquad (j \ge 6),
+\]
+which matches the exact recursion values to three decimal places (Table~\ref{tab:gamma-growth} and Figure~\ref{fig:gamma-growth}). Empirically, the sharp stabilization thresholds $B_{j+1}$ for $a_{j+1} = 2b + c_j + 1$ satisfy $B_{j+1} \approx \gamma_j + B_j$ (e.g.\ $B_6 = 544{,}477 = \gamma_5 + 519$ with $B_5 = 521$, and $B_7 = 592{,}916{,}394{,}097 = \gamma_6 + 544{,}479$). Consequently, for a fixed base $b \equiv 1 \pmod 4$, the linear cascade persists up to depth $j^*(b) \approx 6 + \log_2((\log_{10} b)/12.074)$ (so for $b = 10^{100}+1$, $a_5, \dots, a_{10}$ are linear while $a_{11}$ escapes, and reaching $a_{147}$ requires $b \gtrsim 10^{1.7 \times 10^{43}}$).
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Doubly exponential growth of $\log_{10}\gamma_j$ versus the lower bound $12.074\cdot 2^{j-6} - 0.301$.}\label{tab:gamma-growth}
+\small
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$j$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ \\
+\midrule
+$\log_{10}\gamma_j$ (exact) & $2.704$ & $5.736$ & $11.773$ & $23.847$ & $47.995$ & $96.291$ & $192.883$ \\
+$12.074\cdot 2^{j-6} - 0.301$ & --- & --- & $11.773$ & $23.847$ & $47.995$ & $96.291$ & $192.883$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.78\textwidth,
+  height=5.4cm,
+  ymode=log,
+  xlabel={Cascade depth $j$},
+  ylabel={$\log_{10}\gamma_j$},
+  xmin=3.8, xmax=10.2,
+  xtick={4,5,6,7,8,9,10},
+  grid=major,
+  legend pos=north west,
+  legend style={font=\small}
+]
+\addplot[only marks, mark=*, mark size=2.2pt] coordinates {
+  (4, 2.704) (5, 5.736) (6, 11.773) (7, 23.847) (8, 47.995) (9, 96.291) (10, 192.883)
+};
+\addlegendentry{Exact $\log_{10}\gamma_j$}
+\addplot[thick, dashed, domain=6:10, samples=41] {12.074 * 2^(x-6) - 0.301};
+\addlegendentry{$12.074\cdot 2^{j-6} - 0.301$}
+\end{axis}
+\end{tikzpicture}
+\caption{Doubly exponential growth of $\log_{10}\gamma_j$ in Theorem~\ref{thm:se-engel-persistence} on a logarithmic vertical scale.}\label{fig:gamma-growth}
+\end{figure}
 
 \subsection{Universal Depth-\texorpdfstring{$4$}{4} Bifurcation for \texorpdfstring{$k \ge 3$}{k >= 3} and Complete \texorpdfstring{$\SE_b$}{SE\_b} Subclasses}
 
@@ -886,13 +943,12 @@ $8$ & $e^{e^7}$           & $0.052432$ & Yes & $(247,\; 20{,}592)$ & Proved (Thm
 \section{Independent Verification, Reproducibility, and Open Problems}\label{sec:verify}
 % ===========================================================================
 
-All theorems, sharp thresholds, polynomial positivity inequalities, exact big-integer LCM identities, and tables in this paper are reproduced deterministically by \texttt{verify\_almost\_primes.py} (located beside this manuscript under \texttt{papers/almost-prime-expansions-and-lcm-extinction/}), running in under $3\,\mathrm{s}$ (\texttt{PYTHONPATH=src python3 ...}) with exit code~$0$ and zero failures. Its core Sections~1--7 implement an \emph{independent pure-Python standard-library oracle} (zero \texttt{ceexp} imports, zero external packages) built on exact \texttt{fractions.Fraction} interval certifiers, exact univariate/bivariate Taylor-shift polynomial verifiers, and exact big-integer arithmetic. It certifies: (i) the universal prefix for $k = 1, \dots, 8$, all bivariate corner-positivity proofs of Theorems~\ref{thm:universal-mod2k}--\ref{thm:depth3-special}, all $605$ main pairs $(k, b)$ ($k \in \{1, \dots, 5\}$, $b \in [2^{k+2}, 2^{k+2} + 120]$) plus $86$ lower sharp-band pairs $5\cdot 2^{k-1} < b < 2^{k+2}$, and sharp Pierce $b_3$ failures at $3\cdot 2^k + 2$; (ii) all $\SE_b$ rational formulas, exact Taylor-shift proofs (including $B^* = 544{,}477$ for $a_6 = 2b + 1049$ and $B^{**} = 592{,}916{,}394{,}097$ for $a_7 = 2b + 1{,}088{,}965$), formal Laurent positivity of $u_4(x)$ through order $143$ (proving $\gamma_j > 0$ for $4 \le j \le 146$ and persistence through $a_{147}$), sharp pre-threshold/threshold pairs ($462/466$, $517/521$, $544{,}473/544{,}477$, $592{,}916{,}394{,}093/592{,}916{,}394{,}097$, $40/52$, $31/43$, $23/35$, all four $\bmod\, 4$ L\"uroth classes, and $k = 3$ at $410/418$, $41/49$), and $b \in \{10{,}001, 10{,}002, 10^6+1, 10^7+1, 10^8+1\}$; and (iii) all $2{,}400$ exact big-integer LCM identities ($k = 1, \dots, 4$, $n \le 600$), the unconditional $N_{\mathrm{last}}^{(1)}(2..10)$ and $N_{\mathrm{last}}^{(2)}(2, 3, 4, 5, 6, 7, 10)$ proofs ($276$-block conservative prime-sieve scan on $[600{,}000, 2\times 10^7]$ plus the Rosser--Schoenfeld bound~\eqref{eq:n2-abel-ub}), all $108$ exact big-integer boundary indices across the $28$ finite and $29$th continuous overflow intervals of $k = 4, b = 2$, exact first reappearances for $k = 5, 6, 7, 8$, the $k = 3$ trough at $(423, 1{,}675)$ and $b = 3$ reappearance ($9$ finite intervals plus $10$th continuous overflow from $n = 87$), and the $k \ge 9$ contraction constants. Finally, Section~8 cross-checks $120$ certifications and all $28$ strict-maximal JSON certificates in \texttt{paper10\_certificates.json} against \texttt{ceexp}~\cite{LP26sw} (\texttt{certify\_rational\_interval}, \texttt{certify\_expansion}, and \texttt{verify\_certificate(\dots, strict\_maximal=True)}) under both the default backend (\texttt{gmpy2} when installed) and \texttt{ceexp.\_backend.force\_stdlib()} ($0$ discrepancies).
+All theorems, sharp thresholds, polynomial positivity inequalities, exact big-integer LCM identities, and tables in this paper are reproduced deterministically by \texttt{verify\_almost\_primes.py} (located beside this manuscript under \texttt{papers/almost-prime-expansions-and-lcm-extinction/}), running in under $4\,\mathrm{s}$ (\texttt{PYTHONPATH=src python3 ...}) with exit code~$0$ and zero failures. Its core Sections~1--7 implement an \emph{independent pure-Python standard-library oracle} (zero \texttt{ceexp} imports, zero external packages) built on exact \texttt{fractions.Fraction} interval certifiers, outward-rounded \texttt{decimal.Decimal} complex interval arithmetic, exact univariate/bivariate Taylor-shift polynomial verifiers, and exact big-integer arithmetic. It certifies: (i) the universal prefix for $k = 1, \dots, 8$, all bivariate corner-positivity proofs of Theorems~\ref{thm:universal-mod2k}--\ref{thm:depth3-special}, all $605$ main pairs $(k, b)$ ($k \in \{1, \dots, 5\}$, $b \in [2^{k+2}, 2^{k+2} + 120]$) plus $86$ lower sharp-band pairs $5\cdot 2^{k-1} < b < 2^{k+2}$, and sharp Pierce $b_3$ failures at $3\cdot 2^k + 2$; (ii) all $\SE_b$ rational formulas, exact Taylor-shift proofs (including $B^* = 544{,}477$ for $a_6 = 2b + 1049$ and $B^{**} = 592{,}916{,}394{,}097$ for $a_7 = 2b + 1{,}088{,}965$), formal Laurent positivity of $u_4(x)$ through order $143$ together with the outward-rounded Cauchy-bound proof for all $m \ge 144$ (proving unconditional all-depth Engel linear persistence), sharp pre-threshold/threshold pairs ($462/466$, $517/521$, $544{,}473/544{,}477$, $592{,}916{,}394{,}093/592{,}916{,}394{,}097$, $40/52$, $31/43$, $23/35$, all four $\bmod\, 4$ L\"uroth classes, and $k = 3$ at $410/418$, $41/49$), and $b \in \{10{,}001, 10{,}002, 10^6+1, 10^7+1, 10^8+1\}$; and (iii) all $2{,}400$ exact big-integer LCM identities ($k = 1, \dots, 4$, $n \le 600$), the unconditional $N_{\mathrm{last}}^{(1)}(2..10)$ and $N_{\mathrm{last}}^{(2)}(2, 3, 4, 5, 6, 7, 10)$ proofs ($276$-block conservative prime-sieve scan on $[600{,}000, 2\times 10^7]$ plus the Rosser--Schoenfeld bound~\eqref{eq:n2-abel-ub}), all $108$ exact big-integer boundary indices across the $28$ finite and $29$th continuous overflow intervals of $k = 4, b = 2$, exact first reappearances for $k = 5, 6, 7, 8$, the $k = 3$ trough at $(423, 1{,}675)$ and $b = 3$ reappearance ($9$ finite intervals plus $10$th continuous overflow from $n = 87$), and the $k \ge 9$ contraction constants. Finally, Section~8 cross-checks $128$ certifications and all $36$ strict-maximal JSON certificates in \texttt{paper10\_certificates.json} against \texttt{ceexp}~\cite{LP26sw} (\texttt{certify\_rational\_interval}, \texttt{certify\_expansion}, and \texttt{verify\_certificate(\dots, strict\_maximal=True)}) under both the default backend (\texttt{gmpy2} when installed) and \texttt{ceexp.\_backend.force\_stdlib()} ($0$ discrepancies).
 
 \subsection*{Open Problems}
-Three natural questions remain open beyond the theorems established here:
+Two natural questions remain open beyond the theorems established here:
 \begin{enumerate}
   \item \emph{Unconditional binary extinction for $k = 3$:} Proposition~\ref{prop:trough} shows $f_3^{\min} = e^2/8 \approx 0.9236 > \ln 2 \approx 0.6931$, and our computations verify $2^n < L_n^{(3)}$ for all $a_n^{(3)} \le 10^6$ (minimum ratio $0.9686$ at $a_{423}^{(3)} = 1{,}675$). Extending the Abel-summation method of Theorem~\ref{thm:nlast-exact}(2) with explicit Rosser--Schoenfeld~\cite{RS62} or Dusart~\cite{Du18} prime-counting bounds to an effective upper bound on $N_3(x)$ would prove $N_{\mathrm{last}}^{(3)}(2) = 0$ unconditionally, completing the exact binary dichotomy across all $k \ge 1$.
-  \item \emph{All-depth positivity of $u_4(x)$ and Engel linear persistence on $\SE_b$:} Theorem~\ref{thm:se-engel-persistence} establishes $\gamma_j > 0$ and linear persistence $a_{j+1}(\SE_b) = 2b + c_j + 1$ for $4 \le j \le 146$ (through $a_{147}$), and shows that persistence holds for \emph{all} $j \ge 4$ whenever every Taylor coefficient of $u_4(x) = 1/e_4(\SE_b) - 2b - 36$ is non-negative. Proving all-order non-negativity of $u_4(x)$---for instance via Rouch\'e's theorem and Cauchy bounds around the dominant simple positive pole of $1/e_4(x)$ near $x_1 \approx 1/12.2707$---would settle infinite-depth Engel linear persistence unconditionally.
   \item \emph{Asymptotic scaling of $N_{\mathrm{last}}^{(k)}(b)$:} Theorem~\ref{thm:superlinear} proves $N_{\mathrm{last}}^{(k)}(b) < \infty$ for every $(k, b)$. Determining the sharp asymptotic behavior of $\log N_{\mathrm{last}}^{(k)}(b)$ as $b \to \infty$ (for fixed $k \ge 2$) and as $k \to \infty$ (for fixed $b \ge 2$)---in particular, its relation to the ascending-branch root of $f_k(x) = \log b$---would quantify the duration of the Phase-II reappearance epoch.
 \end{enumerate}
 

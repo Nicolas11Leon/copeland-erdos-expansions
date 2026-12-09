@@ -24,6 +24,7 @@ import math
 import sys
 import time
 from collections.abc import Callable
+from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal
 from fractions import Fraction
 from pathlib import Path
 
@@ -675,6 +676,339 @@ def verify_section_2_universal_laws(omega: list[int]) -> None:
 # Section 3: Deep SE_b (k=2) & k=3 Sharp Thresholds + Exact Polynomial Proofs
 # =============================================================================
 
+_DI_LO = Context(prec=45, rounding=ROUND_FLOOR)
+_DI_HI = Context(prec=45, rounding=ROUND_CEILING)
+
+
+class _DI:
+    """Outward-rounded real Decimal interval [lo, hi] (pure stdlib, no global state)."""
+
+    __slots__ = ("lo", "hi")
+
+    def __init__(self, lo: Decimal, hi: Decimal) -> None:
+        self.lo = lo
+        self.hi = hi
+
+    @classmethod
+    def from_int(cls, n: int) -> _DI:
+        d = Decimal(n)
+        return cls(d, d)
+
+    @classmethod
+    def from_frac(cls, q: Fraction) -> _DI:
+        num, den = Decimal(q.numerator), Decimal(q.denominator)
+        return cls(_DI_LO.divide(num, den), _DI_HI.divide(num, den))
+
+    def __add__(self, other: _DI) -> _DI:
+        return _DI(_DI_LO.add(self.lo, other.lo), _DI_HI.add(self.hi, other.hi))
+
+    def __sub__(self, other: _DI) -> _DI:
+        return _DI(
+            _DI_LO.subtract(self.lo, other.hi), _DI_HI.subtract(self.hi, other.lo)
+        )
+
+    def __neg__(self) -> _DI:
+        return _DI(-self.hi, -self.lo)
+
+    def __mul__(self, other: _DI) -> _DI:
+        a, b, c, d = self.lo, self.hi, other.lo, other.hi
+        p_lo = (
+            _DI_LO.multiply(a, c),
+            _DI_LO.multiply(a, d),
+            _DI_LO.multiply(b, c),
+            _DI_LO.multiply(b, d),
+        )
+        p_hi = (
+            _DI_HI.multiply(a, c),
+            _DI_HI.multiply(a, d),
+            _DI_HI.multiply(b, c),
+            _DI_HI.multiply(b, d),
+        )
+        return _DI(min(p_lo), max(p_hi))
+
+    def __truediv__(self, other: _DI) -> _DI:
+        if other.lo <= 0 <= other.hi:
+            raise ZeroDivisionError("Interval division straddling zero")
+        one = Decimal(1)
+        inv = _DI(_DI_LO.divide(one, other.hi), _DI_HI.divide(one, other.lo))
+        return self * inv
+
+    def sqrt(self) -> _DI:
+        if self.lo < 0:
+            raise ValueError("Interval sqrt of negative value")
+        return _DI(_DI_LO.sqrt(self.lo), _DI_HI.sqrt(self.hi))
+
+    def abs_hi(self) -> Decimal:
+        return max(-self.lo, self.hi)
+
+
+class _CI:
+    """Outward-rounded complex Decimal interval (re + i*im)."""
+
+    __slots__ = ("re", "im")
+
+    def __init__(self, re: _DI, im: _DI) -> None:
+        self.re = re
+        self.im = im
+
+    def __add__(self, other: _CI) -> _CI:
+        return _CI(self.re + other.re, self.im + other.im)
+
+    def __sub__(self, other: _CI) -> _CI:
+        return _CI(self.re - other.re, self.im - other.im)
+
+    def __mul__(self, other: _CI) -> _CI:
+        return _CI(
+            self.re * other.re - self.im * other.im,
+            self.re * other.im + self.im * other.re,
+        )
+
+    def inv(self) -> _CI:
+        denom = self.re * self.re + self.im * self.im
+        if denom.lo <= 0:
+            raise ZeroDivisionError("Complex interval inversion straddling zero")
+        return _CI(self.re / denom, (-self.im) / denom)
+
+    def abs_iv(self) -> _DI:
+        return (self.re * self.re + self.im * self.im).sqrt()
+
+
+def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
+    """Prove u_{4,m} > 0 for all m >= 144 via outward-rounded Cauchy & argument-principle bounds."""
+    n_trunc = 149
+    r_rad = Decimal("0.15")
+    r_di = _DI(r_rad, r_rad)
+
+    # 1. Exact polynomial P_149(x) of e_4(x) when F(x) is truncated to F_149(x) = sum_{i=1}^{149} S_i x^i
+    f_poly = [Fraction(0)] + [Fraction(v) for v in sps150[:n_trunc]]
+    e_poly = _poly_mul([Fraction(1, 4), Fraction(-1, 4)], f_poly)[1:]
+    e_poly[0] -= Fraction(1)
+    for c_coeff in (Fraction(-2), Fraction(5), Fraction(9)):
+        e_poly = _poly_mul([Fraction(2), c_coeff], e_poly)[1:]
+        e_poly[0] -= Fraction(1)
+    assert e_poly[0] == 0 and e_poly[1] == Fraction(1, 2) and e_poly[2] == Fraction(-9)
+
+    p_coeffs = [_DI.from_frac(c) for c in e_poly]
+    dp_coeffs = [
+        _DI.from_frac(c * m) for m, c in enumerate(e_poly) if m >= 1
+    ]  # P'(x) = sum_{m>=1} m p_m x^{m-1}
+
+    # Explicit tail bound for F(x) - F_149(x) = sum_{i>=150} S_i x^i using S_i <= 2 p_i <= 2 i^2 (i >= 2):
+    # sum_{i>=N+1} i^2 r^i = r^{N+1} * ( (N+1)^2/(1-r) + 2(N+1)r/(1-r)^2 + r(1+r)/(1-r)^3 )
+    def _tail_f_hi(r_val: Decimal) -> Decimal:
+        one_m_r = _DI_LO.subtract(Decimal(1), r_val)
+        r_pow = _DI_HI.power(r_val, n_trunc + 1)
+        n1 = Decimal(n_trunc + 1)
+        t1 = _DI_HI.divide(n1 * n1, one_m_r)
+        t2 = _DI_HI.divide(Decimal(2) * n1 * r_val, _DI_LO.multiply(one_m_r, one_m_r))
+        t3 = _DI_HI.divide(
+            _DI_HI.multiply(r_val, _DI_HI.add(Decimal(1), r_val)),
+            _DI_LO.power(one_m_r, 3),
+        )
+        return _DI_HI.multiply(Decimal(2), _DI_HI.multiply(r_pow, t1 + t2 + t3))
+
+    def _tail_df_hi(r_val: Decimal) -> Decimal:
+        one_m_r = _DI_LO.subtract(Decimal(1), r_val)
+        r_pow = _DI_HI.power(r_val, n_trunc)
+        n1 = Decimal(n_trunc + 1)
+        t1 = _DI_HI.divide(n1**3, one_m_r)
+        t2 = _DI_HI.divide(Decimal(3) * (n1**2) * r_val, _DI_LO.power(one_m_r, 2))
+        t3 = _DI_HI.divide(
+            Decimal(3) * n1 * _DI_HI.power(r_val, 2), _DI_LO.power(one_m_r, 3)
+        )
+        num4 = _DI_HI.multiply(
+            r_val,
+            _DI_HI.add(
+                Decimal(1),
+                _DI_HI.add(_DI_HI.multiply(Decimal(4), r_val), _DI_HI.power(r_val, 2)),
+            ),
+        )
+        t4 = _DI_HI.divide(num4, _DI_LO.power(one_m_r, 4))
+        return _DI_HI.multiply(Decimal(2), _DI_HI.multiply(r_pow, t1 + t2 + t3 + t4))
+
+    # |A(x)| on |x| = R: A(x) = (1-x)(2-2x)(2+5x)(2+9x) / (4 x^4)
+    r_tail_circle = _tail_f_hi(r_rad)
+    a_num_hi = (
+        _DI_HI.add(Decimal(1), r_rad)
+        * _DI_HI.add(Decimal(2), Decimal(2) * r_rad)
+        * _DI_HI.add(Decimal(2), Decimal(5) * r_rad)
+        * _DI_HI.add(Decimal(2), Decimal(9) * r_rad)
+    )
+    a_den_lo = _DI_LO.multiply(Decimal(4), _DI_LO.power(r_rad, 4))
+    circle_tail_hi = _DI_HI.multiply(_DI_HI.divide(a_num_hi, a_den_lo), r_tail_circle)
+    circle_tail_di = _DI(-circle_tail_hi, circle_tail_hi)
+    circle_tail_ci = _CI(circle_tail_di, circle_tail_di)
+
+    # 2. Enclose pi via Machin's formula: pi = 16*arctan(1/5) - 4*arctan(1/239)
+    def _arctan_inv(k: int, terms: int) -> _DI:
+        acc = _DI.from_int(0)
+        k2 = k * k
+        k_pow = k
+        for n in range(terms):
+            term = _DI.from_frac(Fraction(1, (2 * n + 1) * k_pow))
+            acc = acc + term if n % 2 == 0 else acc - term
+            k_pow *= k2
+        rem = _DI_HI.divide(Decimal(1), Decimal((2 * terms + 1) * k_pow))
+        return acc + _DI(-rem, rem)
+
+    pi_iv = _DI.from_int(16) * _arctan_inv(5, 34) - _DI.from_int(4) * _arctan_inv(
+        239, 14
+    )
+    pi_half = pi_iv * _DI.from_frac(Fraction(1, 2))
+
+    def _trig_pt(theta: Decimal) -> tuple[_DI, _DI]:
+        # Alternating Taylor series for cos/sin on [0, pi_hi] with 32 terms (theta^64/64! < 10^-56)
+        t_iv = _DI(theta, theta)
+        t2 = t_iv * t_iv
+        c_acc = _DI.from_int(1)
+        s_acc = t_iv
+        c_term = _DI.from_int(1)
+        s_term = t_iv
+        for n in range(1, 32):
+            c_term = (c_term * t2) / _DI.from_int((2 * n - 1) * (2 * n))
+            s_term = (s_term * t2) / _DI.from_int((2 * n) * (2 * n + 1))
+            if n % 2 == 1:
+                c_acc = c_acc - c_term
+                s_acc = s_acc - s_term
+            else:
+                c_acc = c_acc + c_term
+                s_acc = s_acc + s_term
+        rem_c = _DI_HI.divide(_DI_HI.power(theta, 64), Decimal(math.factorial(64)))
+        rem_s = _DI_HI.divide(_DI_HI.power(theta, 65), Decimal(math.factorial(65)))
+        return c_acc + _DI(-rem_c, rem_c), s_acc + _DI(-rem_s, rem_s)
+
+    def _cos_sin_box(th_lo: Decimal, th_hi: Decimal) -> tuple[_DI, _DI]:
+        c_a, s_a = _trig_pt(th_lo)
+        c_b, s_b = _trig_pt(th_hi)
+        cos_iv = _DI(c_b.lo, c_a.hi)  # cos is strictly decreasing on [0, pi]
+        if th_hi <= pi_half.lo:
+            sin_iv = _DI(s_a.lo, s_b.hi)
+        elif th_lo >= pi_half.hi:
+            sin_iv = _DI(s_b.lo, s_a.hi)
+        else:
+            sin_iv = _DI(min(s_a.lo, s_b.lo), Decimal(1))
+        return cos_iv, sin_iv
+
+    def _eval_p_ci(z: _CI) -> _CI:
+        acc = _CI(p_coeffs[-1], _DI.from_int(0))
+        for c in reversed(p_coeffs[:-1]):
+            acc = acc * z + _CI(c, _DI.from_int(0))
+        return acc
+
+    # 3. Cover upper semicircle |x| = 0.15, theta in [0, pi], with K = 256 boxes; verify winding number = 2
+    n_boxes = 256
+    t_pts = (
+        [_DI.from_int(0)]
+        + [pi_iv * _DI.from_frac(Fraction(k, n_boxes)) for k in range(1, n_boxes)]
+        + [pi_iv]
+    )
+    boxes: list[_CI] = []
+    e4_vals: list[_CI] = []
+    for k in range(n_boxes):
+        cos_iv, sin_iv = _cos_sin_box(t_pts[k].lo, t_pts[k + 1].hi)
+        z_box = _CI(r_di * cos_iv, r_di * sin_iv)
+        w_box = _eval_p_ci(z_box) + circle_tail_ci
+        assert w_box.abs_iv().lo > 0, f"e_4 box {k} may contain 0"
+        boxes.append(z_box)
+        e4_vals.append(w_box)
+
+    # Check endpoints on real axis are negative: e_4(0.15) < 0 and e_4(-0.15) < 0
+    assert e4_vals[0].re.hi < 0 and e4_vals[-1].re.hi < 0
+    # Verify argument continuity between consecutive boxes (dot > 0 => |delta_arg| < pi/2) and total winding = +2pi on [0, pi]
+    total_arg = 0.0
+    for k in range(n_boxes - 1):
+        w1, w2 = e4_vals[k], e4_vals[k + 1]
+        dot = w1.re * w2.re + w1.im * w2.im
+        assert dot.lo > 0, f"Argument step too large at box {k}"
+        a1 = math.atan2(
+            float((w1.im.lo + w1.im.hi) / 2), float((w1.re.lo + w1.re.hi) / 2)
+        )
+        a2 = math.atan2(
+            float((w2.im.lo + w2.im.hi) / 2), float((w2.re.lo + w2.re.hi) / 2)
+        )
+        da = a2 - a1
+        if da <= -math.pi:
+            da += 2 * math.pi
+        elif da > math.pi:
+            da -= 2 * math.pi
+        total_arg += da
+    # By conjugation symmetry e_4(bar(x)) = bar(e_4(x)), upper semicircle winding +1 => full circle winding = 2
+    assert abs(total_arg - 2 * math.pi) < 0.25, f"Unexpected winding: {total_arg}"
+
+    # 4. Rigorous real enclosure of x_1 and e_4'(x_1)
+    x1_lo = Decimal("0.0814946225")
+    x1_hi = Decimal("0.0814946226")
+    x1_iv = _DI(x1_lo, x1_hi)
+
+    def _eval_real_p_and_tail(x_iv: _DI) -> _DI:
+        acc = p_coeffs[-1]
+        for c in reversed(p_coeffs[:-1]):
+            acc = acc * x_iv + c
+        r_tail = _tail_f_hi(x_iv.hi)
+        a_iv = (
+            (_DI.from_int(1) - x_iv)
+            * (_DI.from_int(2) - _DI.from_int(2) * x_iv)
+            * (_DI.from_int(2) + _DI.from_int(5) * x_iv)
+            * (_DI.from_int(2) + _DI.from_int(9) * x_iv)
+        ) / (_DI.from_int(4) * x_iv * x_iv * x_iv * x_iv)
+        t_hi = _DI_HI.multiply(a_iv.abs_hi(), r_tail)
+        return acc + _DI(-t_hi, t_hi)
+
+    assert _eval_real_p_and_tail(_DI(x1_lo, x1_lo)).lo > 0
+    assert _eval_real_p_and_tail(_DI(x1_hi, x1_hi)).hi < 0
+
+    # Derivative e_4'(x_1) on [x1_lo, x1_hi]
+    dp_iv = dp_coeffs[-1]
+    for c in reversed(dp_coeffs[:-1]):
+        dp_iv = dp_iv * x1_iv + c
+    # Tail of (A(x) R_149(x))' = A'(x) R_149(x) + A(x) R_149'(x) on [x1_lo, x1_hi]
+    num_a = (
+        (_DI.from_int(1) - x1_iv)
+        * (_DI.from_int(2) - _DI.from_int(2) * x1_iv)
+        * (_DI.from_int(2) + _DI.from_int(5) * x1_iv)
+        * (_DI.from_int(2) + _DI.from_int(9) * x1_iv)
+    )
+    # Numerator N(x) = 2(1-x)^2(2+5x)(2+9x) = 2(1-2x+x^2)(4+28x+45x^2) = 8 + 40x - 4x^2 - 124x^3 + 90x^4
+    # A(x) = N(x) / (4x^4) => A'(x) = (x N'(x) - 4 N(x)) / (4 x^5)
+    dnum_a = (
+        _DI.from_int(40)
+        - _DI.from_int(8) * x1_iv
+        - _DI.from_int(372) * x1_iv * x1_iv
+        + _DI.from_int(360) * x1_iv * x1_iv * x1_iv
+    )
+    a_iv = num_a / (_DI.from_int(4) * x1_iv * x1_iv * x1_iv * x1_iv)
+    da_iv = (x1_iv * dnum_a - _DI.from_int(4) * num_a) / (
+        _DI.from_int(4) * x1_iv * x1_iv * x1_iv * x1_iv * x1_iv
+    )
+    dtail_hi = _DI_HI.add(
+        _DI_HI.multiply(da_iv.abs_hi(), _tail_f_hi(x1_hi)),
+        _DI_HI.multiply(a_iv.abs_hi(), _tail_df_hi(x1_hi)),
+    )
+    de4_iv = dp_iv + _DI(-dtail_hi, dtail_hi)
+    assert de4_iv.hi < 0, f"e_4'(x_1) not strictly negative: {de4_iv.lo}..{de4_iv.hi}"
+    rho_iv = _DI.from_int(1) / de4_iv  # negative interval
+    abs_rho_lo = -rho_iv.hi
+    assert abs_rho_lo > 0
+
+    # 5. Bound M_g = max_{|x|=0.15} |g(x)| where g(x) = 1/e_4(x) - 2/x - 36 - rho/(x - x_1)
+    two_ci = _CI(_DI.from_int(2), _DI.from_int(0))
+    c36_ci = _CI(_DI.from_int(36), _DI.from_int(0))
+    rho_ci = _CI(rho_iv, _DI.from_int(0))
+    x1_ci = _CI(x1_iv, _DI.from_int(0))
+    m_g_hi = Decimal(0)
+    for z_box, w_box in zip(boxes, e4_vals):
+        g_box = (
+            w_box.inv() - two_ci * z_box.inv() - c36_ci - rho_ci * (z_box - x1_ci).inv()
+        )
+        g_abs = g_box.abs_iv().hi
+        if g_abs > m_g_hi:
+            m_g_hi = g_abs
+
+    # 6. Check Cauchy inequality at m = 144: |rho|_lo / x1_hi^145 > M_g_hi / R^144
+    lhs_144 = _DI_LO.divide(abs_rho_lo, _DI_HI.power(x1_hi, 145))
+    rhs_144 = _DI_HI.divide(m_g_hi, _DI_LO.power(r_rad, 144))
+    assert lhs_144 > rhs_144, f"Cauchy bound failed at m=144: {lhs_144} <= {rhs_144}"
+
 
 def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     print("[3/8] Verifying deep SE_b thresholds, bifurcation, Luroth mod-4, and k=3...")
@@ -942,6 +1276,9 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     assert e_a7_fail[6] == 2 * 592_916_394_093 + 1_088_966, e_a7_fail
     assert e_a7_pass[6] == 2 * 592_916_394_097 + 1_088_965, e_a7_pass
     assert cert(sps, 10**12 + 1, "engel", 7, 20)[6] == 2 * (10**12 + 1) + 1_088_965
+
+    # 3B4. Rigorous Cauchy-bound proof of u_{4,m} > 0 for all m >= 144 (pure stdlib Decimal intervals)
+    _verify_u4_cauchy_bound(sps150)
 
     # 3C. Modulo-12 Engel & Pierce sharp thresholds (with exact Taylor-shift proofs)
     for t6 in (0, 1):
@@ -1524,6 +1861,8 @@ def verify_section_8_ceexp_crosscheck(
         (2, 129, 45, 5),
         (2, 544473, 20, 6),
         (2, 544477, 20, 6),
+        (2, 592916394093, 20, 7),
+        (2, 592916394097, 20, 7),
         (2, 10**6 + 1, 15, 6),
         (3, 34, 40, 5),
         (3, 41, 45, 5),
@@ -1564,6 +1903,8 @@ def verify_section_8_ceexp_crosscheck(
         (521, "engel_a5_pass", 15),
         (544473, "engel_a6_fail", 15),
         (544477, "engel_a6_pass", 15),
+        (592916394093, "engel_a7_fail", 20),
+        (592916394097, "engel_a7_pass", 20),
         (10**6 + 1, "engel_a6_asymptotic", 15),
     ]
     if write_certs:
