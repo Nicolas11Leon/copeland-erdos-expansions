@@ -17,7 +17,7 @@ This manuscript analyzes two opposite boundary-collapse regimes in coupled squar
 
 ## Verification & Build Commands
 
-Run the full verification suite and regenerate `paper13_certificates.json` (pure Python stdlib exact arithmetic + `ceexp v1.7.0`, verified under both default and `force_stdlib()` backends, runtime $\approx 2.95\,\mathrm{s}$):
+Run the full verification suite and regenerate `paper13_certificates.json` (pure Python stdlib exact arithmetic + `ceexp v1.7.0`, verified under both default and `force_stdlib()` backends, runtime about $4\,\mathrm{s}$, under $5\,\mathrm{s}$):
 
 ```bash
 PYTHONPATH=src python3 papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
