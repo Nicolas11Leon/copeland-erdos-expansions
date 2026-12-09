@@ -43,7 +43,10 @@
       "title": "The On-Line Encyclopedia of Integer Sequences",
       "year": null,
       "verified_against": "Official living database https://oeis.org (no DOI)",
-      "entry_sha256": "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf"
+      "entry_sha256": [
+        "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf",
+        "496d12356bf3d2821fea2f0a59c3c6f610afd8571ef125dd221f14ded7f011f3"
+      ]
     },
     "PR": {
       "author": "C. Doty-Humphrey",

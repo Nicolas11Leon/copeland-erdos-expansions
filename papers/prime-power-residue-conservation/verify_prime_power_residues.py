@@ -835,7 +835,7 @@ def verify_universal_lambda_sequence() -> list[int]:
     return composite_non_pp_non_carmichael[:15]
 
 
-def verify_class_iv_counting_1e6() -> None:
+def verify_class_iv_counting_1e6() -> dict[str, Any]:
     """Count class (iv) moduli, A124240 overlap, and mixed terms up to 10^6."""
     limit = 1_000_000
     spf = list(range(limit + 1))
@@ -846,7 +846,29 @@ def verify_class_iv_counting_1e6() -> None:
     cnt_iv = 0
     cnt_a124240_iv = 0
     cnt_mixed_iv = 0
-    checkpoints = {100, 1_000, 10_000, 100_000, 250_000, 500_000, 750_000, 1_000_000}
+    ordered_checkpoints = [
+        100,
+        200,
+        500,
+        1_000,
+        2_000,
+        5_000,
+        10_000,
+        20_000,
+        50_000,
+        100_000,
+        150_000,
+        200_000,
+        250_000,
+        300_000,
+        400_000,
+        500_000,
+        600_000,
+        750_000,
+        800_000,
+        1_000_000,
+    ]
+    checkpoints = set(ordered_checkpoints)
     recorded: dict[int, tuple[int, int, int]] = {}
 
     for n in range(2, limit + 1):
@@ -888,18 +910,76 @@ def verify_class_iv_counting_1e6() -> None:
     assert recorded[100] == (22, 16, 6)
     assert recorded[1_000] == (139, 78, 61)
     assert recorded[10_000] == (663, 316, 347)
+    assert recorded[50_000] == (1789, 795, 994)
     assert recorded[100_000] == (2730, 1173, 1557)
     assert recorded[250_000] == (4699, 1971, 2728)
     assert recorded[500_000] == (7081, 2902, 4179)
     assert recorded[750_000] == (9002, 3637, 5365)
     assert recorded[1_000_000] == (10652, 4272, 6380)
-    print(
-        "  PASS: Class (iv) counting up to 10^6 verified: "
-        f"C_iv(10^6)={cnt_iv} (A124240={cnt_a124240_iv}, mixed={cnt_mixed_iv})"
+
+    points = [
+        {
+            "x": cp,
+            "c_iv": recorded[cp][0],
+            "c_a124240": recorded[cp][1],
+            "c_mix": recorded[cp][2],
+        }
+        for cp in ordered_checkpoints
+    ]
+    decade_slopes = {
+        "1e2_to_1e3": round(math.log10(recorded[1_000][0] / recorded[100][0]), 6),
+        "1e3_to_1e4": round(math.log10(recorded[10_000][0] / recorded[1_000][0]), 6),
+        "1e4_to_1e5": round(math.log10(recorded[100_000][0] / recorded[10_000][0]), 6),
+        "1e5_to_1e6": round(
+            math.log10(recorded[1_000_000][0] / recorded[100_000][0]), 6
+        ),
+    }
+
+    tex_path = (
+        Path(__file__).resolve().with_name("prime-power-residue-conservation.tex")
+    )
+    tex_text = tex_path.read_text(encoding="utf-8")
+    fig_match = re.search(
+        r"\\begin\{loglogaxis\}(.*?)\\label\{fig:class-iv-count\}",
+        tex_text,
+        flags=re.DOTALL,
+    )
+    assert fig_match is not None, "Could not locate fig:class-iv-count loglogaxis block"
+    fig_block = fig_match.group(1)
+    coord_blocks = re.findall(
+        r"coordinates\s*\{\s*(.*?)\s*\};", fig_block, flags=re.DOTALL
+    )
+    assert len(coord_blocks) == 2, (
+        f"Expected 2 coordinate series in fig:class-iv-count, got {len(coord_blocks)}"
+    )
+    tex_civ = [
+        (int(x), int(y)) for x, y in re.findall(r"\((\d+),\s*(\d+)\)", coord_blocks[0])
+    ]
+    tex_cmix = [
+        (int(x), int(y)) for x, y in re.findall(r"\((\d+),\s*(\d+)\)", coord_blocks[1])
+    ]
+    assert tex_civ == [(p["x"], p["c_iv"]) for p in points], (
+        "fig:class-iv-count C_iv coordinates out of sync with verifier!"
+    )
+    assert tex_cmix == [(p["x"], p["c_mix"]) for p in points], (
+        "fig:class-iv-count C_mix coordinates out of sync with verifier!"
     )
 
+    print(
+        "  PASS: Class (iv) counting up to 10^6 verified: "
+        f"C_iv(10^6)={cnt_iv} (A124240={cnt_a124240_iv}, mixed={cnt_mixed_iv}); "
+        "synced with fig:class-iv-count"
+    )
+    return {
+        "limit": limit,
+        "points": points,
+        "decade_log_slopes": decade_slopes,
+    }
 
-def verify_section_5() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[int]]:
+
+def verify_section_5() -> tuple[
+    list[dict[str, Any]], list[dict[str, Any]], list[int], dict[str, Any]
+]:
     print("=== Section 5: Radical CRT Criterion & p^2 q vs p^2 q^2 Collapse ===")
     bases = (2, 3, 5, 7, 10)
 
@@ -923,7 +1003,7 @@ def verify_section_5() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list
                 crt_checks += 1
 
     univ_seq_15 = verify_universal_lambda_sequence()
-    verify_class_iv_counting_1e6()
+    class_iv_summary = verify_class_iv_counting_1e6()
 
     powerful = gen_powerful(2_000, 1_200_000)
     powerful_big = gen_powerful(5_000, 6_000_000)
@@ -1101,7 +1181,7 @@ def verify_section_5() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list
         f"collapse checks, {p2q_band_checks} rational-band checks, "
         f"{p2q2_exact_checks} exact p^2 q^2 Fermat-quotient checks."
     )
-    return powerful_rows, p2q_rows, univ_seq_15
+    return powerful_rows, p2q_rows, univ_seq_15, class_iv_summary
 
 
 # ---------------------------------------------------------------------------
@@ -1475,20 +1555,26 @@ def verify_section_6() -> tuple[
 
 def build_search_manifest(
     search_records: dict[str, dict[str, Any]],
+    class_iv_counts: dict[str, Any],
 ) -> dict[str, Any]:
-    """Build canonical manifest of Wall-Sun-Sun and Lucas-Wieferich search hashes."""
+    """Build canonical manifest of Wall-Sun-Sun, Lucas-Wieferich, and class (iv) hashes."""
     searches_with_hashes: dict[str, dict[str, Any]] = {}
     for key, payload in search_records.items():
         searches_with_hashes[key] = {
             **payload,
             "sha256": canonical_sha256(payload),
         }
+    class_iv_with_hash = {
+        **class_iv_counts,
+        "sha256": canonical_sha256(class_iv_counts),
+    }
     return {
         "paper": "P12",
         "ceexp_version": "1.7.0",
         "scope": "Odd primes p <= 10000 coprime to Q * Delta",
         "searches": searches_with_hashes,
         "manifest_searches_sha256": canonical_sha256(searches_with_hashes),
+        "class_iv_counts": class_iv_with_hash,
     }
 
 
@@ -1567,7 +1653,7 @@ def main() -> None:
     verify_section_2()
     half_rows = verify_section_3()
     wieferich_rows = verify_section_4()
-    powerful_rows, p2q_rows, univ_seq_15 = verify_section_5()
+    powerful_rows, p2q_rows, univ_seq_15, class_iv_summary = verify_section_5()
     gl2_rows, near_wss_rows, search_records = verify_section_6()
 
     manifest = build_manifest(
@@ -1579,7 +1665,7 @@ def main() -> None:
         near_wss_rows=near_wss_rows,
         univ_seq_15=univ_seq_15,
     )
-    search_manifest = build_search_manifest(search_records)
+    search_manifest = build_search_manifest(search_records, class_iv_summary)
     if args.write_manifest:
         MANIFEST_PATH.write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n",

@@ -36,7 +36,7 @@ python3 scripts/bibcheck.py --online papers/prime-power-residue-conservation/pri
 ## Verification Metrics and Digests
 
 - **Environment:** `ceexp v1.7.0` (verification script is 100% pure Python 3 stdlib, zero external dependencies).
-- **Verifier runtime:** ~1.9s (exit code 0).
+- **Verifier runtime:** about 7s (under 8s, exit code 0).
 - **Compiled PDF (`prime-power-residue-conservation.pdf`, 20 pp., untracked build artifact):**
   `sha256: 766ac2547249c1ceed875b2a523bde86d9e45d1c4b941fbce8633af2ed60f6b5`
 - **Table manifest (`paper12_tables_manifest.json`):**

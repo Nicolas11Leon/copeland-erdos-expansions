@@ -6,6 +6,8 @@
 \usepackage{amssymb,amsmath,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
   pdftitle={Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients},
@@ -593,83 +595,72 @@ By Theorem~\ref{thm:radical-crt}(iii) ($k = 2$), universal invariance across all
 
 \begin{figure}[ht]
 \centering
-\setlength{\unitlength}{1mm}
-\begin{picture}(124,60)
-  % Axes
-  \put(16,10){\vector(1,0){103}}
-  \put(16,10){\vector(0,1){45}}
-  % X ticks and labels (0 to 10^6)
-  \put(16,9){\line(0,1){2}} \put(16,6){\makebox(0,0)[t]{\footnotesize $0$}}
-  \put(36,9){\line(0,1){2}} \put(36,6){\makebox(0,0)[t]{\footnotesize $2\times 10^5$}}
-  \put(56,9){\line(0,1){2}} \put(56,6){\makebox(0,0)[t]{\footnotesize $4\times 10^5$}}
-  \put(76,9){\line(0,1){2}} \put(76,6){\makebox(0,0)[t]{\footnotesize $6\times 10^5$}}
-  \put(96,9){\line(0,1){2}} \put(96,6){\makebox(0,0)[t]{\footnotesize $8\times 10^5$}}
-  \put(116,9){\line(0,1){2}} \put(116,6){\makebox(0,0)[t]{\footnotesize $10^6$}}
-  \put(66,1.5){\makebox(0,0)[b]{\small $x$}}
-  % Y ticks and labels (0 to 12000)
-  \put(15,10){\line(1,0){2}} \put(14,10){\makebox(0,0)[r]{\footnotesize $0$}}
-  \put(15,24){\line(1,0){2}} \put(14,24){\makebox(0,0)[r]{\footnotesize $4{,}000$}}
-  \put(15,38){\line(1,0){2}} \put(14,38){\makebox(0,0)[r]{\footnotesize $8{,}000$}}
-  \put(15,52){\line(1,0){2}} \put(14,52){\makebox(0,0)[r]{\footnotesize $12{,}000$}}
-  % Total class (iv) count C_(iv)(x) (filled circles)
-  \put(21.00,16.26){\circle*{1.5}}
-  \put(26.00,19.55){\circle*{1.5}}
-  \put(31.00,22.15){\circle*{1.5}}
-  \put(36.00,24.41){\circle*{1.5}}
-  \put(41.00,26.45){\circle*{1.5}}
-  \put(46.00,28.37){\circle*{1.5}}
-  \put(51.00,30.13){\circle*{1.5}}
-  \put(56.00,31.76){\circle*{1.5}}
-  \put(61.00,33.33){\circle*{1.5}}
-  \put(66.00,34.78){\circle*{1.5}}
-  \put(71.00,36.26){\circle*{1.5}}
-  \put(76.00,37.65){\circle*{1.5}}
-  \put(81.00,38.96){\circle*{1.5}}
-  \put(86.00,40.26){\circle*{1.5}}
-  \put(91.00,41.51){\circle*{1.5}}
-  \put(96.00,42.74){\circle*{1.5}}
-  \put(101.00,43.93){\circle*{1.5}}
-  \put(106.00,45.04){\circle*{1.5}}
-  \put(111.00,46.12){\circle*{1.5}}
-  \put(116.00,47.28){\circle*{1.5}}
-  % Mixed-term count C_mix(x) (open circles)
-  \put(21.00,13.48){\circle{1.5}}
-  \put(26.00,15.45){\circle{1.5}}
-  \put(31.00,16.96){\circle{1.5}}
-  \put(36.00,18.32){\circle{1.5}}
-  \put(41.00,19.55){\circle{1.5}}
-  \put(46.00,20.74){\circle{1.5}}
-  \put(51.00,21.81){\circle{1.5}}
-  \put(56.00,22.80){\circle{1.5}}
-  \put(61.00,23.77){\circle{1.5}}
-  \put(66.00,24.63){\circle{1.5}}
-  \put(71.00,25.59){\circle{1.5}}
-  \put(76.00,26.43){\circle{1.5}}
-  \put(81.00,27.22){\circle{1.5}}
-  \put(86.00,27.99){\circle{1.5}}
-  \put(91.00,28.78){\circle{1.5}}
-  \put(96.00,29.55){\circle{1.5}}
-  \put(101.00,30.28){\circle{1.5}}
-  \put(106.00,30.96){\circle{1.5}}
-  \put(111.00,31.60){\circle{1.5}}
-  \put(116.00,32.33){\circle{1.5}}
-  % Empirical fit c * x / (log x)^theta (c = 6223.8, theta = 5.05)
-  \qbezier(21.00,16.52)(26.00,19.80)(31.00,22.01)
-  \qbezier(31.00,22.01)(36.00,24.29)(41.00,26.19)
-  \qbezier(41.00,26.19)(46.00,28.11)(51.00,29.81)
-  \qbezier(51.00,29.81)(56.00,31.52)(61.00,33.08)
-  \qbezier(61.00,33.08)(66.00,34.65)(71.00,36.11)
-  \qbezier(71.00,36.11)(76.00,37.58)(81.00,38.97)
-  \qbezier(81.00,38.97)(86.00,40.35)(91.00,41.67)
-  \qbezier(91.00,41.67)(96.00,43.00)(101.00,44.27)
-  \qbezier(101.00,44.27)(106.00,45.54)(111.00,46.76)
-  \qbezier(111.00,46.76)(113.50,47.37)(116.00,47.97)
-  % Legend
-  \put(22,49){\circle*{1.5}} \put(25,49){\makebox(0,0)[l]{\footnotesize $C_{\mathrm{(iv)}}(x)$ (total, $10{,}652$ at $10^6$)}}
-  \put(22,44.5){\circle{1.5}} \put(25,44.5){\makebox(0,0)[l]{\footnotesize $C_{\mathrm{mix}}(x)$ (mixed, $6{,}380$ at $10^6$)}}
-  \put(20.5,40){\line(1,0){3.5}} \put(25,40){\makebox(0,0)[l]{\footnotesize Fit $6224\,x/(\log x)^{5.05}$}}
-\end{picture}
-\caption{Counting function $C_{\mathrm{(iv)}}(x)$ of class~(iv) moduli in Proposition~\ref{prop:lambda-seq} up to $x = 10^6$ (filled circles) together with the mixed-term subset $C_{\mathrm{mix}}(x)$ requiring both $n$ and $n-1$ (open circles) and the log-log fit $6224\,x/(\log x)^{5.05}$ (solid curve, within $\pm 1.9\%$ across $x \in [10^5, 10^6]$).}
+\begin{tikzpicture}
+\begin{loglogaxis}[
+  width=0.86\textwidth,
+  height=5.8cm,
+  xlabel={$x$ (log scale)},
+  ylabel={Count (log scale)},
+  xmin=80, xmax=1300000,
+  ymin=4, ymax=18000,
+  grid=major,
+  grid style={dotted, gray!50},
+  legend pos=north west,
+  legend style={font=\scriptsize, draw=gray!60, fill=white, fill opacity=0.9}
+]
+\addplot[thick, blue!75!black, mark=*, mark size=1.7pt] coordinates {
+  (100, 22)
+  (200, 43)
+  (500, 85)
+  (1000, 139)
+  (2000, 228)
+  (5000, 426)
+  (10000, 663)
+  (20000, 1020)
+  (50000, 1789)
+  (100000, 2730)
+  (150000, 3471)
+  (200000, 4117)
+  (250000, 4699)
+  (300000, 5248)
+  (400000, 6217)
+  (500000, 7081)
+  (600000, 7900)
+  (750000, 9002)
+  (800000, 9354)
+  (1000000, 10652)
+};
+\addlegendentry{$C_{\mathrm{(iv)}}(x)$ (total, $10{,}652$ at $10^6$)}
+
+\addplot[thick, teal!75!black, mark=o, mark size=1.7pt] coordinates {
+  (100, 6)
+  (200, 16)
+  (500, 34)
+  (1000, 61)
+  (2000, 108)
+  (5000, 215)
+  (10000, 347)
+  (20000, 548)
+  (50000, 994)
+  (100000, 1557)
+  (150000, 1989)
+  (200000, 2376)
+  (250000, 2728)
+  (300000, 3068)
+  (400000, 3657)
+  (500000, 4179)
+  (600000, 4693)
+  (750000, 5365)
+  (800000, 5586)
+  (1000000, 6380)
+};
+\addlegendentry{$C_{\mathrm{mix}}(x)$ (mixed, $6{,}380$ at $10^6$)}
+
+\addplot[thick, dashed, red!75!black, domain=100000:1000000, samples=25] {6223.8 * x / (ln(x)^5.05)};
+\addlegendentry{Fit $6224\,x/(\log x)^{5.05}$ on $[10^5, 10^6]$}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Log-log plot of the counting function $C_{\mathrm{(iv)}}(x)$ of class~(iv) moduli in Proposition~\ref{prop:lambda-seq} across $10^2 \le x \le 10^6$ (filled circles, $C_{\mathrm{(iv)}}(10^6) = 10{,}652$) together with the mixed-term subset $C_{\mathrm{mix}}(x)$ requiring both $n$ and $n-1$ (open circles, $C_{\mathrm{mix}}(10^6) = 6{,}380$) and the descriptive curve $6224\,x/(\log x)^{5.05}$ (empirical fit on $[10^5, 10^6]$; not an asymptotic claim; within $\pm 1.9\%$ across $[10^5, 10^6]$, rising to $4.1\%$ error at $x = 5 \times 10^4$). Decade log-log slopes $\Delta\log C_{\mathrm{(iv)}}/\Delta\log x$ are $0.678$ on $[10^3, 10^4]$, $0.615$ on $[10^4, 10^5]$, and $0.591$ on $[10^5, 10^6]$ (while the local fit slope $1 - 5.05/\log x \approx 0.60$ near $3 \times 10^5$).}
 \label{fig:class-iv-count}
 \end{figure}
 
@@ -955,7 +946,7 @@ $8623$ & inert ($-1$) & $8598$ & $25$ & $2.8992 \times 10^{-3}$ \\
 \section{Independent Verification Summary and Outlook}\label{sec:verification}
 % ===========================================================================
 
-All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in under $2\,\mathrm{s}$ (exit code~$0$) and cross-checking all table rows and canonical SHA-256 digests against \texttt{paper12\_tables\_manifest.json}. Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, the universal sequence $\{n : \lambda(n) \mid n(n-1)\}$ with full class separation up to $n \le 500$ (Proposition~\ref{prop:lambda-seq}), $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ (including $M_{3,-2}$ at $p = 83$ with $83^2 \mid U_{82}$, binary Lucas ladder parity, and the $p \in [10^6, 10^7]$ Lucas-vs.-matrix benchmark) across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
+All theorems and tables in Sections~\ref{sec:invariance}--\ref{sec:gl2} are verified independently by the standalone Python~3 standard-library script \texttt{verify\_prime\_power\_residues.py} (zero external or repository dependencies), completing in about $7\,\mathrm{s}$ (under $8\,\mathrm{s}$, exit code~$0$) and cross-checking all table rows and canonical SHA-256 digests against \texttt{paper12\_tables\_manifest.json}. Its suite checks $11{,}725$ coprime and $150$ divisible mod-$p^{r+1}$ invariance instances ($p \le 500$), $2{,}794$ exact valuations (Theorem~\ref{thm:invariance}(b)), and $663$ generalized Fermat products (Proposition~\ref{prop:gen-fermat}); $6{,}024$ half-exponent expansions (Table~\ref{tab:half-ks}); $6{,}024$ Vandermonde laws across $m \in \{2, 3, 4\}$, $302$ two-branch splits (Proposition~\ref{prop:b2-real}), and the $p \le 25{,}000$ Wieferich scan (Table~\ref{tab:wieferich}); $19{,}990$ radical-CRT checks, the universal sequence $\{n : \lambda(n) \mid n(n-1)\}$ with full class separation up to $n \le 500$ (Proposition~\ref{prop:lambda-seq}), $2{,}000$-term powerful/Achilles counts (Table~\ref{tab:powerful}), and $2{,}660$ exact $p^2 q$/$p^2 q^2$ identities (Table~\ref{tab:p2q-p2q2}); and $4{,}909$ prime-matrix pairs up to $p \le 10{,}000$ (including $M_{3,-2}$ at $p = 83$ with $83^2 \mid U_{82}$, binary Lucas ladder parity, and the $p \in [10^6, 10^7]$ Lucas-vs.-matrix benchmark) across the four companion families in Tables~\ref{tab:gl2-families}--\ref{tab:near-wss}.
 
 \subsection*{Outlook}
 Three natural extensions emerge directly from the machinery proved here:
