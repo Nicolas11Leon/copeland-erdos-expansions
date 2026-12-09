@@ -6,6 +6,10 @@
 \usepackage{amssymb,amsmath,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{xurl}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
 \expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do-}
 \hypersetup{
@@ -70,7 +74,7 @@ Building on Papers~1 and~6~\cite{LP26,LP26f}, we investigate coupled root remain
   \item When the fractional $d$-th roots $\{\sqrt[d]{n}\}$ drive unit-step cumulative-angle polygons in $\C$, why does $d = 2$ produce a tightly locked six-pointed star ($C_6$ symmetry), and what exact geometric law governs arbitrary degree $d \ge 2$?
 \end{enumerate}
 
-Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime under $10\,\mathrm{s}$).
+Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime $\approx 9$--$10\,\mathrm{s}$ on a laptop CPU).
 
 \part{Retrospective Sigma--Delta Duality and Class-I Hyperuniformity}
 
@@ -222,6 +226,53 @@ Setting $b = 1$ annihilates $(b-1)^2$ and leaves $\Var(W_L^{(1)}) = 1/6$ identic
 
 Empirically on $N = 100{,}000$ terms ($R = 1{,}000$ non-overlapping windows of length $L = 100$, Table~\ref{tab:sigmadelta}), all six driving sequences yield $\Var(W_{100}^{(1)}) \in [0.1594, 0.1739]$ (matching $1/6 \approx 0.1667$, with $\mathrm{SE} \approx 0.0062$), whereas at $b = 2$ all six sequences yield $\Var(W_{100}^{(2)}) \in [8.13, 8.86]$ with $\mathrm{SE} \in [0.37, 0.42]$ (all within $1.5\,\mathrm{SE}$ of $100/12 + 1/3 \approx 8.67$), and low-frequency spectral exponents $\alpha \in [1.9317, 2.1021]$ ($N_{\mathrm{fft}} = 65{,}536$).
 
+To resolve the low-frequency $\omega \to 0^+$ regime directly without single-periodogram variance, Figure~\ref{fig:welch-psd} displays the Hann-windowed Welch power spectral density ($47$ segments of length $4{,}096$ with $50\%$ overlap, averaged into $20$ log-spaced bins) for $b = 1$ under $\{\sqrt{p_k}\}$ and $\{k\varphi\}$ ($\{k\varphi\} = \{k\varphi^{-1}\}$). Both deterministic driving sequences track the exact spectrum $S_e(\omega) = (1 - \cos\omega)/6 \sim \omega^2/12$ across more than six decades of spectral power ($R^2_{\log} = 0.999766$, $\alpha = 2.0060$ for $\{\sqrt{p_k}\}$; $R^2_{\log} = 0.999555$, $\alpha = 1.9615$ for $\{k\varphi\}$). This matches the classical first-order $\Sigma\Delta$ quantization noise spectrum of Gray~\cite{Gr90} and Daubechies--DeVore~\cite{DD03}: when the quantizer error is modeled as white noise of variance $\Delta^2/12$ ($\Delta = 1$), the noise-transfer filter $(1 - z^{-1})$ yields $S_e(\omega) = \frac{1}{6}(1-\cos\omega) \sim \frac{1}{12}\omega^2$ (whereas $k$-th order $\Sigma\Delta$ loops~\cite{Gr90,DD03} produce $\omega^{2k}$ shaping). In oversampled bandlimited reconstruction~\cite{DD03}, this $\omega^2$ suppression in $[0, \pi/\lambda]$ produces $O(\lambda^{-3/2})$ $L^2$ error; in the present arithmetic setting, the same spectral null at $\omega = 0$ manifests in real space as Class-I hyperuniformity $\Var(W_L^{(1)}) = 1/6 = O(1)$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[
+  width=0.84\textwidth,
+  height=5.6cm,
+  xlabel={Angular frequency $\omega$},
+  ylabel={Power spectral density $S_e(\omega)$},
+  xmin=0.0012, xmax=3.5,
+  ymin=1e-7, ymax=0.6,
+  grid=both,
+  minor grid style={gray!15},
+  major grid style={gray!30},
+  legend pos=north west,
+  legend style={font=\footnotesize, draw=gray!50, fill=white, fill opacity=0.85, text opacity=1},
+  tick label style={font=\footnotesize},
+  label style={font=\small}
+]
+\addplot[black, thick, domain=0.0014:3.14159, samples=120] {(1 - cos(deg(x)))/6};
+\addlegendentry{Theory $S_e(\omega) = (1 - \cos\omega)/6$}
+\addplot[blue!75!black, only marks, mark=o, mark size=2pt] coordinates {
+  (0.001534,2.136692e-07) (0.003068,6.983957e-07) (0.004602,1.496127e-06)
+  (0.006136,3.419151e-06) (0.008437,6.464475e-06) (0.012272,1.162927e-05)
+  (0.018408,3.209599e-05) (0.027612,6.1933e-05) (0.039884,0.0001393445)
+  (0.058291,0.0002858159) (0.085903,0.0006208819) (0.125786,0.001346354)
+  (0.184078,0.002931348) (0.269214,0.006081252) (0.393466,0.01293743)
+  (0.575243,0.02633313) (0.842922,0.05685461) (1.234855,0.1125718)
+  (1.807796,0.2039567) (2.64535,0.3079777)
+};
+\addlegendentry{$\{\sqrt{p_k}\}$ ($b=1$, $\alpha=2.0060$)}
+\addplot[red!75!black, only marks, mark=triangle, mark size=2.2pt] coordinates {
+  (0.001534,2.364509e-07) (0.003068,9.462665e-07) (0.004602,2.273828e-06)
+  (0.006136,3.312431e-06) (0.008437,6.146821e-06) (0.012272,1.358624e-05)
+  (0.018408,2.799421e-05) (0.027612,6.928511e-05) (0.039884,0.0001380939)
+  (0.058291,0.0002569531) (0.085903,0.0006445041) (0.125786,0.001350676)
+  (0.184078,0.002834132) (0.269214,0.005834634) (0.393466,0.01310327)
+  (0.575243,0.02718579) (0.842922,0.05611638) (1.234855,0.1140243)
+  (1.807796,0.2061268) (2.64535,0.3113346)
+};
+\addlegendentry{$\{k\varphi\}$ ($b=1$, $\alpha=1.9615$)}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Welch power spectral density of $e_k = c_k - u_k$ at $b = 1$ ($N = 100{,}000$, $47$ Hann-windowed segments of length $4{,}096$ with $50\%$ overlap, $20$ log-spaced bins; deterministic data in \texttt{paper9\_data\_manifest.json}). Both $\{\sqrt{p_k}\}$ ($R^2_{\log} = 0.999766$) and $\{k\varphi\}$ ($R^2_{\log} = 0.999555$) follow $S_e(\omega) = (1 - \cos\omega)/6 \sim \omega^2/12$ across six decades.}\label{fig:welch-psd}
+\end{figure}
+
 \begin{proposition}[Interval certification of $\Lambda_2(\PP)$ via \texttt{ceexp}]\label{prop:lambda2}
 Define the prime-root carry-generating constant $\Lambda_2(\PP) := \sum_{j=1}^\infty \{\sqrt{p_j}\} 2^{-j} = \sum_{j=1}^\infty c_j^{(2)} 2^{-j}$ ($r_0 = 0$). For every truncation $M \ge 1$, let $S_M := \sum_{j=1}^M c_j^{(2)} 2^{-j}$. Then $\Lambda_2(\PP)$ satisfies the sharp rational enclosure
 \begin{equation}\label{eq:lambda-bracket}
@@ -369,7 +420,7 @@ The cycle sum $Z_{\mathrm{cyc}}^{(d)}$ is strictly non-zero in the following two
     \bigl|Z_{\mathrm{cyc}}^{(2^a - 1)}\bigr| = 2\sin\!\left(\frac{\pi}{2^a}\right) > 0 \qquad (d = 3, 7, 15, 31, \dots).
   \end{equation}
 \end{enumerate}
-Furthermore, using \texttt{ceexp.\allowbreak{}algebraic} (\texttt{IntPolynomial} and \texttt{certify\_\allowbreak{}algebraic})~\cite{LP26sw}, the continued-fraction expansions of $|Z_{\mathrm{cyc}}^{(3)}| = \sqrt{2}$ ($x^2 - 2$, $101$ terms), $|Z_{\mathrm{cyc}}^{(5)}| = \sqrt{3}$ ($x^2 - 3$, $134$ terms), and $|Z_{\mathrm{cyc}}^{(7)}| = \sqrt{2 - \sqrt{2}}$ ($x^4 - 4x^2 + 2$, $79$ terms) are formally certified to $256$-bit isolating precision and archived in \texttt{paper9\_\allowbreak{}certificates.json}.
+Furthermore, using \path{ceexp.algebraic} (\path{IntPolynomial} and \path{certify_algebraic})~\cite{LP26sw}, the continued-fraction expansions of $|Z_{\mathrm{cyc}}^{(3)}| = \sqrt{2}$ ($x^2 - 2$, $101$ terms), $|Z_{\mathrm{cyc}}^{(5)}| = \sqrt{3}$ ($x^2 - 3$, $134$ terms), and $|Z_{\mathrm{cyc}}^{(7)}| = \sqrt{2 - \sqrt{2}}$ ($x^4 - 4x^2 + 2$, $79$ terms) are formally certified to $256$-bit isolating precision and archived in \path{paper9_certificates.json}.
 \end{proposition}
 
 \begin{proof}
@@ -384,7 +435,7 @@ because the inner character sum equals $q$ at $t = 0$ and $0$ for $1 \le t \le q
 For~(2), $n = 2^a$ ($a \ge 2$) has $u = 1$ and $R = 2$, so Theorem~\ref{thm:trichotomy}(1) gives $M_d = 2$. Since $\Phi_d(0) = 0$ and $\Phi_d(1) \equiv -2^{-a} - 1/2 \equiv 1/2 - 2^{-a} \pmod 1$, we obtain $e^{2\pi i \Phi_d(1)} = -e^{-2\pi i / 2^a}$, giving $Z_{\mathrm{cyc}}^{(2^a-1)} = 1 - e^{-2\pi i / 2^a}$ and modulus $|1 - e^{-2\pi i / 2^a}| = 2\sin(\pi/2^a) > 0$ since $0 < \pi/2^a \le \pi/4 < \pi$.
 \end{proof}
 
-Table~\ref{tab:stars} summarizes the classification for $d = 2, \dots, 8$ plus the smallest Carmichael regularity example $d = 560$ ($n = 561 = 3 \cdot 11 \cdot 17$, producing a regular $C_{1122}$ star $\{1122/559\}$), all verified in \texttt{verify\_paper9.py} alongside exact period and CRT checks through $d = 60$, non-vanishing $|Z_{\mathrm{cyc}}^{(d)}| > 0$ for all odd $3 \le d \le 999$ (minimum $2\sin(\pi/512) \approx 0.012272$ at $d = 511$), and closed-form checks for $53$ odd primes $q \le 251$ and $2 \le a \le 10$.
+Table~\ref{tab:stars} summarizes the classification for $d = 2, \dots, 8$ plus the smallest Carmichael regularity example $d = 560$ ($n = 561 = 3 \cdot 11 \cdot 17$, producing a regular $C_{1122}$ star $\{1122/559\}$), all verified in \texttt{verify\_paper9.py} alongside exact period and CRT checks through $d = 60$, non-vanishing $|Z_{\mathrm{cyc}}^{(d)}| > 0$ for all odd $3 \le d \le 2001$ (minimum $2\sin(\pi/1024) \approx 0.006136$ at $d = 1023$), and closed-form checks for $53$ odd primes $q \le 251$ and $2 \le a \le 10$.
 
 \begin{table}[ht]
 \centering
@@ -459,11 +510,11 @@ In \texttt{verify\_paper9.py}, Theorem~\ref{thm:zeta-lock} is verified to machin
 \section{Reproducibility}\label{sec:repro}
 % ===========================================================================
 
-All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT factorizations, odd-$d$ non-vanishing checks ($3 \le d \le 999$), Korselt--Carmichael boundary checks ($d = 560$), polygon harmonic audits, float64-trap demonstrations, deterministic data provenance (\texttt{paper9\_data\_manifest.json}), and strict-maximal \texttt{ceexp}~\cite{LP26sw} interval and algebraic certificates (\texttt{paper9\_certificates.json}) of $\Lambda_2(\PP)$ and $|Z_{\mathrm{cyc}}^{(d)}|$ are verified in \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} via:
+All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT factorizations, odd-$d$ non-vanishing checks ($3 \le d \le 2001$), Korselt--Carmichael boundary checks ($d = 560$), polygon harmonic audits, float64-trap demonstrations, Welch spectral audits, deterministic data provenance (\texttt{paper9\_data\_manifest.json}), and strict-maximal \texttt{ceexp}~\cite{LP26sw} interval and algebraic certificates (\texttt{paper9\_certificates.json}) of $\Lambda_2(\PP)$ and $|Z_{\mathrm{cyc}}^{(d)}|$ are verified in \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} via:
 \begin{center}
   \small\texttt{PYTHONPATH=src python3 }\nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py}
 \end{center}
-which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in under $10\,\mathrm{s}$ with zero external dependencies.
+which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in about $9$--$10\,\mathrm{s}$ on a laptop CPU with zero external dependencies.
 
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts. All mathematical conjectures, proofs, certified interval computations, and scientific conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
