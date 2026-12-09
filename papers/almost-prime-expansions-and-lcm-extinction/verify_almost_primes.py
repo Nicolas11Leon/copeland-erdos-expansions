@@ -904,6 +904,7 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         assert vp == 0 and cp[0] == 1
         ve, ce = 1, cp[1:]
         vr2, cr2 = _series_inv(ve, ce, len(ce))
+        assert vr2 == -1
         assert cr2[1] == pred_c and cr2[2] == pred_g
         if j_step == 4:
             assert (pred_c, pred_g) == (1048, 543958)

@@ -505,24 +505,25 @@ We now resolve the persistence question for the linear Engel cascade on $\SE_b$ 
 derived from $\SE_b = \sum_{i=1}^N S_i x^i + \theta_N x^N$ ($\theta_N \in (0, 1)$), which determines $u_j(x)$ identically up to order $x^{N - j - 1}$.
 
 \begin{lemma}[Positivity Propagation for Engel Remainders]\label{lem:positivity-prop}
-If $u_j(x)$ has all non-negative Taylor coefficients with $\gamma_j > 0$ and $c_j \ge 0$, then for all sufficiently large $b$:
+If $u_j(x) \in \Z_{\ge 0}[[x]]$ has all non-negative integer Taylor coefficients with $\gamma_j > 0$ and $c_j \in \Z_{\ge 0}$, then for all sufficiently large $b$:
 \begin{enumerate}
   \item $a_{j+1}(\SE_b) = 2b + c_j + 1$, and $e_{j+1} = (1 - u_j(x))e_j$;
-  \item $u_{j+1}(x)$ also has all non-negative coefficients, with
+  \item $c_{j+1} \in \Z_{\ge 0}$ and $u_{j+1}(x) \in \Z_{\ge 0}[[x]]$ also have all non-negative integer coefficients, with
     \[
       c_{j+1} = c_j + 2\gamma_j, \qquad
       \gamma_{j+1} = 2\gamma_j^2 + (c_j + 1)\gamma_j + 2\delta_j \ge 2\gamma_j^2 > 0.
     \]
 \end{enumerate}
+Moreover, for each $m \ge 1$, the coefficient of $x^m$ in $u_{j+1}(x)$ is a polynomial with non-negative integer coefficients in $c_j$ and the coefficients of $u_j(x)$ of order at most $m+1$; hence if $c_j \in \Z_{\ge 0}$, $\gamma_j > 0$, and $u_j(x)$ has non-negative integer coefficients through order $M \ge 1$, then $c_{j+1} \in \Z_{\ge 0}$ and $u_{j+1}(x)$ has non-negative integer coefficients through order $M - 1$.
 \end{lemma}
 
 \begin{proof}
-By Lemma~\ref{lem:cascade}(2), $\gamma_j > 0$ gives $a_{j+1} = 2b + c_j + 1$ for large $b$. Hence $e_{j+1} = (a_{j+1} - 1/e_j)e_j = (1 - u_j)e_j$, so
+By Lemma~\ref{lem:cascade}(2), $\gamma_j > 0$ and $c_j \in \Z_{\ge 0}$ give $a_{j+1} = 2b + c_j + 1$ for large $b$. Hence $e_{j+1} = (a_{j+1} - 1/e_j)e_j = (1 - u_j)e_j$, so
 \[
   \frac{1}{e_{j+1}} = \left(\frac{2}{x} + c_j + u_j\right)\sum_{n \ge 0} u_j^n
   = \frac{2}{x} + (c_j + 2\gamma_j) + \bigl(2\gamma_j^2 + (c_j + 1)\gamma_j + 2\delta_j\bigr)x + \cdots.
 \]
-Since $u_j$ has non-negative coefficients and $c_j \ge 0$, every coefficient of the product is non-negative, giving $u_{j+1} \ge 0$, $c_{j+1} = c_j + 2\gamma_j$, and $\gamma_{j+1} = 2\gamma_j^2 + (c_j + 1)\gamma_j + 2\delta_j \ge 2\gamma_j^2$.
+Since $u_j \in \Z_{\ge 0}[[x]]$ and $c_j \in \Z_{\ge 0}$, every coefficient of the product is a non-negative integer, giving $c_{j+1} = c_j + 2\gamma_j \in \Z_{\ge 0}$, $u_{j+1} \in \Z_{\ge 0}[[x]]$, and $\gamma_{j+1} = 2\gamma_j^2 + (c_j + 1)\gamma_j + 2\delta_j \ge 2\gamma_j^2$. Furthermore, extracting the coefficient of $x^m$ ($m \ge 1$) in $\bigl(\frac{2}{x} + c_j + u_j\bigr)\sum_{n \ge 0} u_j^n$ involves only $c_j$ and the terms of $u_j$ up to $x^{m+1}$ (via the $2/x$ factor) combined with non-negative integer coefficients, which yields the truncated statement.
 \end{proof}
 
 As an immediate check on~\eqref{eq:se-engel-laurent}--\eqref{eq:se-engel-e5-laurent}, $(c_4, \gamma_4, \delta_4) = (36, 506, 6582)$ gives $\gamma_5 = 2\cdot 506^2 + 37\cdot 506 + 2\cdot 6582 = 543{,}958$.
