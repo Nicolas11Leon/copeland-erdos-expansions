@@ -70,7 +70,7 @@ Building on Papers~1 and~6~\cite{LP26,LP26f}, we investigate coupled root remain
   \item When the fractional $d$-th roots $\{\sqrt[d]{n}\}$ drive unit-step cumulative-angle polygons in $\C$, why does $d = 2$ produce a tightly locked six-pointed star ($C_6$ symmetry), and what exact geometric law governs arbitrary degree $d \ge 2$?
 \end{enumerate}
 
-Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime under $8\,\mathrm{s}$).
+Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime under $10\,\mathrm{s}$).
 
 \part{Retrospective Sigma--Delta Duality and Class-I Hyperuniformity}
 
@@ -369,7 +369,7 @@ The cycle sum $Z_{\mathrm{cyc}}^{(d)}$ is strictly non-zero in the following two
     \bigl|Z_{\mathrm{cyc}}^{(2^a - 1)}\bigr| = 2\sin\!\left(\frac{\pi}{2^a}\right) > 0 \qquad (d = 3, 7, 15, 31, \dots).
   \end{equation}
 \end{enumerate}
-Furthermore, using \texttt{ceexp.algebraic} (\texttt{IntPolynomial} and \texttt{certify\_algebraic})~\cite{LP26sw}, the continued-fraction expansions of $|Z_{\mathrm{cyc}}^{(3)}| = \sqrt{2}$ ($x^2 - 2$, $101$ terms), $|Z_{\mathrm{cyc}}^{(5)}| = \sqrt{3}$ ($x^2 - 3$, $134$ terms), and $|Z_{\mathrm{cyc}}^{(7)}| = \sqrt{2 - \sqrt{2}}$ ($x^4 - 4x^2 + 2$, $79$ terms) are formally certified to $256$-bit isolating precision and archived in \texttt{paper9\_certificates.json}.
+Furthermore, using \texttt{ceexp.\allowbreak{}algebraic} (\texttt{IntPolynomial} and \texttt{certify\_\allowbreak{}algebraic})~\cite{LP26sw}, the continued-fraction expansions of $|Z_{\mathrm{cyc}}^{(3)}| = \sqrt{2}$ ($x^2 - 2$, $101$ terms), $|Z_{\mathrm{cyc}}^{(5)}| = \sqrt{3}$ ($x^2 - 3$, $134$ terms), and $|Z_{\mathrm{cyc}}^{(7)}| = \sqrt{2 - \sqrt{2}}$ ($x^4 - 4x^2 + 2$, $79$ terms) are formally certified to $256$-bit isolating precision and archived in \texttt{paper9\_\allowbreak{}certificates.json}.
 \end{proposition}
 
 \begin{proof}
@@ -463,7 +463,7 @@ All exact theorems, polynomial identities, $2 \le d \le 60$ period and CRT facto
 \begin{center}
   \small\texttt{PYTHONPATH=src python3 }\nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py}
 \end{center}
-which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in under $8\,\mathrm{s}$ with zero external dependencies.
+which executes cleanly under both pure-Python \texttt{stdlib} and optional \texttt{gmpy2} backends in under $10\,\mathrm{s}$ with zero external dependencies.
 
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts. All mathematical conjectures, proofs, certified interval computations, and scientific conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
