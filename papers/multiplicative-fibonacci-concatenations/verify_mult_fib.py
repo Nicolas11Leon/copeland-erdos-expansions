@@ -1011,12 +1011,30 @@ def check_10_audit_round_two() -> dict[str, object]:
                 lm = compute_constants(2, 3, 2**a_ * 3**c_ * m)["lams"]
                 assert lm[2] != 0 and lm[3] != 0  # type: ignore[index]
 
-    # 10f. Effective N_0 for 23 triples
+    # 10f. Effective N_0 for 23 triples (exact for k <= 40, certified for k > 40 via Binet tail)
     n0_table = {}
     for triple, expected in N0_EXPECTED.items():
         got = effective_n0(*triple)
         assert got == expected, (triple, got, expected)
-        n0_table["%d,%d;%d" % triple] = got
+        assert got <= 26, (triple, got)
+        m1, m2, b = triple
+        cc = compute_constants(m1, m2, b)
+        fb, f1, f2 = prime_factors(b), prime_factors(m1), prime_factors(m2)
+        l1, l2 = math.log(m1, b), math.log(m2, b)
+        kappa = (PHI**-2 * l1 + PHI**-1 * l2) / math.sqrt(5.0)
+        lams_t: dict[int, float] = cc["lams"]  # type: ignore[assignment]
+        for r, lam in lams_t.items():
+            er, ar, cr = fb.get(r, 0), f1.get(r, 0), f2.get(r, 0)
+            err_binet = (
+                abs(er * l1 - ar * PHI**2) * PHI**-33
+                + abs(er * l2 - cr * PHI**2) * PHI**-34
+            ) / math.sqrt(5.0)
+            if lam > 0:
+                assert lam * kappa * PHI**35 - err_binet >= er + 1, (triple, r)
+            else:
+                assert lam * kappa * PHI**34 + er + 2.0 * err_binet < 0, (triple, r)
+        n0_table[f"{triple[0]},{triple[1]};{triple[2]}"] = got
+    assert abs(18 ** (3.0 / (2.0 * math.sqrt(5.0) - 3.0)) - 361.4629) < 1e-4
     manifest["N0"] = n0_table
     print(
         f"  PASS: a_863 has 72 digits and R_18 = p_862/q_862; 27a identities; b = 12, 90, 180 optimal; "

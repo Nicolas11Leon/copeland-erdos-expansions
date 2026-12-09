@@ -44,21 +44,21 @@
 \begin{document}
 
 \begin{abstract}
-Given integers $m_1, m_2, b \ge 2$, let $(m_k)_{k \ge 1}$ be the multiplicative Fibonacci sequence $m_k = m_{k-1} m_{k-2} = m_1^{F_{k-2}} m_2^{F_{k-1}}$ ($F_{-1}=1, F_0=0, F_1=1$), and define its base-$b$ concatenation constant
+Given integers $m_1, m_2, b \ge 2$, let $m_k = m_{k-1} m_{k-2}$ be the multiplicative Fibonacci sequence and define
 \[
   x_b(m_1, m_2) := 0.\,d_b(m_1)\,d_b(m_2)\,d_b(m_3)\dots_{(b)} = \sum_{k=1}^{\infty} \frac{m_k}{b^{S_k}},
   \qquad S_k = \sum_{j=1}^k (\lfloor \log_b m_j \rfloor + 1).
 \]
-We establish a complete three-tier Diophantine theory for $x_b(m_1, m_2)$ governed by a single explicit denominator-growth constant $c_D(m_1, m_2; b) \in [\phi^{-1}, 1]$, where $\phi = (1+\sqrt{5})/2$:
-(1) whenever $(m_1, m_2)$ are not both integer powers of $b$, a unified telescoping rational family $R_n = P_n/Q_n$ collapses four (or five) consecutive concatenation terms at once, admits an exact prime-by-prime reduced denominator factorization with $\gcd(\widetilde{M}_n, \text{num}) = 1$, and proves unconditional irrationality across all bases;
-(2) whenever $\gcd(m_1 m_2, b) > 1$, we have $c_D < 1$ strictly and the $b$-smooth partial sums prove unconditional transcendence via Ridout's theorem (including decimal constants such as $x_{10}(2, 3)$ and $x_{100}(2, 3)$), although plain partial sums can never exceed exponent $\phi < 2$;
-(3) whenever $c_D(m_1, m_2; b) < \frac{3}{2\sqrt{5}} \approx 0.670820$, the telescoping family $R_n$ breaks the Dirichlet barrier unconditionally, yielding
+We establish a three-tier Diophantine theory for $x_b(m_1, m_2)$ governed by an explicit denominator-growth constant $c_D(m_1, m_2; b) \in [\phi^{-1}, 1]$ ($\phi = (1+\sqrt{5})/2$):
+(1) whenever $(m_1, m_2)$ are not both powers of $b$, a four- or five-term telescoping rational family $R_n = P_n/Q_n$ admits an exact prime-by-prime reduced denominator factorization and proves unconditional irrationality across all bases;
+(2) whenever $\gcd(m_1 m_2, b) > 1$, we have $c_D < 1$ and $b$-smooth partial sums prove unconditional transcendence via Ridout's theorem;
+(3) whenever $c_D < \frac{3}{2\sqrt{5}} \approx 0.670820$, the family $R_n$ breaks the Dirichlet barrier unconditionally, yielding
 \[
   \mu\bigl(x_b(m_1, m_2)\bigr) \ge \frac{3}{\sqrt{5}\, c_D(m_1, m_2; b)} > 2
 \]
-(up to $\frac{3\phi}{\sqrt{5}} \approx 2.17082$, and $\frac{3}{2 c_D} \le \frac{3\phi}{2} \approx 2.42705$ along consecutive wrap-around steps), proving transcendence via Roth's theorem alone and proving that $R_n$ are literal continued-fraction convergents followed by super-exponentially growing giant partial quotients.
+(and $\frac{3}{2 c_D}$ along consecutive wrap-around steps), proving Roth transcendence and showing that $R_n$ are continued-fraction convergents followed by giant partial quotients.
 
-We classify all five Roth-transcendental regimes---optimal partial cancellation ($c_D = \phi^{-1}$), $q$-extinct single-prime extinction (archetype $x_{60}(2, 3)$, with zero trailing zeros, a $14$-term pure unit-fraction prefix, and $\mu \ge 2.14828$), mirror $p$-extinct single-prime extinction (archetype $x_{666}(2, 3)$, with $\mu \ge 2.16892$), double-prime extinction (e.g.\ $x_{3006}(2, 3)$ and $x_{4518}(2, 3)$), and single-prime-dividing-$b$ bases exceeding the sharp threshold $m_2 > m_1^{3\phi - 1}$ (including prime bases such as $x_{17}(2, 17)$ and zero-trailing-zero decimal constants $x_{10}(3, 5^t)$ for $t \ge 3$, contrasted with provable failure for $x_{10}(3, 2^t)$)---exhausting all $(\alpha, \beta \ge 1)$ distinct-prime bases unconditionally. Secondary complementary and nested-mediant convergent families account to the exact integer for every partial quotient exceeding $10^3$ in the certified continued fraction of $x_{60}(2, 3)$ (reaching $199$ decimal digits at $a_{643}$ and $72$ digits at the complementary step $a_{863}$), verified independently and cross-checked with \texttt{ceexp}.
+We classify all five Roth-transcendental regimes---optimal partial cancellation, $q$-extinct, mirror $p$-extinct, double-prime extinction, and single-prime-dividing-$b$ bases with $m_2 > m_1^{3\phi - 1}$---exhausting all $(\alpha, \beta \ge 1)$ distinct-prime bases. Secondary complementary and nested-mediant convergents account to the exact integer for every partial quotient $> 10^3$ in the certified continued fraction of $x_{60}(2, 3)$ (up to $199$ digits at $a_{643}$), verified independently and with \texttt{ceexp}.
 \end{abstract}
 
 \maketitle
@@ -390,11 +390,21 @@ Fix integers $m_1, m_2, b \ge 2$, let $\mathcal{P}_+$, $\mathcal{P}_-$, and $C_r
 \end{theorem}
 
 \begin{proof}
-By Lemma~\ref{lem:asymptotics-lambda}, $v_r(w_k) = \lambda_r L_k + O(1)$ and $v_r(T_k) = -\lambda_r S_k + O(k)$ with $\lambda_r \neq 0$ for all $r \mid b m_1 m_2$. Choose $N_0 \ge 6$ large enough that for all $k \ge N_0 - 5$:
+By Lemma~\ref{lem:asymptotics-lambda}, $v_r(w_k) = \lambda_r L_k + O(1)$ and $v_r(T_k) = -\lambda_r S_k + O(k)$ with $\lambda_r \neq 0$ for all $r \mid b m_1 m_2$. Moreover, $u_{k+1} - u_k = v_r(m_1) F_{k-3} + v_r(m_2) F_{k-2} = u_{k-1}$ gives the exact identity $v_r(T_{k+1}) - v_r(T_k) = -v_r(w_{k+1})$ ($k \ge 2$), while Binet's formula yields
+\begin{equation}\label{eq:vwk-binet}
+  v_r(w_k) = \lambda_r \kappa \phi^k + e_r(1 - \theta_k) - \frac{(e_r \log_b m_1 - a_r \phi^2)\psi^{k-2} + (e_r \log_b m_2 - c_r \phi^2)\psi^{k-1}}{\sqrt{5}},
+\end{equation}
+where $\psi = -\phi^{-1}$, $a_r = v_r(m_1)$, $c_r = v_r(m_2)$, and $|\psi^{k-2}| = \phi^{-(k-2)}$. Choose $N_0 \ge 6$ large enough that for all $k \ge N_0 - 5$:
 \begin{itemize}
   \item for every $r \in \mathcal{P}_+$: $v_r(w_k) \ge e_r + 1$ (so $v_r(w_k) > e_r \ge 1$) and $v_r(T_k) < \min_{1 \le j < k} v_r(T_j) < 0$;
   \item for every $r \in \mathcal{P}_-$: $v_r(w_k) < 0$ is strictly decreasing in $k$ (so $v_r(\widetilde{w}_n) = v_r(w_{n-1}) + v_r(w_{n-2}) < v_r(w_{n-1}) < 0$ for all $n \ge N_0$).
 \end{itemize}
+In particular, if a finite check up to $k \le K_0$ ($K_0 \ge 35$) confirms $N_0 \le K_0$ and the explicit tail bounds
+\begin{equation}\label{eq:N0-tail}
+  \lambda_r \kappa \phi^{K_0 - 5} - E_r^{\mathrm{tail}} \ge e_r + 1 \quad (r \in \mathcal{P}_+), \qquad
+  \lambda_r \kappa \phi^{K_0 - 6} + e_r + 2 E_r^{\mathrm{tail}} < 0 \quad (r \in \mathcal{P}_-)
+\end{equation}
+hold with $E_r^{\mathrm{tail}} := \frac{|e_r \log_b m_1 - a_r \phi^2|\phi^{-(K_0 - 7)} + |e_r \log_b m_2 - c_r \phi^2|\phi^{-(K_0 - 6)}}{\sqrt{5}}$, then~\eqref{eq:vwk-binet} and $v_r(T_{k+1}) - v_r(T_k) = -v_r(w_{k+1})$ guarantee that both readiness conditions persist unconditionally for all $k > K_0$.
 Fix $n \ge N_0$.
 
 \emph{Proof of (1).} We inspect $v_r(M_n)$ for $M_n = \widetilde{w}_n + w_{n-1} - 1$:
@@ -572,7 +582,7 @@ Thus $\lambda_p > 0$ iff $b < (p^{\phi^2} q^{\phi^3})^\alpha$, and $\lambda_q > 
 \]
 Evaluating for $(p, q) = (2, 3)$ yields $c_D = 0.624518$ ($\mu \ge 2.14828$) at $b = 60$, $c_D = 0.644894$ ($\mu \ge 2.08040$) at $b = 84$, and $c_D = 0.663367$ ($\mu \ge 2.02247$) at $b = 120$.
 
-\emph{Regime (3): Double-prime extinction.} When $b > \max\bigl((p^{\phi^2} q^{\phi^3})^\alpha, (p^\phi q^{\phi^2})^\beta\bigr)$, both $\lambda_p < 0$ and $\lambda_q < 0$, so $v_p(T_k), v_q(T_k) \to +\infty$ and~\eqref{eq:cD-def} collapses to $c_D(p, q; b) = \frac{\ln M}{\ln b}$. The Roth condition~\eqref{eq:roth-threshold} becomes $\frac{\ln M}{\ln(p^\alpha q^\beta) + \ln M} < \frac{3}{2\sqrt{5}}$, equivalently $M < (p^\alpha q^\beta)^{\frac{3}{2\sqrt{5} - 3}}$. For $(p, q) = (2, 3)$ and $(\alpha, \beta) = (1, 2)$, we have $p^{\phi^2} q^{\phi^3} \approx 644.50$, $(p^\phi q^{\phi^2})^2 \approx 2967.51$ (so $18M > 2967.51 \iff M \ge 165$), and $18^{3/(2\sqrt{5} - 3)} \approx 361.40$ (so $M \le 361$). Counting integers $M \in [165, 361]$ coprime to $6$ yields exactly $66$ bases $b = 18M$ ($M = 167, 169, \dots, 361$), notably $b = 3006$ ($M = 167$, $\mu \ge 2.09933$) and $b = 4518$ ($M = 251$, $\mu \ge 2.04345$).
+\emph{Regime (3): Double-prime extinction.} When $b > \max\bigl((p^{\phi^2} q^{\phi^3})^\alpha, (p^\phi q^{\phi^2})^\beta\bigr)$, both $\lambda_p < 0$ and $\lambda_q < 0$, so $v_p(T_k), v_q(T_k) \to +\infty$ and~\eqref{eq:cD-def} collapses to $c_D(p, q; b) = \frac{\ln M}{\ln b}$. The Roth condition~\eqref{eq:roth-threshold} becomes $\frac{\ln M}{\ln(p^\alpha q^\beta) + \ln M} < \frac{3}{2\sqrt{5}}$, equivalently $M < (p^\alpha q^\beta)^{\frac{3}{2\sqrt{5} - 3}}$. For $(p, q) = (2, 3)$ and $(\alpha, \beta) = (1, 2)$, we have $p^{\phi^2} q^{\phi^3} \approx 644.50$, $(p^\phi q^{\phi^2})^2 \approx 2967.51$ (so $18M > 2967.51 \iff M \ge 165$), and $18^{3/(2\sqrt{5} - 3)} \approx 361.46$ (so $M \le 361$). Counting integers $M \in [165, 361]$ coprime to $6$ yields exactly $66$ bases $b = 18M$ ($M = 167, 169, \dots, 361$), notably $b = 3006$ ($M = 167$, $\mu \ge 2.09933$) and $b = 4518$ ($M = 251$, $\mu \ge 2.04345$).
 
 \emph{Regime (4): Single-prime-dividing-$b$ regime and base-$10$ asymmetry.} When $\gcd(m_1, b) = 1$, $\rad(m_2) \mid b$, and $\lambda_r > 0$ for all $r \mid m_2$, we have
 \[
@@ -610,7 +620,7 @@ For $(m_1, m_2, b) = (2, 3, 60)$, we have $\rho = \frac{\phi \ln 2 + \phi^2 \ln 
   \item $v_3(T_k) = F_{k-1} - S_k$ attains its global minimum $-3$ on $5 \le k \le 12$ (hence $C_3 = 3$), vanishes at $k = 14$ ($F_{13} = S_{14} = 233$), and is strictly positive for all $k \ge 15$ (reaching $v_3(T_{25}) = 1{,}082$). Because $v_2(T_k) < 0$ and $v_5(T_k) = -S_k < 0$ for all $k \ge 1$, the first $14$ terms $T_1, \dots, T_{14}$ are \emph{pure unit fractions} $1/D_k$ (e.g.\ $T_{14} = 2^{-322} 5^{-233}$).
   \item Theorem~\ref{thm:classification}(2) gives $c_D(2, 3; 60) = 1 - \frac{\ln 3}{\ln 60} - \frac{\ln 2}{\phi^2 \ln 2 + \phi^3 \ln 3} \approx 0.6245179903$, yielding unconditional $\mu(x_{60}(2, 3)) \ge \frac{3}{\sqrt{5}\, c_D} \approx 2.1482820468$ (and $\frac{3}{2 c_D} \approx 2.4018523457$ along consecutive $\delta_{n-1} = \delta_n = 0$ steps).
 \end{itemize}
-Table~\ref{tab:x60-n25} displays all ten wrap-around indices $9 \le n \le 25$ of $x_{60}(2, 3)$ (with exact reduced denominators $Q_n$ confirmed by Theorem~\ref{thm:exact-den}), showing monotonic convergence toward $2.14828$ (when $\delta_{n-1} = -1$, reaching $2.14780$ at $n = 25$) and $2.40185$ (when $\delta_{n-1} = 0$, reaching $2.39931$ at $n = 21$). Table~\ref{tab:regime-map} summarizes the five Roth-transcendental regimes in closed form, and Table~\ref{tab:regimes} compiles exact invariants together with the effective denominator threshold $N_0$ of Theorem~\ref{thm:exact-den} across $23$ representative triples spanning all five regimes, Ridout-only bases, and the coprime base $(3, 7, 10)$.
+Table~\ref{tab:x60-n25} displays all ten wrap-around indices $9 \le n \le 25$ of $x_{60}(2, 3)$ (with exact reduced denominators $Q_n$ confirmed by Theorem~\ref{thm:exact-den}), showing monotonic convergence toward $2.14828$ (when $\delta_{n-1} = -1$, reaching $2.14780$ at $n = 25$) and $2.40185$ (when $\delta_{n-1} = 0$, reaching $2.39931$ at $n = 21$). Table~\ref{tab:regime-map} summarizes the five Roth-transcendental regimes in closed form, and Table~\ref{tab:regimes} compiles exact invariants together with the effective denominator threshold $N_0$ of Theorem~\ref{thm:exact-den} across $23$ representative triples spanning all five regimes, Ridout-only bases, and the coprime base $(3, 7, 10)$; each $N_0 \le 26$ is verified exactly over $1 \le k \le 40$ and certified for all $k > 40$ by the tail bound~\eqref{eq:N0-tail} at $K_0 = 40$.
 
 \begin{table}[ht]
 \centering
@@ -792,7 +802,7 @@ Because $0 < \sum_{k=K+1}^{\infty} T_k < b^{-S_K}$ for every truncation order $K
 \]
 strictly brackets $x_b(m_1, m_2)$. Executing the Euclidean algorithm in parallel on $(N_K, b^{S_K})$ and $(N_K + 1, b^{S_K})$ certifies the maximal guaranteed prefix of regular continued-fraction partial quotients of $x_b(m_1, m_2)$.
 
-A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}). Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms).
+A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}). Across all $3{,}355$ certified terms, the largest empirical irrationality exponents $\mu_k^{\mathrm{emp}} := 2 + \frac{\ln a_{k+1}}{\ln q_k}$ are $\mu_{508}^{\mathrm{emp}} \approx 2.3804$ ($a_{509}$ of $122$ digits, $q_{508}$ of $320$ digits, matching $R_{16}$) and $\mu_{642}^{\mathrm{emp}} \approx 2.3853$ ($a_{643}$ of $199$ digits, $q_{642}$ of $515$ digits, matching $R_{17}$); both are consistent with the predicted $\delta_{n-1} = \delta_n = 0$ branch $\mu_0 = \frac{3}{2 c_D} \approx 2.40185$ and lie well above the unconditional lower bound $\mu_{-1} \approx 2.14828$. Proving unconditionally that $\mu(x_{60}(2, 3)) \ge 2.40185$, however, remains open, as it requires establishing that $\delta_{n-1} = \delta_n = 0$ occurs infinitely often (Open Problem~2). Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms).
 
 \begin{table}[ht]
 \centering
