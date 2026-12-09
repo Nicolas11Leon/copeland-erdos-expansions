@@ -773,9 +773,83 @@ class _CI:
         return (self.re * self.re + self.im * self.im).sqrt()
 
 
+def _tail_f_hi(r_val: Decimal, n_trunc: int = 149) -> Decimal:
+    """Outward-rounded upper bound on 2 * sum_{i >= n_trunc + 1} i^2 r^i."""
+    one_m_r = _DI_LO.subtract(Decimal(1), r_val)
+    r_pow = _DI_HI.power(r_val, n_trunc + 1)
+    n1 = Decimal(n_trunc + 1)
+    t1 = _DI_HI.divide(n1 * n1, one_m_r)
+    t2 = _DI_HI.divide(
+        _DI_HI.multiply(Decimal(2) * n1, r_val),
+        _DI_LO.multiply(one_m_r, one_m_r),
+    )
+    t3 = _DI_HI.divide(
+        _DI_HI.multiply(r_val, _DI_HI.add(Decimal(1), r_val)),
+        _DI_LO.power(one_m_r, 3),
+    )
+    total = _DI_HI.add(t1, _DI_HI.add(t2, t3))
+    return _DI_HI.multiply(Decimal(2), _DI_HI.multiply(r_pow, total))
+
+
+def _tail_df_hi(r_val: Decimal, n_trunc: int = 149) -> Decimal:
+    """Outward-rounded upper bound on 2 * sum_{i >= n_trunc + 1} i^3 r^{i - 1}."""
+    one_m_r = _DI_LO.subtract(Decimal(1), r_val)
+    r_pow = _DI_HI.power(r_val, n_trunc)
+    n1 = Decimal(n_trunc + 1)
+    t1 = _DI_HI.divide(n1**3, one_m_r)
+    t2 = _DI_HI.divide(
+        _DI_HI.multiply(Decimal(3) * (n1**2), r_val),
+        _DI_LO.power(one_m_r, 2),
+    )
+    t3 = _DI_HI.divide(
+        _DI_HI.multiply(
+            Decimal(3) * n1, _DI_HI.multiply(r_val, _DI_HI.add(Decimal(1), r_val))
+        ),
+        _DI_LO.power(one_m_r, 3),
+    )
+    num4 = _DI_HI.multiply(
+        r_val,
+        _DI_HI.add(
+            Decimal(1),
+            _DI_HI.add(_DI_HI.multiply(Decimal(4), r_val), _DI_HI.power(r_val, 2)),
+        ),
+    )
+    t4 = _DI_HI.divide(num4, _DI_LO.power(one_m_r, 4))
+    total = _DI_HI.add(_DI_HI.add(t1, t2), _DI_HI.add(t3, t4))
+    return _DI_HI.multiply(Decimal(2), _DI_HI.multiply(r_pow, total))
+
+
+def _verify_cauchy_tail_bounds(n_trunc: int = 149) -> None:
+    """Unit check comparing _tail_f_hi and _tail_df_hi against direct sums up to i = 10^4."""
+    ctx_lo = Context(prec=60, rounding=ROUND_FLOOR)
+    for r_str in ("0.08", "0.15", "0.25"):
+        r_val = Decimal(r_str)
+        r_pow_prev = ctx_lo.power(r_val, n_trunc)
+        sum_f = Decimal(0)
+        sum_df = Decimal(0)
+        for i in range(n_trunc + 1, 10_001):
+            r_pow_curr = ctx_lo.multiply(r_pow_prev, r_val)
+            sum_f = ctx_lo.add(sum_f, ctx_lo.multiply(Decimal(2 * i * i), r_pow_curr))
+            sum_df = ctx_lo.add(
+                sum_df, ctx_lo.multiply(Decimal(2 * i * i * i), r_pow_prev)
+            )
+            r_pow_prev = r_pow_curr
+        f_hi = _tail_f_hi(r_val, n_trunc=n_trunc)
+        df_hi = _tail_df_hi(r_val, n_trunc=n_trunc)
+        assert f_hi >= sum_f, f"_tail_f_hi underestimated direct sum at r={r_str}"
+        assert df_hi >= sum_df, f"_tail_df_hi underestimated direct sum at r={r_str}"
+        assert (f_hi - sum_f) / sum_f < Decimal("1e-40"), (
+            f"_tail_f_hi inaccurate at r={r_str}"
+        )
+        assert (df_hi - sum_df) / sum_df < Decimal("1e-40"), (
+            f"_tail_df_hi inaccurate at r={r_str}"
+        )
+
+
 def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
-    """Prove u_{4,m} > 0 for all m >= 144 via outward-rounded Cauchy & argument-principle bounds."""
+    """Prove u_{4,m} > 0 for all m >= 2 (and explicitly m = 144) via outward-rounded Cauchy & argument-principle bounds."""
     n_trunc = 149
+    _verify_cauchy_tail_bounds(n_trunc=n_trunc)
     r_rad = Decimal("0.15")
     r_di = _DI(r_rad, r_rad)
 
@@ -787,47 +861,15 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
         e_poly = _poly_mul([Fraction(2), c_coeff], e_poly)[1:]
         e_poly[0] -= Fraction(1)
     assert e_poly[0] == 0 and e_poly[1] == Fraction(1, 2) and e_poly[2] == Fraction(-9)
+    assert all((2 * c).denominator == 1 for c in e_poly)
 
     p_coeffs = [_DI.from_frac(c) for c in e_poly]
     dp_coeffs = [
         _DI.from_frac(c * m) for m, c in enumerate(e_poly) if m >= 1
     ]  # P'(x) = sum_{m>=1} m p_m x^{m-1}
 
-    # Explicit tail bound for F(x) - F_149(x) = sum_{i>=150} S_i x^i using S_i <= 2 p_i <= 2 i^2 (i >= 2):
-    # sum_{i>=N+1} i^2 r^i = r^{N+1} * ( (N+1)^2/(1-r) + 2(N+1)r/(1-r)^2 + r(1+r)/(1-r)^3 )
-    def _tail_f_hi(r_val: Decimal) -> Decimal:
-        one_m_r = _DI_LO.subtract(Decimal(1), r_val)
-        r_pow = _DI_HI.power(r_val, n_trunc + 1)
-        n1 = Decimal(n_trunc + 1)
-        t1 = _DI_HI.divide(n1 * n1, one_m_r)
-        t2 = _DI_HI.divide(Decimal(2) * n1 * r_val, _DI_LO.multiply(one_m_r, one_m_r))
-        t3 = _DI_HI.divide(
-            _DI_HI.multiply(r_val, _DI_HI.add(Decimal(1), r_val)),
-            _DI_LO.power(one_m_r, 3),
-        )
-        return _DI_HI.multiply(Decimal(2), _DI_HI.multiply(r_pow, t1 + t2 + t3))
-
-    def _tail_df_hi(r_val: Decimal) -> Decimal:
-        one_m_r = _DI_LO.subtract(Decimal(1), r_val)
-        r_pow = _DI_HI.power(r_val, n_trunc)
-        n1 = Decimal(n_trunc + 1)
-        t1 = _DI_HI.divide(n1**3, one_m_r)
-        t2 = _DI_HI.divide(Decimal(3) * (n1**2) * r_val, _DI_LO.power(one_m_r, 2))
-        t3 = _DI_HI.divide(
-            Decimal(3) * n1 * _DI_HI.power(r_val, 2), _DI_LO.power(one_m_r, 3)
-        )
-        num4 = _DI_HI.multiply(
-            r_val,
-            _DI_HI.add(
-                Decimal(1),
-                _DI_HI.add(_DI_HI.multiply(Decimal(4), r_val), _DI_HI.power(r_val, 2)),
-            ),
-        )
-        t4 = _DI_HI.divide(num4, _DI_LO.power(one_m_r, 4))
-        return _DI_HI.multiply(Decimal(2), _DI_HI.multiply(r_pow, t1 + t2 + t3 + t4))
-
     # |A(x)| on |x| = R: A(x) = (1-x)(2-2x)(2+5x)(2+9x) / (4 x^4)
-    r_tail_circle = _tail_f_hi(r_rad)
+    r_tail_circle = _tail_f_hi(r_rad, n_trunc=n_trunc)
     a_num_hi = (
         _DI_HI.add(Decimal(1), r_rad)
         * _DI_HI.add(Decimal(2), Decimal(2) * r_rad)
@@ -878,9 +920,14 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
         return c_acc + _DI(-rem_c, rem_c), s_acc + _DI(-rem_s, rem_s)
 
     def _cos_sin_box(th_lo: Decimal, th_hi: Decimal) -> tuple[_DI, _DI]:
+        assert Decimal(0) <= th_lo <= th_hi <= pi_iv.hi
         c_a, s_a = _trig_pt(th_lo)
         c_b, s_b = _trig_pt(th_hi)
-        cos_iv = _DI(c_b.lo, c_a.hi)  # cos is strictly decreasing on [0, pi]
+        cos_lo = c_b.lo
+        if th_hi >= pi_iv.lo:
+            cos_lo = Decimal(-1)
+        cos_hi = c_a.hi if th_hi < pi_iv.lo else max(c_a.hi, c_b.hi)
+        cos_iv = _DI(cos_lo, cos_hi)  # cos decreases on [0, pi]; -1 guards th_hi > pi
         if th_hi <= pi_half.lo:
             sin_iv = _DI(s_a.lo, s_b.hi)
         elif th_lo >= pi_half.hi:
@@ -914,6 +961,19 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
 
     # Check endpoints on real axis are negative: e_4(0.15) < 0 and e_4(-0.15) < 0
     assert e4_vals[0].re.hi < 0 and e4_vals[-1].re.hi < 0
+    # Verify angular radius of every box (including endpoint boxes) is strictly < pi / 2
+    for idx_b, w_b in enumerate(e4_vals):
+        dx = _DI_HI.subtract(w_b.re.hi, w_b.re.lo)
+        dy = _DI_HI.subtract(w_b.im.hi, w_b.im.lo)
+        rad_hi = _DI_HI.multiply(
+            Decimal("0.5"),
+            _DI_HI.sqrt(_DI_HI.add(_DI_HI.multiply(dx, dx), _DI_HI.multiply(dy, dy))),
+        )
+        abs_lo = w_b.abs_iv().lo
+        assert rad_hi < abs_lo, (
+            f"Box {idx_b} angular radius not < pi/2: rad_hi={rad_hi}, abs_lo={abs_lo}"
+        )
+        assert math.asin(float(_DI_HI.divide(rad_hi, abs_lo))) < math.pi / 2
     # Verify argument continuity between consecutive boxes (dot > 0 => |delta_arg| < pi/2) and total winding = +2pi on [0, pi]
     total_arg = 0.0
     for k in range(n_boxes - 1):
@@ -968,11 +1028,11 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
         * (_DI.from_int(2) + _DI.from_int(5) * x1_iv)
         * (_DI.from_int(2) + _DI.from_int(9) * x1_iv)
     )
-    # Numerator N(x) = 2(1-x)^2(2+5x)(2+9x) = 2(1-2x+x^2)(4+28x+45x^2) = 8 + 40x - 4x^2 - 124x^3 + 90x^4
+    # Numerator N(x) = 2(1-x)^2(2+5x)(2+9x) = 2(1-2x+x^2)(4+28x+45x^2) = 8 + 40x - 14x^2 - 124x^3 + 90x^4
     # A(x) = N(x) / (4x^4) => A'(x) = (x N'(x) - 4 N(x)) / (4 x^5)
     dnum_a = (
         _DI.from_int(40)
-        - _DI.from_int(8) * x1_iv
+        - _DI.from_int(28) * x1_iv
         - _DI.from_int(372) * x1_iv * x1_iv
         + _DI.from_int(360) * x1_iv * x1_iv * x1_iv
     )
@@ -1004,10 +1064,12 @@ def _verify_u4_cauchy_bound(sps150: list[int]) -> None:
         if g_abs > m_g_hi:
             m_g_hi = g_abs
 
-    # 6. Check Cauchy inequality at m = 144: |rho|_lo / x1_hi^145 > M_g_hi / R^144
-    lhs_144 = _DI_LO.divide(abs_rho_lo, _DI_HI.power(x1_hi, 145))
-    rhs_144 = _DI_HI.divide(m_g_hi, _DI_LO.power(r_rad, 144))
-    assert lhs_144 > rhs_144, f"Cauchy bound failed at m=144: {lhs_144} <= {rhs_144}"
+    # 6. Check Cauchy inequality at minimal order m = 2 (and m = 144): |rho|_lo / x1_hi^{m+1} > M_g_hi / R^m
+    assert x1_hi < r_rad
+    for m_check in (2, 144):
+        lhs_m = _DI_LO.divide(abs_rho_lo, _DI_HI.power(x1_hi, m_check + 1))
+        rhs_m = _DI_HI.divide(m_g_hi, _DI_LO.power(r_rad, m_check))
+        assert lhs_m > rhs_m, f"Cauchy bound failed at m={m_check}: {lhs_m} <= {rhs_m}"
 
 
 def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
@@ -1277,7 +1339,7 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     assert e_a7_pass[6] == 2 * 592_916_394_097 + 1_088_965, e_a7_pass
     assert cert(sps, 10**12 + 1, "engel", 7, 20)[6] == 2 * (10**12 + 1) + 1_088_965
 
-    # 3B4. Rigorous Cauchy-bound proof of u_{4,m} > 0 for all m >= 144 (pure stdlib Decimal intervals)
+    # 3B4. Rigorous Cauchy-bound proof of u_{4,m} > 0 for all m >= 2 (checked at m=2 and m=144; pure stdlib Decimal intervals)
     _verify_u4_cauchy_bound(sps150)
 
     # 3C. Modulo-12 Engel & Pierce sharp thresholds (with exact Taylor-shift proofs)

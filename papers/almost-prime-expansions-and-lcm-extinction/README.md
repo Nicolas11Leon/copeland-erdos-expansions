@@ -14,7 +14,7 @@ Unifies the base-$b$ concatenation constants $\mathrm{AP}_b^{(k)}$ of the $k$-al
 Run from repository root (`ceexp v1.7.0`):
 
 ```bash
-# Independent pure-Python oracle + ceexp dual-backend differential cross-check (~2.0s)
+# Independent pure-Python oracle + ceexp dual-backend differential cross-check (about 4 s)
 PYTHONPATH=src python3 papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py
 
 # Bibliography verification (offline strict & online Crossref/DataCite)
@@ -29,7 +29,7 @@ latexmk -c
 
 ## Artifacts & Checksums (`ceexp v1.7.0`)
 
-- **Verifier timing:** `1.98s` (8/8 suites passed, 0 failures; tested under `stdlib` and `ceexp._backend.force_stdlib()`).
+- **Verifier timing:** about `4 s` (`3.62s` under `gmpy2`, `3.70s` under `stdlib`; 8/8 suites passed, 0 failures; tested under `gmpy2` and `ceexp._backend.force_stdlib()`).
 - **`paper10_certificates.json` (36 `strict_maximal=True` certificates):**
   - SHA-256: `d59815072c20b9d40d82ff803c22acce274400d96e205dd06aaf5eedbe2ef171`
 - **Compiled PDF (`almost-prime-expansions-and-lcm-extinction.pdf`, 21 pp.):**
