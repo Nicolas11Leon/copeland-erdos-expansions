@@ -513,7 +513,7 @@ By Proposition~\ref{prop:gen-fermat}(a), $v_p(b^{p^r} - b) = \omega_p(b)$ for ev
 \end{proof}
 
 \subsection*{Exhaustive Verification up to \texorpdfstring{$p \le 25{,}000$}{p <= 25,000}}
-Table~\ref{tab:wieferich} records the exhaustive scan of Theorem~\ref{thm:wieferich-equiv} and Corollary~\ref{cor:m234} over all primes $p \le 25{,}000$ coprime to $b \in \{2, 3, 5, 7, 10\}$ (cf.~\cite{KR05}). All four operator criteria match the known Wieferich primes (including OEIS~A001220 for base~$2$ and OEIS~A014127 for base~$3$) one-to-one with zero false positives or misses, zero order-$3$ (super-Wieferich) solutions occur up to $25{,}000$, and every odd Wieferich prime exhibits the exact valuation jumps predicted by~\eqref{eq:wieferich-amp} — including the special $p = 3$ shift $v_3 = 1 + 2(2) = 5$ in the $m = 2$ law for $b = 10$ alongside $v_3 = 6, 8$ in the $m = 3, 4$ laws. Across the $302$ odd primes $p \le 2{,}000$, Proposition~\ref{prop:b2-real} partitions $N_2^{(-1)}(p^2) + N_2^{(1/2)}(p^2)$ cleanly into $155$ lower-branch primes and $147$ upper-branch primes.
+Table~\ref{tab:wieferich} records the exhaustive scan of Theorem~\ref{thm:wieferich-equiv} and Corollary~\ref{cor:m234} over all primes $p \le 25{,}000$ coprime to $b \in \{2, 3, 5, 7, 10\}$ (cf.~\cite{KR05}). All four operator criteria match the known Wieferich primes (including OEIS~\cite[A001220]{OEIS} for base~$2$ and OEIS~\cite[A014127]{OEIS} for base~$3$) one-to-one with zero false positives or misses, zero order-$3$ (super-Wieferich) solutions occur up to $25{,}000$, and every odd Wieferich prime exhibits the exact valuation jumps predicted by~\eqref{eq:wieferich-amp} — including the special $p = 3$ shift $v_3 = 1 + 2(2) = 5$ in the $m = 2$ law for $b = 10$ alongside $v_3 = 6, 8$ in the $m = 3, 4$ laws. Across the $302$ odd primes $p \le 2{,}000$, Proposition~\ref{prop:b2-real} partitions $N_2^{(-1)}(p^2) + N_2^{(1/2)}(p^2)$ cleanly into $155$ lower-branch primes and $147$ upper-branch primes.
 
 \begin{table}[ht]
 \centering
@@ -573,7 +573,7 @@ Part (a) is immediate from $p - 1 \mid p^{r(k-1)} - 1$. For (b), set $n = 2^{2a+
 \end{proof}
 
 \begin{proposition}[Universal invariance sequence $\{n : \lambda(n) \mid n(n-1)\}$]\label{prop:lambda-seq}
-By Theorem~\ref{thm:radical-crt} ($k = 2$, noting that $p \mid b$ holds unconditionally), a modulus $n \ge 2$ satisfies the universal invariance $N_b^{[2]}(n) = N_b(n)$ for \emph{every} integer base $b \ge 2$ if and only if $\lambda(n) \mid n(n - 1)$, where $\lambda(n)$ is the Carmichael exponent of $(\Z/n\Z)^\times$. This set partitions into four disjoint classes:
+By Theorem~\ref{thm:radical-crt} ($k = 2$, noting that primes $p \mid \gcd(n, b)$ impose no condition), a modulus $n \ge 2$ satisfies the universal invariance $N_b^{[2]}(n) = N_b(n)$ for \emph{every} integer base $b \ge 2$ if and only if $\lambda(n) \mid n(n - 1)$, where $\lambda(n)$ is the Carmichael exponent of $(\Z/n\Z)^\times$. This set partitions into four disjoint classes:
 \begin{enumerate}
   \item[(i)] all primes $p$ ($\lambda(p) = p - 1$);
   \item[(ii)] all proper prime powers $p^r$ ($r \ge 2$; $\lambda(p^r) \mid p^{r-1}(p-1)$ for odd $p$ and $\lambda(2^r) \mid 2^{r-1}$);
@@ -587,7 +587,7 @@ By Theorem~\ref{thm:radical-crt} ($k = 2$, noting that $p \mid b$ holds uncondit
 \end{proposition}
 
 \begin{proof}
-Classes (i)--(iii) are immediate from $\lambda(n) \mid n(n-1)$ and are pairwise disjoint. To prove that class (iv) is infinite, consider the explicit subfamily $n = 3 \cdot 2^a$ ($a \ge 1$). Since $\lambda(3) = 2$ and $\lambda(2^a) \mid 2^{a-1}$ for all $a \ge 2$ (with $\lambda(2) = 1$), we have $\lambda(3 \cdot 2^a) = \operatorname{lcm}(2, \lambda(2^a)) \mid 2^a \mid n$, so $\lambda(n) \mid n(n-1)$. Moreover, $n = 3 \cdot 2^a$ is even (hence not a Carmichael number, as every Carmichael number is odd) and has two distinct prime factors $2$ and $3$ (hence is not a prime power).
+By Theorem~\ref{thm:radical-crt}(iii) ($k = 2$), universal invariance across all $b \ge 2$ holds if and only if $\ord_p(b) \mid n(n-1)$ for every prime $p \mid n$ and every $b$ with $p \nmid b$. Taking $b$ to be a primitive root modulo $p$ ($\ord_p(b) = p - 1$) shows that this is equivalent to $(p - 1) \mid n(n - 1)$ for every $p \mid n$. For each $p^e \parallel n$, $\lambda(2^e) \mid 2^{e-1} \mid n$, while for odd $p$ the $p$-power part $p^{e-1}$ of $\lambda(p^e) = p^{e-1}(p - 1)$ divides $n$ and is coprime to $p - 1$; hence $\lambda(n) = \operatorname{lcm}_{p^e \parallel n} \lambda(p^e)$ divides $n(n-1)$ if and only if $(p-1) \mid n(n-1)$ for all $p \mid n$. Classes (i)--(iii) are immediate from $\lambda(n) \mid n(n-1)$ and are pairwise disjoint. To prove that class (iv) is infinite, consider the explicit subfamily $n = 3 \cdot 2^a$ ($a \ge 1$). Since $\lambda(3) = 2$ and $\lambda(2^a) \mid 2^{a-1}$ for all $a \ge 2$ (with $\lambda(2) = 1$), we have $\lambda(3 \cdot 2^a) = \operatorname{lcm}(2, \lambda(2^a)) \mid 2^a \mid n$, so $\lambda(n) \mid n(n-1)$. Moreover, $n = 3 \cdot 2^a$ is even (hence not a Carmichael number, as every Carmichael number is odd) and has two distinct prime factors $2$ and $3$ (hence is not a prime power).
 \end{proof}
 
 Theorem~\ref{thm:radical-crt} clarifies quantitatively why powerful numbers still display elevated $N_b^{[2]}(n) = N_b(n)$ equality rates compared to generic integers, and why Achilles numbers sit markedly lower. Table~\ref{tab:powerful} reports exact counts across the first $2{,}000$ powerful numbers ($n \in [4, 974{,}700]$) and the first $2{,}000$ Achilles numbers ($n \in [72, 4{,}255{,}443]$). Among the first $2{,}000$ powerful numbers, $234$ are prime powers (passing at $100\%$) and $1{,}766$ have at least two distinct prime factors. Removing prime powers (and other perfect powers) immediately drops the base-$2$ invariance rate from $1024/2000 = 51.20\%$ ($44.73\%$ on composite powerful numbers) to $755/2000 = 37.75\%$ on Achilles numbers. Notice also that for $b = 7$, $7 \mid 392$ makes $392$ pass automatically, shifting the minimal powerful counterexample to $484 = 2^2 \cdot 11^2$ ($\ord_{11}(7) = 10$, $5 \nmid 484 \cdot 483$) and the minimal Achilles counterexample to $675 = 3^3 \cdot 5^2$ ($\ord_5(7) = 4$, $4 \nmid 675 \cdot 674$).
@@ -962,6 +962,11 @@ R.~J.~McIntosh and E.~L.~Roettger,
 \emph{A search for Fibonacci--Wieferich and Wolstenholme primes},
 Math.\ Comp.\ \textbf{76} (2007), no.~260, 2087--2094.
 \doi{10.1090/s0025-5718-07-01955-2}
+
+\bibitem{OEIS}
+OEIS Foundation Inc.,
+\emph{The On-Line Encyclopedia of Integer Sequences},
+\url{https://oeis.org}.
 
 \bibitem{Ro19}
 S.~S.~Rout,
