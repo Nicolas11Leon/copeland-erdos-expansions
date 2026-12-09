@@ -805,6 +805,15 @@ def check_9_ceexp_dual_backend(
 
         max_a = max(oracle_pqs)
         max_idx = oracle_pqs.index(max_a)
+        cc_mu = compute_constants(m1, m2, b)
+        q_prev_m, q_curr_m = 1, 0
+        best_mu_k3, best_mu_idx = -1.0, -1
+        for k_m, a_km in enumerate(oracle_pqs[:-1]):
+            q_curr_m, q_prev_m = a_km * q_curr_m + q_prev_m, q_curr_m
+            if k_m >= 3:
+                mu_val = 2.0 + math.log(oracle_pqs[k_m + 1]) / math.log(q_curr_m)
+                if mu_val > best_mu_k3:
+                    best_mu_k3, best_mu_idx = mu_val, k_m
         rows.append(
             {
                 "constant": name,
@@ -813,6 +822,10 @@ def check_9_ceexp_dual_backend(
                 "b": b,
                 "K": k_terms,
                 "S_K": sk,
+                "mu_minus_1": round(float(cc_mu["mu_A"]), 5),  # type: ignore[arg-type]
+                "max_mu_emp_k3": round(best_mu_k3, 5),
+                "max_mu_emp_idx": best_mu_idx,
+                "mu_0": round(float(cc_mu["mu_B"]), 5),  # type: ignore[arg-type]
                 "certified_terms": len(oracle_pqs),
                 "max_pq_index": max_idx,
                 "max_pq_digits": len(str(max_a)),
@@ -936,6 +949,100 @@ def effective_n0(m1: int, m2: int, b: int, kmax: int = 40) -> int:
     return max(6, last_fail + 6)
 
 
+def wrap_around_frequencies_1m() -> dict[str, dict[str, object]]:
+    """Compute exact (delta_{n-1}, delta_n) = (0, 0) frequencies for x_60(2,3) up to n = 10^6."""
+    prec_bits = 702_000
+
+    def bs_atanh(m: int, n_terms: int) -> tuple[int, int]:
+        m2 = m * m
+
+        def rec(a: int, b_idx: int) -> tuple[int, int, int]:
+            if b_idx - a == 1:
+                return 1, m2, 2 * a + 1
+            mid = (a + b_idx) // 2
+            p1, q1, b1 = rec(a, mid)
+            p2, q2, b2 = rec(mid, b_idx)
+            return p1 * b2 * q2 + p2 * b1, q1 * q2, b1 * b2
+
+        p, q, b_den = rec(0, n_terms)
+        return p * m, b_den * q
+
+    vals = []
+    for m in (31, 49, 161):
+        n_terms = int(prec_bits / (2 * math.log2(m))) + 5
+        num, den = bs_atanh(m, n_terms)
+        vals.append((num << prec_bits) // den)
+    a1, a2, a3 = vals
+    ln2 = 14 * a1 + 10 * a2 + 6 * a3
+    ln3 = 22 * a1 + 16 * a2 + 10 * a3
+    ln5 = 32 * a1 + 24 * a2 + 14 * a3
+    ln60 = 2 * ln2 + ln3 + ln5
+
+    th_prev = (ln2 << prec_bits) // ln60
+    th_curr = (ln3 << prec_bits) // ln60
+
+    blk_size = 1000
+    f999, f1000, f1001 = 0, 1, 1
+    for _ in range(blk_size - 1):
+        f999, f1000, f1001 = f1000, f1001, f1000 + f1001
+
+    cur_bits = prec_bits
+    shift_per_block = 700
+    local_bits = 800
+    local_one = 1 << local_bits
+
+    exact_deltas = compute_sequence_data(2, 3, 60, 25, build_fractions=False)["delta"]
+    count_0 = 0
+    count_00 = 0
+    prev_delta = -1
+    min_margin = local_one
+    checkpoints = {10**2, 10**3, 10**4, 10**5, 10**6}
+    out: dict[str, dict[str, object]] = {}
+
+    n_idx = 2
+    for blk in range(1000):
+        sh = cur_bits - local_bits
+        lp = th_prev >> sh
+        lc = th_curr >> sh
+        for _ in range(blk_size):
+            n_idx += 1
+            s = lp + lc
+            margin = abs(s - local_one)
+            if margin < min_margin:
+                min_margin = margin
+            if s >= local_one:
+                d = 0
+                lp, lc = lc, s - local_one
+                count_0 += 1
+            else:
+                d = -1
+                lp, lc = lc, s
+            if n_idx <= 25:
+                assert d == exact_deltas[n_idx], (n_idx, d, exact_deltas[n_idx])  # type: ignore[index]
+            if n_idx >= 4 and prev_delta == 0 and d == 0:
+                count_00 += 1
+            prev_delta = d
+            if n_idx in checkpoints:
+                out[str(n_idx)] = {
+                    "count_0": count_0,
+                    "freq_0": round(count_0 / (n_idx - 2), 6),
+                    "count_00": count_00,
+                    "freq_00": round(count_00 / (n_idx - 3), 6),
+                }
+        if blk < 999:
+            mask = (1 << cur_bits) - 1
+            new_prev = (f999 * th_prev + f1000 * th_curr) & mask
+            new_curr = (f1000 * th_prev + f1001 * th_curr) & mask
+            th_prev = new_prev >> shift_per_block
+            th_curr = new_curr >> shift_per_block
+            cur_bits -= shift_per_block
+
+    assert min_margin > (1 << 50), (
+        f"Insufficient guard margin: {min_margin.bit_length()}"
+    )
+    return out
+
+
 def check_10_audit_round_two() -> dict[str, object]:
     """Verify the 72-digit a_863, 27*a identities, mirror Regime (5), Regime (1) labels, and N_0."""
     print("[Check 10] Audit round 2: a_863, 27*a identities, mirror Regime (5), N_0")
@@ -955,7 +1062,9 @@ def check_10_audit_round_two() -> dict[str, object]:
             mu_emp.append((2.0 + math.log(pqs[k + 1]) / math.log(q_curr), k))
     mu_emp.sort(reverse=True)
     assert [idx for _, idx in mu_emp[:2]] == [642, 508]
-    convs = oracle_convergents(pqs[:870])
+    assert abs(mu_emp[0][0] - 2.3853) < 5e-5
+    assert abs(mu_emp[1][0] - 2.3804) < 5e-5
+    convs = oracle_convergents(pqs[:1215])
     p862, q862 = convs[862]
     data = compute_sequence_data(2, 3, 60, 18, build_fractions=True)
     ts: list[Fraction] = data["T"]  # type: ignore[assignment]
@@ -970,6 +1079,24 @@ def check_10_audit_round_two() -> dict[str, object]:
     assert len(str(q862)) == 828
     manifest["a_863_digits"] = 72
     manifest["q_862_digits"] = 828
+
+    # 10a-bis. 62-digit a_1212 in K = 19: exact signed mediant of R_18 and Sigma_18
+    p1211, q1211 = convs[1211]
+    assert len(str(pqs[1212])) == 62
+    assert len(str(q1211)) == 1083
+    assert vp(q1211, 2) == 207 and vp(q1211, 3) == 3 and vp(q1211, 5) == 148
+    cof_1211 = q1211 // (2**207 * 3**3 * 5**148)
+    assert len(str(cof_1211)) == 916
+    sig18 = sum(ts[1:19], Fraction(0))
+    d_1211 = 2**4 * 3**21 * 5**2 * (w17 + Fraction(59, 60) * w16 - 1)
+    assert d_1211.denominator == 1
+    r_1211 = Fraction(
+        d_1211.numerator * r18.numerator - 59**2 * sig18.numerator,
+        d_1211.numerator * r18.denominator - 59**2 * sig18.denominator,
+    )
+    assert (r_1211.numerator, r_1211.denominator) == (p1211, q1211)
+    manifest["a_1212_digits"] = 62
+    manifest["q_1211_digits"] = 1083
 
     # 10b. 27*a identities for the two smallest giants of x_60(2,3)
     assert 27 * pqs[59] == 2**9 * 5**8 - 11
@@ -1044,9 +1171,13 @@ def check_10_audit_round_two() -> dict[str, object]:
         n0_table[f"{triple[0]},{triple[1]};{triple[2]}"] = got
     assert abs(18 ** (3.0 / (2.0 * math.sqrt(5.0) - 3.0)) - 361.4629) < 1e-4
     manifest["N0"] = n0_table
+    freq_1m = wrap_around_frequencies_1m()
+    assert freq_1m["1000000"]["count_00"] == 250287
+    manifest["wrap_around_freq_1m"] = freq_1m
     print(
-        f"  PASS: a_863 has 72 digits and R_18 = p_862/q_862; 27a identities; b = 12, 90, 180 optimal; "
-        f"mirror b = 666 (43 + 994 bases); N_0 verified for {len(n0_table)} triples."
+        f"  PASS: a_863 (72d) & a_1212 (62d, signed mediant) verified; 27a identities; "
+        f"b = 12, 90, 180 optimal; mirror b = 666 (43 + 994 bases); N_0 (23 triples); "
+        f"(0,0) freq@10^6 = {freq_1m['1000000']['freq_00']}."
     )
     return manifest
 

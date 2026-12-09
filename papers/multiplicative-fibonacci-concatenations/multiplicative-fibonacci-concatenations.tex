@@ -306,7 +306,7 @@ Notice that every prime $r \mid m_1 m_2$ with $r \nmid b$ has $e_r = 0$ and $\la
 is well-defined and independent of $n$ (with $C_r = 0$ whenever $r \nmid b$).
 
 \begin{remark}[Exact modular-residue invariance for $3$-smooth multiplicative sequences]\label{rem:mod-inv}
-In the companion modular-residue operator framework~\cite{LP26d}, define $N_b^{[k]}(n) := (b^{n^k} \bmod n)/n \in [0, 1)$ for $b \ge 2$ and $k \ge 1$, with $N_b(n) := N_b^{[1]}(n)$. For the archetype $(m_1, m_2) = (2, 3)$, every term $m_n = 2^{F_{n-2}} 3^{F_{n-1}}$ is $3$-smooth. More generally, for \emph{every} $3$-smooth integer $m = 2^a 3^c$ ($a, c \ge 0$), every base $b \ge 2$, and every exponent $k \ge 1$, we have $N_b^{[k]}(m) = N_b(m)$ identically. Indeed: modulo $2^a$ ($a \ge 1$), if $2 \mid b$ then $m \ge 2^a \ge a$ yields $b^{m^k} \equiv 0 \equiv b^m \pmod{2^a}$, while if $2 \nmid b$ then $\varphi(2^a) = 2^{a-1} \mid m \mid (m^k - m)$ yields $b^{m^k} \equiv b^m \pmod{2^a}$; modulo $3^c$ ($c \ge 1$), if $3 \mid b$ then $m \ge 3^c \ge c$ yields $b^{m^k} \equiv 0 \equiv b^m \pmod{3^c}$, while if $3 \nmid b$ then $3^{c-1} \mid m$ and $2 \mid m(m^{k-1} - 1)$ together give $\varphi(3^c) = 2 \cdot 3^{c-1} \mid (m^k - m)$, whence $b^{m^k} \equiv b^m \pmod{3^c}$. By the Chinese Remainder Theorem, $b^{m^k} \equiv b^m \pmod m$ for all $b \ge 2$ and $k \ge 1$ (and $N_b^{[k]}(m_n) = 0$ whenever $6 \mid b$ and $n \ge 3$, reflecting total $\mathcal{P}_b$-adic extinction).
+In the companion modular-residue operator framework~\cite{LP26d}, define $N_b^{[k]}(n) := (b^{n^k} \bmod n)/n \in [0, 1)$ for $b \ge 2$ and $k \ge 1$, with $N_b(n) := N_b^{[1]}(n)$. For the archetype $(m_1, m_2) = (2, 3)$, every term $m_n = 2^{F_{n-2}} 3^{F_{n-1}}$ is $3$-smooth. More generally, for \emph{every} $3$-smooth integer $m = 2^a 3^c$ ($a, c \ge 0$), every base $b \ge 2$, and every exponent $k \ge 1$, we have $N_b^{[k]}(m) = N_b(m)$ identically. Indeed: modulo $2^a$ ($a \ge 1$), if $2 \mid b$ then $m \ge 2^a \ge a$ yields $b^{m^k} \equiv 0 \equiv b^m \pmod{2^a}$, while if $2 \nmid b$ then $\varphi(2^a) = 2^{a-1} \mid m \mid (m^k - m)$ yields $b^{m^k} \equiv b^m \pmod{2^a}$; modulo $3^c$ ($c \ge 1$), if $3 \mid b$ then $m \ge 3^c \ge c$ yields $b^{m^k} \equiv 0 \equiv b^m \pmod{3^c}$, while if $3 \nmid b$ then $3^{c-1} \mid m$ and $2 \mid m(m^{k-1} - 1)$ together give $\varphi(3^c) = 2 \cdot 3^{c-1} \mid (m^k - m)$, whence $b^{m^k} \equiv b^m \pmod{3^c}$. By the Chinese Remainder Theorem, $b^{m^k} \equiv b^m \pmod m$ for all $b \ge 2$ and $k \ge 1$ (and $N_b^{[k]}(m_n) = 0$ whenever $6 \mid b$ and $n \ge 3$, reflecting total $\mathcal{P}_b$-adic extinction); for $k = 2$ this also follows from the characterization $\lambda(n) \mid n(n-1)$ of~\cite{LP26e}.
 \end{remark}
 
 % ===========================================================================
@@ -802,7 +802,12 @@ Because $0 < \sum_{k=K+1}^{\infty} T_k < b^{-S_K}$ for every truncation order $K
 \]
 strictly brackets $x_b(m_1, m_2)$. Executing the Euclidean algorithm in parallel on $(N_K, b^{S_K})$ and $(N_K + 1, b^{S_K})$ certifies the maximal guaranteed prefix of regular continued-fraction partial quotients of $x_b(m_1, m_2)$.
 
-A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}). Across all $3{,}355$ certified terms, among the indices $k \ge 3$ (for $k \le 2$, $q_k \le 117$ and $\mu_k^{\mathrm{emp}} := 2 + \frac{\ln a_{k+1}}{\ln q_k}$ carries no asymptotic information), the two largest empirical irrationality exponents are $\mu_{508}^{\mathrm{emp}} \approx 2.3804$ ($a_{509}$ of $122$ digits, $q_{508}$ of $320$ digits, matching $R_{16}$) and $\mu_{642}^{\mathrm{emp}} \approx 2.3853$ ($a_{643}$ of $199$ digits, $q_{642}$ of $515$ digits, matching $R_{17}$); both are consistent with the predicted $\delta_{n-1} = \delta_n = 0$ branch $\mu_0 = \frac{3}{2 c_D} \approx 2.40185$ and lie well above the unconditional lower bound $\mu_{-1} \approx 2.14828$. Proving unconditionally that $\mu(x_{60}(2, 3)) \ge 2.40185$, however, remains open, as it requires establishing that $\delta_{n-1} = \delta_n = 0$ occurs infinitely often (Open Problem~2). Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms).
+A second certification of $x_{60}(2, 3)$ at $K = 19$ ($S_{19} = 2531$, $3{,}355$ terms) additionally exhibits the complementary convergent $R_{18} = p_{862}/q_{862}$ followed by the $72$-digit partial quotient $a_{863}$ (Corollary~\ref{cor:complementary}), as well as a $62$-digit partial quotient $a_{1212}$ at convergent $p_{1211}/q_{1211}$ ($1{,}083$-digit denominator with $v_2(q_{1211}) = 207$, $v_3(q_{1211}) = 3$, $v_5(q_{1211}) = 148$, and a $916$-digit cofactor). Because $\delta_{19} = \delta_{18} = -1$, $p_{1211}/q_{1211}$ is neither a primary/complementary $R_n$ nor a second-order $R_n^*$, but rather the exact signed mediant
+\[
+  \frac{p_{1211}}{q_{1211}} = \frac{d\, P_{18} - 59^2 A_{18}}{d\, Q_{18} - 59^2 B_{18}},
+  \qquad d = 2^4 \cdot 3^{21} \cdot 5^2 \bigl(w_{17} + \tfrac{59}{60} w_{16} - 1\bigr) \in \mathbb{Z},
+\]
+between $R_{18} = P_{18}/Q_{18}$ and $\Sigma_{18} = A_{18}/B_{18}$ (in lowest terms), which preserves the $2^{207} \cdot 3^3 \cdot 5^{148}$ smooth signature since $v_2(d Q_{18}) = 207 < v_2(B_{18})$, $v_5(d Q_{18}) = 148 < v_5(B_{18})$, and $v_3(B_{18}) = 3 < v_3(d Q_{18})$. Across all $3{,}355$ certified terms, among the indices $k \ge 3$ (for $k \le 2$, $q_k \le 117$ and $\mu_k^{\mathrm{emp}} := 2 + \frac{\ln a_{k+1}}{\ln q_k}$ carries no asymptotic information), the two largest empirical irrationality exponents are $\mu_{508}^{\mathrm{emp}} \approx 2.3804$ ($a_{509}$ of $122$ digits, $q_{508}$ of $320$ digits, matching $R_{16}$) and $\mu_{642}^{\mathrm{emp}} \approx 2.3853$ ($a_{643}$ of $199$ digits, $q_{642}$ of $515$ digits, matching $R_{17}$); both are consistent with the predicted $\delta_{n-1} = \delta_n = 0$ branch $\mu_0 = \frac{3}{2 c_D} \approx 2.40185$ and lie well above the unconditional lower bound $\mu_{-1} \approx 2.14828$. Proving unconditionally that $\mu(x_{60}(2, 3)) \ge 2.40185$, however, remains open, as it requires establishing that $\delta_{n-1} = \delta_n = 0$ occurs infinitely often (Open Problem~2; Table~\ref{tab:wrap-freq} tracks the empirical frequency up to $n = 10^6$). Table~\ref{tab:x60-cf} accounts for \emph{every single partial quotient exceeding $10^3$} (together with the earlier primary/complementary matches at $n = 9, 10, 13$) in the first $861$ certified continued-fraction terms of $x_{60}(2, 3)$ computed from $K = 17$ ($S_{17} = 971$ base-$60$ digits). Not one large partial quotient goes unexplained: all six partial quotients $> 10^3$ match the exact closed-form rationals $R_{11}, R_{12}, R_{15}, R_{16}, R_{17}^*, R_{17}$ to the last integer digit. Table~\ref{tab:ceexp-certs} records $15$ certified continued-fraction expansions spanning all five Roth-transcendental regimes and the Ridout-only contrast bases $x_{10}(2, 3)$ and $x_{100}(2, 3)$ (zero partial quotients $\ge 10^4$ across $1{,}049$ and $1{,}043$ terms), and Table~\ref{tab:mu-comparison} compares $\mu_{-1}$, $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$, and $\mu_0$ across all $15$ certificates.
 
 \begin{table}[ht]
 \centering
@@ -851,6 +856,53 @@ $x_{4518}(2, 3)$  & Double-extinct  & $17$ & $479$  & $1692$ & $a_{179}$ ($12$ d
 \midrule
 $x_{10}(2, 3)$    & Ridout-only     & $16$ & $1068$ & $1049$ & $a_{42}$ ($4$ digits)    & \texttt{0b29e530d110} \\
 $x_{100}(2, 3)$   & Ridout-only     & $16$ & $539$  & $1043$ & $a_{145}$ ($4$ digits)   & \texttt{99ba203b5a45} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of the unconditional bound $\mu_{-1} = \frac{3}{\sqrt{5}\,c_D}$, the maximum empirical exponent $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ across certified continued-fraction terms, and the consecutive wrap-around exponent $\mu_0 = \frac{3}{2 c_D}$ for all $15$ certificates of Table~\ref{tab:ceexp-certs}. Small-index maxima ($k \le 10$) reflect finite-$q_k$ fluctuations, whereas large-$k$ maxima ($k = 642, 144$) approach $\mu_0$ from below.}\label{tab:mu-comparison}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Constant ($K$) & $\mu_{-1}$ & $\max_{k \ge 3} \mu_k^{\mathrm{emp}}$ & Argmax $k$ & $\mu_0$ \\
+\midrule
+$x_{60}(2, 3)$ ($K = 17$)   & $2.14828$ & $2.38530$ & $642$ & $2.40185$ \\
+$x_{60}(2, 3)$ ($K = 19$)   & $2.14828$ & $2.38530$ & $642$ & $2.40185$ \\
+$x_{666}(2, 3)$ ($K = 17$)  & $2.16892$ & $2.43176$ & $4$   & $2.42493$ \\
+$x_{30}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.76530$ & $6$   & $2.42705$ \\
+$x_{42}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.82594$ & $8$   & $2.42705$ \\
+$x_{120}(2, 3)$ ($K = 17$)  & $2.02247$ & $2.41853$ & $4$   & $2.26119$ \\
+$x_{6}(2, 3)$ ($K = 16$)    & $2.17082$ & $2.70957$ & $6$   & $2.42705$ \\
+$x_{12}(2, 3)$ ($K = 16$)   & $2.17082$ & $2.38917$ & $144$ & $2.42705$ \\
+$x_{10}(2, 5)$ ($K = 16$)   & $2.17082$ & $2.55927$ & $10$  & $2.42705$ \\
+$x_{10}(3, 125)$ ($K = 15$) & $2.01712$ & $2.28068$ & $48$  & $2.25521$ \\
+$x_{17}(2, 17)$ ($K = 16$)  & $2.00784$ & $2.65854$ & $3$   & $2.24483$ \\
+$x_{3006}(2, 3)$ ($K = 17$) & $2.09933$ & $2.44310$ & $4$   & $2.34712$ \\
+$x_{4518}(2, 3)$ ($K = 17$) & $2.04345$ & $2.44630$ & $4$   & $2.28465$ \\
+\midrule
+$x_{10}(2, 3)$ ($K = 16$)   & $1.50266$ & $2.93491$ & $6$   & $1.68003$ \\
+$x_{100}(2, 3)$ ($K = 16$)  & $1.50266$ & $2.17046$ & $6$   & $1.68003$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Exact wrap-around counts and empirical frequencies for $x_{60}(2, 3)$ up to $n = 10^6$, computed via $702{,}000$-bit fixed-point log-lengths ($\theta_n = \{\theta_{n-1} + \theta_{n-2}\}$; minimum threshold margin $> 2^{50}$ across all $10^6$ steps). The observed frequencies converge toward the equidistribution predictions $1/2$ and $1/4$ on $[0, 1)^2$.}\label{tab:wrap-freq}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$N$ & $\#\{3 \le n \le N : \delta_n = 0\}$ & Freq.\ ($\delta_n = 0$) & $\#\{4 \le n \le N : \delta_{n-1} = \delta_n = 0\}$ & Freq.\ $(\delta_{n-1}, \delta_n) = (0, 0)$ \\
+\midrule
+$10^2$ & $51$      & $0.520408$ & $29$      & $0.298969$ \\
+$10^3$ & $500$     & $0.501002$ & $250$     & $0.250752$ \\
+$10^4$ & $4{,}987$ & $0.498800$ & $2{,}505$ & $0.250575$ \\
+$10^5$ & $49{,}917$ & $0.499180$ & $24{,}905$ & $0.249057$ \\
+$10^6$ & $500{,}325$ & $0.500326$ & $250{,}287$ & $0.250288$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -947,6 +999,11 @@ software v1.7.0, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
 \bibitem{LP26d}
 N.~Le\'on Parra,
 \emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
+preprint, 2026.
+
+\bibitem{LP26e}
+N.~Le\'on Parra,
+\emph{Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients},
 preprint, 2026.
 
 \bibitem{Ma37}
