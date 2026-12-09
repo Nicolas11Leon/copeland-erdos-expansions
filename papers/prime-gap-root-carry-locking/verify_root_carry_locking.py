@@ -28,8 +28,8 @@ _REPO_SRC = Path(__file__).resolve().parents[2] / "src"
 if str(_REPO_SRC) not in sys.path:
     sys.path.insert(0, str(_REPO_SRC))
 
-import ceexp
-from ceexp import (
+import ceexp  # noqa: E402
+from ceexp import (  # noqa: E402
     ExactInterval,
     IntPolynomial,
     _backend,
