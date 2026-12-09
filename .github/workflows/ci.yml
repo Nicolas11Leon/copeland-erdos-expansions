@@ -10,8 +10,9 @@ jobs:
   test-stdlib:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -37,11 +38,15 @@ jobs:
 
   test-optional-backends:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install optional gmpy2, mpmath, and hypothesis
         run: pip install gmpy2 mpmath hypothesis
       - name: Run unit tests with gmpy2 + mpmath active
@@ -140,6 +145,30 @@ jobs:
         run: |
           python -m build
           twine check dist/*
+      - name: Test built wheel and sdist in isolated temp directories (no PYTHONPATH=src)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset PYTHONPATH
+          WHEEL_DIR=$(mktemp -d)
+          SDIST_DIR=$(mktemp -d)
+          trap 'rm -rf "$WHEEL_DIR" "$SDIST_DIR"' EXIT
+
+          python3 -m venv "$WHEEL_DIR/venv"
+          "$WHEEL_DIR/venv/bin/pip" install --no-deps dist/*.whl
+          (
+            cd "$WHEEL_DIR"
+            "$WHEEL_DIR/venv/bin/python" -c "import ceexp; print(ceexp.__version__)"
+          )
+
+          tar -xzf dist/*.tar.gz -C "$SDIST_DIR"
+          SDIST_SRC=$(find "$SDIST_DIR" -mindepth 1 -maxdepth 1 -type d)
+          python3 -m venv "$SDIST_DIR/venv"
+          "$SDIST_DIR/venv/bin/pip" install --no-deps "$SDIST_SRC"
+          (
+            cd "$SDIST_SRC"
+            "$SDIST_DIR/venv/bin/python" -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+          )
 
   compile-papers:
     runs-on: ubuntu-latest

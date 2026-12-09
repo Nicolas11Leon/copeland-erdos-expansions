@@ -396,7 +396,13 @@ class TestZetaInterval(unittest.TestCase):
         self.assertEqual(zeta_interval(-(10**400), digits=20), ExactInterval.point(Fraction(0)))
         self.assertLessEqual(zeta_interval(500, digits=30, n_cut=10).width, Fraction(1, 10**30))
 
-        # 3. Large denominator q via exp/ln path: latency < 0.5s and dual-backend parity
+        # 3. Large denominator q via exp/ln path: latency bounds and dual-backend parity
+        s_q5 = Fraction(2) + Fraction(1, 10**5)
+        t_q5 = time.perf_counter()
+        iv_q5 = zeta_interval(s_q5, digits=30)
+        self.assertLess(time.perf_counter() - t_q5, 1.0)
+        self.assertLessEqual(iv_q5.width, Fraction(1, 10**30))
+
         s_q6 = Fraction(2) + Fraction(1, 10**6)
         t_q0 = time.perf_counter()
         iv_q6 = zeta_interval(s_q6, digits=50)
@@ -431,7 +437,9 @@ class TestZetaInterval(unittest.TestCase):
         s_neg_big = Fraction(-1001, 2)
         with self.assertRaises(ValueError):
             zeta_interval(s_neg_big, digits=100, max_digits=1000)
+        t_neg0 = time.perf_counter()
         iv_neg = zeta_interval(s_neg_big, digits=100)
+        self.assertLess(time.perf_counter() - t_neg0, 5.0)
         self.assertLessEqual(iv_neg.width, Fraction(1, 10**100))
         self.assertTrue(iv_neg.overlaps(zeta_interval(s_neg_big, digits=120)))
         if mpmath is not None:
