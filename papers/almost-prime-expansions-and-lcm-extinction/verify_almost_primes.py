@@ -16,6 +16,7 @@ Architecture:
 Run from repository root:
     PYTHONPATH=src python3 papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py
 """
+
 from __future__ import annotations
 
 import json
@@ -29,6 +30,7 @@ from pathlib import Path
 # =============================================================================
 # Independent Pure-Python Oracle (ZERO `ceexp` imports)
 # =============================================================================
+
 
 def _sieve_spf_and_omega(limit: int) -> tuple[list[int], list[int]]:
     """Return smallest prime factor and Omega(n) arrays for 0 <= n <= limit."""
@@ -51,7 +53,9 @@ def _first_k_almost_primes(omega: list[int], k: int, count: int) -> list[int]:
             out.append(n)
             if len(out) == count:
                 return out
-    raise RuntimeError(f"Sieve limit {len(omega) - 1} too small for {count} {k}-almost primes")
+    raise RuntimeError(
+        f"Sieve limit {len(omega) - 1} too small for {count} {k}-almost primes"
+    )
 
 
 def _digits_in_base(n: int, b: int) -> list[int]:
@@ -65,7 +69,9 @@ def _digits_in_base(n: int, b: int) -> list[int]:
     return digs
 
 
-def _concat_interval(seq: list[int], b: int, n_digits: int) -> tuple[Fraction, Fraction]:
+def _concat_interval(
+    seq: list[int], b: int, n_digits: int
+) -> tuple[Fraction, Fraction]:
     """Return certified rational bracket [lo, hi] for base-b concatenation of `seq`."""
     digs: list[int] = []
     for val in seq:
@@ -197,6 +203,7 @@ def _int_root_floor(n: int, e: int) -> int:
 # Pure-Python Exact Polynomial Arithmetic (for Taylor-shift positivity proofs)
 # =============================================================================
 
+
 def _poly_add(p: list[Fraction], q: list[Fraction]) -> list[Fraction]:
     n = max(len(p), len(q))
     out = [Fraction(0)] * n
@@ -246,7 +253,9 @@ def _assert_positive_from(p: list[Fraction], b0: int, label: str) -> None:
     """Assert p(b0 + u) has strictly positive coefficients for all u >= 0."""
     shifted = _poly_shift(p, b0)
     assert shifted[0] > 0, f"{label}: p({b0}) = {shifted[0]} <= 0"
-    assert all(c >= 0 for c in shifted), f"{label}: negative Taylor coeff at b0={b0}: {shifted}"
+    assert all(c >= 0 for c in shifted), (
+        f"{label}: negative Taylor coeff at b0={b0}: {shifted}"
+    )
     assert shifted[-1] > 0, f"{label}: leading coeff <= 0"
 
 
@@ -300,21 +309,35 @@ def _assert_bivar_corner_positive(
         col = [p[j] if j < len(p) else Fraction(0) for p in poly_in_v_per_u]
         u_poly = interp_1d(col)
         all_coeffs.extend(u_poly)
-    assert all(c >= 0 for c in all_coeffs), f"{label}: negative bivariate Taylor coeff: {[c for c in all_coeffs if c < 0]}"
+    assert all(c >= 0 for c in all_coeffs), (
+        f"{label}: negative bivariate Taylor coeff: {[c for c in all_coeffs if c < 0]}"
+    )
     assert grid[0][0] > 0, f"{label}: corner constant {grid[0][0]} <= 0"
 
 
 def _verify_universal_bivariate_proofs() -> None:
     """Exact pure-Python verification of ALL corner polynomial positivity claims in Theorems 2.4 & 2.5."""
+
     # Theorem 2.4: b >= (5/2)*M + 1, M >= 4, m in {0, M-1}, theta in {0, 1}
     def x4_val(b: Fraction, M: Fraction, th: Fraction) -> Fraction:
-        return M * (Fraction(1) / b + Fraction(3, 2) / b**2 + Fraction(9, 4) / b**3 + Fraction(5, 2) / b**4) + th / b**4
+        return (
+            M
+            * (
+                Fraction(1) / b
+                + Fraction(3, 2) / b**2
+                + Fraction(9, 4) / b**3
+                + Fraction(5, 2) / b**4
+            )
+            + th / b**4
+        )
 
     for m_is_max in (False, True):
         for th_int in (0, 1):
             th = Fraction(th_int)
+
             def m_fn(M: Fraction, flag: bool = m_is_max) -> Fraction:
                 return M - 1 if flag else Fraction(0)
+
             lbl = f"m={'M-1' if m_is_max else '0'},th={th_int}"
 
             def _r1(b: Fraction, M: Fraction, mf=m_fn, tv=th) -> Fraction:
@@ -326,63 +349,181 @@ def _verify_universal_bivariate_proofs() -> None:
                 return a1 * x4_val(b, M, tv) - Fraction(1)
 
             _assert_bivar_corner_positive(
-                lambda b, M, f=_r1: 4 * M * (b**4) * f(b, M), Fraction(5, 2), 4, 4, 2, f"r1({lbl})"
+                lambda b, M, f=_r1: 4 * M * (b**4) * f(b, M),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"r1({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, mf=m_fn, tv=th: 4 * M * (b**4) * (((b - 2 - mf(M)) / M + 1) * x4_val(b, M, tv) - 1),
-                Fraction(5, 2), 4, 4, 2, f"(b1+1)x-1({lbl})",
+                lambda b, M, mf=m_fn, tv=th: (
+                    4 * M * (b**4) * (((b - 2 - mf(M)) / M + 1) * x4_val(b, M, tv) - 1)
+                ),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"(b1+1)x-1({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, f=_r1, mf=m_fn: 4 * M * (b**4) * ((2 * mf(M) + 1) - (2 * b - 4) * f(b, M)),
-                Fraction(5, 2), 4, 4, 2, f"A({lbl})",
+                lambda b, M, f=_r1, mf=m_fn: (
+                    4 * M * (b**4) * ((2 * mf(M) + 1) - (2 * b - 4) * f(b, M))
+                ),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"A({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, f=_r1, mf=m_fn: 4 * M * (b**4) * ((2 * b - 3) * f(b, M) - (2 * mf(M) + 1)),
-                Fraction(5, 2), 4, 4, 2, f"B({lbl})",
+                lambda b, M, f=_r1, mf=m_fn: (
+                    4 * M * (b**4) * ((2 * b - 3) * f(b, M) - (2 * mf(M) + 1))
+                ),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"B({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, f=_e1: 4 * M * (b**4) * f(b, M), Fraction(5, 2), 4, 4, 2, f"e1({lbl})"
+                lambda b, M, f=_e1: 4 * M * (b**4) * f(b, M),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"e1({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, f=_e1, tv=th: 4 * M * (b**4) * (x4_val(b, M, tv) - f(b, M)),
-                Fraction(5, 2), 4, 4, 2, f"x-e1({lbl})",
+                lambda b, M, f=_e1, tv=th: (
+                    4 * M * (b**4) * (x4_val(b, M, tv) - f(b, M))
+                ),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"x-e1({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, f=_e1, mf=m_fn: 4 * M * (b**4) * ((2 * mf(M) + 1) - (2 * b - 3) * f(b, M)),
-                Fraction(5, 2), 4, 4, 2, f"C({lbl})",
+                lambda b, M, f=_e1, mf=m_fn: (
+                    4 * M * (b**4) * ((2 * mf(M) + 1) - (2 * b - 3) * f(b, M))
+                ),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"C({lbl})",
             )
             _assert_bivar_corner_positive(
-                lambda b, M, f=_e1, mf=m_fn: 4 * M * (b**4) * ((2 * b - 2) * f(b, M) - (2 * mf(M) + 1)),
-                Fraction(5, 2), 4, 4, 2, f"D({lbl})",
+                lambda b, M, f=_e1, mf=m_fn: (
+                    4 * M * (b**4) * ((2 * b - 2) * f(b, M) - (2 * mf(M) + 1))
+                ),
+                Fraction(5, 2),
+                4,
+                4,
+                2,
+                f"D({lbl})",
             )
 
     # Theorem 2.5: Pierce b3 = 2b+3 & Engel a3 = 2b+5 for k >= 3 (rho5=27/8, M >= 8) and k = 2 (rho5=7/2, M=4)
     def x5_val(b: Fraction, M: Fraction, r5: Fraction, t5: Fraction) -> Fraction:
-        return M * (Fraction(1) / b + Fraction(3, 2) / b**2 + Fraction(9, 4) / b**3 + Fraction(5, 2) / b**4 + r5 / b**5) + t5 / b**5
+        return (
+            M
+            * (
+                Fraction(1) / b
+                + Fraction(3, 2) / b**2
+                + Fraction(9, 4) / b**3
+                + Fraction(5, 2) / b**4
+                + r5 / b**5
+            )
+            + t5 / b**5
+        )
 
     r5_k3 = Fraction(27, 8)
     for t5_int in (0, 1):
         t5 = Fraction(t5_int)
         # k >= 3: b >= (27/8)*M + 1, M >= 8
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * (1 - (2 * b + 3) * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv)))),
-            r5_k3, 8, 5, 2, f"P1_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: (
+                8
+                * M
+                * (b**5)
+                * (
+                    1
+                    - (2 * b + 3)
+                    * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv)))
+                )
+            ),
+            r5_k3,
+            8,
+            5,
+            2,
+            f"P1_k>=3(t5={t5_int})",
         )
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * ((2 * b + 4) * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv))) - 1),
-            r5_k3, 8, 5, 2, f"P2_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: (
+                8
+                * M
+                * (b**5)
+                * (
+                    (2 * b + 4)
+                    * (1 - (2 * b - 4) * (1 - ((b - 2) / M) * x5_val(b, M, r5, tv)))
+                    - 1
+                )
+            ),
+            r5_k3,
+            8,
+            5,
+            2,
+            f"P2_k>=3(t5={t5_int})",
         )
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * (1 - (2 * b + 4) * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1)),
-            r5_k3, 8, 5, 2, f"E1_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: (
+                8
+                * M
+                * (b**5)
+                * (
+                    1
+                    - (2 * b + 4)
+                    * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1)
+                )
+            ),
+            r5_k3,
+            8,
+            5,
+            2,
+            f"E1_k>=3(t5={t5_int})",
         )
         _assert_bivar_corner_positive(
-            lambda b, M, tv=t5, r5=r5_k3: 8 * M * (b**5) * ((2 * b + 5) * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1) - 1),
-            r5_k3, 8, 5, 2, f"E2_k>=3(t5={t5_int})",
+            lambda b, M, tv=t5, r5=r5_k3: (
+                8
+                * M
+                * (b**5)
+                * (
+                    (2 * b + 5)
+                    * ((2 * b - 2) * (((b - 1) / M) * x5_val(b, M, r5, tv) - 1) - 1)
+                    - 1
+                )
+            ),
+            r5_k3,
+            8,
+            5,
+            2,
+            f"E2_k>=3(t5={t5_int})",
         )
+
         # Sharp failure of Pierce b3 at b = 3*M + 2 for ALL M >= 4: 1 - (2b+4)*r2 > 0 and (2b+5)*r2 - 1 > 0
         def x_fail(b: Fraction, M: Fraction, dv: Fraction = t5) -> Fraction:
-            return M * (Fraction(1) / b + Fraction(3, 2) / b**2 + Fraction(9, 4) / b**3 + Fraction(5, 2) / b**4) + (1 + dv) / b**5
+            return (
+                M
+                * (
+                    Fraction(1) / b
+                    + Fraction(3, 2) / b**2
+                    + Fraction(9, 4) / b**3
+                    + Fraction(5, 2) / b**4
+                )
+                + (1 + dv) / b**5
+            )
 
         def p_fail_1(v_val: Fraction, dv: Fraction = t5) -> Fraction:
             M = Fraction(4) + v_val
@@ -419,6 +560,7 @@ def _verify_universal_bivariate_proofs() -> None:
 # Section 1: Universal Prefix Theorem (Theorem 2.2)
 # =============================================================================
 
+
 def verify_section_1_prefix(omega: list[int]) -> None:
     print("[1/8] Verifying Universal Prefix Theorem (k = 1..8)...")
     p1 = _first_k_almost_primes(omega, 1, 7)
@@ -438,6 +580,7 @@ def verify_section_1_prefix(omega: list[int]) -> None:
 # =============================================================================
 # Section 2: Universal Modulo-2^k Laws (Theorems 2.4 & 2.5)
 # =============================================================================
+
 
 def _predict_universal(k: int, b: int) -> dict[str, list[int | None]]:
     M = 1 << k
@@ -501,7 +644,14 @@ def verify_section_2_universal_laws(omega: list[int]) -> None:
                 terms = fn(lo, hi, 4)
                 for idx, expected in enumerate(pred[mode]):
                     if expected is not None:
-                        assert terms[idx] == expected, (k, b, mode, idx, terms, expected)
+                        assert terms[idx] == expected, (
+                            k,
+                            b,
+                            mode,
+                            idx,
+                            terms,
+                            expected,
+                        )
 
         # Verify sharp Pierce b_3 failure at b = 3*2^k + 2 vs success at 2^(k+2) + 2 for k >= 2
         if k >= 2:
@@ -525,12 +675,15 @@ def verify_section_2_universal_laws(omega: list[int]) -> None:
 # Section 3: Deep SE_b (k=2) & k=3 Sharp Thresholds + Exact Polynomial Proofs
 # =============================================================================
 
+
 def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     print("[3/8] Verifying deep SE_b thresholds, bifurcation, Luroth mod-4, and k=3...")
     sps = _first_k_almost_primes(omega, 2, 120)
     seq3 = _first_k_almost_primes(omega, 3, 120)
 
-    def cert(seq: list[int], b: int, mode: str, max_terms: int = 6, n_digits: int = 45) -> list[int]:
+    def cert(
+        seq: list[int], b: int, mode: str, max_terms: int = 6, n_digits: int = 45
+    ) -> list[int]:
         lo, hi = _concat_interval(seq, b, n_digits)
         terms = ORACLE_MAPS[mode](lo, hi, max_terms)
         assert len(terms) == max_terms, (b, mode, terms)
@@ -566,14 +719,28 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         x7_num[0] += Fraction(t7)
         # 4*b^7 * r1 = 4*b^7 - (b - 2) * X7
         b7 = [Fraction(0)] * 7 + [Fraction(1)]
-        r1_4b7 = _poly_sub([Fraction(4) * c for c in b7], _poly_mul([Fraction(-2), Fraction(1)], x7_num))
+        r1_4b7 = _poly_sub(
+            [Fraction(4) * c for c in b7],
+            _poly_mul([Fraction(-2), Fraction(1)], x7_num),
+        )
         # 4*b^7 * r2 = 4*b^7 - (2b - 4) * (4*b^7 * r1) / (4*b^7)? No, keep denominator 4*b^7!
         # Wait: r2 = 1 - (2b-4)*r1 => 4*b^7 * r2 = 4*b^7 - (2b - 4) * (4*b^7 * r1)
-        r2_4b7 = _poly_sub([Fraction(4) * c for c in b7], _poly_mul([Fraction(-4), Fraction(2)], r1_4b7))
-        r3_4b7 = _poly_sub([Fraction(4) * c for c in b7], _poly_mul([Fraction(3), Fraction(2)], r2_4b7))
+        r2_4b7 = _poly_sub(
+            [Fraction(4) * c for c in b7],
+            _poly_mul([Fraction(-4), Fraction(2)], r1_4b7),
+        )
+        r3_4b7 = _poly_sub(
+            [Fraction(4) * c for c in b7], _poly_mul([Fraction(3), Fraction(2)], r2_4b7)
+        )
         # Check 4*b^7 * (1 - (2b + 28)*r3) > 0 and 4*b^7 * ((2b + 29)*r3 - 1) > 0 for b >= 466
-        p_lo = _poly_sub([Fraction(4) * c for c in b7], _poly_mul([Fraction(28), Fraction(2)], r3_4b7))
-        p_hi = _poly_sub(_poly_mul([Fraction(29), Fraction(2)], r3_4b7), [Fraction(4) * c for c in b7])
+        p_lo = _poly_sub(
+            [Fraction(4) * c for c in b7],
+            _poly_mul([Fraction(28), Fraction(2)], r3_4b7),
+        )
+        p_hi = _poly_sub(
+            _poly_mul([Fraction(29), Fraction(2)], r3_4b7),
+            [Fraction(4) * c for c in b7],
+        )
         _assert_positive_from(p_lo, 466, f"Pierce b4 lo (t7={t7})")
         _assert_positive_from(p_hi, 466, f"Pierce b4 hi (t7={t7})")
         assert _poly_eval(p_hi, 462) < 0, f"Pierce b4 should fail at b=462 (t7={t7})"
@@ -643,8 +810,15 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     inv_e5: list[Fraction] = [Fraction(0)] * 4
     inv_e5[0] = Fraction(1) / c_e5[0]
     for idx in range(1, 4):
-        inv_e5[idx] = -sum(c_e5[m] * inv_e5[idx - m] for m in range(1, idx + 1)) / c_e5[0]
-    assert inv_e5 == [Fraction(2), Fraction(1048), Fraction(543958), Fraction(282313074)], inv_e5
+        inv_e5[idx] = (
+            -sum(c_e5[m] * inv_e5[idx - m] for m in range(1, idx + 1)) / c_e5[0]
+        )
+    assert inv_e5 == [
+        Fraction(2),
+        Fraction(1048),
+        Fraction(543958),
+        Fraction(282313074),
+    ], inv_e5
 
     for t10 in (0, 1):
         e5_4b10 = build_e5_4b10(t10)
@@ -653,7 +827,9 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         f_hi = _poly_sub(_poly_mul([Fraction(1049), Fraction(2)], e5_4b10), four_b10)
         _assert_positive_from(f_lo, 544477, f"Engel a6 lo (t10={t10})")
         _assert_positive_from(f_hi, 544477, f"Engel a6 hi (t10={t10})")
-        assert _poly_eval(f_hi, 544473) < 0, f"Engel a6 should exceed 2b+1049 at b=544473 (t10={t10})"
+        assert _poly_eval(f_hi, 544473) < 0, (
+            f"Engel a6 should exceed 2b+1049 at b=544473 (t10={t10})"
+        )
 
     # Exact Fraction interval certifications at sharp threshold B* = 544,477 and large bases
     e544473 = cert(sps, 544473, "engel", 6, 20)
@@ -676,8 +852,16 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         e1_1 = _poly_sub(_poly_mul([Fraction(-1), Fraction(1)], x6_num), four_b6)
         e2_1 = _poly_sub(_poly_mul([Fraction(-2), Fraction(2)], e1_1), four_b6)
         e3_1 = _poly_sub(_poly_mul([Fraction(5), Fraction(2)], e2_1), four_b6)
-        _assert_positive_from(_poly_sub(four_b6, _poly_mul([Fraction(8), Fraction(2)], e3_1)), 21, f"Engel a4 lo (t6={t6})")
-        _assert_positive_from(_poly_sub(_poly_mul([Fraction(9), Fraction(2)], e3_1), four_b6), 21, f"Engel a4 hi (t6={t6})")
+        _assert_positive_from(
+            _poly_sub(four_b6, _poly_mul([Fraction(8), Fraction(2)], e3_1)),
+            21,
+            f"Engel a4 lo (t6={t6})",
+        )
+        _assert_positive_from(
+            _poly_sub(_poly_mul([Fraction(9), Fraction(2)], e3_1), four_b6),
+            21,
+            f"Engel a4 hi (t6={t6})",
+        )
         # Engel a4 = 3b - 11 for b == 4 (mod 12), b >= 52 (a1 = b/4, a2 = (2b-2)/3, a3 = 2b)
         twelve_b6 = [Fraction(12) * c for c in b6]
         e1_4 = _poly_sub(_poly_mul([Fraction(0), Fraction(3)], x6_num), twelve_b6)
@@ -685,8 +869,16 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
         ts_b6 = [Fraction(36) * c for c in b6]
         e2_4 = _poly_sub(_poly_mul([Fraction(-2), Fraction(2)], e1_4), ts_b6)
         e3_4 = _poly_sub(_poly_mul([Fraction(0), Fraction(2)], e2_4), ts_b6)
-        _assert_positive_from(_poly_sub(ts_b6, _poly_mul([Fraction(-12), Fraction(3)], e3_4)), 52, f"Engel mod12 a4 lo (t6={t6})")
-        _assert_positive_from(_poly_sub(_poly_mul([Fraction(-11), Fraction(3)], e3_4), ts_b6), 52, f"Engel mod12 a4 hi (t6={t6})")
+        _assert_positive_from(
+            _poly_sub(ts_b6, _poly_mul([Fraction(-12), Fraction(3)], e3_4)),
+            52,
+            f"Engel mod12 a4 lo (t6={t6})",
+        )
+        _assert_positive_from(
+            _poly_sub(_poly_mul([Fraction(-11), Fraction(3)], e3_4), ts_b6),
+            52,
+            f"Engel mod12 a4 hi (t6={t6})",
+        )
 
     assert cert(sps, 40, "engel", 4, 45) == [10, 26, 80, 110]
     assert cert(sps, 52, "engel", 4, 45) == [13, 34, 104, 145]
@@ -711,10 +903,18 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
     # 3D. Luroth sharp mod-4 stabilization thresholds
     luroth_sharp_checks = [
         # (b_fail, b_ok, idx, target_val)
-        (24, 28, 1, 3), (112, 116, 2, 5), (224, 228, 3, 2),  # b == 0 mod 4
-        (33, 37, 1, 9), (61, 65, 2, 2), (125, 129, 3, 2),    # b == 1 mod 4
-        (6, 10, 1, 2), (6, 10, 2, 2), (10, 14, 3, 3),        # b == 2 mod 4
-        (7, 11, 1, 2), (39, 43, 2, 5), (75, 79, 3, 2),       # b == 3 mod 4
+        (24, 28, 1, 3),
+        (112, 116, 2, 5),
+        (224, 228, 3, 2),  # b == 0 mod 4
+        (33, 37, 1, 9),
+        (61, 65, 2, 2),
+        (125, 129, 3, 2),  # b == 1 mod 4
+        (6, 10, 1, 2),
+        (6, 10, 2, 2),
+        (10, 14, 3, 3),  # b == 2 mod 4
+        (7, 11, 1, 2),
+        (39, 43, 2, 5),
+        (75, 79, 3, 2),  # b == 3 mod 4
     ]
     for b_pre, b_ok, idx, target in luroth_sharp_checks:
         t_pre = cert(sps, b_pre, "luroth", 4, 45)
@@ -750,8 +950,11 @@ def verify_section_3_deep_se_and_k3(omega: list[int]) -> None:
 # Section 4: Exact Valuation & Chebyshev Sum Identity (Theorem 4.1)
 # =============================================================================
 
+
 def verify_section_4_valuation_and_chebyshev(spf: list[int], omega: list[int]) -> None:
-    print("[4/8] Verifying exact valuation and Chebyshev sum identity (k=1..4, n<=600)...")
+    print(
+        "[4/8] Verifying exact valuation and Chebyshev sum identity (k=1..4, n<=600)..."
+    )
     primes_small = [p for p in range(2, 6000) if spf[p] == p]
     total_checked = 0
     for k in range(1, 5):
@@ -772,12 +975,15 @@ def verify_section_4_valuation_and_chebyshev(spf: list[int], omega: list[int]) -
             assert (acc_lcm & ((1 << k) - 1)) == 0 and (acc_lcm & (1 << k)) != 0
             total_checked += 1
     assert total_checked == 2400
-    print(f"  OK: {total_checked} exact big-integer LCM/Chebyshev identities verified (0 failures).")
+    print(
+        f"  OK: {total_checked} exact big-integer LCM/Chebyshev identities verified (0 failures)."
+    )
 
 
 # =============================================================================
 # Section 5: Unconditional Exact N_last^(1)(b) and N_last^(2)(b) (Theorem 4.3)
 # =============================================================================
+
 
 def verify_section_5_unconditional_n_last(spf: list[int], omega: list[int]) -> None:
     print("[5/8] Verifying unconditional N_last^(1)(b) and N_last^(2)(b)...")
@@ -929,7 +1135,11 @@ def verify_section_5_unconditional_n_last(spf: list[int], omega: list[int]) -> N
     den = (
         (math.log(u0 - lP) + C0) / u0
         + 3.0 * math.log((u0 - lP) / lP) / (u0 * u0)
-        + sum((math.log(p) / (u0 * (u0 - math.log(p))) + 1.5 / (u0 - math.log(p)) ** 2) / p for p in ps_71)
+        + sum(
+            (math.log(p) / (u0 * (u0 - math.log(p))) + 1.5 / (u0 - math.log(p)) ** 2)
+            / p
+            for p in ps_71
+        )
         + (1.0 + 3.0 / u0) * (8.0 / (u0**3) + 1.0 / (u0 * lP * lP))
     )
     rs_lb = num / den
@@ -943,6 +1153,7 @@ def verify_section_5_unconditional_n_last(spf: list[int], omega: list[int]) -> N
 # =============================================================================
 # Section 6: Landau Trough & Three-Phase Non-Monotonic Reappearance (Sec. 5)
 # =============================================================================
+
 
 def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
     print("[6/8] Verifying Landau trough & Three-Phase Non-Monotonic Reappearance...")
@@ -975,9 +1186,15 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
         assert abs(fk - expected_fk_table[k]) < 1e-6, (k, fk, expected_fk_table[k])
         if k <= 6:
             xk = math.exp(math.e ** (k - 1))
-            assert abs(xk - expected_xk_table[k]) / xk < 5e-3, (k, xk, expected_xk_table[k])
+            assert abs(xk - expected_xk_table[k]) / xk < 5e-3, (
+                k,
+                xk,
+                expected_xk_table[k],
+            )
             # Also verify 4-sig-fig precision against high-precision reference values
-            ref_4sig = {2: 15.154, 3: 1618.2, 4: 5.2849e8, 5: 5.1484e23, 6: 2.8511e64}[k]
+            ref_4sig = {2: 15.154, 3: 1618.2, 4: 5.2849e8, 5: 5.1484e23, 6: 2.8511e64}[
+                k
+            ]
             assert abs(xk - ref_4sig) / xk < 1e-4, (k, xk, ref_4sig)
 
     for k in range(2, 20):
@@ -988,12 +1205,18 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
     # 6B. Elementary Theorem 5.2 contraction proof for k >= 9
     def R_val(k: int) -> float:
         lly = (k - 1) - math.log(k + 1)
-        return math.exp(math.lgamma(k) - (k - 1) * math.log(2.0) + (k - 1) - (k - 1) * math.log(lly))
+        return math.exp(
+            math.lgamma(k) - (k - 1) * math.log(2.0) + (k - 1) - (k - 1) * math.log(lly)
+        )
 
     assert R_val(9) < 0.423
     assert 1.01624 * R_val(9) < 0.431 < math.log(2.0)
     for k in range(9, 40):
-        assert R_val(k + 1) / R_val(k) < 0.5 * (k / (k - math.log(k + 2))) * ((k + 1) / k) ** 2 < 0.85
+        assert (
+            R_val(k + 1) / R_val(k)
+            < 0.5 * (k / (k - math.log(k + 2))) * ((k + 1) / k) ** 2
+            < 0.85
+        )
 
     # 6C. Exact big-integer verification of k = 4, b = 2 reappearance window & all 29 intervals
     limit = len(omega) - 1  # 600,000
@@ -1048,7 +1271,9 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
     for idx in sorted(endpoints):
         L_ex = exact_Lk(seq4[idx - 1], 4)
         ex_ge = (1 << idx) >= L_ex
-        logL = sum(theta[_int_root_floor(seq4[idx - 1] >> (4 - e), e)] for e in range(1, 5))
+        logL = sum(
+            theta[_int_root_floor(seq4[idx - 1] >> (4 - e), e)] for e in range(1, 5)
+        )
         fl_ge = (idx * ln2) >= logL
         assert ex_ge == fl_ge, (idx, ex_ge, fl_ge)
 
@@ -1056,12 +1281,22 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
     assert seq4[6099 - 1] == 33675 and (1 << 6099) < exact_Lk(33675, 4)
     assert seq4[6100 - 1] == 33678 and (1 << 6100) >= exact_Lk(33678, 4)
     assert seq4[6101 - 1] == 33687 and (1 << 6101) >= exact_Lk(33687, 4)
-    assert seq4[6102 - 1] == 33688 and 33688 == 8 * 4211 and spf[4211] == 4211 and (1 << 6102) < exact_Lk(33688, 4)
+    assert (
+        seq4[6102 - 1] == 33688
+        and 33688 == 8 * 4211
+        and spf[4211] == 4211
+        and (1 << 6102) < exact_Lk(33688, 4)
+    )
     assert seq4[7453 - 1] == 40977 and (1 << 7453) < exact_Lk(40977, 4)
     assert seq4[7454 - 1] == 40995 and (1 << 7454) >= exact_Lk(40995, 4)
 
     # 6D. Exact big-integer first b = 2 reappearance for k = 5, 6, 7, 8
-    expected_reapp_b2 = {5: (535, 5848), 6: (324, 6992), 7: (244, 10320), 8: (247, 20592)}
+    expected_reapp_b2 = {
+        5: (535, 5848),
+        6: (324, 6992),
+        7: (244, 10320),
+        8: (247, 20592),
+    }
     for k, (exp_n, exp_a) in expected_reapp_b2.items():
         seqk = _first_k_almost_primes(omega, k, exp_n + 2)
         L = 1
@@ -1111,8 +1346,11 @@ def verify_section_6_landau_trough(spf: list[int], omega: list[int]) -> None:
 # Section 7: Exact Growth Trajectory Checkpoints (Table 4)
 # =============================================================================
 
+
 def verify_section_7_table_checkpoints(spf: list[int], omega: list[int]) -> None:
-    print("[7/8] Verifying exact growth-trajectory checkpoint table (k=1..4, n<=600)...")
+    print(
+        "[7/8] Verifying exact growth-trajectory checkpoint table (k=1..4, n<=600)..."
+    )
     expected_n600 = {
         1: (4409, 6245, 7.213614),
         2: (2098, 1514, 1.748047),
@@ -1136,6 +1374,7 @@ def verify_section_7_table_checkpoints(spf: list[int], omega: list[int]) -> None
 # Section 8: Secondary Differential Cross-Check Against `ceexp` (Dual Backend)
 # =============================================================================
 
+
 def _concat_base_digits(seq: list[int], b: int, n_digits: int) -> list[int]:
     digs: list[int] = []
     for val in seq:
@@ -1145,8 +1384,12 @@ def _concat_base_digits(seq: list[int], b: int, n_digits: int) -> list[int]:
     raise RuntimeError(f"Sequence too short for {n_digits} base-{b} digits")
 
 
-def verify_section_8_ceexp_crosscheck(omega: list[int], *, write_certs: bool = False) -> None:
-    print("[8/8] Secondary differential cross-check against `ceexp` (default & force_stdlib)...")
+def verify_section_8_ceexp_crosscheck(
+    omega: list[int], *, write_certs: bool = False
+) -> None:
+    print(
+        "[8/8] Secondary differential cross-check against `ceexp` (default & force_stdlib)..."
+    )
     repo_src = Path(__file__).resolve().parents[2] / "src"
     if repo_src.is_dir() and str(repo_src) not in sys.path:
         sys.path.insert(0, str(repo_src))
@@ -1158,15 +1401,36 @@ def verify_section_8_ceexp_crosscheck(omega: list[int], *, write_certs: bool = F
 
     test_cases: list[tuple[int, int, int, int]] = [
         # (k, b, n_digits, max_terms)
-        (1, 10, 40, 5), (1, 11, 40, 5),
-        (2, 18, 45, 5), (2, 21, 45, 5), (2, 40, 45, 5), (2, 52, 45, 5),
-        (2, 462, 45, 6), (2, 466, 45, 6), (2, 517, 55, 6), (2, 521, 55, 6),
-        (2, 112, 45, 5), (2, 116, 45, 5), (2, 224, 45, 5), (2, 228, 45, 5),
-        (2, 61, 45, 5), (2, 65, 45, 5), (2, 125, 45, 5), (2, 129, 45, 5),
-        (2, 544473, 20, 6), (2, 544477, 20, 6), (2, 10**6 + 1, 15, 6),
-        (3, 34, 40, 5), (3, 41, 45, 5), (3, 49, 45, 5), (3, 410, 45, 5), (3, 418, 45, 5),
-        (4, 66, 40, 5), (4, 65, 40, 5),
-        (5, 130, 40, 5), (5, 129, 40, 5),
+        (1, 10, 40, 5),
+        (1, 11, 40, 5),
+        (2, 18, 45, 5),
+        (2, 21, 45, 5),
+        (2, 40, 45, 5),
+        (2, 52, 45, 5),
+        (2, 462, 45, 6),
+        (2, 466, 45, 6),
+        (2, 517, 55, 6),
+        (2, 521, 55, 6),
+        (2, 112, 45, 5),
+        (2, 116, 45, 5),
+        (2, 224, 45, 5),
+        (2, 228, 45, 5),
+        (2, 61, 45, 5),
+        (2, 65, 45, 5),
+        (2, 125, 45, 5),
+        (2, 129, 45, 5),
+        (2, 544473, 20, 6),
+        (2, 544477, 20, 6),
+        (2, 10**6 + 1, 15, 6),
+        (3, 34, 40, 5),
+        (3, 41, 45, 5),
+        (3, 49, 45, 5),
+        (3, 410, 45, 5),
+        (3, 418, 45, 5),
+        (4, 66, 40, 5),
+        (4, 65, 40, 5),
+        (5, 130, 40, 5),
+        (5, 129, 40, 5),
     ]
 
     def run_ceexp_checks() -> int:
@@ -1204,10 +1468,13 @@ def verify_section_8_ceexp_crosscheck(omega: list[int], *, write_certs: bool = F
         for b, role, nd in witness_specs:
             digs = _concat_base_digits(seqs[2], b, nd)
             for mode in ORACLE_MAPS:
-                c = ceexp.certify_expansion(mode, digs, base=b, max_terms=6)
+                c = ceexp.certify_expansion(mode, digs, base=b)
+                assert c.max_terms is None, (b, mode, c.max_terms)
                 ver = ceexp.verify_certificate(c, strict_maximal=True)
                 assert ver.ok and ver.status == "OK", (b, mode, ver)
-                records.append({"constant": f"SE_{b}", "role": role, "certificate": c.to_dict()})
+                records.append(
+                    {"constant": f"SE_{b}", "role": role, "certificate": c.to_dict()}
+                )
         payload = {
             "paper": "P10",
             "ceexp_version": ceexp.__version__,
@@ -1224,8 +1491,19 @@ def verify_section_8_ceexp_crosscheck(omega: list[int], *, write_certs: bool = F
     def verify_saved_certs() -> None:
         for rec in certs_list:
             c = ceexp.ExpansionCertificate.from_dict(rec["certificate"])
+            assert c.max_terms is None, (
+                rec["constant"],
+                rec["role"],
+                c.algorithm,
+                c.max_terms,
+            )
             ver = ceexp.verify_certificate(c, strict_maximal=True)
-            assert ver.ok and ver.status == "OK", (rec["constant"], rec["role"], c.algorithm, ver)
+            assert ver.ok and ver.status == "OK", (
+                rec["constant"],
+                rec["role"],
+                c.algorithm,
+                ver,
+            )
 
     verify_saved_certs()
     with _backend.force_stdlib():

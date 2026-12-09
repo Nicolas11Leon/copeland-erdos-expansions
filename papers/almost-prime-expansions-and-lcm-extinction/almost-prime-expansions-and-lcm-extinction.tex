@@ -48,9 +48,9 @@
 \begin{document}
 
 \begin{abstract}
-For $k \ge 1$, let $\Ak := \{n \ge 2 : \Omega(n) = k\} = \{a_1^{(k)} < a_2^{(k)} < \cdots\}$ be the $k$-almost primes. We unify the base-$b$ concatenation constants $\AP_b^{(k)} := \bigl(0.(a_1^{(k)})_b (a_2^{(k)})_b \cdots\bigr)_b$ with the running least common multiple $L_n^{(k)} := \lcm(a_1^{(k)}, \dots, a_n^{(k)})$ and its modular overflow $b^n \bmod L_n^{(k)}$, both governed by the minimal prime~$2$.
+For $k \ge 1$, let $\Ak := \{n \ge 2 : \Omega(n) = k\}$ be the $k$-almost primes. We unify the base-$b$ concatenation constants $\AP_b^{(k)}$ with the running least common multiple $L_n^{(k)}$ and its modular overflow $b^n \bmod L_n^{(k)}$, both governed by~$2$.
 
-First, the \emph{Universal Prefix Theorem} proves $(a_1^{(k)}, \dots, a_4^{(k)}) = (2^k, 3\cdot 2^{k-1}, 9\cdot 2^{k-2}, 5\cdot 2^{k-1})$ for $k \ge 2$, yielding exact $\bmod\, 2^k$ formulas for Pierce, Engel, L\"uroth, and continued fractions ($b > 5\cdot 2^{k-1}$), plus depth-$3$ branches $b_3 = 2b + 3$ ($b \equiv 2 \pmod{2^k}$, sharp at $b \ge 2^{k+2} + 2$) and $a_3 = 2b + 5$ ($b \equiv 1 \pmod{2^k}$). Second, a \emph{Floor--Ceiling Cascade Bifurcation Lemma} explains why $\SE_b = \AP_b^{(2)}$ exhibits Pierce quadratic escape ($b_4 = 2b + 28$ for $b \ge 466$, $b_5 \sim b^2/224$) versus Engel linear persistence ($a_5 = 2b + 37$ for $b \ge 521$, $a_6 = 2b + 1049$ sharply at $b \ge B^* = 544{,}477$), alongside $\bmod\, 12$/$\bmod\, 4$ L\"uroth laws and $k \ge 3$ depth-$4$ bifurcation. Third, we prove $v_p(L_n^{(k)}) = \#\{1 \le e \le k : p^e 2^{k-e} \le a_n^{(k)}\}$ and $\log L_n^{(k)} = \sum_{e=1}^k \vartheta\bigl((a_n^{(k)}/2^{k-e})^{1/e}\bigr)$, deducing $\frac{1}{n}\log L_n^{(k)} \sim \frac{(k-1)!}{2^{k-1}}\frac{\log n}{(\log\log n)^{k-1}} \to \infty$, collapse of the $2 < e < 3$ dichotomy, and exact $N_{\mathrm{last}}^{(2)}(b)$ up to $N_{\mathrm{last}}^{(2)}(10) = 103{,}448$. Fourth, $f_k(x)$ forms a \emph{Landau trough} at $x_k^* = \exp(e^{k-1})$ of depth $f_k^{\min} \to 0$, inducing an unconditional three-phase extinction--reappearance--re-extinction cycle for all $b \ge 2$ ($k \ge k_0(b)$) and in binary for all $k \ge 4$ ($n = 6{,}100$ for $k = 4$; $28$ finite intervals through $n = 7{,}453$, continuous at $n \ge 7{,}454$).
+First, the \emph{Universal Prefix Theorem} proves $(a_1^{(k)}, \dots, a_4^{(k)}) = (2^k, 3\cdot 2^{k-1}, 9\cdot 2^{k-2}, 5\cdot 2^{k-1})$ for $k \ge 2$, yielding exact $\bmod\, 2^k$ laws for Pierce, Engel, L\"uroth, and continued fractions ($b > 5\cdot 2^{k-1}$), plus depth-$3$ branches $b_3 = 2b + 3$, $a_3 = 2b + 5$. Second, a \emph{Cascade Bifurcation Lemma} explains why $\SE_b = \AP_b^{(2)}$ exhibits Pierce quadratic escape ($b_4 = 2b + 28$ for $b \ge 466$; $b_5 \sim b^2/224$) versus Engel linear persistence ($a_5 = 2b + 37$ for $b \ge 521$; $a_6 = 2b + 1049$ for $b \ge B^* = 544{,}477$), alongside $\bmod\, 12$/$\bmod\, 4$ L\"uroth laws and $k \ge 3$ depth-$4$ bifurcation. Third, $v_p(L_n^{(k)}) = \#\{1 \le e \le k : p^e 2^{k-e} \le a_n^{(k)}\}$ implies $\frac{1}{n}\log L_n^{(k)} \sim \frac{(k-1)!}{2^{k-1}}\frac{\log n}{(\log\log n)^{k-1}} \to \infty$, collapsing the $2 < e < 3$ dichotomy, with $N_{\mathrm{last}}^{(2)}(10) = 103{,}448$. Fourth, $f_k(x)$ has a \emph{Landau trough} at $x_k^* = \exp(e^{k-1})$ ($f_k^{\min} \to 0$), driving an unconditional extinction--reappearance--re-extinction cycle for all $b \ge 2$ ($k \ge k_0(b)$) and for $b = 2$, $k \ge 4$ ($28$ finite intervals on $n \in [6{,}100, 7{,}453]$, continuous for $n \ge 7{,}454$).
 \end{abstract}
 
 \maketitle
@@ -486,6 +486,10 @@ By Lemma~\ref{lem:tail-bound} (or directly since the $\theta_8$-term is $O(b^{-4
 For~(4), because $\gamma_4 = +506 > 0$ in~\eqref{eq:se-engel-laurent}, Lemma~\ref{lem:cascade}(2) applies with $\alpha = 2$, $c = 36$, and $\gamma = +506$, giving $1/e_5 = 2b + (36 + 2\cdot 506) + O(b^{-1}) = 2b + 1048 + O(b^{-1})$. Writing $\SE_b = \sum_{j=1}^{10} S_j b^{-j} + \theta_{10} b^{-10}$ ($b > S_{10} = 26$, $\theta_{10} \in (0, 1)$) with $(S_9, S_{10}) = (25, 26)$, the $\theta_{10}$-term enters $e_5 = (2b + 37)e_4 - 1$ at $O(b^{-5})$, so series inversion determines~\eqref{eq:se-engel-e5-laurent} completely. Defining $F_{\mathrm{lo}}(b, \theta_{10}) := 4b^{10}(1 - (2b + 1048)e_5)$ and $F_{\mathrm{hi}}(b, \theta_{10}) := 4b^{10}((2b + 1049)e_5 - 1)$ and Taylor-shifting to $b = 544{,}477 + u$ ($u \ge 0$) produces strictly positive coefficients at both endpoints $\theta_{10} \in \{0, 1\}$ (minimum coefficients $1{,}087{,}916$ and $2$, respectively), proving $(2b + 1048)e_5 < 1 < (2b + 1049)e_5$ and hence $a_6(\SE_b) = 2b + 1049$ for all $b \ge 544{,}477$. Conversely, at $b = 544{,}473$, $F_{\mathrm{hi}}(544473, \theta_{10}) < 0$ for both $\theta_{10} \in \{0, 1\}$, forcing $a_6(\SE_{544473}) \ge 2b + 1050$; exact interval certification yields $a_6(\SE_{544473}) = 1{,}089{,}996$ and $a_6(\SE_{544477}) = 1{,}090{,}003$.
 \end{proof}
 
+\begin{remark}[Why $b \equiv 1 \pmod 4$ is the unique linear-cascade class]
+Among the four residue classes modulo~$4$, only $b \equiv 1 \pmod 4$ sustains the linear Engel cascade $a_j(\SE_b) = 2b + c_j$. By Theorem~\ref{thm:universal-mod2k}, for $b \equiv 2, 3 \pmod 4$ the second digit is already constant ($a_2 = 2$ and $a_2 = 3$, respectively), placing the expansion in a bounded-digit regime, while for $b \equiv 0 \pmod 4$ one has $a_2 = \lceil (2b - 2)/3 \rceil$ and the third digit splits modulo~$12$ into $a_3 \in \{2b/3, 2b, b\}$ (Proposition~\ref{prop:se-subclasses}(1)) rather than $2b + O(1)$.
+\end{remark}
+
 As a concrete illustration of this structural bifurcation, at two adjacent bases $b = 10{,}001 \equiv 1 \pmod 4$ and $b = 10{,}002 \equiv 2 \pmod 4$, exact certification gives
 \begin{align*}
   \SE_{10002} &\;\longmapsto\; [2500,\; 20000,\; 20007,\; 20032,\; \mathbf{446522},\; \dots]_P
@@ -865,7 +869,7 @@ Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), 857--860. \doi{10.1090/S0002-9904
 \bibitem{Du18}
 P.~Dusart,
 \emph{Explicit estimates of some functions over primes},
-Ramanujan J.\ \textbf{45} (2016), no.~1, 227--251 (published online 2016; print 2018). \doi{10.1007/s11139-016-9839-4}
+Ramanujan J.\ \textbf{45} (2018), no.~1, 227--251. \doi{10.1007/s11139-016-9839-4}
 
 \bibitem{ERS58}
 P.~Erd\H{o}s, A.~R\'enyi, and P.~Sz\"usz,
