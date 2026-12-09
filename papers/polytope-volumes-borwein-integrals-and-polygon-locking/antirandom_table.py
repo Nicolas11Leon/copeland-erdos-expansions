@@ -426,6 +426,40 @@ def render_csv(rows: list[AntirandomRow]) -> str:
     return buf.getvalue()
 
 
+def lcg_power_curve(
+    sample_sizes: tuple[int, ...] = (500, 1000, 2000, 5000, 10000),
+) -> dict[str, list[tuple[int, float, float]]]:
+    """Compute (N, p_KS, FFT3D_peak_to_mean) power curves for RANDU and a small-modulus LCG."""
+
+    def gen_randu(n: int) -> list[float]:
+        x = 1
+        out: list[float] = []
+        for _ in range(n):
+            x = (65539 * x) & 0x7FFFFFFF
+            out.append(x / float(1 << 31))
+        return out
+
+    def gen_small_lcg(n: int) -> list[float]:
+        x = 1
+        out: list[float] = []
+        for _ in range(n):
+            x = (5 * x) % 128
+            out.append(x / 128.0)
+        return out
+
+    curves: dict[str, list[tuple[int, float, float]]] = {}
+    for label, gen in (
+        ("RANDU (mod 2^31)", gen_randu),
+        ("Small LCG (5*x mod 128)", gen_small_lcg),
+    ):
+        pts: list[tuple[int, float, float]] = []
+        for n in sample_sizes:
+            p_ks, _vd, _atv, _rho1, fft3, _hp = compute_diagnostics(gen(n))
+            pts.append((n, p_ks, fft3))
+        curves[label] = pts
+    return curves
+
+
 def main() -> int:
     rows = build_antirandom_rows()
     csv_text = render_csv(rows)
@@ -439,6 +473,10 @@ def main() -> int:
             f"V_disk={r.v_disk_over_pi:.4f} | ArcTV={r.arc_tv:.4f} | "
             f"rho1={r.rho1_c:+.3f} | FFT={r.fft3d_peak_to_mean:6.1f}x | H_perm={r.h_perm:.4f}"
         )
+    print("LCG power curve (p_KS and 3D FFT peak-to-mean vs N):")
+    for label, pts in lcg_power_curve().items():
+        summary = ", ".join(f"N={n}: p={p:.4f}/FFT={f:.1f}x" for n, p, f in pts)
+        print(f"  {label}: {summary}")
     return 0
 
 

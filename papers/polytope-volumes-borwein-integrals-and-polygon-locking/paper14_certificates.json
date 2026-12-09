@@ -2,6 +2,11 @@
   "ceexp_version": "1.7.0",
   "certificates": {
     "D_poly_integers_ge3": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "2.36097130234127516363"
+      },
       "bracket_half_width": "2.587e-188",
       "cf_len": 155,
       "continued_fraction": {
@@ -178,12 +183,8 @@
         ],
         "terms_sha256": "162f9d0eaf8cad3316f7df36ff0bc139fcc62ff84dd6d81dd3bc72a13ccfda9b"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "2.36097130234127516363"
-      },
       "khinchin_mean": 3.322,
+      "levy_rate": 1.3965,
       "lu_len": 216,
       "lu_over_cf": 1.3935,
       "luroth": {
@@ -424,6 +425,11 @@
       "value_approx": "2.36097130234127516363"
     },
     "D_poly_odd_primes": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "1.15914256051465448528"
+      },
       "bracket_half_width": "4.396e-188",
       "cf_len": 184,
       "continued_fraction": {
@@ -629,12 +635,8 @@
         ],
         "terms_sha256": "6e611415e48681a59cb051940a3afa39f4350992b4b16fbf4f1bf3718ca1f9bf"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "1.15914256051465448528"
-      },
       "khinchin_mean": 2.6501,
+      "levy_rate": 1.1655,
       "lu_len": 226,
       "lu_over_cf": 1.2283,
       "luroth": {
@@ -885,6 +887,11 @@
       "value_approx": "1.15914256051465448528"
     },
     "D_poly_squares_ge4": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "0.49161317055905920161"
+      },
       "bracket_half_width": "2.587e-188",
       "cf_len": 181,
       "continued_fraction": {
@@ -1087,12 +1094,8 @@
         ],
         "terms_sha256": "60f63d1087a15a00b26e5ef16b4af46fbb6e718cbc7160ce4c834b9b893104f7"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "0.49161317055905920161"
-      },
       "khinchin_mean": 2.6754,
+      "levy_rate": 1.1871,
       "lu_len": 198,
       "lu_over_cf": 1.0939,
       "luroth": {
@@ -1315,6 +1318,11 @@
       "value_approx": "0.49161317055905920161"
     },
     "V2_primes": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "1.42077717240594879885"
+      },
       "bracket_half_width": "2.322e-189",
       "cf_len": 183,
       "continued_fraction": {
@@ -1519,12 +1527,8 @@
         ],
         "terms_sha256": "7d8691e6c38bf2872753458f00f8e91d7ec16ac54bd38591c768699cbec9c739"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "1.42077717240594879885"
-      },
       "khinchin_mean": 2.699,
+      "levy_rate": 1.1861,
       "lu_len": 182,
       "lu_over_cf": 0.9945,
       "luroth": {
@@ -1731,6 +1735,11 @@
       "value_approx": "1.42077717240594879885"
     },
     "V3_primes": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "0.73204403166012627201"
+      },
       "bracket_half_width": "7.973e-189",
       "cf_len": 205,
       "continued_fraction": {
@@ -1957,12 +1966,8 @@
         ],
         "terms_sha256": "c14bce18674ee3a373ba37bad42b3f99d91794c28e51e30022d74ca624c379d5"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "0.73204403166012627201"
-      },
       "khinchin_mean": 2.3081,
+      "levy_rate": 1.0541,
       "lu_len": 217,
       "lu_over_cf": 1.0585,
       "luroth": {
@@ -2204,6 +2209,11 @@
       "value_approx": "0.73204403166012627201"
     },
     "V4_primes": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "0.37994591553544938196"
+      },
       "bracket_half_width": "1.454e-189",
       "cf_len": 200,
       "continued_fraction": {
@@ -2425,12 +2435,8 @@
         ],
         "terms_sha256": "5807d16ced3e7f51d794f9d83b102b545faee22a668c6b6ab0afa41d7d333f9d"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "0.37994591553544938196"
-      },
       "khinchin_mean": 2.4024,
+      "levy_rate": 1.0881,
       "lu_len": 232,
       "lu_over_cf": 1.16,
       "luroth": {
@@ -2687,6 +2693,11 @@
       "value_approx": "0.37994591553544938196"
     },
     "V5_primes": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "0.18820686822419510076"
+      },
       "bracket_half_width": "9.366e-190",
       "cf_len": 172,
       "continued_fraction": {
@@ -2880,12 +2891,8 @@
         ],
         "terms_sha256": "58b98b12a9f9acbd9a3ea081f7d8c3b8d1185f5c65ee9c547cdc0d71fdabf552"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "0.18820686822419510076"
-      },
       "khinchin_mean": 2.9545,
+      "levy_rate": 1.2458,
       "lu_len": 207,
       "lu_over_cf": 1.2035,
       "luroth": {
@@ -3117,6 +3124,11 @@
       "value_approx": "0.18820686822419510076"
     },
     "achilles_reciprocal_sum": {
+      "alt_parameter_crosscheck": {
+        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
+        "overlaps_bracket": true,
+        "value_approx": "0.06913206841581433836"
+      },
       "bracket_half_width": "6.895e-187",
       "cf_len": 187,
       "continued_fraction": {
@@ -3325,12 +3337,8 @@
         ],
         "terms_sha256": "021e40539b9f3443f3605312dd47b9b9c6fede3e823a1142bc071bd58b95a721"
       },
-      "independent_reference": {
-        "method": "Euler-Maclaurin (n_cut=240, m_terms=75, prec=175)",
-        "overlaps_bracket": true,
-        "value_approx": "0.06913206841581433836"
-      },
       "khinchin_mean": 2.5744,
+      "levy_rate": 1.1437,
       "lu_len": 223,
       "lu_over_cf": 1.1925,
       "luroth": {

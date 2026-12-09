@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import itertools
 import json
 import math
 import random
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -1202,8 +1204,17 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
         csv_sha == "a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856"
     ), csv_sha
 
+    curves = antirandom_table.lcg_power_curve()
+    randu_pts = curves["RANDU (mod 2^31)"]
+    small_pts = curves["Small LCG (5*x mod 128)"]
+    assert all(p > 0.15 for _n, p, _f in randu_pts), randu_pts
+    assert randu_pts[-1][2] > 4000.0 and randu_pts[-1][2] > randu_pts[0][2], randu_pts
+    assert (
+        small_pts[0][1] > 0.5 and small_pts[-2][1] < 0.01 and small_pts[-1][1] < 1e-4
+    ), small_pts
+
     print(
-        "  OK: E^tr/MSSD, LO-S bias, linear/quadratic Weyl theorems, 3D planes, & CSV sha256 verified."
+        "  OK: E^tr/MSSD, LO-S bias, linear/quadratic Weyl theorems, 3D planes, power curves, & CSV sha256 verified."
     )
 
 
@@ -1484,8 +1495,58 @@ def verify_unit_zeta_and_intervals(
             "overlaps_bracket": True,
         }
 
+    mpmath_checked = False
+    if importlib.util.find_spec("mpmath") is not None:
+        import mpmath
+
+        with mpmath.workdps(210):
+            pi_m = mpmath.pi
+            two_pi_m = 2 * pi_m
+            mp_vals = {
+                "V2_primes": pi_m * mpmath.primezeta(2),
+                "V3_primes": (mpmath.mpf(4) / 3) * pi_m * mpmath.primezeta(3),
+                "V4_primes": (mpmath.mpf(1) / 2) * (pi_m**2) * mpmath.primezeta(4),
+                "V5_primes": (mpmath.mpf(8) / 15) * (pi_m**2) * mpmath.primezeta(5),
+                "D_poly_odd_primes": mpmath.fsum(
+                    ((-1) ** (m + 1))
+                    * (two_pi_m ** (2 * m))
+                    / mpmath.factorial(2 * m + 1)
+                    * (mpmath.primezeta(2 * m) - mpmath.mpf(2) ** (-2 * m))
+                    for m in range(1, 140)
+                ),
+                "D_poly_integers_ge3": mpmath.fsum(
+                    ((-1) ** (m + 1))
+                    * (two_pi_m ** (2 * m))
+                    / mpmath.factorial(2 * m + 1)
+                    * (mpmath.zeta(2 * m) - 1 - mpmath.mpf(2) ** (-2 * m))
+                    for m in range(1, 140)
+                ),
+                "D_poly_squares_ge4": mpmath.fsum(
+                    ((-1) ** (m + 1))
+                    * (two_pi_m ** (2 * m))
+                    / mpmath.factorial(2 * m + 1)
+                    * (mpmath.zeta(4 * m) - 1)
+                    for m in range(1, 140)
+                ),
+                "achilles_reciprocal_sum": (
+                    315 * mpmath.zeta(3) / (2 * (pi_m**4))
+                    - 1
+                    + mpmath.fsum(
+                        mu[k] * (mpmath.zeta(k) - 1)
+                        for k in range(2, 650)
+                        if mu[k] != 0
+                    )
+                ),
+            }
+            for label, val in mp_vals.items():
+                iv = closed_form_ivs[label]
+                diff = abs(Decimal(mpmath.nstr(val, 185)) - iv.midpoint())
+                assert diff < Decimal("1e-165"), (label, diff)
+        mpmath_checked = True
+
     print(
-        "  OK: zeta(2,4,6) verified to >=150 digits, stopping guard tested, and all 8 intervals cross-checked."
+        f"  OK: zeta(2,4,6) verified to >=150 digits, stopping guard tested, and all 8 intervals cross-checked "
+        f"(mpmath_ref={mpmath_checked})."
     )
     return indep_refs
 
@@ -1554,15 +1615,20 @@ def build_certificates(
 
         terms = cf_std.terms
         khinchin = math.exp(sum(math.log(t) for t in terms[1:]) / (len(terms) - 1))
+        q_prev, q_curr = 0, 1
+        for a in terms[1:]:
+            q_prev, q_curr = q_curr, a * q_curr + q_prev
+        levy_rate = math.log(q_curr) / (len(terms) - 1)
         approx_str = f"{iv.midpoint():.20f}"
         certs_out[label] = {
             "value_approx": approx_str,
             "bracket_half_width": f"{iv.half_width():.3e}",
-            "independent_reference": indep_refs[label],
+            "alt_parameter_crosscheck": indep_refs[label],
             "cf_len": len(terms),
             "lu_len": len(lu_std.terms),
             "lu_over_cf": round(len(lu_std.terms) / len(terms), 4),
             "khinchin_mean": round(khinchin, 4),
+            "levy_rate": round(levy_rate, 4),
             "continued_fraction": cf_std.to_dict(),
             "luroth": lu_std.to_dict(),
         }
@@ -1611,6 +1677,15 @@ def verify_section_6_ceexp_crosscheck(
                 assert verify_certificate(lu_cert, strict_maximal=True).ok, label
 
     cert_sha = hashlib.sha256(committed_raw.encode("utf-8")).hexdigest()
+    readme_text = (PAPER_DIR / "README.md").read_text(encoding="utf-8")
+    m_sha = re.search(
+        r"^\|\s*`paper14_certificates\.json`[^\n]*`([0-9a-f]{64})`\s*\|",
+        readme_text,
+        flags=re.MULTILINE,
+    )
+    assert m_sha is not None and m_sha.group(1) == cert_sha, (
+        f"README.md sha256 mismatch: {m_sha.group(1) if m_sha else None} != {cert_sha}"
+    )
     print(
         f"  OK: {len(loaded)} certificates verified (strict_maximal=True, default & force_stdlib), "
         f"HAS_GMPY2={_backend.HAS_GMPY2}, json_sha256={cert_sha[:16]}..."
