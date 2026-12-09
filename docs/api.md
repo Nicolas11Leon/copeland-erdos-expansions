@@ -165,11 +165,12 @@ Shared arbitrary-precision outward-rounded Decimal interval arithmetic and certi
   - Conversions & certification: `.to_exact_interval() -> ExactInterval` (lossless conversion via `Fraction(Decimal)`), `.certify(...) -> ExpansionCertificate`.
   - Operations: `+`, `-`, `*`, `/`, unary `+`/`-`/`abs`, `reciprocal()`, `sqrt()`, `root_int(q)`, and `pow_int(n)` / `** n` (bounding exact-integer shortcuts to `<= 256` bits and using fixed-precision outward-rounded binary multiplication `_pow_nonneg` for larger integer powers to avoid expensive giant `from_fraction` conversions).
   - Predicates & summaries: `width()`, `half_width()`, `midpoint()`, `overlaps(other)`, `contains(x)` (`x in iv`).
-- `decimal_zeta_interval(s: int | Fraction, digits: int = 50, *, n_cut: int | None = None, m_terms: int | None = None) -> DecimalInterval` — **Guarantee:** Certified.  
+- `decimal_zeta_interval(s: int | Fraction, digits: int = 50, *, n_cut: int | None = None, m_terms: int | None = None, max_digits: int | None = 50_000) -> DecimalInterval` — **Guarantee:** Certified.  
   Computes an outward-rounded `DecimalInterval` enclosing $\zeta(s)$ for any rational $s \neq 1$ with `width() <= 10^-digits` (exact Bernoulli identities for $s \le 0$, direct finite truncation with integral tail bounds for large $s > 1$, and Euler–Maclaurin summation with SPF prime-power reuse and rigorously bracketed remainder otherwise).
-- `zeta_interval(s: int | Fraction, digits: int = 50, *, n_cut: int | None = None, m_terms: int | None = None) -> ExactInterval` — **Guarantee:** Certified.  
+- `zeta_interval(s: int | Fraction, digits: int = 50, *, n_cut: int | None = None, m_terms: int | None = None, max_digits: int | None = 50_000) -> ExactInterval` — **Guarantee:** Certified.  
   Returns a certified exact rational `ExactInterval` enclosing $\zeta(s)$ (`width <= 10^-digits`), directly composable with `ExactInterval` arithmetic and `ceexp.certify_rational_interval`.  
   Example: `ceexp.zeta_interval(3, digits=100).certify("continued_fraction")`
+- `max_digits` (both functions): resource guard, not part of the certificate. Inputs whose estimated result magnitude or working precision exceeds `max_digits` decimal digits (for example $s = -10^6/3$, or `digits > max_digits`) raise `ValueError` immediately instead of hanging; pass a larger value or `None` to disable. The estimate itself uses floating-point Stirling bounds and is **Heuristic**, but it only decides whether to refuse a computation; every returned enclosure remains **Certified**.
 
 ## Algebraic Root Isolation & Certification (`ceexp.algebraic`)
 
