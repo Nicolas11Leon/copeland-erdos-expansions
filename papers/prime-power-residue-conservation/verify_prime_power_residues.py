@@ -182,6 +182,8 @@ def lucas_uv_binary(p_param: int, q_param: int, n: int, mod: int) -> tuple[int, 
     """Fast O(log n) scalar Lucas doubling ladder for (U_n, V_n) mod mod."""
     if n == 0:
         return 0, 2 % mod
+    inv2 = (mod + 1) // 2 if (mod & 1) else pow(2, -1, mod)
+    disc = p_param * p_param - 4 * q_param
     u_k, v_k, q_k = 0, 2 % mod, 1 % mod
     for bit in bin(n)[2:]:
         # Doubling step: k -> 2k
@@ -191,12 +193,8 @@ def lucas_uv_binary(p_param: int, q_param: int, n: int, mod: int) -> tuple[int, 
         u_k, v_k, q_k = u_2k, v_2k, q_2k
         if bit == "1":
             # Addition step: k -> k + 1 using U_1 = 1, V_1 = P
-            u_next = (p_param * u_k + v_k) * pow(2, -1, mod) % mod
-            v_next = (
-                ((p_param * p_param - 4 * q_param) * u_k + p_param * v_k)
-                * pow(2, -1, mod)
-                % mod
-            )
+            u_next = ((p_param * u_k + v_k) * inv2) % mod
+            v_next = ((disc * u_k + p_param * v_k) * inv2) % mod
             u_k, v_k = u_next, v_next
             q_k = (q_k * q_param) % mod
     return u_k, v_k
@@ -733,9 +731,11 @@ def is_prime_trial(x: int) -> bool:
 
 
 def verify_universal_lambda_sequence() -> list[int]:
-    """Verify {n >= 1 : lambda(n) | n(n-1)} and its first composite terms."""
+    """Verify {n >= 2 : lambda(n) | n(n-1)} and separate its disjoint classes."""
     bases = (2, 3, 5, 7, 10)
-    non_prime_non_carmichael: list[int] = []
+    prime_powers: list[int] = []
+    carmichael: list[int] = []
+    composite_non_pp_non_carmichael: list[int] = []
     for n in range(2, 501):
         lam = carmichael_lambda(n)
         univ_cond = (n * (n - 1)) % lam == 0
@@ -751,19 +751,54 @@ def verify_universal_lambda_sequence() -> list[int]:
             assert univ_cond == all_units_hold
 
         fac = factorize(n)
-        is_prime = len(fac) == 1 and next(iter(fac.values())) == 1
+        is_prime_power = len(fac) == 1
+        is_prime = is_prime_power and next(iter(fac.values())) == 1
         is_squarefree = all(e == 1 for e in fac.values())
         is_carmichael = (not is_prime) and is_squarefree and ((n - 1) % lam == 0)
-        if univ_cond and (not is_prime) and (not is_carmichael):
-            non_prime_non_carmichael.append(n)
+        if is_prime_power:
+            assert univ_cond
+            prime_powers.append(n)
+        elif is_carmichael:
+            assert univ_cond
+            carmichael.append(n)
+        elif univ_cond:
+            composite_non_pp_non_carmichael.append(n)
 
-    expected_first_15 = [4, 6, 8, 9, 12, 16, 18, 20, 21, 24, 25, 27, 28, 32, 36]
-    assert non_prime_non_carmichael[:15] == expected_first_15
+    assert carmichael == []
+    expected_le_100 = [
+        6,
+        12,
+        18,
+        20,
+        21,
+        24,
+        28,
+        36,
+        40,
+        42,
+        45,
+        48,
+        52,
+        54,
+        60,
+        63,
+        66,
+        72,
+        80,
+        84,
+        96,
+        100,
+    ]
+    assert [x for x in composite_non_pp_non_carmichael if x <= 100] == expected_le_100
+    for a in range(1, 8):
+        assert 3 * (2**a) in composite_non_pp_non_carmichael
     print(
-        f"  PASS: Universal sequence {{n : lambda(n) | n(n-1)}} verified up to n=500; "
-        f"first 15 non-prime non-Carmichael terms = {expected_first_15}"
+        f"  PASS: Universal sequence {{n : lambda(n) | n(n-1)}} verified up to n=500 "
+        f"(prime_powers={len(prime_powers)}, carmichael={len(carmichael)}, "
+        f"composite_other={len(composite_non_pp_non_carmichael)}); "
+        f"first 15 non-pp non-Carmichael terms = {composite_non_pp_non_carmichael[:15]}"
     )
-    return non_prime_non_carmichael[:15]
+    return composite_non_pp_non_carmichael[:15]
 
 
 def verify_section_5() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[int]]:
@@ -990,9 +1025,60 @@ def verify_m32_p83_index() -> None:
     )
 
 
+def benchmark_lucas_vs_mat2() -> None:
+    """Benchmark binary Lucas ladder vs 2x2 matrix exponentiation M^{p-eps} mod p^2."""
+    bench_primes = [
+        1_000_003,
+        1_000_033,
+        1_000_037,
+        1_000_039,
+        1_000_081,
+        1_000_099,
+        1_000_117,
+        1_000_121,
+        1_000_133,
+        1_000_151,
+        9_999_889,
+        9_999_901,
+        9_999_907,
+        9_999_929,
+        9_999_931,
+        9_999_937,
+        9_999_943,
+        9_999_971,
+        9_999_973,
+        9_999_991,
+    ]
+    fib_mat = (1, 1, 1, 0)
+    cases = [(p, p - legendre(5, p), p * p) for p in bench_primes]
+    for _, exp, p2 in cases:
+        m_pow = mat2_pow(fib_mat, exp, p2)
+        u_bin, _ = lucas_uv_binary(1, -1, exp, p2)
+        assert u_bin == m_pow[2]
+
+    reps = 50
+    t0 = time.perf_counter()
+    for _ in range(reps):
+        for _, exp, p2 in cases:
+            mat2_pow(fib_mat, exp, p2)
+    t_mat = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    for _ in range(reps):
+        for _, exp, p2 in cases:
+            lucas_uv_binary(1, -1, exp, p2)
+    t_luc = time.perf_counter() - t0
+    assert t_mat > 0.0 and t_luc > 0.0
+    print(
+        f"  BENCHMARK: p in [10^6, 10^7] M^(p-eps) mod p^2 ({len(cases)} primes x {reps}): "
+        f"mat2={t_mat:.4f}s, lucas={t_luc:.4f}s, speedup={t_mat / t_luc:.2f}x"
+    )
+
+
 def verify_section_6() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     print("=== Section 6: GL_2(Z/p^2 Z) Matrix Fermat-Lucas Quotients ===")
     verify_m32_p83_index()
+    benchmark_lucas_vs_mat2()
     odd_primes_10k = [p for p in primes_up_to(10_000) if p >= 3]
 
     families = [
