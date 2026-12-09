@@ -160,7 +160,7 @@ For (c), the case $j = 0$ is trivial. For $j \ge 1$, put $w := v_p(j!)$. Since $
 Since $j! = p^w u$ with $p \nmid u$, dividing by $j!$ leaves an element of $\Z_{(p)}$.
 \end{proof}
 
-We now prove the sharp prime-power invariance law for all bases and all prime powers, establishing both the universal congruence modulo $p^{r+1}$ (one full $p$-adic order stronger than the modulus $p^r$) and its exact $p$-adic valuation.
+We now prove the sharp prime-power invariance law for all bases and all prime powers: the stabilization congruence $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ (one full $p$-adic order stronger than the modulus $p^r$) is classical; we include a proof for completeness alongside its exact $p$-adic valuation.
 
 \begin{theorem}[Strengthened prime-power invariance and exact $p$-adic order]\label{thm:invariance}
 Let $p$ be a prime, $b \in \Z$, $r \ge 1$, and $k \ge 1$.
@@ -981,7 +981,7 @@ Three natural extensions emerge directly from the machinery proved here:
 \end{enumerate}
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring the independent Python verification script. All mathematical theorems, proofs, verifications, and scientific conclusions were independently checked and approved by the author, who takes full responsibility for the content of the publication.
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts and unit tests, as well as automated audit assistance (Anthropic Claude, 2026) for independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{19}
 \raggedright
