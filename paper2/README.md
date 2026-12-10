@@ -17,3 +17,9 @@ Build (pdfLaTeX):
 ```bash
 cd paper2 && pdflatex luroth-mbonacci-concatenations.tex && pdflatex luroth-mbonacci-concatenations.tex
 ```
+
+Verify (independent exact-arithmetic checks of the theorems above; runs `tests/test_paper2_theorems.py` under the active backend and again under `ceexp._backend.force_stdlib()`, exits non-zero on any failure; about 25 s in total, 12 s per backend pass):
+
+```bash
+PYTHONPATH=src python3 paper2/verify_paper2.py
+```
