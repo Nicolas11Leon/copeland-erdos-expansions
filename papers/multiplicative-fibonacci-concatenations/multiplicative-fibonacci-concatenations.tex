@@ -44,21 +44,11 @@
 \begin{document}
 
 \begin{abstract}
-Given integers $m_1, m_2, b \ge 2$, let $m_k = m_{k-1} m_{k-2}$ be the multiplicative Fibonacci sequence and define
-\[
-  x_b(m_1, m_2) := 0.\,d_b(m_1)\,d_b(m_2)\,d_b(m_3)\dots_{(b)} = \sum_{k=1}^{\infty} \frac{m_k}{b^{S_k}},
-  \qquad S_k = \sum_{j=1}^k (\lfloor \log_b m_j \rfloor + 1).
-\]
-We establish a three-tier Diophantine theory for $x_b(m_1, m_2)$ governed by an explicit denominator-growth constant $c_D(m_1, m_2; b) \in [\phi^{-1}, 1]$ ($\phi = (1+\sqrt{5})/2$):
-(1) whenever $(m_1, m_2)$ are not both powers of $b$, a four- or five-term telescoping rational family $R_n = P_n/Q_n$ admits an exact prime-by-prime reduced denominator factorization and proves unconditional irrationality across all bases;
-(2) whenever $\gcd(m_1 m_2, b) > 1$, we have $c_D < 1$ and $b$-smooth partial sums prove unconditional transcendence via Ridout's theorem;
-(3) whenever $c_D < \frac{3}{2\sqrt{5}} \approx 0.670820$, the family $R_n$ breaks the Dirichlet barrier unconditionally, yielding
-\[
-  \mu\bigl(x_b(m_1, m_2)\bigr) \ge \frac{3}{\sqrt{5}\, c_D(m_1, m_2; b)} > 2
-\]
-(and $\frac{3}{2 c_D}$ along consecutive wrap-around steps), proving Roth transcendence and showing that $R_n$ are continued-fraction convergents followed by giant partial quotients.
-
-We classify all five Roth-transcendental regimes---optimal partial cancellation, $q$-extinct, mirror $p$-extinct, double-prime extinction, and single-prime-dividing-$b$ bases with $m_2 > m_1^{3\phi - 1}$---exhausting all $(\alpha, \beta \ge 1)$ distinct-prime bases. Secondary complementary, signed-mediant, and nested-mediant convergents account exactly for every partial quotient $> 10^3$ ($K = 17$) and $> 10^4$ ($K = 20$, $4{,}941$ terms, up to $348$ digits at $a_{3665}$) in $x_{60}(2, 3)$, verified independently and with \texttt{ceexp}.
+For integers $m_1, m_2, b \ge 2$ let $m_k = m_{k-1} m_{k-2}$ and let $x_b(m_1, m_2)$ be the base-$b$ concatenation $0.\,d_b(m_1)\,d_b(m_2)\,d_b(m_3)\dots$ of the digit strings of the $m_k$. With an explicit constant $c_D(m_1, m_2; b) \in [\phi^{-1}, 1]$, we prove unconditionally:
+(1) if $m_1, m_2$ are not both powers of $b$, a telescoping rational family $R_n$ with exactly factored reduced denominators shows that $x_b$ is irrational;
+(2) if $\gcd(m_1 m_2, b) > 1$, then $c_D < 1$ and Ridout's theorem gives transcendence;
+(3) if $c_D < \frac{3}{2\sqrt{5}}$, then $\mu(x_b) \ge \frac{3}{\sqrt{5}\, c_D} > 2$, so $x_b$ is transcendental by Roth's theorem and the $R_n$ are convergents followed by giant partial quotients.
+The sharper bound $\frac{3}{2 c_D}$ is conditional on $\delta_{n-1} = \delta_n = 0$ occurring infinitely often. We classify five regimes realizing~(3) and report certified continued-fraction audits.
 \end{abstract}
 
 \maketitle
@@ -182,6 +172,40 @@ Moreover, for distinct primes $(m_1, m_2) = (p, q)$ and every base $b = p^\alpha
 \end{theorem}
 
 Table~\ref{tab:hierarchy} summarizes this three-tier hierarchy. Section~\ref{sec:dynamics} establishes the digit-length recurrence, the unconditional wrap-around lemma, the Gelfond--Schneider non-vanishing of $\lambda_r$, and a brief remark linking $3$-smooth modular-residue invariance to Carmichael's function. Section~\ref{sec:telescoping} proves the unified four- and five-term collapse identities and the exact reduced denominator factorization (Theorem~\ref{thm:exact-den}) with an explicit effective threshold $N_0$. Section~\ref{sec:proofs} proves Theorems~\ref{thm:main-roth} and~\ref{thm:ridout-transcendence}. Section~\ref{sec:classification} proves Theorem~\ref{thm:classification} and analyzes the archetype $x_{60}(2, 3)$ up to $n = 25$. Section~\ref{sec:secondary} develops the two secondary convergent families---complementary steps ($\delta_n = -1, \delta_{n-1} = 0$) and ten-term nested mediants $R_n^*$---and Section~\ref{sec:certified} presents certified continued-fraction audits across $17$ certificates ($14$ constants) verified by both an independent pure-Python oracle and \texttt{ceexp}~\cite{LP26,LP26sw}, together with three open problems.
+
+\subsection*{Main results}
+\begin{enumerate}
+  \item Irrationality of $x_b(m_1, m_2)$ for every triple with $m_1, m_2$ not both powers of $b$, with effective exponents~\eqref{eq:eff-exp} (Theorem~\ref{thm:main-roth}(1)).
+  \item The bound $\mu(x_b) \ge \frac{3}{\sqrt{5}\, c_D} > 2$, Roth transcendence and giant partial quotients whenever $c_D < \frac{3}{2\sqrt{5}}$ (Theorem~\ref{thm:main-roth}(2)).
+  \item Transcendence via Ridout's theorem whenever $\gcd(m_1 m_2, b) > 1$, together with the universal bound $c_D \ge \phi^{-1}$ (Theorem~\ref{thm:ridout-transcendence}).
+  \item The sharp bounds $\phi^{-1} \le c_D \le 1$ and the five-regime classification of the Roth-transcendental triples (Theorem~\ref{thm:classification}).
+\end{enumerate}
+
+\noindent\textbf{Further results.} The exact reduced denominator factorization of $R_n$ (Theorem~\ref{thm:exact-den}) underlies all of the above. The bound $\mu(x_b) \ge \frac{3}{2 c_D}$ in Theorem~\ref{thm:main-roth}(2) holds under the hypothesis that $\delta_{n-1} = \delta_n = 0$ occurs infinitely often. Corollary~\ref{cor:complementary} and Proposition~\ref{prop:mediant} give two secondary convergent families (complementary steps and nested mediants). Section~\ref{sec:certified} contains certified continued-fraction audits (Tables~\ref{tab:x60-cf} and~\ref{tab:ceexp-certs}) that account for every large partial quotient in the computed ranges, an empirical comparison of exponents (Table~\ref{tab:mu-comparison}), and wrap-around frequencies up to $n = 10^6$ (Table~\ref{tab:wrap-freq}).
+
+\begin{table}[ht]
+\centering
+\caption{Status of results.}\label{tab:status}
+\small
+\begin{tabular}{@{}p{0.27\textwidth}p{0.25\textwidth}p{0.41\textwidth}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:main-roth}(1) & Proved & Exact denominators (Thm.~\ref{thm:exact-den}) and error bounds (Lemma~\ref{lem:error-bounds}) \\
+Thm.~\ref{thm:main-roth}(2), $\mu \ge \frac{3}{\sqrt{5} c_D}$ & Proved & Roth's theorem, Legendre's theorem \\
+Thm.~\ref{thm:main-roth}(2), $\mu \ge \frac{3}{2 c_D}$ & Proved (conditional on $\delta_{n-1} = \delta_n = 0$ infinitely often) & Same proof; hypothesis open (Open Problem~2) \\
+Thm.~\ref{thm:ridout-transcendence} & Proved & Ridout's theorem for $b$-smooth $\Sigma_n$ \\
+Thm.~\ref{thm:classification} & Proved & Valuation analysis; explicit base counts by exact threshold enumeration \\
+Thm.~\ref{thm:exact-den} & Proved & Prime-by-prime $r$-adic valuations \\
+Cor.~\ref{cor:complementary} & Proved (for $c_D < \phi^2/4$) & Thm.~\ref{thm:exact-den}, Lemma~\ref{lem:error-bounds} \\
+Prop.~\ref{prop:mediant} & Proved (for the five-step wrap-around condition) & Exact $10$-term collapse identity \\
+Tables~\ref{tab:x60-cf}, \ref{tab:ceexp-certs} & Certified computation & Exact interval Euclid; $17$ certificates ($14$ constants), two independent implementations, both backends \\
+Table~\ref{tab:mu-comparison} ($\mu_k^{\mathrm{emp}}$) & Empirical [emp] & Certified terms with $q_k \ge 10^{50}$; up to $K = 20$ ($4{,}941$ terms) \\
+Generic large-quotient deficit & Empirical [emp] & $3$ vs.\ $\approx 7.12$ expected terms $> 10^3$ ($4{,}940$ terms, $K = 20$) \\
+Table~\ref{tab:wrap-freq} & Empirical [emp] & Wrap-around counts, $x_{60}(2, 3)$, $n \le 10^6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{table}[ht]
 \centering

@@ -48,12 +48,12 @@
 \begin{document}
 
 \begin{abstract}
-We develop an algebraic theory of modular power-residue operators on prime-power, powerful, and mixed composite moduli, together with companion-matrix lifts in $\GL_2(\Z/p^2\Z)$.
-First, we prove a sharp prime-power invariance theorem: $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ holds for all primes $p$, integers $b$, and $r, k \ge 1$ ($N_b^{[k]}(p^r) = N_b(p^r)$), and determine the exact $k$-independent valuation $v_p(b^{p^{kr}} - b^{p^r})$ across all cases.
-Second, for $N_b^{(1/2)}(p^r)$ on odd prime powers ($p \nmid b$), we prove the parity dichotomy $b^{(p^r-1)/2} \equiv (\frac{b}{p})^r \pmod p$ and its mod-$p^2$/mod-$p^3$ expansions, showing how Fermat-quotient digits $q_p(b)$ drive the transition from $\{0^+, 1^-\}$ collapse ($r = 1$) to $[0, 1)$ spread ($r \ge 2$).
-Third, via Lagrange--Vandermonde elimination, we prove a universal mod-$p^m$ coupled conservation theorem for half-integer exponents whose residuals have exact valuation $m\,\omega_p(b)$ and characterize base-$b$ Wieferich primes one-to-one.
-Fourth, we prove the radical Chinese Remainder Theorem criterion for $N_b^{[k]}(n) = N_b(n)$, refuting extension to powerful and Achilles numbers (minimal counterexample $392 = 2^3 \cdot 7^2$ for $b \in \{2,3,5,10\}$), and contrast $p^2 q$ collapse/banding with $p^2 q^2$ Fermat-quotient restoration.
-Fifth, for companion matrices $M_{P,Q} \in M_2(\Z)$ ($p \nmid 2Q\Delta$), we decompose the matrix Fermat--Lucas quotient $Q_p(M_{P,Q}) \in M_2(\F_p)$, showing that unimodular companions ($Q = \pm 1$) collapse $Q_p(M_{P,Q})$ into the one-dimensional traceless line $\F_p \cdot (M_{P,Q} - \frac{P}{2}I)$ (vanishing iff $p$ is Lucas--Wieferich, or Wall--Sun--Sun for Fibonacci) and lift invariance to $M_{P,Q}^{p^{2k}} \equiv M_{P,Q}^{p^2} \pmod{p^3}$.
+We study modular power-residue operators $N_b$ on prime-power and composite moduli, and companion-matrix lifts in $\GL_2(\Z/p^2\Z)$. We prove unconditionally:
+(1) $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ for all primes $p$, integers $b$, and $r, k \ge 1$, with the exact valuation of the difference;
+(2) for odd $p \nmid b$ and distinct half-integer exponents, Vandermonde combinations $\sum c_i X_i \equiv C \pmod{p^m}$, with $v_p(\sum c_i X_i - C) = v_0 + m\,\omega_p(b)$ when $C \ne 0$ and $v_0 < \omega_p(b)$, which characterizes Wieferich primes;
+(3) $N_b^{[k]}(n) = N_b(n)$ iff $\ord_p(b) \mid n(n^{k-1}-1)$ for all primes $p \mid n$, $p \nmid b$, which fails for powerful $n$ such as $392$;
+(4) for $Q = \pm 1$, the matrix Fermat--Lucas quotient of $M_{P,Q}$ lies on a line, vanishing iff $p^2 \mid U_{p-(\Delta/p)}$.
+Uniformity diagnostics are empirical.
 \end{abstract}
 
 \maketitle
@@ -121,13 +121,41 @@ $c_p(M),\, Q_p(M)$ & $(U_{p-\varepsilon}\bmod p^2)/p \in \F_p$ and $(M^{p-\varep
 \end{tabular}
 \end{table}
 
-\subsection*{Summary of Main Theorems}
-Section~\ref{sec:invariance} establishes strengthened prime-power invariance $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ ($N_b^{[k]}(p^r) = N_b(p^r)$) and its exact $k$-independent $p$-adic valuation across $p \mid b$, odd $p \nmid b$, and $p = 2$ (Theorem~\ref{thm:invariance}), alongside generalized Fermat quotients and $v_p(b^{p^r} - b) = \omega_p(b)$ (Proposition~\ref{prop:gen-fermat}).
-Section~\ref{sec:half} proves the half-exponent parity dichotomy $b^{(p^r-1)/2} \equiv (\frac{b}{p})^r \pmod p$, its mod-$p^2$ and mod-$p^3$ expansions, and the exact top-digit mechanism explaining the abrupt shift from $\{0^+, 1^-\}$ collapse at $r = 1$ to empirical uniformity for $r \ge 2$ (Theorem~\ref{thm:half-parity}).
-Section~\ref{sec:vandermonde} proves the universal mod-$p^m$ Vandermonde conservation theorem valid for all odd $p \nmid b$ (including $p \le m$) with Wieferich amplification $v_0 + m\,\omega_p(b)$ (Theorem~\ref{thm:vandermonde}), specializes it to $m = 2, 3, 4$ and a real two-branch $b = 2$ identity (Corollary~\ref{cor:m234} and Proposition~\ref{prop:b2-real}), and proves a one-to-one operator characterization of order-$r$ Wieferich primes (Theorem~\ref{thm:wieferich-equiv}).
-Section~\ref{sec:crt} proves the radical CRT criterion $N_b^{[k]}(n) = N_b(n) \iff \forall p \mid n\ (p \nmid b),\ \ord_p(b) \mid n(n^{k-1}-1)$ (Theorem~\ref{thm:radical-crt}), refuting extension to powerful~\cite{Go70} and Achilles moduli (Corollary~\ref{cor:powerful-refutation}), and establishes the sharp contrast between $p^2 q$ zero collapse/banding and exact $p^2 q^2$ Fermat-quotient restoration (Theorem~\ref{thm:p2q-p2q2}).
-Section~\ref{sec:gl2} lifts the theory to companion matrices $M_{P,Q} \in M_2(\Z)$ ($p \nmid 2Q\Delta$), proving the exact two-component decomposition of $Q_p(M_{P,Q})$, the one-dimensional traceless line $\F_p \cdot J_{P,Q}$ (and matrix rank $2$ vs.\ $0$ dichotomy) for unimodular $Q = \pm 1$ (Theorem~\ref{thm:gl2-decomp}), and strengthened matrix invariance $M_{P,Q}^{p^{2k}} \equiv M_{P,Q}^{p^2} \pmod{p^3}$ with $\bmod\,p^4$ lifting characterizing Lucas--Wieferich / Wall--Sun--Sun primes (Theorem~\ref{thm:gl2-invariance}).
+\subsection*{Main results}
+\begin{enumerate}
+  \item Prime-power invariance $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ ($N_b^{[k]}(p^r) = N_b(p^r)$) and its exact $k$-independent $p$-adic valuation across $p \mid b$, odd $p \nmid b$, and $p = 2$ (Theorem~\ref{thm:invariance}).
+  \item The universal mod-$p^m$ Vandermonde conservation theorem for all odd $p \nmid b$ (including $p \le m$), with Wieferich amplification $v_0 + m\,\omega_p(b)$ (Theorem~\ref{thm:vandermonde}).
+  \item The radical CRT criterion $N_b^{[k]}(n) = N_b(n) \iff \forall p \mid n\ (p \nmid b),\ \ord_p(b) \mid n(n^{k-1}-1)$ (Theorem~\ref{thm:radical-crt}), with the refutation on powerful and Achilles moduli (Corollary~\ref{cor:powerful-refutation}).
+  \item The exact two-component decomposition of the matrix Fermat--Lucas quotient $Q_p(M_{P,Q})$ and its collapse onto the traceless line $\F_p \cdot J_{P,Q}$ for $Q = \pm 1$ (Theorem~\ref{thm:gl2-decomp}).
+\end{enumerate}
+
+\noindent\textbf{Further results.} Section~\ref{sec:invariance} also contains generalized Fermat quotients with $v_p(b^{p^r} - b) = \omega_p(b)$ (Proposition~\ref{prop:gen-fermat}) and the sharpness of the Wieferich lifting threshold (Corollary~\ref{cor:wieferich-lift}). Section~\ref{sec:half} proves the half-exponent parity dichotomy $b^{(p^r-1)/2} \equiv (\frac{b}{p})^r \pmod p$, its mod-$p^2$ and mod-$p^3$ expansions, and the exact top-digit mechanism behind the shift from $\{0^+, 1^-\}$ collapse at $r = 1$ to empirical uniformity for $r \ge 2$ (Theorem~\ref{thm:half-parity}, Table~\ref{tab:half-ks}). Section~\ref{sec:vandermonde} specializes Theorem~\ref{thm:vandermonde} to $m = 2, 3, 4$ and to a real two-branch $b = 2$ identity (Corollary~\ref{cor:m234}, Proposition~\ref{prop:b2-real}), and proves a one-to-one operator characterization of order-$r$ Wieferich primes (Theorem~\ref{thm:wieferich-equiv}). Section~\ref{sec:crt} establishes the sharp contrast between $p^2 q$ zero collapse/banding and exact $p^2 q^2$ Fermat-quotient restoration (Theorem~\ref{thm:p2q-p2q2}), and the universal invariance sequence (Proposition~\ref{prop:lambda-seq}). Section~\ref{sec:gl2} proves strengthened matrix invariance $M_{P,Q}^{p^{2k}} \equiv M_{P,Q}^{p^2} \pmod{p^3}$ with $\bmod\,p^4$ lifting characterizing Lucas--Wieferich / Wall--Sun--Sun primes (Theorem~\ref{thm:gl2-invariance}), together with a prime scan $p \le 10{,}000$ for Wall--Sun--Sun primes of the Fibonacci matrix (Table~\ref{tab:near-wss}).
 All theorems, counterexamples, and tables are independently verified in Section~\ref{sec:verification} by the standalone Python standard-library oracle \texttt{verify\_prime\_power\_residues.py}.
+
+\begin{table}[ht]
+\centering
+\caption{Status of results.}\label{tab:status}
+\small
+\begin{tabular}{@{}p{0.27\textwidth}p{0.20\textwidth}p{0.46\textwidth}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:invariance} & Proved & Elementary $p$-adic valuation argument; unconditional \\
+Thm.~\ref{thm:vandermonde} & Proved & Lagrange--Vandermonde elimination in $\Z_{(p)}$ \\
+Thm.~\ref{thm:radical-crt} & Proved & Chinese Remainder Theorem \\
+Cor.~\ref{cor:powerful-refutation}, minimality of $392$ & Proved & Explicit family; minimality by exhaustive check of powerful $n < 392$ \\
+Thm.~\ref{thm:gl2-decomp} & Proved & Lucas-sequence algebra in $\F_p[M]$ \\
+Prop.~\ref{prop:gen-fermat}, Cor.~\ref{cor:wieferich-lift} & Proved & Exact valuation computation \\
+Thm.~\ref{thm:half-parity}, Cor.~\ref{cor:m234}, Prop.~\ref{prop:b2-real} & Proved & Euler's criterion; exact $p$-adic expansions \\
+Thm.~\ref{thm:wieferich-equiv}, Thm.~\ref{thm:p2q-p2q2} & Proved & Exact congruence arguments \\
+Prop.~\ref{prop:lambda-seq} & Proved (criterion $\lambda(n) \mid n(n-1)$); listed class-(iv) terms: certified computation & Theorem~\ref{thm:radical-crt}; enumeration for $2 \le n \le 500$ (and counts up to $10^6$) by script \\
+Thm.~\ref{thm:gl2-invariance} & Proved & Matrix power congruences; $\omega_p(M)$ threshold \\
+No Wall--Sun--Sun prime $\le 10{,}000$ & Certified computation & Exact integer scan, Fibonacci matrix \\
+Table~\ref{tab:half-ks} (uniformity for $r \ge 2$) & Empirical [emp] & $302$ odd primes $p \le 2{,}000$, $b \in \{2,3,5,7,10\}$, pooled $n = 1{,}506$ per $r$ \\
+KS diagnostics in Tables~\ref{tab:p2q-p2q2}, \ref{tab:gl2-families} & Empirical [emp] & Stephens-corrected KS; $c_p(M)/p$ for odd primes $p \le 10{,}000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ===========================================================================
 \section{Sharp Prime-Power Invariance and Exact \texorpdfstring{$p$-adic}{p-adic} Valuation}\label{sec:invariance}

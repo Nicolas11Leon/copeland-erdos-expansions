@@ -46,30 +46,16 @@
 \begin{document}
 
 \begin{abstract}
-We establish three structural bodies of results on L\"uroth, Pierce, and Engel expansions. First,
-we identify a doubly-exponential \emph{invariant L\"uroth trap manifold}
-$y(u) = 1 - (u^2{-}1)\alpha(u)^2$ ($u \ge 2$, $\alpha(u) = u - \sqrt{u^2{-}1}$) satisfying
-$T_L^3(y(u)) = y(2u^2{-}1)$ with digits $(2, 2, 2u^2)$. We prove that $T_L^3$ on the trap
-manifold satisfies an exact angle-doubling semiconjugacy formula $\Psi^{-1}(T_L^3(y(u))) = 2\Psi^{-1}(y(u))$
-with $u_k = \cosh(2^{k-1}\operatorname{arccosh} u) = T_{2^{k-1}}(u)$, explain the parity dichotomy
-for higher Chebyshev degrees $T_n$ (a $2$-adic isometry obstruction ruling out odd-$T_n$ traps
-for $T_L$ versus Pierce angle-tripling $T_3$ and cross-manifold $T_n \to T_2$ L\"uroth injection),
-and classify all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap manifold. For
-$x_m = \sqrt{m^2{-}1} - (m{-}1)$ ($m \ge 2$), direct entry occurs \emph{if and only if}
-$m = 2^r + 1$, with a $2$-adic obstruction precluding late entry into $y(m)$ otherwise.
-
-Second, using the elementary one-step reflection $\Pierce(1-x) = \Phi(\Pierce(x))$ on $(0,1)$
-(an immediate consequence of the first greedy Pierce step), we give a short self-contained proof of Shallit's cubic recurrence $c_{k+1} = c_k^3 - 3c_k$,
-yielding twin pairs $(c_k{-}1, c_k{+}1)$ in $\Pierce(x_m)$ for every $m \ge 2$.
-
-Third, we establish formal $t \mapsto -t$ Engel--Pierce duality in $\Q((t))$ with an odd-tail
-boundary criterion, analyze its conditional $t \mapsto it$ counterpart across dual classes
-$\pm b^2 \bmod M$, prove a universal length-$2$ Engel repetition theorem for alternating odd
-series, and develop in Part~II the divisor-spectrum and menu-density theory of the obstruction
-family $t \pm t^3/(1+ht^4)$: exact divisor-counting laws, bijective $(u, v)$ parametrization,
-explicit counting asymptotics $\#\{2 \le b \le N : b \in S\} = \delta N + E(N)$ with
-$|E(N)| \le R(V)$, and a $2^{k-1}$ positive-dependence bound for compatible $k$-menus. Results
-are certified in exact arithmetic by \texttt{paper3/verify\_paper3.py}.
+We study L\"uroth, Pierce, and Engel expansions. (i)~We identify an invariant L\"uroth trap
+manifold $y(u) = 1 - (u^2{-}1)\alpha(u)^2$ ($u \ge 2$ an integer, $\alpha(u) = u - \sqrt{u^2{-}1}$)
+with $T_L^3(y(u)) = y(2u^2{-}1)$ and digits $(2, 2, 2u^2)$; the point
+$x_m = \sqrt{m^2{-}1} - (m{-}1)$ enters it directly if and only if $m = 2^r + 1$. (ii)~On this
+manifold $T_L^3$ is exactly semiconjugate to angle doubling, $u_k = T_{2^{k-1}}(u)$, and a
+$2$-adic isometry obstruction excludes the analogous traps for odd Chebyshev degrees. (iii)~We
+prove a formal $t \mapsto -t$ Engel--Pierce duality in $\Q((t))$ with an exact odd-tail boundary
+criterion and, for the family $t \pm t^3/(1+ht^4)$, exact divisor-counting laws and densities
+$\delta N + E(N)$ with $|E(N)| \le R(V)$ for compatible $k$-menus. All statements are
+unconditional theorems; exact checks are in \texttt{paper3/verify\_paper3.py}.
 \end{abstract}
 
 \maketitle
@@ -79,7 +65,7 @@ are certified in exact arithmetic by \texttt{paper3/verify\_paper3.py}.
 Unit-fraction expansions represent real numbers $x \in (0, 1]$ through greedy reciprocals and
 remainder maps that display striking algebraic rigidity on special irrational and analytic
 families~\cite{Lu83,ERS58,Ga76,Sh84,Sh86,LP26,LP26b}. While the metric and ergodic theory of
-generic L\"uroth, Pierce, and Engel expansions is classical~\cite{ERS58,Ga76,Sh86,ES91,BBDK96},
+generic L\"uroth, Pierce, and Engel expansions is classical~\cite{ERS58,Ga76,Sh86,ES91,BBDK96,JdV69,KKK90,DK02},
 the exact interaction between algebraic symmetries, invariant remainder manifolds, and formal
 Laurent series in $\Q((t))$ remains far less systematically charted.
 
@@ -93,43 +79,85 @@ contributions established in this paper:
     Shallit~\cite{Sh86}), while the alternating series structure underlying $1 - x$, length
     bounds~\cite{ES91}, and the closed form $\Pierce(\sin(1/b)) = [b, 6b^2, 20b^2, \dots]$
     appear in Shallit~\cite{Sh84,Sh86}. The exponential closed forms $\Engel(e - 1) = \Pierce(1 - e^{-1})
-    = [1, 2, 3, \dots]$ are likewise classical.
-  \item \emph{New contributions.}
-    (1)~The invariant L\"uroth trap manifold $y(u)$ with $T_L^3(y(u)) = y(2u^2 - 1)$, the exact
-    necessary and sufficient binary selection criterion $m = 2^r + 1$ for direct entry
-    (Theorem~\ref{thm:luroth-trap}), the topological and algebraic Angle-Doubling Conjugacy
-    $u_k = \cosh(2^{k-1}\operatorname{arccosh} u)$ (Proposition~\ref{prop:angle-doubling}), the
-    Higher Chebyshev Trap $T_n$ Dichotomy contrasting a $2$-adic isometry impossibility theorem for
-    odd $T_n$ in L\"uroth against Pierce angle-tripling $T_3$ and cross-manifold $T_n \to T_2$
-    injection (Theorem~\ref{thm:chebyshev-tn}), the $2$-adic obstruction excluding late entry into
-    $y(m)$ for $m \neq 2^r + 1$ (Theorem~\ref{thm:no-late-fundamental}), and the Classification
-    Proposition characterizing all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap
-    manifold (Proposition~\ref{prop:quad-classification}), together with genuine late-entry
-    examples and a two-stage algorithmic benchmark (Section~\ref{sec:benchmark}).
-    (2)~A short self-contained elementary proof of Shallit's cubic Pell--Pierce recurrence
-    and its extension to $x_m = 1 - \alpha(m)$ (Proposition~\ref{prop:pell-pierce}), using the
-    elementary $x \leftrightarrow 1 - x$ Pierce reflection $\Phi$, which we record with its
-    canonicality bookkeeping in Lemma~\ref{lem:pierce-reflect} but do not claim as new.
-    (3)~The general formal $t \mapsto -t$ Engel--Pierce duality theorem in $\Q((t))$ with its
-    exact odd-tail boundary obstruction criterion (Theorem~\ref{thm:laurent-duality}), the
-    dual-congruence conditional $t \mapsto it$ duality theorem, general
-    first-breaking-step criterion, and mod-$3$ branch counterexample
-    (Theorem~\ref{thm:it-conditional} and Remark~\ref{rem:it-mod3}), the Obstruction Family
-    Theorem for $f_h(t) = t + t^3/(1 + h t^4)$, its Divisor-Termination and Regime-Flip Law,
-    the complementary Engel Divisor-Counting and Simultaneous-Termination Law, the bijective
-    divisor parametrization of all simultaneous $3$-digit terminations with its complementary
-    $6 \mid b$ family, quantitative residue-class counting bounds $|E(N)| \le R(V)$ for
-    fixed-ratio, joint, and $k$-menu densities together with the $2^{k-1}$ exponential
-    positive-dependence theorem, and the even-tail survival example $t + t^3/(1 + t^6)$
-    (Theorems~\ref{thm:obstruction-family}, \ref{thm:engel-simultaneous},
-    \ref{thm:simultaneous-param}, and~\ref{thm:k-menu-bound}, Lemma~\ref{lem:residue-counting},
-    and Corollaries~\ref{cor:divisor-termination}, \ref{cor:ratio-density},
-    and~\ref{cor:joint-density}), and the
-    universal length-$2$ Engel repetition theorem with exact congruence-class and unified floor
-    formulas for $\sin(1/b)$, $\arctan(1/b)$, and $\tanh(1/b)$ together with rigorous
-    Taylor-bracketing proofs of the thresholds $b \ge 3$ and $b \ge 5$
-    (Theorem~\ref{thm:engel-rep} and Proposition~\ref{prop:trig-thresholds}).
+    = [1, 2, 3, \dots]$ are likewise classical. Pierce expansions originate with
+    Pierce~\cite{Pi29}. The elementary reflection $\Pierce(1-x) = \Phi(\Pierce(x))$ and our short
+    reproof of Shallit's cubic recurrence (Section~\ref{sec:pierce}) are recorded as context only and
+    are not claimed as new results.
 \end{itemize}
+
+\subsection*{Main results}
+\begin{enumerate}
+  \item \textbf{L\"uroth trap manifold} (Theorem~\ref{thm:luroth-trap}). For every integer
+    $u \ge 2$ the point $y(u) = 1 - (u^2 - 1)\alpha(u)^2$ satisfies
+    $T_L^3(y(u)) = y(2u^2 - 1)$ with digits $(2, 2, 2u^2)$, and $x_m = \sqrt{m^2 - 1} - (m - 1)$
+    enters this manifold directly if and only if $m = 2^r + 1$.
+  \item \textbf{Semiconjugacy with Chebyshev $T_{2^k}$ and a $2$-adic obstruction}
+    (Proposition~\ref{prop:angle-doubling} and Theorem~\ref{thm:chebyshev-tn}(1)). On the trap
+    manifold $T_L^3$ is exactly semiconjugate to angle doubling, so that
+    $u_k = T_{2^{k-1}}(u)$; for every odd $n \ge 3$, $T_n$ is a $2$-adic isometry, which rules
+    out the analogous L\"uroth traps for odd Chebyshev degrees.
+  \item \textbf{Formal Engel--Pierce duality} (Theorem~\ref{thm:laurent-duality}). In $\Q((t))$,
+    the substitution $t \mapsto -t$ exchanges Engel and Pierce expansions step by step, with an
+    exact odd-tail boundary criterion for the first failure.
+  \item \textbf{Divisor spectrum and menu densities} (Theorems~\ref{thm:obstruction-family}
+    and~\ref{thm:k-menu-bound}). For $f_h(t) = t + t^3/(1 + ht^4)$ the step-$3$ remainders are
+    explicit, and compatible $k$-menus of simultaneous terminations have natural density
+    $\delta N + E(N)$ with $|E(N)| \le R(V)$ and $\delta \ge 2^{k-1}\prod_i \delta(r_i)$.
+\end{enumerate}
+
+\subsection*{Further results}
+Section~\ref{sec:luroth-trap} also contains the $2$-adic exclusion of late entry into $y(m)$ for
+$m \ne 2^r + 1$ (Theorem~\ref{thm:no-late-fundamental}), the classification of quadratic
+irrationals in $\Q(\sqrt{D})$ entering the trap manifold (Proposition~\ref{prop:quad-classification}),
+the Pierce angle-tripling and cross-manifold $T_n \to T_2$ parts of Theorem~\ref{thm:chebyshev-tn},
+and a two-stage algorithmic benchmark (Section~\ref{sec:benchmark}). Section~\ref{sec:duality}
+contains the conditional $t \mapsto it$ duality with its first-breaking-step criterion and the
+mod-$3$ counterexample (Theorem~\ref{thm:it-conditional} and Remark~\ref{rem:it-mod3}), the
+obstruction family $f_h$ with its even-tail survival example $t + t^3/(1 + t^6)$
+(Theorem~\ref{thm:obstruction-family}), and closed forms for $\sin(1/b)$ and $\sinh(1/b)$
+(Proposition~\ref{prop:sin-sinh}). Section~\ref{sec:engel-rep} proves the universal length-$2$
+Engel repetition (Theorem~\ref{thm:engel-rep}) with the thresholds $b \ge 3$ and $b \ge 5$
+(Proposition~\ref{prop:trig-thresholds}). Part~II adds the divisor-termination and regime-flip law
+(Corollary~\ref{cor:divisor-termination}), the complementary Engel divisor-counting law
+(Theorem~\ref{thm:engel-simultaneous}), the bijective $(u, v)$ parametrization of simultaneous
+terminations (Theorem~\ref{thm:simultaneous-param}), the quantitative residue-class counting lemma
+(Lemma~\ref{lem:residue-counting}), the fixed-ratio and joint densities
+(Corollaries~\ref{cor:ratio-density} and~\ref{cor:joint-density}), and the constructive attainment
+of the $2^{k-1}$ bound for every $k$ (Corollary~\ref{cor:k-menu-all-k}). Finally, Section~\ref{sec:pierce}
+records the elementary Pierce reflection (Lemma~\ref{lem:pierce-reflect}) and a short reproof of
+Shallit's cubic recurrence (Proposition~\ref{prop:pell-pierce}); both are classical context and
+are not claimed as new.
+
+\begin{table}[ht]
+\centering
+\caption{Status of the results listed in the abstract, the main results, and the further results.
+``Certified computation'' means exact integer or \texttt{Fraction} checks in
+\texttt{verify\_paper3.py} (Section~\ref{sec:verify}); \texttt{[emp]} means timing or other
+finite-sample measurements.}\label{tab:status}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{8.5cm}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:luroth-trap} & Proved & Pell identities; exact L\"uroth orbits of $x_m$, $2 \le m \le 35$ (Certified computation) \\
+Prop.~\ref{prop:angle-doubling} & Proved & Closed form $\Psi(\theta)$; $95$ states $(u,k)$, $2 \le u \le 20$, $1 \le k \le 5$ (Certified computation) \\
+Thm.~\ref{thm:chebyshev-tn} & Proved & Parity of $T_n$, $U_{n-1}$ mod $2$; odd $n \in \{3,5,7,9\}$ mod $2^M$, $M \le 6$; $70$ Pierce and $195$ cross-manifold states (Certified computation) \\
+Thm.~\ref{thm:no-late-fundamental} & Proved & $2$-adic argument; $300$-step exact searches for all $42$ values $m \ne 2^r+1$, $2 \le m \le 49$ (Certified computation) \\
+Prop.~\ref{prop:quad-classification} & Proved & Pell parametrization; $63$ round-trip checks, $D \in \{2,3,5,7,11\}$ (Certified computation) \\
+Thm.~\ref{thm:laurent-duality} & Proved & Exact Laurent arithmetic; $12$-step duality of $e^t - 1$, $22$ congruence branches, odd-tail hits (Certified computation) \\
+Thm.~\ref{thm:it-conditional}, Rem.~\ref{rem:it-mod3} & Proved (conditional on the odd-order and dual-class hypotheses stated in the theorem) & Mod-$3$ counterexample for $4 \le b \le 50$ (Certified computation) \\
+Thm.~\ref{thm:obstruction-family} & Proved & All $22{,}100$ pairs $(b,h)$, $2 \le b \le 40$ (Certified computation) \\
+Prop.~\ref{prop:sin-sinh} & Proved & Exact intervals, $1 \le b \le 20$ (Certified computation) \\
+Thm.~\ref{thm:engel-rep}, Prop.~\ref{prop:trig-thresholds} & Proved & Taylor bracketing; eighteen polynomial inequalities checked symbolically (Certified computation) \\
+Cor.~\ref{cor:divisor-termination}, Thm.~\ref{thm:engel-simultaneous}, Thm.~\ref{thm:simultaneous-param} & Proved & All $2{,}686{,}500$ pairs $(b,h)$, $2 \le b \le 200$: $7{,}282$ Engel, $5{,}240$ Pierce, $412$ simultaneous (Certified computation) \\
+Lem.~\ref{lem:residue-counting}, Cor.~\ref{cor:ratio-density}, Cor.~\ref{cor:joint-density} & Proved & CRT; full-period checks over $255$ coprime pairs and $276$ pairs of ratios (Certified computation) \\
+Thm.~\ref{thm:k-menu-bound}, Cor.~\ref{cor:k-menu-all-k} & Proved & All $969$ triples of the $19$ ratios with $1 \le u,v \le 8$ (Certified computation) \\
+Lem.~\ref{lem:pierce-reflect}, Prop.~\ref{prop:pell-pierce} & Proved (classical; Shallit's recurrence is known) & Endpoints $1/k$, $2 \le k \le 100$, and $3{,}043$ fractions $p/q$ with $q \le 100$ (Certified computation) \\
+Benchmark (Section~\ref{sec:benchmark}) & Empirical \texttt{[emp]} & Wall-clock timings: $0 \le r \le 12$ for detection, $u_1 = 5$, $K = 14$ cycles for digit generation \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Organization of the paper: Part~I and Part~II}
 
@@ -345,7 +373,7 @@ Then:
   \item Under $\Psi|_{\Theta_2}$, the three-step return map $T_L^3|_{\mathcal{T}_2}$ satisfies the
     exact semiconjugacy formula with angle doubling $D_2(\theta) := 2\theta$ via the degree-$2$
     Chebyshev polynomial $T_2(u) = 2u^2 - 1$ (the hyperbolic counterpart of the classical
-    Chebyshev--doubling semiconjugacy $T_n(\cos\theta) = \cos(n\theta)$; cf.\ Adler--Rivlin~\cite{AR64}):
+    Chebyshev--doubling semiconjugacy $T_n(\cos\theta) = \cos(n\theta)$; cf.\ Adler--Rivlin~\cite{AR64}, and Ritt~\cite{Ri23}, Beardon~\cite{Be91}, Milnor~\cite{Mi06}, and Silverman~\cite{Si07} for the role of Chebyshev maps among rational maps):
     \[
       \Psi^{-1}\bigl(T_L^3(y(u))\bigr) = 2\,\Psi^{-1}\bigl(y(u)\bigr),
       \qquad
@@ -390,7 +418,7 @@ $T_L^{3r}(y(u)) = y(T_{2^r}(u))$.
 \begin{theorem}[Higher Chebyshev Traps $T_n$: L\"uroth $2$-Adic Obstruction vs.\ Pierce Angle-Tripling]\label{thm:chebyshev-tn}
 Let $T_n(u) = \cosh(n\operatorname{arccosh} u)$ and
 $U_{n-1}(u) = \sinh(n\operatorname{arccosh} u)/\sinh(\operatorname{arccosh} u)$ denote the
-Chebyshev polynomials of the first and second kinds ($n \ge 2$). Then:
+Chebyshev polynomials of the first and second kinds~\cite{MH03} ($n \ge 2$). Then:
 \begin{enumerate}
   \item \emph{(L\"uroth $2$-adic impossibility for every odd $n \ge 3$, in particular $T_3(u) = 4u^3 - 3u$.)}
     For every odd integer $n \ge 3$, $T_n(u) = (-1)^{(n-1)/2} u + 2u P_n(u^2)$ with $P_n \in \Z[u]$
@@ -441,6 +469,7 @@ every odd $n \ge 3$ and every $u \in \Z$. For any $x, y \in \Z$,
 \]
 where the bracketed factor is an odd integer, proving $v_2(T_n(x) - T_n(y)) = v_2(x - y)$. Hence
 $T_n$ is injective---and therefore bijective---on $\Z / 2^M \Z$ for every $M \ge 1$.
+(This is the standard $2$-adic isometry property of $\Z_2$-valued maps with this valuation behavior; for $2$-adic background see Koblitz~\cite{Ko84} or Gouv\^ea~\cite{Gou20}.)
 
 Suppose for contradiction that such a family $Y(u) = (A(u) + B(u)\sqrt{u^2 - 1})/C(u)$ and orbit
 $u_{k+1} = T_n(u_k)$ existed. Since $u_k \ge 2$, $u_k^2 - 1$ lies strictly between $(u_k - 1)^2$
@@ -1994,7 +2023,7 @@ The author reports there are no competing interests to declare.
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts and unit tests, as well as automated audit assistance (Anthropic Claude, 2026) for independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
-\begin{thebibliography}{10}
+\begin{thebibliography}{99}
 
 \bibitem{AR64}
 R.~L. Adler and T.~J. Rivlin,
@@ -2046,6 +2075,62 @@ Fibonacci Quart.\ \textbf{22} (1984), no.~4, 332--335, \doi{10.1080/00150517.198
 J.~O. Shallit,
 \emph{Metric theory of Pierce expansions},
 Fibonacci Quart.\ \textbf{24} (1986), no.~1, 22--40, \doi{10.1080/00150517.1986.12429786}.
+
+
+\bibitem{Be91}
+A.~F. Beardon,
+\emph{Iteration of Rational Functions},
+Graduate Texts in Mathematics, vol.~132, Springer-Verlag, New York, 1991, \doi{10.1007/978-1-4612-4422-6}.
+
+\bibitem{DK02}
+K.~Dajani and C.~Kraaikamp,
+\emph{Ergodic Theory of Numbers},
+Carus Mathematical Monographs, vol.~29, Mathematical Association of America, Washington, DC, 2002, \doi{10.5948/upo9781614440277}.
+
+\bibitem{Gou20}
+F.~Q. Gouv\^ea,
+\emph{$p$-adic Numbers: An Introduction},
+3rd ed., Universitext, Springer, Cham, 2020, \doi{10.1007/978-3-030-47295-5}.
+
+\bibitem{JdV69}
+H.~Jager and C.~de Vroedt,
+\emph{L\"uroth series and their ergodic properties},
+Nederl.\ Akad.\ Wetensch.\ Proc.\ Ser.~A \textbf{72} (1969) [= Indag.\ Math.\ \textbf{31}], 31--42, \doi{10.1016/1385-7258(69)90023-7}.
+
+\bibitem{KKK90}
+T.~Kalpazidou, A.~Knopfmacher, and J.~Knopfmacher,
+\emph{L\"uroth-type alternating series representations for real numbers},
+Acta Arith.\ \textbf{55} (1990), no.~4, 311--322, \doi{10.4064/aa-55-4-311-322}.
+
+\bibitem{Ko84}
+N.~Koblitz,
+\emph{$p$-adic Numbers, $p$-adic Analysis, and Zeta-Functions},
+2nd ed., Graduate Texts in Mathematics, vol.~58, Springer-Verlag, New York, 1984, \doi{10.1007/978-1-4612-1112-9}.
+
+\bibitem{MH03}
+J.~C. Mason and D.~C. Handscomb,
+\emph{Chebyshev Polynomials},
+Chapman \& Hall/CRC, Boca Raton, FL, 2003, \doi{10.1201/9781420036114}.
+
+\bibitem{Mi06}
+J.~Milnor,
+\emph{Dynamics in One Complex Variable},
+3rd ed., Annals of Mathematics Studies, vol.~160, Princeton University Press, Princeton, NJ, 2011 (reprint of the 2006 edition), \doi{10.1515/9781400835539}.
+
+\bibitem{Pi29}
+T.~A. Pierce,
+\emph{On an algorithm and its use in approximating roots of algebraic equations},
+Amer.\ Math.\ Monthly \textbf{36} (1929), no.~10, 523--525, \doi{10.1080/00029890.1929.11987017}.
+
+\bibitem{Ri23}
+J.~F. Ritt,
+\emph{Permutable rational functions},
+Trans.\ Amer.\ Math.\ Soc.\ \textbf{25} (1923), no.~3, 399--448, \doi{10.1090/S0002-9947-1923-1501252-3}.
+
+\bibitem{Si07}
+J.~H. Silverman,
+\emph{The Arithmetic of Dynamical Systems},
+Graduate Texts in Mathematics, vol.~241, Springer, New York, 2007, \doi{10.1007/978-0-387-69904-2}.
 
 \end{thebibliography}
 

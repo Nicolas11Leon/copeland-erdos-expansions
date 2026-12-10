@@ -36,37 +36,37 @@
 \begin{document}
 
 \begin{abstract}
-We establish a unified theory of Pierce, Engel, and L\"uroth expansions for base-$b$
-concatenation constants, resolving the open questions of~\cite{LP26}. First, in $\mathbb{Q}((t))$
-($t = 1/b$), Pierce and Engel denominators of arbitrary nonnegative integer concatenations obey a
-\emph{quasipolynomial--jump/run dichotomy} on each congruence branch: they grow quasipolynomially or
-trigger a super-polynomial jump (Pierce) or constant run (Engel) iff the formal series terminates
-rationally. Hence $b_k(\mathrm{CE}_b)$ and $a_k^{\mathrm{Eng}}(\mathrm{CE}_b)$ are quasipolynomial
-above effective thresholds $B_0(k)$, with $9$-prime polynomial certificates for $b_5(\mathrm{CE}_b)$
-($6\mid b$, $b\ge 30$) and $b_4(\mathrm{CE}_b)$ ($b\equiv 3,5\pmod 6$, $b\ge 81,245$).
-Second, we prove an effective L\"uroth formal Laurent dichotomy and an \emph{iff} perturbation
-theorem explaining Champernowne anomalies $C_b$ versus $\mathrm{CE}_b$ (confirmed on $1{,}125{,}611$
-certified L\"uroth digits of $\C$ from $10^6$ decimal digits: $p_{\mathrm{Holm}} = 0.0834$ vs.\ $\chi^2 = 110{,}511.8$ for $C_{10}$).
-For $\mathrm{CE}_b$, even $b\ge 8$ and odd $b\ge 9$ start with $[b/2,2,3]$ or $[(b-1)/2,5]$, a
-logarithmic run of $2$'s, and $A(b_k)=2+\lfloor t/h-\kappa_c/h^2\rfloor$, giving $O(\sqrt{t})$
-block sums and uniform Jager--de Vroedt error $<1/|\mathcal{B}_m|$. Third, for $m\ge 3$ and $b\ge m$,
-$b^{m-1}/D_m(b)$ has a universal $4$-term Pierce prefix, remainder $r_5=D_m(m)\bmod(b-m)$,
-length-$4/5$ criteria, and eventual periodicity. Verified in \texttt{ceexp v1.7.0}.
+We study the Pierce, Engel, and L\"uroth expansions of base-$b$ concatenation constants. In
+$\mathbb{Q}((t))$, $t = 1/b$, we prove that on each congruence branch the $k$-th Pierce or Engel
+denominator is a quasipolynomial in $b$ for $b \ge b_0$, while a super-polynomial jump (Pierce) or
+constant run (Engel) occurs \emph{iff} the generating series is rational (under a stated growth
+hypothesis); for prime concatenations $\mathrm{CE}_b$ this gives effective thresholds $B_0(k)$. We
+prove an \emph{iff} L\"uroth perturbation theorem and, for $\mathrm{CE}_b$ with $b \ge 8$, an exact
+initial run of $2$'s with the closed-form next denominator $2 + \lfloor t/h - \kappa_c/h^2 \rfloor$. For
+$m \ge 3$ and $b \ge m$, $b^{m-1}/D_m(b)$ has a universal $4$-term Pierce prefix and eventually
+periodic length. Empirically [emp], on $1{,}125{,}611$ certified L\"uroth digits (from $10^6$ decimal
+digits) of $\C$, $\chi^2$ against the Jager--de Vroedt law gives $p_{\mathrm{Holm}} = 0.0834$, versus
+$\chi^2 = 110{,}511.8$ for $C_{10}$.
 \end{abstract}
 
 \maketitle
 
 \section{Introduction}\label{sec:intro}
 
-In~\cite{LP26} we established an empirical three-regime classification of the Pierce and Engel
-expansions of base-$b$ concatenation constants, driven by general \emph{if and only if}
-rational-perturbation theorems. Four fundamental questions remained open:
+The Pierce, Engel, and L\"uroth expansions are the three classical piecewise-affine
+unit-fraction representations of a real number in $(0,1)$. For base-$b$ concatenation constants,
+namely Champernowne's constant $C_b$ (concatenation of the integers) and the Copeland--Erd\H{o}s
+constant $\mathrm{CE}_b$ (concatenation of the primes; $\mathrm{CE}_{10} = \C$), these expansions
+behave very differently: $C_b$ produces extreme denominator jumps and long constant runs, whereas
+$\mathrm{CE}_b$ does not. The companion paper~\cite{LP26} explained this contrast for Pierce and
+Engel expansions through \emph{if and only if} rational-perturbation theorems. Four questions
+remained open:
 \begin{enumerate}
   \item Does the \emph{L\"uroth expansion}~\cite{Lu83,Ga76}---the third classical piecewise-affine
     unit-fraction representation alongside Engel and Pierce---admit an analogous exact perturbation
     theory explaining Champernowne anomalies $C_b$ versus prime concatenations $\mathrm{CE}_b$?
-  \item What exact arithmetic law governs the varying Pierce length of $m$-bonacci generating
-    rationals observed in~\cite{LP26} for $m \in \{3, 4, 5\}$?
+  \item What exact arithmetic law governs the varying Pierce length of the $m$-bonacci generating
+    rationals (observed numerically for $m \in \{3, 4, 5\}$)?
   \item Does the empirical distinction between super-polynomial jumps (Champernowne, recurrences)
     and residue-class polynomials ($\mathrm{CE}_b$) arise from a general structural theorem for
     arbitrary integer concatenations across all three expansions (Pierce, Engel, and L\"uroth)?
@@ -81,6 +81,77 @@ implemented and verified in \texttt{ceexp v1.7.0} (\texttt{ceexp.laurent},
 \texttt{ceexp.\allowbreak certified\_\allowbreak base\_\allowbreak interval},
 \texttt{tests/\allowbreak test\_\allowbreak paper2\_\allowbreak theorems.py}, and
 \texttt{tests/\allowbreak test\_\allowbreak p2\_\allowbreak luroth\_\allowbreak dichotomy.py}).
+
+\subsection*{Main results}
+\begin{enumerate}
+  \item \emph{Quasipolynomial--jump/run dichotomy} (Theorem~\ref{thm:dichotomy},
+    Corollary~\ref{cor:ce-quasipoly}): Pierce and Engel denominators of arbitrary nonnegative
+    integer concatenations are quasipolynomial on each congruence branch, with a super-polynomial
+    jump or constant run exactly in the terminal (rational) case; effective thresholds $B_0(k)$ for
+    $\mathrm{CE}_b$.
+  \item \emph{L\"uroth perturbation and dichotomy} (Theorems~\ref{thm:luroth-general}
+    and~\ref{thm:luroth-dichotomy}): an \emph{iff} left/right perturbation theorem for L\"uroth
+    expansions of finite and eventually periodic rationals, and an effective formal Laurent
+    dichotomy.
+  \item \emph{L\"uroth expansion of $\mathrm{CE}_b$} (Theorems~\ref{thm:ce-luroth}
+    and~\ref{thm:luroth-exact-formula}, Corollary~\ref{cor:luroth-exact-sum}): exact initial run
+    of $2$'s for every $b \ge 8$, the exact post-run denominator
+    $A(b_k) = 2 + \lfloor t/h - \kappa_c/h^2 \rfloor$, and the resulting $O(\sqrt{t})$ block-sum formula.
+  \item \emph{$m$-bonacci Pierce chains} (Theorem~\ref{thm:mbonacci}): for $m \ge 3$, $b \ge m$,
+    universal $4$-term Pierce prefix of $b^{m-1}/D_m(b)$, fifth remainder $r_5 = D_m(m) \bmod (b-m)$,
+    and eventual periodicity of the Pierce length.
+\end{enumerate}
+
+\subsection*{Further results}
+Proposition~\ref{prop:ce-deep} gives polynomial certificates for $b_5(\mathrm{CE}_b)$ ($6 \mid b$,
+$b \ge 30$), $b_4(\mathrm{CE}_b)$ ($b \equiv 3 \pmod 6$, $b \ge 81$) and $b_4(\mathrm{CE}_b)$
+($b \equiv 5 \pmod 6$, $b \ge 245$); Proposition~\ref{prop:ce-engel-222} classifies
+$a_3 = a_4$ in the Engel expansion of $\mathrm{CE}_b$; Corollary~\ref{cor:ce-luroth-b0} gives
+effective L\"uroth branch thresholds. Corollaries~\ref{cor:luroth-post-run}--\ref{cor:luroth-block-max}
+describe the post-run L\"uroth denominator (frequency law, oscillation interval, divergent
+moments, unique block maximum), and Corollaries~\ref{cor:mbonacci-max}--\ref{cor:mbonacci-onset}
+give the exact maximal Pierce length, minimal period and periodicity onset of the $m$-bonacci
+rationals. Table~\ref{tab:luroth-cb} compares exact L\"uroth anomalies of $C_b$ with the
+predictions of Theorem~\ref{thm:luroth-general}, and Section~\ref{sec:luroth-cb} reports a Pearson
+$\chi^2$ test on $N = 1{,}125{,}611$ certified L\"uroth digits of $\C$ (from $10^6$ decimal digits)
+against the Jager--de Vroedt law, with $C_{10}$ as a contrasting control. The consolidated
+thresholds are in Table~\ref{tab:master-thresholds}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{7.2cm}@{}}
+\toprule
+Result & Status & Evidence \\ \midrule
+Thm.~\ref{thm:dichotomy} & Proved & explicit branch thresholds $b_0(k,r)$; jump/run case needs the stated growth hypothesis on $L(b)$ \\
+Cor.~\ref{cor:ce-quasipoly} & Certified computation & thresholds $B_0(k)$, $k \le 4$, over $90$ Pierce and $109$ Engel branches, exact rational arithmetic \\
+Thm.~\ref{thm:luroth-general} & Proved & \emph{iff} criteria, finite and eventually periodic rationals \\
+Thm.~\ref{thm:luroth-dichotomy} & Proved & effective thresholds $b_0^{\mathrm{L}}(k,r)$ \\
+Cor.~\ref{cor:ce-luroth-b0} & Certified computation & $B_0^{\mathrm{L}}(k)$, $k \le 5$; interval certification for $2 \le b \le 516$ \\
+Thm.~\ref{thm:ce-luroth} & Proved & all $b \ge 8$; small bases $b \in \{8,9,10,11,13\}$ by interval certification \\
+Thm.~\ref{thm:luroth-exact-formula}, Cor.~\ref{cor:luroth-exact-sum} & Proved & even blocks $m \ge 5$, odd blocks $m \ge 6$ \\
+Cor.~\ref{cor:luroth-post-run}--\ref{cor:luroth-block-max} & Proved & limit statements as $m \to \infty$; exact block maximum \\
+Thm.~\ref{thm:mbonacci}, Cor.~\ref{cor:mbonacci-max}--\ref{cor:mbonacci-onset} & Proved & all $m \ge 3$, $b \ge m$ \\
+Prop.~\ref{prop:ce-deep}, Prop.~\ref{prop:ce-engel-222} & Proved & exact polynomial brackets in $\mathbb{Q}[k]$; thresholds checked in \texttt{tests/test\_paper2\_theorems.py} \\
+Table~\ref{tab:luroth-cb} & Certified computation & nine anomalies, $b \in \{2,4,6,8,9,10,12,16\}$, exact integer agreement \\
+$\chi^2$ test of $\C$ vs.\ Jager--de Vroedt law (Sec.~\ref{sec:luroth-cb}) & Empirical [emp] & $N = 1{,}125{,}611$ certified L\"uroth digits (from $10^6$ decimal digits), $K \in \{15,20,25,30,50,100\}$, Holm--Bonferroni; $C_{10}$ control $N = 1{,}152{,}549$ \\ \bottomrule
+\end{tabular}
+\caption{Status of results.}
+\label{tab:results-status}
+\end{table}
+
+\subsection*{Related work}
+The L\"uroth series~\cite{Lu83} was studied metrically by Jager and de Vroedt~\cite{JV69} and
+\v{S}al\'at~\cite{Sa68}, through ergodic theory~\cite{BBDK96,DK02}, and in alternating form by
+Kalpazidou, Knopfmacher and Knopfmacher~\cite{KKK90}. Its fractal-geometric and approximation
+properties have been developed in~\cite{SF11,CWZ13,GL16,WZ25}. On the normality side,
+Champernowne~\cite{Ch33} and Copeland and Erd\H{o}s~\cite{CE46} constructed the constants
+considered here, Davenport and Erd\H{o}s~\cite{DE52} treated concatenations of polynomial values,
+and Nakai and Shiokawa~\cite{NS92,NS97} and Madritsch, Thuswaldner and Tichy~\cite{MTT08} extended
+this to polynomial values (including values at primes) and values of entire functions. Those works
+concern digit normality; here we study the Pierce, Engel and L\"uroth expansions of the same
+constants.
 
 \section{General L\"uroth perturbation theorem}\label{sec:luroth-general}
 
@@ -1481,6 +1552,35 @@ $m$-bonacci Pierce (Cor.~\ref{cor:mbonacci-onset}) & $m = 3, 4, 5$ periodicity &
 \bibitem{BBDK96} R.~Barrionuevo, R.~M. Burton, K.~Dajani, and C.~Kraaikamp,
   \emph{Ergodic properties of generalized L\"uroth series}, Acta Arith. \textbf{74} (1996),
   no.~4, 311--327. \doi{10.4064/aa-74-4-311-327}
+\bibitem{CE46} A.~H. Copeland and P.~Erd\H{o}s, \emph{Note on normal numbers},
+  Bull. Amer. Math. Soc. \textbf{52} (1946), no.~10, 857--860. \doi{10.1090/S0002-9904-1946-08657-7}
+\bibitem{Ch33} D.~G. Champernowne, \emph{The construction of decimals normal in the scale of ten},
+  J. London Math. Soc. \textbf{s1-8} (1933), no.~4, 254--260. \doi{10.1112/jlms/s1-8.4.254}
+\bibitem{CWZ13} C.~Cao, J.~Wu, and Z.~Zhang, \emph{The efficiency of approximating real numbers by
+  L\"uroth expansion}, Czechoslovak Math. J. \textbf{63} (2013), no.~2, 497--513.
+  \doi{10.1007/s10587-013-0033-1}
+\bibitem{DE52} H.~Davenport and P.~Erd\H{o}s, \emph{Note on normal decimals},
+  Canad. J. Math. \textbf{4} (1952), 58--63. \doi{10.4153/CJM-1952-005-3}
+\bibitem{GL16} Y.~Gui and W.~Li, \emph{Hausdorff dimensions of sets related to L\"uroth expansion},
+  Acta Math. Hungar. \textbf{150} (2016), no.~2, 286--302. \doi{10.1007/s10474-016-0661-7}
+\bibitem{KKK90} S.~Kalpazidou, A.~Knopfmacher, and J.~Knopfmacher,
+  \emph{L\"uroth-type alternating series representations for real numbers},
+  Acta Arith. \textbf{55} (1990), no.~4, 311--322. \doi{10.4064/aa-55-4-311-322}
+\bibitem{MTT08} M.~G. Madritsch, J.~M. Thuswaldner, and R.~F. Tichy,
+  \emph{Normality of numbers generated by the values of entire functions},
+  J. Number Theory \textbf{128} (2008), no.~5, 1127--1145. \doi{10.1016/j.jnt.2007.04.005}
+\bibitem{NS92} Y.~Nakai and I.~Shiokawa, \emph{Discrepancy estimates for a class of normal numbers},
+  Acta Arith. \textbf{62} (1992), no.~3, 271--284. \doi{10.4064/aa-62-3-271-284}
+\bibitem{NS97} Y.~Nakai and I.~Shiokawa, \emph{Normality of numbers generated by the values of
+  polynomials at primes}, Acta Arith. \textbf{81} (1997), no.~4, 345--356.
+  \doi{10.4064/aa-81-4-345-356}
+\bibitem{Sa68} T.~\v{S}al\'at, \emph{On the metric theory of the L\"uroth expansions of real numbers},
+  Czechoslovak Math. J. \textbf{18} (1968), no.~3, 489--522. \doi{10.21136/CMJ.1968.100848}
+\bibitem{SF11} L.~Shen and K.~Fang, \emph{The fractional dimensional theory in L\"uroth expansion},
+  Czechoslovak Math. J. \textbf{61} (2011), no.~3, 795--807. \doi{10.1007/s10587-011-0028-8}
+\bibitem{WZ25} A.~Wang and X.~Zhang, \emph{Hausdorff dimension of some exceptional sets in L\"uroth
+  expansions}, Czechoslovak Math. J. \textbf{75} (2025), no.~2, 461--484.
+  \doi{10.21136/CMJ.2025.0109-24}
 \bibitem{DK02} K.~Dajani and C.~Kraaikamp, \emph{Ergodic Theory of Numbers}, Carus Mathematical
   Monographs \textbf{29}, Mathematical Association of America, Washington, DC, 2002.
   \doi{10.5948/upo9781614440277}

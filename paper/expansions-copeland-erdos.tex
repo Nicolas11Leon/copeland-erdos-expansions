@@ -43,26 +43,16 @@ L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithme
 \begin{document}
 
 \begin{abstract}
-We compute and certify the Engel, Pierce, and greedy Egyptian-fraction expansions of the
-Copeland--Erd\H{o}s constant $\C = 0.2357111317\ldots$ (\EngelTerms, \PierceTerms, and
-\GreedyTerms{} terms proved from $10^6$ digits by exact outward-rounded interval arithmetic via
-recursive divide-and-conquer affine block composition). Across $200{,}000$ certified digits, $\C$,
-base-$b$ prime concatenations $\mathrm{CE}_b$, and composite and square controls remain consistent
-with typical metric growth, whereas base-$b$ Champernowne constants $C_b$ exhibit long constant
-Engel runs and extreme Pierce denominator jumps that intensify monotonically with~$b$.
-
-To explain this contrast, we prove two general \emph{if and only if} perturbation theorems for
-finite unit-fraction rationals---a Pierce stability-and-jump theorem for both perturbation signs and
-an Engel left-perturbation run-length theorem---establishing a dual three-regime classification:
-(i)~polynomial sequences with rational approximants ($C_b$: super-exponential Pierce jump
-$b_4 = \Theta(b^{b-6})$ and linear Engel run $R = b - 3$);
-(ii)~exponential linear recurrences (a complete $k$-Fibonacci classification for all $k \ge 1$ and
-$b \ge 2k + 2$, alongside geometric powers, Jacobsthal, and Chebyshev, giving super-polynomial Pierce
-jumps $b^{\log_\alpha b + O(1)}$ and logarithmic Engel runs); and
-(iii)~non-rational prime concatenations ($\mathrm{CE}_b$: quadratic Pierce growth
-$b_4 = \Theta(b^2)$ and no initial Engel run for $b \ge 7$).
-We also package a precision-failure benchmark (\texttt{ceexp.benchmark}) and analyse block-wise
-unit-fraction expansions and the prime-concatenation residue.
+We certify the Engel, Pierce and greedy Egyptian-fraction expansions of the Copeland--Erd\H{o}s
+constant $\C$ (\EngelTerms, \PierceTerms{} and \GreedyTerms{} terms, proved from $10^6$ digits by
+exact outward-rounded interval arithmetic). We prove two \emph{if and only if} perturbation theorems
+for rationals with finite unit-fraction expansions: a Pierce stability-and-jump theorem and an Engel
+left-perturbation run-length theorem. Unconditionally, they give for the base-$b$ Champernowne
+constant $C_b$ a Pierce jump $b_4\sim b^{b-6}$ with an exact closed form ($b\ge 8$) and an Engel run of length $b-3$
+($b\ge 5$); super-polynomial Pierce jumps for $k$-Fibonacci concatenations ($b\ge 2k+2$); and, for
+the prime concatenation $\mathrm{CE}_b$, $b_4=\lceil b^2/6\rceil-1$ (even $b\ge 18$) and no initial
+Engel run ($b\ge 7$). Empirically [emp], across $200{,}000$ certified digits of $15$ constants, $\C$
+behaves like a typical real, unlike $C_b$.
 \end{abstract}
 
 \maketitle
@@ -82,28 +72,72 @@ Champernowne's base-10 constant (A006784, A028254, A096166), the Pierce expansio
 (A006275), the L\"uroth expansion of $e - 2$ (A262597) and the greedy Egyptian-fraction expansion of
 Catalan's constant (A118323). We found no record of the corresponding expansions of $\C$.
 
-\subsection*{Contributions}
+\subsection*{Main results}
 \begin{enumerate}
-  \item Certified Engel, Pierce and greedy Egyptian-fraction expansions of $\C$ with \EngelTerms,
-    \PierceTerms{} and \GreedyTerms{} terms proved from $10^6$ digits by exact interval arithmetic
-    (implemented via recursive divide-and-conquer affine block certification and validated against
-    eight accepted OEIS entries; Section~\ref{sec:classical}).
-  \item A uniform $200{,}000$-digit certified comparison across $\C$, $(1+\C)/10$, base-$b$
-    Champernowne constants $C_b$, base-$b$ prime concatenations $\mathrm{CE}_b$, composite and
-    square concatenations, and random controls, together with two general \emph{if and only if}
-    perturbation theorems (Pierce stability-and-jump for both signs, and Engel left-perturbation
-    run length) that prove a dual three-regime classification spanning $C_b$, the complete
-    $k$-Fibonacci / metallic-mean family for all $k \ge 1$ and all bases $b \ge 2k + 2$, geometric
-    powers, Jacobsthal, Chebyshev and exact Pierce/Engel prefixes of $\mathrm{CE}_b$
-    (Section~\ref{sec:champernowne}).
-  \item A reproducible precision-failure benchmark (\texttt{ceexp.benchmark}) locating the exact
-    term where uncertified \texttt{float64}, \texttt{Decimal} and truncated rational engines silently
-    diverge (Section~\ref{sec:benchmark}).
-  \item Block-wise unit-fraction expansions of $\C$, the prime-concatenation residue $r(n)$, and
-    randomness-suite negative controls in Appendices~\ref{sec:blockwise}--\ref{sec:randomness},
-    together with the full $200{,}000$-digit comparison table and deferred deep-term derivations
-    in Appendices~\ref{sec:appendix-champernowne}--\ref{sec:appendix-derivations}.
+  \item \emph{Certified expansions of $\C$} (Proposition~\ref{prop:certificate}, Section~\ref{sec:classical}):
+    Engel, Pierce and greedy Egyptian-fraction expansions with \EngelTerms, \PierceTerms{} and
+    \GreedyTerms{} terms proved from $10^6$ digits by exact interval arithmetic (implemented via
+    recursive divide-and-conquer affine block certification and validated against eight accepted
+    OEIS entries).
+  \item \emph{Two general perturbation theorems} (Theorems~\ref{thm:pierce-general}
+    and~\ref{thm:engel-general}): \emph{if and only if} criteria for the Pierce stability-and-jump
+    (both signs) and the Engel left-perturbation run length of a perturbed finite unit-fraction
+    rational.
+  \item \emph{Champernowne and $k$-Fibonacci regimes} (Theorems~\ref{thm:pierce-cb},
+    \ref{thm:engel-cb} and~\ref{thm:pierce-kfib}): exact Pierce prefix and super-exponential jump of
+    $C_b$, constant Engel run of length $b-3$, and the complete $k$-Fibonacci / metallic-mean
+    classification for all $k \ge 1$ and $b \ge 2k+2$.
+  \item \emph{Prime concatenations} (Theorem~\ref{thm:pierce-ce}, Corollary~\ref{cor:engel-families}):
+    exact Pierce prefixes of $\mathrm{CE}_b$ with quadratic growth of $b_4$ and no initial Engel run,
+    in contrast with $C_b$.
 \end{enumerate}
+
+\subsection*{Further results}
+Corollary~\ref{cor:pierce-fib}, Corollary~\ref{cor:pierce-geom-cheb-jac}, Propositions~\ref{prop:pierce-geom-sharp}
+and~\ref{prop:pierce-cheb-sharp}, Corollary~\ref{cor:engel-geom-sharp} and Theorem~\ref{thm:order2-unified}
+extend the three-regime classification to Fibonacci, geometric-power, Jacobsthal and Chebyshev
+concatenations, with sharp thresholds and L\"uroth extensions; Proposition~\ref{prop:pierce-ce-comp}
+records the small even bases of $\mathrm{CE}_b$ certified by interval arithmetic. A uniform
+$200{,}000$-digit certified comparison across $\C$, $(1+\C)/10$, base-$b$ Champernowne constants
+$C_b$, base-$b$ prime concatenations $\mathrm{CE}_b$, composite and square concatenations, and random
+controls (Section~\ref{sec:champernowne}, Appendix~\ref{sec:appendix-champernowne}) shows empirically
+that $\C$ and the controls behave like typical reals whereas $C_b$ does not. A reproducible
+precision-failure benchmark (\texttt{ceexp.benchmark}) locates the exact term where uncertified
+\texttt{float64}, \texttt{Decimal} and truncated rational engines silently diverge
+(Section~\ref{sec:benchmark}). The appendices contain block-wise unit-fraction expansions of $\C$
+(Proposition~\ref{prop:bounds}, Corollary~\ref{cor:precision}, Proposition~\ref{prop:common-prefix}),
+the prime-concatenation residue $r(n)$ (Propositions~\ref{prop:rounding}--\ref{prop:qr-oscillation},
+Corollary~\ref{cor:square}, Proposition~\ref{thm:qr-nonconvergence}, Corollary~\ref{cor:qr-all-bases}),
+randomness-suite negative controls (Appendix~\ref{sec:randomness}), and deferred derivations
+(Appendix~\ref{sec:appendix-derivations}).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\toprule
+Result & Status & Evidence \\ \midrule
+Prop.~\ref{prop:certificate}, Sec.~\ref{sec:classical} (expansions of $\C$) & Certified computation & \EngelTerms{} Engel, \PierceTerms{} Pierce, \GreedyTerms{} greedy terms from $N=10^6$ digits; exact interval arithmetic \\
+Thm.~\ref{thm:pierce-general} & Proved & \emph{iff} criterion, all rational $r$ with finite strictly increasing Pierce expansion \\
+Thm.~\ref{thm:engel-general} & Proved & \emph{iff} criterion, all rational $r$ with finite Engel expansion \\
+Thm.~\ref{thm:pierce-cb}, Thm.~\ref{thm:engel-cb} ($C_b$) & Proved & Pierce prefix for all $b \ge 8$; Engel run $b-3$ for all $b \ge 5$ \\
+Lemma~\ref{lem:cb-tail}, Thm.~\ref{thm:cb-b4-exact}, Cors.~\ref{cor:cb-eta3}, \ref{cor:cb-engel-exit} ($C_b$) & Proved & closed forms for $b_4(C_b)$ ($b\ge 8$) and $a_{b-1}(C_b)$ ($b\ge 5$); cross-checked exactly for $8\le b\le 300$ \\
+Thm.~\ref{thm:pierce-kfib} ($k$-Fibonacci) & Proved & all $k \ge 1$, $b \ge 2k+2$ (jump part for $b > u^{(k)}_{2m+6}$ or $u^{(k)}_{2m+8}$) \\
+Thm.~\ref{thm:pierce-ce}, Cor.~\ref{cor:engel-families}(4) ($\mathrm{CE}_b$) & Proved & Pierce: even $b \ge 18$ (with $b_5$ for even $b \ge 44$, $6 \nmid b$), odd residue classes mod $6$; Engel $b \ge 7$; small bases by interval certification (Prop.~\ref{prop:pierce-ce-comp}) \\
+Cor.~\ref{cor:pierce-fib}, \ref{cor:pierce-geom-cheb-jac}, \ref{cor:engel-geom-sharp}; Props.~\ref{prop:pierce-geom-sharp}, \ref{prop:pierce-cheb-sharp}; Thm.~\ref{thm:order2-unified} & Proved & sharp thresholds for the stated families \\
+Prop.~\ref{prop:pierce-ce-comp} & Certified computation & small even bases of $\mathrm{CE}_b$ (\texttt{tests/test\_theorems\_v05.py}) \\
+Typical behaviour of $\C$ vs.\ $C_b$ (Sec.~\ref{sec:champernowne}, App.~\ref{sec:appendix-champernowne}) & Empirical [emp] & $N=200{,}000$ certified digits; $15$ constants (about $950$ Engel and Pierce terms each) \\
+Benchmark (Sec.~\ref{sec:benchmark}) & Certified computation & $N=50{,}000$ digits, six cases against \texttt{ceexp.certified\_interval} \\
+Prop.~\ref{prop:bounds}, Cor.~\ref{cor:precision}, Prop.~\ref{prop:common-prefix} & Proved & block-wise expansions; the precision law with an $o(\cdot)$ non-sparsity hypothesis, unconditional for prime blocks (Lemma~\ref{lem:prime-nonsparsity}) \\
+Props.~\ref{prop:rounding}--\ref{prop:qr-oscillation}, Cor.~\ref{cor:square}, Cor.~\ref{cor:qr-all-bases}(1) & Proved & residue characterisation; $Q_b(N)\to 1$ for square $b$ \\
+Prop.~\ref{thm:qr-nonconvergence}, Cor.~\ref{cor:qr-all-bases}(2) & Proved (conditional on the uniform local consecutive-pair hypothesis) & non-square bases; hypothesis stated in Prop.~\ref{thm:qr-nonconvergence} \\
+Randomness suites (App.~\ref{sec:randomness}) & Empirical [emp] & $160$ sequences of $10^5$ bits; NIST STS $100\times10^6$ bits; PractRand up to $2^{28}$ bytes \\ \bottomrule
+\end{tabular}
+\caption{Status of results.}
+\label{tab:results-status}
+\end{table}
+
 \noindent\textbf{Unifying jump/streak principle.}
 Theoretically, Theorems~\ref{thm:pierce-general} and~\ref{thm:engel-general} expose a single
 underlying mechanism: the jump/streak dichotomy is the structural signature of a constant lying
@@ -202,7 +236,7 @@ $D(b) := b^2 - kb - \sigma$ & Generating rational denominator for $R(b) = b/D(b)
 \begin{tabular}{@{}llllc@{}}
 \toprule
 Family & Expansion & Regime & Exact threshold / prefix & Sharp? \\ \midrule
-$C_b$ (Champernowne) & Pierce & Super-exp.\ jump & $[b-2, b(b-2), (b-1)^2]$ for $b\ge 8$ (fails at $b=3,5,7$), super-exp.\ $b_4$ ($C_{10}$: $18{,}868$) & Yes \\
+$C_b$ (Champernowne) & Pierce & Super-exp.\ jump & $[b-2, b(b-2), (b-1)^2]$ for $b\ge 8$ (fails for every $3\le b\le 7$), super-exp.\ $b_4$ ($C_{10}$: $18{,}868$) & Yes \\
 $C_b$ (Champernowne) & Engel & Constant run & $a_1=b-1$, $a_2=\dots=a_{b-2}=b$, $a_{b-1}\ge b+1$ ($C_{10}$: $[9,10^7,53,\dots]$) & Yes \\
 $F_b^{(k)}$ ($\sigma=+1$, $m=1$) & Pierce & Rational echo + jump & $b > u_9^{(k)}$ with $k \mid (b^2-1)$ ($k \ge 2$; Thm.~\ref{thm:pierce-kfib}) & Yes \\
 Pell ($k=2$, $\sigma=+1$) & Pierce & Parity switch & $b \ge 1182$ (even $b$), $b \ge 987$ (odd $b$) & Yes \\
@@ -563,6 +597,122 @@ Finally, $x_4 = 1 - (b-1)^2 x_3 = b(b-2)^2(b-1)^2 \Delta_b \in (0, 1/((b-1)^2 + 
 $b_4(C_b) = \lfloor 1/x_4 \rfloor > b_3$, yielding the stated asymptotic and
 $\eta_3(C_b) = b/5 + O(1)$.
 \end{proof}
+
+The $O(b^{-2})$ term in Theorem~\ref{thm:pierce-cb} can be removed entirely: the two-digit block of
+$C_b$ is an exact geometric series, which yields a closed form for $b_4(C_b)$ with explicit constants.
+
+\begin{lemma}[Exact two-digit tail of $C_b$]\label{lem:cb-tail}
+For every integer $b \ge 3$, put $D_b := b^{b-1}\Delta_b$ and
+\[
+  D_b^{*} := \frac{b(b^3+2)}{(b^2-1)^2} = 1 + \frac{2b^2+2b-1}{(b^2-1)^2}.
+\]
+Then $D_b^{*} < D_b < D_b^{*} + b^{-2b(b-1)}$.
+\end{lemma}
+
+\begin{proof}
+Let $y := b^{-2}$. The digits of $C_b$ after position $b-1$ are those of the two-digit integers
+$b, b+1, \dots, b^2-1$ (occupying $2(b^2-b)$ positions), followed by those of the integers
+$\ge b^2$. Hence $C_b = \sum_{k=1}^{b-1} k b^{-k} + b^{-(b-1)}\tau_b$ with
+\[
+  \tau_b = \sum_{j=b}^{b^2-1} j\,y^{\,j-b+1} + y^{\,b^2-b}\sigma_b,
+\]
+where $\sigma_b \in (0,1)$ is the base-$b$ number $0.(100)_b(101)_b\ldots$; since its first digit
+is $1$ and its second is $0$, $\sigma_b > b^{-1}$. On the other hand
+$\frac{b}{(b-1)^2} = \sum_{k\ge1} k b^{-k} = \sum_{k=1}^{b-1} k b^{-k} + b^{-(b-1)}\bigl(1 + \frac{b}{(b-1)^2}\bigr)$,
+so $D_b = 1 + \frac{b}{(b-1)^2} - \tau_b$. Define
+\[
+  \tau_b^{*} := \sum_{j \ge b} j\,y^{\,j-b+1}
+  = \frac{b\,y}{1-y} + \frac{y^2}{(1-y)^2}
+  = \frac{b}{b^2-1} + \frac{1}{(b^2-1)^2}.
+\]
+Since $\frac{b}{(b-1)^2} - \frac{b}{b^2-1} = \frac{2b}{(b-1)^2(b+1)}$, we get
+$1 + \frac{b}{(b-1)^2} - \tau_b^{*} = 1 + \frac{2b(b+1) - 1}{(b^2-1)^2} = D_b^{*}$, and
+$(b^2-1)^2 + 2b^2 + 2b - 1 = b^4 + 2b = b(b^3+2)$. Finally
+\[
+  D_b - D_b^{*} = \tau_b^{*} - \tau_b = y^{\,b^2-b}\,(V_b - \sigma_b),\qquad
+  V_b := \sum_{i \ge 0} (b^2+i)\,y^{\,i+1} = 1 + \frac{1}{b^2-1} + \frac{1}{(b^2-1)^2}.
+\]
+We have $V_b > 1 > \sigma_b$, and $V_b - \sigma_b < \frac{1}{b^2-1} + \frac{1}{(b^2-1)^2} + 1 - \frac1b < 1$
+because $\frac{1}{b^2-1} + \frac{1}{(b^2-1)^2} < \frac1b$ for $b \ge 3$. Since
+$y^{\,b^2-b} = b^{-2b(b-1)}$, the claim follows.
+\end{proof}
+
+\begin{theorem}[Closed form of the Pierce jump of $C_b$]\label{thm:cb-b4-exact}
+For every integer $b \ge 8$,
+\[
+  b_4(C_b) = \left\lfloor A_b \right\rfloor, \qquad
+  A_b := \frac{b^{\,b-3}(b+1)^2}{(b-2)^2(b^3+2)} \notin \mathbb{Z}.
+\]
+Consequently, with $\kappa(b) := A_b / b^{\,b-6} = \frac{b^3(b+1)^2}{(b-2)^2(b^3+2)}$,
+\[
+  \kappa(b) - b^{\,6-b} \;<\; \frac{b_4(C_b)}{b^{\,b-6}} \;<\; \kappa(b),
+  \qquad
+  \kappa(b) = 1 + \frac{6}{b} + \frac{21}{b^2} + \frac{58}{b^3} + O(b^{-4}),
+\]
+$\kappa$ is strictly decreasing on $[8,\infty)$, and for every $b \ge 8$
+\[
+  1 + \frac{6}{b} + \frac{21}{b^2} \;<\; \frac{b_4(C_b)}{b^{\,b-6}} \;\le\; 1 + \frac{6}{b} + \frac{31}{b^2},
+\]
+with equality on the right only at $b = 8$ ($b_4(C_8) = 143$). In particular
+$b_4(C_b) \sim b^{\,b-6}$, i.e.\ the implied constant in $b_4(C_b) = \Theta(b^{b-6})$ tends to~$1$,
+and $1 < b_4(C_b)/b^{b-6} \le \frac{143}{64}$ for all $b \ge 8$.
+\end{theorem}
+
+\begin{proof}
+By the proof of Theorem~\ref{thm:pierce-cb}, for $b \ge 8$ we have $x_4 = Q_3\Delta_b$ with
+$Q_3 = b(b-2)^2(b-1)^2$ and $b_4(C_b) = \lfloor 1/x_4 \rfloor$, so
+$1/x_4 = b^{b-1}/(Q_3 D_b)$. A direct simplification gives
+$b^{b-1}/(Q_3 D_b^{*}) = \frac{b^{b-1}(b^2-1)^2}{b^2(b-2)^2(b-1)^2(b^3+2)} = A_b$.
+By Lemma~\ref{lem:cb-tail}, using $D_b, D_b^{*} > 1$ and $Q_3 \ge 1$,
+\[
+  0 < A_b - \frac{1}{x_4} = \frac{b^{b-1}(D_b - D_b^{*})}{Q_3 D_b D_b^{*}} < b^{\,b-1}\,b^{-2b(b-1)} = b^{-(2b^2 - 3b + 1)}.
+\]
+\emph{Non-integrality.} Since $b^3 + 2 \equiv 1 \pmod{b+1}$, $\gcd(b^3+2, b+1) = 1$. Any common
+prime divisor of $b^3+2$ and $b$ divides $2$; if $b$ is even then $b^3 + 2 \equiv 2 \pmod 8$, so
+$4 \nmid b^3+2$. Hence $\gcd\bigl(b^3+2,\, b^{b-3}(b+1)^2\bigr) \le 2 < b^3+2$, so $b^3+2$, and
+a fortiori $N_b := (b-2)^2(b^3+2)$, does not divide $b^{b-3}(b+1)^2$; thus $A_b \notin \mathbb{Z}$ and
+its fractional part is at least $1/N_b$. As $N_b = b^5 - 4b^4 + 4b^3 + 2b^2 - 8b + 8 < b^5$ and
+$2b^2 - 3b + 1 > 5$ for $b \ge 3$, we get $A_b - 1/x_4 < b^{-5} < 1/N_b \le A_b - \lfloor A_b \rfloor$,
+whence $\lfloor A_b \rfloor < 1/x_4 < A_b$ and $b_4(C_b) = \lfloor A_b \rfloor$.
+
+\emph{Ratio bounds.} From $A_b - 1 < b_4(C_b) < A_b$, dividing by $b^{b-6}$ gives
+$\kappa(b) - b^{6-b} < b_4/b^{b-6} < \kappa(b)$. Over the common denominator $b^2(b-2)^2(b^3+2)$,
+\begin{align*}
+  \kappa(b) - 1 - \tfrac{6}{b} - \tfrac{21}{b^2} &= \frac{2(29b^4 - 44b^3 - b^2 + 60b - 84)}{b^2(b-2)^2(b^3+2)},\\
+  \kappa(b) - 1 - \tfrac{6}{b} - \tfrac{31}{b^2} &= \frac{-2(5b^5 - 49b^4 + 64b^3 + 11b^2 - 100b + 124)}{b^2(b-2)^2(b^3+2)}.
+\end{align*}
+For $b \ge 8$, $44b^3 + b^2 < 6b^4$ and $60b > 84$, so the first numerator exceeds $46b^4$, while
+the denominator is $< b^4 \cdot b^3(1 + 2/b^3) < 1.004\,b^7$; thus
+$\kappa(b) - 1 - 6/b - 21/b^2 > 45 b^{-3} > b^{6-b}$ (as $b^{b-9} \ge 1/8 > 1/45$), proving the lower bound.
+For $b \ge 9$, $5b^2 - 49b + 64 > 0$ (its roots are $< 8.3$) and $11b^2 - 100b + 124 > 0$ (roots $< 7.7$),
+so the second numerator is negative and $b_4/b^{b-6} < \kappa(b) < 1 + 6/b + 31/b^2$; at $b = 8$,
+$b_4(C_8) = 143 = 64(1 + \frac68 + \frac{31}{64})$. Finally
+$\kappa'(b) = \frac{-6b^2(b+1)(b^4 - b^2 + 3b + 2)}{(b-2)^3(b^3+2)^2} < 0$ for $b > 2$, and the
+expansion of $\kappa$ follows from $(1+\frac1b)^2(1-\frac2b)^{-2}(1+\frac{2}{b^3})^{-1}$.
+\end{proof}
+
+\begin{corollary}[Sharp third Pierce approximation exponent]\label{cor:cb-eta3}
+For every $b \ge 8$, $\eta_3(C_b) := 1 + \frac{\ln b_4(C_b)}{\ln(b_1 b_2 b_3)}$ satisfies
+\[
+  \frac{b-1}{5} \;<\; \eta_3(C_b) \;<\; \frac{b-1}{5} + \frac{1}{\ln b}.
+\]
+\end{corollary}
+
+\begin{proof}
+Write $P := b_4 Q_3$, so $\eta_3 = \ln P / \ln Q_3$, and $Q_3 = b^5\theta$ with
+$\theta := (1 - \frac2b)^2(1 - \frac1b)^2 \in (0,1)$. By Theorem~\ref{thm:cb-b4-exact},
+$P < A_b Q_3 = b^{b-1}/D_b^{*} < b^{b-1}$ and
+$P > A_b Q_3 - Q_3 \ge b^{b-1}\bigl(1/D_8^{*} - b^{6-b}\bigr) > \frac{9}{10} b^{b-1}$, because
+$D_b^{*}$ is decreasing with $D_8^{*} = 1 + \frac{143}{3969} < 1.04$ and $Q_3 < b^5$.
+\emph{Lower bound:} $\eta_3 > \frac{b-1}{5}$ iff $P^5 > Q_3^{\,b-1} = b^{5(b-1)}\theta^{\,b-1}$; since
+$\theta \le e^{-6/b}$, $\theta^{b-1} \le e^{-6(b-1)/b} \le e^{-21/4} < (9/10)^5$.
+\emph{Upper bound:} since $\ln P < (b-1)\ln b$ and
+$\bigl(\frac{b-1}{5} + \frac{1}{\ln b}\bigr)\ln Q_3 = (b-1)\ln b + 5 + \bigl(\frac{b-1}{5} + \frac{1}{\ln b}\bigr)\ln\theta$,
+it suffices that $\bigl(\frac{b-1}{5} + \frac{1}{\ln b}\bigr)|\ln\theta| < 5$. Using
+$-\ln(1-x) \le \frac{x}{1-x}$, $|\ln\theta| \le \frac{4}{b-2} + \frac{2}{b-1}$, so for $b \ge 8$ the
+left side is at most $\frac{4(b-1)}{5(b-2)} + \frac25 + \frac{1}{\ln 8}\bigl(\frac46 + \frac27\bigr) < 1.34 + 0.46 < 5$.
+\end{proof}
+
 
 Applying Part~2 (opposite sign) of Theorem~\ref{thm:pierce-general} to the base-$b$ Fibonacci
 concatenation constant $F_b = 0.\,1\,1\,2\,3\,5\,8\,13\dots_b$ yields a second sharp-threshold corollary:
@@ -1073,6 +1223,34 @@ for every $b \ge 5$ (since $2b^3 - 4b^2 = 2b^2(b-2) > 0$ and $6b - 3 > 0$), wher
 \]
 Theorem~\ref{thm:engel-general} therefore gives $a_1(C_b) = b - 1$, $a_2(C_b) = \cdots = a_{b-2}(C_b) = b$,
 and (since $C_b$ is irrational) $a_{b-1}(C_b) \ge b + 1$.
+\end{proof}
+
+The lower bound $a_{b-1}(C_b)\ge b+1$ is far from sharp; Lemma~\ref{lem:cb-tail} gives the exit term exactly.
+
+\begin{corollary}[First Engel term after the constant run of $C_b$]\label{cor:cb-engel-exit}
+For every integer $b \ge 5$,
+\[
+  a_{b-1}(C_b) = \left\lfloor \frac{4b^2 + 2b + 7}{8} \right\rfloor = \frac{b^2}{2} + \frac{b}{4} + O(1).
+\]
+\end{corollary}
+
+\begin{proof}
+In the proof of Theorem~\ref{thm:engel-general} with $m = 2$, $a_1 = a_2 = b-1$, $R = b-3$ and
+$\delta = \Delta_b$ (Theorem~\ref{thm:engel-cb}), the remainder after the run is
+$x_{b-1} = \frac{1}{b-1} - b^{b-3}(b-1)\Delta_b = \frac{1}{b-1}\bigl(1 - \frac{(b-1)^2}{b^2}D_b\bigr) > 0$,
+and $a_{b-1} = \lceil 1/x_{b-1} \rceil$. Replacing $D_b$ by $D_b^{*}$ gives
+$\frac{(b-1)^2}{b^2}D_b^{*} = \frac{b^3+2}{b(b+1)^2}$, hence
+\[
+  x^{*} := \frac{2b^2 + b - 2}{b(b-1)(b+1)^2},\qquad
+  E_b := \frac{1}{x^{*}} = \frac{4b^2 + 2b - 1}{8} - \varepsilon_b,\quad
+  \varepsilon_b := \frac{3b+2}{8(2b^2 + b - 2)} \in \bigl(0, \tfrac18\bigr).
+\]
+By Lemma~\ref{lem:cb-tail}, $0 < x^{*} - x_{b-1} = \frac{(b-1)(D_b - D_b^{*})}{b^2} < b^{-2b(b-1)}$;
+as $x^{*} > b^{-2}$ this gives $x_{b-1} > x^{*}/2$ and
+$0 < \frac{1}{x_{b-1}} - E_b < \frac{2(x^{*} - x_{b-1})}{(x^{*})^2} < 2b^{4 - 2b(b-1)} < \frac18$.
+Since $4b^2 + 2b - 1$ is odd, $F := \frac{4b^2+2b-1}{8}$ has fractional part in
+$\{\frac18, \frac38, \frac58, \frac78\}$, so $\lfloor F \rfloor < E_b < 1/x_{b-1} < E_b + \frac18 < \lfloor F \rfloor + 1$.
+Therefore $a_{b-1} = \lfloor F \rfloor + 1 = \lfloor (4b^2 + 2b + 7)/8 \rfloor$.
 \end{proof}
 
 Applying Theorem~\ref{thm:engel-general} to the exponential families of Theorem~\ref{thm:pierce-kfib}
