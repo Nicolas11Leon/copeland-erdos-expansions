@@ -288,44 +288,100 @@ def _interval_step(mode: str, lo: int, hi: int, d: int) -> tuple[int, int, int] 
     return int(a), scale * lo_next, scale * hi_next
 
 
+def _luroth_iterate(
+    lo: int, hi: int, d: int, out: list[int], max_terms: int | None, prune: bool
+) -> None:
+    """Specialized fast inner loop for exact Lüroth interval iteration."""
+    append = out.append
+    extend = out.extend
+    divmod_ = divmod
+    run_threshold = d - (d >> 8) if not prune else None
+    d_bits = d.bit_length() if prune else 0
+    while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        if hi == d:
+            k = _luroth_unit_endpoint_count(lo, d)
+            if max_terms is not None:
+                rem = max_terms - len(out)
+                if k > rem:
+                    k = rem
+            if k > 0:
+                extend([2] * k)
+            break
+        if run_threshold is not None and lo >= run_threshold:
+            k = _luroth_unit_endpoint_count(lo, d)
+            if max_terms is not None:
+                rem = max_terms - len(out)
+                if k > rem:
+                    k = rem
+            extend([2] * k)
+            lo = d - ((d - lo) << k)
+            hi = d - ((d - hi) << k)
+            continue
+        doubled_lo = lo << 1
+        if doubled_lo >= d:
+            lo = doubled_lo - d
+            hi = (hi << 1) - d
+            append(2)
+        else:
+            q, r = divmod_(d, lo)
+            if r:
+                a = q + 1
+                lo_next = lo - r
+            else:
+                a = q
+                lo_next = 0
+            hi_next = lo_next + a * (hi - lo)
+            if hi_next > hi or (hi_next == hi and a != 2):
+                break
+            scale = a - 1
+            lo = scale * lo_next
+            hi = scale * hi_next
+            append(int(a))
+        if prune and d_bits > 256:
+            w = (hi - lo).bit_length()
+            if w > 128:
+                s = w - 96
+                max_s = d_bits - 128
+                if s > max_s:
+                    s = max_s
+                was_le_one = hi <= d
+                lo = (lo >> s) - 1
+                hi = -(-hi >> s)
+                d >>= s
+                d_bits -= s
+                if was_le_one and hi > d:
+                    hi = d
+
+
 def _interval_iterate(
     mode: str, lo: int, hi: int, d: int, out: list[int], max_terms: int | None, *, prune: bool
 ) -> None:
     """Iterate exact affine steps, with optional outward pruning for speculative blocks."""
-    run_threshold = d - (d >> 8) if mode == "luroth" and not prune else None
+    if mode == "luroth":
+        _luroth_iterate(lo, hi, d, out, max_terms, prune)
+        return
+    append = out.append
+    d_bits = d.bit_length() if prune else 0
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
-        if mode == "luroth" and hi == d:
-            k = _luroth_unit_endpoint_count(lo, d)
-            if max_terms is not None:
-                k = min(k, max_terms - len(out))
-            if k > 0:
-                out.extend([2] * k)
-            break
-        if run_threshold is not None and lo >= run_threshold:
-            # A run of 2s doubles each endpoint's exact distance from 1.
-            k = _luroth_unit_endpoint_count(lo, d)
-            if max_terms is not None:
-                k = min(k, max_terms - len(out))
-            out.extend([2] * k)
-            lo, hi = d - ((d - lo) << k), d - ((d - hi) << k)
-            continue
         step = _interval_step(mode, lo, hi, d)
         if step is None:
             break
         term, lo, hi = step
-        out.append(term)
-        if not prune:
-            continue
-        w = (hi - lo).bit_length()
-        d_bits = d.bit_length()
-        if w > 128 and d_bits > 256:
-            s = min(w - 96, d_bits - 128)
-            was_le_one = hi <= d
-            lo = (lo >> s) - 1
-            hi = -(-hi >> s)
-            d >>= s
-            if was_le_one and hi > d:
-                hi = d
+        append(term)
+        if prune and d_bits > 256:
+            w = (hi - lo).bit_length()
+            if w > 128:
+                s = w - 96
+                max_s = d_bits - 128
+                if s > max_s:
+                    s = max_s
+                was_le_one = hi <= d
+                lo = (lo >> s) - 1
+                hi = -(-hi >> s)
+                d >>= s
+                d_bits -= s
+                if was_le_one and hi > d:
+                    hi = d
 
 
 def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
@@ -532,15 +588,28 @@ def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
 def _cf_iterate(
     lo_n: int, lo_d: int, hi_n: int, hi_d: int, out: list[int], max_terms: int | None
 ) -> None:
-    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
-        q_lo, r_lo = divmod(lo_n, lo_d)
-        q_hi, r_hi = divmod(hi_n, hi_d)
-        if q_lo != q_hi:
-            break
-        out.append(int(q_lo))
-        if r_lo == 0 or r_hi == 0:
-            break
-        lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
+    append = out.append
+    divmod_ = divmod
+    if max_terms is None:
+        while lo_d > 0 and hi_d > 0:
+            q_lo, r_lo = divmod_(lo_n, lo_d)
+            q_hi, r_hi = divmod_(hi_n, hi_d)
+            if q_lo != q_hi:
+                break
+            append(q_lo if type(q_lo) is int else int(q_lo))
+            if r_lo == 0 or r_hi == 0:
+                break
+            lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
+    else:
+        while lo_d > 0 and hi_d > 0 and len(out) < max_terms:
+            q_lo, r_lo = divmod_(lo_n, lo_d)
+            q_hi, r_hi = divmod_(hi_n, hi_d)
+            if q_lo != q_hi:
+                break
+            append(q_lo if type(q_lo) is int else int(q_lo))
+            if r_lo == 0 or r_hi == 0:
+                break
+            lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
 
 
 def _merge_cf_mat(
