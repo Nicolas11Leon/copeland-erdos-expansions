@@ -49,11 +49,7 @@
 \begin{document}
 
 \begin{abstract}
-We establish two opposite boundary-collapse phenomena in coupled square-root remainder chains (additive Model~A, base-$b$ Model~B).
-
-First, for $b-a=2h>0$, $m=a+h$, we prove sharp bounds on $m-\sqrt{ab}$, exact thresholds for $\lfloor\sqrt{ab}\rfloor=m-1$ and $a_1(\{\sqrt{ab}\})=1$, and $a_2=\lceil 2m/h^2\rceil-2$. For odd primes, Richaud--Degert continued fractions yield twin-prime exclusivity ($h^2 \mid 2(p+h) \iff h=1$, $\sqrt{p(p+2)} = [p;\overline{1,2p}]$) and a period-$6$ cousin-prime law. In Model~A on $x_k = \{\sqrt{p_k p_{k+1}}\} = 1 - \varepsilon_k$, telescoping yields $Z(N) := \#\{k \le N : c_k = 0\} = \lceil \sum_{k=1}^N \varepsilon_k \rceil$ whenever $\sum_{k=1}^N \varepsilon_k \notin \Z$ (unconditional by Besicovitch's theorem). Coupling $\varepsilon_k < g_k^2/(8p_k)$ with second-moment bounds yields $\bar{c}_N = 1 - O_\varepsilon(N^{-3/4+\varepsilon}) \to 1$ ($100\%$ locking) and $Z(N) \ge (\frac{1}{16}-o(1))(\log p_N)^2 \to \infty$, making $Z(N)$ a gap-free observable of $W_2(N):=\sum_{k=2}^N g_k^2/(8p_k)$. In Model~B ($b \ge 2$), $\bar{c}_N^{(b)} - (b-1)\bar{r}_N^{(b)} \to 1$ unconditionally, contrasting with $\sqrt{p_n p_{n+1} p_{n+2}}$.
-
-Second, via $n = a^2 b^3$ and Weyl's criterion, $\{\sqrt{a_k^{\mathrm{pow}}}\}$ converges to $\delta_\square \delta_0 + (1-\delta_\square)\lambda_{[0,1)}$ ($\delta_\square = \zeta(3)/\zeta(3/2)$) while $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ is equidistributed mod~$1$, yielding Model~A carry rates $\frac{1-\delta_\square}{2} \approx 0.269930$ ($O(N^{-1/3})$ convergence) vs.\ $\frac{1}{2}$. Finally, $2\sqrt{2} < 3$ caps consecutive powerful squares at run~$3$ with exact $(h+1)$-tuple densities; a freeze-bridge model gives exact lag-$4$ remainder and lag-$5$ carry cutoffs matching empirical chains (pairwise independence remains open).
+We study carries in coupled square-root remainder chains (additive Model~A, base-$b$ Model~B). For $a_k = p_k p_{k+1}$ and $\varepsilon_k := 1 - \{\sqrt{p_k p_{k+1}}\}$, we prove unconditionally that the phase-slip count is $Z(N) = \lceil \sum_{k \le N} \varepsilon_k \rceil$, that $Z(N) \ll_\varepsilon p_N^{1/4+\varepsilon}$ (so $\bar{c}_N \to 1$), and that $\liminf Z(N)/(\log p_N)^2 \ge \frac{1}{16}$; the asymptotic $Z(N) \sim \frac{1}{8}(\log p_N)^2$ assumes the Cram\'er--Gallagher second-moment law and $g_n = o(\sqrt{p_n})$. For powerful numbers, $\{\sqrt{a_k}\}$ converges weakly to $\delta_\square \delta_0 + (1-\delta_\square)\lambda_{[0,1)}$ with $\delta_\square = \zeta(3)/\zeta(3/2)$, giving Model~A carry rate $\frac{1-\delta_\square}{2} \approx 0.269930$, whereas Achilles numbers are equidistributed (rate $\frac{1}{2}$), both unconditionally. Freeze-bridge autocorrelation cutoffs are model predictions.
 \end{abstract}
 
 \maketitle
@@ -111,6 +107,44 @@ Achilles & $\lambda_{[0,1)}$ (Thm.~\ref{thm:pow-eq}) & $\frac{1}{2}$ (uncond.) &
 
 \smallskip
 \footnotesize{$^\dagger$Follows unconditionally from Theorem~\ref{thm:pow-eq}(3) whenever $\bar{r}_N^{(2)} \to \frac{1}{2}$; confirmed empirically (\texttt{[emp]}) in Section~\ref{sec:powerful}. Here $\lambda := \lambda_{[0,1)}$ and $\delta_\square := \zeta(3)/\zeta(3/2) \approx 0.46013943$.}
+\end{table}
+
+\subsection*{Main results}
+\begin{enumerate}
+  \item Exact continued-fraction thresholds for $\sqrt{ab}$ and the twin-prime exclusivity and cousin-prime period-$6$ laws (Theorems~\ref{thm:thresholds} and~\ref{thm:cf-periodic}).
+  \item Unconditional $100\%$ carry phase-locking, $Z(N) \ll_\varepsilon p_N^{1/4+\varepsilon}$, and infinitely many phase slips, with the exact identity $Z(N) = \lceil \sum \varepsilon_k \rceil$ (Theorems~\ref{thm:slip-id} and~\ref{thm:phase-lock}).
+  \item The Model~B coupling $\bar{c}_N^{(b)} - (b-1)\bar{r}_N^{(b)} \to 1$ (unconditional) and its conditional consequences under $1$D equidistribution of $r_k^{(b)}$ (Theorem~\ref{thm:modelB-lock}).
+  \item The square-freezing dichotomy on powerful versus Achilles numbers, via Weyl's criterion (Theorem~\ref{thm:pow-eq}).
+\end{enumerate}
+
+\noindent\textbf{Further results.} Theorem~\ref{thm:rem-bounds} gives the sharp two-sided bounds on $m - \sqrt{ab}$ underlying all thresholds, and Corollary~\ref{cor:a1-density1} shows that $a_1 = 1$ and the closed-form $a_2 = \lceil 2m/h^2 \rceil - 2$ hold on a set of primes of density~$1$ (unconditional; bounded exceptions under Cram\'er's conjecture). Theorem~\ref{thm:phase-lock}(3) gives conditional refinements: $Z(N) \ll (\log p_N)^4$ under the Riemann Hypothesis, $Z(N) \ll (\log p_N)^3$ and $Z(N) = \lceil W_2(N) + C_{\mathrm{slip}} + o(1) \rceil$ under Cram\'er's conjecture, and $Z(N) \sim W_2(N) \sim \frac{1}{8}(\log p_N)^2$ under the Cram\'er--Gallagher--Heath-Brown second-moment asymptotic with $g_n = o(\sqrt{p_n})$; this makes $Z(N)$ a gap-free observable of $W_2(N) := \sum_{k=2}^N g_k^2/(8p_k)$. Theorem~\ref{thm:sq-runs} shows that $2\sqrt{2} < 3$ caps consecutive powerful squares at run~$3$ with exact $(h+1)$-tuple densities, and Proposition~\ref{prop:freeze-ac} (a probabilistic freeze-bridge model) gives exact lag-$4$ remainder and lag-$5$ carry cutoffs matching empirical chains; pairwise independence remains open (Section~\ref{sec:open}). The carry rate on powerful numbers is $\frac{1-\delta_\square}{2}$, with square density converging at rate $O(N^{-1/3})$ (Theorem~\ref{thm:pow-eq}(1)). For comparison, the triple prime products $\sqrt{p_k p_{k+1} p_{k+2}}$ show no locking (empirical).
+
+\begin{table}[ht]
+\centering
+\caption{Status of results.}\label{tab:status}
+\small
+\begin{tabular}{@{}p{0.27\textwidth}p{0.25\textwidth}p{0.40\textwidth}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:rem-bounds}, \ref{thm:thresholds}, \ref{thm:cf-periodic} & Proved & Exact algebra; Lagrange recurrence for $\sqrt{D}$ \\
+Cor.~\ref{cor:a1-density1}(1) & Proved & Unconditional prime-gap second-moment bound \\
+Cor.~\ref{cor:a1-density1}(2) & Proved (conditional on Cram\'er's conjecture) & $g_n = O((\log p_n)^2)$ \\
+Thm.~\ref{thm:slip-id} & Proved & Besicovitch's theorem; exact telescoping \\
+Thm.~\ref{thm:phase-lock}(1),(2) & Proved & Second-moment bounds; Cauchy--Schwarz \\
+Thm.~\ref{thm:phase-lock}(3)(a) & Proved (conditional on RH) & $D_2(x) \ll x(\log x)^3$ \\
+Thm.~\ref{thm:phase-lock}(3)(b) & Proved (conditional on Cram\'er's conjecture) & $g_n \ll (\log p_n)^2$ \\
+Thm.~\ref{thm:phase-lock}(3)(c) & Proved (conditional on $D_2(x) \sim 2x\log x$ and $g_n = o(\sqrt{p_n})$) & Cram\'er--Gallagher--Heath-Brown asymptotic \\
+Thm.~\ref{thm:modelB-lock}(1) & Proved & Exact telescoping \\
+Thm.~\ref{thm:modelB-lock}(2) & Proved (conditional on $1$D uniform distribution of $r_k^{(b)}$) & Open Problem~2 \\
+Thm.~\ref{thm:pow-eq} & Proved & Weyl's criterion; Erd\H{o}s--Szekeres/Bateman--Grosswald counts \\
+Thm.~\ref{thm:sq-runs} & Proved & $8a^2$ trap; infinite-product densities \\
+Prop.~\ref{prop:freeze-ac} & Proved (conditional on the stated freeze-bridge model) & Probabilistic model hypotheses \\
+$Z(N)$ census, Tables~\ref{tab:phase-slip}, \ref{tab:phase-slip-ext} & Certified computation & Exact integer arithmetic, $N \le 10^5$ and $N \le 10^8$ (identity~\eqref{eq:Z-exact}) \\
+Triple products $\sqrt{p_k p_{k+1} p_{k+2}}$ & Empirical [emp] & $N = 20{,}000$ (Model~A), $N = 5{,}000$ (Model~B) \\
+Powerful/Achilles tables~\ref{tab:powerful-conv}, \ref{tab:pow-vs-ach} & Empirical [emp] & Powerful $N = 50{,}000$ (A), $5{,}000$ (B); Achilles $N = 20{,}000$ (A), $5{,}000$ (B) \\
+\bottomrule
+\end{tabular}
 \end{table}
 
 Table~\ref{tab:overview} summarizes our main dichotomy across all four families. Throughout this paper, we maintain a strict epistemic boundary between unconditionally proved theorems, conditional consequences of standard analytic hypotheses (such as the Riemann Hypothesis or Cram\'er--Gallagher prime-gap asymptotics), probabilistic model predictions (tagged \texttt{[Probabilistic Freeze-Bridge Model]}), and finite-sample numerical observations explicitly tagged \texttt{[emp]}. Every numerical table, exact identity, and algebraic/interval certificate is independently verified in pure Python standard-library integer arithmetic together with \texttt{ceexp} (\texttt{v1.7.0}, zero external scientific packages, zero ambiguous carries) by the standalone script \nolinkurl{verify_root_carry_locking.py} described in Section~\ref{sec:verify}.
