@@ -15,7 +15,7 @@ papers:
     title: "Formal Laurent dichotomies, Lüroth perturbations, and m-bonacci remainder chains for concatenation constants"
     dir: paper2
     tex: paper2/luroth-mbonacci-concatenations.tex
-    verifier: null
+    verifier: paper2/verify_paper2.py
     readme: paper2/README.md
     status: published-preprint
 
@@ -25,7 +25,7 @@ papers:
     dir: paper3
     tex: paper3/luroth-traps-laurent-duality.tex
     verifier: paper3/verify_paper3.py
-    readme: null
+    readme: paper3/README.md
     status: in-qa
 
   - id: P4
@@ -34,7 +34,7 @@ papers:
     dir: paper4
     tex: paper4/residues-resonances-extinction.tex
     verifier: paper4/verify_paper4.py
-    readme: null
+    readme: paper4/README.md
     status: in-qa
 
   - id: P5
@@ -52,7 +52,7 @@ papers:
     dir: paper6
     tex: paper6/prime-root-remainder-chains.tex
     verifier: paper6/verify_paper6.py
-    readme: null
+    readme: paper6/README.md
     status: in-qa
 
   - id: P7
@@ -61,7 +61,7 @@ papers:
     dir: paper7
     tex: paper7/modular-residue-operators.tex
     verifier: paper7/verify_paper7.py
-    readme: null
+    readme: paper7/README.md
     status: in-qa
 
   - id: P8
