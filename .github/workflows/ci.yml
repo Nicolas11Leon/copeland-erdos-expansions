@@ -165,6 +165,7 @@ jobs:
           SDIST_SRC=$(find "$SDIST_DIR" -mindepth 1 -maxdepth 1 -type d)
           python3 -m venv "$SDIST_DIR/venv"
           "$SDIST_DIR/venv/bin/pip" install --no-deps "$SDIST_SRC"
+          "$SDIST_DIR/venv/bin/pip" install hypothesis
           (
             cd "$SDIST_SRC"
             "$SDIST_DIR/venv/bin/python" -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
