@@ -48,7 +48,7 @@ Baseline 1M-digit `stdlib` runs were executed single-threaded on an Intel Core i
 | Continued fraction | 16 | 947 / 948 | 0.79 | 18.798 | 158.48 ms / 18.939 s | 969,344 | `a44cc91f249e1515` |
 | Lüroth | 21 | 1,186 / 1,186 | 0.74 | 6.720 | 148.65 ms / 6.861 s | 1,125,611 | `d9813403e4b8ad3d` |
 
-Head-to-head `v1.8.0.dev0` (v8 audit) `10^6`-digit $\mathcal{C}$ comparison (`stdlib` vs. `gmpy2 2.3.2`, Python `3.12.3`, Linux x86_64) confirms bit-identical term counts and SHA-256 digests across both backends with `2.4x`–`12.9x` acceleration:
+Head-to-head `v1.8.0` (v8 audit) `10^6`-digit $\mathcal{C}$ comparison (`stdlib` vs. `gmpy2 2.3.2`, Python `3.12.3`, Linux x86_64) confirms bit-identical term counts and SHA-256 digests across both backends with `2.4x`–`12.9x` acceleration:
 
 | Expansion ($\mathcal{C}$, $10^6$ digits) | `stdlib` wall time | `gmpy2 2.3.2` wall time | Speedup | Certified terms |
 | :--- | ---: | ---: | ---: | ---: |

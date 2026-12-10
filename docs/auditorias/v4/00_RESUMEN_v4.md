@@ -34,7 +34,7 @@ El detalle por paper está en `P08_v4.md` a `P14_v4.md`. Cada uno tiene una secc
   | P12 | 58 (benchmark y clases λ) |
 
 - **Merge simulado** de los 7 PRs sobre `94c1bbe`, en todos los órdenes relevantes.
-- **Oráculos independientes de esta ronda** (en `/tmp/claude-1000/s/259406231782/scratchpad/audit4/`; ninguno reutiliza código del paper):
+- **Oráculos independientes de esta ronda** (en `<scratchpad>/audit4/`; ninguno reutiliza código del paper):
 
   | Paper | Método | Resultado |
   |---|---|---|

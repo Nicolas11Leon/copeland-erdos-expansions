@@ -45,7 +45,7 @@ Under `src/ceexp/`, `ceexp` certifies common prefixes over $[L, U] = [m/b^N, (m+
 
 # AI usage disclosure
 
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, LaTeX typesetting, and software engineering assistance in structuring Python verification scripts and unit tests, as well as automated audit assistance (Anthropic Claude, 2026) for independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the publication.
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, LaTeX typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the publication.
 
 # Acknowledgements
 
