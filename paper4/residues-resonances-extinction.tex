@@ -50,34 +50,16 @@
 \begin{document}
 
 \begin{abstract}
-We study the modular residue operator
-$\Nb(\mathbf{c})(n) := (b^{D_n} \bmod c_n)/c_n \in [0, 1)$
-on positive integer sequences $\mathbf{c} = (c_n)_{n \ge 1}$ in base $b \ge 2$, under both linear
-($D_n = n$) and Copeland--Erd\H{o}s cumulative digit-length ($D_n = \sum_{j=1}^n L_b(c_j)$)
-exponents.
-
-First, for $c_n = n$ with $D_n = n$, we prove an exact Fermat--CRT representation on cofactors
-$n = kp$ ($p \nmid bk$ prime), show that the zero-residue density over $(\Z/L\Z)^\times$ is
-$\rho_b(k) = 1/\varphi(d_b(k))$, and establish the exact cofactor bias
-$\frac{1}{2} - \mu_b(k) = \frac{1}{2\varphi(d_b(k))}$ whenever $\gcd(m, d_b(k)) \mid 2$. We
-decompose $M_b(N) - \frac{1}{2}$ into the Fermat--CRT covered regime (proving its finite-$K$
-$-C_b(K+1)/\ln N$ asymptotic) and its density-$1$ complement, prove an unconditional upper bound
-on $|\Delta_b^{\mathrm{comp}}(N)|$ below $\frac{1}{2} - \Omega(\frac{\ln\ln N}{\ln N})$, and
-state the full $O(1/\ln N)$ law as a conjecture.
-
-Second, in cumulative mode, Jacobsthal numbers in base~$2$ and $2^n + 1$ in base~$8$ converge to
-exact period-$4$ and period-$12$ limits. In linear mode on $L_n = \lcm(1,\dots,n)$, the
-inequality $2 < e < 3$ separates $b = 2$ (where $y_n = 2^n/L_n$ for all $n \ge 7$ with zero
-modular reductions, yielding a general certified-bracket lemma for exponentially decaying
-autocorrelations that cuts sample complexity by up to $2.44 \times 10^6\times$ over direct
-simulation at tolerance $10^{-8}$ and proves $\rho_h(2)^{1/h} \to 2/e$) from $b \ge 3$ (where we
-prove an unconditional density-$1$ reduction to prime-power-free windows, with $b^{-h}$
-autocorrelation following conditionally on equidistribution).
-
-Third, for iterated concatenation residues starting from any positive integer sequence (including
-primes, odd composites, and Fibonacci numbers), a monotone $\Pb$-adic valuation ratchet forces
-strict coprime-part descent and finite-prefix extinction. Exact verifications and pinned tables
-are reproduced by \texttt{paper4/verify\_paper4.py}, with all empirical scaling grouped separately.
+We study the modular residue operator $\Nb(\mathbf{c})(n) := (b^{D_n} \bmod c_n)/c_n$ in base
+$b \ge 2$ with linear ($D_n = n$) or cumulative digit-length exponents. (i)~For $c_n = n$ we prove
+an exact Fermat--CRT identity on $n = kp$ and the cofactor bias
+$\frac{1}{2} - \mu_b(k) = \frac{1}{2\varphi(d_b(k))}$ whenever $\gcd(m, d_b(k)) \mid 2$; this
+yields the proved finite-$K$ asymptotic $-C_b(K+1)/\ln N$ for the covered part of the mean
+$M_b(N)$. The full $O(1/\ln N)$ law for $M_b(N)$ is only a conjecture. (ii)~On
+$L_n = \lcm(1,\dots,n)$ in base~$2$ we prove that the lag-$h$ autocorrelations $\rho_h(2)$ exist,
+certify them by exact rational brackets, and show $\rho_h(2)^{1/h} \to 2/e$; for $b \ge 3$ the
+value $b^{-h}$ is conditional on equidistribution. (iii)~Under a valuation threshold, a monotone
+$\Pb$-adic ratchet forces strict coprime-part descent of iterated concatenation residues.
 \end{abstract}
 
 \maketitle
@@ -135,6 +117,70 @@ lemma for iterated prime-concatenation residues and documents the base~$6$ versu
 extinction crossover.
 Section~\ref{sec:conclusions} summarizes open problems and verification reproducibility.
 
+\subsection*{Main results}
+\begin{enumerate}
+  \item \textbf{Exact Fermat--CRT identity and cofactor bias}
+    (Theorems~\ref{thm:1A} and~\ref{thm:1B}). For $c_n = n$, $D_n = n$ and $n = kp$ with
+    $p \nmid bk$ prime, the residue $(b^n \bmod n)/n$ is given exactly by~\eqref{eq:crt-identity};
+    the zero density is $1/\varphi(d_b(k))$, and the cofactor bias equals
+    $1/(2\varphi(d_b(k)))$ whenever $\gcd(m, d_b(k)) \mid 2$.
+  \item \textbf{Finite-$K$ covered-set asymptotic} (Proposition~\ref{prop:covered}(2)). For every
+    fixed $K$, the contribution of the cofactors $k \le K$ to $M_b(N) - \frac{1}{2}$ equals
+    $-C_b(K+1)/\ln N + o(1/\ln N)$, unconditionally. The corresponding statement for all cofactors
+    (Conjecture~\ref{conj:global-mean}) is \emph{not} proved.
+  \item \textbf{Base-$2$ autocorrelations on $\lcm(1,\dots,n)$}
+    (Proposition~\ref{prop:2D-b2} and Theorem~\ref{thm:2E}). For $b = 2$ the limits
+    $\rho_h(2)$ exist for every lag $h$, admit exact rational brackets, and satisfy
+    $\rho_h(2)^{1/h} \to 2/e$.
+  \item \textbf{$\Pb$-adic ratchet} (Lemma~\ref{thm:3}). Under the valuation threshold~\eqref{eq:star},
+    the transition $x \mapsto b^D \bmod x$ is monotone in the $\Pb$-adic valuations and strictly
+    decreases the coprime part; every finite prefix of any positive integer sequence is extinct
+    after finitely many iterations.
+\end{enumerate}
+
+\subsection*{Further results}
+Section~\ref{sec:fermat-crt} also contains the unconditional bound
+$|\Delta_b^{\mathrm{comp}}(N)| \le \frac{1}{2} - \Omega_b(\cdot)$, with saving of order
+$(\ln\ln N)/\ln N$ (Proposition~\ref{prop:comp-bound}) and the sharpness example $b = 2$, $k = 1255$
+(Remark~\ref{rem:composite-exception}). Section~\ref{sec:resonances} contains the exact period-$4$
+limit for Jacobsthal numbers in base~$2$ and the period-$12$ limit for $2^n + 1$ in base~$8$
+(Theorems~\ref{thm:2A} and~\ref{thm:2B}), the punctuated Bernoulli identity
+(Proposition~\ref{prop:2C}), the unconditional density-$1$ reduction for $b \ge 3$
+(Lemma~\ref{lem:uncond-reduction-b3}), the value $b^{-h}$ for $b \ge 3$ conditional on
+equidistribution of $(\{b^n/L_n\})$ (Conditional Proposition~\ref{prop:2D-b3}), and the general
+certified-bracket lemma (Lemma~\ref{lem:general-certified-bracket}) together with the resulting
+sample-complexity savings of up to $2.44 \times 10^{6}$ at tolerance $10^{-8}$
+(Remark~\ref{rem:cert-vs-sim} and Table~\ref{tab:cert-vs-sim}). Section~\ref{sec:ratchet} documents
+the base~$6$ versus base~$10$ extinction crossover for $10{,}000$ primes
+(Table~\ref{tab:collapse}), and Section~\ref{sec:empirical} collects the empirical scaling data.
+
+\begin{table}[ht]
+\centering
+\caption{Status of the results announced in the abstract, the main results, and the further
+results. ``Certified computation'' means exact integer or \texttt{Fraction} arithmetic in
+\texttt{verify\_paper4.py}; \texttt{[emp]} means finite-sample numerical evidence only.}\label{tab:status}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{8.2cm}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:1A}, Thm.~\ref{thm:1B} & Proved; Certified computation (sanity check) & Proofs via Fermat and CRT; checked on $14{,}185$ triples $(b,k,p)$ and on $450/450$ and $444/444$ pairs $(b,k)$, $b \in \{2,3,10\}$, $k \le 150$ \\
+Prop.~\ref{prop:covered}(2) & Proved & Prime Number Theorem in arithmetic progressions, fixed $K$ \\
+Conj.~\ref{conj:global-mean} & Open conjecture (not proved) & Scaling data $N \le 10^7$ \texttt{[emp]} (Section~\ref{sec:empirical}) \\
+Prop.~\ref{prop:comp-bound} & Proved & Chebyshev bounds on $\pi(x)$ \\
+Thm.~\ref{thm:2A}, Thm.~\ref{thm:2B} & Proved; Certified computation (sanity check) & Proofs from $2^n \equiv (-1)^n$; checked on $n \in [8,1500]$ and $n \in [6,1000]$ \\
+Prop.~\ref{prop:2D-b2} & Proved; brackets are Certified computation & Rosser--Schoenfeld decay bound; exact \texttt{Fraction} brackets at $M = 1{,}024$ \\
+Thm.~\ref{thm:2E} & Proved & Prime Number Theorem $\psi(n) = n + o(n)$ \\
+Lem.~\ref{lem:uncond-reduction-b3} & Proved & Chebyshev bound on prime powers \\
+Cond.\ Prop.~\ref{prop:2D-b3} & Proved (conditional on equidistribution of $(\{b^n/L_n\})_n$ in $[0,1)$) & Hypothesis unproved; $b = 3$, $N \le 50{,}000$ \texttt{[emp]} \\
+Lem.~\ref{lem:general-certified-bracket}, Rem.~\ref{rem:cert-vs-sim} & Proved (lemma); Certified computation (savings) & Geometric tail bounds; exact thresholds $N_{\mathrm{sim}}(h,\varepsilon)$ in Table~\ref{tab:cert-vs-sim} \\
+Lem.~\ref{thm:3} & Proved (under~\eqref{eq:star} for parts 1--3) & Elementary valuation argument; part~4 holds for every prefix \\
+Table~\ref{tab:collapse} (base $6$ vs.\ $10$ crossover) & Empirical \texttt{[emp]} & $N = 10{,}000$ primes, bases $6$ and $10$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ===========================================================================
 \section{Fermat--CRT Identities and Covered/Complement Decomposition}\label{sec:fermat-crt}
 % ===========================================================================
@@ -181,6 +227,14 @@ $R \equiv b^k \equiv b^{kp} \pmod p$ and $R \equiv b^k + (b^{kp} - b^k) = b^{kp}
 Chinese Remainder Theorem, $b^{kp} \equiv R \pmod{kp}$. Dividing by $n = kp$ and reducing
 modulo~$1$ yields $(b^n \bmod n)/n = \{R/n\} = \{j_b(k, p)/k + b^k/(kp)\}$.
 \end{proof}
+
+\begin{remark}[Fermat quotients and Wieferich primes]\label{rem:fermat-quotient}
+The proof of Theorem~\ref{thm:1A} uses only the congruence $b^{kp} \equiv b^k \pmod p$. A refinement
+modulo $p^2$ would involve the Fermat quotient $q_p(b) = (b^{p-1} - 1)/p$, whose $p$-divisibility
+has been studied by Ernvall and Mets\"ankyl\"a~\cite{EM97}; the primes with $q_p(b) \equiv 0 \pmod p$
+(for $b = 2$, the Wieferich primes) were searched for by Crandall, Dilcher, and
+Pomerance~\cite{CDP97}. None of these arithmetic questions enters the present paper.
+\end{remark}
 
 Now fix $b \ge 2$ and $k = s \cdot m \ge 1$ with $s = s_b(k)$ and $m = u_b(k)$. Let
 $\omega := \ord_m(b)$, $L := \lcm(k, \omega)$, and define the \emph{reduced order}
@@ -253,6 +307,14 @@ so $v_q(\omega) \le a - 1 < a = v_q(k)$. Therefore $q \nmid d_b(k) = \omega/\gcd
 whence $\gcd(q^a, d_b(k)) = 1$.
 \end{proof}
 
+\begin{remark}[Orders and Artin's conjecture]\label{rem:artin}
+For a prime $k = m = q \nmid b$ one has $d_b(q) = \ord_q(b)$ (since $\ord_q(b) \mid q - 1$ is coprime to $q$),
+which equals $q - 1$ exactly when $b$ is a primitive root modulo $q$. The
+density of such primes is the subject of Artin's primitive root conjecture, known conditionally
+on the Generalized Riemann Hypothesis by Hooley~\cite{Ho67}; see Moree~\cite{Mo12} for a survey.
+Theorem~\ref{thm:1B} holds for every $b$ and $k$ and requires no such input.
+\end{remark}
+
 \begin{remark}[Sharpness of $\gcd(m, d_b(k)) \mid 2$]\label{rem:composite-exception}
 The divisibility condition in Theorem~\ref{thm:1B}(2) is sharp. At $b = 2$ and
 $k = m = 1255 = 5 \cdot 251$, we have $\ord_5(2) = 4$, $\ord_{251}(2) = 50$, $\omega = 100$,
@@ -313,7 +375,7 @@ with $p \equiv r \pmod L$ ($\gcd(r, L) = 1$), Theorem~\ref{thm:1A} gives
 $(b^{kp} \bmod kp)/(kp) = \{j_b(k, r)/k + b^k/(kp)\}$. Since $j_b(k, r) \le k-1$, for all
 $p > b^k$ we have $j_b(k, r)/k + b^k/(kp) < 1$, so no wrap-around occurs and the error from the
 $b^k/(kp)$ term summed over $p \le N/k$ is $O(b^k \ln N) = o(N / \ln N)$. By the Prime Number
-Theorem in arithmetic progressions modulo~$L$, the number of primes $p \le N/k$ with
+Theorem in arithmetic progressions modulo~$L$ (see, e.g., \cite{IK04}), the number of primes $p \le N/k$ with
 $p \equiv r \pmod L$ is $\frac{N}{k\,\varphi(L)\,\ln N} + o(N/\ln N)$. Summing over
 $r \in (\Z/L\Z)^\times$ and $1 \le k \le K$ yields $-\frac{1}{\ln N}\sum_{k=1}^K \frac{\frac{1}{2}-\mu_b(k)}{k} + o(1/\ln N)$.
 \end{proof}
@@ -322,7 +384,7 @@ Proposition~\ref{prop:covered} proves the exact $O(1/\ln N)$ deficit on any fixe
 cofactors, situating the global sample mean $M_b(N)$ relative to the classical residue sequence
 $2^n \bmod n$ (OEIS~\texttt{A015910}; see Guy~\cite[Problem~F10]{Gu04} for its divisibility and
 value-set problems, such as $2^n \equiv 1 \pmod n$ having no solution $n > 1$ and
-$2^n \equiv 2 \pmod n$ characterizing primes and base-$2$ pseudoprimes, together with
+$2^n \equiv 2 \pmod n$ characterizing primes and base-$2$ pseudoprimes, together with the counting problems for pseudoprimes and Carmichael numbers treated in~\cite{Po81,GP02} and with
 Erd\H{o}s--Pomerance~\cite{EP85} and Kurlberg--Pomerance~\cite{KP05} on the multiplicative order
 $\ord_n(b)$ and power-generator periods). While proving the full
 vanishing $\ln N \cdot \Delta_b^{\mathrm{comp}}(N) \to 0$ remains open, the disjointness of large-prime
@@ -671,7 +733,7 @@ $(y_n)_{n \ge 1} = (\{b^n / L_n\})_{n \ge 1}$ is equidistributed modulo~$1$ in $
 
 \begin{proof}
 Assume $b \ge 3$ and $(y_n)$ is equidistributed in $[0, 1)$. By Weyl's equidistribution
-criterion for Riemann-integrable functions~\cite[Chapter~1, Theorem~1.1]{KN74},
+criterion~\cite{We16} for Riemann-integrable functions~\cite[Chapter~1, Theorem~1.1]{KN74},
 \[
   \bar{y}_N \to \int_0^1 x\,dx = \frac{1}{2},
   \qquad
@@ -891,7 +953,7 @@ $\frac{A_{h,\mathrm{lo}} + \delta_{A,h}}{B_{\mathrm{lo}}} - \frac{A_{h,\mathrm{l
 \end{proof}
 
 \begin{remark}[Computational savings of the certified bracket over direct simulation]\label{rem:cert-vs-sim}
-The same finite-sample centering mechanism makes Proposition~\ref{prop:2D-b2} dramatically
+Sharper explicit bounds for $\theta(x)$ than~\cite{RS62}, such as those of Dusart~\cite{Du10}, would lower the admissible cutoff $M$ below $101$ in~\eqref{eq:rs-decay}, but we do not pursue this. The same finite-sample centering mechanism makes Proposition~\ref{prop:2D-b2} dramatically
 cheaper than direct simulation of $\widehat{\rho}_h(2; N)$. Because the Rosser--Schoenfeld
 decay bound~\eqref{eq:rs-decay} applies for all $n \ge 101$, taking the minimal cutoff $M = 101$
 requires only $N_{\mathrm{cert}}(h) = 101 + h$ sequence terms $y_1, \dots, y_{101+h}$ and
@@ -966,6 +1028,8 @@ $\mathbf{x}^{(m)}$ inductively for $m \ge 1$ by:
     zeros).
 \end{enumerate}
 \end{definition}
+
+The absorbing set $\{x : u_b(x) = 1\}$ of Lemma~\ref{thm:3} consists of the integers all of whose prime factors lie in the finite set $\Pb$; it is far sparser than the classical $y$-smooth integers surveyed in~\cite{HT93}, with counting function $O((\log x)^{|\Pb|})$.
 
 Although the first-level normalized prime residues $r_b(n)/p_n$ appear empirically equidistributed,
 iterating $\Tb$ on \emph{any} initial positive integer sequence triggers an irreversible $\Pb$-adic
@@ -1184,7 +1248,7 @@ The author reports there are no competing interests to declare.
 \subsection*{Declaration of Generative AI Use}
 During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts and unit tests, as well as automated audit assistance (Anthropic Claude, 2026) for independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 
 \bibitem{Ch33}
 D.~G.~Champernowne,
@@ -1230,6 +1294,57 @@ Amer.\ Math.\ Monthly \textbf{89} (1982), 126--129. \doi{10.1080/00029890.1982.1
 J.~B.~Rosser and L.~Schoenfeld,
 \emph{Approximate formulas for some functions of prime numbers},
 Illinois J.\ Math.\ \textbf{6} (1962), 64--94. \doi{10.1215/ijm/1255631807}
+
+
+\bibitem{CDP97}
+R.~Crandall, K.~Dilcher, and C.~Pomerance,
+\emph{A search for Wieferich and Wilson primes},
+Math.\ Comp.\ \textbf{66} (1997), no.~217, 433--449. \doi{10.1090/S0025-5718-97-00791-6}
+
+\bibitem{Du10}
+P.~Dusart,
+\emph{Estimates of some functions over primes without R.H.},
+preprint, 2010. \doi{10.48550/arXiv.1002.0442}
+
+\bibitem{EM97}
+T.~Ernvall and T.~Mets\"ankyl\"a,
+\emph{On the $p$-divisibility of Fermat quotients},
+Math.\ Comp.\ \textbf{66} (1997), no.~219, 1353--1365. \doi{10.1090/S0025-5718-97-00843-0}
+
+\bibitem{GP02}
+A.~Granville and C.~Pomerance,
+\emph{Two contradictory conjectures concerning Carmichael numbers},
+Math.\ Comp.\ \textbf{71} (2002), no.~238, 883--908. \doi{10.1090/S0025-5718-01-01355-2}
+
+\bibitem{HT93}
+A.~Hildebrand and G.~Tenenbaum,
+\emph{Integers without large prime factors},
+J.\ Th\'eor.\ Nombres Bordeaux \textbf{5} (1993), no.~2, 411--484. \doi{10.5802/jtnb.101}
+
+\bibitem{Ho67}
+C.~Hooley,
+\emph{On Artin's conjecture},
+J.\ Reine Angew.\ Math.\ \textbf{225} (1967), 209--220. \doi{10.1515/crll.1967.225.209}
+
+\bibitem{IK04}
+H.~Iwaniec and E.~Kowalski,
+\emph{Analytic Number Theory},
+American Mathematical Society Colloquium Publications, vol.~53, AMS, Providence, RI, 2004. \doi{10.1090/coll/053}
+
+\bibitem{Mo12}
+P.~Moree,
+\emph{Artin's primitive root conjecture---a survey},
+Integers \textbf{12} (2012), no.~6, 1305--1416. \doi{10.1515/integers-2012-0043}
+
+\bibitem{Po81}
+C.~Pomerance,
+\emph{On the distribution of pseudoprimes},
+Math.\ Comp.\ \textbf{37} (1981), no.~156, 587--593. \doi{10.1090/S0025-5718-1981-0628717-0}
+
+\bibitem{We16}
+H.~Weyl,
+\emph{\"Uber die Gleichverteilung von Zahlen mod.\ Eins},
+Math.\ Ann.\ \textbf{77} (1916), 313--352. \doi{10.1007/BF01475864}
 
 \end{thebibliography}
 
