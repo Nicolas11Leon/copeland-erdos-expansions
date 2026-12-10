@@ -1,6 +1,6 @@
 # Hoja de Ruta: Aplicaciones Reales e Interdisciplinarias de `ceexp`
 
-> **Estado:** Planificado para ejecución post-JOSS (`ceexp v1.7.0` / `1.8.0`).  
+> **Estado:** Planificado para ejecución post-JOSS (`ceexp v1.7.0` / `2.0.0`).  
 > **Estado de la base teórica:** Fase 0 teórica **completada** en la serie de 14 manuscritos (`P1–P14` + `P5/JOSS`; índice canónico en [`../papers/INDEX.yaml`](../papers/INDEX.yaml)).  
 > **Documento complementario:** Véase [`docs/applications.md`](applications.md) para el inventario vigente de aplicaciones demostradas, posibles y descartadas del Paper 1.
 
@@ -90,7 +90,7 @@ Cada línea aplicada seguirá la misma regla de honestidad científica estableci
 
 ## 6. Agenda exploratoria y extensiones futuras (estado post-P14)
 
-> **Estado:** La línea de operadores modulares $\mathcal{N}_b$ fue desarrollada en los **Papers 4, 7, 8 y 12** (`ceexp v1.7.0` / `1.8.0`); permanecen abiertas las campañas sistemáticas de la sección 6.B sobre nuevas constantes clásicas.
+> **Estado:** La línea de operadores modulares $\mathcal{N}_b$ fue desarrollada en los **Papers 4, 7, 8 y 12** (`ceexp v1.7.0` / `2.0.0`); permanecen abiertas las campañas sistemáticas de la sección 6.B sobre nuevas constantes clásicas.
 
 ### A. Línea de operadores $\mathcal{N}_b$ (ya formalizada en P4, P7, P8 y P12)
 - Los resultados exploratorios iniciales ($b^n \bmod n$, Jacobsthal, mapa de Bernoulli puntuado en $\mathrm{lcm}(1\dots n)$) quedaron formalizados y verificados en [`paper4/`](../paper4/residues-resonances-extinction.tex), [`paper7/`](../paper7/modular-residue-operators.tex), [`papers/mobius-teichmuller-anti-sequences/`](../papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex) y [`papers/prime-power-residue-conservation/`](../papers/prime-power-residue-conservation/prime-power-residue-conservation.tex). Queda como línea futura el análogo continuo $\mathcal{R}(f)$.

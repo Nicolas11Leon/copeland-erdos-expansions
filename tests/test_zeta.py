@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import math
+import os
+import platform
 import random
+import sys
 import time
 import unittest
+from collections.abc import Callable
 from decimal import Decimal, Inexact, Rounded, localcontext
 from fractions import Fraction
 from unittest import mock
@@ -25,6 +29,7 @@ from ceexp import (
     zeta_interval,
 )
 from ceexp.intervals import pi_interval
+import ceexp.zeta as zeta_module
 from ceexp.zeta import _bernoulli_even, _contexts, _int_pow_rational_endpoints
 
 
@@ -389,25 +394,19 @@ class TestZetaInterval(unittest.TestCase):
 
         # 2. Large positive s (no OverflowError, fast tail short-circuit [1, 1 + 10^-d])
         for s_big in (Fraction(10) ** 400, Fraction(10**400, 3), Fraction(10) ** 5000):
-            t0 = time.perf_counter()
             iv_big = zeta_interval(s_big, digits=50)
-            self.assertLess(time.perf_counter() - t0, 0.5)
             self.assertEqual(iv_big, ExactInterval(Fraction(1), Fraction(1) + Fraction(1, 10**50)))
         self.assertEqual(zeta_interval(-(10**400), digits=20), ExactInterval.point(Fraction(0)))
         self.assertLessEqual(zeta_interval(500, digits=30, n_cut=10).width, Fraction(1, 10**30))
 
-        # 3. Large denominator q via exp/ln path: latency bounds and dual-backend parity
+        # 3. Large denominator q via exp/ln path: width and dual-backend parity
+        #    (wall-clock budgets live in TestZetaTimingBudgets)
         s_q5 = Fraction(2) + Fraction(1, 10**5)
-        t_q5 = time.perf_counter()
         iv_q5 = zeta_interval(s_q5, digits=30)
-        self.assertLess(time.perf_counter() - t_q5, 1.0)
         self.assertLessEqual(iv_q5.width, Fraction(1, 10**30))
 
         s_q6 = Fraction(2) + Fraction(1, 10**6)
-        t_q0 = time.perf_counter()
         iv_q6 = zeta_interval(s_q6, digits=50)
-        dt_q6 = time.perf_counter() - t_q0
-        self.assertLess(dt_q6, 0.5)
         self.assertLessEqual(iv_q6.width, Fraction(1, 10**50))
         with _backend.force_stdlib():
             iv_q6_std = zeta_interval(s_q6, digits=50)
@@ -437,9 +436,7 @@ class TestZetaInterval(unittest.TestCase):
         s_neg_big = Fraction(-1001, 2)
         with self.assertRaises(ValueError):
             zeta_interval(s_neg_big, digits=100, max_digits=1000)
-        t_neg0 = time.perf_counter()
         iv_neg = zeta_interval(s_neg_big, digits=100)
-        self.assertLess(time.perf_counter() - t_neg0, 5.0)
         self.assertLessEqual(iv_neg.width, Fraction(1, 10**100))
         self.assertTrue(iv_neg.overlaps(zeta_interval(s_neg_big, digits=120)))
         if mpmath is not None:
@@ -452,11 +449,78 @@ class TestZetaInterval(unittest.TestCase):
                     ref_neg, mpmath.mpf(iv_neg.hi.numerator) / iv_neg.hi.denominator
                 )
 
-        # 5. Huge negative s rejection must fail fast without hanging
-        t_rej0 = time.perf_counter()
+        # 5. Huge negative s is rejected up front (its latency budget is in TestZetaTimingBudgets)
         with self.assertRaises(ValueError):
             zeta_interval(Fraction(-10**6, 3), digits=10)
-        self.assertLess(time.perf_counter() - t_rej0, 0.5)
+
+
+_TIMING_ENV = "CEEXP_TIMING_TESTS"
+
+
+def _machine_reference() -> str:
+    """CPU model (from /proc/cpuinfo when available), logical CPUs, Python and backend."""
+    model = ""
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("model name"):
+                    model = line.split(":", 1)[1].strip()
+                    break
+    except OSError:
+        pass
+    model = model or platform.processor() or platform.machine()
+    return (
+        f"machine: {model}, {os.cpu_count()} logical CPUs, "
+        f"Python {platform.python_version()}, gmpy2={_backend.HAS_GMPY2}"
+    )
+
+
+def _reject_huge_negative_s() -> None:
+    try:
+        zeta_interval(Fraction(-(10**6), 3), digits=10)
+    except ValueError:
+        return
+    raise AssertionError("zeta_interval(-10^6/3) must raise ValueError")
+
+
+@unittest.skipUnless(os.environ.get(_TIMING_ENV) == "1", f"set {_TIMING_ENV}=1 to run wall-clock budgets")
+class TestZetaTimingBudgets(unittest.TestCase):
+    """Wall-clock budgets for zeta_interval, kept apart from the exactness tests.
+
+    Width, containment and backend parity are checked unconditionally in TestZetaInterval.
+    Here each case clears the Bernoulli cache and runs three times; the fastest run is
+    compared with the budget, so one slow run on a loaded machine does not fail the case.
+    CI runs this class in its own non-blocking job, which also records the machine.
+    """
+
+    repeats = 3
+
+    def _best_cold_run(self, fn: Callable[[], object]) -> float:
+        best = math.inf
+        for _ in range(self.repeats):
+            zeta_module._bernoulli_over_fact_decimal.cache_clear()
+            t0 = time.perf_counter()
+            fn()
+            best = min(best, time.perf_counter() - t0)
+        return best
+
+    def test_zeta_interval_budgets(self) -> None:
+        cases: list[tuple[str, Callable[[], object], float]] = [
+            ("zeta(10^400), 50 digits", lambda: zeta_interval(Fraction(10) ** 400, digits=50), 0.5),
+            ("zeta(10^400/3), 50 digits", lambda: zeta_interval(Fraction(10**400, 3), digits=50), 0.5),
+            ("zeta(10^5000), 50 digits", lambda: zeta_interval(Fraction(10) ** 5000, digits=50), 0.5),
+            ("zeta(2 + 10^-5), 30 digits", lambda: zeta_interval(Fraction(2) + Fraction(1, 10**5), digits=30), 1.0),
+            ("zeta(2 + 10^-6), 50 digits", lambda: zeta_interval(Fraction(2) + Fraction(1, 10**6), digits=50), 0.5),
+            ("zeta(-1001/2), 100 digits", lambda: zeta_interval(Fraction(-1001, 2), digits=100), 5.0),
+            ("reject s = -10^6/3", _reject_huge_negative_s, 0.5),
+        ]
+        lines = [_machine_reference()]
+        for label, fn, budget in cases:
+            best = self._best_cold_run(fn)
+            lines.append(f"{label}: best of {self.repeats} = {best:.3f} s (budget {budget} s)")
+            with self.subTest(case=label):
+                self.assertLess(best, budget)
+        print("\n".join(lines), file=sys.stderr)
 
 
 if __name__ == "__main__":

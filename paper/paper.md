@@ -41,11 +41,18 @@ Under `src/ceexp/`, `ceexp` certifies common prefixes over $[L, U] = [m/b^N, (m+
 
 # Research impact and validation
 
+A sample-rate conversion from 44.1 kHz to 48 kHz illustrates how an interval
+certificate can settle a discrete choice. The exact nominal ratio is
+$160/147$. With a single relative uncertainty of 20 ppm, this rational is
+the closest rational with denominator at most 160 throughout the interval. At 50 ppm the endpoints select $160/147$ and $123/113$, so a common
+choice cannot be certified. The endpoint and tolerance calculations are
+reproduced by `paper/reproduce_applications.py --verify`.
+
 `ceexp` underpins six companion manuscripts (`paper/`–`paper4/`, `paper6/`–`paper7/`) and audits OEIS b-files (`paper/benchmark_comparison.py`), verifying A030168 (`93/93`), A006275 (`10/10`), A118323 (`8/8`), A262597 (`80/80`), and A028254 (`31/31 published; 82 certified`), while flagging simulated `float64` corruption in A030168 (`status=MISMATCH` at $n=15$) and reporting `PARTIAL` on insufficient digits. Correctness is enforced by: (i) standalone `Fraction`/`isqrt` differential oracles, (ii) backend-invariance tests (`stdlib` vs. `gmpy2`) via `force_stdlib()` verifying bit-for-bit parity across all `326` CI tests (`93%` coverage, `ruff`, `mypy --strict`), (iii) non-skippable `hypothesis` property tests and a Liouville-number regression gate, and (iv) deterministic SHA-256 certificate verification. Beyond certifying 2,136 Engel, 2,155 Pierce, and 20 greedy Egyptian terms of $\mathcal{C}$, `ceexp` enabled the Pierce–Engel perturbation classification, conditional non-convergence of prime-concatenation quadratic-residue proportions motivated by [@Maynard2016], the Lüroth perturbation theorem, $\mathbb{Q}((t))$ jump/run duality, and Lüroth trap manifolds. Releases and certified $\mathcal{C}$ certificates are archived on Zenodo (`10.5281/zenodo.24693622`).
 
 # AI usage disclosure
 
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, LaTeX typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the publication.
+In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, LaTeX typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the publication.
 
 # Acknowledgements
 

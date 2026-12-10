@@ -32,5 +32,5 @@ latexmk -c
 - **Verifier timing:** about `4 s` (8/8 suites passed, 0 failures; tested under `gmpy2` and `ceexp._backend.force_stdlib()`).
 - **`paper10_certificates.json` (44 `strict_maximal=True` certificates + `cauchy_pole_enclosure`):**
   - SHA-256: `9d184421d75a0c63083d42c0ce4cab8692efa34c795305ea270cad5bebd3b193`
-- **Compiled PDF (`almost-prime-expansions-and-lcm-extinction.pdf`, 24 pp.):**
+- **Compiled PDF (`almost-prime-expansions-and-lcm-extinction.pdf`; pagination depends on the TeX distribution):**
   - SHA-256: build artifact (not committed; hash depends on TeX distribution)

@@ -1,6 +1,6 @@
 # Paper 13 — Prime-Gap Root Carry-Locking and Square-Freezing Dichotomies
 
-`prime-gap-root-carry-locking.tex` is the source manuscript for Paper 13, built and verified against **`ceexp v1.7.0`** (`ceexp.algebraic`, `ceexp.certify_rational_interval`, `verify_certificate`).
+`prime-gap-root-carry-locking.tex` is the source manuscript for Paper 13, built and verified against **`ceexp v1.8.0`** (`ceexp.algebraic`, `ceexp.certify_rational_interval`, `verify_certificate`).
 
 ## Objective
 
@@ -17,13 +17,13 @@ This manuscript analyzes two opposite boundary-collapse regimes in coupled squar
 
 ## Verification & Build Commands
 
-Run the full verification suite and validate `paper13_certificates.json`, all LaTeX tables/figures, and `README.md` checksums (pure Python stdlib exact arithmetic + `ceexp v1.7.0`, verified under both default and `force_stdlib()` backends, runtime about $3\,\mathrm{s}$, under $5\,\mathrm{s}$):
+Run the full verification suite and validate `paper13_certificates.json`, all LaTeX tables/figures, and `README.md` checksums (pure Python stdlib exact arithmetic + `ceexp v1.8.0`, verified under both default and `force_stdlib()` backends, runtime about $3\,\mathrm{s}$, under $5\,\mathrm{s}$):
 
 ```bash
 PYTHONPATH=src python3 papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
 ```
 
-Recompute the extended $N = 10^8$ segmented-sieve phase-slip and second-moment census (`eq:Z-exact`, Table `tab:phase-slip-ext`) from scratch (pass `--write-certs` to refresh `paper13_certificates.json`):
+Recompute the extended $N = 10^8$ segmented-sieve phase-slip and second-moment census (`eq:Z-exact`, Table `tab:phase-slip-ext`) from scratch, including the dyadic integer enclosures ($S = 2^{33}$) that certify $Z(N)$ at $N = 10^5, 10^6, 10^7, 10^8$; the default run rechecks those enclosures and recomputes the $N = 10^5$ numerators (pass `--write-certs` to refresh `paper13_certificates.json`):
 
 ```bash
 PYTHONPATH=src python3 papers/prime-gap-root-carry-locking/verify_root_carry_locking.py --extended
@@ -45,9 +45,9 @@ python3 scripts/bibcheck.py --online papers/prime-gap-root-carry-locking/prime-g
 
 ## Artifact Digests
 
-- `ceexp` version: `1.7.0`
+- `ceexp` version: `1.8.0`
 
 | Artifact | Description | SHA-256 |
 |---|---|---|
-| `prime-gap-root-carry-locking.pdf` | Compiled 20-page manuscript (0 Overfull, 0 Underfull) | build artifact (not committed; hash depends on TeX distribution) |
-| `paper13_certificates.json` | Algebraic, Euler--Maclaurin zeta, table hashes, and $10^8$ census manifest | `7fcd0e644834d253bb0892d483ca0b1f1f9e3e3110629d72c3c69f1edd5904e9` |
+| `prime-gap-root-carry-locking.pdf` | Compiled 21-page manuscript (0 Overfull, 0 Underfull) | build artifact (not committed; hash depends on TeX distribution) |
+| `paper13_certificates.json` | Algebraic, Euler--Maclaurin zeta, table hashes, and $10^8$ census manifest | `fc4f2416a7f5c473939a8bd8dcffc5b0082db149e06ede0c41313871882dc044` |

@@ -22,7 +22,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import re
 import sys
 import time
 from collections.abc import Callable
@@ -2210,24 +2209,6 @@ def verify_section_8_ceexp_crosscheck(
             "build artifact (not committed; hash depends on TeX distribution)"
             in readme_text
         ), "README.md missing non-reproducible PDF artifact note"
-        m_pp = re.search(
-            r"almost-prime-expansions-and-lcm-extinction\.pdf`,\s*(\d+)\s+pp\.",
-            readme_text,
-        )
-        assert m_pp is not None, "README.md missing compiled PDF page count"
-        readme_pages = int(m_pp.group(1))
-        log_path = paper_dir / "almost-prime-expansions-and-lcm-extinction.log"
-        if log_path.is_file():
-            log_text = log_path.read_text(encoding="utf-8", errors="replace")
-            m_log = re.search(
-                r"Output written on almost-prime-expansions-and-lcm-extinction\.pdf \((\d+) pages?,",
-                log_text,
-            )
-            if m_log is not None:
-                log_pages = int(m_log.group(1))
-                assert log_pages == readme_pages, (
-                    f"README page count ({readme_pages} pp.) != TeX log ({log_pages} pp.)"
-                )
 
     print(
         f"  OK: {n_default} certifications + {len(certs_list)} strict-maximal JSON certificates "
