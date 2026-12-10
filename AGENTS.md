@@ -42,7 +42,7 @@ Aligned with [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/adrs/`](docs/adrs/)
 - **Never claim certified mathematical results from IEEE-754 `float64`** or fixed-precision floating-point heuristics. All certified prefixes, bounds, and carries must be proved via exact integer or `fractions.Fraction` outward-rounded interval arithmetic.
 - **Independent Differential Oracles:** Every new certification kernel, constant generator, or theorem verifier MUST be cross-checked against an independent pure-`Fraction` / exact-integer oracle using zero internal shortcuts.
 - **Dual-Backend Bit Parity:** Every certified computation MUST produce bit-for-bit identical `terms`, `carries`, `terms_sha256`, and `interval_sha256` across the default (`gmpy2`) backend and pure-Python `stdlib` (tested via `with ceexp._backend.force_stdlib():` and Hypothesis property suites). Note that `force_stdlib()` mutates module globals and is **not thread-safe** — restrict its use to single-threaded tests and benchmarks.
-- **No Global State Mutation:** Library code must never mutate `sys.set_int_max_str_digits()` or global `decimal.getcontext().prec`.
+- **No Global State Mutation:** Library code must never mutate `sys.set_int_max_str_digits()` or global `decimal.getcontext().prec`. The deprecated opt-in shim `ceexp.constant.unlimited_int_digits()` is the single legacy exception until its removal: it changes the limit only while a caller explicitly holds it, and no library code path may call it (enforced by `tests/test_intervals_and_constants.py`).
 
 ### 2.3 Mandatory Pre-Merge CI Gates
 Before merging any PR into `qa` or `main`, ALL applicable gates MUST pass with **zero errors**:

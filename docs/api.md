@@ -222,6 +222,7 @@ Unified exact point and interval-certified engine for generalized Oppenheim maps
 - `primes_up_to(limit: int) -> list[int]` — **Guarantee:** Exact. Sieve of Eratosthenes. Example: `ceexp.primes_up_to(20)`
 - `int_from_base_digits(digits: Sequence[int], base: int) -> int` — **Guarantee:** Exact. Divide-and-conquer base-`b` to `int`. Example: `ceexp.int_from_base_digits([1, 0, 1], 2)`
 - `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` — **Guarantee:** Exact. Thread-safe divide-and-conquer conversions without mutating global limits. Example: `ceexp.int_from_digits("2357")`
+- `ceexp.constant.unlimited_int_digits()` — **Deprecated** context manager kept for 1.x compatibility (not re-exported at top level). **Guarantee:** Exact *(performs no arithmetic)*. It is the only `ceexp` entry point that changes the process-global int/str limit: it emits `DeprecationWarning`, calls `sys.set_int_max_str_digits(0)` inside the `with` block and restores the previous limit on exit, also on exceptions. Not thread-safe; no library code path calls it. Use `int_from_digits` / `int_to_digits` instead.
 
 ## Formal Laurent Branching Engine (`ceexp.laurent`)
 

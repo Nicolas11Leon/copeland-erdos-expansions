@@ -12,7 +12,7 @@ Usage: PYTHONPATH=src python3 experiments/certify_expansions.py 1000000 200000
 import json, math, random, sys, time
 from pathlib import Path
 from ceexp import certified_interval, copeland_erdos_digits, engel, greedy_egyptian, pierce
-from ceexp.constant import unlimited_int_digits
+from ceexp.constant import int_to_digits
 from ceexp.verify import engel_decimal, matching_digits, pierce_decimal, reconstruct
 
 N = int(sys.argv[1]); N_DEC = int(sys.argv[2]); T0 = time.time()
@@ -30,20 +30,17 @@ for name, f, dec, alt in (("engel", engel, engel_decimal, False), ("pierce", pie
     small = certified_interval(f, D2[: 2 * N_DEC])
     same_dec = dec(D2[: 2 * N_DEC], len(small)) == small == terms[: len(small)]
     log(f"{name}: decimal engine reproduces the {len(small)} terms certifiable from {2 * N_DEC} digits: {same_dec}")
-    with unlimited_int_digits():
-        rec = matching_digits(reconstruct(terms, alt, N), D)
+    rec = matching_digits(reconstruct(terms, alt, N), D)
     log(f"{name}: reconstruction from the {len(terms)} terms matches {rec} of {N} digits")
     log(f"{name}: ln(a_k)/k = {ln_profile(terms)}")
     report[name] = dict(terms=len(terms), extends_with_2N=extends, terms_2N=len(wider), decimal_check_terms=len(small),
                         decimal_agrees=same_dec, reconstruction_digits=rec, ln_ak_over_k=ln_profile(terms))
-    with unlimited_int_digits():
-        (data / f"b_{name}_copeland_erdos.txt").write_text("".join(f"{i} {a}\n" for i, a in enumerate(terms, 1)))
+    (data / f"b_{name}_copeland_erdos.txt").write_text("".join(f"{i} {int_to_digits(a)}\n" for i, a in enumerate(terms, 1)))
     (res / f"ln_terms_{name}_copeland_erdos.json").write_text(json.dumps([math.log(a) for a in terms]))
 g = certified_interval(greedy_egyptian, D, max_terms=64)
 g2 = certified_interval(greedy_egyptian, D2, max_terms=64)
-with unlimited_int_digits():
-    log(f"greedy: {len(g)} terms certified; 2N certificate extends it: {g2[:len(g)] == g}; digits per term {[len(str(x)) for x in g]}")
-    (data / "b_greedy_copeland_erdos.txt").write_text("".join(f"{i} {a}\n" for i, a in enumerate(g, 1)))
+log(f"greedy: {len(g)} terms certified; 2N certificate extends it: {g2[:len(g)] == g}; digits per term {[len(int_to_digits(x)) for x in g]}")
+(data / "b_greedy_copeland_erdos.txt").write_text("".join(f"{i} {int_to_digits(a)}\n" for i, a in enumerate(g, 1)))
 report["greedy"] = dict(terms=len(g), extends_with_2N=g2[: len(g)] == g)
 rng = random.Random(2026)
 R = "".join(rng.choice("0123456789") for _ in range(N))
