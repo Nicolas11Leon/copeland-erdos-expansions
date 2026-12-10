@@ -52,16 +52,7 @@
 \begin{document}
 
 \begin{abstract}
-We extend the modular residue operator $N_b(n) := (b^n \bmod n)/n \in [0, 1)$ of Paper~4 to five exponent-variant operators: the inverse $N_b^{(-1)}(n)$, the $k$-th power $N_b^{[k]}(n)$, the half-exponent $N_b^{(1/2)}(n)$, the fractional $N_b^{(1/x)}(n)$, and multi-base vectorial lifts $\mathbf{N}_{\mathbf{b}}^{(\star)}(n) \in [0, 1)^d$.
-
-Our primary contributions govern composite Fermat--CRT structure, $k$-torsion kernels, closed-form variance laws, multi-base Kummer geometry, effective Chebotarev rates, and quadratic-unit splitting:
-(1) a zero-wrap-around composite law for $N_b^{(-1)}(kp)$ ($p \nmid bk$) yielding exact zero-bias symmetry $\mu_b^{(-1)}(k) = 1/2$ whenever $\gcd(kb^k, d_b(k)) \mid 2$, closed-form limiting $t$-th moments and variance via a Bernoulli--M\"obius coprime lemma, and exact moments/variances at the two sharp optimality exceptions $\mu_2^{(-1)}(5) = 33/64$ ($\Var = 1699/20480$) and $\mu_3^{(-1)}(7) = 4375/8748$ ($\Var = 44641013/535692528$);
-(2) an $\F_2$-subspace corner law for $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ populating strictly $2^r$ corners of $\{0,1\}^d$ ($r = \rank_{\F_2}(\mathbf{b})$) with density $2^{-r}$, an exact Kummer-theoretic characterization of maximal $\F_2$-rank $r = d$ (extending cleanly to signed bases), and the vectorial CRT full-product lattice criterion $\Lambda_{\mathbf{b}} = \prod_{i=1}^d \Lambda_{b_i} \iff \gcd(b_i,b_j)\in\{1,2\}$;
-(3) composite $k$-torsion kernel biases $\rho_b^{[k]}(m)/2 = |K_k(d_b^{[k]}(m))|/(2\varphi(d_b^{[k]}(m)))$ for $N_b^{[k]}(mp)$ obeying divisibility-chain monotonicity ($k \mid \ell$), an exact closed-form limiting variance theorem (with sharpness counterexample $(2, 1, 3005)$ where $\mu = 2/5 \neq 7/16$), and half-exponent composite parity laws;
-(4) effective unconditional, GRH, and Siegel--Walfisz convergence rates for $N_b^{(1/x)}(p)$, plus concrete connections to Damg\r{a}rd's Legendre pseudorandom generators and Friedlander--Pomerance--Shparlinski power-generator periods; and
-(5) a Frobenius discriminant bridge $t^{p-(\Delta/p)} = 1$ in $\F_{p^2}^\times$ connecting $N_\Delta^{(1/2)}(p)$ to Dickson, Engel, and Pierce trace recurrences, alongside exact cubic/quartic root-reflection identities and twenty certified dyadic brackets via \texttt{ceexp}.
-
-On prime inputs, the baseline envelopes follow cleanly from classical preliminaries—Fermat's Little Theorem, Euler's criterion, and power-residue characters—which we collect concisely before developing our composite, vectorial, and discriminant-bridge theorems.
+We extend the modular residue operator $N_b(n)=(b^n \bmod n)/n$ of Paper~4 to inverse, $k$-th power, half-exponent, fractional $1/x$, and multi-base vectorial variants. We prove: (1) for primes $p\nmid bk$, $N_b^{(-1)}(kp)$ has no modular wrap-around, and its cofactor mean equals $1/2$ whenever $\gcd(kb^k,d_b(k))\mid 2$; the threshold is sharp, with exceptions $33/64$ and $4375/8748$. (2) $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ populates exactly $2^r$ corners of $\{0,1\}^d$, $r=\rank_{\F_2}(\mathbf{b})$, each with prime density $2^{-r}$, and $\mathbf{N}_{\mathbf{b}}^{(-1)}(p)$ fills the full product lattice iff $\gcd(b_i,b_j)\in\{1,2\}$. (3) Composite $k$-torsion kernels give cofactor bias $|K_k|/(2\varphi)$ when $\gcd(u_b(m),d_b^{[k]}(m))\mid 2$, monotone along $k\mid\ell$. Chebotarev rates for $N_b^{(1/x)}$ are unconditional, GRH-conditional, or Siegel--Walfisz (abelian case); limiting laws for $x\ge 3$ assume root equidistribution. Twenty \texttt{ceexp} certificates are exact computations.
 \end{abstract}
 
 \maketitle
@@ -112,7 +103,7 @@ For an integer base $b \ge 2$, a base vector $\mathbf{b} = (b_1, \dots, b_d) \in
 
 Note that on every odd integer $n = 2m + 1$, $\lfloor (n-1)/2 \rfloor = m = \lfloor n/2 \rfloor$, so $N_b^{(1/x)}\big|_{x=2}$ and $N_b^{(1/2)}$ coincide identically on all odd integers, and in particular on all odd primes.
 
-\subsection*{Summary of Main Results}
+\subsection*{Main results}
 Whereas the prime-level envelopes of Definition~\ref{def:family} follow from classical Fermat, Euler, and power-residue congruences~\cite{IR90,SL96} (grouped explicitly in Section~\ref{sec:prelim}), the genuinely new theorems of this paper establish four structural laws across composites, vectors, and splitting fields:
 \begin{enumerate}
   \item \emph{Zero-wrap-around composite inverse law (Theorem~\ref{thm:inv-crt}):} In~\cite{LP26d}, the Fermat--CRT formula for $N_b(kp)$ required $p > b^k$ and left a systematic downward bias $1/(2\varphi(d_b(k)))$ on cofactors with $\gcd(u_b(k), d_b(k)) \mid 2$. By contrast, $N_b^{(-1)}(kp) = C_b^{(-1)}(k, p)/(kb^k) + 1/(kb^kp)$ holds \emph{without wrap-around for all primes $p \nmid bk$}, and its cofactor average satisfies $\mu_b^{(-1)}(k) = \frac{1}{2}$ whenever $\gcd(k b^k, d_b(k)) \mid 2$. This threshold is sharp: exhaustive rational summation reveals exact exceptions $\mu_2^{(-1)}(5) = \frac{33}{64}$ ($\gcd = 4$) and $\mu_3^{(-1)}(7) = \frac{4375}{8748}$ ($\gcd = 3$).
@@ -120,6 +111,39 @@ Whereas the prime-level envelopes of Definition~\ref{def:family} follow from cla
   \item \emph{Composite $k$-torsion kernel biases and divisibility monotonicity (Theorem~\ref{thm:kth-power} and Proposition~\ref{prop:half-comp}):} For $N_b^{[k]}(mp)$, the zero-residue density and cofactor bias are governed by the $k$-torsion kernel $K_k(d_b^{[k]}(m)) \le (\Z/d_b^{[k]}(m)\Z)^\times$, increasing monotonically along divisibility chains $k \mid \ell$ while competing at finite $N$ against covered-window compression $m < (\log_b N)^{1/k}$. For $N_b^{(1/2)}(kp)$, parity splits the composite congruence cleanly by $k \bmod 2$ and $\left(\frac{b}{p}\right)$.
   \item \emph{Discriminant bridge and certified constants (Proposition~\ref{prop:discriminant-bridge} and Section~\ref{sec:ceexp}):} For Paper~6 quadratic traces $C \ge 3$ ($\Delta = C^2 - 4$), the half-exponent prime value $N_\Delta^{(1/2)}(p)$ detects the Frobenius splitting law $t^{p-(\Delta/p)} = 1$ in $\F_{p^2}^\times$ for Dickson, Engel, and Pierce trace recurrences; moreover, truncating the binary quadratic-nonresidue constants $\mathcal{L}_b$ ($b \in \{2, 3, 5, 10\}$) yields $20$ \texttt{ceexp} expansion certificates verified at \texttt{strict\_maximal=True}.
 \end{enumerate}
+
+\medskip\noindent\textbf{Further results.} Section~\ref{sec:prelim} collects classical prime baselines: the prime inverse bands (Theorem~\ref{thm:inv-collapse}) and closed-form prime variance $\sigma_b^2$ (Theorem~\ref{thm:inv-moments}), the Fermat reduction of $N_b^{[k]}(p)$ (Proposition~\ref{prop:fermat-prime-reduction}), the Euler-criterion dichotomy (Theorem~\ref{thm:half-qr}), the roots-of-unity spectrum with cubic and quartic reflection laws (Theorem~\ref{thm:fractional}), the conditional equidistribution picture for $N_b^{(1/x)}$ (Remark~\ref{rem:dfi}, Table~\ref{tab:fractional-emp}), and effective Chebotarev rates (Proposition~\ref{prop:effective-chebotarev}). Beyond the four items above we prove the Bernoulli--M\"obius coprime moments (Lemma~\ref{lem:bernoulli-mobius-moments}) and composite inverse moments and variances (Theorem~\ref{thm:inv-crt-variance}), the Kummer characterization of maximal $\F_2$-rank and its signed-base extension (Theorem~\ref{thm:maximal-rank}, Corollary~\ref{cor:sign-disjointness}), the limiting moments and variance of $N_b^{[k]}$ with a sharpness counterexample (Theorem~\ref{thm:kth-variance}), and the composite half-exponent parity law (Proposition~\ref{prop:half-comp}). Section~\ref{sec:prng} records consequences of Theorems~\ref{thm:vectorial} and~\ref{thm:maximal-rank} for Legendre-sequence generators.
+
+\begin{table}[ht]
+\centering
+\caption{Status of results.}\label{tab:status}
+\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}p{0.31\textwidth}p{0.27\textwidth}p{0.36\textwidth}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:inv-crt}(1), (2) (zero wrap-around, zero bias) & Proved & CRT involution; Fermat's little theorem. \\
+Thm.~\ref{thm:inv-crt}(3) (exceptions $\frac{33}{64}$, $\frac{4375}{8748}$) & Certified computation & Exact \texttt{Fraction} sums over $(\Z/160\Z)^\times$ and $(\Z/30618\Z)^\times$. \\
+Thm.~\ref{thm:vectorial} (corner law, lattice criterion) & Proved & Dirichlet's theorem; generalized CRT. \\
+Thm.~\ref{thm:kth-power} ($k$-torsion kernels, monotonicity) & Proved & Exact kernel counting; bias formula needs $\gcd(u,d_b^{[k]}(m))\mid 2$. \\
+Prop.~\ref{prop:half-comp} (half-exponent parity) & Proved & Fermat's little theorem; checked on $9{,}223$ composite tuples ($n\le 5{,}000$). \\
+Prop.~\ref{prop:discriminant-bridge} (discriminant bridge) & Proved & Frobenius on $\F_{p^2}$; checked on $2{,}974$ admissible cases. \\
+Sec.~\ref{sec:ceexp}, Table~\ref{tab:ceexp-certs} ($\mathcal{L}_b$) & Certified computation & $20$ certificates, $N=2{,}000$ odd primes, \texttt{strict\_maximal=True}. \\
+Thms.~\ref{thm:inv-collapse}, \ref{thm:inv-moments}, \ref{thm:half-qr}, Prop.~\ref{prop:fermat-prime-reduction} (prime baselines) & Proved & Fermat, M\"obius inversion, Euler's criterion, Dirichlet's theorem. \\
+Thm.~\ref{thm:fractional} (spectrum, reflection laws) & Proved & Chebotarev density; Vieta's formula. \\
+Rem.~\ref{rem:dfi} (limiting laws for $x\ge 3$) & Proved (conditional on equidistribution of Frobenius-selected roots in $[0,1)$); also Empirical \texttt{[emp]} & Table~\ref{tab:fractional-emp}: $4{,}478$--$8{,}988$ primes $p\equiv 1 \pmod x$, $p\le 200{,}000$. \\
+Prop.~\ref{prop:effective-chebotarev}(1), (3) & Proved & Lagarias--Odlyzko; Siegel--Walfisz (abelian $L$). \\
+Prop.~\ref{prop:effective-chebotarev}(2) & Proved (conditional on GRH for $\zeta_L$) & Lagarias--Odlyzko. \\
+Lem.~\ref{lem:bernoulli-mobius-moments}, Thm.~\ref{thm:inv-crt-variance} (moments; $k=1$ variance) & Proved & M\"obius inversion; Dirichlet's theorem. \\
+Thm.~\ref{thm:inv-crt-variance} ($\frac{1699}{20480}$, $\frac{44641013}{535692528}$) & Certified computation & Exact \texttt{Fraction} sums over $(\Z/160\Z)^\times$, $(\Z/30618\Z)^\times$. \\
+Thm.~\ref{thm:maximal-rank}, Cor.~\ref{cor:sign-disjointness} & Proved & Kummer theory; $\Q(i)\cap\R=\Q$. \\
+Thm.~\ref{thm:kth-variance}(1), (2) & Proved & Dirichlet's theorem; closed form for prime $m$ with $d_b^{[k]}(m)=m-1$. \\
+Thm.~\ref{thm:kth-variance}(3) (counterexample $(2,1,3005)$) & Certified computation & Exact \texttt{Fraction} sum over $24{,}000$ units of $(\Z/60100\Z)^\times$. \\
+Table~\ref{tab:kth-shift}, $M_b^{[k]}(10^5)$ column & Empirical \texttt{[emp]} & $N=10^5$; other columns exact. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{table}[ht]
 \centering
