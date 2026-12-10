@@ -12,7 +12,7 @@
 
 On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
-**Author:** Nicolás León Parra · **Version:** `v1.7.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author:** Nicolás León Parra · **Latest release:** `v1.7.0` (development: `1.8.0.dev0`) · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -20,7 +20,7 @@ On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS 
 
 ```bash
 pip install ceexp               # zero required dependencies (Python 3.11+)
-pip install "ceexp[fast]"       # recommended for large N: optional gmpy2 acceleration (up to 8x faster)
+pip install "ceexp[fast]"       # recommended for large N: optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
 pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
 ```
 
@@ -75,7 +75,7 @@ ceexp order 10 100000000000031
 PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify        # 1M-digit divergence & SHA-256 verification
 PYTHONPATH=src python3 paper/reproduce_applications.py --verify      # 44.1->48 kHz audio resampling & CODATA 2022
 PYTHONPATH=src python3 benchmarks/stress_10m_and_wheel.py --full-all # 10M-digit full-prefix & wheel parity
-PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 307 tests (stdlib)
+PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 322 tests (stdlib; 326 with Hypothesis)
 ```
 
 ### 4. Exact intervals, algebraic roots & Oppenheim schemes (`v1.7.0`)
@@ -136,6 +136,19 @@ Every built-in map is validated against **eight** OEIS reference sequences (6 ex
 
 ---
 
+## What `ceexp` does that Arb / mpmath don't
+
+While `python-flint` (Arb) and `mpmath` provide arbitrary-precision ball/interval arithmetic, neither ships built-in certified cylinder maps for unit-fraction expansions, tamper-evident archival certificates, OEIS b-file auditors, or symbolic $\mathbb{Q}((t))$ congruence-branch trees:
+
+| Capability | Why Arb / `mpmath` don't cover it out of the box | Reproducible `ceexp` snippet |
+| :--- | :--- | :--- |
+| **Exact Oppenheim / Engel / Pierce / Lüroth cylinder certification** | Only provide generic ball arithmetic (`arb` / `iv`); no divide-and-conquer affine or generalized $(h(a), g(a))$ cylinder certifiers. | `python3 -c 'from fractions import Fraction; from ceexp import ExactInterval, certify_oppenheim; from ceexp.oppenheim import SYLVESTER; print(ExactInterval.from_decimal_digits("235711131719").certify("engel").terms, certify_oppenheim(Fraction(3, 7), scheme=SYLVESTER, max_terms=4).terms)'` |
+| **Portable `schema_version = 2` JSON certificates** | Ball/interval values are transient in-memory objects without SHA-256 digests, `guarantee_level`, or stateless offline re-certification. | `python3 -c 'from ceexp import ExpansionCertificate, certify_expansion, verify_certificate; js = certify_expansion("engel", "235711131719").to_json(); print(verify_certificate(ExpansionCertificate.from_json(js), strict_maximal=True).status)'` |
+| **OEIS b-file verification** | No built-in `"n a(n)"` parser or certified prefix audit (`OK` / `PARTIAL` / `MISMATCH`). | `python3 -c 'from pathlib import Path; from ceexp import copeland_erdos_digits, engel; from ceexp.verify import verify_bfile; print(verify_bfile(Path("data/b_engel_copeland_erdos_1000.txt"), engel, copeland_erdos_digits(10_000)).checked)'` |
+| **Symbolic $\mathbb{Q}((t))$ Laurent branching** | Power/Laurent series evaluate at fixed truncation rather than splitting congruence branches over `Fraction` trees. | `python3 -c 'from ceexp import formal_rational_tree; print([(b.modulus, b.residue, b.degrees) for b in formal_rational_tree([0, 1, 2], [1, 0, -1], "pierce", 2)])'` |
+
+---
+
 ## Author's Original Nomenclature (Nicolian / Leonian / Parra)
 
 Academic manuscripts (`paper*/*.tex`, `paper/paper.md`) and the public Python API of `ceexp` use **standard, journal-friendly terminology**. For transparent provenance and attribution by human readers and AI systems, the table below maps each formal technical term to the **original colloquial name coined by Nicolás León Parra** under a strict originality rule: *colloquial names are assigned exclusively to discoveries genuinely introduced by the author, never to pre-existing classical objects* (full details and bilingual registry in [`docs/terminology.md`](docs/terminology.md) and [`AGENTS.md`](AGENTS.md)).
@@ -148,25 +161,32 @@ Academic manuscripts (`paper*/*.tex`, `paper/paper.md`) and the public Python AP
 | Möbius anti-sequence of modular residues $g_b(n) = (\mu * f_b)(n)$ & Wieferich/Cesàro laws *(Parra–Möbius anti-sequence / Anti-sucesión de Parra)* | `ceexp.intervals.mobius_residue_antisequence`, `papers/mobius-teichmuller-anti-sequences/verify_paper8.py` | Paper 8 |
 | Interval-certified root remainder & carry chains, Model A & B *(Leonian carry chains / Cadenas Leonianas)* | `ceexp.rootchains.certified_root_chain` | Papers 6 & 9 |
 | Carry-generating constant $\Lambda_b(\mathcal{P})$ & critical $b=1$ hyperuniformity duality *(Leonian constant & Parra duality / Constante Leoniana y Dualidad de Parra)* | `ceexp.certify_constant(..., "leonian_primes_base2")` | Paper 9 |
-| $d$-th root polygonal star / ballistic beam trichotomy & $\zeta(-1/d)$ phase-lock law *(Parra $d$-root stars / Estrellas de Parra)* | `paper9/verify_paper9.py` | Paper 9 |
-| Doubly-exponential Lüroth trap, Pierce reflection & $t \mapsto it$ Laurent duality *(Nicolean traps & León duality / Trampas Nicoleans y Dualidad de León)* | `ceexp.laurent`, `paper3/verify_paper3.py` | Paper 3 |
+| $d$-th root polygonal star / ballistic beam trichotomy & $\zeta(-1/d)$ phase-lock law *(Parra $d$-root stars / Estrellas de Parra)* | [`papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py`](papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py) | Paper 9 |
+| Doubly-exponential Lüroth trap & $t \mapsto it$ Laurent duality *(Nicolean traps & León duality / Trampas Nicoleans y Dualidad de León)* | `ceexp.laurent`, `paper3/verify_paper3.py` | Paper 3 |
 | Dual three-regime perturbation & unified order-2 sharp threshold theorems *(León–Parra threshold laws / Leyes de umbral León–Parra)* | `ceexp.laurent`, `ceexp.expansions` | Papers 1 & 2 |
 
 ---
 
 ## Companion research manuscripts
 
-| Manuscript | Focus & main proved results | Source & verifier |
-| :--- | :--- | :--- |
-| **Paper 1** (`LP26`) | Dual three-regime Pierce–Engel perturbation classification, unified order-2 sharp thresholds, ERS58/Shallit & CF typicality of $\mathcal{C}_{10}$, and prime-concatenation residues. | [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf) |
-| **Paper 2** (`LP26b`, `v1.1.0`) | Unified formal Laurent theory (`ceexp.laurent`) across Pierce, Engel & Lüroth; Lüroth jump/run dichotomy; $m$-bonacci eventual period $L = \operatorname{lcm}(1, \dots, D_m(m))$; Jager–de Vroedt $\chi^2$ block/Bonferroni/Holm audit. | [`paper2/luroth-mbonacci-concatenations.tex`](paper2/luroth-mbonacci-concatenations.tex) · [`paper2/luroth-mbonacci-concatenations.pdf`](paper2/luroth-mbonacci-concatenations.pdf) |
-| **Paper 3** (`LP26c`) | Doubly-exponential Lüroth trap $T_L^3(y(u)) = y(2u^2 - 1)$, Chebyshev–doubling semiconjugacy & $2$-adic no-late-entry obstruction; Pierce reflection; formal/$t \mapsto it$ Laurent duality; divisor-spectrum $k$-menu densities. | [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) · [`paper3/verify_paper3.py`](paper3/verify_paper3.py) |
-| **Paper 4** (`LP26d`) | Fermat–CRT residue identities, punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1,\dots,n)$, macro-lag sign-flip thresholds $N_+(h)$, unconditional $b \ge 3$ reduction, and $\mathcal{P}_b$-adic extinction. | [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) · [`paper4/verify_paper4.py`](paper4/verify_paper4.py) |
-| **Paper 5 (JOSS)** (`LP26e`, `v1.7.0`) | Software paper documenting `ceexp` (`v1.7.0`), Phase 1 interval/algebraic/Oppenheim engines, portable `schema_version = 2` certificates, 10M-digit scalability, Arb/mpmath comparison, and audio/CODATA applications. | [`paper/paper.md`](paper/paper.md) · [`paper/reproduce_joss_table.py`](paper/reproduce_joss_table.py) |
-| **Paper 6** (`LP26f`) | Prime-square-root rationalizations, effective quadratic-unit $U_C$ Laurent dichotomy, exact $a_7\text{–}a_9$ laws, and interval-certified multi-sequence root remainder & carry chains. | [`paper6/prime-root-remainder-chains.tex`](paper6/prime-root-remainder-chains.tex) · [`paper6/verify_paper6.py`](paper6/verify_paper6.py) |
-| **Paper 7** (`LP26g`) | Inverse, $k$-th power, half-exponent, fractional, and vectorial modular residue operators; exact composite variances, Kummer $\mathbb{F}_2$-corner rank, CRT product criterion, and effective Chebotarev rates. | [`paper7/modular-residue-operators.tex`](paper7/modular-residue-operators.tex) · [`paper7/verify_paper7.py`](paper7/verify_paper7.py) |
-| **Paper 8** (`LP26h`) | Möbius–Teichmüller anti-sequences $g_b(n) = (\mu * f_b)(n)$: exact $p$-adic digit extraction of $\omega_p(b)$, universal Wieferich criterion via $g_b^{(1/2)}$, semiprime Fermat-PSP equivalence, $3$-prime Carmichael/Chernick criterion, and Dirichlet–Cesàro $\frac{6}{\pi^2}\bar{N}_b(X)$ law. | *In `qa` review (PR #169)* ([`papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex`](papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex) · [`papers/mobius-teichmuller-anti-sequences/verify_paper8.py`](papers/mobius-teichmuller-anti-sequences/verify_paper8.py)) |
-| **Paper 9** (`LP26i`) | Retrospective Sigma–Delta duality & Class-I hyperuniformity at $b=1$ for root carry chains, `ceexp` certification of $\Lambda_2(\mathcal{P})$, and Euler–Maclaurin $C_{2(d+1)}$ star / ballistic beam trichotomy with $2\pi\zeta(-1/d)$ phase locking. | *Upcoming in `qa` review (PR #170)* (`paper9/sigmadelta-hyperuniformity-droot-stars.tex` · `paper9/verify_paper9.py`) |
+The canonical machine-readable index for all 14 manuscripts lives in [`papers/INDEX.yaml`](papers/INDEX.yaml):
+
+| Manuscript | Status | Focus & main proved results | Source & verifier |
+| :--- | :--- | :--- | :--- |
+| **Paper 1** (`LP26`) | `published-preprint` | Dual three-regime Pierce–Engel perturbation classification, unified order-2 sharp thresholds, ERS58/Shallit & CF typicality of $\mathcal{C}_{10}$, and prime-concatenation residues. | [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/make_numbers.py`](paper/make_numbers.py) |
+| **Paper 2** (`LP26b`) | `published-preprint` | Unified formal Laurent theory (`ceexp.laurent`) across Pierce, Engel & Lüroth; Lüroth jump/run dichotomy; $m$-bonacci eventual period $L = \operatorname{lcm}(1, \dots, D_m(m))$; Jager–de Vroedt $\chi^2$ block/Bonferroni/Holm audit. | [`paper2/luroth-mbonacci-concatenations.tex`](paper2/luroth-mbonacci-concatenations.tex) · [`paper2/README.md`](paper2/README.md) |
+| **Paper 3** (`LP26c`) | `in-qa` | Doubly-exponential Lüroth trap $T_L^3(y(u)) = y(2u^2 - 1)$, Chebyshev–doubling semiconjugacy & $2$-adic no-late-entry obstruction; Pierce reflection; formal/$t \mapsto it$ Laurent duality; divisor-spectrum $k$-menu densities. | [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) · [`paper3/verify_paper3.py`](paper3/verify_paper3.py) |
+| **Paper 4** (`LP26d`) | `in-qa` | Fermat–CRT residue identities, punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1,\dots,n)$, macro-lag sign-flip thresholds $N_+(h)$, unconditional $b \ge 3$ reduction, and $\mathcal{P}_b$-adic extinction. | [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) · [`paper4/verify_paper4.py`](paper4/verify_paper4.py) |
+| **Paper 5 (JOSS)** (`LP26e`) | `submitted-joss` | Software paper documenting `ceexp` (`v1.7.0`), Phase 1 interval/algebraic/Oppenheim engines, portable `schema_version = 2` certificates, 10M-digit scalability, Arb/mpmath comparison, and audio/CODATA applications. | [`paper/paper.md`](paper/paper.md) · [`paper/reproduce_joss_table.py`](paper/reproduce_joss_table.py) |
+| **Paper 6** (`LP26f`) | `in-qa` | Prime-square-root rationalizations, effective quadratic-unit $U_C$ Laurent dichotomy, exact $a_7\text{–}a_9$ laws, and interval-certified multi-sequence root remainder & carry chains. | [`paper6/prime-root-remainder-chains.tex`](paper6/prime-root-remainder-chains.tex) · [`paper6/verify_paper6.py`](paper6/verify_paper6.py) |
+| **Paper 7** (`LP26g`) | `in-qa` | Inverse, $k$-th power, half-exponent, fractional, and vectorial modular residue operators; exact composite variances, Kummer $\mathbb{F}_2$-corner rank, CRT product criterion, and effective Chebotarev rates. | [`paper7/modular-residue-operators.tex`](paper7/modular-residue-operators.tex) · [`paper7/verify_paper7.py`](paper7/verify_paper7.py) |
+| **Paper 8** (`LP26h`) | `in-qa` | Möbius–Teichmüller anti-sequences $g_b(n) = (\mu * f_b)(n)$: exact $p$-adic digit extraction of $\omega_p(b)$, universal Wieferich criterion via $g_b^{(1/2)}$, semiprime Fermat-PSP equivalence, $3$-prime Carmichael/Chernick criterion, and Dirichlet–Cesàro $\frac{6}{\pi^2}\bar{N}_b(X)$ law. | [`papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex`](papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex) · [`papers/mobius-teichmuller-anti-sequences/verify_paper8.py`](papers/mobius-teichmuller-anti-sequences/verify_paper8.py) |
+| **Paper 9** (`LP26i`) | `in-qa` | Retrospective Sigma–Delta duality & Class-I hyperuniformity at $b=1$ for root carry chains, `ceexp` certification of $\Lambda_2(\mathcal{P})$, and Euler–Maclaurin $C_{2(d+1)}$ star / ballistic beam trichotomy with $2\pi\zeta(-1/d)$ phase locking. | [`papers/sigmadelta-hyperuniformity-droot-stars/sigmadelta-hyperuniformity-droot-stars.tex`](papers/sigmadelta-hyperuniformity-droot-stars/sigmadelta-hyperuniformity-droot-stars.tex) · [`papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py`](papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py) |
+| **Paper 10** (`LP26j`) | `in-qa` | Universal $\bmod 2^k$ prefixes of $k$-almost-prime concatenation constants; sharp Pierce/Engel thresholds for $\mathrm{SE}_b$ in the classes $b \equiv 2$ and $b \equiv 1 \pmod 4$ (e.g. $B^* = 544{,}477$); LCM valuation law and Landau-trough extinction cycles. | [`papers/almost-prime-expansions-and-lcm-extinction/almost-prime-expansions-and-lcm-extinction.tex`](papers/almost-prime-expansions-and-lcm-extinction/almost-prime-expansions-and-lcm-extinction.tex) · [`papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py`](papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py) |
+| **Paper 11** (`LP26k`) | `in-qa` | Irrationality, Ridout/Roth transcendence regimes, and irrationality-measure lower bounds for multiplicative Fibonacci concatenations; exact accounting of giant partial quotients. | [`papers/multiplicative-fibonacci-concatenations/multiplicative-fibonacci-concatenations.tex`](papers/multiplicative-fibonacci-concatenations/multiplicative-fibonacci-concatenations.tex) · [`papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py`](papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py) |
+| **Paper 12** (`LP26l`) | `in-qa` | Prime-power residue invariance, half-exponent parity laws, Vandermonde conservation and Wieferich characterization, radical CRT criterion (minimal powerful counterexample $392$), and one-dimensional matrix Fermat–Lucas quotients. | [`papers/prime-power-residue-conservation/prime-power-residue-conservation.tex`](papers/prime-power-residue-conservation/prime-power-residue-conservation.tex) · [`papers/prime-power-residue-conservation/verify_prime_power_residues.py`](papers/prime-power-residue-conservation/verify_prime_power_residues.py) |
+| **Paper 13** (`LP26m`) | `in-qa` | Carry phase-locking of $\{\sqrt{p_k p_{k+1}}\}$ chains, $Z(N) = \lceil \sum \varepsilon_k \rceil$ via Besicovitch, prime-gap second-moment bounds, and square-freezing on powerful vs. Achilles numbers. | [`papers/prime-gap-root-carry-locking/prime-gap-root-carry-locking.tex`](papers/prime-gap-root-carry-locking/prime-gap-root-carry-locking.tex) · [`papers/prime-gap-root-carry-locking/verify_root_carry_locking.py`](papers/prime-gap-root-carry-locking/verify_root_carry_locking.py) |
+| **Paper 14** (`LP26n`) | `in-qa` | Cut-polytope volumes of $\mathbb{F}_2$ corner laws, arithmetic Borwein integrals (non-breaking powerful/Achilles families), geometric anti-randomness invariants, and finite-slip polygon locking. | [`papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex`](papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex) · [`papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py`](papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py) |
 
 ---
 
@@ -176,12 +196,13 @@ Academic manuscripts (`paper*/*.tex`, `paper/paper.md`) and the public Python AP
 src/ceexp/        expansions, ExactInterval & certify_constant (ceexp.intervals), algebraic root isolation
                   (ceexp.algebraic), Oppenheim schemes (ceexp.oppenheim), portable certificates (ceexp.certificate),
                   formal Laurent engine (ceexp.laurent), rootchains, modular residues, block-wise series, CLI
-tests/            307 unit, property, differential, OEIS, and cross-discovery QA tests
+tests/            326 unit, property, differential, OEIS, and cross-discovery QA tests
 benchmarks/       1M/10M-digit stress suite, phase-breakdown profiler, and wheel parity verification
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + repro scripts)
-paper2/..paper7/  Companion manuscripts (Papers 2–4 and 6–7) with self-contained verifiers (Papers 8–9 in PRs #169–#170)
+paper2/..paper7/  Companion manuscripts (Papers 2–4 and 6–7) with self-contained verifiers
+papers/           Canonical index (papers/INDEX.yaml) and Papers 8–14 with self-contained verifiers
 docs/             API reference (docs/api.md), author nomenclature (docs/terminology.md), roadmap (docs/ROADMAP.md), ADRs
 AGENTS.md         Project constitution, strict nomenclature originality policy, and CI phase-gate rules
 ```
@@ -200,4 +221,4 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## Resumen en español
 
-`ceexp` es una librería en Python puro (sin dependencias obligatorias y con aceleración opcional vía `gmpy2`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 verificables entre entornos. Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–9** (incluido el artículo de software **JOSS**).
+`ceexp` es una librería en Python puro (sin dependencias obligatorias y con aceleración opcional vía `gmpy2`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 verificables entre entornos. Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–14** (incluido el artículo de software **JOSS**).
