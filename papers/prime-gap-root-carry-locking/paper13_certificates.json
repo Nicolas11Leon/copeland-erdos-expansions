@@ -326,6 +326,7 @@
   "extended_phase_slip_1e8": {
     "E1_violation_count": 0,
     "G_violation_count": 0,
+    "Z_certification": "exact integer dyadic enclosure of sum_eps with S = 2^33 per checkpoint; W2_N, Sigma_N, sum_eps decimals and C_slip are binary64 estimates",
     "checkpoints": [
       {
         "C_slip_exact": 0.2790598046,
@@ -336,6 +337,11 @@
         "W2_over_16Sigma": 0.09998,
         "W2_over_Sigma": 1.59965,
         "Z_N": 20,
+        "Z_certificate": {
+          "lower_num": 167820078120,
+          "scale_bits": 33,
+          "upper_num": 167820178120
+        },
         "Z_over_cramer": 0.8073,
         "Z_over_log2": 0.10092,
         "dist_to_int": 0.463166,
@@ -355,6 +361,11 @@
         "W2_over_16Sigma": 0.10164,
         "W2_over_Sigma": 1.62622,
         "Z_N": 28,
+        "Z_certificate": {
+          "lower_num": 236813696140,
+          "scale_bits": 33,
+          "upper_num": 236814696140
+        },
         "Z_over_cramer": 0.8173,
         "Z_over_log2": 0.10216,
         "dist_to_int": 0.431199,
@@ -374,6 +385,11 @@
         "W2_over_16Sigma": 0.10316,
         "W2_over_Sigma": 1.65049,
         "Z_N": 37,
+        "Z_certificate": {
+          "lower_num": 317500758027,
+          "scale_bits": 33,
+          "upper_num": 317510758027
+        },
         "Z_over_cramer": 0.8195,
         "Z_over_log2": 0.10244,
         "dist_to_int": 0.037465,
@@ -393,6 +409,11 @@
         "W2_over_16Sigma": 0.10454,
         "W2_over_Sigma": 1.67271,
         "Z_N": 48,
+        "Z_certificate": {
+          "lower_num": 409946657563,
+          "scale_bits": 33,
+          "upper_num": 410046657563
+        },
         "Z_over_cramer": 0.8357,
         "Z_over_log2": 0.10447,
         "dist_to_int": 0.270121,
