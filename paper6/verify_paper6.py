@@ -1954,15 +1954,110 @@ def verify_theorem_uc_dichotomy_a8_a9() -> None:
         assert _uc_luroth(c_val)[6:9] == (2, 2, 2)
     for c_val in range(71, 400, 6):
         assert _uc_luroth(c_val)[6:9] == (2, 2, 2)
+    # Finite exceptions below the certified tails (C = 8, 14, 20 and the last one, C = 65).
+    assert all(_uc_luroth(c_val)[6:9] != (2, 2, 2) for c_val in (8, 14, 20))
+    assert _uc_luroth(65)[6:9] == (2, 2, 3)
     assert _uc_luroth(321)[6:9] == (4293, 3, 2)
     assert _uc_luroth(327)[6:9] == (4455, 2, 44)
     print("  -> PASS: All U_C Laurent dichotomy and a7, a8, a9 laws verified with 0 discrepancies.")
+
+
+
+# ---------------------------------------------------------------------------
+# Uniform sign certificates for Corollary cor:uc-a8-a9 (stdlib, exact Fraction).
+# Laurent polynomials in u are dicts {exponent: Fraction}; C = u + 1/u.
+# ---------------------------------------------------------------------------
+def _lp(coeffs: dict[int, Fraction]) -> dict[int, Fraction]:
+    return {e: c for e, c in coeffs.items() if c != 0}
+
+
+def _lp_add(a: dict[int, Fraction], b: dict[int, Fraction]) -> dict[int, Fraction]:
+    out = dict(a)
+    for e, c in b.items():
+        out[e] = out.get(e, Fraction(0)) + c
+    return _lp(out)
+
+
+def _lp_scale(a: dict[int, Fraction], s: Fraction) -> dict[int, Fraction]:
+    return _lp({e: c * s for e, c in a.items()})
+
+
+def _lp_mul(a: dict[int, Fraction], b: dict[int, Fraction]) -> dict[int, Fraction]:
+    out: dict[int, Fraction] = {}
+    for e1, c1 in a.items():
+        for e2, c2 in b.items():
+            out[e1 + e2] = out.get(e1 + e2, Fraction(0)) + c1 * c2
+    return _lp(out)
+
+
+def _lp_const(c: Fraction | int) -> dict[int, Fraction]:
+    return _lp({0: Fraction(c)})
+
+
+def _positive_beyond(poly: dict[int, Fraction], shift: int) -> bool:
+    """True iff (shift+z)^m * P(1/(shift+z)) has a positive constant term and
+    only nonnegative coefficients, certifying P(u) > 0 for 0 < u < 1/shift."""
+    assert poly and min(poly) >= 0, "expected an ordinary polynomial in u"
+    m = max(poly)
+    # Q(w) = w^m P(1/w) has coefficient poly[m-k] at w^k; Taylor-shift w = shift + z.
+    q = [poly.get(m - k, Fraction(0)) for k in range(m + 1)]
+    shifted = [Fraction(0)] * (m + 1)
+    for k, ck in enumerate(q):
+        if ck == 0:
+            continue
+        for j in range(k + 1):
+            shifted[j] += ck * math.comb(k, j) * Fraction(shift) ** (k - j)
+    return shifted[0] > 0 and all(c >= 0 for c in shifted)
+
+
+def _luroth_digit_certified(x: dict[int, Fraction], d: int, shift: int) -> bool:
+    """Certify 1/d < x(u) < 1/(d-1) (Luroth digit d) for 0 < u < 1/shift."""
+    lower = _lp_add(_lp_scale(x, Fraction(d)), _lp_const(-1))
+    upper = _lp_add(_lp_const(1), _lp_scale(x, Fraction(-(d - 1))))
+    return _positive_beyond(lower, shift) and _positive_beyond(upper, shift)
+
+
+def verify_corollary_uc_a7_a9_uniform_certificates() -> None:
+    """Uniform proof of the (a_7, a_8, a_9) laws of cor:uc-a8-a9 on infinite tails.
+
+    Uses only the exact polynomial identities for x_5 proved in Theorem thm:UC(5).
+    Since u = 1/(C - u) < 1/(C - 1), the tail C >= c0 is covered by 0 < u < 1/(c0 - 1).
+    """
+    F = Fraction
+    C = _lp({1: F(1), -1: F(1)})
+    # Branch C = 1 (mod 3): x_5 = u^2 (4 + 2/3 u + 4u^2 + 2u^3 + 4/3 u^4 + 2u^5 + 2/3 u^7).
+    x5 = _lp({2: F(4), 3: F(2, 3), 4: F(4), 5: F(2), 6: F(4, 3), 7: F(2), 9: F(2, 3)})
+    A = _lp_scale(_lp_add(_lp_add(_lp_scale(_lp_mul(C, C), F(36)), _lp_scale(C, F(-6))), _lp_const(-107)), F(1, 144))
+    table = {1: (2, 15, 2), 4: (2, 2, 2), 7: (2, 2, 8), 10: (7, 2, 3),
+             13: (29, 6, 2), 16: (3, 3, 2), 19: (4, 3, 2), 22: (2, 4, 2)}
+    for r, digits in table.items():
+        num = (36 * r * r - 6 * r - 107) % 144
+        a6 = _lp_add(A, _lp_const(F((-num) % 144, 144)))  # a_6 = ceil(A(C)) on this class
+        x = _lp_mul(_lp_add(a6, _lp_const(-1)), _lp_add(_lp_mul(a6, x5), _lp_const(-1)))
+        for d in digits:
+            assert _luroth_digit_certified(x, d, 666), f"C={r} mod 24, digit {d}"
+            x = _lp_scale(_lp_add(_lp_scale(x, F(d)), _lp_const(-1)), F(d - 1))
+    # Branches C = 2 and C = 5 (mod 6): x_6 = 2x_5 - 1 and x_6 = 6x_5 - 2.
+    x5_even = _lp({0: F(1), 1: F(-5, 4), 2: F(-10, 3), 3: F(-9, 4), 4: F(-8, 3), 5: F(-1),
+                   7: F(1, 2), 8: F(4, 3), 9: F(3, 4), 10: F(2, 3), 11: F(1, 4)})
+    x5_odd = _lp({0: F(1, 2), 1: F(-17, 12), 2: F(-13, 6), 3: F(-47, 18), 4: F(-29, 18),
+                  5: F(-47, 36), 6: F(2, 9), 7: F(13, 36), 8: F(19, 18), 9: F(13, 18),
+                  10: F(1, 2), 11: F(1, 4)})
+    for x6, slope, c0 in ((_lp_add(_lp_scale(x5_even, F(2)), _lp_const(-1)), F(-5, 2), 26),
+                          (_lp_add(_lp_scale(x5_odd, F(6)), _lp_const(-2)), F(-17, 2), 71)):
+        assert x6.get(1) == slope, (x6.get(1), slope)
+        # 7/8 < x_6 < 1 forces three Luroth digits 2 (7/8 -> 3/4 -> 1/2).
+        assert _positive_beyond(_lp_add(_lp_scale(x6, F(8)), _lp_const(-7)), c0 - 1)
+        assert _positive_beyond(_lp_add(_lp_const(1), _lp_scale(x6, F(-1))), c0 - 1)
+    print("[OK] cor:uc-a8-a9: uniform sign certificates (8 classes mod 24 for C >= 667; "
+          "x_6 slopes -5/2, -17/2 with (2,2,2) for C >= 26 and C >= 71)")
 
 
 def main() -> None:
     t0 = time.perf_counter()
     verify_theorem_2_1_universal_manifold()
     verify_theorem_uc_dichotomy_a8_a9()
+    verify_corollary_uc_a7_a9_uniform_certificates()
     verify_theorem_3_1_and_cor_3_2_richaud_degert()
     verify_theorem_3_3_reflected_selection()
     verify_theorem_3_4_cassini_fibonacci()
