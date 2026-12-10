@@ -1485,6 +1485,14 @@ given by $42 / ((42b - 24) \bmod 49)$ (steepest at $b \equiv 31 \pmod{42}$, wher
 $b_4(\mathrm{CE}_b) = \frac{21}{2} b + \frac{545}{2}$ for $b \ge 14{,}143$).
 \end{remark}
 
+\paragraph{Worked threshold check.}
+At $b=30$ take $N_-$ and $N_+$ from the nine-prime enclosure above and
+iterate $[L,U]\mapsto[1-dU,1-dL]$ at each common digit $d$.
+The endpoint floors of the reciprocals agree successively at
+$(14,57,66,149,285)$. The same test at $b=24$ gives
+$(11,45,54,95,180)$. The proposed fifth-digit formula gives $179$ at $b=24$,
+so these two consecutive bases in the residue class display the boundary.
+
 \section{Code and data availability}\label{sec:code}
 All theorems, Table~\ref{tab:luroth-cb} predictions, formal Laurent trees
 (Table~\ref{tab:dichotomy-ce}), and Proposition~\ref{prop:ce-deep} polynomial certificates are
@@ -1506,7 +1514,7 @@ thanks the maintainers of the OEIS and the open-source Python and \texttt{gmpy2}
 The author reports there are no competing interests to declare.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \appendix
 \section{Unified onset-threshold table}\label{app:thresholds}

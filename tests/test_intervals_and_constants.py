@@ -1,9 +1,12 @@
 """Unit, mathematical-invariant, and dual-backend tests for ceexp.intervals."""
 from __future__ import annotations
 
+import ast
 from fractions import Fraction
 import math
+from pathlib import Path
 import random
+import sys
 import unittest
 
 import ceexp
@@ -490,6 +493,55 @@ class TestMobiusTeichmullerHelpers(unittest.TestCase):
         self.assertLess(iv_e.width, Fraction(1, 10**45))
         iv_ln2 = ln2_interval(40)
         self.assertLess(iv_ln2.width, Fraction(1, 10**35))
+
+
+class TestGlobalStateContract(unittest.TestCase):
+    """The library never changes process-global numeric limits on its own."""
+
+    def test_unlimited_int_digits_restores_previous_limit_and_warns(self) -> None:
+        from ceexp.constant import unlimited_int_digits
+
+        original = sys.get_int_max_str_digits()
+        try:
+            sys.set_int_max_str_digits(5000)
+            with self.assertWarns(DeprecationWarning):
+                with unlimited_int_digits():
+                    self.assertEqual(sys.get_int_max_str_digits(), 0)
+            self.assertEqual(sys.get_int_max_str_digits(), 5000)
+            with self.assertWarns(DeprecationWarning):
+                with self.assertRaises(RuntimeError):
+                    with unlimited_int_digits():
+                        raise RuntimeError("raised inside the block")
+            self.assertEqual(sys.get_int_max_str_digits(), 5000)
+        finally:
+            sys.set_int_max_str_digits(original)
+
+    def test_no_library_code_path_changes_global_limits(self) -> None:
+        package_dir = Path(ceexp.__file__).resolve().parent
+        global_setters = {"set_int_max_str_digits", "unlimited_int_digits", "getcontext", "setcontext"}
+        offenders: list[str] = []
+
+        def visit(node: ast.AST, owner: str | None, rel: str) -> None:
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    visit(child, child.name, rel)
+                    continue
+                if isinstance(child, ast.Call):
+                    func = child.func
+                    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+                    allowed = (
+                        rel == "constant.py"
+                        and owner == "unlimited_int_digits"
+                        and name == "set_int_max_str_digits"
+                    )
+                    if name in global_setters and not allowed:
+                        offenders.append(f"{rel}:{child.lineno} {name} in {owner}")
+                visit(child, owner, rel)
+
+        for path in sorted(package_dir.rglob("*.py")):
+            rel = path.relative_to(package_dir).as_posix()
+            visit(ast.parse(path.read_text(encoding="utf-8")), None, rel)
+        self.assertEqual(offenders, [])
 
 
 if __name__ == "__main__":

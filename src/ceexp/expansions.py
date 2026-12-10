@@ -271,6 +271,10 @@ def _interval_step(mode: str, lo: int, hi: int, d: int) -> tuple[int, int, int] 
         if lo_next < 0:
             return None
         return int(b), lo_next, hi_next
+    if mode == "luroth":
+        doubled_lo = lo << 1
+        if doubled_lo >= d:
+            return 2, doubled_lo - d, (hi << 1) - d
     a, lo_next = _ceil_div_rem(d, lo)
     hi_next = lo_next + a * (hi - lo)
     if mode == "engel":
@@ -285,9 +289,10 @@ def _interval_step(mode: str, lo: int, hi: int, d: int) -> tuple[int, int, int] 
 
 
 def _interval_iterate(
-    mode: str, lo: int, hi: int, d: int, out: list[int], max_terms: int | None
+    mode: str, lo: int, hi: int, d: int, out: list[int], max_terms: int | None, *, prune: bool
 ) -> None:
-    """Base-case iterative single-pass loop with outward bit-pruning."""
+    """Iterate exact affine steps, with optional outward pruning for speculative blocks."""
+    run_threshold = d - (d >> 8) if mode == "luroth" and not prune else None
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
         if mode == "luroth" and hi == d:
             k = _luroth_unit_endpoint_count(lo, d)
@@ -296,11 +301,21 @@ def _interval_iterate(
             if k > 0:
                 out.extend([2] * k)
             break
+        if run_threshold is not None and lo >= run_threshold:
+            # A run of 2s doubles each endpoint's exact distance from 1.
+            k = _luroth_unit_endpoint_count(lo, d)
+            if max_terms is not None:
+                k = min(k, max_terms - len(out))
+            out.extend([2] * k)
+            lo, hi = d - ((d - lo) << k), d - ((d - hi) << k)
+            continue
         step = _interval_step(mode, lo, hi, d)
         if step is None:
             break
         term, lo, hi = step
         out.append(term)
+        if not prune:
+            continue
         w = (hi - lo).bit_length()
         d_bits = d.bit_length()
         if w > 128 and d_bits > 256:
@@ -327,6 +342,15 @@ def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
         return tv * s, -s
 
     def tree(i: int, j: int) -> tuple[int, int]:
+        if mode == "luroth" and 1 < j - i <= 8:
+            alpha: int = _backend.gmpy2.mpz(1) if use_mpz else 1
+            beta: int = 0
+            for term in terms[i:j]:
+                scale = term - 1
+                multiplier = term * scale
+                alpha *= multiplier
+                beta = multiplier * beta - scale
+            return alpha, beta
         if j - i == 1:
             return leaf(terms[i])
         mid = (i + j) // 2
@@ -373,7 +397,7 @@ def _certify_rec_map(
         bits = d.bit_length()
         if bits <= base_bits:
             prev = len(out)
-            _interval_iterate(mode, lo, hi, d, out, max_terms)
+            _interval_iterate(mode, lo, hi, d, out, max_terms, prune=True)
             if need_map and len(out) > prev:
                 acc_map = _merge_affine(acc_map, _compose_affine(mode, out[prev:]))
             break
@@ -392,7 +416,7 @@ def _certify_rec_map(
             blk, blk_map = _certify_rec_map(mode, lo_w, hi_w, d_w, rem, base_bits, True)
         if not blk or blk_map is None:
             prev = len(out)
-            _interval_iterate(mode, lo, hi, d, out, max_terms)
+            _interval_iterate(mode, lo, hi, d, out, max_terms, prune=True)
             if need_map and len(out) > prev:
                 acc_map = _merge_affine(acc_map, _compose_affine(mode, out[prev:]))
             break
@@ -427,7 +451,14 @@ def _certify_rec(
     base_bits: int,
 ) -> list[int]:
     """Recursive divide-and-conquer affine block certification (half-GCD style)."""
-    return _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, False)[0]
+    terms, composed = _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, mode == "luroth")
+    if mode == "luroth" and composed is not None and (max_terms is None or len(terms) < max_terms):
+        # Recover exact endpoints after the conservative pass to certify maximality.
+        alpha, beta = composed
+        exact_lo = alpha * lo + beta * d
+        exact_hi = exact_lo + alpha * (hi - lo)
+        _interval_iterate(mode, exact_lo, exact_hi, d, terms, max_terms, prune=False)
+    return terms
 
 
 def _certified_block_recursive(
@@ -594,14 +625,23 @@ def _certify_rec_cf(
     hi_n: int,
     hi_d: int,
     max_terms: int | None,
-    base_bits: int = 4096,
+    base_bits: int | None = None,
 ) -> list[int]:
     """Recursive divide-and-conquer 2x2 half-GCD interval certification for continued fractions."""
+    # A short shared prefix can end at a small rational even for very long inputs.
+    if max_terms is None and _backend.gmpy2 is None and max(lo_d.bit_length(), hi_d.bit_length()) > 4096:
+        prefix: list[int] = []
+        _cf_iterate(lo_n, lo_d, hi_n, hi_d, prefix, 4)
+        if len(prefix) < 4:
+            return prefix
+    if base_bits is None:
+        # Smaller leaves reduce long divisions on CPython integers for a full prefix.
+        base_bits = 1024 if _backend.gmpy2 is None and max_terms is None else 4096
     return _certify_rec_cf_map(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, False)[0]
 
 
 def _certified_cf_block_recursive(
-    digits: str, max_terms: int | None = None, base_bits: int = 4096
+    digits: str, max_terms: int | None = None, base_bits: int | None = None
 ) -> list[int]:
     max_terms = _validate_max_terms(max_terms)
     n_len = len(digits)

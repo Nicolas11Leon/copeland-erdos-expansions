@@ -44,7 +44,7 @@ papers:
     tex: paper/paper.md
     verifier: null
     readme: paper/README.md
-    status: submitted-joss
+    status: in-preparation-joss  # earliest eligible submission June 2027 (paper/JOSS_READINESS_CHECKLIST.md)
 
   - id: P6
     bibkey: LP26f

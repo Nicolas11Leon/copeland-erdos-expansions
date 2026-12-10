@@ -143,7 +143,6 @@ Table~\ref{tab:cesaro} & Empirical [emp] & $X \in [10^3, 2\cdot 10^5]$ at $b = 2
 \end{tabular}
 \end{table}
 
-
 \begin{table}[ht]
 \centering
 \caption{Summary of the main results of this paper, their exact scope, and their sharp boundary regimes.}\label{tab:summary-results}
@@ -257,6 +256,12 @@ From~\eqref{eq:lte-p2}, $b^{2^r} \equiv 1 \pmod{2^{r+2}}$ and a fortiori $b^{2^r
 \end{proof}
 
 % ===========================================================================
+\paragraph{Example.}
+At $b=2$, $p=5$, successive residues $f_2(5^r)$ for $r=1,2,3$
+are $2$, $7$, and $57$. Subtraction gives $g_2(5^2)=5$ and
+$g_2(5^3)=50$. The first three $5$-adic digits are therefore $2,1,2$,
+in order of increasing powers of $5$.
+
 \section{Variant Lift Parity and the Euler--Criterion Dichotomy}\label{sec:variants}
 % ===========================================================================
 
@@ -898,7 +903,7 @@ Three open problems follow naturally from Theorems~\ref{thm:teichmuller}--\ref{t
 (iii) classifying all Carmichael numbers with $g_b(n) > 0$, explaining why every positive hit among the $1{,}000$ three-prime Carmichaels below $10^{12}$ across $b \in \{2, 3, 5, 7, 10\}$ ($28$ Chernick and $51$ non-Chernick instances) attains the exact ceiling $g_b(n) = +b$ with zero intermediate values in $[0, b-1]$.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{22}
 

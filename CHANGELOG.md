@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0 (2026-12-10)
+
+### Core Library (`ceexp`)
+- **Lüroth maximal-prefix bugfix & optimization (`ceexp.expansions`):** Preserve the affine composition from the fast path, apply it to the exact rational input interval, and resume exact steps when additional certified digits remain (resolving a dropped-digit edge case near $1/3$).
+- **Performance:** Binary-shift digit-2 emission without division, bulk emission of long runs of `2`s, and up to 8-term leaf batching in Lüroth (~23–27% CPU speedup on `gmpy2` and `stdlib`).
+- **Certificate verification compatibility:** Support `OK_PREFIX_CERTIFIED` vs `NON_MAXIMAL_PREFIX` under `strict_maximal=True`.
+- **Tests & CI:** Expanded suite to 334 tests (independent Lüroth oracle, interval edge cases, informative wall-clock timing budgets job, and `--strict-no-id` in CI `bibcheck`).
+
+### Research Manuscripts (P1–P14)
+- **P1:** Proved unique crossing of normalized excess $6/25$ between bases $1279$ and $1280$, with standalone verifier `paper/verify_eta_crossing.py`.
+- **P2, P5, P6, P7, P8, P10, P13, P14:** Added 9-prime worked example (P2), explicit 44.1→48 kHz denominator-160 certification (P5/JOSS), corrected slope/sign proofs (P6), unified $(2,1,3005)$ counterexample cycle (P7), manual $(b=2,p=5)$ Teichmüller example (P8), TeX-independent verifier (P10), $10^8$ census / $Z=48$ construction (P13), and optimal $n_1=7$ polygon-slip corollary (P14).
+
 ## 1.8.0 (2026-12-10)
 - **New public API `ceexp.zeta` (re-exported at top level): `DecimalInterval`, `decimal_zeta_interval`, `zeta_interval`.** Certified outward-rounded enclosures of the Riemann zeta function $\zeta(s)$ for any rational $s \neq 1$ (exact Bernoulli values for $s \le 0$, direct truncation with integral tail bounds or a $[1, 1 + 10^{-d}]$ short-circuit for large $s$, Euler--Maclaurin otherwise).
   - Large rational denominators use a certified `Decimal` exp/ln path instead of giant integer roots (e.g. $s = 2 + 10^{-5}$ at 30 digits: 39.6 s → 0.05 s).

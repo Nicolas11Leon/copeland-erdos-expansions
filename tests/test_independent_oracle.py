@@ -144,6 +144,14 @@ class TestIndependentOracle(unittest.TestCase):
                         if mode != "luroth":
                             self._assert_oracle_matches_ceexp(mode, lo, hi, max_terms=None)
 
+    def test_luroth_keeps_last_digit_near_one_third(self) -> None:
+        for bits in (4095, 4097):
+            den = (1 << bits) + 5
+            lo = Fraction(den // 3 - 1, den)
+            hi = Fraction(den // 3, den)
+            terms = self._assert_oracle_matches_ceexp("luroth", lo, hi, max_terms=None)
+            self.assertEqual(terms, (4,) + (2,) * (bits - 4))
+
     def test_thm_pierce_cb_oracle(self) -> None:
         # thm:pierce-cb for b in {8, 10, 12, 16}
         for b in (8, 10, 12, 16):

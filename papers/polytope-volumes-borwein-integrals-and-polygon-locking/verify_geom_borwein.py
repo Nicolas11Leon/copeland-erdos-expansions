@@ -1366,6 +1366,139 @@ def verify_section_4_polygon_locking(
     )
 
 
+# Classical convergents of pi: 103993/33102 < pi < 355/113 (rechecked by _machin_pi_bounds).
+_PI_LO = Fraction(103993, 33102)
+_PI_HI = Fraction(355, 113)
+
+
+def _machin_pi_bounds() -> tuple[Fraction, Fraction]:
+    """Exact lo < pi < hi from pi = 16 arctan(1/5) - 4 arctan(1/239) (alternating partial sums)."""
+
+    def atan_inv(x: int, n_terms: int) -> Fraction:
+        return sum(
+            (Fraction((-1) ** k, (2 * k + 1) * x ** (2 * k + 1)) for k in range(n_terms)),
+            Fraction(0),
+        )
+
+    return 16 * atan_inv(5, 12) - 4 * atan_inv(239, 3), 16 * atan_inv(5, 11) - 4 * atan_inv(239, 4)
+
+
+def _polygon_eps_bounds(n: int) -> tuple[Fraction, Fraction]:
+    """Exact lo < 1 - sin(u)/u < hi for u = 2*pi/n, n >= 3 (six- and five-term Taylor partial sums)."""
+
+    def term(m: int, pi: Fraction) -> Fraction:
+        return (2 * pi / n) ** (2 * m) / math.factorial(2 * m + 1)
+
+    lo = sum((term(m, _PI_LO) if m % 2 else -term(m, _PI_HI) for m in range(1, 7)), Fraction(0))
+    hi = sum((term(m, _PI_HI) if m % 2 else -term(m, _PI_LO) for m in range(1, 6)), Fraction(0))
+    return lo, hi
+
+
+def _ceil_fraction(x: Fraction) -> int:
+    return -(-x.numerator // x.denominator)
+
+
+def _certify_family_slips(
+    seq: list[int], tail_hi: Fraction, expected_slips: list[tuple[int, int]], expected_total: int
+) -> tuple[Fraction, Fraction]:
+    """Certify Z(N) = ceil(S_N) slip positions on a prefix and the final count ceil(D) exactly."""
+    s_lo = s_hi = Fraction(0)
+    slips: list[tuple[int, int]] = []
+    prev = 0
+    for k, n in enumerate(seq, 1):
+        lo, hi = _polygon_eps_bounds(n)
+        s_lo += lo
+        s_hi += hi
+        z = _ceil_fraction(s_lo)
+        assert z == _ceil_fraction(s_hi), (k, n)
+        if z > prev:
+            slips.append((k, n))
+        prev = z
+    d_hi = s_hi + tail_hi
+    assert _ceil_fraction(d_hi) == prev == expected_total, (prev, expected_total)
+    assert slips == expected_slips, slips
+    return s_lo, d_hi
+
+
+def verify_section_4b_polygon_exact_certificates(primes: list[int]) -> None:
+    print("[4b/6] Exact rational certificates: uniform bound 1 <= Z(inf) <= 3 and family slip counts...")
+    pi_lo, pi_hi = _machin_pi_bounds()
+    assert _PI_LO < pi_lo < pi_hi < _PI_HI
+    # Uniform bound: D < (2 pi^2/3)(1/9 + 1/3) = 8 pi^2/27 < 3872/1323 < 3 for every sequence.
+    assert Fraction(8, 27) * Fraction(22, 7) ** 2 == Fraction(3872, 1323) < 3
+    assert Fraction(8, 27) * _PI_HI**2 < Fraction(3872, 1323)
+    # Coarse lower bound for Z_{>=3} with 3.14 < pi < 22/7 and two Taylor terms.
+    low20 = sum(
+        (2 * Fraction(314, 100) / n) ** 2 / 6 - (2 * Fraction(22, 7) / n) ** 4 / 120 for n in range(3, 21)
+    )
+    assert low20 > 2
+    tail_coef = Fraction(2, 3) * _PI_HI**2
+    z_lo, z_hi = _certify_family_slips(list(range(3, 21)), tail_coef / 20, [(1, 3), (3, 5), (16, 18)], 3)
+    assert Fraction("2.0404") < z_lo and z_hi < Fraction("2.3696")
+    odd = [p for p in primes if 3 <= p < 200]
+    p_lo, p_hi = _certify_family_slips(odd, tail_coef / 199, [(1, 3), (4, 11)], 2)
+    assert Fraction("1.1541") < p_lo and p_hi < Fraction("1.1874")
+    _, sq_hi = _certify_family_slips([m * m for m in range(2, 31)], tail_coef / (3 * 30**3), [(1, 4)], 1)
+    assert sq_hi < Fraction("0.4917")
+    semis_1000 = sorted(
+        p * q for i, p in enumerate(primes) if p * p <= 1000 for q in primes[i:] if p * q <= 1000
+    )
+    _, se_hi = _certify_family_slips(semis_1000, tail_coef / 1000, [(1, 4)], 1)
+    assert se_hi < Fraction("0.8694")
+
+    # Semiprimes up to 3*10^6: integer-scaled sums of s^(-2m), m <= 6, scale 2^330 (no floats).
+    n_semi_max = 3_000_000
+    half = n_semi_max // 2
+    sieve = bytearray(b"\x01") * (half + 1)
+    sieve[0] = sieve[1] = 0
+    for i in range(2, math.isqrt(half) + 1):
+        if sieve[i]:
+            sieve[i * i :: i] = bytearray(len(range(i * i, half + 1, i)))
+    plist = [i for i, flag in enumerate(sieve) if flag]
+    scale = 1 << 330
+    a_lo = [0] * 7
+    a_hi = [0] * 7
+    count = 0
+    for i, p in enumerate(plist):
+        if p * p > n_semi_max:
+            break
+        for j in range(i, len(plist)):
+            s = p * plist[j]
+            if s > n_semi_max:
+                break
+            count += 1
+            s2 = s * s
+            pw = 1
+            for m in range(1, 7):
+                pw *= s2
+                quo, rem = divmod(scale, pw)
+                a_lo[m] += quo
+                a_hi[m] += quo + (rem != 0)
+
+    def coef(m: int, pi: Fraction) -> Fraction:
+        return (2 * pi) ** (2 * m) / math.factorial(2 * m + 1)
+
+    part_lo = sum(
+        (coef(m, _PI_LO) * Fraction(a_lo[m], scale) if m % 2 else -coef(m, _PI_HI) * Fraction(a_hi[m], scale)
+         for m in range(1, 7)),
+        Fraction(0),
+    )
+    part_hi = sum(
+        (coef(m, _PI_HI) * Fraction(a_hi[m], scale) if m % 2 else -coef(m, _PI_LO) * Fraction(a_lo[m], scale)
+         for m in range(1, 6)),
+        Fraction(0),
+    )
+    tail = tail_coef / n_semi_max
+    assert tail < Fraction("2.20e-6")
+    assert Fraction("0.8644722") < part_lo < part_hi < Fraction("0.8644725")
+    assert Fraction("0.864472") < part_lo and part_hi + tail < Fraction("0.864475")
+    print(
+        f"  OK: D < 3872/1323 < 3 for every sequence; exact slip certificates for Z>=3 (3), odd primes (2), "
+        f"squares and semiprimes (1); {count:,} semiprimes <= 3*10^6 enclose D in "
+        f"[{float(part_lo):.7f}, {float(part_hi + tail):.7f}]."
+    )
+
+
 # =============================================================================
 # Section 5: Geometric Integer Feedback (Pythagorean 24-Divisibility & N_b^[2])
 # =============================================================================
@@ -1829,6 +1962,7 @@ def main(argv: list[str] | None = None) -> int:
     borwein_deficits = verify_section_2_borwein(primes, om, closed_forms)
     verify_section_3_anti_randomness(primes)
     verify_section_4_polygon_locking(primes, closed_forms)
+    verify_section_4b_polygon_exact_certificates(primes)
     verify_section_5_geometric_feedback(primes)
     verify_section_6_ceexp_crosscheck(
         closed_form_ivs,
