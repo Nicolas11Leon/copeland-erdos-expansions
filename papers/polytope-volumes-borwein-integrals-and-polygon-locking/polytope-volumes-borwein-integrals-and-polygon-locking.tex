@@ -54,7 +54,11 @@
 \begin{document}
 
 \begin{abstract}
-Compactifying arithmetic sequences into $[0, 1)^d$ brings modular residues, fractional roots, and trigonometric averages under a unified Euclidean and Fourier lens. We prove four sets of results: (1) the limiting Legendre polytope $\mathcal{P}(\mathbf{b})$ of $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ is a binary linear code polytope---and for graphical tuples, the cut polytope $\CUT(G_{\mathbf{b}})$---yielding exact demihypercube volumes $1 - 2^{s-1}/s!$ ($h\gamma_s = \CUT(C_s)$) and hub-join volumes $k!/(2k+1)!!$ ($\CUT(K_{1,1,k})$ under $\F_2$-independence in $\Q^\times/(\Q^\times)^2$); (2) arithmetic Borwein sinc integrals yield exact rational breakdowns on primes, semiprimes, $3$-almost primes, and multiplicative Fibonacci numbers alongside six eternal non-breaking families (led by powerful numbers $\frac{315\zeta(3)}{2\pi^4}-1 < 1$ and Achilles numbers $0.069132\ldots$), unified with $h\gamma_s$ via corner-simplex slicing; (3) exact disk-volume ($V_{\mathrm{disk}}/\pi = \E_N^{\mathrm{tr}}[X^2] - \frac{1}{6}\mathrm{MSSD}_N$) and Model~A carry diagnostics unify von Neumann, Levene--Wolfowitz, and Holte--Diaconis--Fulman invariants, yield exact Weyl carry laws for $\{k\alpha\}$ and stealth-order $\{k^2\alpha\}$, and quantify the Lemke Oliver--Soundararajan bias in $N_2^{(1/2)}(p)$; and (4) inscribed $n$-gon deficits induce eternal finite-slip Model~A phase-locking ($2$ slips on odd primes, $3$ on $\Z_{\ge 3}$, $1$ on semiprimes and squares), with eight constants certified to $\ge 186$ digits (half-widths $\le 6.9 \times 10^{-187}$) via \texttt{ceexp}.
+We compactify arithmetic sequences into $[0, 1)^d$ and prove three sets of results.
+(1) The limiting Legendre polytope $\mathcal{P}(\mathbf{b})$ of $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ is a binary linear code polytope, with exact volume $1 - 2^{s-1}/s!$ in codimension one ($\CUT(C_s)$) and $k!/(2k+1)!!$ for hub-joins $\CUT(K_{1,1,k})$ under $\F_2$-independence.
+(2) The Borwein sinc integral equals $\pi/2$ for every truncation whenever $\sum 1/a_k \le 1$ (powerful, Achilles, square, factorial sequences, among others), while exact rational breakdowns occur for primes, semiprimes, and $3$-almost primes.
+(3) If $\sum n_k^{-2} < \infty$ and $\Dpoly \notin \Z$, Model~A has exactly $\lceil \Dpoly \rceil$ phase slips ($2$ on odd primes, $3$ on $\Z_{\ge 3}$, $1$ on semiprimes and squares), with constants certified via \texttt{ceexp}.
+Exact disk-volume and Weyl carry laws are also proved; $V_{\mathrm{disk}}/\pi \to 5/12$ for $N_2^{(1/2)}(p)$ is conditional, and the Achilles value $11/36$ is empirical.
 \end{abstract}
 
 \maketitle
@@ -226,24 +230,37 @@ Let $(n_k)_{k \ge 1}$ be a strictly increasing sequence of integers $n_k \ge 3$ 
 \end{enumerate}
 \end{theorem}
 
-Table~\ref{tab:epistemic} summarizes the epistemic classification of all main claims.
+\subsection*{Main results}
+\begin{enumerate}
+  \item Exact volumes of the $\F_2$-subspace corner polytopes: demihypercubes $1 - 2^{s-1}/s!$, block products, and hub-joins $k!/(2k+1)!!$ (Theorem~\ref{thm:polytopes}).
+  \item Exact arithmetic Borwein breakdowns and the eternal non-breaking theorem for $\sum 1/a_k \le 1$ (Theorem~\ref{thm:borwein}).
+  \item Eternal finite-slip Model~A phase-locking of inscribed polygons, with exactly $\lceil \Dpoly \rceil$ slips (Theorem~\ref{thm:polygon}).
+  \item The exact disk-volume--MSSD identity and the exact carry autocorrelation laws, including linear and quadratic Weyl sequences (Theorems~\ref{thm:antirandom} and~\ref{thm:weyl-carry}).
+\end{enumerate}
+
+\noindent\textbf{Further results.} Remark~\ref{rem:hub-sharpness} shows that the $\F_2$-independence hypothesis in Theorem~\ref{thm:polytopes}(4) cannot be weakened to multiplicative independence over $\Z$. Theorem~\ref{thm:antirandom} also covers arc variation and the one-dependent descent theorem for i.i.d.\ sequences, with the conditional limit $V_{\mathrm{disk}}/\pi \to 5/12$ for $N_2^{(1/2)}(p)$ (assuming asymptotic lag-$1$ uncorrelatedness of consecutive primes modulo~$8$) and the empirical quantification of the Lemke Oliver--Soundararajan bias (Remark~\ref{rem:los-bias}). Proposition~\ref{prop:3d-planes} gives the $3$D torus plane-resonance of quadratic Weyl and LCG sequences. Section~\ref{sec:polygon} records prime hyperball volumes, Weyl spiral chirality, and the modular feedback on Pythagorean prime areas, together with certified continued-fraction invariants of the constants above.
+
+Table~\ref{tab:epistemic} summarizes the status of all main claims.
 
 \begin{table}[t]
 \centering
-\caption{Epistemic classification of main results in this paper.}\label{tab:epistemic}
+\caption{Status of results.}\label{tab:epistemic}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.6cm}l>{\raggedright\arraybackslash}p{5.8cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{6.9cm}@{}}
 \toprule
-Claim / invariant & Status & Governing mechanism or hypothesis \\
+Result & Status & Evidence \\
 \midrule
-Theorem~\ref{thm:polytopes}: $\Vol_d(\mathcal{P}(\mathbf{b}))$, $\CUT(C_s)$, $\CUT(K_{1,1,k})$ & \textbf{Theorem} & $\F_2$-subspace corner law + Beta integral \\
-Theorem~\ref{thm:borwein}: Borwein breaks \& $6$ eternal families & \textbf{Theorem} & Exact~\eqref{eq:borwein-formula}, DCT, Euler products, \eqref{eq:achilles-closed} \\
-Theorem~\ref{thm:antirandom}: exact $V_{\mathrm{disk}}$, $1/4$, $11/36$ i.i.d., $\rho_1(c)=-1/3$ & \textbf{Theorem} & Exact MSSD identity, Holte/LW44 \\
-Theorem~\ref{thm:weyl-carry}: $\{k\alpha\}$ and stealth $\{k^2\alpha\}$ laws & \textbf{Theorem} & $2$D/$3$D Weyl equidistribution + \eqref{eq:rho1-general} \\
-Theorem~\ref{thm:polygon}: eternal finite-slip locking ($2/3/1$ slips) & \textbf{Theorem} & Exact Taylor series + tail bound $\frac{2\pi^2}{3p}$ \\
-$V_{\mathrm{disk}}/\pi = 5/12$ for $N_2^{(1/2)}(p)$ & \textbf{Conditional} & Lag-$1$ uncorrelated primes $\bmod 8$ (H--L); LO--S bias at finite $N$ \\
-$V_{\mathrm{disk}}/\pi \approx 11/36$ for $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ & \textbf{Empirical \texttt{[emp]}} & $1$D equidistribution proved; $\rho_1 \to 0$ open ($0.3055$ at $N=10^3$) \\
+Theorem~\ref{thm:polytopes}: $\Vol_d(\mathcal{P}(\mathbf{b}))$, $\CUT(C_s)$, $\CUT(K_{1,1,k})$ & Proved & $\F_2$-subspace corner law, Dirichlet's theorem, Beta integral; verified for $s = 2, \dots, 6$ and $k = 1, \dots, 4$ \\
+Theorem~\ref{thm:borwein}(1): finite breakdowns (primes, odd primes, semiprimes, $3$-almost primes, multiplicative Fibonacci) & Certified computation & Exact rational evaluation of~\eqref{eq:borwein-formula} \\
+Theorem~\ref{thm:borwein}(2): eternal non-breaking for $\sum 1/a_k \le 1$ & Proved & Dominated convergence; reciprocal sums by Euler products and rigorous brackets \\
+Theorem~\ref{thm:antirandom}: exact $V_{\mathrm{disk}}$ identity, $1/4$, $11/36$ (i.i.d.), $\rho_1(c) = -1/3$ & Proved & Exact MSSD identity; Holte, Levene--Wolfowitz \\
+Theorem~\ref{thm:weyl-carry}: $\{k\alpha\}$ and $\{k^2\alpha\}$ laws & Proved & $2$D/$3$D Weyl equidistribution and~\eqref{eq:rho1-general} \\
+Theorem~\ref{thm:polygon}: eternal finite-slip locking ($2$/$3$/$1$ slips) & Proved (given the certified values of $\Dpoly$) & Exact Taylor series, tail bound $\frac{2\pi^2}{3p}$; $\Dpoly$ certified to $\ge 186$ digits \\
+$V_{\mathrm{disk}}/\pi \to 5/12$ for $N_2^{(1/2)}(p)$ & Proved (conditional on lag-$1$ uncorrelatedness of primes mod $8$) & Hardy--Littlewood-type hypothesis \\
+Lemke Oliver--Soundararajan bias on $N_2^{(1/2)}(p)$ & Empirical [emp] & $N \in \{2{,}000;\, 50{,}000;\, 100{,}000\}$ odd primes \\
+$V_{\mathrm{disk}}/\pi \approx 11/36$ for $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ & Empirical [emp] & $N = 1{,}000$ ($0.3055$); $1$D equidistribution proved, $\rho_1 \to 0$ open \\
+Weyl spiral chirality, Pythagorean prime areas & Empirical [emp] & $N = 1{,}000$ (spirals); $399$ prime pairs (areas) \\
 \bottomrule
 \end{tabular}
 \end{table}
