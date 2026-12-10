@@ -52,6 +52,21 @@ jobs:
       - name: Run unit tests with gmpy2 + mpmath active
         run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
 
+  timing-budgets:
+    # Wall-clock budgets run apart from the exactness suites, best of three cold runs, and
+    # record the runner's CPU. Informative only: a slow shared runner must not block a merge.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Wall-clock budgets for zeta_interval
+        env:
+          CEEXP_TIMING_TESTS: "1"
+        run: PYTHONPATH=src python3 -m unittest -v tests.test_zeta.TestZetaTimingBudgets
+
   typecheck:
     runs-on: ubuntu-latest
     steps:
