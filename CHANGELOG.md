@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.8.0.dev0)
+## 1.8.0 (2026-12-10)
 - **New public API `ceexp.zeta` (re-exported at top level): `DecimalInterval`, `decimal_zeta_interval`, `zeta_interval`.** Certified outward-rounded enclosures of the Riemann zeta function $\zeta(s)$ for any rational $s \neq 1$ (exact Bernoulli values for $s \le 0$, direct truncation with integral tail bounds or a $[1, 1 + 10^{-d}]$ short-circuit for large $s$, Euler--Maclaurin otherwise).
   - Large rational denominators use a certified `Decimal` exp/ln path instead of giant integer roots (e.g. $s = 2 + 10^{-5}$ at 30 digits: 39.6 s → 0.05 s).
   - Exact `Fraction`-based pole guard (no `float` conversion), so $s = 1 \pm 10^{-400}$ and $s = 10^{400}$ no longer raise.

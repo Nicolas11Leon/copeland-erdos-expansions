@@ -36,7 +36,7 @@ El detalle por paper está en `P08_v7.md` a `P14_v7.md`. Cada uno tiene una secc
 - Logs de la CI de qa descargados con `gh api .../actions/jobs/<id>/logs`.
 - Diff de cada rama frente al head de la v6, y comprobación de cada punto de la v6 con grep y número de línea.
 - Máquina: portátil Intel i5-10300H, Python 3.13, TeX Live 2026 (pdfTeX 1.40.29).
-- **Oráculos de esta ronda**, en `/tmp/claude-1000/s/259406231782/scratchpad/audit5/`. Ninguno reutiliza código del paper. Los de la v6 están en `/tmp/claude-1000/s/259406231782/scratchpad/audit4/`.
+- **Oráculos de esta ronda**, en `<scratchpad>/audit5/`. Ninguno reutiliza código del paper. Los de la v6 están en `<scratchpad>/audit4/`.
 
   | Paper | Oráculo | Resultado |
   |---|---|---|

@@ -30,7 +30,7 @@ El detalle por paper está en `P08_v6.md` a `P14_v6.md`. Cada uno tiene:
 - Diff de cada head frente al de la v5, y comprobación de cada punto de la v5 con grep y número de línea.
 - **Merge simulado** de los 7 heads sobre `94c1bbe` en 4 órdenes, y bibcheck sobre el árbol fusionado.
 - Tiempos medidos en un portátil Intel i5-10300H.
-- **Oráculos de esta ronda**, en `/tmp/claude-1000/s/259406231782/scratchpad/audit4/`. Ninguno reutiliza código del paper:
+- **Oráculos de esta ronda**, en `<scratchpad>/audit4/`. Ninguno reutiliza código del paper:
 
   | Paper | Oráculo | Resultado |
   |---|---|---|

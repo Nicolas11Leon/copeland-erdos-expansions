@@ -30,7 +30,7 @@ Los tres papers sin cambios conservan sus notas y pendientes. Los volví a ejecu
 - Ruff con las reglas de la CI (`--select E,F,W --ignore E501`) y con las reglas por defecto de ruff 0.17.6. Además, `ruff format --check`.
 - Diff de cada commit nuevo frente al head v4, y comprobación de cada punto de la v4 con grep y número de línea.
 - **Merge simulado** de los 7 heads sobre `94c1bbe` en cinco órdenes distintos.
-- **Oráculos nuevos de esta ronda**, todos para P10, en `/tmp/claude-1000/s/259406231782/scratchpad/audit4/`. Ninguno reutiliza código del paper:
+- **Oráculos nuevos de esta ronda**, todos para P10, en `<scratchpad>/audit4/`. Ninguno reutiliza código del paper:
 
   | Oráculo | Resultado |
   |---|---|
