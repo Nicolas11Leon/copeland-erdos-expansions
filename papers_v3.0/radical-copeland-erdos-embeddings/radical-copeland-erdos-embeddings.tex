@@ -125,6 +125,22 @@ Collapsing exponents to $\rad(n)$ is necessary and sufficient for carry-free ban
 The defect $\Delta_b(n) = \widetilde{\Phi}_b(n) - \Phi_b(n)$ vanishes if and only if $n$ is squarefree.
 \end{remark}
 
+\begin{theorem}[Anti-additivity gap on coprime sums]\label{thm:anti-additivity}
+For every base $b \ge 2$ and every pair of coprime positive integers $a, c \in \mathbb{N}$,
+\[
+\bigl|\Phi_b(a + c) - \Phi_b(a) - \Phi_b(c)\bigr| \;>\; 4 b^{-S_1} - \mathcal{C}_b \;>\; 0.
+\]
+In particular, in base $10$, $|\Phi_{10}(a+c) - \Phi_{10}(a) - \Phi_{10}(c)| > 0.1642888\ldots$ for all coprime $a, c \ge 1$.
+\end{theorem}
+
+\begin{proof}
+Since $\gcd(a, c) = 1$, either both $a, c$ are odd (so $a + c$ is even) or exactly one of $a, c$ is even (so $a + c$ is odd).
+In the first case, $2 \mid (a + c)$ gives $\Phi_b(a+c) \ge 2 b^{-S_1}$, whereas $2 \nmid a$ and $2 \nmid c$ with $\gcd(a,c) = 1$ give $\Phi_b(a) + \Phi_b(c) = \Phi_b(ac) \le \mathcal{C}_b - 2 b^{-S_1}$.
+Subtracting yields $\Phi_b(a+c) - \Phi_b(a) - \Phi_b(c) \ge 4 b^{-S_1} - \mathcal{C}_b$.
+In the second case, $\Phi_b(a) + \Phi_b(c) \ge 2 b^{-S_1}$ while $\Phi_b(a+c) \le \mathcal{C}_b - 2 b^{-S_1}$, giving the same lower bound on $\Phi_b(a) + \Phi_b(c) - \Phi_b(a+c)$.
+Equality is impossible because $\Phi_b(n)$ is a finite sum whereas $\mathcal{C}_b$ is infinite; strict positivity $4 b^{-S_1} - \mathcal{C}_b = 2 b^{-S_1} - \sum_{j \ge 2} p_j b^{-S_j} > 0$ holds for every $b \ge 2$ as shown in Theorem~\ref{thm:dirichlet}(2).
+\end{proof}
+
 \begin{theorem}[Arithmetic Cantor set of Hausdorff dimension zero]\label{thm:cantor}
 Let $K_{\mathcal{C},b} := \Phi_b(\mathcal{P}(\mathbb{P})) = \overline{\{\Phi_b(n) : n \in \mathbb{N}\}}$.
 Then $K_{\mathcal{C},b}$ is a compact, totally disconnected, perfect subset of $[0, \mathcal{C}_b]$ with $\min K_{\mathcal{C},b} = 0$, $\max K_{\mathcal{C},b} = \mathcal{C}_b$, and Hausdorff dimension $\dim_H(K_{\mathcal{C},b}) = 0$.
@@ -139,6 +155,27 @@ Therefore, for any $s > 0$, the $s$-dimensional Hausdorff measure satisfies
 \mathcal{H}^s(K_{\mathcal{C},b}) \;\le\; \liminf_{k \to \infty} 2^k \cdot b^{-s S_k} \;=\; \liminf_{k \to \infty} \exp\bigl(k \ln 2 - s S_k \ln b\bigr) \;=\; 0.
 \]
 Hence $\dim_H(K_{\mathcal{C},b}) = 0$.
+\end{proof}
+
+\begin{theorem}[Arithmetic devil's staircase]\label{thm:staircase}
+For every base $b \ge 2$, the limiting cumulative distribution function
+\[
+F_b(t) \;:=\; \lim_{N \to \infty} \frac{1}{N} \#\bigl\{1 \le n \le N : \Phi_b(n) \le t\bigr\},
+\qquad t \in [0, \mathcal{C}_b],
+\]
+exists everywhere, is continuous (atomless), singular with respect to Lebesgue measure, and constant on every complementary gap of $K_{\mathcal{C},b}$.
+In particular, $F_b(t) = 1/2$ on $[\mathcal{C}_b - 2 b^{-S_1}, 2 b^{-S_1})$ and $F_b(t) = 1/3$ on $[\mathcal{C}_b - 2 b^{-S_1} - 3 b^{-S_2}, 3 b^{-S_2})$.
+\end{theorem}
+
+\begin{proof}
+By the Chinese Remainder Theorem, the indicator vector $(\mathbf{1}_{p_j \mid n})_{j \ge 1}$ converges in distribution to independent Bernoulli random variables $X_j \sim \mathrm{Bernoulli}(1/p_j)$, so $\Phi_b(n)$ converges in distribution to $X = \sum_{j=1}^{\infty} X_j p_j b^{-S_j}$, supported on $K_{\mathcal{C},b}$.
+For any $A \subseteq \mathbb{P}$, by Theorem~\ref{thm:valuation}(1),
+\[
+\mathbb{P}\bigl(X = \Phi_b(A)\bigr) \;=\; \prod_{p \in A} \frac{1}{p} \prod_{p \notin A} \Bigl(1 - \frac{1}{p}\Bigr) \;=\; 0,
+\]
+because $\sum_{p \in \mathbb{P}} 1/p = \infty$ implies that either $\prod_{p \in A} p^{-1} = 0$ (if $A$ is infinite) or $\prod_{p \notin A} (1 - p^{-1}) = 0$ (if $A$ is finite).
+Thus $F_b$ is continuous (atomless), and since $X$ is supported on $K_{\mathcal{C},b}$ of Lebesgue measure $0$ (Theorem~\ref{thm:cantor}), $F_b$ is singular.
+On $[\mathcal{C}_b - 2 b^{-S_1}, 2 b^{-S_1})$, $X \le t \iff X_1 = 0$, giving $F_b(t) = 1 - 1/2 = 1/2$; similarly, on $[\mathcal{C}_b - 2 b^{-S_1} - 3 b^{-S_2}, 3 b^{-S_2})$, $X \le t \iff X_1 = X_2 = 0$, giving $F_b(t) = (1 - 1/2)(1 - 1/3) = 1/3$.
 \end{proof}
 
 \section{Prime-Ratio Transcendence and Engel Gap Seismography}
@@ -273,7 +310,7 @@ The moments of $R_b(L)$ follow from the Chinese Remainder Theorem, under which $
 \end{proof}
 
 \begin{theorem}[Exact Ramanujan-sum expansion and autocovariance]\label{thm:ramanujan}
-Let $c_q(n) = \sum_{1 \le r \le q,\, \gcd(r,q)=1} e^{2\pi i r n / q}$ be the Ramanujan sum.
+Let $c_q(n)$ be the Ramanujan sum $\sum_{1 \le r \le q,\, \gcd(r,q)=1} e^{2\pi i r n / q}$.
 For every $n \ge 1$ and every base $b \ge 2$,
 \[
 \Phi_b(n) \;=\; \mathcal{L}_b + \sum_{j=1}^{\infty} b^{-S_j} \, c_{p_j}(n).
@@ -323,7 +360,7 @@ The Pierce, CF, and L\"uroth prefix laws in~(2) arise from the geometric decompo
 \[
 \mathcal{L}_b = \frac{1 - b^{-k_1}}{b - 1} + \frac{b^{-k_1}}{b^2 - 1}\bigl(1 - b^{-2 k_2}\bigr) + O\bigl(b^{-S_{k_1+k_2}}\bigr),
 \]
-where $k_2 = \pi(b^2 - 1) - k_1$, and are certified for $3 \le b \le 15$ by interval arithmetic in \texttt{verify\_radical\_ce.py}.
+where $k_2 = \pi(b^2 - 1) - k_1$; interval arithmetic in \texttt{verify\_radical\_ce.py} certifies these laws for $3 \le b \le 15$.
 \end{proof}
 
 \begin{theorem}[Unbroken infinite Borwein--Copeland--Erd\H{o}s integral]\label{thm:borwein}
@@ -342,6 +379,10 @@ By the Borwein--Borwein theorem~\cite{BorweinBorwein2001}, $\frac{2}{\pi}\int_0^
 As established in the proof of Theorem~\ref{thm:dirichlet}(2), $\sum_{j=2}^{\infty} p_j b^{-S_j} < 2 b^{-S_1} = a_1$ holds for every $b \ge 2$.
 Passing to $N \to \infty$ by dominated convergence (since $|\prod_{j=2}^{N} \sinc(a_j x)| \le 1$ and $\sinc(a_1 x)\sinc(a_2 x) \in L^1(0,\infty)$) yields $1/a_1 = b^{S_1}/2$.
 \end{proof}
+
+\begin{remark}[Parametric duality]
+For the $\alpha$-weighted family $\Phi_{b,\alpha}(n) := \sum_{p_j \mid n} p_j^{\alpha} b^{-S_j}$, the Borwein condition $\sum_{j \ge 2} p_j^{\alpha} b^{-S_j} \le 2^{\alpha} b^{-S_1}$ and the zero-free threshold $\operatorname{Re}(s) \ge 0$ for $F_{b,\alpha}(s) = \sum_{j \ge 1} p_j^{\alpha - s} b^{-S_j}$ coincide at the exact critical exponent $\alpha_c(b) = 1 - \sigma_0(b)$ (e.g.\ $\alpha_c(10) \approx 3.9242$).
+\end{remark}
 
 \section{Reproducibility and Verification}\label{sec:repro}
 
