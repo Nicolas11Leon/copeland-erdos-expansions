@@ -1,7 +1,7 @@
 # RES-P1 — Constante implícita de $b_4(C_b)=\Theta(b^{b-6})$ (P1, Champernowne)
 
 No se editó ningún archivo del repo. Scripts y datos en
-`/tmp/claude-1000/s/520583809826/scratchpad/res_p1/` (`exp1.py`, `exp2.py`, `table.txt`,
+un directorio temporal de trabajo (`exp1.py`, `exp2.py`, `table.txt`,
 `verify_closed_forms.py`, `ceexp_crosscheck.py`, `poly.py`, `mono.py`).
 
 ## 1. Enunciado actual (paper/expansions-copeland-erdos.tex)

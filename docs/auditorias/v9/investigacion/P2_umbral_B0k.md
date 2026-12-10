@@ -1,6 +1,6 @@
 # RES-P2 — Umbral efectivo $B_0(k)$ en P2 (`paper2/luroth-mbonacci-concatenations.tex`)
 
-No edité ningún archivo del repo. Scripts y salidas: `/tmp/claude-1000/s/520583809826/scratchpad/res_p2/`
+No edité ningún archivo del repo. Scripts y salidas: un directorio temporal de trabajo
 (`b0.py`, `heur.py`, `spot5.py`, `rational.py`, `odd_engel.py`, `b0_pierce.json`, `b0_engel.json`, `*.log`).
 Toda conclusión se apoya en `int`/`Fraction`; los floats solo aparecen en los resúmenes `log10` que se imprimen.
 

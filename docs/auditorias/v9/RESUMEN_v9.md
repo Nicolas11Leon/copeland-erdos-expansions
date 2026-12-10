@@ -1,7 +1,7 @@
 # Operación v9: subir las notas de la auditoría v8 (sin commits)
 
 **Fecha:** 2026-12-09
-**Dónde:** worktree `.claude/worktrees/v9-elevar`, rama `v9/elevar-95`, creada desde `qa` (6655622).
+**Dónde:** rama local `v9/elevar-95`, creada desde `qa` (6655622).
 
 **Cómo está el árbol:**
 - **Staged** (`git diff --cached`): tus tres ramas v8 aplicadas tal cual (`feat/v8-core-ci-tests`, `docs/v8-index-api-readme` y `papers/v8-rigor-ai-disclosure`).
