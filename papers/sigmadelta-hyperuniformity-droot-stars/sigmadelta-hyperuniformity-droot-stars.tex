@@ -51,15 +51,9 @@
 \begin{document}
 
 \begin{abstract}
-We establish two structural theories for fractional-root dynamics.
-In Part~I, we analyze the carry chain $s_k = b r_{k-1} + u_k$, $c_k = \lfloor s_k \rfloor$, $r_k = \{s_k\}$ ($b=1$: Model~A; $b \ge 2$: Model~B).
-For $b \ge 2$, we prove retrospective contractive duality $r_k = \sum_{j=1}^{M}(c_{k+j}-u_{k+j})b^{-j} + r_{k+M}b^{-M}$, yielding $\sum_{j=1}^\infty c_j b^{-j} = r_0 + \sum_{j=1}^\infty u_j b^{-j}$, injectivity on $r_0$ (Lyapunov exponent $\ln b$), and dynamical uniqueness.
-Recasting $e_k := c_k - u_k$ as a Sigma--Delta modulator and assuming a second-order hypothesis~(H) (equidistributed, pairwise uncorrelated remainders and a stationary drive uncorrelated with them; (H) is not proved for arithmetic drives such as $\{\sqrt{p_k}\}$, where it is tested empirically), we derive the spectrum $S_e(\omega) = (b^2+1-2b\cos\omega)/12$, autocorrelation $\rho_1(c) = (\rho_1(u)-b)/(b^2+2)$ ($\rho_h(c) = \rho_h(u)/(b^2+2)$, $h \ge 2$), and a $53$-bit float64 collapse on $\{k\varphi^{-1}\}$ at $b=2$.
-Unconditionally, Model~A has bounded discrepancy $\sum_{k \le N}(c_k - u_k) \in (-1, 1)$; under~(H) we prove $\Var(W_L^{(b)}) = \frac{(b-1)^2}{12}L + \frac{b}{6}$, isolating $b=1$ as uniquely Class-I hyperuniform ($\Var \to 1/6$, $S_e(\omega) \sim \omega^2/12$), and certify $\Lambda_2(\PP)$ via \texttt{ceexp}.
-
-In Part~II, we classify $z_N^{(d)} = \sum_{j=1}^N \exp(2\pi i \sum_{m=1}^j \{\sqrt[d]{m}\})$ ($d \ge 2$) via Euler--Maclaurin polynomials $P_d(k) \in \Q[k]$, proving $\Phi_d(m) \equiv -m^{d+1}/(d+1) - m/2 \pmod 1$ and minimal period $M_d$.
-Even $d$ yields bounded antipodal stars heuristically scaling as $\Theta(N^{(d-1)/(2d)})$---regular $C_{2(d+1)}$ iff $d+1$ is an odd prime or Carmichael number ($d=2 \Rightarrow C_6$, $d=560 \Rightarrow C_{1122}$)---while odd $d$ yields drift $Z_{\mathrm{cyc}}^{(d)} \neq 0$ ($\sqrt{q}$ for $d=2q-1$, $2\sin(\pi/2^a)$ for $d=2^a-1$; \texttt{ceexp.algebraic}-certified for $d=3,5,7$) and ballistic beams heuristically scaling as $\Theta(N^{(d+1)/(2d)})$.
-Finally, the block error $-\frac{d-1}{12d}k^{-d}+O(k^{-d-1})$ telescopes to $\zeta(-1/d)$, locking asymptotic polygon orientation to $2\pi\zeta(-1/d)$.
+We study the carry chain $s_k = b r_{k-1} + u_k$, $c_k = \lfloor s_k \rfloor$, $r_k = \{s_k\}$ ($b \ge 1$) and the polygons of $\{\sqrt[d]{m}\}$ ($d \ge 2$).
+Unconditionally: for $b \ge 2$, $r_k = \sum_{j=1}^{M}(c_{k+j}-u_{k+j})b^{-j} + r_{k+M}b^{-M}$ (retrospective contractive duality, with injectivity in $r_0$); the $d$-th root polygon has $Z_{\mathrm{cyc}}^{(d)} = 0$ for even $d$ (regular $C_{2(d+1)}$ iff $d+1$ is an odd prime or Carmichael number) and $Z_{\mathrm{cyc}}^{(d)} \neq 0$ for odd $d$; and the block error $-\frac{d-1}{12d}k^{-d}+O(k^{-d-1})$ telescopes to $\zeta(-1/d)$, locking the orientation to $2\pi\zeta(-1/d)$.
+Under a second-order hypothesis~(H) (equidistributed, pairwise uncorrelated remainders; stationary drive uncorrelated with them), the quantization error $e_k = c_k - u_k$ has spectrum $(b^2+1-2b\cos\omega)/12$, and $b=1$ is uniquely Class-I hyperuniform. (H) is unproved for arithmetic drives such as $\{\sqrt{p_k}\}$, where it is tested empirically. Polygon growth rates $\Theta(N^{(d\mp1)/(2d)})$ are heuristic.
 \end{abstract}
 
 \maketitle
@@ -75,6 +69,41 @@ Building on Papers~1 and~6~\cite{LP26,LP26f}, we investigate coupled root remain
 \end{enumerate}
 
 Both questions admit complete, exact answers proved in Parts~I and~II below. Every exact theorem, polynomial identity, interval certificate, and empirical diagnostic in this manuscript is independently verified by the pure-stdlib plus \texttt{ceexp}~\cite{LP26sw} script \nolinkurl{papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py} (zero external numerical dependencies, runtime $\approx 10$--$11\,\mathrm{s}$ on a laptop CPU).
+
+\medskip
+\noindent\textbf{Main results.}
+\begin{enumerate}
+  \item[(R1)] (Theorem~\ref{thm:duality}) Exact retrospective contractive duality~\eqref{eq:retro} for $b \ge 2$, the generating identity~\eqref{eq:gen-id}, injectivity in $r_0$ with Lyapunov exponent $\ln b$, and dynamical uniqueness.
+  \item[(R2)] (Theorems~\ref{thm:sigmadelta}, \ref{thm:hyperuniformity}) Under hypothesis~(H) of Theorem~\ref{thm:sigmadelta}: the spectrum~\eqref{eq:psd}, the autocorrelation~\eqref{eq:gen-rho}, and the window-variance law~\eqref{eq:winvar}, which isolates $b = 1$ as Class-I hyperuniform.
+  \item[(R3)] (Theorem~\ref{thm:trichotomy}) Exact minimal period $M_d$, the Korselt--Carmichael regularity law for even $d$, and $Z_{\mathrm{cyc}}^{(d)} \neq 0$ for every odd $d \ge 3$.
+  \item[(R4)] (Theorem~\ref{thm:zeta-lock}) The block error~\eqref{eq:eps-asymp} and the $\zeta(-1/d)$ phase lock~\eqref{eq:zeta-lock}.
+\end{enumerate}
+
+\noindent\textbf{Further results.} Theorem~\ref{thm:hyperuniformity}(1) gives the unconditional Model~A bound $\sum_{k \le N}(c_k - u_k) \in (-1,1)$. Proposition~\ref{prop:lambda2} certifies $\Lambda_2(\PP)$ by \texttt{ceexp} interval arithmetic. Remark~\ref{rem:float64-trap} documents a $53$-bit \texttt{float64} collapse on $\{k\varphi^{-1}\}$ at $b = 2$ (a computational demonstration; Table~\ref{tab:sigmadelta} is empirical). Theorem~\ref{thm:block-poly} gives the exact block polynomial and the congruence $\Phi_d(m) \equiv -m^{d+1}/(d+1) - m/2 \pmod 1$. Propositions~\ref{prop:zcyc-nonvanishing} and~\ref{prop:zcyc-closed-form} give the non-vanishing of $Z_{\mathrm{cyc}}^{(d)}$ and the closed forms $\sqrt{q}$ ($d = 2q-1$) and $2\sin(\pi/2^a)$ ($d = 2^a-1$), with \texttt{ceexp.algebraic} certificates for $d = 3, 5, 7$. The envelope growth $\Theta(N^{(d-1)/(2d)})$ (even $d$) and $\Theta(N^{(d+1)/(2d)})$ (odd $d$) in Theorem~\ref{thm:trichotomy} is heuristic.
+
+\begin{table}[ht]
+\centering
+\caption{Status of results.}\label{tab:status}
+\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{8.0cm}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:duality} & Proved & Telescoping proof; exact \texttt{Fraction} checks in \texttt{verify\_paper9.py} \\
+Thm.~\ref{thm:sigmadelta}, Thm.~\ref{thm:hyperuniformity}(2) & Proved (conditional on (H)) & Second-order computation under (H); (H) unproved for $b \ge 2$ and for arithmetic drives \\
+Table~\ref{tab:sigmadelta} & Empirical [emp] & $N = 100{,}000$, $N_{\mathrm{fft}} = 65{,}536$; $R = 1{,}000$ windows at $L = 100$ \\
+Thm.~\ref{thm:hyperuniformity}(1) & Proved & Direct telescoping, no hypothesis on $(u_k)$ \\
+Prop.~\ref{prop:lambda2} & Certified computation & \texttt{ceexp} interval certificates, $M = 300$ primes \\
+Rem.~\ref{rem:float64-trap} & Empirical [emp] & Single-run demonstration, exact-integer chain vs.\ \texttt{float64}, $N_{\mathrm{fft}} = 65{,}536$; not a certified result \\
+Thm.~\ref{thm:block-poly} & Proved & Exact Euler--Maclaurin polynomial identity \\
+Thm.~\ref{thm:trichotomy}(1), (2) regularity, (3) non-vanishing; Props.~\ref{prop:zcyc-nonvanishing}, \ref{prop:zcyc-closed-form} & Proved & CRT and Lifting-the-Exponent proofs; sweeps $2 \le d \le 60$ and $3 \le d \le 2001$ ($1{,}629$ local factors); $d = 560$ \\
+Algebraic certificates of $|Z_{\mathrm{cyc}}^{(d)}|$, $d = 3,5,7$ & Certified computation & \texttt{ceexp.algebraic}, $256$-bit isolating precision \\
+Thm.~\ref{thm:trichotomy}, envelope growth $\Theta(N^{(d\mp1)/(2d)})$ & Heuristic (tagged \texttt{[Heur./Asymp.]}; not proved) & Fresnel-arm scaling argument; Table~\ref{tab:stars} verified for $d = 2,\dots,5$ \\
+Thm.~\ref{thm:zeta-lock} & Proved & Euler--Maclaurin summation; real-axis constant $\zeta(-1/d)$, unrelated to critical-strip zeros \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \part{Retrospective Sigma--Delta Duality and Class-I Hyperuniformity}
 
