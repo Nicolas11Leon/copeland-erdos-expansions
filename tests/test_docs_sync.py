@@ -310,6 +310,19 @@ class TestDocsSync(unittest.TestCase):
         API_DOC.is_file() and PAPERS_INDEX.is_file(),
         "Requires full repository checkout",
     )
+    def test_api_reference_names_current_release(self) -> None:
+        """docs/api.md states the release line it documents: the X.Y.Z base of ceexp.__version__."""
+        match = re.match(r"\d+\.\d+\.\d+", ceexp.__version__)
+        self.assertIsNotNone(match)
+        assert match is not None
+        release = match.group(0)
+        text = API_DOC.read_text(encoding="utf-8")
+        self.assertTrue(
+            text.startswith(f"# `ceexp` API Reference (`v{release}`)"),
+            f"docs/api.md title must name v{release}",
+        )
+        self.assertIn(f'- `ceexp.__version__: str` (`"{release}"`)', text)
+
     def test_papers_index_and_readme_sync(self) -> None:
         parsed = _parse_simple_yaml(PAPERS_INDEX.read_text(encoding="utf-8"))
         raw_entries = parsed.get("papers", parsed) if isinstance(parsed, dict) else parsed
