@@ -249,6 +249,34 @@ def _extract_doc_signature_params(doc_text: str, func_name: str) -> list[str]:
     return names
 
 
+def _normalize_title(text: str) -> str:
+    """Normalize a LaTeX or YAML title to lowercase ASCII words for comparison."""
+    import unicodedata
+
+    text = re.sub(r"\\texorpdfstring\{((?:[^{}]|\{[^{}]*\})*)\}\{[^{}]*\}", r"\1", text)
+    text = re.sub(r"\\[\"'`^~=.]", "", text)
+    text = re.sub(r"\\[a-zA-Z]+", " ", text)
+    text = text.replace("{", "").replace("}", "")
+    text = re.sub(r"\\(.)", r"\1", text)
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
+
+
+def _first_braced(text: str, start: int) -> str:
+    """Return the content of the balanced brace group opening at text[start]."""
+    assert text[start] == "{"
+    depth = 0
+    for pos in range(start, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1 : pos]
+    raise ValueError("unbalanced braces")
+
+
 class TestDocsSync(unittest.TestCase):
     @unittest.skipUnless(
         API_DOC.is_file(),
@@ -348,6 +376,47 @@ class TestDocsSync(unittest.TestCase):
                         readme_text,
                         f"{pid} verifier missing from README.md: {rel}",
                     )
+
+    def test_self_citation_keys_match_index_titles(self) -> None:
+        """Every LP26* key cites the manuscript that papers/INDEX.yaml assigns to it."""
+        parsed = _parse_simple_yaml(PAPERS_INDEX.read_text(encoding="utf-8"))
+        raw_entries = parsed.get("papers", parsed) if isinstance(parsed, dict) else parsed
+        self.assertIsInstance(raw_entries, list)
+        titles = {
+            str(entry["bibkey"]): _normalize_title(str(entry["title"]))
+            for entry in raw_entries
+            if isinstance(entry, dict) and entry.get("bibkey")
+        }
+        self.assertEqual(len(titles), 14)
+
+        bib_text = (REPO_ROOT / "refs" / "self.bib").read_text(encoding="utf-8")
+        bib_titles: dict[str, str] = {}
+        for match in re.finditer(r"@\w+\{(LP26[a-z]*),", bib_text):
+            body = bib_text[match.end() :]
+            tpos = re.search(r"\btitle\s*=\s*", body)
+            assert tpos is not None
+            bib_titles[match.group(1)] = _normalize_title(_first_braced(body, tpos.end()))
+        self.assertEqual(set(bib_titles), set(titles), "refs/self.bib must list every index key")
+        for key, title in titles.items():
+            self.assertEqual(bib_titles[key], title, f"refs/self.bib {key} title differs from papers/INDEX.yaml")
+
+        tex_files = [REPO_ROOT / "paper" / "expansions-copeland-erdos.tex"]
+        tex_files += sorted(REPO_ROOT.glob("paper[2-9]/*.tex")) + sorted(REPO_ROOT.glob("papers/*/*.tex"))
+        checked = 0
+        for tex in tex_files:
+            text = tex.read_text(encoding="utf-8")
+            for match in re.finditer(r"\\bibitem(?:\[[^\]]*\])?\{(LP26[a-z]*)\}", text):
+                key = match.group(1)
+                if key not in titles:
+                    continue
+                end = text.find("\\bibitem", match.end())
+                block = text[match.end() : end if end != -1 else len(text)]
+                emph = block.find("\\emph{")
+                self.assertNotEqual(emph, -1, f"{tex.name}: {key} has no \\emph title")
+                cited = _normalize_title(_first_braced(block, emph + len("\\emph")))
+                self.assertEqual(cited, titles[key], f"{tex.name}: {key} cites another manuscript's title")
+                checked += 1
+        self.assertGreater(checked, 20)
 
 
 if __name__ == "__main__":

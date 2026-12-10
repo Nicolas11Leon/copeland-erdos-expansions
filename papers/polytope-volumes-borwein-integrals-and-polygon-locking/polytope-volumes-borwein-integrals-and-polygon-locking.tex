@@ -446,7 +446,7 @@ A classical pitfall in experimental number theory and pseudorandomness testing i
 and summing over $k = 1, \dots, N-1$ yields~\eqref{eq:vdisk} with zero remainder. When the sample moments converge, $\E_N^{\mathrm{tr}}[X^2] = \E_N[X^2] + O(N^{-1})$ and $\mathrm{MSSD}_N = 2(1 - \rho_1)\Var_N(X) + O(N^{-1})$, giving $\E_N[X^2] - \frac{1}{3}(1 - \rho_1)\Var_N(X) + O(N^{-1})$. Specifically:
 \begin{itemize}
   \item $N_2^{(-1)}(p) = \frac{p+1}{2p} \to \frac{1}{2}$ has $\E[X^2] = 1/4$, $\Var(X) = 0 \implies V_{\mathrm{disk}}/\pi \to 1/4$.
-  \item I.i.d.\ $\mathrm{Uniform}[0, 1)$ has $\E[X^2] = 1/3$, $\Var(X) = 1/12$, $\rho_1 = 0 \implies V_{\mathrm{disk}}/\pi \to 11/36$. For $\{\sqrt{a_k^{\mathrm{Ach}}}\}$, companion prime-gap work~\cite{LP26h} proves $1$D equidistribution ($\E[X^2]=1/3, \Var(X)=1/12$), while $\rho_1 \to 0$ remains empirical ($V_{\mathrm{disk}}/\pi \approx 0.3055$ at $N=1{,}000$).
+  \item I.i.d.\ $\mathrm{Uniform}[0, 1)$ has $\E[X^2] = 1/3$, $\Var(X) = 1/12$, $\rho_1 = 0 \implies V_{\mathrm{disk}}/\pi \to 11/36$. For $\{\sqrt{a_k^{\mathrm{Ach}}}\}$, companion prime-gap work~\cite{LP26m} proves $1$D equidistribution ($\E[X^2]=1/3, \Var(X)=1/12$), while $\rho_1 \to 0$ remains empirical ($V_{\mathrm{disk}}/\pi \approx 0.3055$ at $N=1{,}000$).
   \item $N_2^{(1/2)}(p)$ concentrates on $\{0, 1\}$ with equal probabilities $1/2$ by Dirichlet's theorem, so $\E[X^2] = 1/2$, $\Var(X) = 1/4$, and whenever $\rho_1 = \lim \rho_1(N)$ exists, $V_{\mathrm{disk}}/\pi \to \frac{1}{2} - \frac{1-\rho_1}{12} = \frac{5+\rho_1}{12}$.
 \end{itemize}
 
@@ -550,7 +550,7 @@ Let $a(n) := \frac{n}{2\pi}\sin(2\pi/n)$ for $n \ge 3$, and set $\varepsilon(n) 
 \end{equation}
 
 \begin{proof}[Proof of Theorem~\ref{thm:polygon}]
-Following the telescopic phase-slip identity developed for Model~A remainder chains~\cite{LP26f} (and its companion prime-gap sequel~\cite{LP26h}), iterating $r_k + c_k = r_{k-1} + a_k$ from $r_0 = 0$ gives $\sum_{k=1}^N c_k = \lfloor \sum_{k=1}^N a_k \rfloor$, so $Z(N) := \#\{1 \le k \le N : c_k = 0\}$ obeys
+Following the telescopic phase-slip identity developed for Model~A remainder chains~\cite{LP26f} (and its companion prime-gap sequel~\cite{LP26m}), iterating $r_k + c_k = r_{k-1} + a_k$ from $r_0 = 0$ gives $\sum_{k=1}^N c_k = \lfloor \sum_{k=1}^N a_k \rfloor$, so $Z(N) := \#\{1 \le k \le N : c_k = 0\}$ obeys
 \[
   Z(N) = N - \left\lfloor N - \sum_{k=1}^{N} \varepsilon(n_k) \right\rfloor = \left\lceil \sum_{k=1}^{N} \varepsilon(n_k) \right\rceil
 \]
@@ -702,7 +702,7 @@ N.~Le\'on Parra,
 \emph{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
 preprint, 2026.
 
-\bibitem{LP26h}
+\bibitem{LP26m}
 N.~Le\'on Parra,
 \emph{Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers},
 preprint, 2026.
