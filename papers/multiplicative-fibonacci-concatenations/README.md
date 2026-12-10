@@ -46,5 +46,5 @@ python3 scripts/bibcheck.py --online papers/multiplicative-fibonacci-concatenati
 ## Artifact Digests
 
 - `ceexp` version: `1.7.0`
-- `paper11_certificates.json` SHA-256: `48fda13d836c8f2d375367fb926934666a59eed31ad13b5816ec97c822028b71`
+- `paper11_certificates.json` SHA-256: `03c2acb219fb0c159dac50d7771a26e90788deb04c727c7b5445046a709cf2e7`
 - Compiled `multiplicative-fibonacci-concatenations.pdf` (23 pages): build artifact (not committed; hash depends on TeX distribution)

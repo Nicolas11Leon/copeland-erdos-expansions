@@ -626,7 +626,7 @@
       "terms_sha256": "17e427c7a0e5ad9717e19a2367e9c6c7d05c42723dbcee2eb1bb95f6ab502c22"
     }
   ],
-  "ceexp_version": "1.7.0",
+  "ceexp_version": "1.8.0.dev0",
   "global_extrema_b2_50k": {
     "limit": 50000,
     "max": {
