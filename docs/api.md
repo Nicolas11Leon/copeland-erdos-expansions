@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v1.7.0`)
+# `ceexp` API Reference (`v2.0.0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, exact minimal-polynomial algebraic root certification, generalized Oppenheim schemes, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
 
 Package metadata:
-- `ceexp.__version__: str` (`"1.7.0"`)
+- `ceexp.__version__: str` (`"2.0.0"`)
 
 Guarantee legend used throughout this reference:
 - **Certified:** mathematically proved over the full input interval / bounds (zero unverified truncation or heuristic approximation).
@@ -35,7 +35,8 @@ flowchart LR
 [1. Exact Rational]  0 <= lo <= hi (Fraction / decimal / base-b interval)
         |
         v
-[2. Interval-Certified]  certified_interval / certify_* -> ExpansionCertificate (schema v2)
+[2. Interval-Certified]  certified_interval -> list[int] (certified prefix terms)
+        |                  certify_* -> ExpansionCertificate (schema v2)
         |                  verify_certificate(..., strict_maximal=True) -> status == "OK"
         v
 [3. Dual-Backend Parity] default (gmpy2)  === bit-for-bit ===  force_stdlib() (pure Python)
@@ -221,6 +222,7 @@ Unified exact point and interval-certified engine for generalized Oppenheim maps
 - `primes_up_to(limit: int) -> list[int]` — **Guarantee:** Exact. Sieve of Eratosthenes. Example: `ceexp.primes_up_to(20)`
 - `int_from_base_digits(digits: Sequence[int], base: int) -> int` — **Guarantee:** Exact. Divide-and-conquer base-`b` to `int`. Example: `ceexp.int_from_base_digits([1, 0, 1], 2)`
 - `int_from_digits(digits: str) -> int` / `int_to_digits(n: int) -> str` — **Guarantee:** Exact. Thread-safe divide-and-conquer conversions without mutating global limits. Example: `ceexp.int_from_digits("2357")`
+- `ceexp.constant.unlimited_int_digits()` — **Deprecated** context manager kept for 1.x compatibility (not re-exported at top level). **Guarantee:** Exact *(performs no arithmetic)*. It is the only `ceexp` entry point that changes the process-global int/str limit: it emits `DeprecationWarning`, calls `sys.set_int_max_str_digits(0)` inside the `with` block and restores the previous limit on exit, also on exceptions. Not thread-safe; no library code path calls it. Use `int_from_digits` / `int_to_digits` instead.
 
 ## Formal Laurent Branching Engine (`ceexp.laurent`)
 

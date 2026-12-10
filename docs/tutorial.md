@@ -1,6 +1,6 @@
 # `ceexp` Tutorial: Certified Expansions in 4 Runnable Cases
 
-This tutorial walks through the four core certification workflows in `ceexp` (`v1.7.0` / `1.8.0`). Every Python snippet below is self-contained and executable directly with `python3` (requires Python `>= 3.11`; optional `gmpy2` accelerates large inputs without changing outputs or SHA-256 digests).
+This tutorial walks through the four core certification workflows in `ceexp` (`v1.7.0` / `2.0.0`). Every Python snippet below is self-contained and executable directly with `python3` (requires Python `>= 3.11`; optional `gmpy2` accelerates large inputs without changing outputs or SHA-256 digests).
 
 ---
 

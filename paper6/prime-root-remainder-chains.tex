@@ -108,9 +108,8 @@ conventions implemented in \texttt{ceexp}~\cite{LP26}:
     $I_2 = [1/2, 1]$).
 \end{itemize}
 
-To uphold strict scientific transparency, every proved algebraic or analytic statement is labeled
-as a Theorem, Proposition, or Corollary with a complete proof verified in exact integer or rational
-arithmetic, while finite-sample statistical quantities ($N = 50{,}000$ for primes, naturals, evens,
+Theorems, propositions, and corollaries give the algebraic and analytic proofs. The accompanying
+program checks finite instances and arithmetic certificates exactly. Finite-sample statistical quantities ($N = 50{,}000$ for primes, naturals, evens,
 odds, and Model~A cube roots; $N = 10{,}000$ for Model~B cube roots; $N = 5{,}000$ for Fibonacci
 and Lucas; $N = 2{,}000$ for $k$-bonacci) are explicitly tagged \texttt{[emp]}.
 
@@ -138,7 +137,7 @@ Result & Status & Evidence \\
 \midrule
 Thm.~\ref{thm:UC} (five maps for $\U_C$) & Proved & Exact algebra; $\Luroth$ digits via Thm.~\ref{thm:uc-dichotomy}. \\
 Thm.~\ref{thm:uc-dichotomy} (Laurent dichotomy) & Proved & Formal Laurent series in $t=1/C$; explicit $C_0(k,r)$. \\
-Cor.~\ref{cor:uc-a8-a9} ($a_7,a_8,a_9$ laws) & Proved ($C\ge C_0$); certified computation (exceptions, $C\le 5{,}000$) & Exact series; thresholds checked without floating point in \texttt{verify\_paper6.py}. \\
+Cor.~\ref{cor:uc-a8-a9} ($a_7,a_8,a_9$ laws) & Proved (uniform sign certificates on the infinite tails; exact evaluation below them) & Polynomial certificates for $C\ge 26$, $71$, $667$, recomputed in \texttt{verify\_paper6.py}. \\
 Thm.~\ref{thm:rd} (Richaud--Degert $\pm r$) & Proved & Direct rationalization and Thm.~\ref{thm:UC}. \\
 Cor.~\ref{cor:m2plus4} ($m^2+4$, odd $m$) & Proved & Thm.~\ref{thm:UC}(3) and a direct $\CF$ computation. \\
 Thm.~\ref{thm:reflected}(1), (3) (Engel $2$-adic law, L\"uroth trap) & Proved & Exact quadratic-field computation. \\
@@ -568,13 +567,29 @@ Applying Theorem~\ref{thm:uc-dichotomy} to the four branches of Theorem~\ref{thm
 
 \begin{proof}
 Exact series substitution in $\Q((t))$ gives $1/x_5(t)$ for $C \equiv 1 \pmod 3$ and $1/x_6(t)$ for
-$C \equiv 0 \pmod 3$, as well as $x_6(t) = 1 - \frac{5}{4}t + O(t^2)$ ($C \equiv 2 \pmod 6$) and
-$x_6(t) = 1 - \frac{9}{4}t + O(t^2)$ ($C \equiv 5 \pmod 6$). Evaluating the exact fractional remainder
-of $a_6$ modulo $24$ for $C \equiv 1 \pmod 3$ shows $x_6(t)$ stays strictly inside the open interior of
-each cylinder for $a_7, a_8, a_9$, with the single $O(1/C)$ boundary crossing in $C \equiv 19 \pmod{24}$
-occurring sharply between $C = 643$ and $C = 667$. All threshold boundaries ($C \le 5{,}000$) are
-verified independently without floating-point arithmetic in \texttt{tests/test\_p6\_units\_dichotomy.py}
-and \texttt{verify\_paper6.py}.
+$C \equiv 0 \pmod 3$. Since $u = 1/(C - u)$ with $0 < u < 1$, we have $0 < u < 1/(C-1)$, so a tail
+$C \ge c_0$ is covered by $0 < u < 1/(c_0 - 1)$. All certificates below start from the exact
+polynomial identities for $x_5$ in the proof of Theorem~\ref{thm:UC}(5).
+
+\emph{Branches $C \equiv 2, 5 \pmod 6$.} From those identities, $x_6 = 2x_5 - 1 = 1 - \frac{5}{2}u + O(u^2)$
+for $C \equiv 2 \pmod 6$ (where $a_6 = 2$), and $x_6 = 6x_5 - 2 = 1 - \frac{17}{2}u + O(u^2)$ for
+$C \equiv 5 \pmod 6$ (where $a_6 = 3$); as $u = t + O(t^3)$ these read $x_6 = 1 - \frac{5}{2}t + O(t^2)$ and
+$x_6 = 1 - \frac{17}{2}t + O(t^2)$. Both $8x_6 - 7$ and $1 - x_6$ are polynomials $P(u)$ of some degree $m$, and
+for $s = 25$ (resp.\ $s = 70$) every coefficient of $(s + z)^m P\bigl(1/(s+z)\bigr)$ is nonnegative with
+positive constant term. Hence $\frac{7}{8} < x_6 < 1$ for all $C \ge 26$ (resp.\ $C \ge 71$), and three
+L\"uroth steps $x \mapsto 2x - 1$ give $(a_7, a_8, a_9) = (2, 2, 2)$. The finitely many smaller $C$ are
+evaluated exactly in $\Q(\sqrt{C^2-4})$, which yields the listed exceptions.
+
+\emph{Branch $C \equiv 1 \pmod 3$.} On each class $C \equiv r \pmod{24}$ the digit $a_6 = \lceil A(C) \rceil$
+is a polynomial in $C$, so $x_6$, $x_7$, $x_8$ are polynomials in $u$. For each tabulated digit $d$ the
+conditions $d\,x - 1 > 0$ and $1 - (d-1)x > 0$ are polynomial inequalities $P(u) > 0$, and for $s = 666$
+every coefficient of $(s + z)^m P\bigl(1/(s+z)\bigr)$ is nonnegative with positive constant term. This
+proves the whole table for all $C \ge 667$ (all $48$ inequalities), including $a_9 = 2$ in the class
+$C \equiv 19 \pmod{24}$. For $4 \le C < 667$, exact evaluation in $\Q(\sqrt{C^2-4})$ recovers the six
+listed exceptions and the value $a_9 = 3$ for $19 \le C \le 643$ in the class $C \equiv 19 \pmod{24}$.
+These certificates are recomputed in exact rational arithmetic by \texttt{verify\_paper6.py}
+(function \texttt{verify\_corollary\_uc\_a7\_a9\_uniform\_certificates}); the finite ranges are also
+checked in \texttt{tests/test\_p6\_units\_dichotomy.py}.
 \end{proof}
 
 % ===========================================================================

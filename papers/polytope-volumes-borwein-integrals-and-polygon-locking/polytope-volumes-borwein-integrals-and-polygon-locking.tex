@@ -57,7 +57,7 @@
 We compactify arithmetic sequences into $[0, 1)^d$ and prove three sets of results.
 (1) The limiting Legendre polytope $\mathcal{P}(\mathbf{b})$ of $\mathbf{N}_{\mathbf{b}}^{(1/2)}(p)$ is a binary linear code polytope, with exact volume $1 - 2^{s-1}/s!$ in codimension one ($\CUT(C_s)$) and $k!/(2k+1)!!$ for hub-joins $\CUT(K_{1,1,k})$ under $\F_2$-independence.
 (2) The Borwein sinc integral equals $\pi/2$ for every truncation whenever $\sum 1/a_k \le 1$ (powerful, Achilles, square, factorial sequences, among others), while exact rational breakdowns occur for primes, semiprimes, and $3$-almost primes.
-(3) If $\sum n_k^{-2} < \infty$ and $\Dpoly \notin \Z$, Model~A has exactly $\lceil \Dpoly \rceil$ phase slips ($2$ on odd primes, $3$ on $\Z_{\ge 3}$, $1$ on semiprimes and squares), with constants certified via \texttt{ceexp}.
+(3) For all increasing integers $n_k \ge 3$, Model~A has exactly $\lceil \Dpoly \rceil \in \{1, 2, 3\}$ phase slips ($1$ on squares, $2$ on odd primes, $3$ on $\Z_{\ge 3}$), with constants certified via \texttt{ceexp}.
 Exact disk-volume and Weyl carry laws are also proved; $V_{\mathrm{disk}}/\pi \to 5/12$ for $N_2^{(1/2)}(p)$ is conditional, and the Achilles value $11/36$ is empirical.
 \end{abstract}
 
@@ -210,7 +210,7 @@ The next theorem elevates both linear and quadratic Weyl rotations in our diagno
 For $n \ge 3$, the regular $n$-gon inscribed in the unit circle has area $A_{\mathrm{poly}}(n) = \frac{n}{2}\sin(2\pi/n) \in (0, \pi)$, so its normalized ratio $a(n) := \frac{n}{2\pi}\sin(2\pi/n) \in (0, 1)$ satisfies $1 - a(n) = \frac{2\pi^2}{3n^2} + O(n^{-4})$. In contrast to $\{\sqrt{p_n p_{n+1}}\}$, whose Model~A carry chain achieves asymptotic $100\%$ locking yet suffers infinitely many phase slips $Z(N) \gg (\log p_N)^2$ (as shown in the companion prime-gap study building on~\cite{LP26f}), the summable polygon deficit produces \emph{eternal locking after a finite, exact number of slips}.
 
 \begin{theorem}[Eternal Finite-Slip Polygon Locking]\label{thm:polygon}
-Let $(n_k)_{k \ge 1}$ be a strictly increasing sequence of integers $n_k \ge 3$ with $\sum_{k=1}^\infty n_k^{-2} < \infty$, define $a_k := \frac{n_k}{2\pi}\sin(2\pi/n_k) \in (0, 1)$, and set $\Dpoly := \sum_{k=1}^\infty (1 - a_k) < \infty$. If $\Dpoly \notin \Z$, then the total number of Model~A phase slips $Z(\infty) := \#\{k \ge 1 : c_k = 0\}$ is finite and equals $\lceil \Dpoly \rceil$. In particular:
+Let $(n_k)_{k \ge 1}$ be any strictly increasing sequence of integers $n_k \ge 3$, define $a_k := \frac{n_k}{2\pi}\sin(2\pi/n_k) \in (0, 1)$, and set $\Dpoly := \sum_{k=1}^\infty (1 - a_k)$, which converges because $0 < 1 - a_k < \frac{2\pi^2}{3n_k^2}$ and the $n_k$ are distinct. Then the total number of Model~A phase slips $Z(\infty) := \#\{k \ge 1 : c_k = 0\}$ is finite and equals $\lceil \Dpoly \rceil$, also when $\Dpoly \in \Z$. Moreover $\Dpoly < \frac{8\pi^2}{27} < \frac{3872}{1323} < 3$, so $1 \le Z(\infty) \le 3$ for every such sequence, and items~(1)--(3) attain all three values. In particular:
 \begin{enumerate}
   \item For odd primes ($n_k = p_{k+1} \ge 3$),
   \begin{equation}\label{eq:dpoly-primes}
@@ -226,7 +226,7 @@ Let $(n_k)_{k \ge 1}$ be a strictly increasing sequence of integers $n_k \ge 3$ 
     = 2.360971302341275164\ldots \in (2, 3),
   \]
   yielding \emph{exactly three slips forever}, at $n \in \{3, 5, 18\}$ ($k \in \{1, 3, 16\}$).
-  \item For semiprimes ($s_k \ge 4$), $\Dpoly(\mathcal{A}^{(2)}) = 0.864473\ldots \in [0.864472, 0.864475] \subset (0, 1)$; for perfect squares ($n_k = (k+1)^2 \ge 4$), $\Dpoly(\square_{\ge 4}) = \sum_{m=1}^{\infty} \frac{(-1)^{m-1}(2\pi)^{2m}}{(2m+1)!}(\zeta(4m)-1) = 0.491613170559059202\ldots < 1$. Both families experience \emph{exactly one slip forever} (at $k = 1$, $n_1 = 4$) and lock at $c_k = 1$ for every $k \ge 2$.
+  \item For semiprimes ($s_k \ge 4$), $\Dpoly(\mathcal{A}^{(2)}) \in [0.864472, 0.864475] \subset (0, 1)$; for perfect squares ($n_k = (k+1)^2 \ge 4$), $\Dpoly(\square_{\ge 4}) = \sum_{m=1}^{\infty} \frac{(-1)^{m-1}(2\pi)^{2m}}{(2m+1)!}(\zeta(4m)-1) = 0.491613170559059202\ldots < 1$. Both families experience \emph{exactly one slip forever} (at $k = 1$, $n_1 = 4$) and lock at $c_k = 1$ for every $k \ge 2$.
 \end{enumerate}
 \end{theorem}
 
@@ -234,7 +234,7 @@ Let $(n_k)_{k \ge 1}$ be a strictly increasing sequence of integers $n_k \ge 3$ 
 \begin{enumerate}
   \item Exact volumes of the $\F_2$-subspace corner polytopes: demihypercubes $1 - 2^{s-1}/s!$, block products, and hub-joins $k!/(2k+1)!!$ (Theorem~\ref{thm:polytopes}).
   \item Exact arithmetic Borwein breakdowns and the eternal non-breaking theorem for $\sum 1/a_k \le 1$ (Theorem~\ref{thm:borwein}).
-  \item Eternal finite-slip Model~A phase-locking of inscribed polygons, with exactly $\lceil \Dpoly \rceil$ slips (Theorem~\ref{thm:polygon}).
+  \item Eternal finite-slip Model~A phase-locking of inscribed polygons, with exactly $\lceil \Dpoly \rceil \in \{1, 2, 3\}$ slips for every strictly increasing sequence of integers $n_k \ge 3$; all three values occur (Theorem~\ref{thm:polygon}).
   \item The exact disk-volume--MSSD identity and the exact carry autocorrelation laws, including linear and quadratic Weyl sequences (Theorems~\ref{thm:antirandom} and~\ref{thm:weyl-carry}).
 \end{enumerate}
 
@@ -256,7 +256,7 @@ Theorem~\ref{thm:borwein}(1): finite breakdowns (primes, odd primes, semiprimes,
 Theorem~\ref{thm:borwein}(2): eternal non-breaking for $\sum 1/a_k \le 1$ & Proved & Dominated convergence; reciprocal sums by Euler products and rigorous brackets \\
 Theorem~\ref{thm:antirandom}: exact $V_{\mathrm{disk}}$ identity, $1/4$, $11/36$ (i.i.d.), $\rho_1(c) = -1/3$ & Proved & Exact MSSD identity; Holte, Levene--Wolfowitz \\
 Theorem~\ref{thm:weyl-carry}: $\{k\alpha\}$ and $\{k^2\alpha\}$ laws & Proved & $2$D/$3$D Weyl equidistribution and~\eqref{eq:rho1-general} \\
-Theorem~\ref{thm:polygon}: eternal finite-slip locking ($2$/$3$/$1$ slips) & Proved (given the certified values of $\Dpoly$) & Exact Taylor series, tail bound $\frac{2\pi^2}{3p}$; $\Dpoly$ certified to $\ge 186$ digits \\
+Theorem~\ref{thm:polygon}: eternal finite-slip locking, $1 \le Z(\infty) \le 3$ ($2$/$3$/$1$ slips) & Proved & Telescoping identity; exact rational Taylor and $\pi$ bounds, tail bound $\frac{2\pi^2}{3M}$; $\Dpoly$ also certified to $\ge 186$ digits \\
 $V_{\mathrm{disk}}/\pi \to 5/12$ for $N_2^{(1/2)}(p)$ & Proved (conditional on lag-$1$ uncorrelatedness of primes mod $8$) & Hardy--Littlewood-type hypothesis \\
 Lemke Oliver--Soundararajan bias on $N_2^{(1/2)}(p)$ & Empirical [emp] & $N \in \{2{,}000;\, 50{,}000;\, 100{,}000\}$ odd primes \\
 $V_{\mathrm{disk}}/\pi \approx 11/36$ for $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ & Empirical [emp] & $N = 1{,}000$ ($0.3055$); $1$D equidistribution proved, $\rho_1 \to 0$ open \\
@@ -446,7 +446,7 @@ A classical pitfall in experimental number theory and pseudorandomness testing i
 and summing over $k = 1, \dots, N-1$ yields~\eqref{eq:vdisk} with zero remainder. When the sample moments converge, $\E_N^{\mathrm{tr}}[X^2] = \E_N[X^2] + O(N^{-1})$ and $\mathrm{MSSD}_N = 2(1 - \rho_1)\Var_N(X) + O(N^{-1})$, giving $\E_N[X^2] - \frac{1}{3}(1 - \rho_1)\Var_N(X) + O(N^{-1})$. Specifically:
 \begin{itemize}
   \item $N_2^{(-1)}(p) = \frac{p+1}{2p} \to \frac{1}{2}$ has $\E[X^2] = 1/4$, $\Var(X) = 0 \implies V_{\mathrm{disk}}/\pi \to 1/4$.
-  \item I.i.d.\ $\mathrm{Uniform}[0, 1)$ has $\E[X^2] = 1/3$, $\Var(X) = 1/12$, $\rho_1 = 0 \implies V_{\mathrm{disk}}/\pi \to 11/36$. For $\{\sqrt{a_k^{\mathrm{Ach}}}\}$, companion prime-gap work~\cite{LP26h} proves $1$D equidistribution ($\E[X^2]=1/3, \Var(X)=1/12$), while $\rho_1 \to 0$ remains empirical ($V_{\mathrm{disk}}/\pi \approx 0.3055$ at $N=1{,}000$).
+  \item I.i.d.\ $\mathrm{Uniform}[0, 1)$ has $\E[X^2] = 1/3$, $\Var(X) = 1/12$, $\rho_1 = 0 \implies V_{\mathrm{disk}}/\pi \to 11/36$. For $\{\sqrt{a_k^{\mathrm{Ach}}}\}$, companion prime-gap work~\cite{LP26m} proves $1$D equidistribution ($\E[X^2]=1/3, \Var(X)=1/12$), while $\rho_1 \to 0$ remains empirical ($V_{\mathrm{disk}}/\pi \approx 0.3055$ at $N=1{,}000$).
   \item $N_2^{(1/2)}(p)$ concentrates on $\{0, 1\}$ with equal probabilities $1/2$ by Dirichlet's theorem, so $\E[X^2] = 1/2$, $\Var(X) = 1/4$, and whenever $\rho_1 = \lim \rho_1(N)$ exists, $V_{\mathrm{disk}}/\pi \to \frac{1}{2} - \frac{1-\rho_1}{12} = \frac{5+\rho_1}{12}$.
 \end{itemize}
 
@@ -550,11 +550,20 @@ Let $a(n) := \frac{n}{2\pi}\sin(2\pi/n)$ for $n \ge 3$, and set $\varepsilon(n) 
 \end{equation}
 
 \begin{proof}[Proof of Theorem~\ref{thm:polygon}]
-Following the telescopic phase-slip identity developed for Model~A remainder chains~\cite{LP26f} (and its companion prime-gap sequel~\cite{LP26h}), iterating $r_k + c_k = r_{k-1} + a_k$ from $r_0 = 0$ gives $\sum_{k=1}^N c_k = \lfloor \sum_{k=1}^N a_k \rfloor$, so $Z(N) := \#\{1 \le k \le N : c_k = 0\}$ obeys
+Following the telescopic phase-slip identity developed for Model~A remainder chains~\cite{LP26f} (and its companion prime-gap sequel~\cite{LP26m}), iterating $r_k + c_k = r_{k-1} + a_k$ from $r_0 = 0$ gives $\sum_{k=1}^N c_k = \lfloor \sum_{k=1}^N a_k \rfloor$, so $Z(N) := \#\{1 \le k \le N : c_k = 0\}$ obeys
 \[
   Z(N) = N - \left\lfloor N - \sum_{k=1}^{N} \varepsilon(n_k) \right\rfloor = \left\lceil \sum_{k=1}^{N} \varepsilon(n_k) \right\rceil
 \]
-whenever $\sum_{k=1}^N \varepsilon(n_k) \notin \Z$ (and $Z(N) \le \lceil \sum_{k=1}^N \varepsilon(n_k) \rceil$ in general since $r_k \in [0, 1)$). If $\Dpoly := \sum_{k=1}^\infty \varepsilon(n_k) < \infty$ and $\Dpoly \notin \Z$, then $\sum_{k=1}^N \varepsilon(n_k)$ increases strictly into $(\lfloor \Dpoly \rfloor, \Dpoly)$, locking $Z(N)$ eternally at $\lceil \Dpoly \rceil$.
+for every $N$: each $c_k \in \{0, 1\}$ because $a_k \in (0, 1)$, and $N - \lfloor N - x \rfloor = \lceil x \rceil$ for every real~$x$, so no non-integrality condition is needed. Write $S_N := \sum_{k=1}^N \varepsilon(n_k)$. As the $n_k$ are distinct integers $\ge 3$, \eqref{eq:poly-taylor} gives
+\begin{align*}
+  \Dpoly = \lim_{N \to \infty} S_N
+  &< \frac{2\pi^2}{3} \sum_{n \ge 3} \frac{1}{n^2}
+   \le \frac{2\pi^2}{3}\Bigl(\frac{1}{9} + \int_3^\infty \frac{dx}{x^2}\Bigr) \\
+  &= \frac{8\pi^2}{27} < \frac{3872}{1323} < 3,
+\end{align*}
+using $\pi < 22/7$. Since $S_N$ increases strictly to $\Dpoly$, we have $S_N < \Dpoly$ for every $N$ and $S_N > \lceil \Dpoly \rceil - 1$ for all large $N$, so $Z(N) = \lceil S_N \rceil = \lceil \Dpoly \rceil$ from some index on, whether or not $\Dpoly \in \Z$. As $\Dpoly \ge \varepsilon(n_1) > 0$, this gives $1 \le Z(\infty) \le 3$. The slips occur exactly at the indices $k$ with $\lceil S_k \rceil > \lceil S_{k-1} \rceil$, where $S_0 := 0$.
+
+\emph{Exact rational certificates.} For $u = 2\pi/n \le 2\pi/3$ the terms of~\eqref{eq:poly-taylor} decrease, so its partial sums with six and with five terms bound $\varepsilon(n)$ from below and from above. We evaluate them in exact rational arithmetic with $103993/33102 < \pi < 355/113$ (checked against a Machin enclosure of~$\pi$) and bound each tail by $\frac{2\pi^2}{3}\sum_{n > M} n^{-2} < \frac{2\pi^2}{3M}$. This certifies the counts and positions of the slips in items~(1)--(3) without floating point: $2.0404 < \Dpoly(\Z_{\ge 3}) < 2.3696$, with crossings of $1$ and $2$ exactly at $n = 5$ and $n = 18$; $1.1541 < \Dpoly(\mathbb{P}_{\ge 3}) < 1.1874$, with the crossing of $1$ at $p = 11$; $\Dpoly(\square_{\ge 4}) < 0.4917$; and $\Dpoly(\mathcal{A}^{(2)}) < 0.8694$. In particular the maximum $Z(\infty) = 3$ is attained without evaluating any constant to high precision.
 
 (1) Summing~\eqref{eq:poly-taylor} over odd primes $p \ge 3$ and interchanging the absolutely convergent double sum yields~\eqref{eq:dpoly-primes}. Truncating at $p_{2001} = 17393$ and bounding the infinite tail via~\eqref{eq:poly-taylor} by
 \[
@@ -565,7 +574,31 @@ whenever $\sum_{k=1}^N \varepsilon(n_k) \notin \Z$ (and $Z(N) \le \lceil \sum_{k
 \]
 encloses $\Dpoly(\mathbb{P}_{\ge 3}) \in [1.159107, 1.159486] \subset (1, 2)$ unconditionally (matching~\eqref{eq:dpoly-primes} to $1.15914256\ldots$). Evaluating the first four odd primes ($p = 3, 5, 7, 11$) locates slip $\#1$ at $k = 1$ ($p = 3$, $\varepsilon(3) = 1 - \frac{3\sqrt{3}}{4\pi} = 0.586503\ldots$) and slip $\#2$ at $k = 4$ ($p = 11$, where the cumulative deficit crosses $1$ from $0.958650\ldots$ to $1.012148\ldots$). Because $r_4 = 0.987852\ldots$ while the remaining infinite tail is $0.146995\ldots$ (and bounded above by $0.14734 < 0.987852$ from the enclosing interval $[1.159107, 1.159486]$), no further slip can ever occur, locking $c_k = 1$ for every $k \ge 5$.
 
-(2)--(3) Summing~\eqref{eq:poly-taylor} over $\Z_{\ge 3}$ and $\square_{\ge 4}$ yields the stated exact zeta series. For semiprimes $s_k \le 3\cdot 10^6$, partial summation gives $0.8644722\ldots$ with tail bounded by $\frac{2\pi^2}{3 \cdot 3\cdot 10^6} < 2.20 \times 10^{-6}$, enclosing $\Dpoly(\mathcal{A}^{(2)}) \in [0.864472, 0.864475] \subset (0, 1)$, so both semiprimes and squares experience a sole slip at $n_1 = 4$.
+(2)--(3) Summing~\eqref{eq:poly-taylor} over $\Z_{\ge 3}$ and $\square_{\ge 4}$ yields the stated exact zeta series. For semiprimes $s_k \le 3\cdot 10^6$, the integer sums $\sum \lfloor 2^{330} s_k^{-2m} \rfloor$ and $\sum \lceil 2^{330} s_k^{-2m} \rceil$ ($1 \le m \le 6$), combined with the same Taylor and $\pi$ bounds, give $0.8644722 < \sum_{s_k \le 3\cdot 10^6} \varepsilon(s_k) < 0.8644725$; the tail is below $\frac{2\pi^2}{3 \cdot 3\cdot 10^6} < 2.20 \times 10^{-6}$, enclosing $\Dpoly(\mathcal{A}^{(2)}) \in [0.864472, 0.864475] \subset (0, 1)$, so both semiprimes and squares experience a sole slip at $n_1 = 4$.
+\end{proof}
+
+\begin{corollary}[Sharp starting side count for one slip]
+Every strictly increasing sequence of polygon side counts starting at $7$
+or above has one slip. The full sequence starting at $6$ has at least two.
+\end{corollary}
+\begin{proof}
+Put $a=2(333/106)$ and $A=2(355/113)$. The alternating expansion gives
+$\varepsilon(n)\le A^2/(6n^2)-a^4/(120n^4)+A^6/(5040n^6)$.
+Using $\zeta(2)=\pi^2/6$ and an integral bound for the last sum gives
+\[
+ \sum_{n\ge7}\varepsilon(n)\le
+ \frac{A^2}{6}\left(\frac{(355/113)^2}{6}-\sum_{n=1}^{6}\frac1{n^2}\right)
+ -\frac{a^4}{120}\sum_{n=7}^{20}\frac1{n^4}
+ +\frac{A^6}{5040}\left(\frac1{7^6}+\frac1{5\cdot7^5}\right)
+ <\frac{249}{250}.
+\]
+For the sequence starting at $6$, the lower Taylor bound and integral comparison give
+\[
+ \sum_{n\ge6}\varepsilon(n)\ge
+ \frac{a^2}{6}\left(\frac1{36}+\frac17\right)
+ -\frac{A^4}{120}\left(\frac1{6^4}+\frac1{3\cdot6^3}\right)>1.
+\]
+Both comparisons of rational numbers are exact. Apply Theorem~\ref{thm:polygon}.
 \end{proof}
 
 \subsection{Prime hyperball volumes, Weyl spiral chirality, and geometric integer feedback}
@@ -610,7 +643,7 @@ The scripts \texttt{verify\_geom\_borwein.py} and \texttt{antirandom\_table.py},
 (vi) bit-for-bit verification of all $20$ \texttt{ceexp} certificates in $12$ entries, at \texttt{strict\_maximal=True}, under both the default and \texttt{force\_stdlib()} backends.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{23}
 \raggedright
@@ -702,7 +735,7 @@ N.~Le\'on Parra,
 \emph{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
 preprint, 2026.
 
-\bibitem{LP26h}
+\bibitem{LP26m}
 N.~Le\'on Parra,
 \emph{Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers},
 preprint, 2026.

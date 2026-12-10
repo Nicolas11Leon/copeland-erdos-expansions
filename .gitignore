@@ -25,3 +25,11 @@ paper2/*.pdf
 # Local exploratory lab and landing page (not part of the package; see docs/auditorias/v8)
 experimentos/
 site/
+
+# Local audit archives / unpacked bundles
+docs/auditorias/*.zip
+docs/auditorias/ceexp-definitiva-local-*/
+docs/auditorias/ceexp-definitiva-local-*.md
+docs/auditorias/ceexp-local-*/
+docs/auditorias/ceexp-local-*.md
+docs/auditorias/2026-12-10-1b00720-superauditoria-qa.md

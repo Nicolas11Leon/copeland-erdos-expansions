@@ -979,6 +979,15 @@ def compute_extended_phase_slip_1e8() -> dict[str, Any]:
     sieve_primes_rest = [p for p in odd_primes if p > 13]
 
     eps1 = 3.0 - math.sqrt(6.0)
+    # Dyadic integer certificate for Z(N) (independent of the binary64 sums below): each deficit
+    # 1 - {sqrt(p q)} lies strictly inside ((S - rho - 1)/S, (S - rho)/S), where
+    # rho = floor(S sqrt(p q)) mod S and S = 2^33 (p q is never a perfect square).
+    z_bits = 33
+    z_scale = 1 << z_bits
+    z_mask = z_scale - 1
+    z_shift = 2 * z_bits
+    isqrt = math.isqrt
+    z_upper = z_scale - (isqrt(6 << z_shift) & z_mask)  # pair (p_1, p_2) = (2, 3)
     # Knuth TwoSum accumulators for sum_eps and C_slip partial sum (106-bit summation)
     se = eps1
     ce = 0.0
@@ -1035,6 +1044,7 @@ def compute_extended_phase_slip_1e8() -> dict[str, Any]:
         if not has_cp:
             for q in compress(range(low_val, high_val + 2, 2), seg):
                 g = q - p_prev
+                z_upper += z_scale - (isqrt((p_prev * q) << z_shift) & z_mask)
                 if g > max_gap:
                     max_gap = g
                 h = g >> 1
@@ -1065,6 +1075,7 @@ def compute_extended_phase_slip_1e8() -> dict[str, Any]:
         else:
             for q in compress(range(low_val, high_val + 2, 2), seg):
                 g = q - p_prev
+                z_upper += z_scale - (isqrt((p_prev * q) << z_shift) & z_mask)
                 if g > max_gap:
                     max_gap = g
                 h = g >> 1
@@ -1098,6 +1109,11 @@ def compute_extended_phase_slip_1e8() -> dict[str, Any]:
                     sig_tot = fsum(sig_chunks) + 0.125 * ss
                     unw_tot = fsum(unw_chunks) + 4.0 * su
                     z_val = math.ceil(eps_tot)
+                    z_lower = z_upper - k
+                    z_cert = -(-z_upper // z_scale)
+                    assert -(-z_lower // z_scale) == z_cert == z_val, (
+                        f"integer certificate does not fix Z at N={k}: {z_lower}, {z_upper}"
+                    )
                     lp2_n = lp * lp
                     dist_int = abs(eps_tot - round(eps_tot))
                     err_bound = 4.0 * (2.0**-53) * eps_tot + 1e-18
@@ -1122,6 +1138,11 @@ def compute_extended_phase_slip_1e8() -> dict[str, Any]:
                         "unweighted_mean_g2_over_log2": round(unw_tot / (k - 1), 3),
                         "C_slip_partial": round(cslip_tot, 6),
                         "C_slip_exact": round(cslip_tot, 10),
+                        "Z_certificate": {
+                            "scale_bits": z_bits,
+                            "lower_num": z_lower,
+                            "upper_num": z_upper,
+                        },
                     }
                     checkpoints_out.append(row)
                     print(
@@ -1157,6 +1178,10 @@ def compute_extended_phase_slip_1e8() -> dict[str, Any]:
         "max_gap": max_gap,
         "max_eps_eval_err_bound": 1e-12,
         "method": "segmented odd-only wheel-15015 bytearray sieve + eq:Z-exact (Knuth TwoSum accumulation)",
+        "Z_certification": (
+            "exact integer dyadic enclosure of sum_eps with S = 2^33 per checkpoint; "
+            "W2_N, Sigma_N, sum_eps decimals and C_slip are binary64 estimates"
+        ),
     }
 
 
@@ -1202,6 +1227,24 @@ def validate_extended_manifest_consistency(
         pillar2_data["unw_mean_100k"], 3
     )
     assert r100k["C_slip_partial"] == round(pillar2_data["c_slip_100k"], 6)
+
+    # Integer certificate of Z(N): recheck the enclosure arithmetic for every checkpoint and
+    # recompute the N = 10^5 numerators from scratch with exact integer square roots.
+    for row in cps:
+        cert = row["Z_certificate"]
+        scale = 1 << cert["scale_bits"]
+        lo_num, hi_num = cert["lower_num"], cert["upper_num"]
+        assert cert["scale_bits"] == 33 and hi_num - lo_num == row["N"]
+        assert -(-lo_num // scale) == -(-hi_num // scale) == row["Z_N"]
+        assert lo_num / scale < row["sum_eps"] < hi_num / scale
+    primes_100k = sieve_primes(1_299_721)
+    assert len(primes_100k) == 100_001
+    shift, mask, scale = 66, (1 << 33) - 1, 1 << 33
+    hi_100k = sum(
+        scale - (math.isqrt((primes_100k[i] * primes_100k[i + 1]) << shift) & mask)
+        for i in range(100_000)
+    )
+    assert hi_100k == cps[0]["Z_certificate"]["upper_num"]
 
     for row in cps:
         assert row["Z_N"] == math.ceil(row["sum_eps"])
@@ -1296,6 +1339,15 @@ def verify_tex_and_readme_sync(
         assert _parse_tex_cell_number(cells[6]) == exp["W2_over_Sigma"]
         assert _parse_tex_cell_number(cells[7]) == exp["unweighted_mean_g2_over_log2"]
         assert _parse_tex_cell_number(cells[8]) == exp["C_slip_partial"]
+
+    # 2b. The prose certificate of Z(10^8) quotes the manifest's integer enclosure verbatim.
+    last_cert = ext_cps[-1]["Z_certificate"]
+    last_scale = 1 << last_cert["scale_bits"]
+    for num in (last_cert["lower_num"], last_cert["upper_num"]):
+        assert f"{num:,}".replace(",", "{,}") in tex_text, f"enclosure numerator {num} missing from .tex"
+    assert Fraction(last_cert["lower_num"], last_scale) > Fraction("47.7240")
+    assert Fraction(last_cert["upper_num"], last_scale) < Fraction("47.7358")
+    assert "$47.7240 < \\sum_{k=1}^{N} \\varepsilon_k < 47.7358$" in tex_text
 
     # 3. Verify fig:phase-slip-ratio coordinate blocks (all 14 points)
     fig_end = tex_text.find("\\label{fig:phase-slip-ratio}")

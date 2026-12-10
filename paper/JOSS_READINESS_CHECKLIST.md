@@ -1,4 +1,6 @@
-# JOSS Submission Readiness Checklist for `ceexp` (`v1.4.8` baseline / `v1.5.0.dev0` on `qa`)
+# JOSS Submission Readiness Checklist for `ceexp` (`v1.8.0`)
+
+**Status (2026-12-10):** in preparation, not yet submitted. `papers/INDEX.yaml` records P5 as `in-preparation-joss`; switch it to `submitted-joss` together with a link to the JOSS pre-review issue once the paper is submitted.
 
 ## 1. Eligibility Timeline (6-Month Public History Requirement)
 
@@ -6,20 +8,20 @@ JOSS requires submitted software to be mature, openly developed, and have at lea
 
 - **Public repository creation date:** `2026-11-30` (`https://github.com/Nicolas11Leon/copeland-erdos-expansions`)
 - **Earliest eligible JOSS submission date:** **June 2027** (6+ months of public commit history, releases, and issue tracking).
-- **Recommended action during Dec 2026 – May 2027:** Maintain active public releases, respond to external issues/PRs, keep CI green across Python 3.11–3.13, and accumulate independent adoption evidence (Section 3).
+- **Recommended action during Dec 2026 – May 2027:** Maintain active public releases, respond to external issues/PRs, keep CI green across Python 3.11–3.14, and accumulate independent adoption evidence (Section 3).
 
 ## 2. Already Satisfied in Repository
 
 - **OSI-approved license:** MIT (`LICENSE`) for code; CC BY 4.0 (`LICENSE-docs.md`) for text and certified datasets.
 - **JOSS manuscript & reproducibility artifacts:**
   - `paper/paper.md` (official JOSS markdown format, ~1,350 prose words, including mandatory AI Usage Disclosure).
-  - `paper/paper.bib` (11 verified references with DOIs).
+  - `paper/paper.bib` (13 verified references with DOIs).
   - `paper/reproduce_joss_table.py` and `paper/expected_joss_results.json` (deterministic SHA-256 verification via `PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify`), plus `benchmarks/stress_10m_and_wheel.py --full-all` for all four 10M-digit full-prefix stress columns.
-- **Certificates (`v1.5.0.dev0` on `qa`):** `ExpansionCertificate` uses a versioned JSON schema (`schema_version=2`) preserving effective `max_terms`, `guard`, and `guarantee_level` alongside exact rational interval bounds and SHA-256 digests.
+- **Certificates (`v1.8.0`):** `ExpansionCertificate` uses a versioned JSON schema (`schema_version=2`) preserving effective `max_terms`, `guard`, and `guarantee_level` alongside exact rational interval bounds and SHA-256 digests.
 - **Documentation & API reference:** `README.md` (installation, quickstart CLI and Python examples) and `docs/api.md` (complete public API).
-- **Automated tests & CI:** `156+` standard-library `unittest` tests (unit, property, differential, and cross-discovery tests, including 8 OEIS reference checks: 6 expansion-term validations + 2 digit/count validations), `ruff`, and strict `mypy` in `.github/workflows/ci.yml`, plus extracted-`sdist` verification on PyPI release.
+- **Automated tests & CI:** `320+` standard-library `unittest` tests (unit, property, differential, and cross-discovery tests, including 8 OEIS reference checks: 6 expansion-term validations + 2 digit/count validations), `ruff`, and strict `mypy` in `.github/workflows/ci.yml`, plus extracted-`sdist` verification on PyPI release.
 - **Community & governance files:** `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` are present in the repository root.
-- **Citation & archival metadata:** `CITATION.cff` (v1.4.8), `.zenodo.json`, and Zenodo Concept DOI `10.5281/zenodo.24693622`.
+- **Citation & archival metadata:** `CITATION.cff` (set its `version` and `date-released` to the submitted release), `.zenodo.json`, and Zenodo Concept DOI `10.5281/zenodo.24693622`.
 
 ## 3. Concrete Checklist for Independent Adoption Evidence (Pre-June 2027)
 

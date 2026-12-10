@@ -2,7 +2,8 @@
 
 The Copeland-Erdos constant is C = 0.2357111317192329..., obtained by concatenating
 the primes in base 10 (OEIS A033308). Everything here uses exact integer arithmetic
-without mutating global Python limits.
+without mutating global Python limits; the only exception is the deprecated, opt-in
+compatibility shim ``unlimited_int_digits``, which no library code path calls.
 """
 from __future__ import annotations
 
@@ -20,7 +21,15 @@ _SAFE_BIT_LEN = 13000  # 2^13000 < 10^3914 < 10^4300
 
 @contextmanager
 def unlimited_int_digits() -> Iterator[None]:
-    """Deprecated: mutates the process-global int <-> str limit (not thread-safe).
+    """Deprecated compatibility shim that lifts the process-global int <-> str limit.
+
+    Contract, unchanged within the 1.x series: entering the context emits
+    ``DeprecationWarning`` and calls ``sys.set_int_max_str_digits(0)``; leaving it
+    restores the previous limit, also when the block raises. The limit is shared by
+    every thread, so the shim is not thread-safe. It is the only place in ``ceexp``
+    that changes this global, and only when a caller enters it explicitly: no library
+    code path calls it (enforced by ``tests/test_intervals_and_constants.py``). It may
+    be removed in the next major release.
 
     Prefer ``int_from_digits`` and ``int_to_digits``, which convert arbitrary-size
     integers via divide-and-conquer without touching global state.
