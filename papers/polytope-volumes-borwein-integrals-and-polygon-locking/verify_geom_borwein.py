@@ -1597,6 +1597,7 @@ def build_certificates(
     repo_src = Path(__file__).resolve().parents[2] / "src"
     if repo_src.is_dir() and str(repo_src) not in sys.path:
         sys.path.insert(0, str(repo_src))
+    from ceexp import __version__ as ceexp_version
     from ceexp import _backend, certify_rational_interval, verify_certificate
 
     certs_out: dict[str, object] = {}
@@ -1682,7 +1683,7 @@ def build_certificates(
 
     return {
         "schema": "paper14_certificates/v1",
-        "ceexp_version": "1.7.0",
+        "ceexp_version": ceexp_version,
         "certificates": certs_out,
     }
 

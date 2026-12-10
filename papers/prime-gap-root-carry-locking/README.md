@@ -50,4 +50,4 @@ python3 scripts/bibcheck.py --online papers/prime-gap-root-carry-locking/prime-g
 | Artifact | Description | SHA-256 |
 |---|---|---|
 | `prime-gap-root-carry-locking.pdf` | Compiled 20-page manuscript (0 Overfull, 0 Underfull) | build artifact (not committed; hash depends on TeX distribution) |
-| `paper13_certificates.json` | Algebraic, Euler--Maclaurin zeta, table hashes, and $10^8$ census manifest | `aa1a57f4e7e7c8dae44570b4cecefee6daed6de3301626891e2e2f802e58adf4` |
+| `paper13_certificates.json` | Algebraic, Euler--Maclaurin zeta, table hashes, and $10^8$ census manifest | `0848147f8484bf4ade252f5b98369a1a39df2cbd60c06c4859e817ef431e8057` |

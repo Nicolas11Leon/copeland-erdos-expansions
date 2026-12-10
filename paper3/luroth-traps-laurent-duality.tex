@@ -58,8 +58,8 @@ and classify all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap manif
 $x_m = \sqrt{m^2{-}1} - (m{-}1)$ ($m \ge 2$), direct entry occurs \emph{if and only if}
 $m = 2^r + 1$, with a $2$-adic obstruction precluding late entry into $y(m)$ otherwise.
 
-Second, we prove a piecewise reflection involution $\Phi(\Pierce(x)) = \Pierce(1-x)$ on $(0,1)$
-and give a short self-contained proof of Shallit's cubic recurrence $c_{k+1} = c_k^3 - 3c_k$,
+Second, using the elementary one-step reflection $\Pierce(1-x) = \Phi(\Pierce(x))$ on $(0,1)$
+(an immediate consequence of the first greedy Pierce step), we give a short self-contained proof of Shallit's cubic recurrence $c_{k+1} = c_k^3 - 3c_k$,
 yielding twin pairs $(c_k{-}1, c_k{+}1)$ in $\Pierce(x_m)$ for every $m \ge 2$.
 
 Third, we establish formal $t \mapsto -t$ Engel--Pierce duality in $\Q((t))$ with an odd-tail
@@ -106,10 +106,10 @@ contributions established in this paper:
     Proposition characterizing all quadratic irrationals in $\Q(\sqrt{D})$ entering the trap
     manifold (Proposition~\ref{prop:quad-classification}), together with genuine late-entry
     examples and a two-stage algorithmic benchmark (Section~\ref{sec:benchmark}).
-    (2)~The complete canonical Pierce reflection involution $\Phi$ on all of $(0, 1)$ with
-    direct canonicality verification and odd-root application (Lemma~\ref{lem:pierce-reflect}),
-    paired with a short self-contained elementary proof of Shallit's cubic Pell--Pierce recurrence
-    and its extension to $x_m = 1 - \alpha(m)$ (Proposition~\ref{prop:pell-pierce}).
+    (2)~A short self-contained elementary proof of Shallit's cubic Pell--Pierce recurrence
+    and its extension to $x_m = 1 - \alpha(m)$ (Proposition~\ref{prop:pell-pierce}), using the
+    elementary $x \leftrightarrow 1 - x$ Pierce reflection $\Phi$, which we record with its
+    canonicality bookkeeping in Lemma~\ref{lem:pierce-reflect} but do not claim as new.
     (3)~The general formal $t \mapsto -t$ Engel--Pierce duality theorem in $\Q((t))$ with its
     exact odd-tail boundary obstruction criterion (Theorem~\ref{thm:laurent-duality}), the
     dual-congruence conditional $t \mapsto it$ duality theorem, general
@@ -652,7 +652,7 @@ recurrence for \emph{every} $m \ge 2$. This stems from two clean algebraic mecha
 $x \leftrightarrow 1 - x$ involution on all of $(0, 1)$ and a self-contained $2$-step cubic
 identity on $\alpha(m)$.
 
-\begin{lemma}[Exact $x \leftrightarrow 1 - x$ Pierce Reflection Involution]\label{lem:pierce-reflect}
+\begin{lemma}[Elementary $x \leftrightarrow 1 - x$ Pierce reflection]\label{lem:pierce-reflect}
 Let $\C_P$ denote the set of all canonical (finite or infinite) greedy Pierce digit sequences
 representing real numbers in $(0, 1)$. Define $\Phi : \C_P \to \C_P$ by
 \[
@@ -697,6 +697,11 @@ $B = \Pierce(x) = [1] + \Pierce(1 - x)$, so $b_1 = 1$ and $\Pierce(1 - x) = B[1:
 Finally, $\Phi \circ \Phi = \mathrm{id}_{\C_P}$ holds because $x \mapsto 1 - x$ is an involution
 on $(0, 1)$ and $\Pierce : (0, 1) \to \C_P$ is a bijection.
 \end{proof}
+
+Lemma~\ref{lem:pierce-reflect} is folklore: it only records that the first greedy Pierce digit of
+$1 - x$ is $1$ for $x < 1/2$ and that the corresponding remainder is $x$ itself. We state it
+explicitly because the bookkeeping of finite endpoints is used in
+Proposition~\ref{prop:pell-pierce}.
 
 \begin{remark}[Structural Contrast and Application to Odd Roots]
 Unlike continued fractions (where $1 - [0; a_1, \dots] = [0; 1, a_1 - 1, \dots]$ requires an
@@ -1987,11 +1992,7 @@ from the repository root regenerates the deterministic tables while printing ben
 The author reports there are no competing interests to declare.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding
-assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering
-assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
-proofs, certified exact computations, and scientific conclusions were independently verified and
-approved by the author, who takes full responsibility for the content of the publication.
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering assistance in structuring Python verification scripts and unit tests, as well as automated audit assistance (Anthropic Claude, 2026) for independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{10}
 
