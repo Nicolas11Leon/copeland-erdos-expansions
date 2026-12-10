@@ -696,6 +696,7 @@ For every $b \ge 8$, $\eta_3(C_b) := 1 + \frac{\ln b_4(C_b)}{\ln(b_1 b_2 b_3)}$ 
 \[
   \frac{b-1}{5} \;<\; \eta_3(C_b) \;<\; \frac{b-1}{5} + \frac{1}{\ln b}.
 \]
+Moreover $(\ln b)\bigl(\eta_3(C_b) - \frac{b-1}{5}\bigr) = \frac{6}{25} + O\bigl(\frac1b\bigr)$, so this normalized excess tends to~$\frac{6}{25}$.
 \end{corollary}
 
 \begin{proof}
@@ -711,6 +712,15 @@ $\bigl(\frac{b-1}{5} + \frac{1}{\ln b}\bigr)\ln Q_3 = (b-1)\ln b + 5 + \bigl(\fr
 it suffices that $\bigl(\frac{b-1}{5} + \frac{1}{\ln b}\bigr)|\ln\theta| < 5$. Using
 $-\ln(1-x) \le \frac{x}{1-x}$, $|\ln\theta| \le \frac{4}{b-2} + \frac{2}{b-1}$, so for $b \ge 8$ the
 left side is at most $\frac{4(b-1)}{5(b-2)} + \frac25 + \frac{1}{\ln 8}\bigl(\frac46 + \frac27\bigr) < 1.34 + 0.46 < 5$.
+\emph{Limit:} the product $A_b Q_3 = b^{b-1}/D_b^{*} = b^{b-1}(1 - b^{-2})^2/(1 + 2b^{-3})$ is exact, and
+$A_b - 1 < b_4 < A_b$ with $A_b > b^{b-6}$, so $\ln P = (b-1)\ln b + O(b^{-2})$; the rounding of $A_b$
+contributes only $O(b^{6-b})$. Moreover $\ln\theta = -\frac{6}{b} + O(b^{-2})$, hence
+$\ln Q_3 = 5\ln b + O(\frac1b)$ and $-(b-1)\ln\theta = 6 + O(\frac1b)$. Therefore
+\[
+  \eta_3 - \frac{b-1}{5} = \frac{5\ln P - (b-1)\ln Q_3}{5\ln Q_3} = \frac{6 + O(1/b)}{25\ln b + O(1/b)},
+\]
+and multiplying by $\ln b$ gives $\frac{6}{25} + O(\frac1b)$. For instance, the normalized excess equals
+$0.248305$, $0.241068$, $0.240132$ and $0.240042$ (rounded) at $b = 8, 32, 128, 256$.
 \end{proof}
 
 
