@@ -1,5 +1,12 @@
 {
   "entries": {
+    "DK11": {
+      "author": "F. G. Dorais and D. Klyve",
+      "title": "A Wieferich prime search up to 6.7 \\times 10^15",
+      "year": 2011,
+      "verified_against": "J. Integer Seq. 14 (2011), Article 11.9.2 (no Crossref DOI)",
+      "entry_sha256": "d4499ead1e9192900502c9055a977e8c21f3dd04d77b0d7f1fa79a6967f21f6b"
+    },
     "ERS58": {
       "author": "P. Erdos, A. Renyi, and P. Szusz",
       "title": "On Engel's and Sylvester's series",
@@ -10,12 +17,26 @@
         "28a3fe4e80df08959620fb303a93f27071c0fb80346a6545ebfce41fcf102234"
       ]
     },
+    "HB96": {
+      "author": "D. R. Heath-Brown",
+      "title": "An estimate for Heilbronn's exponential sum",
+      "year": 1996,
+      "verified_against": "Analytic Number Theory, Vol. 2 (Allerton Park, IL, 1995), Progr. Math. 139, Birkhauser Boston, 1996, pp. 451-463 (no Crossref chapter DOI)",
+      "entry_sha256": "6ddc3e99a2ff33cf5b649e0776fed075432a6ad3e314e5ca0ebf48d5578603c2"
+    },
     "KN74": {
       "author": "L. Kuipers and H. Niederreiter",
       "title": "Uniform Distribution of Sequences",
       "year": 1974,
       "verified_against": "Wiley-Interscience, New York, 1974; ISBN 978-0-471-51045-1, zbMATH 0281.10001",
       "entry_sha256": "e064cf55c1fc3d0aa4c7f56a5f04961df877c9c389719372b35b93f513a6b736"
+    },
+    "La09": {
+      "author": "E. Landau",
+      "title": "Handbuch der Lehre von der Verteilung der Primzahlen",
+      "year": 1909,
+      "verified_against": "B. G. Teubner, Leipzig, 1909; historical two-volume treatise (no Crossref DOI)",
+      "entry_sha256": "01f9eccb3cce9deba7460785b30c0f74eb00ca9db2181166990a44a7b3829219"
     },
     "LMT93": {
       "author": "R. Lidl, G. L. Mullen, and G. Turnwald",
@@ -36,7 +57,10 @@
       "title": "The On-Line Encyclopedia of Integer Sequences",
       "year": null,
       "verified_against": "Official living database https://oeis.org (no DOI)",
-      "entry_sha256": "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf"
+      "entry_sha256": [
+        "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf",
+        "496d12356bf3d2821fea2f0a59c3c6f610afd8571ef125dd221f14ded7f011f3"
+      ]
     },
     "PR": {
       "author": "C. Doty-Humphrey",
@@ -58,6 +82,13 @@
       "year": 1990,
       "verified_against": "Wiley 2nd ed. monograph (ISBN 978-0-471-62896-5), verified against Wiley catalog.",
       "entry_sha256": "955d2ea1ca61732ededac0b4579f7a5773294b3cf7e5756ee9297517dcd59900"
+    },
+    "Se43": {
+      "author": "A. Selberg",
+      "title": "On the normal density of primes in small intervals, and the difference between consecutive primes",
+      "year": 1943,
+      "verified_against": "Arch. Math. Naturvid. 47 (1943), no. 6, 87-105; MR0012624, Zbl 0060.06905 (no Crossref DOI)",
+      "entry_sha256": "9c182a8f01bb3b31ca640f30d1c583efa87a835bee6948811515017d5d02ddbe"
     }
   }
 }

@@ -48,7 +48,15 @@ Baseline 1M-digit `stdlib` runs were executed single-threaded on an Intel Core i
 | Continued fraction | 16 | 947 / 948 | 0.79 | 18.798 | 158.48 ms / 18.939 s | 969,344 | `a44cc91f249e1515` |
 | Lüroth | 21 | 1,186 / 1,186 | 0.74 | 6.720 | 148.65 ms / 6.861 s | 1,125,611 | `d9813403e4b8ad3d` |
 
-Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests (`2.994 s` for 1M-digit Lüroth; `3.000 s` for CF). On $N = 10^7$-digit stress runs (`gmpy2 2.3.2`, Intel Core i5-10300H, Python 3.12.3), all four expansions achieve `10–11 ms` 20-term query latency; counts, SHA-256 digests, and built-wheel hash parity are reproducible via `benchmarks/stress_10m_and_wheel.py --full-all`. Each row below was measured in an independent subprocess on pre-loaded $10^7$-digit input to isolate peak RSS:
+Head-to-head `v1.8.0` (v8 audit) `10^6`-digit $\mathcal{C}$ comparison (`stdlib` vs. `gmpy2 2.3.2`, Python `3.12.3`, Linux x86_64) confirms bit-identical term counts and SHA-256 digests across both backends with `2.4x`–`12.9x` acceleration:
+
+| Expansion ($\mathcal{C}$, $10^6$ digits) | `stdlib` wall time | `gmpy2 2.3.2` wall time | Speedup | Certified terms |
+| :--- | ---: | ---: | ---: | ---: |
+| Engel | `4.63 s` | `0.36 s` | `12.9x` | 2,136 |
+| Continued fraction | `17.15 s` | `2.25 s` | `7.6x` | 969,344 |
+| Lüroth | `6.58 s` | `2.79 s` | `2.4x` | 1,125,611 |
+
+Optional `gmpy2` (`ceexp[fast]`) produces bit-identical certified terms and SHA-256 digests. On $N = 10^7$-digit stress runs (`gmpy2 2.3.2`, Intel Core i5-10300H, Python 3.12.3), all four expansions achieve `10–11 ms` 20-term query latency; counts, SHA-256 digests, and built-wheel hash parity are reproducible via `benchmarks/stress_10m_and_wheel.py --full-all`. Each row below was measured in an independent subprocess on pre-loaded $10^7$-digit input to isolate peak RSS:
 
 | Expansion ($N = 10^7$, `gmpy2 2.3.2`) | Certified terms | Pre-loaded wall time | Peak RSS |
 | :--- | ---: | ---: | ---: |

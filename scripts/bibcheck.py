@@ -211,6 +211,19 @@ AUTHOR_STOPWORDS = frozenset(
 )
 AUTHOR_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv", "inc", "corp", "ltd"})
 DEFAULT_ALLOWLIST_PATH = Path(__file__).resolve().parent / "bibcheck_allowlist.json"
+DEFAULT_ALLOWLIST_DIR = Path(__file__).resolve().parent / "bibcheck_allowlist.d"
+_IGNORED_DIR_NAMES = frozenset(
+    {
+        "__pycache__",
+        "_build",
+        "auditorias",
+        "build",
+        "dist",
+        "site",
+        "temp",
+        "tmp",
+    }
+)
 TITLE_SEQ_MIN_SIMILARITY = 0.70
 TITLE_OFFICIAL_COVERAGE_MIN = 0.80
 TITLE_SHORT_MAX_CONTENT_WORDS = 6
@@ -267,6 +280,7 @@ class RemoteMetadata:
     volume: str | None = None
     first_page: str | None = None
     issue: str | None = None
+    years: tuple[int, ...] = ()
 
 
 def _clean_doi(raw: str) -> str:
@@ -674,20 +688,46 @@ def parse_tex_bibitems(text: str) -> list[BibEntry]:
     return entries
 
 
-def discover_files(paths: list[str] | None) -> list[Path]:
-    """Discover ``.tex`` and ``.bib`` files in ``paper*/`` or explicit CLI paths."""
+def _has_ignored_dir(rel_path: Path) -> bool:
+    """Return True if any directory component of *rel_path* is hidden, temp, build, site, or audit output."""
+    for part in rel_path.parent.parts:
+        if part in ("", ".", ".."):
+            continue
+        if (
+            part.startswith(".")
+            or part in _IGNORED_DIR_NAMES
+            or part.endswith((".tmp", ".egg-info"))
+        ):
+            return True
+    return False
+
+
+def discover_files(
+    paths: list[str] | None, *, base_dir: Path | None = None
+) -> list[Path]:
+    """Discover ``.tex`` and ``.bib`` files recursively in ``paper*/`` (including ``papers/*/``) or explicit CLI paths."""
+    root = base_dir if base_dir is not None else Path(".")
     found: list[Path] = []
     if not paths:
-        for paper_dir in sorted(Path(".").glob("paper*")):
-            if paper_dir.is_dir():
-                for ext in ("*.tex", "*.bib"):
-                    found.extend(sorted(paper_dir.glob(ext)))
+        for paper_dir in sorted(root.glob("paper*")):
+            if not paper_dir.is_dir() or paper_dir.name in _IGNORED_DIR_NAMES:
+                continue
+            for ext in ("*.tex", "*.bib"):
+                for candidate in sorted(paper_dir.rglob(ext)):
+                    if candidate.is_file() and not _has_ignored_dir(
+                        candidate.relative_to(paper_dir)
+                    ):
+                        found.append(candidate)
     else:
         for raw in paths:
             p = Path(raw)
             if p.is_dir():
                 for ext in ("*.tex", "*.bib"):
-                    found.extend(sorted(p.rglob(ext)))
+                    for candidate in sorted(p.rglob(ext)):
+                        if candidate.is_file() and not _has_ignored_dir(
+                            candidate.relative_to(p)
+                        ):
+                            found.append(candidate)
             elif p.is_file():
                 found.append(p)
             else:
@@ -919,17 +959,45 @@ def _http_get(url: str, timeout: float, retries: int = 3) -> tuple[int, bytes]:
     return 500, b""
 
 
-def _extract_crossref_year(msg: dict[str, object]) -> int | None:
-    """Extract the earliest publication year from a Crossref work payload."""
-    for field in ("issued", "published-print", "published-online", "published"):
-        val = msg.get(field)
-        if isinstance(val, dict):
-            parts = val.get("date-parts")
-            if isinstance(parts, list) and parts and isinstance(parts[0], list) and parts[0]:
-                yr = parts[0][0]
-                if isinstance(yr, int):
-                    return yr
+def _extract_date_parts_year(val: object) -> int | None:
+    """Extract an integer year from a Crossref date dict (``date-parts``)."""
+    if not isinstance(val, dict):
+        return None
+    parts = val.get("date-parts")
+    if isinstance(parts, list) and parts and isinstance(parts[0], list) and parts[0]:
+        yr = parts[0][0]
+        if isinstance(yr, int) and not isinstance(yr, bool):
+            return yr
     return None
+
+
+def _extract_crossref_years(msg: dict[str, object]) -> tuple[int, ...]:
+    """Collect all distinct publication years across Crossref date fields."""
+    years: list[int] = []
+    seen: set[int] = set()
+
+    def _add(val: object) -> None:
+        yr = _extract_date_parts_year(val)
+        if yr is not None and yr not in seen:
+            seen.add(yr)
+            years.append(yr)
+
+    for field in ("issued", "published-print", "published-online", "published"):
+        _add(msg.get(field))
+
+    journal_issue = msg.get("journal-issue")
+    if isinstance(journal_issue, dict):
+        _add(journal_issue)
+        for subfield in ("published-print", "published-online", "published", "issued"):
+            _add(journal_issue.get(subfield))
+
+    return tuple(years)
+
+
+def _extract_crossref_year(msg: dict[str, object]) -> int | None:
+    """Extract the primary publication year from a Crossref work payload."""
+    years = _extract_crossref_years(msg)
+    return years[0] if years else None
 
 
 def _parse_crossref_work(
@@ -950,7 +1018,8 @@ def _parse_crossref_work(
     if isinstance(raw_subtitles, list) and raw_subtitles and raw_subtitles[0]:
         sub = str(raw_subtitles[0])
         title = f"{title}: {sub}" if title else sub
-    year = _extract_crossref_year(msg)
+    years = _extract_crossref_years(msg)
+    year = years[0] if years else None
     raw_vol = msg.get("volume")
     volume = str(raw_vol).strip() if raw_vol not in (None, "") else None
     raw_issue = msg.get("issue")
@@ -965,6 +1034,7 @@ def _parse_crossref_work(
         volume=volume,
         first_page=first_page,
         issue=issue,
+        years=years,
     )
 
 
@@ -1226,12 +1296,19 @@ def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple
         if not title_ok:
             return False, title_err
 
-        if occ.year_text is not None and remote.year is not None:
+        candidate_years: tuple[int, ...] = remote.years
+        if not candidate_years and remote.year is not None:
+            candidate_years = (remote.year,)
+        elif remote.year is not None and remote.year not in candidate_years:
+            candidate_years = (remote.year, *candidate_years)
+
+        if occ.year_text is not None and candidate_years:
             cited_year = int(occ.year_text)
-            if abs(cited_year - remote.year) > YEAR_MAX_DRIFT:
+            if all(abs(cited_year - ry) > YEAR_MAX_DRIFT for ry in candidate_years):
+                years_desc = "/".join(str(ry) for ry in candidate_years)
                 return (
                     False,
-                    f"year mismatch: cited {cited_year} vs {remote.source} {remote.year}",
+                    f"year mismatch: cited {cited_year} vs {remote.source} {years_desc}",
                 )
 
         if occ.volume_text is not None and remote.volume is not None:
@@ -1239,8 +1316,8 @@ def metadata_matches(occ: IdentifierOccurrence, remote: RemoteMetadata) -> tuple
             v_remote = remote.volume.strip().lower()
             allowed_vols = {v_remote}
             if (
-                remote.year is not None
-                and v_remote == str(remote.year)
+                candidate_years
+                and any(v_remote == str(ry) for ry in candidate_years)
                 and remote.issue
             ):
                 allowed_vols.add(remote.issue.strip().lower())
@@ -1321,17 +1398,24 @@ def _extract_citation_cff_title(repo_root: Path) -> str | None:
 
 
 def discover_manuscript_titles(repo_root: Path) -> dict[Path, str]:
-    """Read real ``\\title{...}`` strings from ``paper/expansions-copeland-erdos.tex`` and ``paper*/*.tex``."""
+    """Read real ``\\title{...}`` strings from ``paper/expansions-copeland-erdos.tex`` and ``paper*`` (including ``papers/*/*.tex``)."""
     titles: dict[Path, str] = {}
     candidates: list[Path] = []
+    seen: set[Path] = set()
     main_p1 = repo_root / "paper" / "expansions-copeland-erdos.tex"
     if main_p1.is_file():
         candidates.append(main_p1)
+        seen.add(main_p1.resolve())
     for paper_dir in sorted(repo_root.glob("paper*")):
-        if paper_dir.is_dir():
-            for tex in sorted(paper_dir.glob("*.tex")):
-                if tex not in candidates:
-                    candidates.append(tex)
+        if not paper_dir.is_dir() or paper_dir.name in _IGNORED_DIR_NAMES:
+            continue
+        for tex in sorted(paper_dir.rglob("*.tex")):
+            if not tex.is_file() or _has_ignored_dir(tex.relative_to(paper_dir)):
+                continue
+            r_tex = tex.resolve()
+            if r_tex not in seen:
+                seen.add(r_tex)
+                candidates.append(tex)
     for tex in candidates:
         raw_title = _extract_latex_title(tex.read_text(encoding="utf-8"))
         if raw_title:
@@ -1381,16 +1465,101 @@ def check_self_citations(
     return errors
 
 
-def load_allowlist(allowlist_path: Path | None = None) -> dict[str, dict[str, object]]:
-    """Load verified no-ID external entries from ``scripts/bibcheck_allowlist.json``."""
+def _normalize_entry_hashes(raw: object) -> list[str]:
+    """Normalize an ``entry_sha256`` scalar or list field into lowercase hex strings."""
+    if isinstance(raw, str) and raw.strip():
+        return [raw.strip().lower()]
+    if isinstance(raw, list):
+        return [
+            item.strip().lower()
+            for item in raw
+            if isinstance(item, str) and item.strip()
+        ]
+    return []
+
+
+def _parse_allowlist_entries(
+    file_path: Path, *, allow_single_entry: bool = False
+) -> dict[str, dict[str, object]]:
+    """Parse entries from a main allowlist JSON or drop-in ``bibcheck_allowlist.d/*.json``."""
+    data = json.loads(file_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid allowlist schema in {file_path}: root must be an object")
+    if "entries" in data:
+        raw_entries = data["entries"]
+        if not isinstance(raw_entries, dict):
+            raise ValueError(
+                f"Invalid allowlist schema in {file_path}: 'entries' must be an object"
+            )
+        return {str(k): v for k, v in raw_entries.items() if isinstance(v, dict)}
+    if allow_single_entry and any(
+        field in data for field in ("author", "title", "entry_sha256", "verified_against")
+    ):
+        key = str(data.get("key") or file_path.stem)
+        return {key: {k: v for k, v in data.items() if k != "key"}}
+    if allow_single_entry:
+        return {str(k): v for k, v in data.items() if isinstance(v, dict)}
+    return {}
+
+
+def _merge_allowlist_entries(
+    merged: dict[str, dict[str, object]],
+    incoming: dict[str, dict[str, object]],
+) -> None:
+    """Merge *incoming* allowlist entries into *merged*, uniting ``entry_sha256`` hashes on key collision."""
+    for key, spec in incoming.items():
+        if key not in merged:
+            merged[key] = dict(spec)
+            continue
+        prev = merged[key]
+        combined = dict(prev)
+        hashes = list(
+            dict.fromkeys(
+                [
+                    *_normalize_entry_hashes(prev.get("entry_sha256")),
+                    *_normalize_entry_hashes(spec.get("entry_sha256")),
+                ]
+            )
+        )
+        for k_field, v_field in spec.items():
+            if k_field != "entry_sha256":
+                combined[k_field] = v_field
+        if len(hashes) == 1:
+            combined["entry_sha256"] = hashes[0]
+        elif len(hashes) > 1:
+            combined["entry_sha256"] = hashes
+        merged[key] = combined
+
+
+def load_allowlist(
+    allowlist_path: Path | None = None,
+    allowlist_dir: Path | None = None,
+) -> dict[str, dict[str, object]]:
+    """Load verified no-ID external entries from ``bibcheck_allowlist.json`` and ``bibcheck_allowlist.d/*.json``."""
     path = allowlist_path or DEFAULT_ALLOWLIST_PATH
-    if not path.is_file():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    raw_entries = data.get("entries", {})
-    if not isinstance(raw_entries, dict):
-        raise ValueError(f"Invalid allowlist schema in {path}: 'entries' must be an object")
-    return {str(k): v for k, v in raw_entries.items() if isinstance(v, dict)}
+    merged: dict[str, dict[str, object]] = {}
+    if path.is_file():
+        _merge_allowlist_entries(merged, _parse_allowlist_entries(path))
+
+    dropin_dirs: list[Path]
+    if allowlist_dir is not None:
+        dropin_dirs = [allowlist_dir]
+    elif allowlist_path is None:
+        dropin_dirs = [DEFAULT_ALLOWLIST_DIR]
+    else:
+        dropin_dirs = list(
+            dict.fromkeys((path.with_suffix(".d"), path.parent / "bibcheck_allowlist.d"))
+        )
+
+    for d_dir in dropin_dirs:
+        if d_dir.is_dir():
+            for dropin_file in sorted(d_dir.glob("*.json")):
+                if dropin_file.is_file():
+                    _merge_allowlist_entries(
+                        merged,
+                        _parse_allowlist_entries(dropin_file, allow_single_entry=True),
+                    )
+    return merged
 
 
 def compute_entry_sha256(raw_text: str) -> str:
@@ -1519,7 +1688,7 @@ def run_checks(
             if not online:
                 msg = (
                     f"{loc} [{entry.key}]: external entry has no DOI/arXiv "
-                    "and is not in scripts/bibcheck_allowlist.json"
+                    "and is not in scripts/bibcheck_allowlist.json or scripts/bibcheck_allowlist.d/"
                 )
                 if strict_no_id:
                     errors.append(msg)

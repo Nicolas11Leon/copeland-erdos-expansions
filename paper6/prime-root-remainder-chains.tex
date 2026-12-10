@@ -53,11 +53,7 @@
 \begin{document}
 
 \begin{abstract}
-We investigate square- and cube-root arithmetic across the five certified \texttt{ceexp} expansion maps (continued fraction, Engel, Pierce, greedy Egyptian, and L\"uroth), separating proved theorems from empirical observations (\texttt{[emp]}).
-
-First, in Part~I we characterize hyperbolic quadratic units $\U_C$ ($u+u^{-1}=C \in \Z_{\ge 3}$) across all five maps, completing the predictable-expansion classification for quadratic units: we unify Pierce expansions, quadratic Engel/Sylvester series, and a universal L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$), and prove a Laurent-dichotomy theorem in $t=1/C$ that predicts and establishes closed-form $(a_4,\dots,a_9)$ laws across all residue classes modulo~$3$ and~$24$ (including period-$24$ stabilization of $(a_7,a_8,a_9)$ for $C \equiv 1 \pmod 3$, quadratic $a_7$ for $C \equiv 0 \pmod 3$, and $2$-runs for $C \equiv 2,5 \pmod 6$). Rationalizing $\sqrt{m^2 \pm r} - m$ ($r\mid 2m$, $q=2m/r$) yields a sign-opposite Richaud--Degert dichotomy: $D = m^2+r$ collapses in $\Pierce$ into $\U_{rq^2+2}$, while $D = m^2-r$ collapses in $\Engel$ into $\U_{rq^2-2}$. Via Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$, Fibonacci roots map onto both branches whereas $k$-bonacci ($k \ge 3$) escapes quadratic collapse; complements $1-\alpha$ satisfy $2$-adic Engel, Sylvester, and late L\"uroth trap laws.
-
-Second, in Part~II we study coupled remainder chains---additive Model~A and base-$b$ Model~B (extending $N_b$)---proving telescoping identities, square-collision counts, $O(1/\sqrt{N})$ sawtooth block-mean biases, and comparing empirical (\texttt{[emp]}) carry autocorrelations against frozen-slope and i.i.d.\ heuristics. We prove a Cassini obstruction against $3$-way independence for $\{\sqrt{F_n}\}$ and, via $L_{2n}=L_n^2-2(-1)^n$, a boundary-locked period-$4$ regime for $\sqrt{L_n}$. Finally, for Model~C ($\Pcf^{\mathrm{cf}}$) we prove $\mu(\Pcf^{\mathrm{cf}})=2$ together with the explicit irrationality measure $\left|\Pcf^{\mathrm{cf}} - u/v\right| \gg v^{-2}(\ln v \cdot \ln\ln v)^{-1/2}$ (Corollary~\ref{cor:pcf-measure}), and verify $55$ SHA-256 \texttt{ceexp} certificates.
+We study square-root arithmetic across the five certified \texttt{ceexp} expansion maps (continued fraction, Engel, Pierce, greedy Egyptian, L\"uroth). (i) For hyperbolic units $u+u^{-1}=C\in\Z_{\ge 3}$ we prove closed-form laws in all five maps, including the L\"uroth palindrome $[C,C+1,C]$ ($C\ge 4$) and, via an effective Laurent dichotomy in $t=1/C$, closed-form digits $(a_4,\dots,a_9)$ up to finitely many listed exceptions. (ii) For $r\mid 2m$ and $q=2m/r$, $\sqrt{m^2+r}-m$ collapses in $\Pierce$ onto $\U_{rq^2+2}$ and $m-\sqrt{m^2-r}$ in $\Engel$ onto $\U_{rq^2-2}$; Cassini's identity transfers this to Fibonacci roots. (iii) For coupled remainder chains we prove exact telescoping identities, a Cassini obstruction to $3$-way independence of $\{\sqrt{F_n}\}$, and $\mu(\Pcf^{\mathrm{cf}})=2$ with an explicit measure. Carry autocorrelations are \texttt{[emp]} ($N=2{,}000$--$50{,}000$) or proved only for stated i.i.d./frozen-slope models; $55$ SHA-256 certificates are exact computations.
 \end{abstract}
 
 \maketitle
@@ -118,7 +114,49 @@ arithmetic, while finite-sample statistical quantities ($N = 50{,}000$ for prime
 odds, and Model~A cube roots; $N = 10{,}000$ for Model~B cube roots; $N = 5{,}000$ for Fibonacci
 and Lucas; $N = 2{,}000$ for $k$-bonacci) are explicitly tagged \texttt{[emp]}.
 
-The manuscript is organized into two parts: **Part~I** (Sections~\ref{sec:manifold}--\ref{sec:rd}) develops the five-expansion classification of hyperbolic quadratic units $\U_C$, its Laurent-dichotomy theorem predicting $a_8, a_9$, and the Richaud--Degert / Fibonacci collapse bridges; **Part~II** (Sections~\ref{sec:chains}--\ref{sec:open}) develops the coupled root carry chains (Models~A and~B), Model~C continued-fraction period concatenation and explicit irrationality measure, and full reproducible verification.
+The manuscript is organized into two parts: \textbf{Part~I} (Sections~\ref{sec:manifold}--\ref{sec:rd}) develops the five-expansion classification of hyperbolic quadratic units $\U_C$, its Laurent-dichotomy theorem predicting $a_8, a_9$, and the Richaud--Degert / Fibonacci collapse bridges; \textbf{Part~II} (Sections~\ref{sec:chains}--\ref{sec:open}) develops the coupled root carry chains (Models~A and~B), Model~C continued-fraction period concatenation and explicit irrationality measure, and full reproducible verification.
+
+\subsection*{Main results}
+\begin{enumerate}
+  \item \textbf{Five-map classification of $\U_C$} (Theorem~\ref{thm:UC}): exact $\CF$, Engel, Pierce, greedy Egyptian and L\"uroth laws for every $u_C$, $C\ge 3$, with the L\"uroth palindrome $[C,C+1,C]$ for $C\ge 4$.
+  \item \textbf{Effective Laurent dichotomy} (Theorem~\ref{thm:uc-dichotomy}, Corollary~\ref{cor:uc-a8-a9}): closed-form L\"uroth digits $a_7,a_8,a_9$ of $u_C$ in every residue class, with an explicit threshold $C_0(k,r)$.
+  \item \textbf{Richaud--Degert dichotomy} (Theorem~\ref{thm:rd}): for $r\mid 2m$, $q=2m/r$, the $+r$ branch collapses in $\Pierce$ onto $\U_{rq^2+2}$ and the $-r$ branch in $\Engel$ onto $\U_{rq^2-2}$.
+  \item \textbf{Irrationality exponent of $\Pcf^{\mathrm{cf}}$} (Theorem~\ref{thm:pcf}, Corollary~\ref{cor:pcf-measure}): $\mu(\Pcf^{\mathrm{cf}})=2$ with an explicit lower bound for $|\Pcf^{\mathrm{cf}}-u/v|$.
+\end{enumerate}
+
+\medskip\noindent\textbf{Further results.} Reflected complements $1-\alpha$ obey $2$-adic Engel, Sylvester-type greedy and late L\"uroth trap laws (Theorem~\ref{thm:reflected}); Cassini's identity and $5F_n^2+4(-1)^n=L_n^2$ place Fibonacci and Lucas units on both Richaud--Degert branches (Theorem~\ref{thm:cassini}), the $m^2+4$ family with odd $m$ is handled by Corollary~\ref{cor:m2plus4}, and Remark~\ref{rem:kbonacci} explains (without a theorem) why $k$-bonacci streams, $k\ge 3$, escape quadratic collapse. For the coupled chains we prove exact telescoping identities (Theorems~\ref{thm:modelA} and~\ref{thm:modelB}), exact square-collision counts, Cohn's tail and the $O(1/\sqrt N)$ sawtooth block-mean law (Theorem~\ref{thm:collisions-blockmean}), a Cassini obstruction to $3$-way independence of $\{\sqrt{F_n}\}$ at lags $(0,2,4)$ (Proposition~\ref{prop:fib-triple-relation}), Bernoulli-resonance autocorrelation laws for the frozen-slope and i.i.d.\ heuristic models (Theorem~\ref{thm:bernoulli}), and a boundary-locked period-$4$ regime for $\sqrt{L_n}$ (Proposition~\ref{prop:lucas-boundary-locked}). Empirical multi-family statistics (Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains}) and the $55$ \texttt{ceexp} certificates (Tables~\ref{tab:certs-modelA}--\ref{tab:certs-modelBC}) are reported in Part~II.
+
+\begin{table}[htbp]
+\centering
+\caption{Status of results.}
+\label{tab:status}
+\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}p{0.30\textwidth}p{0.27\textwidth}p{0.37\textwidth}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:UC} (five maps for $\U_C$) & Proved & Exact algebra; $\Luroth$ digits via Thm.~\ref{thm:uc-dichotomy}. \\
+Thm.~\ref{thm:uc-dichotomy} (Laurent dichotomy) & Proved & Formal Laurent series in $t=1/C$; explicit $C_0(k,r)$. \\
+Cor.~\ref{cor:uc-a8-a9} ($a_7,a_8,a_9$ laws) & Proved ($C\ge C_0$); certified computation (exceptions, $C\le 5{,}000$) & Exact series; thresholds checked without floating point in \texttt{verify\_paper6.py}. \\
+Thm.~\ref{thm:rd} (Richaud--Degert $\pm r$) & Proved & Direct rationalization and Thm.~\ref{thm:UC}. \\
+Cor.~\ref{cor:m2plus4} ($m^2+4$, odd $m$) & Proved & Thm.~\ref{thm:UC}(3) and a direct $\CF$ computation. \\
+Thm.~\ref{thm:reflected}(1), (3) (Engel $2$-adic law, L\"uroth trap) & Proved & Exact quadratic-field computation. \\
+Thm.~\ref{thm:reflected}(2) (Sylvester greedy law) & Proved (conditional on $u<q\min_i(\frac{1}{e_i-1}-R_i)$) & Hypothesis verified for $q\in\{2,3,4,6,12\}$ (all $r\ge 1$), $q=5$ ($r\ge 4$), $q=7$ ($r\ge 14$). \\
+Thm.~\ref{thm:cassini} (Cassini, Fibonacci--Lucas) & Proved & Thms.~\ref{thm:rd}, \ref{thm:reflected} and Binet's formula. \\
+Rem.~\ref{rem:kbonacci} ($k$-bonacci, $k\ge 3$) & Explanatory remark only (no theorem claimed) & Characteristic-root heuristic. \\
+Thms.~\ref{thm:modelA}, \ref{thm:modelB} (telescoping) & Proved & Exact identities; Besicovitch's theorem for prime sums. \\
+Thm.~\ref{thm:collisions-blockmean} (collisions, sawtooth) & Proved & Cohn's theorem; Euler--Maclaurin-type block sums with $O(1/N)$ error. \\
+Prop.~\ref{prop:fib-triple-relation} (lags $(0,2,4)$) & Proved & Cassini rationalization; integer identities checked for $n\le 10{,}000$. \\
+Thm.~\ref{thm:bernoulli} (Bernoulli resonance) & Proved (conditional on the frozen-slope or i.i.d.\ model) & Fourier/Parseval computation within the stated random models. \\
+Prop.~\ref{prop:lucas-boundary-locked}(1) (boundary lock) & Proved & Lucas identity; $256$-bit interval check, $L_1,\dots,L_{5000}$. \\
+Prop.~\ref{prop:lucas-boundary-locked}(2), (3) (period-$4$ correlations) & Proved (conditional on independent uniform odd-step slopes, resp.\ uniform $(U,V)$) & Exact \texttt{Fraction} area and period-$4$ checks. \\
+Thm.~\ref{thm:pcf}, Cor.~\ref{cor:pcf-measure} ($\Pcf^{\mathrm{cf}}$) & Proved & Legendre, Rosser--Schoenfeld bound on $p_n$. \\
+Tables~\ref{tab:emp-multi}--\ref{tab:emp-chains} (carry statistics) & Empirical \texttt{[emp]} & $N=50{,}000$ ($p_k,n,2n,2n-1$; Model~A cube roots), $10{,}000$ (Model~B cube roots), $5{,}000$ ($F_n,L_n$), $2{,}000$ ($T_n^{(k)}$). \\
+Tables~\ref{tab:certs-modelA}--\ref{tab:certs-modelBC} & Certified computation & $55$ \texttt{ceexp} certificates ($11$ constants $\times$ $5$ maps), exact intervals. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \part{Quadratic Units, Richaud--Degert Collapse, and the Five-Expansion Dichotomy}
 
@@ -1519,11 +1557,7 @@ $\approx 18\,\mathrm{s}$ with \texttt{gmpy2} and under $90\,\mathrm{s}$ in pure 
 Zimmermann Karatsuba \texttt{isqrt} and precision-doubling \texttt{iroot3} on $8$ CPU cores).
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding
-assistant, 2026) for English language editing, \LaTeX{} typesetting, and software engineering
-assistance in structuring Python verification scripts and unit tests. All mathematical conjectures,
-proofs, certified interval computations, and scientific conclusions were independently verified and
-approved by the author, who takes full responsibility for the content of the publication.
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
 
 \begin{thebibliography}{12}
 

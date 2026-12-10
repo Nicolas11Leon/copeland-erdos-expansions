@@ -88,14 +88,20 @@ from .series import (
     nico_leon_series,
     prime_blockwise_series,
 )
+from .zeta import (
+    DecimalInterval,
+    decimal_zeta_interval,
+    zeta_interval,
+)
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 
 __all__ = [
     "AlgebraicCertification",
     "BLOCK_RULES",
     "CARRY_MODES",
     "CertificateVerification",
+    "DecimalInterval",
     "DiscriminantBridgeResult",
     "ExactInterval",
     "ExpansionCertificate",
@@ -126,6 +132,7 @@ __all__ = [
     "continued_fraction",
     "copeland_erdos_digits",
     "cumulative_digit_counts",
+    "decimal_zeta_interval",
     "detect_constant_runs",
     "detect_periodic_echoes",
     "digits_in_base",
@@ -159,4 +166,5 @@ __all__ = [
     "ten_is_square_mod",
     "trace_formal_branch",
     "verify_certificate",
+    "zeta_interval",
 ]

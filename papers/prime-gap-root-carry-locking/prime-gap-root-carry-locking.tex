@@ -1,0 +1,1035 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xurl}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers},
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={consecutive prime products, prime gaps, continued fractions, root-remainder chains, carry phase-locking, powerful numbers, Achilles numbers, Weyl equidistribution, Besicovitch theorem}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+
+\title[Prime-Gap Root Carry-Locking and Square-Freezing Dichotomies]{Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers}
+\author{Nicol\'as Le\'on Parra}
+\email{n.leonp@javeriana.edu.co}
+\address{Pontificia Universidad Javeriana, Bogot\'a, Colombia}
+\date{December 7, 2026}
+\subjclass[2020]{Primary 11A55, 11K31, 11N05; Secondary 11A67, 11K06, 11N37}
+\keywords{Consecutive prime products, prime gaps, continued fractions, coupled root-remainder chains, carry phase-locking, powerful numbers, Achilles numbers, Weyl equidistribution, Besicovitch theorem}
+
+\begin{document}
+
+\begin{abstract}
+We study carries in coupled square-root remainder chains (additive Model~A, base-$b$ Model~B). For $a_k = p_k p_{k+1}$ and $\varepsilon_k := 1 - \{\sqrt{p_k p_{k+1}}\}$, we prove unconditionally that the phase-slip count is $Z(N) = \lceil \sum_{k \le N} \varepsilon_k \rceil$, that $Z(N) \ll_\varepsilon p_N^{1/4+\varepsilon}$ (so $\bar{c}_N \to 1$), and that $\liminf Z(N)/(\log p_N)^2 \ge \frac{1}{16}$; the asymptotic $Z(N) \sim \frac{1}{8}(\log p_N)^2$ assumes the Cram\'er--Gallagher second-moment law and $g_n = o(\sqrt{p_n})$. For powerful numbers, $\{\sqrt{a_k}\}$ converges weakly to $\delta_\square \delta_0 + (1-\delta_\square)\lambda_{[0,1)}$ with $\delta_\square = \zeta(3)/\zeta(3/2)$, giving Model~A carry rate $\frac{1-\delta_\square}{2} \approx 0.269930$, whereas Achilles numbers are equidistributed (rate $\frac{1}{2}$), both unconditionally. Freeze-bridge autocorrelation cutoffs are model predictions.
+\end{abstract}
+
+\maketitle
+
+% ===========================================================================
+\section{Introduction and Main Results}\label{sec:intro}
+% ===========================================================================
+
+Given a sequence of positive integers $(a_k)_{k \ge 1}$, feeding the fractional parts $x_k := \{\sqrt{a_k}\} = \sqrt{a_k} - \lfloor \sqrt{a_k} \rfloor \in [0, 1)$ into a coupled carry recurrence produces a deterministic dynamical system on $[0, 1)$ whose carry stream $(c_k)_{k \ge 1}$ records subtle Diophantine and multiplicative structure in $(a_k)$~\cite{LP26f}.
+
+\begin{definition}[Coupled Square-Root Remainder Chains: Models~A and~B~\cite{LP26f}]\label{def:models}
+Let $(a_k)_{k \ge 1}$ be a sequence of positive integers, put $x_k := \{\sqrt{a_k}\} \in [0, 1)$, and initialize $r_0 := 0$ (resp.\ $r_0^{(b)} := 0$).
+\begin{enumerate}
+  \item \emph{Model~A (additive chain, $b = 1$):} For $k \ge 1$, define the carry $c_k \in \{0, 1\}$ and remainder $r_k \in [0, 1)$ by
+    \begin{equation}\label{eq:modelA-def}
+      c_k := \bigl\lfloor r_{k-1} + x_k \bigr\rfloor \in \{0, 1\},
+      \qquad
+      r_k := \bigl\{ r_{k-1} + x_k \bigr\} = r_{k-1} + x_k - c_k \in [0, 1).
+    \end{equation}
+  \item \emph{Model~B (expanding base-$b$ chain, $b \in \Z_{\ge 2}$):} For $k \ge 1$, define the base-$b$ carry $c_k^{(b)} \in \{0, 1, \dots, b\}$ and remainder $r_k^{(b)} \in [0, 1)$ by
+    \begin{equation}\label{eq:modelB-def}
+      c_k^{(b)} := \bigl\lfloor b r_{k-1}^{(b)} + x_k \bigr\rfloor \in \{0, 1, \dots, b\},
+      \qquad
+      r_k^{(b)} := \bigl\{ b r_{k-1}^{(b)} + x_k \bigr\} = b r_{k-1}^{(b)} + x_k - c_k^{(b)} \in [0, 1).
+    \end{equation}
+\end{enumerate}
+We write $\bar{c}_N := \frac{1}{N}\sum_{k=1}^N c_k$, $\bar{r}_N := \frac{1}{N}\sum_{k=1}^N r_k$, and similarly $\bar{c}_N^{(b)}$, $\bar{r}_N^{(b)}$ for Ces\`aro averages.
+\end{definition}
+
+In prior work~\cite{LP26f}, square-root chains were classified across three main dynamical regimes: slowly varying sequences ($\sqrt{p_k}, \sqrt{n}, \sqrt{2n}, \sqrt{2n-1}$) tracking a frozen-slope rotation model, exponentially growing recurrences ($\sqrt{F_n}, \sqrt{T_n^{(k)}}$) tracking an independent-slope model with lag-$1$ carry autocorrelation $-1/3$, and Lucas roots $\sqrt{L_n}$ exhibiting a boundary-locked period-$4$ alternation between $0^+$ and $1^-$ via $L_{2n} = L_n^2 - 2(-1)^n$. In all three regimes, however, the long-run Model~A carry density remained $\bar{c}_N \to \frac{1}{2}$ (and $\bar{c}_N^{(b)} \to \frac{b}{2}$ in Model~B).
+
+The purpose of the present paper is to analyze two genuinely asymmetric boundary-collapse regimes that drive $\bar{c}_N$ and $\bar{c}_N^{(b)}$ away from $\frac{1}{2}$ and $\frac{b}{2}$ altogether:
+\begin{enumerate}
+  \item \emph{Upper-boundary carry phase-locking ($x_k \to 1^-$) on consecutive prime products $a_k = p_k p_{k+1}$:}
+    For every odd prime $p_k$ ($k \ge 2$), the gap $g_k := p_{k+1} - p_k = 2h_k$ is even, placing $p_k p_{k+1} = (p_k + h_k)^2 - h_k^2$ immediately below a perfect square. Consequently, $x_k = \{\sqrt{p_k p_{k+1}}\} = 1 - \varepsilon_k$ concentrates sharply at $1^-$, locking Model~A carries at $c_k = 1$ with asymptotic density~$1$ while still producing infinitely many phase slips $c_k = 0$ controlled by the weighted second moment of prime gaps $W_2(N) := \sum_{k=2}^N \frac{g_k^2}{8p_k}$. By contrast, triple consecutive prime products $p_k p_{k+1} p_{k+2} \approx p_k^3$ destroy square proximity and restore $\bar{c}_N \approx \frac{1}{2}$, $\bar{c}_N^{(2)} \approx 1$, and lag-$1$ carry autocorrelation $\approx -\frac{1}{3}$.
+  \item \emph{Lower-boundary square-freezing ($x_k = 0$ on a positive-density atomic component) on powerful numbers versus complete equidistribution recovery on Achilles numbers:}
+    A positive integer $n$ is \emph{powerful} (or $2$-full)~\cite{Go70} if $p \mid n \implies p^2 \mid n$ for every prime $p$; it is an \emph{Achilles number} if it is powerful and not a perfect power $m^k$ ($k \ge 2$). Because nearly half of all powerful numbers are perfect squares---with exact asymptotic density $\delta_\square := \zeta(3)/\zeta(3/2) \approx 0.460139$---every square step forces $x_k = 0$, $c_k = 0$, and freezes the Model~A remainder $r_k = r_{k-1}$. Removing all perfect powers leaves the Achilles numbers, which eliminate the atomic mass at~$0$ and restore pure uniform distribution modulo~$1$.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Taxonomy of the four square-root chain families studied in this paper: limiting fractional-part law on $[0, 1)$, Model~A carry-1 density $\lim \bar{c}_N$, Model~B ($b=2$) carry mean $\lim \bar{c}_N^{(2)}$, and governing structural law.}\label{tab:overview}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Sequence & Weak limit of $\{\sqrt{a_k}\}$ & $\lim \bar{c}_N$ (A) & $\lim \bar{c}_N^{(2)}$ (B) & Governing mechanism \\
+\midrule
+$p_k p_{k+1}$ & $\delta_1$ (Thm.~\ref{thm:phase-lock}) & $1$ (uncond.) & $\frac{3}{2}$ (if $r_k^{(2)}$ u.d.) & $m_k^2 - h_k^2$; $Z(N) = \lceil \sum \varepsilon_k \rceil$ \\
+$p_k p_{k+1} p_{k+2}$ & $\lambda_{[0,1)}$ \texttt{[emp]} & $\approx 0.502$ \texttt{[emp]} & $\approx 1.004$ \texttt{[emp]} & Cubic $p_k^3$; no square lock \\
+Powerful & $\delta_\square \delta_0 + (1-\delta_\square)\lambda$ (Thm.~\ref{thm:pow-eq}) & $\frac{1-\delta_\square}{2} \approx 0.2699$ & $1 - \frac{\delta_\square}{2} \approx 0.7699^\dagger$ & Square-freeze; max run $= 3$ \\
+Achilles & $\lambda_{[0,1)}$ (Thm.~\ref{thm:pow-eq}) & $\frac{1}{2}$ (uncond.) & $1^\dagger$ & Powers removed; $a b^{3/2}$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\dagger$Follows unconditionally from Theorem~\ref{thm:pow-eq}(3) whenever $\bar{r}_N^{(2)} \to \frac{1}{2}$; confirmed empirically (\texttt{[emp]}) in Section~\ref{sec:powerful}. Here $\lambda := \lambda_{[0,1)}$ and $\delta_\square := \zeta(3)/\zeta(3/2) \approx 0.46013943$.}
+\end{table}
+
+\subsection*{Main results}
+\begin{enumerate}
+  \item Exact continued-fraction thresholds for $\sqrt{ab}$ and the twin-prime exclusivity and cousin-prime period-$6$ laws (Theorems~\ref{thm:thresholds} and~\ref{thm:cf-periodic}).
+  \item Unconditional $100\%$ carry phase-locking, $Z(N) \ll_\varepsilon p_N^{1/4+\varepsilon}$, and infinitely many phase slips, with the exact identity $Z(N) = \lceil \sum \varepsilon_k \rceil$ (Theorems~\ref{thm:slip-id} and~\ref{thm:phase-lock}).
+  \item The Model~B coupling $\bar{c}_N^{(b)} - (b-1)\bar{r}_N^{(b)} \to 1$ (unconditional) and its conditional consequences under $1$D equidistribution of $r_k^{(b)}$ (Theorem~\ref{thm:modelB-lock}).
+  \item The square-freezing dichotomy on powerful versus Achilles numbers, via Weyl's criterion (Theorem~\ref{thm:pow-eq}).
+\end{enumerate}
+
+\noindent\textbf{Further results.} Theorem~\ref{thm:rem-bounds} gives the sharp two-sided bounds on $m - \sqrt{ab}$ underlying all thresholds, and Corollary~\ref{cor:a1-density1} shows that $a_1 = 1$ and the closed-form $a_2 = \lceil 2m/h^2 \rceil - 2$ hold on a set of primes of density~$1$ (unconditional; bounded exceptions under Cram\'er's conjecture). Theorem~\ref{thm:phase-lock}(3) gives conditional refinements: $Z(N) \ll (\log p_N)^4$ under the Riemann Hypothesis, $Z(N) \ll (\log p_N)^3$ and $Z(N) = \lceil W_2(N) + C_{\mathrm{slip}} + o(1) \rceil$ under Cram\'er's conjecture, and $Z(N) \sim W_2(N) \sim \frac{1}{8}(\log p_N)^2$ under the Cram\'er--Gallagher--Heath-Brown second-moment asymptotic with $g_n = o(\sqrt{p_n})$; this makes $Z(N)$ a gap-free observable of $W_2(N) := \sum_{k=2}^N g_k^2/(8p_k)$. Theorem~\ref{thm:sq-runs} shows that $2\sqrt{2} < 3$ caps consecutive powerful squares at run~$3$ with exact $(h+1)$-tuple densities, and Proposition~\ref{prop:freeze-ac} (a probabilistic freeze-bridge model) gives exact lag-$4$ remainder and lag-$5$ carry cutoffs matching empirical chains; pairwise independence remains open (Section~\ref{sec:open}). The carry rate on powerful numbers is $\frac{1-\delta_\square}{2}$, with square density converging at rate $O(N^{-1/3})$ (Theorem~\ref{thm:pow-eq}(1)). For comparison, the triple prime products $\sqrt{p_k p_{k+1} p_{k+2}}$ show no locking (empirical).
+
+\begin{table}[ht]
+\centering
+\caption{Status of results.}\label{tab:status}
+\small
+\begin{tabular}{@{}p{0.27\textwidth}p{0.25\textwidth}p{0.40\textwidth}@{}}
+\toprule
+Result & Status & Evidence \\
+\midrule
+Thm.~\ref{thm:rem-bounds}, \ref{thm:thresholds}, \ref{thm:cf-periodic} & Proved & Exact algebra; Lagrange recurrence for $\sqrt{D}$ \\
+Cor.~\ref{cor:a1-density1}(1) & Proved & Unconditional prime-gap second-moment bound \\
+Cor.~\ref{cor:a1-density1}(2) & Proved (conditional on Cram\'er's conjecture) & $g_n = O((\log p_n)^2)$ \\
+Thm.~\ref{thm:slip-id} & Proved & Besicovitch's theorem; exact telescoping \\
+Thm.~\ref{thm:phase-lock}(1),(2) & Proved & Second-moment bounds; Cauchy--Schwarz \\
+Thm.~\ref{thm:phase-lock}(3)(a) & Proved (conditional on RH) & $D_2(x) \ll x(\log x)^3$ \\
+Thm.~\ref{thm:phase-lock}(3)(b) & Proved (conditional on Cram\'er's conjecture) & $g_n \ll (\log p_n)^2$ \\
+Thm.~\ref{thm:phase-lock}(3)(c) & Proved (conditional on $D_2(x) \sim 2x\log x$ and $g_n = o(\sqrt{p_n})$) & Cram\'er--Gallagher--Heath-Brown asymptotic \\
+Thm.~\ref{thm:modelB-lock}(1) & Proved & Exact telescoping \\
+Thm.~\ref{thm:modelB-lock}(2) & Proved (conditional on $1$D uniform distribution of $r_k^{(b)}$) & Open Problem~2 \\
+Thm.~\ref{thm:pow-eq} & Proved & Weyl's criterion; Erd\H{o}s--Szekeres/Bateman--Grosswald counts \\
+Thm.~\ref{thm:sq-runs} & Proved & $8a^2$ trap; infinite-product densities \\
+Prop.~\ref{prop:freeze-ac} & Proved (conditional on the stated freeze-bridge model) & Probabilistic model hypotheses \\
+$Z(N)$ census, Tables~\ref{tab:phase-slip}, \ref{tab:phase-slip-ext} & Certified computation & Exact integer arithmetic, $N \le 10^5$ and $N \le 10^8$ (identity~\eqref{eq:Z-exact}) \\
+Triple products $\sqrt{p_k p_{k+1} p_{k+2}}$ & Empirical [emp] & $N = 20{,}000$ (Model~A), $N = 5{,}000$ (Model~B) \\
+Powerful/Achilles tables~\ref{tab:powerful-conv}, \ref{tab:pow-vs-ach} & Empirical [emp] & Powerful $N = 50{,}000$ (A), $5{,}000$ (B); Achilles $N = 20{,}000$ (A), $5{,}000$ (B) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:overview} summarizes our main dichotomy across all four families. Throughout this paper, we maintain a strict epistemic boundary between unconditionally proved theorems, conditional consequences of standard analytic hypotheses (such as the Riemann Hypothesis or Cram\'er--Gallagher prime-gap asymptotics), probabilistic model predictions (tagged \texttt{[Probabilistic Freeze-Bridge Model]}), and finite-sample numerical observations explicitly tagged \texttt{[emp]}. Every numerical table, exact identity, and algebraic/interval certificate is independently verified in pure Python standard-library integer arithmetic together with \texttt{ceexp} (\texttt{v1.7.0}, zero external scientific packages, zero ambiguous carries) by the standalone script \nolinkurl{verify_root_carry_locking.py} described in Section~\ref{sec:verify}.
+
+% ===========================================================================
+\section{Exact Asymptotics, Sharp Thresholds, and Continued Fractions of \texorpdfstring{$\sqrt{a_n a_{n+1}}$}{sqrt(a\_n a\_\{n+1\})}}\label{sec:cf}
+% ===========================================================================
+
+We begin with the elementary Diophantine geometry of $\sqrt{a b}$ whenever $a < b$ are positive integers of the same parity.
+
+\begin{theorem}[Exact Rationalization and Sharp Two-Sided Remainder Bounds]\label{thm:rem-bounds}
+Let $a \ge 1$ and $h \ge 1$ be integers, put $b := a + 2h$ (gap $g := b - a = 2h$) and $m := a + h = (a + b)/2 \ge 2$, so that $ab = m^2 - h^2$ with $1 \le h < m$. Define the upper-square deficit and fourth-order remainder by
+\begin{equation}\label{eq:delta-R-def}
+  \delta(m, h) := m - \sqrt{m^2 - h^2},
+  \qquad
+  R(m, h) := \delta(m, h) - \frac{h^2}{2m} = m - \frac{h^2}{2m} - \sqrt{m^2 - h^2}.
+\end{equation}
+Then the following exact identities and strict two-sided inequalities hold for every pair $(a, h) \in \Z_{\ge 1}^2$:
+\begin{enumerate}
+  \item \emph{(Exact algebraic representations)}
+    \begin{equation}\label{eq:exact-delta-R}
+      \delta(m, h) = \frac{h^2}{m + \sqrt{m^2 - h^2}},
+      \qquad
+      R(m, h) = \frac{h^4}{2m\bigl(m + \sqrt{m^2 - h^2}\bigr)^2}.
+    \end{equation}
+  \item \emph{(Sharp two-sided bounds on $R(m, h)$ and $\delta(m, h)$)}
+    \begin{align}
+      \frac{h^4}{8m^3}
+      \;<\; R(m, h)
+      &\;<\; \frac{m h^4}{2(2m^2 - h^2)^2}
+      \;<\; \frac{h^4}{2m(2m - h)^2}
+      \;<\; \frac{h^4}{8a^3}, \label{eq:R-chain} \\
+      \frac{h^2}{2m}
+      \;<\; \delta(m, h)
+      &\;<\; \frac{m h^2}{2m^2 - h^2}
+      \;<\; \frac{h^2}{2m - h}
+      \;<\; \frac{h^2}{2a}. \label{eq:delta-chain}
+    \end{align}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), rationalizing $m - \sqrt{m^2 - h^2}$ by $m + \sqrt{m^2 - h^2} > 0$ gives the first identity in~\eqref{eq:exact-delta-R}. Subtracting $h^2/(2m)$ then yields
+\begin{align*}
+  R(m, h)
+  &= \frac{h^2}{m + \sqrt{m^2 - h^2}} - \frac{h^2}{2m}
+   = \frac{h^2\bigl(m - \sqrt{m^2 - h^2}\bigr)}{2m\bigl(m + \sqrt{m^2 - h^2}\bigr)} \\
+  &= \frac{h^2\bigl(m^2 - (m^2 - h^2)\bigr)}{2m\bigl(m + \sqrt{m^2 - h^2}\bigr)^2}
+   = \frac{h^4}{2m\bigl(m + \sqrt{m^2 - h^2}\bigr)^2}.
+\end{align*}
+
+For~(2), since $1 \le h < m$, we have $\sqrt{m^2 - h^2} < m$, so $m + \sqrt{m^2 - h^2} < 2m$. Substituting this upper bound into~\eqref{eq:exact-delta-R} immediately yields $\delta(m, h) > \frac{h^2}{2m}$ and $R(m, h) > \frac{h^4}{8m^3}$. In the opposite direction, observe that $m - \frac{h^2}{m} = \frac{m^2 - h^2}{m} > 0$ satisfies
+\[
+  \left(m - \frac{h^2}{m}\right)^2
+  = m^2 - 2h^2 + \frac{h^4}{m^2}
+  = (m^2 - h^2) - h^2\left(1 - \frac{h^2}{m^2}\right)
+  < m^2 - h^2,
+\]
+whence $\sqrt{m^2 - h^2} > m - \frac{h^2}{m}$. Adding $m$ and using $h^2/m < h$ together with $m = a + h > a$ yields the strict denominator chain
+\begin{equation}\label{eq:denom-chain}
+  2m > m + \sqrt{m^2 - h^2} > \frac{2m^2 - h^2}{m} > 2m - h > 2a > 0.
+\end{equation}
+Inverting~\eqref{eq:denom-chain} in~\eqref{eq:exact-delta-R} proves~\eqref{eq:delta-chain}, while squaring~\eqref{eq:denom-chain}, multiplying by $2m$ (and noting $2m(2m - h)^2 > 2a \cdot (2a)^2 = 8a^3$), and inverting establishes~\eqref{eq:R-chain}.
+\end{proof}
+
+Notice that when $h = o(m)$, the inner bounds in~\eqref{eq:R-chain} match asymptotically to leading order: both $\frac{h^4}{8m^3}$ and $\frac{m h^4}{2(2m^2 - h^2)^2} = \frac{h^4}{8m^3}(1 + O(h^2/m^2))$ pin down $R(m, h)$ with relative precision $O(h^2/m^2)$. We now deduce the exact integer thresholds governing the floor, the fractional part, and the first two continued-fraction partial quotients of $\sqrt{ab}$. Recall that for $x \in (0, 1)$, its regular continued fraction $[0; a_1, a_2, \dots]$ has $a_1(x) = \lfloor 1/x \rfloor$ and $a_2(x) = \lfloor 1/(1/x - a_1) \rfloor$.
+
+\begin{theorem}[Exact Floor, $a_1 = 1$, and Closed-Form $a_2$ Thresholds]\label{thm:thresholds}
+Let $a \ge 1$, $h \ge 1$, $b = a + 2h$ ($g = 2h$), and $m = a + h$. Then:
+\begin{enumerate}
+  \item \emph{(Exact floor threshold)} We have $\lfloor \sqrt{ab} \rfloor = m - 1$ if and only if
+    \begin{equation}\label{eq:floor-thresh}
+      h^2 \le 2m - 1 \quad \Longleftrightarrow \quad (h - 1)^2 \le 2a.
+    \end{equation}
+    Equality $ab = (m - 1)^2$ (making $ab$ a perfect square) occurs if and only if $h^2 = 2m - 1$, i.e., $h \ge 3$ is odd and $a = (h - 1)^2 / 2$. Consequently, $\{\sqrt{ab}\} = 1 - \delta(m, h) \in (0, 1)$ holds if and only if
+    \begin{equation}\label{eq:frac-thresh}
+      h^2 \le 2m - 2 \quad \Longleftrightarrow \quad (h - 1)^2 \le 2a - 1.
+    \end{equation}
+  \item \emph{(Exact upper-half threshold)} We have $\delta(m, h) < \frac{1}{2}$ (equivalently $\lfloor \sqrt{ab} \rfloor = m - 1$ and $\{\sqrt{ab}\} \in (\frac{1}{2}, 1)$) if and only if
+    \begin{equation}\label{eq:a1-thresh}
+      h^2 \le m - 1 \quad \Longleftrightarrow \quad h^2 - h \le a - 1 \quad \Longleftrightarrow \quad g^2 - 2g \le 4a - 4.
+    \end{equation}
+  \item \emph{(Exact closed-form first two partial quotients)} Whenever~\eqref{eq:a1-thresh} holds, $ab$ is non-square and the regular continued fraction of $\{\sqrt{ab}\}$ begins with the exact integer partial quotients
+    \begin{equation}\label{eq:a1-a2-exact}
+      a_1\bigl(\{\sqrt{ab}\}\bigr) = 1,
+      \qquad
+      a_2\bigl(\{\sqrt{ab}\}\bigr) = \left\lceil \frac{2m}{h^2} \right\rceil - 2 = \left\lceil \frac{8a + 4g}{g^2} \right\rceil - 2.
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), because $ab = m^2 - h^2 < m^2$, we always have $\lfloor \sqrt{ab} \rfloor \le m - 1$, with equality if and only if $(m - 1)^2 \le m^2 - h^2$. Expanding $(m - 1)^2 = m^2 - 2m + 1$ gives $h^2 \le 2m - 1 = 2a + 2h - 1$, which rearranges to $(h - 1)^2 \le 2a$. Equality $h^2 = 2m - 1$ forces $h$ odd and $a = m - h = \frac{h^2 + 1}{2} - h = \frac{(h-1)^2}{2}$ (with $h \ge 3$ since $a \ge 1$). Excluding this perfect-square locus yields the strict inequality $(m-1)^2 < m^2 - h^2$, equivalent to~\eqref{eq:frac-thresh}, under which $\{\sqrt{ab}\} = \sqrt{ab} - (m - 1) = 1 - \delta(m, h) \in (0, 1)$.
+
+For~(2), $\delta(m, h) < \frac{1}{2}$ is equivalent to $\sqrt{m^2 - h^2} > m - \frac{1}{2}$ (both sides positive since $m \ge 2$). Squaring gives $m^2 - h^2 > m^2 - m + \frac{1}{4}$, i.e., $h^2 < m - \frac{1}{4}$. Because $h^2$ and $m$ are integers, this is equivalent to $h^2 \le m - 1$, which substitutes $m = a + h$ and $g = 2h$ to yield~\eqref{eq:a1-thresh}. Note that $h^2 \le m - 1 < 2m - 2$ automatically implies~\eqref{eq:frac-thresh}, so $\lfloor \sqrt{ab} \rfloor = m - 1$ and $\{\sqrt{ab}\} = 1 - \delta(m, h) \in (\frac{1}{2}, 1)$.
+
+For~(3), assume~\eqref{eq:a1-thresh}. Since $x := \{\sqrt{ab}\} = 1 - \delta(m, h) \in (\frac{1}{2}, 1)$, we have $1 < 1/x < 2$, so $a_1(x) = 1$, first remainder $x_1 = \frac{1}{1 - \delta} - 1 = \frac{\delta}{1 - \delta}$, and by~\eqref{eq:exact-delta-R},
+\[
+  a_2(x)
+  = \left\lfloor \frac{1 - \delta}{\delta} \right\rfloor
+  = \left\lfloor \frac{1}{\delta} \right\rfloor - 1
+  = \left\lfloor \frac{m + \sqrt{m^2 - h^2}}{h^2} \right\rfloor - 1
+  = \left\lfloor \frac{2m}{h^2} - \frac{1}{m + \sqrt{m^2 - h^2}} \right\rfloor - 1.
+\]
+Write $2m = q h^2 + r$ with integers $q \ge 2$ and $0 \le r < h^2$. By~\eqref{eq:a1-thresh}, $h^2 \le m - 1 < m + \sqrt{m^2 - h^2}$, so $0 < (m + \sqrt{m^2 - h^2})^{-1} < h^{-2}$. If $r = 0$ ($h^2 \mid 2m$), the floor equals $q - 1$ and $a_2(x) = q - 2 = \lceil 2m/h^2 \rceil - 2$; if $1 \le r < h^2$, then $r/h^2 - (m + \sqrt{m^2 - h^2})^{-1} \in (0, 1)$, so the floor equals $q$ and $a_2(x) = q - 1 = (q + 1) - 2 = \lceil 2m/h^2 \rceil - 2$. In both cases~\eqref{eq:a1-a2-exact} holds identically.
+\end{proof}
+
+When $h^2 \mid 2m$, the radicand $m^2 - h^2$ belongs to the negative Richaud--Degert branch studied in~\cite{LP26f} and admits a short periodic continued fraction. Remarkably, on consecutive odd prime products $p_n p_{n+1}$, this divisibility singles out twin primes uniquely, while cousin primes ($h = 2$) occupy a universal period-$6$ half-Richaud--Degert family.
+
+\begin{theorem}[Periodic Continued Fractions, Twin-Prime Exclusivity, and Cousin-Prime Period-$6$ Law]\label{thm:cf-periodic}
+Let $a \ge 1$, $h \ge 1$, and $m = a + h$ satisfy $h^2 \le m - 1$.
+\begin{enumerate}
+  \item \emph{(General negative Richaud--Degert case)} If $h^2 \mid 2m$, put $q := 2m / h^2 \in \Z_{\ge 3}$. Then
+    \begin{equation}\label{eq:rd-cf}
+      \sqrt{m^2 - h^2} =
+      \begin{cases}
+        \bigl[m - 1;\; \overline{1,\, 2(m - 1)}\bigr] & \text{if } h = 1, \\[4pt]
+        \bigl[m - 1;\; \overline{1,\, q - 2,\, 1,\, 2(m - 1)}\bigr] & \text{if } h \ge 2.
+      \end{cases}
+    \end{equation}
+  \item \emph{(Twin-prime exclusivity on odd primes)} Let $p \ge 3$ be an odd prime and $h \ge 1$ an integer, with $m = p + h$. Then $h^2 \mid 2m$ holds if and only if $h = 1$. In particular, for every twin-prime pair $(p, p + 2)$ ($p \ge 3$),
+    \begin{equation}\label{eq:twin-cf}
+      \sqrt{p(p + 2)} = \bigl[p;\; \overline{1,\, 2p}\bigr],
+    \end{equation}
+    whereas no odd-prime pair $(p, p + 2h)$ with $h \ge 2$ satisfies $h^2 \mid 2(p + h)$.
+  \item \emph{(Universal cousin-prime period-$6$ law)} For every odd integer $p \ge 3$ (in particular every cousin-prime pair $(p, p + 4)$),
+    \begin{equation}\label{eq:cousin-cf}
+      \sqrt{p(p + 4)} = \left[p + 1;\; \overline{1,\, \frac{p - 1}{2},\, 2,\, \frac{p - 1}{2},\, 1,\, 2(p + 1)}\right].
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We use the standard exact integer Lagrange recurrence for $\sqrt{D}$ (non-square $D$): initialize $a_0 = \lfloor \sqrt{D} \rfloor$, $m_0 = 0$, $d_0 = 1$, and iterate $m_{j+1} = d_j a_j - m_j$, $d_{j+1} = (D - m_{j+1}^2)/d_j$, $a_{j+1} = \lfloor (a_0 + m_{j+1})/d_{j+1} \rfloor$ until $a_j = 2a_0$~\cite{HW08}.
+
+For~(1), set $D = m^2 - h^2$ and $r := h^2$. By Theorem~\ref{thm:thresholds}, $a_0 = m - 1$. Step~$1$ gives $m_1 = m - 1$, $d_1 = D - (m - 1)^2 = 2m - r - 1$. Since $r \le m - 1$, $2m - r - 1 \ge m$, so $a_1 = \lfloor (2m - 2)/(2m - r - 1) \rfloor = 1$.
+\begin{itemize}
+  \item If $h = 1$ ($r = 1$), then $d_1 = 2m - 2$, $m_2 = (2m - 2) - (m - 1) = m - 1$, $d_2 = (2m - 2)/(2m - 2) = 1$, and $a_2 = 2(m - 1) = 2a_0$, closing the period-$2$ expansion $[m - 1; \overline{1, 2(m - 1)}]$.
+  \item If $h \ge 2$ ($r \ge 4$), then $m_2 = (2m - r - 1) - (m - 1) = m - r$, and
+    \[
+      D - m_2^2 = (m^2 - r) - (m - r)^2 = r(2m - r - 1) = r d_1,
+    \]
+    so $d_2 = r$. Since $2m = qr$, we get $a_2 = \lfloor (2m - r - 1)/r \rfloor = \lfloor q - 1 - 1/r \rfloor = q - 2 \ge 1$. Next, $m_3 = r(q - 2) - (m - r) = 2m - r - m = m - r = m_2$, so $d_3 = (D - m_2^2)/r = 2m - r - 1 = d_1$, giving $a_3 = \lfloor (2m - r - 1)/(2m - r - 1) \rfloor = 1$. Finally, $m_4 = (2m - r - 1) - (m - r) = m - 1 = m_1$, $d_4 = (D - m_1^2)/d_1 = 1$, and $a_4 = 2(m - 1) = 2a_0$, closing the period-$4$ expansion in~\eqref{eq:rd-cf}.
+\end{itemize}
+
+For~(2), $h = 1$ trivially satisfies $1^2 \mid 2(p + 1)$ and gives~\eqref{eq:twin-cf} from~\eqref{eq:rd-cf} with $m = p + 1$. Conversely, suppose $h \ge 2$ satisfies $h^2 \mid 2(p + h)$ for an odd prime $p$. If $2 \mid h$, then $4 \mid h^2 \mid 2(p + h)$, so $2 \mid (p + h)$, forcing $p$ even, a contradiction. If $2 \nmid h$, choose an odd prime $\ell \mid h$. Then $\ell \mid h^2 \mid 2(p + h)$ implies $\ell \mid (p + h)$, whence $\ell \mid p$, forcing $\ell = p$. Thus $p$ is the unique prime factor of $h$, so $h = p^e$ for some $e \ge 1$. Substituting into $h^2 \mid 2(p + h)$ gives $p^{2e} \mid 2p(1 + p^{e-1})$, and since $p$ is odd, $p^{2e - 1} \mid (1 + p^{e-1})$. For $e = 1$ this demands $p \mid 2$, while for $e \ge 2$ it demands $p \mid 1$; both are impossible.
+
+For~(3), write $p = 2k - 1$ with $k \ge 2$, so $m = p + 2 = 2k + 1$, $a_0 = 2k = p + 1$, and $D = p(p + 4) = 4k^2 + 4k - 3$. Evaluating six Lagrange steps in $\Z[k]$ gives:
+\begin{align*}
+  (m_1, d_1, a_1) &= \bigl(2k,\; 4k - 3,\; 1\bigr), &
+  (m_2, d_2, a_2) &= \bigl(2k - 3,\; 4,\; k - 1\bigr), \\
+  (m_3, d_3, a_3) &= \bigl(2k - 1,\; 2k - 1,\; 2\bigr), &
+  (m_4, d_4, a_4) &= \bigl(2k - 1,\; 4,\; k - 1\bigr), \\
+  (m_5, d_5, a_5) &= \bigl(2k - 3,\; 4k - 3,\; 1\bigr), &
+  (m_6, d_6, a_6) &= \bigl(2k,\; 1,\; 4k\bigr).
+\end{align*}
+Every quotient is verified directly for $k \ge 2$: $4k - 3 < 4k < 2(4k - 3)$ gives $a_1 = 1$; $(4k - 3)/4 = (k - 1) + 1/4$ gives $a_2 = k - 1$; $(4k - 1)/(2k - 1) = 2 + 1/(2k - 1) < 3$ gives $a_3 = 2$; $(4k - 1)/4 = (k - 1) + 3/4$ gives $a_4 = k - 1$; $a_5 = 1$; and $a_6 = 4k = 2a_0$. Substituting $k - 1 = (p - 1)/2$ and $2k = p + 1$ yields~\eqref{eq:cousin-cf}.
+\end{proof}
+
+We now apply Theorem~\ref{thm:thresholds} to consecutive prime products $p_n p_{n+1}$. At $n = 1$, $p_1 p_2 = 6$ has odd gap $g_1 = 1$ and $\sqrt{6} = [2; \overline{2, 4}]$, so $a_1(\{\sqrt{6}\}) = 2$. For $n \ge 2$, the Prime Number Theorem and Baker--Harman--Pintz~\cite{BHP01} give $g_n \ll p_n^{0.525}$ unconditionally, which sits just above the pointwise threshold $g_n < 2\sqrt{p_n}$ of~\eqref{eq:a1-thresh}. Nevertheless, unconditional prime-gap second-moment bounds immediately force~\eqref{eq:a1-thresh} to hold on a set of asymptotic density~$1$.
+
+\begin{corollary}[Unconditional Density-$1$ Lock of $a_1 = 1$ and $a_2$ on Consecutive Primes]\label{cor:a1-density1}
+Let $E_1(N) := \#\{2 \le n \le N : h_n^2 - h_n > p_n - 1\}$ denote the number of odd-prime indices up to $N$ violating~\eqref{eq:a1-thresh}. Then:
+\begin{enumerate}
+  \item \emph{(Unconditional)} For every $\varepsilon > 0$, $E_1(N) \ll_\varepsilon p_N^{1/4 + \varepsilon} \ll_\varepsilon (N \log N)^{1/4 + \varepsilon} = o(N)$. In particular, $a_1(\{\sqrt{p_n p_{n+1}}\}) = 1$ and $a_2(\{\sqrt{p_n p_{n+1}}\}) = \lceil (8p_n + 4g_n)/g_n^2 \rceil - 2$ hold on a set of primes of asymptotic density~$1$.
+  \item \emph{(Conditional on Cram\'er's conjecture~\cite{Cr36})} If $g_n = O((\log p_n)^2)$, then $E_1(N)$ is bounded (there are at most finitely many exceptions). Empirically (\texttt{[emp]}), $E_1(10^8) = 0$ (verified exhaustively up to $N = 10^5$ with $192$-bit integer bounds and extended to $N = 10^8$ via segmented sieve in Section~\ref{sec:locking-emp}).
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+If $n \ge 2$ satisfies $h_n^2 - h_n > p_n - 1$, then $h_n^2 \ge p_n + h_n > p_n$, so $g_n = 2h_n > 2\sqrt{p_n}$. Let $D_2(x) := \sum_{p_n \le x} g_n^2$. By Peck's unconditional bound $D_2(x) \ll_\varepsilon x^{5/4 + \varepsilon}$~\cite{Pe98} (or Heath-Brown's $x^{23/18 + \varepsilon}$~\cite{HB79}, which yields $p_N^{5/18 + \varepsilon}$), on each dyadic interval $[X, 2X)$ we have
+\[
+  \#\bigl\{n \ge 2 : X \le p_n < 2X,\; g_n > 2\sqrt{p_n}\bigr\}
+  \le \frac{1}{4X} \sum_{X \le p_n < 2X} g_n^2
+  \le \frac{D_2(2X)}{4X}
+  \ll_\varepsilon X^{1/4 + \varepsilon}.
+\]
+Summing over dyadic blocks $X = 2^j \le p_N$ gives $E_1(N) \ll_\varepsilon p_N^{1/4 + \varepsilon}$, and $p_N \sim N \log N$~\cite{RS62} completes~(1). Part~(2) is immediate since $(\log p_n)^4 = o(p_n)$.
+\end{proof}
+
+% ===========================================================================
+\section{Carry Phase-Locking in Consecutive Prime-Product Root Chains}\label{sec:locking}
+% ===========================================================================
+
+We now couple the consecutive prime products $a_k := p_k p_{k+1}$ ($k \ge 1$) into Models~A and~B of Definition~\ref{def:models}. Set
+\[
+  x_k := \bigl\{\sqrt{p_k p_{k+1}}\bigr\} \in (0, 1),
+  \qquad
+  \varepsilon_k := 1 - x_k \in (0, 1),
+  \qquad
+  Z(N) := \#\{1 \le k \le N : c_k = 0\}.
+\]
+Because $p_k p_{k+1}$ is the product of two distinct primes, it is squarefree and non-square for every $k \ge 1$, so $x_k, \varepsilon_k \in (0, 1)$ unconditionally. We call an index $k$ with $c_k = 0$ a \emph{phase slip}.
+
+\begin{theorem}[Exact Phase-Slip Identity and Weighted Second-Moment Coupling]\label{thm:slip-id}
+Let $(c_k, r_k)_{k \ge 1}$ be the Model~A root-remainder chain on $a_k = p_k p_{k+1}$, and define the weighted second moment of prime gaps $W_2(N) := \sum_{k=2}^N \frac{g_k^2}{8p_k}$. Then:
+\begin{enumerate}
+  \item \emph{(Besicovitch non-integrality)} For every $N \ge 1$, both $\sum_{k=1}^N \sqrt{p_k p_{k+1}}$ and $\sum_{k=1}^N \varepsilon_k$ are irrational (hence non-integer), and $r_N = 1 - \bigl\{\sum_{k=1}^N \varepsilon_k\bigr\} \in (0, 1)$.
+  \item \emph{(Exact zero-error phase-slip identity)} For every $N \ge 1$,
+    \begin{equation}\label{eq:Z-exact}
+      Z(N) = \left\lceil \sum_{k=1}^N \varepsilon_k \right\rceil.
+    \end{equation}
+  \item \emph{(Unconditional pointwise upper bound)} For every $k \ge 2$ without restriction on the gap size $g_k$,
+    \begin{equation}\label{eq:eps-pointwise}
+      \varepsilon_k < \frac{g_k^2}{8p_k},
+      \qquad\text{and hence}\qquad
+      Z(N) \le \bigl\lceil \varepsilon_1 + W_2(N) \bigr\rceil \quad (\forall\, N \ge 2),
+    \end{equation}
+    where $\varepsilon_1 = 3 - \sqrt{6} \approx 0.550510257$.
+  \item \emph{(Unconditional convergence of higher-order defects on good gaps)} Let $G := \{k \ge 2 : h_k^2 \le 2m_k - 2\}$ be the set of indices where $\varepsilon_k = \delta(m_k, h_k)$. Then the series
+    \begin{equation}\label{eq:higher-order-conv}
+      \sum_{k \in G} \left|\varepsilon_k - \frac{g_k^2}{8p_k}\right| < \infty
+    \end{equation}
+    converges unconditionally.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), the integers $p_1 p_2 < p_2 p_3 < \dots < p_N p_{N+1}$ are strictly increasing and squarefree (each is a product of two distinct primes). By Besicovitch's theorem~\cite{Be40}, the numbers $1, \sqrt{p_1 p_2}, \dots, \sqrt{p_N p_{N+1}}$ are linearly independent over $\Q$, so $\sum_{k=1}^N \sqrt{p_k p_{k+1}} \notin \Q$. Since $\sum_{k=1}^N \varepsilon_k = N + \sum_{k=1}^N \lfloor\sqrt{p_k p_{k+1}}\rfloor - \sum_{k=1}^N \sqrt{p_k p_{k+1}}$, it follows that $\sum_{k=1}^N \varepsilon_k \notin \Q$ and in particular $\sum_{k=1}^N \varepsilon_k \notin \Z$.
+
+For~(2), telescoping $r_k - r_{k-1} = x_k - c_k$ from $k = 1$ to $N$ (with $r_0 = 0$) gives $\sum_{k=1}^N c_k = \sum_{k=1}^N (1 - \varepsilon_k) - r_N$, and therefore
+\[
+  Z(N) = N - \sum_{k=1}^N c_k = \sum_{k=1}^N \varepsilon_k + r_N.
+\]
+Since $Z(N) \in \Z$ and $r_N \in [0, 1)$, while $\sum_{k=1}^N \varepsilon_k \notin \Z$ by~(1), we necessarily have $r_N = 1 - \{\sum_{k=1}^N \varepsilon_k\} \in (0, 1)$ and $Z(N) = \lceil \sum_{k=1}^N \varepsilon_k \rceil$, proving~\eqref{eq:Z-exact}.
+
+For~(3), fix any $k \ge 2$ and write $g_k = 2h_k$, $m_k = p_k + h_k$. If $k \in G$ ($h_k^2 \le 2m_k - 2$), Theorem~\ref{thm:thresholds}(1) and~\eqref{eq:delta-chain} give $\varepsilon_k = \delta(m_k, h_k) < \frac{h_k^2}{2p_k} = \frac{g_k^2}{8p_k}$. If $k \notin G$ ($h_k^2 \ge 2m_k - 1$), then $\varepsilon_k < 1$ trivially, whereas $\frac{g_k^2}{8p_k} = \frac{h_k^2}{2p_k} \ge \frac{2(p_k + h_k) - 1}{2p_k} = 1 + \frac{2h_k - 1}{2p_k} > 1 > \varepsilon_k$. Summing~\eqref{eq:eps-pointwise} over $k = 2, \dots, N$, adding $\varepsilon_1 = 3 - \sqrt{6}$, and applying~\eqref{eq:Z-exact} yields $Z(N) \le \lceil \varepsilon_1 + W_2(N) \rceil$.
+
+For~(4), every $k \in G$ satisfies $\varepsilon_k = \frac{h_k^2}{2m_k} + R(m_k, h_k)$ by Theorem~\ref{thm:rem-bounds}, whence
+\[
+  \left|\varepsilon_k - \frac{g_k^2}{8p_k}\right|
+  = \left|\frac{h_k^2}{2m_k} - \frac{h_k^2}{2p_k} + R(m_k, h_k)\right|
+  \le \frac{h_k^3}{2 p_k m_k} + R(m_k, h_k)
+  < \frac{g_k^3}{16 p_k^2} + \frac{g_k^4}{128 p_k^3},
+\]
+where the last step uses $m_k > p_k$ and~\eqref{eq:R-chain}. By Baker, Harman, and Pintz~\cite{BHP01}, $g_k \ll p_k^{0.525}$ unconditionally, so $\frac{g_k^3}{p_k^2} \ll \frac{g_k^2}{p_k^{1.475}}$ and $\frac{g_k^4}{p_k^3} \ll \frac{g_k^2}{p_k^{1.95}}$. Applying Abel summation with Heath-Brown's bound $D_2(t) = \sum_{p_k \le t} g_k^2 \ll_\varepsilon t^{23/18 + \varepsilon}$~\cite{HB79} (taking $\varepsilon = 0.05$, so $23/18 + \varepsilon < 1.33$), we obtain
+\[
+  \sum_{k=2}^\infty \frac{g_k^2}{p_k^{1.475}}
+  = 1.475 \int_3^\infty \frac{D_2(t)}{t^{2.475}}\,dt
+  \ll \int_3^\infty t^{1.33 - 2.475}\,dt
+  = \int_3^\infty t^{-1.145}\,dt < \infty,
+\]
+and the $p_k^{-1.95}$ tail converges even faster. This establishes~\eqref{eq:higher-order-conv}.
+\end{proof}
+
+Theorem~\ref{thm:slip-id} reduces the carry-locking rate and the phase-slip count $Z(N)$ directly to the prime-gap second moment $D_2(x) := \sum_{p_k \le x,\, k \ge 2} g_k^2$; in particular, $Z(N)$ acts as a gap-free observable of $W_2(N)$ computable directly from root carry slips without extracting individual prime gaps. We now prove our main theorem on Model~A phase-locking: carries lock at $1$ with density~$1$, yet phase slips occur infinitely often at rate at least $\frac{1}{16}(\log p_N)^2$.
+
+\begin{theorem}[Unconditional Phase-Locking and Infinite Phase-Slip Theorem]\label{thm:phase-lock}
+For the Model~A chain on consecutive prime products $a_k = p_k p_{k+1}$:
+\begin{enumerate}
+  \item \emph{(Unconditional upper bound and $100\%$ phase-locking)} For every $\varepsilon > 0$,
+    \begin{equation}\label{eq:Z-upper-uncond}
+      Z(N) \ll_\varepsilon p_N^{1/4 + \varepsilon} \ll_\varepsilon (N \log N)^{1/4 + \varepsilon},
+      \qquad
+      \bar{c}_N = 1 - \frac{Z(N)}{N} = 1 - O_\varepsilon\!\left(N^{-3/4 + \varepsilon}\right) \longrightarrow 1.
+    \end{equation}
+  \item \emph{(Unconditional Cauchy--Schwarz lower bound: infinitely many phase slips)}
+    \begin{equation}\label{eq:Z-lower-uncond}
+      \liminf_{N \to \infty} \frac{Z(N)}{(\log p_N)^2} \ge \frac{1}{16}.
+    \end{equation}
+    In particular, $Z(N) \to \infty$, so $c_k = 0$ occurs infinitely often despite having asymptotic density~$0$.
+  \item \emph{(Conditional refinements)}
+    \begin{enumerate}
+      \item Assuming the Riemann Hypothesis ($D_2(x) \ll x (\log x)^3$~\cite{Se43}; cf.~\cite{HB82}), $Z(N) \ll (\log p_N)^4$.
+      \item Assuming Cram\'er's conjecture $g_n \ll (\log p_n)^2$~\cite{Cr36}, $Z(N) \ll (\log p_N)^3$, and $Z(N) = \lceil W_2(N) + C_{\mathrm{slip}} + o(1) \rceil$, where $C_{\mathrm{slip}} := \varepsilon_1 + \sum_{k=2}^\infty (\varepsilon_k - \frac{g_k^2}{8p_k}) \approx +0.279015$ ($+0.27902$ to five decimals) converges absolutely; since $\varepsilon_k - \frac{g_k^2}{8p_k} < 0$ termwise by~\eqref{eq:eps-pointwise}, its partial sums $S_N := \varepsilon_1 + \sum_{k=2}^N (\varepsilon_k - \frac{g_k^2}{8p_k})$ decrease monotonically ($+0.279060$ at $N = 10^5$, $+0.279020$ at $10^6$, and $+0.279015$ at $10^7$ and $10^8$), with Poisson tail $\approx -0.375\,(\log p_N)^2 / p_N$ beyond $N$ (Section~\ref{sec:locking-emp}).
+      \item Assuming the Cram\'er--Gallagher--Heath-Brown second-moment asymptotic $D_2(x) \sim 2 x \log x$~\cite{Cr36,Ga76,HB82} together with $g_n = o(\sqrt{p_n})$,
+        \begin{equation}\label{eq:Z-cramer}
+          Z(N) \sim W_2(N) \sim \frac{1}{8}(\log p_N)^2,
+        \end{equation}
+        exactly twice the unconditional Cauchy--Schwarz lower bound~\eqref{eq:Z-lower-uncond}.
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By Stieltjes (Abel) summation, for every $N \ge 2$ we have the exact identity
+\begin{equation}\label{eq:abel-W2}
+  W_2(N)
+  = \sum_{k=2}^N \frac{g_k^2}{8p_k}
+  = \frac{D_2(p_N)}{8p_N} + \frac{1}{8} \int_3^{p_N} \frac{D_2(t)}{t^2}\,dt.
+\end{equation}
+For~(1), inserting Peck's unconditional bound $D_2(t) \ll_\varepsilon t^{5/4 + \varepsilon}$~\cite{Pe98} into~\eqref{eq:abel-W2} gives
+\[
+  W_2(N) \ll_\varepsilon p_N^{1/4 + \varepsilon} + \int_3^{p_N} t^{-3/4 + \varepsilon}\,dt \ll_\varepsilon p_N^{1/4 + \varepsilon}.
+\]
+Combining this with~\eqref{eq:eps-pointwise} and $p_N \sim N \log N$~\cite{RS62} yields~\eqref{eq:Z-upper-uncond}.
+
+For~(2), fix an arbitrary parameter $\eta \in (0, 1)$ and a threshold $X_0 \ge 10$, and partition $[X_0, p_N]$ into disjoint geometric blocks $J_j := [X_j, (1 + \eta)X_j)$ with $X_j := (1 + \eta)^j X_0$ for $0 \le j < J$, where $J := \lfloor \frac{\log(p_N / X_0)}{\log(1 + \eta)} \rfloor$ so that $(1 + \eta)X_{J-1} \le p_N$. On each block $J_j$, define
+\[
+  I_j := \{k \ge 2 : p_k \in J_j\},
+  \qquad
+  G_j := I_j \cap G,
+  \qquad
+  B_j := I_j \setminus G,
+\]
+where $G = \{k \ge 2 : h_k^2 \le 2m_k - 2\}$ as in Theorem~\ref{thm:slip-id}(4). We estimate each block as $X_j \to \infty$:
+\begin{itemize}
+  \item \emph{Total gap sum on $I_j$:} By the Prime Number Theorem, the smallest prime $p_{\min(I_j)} \ge X_j$ satisfies $p_{\min(I_j)} = X_j + o(X_j)$, while the successor of the largest prime in $J_j$ satisfies $p_{\max(I_j) + 1} \ge (1 + \eta)X_j$. Telescoping gives
+    \[
+      \sum_{k \in I_j} g_k = p_{\max(I_j) + 1} - p_{\min(I_j)} \ge \bigl(1 - o(1)\bigr)\eta X_j,
+    \]
+    while $|G_j| \le |I_j| = \pi((1+\eta)X_j) - \pi(X_j) = (1 + o(1))\frac{\eta X_j}{\log X_j}$ by the Prime Number Theorem.
+  \item \emph{Negligibility of exceptional gaps $B_j$:} Every $k \in B_j$ satisfies $h_k^2 \ge 2m_k - 1 > 2p_k \ge 2X_j$, so $g_k = 2h_k > 2\sqrt{2X_j}$. Using Peck's bound~\cite{Pe98} with $\varepsilon = \frac{1}{8}$ (so $D_2(t) \ll t^{11/8}$; Heath-Brown's $t^{23/18 + \varepsilon}$~\cite{HB79} works identically since $23/18 < 3/2$),
+    \[
+      \sum_{k \in B_j} g_k
+      < \frac{1}{2\sqrt{2 X_j}} \sum_{k \in B_j} g_k^2
+      \le \frac{D_2\bigl((1 + \eta)X_j\bigr)}{2\sqrt{2 X_j}}
+      \ll_\eta X_j^{7/8}
+      = o(X_j).
+    \]
+    Consequently, the good gaps alone carry $\sum_{k \in G_j} g_k = \sum_{k \in I_j} g_k - \sum_{k \in B_j} g_k \ge (1 - o(1))\eta X_j$.
+  \item \emph{Cauchy--Schwarz on $G_j$:} For every $k \in G_j$, $h_k^2 \le 2p_k + 2h_k - 2$ implies $g_k = O(\sqrt{X_j}) = o(X_j)$, hence $m_k = p_k + g_k/2 \le (1 + \eta + o(1))X_j$. By Theorem~\ref{thm:rem-bounds} and Cauchy--Schwarz,
+    \[
+      \sum_{k \in G_j} \varepsilon_k
+      > \sum_{k \in G_j} \frac{g_k^2}{8m_k}
+      \ge \frac{1}{8(1 + \eta + o(1))X_j} \cdot \frac{\bigl(\sum_{k \in G_j} g_k\bigr)^2}{|G_j|}
+      \ge \bigl(1 - o(1)\bigr) \frac{\eta}{8(1 + \eta)} \log X_j.
+    \]
+\end{itemize}
+Because $o(1) \to 0$ as $j \to \infty$, summing over $j = 0, 1, \dots, J - 1$ and using
+\[
+  \sum_{j=0}^{J-1} \log X_j
+  = J \log X_0 + \frac{J(J - 1)}{2} \log(1 + \eta)
+  = \frac{(\log p_N)^2}{2 \log(1 + \eta)} + O_\eta(\log p_N)
+\]
+gives
+\[
+  \liminf_{N \to \infty} \frac{Z(N)}{(\log p_N)^2}
+  \ge \liminf_{N \to \infty} \frac{1}{(\log p_N)^2} \sum_{j=0}^{J-1} \sum_{k \in G_j} \varepsilon_k
+  \ge \frac{\eta}{16(1 + \eta)\log(1 + \eta)}.
+\]
+Letting $\eta \to 0^+$ makes $\frac{\eta}{(1 + \eta)\log(1 + \eta)} \to 1$, proving~\eqref{eq:Z-lower-uncond}.
+
+For~(3a), substituting $D_2(t) \ll t(\log t)^3$ into~\eqref{eq:abel-W2} yields $W_2(N) \ll (\log p_N)^3 + \int_3^{p_N} \frac{(\log t)^3}{t}\,dt \ll (\log p_N)^4$. For~(3b), $g_k \ll (\log p_k)^2$ implies $D_2(t) \ll (\log t)^2 \sum_{p_k \le t} g_k \ll t (\log t)^2$, so~\eqref{eq:abel-W2} gives $Z(N) \ll (\log p_N)^3$; moreover $k \in G$ for all sufficiently large $k$, so~\eqref{eq:higher-order-conv} gives the absolute convergence of $C_{\mathrm{slip}}$ and $\sum_{k=1}^N \varepsilon_k = W_2(N) + C_{\mathrm{slip}} + o(1)$. Since $\varepsilon_k - \frac{g_k^2}{8p_k} < 0$ for every $k \ge 2$ by~\eqref{eq:eps-pointwise}, the partial sums $S_N$ decrease strictly with $N$ (giving $C_{\mathrm{slip}} < S_N$), while $\varepsilon_k - \frac{g_k^2}{8p_k} \approx -\frac{h_k^3}{2p_k^2}$ yields the Poisson tail estimate in Section~\ref{sec:locking-emp}. Finally, for~(3c), substituting $D_2(t) = (2 + o(1)) t \log t$ into~\eqref{eq:abel-W2} gives
+\[
+  W_2(N) = O(\log p_N) + \frac{1}{8}\int_3^{p_N} \frac{(2 + o(1))\log t}{t}\,dt = \left(\frac{1}{8} + o(1)\right)(\log p_N)^2,
+\]
+and $g_n = o(\sqrt{p_n})$ puts all large $k$ in $G$, so~\eqref{eq:higher-order-conv} gives $Z(N) = W_2(N) + O(1) \sim \frac{1}{8}(\log p_N)^2$.
+\end{proof}
+
+\begin{remark}[The factor-of-$2$ gap between $\frac{1}{16}$ and $\frac{1}{8}$]
+The ratio $2$ between Cram\'er--Gallagher's $\frac{1}{8}(\log p_N)^2$ and the unconditional Cauchy--Schwarz lower bound $\frac{1}{16}(\log p_N)^2$ has a transparent probabilistic origin. Equality in Cauchy--Schwarz corresponds to uniform prime gaps $g_k \approx \log p_k$, where $\sum_{p_k \le x} \frac{(\log p_k)^2}{8p_k} = \frac{1}{16}(\log x)^2 + O(1)$ (by Mertens' theorem and integration by parts, the $O(\log x)$ term cancels identically). By contrast, under Gallagher's exponential gap model $g_k / \log p_k \sim \mathrm{Exp}(1)$~\cite{Ga76}, $\E[Y^2] = 2(\E[Y])^2$ doubles the second moment. At finite $N$, the negative Hardy--Littlewood singular-series correction to the short-interval variance~\cite{MS04} lowers $\E[g_k^2]/(\log p_k)^2$ below $2$ by $O(\frac{\log\log p_k}{\log p_k})$, which explains why $Z(N) / (\frac{1}{8}(\log p_N)^2) \approx 0.807$ near $N = 10^5$ (Table~\ref{tab:phase-slip}) while climbing slowly through $0.817$, $0.819$, and $0.836$ across $N = 10^6, 10^7, 10^8$ toward~$1$ (Table~\ref{tab:phase-slip-ext}).
+\end{remark}
+
+We now turn to the expanding Model~B dynamics on consecutive prime products $a_k = p_k p_{k+1}$. Remarkably, whereas uniform-slope Model~B chains have carry mean $\frac{b}{2}$, variance $\frac{b^2 + 2}{12}$, and negative lag-$1$ carry autocorrelation, upper-boundary locking $x_k = 1 - \varepsilon_k \to 1^-$ shifts the carry alphabet from $\{0, \dots, b\}$ onto $\{1, \dots, b\}$ and decorrelates carries completely.
+
+\begin{theorem}[Model~B Base-$b$ Shift and Exact Consequences of $1$D Remainder Equidistribution]\label{thm:modelB-lock}
+Fix an integer base $b \ge 2$ and let $(c_k^{(b)}, r_k^{(b)})_{k \ge 1}$ be the Model~B chain on $a_k = p_k p_{k+1}$.
+\begin{enumerate}
+  \item \emph{(Unconditional exact telescoping and carry-remainder coupling)} For every $N \ge 1$,
+    \begin{equation}\label{eq:modelB-tel}
+      \sum_{k=1}^N c_k^{(b)} = \sum_{k=1}^N x_k + (b - 1)\sum_{k=1}^{N-1} r_k^{(b)} - r_N^{(b)}.
+    \end{equation}
+    Consequently, unconditionally for every $\varepsilon > 0$,
+    \begin{equation}\label{eq:modelB-couple}
+      \bar{c}_N^{(b)} - (b - 1)\bar{r}_N^{(b)} = 1 + O_\varepsilon\!\left(N^{-3/4 + \varepsilon}\right) \longrightarrow 1.
+    \end{equation}
+  \item \emph{(Exact dynamical consequences of $1$D remainder equidistribution)} Suppose the deterministic sequence $(r_k^{(b)})_{k \ge 1}$ is uniformly distributed modulo~$1$. Then:
+    \begin{enumerate}
+      \item \emph{(Zero-carry extinction and uniform shifted digits)} $\lim_{N\to\infty} \frac{1}{N}\#\{1 \le k \le N : c_k^{(b)} = 0\} = 0$, and for every $j \in \{1, 2, \dots, b\}$, $\lim_{N\to\infty} \frac{1}{N}\#\{1 \le k \le N : c_k^{(b)} = j\} = \frac{1}{b}$.
+      \item \emph{(Exact limiting mean and variance)} $\lim_{N\to\infty} \bar{c}_N^{(b)} = \frac{b + 1}{2}$ (in particular $\frac{3}{2}$ at $b = 2$ and $2$ at $b = 3$) and $\lim_{N\to\infty} \Var_N(c^{(b)}) = \frac{b^2 - 1}{12}$.
+      \item \emph{(Exact geometric remainder autocorrelation and zero carry autocorrelation)} For every lag $h \ge 1$,
+        \begin{equation}\label{eq:modelB-ac}
+          \lim_{N \to \infty} \rho_h\bigl(r^{(b)}\bigr) = b^{-h},
+          \qquad
+          \lim_{N \to \infty} \rho_h\bigl(c^{(b)}\bigr) = 0.
+        \end{equation}
+    \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), summing $c_k^{(b)} = b r_{k-1}^{(b)} + x_k - r_k^{(b)}$ over $1 \le k \le N$ (with $r_0^{(b)} = 0$) immediately yields~\eqref{eq:modelB-tel} (cf.~\cite{LP26f}). Writing $\sum_{k=1}^N x_k = N - \sum_{k=1}^N \varepsilon_k$, rearranging $(b-1)\sum_{k=1}^{N-1} r_k^{(b)} - r_N^{(b)} = (b-1)\sum_{k=1}^N r_k^{(b)} - b r_N^{(b)}$, dividing by $N$, and invoking Theorem~\ref{thm:phase-lock}(1) ($\sum_{k=1}^N \varepsilon_k \le Z(N) \ll_\varepsilon (N\log N)^{1/4+\varepsilon}$) establishes~\eqref{eq:modelB-couple}.
+
+For~(2), fix any lag $h \ge 1$ and define the accumulated perturbations $\Delta_{k, m} := \sum_{j=1}^m b^{m-j} \varepsilon_{k+j} > 0$ for $1 \le m \le h + 1$. By induction on $m$ from $r_n^{(b)} = \{b r_{n-1}^{(b)} - \varepsilon_n\}$, we have
+\[
+  r_{k+m}^{(b)} = \bigl\{b^m r_k^{(b)} - \Delta_{k, m}\bigr\} \qquad (1 \le m \le h + 1).
+\]
+Since $\frac{1}{N}\sum_{k=1}^N \varepsilon_k \to 0$ unconditionally and $\Delta_{k, m} \le \Delta_{k, h+1}$ for $1 \le m \le h + 1$, we have $\frac{1}{N}\sum_{k=1}^N \Delta_{k, h+1} \to 0$, so for any fixed $\eta \in (0, \frac{1}{2b^{h+1}})$ the bad-perturbation set $B_N(\eta) := \{1 \le k \le N : \Delta_{k, h+1} \ge \eta\}$ has asymptotic density~$0$ (by Markov's inequality, $|B_N(\eta)|/N \le \eta^{-1} \frac{1}{N}\sum_{k=1}^N \Delta_{k,h+1} \to 0$).
+
+Let $d_j(r) := \lfloor b \{b^{j-1} r\} \rfloor \in \{0, 1, \dots, b - 1\}$ denote the $j$-th base-$b$ digit of $r \in [0, 1)$, and let $U_\eta := \bigcup_{m=0}^{b^{h+1} - 1} [m b^{-(h+1)}, m b^{-(h+1)} + \eta) \subset [0, 1)$ be the $\eta$-right-neighborhood of all $b$-adic rationals with denominator $b^{h+1}$, of Lebesgue measure $b^{h+1} \eta$. Whenever $k \notin B_N(\eta)$ and $r_k^{(b)} \notin U_\eta$, the unperturbed orbit $b^j r_k^{(b)}$ ($1 \le j \le h + 1$) stays at distance at least $b^j \eta \ge \eta > \Delta_{k, j}$ above every integer; hence no integer boundary is crossed during the $h + 1$ perturbed steps, forcing simultaneously:
+\[
+  r_{k+h}^{(b)} = \{b^h r_k^{(b)}\} - \Delta_{k, h} = \{b^h r_k^{(b)}\} + O(\eta)
+  \qquad\text{and}\qquad
+  c_{k+j}^{(b)} = 1 + d_j\bigl(r_k^{(b)}\bigr) \quad (1 \le j \le h + 1).
+\]
+In particular, for every $j \in \{1, \dots, b\}$, $\1[c_{k+1}^{(b)} = j]$ agrees with $\1[d_1(r_k^{(b)}) = j - 1]$ outside $B_N(\eta) \cup \{k : r_k^{(b)} \in U_\eta\}$. Since $(r_k^{(b)})$ is equidistributed modulo~$1$, the latter set has asymptotic density $b^{h+1}\eta$, and $\{r : d_1(r) = j - 1\} = [(j-1)/b, j/b)$ has measure $1/b$. Letting $N \to \infty$ and then $\eta \to 0^+$ proves~(2a) and immediately yields~(2b) (as a uniform variable on $\{1, \dots, b\}$ has mean $\frac{b+1}{2}$ and variance $\frac{b^2 - 1}{12}$).
+
+Similarly, for any fixed $h \ge 1$, setting $f(r) := r - \frac{1}{2}$, both $f(r_k^{(b)}) f(r_{k+h}^{(b)})$ and $c_{k+1}^{(b)} c_{k+h+1}^{(b)}$ agree within $O(\eta)$ with the Riemann-integrable functions $f(r_k^{(b)}) f(\{b^h r_k^{(b)}\})$ and $(1 + d_1(r_k^{(b)}))(1 + d_{h+1}(r_k^{(b)}))$ outside a set of upper density at most $b^{h+1}\eta$. Letting $N \to \infty$ (via Weyl equidistribution~\cite{We16}) and then $\eta \to 0^+$ yields:
+\begin{align*}
+  \lim_{N\to\infty} \frac{1}{N}\sum_{k=1}^N f\bigl(r_k^{(b)}\bigr) f\bigl(r_{k+h}^{(b)}\bigr)
+  &= \int_0^1 f(r) f(\{b^h r\})\,dr = \frac{1}{12 b^h}, \\
+  \lim_{N\to\infty} \frac{1}{N}\sum_{k=1}^N c_{k+1}^{(b)} c_{k+h+1}^{(b)}
+  &= \int_0^1 \bigl(1 + d_1(r)\bigr)\bigl(1 + d_{h+1}(r)\bigr)\,dr = \left(\frac{b + 1}{2}\right)^2,
+\end{align*}
+since the base-$b$ digits $d_1(r), d_{h+1}(r)$ are independent on $([0, 1), \lambda)$ and $\int_0^1 f(r) f(\{b^h r\})\,dr = \frac{1}{12 b^h}$ by Parseval's identity on $f(r) = -\sum_{n \neq 0} \frac{e^{2\pi i n r}}{2\pi i n}$ (matching~\cite{LP26f} at $u = 1^-$). Dividing by $\Var(r) = \frac{1}{12}$ and $\Var(c^{(b)}) = \frac{b^2 - 1}{12}$ establishes~\eqref{eq:modelB-ac}.
+\end{proof}
+
+\subsection{Empirical Verification up to \texorpdfstring{$N = 10^8$}{N = 10\^{}8} and Contrast with Triple Prime Products \texttt{[emp]}}\label{sec:locking-emp}
+
+Using exact $128$-bit (Model~A) and $5{,}200$-bit (Model~B) integer-scaled \texttt{math.isqrt} arithmetic in \nolinkurl{verify_root_carry_locking.py} ($0$ ambiguous carries across all trajectories), we verified Theorems~\ref{thm:rem-bounds}--\ref{thm:modelB-lock} along the full carry chain up to $N = 100{,}000$ primes ($p_{100{,}000} = 1{,}299{,}709$). Every single index $2 \le k \le 100{,}000$ satisfies both~\eqref{eq:a1-thresh} and the exact closed-form $a_2$ law~\eqref{eq:a1-a2-exact}, and the zero-error identity $Z(k) = \lceil \sum_{j=1}^k \varepsilon_j \rceil$ holds with $0$ discrepancies across all $100{,}000$ steps (Table~\ref{tab:phase-slip}). Writing $\Sigma(N) := \sum_{k=2}^N \frac{(\log p_k)^2}{8p_k}$ and applying the exact identity~\eqref{eq:Z-exact} directly via a segmented prime sieve (\texttt{--extended}), we further extend the phase-slip and second-moment census by three orders of magnitude to $N = 10^8$ ($p_{10^8} = 2{,}038{,}074{,}743$, Table~\ref{tab:phase-slip-ext} and Figure~\ref{fig:phase-slip-ratio}).
+
+\begin{table}[ht]
+\centering
+\caption{Exact Model~A phase-slip trajectory $Z(N)$ for $\sqrt{p_k p_{k+1}}$ ($N \le 100{,}000$, $0$ ambiguous carries, \texttt{[emp]}) alongside $\sum_{k=1}^N \varepsilon_k$, $W_2(N)$, the unconditional lower bound $\frac{1}{16}(\log p_N)^2$, and the Cram\'er--Gallagher asymptotic $\frac{1}{8}(\log p_N)^2$.}\label{tab:phase-slip}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$N$ & $p_N$ & $Z(N)$ & $\bar{c}_N$ & $\sum_{k=1}^N \varepsilon_k$ & $W_2(N)$ & $\frac{1}{16}(\log p_N)^2$ & $\frac{1}{8}(\log p_N)^2$ & $\frac{Z(N)}{(\log p_N)^2 / 8}$ \\
+\midrule
+$10$ & $29$ & $2$ & $0.80000$ & $1.4757$ & $1.0993$ & $0.7087$ & $1.4173$ & $1.4111$ \\
+$50$ & $229$ & $4$ & $0.92000$ & $3.0349$ & $2.7266$ & $1.8453$ & $3.6907$ & $1.0838$ \\
+$100$ & $541$ & $4$ & $0.96000$ & $3.9015$ & $3.6053$ & $2.4754$ & $4.9509$ & $0.8079$ \\
+$500$ & $3{,}571$ & $7$ & $0.98600$ & $6.3821$ & $6.0983$ & $4.1826$ & $8.3653$ & $0.8368$ \\
+$1{,}000$ & $7{,}919$ & $8$ & $0.99200$ & $7.6822$ & $7.4004$ & $5.0367$ & $10.0734$ & $0.7942$ \\
+$2{,}000$ & $17{,}389$ & $10$ & $0.99500$ & $9.1038$ & $8.8233$ & $5.9580$ & $11.9160$ & $0.8392$ \\
+$5{,}000$ & $48{,}611$ & $12$ & $0.99760$ & $11.1973$ & $10.9176$ & $7.2787$ & $14.5573$ & $0.8243$ \\
+$10{,}000$ & $104{,}729$ & $13$ & $0.99870$ & $12.8918$ & $12.6125$ & $8.3508$ & $16.7017$ & $0.7784$ \\
+$20{,}000$ & $224{,}737$ & $15$ & $0.99925$ & $14.7516$ & $14.4724$ & $9.4905$ & $18.9811$ & $0.7903$ \\
+$50{,}000$ & $611{,}953$ & $18$ & $0.99964$ & $17.3870$ & $17.1079$ & $11.0962$ & $22.1925$ & $0.8111$ \\
+$100{,}000$ & $1{,}299{,}709$ & $20$ & $0.99980$ & $19.5368$ & $19.2578$ & $12.3863$ & $24.7725$ & $0.8073$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Extended phase-slip and second-moment census via~\eqref{eq:Z-exact} ($N = 10^5$ to $10^8$, \texttt{[emp]}), reporting nearest-integer distance $\mathrm{dist}_\Z := |\sum_{k=1}^N \varepsilon_k - \operatorname{round}(\sum_{k=1}^N \varepsilon_k)|$, $\Sigma(N) := \sum_{k=2}^N \frac{(\log p_k)^2}{8p_k}$, unweighted mean $\langle g_k^2 / (\log p_k)^2 \rangle_{2 \le k \le N}$, and $C_{\mathrm{slip}}$ partial sums $S_N := \varepsilon_1 + \sum_{k=2}^N (\varepsilon_k - \frac{g_k^2}{8p_k})$.}\label{tab:phase-slip-ext}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$N$ & $p_N$ & $Z(N)$ & $\sum_{k=1}^N \varepsilon_k$ & $\mathrm{dist}_\Z$ & $\frac{Z(N)}{(\log p_N)^2}$ & $\frac{W_2(N)}{\Sigma(N)}$ & $\langle g_k^2 / (\log p_k)^2 \rangle$ & $S_N$ \\
+\midrule
+$10^5$ & $1{,}299{,}709$ & $20$ & $19.5368$ & $0.463$ & $0.10092$ & $1.59965$ & $1.650$ & $+0.279060$ \\
+$10^6$ & $15{,}485{,}863$ & $28$ & $27.5688$ & $0.431$ & $0.10216$ & $1.62622$ & $1.693$ & $+0.279020$ \\
+$10^7$ & $179{,}424{,}673$ & $37$ & $36.9625$ & $0.037$ & $0.10244$ & $1.65049$ & $1.727$ & $+0.279015$ \\
+$10^8$ & $2{,}038{,}074{,}743$ & $48$ & $47.7299$ & $0.270$ & $0.10447$ & $1.67271$ & $1.754$ & $+0.279015$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{semilogxaxis}[
+  width=0.88\textwidth,
+  height=5.9cm,
+  xlabel={$N$ (log scale)},
+  ylabel={Normalized ratio},
+  xmin=8, xmax=250000000,
+  ymin=0.045, ymax=0.28,
+  ytick={0.0625, 0.100, 0.125, 0.175, 0.225, 0.275},
+  yticklabels={$1/16$, $0.100$, $1/8$, $0.175$, $0.225$, $0.275$},
+  grid=major,
+  grid style={dotted, gray!50},
+  legend pos=north east,
+  legend style={font=\scriptsize, draw=gray!60, fill=white, fill opacity=0.9}
+]
+\addplot[
+  thick, blue!75!black, mark=*, mark size=1.7pt,
+  error bars/.cd, y dir=both, y explicit
+] coordinates {
+  (10, 0.17639) +- (0, 0.08819)
+  (50, 0.13548) +- (0, 0.03387)
+  (100, 0.10099) +- (0, 0.02525)
+  (500, 0.10460) +- (0, 0.01494)
+  (1000, 0.09927) +- (0, 0.01241)
+  (2000, 0.10490) +- (0, 0.01049)
+  (5000, 0.10304) +- (0, 0.00859)
+  (10000, 0.09730) +- (0, 0.00748)
+  (20000, 0.09878) +- (0, 0.00659)
+  (50000, 0.10139) +- (0, 0.00563)
+  (100000, 0.10092) +- (0, 0.00505)
+  (1000000, 0.10216) +- (0, 0.00365)
+  (10000000, 0.10244) +- (0, 0.00277)
+  (100000000, 0.10447) +- (0, 0.00218)
+};
+\addlegendentry{$Z(N)/(\log p_N)^2 \pm 1/(\log p_N)^2$ (\texttt{[emp]})}
+
+\addplot[
+  thick, orange!85!black, mark=square*, mark size=1.4pt
+] coordinates {
+  (10, 0.12972)
+  (50, 0.10818)
+  (100, 0.10370)
+  (500, 0.09878)
+  (1000, 0.09830)
+  (2000, 0.09811)
+  (5000, 0.09838)
+  (10000, 0.09844)
+  (20000, 0.09890)
+  (50000, 0.09947)
+  (100000, 0.09998)
+  (1000000, 0.10164)
+  (10000000, 0.10316)
+  (100000000, 0.10454)
+};
+\addlegendentry{Weighted moment $W_2(N) / (16\,\Sigma(N))$ (\texttt{[emp]})}
+
+\addplot[thick, dashed, red!75!black, domain=8:250000000, samples=2] {0.125};
+\addlegendentry{Cram\'er--Gallagher limit $1/8 = 0.125$}
+
+\addplot[thick, dotted, teal!70!black, domain=8:250000000, samples=2] {0.0625};
+\addlegendentry{Cauchy--Schwarz floor $1/16 = 0.0625$}
+\end{semilogxaxis}
+\end{tikzpicture}
+\caption{Normalized phase-slip count $Z(N)/(\log p_N)^2$ (with $\pm 1/(\log p_N)^2$ granularity bars) alongside the scaled weighted second moment $W_2(N)/(16\,\Sigma(N))$ over $10 \le N \le 10^8$ from Tables~\ref{tab:phase-slip}--\ref{tab:phase-slip-ext} (\texttt{[emp]}), between the Cauchy--Schwarz floor~$1/16$ and the conditional Cram\'er--Gallagher asymptotic~$1/8$.}\label{fig:phase-slip-ratio}
+\end{figure}
+
+Up to $N = 100{,}000$, the $20$ Model~A phase slips ($c_k = 0$) occur exclusively at indices
+\begin{align*}
+  k \in \{&1,\, 5,\, 20,\, 47,\, 111,\, 217,\, 409,\, 701,\, 1183,\, 1911, \\
+          &3017,\, 4612,\, 7006,\, 10418,\, 15202,\, 21921,\, 31171,\, 43969,\, 61191,\, 84509\},
+\end{align*}
+with longest uninterrupted locked run of $23{,}317$ consecutive carries $c_k = 1$ (between $k = 61{,}191$ and $k = 84{,}509$).
+
+Over $10^2 \le N \le 10^5$, because $Z(N) \le 20$ is a small integer count with discretization granularity $\pm 1/(\log p_N)^2$, the observed ratio $Z(N)/(\log p_N)^2$ in Table~\ref{tab:phase-slip} and Figure~\ref{fig:phase-slip-ratio} remains flat at $\approx 0.10$ ($0.0973$--$0.1049$) with no visible upward trend. Meanwhile, the partial sums $S_N := \varepsilon_1 + \sum_{k=2}^N \bigl(\varepsilon_k - \frac{g_k^2}{8p_k}\bigr)$ decrease strictly monotonically because every $k \ge 2$ satisfies $\varepsilon_k - \frac{g_k^2}{8p_k} < 0$ unconditionally by~\eqref{eq:eps-pointwise}. Across $N = 10^5, 10^6, 10^7, 10^8$, $S_N$ descends from $+0.279060$ and $+0.279020$ to $+0.279015$ at both $10^7$ and $10^8$, pinning $C_{\mathrm{slip}} \approx +0.279015$ ($+0.27902$ to five decimals). To explain the observed $-4.5 \times 10^{-5}$ tail beyond $N = 10^5$, Theorem~\ref{thm:rem-bounds} yields $\varepsilon_k - \frac{g_k^2}{8p_k} \approx -\frac{h_k^3}{2p_k^2} = -\frac{g_k^3}{16 p_k^2}$ for $k \in G$; under Gallagher's Poisson gap model ($\E[g_k^3] \approx 6(\log p_k)^3$~\cite{Ga76}), summing against the prime density $1/\log t$ estimates the remaining tail from $p_N$ as $\approx -\frac{3}{8}\int_{p_N}^\infty \frac{(\log t)^2}{t^2}\,dt \sim -0.375\,\frac{(\log p_N)^2}{p_N}$ (giving $\approx -5.7 \times 10^{-5}$ from $p_{10^5} = 1{,}299{,}709$, slightly larger in magnitude than the observed $-4.5 \times 10^{-5}$ due to small-prime sieving suppression of large gaps).
+
+What distinguishes the Cram\'er--Gallagher regime asymptotically is the second-moment variance of prime gaps relative to $\log p_k$: whereas uniform gaps ($g_k \sim \log p_k$) would saturate at the unconditional Cauchy--Schwarz floor~$1/16$, \texttt{[Cond.]} under the uniform Hardy--Littlewood prime-$k$-tuple conjecture, Gallagher's Poisson gap model ($\E[g_k^2] \sim 2(\log p_k)^2$~\cite{Ga76}) doubles the normalized slope to~$1/8$ (Theorem~\ref{thm:phase-lock}(3c)). Defining $\Sigma(N) := \sum_{k=2}^N \frac{(\log p_k)^2}{8p_k}$, the $(\log p_k)^2/p_k$-weighted second moment at $N = 10^5$ is $W_2(10^5)/\Sigma(10^5) = 1.59965$ (while the unweighted mean of $g_k^2/(\log p_k)^2$ over $2 \le k \le 10^5$ is $1.650$), sitting squarely between the Cauchy--Schwarz floor~$1$ and the Cram\'er--Gallagher limit~$2$.
+
+\texttt{[Heur.]} Extending the computation via~\eqref{eq:Z-exact} to $N = 10^8$ ($p_{10^8} = 2{,}038{,}074{,}743$, Table~\ref{tab:phase-slip-ext}) exposes the slow upward drift that remained hidden below $N = 10^5$: all primes $2 \le k \le 10^8$ satisfy~\eqref{eq:a1-thresh} ($E_1(10^8) = 0$) and every checkpoint sum $\sum_{k=1}^N \varepsilon_k$ stays at distance $\ge 0.037$ from the nearest integer (over nine orders of magnitude above floating-point rounding), while $Z(N)/(\log p_N)^2$ climbs steadily from $0.10092$ ($Z = 20$) through $0.10216$ ($Z = 28$) and $0.10244$ ($Z = 37$) to $0.10447$ ($Z = 48$). Simultaneously, $W_2(N)/\Sigma(N)$ rises monotonically from $1.59965$ to $1.67271$ (and the unweighted mean of $g_k^2/(\log p_k)^2$ rises from $1.650$ to $1.754$). Under the quantitative Hardy--Littlewood short-interval sieve analysis of Montgomery and Soundararajan~\cite{MS04}, small-prime singular-series constraints depress the short-interval variance below the Cram\'er--Gallagher Poisson prediction by $O\bigl(\frac{\log\log p_N}{\log p_N}\bigr)$ (via the $-\log H$ / local-factor shift in $\log(x/H) + 1 - \gamma - \log(2\pi)$), explaining both why $W_2(N)/\Sigma(N)$ sits near $1.60$--$1.67$ over $10^5 \le N \le 10^8$ and why $Z(N)/(\log p_N)^2$ and $W_2(N)/(16\,\Sigma(N))$ track each other upward at logarithmic speed toward~$1/8$ (Figure~\ref{fig:phase-slip-ratio}).
+
+Because the Model~A remainder $r_k = 1 - \{\sum_{j=1}^k \varepsilon_j\}$ drifts slowly downward by $\varepsilon_k \asymp (\log p_k)^2 / p_k$ per step between rare phase-slip resets, successive remainders are strongly correlated over $N = 100{,}000$, with empirical lag-$1,2,3$ autocorrelations $\widehat{\rho}_{1,2,3}(r) = (0.99886, 0.99777, 0.99669)$.
+
+\begin{itemize}
+  \item \emph{Model~B confirmation:} At $b = 2$ ($N = 5{,}000$, $0$ ambiguous carries), carries take counts $\{0: 6,\, 1: 2{,}537,\, 2: 2{,}457\}$ (matching the expected zero count $\frac{1}{2}\sum_{k=1}^{5000}\varepsilon_k \approx 5.60$), with $\bar{c}_N^{(2)} = 1.49020$ (theory $1.5$), $\Var = 0.25230$ (theory $0.25$), $\bar{r}_N^{(2)} = 0.49269$, $D_N(r) = 0.01567$, $\widehat{\rho}_{1,2,3}(r^{(2)}) = (0.50322, 0.24163, 0.12315)$ (theory $0.5, 0.25, 0.125$), and $\widehat{\rho}_{1,2,3}(c^{(2)}) = (0.01132, -0.01544, 0.00379)$ (theory $0, 0, 0$). At $b = 3$ ($N = 3{,}000$), counts are $\{0: 3,\, 1: 993,\, 2: 1{,}045,\, 3: 959\}$, with $\bar{c}_N^{(3)} = 1.98667$ (theory $2.0$), $\Var = 0.65449$ (theory $2/3$), and $\widehat{\rho}_{1,2,3}(r^{(3)}) = (0.32866, 0.13184, 0.05393)$ (theory $1/3, 1/9, 1/27$).
+  \item \emph{Sharp contrast with triple prime products $\sqrt{p_k p_{k+1} p_{k+2}}$:} Unlike $p_k p_{k+1} = m_k^2 - h_k^2$, the cubic product $p_k p_{k+1} p_{k+2} = p_k^3 + O(p_k^2 g_k)$ lies at no structured distance from a perfect square: consecutive terms step by $\sim 3 p_k^2 g_k$, which swamps the local square-grid spacing $2 p_k^{3/2}$ by a factor $\gg p_k^{1/2}$. Empirically at $N = 20{,}000$ in Model~A ($0$ ambiguous carries), phase locking vanishes completely: $\bar{c}_N = 0.50225$, $\bar{x}_N = 0.50228$, $D_N(x) = 0.00812$, $D_N(r) = 0.00666$, $\widehat{\rho}_{1,2,3}(r) = (0.00183, -0.00185, 0.00387)$, and $\widehat{\rho}_{1,2,3}(c) = (-0.33559, -0.00762, 0.00573)$ (matching the i.i.d.\ signature $-\frac{1}{3}, 0, 0$ of~\cite{LP26f}). At $N = 5{,}000$ in Model~B ($b = 2$), $\bar{c}_N^{(2)} = 1.00400$ and $\widehat{\rho}_{1,2,3}(c^{(2)}) = (-0.33209, -0.02028, 0.00766)$.
+\end{itemize}
+
+% ===========================================================================
+\section{Square-Freezing Dichotomy on Powerful vs.\ Achilles Numbers}\label{sec:powerful}
+% ===========================================================================
+
+We now turn to the opposite boundary mechanism: lower-boundary freezing at $x_k = 0$ induced by a positive asymptotic density of perfect squares. Recall that a positive integer $n$ is \emph{powerful} ($2$-full) if $p \mid n \implies p^2 \mid n$ for every prime $p$~\cite{Go70}, and is an \emph{Achilles number} if it is powerful and not a perfect power $m^k$ ($m \ge 1, k \ge 2$). Let $(a_k^{\mathrm{pow}})_{k \ge 1} = (4, 8, 9, 16, 25, 27, 32, 36, 49, \dots)$ denote the increasing sequence of powerful numbers $\ge 4$ (omitting $1 = 1^2$ removes a single trivial $c = 0, r = 0$ step and changes no asymptotic limit), and let $(a_k^{\mathrm{Ach}})_{k \ge 1} = (72, 108, 200, 288, 392, 432, 500, \dots)$ denote the increasing sequence of Achilles numbers. Denote their counting functions (including $1$ in $P(x)$) by $P(x) := \#\{1 \le n \le x : n \text{ powerful}\}$ and $A(x) := \#\{1 \le n \le x : n \text{ Achilles}\}$.
+
+\begin{theorem}[Unconditional Weyl Equidistribution and Model~A Carry-Rate Dichotomy]\label{thm:pow-eq}
+Put $\alpha := \frac{\zeta(3/2)}{\zeta(3)} \approx 2.17325431$, $\beta := \frac{\zeta(2/3)}{\zeta(2)} \approx -1.48795066$, and $\delta_\square := \alpha^{-1} = \frac{\zeta(3)}{\zeta(3/2)} \approx 0.46013943$. Then:
+\begin{enumerate}
+  \item \emph{(Counting asymptotics and second-order square density)} Every powerful integer $n \ge 1$ admits a unique factorization $n = a^2 b^3$ with $a \ge 1$ and $b \ge 1$ squarefree ($\mu^2(b) = 1$). Moreover,
+    \begin{align}
+      P(x) &= \alpha x^{1/2} + \beta x^{1/3} + O(x^{1/6}), \label{eq:P-asymp} \\
+      A(x) &= (\alpha - 1) x^{1/2} + (\beta - 1) x^{1/3} + O(x^{1/5}\log x), \label{eq:A-asymp}
+    \end{align}
+    and the fraction of perfect squares among the first $N$ powerful numbers satisfies
+    \begin{equation}\label{eq:delta-sq-2nd}
+      \delta_\square(N)
+      := \frac{\#\{1 \le k \le N : a_k^{\mathrm{pow}} \in \Z^2\}}{N}
+      = \delta_\square + c_1 N^{-1/3} + O(N^{-2/3}),
+    \end{equation}
+    where $c_1 := -\beta / \alpha^{5/3} \approx +0.40807277 > 0$.
+  \item \emph{(Unconditional limiting fractional-part measures)} As $N \to \infty$, the empirical measures $\frac{1}{N}\sum_{k=1}^N \delta_{\{\sqrt{a_k^{\mathrm{pow}}}\}}$ converge weakly to the mixed atomic-Lebesgue measure
+    \begin{equation}\label{eq:mu-pow}
+      \mu_{\mathrm{pow}} := \delta_\square\,\delta_0 + (1 - \delta_\square)\,\lambda_{[0, 1)},
+    \end{equation}
+    where $\delta_0$ is the Dirac point mass at~$0$ and $\lambda_{[0, 1)}$ is Lebesgue measure on $[0, 1)$. By contrast, the sequence $\bigl(\{\sqrt{a_k^{\mathrm{Ach}}}\}\bigr)_{k \ge 1}$ is \emph{unconditionally uniformly distributed modulo~$1$} (weak limit $\lambda_{[0, 1)}$).
+  \item \emph{(Unconditional Model~A carry-rate dichotomy and Model~B coupling)} In Model~A,
+    \begin{equation}\label{eq:carry-dichotomy}
+      \lim_{N \to \infty} \bar{c}_N^{\mathrm{pow}}
+      = \frac{1}{2}\!\left(1 - \frac{\zeta(3)}{\zeta(3/2)}\right) \approx 0.26993029,
+      \qquad
+      \lim_{N \to \infty} \bar{c}_N^{\mathrm{Ach}} = \frac{1}{2}.
+    \end{equation}
+    In Model~B (for every base $b \ge 2$), unconditionally
+    \begin{equation}\label{eq:pow-ach-modelB}
+      \lim_{N \to \infty} \bigl(\bar{c}_N^{(b),\mathrm{pow}} - (b - 1)\bar{r}_N^{(b),\mathrm{pow}}\bigr)
+      = \frac{1 - \delta_\square}{2},
+      \qquad
+      \lim_{N \to \infty} \bigl(\bar{c}_N^{(b),\mathrm{Ach}} - (b - 1)\bar{r}_N^{(b),\mathrm{Ach}}\bigr)
+      = \frac{1}{2}.
+    \end{equation}
+    In particular, whenever $\bar{r}_N^{(b)} \to \frac{1}{2}$, $\bar{c}_N^{(b),\mathrm{pow}} \to \frac{b - \delta_\square}{2}$ (giving $1 - \frac{\delta_\square}{2} \approx 0.769930$ at $b = 2$) whereas $\bar{c}_N^{(b),\mathrm{Ach}} \to \frac{b}{2}$ ($1$ at $b = 2$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), writing $n = \prod_p p^{e_p}$ ($e_p \ge 2$ for $p \mid n$) and setting $b := \prod_{2 \nmid e_p} p$ makes $b$ squarefree and $n / b^3$ a perfect square $a^2$, with $(a, b)$ uniquely determined by the parities of $(e_p)$~\cite{Go70}. Formula~\eqref{eq:P-asymp} is the classical theorem of Erd\H{o}s and Szekeres (1934) as sharpened by Bateman and Grosswald~\cite{BG58}. Since every perfect power $m^k$ ($k \ge 2$) is powerful, $A(x) = P(x) - Q(x)$, where $Q(x)$ counts perfect powers $\le x$. Every non-square perfect power in $[2, x]$ has the form $m^k$ with an odd prime $k \in [3, \log_2 x]$; separating $k = 3$ (excluding sixth powers, of count $O(x^{1/6})$) and bounding each prime $5 \le k \le \log_2 x$ by $x^{1/5}$ gives $Q(x) = x^{1/2} + x^{1/3} + O(x^{1/5}\log x)$, which subtracted from~\eqref{eq:P-asymp} proves~\eqref{eq:A-asymp}. For~\eqref{eq:delta-sq-2nd}, set $x := a_N^{\mathrm{pow}}$, so $N + 1 = P(x) = \alpha x^{1/2} + \beta x^{1/3} + O(x^{1/6})$. Inverting gives $x^{1/2} = \frac{N}{\alpha}\bigl(1 - \frac{\beta}{\alpha} x^{-1/6} + O(x^{-1/3})\bigr)$ with $x^{-1/6} = \alpha^{1/3} N^{-1/3} + O(N^{-2/3})$. Since the number of squares in $[4, x]$ is $\lfloor x^{1/2} \rfloor - 1$, dividing by $N$ gives~\eqref{eq:delta-sq-2nd}, with $c_1 > 0$ because $\zeta(2/3) < 0$.
+
+For~(2), we prove unconditionally that $\{\sqrt{n}\}$ is uniformly distributed modulo~$1$ along the ordered sequence of non-square powerful numbers $P_{\mathrm{nsq}}(x) := P(x) - \lfloor x^{1/2} \rfloor \sim (\alpha - 1)x^{1/2}$. Fix any nonzero integer $\ell \in \Z \setminus \{0\}$ and any cutoff $B \ge 2$, and write $e(t) := e^{2\pi i t}$. Because every non-square powerful number $n \le x$ has a unique representation $n = a^2 b^3$ with squarefree $b \ge 2$ and $1 \le a \le M_b(x) := \lfloor x^{1/2} b^{-3/2} \rfloor$, its square root is linear in $a$: $\sqrt{a^2 b^3} = a \, b^{3/2}$. Splitting the exponential sum at $B$ gives
+\begin{equation}\label{eq:weyl-split}
+  \sum_{\substack{n \le x \\ n \text{ non-sq.\ pow.}}} e(\ell \sqrt{n})
+  = \sum_{\substack{2 \le b \le B \\ \mu^2(b) = 1}} \sum_{a=1}^{M_b(x)} e\bigl(\ell a b^{3/2}\bigr)
+  + \sum_{\substack{b > B \\ \mu^2(b) = 1}} \sum_{a=1}^{M_b(x)} e\bigl(\ell a b^{3/2}\bigr).
+\end{equation}
+For each squarefree $b \ge 2$, $b^{3/2} = b\sqrt{b} \notin \Q$, so $\ell b^{3/2} \notin \Z$ and the geometric sum satisfies $\bigl|\sum_{a=1}^{M_b(x)} e(\ell a b^{3/2})\bigr| \le (2\|\ell b^{3/2}\|)^{-1}$, where $\|t\| := \min_{m \in \Z}|t - m| > 0$. Thus the first sum in~\eqref{eq:weyl-split} is bounded by a finite constant $C(\ell, B)$ independent of $x$, while the second is bounded trivially by $\sum_{b > B,\, \mu^2(b) = 1} M_b(x) \le x^{1/2} \sum_{b > B,\, \mu^2(b) = 1} b^{-3/2}$. Dividing~\eqref{eq:weyl-split} by $P_{\mathrm{nsq}}(x) \sim (\alpha - 1)x^{1/2}$ and taking $\limsup_{x \to \infty}$ yields
+\[
+  \limsup_{x \to \infty} \left|\frac{1}{P_{\mathrm{nsq}}(x)} \sum_{\substack{n \le x \\ n \text{ non-sq.\ pow.}}} e(\ell \sqrt{n})\right|
+  \le \frac{1}{\alpha - 1} \sum_{\substack{b > B \\ \mu^2(b) = 1}} \frac{1}{b^{3/2}}.
+\]
+Since $\sum_{b=1}^\infty b^{-3/2} = \zeta(3/2) < \infty$, letting $B \to \infty$ forces the limit to be~$0$ for every $\ell \neq 0$. By Weyl's criterion~\cite{We16}, $\{\sqrt{n}\}$ is uniformly distributed modulo~$1$ along non-square powerful numbers. Setting $x = a_N^{\mathrm{pow}}$ and combining the square component (density $\delta_\square(N) \to \delta_\square$, where $\{\sqrt{n}\} = 0$) with the non-square component (density $1 - \delta_\square(N) \to 1 - \delta_\square$) proves weak convergence to~\eqref{eq:mu-pow}. For Achilles numbers, setting $x = a_N^{\mathrm{Ach}}$, the complement of Achilles numbers inside non-square powerful numbers $\le x$ consists of the non-square perfect powers $\le x$, of count $Q(x) - \lfloor x^{1/2} \rfloor = O(x^{1/3}) = o(A(x))$. Removing $O(x^{1/3})$ unit-modulus terms alters the normalized Weyl sum by $O(x^{-1/6}) \to 0$, so $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ is unconditionally uniformly distributed modulo~$1$.
+
+For~(3), because $t \mapsto t$ is continuous and bounded on $[0, 1)$ except at~$1$ (which carries zero mass under both $\mu_{\mathrm{pow}}$ and $\lambda_{[0, 1)}$), weak convergence in~(2) gives
+\[
+  \lim_{N \to \infty} \frac{1}{N}\sum_{k=1}^N \bigl\{\sqrt{a_k^{\mathrm{pow}}}\bigr\}
+  = \int_{[0, 1)} t\,d\mu_{\mathrm{pow}}(t) = \frac{1 - \delta_\square}{2},
+  \qquad
+  \lim_{N \to \infty} \frac{1}{N}\sum_{k=1}^N \bigl\{\sqrt{a_k^{\mathrm{Ach}}}\bigr\} = \frac{1}{2}.
+\]
+Substituting these limits into the exact Model~A telescoping identity $\bar{c}_N = \frac{1}{N}\sum_{k=1}^N \{\sqrt{a_k}\} - \frac{r_N}{N}$ (with $0 \le r_N < 1$) proves~\eqref{eq:carry-dichotomy}, while substituting into the Model~B telescoping identity~\eqref{eq:modelB-tel} proves~\eqref{eq:pow-ach-modelB}.
+\end{proof}
+
+Notice that Theorem~\ref{thm:pow-eq}(3) upgrades the naive bound $\limsup \bar{c}_N^{\mathrm{pow}} \le 1 - \delta_\square$ (which follows merely from $c_k = 0$ on every square step) to an \emph{exact unconditional limit}, while~\eqref{eq:delta-sq-2nd} quantitatively predicts why $\bar{c}_N^{\mathrm{pow}}$ approaches $\frac{1 - \delta_\square}{2} \approx 0.26993$ from below at the slow rate $-\frac{c_1}{2} N^{-1/3} \approx -0.20404 N^{-1/3}$.
+
+We next uncover a deeper structural phenomenon inside the square-freezing process: how often do multiple perfect squares appear \emph{consecutively} in $(a_k^{\mathrm{pow}})$, freezing the remainder $r_k$ across several steps in a row? Remarkably, consecutive square runs obey an absolute upper bound of length~$3$ and exact infinite-product densities governed by Besicovitch's theorem.
+
+\begin{theorem}[Consecutive-Square Run Obstruction and Exact Infinite-Product Densities]\label{thm:sq-runs}
+Let $F_k := \1[a_k^{\mathrm{pow}} \in \Z^2] \in \{0, 1\}$ denote the square-freeze indicator on powerful numbers.
+\begin{enumerate}
+  \item \emph{(Sharp run-length obstruction)} For every integer $m \ge 1$, there exists an integer $a \ge 1$ such that
+    \begin{equation}\label{eq:8a2-trap}
+      m^2 < 8a^2 < (m + 3)^2.
+    \end{equation}
+    Because $8a^2 = a^2 \cdot 2^3$ is always a non-square powerful number, \emph{no four consecutive powerful numbers can all be perfect squares}: the maximum consecutive run of perfect squares in $(a_k^{\mathrm{pow}})$ is strictly~$3$ (first attained at $(9, 16, 25)$ and next at $(36, 49, 64)$).
+  \item \emph{(Exact $(h+1)$-tuple consecutive-square densities)} For every integer $h \in \{0, 1, 2\}$, the asymptotic density of $(h + 1)$-tuples of consecutive perfect squares in $(a_k^{\mathrm{pow}})$ exists unconditionally and equals
+    \begin{equation}\label{eq:p-run-prod}
+      p_{1^{h+1}}^\infty
+      := \lim_{N \to \infty} \frac{\#\{1 \le k \le N - h : F_k = F_{k+1} = \dots = F_{k+h} = 1\}}{N}
+      = \frac{\zeta(3)}{\zeta(3/2)} \prod_{\substack{b \ge 2 \\ \mu^2(b) = 1}} \left(1 - \frac{h}{b^{3/2}}\right),
+    \end{equation}
+    while $p_{1^{h+1}}^\infty = 0$ identically for all $h \ge 3$. Numerically,
+    \[
+      p_1^\infty = \delta_\square \approx 0.460139, \qquad
+      p_{11}^\infty \approx 0.126983, \qquad
+      p_{111}^\infty \approx 0.022651, \qquad
+      p_{1^{h+1}}^\infty = 0 \quad (h \ge 3).
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), fix any integer $m \ge 1$. Because $2\sqrt{2} = \sqrt{8} < 3$, the interval $\bigl(\frac{m}{\sqrt{8}}, \frac{m + 3}{\sqrt{8}}\bigr)$ has length $\frac{3}{\sqrt{8}} = \frac{3\sqrt{2}}{4} > 1.06 > 1$, so it must contain at least one positive integer $a \ge 1$. Squaring gives $m^2 < 8a^2 < (m + 3)^2$. Since $v_2(8a^2) = 2v_2(a) + 3$ is odd, $8a^2$ is never a perfect square (hence cannot equal $(m+1)^2$ or $(m+2)^2$), while $8a^2 = a^2 \cdot 2^3$ is powerful. Thus at least one non-square powerful number separates $m^2$ from $(m + 3)^2$, ruling out four consecutive squares. Directly checking $4, 8, 9, 16, 25, 27, 32, 36, 49, 64, 72$ exhibits $(9, 16, 25)$ as the first run of length~$3$.
+
+For~(2), the case $h = 0$ is Theorem~\ref{thm:pow-eq}(1) and $h \ge 3$ follows from~(1). Now fix $h \in \{1, 2\}$. An $(h + 1)$-tuple $(m^2, (m+1)^2, \dots, (m+h)^2)$ of squares appears consecutively in $(a_k^{\mathrm{pow}})$ if and only if $(m^2, (m+h)^2)$ contains no non-square powerful number $a^2 b^3$ ($a \ge 1$, $b \ge 2$ squarefree), i.e., no integer $a \ge 1$ satisfies $m b^{-3/2} < a < (m + h) b^{-3/2}$. Since $b^{3/2} \notin \Q$, neither endpoint is an integer; moreover, for $h \in \{1, 2\}$ and all $b \ge 2$, the width satisfies $0 < h b^{-3/2} \le 1/\sqrt{2} < 1$. Hence such an $a \ge 1$ exists if and only if $\{m b^{-3/2}\} \in (1 - h b^{-3/2}, 1)$ (noting that when $b^{3/2} > m + h$, no $a \ge 1$ exists and $\{m b^{-3/2}\} = m b^{-3/2} < 1 - h b^{-3/2}$ also fails). Let $E_b^{(h)}(m) := \1\bigl[\{m b^{-3/2}\} > 1 - h b^{-3/2}\bigr]$ and $I^{(h)}(m) := \prod_{b \ge 2,\, \mu^2(b) = 1} (1 - E_b^{(h)}(m))$.
+
+Fix a cutoff $B \ge 2$, put $S_B := \{2 \le b \le B : \mu^2(b) = 1\}$, and set $I_B^{(h)}(m) := \prod_{b \in S_B} (1 - E_b^{(h)}(m))$. For every $m \ge 1$,
+\begin{equation}\label{eq:tail-diff}
+  0 \le I_B^{(h)}(m) - I^{(h)}(m) \le \sum_{\substack{b > B \\ \mu^2(b) = 1}} E_b^{(h)}(m).
+\end{equation}
+We bound the tail uniformly in $M$: for any fixed $b \ge 2$, every $m \in \{1, \dots, M\}$ with $E_b^{(h)}(m) = 1$ corresponds to an integer $a \ge 1$ satisfying $m < a b^{3/2} < m + h \le M + h$, so $1 \le a \le \lfloor (M + h) / b^{3/2} \rfloor$. Each such $a$ covers at most $h$ integers $m \in (a b^{3/2} - h, a b^{3/2})$, whence
+\[
+  \sum_{m=1}^M E_b^{(h)}(m) \le h \left\lfloor \frac{M + h}{b^{3/2}} \right\rfloor \le \frac{h(M + h)}{b^{3/2}}
+  \qquad (\forall\, b \ge 2,\; \forall\, M \ge 1).
+\]
+Dividing~\eqref{eq:tail-diff} by $M$ and summing over $m = 1, \dots, M$ therefore yields the uniform tail estimate
+\begin{equation}\label{eq:unif-tail}
+  0 \le \frac{1}{M}\sum_{m=1}^M I_B^{(h)}(m) - \frac{1}{M}\sum_{m=1}^M I^{(h)}(m)
+  \le \frac{h(M + h)}{M} \sum_{\substack{b > B \\ \mu^2(b) = 1}} \frac{1}{b^{3/2}}.
+\end{equation}
+
+On the finite cutoff set $S_B$, Besicovitch's theorem~\cite{Be40} states that $\{1\} \cup \{\sqrt{b} : b \in S_B\}$ is linearly independent over $\Q$. Because $b^{-3/2} = b^{-2}\sqrt{b}$ with $b^{-2} \in \Q^\times$, the frequencies $\{1\} \cup \{b^{-3/2} : b \in S_B\}$ are also linearly independent over $\Q$. By Weyl's multidimensional equidistribution theorem~\cite{We16}, the vector sequence $\bigl((\{m b^{-3/2}\})_{b \in S_B}\bigr)_{m \ge 1}$ is uniformly distributed in $[0, 1)^{|S_B|}$. Consequently, as $M \to \infty$,
+\[
+  \lim_{M \to \infty} \frac{1}{M}\sum_{m=1}^M I_B^{(h)}(m)
+  = \operatorname{vol}\!\left(\prod_{b \in S_B} \bigl[0,\, 1 - h b^{-3/2}\bigr]\right)
+  = \prod_{b \in S_B} \left(1 - \frac{h}{b^{3/2}}\right).
+\]
+Combining this limit with~\eqref{eq:unif-tail} and then letting $B \to \infty$ (as $\sum_{b > B} b^{-3/2} \to 0$ and the infinite product converges absolutely) gives
+\[
+  \lim_{M \to \infty} \frac{1}{M} \sum_{m=1}^M I^{(h)}(m)
+  = \prod_{\substack{b \ge 2 \\ \mu^2(b) = 1}} \left(1 - \frac{h}{b^{3/2}}\right).
+\]
+Finally, given $N$, let $M := \lfloor \sqrt{a_N^{\mathrm{pow}}} \rfloor$. By~\eqref{eq:P-asymp}, $M / N \to \delta_\square = \zeta(3)/\zeta(3/2)$, and the count of $(h + 1)$-tuples of consecutive squares among $a_1^{\mathrm{pow}}, \dots, a_N^{\mathrm{pow}}$ differs from $\sum_{m=1}^M I^{(h)}(m)$ by at most $O(1)$ boundary terms (since $M^2 \le a_N^{\mathrm{pow}} < (M+1)^2$). Dividing by $N$ establishes~\eqref{eq:p-run-prod}.
+\end{proof}
+
+Theorem~\ref{thm:sq-runs} motivates a probabilistic freeze-bridge model (Proposition~\ref{prop:freeze-ac}) whose exact lag-$4$ remainder and lag-$5$ carry autocorrelation cutoffs match the empirical powerful-number chain in Section~\ref{sec:powerful-emp}, while proving pairwise independence of the active non-square steps remains Open Problem~3.
+
+\begin{proposition}[\texttt{[Probabilistic Freeze-Bridge Model]} Freeze-Bridge Autocorrelation Formulas]\label{prop:freeze-ac}
+Consider a stationary Model~A ($b = 1$) or Model~B ($b \ge 2$) chain driven by a stationary binary freeze process $(F_k)_{k \ge 1} \in \{0, 1\}$ with marginal density $\delta := \Pr(F_k = 1)$, consecutive-freeze probabilities $p_{1^h} := \Pr(F_{k+1} = \dots = F_{k+h} = 1)$ satisfying $p_{1^h} = 0$ for all $h \ge 4$, and active-flanked freeze-bridge probabilities
+\[
+  q_h := \Pr\bigl(F_k = 0,\; F_{k+1} = \dots = F_{k+h-1} = 1,\; F_{k+h} = 0\bigr) \qquad (h \ge 1),
+\]
+such that $x_k = 0$ when $F_k = 1$ while conditional on $F_k = 0$, $x_k \sim \mathrm{Unif}([0, 1))$ independently of past remainders and $(F_j)$. Then:
+\begin{enumerate}
+  \item \emph{(Exact bridge inclusion-exclusion)} Because $p_{1111} = 0$, the bridge probabilities $q_h$ vanish identically for $h \ge 5$ and are determined linearly by $(\delta, p_{11}, p_{111})$:
+    \begin{equation}\label{eq:qh-ie}
+      q_1 = 1 - 2\delta + p_{11}, \quad
+      q_2 = \delta - 2p_{11} + p_{111}, \quad
+      q_3 = p_{11} - 2p_{111}, \quad
+      q_4 = p_{111}, \quad
+      q_h = 0 \;\; (h \ge 5).
+    \end{equation}
+  \item \emph{(Remainder autocorrelation cutoff)} For every base $b \ge 1$ and every lag $h \ge 1$,
+    \begin{equation}\label{eq:freeze-rem-ac}
+      \rho_h^{\mathrm{freeze}}\bigl(r^{(b)}\bigr) = \frac{p_{1^h}}{b^h},
+    \end{equation}
+    which vanishes identically for all $h \ge 4$.
+  \item \emph{(Model~A carry autocorrelation)} Writing $p_{0\cdots 0}^{(h)} := \Pr(F_k = 0,\, F_{k+h} = 0)$, we have $\E[c_k] = \frac{1 - \delta}{2}$, $\Var(c_k) = \frac{1 - \delta^2}{4}$, and for every lag $h \ge 1$,
+    \begin{equation}\label{eq:freeze-carry-ac}
+      \rho_h^{\mathrm{freeze}}(c)
+      = \frac{3\bigl(p_{0\cdots 0}^{(h)} - (1 - \delta)^2\bigr) - q_h}{3(1 - \delta^2)}.
+    \end{equation}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), by stationarity of $(F_k)$ and inclusion-exclusion on the flanking digits: $q_4 = \Pr(F_{k+1} = F_{k+2} = F_{k+3} = 1) - \Pr(F_k = \dots = F_{k+3} = 1) - \Pr(F_{k+1} = \dots = F_{k+4} = 1) + \Pr(F_k = \dots = F_{k+4} = 1) = p_{111}$ since $p_{1^m} = 0$ for $m \ge 4$; likewise $q_3 = p_{11} - 2p_{111} + p_{1111} = p_{11} - 2p_{111}$, $q_2 = \delta - 2p_{11} + p_{111}$, and $q_1 = p_{00} = 1 - 2\delta + p_{11}$. Clearly $q_h = 0$ for $h \ge 5$ since a bridge of length $h \ge 5$ requires $h - 1 \ge 4$ consecutive ones.
+
+For~(2), both $r \mapsto \{br\}$ and $r \mapsto \{br + U\}$ ($U \sim \mathrm{Unif}([0, 1))$) preserve Lebesgue measure on $[0, 1)$, so $r_k^{(b)} \sim \mathrm{Unif}([0, 1))$ with $\Var(r_k^{(b)}) = \frac{1}{12}$. Set $f(r) = r - \frac{1}{2}$. Conditioned on $(F_{k+1}, \dots, F_{k+h})$: if any $F_{k+j} = 0$ ($1 \le j \le h$), the independent uniform shift $x_{k+j}$ makes $r_{k+h}^{(b)}$ independent of $r_k^{(b)}$, contributing zero covariance; if $F_{k+1} = \dots = F_{k+h} = 1$ (probability $p_{1^h}$), then $r_{k+h}^{(b)} = \{b^h r_k^{(b)}\}$, contributing $\E[f(r_k^{(b)}) f(\{b^h r_k^{(b)}\})] = \frac{1}{12 b^h}$. Dividing by $\frac{1}{12}$ gives~\eqref{eq:freeze-rem-ac}.
+
+For~(3), $c_k = 1$ requires $F_k = 0$ and $r_{k-1} + x_k \ge 1$, giving $\E[c_k] = \frac{1 - \delta}{2}$ and $\Var(c_k) = \frac{1-\delta}{2}(1 - \frac{1-\delta}{2}) = \frac{1 - \delta^2}{4}$. At lag $h \ge 1$, $c_k c_{k+h} = 1$ forces $F_k = F_{k+h} = 0$. Partition this event (probability $p_{0\cdots 0}^{(h)}$) into two disjoint cases:
+\begin{itemize}
+  \item \emph{Frozen bridge ($F_{k+1} = \dots = F_{k+h-1} = 1$, probability $q_h$):} Here $r_{k+h-1} = r_k$, so $(c_k, c_{k+h}) = (\1[r_{k-1} + x_k \ge 1],\, \1[r_k + x_{k+h} \ge 1])$ has the exact consecutive independent-slope law of~\cite{LP26f}, where $\Cov = -\frac{1}{12}$ and hence $\Pr(c_k = c_{k+h} = 1 \mid \text{bridge}) = \frac{1}{4} - \frac{1}{12} = \frac{1}{6}$.
+  \item \emph{Broken bridge (at least one $F_{k+j} = 0$ for $1 \le j \le h - 1$, probability $p_{0\cdots 0}^{(h)} - q_h$):} The intermediate active step resets $r_{k+h-1}$ independently of $(r_k, c_k)$, giving $\Pr(c_k = c_{k+h} = 1 \mid \text{broken}) = \frac{1}{4}$.
+\end{itemize}
+Combining both cases yields
+\[
+  \Cov(c_k, c_{k+h})
+  = \frac{1}{6} q_h + \frac{1}{4}\bigl(p_{0\cdots 0}^{(h)} - q_h\bigr) - \frac{(1 - \delta)^2}{4}
+  = \frac{1}{4}\bigl(p_{0\cdots 0}^{(h)} - (1 - \delta)^2\bigr) - \frac{1}{12} q_h,
+\]
+and dividing by $\Var(c_k) = \frac{1 - \delta^2}{4}$ yields~\eqref{eq:freeze-carry-ac}.
+\end{proof}
+
+\subsection{Empirical Verification on Powerful (\texorpdfstring{$N = 50{,}000$}{N = 50,000}) and Achilles (\texorpdfstring{$N = 20{,}000$}{N = 20,000}) Numbers \texttt{[emp]}}\label{sec:powerful-emp}
+
+We verified Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac} via exact integer-scaled \texttt{math.isqrt} tracking in \nolinkurl{verify_root_carry_locking.py} ($0$ ambiguous carries on every step). Generating all $95{,}313$ powerful numbers $1 \le n \le 2 \times 10^9$ (including $n = 1$, i.e., $95{,}312$ terms $\ge 4$) via $a^2 b^3$ confirms uniqueness ($0$ duplicates), maximum consecutive square run length~$3$ (first at $(9, 16, 25)$), and $0$ runs of length $\ge 4$.
+
+\begin{table}[ht]
+\centering
+\caption{Convergence of square density $\delta_\square(N)$, Model~A carry-1 rate $\bar{c}_N^{\mathrm{pow}}$, and lag-$1$ remainder autocorrelation $\widehat{\rho}_1(r)$ on powerful numbers ($N \le 50{,}000$, \texttt{[emp]}) against Bateman--Grosswald $2$nd-order predictions~\eqref{eq:delta-sq-2nd} and asymptotic limits.}\label{tab:powerful-conv}
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$N$ & $a_N^{\mathrm{pow}}$ & $\delta_\square(N)$ \texttt{[emp]} & $\delta_\square + c_1 N^{-1/3}$ & $\bar{c}_N^{\mathrm{pow}}$ \texttt{[emp]} & $\frac{1}{2}(1 - \delta_\square - c_1 N^{-1/3})$ & $\widehat{\rho}_1(r)$ \texttt{[emp]} \\
+\midrule
+$2{,}000$ & $974{,}700$ & $0.49300$ & $0.49253$ & $0.25200$ & $0.25374$ & $0.47174$ \\
+$5{,}000$ & $5{,}886{,}125$ & $0.48500$ & $0.48400$ & $0.25680$ & $0.25800$ & $0.46110$ \\
+$10{,}000$ & $23{,}005{,}125$ & $0.47950$ & $0.47908$ & $0.25930$ & $0.26046$ & $0.46389$ \\
+$20{,}000$ & $90{,}516{,}196$ & $0.47565$ & $0.47517$ & $0.26130$ & $0.26241$ & $0.46788$ \\
+$50{,}000$ & $555{,}544{,}900$ & $0.47138$ & $0.47122$ & $0.26312$ & $0.26439$ & $0.46982$ \\
+\midrule
+$\infty$ & --- & $0.46014$ & $0.46014$ & $0.26993$ & $0.26993$ & $0.46014$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:powerful-conv} demonstrates four-digit agreement between $\delta_\square(N)$ and the Bateman--Grosswald second-order expansion~\eqref{eq:delta-sq-2nd} ($0.47138$ vs.\ $0.47122$ at $N = 50{,}000$), together with $\bar{c}_N^{\mathrm{pow}} = 0.26312$ tracking $\frac{1}{2}(1 - \delta_\square(N)) \approx 0.26439$ on its $O(N^{-1/3})$ ascent toward $0.26993$. Among the $26{,}431$ non-square powerful terms up to $N = 50{,}000$, $\bar{x} = 0.49778$ and the Kolmogorov--Smirnov statistic is $D_N(x) = 0.00374$, confirming Theorem~\ref{thm:pow-eq}(2), while the full remainder stream achieves $D_N(r) = 0.00698$.
+
+\begin{table}[ht]
+\centering
+\caption{Side-by-side comparison (\texttt{[emp]}, $0$ ambiguous carries) of Powerful numbers ($N = 50\mathrm{k}$ Model~A, $5\mathrm{k}$ Model~B) vs.\ Achilles numbers ($N = 20\mathrm{k}$ Model~A, $5\mathrm{k}$ Model~B) across mean carries, KS discrepancy, and lags $1$--$5$ autocorrelations alongside Proposition~\ref{prop:freeze-ac}.}\label{tab:pow-vs-ach}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+Family ($N$) & Mod. & $\bar{c}_N$ & Th.\ $\bar{c}$ & $D_N(r)$ & Lag & $\widehat{\rho}_h(r)$ & Freeze & $\widehat{\rho}_h(c)$ & Bridge / i.i.d. \\
+\midrule
+Powerful ($50\mathrm{k}$) & A & $0.26312$ & $0.26993^\ast$ & $0.00698$ & $1$ & $+0.46982$ & $+0.47138$ & $-0.18059$ & $-0.19310$ \\
+& & & & & $2$ & $+0.13864$ & $+0.13660$ & $-0.11654$ & $-0.10390$ \\
+& & & & & $3$ & $+0.01714$ & $+0.02560$ & $-0.05545$ & $-0.04792$ \\
+& & & & & $4$ & $-0.00172$ & $0.00000$ & $-0.02121$ & $-0.01490$ \\
+& & & & & $5$ & $-0.00107$ & $0.00000$ & $+0.00736$ & $+0.00122$ \\
+\midrule
+Powerful ($5\mathrm{k}$) & B ($2$) & $0.76360$ & $0.76993^\ast$ & --- & $1$--$3$ & \multicolumn{2}{c}{$(+0.2455, +0.0434, +0.0005)$} & \multicolumn{2}{c}{$(-0.2170, -0.0501, -0.0106)$} \\
+\midrule
+Achilles ($20\mathrm{k}$) & A & $0.49915$ & $0.50000$ & $0.00770$ & $1$--$3$ & \multicolumn{2}{c}{$(-0.0061, +0.0055, +0.0103)$} & \multicolumn{2}{c}{$(-0.3279, -0.0008, -0.0022)$} \\
+Achilles ($5\mathrm{k}$) & B ($2$) & $1.00260$ & $1.00000$ & --- & $1$--$3$ & \multicolumn{2}{c}{$(+0.0032, -0.0043, -0.0004)$} & \multicolumn{2}{c}{$(-0.3291, -0.0036, +0.0103)$} \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\ast$Asymptotic limits ($N \to \infty$); finite-$N$ Bateman--Grosswald values are $0.26439$ (Model~A, $50\mathrm{k}$) and $0.75750$ (Model~B, $5\mathrm{k}$). Freeze predictions evaluate~\eqref{eq:freeze-rem-ac}--\eqref{eq:freeze-carry-ac} at the empirical $N = 50\mathrm{k}$ freeze indicators ($p_{11} = 0.13660$, $p_{111} = 0.02560$, $p_{1111} = 0$); asymptotic values are $(0.46014, 0.12698, 0.02265, 0, 0)$.}
+\end{table}
+
+Table~\ref{tab:pow-vs-ach} confirms every signature of Theorem~\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac}:
+\begin{itemize}
+  \item \emph{Sharp lag-$4$ cutoff on powerful numbers:} Model~A remainder autocorrelations drop from $+0.46982$ ($h=1$), $+0.13864$ ($h=2$), and $+0.01714$ ($h=3$) straight to noise ($-0.00172$ at $h=4$, $-0.00107$ at $h=5$), reflecting the exact obstruction $p_{1111} = 0$. Likewise, Model~A carry autocorrelations remain negative through $h = 4$ (where triple-square bridges $01110$ still couple $c_k$ and $c_{k+4}$ via $q_4 = p_{111}$) and vanish at $h = 5$ ($q_5 = 0$). In Model~B ($b = 2, N = 5{,}000$), $\bar{c}_N^{(2)} = 0.76360$ and $\widehat{\rho}_{1,2,3}(r^{(2)}) = (+0.24553, +0.04344, +0.00053)$ match~\eqref{eq:freeze-rem-ac} ($\delta_5 / 2 = 0.24250$, $p_{11}/4 \approx 0.035$, $p_{111}/8 \approx 0.003$).
+  \item \emph{Complete recovery on Achilles numbers:} Up to $N = 20{,}000$ ($a_{20{,}000}^{\mathrm{Ach}} = 344{,}478{,}752$, where~\eqref{eq:A-asymp} predicts $20{,}031.7$), there are $0$ perfect squares, $D_N(x) = 0.00268$, $D_N(r) = 0.00770$, $\bar{c}_N = 0.49915$ (Model~A), $\bar{c}_N^{(2)} = 1.00260$ (Model~B, $b=2$), vanishing remainder autocorrelations, and lag-$1$ carry autocorrelation $-0.32787$ (Model~A) and $-0.32905$ (Model~B), recovering the exact $-\frac{1}{3}$ independent-slope law of~\cite{LP26f}.
+\end{itemize}
+
+% ===========================================================================
+\section{Independent Verification and Open Problems}\label{sec:verify}
+% ===========================================================================
+
+\subsection{Pure-Python Verification Oracle and \texttt{ceexp} Certificates}\label{sec:oracle}
+Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is verified deterministically from a clean checkout using exclusively the Python standard library and \texttt{ceexp v1.7.0} (zero external scientific packages):
+\begin{verbatim}
+PYTHONPATH=src python3 \
+  papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
+\end{verbatim}
+Passing \texttt{--extended} recomputes the $N = 10^8$ segmented-sieve phase-slip and second-moment census (Table~\ref{tab:phase-slip-ext}) from scratch via~\eqref{eq:Z-exact}, while default execution validates the $N \le 10^5$ certificate suite, manifest hashes, \LaTeX{} numerical tables, and \texttt{README.md} digests in under $5\,\mathrm{s}$. Specifically, the oracle independently verifies: (1)~Theorems~\ref{thm:rem-bounds}--\ref{thm:thresholds} ($192$-bit integer-scaled \texttt{math.isqrt} bounds~\eqref{eq:R-chain}, exact floor, $a_1 = 1$, and closed-form $a_2$ across all $2 \le n \le 100{,}000$, plus the square locus $a = (h-1)^2/2$ for odd $h \in \{3, 5, 7, 9\}$); (2)~Theorem~\ref{thm:cf-periodic} via exact integer Lagrange reduction across all $205$ twin-prime and $202$ consecutive cousin-prime pairs up to $p \le 10{,}000$, $220$ period-$4$ Richaud--Degert instances, and twin-prime exclusivity for odd $p \le 10{,}000$, $1 \le h \le 200$; (3)~Theorems~\ref{thm:slip-id}--\ref{thm:modelB-lock} across $N \le 100{,}000$ ($128$-bit Model~A, $0$ ambiguous carries, $0$ discrepancies in $Z(N) = \lceil \sum \varepsilon_k \rceil$), exact Model~B telescoping~\eqref{eq:modelB-tel} at $b = 2$ ($5{,}160$-bit, $N = 5{,}000$) and $b = 3$ ($4{,}915$-bit, $N = 3{,}000$), the triple-product contrast ($N = 20{,}000$), and (under \texttt{--extended}) the $N = 10^8$ segmented-sieve check of~\eqref{eq:Z-exact} and~\eqref{eq:a1-thresh}; (4)~Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} and Proposition~\ref{prop:freeze-ac} (pure-stdlib Euler--Maclaurin rational enclosures for $\zeta(3)$ and $\zeta(3/2)$, uniqueness of $a^2 b^3$ and maximum square run~$3$ across all $95{,}313$ powerful numbers $1 \le n \le 2 \times 10^9$ (including $n = 1$, i.e., $95{,}312$ terms $\ge 4$), infinite products~\eqref{eq:p-run-prod} at $B = 500{,}000$ with tail correction, and exact Model~A/B chains on powerful and Achilles numbers); and (5)~\texttt{ceexp v1.7.0} certificates (\texttt{ceexp.algebraic} for $\sqrt{p(p+2)}$ and $\sqrt{p(p+4)}$, plus \texttt{ceexp.certify\_rational\_interval} for $\delta_\square$ and $(1 - \delta_\square)/2$, all verified with \texttt{verify\_certificate(strict\_maximal=True)} across both default and \texttt{stdlib} backends and recorded alongside manifest hashes in \nolinkurl{paper13_certificates.json}).
+
+\subsection{Open Problems}\label{sec:open}
+Four natural problems remain open beyond Theorems~\ref{thm:rem-bounds}--\ref{thm:sq-runs}:
+\begin{enumerate}
+  \item \emph{Closing the phase-slip growth gap:} Establish unconditionally whether $Z(N) = O((\log p_N)^2)$ (which by~\eqref{eq:Z-exact} and~\eqref{eq:abel-W2} is tightly coupled to Erd\H{o}s's conjecture $D_2(x) = O(x \log x)$), and determine whether $\lim_{N\to\infty} Z(N)/(\log p_N)^2 = \frac{1}{8}$.
+  \item \emph{Remainder equidistribution in Models~A and~B on consecutive prime products:} Prove unconditionally that $(r_k^{(b)})_{k \ge 1}$ is uniformly distributed modulo~$1$ for $b \ge 2$ on $a_k = p_k p_{k+1}$, upgrading Theorem~\ref{thm:modelB-lock}(2) from conditional on $1$D equidistribution to unconditional, and determine the limiting discrepancy law of the slowly drifting Model~A remainders $r_k = 1 - \{\sum_{j=1}^k \varepsilon_j\}$.
+  \item \emph{Pairwise mixing on Achilles and non-square powerful square roots:} While Theorem~\ref{thm:pow-eq}(2) proves $1$D equidistribution of $\{\sqrt{a_k^{\mathrm{Ach}}}\}$ unconditionally, proving asymptotic pairwise independence of $(\{\sqrt{a_k^{\mathrm{Ach}}}\}, \{\sqrt{a_{k+1}^{\mathrm{Ach}}}\})$ (and of non-square powerful remainders across frozen bridges) would upgrade Proposition~\ref{prop:freeze-ac} and the empirical $\widehat{\rho}_1(c) \approx -\frac{1}{3}$ on Achilles numbers from heuristic to theorem.
+  \item \emph{Higher $k$-full numbers and $k$-th roots:} Generalize Theorems~\ref{thm:pow-eq}--\ref{thm:sq-runs} to $k$-full integers ($p \mid n \implies p^k \mid n$) under $k$-th roots $\sqrt[k]{n}$. For $k = 3$ ($3$-full numbers $a^3 b^4 c^5$ with $b, c$ squarefree and coprime), perfect cubes again form a positive-density freezing atom, and $2^{4/3} \approx 2.5198 < 3$ still forces $m^3 < 16 a^3 < (m + 3)^3$, preserving the exact maximum consecutive-cube run length~$3$ while introducing two coupled irrational step families $b^{4/3}$ and $c^{5/3}$.
+\end{enumerate}
+
+\subsection*{Declaration of Generative AI Use}
+During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{15}
+
+\bibitem{BHP01}
+R.~C.~Baker, G.~Harman, and J.~Pintz,
+\emph{The difference between consecutive primes, II},
+Proc.\ London Math.\ Soc.\ (3) \textbf{83} (2001), 532--562.
+\doi{10.1112/plms/83.3.532}
+
+\bibitem{BG58}
+P.~T.~Bateman and E.~Grosswald,
+\emph{On a theorem of Erd\H{o}s and Szekeres},
+Illinois J.\ Math.\ \textbf{2} (1958), 88--98.
+\doi{10.1215/ijm/1255380836}
+
+\bibitem{Be40}
+A.~S.~Besicovitch,
+\emph{On the linear independence of fractional powers of integers},
+J.\ London Math.\ Soc.\ \textbf{s1-15} (1940), 3--6.
+\doi{10.1112/jlms/s1-15.1.3}
+
+\bibitem{Cr36}
+H.~Cram\'er,
+\emph{On the order of magnitude of the difference between consecutive prime numbers},
+Acta Arith.\ \textbf{2} (1936), 23--46.
+\doi{10.4064/aa-2-1-23-46}
+
+\bibitem{Ga76}
+P.~X.~Gallagher,
+\emph{On the distribution of primes in short intervals},
+Mathematika \textbf{23} (1976), 4--9.
+\doi{10.1112/s0025579300016442}
+
+\bibitem{Go70}
+S.~W.~Golomb,
+\emph{Powerful numbers},
+Amer.\ Math.\ Monthly \textbf{77} (1970), 848--852.
+\doi{10.1080/00029890.1970.11992598}
+
+\bibitem{HW08}
+G.~H.~Hardy and E.~M.~Wright,
+\emph{An Introduction to the Theory of Numbers},
+6th ed., Oxford University Press, Oxford, 2008.
+\doi{10.1093/oso/9780199219858.001.0001}
+
+\bibitem{HB79}
+D.~R.~Heath-Brown,
+\emph{The differences between consecutive primes, III},
+J.\ London Math.\ Soc.\ \textbf{s2-20} (1979), 177--178.
+\doi{10.1112/jlms/s2-20.2.177}
+
+\bibitem{HB82}
+D.~R.~Heath-Brown,
+\emph{Gaps between primes, and the pair correlation of zeros of the zeta-function},
+Acta Arith.\ \textbf{41} (1982), 85--99.
+\doi{10.4064/aa-41-1-85-99}
+
+\bibitem{LP26f}
+N.~Le\'on Parra,
+\emph{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps},
+preprint, 2026.
+
+\bibitem{MS04}
+H.~L.~Montgomery and K.~Soundararajan,
+\emph{Primes in short intervals},
+Comm.\ Math.\ Phys.\ \textbf{252} (2004), 589--617.
+\doi{10.1007/s00220-004-1222-4}
+
+\bibitem{Pe98}
+A.~S.~Peck,
+\emph{Differences between consecutive primes},
+Proc.\ London Math.\ Soc.\ \textbf{76} (1998), 33--69.
+\doi{10.1112/s0024611598000021}
+
+\bibitem{RS62}
+J.~B.~Rosser and L.~Schoenfeld,
+\emph{Approximate formulas for some functions of prime numbers},
+Illinois J.\ Math.\ \textbf{6} (1962), 64--94.
+\doi{10.1215/ijm/1255631807}
+
+\bibitem{Se43}
+A.~Selberg,
+\emph{On the normal density of primes in small intervals, and the difference between consecutive primes},
+Arch.\ Math.\ Naturvid.\ \textbf{47} (1943), no.~6, 87--105.
+
+\bibitem{We16}
+H.~Weyl,
+\emph{\"Uber die Gleichverteilung von Zahlen mod.\ Eins},
+Math.\ Ann.\ \textbf{77} (1916), 313--352.
+\doi{10.1007/bf01475864}
+
+\end{thebibliography}
+
+\end{document}

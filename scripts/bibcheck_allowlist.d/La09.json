@@ -1,0 +1,11 @@
+{
+  "entries": {
+    "La09": {
+      "author": "E. Landau",
+      "title": "Handbuch der Lehre von der Verteilung der Primzahlen",
+      "year": 1909,
+      "verified_against": "B. G. Teubner, Leipzig, 1909; historical two-volume treatise (no Crossref DOI)",
+      "entry_sha256": "01f9eccb3cce9deba7460785b30c0f74eb00ca9db2181166990a44a7b3829219"
+    }
+  }
+}

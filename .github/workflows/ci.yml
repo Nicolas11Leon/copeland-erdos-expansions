@@ -10,8 +10,9 @@ jobs:
   test-stdlib:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -37,11 +38,15 @@ jobs:
 
   test-optional-backends:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install optional gmpy2, mpmath, and hypothesis
         run: pip install gmpy2 mpmath hypothesis
       - name: Run unit tests with gmpy2 + mpmath active
@@ -55,14 +60,26 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install mypy and ruff
-        run: pip install mypy ruff
+        run: pip install mypy ruff==0.17.6
       - name: Static checks on src/ceexp, tests, scripts, benchmarks, and research scripts
+        shell: bash
         run: |
-          ruff check --select E,F,W --ignore E501 src/ceexp tests scripts/bibcheck.py benchmarks paper/ paper2/ paper3/verify_paper3.py paper4/verify_paper4.py paper6/verify_paper6.py paper7/verify_paper7.py
+          set -euo pipefail
+          shopt -s nullglob
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py benchmarks)
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for py in "${d}"*.py; do
+              ruff_targets+=("$py")
+            done
+          done
+          ruff check "${ruff_targets[@]}"
           mypy --strict --ignore-missing-imports src/ceexp
 
   verify-research:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -75,14 +92,44 @@ jobs:
       - name: Install optional gmpy2 for gmpy2 backend
         if: matrix.backend == 'gmpy2'
         run: pip install gmpy2
-      - name: Verify Papers 3, 4, 6, 7, and JOSS reproduction scripts (${{ matrix.backend }})
+      - name: Verify research papers and JOSS reproduction scripts (${{ matrix.backend }})
+        shell: bash
         run: |
-          python3 paper3/verify_paper3.py
-          python3 paper4/verify_paper4.py
-          PYTHONPATH=src python3 paper6/verify_paper6.py
-          PYTHONPATH=src python3 paper7/verify_paper7.py
-          PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify
-          PYTHONPATH=src python3 paper/reproduce_applications.py --verify
+          set -uo pipefail
+          shopt -s nullglob
+          failed=0
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for script in "${d}"verify_*.py; do
+              echo "=== Verifying $script ==="
+              if ! PYTHONPATH=src python3 "$script"; then
+                echo "::error file=$script::Verification script failed: $script"
+                failed=1
+              fi
+            done
+          done
+          for joss_script in paper/reproduce_joss_table.py paper/reproduce_applications.py; do
+            echo "=== Verifying $joss_script --verify ==="
+            if ! PYTHONPATH=src python3 "$joss_script" --verify; then
+              echo "::error file=$joss_script::JOSS verification failed: $joss_script --verify"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  verify-from-wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install build
+        run: pip install build
+      - name: Run all paper verifiers against the installed wheel (no PYTHONPATH, outside repo root)
+        run: bash scripts/verify_from_wheel.sh
 
   bibcheck:
     runs-on: ubuntu-latest
@@ -111,9 +158,35 @@ jobs:
         run: |
           python -m build
           twine check dist/*
+      - name: Test built wheel and sdist in isolated temp directories (no PYTHONPATH=src)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset PYTHONPATH
+          WHEEL_DIR=$(mktemp -d)
+          SDIST_DIR=$(mktemp -d)
+          trap 'rm -rf "$WHEEL_DIR" "$SDIST_DIR"' EXIT
+
+          python3 -m venv "$WHEEL_DIR/venv"
+          "$WHEEL_DIR/venv/bin/pip" install --no-deps dist/*.whl
+          (
+            cd "$WHEEL_DIR"
+            "$WHEEL_DIR/venv/bin/python" -c "import ceexp; print(ceexp.__version__)"
+          )
+
+          tar -xzf dist/*.tar.gz -C "$SDIST_DIR"
+          SDIST_SRC=$(find "$SDIST_DIR" -mindepth 1 -maxdepth 1 -type d)
+          python3 -m venv "$SDIST_DIR/venv"
+          "$SDIST_DIR/venv/bin/pip" install --no-deps "$SDIST_SRC"
+          "$SDIST_DIR/venv/bin/pip" install hypothesis
+          (
+            cd "$SDIST_SRC"
+            "$SDIST_DIR/venv/bin/python" -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+          )
 
   compile-papers:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install TeX Live and latexmk
@@ -123,28 +196,45 @@ jobs:
             texlive-latex-base \
             texlive-latex-recommended \
             texlive-latex-extra \
+            texlive-pictures \
             texlive-fonts-recommended \
             lmodern \
             latexmk
-      - name: Compile all 6 papers and fail on Overfull boxes
+      - name: Compile all LaTeX manuscripts and check logs
+        shell: bash
         run: |
-          set -euo pipefail
-          PAPERS=(
-            paper/expansions-copeland-erdos.tex
-            paper2/luroth-mbonacci-concatenations.tex
-            paper3/luroth-traps-laurent-duality.tex
-            paper4/residues-resonances-extinction.tex
-            paper6/prime-root-remainder-chains.tex
-            paper7/modular-residue-operators.tex
-          )
-          for tex in "${PAPERS[@]}"; do
-            dir=$(dirname "$tex")
-            file=$(basename "$tex")
-            echo "=== Compiling $tex ==="
-            (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file")
-            log="${tex%.tex}.log"
-            if grep -n "Overfull" "$log"; then
-              echo "::error file=$tex::Overfull box detected in $log"
-              exit 1
-            fi
+          set -uo pipefail
+          shopt -s nullglob
+          failed=0
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for tex in "${d}"*.tex; do
+              if ! grep -Eq '^[[:space:]]*\\documentclass\b' "$tex"; then
+                continue
+              fi
+              dir=$(dirname "$tex")
+              file=$(basename "$tex")
+              echo "=== Compiling $tex ==="
+              if ! (cd "$dir" && latexmk -pdf -halt-on-error -interaction=nonstopmode "$file"); then
+                echo "::error file=$tex::LaTeX compilation failed for $tex"
+                failed=1
+                continue
+              fi
+              log="${tex%.tex}.log"
+              if [ ! -f "$log" ]; then
+                echo "::error file=$tex::Expected log file missing: $log"
+                failed=1
+                continue
+              fi
+              if grep -n "Overfull" "$log"; then
+                echo "::error file=$tex::Overfull box detected in $log"
+                failed=1
+              fi
+              if grep -nE "LaTeX Warning: Reference .* undefined|LaTeX Warning: Citation .* undefined|There were undefined references" "$log"; then
+                echo "::error file=$tex::Undefined reference or citation detected in $log"
+                failed=1
+              fi
+            done
           done
+          exit "$failed"

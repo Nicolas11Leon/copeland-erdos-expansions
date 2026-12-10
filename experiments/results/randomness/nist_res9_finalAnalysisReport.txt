@@ -1,7 +1,7 @@
 ------------------------------------------------------------------------------
 RESULTS FOR THE UNIFORMITY OF P-VALUES AND THE PROPORTION OF PASSING SEQUENCES
 ------------------------------------------------------------------------------
-   generator is </tmp/claude-1000/-home-nicomania11--claude-spares-spare-UP4Jh6/58f7243d-b9dc-4f37-85ad-8cb3549af84e/scratchpad/work/nist_res9.bin>
+   generator is <<scratchpad>/work/nist_res9.bin>
 ------------------------------------------------------------------------------
  C1  C2  C3  C4  C5  C6  C7  C8  C9 C10  P-VALUE  PROPORTION  STATISTICAL TEST
 ------------------------------------------------------------------------------

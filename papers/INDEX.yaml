@@ -1,0 +1,128 @@
+# Canonical index of all 14 companion manuscripts (P1–P14) for `ceexp`.
+# Every non-null path is relative to the repository root and verified on disk.
+papers:
+  - id: P1
+    bibkey: LP26
+    title: "Engel and Pierce expansions of concatenation-normal constants"
+    dir: paper
+    tex: paper/expansions-copeland-erdos.tex
+    verifier: paper/make_numbers.py
+    readme: paper/README.md
+    status: published-preprint
+
+  - id: P2
+    bibkey: LP26b
+    title: "Formal Laurent dichotomies, Lüroth perturbations, and m-bonacci remainder chains for concatenation constants"
+    dir: paper2
+    tex: paper2/luroth-mbonacci-concatenations.tex
+    verifier: paper2/verify_paper2.py
+    readme: paper2/README.md
+    status: published-preprint
+
+  - id: P3
+    bibkey: LP26c
+    title: "Doubly-exponential Lüroth traps, Pierce reflection, formal Laurent duality, and divisor-spectrum menu densities"
+    dir: paper3
+    tex: paper3/luroth-traps-laurent-duality.tex
+    verifier: paper3/verify_paper3.py
+    readme: paper3/README.md
+    status: in-qa
+
+  - id: P4
+    bibkey: LP26d
+    title: "Residues, Resonances, and P_b-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator"
+    dir: paper4
+    tex: paper4/residues-resonances-extinction.tex
+    verifier: paper4/verify_paper4.py
+    readme: paper4/README.md
+    status: in-qa
+
+  - id: P5
+    bibkey: LP26e
+    title: "ceexp: Interval-certified unit-fraction expansions and formal Laurent branching in Python"
+    dir: paper
+    tex: paper/paper.md
+    verifier: null
+    readme: paper/README.md
+    status: submitted-joss
+
+  - id: P6
+    bibkey: LP26f
+    title: "Prime-Square-Root Rationalizations, Richaud-Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps"
+    dir: paper6
+    tex: paper6/prime-root-remainder-chains.tex
+    verifier: paper6/verify_paper6.py
+    readme: paper6/README.md
+    status: in-qa
+
+  - id: P7
+    bibkey: LP26g
+    title: "Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators"
+    dir: paper7
+    tex: paper7/modular-residue-operators.tex
+    verifier: paper7/verify_paper7.py
+    readme: paper7/README.md
+    status: in-qa
+
+  - id: P8
+    bibkey: LP26h
+    title: "Möbius-Teichmüller Anti-Sequences of Modular Residue Operators: Exact p-adic Digit Extraction, Wieferich Criteria, and Dirichlet-Cesàro Laws"
+    dir: papers/mobius-teichmuller-anti-sequences
+    tex: papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex
+    verifier: papers/mobius-teichmuller-anti-sequences/verify_paper8.py
+    readme: papers/mobius-teichmuller-anti-sequences/README.md
+    status: in-qa
+
+  - id: P9
+    bibkey: LP26i
+    title: "Retrospective Sigma-Delta Duality, Class-I Hyperuniformity of Root Carry Chains, and Zeta-Locked d-th Root Polygonal Stars"
+    dir: papers/sigmadelta-hyperuniformity-droot-stars
+    tex: papers/sigmadelta-hyperuniformity-droot-stars/sigmadelta-hyperuniformity-droot-stars.tex
+    verifier: papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py
+    readme: papers/sigmadelta-hyperuniformity-droot-stars/README.md
+    status: in-qa
+
+  - id: P10
+    bibkey: LP26j
+    title: "Universal Modulo-2^k Expansions of k-Almost Prime Concatenation Constants and Non-Monotonic LCM Extinction"
+    dir: papers/almost-prime-expansions-and-lcm-extinction
+    tex: papers/almost-prime-expansions-and-lcm-extinction/almost-prime-expansions-and-lcm-extinction.tex
+    verifier: papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py
+    readme: papers/almost-prime-expansions-and-lcm-extinction/README.md
+    status: in-qa
+
+  - id: P11
+    bibkey: LP26k
+    title: "Transcendence, Irrationality Measures, and Giant Partial Quotients of Multiplicative Fibonacci Concatenations"
+    dir: papers/multiplicative-fibonacci-concatenations
+    tex: papers/multiplicative-fibonacci-concatenations/multiplicative-fibonacci-concatenations.tex
+    verifier: papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py
+    readme: papers/multiplicative-fibonacci-concatenations/README.md
+    status: in-qa
+
+  - id: P12
+    bibkey: LP26l
+    title: "Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients"
+    dir: papers/prime-power-residue-conservation
+    tex: papers/prime-power-residue-conservation/prime-power-residue-conservation.tex
+    verifier: papers/prime-power-residue-conservation/verify_prime_power_residues.py
+    readme: papers/prime-power-residue-conservation/README.md
+    status: in-qa
+
+  - id: P13
+    bibkey: LP26m
+    title: "Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers"
+    dir: papers/prime-gap-root-carry-locking
+    tex: papers/prime-gap-root-carry-locking/prime-gap-root-carry-locking.tex
+    verifier: papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
+    readme: papers/prime-gap-root-carry-locking/README.md
+    status: in-qa
+
+  - id: P14
+    bibkey: LP26n
+    title: "Polytope Volumes of F_2-Subspace Corner Laws, Exact Arithmetic Borwein Integrals, Geometric Anti-Randomness Invariants, and Eternal Polygon Phase-Locking"
+    dir: papers/polytope-volumes-borwein-integrals-and-polygon-locking
+    tex: papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex
+    verifier: papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py
+    readme: papers/polytope-volumes-borwein-integrals-and-polygon-locking/README.md
+    status: in-qa

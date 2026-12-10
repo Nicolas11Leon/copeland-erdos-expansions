@@ -645,9 +645,232 @@ class TestBibcheckOffline(unittest.TestCase):
             self.assertEqual(code_word, 1, msg="\n".join(msgs_word))
             self.assertIn("entry_sha256 mismatch", "\n".join(msgs_word))
 
+    def test_discover_files_and_manuscript_titles_recurse_into_papers_and_ignore_artifacts(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            p1 = repo / "paper"
+            p1.mkdir()
+            p1_tex = p1 / "expansions-copeland-erdos.tex"
+            p1_tex.write_text(
+                r"\title{Engel and Pierce expansions of concatenation-normal constants}" + "\n",
+                encoding="utf-8",
+            )
+
+            p12 = repo / "papers" / "prime-power-residue-conservation"
+            p12.mkdir(parents=True)
+            p12_tex = p12 / "prime-power-residue-conservation.tex"
+            p12_tex.write_text(
+                r"\title{Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients}"
+                + "\n"
+                + r"\begin{thebibliography}{9}"
+                + "\n"
+                + r"\bibitem{OEIS} OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences}, \url{https://oeis.org} (accessed 2026-12-08)."
+                + "\n"
+                + r"\end{thebibliography}"
+                + "\n",
+                encoding="utf-8",
+            )
+            p12_bib = p12 / "extra.bib"
+            p12_bib.write_text(
+                "@article{Sh84, author={J. O. Shallit}, title={Some predictable Pierce expansions}, year={1984}, doi={10.1080/00150517.1984.12429869}}\n",
+                encoding="utf-8",
+            )
+
+            # Ignored directories must never be discovered
+            for ignored_name in (".hidden", "tmp", "build", "site", "auditorias"):
+                ign = repo / "papers" / ignored_name
+                ign.mkdir(parents=True)
+                (ign / "ignored.tex").write_text(r"\title{Should Be Ignored}" + "\n", encoding="utf-8")
+                (ign / "ignored.bib").write_text("@misc{X, title={Ignored}, year={2026}}\n", encoding="utf-8")
+
+            discovered = bibcheck.discover_files(None, base_dir=repo)
+            rel_discovered = {p.relative_to(repo).as_posix() for p in discovered}
+            self.assertEqual(
+                rel_discovered,
+                {
+                    "paper/expansions-copeland-erdos.tex",
+                    "papers/prime-power-residue-conservation/prime-power-residue-conservation.tex",
+                    "papers/prime-power-residue-conservation/extra.bib",
+                },
+            )
+
+            titles = bibcheck.discover_manuscript_titles(repo)
+            rel_titles = {p.relative_to(repo).as_posix(): t for p, t in titles.items()}
+            self.assertIn(
+                "papers/prime-power-residue-conservation/prime-power-residue-conservation.tex",
+                rel_titles,
+            )
+            self.assertEqual(len(rel_titles), 2)
+
+            lp26e = bibcheck.BibEntry(
+                source_kind="bibitem",
+                key="LP26e",
+                raw_text="",
+                authors_text=r"N.~Le\'on Parra",
+                title_text="Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients",
+                year_text="2026",
+                dois=(),
+                arxiv_ids=(),
+                has_url=False,
+                entry_type="bibitem",
+                path=Path("papers/multiplicative-fibonacci-concatenations/main.tex"),
+            )
+            self.assertEqual(bibcheck.check_self_citations(repo, [lp26e]), [])
+
+            # Both old and new OEIS hashes pass against real repository allowlist
+            code, msgs = bibcheck.run_checks(
+                [str(p12_tex)], online=False, strict_no_id=True, skip_self_titles=True
+            )
+            self.assertEqual(code, 0, msg="\n".join(msgs))
+
+    def test_load_allowlist_merges_dropin_directory_and_hashes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            main_allow = root / "bibcheck_allowlist.json"
+            dropin_dir = root / "bibcheck_allowlist.d"
+            dropin_dir.mkdir()
+
+            h1 = "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf"
+            h2 = "496d12356bf3d2821fea2f0a59c3c6f610afd8571ef125dd221f14ded7f011f3"
+            main_allow.write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "OEIS": {
+                                "author": "OEIS Foundation Inc.",
+                                "title": "The On-Line Encyclopedia of Integer Sequences",
+                                "year": None,
+                                "entry_sha256": h1,
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (dropin_dir / "OEIS.json").write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "OEIS": {
+                                "author": "OEIS Foundation Inc.",
+                                "title": "The On-Line Encyclopedia of Integer Sequences",
+                                "year": None,
+                                "entry_sha256": h2,
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (dropin_dir / "Ma37.json").write_text(
+                json.dumps(
+                    {
+                        "author": "K. Mahler",
+                        "title": "Arithmetische Eigenschaften einer Klasse von Dezimalbrüchen",
+                        "year": 1937,
+                        "entry_sha256": "827e013d03c161f412d9330ddf8da720ff156dd5758d35684a3e72d7de16d7e5",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            merged = bibcheck.load_allowlist(main_allow)
+            self.assertEqual(set(merged.keys()), {"OEIS", "Ma37"})
+            self.assertEqual(merged["OEIS"]["entry_sha256"], [h1, h2])
+
+        # Verify actual repository allowlist + drop-ins load cleanly
+        repo_allow = bibcheck.load_allowlist()
+        self.assertIn("OEIS", repo_allow)
+        self.assertIsInstance(repo_allow["OEIS"]["entry_sha256"], list)
+        self.assertEqual(
+            set(repo_allow["OEIS"]["entry_sha256"]),  # type: ignore[arg-type]
+            {
+                "ca7285774d41027f13f5fb94e36a9bb769bdf1a6b03432c2382e3c8176d27faf",
+                "496d12356bf3d2821fea2f0a59c3c6f610afd8571ef125dd221f14ded7f011f3",
+            },
+        )
+        for key in ("DK11", "La09", "Ma37", "HB96", "Se43"):
+            self.assertIn(key, repo_allow)
+
+    def test_crossref_multiple_publication_years_accepts_print_year(self) -> None:
+        # Crossref works can report online-first 'issued' (e.g., 2016) and later 'published-print' (2018).
+        payload = {
+            "status": "ok",
+            "message": {
+                "author": [{"given": "Pierre", "family": "Dusart"}],
+                "title": ["Explicit estimates of some functions over primes"],
+                "issued": {"date-parts": [[2016, 10, 27]]},
+                "published-online": {"date-parts": [[2016, 10, 27]]},
+                "published-print": {"date-parts": [[2018, 1]]},
+                "journal-issue": {"issue": "1", "published-print": {"date-parts": [[2018, 1]]}},
+                "volume": "45",
+                "issue": "1",
+                "page": "227-251",
+            },
+        }
+        body = json.dumps(payload).encode("utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "du18.tex"
+            tex.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Du18}\n"
+                "P.~Dusart,\n"
+                "\\emph{Explicit estimates of some functions over primes},\n"
+                "Ramanujan J.\\ \\textbf{45} (2018), no.~1, 227--251. "
+                "\\doi{10.1007/s11139-016-9839-4}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            empty_allow = Path(tmp) / "empty_allowlist.json"
+            empty_allow.write_text('{"entries": {}}\n', encoding="utf-8")
+            with mock.patch.object(bibcheck, "_http_get", return_value=(200, body)):
+                code, msgs = bibcheck.run_checks(
+                    [str(tex)],
+                    online=True,
+                    skip_self_titles=True,
+                    allowlist_path=empty_allow,
+                )
+            self.assertEqual(code, 0, msg="\n".join(msgs))
+
+            # Citing a year outside drift of all Crossref dates must still fail.
+            tex_bad = Path(tmp) / "du18_bad_year.tex"
+            tex_bad.write_text(
+                "\\begin{thebibliography}{9}\n"
+                "\\bibitem{Du18}\n"
+                "P.~Dusart,\n"
+                "\\emph{Explicit estimates of some functions over primes},\n"
+                "Ramanujan J.\\ \\textbf{45} (2021), no.~1, 227--251. "
+                "\\doi{10.1007/s11139-016-9839-4}\n"
+                "\\end{thebibliography}\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(bibcheck, "_http_get", return_value=(200, body)):
+                code_bad, msgs_bad = bibcheck.run_checks(
+                    [str(tex_bad)],
+                    online=True,
+                    skip_self_titles=True,
+                    allowlist_path=empty_allow,
+                )
+            self.assertEqual(code_bad, 1, msg="\n".join(msgs_bad))
+            self.assertIn("year mismatch", "\n".join(msgs_bad))
+
+            # Years only inside journal-issue are also collected.
+            ji_msg: dict[str, object] = {
+                "author": [{"family": "Dusart"}],
+                "title": ["Explicit estimates of some functions over primes"],
+                "issued": {"date-parts": [[2016]]},
+                "journal-issue": {"published-print": {"date-parts": [[2018]]}},
+            }
+            ji_meta = bibcheck._parse_crossref_work(ji_msg)
+            self.assertEqual(ji_meta.years, (2016, 2018))
+
     def test_repo_papers_pass_offline(self) -> None:
         # Structural, duplicate, format, and allowlist offline checks pass on paper*/.
         # Self-citation title drift on qa is verified separately by test_self_citation_consistency_detects_desync.
+        discovered = bibcheck.discover_files(None, base_dir=ROOT)
+        self.assertGreaterEqual(len(discovered), 10)
         code, msgs = bibcheck.run_checks(
             [str(p) for p in sorted(ROOT.glob("paper*")) if p.is_dir()],
             online=False,

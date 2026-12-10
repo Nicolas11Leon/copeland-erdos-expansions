@@ -1,6 +1,6 @@
-# `ceexp` Tutorial: Certified Expansions in 3 Runnable Cases
+# `ceexp` Tutorial: Certified Expansions in 4 Runnable Cases
 
-This tutorial walks through the three core certification workflows in `ceexp` (`v1.6.0`). Every Python snippet below is self-contained and executable directly with `python3` (requires Python `>= 3.11`; optional `gmpy2` accelerates large inputs without changing outputs or SHA-256 digests).
+This tutorial walks through the four core certification workflows in `ceexp` (`v1.7.0` / `1.8.0`). Every Python snippet below is self-contained and executable directly with `python3` (requires Python `>= 3.11`; optional `gmpy2` accelerates large inputs without changing outputs or SHA-256 digests).
 
 ---
 
@@ -143,4 +143,26 @@ ver = ceexp.verify_certificate(
 assert ver.ok and ver.status == "OK"
 print(f"Certified {len(cert.terms)} CF terms of sqrt(2)-1: {cert.terms[:12]} ...")
 print("Verification:", ver.status, "| guarantee_level:", loaded.guarantee_level)
+```
+
+---
+
+## Case 4: Certified Riemann Zeta Enclosures & Offline Verification (`zeta_interval`)
+
+`ceexp.zeta_interval(s, digits=...)` computes an outward-rounded exact rational `ExactInterval` for $\zeta(s)$ ($s \ne 1$) via Euler–Maclaurin summation without floating-point intermediaries. Calling `.certify(...)` emits a portable `schema_version = 2` `ExpansionCertificate` that can be archived to JSON and re-verified completely offline with `verify_certificate(..., strict_maximal=True)`:
+
+```python
+import ceexp
+
+# Certify the first 10 continued-fraction terms of Apéry's constant zeta(3)
+zeta3_iv = ceexp.zeta_interval(3, digits=40)
+cert = zeta3_iv.certify("continued_fraction", max_terms=10)
+assert cert.terms == (1, 4, 1, 18, 1, 1, 1, 4, 1, 9)
+
+# Serialize to portable JSON and verify strictly offline
+payload = cert.to_json()
+loaded = ceexp.ExpansionCertificate.from_json(payload)
+ver = ceexp.verify_certificate(loaded, strict_maximal=True)
+assert ver.ok and ver.status == "OK"
+print("zeta(3) CF terms:", cert.terms, "| offline status:", ver.status)
 ```

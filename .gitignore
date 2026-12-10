@@ -8,4 +8,20 @@ paper/*.aux
 paper/*.log
 paper/*.out
 paper/*.toc
+papers/**/*.aux
+papers/**/*.bbl
+papers/**/*.blg
+papers/**/*.fdb_latexmk
+papers/**/*.fls
+papers/**/*.log
+papers/**/*.out
+papers/**/*.pdf
+papers/**/*.toc
 raices_inexploradas.md
+
+paper/*.pdf
+paper2/*.pdf
+
+# Local exploratory lab and landing page (not part of the package; see docs/auditorias/v8)
+experimentos/
+site/
