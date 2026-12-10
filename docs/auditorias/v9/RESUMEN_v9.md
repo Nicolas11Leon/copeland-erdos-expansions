@@ -31,7 +31,7 @@ Para todo b ≥ 8:
 
   b₄(C_b) = ⌊ b^{b−3}(b+1)² / ((b−2)²(b³+2)) ⌋
 
-La constante del Θ(b^{b−6}) es κ(b) = 1 + 6/b + 21/b² + …, que decrece hacia 1; su máximo es 143/64 (en b = 8). Además, a_{b−1}(C_b) = ⌊(4b²+2b+7)/8⌋ para b ≥ 5; el paper solo decía "≥ b+1".
+La constante del Θ(b^{b−6}) es κ(b) = 1 + 6/b + 21/b² + …, que decrece hacia 1 desde κ(8) = 576/257; el cociente del dígito ya redondeado, b₄(C_b)/b^{b−6}, alcanza su máximo 143/64 en b = 8. Además, a_{b−1}(C_b) = ⌊(4b²+2b+7)/8⌋ para b ≥ 5; el paper solo decía "≥ b+1".
 
 - **Prueba:** elemental y completa. La idea clave es que el bloque de dos dígitos es una serie geométrica exacta y el error es doblemente exponencial. La revisé línea a línea.
 - **Primer oráculo (subagente):** b = 8…300, exacto.
