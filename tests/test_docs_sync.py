@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 API_DOC = REPO_ROOT / "docs" / "api.md"
 PAPERS_INDEX = REPO_ROOT / "papers" / "INDEX.yaml"
 README_DOC = REPO_ROOT / "README.md"
+SELF_BIB = REPO_ROOT / "refs" / "self.bib"
 
 
 def _strip_yaml_comment(line: str) -> str:
@@ -307,7 +308,7 @@ class TestDocsSync(unittest.TestCase):
             )
 
     @unittest.skipUnless(
-        API_DOC.is_file() and PAPERS_INDEX.is_file(),
+        API_DOC.is_file(),
         "Requires full repository checkout",
     )
     def test_api_reference_names_current_release(self) -> None:
@@ -323,6 +324,10 @@ class TestDocsSync(unittest.TestCase):
         )
         self.assertIn(f'- `ceexp.__version__: str` (`"{release}"`)', text)
 
+    @unittest.skipUnless(
+        API_DOC.is_file() and PAPERS_INDEX.is_file(),
+        "Requires full repository checkout",
+    )
     def test_papers_index_and_readme_sync(self) -> None:
         parsed = _parse_simple_yaml(PAPERS_INDEX.read_text(encoding="utf-8"))
         raw_entries = parsed.get("papers", parsed) if isinstance(parsed, dict) else parsed
@@ -390,6 +395,10 @@ class TestDocsSync(unittest.TestCase):
                         f"{pid} verifier missing from README.md: {rel}",
                     )
 
+    @unittest.skipUnless(
+        PAPERS_INDEX.is_file() and SELF_BIB.is_file(),
+        "Requires full repository checkout",
+    )
     def test_self_citation_keys_match_index_titles(self) -> None:
         """Every LP26* key cites the manuscript that papers/INDEX.yaml assigns to it."""
         parsed = _parse_simple_yaml(PAPERS_INDEX.read_text(encoding="utf-8"))
@@ -402,7 +411,7 @@ class TestDocsSync(unittest.TestCase):
         }
         self.assertEqual(len(titles), 14)
 
-        bib_text = (REPO_ROOT / "refs" / "self.bib").read_text(encoding="utf-8")
+        bib_text = SELF_BIB.read_text(encoding="utf-8")
         bib_titles: dict[str, str] = {}
         for match in re.finditer(r"@\w+\{(LP26[a-z]*),", bib_text):
             body = bib_text[match.end() :]
