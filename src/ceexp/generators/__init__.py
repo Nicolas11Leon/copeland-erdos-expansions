@@ -11,6 +11,12 @@ from ceexp.generators.composite import (
     iter_tau_r_records,
     tau_r_from_exponents,
 )
+from ceexp.generators.irrationals import (
+    iter_cf_e,
+    iter_cf_phi,
+    iter_cf_quadratic,
+    iter_sqrt_digits,
+)
 from ceexp.generators.patterns import (
     iter_factorials,
     iter_filtered,
@@ -29,10 +35,21 @@ from ceexp.generators.primes import (
     iter_primorials,
     iter_semiprimes,
 )
+from ceexp.generators.rings import (
+    decimal_cross_level_uncovered,
+    decimal_level_irreducibles,
+    iter_z_inv_b_primes,
+    iter_z_inv_b_semiprimes,
+)
 
 __all__ = [
     "MultiplicativeRecord",
+    "decimal_cross_level_uncovered",
+    "decimal_level_irreducibles",
     "divisor_count_from_exponents",
+    "iter_cf_e",
+    "iter_cf_phi",
+    "iter_cf_quadratic",
     "iter_coprime_hcns",
     "iter_factorials",
     "iter_filtered",
@@ -49,7 +66,10 @@ __all__ = [
     "iter_primes",
     "iter_primorials",
     "iter_semiprimes",
+    "iter_sqrt_digits",
     "iter_tau_r_records",
+    "iter_z_inv_b_primes",
+    "iter_z_inv_b_semiprimes",
     "take",
     "tau_r_from_exponents",
 ]
