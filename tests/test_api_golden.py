@@ -1,8 +1,8 @@
 """Golden regression corpus for the whole public API of ``ceexp``.
 
 Each case runs one public function, method or operator on fixed inputs, and a canonical,
-type-tagged serialisation of the result must match ``tests/fixtures/api_golden.json`` on the
-default backend and under ``force_stdlib()``. The inputs straddle the sizes at which the
+type-tagged serialisation of the result must match ``tests/fixtures/api_golden.json`` on every
+available backend: the default one, ``rust`` and ``gmpy2`` when installed, and ``force_stdlib()``. The inputs straddle the sizes at which the
 implementation switches code paths (2048-, 4096- and 13000-bit integers, 4096-digit strings,
 600-digit JSON integers, 24th roots, ...), so an optimisation that changes any result, or
 leaks a ``gmpy2.mpz`` into one, fails here. ``test_every_public_name_is_covered`` fails when
@@ -1195,6 +1195,16 @@ class TestApiGolden(unittest.TestCase):
 
     def test_stdlib_backend_matches_golden(self) -> None:
         with _backend.force_stdlib():
+            self._check()
+
+    @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not available")
+    def test_gmpy2_backend_matches_golden(self) -> None:
+        with _backend.force_backend("gmpy2"):
+            self._check()
+
+    @unittest.skipUnless(_backend.HAS_RUST, "ceexp-core is not installed")
+    def test_rust_backend_matches_golden(self) -> None:
+        with _backend.force_backend("rust"):
             self._check()
 
 
