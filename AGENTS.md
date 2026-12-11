@@ -10,7 +10,7 @@ This document codifies the permanent engineering, mathematical, and editorial ru
    - All academic manuscripts (`paper*/*.tex`, `paper/paper.md`) and the public Python API of `ceexp` MUST use 100% standard, journal-friendly mathematical terminology.
    - Personal or colloquial nicknames MUST NOT appear inside theorem statements, proofs, abstract/section headings, or public `ceexp` module/function/class identifiers (the pre-existing backwards-compatible alias `ceexp.nico_leon_series` and the explicit constant registry key `"leonian_primes_base2"` are the only legacy/registry exceptions).
 2. **Authoritative Location & Required Format for Colloquial Author Names:**
-   - Colloquial author names live **exclusively** in [`docs/terminology.md`](docs/terminology.md) and the concise mapping table in [`README.md`](README.md).
+   - Colloquial author names live **exclusively** in [`docs/terminology.md`](docs/terminology.md) and the concise mapping table in [`README.md`](README.md). The only other place they may appear is a source-only comment next to code that implements one of the author's own discoveries (`#` in Python, `//` in Rust), in the format below; never in identifiers, docstrings, Rust doc comments (`///`, `//!`) or generated documentation.
    - Every entry MUST follow the exact format:
      `Technical term used in papers & ceexp (colloquial author name)`
 3. **Strict Originality Rule (Non-Negotiable):**
@@ -36,12 +36,12 @@ Aligned with [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/adrs/`](docs/adrs/)
 ### 2.1 Branching & Release Discipline
 - Development strictly follows a **two-permanent-branch Gitflow**: `feat/*` (or `fix/*`) $\to$ `qa` $\to$ `main`.
 - **Never** push untested commits directly to `main`, and never bypass PR review/CI verification.
-- Keep `ceexp` zero-dependency in its core (`stdlib` only); optional acceleration (`gmpy2`, `mpmath`, `hypothesis`) must always degrade gracefully with bit-for-bit identical outputs.
+- Keep `ceexp` zero-dependency in its core (`stdlib` only); optional acceleration (`gmpy2`, the Rust kernels of `ceexp-core`, `mpmath`, `hypothesis`) must always degrade gracefully with bit-for-bit identical outputs. `ceexp-core` (`rust/`) is a separate, optional distribution: `ceexp` itself never needs Rust or a compiler ([ADR-0004](docs/adrs/0004-nucleo-rust-opcional-ceexp-core.md)).
 
 ### 2.2 Zero-Tolerance Precision & Oracle Discipline
 - **Never claim certified mathematical results from IEEE-754 `float64`** or fixed-precision floating-point heuristics. All certified prefixes, bounds, and carries must be proved via exact integer or `fractions.Fraction` outward-rounded interval arithmetic.
 - **Independent Differential Oracles:** Every new certification kernel, constant generator, or theorem verifier MUST be cross-checked against an independent pure-`Fraction` / exact-integer oracle using zero internal shortcuts.
-- **Dual-Backend Bit Parity:** Every certified computation MUST produce bit-for-bit identical `terms`, `carries`, `terms_sha256`, and `interval_sha256` across the default (`gmpy2`) backend and pure-Python `stdlib` (tested via `with ceexp._backend.force_stdlib():` and Hypothesis property suites). Note that `force_stdlib()` mutates module globals and is **not thread-safe** — restrict its use to single-threaded tests and benchmarks.
+- **Backend Bit Parity:** Every certified computation MUST produce bit-for-bit identical `terms`, `carries`, `terms_sha256`, and `interval_sha256` across every backend: the Rust kernels (`rust`), `gmpy2` and pure-Python `stdlib` (tested via `ceexp._backend.force_backend(...)` and `force_stdlib()`, both golden corpora, `tests/test_native_kernels.py` and Hypothesis property suites). The Python code stays the reference: a change of semantics lands in Python first, with tests, and only then in Rust. `force_backend()` keeps the Rust-or-Python choice in a `ContextVar`, local to each thread or task, but `force_backend("stdlib")` and `force_stdlib()` still disable `gmpy2` by mutating module globals and are **not thread-safe** — restrict them to single-threaded tests and benchmarks.
 - **No Global State Mutation:** Library code must never mutate `sys.set_int_max_str_digits()` or global `decimal.getcontext().prec`.
 
 ### 2.3 Mandatory Pre-Merge CI Gates
@@ -49,11 +49,12 @@ Before merging any PR into `qa` or `main`, ALL applicable gates MUST pass with *
 1. **Static typing:** `uvx mypy --strict --ignore-missing-imports src/ceexp` (0 errors).
 2. **Linting:** `uvx ruff check --select E,F,W --ignore E501 src/ceexp tests benchmarks` (0 errors).
 3. **Full test & Hypothesis parity suite:**
-   `PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests` (0 failures, both `stdlib` and `gmpy2` environments).
+   `PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests` (0 failures in the `stdlib`, `gmpy2` and `CEEXP_BACKEND=rust` environments).
 4. **Bibliography verification:**
    `python3 scripts/bibcheck.py --offline --strict-no-id` (and `--online` before release/manuscript merges). Every `LP26*` self-citation in `refs/self.bib` and `paper*/*.tex` must match its companion manuscript's `\title{...}`.
 5. **Research verifiers & tutorial:** All `paper*/verify_paper*.py` scripts in both backends and all runnable snippets in `docs/tutorial.md` must execute cleanly.
 6. **LaTeX build gate:** `latexmk -pdf -halt-on-error` across every `paper*/*.tex` with **0 errors**, **0 undefined references (`??`)**, and **0 `Overfull \hbox` / `Overfull \vbox` diagnostics**.
+7. **Rust gates:** in `rust/`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test -p ceexp_core` with **0 errors and 0 warnings**; `ceexp_core` keeps `#![forbid(unsafe_code)]`.
 
 ### 2.4 Scientific Honesty & Claim Hygiene
 - Every mathematical claim in papers, docstrings, and documentation MUST explicitly distinguish between:

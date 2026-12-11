@@ -4,8 +4,8 @@
 certified terms and the engine-independent ``terms_sha256`` and ``interval_sha256``
 digests of the reference implementation, together with root-chain carry digests and
 exact zeta enclosures.  Every optimisation of the Python kernels, and any future native
-backend, must reproduce these values bit for bit on the default backend and under
-``force_stdlib()``.
+backend, must reproduce these values bit for bit on every available backend: the default
+one, ``rust`` and ``gmpy2`` when installed, and ``force_stdlib()``.
 
 Regenerate the fixture only when an output change is intended and reviewed::
 
@@ -133,6 +133,16 @@ class TestParityGolden(unittest.TestCase):
 
     def test_stdlib_backend_matches_golden(self) -> None:
         with _backend.force_stdlib():
+            self._check()
+
+    @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not available")
+    def test_gmpy2_backend_matches_golden(self) -> None:
+        with _backend.force_backend("gmpy2"):
+            self._check()
+
+    @unittest.skipUnless(_backend.HAS_RUST, "ceexp-core is not installed")
+    def test_rust_backend_matches_golden(self) -> None:
+        with _backend.force_backend("rust"):
             self._check()
 
 

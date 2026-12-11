@@ -14,9 +14,17 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import accumulate, compress
 
+from . import _backend
+
 # Stay strictly under Python 3.11+'s default 4300-digit int <-> str limit.
 _STR_CHUNK = 2000
 _SAFE_BIT_LEN = 13000  # 2^13000 < 10^3914 < 10^4300
+
+# The Rust kernels (ceexp-core) return one byte per digit, so they take bases up to
+# 256. Exact ints up to _NATIVE_MAX_SIZE go to them when the backend allows it; every
+# other argument keeps the pure-Python path below, with its results and exceptions.
+_NATIVE_MAX_BASE = 256
+_NATIVE_MAX_SIZE = 1 << 40
 
 
 @contextmanager
@@ -124,6 +132,10 @@ def primes_up_to(limit: int) -> list[int]:
     """All primes p <= limit (sieve of Eratosthenes)."""
     if limit < 2:
         return []
+    native = _backend.native()
+    if native is not None and type(limit) is int and limit <= _NATIVE_MAX_SIZE:
+        primes: list[int] = native.primes_up_to(limit)
+        return primes
     sieve = bytearray([1]) * (limit + 1)
     sieve[0:2] = b"\x00\x00"
     for i in range(2, int(limit**0.5) + 1):
@@ -200,6 +212,15 @@ def concatenation_digits(n_digits: int, base: int = 10) -> list[int]:
     """First `n_digits` digits after the radix point of 0.(2)(3)(5)(7)(11)... in `base`."""
     if n_digits <= 0:
         return []
+    native = _backend.native()
+    if (
+        native is not None
+        and type(n_digits) is int
+        and type(base) is int
+        and 2 <= base <= _NATIVE_MAX_BASE
+        and n_digits <= _NATIVE_MAX_SIZE
+    ):
+        return list(native.concatenation_digits(n_digits, base))
     seg_half = min(262_144, max(64, n_digits * 2))
     out: list[int] = []
     for p in _iter_primes(seg_half):
@@ -213,6 +234,10 @@ def copeland_erdos_digits(n_digits: int) -> str:
     """First `n_digits` decimal digits of the Copeland-Erdos constant, as a string."""
     if n_digits <= 0:
         return ""
+    native = _backend.native()
+    if native is not None and type(n_digits) is int and n_digits <= _NATIVE_MAX_SIZE:
+        digits: str = native.copeland_erdos_digits(n_digits)
+        return digits
     seg_half = min(262_144, max(64, n_digits * 2))
     buf = bytearray()
     for p in _iter_primes(seg_half):
@@ -228,6 +253,15 @@ def champernowne_digits(n_digits: int, base: int = 10) -> list[int]:
         raise ValueError(f"base must be >= 2, got {base}")
     if n_digits <= 0:
         return []
+    native = _backend.native()
+    if (
+        native is not None
+        and type(n_digits) is int
+        and type(base) is int
+        and base <= _NATIVE_MAX_BASE
+        and n_digits <= _NATIVE_MAX_SIZE
+    ):
+        return list(native.champernowne_digits(n_digits, base))
     out: list[int] = []
     k = 1
     while len(out) < n_digits:
