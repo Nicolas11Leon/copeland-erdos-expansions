@@ -1261,6 +1261,75 @@
     "period": 2310,
     "subsets_checked": 32
   },
+  "universal_lb_and_hcn": {
+    "hcn_support_indices": [
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4
+    ],
+    "universal_sequences": {
+      "hcn_ge2": {
+        "borwein_head_gt_tail": true,
+        "engel_terms": 10,
+        "prefix": [
+          2,
+          4,
+          6,
+          12,
+          24,
+          36,
+          48,
+          60,
+          120,
+          180
+        ]
+      },
+      "semiprimes": {
+        "borwein_head_gt_tail": true,
+        "engel_terms": 10,
+        "prefix": [
+          4,
+          6,
+          9,
+          10,
+          14,
+          15,
+          21,
+          22,
+          25,
+          26
+        ]
+      },
+      "z10_irreducibles": {
+        "borwein_head_gt_tail": true,
+        "engel_terms": 10,
+        "prefix": [
+          3,
+          7,
+          11,
+          13,
+          17,
+          19,
+          23,
+          29,
+          31,
+          37
+        ]
+      }
+    }
+  },
   "valuation": {
     "pairs_checked": 3600,
     "squarefree_defect_n_max": 500,

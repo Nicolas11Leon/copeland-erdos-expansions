@@ -606,10 +606,50 @@ The same threshold governs the dominance argument for $F_{b,\alpha}(s) := \sum_{
 Both criteria therefore switch at $\alpha_c(b) := t_b = 1 - \sigma_0(b)$; for instance $\alpha_c(10) \in (3.92, 3.93)$.
 \end{remark}
 
+\begin{proposition}[Universalized $\mathcal{L}_b^{\mathcal{A}}$ Engel law and infinite Borwein integral]\label{prop:universal-Lb-borwein}
+Let $\mathcal{A} = (q_1 < q_2 < \cdots) \subset \mathbb{Z}_{\ge 1}$ be any strictly increasing sequence of positive integers, and define $L_j^{\mathcal{A}} := \lfloor \log_b(q_j) \rfloor + 1$, $S_j^{\mathcal{A}} := \sum_{i=1}^{j} L_i^{\mathcal{A}}$, and $\mathcal{L}_b^{\mathcal{A}} := \sum_{j=1}^{\infty} b^{-S_j^{\mathcal{A}}}$ for any integer base $b \ge 2$. Then:
+\begin{enumerate}
+\item \textbf{Universal Engel expansion:} $a_j(\mathcal{L}_b^{\mathcal{A}}) = b^{L_j^{\mathcal{A}}}$ for every $j \ge 1$, and $\mathcal{L}_b^{\mathcal{A}}$ is irrational.
+\item \textbf{Universal infinite Borwein integral:} If $q_1 \ge 2$, then the weighted frequencies $a_j^{\mathcal{A}} := q_j b^{-S_j^{\mathcal{A}}}$ satisfy $\sum_{j \ge 2} a_j^{\mathcal{A}} < a_1^{\mathcal{A}}$, so
+\[
+\frac{2}{\pi}\int_{0}^{\infty} \prod_{j=1}^{\infty} \sinc(a_j^{\mathcal{A}} x)\,dx \;=\; \frac{b^{S_1^{\mathcal{A}}}}{q_1}.
+\]
+\end{enumerate}
+In particular, both parts hold for the primes $\mathbb{P}$, the semiprimes ($q_1 = 4$), the highly composite numbers $\mathrm{HCN}_{\ge 2}$ ($q_1 = 2$), and the irreducibles of the decimal ring $\mathbb{Z}[1/10]$ ($q_1 = 3$).
+\end{proposition}
+
+\begin{proof}
+(1) Put $a_j := b^{L_j^{\mathcal{A}}}$. Since $(q_j)$ is strictly increasing and unbounded, $(a_j)$ is non-decreasing, $a_1 \ge b \ge 2$, and $L_j^{\mathcal{A}} \to \infty$ (so $(a_j)$ is not eventually constant). The exact same induction as in Theorem~\ref{thm:Lb-expansions}(1) gives $a_j(\mathcal{L}_b^{\mathcal{A}}) = b^{L_j^{\mathcal{A}}}$ for all $j \ge 1$, and infinite Engel expansions characterize irrationality~\cite{Ga76}.
+
+(2) By definition of $L_j^{\mathcal{A}}$, every term satisfies $q_j < b^{L_j^{\mathcal{A}}}$, i.e., $q_j b^{-L_j^{\mathcal{A}}} < 1$. Since $L_i^{\mathcal{A}} \ge 1$ for every $i$, we have $S_{j-1}^{\mathcal{A}} - S_1^{\mathcal{A}} \ge j - 2$ for all $j \ge 2$. Therefore,
+\[
+\sum_{j=2}^{\infty} q_j b^{-S_j^{\mathcal{A}}}
+\;=\;
+b^{-S_1^{\mathcal{A}}} \sum_{j=2}^{\infty} \bigl(q_j b^{-L_j^{\mathcal{A}}}\bigr) b^{-(S_{j-1}^{\mathcal{A}} - S_1^{\mathcal{A}})}
+\;<\;
+b^{-S_1^{\mathcal{A}}} \sum_{j=2}^{\infty} b^{-(j-2)}
+\;=\;
+\frac{b}{b-1}\, b^{-S_1^{\mathcal{A}}}.
+\]
+For $b \ge 2$ and $q_1 \ge 2$, $\frac{b}{b-1} \le 2 \le q_1$, whence $\sum_{j \ge 2} a_j^{\mathcal{A}} < q_1 b^{-S_1^{\mathcal{A}}} = a_1^{\mathcal{A}}$. Applying~\cite{BB01} to the finite partial products and passing to the limit by dominated convergence as in Theorem~\ref{thm:borwein} gives $1/a_1^{\mathcal{A}} = b^{S_1^{\mathcal{A}}}/q_1$.
+\end{proof}
+
+\begin{proposition}[Primorial radical collapse of highly composite numbers]\label{prop:hcn-primorial-collapse}
+Let $(n_m)_{m \ge 1} = (1, 2, 4, 6, 12, 24, 36, \dots)$ be the sequence of highly composite numbers. For every $m \ge 2$, the prime divisor set of $n_m$ is an initial segment $\{p_1, \dots, p_{k(m)}\}$ of the primes~\cite{Ra15}, so $\operatorname{rad}(n_m) = P_{k(m)}\#$. Consequently, for every integer base $b \ge 2$,
+\[
+\Phi_b(n_m) \;=\; \Phi_b\bigl(P_{k(m)}\#\bigr) \;=\; \sum_{j=1}^{k(m)} p_j b^{-S_j},
+\]
+which is non-decreasing in $m$ (constant on plateaus between prime-support jumps) and converges to $\mathcal{C}_b$ as $m \to \infty$.
+\end{proposition}
+
+\begin{proof}
+By Ramanujan's structural theorem~\cite{Ra15}, the prime exponents $v_{p_j}(n_m)$ of a highly composite number are non-increasing in $j$, so $p_j \mid n_m$ holds if and only if $1 \le j \le k(m)$ for $k(m) := \max\{j : p_j \mid n_m\}$. Hence $\operatorname{rad}(n_m) = \prod_{j=1}^{k(m)} p_j = P_{k(m)}\#$. By Theorem~\ref{thm:valuation}(2), $\Phi_b$ depends only on $\operatorname{rad}(n_m)$, yielding the formula; since $k(m)$ is non-decreasing and unbounded as $m \to \infty$, $\Phi_b(n_m) \to \mathcal{C}_b$.
+\end{proof}
+
 \section{Reproducibility and Verification}\label{sec:repro}
 
 The script \texttt{verify\_radical\_ce.py} uses only Python integers and \texttt{fractions.Fraction}; it contains no floating-point arithmetic.
-It certifies every finite claim of the paper: the base-$10$ examples of Section~1 and the remark after Theorem~\ref{thm:valuation}; the identities of Theorem~\ref{thm:valuation}(2) for $a, c \le 60$ and the tail bound for several bases; Proposition~\ref{thm:anti-additivity} for coprime $a, c \le 60$ ($b \in \{2, 3, 10\}$), its optimality construction for $3 \le m \le 8$, and the enclosure of $\kappa_{10}$; the staircase formula of Theorem~\ref{thm:staircase} for all $2^5$ subsets of $\{2, 3, 5, 7, 11\}$ against exact counts over one period $2310$; the Fermat and Reyssat Engel examples together with the stability-radius hypothesis of Theorem~\ref{thm:seismograph}; the enclosures of Remark~\ref{rem:sigma0} (with explicit tail bounds); the discrepancy identity, the window-variance and moment formulas of Theorem~\ref{thm:hyperuniform} for truncations over full periods; the Ramanujan expansion for $n \le 200$ and its autocovariance; Table~\ref{tab:prime-counts} and Lemma~\ref{lem:prime-counts} for $3 \le b \le 40$; the bounds of Lemma~\ref{lem:master} and the Engel, Pierce, continued-fraction, and L\"uroth laws of Theorem~\ref{thm:Lb-expansions} for $3 \le b \le 40$, from enclosures of $\mathcal{L}_b$ of width $b^{-S_J}$; and the Borwein condition of Theorem~\ref{thm:borwein} for $2 \le b \le 16$.
+It certifies every finite claim of the paper: the base-$10$ examples of Section~1 and the remark after Theorem~\ref{thm:valuation}; the identities of Theorem~\ref{thm:valuation}(2) for $a, c \le 60$ and the tail bound for several bases; Proposition~\ref{thm:anti-additivity} for coprime $a, c \le 60$ ($b \in \{2, 3, 10\}$), its optimality construction for $3 \le m \le 8$, and the enclosure of $\kappa_{10}$; the staircase formula of Theorem~\ref{thm:staircase} for all $2^5$ subsets of $\{2, 3, 5, 7, 11\}$ against exact counts over one period $2310$; the Fermat and Reyssat Engel examples together with the stability-radius hypothesis of Theorem~\ref{thm:seismograph}; the enclosures of Remark~\ref{rem:sigma0} (with explicit tail bounds); the discrepancy identity, the window-variance and moment formulas of Theorem~\ref{thm:hyperuniform} for truncations over full periods; the Ramanujan expansion for $n \le 200$ and its autocovariance; Table~\ref{tab:prime-counts} and Lemma~\ref{lem:prime-counts} for $3 \le b \le 40$; the bounds of Lemma~\ref{lem:master} and the Engel, Pierce, continued-fraction, and L\"uroth laws of Theorem~\ref{thm:Lb-expansions} for $3 \le b \le 40$, from enclosures of $\mathcal{L}_b$ of width $b^{-S_J}$; and the Borwein condition of Theorem~\ref{thm:borwein} for $2 \le b \le 16$, together with the universal $\mathcal{L}_b^{\mathcal{A}}$ Engel and Borwein certificates (semiprimes, $\mathrm{HCN}_{\ge 2}$, and $\mathbb{Z}[1/10]$-irreducibles) of Proposition~\ref{prop:universal-Lb-borwein} and the HCN primorial collapse of Proposition~\ref{prop:hcn-primorial-collapse}.
 The digit laws are computed twice, by the script's own interval maps and by the certified interval routines of the \texttt{ceexp} library on both of its arithmetic backends, which must agree term by term.
 The script runs in a few seconds and compares the SHA-256 digest of the regenerated manifest with \texttt{paper15\_certificates.json}:
 \begin{small}
@@ -641,6 +681,12 @@ J.~Galambos,
 \emph{Representations of Real Numbers by Infinite Series},
 Lecture Notes in Mathematics, vol.~502, Springer, Berlin, 1976.
 \doi{10.1007/BFb0081642}
+
+\bibitem{Ra15}
+S.~Ramanujan,
+\emph{Highly composite numbers},
+Proc.\ London Math.\ Soc.\ Ser.~2, XIV (1915), 347--409.
+\doi{10.1112/plms/s2_14.1.347}
 
 \bibitem{Ri57}
 D.~Ridout,

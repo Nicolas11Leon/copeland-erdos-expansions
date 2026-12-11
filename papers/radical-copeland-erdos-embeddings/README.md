@@ -18,6 +18,7 @@
 | Theorems 4.4 and 4.5 | Discrepancy identity (`L ≤ 120`); moments, window variances and autocovariances of the period-2310 truncations; Ramanujan expansion (`n ≤ 200`) |
 | Lemmas 5.1, 5.2, Theorem 5.3 | Digit-class counts, master-remainder bounds, and the Engel, Pierce, continued-fraction and Lüroth laws for `3 ≤ b ≤ 40` |
 | Theorem 5.4 | Borwein condition for `2 ≤ b ≤ 16` |
+| Propositions 5.5 and 5.6 | Universal $\mathcal{L}_b^{\mathcal{A}}$ Engel and Borwein certificates (semiprimes, $\mathrm{HCN}_{\ge 2}$, $\mathbb{Z}[1/10]$-irreducibles); HCN primorial radical collapse |
 
 ## Build and verify
 
@@ -39,4 +40,4 @@ python3 scripts/bibcheck.py --offline --strict-no-id
 
 ## Artifact checksum
 
-- `paper15_certificates.json`, SHA-256: `30874cb03c7a5ef456a5112b7e7fe90d2859bc7bda4add6c65594ad08d9582d7`
+- `paper15_certificates.json`, SHA-256: `c8261a0062f42ef6bccce31bdab2c899cbefd88a76326a42de70a6c0245ab17e`
