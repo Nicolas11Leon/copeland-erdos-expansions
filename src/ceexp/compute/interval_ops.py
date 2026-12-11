@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isqrt
 
+from ceexp.constant import int_to_digits
+
 __all__ = [
     "BinInterval",
     "div_ceil",
@@ -22,6 +24,7 @@ __all__ = [
     "iv_abs",
     "iv_add",
     "iv_div",
+    "iv_div_pos_int",
     "iv_from_int",
     "iv_from_rational",
     "iv_mul",
@@ -32,6 +35,7 @@ __all__ = [
     "iv_sqrt",
     "iv_sub",
     "iv_to_decimal_bounds",
+    "iv_to_decimal_rounded",
     "rshift_ceil",
     "rshift_floor",
 ]
@@ -221,6 +225,13 @@ def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
     return BinInterval(min(lows), max(highs), bits)
 
 
+def iv_div_pos_int(a: BinInterval, d: int) -> BinInterval:
+    """Fast exact outward-rounded division of ``a`` by positive integer ``d``."""
+    if d <= 0:
+        raise ValueError("d must be positive")
+    return BinInterval(div_floor(a.lo, d), div_ceil(a.hi, d), a.bits)
+
+
 def iv_sqrt(a: BinInterval, bits: int) -> BinInterval:
     """Outward-rounded square root of a non-negative interval."""
     if a.lo < 0:
@@ -297,12 +308,12 @@ def iv_pow_int(a: BinInterval, exp: int, bits: int) -> BinInterval:
 
 
 def _format_scaled_decimal(scaled_int: int, digits: int) -> str:
-    """Format ``scaled_int * 10**(-digits)`` as a decimal string."""
+    """Format ``scaled_int * 10**(-digits)`` as a decimal string (unlimited length)."""
     neg = scaled_int < 0
     mag = -scaled_int if neg else scaled_int
+    s = int_to_digits(mag)
     if digits == 0:
-        return f"-{mag}" if neg else str(mag)
-    s = str(mag)
+        return f"-{s}" if neg else s
     if len(s) <= digits:
         s = "0" * (digits - len(s) + 1) + s
     int_part = s[:-digits]
@@ -348,3 +359,50 @@ def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
     lo_str = _format_scaled_decimal(d_lo, digits)
     hi_str = _format_scaled_decimal(d_hi, digits)
     return lo_str, hi_str, False
+
+
+def iv_to_decimal_rounded(
+    iv: BinInterval, digits: int, rounding: str = "truncate"
+) -> tuple[str, str, bool]:
+    """Convert ``iv`` to certified decimal string under a chosen rounding mode.
+
+    Supported modes:
+    - ``"truncate"``: toward zero (exact agreement on truncated digits).
+    - ``"floor"``: toward -infinity.
+    - ``"ceil"``: toward +infinity.
+    - ``"nearest"``: round half-up; certified iff both endpoints round to the
+      same scaled integer (i.e. interval does not straddle a half-way tie).
+    """
+    if digits < 0:
+        raise ValueError("digits must be non-negative")
+    if rounding == "truncate":
+        return iv_to_decimal_bounds(iv, digits)
+
+    scale10 = 10**digits
+    if rounding == "floor":
+        f_lo = rshift_floor(iv.lo * scale10, iv.bits)
+        f_hi = rshift_floor(iv.hi * scale10, iv.bits)
+        return (
+            _format_scaled_decimal(f_lo, digits),
+            _format_scaled_decimal(f_hi, digits),
+            f_lo == f_hi,
+        )
+    if rounding == "ceil":
+        c_lo = rshift_ceil(iv.lo * scale10, iv.bits)
+        c_hi = rshift_ceil(iv.hi * scale10, iv.bits)
+        return (
+            _format_scaled_decimal(c_lo, digits),
+            _format_scaled_decimal(c_hi, digits),
+            c_lo == c_hi,
+        )
+    if rounding == "nearest":
+        # Add 1/2 ulp in base 10: floor(x * 10^d + 1/2) = floor((2 * x * 10^d + 1) / 2).
+        half = 1 << iv.bits
+        n_lo = rshift_floor(2 * iv.lo * scale10 + half, iv.bits + 1)
+        n_hi = rshift_floor(2 * iv.hi * scale10 + half, iv.bits + 1)
+        return (
+            _format_scaled_decimal(n_lo, digits),
+            _format_scaled_decimal(n_hi, digits),
+            n_lo == n_hi,
+        )
+    raise ValueError(f"unsupported rounding mode: {rounding!r}")
