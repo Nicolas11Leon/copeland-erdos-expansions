@@ -355,14 +355,16 @@ class TestDocsSync(unittest.TestCase):
             self.assertNotIn(pid, by_id, f"Duplicate paper id {pid} in papers/INDEX.yaml")
             by_id[pid] = entry
 
-        expected_ids = {f"P{i}" for i in range(1, 16)}
-        self.assertEqual(set(by_id.keys()), expected_ids)
+        n_papers = len(by_id)
+        self.assertGreaterEqual(n_papers, 15)
+        expected_ids = {f"P{i}" for i in range(1, n_papers + 1)}
+        self.assertEqual(set(by_id.keys()), expected_ids, "paper ids must be contiguous P1..Pn")
 
         readme_text = README_DOC.read_text(encoding="utf-8")
         self.assertNotIn("paper9/", readme_text)
         self.assertNotIn("PR #169", readme_text)
 
-        for idx in range(1, 16):
+        for idx in range(1, n_papers + 1):
             pid = f"P{idx}"
             entry = by_id[pid]
             self.assertIn(f"Paper {idx}", readme_text)
@@ -443,7 +445,8 @@ class TestDocsSync(unittest.TestCase):
             for entry in raw_entries
             if isinstance(entry, dict) and entry.get("bibkey")
         }
-        self.assertEqual(len(titles), 15)
+        self.assertEqual(len(titles), len(raw_entries))
+        self.assertGreaterEqual(len(titles), 15)
 
         bib_text = SELF_BIB.read_text(encoding="utf-8")
         bib_titles: dict[str, str] = {}
