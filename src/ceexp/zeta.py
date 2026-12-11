@@ -32,6 +32,7 @@ from decimal import (
 )
 from fractions import Fraction
 
+from . import _backend
 from .certificate import ExpansionCertificate
 from .constant import int_from_digits, int_to_digits
 from .experimental.rootchains import _iroot
@@ -67,6 +68,12 @@ _LOG10_2PI_E = math.log10(2.0 * math.pi * math.e)
 
 _BERNOULLI_LOCK = threading.Lock()
 _BERNOULLI_EVEN: list[Fraction] = [Fraction(1)]  # _BERNOULLI_EVEN[k] == B_{2k}
+# Last column of the tangent-number recurrence: _TANGENT_COLUMN[i] == T(n, i + 1) for the
+# largest cached index n = len(_BERNOULLI_EVEN) - 1 (see _ensure_bernoulli_even).
+_TANGENT_COLUMN: list[int] = []
+
+# Integers above this size reach Decimal through their decimal string (see _decimal_from_int).
+_DECIMAL_DIRECT_MAX_BITS = 2048
 
 __all__ = [
     "DecimalInterval",
@@ -84,25 +91,51 @@ def _contexts(prec: int) -> tuple[Context, Context]:
 
 
 def _ensure_bernoulli_even(max_k: int) -> list[Fraction]:
-    """Ensure cached exact ``B_{2k}`` values up to index ``max_k`` via integer tangent numbers."""
+    """Ensure cached exact ``B_{2k}`` values up to index ``max_k`` via integer tangent numbers.
+
+    The tangent numbers ``T_j`` come from the integer recurrence (Brent--Harvey)
+    ``T(j, 1) = (j - 1)!``, ``T(j, k) = (j - k) T(j - 1, k) + (j - k + 2) T(j, k - 1)``
+    for ``2 <= k <= j``, ``T_j = T(j, j)``, evaluated one column ``j`` at a time. Keeping the
+    last column lets every call extend the table without recomputing it, so incremental
+    Euler--Maclaurin loops cost O(M^2) integer operations in total. Then
+    ``B_{2k} = (-1)^(k-1) 2k T_k / (4^k (4^k - 1))``.
+    """
     with _BERNOULLI_LOCK:
-        if max_k < len(_BERNOULLI_EVEN):
+        start = len(_BERNOULLI_EVEN)
+        if max_k < start:
             return _BERNOULLI_EVEN
-        # Geometric growth keeps incremental Euler--Maclaurin loops O(M^2) rather than O(M^3).
-        target = max(max_k + 32, (len(_BERNOULLI_EVEN) * 5) // 4, 128)
-        tangent = [0] * (target + 1)
-        tangent[1] = 1
-        for k in range(2, target + 1):
-            tangent[k] = (k - 1) * tangent[k - 1]
-        for k in range(2, target + 1):
-            for j in range(k, target + 1):
-                tangent[j] = (j - k) * tangent[j - 1] + (j - k + 2) * tangent[j]
-        out: list[Fraction] = [Fraction(1)]
-        for k in range(1, target + 1):
-            sign = 1 if k % 2 == 1 else -1
-            p4 = 1 << (2 * k)
-            out.append(Fraction(sign * 2 * k * tangent[k], p4 * (p4 - 1)))
-        _BERNOULLI_EVEN[:] = out
+        col = _TANGENT_COLUMN
+        if len(col) != start - 1:
+            # The table was reset without its column: rebuild from the first index.
+            del _BERNOULLI_EVEN[1:]
+            col.clear()
+            start = 1
+        gmpy2_mod = _backend.gmpy2
+        # Run the recurrence in the active backend's integer type.
+        if gmpy2_mod is not None:
+            if col and type(col[0]) is int:
+                col[:] = [gmpy2_mod.mpz(v) for v in col]
+            one: int = gmpy2_mod.mpz(1)
+        else:
+            if col and type(col[0]) is not int:
+                col[:] = [int(v) for v in col]
+            one = 1
+        for j in range(start, max_k + 1):
+            if j == 1:
+                v = one
+                new = [v]
+            else:
+                v = (j - 1) * col[0]
+                new = [v]
+                for k in range(2, j):
+                    v = (j - k) * col[k - 1] + (j - k + 2) * v
+                    new.append(v)
+                v = v + v  # k == j: T(j, j) = 2 T(j, j - 1)
+                new.append(v)
+            col[:] = new
+            sign = 1 if j % 2 == 1 else -1
+            p4 = 1 << (2 * j)
+            _BERNOULLI_EVEN.append(Fraction(sign * 2 * j * int(v), p4 * (p4 - 1)))
         return _BERNOULLI_EVEN
 
 
@@ -112,13 +145,30 @@ def _bernoulli_even(k: int) -> Fraction:
     return table[k]
 
 
+def _decimal_from_int(n: int) -> Decimal:
+    """Exact ``Decimal`` value of the integer ``n``.
+
+    ``Decimal(int)`` converts large integers in quadratic time; parsing the decimal string
+    (from GMP when available, else the divide-and-conquer ``int_to_digits``) yields the
+    same exact value, with exponent 0, much faster.
+    """
+    if n.bit_length() <= _DECIMAL_DIRECT_MAX_BITS:
+        return Decimal(n)
+    gmpy2_mod = _backend.gmpy2
+    if gmpy2_mod is not None:
+        return Decimal(str(gmpy2_mod.mpz(n)))
+    if n < 0:
+        return Decimal("-" + int_to_digits(-n))
+    return Decimal(int_to_digits(n))
+
+
 @functools.lru_cache(maxsize=4096)
 def _bernoulli_over_fact_decimal(k: int, prec: int) -> DecimalInterval:
     """Cached ``DecimalInterval`` for ``B_{2k} / (2k)!`` at precision ``prec``."""
     b2k = _bernoulli_even(k)
     ctx_lo, ctx_hi = _contexts(prec)
-    num = Decimal(b2k.numerator)
-    den = Decimal(b2k.denominator * math.factorial(2 * k))
+    num = _decimal_from_int(b2k.numerator)
+    den = _decimal_from_int(b2k.denominator * math.factorial(2 * k))
     return DecimalInterval(ctx_lo.divide(num, den), ctx_hi.divide(num, den), prec)
 
 
