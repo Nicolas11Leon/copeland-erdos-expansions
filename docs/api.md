@@ -18,7 +18,7 @@ Guarantee legend used throughout this reference:
 | :--- | :--- | :--- |
 | **Stable Core (`ceexp.*`)** | `ceexp.expansions`, `ceexp.certificate` (`schema_version = 2`), `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.zeta` (`DecimalInterval`, `decimal_zeta_interval`, `zeta_interval`), `ceexp.algebraic` (`IntPolynomial`, `AlgebraicCertification`, `certify_algebraic`), `ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`), `ceexp.verify`, `ceexp.constant`, `ceexp.laurent`, `ceexp.series`, `ceexp.residue`, `ceexp.cli`, `ceexp.benchmark` | Governed by **Semantic Versioning (`MAJOR.MINOR.PATCH`)**. No breaking signature removals or incompatible certificate schema changes within a major version; `verify_certificate` preserves forward-compatible verification of `schema_version = 2` artifacts. |
 | **Experimental (`ceexp.experimental.*`)** | `ceexp.experimental.modular_residues`, `ceexp.experimental.rootchains` (and `ceexp.rootchains` re-export, plus convenience top-level re-exports such as `discriminant_bridge`, `certified_root_chain`, `quadratic_unit_expansions`) | **Research-stage primitives (Papers 6–9)**. Function signatures, dataclass fields, or default parameters may evolve across minor releases until formally promoted to the stable core. |
-| **Internal (`ceexp._backend`)** | `ceexp._backend.force_stdlib()`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; `force_stdlib()` is non-thread-safe. |
+| **Internal (`ceexp._backend`)** | `force_backend()`, `force_stdlib()`, `current_backend()`, `available_backends()`, `native()`, `HAS_RUST`, `HAS_GMPY2`, `gmpy2` | **Private testing/benchmarking utilities**. Not part of the SemVer-stable public contract; the Rust-or-Python choice is local to each thread or task, but disabling `gmpy2` (`force_stdlib()`, `force_backend("stdlib")`) is not thread-safe. |
 
 ## Guarantee Levels Diagram
 
@@ -301,9 +301,17 @@ Quadratic-field and interval-certified carry/remainder chain primitives from Pap
 
 ## Internal Backend Utilities (`ceexp._backend`)
 
+Three backends return bit-for-bit identical results: the optional Rust kernels of `ceexp-core` (`rust`, [ADR-0004](adrs/0004-nucleo-rust-opcional-ceexp-core.md), contract in [`native/contract.md`](native/contract.md)), the optional `gmpy2` arithmetic (`gmpy2`) and the pure-Python reference (`stdlib`). `auto`, the default, uses every accelerator that is installed. The environment variable `CEEXP_BACKEND=auto|rust|gmpy2|stdlib`, read once at import, sets the process default; asking for an unavailable backend makes the import fail with `ImportError`, while a missing, broken or incompatible `ceexp-core` never breaks `auto`.
+
+- `ceexp._backend.force_backend(name: str) -> Iterator[None]` *(context manager)*  
+  **Guarantee:** Testing/benchmarking utility.  
+  Runs the block on `name` (`"auto"`, `"rust"`, `"gmpy2"` or `"stdlib"`). `"rust"` uses the Rust kernels where they exist and the best remaining backend elsewhere, `"gmpy2"` turns the Rust kernels off and `"stdlib"` turns both accelerators off. Raises `ValueError` for an unknown name and `RuntimeError` when the accelerator is not available. The Rust-or-Python choice lives in a `ContextVar`, so it is local to the calling thread or asyncio task; `"stdlib"` also disables `gmpy2` as `force_stdlib()` does.  
+  Example: `with ceexp._backend.force_backend("rust"): digits = ceexp.copeland_erdos_digits(10**6)`
+- `ceexp._backend.current_backend() -> str`, `available_backends() -> tuple[str, ...]`, `native()`, `HAS_RUST`, `RUST_UNAVAILABLE_REASON`  
+  **Guarantee:** Testing/benchmarking utilities. The backend requested in the current context; the installed backends, fastest first; the loaded `ceexp_core` module when the current context may use it (else `None`); whether `ceexp-core` loaded; and why it did not.
 - `ceexp._backend.force_stdlib() -> Iterator[None]` *(context manager)*  
   **Guarantee:** Testing/benchmarking utility.  
-  Temporarily disables the optional `gmpy2` arithmetic backend inside a `with` block so `ceexp` runs exclusively on the pure-Python `stdlib` path (`_backend.gmpy2 = None`, `_backend.HAS_GMPY2 = False`, and `ceexp.expansions.gmpy2 = None`), restoring the prior backend state in `finally`. **Warning — not thread-safe:** because `force_stdlib()` mutates module-level global variables, it must never be used concurrently across multiple threads or interleaved with multithreaded execution; restrict usage to single-threaded tests and benchmarks.  
+  Equivalent to `force_backend("stdlib")`: inside the `with` block `ceexp` runs exclusively on the pure-Python `stdlib` path, with the Rust kernels off and the optional `gmpy2` arithmetic backend disabled (`_backend.gmpy2 = None`, `_backend.HAS_GMPY2 = False`, and `ceexp.expansions.gmpy2 = None`), restoring the prior backend state in `finally`. **Warning — not thread-safe:** because `force_stdlib()` mutates module-level global variables, it must never be used concurrently across multiple threads or interleaved with multithreaded execution; restrict usage to single-threaded tests and benchmarks.  
   Example: `with ceexp._backend.force_stdlib(): terms = ceexp.certified_interval(ceexp.engel, "23571113")`
 
 ## CLI (`ceexp` / `ceexp-bench`)

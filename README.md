@@ -213,7 +213,7 @@ AGENTS.md         Project constitution, strict nomenclature originality policy, 
 ## Engineering governance & CI/CD
 
 Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with mandatory Research-to-Code Traceability (see [docs/adrs/](docs/adrs/) and [docs/api.md](docs/api.md)):
-- Every PR targeting `qa` or `main` runs **10 CI jobs**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.13 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build` + `twine check`, and `verify-research` across both backends.
+- Every PR targeting `qa` or `main` runs **10 CI jobs**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.13 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build` + `twine check`, `verify-research` across both backends, and `rust-native` (`cargo fmt`, `clippy`, `cargo test`, then the full suite and the verifiers on the optional Rust kernels).
 - Tagged GitHub Releases on `main` publish automatically to PyPI via Trusted Publishing with digital provenance attestations and archive to Zenodo.
 
 ## How to cite

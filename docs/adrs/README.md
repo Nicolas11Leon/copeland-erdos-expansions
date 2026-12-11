@@ -7,3 +7,4 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0001](0001-gitflow-qa-main-y-discovery-prs.md) | Gitflow (`feat/* -> qa -> main`), Discovery-Driven PRs, and Research-to-Code Traceability | Accepted | 2026-12-03 |
 | [ADR-0002](0002-arquitectura-modular-stdlib-y-aceleracion-gmp.md) | Zero-Dependency Standard-Library Core with Optional GMP (`gmpy2`) Acceleration | Accepted | 2026-12-03 |
 | [ADR-0003](0003-puertas-de-calidad-ci-cd-y-oraculos-exactos.md) | Three-Level Quality Gates, Exact Mathematical Oracles, and Trusted CD | Accepted | 2026-12-03 |
+| [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) | Optional Rust Kernels in a Separate `ceexp-core` Distribution | Proposed | 2026-12-11 |
