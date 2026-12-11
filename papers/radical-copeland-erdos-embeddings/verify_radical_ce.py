@@ -768,6 +768,68 @@ def check_examples_section5(certs: Sequence[dict[str, Any]]) -> None:
     assert three["pierce"] == [2, 3, 4] and three["M"] == 1
 
 
+def check_universal_and_hcn(table: PrimeTable) -> dict[str, Any]:
+    """Certify Proposition prop:universal-Lb-borwein and prop:hcn-primorial-collapse."""
+    seqs = {
+        "semiprimes": [
+            4, 6, 9, 10, 14, 15, 21, 22, 25, 26, 33, 34, 35, 38, 39,
+            46, 49, 51, 55, 57, 58, 62, 65, 69, 74, 77, 82, 85, 86, 87,
+            91, 93, 94, 95, 106,
+        ],
+        "hcn_ge2": [2, 4, 6, 12, 24, 36, 48, 60, 120, 180, 240, 360, 720, 840, 1260],
+        "z10_irreducibles": [
+            3, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59,
+            61, 67, 71, 73, 79, 83, 89, 97, 101,
+        ],
+    }
+    cert_terms = 10
+    universal_results: dict[str, Any] = {}
+    for name, seq in seqs.items():
+        lengths = [len(str(q)) for q in seq]
+        s_acc = []
+        cur = 0
+        for ell in lengths:
+            cur += ell
+            s_acc.append(cur)
+        lo = sum(Fraction(1, 10**s) for s in s_acc)
+        hi = lo + Fraction(1, (10 ** s_acc[-1]) * (10 ** lengths[-1] - 1))
+        expected_engel = [10**ell for ell in lengths[:cert_terms]]
+        got_engel = certify_both_backends("engel", lo, hi, cert_terms)
+        assert got_engel == expected_engel, (name, got_engel, expected_engel)
+        tail_sum = sum(Fraction(q, 10**s) for q, s in zip(seq[1:], s_acc[1:]))
+        head = Fraction(seq[0], 10 ** s_acc[0])
+        assert tail_sum < head and Fraction(10, 9) * Fraction(1, 10 ** s_acc[0]) <= head
+        universal_results[name] = {
+            "prefix": seq[:cert_terms],
+            "engel_terms": len(got_engel),
+            "borwein_head_gt_tail": True,
+        }
+
+    # HCN primorial radical collapse (Proposition prop:hcn-primorial-collapse)
+    primes = table.primes
+    hcn_k: list[int] = []
+    prev_phi = Fraction(0)
+    for n in seqs["hcn_ge2"]:
+        divs = [p for p in primes[:20] if n % p == 0]
+        k = len(divs)
+        assert divs == list(primes[:k]), f"HCN {n} prime support not initial segment: {divs}"
+        primorial = 1
+        for p in divs:
+            primorial *= p
+        phi_n = Fraction(0)
+        s_pos = 0
+        for p in divs:
+            s_pos += len(str(p))
+            phi_n += Fraction(p, 10**s_pos)
+        assert phi_n >= prev_phi
+        prev_phi = phi_n
+        hcn_k.append(k)
+    return {
+        "universal_sequences": universal_results,
+        "hcn_support_indices": hcn_k,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
@@ -794,6 +856,7 @@ def verify_all(write_manifest: bool = False) -> dict[str, Any]:
         "prime_counts_k1_k2_k3": check_prime_counts(table, b_max),
         "Lb_laws": lb_certs,
         "Lb_laws_bases": [3, b_max],
+        "universal_lb_and_hcn": check_universal_and_hcn(table),
         "ceexp_dual_backend_parity": True,
     }
 
