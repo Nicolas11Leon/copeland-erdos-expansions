@@ -264,102 +264,24 @@ def _certified_single_pass_reference(
 
 
 def _interval_step(mode: str, lo: int, hi: int, d: int) -> tuple[int, int, int] | None:
-    """Single outward-certified interval step; returns (term, lo_next, hi_next) or None."""
+    """Single outward-certified Engel or Pierce interval step; (term, lo_next, hi_next) or None."""
     if mode == "pierce":
         b, hi_next = _floor_div_rem(d, lo)
         lo_next = hi_next - b * (hi - lo)
         if lo_next < 0:
             return None
         return int(b), lo_next, hi_next
-    if mode == "luroth":
-        doubled_lo = lo << 1
-        if doubled_lo >= d:
-            return 2, doubled_lo - d, (hi << 1) - d
     a, lo_next = _ceil_div_rem(d, lo)
     hi_next = lo_next + a * (hi - lo)
-    if mode == "engel":
-        if hi_next >= hi:
-            return None
-        return int(a), lo_next, hi_next
-    # luroth: I_2 = [1/2, 1] includes x = 1 (a == 2 and hi_next == hi == d).
-    if hi_next > hi or (hi_next == hi and a != 2):
+    if hi_next >= hi:
         return None
-    scale = a - 1
-    return int(a), scale * lo_next, scale * hi_next
-
-
-def _luroth_iterate(
-    lo: int, hi: int, d: int, out: list[int], max_terms: int | None, prune: bool
-) -> None:
-    """Specialized fast inner loop for exact Lüroth interval iteration."""
-    append = out.append
-    extend = out.extend
-    divmod_ = divmod
-    run_threshold = d - (d >> 8) if not prune else None
-    d_bits = d.bit_length() if prune else 0
-    while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
-        if hi == d:
-            k = _luroth_unit_endpoint_count(lo, d)
-            if max_terms is not None:
-                rem = max_terms - len(out)
-                if k > rem:
-                    k = rem
-            if k > 0:
-                extend([2] * k)
-            break
-        if run_threshold is not None and lo >= run_threshold:
-            k = _luroth_unit_endpoint_count(lo, d)
-            if max_terms is not None:
-                rem = max_terms - len(out)
-                if k > rem:
-                    k = rem
-            extend([2] * k)
-            lo = d - ((d - lo) << k)
-            hi = d - ((d - hi) << k)
-            continue
-        doubled_lo = lo << 1
-        if doubled_lo >= d:
-            lo = doubled_lo - d
-            hi = (hi << 1) - d
-            append(2)
-        else:
-            q, r = divmod_(d, lo)
-            if r:
-                a = q + 1
-                lo_next = lo - r
-            else:
-                a = q
-                lo_next = 0
-            hi_next = lo_next + a * (hi - lo)
-            if hi_next > hi or (hi_next == hi and a != 2):
-                break
-            scale = a - 1
-            lo = scale * lo_next
-            hi = scale * hi_next
-            append(int(a))
-        if prune and d_bits > 256:
-            w = (hi - lo).bit_length()
-            if w > 128:
-                s = w - 96
-                max_s = d_bits - 128
-                if s > max_s:
-                    s = max_s
-                was_le_one = hi <= d
-                lo = (lo >> s) - 1
-                hi = -(-hi >> s)
-                d >>= s
-                d_bits -= s
-                if was_le_one and hi > d:
-                    hi = d
+    return int(a), lo_next, hi_next
 
 
 def _interval_iterate(
     mode: str, lo: int, hi: int, d: int, out: list[int], max_terms: int | None, *, prune: bool
 ) -> None:
-    """Iterate exact affine steps, with optional outward pruning for speculative blocks."""
-    if mode == "luroth":
-        _luroth_iterate(lo, hi, d, out, max_terms, prune)
-        return
+    """Iterate exact Engel or Pierce steps, with optional outward pruning for speculative blocks."""
     append = out.append
     d_bits = d.bit_length() if prune else 0
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
@@ -385,28 +307,16 @@ def _interval_iterate(
 
 
 def _compose_affine(mode: str, terms: list[int]) -> tuple[int, int]:
-    """Exact balanced-tree composition of affine maps x -> (alpha * x + beta * d) / d."""
+    """Exact balanced-tree composition of Engel/Pierce maps x -> (alpha * x + beta * d) / d."""
     use_mpz = _backend.gmpy2 is not None
 
     def leaf(t: int) -> tuple[int, int]:
         tv: int = _backend.gmpy2.mpz(t) if use_mpz else t
         if mode == "engel":
             return tv, -1
-        if mode == "pierce":
-            return -tv, 1
-        s = tv - 1
-        return tv * s, -s
+        return -tv, 1
 
     def tree(i: int, j: int) -> tuple[int, int]:
-        if mode == "luroth" and 1 < j - i <= 8:
-            alpha: int = _backend.gmpy2.mpz(1) if use_mpz else 1
-            beta: int = 0
-            for term in terms[i:j]:
-                scale = term - 1
-                multiplier = term * scale
-                alpha *= multiplier
-                beta = multiplier * beta - scale
-            return alpha, beta
         if j - i == 1:
             return leaf(terms[i])
         mid = (i + j) // 2
@@ -436,20 +346,13 @@ def _certify_rec_map(
     base_bits: int,
     need_map: bool,
 ) -> tuple[list[int], tuple[int, int] | None]:
-    """Recursive divide-and-conquer affine block certification returning composed maps upward."""
+    """Recursive divide-and-conquer Engel/Pierce block certification returning composed maps upward.
+
+    Lüroth uses ``_certify_luroth`` instead.
+    """
     out: list[int] = []
     acc_map: tuple[int, int] | None = None
     while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
-        if mode == "luroth" and hi == d:
-            k = _luroth_unit_endpoint_count(lo, d)
-            if max_terms is not None:
-                k = min(k, max_terms - len(out))
-            if k > 0:
-                out.extend([2] * k)
-                if need_map:
-                    p2 = _backend.gmpy2.mpz(1) << k if _backend.gmpy2 is not None else 1 << k
-                    acc_map = _merge_affine(acc_map, (p2, 1 - p2))
-            break
         bits = d.bit_length()
         if bits <= base_bits:
             prev = len(out)
@@ -498,6 +401,271 @@ def _certify_rec_map(
     return out, acc_map
 
 
+# Word size of the Lehmer-style Lüroth batches; every batch certifies roughly a third of
+# this many terms on small Python integers before touching the full-width endpoints.
+_LUROTH_WORD_BITS = 240
+
+
+def _luroth_word_batch(
+    lw: int, hw: int, dw: int, append: Callable[[int], None]
+) -> tuple[int, int]:
+    """Append the Lüroth digits shared by all of [lw/dw, hw/dw] (0 < lw < hw < dw).
+
+    Returns the transformed word endpoints. The word arithmetic is exact and affine with a
+    fixed ``dw``, so the caller recovers the batch map from the endpoints alone.
+    """
+    divmod_ = divmod
+    while True:
+        dl = lw + lw
+        if dl >= dw:
+            # Digit 2 on [1/2, 1): x -> 2x - 1 (hw < dw holds throughout the batch).
+            lw = dl - dw
+            hw += hw - dw
+            append(2)
+            if not lw:
+                return lw, hw
+            continue
+        q, r = divmod_(dw, lw)
+        # Digit a = ceil(dw/lw) >= 3; hw shares it iff (a - 1) * hw < dw, since the
+        # cylinder [1/a, 1/(a - 1)) is open on the right. Then x -> (a - 1)(a x - 1).
+        if r:
+            t = q * hw
+            if t >= dw:
+                return lw, hw
+            lw = q * (lw - r)
+            hw = q * (t + hw - dw)
+            append(q + 1)
+        else:
+            sc = q - 1
+            t = sc * hw
+            if t >= dw:
+                return lw, hw
+            append(q)
+            return 0, sc * (t + hw - dw)
+
+
+def _luroth_compose(terms: Sequence[int]) -> tuple[int, int]:
+    """Affine map x -> alpha * x + beta of the Lüroth steps for ``terms``, in order."""
+    alpha = 1
+    beta = 0
+    for t in terms:
+        sc = t - 1
+        m = t * sc
+        alpha *= m
+        beta = m * beta - sc
+    return alpha, beta
+
+
+def _luroth_lehmer(
+    lo: int,
+    hi: int,
+    d: int,
+    out: list[int],
+    max_terms: int | None,
+    max_batches: int | None = None,
+) -> tuple[int, int] | None:
+    """Speculative Lüroth block on [lo/d, hi/d] using Lehmer-style word batches.
+
+    Each batch rounds the current interval outward to a word-size enclosure, certifies
+    terms on it with small integers, and applies the batch's affine map exactly to the full
+    endpoints before outward pruning, so every appended term holds for the whole input
+    interval. When a batch certifies nothing, one exact step is taken on the current
+    endpoints; in particular an empty result means the input interval itself leaves a
+    Lüroth cylinder at its first step. ``max_terms`` caps ``len(out)``. Returns the composed
+    map ``x -> alpha * x + beta`` of the appended terms, or ``None`` when nothing was
+    appended.
+    """
+    append = out.append
+    word_bits = _LUROTH_WORD_BITS
+    # Accumulate in the backend's integer type so callers multiply composed maps with GMP.
+    acc_a: int = _backend.gmpy2.mpz(1) if _backend.gmpy2 is not None else 1
+    acc_b: int = acc_a - 1
+    got = False
+    d_bits = d.bit_length()
+    batches = 0
+    while lo > 0 and hi > lo:
+        n0 = len(out)
+        room = -1 if max_terms is None else max_terms - n0
+        if room == 0 or (max_batches is not None and batches >= max_batches):
+            break
+        batches += 1
+        if hi == d:
+            # [lo/d, 1]: x = 1 keeps digit 2 forever, so only the common run of 2s is certified.
+            k = _luroth_unit_endpoint_count(lo, d)
+            if 0 <= room < k:
+                k = room
+            if k > 0:
+                out.extend([2] * k)
+                p2 = 1 << k
+                acc_a, acc_b = p2 * acc_a, p2 * acc_b + 1 - p2
+                got = True
+            break
+        s = d_bits - word_bits
+        if s > 0:
+            lw = int(lo >> s) - 1
+            hw = int(-(-hi >> s))
+            dw = int(d >> s)
+            if hw > dw and hi <= d:
+                hw = dw
+        else:
+            lw, hw, dw = int(lo), int(hi), int(d)
+        alpha = 0
+        beta = 0
+        if lw > 0:
+            if hw == dw:
+                k = _luroth_unit_endpoint_count(lw, dw)
+                if 0 <= room < k:
+                    k = room
+                if k > 0:
+                    out.extend([2] * k)
+                    alpha = 1 << k
+                    beta = 1 - alpha
+            else:
+                lw_end, hw_end = _luroth_word_batch(lw, hw, dw, append)
+                k = len(out) - n0
+                if k:
+                    if 0 <= room < k:
+                        del out[n0 + room :]
+                        alpha, beta = _luroth_compose(out[n0:])
+                    else:
+                        # Exact: lw_end = alpha*lw + beta*dw and hw_end = alpha*hw + beta*dw.
+                        alpha = (hw_end - lw_end) // (hw - lw)
+                        beta = (lw_end - alpha * lw) // dw
+        if alpha:
+            lo_next = alpha * lo + beta * d
+            hi = lo_next + alpha * (hi - lo)
+            lo = lo_next
+        else:
+            # The word enclosure is too coarse here: take one exact step instead.
+            dl = lo << 1
+            if dl >= d:
+                lo = dl - d
+                hi = (hi << 1) - d
+                alpha = 2
+                beta = -1
+                append(2)
+            else:
+                q, r = divmod(d, lo)
+                a = q + 1 if r else q
+                sc = a - 1
+                t = sc * hi
+                if t >= d:
+                    break
+                lo = sc * (a * lo - d)
+                hi = sc * (t + hi - d)
+                alpha = a * sc
+                beta = -sc
+                append(int(a))
+        acc_a, acc_b = alpha * acc_a, alpha * acc_b + beta
+        got = True
+        if d_bits > 256:
+            w = (hi - lo).bit_length()
+            if w > 128:
+                s2 = w - 96
+                if s2 > d_bits - 128:
+                    s2 = d_bits - 128
+                was_le_one = hi <= d
+                lo = (lo >> s2) - 1
+                hi = -(-hi >> s2)
+                d >>= s2
+                d_bits -= s2
+                if was_le_one and hi > d:
+                    hi = d
+    return (acc_a, acc_b) if got else None
+
+
+def _luroth_rec_map(
+    lo: int, hi: int, d: int, max_terms: int | None, base_bits: int
+) -> tuple[list[int], tuple[int, int] | None]:
+    """Speculative recursive Lüroth block on [lo/d, hi/d] with its composed affine map.
+
+    Half-precision sub-blocks are certified recursively on outward-rounded copies and
+    applied exactly, with outward pruning in between; word batches (``_luroth_lehmer``)
+    handle intervals of at most ``base_bits`` bits. Every returned term holds for the whole
+    input interval, but the block may stop before the maximal prefix.
+    """
+    out: list[int] = []
+    acc: tuple[int, int] | None = None
+    while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        rem = None if max_terms is None else max_terms - len(out)
+        bits = d.bit_length()
+        blk: list[int] = []
+        blk_map: tuple[int, int] | None = None
+        if bits > base_bits and hi != d:
+            s = bits // 2
+            was_le_one = hi <= d
+            lo_w = (lo >> s) - 1
+            hi_w = -(-hi >> s)
+            d_w = d >> s
+            if was_le_one and hi_w > d_w:
+                hi_w = d_w
+            if lo_w > 0 and hi_w > lo_w:
+                blk, blk_map = _luroth_rec_map(lo_w, hi_w, d_w, rem, base_bits)
+        if blk_map is None:
+            blk_map = _luroth_lehmer(lo, hi, d, blk, rem, None if bits <= base_bits else 1)
+            if blk_map is None:
+                break
+            if bits <= base_bits:
+                out.extend(blk)
+                acc = blk_map if acc is None else _merge_affine(acc, blk_map)
+                break
+        alpha, beta = blk_map
+        lo_next = alpha * lo + beta * d
+        hi = lo_next + alpha * (hi - lo)
+        lo = lo_next
+        out.extend(blk)
+        acc = blk_map if acc is None else _merge_affine(acc, blk_map)
+        w = (hi - lo).bit_length()
+        d_bits = d.bit_length()
+        if w > 128 and d_bits > 256:
+            s2 = min(w - 96, d_bits - 128)
+            was_le_one2 = hi <= d
+            lo = (lo >> s2) - 1
+            hi = -(-hi >> s2)
+            d >>= s2
+            if was_le_one2 and hi > d:
+                hi = d
+    return out, acc
+
+
+def _certify_luroth(
+    lo: int, hi: int, d: int, max_terms: int | None, base_bits: int
+) -> list[int]:
+    """Maximal certified Lüroth prefix of [lo/d, hi/d] (0 < lo, hi <= d).
+
+    Speculative blocks are applied to the exact endpoints, which are never rounded, so the
+    loop ends only when an exact step leaves a cylinder (or ``max_terms`` is reached): the
+    result is the longest prefix shared by every point of the interval.
+    """
+    out: list[int] = []
+    while lo > 0 and hi > lo and (max_terms is None or len(out) < max_terms):
+        rem = None if max_terms is None else max_terms - len(out)
+        bits = d.bit_length()
+        blk: list[int] = []
+        blk_map: tuple[int, int] | None = None
+        if bits > base_bits and hi != d:
+            # Half precision on the first pass; afterwards keep only the bits the width allows.
+            s = max(bits // 2, (hi - lo).bit_length() - 96)
+            was_le_one = hi <= d
+            lo_w = (lo >> s) - 1
+            hi_w = -(-hi >> s)
+            d_w = d >> s
+            if was_le_one and hi_w > d_w:
+                hi_w = d_w
+            if lo_w > 0 and hi_w > lo_w:
+                blk, blk_map = _luroth_rec_map(lo_w, hi_w, d_w, rem, base_bits)
+        if blk_map is None:
+            blk_map = _luroth_lehmer(lo, hi, d, blk, rem, None if bits <= base_bits else 1)
+            if blk_map is None:
+                break
+        alpha, beta = blk_map
+        lo_next = alpha * lo + beta * d
+        hi = lo_next + alpha * (hi - lo)
+        lo = lo_next
+        out.extend(blk)
+    return out
+
+
 def _certify_rec(
     mode: str,
     lo: int,
@@ -507,14 +675,9 @@ def _certify_rec(
     base_bits: int,
 ) -> list[int]:
     """Recursive divide-and-conquer affine block certification (half-GCD style)."""
-    terms, composed = _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, mode == "luroth")
-    if mode == "luroth" and composed is not None and (max_terms is None or len(terms) < max_terms):
-        # Recover exact endpoints after the conservative pass to certify maximality.
-        alpha, beta = composed
-        exact_lo = alpha * lo + beta * d
-        exact_hi = exact_lo + alpha * (hi - lo)
-        _interval_iterate(mode, exact_lo, exact_hi, d, terms, max_terms, prune=False)
-    return terms
+    if mode == "luroth":
+        return _certify_luroth(lo, hi, d, max_terms, base_bits)
+    return _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, False)[0]
 
 
 def _certified_block_recursive(
@@ -553,87 +716,123 @@ def _cf_single_pass_reference(
     return out
 
 
-def _compose_cf_matrices(terms: list[int]) -> tuple[int, int, int, int]:
-    """Balanced-tree unimodular 2x2 product of M(q_i) = [[0, 1], [1, -q_i]] in 16-step blocks."""
+# Word size of the Lehmer-style continued-fraction batches; a batch certifies roughly
+# word/3.4 quotients on small Python integers before touching the full-width endpoints.
+_CF_WORD_BITS = 200
 
-    def tree(i: int, j: int) -> tuple[int, int, int, int]:
-        if j - i <= 16:
-            a0 = 1
-            a1 = 0
-            a2 = 0
-            a3 = 1
-            for q in terms[i:j]:
-                a0, a1, a2, a3 = a2, a3, a0 - q * a2, a1 - q * a3
-            if _backend.gmpy2 is not None:
-                return (
-                    _backend.gmpy2.mpz(a0),
-                    _backend.gmpy2.mpz(a1),
-                    _backend.gmpy2.mpz(a2),
-                    _backend.gmpy2.mpz(a3),
-                )
-            return a0, a1, a2, a3
-        mid = (i + j) // 2
-        a0, a1, a2, a3 = tree(i, mid)
-        b0, b1, b2, b3 = tree(mid, j)
-        return (
-            b0 * a0 + b1 * a2,
-            b0 * a1 + b1 * a3,
-            b2 * a0 + b3 * a2,
-            b2 * a1 + b3 * a3,
-        )
 
-    return tree(0, len(terms))
+def _cf_word_batch(
+    a_lo: int, b_lo: int, a_hi: int, b_hi: int, append: Callable[[int], None]
+) -> tuple[int, int, int, int]:
+    """Append the quotients shared by all of [a_lo/b_lo, a_hi/b_hi] (b_lo, b_hi > 0, lo < hi).
+
+    Returns the endpoints after the appended steps, in the order the steps leave them (each
+    step x -> 1/(x - q) reverses the interval). The lower denominator stays positive, since
+    an upper endpoint equal to q would contradict lo < hi; the upper one reaches 0 only when
+    the lower endpoint was exactly q, and then the next range test ends the batch.
+    """
+    divmod_ = divmod
+    while True:
+        q, r_lo = divmod_(a_lo, b_lo)
+        r_hi = a_hi - q * b_hi
+        if r_hi < 0 or r_hi >= b_hi:
+            return a_lo, b_lo, a_hi, b_hi
+        append(q)
+        a_lo, b_lo, a_hi, b_hi = b_hi, r_hi, b_lo, r_lo
+
+
+def _cf_compose_terms(terms: Sequence[int]) -> tuple[int, int, int, int]:
+    """Product M(q_k) ... M(q_1) of M(q) = [[0, 1], [1, -q]] for ``terms``, in order."""
+    a0, a1, a2, a3 = 1, 0, 0, 1
+    for q in terms:
+        a0, a1, a2, a3 = a2, a3, a0 - q * a2, a1 - q * a3
+    return a0, a1, a2, a3
 
 
 def _cf_iterate(
-    lo_n: int, lo_d: int, hi_n: int, hi_d: int, out: list[int], max_terms: int | None
-) -> None:
+    lo_n: int,
+    lo_d: int,
+    hi_n: int,
+    hi_d: int,
+    out: list[int],
+    max_terms: int | None,
+    need_mat: bool = False,
+) -> tuple[int, int, int, int] | None:
+    """Certify CF quotients of [lo_n/lo_d, hi_n/hi_d] with Lehmer-style word batches.
+
+    Every appended quotient is shared by both exact endpoints: batches run on outward-rounded
+    word enclosures (or on the exact values once they fit in a word), and when a batch
+    certifies nothing one exact step decides. ``max_terms`` caps ``len(out)``. With
+    ``need_mat``, returns the product of the step matrices of the appended quotients
+    (``None`` when nothing was appended); otherwise returns ``None``.
+    """
     append = out.append
-    divmod_ = divmod
+    word = _CF_WORD_BITS
+    acc: tuple[int, int, int, int] | None = None
     while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
-        # Lehmer 56-bit word-sized fast step when both denominators exceed 96 bits.
-        b_lo_bits = lo_d.bit_length()
-        b_hi_bits = hi_d.bit_length()
-        min_bits = b_lo_bits if b_lo_bits < b_hi_bits else b_hi_bits
-        if min_bits > 96:
-            s = min_bits - 56
+        n0 = len(out)
+        s = min(lo_d.bit_length(), hi_d.bit_length()) - word
+        if s > 0:
             a_lo = int(lo_n >> s)
             b_lo = int(lo_d >> s) + 1
             a_hi = int(-(-hi_n >> s))
             b_hi = int(hi_d >> s)
-            if b_hi > 0 and a_lo * b_hi < a_hi * b_lo:
-                u0, u1, u2, u3 = 1, 0, 0, 1
-                steps = 0
-                limit_steps = None if max_terms is None else max_terms - len(out)
-                while b_lo > 0 and b_hi > 0 and (limit_steps is None or steps < limit_steps):
-                    q_lo, r_lo = divmod_(a_lo, b_lo)
-                    q_hi, r_hi = divmod_(a_hi, b_hi)
-                    if q_lo != q_hi:
-                        break
-                    append(q_lo)
-                    u0, u1, u2, u3 = u2, u3, u0 - q_lo * u2, u1 - q_lo * u3
-                    steps += 1
-                    if r_lo == 0 or r_hi == 0:
-                        break
-                    a_lo, b_lo, a_hi, b_hi = b_hi, r_hi, b_lo, r_lo
-                if steps > 0:
-                    new_lo_n = u0 * lo_n + u1 * lo_d
-                    new_lo_d = u2 * lo_n + u3 * lo_d
-                    new_hi_n = u0 * hi_n + u1 * hi_d
-                    new_hi_d = u2 * hi_n + u3 * hi_d
-                    if steps & 1:
-                        lo_n, lo_d, hi_n, hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
+        else:
+            a_lo, b_lo, a_hi, b_hi = int(lo_n), int(lo_d), int(hi_n), int(hi_d)
+        det = a_lo * b_hi - a_hi * b_lo
+        if b_hi > 0 and det < 0:
+            f_lo_n, f_lo_d, f_hi_n, f_hi_d = _cf_word_batch(a_lo, b_lo, a_hi, b_hi, append)
+            k = len(out) - n0
+            if k:
+                if max_terms is not None and len(out) > max_terms:
+                    del out[max_terms:]
+                    k = max_terms - n0
+                    u0, u1, u2, u3 = _cf_compose_terms(out[n0:])
+                else:
+                    # Recover the batch matrix U from U.[lo | hi] = the final endpoints, where
+                    # an odd number of steps swaps the two endpoints.
+                    if k & 1:
+                        x1, x2, y1, y2 = f_hi_n, f_hi_d, f_lo_n, f_lo_d
                     else:
-                        lo_n, lo_d, hi_n, hi_d = new_lo_n, new_lo_d, new_hi_n, new_hi_d
-                    continue
-        q_lo, r_lo = divmod_(lo_n, lo_d)
-        q_hi, r_hi = divmod_(hi_n, hi_d)
+                        x1, x2, y1, y2 = f_lo_n, f_lo_d, f_hi_n, f_hi_d
+                    u0 = (x1 * b_hi - y1 * b_lo) // det
+                    u1 = (y1 * a_lo - x1 * a_hi) // det
+                    u2 = (x2 * b_hi - y2 * b_lo) // det
+                    u3 = (y2 * a_lo - x2 * a_hi) // det
+                new_lo_n = u0 * lo_n + u1 * lo_d
+                new_lo_d = u2 * lo_n + u3 * lo_d
+                new_hi_n = u0 * hi_n + u1 * hi_d
+                new_hi_d = u2 * hi_n + u3 * hi_d
+                if k & 1:
+                    lo_n, lo_d, hi_n, hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
+                else:
+                    lo_n, lo_d, hi_n, hi_d = new_lo_n, new_lo_d, new_hi_n, new_hi_d
+                if need_mat:
+                    if acc is None:
+                        acc = _cf_backend_mat((u0, u1, u2, u3))
+                    else:
+                        acc = _merge_cf_mat(acc, (u0, u1, u2, u3))
+                continue
+        q_lo, r_lo = divmod(lo_n, lo_d)
+        q_hi, r_hi = divmod(hi_n, hi_d)
         if q_lo != q_hi:
             break
         append(q_lo if type(q_lo) is int else int(q_lo))
+        if need_mat:
+            step = (0, 1, 1, -int(q_lo))
+            acc = _cf_backend_mat(step) if acc is None else _merge_cf_mat(acc, step)
         if r_lo == 0 or r_hi == 0:
             break
         lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
+    return acc
+
+
+def _cf_backend_mat(mat: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """``mat`` in the backend's integer type, so composed matrices multiply with GMP."""
+    if _backend.gmpy2 is None:
+        return mat
+    mpz = _backend.gmpy2.mpz
+    return mpz(mat[0]), mpz(mat[1]), mpz(mat[2]), mpz(mat[3])
 
 
 def _merge_cf_mat(
@@ -665,44 +864,37 @@ def _certify_rec_cf_map(
     acc_mat: tuple[int, int, int, int] | None = None
     while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
         bits = max(lo_d.bit_length(), hi_d.bit_length())
-        if bits <= base_bits:
-            prev = len(out)
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            if need_map and len(out) > prev:
-                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
-            break
-        target_bits = bits // 2
-        s_lo = max(0, lo_d.bit_length() - target_bits)
-        s_hi = max(0, hi_d.bit_length() - target_bits)
-        if s_lo == 0 or s_hi == 0:
-            prev = len(out)
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            if need_map and len(out) > prev:
-                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
-            break
-        lo_w_n = lo_n >> s_lo
-        lo_w_d = (lo_d >> s_lo) + 1
-        hi_w_n = -(-hi_n >> s_hi)
-        hi_w_d = hi_d >> s_hi
-        if lo_w_d <= 0 or hi_w_d <= 0 or lo_w_n * hi_w_d >= hi_w_n * lo_w_d:
-            prev = len(out)
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            if need_map and len(out) > prev:
-                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
-            break
-        rem = None if max_terms is None else max_terms - len(out)
-        blk, blk_mat = _certify_rec_cf_map(lo_w_n, lo_w_d, hi_w_n, hi_w_d, rem, base_bits, True)
-        if not blk or blk_mat is None:
-            prev = len(out)
-            _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms)
-            if need_map and len(out) > prev:
-                acc_mat = _merge_cf_mat(acc_mat, _compose_cf_matrices(out[prev:]))
+        blk: list[int] = []
+        blk_mat: tuple[int, int, int, int] | None = None
+        if bits > base_bits:
+            target_bits = bits // 2
+            s_lo = max(0, lo_d.bit_length() - target_bits)
+            s_hi = max(0, hi_d.bit_length() - target_bits)
+            if s_lo and s_hi:
+                lo_w_n = lo_n >> s_lo
+                lo_w_d = (lo_d >> s_lo) + 1
+                hi_w_n = -(-hi_n >> s_hi)
+                hi_w_d = hi_d >> s_hi
+                # hi_w_n*lo_w_d - lo_w_n*hi_w_d, from the small endpoint differences.
+                cross = (hi_w_n - lo_w_n) * lo_w_d - lo_w_n * (hi_w_d - lo_w_d)
+                if lo_w_d > 0 and hi_w_d > 0 and cross > 0:
+                    rem = None if max_terms is None else max_terms - len(out)
+                    blk, blk_mat = _certify_rec_cf_map(
+                        lo_w_n, lo_w_d, hi_w_n, hi_w_d, rem, base_bits, True
+                    )
+        if blk_mat is None:
+            mat = _cf_iterate(lo_n, lo_d, hi_n, hi_d, out, max_terms, need_map)
+            if need_map and mat is not None:
+                acc_mat = _merge_cf_mat(acc_mat, mat)
             break
         a, b, c, e = blk_mat
+        # Exact images; the hi endpoint is the lo image plus the image of the (small) difference.
+        dn = hi_n - lo_n
+        dd = hi_d - lo_d
         new_lo_n = a * lo_n + b * lo_d
         new_lo_d = c * lo_n + e * lo_d
-        new_hi_n = a * hi_n + b * hi_d
-        new_hi_d = c * hi_n + e * hi_d
+        new_hi_n = new_lo_n + (a * dn + b * dd)
+        new_hi_d = new_lo_d + (c * dn + e * dd)
         if len(blk) % 2 == 1:
             new_lo_n, new_lo_d, new_hi_n, new_hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
         out.extend(blk)
@@ -728,8 +920,8 @@ def _certify_rec_cf(
         if len(prefix) < 4:
             return prefix
     if base_bits is None:
-        # With Lehmer 56-bit leaf stepping, 2048-bit leaves cut Half-GCD recursion overhead on CPython.
-        base_bits = 2048 if _backend.gmpy2 is None and max_terms is None else 4096
+        # With word-batched leaves the cutoff barely matters on either backend.
+        base_bits = 4096
     return _certify_rec_cf_map(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, False)[0]
 
 

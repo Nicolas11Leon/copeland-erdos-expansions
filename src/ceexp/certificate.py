@@ -639,7 +639,7 @@ def certify_expansion(
         digits_field = None
         base_digits_field = bd_tuple
 
-    terms_tuple = tuple(int(t) for t in terms_list)
+    terms_tuple = tuple(map(int, terms_list))
     return ExpansionCertificate(
         algorithm=algo_name,
         base=base,
@@ -753,7 +753,7 @@ def certify_rational_interval(
             int(t) for t in common_prefix(fn(lo_vc, den_vc, **kw_c), fn(hi_vc, den_vc, **kw_c))
         ]
 
-    terms_tuple = tuple(int(t) for t in terms_list)
+    terms_tuple = tuple(map(int, terms_list))
     return ExpansionCertificate(
         algorithm=algo_name,
         base=10,
@@ -1346,7 +1346,7 @@ def certify_decimal_maps(
             lo_v, hi_v, den_v = _get_bounds()
             terms_list = _recertify_rational_interval(algo_name, lo_v, hi_v, den_v, max_terms)
 
-        terms_tuple = tuple(int(t) for t in terms_list)
+        terms_tuple = tuple(map(int, terms_list))
         results[algo_name] = ExpansionCertificate(
             algorithm=algo_name,
             base=base,

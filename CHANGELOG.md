@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Core Library (`ceexp`)
+- **Lüroth and continued-fraction certification (`ceexp.expansions`):** digits are now found in batches on the 240-bit (Lüroth) or 200-bit (continued fraction) leading words of the interval endpoints, with outward rounding; the exact batch map is recovered from the word endpoints and applied to the full-precision interval. Lüroth runs through its own exact top level, which never prunes, so the certified prefix stays maximal. Outputs are unchanged bit for bit. Measured at $10^6$ digits: Lüroth 2.03 → 1.11 s (`gmpy2`) and 7.29 → 5.62 s (`stdlib`); continued fraction 2.36 → 1.47 s and 16.68 → 10.32 s. Engel, Pierce and greedy Egyptian are unchanged.
+- **Riemann zeta (`ceexp.zeta`):** even Bernoulli numbers come from an incremental tangent-number recurrence that extends the cached table instead of recomputing it, and integers above 2048 bits reach `Decimal` through their decimal string (CPython's `Decimal(int)` is quadratic). Outputs are unchanged. Cold `zeta_interval(3, 2000)`: 6.0 → 2.5 s (`gmpy2`) and 3.1 s (`stdlib`); `zeta_interval(3, 3000)`: 22 → 8.1 s and 10.4 s.
+
+### Tests
+- **`tests/test_api_golden.py`:** golden regression corpus for every public function, method and operator (471 cases over 212 public names, both backends, about 3.5 s), with inputs on both sides of each internal size threshold. A coverage check fails when a public name has no case. Fixture generated from the pre-optimisation commit `0eeb3aa`. Of 15 bugs planted one at a time across 10 modules it caught 13; the other two are a change with identical outputs and an exact fallback branch of `reconstruct_luroth` that no tested input reaches.
+- **`tests/test_parity_golden.py`:** golden bit-parity corpus for the certified kernels on inputs of up to 60,000 digits.
+- **`tests/test_word_batch_kernels.py`:** differential tests of the new word-batch kernels against independent exact-integer oracles, including endpoints exactly on cylinder edges $1/k$.
+
 ## 2.0.0 (2026-12-10)
 
 ### Core Library (`ceexp`)
