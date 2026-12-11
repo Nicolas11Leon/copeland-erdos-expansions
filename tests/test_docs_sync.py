@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import inspect
+import os
 import re
 import unittest
 from pathlib import Path
@@ -256,6 +257,8 @@ def _normalize_title(text: str) -> str:
 
     text = re.sub(r"\\texorpdfstring\{((?:[^{}]|\{[^{}]*\})*)\}\{[^{}]*\}", r"\1", text)
     text = re.sub(r"\\[\"'`^~=.]", "", text)
+    # Letter accents such as \H{o} (Erd\H{o}s), \v{c} or \c{c}: keep the base letter.
+    text = re.sub(r"\\[Hcvukrdbt](?:\s*\{(\w)\}|\s+(\w))", lambda m: m.group(1) or m.group(2), text)
     text = re.sub(r"\\[a-zA-Z]+", " ", text)
     text = text.replace("{", "").replace("}", "")
     text = re.sub(r"\\(.)", r"\1", text)
@@ -352,14 +355,16 @@ class TestDocsSync(unittest.TestCase):
             self.assertNotIn(pid, by_id, f"Duplicate paper id {pid} in papers/INDEX.yaml")
             by_id[pid] = entry
 
-        expected_ids = {f"P{i}" for i in range(1, 15)}
-        self.assertEqual(set(by_id.keys()), expected_ids)
+        n_papers = len(by_id)
+        self.assertGreaterEqual(n_papers, 15)
+        expected_ids = {f"P{i}" for i in range(1, n_papers + 1)}
+        self.assertEqual(set(by_id.keys()), expected_ids, "paper ids must be contiguous P1..Pn")
 
         readme_text = README_DOC.read_text(encoding="utf-8")
         self.assertNotIn("paper9/", readme_text)
         self.assertNotIn("PR #169", readme_text)
 
-        for idx in range(1, 15):
+        for idx in range(1, n_papers + 1):
             pid = f"P{idx}"
             entry = by_id[pid]
             self.assertIn(f"Paper {idx}", readme_text)
@@ -395,6 +400,37 @@ class TestDocsSync(unittest.TestCase):
                         f"{pid} verifier missing from README.md: {rel}",
                     )
 
+    @unittest.skipUnless(PAPERS_INDEX.is_file(), "Requires full repository checkout")
+    def test_every_manuscript_lives_where_ci_audits_it(self) -> None:
+        """CI compiles and verifies paper*/ and papers/*/ only: a .tex anywhere else is never checked."""
+        parsed = _parse_simple_yaml(PAPERS_INDEX.read_text(encoding="utf-8"))
+        raw_entries = parsed.get("papers", parsed) if isinstance(parsed, dict) else parsed
+        self.assertIsInstance(raw_entries, list)
+        index_dirs = {
+            str(entry["dir"]).rstrip("/")
+            for entry in raw_entries
+            if isinstance(entry, dict) and entry.get("dir")
+        }
+        skipped = {"node_modules", "build", "dist", "venv", "__pycache__"}
+        found = 0
+        for root, dirs, files in os.walk(REPO_ROOT):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in skipped]
+            rel_dir = Path(root).relative_to(REPO_ROOT)
+            parts = rel_dir.parts
+            audited = (len(parts) == 1 and parts[0].startswith("paper") and parts[0] != "papers") or (
+                len(parts) == 2 and parts[0] == "papers"
+            )
+            for name in files:
+                if not name.endswith(".tex"):
+                    continue
+                self.assertTrue(
+                    audited,
+                    f"{rel_dir / name} lies outside the paper*/ and papers/*/ directories that CI audits",
+                )
+                self.assertIn(rel_dir.as_posix(), index_dirs, f"{rel_dir} is not registered in papers/INDEX.yaml")
+                found += 1
+        self.assertGreaterEqual(found, 15)
+
     @unittest.skipUnless(
         PAPERS_INDEX.is_file() and SELF_BIB.is_file(),
         "Requires full repository checkout",
@@ -409,7 +445,8 @@ class TestDocsSync(unittest.TestCase):
             for entry in raw_entries
             if isinstance(entry, dict) and entry.get("bibkey")
         }
-        self.assertEqual(len(titles), 14)
+        self.assertEqual(len(titles), len(raw_entries))
+        self.assertGreaterEqual(len(titles), 15)
 
         bib_text = SELF_BIB.read_text(encoding="utf-8")
         bib_titles: dict[str, str] = {}
