@@ -233,6 +233,31 @@ Comparación de los principales récords $abc$ frente a $200$ ternas coprimas al
 
 ---
 
+## Línea C — Irreducibles Decimales de Precisión Acotada y Coalescencia Infinita de Engel
+
+*(Alias interno de exploración/glosario del repo: "primos nicolianos"; en manuscritos y envíos OEIS: **bounded-precision decimal irreducibles**.)*
+
+### 1. Definición y criterio exacto
+Para una precisión decimal fija $d \ge 1$, definimos el conjunto finito $D_d := \{k / 10^d : 1 \le k < 10^d\} \subset (0, 1)$.
+- Un elemento $x = k/10^d \in D_d$ es **factorizable en $D_d$** si y solo si el entero $10^d k$ posee algún divisor $a \in (k, 10^d)$ (entonces $b = 10^d k / a \in (k, 10^d)$ y $x = \frac{a}{10^d}\cdot\frac{b}{10^d}$).
+- **Límite sin cota ($d \to \infty$, $\mathbb{Z}[1/10] \cap (0,1)$):** No existe ningún irreducible en $(0,1)$, pues $\{2^a 5^b : a, b \in \mathbb{Z}\}$ es denso en $(0, \infty)$ (por irracionalidad de $\log_2 5$). Los verdaderos primos del anillo $\mathbb{Z}[1/10]$ son exactamente $\mathbb{P} \setminus \{2, 5\}$.
+
+### 2. Resultados verificados y secuencias candidatas a OEIS
+1. **Barrera $x < 0.5$ en $D_d$:** Ningún $x < 0.5$ es irreducible en $D_d$ (pues $x = (2x) \cdot 0.5$).
+2. **Teorema de inclusión de primos ordinarios:** Todo primo racional $p \in (10^d/2, 10^d)$ es automáticamente irreducible en $D_d$ (comprobado $100\%$ en $d = 2, 3, 4$).
+3. **Secuencias exactas de conteo (no registradas en OEIS):**
+   - **Exp 1 ($\le d$ cifras, $D_d$):** `5, 36, 268, 2105, ...` (densidad decreciente: $55.56\% \to 36.36\% \to 26.83\% \to 21.05\%$).
+   - **Exp 2 (exactos de grado $d$, $10 \nmid a, b, k$):** `5, 57, 607, 6349, ...` (densidad creciente: $55.56\% \to 63.33\% \to 67.44\% \to 70.54\%$).
+4. **Separación bajo operadores modulares $f_b(k) = b^k \bmod k$ ($d = 3$, $[500, 999]$):**
+   - $f_2(k)/k$ medio: **`0.18803`** en irreducibles de $D_3$ vs **`0.39149`** en compuestos de $D_3$ ($2.08\times$ menor).
+   - $f_{10}(k)/k$ medio: **`0.26969`** vs **`0.49664`** ($1.84\times$ menor), debido a que el ~27% de los irreducibles son primos ordinarios ($f_b(p)/p = b/p \approx 0$) frente al $0\%$ en compuestos.
+5. **Teorema de Coalescencia Infinita de Engel ($\mathcal{C}_{\mathbb{Z}[1/10]}$ vs $\mathcal{C}_{10}$):**
+   Para la constante de Copeland–Erdős sobre los primos de $\mathbb{Z}[1/10]$ ($\mathcal{C}_{\mathbb{Z}[1/10]} = 0.37111317192329\dots$), se cumple exactamente para todo $n \ge 4$:
+   $$a_n\bigl(\mathcal{C}_{\mathbb{Z}[1/10]}\bigr) \;=\; a_{n+2}\bigl(\mathcal{C}_{10}\bigr)$$
+   porque $\frac{501}{1350} = 0.37\overline{1}$ ($P_3 = 3\cdot 9\cdot 50 = 1\,350$) y $\frac{31821}{135000} = 0.2357\overline{1}$ ($P_5 = 5\cdot 6\cdot 15\cdot 15\cdot 20 = 135\,000 = 100 P_3$) colapsan ambas expansiones al mismo residuo exacto $13.5\cdot(0.11131719\dots - 0.\overline{1})$.
+
+---
+
 ## Integración con el Roadmap de `ceexp` v3.0
 
 Cuando el motor generador y operador de `ceexp` v3.0 esté operativo (ver `docs/plans/PLAN_ENGINE_V2_V3_RUST_ASM.md`), esta línea aportará:
