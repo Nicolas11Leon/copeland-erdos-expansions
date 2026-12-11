@@ -1,4 +1,4 @@
-# Canonical index of all 14 companion manuscripts (P1–P14) for `ceexp`.
+# Canonical index of all 15 companion manuscripts (P1–P15) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -125,4 +125,13 @@ papers:
     tex: papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex
     verifier: papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py
     readme: papers/polytope-volumes-borwein-integrals-and-polygon-locking/README.md
+    status: in-qa
+
+  - id: P15
+    bibkey: LP26o
+    title: "Carry-Free Radical Embeddings into the Copeland–Erdős Scale: Arithmetic Cantor Sets, Prime-Ratio Transcendence, and Spectral Hyperuniformity"
+    dir: papers/radical-copeland-erdos-embeddings
+    tex: papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex
+    verifier: papers/radical-copeland-erdos-embeddings/verify_radical_ce.py
+    readme: papers/radical-copeland-erdos-embeddings/README.md
     status: in-qa
