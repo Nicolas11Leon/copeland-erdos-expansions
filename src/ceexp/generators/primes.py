@@ -201,4 +201,24 @@ def iter_k_almost_primes(
 
 def iter_semiprimes(*, limit: int | None = None) -> Iterator[int]:
     """Yield semiprimes ``4, 6, 9, 10, 14, 15, ...`` (Omega(n) = 2)."""
+    if limit is not None and limit < 4:
+        return
+    # Fast path for bounded limits <= 2_000_000: mark exact p*q products directly
+    # (one operation per semiprime, zero wasted divisions on Omega(n) >= 3).
+    if limit is not None and limit <= 2_000_000:
+        primes = _small_primes(limit // 2)
+        root = isqrt(limit)
+        marks = bytearray(limit + 1)
+        for i, p in enumerate(primes):
+            if p > root:
+                break
+            max_q = limit // p
+            for q in primes[i:]:
+                if q > max_q:
+                    break
+                marks[p * q] = 1
+        for n in range(4, limit + 1):
+            if marks[n]:
+                yield n
+        return
     yield from iter_k_almost_primes(2, limit=limit)
