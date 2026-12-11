@@ -1081,14 +1081,17 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
         ],
     }
 
+    # The identity is checked on correctly rounded sums (math.fsum) so that it holds to
+    # 1e-14 on every Python version: the plain float sum() of Python 3.11 is not
+    # compensated (3.12 made it so) and drifts past 1e-14 at N = 100,000.
     for name, xs in seqs.items():
         m = len(xs)
-        v_disk = sum(
+        v_disk = math.fsum(
             (xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0
             for i in range(m - 1)
         ) / (m - 1)
-        e_tr = (sum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (m - 1)
-        mssd = sum((xs[i + 1] - xs[i]) ** 2 for i in range(m - 1)) / (m - 1)
+        e_tr = (math.fsum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (m - 1)
+        mssd = math.fsum((xs[i + 1] - xs[i]) ** 2 for i in range(m - 1)) / (m - 1)
         assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14, (
             name,
             v_disk,
@@ -1104,7 +1107,7 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
     for n_los in (2000, 50000, 100000):
         ps = odd_p[:n_los]
         xs = [pow(2, (p - 1) // 2, p) / p for p in ps]
-        v_disk = sum(
+        v_disk = math.fsum(
             (xs[i] ** 2 + xs[i] * xs[i + 1] + xs[i + 1] ** 2) / 3.0
             for i in range(n_los - 1)
         ) / (n_los - 1)
@@ -1113,9 +1116,9 @@ def verify_section_3_anti_randomness(primes: list[int]) -> None:
         rho1 = (
             sum((xs[i] - mu) * (xs[i + 1] - mu) for i in range(n_los - 1)) / (n_los - 1)
         ) / var
-        e_tr = (sum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (n_los - 1)
-        mssd = sum((xs[i + 1] - xs[i]) ** 2 for i in range(n_los - 1)) / (n_los - 1)
-        assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14
+        e_tr = (math.fsum(x * x for x in xs) - 0.5 * (xs[0] ** 2 + xs[-1] ** 2)) / (n_los - 1)
+        mssd = math.fsum((xs[i + 1] - xs[i]) ** 2 for i in range(n_los - 1)) / (n_los - 1)
+        assert abs(v_disk - (e_tr - mssd / 6.0)) < 1e-14  # correctly rounded sums, as in 3a
         assert abs(v_disk - (5.0 + rho1) / 12.0) < 2e-3, (n_los, v_disk, rho1)
         assert -0.16 < rho1 < -0.09, (n_los, rho1)
         assert -1.6 < rho1 * math.log(ps[-1]) < -1.3, (n_los, rho1 * math.log(ps[-1]))

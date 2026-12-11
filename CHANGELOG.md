@@ -27,6 +27,7 @@
 - `tests/test_native_kernels.py`: the Rust kernels against the pure-Python reference on fixed inputs, Hypothesis inputs and million-digit SHA-256 digests.
 - Both golden corpora now also run under `force_backend("gmpy2")` and `force_backend("rust")` when those backends are installed.
 - New `rust-native` CI job on Python 3.11 and 3.14: `cargo fmt`, `clippy -D warnings` and `cargo test`, then the whole suite and the research verifiers with `CEEXP_BACKEND=rust`.
+- Paper 14 verifier (`verify_geom_borwein.py`): the $E^{tr}$/MSSD identity is now checked on correctly rounded sums (`math.fsum`). The plain float `sum()` of Python 3.11 is not compensated and drifted past the `1e-14` tolerance at $N = 100{,}000$; `rust-native` is the first job to run the verifiers on 3.11. No committed artifact changes.
 
 ## 2.5.0 (2026-12-11)
 
