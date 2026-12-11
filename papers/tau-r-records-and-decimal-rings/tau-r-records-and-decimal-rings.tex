@@ -11,6 +11,7 @@
 \usepackage{microtype}
 
 \geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
 \hypersetup{
   pdftitle={Highly r-Almost-Prime-Divisible Numbers (tau_r-Records), Decimal-Ring Arithmetic in Z[1/b], and Root Carry-Locking Phase Transitions},
   pdfauthor={Nicol\'as Le\'on Parra}
@@ -126,7 +127,7 @@ For $3 \le k \le 9$, we have $p_2\# = 6 < p_{k+1} \le 29 < 30 = p_3\#$, so every
 Inside each plateau $3 \le k \le 9$, the record values of $\tau_2$ are $\binom{k}{2} + \{0, 1, 2\}$. Stepping from $6 \cdot p_k\#$ to $p_{k+1}\#$ raises $\tau_2$ directly to $\binom{k+1}{2} = \binom{k}{2} + k$, leaving an unavoidable score gap of $k - 2$ omitted integers (for example, $\tau_2 = 9$ at $k = 4 \to 5$, and $\tau_2 \in \{13, 14\}$ at $k = 5 \to 6$). For $r \in \{3, 4\}$, strict $(r+1)$-freeness permits richer exponent profiles: the verifier certifies $40$ $\tau_3$-records (starting $8, 24, 60, 120, 180, 360, \dots$ up to $194{,}090{,}796{,}900$) and $30$ $\tau_4$-records (starting $16, 48, 120, 240, 360, 720, \dots$ up to $12{,}252{,}240$), all satisfying $e_i \le r$.
 \end{remark}
 
-Table~\ref{tab:tau2} lists the first $14$ $\tau_2$-records in $\Z$ (all $\le 200{,}000$) alongside the $8$ $\tau_2$-records in $\Z[1/10]$ up to $200{,}000$, certified by \texttt{verify\_tau\_r\_decimal\_rings.py}.
+Table~\ref{tab:tau2} lists the first $14$ $\tau_2$-records in $\Z$ (all $\le 200{,}000$) alongside the $8$ $\tau_2$-records in $\Z[1/10]$ up to $200{,}000$, certified by \path{verify_tau_r_decimal_rings.py}.
 
 \begin{table}[ht]
 \centering
@@ -188,12 +189,15 @@ In the localized ring $\Z[1/b]$, every prime dividing $b$ is invertible; for $b 
 \end{proposition}
 
 \begin{proof}
-(1) By Ramanujan's non-increasing exponent property~\cite{Ra15}, every HCN (and by the same symmetry argument, every $\Z[1/b]$-HCN) is supported on an initial segment of $\mathcal{P}_b$, so its radical is identically a primorial in $\mathcal{P}_b$. (2) Verified exhaustively by exact integer arithmetic (\texttt{math.isqrt}) in \texttt{verify\_tau\_r\_decimal\_rings.py}.
+(1) By Ramanujan's non-increasing exponent property~\cite{Ra15}, every HCN (and by the same symmetry argument, every $\Z[1/b]$-HCN) is supported on an initial segment of $\mathcal{P}_b$, so its radical is identically a primorial in $\mathcal{P}_b$. (2) Verified exhaustively by exact integer arithmetic (\texttt{math.isqrt}) in \path{verify_tau_r_decimal_rings.py}.
 \end{proof}
 
 \section{Reproducibility and Software Verification}
 
-All tables, the $50$ $\tau_2$-records (reaching $n_{50} = 195{,}534{,}950{,}863{,}140{,}268{,}380$), $40$ $\tau_3$-records, $30$ $\tau_4$-records, $17$ $\Z[1/10]$-HCNs, and carry-locking statistics are verified in under $0.2\,\mathrm{s}$ by \texttt{verify\_tau\_r\_decimal\_rings.py} using the constructive priority-queue generator \texttt{ceexp.generators.iter\_tau\_r\_records}.
+All tables, the $50$ $\tau_2$-records, $40$ $\tau_3$-records, $30$ $\tau_4$-records, $17$ $\Z[1/10]$-HCNs, and carry-locking statistics are verified in under $0.2\,\mathrm{s}$ by the exact integer script \path{verify_tau_r_decimal_rings.py}, which relies on the constructive priority-queue generator \path{ceexp.generators.iter_tau_r_records}. The $50$th $\tau_2$-record is
+\[
+  n_{50} = 195{,}534{,}950{,}863{,}140{,}268{,}380.
+\]
 
 \section*{AI Usage Disclosure}
 The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
