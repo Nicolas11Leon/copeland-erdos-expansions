@@ -1,0 +1,350 @@
+"""Rigorous arbitrary-precision binary interval arithmetic over exact integers.
+
+Every real number x is enclosed by a ``BinInterval(lo, hi, bits)`` satisfying::
+
+    lo * 2**(-bits) <= x <= hi * 2**(-bits),    lo <= hi
+
+All rounding is directed (floor for lower bounds, ceil for upper bounds) using
+exact Python integer arithmetic (no IEEE-754 float64 is ever invoked).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isqrt
+
+__all__ = [
+    "BinInterval",
+    "div_ceil",
+    "div_floor",
+    "iroot_ceil",
+    "iroot_floor",
+    "iv_abs",
+    "iv_add",
+    "iv_div",
+    "iv_from_int",
+    "iv_from_rational",
+    "iv_mul",
+    "iv_neg",
+    "iv_nth_root",
+    "iv_pow_int",
+    "iv_rescale",
+    "iv_sqrt",
+    "iv_sub",
+    "iv_to_decimal_bounds",
+    "rshift_ceil",
+    "rshift_floor",
+]
+
+
+def rshift_floor(n: int, shift: int) -> int:
+    """Return floor(n / 2**shift) exactly for shift >= 0."""
+    if shift < 0:
+        raise ValueError("shift must be non-negative")
+    return n >> shift
+
+
+def rshift_ceil(n: int, shift: int) -> int:
+    """Return ceil(n / 2**shift) exactly for shift >= 0."""
+    if shift < 0:
+        raise ValueError("shift must be non-negative")
+    return -((-n) >> shift)
+
+
+def div_floor(num: int, den: int) -> int:
+    """Return floor(num / den) exactly for den != 0."""
+    if den == 0:
+        raise ZeroDivisionError("division by zero in interval arithmetic")
+    return num // den
+
+
+def div_ceil(num: int, den: int) -> int:
+    """Return ceil(num / den) exactly for den != 0."""
+    if den == 0:
+        raise ZeroDivisionError("division by zero in interval arithmetic")
+    return -((-num) // den)
+
+
+def iroot_floor(n: int, k: int) -> int:
+    """Return floor(n**(1/k)) exactly for n >= 0 and k >= 1."""
+    if n < 0:
+        raise ValueError("iroot_floor requires n >= 0")
+    if k < 1:
+        raise ValueError("root degree k must be >= 1")
+    if k == 1 or n < 2:
+        return n
+    if k == 2:
+        return isqrt(n)
+    # Initial upper estimate 2**ceil(bit_length / k) guarantees monotone Newton descent.
+    x = 1 << ((n.bit_length() + k - 1) // k)
+    k1 = k - 1
+    while True:
+        y = (k1 * x + n // (x**k1)) // k
+        if y >= x:
+            break
+        x = y
+    while (x + 1) ** k <= n:
+        x += 1
+    while x**k > n:
+        x -= 1
+    return x
+
+
+def iroot_ceil(n: int, k: int) -> int:
+    """Return ceil(n**(1/k)) exactly for n >= 0 and k >= 1."""
+    r = iroot_floor(n, k)
+    return r if r**k == n else r + 1
+
+
+@dataclass(frozen=True, slots=True)
+class BinInterval:
+    """Closed dyadic interval ``[lo * 2**(-bits), hi * 2**(-bits)]``."""
+
+    lo: int
+    hi: int
+    bits: int
+
+    def __post_init__(self) -> None:
+        if self.bits < 0:
+            raise ValueError("bits must be non-negative")
+        if self.lo > self.hi:
+            raise ValueError(f"invalid interval: lo={self.lo} > hi={self.hi}")
+
+    @property
+    def width_ulps(self) -> int:
+        """Return ``hi - lo`` in units of ``2**(-bits)``."""
+        return self.hi - self.lo
+
+    def contains_zero(self) -> bool:
+        """Return True iff 0 lies in the closed interval."""
+        return self.lo <= 0 <= self.hi
+
+
+def iv_from_int(n: int, bits: int) -> BinInterval:
+    """Exact enclosure of integer ``n`` at precision ``bits``."""
+    scaled = n << bits
+    return BinInterval(scaled, scaled, bits)
+
+
+def iv_from_rational(num: int, den: int, bits: int) -> BinInterval:
+    """Rigorous enclosure of ``num / den`` at precision ``bits``."""
+    if den == 0:
+        raise ZeroDivisionError("denominator must be non-zero")
+    if den < 0:
+        num = -num
+        den = -den
+    scaled = num << bits
+    return BinInterval(div_floor(scaled, den), div_ceil(scaled, den), bits)
+
+
+def iv_rescale(iv: BinInterval, bits: int) -> BinInterval:
+    """Outward-rounded rescaling of ``iv`` to ``bits`` fractional bits."""
+    if bits == iv.bits:
+        return iv
+    if bits > iv.bits:
+        d = bits - iv.bits
+        return BinInterval(iv.lo << d, iv.hi << d, bits)
+    d = iv.bits - bits
+    return BinInterval(rshift_floor(iv.lo, d), rshift_ceil(iv.hi, d), bits)
+
+
+def iv_neg(iv: BinInterval) -> BinInterval:
+    """Exact negation ``[-hi, -lo]``."""
+    return BinInterval(-iv.hi, -iv.lo, iv.bits)
+
+
+def iv_abs(iv: BinInterval) -> BinInterval:
+    """Exact absolute value enclosure."""
+    if iv.lo >= 0:
+        return iv
+    if iv.hi <= 0:
+        return BinInterval(-iv.hi, -iv.lo, iv.bits)
+    return BinInterval(0, max(-iv.lo, iv.hi), iv.bits)
+
+
+def iv_add(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
+    """Outward-rounded sum ``a + b`` at precision ``bits``."""
+    a_r = iv_rescale(a, bits)
+    b_r = iv_rescale(b, bits)
+    return BinInterval(a_r.lo + b_r.lo, a_r.hi + b_r.hi, bits)
+
+
+def iv_sub(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
+    """Outward-rounded difference ``a - b`` at precision ``bits``."""
+    a_r = iv_rescale(a, bits)
+    b_r = iv_rescale(b, bits)
+    return BinInterval(a_r.lo - b_r.hi, a_r.hi - b_r.lo, bits)
+
+
+def iv_mul(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
+    """Outward-rounded product ``a * b`` at precision ``bits``."""
+    products = (a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi)
+    p_lo = min(products)
+    p_hi = max(products)
+    total_bits = a.bits + b.bits
+    if total_bits >= bits:
+        shift = total_bits - bits
+        return BinInterval(rshift_floor(p_lo, shift), rshift_ceil(p_hi, shift), bits)
+    shift = bits - total_bits
+    return BinInterval(p_lo << shift, p_hi << shift, bits)
+
+
+def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
+    """Outward-rounded quotient ``a / b`` at precision ``bits``."""
+    if b.contains_zero():
+        raise ZeroDivisionError("interval divisor contains zero")
+    # Value is (a_scaled / b_scaled) * 2**(b.bits - a.bits); scale by 2**bits.
+    net_shift = bits + b.bits - a.bits
+    if net_shift >= 0:
+        a_lo = a.lo << net_shift
+        a_hi = a.hi << net_shift
+        d_lo = b.lo
+        d_hi = b.hi
+    else:
+        a_lo = a.lo
+        a_hi = a.hi
+        d_lo = b.lo << (-net_shift)
+        d_hi = b.hi << (-net_shift)
+    # Since 0 not in [d_lo, d_hi], endpoints achieve extrema.
+    lows = (
+        div_floor(a_lo, d_lo),
+        div_floor(a_lo, d_hi),
+        div_floor(a_hi, d_lo),
+        div_floor(a_hi, d_hi),
+    )
+    highs = (
+        div_ceil(a_lo, d_lo),
+        div_ceil(a_lo, d_hi),
+        div_ceil(a_hi, d_lo),
+        div_ceil(a_hi, d_hi),
+    )
+    return BinInterval(min(lows), max(highs), bits)
+
+
+def iv_sqrt(a: BinInterval, bits: int) -> BinInterval:
+    """Outward-rounded square root of a non-negative interval."""
+    if a.lo < 0:
+        raise ValueError("sqrt of interval containing negative values")
+    # Want lo_s * 2**(-bits) <= sqrt(a.lo * 2**(-a.bits))
+    # <=> lo_s <= sqrt(a.lo * 2**(2*bits - a.bits)).
+    shift = 2 * bits - a.bits
+    if shift >= 0:
+        s_lo = a.lo << shift
+        s_hi = a.hi << shift
+    else:
+        k = -shift
+        s_lo = rshift_floor(a.lo, k)
+        s_hi = rshift_ceil(a.hi, k)
+    return BinInterval(iroot_floor(s_lo, 2), iroot_ceil(s_hi, 2), bits)
+
+
+def iv_nth_root(a: BinInterval, n: int, bits: int) -> BinInterval:
+    """Outward-rounded real n-th root of interval ``a`` (n >= 1)."""
+    if n < 1:
+        raise ValueError("root degree n must be >= 1")
+    if n == 1:
+        return iv_rescale(a, bits)
+    if n == 2:
+        return iv_sqrt(a, bits)
+    if n % 2 == 0 and a.lo < 0:
+        raise ValueError("even root of interval containing negative values")
+    shift = n * bits - a.bits
+
+    def _root_signed(val: int, upper: bool) -> int:
+        if val == 0:
+            return 0
+        neg = val < 0
+        mag = -val if neg else val
+        if shift >= 0:
+            scaled = mag << shift
+        else:
+            k = -shift
+            # For negative values, upper bound corresponds to smaller magnitude.
+            need_ceil = (not upper) if neg else upper
+            scaled = rshift_ceil(mag, k) if need_ceil else rshift_floor(mag, k)
+        if neg:
+            r = iroot_floor(scaled, n) if upper else iroot_ceil(scaled, n)
+            return -r
+        return iroot_ceil(scaled, n) if upper else iroot_floor(scaled, n)
+
+    return BinInterval(_root_signed(a.lo, False), _root_signed(a.hi, True), bits)
+
+
+def iv_pow_int(a: BinInterval, exp: int, bits: int) -> BinInterval:
+    """Outward-rounded integer power ``a**exp`` at precision ``bits``."""
+    if exp == 0:
+        return iv_from_int(1, bits)
+    if exp < 0:
+        pos = iv_pow_int(a, -exp, bits + 16)
+        return iv_div(iv_from_int(1, bits + 16), pos, bits)
+    # Work with extra guard bits to avoid intermediate rounding drift.
+    work_bits = bits + exp.bit_length() + 16
+    if exp % 2 == 0 and a.contains_zero():
+        mag = max(-a.lo, a.hi)
+        base = BinInterval(0, mag, a.bits)
+    else:
+        base = a
+    acc = iv_from_int(1, work_bits)
+    cur = iv_rescale(base, work_bits)
+    e = exp
+    while e > 0:
+        if e & 1:
+            acc = iv_mul(acc, cur, work_bits)
+        e >>= 1
+        if e > 0:
+            cur = iv_mul(cur, cur, work_bits)
+    return iv_rescale(acc, bits)
+
+
+def _format_scaled_decimal(scaled_int: int, digits: int) -> str:
+    """Format ``scaled_int * 10**(-digits)`` as a decimal string."""
+    neg = scaled_int < 0
+    mag = -scaled_int if neg else scaled_int
+    if digits == 0:
+        return f"-{mag}" if neg else str(mag)
+    s = str(mag)
+    if len(s) <= digits:
+        s = "0" * (digits - len(s) + 1) + s
+    int_part = s[:-digits]
+    frac_part = s[-digits:]
+    prefix = "-" if neg else ""
+    return f"{prefix}{int_part}.{frac_part}"
+
+
+def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
+    """Convert ``iv`` to outward-rounded decimal strings with ``digits`` places.
+
+    Returns ``(lo_str, hi_str, exact_match)``. When ``exact_match`` is True,
+    ``lo_str == hi_str`` and every displayed decimal digit is mathematically
+    certified (truncation toward -inf / +inf agree identically).
+    """
+    if digits < 0:
+        raise ValueError("digits must be non-negative")
+    scale10 = 10**digits
+    d_lo = rshift_floor(iv.lo * scale10, iv.bits)
+    d_hi = rshift_ceil(iv.hi * scale10, iv.bits)
+    # Floor of both endpoints agrees iff every value in [lo, hi] shares the
+    # exact same truncated decimal representation (with the caveat that
+    # exact integers on the upper boundary could step by 1; d_lo == d_hi
+    # guarantees even tighter agreement when iv is non-degenerate, and
+    # floor(hi) == floor(lo) guarantees identical truncated digits).
+    f_lo = d_lo
+    f_hi = rshift_floor(iv.hi * scale10, iv.bits)
+    # If iv.hi * scale10 is an exact multiple of 2**bits and strictly > iv.lo,
+    # f_hi == d_hi; requiring f_lo == f_hi and d_hi - f_lo <= 1 is exact for
+    # all non-boundary intervals, and f_lo == f_hi guarantees every x in [lo, hi]
+    # has floor(x * 10**digits) == f_lo when x >= 0.
+    if iv.lo >= 0:
+        lo_str = _format_scaled_decimal(f_lo, digits)
+        hi_str = _format_scaled_decimal(f_hi, digits)
+        return lo_str, hi_str, (f_lo == f_hi)
+    if iv.hi <= 0:
+        # For negative values, truncate toward zero: ceil(x * 10**digits).
+        c_lo = rshift_ceil(iv.lo * scale10, iv.bits)
+        c_hi = rshift_ceil(iv.hi * scale10, iv.bits)
+        lo_str = _format_scaled_decimal(c_lo, digits)
+        hi_str = _format_scaled_decimal(c_hi, digits)
+        return lo_str, hi_str, (c_lo == c_hi)
+    lo_str = _format_scaled_decimal(d_lo, digits)
+    hi_str = _format_scaled_decimal(d_hi, digits)
+    return lo_str, hi_str, False
