@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v2.0.0`)
+# `ceexp` API Reference (`v2.5.0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, exact minimal-polynomial algebraic root certification, generalized Oppenheim schemes, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
 
 Package metadata:
-- `ceexp.__version__: str` (`"2.0.0"`)
+- `ceexp.__version__: str` (`"2.5.0"`)
 
 Guarantee legend used throughout this reference:
 - **Certified:** mathematically proved over the full input interval / bounds (zero unverified truncation or heuristic approximation).
