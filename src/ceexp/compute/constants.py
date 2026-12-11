@@ -12,8 +12,8 @@ from ceexp.compute.interval_ops import (
     BinInterval,
     div_ceil,
     div_floor,
-    iv_add,
     iv_div,
+    iv_div_pos_int,
     iv_from_int,
     iv_mul,
     iv_rescale,
@@ -179,10 +179,12 @@ def _exp_small_interval(r: BinInterval, bits: int, *, shift_bound: int = 0) -> B
         n += 1
         fact *= n
     # Horner evaluation in intervals: 1 + r*(1/1 + r*(1/2 + ...)).
-    acc = iv_from_int(1, work_bits)
+    one_w = 1 << work_bits
+    acc = BinInterval(one_w, one_w, work_bits)
     for k in range(n, 0, -1):
-        term_iv = iv_div(acc, iv_from_int(k, work_bits), work_bits)
-        acc = iv_add(iv_from_int(1, work_bits), iv_mul(r_w, term_iv, work_bits), work_bits)
+        term_iv = iv_div_pos_int(acc, k)
+        prod = iv_mul(r_w, term_iv, work_bits)
+        acc = BinInterval(prod.lo + one_w, prod.hi + one_w, work_bits)
     # Rigorous tail bound: 2 / ((n+1)! * 2**(shift_bound * (n+1))).
     tail_den = ((n + 1) * fact) << (shift_bound * (n + 1))
     err_ulp = div_ceil(2 << work_bits, tail_den)

@@ -24,6 +24,7 @@ __all__ = [
     "iv_abs",
     "iv_add",
     "iv_div",
+    "iv_div_pos_int",
     "iv_from_int",
     "iv_from_rational",
     "iv_mul",
@@ -222,6 +223,13 @@ def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
         div_ceil(a_hi, d_hi),
     )
     return BinInterval(min(lows), max(highs), bits)
+
+
+def iv_div_pos_int(a: BinInterval, d: int) -> BinInterval:
+    """Fast exact outward-rounded division of ``a`` by positive integer ``d``."""
+    if d <= 0:
+        raise ValueError("d must be positive")
+    return BinInterval(div_floor(a.lo, d), div_ceil(a.hi, d), a.bits)
 
 
 def iv_sqrt(a: BinInterval, bits: int) -> BinInterval:

@@ -16,6 +16,7 @@ from ceexp.compute.constants import exp_interval, ln2_interval, pi_interval
 from ceexp.compute.interval_ops import (
     BinInterval,
     div_ceil,
+    div_floor,
     iv_add,
     iv_div,
     iv_from_int,
@@ -92,10 +93,16 @@ def ln_interval(x: BinInterval, bits: int) -> BinInterval:
         n_terms += 1
 
     # Horner evaluation of S = sum_{j=0}^{n_terms-1} u2^j / (2j + 1).
-    acc = iv_div(one, iv_from_int(2 * n_terms - 1, work_bits), work_bits)
+    d_last = 2 * n_terms - 1
+    acc = BinInterval(div_floor(scale, d_last), div_ceil(scale, d_last), work_bits)
     for j in range(n_terms - 2, -1, -1):
-        coeff = iv_div(one, iv_from_int(2 * j + 1, work_bits), work_bits)
-        acc = iv_add(coeff, iv_mul(u2, acc, work_bits), work_bits)
+        d = 2 * j + 1
+        prod = iv_mul(u2, acc, work_bits)
+        acc = BinInterval(
+            prod.lo + div_floor(scale, d),
+            prod.hi + div_ceil(scale, d),
+            work_bits,
+        )
 
     ln_m = iv_mul(iv_from_int(2, work_bits), iv_mul(u, acc, work_bits), work_bits)
     # Rigorous geometric tail bound: |R| <= 2 * |u|^(2N+1) / ((2N+1) * (1 - u^2)).
@@ -130,12 +137,26 @@ def _atan_small(u: BinInterval, bits: int) -> BinInterval:
         n_terms += 1
 
     # Horner evaluation of sum_{j=0}^{n_terms-1} (-1)^j * u2^j / (2j + 1).
-    sign_last = -1 if ((n_terms - 1) & 1) else 1
-    acc = iv_div(iv_from_int(sign_last, work_bits), iv_from_int(2 * n_terms - 1, work_bits), work_bits)
+    d_last = 2 * n_terms - 1
+    if (n_terms - 1) & 1:
+        acc = BinInterval(-div_ceil(scale, d_last), -div_floor(scale, d_last), work_bits)
+    else:
+        acc = BinInterval(div_floor(scale, d_last), div_ceil(scale, d_last), work_bits)
     for j in range(n_terms - 2, -1, -1):
-        s_j = -1 if (j & 1) else 1
-        coeff = iv_div(iv_from_int(s_j, work_bits), iv_from_int(2 * j + 1, work_bits), work_bits)
-        acc = iv_add(coeff, iv_mul(u2, acc, work_bits), work_bits)
+        d = 2 * j + 1
+        prod = iv_mul(u2, acc, work_bits)
+        if j & 1:
+            acc = BinInterval(
+                prod.lo - div_ceil(scale, d),
+                prod.hi - div_floor(scale, d),
+                work_bits,
+            )
+        else:
+            acc = BinInterval(
+                prod.lo + div_floor(scale, d),
+                prod.hi + div_ceil(scale, d),
+                work_bits,
+            )
 
     res = iv_mul(u_w, acc, work_bits)
     # Alternating series bound: |R_N| <= |u|^(2N+1) / (2N + 1).
@@ -187,15 +208,26 @@ def _sin_cos_small(r: BinInterval, bits: int) -> tuple[BinInterval, BinInterval]
     for k in range(1, 2 * n + 2):
         facts[k] = facts[k - 1] * k
 
-    s_last = -1 if ((n - 1) & 1) else 1
-    sin_acc = iv_div(iv_from_int(s_last, work_bits), iv_from_int(facts[2 * n - 1], work_bits), work_bits)
-    cos_acc = iv_div(iv_from_int(s_last, work_bits), iv_from_int(facts[2 * n - 2], work_bits), work_bits)
+    scale = 1 << work_bits
+    f_sin_last = facts[2 * n - 1]
+    f_cos_last = facts[2 * n - 2]
+    if (n - 1) & 1:
+        sin_acc = BinInterval(-div_ceil(scale, f_sin_last), -div_floor(scale, f_sin_last), work_bits)
+        cos_acc = BinInterval(-div_ceil(scale, f_cos_last), -div_floor(scale, f_cos_last), work_bits)
+    else:
+        sin_acc = BinInterval(div_floor(scale, f_sin_last), div_ceil(scale, f_sin_last), work_bits)
+        cos_acc = BinInterval(div_floor(scale, f_cos_last), div_ceil(scale, f_cos_last), work_bits)
     for j in range(n - 2, -1, -1):
-        sgn = -1 if (j & 1) else 1
-        c_sin = iv_div(iv_from_int(sgn, work_bits), iv_from_int(facts[2 * j + 1], work_bits), work_bits)
-        c_cos = iv_div(iv_from_int(sgn, work_bits), iv_from_int(facts[2 * j], work_bits), work_bits)
-        sin_acc = iv_add(c_sin, iv_mul(r2, sin_acc, work_bits), work_bits)
-        cos_acc = iv_add(c_cos, iv_mul(r2, cos_acc, work_bits), work_bits)
+        fs = facts[2 * j + 1]
+        fc = facts[2 * j]
+        ps = iv_mul(r2, sin_acc, work_bits)
+        pc = iv_mul(r2, cos_acc, work_bits)
+        if j & 1:
+            sin_acc = BinInterval(ps.lo - div_ceil(scale, fs), ps.hi - div_floor(scale, fs), work_bits)
+            cos_acc = BinInterval(pc.lo - div_ceil(scale, fc), pc.hi - div_floor(scale, fc), work_bits)
+        else:
+            sin_acc = BinInterval(ps.lo + div_floor(scale, fs), ps.hi + div_ceil(scale, fs), work_bits)
+            cos_acc = BinInterval(pc.lo + div_floor(scale, fc), pc.hi + div_ceil(scale, fc), work_bits)
 
     sin_iv = iv_mul(r_w, sin_acc, work_bits)
     cos_iv = cos_acc
