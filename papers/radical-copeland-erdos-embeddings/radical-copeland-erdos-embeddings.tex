@@ -1,0 +1,720 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue,
+  pdfauthor={Nicol\'as Le\'on Parra},
+  pdfkeywords={Copeland-Erdos constant, integer radical, Cantor set, irrationality measure, Ridout theorem, Engel expansion, Pierce expansion, Luroth expansion, continued fractions, Ramanujan sums, hyperuniformity, Borwein integral}
+}
+
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\rad}{rad}
+\DeclareMathOperator{\lcm}{lcm}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\sinc}{sinc}
+\DeclareMathOperator{\Res}{Res}
+
+\title{Carry-Free Radical Embeddings into the Copeland--Erd\H{o}s Scale:\\
+Arithmetic Cantor Sets, Prime-Ratio Transcendence, and Spectral Hyperuniformity}
+
+\author{Nicol\'as Le\'on Parra\\
+\small RogerLabs / RogerDevs\\
+\small \texttt{ceexp} Research Series (v3.0)}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Fix an integer base $b \ge 2$ and let $S_j = \sum_{i=1}^{j} (\lfloor \log_b p_i \rfloor + 1)$ denote the cumulative base-$b$ digit offsets of the primes $p_1 < p_2 < \cdots$.
+We study the \emph{radical--Copeland--Erd\H{o}s map} $\Phi_b(n) = \sum_{p_j \mid n} p_j b^{-S_j}$ and its subset extension $\Phi_b(A) = \sum_{p_j \in A} p_j b^{-S_j} \in [0, \mathcal{C}_b]$, where $\mathcal{C}_b$ is the base-$b$ Copeland--Erd\H{o}s constant.
+We prove:
+(i) $\Phi_b$ is a carry-free, order-preserving valuation whose image $K_{\mathcal{C},b}$ is a Cantor set of Hausdorff dimension $0$; the limiting distribution function $G_b$ of $\Phi_b(n)$ is a singular staircase whose values $G_b(\Phi_b(A))$ are given by a base-independent product formula, and the anti-additivity constant $4b^{-S_1} - \mathcal{C}_b$ is optimal;
+(ii) every infinite $A = \{q_1 < q_2 < \cdots\} \subseteq \mathbb{P}$ gives an irrational $\Phi_b(A)$ with $\mu(\Phi_b(A)) \ge \limsup_{k \to \infty} q_{k+1}/q_k$, and by Ridout's theorem $\Phi_b(A)$ is transcendental as soon as this limit superior exceeds $1$; in particular $\Phi_b$ of the Mersenne (resp.\ Fermat) primes is rational if that set is finite and transcendental (resp.\ a Liouville number) otherwise;
+(iii) $\Phi_b(n) = \mathcal{L}_b + \sum_{j \ge 1} b^{-S_j} c_{p_j}(n)$ with Ramanujan sums $c_q$, the partial sums satisfy $\sum_{n=1}^L \Phi_b(n) = L\mathcal{L}_b - R_b(L)$ with $0 < R_b(L) < \mathcal{C}_b - \mathcal{L}_b$, and the window variance of $\Phi_b$ has an exact bounded closed form (Class-I hyperuniformity); the Ces\`aro mean $\mathcal{L}_b = \sum_{j \ge 1} b^{-S_j}$ has Engel digits $b^{L_j}$, and its leading Pierce, continued-fraction, and L\"uroth digits are explicit functions of $b$, $\pi(b-1)$, and $\pi(b^2-1)$; and
+(iv) $D_{\Phi,b}(s) = \sum_{n \ge 1} \Phi_b(n) n^{-s} = \zeta(s) F_b(s)$ with $F_b$ entire and zero-free on $\operatorname{Re}(s) \ge 0$, $D_{\Phi,b}(0) = -\frac{1}{2}\mathcal{C}_b$, and the infinite sinc product with frequencies $p_j b^{-S_j}$ has Borwein integral $b^{S_1}/2$.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Copeland--Erd\H{o}s constant, integer radical, Cantor set, irrationality measure, Ridout's theorem, Engel, Pierce, and L\"uroth expansions, continued fractions, Ramanujan sums, Class-I hyperuniformity, Borwein integral.
+
+\section{Introduction}
+
+The base-$b$ Copeland--Erd\H{o}s constant~\cite{CE46}
+\[
+\mathcal{C}_b \;=\; \sum_{j=1}^{\infty} p_j \, b^{-S_j},
+\qquad
+L_j := \lfloor \log_b p_j \rfloor + 1,
+\qquad
+S_0 := 0, \quad S_j := \sum_{i=1}^{j} L_i,
+\]
+concatenates the base-$b$ representations of all primes $p_1 < p_2 < \cdots$ in increasing order.
+Because $b^{L_j-1} \le p_j < b^{L_j}$, the $j$-th summand $p_j b^{-S_j}$ occupies exclusively the digit block $\{S_{j-1}+1, \dots, S_j\}$.
+In this paper we exploit this disjoint positional architecture to embed the multiplicative lattice of integer radicals $\rad(n) = \prod_{p \mid n} p$ directly into $[0, \mathcal{C}_b]$ without carries.
+
+\begin{definition}[Radical--Copeland--Erd\H{o}s map]
+For any base $b \ge 2$ and any subset of primes $A \subseteq \mathbb{P}$, define
+\[
+\Phi_b(A) \;:=\; \sum_{p_j \in A} p_j \, b^{-S_j} \;\in\; [0, \mathcal{C}_b].
+\]
+For any positive integer $n \in \mathbb{N}$, set $A(n) := \{p \in \mathbb{P} : p \mid n\}$ and define $\Phi_b(n) := \Phi_b(A(n))$.
+We also define the multiplicity-weighted counterpart $\widetilde{\Phi}_b(n) := \sum_{p_j \mid n} v_{p_j}(n)\, p_j b^{-S_j}$ and the \emph{radical defect} $\Delta_b(n) := \widetilde{\Phi}_b(n) - \Phi_b(n)$.
+\end{definition}
+
+For example, in base $b = 10$ we have $\Phi_{10}(2) = 0.2$, $\Phi_{10}(3) = 0.03$, $\Phi_{10}(6) = \Phi_{10}(12) = 0.23$, $\Phi_{10}(10) = 0.205$, and along primorials $P_k\# = \prod_{j=1}^{k} p_j$, $\Phi_{10}(P_k\#) \to \mathcal{C}_{10}$.
+
+\paragraph{Conventions and status of the results.}
+$\mathbb{P}$ denotes the set of primes, $\mathcal{P}(\mathbb{P})$ its power set, $\pi(x)$ the prime-counting function, and $\sinc x := (\sin x)/x$.
+Every statement labelled Theorem, Proposition, Lemma, or Corollary is proved in full; no statement depends on an unproved hypothesis.
+Finite numerical claims (worked examples, the enclosures of Remark~\ref{rem:sigma0}, and the small-base cases of Lemma~\ref{lem:prime-counts}) are certified by the verification script of Section~\ref{sec:repro}, which uses exact integer and rational arithmetic only.
+Numbers written with ``$\approx$'' are rounded displays of such certified values.
+
+\subsection*{Summary of Main Results}
+\begin{enumerate}
+\item \textbf{Lattice valuation and Cantor geometry (Section~\ref{sec:valuation}):} $\Phi_b$ is injective and order-preserving on $\mathcal{P}(\mathbb{P})$, turns coprime multiplication into carry-free addition, has an optimal anti-additivity gap (Proposition~\ref{thm:anti-additivity}), and its image $K_{\mathcal{C},b}$ is a Cantor set with $\dim_H(K_{\mathcal{C},b}) = 0$ carrying a singular staircase distribution with base-independent values (Theorem~\ref{thm:staircase}).
+\item \textbf{Prime-ratio transcendence and Engel seismography (Section~\ref{sec:transcendence}):} every infinite $A = \{q_1 < q_2 < \cdots\} \subseteq \mathbb{P}$ has $\Phi_b(A) \notin \mathbb{Q}$ and $\mu(\Phi_b(A)) \ge \limsup_{k} q_{k+1}/q_k$; Ridout's theorem gives transcendence whenever this limit superior exceeds $1$ (Theorem~\ref{thm:transcendence}); an explicit stability radius controls the Engel digit created by a zero gap (Theorem~\ref{thm:seismograph}).
+\item \textbf{Dirichlet series, Ramanujan spectrum, and hyperuniformity (Section~\ref{sec:spectral}):} the Dirichlet series of $\Phi_b$ factors as $D_{\Phi,b}(s) = \zeta(s) F_b(s)$ with $F_b$ entire and zero-free on $\operatorname{Re}(s) \ge 0$, and $D_{\Phi,b}(0) = -\frac{1}{2}\mathcal{C}_b$; moreover $\Phi_b(n) = \mathcal{L}_b + \sum_{j \ge 1} b^{-S_j} c_{p_j}(n)$, and the window variance of $\Phi_b$ has an exact bounded closed form.
+\item \textbf{Closed-form expansions of $\mathcal{L}_b$ and Borwein integral (Section~\ref{sec:Lb}):} $a_j(\mathcal{L}_b) = b^{L_j}$ in Engel for all $j \ge 1$; for every $b \ge 3$ the first three Pierce digits and the first four continued-fraction partial quotients are explicit, as are the next two partial quotients for $b \ge 6$ and the initial run of $2$s in the L\"uroth expansion for $b \ge 4$ (Theorem~\ref{thm:Lb-expansions}); and $\frac{2}{\pi}\int_0^\infty \prod_{j \ge 1} \sinc(p_j b^{-S_j} x)\,dx = b^{S_1}/2$ for every $b \ge 2$.
+\end{enumerate}
+
+\section{Carry-Free Valuation and Arithmetic Cantor Set}\label{sec:valuation}
+
+\begin{theorem}[Carry-free valuation and strict injectivity]\label{thm:valuation}
+Fix an integer base $b \ge 2$.
+\begin{enumerate}
+\item For every $k \ge 0$, the infinite tail satisfies the strict inequality
+\[
+\sum_{j > k} p_j \, b^{-S_j} \;<\; b^{-S_k}.
+\]
+Consequently, $\Phi_b : \mathcal{P}(\mathbb{P}) \to [0, \mathcal{C}_b]$ is injective and order-preserving with respect to the lexicographic order on indicator sequences $(\mathbf{1}_{p_j \in A})_{j \ge 1}$.
+\item For all $a, c \in \mathbb{N}$, $\Phi_b(a) = \Phi_b(c)$ if and only if $\rad(a) = \rad(c)$, and
+\[
+\Phi_b(\lcm(a,c)) + \Phi_b(\gcd(a,c)) \;=\; \Phi_b(a) + \Phi_b(c).
+\]
+In particular, $\gcd(a,c) = 1 \implies \Phi_b(ac) = \Phi_b(a) + \Phi_b(c)$ without base-$b$ carries.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $p_j \le b^{L_j} - 1$ for every $j \ge 1$, we have
+\[
+\sum_{j > k} p_j b^{-S_j} \;\le\; \sum_{j > k} (b^{L_j} - 1) b^{-S_j} \;=\; \sum_{j > k} \bigl(b^{-S_{j-1}} - b^{-S_j}\bigr) \;=\; b^{-S_k},
+\]
+with equality if and only if $p_j = b^{L_j} - 1$ for all $j > k$.
+For $b > 2$ and $L_j \ge 2$, the integer $b^{L_j} - 1 > b - 1$ is divisible by $b - 1 > 1$ and is therefore composite.
+For $b = 2$, infinitely many primes satisfy $p_j \equiv 1 \pmod 4$; their binary expansion ends in \texttt{01}, so $p_j < 2^{L_j} - 1$.
+Thus the inequality is strict for all $b \ge 2$ and all $k \ge 0$.
+If $A \ne B$ and $j$ is the least index with $\mathbf{1}_{p_j \in A} \ne \mathbf{1}_{p_j \in B}$, say $p_j \in A \setminus B$, then
+$\Phi_b(A) - \Phi_b(B) \ge p_j b^{-S_j} - \sum_{i > j} p_i b^{-S_i} > (p_j - 1) b^{-S_j} > 0$,
+which proves injectivity and monotonicity for the lexicographic order.
+Part~(2) follows from $A(\lcm(a,c)) = A(a) \cup A(c)$ and $A(\gcd(a,c)) = A(a) \cap A(c)$.
+\end{proof}
+
+\begin{remark}
+Collapsing exponents to $\rad(n)$ is what keeps the digit bands separated: in $\widetilde{\Phi}_{10}$, $n = 32 = 2^5$ yields $5 \times 0.2 = 1.0$ and $n = 243 = 3^5$ yields $5 \times 0.03 = 0.15$, overflowing into the $p_1 = 2$ digit band.
+The defect $\Delta_b(n) = \widetilde{\Phi}_b(n) - \Phi_b(n)$ vanishes if and only if $n$ is squarefree.
+\end{remark}
+
+\begin{proposition}[Optimal anti-additivity gap on coprime sums]\label{thm:anti-additivity}
+For every base $b \ge 2$ put $\kappa_b := 4 b^{-S_1} - \mathcal{C}_b$.
+Then $\kappa_b > b^{-S_1}$ and, for every pair of coprime positive integers $a, c$,
+\[
+\bigl|\Phi_b(a + c) - \Phi_b(a) - \Phi_b(c)\bigr| \;>\; \kappa_b.
+\]
+The constant is optimal: if $p_m \ge 3$ is a prime, $a_m := \prod_{j=2}^{m} p_j$ and $c_m := 2^{e} - a_m$ with $e$ minimal such that $2^e > a_m$, then $\gcd(a_m, c_m) = 1$ and
+\[
+0 \;<\; \bigl|\Phi_b(a_m + c_m) - \Phi_b(a_m) - \Phi_b(c_m)\bigr| - \kappa_b \;<\; b^{-S_m}.
+\]
+In base $10$, $\kappa_{10} = 0.16428886828\ldots$.
+\end{proposition}
+
+\begin{proof}
+By Theorem~\ref{thm:valuation}(1) with $k = 1$, $\kappa_b = 2 b^{-S_1} - \sum_{j \ge 2} p_j b^{-S_j} > b^{-S_1}$.
+Write $D := \Phi_b(a+c) - \Phi_b(a) - \Phi_b(c)$; since $\gcd(a, c) = 1$, $\Phi_b(a) + \Phi_b(c) = \Phi_b(ac)$.
+If $a$ and $c$ are both odd, then $2 \mid a + c$ and $2 \nmid ac$, so $\Phi_b(a+c) \ge 2 b^{-S_1}$ while $\Phi_b(ac) < \mathcal{C}_b - 2 b^{-S_1}$, the last inequality being strict because $\Phi_b(ac)$ is a finite sum; hence $D > \kappa_b$.
+If exactly one of $a, c$ is even, then $\Phi_b(ac) \ge 2 b^{-S_1}$ and $\Phi_b(a+c) < \mathcal{C}_b - 2 b^{-S_1}$, hence $-D > \kappa_b$.
+For optimality, $a_m$ is odd, so $c_m$ is odd and $\gcd(a_m, c_m) = \gcd(a_m, 2^e) = 1$; moreover $\Phi_b(a_m + c_m) = \Phi_b(2^e) = 2 b^{-S_1}$ and $p_2, \dots, p_m$ divide $a_m c_m$.
+Therefore
+$D - \kappa_b = (\mathcal{C}_b - 2 b^{-S_1}) - \Phi_b(a_m c_m) = \sum_{j > m,\ p_j \nmid c_m} p_j b^{-S_j}$,
+which is positive (only finitely many primes divide $c_m$) and smaller than $b^{-S_m}$ by Theorem~\ref{thm:valuation}(1).
+\end{proof}
+
+\begin{theorem}[Arithmetic Cantor set of Hausdorff dimension zero]\label{thm:cantor}
+Let $K_{\mathcal{C},b} := \Phi_b(\mathcal{P}(\mathbb{P}))$.
+Then $K_{\mathcal{C},b} = \overline{\{\Phi_b(n) : n \in \mathbb{N}\}}$, and $K_{\mathcal{C},b}$ is a compact, totally disconnected, perfect subset of $[0, \mathcal{C}_b]$ with $\min K_{\mathcal{C},b} = 0$, $\max K_{\mathcal{C},b} = \mathcal{C}_b$, and Hausdorff dimension $\dim_H(K_{\mathcal{C},b}) = 0$.
+\end{theorem}
+
+\begin{proof}
+By Theorem~\ref{thm:valuation}(1), $\Phi_b$ is a continuous bijection from the compact Cantor space $\{0,1\}^{\mathbb{N}}$ onto $K_{\mathcal{C},b}$, hence a homeomorphism; in particular $K_{\mathcal{C},b}$ is compact, totally disconnected, and perfect.
+Finite sets are dense in $\{0,1\}^{\mathbb{N}}$ and correspond to the values $\Phi_b(n)$, so $K_{\mathcal{C},b}$ is the closure of $\{\Phi_b(n)\}$.
+For each $k \ge 1$, $K_{\mathcal{C},b}$ is covered by $2^k$ closed cylinder intervals (indexed by $A \cap \{p_1, \dots, p_k\}$), each of diameter at most $b^{-S_k}$.
+Since $L_j \to \infty$, we have $S_k / k \to \infty$.
+Therefore, for any $s > 0$, the $s$-dimensional Hausdorff measure satisfies
+\[
+\mathcal{H}^s(K_{\mathcal{C},b}) \;\le\; \liminf_{k \to \infty} 2^k \cdot b^{-s S_k} \;=\; \liminf_{k \to \infty} \exp\bigl(k \ln 2 - s S_k \ln b\bigr) \;=\; 0.
+\]
+Hence $\dim_H(K_{\mathcal{C},b}) = 0$.
+\end{proof}
+
+\begin{theorem}[Arithmetic devil's staircase]\label{thm:staircase}
+Let $b \ge 2$ and let $(X_j)_{j \ge 1}$ be independent random variables with $\mathbb{P}(X_j = 1) = 1/p_j = 1 - \mathbb{P}(X_j = 0)$.
+For every real $t$ the limit
+\[
+G_b(t) \;:=\; \lim_{N \to \infty} \frac{1}{N} \#\bigl\{1 \le n \le N : \Phi_b(n) \le t\bigr\}
+\]
+exists and equals the distribution function of $X := \sum_{j \ge 1} X_j p_j b^{-S_j}$.
+The function $G_b$ is continuous, singular with respect to Lebesgue measure, and constant on every bounded complementary interval of $K_{\mathcal{C},b}$.
+Moreover, for every $A \subseteq \mathbb{P}$,
+\[
+G_b\bigl(\Phi_b(A)\bigr) \;=\; \sum_{p_j \in A} \Bigl(1 - \frac{1}{p_j}\Bigr) \prod_{i < j} w_i(A),
+\qquad
+w_i(A) := \begin{cases} 1/p_i, & p_i \in A,\\ 1 - 1/p_i, & p_i \notin A. \end{cases}
+\]
+In particular, $G_b \circ \Phi_b$ does not depend on $b$; $G_b(t) = 1/2$ on $[\mathcal{C}_b - 2 b^{-S_1},\, 2 b^{-S_1}]$ and $G_b(t) = 1/3$ on $[\mathcal{C}_b - 2 b^{-S_1} - 3 b^{-S_2},\, 3 b^{-S_2}]$.
+\end{theorem}
+
+\begin{proof}
+For fixed $J$, the pattern $(\mathbf{1}_{p_j \mid n})_{j \le J}$ is periodic in $n$ with period $p_1 \cdots p_J$, and by the Chinese Remainder Theorem each pattern $\varepsilon \in \{0,1\}^J$ occurs with frequency $\mathbb{P}\bigl((X_j)_{j \le J} = \varepsilon\bigr)$.
+Truncating after $J$ primes changes $\Phi_b(n)$ and $X$ by less than $b^{-S_J}$ (Theorem~\ref{thm:valuation}(1)), uniformly; hence the empirical laws of $\Phi_b(n)$, $1 \le n \le N$, converge weakly to the law of $X$.
+For every $A \subseteq \mathbb{P}$, injectivity gives
+$\mathbb{P}(X = \Phi_b(A)) = \prod_{p \in A} p^{-1} \prod_{p \notin A} (1 - p^{-1}) = 0$:
+the first product vanishes if $A$ is infinite, and the second vanishes if $A$ is finite because $\sum_{p} 1/p = \infty$.
+So the law of $X$ has no atoms, and the distribution functions converge at every $t$.
+The law of $X$ is carried by $K_{\mathcal{C},b}$, which has Lebesgue measure $0$ (Theorem~\ref{thm:cantor}); hence $G_b$ is singular and constant on complementary intervals.
+By Theorem~\ref{thm:valuation}(1), $X < \Phi_b(A)$ holds exactly when $(X_j)$ precedes $(\mathbf{1}_{p_j \in A})$ lexicographically, i.e., when at the first index $j$ where they differ one has $X_j = 0$ and $p_j \in A$; summing the probabilities of these disjoint events and using $\mathbb{P}(X = \Phi_b(A)) = 0$ gives the product formula.
+Finally, $K_{\mathcal{C},b}$ has no point strictly between $\Phi_b(\mathbb{P} \setminus \{2\}) = \mathcal{C}_b - 2b^{-S_1}$ and $\Phi_b(\{2\}) = 2b^{-S_1}$, and $G_b(\Phi_b(\{2\})) = 1 - \frac{1}{2} = \frac{1}{2}$; similarly, $G_b(\Phi_b(\{3\})) = (1 - \frac{1}{3})(1 - \frac{1}{2}) = \frac{1}{3}$, and no point of $K_{\mathcal{C},b}$ lies strictly between $\Phi_b(\mathbb{P} \setminus \{2, 3\})$ and $\Phi_b(\{3\})$.
+\end{proof}
+
+\section{Prime-Ratio Transcendence and Engel Gap Seismography}\label{sec:transcendence}
+
+\begin{theorem}[Irrationality, Diophantine measure, and transcendence]\label{thm:transcendence}
+Let $A = \{q_1 < q_2 < \cdots\} \subseteq \mathbb{P}$ be infinite, with $q_k = p_{j_k}$, let $b \ge 2$, and put $\lambda(A) := \limsup_{k \to \infty} q_{k+1}/q_k \in [1, \infty]$.
+\begin{enumerate}
+\item $\Phi_b(A)$ is irrational. Consequently, for an arbitrary $A \subseteq \mathbb{P}$, $\Phi_b(A) \in \mathbb{Q}$ if and only if $A$ is finite.
+\item The irrationality measure satisfies
+\[
+\mu\bigl(\Phi_b(A)\bigr) \;\ge\; \limsup_{k \to \infty} \frac{S_{j_{k+1}-1}}{S_{j_k}} \;=\; \lambda(A).
+\]
+\item If $\lambda(A) > 1$, then $\Phi_b(A)$ is transcendental.
+\item If $\lambda(A) = \infty$, then $\Phi_b(A)$ is a Liouville number.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) If $A$ is finite, $\Phi_b(A)$ is a finite sum of rationals.
+Let $A$ be infinite and suppose that $\Phi_b(A) \in \mathbb{Q}$.
+Its base-$b$ expansion is then eventually periodic, with some period $T \ge 1$, and it is not eventually zero, since every $q_k$ contributes a nonzero leading digit.
+We show that the expansion contains $T$ consecutive zeros beyond any prescribed position; this forces the periodic part to vanish, a contradiction.
+If $\mathbb{P} \setminus A$ is infinite, then for each $p_j \notin A$ the digit block $\{S_{j-1}+1, \dots, S_j\}$ is zero and has length $L_j \to \infty$.
+If $\mathbb{P} \setminus A$ is finite, Dirichlet's theorem on primes in arithmetic progressions provides infinitely many primes $p \equiv 1 \pmod{b^{T+1}}$, all but finitely many of them in $A$; the base-$b$ representation of such a $p > b^{T+1}$ ends with $T$ zeros followed by the digit $1$.
+
+(2) Let $r_k = N_k / b^{S_{j_k}} = \Phi_b(\{q_1, \dots, q_k\})$.
+By Theorem~\ref{thm:valuation}(1),
+\[
+0 \;<\; \Phi_b(A) - \frac{N_k}{b^{S_{j_k}}} \;=\; \sum_{m > k} q_m b^{-S_{j_m}} \;<\; b^{-S_{j_{k+1}-1}} \;=\; \bigl(b^{S_{j_k}}\bigr)^{-S_{j_{k+1}-1}/S_{j_k}}.
+\]
+The $r_k$ are pairwise distinct and, after reduction, have denominators at most $b^{S_{j_k}}$; hence $\mu(\Phi_b(A)) \ge \limsup_{k \to \infty} S_{j_{k+1}-1}/S_{j_k}$.
+To identify this limit superior, note that
+\[
+S_{\pi(x)} = \sum_{p \le x} (\lfloor \log_b p \rfloor + 1) = \frac{\vartheta(x)}{\ln b} + O(\pi(x)),
+\]
+where $\vartheta(x) = \sum_{p \le x} \ln p \sim x$ by the Prime Number Theorem and $\pi(x) = o(x)$.
+Thus $S_{j_k} \sim q_k / \ln b$ and $S_{j_{k+1}-1} = S_{j_{k+1}} - L_{j_{k+1}} \sim q_{k+1} / \ln b$, giving $S_{j_{k+1}-1}/S_{j_k} = (1 + o(1))\, q_{k+1}/q_k$.
+
+(3) Ridout's theorem~\cite{Ri57}, applied to rational approximations whose denominators are composed of the primes dividing $b$, implies: if $\xi$ is an irrational algebraic number and $\varepsilon > 0$, then $|\xi - m/b^n| < b^{-(1+\varepsilon)n}$ has only finitely many solutions $(m, n) \in \mathbb{Z} \times \mathbb{N}$.
+If $\lambda(A) > 1 + \varepsilon$, part~(2) yields infinitely many $k$ with $S_{j_{k+1}-1} > (1 + \varepsilon) S_{j_k}$, and for these $k$ the pairwise distinct fractions $r_k = N_k/b^{S_{j_k}}$ satisfy $|\Phi_b(A) - r_k| < b^{-(1+\varepsilon) S_{j_k}}$.
+Since $\Phi_b(A)$ is irrational by part~(1), it is not algebraic.
+
+(4) If $\lambda(A) = \infty$, part~(2) gives $\mu(\Phi_b(A)) = \infty$; together with~(1), $\Phi_b(A)$ is a Liouville number.
+\end{proof}
+
+\begin{corollary}[Mersenne and Fermat dichotomies]\label{cor:mersenne-fermat}
+Let $\mathbb{M}$ and $\mathbb{F}$ denote the sets of Mersenne primes $2^e - 1$ and Fermat primes $2^{2^m} + 1$, and let $b \ge 2$.
+Then $\Phi_b(\mathbb{M})$ is rational if $\mathbb{M}$ is finite and transcendental otherwise, and $\Phi_b(\mathbb{F})$ is rational if $\mathbb{F}$ is finite and a Liouville number otherwise.
+\end{corollary}
+
+\begin{proof}
+If $2^e - 1 < 2^{e'} - 1$ are Mersenne primes with $e \ge 3$, then $e < e'$ are odd primes, so $e' \ge e + 2$ and $(2^{e'} - 1)/(2^e - 1) > 2^{e' - e} \ge 4$; thus $\lambda(\mathbb{M}) \ge 4$ when $\mathbb{M}$ is infinite.
+If $F_m < F_{m'}$ are Fermat primes, then $F_{m'}/F_m \ge F_{m+1}/F_m > 2^{2^m} - 1$, so $\lambda(\mathbb{F}) = \infty$ when $\mathbb{F}$ is infinite.
+Apply Theorem~\ref{thm:transcendence}.
+\end{proof}
+
+\begin{remark}\label{rem:ridout-examples}
+Ridout's theorem is essential in Theorem~\ref{thm:transcendence}(3): for $A := \{\text{least prime} \ge 2^k : k \ge 1\}$, Bertrand's postulate gives $2^k \le q_k < 2^{k+1}$, hence $q_{k+2}/q_k \ge 2$ and $\lambda(A) \ge \sqrt{2}$ (indeed $\lambda(A) = 2$ by the Prime Number Theorem).
+Part~(2) then only gives $\mu(\Phi_b(A)) \ge 2$, which Roth's theorem~\cite{Ro55} cannot exploit, while part~(3) shows that $\Phi_b(A)$ is transcendental in every base.
+When $q_{k+1}/q_k \to 1$ (for instance $A = \mathbb{P}$, or $A$ a set of primes in a fixed residue class), Theorem~\ref{thm:transcendence} yields irrationality only; in particular it says nothing about the transcendence of $\mathcal{C}_b$.
+\end{remark}
+
+Recall that the Engel expansion $[a_1, a_2, \dots]$ of $x \in (0, 1)$ is generated by $x_0 = x$, $a_i = \lceil 1/x_{i-1} \rceil$, $x_i = a_i x_{i-1} - 1$, and terminates at the first $i$ with $x_i = 0$; it is finite exactly for rational $x$, and $2 \le a_1 \le a_2 \le \cdots$.
+
+\begin{theorem}[Engel stability radius and gap seismograph]\label{thm:seismograph}
+Let $r \in \mathbb{Q} \cap (0, 1)$ have Engel expansion $[a_1, \dots, a_m]$ with remainders $x_1, \dots, x_m = 0$, put $P_i := a_1 \cdots a_i$, and define the \emph{Engel stability radius}
+\[
+\varrho(r) \;:=\; \min_{1 \le i \le m} \frac{1 - (a_i - 1)\, x_i}{(a_i - 1)\, P_i} \;>\; 0.
+\]
+For every $\delta \in (0, \varrho(r))$, the Engel expansion of $r + \delta$ begins with $a_1, \dots, a_m$, its $m$-th remainder equals $P_m \delta$, and $a_{m+1}(r + \delta) = \lceil 1/(P_m \delta) \rceil$.
+In particular, let $A \subseteq \mathbb{P}$ be infinite, $r_k := \Phi_b(\{q_1, \dots, q_k\})$ with Engel data as above, and $S' := S_{j_{k+1}-1}$.
+If $b^{-S'} \le \varrho(r_k)$, then the Engel expansion of $\Phi_b(A)$ begins with that of $r_k$ and
+\[
+\frac{b^{S'}}{P_m} \;<\; a_{m+1}\bigl(\Phi_b(A)\bigr) \;=\; \left\lceil \frac{1}{P_m\, (\Phi_b(A) - r_k)} \right\rceil \;\le\; \left\lceil \frac{b^{S'+1}}{P_m} \right\rceil.
+\]
+\end{theorem}
+
+\begin{proof}
+Positivity of $\varrho(r)$: the term $i = m$ equals $1/((a_m - 1) P_m)$, and for $i < m$ we have $x_i < 1/(a_{i+1} - 1) \le 1/(a_i - 1)$.
+Assume inductively that $r + \delta$ has Engel digits $a_1, \dots, a_{i-1}$ and remainder $x_{i-1} + P_{i-1}\delta$ (true for $i = 1$ with $P_0 := 1$).
+Its next digit equals $a_i$ if and only if $1/a_i \le x_{i-1} + P_{i-1}\delta < 1/(a_i - 1)$.
+The lower bound holds because $x_{i-1} \ge 1/a_i$; since $x_{i-1} = (1 + x_i)/a_i$, the upper bound is equivalent to $\delta < (1 - (a_i - 1)x_i)/((a_i - 1)P_i)$, which holds for $\delta < \varrho(r)$.
+The new remainder is $a_i(x_{i-1} + P_{i-1}\delta) - 1 = x_i + P_i \delta$.
+At $i = m$ the remainder is $P_m \delta > 0$, so $a_{m+1} = \lceil 1/(P_m\delta) \rceil$.
+For the second statement, $\delta_k := \Phi_b(A) - r_k$ satisfies $\delta_k < b^{-S'}$ by Theorem~\ref{thm:valuation}(1) and $\delta_k \ge q_{k+1} b^{-S_{j_{k+1}}} \ge b^{-S'-1}$ because $q_{k+1} \ge b^{L_{j_{k+1}} - 1}$.
+\end{proof}
+
+Since $r_k$ has denominator dividing $b^{S_{j_k}}$, the hypothesis $b^{-S'} \le \varrho(r_k)$ is a finite, exactly checkable condition: Theorem~\ref{thm:seismograph} applies whenever the zero gap preceding $q_{k+1}$ is long compared with the Engel product $P_m$ of the prefix.
+For the Fermat primes $\mathbb{F}$ in base~$10$, the prefix $r_3 = \Phi_{10}(\{3, 5, 17\}) = 0.0350000017$ has an exact $11$-term Engel expansion ending in $a_{11} = 3\,125\,000$; the next Fermat prime $257 = p_{55}$ follows a zero gap ending at $S_{54} = 133$, the exact computation gives $\varrho(r_3) > 10^{-133}$, and $a_{12}(\Phi_{10}(\mathbb{F})) \approx 2.8299 \times 10^{88}$ is an $89$-digit integer (these Engel digits do not depend on the Fermat primes beyond $65537$, if any).
+Similarly, for Reyssat's $abc$ triple $2 + 3^{10}\cdot 109 = 23^5$, the rational number $\Phi_{10}(2 \cdot 3^{10} \cdot 109 \cdot 23^5) = \Phi_{10}(\{2, 3, 23, 109\})$ has an Engel expansion of length $20$; the theorem applies at both zero gaps ($S = 2 \to 14 \to 58$), producing the jump from $[5, 7, 20]$ to $a_4 = 6\,211\,180\,125$ and then $a_6 \approx 2.6376 \times 10^{33}$.
+
+\section{Dirichlet Factorization, Ramanujan Spectrum, and Hyperuniformity}\label{sec:spectral}
+
+\begin{theorem}[Dirichlet series, analytic continuation, and zero-free half-plane]\label{thm:dirichlet}
+For any base $b \ge 2$ and $\operatorname{Re}(s) > 1$,
+\[
+D_{\Phi,b}(s) \;:=\; \sum_{n=1}^{\infty} \frac{\Phi_b(n)}{n^s} \;=\; \zeta(s) \, F_b(s),
+\qquad
+F_b(s) \;:=\; \sum_{j=1}^{\infty} p_j^{1-s} \, b^{-S_j}.
+\]
+The series $F_b(s)$ converges uniformly on compact subsets of $\mathbb{C}$ and defines an entire function. Moreover:
+\begin{enumerate}
+\item $D_{\Phi,b}(s)$ continues meromorphically to $\mathbb{C}$ with a unique simple pole at $s = 1$ of residue $\mathcal{L}_b := F_b(1) = \sum_{j=1}^{\infty} b^{-S_j}$, and evaluates at $s = 0$ to
+\[
+D_{\Phi,b}(0) \;=\; \zeta(0) F_b(0) \;=\; -\frac{1}{2}\,\mathcal{C}_b.
+\]
+\item For every $b \ge 2$ and every $s$ with $\sigma = \operatorname{Re}(s) \ge 0$, $|F_b(s)| > 2^{-\sigma} b^{-S_1} > 0$; moreover $F_b(\sigma) > 0$ for all $\sigma \in \mathbb{R}$.
+Consequently, the zeros of $D_{\Phi,b}(s)$ in the strip $0 \le \operatorname{Re}(s) \le 1$ coincide, with multiplicities, with the non-trivial zeros of $\zeta(s)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Interchanging the absolutely convergent double sum for $\operatorname{Re}(s) > 1$ yields
+\[
+\sum_{n=1}^{\infty} \frac{\Phi_b(n)}{n^s}
+= \sum_{j=1}^{\infty} p_j b^{-S_j} \sum_{m=1}^{\infty} \frac{1}{(p_j m)^s}
+= \zeta(s) \sum_{j=1}^{\infty} p_j^{1-s} b^{-S_j}.
+\]
+Since $b^{L_i} > p_i \ge i + 1$, we have $b^{S_j} > p_1 \cdots p_j \ge (j+1)!$, and $p_j \le 2^j$; hence for $|s| \le R$, $|p_j^{1-s} b^{-S_j}| \le 2^{(1+R)j}/(j+1)!$, and the Weierstrass test shows that $F_b$ is entire.
+Part~(1) follows from $\Res_{s=1}\zeta(s) = 1$, $\zeta(0) = -1/2$, $F_b(0) = \mathcal{C}_b$, and $F_b(1) > 0$.
+For~(2), let $\sigma = \operatorname{Re}(s) \ge 0$ and $j \ge 2$; since $p_j/2 > 1$ and $1 - \sigma \le 1$, we have $(p_j/2)^{1-\sigma} \le p_j/2$, so
+\[
+\sum_{j \ge 2} \bigl|p_j^{1-s} b^{-S_j}\bigr|
+\;\le\; 2^{-\sigma} \sum_{j \ge 2} p_j b^{-S_j}
+\;<\; 2^{-\sigma} b^{-S_1}
+\;=\; \tfrac{1}{2}\, \bigl|2^{1-s} b^{-S_1}\bigr|
+\]
+by Theorem~\ref{thm:valuation}(1) with $k = 1$.
+The triangle inequality gives $|F_b(s)| > 2^{1-\sigma} b^{-S_1} - 2^{-\sigma} b^{-S_1} = 2^{-\sigma} b^{-S_1}$.
+For real $\sigma$ all terms of $F_b(\sigma)$ are positive.
+The last statement follows because $\zeta$ has no zeros on $\operatorname{Re}(s) \in \{0, 1\}$ and its trivial zeros lie at negative even integers.
+\end{proof}
+
+\begin{remark}[Dominance threshold]\label{rem:sigma0}
+Let $f_b(t) := \sum_{j \ge 2} (p_j/2)^t\, b^{S_1 - S_j}$.
+Then $f_b$ is continuous and strictly increasing on $\mathbb{R}$, $f_b(1) < 1/2$ by Theorem~\ref{thm:valuation}(1), and $f_b(t) \to \infty$ as $t \to \infty$; let $t_b > 1$ be the unique solution of $f_b(t_b) = 1$ and put $\sigma_0(b) := 1 - t_b < 0$.
+The proof of Theorem~\ref{thm:dirichlet}(2) shows that the first term of $F_b(s)$ dominates the rest, so that $F_b(s) \neq 0$, whenever $\operatorname{Re}(s) > \sigma_0(b)$.
+Exact rational evaluation of $f_b$ at $t \in \frac{1}{100}\mathbb{Z}$ (Section~\ref{sec:repro}) certifies
+$\sigma_0(2) \in (-1.34, -1.33)$, $\sigma_0(3) \in (-2.66, -2.65)$, $\sigma_0(10) \in (-2.93, -2.92)$, and $\sigma_0(16) \in (-3.92, -3.91)$.
+Whether $F_b$ has zeros with $\operatorname{Re}(s) \le \sigma_0(b)$ is not addressed here; in particular, Theorem~\ref{thm:dirichlet} gives no information on the location of the zeros of $\zeta(s)$.
+\end{remark}
+
+Following Torquato and Stillinger~\cite{TS03,To18}, we measure fluctuations of a weighted integer sequence through the variance of its window sums.
+
+\begin{definition}[Class-I hyperuniform sequences]\label{def:hyperuniform}
+A bounded sequence $(f(n))_{n \ge 1}$ with Ces\`aro mean $m_f$ is \emph{Class-I hyperuniform} if, for every $L \ge 1$, the window variance
+\[
+V_f(L) \;:=\; \lim_{N \to \infty} \frac{1}{N} \sum_{x=0}^{N-1} \Bigl(\sum_{n=x+1}^{x+L} f(n) - L\, m_f\Bigr)^2
+\]
+exists, and $\sup_{L \ge 1} V_f(L) < \infty$ (the one-dimensional analogue of number variance growing like the window's surface area).
+\end{definition}
+
+\begin{theorem}[Exact discrepancy and Class-I hyperuniformity]\label{thm:hyperuniform}
+Let $b \ge 2$ and $R_b(L) := \sum_{j=1}^{\infty} (L \bmod p_j)\, b^{-S_j}$.
+\begin{enumerate}
+\item For every integer $L \ge 1$,
+\[
+\sum_{n=1}^{L} \Phi_b(n) \;=\; L \cdot \mathcal{L}_b - R_b(L),
+\qquad
+0 \;<\; R_b(L) \;<\; \mathcal{C}_b - \mathcal{L}_b;
+\]
+in particular, $\Phi_b$ has Ces\`aro mean $\mathcal{L}_b$.
+\item For every $L \ge 1$, with $\rho_j(L) := L \bmod p_j$, the window variance of $\Phi_b$ is
+\[
+V_{\Phi_b}(L) \;=\; \sum_{j=1}^{\infty} \rho_j(L)\,\bigl(p_j - \rho_j(L)\bigr)\, b^{-2S_j} \;\in\; \Bigl(0,\ \frac{1}{4}\sum_{j=1}^{\infty} p_j^2\, b^{-2S_j}\Bigr],
+\]
+so $\Phi_b$ is Class-I hyperuniform in the sense of Definition~\ref{def:hyperuniform}, while $V_{\Phi_b}(L) > 0$ for every $L$.
+\item The sequence $(R_b(L))_{L \ge 1}$ has Ces\`aro mean $\frac{1}{2}(\mathcal{C}_b - \mathcal{L}_b)$ and Ces\`aro variance
+\[
+\sum_{j=1}^{\infty} \frac{p_j^2 - 1}{12}\, b^{-2 S_j}.
+\]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Counting multiples of $p_j$ up to $L$ gives
+\[
+\sum_{n=1}^{L} \Phi_b(n)
+= \sum_{j=1}^{\infty} p_j b^{-S_j} \left\lfloor \frac{L}{p_j} \right\rfloor
+= \sum_{j=1}^{\infty} b^{-S_j} \bigl(L - (L \bmod p_j)\bigr)
+= L \mathcal{L}_b - R_b(L).
+\]
+Since $0 \le L \bmod p_j \le p_j - 1$, with $L \bmod p_j = L \in [1, p_j - 2]$ for every $p_j > L + 1$, we get $0 < R_b(L) < \sum_j (p_j - 1) b^{-S_j} = \mathcal{C}_b - \mathcal{L}_b$.
+
+(2)--(3) For $J \ge 1$ put $\psi_J(x) := \sum_{j \le J} (x \bmod p_j)\, b^{-S_j}$, a function of period $p_1 \cdots p_J$ with $|R_b(x) - \psi_J(x)| < \sum_{j > J} p_j b^{-S_j} < b^{-S_J}$ for all $x \ge 0$.
+Over one period, the residues $(x \bmod p_j)_{j \le J}$ are independent and uniformly distributed (Chinese Remainder Theorem), so $\psi_J$ has Ces\`aro mean $\sum_{j \le J} \frac{p_j - 1}{2} b^{-S_j}$ and Ces\`aro variance $\sum_{j \le J} \frac{p_j^2 - 1}{12} b^{-2S_j}$.
+By~(1), the window deviation is $\sum_{n=x+1}^{x+L} \Phi_b(n) - L\mathcal{L}_b = R_b(x) - R_b(x + L)$ (with $R_b(0) = 0$).
+For a single prime $p$ and $\rho = L \bmod p$, the difference $(x \bmod p) - ((x + L) \bmod p)$ equals $-\rho$ with frequency $(p - \rho)/p$ and $p - \rho$ with frequency $\rho/p$; it has mean $0$ and mean square $\rho(p - \rho)$.
+By independence across $j \le J$, $\psi_J(x) - \psi_J(x + L)$ has Ces\`aro mean $0$ and Ces\`aro mean square $\sum_{j \le J} \rho_j(L)(p_j - \rho_j(L)) b^{-2S_j}$.
+All functions involved are bounded and converge uniformly as $J \to \infty$, so their Ces\`aro means and mean squares converge, which proves~(2) and~(3).
+Positivity in~(2) comes from the primes $p_j > L$, for which $\rho_j(L) = L$, and the upper bound from $\rho(p - \rho) \le p^2/4$.
+\end{proof}
+
+\begin{theorem}[Ramanujan-sum expansion and autocovariance]\label{thm:ramanujan}
+Let $c_q$ denote the Ramanujan sum,
+\[
+c_q(n) \;:=\; \sum_{\substack{1 \le r \le q\\ \gcd(r, q) = 1}} e^{2\pi i r n / q}.
+\]
+For every $n \ge 1$ and every base $b \ge 2$,
+\[
+\Phi_b(n) \;=\; \mathcal{L}_b + \sum_{j=1}^{\infty} b^{-S_j} \, c_{p_j}(n),
+\]
+the series converging absolutely and uniformly in $n$.
+Consequently, $\Phi_b$ is limit-periodic: its Fourier--Bohr coefficients equal $\mathcal{L}_b$ at frequency $0$, $b^{-S_j}$ at each frequency $r/p_j$ with $1 \le r < p_j$, and vanish elsewhere (a pure point, Bragg-type spectrum).
+For every lag $h \ge 0$, the Ces\`aro autocovariance is
+\[
+\Cov\bigl(\Phi_b(n), \Phi_b(n+h)\bigr) \;=\; \sum_{j=1}^{\infty} c_{p_j}(h)\, b^{-2 S_j},
+\qquad
+\Var(\Phi_b) \;=\; \sum_{j=1}^{\infty} (p_j - 1)\, b^{-2 S_j}.
+\]
+\end{theorem}
+
+\begin{proof}
+For prime $p_j$, $c_{p_j}(n) = p_j - 1$ if $p_j \mid n$ and $c_{p_j}(n) = -1$ if $p_j \nmid n$.
+Thus $1 + c_{p_j}(n) = p_j \mathbf{1}_{p_j \mid n}$, and multiplying by $b^{-S_j}$ and summing over $j \ge 1$ yields $\mathcal{L}_b + \sum_{j \ge 1} b^{-S_j} c_{p_j}(n) = \Phi_b(n)$; the series is dominated by $\sum_j (p_j - 1) b^{-S_j} < \infty$.
+The partial sums over $j \le J$ are periodic in $n$ with period $p_1 \cdots p_J$ and converge uniformly, so $\Phi_b$ is limit-periodic and its Fourier--Bohr coefficients may be computed term by term; writing $c_p(n) = \sum_{r=1}^{p-1} e^{2\pi i r n/p}$ gives the stated coefficients, the frequencies $r/p_j$ (mod $1$) being pairwise distinct.
+The autocovariance follows from uniform convergence and the orthogonality relations
+\[
+\lim_{N \to \infty} \frac{1}{N} \sum_{n=1}^{N} c_{p_j}(n)\, c_{p_k}(n+h) \;=\; \delta_{jk}\, c_{p_j}(h),
+\]
+with $c_{p_j}(0) = p_j - 1$: for $j \ne k$ the two factors are independent with mean zero, and for $j = k$ the average over one period equals $\sum_{s=1}^{p_j - 1} e^{2\pi i s h/p_j} = c_{p_j}(h)$.
+\end{proof}
+
+\section{Closed-Form Expansions of \texorpdfstring{$\mathcal{L}_b$}{L\_b} and the Infinite Borwein Integral}\label{sec:Lb}
+
+For $x \in (0, 1)$ we use the following digit maps; for irrational $x$, which is the only case needed below, they generate infinite expansions and the usual boundary conventions agree.
+\begin{itemize}
+\item Engel: $a = \lceil 1/x \rceil$, $x \mapsto a x - 1$, so that $x = \sum_{j \ge 1} (a_1 \cdots a_j)^{-1}$.
+\item Pierce: $q = \lfloor 1/x \rfloor$, $x \mapsto 1 - q x$, so that $x = \frac{1}{q_1} - \frac{1}{q_1 q_2} + \frac{1}{q_1 q_2 q_3} - \cdots$.
+\item L\"uroth: $d = \lceil 1/x \rceil$, $x \mapsto d(d-1)x - (d-1)$, so that $x = \frac{1}{d_1} + \sum_{n \ge 2} \bigl(d_n \prod_{i < n} d_i(d_i - 1)\bigr)^{-1}$.
+\item Regular continued fraction: $x = [0; a_1, a_2, \dots]$.
+\end{itemize}
+For $b \ge 3$ let $k_d := \pi(b^d - 1) - \pi(b^{d-1} - 1)$ be the number of primes with exactly $d$ base-$b$ digits ($d = 1, 2, 3$), and define
+\begin{gather*}
+\Pi_b := (b+1)\, b^{k_1 - 1},
+\qquad
+M_b := \frac{\Pi_b - 2}{b - 1},
+\qquad
+Q_b := \frac{\Pi_b}{b},
+\qquad
+\ell_b := \lfloor \log_2 Q_b \rfloor,
+\\
+N_b := \left\lfloor \frac{(b^2 + b + 1)\, b^{2k_2 - k_1}}{b^2 - 1} \right\rfloor.
+\end{gather*}
+Since $b \equiv 1 \pmod{b-1}$, $\Pi_b \equiv 2 \pmod{b-1}$ and $M_b = \lfloor (\Pi_b - 1)/(b - 1) \rfloor$ is an integer.
+For example, $b = 10$ gives $k_1 = 4$, $k_2 = 21$, $\Pi_{10} = 11\,000$, $M_{10} = 1222$, a $39$-digit $N_{10} = \lfloor 111 \cdot 10^{38}/99 \rfloor$, $Q_{10} = 1100$, and $\ell_{10} = 10$.
+
+\begin{lemma}[Digit-class prime counts]\label{lem:prime-counts}
+For every $b \ge 3$ we have $k_1 \ge 1$, $k_2 \ge k_1$, and $3k_3 \ge 2k_2 + 1$.
+\end{lemma}
+
+\begin{proof}
+Clearly $k_1 \ge 1$ because $2 \le b - 1$.
+For $3 \le b \le 17$ the two inequalities can be read off Table~\ref{tab:prime-counts}, which the script of Section~\ref{sec:repro} recomputes.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l*{15}{r}@{}}
+\toprule
+$b$ & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 & 16 & 17\\
+\midrule
+$k_1$ & 1 & 2 & 2 & 3 & 3 & 4 & 4 & 4 & 4 & 5 & 5 & 6 & 6 & 6 & 6\\
+$k_2$ & 3 & 4 & 7 & 8 & 12 & 14 & 18 & 21 & 26 & 29 & 34 & 38 & 42 & 48 & 55\\
+$k_3$ & 5 & 12 & 21 & 36 & 53 & 79 & 107 & 143 & 187 & 235 & 288 & 356 & 428 & 510 & 595\\
+\bottomrule
+\end{tabular}
+\caption{The numbers $k_d$ of primes with exactly $d$ base-$b$ digits, for $3 \le b \le 17$.}
+\label{tab:prime-counts}
+\end{table}
+
+Let $b \ge 18$. We use $\pi(n) \le (n+1)/2$ for $n \ge 1$, the bound $\pi(x) > x/\ln x$ for $x \ge 17$~\cite{RS62}, and $\ln(b^d - 1) < d \ln b$. Then
+\begin{align*}
+k_2 - k_1 &= \pi(b^2-1) - 2\pi(b-1) \;>\; \frac{b^2 - 1}{2 \ln b} - b,\\
+3k_3 - 2k_2 - 1 &= 3\pi(b^3-1) - 5\pi(b^2-1) + 2\pi(b-1) - 1 \;>\; \frac{b^3 - 1}{\ln b} - \frac{5b^2}{2} - 1,
+\end{align*}
+and both right-hand sides are positive because $b/\ln b \ge 6$ for $b \ge 18$.
+\end{proof}
+
+\begin{lemma}[Master remainder]\label{lem:master}
+Let $b \ge 3$, $u_b := 1 - (b-1)\mathcal{L}_b$, and $\beta_b := \frac{b^2}{(b+1)(b^2+b+1)}$.
+Then $u_b = 1/\Pi_b + \theta_b$ with
+\[
+b^{-k_1 - 2k_2}\, \beta_b \;<\; \theta_b \;<\; b^{-k_1 - 2k_2} \Bigl(\beta_b + \frac{b^{-3k_3}}{b^2 + b + 1}\Bigr) \;<\; \frac{b^{-k_1 - 2k_2}}{b + 1}.
+\]
+\end{lemma}
+
+\begin{proof}
+We have $S_j = j$ for $j \le k_1$ and $S_{k_1 + i} = k_1 + 2i$ for $i \le k_2$; put $s_i := S_{k_1+k_2+i} - S_{k_1+k_2}$ and $\tau_b := \sum_{i \ge 1} b^{-s_i}$, so that
+\[
+\mathcal{L}_b = \frac{1 - b^{-k_1}}{b - 1} + b^{-k_1} \frac{1 - b^{-2k_2}}{b^2 - 1} + b^{-k_1 - 2k_2}\, \tau_b.
+\]
+Here $s_i = 3i$ for $i \le k_3$ and $s_i \ge 3k_3 + 4(i - k_3)$ for $i > k_3$, whence
+\[
+\frac{1 - b^{-3k_3}}{b^3 - 1} \;<\; \tau_b \;\le\; \frac{1 - b^{-3k_3}}{b^3 - 1} + \frac{b^{-3k_3}}{b^4 - 1} \;<\; \frac{1}{b^3 - 1}.
+\]
+Multiplying the decomposition by $b - 1$ and subtracting from $1$ gives
+\[
+u_b = \frac{b^{1-k_1}}{b+1} + b^{-k_1 - 2k_2} \Bigl(\frac{1}{b+1} - (b - 1)\tau_b\Bigr),
+\qquad \frac{b^{1-k_1}}{b+1} = \frac{1}{\Pi_b},
+\]
+and the bounds on $\tau_b$ yield the claim, because $\frac{1}{b+1} - \frac{b-1}{b^3 - 1} = \beta_b$ and $\frac{b-1}{b^3-1} = \frac{1}{b^2+b+1}$.
+\end{proof}
+
+\begin{theorem}[Expansions of $\mathcal{L}_b$ governed by $\pi(b^d)$]\label{thm:Lb-expansions}
+Let $\mathcal{L}_b = \sum_{j=1}^{\infty} b^{-S_j}$.
+\begin{enumerate}
+\item \textbf{Engel ($b \ge 2$):} $a_j(\mathcal{L}_b) = b^{L_j}$ for every $j \ge 1$. Thus the Engel expansion of $\mathcal{L}_b$ consists of $b^d$ repeated $\pi(b^d - 1) - \pi(b^{d-1} - 1)$ times for $d = 1, 2, \dots$, and $\mathcal{L}_b$ is irrational.
+\item \textbf{Pierce ($b \ge 3$):} the Pierce expansion of $\mathcal{L}_b$ begins $[b - 1,\ \Pi_b - 1,\ \Pi_b,\ \dots]$.
+\item \textbf{Continued fraction ($b \ge 3$):} $\mathcal{L}_b = [0;\ b - 1,\ M_b,\ b - 1,\ N_b,\ a_5,\ a_6,\ \dots]$; for $b \ge 6$,
+\[
+(a_5, a_6) = \begin{cases} (b^2 - 2,\ 1) & \text{if } k_1 = \pi(b-1) \text{ is even},\\ (b - 1,\ 1) & \text{if } k_1 \text{ is odd.} \end{cases}
+\]
+\item \textbf{L\"uroth ($b \ge 4$):} $d_1(\mathcal{L}_b) = b$, $d_2 = \cdots = d_{\ell_b + 1} = 2$, and $d_{\ell_b + 2} \ge 3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Write $\mathcal{L}_b = \sum_{j \ge 1} (a_1 \cdots a_j)^{-1}$ with $a_j := b^{L_j}$; the sequence $(a_j)$ is non-decreasing, $a_1 \ge 2$, and not eventually constant because $L_j \to \infty$.
+For such a series, $x = (1 + x')/a_1$ with $x' := \sum_{j \ge 2} (a_2 \cdots a_j)^{-1} \le 1/(a_2 - 1) \le 1/(a_1 - 1)$, and equality throughout would force $a_j = a_1$ for all $j$; hence $1/a_1 \le x < 1/(a_1 - 1)$, the Engel algorithm returns $a_1$ and maps $x$ to $x'$, and induction gives $a_j(\mathcal{L}_b) = b^{L_j}$.
+Infinite Engel expansions characterize irrational numbers~\cite{Ga76}.
+
+For~(2)--(4) let $b \ge 3$ and abbreviate $u := u_b$, $\theta := \theta_b$, $\Pi := \Pi_b$.
+By Lemmas~\ref{lem:prime-counts} and~\ref{lem:master} ($k_2 \ge k_1$),
+\begin{equation}\label{eq:theta-bounds}
+\Pi \theta < b^{-1-2k_2},
+\qquad
+\Pi^2 \theta < \frac{b + 1}{b^{k_1 + 2}} < \frac{1}{b},
+\qquad
+\Pi^3 \theta < \frac{(b+1)^2}{b^3} < 1.
+\end{equation}
+Put $\xi := \Pi^2\theta/(1 + \Pi\theta)$; then $1/u = \Pi/(1 + \Pi\theta) = \Pi - \xi$, $0 < \xi < 1/b$, and $\Pi\xi < 1$.
+Finally, $1/b < \mathcal{L}_b < 1/(b-1)$, because $S_1 = 1$ and $S_j \ge j$ with strict inequality for $j > k_1$.
+
+(2) $q_1 = \lfloor 1/\mathcal{L}_b \rfloor = b - 1$ and the first remainder is $1 - (b-1)\mathcal{L}_b = u$.
+Next $q_2 = \lfloor \Pi - \xi \rfloor = \Pi - 1$, with remainder $1 - (\Pi - 1)u = (1 - \xi)/(\Pi - \xi)$, whose reciprocal is $\Pi + (\Pi - 1)\xi/(1 - \xi) \in [\Pi, \Pi + 1)$ since $\Pi\xi < 1$; so $q_3 = \Pi$.
+
+(3) $a_1 = b - 1$, and $\mathcal{L}_b = (1 - u)/(b - 1)$ gives the complete quotient
+$y_2 = \mathcal{L}_b/u = (1/u - 1)/(b - 1) = (\Pi - 1 - \xi)/(b - 1) = M_b + (1 - \xi)/(b - 1)$,
+because $\Pi - 1 = (b-1)M_b + 1$. Hence $a_2 = M_b$, $y_3 = (b - 1)/(1 - \xi) \in (b - 1, b)$, $a_3 = b - 1$, and
+\[
+y_4 = \frac{1 - \xi}{(b - 1)\xi} = \frac{1}{b - 1}\Bigl(\frac{1}{\Pi^2 \theta} + \frac{1}{\Pi} - 1\Bigr).
+\]
+Write $\theta = \theta^{0}(1 + \eta)$ with $\theta^{0} := b^{-k_1-2k_2}\beta_b$; Lemma~\ref{lem:master} gives $0 < \eta < \eta_b := b^{-3k_3}(b+1)/b^2$.
+A direct computation gives $1/(\Pi^2\theta^0) = Y_b := (b^2 + b + 1)\, b^{m}/(b + 1)$ with $m := 2k_2 - k_1 \equiv k_1 \pmod 2$.
+As $b^2 \equiv 1 \pmod{b^2 - 1}$, we have $(b^2 + b + 1) b^m \equiv r_b \pmod{b^2 - 1}$ with $r_b := b + 2$ if $k_1$ is even and $r_b := 2b + 1$ if $k_1$ is odd, and $0 < r_b < b^2 - 1$.
+Hence $Y_b/(b-1) = N_b + r_b/(b^2 - 1)$ and, using $(b+1)/\Pi = b^{1-k_1}$,
+\[
+y_4 = N_b + \nu_b - \varepsilon,
+\qquad
+\nu_b := \frac{r_b - b - 1 + b^{1-k_1}}{b^2 - 1},
+\qquad
+\varepsilon := \frac{Y_b\, \eta}{(1 + \eta)(b - 1)}.
+\]
+By Lemma~\ref{lem:prime-counts}, $m - 3k_3 - 2 \le -k_1 - 3$, so
+$0 < \varepsilon < Y_b \eta_b/(b - 1) \le (b^2 + b + 1)/((b - 1) b^{k_1 + 3})$, and therefore
+\begin{equation}\label{eq:gamma}
+0 \;<\; \gamma := b^{1 - k_1} - (b^2 - 1)\varepsilon \;<\; b^{1-k_1},
+\end{equation}
+because $(b + 1)(b^2 + b + 1) < b^4$.
+Now $\nu_b - \varepsilon = (1 + \gamma)/(b^2 - 1)$ if $k_1$ is even and $(b + \gamma)/(b^2 - 1)$ if $k_1$ is odd; in both cases $0 < \nu_b - \varepsilon < 1$, so $a_4 = N_b$.
+
+Let $b \ge 6$, so that $k_1 \ge 3$ and $\gamma < b^{-2}$.
+If $k_1$ is even, then $k_1 \ge 4$ and $\gamma < b^{-3}$; hence $y_5 = (b^2 - 1)/(1 + \gamma) \in (b^2 - 2, b^2 - 1)$, $a_5 = b^2 - 2$, and $y_6 = (1 + \gamma)/(1 - (b^2 - 2)\gamma) \in [1, 2)$ because $(2b^2 - 3)\gamma < 1$; so $a_6 = 1$.
+If $k_1$ is odd, then $y_5 = (b^2 - 1)/(b + \gamma) \in (b - 1, b)$, $a_5 = b - 1$, and $y_6 = (b + \gamma)/((b - 1)(1 - \gamma)) \in (1, 2)$ because $(2b - 1)\gamma < b - 2$; so $a_6 = 1$.
+
+(4) Let $b \ge 4$. Then $d_1 = \lceil 1/\mathcal{L}_b \rceil = b$ and the first remainder is $b(b-1)\mathcal{L}_b - (b-1) = 1 - e$ with $e := b u = (1 + \Pi\theta)/Q_b$.
+If $y = 1 - e'$ with $0 < e' \le 1/2$, then $\lceil 1/y \rceil = 2$ and $y \mapsto 2y - 1 = 1 - 2e'$.
+Consequently $d_2 = \cdots = d_{\ell + 1} = 2$ and $d_{\ell + 2} \ge 3$, where $\ell := \max\{r \ge 0 : 2^r e \le 1\} = \lfloor \log_2 (Q_b/(1 + \Pi\theta)) \rfloor$.
+Now $Q_b = (b+1) b^{k_1 - 2}$ is an integer $\ge 5$ (as $k_1 \ge 2$) and not a power of $2$: for even $b$ it has the odd factor $b + 1 > 1$, and for odd $b$ it could only be a power of $2$ if $k_1 = 2$, which forces $b \in \{4, 5\}$, where $b + 1$ is not a power of $2$.
+Hence $Q_b/2^{\ell_b} \ge 1 + 2^{-\ell_b} > 1 + 1/Q_b$, while $\Pi\theta < b^{-1-2k_2} < b^{-k_1} < 1/Q_b$ by~\eqref{eq:theta-bounds}.
+Therefore $2^{\ell_b} < Q_b/(1 + \Pi\theta) < Q_b < 2^{\ell_b + 1}$, and $\ell = \ell_b$.
+\end{proof}
+
+\begin{theorem}[Unbroken infinite Borwein--Copeland--Erd\H{o}s integral]\label{thm:borwein}
+For every integer base $b \ge 2$,
+\[
+\frac{2}{\pi} \int_{0}^{\infty} \prod_{j=1}^{\infty} \sinc\bigl(p_j b^{-S_j} x\bigr)\, dx \;=\; \frac{b^{S_1}}{2} \;=\;
+\begin{cases}
+2 & \text{if } b = 2,\\
+b/2 & \text{if } b \ge 3.
+\end{cases}
+\]
+\end{theorem}
+
+\begin{proof}
+Put $a_j := p_j b^{-S_j}$.
+By the Borwein--Borwein theorem~\cite{BB01}, $\frac{2}{\pi}\int_0^\infty \prod_{j=1}^{N} \sinc(a_j x)\,dx = 1/a_1$ whenever $\sum_{j=2}^{N} a_j \le a_1$.
+By Theorem~\ref{thm:valuation}(1) with $k = 1$, $\sum_{j \ge 2} a_j < b^{-S_1} < 2 b^{-S_1} = a_1$, so this holds for every $N$.
+Since $\sum_j a_j < \infty$, the partial products converge pointwise to the infinite product, and for $N \ge 2$ they are dominated by $|\sinc(a_1 x)\sinc(a_2 x)| \le \min\{1, (a_1 a_2 x^2)^{-1}\} \in L^1(0,\infty)$.
+Dominated convergence yields the value $1/a_1 = b^{S_1}/2$.
+\end{proof}
+
+\begin{remark}[Parametric duality]\label{rem:duality}
+For $\alpha \in \mathbb{R}$ consider the weights $a_j(\alpha) := p_j^{\alpha} b^{-S_j}$.
+The Borwein condition $\sum_{j \ge 2} a_j(\alpha) \le a_1(\alpha)$ is equivalent to $f_b(\alpha) \le 1$ (Remark~\ref{rem:sigma0}), i.e., to $\alpha \le t_b$.
+The same threshold governs the dominance argument for $F_{b,\alpha}(s) := \sum_{j \ge 1} p_j^{\alpha - s} b^{-S_j} = F_b(s + 1 - \alpha)$ on $\operatorname{Re}(s) \ge 0$, which succeeds if and only if $\alpha < t_b$.
+Both criteria therefore switch at $\alpha_c(b) := t_b = 1 - \sigma_0(b)$; for instance $\alpha_c(10) \in (3.92, 3.93)$.
+\end{remark}
+
+\begin{proposition}[Universalized $\mathcal{L}_b^{\mathcal{A}}$ Engel law and infinite Borwein integral]\label{prop:universal-Lb-borwein}
+Let $\mathcal{A} = (q_1 < q_2 < \cdots) \subset \mathbb{Z}_{\ge 1}$ be any strictly increasing sequence of positive integers, and define $L_j^{\mathcal{A}} := \lfloor \log_b(q_j) \rfloor + 1$, $S_j^{\mathcal{A}} := \sum_{i=1}^{j} L_i^{\mathcal{A}}$, and $\mathcal{L}_b^{\mathcal{A}} := \sum_{j=1}^{\infty} b^{-S_j^{\mathcal{A}}}$ for any integer base $b \ge 2$. Then:
+\begin{enumerate}
+\item \textbf{Universal Engel expansion:} $a_j(\mathcal{L}_b^{\mathcal{A}}) = b^{L_j^{\mathcal{A}}}$ for every $j \ge 1$, and $\mathcal{L}_b^{\mathcal{A}}$ is irrational.
+\item \textbf{Universal infinite Borwein integral:} If $q_1 \ge 2$, then the weighted frequencies $a_j^{\mathcal{A}} := q_j b^{-S_j^{\mathcal{A}}}$ satisfy $\sum_{j \ge 2} a_j^{\mathcal{A}} < a_1^{\mathcal{A}}$, so
+\[
+\frac{2}{\pi}\int_{0}^{\infty} \prod_{j=1}^{\infty} \sinc(a_j^{\mathcal{A}} x)\,dx \;=\; \frac{b^{S_1^{\mathcal{A}}}}{q_1}.
+\]
+\end{enumerate}
+In particular, both parts hold for the primes $\mathbb{P}$, the semiprimes ($q_1 = 4$), the highly composite numbers $\mathrm{HCN}_{\ge 2}$ ($q_1 = 2$), and the irreducibles of the decimal ring $\mathbb{Z}[1/10]$ ($q_1 = 3$).
+\end{proposition}
+
+\begin{proof}
+(1) Put $a_j := b^{L_j^{\mathcal{A}}}$. Since $(q_j)$ is strictly increasing and unbounded, $(a_j)$ is non-decreasing, $a_1 \ge b \ge 2$, and $L_j^{\mathcal{A}} \to \infty$ (so $(a_j)$ is not eventually constant). The exact same induction as in Theorem~\ref{thm:Lb-expansions}(1) gives $a_j(\mathcal{L}_b^{\mathcal{A}}) = b^{L_j^{\mathcal{A}}}$ for all $j \ge 1$, and infinite Engel expansions characterize irrationality~\cite{Ga76}.
+
+(2) By definition of $L_j^{\mathcal{A}}$, every term satisfies $q_j < b^{L_j^{\mathcal{A}}}$, i.e., $q_j b^{-L_j^{\mathcal{A}}} < 1$. Since $L_i^{\mathcal{A}} \ge 1$ for every $i$, we have $S_{j-1}^{\mathcal{A}} - S_1^{\mathcal{A}} \ge j - 2$ for all $j \ge 2$. Therefore,
+\[
+\sum_{j=2}^{\infty} q_j b^{-S_j^{\mathcal{A}}}
+\;=\;
+b^{-S_1^{\mathcal{A}}} \sum_{j=2}^{\infty} \bigl(q_j b^{-L_j^{\mathcal{A}}}\bigr) b^{-(S_{j-1}^{\mathcal{A}} - S_1^{\mathcal{A}})}
+\;<\;
+b^{-S_1^{\mathcal{A}}} \sum_{j=2}^{\infty} b^{-(j-2)}
+\;=\;
+\frac{b}{b-1}\, b^{-S_1^{\mathcal{A}}}.
+\]
+For $b \ge 2$ and $q_1 \ge 2$, $\frac{b}{b-1} \le 2 \le q_1$, whence $\sum_{j \ge 2} a_j^{\mathcal{A}} < q_1 b^{-S_1^{\mathcal{A}}} = a_1^{\mathcal{A}}$. Applying~\cite{BB01} to the finite partial products and passing to the limit by dominated convergence as in Theorem~\ref{thm:borwein} gives $1/a_1^{\mathcal{A}} = b^{S_1^{\mathcal{A}}}/q_1$.
+\end{proof}
+
+\begin{proposition}[Primorial radical collapse of highly composite numbers]\label{prop:hcn-primorial-collapse}
+Let $(n_m)_{m \ge 1} = (1, 2, 4, 6, 12, 24, 36, \dots)$ be the sequence of highly composite numbers. For every $m \ge 2$, the prime divisor set of $n_m$ is an initial segment $\{p_1, \dots, p_{k(m)}\}$ of the primes~\cite{Ra15}, so $\operatorname{rad}(n_m) = P_{k(m)}\#$. Consequently, for every integer base $b \ge 2$,
+\[
+\Phi_b(n_m) \;=\; \Phi_b\bigl(P_{k(m)}\#\bigr) \;=\; \sum_{j=1}^{k(m)} p_j b^{-S_j},
+\]
+which is non-decreasing in $m$ (constant on plateaus between prime-support jumps) and converges to $\mathcal{C}_b$ as $m \to \infty$.
+\end{proposition}
+
+\begin{proof}
+By Ramanujan's structural theorem~\cite{Ra15}, the prime exponents $v_{p_j}(n_m)$ of a highly composite number are non-increasing in $j$, so $p_j \mid n_m$ holds if and only if $1 \le j \le k(m)$ for $k(m) := \max\{j : p_j \mid n_m\}$. Hence $\operatorname{rad}(n_m) = \prod_{j=1}^{k(m)} p_j = P_{k(m)}\#$. By Theorem~\ref{thm:valuation}(2), $\Phi_b$ depends only on $\operatorname{rad}(n_m)$, yielding the formula; since $k(m)$ is non-decreasing and unbounded as $m \to \infty$, $\Phi_b(n_m) \to \mathcal{C}_b$.
+\end{proof}
+
+\section{Reproducibility and Verification}\label{sec:repro}
+
+The script \texttt{verify\_radical\_ce.py} uses only Python integers and \texttt{fractions.Fraction}; it contains no floating-point arithmetic.
+It certifies every finite claim of the paper: the base-$10$ examples of Section~1 and the remark after Theorem~\ref{thm:valuation}; the identities of Theorem~\ref{thm:valuation}(2) for $a, c \le 60$ and the tail bound for several bases; Proposition~\ref{thm:anti-additivity} for coprime $a, c \le 60$ ($b \in \{2, 3, 10\}$), its optimality construction for $3 \le m \le 8$, and the enclosure of $\kappa_{10}$; the staircase formula of Theorem~\ref{thm:staircase} for all $2^5$ subsets of $\{2, 3, 5, 7, 11\}$ against exact counts over one period $2310$; the Fermat and Reyssat Engel examples together with the stability-radius hypothesis of Theorem~\ref{thm:seismograph}; the enclosures of Remark~\ref{rem:sigma0} (with explicit tail bounds); the discrepancy identity, the window-variance and moment formulas of Theorem~\ref{thm:hyperuniform} for truncations over full periods; the Ramanujan expansion for $n \le 200$ and its autocovariance; Table~\ref{tab:prime-counts} and Lemma~\ref{lem:prime-counts} for $3 \le b \le 40$; the bounds of Lemma~\ref{lem:master} and the Engel, Pierce, continued-fraction, and L\"uroth laws of Theorem~\ref{thm:Lb-expansions} for $3 \le b \le 40$, from enclosures of $\mathcal{L}_b$ of width $b^{-S_J}$; and the Borwein condition of Theorem~\ref{thm:borwein} for $2 \le b \le 16$, together with the universal $\mathcal{L}_b^{\mathcal{A}}$ Engel and Borwein certificates (semiprimes, $\mathrm{HCN}_{\ge 2}$, and $\mathbb{Z}[1/10]$-irreducibles) of Proposition~\ref{prop:universal-Lb-borwein} and the HCN primorial collapse of Proposition~\ref{prop:hcn-primorial-collapse}.
+The digit laws are computed twice, by the script's own interval maps and by the certified interval routines of the \texttt{ceexp} library on both of its arithmetic backends, which must agree term by term.
+The script runs in a few seconds and compares the SHA-256 digest of the regenerated manifest with \texttt{paper15\_certificates.json}:
+\begin{small}
+\begin{verbatim}
+PYTHONPATH=src python3 \
+  papers/radical-copeland-erdos-embeddings/verify_radical_ce.py
+\end{verbatim}
+\end{small}
+
+\section*{AI Usage Disclosure}
+The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and independent verification checks.
+All mathematical definitions, proofs, and claims were reviewed by the author, who takes full responsibility for the content of this manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{BB01}
+D.~Borwein and J.~M.~Borwein,
+\emph{Some remarkable properties of sinc and related integrals},
+Ramanujan J.\ \textbf{5} (2001), no.~1, 73--89.
+\doi{10.1023/A:1011497229317}
+
+\bibitem{CE46}
+A.~H.~Copeland and P.~Erd\H{o}s,
+\emph{Note on normal numbers},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), no.~10, 857--860.
+\doi{10.1090/S0002-9904-1946-08657-7}
+
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer, Berlin, 1976.
+\doi{10.1007/BFb0081642}
+
+\bibitem{Ra15}
+S.~Ramanujan,
+\emph{Highly composite numbers},
+Proc.\ London Math.\ Soc.\ Ser.~2, XIV (1915), 347--409.
+\doi{10.1112/plms/s2_14.1.347}
+
+\bibitem{Ri57}
+D.~Ridout,
+\emph{Rational approximations to algebraic numbers},
+Mathematika \textbf{4} (1957), no.~2, 125--131.
+\doi{10.1112/S0025579300001182}
+
+\bibitem{Ro55}
+K.~F.~Roth,
+\emph{Rational approximations to algebraic numbers},
+Mathematika \textbf{2} (1955), no.~1, 1--20.
+\doi{10.1112/S0025579300000644}
+
+\bibitem{RS62}
+J.~B.~Rosser and L.~Schoenfeld,
+\emph{Approximate formulas for some functions of prime numbers},
+Illinois J.\ Math.\ \textbf{6} (1962), 64--94.
+\doi{10.1215/ijm/1255631807}
+
+\bibitem{To18}
+S.~Torquato,
+\emph{Hyperuniform states of matter},
+Phys.\ Rep.\ \textbf{745} (2018), 1--95. \doi{10.1016/j.physrep.2018.03.001}
+
+\bibitem{TS03}
+S.~Torquato and F.~H.~Stillinger,
+\emph{Local density fluctuations, hyperuniformity, and order metrics},
+Phys.\ Rev.\ E \textbf{68} (2003), 041113. \doi{10.1103/PhysRevE.68.041113}
+\end{thebibliography}
+
+\end{document}

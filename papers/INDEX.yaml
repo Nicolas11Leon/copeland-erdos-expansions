@@ -1,4 +1,4 @@
-# Canonical index of all 14 companion manuscripts (P1–P14) for `ceexp`.
+# Canonical index of all 17 companion manuscripts (P1–P17) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -125,4 +125,31 @@ papers:
     tex: papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex
     verifier: papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py
     readme: papers/polytope-volumes-borwein-integrals-and-polygon-locking/README.md
+    status: in-qa
+
+  - id: P15
+    bibkey: LP26o
+    title: "Carry-Free Radical Embeddings into the Copeland–Erdős Scale: Arithmetic Cantor Sets, Prime-Ratio Transcendence, and Spectral Hyperuniformity"
+    dir: papers/radical-copeland-erdos-embeddings
+    tex: papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex
+    verifier: papers/radical-copeland-erdos-embeddings/verify_radical_ce.py
+    readme: papers/radical-copeland-erdos-embeddings/README.md
+    status: in-qa
+
+  - id: P16
+    bibkey: LP26p
+    title: "Highly r-Almost-Prime-Divisible Numbers (tau_r-Records), Decimal-Ring Arithmetic in Z[1/b], and Root Carry-Locking Phase Transitions"
+    dir: papers/tau-r-records-and-decimal-rings
+    tex: papers/tau-r-records-and-decimal-rings/tau-r-records-and-decimal-rings.tex
+    verifier: papers/tau-r-records-and-decimal-rings/verify_tau_r_decimal_rings.py
+    readme: papers/tau-r-records-and-decimal-rings/README.md
+    status: in-qa
+
+  - id: P17
+    bibkey: LP26q
+    title: "Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Power-Residue Thermometry"
+    dir: papers/positional-stretching-and-modular-thermometry
+    tex: papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex
+    verifier: papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py
+    readme: papers/positional-stretching-and-modular-thermometry/README.md
     status: in-qa

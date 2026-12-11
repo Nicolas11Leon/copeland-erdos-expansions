@@ -1,0 +1,230 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+  pdftitle={Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Residue Thermometry},
+  pdfauthor={Nicol\'as Le\'on Parra}
+}
+
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades,\\
+Diophantine Liouville Transitions, and\\
+Modular Power-Residue Thermometry}
+\author{Nicol\'as Le\'on Parra}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We introduce a unified family of positional zero-padding concatenation operators $M_g(\mathcal{A})$ sending any sequence of positive integers $\mathcal{A} = (a_k)_{k \ge 1}$ in base $b \ge 2$ to the fractional constant obtained by inserting $g(k)$ zeros between $a_{k-1}$ and $a_k$, together with binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$. First, we prove an infinite closed-form theorem: whenever $b = c r$ ($c, r \ge 2$), $a_k = r^k$, and the gap function $g$ is non-decreasing, the Engel expansion of $M_g((r^k))$ is exactly $e_1 = b/r$ and $e_k = (b/r)\, b^{\,g(k) + L_k - 1}$ for all $k \ge 2$ (certified on $43$ terms for $M_0$ and $M_1$, $33$ for $M_2$, and $11$ for $g(k)=k^2$). Second, we classify the Diophantine transition induced by $M_g$ on irrational digit streams (such as $\sqrt{2} - 1$), proving transcendence by Roth's theorem when $\limsup S_{k+1}/S_k > 2$ and Liouville transcendence when $g(k+1)/g(k) \to \infty$, together with a certified boost of the early continued-fraction quotients of $\sqrt{2}-1$ from $2$ to $39{,}999$. Finally, we evaluate the normalized modular residue thermometer $f_b(n)/n = (b^n \bmod n)/n$ across $10$ arithmetic families, separating exact $P_b$-adic extinction ($0$), prime Fermat collapse ($O(1/\ln N)$), semiprime intermediate density ($\approx 0.23\text{--}0.40$), and near-uniform distribution ($\approx 0.50$) on highly composite and factorial families.
+\end{abstract}
+
+\noindent\textbf{Keywords:} positional concatenation; Engel expansion; continued fractions; Roth theorem; Liouville numbers; modular power residues; IEEE-754 divergence.
+
+\noindent\textbf{2020 Mathematics Subject Classification:} 11A63, 11J68, 11J82, 11A07.
+
+\section{Introduction}
+
+Base-$b$ concatenation constants such as Champernowne's constant and the Copeland--Erd\H{o}s constant~\cite{CE46} are classically studied in their unpadded form $0.a_1 a_2 a_3 \dots$. In earlier work~\cite{LP26sw}, we observed that standard IEEE-754 \texttt{float64} arithmetic diverges early in the Engel and continued-fraction (CF) expansions of concatenation constants.
+
+In this paper we turn positional spacing into a systematic operator $M_g$ parametrized by a zero-gap function $g : \Z_{\ge 2} \to \Z_{\ge 0}$, subsuming classic concatenation ($M_0$, $g \equiv 0$), constant separators ($M_1$, $g \equiv 1$), linear stretching ($M_2$, $g(k) = k$), quadratic/exponential/factorial gaps, and binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$ where a second sequence $\mathcal{B}$ governs the zero gaps. We combine this positional calculus with an orthogonal arithmetic probe—the normalized modular power-residue thermometer $f_b(n)/n := (b^n \bmod n)/n$—across diverse integer families.
+
+\subsection*{Summary of Main Results}
+\begin{enumerate}
+  \item \textbf{Exact Engel Cascade for Stretched Powers $r^k$ (Theorem~\ref{thm:power-cascade}):} For every integer base $b = c r$ ($c, r \ge 2$) and every non-decreasing gap function $g \ge 0$, the stretched constant $M_g((r^k)) = \sum_{k=1}^{\infty} r^k b^{-S_k}$ has the exact infinite Engel expansion $e_1 = b/r$ and $e_k = (b/r)\, b^{g(k) + L_k - 1}$ for all $k \ge 2$, where $L_k = \lfloor \log_b(r^k)\rfloor + 1$.
+  \item \textbf{IEEE-754 Divergence Benchmarks (Proposition~\ref{prop:f64-break}):} Under linear stretching $M_2$, both $(2^k)$ and Tribonacci trigger \texttt{float64} Engel divergence at term $\#4$, while cross-padding $\operatorname{CrossPad}(\mathrm{HCN}, 0^{\mathrm{Fib}})$ breaks \texttt{float64} at $\#5$ with $\max\mathrm{CF} = 137$.
+  \item \textbf{Diophantine Transition Under Stretching (Theorem~\ref{thm:diophantine}):} Stretching a base-$b$ expansion with infinitely many nonzero digits forces $\mu(Y_g) \ge \limsup_{k \to \infty} S_{k+1}/S_k$, yielding transcendence by Roth's theorem for $g(k) = c^k$ (integer $c \ge 3$) and Liouville numbers whenever $g(k+1)/g(k) \to \infty$. On $\sqrt{2}-1$, the early CF maximum jumps along $2 \to 38 \to 399 \to 39{,}999$.
+  \item \textbf{Modular Power-Residue Thermometry (Proposition~\ref{prop:thermometer}):} The empirical mean $\overline{f_b(n)/n}$ cleanly stratifies $P_b$-adic extinction ($2^k$ in even $b$), prime Fermat collapse ($p$), semiprime intermediate scaling, and uniform-like dispersion ($\approx 0.44\text{--}0.57$) on squares, HCNs, factorials, and $\tau_2$-records.
+\end{enumerate}
+
+\section{Positional Stretching Operators and Exact Engel Cascades}
+
+\begin{definition}[Positional Stretching Operator $M_g$]
+Fix an integer base $b \ge 2$, a sequence of positive integers $\mathcal{A} = (a_k)_{k \ge 1}$, and a gap function $g : \Z_{\ge 2} \to \Z_{\ge 0}$. Let $L_k := \lfloor \log_b a_k \rfloor + 1$ be the base-$b$ digit length of $a_k$, and define cumulative digit shifts by
+\[
+  S_1 := L_1, \qquad S_k := S_{k-1} + g(k) + L_k \quad (k \ge 2).
+\]
+When $L_1 = 1$ (or after normalizing by $b^{L_1 - 1}$), the $g$-stretched constant is
+\[
+  M_g(\mathcal{A}) := \sum_{k=1}^{\infty} a_k \, b^{-S_k} \in (0, 1).
+\]
+\end{definition}
+
+Recall that for $x \in (0, 1)$, the Engel greedy map iterates $e_k := \lceil 1 / x_{k-1} \rceil$ and $x_k := e_k x_{k-1} - 1$ starting from $x_0 = x$, giving $x = \sum_{k=1}^{\infty} \prod_{j=1}^k e_j^{-1}$ with $2 \le e_1 \le e_2 \le \dots$~\cite{Ga76}.
+
+\begin{theorem}[Exact Engel Cascade for Stretched Powers]\label{thm:power-cascade}
+Let $b = c r$ with integers $c, r \ge 2$, let $a_k = r^k$ for all $k \ge 1$, and let $g : \Z_{\ge 2} \to \Z_{\ge 0}$ be non-decreasing. Then the Engel expansion of $M_g((r^k))$ is given for every $k \ge 1$ by
+\[
+  e_1 = c = \frac{b}{r}, \qquad e_k = \frac{b}{r}\, b^{\,g(k) + L_k - 1} \qquad (\forall k \ge 2),
+\]
+where $L_k = \lfloor \log_b(r^k) \rfloor + 1$.
+\end{theorem}
+
+\begin{proof}
+Put $S_0 := 0$, $G_k := S_k - S_{k-1}$ (so $G_1 = L_1 = 1$ because $r < b$, and $G_k = g(k) + L_k$ for $k \ge 2$). Since $g$ and $k \mapsto L_k$ are non-decreasing and $G_2 \ge 1 = G_1$, the sequence $(G_k)_{k \ge 1}$ is non-decreasing; moreover $G_k \to \infty$ because $r \ge 2$ forces $L_k \to \infty$.
+
+Define the candidate remainders
+\[
+  x_m := \sum_{t \ge 1} r^{t}\, b^{-(S_{m+t} - S_m)} \qquad (m \ge 0),
+\]
+so that $x_0 = M_g((r^k))$. Since $b^{L_j} > r^j$ we have $r^t b^{-(S_{m+t}-S_m)} \le (r/b)^t$, hence $0 < x_m \le (r/b)/(1 - r/b) = 1/(c-1) \le 1$, and $x_m < 1$ unless $c = 2$ and every digit-length equality is tight, which is excluded because $G_{m+2} \ge 1$ makes the second term of $x_m$ at most $r^2 b^{-2} < r/b$; in all cases $x_m \in (0,1)$.
+
+Fix $m \ge 0$ and let $e := c\, b^{G_{m+1}-1}$. The leading ($t=1$) term of $x_m$ is $r\, b^{-G_{m+1}}$ and $e \cdot r\, b^{-G_{m+1}} = (cr)\, b^{-1} = 1$. Therefore
+\[
+  e\, x_m = 1 + \sum_{t \ge 2} e\, r^{t} b^{-(S_{m+t}-S_m)} = 1 + x_{m+1},
+\]
+because $e\, r^{t} b^{-(S_{m+t}-S_m)} = r^{t-1} b^{-(S_{m+t}-S_{m+1})}$, which is the $(t-1)$-th term of $x_{m+1}$. In particular $e\, x_m > 1$, i.e.\ $1/e < x_m$. It remains to show that $e = \lceil 1/x_m \rceil$, i.e.\ $(e-1)\, x_m < 1$. As $e x_m = 1 + x_{m+1}$, this is equivalent to $x_{m+1} < x_m$, i.e.\ to
+\[
+  (e-1)\, x_{m+1} < 1. \tag{$\ast$}
+\]
+(Indeed $(e-1)x_m<1 \iff e x_m - x_m < 1 \iff x_{m+1} < x_m$, and $x_m = (1+x_{m+1})/e$ turns this into $(e-1)(1+x_{m+1}) < e$, i.e.\ $(e-1)x_{m+1} < 1$.) We expand
+\[
+  e\, x_{m+1} = \sum_{s \ge 1} r^{s-1} \, b^{\,G_{m+1} - \sum_{i=1}^{s} G_{m+1+i}} .
+\]
+\emph{Case A: $G_{m+2} > G_{m+1}$.} Then $G_{m+2} \ge G_{m+1} + 1$ and $G_{m+1+i} \ge G_{m+1} \ge 1$ for $i \ge 2$, so the exponent of the $s$-th term is at most $-s$, giving $e\, x_{m+1} \le \sum_{s \ge 1} r^{s-1} b^{-s} = 1/(b-r) \le 1/2 < 1$, hence $(e-1)x_{m+1} < e\, x_{m+1} < 1$.
+
+\emph{Case B: $G_{m+2} = G_{m+1} =: G$.} The $s=1$ term of $e\,x_{m+1}$ equals $b^{G - G_{m+2}} = 1$, so
+\[
+  e\, x_{m+1} - 1 = \sum_{s \ge 2} r^{s-1} b^{\,G - \sum_{i=1}^{s} G_{m+1+i}}, \qquad
+  x_{m+1} = \sum_{s \ge 2} r^{s-1} b^{-\sum_{i=1}^{s-1} G_{m+1+i}} .
+\]
+The $s$-th terms of these two series have ratio $b^{G - G_{m+1+s}} \le 1$, with strict inequality for all large $s$ since $G_k \to \infty$. Hence $e\,x_{m+1} - 1 < x_{m+1}$, which is exactly $(e-1)x_{m+1} < 1$.
+
+In both cases $(\ast)$ holds, so the $(m+1)$-st Engel quotient of $x_0$ equals $e = c\, b^{G_{m+1}-1}$ and the next remainder is $x_{m+1}$. For $m = 0$ this gives $e_1 = c$, and for $m \ge 1$ it gives $e_{m+1} = (b/r)\, b^{g(m+1) + L_{m+1} - 1}$. By induction the claim holds for every $k$. (The monotonicity $e_k \le e_{k+1}$ required of Engel quotients follows from $G_k \le G_{k+1}$.)
+\end{proof}
+
+\begin{proposition}[IEEE-754 Divergence and Combinatorial Crosses]\label{prop:f64-break}
+The certified \texttt{ceexp} verifier establishes the following \texttt{float64} Engel divergence indices and CF peaks:
+\begin{enumerate}
+  \item For $b = 10$ (non-decreasing $g$), Theorem~\ref{thm:power-cascade} matches every certified prefix across $M_0((2^k))$ ($43/43$ terms), $M_1((2^k))$ ($43/43$), $M_2((2^k))$ ($33/33$: $[5, 500, 5000, 500000, \dots]$), quadratic $g(k)=k^2$ ($11/11$), and the dual factor $M_2((5^k))$ ($24/24$: $[2, 2000, 200000, 2000000, \dots]$).
+  \item Both $M_2((2^k))$ and linearly stretched Tribonacci ($1, 1, 2, 4, 7, 13, \dots$) break IEEE-754 \texttt{float64} Engel at term $\#4$ (with Tribonacci $\max\mathrm{CF} = 444$).
+  \item Cross-padding $\operatorname{CrossPad}(\mathrm{HCN}_{n \ge 2}, 0^{\mathrm{Fib}})$ breaks \texttt{float64} at term $\#5$ with $\max\mathrm{CF} = 137$, while interleaving evens and odds ($2, 1, 4, 3, 6, 5, \dots$) reaches $\max\mathrm{CF} = 126$.
+\end{enumerate}
+\end{proposition}
+
+\section{Diophantine Transitions on Irrational Digit Streams}
+
+\begin{theorem}[Roth and Liouville Transitions Under Positional Stretching]\label{thm:diophantine}
+Let $d_1, d_2, \ldots \in \{0, \dots, b-1\}$ with infinitely many nonzero entries, let $g : \Z_{\ge 2} \to \Z_{\ge 0}$ with $g(j) \to \infty$, and put $S_1 := 1$, $S_j := S_{j-1} + g(j) + 1$ for $j \ge 2$ and
+\[
+  Y_g := \sum_{j=1}^{\infty} d_j\, b^{-S_j} \in (0,1).
+\]
+Then:
+\begin{enumerate}
+  \item $Y_g \notin \Q$, and its irrationality exponent satisfies $\mu(Y_g) \ge \limsup_{k \to \infty} S_{k+1}/S_k$.
+  \item If $\limsup_{k \to \infty} S_{k+1}/S_k > 2$ (for instance $g(k) = c^k$ with an integer $c \ge 3$), then $Y_g$ is transcendental by Roth's theorem~\cite{Ro55}.
+  \item If $g(k+1)/g(k) \to \infty$ (for instance $g(k) = k!$ or $g(k) = 2^{k^2}$), then $\mu(Y_g) = \infty$, so $Y_g$ is a Liouville number.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) The base-$b$ expansion of $Y_g$ has a block of at least $g(j)$ zeros immediately before position $S_j$, for every $j$. Since $g(j) \to \infty$ and infinitely many digits are nonzero, the expansion contains arbitrarily long runs of zeros followed by a nonzero digit, so it is not eventually periodic and $Y_g \notin \Q$.
+
+For the exponent, let $\mathcal{K} := \{k : d_j \ne 0 \text{ for some } j > k\}$, which contains every $k$. Put $p_k/q_k := \sum_{j \le k} d_j b^{-S_j}$ with $q_k = b^{S_k}$. Since $S_j$ is strictly increasing,
+\[
+  0 < Y_g - \frac{p_k}{q_k} = \sum_{j > k} d_j\, b^{-S_j} \le (b-1)\, b^{-S_{k+1}} \sum_{i \ge 0} b^{-i} = b \cdot b^{-S_{k+1}} = b\, q_k^{-S_{k+1}/S_k}.
+\]
+Reducing $p_k/q_k$ to lowest terms $p'/q'$ with $q' \le q_k$ only improves the estimate: $0 < |Y_g - p'/q'| < b\, q'^{-S_{k+1}/S_k}$. Given $\omega < \limsup S_{k+1}/S_k$, since $S_k \to \infty$ we have $b\, q_k^{-S_{k+1}/S_k} < q_k^{-\omega} \le q'^{-\omega}$ for infinitely many $k$, and the denominators $q'$ are unbounded because $Y_g$ is irrational. Hence $\mu(Y_g) \ge \omega$.
+
+(2) Roth's theorem~\cite{Ro55} gives $\mu(\alpha) = 2$ for every irrational algebraic $\alpha$; by (1), $\mu(Y_g) > 2$.
+
+(3) Eventually $g(j) \le g(j+1)/2$, so $S_k \le 2\, g(k) + O(k)$, whereas $g$ grows faster than any exponential, thus $k = o(g(k))$. Therefore $S_{k+1}/S_k \ge g(k+1)/\bigl(2 g(k) + O(k)\bigr) \to \infty$, and (1) yields $\mu(Y_g) = \infty$.
+\end{proof}
+
+Applied to the quadratic irrational $\sqrt{2} - 1 = 0.41421356\dots$ (whose unstretched CF partial quotients are strictly bounded by $\max\mathrm{CF} = 2$), stretching raises the certified CF peak in the first $15$ quotients through
+\[
+  2 \;\xrightarrow{M_1}\; 38 \;\xrightarrow{M_2}\; 399 \;\xrightarrow{g(k)=k^2}\; 39{,}999.
+\]
+
+\section{Modular Power-Residue Thermometry Across Arithmetic Families}
+
+For integers $b \ge 2$ and $n \ge 1$, consider the modular power-residue operator $f_b(n) := b^n \bmod n \in \{0, \dots, n-1\}$ and its normalized value $f_b(n)/n \in [0, 1)$. Evaluating $f_b$ over finite initial samples $\mathcal{A}_N$ separates arithmetic sequences into four distinct statistical regimes (Table~\ref{tab:thermometer}).
+
+\begin{proposition}[Thermometer Regimes]\label{prop:thermometer}
+\begin{enumerate}
+  \item \textbf{Exact $P_b$-adic extinction:} For $a_k = 2^k$ ($1 \le k \le 50$) and any even base $b \in \{2, 6, 10\}$, $f_b(2^k) = 0$ for all $50/50$ terms (since $2^k \ge k$). For $b = 3$, $3^{2^k} \equiv 1 \pmod{2^k}$ for all $k \ge 1$, giving exact sample mean $(1 - 2^{-50})/50 \approx 0.0200$ and $0$ extinctions.
+  \item \textbf{Fermat collapse on primes:} Over the first $1000$ primes, $f_b(p) = b$ for all $p > b$, so the normalized mean stays near zero ($0.0039$ at $b = 2$ to $0.0136$ at $b = 10$).
+  \item \textbf{Intermediate vs.\ uniform regimes:} Semiprimes ($N = 1000$) occupy an intermediate band ($0.2335$ at $b = 2$ to $0.4037$ at $b = 10$), whereas squares ($N = 1000$: $0.4732\text{--}0.5104$), HCNs ($60$ terms: $0.4014\text{--}0.4802$, with $7/60$ extinctions in $b = 6$), factorials ($20$ terms: $0.3688\text{--}0.5702$), and $\tau_2$-records ($50$ terms: $0.4447\text{--}0.5072$) saturate near $1/2$.
+\end{enumerate}
+\end{proposition}
+
+\begin{table}[ht]
+\centering
+\caption{Normalized modular power-residue mean $\overline{f_b(n)/n}$ and extinction count ($f_b(n)=0$) certified across $8$ families.}
+\label{tab:thermometer}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Family (sample size) & $b=2$ (ext.) & $b=3$ (ext.) & $b=6$ (ext.) & $b=10$ (ext.) \\
+\midrule
+Powers of $2$ ($50$) & $0.0000$ ($50$) & $0.0200$ ($0$) & $0.0000$ ($50$) & $0.0000$ ($50$) \\
+Primes ($1000$) & $0.0039$ ($1$) & $0.0054$ ($1$) & $0.0087$ ($2$) & $0.0136$ ($2$) \\
+Semiprimes ($1000$) & $0.2335$ ($1$) & $0.2644$ ($1$) & $0.3175$ ($3$) & $0.4037$ ($3$) \\
+HCN ($60$) & $0.4802$ ($2$) & $0.4567$ ($0$) & $0.4014$ ($7$) & $0.4015$ ($2$) \\
+$\tau_2$-records ($50$) & $0.4447$ ($1$) & $0.4976$ ($0$) & $0.4705$ ($2$) & $0.5072$ ($1$) \\
+Primorials ($15$) & $0.3492$ ($1$) & $0.5532$ ($0$) & $0.3492$ ($2$) & $0.5723$ ($1$) \\
+Factorials ($20$) & $0.5345$ ($1$) & $0.5702$ ($0$) & $0.3688$ ($3$) & $0.4951$ ($1$) \\
+Squares ($1000$) & $0.5104$ ($9$) & $0.4732$ ($6$) & $0.5014$ ($39$) & $0.4897$ ($28$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducibility and Software Verification}
+
+All closed-form cascades, \texttt{float64} divergence benchmarks, CF transitions on $\sqrt{2}-1$, cross-family combinators, and Table~\ref{tab:thermometer} values are reproduced deterministically by \path{verify_stretching_modular.py} using \path{ceexp}~v3.0.
+
+\section*{AI Usage Disclosure}
+The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+
+\begin{thebibliography}{9}
+\bibitem{CE46}
+A.~H.~Copeland and P.~Erd\H{o}s,
+\emph{Note on normal numbers},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), 857--860.
+\doi{10.1090/S0002-9904-1946-08657-7}
+
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer, Berlin, 1976.
+\doi{10.1007/BFb0081642}
+
+\bibitem{LP26sw}
+N.~Le\'on Parra,
+\emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
+software, Zenodo, 2026.
+\doi{10.5281/zenodo.24693622}
+
+\bibitem{Ro55}
+K.~F.~Roth,
+\emph{Rational approximations to algebraic numbers},
+Mathematika \textbf{2} (1955), 1--20.
+\doi{10.1112/S0025579300000644}
+\end{thebibliography}
+
+\end{document}

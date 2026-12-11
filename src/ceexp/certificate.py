@@ -160,23 +160,29 @@ def _compute_terms_sha256(terms: Sequence[int]) -> str:
         chunk = terms[start : start + _TERMS_HASH_CHUNK_SIZE]
         if limit == 0:
             if gmpy2_mod is not None:
-                chunk_str = ",".join(
-                    str(gmpy2_mod.mpz(t))
-                    if t.bit_length() >= _PORTABLE_JSON_INT_BITS
-                    else str(int(t))
-                    for t in chunk
-                )
-            else:
-                chunk_str = ",".join(str(int(t)) for t in chunk)
-        else:
-            parts: list[str] = []
-            for raw_t in chunk:
-                t = int(raw_t)
-                if t.bit_length() <= safe_bits:
-                    parts.append(str(t))
+                if chunk and min(chunk) >= 0 and max(chunk).bit_length() < _PORTABLE_JSON_INT_BITS:
+                    chunk_str = ",".join(map(str, chunk))
                 else:
-                    parts.append(_canonical_int_str(t))
-            chunk_str = ",".join(parts)
+                    chunk_str = ",".join(
+                        str(gmpy2_mod.mpz(t))
+                        if t.bit_length() >= _PORTABLE_JSON_INT_BITS
+                        else str(int(t))
+                        for t in chunk
+                    )
+            else:
+                chunk_str = ",".join(map(str, chunk))
+        else:
+            if chunk and min(chunk) >= 0 and max(chunk).bit_length() <= safe_bits:
+                chunk_str = ",".join(map(str, chunk))
+            else:
+                parts: list[str] = []
+                for raw_t in chunk:
+                    t = int(raw_t)
+                    if t.bit_length() <= safe_bits:
+                        parts.append(str(t))
+                    else:
+                        parts.append(_canonical_int_str(t))
+                chunk_str = ",".join(parts)
         if start > 0:
             h.update(b",")
         h.update(chunk_str.encode("ascii"))
@@ -633,7 +639,7 @@ def certify_expansion(
         digits_field = None
         base_digits_field = bd_tuple
 
-    terms_tuple = tuple(int(t) for t in terms_list)
+    terms_tuple = tuple(map(int, terms_list))
     return ExpansionCertificate(
         algorithm=algo_name,
         base=base,
@@ -747,7 +753,7 @@ def certify_rational_interval(
             int(t) for t in common_prefix(fn(lo_vc, den_vc, **kw_c), fn(hi_vc, den_vc, **kw_c))
         ]
 
-    terms_tuple = tuple(int(t) for t in terms_list)
+    terms_tuple = tuple(map(int, terms_list))
     return ExpansionCertificate(
         algorithm=algo_name,
         base=10,
@@ -1340,7 +1346,7 @@ def certify_decimal_maps(
             lo_v, hi_v, den_v = _get_bounds()
             terms_list = _recertify_rational_interval(algo_name, lo_v, hi_v, den_v, max_terms)
 
-        terms_tuple = tuple(int(t) for t in terms_list)
+        terms_tuple = tuple(map(int, terms_list))
         results[algo_name] = ExpansionCertificate(
             algorithm=algo_name,
             base=base,

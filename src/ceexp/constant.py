@@ -88,6 +88,12 @@ def int_from_digits(digits: str) -> int:
     elif not (digits.isascii() and digits.isdigit()):
         raise ValueError("digits must contain only ASCII decimal digits '0'-'9'")
     chunk, _ = _active_str_limits()
+    if len(digits) <= chunk:
+        return int(digits)
+    from ceexp import _backend
+
+    if _backend.gmpy2 is not None:
+        return int(_backend.gmpy2.mpz(digits))
     return _int_from_digits_dc(digits, {}, chunk)
 
 

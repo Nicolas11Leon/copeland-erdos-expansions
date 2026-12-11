@@ -12,7 +12,7 @@
 
 On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
-**Author:** Nicolás León Parra · **Version:** `v2.0.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author:** Nicolás León Parra · **Version:** `v2.5.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -169,7 +169,7 @@ Academic manuscripts (`paper*/*.tex`, `paper/paper.md`) and the public Python AP
 
 ## Companion research manuscripts
 
-The canonical machine-readable index for all 14 manuscripts lives in [`papers/INDEX.yaml`](papers/INDEX.yaml):
+The canonical machine-readable index for all 17 manuscripts lives in [`papers/INDEX.yaml`](papers/INDEX.yaml):
 
 | Manuscript | Status | Focus & main proved results | Source & verifier |
 | :--- | :--- | :--- | :--- |
@@ -187,6 +187,9 @@ The canonical machine-readable index for all 14 manuscripts lives in [`papers/IN
 | **Paper 12** (`LP26l`) | `in-qa` | Prime-power residue invariance, half-exponent parity laws, Vandermonde conservation and Wieferich characterization, radical CRT criterion (minimal powerful counterexample $392$), and one-dimensional matrix Fermat–Lucas quotients. | [`papers/prime-power-residue-conservation/prime-power-residue-conservation.tex`](papers/prime-power-residue-conservation/prime-power-residue-conservation.tex) · [`papers/prime-power-residue-conservation/verify_prime_power_residues.py`](papers/prime-power-residue-conservation/verify_prime_power_residues.py) |
 | **Paper 13** (`LP26m`) | `in-qa` | Carry phase-locking of $\{\sqrt{p_k p_{k+1}}\}$ chains, $Z(N) = \lceil \sum \varepsilon_k \rceil$ via Besicovitch, prime-gap second-moment bounds, and square-freezing on powerful vs. Achilles numbers. | [`papers/prime-gap-root-carry-locking/prime-gap-root-carry-locking.tex`](papers/prime-gap-root-carry-locking/prime-gap-root-carry-locking.tex) · [`papers/prime-gap-root-carry-locking/verify_root_carry_locking.py`](papers/prime-gap-root-carry-locking/verify_root_carry_locking.py) |
 | **Paper 14** (`LP26n`) | `in-qa` | Cut-polytope volumes of $\mathbb{F}_2$ corner laws, arithmetic Borwein integrals (non-breaking powerful/Achilles families), geometric anti-randomness invariants, and finite-slip polygon locking. | [`papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex`](papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex) · [`papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py`](papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py) |
+| **Paper 15** (`LP26o`) | `in-qa` | Carry-free radical embedding $\Phi_b$ into the Copeland–Erdős digit scale: arithmetic Cantor set of dimension $0$, exact base-independent staircase values, Ridout transcendence for lacunary prime sets (rational iff finite), Dirichlet factorization $\zeta(s)F_b(s)$, Ramanujan-sum spectrum with bounded window variance, and proved Engel/Pierce/CF/Lüroth laws for $\mathcal{L}_b$. | [`papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex`](papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex) · [`papers/radical-copeland-erdos-embeddings/verify_radical_ce.py`](papers/radical-copeland-erdos-embeddings/verify_radical_ce.py) |
+| **Paper 16** (`LP26p`) | `in-qa` | Strict records of the divisor function $\tau_r(n)=\#\{d\mid n:\Omega(d)=r\}$: $(r+1)$-free rigidity, double-primorial structure $n=p_k\#\cdot p_m\#$ for $r=2$ (multiplier plateaus $\{1,2,6\}$ until record #27), Ramanujan-type maximal order, $\mathbb{Z}[1/b]$ localization, and the rigid-to-ballistic root carry-locking transition. | [`papers/tau-r-records-and-decimal-rings/tau-r-records-and-decimal-rings.tex`](papers/tau-r-records-and-decimal-rings/tau-r-records-and-decimal-rings.tex) · [`papers/tau-r-records-and-decimal-rings/verify_tau_r_decimal_rings.py`](papers/tau-r-records-and-decimal-rings/verify_tau_r_decimal_rings.py) |
+| **Paper 17** (`LP26q`) | `in-qa` | Positional zero-padding operators $M_g$ and $\operatorname{CrossPad}(\mathcal{A},\mathcal{B})$: exact infinite Engel cascades for stretched powers $r^k$, IEEE-754 \texttt{float64} divergence benchmarks, Roth/Liouville Diophantine transitions, and modular power-residue thermometry $(b^n\bmod n)/n$. | [`papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex`](papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex) · [`papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py`](papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py) |
 
 ---
 
