@@ -163,18 +163,29 @@ def iter_k_almost_primes(
         omega = bytearray(seg_len)
         rem = list(range(low, high + 1))
 
-        for p in primes:
+        # Fast-path p = 2 using trailing-zero count (no modulo loop).
+        first2 = (2 - (low & 1)) & 1
+        for idx in range(first2, seg_len, 2):
+            val = rem[idx]
+            tz = (val & -val).bit_length() - 1
+            rem[idx] = val >> tz
+            omega[idx] = tz if tz <= k + 1 else k + 1
+
+        for p in primes[1:]:
             if p > need_root:
                 break
             first = ((low + p - 1) // p) * p
             for idx in range(first - low, seg_len, p):
-                val = rem[idx]
                 cnt = omega[idx]
+                if cnt > k:
+                    continue
+                val = rem[idx] // p
+                cnt += 1
                 while val % p == 0:
                     val //= p
                     cnt += 1
                 rem[idx] = val
-                omega[idx] = cnt
+                omega[idx] = cnt if cnt <= k + 1 else k + 1
 
         for idx in range(seg_len):
             cnt = omega[idx]
@@ -190,4 +201,24 @@ def iter_k_almost_primes(
 
 def iter_semiprimes(*, limit: int | None = None) -> Iterator[int]:
     """Yield semiprimes ``4, 6, 9, 10, 14, 15, ...`` (Omega(n) = 2)."""
+    if limit is not None and limit < 4:
+        return
+    # Fast path for bounded limits <= 2_000_000: mark exact p*q products directly
+    # (one operation per semiprime, zero wasted divisions on Omega(n) >= 3).
+    if limit is not None and limit <= 2_000_000:
+        primes = _small_primes(limit // 2)
+        root = isqrt(limit)
+        marks = bytearray(limit + 1)
+        for i, p in enumerate(primes):
+            if p > root:
+                break
+            max_q = limit // p
+            for q in primes[i:]:
+                if q > max_q:
+                    break
+                marks[p * q] = 1
+        for n in range(4, limit + 1):
+            if marks[n]:
+                yield n
+        return
     yield from iter_k_almost_primes(2, limit=limit)
