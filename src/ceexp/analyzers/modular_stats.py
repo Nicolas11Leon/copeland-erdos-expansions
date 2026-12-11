@@ -31,6 +31,29 @@ class ModularThermometerReport:
         return self.extinction_count / self.sample_size if self.sample_size > 0 else 0.0
 
 
+def _pairwise_rational_sum(pairs: list[tuple[int, int]]) -> Fraction:
+    """Sum ``sum(r / n)`` exactly in O(N log^2 N) via a binary product tree.
+
+    Avoids the O(N^2) denominator blow-up of sequential ``Fraction += r/n``.
+    """
+    if not pairs:
+        return Fraction(0, 1)
+    level = pairs
+    while len(level) > 1:
+        nxt: list[tuple[int, int]] = []
+        it = iter(level)
+        for a_num, a_den in it:
+            b = next(it, None)
+            if b is None:
+                nxt.append((a_num, a_den))
+            else:
+                b_num, b_den = b
+                nxt.append((a_num * b_den + b_num * a_den, a_den * b_den))
+        level = nxt
+    num, den = level[0]
+    return Fraction(num, den)
+
+
 def analyze_modular_thermometer(
     seq: Sequence[int], *, base: int = 2
 ) -> ModularThermometerReport:
@@ -40,7 +63,7 @@ def analyze_modular_thermometer(
     if not seq:
         raise ValueError("seq must be non-empty")
 
-    total = Fraction(0, 1)
+    nonzero_pairs: list[tuple[int, int]] = []
     ext = 0
     fermat = 0
     for n in seq:
@@ -49,10 +72,12 @@ def analyze_modular_thermometer(
         r = pow(base, n, n)
         if r == 0:
             ext += 1
+        else:
+            nonzero_pairs.append((r, n))
         if r == (base % n):
             fermat += 1
-        total += Fraction(r, n)
 
+    total = _pairwise_rational_sum(nonzero_pairs)
     return ModularThermometerReport(
         base=base,
         sample_size=len(seq),

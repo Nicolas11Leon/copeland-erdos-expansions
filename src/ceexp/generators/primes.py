@@ -163,18 +163,29 @@ def iter_k_almost_primes(
         omega = bytearray(seg_len)
         rem = list(range(low, high + 1))
 
-        for p in primes:
+        # Fast-path p = 2 using trailing-zero count (no modulo loop).
+        first2 = (2 - (low & 1)) & 1
+        for idx in range(first2, seg_len, 2):
+            val = rem[idx]
+            tz = (val & -val).bit_length() - 1
+            rem[idx] = val >> tz
+            omega[idx] = tz if tz <= k + 1 else k + 1
+
+        for p in primes[1:]:
             if p > need_root:
                 break
             first = ((low + p - 1) // p) * p
             for idx in range(first - low, seg_len, p):
-                val = rem[idx]
                 cnt = omega[idx]
+                if cnt > k:
+                    continue
+                val = rem[idx] // p
+                cnt += 1
                 while val % p == 0:
                     val //= p
                     cnt += 1
                 rem[idx] = val
-                omega[idx] = cnt
+                omega[idx] = cnt if cnt <= k + 1 else k + 1
 
         for idx in range(seg_len):
             cnt = omega[idx]
