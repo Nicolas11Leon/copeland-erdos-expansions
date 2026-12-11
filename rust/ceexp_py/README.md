@@ -1,0 +1,21 @@
+# ceexp-core
+
+Optional Rust kernels for [`ceexp`](https://github.com/Nicolas11Leon/copeland-erdos-expansions), the certified Copeland–Erdős expansions library.
+
+`ceexp` is pure Python and has no runtime dependencies. When `ceexp-core` is installed, `ceexp` loads it and runs the ported kernels natively. Results do not change: the pure-Python code is the reference implementation, and the test suite checks every backend against it bit for bit. You never need to import `ceexp_core` yourself.
+
+Contract version 1 covers the prime sieve and the digits of the Copeland–Erdős and Champernowne constants. The contract and the migration plan are in [`docs/native/contract.md`](https://github.com/Nicolas11Leon/copeland-erdos-expansions/blob/qa/docs/native/contract.md).
+
+## Building from source
+
+You need Rust 1.85 or later. From the repository root:
+
+```bash
+pip install ./rust/ceexp_py
+```
+
+For development inside a virtual environment, `maturin develop --release -m rust/ceexp_py/Cargo.toml` rebuilds the module in place.
+
+## Choosing a backend
+
+`ceexp` uses the Rust kernels whenever they are installed. To choose explicitly, set `CEEXP_BACKEND` to `auto`, `rust`, `gmpy2` or `stdlib` before importing `ceexp`, or use `ceexp._backend.force_backend(...)` for one block of code.

@@ -1,0 +1,12 @@
+[package]
+name = "ceexp_core"
+description = "Exact kernels of ceexp (certified Copeland-Erdős expansions), in pure Rust with no Python dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]

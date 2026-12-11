@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["ceexp_core", "ceexp_py"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Nicolás León Parra"]
+repository = "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
