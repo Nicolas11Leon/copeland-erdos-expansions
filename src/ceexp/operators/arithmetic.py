@@ -1,0 +1,187 @@
+"""Arithmetic embedding operators: radical map Phi_b, staircase L_b^A, and Engel dual Psi(A).
+
+Implements the exact, carry-free embeddings from Paper 15 and their
+generalizations to arbitrary strictly increasing sequences A:
+- ``rad(n)`` and ``rad_sequence(seq)``
+- ``radical_embed_digits(n, base=10)``: Phi_b(n) = sum_{p_j | n} p_j * b^{-S_j}
+- ``staircase_digits(seq, terms, base=10)``: L_b^A = sum_{j=1}^T b^{-S_j^A}
+- ``engel_dual_fraction(seq, terms)``: Psi(A) = sum_{k=1}^T 1 / (a_1 * ... * a_k)
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from fractions import Fraction
+
+from ceexp.operators.positional import format_in_base
+
+__all__ = [
+    "engel_dual_digits",
+    "engel_dual_fraction",
+    "rad",
+    "rad_sequence",
+    "radical_embed_digits",
+    "staircase_digits",
+]
+
+
+def rad(n: int) -> int:
+    """Return the radical (largest squarefree divisor) of positive integer ``n``."""
+    if n < 1:
+        raise ValueError("rad(n) requires n >= 1")
+    result = 1
+    rem = n
+    if rem % 2 == 0:
+        result *= 2
+        while rem % 2 == 0:
+            rem //= 2
+    d = 3
+    while d * d <= rem:
+        if rem % d == 0:
+            result *= d
+            while rem % d == 0:
+                rem //= d
+        d += 2
+    if rem > 1:
+        result *= rem
+    return result
+
+
+def rad_sequence(seq: Iterable[int]) -> Iterator[int]:
+    """Lazily map each positive term ``a_k`` to ``rad(a_k)``."""
+    for a in seq:
+        yield rad(a)
+
+
+def _first_primes(count: int) -> list[int]:
+    """Return the first ``count`` primes (self-contained for zero circular imports)."""
+    primes: list[int] = []
+    cand = 2
+    while len(primes) < count:
+        is_p = True
+        for p in primes:
+            if p * p > cand:
+                break
+            if cand % p == 0:
+                is_p = False
+                break
+        if is_p:
+            primes.append(cand)
+        cand += 1 if cand == 2 else 2
+    return primes
+
+
+def radical_embed_digits(
+    n: int,
+    *,
+    base: int = 10,
+    min_primes: int | None = None,
+) -> str:
+    """Return exact carry-free base-``base`` fractional digits of ``Phi_b(n)``.
+
+    For each prime ``p_j`` dividing ``n``, places the base-``base`` digits of
+    ``p_j`` in the band ``[S_{j-1}+1, S_j]`` and fills non-dividing bands with
+    zeros. Trailing zeros past the largest prime divisor are omitted unless
+    ``min_primes`` pads to at least ``min_primes`` prime bands.
+    """
+    if n < 1:
+        raise ValueError("n must be >= 1")
+    if not (2 <= base <= 36):
+        raise ValueError("base must be between 2 and 36")
+
+    # Factor n into its distinct prime support.
+    support: set[int] = set()
+    rem = n
+    if rem % 2 == 0:
+        support.add(2)
+        while rem % 2 == 0:
+            rem //= 2
+    d = 3
+    while d * d <= rem:
+        if rem % d == 0:
+            support.add(d)
+            while rem % d == 0:
+                rem //= d
+        d += 2
+    if rem > 1:
+        support.add(rem)
+
+    max_p = max(support) if support else 0
+    primes: list[int] = []
+    cand = 2
+    while (primes[-1] if primes else 0) < max_p or (
+        min_primes is not None and len(primes) < min_primes
+    ):
+        is_p = True
+        for p in primes:
+            if p * p > cand:
+                break
+            if cand % p == 0:
+                is_p = False
+                break
+        if is_p:
+            primes.append(cand)
+        cand += 1 if cand == 2 else 2
+
+    parts: list[str] = []
+    for p in primes:
+        s = format_in_base(p, base)
+        if p in support:
+            parts.append(s)
+        else:
+            parts.append("0" * len(s))
+    return "".join(parts) if parts else "0"
+
+
+def staircase_digits(
+    seq: Iterable[int],
+    *,
+    terms: int = 32,
+    base: int = 10,
+) -> str:
+    """Return exact base-``base`` fractional digits of ``L_b^A = sum_{j=1}^terms b^{-S_j^A}``.
+
+    Places a ``1`` at each cumulative base-``base`` digit boundary ``S_j^A``
+    and ``0`` elsewhere (carry-free since ``L_j^A >= 1``).
+    """
+    if terms < 0:
+        raise ValueError("terms must be non-negative")
+    if not (2 <= base <= 36):
+        raise ValueError("base must be between 2 and 36")
+    parts: list[str] = []
+    for idx, val in enumerate(seq):
+        if idx >= terms:
+            break
+        if val < 1:
+            raise ValueError(f"staircase_digits requires positive integers; got {val}")
+        length = len(format_in_base(val, base))
+        parts.append("0" * (length - 1) + "1")
+    return "".join(parts) if parts else "0"
+
+
+def engel_dual_fraction(seq: Iterable[int], *, terms: int = 16) -> Fraction:
+    """Return exact partial sum ``Psi_T(A) = sum_{k=1}^terms 1 / (a_1 * ... * a_k)``."""
+    if terms < 0:
+        raise ValueError("terms must be non-negative")
+    num = 0
+    den = 1
+    for idx, a in enumerate(seq):
+        if idx >= terms:
+            break
+        if a < 1:
+            raise ValueError(f"engel_dual_fraction requires positive integers; got {a}")
+        den *= a
+        num = num * a + 1
+    return Fraction(num, den)
+
+
+def engel_dual_digits(seq: Iterable[int], *, terms: int = 16, digits: int = 60) -> str:
+    """Return ``digits`` truncated base-10 fractional digits of ``Psi_T(A)``."""
+    if digits < 0:
+        raise ValueError("digits must be non-negative")
+    f = engel_dual_fraction(seq, terms=terms)
+    scaled = (f.numerator * (10**digits)) // f.denominator
+    s = str(scaled)
+    if len(s) < digits:
+        s = "0" * (digits - len(s)) + s
+    return s[-digits:] if digits > 0 else ""
