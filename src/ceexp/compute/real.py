@@ -21,6 +21,7 @@ from ceexp.compute.constants import (
     pi_interval,
     zeta_bin_interval,
 )
+from ceexp.compute.context import RoundingMode, get_precision
 from ceexp.compute.decimal_predict import (
     DecimalPrediction,
     cylinder_from_cf,
@@ -43,18 +44,32 @@ from ceexp.compute.interval_ops import (
     iv_rescale,
     iv_sqrt,
     iv_sub,
-    iv_to_decimal_bounds,
+    iv_to_decimal_rounded,
+)
+from ceexp.compute.transcendentals import (
+    atan_interval,
+    cos_interval,
+    ln_interval,
+    pow_real_interval,
+    sin_interval,
+    tan_interval,
 )
 
 __all__ = [
     "NLPReal",
     "PrecisionLimitError",
+    "atan",
+    "cos",
     "e",
     "exp",
+    "ln",
     "ln2",
+    "log",
     "nth_root",
     "pi",
+    "sin",
     "sqrt",
+    "tan",
     "zeta",
 ]
 
@@ -182,43 +197,54 @@ class NLPReal:
             self._cache_iv = iv
         return iv_rescale(iv, bits)
 
-    def digits(self, n: int = 30, *, max_digits: int = 5_000) -> str:
+    def digits(
+        self,
+        n: int | None = None,
+        *,
+        rounding: RoundingMode | None = None,
+        max_digits: int | None = None,
+    ) -> str:
         """Compute and certify exactly ``n`` decimal places after the decimal point.
 
         Uses adaptive precision doubling until lower and upper bounds agree on
-        all ``n`` fractional digits. Raises ``PrecisionLimitError`` if ``max_digits``
-        is exceeded (e.g. exact boundary ``...499999...`` of a non-rational).
+        all ``n`` fractional digits under ``rounding`` (``"truncate"``,
+        ``"nearest"``, ``"floor"``, or ``"ceil"``). Defaults come from the active
+        ``with precision(...)`` context.
         """
-        if n < 0:
+        ctx = get_precision()
+        d = ctx.digits if n is None else n
+        rnd = ctx.rounding if rounding is None else rounding
+        cap = ctx.max_digits if max_digits is None else max_digits
+        if d < 0:
             raise ValueError("n must be non-negative")
-        if max_digits < n:
-            max_digits = n + 64
-        if self._exact_rational is not None:
+        if cap < d:
+            cap = d + 64
+        if self._exact_rational is not None and rnd == "truncate":
             q = self._exact_rational
             neg = q < 0
             mag = -q if neg else q
-            scaled = (mag.numerator * (10**n)) // mag.denominator
+            scaled = (mag.numerator * (10**d)) // mag.denominator
             s = str(scaled)
-            if n == 0:
+            if d == 0:
                 return f"-{s}" if (neg and scaled != 0) else s
-            if len(s) <= n:
-                s = "0" * (n - len(s) + 1) + s
+            if len(s) <= d:
+                s = "0" * (d - len(s) + 1) + s
             prefix = "-" if (neg and scaled != 0) else ""
-            return f"{prefix}{s[:-n]}.{s[-n:]}"
+            return f"{prefix}{s[:-d]}.{s[-d:]}"
 
         guard = 32
-        max_bits = ((max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
-        base_bits = ((n * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 16
+        max_bits = ((cap * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
+        base_bits = ((d * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 16
         while True:
             bits = base_bits + guard
             iv = self.interval(bits)
-            lo_s, _hi_s, ok = iv_to_decimal_bounds(iv, n)
+            lo_s, _hi_s, ok = iv_to_decimal_rounded(iv, d, rounding=rnd)
             if ok:
                 return lo_s
             if bits >= max_bits:
                 raise PrecisionLimitError(
-                    f"could not certify {n} decimal digits within max_digits={max_digits} "
-                    f"(last bounds: [{lo_s}, {_hi_s}])"
+                    f"could not certify {d} decimal digits (rounding={rnd!r}) "
+                    f"within max_digits={cap} (last bounds: [{lo_s}, {_hi_s}])"
                 )
             guard *= 2
 
@@ -380,31 +406,48 @@ class NLPReal:
     def __rtruediv__(self, other: int | Fraction | str) -> NLPReal:
         return _coerce(other) / self
 
-    def __pow__(self, exponent: int) -> NLPReal:
-        if not isinstance(exponent, int) or isinstance(exponent, bool):
-            raise TypeError("NLPReal ** exponent requires an exact integer exponent")
-        if self._exact_rational is not None:
-            return NLPReal(self._exact_rational**exponent)
-        if exponent == 0:
-            return NLPReal(1)
-        if exponent == 1:
-            return self
+    def __pow__(self, exponent: NLPReal | int | Fraction | str) -> NLPReal:
+        if isinstance(exponent, bool):
+            raise TypeError("bool is not accepted as an NLPReal exponent")
+        if isinstance(exponent, int):
+            if self._exact_rational is not None:
+                return NLPReal(self._exact_rational**exponent)
+            if exponent == 0:
+                return NLPReal(1)
+            if exponent == 1:
+                return self
+            return NLPReal(
+                lambda bits: iv_pow_int(
+                    self.interval(bits + abs(exponent).bit_length() + 24), exponent, bits
+                )
+            )
+        exp_real = _coerce(exponent)
         return NLPReal(
-            lambda bits: iv_pow_int(
-                self.interval(bits + abs(exponent).bit_length() + 24), exponent, bits
+            lambda bits: pow_real_interval(
+                self.interval(bits + 32), exp_real.interval(bits + 32), bits
             )
         )
 
-    # --- Certified ordering comparisons ---
+    # --- Certified ordering & trichotomic equality ---
 
-    def _compare(self, other: NLPReal | int | Fraction | str, *, max_bits: int = 4096) -> int:
+    def _compare(
+        self,
+        other: NLPReal | int | Fraction | str,
+        *,
+        max_bits: int | None = None,
+    ) -> int:
         rhs = _coerce(other)
+        if self is rhs:
+            return 0
         if self._exact_rational is not None and rhs._exact_rational is not None:
             if self._exact_rational < rhs._exact_rational:
                 return -1
             if self._exact_rational > rhs._exact_rational:
                 return 1
             return 0
+        if max_bits is None:
+            ctx = get_precision()
+            max_bits = ((ctx.max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
         bits = 64
         while bits <= max_bits:
             a = self.interval(bits)
@@ -415,8 +458,56 @@ class NLPReal:
                 return 1
             bits *= 2
         raise PrecisionLimitError(
-            f"cannot separate NLPReal operands within {max_bits} bits (possibly equal)"
+            f"cannot separate NLPReal operands within {max_bits} bits "
+            "(equal or differing beyond max_digits; use agrees_to() or raise max_digits)"
         )
+
+    def is_exact_equal(self, other: NLPReal | int | Fraction | str) -> bool:
+        """Structural/rational exact equality (the rigorous analogue of '===')."""
+        rhs = _coerce(other)
+        if self is rhs:
+            return True
+        if self._exact_rational is not None and rhs._exact_rational is not None:
+            return self._exact_rational == rhs._exact_rational
+        return False
+
+    def agrees_to(
+        self,
+        other: NLPReal | int | Fraction | str,
+        digits: int | None = None,
+    ) -> bool:
+        """Certify whether ``|self - other| < 10**(-digits)`` rigorously.
+
+        Never claims infinite equality; certifies strictly the stated tolerance.
+        """
+        ctx = get_precision()
+        d = ctx.digits if digits is None else digits
+        if d < 0:
+            raise ValueError("digits must be non-negative")
+        rhs = _coerce(other)
+        if self.is_exact_equal(rhs):
+            return True
+        diff = abs(self - rhs)
+        tol = NLPReal(Fraction(1, 10**d))
+        need_bits = ((d * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
+        max_bits = max(need_bits + 128, ((ctx.max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64)
+        bits = need_bits
+        while bits <= max_bits:
+            d_iv = diff.interval(bits)
+            t_iv = tol.interval(bits)
+            if d_iv.hi < t_iv.lo:
+                return True
+            if d_iv.lo >= t_iv.hi:
+                return False
+            bits *= 2
+        raise PrecisionLimitError(
+            f"cannot decide |a - b| < 10^(-{d}) within max_bits={max_bits}"
+        )
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, (NLPReal, int, Fraction, str)) or isinstance(other, bool):
+            return NotImplemented
+        return self._compare(other) == 0
 
     def __lt__(self, other: NLPReal | int | Fraction | str) -> bool:
         return self._compare(other) < 0
@@ -429,6 +520,9 @@ class NLPReal:
 
     def __ge__(self, other: NLPReal | int | Fraction | str) -> bool:
         return self._compare(other) >= 0
+
+    def __str__(self) -> str:
+        return self.digits()
 
     def __repr__(self) -> str:
         if self._label is not None:
@@ -463,6 +557,46 @@ def exp(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable exponential ``exp(value)`` as an ``NLPReal``."""
     x = _coerce(value)
     return NLPReal(lambda bits: exp_interval(x.interval(bits + 32), bits))
+
+
+def ln(value: NLPReal | int | Fraction | str) -> NLPReal:
+    """Return the exact computable natural logarithm ``ln(value)`` for ``value > 0``."""
+    x = _coerce(value)
+    return NLPReal(lambda bits: ln_interval(x.interval(bits + 32), bits))
+
+
+def log(
+    value: NLPReal | int | Fraction | str,
+    base: NLPReal | int | Fraction | str | None = None,
+) -> NLPReal:
+    """Return ``ln(value)`` (or ``ln(value) / ln(base)`` when ``base`` is given)."""
+    if base is None:
+        return ln(value)
+    return ln(value) / ln(base)
+
+
+def sin(value: NLPReal | int | Fraction | str) -> NLPReal:
+    """Return the exact computable sine ``sin(value)`` as an ``NLPReal``."""
+    x = _coerce(value)
+    return NLPReal(lambda bits: sin_interval(x.interval(bits + 32), bits))
+
+
+def cos(value: NLPReal | int | Fraction | str) -> NLPReal:
+    """Return the exact computable cosine ``cos(value)`` as an ``NLPReal``."""
+    x = _coerce(value)
+    return NLPReal(lambda bits: cos_interval(x.interval(bits + 32), bits))
+
+
+def tan(value: NLPReal | int | Fraction | str) -> NLPReal:
+    """Return the exact computable tangent ``tan(value)`` as an ``NLPReal``."""
+    x = _coerce(value)
+    return NLPReal(lambda bits: tan_interval(x.interval(bits + 32), bits))
+
+
+def atan(value: NLPReal | int | Fraction | str) -> NLPReal:
+    """Return the exact computable arctangent ``atan(value)`` as an ``NLPReal``."""
+    x = _coerce(value)
+    return NLPReal(lambda bits: atan_interval(x.interval(bits + 32), bits))
 
 
 def zeta(s: int | Fraction, *, max_digits: int = 2000) -> NLPReal:

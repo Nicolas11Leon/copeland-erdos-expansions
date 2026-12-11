@@ -32,6 +32,7 @@ __all__ = [
     "iv_sqrt",
     "iv_sub",
     "iv_to_decimal_bounds",
+    "iv_to_decimal_rounded",
     "rshift_ceil",
     "rshift_floor",
 ]
@@ -348,3 +349,50 @@ def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
     lo_str = _format_scaled_decimal(d_lo, digits)
     hi_str = _format_scaled_decimal(d_hi, digits)
     return lo_str, hi_str, False
+
+
+def iv_to_decimal_rounded(
+    iv: BinInterval, digits: int, rounding: str = "truncate"
+) -> tuple[str, str, bool]:
+    """Convert ``iv`` to certified decimal string under a chosen rounding mode.
+
+    Supported modes:
+    - ``"truncate"``: toward zero (exact agreement on truncated digits).
+    - ``"floor"``: toward -infinity.
+    - ``"ceil"``: toward +infinity.
+    - ``"nearest"``: round half-up; certified iff both endpoints round to the
+      same scaled integer (i.e. interval does not straddle a half-way tie).
+    """
+    if digits < 0:
+        raise ValueError("digits must be non-negative")
+    if rounding == "truncate":
+        return iv_to_decimal_bounds(iv, digits)
+
+    scale10 = 10**digits
+    if rounding == "floor":
+        f_lo = rshift_floor(iv.lo * scale10, iv.bits)
+        f_hi = rshift_floor(iv.hi * scale10, iv.bits)
+        return (
+            _format_scaled_decimal(f_lo, digits),
+            _format_scaled_decimal(f_hi, digits),
+            f_lo == f_hi,
+        )
+    if rounding == "ceil":
+        c_lo = rshift_ceil(iv.lo * scale10, iv.bits)
+        c_hi = rshift_ceil(iv.hi * scale10, iv.bits)
+        return (
+            _format_scaled_decimal(c_lo, digits),
+            _format_scaled_decimal(c_hi, digits),
+            c_lo == c_hi,
+        )
+    if rounding == "nearest":
+        # Add 1/2 ulp in base 10: floor(x * 10^d + 1/2) = floor((2 * x * 10^d + 1) / 2).
+        half = 1 << iv.bits
+        n_lo = rshift_floor(2 * iv.lo * scale10 + half, iv.bits + 1)
+        n_hi = rshift_floor(2 * iv.hi * scale10 + half, iv.bits + 1)
+        return (
+            _format_scaled_decimal(n_lo, digits),
+            _format_scaled_decimal(n_hi, digits),
+            n_lo == n_hi,
+        )
+    raise ValueError(f"unsupported rounding mode: {rounding!r}")
