@@ -167,16 +167,15 @@ def ln2_interval(bits: int) -> BinInterval:
     )
 
 
-def _exp_small_interval(r: BinInterval, bits: int) -> BinInterval:
-    """Rigorous exp(r) for |r| <= 1 using Taylor series with exact tail bound."""
+def _exp_small_interval(r: BinInterval, bits: int, *, shift_bound: int = 0) -> BinInterval:
+    """Rigorous exp(r) for |r| <= 2**(-shift_bound) using Taylor series with exact tail."""
     work_bits = bits + 20
     r_w = iv_rescale(r, work_bits)
-    # Bound |r| <= M = max(|lo|, |hi|) * 2**(-work_bits) <= 1.
-    # For |r| <= 1, |R_N| <= 2 / (N+1)!.
-    n = 6
-    fact = 720
+    # For |r| <= 2**(-s), |R_N| <= 2 * 2**(-s*(N+1)) / (N+1)!.
+    n = 4
+    fact = 24
     target = 1 << (work_bits + 2)
-    while fact <= target:
+    while (fact << (shift_bound * (n + 1))) <= target:
         n += 1
         fact *= n
     # Horner evaluation in intervals: 1 + r*(1/1 + r*(1/2 + ...)).
@@ -184,8 +183,8 @@ def _exp_small_interval(r: BinInterval, bits: int) -> BinInterval:
     for k in range(n, 0, -1):
         term_iv = iv_div(acc, iv_from_int(k, work_bits), work_bits)
         acc = iv_add(iv_from_int(1, work_bits), iv_mul(r_w, term_iv, work_bits), work_bits)
-    # Add rigorous tail bound +/- 2 / (n+1)! <= 2 / ((n+1) * fact).
-    tail_den = (n + 1) * fact
+    # Rigorous tail bound: 2 / ((n+1)! * 2**(shift_bound * (n+1))).
+    tail_den = ((n + 1) * fact) << (shift_bound * (n + 1))
     err_ulp = div_ceil(2 << work_bits, tail_den)
     encl = BinInterval(acc.lo - err_ulp, acc.hi + err_ulp, work_bits)
     return iv_rescale(encl, bits)
@@ -211,16 +210,21 @@ def exp_interval(x: BinInterval, bits: int) -> BinInterval:
     # Ensure |r| <= 1 by using exact interval subtraction.
     k_ln2 = iv_mul(iv_from_int(k, work_bits), ln2, work_bits)
     r = iv_sub(x, k_ln2, work_bits)
-    # If x is very wide so |r| > 1, fall back to halving r until |r| <= 1.
+    # Halve until |r| <= 1, plus extra argument-reduction halvings s so |r| <= 2**(-s).
     halvings = 0
     max_mag = max(abs(r.lo), abs(r.hi))
     while max_mag > (1 << work_bits):
         r = BinInterval(rshift_floor(r.lo, 1), rshift_ceil(r.hi, 1), work_bits)
         max_mag = max(abs(r.lo), abs(r.hi))
         halvings += 1
-    res = _exp_small_interval(r, work_bits + halvings + 8)
+    extra_s = min(10, max(0, work_bits.bit_length() - 6))
+    if extra_s > 0:
+        r = BinInterval(rshift_floor(r.lo, extra_s), rshift_ceil(r.hi, extra_s), work_bits)
+        halvings += extra_s
+    inner_bits = work_bits + halvings + 12
+    res = _exp_small_interval(r, inner_bits, shift_bound=extra_s)
     for _ in range(halvings):
-        res = iv_mul(res, res, work_bits + halvings + 8)
+        res = iv_mul(res, res, inner_bits)
     # Multiply by 2**k via exact bit shift of the exponent (scale).
     res_shifted = BinInterval(res.lo, res.hi, res.bits)
     if k >= 0:

@@ -14,6 +14,7 @@ from fractions import Fraction
 import re
 
 from ceexp.certificate import certify_rational_interval
+from ceexp.constant import int_from_digits, int_to_digits
 from ceexp.compute.constants import (
     e_interval,
     exp_interval,
@@ -101,7 +102,7 @@ def _parse_decimal_to_fraction(text: str) -> Fraction:
         exp10 = -len(frac)
     if exp_s is not None:
         exp10 += int(exp_s)
-    num = int(digits)
+    num = int_from_digits(digits)
     if sign_s == "-":
         num = -num
     if exp10 >= 0:
@@ -224,7 +225,7 @@ class NLPReal:
             neg = q < 0
             mag = -q if neg else q
             scaled = (mag.numerator * (10**d)) // mag.denominator
-            s = str(scaled)
+            s = int_to_digits(scaled)
             if d == 0:
                 return f"-{s}" if (neg and scaled != 0) else s
             if len(s) <= d:
@@ -449,14 +450,16 @@ class NLPReal:
             ctx = get_precision()
             max_bits = ((ctx.max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
         bits = 64
-        while bits <= max_bits:
+        while True:
             a = self.interval(bits)
             b = rhs.interval(bits)
             if a.hi < b.lo:
                 return -1
             if a.lo > b.hi:
                 return 1
-            bits *= 2
+            if bits >= max_bits:
+                break
+            bits = min(max_bits, bits * 2)
         raise PrecisionLimitError(
             f"cannot separate NLPReal operands within {max_bits} bits "
             "(equal or differing beyond max_digits; use agrees_to() or raise max_digits)"
@@ -492,14 +495,16 @@ class NLPReal:
         need_bits = ((d * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
         max_bits = max(need_bits + 128, ((ctx.max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64)
         bits = need_bits
-        while bits <= max_bits:
+        while True:
             d_iv = diff.interval(bits)
             t_iv = tol.interval(bits)
             if d_iv.hi < t_iv.lo:
                 return True
             if d_iv.lo >= t_iv.hi:
                 return False
-            bits *= 2
+            if bits >= max_bits:
+                break
+            bits = min(max_bits, bits * 2)
         raise PrecisionLimitError(
             f"cannot decide |a - b| < 10^(-{d}) within max_bits={max_bits}"
         )

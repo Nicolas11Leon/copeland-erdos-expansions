@@ -101,6 +101,12 @@ class TestNLPRealTranscendentals(unittest.TestCase):
         self.assertEqual(len(e1000), 1002)
         self.assertTrue(p1000.startswith("3.141592653589793238462643383279"))
         self.assertTrue(e1000.startswith("2.718281828459045235360287471352"))
+        # Beyond Python's 4300-digit str(int) limit via int_to_digits/int_from_digits.
+        p5000 = pi.digits(5000)
+        self.assertEqual(len(p5000), 5002)
+        self.assertTrue(p5000.startswith(p1000))
+        with precision(max_digits=1200):
+            self.assertFalse(pi == (pi + NLPReal("1e-1000")))
 
 
 if __name__ == "__main__":

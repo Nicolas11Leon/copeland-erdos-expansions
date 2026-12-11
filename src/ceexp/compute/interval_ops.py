@@ -13,6 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isqrt
 
+from ceexp.constant import int_to_digits
+
 __all__ = [
     "BinInterval",
     "div_ceil",
@@ -298,12 +300,12 @@ def iv_pow_int(a: BinInterval, exp: int, bits: int) -> BinInterval:
 
 
 def _format_scaled_decimal(scaled_int: int, digits: int) -> str:
-    """Format ``scaled_int * 10**(-digits)`` as a decimal string."""
+    """Format ``scaled_int * 10**(-digits)`` as a decimal string (unlimited length)."""
     neg = scaled_int < 0
     mag = -scaled_int if neg else scaled_int
+    s = int_to_digits(mag)
     if digits == 0:
-        return f"-{mag}" if neg else str(mag)
-    s = str(mag)
+        return f"-{s}" if neg else s
     if len(s) <= digits:
         s = "0" * (digits - len(s) + 1) + s
     int_part = s[:-digits]
