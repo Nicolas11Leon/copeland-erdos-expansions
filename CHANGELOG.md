@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased
+## 2.5.0 (2026-12-11)
 
-### Core Library (`ceexp`)
+### Core Engine & New Modules (`ceexp`)
+- **Computable Real Engine (`ceexp.compute`):** Added `NLPReal`, `BinInterval`, `PrecisionContext` (`ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR`, `ROUND_CEIL`), binary-splitting constants (`pi`, `e`, `ln2`, `exp`, `sqrt`, `zeta`), full transcendentals (`ln`, `sin`, `cos`, `atan`, `pow`), and inverse decimal prediction.
+- **Exact & Lazy Generators (`ceexp.generators`):** Segmented prime sieves, semiprimes, constructive HCN and $\tau_r$-records, $\mathbb{Z}[1/b]$ decimal-ring irreducibles, $k$-bonacci/factorial recurrences, and streaming irrationals.
+- **Positional & Modular Operators (`ceexp.operators`):** Generalized zero-gap stretching $M_g$ (`M0`, `M1`, `M2`, `pad_func`), radical embedding $\Phi_b$, universal $\mathcal{L}_b^{\mathcal{A}}$, combinatorial crosses (`interleave`, `diag_*`, `cross_pad`, `hex_combine`), and the modular power-residue thermometer $f_b(n) = (b^n \bmod n)/n$.
+- **Analyzers & Matrix Runner (`ceexp.analyzers`, `ceexp.engine`):** Parallel `ExperimentMatrix` orchestrator with SHA-256 caching, Markdown/LaTeX/JSON exporters, CLI integration, and Python optimization pass (`3.3×–6×` on `ceexp.compute`, `6.9×` on `iter_semiprimes`, `5.9× × 2.9×` on `modular_thermometer`).
 - **Lüroth and continued-fraction certification (`ceexp.expansions`):** digits are now found in batches on the 240-bit (Lüroth) or 200-bit (continued fraction) leading words of the interval endpoints, with outward rounding; the exact batch map is recovered from the word endpoints and applied to the full-precision interval. Lüroth runs through its own exact top level, which never prunes, so the certified prefix stays maximal. Outputs are unchanged bit for bit. Measured at $10^6$ digits: Lüroth 2.03 → 1.11 s (`gmpy2`) and 7.29 → 5.62 s (`stdlib`); continued fraction 2.36 → 1.47 s and 16.68 → 10.32 s. Engel, Pierce and greedy Egyptian are unchanged.
 - **Riemann zeta (`ceexp.zeta`):** even Bernoulli numbers come from an incremental tangent-number recurrence that extends the cached table instead of recomputing it, and integers above 2048 bits reach `Decimal` through their decimal string (CPython's `Decimal(int)` is quadratic). Outputs are unchanged. Cold `zeta_interval(3, 2000)`: 6.0 → 2.5 s (`gmpy2`) and 3.1 s (`stdlib`); `zeta_interval(3, 3000)`: 22 → 8.1 s and 10.4 s.
+
+### Research Manuscripts (P15–P17)
+- **P15 (`LP26o`):** Radical Copeland–Erdős embeddings, Cantor geometry, Borwein integral, universalized $\mathcal{L}_b^{\mathcal{A}}$ Engel/Borwein laws (Prop. 5.5), and HCN primorial collapse (Prop. 5.6).
+- **P16 (`LP26p`):** $\tau_r$-records, $(r+1)$-free rigidity, $\mathbb{Z}[1/b]$ decimal-ring arithmetic, and root carry-locking transitions.
+- **P17 (`LP26q`):** Positional zero-padding operators $M_g$, exact multiplicative Engel cascades, Roth/Liouville Diophantine transitions, and modular power-residue thermometry.
 
 ### Tests
 - **`tests/test_api_golden.py`:** golden regression corpus for every public function, method and operator (471 cases over 212 public names, both backends, about 3.5 s), with inputs on both sides of each internal size threshold. A coverage check fails when a public name has no case. Fixture generated from the pre-optimisation commit `0eeb3aa`. Of 15 bugs planted one at a time across 10 modules it caught 13; the other two are a change with identical outputs and an exact fallback branch of `reconstruct_luroth` that no tested input reaches.
