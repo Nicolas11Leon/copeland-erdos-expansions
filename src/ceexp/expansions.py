@@ -590,26 +590,50 @@ def _cf_iterate(
 ) -> None:
     append = out.append
     divmod_ = divmod
-    if max_terms is None:
-        while lo_d > 0 and hi_d > 0:
-            q_lo, r_lo = divmod_(lo_n, lo_d)
-            q_hi, r_hi = divmod_(hi_n, hi_d)
-            if q_lo != q_hi:
-                break
-            append(q_lo if type(q_lo) is int else int(q_lo))
-            if r_lo == 0 or r_hi == 0:
-                break
-            lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
-    else:
-        while lo_d > 0 and hi_d > 0 and len(out) < max_terms:
-            q_lo, r_lo = divmod_(lo_n, lo_d)
-            q_hi, r_hi = divmod_(hi_n, hi_d)
-            if q_lo != q_hi:
-                break
-            append(q_lo if type(q_lo) is int else int(q_lo))
-            if r_lo == 0 or r_hi == 0:
-                break
-            lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
+    while lo_d > 0 and hi_d > 0 and (max_terms is None or len(out) < max_terms):
+        # Lehmer 56-bit word-sized fast step when both denominators exceed 96 bits.
+        b_lo_bits = lo_d.bit_length()
+        b_hi_bits = hi_d.bit_length()
+        min_bits = b_lo_bits if b_lo_bits < b_hi_bits else b_hi_bits
+        if min_bits > 96:
+            s = min_bits - 56
+            a_lo = int(lo_n >> s)
+            b_lo = int(lo_d >> s) + 1
+            a_hi = int(-(-hi_n >> s))
+            b_hi = int(hi_d >> s)
+            if b_hi > 0 and a_lo * b_hi < a_hi * b_lo:
+                u0, u1, u2, u3 = 1, 0, 0, 1
+                steps = 0
+                limit_steps = None if max_terms is None else max_terms - len(out)
+                while b_lo > 0 and b_hi > 0 and (limit_steps is None or steps < limit_steps):
+                    q_lo, r_lo = divmod_(a_lo, b_lo)
+                    q_hi, r_hi = divmod_(a_hi, b_hi)
+                    if q_lo != q_hi:
+                        break
+                    append(q_lo)
+                    u0, u1, u2, u3 = u2, u3, u0 - q_lo * u2, u1 - q_lo * u3
+                    steps += 1
+                    if r_lo == 0 or r_hi == 0:
+                        break
+                    a_lo, b_lo, a_hi, b_hi = b_hi, r_hi, b_lo, r_lo
+                if steps > 0:
+                    new_lo_n = u0 * lo_n + u1 * lo_d
+                    new_lo_d = u2 * lo_n + u3 * lo_d
+                    new_hi_n = u0 * hi_n + u1 * hi_d
+                    new_hi_d = u2 * hi_n + u3 * hi_d
+                    if steps & 1:
+                        lo_n, lo_d, hi_n, hi_d = new_hi_n, new_hi_d, new_lo_n, new_lo_d
+                    else:
+                        lo_n, lo_d, hi_n, hi_d = new_lo_n, new_lo_d, new_hi_n, new_hi_d
+                    continue
+        q_lo, r_lo = divmod_(lo_n, lo_d)
+        q_hi, r_hi = divmod_(hi_n, hi_d)
+        if q_lo != q_hi:
+            break
+        append(q_lo if type(q_lo) is int else int(q_lo))
+        if r_lo == 0 or r_hi == 0:
+            break
+        lo_n, lo_d, hi_n, hi_d = hi_d, r_hi, lo_d, r_lo
 
 
 def _merge_cf_mat(
@@ -704,8 +728,8 @@ def _certify_rec_cf(
         if len(prefix) < 4:
             return prefix
     if base_bits is None:
-        # Smaller leaves reduce long divisions on CPython integers for a full prefix.
-        base_bits = 1024 if _backend.gmpy2 is None and max_terms is None else 4096
+        # With Lehmer 56-bit leaf stepping, 2048-bit leaves cut Half-GCD recursion overhead on CPython.
+        base_bits = 2048 if _backend.gmpy2 is None and max_terms is None else 4096
     return _certify_rec_cf_map(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, False)[0]
 
 
