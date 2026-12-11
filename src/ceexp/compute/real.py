@@ -121,6 +121,7 @@ class NLPReal:
         self._cache_iv: BinInterval | None = None
         self._exact_rational: Fraction | None = None
         self._label: str | None = label
+        self._bound: Callable[[int], BinInterval]
 
         if isinstance(value, NLPReal):
             self._bound = value._bound
@@ -133,16 +134,29 @@ class NLPReal:
         elif isinstance(value, int):
             q = Fraction(value, 1)
             self._exact_rational = q
-            self._bound = lambda bits, n=value: iv_from_int(n, bits)  # type: ignore[misc]
+            n_val = value
+
+            def _int_bound(bits: int) -> BinInterval:
+                return iv_from_int(n_val, bits)
+
+            self._bound = _int_bound
         elif isinstance(value, Fraction):
             self._exact_rational = value
             num, den = value.numerator, value.denominator
-            self._bound = lambda bits, p=num, d=den: iv_from_rational(p, d, bits)  # type: ignore[misc]
+
+            def _frac_bound(bits: int) -> BinInterval:
+                return iv_from_rational(num, den, bits)
+
+            self._bound = _frac_bound
         elif isinstance(value, str):
             q = _parse_decimal_to_fraction(value)
             self._exact_rational = q
             num, den = q.numerator, q.denominator
-            self._bound = lambda bits, p=num, d=den: iv_from_rational(p, d, bits)  # type: ignore[misc]
+
+            def _str_bound(bits: int) -> BinInterval:
+                return iv_from_rational(num, den, bits)
+
+            self._bound = _str_bound
         elif callable(value):
             self._bound = value
         else:
