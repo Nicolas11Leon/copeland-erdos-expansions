@@ -1,0 +1,48 @@
+//! Exact kernels of `ceexp`, the certified Copeland–Erdős expansions library.
+//!
+//! This crate is pure Rust: it has no Python dependency and no `unsafe` code. Python
+//! reaches it through the `ceexp_py` bindings (module `ceexp_core._native`), which
+//! `ceexp._backend` loads when the optional `ceexp-core` package is installed.
+//!
+//! Every public function mirrors a pure-Python function in `src/ceexp`. The Python
+//! code is the executable specification: both must return identical results for every
+//! input the Python wrapper forwards here (see `docs/native/contract.md`).
+#![forbid(unsafe_code)]
+
+pub mod bigint;
+pub mod bin_interval;
+pub mod digits;
+pub mod exact_interval;
+pub mod sieve;
+
+use core::fmt;
+
+/// Why a kernel could not produce its output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KernelError {
+    /// The output buffer could not be allocated. The bindings raise `MemoryError`.
+    Alloc,
+    /// An argument outside the kernel's domain. The bindings raise `ValueError`.
+    InvalidArgument(&'static str),
+    /// A division by zero, or by an interval that contains zero. The bindings raise
+    /// `ZeroDivisionError`.
+    DivisionByZero(&'static str),
+    /// A big integer would exceed `bigint::MAX_BITS`. The bindings raise `MemoryError`.
+    TooLarge,
+}
+
+impl fmt::Display for KernelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            KernelError::Alloc => f.write_str("cannot allocate the output buffer"),
+            KernelError::TooLarge => {
+                f.write_str("integer result would exceed the native limit of 2**32 bits")
+            }
+            KernelError::InvalidArgument(reason) | KernelError::DivisionByZero(reason) => {
+                f.write_str(reason)
+            }
+        }
+    }
+}
+
+impl std::error::Error for KernelError {}

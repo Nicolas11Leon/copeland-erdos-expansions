@@ -45,6 +45,31 @@ PYTHONPATH=src python3 tests/test_parity_golden.py
 Regenerate a fixture with `--write` only when an output change is intended and reviewed (the
 fixture diff shows one line per changed case), never to make an optimisation pass.
 
+## Working on the Rust Kernels
+
+The optional Rust kernels live in `rust/` ([ADR-0004](docs/adrs/0004-nucleo-rust-opcional-ceexp-core.md); the contract is in [`docs/native/contract.md`](docs/native/contract.md)). `ceexp_core` is the pure Rust library and `ceexp_py` holds the PyO3 bindings that build the `ceexp-core` package. You need Rust 1.85 or later; CI pins 1.100.0.
+
+```bash
+cd rust && cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test -p ceexp_core --release
+```
+
+```bash
+pip install ./rust/ceexp_py
+```
+
+```bash
+CEEXP_BACKEND=rust PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests
+```
+
+A port is ready for review when:
+
+1. the Python function is still the reference: change semantics in Python first, with tests, never only in Rust;
+2. the Rust code has unit tests against an independent oracle written in Rust;
+3. `tests/test_native_kernels.py` compares the native and pure-Python paths on fixed and Hypothesis inputs, and both golden corpora pass on every backend;
+4. the research verifiers pass with `CEEXP_BACKEND=rust`.
+
+When a kernel implements one of the author's own discoveries, add a `//` comment with its colloquial name from [`docs/terminology.md`](docs/terminology.md), in the registry format. Never use the name in identifiers or `///` doc comments (AGENTS.md §1).
+
 ## Ways to Contribute
 
 1. **New engine adapters in `src/ceexp/benchmark.py`:** Add adapters for libraries such as `python-flint`, `bigfloat`, or native C/Rust arbitrary-precision backends and compare their divergence points against `certified_interval` (`gmpy2` and `mpmath` are already supported).

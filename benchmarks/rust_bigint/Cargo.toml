@@ -1,0 +1,18 @@
+[package]
+name = "rust_bigint_bench"
+version = "0.1.0"
+edition = "2024"
+
+# Measurement only: nothing here is distributed (ADR-0005).
+[dependencies]
+dashu-base = "0.6.2"
+dashu-int = "0.6.3"
+malachite-base = "0.15.0"
+malachite-nz = "0.15.0"
+num-bigint = "0.5.1"
+num-integer = "0.1.47"
+num-traits = "0.2.19"
+sha2 = "0.11.3"
+
+# Standalone: not a member of the rust/ workspace, and not built by CI.
+[workspace]

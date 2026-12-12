@@ -1,5 +1,47 @@
 # Changelog
 
+## Unreleased
+
+### Native Kernels (`v4.0`, R2.1: #254)
+- **Big integers in Rust:**
+  - `ceexp_core` now depends on `dashu-int` 0.6.3 (MIT OR Apache-2.0). The library was chosen by measurement: the harness is in `benchmarks/rust_bigint/` and the decision in [ADR-0005](docs/adrs/0005-aritmetica-de-enteros-grandes-dashu.md).
+  - The new module `ceexp_core::bigint` is the only one that names the library, so it can be replaced, by another library or by an in-house engine, without touching the kernels.
+  - Rust dependencies compiled into `ceexp-core` must be MIT or Apache-2.0 licensed, or more permissive (`AGENTS.md` §2.1).
+- **Contract version 2 (`NATIVE_CONTRACT = 2`):**
+  - Rust twins of every function of `ceexp.compute.interval_ops` and of the `ExactInterval` arithmetic: same values and same exception types as the Python code, which stays the reference.
+  - `ceexp` does not call them yet; the lazy reals of R2.2 (#255) will. No public function changes behaviour or speed in this step.
+  - Intervals and rationals cross the boundary as tuples. Results above `2**32` bits are refused with `MemoryError`, because the big-integer library aborts instead of reporting a failed allocation ([contract](docs/native/contract.md)).
+  - A `ceexp-core` built for contract version 1 is now ignored, and `RUST_UNAVAILABLE_REASON` says so; rebuild it from `rust/ceexp_py`.
+  - Measured on an Intel Core i5-10300H: enclosing $\sqrt{2}/3$ and printing it to $10^6$ certified digits (`iv_sqrt`, `iv_div`, `iv_mul`, `iv_to_decimal_bounds`) takes 10.9 s in pure Python and 1.19 s in Rust, with identical output.
+- **Tests:** `tests/test_native_intervals.py` compares every contract-version-2 function with its Python twin under `force_stdlib()`. It covers edge values around the word boundaries, Hypothesis inputs, random chains of operations run in lockstep, the exception type of each rejected argument, and SHA-256 digests of a million-digit enclosure.
+
+### Native Kernels (`v4.0`, epic R1: #239, #253)
+- **Optional Rust kernels (`ceexp-core`):**
+  - New Cargo workspace in `rust/`, built by maturin into the separate, optional `ceexp-core` package (abi3 wheels for CPython 3.11+):
+    - `ceexp_core` is the pure library crate, with `#![forbid(unsafe_code)]` and no Python dependency;
+    - `ceexp_py` holds the PyO3 bindings.
+  - `ceexp` itself stays pure Python with zero dependencies ([ADR-0004](docs/adrs/0004-nucleo-rust-opcional-ceexp-core.md); contract in [`docs/native/contract.md`](docs/native/contract.md)).
+  - Contract version 1 ports `primes_up_to` (and with it `first_primes`), `concatenation_digits`, `copeland_erdos_digits` and `champernowne_digits`. Results are identical bit for bit. Measured on an Intel Core i5-10300H, pure Python → Rust:
+
+    | Call | Pure Python | Rust |
+    | :--- | ---: | ---: |
+    | `copeland_erdos_digits(10**7)` | 0.628 s | 0.064 s |
+    | `concatenation_digits(10**6, 10)` | 0.173 s | 0.012 s |
+    | `champernowne_digits(10**6, 10)` | 0.144 s | 0.007 s |
+    | `primes_up_to(10**7)` | 0.392 s | 0.037 s |
+    | `first_primes(10**6)` | 0.677 s | 0.068 s |
+- **Backend selector (`ceexp._backend`):**
+  - `CEEXP_BACKEND=auto|rust|gmpy2|stdlib` sets the process default, and `force_backend(name)` overrides it for a block. The Rust-or-Python choice is stored in a `ContextVar`, so it is local to each thread and asyncio task.
+  - Asking for an unavailable backend raises instead of falling back. A missing, broken or incompatible `ceexp-core` never breaks `auto`.
+  - `force_stdlib()` now also turns the Rust kernels off.
+
+### Tests & CI
+- `tests/test_backend_selector.py`: selection rules, thread and task isolation, and import-time behaviour with missing, broken or incompatible extensions.
+- `tests/test_native_kernels.py`: the Rust kernels against the pure-Python reference on fixed inputs, Hypothesis inputs and million-digit SHA-256 digests.
+- Both golden corpora now also run under `force_backend("gmpy2")` and `force_backend("rust")` when those backends are installed.
+- New `rust-native` CI job on Python 3.11 and 3.14: `cargo fmt`, `clippy -D warnings` and `cargo test`, then the whole suite and the research verifiers with `CEEXP_BACKEND=rust`.
+- Paper 14 verifier (`verify_geom_borwein.py`): the $E^{tr}$/MSSD identity is now checked on correctly rounded sums (`math.fsum`). The plain float `sum()` of Python 3.11 is not compensated and drifted past the `1e-14` tolerance at $N = 100{,}000$; `rust-native` is the first job to run the verifiers on 3.11. No committed artifact changes.
+
 ## 2.5.0 (2026-12-11)
 
 ### Core Engine & New Modules (`ceexp`)

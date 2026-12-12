@@ -52,6 +52,66 @@ jobs:
       - name: Run unit tests with gmpy2 + mpmath active
         run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
 
+  rust-native:
+    # Optional Rust kernels (ceexp-core, ADR-0004): Rust checks, then the whole Python suite
+    # and the research verifiers with CEEXP_BACKEND=rust, so every test runs with the native
+    # kernels and an extension that fails to load stops the job instead of falling back.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.100.0
+      - name: Rust format, lints and unit tests
+        if: matrix.python-version == '3.11'
+        working-directory: rust
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test -p ceexp_core --release --locked
+      - name: Build and install ceexp-core, gmpy2 and hypothesis
+        run: pip install ./rust/ceexp_py gmpy2 hypothesis
+      - name: Full suite on the rust backend
+        env:
+          CEEXP_BACKEND: rust
+        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+      - name: Research verifiers and JOSS scripts on the rust backend
+        env:
+          CEEXP_BACKEND: rust
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          failed=0
+          for d in paper*/ papers/*/; do
+            [ -d "$d" ] || continue
+            [ "$d" = "papers/" ] && continue
+            for script in "${d}"verify_*.py; do
+              echo "=== Verifying $script ==="
+              if ! PYTHONPATH=src python3 "$script"; then
+                echo "::error file=$script::Verification script failed on the rust backend: $script"
+                failed=1
+              fi
+            done
+          done
+          for joss_script in paper/reproduce_joss_table.py paper/reproduce_applications.py; do
+            echo "=== Verifying $joss_script --verify ==="
+            if ! PYTHONPATH=src python3 "$joss_script" --verify; then
+              echo "::error file=$joss_script::JOSS verification failed on the rust backend"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
   timing-budgets:
     # Wall-clock budgets run apart from the exactness suites, best of three cold runs, and
     # record the runner's CPU. Informative only: a slow shared runner must not block a merge.
