@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Native Kernels (`v4.0`, R2.1: #254)
+- **Big integers in Rust:**
+  - `ceexp_core` now depends on `dashu-int` 0.6.3 (MIT OR Apache-2.0). The library was chosen by measurement: the harness is in `benchmarks/rust_bigint/` and the decision in [ADR-0005](docs/adrs/0005-aritmetica-de-enteros-grandes-dashu.md).
+  - The new module `ceexp_core::bigint` is the only one that names the library, so it can be replaced, by another library or by an in-house engine, without touching the kernels.
+  - Rust dependencies compiled into `ceexp-core` must be MIT or Apache-2.0 licensed, or more permissive (`AGENTS.md` §2.1).
+- **Contract version 2 (`NATIVE_CONTRACT = 2`):**
+  - Rust twins of every function of `ceexp.compute.interval_ops` and of the `ExactInterval` arithmetic: same values and same exception types as the Python code, which stays the reference.
+  - `ceexp` does not call them yet; the lazy reals of R2.2 (#255) will. No public function changes behaviour or speed in this step.
+  - Intervals and rationals cross the boundary as tuples. Results above `2**32` bits are refused with `MemoryError`, because the big-integer library aborts instead of reporting a failed allocation ([contract](docs/native/contract.md)).
+  - A `ceexp-core` built for contract version 1 is now ignored, and `RUST_UNAVAILABLE_REASON` says so; rebuild it from `rust/ceexp_py`.
+  - Measured on an Intel Core i5-10300H: enclosing $\sqrt{2}/3$ and printing it to $10^6$ certified digits (`iv_sqrt`, `iv_div`, `iv_mul`, `iv_to_decimal_bounds`) takes 10.9 s in pure Python and 1.19 s in Rust, with identical output.
+- **Tests:** `tests/test_native_intervals.py` compares every contract-version-2 function with its Python twin under `force_stdlib()`. It covers edge values around the word boundaries, Hypothesis inputs, random chains of operations run in lockstep, the exception type of each rejected argument, and SHA-256 digests of a million-digit enclosure.
+
 ### Native Kernels (`v4.0`, epic R1: #239, #253)
 - **Optional Rust kernels (`ceexp-core`):**
   - New Cargo workspace in `rust/`, built by maturin into the separate, optional `ceexp-core` package (abi3 wheels for CPython 3.11+):

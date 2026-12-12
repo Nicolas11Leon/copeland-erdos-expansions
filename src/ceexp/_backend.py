@@ -35,7 +35,7 @@ from contextvars import ContextVar
 from typing import Any
 
 BACKENDS: tuple[str, ...] = ("auto", "rust", "gmpy2", "stdlib")
-NATIVE_CONTRACT = 1  # version of the Python-Rust contract in docs/native/contract.md
+NATIVE_CONTRACT = 2  # version of the Python-Rust contract in docs/native/contract.md
 _NATIVE_ALLOWED = frozenset({"auto", "rust"})
 
 gmpy2: Any

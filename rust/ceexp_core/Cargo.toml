@@ -10,3 +10,5 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+# Big-integer arithmetic, used only through src/bigint.rs (ADR-0005).
+dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }

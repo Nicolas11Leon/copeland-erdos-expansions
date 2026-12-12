@@ -1,26 +1,175 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 1 (see `docs/native/contract.md`). The `ceexp` Python package
-//! checks every argument before calling these functions, so they only forward to the
-//! Rust kernels: each one releases the GIL while the kernel runs, maps allocation
-//! failures to `MemoryError` and out-of-domain arguments to `ValueError`.
+//! Contract version 2 (see `docs/native/contract.md`). Every function is positional
+//! only and releases the GIL while its kernel runs. Kernel errors become Python
+//! exceptions: allocation failures and integers above the size limit `MemoryError`,
+//! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
+//!
+//! `ceexp` checks every argument before it calls the prime and digit kernels. It does
+//! not call the interval functions yet: they check their own arguments, in the order
+//! and with the exception types of their Python twins, and the parity tests call them
+//! directly.
 #![deny(unsafe_code)]
 
+use ceexp_core::bigint::{Int, MAX_BITS};
+use ceexp_core::bin_interval::{self, BinInterval, Rounding};
+use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::{KernelError, digits, sieve};
-use pyo3::exceptions::{PyMemoryError, PyValueError};
+use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyString};
+use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 1;
+const CONTRACT_VERSION: u32 = 2;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
-        KernelError::Alloc => PyMemoryError::new_err("cannot allocate the output buffer"),
+        KernelError::Alloc | KernelError::TooLarge => PyMemoryError::new_err(err.to_string()),
         KernelError::InvalidArgument(reason) => PyValueError::new_err(reason),
+        KernelError::DivisionByZero(reason) => PyZeroDivisionError::new_err(reason),
     }
 }
+
+/// A Python `int` of any size.
+struct BigInt(Int);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for BigInt {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let int = obj.cast::<PyInt>()?;
+        if let Ok(small) = int.extract::<i64>() {
+            return Ok(BigInt(Int::from(small)));
+        }
+        let negative = int.lt(0)?;
+        let magnitude = if negative {
+            int.neg()?
+        } else {
+            int.to_owned().into_any()
+        };
+        let bits: u64 = magnitude.call_method0("bit_length")?.extract()?;
+        if bits > MAX_BITS {
+            return Err(to_py_err(KernelError::TooLarge));
+        }
+        let bytes = magnitude.call_method1("to_bytes", (bits.div_ceil(8), "little"))?;
+        let bytes = bytes.cast::<PyBytes>()?;
+        Ok(BigInt(Int::from_sign_magnitude_le(
+            negative,
+            bytes.as_bytes(),
+        )))
+    }
+}
+
+impl<'py> IntoPyObject<'py> for BigInt {
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        if let Some(small) = self.0.to_i64() {
+            return Ok(small.into_pyobject(py)?.into_any());
+        }
+        let (negative, bytes) = self.0.to_sign_magnitude_le();
+        let magnitude = py
+            .get_type::<PyInt>()
+            .call_method1("from_bytes", (PyBytes::new(py, &bytes), "little"))?;
+        if negative {
+            magnitude.neg()
+        } else {
+            Ok(magnitude)
+        }
+    }
+}
+
+/// A dyadic interval as the tuple `(lo, hi, bits)`.
+struct PyBinInterval(BinInterval);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for PyBinInterval {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let (lo, hi, bits): (BigInt, BigInt, i64) = obj.extract()?;
+        BinInterval::new(lo.0, hi.0, bits)
+            .map(PyBinInterval)
+            .map_err(to_py_err)
+    }
+}
+
+impl<'py> IntoPyObject<'py> for PyBinInterval {
+    type Target = PyTuple;
+    type Output = Bound<'py, PyTuple>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        let (lo, hi, bits) = self.0.into_parts();
+        (BigInt(lo), BigInt(hi), bits).into_pyobject(py)
+    }
+}
+
+/// A rational as the tuple `(numerator, denominator)`, normalized on the way in.
+struct PyRational(Rational);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for PyRational {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let (num, den): (BigInt, BigInt) = obj.extract()?;
+        Rational::new(num.0, den.0)
+            .map(PyRational)
+            .map_err(to_py_err)
+    }
+}
+
+impl<'py> IntoPyObject<'py> for PyRational {
+    type Target = PyTuple;
+    type Output = Bound<'py, PyTuple>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        let (num, den) = self.0.into_parts();
+        (BigInt(num), BigInt(den)).into_pyobject(py)
+    }
+}
+
+/// An exact interval as the tuple `(lo_num, lo_den, hi_num, hi_den)`.
+struct PyExactInterval(ExactInterval);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for PyExactInterval {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let (lo_num, lo_den, hi_num, hi_den): (BigInt, BigInt, BigInt, BigInt) = obj.extract()?;
+        let lo = Rational::new(lo_num.0, lo_den.0).map_err(to_py_err)?;
+        let hi = Rational::new(hi_num.0, hi_den.0).map_err(to_py_err)?;
+        ExactInterval::new(lo, hi)
+            .map(PyExactInterval)
+            .map_err(to_py_err)
+    }
+}
+
+impl<'py> IntoPyObject<'py> for PyExactInterval {
+    type Target = PyTuple;
+    type Output = Bound<'py, PyTuple>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        let (lo, hi) = self.0.into_parts();
+        let (lo_num, lo_den) = lo.into_parts();
+        let (hi_num, hi_den) = hi.into_parts();
+        (
+            BigInt(lo_num),
+            BigInt(lo_den),
+            BigInt(hi_num),
+            BigInt(hi_den),
+        )
+            .into_pyobject(py)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Contract version 1: primes and digits
+// ---------------------------------------------------------------------------
 
 /// All primes `p <= limit`, in increasing order.
 #[pyfunction]
@@ -65,13 +214,435 @@ fn champernowne_digits(py: Python<'_>, n_digits: usize, base: u32) -> PyResult<B
     Ok(PyBytes::new(py, &digits))
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 2: integer helpers and dyadic intervals
+// (ceexp.compute.interval_ops)
+// ---------------------------------------------------------------------------
+
+/// `floor(n / 2**shift)` for `shift >= 0`.
+#[pyfunction]
+#[pyo3(signature = (n, shift, /))]
+fn rshift_floor(py: Python<'_>, n: BigInt, shift: i64) -> PyResult<BigInt> {
+    py.detach(|| bin_interval::rshift_floor(&n.0, shift))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// `ceil(n / 2**shift)` for `shift >= 0`.
+#[pyfunction]
+#[pyo3(signature = (n, shift, /))]
+fn rshift_ceil(py: Python<'_>, n: BigInt, shift: i64) -> PyResult<BigInt> {
+    py.detach(|| bin_interval::rshift_ceil(&n.0, shift))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// `floor(num / den)` for `den != 0`.
+#[pyfunction]
+#[pyo3(signature = (num, den, /))]
+fn div_floor(py: Python<'_>, num: BigInt, den: BigInt) -> PyResult<BigInt> {
+    py.detach(|| bin_interval::div_floor(&num.0, &den.0))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// `ceil(num / den)` for `den != 0`.
+#[pyfunction]
+#[pyo3(signature = (num, den, /))]
+fn div_ceil(py: Python<'_>, num: BigInt, den: BigInt) -> PyResult<BigInt> {
+    py.detach(|| bin_interval::div_ceil(&num.0, &den.0))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// `floor(n ** (1/k))` for `n >= 0` and `k >= 1`.
+#[pyfunction]
+#[pyo3(signature = (n, k, /))]
+fn iroot_floor(py: Python<'_>, n: BigInt, k: i64) -> PyResult<BigInt> {
+    py.detach(|| bin_interval::iroot_floor(&n.0, k))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// `ceil(n ** (1/k))` for `n >= 0` and `k >= 1`.
+#[pyfunction]
+#[pyo3(signature = (n, k, /))]
+fn iroot_ceil(py: Python<'_>, n: BigInt, k: i64) -> PyResult<BigInt> {
+    py.detach(|| bin_interval::iroot_ceil(&n.0, k))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// Exact enclosure of the integer `n` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (n, bits, /))]
+fn iv_from_int(py: Python<'_>, n: BigInt, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_from_int(&n.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosure of `num / den` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (num, den, bits, /))]
+fn iv_from_rational(
+    py: Python<'_>,
+    num: BigInt,
+    den: BigInt,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_from_rational(&num.0, &den.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward rescaling of `iv` to `bits` fractional bits.
+#[pyfunction]
+#[pyo3(signature = (iv, bits, /))]
+fn iv_rescale(py: Python<'_>, iv: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_rescale(&iv.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Exact negation `[-hi, -lo]`.
+#[pyfunction]
+#[pyo3(signature = (iv, /))]
+fn iv_neg(py: Python<'_>, iv: PyBinInterval) -> PyBinInterval {
+    PyBinInterval(py.detach(|| bin_interval::iv_neg(&iv.0)))
+}
+
+/// Exact enclosure of `|x|`.
+#[pyfunction]
+#[pyo3(signature = (iv, /))]
+fn iv_abs(py: Python<'_>, iv: PyBinInterval) -> PyBinInterval {
+    PyBinInterval(py.detach(|| bin_interval::iv_abs(&iv.0)))
+}
+
+/// Outward-rounded `a + b` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (a, b, bits, /))]
+fn iv_add(
+    py: Python<'_>,
+    a: PyBinInterval,
+    b: PyBinInterval,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_add(&a.0, &b.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded `a - b` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (a, b, bits, /))]
+fn iv_sub(
+    py: Python<'_>,
+    a: PyBinInterval,
+    b: PyBinInterval,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_sub(&a.0, &b.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded `a * b` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (a, b, bits, /))]
+fn iv_mul(
+    py: Python<'_>,
+    a: PyBinInterval,
+    b: PyBinInterval,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_mul(&a.0, &b.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded `a / b` at precision `bits`; `b` must not contain zero.
+#[pyfunction]
+#[pyo3(signature = (a, b, bits, /))]
+fn iv_div(
+    py: Python<'_>,
+    a: PyBinInterval,
+    b: PyBinInterval,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_div(&a.0, &b.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded `a / d` for a positive integer `d`.
+#[pyfunction]
+#[pyo3(signature = (a, d, /))]
+fn iv_div_pos_int(py: Python<'_>, a: PyBinInterval, d: BigInt) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_div_pos_int(&a.0, &d.0))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded square root of a non-negative interval.
+#[pyfunction]
+#[pyo3(signature = (a, bits, /))]
+fn iv_sqrt(py: Python<'_>, a: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_sqrt(&a.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded real `n`-th root.
+#[pyfunction]
+#[pyo3(signature = (a, n, bits, /))]
+fn iv_nth_root(py: Python<'_>, a: PyBinInterval, n: i64, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_nth_root(&a.0, n, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward-rounded integer power `a ** exp` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (a, exp, bits, /))]
+fn iv_pow_int(py: Python<'_>, a: PyBinInterval, exp: i64, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| bin_interval::iv_pow_int(&a.0, exp, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Outward decimal bounds with `digits` places: `(lo_str, hi_str, exact_match)`.
+#[pyfunction]
+#[pyo3(signature = (iv, digits, /))]
+fn iv_to_decimal_bounds(
+    py: Python<'_>,
+    iv: PyBinInterval,
+    digits: i64,
+) -> PyResult<(String, String, bool)> {
+    py.detach(|| bin_interval::iv_to_decimal_bounds(&iv.0, digits))
+        .map_err(to_py_err)
+}
+
+/// Decimal bounds under `rounding` (`truncate`, `floor`, `ceil` or `nearest`).
+#[pyfunction]
+#[pyo3(signature = (iv, digits, rounding, /))]
+fn iv_to_decimal_rounded(
+    py: Python<'_>,
+    iv: PyBinInterval,
+    digits: i64,
+    rounding: &Bound<'_, PyAny>,
+) -> PyResult<(String, String, bool)> {
+    // Python checks the digit count first, then the mode.
+    if digits < 0 {
+        return Err(PyValueError::new_err("digits must be non-negative"));
+    }
+    let mode = rounding
+        .cast::<PyString>()
+        .ok()
+        .and_then(|name| name.to_str().ok().and_then(Rounding::from_name));
+    let Some(mode) = mode else {
+        let shown = rounding.repr()?;
+        return Err(PyValueError::new_err(format!(
+            "unsupported rounding mode: {shown}"
+        )));
+    };
+    py.detach(|| bin_interval::iv_to_decimal_rounded(&iv.0, digits, mode))
+        .map_err(to_py_err)
+}
+
+// ---------------------------------------------------------------------------
+// Contract version 2: exact rational intervals (ceexp.intervals.ExactInterval)
+// ---------------------------------------------------------------------------
+
+/// The decimal prefix interval `[0.digits, 0.digits + 10**-N]`; `[0, 1]` when empty.
+#[pyfunction]
+#[pyo3(signature = (digits, /))]
+fn exact_from_decimal_digits(py: Python<'_>, digits: &str) -> PyResult<PyExactInterval> {
+    py.detach(|| ExactInterval::from_decimal_digits(digits))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `hi - lo`.
+#[pyfunction]
+#[pyo3(signature = (a, /))]
+fn exact_width(py: Python<'_>, a: PyExactInterval) -> PyResult<PyRational> {
+    py.detach(|| a.0.width()).map(PyRational).map_err(to_py_err)
+}
+
+/// `(lo + hi) / 2`.
+#[pyfunction]
+#[pyo3(signature = (a, /))]
+fn exact_midpoint(py: Python<'_>, a: PyExactInterval) -> PyResult<PyRational> {
+    py.detach(|| a.0.midpoint())
+        .map(PyRational)
+        .map_err(to_py_err)
+}
+
+/// Whether the rational `x` lies in `a`.
+#[pyfunction]
+#[pyo3(signature = (a, x, /))]
+fn exact_contains(py: Python<'_>, a: PyExactInterval, x: PyRational) -> bool {
+    py.detach(|| a.0.contains(&x.0))
+}
+
+/// Whether the interval `b` lies inside `a`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_contains_interval(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> bool {
+    py.detach(|| a.0.contains_interval(&b.0))
+}
+
+/// Whether `a` and `b` intersect.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_overlaps(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> bool {
+    py.detach(|| a.0.overlaps(&b.0))
+}
+
+/// `a ∩ b`; `ValueError` when they are disjoint.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_intersect(
+    py: Python<'_>,
+    a: PyExactInterval,
+    b: PyExactInterval,
+) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.intersect(&b.0))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// The tightest interval enclosing `a ∪ b`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_hull(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> PyExactInterval {
+    PyExactInterval(py.detach(|| a.0.hull(&b.0)))
+}
+
+/// `[lo + delta, hi + delta]`.
+#[pyfunction]
+#[pyo3(signature = (a, delta, /))]
+fn exact_shift(py: Python<'_>, a: PyExactInterval, delta: PyRational) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.shift(&delta.0))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `[1/hi, 1/lo]`; `ZeroDivisionError` when `a` contains zero.
+#[pyfunction]
+#[pyo3(signature = (a, /))]
+fn exact_reciprocal(py: Python<'_>, a: PyExactInterval) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.reciprocal())
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `[-hi, -lo]`.
+#[pyfunction]
+#[pyo3(signature = (a, /))]
+fn exact_neg(py: Python<'_>, a: PyExactInterval) -> PyExactInterval {
+    PyExactInterval(py.detach(|| a.0.neg()))
+}
+
+/// Exact enclosure of `|x|`.
+#[pyfunction]
+#[pyo3(signature = (a, /))]
+fn exact_abs(py: Python<'_>, a: PyExactInterval) -> PyExactInterval {
+    PyExactInterval(py.detach(|| a.0.abs()))
+}
+
+/// `a + b`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_add(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.add(&b.0))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `a - b`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_sub(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.sub(&b.0))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `a * b`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_mul(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.mul(&b.0))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `a / b`; `ZeroDivisionError` when `b` contains zero.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn exact_div(py: Python<'_>, a: PyExactInterval, b: PyExactInterval) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.div(&b.0))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
+/// `a ** exponent`.
+#[pyfunction]
+#[pyo3(signature = (a, exponent, /))]
+fn exact_pow(py: Python<'_>, a: PyExactInterval, exponent: i64) -> PyResult<PyExactInterval> {
+    py.detach(|| a.0.pow(exponent))
+        .map(PyExactInterval)
+        .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    m.add("MAX_BITS", MAX_BITS)?;
     m.add_function(wrap_pyfunction!(primes_up_to, m)?)?;
     m.add_function(wrap_pyfunction!(concatenation_digits, m)?)?;
     m.add_function(wrap_pyfunction!(copeland_erdos_digits, m)?)?;
     m.add_function(wrap_pyfunction!(champernowne_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(rshift_floor, m)?)?;
+    m.add_function(wrap_pyfunction!(rshift_ceil, m)?)?;
+    m.add_function(wrap_pyfunction!(div_floor, m)?)?;
+    m.add_function(wrap_pyfunction!(div_ceil, m)?)?;
+    m.add_function(wrap_pyfunction!(iroot_floor, m)?)?;
+    m.add_function(wrap_pyfunction!(iroot_ceil, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_from_int, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_from_rational, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_rescale, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_neg, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_abs, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_add, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_sub, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_mul, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_div, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_div_pos_int, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_sqrt, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_nth_root, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_pow_int, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_to_decimal_bounds, m)?)?;
+    m.add_function(wrap_pyfunction!(iv_to_decimal_rounded, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_from_decimal_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_width, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_midpoint, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_contains, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_contains_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_overlaps, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_intersect, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_hull, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_shift, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_reciprocal, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_neg, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_abs, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_add, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_sub, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_mul, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_div, m)?)?;
+    m.add_function(wrap_pyfunction!(exact_pow, m)?)?;
     Ok(())
 }

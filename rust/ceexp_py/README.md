@@ -4,7 +4,7 @@ Optional Rust kernels for [`ceexp`](https://github.com/Nicolas11Leon/copeland-er
 
 `ceexp` is pure Python and has no runtime dependencies. When `ceexp-core` is installed, `ceexp` loads it and runs the ported kernels natively. Results do not change: the pure-Python code is the reference implementation, and the test suite checks every backend against it bit for bit. You never need to import `ceexp_core` yourself.
 
-Contract version 1 covers the prime sieve and the digits of the Copeland–Erdős and Champernowne constants. The contract and the migration plan are in [`docs/native/contract.md`](https://github.com/Nicolas11Leon/copeland-erdos-expansions/blob/qa/docs/native/contract.md).
+Contract version 1 covers the prime sieve and the digits of the Copeland–Erdős and Champernowne constants. Contract version 2 adds exact big-integer arithmetic and the outward-rounded intervals of `ceexp.intervals` and `ceexp.compute.interval_ops`, which `ceexp` will start using in the next migration step. The contract and the migration plan are in [`docs/native/contract.md`](https://github.com/Nicolas11Leon/copeland-erdos-expansions/blob/qa/docs/native/contract.md).
 
 ## Building from source
 

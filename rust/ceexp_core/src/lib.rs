@@ -9,7 +9,10 @@
 //! input the Python wrapper forwards here (see `docs/native/contract.md`).
 #![forbid(unsafe_code)]
 
+pub mod bigint;
+pub mod bin_interval;
 pub mod digits;
+pub mod exact_interval;
 pub mod sieve;
 
 use core::fmt;
@@ -21,13 +24,23 @@ pub enum KernelError {
     Alloc,
     /// An argument outside the kernel's domain. The bindings raise `ValueError`.
     InvalidArgument(&'static str),
+    /// A division by zero, or by an interval that contains zero. The bindings raise
+    /// `ZeroDivisionError`.
+    DivisionByZero(&'static str),
+    /// A big integer would exceed `bigint::MAX_BITS`. The bindings raise `MemoryError`.
+    TooLarge,
 }
 
 impl fmt::Display for KernelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             KernelError::Alloc => f.write_str("cannot allocate the output buffer"),
-            KernelError::InvalidArgument(reason) => f.write_str(reason),
+            KernelError::TooLarge => {
+                f.write_str("integer result would exceed the native limit of 2**32 bits")
+            }
+            KernelError::InvalidArgument(reason) | KernelError::DivisionByZero(reason) => {
+                f.write_str(reason)
+            }
         }
     }
 }
