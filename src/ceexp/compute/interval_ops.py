@@ -44,7 +44,7 @@ __all__ = [
     "rshift_floor",
 ]
 
-# The Rust kernels of ceexp-core (contract version 3) compute the same values as the
+# The Rust kernels of ceexp-core (contract version 4) compute the same values as the
 # code below. A call goes to them when the Rust backend is active, every argument is an
 # exact int (not bool) of the native domain, and the operation is large enough for the
 # native kernel to be faster. The sizes were measured (docs/native/contract.md): they
@@ -68,6 +68,11 @@ def _native_iv(iv: object) -> tuple[int, int, int] | None:
     if type(lo) is int and type(hi) is int and type(bits) is int and bits <= _I64_MAX:
         return (lo, hi, bits)
     return None
+
+
+def _native_bits(bits: object) -> bool:
+    """Whether ``bits`` is an exact int precision that a native kernel accepts."""
+    return type(bits) is int and 0 <= bits <= _I64_MAX
 
 
 def rshift_floor(n: int, shift: int) -> int:

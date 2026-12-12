@@ -1,28 +1,29 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 3 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 4 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs. Kernel errors become Python
 //! exceptions: allocation failures and integers above the size limit `MemoryError`,
 //! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
 //!
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
-//! interval and decimal-prediction functions check their own arguments, in the order
-//! and with the exception types of their Python twins. When one of them raises, `ceexp`
-//! runs its Python code instead, which raises the Python exception and message.
+//! interval, decimal-prediction and transcendental functions check their own
+//! arguments, in the order and with the exception types of their Python twins. When
+//! one of them raises, `ceexp` runs its Python code instead, which raises the Python
+//! exception and message.
 #![deny(unsafe_code)]
 
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
 use ceexp_core::decimal_predict::{self, Prediction};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
-use ceexp_core::{KernelError, digits, sieve};
+use ceexp_core::{KernelError, constants, digits, sieve, transcendentals};
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 3;
+const CONTRACT_VERSION: u32 = 4;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -672,6 +673,90 @@ fn predict_decimal(
     })
 }
 
+// Contract version 4: constants and transcendental functions
+// (ceexp.compute.constants, ceexp.compute.transcendentals)
+
+/// Enclosure of pi at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (bits, /))]
+fn pi_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| constants::pi_interval(bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosure of Euler's number e at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (bits, /))]
+fn e_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| constants::e_interval(bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosure of ln 2 at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (bits, /))]
+fn ln2_interval(py: Python<'_>, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| constants::ln2_interval(bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosure of `exp(x)` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (x, bits, /))]
+fn exp_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| constants::exp_interval(&x.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosure of `ln(x)` at precision `bits`, for `x > 0`.
+#[pyfunction]
+#[pyo3(signature = (x, bits, /))]
+fn ln_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| transcendentals::ln_interval(&x.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosure of `atan(x)` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (x, bits, /))]
+fn atan_interval(py: Python<'_>, x: PyBinInterval, bits: i64) -> PyResult<PyBinInterval> {
+    py.detach(|| transcendentals::atan_interval(&x.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
+/// Enclosures `(sin x, cos x)` at precision `bits`.
+#[pyfunction]
+#[pyo3(signature = (x, bits, /))]
+fn sin_cos_interval(
+    py: Python<'_>,
+    x: PyBinInterval,
+    bits: i64,
+) -> PyResult<(PyBinInterval, PyBinInterval)> {
+    py.detach(|| transcendentals::sin_cos_interval(&x.0, bits))
+        .map(|(s, c)| (PyBinInterval(s), PyBinInterval(c)))
+        .map_err(to_py_err)
+}
+
+/// Enclosure of `x^y = exp(y ln x)` at precision `bits`, for `x > 0`.
+#[pyfunction]
+#[pyo3(signature = (x, y, bits, /))]
+fn pow_real_interval(
+    py: Python<'_>,
+    x: PyBinInterval,
+    y: PyBinInterval,
+    bits: i64,
+) -> PyResult<PyBinInterval> {
+    py.detach(|| transcendentals::pow_real_interval(&x.0, &y.0, bits))
+        .map(PyBinInterval)
+        .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -724,5 +809,13 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cylinder_cf, m)?)?;
     m.add_function(wrap_pyfunction!(cylinder_luroth, m)?)?;
     m.add_function(wrap_pyfunction!(predict_decimal, m)?)?;
+    m.add_function(wrap_pyfunction!(pi_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(e_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(ln2_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(exp_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(ln_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(atan_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(sin_cos_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(pow_real_interval, m)?)?;
     Ok(())
 }

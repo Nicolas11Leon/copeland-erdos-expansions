@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 3
+# Native Kernels Contract (`ceexp-core`), Version 4
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254 and #255 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255 and #256 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -28,7 +28,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 4. **Never abort.**
    - The digit kernels reserve their output buffers with `try_reserve`. An allocation failure becomes `MemoryError`, and an argument outside the domain becomes `ValueError`.
    - The big-integer library cannot report a failed allocation: it aborts. So `ceexp_core::bigint` checks every operation that can grow a number by more than one bit (shifts, products, powers). It refuses, with `MemoryError`, any result that could exceed `MAX_BITS = 2**32` bits (512 MiB, about 1.29 billion decimal digits). Below that bound, a real out-of-memory still aborts the process.
-5. **Same objects.** A kernel returns the Python type and value of the pure-Python path: `list[int]` directly, or `bytes` that the wrapper turns into a list of digit values with `list(...)`, or `str`. The interval functions of versions 2 and 3 exchange tuples instead of objects (see below), and the wrappers rebuild the `BinInterval`, `Fraction` and `DecimalPrediction` objects.
+5. **Same objects.** A kernel returns the Python type and value of the pure-Python path: `list[int]` directly, or `bytes` that the wrapper turns into a list of digit values with `list(...)`, or `str`. The interval functions of versions 2 to 4 exchange tuples instead of objects (see below), and the wrappers rebuild the `BinInterval`, `Fraction` and `DecimalPrediction` objects.
 6. **Exactness.**
    - No floating-point value ever reaches a result. A float may only size a buffer, as the `primes_up_to` capacity hint does; such code must say so in a comment.
    - Kernels keep no global state.
@@ -157,12 +157,119 @@ There is no size threshold. The shortest Engel and continued-fraction cylinders 
 
 The runs at 300,000 digits are single runs. The last column comes from separate runs that time every native call; at 30 digits nothing is forwarded.
 
+## Contract Version 4
+
+Version 4 adds Rust twins of the constants of `ceexp.compute.constants` and of the transcendental functions of `ceexp.compute.constants` and `ceexp.compute.transcendentals`, and `ceexp` calls them at every precision. The measurements below come from `benchmarks/bench_native_transcendentals.py`, on the machine of version 3.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `pi_interval(bits)`, `e_interval(bits)`, `ln2_interval(bits)` | `constants.pi_interval`, `e_interval`, `ln2_interval` | dyadic interval |
+| `exp_interval(x, bits)` | `constants.exp_interval` | dyadic interval |
+| `ln_interval(x, bits)`, `atan_interval(x, bits)` | `transcendentals.ln_interval`, `atan_interval` | dyadic interval |
+| `sin_cos_interval(x, bits)` | `transcendentals.sin_cos_interval` | pair of dyadic intervals `(sin, cos)` |
+| `pow_real_interval(x, y, bits)` | `transcendentals.pow_real_interval` | dyadic interval |
+
+### Dispatch
+
+A public function forwards a call when the native module is active, `bits` is an exact `int` from 0 to `2**63 - 1`, and every interval argument is a `BinInterval` whose three fields are exact `int` and whose `bits` fits in a signed 64-bit integer (for `pow_real_interval`, both `x` and `y`). A negative `bits` stays in Python, which rejects it at once. `sin_interval`, `cos_interval` and `tan_interval` stay Python wrappers over `sin_cos_interval`; the quotient in `tan_interval` forwards on the terms of `iv_div`.
+
+There is no size threshold. Each public function is faster with `ceexp-core` loaded at every precision measured, from 0 bits on, the Python wrapper and the conversions included. Pure-Python time / time with `ceexp-core` (best of three batches):
+
+| Function | 0 bits | 64 | 256 | 1,024 | 4,096 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `pi_interval` | 4.2× | 2.9× | 2.9× | 4.2× | 6.1× |
+| `e_interval` | 1.9× | 2.3× | 3.0× | 3.9× | 5.3× |
+| `ln2_interval` | 1.9× | 2.0× | 2.5× | 3.3× | 4.1× |
+| `exp_interval`, `exp(1/3)` | 7.9× | 5.7× | 4.7× | 6.1× | 7.2× |
+| `ln_interval`, `ln(3)` | 5.9× | 6.0× | 5.2× | 7.5× | 8.7× |
+| `atan_interval`, `atan(1/3)` | 11.3× | 7.8× | 6.0× | 8.2× | 9.0× |
+| `sin_cos_interval`, `1/3` | 11.0× | 7.8× | 6.0× | 6.5× | 8.0× |
+| `pow_real_interval`, `3^(1/3)` | 8.7× | 6.3× | 5.3× | 7.3× | 8.5× |
+
+At 0 bits a call takes 4 to 181 µs in pure Python and 2 to 21 µs with `ceexp-core`; at 4,096 bits, 0.37 to 112 ms and 0.07 to 13 ms.
+
+### Algorithms
+
+Each kernel follows its Python twin step by step, so both return the same enclosure:
+
+- π: the Chudnovsky series, summed by binary splitting and closed with the bound of its alternating remainder;
+- e: `sum 1/k!`, summed by binary splitting. The Python code finds the number of terms by multiplying a factorial one factor at a time, which takes most of its time at a million digits. The kernel finds the same number with a galloping search over products of consecutive integers; its doc comment proves that both agree, and a unit test compares them;
+- ln 2: `2 artanh(1/3) = (2/3) sum 1/((2k + 1) 9^k)`, summed by binary splitting;
+- `exp(x)`: reduction modulo ln 2, halvings, the Taylor series, squarings, and an exact scaling by a power of two;
+- `ln(x)`: reduction by a power of two, square roots while needed, then the series of `2 artanh((m - 1)/(m + 1))`;
+- `atan(x)`: half-angle reductions `u -> u / (1 + sqrt(1 + u^2))`, then the alternating Taylor series;
+- `(sin x, cos x)`: reduction modulo π/2, halvings, the Taylor series, then double-angle formulas;
+- `x^y`: `exp(y ln x)`.
+
+Binary splitting makes the constants fast up to a million digits and beyond:
+
+| Constant | Digits | Rust | Pure Python | Speed-up |
+| :--- | ---: | ---: | ---: | ---: |
+| π | 10,000 | 2.5 ms | 17 ms | 6.7× |
+| e | 10,000 | 1.1 ms | 7.8 ms | 7.4× |
+| ln 2 | 10,000 | 21 ms | 92 ms | 4.4× |
+| π | 100,000 | 84 ms | 0.59 s | 7.1× |
+| e | 100,000 | 28 ms | 0.38 s | 13.5× |
+| ln 2 | 100,000 | 0.78 s | 4.7 s | 6.1× |
+| π | 1,000,000 | 2.2 s | 24 s | 11.3× |
+| e | 1,000,000 | 0.74 s | 26 s | 34.9× |
+| ln 2 | 1,000,000 | 17 s | 243 s | 14.3× |
+
+These are single runs, and the enclosures are identical at every size, a million digits included. ln 2 is the slowest: its series gains about 3.17 bits per term, against more than 47 for π, so its binary splitting multiplies more and larger numbers. A faster series for ln 2, such as a combination of several artanh values, would change the enclosure, so it too would have to land in Python first.
+
+The functions sum their Taylor series term by term at full precision, as the Python code does, so their cost grows faster than the square of the number of digits:
+
+| Function | Digits | Rust | Pure Python | Speed-up |
+| :--- | ---: | ---: | ---: | ---: |
+| `exp(1/3)` | 1,000 | 2.3 ms | 16 ms | 6.9× |
+| `ln(3)` | 1,000 | 5.9 ms | 48 ms | 8.2× |
+| `atan(1/3)` | 1,000 | 4.8 ms | 43 ms | 9.0× |
+| `sin`, `cos` of 1/3 | 1,000 | 2.4 ms | 18 ms | 7.7× |
+| `3^(1/3)` | 1,000 | 8.2 ms | 65 ms | 8.0× |
+| `exp(1/3)` | 3,000 | 25 ms | 0.18 s | 7.1× |
+| `ln(3)` | 3,000 | 93 ms | 0.67 s | 7.2× |
+| `atan(1/3)` | 3,000 | 80 ms | 0.64 s | 8.1× |
+| `sin`, `cos` of 1/3 | 3,000 | 32 ms | 0.26 s | 7.9× |
+| `3^(1/3)` | 3,000 | 0.12 s | 0.85 s | 7.2× |
+| `exp(1/3)` | 10,000 | 0.37 s | 3.2 s | 8.7× |
+| `ln(3)` | 10,000 | 1.9 s | 15 s | 8.1× |
+| `atan(1/3)` | 10,000 | 1.7 s | 14 s | 8.6× |
+| `sin`, `cos` of 1/3 | 10,000 | 0.61 s | 5.4 s | 8.9× |
+| `3^(1/3)` | 10,000 | 2.3 s | 17 s | 7.6× |
+| `exp(1/3)` | 30,000 | 4.8 s | — | — |
+| `ln(3)` | 30,000 | 28 s | — | — |
+| `atan(1/3)` | 30,000 | 25 s | — | — |
+| `sin`, `cos` of 1/3 | 30,000 | 8.7 s | — | — |
+| `3^(1/3)` | 30,000 | 33 s | — | — |
+
+Single runs; at 30,000 digits only the kernels ran. In a separate native run at 100,000 digits, `exp(1/3)` took about 105 s and `ln(3)` about 11 minutes.
+
+A faster method, such as binary splitting over the bits of the argument or the arithmetic–geometric mean, would return different enclosures, equally valid. It must therefore land in Python first, with its tests, and only then in Rust (`AGENTS.md` §2.2).
+
+### Interval Products and Quotients
+
+Version 4 changes how the kernels `iv_mul` and `iv_div` find their endpoints, and no result. Python takes the least and the greatest of the four endpoint products, or of the four quotients rounded down and up. The kernels read the signs of the endpoints and form only the two products or quotients that can be extreme; for a product of two intervals that both straddle zero they still form all four. A product always includes the one of the two largest magnitudes, so the size limit refuses the same calls as before. A unit test compares both definitions on every pair of intervals with endpoints from −5 to 5, at several scales. The thresholds of version 3 were measured before this change and stay as they are.
+
+### Refusals
+
+Besides the arguments that Python rejects, a kernel raises, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Size.** A working precision or a number above `MAX_BITS` (`MemoryError`). The precision is checked before any series is summed. The exponent of a power of two must also fit in a signed 64-bit integer: in `exp(x)` this fails only for `|x|` above about `6.4 × 10^18`.
+2. **Reductions that never end.** On some wide intervals the Python loop repeats the same state for ever: `ln` when the reduced argument's lower end rounds to 0, so that its square roots stay 0, and `atan` when `1 + u^2` reaches down to 0, as for `[-1, 1]`, so that the quotient keeps `u`. The kernels refuse both, and any reduction that has not ended after `MAX_REDUCTION_STEPS = 1024` steps.
+3. **Wide arguments.** `exp` and `sin_cos` halve a wide argument and then square it, or apply the double-angle formulas, once per halving, so their numbers grow doubly exponentially with the width. In `exp` a huge `|x|` has the same effect, because the reduction by `k ln 2` uses ln 2 at a precision that does not grow with `|x|` and leaves a wide remainder. The kernels refuse once a number passes `MAX_BITS`.
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`. In the second and third cases it does not finish in practice: it repeats the same step, or runs out of memory.
+
+### What Stays in Python
+
+`zeta_bin_interval`, which bridges `ceexp.zeta` (ported in #259), the wrappers `sin_interval`, `cos_interval` and `tan_interval`, and the transcendental nodes of `NLPReal` (`exp`, `ln`, `log`, `sin`, `cos`, `tan`, `atan`, real powers and the constants `pi`, `e`, `ln2`), whose intervals now come from the kernels.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py` and `tests/test_native_intervals.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py` and `tests/test_native_transcendentals.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
 3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
@@ -174,7 +281,7 @@ A kernel is merged only when all of the following hold:
 | :--- | :--- | :--- |
 | #254 (R2.1) | `intervals.py` (`ExactInterval`), `compute/interval_ops.py` (`BinInterval`) | `bigint.rs` over `dashu-int` ([ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md)), `bin_interval.rs`, `exact_interval.rs`: contract version 2 |
 | #255 (R2.2) | `compute/real.py` (`NLPReal`), `compute/context.py`, `compute/decimal_predict.py` | `decimal_predict.rs` and the dispatch of `interval_ops`; the lazy-real graph and the precision context stay in Python ([ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md)): contract version 3 |
-| #256 (R2.3) | `compute/constants.py`, `compute/transcendentals.py` | binary splitting and transcendental functions |
+| #256 (R2.3) | `compute/constants.py`, `compute/transcendentals.py` | `constants.rs` (π, e and ln 2 by binary splitting, and `exp`) and `transcendentals.rs` (`ln`, `atan`, `sin` and `cos`, real powers): contract version 4 |
 | #257 (R3.1) | `expansions.py` (Engel, Pierce, Lüroth and CF word batches, Lehmer, Half-GCD), `oppenheim.py`, hashing in `certificate.py` | the five maps and certificate digests |
 | #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | algebraic kernels, root chains, residues, `Q((t))` |
 | #259 (R3.3) | `zeta.py` | Euler–Maclaurin with the tangent-number Bernoulli table |
@@ -188,4 +295,4 @@ A kernel is merged only when all of the following hold:
 
 ## Naming
 
-Code follows the standard mathematical terminology of `AGENTS.md` §1. When a kernel implements one of the author's own discoveries, a `//` comment next to it gives the colloquial name in the registry format of [`docs/terminology.md`](../terminology.md). The name never appears in identifiers, in Rust doc comments (`///`, `//!`) or in generated documentation. Contract versions 1 to 3 contain only classical objects (the sieve of Eratosthenes, the Copeland–Erdős and Champernowne constants, exact rational arithmetic, outward-rounded interval arithmetic, and the cylinders of the Engel, Pierce, Lüroth and continued-fraction expansions), so they carry no such comments.
+Code follows the standard mathematical terminology of `AGENTS.md` §1. When a kernel implements one of the author's own discoveries, a `//` comment next to it gives the colloquial name in the registry format of [`docs/terminology.md`](../terminology.md). The name never appears in identifiers, in Rust doc comments (`///`, `//!`) or in generated documentation. Contract versions 1 to 4 contain only classical objects (the sieve of Eratosthenes, the Copeland–Erdős and Champernowne constants, exact rational arithmetic, outward-rounded interval arithmetic, the cylinders of the Engel, Pierce, Lüroth and continued-fraction expansions, the Chudnovsky series for π, the series of e and of artanh, and the Taylor series of exp, ln, atan, sin and cos), so they carry no such comments.

@@ -1,8 +1,10 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 3, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 4, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
-above measured operand sizes, and ``ceexp.compute.decimal_predict`` forwards every
-cylinder and prediction. These tests check which calls are forwarded, that every
+above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
+cylinder and prediction, and ``ceexp.compute.constants`` and
+``ceexp.compute.transcendentals`` forward every constant and transcendental function
+at every precision. These tests check which calls are forwarded, that every
 forwarded call returns what the pure-Python reference returns and raises what it
 raises (type and message), and that ``NLPReal`` gives the same digits with and without
 the Rust kernels. The reference always runs under ``force_stdlib()``.
@@ -18,9 +20,11 @@ from typing import Any
 from unittest import mock
 
 from ceexp import _backend
-from ceexp.compute import NLPReal, nth_root, sqrt
+from ceexp.compute import NLPReal, atan, cos, e, exp, ln, ln2, nth_root, pi, sin, sqrt, tan
+from ceexp.compute import constants as const
 from ceexp.compute import decimal_predict as dp
 from ceexp.compute import interval_ops as io
+from ceexp.compute import transcendentals as trans
 
 try:
     from hypothesis import given, settings, strategies as st
@@ -134,6 +138,21 @@ THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
     ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 5), io._NATIVE_MIN_BITS_ROOT),
 ]
 
+# Constants and transcendental functions forward at every precision:
+# (kernels called, builder of (function, *args) at a given precision).
+TRANSCENDENTAL_CASES: list[tuple[list[str], Callable[[int], tuple[Any, ...]]]] = [
+    (["pi_interval"], lambda t: (const.pi_interval, t)),
+    (["e_interval"], lambda t: (const.e_interval, t)),
+    (["ln2_interval"], lambda t: (const.ln2_interval, t)),
+    (["exp_interval"], lambda t: (const.exp_interval, _iv(t + 8), t)),
+    (["ln_interval"], lambda t: (trans.ln_interval, _iv(t + 8), t)),
+    (["atan_interval"], lambda t: (trans.atan_interval, _iv(t + 8), t)),
+    (["sin_cos_interval"], lambda t: (trans.sin_cos_interval, _iv(t + 8), t)),
+    (["sin_cos_interval"], lambda t: (trans.sin_interval, _iv(t + 8), t)),
+    (["sin_cos_interval"], lambda t: (trans.cos_interval, _iv(t + 8), t)),
+    (["pow_real_interval"], lambda t: (trans.pow_real_interval, _iv(t + 8), _iv(t + 8, 2), t)),
+]
+
 
 class TestCallNative(unittest.TestCase):
     """``_backend.call_native`` and the fallback to Python, without ``ceexp-core``."""
@@ -172,7 +191,10 @@ class TestCallNative(unittest.TestCase):
             (dp.cylinder_from_engel, [2, 3, 3, 9]),
             (dp.cylinder_from_cf, [1, 2, 3]),
             (dp.predict_decimal_from_rational_interval, Fraction(1, 3), Fraction(1, 3)),
+            (trans.tan_interval, _iv(300), 300),
+            (trans.ln_interval, io.BinInterval(0, 1, 0), 64),
         ]
+        cases += [build(200) for _, build in TRANSCENDENTAL_CASES]
         for fn, *args in cases:
             with _backend.force_stdlib():
                 expected = _outcome(fn, *args)
@@ -256,6 +278,46 @@ class TestDispatchPolicy(DispatchCase):
         for fn, *args in cases:
             self.assertEqual(self.check(fn, *args), [], fn.__name__)
 
+    def test_constants_and_transcendentals_always_forward(self) -> None:
+        for kernels, build in TRANSCENDENTAL_CASES:
+            for bits in (0, 1, 64, 1000):
+                fn, *args = build(bits)
+                self.assertEqual(self.check(fn, *args), kernels, f"{fn.__name__} at {bits}")
+        # tan is sin_cos at bits + 16, then an interval quotient forwarded on its own terms.
+        t = io._NATIVE_MIN_BITS_DIV
+        self.assertEqual(self.check(trans.tan_interval, _iv(t), t - 1), ["sin_cos_interval"])
+        self.assertEqual(
+            self.check(trans.tan_interval, _iv(t), t), ["sin_cos_interval", "iv_div"]
+        )
+
+    def test_transcendental_arguments_outside_the_native_domain_stay_in_python(self) -> None:
+        # The function itself is not forwarded; the Python code may still forward the
+        # constants and operations it uses.
+        class SubInt(int):
+            pass
+
+        x = _iv(70)
+        odd = io.BinInterval(SubInt(5), SubInt(9), 10)
+        cases: list[tuple[str, tuple[Any, ...]]] = [
+            ("pi_interval", (const.pi_interval, True)),
+            ("pi_interval", (const.pi_interval, SubInt(100))),
+            ("e_interval", (const.e_interval, -1)),
+            ("ln2_interval", (const.ln2_interval, False)),
+            ("exp_interval", (const.exp_interval, odd, 64)),
+            ("exp_interval", (const.exp_interval, x, True)),
+            ("ln_interval", (trans.ln_interval, io.BinInterval(5, 9, SubInt(10)), 64)),
+            ("ln_interval", (trans.ln_interval, x, -5)),
+            ("atan_interval", (trans.atan_interval, x, False)),
+            ("sin_cos_interval", (trans.sin_cos_interval, odd, 64)),
+            ("sin_cos_interval", (trans.sin_cos_interval, x, -3)),
+            ("pow_real_interval", (trans.pow_real_interval, x, odd, 64)),
+            ("pow_real_interval", (trans.pow_real_interval, x, x, SubInt(64))),
+        ]
+        for kernel, (fn, *args) in cases:
+            calls = self.check(fn, *args)
+            self.assertNotIn(kernel, calls, f"{fn.__name__}{_brief(args)}")
+            self.assertNotIn(f"{kernel}!", calls, f"{fn.__name__}{_brief(args)}")
+
     def test_square_roots_of_degree_two_forward_as_sqrt(self) -> None:
         self.assertEqual(self.check(io.iv_nth_root, _iv(1024), 2, 1024), ["iv_sqrt"])
 
@@ -326,6 +388,14 @@ class TestDispatchPolicy(DispatchCase):
                 "predict_decimal",
                 (dp.predict_decimal_from_rational_interval, Fraction(1, 2), Fraction(1, 3)),
             ),
+            ("ln_interval", (trans.ln_interval, io.BinInterval(0, 1, 0), 64)),
+            ("ln_interval", (trans.ln_interval, io.BinInterval(-5, -1, 3), 64)),
+            ("atan_interval", (trans.atan_interval, io.BinInterval(-2, 2, 0), 64)),
+            ("atan_interval", (trans.atan_interval, io.BinInterval(-(2**80), 2**80, 0), 64)),
+            (
+                "pow_real_interval",
+                (trans.pow_real_interval, io.BinInterval(-1, 1, 0), _iv(10), 64),
+            ),
         ]
         for kernel, (fn, *args) in cases:
             calls = self.check(fn, *args)
@@ -370,6 +440,23 @@ class TestDispatchParity(DispatchCase):
 
         self.check(digest, first, 30_000)
         self.check(digest, second, 8_000)
+
+    def test_lazy_real_transcendental_digest(self) -> None:
+        def digest(make: Callable[[], NLPReal], n: int) -> str:
+            return hashlib.sha256(make().digits(n).encode()).hexdigest()
+
+        def first() -> NLPReal:
+            return exp(pi) - pi**e
+
+        def second() -> NLPReal:
+            return sin(1) * cos(Fraction(1, 3)) + atan(sqrt(2)) / ln(10)
+
+        def third() -> NLPReal:
+            return tan(Fraction(7, 5)) + ln2 * exp(Fraction(-5, 2)) - NLPReal(2) ** sqrt(3)
+
+        self.check(digest, first, 3000)
+        self.check(digest, second, 2000)
+        self.check(digest, third, 1500)
 
     def test_lazy_real_from_expansion_prefixes(self) -> None:
         def from_prefix(kind: str, terms: list[int], n: int) -> tuple[Any, ...]:
@@ -465,6 +552,35 @@ if HAS_HYPOTHESIS:
     def _digits(tree: Any, n: int, rounding: str) -> str:
         return _build(tree).digits(n, rounding=rounding, max_digits=n + 100)  # type: ignore[arg-type]
 
+    # A transcendental function of a leaf, combined with a second leaf. Deeper trees
+    # could ask the Python reference for exp of a huge number, which never ends.
+    TRANSCENDENTAL_TREES = st.tuples(
+        st.sampled_from(["exp", "ln", "sin", "cos", "tan", "atan", "pow"]),
+        _tree_leaves(),
+        _tree_leaves(),
+    )
+
+    def _build_transcendental(tree: Any) -> NLPReal:
+        op, a, b = tree
+        x, y = _build(a), _build(b)
+        if op == "exp":
+            return exp(x) + y
+        if op == "ln":
+            return ln(abs(x) + Fraction(1, 9)) * y
+        if op == "sin":
+            return sin(x) - y
+        if op == "cos":
+            return cos(x * y)
+        if op == "tan":
+            return tan(x) + y
+        if op == "atan":
+            return atan(x / (abs(y) + 1))
+        return (abs(x) + Fraction(1, 7)) ** y
+
+    def _transcendental_digits(tree: Any, n: int, rounding: str) -> str:
+        real = _build_transcendental(tree)
+        return real.digits(n, rounding=rounding, max_digits=n + 100)  # type: ignore[arg-type]
+
     @RUST_ONLY
     class TestDispatchProperties(DispatchCase):
         @settings(max_examples=150, deadline=None)
@@ -536,6 +652,15 @@ if HAS_HYPOTHESIS:
         @given(TREES, st.sampled_from([3, 30, 300, 700, 1500]), st.sampled_from(["truncate", "floor", "ceil", "nearest"]))
         def test_lazy_real_digits(self, tree: Any, n: int, rounding: str) -> None:
             self.check(_digits, tree, n, rounding)
+
+        @settings(max_examples=60, deadline=None)
+        @given(
+            TRANSCENDENTAL_TREES,
+            st.sampled_from([3, 30, 300, 700]),
+            st.sampled_from(["truncate", "floor", "ceil", "nearest"]),
+        )
+        def test_lazy_real_transcendentals(self, tree: Any, n: int, rounding: str) -> None:
+            self.check(_transcendental_digits, tree, n, rounding)
 
 
 if __name__ == "__main__":

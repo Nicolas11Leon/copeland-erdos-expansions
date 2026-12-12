@@ -33,7 +33,7 @@ impl BinInterval {
         Self::with_bits(lo, hi, bits.into())
     }
 
-    fn with_bits(lo: Int, hi: Int, bits: i128) -> Result<Self, KernelError> {
+    pub(crate) fn with_bits(lo: Int, hi: Int, bits: i128) -> Result<Self, KernelError> {
         if bits < 0 {
             return Err(KernelError::InvalidArgument("bits must be non-negative"));
         }
@@ -74,13 +74,18 @@ impl BinInterval {
         !self.lo.is_positive() && !self.hi.is_negative()
     }
 
-    fn own_bits(&self) -> i128 {
+    pub(crate) fn own_bits(&self) -> i128 {
         i128::from(self.bits)
+    }
+
+    /// `max(|lo|, |hi|)`.
+    pub(crate) fn max_abs(&self) -> Int {
+        core::cmp::max(self.lo.abs(), self.hi.abs())
     }
 }
 
 /// `x << s`, as Python's `<<`: a negative count is an error, and `0 << s` is `0`.
-fn shl(x: &Int, s: i128) -> Result<Int, KernelError> {
+pub(crate) fn shl(x: &Int, s: i128) -> Result<Int, KernelError> {
     if s < 0 {
         return Err(NEGATIVE_SHIFT);
     }
@@ -99,19 +104,61 @@ fn right_count(s: i128) -> Result<u64, KernelError> {
     Ok(u64::try_from(s).unwrap_or(u64::MAX))
 }
 
-fn shr_floor(x: &Int, s: i128) -> Result<Int, KernelError> {
+/// `floor(x / 2^s)` for `s >= 0`.
+pub(crate) fn shr_floor(x: &Int, s: i128) -> Result<Int, KernelError> {
     Ok(x.shr_floor(right_count(s)?))
 }
 
-fn shr_ceil(x: &Int, s: i128) -> Result<Int, KernelError> {
+/// `ceil(x / 2^s)` for `s >= 0`.
+pub(crate) fn shr_ceil(x: &Int, s: i128) -> Result<Int, KernelError> {
     Ok(x.shr_ceil(right_count(s)?))
 }
 
-fn min_max(values: [Int; 4]) -> (Int, Int) {
-    let [a, b, c, d] = values;
-    let (lo1, hi1) = if a <= b { (a, b) } else { (b, a) };
-    let (lo2, hi2) = if c <= d { (c, d) } else { (d, c) };
-    (core::cmp::min(lo1, lo2), core::cmp::max(hi1, hi2))
+/// Where an interval lies with respect to zero.
+#[derive(Clone, Copy)]
+enum Side {
+    /// `lo >= 0`.
+    NonNegative,
+    /// `hi <= 0 < -lo`.
+    NonPositive,
+    /// `lo < 0 < hi`.
+    Straddling,
+}
+
+fn side(iv: &BinInterval) -> Side {
+    if !iv.lo.is_negative() {
+        Side::NonNegative
+    } else if !iv.hi.is_positive() {
+        Side::NonPositive
+    } else {
+        Side::Straddling
+    }
+}
+
+/// The least and the greatest of the endpoint products `a.lo b.lo`, `a.lo b.hi`,
+/// `a.hi b.lo` and `a.hi b.hi`, which Python takes with `min` and `max`.
+///
+/// The sides of zero on which the intervals lie tell which products can be extreme,
+/// so two products are formed, or four when both intervals straddle zero. The product
+/// of the two endpoints of largest magnitude is always among them, so a product too
+/// large for the native limit is refused exactly when one of the four would be.
+fn product_bounds(a: &BinInterval, b: &BinInterval) -> Result<(Int, Int), KernelError> {
+    use Side::{NonNegative as Pos, NonPositive as Neg, Straddling as Mix};
+    let (al, ah, bl, bh) = (&a.lo, &a.hi, &b.lo, &b.hi);
+    Ok(match (side(a), side(b)) {
+        (Pos, Pos) => (al.checked_mul(bl)?, ah.checked_mul(bh)?),
+        (Pos, Neg) => (ah.checked_mul(bl)?, al.checked_mul(bh)?),
+        (Pos, Mix) => (ah.checked_mul(bl)?, ah.checked_mul(bh)?),
+        (Neg, Pos) => (al.checked_mul(bh)?, ah.checked_mul(bl)?),
+        (Neg, Neg) => (ah.checked_mul(bh)?, al.checked_mul(bl)?),
+        (Neg, Mix) => (al.checked_mul(bh)?, al.checked_mul(bl)?),
+        (Mix, Pos) => (al.checked_mul(bh)?, ah.checked_mul(bh)?),
+        (Mix, Neg) => (ah.checked_mul(bl)?, al.checked_mul(bl)?),
+        (Mix, Mix) => (
+            core::cmp::min(al.checked_mul(bh)?, ah.checked_mul(bl)?),
+            core::cmp::max(al.checked_mul(bl)?, ah.checked_mul(bh)?),
+        ),
+    })
 }
 
 /// `floor(n / 2^shift)` for `shift >= 0`.
@@ -138,6 +185,16 @@ pub fn div_floor(num: &Int, den: &Int) -> Result<Int, KernelError> {
 /// `ceil(num / den)` for `den != 0`.
 pub fn div_ceil(num: &Int, den: &Int) -> Result<Int, KernelError> {
     num.div_ceil(den).ok_or(DIVISION_BY_ZERO)
+}
+
+/// `(div_floor(num, den), div_ceil(num, den))`, from one division.
+pub(crate) fn div_floor_ceil(num: &Int, den: &Int) -> Result<(Int, Int), KernelError> {
+    num.div_floor_ceil(den).ok_or(DIVISION_BY_ZERO)
+}
+
+/// `num / den` when `den` divides `num`.
+pub(crate) fn div_exact(num: &Int, den: &Int) -> Result<Int, KernelError> {
+    num.div_exact(den).ok_or(DIVISION_BY_ZERO)
 }
 
 fn check_root_arguments(n: &Int, k: i64) -> Result<u64, KernelError> {
@@ -169,7 +226,7 @@ pub fn iroot_ceil(n: &Int, k: i64) -> Result<Int, KernelError> {
     Ok(iroot_floor(&(n - &Int::ONE), k)? + Int::ONE)
 }
 
-fn from_int(n: &Int, bits: i128) -> Result<BinInterval, KernelError> {
+pub(crate) fn from_int(n: &Int, bits: i128) -> Result<BinInterval, KernelError> {
     let scaled = shl(n, bits)?;
     BinInterval::with_bits(scaled.clone(), scaled, bits)
 }
@@ -195,7 +252,7 @@ pub fn iv_from_rational(num: &Int, den: &Int, bits: i64) -> Result<BinInterval, 
     BinInterval::with_bits(lo, hi, bits)
 }
 
-fn rescale(iv: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
+pub(crate) fn rescale(iv: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
     let own = iv.own_bits();
     if bits == own {
         return Ok(iv.clone());
@@ -237,29 +294,42 @@ pub fn iv_abs(iv: &BinInterval) -> BinInterval {
     }
 }
 
-/// `a + b` at precision `bits`.
-pub fn iv_add(a: &BinInterval, b: &BinInterval, bits: i64) -> Result<BinInterval, KernelError> {
-    let bits = i128::from(bits);
+pub(crate) fn add(
+    a: &BinInterval,
+    b: &BinInterval,
+    bits: i128,
+) -> Result<BinInterval, KernelError> {
     let a = rescale(a, bits)?;
     let b = rescale(b, bits)?;
     BinInterval::with_bits(a.lo + b.lo, a.hi + b.hi, bits)
 }
 
-/// `a - b` at precision `bits`.
-pub fn iv_sub(a: &BinInterval, b: &BinInterval, bits: i64) -> Result<BinInterval, KernelError> {
-    let bits = i128::from(bits);
+/// `a + b` at precision `bits`.
+pub fn iv_add(a: &BinInterval, b: &BinInterval, bits: i64) -> Result<BinInterval, KernelError> {
+    add(a, b, bits.into())
+}
+
+pub(crate) fn sub(
+    a: &BinInterval,
+    b: &BinInterval,
+    bits: i128,
+) -> Result<BinInterval, KernelError> {
     let a = rescale(a, bits)?;
     let b = rescale(b, bits)?;
     BinInterval::with_bits(a.lo - b.hi, a.hi - b.lo, bits)
 }
 
-fn mul(a: &BinInterval, b: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
-    let (p_lo, p_hi) = min_max([
-        a.lo.checked_mul(&b.lo)?,
-        a.lo.checked_mul(&b.hi)?,
-        a.hi.checked_mul(&b.lo)?,
-        a.hi.checked_mul(&b.hi)?,
-    ]);
+/// `a - b` at precision `bits`.
+pub fn iv_sub(a: &BinInterval, b: &BinInterval, bits: i64) -> Result<BinInterval, KernelError> {
+    sub(a, b, bits.into())
+}
+
+pub(crate) fn mul(
+    a: &BinInterval,
+    b: &BinInterval,
+    bits: i128,
+) -> Result<BinInterval, KernelError> {
+    let (p_lo, p_hi) = product_bounds(a, b)?;
     let total = a.own_bits() + b.own_bits();
     if total >= bits {
         let s = total - bits;
@@ -274,7 +344,11 @@ pub fn iv_mul(a: &BinInterval, b: &BinInterval, bits: i64) -> Result<BinInterval
     mul(a, b, bits.into())
 }
 
-fn div(a: &BinInterval, b: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
+pub(crate) fn div(
+    a: &BinInterval,
+    b: &BinInterval,
+    bits: i128,
+) -> Result<BinInterval, KernelError> {
     if b.contains_zero() {
         return Err(KernelError::DivisionByZero(
             "interval divisor contains zero",
@@ -297,13 +371,25 @@ fn div(a: &BinInterval, b: &BinInterval, bits: i128) -> Result<BinInterval, Kern
             shl(&b.hi, -net)?,
         )
     };
-    // Each quotient's floor and ceiling come from one division; 0 is not in [d_lo, d_hi].
-    let (f1, c1) = a_lo.div_floor_ceil(&d_lo).ok_or(DIVISION_BY_ZERO)?;
-    let (f2, c2) = a_lo.div_floor_ceil(&d_hi).ok_or(DIVISION_BY_ZERO)?;
-    let (f3, c3) = a_hi.div_floor_ceil(&d_lo).ok_or(DIVISION_BY_ZERO)?;
-    let (f4, c4) = a_hi.div_floor_ceil(&d_hi).ok_or(DIVISION_BY_ZERO)?;
-    let (lo, _) = min_max([f1, f2, f3, f4]);
-    let (_, hi) = min_max([c1, c2, c3, c4]);
+    // Python takes the least floor and the greatest ceiling of the four quotients
+    // a_x / d_y. Floor and ceiling are monotone, so these are the floor of the least
+    // quotient and the ceiling of the greatest, and the signs tell which quotients
+    // those are. 0 is not in [d_lo, d_hi], so d_lo and d_hi have one sign. A quotient
+    // a / d grows with a when d > 0 and falls with it when d < 0; it grows with d when
+    // a < 0 and falls (or stays 0) when a >= 0, since its derivative in d is -a / d^2.
+    let ((lo_num, lo_den), (hi_num, hi_den)) = if d_lo.is_positive() {
+        (
+            (&a_lo, if a_lo.is_negative() { &d_lo } else { &d_hi }),
+            (&a_hi, if a_hi.is_negative() { &d_hi } else { &d_lo }),
+        )
+    } else {
+        (
+            (&a_hi, if a_hi.is_negative() { &d_lo } else { &d_hi }),
+            (&a_lo, if a_lo.is_negative() { &d_hi } else { &d_lo }),
+        )
+    };
+    let lo = lo_num.div_floor(lo_den).ok_or(DIVISION_BY_ZERO)?;
+    let hi = hi_num.div_ceil(hi_den).ok_or(DIVISION_BY_ZERO)?;
     BinInterval::with_bits(lo, hi, bits)
 }
 
@@ -320,7 +406,7 @@ pub fn iv_div_pos_int(a: &BinInterval, d: &Int) -> Result<BinInterval, KernelErr
     BinInterval::with_bits(div_floor(&a.lo, d)?, div_ceil(&a.hi, d)?, a.own_bits())
 }
 
-fn sqrt(a: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
+pub(crate) fn sqrt(a: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
     if a.lo.is_negative() {
         return Err(KernelError::InvalidArgument(
             "sqrt of interval containing negative values",
@@ -673,6 +759,57 @@ mod tests {
                             assert!(encloses(&q, &num, &den));
                         }
                     }
+                }
+            }
+        }
+    }
+
+    fn floor_div(n: i64, d: i64) -> i64 {
+        let q = n / d;
+        if n % d != 0 && ((n < 0) != (d < 0)) {
+            q - 1
+        } else {
+            q
+        }
+    }
+
+    #[test]
+    fn products_and_quotients_take_the_extreme_endpoints() {
+        // Python's definitions: min and max of the four endpoint products, and the least
+        // floor and greatest ceiling of the four quotients, on every pair of intervals
+        // with endpoints in [-5, 5], at several scales.
+        let ends: Vec<(i64, i64)> = (-5i64..=5)
+            .flat_map(|lo| (lo..=5).map(move |hi| (lo, hi)))
+            .collect();
+        for &(alo, ahi) in &ends {
+            for &(blo, bhi) in &ends {
+                for (ab, bb, bits) in [(0i64, 0i64, 0i64), (1, 2, 4), (3, 0, 1), (0, 3, 2)] {
+                    let (a, b) = (iv(alo, ahi, ab), iv(blo, bhi, bb));
+                    let products = [alo * blo, alo * bhi, ahi * blo, ahi * bhi];
+                    let (p_lo, p_hi) = (
+                        *products.iter().min().unwrap(),
+                        *products.iter().max().unwrap(),
+                    );
+                    let s = ab + bb - bits;
+                    let expected = if s >= 0 {
+                        iv(p_lo >> s, -((-p_hi) >> s), bits)
+                    } else {
+                        iv(p_lo << -s, p_hi << -s, bits)
+                    };
+                    assert_eq!(iv_mul(&a, &b, bits).unwrap(), expected);
+                    if blo <= 0 && bhi >= 0 {
+                        continue;
+                    }
+                    let net = bits + bb - ab;
+                    let (nums, dens) = if net >= 0 {
+                        ([alo << net, ahi << net], [blo, bhi])
+                    } else {
+                        ([alo, ahi], [blo << -net, bhi << -net])
+                    };
+                    let floors = nums.iter().flat_map(|&n| dens.map(|d| floor_div(n, d)));
+                    let ceils = nums.iter().flat_map(|&n| dens.map(|d| -floor_div(-n, d)));
+                    let expected = iv(floors.min().unwrap(), ceils.max().unwrap(), bits);
+                    assert_eq!(iv_div(&a, &b, bits).unwrap(), expected);
                 }
             }
         }

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Native Kernels (`v4.0`, R2.3: #256)
+- **Constants and transcendental functions in Rust (contract version 4, `NATIVE_CONTRACT = 4`):**
+  - `ceexp.compute.constants` forwards `pi_interval`, `e_interval`, `ln2_interval` and `exp_interval` to `ceexp-core`, and `ceexp.compute.transcendentals` forwards `ln_interval`, `atan_interval`, `sin_cos_interval` (and through it `sin_interval`, `cos_interval` and `tan_interval`) and `pow_real_interval`. There is no size threshold: from 0 to 4,096 bits every one of them is 1.9 to 11.3 times faster with `ceexp-core` loaded, the Python wrapper included.
+  - The new Rust modules `constants.rs` and `transcendentals.rs` follow the Python code step by step and return the same enclosures. π (Chudnovsky series), e and ln 2 are summed by binary splitting: at a million digits π takes 2.2 s instead of 24 s, e 0.74 s instead of 26 s, and ln 2 17 s instead of 4 min. For e, the kernel also finds the number of terms with a galloping search instead of the factor-by-factor loop of the Python code, which takes most of its time; both give the same number.
+  - exp, ln, atan, sin, cos and real powers keep the term-by-term Taylor series of the Python code, so their cost still grows faster than the square of the number of digits; natively they are 6.9 to 9.0 times faster at 1,000 to 10,000 digits. A faster algorithm would change the enclosures, so it must land in Python first.
+  - On some wide intervals the Python range reductions of `ln` and `atan` repeat the same step for ever. The kernels refuse those intervals, and `ceexp` then runs the Python code, which behaves as it always has.
+  - The interval kernels `iv_mul` and `iv_div` now form only the endpoint products and quotients that can be extreme, instead of all four; every result is unchanged.
+  - When a kernel refuses a call, the Python code runs instead, so every exception and its message stay those of Python. All figures: Intel Core i5-10300H, harness `benchmarks/bench_native_transcendentals.py`, tables in the [contract](docs/native/contract.md).
+  - A `ceexp-core` built for contract version 3 is now ignored, and `RUST_UNAVAILABLE_REASON` says so; rebuild it from `rust/ceexp_py`.
+- **Tests:**
+  - `tests/test_native_transcendentals.py` compares every new kernel with its Python twin under `force_stdlib()`: fixed and Hypothesis inputs, precisions up to about 100,000 digits, and the exception type of every rejected argument.
+  - `tests/test_native_dispatch.py` checks that every constant and function is forwarded at every precision, the fallback after a refused call, and `NLPReal` digits of transcendental expressions, with SHA-256 digests.
+  - Rust unit tests compare the kernels with independent series written only for the tests (`series_oracle.rs`), and the sign-aware products and quotients with the four-endpoint definition.
+
 ### Native Kernels (`v4.0`, R2.2: #255)
 - **`ceexp` now uses the interval kernels of `ceexp-core` (contract version 3, `NATIVE_CONTRACT = 3`):**
   - `ceexp.compute.interval_ops` forwards products, quotients, roots, integer powers, rational enclosures, integer quotients and roots, and decimal output to Rust once the operands reach measured sizes: 1,024 or 2,048 bits, 256 bits for roots of degree 3 or more and for powers, 600 digits for decimal output. At each threshold Rust is 1.6 to 2.6 times faster. Additions, subtractions, shifts and rescaling stay in Python, because crossing to Rust costs more than they do.

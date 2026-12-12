@@ -11,7 +11,10 @@ Contract version 2 adds the outward-rounded dyadic intervals of
 exact rational intervals of ``ceexp.intervals`` (rationals as ``(num, den)``,
 intervals as ``(lo_num, lo_den, hi_num, hi_den)``). Contract version 3 adds the
 cylinders and decimal predictions of ``ceexp.compute.decimal_predict``, and
-``ceexp`` now calls the interval kernels above measured operand sizes; see
+``ceexp`` now calls the interval kernels above measured operand sizes. Contract
+version 4 adds the constants of ``ceexp.compute.constants`` (pi, e, ln 2, by binary
+splitting) and the transcendental functions of ``ceexp.compute.constants`` and
+``ceexp.compute.transcendentals`` (exp, ln, atan, sin and cos, real powers); see
 ``docs/native/contract.md``.
 """
 
@@ -19,6 +22,7 @@ from ._native import (
     CONTRACT_VERSION,
     MAX_BITS,
     __version__,
+    atan_interval,
     champernowne_digits,
     concatenation_digits,
     copeland_erdos_digits,
@@ -28,6 +32,7 @@ from ._native import (
     cylinder_pierce,
     div_ceil,
     div_floor,
+    e_interval,
     exact_abs,
     exact_add,
     exact_contains,
@@ -45,6 +50,7 @@ from ._native import (
     exact_shift,
     exact_sub,
     exact_width,
+    exp_interval,
     iroot_ceil,
     iroot_floor,
     iv_abs,
@@ -62,16 +68,22 @@ from ._native import (
     iv_sub,
     iv_to_decimal_bounds,
     iv_to_decimal_rounded,
+    ln2_interval,
+    ln_interval,
+    pi_interval,
+    pow_real_interval,
     predict_decimal,
     primes_up_to,
     rshift_ceil,
     rshift_floor,
+    sin_cos_interval,
 )
 
 __all__ = [
     "CONTRACT_VERSION",
     "MAX_BITS",
     "__version__",
+    "atan_interval",
     "champernowne_digits",
     "concatenation_digits",
     "copeland_erdos_digits",
@@ -81,6 +93,7 @@ __all__ = [
     "cylinder_pierce",
     "div_ceil",
     "div_floor",
+    "e_interval",
     "exact_abs",
     "exact_add",
     "exact_contains",
@@ -98,6 +111,7 @@ __all__ = [
     "exact_shift",
     "exact_sub",
     "exact_width",
+    "exp_interval",
     "iroot_ceil",
     "iroot_floor",
     "iv_abs",
@@ -115,8 +129,13 @@ __all__ = [
     "iv_sub",
     "iv_to_decimal_bounds",
     "iv_to_decimal_rounded",
+    "ln2_interval",
+    "ln_interval",
+    "pi_interval",
+    "pow_real_interval",
     "predict_decimal",
     "primes_up_to",
     "rshift_ceil",
     "rshift_floor",
+    "sin_cos_interval",
 ]

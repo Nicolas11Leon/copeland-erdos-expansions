@@ -11,10 +11,14 @@
 
 pub mod bigint;
 pub mod bin_interval;
+pub mod constants;
 pub mod decimal_predict;
 pub mod digits;
 pub mod exact_interval;
+#[cfg(test)]
+mod series_oracle;
 pub mod sieve;
+pub mod transcendentals;
 
 use core::fmt;
 
