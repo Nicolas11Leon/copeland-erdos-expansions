@@ -35,7 +35,7 @@ from contextvars import ContextVar
 from typing import Any
 
 BACKENDS: tuple[str, ...] = ("auto", "rust", "gmpy2", "stdlib")
-NATIVE_CONTRACT = 2  # version of the Python-Rust contract in docs/native/contract.md
+NATIVE_CONTRACT = 3  # version of the Python-Rust contract in docs/native/contract.md
 _NATIVE_ALLOWED = frozenset({"auto", "rust"})
 
 gmpy2: Any
@@ -104,6 +104,27 @@ def native() -> Any:
     if module is not None and _REQUESTED.get() in _NATIVE_ALLOWED:
         return module
     return None
+
+
+# Exceptions after which a caller of call_native() runs its Python code instead.
+_NATIVE_ERRORS = (ArithmeticError, MemoryError, TypeError, ValueError)
+
+
+def call_native(name: str, *args: object) -> Any:
+    """Result of the native kernel ``name`` on ``args``, or None.
+
+    None means that the current context does not use the Rust kernels, or that the
+    kernel raised. The caller then runs its Python code, which returns the same value
+    or raises the Python exception, with its message.
+    """
+    module = native()
+    kernel = None if module is None else getattr(module, name, None)
+    if kernel is None:
+        return None
+    try:
+        return kernel(*args)
+    except _NATIVE_ERRORS:
+        return None
 
 
 def current_backend() -> str:
@@ -185,6 +206,7 @@ __all__ = [
     "NATIVE_CONTRACT",
     "RUST_UNAVAILABLE_REASON",
     "available_backends",
+    "call_native",
     "current_backend",
     "force_backend",
     "force_stdlib",

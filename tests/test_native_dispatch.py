@@ -1,0 +1,542 @@
+"""How ``ceexp`` forwards to the Rust kernels of contract version 3, and parity.
+
+``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
+above measured operand sizes, and ``ceexp.compute.decimal_predict`` forwards every
+cylinder and prediction. These tests check which calls are forwarded, that every
+forwarded call returns what the pure-Python reference returns and raises what it
+raises (type and message), and that ``NLPReal`` gives the same digits with and without
+the Rust kernels. The reference always runs under ``force_stdlib()``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import unittest
+from collections.abc import Callable
+from fractions import Fraction
+from typing import Any
+from unittest import mock
+
+from ceexp import _backend
+from ceexp.compute import NLPReal, nth_root, sqrt
+from ceexp.compute import decimal_predict as dp
+from ceexp.compute import interval_ops as io
+
+try:
+    from hypothesis import given, settings, strategies as st
+
+    HAS_HYPOTHESIS = True
+except ImportError:  # pragma: no cover - optional dev dependency
+    HAS_HYPOTHESIS = False
+
+RUST_ONLY = unittest.skipUnless(_backend.HAS_RUST, "ceexp-core is not installed")
+
+
+def _outcome(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> tuple[Any, ...]:
+    """``("ok", value)`` or ``("error", exception type, message)``."""
+    try:
+        return ("ok", fn(*args, **kwargs))
+    except Exception as exc:  # type and message are what is compared
+        return ("error", type(exc), str(exc))
+
+
+def _brief(value: Any) -> str:
+    """A short description for failure messages (huge ints cannot even be printed)."""
+    if isinstance(value, int) and not isinstance(value, bool) and value.bit_length() > 256:
+        return f"<int of {value.bit_length()} bits>"
+    if isinstance(value, io.BinInterval):
+        return f"BinInterval({_brief(value.lo)}, {_brief(value.hi)}, {value.bits})"
+    if isinstance(value, Fraction):
+        return f"Fraction({_brief(value.numerator)}, {_brief(value.denominator)})"
+    if isinstance(value, dp.DecimalPrediction):
+        return (
+            f"DecimalPrediction({_brief(value.guaranteed_decimal)}, "
+            f"{value.certified_fractional_digits}, {value.next_digit_range})"
+        )
+    if isinstance(value, (tuple, list)):
+        return "(" + ", ".join(_brief(v) for v in value) + ")"
+    if isinstance(value, str) and len(value) > 60:
+        return f"{value[:30]!r}...<{len(value)} chars>"
+    if isinstance(value, type):
+        return value.__name__
+    return repr(value)
+
+
+class _Recorder:
+    """Wraps the native module and records every kernel call: ``name``, or ``name!``
+    when the kernel raised."""
+
+    def __init__(self, module: Any) -> None:
+        self._module = module
+        self.calls: list[str] = []
+
+    def __getattr__(self, name: str) -> Any:
+        target = getattr(self._module, name)
+        if not callable(target):
+            return target
+
+        def call(*args: Any) -> Any:
+            try:
+                result = target(*args)
+            except Exception:
+                self.calls.append(f"{name}!")
+                raise
+            self.calls.append(name)
+            return result
+
+        return call
+
+
+class _Refusing:
+    """A native module whose every kernel raises ``MemoryError``."""
+
+    def __getattr__(self, name: str) -> Any:
+        def refuse(*args: Any) -> Any:
+            raise MemoryError("refused")
+
+        return refuse
+
+
+def _big(bits: int) -> int:
+    """A deterministic odd integer of exactly ``bits`` bits."""
+    return (1 << (bits - 1)) | ((1 << (bits - 1)) // 3) | 1
+
+
+def _iv(bits: int, seed: int = 1) -> io.BinInterval:
+    """A narrow positive interval around ``3/7 + seed`` with ``bits`` fractional bits."""
+    lo = ((3 + 7 * seed) << bits) // 7
+    return io.BinInterval(lo, lo + 5, bits)
+
+
+# Forwarded functions: (kernel, builder of (function, *args) at a given size, threshold).
+THRESHOLD_CASES: list[tuple[str, Callable[[int], tuple[Any, ...]], int]] = [
+    ("iv_mul", lambda t: (io.iv_mul, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS),
+    ("iv_div", lambda t: (io.iv_div, _iv(t), _iv(t, 2), t), io._NATIVE_MIN_BITS_DIV),
+    ("iv_sqrt", lambda t: (io.iv_sqrt, _iv(t), t), io._NATIVE_MIN_BITS_SQRT),
+    ("iv_nth_root", lambda t: (io.iv_nth_root, _iv(t), 3, t), io._NATIVE_MIN_BITS_ROOT),
+    ("iv_pow_int", lambda t: (io.iv_pow_int, _iv(t), 5, t), io._NATIVE_MIN_BITS_ROOT),
+    ("iv_from_rational", lambda t: (io.iv_from_rational, 22, -7, t), io._NATIVE_MIN_BITS),
+    (
+        "iv_to_decimal_bounds",
+        lambda d: (io.iv_to_decimal_bounds, _iv(4000), d),
+        io._NATIVE_MIN_DIGITS,
+    ),
+    (
+        "iv_to_decimal_rounded",
+        lambda d: (io.iv_to_decimal_rounded, _iv(4000), d, "nearest"),
+        io._NATIVE_MIN_DIGITS,
+    ),
+    ("div_floor", lambda t: (io.div_floor, -_big(t + 5), _big(t)), io._NATIVE_MIN_BITS),
+    ("div_ceil", lambda t: (io.div_ceil, _big(t + 5), -_big(t)), io._NATIVE_MIN_BITS),
+    ("iroot_floor", lambda t: (io.iroot_floor, _big(t), 2), io._NATIVE_MIN_BITS),
+    ("iroot_floor", lambda t: (io.iroot_floor, _big(t), 3), io._NATIVE_MIN_BITS_ROOT),
+    ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 2), io._NATIVE_MIN_BITS),
+    ("iroot_ceil", lambda t: (io.iroot_ceil, _big(t), 5), io._NATIVE_MIN_BITS_ROOT),
+]
+
+
+class TestCallNative(unittest.TestCase):
+    """``_backend.call_native`` and the fallback to Python, without ``ceexp-core``."""
+
+    def test_returns_none_without_native_kernels(self) -> None:
+        with _backend.force_stdlib():
+            self.assertIsNone(_backend.call_native("iv_mul", (1, 1, 0), (1, 1, 0), 0))
+
+    def test_swallows_only_argument_and_resource_errors(self) -> None:
+        class Fake:
+            def ok(self) -> int:
+                return 7
+
+            def bad(self, exc: BaseException) -> None:
+                raise exc
+
+        with mock.patch.object(_backend, "native", return_value=Fake()):
+            self.assertEqual(_backend.call_native("ok"), 7)
+            self.assertIsNone(_backend.call_native("missing"))
+            for exc in (
+                ValueError("v"),
+                ZeroDivisionError("z"),
+                OverflowError("o"),
+                MemoryError("m"),
+                TypeError("t"),
+            ):
+                self.assertIsNone(_backend.call_native("bad", exc))
+            with self.assertRaises(RuntimeError):
+                _backend.call_native("bad", RuntimeError("a bug must not be hidden"))
+
+    def test_refused_kernels_fall_back_to_python(self) -> None:
+        # Every forwarded call on a module that refuses everything returns the Python value.
+        cases = [build(threshold + 1) for _, build, threshold in THRESHOLD_CASES]
+        cases += [
+            (io.iv_pow_int, _iv(300), -3, 300),
+            (dp.cylinder_from_engel, [2, 3, 3, 9]),
+            (dp.cylinder_from_cf, [1, 2, 3]),
+            (dp.predict_decimal_from_rational_interval, Fraction(1, 3), Fraction(1, 3)),
+        ]
+        for fn, *args in cases:
+            with _backend.force_stdlib():
+                expected = _outcome(fn, *args)
+            with mock.patch.object(_backend, "native", return_value=_Refusing()):
+                got = _outcome(fn, *args)
+            self.assertEqual(got, expected, fn.__name__)
+
+    def test_coprime_fraction_constructor(self) -> None:
+        for num, den in [(0, 1), (-3, 7), (2**200 + 1, 2**61 - 1), (-(3**90), 2**150)]:
+            q = dp._fraction(num, den)
+            self.assertEqual((q.numerator, q.denominator), (num, den))
+            self.assertEqual(q, Fraction(num, den))
+            self.assertEqual(hash(q), hash(Fraction(num, den)))
+
+
+class TestReferenceRoots(unittest.TestCase):
+    """The Python reference returns the integer root for any degree."""
+
+    def test_degree_at_least_the_bit_length(self) -> None:
+        with _backend.force_stdlib():
+            for n in (2, 3, 1000, 2**64 - 1, _big(300)):
+                for k in (n.bit_length(), n.bit_length() + 1, 10**18, 2**80):
+                    self.assertEqual(io.iroot_floor(n, k), 1)
+                    self.assertEqual(io.iroot_ceil(n, k), 2)
+            self.assertEqual(io.iroot_floor(1, 10**18), 1)
+            self.assertEqual(io.iroot_floor(0, 2**80), 0)
+            # Just below the bit length the Newton iteration still runs.
+            self.assertEqual(io.iroot_floor(2**64, 64), 2)
+            self.assertEqual(io.iroot_floor(2**64 - 1, 63), 2)
+
+
+@RUST_ONLY
+class DispatchCase(unittest.TestCase):
+    def check(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> list[str]:
+        """Same outcome with and without the Rust kernels; returns the kernels called."""
+        with _backend.force_stdlib():
+            expected = _outcome(fn, *args, **kwargs)
+        with _backend.force_backend("rust"):
+            recorder = _Recorder(_backend.native())
+            with mock.patch.object(_backend, "native", return_value=recorder):
+                got = _outcome(fn, *args, **kwargs)
+        name = getattr(fn, "__name__", repr(fn))
+        if got != expected:
+            self.fail(f"{name}{_brief(args)}: rust {_brief(got)}, reference {_brief(expected)}")
+        if expected[0] == "ok" and any(call.endswith("!") for call in recorder.calls):
+            self.fail(f"{name}{_brief(args)}: a kernel raised where Python succeeds: {recorder.calls}")
+        return recorder.calls
+
+
+class TestDispatchPolicy(DispatchCase):
+    def test_forwarding_starts_at_each_threshold(self) -> None:
+        for kernel, build, threshold in THRESHOLD_CASES:
+            fn, *args = build(threshold - 1)
+            self.assertEqual(self.check(fn, *args), [], f"{kernel} below {threshold}")
+            for size in (threshold, threshold + 1):
+                fn, *args = build(size)
+                self.assertEqual(self.check(fn, *args), [kernel], f"{kernel} at {size}")
+
+    def test_linear_operations_stay_in_python(self) -> None:
+        big = _iv(20_000)
+        n = _big(20_000)
+        cases: list[tuple[Any, ...]] = [
+            (io.iv_add, big, big, 20_000),
+            (io.iv_sub, big, _iv(20_000, 3), 20_000),
+            (io.iv_neg, big),
+            (io.iv_abs, io.iv_neg(big)),
+            (io.iv_rescale, big, 10_000),
+            (io.iv_rescale, big, 30_000),
+            (io.iv_from_int, n, 20_000),
+            (io.iv_div_pos_int, big, 7),
+            (io.rshift_floor, -n, 100),
+            (io.rshift_ceil, -n, 100),
+            (io.iv_nth_root, big, 1, 20_000),
+            (io.iv_pow_int, big, 0, 20_000),
+            # Products with an exact integer factor are linear too.
+            (io.iv_mul, io.iv_from_int(3, 0), big, 20_000),
+            (io.iv_div, big, io.iv_from_int(3, 0), 20_000),
+            # Quotients with a small divisor.
+            (io.div_floor, n, 12345),
+        ]
+        for fn, *args in cases:
+            self.assertEqual(self.check(fn, *args), [], fn.__name__)
+
+    def test_square_roots_of_degree_two_forward_as_sqrt(self) -> None:
+        self.assertEqual(self.check(io.iv_nth_root, _iv(1024), 2, 1024), ["iv_sqrt"])
+
+    def test_negative_powers_forward_their_positive_power(self) -> None:
+        # Below the threshold the reciprocal runs in Python, but the positive power it
+        # inverts works at bits + 16 and is forwarded on its own terms.
+        t = io._NATIVE_MIN_BITS_ROOT
+        self.assertEqual(self.check(io.iv_pow_int, _iv(t - 17), -3, t - 17), [])
+        self.assertEqual(self.check(io.iv_pow_int, _iv(t - 16), -3, t - 16), ["iv_pow_int"])
+        for size in (t, t + 1):
+            self.assertEqual(self.check(io.iv_pow_int, _iv(size), -3, size), ["iv_pow_int"])
+
+    def test_arguments_outside_the_native_domain_stay_in_python(self) -> None:
+        class SubInt(int):
+            pass
+
+        big = _iv(4096)
+        cases: list[tuple[Any, ...]] = [
+            (io.iv_from_rational, True, 3, 4096),
+            (io.iv_from_rational, SubInt(5), 3, 4096),
+            (io.iv_mul, io.BinInterval(SubInt(5), SubInt(9), 4096), big, 4096),
+            (io.iv_sqrt, big, SubInt(4096)),
+            (io.iv_to_decimal_rounded, big, 700, None),
+            (io.iroot_floor, _big(300), 2**63),
+            (io.iroot_floor, _big(300), True),
+            (dp.cylinder_from_engel, [2, True]),
+            (dp.cylinder_from_engel, range(2, 9)),
+            (dp.cylinder_from_luroth, [2.0, 3]),
+            (dp.predict_decimal_from_rational_interval, 1, 2),
+        ]
+        for fn, *args in cases:
+            self.assertEqual(self.check(fn, *args), [], f"{fn.__name__}{_brief(args)}")
+
+    def test_cylinders_and_predictions_always_forward(self) -> None:
+        self.assertEqual(self.check(dp.cylinder_from_engel, [2, 3, 3, 7]), ["cylinder_engel"])
+        self.assertEqual(self.check(dp.cylinder_from_engel, (2, 3, 3, 7)), ["cylinder_engel"])
+        self.assertEqual(self.check(dp.cylinder_from_pierce, [1, 3, 8]), ["cylinder_pierce"])
+        self.assertEqual(self.check(dp.cylinder_from_cf, [-2, 1, 4]), ["cylinder_cf"])
+        self.assertEqual(self.check(dp.cylinder_from_luroth, [2, 5, 3]), ["cylinder_luroth"])
+        self.assertEqual(
+            self.check(dp.predict_decimal_from_rational_interval, Fraction(1, 7), Fraction(1, 7)),
+            ["predict_decimal"],
+        )
+        self.assertEqual(
+            self.check(dp.predict_decimal_from_engel, [2, 3, 4, 5, 6, 7, 8, 9]),
+            ["cylinder_engel", "predict_decimal"],
+        )
+
+    def test_rejected_arguments_keep_the_python_exception(self) -> None:
+        # Each call is forwarded, the kernel refuses it, and Python raises its own error
+        # (the Python code may forward its own inner operations meanwhile).
+        cases: list[tuple[str, tuple[Any, ...]]] = [
+            ("iv_div", (io.iv_div, _iv(4096), io.BinInterval(-1, 1, 4096), 4096)),
+            ("iv_sqrt", (io.iv_sqrt, io.BinInterval(-(1 << 3000), 1 << 3000, 2048), 2048)),
+            ("iv_nth_root", (io.iv_nth_root, io.BinInterval(-(1 << 600), 1, 300), 4, 300)),
+            ("iv_pow_int", (io.iv_pow_int, io.BinInterval(-1, 1, 300), -2, 300)),
+            ("iroot_floor", (io.iroot_floor, -_big(3000), 3)),
+            ("iroot_ceil", (io.iroot_ceil, -_big(3000), 2)),
+            ("iv_from_rational", (io.iv_from_rational, _big(3000), 0, 3000)),
+            ("iv_to_decimal_rounded", (io.iv_to_decimal_rounded, _iv(4000), 700, "bogus")),
+            ("cylinder_engel", (dp.cylinder_from_engel, [3, 2])),
+            ("cylinder_engel", (dp.cylinder_from_engel, [1])),
+            ("cylinder_pierce", (dp.cylinder_from_pierce, [2, 2])),
+            ("cylinder_cf", (dp.cylinder_from_cf, [])),
+            ("cylinder_cf", (dp.cylinder_from_cf, [1, 0])),
+            ("cylinder_luroth", (dp.cylinder_from_luroth, [5, 1])),
+            (
+                "predict_decimal",
+                (dp.predict_decimal_from_rational_interval, Fraction(1, 2), Fraction(1, 3)),
+            ),
+        ]
+        for kernel, (fn, *args) in cases:
+            calls = self.check(fn, *args)
+            self.assertEqual(calls[:1], [f"{kernel}!"], f"{kernel}{_brief(args)}")
+
+
+class TestDispatchParity(DispatchCase):
+    def test_decimal_output_in_every_rounding_mode(self) -> None:
+        for iv in (_iv(3000), io.iv_neg(_iv(3000)), io.BinInterval(-5, 7, 3000)):
+            for digits in (599, 600, 601, 905):
+                self.check(io.iv_to_decimal_bounds, iv, digits)
+                for rounding in ("truncate", "floor", "ceil", "nearest"):
+                    self.check(io.iv_to_decimal_rounded, iv, digits, rounding)
+        # Exact ties for nearest, on both sides of zero.
+        half = io.BinInterval(1 << 2999, 1 << 2999, 3000)
+        for iv in (half, io.iv_neg(half)):
+            self.check(io.iv_to_decimal_rounded, iv, 700, "nearest")
+
+    def test_large_cylinders_and_predictions(self) -> None:
+        engel = [k * k + 1 for k in range(1, 1200)]
+        pierce = [k * k for k in range(1, 1200)]
+        luroth = [2 + k % 11 for k in range(3000)]
+        cf = [3] + [1 + k % 7 for k in range(3000)]
+        for fn, terms in (
+            (dp.predict_decimal_from_engel, engel),
+            (dp.predict_decimal_from_pierce, pierce),
+            (dp.predict_decimal_from_luroth, luroth),
+            (dp.predict_decimal_from_cf, cf),
+        ):
+            self.check(fn, terms)
+            self.check(fn, terms, max_digits=137)
+
+    def test_lazy_real_digest(self) -> None:
+        def digest(make: Callable[[], NLPReal], n: int) -> str:
+            return hashlib.sha256(make().digits(n).encode()).hexdigest()
+
+        def first() -> NLPReal:
+            return sqrt(2) + nth_root(3, 3) / 7
+
+        def second() -> NLPReal:
+            return (sqrt(2) * sqrt(3) - Fraction(1, 3)) ** 3 / nth_root(5, 5)
+
+        self.check(digest, first, 30_000)
+        self.check(digest, second, 8_000)
+
+    def test_lazy_real_from_expansion_prefixes(self) -> None:
+        def from_prefix(kind: str, terms: list[int], n: int) -> tuple[Any, ...]:
+            real, prediction = getattr(NLPReal, f"from_{kind}")(terms)
+            return prediction, real.digits(n)
+
+        self.check(from_prefix, "engel", [2, 3, 4, 5, 6, 7, 8, 9, 10] * 1, 4)
+        self.check(from_prefix, "cf", [3, 7, 15, 1, 292, 1, 1, 1, 2, 1, 3, 1] * 30, 120)
+        self.check(from_prefix, "luroth", [2 + k % 5 for k in range(800)], 300)
+
+    def test_lazy_real_cache_sequence(self) -> None:
+        # Interleaved precisions reuse each node's cache in the same way on both sides.
+        def sequence() -> list[io.BinInterval]:
+            x = sqrt(2) * nth_root(7, 3)
+            y = x / (x + 1)
+            return [y.interval(b) for b in (64, 3000, 100, 3000, 5000, 2047, 2048)]
+
+        self.check(sequence)
+
+
+if HAS_HYPOTHESIS:
+
+    def _intervals(bits: Any) -> Any:
+        """Intervals of ``bits`` fractional bits, both signs, sometimes straddling zero."""
+
+        def build(args: tuple[int, int, int, int]) -> io.BinInterval:
+            k, sign, extra, width = args
+            magnitude = (1 << (k + extra)) // 3 + extra
+            lo = sign * magnitude
+            return io.BinInterval(lo, lo + width, k)
+
+        return st.tuples(
+            bits,
+            st.sampled_from([-1, 1]),
+            st.integers(0, 64),
+            st.one_of(st.integers(0, 8), st.integers(0, 2**40)),
+        ).map(build)
+
+    SIZES = st.one_of(
+        st.sampled_from([0, 1, 255, 256, 257, 1023, 1024, 1025, 2047, 2048, 2049]),
+        st.integers(0, 4200),
+    )
+    DIGITS = st.one_of(st.sampled_from([0, 1, 599, 600, 601]), st.integers(0, 900))
+
+    def _tree_leaves() -> Any:
+        return st.one_of(
+            st.integers(-30, 30).map(lambda v: ("leaf", v)),
+            st.fractions(min_value=-20, max_value=20, max_denominator=50).map(
+                lambda q: ("leaf", q)
+            ),
+            st.sampled_from(["0.5", "-1.25", "3.14159", "2e-3", "-.75"]).map(
+                lambda s: ("leaf", s)
+            ),
+        )
+
+    def _tree_nodes(children: Any) -> Any:
+        return st.one_of(
+            st.tuples(st.sampled_from(["neg", "abs", "sqrt", "square"]), children),
+            st.tuples(st.just("root"), children, st.integers(2, 5)),
+            st.tuples(st.just("pow"), children, st.integers(-3, 4)),
+            st.tuples(st.sampled_from(["add", "sub", "mul", "div"]), children, children),
+        )
+
+    TREES = st.recursive(_tree_leaves(), _tree_nodes, max_leaves=6)
+
+    def _build(tree: Any) -> NLPReal:
+        """A fresh ``NLPReal`` for ``tree`` (fresh caches on every call)."""
+        op = tree[0]
+        if op == "leaf":
+            return NLPReal(tree[1])
+        if op == "neg":
+            return -_build(tree[1])
+        if op == "abs":
+            return abs(_build(tree[1]))
+        if op == "sqrt":
+            return sqrt(_build(tree[1]))
+        if op == "square":
+            x = _build(tree[1])
+            return x * x
+        if op == "root":
+            return nth_root(_build(tree[1]), tree[2])
+        if op == "pow":
+            return _build(tree[1]) ** tree[2]
+        a, b = _build(tree[1]), _build(tree[2])
+        if op == "add":
+            return a + b
+        if op == "sub":
+            return a - b
+        if op == "mul":
+            return a * b
+        return a / b
+
+    def _digits(tree: Any, n: int, rounding: str) -> str:
+        return _build(tree).digits(n, rounding=rounding, max_digits=n + 100)  # type: ignore[arg-type]
+
+    @RUST_ONLY
+    class TestDispatchProperties(DispatchCase):
+        @settings(max_examples=150, deadline=None)
+        @given(_intervals(SIZES), _intervals(SIZES), SIZES)
+        def test_binary_kernels(self, a: io.BinInterval, b: io.BinInterval, bits: int) -> None:
+            self.check(io.iv_mul, a, b, bits)
+            self.check(io.iv_div, a, b, bits)
+
+        @settings(max_examples=150, deadline=None)
+        @given(_intervals(SIZES), SIZES, st.integers(-6, 9), st.integers(1, 7))
+        def test_unary_kernels(self, a: io.BinInterval, bits: int, exp: int, n: int) -> None:
+            self.check(io.iv_sqrt, a, bits)
+            self.check(io.iv_nth_root, a, n, bits)
+            self.check(io.iv_pow_int, a, exp, min(bits, 1500))
+
+        @settings(max_examples=100, deadline=None)
+        @given(_intervals(st.integers(0, 3000)), DIGITS, st.sampled_from(["truncate", "floor", "ceil", "nearest"]))
+        def test_decimal_kernels(self, a: io.BinInterval, digits: int, rounding: str) -> None:
+            self.check(io.iv_to_decimal_bounds, a, digits)
+            self.check(io.iv_to_decimal_rounded, a, digits, rounding)
+
+        @settings(max_examples=150, deadline=None)
+        @given(
+            st.integers(-(2**3000), 2**3000),
+            st.one_of(st.integers(-(2**2100), 2**2100), st.integers(-5, 5)),
+            SIZES,
+            st.integers(1, 9),
+        )
+        def test_integer_kernels(self, num: int, den: int, bits: int, k: int) -> None:
+            self.check(io.div_floor, num, den)
+            self.check(io.div_ceil, num, den)
+            self.check(io.iroot_floor, abs(num), k)
+            self.check(io.iroot_ceil, abs(num), k)
+            self.check(io.iv_from_rational, num, den, bits)
+
+        @settings(max_examples=200, deadline=None)
+        @given(
+            st.sampled_from(["engel", "pierce", "cf", "luroth"]),
+            st.lists(st.one_of(st.integers(-2, 40), st.integers(2**60, 2**70)), max_size=30),
+            st.booleans(),
+        )
+        def test_cylinders(self, kind: str, raw: list[int], repair: bool) -> None:
+            terms = raw
+            if repair:  # mostly valid prefixes; the raw lists are mostly invalid
+                if kind == "engel":
+                    terms = sorted(max(2, t) for t in raw)
+                elif kind == "pierce":
+                    terms = sorted({max(1, t) for t in raw})
+                elif kind == "luroth":
+                    terms = [max(2, t) for t in raw]
+                else:
+                    terms = raw[:1] + [max(1, t) for t in raw[1:]]
+            self.check(getattr(dp, f"cylinder_from_{kind}"), terms)
+            self.check(getattr(dp, f"predict_decimal_from_{kind}"), terms, max_digits=400)
+
+        @settings(max_examples=200, deadline=None)
+        @given(
+            st.fractions(max_denominator=2**80),
+            st.fractions(max_denominator=2**80),
+            st.integers(0, 300),
+        )
+        def test_predictions(self, lo: Fraction, hi: Fraction, max_digits: int) -> None:
+            self.check(dp.predict_decimal_from_rational_interval, lo, hi, max_digits=max_digits)
+            self.check(dp.predict_decimal_from_rational_interval, lo, lo, max_digits=max_digits)
+            near = lo + Fraction(1, 10**40 + 7)
+            self.check(dp.predict_decimal_from_rational_interval, lo, near, max_digits=max_digits)
+
+        @settings(max_examples=80, deadline=None)
+        @given(TREES, st.sampled_from([3, 30, 300, 700, 1500]), st.sampled_from(["truncate", "floor", "ceil", "nearest"]))
+        def test_lazy_real_digits(self, tree: Any, n: int, rounding: str) -> None:
+            self.check(_digits, tree, n, rounding)
+
+
+if __name__ == "__main__":
+    unittest.main()

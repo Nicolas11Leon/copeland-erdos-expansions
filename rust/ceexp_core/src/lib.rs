@@ -11,6 +11,7 @@
 
 pub mod bigint;
 pub mod bin_interval;
+pub mod decimal_predict;
 pub mod digits;
 pub mod exact_interval;
 pub mod sieve;

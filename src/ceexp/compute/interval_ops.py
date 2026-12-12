@@ -6,6 +6,9 @@ Every real number x is enclosed by a ``BinInterval(lo, hi, bits)`` satisfying::
 
 All rounding is directed (floor for lower bounds, ceil for upper bounds) using
 exact Python integer arithmetic (no IEEE-754 float64 is ever invoked).
+
+When the optional Rust kernels of ``ceexp-core`` are active, the multiplicative
+operations on large operands run natively and return the same values.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isqrt
 
+from ceexp import _backend
 from ceexp.constant import int_to_digits
 
 __all__ = [
@@ -40,6 +44,31 @@ __all__ = [
     "rshift_floor",
 ]
 
+# The Rust kernels of ceexp-core (contract version 3) compute the same values as the
+# code below. A call goes to them when the Rust backend is active, every argument is an
+# exact int (not bool) of the native domain, and the operation is large enough for the
+# native kernel to be faster. The sizes were measured (docs/native/contract.md): they
+# change speed, never a result. If a native kernel raises, the Python code runs
+# instead, so exceptions and their messages stay those of Python. Additions,
+# subtractions, negation, absolute value, rescaling, shifts and division by a small
+# integer always stay in Python: crossing into Rust costs more than they do.
+_NATIVE_MIN_BITS = 2048  # products, rational enclosures, integer quotients
+_NATIVE_MIN_BITS_DIV = 1024  # interval quotients
+_NATIVE_MIN_BITS_SQRT = 1024  # square roots
+_NATIVE_MIN_BITS_ROOT = 256  # roots of degree >= 3 and integer powers
+_NATIVE_MIN_DIGITS = 600  # decimal output
+_I64_MAX = (1 << 63) - 1
+
+
+def _native_iv(iv: object) -> tuple[int, int, int] | None:
+    """``iv`` as a native tuple when it is a ``BinInterval`` of exact ints, else None."""
+    if type(iv) is not BinInterval:
+        return None
+    lo, hi, bits = iv.lo, iv.hi, iv.bits
+    if type(lo) is int and type(hi) is int and type(bits) is int and bits <= _I64_MAX:
+        return (lo, hi, bits)
+    return None
+
 
 def rshift_floor(n: int, shift: int) -> int:
     """Return floor(n / 2**shift) exactly for shift >= 0."""
@@ -55,8 +84,25 @@ def rshift_ceil(n: int, shift: int) -> int:
     return -((-n) >> shift)
 
 
+def _big_quotient(num: object, den: object) -> bool:
+    return (
+        type(num) is int
+        and type(den) is int
+        and num.bit_length() >= _NATIVE_MIN_BITS
+        and den.bit_length() >= _NATIVE_MIN_BITS
+    )
+
+
 def div_floor(num: int, den: int) -> int:
     """Return floor(num / den) exactly for den != 0."""
+    if _big_quotient(num, den):
+        q: int | None = _backend.call_native("div_floor", num, den)
+        if q is not None:
+            return q
+    return _div_floor(num, den)
+
+
+def _div_floor(num: int, den: int) -> int:
     if den == 0:
         raise ZeroDivisionError("division by zero in interval arithmetic")
     return num // den
@@ -64,19 +110,44 @@ def div_floor(num: int, den: int) -> int:
 
 def div_ceil(num: int, den: int) -> int:
     """Return ceil(num / den) exactly for den != 0."""
+    if _big_quotient(num, den):
+        q: int | None = _backend.call_native("div_ceil", num, den)
+        if q is not None:
+            return q
+    return _div_ceil(num, den)
+
+
+def _div_ceil(num: int, den: int) -> int:
     if den == 0:
         raise ZeroDivisionError("division by zero in interval arithmetic")
     return -((-num) // den)
 
 
+def _big_root(n: object, k: object) -> bool:
+    if type(n) is not int or type(k) is not int or not 2 <= k <= _I64_MAX:
+        return False
+    return n.bit_length() >= (_NATIVE_MIN_BITS if k == 2 else _NATIVE_MIN_BITS_ROOT)
+
+
 def iroot_floor(n: int, k: int) -> int:
     """Return floor(n**(1/k)) exactly for n >= 0 and k >= 1."""
+    if _big_root(n, k):
+        r: int | None = _backend.call_native("iroot_floor", n, k)
+        if r is not None:
+            return r
+    return _iroot_floor(n, k)
+
+
+def _iroot_floor(n: int, k: int) -> int:
     if n < 0:
         raise ValueError("iroot_floor requires n >= 0")
     if k < 1:
         raise ValueError("root degree k must be >= 1")
     if k == 1 or n < 2:
         return n
+    if k >= n.bit_length():
+        # 2 <= n < 2**k, so 1 <= n**(1/k) < 2.
+        return 1
     if k == 2:
         return isqrt(n)
     # Initial upper estimate 2**ceil(bit_length / k) guarantees monotone Newton descent.
@@ -96,7 +167,15 @@ def iroot_floor(n: int, k: int) -> int:
 
 def iroot_ceil(n: int, k: int) -> int:
     """Return ceil(n**(1/k)) exactly for n >= 0 and k >= 1."""
-    r = iroot_floor(n, k)
+    if _big_root(n, k):
+        r: int | None = _backend.call_native("iroot_ceil", n, k)
+        if r is not None:
+            return r
+    return _iroot_ceil(n, k)
+
+
+def _iroot_ceil(n: int, k: int) -> int:
+    r = _iroot_floor(n, k)
     return r if r**k == n else r + 1
 
 
@@ -132,13 +211,22 @@ def iv_from_int(n: int, bits: int) -> BinInterval:
 
 def iv_from_rational(num: int, den: int, bits: int) -> BinInterval:
     """Rigorous enclosure of ``num / den`` at precision ``bits``."""
+    if (
+        type(bits) is int
+        and _NATIVE_MIN_BITS <= bits <= _I64_MAX
+        and type(num) is int
+        and type(den) is int
+    ):
+        out = _backend.call_native("iv_from_rational", num, den, bits)
+        if out is not None:
+            return BinInterval(*out)
     if den == 0:
         raise ZeroDivisionError("denominator must be non-zero")
     if den < 0:
         num = -num
         den = -den
     scaled = num << bits
-    return BinInterval(div_floor(scaled, den), div_ceil(scaled, den), bits)
+    return BinInterval(_div_floor(scaled, den), _div_ceil(scaled, den), bits)
 
 
 def iv_rescale(iv: BinInterval, bits: int) -> BinInterval:
@@ -182,6 +270,12 @@ def iv_sub(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
 
 def iv_mul(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
     """Outward-rounded product ``a * b`` at precision ``bits``."""
+    if type(bits) is int and _NATIVE_MIN_BITS <= bits <= _I64_MAX:
+        ta, tb = _native_iv(a), _native_iv(b)
+        if ta is not None and tb is not None and min(ta[2], tb[2]) >= _NATIVE_MIN_BITS:
+            out = _backend.call_native("iv_mul", ta, tb, bits)
+            if out is not None:
+                return BinInterval(*out)
     products = (a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi)
     p_lo = min(products)
     p_hi = max(products)
@@ -195,6 +289,12 @@ def iv_mul(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
 
 def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
     """Outward-rounded quotient ``a / b`` at precision ``bits``."""
+    if type(bits) is int and _NATIVE_MIN_BITS_DIV <= bits <= _I64_MAX:
+        ta, tb = _native_iv(a), _native_iv(b)
+        if ta is not None and tb is not None and tb[2] >= _NATIVE_MIN_BITS_DIV:
+            out = _backend.call_native("iv_div", ta, tb, bits)
+            if out is not None:
+                return BinInterval(*out)
     if b.contains_zero():
         raise ZeroDivisionError("interval divisor contains zero")
     # Value is (a_scaled / b_scaled) * 2**(b.bits - a.bits); scale by 2**bits.
@@ -211,16 +311,16 @@ def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
         d_hi = b.hi << (-net_shift)
     # Since 0 not in [d_lo, d_hi], endpoints achieve extrema.
     lows = (
-        div_floor(a_lo, d_lo),
-        div_floor(a_lo, d_hi),
-        div_floor(a_hi, d_lo),
-        div_floor(a_hi, d_hi),
+        _div_floor(a_lo, d_lo),
+        _div_floor(a_lo, d_hi),
+        _div_floor(a_hi, d_lo),
+        _div_floor(a_hi, d_hi),
     )
     highs = (
-        div_ceil(a_lo, d_lo),
-        div_ceil(a_lo, d_hi),
-        div_ceil(a_hi, d_lo),
-        div_ceil(a_hi, d_hi),
+        _div_ceil(a_lo, d_lo),
+        _div_ceil(a_lo, d_hi),
+        _div_ceil(a_hi, d_lo),
+        _div_ceil(a_hi, d_hi),
     )
     return BinInterval(min(lows), max(highs), bits)
 
@@ -229,11 +329,17 @@ def iv_div_pos_int(a: BinInterval, d: int) -> BinInterval:
     """Fast exact outward-rounded division of ``a`` by positive integer ``d``."""
     if d <= 0:
         raise ValueError("d must be positive")
-    return BinInterval(div_floor(a.lo, d), div_ceil(a.hi, d), a.bits)
+    return BinInterval(_div_floor(a.lo, d), _div_ceil(a.hi, d), a.bits)
 
 
 def iv_sqrt(a: BinInterval, bits: int) -> BinInterval:
     """Outward-rounded square root of a non-negative interval."""
+    if type(bits) is int and _NATIVE_MIN_BITS_SQRT <= bits <= _I64_MAX:
+        ta = _native_iv(a)
+        if ta is not None:
+            out = _backend.call_native("iv_sqrt", ta, bits)
+            if out is not None:
+                return BinInterval(*out)
     if a.lo < 0:
         raise ValueError("sqrt of interval containing negative values")
     # Want lo_s * 2**(-bits) <= sqrt(a.lo * 2**(-a.bits))
@@ -246,11 +352,22 @@ def iv_sqrt(a: BinInterval, bits: int) -> BinInterval:
         k = -shift
         s_lo = rshift_floor(a.lo, k)
         s_hi = rshift_ceil(a.hi, k)
-    return BinInterval(iroot_floor(s_lo, 2), iroot_ceil(s_hi, 2), bits)
+    return BinInterval(_iroot_floor(s_lo, 2), _iroot_ceil(s_hi, 2), bits)
 
 
 def iv_nth_root(a: BinInterval, n: int, bits: int) -> BinInterval:
     """Outward-rounded real n-th root of interval ``a`` (n >= 1)."""
+    if (
+        type(bits) is int
+        and _NATIVE_MIN_BITS_ROOT <= bits <= _I64_MAX
+        and type(n) is int
+        and 3 <= n <= _I64_MAX
+    ):
+        ta = _native_iv(a)
+        if ta is not None:
+            out = _backend.call_native("iv_nth_root", ta, n, bits)
+            if out is not None:
+                return BinInterval(*out)
     if n < 1:
         raise ValueError("root degree n must be >= 1")
     if n == 1:
@@ -274,15 +391,27 @@ def iv_nth_root(a: BinInterval, n: int, bits: int) -> BinInterval:
             need_ceil = (not upper) if neg else upper
             scaled = rshift_ceil(mag, k) if need_ceil else rshift_floor(mag, k)
         if neg:
-            r = iroot_floor(scaled, n) if upper else iroot_ceil(scaled, n)
+            r = _iroot_floor(scaled, n) if upper else _iroot_ceil(scaled, n)
             return -r
-        return iroot_ceil(scaled, n) if upper else iroot_floor(scaled, n)
+        return _iroot_ceil(scaled, n) if upper else _iroot_floor(scaled, n)
 
     return BinInterval(_root_signed(a.lo, False), _root_signed(a.hi, True), bits)
 
 
 def iv_pow_int(a: BinInterval, exp: int, bits: int) -> BinInterval:
     """Outward-rounded integer power ``a**exp`` at precision ``bits``."""
+    if (
+        type(bits) is int
+        and _NATIVE_MIN_BITS_ROOT <= bits <= _I64_MAX
+        and type(exp) is int
+        and exp != 0
+        and -_I64_MAX - 1 <= exp <= _I64_MAX
+    ):
+        ta = _native_iv(a)
+        if ta is not None:
+            out = _backend.call_native("iv_pow_int", ta, exp, bits)
+            if out is not None:
+                return BinInterval(*out)
     if exp == 0:
         return iv_from_int(1, bits)
     if exp < 0:
@@ -329,6 +458,12 @@ def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
     ``lo_str == hi_str`` and every displayed decimal digit is mathematically
     certified (truncation toward -inf / +inf agree identically).
     """
+    if type(digits) is int and _NATIVE_MIN_DIGITS <= digits <= _I64_MAX:
+        t = _native_iv(iv)
+        if t is not None:
+            out: tuple[str, str, bool] | None = _backend.call_native("iv_to_decimal_bounds", t, digits)
+            if out is not None:
+                return out
     if digits < 0:
         raise ValueError("digits must be non-negative")
     scale10 = 10**digits
@@ -373,6 +508,18 @@ def iv_to_decimal_rounded(
     - ``"nearest"``: round half-up; certified iff both endpoints round to the
       same scaled integer (i.e. interval does not straddle a half-way tie).
     """
+    if (
+        type(digits) is int
+        and _NATIVE_MIN_DIGITS <= digits <= _I64_MAX
+        and type(rounding) is str
+    ):
+        t = _native_iv(iv)
+        if t is not None:
+            out: tuple[str, str, bool] | None = _backend.call_native(
+                "iv_to_decimal_rounded", t, digits, rounding
+            )
+            if out is not None:
+                return out
     if digits < 0:
         raise ValueError("digits must be non-negative")
     if rounding == "truncate":

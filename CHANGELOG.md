@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Native Kernels (`v4.0`, R2.2: #255)
+- **`ceexp` now uses the interval kernels of `ceexp-core` (contract version 3, `NATIVE_CONTRACT = 3`):**
+  - `ceexp.compute.interval_ops` forwards products, quotients, roots, integer powers, rational enclosures, integer quotients and roots, and decimal output to Rust once the operands reach measured sizes: 1,024 or 2,048 bits, 256 bits for roots of degree 3 or more and for powers, 600 digits for decimal output. At each threshold Rust is 1.6 to 2.6 times faster. Additions, subtractions, shifts and rescaling stay in Python, because crossing to Rust costs more than they do.
+  - `NLPReal` keeps its expression graph, caches and adaptive precision loop in Python, and `PrecisionContext` stays a `ContextVar` ([ADR-0006](docs/adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md)). With the arithmetic in Rust, `NLPReal.digits(n)` returns the same digits about 3 times faster at 300 digits, 13 times at 3,000, 18 to 22 times at 30,000 and 34 to 36 times at 300,000; at 30 digits the speed is unchanged. From 3,000 digits on, at least 96 % of the time is spent inside the kernels.
+  - The cylinders and frozen-digit predictions of `ceexp.compute.decimal_predict` have Rust twins (`decimal_predict.rs`), used whenever `ceexp-core` is loaded: predictions run 1.2 to 18 times faster.
+  - When a kernel refuses a call, the Python code runs instead, so every exception and its message stay those of Python.
+  - All figures: Intel Core i5-10300H, harness `benchmarks/bench_native_dispatch.py`, tables in the [contract](docs/native/contract.md).
+  - A `ceexp-core` built for contract version 2 is now ignored, and `RUST_UNAVAILABLE_REASON` says so; rebuild it from `rust/ceexp_py`.
+- **Python reference:** `iroot_floor(n, k)` and `iroot_ceil(n, k)` return at once when `k` reaches the bit length of `n`, instead of forming `x**(k - 1)`. Huge degrees no longer exhaust memory, and every value is unchanged.
+- **Tests:** `tests/test_native_dispatch.py` checks which calls are forwarded on both sides of every threshold, the fallback after a refused call, exception types and messages, and `NLPReal` digits on random expression trees, with SHA-256 digests of 30,000-digit outputs.
+
 ### Native Kernels (`v4.0`, R2.1: #254)
 - **Big integers in Rust:**
   - `ceexp_core` now depends on `dashu-int` 0.6.3 (MIT OR Apache-2.0). The library was chosen by measurement: the harness is in `benchmarks/rust_bigint/` and the decision in [ADR-0005](docs/adrs/0005-aritmetica-de-enteros-grandes-dashu.md).
@@ -9,7 +20,7 @@
   - Rust dependencies compiled into `ceexp-core` must be MIT or Apache-2.0 licensed, or more permissive (`AGENTS.md` §2.1).
 - **Contract version 2 (`NATIVE_CONTRACT = 2`):**
   - Rust twins of every function of `ceexp.compute.interval_ops` and of the `ExactInterval` arithmetic: same values and same exception types as the Python code, which stays the reference.
-  - `ceexp` does not call them yet; the lazy reals of R2.2 (#255) will. No public function changes behaviour or speed in this step.
+  - `ceexp` does not call them in this step, so no public function changes behaviour or speed; R2.2 (#255, above) wires them in.
   - Intervals and rationals cross the boundary as tuples. Results above `2**32` bits are refused with `MemoryError`, because the big-integer library aborts instead of reporting a failed allocation ([contract](docs/native/contract.md)).
   - A `ceexp-core` built for contract version 1 is now ignored, and `RUST_UNAVAILABLE_REASON` says so; rebuild it from `rust/ceexp_py`.
   - Measured on an Intel Core i5-10300H: enclosing $\sqrt{2}/3$ and printing it to $10^6$ certified digits (`iv_sqrt`, `iv_div`, `iv_mul`, `iv_to_decimal_bounds`) takes 10.9 s in pure Python and 1.19 s in Rust, with identical output.

@@ -3,10 +3,11 @@
 Contract version 2 adds Rust twins of ``ceexp.compute.interval_ops`` (dyadic intervals,
 passed as ``(lo, hi, bits)`` tuples) and of ``ceexp.intervals.ExactInterval`` (exact
 rational intervals, passed as ``(lo_num, lo_den, hi_num, hi_den)``; rationals as
-``(num, den)``). ``ceexp`` does not dispatch to them yet, so these tests call the native
-functions directly and compare each with its Python twin run under ``force_stdlib()``:
-the same values, and the same exception type for every rejected argument. The module
-is skipped when ``ceexp-core`` is not installed.
+``(num, den)``). These tests call the native functions directly, on any argument, and
+compare each with its Python twin run under ``force_stdlib()``: the same values, and
+the same exception type for every rejected argument. How ``ceexp`` forwards to them is
+tested in ``tests/test_native_dispatch.py``. The module is skipped when ``ceexp-core``
+is not installed.
 """
 
 from __future__ import annotations
@@ -123,7 +124,7 @@ class TestNativeIntervals(unittest.TestCase):
     # -- contract ------------------------------------------------------------------
 
     def test_contract_lists_every_interval_function(self) -> None:
-        self.assertEqual(self.native.CONTRACT_VERSION, 2)
+        self.assertEqual(self.native.CONTRACT_VERSION, _backend.NATIVE_CONTRACT)
         self.assertEqual(self.native.MAX_BITS, 2**32)
         for name in io.__all__:
             if name != "BinInterval":

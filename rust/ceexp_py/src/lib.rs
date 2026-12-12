@@ -1,18 +1,19 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 2 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 3 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs. Kernel errors become Python
 //! exceptions: allocation failures and integers above the size limit `MemoryError`,
 //! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
 //!
-//! `ceexp` checks every argument before it calls the prime and digit kernels. It does
-//! not call the interval functions yet: they check their own arguments, in the order
-//! and with the exception types of their Python twins, and the parity tests call them
-//! directly.
+//! `ceexp` checks every argument before it calls the prime and digit kernels. The
+//! interval and decimal-prediction functions check their own arguments, in the order
+//! and with the exception types of their Python twins. When one of them raises, `ceexp`
+//! runs its Python code instead, which raises the Python exception and message.
 #![deny(unsafe_code)]
 
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
+use ceexp_core::decimal_predict::{self, Prediction};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::{KernelError, digits, sieve};
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
@@ -21,7 +22,7 @@ use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 2;
+const CONTRACT_VERSION: u32 = 3;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -597,6 +598,80 @@ fn exact_pow(py: Python<'_>, a: PyExactInterval, exponent: i64) -> PyResult<PyEx
         .map_err(to_py_err)
 }
 
+// Contract version 3: decimal prediction (ceexp.compute.decimal_predict)
+
+type CylinderKernel = fn(&[Int]) -> Result<(Rational, Rational), KernelError>;
+
+/// `(frozen, negative, integer_part, digits, next_digits)`, as `predict_decimal` returns it.
+type PredictionTuple = (bool, bool, BigInt, String, Option<(u8, u8)>);
+
+fn cylinder(
+    py: Python<'_>,
+    terms: Vec<BigInt>,
+    kernel: CylinderKernel,
+) -> PyResult<PyExactInterval> {
+    let terms: Vec<Int> = terms.into_iter().map(|t| t.0).collect();
+    py.detach(|| {
+        let (lo, hi) = kernel(&terms)?;
+        ExactInterval::new(lo, hi)
+    })
+    .map(PyExactInterval)
+    .map_err(to_py_err)
+}
+
+/// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of an Engel prefix.
+#[pyfunction]
+#[pyo3(signature = (terms, /))]
+fn cylinder_engel(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+    cylinder(py, terms, decimal_predict::cylinder_engel)
+}
+
+/// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of a Pierce prefix.
+#[pyfunction]
+#[pyo3(signature = (terms, /))]
+fn cylinder_pierce(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+    cylinder(py, terms, decimal_predict::cylinder_pierce)
+}
+
+/// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of a continued-fraction prefix.
+#[pyfunction]
+#[pyo3(signature = (terms, /))]
+fn cylinder_cf(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+    cylinder(py, terms, decimal_predict::cylinder_cf)
+}
+
+/// Cylinder `(lo_num, lo_den, hi_num, hi_den)` of a Lüroth prefix.
+#[pyfunction]
+#[pyo3(signature = (terms, /))]
+fn cylinder_luroth(py: Python<'_>, terms: Vec<BigInt>) -> PyResult<PyExactInterval> {
+    cylinder(py, terms, decimal_predict::cylinder_luroth)
+}
+
+/// Decimal prefix frozen by `[lo, hi]`, as
+/// `(frozen, negative, integer_part, digits, next_digits)`. `frozen` is false when no
+/// digit is frozen; the other fields are then `(False, 0, "", None)`.
+#[pyfunction]
+#[pyo3(signature = (lo, hi, max_digits, /))]
+fn predict_decimal(
+    py: Python<'_>,
+    lo: PyRational,
+    hi: PyRational,
+    max_digits: i64,
+) -> PyResult<PredictionTuple> {
+    let prediction = py
+        .detach(|| decimal_predict::predict_decimal(&lo.0, &hi.0, max_digits))
+        .map_err(to_py_err)?;
+    Ok(match prediction {
+        None => (false, false, BigInt(Int::ZERO), String::new(), None),
+        Some(Prediction {
+            negative,
+            integer_part,
+            digits,
+            next_digits,
+        }) => (true, negative, BigInt(integer_part), digits, next_digits),
+    })
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -644,5 +719,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(exact_mul, m)?)?;
     m.add_function(wrap_pyfunction!(exact_div, m)?)?;
     m.add_function(wrap_pyfunction!(exact_pow, m)?)?;
+    m.add_function(wrap_pyfunction!(cylinder_engel, m)?)?;
+    m.add_function(wrap_pyfunction!(cylinder_pierce, m)?)?;
+    m.add_function(wrap_pyfunction!(cylinder_cf, m)?)?;
+    m.add_function(wrap_pyfunction!(cylinder_luroth, m)?)?;
+    m.add_function(wrap_pyfunction!(predict_decimal, m)?)?;
     Ok(())
 }

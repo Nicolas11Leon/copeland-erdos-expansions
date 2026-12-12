@@ -9,8 +9,10 @@ what its Python counterpart returns.
 Contract version 2 adds the outward-rounded dyadic intervals of
 ``ceexp.compute.interval_ops`` (intervals as ``(lo, hi, bits)`` tuples) and the
 exact rational intervals of ``ceexp.intervals`` (rationals as ``(num, den)``,
-intervals as ``(lo_num, lo_den, hi_num, hi_den)``). ``ceexp`` does not call them
-yet; see ``docs/native/contract.md``.
+intervals as ``(lo_num, lo_den, hi_num, hi_den)``). Contract version 3 adds the
+cylinders and decimal predictions of ``ceexp.compute.decimal_predict``, and
+``ceexp`` now calls the interval kernels above measured operand sizes; see
+``docs/native/contract.md``.
 """
 
 from ._native import (
@@ -20,6 +22,10 @@ from ._native import (
     champernowne_digits,
     concatenation_digits,
     copeland_erdos_digits,
+    cylinder_cf,
+    cylinder_engel,
+    cylinder_luroth,
+    cylinder_pierce,
     div_ceil,
     div_floor,
     exact_abs,
@@ -56,6 +62,7 @@ from ._native import (
     iv_sub,
     iv_to_decimal_bounds,
     iv_to_decimal_rounded,
+    predict_decimal,
     primes_up_to,
     rshift_ceil,
     rshift_floor,
@@ -68,6 +75,10 @@ __all__ = [
     "champernowne_digits",
     "concatenation_digits",
     "copeland_erdos_digits",
+    "cylinder_cf",
+    "cylinder_engel",
+    "cylinder_luroth",
+    "cylinder_pierce",
     "div_ceil",
     "div_floor",
     "exact_abs",
@@ -104,6 +115,7 @@ __all__ = [
     "iv_sub",
     "iv_to_decimal_bounds",
     "iv_to_decimal_rounded",
+    "predict_decimal",
     "primes_up_to",
     "rshift_ceil",
     "rshift_floor",

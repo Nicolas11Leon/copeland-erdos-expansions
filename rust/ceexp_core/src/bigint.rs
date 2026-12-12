@@ -143,6 +143,20 @@ impl Int {
         }
     }
 
+    /// `(self // d, self % d)`, as Python's `divmod(self, d)`: the remainder has the
+    /// sign of `d`. `None` when `d == 0`.
+    pub fn divmod_floor(&self, d: &Int) -> Option<(Int, Int)> {
+        if d.is_zero() {
+            return None;
+        }
+        let (q, r) = (&self.0).div_rem(&d.0);
+        if !r.is_zero() && ((r < IBig::ZERO) != (d.0 < IBig::ZERO)) {
+            Some((Int(q - IBig::ONE), Int(r + &d.0)))
+        } else {
+            Some((Int(q), Int(r)))
+        }
+    }
+
     /// `self / d` when `d` divides `self`. `None` when `d == 0`.
     pub fn div_exact(&self, d: &Int) -> Option<Int> {
         if d.is_zero() {
@@ -378,8 +392,16 @@ mod tests {
                 let ceil = (-50i64..=50).filter(|&q| ge(q, a, b)).min().unwrap();
                 assert_eq!(int(a).div_floor(&int(b)), Some(int(floor)), "{a} // {b}");
                 assert_eq!(int(a).div_ceil(&int(b)), Some(int(ceil)), "ceil({a} / {b})");
+                // Python's divmod: the remainder a - floor * b.
+                let rem = a - floor * b;
+                assert_eq!(
+                    int(a).divmod_floor(&int(b)),
+                    Some((int(floor), int(rem))),
+                    "divmod({a}, {b})"
+                );
             }
             assert_eq!(int(a).div_floor(&Int::ZERO), None);
+            assert_eq!(int(a).divmod_floor(&Int::ZERO), None);
         }
     }
 
@@ -402,6 +424,14 @@ mod tests {
                 assert!(lo >= n && n > hi);
             }
             let exact = lo == n;
+            let (q, r) = n.divmod_floor(&d).unwrap();
+            assert_eq!(&(&lo + &r), &n, "q * d + r == n");
+            assert_eq!(q, f);
+            if d.is_positive() {
+                assert!(!r.is_negative() && r < d);
+            } else {
+                assert!(!r.is_positive() && r > d);
+            }
             assert_eq!(c, if exact { f } else { &f + &Int::ONE });
         }
     }
