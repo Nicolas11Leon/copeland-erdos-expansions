@@ -37,6 +37,7 @@ Aligned with [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/adrs/`](docs/adrs/)
 - Development strictly follows a **two-permanent-branch Gitflow**: `feat/*` (or `fix/*`) $\to$ `qa` $\to$ `main`.
 - **Never** push untested commits directly to `main`, and never bypass PR review/CI verification.
 - Keep `ceexp` zero-dependency in its core (`stdlib` only); optional acceleration (`gmpy2`, the Rust kernels of `ceexp-core`, `mpmath`, `hypothesis`) must always degrade gracefully with bit-for-bit identical outputs. `ceexp-core` (`rust/`) is a separate, optional distribution: `ceexp` itself never needs Rust or a compiler ([ADR-0004](docs/adrs/0004-nucleo-rust-opcional-ceexp-core.md)).
+- Rust dependencies compiled into `ceexp-core` must be licensed MIT and/or Apache-2.0, or more permissively; no LGPL or GPL code is bundled. Big integers go only through `ceexp_core::bigint`, the single module that names `dashu-int` ([ADR-0005](docs/adrs/0005-aritmetica-de-enteros-grandes-dashu.md)).
 
 ### 2.2 Zero-Tolerance Precision & Oracle Discipline
 - **Never claim certified mathematical results from IEEE-754 `float64`** or fixed-precision floating-point heuristics. All certified prefixes, bounds, and carries must be proved via exact integer or `fractions.Fraction` outward-rounded interval arithmetic.
