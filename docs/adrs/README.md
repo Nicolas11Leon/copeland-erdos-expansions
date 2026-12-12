@@ -9,3 +9,4 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0003](0003-puertas-de-calidad-ci-cd-y-oraculos-exactos.md) | Three-Level Quality Gates, Exact Mathematical Oracles, and Trusted CD | Accepted | 2026-12-03 |
 | [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) | Optional Rust Kernels in a Separate `ceexp-core` Distribution | Proposed | 2026-12-11 |
 | [ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md) | Big-Integer Arithmetic in `ceexp_core`: `dashu-int` Behind One Internal Module | Accepted | 2026-12-11 |
+| [ADR-0006](0006-reales-perezosos-en-python-sobre-nucleos-nativos.md) | Lazy Reals Keep Their Python Orchestration over the Native Interval Kernels | Proposed | 2026-12-12 |
