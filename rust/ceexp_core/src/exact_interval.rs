@@ -13,6 +13,14 @@ use crate::bigint::Int;
 
 const ZERO_DENOMINATOR: KernelError = KernelError::DivisionByZero("zero denominator");
 
+/// `a / g` for a divisor `g` of `a` (a gcd, so `g >= 1` whenever it is used).
+fn quotient(a: &Int, g: &Int) -> Result<Int, KernelError> {
+    if *g == Int::ONE {
+        return Ok(a.clone());
+    }
+    a.div_exact(g).ok_or(ZERO_DENOMINATOR)
+}
+
 /// An exact rational `num / den` with `den > 0` and `gcd(num, den) == 1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rational {
@@ -87,12 +95,34 @@ impl Rational {
         }
     }
 
-    /// `self + other`.
+    /// `self + other`, by the method that `fractions.Fraction` also uses (Knuth, TAOCP
+    /// 4.5.1): only the common factor `g` of the denominators is divided out, and the
+    /// result is normalized after one more gcd with `g`, so the terms stay small.
     pub fn add(&self, other: &Self) -> Result<Self, KernelError> {
-        Self::normalized(
-            self.num.checked_mul(&other.den)? + other.num.checked_mul(&self.den)?,
-            self.den.checked_mul(&other.den)?,
-        )
+        let g = self.den.gcd(&other.den);
+        if g == Int::ONE {
+            // Coprime denominators: the sum is already normalized.
+            return Ok(Self {
+                num: self.num.checked_mul(&other.den)? + other.num.checked_mul(&self.den)?,
+                den: self.den.checked_mul(&other.den)?,
+            });
+        }
+        let s = quotient(&self.den, &g)?;
+        let t = self.num.checked_mul(&quotient(&other.den, &g)?)? + other.num.checked_mul(&s)?;
+        if t.is_zero() {
+            return Ok(Self::from_int(Int::ZERO));
+        }
+        let g2 = t.gcd(&g);
+        if g2 == Int::ONE {
+            return Ok(Self {
+                num: t,
+                den: s.checked_mul(&other.den)?,
+            });
+        }
+        Ok(Self {
+            num: quotient(&t, &g2)?,
+            den: s.checked_mul(&quotient(&other.den, &g2)?)?,
+        })
     }
 
     /// `self - other`.
@@ -100,12 +130,27 @@ impl Rational {
         self.add(&other.neg())
     }
 
-    /// `self * other`.
+    /// `self * other`, by the method of `fractions.Fraction`: the cross gcds are
+    /// divided out first, so the product is normalized as formed.
     pub fn mul(&self, other: &Self) -> Result<Self, KernelError> {
-        Self::normalized(
-            self.num.checked_mul(&other.num)?,
-            self.den.checked_mul(&other.den)?,
-        )
+        if self.num.is_zero() || other.num.is_zero() {
+            return Ok(Self::from_int(Int::ZERO));
+        }
+        let g1 = self.num.gcd(&other.den);
+        let g2 = other.num.gcd(&self.den);
+        let num = quotient(&self.num, &g1)?.checked_mul(&quotient(&other.num, &g2)?)?;
+        let den = quotient(&self.den, &g2)?.checked_mul(&quotient(&other.den, &g1)?)?;
+        Ok(Self { num, den })
+    }
+
+    /// `self / other`. Fails when `other == 0`.
+    pub fn div(&self, other: &Self) -> Result<Self, KernelError> {
+        self.mul(&other.recip()?)
+    }
+
+    /// Whether `self == 0`.
+    pub fn is_zero(&self) -> bool {
+        self.num.is_zero()
     }
 
     /// `1 / self`. Fails when `self == 0`.

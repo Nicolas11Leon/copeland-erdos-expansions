@@ -18,6 +18,7 @@ use core::cmp::Ordering;
 use core::fmt;
 use core::ops::{Add, Neg, Sub};
 
+use dashu_int::fast_div::ConstDivisor;
 use dashu_int::ops::{BitTest, DivRem, Gcd, SquareRoot, UnsignedAbs};
 use dashu_int::{IBig, Sign, UBig};
 
@@ -185,6 +186,43 @@ impl Int {
     /// `ceil(self / 2**k)`, as Python's `-((-self) >> k)`.
     pub fn shr_ceil(&self, k: u64) -> Int {
         -(-self).shr_floor(k)
+    }
+
+    /// Whether `self` is odd, as Python's `self & 1 == 1` (parity does not depend on
+    /// the sign).
+    pub fn is_odd(&self) -> bool {
+        self.0.bit(0)
+    }
+
+    /// Bit `i` of `self >= 0`, as Python's `(self >> i) & 1 == 1`.
+    pub fn test_bit(&self, i: u64) -> bool {
+        usize::try_from(i).is_ok_and(|i| self.0.bit(i))
+    }
+
+    /// The number of trailing zero bits of `self`; `None` when `self == 0`.
+    pub fn trailing_zeros(&self) -> Option<u64> {
+        self.0.trailing_zeros().map(|z| z as u64)
+    }
+
+    /// `self` as a `u64`; `None` when it is negative or too large.
+    pub fn to_u64(&self) -> Option<u64> {
+        u64::try_from(&self.0).ok()
+    }
+
+    /// `pow(self, exp, modulus)`, as Python's three-argument `pow` with `exp >= 0` and
+    /// `modulus > 0`: the result lies in `[0, modulus)`. `None` for a negative `exp` or
+    /// a non-positive `modulus`.
+    pub fn pow_mod(&self, exp: &Int, modulus: &Int) -> Option<Int> {
+        if exp.is_negative() || !modulus.is_positive() {
+            return None;
+        }
+        if *modulus == Int::ONE {
+            return Some(Int::ZERO);
+        }
+        let ring = ConstDivisor::new(UBig::try_from(modulus.0.clone()).ok()?);
+        let exp = UBig::try_from(exp.0.clone()).ok()?;
+        let residue = ring.reduce(self.0.clone()).pow(&exp).residue();
+        Some(Int(IBig::from(residue)))
     }
 
     /// Non-negative greatest common divisor, as `math.gcd` (`gcd(0, 0) == 0`).

@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 5
+# Native Kernels Contract (`ceexp-core`), Version 6
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256 and #257 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257 and #258 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -378,12 +378,197 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 - Oppenheim schemes with other parameter functions.
 - The certificate digests `terms_sha256` and `interval_sha256`: `hashlib` already computes SHA-256 in C, and at a million digits hashing the terms takes about a tenth of the certification (0.13 s of 1.34 s for the continued fraction).
 
+## Contract Version 6
+
+Version 6 adds Rust twins of the number-theoretic functions of `ceexp.residue`, of the root carry chains and quadratic-unit maps of `ceexp.experimental.rootchains`, of the series arithmetic behind the formal trees of `ceexp.laurent`, and of the polynomial arithmetic, Sturm sequences, root isolation and bisection of `ceexp.algebraic`. Polynomials travel as lists of `int` coefficients in ascending order with no trailing zero (the zero polynomial is the empty list), and rationals as `(numerator, denominator)` pairs in lowest terms with a positive denominator; the wrappers turn them back into `IntPolynomial` and `Fraction`. The measurements below come from `benchmarks/bench_native_algebraic.py`, on the machine of version 3, with `gmpy2` 2.3.2.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `is_probable_prime(n)` | `residue._is_prime_mr` | `bool` |
+| `prime_factors(n)` | `residue._prime_factors` | sorted `list[int]` (the twin returns a `set`) |
+| `multiplicative_order(a, p)`, `legendre_symbol(a, p)` | `residue.multiplicative_order`, `residue.legendre` | `int` |
+| `concatenation_residues(primes, base)` | the loop of `residue.residues` | `(counts, residues)`, two `list[int]` |
+| `root_chain(values, base, model, guard_bits, root_order)`, `model` `"A"` or `"B"` | the carry loops of `rootchains.certified_root_chain` | `(carries, remainders)`, a `list[int]` and a `list[float]` |
+| `quad_unit_map(mode, a, b, c, d, steps)`, `mode` one of `"continued_fraction"`, `"engel"`, `"pierce"`, `"luroth"`, `"greedy_egyptian"` | `rootchains._run_quad_map` | `list[int]` |
+| `series_inverse(coeffs, max_len)` | `laurent._ls_inv` | coefficients |
+| `series_product(c1, c2, max_len)` | `laurent._ls_mul` | `(leading zeros, coefficients)` |
+| `rational_series(num, den, n_terms)` | the loop of `laurent._rational_series_coeffs` | coefficients |
+| `poly_gcd(a, b)`, `poly_square_free_part(p)` | `IntPolynomial.gcd`, `IntPolynomial.square_free_part` | a polynomial |
+| `sturm_sequence(p, square_free)` | `algebraic.sturm_sequence` | a list of polynomials |
+| `isolate_roots(p_sf, a, b)` | the bisection of `algebraic.isolate_roots` | a list of `(lo, hi)` |
+| `root_bisect(p_sf, lo, hi, width_target, max_steps, check_simplest)` | `algebraic._bisect_loop` | `(lo, hi, steps)` |
+| `poly_pseudo_rem(a, b, preserve_sign)`, `poly_exact_div(a, b)` | `IntPolynomial.pseudo_rem`, `IntPolynomial.exact_div` (not forwarded) | a polynomial |
+| `sturm_variations(sequence, x)` | `algebraic.sturm_variations_at` (not forwarded) | `int` |
+| `simplest_rational_between(lo, hi)` | `algebraic._simplest_rational_between` (not forwarded) | a rational |
+
+In `root_bisect`, `width_target` is `None` or a rational and `max_steps` is `None` or an `int`, and at least one of them must be given. The last three rows are single steps that the other kernels take internally: `ceexp` does not forward them on their own (see What Stays in Python), and the differential tests compare them with their twins directly.
+
+### Dispatch
+
+- `ceexp.residue` forwards a call when every argument is an exact `int`. `residues` forwards the digit counts and residues of the primes that `first_primes` returns (version 1).
+- `ceexp.experimental.rootchains` forwards `_run_quad_map`, behind `quadratic_unit_expansions`, and the carry loop of `certified_root_chain` (and so of `nth_root_chain`) after the public checks; the summary statistics stay in Python.
+- `ceexp.laurent` forwards `_ls_inv`, `_ls_mul` and the coefficient loop of `_rational_series_coeffs` when every coefficient is exactly a `Fraction` or an `int` and the length is an exact `int`. The formal trees (`formal_pierce_tree`, `formal_engel_tree`, `formal_luroth_tree`, `formal_rational_tree`) and `trace_formal_branch` reach the kernels through them.
+- `ceexp.algebraic` forwards `IntPolynomial.gcd`, `IntPolynomial.square_free_part` and `sturm_sequence` (and through them `poly_gcd`, `poly_square_free_part` and the Sturm sequences of `count_real_roots`), and two evaluation loops: the bisection of `isolate_roots`, and `_bisect_loop` behind `refine_root`, `certify_algebraic` and the other refinements. Trivial cases keep their Python shortcuts: a zero operand of `gcd`, a constant for `square_free_part`, a square-free part of degree below 2 in `isolate_roots`, and a point interval in `_bisect_loop`.
+
+`ceexp.residue`, `ceexp.laurent`, and the gcd, square-free parts and Sturm sequences of `ceexp.algebraic` compute with CPython `int` whether `gmpy2` is installed or not, so they forward at every size. The quadratic-unit maps use `gmpy2.isqrt`, but the kernels were 1.8 to 3.9 times faster than `gmpy2` on every map measured, with states of up to 740,000 bits, so they forward at every size too.
+
+The root chains and the evaluation loops use `gmpy2.isqrt`, `gmpy2.iroot` and `gmpy2` integers when `gmpy2` is installed, and `auto` then keeps the `gmpy2` path where GMP is faster (ADR-0005 §4); the explicit `rust` backend always forwards. A threshold is the largest power of two at which the kernels were still at least as fast as `gmpy2` on every input measured, with both paths in alternation (best of seven rounds; second command in the benchmark's docstring):
+
+| Function | Size compared | `auto` keeps `gmpy2` above | `gmpy2` time / Rust time around the threshold |
+| :--- | :--- | :--- | :--- |
+| `certified_root_chain`, root order `m` a power of two | `m · P̄`, with `P̄` the mean working precision: `max(128, guard_bits)` in Model A, and `(P_0 + guard_bits) / 2` in Model B, whose precision falls linearly from `P_0`, about `(N − 1) log₂ b + guard_bits` for `N` values in base `b`, to `guard_bits` | 2^13 bits | 1.02 to 1.37 at 8,184 to 8,192 bits; 0.77 to 0.98 at 16,380 to 16,384 |
+| `certified_root_chain`, other root orders | — | every size | 1.07 to 1.15 in Model B at 505 to 511.5 bits, but 0.92 in Model A at 510; 0.52 to 0.93 from 1,020 bits on |
+| `isolate_roots`, `_bisect_loop` | `d · k + c`, for a square-free part of degree `d` whose largest coefficient has `c` bits: `k` is the bits of the larger endpoint denominator plus the bisection steps the loop may take (to its width target or its step limit) in `_bisect_loop`, and the larger of 64 and the bits of the endpoint denominators in `isolate_roots` | 2^14 bits | 1.13 to 1.91 at 16,366 to 16,384 bits; 0.89 to 1.56 at 16,398 to 32,768 |
+
+A range covers the root orders 2, 4 and 8 (or 3, 5 and 7) in both models and in bases 2 and 10, and, for the evaluation loops, `refine_root` on `x^d − 2` for `d` = 2, 5 and 12 together with `isolate_roots` on eight roots `k/a`, `k = 1, …, 8`. The kernels take a root whose order is a power of two as repeated square roots, which `dashu-int` computes almost as fast as GMP. Other orders go through Newton's iteration, where GMP's `mpz_root` is faster on all but the shortest chains, so `auto` never forwards them when `gmpy2` is installed.
+
+### Speed
+
+Best of three rounds, the paths in alternation (first command in the benchmark's docstring). The Rust column uses the explicit `rust` backend, so it includes the sizes at which `auto` keeps `gmpy2`.
+
+**Residues** (`ceexp.residue`):
+
+| Call | Size | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | :--- | ---: | ---: | ---: |
+| `residues(n, 10)` | n = 1,000 | 272 µs | 5.37× | 5.41× |
+| `residues(n, 10)` | n = 10,000 | 3.3 ms | 5.78× | 5.83× |
+| `residues(n, 10)` | n = 100,000 | 40.4 ms | 6.08× | 6.42× |
+| `multiplicative_order(10, p)` | p < 10,000 | 5.2 ms | 4.87× | 4.72× |
+| `legendre(10, p)` | p < 10,000 | 3.26 ms | 3.83× | 3.82× |
+| `multiplicative_order(10, p)` | p < 200,000 | 102 ms | 5.45× | 5.53× |
+| `legendre(10, p)` | p < 200,000 | 60.8 ms | 4.13× | 4.11× |
+| `_is_prime_mr` | 10,000 odd n from 30 bits | 9.91 ms | 3.64× | 3.64× |
+| `_is_prime_mr` | 10,000 odd n from 62 bits | 17.7 ms | 4.66× | 4.59× |
+| `_is_prime_mr` | 10,000 odd n from 65 bits | 32.2 ms | 3.29× | 3.32× |
+| `_is_prime_mr` | 10,000 odd n from 201 bits | 131 ms | 2.52× | 2.51× |
+
+**Root chains and quadratic units** (`ceexp.experimental.rootchains`):
+
+| Call | Size | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | :--- | ---: | ---: | ---: |
+| `certified_root_chain(B, b = 2, m = 2)` | 100 primes | 198 µs | 1.76× | 1.91× |
+| `certified_root_chain(B, b = 2, m = 3)` | 100 primes | 378 µs | 1.12× | 2.12× |
+| `certified_root_chain(B, b = 10, m = 2)` | 100 primes | 223 µs | 1.73× | 2.14× |
+| `certified_root_chain(B, b = 10, m = 3)` | 100 primes | 473 µs | 0.98× | 2.59× |
+| `certified_root_chain(B, b = 2, m = 2)` | 1,000 primes | 2.55 ms | 1.73× | 2.55× |
+| `certified_root_chain(B, b = 2, m = 3)` | 1,000 primes | 6.9 ms | 0.74× | 4.62× |
+| `certified_root_chain(B, b = 10, m = 2)` | 1,000 primes | 3.7 ms | 1.62× | 4.50× |
+| `certified_root_chain(B, b = 10, m = 3)` | 1,000 primes | 17 ms | 0.51× | 12.36× |
+| `certified_root_chain(B, b = 2, m = 2)` | 4,096 primes | 17.1 ms | 1.54× | 5.09× |
+| `certified_root_chain(B, b = 2, m = 3)` | 4,096 primes | 86.2 ms | 0.43× | 14.59× |
+| `certified_root_chain(B, b = 10, m = 2)` | 4,096 primes | 64 ms | 1.04× | 8.55× |
+| `certified_root_chain(B, b = 10, m = 3)` | 4,096 primes | 444 ms | 0.25× | 21.00× |
+| `certified_root_chain(A, m = 2)` | 2,000 primes | 4.19 ms | 1.56× | 1.75× |
+| `certified_root_chain(A, m = 3)` | 2,000 primes | 7.18 ms | 1.00× | 2.05× |
+| `_run_quad_map(continued_fraction)` | C = 3, 1,000 steps | 370 µs | 2.61× | 2.39× |
+| `_run_quad_map(continued_fraction)` | C = 3, 10,000 steps | 3.67 ms | 2.71× | 2.47× |
+| `_run_quad_map(engel)` | C = 3, 12 steps | 168 µs | 1.80× | 1.93× |
+| `_run_quad_map(engel)` | C = 3, 16 steps | 10.3 ms | 2.26× | 2.46× |
+| `_run_quad_map(engel)` | C = 3, 18 steps | 102 ms | 2.97× | 3.30× |
+| `_run_quad_map(pierce)` | C = 3, 16 steps | 404 µs | 1.89× | 2.12× |
+| `_run_quad_map(pierce)` | C = 3, 20 steps | 11.8 ms | 2.42× | 2.57× |
+| `_run_quad_map(pierce)` | C = 3, 24 steps | 499 ms | 3.47× | 3.60× |
+| `_run_quad_map(luroth)` | C = 3, 16 steps | 16.8 µs | 3.30× | 3.31× |
+| `_run_quad_map(greedy_egyptian)` | C = 3, 12 steps | 308 µs | 2.04× | 2.29× |
+| `_run_quad_map(greedy_egyptian)` | C = 3, 16 steps | 22.9 ms | 3.24× | 3.47× |
+| `_run_quad_map(greedy_egyptian)` | C = 3, 18 steps | 243 ms | 3.87× | 4.07× |
+
+**Laurent series** (`ceexp.laurent`):
+
+| Call | Size | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | :--- | ---: | ---: | ---: |
+| `_ls_mul(primes, 1/primes)` | 50 terms | 417 µs | 5.28× | 5.23× |
+| `_ls_inv(primes)` | 50 terms | 355 µs | 6.18× | 6.15× |
+| `_ls_mul(primes, 1/primes)` | 200 terms | 12 ms | 4.50× | 4.57× |
+| `_ls_inv(primes)` | 200 terms | 11.9 ms | 4.66× | 4.71× |
+| `_ls_mul(primes, 1/primes)` | 800 terms | 888 ms | 2.16× | 2.12× |
+| `_ls_inv(primes)` | 800 terms | 915 ms | 2.30× | 2.34× |
+| `formal_pierce_tree(primes)` | 80 terms, 4 steps | 413 ms | 2.67× | 2.58× |
+| `formal_engel_tree(primes)` | 80 terms, 4 steps | 554 ms | 2.42× | 2.43× |
+| `formal_luroth_tree(primes)` | 80 terms, 6 steps | 23.6 ms | 4.98× | 4.95× |
+
+**Polynomials** (`ceexp.algebraic`):
+
+| Call | Size | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | :--- | ---: | ---: | ---: |
+| `refine_root(x^2 - 2, [1, 2])` | 128 bits | 118 µs | 3.74× | 2.92× |
+| `refine_root(x^2 - 2, [1, 2])` | 1,024 bits | 1.29 ms | 2.97× | 2.53× |
+| `refine_root(x^2 - 2, [1, 2])` | 4,096 bits | 13.5 ms | 2.53× | 4.08× |
+| `refine_root(x^2 - 2, [1, 2])` | 16,384 bits | 343 ms | 1.78× | 4.31× |
+| `refine_root(x^5 - 2, [1, 2])` | 128 bits | 173 µs | 3.76× | 2.82× |
+| `refine_root(x^5 - 2, [1, 2])` | 1,024 bits | 3.32 ms | 1.86× | 3.66× |
+| `refine_root(x^5 - 2, [1, 2])` | 4,096 bits | 105 ms | 1.03× | 3.30× |
+| `refine_root(x^5 - 2, [1, 2])` | 16,384 bits | 4.06 s | 0.72× | 2.60× |
+| `refine_root(x^12 - 2, [1, 2])` | 128 bits | 284 µs | 2.87× | 2.70× |
+| `refine_root(x^12 - 2, [1, 2])` | 1,024 bits | 14 ms | 1.26× | 4.29× |
+| `refine_root(x^12 - 2, [1, 2])` | 4,096 bits | 657 ms | 0.91× | 3.05× |
+| `isolate_roots(prod (7x - k))` | degree 8 | 75.7 µs | 10.89× | 9.60× |
+| `isolate_roots(prod (7x - k))` | degree 16 | 1.17 ms | 4.74× | 4.74× |
+| `isolate_roots(prod (7x - k))` | degree 24 | 5.3 ms | 3.34× | 2.89× |
+| `sturm_sequence(dense)` | degree 10, 64-bit | 682 µs | 2.08× | 2.15× |
+| `sturm_sequence(dense)` | degree 20, 64-bit | 4.22 ms | 3.04× | 2.39× |
+| `sturm_sequence(dense)` | degree 20, 512-bit | 74.9 ms | 3.42× | 3.53× |
+| `sturm_sequence(dense)` | degree 40, 64-bit | 31.4 ms | 3.42× | 3.28× |
+
+**Single operations that stay in Python** (`ceexp.algebraic`), with the Rust column calling the kernel directly, conversions included:
+
+| Call | Size | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | :--- | ---: | ---: | ---: |
+| `IntPolynomial.pseudo_rem` | degrees 12 and 11, 64-bit | 11.5 µs | 1.05× | 1.18× |
+| `IntPolynomial.exact_div` | degrees 12 and 11, 64-bit | 12.5 µs | 0.52× | 0.51× |
+| `IntPolynomial.pseudo_rem` | degrees 40 and 39, 64-bit | 35.9 µs | 0.76× | 0.76× |
+| `IntPolynomial.exact_div` | degrees 40 and 39, 64-bit | 30.9 µs | 0.46× | 0.45× |
+| `IntPolynomial.pseudo_rem` | degrees 12 and 11, 512-bit | 63.8 µs | 1.10× | 0.81× |
+| `IntPolynomial.exact_div` | degrees 12 and 11, 512-bit | 28.4 µs | 0.68× | 0.74× |
+| `IntPolynomial.pseudo_rem` | degrees 40 and 20, 512-bit | 1.23 ms | 3.25× | 3.26× |
+| `IntPolynomial.exact_div` | degrees 40 and 20, 512-bit | 165 µs | 1.75× | 1.74× |
+| `IntPolynomial.pseudo_rem` | degrees 12 and 11, 4,096-bit | 413 µs | 4.67× | 5.83× |
+| `IntPolynomial.exact_div` | degrees 12 and 11, 4,096-bit | 158 µs | 3.52× | 3.04× |
+| `sturm_variations_at` | degree 5 (64-bit), 64-bit point | 15.9 µs | 1.32× | 0.81× |
+| `sturm_variations_at` | degree 12 (64-bit), 64-bit point | 76.5 µs | 0.76× | 0.73× |
+| `sturm_variations_at` | degree 12 (64-bit), 4,096-bit point | 2.07 ms | 0.73× | 4.56× |
+| `sturm_variations_at` | degree 20 (64-bit), 512-bit point | 511 µs | 0.89× | 3.15× |
+
+Every path returned the same value at every size.
+
+### Algorithms
+
+Each kernel takes the steps of its Python twin that decide the result:
+
+- **Primality.** Below `2^64`: trial division by the twelve primes up to 37, then Miller–Rabin to the same twelve bases, in machine words with 128-bit products (deterministic below `3.3 · 10^24`). From `2^64` on: the same, then the strong Lucas test with Selfridge's parameters (Baillie–PSW), step by step as `_strong_lucas_prp`, so both paths would give the same answer even on a Baillie–PSW pseudoprime.
+- **Factors and orders.** Trial division up to 10,000, then Brent's variant of Pollard's rho with batched gcds. The random walks differ from Python's, but the set of prime factors is unique. The order of `a` divides `p − 1` and is found by dividing out its prime factors, as in Python.
+- **Residues.** `r_b(n) = b^{d_b(n)} mod p_n` over the cumulative digit counts, in machine words.
+- **Root chains.** As Python: the integer roots of `x` and of `x · 2^{mP}` bracket each fractional root to `2^{-P}`, Model B lowers the precision at each step with the lower bound shifted down and the upper bound shifted up, and a carry whose bounds disagree is refused. Each remainder is converted to a float as Python's correctly rounded integer division converts it.
+- **Quadratic units.** Exact arithmetic on `(a + b√d) / c` in lowest terms, with floors from integer square roots, as `_run_quad_map`.
+- **Laurent series.** The coefficient recurrences of the inverse, the truncated product and the Taylor series of `N(t)/D(t)`, on exact normalized rationals, skipping zero factors as Python does.
+- **Polynomials.** Pseudo-remainders with Python's multipliers (sign-preserving or not), gcd by primitive pseudo-remainder sequences, square-free part `p / gcd(p, p')`, Sturm sequences of negated pseudo-remainders, signs by homogeneous evaluation at the numerator and denominator of a rational, and bisection with Python's stack order and its snaps to the simplest rational of an interval.
+
+### Refusals
+
+Besides the arguments that Python rejects, a kernel raises `ValueError` or `ZeroDivisionError`, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Outside the domain.** A non-positive integer to factor, a modulus that is not prime (or not an odd prime, for the Legendre symbol), an `a` divisible by `p`, a base below 2, an empty or negative chain, a guard below 16 bits, a root order below 2, a base other than 1 in Model A or below 2 in Model B, an unknown map or model, an empty series or one whose constant term is zero, a zero divisor, a division that is not exact in `Z[x]`, the zero polynomial for a Sturm sequence, a reversed interval, an empty interval for the simplest rational, a bisection with neither a width target nor a step limit, and a polynomial whose coefficients end with a zero. The public functions check most of these first.
+2. **Ambiguity.** A root-chain carry whose two bounds disagree. The precision schedules make this impossible; the Python loop would raise its own `RuntimeError`.
+3. **Size.** A number above `MAX_BITS` (`MemoryError`).
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`, its exception messages included.
+
+### What Stays in Python
+
+- Argument checks and every exception message.
+- The summary statistics of `certified_root_chain` (means, autocorrelations and discrepancies of the carries and remainders), on floats.
+- The Engel and Pierce trace recurrences of `quadratic_unit_expansions`, two products per step on CPython `int`. Beyond about 12 steps they take most of its time on every path: the `k`-th Pierce trace has about `1.6 · 3^k` bits.
+- `fibonacci_triple_residual`, `quad_rational_interval` and `lucas_sequence`.
+- The formal Laurent trees: their branching, residues and certificates run in Python, and only the coefficient loops forward.
+- In `ceexp.algebraic`, a single pseudo-remainder, exact division or count of sign variations (`IntPolynomial.pseudo_rem`, `IntPolynomial.exact_div`, `poly_pseudo_rem`, `sturm_variations_at`, and so the two counts of `count_real_roots`). Converting the operands costs about as much as the step itself: called directly, the kernels ran at 0.46 to 1.32 times the speed of `gmpy2` on the single steps measured with 64-bit and 512-bit coefficients (degrees 12 and 11, 40 and 39) and on the sign variations, and at 1.75 to 4.67 times on the longer divisions (degrees 40 and 20) and at 4,096 bits (last table above). The forwarded kernels take these steps internally.
+- The other operations on one polynomial or one point (`eval`, `sign_at`, `derivative`, `content`, `primitive_part` and the arithmetic operators), the orchestration of `certify_algebraic`, and single calls of `_simplest_rational_between`.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py` and `tests/test_native_expansions.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py` and `tests/test_native_algebraic.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
 3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees, and the terms and digests of expansion certificates.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
@@ -397,7 +582,7 @@ A kernel is merged only when all of the following hold:
 | #255 (R2.2) | `compute/real.py` (`NLPReal`), `compute/context.py`, `compute/decimal_predict.py` | `decimal_predict.rs` and the dispatch of `interval_ops`; the lazy-real graph and the precision context stay in Python ([ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md)): contract version 3 |
 | #256 (R2.3) | `compute/constants.py`, `compute/transcendentals.py` | `constants.rs` (π, e and ln 2 by binary splitting, and `exp`) and `transcendentals.rs` (`ln`, `atan`, `sin` and `cos`, real powers): contract version 4 |
 | #257 (R3.1) | `expansions.py` (Engel, Pierce, Lüroth and CF word batches, Lehmer, Half-GCD), `oppenheim.py` | `expansions.rs` (the five certified expansions) and `oppenheim.rs` (both Oppenheim loops): contract version 5. The certificate digests of `certificate.py` stay in Python |
-| #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | algebraic kernels, root chains, residues, `Q((t))` |
+| #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | `residue.rs` (primality, factors, orders, Legendre symbols, concatenation residues), `rootchains.rs` (root carry chains, quadratic-unit maps), `laurent.rs` (series inverse and product, rational series) and `algebraic.rs` (pseudo-remainders, gcd, square-free parts, Sturm sequences, root isolation and bisection): contract version 6. The formal Laurent trees stay in Python |
 | #259 (R3.3) | `zeta.py` | Euler–Maclaurin with the tangent-number Bernoulli table |
 | #260 (R4.1) | `generators/` | streaming generators (reusing `sieve.rs`) |
 | #261 (R4.2) | `operators/` | positional and modular operators with `rayon` |
@@ -410,3 +595,5 @@ A kernel is merged only when all of the following hold:
 ## Naming
 
 Code follows the standard mathematical terminology of `AGENTS.md` §1. When a kernel implements one of the author's own discoveries, a `//` comment next to it gives the colloquial name in the registry format of [`docs/terminology.md`](../terminology.md). The name never appears in identifiers, in Rust doc comments (`///`, `//!`) or in generated documentation. Contract versions 1 to 5 contain only classical objects (the sieve of Eratosthenes, the Copeland–Erdős and Champernowne constants, exact rational arithmetic, outward-rounded interval arithmetic, the cylinders and certified prefixes of the Engel, Pierce, Lüroth, continued-fraction and greedy Egyptian expansions, Oppenheim expansions, the Chudnovsky series for π, the series of e and of artanh, and the Taylor series of exp, ln, atan, sin and cos), so they carry no such comments.
+
+Version 6 implements two of the author's objects, and each kernel carries the registry name of [`docs/terminology.md`](../terminology.md) in a `//` comment: `concatenation_residues` in `residue.rs` (#2, prime-concatenation residue) and `root_chain` in `rootchains.rs` (#5, interval-certified root remainder and carry chains, Models A and B). The rest of version 6 is classical: primality tests (Miller–Rabin, the strong Lucas test of Baillie–PSW), Pollard's rho, multiplicative orders and Legendre symbols, the five expansion maps applied to quadratic units, the inverse and product of formal power series, pseudo-remainders, polynomial gcd and square-free parts, Sturm sequences, bisection, and the simplest rational in an interval. The formal Laurent trees of `ceexp.laurent`, which certify the author's traps and duality (#8), stay in Python; the kernels run only their series arithmetic, so `laurent.rs` carries no name.

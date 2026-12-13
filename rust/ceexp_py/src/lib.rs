@@ -1,6 +1,6 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 5 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 6 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs. Kernel errors become Python
 //! exceptions: allocation failures and integers above the size limit `MemoryError`,
 //! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
@@ -8,8 +8,9 @@
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
 //! interval, decimal-prediction and transcendental functions check their own
 //! arguments, in the order and with the exception types of their Python twins. The
-//! expansion kernels refuse, with `ValueError`, every argument outside the domain on
-//! which they are known to agree with Python. When a kernel raises, `ceexp` runs its
+//! expansion kernels and the residue, root-chain, Laurent-series and polynomial kernels
+//! refuse, with `ValueError`, every argument outside the domain on which they are known
+//! to agree with Python. When a kernel raises, `ceexp` runs its
 //! Python code instead, which returns the same value or raises the Python exception and
 //! message.
 #![deny(unsafe_code)]
@@ -20,14 +21,16 @@ use ceexp_core::decimal_predict::{self, Prediction};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::expansions::{self, Expansion};
 use ceexp_core::oppenheim::{self, Factor, Scheme};
-use ceexp_core::{KernelError, constants, digits, sieve, transcendentals};
+use ceexp_core::{
+    KernelError, algebraic, constants, digits, laurent, residue, rootchains, sieve, transcendentals,
+};
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 5;
+const CONTRACT_VERSION: u32 = 6;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -889,6 +892,313 @@ fn oppenheim_interval_certifier(
         .map_err(to_py_err)
 }
 
+// Contract version 6: residues, root chains, Laurent series and polynomials
+// (ceexp.residue, ceexp.experimental.rootchains, ceexp.laurent, ceexp.algebraic)
+
+/// Whether `n` is prime, as `ceexp.residue._is_prime_mr`: deterministic below `2^64`,
+/// the Baillie–PSW test from `2^64` on.
+#[pyfunction]
+#[pyo3(signature = (n, /))]
+fn is_probable_prime(py: Python<'_>, n: BigInt) -> PyResult<bool> {
+    py.detach(|| residue::is_probable_prime(&n.0))
+        .map_err(to_py_err)
+}
+
+/// The distinct prime factors of `n >= 1` in increasing order, as the set of
+/// `ceexp.residue._prime_factors`.
+#[pyfunction]
+#[pyo3(signature = (n, /))]
+fn prime_factors(py: Python<'_>, n: BigInt) -> PyResult<Vec<BigInt>> {
+    py.detach(|| residue::prime_factors(&n.0))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// The order of `a` modulo the prime `p`, as `ceexp.residue.multiplicative_order`.
+#[pyfunction]
+#[pyo3(signature = (a, p, /))]
+fn multiplicative_order(py: Python<'_>, a: BigInt, p: BigInt) -> PyResult<BigInt> {
+    py.detach(|| residue::multiplicative_order(&a.0, &p.0))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// The Legendre symbol `(a / p)` for an odd prime `p`, as `ceexp.residue.legendre`.
+#[pyfunction]
+#[pyo3(signature = (a, p, /))]
+fn legendre_symbol(py: Python<'_>, a: BigInt, p: BigInt) -> PyResult<BigInt> {
+    py.detach(|| residue::legendre(&a.0, &p.0))
+        .map(BigInt)
+        .map_err(to_py_err)
+}
+
+/// The cumulative digit counts and the residues `base^d mod p` of the base-`base`
+/// concatenation of `primes`, as the loop of `ceexp.residue.residues`.
+#[pyfunction]
+#[pyo3(signature = (primes, base, /))]
+fn concatenation_residues(
+    py: Python<'_>,
+    primes: Vec<u64>,
+    base: u64,
+) -> PyResult<(Vec<u64>, Vec<u64>)> {
+    py.detach(|| residue::concatenation_residues(&primes, base))
+        .map_err(to_py_err)
+}
+
+/// The certified carries and the `float` remainders of a Model `"A"` or `"B"` root
+/// chain, as the loop of `ceexp.experimental.rootchains.certified_root_chain`.
+#[pyfunction]
+#[pyo3(signature = (values, base, model, guard_bits, root_order, /))]
+fn root_chain(
+    py: Python<'_>,
+    values: Vec<BigInt>,
+    base: BigInt,
+    model: &str,
+    guard_bits: u64,
+    root_order: u64,
+) -> PyResult<(Vec<BigInt>, Vec<f64>)> {
+    let model = match model {
+        "A" => rootchains::Model::A,
+        "B" => rootchains::Model::B,
+        _ => return Err(PyValueError::new_err("model must be 'A' or 'B'")),
+    };
+    let values: Vec<Int> = values.into_iter().map(|v| v.0).collect();
+    py.detach(|| rootchains::root_chain(&values, &base.0, model, guard_bits, root_order))
+        .map(|(carries, remainders)| (terms_list(carries), remainders))
+        .map_err(to_py_err)
+}
+
+/// The first `steps` terms of an expansion of `(a + b sqrt(d)) / c`, as
+/// `ceexp.experimental.rootchains._run_quad_map`.
+#[pyfunction]
+#[pyo3(signature = (mode, a, b, c, d, steps, /))]
+#[allow(clippy::too_many_arguments)]
+fn quad_unit_map(
+    py: Python<'_>,
+    mode: &str,
+    a: BigInt,
+    b: BigInt,
+    c: BigInt,
+    d: BigInt,
+    steps: i64,
+) -> PyResult<Vec<BigInt>> {
+    let mode = match mode {
+        "continued_fraction" => rootchains::QuadMode::ContinuedFraction,
+        "engel" => rootchains::QuadMode::Engel,
+        "pierce" => rootchains::QuadMode::Pierce,
+        "luroth" => rootchains::QuadMode::Luroth,
+        "greedy_egyptian" => rootchains::QuadMode::GreedyEgyptian,
+        _ => return Err(PyValueError::new_err("unknown expansion map")),
+    };
+    // Python's range() runs no step for a negative count.
+    let steps = u64::try_from(steps).unwrap_or(0);
+    py.detach(|| rootchains::quad_unit_map(mode, &a.0, &b.0, &c.0, &d.0, steps))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+fn rationals(values: Vec<PyRational>) -> Vec<Rational> {
+    values.into_iter().map(|v| v.0).collect()
+}
+
+fn rational_list(values: Vec<Rational>) -> Vec<PyRational> {
+    values.into_iter().map(PyRational).collect()
+}
+
+/// The first `max(max_len, 1)` coefficients of the reciprocal of a series, as the loop
+/// of `ceexp.laurent._ls_inv`.
+#[pyfunction]
+#[pyo3(signature = (coeffs, max_len, /))]
+fn series_inverse(
+    py: Python<'_>,
+    coeffs: Vec<PyRational>,
+    max_len: i64,
+) -> PyResult<Vec<PyRational>> {
+    let coeffs = rationals(coeffs);
+    // range(1, max_len) is empty for max_len <= 1.
+    let max_len = usize::try_from(max_len.max(1)).map_err(|_| to_py_err(KernelError::TooLarge))?;
+    py.detach(|| laurent::series_inverse(&coeffs, max_len))
+        .map(rational_list)
+        .map_err(to_py_err)
+}
+
+/// The truncated product of two series without its leading zeros, and their number, as
+/// `ceexp.laurent._ls_mul`; the list is empty when `_ls_mul` returns `None`.
+#[pyfunction]
+#[pyo3(signature = (c1, c2, max_len, /))]
+fn series_product(
+    py: Python<'_>,
+    c1: Vec<PyRational>,
+    c2: Vec<PyRational>,
+    max_len: i64,
+) -> PyResult<(usize, Vec<PyRational>)> {
+    let (c1, c2) = (rationals(c1), rationals(c2));
+    py.detach(|| laurent::series_product(&c1, &c2, max_len))
+        .map(|(lead, tail)| (lead, rational_list(tail)))
+        .map_err(to_py_err)
+}
+
+/// The Taylor coefficients `u_1, ..., u_(n_terms)` of `num(t) / den(t)`, as
+/// `ceexp.laurent._rational_series_coeffs`.
+#[pyfunction]
+#[pyo3(signature = (num, den, n_terms, /))]
+fn rational_series(
+    py: Python<'_>,
+    num: Vec<PyRational>,
+    den: Vec<PyRational>,
+    n_terms: i64,
+) -> PyResult<Vec<PyRational>> {
+    let (num, den) = (rationals(num), rationals(den));
+    py.detach(|| laurent::rational_series(&num, &den, n_terms))
+        .map(rational_list)
+        .map_err(to_py_err)
+}
+
+/// Coefficients in ascending powers, with no trailing zero (the form of
+/// `IntPolynomial.coeffs`).
+fn polynomial(coeffs: Vec<BigInt>) -> PyResult<Vec<Int>> {
+    if coeffs.last().is_some_and(|c| c.0.is_zero()) {
+        return Err(PyValueError::new_err(
+            "coefficients must not end with a zero",
+        ));
+    }
+    Ok(coeffs.into_iter().map(|c| c.0).collect())
+}
+
+/// The pseudo-remainder of `a` by `b`, as `ceexp.algebraic.IntPolynomial.pseudo_rem`.
+#[pyfunction]
+#[pyo3(signature = (a, b, preserve_sign, /))]
+fn poly_pseudo_rem(
+    py: Python<'_>,
+    a: Vec<BigInt>,
+    b: Vec<BigInt>,
+    preserve_sign: bool,
+) -> PyResult<Vec<BigInt>> {
+    let (a, b) = (polynomial(a)?, polynomial(b)?);
+    py.detach(|| algebraic::pseudo_rem(&a, &b, preserve_sign))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// The exact quotient `a / b` in `Z[x]`, as `ceexp.algebraic.IntPolynomial.exact_div`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn poly_exact_div(py: Python<'_>, a: Vec<BigInt>, b: Vec<BigInt>) -> PyResult<Vec<BigInt>> {
+    let (a, b) = (polynomial(a)?, polynomial(b)?);
+    py.detach(|| algebraic::exact_div(&a, &b))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// The content-preserving gcd of `a` and `b`, as `ceexp.algebraic.IntPolynomial.gcd`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn poly_gcd(py: Python<'_>, a: Vec<BigInt>, b: Vec<BigInt>) -> PyResult<Vec<BigInt>> {
+    let (a, b) = (polynomial(a)?, polynomial(b)?);
+    py.detach(|| algebraic::poly_gcd(&a, &b))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// The primitive square-free part of `p`, as
+/// `ceexp.algebraic.IntPolynomial.square_free_part`.
+#[pyfunction]
+#[pyo3(signature = (p, /))]
+fn poly_square_free_part(py: Python<'_>, p: Vec<BigInt>) -> PyResult<Vec<BigInt>> {
+    let p = polynomial(p)?;
+    py.detach(|| algebraic::square_free_part(&p))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// The Sturm sequence of `p`, as `ceexp.algebraic.sturm_sequence`.
+#[pyfunction]
+#[pyo3(signature = (p, square_free, /))]
+fn sturm_sequence(py: Python<'_>, p: Vec<BigInt>, square_free: bool) -> PyResult<Vec<Vec<BigInt>>> {
+    let p = polynomial(p)?;
+    py.detach(|| algebraic::sturm_sequence(&p, square_free))
+        .map(|seq| seq.into_iter().map(terms_list).collect())
+        .map_err(to_py_err)
+}
+
+/// The sign variations of `seq` at the rational `x`, as
+/// `ceexp.algebraic.sturm_variations_at`.
+#[pyfunction]
+#[pyo3(signature = (seq, x, /))]
+fn sturm_variations(py: Python<'_>, seq: Vec<Vec<BigInt>>, x: PyRational) -> PyResult<u64> {
+    let seq = seq
+        .into_iter()
+        .map(polynomial)
+        .collect::<PyResult<Vec<_>>>()?;
+    py.detach(|| algebraic::sturm_variations(&seq, x.0.numer(), x.0.denom()))
+        .map_err(to_py_err)
+}
+
+/// The isolating intervals of the real roots of the square-free `p_sf` in `[a, b]`, as
+/// the Sturm bisection of `ceexp.algebraic.isolate_roots`.
+#[pyfunction]
+#[pyo3(signature = (p_sf, a, b, /))]
+fn isolate_roots(
+    py: Python<'_>,
+    p_sf: Vec<BigInt>,
+    a: PyRational,
+    b: PyRational,
+) -> PyResult<Vec<(PyRational, PyRational)>> {
+    let p_sf = polynomial(p_sf)?;
+    py.detach(|| algebraic::isolate_roots(&p_sf, &a.0, &b.0))
+        .map(|roots| {
+            roots
+                .into_iter()
+                .map(|(lo, hi)| (PyRational(lo), PyRational(hi)))
+                .collect()
+        })
+        .map_err(to_py_err)
+}
+
+/// The rational with the least denominator in `(lo, hi)`, as
+/// `ceexp.algebraic._simplest_rational_between`.
+#[pyfunction]
+#[pyo3(signature = (lo, hi, /))]
+fn simplest_rational_between(
+    py: Python<'_>,
+    lo: PyRational,
+    hi: PyRational,
+) -> PyResult<PyRational> {
+    py.detach(|| algebraic::simplest_rational_between(&lo.0, &hi.0))
+        .map(PyRational)
+        .map_err(to_py_err)
+}
+
+/// The sign bisection of `ceexp.algebraic._bisect_loop` on `[lo, hi]`.
+#[pyfunction]
+#[pyo3(signature = (coeffs, lo, hi, width_target, max_steps, check_simplest, /))]
+fn root_bisect(
+    py: Python<'_>,
+    coeffs: Vec<BigInt>,
+    lo: PyRational,
+    hi: PyRational,
+    width_target: Option<PyRational>,
+    max_steps: Option<i64>,
+    check_simplest: bool,
+) -> PyResult<(PyRational, PyRational, u64)> {
+    let coeffs = polynomial(coeffs)?;
+    // `steps >= max_steps` holds from the start for a negative limit.
+    let max_steps = max_steps.map(|s| u64::try_from(s).unwrap_or(0));
+    let width_target = width_target.map(|w| w.0);
+    py.detach(|| {
+        algebraic::bisect(
+            &coeffs,
+            &lo.0,
+            &hi.0,
+            width_target.as_ref(),
+            max_steps,
+            check_simplest,
+        )
+    })
+    .map(|(lo, hi, steps)| (PyRational(lo), PyRational(hi), steps))
+    .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -954,5 +1264,24 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(certify_greedy_interval, m)?)?;
     m.add_function(wrap_pyfunction!(oppenheim_expansion, m)?)?;
     m.add_function(wrap_pyfunction!(oppenheim_interval_certifier, m)?)?;
+    m.add_function(wrap_pyfunction!(is_probable_prime, m)?)?;
+    m.add_function(wrap_pyfunction!(prime_factors, m)?)?;
+    m.add_function(wrap_pyfunction!(multiplicative_order, m)?)?;
+    m.add_function(wrap_pyfunction!(legendre_symbol, m)?)?;
+    m.add_function(wrap_pyfunction!(concatenation_residues, m)?)?;
+    m.add_function(wrap_pyfunction!(root_chain, m)?)?;
+    m.add_function(wrap_pyfunction!(quad_unit_map, m)?)?;
+    m.add_function(wrap_pyfunction!(series_inverse, m)?)?;
+    m.add_function(wrap_pyfunction!(series_product, m)?)?;
+    m.add_function(wrap_pyfunction!(rational_series, m)?)?;
+    m.add_function(wrap_pyfunction!(poly_pseudo_rem, m)?)?;
+    m.add_function(wrap_pyfunction!(poly_exact_div, m)?)?;
+    m.add_function(wrap_pyfunction!(poly_gcd, m)?)?;
+    m.add_function(wrap_pyfunction!(poly_square_free_part, m)?)?;
+    m.add_function(wrap_pyfunction!(sturm_sequence, m)?)?;
+    m.add_function(wrap_pyfunction!(sturm_variations, m)?)?;
+    m.add_function(wrap_pyfunction!(isolate_roots, m)?)?;
+    m.add_function(wrap_pyfunction!(simplest_rational_between, m)?)?;
+    m.add_function(wrap_pyfunction!(root_bisect, m)?)?;
     Ok(())
 }

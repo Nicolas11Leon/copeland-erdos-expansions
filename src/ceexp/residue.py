@@ -9,12 +9,24 @@ from __future__ import annotations
 import math
 import random
 
+from . import _backend
 from .constant import cumulative_digit_counts, first_primes
+
+# The Rust kernels of ceexp-core (contract version 6) compute the primality test, the
+# prime factors, the multiplicative order, the Legendre symbol and the residues of this
+# module when the Rust backend is active and every argument is an exact int. They refuse
+# the arguments that this module rejects; the Python code then runs and raises its own
+# error. This module does not use gmpy2, so the kernels have no size threshold.
 
 
 def residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[int]]:
     """(primes, d_b(n), r_b(n)) for n = 1..n_terms."""
     ps = first_primes(n_terms)
+    if type(base) is int:
+        native = _backend.call_native("concatenation_residues", ps, base)
+        if native is not None:
+            counts, residues_ = native
+            return ps, counts, residues_
     ds = cumulative_digit_counts(ps, base)
     return ps, ds, [pow(base, d, p) for p, d in zip(ps, ds)]
 
@@ -25,6 +37,10 @@ def legendre(a: int, p: int) -> int:
     Primality of p is verified deterministically below 2^64 (12-base Miller-Rabin)
     and via Baillie-PSW (strong probable prime) for p >= 2^64.
     """
+    if type(a) is int and type(p) is int:
+        native = _backend.call_native("legendre_symbol", a, p)
+        if native is not None:
+            return int(native)
     if p < 3 or p % 2 == 0 or not _is_prime_mr(p):
         raise ValueError(f"p must be an odd prime, got {p}")
     t = pow(a % p, (p - 1) // 2, p)
@@ -101,6 +117,10 @@ def _strong_lucas_prp(n: int) -> bool:
 
 def _is_prime_mr(n: int) -> bool:
     """Deterministic primality below 2^64 (12-base MR) and Baillie-PSW strong probable prime for n >= 2^64."""
+    if type(n) is int:
+        native = _backend.call_native("is_probable_prime", n)
+        if native is not None:
+            return bool(native)
     if n < 2:
         return False
     for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
@@ -147,6 +167,10 @@ def _pollard_rho(n: int, rng: random.Random) -> int:
 
 
 def _prime_factors(n: int) -> set[int]:
+    if type(n) is int:
+        native = _backend.call_native("prime_factors", n)
+        if native is not None:
+            return set(native)
     factors: set[int] = set()
     for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
         while n % p == 0:
@@ -182,6 +206,10 @@ def multiplicative_order(a: int, p: int) -> int:
     Primality of p and of factors of p - 1 is verified deterministically below 2^64
     and via Baillie-PSW (strong probable prime) for integers >= 2^64.
     """
+    if type(a) is int and type(p) is int:
+        native = _backend.call_native("multiplicative_order", a, p)
+        if native is not None:
+            return int(native)
     if p < 2 or not _is_prime_mr(p):
         raise ValueError(f"p must be prime, got {p}")
     if a % p == 0:

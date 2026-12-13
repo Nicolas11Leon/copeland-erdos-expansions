@@ -17,7 +17,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 import math
-from typing import Literal
+from typing import Any, Literal
+
+from . import _backend
 
 ExpansionKind = Literal["pierce", "engel", "luroth"]
 
@@ -91,6 +93,58 @@ def _lcm(a: int, b: int) -> int:
     return a * b // math.gcd(a, b)
 
 
+# The Rust kernels of ceexp-core (contract version 6) compute the coefficient loops of
+# _ls_inv, _ls_mul and _rational_series_coeffs when the Rust backend is active and every
+# coefficient is an exact Fraction or int. They pass rationals as (numerator, denominator)
+# pairs and compute with the same exact normalized rationals, so each coefficient equals
+# the Fraction that the Python loop computes. This module does not use gmpy2, so the
+# kernels have no size threshold.
+
+
+def _native_pairs(coeffs: Sequence[Fraction | int]) -> list[tuple[int, int]] | None:
+    """``coeffs`` as ``(numerator, denominator)`` pairs, or None when one is not exact."""
+    out: list[tuple[int, int]] = []
+    for value in coeffs:
+        kind = type(value)
+        if kind is not Fraction and kind is not int:
+            return None
+        out.append((value.numerator, value.denominator))
+    return out
+
+
+def _native_series(kernel: str, *args: Any) -> Any:
+    """Result of the Laurent kernel ``kernel``, or None to run the Python loop."""
+    if _backend.native() is None:
+        return None
+    plain: list[Any] = []
+    for arg in args:
+        if isinstance(arg, list):
+            pairs = _native_pairs(arg)
+            if pairs is None:
+                return None
+            plain.append(pairs)
+        else:
+            plain.append(arg)
+    return _backend.call_native(kernel, *plain)
+
+
+# The kernels return normalized fractions. Python 3.12+ can build them without a second
+# gcd through this private constructor; elsewhere the public one gives the same value.
+_FROM_COPRIME: Any = getattr(Fraction, "_from_coprime_ints", None)
+
+
+def _fraction(num: int, den: int) -> Fraction:
+    """``Fraction(num, den)`` for coprime ``num`` and ``den > 0``."""
+    if _FROM_COPRIME is not None:
+        q: Fraction = _FROM_COPRIME(num, den)
+        return q
+    return Fraction(num, den)
+
+
+def _fractions(pairs: Sequence[tuple[int, int]]) -> list[Fraction]:
+    return [_fraction(num, den) for num, den in pairs]
+
+
 def _ls_trim(d: int, c: Sequence[Fraction]) -> tuple[int, list[Fraction]] | None:
     i = 0
     n = len(c)
@@ -102,6 +156,10 @@ def _ls_trim(d: int, c: Sequence[Fraction]) -> tuple[int, list[Fraction]] | None
 
 
 def _ls_inv(d: int, c: Sequence[Fraction], max_len: int) -> tuple[int, list[Fraction]]:
+    if type(max_len) is int:
+        native = _native_series("series_inverse", list(c), max_len)
+        if native is not None:
+            return (-d, _fractions(native))
     c0 = c[0]
     inv: list[Fraction] = [Fraction(1) / c0]
     n_c = len(c)
@@ -117,6 +175,11 @@ def _ls_inv(d: int, c: Sequence[Fraction], max_len: int) -> tuple[int, list[Frac
 def _ls_mul(
     d1: int, c1: Sequence[Fraction], d2: int, c2: Sequence[Fraction], max_len: int
 ) -> tuple[int, list[Fraction]] | None:
+    if type(max_len) is int:
+        native = _native_series("series_product", list(c1), list(c2), max_len)
+        if native is not None:
+            lead, tail = native
+            return (d1 + d2 + lead, _fractions(tail)) if tail else None
     n = min(max_len, len(c1) + len(c2) - 1)
     if n <= 0:
         return None
@@ -237,6 +300,10 @@ def _rational_series_coeffs(
         raise ValueError("den[0] must be nonzero")
     if n_p[0] != 0:
         raise ValueError("num[0] must be 0 so that F(t) = N(t)/D(t) has zero constant term")
+    if type(n_terms) is int:
+        native = _native_series("rational_series", n_p, d_p, n_terms)
+        if native is not None:
+            return _fractions(native)
     d0 = d_p[0]
     series: list[Fraction] = []
     for k in range(n_terms + 1):

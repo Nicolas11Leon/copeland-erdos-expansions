@@ -17,8 +17,12 @@ splitting) and the transcendental functions of ``ceexp.compute.constants`` and
 ``ceexp.compute.transcendentals`` (exp, ln, atan, sin and cos, real powers).
 Contract version 5 adds the certified expansions of ``ceexp.expansions`` (Engel,
 Pierce, Lüroth, continued fractions and greedy Egyptian fractions of rational
-intervals) and the Oppenheim loops of ``ceexp.oppenheim``; see
-``docs/native/contract.md``.
+intervals) and the Oppenheim loops of ``ceexp.oppenheim``. Contract version 6 adds
+the primality test, prime factors, multiplicative orders, Legendre symbols and
+prime-concatenation residues of ``ceexp.residue``, the root carry chains and
+quadratic-unit expansions of ``ceexp.experimental.rootchains``, the Laurent-series
+coefficient loops of ``ceexp.laurent`` and the polynomial arithmetic, Sturm sequences,
+root isolation and bisection of ``ceexp.algebraic``; see ``docs/native/contract.md``.
 """
 
 from ._native import (
@@ -31,6 +35,7 @@ from ._native import (
     certify_rec_cf,
     champernowne_digits,
     concatenation_digits,
+    concatenation_residues,
     copeland_erdos_digits,
     cylinder_cf,
     cylinder_engel,
@@ -59,6 +64,8 @@ from ._native import (
     exp_interval,
     iroot_ceil,
     iroot_floor,
+    is_probable_prime,
+    isolate_roots,
     iv_abs,
     iv_add,
     iv_div,
@@ -74,17 +81,33 @@ from ._native import (
     iv_sub,
     iv_to_decimal_bounds,
     iv_to_decimal_rounded,
+    legendre_symbol,
     ln2_interval,
     ln_interval,
+    multiplicative_order,
     oppenheim_expansion,
     oppenheim_interval_certifier,
     pi_interval,
+    poly_exact_div,
+    poly_gcd,
+    poly_pseudo_rem,
+    poly_square_free_part,
     pow_real_interval,
     predict_decimal,
+    prime_factors,
     primes_up_to,
+    quad_unit_map,
+    rational_series,
+    root_bisect,
+    root_chain,
     rshift_ceil,
     rshift_floor,
+    series_inverse,
+    series_product,
+    simplest_rational_between,
     sin_cos_interval,
+    sturm_sequence,
+    sturm_variations,
 )
 
 __all__ = [
@@ -97,6 +120,7 @@ __all__ = [
     "certify_rec_cf",
     "champernowne_digits",
     "concatenation_digits",
+    "concatenation_residues",
     "copeland_erdos_digits",
     "cylinder_cf",
     "cylinder_engel",
@@ -125,6 +149,8 @@ __all__ = [
     "exp_interval",
     "iroot_ceil",
     "iroot_floor",
+    "is_probable_prime",
+    "isolate_roots",
     "iv_abs",
     "iv_add",
     "iv_div",
@@ -140,15 +166,31 @@ __all__ = [
     "iv_sub",
     "iv_to_decimal_bounds",
     "iv_to_decimal_rounded",
+    "legendre_symbol",
     "ln2_interval",
     "ln_interval",
+    "multiplicative_order",
     "oppenheim_expansion",
     "oppenheim_interval_certifier",
     "pi_interval",
+    "poly_exact_div",
+    "poly_gcd",
+    "poly_pseudo_rem",
+    "poly_square_free_part",
     "pow_real_interval",
     "predict_decimal",
+    "prime_factors",
     "primes_up_to",
+    "quad_unit_map",
+    "rational_series",
+    "root_bisect",
+    "root_chain",
     "rshift_ceil",
     "rshift_floor",
+    "series_inverse",
+    "series_product",
+    "simplest_rational_between",
     "sin_cos_interval",
+    "sturm_sequence",
+    "sturm_variations",
 ]

@@ -1,4 +1,4 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 5, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 6, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
@@ -7,7 +7,10 @@ cylinder and prediction, and ``ceexp.compute.constants`` and
 at every precision. ``ceexp.expansions`` forwards its certified Engel, Pierce, Lüroth,
 continued-fraction and greedy Egyptian kernels, and ``ceexp.oppenheim`` its two loops
 for the schemes built from 1, a, a - 1 and a + 1; with ``gmpy2`` installed, the
-``auto`` backend keeps ``gmpy2`` above measured sizes. These tests check which calls
+``auto`` backend keeps ``gmpy2`` above measured sizes. Contract version 6 adds the
+residues of ``ceexp.residue``, the root chains of ``ceexp.experimental.rootchains``, the
+Laurent-series loops of ``ceexp.laurent`` and the polynomial kernels of
+``ceexp.algebraic``. These tests check which calls
 are forwarded, that every forwarded call returns what the pure-Python reference
 returns and raises what it raises (type and message), and that ``NLPReal`` gives the
 same digits with and without the Rust kernels. The reference always runs under
@@ -18,20 +21,25 @@ from __future__ import annotations
 
 import hashlib
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from fractions import Fraction
 from typing import Any
 from unittest import mock
 
 import ceexp
 from ceexp import _backend
+from ceexp import algebraic as al
 from ceexp import expansions as ex
+from ceexp import laurent as la
 from ceexp import oppenheim as opp
+from ceexp import residue as rs
 from ceexp.compute import NLPReal, atan, cos, e, exp, ln, ln2, nth_root, pi, sin, sqrt, tan
 from ceexp.compute import constants as const
 from ceexp.compute import decimal_predict as dp
 from ceexp.compute import interval_ops as io
 from ceexp.compute import transcendentals as trans
+from ceexp.constant import first_primes
+from ceexp.experimental import rootchains as rc
 
 try:
     from hypothesis import given, settings, strategies as st
@@ -99,9 +107,17 @@ class _Recorder:
 
 
 class _Refusing:
-    """A native module whose every kernel raises ``MemoryError``."""
+    """A native module whose every kernel raises ``MemoryError``. With ``module`` and
+    ``names``, only the kernels in ``names`` raise; the others are those of ``module``."""
+
+    def __init__(self, module: Any = None, names: Collection[str] | None = None) -> None:
+        self._module = module
+        self._names = names
 
     def __getattr__(self, name: str) -> Any:
+        if self._names is not None and name not in self._names:
+            return getattr(self._module, name)
+
         def refuse(*args: Any) -> Any:
             raise MemoryError("refused")
 
@@ -690,6 +706,272 @@ class TestExpansionParity(DispatchCase):
             self.check(opp.oppenheim_interval_certifier, lo, hi, scheme=scheme)
             # When g is not 1 the point's denominators square at every step.
             self.check(opp.oppenheim_expansion, lo, scheme, 40 if scheme.g is opp._const_one else 10)
+
+
+# -- contract version 6: residues, root chains, Laurent series and polynomials ---------
+
+
+def _algebraic(poly: Any, *args: Any, **kwargs: Any) -> tuple[Any, ...]:
+    """The engine-independent fields of ``certify_algebraic`` (see ``_certified``)."""
+    cert = al.certify_algebraic(poly, *args, **kwargs)
+    return (
+        cert.lo,
+        cert.hi,
+        cert.exact_rational,
+        cert.bisection_steps,
+        cert.certificate.terms,
+        cert.certificate.terms_sha256,
+    )
+
+
+CONTRACT6_KERNELS = frozenset(
+    {
+        "is_probable_prime",
+        "prime_factors",
+        "multiplicative_order",
+        "legendre_symbol",
+        "concatenation_residues",
+        "root_chain",
+        "quad_unit_map",
+        "series_inverse",
+        "series_product",
+        "rational_series",
+        "poly_pseudo_rem",
+        "poly_exact_div",
+        "poly_gcd",
+        "poly_square_free_part",
+        "sturm_sequence",
+        "sturm_variations",
+        "isolate_roots",
+        "simplest_rational_between",
+        "root_bisect",
+    }
+)
+
+
+def _evaluations_of_size(bits: int) -> list[tuple[str, Callable[..., Any], tuple[Any, ...], dict[str, Any]]]:
+    """``(kernel, fn, args, kwargs)`` for each polynomial evaluation loop of ``ceexp.algebraic``,
+    with arguments whose size estimate is exactly ``bits`` bits; each call is cheap."""
+    k = _big(bits - 11)
+    bisection = (al.IntPolynomial([-2 * k, 0, k]), Fraction(1), Fraction(2))  # 2 * (1 + 4) + (2k) bits
+    isolation = (al.IntPolynomial([-_big(bits - 128), 0, 1]),)  # 2 * 64 + K bits: integer bounds
+    return [
+        ("root_bisect", al._bisect_loop, bisection, {"max_steps": 4, "check_simplest": False}),
+        ("isolate_roots", al.isolate_roots, isolation, {}),
+    ]
+
+
+class TestContract6Dispatch(DispatchCase):
+    def test_residue_functions_forward(self) -> None:
+        cases: list[tuple[str, tuple[Any, ...]]] = [
+            ("legendre_symbol", (rs.legendre, 10, 1009)),
+            ("legendre_symbol", (rs.legendre, -3, 2**61 - 1)),
+            ("multiplicative_order", (rs.multiplicative_order, 10, 1009)),
+            ("multiplicative_order", (rs.multiplicative_order, 3, 2**89 - 1)),
+            ("is_probable_prime", (rs._is_prime_mr, 2**89 - 1)),
+            ("is_probable_prime", (rs._is_prime_mr, 3_825_123_056_546_413_051)),
+            ("prime_factors", (rs._prime_factors, (2**31 - 1) * (2**61 - 1))),
+        ]
+        for kernel, (fn, *args) in cases:
+            self.assertEqual(self.check(fn, *args), [kernel], f"{fn.__name__}{_brief(args)}")
+        for base in (2, 10, 97):
+            self.assertIn("concatenation_residues", self.check(rs.residues, 400, base))
+
+    def test_rejected_residue_arguments_keep_the_python_exception(self) -> None:
+        cases: list[tuple[str, tuple[Any, ...]]] = [
+            ("legendre_symbol", (rs.legendre, 3, 9)),
+            ("legendre_symbol", (rs.legendre, 3, 2)),
+            ("multiplicative_order", (rs.multiplicative_order, 14, 7)),
+            ("multiplicative_order", (rs.multiplicative_order, 3, 561)),
+            ("concatenation_residues", (rs.residues, 5, 1)),
+        ]
+        for kernel, (fn, *args) in cases:
+            calls, outcome = self.compare(fn, *args)
+            self.assertEqual(outcome[0], "error", f"{fn.__name__}{_brief(args)}")
+            self.assertIn(f"{kernel}!", calls, f"{fn.__name__}{_brief(args)}")
+
+    def test_other_argument_types_stay_in_python(self) -> None:
+        class Int(int):
+            pass
+
+        self.assertNotIn("legendre_symbol", self.check(rs.legendre, Int(10), 1009))
+        self.assertNotIn("is_probable_prime", self.check(rs._is_prime_mr, Int(1009)))
+        self.assertNotIn("multiplicative_order", self.check(rs.multiplicative_order, True, 7))
+        series = [Fraction(1), Fraction(2)]
+        self.assertEqual(self.check(la._ls_inv, 0, series, 6), ["series_inverse"])
+        self.assertEqual(self.check(la._ls_inv, 0, [Fraction(1), 2.0], 6), [])
+        self.assertEqual(self.check(la._ls_mul, 0, series, 0, series, True), [])
+
+    def test_root_chains_forward(self) -> None:
+        primes = first_primes(300)
+        for kwargs in ({"model": "B"}, {"model": "B", "root_order": 3, "max_lag": 5}):
+            self.assertEqual(self.check(rc.certified_root_chain, primes, 10, **kwargs), ["root_chain"])
+        self.assertEqual(self.check(rc.certified_root_chain, primes, 1, model="A"), ["root_chain"])
+        self.assertEqual(self.check(rc.nth_root_chain, primes, 5, 3), ["root_chain"])
+        self.assertEqual(self.check(rc.quadratic_unit_expansions, 7, 9), ["quad_unit_map"] * 5)
+        # Arguments that Python rejects raise before any kernel runs.
+        for args, kwargs in [
+            (([], 2), {}),
+            (([2, 3], 2), {"model": "A"}),
+            (([2, -3], 2), {}),
+            (([2, 3], 2), {"guard_bits": 8}),
+            (([2, 3], 2), {"model": "C"}),
+        ]:
+            calls, outcome = self.compare(rc.certified_root_chain, *args, **kwargs)
+            self.assertEqual((calls, outcome[0]), ([], "error"), f"{args} {kwargs}")
+
+    def test_laurent_trees_forward(self) -> None:
+        primes = first_primes(40)
+        for kind, steps in (("pierce", 3), ("engel", 3), ("luroth", 5)):
+            calls = self.check(getattr(la, f"formal_{kind}_tree"), primes, steps=steps)
+            self.assertTrue({"series_inverse", "series_product"} <= set(calls), kind)
+        calls = self.check(la.formal_rational_tree, [0, 1], [1, -2, 1], "luroth", steps=3)
+        self.assertIn("rational_series", calls)
+        self.check(la.trace_formal_branch, primes, "pierce", steps=5, residue=3)
+        # The Python checks keep their exceptions.
+        calls, outcome = self.compare(la.formal_rational_tree, [1, 1], [1, -2], "luroth", steps=2)
+        self.assertEqual(outcome[0], "error")
+        self.assertNotIn("rational_series", calls)
+
+    def test_algebraic_functions_forward(self) -> None:
+        poly = al.IntPolynomial([-2, 0, 1])
+        self.assertIn("root_bisect", self.check(al.refine_root, poly, 1, 2, precision_bits=300))
+        self.assertEqual(self.check(al.sturm_sequence, [1, -3, 0, 1]), ["sturm_sequence"])
+        self.assertIn("isolate_roots", self.check(al.isolate_roots, [6, -5, -2, 1]))
+        self.assertIn("root_bisect", self.check(_algebraic, [-2, 0, 0, 1], expansion="engel", max_terms=20))
+        self.assertIn("sturm_sequence", self.check(al.count_real_roots, [6, -5, -2, 1], -1, 5))
+        a = al.IntPolynomial([5, -4, 3, -2, 1])
+        b = al.IntPolynomial([1, 1, -6])
+        self.assertEqual(self.check(a.gcd, b), ["poly_gcd"])
+        self.assertEqual(self.check((a * a * b).square_free_part), ["poly_square_free_part"])
+        # A single pseudo-remainder, exact division or sign-variation count stays in Python,
+        # and so do the trivial cases of the forwarded functions.
+        self.assertEqual(self.check(a.pseudo_rem, b), [])
+        self.assertEqual(self.check(a.pseudo_rem, b, preserve_sign=False), [])
+        self.assertEqual(self.check((a * b).exact_div, b), [])
+        seq = al.sturm_sequence([1, -3, 0, 1])
+        self.assertEqual(self.check(al.sturm_variations_at, seq, Fraction(1, 3)), [])
+        self.assertEqual(self.check(al.IntPolynomial([]).gcd, b), [])
+        self.assertEqual(self.check(al.isolate_roots, [3, 7]), ["poly_square_free_part"])
+
+    def test_rejected_algebraic_arguments_keep_the_python_exception(self) -> None:
+        a = al.IntPolynomial([5, -4, 3, -2, 1])
+        b = al.IntPolynomial([1, 1, -6])
+        for fn, *args in [
+            (a.exact_div, b),
+            (a.pseudo_rem, al.IntPolynomial([])),
+            (al.sturm_sequence, []),
+            (al.isolate_roots, [-2, 0, 1], 2, 1),
+            (al.refine_root, [-2, 0, 1], 2, 3),
+            (_algebraic, [1, 0, 1]),
+        ]:
+            _, outcome = self.compare(fn, *args)
+            self.assertEqual(outcome[0], "error", getattr(fn, "__name__", fn))
+
+    def test_refused_kernels_fall_back_to_python(self) -> None:
+        primes = first_primes(50)
+        cases: list[tuple[Any, ...]] = [
+            (rs.residues, 50, 10),
+            (rs.legendre, 10, 1009),
+            (rs.legendre, 3, 9),
+            (rs.multiplicative_order, 10, 1009),
+            (rs._prime_factors, 2**64 - 1),
+            (rc.certified_root_chain, primes, 2),
+            (rc.quadratic_unit_expansions, 3, 6),
+            (la.formal_pierce_tree, primes, 2),
+            (la.formal_rational_tree, [0, 1], [1, -2, 1], "luroth", 3),
+            (al.refine_root, [-2, 0, 1], 1, 2),
+            (al.isolate_roots, [6, -5, -2, 1]),
+            (al.sturm_sequence, [1, -3, 0, 1]),
+            (_algebraic, [-2, 0, 0, 1]),
+        ]
+        for fn, *args in cases:
+            with _backend.force_stdlib():
+                expected = _outcome(fn, *args)
+            with _backend.force_backend("rust"):
+                # The earlier kernels (the prime sieve of ``first_primes``) never refuse.
+                refusing = _Refusing(_backend.native(), CONTRACT6_KERNELS)
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    got = _outcome(fn, *args)
+            self.assertEqual(got, expected, f"{getattr(fn, '__name__', fn)}{_brief(args)}")
+
+    @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not installed")
+    def test_auto_keeps_gmpy2_above_the_evaluation_threshold(self) -> None:
+        limit = al._NATIVE_GMPY2_MAX_EVAL_BITS
+        for (kernel, fn, args, kwargs), (_, _, above, _) in zip(
+            _evaluations_of_size(limit), _evaluations_of_size(limit + 1)
+        ):
+            self.assertIn(kernel, _calls_under("auto", fn, *args, **kwargs), f"{kernel} at {limit}")
+            self.assertNotIn(kernel, _calls_under("auto", fn, *above, **kwargs), f"{kernel} above {limit}")
+            self.assertIn(kernel, _calls_under("rust", fn, *above, **kwargs), f"{kernel} on rust")
+            self.assertEqual(_calls_under("gmpy2", fn, *above, **kwargs), [], f"{kernel} on gmpy2")
+            # Both sides return the Python value.
+            self.check(fn, *above, **kwargs)
+        # The gcd does not use gmpy2, so it has no threshold.
+        big = al.IntPolynomial([3**4000, -(5**3000), 7**2000, 1])
+        divisor = al.IntPolynomial([2**9000 + 1, 3])
+        self.assertEqual(_calls_under("auto", big.gcd, divisor), ["poly_gcd"])
+
+    @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not installed")
+    def test_auto_keeps_gmpy2_for_large_root_chains(self) -> None:
+        limit = rc._NATIVE_GMPY2_MAX_SQRT_BITS
+        chain = rc.certified_root_chain
+        values = first_primes(5)
+        # Model A works at P = max(128, guard_bits) throughout: m * P is compared.
+        for m in (2, 4, 8):
+            kwargs: dict[str, Any] = {"model": "A", "root_order": m}
+            at, above = limit // m, limit // m + 1
+            self.assertEqual(_calls_under("auto", chain, values, 1, guard_bits=at, **kwargs), ["root_chain"], m)
+            self.assertEqual(_calls_under("auto", chain, values, 1, guard_bits=above, **kwargs), [], m)
+            self.assertEqual(_calls_under("rust", chain, values, 1, guard_bits=above, **kwargs), ["root_chain"], m)
+            self.assertEqual(_calls_under("gmpy2", chain, values, 1, guard_bits=above, **kwargs), [], m)
+            self.check(chain, values, 1, guard_bits=above, **kwargs)
+        # Model B falls linearly from P_0 = ceil((N - 1) log2 b) + guard_bits to guard_bits:
+        # m * (P_0 + guard_bits) / 2 is compared.
+        for base in (2, 10):
+            lo, hi = 2, 1 << 15  # the longest chain of square roots that forwards
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if 2 * (rc._model_b_precisions(mid, base, 96)[0] + 96) <= 2 * limit:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            n = lo
+            self.assertEqual(_calls_under("auto", chain, first_primes(n), base), ["root_chain"], base)
+            self.assertEqual(_calls_under("auto", chain, first_primes(n + 1), base), [], base)
+            self.assertEqual(_calls_under("rust", chain, first_primes(n + 1), base), ["root_chain"], base)
+        # Other root orders take Newton's iteration, and keep gmpy2 at every size.
+        for m in (3, 5, 6, 7):
+            self.assertEqual(_calls_under("auto", chain, values, 2, root_order=m), [], m)
+            self.assertEqual(_calls_under("rust", chain, values, 2, root_order=m), ["root_chain"], m)
+        self.assertEqual(_calls_under("auto", rc.quadratic_unit_expansions, 3, 4), ["quad_unit_map"] * 5)
+
+    @unittest.skipIf(_backend.HAS_GMPY2, "gmpy2 is installed")
+    def test_auto_forwards_every_evaluation_without_gmpy2(self) -> None:
+        for kernel, fn, args, kwargs in _evaluations_of_size(al._NATIVE_GMPY2_MAX_EVAL_BITS + 1):
+            self.assertIn(kernel, _calls_under("auto", fn, *args, **kwargs), kernel)
+        guard = rc._NATIVE_GMPY2_MAX_SQRT_BITS
+        for m in (2, 3):
+            calls = _calls_under(
+                "auto", rc.certified_root_chain, first_primes(5), 1, model="A", guard_bits=guard, root_order=m
+            )
+            self.assertEqual(calls, ["root_chain"], m)
+
+
+class TestContract6Parity(DispatchCase):
+    def test_large_inputs(self) -> None:
+        self.check(rs.residues, 20_000, 10)
+        self.check(rc.certified_root_chain, first_primes(600), 10, model="B", root_order=3)
+        self.check(rc.certified_root_chain, first_primes(1_000), 1, model="A", guard_bits=200)
+        self.check(rc.quadratic_unit_expansions, 1_000, 14)
+        self.check(la.formal_engel_tree, first_primes(60), steps=4)
+        self.check(al.refine_root, [-2, 0, 0, 0, 0, 1], 1, 2, precision_bits=6_000)
+        self.check(_algebraic, [-3, 0, 0, 1], expansion="continued_fraction", target_terms=200)
+        wilkinson = al.IntPolynomial([1])
+        for k in range(1, 15):
+            wilkinson = wilkinson * al.IntPolynomial([-k, 7])
+        self.check(al.isolate_roots, wilkinson)
+        self.check(al.sturm_sequence, wilkinson + 1)
 
 
 if HAS_HYPOTHESIS:

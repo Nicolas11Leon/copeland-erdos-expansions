@@ -9,6 +9,7 @@
 //! input the Python wrapper forwards here (see `docs/native/contract.md`).
 #![forbid(unsafe_code)]
 
+pub mod algebraic;
 pub mod bigint;
 pub mod bin_interval;
 pub mod constants;
@@ -16,7 +17,10 @@ pub mod decimal_predict;
 pub mod digits;
 pub mod exact_interval;
 pub mod expansions;
+pub mod laurent;
 pub mod oppenheim;
+pub mod residue;
+pub mod rootchains;
 #[cfg(test)]
 mod series_oracle;
 pub mod sieve;
