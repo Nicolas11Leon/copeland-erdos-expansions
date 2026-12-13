@@ -35,7 +35,7 @@ fn within_limit(bits: Option<u64>) -> Result<(), KernelError> {
 }
 
 /// An arbitrary-precision signed integer.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Int(IBig);
 
 impl Int {
@@ -276,7 +276,7 @@ macro_rules! from_primitive {
         }
     )*};
 }
-from_primitive!(i32, i64, u32, u64);
+from_primitive!(i32, i64, u32, u64, i128);
 
 macro_rules! additive_operator {
     ($trait:ident, $method:ident) => {

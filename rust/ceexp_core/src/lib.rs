@@ -15,6 +15,8 @@ pub mod constants;
 pub mod decimal_predict;
 pub mod digits;
 pub mod exact_interval;
+pub mod expansions;
+pub mod oppenheim;
 #[cfg(test)]
 mod series_oracle;
 pub mod sieve;

@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 4
+# Native Kernels Contract (`ceexp-core`), Version 5
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255 and #256 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256 and #257 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -264,13 +264,127 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 
 `zeta_bin_interval`, which bridges `ceexp.zeta` (ported in #259), the wrappers `sin_interval`, `cos_interval` and `tan_interval`, and the transcendental nodes of `NLPReal` (`exp`, `ln`, `log`, `sin`, `cos`, `tan`, `atan`, real powers and the constants `pi`, `e`, `ln2`), whose intervals now come from the kernels.
 
+## Contract Version 5
+
+Version 5 adds Rust twins of the certified expansions of `ceexp.expansions` and of the two loops of `ceexp.oppenheim`. Each kernel returns, as a `list[int]`, the terms shared by every point of an exact rational interval, or the terms of one exact rational. The measurements below come from `benchmarks/bench_native_expansions.py`, on the machine of version 3, with `gmpy2` 2.3.2.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `certify_rec(mode, lo, hi, d, max_terms, base_bits)`, `mode` one of `"engel"`, `"pierce"`, `"luroth"` | `expansions._certify_rec` | `list[int]` |
+| `certify_rec_cf(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits)` | `expansions._certify_rec_cf` | `list[int]` |
+| `certify_greedy_interval(lo, hi, d, max_terms)` | `expansions._certify_greedy_interval` | `list[int]` |
+| `oppenheim_expansion(num, den, max_terms, h, g, unit_term)` | the loop of `oppenheim.oppenheim_expansion` | `list[int]` |
+| `oppenheim_interval_certifier(lo, hi, den, max_terms, h, g, unit_term)` | the loop of `oppenheim.oppenheim_interval_certifier` | `list[int]` |
+
+The interval is `[lo/d, hi/d]`, or `[lo_n/lo_d, hi_n/hi_d]` for continued fractions. `max_terms` is `None` or a non-negative `int`, and `base_bits` is the recursion cutoff of the Python twin (`None` for continued fractions selects its default of 4,096 bits). `h` and `g` name the parameters of an Oppenheim scheme, each one of `"1"`, `"a"`, `"a-1"` and `"a+1"`, and `unit_term` is the scheme's term at `x = 1` (1 or 2). `oppenheim_expansion` takes `x = num/den` in lowest terms, and `oppenheim_interval_certifier` the endpoints over their least common denominator, as the Python loops build them.
+
+### Dispatch
+
+Every public function that certifies one of these expansions reaches the kernels through the private functions above, among others `certified_interval`, `certified_base_interval`, `certify_expansion`, `certify_rational_interval` and `verify_certificate`; `oppenheim_expansion` and `oppenheim_interval_certifier` call theirs directly. `ceexp.expansions` forwards a call when the native module is active and every integer argument is an exact `int` or a `gmpy2` integer, which it converts to `int`; a subclass of `int` stays in Python. `ceexp.oppenheim` forwards only the schemes whose `h` and `g` are the module's own functions for 1, a, a − 1 and a + 1, as in the presets `ENGEL`, `LUROTH`, `SYLVESTER` and `CANTOR_PRODUCT`; any other callable, even an equivalent one, stays in Python.
+
+Without `gmpy2`, the `auto` backend forwards at every size. The kernels were faster than pure Python at every size measured: 2.0 to 5.7 times on the certified expansions from 2,000 to 200,000 digits (1.2 to 4.8 times at 200 digits), 1.5 to 3.7 times on the Oppenheim intervals and on the points with `g` other than 1, and 5.5 to 750 times on the Engel and Lüroth Oppenheim points. At 20 digits a certified expansion takes 5 to 15 µs on every path.
+
+With `gmpy2` installed, GMP's arithmetic overtakes the kernels' big integers on large numbers (ADR-0005 §4), so `auto` keeps the `gmpy2` path above a size of the denominator; the explicit `rust` backend always forwards. Each threshold is the largest power of two at which the kernel was still at least as fast as `gmpy2` on every input measured, with both paths in alternation (best of seven rounds; second and third commands in the benchmark's docstring):
+
+| Function | Size compared | `auto` keeps `gmpy2` above | `gmpy2` time / Rust time around the threshold |
+| :--- | :--- | :--- | :--- |
+| Engel (`certify_rec`) | bits of `d` | 2^16 bits (19,728 digits) | 1.11 at 46,507 bits, 1.09 to 1.13 at 66,439, 0.94 at 93,014 |
+| Pierce (`certify_rec`) | bits of `d` | 2^16 bits (19,728 digits) | 1.05 at 46,507 bits, 1.02 to 1.25 at 66,439, 0.97 at 93,014 |
+| Lüroth (`certify_rec`) | bits of `d` | 2^21 bits (631,305 digits) | 1.13 at 1,494,868 bits, 1.03 at 2,657,543, 0.95 to 0.97 at 3,321,929 |
+| continued fractions (`certify_rec_cf`) | bits of the larger denominator | 2^18 bits (78,913 digits) | 1.14 at 265,755 bits, 0.99 at 531,509, 0.98 at 664,386 |
+| greedy Egyptian fractions (`certify_greedy_interval`) | bits of `d` | 2^6 bits (19 digits) | 1.23 at 64 bits, 0.98 to 1.02 at 67, 0.88 at 133 |
+| Oppenheim intervals, four presets | bits of the common denominator | 2^14 bits (4,932 digits) | 1.02 to 1.66 at 16,384 bits, 0.96 to 1.21 at 32,768, 0.95 to 1.05 at 43,186 |
+| Oppenheim points, Sylvester and Cantor product (`g` other than 1) | bits of the denominator of `x` | 2^10 bits (308 digits) | 1.13 to 1.20 at 1,024 bits, 1.00 to 1.05 at 1,661, 0.91 to 0.95 at 2,047 |
+| Oppenheim points, Engel and Lüroth (`g = 1`) | — | none | 5.1 to 153 from 20 to 20,000 digits |
+
+A range covers the presets, or the two runs at that size. Below their thresholds the kernels are up to 5.4 times faster than `gmpy2` (Lüroth at 200 digits).
+
+### Speed
+
+The certified prefixes of the Copeland–Erdős interval `[L_n, L_n + 10^-n]` (`n` digits), through the private functions, with the argument types that the public functions pass them (best of three rounds up to 20,000 digits, then one; pure Python only up to 200,000 digits). Pure-Python time / Rust time:
+
+| Expansion | 20 digits | 200 | 2,000 | 20,000 | 200,000 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Engel | 1.62× | 2.02× | 2.05× | 3.82× | 4.86× |
+| Pierce | 1.15× | 1.96× | 2.03× | 3.54× | 5.68× |
+| Lüroth | 2.15× | 4.76× | 4.25× | 3.56× | 3.99× |
+| continued fraction | 1.74× | 4.04× | 2.92× | 2.92× | 5.05× |
+| greedy Egyptian | 1.01× | 1.16× | 4.19× | 4.29× | 4.69× |
+
+`gmpy2` time / Rust time, in the same runs:
+
+| Expansion | 20 digits | 200 | 2,000 | 20,000 | 200,000 | 1,000,000 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Engel | 1.62× | 1.84× | 1.44× | 1.13× | 0.66× | 0.49× |
+| Pierce | 1.07× | 1.44× | 1.28× | 1.02× | 0.76× | 0.64× |
+| Lüroth | 2.47× | 5.38× | 3.92× | 2.42× | 1.33× | 0.95× |
+| continued fraction | 1.77× | 4.11× | 2.54× | 1.55× | 0.98× | 0.64× |
+| greedy Egyptian | 1.02× | 0.84× | 0.84× | 0.61× | 0.74× | 0.35× |
+
+At a million digits the kernels take 0.66 to 2.1 s per expansion, and `gmpy2` 0.24 to 1.4 s.
+
+The Oppenheim loops, on the same interval and at its lower end, with a cap of 400 terms on the points when `g` is 1 and of 12 otherwise (when `g` is not 1 the denominator grows at every step). Pure-Python time / Rust time:
+
+| Scheme | 20 digits | 200 | 1,000 | 2,000 | 6,000 | 20,000 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Engel, interval | 1.85× | 2.40× | 2.01× | 2.19× | 1.66× | 1.60× |
+| Engel, point | 5.55× | 7.75× | 29.90× | 53.83× | 144.33× | 442.91× |
+| Lüroth, interval | 2.84× | 3.20× | 2.74× | 2.30× | 1.84× | 1.51× |
+| Lüroth, point | 7.98× | 15.68× | 59.82× | 101.97× | 236.01× | 747.55× |
+| Sylvester, interval | 1.58× | 1.87× | 1.87× | 1.98× | 2.11× | 2.05× |
+| Sylvester, point | 3.66× | 2.41× | 1.76× | 1.79× | 1.68× | 2.07× |
+| Cantor product, interval | 1.60× | 1.84× | 1.82× | 1.98× | 2.15× | 2.40× |
+| Cantor product, point | 3.42× | 2.42× | 1.89× | 1.54× | 1.64× | 2.12× |
+
+`gmpy2` time / Rust time, in the same runs:
+
+| Scheme | 20 digits | 200 | 1,000 | 2,000 | 6,000 | 20,000 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Engel, interval | 1.94× | 2.25× | 1.77× | 1.59× | 1.13× | 0.91× |
+| Engel, point | 5.50× | 5.08× | 13.83× | 20.14× | 40.57× | 93.94× |
+| Lüroth, interval | 3.11× | 3.03× | 2.41× | 2.14× | 1.40× | 0.89× |
+| Lüroth, point | 8.96× | 9.79× | 24.14× | 35.93× | 65.91× | 153.18× |
+| Sylvester, interval | 1.68× | 1.50× | 1.32× | 1.31× | 1.04× | 0.92× |
+| Sylvester, point | 2.32× | 1.35× | 0.77× | 0.68× | 0.50× | 0.43× |
+| Cantor product, interval | 1.68× | 1.49× | 1.30× | 1.34× | 1.02× | 0.95× |
+| Cantor product, point | 2.25× | 1.34× | 0.83× | 0.56× | 0.51× | 0.49× |
+
+Every path returned the same terms at every size.
+
+### Algorithms
+
+Each kernel takes the steps of its Python twin that decide the result:
+
+- **Engel and Pierce.** As `_certify_rec_map`: half-precision blocks are certified recursively on rounded copies, their composed affine maps are applied to the exact endpoints, and the endpoints are rounded outward when they grow wide. Rounding can end a prefix early, so the kernels round at the same points as Python and return the same, sometimes shorter, prefix.
+- **Lüroth and continued fractions.** The exact endpoints are never rounded: both return the longest prefix shared by the whole interval, whichever blocks and batches find it. Their Lehmer-style batches therefore run on 62-bit machine words, with products in `i128`, where Python uses 240 and 200 bits (`_LUROTH_WORD_BITS`, `_CF_WORD_BITS`). That changes only speed, and the word-batch oracles of `tests/test_word_batch_kernels.py` check the prefixes independently.
+- **Greedy Egyptian fractions.** Both endpoints are stepped exactly; a point gets at most 64 terms when `max_terms` is `None`, as in Python.
+- **Oppenheim.** Both loops follow Python step by step, the outward rounding of the interval certifier included. The Python point loop divides each state by its greatest common divisor. When `g = 1`, `h(a)/g(a)` is an integer, the denominator never changes, and the kernel keeps it unreduced: `ceil(den/num)`, the test `num == den` and a zero remainder do not depend on a common factor, and with a fixed denominator the numerator alone identifies the state, so the terms and the detection of a periodic orbit are Python's. This is what makes the Engel and Lüroth points so much faster.
+
+### Refusals
+
+Besides the arguments that Python rejects, a kernel raises `ValueError`, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Outside the domain checked against Python.** Continued fractions with a negative endpoint or with `lo > hi`, Lüroth intervals beyond 1, Pierce intervals that reach 1, a non-positive denominator, an unknown `mode`, and recursion cutoffs below `MIN_BASE_BITS = 64` bits, below which the tests do not compare the kernels with Python. The public functions never pass any of these: they reject negative intervals, return no terms first, or use the default cutoff of 4,096 bits.
+2. **Oppenheim schemes and orbits.** A value of `x` or an interval outside `(0, 1]`, an interval whose ends are equal or reversed (the public function sends a point to the point loop), an unknown factor, a unit term other than 1 or 2, a ratio `h(a)/g(a)` outside `(0, a − 1]`, and the periodic orbit of an exact rational without `max_terms`.
+3. **Size.** A number above `MAX_BITS` (`MemoryError`).
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`, its exception messages included.
+
+### What Stays in Python
+
+- Argument checks, the digit parsing of the public functions, and every exception message.
+- The Engel, Pierce and Lüroth expansions of a single rational point (`lo == hi`) in `ceexp.certificate`, a short loop over exact integers.
+- The one-point functions `engel`, `pierce`, `luroth`, `continued_fraction` and `greedy_egyptian`, which `certified_interval` also uses for an expansion bound to a `guard` other than the default 40.
+- Oppenheim schemes with other parameter functions.
+- The certificate digests `terms_sha256` and `interval_sha256`: `hashlib` already computes SHA-256 in C, and at a million digits hashing the terms takes about a tenth of the certification (0.13 s of 1.34 s for the continued fraction).
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py` and `tests/test_native_transcendentals.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
-3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py` and `tests/test_native_expansions.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees, and the terms and digests of expansion certificates.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
 6. **Rust gates:** `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` report nothing.
@@ -282,7 +396,7 @@ A kernel is merged only when all of the following hold:
 | #254 (R2.1) | `intervals.py` (`ExactInterval`), `compute/interval_ops.py` (`BinInterval`) | `bigint.rs` over `dashu-int` ([ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md)), `bin_interval.rs`, `exact_interval.rs`: contract version 2 |
 | #255 (R2.2) | `compute/real.py` (`NLPReal`), `compute/context.py`, `compute/decimal_predict.py` | `decimal_predict.rs` and the dispatch of `interval_ops`; the lazy-real graph and the precision context stay in Python ([ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md)): contract version 3 |
 | #256 (R2.3) | `compute/constants.py`, `compute/transcendentals.py` | `constants.rs` (π, e and ln 2 by binary splitting, and `exp`) and `transcendentals.rs` (`ln`, `atan`, `sin` and `cos`, real powers): contract version 4 |
-| #257 (R3.1) | `expansions.py` (Engel, Pierce, Lüroth and CF word batches, Lehmer, Half-GCD), `oppenheim.py`, hashing in `certificate.py` | the five maps and certificate digests |
+| #257 (R3.1) | `expansions.py` (Engel, Pierce, Lüroth and CF word batches, Lehmer, Half-GCD), `oppenheim.py` | `expansions.rs` (the five certified expansions) and `oppenheim.rs` (both Oppenheim loops): contract version 5. The certificate digests of `certificate.py` stay in Python |
 | #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | algebraic kernels, root chains, residues, `Q((t))` |
 | #259 (R3.3) | `zeta.py` | Euler–Maclaurin with the tangent-number Bernoulli table |
 | #260 (R4.1) | `generators/` | streaming generators (reusing `sieve.rs`) |
@@ -295,4 +409,4 @@ A kernel is merged only when all of the following hold:
 
 ## Naming
 
-Code follows the standard mathematical terminology of `AGENTS.md` §1. When a kernel implements one of the author's own discoveries, a `//` comment next to it gives the colloquial name in the registry format of [`docs/terminology.md`](../terminology.md). The name never appears in identifiers, in Rust doc comments (`///`, `//!`) or in generated documentation. Contract versions 1 to 4 contain only classical objects (the sieve of Eratosthenes, the Copeland–Erdős and Champernowne constants, exact rational arithmetic, outward-rounded interval arithmetic, the cylinders of the Engel, Pierce, Lüroth and continued-fraction expansions, the Chudnovsky series for π, the series of e and of artanh, and the Taylor series of exp, ln, atan, sin and cos), so they carry no such comments.
+Code follows the standard mathematical terminology of `AGENTS.md` §1. When a kernel implements one of the author's own discoveries, a `//` comment next to it gives the colloquial name in the registry format of [`docs/terminology.md`](../terminology.md). The name never appears in identifiers, in Rust doc comments (`///`, `//!`) or in generated documentation. Contract versions 1 to 5 contain only classical objects (the sieve of Eratosthenes, the Copeland–Erdős and Champernowne constants, exact rational arithmetic, outward-rounded interval arithmetic, the cylinders and certified prefixes of the Engel, Pierce, Lüroth, continued-fraction and greedy Egyptian expansions, Oppenheim expansions, the Chudnovsky series for π, the series of e and of artanh, and the Taylor series of exp, ln, atan, sin and cos), so they carry no such comments.

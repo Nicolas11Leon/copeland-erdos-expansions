@@ -1,13 +1,17 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 4, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 5, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
 cylinder and prediction, and ``ceexp.compute.constants`` and
 ``ceexp.compute.transcendentals`` forward every constant and transcendental function
-at every precision. These tests check which calls are forwarded, that every
-forwarded call returns what the pure-Python reference returns and raises what it
-raises (type and message), and that ``NLPReal`` gives the same digits with and without
-the Rust kernels. The reference always runs under ``force_stdlib()``.
+at every precision. ``ceexp.expansions`` forwards its certified Engel, Pierce, Lüroth,
+continued-fraction and greedy Egyptian kernels, and ``ceexp.oppenheim`` its two loops
+for the schemes built from 1, a, a - 1 and a + 1; with ``gmpy2`` installed, the
+``auto`` backend keeps ``gmpy2`` above measured sizes. These tests check which calls
+are forwarded, that every forwarded call returns what the pure-Python reference
+returns and raises what it raises (type and message), and that ``NLPReal`` gives the
+same digits with and without the Rust kernels. The reference always runs under
+``force_stdlib()``.
 """
 
 from __future__ import annotations
@@ -19,7 +23,10 @@ from fractions import Fraction
 from typing import Any
 from unittest import mock
 
+import ceexp
 from ceexp import _backend
+from ceexp import expansions as ex
+from ceexp import oppenheim as opp
 from ceexp.compute import NLPReal, atan, cos, e, exp, ln, ln2, nth_root, pi, sin, sqrt, tan
 from ceexp.compute import constants as const
 from ceexp.compute import decimal_predict as dp
@@ -228,20 +235,26 @@ class TestReferenceRoots(unittest.TestCase):
 
 @RUST_ONLY
 class DispatchCase(unittest.TestCase):
-    def check(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> list[str]:
-        """Same outcome with and without the Rust kernels; returns the kernels called."""
+    def compare(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> tuple[list[str], tuple[Any, ...]]:
+        """Same outcome with and without the Rust kernels; the kernels called and the outcome."""
         with _backend.force_stdlib():
             expected = _outcome(fn, *args, **kwargs)
         with _backend.force_backend("rust"):
             recorder = _Recorder(_backend.native())
             with mock.patch.object(_backend, "native", return_value=recorder):
                 got = _outcome(fn, *args, **kwargs)
-        name = getattr(fn, "__name__", repr(fn))
         if got != expected:
+            name = getattr(fn, "__name__", repr(fn))
             self.fail(f"{name}{_brief(args)}: rust {_brief(got)}, reference {_brief(expected)}")
-        if expected[0] == "ok" and any(call.endswith("!") for call in recorder.calls):
-            self.fail(f"{name}{_brief(args)}: a kernel raised where Python succeeds: {recorder.calls}")
-        return recorder.calls
+        return recorder.calls, expected
+
+    def check(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> list[str]:
+        """As ``compare``, and no kernel raises where Python succeeds; returns the kernels called."""
+        calls, expected = self.compare(fn, *args, **kwargs)
+        if expected[0] == "ok" and any(call.endswith("!") for call in calls):
+            name = getattr(fn, "__name__", repr(fn))
+            self.fail(f"{name}{_brief(args)}: a kernel raised where Python succeeds: {calls}")
+        return calls
 
 
 class TestDispatchPolicy(DispatchCase):
@@ -477,6 +490,208 @@ class TestDispatchParity(DispatchCase):
         self.check(sequence)
 
 
+# Contract version 5: certified expansions (ceexp.expansions) and Oppenheim loops.
+
+EXPANSION_KERNELS = {
+    "engel": "certify_rec",
+    "pierce": "certify_rec",
+    "luroth": "certify_rec",
+    "continued_fraction": "certify_rec_cf",
+    "greedy_egyptian": "certify_greedy_interval",
+}
+
+
+def _certified(expansion: str, digits: Any, **kwargs: Any) -> tuple[Any, ...]:
+    """The engine-independent fields of ``certify_expansion``.
+
+    ``engine`` names the Python integer backend (``gmpy2`` or ``stdlib``), so it is the
+    one field that differs between the two sides.
+    """
+    cert = ceexp.certify_expansion(expansion, digits, **kwargs)
+    return cert.terms, cert.terms_sha256, cert.interval_sha256
+
+
+def _certified_rational(expansion: str, lo: Fraction, hi: Fraction, **kwargs: Any) -> tuple[Any, ...]:
+    cert = ceexp.certify_rational_interval(expansion, lo, hi, **kwargs)
+    return cert.terms, cert.terms_sha256, cert.interval_sha256
+
+
+def _calls_under(backend: str, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> list[str]:
+    """The kernels that ``fn`` calls on ``backend``."""
+    with _backend.force_backend(backend):
+        module = _backend.native()
+        if module is None:
+            fn(*args, **kwargs)
+            return []
+        recorder = _Recorder(module)
+        with mock.patch.object(_backend, "native", return_value=recorder):
+            fn(*args, **kwargs)
+    return recorder.calls
+
+
+def _interval_of_bits(bits: int) -> tuple[int, int, int]:
+    """``(lo, hi, d)``: a narrow interval near 1/3 over a ``bits``-bit denominator."""
+    d = (1 << (bits - 1)) + 12345
+    return d // 3, d // 3 + 1, d
+
+
+class TestExpansionDispatch(DispatchCase):
+    def test_certified_expansions_forward(self) -> None:
+        digits = ceexp.copeland_erdos_digits(300)
+        base3 = [int(c) % 3 for c in ceexp.copeland_erdos_digits(200)]
+        for algo, kernel in EXPANSION_KERNELS.items():
+            for args, kwargs in [
+                ((algo, digits), {}),
+                ((algo, digits), {"max_terms": 9}),
+                ((algo, base3), {"base": 3}),
+            ]:
+                calls = self.check(_certified, *args, **kwargs)
+                self.assertTrue(calls, f"{algo} {kwargs}")
+                self.assertEqual(set(calls), {kernel}, f"{algo} {kwargs}")
+
+    def test_rational_intervals_forward(self) -> None:
+        third, half = Fraction(1, 3), Fraction(1, 2)
+        for algo, kernel in EXPANSION_KERNELS.items():
+            self.assertEqual(self.check(_certified_rational, algo, third, half), [kernel], algo)
+        # Points of Engel, Pierce and Lüroth keep their Python loops.
+        for algo in ("engel", "pierce"):
+            self.assertEqual(self.check(_certified_rational, algo, Fraction(3, 7), Fraction(3, 7)), [], algo)
+        self.assertEqual(
+            self.check(_certified_rational, "luroth", Fraction(3, 7), Fraction(3, 7), max_terms=12), []
+        )
+
+    def test_arguments_outside_the_native_domain_run_python(self) -> None:
+        # Arguments the kernels refuse; the Python code is the reference.
+        cases: list[tuple[str, tuple[Any, ...]]] = [
+            ("certify_rec_cf", (ex._certify_rec_cf, -7, 3, -2, 1, None, None)),
+            ("certify_rec_cf", (ex._certify_rec_cf, 5, 7, 2, 7, None, None)),  # lo > hi
+            ("certify_rec", (ex._certify_rec, "luroth", 3, 11, 10, None, 4096)),  # beyond 1
+            ("certify_rec", (ex._certify_rec, "pierce", 3, 10, 10, None, 4096)),  # reaches 1
+            ("certify_rec", (ex._certify_rec, "engel", 3, 4, 10, None, 32)),  # small cutoff
+            ("oppenheim_expansion", (opp.oppenheim_expansion, Fraction(2, 5), opp.LUROTH)),  # periodic
+            (
+                "oppenheim_interval_certifier",
+                (opp.oppenheim_interval_certifier, Fraction(21, 100), Fraction(22, 100), None),
+            ),
+        ]
+        # The public API rejects a negative interval before any kernel runs.
+        self.assertEqual(
+            self.check(_certified_rational, "continued_fraction", Fraction(-7, 3), Fraction(-2, 1)), []
+        )
+        bad = opp.OppenheimScheme(name="bad", h=opp._plus_one, g=opp._const_one)
+        for kernel, (fn, *args) in cases:
+            kwargs = {"scheme": bad} if kernel == "oppenheim_interval_certifier" else {}
+            # The kernel refuses (``name!``) and the Python code gives the outcome.
+            calls, _ = self.compare(fn, *args, **kwargs)
+            self.assertEqual(calls[:1], [f"{kernel}!"], f"{kernel}{_brief(args)}")
+
+    def test_custom_schemes_and_types_stay_in_python(self) -> None:
+        custom = opp.OppenheimScheme(name="custom", h=lambda a: 1, g=opp._const_one)
+        self.assertEqual(self.check(opp.oppenheim_expansion, Fraction(3, 7), custom), [])
+        self.assertEqual(
+            self.check(opp.oppenheim_interval_certifier, Fraction(1, 3), Fraction(2, 5), scheme=custom), []
+        )
+        for scheme in (opp.ENGEL, opp.LUROTH, opp.SYLVESTER, opp.CANTOR_PRODUCT):
+            self.assertEqual(
+                self.check(opp.oppenheim_expansion, Fraction(3, 7), scheme, 20), ["oppenheim_expansion"]
+            )
+            self.assertEqual(
+                self.check(opp.oppenheim_interval_certifier, Fraction(1, 3), Fraction(2, 5), scheme=scheme),
+                ["oppenheim_interval_certifier"],
+            )
+
+        class Int(int):
+            pass
+
+        self.assertEqual(self.check(ex._certify_rec, "engel", Int(3), 4, 10, None, 4096), [])
+        self.assertEqual(self.check(ex._certify_rec, "engel", 3, 4, 10, None, 4096), ["certify_rec"])
+        if _backend.gmpy2 is not None:
+            mpz = _backend.gmpy2.mpz
+            calls = self.check(ex._certify_rec_cf, mpz(3), mpz(10), mpz(4), mpz(10), None, None)
+            self.assertEqual(calls, ["certify_rec_cf"])
+
+    def test_refused_kernels_fall_back_to_python(self) -> None:
+        cases: list[tuple[Any, ...]] = [
+            (_certified, algo, ceexp.copeland_erdos_digits(80)) for algo in EXPANSION_KERNELS
+        ]
+        cases += [
+            (opp.oppenheim_expansion, Fraction(3, 7), opp.SYLVESTER),
+            (opp.oppenheim_interval_certifier, Fraction(1, 3), Fraction(2, 5)),
+        ]
+        for fn, *args in cases:
+            with _backend.force_stdlib():
+                expected = _outcome(fn, *args)
+            with _backend.force_backend("rust"):
+                with mock.patch.object(_backend, "native", return_value=_Refusing()):
+                    got = _outcome(fn, *args)
+            self.assertEqual(got, expected, f"{getattr(fn, '__name__', fn)}{_brief(args)}")
+
+    @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not installed")
+    def test_auto_keeps_gmpy2_above_each_threshold(self) -> None:
+        cases: list[tuple[str, int, Callable[[int], tuple[Any, ...]]]] = []
+        for algo, limit in ex._NATIVE_GMPY2_MAX_BITS.items():
+            kernel = EXPANSION_KERNELS[algo]
+            if algo == "continued_fraction":
+                def build(t: int) -> tuple[Any, ...]:
+                    lo, hi, d = _interval_of_bits(t)
+                    return (ex._certify_rec_cf, lo, d, hi, d, 40, None)
+            elif algo == "greedy_egyptian":
+                def build(t: int) -> tuple[Any, ...]:
+                    return (ex._certify_greedy_interval, *_interval_of_bits(t), 40)
+            else:
+                def build(t: int, algo: str = algo) -> tuple[Any, ...]:
+                    return (ex._certify_rec, algo, *_interval_of_bits(t), 40, 4096)
+            cases.append((kernel, limit, build))
+
+        def interval(t: int) -> tuple[Any, ...]:
+            lo, hi, d = _interval_of_bits(t)
+            return (opp.oppenheim_interval_certifier, Fraction(lo, d), Fraction(hi, d), 30)
+
+        def sylvester_point(t: int) -> tuple[Any, ...]:
+            d = _interval_of_bits(t)[2]  # odd, so 2/d is in lowest terms
+            return (opp.oppenheim_expansion, Fraction(2, d), opp.SYLVESTER, 6)
+
+        cases.append(("oppenheim_interval_certifier", opp._NATIVE_GMPY2_MAX_BITS_INTERVAL, interval))
+        cases.append(("oppenheim_expansion", opp._NATIVE_GMPY2_MAX_BITS_POINT, sylvester_point))
+        for kernel, limit, build in cases:
+            fn, *args = build(limit)
+            self.assertEqual(_calls_under("auto", fn, *args), [kernel], f"{kernel} at {limit}")
+            fn, *args = build(limit + 1)
+            self.assertEqual(_calls_under("auto", fn, *args), [], f"{kernel} above {limit}")
+            self.assertEqual(_calls_under("rust", fn, *args), [kernel], f"{kernel} on rust")
+            self.assertEqual(_calls_under("gmpy2", fn, *args), [], f"{kernel} on gmpy2")
+        # With g = 1 the point loop has no threshold.
+        lo, _, d = _interval_of_bits(1 << 16)
+        for scheme in (opp.ENGEL, opp.LUROTH):
+            calls = _calls_under("auto", opp.oppenheim_expansion, Fraction(lo, d), scheme, 50)
+            self.assertEqual(calls, ["oppenheim_expansion"], scheme.name)
+
+    @unittest.skipIf(_backend.HAS_GMPY2, "gmpy2 is installed")
+    def test_auto_forwards_every_size_without_gmpy2(self) -> None:
+        lo, hi, d = _interval_of_bits(1 << 18)
+        self.assertEqual(_calls_under("auto", ex._certify_rec, "engel", lo, hi, d, 40, 4096), ["certify_rec"])
+        self.assertEqual(_calls_under("auto", ex._certify_greedy_interval, lo, hi, d, 40), ["certify_greedy_interval"])
+
+
+class TestExpansionParity(DispatchCase):
+    def test_large_certificates(self) -> None:
+        digits = ceexp.copeland_erdos_digits(20_000)
+        for algo in EXPANSION_KERNELS:
+            self.check(_certified, algo, digits)
+            self.check(_certified, algo, digits, max_terms=500)
+        decimal_digits = [int(c) for c in ceexp.copeland_erdos_digits(3000)]
+        for algo in EXPANSION_KERNELS:
+            self.check(_certified, algo, decimal_digits, base=10)
+
+    def test_oppenheim_certificates(self) -> None:
+        lo = Fraction(ex.int_from_digits(ceexp.copeland_erdos_digits(2000)), 10**2000)
+        hi = lo + Fraction(1, 10**2000)
+        for scheme in (opp.ENGEL, opp.LUROTH, opp.SYLVESTER, opp.CANTOR_PRODUCT):
+            self.check(opp.oppenheim_interval_certifier, lo, hi, scheme=scheme)
+            # When g is not 1 the point's denominators square at every step.
+            self.check(opp.oppenheim_expansion, lo, scheme, 40 if scheme.g is opp._const_one else 10)
+
+
 if HAS_HYPOTHESIS:
 
     def _intervals(bits: Any) -> Any:
@@ -661,6 +876,32 @@ if HAS_HYPOTHESIS:
         )
         def test_lazy_real_transcendentals(self, tree: Any, n: int, rounding: str) -> None:
             self.check(_transcendental_digits, tree, n, rounding)
+
+        @settings(max_examples=120, deadline=None)
+        @given(
+            st.sampled_from(sorted(EXPANSION_KERNELS)),
+            st.text(alphabet="0123456789", min_size=1, max_size=400),
+            st.one_of(st.none(), st.integers(0, 80)),
+        )
+        def test_certified_expansions(self, algo: str, digits: str, max_terms: int | None) -> None:
+            self.check(_certified, algo, digits, max_terms=max_terms)
+
+        @settings(max_examples=120, deadline=None)
+        @given(
+            st.sampled_from(sorted(EXPANSION_KERNELS)),
+            st.fractions(min_value=-3, max_value=3, max_denominator=2**70),
+            st.fractions(min_value=0, max_value=1, max_denominator=2**70),
+            st.one_of(st.none(), st.integers(1, 60)),
+        )
+        def test_certified_rational_intervals(
+            self, algo: str, lo: Fraction, width: Fraction, max_terms: int | None
+        ) -> None:
+            hi = lo + width
+            if lo == hi and algo in ("luroth", "greedy_egyptian"):
+                # A rational Lüroth point may be periodic, and a greedy point's
+                # denominators square at every step.
+                max_terms = min(max_terms or 8, 8)
+            self.check(_certified_rational, algo, lo, hi, max_terms=max_terms)
 
 
 if __name__ == "__main__":

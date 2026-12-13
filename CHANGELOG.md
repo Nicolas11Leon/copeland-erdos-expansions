@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Native Kernels (`v4.0`, R3.1: #257)
+- **Certified expansions in Rust (contract version 5, `NATIVE_CONTRACT = 5`):**
+  - `ceexp.expansions` forwards its certified Engel, Pierce and Lüroth prefixes (`_certify_rec`), continued fractions (`_certify_rec_cf`) and greedy Egyptian fractions (`_certify_greedy_interval`) to `ceexp-core`, and `ceexp.oppenheim` forwards the loops of `oppenheim_expansion` and `oppenheim_interval_certifier` for the schemes built from 1, a, a − 1 and a + 1, the four presets included. Every public certification function goes through them, among others `certified_interval`, `certified_base_interval`, `certify_expansion`, `certify_rational_interval` and `verify_certificate`.
+  - The new Rust modules `expansions.rs` and `oppenheim.rs` return the same terms as the Python code. Engel, Pierce and the Oppenheim interval certifier round their endpoints at the same points as Python. Lüroth and continued fractions never round the exact endpoints, so their Lehmer-style batches run on 62-bit machine words instead of Python's 240 and 200 bits; that changes only speed.
+  - Without `gmpy2`, the certified expansions are 2.0 to 5.7 times faster than pure Python from 2,000 to 200,000 digits (1.2 to 4.8 times at 200 digits). From 20 to 20,000 digits the Oppenheim intervals and the points with `g` other than 1 are 1.5 to 3.7 times faster, and the Engel and Lüroth Oppenheim points 5.5 to 750 times: when `g = 1` the denominator never changes, and the kernel keeps it unreduced.
+  - With `gmpy2` installed, the `auto` backend keeps the `gmpy2` path above measured sizes of the denominator, where GMP is faster: 2^16 bits (about 19,700 digits) for Engel and Pierce, 2^21 for Lüroth, 2^18 for continued fractions, 2^6 for greedy Egyptian fractions, 2^14 for Oppenheim intervals and 2^10 for Oppenheim points with `g` other than 1. Below them the kernels are up to 5.4 times faster than `gmpy2`; the Oppenheim points with `g = 1` have no threshold and are 5 to 150 times faster. The explicit `rust` backend always uses the kernels.
+  - The kernels refuse, and `ceexp` runs the Python code instead, outside the domain on which they were checked against it: continued fractions with a negative endpoint, Lüroth intervals beyond 1, Pierce intervals that reach 1, recursion cutoffs below 64 bits, invalid Oppenheim schemes, and periodic orbits without `max_terms`. The public functions never pass the first four.
+  - The certificate digests stay in Python: `hashlib` already computes SHA-256 in C.
+  - All figures: Intel Core i5-10300H, `gmpy2` 2.3.2, harness `benchmarks/bench_native_expansions.py`, tables in the [contract](docs/native/contract.md).
+  - A `ceexp-core` built for contract version 4 is now ignored, and `RUST_UNAVAILABLE_REASON` says so; rebuild it from `rust/ceexp_py`.
+- **Tests:**
+  - `tests/test_native_expansions.py` compares every new kernel with its Python twin under `force_stdlib()`: digit intervals up to 60,000 digits, cylinder edges and long runs of Lüroth 2s, rational intervals with different denominators, every pair of Oppenheim factors, Hypothesis inputs, and the exception type of every refused argument.
+  - `tests/test_native_dispatch.py` checks which calls are forwarded, the `gmpy2` thresholds on both sides, that refused arguments and custom schemes run the Python code, and that `certify_expansion` and `certify_rational_interval` give the same terms and digests with and without the kernels.
+  - Rust unit tests compare the kernels with independent oracles that step both endpoints exactly, one term at a time; where Engel and Pierce round their endpoints, their prefixes must be prefixes of the oracle's.
+
 ### Native Kernels (`v4.0`, R2.3: #256)
 - **Constants and transcendental functions in Rust (contract version 4, `NATIVE_CONTRACT = 4`):**
   - `ceexp.compute.constants` forwards `pi_interval`, `e_interval`, `ln2_interval` and `exp_interval` to `ceexp-core`, and `ceexp.compute.transcendentals` forwards `ln_interval`, `atan_interval`, `sin_cos_interval` (and through it `sin_interval`, `cos_interval` and `tan_interval`) and `pow_real_interval`. There is no size threshold: from 0 to 4,096 bits every one of them is 1.9 to 11.3 times faster with `ceexp-core` loaded, the Python wrapper included.

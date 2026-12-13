@@ -14,7 +14,10 @@ cylinders and decimal predictions of ``ceexp.compute.decimal_predict``, and
 ``ceexp`` now calls the interval kernels above measured operand sizes. Contract
 version 4 adds the constants of ``ceexp.compute.constants`` (pi, e, ln 2, by binary
 splitting) and the transcendental functions of ``ceexp.compute.constants`` and
-``ceexp.compute.transcendentals`` (exp, ln, atan, sin and cos, real powers); see
+``ceexp.compute.transcendentals`` (exp, ln, atan, sin and cos, real powers).
+Contract version 5 adds the certified expansions of ``ceexp.expansions`` (Engel,
+Pierce, Lüroth, continued fractions and greedy Egyptian fractions of rational
+intervals) and the Oppenheim loops of ``ceexp.oppenheim``; see
 ``docs/native/contract.md``.
 """
 
@@ -23,6 +26,9 @@ from ._native import (
     MAX_BITS,
     __version__,
     atan_interval,
+    certify_greedy_interval,
+    certify_rec,
+    certify_rec_cf,
     champernowne_digits,
     concatenation_digits,
     copeland_erdos_digits,
@@ -70,6 +76,8 @@ from ._native import (
     iv_to_decimal_rounded,
     ln2_interval,
     ln_interval,
+    oppenheim_expansion,
+    oppenheim_interval_certifier,
     pi_interval,
     pow_real_interval,
     predict_decimal,
@@ -84,6 +92,9 @@ __all__ = [
     "MAX_BITS",
     "__version__",
     "atan_interval",
+    "certify_greedy_interval",
+    "certify_rec",
+    "certify_rec_cf",
     "champernowne_digits",
     "concatenation_digits",
     "copeland_erdos_digits",
@@ -131,6 +142,8 @@ __all__ = [
     "iv_to_decimal_rounded",
     "ln2_interval",
     "ln_interval",
+    "oppenheim_expansion",
+    "oppenheim_interval_certifier",
     "pi_interval",
     "pow_real_interval",
     "predict_decimal",

@@ -666,6 +666,49 @@ def _certify_luroth(
     return out
 
 
+# The Rust kernels of ceexp-core (contract version 5) return the terms of _certify_rec,
+# _certify_rec_cf and _certify_greedy_interval. A call goes to them when the Rust
+# backend is active and every integer argument is an exact int or a gmpy2 integer
+# (converted to int). The kernels refuse, with ValueError, the arguments outside the
+# domain on which they are known to agree with this module (continued fractions with a
+# negative endpoint, for instance); the Python code then runs. With gmpy2 installed and
+# the auto backend, a call keeps the gmpy2 path above the size from which GMP's
+# arithmetic is faster than the kernels' (ADR-0005 §4; the sizes are measured in
+# docs/native/contract.md). The explicit rust backend always uses the kernels.
+_NATIVE_GMPY2_MAX_BITS = {
+    "engel": 1 << 16,
+    "pierce": 1 << 16,
+    "luroth": 1 << 21,
+    "continued_fraction": 1 << 18,
+    "greedy_egyptian": 1 << 6,
+}
+
+
+def _native_terms(expansion: str, bits: int, kernel: str, *args: Any) -> list[int] | None:
+    """Terms from the native kernel ``kernel`` on ``args``, or None to run the Python code.
+
+    ``bits`` is the size of the interval's denominator, compared with the gmpy2 threshold
+    of ``expansion``.
+    """
+    limit = _NATIVE_GMPY2_MAX_BITS.get(expansion)
+    if limit is None or _backend.native() is None:
+        return None
+    mpz = _backend.gmpy2.mpz if _backend.gmpy2 is not None else None
+    if mpz is not None and bits > limit and _backend.current_backend() == "auto":
+        return None
+    plain: list[object] = []
+    for value in args:
+        kind = type(value)
+        if kind is int or kind is str or value is None:
+            plain.append(value)
+        elif mpz is not None and kind is mpz:
+            plain.append(int(value))
+        else:
+            return None
+    out: list[int] | None = _backend.call_native(kernel, *plain)
+    return out
+
+
 def _certify_rec(
     mode: str,
     lo: int,
@@ -675,6 +718,9 @@ def _certify_rec(
     base_bits: int,
 ) -> list[int]:
     """Recursive divide-and-conquer affine block certification (half-GCD style)."""
+    native = _native_terms(mode, d.bit_length(), "certify_rec", mode, lo, hi, d, max_terms, base_bits)
+    if native is not None:
+        return native
     if mode == "luroth":
         return _certify_luroth(lo, hi, d, max_terms, base_bits)
     return _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, False)[0]
@@ -913,6 +959,19 @@ def _certify_rec_cf(
     base_bits: int | None = None,
 ) -> list[int]:
     """Recursive divide-and-conquer 2x2 half-GCD interval certification for continued fractions."""
+    native = _native_terms(
+        "continued_fraction",
+        max(lo_d.bit_length(), hi_d.bit_length()),
+        "certify_rec_cf",
+        lo_n,
+        lo_d,
+        hi_n,
+        hi_d,
+        max_terms,
+        base_bits,
+    )
+    if native is not None:
+        return native
     # A short shared prefix can end at a small rational even for very long inputs.
     if max_terms is None and _backend.gmpy2 is None and max(lo_d.bit_length(), hi_d.bit_length()) > 4096:
         prefix: list[int] = []
@@ -954,6 +1013,11 @@ def _certify_greedy_interval(
     max_terms = _validate_max_terms(max_terms)
     if max_terms == 0 or lo <= 0 or hi < lo or d <= 0:
         return []
+    native = _native_terms(
+        "greedy_egyptian", d.bit_length(), "certify_greedy_interval", lo, hi, d, max_terms
+    )
+    if native is not None:
+        return native
     if lo == hi:
         cap = 64 if max_terms is None else max_terms
         out_pt: list[int] = []

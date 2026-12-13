@@ -130,6 +130,56 @@ def _gcd_int(a: int, b: int) -> int:
     return math.gcd(a, b)
 
 
+# The Rust kernels of ceexp-core (contract version 5) run the loops of
+# oppenheim_expansion and oppenheim_interval_certifier for the schemes whose h and g are
+# among the four functions below, which include ENGEL, LUROTH, SYLVESTER and
+# CANTOR_PRODUCT. They evaluate h(a)/g(a) and check it as _eval_scheme_ratio does; when
+# a check fails, or the orbit of an exact rational is periodic, they raise and the
+# Python loop runs, which raises its own message. With gmpy2 installed and the auto
+# backend, a call keeps the gmpy2 path above the size of the denominator from which
+# GMP's arithmetic is faster than the kernels' (ADR-0005 §4; docs/native/contract.md):
+# 2**14 bits for intervals, 2**10 bits for points when g is not 1. When g is 1 the point
+# kernel keeps the denominator unreduced and is faster at every size measured.
+_NATIVE_FACTORS: tuple[tuple[Callable[[int], int], str], ...] = (
+    (_const_one, "1"),
+    (_identity, "a"),
+    (_minus_one, "a-1"),
+    (_plus_one, "a+1"),
+)
+_NATIVE_GMPY2_MAX_BITS_INTERVAL = 1 << 14
+_NATIVE_GMPY2_MAX_BITS_POINT = 1 << 10
+
+
+def _native_factor(fn: object) -> str | None:
+    for known, code in _NATIVE_FACTORS:
+        if fn is known:
+            return code
+    return None
+
+
+def _native_oppenheim(
+    kernel: str, scheme: OppenheimScheme, gmpy2_max_bits: int | None, bits: int, *args: int | None
+) -> list[int] | None:
+    """Terms from the native loop ``kernel``, or None to run the Python loop.
+
+    ``args`` are exact ints (or None for ``max_terms``) and ``bits`` the size of the
+    denominator; above ``gmpy2_max_bits`` (None: no limit) the auto backend keeps gmpy2.
+    """
+    h = _native_factor(scheme.h)
+    g = _native_factor(scheme.g)
+    if h is None or g is None or _backend.native() is None:
+        return None
+    if (
+        gmpy2_max_bits is not None
+        and bits > gmpy2_max_bits
+        and _backend.gmpy2 is not None
+        and _backend.current_backend() == "auto"
+    ):
+        return None
+    out: list[int] | None = _backend.call_native(kernel, *args, h, g, scheme.unit_term)
+    return out
+
+
 def _validate_rational(value: Fraction | int, label: str) -> Fraction:
     if isinstance(value, bool) or not isinstance(value, Fraction | int):
         raise TypeError(f"{label} must be Fraction or int, got {type(value).__name__}")
@@ -161,6 +211,17 @@ def oppenheim_expansion(
         raise ValueError(f"x must be in (0, 1], got {x_f}")
     if max_terms == 0:
         return []
+    native = _native_oppenheim(
+        "oppenheim_expansion",
+        scheme,
+        None if scheme.g is _const_one else _NATIVE_GMPY2_MAX_BITS_POINT,
+        x_f.denominator.bit_length(),
+        x_f.numerator,
+        x_f.denominator,
+        max_terms,
+    )
+    if native is not None:
+        return native
 
     num = _to_backend_int(x_f.numerator)
     den = _to_backend_int(x_f.denominator)
@@ -230,8 +291,22 @@ def oppenheim_interval_certifier(
         return oppenheim_expansion(lo_f, scheme=scheme, max_terms=max_terms)
 
     den_int = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_v = _to_backend_int(lo_f.numerator * (den_int // lo_f.denominator))
-    hi_v = _to_backend_int(hi_f.numerator * (den_int // hi_f.denominator))
+    lo_int = lo_f.numerator * (den_int // lo_f.denominator)
+    hi_int = hi_f.numerator * (den_int // hi_f.denominator)
+    native = _native_oppenheim(
+        "oppenheim_interval_certifier",
+        scheme,
+        _NATIVE_GMPY2_MAX_BITS_INTERVAL,
+        den_int.bit_length(),
+        lo_int,
+        hi_int,
+        den_int,
+        max_terms,
+    )
+    if native is not None:
+        return native
+    lo_v = _to_backend_int(lo_int)
+    hi_v = _to_backend_int(hi_int)
     den_v = _to_backend_int(den_int)
     out: list[int] = []
 

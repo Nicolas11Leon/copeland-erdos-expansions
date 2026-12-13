@@ -1,21 +1,25 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 4 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 5 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs. Kernel errors become Python
 //! exceptions: allocation failures and integers above the size limit `MemoryError`,
 //! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
 //!
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
 //! interval, decimal-prediction and transcendental functions check their own
-//! arguments, in the order and with the exception types of their Python twins. When
-//! one of them raises, `ceexp` runs its Python code instead, which raises the Python
-//! exception and message.
+//! arguments, in the order and with the exception types of their Python twins. The
+//! expansion kernels refuse, with `ValueError`, every argument outside the domain on
+//! which they are known to agree with Python. When a kernel raises, `ceexp` runs its
+//! Python code instead, which returns the same value or raises the Python exception and
+//! message.
 #![deny(unsafe_code)]
 
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
 use ceexp_core::decimal_predict::{self, Prediction};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
+use ceexp_core::expansions::{self, Expansion};
+use ceexp_core::oppenheim::{self, Factor, Scheme};
 use ceexp_core::{KernelError, constants, digits, sieve, transcendentals};
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
@@ -23,7 +27,7 @@ use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 4;
+const CONTRACT_VERSION: u32 = 5;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -757,6 +761,134 @@ fn pow_real_interval(
         .map_err(to_py_err)
 }
 
+// Contract version 5: certified expansions (ceexp.expansions, ceexp.oppenheim)
+
+fn terms_list(terms: Vec<Int>) -> Vec<BigInt> {
+    terms.into_iter().map(BigInt).collect()
+}
+
+/// Engel (`"engel"`), Pierce (`"pierce"`) or Lüroth (`"luroth"`) terms shared by every
+/// point of `[lo/d, hi/d]`, as `ceexp.expansions._certify_rec`.
+#[pyfunction]
+#[pyo3(signature = (mode, lo, hi, d, max_terms, base_bits, /))]
+fn certify_rec(
+    py: Python<'_>,
+    mode: &str,
+    lo: BigInt,
+    hi: BigInt,
+    d: BigInt,
+    max_terms: Option<usize>,
+    base_bits: u64,
+) -> PyResult<Vec<BigInt>> {
+    let mode = match mode {
+        "engel" => Expansion::Engel,
+        "pierce" => Expansion::Pierce,
+        "luroth" => Expansion::Luroth,
+        _ => {
+            return Err(PyValueError::new_err(
+                "mode must be engel, pierce or luroth",
+            ));
+        }
+    };
+    py.detach(|| expansions::certify_rec(mode, &lo.0, &hi.0, &d.0, max_terms, base_bits))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// Continued-fraction quotients shared by every point of `[lo_n/lo_d, hi_n/hi_d]`, as
+/// `ceexp.expansions._certify_rec_cf`.
+#[pyfunction]
+#[pyo3(signature = (lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, /))]
+fn certify_rec_cf(
+    py: Python<'_>,
+    lo_n: BigInt,
+    lo_d: BigInt,
+    hi_n: BigInt,
+    hi_d: BigInt,
+    max_terms: Option<usize>,
+    base_bits: Option<u64>,
+) -> PyResult<Vec<BigInt>> {
+    py.detach(|| {
+        expansions::certify_rec_cf(&lo_n.0, &lo_d.0, &hi_n.0, &hi_d.0, max_terms, base_bits)
+    })
+    .map(terms_list)
+    .map_err(to_py_err)
+}
+
+/// Greedy Egyptian terms shared by every point of `[lo/d, hi/d]`, as
+/// `ceexp.expansions._certify_greedy_interval`.
+#[pyfunction]
+#[pyo3(signature = (lo, hi, d, max_terms, /))]
+fn certify_greedy_interval(
+    py: Python<'_>,
+    lo: BigInt,
+    hi: BigInt,
+    d: BigInt,
+    max_terms: Option<usize>,
+) -> PyResult<Vec<BigInt>> {
+    py.detach(|| expansions::certify_greedy_interval(&lo.0, &hi.0, &d.0, max_terms))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// The scheme with parameters `h` and `g`, each one of `"1"`, `"a"`, `"a-1"`, `"a+1"`.
+fn scheme(h: &str, g: &str, unit_term: u8) -> PyResult<Scheme> {
+    let factor = |name: &str| match name {
+        "1" => Ok(Factor::One),
+        "a" => Ok(Factor::A),
+        "a-1" => Ok(Factor::AMinusOne),
+        "a+1" => Ok(Factor::APlusOne),
+        _ => Err(PyValueError::new_err(
+            "an Oppenheim factor must be 1, a, a-1 or a+1",
+        )),
+    };
+    Ok(Scheme {
+        h: factor(h)?,
+        g: factor(g)?,
+        unit_term,
+    })
+}
+
+/// Exact Oppenheim expansion of `num / den` in lowest terms, as the loop of
+/// `ceexp.oppenheim.oppenheim_expansion`.
+#[pyfunction]
+#[pyo3(signature = (num, den, max_terms, h, g, unit_term, /))]
+fn oppenheim_expansion(
+    py: Python<'_>,
+    num: BigInt,
+    den: BigInt,
+    max_terms: Option<usize>,
+    h: &str,
+    g: &str,
+    unit_term: u8,
+) -> PyResult<Vec<BigInt>> {
+    let scheme = scheme(h, g, unit_term)?;
+    py.detach(|| oppenheim::oppenheim_expansion(&num.0, &den.0, max_terms, scheme))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
+/// Common Oppenheim prefix of `[lo/den, hi/den]`, as the loop of
+/// `ceexp.oppenheim.oppenheim_interval_certifier`.
+#[pyfunction]
+#[pyo3(signature = (lo, hi, den, max_terms, h, g, unit_term, /))]
+#[allow(clippy::too_many_arguments)]
+fn oppenheim_interval_certifier(
+    py: Python<'_>,
+    lo: BigInt,
+    hi: BigInt,
+    den: BigInt,
+    max_terms: Option<usize>,
+    h: &str,
+    g: &str,
+    unit_term: u8,
+) -> PyResult<Vec<BigInt>> {
+    let scheme = scheme(h, g, unit_term)?;
+    py.detach(|| oppenheim::oppenheim_interval_certifier(&lo.0, &hi.0, &den.0, max_terms, scheme))
+        .map(terms_list)
+        .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -817,5 +949,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(atan_interval, m)?)?;
     m.add_function(wrap_pyfunction!(sin_cos_interval, m)?)?;
     m.add_function(wrap_pyfunction!(pow_real_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(certify_rec, m)?)?;
+    m.add_function(wrap_pyfunction!(certify_rec_cf, m)?)?;
+    m.add_function(wrap_pyfunction!(certify_greedy_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(oppenheim_expansion, m)?)?;
+    m.add_function(wrap_pyfunction!(oppenheim_interval_certifier, m)?)?;
     Ok(())
 }

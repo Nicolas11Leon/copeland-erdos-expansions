@@ -173,7 +173,7 @@ class TestNativeTranscendentals(unittest.TestCase):
 
     def test_contract_lists_every_function(self) -> None:
         self.assertEqual(self.native.CONTRACT_VERSION, _backend.NATIVE_CONTRACT)
-        self.assertEqual(_backend.NATIVE_CONTRACT, 4)
+        self.assertGreaterEqual(_backend.NATIVE_CONTRACT, 4)
         for name in TWINS:
             self.assertTrue(callable(getattr(self.native, name)), name)
 
