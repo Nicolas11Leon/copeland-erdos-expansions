@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 9)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 10)."""
 
 from typing import TypeAlias
 
@@ -228,3 +228,11 @@ def hex_combine_digits(
 ) -> str: ...
 def staircase_digits(seq: Elements, terms: int, base: int, /) -> str: ...
 def radical_embed_digits(n: int, base: int, min_primes: int, /) -> str: ...
+
+# Contract version 10: analyzers (ceexp.analyzers). pattern_radicals reads a window of a
+# list, tuple or range as rad_window does, but skips the ints below 1 and returns how many
+# elements it read; modular_thermometer reads every element and refuses one that is not an
+# int in [1, 2**64 - 1].
+
+def pattern_radicals(seq: Elements, start: int, count: int, /) -> tuple[list[int], int]: ...
+def modular_thermometer(seq: Elements, base: int, /) -> tuple[int, int, int, int]: ...

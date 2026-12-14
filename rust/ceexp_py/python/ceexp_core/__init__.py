@@ -31,7 +31,10 @@ recurrences a batch at a time, and the decimal levels of ``ceexp.generators.ring
 Contract version 9 adds the operators of ``ceexp.operators``: radicals, modular power
 residues and digits in a base, windows of them over a list, tuple or range (on a rayon
 thread pool when long), and the zero-padded concatenations, staircase and radical
-embedding digit strings; see ``docs/native/contract.md``.
+embedding digit strings. Contract version 10 adds kernels of ``ceexp.analyzers``: the
+statistics of the modular power residue thermometer, with their exact sum on the same
+thread pool, and windows of the radicals of ``detect_patterns``; see
+``docs/native/contract.md``.
 """
 
 from ._native import (
@@ -104,11 +107,13 @@ from ._native import (
     legendre_symbol,
     ln2_interval,
     ln_interval,
+    modular_thermometer,
     multiplicative_order,
     oppenheim_expansion,
     oppenheim_interval_certifier,
     pad_const_digits,
     pad_linear_digits,
+    pattern_radicals,
     pi_interval,
     poly_exact_div,
     poly_gcd,
@@ -218,11 +223,13 @@ __all__ = [
     "legendre_symbol",
     "ln2_interval",
     "ln_interval",
+    "modular_thermometer",
     "multiplicative_order",
     "oppenheim_expansion",
     "oppenheim_interval_certifier",
     "pad_const_digits",
     "pad_linear_digits",
+    "pattern_radicals",
     "pi_interval",
     "poly_exact_div",
     "poly_gcd",

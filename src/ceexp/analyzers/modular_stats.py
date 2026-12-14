@@ -6,10 +6,21 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
+from ceexp import _backend
+from ceexp._backend import is_u64
+from ceexp.operators._batches import readable
+
 __all__ = [
     "ModularThermometerReport",
     "analyze_modular_thermometer",
 ]
+
+# The Rust kernels of ceexp-core (contract version 10) compute the residues, the two
+# counts and the unreduced sum of a list, tuple or range of ints in [1, 2**64 - 1], with
+# the long sums on the thread pool; the sum is the pair that the product tree below
+# returns. Under THERMOMETER_NATIVE_MIN terms the Python loop takes less time than the
+# call (contract version 10, Speed).
+THERMOMETER_NATIVE_MIN = 1 << 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +83,23 @@ def analyze_modular_thermometer(
         raise ValueError("base must be >= 1")
     if not seq:
         raise ValueError("seq must be non-empty")
+
+    # The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
+    # residuo modular)).
+    if is_u64(base) and readable(seq, THERMOMETER_NATIVE_MIN):
+        stats: tuple[int, int, int, int] | None = _backend.call_native(
+            "modular_thermometer", seq, base
+        )
+        if stats is not None:
+            extinctions, fermat_fixed, sum_num, sum_den = stats
+            return ModularThermometerReport(
+                base=base,
+                sample_size=len(seq),
+                extinction_count=extinctions,
+                fermat_fixed_count=fermat_fixed,
+                _sum_num=sum_num,
+                _sum_den=sum_den,
+            )
 
     nonzero_pairs: list[tuple[int, int]] = []
     ext = 0

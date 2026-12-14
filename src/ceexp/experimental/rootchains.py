@@ -85,7 +85,7 @@ def _inv_quad(a: int, b: int, c: int, d: int) -> tuple[int, int, int]:
     return _reduce_quad(na, nb, den)
 
 
-# The Rust kernels of ceexp-core (contract version 9) run _run_quad_map and the carry
+# The Rust kernels of ceexp-core (contract version 10) run _run_quad_map and the carry
 # loops of certified_root_chain when the Rust backend is active; every argument is then an
 # exact int, checked by the public functions. A kernel refuses an ambiguous carry, and the
 # Python loop then raises its own RuntimeError.

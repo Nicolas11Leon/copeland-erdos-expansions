@@ -1,4 +1,4 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 9, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 10, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
@@ -13,9 +13,9 @@ Laurent-series loops of ``ceexp.laurent`` and the polynomial kernels of
 ``ceexp.algebraic``; contract version 7 adds the Euler--Maclaurin attempts, the direct
 path and the Bernoulli numbers of ``ceexp.zeta``, contract version 8 the streams of
 ``ceexp.generators`` (primes, k-almost primes, records of tau and tau_r) and its decimal
-levels, and contract version 9 the operators of ``ceexp.operators``. These tests check
-which calls
-are forwarded, that every forwarded call returns what the pure-Python reference
+levels, contract version 9 the operators of ``ceexp.operators``, and contract version 10
+the modular thermometer and the radicals of ``ceexp.analyzers``. These tests check which
+calls are forwarded, that every forwarded call returns what the pure-Python reference
 returns and raises what it raises (type and message), and that ``NLPReal`` gives the
 same digits with and without the Rust kernels. The reference always runs under
 ``force_stdlib()``.
@@ -42,12 +42,15 @@ from ceexp import operators as op
 from ceexp import oppenheim as opp
 from ceexp import residue as rs
 from ceexp import zeta as zt
+from ceexp.analyzers import modular_stats as ms
+from ceexp.analyzers import pattern_finder as pf
 from ceexp.compute import NLPReal, atan, cos, e, exp, ln, ln2, nth_root, pi, sin, sqrt, tan
 from ceexp.compute import constants as const
 from ceexp.compute import decimal_predict as dp
 from ceexp.compute import interval_ops as io
 from ceexp.compute import transcendentals as trans
 from ceexp.constant import first_primes
+from ceexp.engine import ExperimentMatrix
 from ceexp.experimental import rootchains as rc
 from ceexp.generators import _streams as gst
 from ceexp.generators import composite as gc
@@ -1652,6 +1655,181 @@ class TestContract9Dispatch(DispatchCase):
         ]
         for name, fn in cases:
             self.assertNotEqual(self.check(fn), [], name)
+
+
+CONTRACT10_KERNELS = frozenset({"modular_thermometer", "pattern_radicals"})
+
+
+class _Appending:
+    """An element that appends ``extra`` to its list when compared with 1, and is skipped."""
+
+    def __init__(self, items: list[Any], extra: Collection[int]) -> None:
+        self.items = items
+        self.extra = extra
+
+    def __ge__(self, other: object) -> bool:
+        self.items.extend(self.extra)
+        return False
+
+
+# Calls of the analyzers and the kernels they forward to under the rust backend.
+ANALYZER_CASES: list[tuple[str, Callable[[], Any], list[str]]] = [
+    ("thermometer, range", lambda: ms.analyze_modular_thermometer(range(1, 200)), ["modular_thermometer"]),
+    (
+        "thermometer, list near 2**40",
+        lambda: ms.analyze_modular_thermometer(list(range(2**40, 2**40 + 30)), base=10),
+        ["modular_thermometer"],
+    ),
+    (
+        "thermometer, tuple, base 2**64 - 1",
+        lambda: ms.analyze_modular_thermometer(tuple(range(3, 300, 7)), base=2**64 - 1),
+        ["modular_thermometer"],
+    ),
+    ("thermometer, long sample", lambda: ms.analyze_modular_thermometer(range(1, 5_000), base=3), ["modular_thermometer"]),
+    ("thermometer, short list", lambda: ms.analyze_modular_thermometer([5, 7, 9], base=2), []),
+    ("detect_patterns, range", lambda: pf.detect_patterns(range(1, 200)), ["pattern_radicals"]),
+    (
+        "detect_patterns, list",
+        lambda: pf.detect_patterns([4, 8, 16, *range(2**20, 2**20 + 40), 9, 27, 81], min_plateau_len=2),
+        ["pattern_radicals"],
+    ),
+    (
+        "detect_patterns, zeros and negatives",
+        lambda: pf.detect_patterns([0, -4, *range(1, 30), -(2**70), 6, 12, 18]),
+        ["pattern_radicals"],
+    ),
+    (
+        "detect_patterns, element past 64 bits",
+        lambda: pf.detect_patterns([*range(1, 30), 2**70, *range(30, 60)]),
+        ["pattern_radicals"] * 2,
+    ),
+    ("detect_patterns, short list", lambda: pf.detect_patterns([12, 300, 2**40]), ["rad", "rad"]),
+    ("detect_patterns, iterator", lambda: pf.detect_patterns(iter(range(120, 140))), ["rad"] * 12),  # type: ignore[arg-type]
+    ("detect_patterns, terms only", lambda: pf.detect_patterns(cf_terms=[1, 2, 300, 1], engel_terms=[2, 2, 2, 5]), []),
+]
+
+# Arguments that no kernel takes, or elements that a kernel stops at.
+ANALYZER_OUTSIDE_CASES: list[tuple[str, Callable[[], Any], list[str]]] = [
+    ("thermometer, list subclass", lambda: ms.analyze_modular_thermometer(_MyList(range(1, 40))), []),
+    ("thermometer, iterator", lambda: ms.analyze_modular_thermometer(iter(range(1, 40))), []),  # type: ignore[arg-type]
+    ("thermometer, base 2**64", lambda: ms.analyze_modular_thermometer(range(1, 40), base=2**64), []),
+    ("thermometer, base True", lambda: ms.analyze_modular_thermometer(range(1, 40), base=True), []),
+    ("thermometer, base 2.0", lambda: ms.analyze_modular_thermometer(range(1, 40), base=2.0), []),  # type: ignore[arg-type]
+    ("thermometer, base 0", lambda: ms.analyze_modular_thermometer(range(1, 40), base=0), []),
+    ("thermometer, empty", lambda: ms.analyze_modular_thermometer([]), []),
+    ("thermometer, zero", lambda: ms.analyze_modular_thermometer([*range(1, 30), 0, 5]), ["modular_thermometer!"]),
+    ("thermometer, negative range", lambda: ms.analyze_modular_thermometer(range(-3, 30)), ["modular_thermometer!"]),
+    (
+        "thermometer, element past 64 bits",
+        lambda: ms.analyze_modular_thermometer([*range(1, 30), 2**70 + 1]),
+        ["modular_thermometer!"],
+    ),
+    ("thermometer, bool", lambda: ms.analyze_modular_thermometer([*range(1, 30), True]), ["modular_thermometer!"]),
+    (
+        "thermometer, string",
+        lambda: ms.analyze_modular_thermometer([*range(1, 30), "x"]),  # type: ignore[list-item]
+        ["modular_thermometer!"],
+    ),
+    ("detect_patterns, list subclass", lambda: pf.detect_patterns(_MyList(range(1, 40))), []),
+    (
+        "detect_patterns, string",
+        lambda: pf.detect_patterns([*range(1, 30), "x", 5]),  # type: ignore[list-item]
+        ["pattern_radicals"],
+    ),
+    (
+        "detect_patterns, floats",
+        lambda: pf.detect_patterns([*range(1, 30), 2.0, 12.5, *range(30, 50)]),  # type: ignore[list-item]
+        ["pattern_radicals"] * 3,
+    ),
+    ("detect_patterns, bools", lambda: pf.detect_patterns([*range(1, 30), True, False, 7]), ["pattern_radicals"] * 3),
+]
+
+
+def _matrix_exports() -> tuple[str, str, str, str]:
+    """The digest and the three exports of a small ``ExperimentMatrix``."""
+    families = {
+        "Primes": [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47],
+        "PowersOf2": [2**k for k in range(1, 16)],
+    }
+    operators = {"M0": lambda seq: "".join(str(x) for x in seq)[:100]}
+    report = ExperimentMatrix(families, operators).run(workers=1)
+    return report.sha256, report.to_json(), report.to_markdown(), report.to_latex()
+
+
+@RUST_ONLY
+class TestContract10Dispatch(DispatchCase):
+    def test_analyzers_forward(self) -> None:
+        for name, fn, kernels in ANALYZER_CASES:
+            self.assertEqual(self.check(fn), kernels, name)
+
+    def test_analyzers_start_at_their_smallest_length(self) -> None:
+        cases: list[tuple[str, Callable[[int], Any], int]] = [
+            (
+                "modular_thermometer",
+                lambda n: ms.analyze_modular_thermometer(list(range(1, n + 1))),
+                ms.THERMOMETER_NATIVE_MIN,
+            ),
+            ("pattern_radicals", lambda n: pf.detect_patterns(list(range(1, n + 1))), pf.RADICALS_NATIVE_MIN),
+        ]
+        for kernel, fn, smallest in cases:
+            self.assertEqual(self.check(fn, smallest - 1), [], f"{kernel} below {smallest}")
+            self.assertEqual(self.check(fn, smallest), [kernel], f"{kernel} at {smallest}")
+
+    def test_arguments_outside_the_kernels_run_in_python(self) -> None:
+        for name, fn, kernels in ANALYZER_OUTSIDE_CASES:
+            calls, _ = self.compare(fn)
+            self.assertEqual(calls, kernels, name)
+
+    def test_refusing_kernels_leave_the_python_result(self) -> None:
+        for name, fn, _ in ANALYZER_CASES + ANALYZER_OUTSIDE_CASES:
+            with _backend.force_stdlib():
+                expected = _outcome(fn)
+            with _backend.force_backend("rust"):
+                refusing = _Refusing(_backend.native(), CONTRACT10_KERNELS)
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    got = _outcome(fn)
+            self.assertEqual(got, expected, name)
+
+    def test_lists_changed_by_the_python_code_of_an_element(self) -> None:
+        # An element that no window takes runs its Python code between two windows (here
+        # a comparison that appends to the list): the next window reads the list as the
+        # Python loop reads it.
+        def run() -> Any:
+            items: list[Any] = list(range(1, 40))
+            items.append(_Appending(items, range(2**20, 2**20 + 30)))
+            items.extend(range(40, 60))
+            return pf.detect_patterns(items, min_plateau_len=2)
+
+        self.assertEqual(self.check(run), ["pattern_radicals"] * 2)
+
+    def test_auto_forwards_at_every_size(self) -> None:
+        # The analyzers do not use gmpy2, so auto forwards wherever the rust backend does.
+        for name, fn, kernels in ANALYZER_CASES:
+            self.assertEqual(_calls_under("auto", fn), kernels, name)
+            if _backend.HAS_GMPY2:
+                self.assertEqual(_calls_under("gmpy2", fn), [], f"{name} on gmpy2")
+
+    def test_parity_on_larger_inputs(self) -> None:
+        cases: list[tuple[str, Callable[[], Any]]] = [
+            ("thermometer", lambda: ms.analyze_modular_thermometer(range(1, 30_000), base=2)),
+            ("thermometer, large n", lambda: ms.analyze_modular_thermometer(range(2**63, 2**63 + 3_000), base=10)),
+            ("detect_patterns", lambda: pf.detect_patterns(range(1, 50_000), min_plateau_len=2)),
+            (
+                "detect_patterns, large terms",
+                lambda: pf.detect_patterns(list(range(2**34 + 1, 2**34 + 100)), min_plateau_len=1),
+            ),
+        ]
+        for name, fn in cases:
+            self.assertNotEqual(self.check(fn), [], name)
+
+    def test_experiment_matrix_is_the_same_on_every_backend(self) -> None:
+        # The seismograph of each cell forwards its certified expansions to the kernels of
+        # contract version 5: the cells, the SHA-256 digest and the JSON, Markdown and
+        # LaTeX exports are those of the Python code.
+        calls, expected = self.compare(_matrix_exports)
+        self.assertEqual(expected[0], "ok")
+        self.assertNotEqual(calls, [])
+        self.assertEqual(_calls_under("auto", _matrix_exports), calls)
 
 
 if HAS_HYPOTHESIS:

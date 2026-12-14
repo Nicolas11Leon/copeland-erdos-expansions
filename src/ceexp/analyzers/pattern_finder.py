@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+
+from ceexp import _backend
+from ceexp._backend import U64_MAX
+from ceexp.operators._batches import readable
+from ceexp.operators.arithmetic import RAD_NATIVE_MIN
 
 __all__ = [
     "PatternFindings",
     "detect_patterns",
 ]
+
+# The Rust kernels of ceexp-core (contract version 10) compute the radicals of the ints
+# in [1, 2**64 - 1] of a list, tuple or range, up to _RADICAL_WINDOW elements per call,
+# and skip the ints below 1; long windows run on the thread pool. A window stops before
+# any other element, which the Python loop takes, so a list changed by the Python code
+# of such an element is read as the loop reads it. Other iterables are read one term at
+# a time, and each int from RAD_NATIVE_MIN on goes to the kernel of rad. Under
+# RADICALS_NATIVE_MIN elements the Python loop takes less time than a window (contract
+# version 10, Speed).
+RADICALS_NATIVE_MIN = 1 << 3
+_RADICAL_WINDOW = 1 << 16
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +37,10 @@ class PatternFindings:
 
 
 def _rad(n: int) -> int:
+    if type(n) is int and RAD_NATIVE_MIN <= n <= U64_MAX:
+        radical: int | None = _backend.call_native("rad", n)
+        if radical is not None:
+            return radical
     res = 1
     rem = n
     if rem % 2 == 0:
@@ -37,6 +57,38 @@ def _rad(n: int) -> int:
     if rem > 1:
         res *= rem
     return res
+
+
+def _radicals(seq: Iterable[int]) -> list[int]:
+    """``[_rad(a) for a in seq if a >= 1]``, from the Rust kernels a window at a time."""
+    if not readable(seq, RADICALS_NATIVE_MIN):
+        return [_rad(a) for a in seq if a >= 1]
+    rads: list[int] = []
+    index = 0
+    # len(seq) is read at every step, as the iterator of a list reads it: the Python code
+    # of an element that the kernel does not take may change the list.
+    while index < len(seq):
+        found: tuple[list[int], int] | None = _backend.call_native(
+            "pattern_radicals", seq, index, _RADICAL_WINDOW
+        )
+        if found is None:
+            break  # the kernel refused the sequence: Python reads the rest
+        window, read = found
+        rads.extend(window)
+        index += read
+        if read < _RADICAL_WINDOW and index < len(seq):
+            # The window stopped before an element that is not an int, or an int past
+            # 2**64 - 1.
+            a = seq[index]
+            index += 1
+            if a >= 1:
+                rads.append(_rad(a))
+    while index < len(seq):
+        a = seq[index]
+        index += 1
+        if a >= 1:
+            rads.append(_rad(a))
+    return rads
 
 
 def _find_runs(values: Sequence[int], min_len: int) -> tuple[tuple[int, int], ...]:
@@ -75,8 +127,7 @@ def detect_patterns(
 
     rad_plateaus: tuple[tuple[int, int], ...] = ()
     if seq is not None:
-        rads = [_rad(a) for a in seq if a >= 1]
-        rad_plateaus = _find_runs(rads, min_plateau_len)
+        rad_plateaus = _find_runs(_radicals(seq), min_plateau_len)
 
     engel_runs: tuple[tuple[int, int], ...] = ()
     if engel_terms is not None:

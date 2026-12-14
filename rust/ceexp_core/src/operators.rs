@@ -3,11 +3,12 @@
 //!
 //! Every function returns what the Python code of `ceexp.operators` returns for the same
 //! arguments. The batches return the same values with and without the `parallel`
-//! feature, which only spreads them over the rayon thread pool.
+//! feature, which only spreads them over the thread pool of [`crate::threads`].
 
 use crate::KernelError;
 use crate::residue::{gcd, is_prime_u64};
 use crate::sieve::{DEFAULT_SEGMENT, Primes};
+use crate::threads::map_batch;
 
 type Res<T> = Result<T, KernelError>;
 
@@ -17,52 +18,6 @@ type Res<T> = Result<T, KernelError>;
 pub const UNSUPPORTED: KernelError = KernelError::InvalidArgument("unsupported element");
 
 const N_BELOW_ONE: KernelError = KernelError::InvalidArgument("n must be >= 1");
-
-/// Batches at least this long run on the rayon thread pool when the `parallel` feature
-/// is on. Shorter batches cost less than handing them to the pool (contract version 9,
-/// Speed).
-pub const PARALLEL_MIN: usize = 1 << 10;
-
-/// The thread pool of the long batches, built at the first one with as many threads as
-/// `RAYON_NUM_THREADS` or the number of logical CPUs. None when the pool could not be
-/// built, and in a child forked from the process that built it: the child has none of
-/// the pool's threads, so a batch handed to the pool would never finish. The batches
-/// then run on the calling thread.
-#[cfg(feature = "parallel")]
-fn pool() -> Option<&'static rayon::ThreadPool> {
-    use std::sync::OnceLock;
-    static POOL: OnceLock<Option<(rayon::ThreadPool, u32)>> = OnceLock::new();
-    let (pool, owner) = POOL
-        .get_or_init(|| {
-            rayon::ThreadPoolBuilder::new()
-                .thread_name(|i| format!("ceexp-core-{i}"))
-                .build()
-                .ok()
-                .map(|pool| (pool, std::process::id()))
-        })
-        .as_ref()?;
-    (*owner == std::process::id()).then_some(pool)
-}
-
-/// Applies `f` to every element of `xs`, in order, on the thread pool when the batch is
-/// long enough and the `parallel` feature is on. Every batch goes through here, so that
-/// none reaches the global pool of rayon, which a forked child cannot use either.
-fn map_batch<X, T, F>(xs: &[X], f: F) -> Res<Vec<T>>
-where
-    X: Copy + Sync,
-    T: Send,
-    F: Fn(X) -> Res<T> + Sync + Send,
-{
-    #[cfg(feature = "parallel")]
-    if xs.len() >= PARALLEL_MIN {
-        // No let chain: the crate builds with Rust 1.85.
-        if let Some(pool) = pool() {
-            use rayon::prelude::*;
-            return pool.install(|| xs.par_iter().map(|&x| f(x)).collect());
-        }
-    }
-    xs.iter().map(|&x| f(x)).collect()
-}
 
 // ---------------------------------------------------------------------------
 // Machine-word arithmetic

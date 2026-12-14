@@ -1,12 +1,13 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 9 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 10 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs; so do the methods of the stream
 //! objects of version 8, each of which keeps its state behind a lock. The operator
-//! functions of version 9 first read the elements of their list, tuple or range
-//! arguments, which needs the GIL. Kernel errors become Python exceptions: allocation
-//! failures and integers above the size limit `MemoryError`, out-of-domain arguments
-//! `ValueError`, divisions by zero `ZeroDivisionError`.
+//! functions of version 9 and the analyzer functions of version 10 first read the
+//! elements of their list, tuple or range arguments, which needs the GIL. Kernel errors
+//! become Python exceptions: allocation failures and integers above the size limit
+//! `MemoryError`, out-of-domain arguments `ValueError`, divisions by zero
+//! `ZeroDivisionError`.
 //!
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
 //! interval, decimal-prediction and transcendental functions check their own
@@ -26,8 +27,8 @@ use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::expansions::{self, Expansion};
 use ceexp_core::oppenheim::{self, Factor, Scheme};
 use ceexp_core::{
-    KernelError, algebraic, constants, digits, generators, laurent, operators, residue, rootchains,
-    sieve, transcendentals, zeta,
+    KernelError, algebraic, analyzers, constants, digits, generators, laurent, operators, residue,
+    rootchains, sieve, transcendentals, zeta,
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
@@ -37,7 +38,7 @@ use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 9;
+const CONTRACT_VERSION: u32 = 10;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -1594,6 +1595,31 @@ impl<'py> Elements<'py> {
             _ => a,
         })
     }
+
+    /// Where the element at `index` lies when it is an `int`, for `detect_patterns`,
+    /// which skips the elements below 1; None for an element that is not an `int`.
+    fn radicand_at(&self, index: usize) -> PyResult<Option<Radicand>> {
+        Ok(match self.item(index) {
+            None => None,
+            Some(Item::Int(value)) if value < 1 => Some(Radicand::BelowOne),
+            Some(Item::Int(value)) => {
+                Some(u64::try_from(value).map_or(Radicand::Above, Radicand::Value))
+            }
+            Some(Item::Object(obj)) => match exact_int(&obj) {
+                None => None,
+                // An i64 first: the 128-bit conversion is slow under the stable ABI.
+                Some(int) => Some(match int.extract::<i64>() {
+                    Ok(value) if value < 1 => Radicand::BelowOne,
+                    Ok(value) => Radicand::Value(value.unsigned_abs()),
+                    Err(_) => match int.extract::<u64>() {
+                        Ok(value) => Radicand::Value(value),
+                        Err(_) if int.lt(0)? => Radicand::BelowOne,
+                        Err(_) => Radicand::Above,
+                    },
+                }),
+            },
+        })
+    }
 }
 
 /// An element of [`Elements`].
@@ -1602,6 +1628,16 @@ enum Item<'py> {
     Object(Bound<'py, PyAny>),
     /// An element of a range.
     Int(i128),
+}
+
+/// Where an `int` element lies for the radicals of `detect_patterns`.
+enum Radicand {
+    /// Below 1: `detect_patterns` skips it.
+    BelowOne,
+    /// In `[1, 2**64 - 1]`.
+    Value(u64),
+    /// Past `2**64 - 1`: the Python code computes its radical.
+    Above,
 }
 
 /// `obj` when it is an `int`, not an instance of a subclass such as `bool`.
@@ -1966,6 +2002,76 @@ fn radical_embed_digits(py: Python<'_>, n: u64, base: u64, min_primes: u64) -> P
         .map_err(to_py_err)
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 10: analyzers
+// ---------------------------------------------------------------------------
+
+/// The radicals of `detect_patterns` over the elements of the list, tuple or range
+/// `seq` from index `start` on, at most `count` of them: `rad(n)` for each `int` `n` in
+/// `[1, 2**64 - 1]`, nothing for an `int` below 1. Stops before the first element that
+/// is not an `int`, or is an `int` past `2**64 - 1`, and returns the radicals with the
+/// number of elements read; long windows run on the rayon thread pool.
+#[pyfunction]
+#[pyo3(signature = (seq, start, count, /))]
+fn pattern_radicals(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    start: usize,
+    count: usize,
+) -> PyResult<(Vec<u64>, usize)> {
+    let elements = Elements::of(seq)?;
+    let end = start.saturating_add(count).min(elements.len());
+    let mut values = Vec::new();
+    values
+        .try_reserve(end.saturating_sub(start))
+        .map_err(|_| to_py_err(KernelError::Alloc))?;
+    let mut index = start;
+    while index < end {
+        match elements.radicand_at(index)? {
+            Some(Radicand::BelowOne) => {}
+            Some(Radicand::Value(n)) => values.push(n),
+            Some(Radicand::Above) | None => break,
+        }
+        index += 1;
+    }
+    let radicals = py
+        .detach(|| operators::rad_batch(&values))
+        .map_err(to_py_err)?;
+    Ok((radicals, index.saturating_sub(start)))
+}
+
+// The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
+// residuo modular)).
+
+/// `(extinctions, fermat_fixed, num, den)` of `analyze_modular_thermometer(seq,
+/// base=base)`: over the elements `n` of the list, tuple or range `seq`, the number of
+/// `n` with `base**n % n == 0`, the number with `base**n % n == base % n`, and the
+/// unreduced numerator and denominator of the sum of `(base**n % n) / n` over the
+/// others. Refuses a sequence with an element that is not an `int` in
+/// `[1, 2**64 - 1]`.
+#[pyfunction]
+#[pyo3(signature = (seq, base, /))]
+fn modular_thermometer(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    base: u64,
+) -> PyResult<(u64, u64, BigInt, BigInt)> {
+    let elements = Elements::of(seq)?;
+    let (ns, stopped) = read_u64s(&elements, 0, elements.len(), 1)?;
+    if stopped {
+        return Err(to_py_err(operators::UNSUPPORTED));
+    }
+    let stats = py
+        .detach(|| analyzers::modular_thermometer(&ns, base))
+        .map_err(to_py_err)?;
+    Ok((
+        stats.extinctions,
+        stats.fermat_fixed,
+        BigInt(stats.num),
+        BigInt(stats.den),
+    ))
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -2079,5 +2185,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hex_combine_digits, m)?)?;
     m.add_function(wrap_pyfunction!(staircase_digits, m)?)?;
     m.add_function(wrap_pyfunction!(radical_embed_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(pattern_radicals, m)?)?;
+    m.add_function(wrap_pyfunction!(modular_thermometer, m)?)?;
     Ok(())
 }

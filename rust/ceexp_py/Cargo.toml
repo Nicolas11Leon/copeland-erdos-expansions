@@ -15,7 +15,8 @@ crate-type = ["cdylib"]
 
 [features]
 default = ["parallel"]
-# Forwards the "parallel" feature of ceexp_core (rayon batches, contract version 9).
+# Forwards the "parallel" feature of ceexp_core (rayon batches and sums, contract
+# versions 9 and 10).
 parallel = ["ceexp_core/parallel"]
 
 [dependencies]

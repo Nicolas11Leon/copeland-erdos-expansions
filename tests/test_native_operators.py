@@ -91,7 +91,7 @@ class TestNativeOperators(unittest.TestCase):
         cls.native = _native()
 
     def test_contract_9_functions_exist(self) -> None:
-        self.assertEqual(self.native.CONTRACT_VERSION, 9)
+        self.assertEqual(self.native.CONTRACT_VERSION, _backend.NATIVE_CONTRACT)
         for name in KERNELS:
             self.assertTrue(callable(getattr(self.native, name)), name)
 

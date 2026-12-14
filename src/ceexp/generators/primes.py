@@ -28,7 +28,7 @@ __all__ = [
 # Default segment size (65,536 odds = 131,072 integers per block; fits in L1/L2 cache).
 _DEFAULT_SEGMENT_SIZE = 1 << 16
 
-# The Rust streams of ceexp-core (contract version 9) yield the primes and the k-almost
+# The Rust streams of ceexp-core (contract version 10) yield the primes and the k-almost
 # primes (2 <= k <= 63) of this module, a batch at a time, when the Rust backend is
 # active and the limit is None or an int up to 2**64 - 1 from 3 for the primes, 6 for
 # the semiprimes and the first term, 2**k, for the other k-almost primes (below these

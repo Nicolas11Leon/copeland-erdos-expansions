@@ -22,7 +22,7 @@ __all__ = [
 
 _DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-# The Rust kernels of ceexp-core (contract version 9) write the digits of an int in a
+# The Rust kernels of ceexp-core (contract version 10) write the digits of an int in a
 # base other than 10; base 10 keeps str(), with its limit on the number of digits. For
 # fewer than FORMAT_NATIVE_MIN_DIGITS digits the loop below takes no more time than the
 # call, in every base (contract version 9, Speed).

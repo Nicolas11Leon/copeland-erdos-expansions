@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod algebraic;
+pub mod analyzers;
 pub mod bigint;
 pub mod bin_interval;
 pub mod constants;
@@ -27,6 +28,7 @@ pub mod rootchains;
 #[cfg(test)]
 mod series_oracle;
 pub mod sieve;
+pub mod threads;
 pub mod transcendentals;
 pub mod zeta;
 

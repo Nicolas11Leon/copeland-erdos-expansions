@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 9
+# Native Kernels Contract (`ceexp-core`), Version 10
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260 and #261 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261 and #262 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -31,7 +31,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 5. **Same objects.** A kernel returns the Python type and value of the pure-Python path: `list[int]` directly, or `bytes` that the wrapper turns into a list of digit values with `list(...)`, or `str`. The interval functions of versions 2 to 4 exchange tuples instead of objects (see below), and the wrappers rebuild the `BinInterval`, `Fraction` and `DecimalPrediction` objects. The streams of version 8 are native objects whose methods return lists or tuples of these types, and the wrappers yield their items.
 6. **Exactness.**
    - No floating-point value ever reaches a result. A float may only size a buffer, as the `primes_up_to` capacity hint does; such code must say so in a comment.
-   - Kernels keep no global state that a result depends on. The one global object, the thread pool of version 9, only decides where a batch runs.
+   - Kernels keep no global state that a result depends on. The one global object, the thread pool of version 9, only decides where a batch or a sum runs.
 
 ## Contract Version 1
 
@@ -1027,12 +1027,131 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 - `pad_func` with an arbitrary gap function, which calls Python before every term; `interleave`, `diag_add` and `diag_mul`, whose one Python operation per term costs less than a call; and `engel_dual_fraction` and `engel_dual_digits`, which add `Fraction`s.
 - The `Fraction` of `normalized_residue_fraction`, the subtraction of `mobius_teichmuller_antiseq`, the iterables other than exact lists, tuples and ranges, which are read one term at a time, and the terms at which a window stops.
 
+## Contract Version 10
+
+Version 10 adds Rust twins of the loops of `ceexp.analyzers`: the power residues, the two counts and the exact sum of fractions of `analyze_modular_thermometer`, and the radicals of `detect_patterns`. Long samples and windows run on the thread pool of version 9, which also sums the halves of long sums (Threads below). The seismograph and `ExperimentMatrix` need no new kernel. The measurements below come from `benchmarks/bench_native_analyzers.py`, on the machine of version 3.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `modular_thermometer(seq, base)` | the loop of `analyze_modular_thermometer` and its product tree `_pairwise_rational_sum` | `(extinctions, fermat_fixed, num, den)`: the number of terms `n` with `base^n mod n = 0`, the number with `base^n mod n = base mod n`, and the unreduced numerator and denominator of the sum of `(base^n mod n) / n` over the terms with a nonzero residue, `(0, 1)` when there is none |
+| `pattern_radicals(seq, start, count)` | `[_rad(a) for a in seq if a >= 1]` in `detect_patterns`, from the element at index `start` on, at most `count` elements | `(radicals, read)`: a `list[int]` of radicals, none for the `int`s below 1, and the number of elements read, which stops before the first element that is not an `int`, or is an `int` past `2^64 − 1` |
+
+The sequences are exactly a `list`, `tuple` or `range`, read as in version 9: under the GIL, which runs no Python code, before the kernel releases it. `modular_thermometer` reads every element and takes the `int`s from 1 to `2^64 − 1`, with a base from 0 to `2^64 − 1`; `pattern_radicals` takes every `int` up to `2^64 − 1`, skipping those below 1, with `start` and `count` from 0 to `2^64 − 1`.
+
+### Dispatch
+
+- **Thermometer.** After its own checks, which still come first (`base ≥ 1`, then a non-empty `seq`), `analyze_modular_thermometer` forwards an exact `list`, `tuple` or `range` of at least `THERMOMETER_NATIVE_MIN = 8` elements with an `int` base up to `2^64 − 1`. The kernel reads the whole sequence before it computes anything, and refuses the call if an element lies outside 1 to `2^64 − 1`: the Python loop then runs from the start, and raises its error at that element or computes the residues past 64 bits.
+- **Exact sum.** Without reduction, `a/b + c/d = (ad + cb)/(bd)` gives every product tree over the fractions `r_i / n_i` the same pair `(Σ_i r_i Π_{j≠i} n_j, Π_i n_i)`, whatever its shape. `_pairwise_rational_sum` joins adjacent pairs level by level; the kernel sums runs of up to 8 pairs one after the other and joins halves, and returns the same pair. The report is therefore equal field by field, `_sum_num` and `_sum_den` included, and so are `mean_normalized_exact`, `mean_normalized` and `extinction_rate`.
+- **Radicals.** `detect_patterns` reads an exact `list`, `tuple` or `range` of at least `RADICALS_NATIVE_MIN = 8` elements in windows of up to 65,536 elements. A window stops before an element that is not an `int`, or an `int` past `2^64 − 1`: Python computes its radical, or raises the exception of `a >= 1` or of the division, as the loop does, and the next window starts after it, with the length of the list read again. The Python code that runs for such an element (a comparison defined by the caller) may change the list; the next window reads it as the Python loop would. Every other iterable, and a shorter sequence, is read one element at a time, and each `int` from `RAD_NATIVE_MIN = 2^7` to `2^64 − 1` goes to the scalar `rad` of version 9.
+- **Seismograph and matrix.** Unchanged in Python: `analyze_digits_seismograph` (by default the Engel, continued-fraction and Pierce expansions) and the cells of `ExperimentMatrix` (Engel and continued fraction) certify their expansions with the kernels of version 5, through `certify_decimal_maps`. The float64 Engel divergence, the JSON payloads, their SHA-256 digests and the cache keyed by them, the Markdown and LaTeX exports, and the process pool of `workers > 1` stay in Python, and give the same bytes on every backend.
+
+No code of the caller runs between the reading of a sequence and the computation of its values, so the analyzers return exactly what the Python code of `v2.5.0` returns: unlike the lazy operators of version 9, they have no difference.
+
+There is no `gmpy2` threshold: the analyzers do not use `gmpy2`, so `auto` forwards wherever the explicit `rust` backend does. The thresholds come from one-off timings of the Python code of `v2.5.0` against the kernels, both called as `ceexp` calls them (best of nine, the paths in alternation), on 1 to 64 elements. Over 1 to 4 small terms, the Python thermometer took 1.83 to 2.29 µs and the kernel 2.23 to 2.38 µs; at 8 terms the kernel was faster (2.82 against 3.65 µs), and on terms near 2^40 from 2 terms on (3.93 against 7.18 µs). The Python loop of `detect_patterns` took 1.55 to 2.27 µs over 1 to 4 small integers, and a window 2.39 to 2.71 µs; at 8 elements the window was about as fast (3.14 against 3.26 µs), at 16 faster (3.88 against 5.65 µs), and near 2^20 faster at every length (2.86 against 10.22 µs at 2 elements). A window over elements that are all below 1, which the loop only skips, costs 0.8 to 0.9 µs more at every length measured (2.11 to 2.75 µs against 1.24 to 1.99 µs over 1 to 64 zeros).
+
+### Threads
+
+The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then forms its three products in parallel; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread.
+
+The two constants come from one-off timings of the kernel alone (best of seven batches of about 0.1 s) on 1,000 to 100,000 small terms and on 2,000 and 10,000 terms near 2^63. On one thread, leaves of 4 to 128 pairs took from 0.194 ms (8 pairs) to 0.260 ms (128 pairs) on 1,000 small terms, and 4.50 ms (8 pairs) against 4.82 ms (32 pairs) on 10,000; near 2^63 the leaf size changed the time by less than 5 %. On 8 threads, splitting from 256 pairs took 1.65 to 1.68 ms on 2,000 terms near 2^63, against 2.03 to 2.07 ms from 1,024 pairs and 3.3 ms from 4,096 (with leaves of 32 pairs), and 0.288 to 0.289 ms on 2,000 small terms, against 0.337 to 0.342 ms from 1,024 pairs; on 10,000 and 100,000 terms the split changed nothing beyond the noise of the timings, which varied by up to 9 % between two runs of the same settings. Splitting from 128 pairs took about 8 % less time on 1,000 small terms (0.167 to 0.168 against 0.180 to 0.182 ms) and gained nothing elsewhere, while each split costs a few microseconds on one thread: from 256 pairs, one thread took at most 6 % longer than from 1,024 (0.206 against 0.194 ms on 1,000 small terms).
+
+### Speed
+
+Best of three rounds, the paths in alternation (first command in the benchmark's docstring); the two tables of the shortest calls are the best of seven (third command), and the last table repeats the rows on one thread (second command). Each row calls a public function as a program would, conversions included. The Rust column uses the explicit `rust` backend, which is also what `auto` runs here, with the thread pool on the 8 threads of the machine. The analyzers do not use `gmpy2`, so the `gmpy2` backend runs the Python code and has no column. Every path returned the same values.
+
+**Modular thermometer** (`ceexp.analyzers.modular_stats`), with the thread pool on 8 threads:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `analyze_modular_thermometer(range(1, N + 1))` | N = 1,000 | 195 µs | 3.97× |
+| `analyze_modular_thermometer(range(1, N + 1))` | N = 10,000 | 1.61 ms | 11.92× |
+| `analyze_modular_thermometer(range(1, N + 1))` | N = 100,000 | 33.2 ms | 22.35× |
+| `analyze_modular_thermometer(primes)` | 20,000 primes | 5.8 ms | 13.54× |
+| `analyze_modular_thermometer(xs, base=10)` | 10,000 terms near 2**40 | 7.26 ms | 17.37× |
+| `analyze_modular_thermometer(xs, base=10)` | 2,000 terms near 2**63 | 1.69 ms | 19.57× |
+
+**Radical plateaus** (`ceexp.analyzers.pattern_finder`), with the thread pool on 8 threads:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `detect_patterns(range(1, N + 1))` | N = 1,000 | 141 µs | 5.38× |
+| `detect_patterns(range(1, N + 1))` | N = 10,000 | 982 µs | 13.03× |
+| `detect_patterns(range(1, N + 1))` | N = 100,000 | 10.1 ms | 24.86× |
+| `detect_patterns(xs)` | 1,000 terms near 2**34 | 6.9 ms | 125.34× |
+| `detect_patterns(xs)` | 200 terms near 10**12 | 2.66 ms | 470.35× |
+
+**Seismograph and experiment matrix** (`ceexp.analyzers.seismograph`, `ceexp.engine`), whose certified expansions forward to the kernels of version 5: the first digits of the Champernowne constant, and a matrix of two families (2,000 primes and the integers up to 2,000) and two operators (`concat_digits` and `pad_const`, cut at 3,000 digits):
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `analyze_digits_seismograph(digits)` | 1,000 digits | 490 µs | 1.28× |
+| `analyze_digits_seismograph(digits)` | 10,000 digits | 3.31 ms | 2.43× |
+| `ExperimentMatrix(...).run(workers=1)` | 2 × 2 cells, 3,000 digits | 5.24 ms | 1.90× |
+
+**Shortest calls** (best of seven rounds): the analyzers at their thresholds, and a window over elements that are all below 1:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `analyze_modular_thermometer(xs)` | 8 terms | 2.91 µs | 1.30× |
+| `analyze_modular_thermometer(xs)` | 8 terms near 2**40 | 11.4 µs | 2.86× |
+| `detect_patterns(xs)` | 8 terms | 2.97 µs | 1.14× |
+| `detect_patterns(xs)` | 8 zeros | 1.98 µs | 0.70× |
+
+**Under the thresholds, not forwarded** (best of seven rounds). `ceexp` runs these calls in Python; the Rust column lowers the thresholds to zero, so that the analyzers call the kernels:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `analyze_modular_thermometer(xs)` | 1 term | 2.31 µs | 0.83× |
+| `analyze_modular_thermometer(xs)` | 7 terms | 2.86 µs | 1.27× |
+| `detect_patterns(xs)` | 1 term | 2.21 µs | 0.71× |
+| `detect_patterns(xs)` | 7 terms | 2.84 µs | 1.06× |
+| `detect_patterns(xs)` | 7 zeros | 1.95 µs | 0.71× |
+
+**Threads**: the rows above on one thread (`RAYON_NUM_THREADS=1`, second command, with `--part patterns` for the radicals) and on 8. The residues and windows of 1,000 terms stay below `PARALLEL_MIN`, while the sum of 1,000 residues already splits its halves:
+
+| Call | Size | 1 thread | 8 threads | 1 thread / 8 threads |
+| :--- | :--- | ---: | ---: | ---: |
+| `analyze_modular_thermometer(range(1, N + 1))` | N = 1,000 | 221 µs | 195 µs | 1.13× |
+| `analyze_modular_thermometer(range(1, N + 1))` | N = 10,000 | 4.49 ms | 1.61 ms | 2.79× |
+| `analyze_modular_thermometer(range(1, N + 1))` | N = 100,000 | 122 ms | 33.2 ms | 3.67× |
+| `analyze_modular_thermometer(primes)` | 20,000 primes | 17.6 ms | 5.8 ms | 3.03× |
+| `analyze_modular_thermometer(xs, base=10)` | 10,000 terms near 2**40 | 26.7 ms | 7.26 ms | 3.68× |
+| `analyze_modular_thermometer(xs, base=10)` | 2,000 terms near 2**63 | 6.4 ms | 1.69 ms | 3.79× |
+| `detect_patterns(range(1, N + 1))` | N = 1,000 | 139 µs | 141 µs | 0.99× |
+| `detect_patterns(range(1, N + 1))` | N = 10,000 | 1.7 ms | 982 µs | 1.73× |
+| `detect_patterns(range(1, N + 1))` | N = 100,000 | 30.2 ms | 10.1 ms | 2.99× |
+| `detect_patterns(xs)` | 1,000 terms near 2**34 | 6.85 ms | 6.9 ms | 0.99× |
+| `detect_patterns(xs)` | 200 terms near 10**12 | 2.65 ms | 2.66 ms | 1.00× |
+
+### Algorithms
+
+- **Power residues.** Those of version 9 (`power_residue_batch`): square and multiply, with a 64-bit product below 2^32 and a 128-bit product above.
+- **Exact sum.** A product tree over `Int`: leaves of up to 8 pairs summed one after the other (`num ← num · n + den · r`, `den ← den · n`), and joins `(n1 · d2 + n2 · d1, d1 · d2)`. The products of `dashu-int` use schoolbook, Karatsuba, Toom-3 and Toom-4 multiplication and, past 4,000 words on 64-bit targets, a number-theoretic transform; CPython multiplies with Karatsuba at most.
+- **Radicals.** Those of version 9 (`rad_batch`): trial division by the primes below 256, then Miller–Rabin and Pollard's rho with Brent's cycle detection for the cofactor. Python divides by every odd number up to the square root, so the gain grows with the size of the terms.
+
+### Refusals
+
+A function raises `ValueError`, `OverflowError`, `TypeError` or `MemoryError`, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Outside the domain.** A sequence that is not exactly a `list`, `tuple` or `range`, or, for `modular_thermometer`, an element that is not an `int` from 1 to `2^64 − 1` (`ValueError` in both cases). `pattern_radicals` refuses no element: its windows stop before those it does not take.
+2. **Range.** A base, `start` or `count` that is not an `int` or lies outside 0 to `2^64 − 1` (`OverflowError`, `TypeError`), or a range whose start or step passes 128 bits, or whose length passes `isize::MAX` (`OverflowError`).
+3. **Size.** An exact sum of more than `MAX_BITS` bits, or a sample that does not fit in memory (`MemoryError`).
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`, its exception messages included.
+
+### What Stays in Python
+
+- The argument checks and error messages of both analyzers, their reports (`ModularThermometerReport`, `PatternFindings`) and the lazy reduction of `mean_normalized_exact`; the giant continued-fraction quotients and constant Engel runs of `detect_patterns`, and `_find_runs`.
+- The terms past 64 bits, the elements at which a radical window stops, and the iterables other than exact lists, tuples and ranges.
+- `analyze_digits_seismograph` and `ExperimentMatrix`, whose certified expansions run on the kernels of version 5: the float64 Engel divergence, the JSON payloads, the SHA-256 digests and cache, the Markdown and LaTeX exports and the process pool.
+- `ceexp.analyzers.dynamics` and `ceexp.analyzers.analytic`, which #262 does not list: `root_carry_locking_stats` spends its time in `math.isqrt`, which CPython already runs in C, while `sigma_delta_variance` and the bisection of `analyze_borwein_staircase` compute in float64, with the `sum` of CPython, compensated from 3.12 on and plain in 3.11, and the `exp` and `log` of the C library, which a kernel would have to reproduce bit for bit on each version.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py`, `tests/test_native_zeta.py`, `tests/test_native_generators.py` and `tests/test_native_operators.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py`, `tests/test_native_zeta.py`, `tests/test_native_generators.py`, `tests/test_native_operators.py` and `tests/test_native_analyzers.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
 3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees, and the terms and digests of expansion certificates.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
@@ -1050,7 +1169,7 @@ A kernel is merged only when all of the following hold:
 | #259 (R3.3) | `zeta.py` | `decimal.rs` (the `decimal` arithmetic that `ceexp.zeta` uses, with correctly rounded `ln` and `exp`) and `zeta.rs` (Bernoulli numbers by tangent numbers, powers, direct sums, Euler–Maclaurin attempts and the direct path): contract version 7 |
 | #260 (R4.1) | `generators/` | `generators.rs`: streams of primes (over `sieve.rs`), k-almost primes, records of τ and τ_r and linear recurrences, and the decimal levels: contract version 8. Recurrences are not forwarded |
 | #261 (R4.2) | `operators/` | `operators.rs`: radicals, modular power residues, digits in a base and their windows over lists, tuples and ranges (on a `rayon` thread pool when long), and the digit builders: contract version 9. `pad_func` with an arbitrary gap function, `interleave`, `diag_add`, `diag_mul` and the Engel duals are not forwarded |
-| #262 (R5.1) | `analyzers/` | heavy analyzer kernels behind `ExperimentMatrix` |
+| #262 (R5.1) | `analyzers/` | `analyzers.rs`: the residues, counts and exact sum of the modular thermometer, and the radical windows of `detect_patterns`, with the thread pool of version 9 moved to `threads.rs`: contract version 10. The seismograph and `ExperimentMatrix` certify with the kernels of version 5; `dynamics.py` and `analytic.py` are not forwarded |
 | #263 (R5.2) | all ported kernels | `proptest`, Hypothesis and differential fuzzing |
 | #264 (R5.3) | packaging | wheels for Linux, macOS, Windows and WASM; PyPI; release gate `v4.0.0` |
 
@@ -1067,3 +1186,5 @@ Version 7 is classical: tangent and Bernoulli numbers, the Euler–Maclaurin for
 Version 8 implements no object of the registry. Three of its sequences carry a colloquial name of the author that the registry does not list, only the internal glossary (§12 of [`docs/plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md`](../plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md)) and, for the first, the internal note of `ceexp.generators.rings`: the irreducibles of Z[1/b] and of the bounded decimal levels `D_k`, the highly composite numbers coprime to `b`, and the records of τ_2. At the author's request, their kernels (`PrimeStream` and `prime_stream`, `decimal_level_irreducibles`, `RecordStream` and `record_stream`) and their Python functions carry that name in a source comment (`//` and `#`), in the registry format. The rest is classical: segmented sieves, almost primes, the highly composite numbers themselves, and linear recurrences.
 
 Version 9 computes three objects of the author. `power_residue` and `power_residue_batch` in `operators.rs` compute `f_b(n) = b^n mod n`, the numerator of `N_b(n)` in the modular residue operator family (#3), and carry its registry name in a `//` comment, as the Python helper of `ceexp.operators.modular` does in a `#` comment. The positional zero-padding operators M1, M2 and CrossPad, and the carry-free radical embedding Φ_b, carry a colloquial name of the author that the registry does not list, only the internal glossary (§12 of [`docs/plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md`](../plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md)). At the author's request, their kernels (`pad_digits` and `radical_embed_digits` in `operators.rs`), their bindings and their Python functions carry that name in a source comment (`//` and `#`), in the registry format. The rest is classical: radicals, Pollard's rho with Brent's cycle detection, the Miller–Rabin test, modular exponentiation, radix conversion and the sieve. The staircase digits and `hex_combine` carry no name.
+
+Version 10 computes one object of the author. `modular_thermometer` in `analyzers.rs` computes `f_b(n) = b^n mod n` over a sample, the numerator of `N_b(n)` in the modular residue operator family (#3), with its extinctions and Fermat fixed points, and carries its registry name in a `//` comment, as its binding and `analyze_modular_thermometer` in `ceexp.analyzers.modular_stats` (in a `#` comment) do. The rest is classical: radicals and the exact sum of fractions over a product tree. `pattern_radicals` and `threads.rs` carry no name.
