@@ -1,4 +1,4 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 6, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 7, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
@@ -10,7 +10,8 @@ for the schemes built from 1, a, a - 1 and a + 1; with ``gmpy2`` installed, the
 ``auto`` backend keeps ``gmpy2`` above measured sizes. Contract version 6 adds the
 residues of ``ceexp.residue``, the root chains of ``ceexp.experimental.rootchains``, the
 Laurent-series loops of ``ceexp.laurent`` and the polynomial kernels of
-``ceexp.algebraic``. These tests check which calls
+``ceexp.algebraic``; contract version 7 adds the Euler--Maclaurin attempts, the direct
+path and the Bernoulli numbers of ``ceexp.zeta``. These tests check which calls
 are forwarded, that every forwarded call returns what the pure-Python reference
 returns and raises what it raises (type and message), and that ``NLPReal`` gives the
 same digits with and without the Rust kernels. The reference always runs under
@@ -19,6 +20,7 @@ same digits with and without the Rust kernels. The reference always runs under
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import unittest
 from collections.abc import Callable, Collection
@@ -33,6 +35,7 @@ from ceexp import expansions as ex
 from ceexp import laurent as la
 from ceexp import oppenheim as opp
 from ceexp import residue as rs
+from ceexp import zeta as zt
 from ceexp.compute import NLPReal, atan, cos, e, exp, ln, ln2, nth_root, pi, sin, sqrt, tan
 from ceexp.compute import constants as const
 from ceexp.compute import decimal_predict as dp
@@ -972,6 +975,89 @@ class TestContract6Parity(DispatchCase):
             wilkinson = wilkinson * al.IntPolynomial([-k, 7])
         self.check(al.isolate_roots, wilkinson)
         self.check(al.sturm_sequence, wilkinson + 1)
+
+
+
+# -- contract version 7: Riemann zeta enclosures ------------------------------------
+
+
+CONTRACT7_KERNELS = frozenset(
+    {"zeta_bernoulli_even", "zeta_power_endpoints", "zeta_direct_path", "zeta_euler_maclaurin"}
+)
+
+
+def _zeta_endpoints(s: Any, digits: int, **kwargs: Any) -> tuple[Any, ...]:
+    """``decimal_zeta_interval`` with its endpoints as ``Decimal.as_tuple()``: the paths
+    must agree exponent for exponent, not only in value."""
+    iv = zt.decimal_zeta_interval(s, digits, **kwargs)
+    return iv.lo.as_tuple(), iv.hi.as_tuple(), iv.prec
+
+
+@RUST_ONLY
+class TestContract7Dispatch(DispatchCase):
+    def setUp(self) -> None:
+        # A Bernoulli number that an earlier test fetched would not reach the kernel again.
+        zt._NATIVE_BERNOULLI.clear()
+
+    def test_zeta_paths_forward(self) -> None:
+        # One Euler--Maclaurin attempt on each side of the pole, the direct path for
+        # moderately large s, and the Bernoulli numbers of the exact values zeta(-n).
+        self.assertEqual(self.check(_zeta_endpoints, 2, 30), ["zeta_euler_maclaurin"])
+        self.assertEqual(self.check(_zeta_endpoints, Fraction(-7, 2), 30), ["zeta_euler_maclaurin"])
+        self.assertEqual(self.check(_zeta_endpoints, 40, 30), ["zeta_direct_path"])
+        self.assertEqual(self.check(zt.zeta_interval, -7, 30), ["zeta_bernoulli_even"])
+        # Once returned, B_8 is looked up in Python.
+        self.assertEqual(self.check(zt.zeta_interval, -7, 30), [])
+        self.assertEqual(self.check(zt.decimal_zeta_interval, -7, 30), [])
+        # Very large s needs no kernel: [1, 1 + 10^-digits] encloses zeta(s).
+        self.assertEqual(self.check(_zeta_endpoints, 200, 30), [])
+
+    def test_failed_attempts_keep_the_python_error(self) -> None:
+        for s, digits, n_cut, m_terms in ((2, 30, 3, 2), (Fraction(-7, 2), 30, 2, 1), (2, 10, 50, 1), (2, 60, 3, 64)):
+            calls, outcome = self.compare(_zeta_endpoints, s, digits, n_cut=n_cut, m_terms=m_terms)
+            self.assertEqual(outcome[0], "error", (s, digits, n_cut, m_terms))
+            self.assertEqual(calls, ["zeta_euler_maclaurin"], (s, digits, n_cut, m_terms))
+
+    def test_refusing_kernels_leave_the_python_result(self) -> None:
+        cases: list[tuple[Any, ...]] = [
+            (_zeta_endpoints, 2, 30),
+            (_zeta_endpoints, Fraction(2, 3), 40),
+            (_zeta_endpoints, 40, 30),
+            (zt.zeta_interval, -9, 20),
+            (functools.partial(_zeta_endpoints, n_cut=3, m_terms=2), 2, 30),
+        ]
+        for fn, *args in cases:
+            with _backend.force_stdlib():
+                expected = _outcome(fn, *args)
+            with _backend.force_backend("rust"):
+                refusing = _Refusing(_backend.native(), CONTRACT7_KERNELS)
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    got = _outcome(fn, *args)
+            self.assertEqual(got, expected, f"{getattr(fn, '__name__', fn)}{_brief(args)}")
+
+    def test_auto_forwards_at_every_size(self) -> None:
+        # No threshold: the kernels were faster than gmpy2 on every call measured.
+        cases: list[tuple[Callable[..., Any], tuple[Any, ...], str]] = [
+            (_zeta_endpoints, (2, 1_000), "zeta_euler_maclaurin"),
+            (_zeta_endpoints, (Fraction(2, 31), 200), "zeta_euler_maclaurin"),
+            (_zeta_endpoints, (Fraction(161, 2), 100), "zeta_direct_path"),
+            (zt.zeta_interval, (-199, 30), "zeta_bernoulli_even"),
+        ]
+        for fn, args, kernel in cases:
+            self.assertEqual(_calls_under("auto", fn, *args), [kernel], f"{kernel}{_brief(args)}")
+            if _backend.HAS_GMPY2:
+                self.assertEqual(_calls_under("gmpy2", fn, *args), [], f"{kernel}{_brief(args)} on gmpy2")
+
+    def test_parity_on_larger_inputs(self) -> None:
+        for s, digits in (
+            (Fraction(3, 2), 300),
+            (Fraction(2, 31), 80),
+            (1 + Fraction(1, 10**6), 60),
+            (Fraction(-21, 2), 50),
+            (Fraction(9, 4), 400),
+            (Fraction(81, 2), 60),
+        ):
+            self.check(_zeta_endpoints, s, digits)
 
 
 if HAS_HYPOTHESIS:

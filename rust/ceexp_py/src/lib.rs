@@ -1,6 +1,6 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 6 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 7 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs. Kernel errors become Python
 //! exceptions: allocation failures and integers above the size limit `MemoryError`,
 //! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
@@ -17,12 +17,14 @@
 
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
+use ceexp_core::decimal::{Dec, Decimals, Round};
 use ceexp_core::decimal_predict::{self, Prediction};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::expansions::{self, Expansion};
 use ceexp_core::oppenheim::{self, Factor, Scheme};
 use ceexp_core::{
-    KernelError, algebraic, constants, digits, laurent, residue, rootchains, sieve, transcendentals,
+    KernelError, algebraic, constants, digits, laurent, residue, rootchains, sieve,
+    transcendentals, zeta,
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
@@ -30,7 +32,7 @@ use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 6;
+const CONTRACT_VERSION: u32 = 7;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -1199,6 +1201,166 @@ fn root_bisect(
     .map_err(to_py_err)
 }
 
+// Contract version 7: Riemann zeta enclosures (ceexp.zeta)
+
+/// `B_{2k}` as `(numerator, denominator)`, as `ceexp.zeta._bernoulli_even`.
+#[pyfunction]
+#[pyo3(signature = (k, /))]
+fn zeta_bernoulli_even(py: Python<'_>, k: u64) -> PyResult<(BigInt, BigInt)> {
+    py.detach(|| zeta::bernoulli_even(k))
+        .map(|(num, den)| (BigInt(num), BigInt(den)))
+        .map_err(to_py_err)
+}
+
+/// Empties the Bernoulli table that the zeta kernels share.
+#[pyfunction]
+fn zeta_clear_cache() {
+    zeta::clear_cache();
+}
+
+/// The outward-rounded endpoints of `n^exp` at precision `prec`, as
+/// `ceexp.zeta._int_pow_rational_endpoints`, written `[-]<digits>E<exponent>`; `exp` is
+/// `(numerator, denominator)`.
+#[pyfunction]
+#[pyo3(signature = (n, exp, prec, /))]
+fn zeta_power_endpoints(
+    py: Python<'_>,
+    n: BigInt,
+    exp: PyRational,
+    prec: u64,
+) -> PyResult<(String, String)> {
+    py.detach(|| {
+        let mut dm = Decimals::new();
+        zeta::power_endpoints(&mut dm, &n.0, exp.0.numer(), exp.0.denom(), prec)
+    })
+    .map(|(lo, hi)| (lo.to_string(), hi.to_string()))
+    .map_err(to_py_err)
+}
+
+/// The direct path of `ceexp.zeta.decimal_zeta_interval` for `s > 1`, given as
+/// `(numerator, denominator)`: `(True, lo, hi)`, or `(False, "", "")` when Python goes on
+/// to Euler-Maclaurin.
+#[pyfunction]
+#[pyo3(signature = (s, digits, n_dir, prec, /))]
+fn zeta_direct_path(
+    py: Python<'_>,
+    s: PyRational,
+    digits: u64,
+    n_dir: u64,
+    prec: u64,
+) -> PyResult<(bool, String, String)> {
+    py.detach(|| {
+        let mut dm = Decimals::new();
+        zeta::direct_path(&mut dm, &s.0, digits, n_dir, prec)
+    })
+    .map(|out| match out {
+        Some(iv) => (true, iv.lo.to_string(), iv.hi.to_string()),
+        None => (false, String::new(), String::new()),
+    })
+    .map_err(to_py_err)
+}
+
+/// One Euler-Maclaurin attempt for `s = (numerator, denominator)`, as
+/// `ceexp.zeta._euler_maclaurin_zeta_once`: `(0, lo, hi)`
+/// for the enclosure, `(1, remainder, "")` or `(2, width, "")` when it exceeds
+/// `10^-digits`, `(3, "", "")` when the series turns and `(4, "", "")` when no term
+/// brackets the remainder.
+#[pyfunction]
+#[pyo3(signature = (s, digits, n_cut, m_limit, prec, /))]
+fn zeta_euler_maclaurin(
+    py: Python<'_>,
+    s: PyRational,
+    digits: u64,
+    n_cut: u64,
+    m_limit: u64,
+    prec: u64,
+) -> PyResult<(u8, String, String)> {
+    py.detach(|| {
+        let mut dm = Decimals::new();
+        zeta::euler_maclaurin(&mut dm, &s.0, digits, n_cut, m_limit, prec)
+    })
+    .map(|out| match out {
+        zeta::EmOutcome::Enclosure(iv) => (0, iv.lo.to_string(), iv.hi.to_string()),
+        zeta::EmOutcome::RemainderTooLarge(r) => (1, r.to_string(), String::new()),
+        zeta::EmOutcome::WidthTooLarge(w) => (2, w.to_string(), String::new()),
+        zeta::EmOutcome::Turned => (3, String::new(), String::new()),
+        zeta::EmOutcome::NoBracket => (4, String::new(), String::new()),
+    })
+    .map_err(to_py_err)
+}
+
+fn parse_decimal(text: &str) -> PyResult<Dec> {
+    Dec::parse(text).ok_or_else(|| PyValueError::new_err("expected [-]<digits>E<exponent>"))
+}
+
+/// `decimal.Context(prec=prec, rounding=rounding, Emin=MIN_EMIN, Emax=MAX_EMAX).<op>` on
+/// finite decimals written `[-]<digits>E<exponent>`, for the operations of `ceexp.zeta`:
+/// `add`, `subtract`, `multiply`, `divide`, `plus`, `scaleb` (`b` an integer), `next_minus`,
+/// `next_plus`, `ln` (`a` an integer `>= 2`), `exp` and `compare`. Unary operations ignore
+/// `b`.
+#[pyfunction]
+#[pyo3(signature = (op, a, b, prec, rounding, /))]
+fn decimal_operation(
+    py: Python<'_>,
+    op: &str,
+    a: &str,
+    b: &str,
+    prec: u64,
+    rounding: &str,
+) -> PyResult<String> {
+    let round =
+        Round::from_name(rounding).ok_or_else(|| PyValueError::new_err("unknown rounding mode"))?;
+    let x = parse_decimal(a)?;
+    let binary = matches!(
+        op,
+        "add" | "subtract" | "multiply" | "divide" | "scaleb" | "compare"
+    );
+    let y = if binary {
+        parse_decimal(b)?
+    } else {
+        Dec::zero()
+    };
+    let op = op.to_owned();
+    py.detach(move || {
+        let mut dm = Decimals::new();
+        match op.as_str() {
+            "add" => dm.add(&x, &y, prec, round),
+            "subtract" => dm.sub(&x, &y, prec, round),
+            "multiply" => dm.mul(&x, &y, prec, round),
+            "divide" => dm.div(&x, &y, prec, round),
+            "plus" => dm.plus(&x, prec, round),
+            "next_minus" => dm.next_minus(&x, prec),
+            "next_plus" => dm.next_plus(&x, prec),
+            "exp" => dm.exp(&x, prec),
+            "ln" => {
+                if x.exponent() != 0 || x.is_signed() {
+                    return Err(KernelError::InvalidArgument("ln expects an integer >= 2"));
+                }
+                dm.ln_int(x.coefficient(), prec)
+            }
+            "scaleb" => {
+                if y.exponent() != 0 {
+                    return Err(KernelError::InvalidArgument("scaleb expects an integer"));
+                }
+                let n = y.coefficient().to_i64().ok_or(KernelError::TooLarge)?;
+                dm.scaleb(&x, if y.is_signed() { -n } else { n }, prec, round)
+            }
+            "compare" => {
+                let order = dm.cmp(&x, &y)?;
+                let v = match order {
+                    core::cmp::Ordering::Less => -1i64,
+                    core::cmp::Ordering::Equal => 0,
+                    core::cmp::Ordering::Greater => 1,
+                };
+                dm.int(&Int::from(v))
+            }
+            _ => Err(KernelError::InvalidArgument("unknown decimal operation")),
+        }
+    })
+    .map(|d| d.to_string())
+    .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -1283,5 +1445,11 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(isolate_roots, m)?)?;
     m.add_function(wrap_pyfunction!(simplest_rational_between, m)?)?;
     m.add_function(wrap_pyfunction!(root_bisect, m)?)?;
+    m.add_function(wrap_pyfunction!(zeta_bernoulli_even, m)?)?;
+    m.add_function(wrap_pyfunction!(zeta_clear_cache, m)?)?;
+    m.add_function(wrap_pyfunction!(zeta_power_endpoints, m)?)?;
+    m.add_function(wrap_pyfunction!(zeta_direct_path, m)?)?;
+    m.add_function(wrap_pyfunction!(zeta_euler_maclaurin, m)?)?;
+    m.add_function(wrap_pyfunction!(decimal_operation, m)?)?;
     Ok(())
 }

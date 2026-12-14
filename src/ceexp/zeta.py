@@ -31,6 +31,7 @@ from decimal import (
     Decimal,
 )
 from fractions import Fraction
+from typing import Any
 
 from . import _backend
 from .certificate import ExpansionCertificate
@@ -74,6 +75,31 @@ _TANGENT_COLUMN: list[int] = []
 
 # Integers above this size reach Decimal through their decimal string (see _decimal_from_int).
 _DECIMAL_DIRECT_MAX_BITS = 2048
+
+# The Rust kernels of ceexp-core (contract version 7) run one Euler--Maclaurin attempt
+# (_euler_maclaurin_zeta_once, with the direct sum and the powers it needs), the direct
+# path of decimal_zeta_interval for moderately large s and the Bernoulli numbers of this
+# module when the Rust backend is active. They repeat the Decimal operations of this module
+# one by one and return the same endpoints, exponents included, as decimal strings;
+# rationals pass as (numerator, denominator) pairs. Python keeps the choice of the
+# parameters, the guards and the error messages. A kernel refuses what it cannot
+# reproduce, and the Python code then runs instead.
+
+# Outcomes of one Euler--Maclaurin attempt, numbered as the kernel reports them.
+_EM_ENCLOSURE = 0
+_EM_REMAINDER = 1
+_EM_WIDTH = 2
+_EM_TURNED = 3
+_EM_NO_BRACKET = 4
+
+# The Bernoulli kernel returns a normalized fraction. Python 3.12+ can build it without a
+# second gcd through this private constructor; elsewhere the public one gives the same value.
+_FROM_COPRIME: Any = getattr(Fraction, "_from_coprime_ints", None)
+
+# The Bernoulli numbers that the kernel has returned, by index. Converting a numerator to a
+# Python int takes longer than a lookup in _BERNOULLI_EVEN, so a repeated lookup is answered
+# here; the kernel computes each B_{2k} once, and the Python table stays untouched.
+_NATIVE_BERNOULLI: dict[int, Fraction] = {}
 
 __all__ = [
     "DecimalInterval",
@@ -139,8 +165,25 @@ def _ensure_bernoulli_even(max_k: int) -> list[Fraction]:
         return _BERNOULLI_EVEN
 
 
+def _fraction(num: int, den: int) -> Fraction:
+    """``Fraction(num, den)`` for coprime ``num`` and ``den > 0``."""
+    if _FROM_COPRIME is not None:
+        q: Fraction = _FROM_COPRIME(num, den)
+        return q
+    return Fraction(num, den)
+
+
 def _bernoulli_even(k: int) -> Fraction:
     """Return exact Bernoulli number ``B_{2k}`` for ``k >= 0``."""
+    if _backend.native() is not None:
+        known = _NATIVE_BERNOULLI.get(k)
+        if known is not None:
+            return known
+        native = _backend.call_native("zeta_bernoulli_even", k)
+        if native is not None:
+            value = _fraction(*native)
+            _NATIVE_BERNOULLI[k] = value
+            return value
     table = _ensure_bernoulli_even(k)
     return table[k]
 
@@ -165,7 +208,7 @@ def _decimal_from_int(n: int) -> Decimal:
 @functools.lru_cache(maxsize=4096)
 def _bernoulli_over_fact_decimal(k: int, prec: int) -> DecimalInterval:
     """Cached ``DecimalInterval`` for ``B_{2k} / (2k)!`` at precision ``prec``."""
-    b2k = _bernoulli_even(k)
+    b2k = _ensure_bernoulli_even(k)[k]
     ctx_lo, ctx_hi = _contexts(prec)
     num = _decimal_from_int(b2k.numerator)
     den = _decimal_from_int(b2k.denominator * math.factorial(2 * k))
@@ -756,6 +799,35 @@ def _direct_zeta_sum(
     return DecimalInterval(sum_lo, sum_hi, work_prec)
 
 
+def _em_failure(
+    status: int,
+    value: Decimal | None,
+    s: Fraction,
+    digits: int,
+    n_cut: int,
+    m_limit: int,
+) -> ValueError:
+    """The error of a failed Euler--Maclaurin attempt whose parameters the caller chose."""
+    if status == _EM_REMAINDER:
+        return ValueError(
+            f"zeta_interval remainder {value} exceeds 10^-{digits} "
+            f"for s={_short_frac_repr(s)}, n_cut={n_cut}, m_terms={m_limit}"
+        )
+    if status == _EM_WIDTH:
+        return ValueError(
+            f"zeta_interval enclosure width {value} exceeds 10^-{digits} "
+            f"for s={_short_frac_repr(s)}, n_cut={n_cut}, m_terms={m_limit}"
+        )
+    if status == _EM_TURNED:
+        return ValueError(
+            f"Euler-Maclaurin asymptotic series turned before reaching 10^-{digits} "
+            f"for s={_short_frac_repr(s)}, n_cut={n_cut}"
+        )
+    return ValueError(
+        f"Euler-Maclaurin did not reach bracketing condition for s={_short_frac_repr(s)}, m_terms={m_limit}"
+    )
+
+
 def _euler_maclaurin_zeta_once(
     s: Fraction,
     digits: int,
@@ -770,6 +842,17 @@ def _euler_maclaurin_zeta_once(
     Returns ``None`` when automatic mode needs a larger ``n_cut`` / ``work_prec``.
     Raises ``ValueError`` if ``strict_user_params`` is True and bounds fail.
     """
+    native = _backend.call_native(
+        "zeta_euler_maclaurin", (s.numerator, s.denominator), digits, n_cut, m_limit, work_prec
+    )
+    if native is not None:
+        status, first, second = native
+        if status == _EM_ENCLOSURE:
+            return DecimalInterval(Decimal(first), Decimal(second), work_prec)
+        if not strict_user_params:
+            return None
+        raise _em_failure(status, Decimal(first) if first else None, s, digits, n_cut, m_limit)
+
     ctx_lo, ctx_hi = _contexts(work_prec)
     eps_req = Decimal((0, (1,), -digits))
     eps_stop = Decimal((0, (1,), -(digits + 14)))
@@ -797,28 +880,20 @@ def _euler_maclaurin_zeta_once(
             if term_abs > eps_req:
                 if not strict_user_params:
                     return None
-                raise ValueError(
-                    f"zeta_interval remainder {term_abs} exceeds 10^-{digits} "
-                    f"for s={_short_frac_repr(s)}, n_cut={n_cut}, m_terms={m_limit}"
-                )
+                raise _em_failure(_EM_REMAINDER, term_abs, s, digits, n_cut, m_limit)
             rem_iv = DecimalInterval(min(_ZERO, term_iv.lo), max(_ZERO, term_iv.hi), work_prec)
             res = tot + rem_iv
-            if res.width() > eps_req:
+            width = res.width()
+            if width > eps_req:
                 if not strict_user_params:
                     return None
-                raise ValueError(
-                    f"zeta_interval enclosure width {res.width()} exceeds 10^-{digits} "
-                    f"for s={_short_frac_repr(s)}, n_cut={n_cut}, m_terms={m_limit}"
-                )
+                raise _em_failure(_EM_WIDTH, width, s, digits, n_cut, m_limit)
             return res
 
         if can_bracket and prev_term_abs is not None and term_abs > prev_term_abs:
             if not strict_user_params:
                 return None
-            raise ValueError(
-                f"Euler-Maclaurin asymptotic series turned before reaching 10^-{digits} "
-                f"for s={_short_frac_repr(s)}, n_cut={n_cut}"
-            )
+            raise _em_failure(_EM_TURNED, None, s, digits, n_cut, m_limit)
 
         tot = tot + term_iv
         if can_bracket:
@@ -828,9 +903,7 @@ def _euler_maclaurin_zeta_once(
 
     if not strict_user_params:  # pragma: no cover - defensive fallback
         return None
-    raise ValueError(
-        f"Euler-Maclaurin did not reach bracketing condition for s={_short_frac_repr(s)}, m_terms={m_limit}"
-    )
+    raise _em_failure(_EM_NO_BRACKET, None, s, digits, n_cut, m_limit)
 
 
 def _short_int_repr(n: int) -> str:
@@ -1004,14 +1077,24 @@ def decimal_zeta_interval(
             ctx16_hi = Context(prec=16, rounding=ROUND_CEILING, Emin=MIN_EMIN, Emax=MAX_EMAX)
             ratio_f = float(ctx16_hi.divide(Decimal(ratio.numerator), Decimal(ratio.denominator)))
             n_dir = min(64, max(3, math.ceil(10.0**ratio_f) + 2))
-            tot_dir = _direct_zeta_sum(s_frac, n_dir, work_prec, ctx_lo, ctx_hi)
-            n_lo, n_hi = _int_pow_rational_endpoints(n_dir, -s_frac, work_prec, ctx_lo, ctx_hi)
-            n_iv = DecimalInterval(n_lo, n_hi, work_prec)
-            tail_dir = n_iv * (Fraction(1) + Fraction(n_dir) / s_minus_1)
-            if tail_dir.hi <= eps_stop:
-                res_dir = tot_dir + DecimalInterval(_ZERO, tail_dir.hi, work_prec)
-                if res_dir.width() <= eps_req:
-                    return res_dir
+            native = _backend.call_native(
+                "zeta_direct_path", (s_frac.numerator, s_frac.denominator), d_req, n_dir, work_prec
+            )
+            if native is not None:
+                found, lo, hi = native
+                if found:
+                    return DecimalInterval(Decimal(lo), Decimal(hi), work_prec)
+            else:
+                tot_dir = _direct_zeta_sum(s_frac, n_dir, work_prec, ctx_lo, ctx_hi)
+                n_lo, n_hi = _int_pow_rational_endpoints(
+                    n_dir, -s_frac, work_prec, ctx_lo, ctx_hi
+                )
+                n_iv = DecimalInterval(n_lo, n_hi, work_prec)
+                tail_dir = n_iv * (Fraction(1) + Fraction(n_dir) / s_minus_1)
+                if tail_dir.hi <= eps_stop:
+                    res_dir = tot_dir + DecimalInterval(_ZERO, tail_dir.hi, work_prec)
+                    if res_dir.width() <= eps_req:
+                        return res_dir
 
     if s_frac < 0:
         est_mag, est_work = _estimate_negative_zeta_work_digits(

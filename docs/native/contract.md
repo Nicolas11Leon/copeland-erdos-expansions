@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 6
+# Native Kernels Contract (`ceexp-core`), Version 7
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257 and #258 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258 and #259 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -563,12 +563,138 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 - In `ceexp.algebraic`, a single pseudo-remainder, exact division or count of sign variations (`IntPolynomial.pseudo_rem`, `IntPolynomial.exact_div`, `poly_pseudo_rem`, `sturm_variations_at`, and so the two counts of `count_real_roots`). Converting the operands costs about as much as the step itself: called directly, the kernels ran at 0.46 to 1.32 times the speed of `gmpy2` on the single steps measured with 64-bit and 512-bit coefficients (degrees 12 and 11, 40 and 39) and on the sign variations, and at 1.75 to 4.67 times on the longer divisions (degrees 40 and 20) and at 4,096 bits (last table above). The forwarded kernels take these steps internally.
 - The other operations on one polynomial or one point (`eval`, `sign_at`, `derivative`, `content`, `primitive_part` and the arithmetic operators), the orchestration of `certify_algebraic`, and single calls of `_simplest_rational_between`.
 
+## Contract Version 7
+
+Version 7 adds Rust twins of the Riemann zeta enclosures of `ceexp.zeta`: one Euler–Maclaurin attempt (`_euler_maclaurin_zeta_once`, with the direct sum and the powers it needs), the direct path of `decimal_zeta_interval` for moderately large `s`, and the Bernoulli numbers `B_{2k}`. The Python code computes with `decimal.Decimal` endpoints, so the kernels reproduce the arithmetic of CPython's `decimal` module (libmpdec) on the operations `ceexp.zeta` uses, and return the same endpoints, coefficient and exponent alike. Decimals travel as strings `[-]<coefficient>E<exponent>`, the fields of `Decimal.as_tuple()`, which `Decimal(str)` reads back exactly; rationals travel as `(numerator, denominator)` pairs. The measurements below come from `benchmarks/bench_native_zeta.py`, on the machine of version 3, with `gmpy2` 2.3.2.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `zeta_euler_maclaurin(s, digits, n_cut, m_limit, prec)` | `zeta._euler_maclaurin_zeta_once` | `(status, a, b)`: `(0, lo, hi)` for the enclosure; `(1, remainder, "")` or `(2, width, "")` when that value exceeds `10^-digits`; `(3, "", "")` when the asymptotic series turns first; `(4, "", "")` when no term up to `m_limit + 1` brackets the remainder |
+| `zeta_direct_path(s, digits, n_dir, prec)` | the second fast path of `decimal_zeta_interval` | `(True, lo, hi)`, or `(False, "", "")` when the tail or the width exceeds its target |
+| `zeta_bernoulli_even(k)` | `zeta._bernoulli_even` | `(numerator, denominator)` in lowest terms |
+| `zeta_power_endpoints(n, e, prec)` | `zeta._int_pow_rational_endpoints` (not forwarded) | `(lo, hi)` |
+| `decimal_operation(op, a, b, prec, rounding)` | `decimal.Context(prec=prec, rounding=rounding, Emin=MIN_EMIN, Emax=MAX_EMAX).<op>` (not forwarded) | a decimal |
+| `zeta_clear_cache()` | — | `None` |
+
+`decimal_operation` takes `add`, `subtract`, `multiply`, `divide`, `plus`, `scaleb` (with an integer `b`), `next_minus`, `next_plus`, `compare`, `exp`, and `ln` of an integer `≥ 2`, under `ROUND_FLOOR`, `ROUND_CEILING` and `ROUND_HALF_EVEN` (`exp` and `ln` always round half-even, as in Python). The last three rows serve the tests and the benchmark: the differential tests compare `decimal_operation` and `zeta_power_endpoints` with libmpdec and with their Python twin, and `zeta_clear_cache` empties the Bernoulli table that the kernels share, for cold-start measurements.
+
+### Dispatch
+
+- `_euler_maclaurin_zeta_once` forwards every attempt. A failed attempt returns `None` in automatic mode; when the caller gave `n_cut` or `m_terms`, Python raises its own error from the status and the reported value (`_em_failure`), message included.
+- `decimal_zeta_interval` forwards its direct path (`s > 1`, neither `n_cut` nor `m_terms` given) once Python has chosen the number of terms `n_dir`, in floating point as before.
+- `_bernoulli_even` forwards, and with it the exact values `zeta(-n)` of `zeta_interval` and `decimal_zeta_interval`. Python keeps each value the kernel returns (`_NATIVE_BERNOULLI`): converting a numerator again takes longer than a lookup in the Python table, so a repeated lookup does not reach the kernel. The Python attempt keeps its own table for the quotients `B_{2k}/(2k)!`.
+
+There is no threshold. `ceexp.zeta` computes with `decimal` whether `gmpy2` is installed or not; `gmpy2` carries only the integers of the tangent-number recurrence and the conversion of large integers to `Decimal`. The kernels were faster than `gmpy2` on every call measured (Speed below): 1.30 to 6.53 times on `decimal_zeta_interval` from 50 to 1,000 digits, warm or cold, and 2.78 to 6.42 times on the Bernoulli numbers from empty tables up to `k = 2,000`. Converting a numerator again would make a repeated lookup slower than the list lookup of the Python path, so Python keeps each value the kernel returns (Dispatch above); the lookups of `zeta(-n)` then run at 1.00 to 1.23 times the speed of `gmpy2`. Under the rule of ADR-0005 §4, `auto` therefore forwards at every size, as the explicit `rust` backend does.
+
+### Speed
+
+Best of three rounds, the paths in alternation (first command in the benchmark's docstring); the Bernoulli rows are the best of seven (second command). The Rust column uses the explicit `rust` backend, which is also what `auto` runs here. Every path returned the same endpoints, exponents included.
+
+**`decimal_zeta_interval(s, digits)`, warm caches** (the Bernoulli numbers, and the decimal `B_{2k}/(2k)!` of the Python path, kept from earlier calls):
+
+| `s` | Digits | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | ---: | ---: | ---: | ---: |
+| 2 | 50 | 403 µs | 3.94× | 3.96× |
+| 3/2 | 50 | 517 µs | 3.67× | 4.13× |
+| 9/4 | 50 | 654 µs | 3.37× | 3.83× |
+| 1 + 10^−6 | 50 | 5.04 ms | 1.30× | 1.28× |
+| 1/2 | 50 | 557 µs | 3.64× | 3.48× |
+| 2/3 | 50 | 682 µs | 3.05× | 3.06× |
+| −7/2 | 50 | 585 µs | 3.23× | 3.12× |
+| 2/31 | 50 | 4.53 ms | 1.31× | 1.25× |
+| 2 | 200 | 1.96 ms | 3.30× | 3.38× |
+| 3/2 | 200 | 2.6 ms | 3.06× | 3.14× |
+| 9/4 | 200 | 3.05 ms | 2.92× | 3.39× |
+| 1 + 10^−6 | 200 | 25.3 ms | 2.77× | 2.70× |
+| 1/2 | 200 | 3.12 ms | 2.70× | 3.22× |
+| 2/3 | 200 | 3.84 ms | 2.84× | 2.96× |
+| −7/2 | 200 | 2.92 ms | 2.88× | 2.97× |
+| 2/31 | 200 | 25.2 ms | 2.69× | 2.91× |
+| 2 | 1,000 | 43.9 ms | 2.09× | 2.06× |
+| 3/2 | 1,000 | 61.1 ms | 3.30× | 3.29× |
+| 9/4 | 1,000 | 987 ms | 6.48× | 6.42× |
+| 1 + 10^−6 | 1,000 | 1.04 s | 6.20× | 6.19× |
+| 1/2 | 1,000 | 53.4 ms | 3.11× | 3.14× |
+| 2/3 | 1,000 | 74.5 ms | 3.34× | 4.02× |
+| −7/2 | 1,000 | 66.2 ms | 3.38× | 3.42× |
+| 2/31 | 1,000 | 1.03 s | 6.23× | 6.25× |
+
+**`decimal_zeta_interval(s, digits)`, cold caches** (both emptied before each call, as for the first call of a process):
+
+| `s` | Digits | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | ---: | ---: | ---: | ---: |
+| 2 | 50 | 390 µs | 5.04× | 4.89× |
+| 3/2 | 50 | 484 µs | 4.78× | 4.49× |
+| 9/4 | 50 | 590 µs | 4.48× | 4.23× |
+| 1 + 10^−6 | 50 | 4.8 ms | 1.34× | 1.32× |
+| 1/2 | 50 | 546 µs | 4.45× | 4.61× |
+| 2/3 | 50 | 589 µs | 3.98× | 4.45× |
+| −7/2 | 50 | 613 µs | 3.89× | 3.72× |
+| 2/31 | 50 | 4.39 ms | 1.38× | 1.48× |
+| 2 | 200 | 2.5 ms | 4.88× | 4.25× |
+| 3/2 | 200 | 3.05 ms | 4.50× | 4.35× |
+| 9/4 | 200 | 3.5 ms | 4.12× | 4.50× |
+| 1 + 10^−6 | 200 | 26.7 ms | 2.81× | 2.73× |
+| 1/2 | 200 | 3.25 ms | 4.16× | 3.99× |
+| 2/3 | 200 | 3.73 ms | 4.18× | 4.37× |
+| −7/2 | 200 | 3.31 ms | 3.93× | 4.16× |
+| 2/31 | 200 | 26.2 ms | 2.79× | 2.79× |
+| 2 | 1,000 | 64.6 ms | 4.64× | 5.32× |
+| 3/2 | 1,000 | 76.9 ms | 4.90× | 5.65× |
+| 9/4 | 1,000 | 1 s | 6.53× | 6.55× |
+| 1 + 10^−6 | 1,000 | 1.08 s | 6.24× | 6.30× |
+| 1/2 | 1,000 | 77.9 ms | 5.03× | 5.85× |
+| 2/3 | 1,000 | 99.8 ms | 4.62× | 5.72× |
+| −7/2 | 1,000 | 90.9 ms | 4.74× | 5.37× |
+| 2/31 | 1,000 | 1.05 s | 6.36× | 6.43× |
+
+**Bernoulli numbers** (`ceexp.zeta`): `B_{2k}` from empty tables, then the exact values `zeta(-n)`, `n = 2k − 1`, once both tables hold `B_{2k}`:
+
+| Call | Size | Rust | `gmpy2` / Rust | Python / Rust |
+| :--- | :--- | ---: | ---: | ---: |
+| `_bernoulli_even(k)`, empty tables | k = 100 | 223 µs | 6.42× | 6.28× |
+| `_bernoulli_even(k)`, empty tables | k = 500 | 15.1 ms | 4.26× | 5.47× |
+| `_bernoulli_even(k)`, empty tables | k = 2,000 | 1.12 s | 2.78× | 4.65× |
+| `zeta_interval(-n, 30)`, warm tables | n = 199 | 13.1 µs | 1.16× | 1.12× |
+| `zeta_interval(-n, 30)`, warm tables | n = 999 | 16.5 µs | 1.00× | 1.02× |
+| `zeta_interval(-n, 30)`, warm tables | n = 3,999 | 32 µs | 1.23× | 1.16× |
+
+The narrowest margins, 1.3 times at 50 digits, belong to the two arguments whose powers `k^(−s)` go through `exp(e · ln k)`: `s = 1 + 10^−6` and `s = 2/31`. The same path is 2.7 to 2.9 times faster at 200 digits, and 6.2 to 6.6 times at 1,000 digits, where `s = 9/4` takes it too.
+
+### Algorithms
+
+Each kernel takes the steps of its Python twin that decide the result:
+
+- **Decimal arithmetic.** `decimal.rs` holds a decimal as a sign, an integer coefficient and an exponent, and applies the rules of libmpdec that fix each result: rounding a coefficient to `prec` digits in the three modes; the exponent and the sign of zero in sums (including the sticky digit that stands for a far smaller operand, and `−0` under `ROUND_FLOOR`); products; quotients, whose exact results take the ideal exponent; `plus`, `scaleb`, `next_minus` and `next_plus`; comparisons; and Python's `min` and `max`, which keep the first of equal values. The exponent range is that of the contexts `ceexp.zeta` builds (`Emin = MIN_EMIN`, `Emax = MAX_EMAX`).
+- **`ln` and `exp`.** libmpdec rounds both correctly, half to even. The kernels enclose the value with the binary-interval `ln` and `exp` of version 4, round both ends to `prec` digits, and return the result once both ends round alike; otherwise they retry with more bits (Ziv's strategy).
+- **Powers.** As `_int_pow_rational_endpoints`: exact integer powers within a bit budget; binary exponentiation with outward rounding; integer roots `⌊(n · 10^{q·k})^{1/q}⌋` for `q = 2` and for small `q` at moderate precision; otherwise `exp(e · ln n)` at a guarded precision, widened by two units in the last place on each side.
+- **Bernoulli numbers.** The tangent-number recurrence of Brent and Harvey, one column at a time, as `_ensure_bernoulli_even`. The kernel updates the column in place, on 64-bit limbs and in one pass per entry with factors below 2^32, where Python and `gmpy2` build a new integer for every product and sum. The column stays in one table shared by every call, which an Euler–Maclaurin attempt extends 16 indices at a time; then `B_{2k} = (−1)^{k−1} 2k T_k / (4^k (4^k − 1))` in lowest terms.
+- **Euler–Maclaurin.** The direct sum `Σ_{k<N} k^{−s}`, where the power of a composite `k` is the product of those of its smallest prime factor and cofactor, the head `N^{1−s}/(s−1) + N^{−s}/2`, and the terms `B_{2j}/(2j)! · s(s+1)⋯(s+2j−2) · N^{−s−2j+1}` until one brackets the remainder, with every interval operation in Python's order and with its case analysis on the signs.
+
+### Refusals
+
+A kernel raises `ValueError`, `ZeroDivisionError` or `MemoryError`, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Outside the domain.** `n < 1`, a zero exponent, `s = 1`, `s ≤ 1` on the direct path, `n_cut` or `n_dir` below 1, or a zero precision. The public functions never pass these.
+2. **Range.** An argument of `exp` whose magnitude reaches `10^16`, a decimal exponent beyond `±10^17`, or a precision beyond `2^32` digits.
+3. **Rounding.** An `ln` or `exp` whose correct rounding is not decided within the precision limit of the retries; no input has reached it.
+4. **Size.** A number above `MAX_BITS`, or a Bernoulli index beyond `2^32 − 1` (`MemoryError`).
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`, its exception messages included.
+
+### What Stays in Python
+
+- Argument checks, the pole guard, the `max_digits` estimates, and every exception message.
+- The first fast path (`s` so large that `[1, 1 + 10^-digits]` encloses `zeta(s)`), and the choice of `n_dir`, `n_cut`, `m_terms` and the working precision of each retry, partly in floating point.
+- `DecimalInterval` and its public arithmetic, and the conversion of an enclosure to `ExactInterval`. `zeta_bin_interval` of `ceexp.compute.constants` reaches the kernels through `zeta_interval`.
+- The decimal cache of `B_{2k}/(2k)!` of the Python attempt (`_bernoulli_over_fact_decimal`): the kernel computes these quotients again in each attempt.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py` and `tests/test_native_algebraic.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py` and `tests/test_native_zeta.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
 3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees, and the terms and digests of expansion certificates.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
@@ -583,7 +709,7 @@ A kernel is merged only when all of the following hold:
 | #256 (R2.3) | `compute/constants.py`, `compute/transcendentals.py` | `constants.rs` (π, e and ln 2 by binary splitting, and `exp`) and `transcendentals.rs` (`ln`, `atan`, `sin` and `cos`, real powers): contract version 4 |
 | #257 (R3.1) | `expansions.py` (Engel, Pierce, Lüroth and CF word batches, Lehmer, Half-GCD), `oppenheim.py` | `expansions.rs` (the five certified expansions) and `oppenheim.rs` (both Oppenheim loops): contract version 5. The certificate digests of `certificate.py` stay in Python |
 | #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | `residue.rs` (primality, factors, orders, Legendre symbols, concatenation residues), `rootchains.rs` (root carry chains, quadratic-unit maps), `laurent.rs` (series inverse and product, rational series) and `algebraic.rs` (pseudo-remainders, gcd, square-free parts, Sturm sequences, root isolation and bisection): contract version 6. The formal Laurent trees stay in Python |
-| #259 (R3.3) | `zeta.py` | Euler–Maclaurin with the tangent-number Bernoulli table |
+| #259 (R3.3) | `zeta.py` | `decimal.rs` (the `decimal` arithmetic that `ceexp.zeta` uses, with correctly rounded `ln` and `exp`) and `zeta.rs` (Bernoulli numbers by tangent numbers, powers, direct sums, Euler–Maclaurin attempts and the direct path): contract version 7 |
 | #260 (R4.1) | `generators/` | streaming generators (reusing `sieve.rs`) |
 | #261 (R4.2) | `operators/` | positional and modular operators with `rayon` |
 | #262 (R5.1) | `analyzers/` | heavy analyzer kernels behind `ExperimentMatrix` |
@@ -597,3 +723,5 @@ A kernel is merged only when all of the following hold:
 Code follows the standard mathematical terminology of `AGENTS.md` §1. When a kernel implements one of the author's own discoveries, a `//` comment next to it gives the colloquial name in the registry format of [`docs/terminology.md`](../terminology.md). The name never appears in identifiers, in Rust doc comments (`///`, `//!`) or in generated documentation. Contract versions 1 to 5 contain only classical objects (the sieve of Eratosthenes, the Copeland–Erdős and Champernowne constants, exact rational arithmetic, outward-rounded interval arithmetic, the cylinders and certified prefixes of the Engel, Pierce, Lüroth, continued-fraction and greedy Egyptian expansions, Oppenheim expansions, the Chudnovsky series for π, the series of e and of artanh, and the Taylor series of exp, ln, atan, sin and cos), so they carry no such comments.
 
 Version 6 implements two of the author's objects, and each kernel carries the registry name of [`docs/terminology.md`](../terminology.md) in a `//` comment: `concatenation_residues` in `residue.rs` (#2, prime-concatenation residue) and `root_chain` in `rootchains.rs` (#5, interval-certified root remainder and carry chains, Models A and B). The rest of version 6 is classical: primality tests (Miller–Rabin, the strong Lucas test of Baillie–PSW), Pollard's rho, multiplicative orders and Legendre symbols, the five expansion maps applied to quadratic units, the inverse and product of formal power series, pseudo-remainders, polynomial gcd and square-free parts, Sturm sequences, bisection, and the simplest rational in an interval. The formal Laurent trees of `ceexp.laurent`, which certify the author's traps and duality (#8), stay in Python; the kernels run only their series arithmetic, so `laurent.rs` carries no name.
+
+Version 7 is classical: tangent and Bernoulli numbers, the Euler–Maclaurin formula for the Riemann zeta function, decimal arithmetic with directed and correct rounding, and Ziv's strategy for `ln` and `exp`. `decimal.rs` and `zeta.rs` carry no names.

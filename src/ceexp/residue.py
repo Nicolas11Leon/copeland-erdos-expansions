@@ -12,7 +12,7 @@ import random
 from . import _backend
 from .constant import cumulative_digit_counts, first_primes
 
-# The Rust kernels of ceexp-core (contract version 6) compute the primality test, the
+# The Rust kernels of ceexp-core (contract version 7) compute the primality test, the
 # prime factors, the multiplicative order, the Legendre symbol and the residues of this
 # module when the Rust backend is active and every argument is an exact int. They refuse
 # the arguments that this module rejects; the Python code then runs and raises its own

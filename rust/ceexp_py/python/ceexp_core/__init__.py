@@ -22,7 +22,10 @@ the primality test, prime factors, multiplicative orders, Legendre symbols and
 prime-concatenation residues of ``ceexp.residue``, the root carry chains and
 quadratic-unit expansions of ``ceexp.experimental.rootchains``, the Laurent-series
 coefficient loops of ``ceexp.laurent`` and the polynomial arithmetic, Sturm sequences,
-root isolation and bisection of ``ceexp.algebraic``; see ``docs/native/contract.md``.
+root isolation and bisection of ``ceexp.algebraic``. Contract version 7 adds the
+Riemann zeta enclosures of ``ceexp.zeta`` (one Euler--Maclaurin attempt, the direct path
+and the Bernoulli numbers, with decimals as ``[-]<digits>E<exponent>`` strings); see
+``docs/native/contract.md``.
 """
 
 from ._native import (
@@ -41,6 +44,7 @@ from ._native import (
     cylinder_engel,
     cylinder_luroth,
     cylinder_pierce,
+    decimal_operation,
     div_ceil,
     div_floor,
     e_interval,
@@ -108,6 +112,11 @@ from ._native import (
     sin_cos_interval,
     sturm_sequence,
     sturm_variations,
+    zeta_bernoulli_even,
+    zeta_clear_cache,
+    zeta_direct_path,
+    zeta_euler_maclaurin,
+    zeta_power_endpoints,
 )
 
 __all__ = [
@@ -126,6 +135,7 @@ __all__ = [
     "cylinder_engel",
     "cylinder_luroth",
     "cylinder_pierce",
+    "decimal_operation",
     "div_ceil",
     "div_floor",
     "e_interval",
@@ -193,4 +203,9 @@ __all__ = [
     "sin_cos_interval",
     "sturm_sequence",
     "sturm_variations",
+    "zeta_bernoulli_even",
+    "zeta_clear_cache",
+    "zeta_direct_path",
+    "zeta_euler_maclaurin",
+    "zeta_power_endpoints",
 ]
