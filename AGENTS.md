@@ -56,6 +56,7 @@ Before merging any PR into `qa` or `main`, ALL applicable gates MUST pass with *
 5. **Research verifiers & tutorial:** All `paper*/verify_paper*.py` scripts in both backends and all runnable snippets in `docs/tutorial.md` must execute cleanly.
 6. **LaTeX build gate:** `latexmk -pdf -halt-on-error` across every `paper*/*.tex` with **0 errors**, **0 undefined references (`??`)**, and **0 `Overfull \hbox` / `Overfull \vbox` diagnostics**.
 7. **Rust gates:** in `rust/`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test -p ceexp_core` with **0 errors and 0 warnings**; `ceexp_core` keeps `#![forbid(unsafe_code)]`.
+8. **Native rigor (CI job `rigor`):** in `rust/`, `PROPTEST_CASES=4096 cargo test -p ceexp_core --release --test properties`; `CEEXP_FUZZ_EXAMPLES=400 PYTHONPATH=src python3 -m unittest discover -s tests -p test_differential_fuzz.py`; and `PYTHONPATH=src python3 scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust`, which runs every research verifier on each backend and requires the same output, timings aside.
 
 ### 2.4 Scientific Honesty & Claim Hygiene
 - Every mathematical claim in papers, docstrings, and documentation MUST explicitly distinguish between:

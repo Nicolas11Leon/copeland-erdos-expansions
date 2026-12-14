@@ -141,7 +141,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ruff_targets=(src/ceexp tests scripts/bibcheck.py benchmarks)
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/cross_validate_verifiers.py benchmarks)
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
@@ -192,6 +192,36 @@ jobs:
             fi
           done
           exit "$failed"
+
+  rigor:
+    # Deep runs of the rigor suite (#263): the property tests of the Rust kernels against
+    # independent oracles, the differential fuzzing of the dispatch against the pure-Python
+    # reference, and every research verifier on stdlib, gmpy2 and rust, which must all pass
+    # and print the same results.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Property tests of the kernels, 4096 cases each
+        working-directory: rust
+        env:
+          PROPTEST_CASES: "4096"
+        run: cargo test -p ceexp_core --release --locked --test properties
+      - name: Build and install ceexp-core, gmpy2 and hypothesis
+        run: pip install ./rust/ceexp_py gmpy2 hypothesis
+      - name: Differential fuzzing of the rust backend, 400 examples per property
+        env:
+          CEEXP_FUZZ_EXAMPLES: "400"
+        run: PYTHONPATH=src python3 -m unittest discover -s tests -p test_differential_fuzz.py -v
+      - name: Research verifiers and JOSS scripts on stdlib, gmpy2 and rust
+        run: PYTHONPATH=src python3 scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust
 
   verify-from-wheel:
     runs-on: ubuntu-latest

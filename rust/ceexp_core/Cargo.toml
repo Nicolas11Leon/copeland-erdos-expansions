@@ -22,3 +22,8 @@ parallel = ["dep:rayon"]
 dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }
 # Work-stealing thread pool for the parallel batches and sums (feature "parallel").
 rayon = { version = "1.10", optional = true }
+
+[dev-dependencies]
+# Property-based tests of the kernels (#263). Without the default features it forks
+# no test process; tests/properties.rs also turns off its files of failing cases.
+proptest = { version = "1", default-features = false, features = ["std"] }

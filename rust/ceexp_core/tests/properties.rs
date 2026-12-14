@@ -1,0 +1,2254 @@
+//! Property-based tests of the kernels of `ceexp_core` (#263).
+//!
+//! Each property checks a kernel against an oracle that the kernel does not use: machine
+//! arithmetic in `i128` and `u128`, trial division, the textbook definition of a map, a
+//! series or a rounding, or an identity of the mathematics (`sin^2 + cos^2 = 1`, the
+//! recurrence of the Bernoulli numbers, Sturm's theorem). The batches that run on the
+//! thread pool are checked against the scalar kernels, and the exact sums against the
+//! same pairs in another order. The unit tests of each module compare the kernels with
+//! transcriptions of their Python twins, and the Python suites compare them with the
+//! Python code itself; these properties check that the results are right independently
+//! of both.
+//!
+//! The environment variable `PROPTEST_CASES` replaces the number of cases of every
+//! property; a deep run is
+//!
+//! ```text
+//! PROPTEST_CASES=10000 cargo test -p ceexp_core --release --test properties
+//! ```
+
+use std::collections::HashSet;
+use std::sync::OnceLock;
+
+use ceexp_core::bigint::Int;
+use ceexp_core::bin_interval::{self as bi, BinInterval};
+use ceexp_core::decimal::{Dec, Decimals, Round};
+use ceexp_core::exact_interval::{ExactInterval, Rational};
+use ceexp_core::expansions::{self, Expansion};
+use ceexp_core::generators::Score;
+use ceexp_core::oppenheim::{Factor, Scheme};
+use ceexp_core::rootchains::{Model, QuadMode};
+use ceexp_core::{
+    KernelError, algebraic, analyzers, constants, decimal_predict, digits, generators, laurent,
+    operators, oppenheim, residue, rootchains, sieve, transcendentals, zeta,
+};
+use proptest::prelude::*;
+
+// ---------------------------------------------------------------------------
+// Configuration and oracles
+// ---------------------------------------------------------------------------
+
+/// `cases` cases per property, or `PROPTEST_CASES` when it is set. Failing cases are
+/// reported, not written to disk.
+fn config(cases: u32) -> ProptestConfig {
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(cases);
+    ProptestConfig {
+        cases,
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    }
+}
+
+fn int(value: i128) -> Int {
+    Int::from(value)
+}
+
+fn mul(a: &Int, b: &Int) -> Int {
+    a.checked_mul(b).expect("product below the size limit")
+}
+
+fn pow(a: &Int, exp: u64) -> Int {
+    a.checked_pow(exp).expect("power below the size limit")
+}
+
+fn pow2(k: u64) -> Int {
+    Int::ONE
+        .checked_shl(k)
+        .expect("power of two below the size limit")
+}
+
+fn ten_pow(k: u64) -> Int {
+    pow(&Int::from(10u64), k)
+}
+
+/// Python's `divmod(a, b)` in `i128`: the remainder has the sign of `b`.
+fn py_divmod(a: i128, b: i128) -> (i128, i128) {
+    let (q, r) = (a / b, a % b);
+    if r != 0 && ((r < 0) != (b < 0)) {
+        (q - 1, r + b)
+    } else {
+        (q, r)
+    }
+}
+
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+/// `base^exp mod m` by square and multiply in `u128`, for `1 <= m <= 2^64`.
+fn pow_mod_u128(base: u128, mut exp: u128, m: u128) -> u128 {
+    if m == 1 {
+        return 0;
+    }
+    let mut result = 1u128;
+    let mut square = base % m;
+    while exp > 0 {
+        if exp & 1 == 1 {
+            result = result * square % m;
+        }
+        square = square * square % m;
+        exp >>= 1;
+    }
+    result
+}
+
+fn is_prime_td(n: u64) -> bool {
+    if n < 2 {
+        return false;
+    }
+    let mut d = 2u64;
+    while d * d <= n {
+        if n % d == 0 {
+            return false;
+        }
+        d += 1;
+    }
+    true
+}
+
+/// The prime factorization of `n >= 1` by trial division.
+fn factor_td(mut n: u64) -> Vec<(u64, u32)> {
+    let mut out = Vec::new();
+    let mut d = 2u64;
+    while d * d <= n {
+        if n % d == 0 {
+            let mut e = 0;
+            while n % d == 0 {
+                n /= d;
+                e += 1;
+            }
+            out.push((d, e));
+        }
+        d += 1;
+    }
+    if n > 1 {
+        out.push((n, 1));
+    }
+    out
+}
+
+fn rad_td(n: u64) -> u64 {
+    factor_td(n).iter().map(|&(p, _)| p).product()
+}
+
+/// The primes the oracles of the sieve and the streams know.
+const ORACLE_LIMIT: u64 = 40_000;
+
+fn oracle_primes() -> &'static [u64] {
+    static PRIMES: OnceLock<Vec<u64>> = OnceLock::new();
+    PRIMES.get_or_init(|| (2..=ORACLE_LIMIT).filter(|&n| is_prime_td(n)).collect())
+}
+
+/// `Omega(n)`, the number of prime factors of `n` counted with multiplicity, for
+/// `n <= OMEGA_LIMIT`.
+const OMEGA_LIMIT: u64 = 30_000;
+
+fn big_omega() -> &'static [u32] {
+    static TABLE: OnceLock<Vec<u32>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        (0..=OMEGA_LIMIT)
+            .map(|n| {
+                if n < 2 {
+                    0
+                } else {
+                    factor_td(n).iter().map(|&(_, e)| e).sum()
+                }
+            })
+            .collect()
+    })
+}
+
+/// The base-`base` digits of `n >= 1`, most significant first.
+fn digits_of(mut n: u64, base: u64) -> Vec<u8> {
+    let mut out = Vec::new();
+    while n > 0 {
+        out.push((n % base) as u8);
+        n /= base;
+    }
+    out.reverse();
+    out
+}
+
+/// Integers of up to `max_bytes` bytes, of either sign.
+fn ints(max_bytes: usize) -> impl Strategy<Value = Int> {
+    (
+        any::<bool>(),
+        prop::collection::vec(any::<u8>(), 0..=max_bytes),
+    )
+        .prop_map(|(negative, magnitude)| Int::from_sign_magnitude_le(negative, &magnitude))
+}
+
+/// Non-negative integers of up to `max_bytes` bytes.
+fn naturals(max_bytes: usize) -> impl Strategy<Value = Int> {
+    prop::collection::vec(any::<u8>(), 0..=max_bytes)
+        .prop_map(|magnitude| Int::from_sign_magnitude_le(false, &magnitude))
+}
+
+fn rational(num: i128, den: i128) -> Rational {
+    Rational::new(int(num), int(den)).expect("non-zero denominator")
+}
+
+/// Whether the rational `r` equals `num / den`.
+fn equals(r: &Rational, num: &Int, den: &Int) -> bool {
+    mul(r.numer(), den) == mul(num, r.denom())
+}
+
+// ---------------------------------------------------------------------------
+// Big integers
+// ---------------------------------------------------------------------------
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn machine_integers_match_i128(a in any::<i64>(), b in any::<i64>()) {
+        let (x, y) = (Int::from(a), Int::from(b));
+        let (a, b) = (i128::from(a), i128::from(b));
+        prop_assert_eq!(&x + &y, int(a + b));
+        prop_assert_eq!(&x - &y, int(a - b));
+        prop_assert_eq!(-&x, int(-a));
+        prop_assert_eq!(mul(&x, &y), int(a * b));
+        prop_assert_eq!(x.cmp(&y), a.cmp(&b));
+        prop_assert_eq!(x.to_i64().map(i128::from), Some(a));
+        prop_assert_eq!(x.to_u64().map(i128::from), u64::try_from(a).ok().map(i128::from));
+        let gcd = gcd_u128(a.unsigned_abs(), b.unsigned_abs());
+        prop_assert_eq!(x.gcd(&y), int(i128::try_from(gcd).unwrap()));
+        if b == 0 {
+            prop_assert!(x.divmod_floor(&y).is_none());
+            prop_assert!(x.div_floor_ceil(&y).is_none());
+        } else {
+            let (q, r) = py_divmod(a, b);
+            prop_assert_eq!(x.divmod_floor(&y), Some((int(q), int(r))));
+            prop_assert_eq!(x.div_floor(&y), Some(int(q)));
+            prop_assert_eq!(x.div_ceil(&y), Some(int(-py_divmod(-a, b).0)));
+        }
+    }
+
+    #[test]
+    fn large_integers_divide_shift_and_convert(
+        a in ints(48),
+        b in ints(24),
+        c in ints(24),
+        k in 0u64..400,
+    ) {
+        prop_assert_eq!(&(&a + &b) - &b, a.clone());
+        prop_assert_eq!(mul(&a, &b), mul(&b, &a));
+        prop_assert_eq!(mul(&a, &(&b + &c)), &mul(&a, &b) + &mul(&a, &c));
+        prop_assert_eq!(Int::cmp_products(&a, &b, &c, &a), mul(&a, &b).cmp(&mul(&c, &a)));
+        if !b.is_zero() {
+            prop_assert_eq!(mul(&a, &b).div_exact(&b), Some(a.clone()));
+            let (q, r) = a.divmod_floor(&b).unwrap();
+            prop_assert_eq!(&mul(&q, &b) + &r, a.clone());
+            if b.is_positive() {
+                prop_assert!(!r.is_negative() && r < b);
+            } else {
+                prop_assert!(!r.is_positive() && r > b);
+            }
+            let (floor, ceil) = a.div_floor_ceil(&b).unwrap();
+            prop_assert_eq!(&floor, &q);
+            prop_assert_eq!(ceil, if r.is_zero() { q } else { &q + &Int::ONE });
+        }
+        let scale = pow2(k);
+        prop_assert_eq!(a.shr_floor(k), a.div_floor(&scale).unwrap());
+        prop_assert_eq!(a.shr_ceil(k), a.div_ceil(&scale).unwrap());
+        prop_assert_eq!(a.checked_shl(k).unwrap(), mul(&a, &scale));
+        let (negative, magnitude) = a.to_sign_magnitude_le();
+        prop_assert_eq!(Int::from_sign_magnitude_le(negative, &magnitude), a.clone());
+        if !a.is_zero() {
+            let bits = a.bit_length();
+            let size = a.abs();
+            prop_assert!(pow2(bits - 1) <= size && size < pow2(bits));
+        }
+        let text = a.to_decimal();
+        let digits = text.strip_prefix('-').unwrap_or(&text);
+        prop_assert_eq!(text.starts_with('-'), a.is_negative());
+        prop_assert!(digits == "0" || !digits.starts_with('0'));
+        prop_assert_eq!(Int::from_decimal_digits(digits), Some(a.abs()));
+    }
+
+    #[test]
+    fn roots_bracket_their_radicand(n in naturals(40), k in 2u64..9) {
+        let s = n.isqrt().unwrap();
+        prop_assert!(mul(&s, &s) <= n && n < pow(&(&s + &Int::ONE), 2));
+        let r = n.iroot_floor(k).unwrap();
+        prop_assert!(pow(&r, k) <= n && n < pow(&(&r + &Int::ONE), k));
+        let k_i64 = i64::try_from(k).unwrap();
+        prop_assert_eq!(bi::iroot_floor(&n, k_i64).unwrap(), r);
+        let up = bi::iroot_ceil(&n, k_i64).unwrap();
+        prop_assert!(pow(&up, k) >= n);
+        prop_assert!(up.is_zero() || pow(&(&up - &Int::ONE), k) < n);
+    }
+
+    #[test]
+    fn modular_powers_match_square_and_multiply(
+        base in any::<u64>(),
+        exp in any::<u64>(),
+        m in 1u64..=u64::MAX,
+    ) {
+        let expected = pow_mod_u128(base.into(), exp.into(), m.into());
+        let got = Int::from(base).pow_mod(&Int::from(exp), &Int::from(m));
+        prop_assert_eq!(got, Some(int(i128::try_from(expected).unwrap())));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Primes and digits
+// ---------------------------------------------------------------------------
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn sieves_match_trial_division(
+        limit in 0u64..=ORACLE_LIMIT,
+        segment in 1usize..400,
+        count in 0usize..3_000,
+    ) {
+        let oracle = oracle_primes();
+        let below: Vec<u64> = oracle.iter().copied().take_while(|&p| p <= limit).collect();
+        prop_assert_eq!(sieve::primes_up_to(limit).unwrap(), below);
+        let streamed: Vec<u64> = sieve::Primes::with_segment(segment).take(count).collect();
+        prop_assert_eq!(&streamed[..], &oracle[..count]);
+    }
+
+    #[test]
+    fn concatenations_are_the_digits_of_their_terms(
+        n_digits in 0usize..2_500,
+        base in 2u32..=256,
+    ) {
+        let mut primes = Vec::new();
+        for &p in oracle_primes() {
+            if primes.len() >= n_digits {
+                break;
+            }
+            primes.extend(digits_of(p, base.into()));
+        }
+        primes.truncate(n_digits);
+        prop_assert_eq!(digits::concatenation_digits(n_digits, base).unwrap(), primes);
+        let mut naturals = Vec::new();
+        let mut k = 1u64;
+        while naturals.len() < n_digits {
+            naturals.extend(digits_of(k, base.into()));
+            k += 1;
+        }
+        naturals.truncate(n_digits);
+        prop_assert_eq!(digits::champernowne_digits(n_digits, base).unwrap(), naturals);
+    }
+
+    #[test]
+    fn copeland_erdos_ascii_is_the_decimal_concatenation(n_digits in 0usize..3_000) {
+        let mut text = String::new();
+        for &p in oracle_primes() {
+            if text.len() >= n_digits {
+                break;
+            }
+            text.push_str(&p.to_string());
+        }
+        text.truncate(n_digits);
+        prop_assert_eq!(digits::copeland_erdos_ascii(n_digits).unwrap(), text.into_bytes());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Exact rationals and intervals
+// ---------------------------------------------------------------------------
+
+/// A rational interval `[lo, hi]` and a point of it, `lo + t (hi - lo)` with `t` in
+/// `[0, 1]`.
+fn rational_intervals() -> impl Strategy<Value = (Rational, Rational, Rational)> {
+    (
+        -500i128..500,
+        1i128..60,
+        -500i128..500,
+        1i128..60,
+        0i128..=12,
+    )
+        .prop_map(|(a, b, c, d, t)| {
+            let (x, y) = (rational(a, b), rational(c, d));
+            let (lo, hi) = if x <= y { (x, y) } else { (y, x) };
+            let step = hi.sub(&lo).unwrap().mul(&rational(t, 12)).unwrap();
+            let point = lo.add(&step).unwrap();
+            (lo, hi, point)
+        })
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn rationals_are_normalized_fractions(
+        a in any::<i32>(),
+        b in any::<i32>().prop_filter("non-zero", |&b| b != 0),
+        c in any::<i32>(),
+        d in any::<i32>().prop_filter("non-zero", |&d| d != 0),
+    ) {
+        let (a, b, c, d) = (i128::from(a), i128::from(b), i128::from(c), i128::from(d));
+        let (x, y) = (rational(a, b), rational(c, d));
+        for r in [&x, &y] {
+            prop_assert!(r.denom().is_positive());
+            prop_assert_eq!(r.numer().gcd(r.denom()), Int::ONE);
+        }
+        prop_assert!(equals(&x, &int(a), &int(b)));
+        prop_assert!(equals(&x.add(&y).unwrap(), &int(a * d + c * b), &int(b * d)));
+        prop_assert!(equals(&x.sub(&y).unwrap(), &int(a * d - c * b), &int(b * d)));
+        prop_assert!(equals(&x.mul(&y).unwrap(), &int(a * c), &int(b * d)));
+        if c != 0 {
+            prop_assert!(equals(&x.div(&y).unwrap(), &int(a * d), &int(b * c)));
+        }
+        // a/b - c/d has the sign of (a d - c b) b d.
+        let expected = if (b < 0) == (d < 0) {
+            (a * d).cmp(&(c * b))
+        } else {
+            (c * b).cmp(&(a * d))
+        };
+        prop_assert_eq!(x.cmp(&y), expected);
+    }
+
+    #[test]
+    fn interval_operations_contain_the_operations_of_their_points(
+        (xlo, xhi, x) in rational_intervals(),
+        (ylo, yhi, y) in rational_intervals(),
+        e in -3i64..6,
+    ) {
+        let a = ExactInterval::new(xlo.clone(), xhi.clone()).unwrap();
+        let b = ExactInterval::new(ylo, yhi).unwrap();
+        prop_assert!(a.contains(&x) && b.contains(&y));
+        prop_assert!(a.add(&b).unwrap().contains(&x.add(&y).unwrap()));
+        prop_assert!(a.sub(&b).unwrap().contains(&x.sub(&y).unwrap()));
+        prop_assert!(a.mul(&b).unwrap().contains(&x.mul(&y).unwrap()));
+        let zero = Rational::from_int(Int::ZERO);
+        if b.contains(&zero) {
+            prop_assert!(a.div(&b).is_err());
+        } else {
+            prop_assert!(a.div(&b).unwrap().contains(&x.div(&y).unwrap()));
+        }
+        if e >= 0 || !a.contains(&zero) {
+            let magnitude = x.pow(e.unsigned_abs()).unwrap();
+            let power = if e >= 0 { magnitude } else { magnitude.recip().unwrap() };
+            prop_assert!(a.pow(e).unwrap().contains(&power));
+        }
+        let hull = a.hull(&b);
+        prop_assert!(hull.contains(&x) && hull.contains(&y));
+        prop_assert!(hull.contains(&xlo) && hull.contains(&xhi));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Dyadic intervals, constants and transcendental functions
+// ---------------------------------------------------------------------------
+
+/// Whether `[lo, hi] * 2^-bits` contains `num / den`, for `den > 0`.
+fn encloses(iv: &BinInterval, num: &Int, den: &Int) -> bool {
+    let scaled = mul(num, &pow2(iv.bits()));
+    mul(iv.lo(), den) <= scaled && scaled <= mul(iv.hi(), den)
+}
+
+/// Whether two dyadic intervals share a point.
+fn overlap(a: &BinInterval, b: &BinInterval) -> bool {
+    let (sa, sb) = (pow2(a.bits()), pow2(b.bits()));
+    mul(a.lo(), &sb) <= mul(b.hi(), &sa) && mul(b.lo(), &sa) <= mul(a.hi(), &sb)
+}
+
+/// The first 50 decimals of three constants, truncated: the constant lies in
+/// `[t, t + 1] / 10^50`.
+const PI_50: &str = "314159265358979323846264338327950288419716939937510";
+const E_50: &str = "271828182845904523536028747135266249775724709369995";
+const LN2_50: &str = "69314718055994530941723212145817656807550013436025";
+
+/// Whether `iv` meets `[t, t + 1] / 10^50`, as every enclosure of the constant must.
+fn meets_decimals(iv: &BinInterval, truncated: &str) -> bool {
+    let t = Int::from_decimal_digits(truncated).unwrap();
+    let (scale, unit) = (ten_pow(50), pow2(iv.bits()));
+    mul(iv.lo(), &scale) <= mul(&(&t + &Int::ONE), &unit) && mul(&t, &unit) <= mul(iv.hi(), &scale)
+}
+
+proptest! {
+    #![proptest_config(config(512))]
+
+    #[test]
+    fn dyadic_operations_enclose_exact_results(
+        a in -100_000i64..100_000,
+        da in 1i64..5_000,
+        b in -100_000i64..100_000,
+        db in 1i64..5_000,
+        bits in 0i64..160,
+    ) {
+        let (an, ad, bn, bd) = (Int::from(a), Int::from(da), Int::from(b), Int::from(db));
+        let x = bi::iv_from_rational(&an, &ad, bits).unwrap();
+        let y = bi::iv_from_rational(&bn, &bd, bits).unwrap();
+        prop_assert!(encloses(&x, &an, &ad) && encloses(&y, &bn, &bd));
+        prop_assert!(x.hi() - x.lo() <= Int::ONE);
+        let den = mul(&ad, &bd);
+        let sum = &mul(&an, &bd) + &mul(&bn, &ad);
+        let difference = &mul(&an, &bd) - &mul(&bn, &ad);
+        prop_assert!(encloses(&bi::iv_add(&x, &y, bits).unwrap(), &sum, &den));
+        prop_assert!(encloses(&bi::iv_sub(&x, &y, bits).unwrap(), &difference, &den));
+        prop_assert!(encloses(&bi::iv_mul(&x, &y, bits).unwrap(), &mul(&an, &bn), &den));
+        if !y.contains_zero() {
+            let (num, den) = (mul(&an, &bd), mul(&ad, &bn));
+            let (num, den) = if den.is_negative() { (-num, -den) } else { (num, den) };
+            prop_assert!(encloses(&bi::iv_div(&x, &y, bits).unwrap(), &num, &den));
+        }
+    }
+
+    #[test]
+    fn dyadic_roots_and_powers_enclose_exact_values(
+        n in any::<u64>(),
+        k in 2i64..9,
+        num in -2_000i64..2_000,
+        den in 1i64..300,
+        e in 0i64..9,
+        bits in 0i64..128,
+    ) {
+        let x = bi::iv_from_int(&Int::from(n), bits).unwrap();
+        let exact = mul(&Int::from(n), &pow2(u64::try_from(bits).unwrap() * k.unsigned_abs()));
+        let root = bi::iv_nth_root(&x, k, bits).unwrap();
+        prop_assert!(!root.lo().is_negative());
+        prop_assert!(pow(root.lo(), k.unsigned_abs()) <= exact);
+        prop_assert!(exact <= pow(root.hi(), k.unsigned_abs()));
+        let square = mul(&Int::from(n), &pow2(2 * u64::try_from(bits).unwrap()));
+        let sqrt = bi::iv_sqrt(&x, bits).unwrap();
+        prop_assert!(mul(sqrt.lo(), sqrt.lo()) <= square && square <= mul(sqrt.hi(), sqrt.hi()));
+        let (num, den) = (Int::from(num), Int::from(den));
+        let q = bi::iv_from_rational(&num, &den, bits).unwrap();
+        let power = bi::iv_pow_int(&q, e, bits).unwrap();
+        prop_assert!(encloses(&power, &pow(&num, e.unsigned_abs()), &pow(&den, e.unsigned_abs())));
+    }
+}
+
+proptest! {
+    #![proptest_config(config(128))]
+
+    #[test]
+    fn constants_enclose_their_decimals(bits in 1i64..400) {
+        let pi = constants::pi_interval(bits).unwrap();
+        let e = constants::e_interval(bits).unwrap();
+        let ln2 = constants::ln2_interval(bits).unwrap();
+        prop_assert!(meets_decimals(&pi, PI_50));
+        prop_assert!(meets_decimals(&e, E_50));
+        prop_assert!(meets_decimals(&ln2, LN2_50));
+        // Both enclosures contain the constant, at any two precisions.
+        prop_assert!(overlap(&pi, &constants::pi_interval(bits + 37).unwrap()));
+        prop_assert!(overlap(&e, &constants::e_interval(bits + 37).unwrap()));
+        prop_assert!(overlap(&ln2, &constants::ln2_interval(bits + 37).unwrap()));
+    }
+
+    #[test]
+    fn transcendental_enclosures_satisfy_their_identities(
+        num in -5_000i64..5_000,
+        den in 100i64..1_000,
+        bits in 8i64..200,
+    ) {
+        let (n, d) = (Int::from(num), Int::from(den));
+        let x = bi::iv_from_rational(&n, &d, bits).unwrap();
+        // ln(exp x) = x, where the enclosure of exp x stays positive at this precision;
+        // the logarithm refuses the others.
+        let exp_x = constants::exp_interval(&x, bits).unwrap();
+        let ln_exp_x = transcendentals::ln_interval(&exp_x, bits);
+        if exp_x.lo().is_positive() {
+            prop_assert!(encloses(&ln_exp_x.unwrap(), &n, &d));
+        } else {
+            prop_assert!(ln_exp_x.is_err());
+        }
+        // exp(ln 2) = 2.
+        let ln2 = constants::ln2_interval(bits).unwrap();
+        let two = constants::exp_interval(&ln2, bits).unwrap();
+        prop_assert!(encloses(&two, &Int::from(2), &Int::ONE));
+        // 4 atan(1) = pi.
+        let one = bi::iv_from_int(&Int::ONE, bits).unwrap();
+        let quarter = transcendentals::atan_interval(&one, bits).unwrap();
+        let four = Int::from(4);
+        let whole = BinInterval::new(
+            mul(quarter.lo(), &four),
+            mul(quarter.hi(), &four),
+            i64::try_from(quarter.bits()).unwrap(),
+        )
+        .unwrap();
+        prop_assert!(overlap(&whole, &constants::pi_interval(bits).unwrap()));
+        // sin^2 x + cos^2 x = 1.
+        let (sin, cos) = transcendentals::sin_cos_interval(&x, bits).unwrap();
+        let sum = bi::iv_add(
+            &bi::iv_mul(&sin, &sin, bits).unwrap(),
+            &bi::iv_mul(&cos, &cos, bits).unwrap(),
+            bits,
+        )
+        .unwrap();
+        prop_assert!(encloses(&sum, &Int::ONE, &Int::ONE));
+        // x^1 = x and x^2 = x * x for x > 0.
+        if num > 0 {
+            let y1 = bi::iv_from_int(&Int::ONE, bits).unwrap();
+            let y2 = bi::iv_from_int(&Int::from(2), bits).unwrap();
+            let p1 = transcendentals::pow_real_interval(&x, &y1, bits).unwrap();
+            let p2 = transcendentals::pow_real_interval(&x, &y2, bits).unwrap();
+            prop_assert!(encloses(&p1, &n, &d));
+            prop_assert!(encloses(&p2, &mul(&n, &n), &mul(&d, &d)));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Certified expansions and their cylinders
+// ---------------------------------------------------------------------------
+
+/// The first `count` Engel digits of `num / den` in `(0, 1]` (fewer when it ends):
+/// `a = ceil(1 / x)`, `x <- a x - 1`.
+fn engel_digits(num: &Int, den: &Int, count: usize) -> Vec<Int> {
+    let mut x = num.clone();
+    let mut out = Vec::new();
+    while out.len() < count && x.is_positive() {
+        let a = den.div_ceil(&x).unwrap();
+        x = &mul(&a, &x) - den;
+        out.push(a);
+    }
+    out
+}
+
+/// Pierce digits of `num / den` in `(0, 1)`: `b = floor(1 / x)`, `x <- 1 - b x`.
+fn pierce_digits(num: &Int, den: &Int, count: usize) -> Vec<Int> {
+    let mut x = num.clone();
+    let mut out = Vec::new();
+    while out.len() < count && x.is_positive() {
+        let b = den.div_floor(&x).unwrap();
+        x = den - &mul(&b, &x);
+        out.push(b);
+    }
+    out
+}
+
+/// Lüroth digits of `num / den` in `(0, 1]`: `a = ceil(1 / x)` (`2` at `x = 1`),
+/// `x <- (a - 1)(a x - 1)`.
+fn luroth_digits(num: &Int, den: &Int, count: usize) -> Vec<Int> {
+    let mut x = num.clone();
+    let mut out = Vec::new();
+    while out.len() < count && x.is_positive() {
+        let a = if &x == den {
+            Int::from(2)
+        } else {
+            den.div_ceil(&x).unwrap()
+        };
+        x = mul(&(&a - &Int::ONE), &(&mul(&a, &x) - den));
+        out.push(a);
+    }
+    out
+}
+
+/// Continued-fraction quotients of `num / den >= 0`, by Euclid's algorithm.
+fn cf_digits(num: &Int, den: &Int, count: usize) -> Vec<Int> {
+    let (mut n, mut d) = (num.clone(), den.clone());
+    let mut out = Vec::new();
+    while out.len() < count {
+        let (a, r) = n.divmod_floor(&d).unwrap();
+        out.push(a);
+        if r.is_zero() {
+            break;
+        }
+        (n, d) = (d, r);
+    }
+    out
+}
+
+/// Greedy Egyptian denominators of `num / den` in `(0, 1]`: `g = ceil(1 / x)`,
+/// `x <- x - 1 / g`.
+fn greedy_digits(num: &Int, den: &Int, count: usize) -> Vec<Int> {
+    let (mut n, mut d) = (num.clone(), den.clone());
+    let mut out = Vec::new();
+    while out.len() < count && n.is_positive() {
+        let g = d.div_ceil(&n).unwrap();
+        (n, d) = (&mul(&n, &g) - &d, mul(&d, &g));
+        out.push(g);
+    }
+    out
+}
+
+/// `[lo / d, hi / d]` inside `(0, 1)`, with a width at every scale below that of a first
+/// cylinder about `x = lo / d`, which is near `x^2`: `x` comes from terms of up to
+/// `max_bytes` bytes, and `e` random low bits give `lo` and `d` the room for the width
+/// `f x^2 / 2^s` (`f` in `(0, 1]`, `s` up to the size of `d`), so that the intervals share
+/// from none to many terms. The kernels certify nothing on a single point (`hi = lo`),
+/// as their Python twins: an enclosure of an irrational number is never one.
+fn unit_intervals(max_bytes: usize) -> impl Strategy<Value = (Int, Int, Int)> {
+    (
+        (naturals(max_bytes), naturals(max_bytes)),
+        (naturals(3 * max_bytes + 2), naturals(3 * max_bytes + 2)),
+        1u64..=256,
+        0u64..=1_000,
+    )
+        .prop_map(|((d, lo), (d_low, lo_low), fraction, scale)| {
+            let d = &d + &Int::from(3);
+            let lo = &lo.divmod_floor(&(&d - &Int::from(2))).unwrap().1 + &Int::ONE;
+            let s = d.bit_length() * scale / 1_000;
+            let e = 2 * (d.bit_length() - lo.bit_length()) + s + 16;
+            // lo < d - 1 before the low bits, so that lo < d - 2^e after them.
+            let unit = pow2(e);
+            let lo = &mul(&lo, &unit) + &lo_low.divmod_floor(&unit).unwrap().1;
+            let d = &mul(&d, &unit) + &d_low.divmod_floor(&unit).unwrap().1;
+            // f x^2 as a numerator over d, divided by 2^s.
+            let x2 = mul(&lo, &lo).div_floor(&d).unwrap();
+            let width = mul(&x2, &Int::from(fraction)).shr_floor(s + 8);
+            let width = (&width + &Int::ONE).min(&(&d - &lo) - &Int::ONE);
+            let hi = &lo + &width;
+            (lo, hi, d)
+        })
+}
+
+/// `p / q` in lowest terms.
+fn reduced(p: Int, q: Int) -> (Int, Int) {
+    let g = p.gcd(&q);
+    (p.div_exact(&g).unwrap(), q.div_exact(&g).unwrap())
+}
+
+/// `[lo_n / lo_d, hi_n / hi_d]` with non-negative endpoints in lowest terms: `lo` of
+/// up to 24-byte terms and a width `w / (lo_d 2^s) > 0` at every scale.
+fn cf_intervals() -> impl Strategy<Value = (Int, Int, Int, Int)> {
+    (naturals(24), naturals(24), naturals(8), 0u64..=256).prop_map(|(lo_n, lo_d, w, s)| {
+        let (lo_d, w) = (&lo_d + &Int::ONE, &w + &Int::ONE);
+        let scale = pow2(s);
+        let (hi_n, hi_d) = reduced(&mul(&lo_n, &scale) + &w, mul(&lo_d, &scale));
+        let (lo_n, lo_d) = reduced(lo_n, lo_d);
+        (lo_n, lo_d, hi_n, hi_d)
+    })
+}
+
+/// The endpoints, the midpoint and the point at `t / 1000` of `[lo / d, hi / d]`.
+fn sample_points(lo: &Int, hi: &Int, d: &Int, t: u64) -> [(Int, Int); 4] {
+    let k = Int::from(1_000u64);
+    let t = Int::from(t);
+    [
+        (lo.clone(), d.clone()),
+        (hi.clone(), d.clone()),
+        (lo + hi, mul(d, &Int::from(2))),
+        (&mul(lo, &(&k - &t)) + &mul(hi, &t), mul(d, &k)),
+    ]
+}
+
+type Digits = fn(&Int, &Int, usize) -> Vec<Int>;
+
+type Cylinder = fn(&[Int]) -> Result<(Rational, Rational), KernelError>;
+
+proptest! {
+    #![proptest_config(config(512))]
+
+    #[test]
+    fn certified_terms_hold_at_every_point(
+        (lo, hi, d) in unit_intervals(26),
+        t in 0u64..=1_000,
+        mode in 0u8..3,
+        base_bits in prop_oneof![Just(expansions::MIN_BASE_BITS), Just(expansions::DEFAULT_BASE_BITS)],
+    ) {
+        let (mode, oracle): (Expansion, Digits) = match mode {
+            0 => (Expansion::Engel, engel_digits),
+            1 => (Expansion::Pierce, pierce_digits),
+            _ => (Expansion::Luroth, luroth_digits),
+        };
+        let terms = expansions::certify_rec(mode, &lo, &hi, &d, Some(48), base_bits).unwrap();
+        for (num, den) in sample_points(&lo, &hi, &d, t) {
+            prop_assert_eq!(&oracle(&num, &den, terms.len()), &terms, "{:?} at {}/{}", mode, num, den);
+        }
+    }
+
+    #[test]
+    fn certified_egyptian_fractions_hold_at_every_point(
+        (lo, hi, d) in unit_intervals(8),
+        t in 0u64..=1_000,
+    ) {
+        let terms = expansions::certify_greedy_interval(&lo, &hi, &d, Some(6)).unwrap();
+        for (num, den) in sample_points(&lo, &hi, &d, t) {
+            prop_assert_eq!(&greedy_digits(&num, &den, terms.len()), &terms, "at {}/{}", num, den);
+        }
+    }
+
+    #[test]
+    fn certified_continued_fractions_hold_at_every_point(
+        (lo_n, lo_d, hi_n, hi_d) in cf_intervals(),
+        t in 0u64..=1_000,
+        base_bits in prop_oneof![Just(expansions::MIN_BASE_BITS), Just(expansions::DEFAULT_BASE_BITS)],
+    ) {
+        let terms = expansions::certify_rec_cf(&lo_n, &lo_d, &hi_n, &hi_d, Some(48), Some(base_bits)).unwrap();
+        let k = Int::from(1_000u64);
+        let t = Int::from(t);
+        let common = mul(&lo_d, &hi_d);
+        let samples = [
+            (lo_n.clone(), lo_d.clone()),
+            (hi_n.clone(), hi_d.clone()),
+            (&lo_n + &hi_n, &lo_d + &hi_d),
+            (
+                &mul(&mul(&lo_n, &hi_d), &(&k - &t)) + &mul(&mul(&hi_n, &lo_d), &t),
+                mul(&common, &k),
+            ),
+        ];
+        for (num, den) in samples {
+            prop_assert_eq!(&cf_digits(&num, &den, terms.len()), &terms, "at {}/{}", num, den);
+        }
+    }
+
+    #[test]
+    fn cylinders_hold_the_points_with_their_prefix(
+        first in 0u64..12,
+        steps in prop::collection::vec(0u64..12, 0..7),
+        which in 0u8..4,
+    ) {
+        let mut terms = Vec::new();
+        let (cylinder, oracle): (Cylinder, Digits) = match which {
+            0 => {
+                // Engel: 2 <= a_1 <= a_2 <= ...
+                let mut a = 2 + first;
+                terms.push(Int::from(a));
+                for step in &steps {
+                    a += step;
+                    terms.push(Int::from(a));
+                }
+                (decimal_predict::cylinder_engel, engel_digits)
+            }
+            1 => {
+                // Pierce: 1 <= b_1 < b_2 < ...
+                let mut b = 1 + first;
+                terms.push(Int::from(b));
+                for step in &steps {
+                    b += 1 + step;
+                    terms.push(Int::from(b));
+                }
+                (decimal_predict::cylinder_pierce, pierce_digits)
+            }
+            2 => {
+                // Lüroth: d_i >= 2.
+                terms.push(Int::from(2 + first));
+                terms.extend(steps.iter().map(|&s| Int::from(2 + s)));
+                (decimal_predict::cylinder_luroth, luroth_digits)
+            }
+            _ => {
+                // Continued fraction: a_0 >= 0, a_i >= 1.
+                terms.push(Int::from(first));
+                terms.extend(steps.iter().map(|&s| Int::from(1 + s)));
+                (decimal_predict::cylinder_cf, cf_digits)
+            }
+        };
+        let (lo, hi) = cylinder(&terms).unwrap();
+        prop_assert!(lo < hi);
+        // Points strictly inside the cylinder: the midpoint and the points at a third.
+        for (w_lo, w_hi) in [(1u64, 1u64), (2, 1), (1, 2)] {
+            let (w_lo, w_hi) = (Int::from(w_lo), Int::from(w_hi));
+            let num = &mul(&w_lo, &mul(lo.numer(), hi.denom())) + &mul(&w_hi, &mul(hi.numer(), lo.denom()));
+            let den = mul(&(&w_lo + &w_hi), &mul(lo.denom(), hi.denom()));
+            prop_assert_eq!(&oracle(&num, &den, terms.len()), &terms, "at {}/{}", num, den);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Decimal predictions
+// ---------------------------------------------------------------------------
+
+/// The integer part and the first `count` decimals of `num / den >= 0`, by long
+/// division, one digit at a time.
+fn long_division(num: &Int, den: &Int, count: u64) -> (Int, Vec<u8>) {
+    let (integer, mut rem) = num.divmod_floor(den).unwrap();
+    let ten = Int::from(10u64);
+    let mut digits = Vec::new();
+    for _ in 0..count {
+        let (digit, next) = mul(&rem, &ten).divmod_floor(den).unwrap();
+        digits.push(digit.to_u64().unwrap() as u8);
+        rem = next;
+    }
+    (integer, digits)
+}
+
+proptest! {
+    #![proptest_config(config(512))]
+
+    #[test]
+    fn decimal_predictions_are_the_shared_digits(
+        (lo_n, lo_d) in (ints(10), naturals(10)),
+        (w, scale) in (naturals(6), 0u64..=200),
+        max_digits in 0i64..=120,
+    ) {
+        // [lo, lo + w / (lo_d 2^scale)], from wider than a unit to narrower than any
+        // decimal, on either side of 0.
+        let (lo_d, unit) = (&lo_d + &Int::ONE, pow2(scale));
+        let lo = Rational::new(mul(&lo_n, &unit), mul(&lo_d, &unit)).unwrap();
+        let hi = Rational::new(&mul(&lo_n, &unit) + &w, mul(&lo_d, &unit)).unwrap();
+        let got = decimal_predict::predict_decimal(&lo, &hi, max_digits).unwrap();
+        if lo.is_negative() && hi.is_positive() {
+            prop_assert!(got.is_none());
+            return Ok(());
+        }
+        // An interval in (-inf, 0] has the digits of its mirror image.
+        let negative = lo.is_negative();
+        let (a, b) = if negative { (hi.neg(), lo.neg()) } else { (lo, hi) };
+        let count = max_digits.unsigned_abs();
+        let (int_a, digits_a) = long_division(a.numer(), a.denom(), count);
+        let (int_b, digits_b) = long_division(b.numer(), b.denom(), count);
+        if int_a != int_b {
+            prop_assert!(got.is_none());
+            return Ok(());
+        }
+        let got = got.unwrap();
+        let shared = digits_a.iter().zip(&digits_b).take_while(|(x, y)| x == y).count();
+        let text: String = digits_a[..shared].iter().map(|&d| char::from(b'0' + d)).collect();
+        prop_assert_eq!(got.negative, negative);
+        prop_assert_eq!(&got.integer_part, &int_a);
+        prop_assert_eq!(&got.digits, &text);
+        let next = (shared < digits_a.len()).then(|| (digits_a[shared], digits_b[shared]));
+        prop_assert_eq!(got.next_digits, next);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Oppenheim expansions
+// ---------------------------------------------------------------------------
+
+const FACTORS: [Factor; 4] = [Factor::One, Factor::A, Factor::AMinusOne, Factor::APlusOne];
+
+/// `h(a)` or `g(a)`.
+fn factor_at(factor: Factor, a: &Int) -> Int {
+    match factor {
+        Factor::One => Int::ONE,
+        Factor::A => a.clone(),
+        Factor::AMinusOne => a - &Int::ONE,
+        Factor::APlusOne => a + &Int::ONE,
+    }
+}
+
+/// Every scheme the kernels take: `h` and `g` from `1`, `a`, `a - 1` and `a + 1`, and the
+/// term 1 or 2 at `x = 1`. Five of the sixteen pairs break `h(a) / g(a) <= a - 1` at
+/// `a = 2` or at every `a`, which the kernels refuse when they reach such a term.
+fn schemes() -> impl Strategy<Value = Scheme> {
+    (0usize..4, 0usize..4, 1u8..=2).prop_map(|(h, g, unit_term)| Scheme {
+        h: FACTORS[h],
+        g: FACTORS[g],
+        unit_term,
+    })
+}
+
+/// The reason an Oppenheim kernel gave for a refusal.
+fn oppenheim_refusal(error: KernelError) -> &'static str {
+    match error {
+        KernelError::InvalidArgument(reason) if reason.contains("h(a)/g(a)") => "bound",
+        KernelError::InvalidArgument(reason) if reason.contains("periodic") => "periodic",
+        other => panic!("unexpected refusal: {other:?}"),
+    }
+}
+
+/// The Oppenheim terms of `num / den` in `(0, 1]` by the definition, on fractions in
+/// lowest terms: `a = ceil(1 / x)`, or the unit term at `x = 1` (a term 1 ends the
+/// expansion), then `x <- (a x - 1) h(a) / g(a)`. Refuses a ratio `h(a) / g(a)` above
+/// `a - 1` and, without `max_terms`, a value of `x` seen before. The flag tells an
+/// expansion that ended from one cut at `max_terms`.
+fn oppenheim_digits(
+    num: &Int,
+    den: &Int,
+    max_terms: Option<usize>,
+    scheme: Scheme,
+) -> Result<(Vec<Int>, bool), &'static str> {
+    let (mut p, mut q) = reduced(num.clone(), den.clone());
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    while p.is_positive() {
+        if max_terms.is_some_and(|m| out.len() >= m) {
+            return Ok((out, false));
+        }
+        if max_terms.is_none() && !seen.insert((p.clone(), q.clone())) {
+            return Err("periodic");
+        }
+        let a = if p == q {
+            if scheme.unit_term == 1 {
+                out.push(Int::ONE);
+                return Ok((out, true));
+            }
+            Int::from(2)
+        } else {
+            q.div_ceil(&p).unwrap()
+        };
+        let (h, g) = (factor_at(scheme.h, &a), factor_at(scheme.g, &a));
+        if h > mul(&(&a - &Int::ONE), &g) {
+            return Err("bound");
+        }
+        (p, q) = reduced(mul(&(&mul(&a, &p) - &q), &h), mul(&q, &g));
+        out.push(a);
+    }
+    Ok((out, true))
+}
+
+/// `x` from the terms of a finite expansion: `x_k = 1 / a_k + x_(k+1) g(a_k) / (a_k h(a_k))`,
+/// from the last term back.
+fn oppenheim_value(terms: &[Int], scheme: Scheme) -> (Int, Int) {
+    let (mut p, mut q) = (Int::ZERO, Int::ONE);
+    for a in terms.iter().rev() {
+        (p, q) = if p.is_zero() {
+            (Int::ONE, a.clone())
+        } else {
+            let (h, g) = (factor_at(scheme.h, a), factor_at(scheme.g, a));
+            reduced(&mul(&q, &h) + &mul(&p, &g), mul(&mul(a, &h), &q))
+        };
+    }
+    (p, q)
+}
+
+proptest! {
+    #![proptest_config(config(512))]
+
+    #[test]
+    fn oppenheim_expansions_follow_their_definition(
+        scheme in schemes(),
+        (num, den) in (naturals(12), naturals(12)),
+        small in any::<bool>(),
+        at_one in 0u8..8,
+        cap in prop::option::of(0usize..=40),
+    ) {
+        // With g = 1 the denominator never changes, so a small one bounds the orbit and
+        // the kernel may run without a cap; other schemes multiply it by g(a) at each term.
+        let den = if small {
+            &den.divmod_floor(&Int::from(4_096)).unwrap().1 + &Int::ONE
+        } else {
+            &den + &Int::ONE
+        };
+        let num = if at_one == 0 { den.clone() } else { &num.divmod_floor(&den).unwrap().1 + &Int::ONE };
+        let max_terms = match (scheme.g, small) {
+            (Factor::One, true) => cap,
+            (Factor::One, false) => Some(cap.unwrap_or(40)),
+            _ => Some(cap.unwrap_or(8).min(8)),
+        };
+        let (num, den) = reduced(num, den);
+        let want = oppenheim_digits(&num, &den, max_terms, scheme);
+        let got = oppenheim::oppenheim_expansion(&num, &den, max_terms, scheme).map_err(oppenheim_refusal);
+        prop_assert_eq!(&got, &want.clone().map(|(terms, _)| terms), "{:?} at {}/{}", scheme, num, den);
+        // A finite expansion sums back to x.
+        if let Ok((terms, true)) = want {
+            prop_assert_eq!(oppenheim_value(&terms, scheme), (num, den));
+        }
+    }
+
+    #[test]
+    fn oppenheim_prefixes_hold_at_every_point(
+        scheme in schemes(),
+        (lo, hi, d) in unit_intervals(12),
+        to_one in 0u8..4,
+        cap in 0usize..=24,
+        t in 0u64..=1_000,
+    ) {
+        // A quarter of the intervals reach x = 1, where the unit term decides.
+        let hi = if to_one == 0 { d.clone() } else { hi };
+        let got = oppenheim::oppenheim_interval_certifier(&lo, &hi, &d, Some(cap), scheme);
+        for (num, den) in sample_points(&lo, &hi, &d, t) {
+            match &got {
+                Ok(prefix) => {
+                    let want = oppenheim_digits(&num, &den, Some(prefix.len()), scheme).map(|(terms, _)| terms);
+                    prop_assert_eq!(want, Ok(prefix.clone()), "{:?} at {}/{}", scheme, num, den);
+                }
+                // A refused ratio belongs to a term that every point shares.
+                Err(error) => {
+                    prop_assert_eq!(oppenheim_refusal(*error), "bound");
+                    let want = oppenheim_digits(&num, &den, Some(cap), scheme);
+                    prop_assert_eq!(want.err(), Some("bound"), "{:?} at {}/{}", scheme, num, den);
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Primality, orders and residues
+// ---------------------------------------------------------------------------
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn primality_and_factors_match_trial_division(n in 2u64..(1 << 34)) {
+        prop_assert_eq!(residue::is_probable_prime(&Int::from(n)).unwrap(), is_prime_td(n));
+        let factors = residue::prime_factors(&Int::from(n)).unwrap();
+        let expected: Vec<Int> = factor_td(n).into_iter().map(|(p, _)| Int::from(p)).collect();
+        prop_assert_eq!(factors, expected);
+    }
+
+    #[test]
+    fn orders_and_legendre_symbols_follow_their_definitions(
+        a in 1u64..=u64::MAX,
+        index in 1usize..4_000,
+    ) {
+        let p = oracle_primes()[index];
+        let a = a % p;
+        prop_assume!(a != 0);
+        let order = residue::multiplicative_order(&Int::from(a), &Int::from(p)).unwrap();
+        let order = order.to_u64().unwrap();
+        prop_assert_eq!(pow_mod_u128(a.into(), order.into(), p.into()), 1);
+        prop_assert_eq!((p - 1) % order, 0);
+        for (q, _) in factor_td(order) {
+            prop_assert_ne!(pow_mod_u128(a.into(), (order / q).into(), p.into()), 1);
+        }
+        let euler = pow_mod_u128(a.into(), ((p - 1) / 2).into(), p.into());
+        let symbol = residue::legendre(&Int::from(a), &Int::from(p)).unwrap();
+        prop_assert_eq!(symbol, Int::from(if euler == 1 { 1 } else { -1 }));
+        prop_assert_eq!(residue::legendre(&Int::from(p * 3), &Int::from(p)).unwrap(), Int::ZERO);
+    }
+
+    // Prime-concatenation residue (Nicolian residue).
+    #[test]
+    fn concatenation_residues_follow_their_definition(
+        start in 0usize..3_000,
+        len in 0usize..200,
+        base in 2u64..=36,
+    ) {
+        let primes = &oracle_primes()[start..start + len];
+        let (counts, residues) = residue::concatenation_residues(primes, base).unwrap();
+        prop_assert_eq!(counts.len(), primes.len());
+        prop_assert_eq!(residues.len(), primes.len());
+        let mut digits = 0u64;
+        for (i, &p) in primes.iter().enumerate() {
+            digits += digits_of(p, base).len() as u64;
+            prop_assert_eq!(counts[i], digits);
+            prop_assert_eq!(u128::from(residues[i]), pow_mod_u128(base.into(), digits.into(), p.into()));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Root carry chains and quadratic units
+// ---------------------------------------------------------------------------
+
+/// The carries and remainders of a root chain by exact interval arithmetic at one
+/// precision `P`, doubled until every carry is certain: `{x^(1/m)}` lies in
+/// `[f, f + 1] / 2^P` (and is 0 for a perfect power), `s = b r + f`, the carry is
+/// `floor(s)` and `r = s - carry`; Model A is `b = 1`. The integer roots are those that
+/// `roots_bracket_their_radicand` checks. Each remainder comes rounded down to 62 bits.
+fn root_chain_oracle(values: &[Int], base: u64, m: u64) -> (Vec<Int>, Vec<f64>) {
+    let b = Int::from(base);
+    let mut prec = 64 + 4 * values.len() as u64;
+    'precision: loop {
+        assert!(prec <= 1 << 16, "no precision certifies the chain");
+        let one = pow2(prec);
+        let (mut lo, mut hi) = (Int::ZERO, Int::ZERO);
+        let (mut carries, mut remainders) = (Vec::new(), Vec::new());
+        for x in values {
+            let root = x.iroot_floor(m).unwrap();
+            let (f_lo, f_hi) = if pow(&root, m) == *x {
+                (Int::ZERO, Int::ZERO)
+            } else {
+                let scaled = x.checked_shl(m * prec).unwrap().iroot_floor(m).unwrap();
+                let f = &scaled - &mul(&root, &one);
+                (f.clone(), &f + &Int::ONE)
+            };
+            let s_lo = &mul(&b, &lo) + &f_lo;
+            let s_hi = &mul(&b, &hi) + &f_hi;
+            let carry = s_lo.shr_floor(prec);
+            if carry != s_hi.shr_floor(prec) {
+                prec *= 2;
+                continue 'precision;
+            }
+            let carried = mul(&carry, &one);
+            lo = &s_lo - &carried;
+            hi = &s_hi - &carried;
+            remainders.push(lo.shr_floor(prec - 62).to_u64().unwrap() as f64 / 2f64.powi(62));
+            carries.push(carry);
+        }
+        return (carries, remainders);
+    }
+}
+
+/// `(lo / den, (lo + 1) / den)` around `(a + b sqrt(d)) / c` with `den = c 2^p`: for `d`
+/// not a square, `b sqrt(d) 2^p` lies strictly between consecutive integers.
+fn quad_bounds(a: &Int, b: &Int, c: &Int, d: &Int, p: u64) -> (Int, Int) {
+    let t = mul(&mul(b, b), d)
+        .checked_shl(2 * p)
+        .unwrap()
+        .isqrt()
+        .unwrap();
+    let floor = if b.is_negative() { -&t - &Int::ONE } else { t };
+    (
+        &a.checked_shl(p).unwrap() + &floor,
+        c.checked_shl(p).unwrap(),
+    )
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    // Interval-certified root remainder & carry chains, Model A & B (Leonian carry chains).
+    #[test]
+    fn root_chains_carry_the_exact_fractional_parts(
+        raw in prop::collection::vec((any::<u64>(), 0u8..4), 1..=24),
+        m in 2u64..=4,
+        model_b in any::<bool>(),
+        base in 2u64..=12,
+        guard in 16u64..=96,
+    ) {
+        // 64-bit values, small ones and perfect m-th powers, whose roots are exact.
+        let values: Vec<Int> = raw
+            .iter()
+            .map(|&(v, kind)| match kind {
+                0 => pow(&Int::from(v >> (64 - 60 / m)), m),
+                1 => Int::from(v % 1_000),
+                _ => Int::from(v),
+            })
+            .collect();
+        let (model, base) = if model_b { (Model::B, base) } else { (Model::A, 1) };
+        match rootchains::root_chain(&values, &Int::from(base), model, guard, m) {
+            Ok((carries, remainders)) => {
+                let (want, exact) = root_chain_oracle(&values, base, m);
+                prop_assert_eq!(&carries, &want);
+                // Each remainder is the lower end of an enclosure at most
+                // 2 (k + 1) (2 b + 1) units of 2^-p wide, with p >= guard_bits
+                // (p >= 128 in Model A).
+                let p = if model_b { guard } else { guard.max(128) };
+                for (k, (r, e)) in remainders.iter().zip(&exact).enumerate() {
+                    let units = 2 * (k as u64 + 1) * (2 * base + 1);
+                    let tolerance = units as f64 / 2f64.powi(p as i32) + 2f64.powi(-50);
+                    prop_assert!((0.0..1.0).contains(r));
+                    prop_assert!((r - e).abs() <= tolerance, "step {}: {} against {}", k, r, e);
+                }
+            }
+            Err(error) => {
+                prop_assert_eq!(error, KernelError::InvalidArgument("ambiguous carry; increase guard_bits"));
+            }
+        }
+    }
+
+    #[test]
+    fn quadratic_maps_match_rational_enclosures(
+        mode in 0u8..5,
+        k in 1u64..1_000,
+        j in any::<u64>(),
+        b in 1i64..=8,
+        negative in any::<bool>(),
+        c in 1u64..=1_000,
+        offset in any::<u64>(),
+        whole in 0u64..3,
+        steps in 1u64..=40,
+    ) {
+        // d in [k^2 + 1, k^2 + 2k] is not a square, so x = (a + b sqrt(d)) / c is
+        // irrational; a puts x in (0, 1), plus an integer part for the continued fraction.
+        let d = Int::from(k * k + 1 + j % (2 * k));
+        let b = Int::from(if negative { -b } else { b });
+        let t = mul(&mul(&b, &b), &d).isqrt().unwrap();
+        let floor_bsd = if negative { -&t - &Int::ONE } else { t };
+        let (mode, oracle, max_steps): (QuadMode, Digits, u64) = match mode {
+            0 => (QuadMode::ContinuedFraction, cf_digits, 40),
+            1 => (QuadMode::Engel, engel_digits, 12),
+            2 => (QuadMode::Pierce, pierce_digits, 12),
+            3 => (QuadMode::Luroth, luroth_digits, 12),
+            _ => (QuadMode::GreedyEgyptian, greedy_digits, 6),
+        };
+        let whole = if mode == QuadMode::ContinuedFraction { whole } else { 0 };
+        let a = &Int::from(offset % c + whole * c) - &floor_bsd;
+        let c = Int::from(c);
+        let steps = 1 + (steps - 1) % max_steps;
+        let terms = rootchains::quad_unit_map(mode, &a, &b, &c, &d, steps).unwrap();
+        // The digits that two rational bounds of x share, at a precision that doubles
+        // until they share the first `steps`.
+        let count = steps as usize;
+        let mut p = 64;
+        loop {
+            let (lo, den) = quad_bounds(&a, &b, &c, &d, p);
+            let lo_digits = oracle(&lo, &den, count);
+            if lo_digits.len() == count && lo_digits == oracle(&(&lo + &Int::ONE), &den, count) {
+                prop_assert_eq!(&terms, &lo_digits);
+                break;
+            }
+            p *= 2;
+            prop_assert!(p <= 1 << 20, "no precision separates the first {} digits", count);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Polynomials, root isolation and power series
+// ---------------------------------------------------------------------------
+
+fn trim(mut p: Vec<Int>) -> Vec<Int> {
+    while p.last().is_some_and(Int::is_zero) {
+        p.pop();
+    }
+    p
+}
+
+fn poly_mul(a: &[Int], b: &[Int]) -> Vec<Int> {
+    if a.is_empty() || b.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![Int::ZERO; a.len() + b.len() - 1];
+    for (i, x) in a.iter().enumerate() {
+        for (j, y) in b.iter().enumerate() {
+            out[i + j] = &out[i + j] + &mul(x, y);
+        }
+    }
+    trim(out)
+}
+
+fn poly_add(a: &[Int], b: &[Int]) -> Vec<Int> {
+    let zero = Int::ZERO;
+    let n = a.len().max(b.len());
+    trim(
+        (0..n)
+            .map(|i| a.get(i).unwrap_or(&zero) + b.get(i).unwrap_or(&zero))
+            .collect(),
+    )
+}
+
+/// Polynomials of degree below `len`, with small coefficients.
+fn polys(len: usize) -> impl Strategy<Value = Vec<Int>> {
+    prop::collection::vec(-20i64..20, 0..len)
+        .prop_map(|c| trim(c.into_iter().map(Int::from).collect()))
+}
+
+/// Power series of up to `len` rational coefficients, the first one non-zero.
+fn series(len: usize) -> impl Strategy<Value = Vec<Rational>> {
+    (
+        (1i128..30, any::<bool>(), 1i128..6),
+        prop::collection::vec((-30i128..30, 1i128..6), 0..len),
+    )
+        .prop_map(|((n0, negative, d0), rest)| {
+            let mut out = vec![rational(if negative { -n0 } else { n0 }, d0)];
+            out.extend(rest.into_iter().map(|(n, d)| rational(n, d)));
+            out
+        })
+}
+
+fn r_add(a: &Rational, b: &Rational) -> Rational {
+    a.add(b).unwrap()
+}
+
+fn r_mul(a: &Rational, b: &Rational) -> Rational {
+    a.mul(b).unwrap()
+}
+
+proptest! {
+    #![proptest_config(config(512))]
+
+    #[test]
+    fn polynomial_identities(
+        p in polys(7),
+        q in polys(5),
+        r in polys(4),
+        num in -50i64..50,
+        den in 1i64..50,
+    ) {
+        let (n, d) = (Int::from(num), Int::from(den));
+        // P(n / d) = acc / scale.
+        let (acc, scale) = algebraic::eval_homogeneous(&p, &n, &d).unwrap();
+        let degree = p.len().saturating_sub(1) as u64;
+        let mut exact = Int::ZERO;
+        for (i, c) in p.iter().enumerate() {
+            let i = i as u64;
+            exact = &exact + &mul(c, &mul(&pow(&n, i), &pow(&d, degree - i)));
+        }
+        prop_assert_eq!(mul(&acc, &pow(&d, degree)), mul(&scale, &exact));
+        // Leibniz's rule.
+        let pq = poly_mul(&p, &q);
+        let dp = algebraic::derivative(&p).unwrap();
+        let dq = algebraic::derivative(&q).unwrap();
+        prop_assert_eq!(
+            algebraic::derivative(&pq).unwrap(),
+            poly_add(&poly_mul(&dp, &q), &poly_mul(&p, &dq))
+        );
+        // Exact division.
+        if !q.is_empty() {
+            prop_assert_eq!(algebraic::exact_div(&pq, &q).unwrap(), p.clone());
+        }
+        // The gcd of P R and Q R divides both and keeps the degree of R.
+        let (pr, qr) = (poly_mul(&p, &r), poly_mul(&q, &r));
+        if !pr.is_empty() && !qr.is_empty() {
+            let g = algebraic::poly_gcd(&pr, &qr).unwrap();
+            prop_assert!(!g.is_empty());
+            prop_assert!(g.len() >= r.len());
+            prop_assert!(algebraic::pseudo_rem(&pr, &g, true).unwrap().is_empty());
+            prop_assert!(algebraic::pseudo_rem(&qr, &g, true).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn isolated_roots_are_the_planted_roots(
+        planted in prop::collection::vec((-30i128..30, 1i128..8), 2..6),
+    ) {
+        let mut roots: Vec<Rational> = planted.iter().map(|&(n, d)| rational(n, d)).collect();
+        roots.sort();
+        roots.dedup();
+        prop_assume!(roots.len() >= 2);
+        // P = prod (d x - n) over the distinct roots n / d: square-free.
+        let mut poly = vec![Int::ONE];
+        for root in &roots {
+            poly = poly_mul(&poly, &[-root.numer().clone(), root.denom().clone()]);
+        }
+        let (a, b) = (rational(-31, 1), rational(31, 1));
+        let isolated = algebraic::isolate_roots(&poly, &a, &b).unwrap();
+        prop_assert_eq!(isolated.len(), roots.len());
+        // Each root is a point interval or lies strictly inside its interval, and
+        // consecutive intervals meet at most at an endpoint that is not a root.
+        for (i, ((lo, hi), root)) in isolated.iter().zip(&roots).enumerate() {
+            prop_assert!((lo == root && root == hi) || (lo < root && root < hi));
+            if let Some((next_lo, _)) = isolated.get(i + 1) {
+                prop_assert!(hi <= next_lo);
+            }
+        }
+        // Sturm's theorem counts the roots in (a, b].
+        let seq = algebraic::sturm_sequence(&poly, false).unwrap();
+        let at_a = algebraic::sturm_variations(&seq, a.numer(), a.denom()).unwrap();
+        let at_b = algebraic::sturm_variations(&seq, b.numer(), b.denom()).unwrap();
+        prop_assert_eq!(at_a - at_b, roots.len() as u64);
+    }
+
+    #[test]
+    fn simplest_rationals_have_the_least_denominator(
+        a in -200i128..200,
+        b in 1i128..60,
+        c in -200i128..200,
+        d in 1i128..60,
+    ) {
+        let (x, y) = (rational(a, b), rational(c, d));
+        prop_assume!(x != y);
+        let (lo, hi) = if x < y { (x, y) } else { (y, x) };
+        let r = algebraic::simplest_rational_between(&lo, &hi).unwrap();
+        prop_assert!(lo < r && r < hi);
+        let q = r.denom().to_u64().unwrap();
+        for den in 1..q {
+            // The least numerator above lo with this denominator is not below hi.
+            let den_i = Int::from(den);
+            let n = &mul(lo.numer(), &den_i).div_floor(lo.denom()).unwrap() + &Int::ONE;
+            let candidate = Rational::new(n, den_i).unwrap();
+            prop_assert!(candidate >= hi, "{}/{} is simpler", candidate.numer(), candidate.denom());
+        }
+    }
+
+    #[test]
+    fn series_inverses_and_quotients_satisfy_their_products(
+        c in series(6),
+        tail in series(5),
+        n in 1usize..12,
+    ) {
+        let zero = Rational::from_int(Int::ZERO);
+        let one = Rational::from_int(Int::ONE);
+        let coeff = |s: &[Rational], k: usize| s.get(k).cloned().unwrap_or_else(|| zero.clone());
+        // C * (1 / C) = 1 up to t^n.
+        let inverse = laurent::series_inverse(&c, n).unwrap();
+        prop_assert_eq!(inverse.len(), n);
+        for k in 0..n {
+            let mut total = zero.clone();
+            for j in 0..=k {
+                total = r_add(&total, &r_mul(&coeff(&c, j), &inverse[k - j]));
+            }
+            prop_assert_eq!(total, if k == 0 { one.clone() } else { zero.clone() });
+        }
+        // D * (N / D) = N up to t^n, for N with N_0 = 0: the kernel returns s_1, ..., s_n
+        // of the quotient, whose s_0 is 0.
+        let mut numer = vec![zero.clone()];
+        numer.extend(tail);
+        let terms = laurent::rational_series(&numer, &c, n as i64).unwrap();
+        prop_assert_eq!(terms.len(), n);
+        let mut s = vec![zero.clone()];
+        s.extend(terms);
+        for k in 0..=n {
+            let mut total = zero.clone();
+            for j in 0..=k {
+                total = r_add(&total, &r_mul(&coeff(&c, j), &s[k - j]));
+            }
+            prop_assert_eq!(total, coeff(&numer, k));
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn contents_square_free_parts_signs_and_bisections_follow_the_factors(
+        planted in prop::collection::vec((-20i128..20, 1i128..6, 1u32..4), 1..5),
+        scale in prop_oneof![-6i128..=-1, 1i128..=6],
+        (pn, pd) in (-60i128..60, 1i128..12),
+        width_exp in 1u64..80,
+        check_simplest in any::<bool>(),
+    ) {
+        // P = scale prod (d x - n)^e over distinct roots n / d. The product is primitive
+        // (Gauss's lemma), so the content of P is |scale|, and its square-free part
+        // P / gcd(P, P'), whose gcd has a positive leading coefficient, is
+        // sign(scale) prod (d x - n).
+        let mut roots: Vec<(Rational, u32)> = Vec::new();
+        for &(n, d, e) in &planted {
+            let r = rational(n, d);
+            if roots.iter().all(|(s, _)| *s != r) {
+                roots.push((r, e));
+            }
+        }
+        roots.sort();
+        let factor = |r: &Rational| vec![-r.numer().clone(), r.denom().clone()];
+        let (mut q, mut q_sf) = (vec![Int::ONE], vec![Int::ONE]);
+        for (r, e) in &roots {
+            for _ in 0..*e {
+                q = poly_mul(&q, &factor(r));
+            }
+            q_sf = poly_mul(&q_sf, &factor(r));
+        }
+        let p: Vec<Int> = q.iter().map(|c| mul(c, &int(scale))).collect();
+        let with_sign = |p: &[Int]| -> Vec<Int> { p.iter().map(|c| if scale < 0 { -c } else { c.clone() }).collect() };
+        prop_assert_eq!(algebraic::content(&p), int(scale.abs()));
+        prop_assert_eq!(algebraic::primitive_part(&p, true).unwrap(), q.clone());
+        prop_assert_eq!(algebraic::primitive_part(&p, false).unwrap(), with_sign(&q));
+        prop_assert_eq!(algebraic::square_free_part(&p).unwrap(), with_sign(&q_sf));
+        // The sign of P at pn / pd is that of scale times prod (d pn - n pd)^e.
+        let mut sign: i8 = if scale < 0 { -1 } else { 1 };
+        for (r, e) in &roots {
+            let f = &mul(r.denom(), &int(pn)) - &mul(r.numer(), &int(pd));
+            let s: i8 = if f.is_zero() { 0 } else if f.is_negative() { -1 } else { 1 };
+            sign *= s.pow(*e);
+        }
+        prop_assert_eq!(algebraic::sign_at_ratio(&p, &int(pn), &int(pd)).unwrap(), sign);
+        // Bisecting each root between the midpoints to its neighbours (one unit beyond
+        // the outer roots) keeps the root and reaches the width, or lands on the root.
+        let target = Rational::new(Int::ONE, pow2(width_exp)).unwrap();
+        let half = rational(1, 2);
+        for (i, (r, _)) in roots.iter().enumerate() {
+            let lo = match i {
+                0 => r_add(r, &rational(-1, 1)),
+                _ => r_mul(&r_add(&roots[i - 1].0, r), &half),
+            };
+            let hi = match roots.get(i + 1) {
+                None => r_add(r, &rational(1, 1)),
+                Some((next, _)) => r_mul(&r_add(r, next), &half),
+            };
+            let (b_lo, b_hi, _) = algebraic::bisect(&q_sf, &lo, &hi, Some(&target), None, check_simplest).unwrap();
+            prop_assert!(b_lo <= *r && *r <= b_hi, "{:?} outside [{:?}, {:?}]", r, b_lo, b_hi);
+            prop_assert!(b_lo == b_hi || r_add(&b_hi, &b_lo.neg()) <= target);
+        }
+    }
+
+    #[test]
+    fn series_products_are_truncated_convolutions(
+        c1 in prop::collection::vec((-9i128..10, 1i128..5), 0..8),
+        c2 in prop::collection::vec((-9i128..10, 1i128..5), 0..8),
+        (zeros1, zeros2) in (0usize..3, 0usize..3),
+        max_len in -2i64..20,
+    ) {
+        let series_of = |zeros: usize, c: &[(i128, i128)]| {
+            let mut out = vec![rational(0, 1); zeros];
+            out.extend(c.iter().map(|&(n, d)| rational(n, d)));
+            out
+        };
+        let (a, b) = (series_of(zeros1, &c1), series_of(zeros2, &c2));
+        // The product cut to n = min(max_len, len(a) + len(b) - 1) terms (none when
+        // n <= 0), without its leading zeros, which it counts.
+        let full = a.len() + b.len();
+        let n = if max_len > 0 && full > 1 { (max_len as usize).min(full - 1) } else { 0 };
+        let mut product = vec![rational(0, 1); n];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                if i + j < n {
+                    product[i + j] = r_add(&product[i + j], &r_mul(x, y));
+                }
+            }
+        }
+        let want = match product.iter().position(|x| !x.is_zero()) {
+            Some(lead) => (lead, product.split_off(lead)),
+            None => (0, Vec::new()),
+        };
+        prop_assert_eq!(laurent::series_product(&a, &b, max_len).unwrap(), want);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Decimal arithmetic and Bernoulli numbers
+// ---------------------------------------------------------------------------
+
+/// Whether `a / d >= 10^t`, for `a, d > 0`.
+fn at_least_ten_pow(a: &Int, d: &Int, t: i64) -> bool {
+    if t >= 0 {
+        a >= &mul(d, &ten_pow(t.unsigned_abs()))
+    } else {
+        &mul(a, &ten_pow(t.unsigned_abs())) >= d
+    }
+}
+
+/// `num / den` (`den > 0`) rounded to `prec` significant digits with `round`, as a
+/// fraction: the textbook definition of a correctly rounded decimal operation.
+fn round_to_prec(num: &Int, den: &Int, prec: u64, round: Round) -> (Int, Int) {
+    if num.is_zero() {
+        return (Int::ZERO, Int::ONE);
+    }
+    let negative = num.is_negative();
+    let a = num.abs();
+    // The exponent t of the leading digit: 10^t <= a / den < 10^(t + 1).
+    let mut t = a.to_decimal().len() as i64 - den.to_decimal().len() as i64;
+    while at_least_ten_pow(&a, den, t + 1) {
+        t += 1;
+    }
+    while !at_least_ten_pow(&a, den, t) {
+        t -= 1;
+    }
+    let mut e = t - (prec as i64 - 1);
+    let (scaled_num, scaled_den) = if e >= 0 {
+        (a.clone(), mul(den, &ten_pow(e.unsigned_abs())))
+    } else {
+        (mul(&a, &ten_pow(e.unsigned_abs())), den.clone())
+    };
+    let (mut q, r) = scaled_num.divmod_floor(&scaled_den).unwrap();
+    let up = match round {
+        Round::Floor => negative && !r.is_zero(),
+        Round::Ceiling => !negative && !r.is_zero(),
+        Round::HalfEven => {
+            let twice = &r + &r;
+            twice > scaled_den || (twice == scaled_den && q.is_odd())
+        }
+    };
+    if up {
+        q = &q + &Int::ONE;
+        if q == ten_pow(prec) {
+            q = ten_pow(prec - 1);
+            e += 1;
+        }
+    }
+    let q = if negative { -q } else { q };
+    if e >= 0 {
+        (mul(&q, &ten_pow(e.unsigned_abs())), Int::ONE)
+    } else {
+        (q, ten_pow(e.unsigned_abs()))
+    }
+}
+
+/// The value of a decimal as a fraction.
+fn dec_value(x: &Dec) -> (Int, Int) {
+    let coef = if x.is_signed() {
+        -x.coefficient().clone()
+    } else {
+        x.coefficient().clone()
+    };
+    let e = x.exponent();
+    if e >= 0 {
+        (mul(&coef, &ten_pow(e.unsigned_abs())), Int::ONE)
+    } else {
+        (coef, ten_pow(e.unsigned_abs()))
+    }
+}
+
+fn same_value(a: &(Int, Int), b: &(Int, Int)) -> bool {
+    mul(&a.0, &b.1) == mul(&b.0, &a.1)
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn decimal_operations_are_correctly_rounded(
+        ac in any::<i64>(),
+        ae in -30i64..30,
+        bc in any::<i64>(),
+        be in -30i64..30,
+        prec in 1u64..40,
+        mode in 0u8..3,
+    ) {
+        let round = [Round::Floor, Round::Ceiling, Round::HalfEven][usize::from(mode)];
+        let a = Dec::parse(&format!("{ac}E{ae}")).unwrap();
+        let b = Dec::parse(&format!("{bc}E{be}")).unwrap();
+        let (an, ad) = dec_value(&a);
+        let (bn, bd) = dec_value(&b);
+        let mut ctx = Decimals::new();
+        let den = mul(&ad, &bd);
+        let sum = round_to_prec(&(&mul(&an, &bd) + &mul(&bn, &ad)), &den, prec, round);
+        let difference = round_to_prec(&(&mul(&an, &bd) - &mul(&bn, &ad)), &den, prec, round);
+        let product = round_to_prec(&mul(&an, &bn), &den, prec, round);
+        prop_assert!(same_value(&dec_value(&ctx.add(&a, &b, prec, round).unwrap()), &sum));
+        prop_assert!(same_value(&dec_value(&ctx.sub(&a, &b, prec, round).unwrap()), &difference));
+        prop_assert!(same_value(&dec_value(&ctx.mul(&a, &b, prec, round).unwrap()), &product));
+        if bc != 0 {
+            let (qn, qd) = (mul(&an, &bd), mul(&ad, &bn));
+            let (qn, qd) = if qd.is_negative() { (-qn, -qd) } else { (qn, qd) };
+            let quotient = round_to_prec(&qn, &qd, prec, round);
+            prop_assert!(same_value(&dec_value(&ctx.div(&a, &b, prec, round).unwrap()), &quotient));
+        }
+        let fixed = round_to_prec(&an, &ad, prec, round);
+        prop_assert!(same_value(&dec_value(&ctx.fix(a.clone(), prec, round).unwrap()), &fixed));
+        for result in [
+            ctx.add(&a, &b, prec, round).unwrap(),
+            ctx.mul(&a, &b, prec, round).unwrap(),
+        ] {
+            prop_assert!(result.coefficient().to_decimal().len() as u64 <= prec);
+        }
+    }
+}
+
+/// `B_j` with `B_1 = -1/2`.
+fn bernoulli(j: u64) -> Rational {
+    match j {
+        0 => rational(1, 1),
+        1 => rational(-1, 2),
+        _ if j % 2 == 1 => rational(0, 1),
+        _ => {
+            let (num, den) = zeta::bernoulli_even(j / 2).unwrap();
+            Rational::new(num, den).unwrap()
+        }
+    }
+}
+
+#[test]
+fn bernoulli_numbers_have_their_known_values() {
+    for (k, num, den) in [
+        (1u64, 1i128, 6i128),
+        (2, -1, 30),
+        (3, 1, 42),
+        (4, -1, 30),
+        (5, 5, 66),
+        (6, -691, 2_730),
+        (7, 7, 6),
+        (10, -174_611, 330),
+    ] {
+        let (n, d) = zeta::bernoulli_even(k).unwrap();
+        assert_eq!((n, d), (int(num), int(den)), "B_{}", 2 * k);
+    }
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    #[test]
+    fn bernoulli_numbers_satisfy_their_recurrence(m in 1u64..160) {
+        // sum_{j=0}^{m} C(m + 1, j) B_j = 0.
+        let mut binomial = Int::ONE;
+        let mut total = rational(0, 1);
+        for j in 0..=m {
+            let term = Rational::from_int(binomial.clone()).mul(&bernoulli(j)).unwrap();
+            total = total.add(&term).unwrap();
+            binomial = mul(&binomial, &Int::from(m + 1 - j)).div_exact(&Int::from(j + 1)).unwrap();
+        }
+        prop_assert!(total.is_zero(), "m = {}", m);
+    }
+}
+
+/// `zeta(2k) = |B_2k| (2 pi)^(2k) / (2 (2k)!)` at the ends of `[t, t + 1] / 10^50`, with
+/// `t` the first 51 digits of pi, as `(lo, hi, den)`.
+fn even_zeta_bounds(k: u64) -> (Int, Int, Int) {
+    let (bn, bd) = zeta::bernoulli_even(k).unwrap();
+    let t = Int::from_decimal_digits(PI_50).unwrap();
+    let factorial = (1..=2 * k).fold(Int::ONE, |acc, i| mul(&acc, &Int::from(i)));
+    let two = Int::from(2u64);
+    let den = mul(&mul(&mul(&two, &factorial), &bd.abs()), &ten_pow(100 * k));
+    let lo = mul(&bn.abs(), &pow(&mul(&two, &t), 2 * k));
+    let hi = mul(&bn.abs(), &pow(&mul(&two, &(&t + &Int::ONE)), 2 * k));
+    (lo, hi, den)
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    #[test]
+    fn rational_powers_enclose_their_value(
+        n in 1u64..=1_000_000,
+        p in prop_oneof![-20i64..=-1, 1i64..=20],
+        q in 1i64..=6,
+        prec in 10u64..=60,
+    ) {
+        let g = gcd_u128(u128::from(p.unsigned_abs()), u128::from(q.unsigned_abs())) as i64;
+        let (p, q) = (p / g, q / g);
+        let mut dm = Decimals::new();
+        let (lo, hi) = zeta::power_endpoints(&mut dm, &Int::from(n), &Int::from(p), &Int::from(q), prec).unwrap();
+        let ((ln, ld), (hn, hd)) = (dec_value(&lo), dec_value(&hi));
+        let (q, np) = (q.unsigned_abs(), pow(&Int::from(n), p.unsigned_abs()));
+        // lo^q <= n^p <= hi^q, or lo^q n^|p| <= 1 <= hi^q n^|p| when p < 0 ...
+        let (lq, lqd, hq, hqd) = (pow(&ln, q), pow(&ld, q), pow(&hn, q), pow(&hd, q));
+        if p > 0 {
+            prop_assert!(lq <= mul(&np, &lqd) && mul(&np, &hqd) <= hq);
+        } else {
+            prop_assert!(mul(&lq, &np) <= lqd && hqd <= mul(&hq, &np));
+        }
+        // ... within a few units of the last of `prec` digits: (hi - lo) 10^(prec - 3) <= hi.
+        let width = &mul(&hn, &ld) - &mul(&ln, &hd);
+        prop_assert!(mul(&width, &ten_pow(prec - 3)) <= mul(&hn, &ld));
+    }
+
+    #[test]
+    fn zeta_enclosures_agree_and_hold_the_even_values(
+        (sp, sq) in prop::sample::select(vec![
+            (2i128, 1i128), (3, 1), (4, 1), (6, 1), (3, 2), (5, 2), (7, 3), (5, 4),
+            (12, 1), (20, 1), (41, 2), (30, 1), (40, 1),
+        ]),
+        digits in 5u64..=30,
+        n_dir in 3u64..=64,
+    ) {
+        let s = rational(sp, sq);
+        let mut dm = Decimals::new();
+        // The precision and the cut of the first attempt of `decimal_zeta_interval`.
+        let prec = digits + 32;
+        let n_cut = 20u64.max((48 * (digits + 24)).div_ceil(100) + 8);
+        let m_limit = 64u64.max(7 * n_cut / 2 + 16);
+        let mut enclosures = Vec::new();
+        if let zeta::EmOutcome::Enclosure(iv) = zeta::euler_maclaurin(&mut dm, &s, digits, n_cut, m_limit, prec).unwrap() {
+            enclosures.push(iv);
+        }
+        if let Some(iv) = zeta::direct_path(&mut dm, &s, digits, n_dir, prec).unwrap() {
+            enclosures.push(iv);
+        }
+        let bounds: Vec<_> = enclosures.iter().map(|iv| (dec_value(&iv.lo), dec_value(&iv.hi))).collect();
+        for ((ln, ld), (hn, hd)) in &bounds {
+            // 0 <= hi - lo <= 10^-digits.
+            let width = &mul(hn, ld) - &mul(ln, hd);
+            prop_assert!(!width.is_negative());
+            prop_assert!(mul(&width, &ten_pow(digits)) <= mul(hd, ld));
+            if sq == 1 && sp % 2 == 0 {
+                let (z_lo, z_hi, z_den) = even_zeta_bounds(sp as u64 / 2);
+                prop_assert!(mul(ln, &z_den) <= mul(&z_hi, ld), "zeta({}) lies below the enclosure", sp);
+                prop_assert!(mul(&z_lo, hd) <= mul(hn, &z_den), "zeta({}) lies above the enclosure", sp);
+            }
+        }
+        // Two enclosures of zeta(s) overlap.
+        if let [((an, ad), (ahn, ahd)), ((bn, bd), (bhn, bhd))] = &bounds[..] {
+            prop_assert!(mul(an, bhd) <= mul(bhn, ad) && mul(bn, ahd) <= mul(ahn, bd));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Streams
+// ---------------------------------------------------------------------------
+
+/// Draws batches of the given sizes in turn until a short batch ends the stream or
+/// `enough` terms have come.
+fn drain<T, E: std::fmt::Debug>(
+    mut next: impl FnMut(usize) -> Result<Vec<T>, E>,
+    sizes: &[usize],
+    enough: usize,
+) -> Vec<T> {
+    let mut out = Vec::new();
+    for size in sizes.iter().cycle() {
+        let batch = next(*size).unwrap();
+        let short = batch.len() < *size;
+        out.extend(batch);
+        if short || out.len() >= enough {
+            break;
+        }
+    }
+    out
+}
+
+proptest! {
+    #![proptest_config(config(128))]
+
+    // The primes coprime to b are the irreducibles of Z[1/b] (primos nicolianos, for b = 10).
+    #[test]
+    fn prime_streams_are_the_sieve(
+        limit in prop::option::of(0u64..30_000),
+        coprime_to in prop::option::of(1u64..5_000),
+        sizes in prop::collection::vec(1usize..700, 1..6),
+    ) {
+        let mut stream = generators::PrimeStream::new(limit, coprime_to).unwrap();
+        // A bounded stream runs to its end; an unbounded one gives its first 3,000 terms.
+        let wanted = 3_000;
+        let enough = if limit.is_some() { usize::MAX } else { wanted };
+        let mut got = drain(|n| stream.next_batch(n), &sizes, enough);
+        let mut expected: Vec<u64> = oracle_primes()
+            .iter()
+            .copied()
+            .filter(|&p| limit.is_none_or(|limit| p <= limit))
+            .filter(|&p| coprime_to.is_none_or(|b| b % p != 0))
+            .collect();
+        if limit.is_none() {
+            got.truncate(wanted);
+            expected.truncate(wanted);
+        }
+        prop_assert_eq!(got, expected);
+    }
+
+    #[test]
+    fn almost_prime_streams_count_prime_factors(
+        k in 2u32..7,
+        limit in prop::option::of(0u64..=OMEGA_LIMIT),
+        coprime_to in prop::option::of(1u64..300),
+        sizes in prop::collection::vec(1usize..500, 1..6),
+    ) {
+        let mut stream = generators::AlmostPrimeStream::new(k, limit, coprime_to).unwrap();
+        let mut got = Vec::new();
+        for size in sizes.iter().cycle() {
+            let batch = stream.next_batch(*size).unwrap();
+            let short = batch.len() < *size;
+            let past = batch.last().is_some_and(|&n| n > OMEGA_LIMIT);
+            got.extend(batch);
+            if short || past {
+                break;
+            }
+        }
+        got.retain(|&n| n <= OMEGA_LIMIT);
+        let omega = big_omega();
+        let expected: Vec<u64> = (1..=limit.unwrap_or(OMEGA_LIMIT))
+            .filter(|&n| omega[n as usize] == k)
+            .filter(|&n| coprime_to.is_none_or(|b| gcd_u128(n.into(), b.into()) == 1))
+            .collect();
+        prop_assert_eq!(got, expected);
+    }
+
+    #[test]
+    fn recurrence_streams_follow_their_recurrence(
+        coeffs in prop::collection::vec(-6i64..7, 1..5),
+        seeds in prop::collection::vec(-20i64..20, 4),
+        sizes in prop::collection::vec(1usize..20, 1..6),
+    ) {
+        let k = coeffs.len();
+        let init: Vec<Int> = seeds[..k].iter().copied().map(Int::from).collect();
+        let coeffs: Vec<Int> = coeffs.into_iter().map(Int::from).collect();
+        let mut stream = generators::RecurrenceStream::new(coeffs.clone(), init.clone()).unwrap();
+        let got = drain(|n| stream.next_batch(n), &sizes, 60);
+        let mut seq = init;
+        while seq.len() < k + got.len() {
+            let n = seq.len();
+            // a_n = sum_{i=1}^{k} coeffs[i - 1] a_{n - i}.
+            let mut next = Int::ZERO;
+            for (c, a) in coeffs.iter().zip(seq[n - k..].iter().rev()) {
+                next = &next + &mul(c, a);
+            }
+            seq.push(next);
+        }
+        prop_assert_eq!(&got[..], &seq[k..]);
+    }
+}
+
+/// The largest limit of the record oracle.
+const RECORD_LIMIT: u64 = 60_000;
+
+/// The divisors `d` of `prod p_i^(e_i)` with `Omega(d) = r`: the exponent vectors
+/// `0 <= f_i <= e_i` that sum to `r`, counted one by one.
+fn exponent_choices(exponents: &[u32], r: u32) -> u64 {
+    match exponents.split_first() {
+        None => u64::from(r == 0),
+        Some((&e, rest)) => (0..=e.min(r)).map(|f| exponent_choices(rest, r - f)).sum(),
+    }
+}
+
+/// The strict records of `score` among the integers from 1 to `limit` whose primes do not
+/// divide `coprime_to` and whose exponents are at most `max_exp`, each scored from its
+/// factorization. 1 is listed only with `include_one`, and the records start above its
+/// score.
+fn records_by_brute_force(
+    score: Score,
+    limit: u64,
+    max_exp: Option<u32>,
+    coprime_to: Option<u64>,
+    include_one: bool,
+) -> Vec<(u64, u64)> {
+    let score_of = |exponents: &[u32]| match score {
+        Score::Divisors => exponents.iter().map(|&e| u64::from(e) + 1).product::<u64>(),
+        Score::TauR(r) => exponent_choices(exponents, r),
+    };
+    let mut best = score_of(&[]);
+    let mut out = Vec::new();
+    if include_one && limit >= 1 {
+        out.push((1, best));
+    }
+    for n in 2..=limit {
+        let factors = factor_td(n);
+        if coprime_to.is_some_and(|b| factors.iter().any(|&(p, _)| b % p == 0))
+            || max_exp.is_some_and(|m| factors.iter().any(|&(_, e)| e > m))
+        {
+            continue;
+        }
+        let exponents: Vec<u32> = factors.iter().map(|&(_, e)| e).collect();
+        let s = score_of(&exponents);
+        if s > best {
+            best = s;
+            out.push((n, s));
+        }
+    }
+    out
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    // The records of tau coprime to b are the coprime-to-b highly composite numbers
+    // (antiprimos decimales, for b = 10), and the records of tau_2 the highly
+    // semiprime-divisible numbers (antisemiprimos).
+    #[test]
+    fn records_are_the_records_of_their_score(
+        score in prop_oneof![Just(Score::Divisors), (0u32..=6).prop_map(Score::TauR)],
+        limit in 0u64..=RECORD_LIMIT,
+        max_exp in prop::option::of(1u32..=4),
+        coprime_to in prop::option::of(1u64..=30),
+        include_one in any::<bool>(),
+    ) {
+        let mut stream =
+            generators::RecordStream::new(score, Some(Int::from(limit)), max_exp, coprime_to, include_one).unwrap();
+        let mut got = Vec::new();
+        while let Some(record) = stream.next_record().unwrap() {
+            let value = record
+                .primes
+                .iter()
+                .zip(&record.exponents)
+                .fold(Int::ONE, |acc, (&p, &e)| mul(&acc, &pow(&Int::from(p), u64::from(e))));
+            prop_assert_eq!(&value, &record.value);
+            got.push((record.value.to_u64().unwrap(), record.score));
+        }
+        prop_assert_eq!(got, records_by_brute_force(score, limit, max_exp, coprime_to, include_one));
+    }
+
+    // Irreducibles of the bounded decimal level D_k (primos nicolianos, for base 10).
+    #[test]
+    fn decimal_levels_follow_their_definitions(k in 1u32..=11, raw_base in any::<u64>()) {
+        // Levels of at most 2,048 numerators: the oracles below are quadratic.
+        let max_base = (2u64..=2_048).take_while(|b| b.pow(k) <= 2_048).last().unwrap();
+        let base = 2 + raw_base % (max_base - 1);
+        let bound = base.pow(k);
+        // m b^k = a c with 1 <= a, c < b^k: a divisor a of m b^k with m < a < b^k, since
+        // c < b^k exactly when a > m.
+        let irreducible: Vec<u64> = (1..bound).filter(|&m| !(m + 1..bound).any(|a| m * bound % a == 0)).collect();
+        prop_assert_eq!(generators::decimal_level_irreducibles(k, base).unwrap(), irreducible);
+        if k >= 2 {
+            // m = a c with 1 <= a < b^i and 1 <= c < b^(k - i) for some 1 <= i <= k / 2.
+            let covered = |m: u64| (1..=k / 2).any(|i| (1..base.pow(i)).any(|a| m % a == 0 && m / a < base.pow(k - i)));
+            let uncovered: Vec<u64> = (1..bound).filter(|&m| !covered(m)).collect();
+            prop_assert_eq!(generators::decimal_cross_level_uncovered(k, base).unwrap(), uncovered);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Operators and analyzers
+// ---------------------------------------------------------------------------
+
+/// Products of small prime powers below `2^64`, where radicals differ most from their
+/// argument.
+fn smooth_numbers() -> impl Strategy<Value = u64> {
+    prop::collection::vec((0usize..12, 1u32..12), 1..8).prop_map(|factors| {
+        let primes = [2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
+        let mut n = 1u64;
+        for (i, e) in factors {
+            match primes[i].checked_pow(e).and_then(|q| n.checked_mul(q)) {
+                Some(m) => n = m,
+                None => break,
+            }
+        }
+        n
+    })
+}
+
+proptest! {
+    #![proptest_config(config(512))]
+
+    #[test]
+    fn radicals_keep_the_primes_of_their_argument(
+        n in prop_oneof![1u64..=u64::MAX, 1u64..(1 << 32), smooth_numbers()],
+    ) {
+        let r = operators::rad(n).unwrap();
+        prop_assert_eq!(n % r, 0);
+        // n divides r^64 exactly when every prime of n divides r.
+        prop_assert_eq!(pow_mod_u128(r.into(), 64, n.into()), 0);
+        let factors = operators::distinct_prime_factors(n).unwrap();
+        prop_assert!(factors.windows(2).all(|w| w[0] < w[1]));
+        prop_assert_eq!(factors.iter().map(|&p| u128::from(p)).product::<u128>(), u128::from(r));
+        for &p in &factors {
+            prop_assert!(residue::is_probable_prime(&Int::from(p)).unwrap());
+        }
+        if n < 1 << 32 {
+            prop_assert_eq!(r, rad_td(n));
+        }
+    }
+
+    #[test]
+    fn radical_lcms_are_lcms_of_radicals(
+        a in prop_oneof![1u64..=u64::MAX, smooth_numbers()],
+        b in prop_oneof![1u64..=u64::MAX, smooth_numbers()],
+    ) {
+        let (ra, rb) = (u128::from(operators::rad(a).unwrap()), u128::from(operators::rad(b).unwrap()));
+        prop_assert_eq!(operators::rad_lcm(a, b).unwrap(), ra / gcd_u128(ra, rb) * rb);
+    }
+
+    // The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
+    // residuo modular)).
+    #[test]
+    fn power_residues_match_square_and_multiply(n in 1u64..=u64::MAX, base in any::<u64>()) {
+        let expected = pow_mod_u128(base.into(), n.into(), n.into());
+        prop_assert_eq!(u128::from(operators::power_residue(n, base).unwrap()), expected);
+    }
+
+    #[test]
+    fn digits_in_a_base_parse_back(n in any::<u64>(), base in 2u64..=36) {
+        let text = operators::format_in_base(n, base).unwrap();
+        prop_assert_eq!(u64::from_str_radix(&text, base as u32), Ok(n));
+        prop_assert!(n == 0 || !text.starts_with('0'));
+        if n > 0 {
+            prop_assert_eq!(operators::digit_count(n, base), text.len() as u64);
+        }
+    }
+
+    // The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
+    // residuo modular)).
+    #[test]
+    fn thermometer_statistics_follow_their_definition(
+        ns in prop::collection::vec(prop_oneof![1u64..=u64::MAX, 1u64..5_000], 0..60),
+        base in prop_oneof![1u64..=u64::MAX, 1u64..40],
+    ) {
+        let stats = analyzers::modular_thermometer(&ns, base).unwrap();
+        let residues: Vec<u64> = ns
+            .iter()
+            .map(|&n| u64::try_from(pow_mod_u128(base.into(), n.into(), n.into())).unwrap())
+            .collect();
+        let extinctions = residues.iter().filter(|&&r| r == 0).count() as u64;
+        let fermat = ns.iter().zip(&residues).filter(|&(&n, &r)| r == base % n).count() as u64;
+        prop_assert_eq!(stats.extinctions, extinctions);
+        prop_assert_eq!(stats.fermat_fixed, fermat);
+        // The unreduced sum: sum_i r_i prod_{j != i} n_j over prod_i n_i, nonzero r only.
+        let pairs: Vec<(u64, u64)> = residues.iter().zip(&ns).filter(|&(&r, _)| r != 0).map(|(&r, &n)| (r, n)).collect();
+        let mut den = Int::ONE;
+        for &(_, n) in &pairs {
+            den = mul(&den, &Int::from(n));
+        }
+        let mut num = Int::ZERO;
+        for (i, &(r, _)) in pairs.iter().enumerate() {
+            let mut term = Int::from(r);
+            for (j, &(_, n)) in pairs.iter().enumerate() {
+                if i != j {
+                    term = mul(&term, &Int::from(n));
+                }
+            }
+            num = &num + &term;
+        }
+        prop_assert_eq!(analyzers::residue_sum(&pairs).unwrap(), (num.clone(), den.clone()));
+        prop_assert_eq!(stats.num, num);
+        prop_assert_eq!(stats.den, den);
+    }
+}
+
+/// `n` in base `base`, with capital letters past 9, by repeated division.
+fn base_text(n: u64, base: u64) -> String {
+    if n == 0 {
+        return "0".to_owned();
+    }
+    let alphabet = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    digits_of(n, base)
+        .iter()
+        .map(|&d| char::from(alphabet[d as usize]))
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    // The positional zero-padding operators M1, M2 and CrossPad (estiramiento).
+    #[test]
+    fn padded_concatenations_follow_their_definition(
+        values in prop::collection::vec(prop_oneof![0u64..1_000, any::<u64>()], 0..12),
+        listed in prop::collection::vec(0u64..6, 0..12),
+        linear in prop::option::of((0u64..5, 0u64..4)),
+        max_terms in prop::option::of(0u64..14),
+        max_digits in prop::option::of(0u64..200),
+        base in 2u64..=36,
+    ) {
+        // The zeros before term j >= 2: start + (j - 2) step, as in pad_linear, or the
+        // (j - 1)-th entry of a finite list, as in cross_pad, whose end ends the digits.
+        let zeros = |j: u64| match linear {
+            Some((start, step)) => Some(start + (j - 2) * step),
+            None => listed.get((j - 2) as usize).copied(),
+        };
+        let mut text = String::new();
+        for (j, &v) in (1u64..).zip(&values) {
+            if max_terms.is_some_and(|m| j > m) {
+                break;
+            }
+            if j >= 2 {
+                let Some(count) = zeros(j) else { break };
+                text.push_str(&"0".repeat(count as usize));
+            }
+            text.push_str(&base_text(v, base));
+        }
+        if let Some(limit) = max_digits {
+            text.truncate(limit as usize);
+        }
+        let got = operators::pad_digits(
+            values.iter().map(|&v| Ok(v)),
+            |j| {
+                Ok(match linear {
+                    Some((start, step)) => Some(operators::linear_zeros(start, step, j)?),
+                    None => listed.get((j - 2) as usize).copied(),
+                })
+            },
+            max_terms,
+            max_digits,
+            base,
+        )
+        .unwrap();
+        prop_assert_eq!(got, text);
+    }
+
+    #[test]
+    fn staircases_follow_their_definition(
+        values in prop::collection::vec(prop_oneof![1u64..1_000, 1u64..=u64::MAX], 0..20),
+        terms in 0u64..25,
+        base in 2u64..=36,
+    ) {
+        // 0^(L - 1) 1 for each of the first `terms` values, L its number of digits; "0"
+        // when there is none.
+        let mut text: String = values
+            .iter()
+            .take(terms as usize)
+            .map(|&v| format!("{}1", "0".repeat(digits_of(v, base).len() - 1)))
+            .collect();
+        if text.is_empty() {
+            text.push('0');
+        }
+        let got = operators::staircase_digits(values.iter().map(|&v| Ok(v)), terms, base).unwrap();
+        prop_assert_eq!(got, text);
+    }
+
+    // The carry-free radical embedding Phi_b(n) (escala de Copeland–Erdős radical).
+    #[test]
+    fn radical_embeddings_follow_their_definition(
+        n in prop_oneof![1u64..5_000, smooth_numbers()],
+        base in 2u64..=36,
+        min_primes in 0usize..300,
+    ) {
+        // For the primes up to the largest prime factor of n, and at least `min_primes`
+        // of them: the digits of p when p divides n, as many zeros when it does not; "0"
+        // when there is no prime.
+        let largest = factor_td(n).last().map_or(0, |&(p, _)| p);
+        let below = oracle_primes().iter().take_while(|&&p| p <= largest).count();
+        let mut text: String = oracle_primes()
+            .iter()
+            .take(below.max(min_primes))
+            .map(|&p| {
+                let digits = base_text(p, base);
+                if n % p == 0 { digits } else { "0".repeat(digits.len()) }
+            })
+            .collect();
+        if text.is_empty() {
+            text.push('0');
+        }
+        prop_assert_eq!(operators::radical_embed_digits(n, base, min_primes as u64).unwrap(), text);
+    }
+}
+
+proptest! {
+    #![proptest_config(config(24))]
+
+    #[test]
+    fn batches_on_the_pool_match_the_scalar_kernels(
+        ns in prop::collection::vec(1u64..(1 << 36), 0..2_600),
+        base in 2u64..1_000,
+    ) {
+        let rads: Vec<u64> = ns.iter().map(|&n| operators::rad(n).unwrap()).collect();
+        prop_assert_eq!(operators::rad_batch(&ns).unwrap(), rads);
+        let residues: Vec<u64> = ns.iter().map(|&n| operators::power_residue(n, base).unwrap()).collect();
+        prop_assert_eq!(operators::power_residue_batch(&ns, base).unwrap(), residues);
+        let reversed: Vec<u64> = ns.iter().rev().copied().collect();
+        let lcms: Vec<u128> = ns.iter().zip(&reversed).map(|(&a, &b)| operators::rad_lcm(a, b).unwrap()).collect();
+        prop_assert_eq!(operators::rad_lcm_batch(&ns, &reversed).unwrap(), lcms);
+    }
+
+    #[test]
+    fn residue_sums_do_not_depend_on_the_order_of_the_pairs(
+        pairs in prop::collection::vec(
+            (2u64..=u64::MAX).prop_flat_map(|n| (1..n, Just(n))),
+            0..2_600,
+        )
+        .prop_shuffle()
+        .prop_flat_map(|pairs| (Just(pairs.clone()), Just(pairs).prop_shuffle())),
+    ) {
+        let (first, second) = pairs;
+        prop_assert_eq!(analyzers::residue_sum(&first).unwrap(), analyzers::residue_sum(&second).unwrap());
+    }
+}

@@ -65,8 +65,9 @@ A port is ready for review when:
 
 1. the Python function is still the reference: change semantics in Python first, with tests, never only in Rust;
 2. the Rust code has unit tests against an independent oracle written in Rust;
-3. `tests/test_native_kernels.py` compares the native and pure-Python paths on fixed and Hypothesis inputs, and both golden corpora pass on every backend;
-4. the research verifiers pass with `CEEXP_BACKEND=rust`.
+3. the `tests/test_native_*.py` modules compare the native and pure-Python paths on fixed and Hypothesis inputs, and both golden corpora pass on every backend;
+4. the research verifiers pass with `CEEXP_BACKEND=rust`;
+5. the properties of `rust/ceexp_core/tests/properties.rs` and the differential fuzzing of `tests/test_differential_fuzz.py` cover the kernel, and `scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust` finds no difference between the outputs of the verifiers.
 
 When a kernel implements one of the author's own discoveries, add a `//` comment with its colloquial name from [`docs/terminology.md`](docs/terminology.md), in the registry format. Never use the name in identifiers or `///` doc comments (AGENTS.md §1).
 
