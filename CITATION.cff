@@ -9,8 +9,8 @@ authors:
     orcid: "https://orcid.org/0009-0004-0498-426X"
 repository-code: "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
 license: "MIT"
-version: "2.5.0"
-date-released: "2026-12-11"
+version: "3.0.0"
+date-released: "2026-12-14"
 doi: "10.5281/zenodo.24693622"
 identifiers:
   - type: doi

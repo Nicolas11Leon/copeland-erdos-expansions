@@ -45,6 +45,48 @@ PYTHONPATH=src python3 tests/test_parity_golden.py
 Regenerate a fixture with `--write` only when an output change is intended and reviewed (the
 fixture diff shows one line per changed case), never to make an optimisation pass.
 
+## Working on the Rust Kernels
+
+The optional Rust kernels live in `rust/` ([ADR-0004](docs/adrs/0004-nucleo-rust-opcional-ceexp-core.md); the contract is in [`docs/native/contract.md`](docs/native/contract.md)). `ceexp_core` is the pure Rust library and `ceexp_py` holds the PyO3 bindings that build the `ceexp-core` package. You need Rust 1.85 or later; CI pins 1.100.0.
+
+```bash
+cd rust && cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test -p ceexp_core --release
+```
+
+```bash
+pip install ./rust/ceexp_py
+```
+
+```bash
+CEEXP_BACKEND=rust PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests
+```
+
+Users get the same kernels from the wheels on PyPI with `pip install "ceexp[rust]"`. The kernels must also compile, without threads, for WebAssembly (after `rustup target add wasm32-unknown-unknown`):
+
+```bash
+cd rust && cargo clippy -p ceexp_core --no-default-features --target wasm32-unknown-unknown -- -D warnings
+```
+
+A port is ready for review when:
+
+1. the Python function is still the reference: change semantics in Python first, with tests, never only in Rust;
+2. the Rust code has unit tests against an independent oracle written in Rust;
+3. the `tests/test_native_*.py` modules compare the native and pure-Python paths on fixed and Hypothesis inputs, and both golden corpora pass on every backend;
+4. the research verifiers pass with `CEEXP_BACKEND=rust`;
+5. the properties of `rust/ceexp_core/tests/properties.rs` and the differential fuzzing of `tests/test_differential_fuzz.py` cover the kernel, and `scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust` finds no difference between the outputs of the verifiers.
+
+When a kernel implements one of the author's own discoveries, add a `//` comment with its colloquial name from [`docs/terminology.md`](docs/terminology.md), in the registry format. Never use the name in identifiers or `///` doc comments (AGENTS.md §1).
+
+## Releasing
+
+`ceexp` and `ceexp-core` are released together under one version number ([ADR-0010](docs/adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md)):
+
+1. Set the same version in `src/ceexp/__init__.py` (`__version__`), in `rust/Cargo.toml` (`[workspace.package]`) and in the title of `docs/api.md`. When the minor version changes, move the extra `rust` of `pyproject.toml` to the new line (`ceexp-core~=X.Y.0`). `tests/test_docs_sync.py` checks all of them.
+2. Date the release heading of `CHANGELOG.md`.
+3. Merge into `main`, tag `vX.Y.Z` and publish a GitHub release. `publish.yml` checks the tag against both versions, builds the five wheels of `ceexp-core` and its sdist, runs the whole suite on each wheel, publishes `ceexp-core`, and then tests, builds and publishes `ceexp`.
+
+Before the first release of `ceexp-core`, the owner of the project on PyPI registers its trusted publisher there (a "pending publisher"): project `ceexp-core`, owner `Nicolas11Leon`, repository `copeland-erdos-expansions`, workflow `publish.yml`, environment `pypi`.
+
 ## Ways to Contribute
 
 1. **New engine adapters in `src/ceexp/benchmark.py`:** Add adapters for libraries such as `python-flint`, `bigfloat`, or native C/Rust arbitrary-precision backends and compare their divergence points against `certified_interval` (`gmpy2` and `mpmath` are already supported).

@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 
+from ceexp import _backend
+from ceexp.operators._batches import (
+    U64_MAX,
+    WINDOW_MIN_LENGTH,
+    is_base,
+    is_u64,
+    native_digits,
+    native_windows,
+    optional_u64,
+    readable,
+)
 from ceexp.operators.arithmetic import rad
 from ceexp.operators.positional import format_in_base
 
@@ -37,12 +48,27 @@ def diag_add(seq_a: Iterable[int], seq_b: Iterable[int]) -> Iterator[int]:
         yield a + b
 
 
+def _rad_of_product(a: int, b: int) -> int:
+    """``rad(a * b)``, from the Rust kernel as ``lcm(rad(a), rad(b))`` past 64 bits."""
+    product = a * b
+    if type(product) is int and product > U64_MAX and is_u64(a) and is_u64(b):
+        radical: int | None = _backend.call_native("rad_lcm", a, b)
+        if radical is not None:
+            return radical
+    return rad(product)
+
+
 def diag_rad(seq_a: Iterable[int], seq_b: Iterable[int]) -> Iterator[int]:
     """Yield diagonal radical ``rad(a_k * b_k)``."""
+    if readable(seq_a, WINDOW_MIN_LENGTH) and readable(seq_b, WINDOW_MIN_LENGTH):
+        for value in native_windows((seq_a, seq_b), "rad_lcm_window", _rad_of_product):
+            yield value
+        return
     for a, b in zip(seq_a, seq_b, strict=False):
-        yield rad(a * b)
+        yield _rad_of_product(a, b)
 
 
+# CrossPad, the cross zero-padding operator (estiramiento).
 def cross_pad(
     values: Iterable[int],
     zeros_seq: Iterable[int],
@@ -56,6 +82,19 @@ def cross_pad(
 
     Produces the cross-stretched fractional digits ``0.a_1 0^{z_1} a_2 0^{z_2} ...``.
     """
+    if (
+        readable(values)
+        and readable(zeros_seq)
+        and optional_u64(max_terms)
+        and optional_u64(max_digits)
+        and optional_u64(cap_zeros)
+        and is_base(base)
+    ):
+        digits = native_digits(
+            "cross_pad_digits", values, zeros_seq, max_terms, max_digits, cap_zeros, base
+        )
+        if digits is not None:
+            return digits
     if max_terms is not None and max_terms < 0:
         raise ValueError("max_terms must be non-negative")
     if max_digits is not None and max_digits < 0:
@@ -111,6 +150,27 @@ def hex_combine(
     Transforms each value via ``a_k % m_k`` (using ``a_k`` directly if ``m_k <= 1``)
     and spaces consecutive chunks by ``zeros_seq``.
     """
+    if (
+        readable(values)
+        and readable(zeros_seq)
+        and readable(mod_seq)
+        and optional_u64(max_terms)
+        and optional_u64(max_digits)
+        and optional_u64(cap_zeros)
+        and is_base(base)
+    ):
+        digits = native_digits(
+            "hex_combine_digits",
+            values,
+            zeros_seq,
+            mod_seq,
+            max_terms,
+            max_digits,
+            cap_zeros,
+            base,
+        )
+        if digits is not None:
+            return digits
     reduced = (a % m if m > 1 else a for a, m in zip(values, mod_seq, strict=False))
     return cross_pad(
         reduced,

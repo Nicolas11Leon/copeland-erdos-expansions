@@ -5,6 +5,9 @@ fraction, or Luroth expansion, computes the exact rational cylinder interval
 ``[lo, hi]`` containing every real number sharing that prefix, and extracts
 the maximal prefix of decimal digits that are mathematically frozen
 (guaranteed invariant across the entire cylinder).
+
+When the optional Rust kernels of ``ceexp-core`` are active, cylinders and
+predictions are computed natively and are identical.
 """
 
 from __future__ import annotations
@@ -12,6 +15,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Any
+
+from ceexp import _backend
 
 __all__ = [
     "DecimalPrediction",
@@ -25,6 +31,38 @@ __all__ = [
     "predict_decimal_from_pierce",
     "predict_decimal_from_rational_interval",
 ]
+
+# The Rust kernels of ceexp-core (contract version 10) compute the same cylinders and
+# predictions. A call goes to them when the Rust backend is active and every argument is
+# an exact int or Fraction; if a kernel raises, the Python code below runs instead, so
+# exceptions and their messages stay those of Python.
+_I64_MAX = (1 << 63) - 1
+# The kernels return normalized fractions. Python 3.12+ can build them without a second
+# gcd through this private constructor; elsewhere the public one gives the same value.
+_FROM_COPRIME: Any = getattr(Fraction, "_from_coprime_ints", None)
+
+
+def _fraction(num: int, den: int) -> Fraction:
+    """``Fraction(num, den)`` for coprime ``num`` and ``den > 0``."""
+    if _FROM_COPRIME is not None:
+        q: Fraction = _FROM_COPRIME(num, den)
+        return q
+    return Fraction(num, den)
+
+
+def _native_cylinder(kernel: str, terms: Sequence[int]) -> tuple[Fraction, Fraction] | None:
+    """Cylinder from the native kernel, or None to run the Python code."""
+    if (
+        _backend.native() is None
+        or type(terms) not in (list, tuple)
+        or not all(type(t) is int for t in terms)
+    ):
+        return None
+    out = _backend.call_native(kernel, terms)
+    if out is None:
+        return None
+    lo_num, lo_den, hi_num, hi_den = out
+    return _fraction(lo_num, lo_den), _fraction(hi_num, hi_den)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +85,9 @@ def cylinder_from_engel(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
         S_k = sum_{j=1}^k 1/(a_1 * ... * a_j)
         S_k <= x <= S_k + 1 / (a_1 * ... * a_k * (a_k - 1))
     """
+    native = _native_cylinder("cylinder_engel", terms)
+    if native is not None:
+        return native
     if not terms:
         return Fraction(0, 1), Fraction(1, 1)
     prev = 2
@@ -70,6 +111,9 @@ def cylinder_from_pierce(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
     strictly alternating with strictly decreasing terms, the true value lies
     between ``S_k`` and ``S_k + (-1)**k / (b_1 * ... * b_k * (b_k + 1))``.
     """
+    native = _native_cylinder("cylinder_pierce", terms)
+    if native is not None:
+        return native
     if not terms:
         return Fraction(0, 1), Fraction(1, 1)
     prev = 0
@@ -98,6 +142,9 @@ def cylinder_from_cf(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
     Requires ``a_i >= 1`` for ``i >= 1``. The cylinder endpoints are the
     convergent ``p_k / q_k`` and the mediant ``(p_k + p_{k-1}) / (q_k + q_{k-1})``.
     """
+    native = _native_cylinder("cylinder_cf", terms)
+    if native is not None:
+        return native
     if not terms:
         raise ValueError("continued fraction prefix must contain at least a_0")
     if len(terms) == 1:
@@ -121,6 +168,9 @@ def cylinder_from_luroth(terms: Sequence[int]) -> tuple[Fraction, Fraction]:
     Requires ``d_i >= 2``. Every x in ``(0, 1]`` with this Luroth prefix lies
     in ``[L_k, L_k + prod_{i=1}^k 1 / (d_i * (d_i - 1))]``.
     """
+    native = _native_cylinder("cylinder_luroth", terms)
+    if native is not None:
+        return native
     if not terms:
         return Fraction(0, 1), Fraction(1, 1)
     lo = Fraction(0, 1)
@@ -140,6 +190,37 @@ def predict_decimal_from_rational_interval(
     max_digits: int = 10_000,
 ) -> DecimalPrediction:
     """Extract all decimal digits frozen by the exact rational interval ``[lo, hi]``."""
+    if (
+        type(lo) is Fraction
+        and type(hi) is Fraction
+        and type(max_digits) is int
+        and 0 <= max_digits <= _I64_MAX
+    ):
+        out = _backend.call_native(
+            "predict_decimal",
+            (lo.numerator, lo.denominator),
+            (hi.numerator, hi.denominator),
+            max_digits,
+        )
+        if out is not None:
+            frozen, negative, int_part, frozen_digits, next_digits = out
+            if not frozen:
+                return DecimalPrediction(
+                    guaranteed_decimal="",
+                    certified_fractional_digits=0,
+                    lo=lo,
+                    hi=hi,
+                    next_digit_range=None,
+                )
+            sign = "-" if negative else ""
+            text = f"{sign}{int_part}.{frozen_digits}" if frozen_digits else f"{sign}{int_part}"
+            return DecimalPrediction(
+                guaranteed_decimal=text,
+                certified_fractional_digits=len(frozen_digits),
+                lo=lo,
+                hi=hi,
+                next_digit_range=next_digits,
+            )
     if lo > hi:
         raise ValueError(f"invalid interval: lo={lo} > hi={hi}")
     if max_digits < 0:

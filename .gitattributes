@@ -1,0 +1,3 @@
+# Text files keep LF line endings in every checkout, Windows included (ADR-0010): tests and
+# verifiers compare some files byte for byte, and a CRLF checkout would change them.
+* text=auto eol=lf
