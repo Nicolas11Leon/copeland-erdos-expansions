@@ -1,6 +1,14 @@
 # Changelog
 
-## 3.0.0 (Unreleased)
+## 3.0.1 (2026-12-14)
+
+### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)
+- **Montgomery modular exponentiation (`rust/ceexp_core/src/operators.rs`):** `power_residue` uses division-free 64-bit Montgomery multiplication (`mont_neg_inv` + `mont_mul`) for all odd moduli $n \ge 3$ (measured `3.67×` faster on 200k odd moduli at $10^{12}$: `0.0708 s → 0.0193 s`, identical checksum).
+- **Division-free base-$2^k$ & two-digit base-10 formatting (`rust/ceexp_core/src/digits.rs`):** Power-of-two bases use bit-shifts/masks (`concatenation_digits` 20M base-16: `0.2088 s → 0.1194 s`, `1.75×`) and base 10 uses 2-digit lookup tables (`00..99`) dividing by `100` (`champernowne_digits` 20M base-10: `0.1084 s → 0.0407 s`, `2.66×`).
+- **L1 bit-packed prime sieve (`rust/ceexp_core/src/sieve.rs`):** Replaced `Vec<bool>` with bit-packed `Vec<u64>` (`32 KiB` per 262,144-candidate segment) and `trailing_zeros()` extraction (`primes_up_to(50M)`: `0.1128 s → 0.0845 s`, `1.33×`).
+- **Certificates:** Refreshed P8, P11, P13, and P14 certificate manifests and README SHA-256 digests for `ceexp v3.0.1` (`118/118` Rust unit tests + `51/51` `proptest` properties passing).
+
+## 3.0.0 (2026-12-14)
 
 Release 3.0 adds optional Rust kernels for the computational core of `ceexp`: the separate package `ceexp-core`, installed with `pip install "ceexp[rust]"` from wheels for Linux, macOS and Windows. The public Python API is unchanged, and every backend returns the results of the pure-Python reference bit for bit. The issues of epic #240 call this release `v4.0.0`; 4.0 is reserved for the assembly kernels planned for later.
 

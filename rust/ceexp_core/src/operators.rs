@@ -48,13 +48,62 @@ fn add_mod(a: u64, b: u64, m: u64) -> u64 {
 // The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
 // residuo modular)).
 
+/// `-n^(-1) mod 2^64` for odd `n`, via five Newton steps (zero divisions).
+#[inline]
+fn mont_neg_inv(n: u64) -> u64 {
+    let mut inv = n; // exact mod 8 for every odd n
+    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
+    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
+    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
+    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
+    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
+    inv.wrapping_neg()
+}
+
+/// Montgomery product `a * b * 2^(-64) mod n` for odd `n >= 3` and `a, b < n`.
+#[inline]
+fn mont_mul(a: u64, b: u64, n: u64, n_neg_inv: u64) -> u64 {
+    let t = u128::from(a) * u128::from(b);
+    let m = (t as u64).wrapping_mul(n_neg_inv);
+    let (sum, carry) = t.overflowing_add(u128::from(m) * u128::from(n));
+    let res = (sum >> 64) as u64;
+    if carry || res >= n {
+        res.wrapping_sub(n)
+    } else {
+        res
+    }
+}
+
 /// `base^n mod n` for `n >= 1`, as Python's `pow(base, n, n)` (zero for `n = 1`).
 pub fn power_residue(n: u64, base: u64) -> Res<u64> {
     if n == 0 {
         return Err(N_BELOW_ONE);
     }
-    let mut result = 1 % n;
+    if n == 1 {
+        return Ok(0);
+    }
     let mut b = base % n;
+    if b <= 1 {
+        return Ok(b);
+    }
+    if n & 1 == 1 {
+        // Odd modulus: division-free Montgomery exponentiation.
+        let n_neg_inv = mont_neg_inv(n);
+        let r = n.wrapping_neg() % n; // 2^64 mod n
+        let r2 = ((u128::from(r) * u128::from(r)) % u128::from(n)) as u64;
+        let mut result = r; // 1 in Montgomery form
+        let mut cur = mont_mul(b, r2, n, n_neg_inv);
+        let mut e = n;
+        while e > 0 {
+            if e & 1 == 1 {
+                result = mont_mul(result, cur, n, n_neg_inv);
+            }
+            cur = mont_mul(cur, cur, n, n_neg_inv);
+            e >>= 1;
+        }
+        return Ok(mont_mul(result, 1, n, n_neg_inv));
+    }
+    let mut result = 1u64;
     let mut e = n;
     while e > 0 {
         if e & 1 == 1 {
