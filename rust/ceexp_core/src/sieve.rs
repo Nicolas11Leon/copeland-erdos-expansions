@@ -20,10 +20,15 @@ pub struct Primes {
     /// Odd primes up to `base_limit`, used to cross off composites in each segment.
     base: Vec<u64>,
     base_limit: u64,
-    /// First number of the current segment (odd); entry `i` stands for `seg_low + 2 i`.
+    /// First number of the current segment (odd); bit `i` stands for `seg_low + 2 i`.
     seg_low: u64,
-    seg: Vec<bool>,
-    next_index: usize,
+    /// Number of odd candidates represented in `seg`.
+    seg_bits: usize,
+    /// Bit-packed odd-candidate flags (1 bit per odd integer, 1 = prime candidate).
+    seg: Vec<u64>,
+    /// Current word index in `seg` and remaining set bits in that word.
+    word_idx: usize,
+    cur_word: u64,
     started: bool,
     exhausted: bool,
 }
@@ -42,14 +47,17 @@ impl Primes {
 
     /// A generator whose segments hold `segment` odd candidates (at least one).
     pub fn with_segment(segment: usize) -> Self {
-        let segment = segment.max(1);
+        let seg_bits = segment.max(1);
+        let words = seg_bits.div_ceil(64);
         Primes {
             two_pending: true,
             base: Vec::new(),
             base_limit: 1,
             seg_low: 3,
-            seg: vec![false; segment],
-            next_index: segment,
+            seg_bits,
+            seg: vec![0u64; words],
+            word_idx: words,
+            cur_word: 0,
             started: false,
             exhausted: false,
         }
@@ -57,7 +65,7 @@ impl Primes {
 
     /// Sieves the next segment. Returns `false` once the range would pass `u64::MAX`.
     fn refill(&mut self) -> bool {
-        let span = 2 * self.seg.len() as u64;
+        let span = 2 * self.seg_bits as u64;
         if self.started {
             match self.seg_low.checked_add(span) {
                 Some(low) => self.seg_low = low,
@@ -75,8 +83,14 @@ impl Primes {
             self.base = odd_primes_up_to(new_limit);
             self.base_limit = new_limit;
         }
-        self.seg.fill(true);
-        let len = self.seg.len();
+        self.seg.fill(!0u64);
+        let rem_bits = self.seg_bits & 63;
+        if rem_bits != 0 {
+            if let Some(last) = self.seg.last_mut() {
+                *last = (1u64 << rem_bits) - 1;
+            }
+        }
+        let len = self.seg_bits;
         for &p in &self.base {
             let Some(p2) = p.checked_mul(p) else { break };
             if p2 >= high {
@@ -92,11 +106,12 @@ impl Primes {
             let mut index = ((start - low) / 2) as usize;
             let step = p as usize;
             while index < len {
-                self.seg[index] = false;
+                self.seg[index >> 6] &= !(1u64 << (index & 63));
                 index += step;
             }
         }
-        self.next_index = 0;
+        self.word_idx = 0;
+        self.cur_word = self.seg[0];
         true
     }
 }
@@ -113,48 +128,67 @@ impl Iterator for Primes {
             return None;
         }
         loop {
-            while self.next_index < self.seg.len() {
-                let index = self.next_index;
-                self.next_index += 1;
-                if self.seg[index] {
-                    return Some(self.seg_low + 2 * index as u64);
+            while self.cur_word == 0 {
+                self.word_idx += 1;
+                if self.word_idx >= self.seg.len() {
+                    if !self.refill() {
+                        self.exhausted = true;
+                        return None;
+                    }
+                    break;
                 }
+                self.cur_word = self.seg[self.word_idx];
             }
-            if !self.refill() {
-                self.exhausted = true;
-                return None;
+            if self.cur_word != 0 {
+                let tz = self.cur_word.trailing_zeros() as usize;
+                self.cur_word &= self.cur_word - 1;
+                let index = (self.word_idx << 6) | tz;
+                return Some(self.seg_low + 2 * index as u64);
             }
         }
     }
 }
 
-/// Odd primes up to `limit`, from a plain odd-only sieve (used for the base primes).
+/// Odd primes up to `limit`, from a bit-packed odd-only sieve (used for the base primes).
 fn odd_primes_up_to(limit: u64) -> Vec<u64> {
     if limit < 3 {
         return Vec::new();
     }
-    let half = ((limit - 1) / 2) as usize; // entry i stands for 2 i + 1
-    let mut flags = vec![true; half + 1];
-    flags[0] = false;
+    let half = ((limit - 1) / 2) as usize; // bit i stands for 2 i + 1
+    let total_bits = half + 1;
+    let words = total_bits.div_ceil(64);
+    let mut flags = vec![!0u64; words];
+    flags[0] &= !1u64; // 1 is not prime
+    let rem_bits = total_bits & 63;
+    if rem_bits != 0 {
+        if let Some(last) = flags.last_mut() {
+            *last &= (1u64 << rem_bits) - 1;
+        }
+    }
     let root = limit.isqrt();
     let mut i = 1usize;
     while (2 * i + 1) as u64 <= root {
-        if flags[i] {
+        if (flags[i >> 6] >> (i & 63)) & 1 != 0 {
             let p = 2 * i + 1;
             let mut j = (p * p - 1) / 2;
             while j <= half {
-                flags[j] = false;
+                flags[j >> 6] &= !(1u64 << (j & 63));
                 j += p;
             }
         }
         i += 1;
     }
-    flags
-        .iter()
-        .enumerate()
-        .filter(|&(_, &is_prime)| is_prime)
-        .map(|(i, _)| 2 * i as u64 + 1)
-        .collect()
+    let mut out = Vec::new();
+    for (w_idx, &word_val) in flags.iter().enumerate() {
+        let mut w = word_val;
+        let base_bit = w_idx << 6;
+        while w != 0 {
+            let tz = w.trailing_zeros() as usize;
+            w &= w - 1;
+            out.push(2 * (base_bit | tz) as u64 + 1);
+        }
+    }
+    out
 }
 
 /// All primes `p <= limit`, in increasing order.

@@ -35,4 +35,4 @@ python3 scripts/bibcheck.py --online \
 |---|---|---|
 | `polytope-volumes-borwein-integrals-and-polygon-locking.pdf` | Compiled 15-page manuscript (0 Overfull) | build artifact (not committed; hash depends on TeX distribution) |
 | `paper14_antirandom_table.csv` | Deterministic `tab:antirandom` dataset (12 rows) | `a3f43c531216ce01d614011019c21d6233e3c108697acda7c0664a478de82856` |
-| `paper14_certificates.json` | 20 `ceexp v3.0.0` `strict_maximal=True` certificates across 12 entries | `084151dd4b27f22e555223c1f765ac265bb0a93d434a4abe1032422879939894` |
+| `paper14_certificates.json` | 20 `ceexp v3.0.1` `strict_maximal=True` certificates across 12 entries | `3b29bd98209d960e5004ad59f26c1dccb2bfdd7c7896381c8f84e7ea491c7879` |
