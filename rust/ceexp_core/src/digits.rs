@@ -32,26 +32,85 @@ fn segment_for(n_digits: usize) -> usize {
     n_digits.saturating_mul(2).clamp(64, DEFAULT_SEGMENT)
 }
 
+/// Two-digit lookup table for base-10 ASCII conversion (`00`..`99`).
+const DEC_PAIRS_ASCII: &[u8; 200] = b"\
+0001020304050607080910111213141516171819\
+2021222324252627282930313233343536373839\
+4041424344454647484950515253545556575859\
+6061626364656667686970717273747576777879\
+8081828384858687888990919293949596979899";
+
+/// Two-digit lookup table for base-10 byte-valued digits (`0..9`).
+const DEC_PAIRS_VAL: [u8; 200] = {
+    let mut t = [0u8; 200];
+    let mut i = 0;
+    while i < 200 {
+        t[i] = DEC_PAIRS_ASCII[i] - b'0';
+        i += 1;
+    }
+    t
+};
+
 /// Appends the digits of `n >= 1` in `base`, most significant first.
+#[inline]
 fn push_digits(out: &mut Vec<u8>, mut n: u64, base: u64) {
     let mut buf = [0u8; 64];
     let mut start = buf.len();
-    while n > 0 {
-        start -= 1;
-        buf[start] = (n % base) as u8;
-        n /= base;
+    if base.is_power_of_two() {
+        let shift = base.trailing_zeros();
+        let mask = base - 1;
+        while n > 0 {
+            start -= 1;
+            buf[start] = (n & mask) as u8;
+            n >>= shift;
+        }
+    } else if base == 10 {
+        while n >= 100 {
+            let idx = ((n % 100) as usize) * 2;
+            n /= 100;
+            start -= 2;
+            buf[start] = DEC_PAIRS_VAL[idx];
+            buf[start + 1] = DEC_PAIRS_VAL[idx + 1];
+        }
+        if n >= 10 {
+            let idx = (n as usize) * 2;
+            start -= 2;
+            buf[start] = DEC_PAIRS_VAL[idx];
+            buf[start + 1] = DEC_PAIRS_VAL[idx + 1];
+        } else {
+            start -= 1;
+            buf[start] = n as u8;
+        }
+    } else {
+        while n > 0 {
+            start -= 1;
+            buf[start] = (n % base) as u8;
+            n /= base;
+        }
     }
     out.extend_from_slice(&buf[start..]);
 }
 
-/// Appends the decimal digits of `n >= 1` as ASCII.
+/// Appends the decimal digits of `n >= 1` as ASCII using 2-digit chunks.
+#[inline]
 fn push_decimal_ascii(out: &mut Vec<u8>, mut n: u64) {
     let mut buf = [0u8; 20];
     let mut start = buf.len();
-    while n > 0 {
+    while n >= 100 {
+        let idx = ((n % 100) as usize) * 2;
+        n /= 100;
+        start -= 2;
+        buf[start] = DEC_PAIRS_ASCII[idx];
+        buf[start + 1] = DEC_PAIRS_ASCII[idx + 1];
+    }
+    if n >= 10 {
+        let idx = (n as usize) * 2;
+        start -= 2;
+        buf[start] = DEC_PAIRS_ASCII[idx];
+        buf[start + 1] = DEC_PAIRS_ASCII[idx + 1];
+    } else {
         start -= 1;
-        buf[start] = b'0' + (n % 10) as u8;
-        n /= 10;
+        buf[start] = b'0' + n as u8;
     }
     out.extend_from_slice(&buf[start..]);
 }

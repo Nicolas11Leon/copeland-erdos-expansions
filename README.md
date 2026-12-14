@@ -14,7 +14,7 @@
 
 On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), whose certified Engel expansion is published as OEIS [**A403095**](https://oeis.org/A403095) (*N. León, 2026*), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
-**Author:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v3.0.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v3.0.1` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -221,7 +221,7 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## How to cite
 
-- **Software (`ceexp` `v3.0.0`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+- **Software (`ceexp` `v3.0.1`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 - **Paper 1 companion preprint (`LP26` in [`refs/self.bib`](refs/self.bib)):** [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf)
 - **OEIS sequence:** N. León, *Engel expansion of the Copeland-Erdős constant*, OEIS Foundation Inc. (2026), Entry [A403095](https://oeis.org/A403095) (approved; includes `b`-file `1..1000`).
 - Structured software metadata: [`CITATION.cff`](CITATION.cff)
