@@ -13,6 +13,16 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 from fractions import Fraction
 
+from ceexp import _backend
+from ceexp.operators._batches import (
+    U64_MAX,
+    WINDOW_MIN_LENGTH,
+    is_base,
+    is_u64,
+    native_digits,
+    native_windows,
+    readable,
+)
 from ceexp.operators.positional import format_in_base
 
 __all__ = [
@@ -24,11 +34,21 @@ __all__ = [
     "staircase_digits",
 ]
 
+# The Rust kernels of ceexp-core (contract version 10) compute rad(n) for n up to
+# 2**64 - 1 by Pollard-Brent factorization, the same value as the trial division below.
+# Under RAD_NATIVE_MIN that division takes less time than the call (contract version 9,
+# Speed).
+RAD_NATIVE_MIN = 1 << 7
+
 
 def rad(n: int) -> int:
     """Return the radical (largest squarefree divisor) of positive integer ``n``."""
     if n < 1:
         raise ValueError("rad(n) requires n >= 1")
+    if _backend._NATIVE is not None and type(n) is int and RAD_NATIVE_MIN <= n <= U64_MAX:
+        radical: int | None = _backend.call_native("rad", n)
+        if radical is not None:
+            return radical
     result = 1
     rem = n
     if rem % 2 == 0:
@@ -49,6 +69,10 @@ def rad(n: int) -> int:
 
 def rad_sequence(seq: Iterable[int]) -> Iterator[int]:
     """Lazily map each positive term ``a_k`` to ``rad(a_k)``."""
+    if readable(seq, WINDOW_MIN_LENGTH):
+        for value in native_windows((seq,), "rad_window", rad):
+            yield value
+        return
     for a in seq:
         yield rad(a)
 
@@ -71,6 +95,7 @@ def _first_primes(count: int) -> list[int]:
     return primes
 
 
+# The carry-free radical embedding Phi_b(n) (escala de Copeland–Erdős radical).
 def radical_embed_digits(
     n: int,
     *,
@@ -88,6 +113,10 @@ def radical_embed_digits(
         raise ValueError("n must be >= 1")
     if not (2 <= base <= 36):
         raise ValueError("base must be between 2 and 36")
+    if is_u64(n) and is_base(base) and (min_primes is None or is_u64(min_primes)):
+        digits = native_digits("radical_embed_digits", n, base, min_primes or 0)
+        if digits is not None:
+            return digits
 
     # Factor n into its distinct prime support.
     support: set[int] = set()
@@ -148,6 +177,10 @@ def staircase_digits(
         raise ValueError("terms must be non-negative")
     if not (2 <= base <= 36):
         raise ValueError("base must be between 2 and 36")
+    if readable(seq) and is_u64(terms) and is_base(base):
+        digits = native_digits("staircase_digits", seq, terms, base)
+        if digits is not None:
+            return digits
     parts: list[str] = []
     for idx, val in enumerate(seq):
         if idx >= terms:

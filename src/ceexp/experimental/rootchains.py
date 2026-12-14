@@ -85,9 +85,51 @@ def _inv_quad(a: int, b: int, c: int, d: int) -> tuple[int, int, int]:
     return _reduce_quad(na, nb, den)
 
 
+# The Rust kernels of ceexp-core (contract version 10) run _run_quad_map and the carry
+# loops of certified_root_chain when the Rust backend is active; every argument is then an
+# exact int, checked by the public functions. A kernel refuses an ambiguous carry, and the
+# Python loop then raises its own RuntimeError.
+#
+# With gmpy2 installed, the auto backend keeps the gmpy2 path where gmpy2.isqrt and
+# gmpy2.iroot are faster than the kernels (ADR-0005 §4; docs/native/contract.md). The
+# kernels take a root whose order m is a power of two as repeated square roots, and
+# forward while m times the mean working precision of the chain is at most this many
+# bits (the precision is constant in Model A and falls linearly in Model B, so the mean
+# is that of the first and last steps). They take any other order by Newton's
+# iteration, which GMP outruns at every size but the smallest, so those chains always
+# keep gmpy2.
+_NATIVE_GMPY2_MAX_SQRT_BITS = 1 << 13
+
+
+def _model_b_precisions(n: int, b: int, guard: int) -> list[int]:
+    """The shrinking working precisions ``P_k >= ceil((n - 1 - k) * log2(b)) + guard``."""
+    if b & (b - 1) == 0:
+        shift_per_step = b.bit_length() - 1
+        return [(n - 1 - k) * shift_per_step + guard for k in range(n)]
+    # Exact integer upper bound for ceil((n - 1 - k) * log2(b)) without float.
+    b_bits_64 = (b**64).bit_length()
+    return [((n - 1 - k) * b_bits_64 + 63) // 64 + guard for k in range(n)]
+
+
+def _native_chain_allowed(model: str, n: int, b: int, guard: int, m: int) -> bool:
+    """Whether a root chain may run on the kernels (see the thresholds above)."""
+    if _backend.gmpy2 is None or _backend.current_backend() != "auto":
+        return True
+    if m & (m - 1) != 0:
+        return False
+    if model == "A":
+        first = last = max(128, guard)
+    else:
+        first, last = _model_b_precisions(n, b, guard)[0], guard
+    return m * (first + last) <= 2 * _NATIVE_GMPY2_MAX_SQRT_BITS
+
+
 def _run_quad_map(
     mode: str, a: int, b: int, c: int, d: int, steps: int
 ) -> tuple[int, ...]:
+    native = _backend.call_native("quad_unit_map", mode, a, b, c, d, steps)
+    if native is not None:
+        return tuple(native)
     terms: list[int] = []
     if mode == "continued_fraction":
         a0 = _floor_quad(a, b, c, d)
@@ -343,7 +385,12 @@ def certified_root_chain(
     carries: list[int] = []
     remainders: list[float] = []
 
-    if model == "A":
+    native = None
+    if _native_chain_allowed(model, n, b_i, guard, m_i):
+        native = _backend.call_native("root_chain", seq, b_i, model, guard, m_i)
+    if native is not None:
+        carries, remainders = native
+    elif model == "A":
         prec = max(128, guard)
         shift = 1 << prec
         r_lo = 0
@@ -363,13 +410,7 @@ def certified_root_chain(
             carries.append(c_lo)
             remainders.append((r_lo >> (prec - 64)) / (1 << 64))
     else:
-        if b_i & (b_i - 1) == 0:
-            shift_per_step = b_i.bit_length() - 1
-            precs = [(n - 1 - k) * shift_per_step + guard for k in range(n)]
-        else:
-            # Exact integer upper bound for ceil((n - 1 - k) * log2(b_i)) without float.
-            b_bits_64 = (b_i**64).bit_length()
-            precs = [((n - 1 - k) * b_bits_64 + 63) // 64 + guard for k in range(n)]
+        precs = _model_b_precisions(n, b_i, guard)
         r_lo = 0
         r_hi = 0
         prev_p = precs[0]

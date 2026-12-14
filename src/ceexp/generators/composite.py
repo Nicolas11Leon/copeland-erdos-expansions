@@ -14,9 +14,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 import heapq
+from itertools import islice
 from math import gcd
 
+from ceexp import _backend
 from ceexp.generators.primes import iter_primes
 
 __all__ = [
@@ -167,16 +170,78 @@ def iter_multiplicative_records(
                     heapq.heappush(heap, (cand, new_exps))
 
 
+# The Rust record streams of ceexp-core (contract version 10) walk the heap of
+# iter_multiplicative_records for the scores tau and tau_r (iter_hcns, iter_coprime_hcns,
+# iter_tau_r_records) when the Rust backend is active, one record per call, with the same
+# children, the same seen set and the same records. They take limits of any size, and
+# max_exp, r and coprime_to as unsigned machine integers; for other arguments, and for the
+# arguments that iter_multiplicative_records rejects, the Python generator runs instead.
+# A stream that cannot go on (a score past 2**64) hands over to the Python generator,
+# which skips the records already yielded. A custom score_fn always runs in Python.
+
+
+def _score_records(
+    r: int | None,
+    *,
+    limit: int | None,
+    max_exp: int | None,
+    coprime_to: int | None,
+    include_one: bool,
+) -> Iterator[MultiplicativeRecord]:
+    """Records of tau (``r`` None) or of tau_r, from the native stream when it runs."""
+    score_fn: Callable[[tuple[int, ...]], int] = (
+        divisor_count_from_exponents if r is None else partial(tau_r_from_exponents, r=r)
+    )
+
+    def python() -> Iterator[MultiplicativeRecord]:
+        return iter_multiplicative_records(
+            score_fn,
+            limit=limit,
+            max_exp=max_exp,
+            coprime_to=coprime_to,
+            include_one=include_one,
+        )
+
+    stream = _backend.call_native(
+        "record_stream", r, limit, max_exp, coprime_to, include_one
+    )
+    if stream is None:
+        yield from python()
+        return
+    yielded = 0
+    while True:
+        try:
+            record = stream.next_record()
+        except _backend.NATIVE_ERRORS:
+            # One yield per record, never ``yield from`` an islice (see native_terms).
+            for item in islice(python(), yielded, None):
+                yield item
+            return
+        if record is None:
+            return
+        value, score, exponents, primes = record
+        yield MultiplicativeRecord(
+            value=value,
+            score=score,
+            exponents=tuple(exponents),
+            primes=tuple(primes),
+        )
+        yielded += 1
+
+
 def iter_hcns(*, limit: int | None = None, include_one: bool = True) -> Iterator[int]:
     """Yield Highly Composite Numbers (antiprimes): ``1, 2, 4, 6, 12, 24, 36, ...``."""
-    for rec in iter_multiplicative_records(
-        divisor_count_from_exponents,
+    for rec in _score_records(
+        None,
         limit=limit,
+        max_exp=None,
+        coprime_to=None,
         include_one=include_one,
     ):
         yield rec.value
 
 
+# Coprime-to-b highly composite numbers, Z[1/b]-HCN (antiprimos decimales, for b = 10).
 def iter_coprime_hcns(
     base: int = 10, *, limit: int | None = None, include_one: bool = True
 ) -> Iterator[int]:
@@ -184,15 +249,17 @@ def iter_coprime_hcns(
 
     For ``base=10``: ``1, 3, 9, 21, 63, 189, 441, 567, 693, 2079, ...``.
     """
-    for rec in iter_multiplicative_records(
-        divisor_count_from_exponents,
+    for rec in _score_records(
+        None,
         limit=limit,
+        max_exp=None,
         coprime_to=base,
         include_one=include_one,
     ):
         yield rec.value
 
 
+# Records of tau_r; for r = 2, the highly semiprime-divisible numbers (antisemiprimos).
 def iter_tau_r_records(
     r: int = 2,
     *,
@@ -208,8 +275,8 @@ def iter_tau_r_records(
     """
     if r < 1:
         raise ValueError("r must be >= 1")
-    yield from iter_multiplicative_records(
-        lambda exps: tau_r_from_exponents(exps, r),
+    yield from _score_records(
+        r,
         limit=limit,
         max_exp=r,
         coprime_to=coprime_to,

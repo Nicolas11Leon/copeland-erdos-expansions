@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from ceexp import _backend
+from ceexp.operators._batches import is_base, is_u64, native_digits, optional_u64, readable
+
 __all__ = [
     "concat_digits",
     "format_in_base",
@@ -18,6 +21,13 @@ __all__ = [
 ]
 
 _DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+# The Rust kernels of ceexp-core (contract version 10) write the digits of an int in a
+# base other than 10; base 10 keeps str(), with its limit on the number of digits. For
+# fewer than FORMAT_NATIVE_MIN_DIGITS digits the loop below takes no more time than the
+# call, in every base (contract version 9, Speed).
+FORMAT_NATIVE_MIN_DIGITS = 5
+_FORMAT_NATIVE_MIN = tuple(b ** (FORMAT_NATIVE_MIN_DIGITS - 1) for b in range(37))
 
 
 def format_in_base(n: int, base: int = 10) -> str:
@@ -30,6 +40,10 @@ def format_in_base(n: int, base: int = 10) -> str:
         return str(n)
     if n == 0:
         return "0"
+    if _backend._NATIVE is not None and type(n) is int and type(base) is int and n >= _FORMAT_NATIVE_MIN[base]:
+        digits: str | None = _backend.call_native("format_in_base", n, base)
+        if digits is not None:
+            return digits
     chars: list[str] = []
     cur = n
     while cur > 0:
@@ -91,6 +105,10 @@ def concat_digits(
     base: int = 10,
 ) -> str:
     """Mode M0: classic concatenation ``0.a_1 a_2 a_3 ...`` (zero padding)."""
+    if readable(seq) and optional_u64(max_terms) and optional_u64(max_digits) and is_base(base):
+        digits = native_digits("pad_const_digits", seq, 0, max_terms, max_digits, base)
+        if digits is not None:
+            return digits
     return pad_func(
         seq,
         lambda _j: 0,
@@ -100,6 +118,8 @@ def concat_digits(
     )
 
 
+# The positional zero-padding operators M1 (pad_const), M2 (pad_linear) and CrossPad
+# (ceexp.operators.combinators.cross_pad) (estiramiento).
 def pad_const(
     seq: Iterable[int],
     zeros: int = 1,
@@ -111,6 +131,16 @@ def pad_const(
     """Mode M1: constant zero-separator ``0.a_1 0^k a_2 0^k a_3 ...``."""
     if zeros < 0:
         raise ValueError("zeros must be non-negative")
+    if (
+        readable(seq)
+        and is_u64(zeros)
+        and optional_u64(max_terms)
+        and optional_u64(max_digits)
+        and is_base(base)
+    ):
+        digits = native_digits("pad_const_digits", seq, zeros, max_terms, max_digits, base)
+        if digits is not None:
+            return digits
     return pad_func(
         seq,
         lambda _j: zeros,
@@ -136,6 +166,19 @@ def pad_linear(
     """
     if start_zeros < 0 or step < 0:
         raise ValueError("start_zeros and step must be non-negative")
+    if (
+        readable(seq)
+        and is_u64(start_zeros)
+        and is_u64(step)
+        and optional_u64(max_terms)
+        and optional_u64(max_digits)
+        and is_base(base)
+    ):
+        digits = native_digits(
+            "pad_linear_digits", seq, start_zeros, step, max_terms, max_digits, base
+        )
+        if digits is not None:
+            return digits
     return pad_func(
         seq,
         lambda j: start_zeros + (j - 2) * step,

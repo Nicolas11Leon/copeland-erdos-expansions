@@ -13,6 +13,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from math import gcd
 
+from ceexp import _backend
+from ceexp.generators._streams import (
+    PRIME_STREAM_MIN_LIMIT,
+    SEMIPRIME_STREAM_MIN_LIMIT,
+    is_u64,
+    native_terms,
+)
 from ceexp.generators.primes import iter_primes, iter_semiprimes
 
 __all__ = [
@@ -22,7 +29,17 @@ __all__ = [
     "iter_z_inv_b_semiprimes",
 ]
 
+# The Rust streams and kernels of ceexp-core (contract version 10) yield the Z[1/b] primes
+# and semiprimes and return the D_k irreducibles and uncovered numerators of this module
+# when the Rust backend is active and base and limit are ints below 2**64 (limits below
+# 3 for the primes and 6 for the semiprimes stay in Python, which returns sooner than a
+# stream; see _streams). They give the same integers in the same order. They refuse the
+# arguments that this module rejects; the Python code then runs and raises its own
+# error. A stream that cannot go on (past 2**64) hands over to the Python generator,
+# which skips the terms already yielded.
 
+
+# Irreducibles of Z[1/b] (primos nicolianos, for b = 10).
 def iter_z_inv_b_primes(
     base: int = 10, *, limit: int | None = None
 ) -> Iterator[int]:
@@ -32,6 +49,20 @@ def iter_z_inv_b_primes(
     """
     if base < 2:
         raise ValueError("base must be >= 2")
+    if is_u64(base) and (limit is None or (is_u64(limit) and limit >= PRIME_STREAM_MIN_LIMIT)):
+        stream = _backend.call_native("prime_stream", limit, base)
+        if stream is not None:
+            yield from native_terms(stream, lambda: _python_z_inv_b_primes(base, limit))
+            return
+    # The loop of _python_z_inv_b_primes, written out: delegating to it would put one more
+    # generator between each prime and the caller, about 2 % of the time of the loop (#264).
+    for p in iter_primes(limit=limit):
+        if gcd(p, base) == 1:
+            yield p
+
+
+def _python_z_inv_b_primes(base: int, limit: int | None) -> Iterator[int]:
+    """The Python filter of ``iter_z_inv_b_primes``, for the hand-over of a stream."""
     for p in iter_primes(limit=limit):
         if gcd(p, base) == 1:
             yield p
@@ -46,11 +77,29 @@ def iter_z_inv_b_semiprimes(
     """
     if base < 2:
         raise ValueError("base must be >= 2")
+    if is_u64(base) and (
+        limit is None or (is_u64(limit) and limit >= SEMIPRIME_STREAM_MIN_LIMIT)
+    ):
+        stream = _backend.call_native("almost_prime_stream", 2, limit, base)
+        if stream is not None:
+            yield from native_terms(
+                stream, lambda: _python_z_inv_b_semiprimes(base, limit)
+            )
+            return
+    # The loop of _python_z_inv_b_semiprimes, written out, as in iter_z_inv_b_primes.
     for n in iter_semiprimes(limit=limit):
         if gcd(n, base) == 1:
             yield n
 
 
+def _python_z_inv_b_semiprimes(base: int, limit: int | None) -> Iterator[int]:
+    """The Python filter of ``iter_z_inv_b_semiprimes``, for the hand-over of a stream."""
+    for n in iter_semiprimes(limit=limit):
+        if gcd(n, base) == 1:
+            yield n
+
+
+# Irreducibles of the bounded decimal level D_k (primos nicolianos, for base 10).
 def decimal_level_irreducibles(k: int, *, base: int = 10) -> list[int]:
     """Return numerators ``m in [1, base^k - 1]`` irreducible in ``D_k x D_k``.
 
@@ -59,6 +108,9 @@ def decimal_level_irreducibles(k: int, *, base: int = 10) -> list[int]:
     ``1 <= a, c < base^k``, equivalently ``m * base^k = a * c``.
     This function returns all ``m`` for which no such factorization exists.
     """
+    native: list[int] | None = _backend.call_native("decimal_level_irreducibles", k, base)
+    if native is not None:
+        return native
     if k < 1:
         raise ValueError("k must be >= 1")
     if base < 2:
@@ -83,6 +135,9 @@ def decimal_cross_level_uncovered(k: int, *, base: int = 10) -> list[int]:
     as ``a * c`` with ``1 <= a, c <= 9`` (i.e., decimals in D_2 not reachable
     as products of two 1-digit decimals from D_1).
     """
+    native: list[int] | None = _backend.call_native("decimal_cross_level_uncovered", k, base)
+    if native is not None:
+        return native
     if k < 2:
         raise ValueError("k must be >= 2")
     if base < 2:

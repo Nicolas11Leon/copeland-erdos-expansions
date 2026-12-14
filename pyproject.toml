@@ -14,10 +14,12 @@ requires-python = ">=3.11"
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Mathematics",
   "Typing :: Typed",
 ]
@@ -46,6 +48,10 @@ ceexp-bench = "ceexp.benchmark:main"
 experiments = ["numpy>=1.26", "scipy>=1.11"]
 benchmark = ["mpmath>=1.2"]
 fast = ["gmpy2>=2.1"]
+# Optional Rust kernels (ADR-0004, ADR-0010). ceexp uses them only when both packages
+# implement the same contract version, so they share their version number and the
+# extra accepts only the patch releases of this minor line.
+rust = ["ceexp-core~=3.0.0"]
 dev = ["hypothesis>=6.100"]
 
 [tool.setuptools.packages.find]

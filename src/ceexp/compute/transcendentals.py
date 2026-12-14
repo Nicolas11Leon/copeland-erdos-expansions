@@ -8,13 +8,21 @@ with proven truncation error bounds and zero IEEE-754 float64 usage:
 - ``sin_cos_interval(x, bits)``: quadrant reduction ``x = q * (pi/2) + r`` +
   alternating Taylor series with strict factorial remainder
 - ``pow_real_interval(x, y, bits)``: ``exp(y * ln(x))``
+
+When the optional Rust kernels of ``ceexp-core`` are active, ``ln_interval``,
+``atan_interval``, ``sin_cos_interval`` and ``pow_real_interval`` run natively and
+return the same enclosures (see ``ceexp.compute.constants``); ``sin_interval``,
+``cos_interval`` and ``tan_interval`` go through ``sin_cos_interval``.
 """
 
 from __future__ import annotations
 
-from ceexp.compute.constants import exp_interval, ln2_interval, pi_interval
+from ceexp import _backend
+from ceexp.compute.constants import _native_interval, exp_interval, ln2_interval, pi_interval
 from ceexp.compute.interval_ops import (
     BinInterval,
+    _native_bits,
+    _native_iv,
     div_ceil,
     div_floor,
     iv_add,
@@ -40,6 +48,12 @@ __all__ = [
 
 def ln_interval(x: BinInterval, bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing ``ln(x)`` for ``x > 0``."""
+    if _native_bits(bits):
+        tx = _native_iv(x)
+        if tx is not None:
+            native = _native_interval("ln_interval", tx, bits)
+            if native is not None:
+                return native
     if bits < 0:
         raise ValueError("bits must be non-negative")
     if x.lo <= 0:
@@ -166,6 +180,12 @@ def _atan_small(u: BinInterval, bits: int) -> BinInterval:
 
 def atan_interval(x: BinInterval, bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing ``atan(x)`` for any real ``x``."""
+    if _native_bits(bits):
+        tx = _native_iv(x)
+        if tx is not None:
+            native = _native_interval("atan_interval", tx, bits)
+            if native is not None:
+                return native
     if bits < 0:
         raise ValueError("bits must be non-negative")
     work_bits = bits + 28
@@ -247,6 +267,12 @@ def _sin_cos_small(r: BinInterval, bits: int) -> tuple[BinInterval, BinInterval]
 
 def sin_cos_interval(x: BinInterval, bits: int) -> tuple[BinInterval, BinInterval]:
     """Return rigorous ``(sin(x), cos(x))`` intervals for any real ``x``."""
+    if _native_bits(bits):
+        tx = _native_iv(x)
+        if tx is not None:
+            out = _backend.call_native("sin_cos_interval", tx, bits)
+            if out is not None:
+                return BinInterval(*out[0]), BinInterval(*out[1])
     if bits < 0:
         raise ValueError("bits must be non-negative")
     # Allocate extra bits for large |x| to prevent range-reduction precision loss.
@@ -314,6 +340,12 @@ def tan_interval(x: BinInterval, bits: int) -> BinInterval:
 
 def pow_real_interval(x: BinInterval, y: BinInterval, bits: int) -> BinInterval:
     """Return a rigorous ``BinInterval`` enclosing ``x**y = exp(y * ln(x))`` for ``x > 0``."""
+    if _native_bits(bits):
+        tx, ty = _native_iv(x), _native_iv(y)
+        if tx is not None and ty is not None:
+            native = _native_interval("pow_real_interval", tx, ty, bits)
+            if native is not None:
+                return native
     if x.lo <= 0:
         raise ValueError("real power x**y requires x > 0")
     work_bits = bits + 32

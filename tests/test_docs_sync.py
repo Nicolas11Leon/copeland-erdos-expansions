@@ -4,6 +4,7 @@ from __future__ import annotations
 import inspect
 import os
 import re
+import tomllib
 import unittest
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ API_DOC = REPO_ROOT / "docs" / "api.md"
 PAPERS_INDEX = REPO_ROOT / "papers" / "INDEX.yaml"
 README_DOC = REPO_ROOT / "README.md"
 SELF_BIB = REPO_ROOT / "refs" / "self.bib"
+PYPROJECT = REPO_ROOT / "pyproject.toml"
+CARGO_MANIFEST = REPO_ROOT / "rust" / "Cargo.toml"
 
 
 def _strip_yaml_comment(line: str) -> str:
@@ -326,6 +329,26 @@ class TestDocsSync(unittest.TestCase):
             f"docs/api.md title must name v{release}",
         )
         self.assertIn(f'- `ceexp.__version__: str` (`"{release}"`)', text)
+
+    @unittest.skipUnless(
+        PYPROJECT.is_file() and CARGO_MANIFEST.is_file(),
+        "Requires full repository checkout",
+    )
+    def test_rust_kernels_share_the_release_version(self) -> None:
+        """ceexp-core has the version of ceexp, and the rust extra accepts that minor line only.
+
+        ``ceexp`` uses ``ceexp-core`` only when both implement the same contract version, so
+        the two packages are released together under one version number (ADR-0010).
+        """
+        match = re.fullmatch(r"(\d+)\.(\d+)\.\d+", ceexp.__version__)
+        self.assertIsNotNone(match, f"ceexp.__version__ is not X.Y.Z: {ceexp.__version__}")
+        assert match is not None
+        with CARGO_MANIFEST.open("rb") as manifest:
+            workspace = tomllib.load(manifest)["workspace"]["package"]
+        self.assertEqual(workspace["version"], ceexp.__version__)
+        with PYPROJECT.open("rb") as handle:
+            extras = tomllib.load(handle)["project"]["optional-dependencies"]
+        self.assertEqual(extras["rust"], [f"ceexp-core~={match.group(1)}.{match.group(2)}.0"])
 
     @unittest.skipUnless(
         API_DOC.is_file() and PAPERS_INDEX.is_file(),

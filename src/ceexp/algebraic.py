@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 import math
+from typing import Any
 
 from . import _backend
 from .certificate import (
@@ -25,6 +26,55 @@ from .certificate import (
 from .expansions import _validate_max_terms
 
 _SUPPORTED_ALGORITHMS = frozenset(_BUILTIN_ALGORITHMS)
+
+# The Rust kernels of ceexp-core (contract version 10) run the polynomial gcd, the
+# square-free part, the Sturm sequences, the root isolation and the sign bisection of this
+# module when the Rust backend is active. Coefficients are exact ints (IntPolynomial checks
+# them) and rationals pass as (numerator, denominator) pairs. A kernel refuses what this
+# module rejects, and the Python code then raises its own error. A single pseudo-remainder,
+# exact division or sign-variation count stays in Python: converting its operands costs
+# about as much as the operation (docs/native/contract.md). The gcd, square-free part and
+# Sturm sequences do not use gmpy2; the evaluation loops do, and with gmpy2 installed and
+# the auto backend they keep the gmpy2 path above the size estimate, in bits, from which
+# GMP is faster than the kernels (ADR-0005 §4).
+_NATIVE_GMPY2_MAX_EVAL_BITS = 1 << 14
+
+
+def _native_eval_allowed(bits: int) -> bool:
+    """Whether an evaluation loop on operands of about ``bits`` bits may use the kernels."""
+    if _backend.native() is None:
+        return False
+    return not (
+        _backend.gmpy2 is not None
+        and bits > _NATIVE_GMPY2_MAX_EVAL_BITS
+        and _backend.current_backend() == "auto"
+    )
+
+
+# The kernels return normalized fractions. Python 3.12+ can build them without a second
+# gcd through this private constructor; elsewhere the public one gives the same value.
+_FROM_COPRIME: Any = getattr(Fraction, "_from_coprime_ints", None)
+
+
+def _fraction(num: int, den: int) -> Fraction:
+    """``Fraction(num, den)`` for coprime ``num`` and ``den > 0``."""
+    if _FROM_COPRIME is not None:
+        q: Fraction = _FROM_COPRIME(num, den)
+        return q
+    return Fraction(num, den)
+
+
+def _pair(x: Fraction) -> tuple[int, int]:
+    return (x.numerator, x.denominator)
+
+
+def _poly_bits(p: IntPolynomial) -> int:
+    return max((abs(c).bit_length() for c in p.coeffs), default=0)
+
+
+def _native_poly(kernel: str, *args: Any) -> IntPolynomial | None:
+    out = _backend.call_native(kernel, *args)
+    return None if out is None else IntPolynomial(out)
 
 
 def _require_int(value: object, name: str) -> int:
@@ -376,6 +426,10 @@ class IntPolynomial:
 
         Guarantee: Exact.
         """
+        if isinstance(other, IntPolynomial) and not self.is_zero and not other.is_zero:
+            native = _native_poly("poly_gcd", self.coeffs, other.coeffs)
+            if native is not None:
+                return native
         if self.is_zero:
             return other.primitive_part(normalize_sign=True) * other.content()
         if other.is_zero:
@@ -398,6 +452,9 @@ class IntPolynomial:
             return self
         if self.degree == 0:
             return IntPolynomial((1 if self.coeffs[0] > 0 else -1,))
+        native = _native_poly("poly_square_free_part", self.coeffs)
+        if native is not None:
+            return native
         g = self.gcd(self.derivative())
         return self.exact_div(g).primitive_part()
 
@@ -504,6 +561,9 @@ def sturm_sequence(
     p = _as_poly(poly)
     if p.is_zero:
         raise ValueError("sturm_sequence is undefined for the zero polynomial")
+    native = _backend.call_native("sturm_sequence", p.coeffs, bool(square_free))
+    if native is not None:
+        return tuple(IntPolynomial(c) for c in native)
     p = p.square_free_part() if square_free else p.primitive_part()
     if p.degree == 0:
         return (p,)
@@ -640,6 +700,15 @@ def isolate_roots(
             return ((root, root),)
         return ()
 
+    if _native_eval_allowed(
+        p_sf.degree * max(a.denominator.bit_length(), b.denominator.bit_length(), 64)
+        + _poly_bits(p_sf)
+    ):
+        native = _backend.call_native("isolate_roots", p_sf.coeffs, _pair(a), _pair(b))
+        if native is not None:
+            return tuple(
+                (_fraction(*lo_pair), _fraction(*hi_pair)) for lo_pair, hi_pair in native
+            )
     seq = sturm_sequence(p_sf, square_free=False)
     roots: list[tuple[Fraction, Fraction]] = []
 
@@ -791,6 +860,42 @@ def _compute_width_target(
     return min(targets)
 
 
+def _native_bisect(
+    p_sf: IntPolynomial,
+    lo_f: Fraction,
+    hi_f: Fraction,
+    width_target: Fraction | None,
+    max_steps: int | None,
+    check_simplest: bool,
+) -> tuple[Fraction, Fraction, int] | None:
+    """``_bisect_loop`` by the Rust kernel, or None to run the Python loop."""
+    if max_steps is not None and type(max_steps) is not int:
+        return None
+    if width_target is None and max_steps is None:
+        return None
+    # The midpoints end with about this many bits: the starting denominators plus one bit
+    # per step, until the width target or the step limit stops the loop.
+    steps_bits = width_target.denominator.bit_length() if width_target is not None else 0
+    if max_steps is not None:
+        steps_bits = min(steps_bits, max_steps) if width_target is not None else max_steps
+    den_bits = max(lo_f.denominator.bit_length(), hi_f.denominator.bit_length()) + steps_bits
+    if not _native_eval_allowed(p_sf.degree * den_bits + _poly_bits(p_sf)):
+        return None
+    out = _backend.call_native(
+        "root_bisect",
+        p_sf.coeffs,
+        _pair(lo_f),
+        _pair(hi_f),
+        None if width_target is None else _pair(width_target),
+        max_steps,
+        bool(check_simplest),
+    )
+    if out is None:
+        return None
+    lo_pair, hi_pair, steps = out
+    return _fraction(*lo_pair), _fraction(*hi_pair), int(steps)
+
+
 def _bisect_loop(
     p_sf: IntPolynomial,
     lo_f: Fraction,
@@ -803,6 +908,9 @@ def _bisect_loop(
     """Exact integer-scaled sign bisection on ``[lo_f, hi_f]``."""
     if lo_f == hi_f:
         return lo_f, hi_f, 0
+    native = _native_bisect(p_sf, lo_f, hi_f, width_target, max_steps, check_simplest)
+    if native is not None:
+        return native
 
     if check_simplest:
         cand = _simplest_rational_between(lo_f, hi_f)

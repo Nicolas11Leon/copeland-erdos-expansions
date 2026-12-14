@@ -1,0 +1,4 @@
+# Reproducible Windows builds (ADR-0010). Without /Brepro, the MSVC linker writes the time of
+# the build into every DLL, so two builds of the same sources would never be identical.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "link-arg=/Brepro"]

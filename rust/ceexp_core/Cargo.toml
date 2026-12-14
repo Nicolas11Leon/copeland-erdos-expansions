@@ -1,0 +1,29 @@
+[package]
+name = "ceexp_core"
+description = "Exact kernels of ceexp (certified Copeland-Erdős expansions), in pure Rust with no Python dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["parallel"]
+# Large batches of the operator and analyzer kernels, and the halves of large
+# exact sums, run on a rayon thread pool (contract versions 9 and 10). Build
+# without default features for targets that have no threads, such as WebAssembly:
+# they then run on the calling thread, with the same results.
+parallel = ["dep:rayon"]
+
+[dependencies]
+# Big-integer arithmetic, used only through src/bigint.rs (ADR-0005).
+dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }
+# Work-stealing thread pool for the parallel batches and sums (feature "parallel").
+rayon = { version = "1.10", optional = true }
+
+[dev-dependencies]
+# Property-based tests of the kernels (#263). Without the default features it forks
+# no test process; tests/properties.rs also turns off its files of failing cases.
+proptest = { version = "1", default-features = false, features = ["std"] }

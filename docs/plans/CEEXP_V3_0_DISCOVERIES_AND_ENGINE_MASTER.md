@@ -409,7 +409,7 @@ Una vez que `ceexp v3.0.0` alcance su techo de diseño y optimización en Python
 
 | Término interno / de trabajo | Nomenclatura formal para papers y OEIS | Definición matemática |
 | :--- | :--- | :--- |
-| *Residuo nicoliano* | Modular power residue operator $f_b(n)$ | $f_b(n) = b^n \bmod n$ y normalizado $f_b(n)/n$ |
+| *Operador Nicoliano (de residuo modular)* | Modular power residue operator $f_b(n)$ | $f_b(n) = b^n \bmod n$ y normalizado $N_b(n) = (b^n \bmod n)/n$ |
 | *Primos nicolianos (decimales)* | Decimal-ring irreducibles / $\mathbb{Z}[1/b]$-primes | Primos $p \nmid b$ (en base $10$: $p \notin \{2, 5\}$) e irreducibles en $D_k$ |
 | *Antiprimos decimales* | Coprime-to-$b$ Highly Composite Numbers ($\mathbb{Z}[1/b]$-HCN) | Récords de $\tau(n)$ con $\gcd(n, b) = 1$ |
 | *Antisemiprimos* | Highly Semiprime-Divisible Numbers ($\tau_2$-records) | Récords de $\tau_2(n) = \#\{d \mid n : \Omega(d) = 2\}$ |
