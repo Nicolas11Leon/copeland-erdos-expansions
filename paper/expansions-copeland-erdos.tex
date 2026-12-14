@@ -35,7 +35,8 @@
 \title{Engel and Pierce expansions of concatenation-normal constants}
 \author{Nicol\'as Le\'on Parra}
 \email{leonparranicolas@gmail.com}
-\date{December 6, 2026. Version 1.1.0}
+\urladdr{https://orcid.org/0009-0004-0498-426X}
+\date{December 13, 2026. Version 1.2.0}
 \subjclass[2020]{Primary 11A67, 11Y60; Secondary 11K16, 11K55, 11Y55, 11A07, 11K45}
 \keywords{Copeland--Erd\H{o}s constant, Champernowne constant, Engel expansion, Pierce expansion,
 L\"uroth expansion, $k$-Fibonacci sequence, Egyptian fractions, interval arithmetic, precision benchmark}
@@ -70,12 +71,14 @@ fraction are catalogued in the OEIS as A033308 and A030168~\cite{OEIS}. Other cl
 of well-known constants are catalogued as well: the Engel expansions of $\pi$, $\sqrt 2$ and
 Champernowne's base-10 constant (A006784, A028254, A096166), the Pierce expansion of $\sqrt2-1$
 (A006275), the L\"uroth expansion of $e - 2$ (A262597) and the greedy Egyptian-fraction expansion of
-Catalan's constant (A118323). We found no record of the corresponding expansions of $\C$.
+Catalan's constant (A118323). The certified Engel expansion of $\C$ established in this paper has
+been accepted into the OEIS as A403095~\cite{OEIS}; the corresponding Pierce and greedy
+Egyptian-fraction expansions of $\C$ had not been catalogued previously.
 
 \subsection*{Main results}
 \begin{enumerate}
   \item \emph{Certified expansions of $\C$} (Proposition~\ref{prop:certificate}, Section~\ref{sec:classical}):
-    Engel, Pierce and greedy Egyptian-fraction expansions with \EngelTerms, \PierceTerms{} and
+    Engel (OEIS~A403095), Pierce and greedy Egyptian-fraction expansions with \EngelTerms, \PierceTerms{} and
     \GreedyTerms{} terms proved from $10^6$ digits by exact interval arithmetic (implemented via
     recursive divide-and-conquer affine block certification and validated against eight accepted
     OEIS entries).
