@@ -5,14 +5,16 @@
 [![Python](https://img.shields.io/pypi/pyversions/ceexp.svg)](https://pypi.org/project/ceexp/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+[![OEIS A403095](https://img.shields.io/badge/OEIS-A403095-brightgreen.svg)](https://oeis.org/A403095)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0004--0498--426X-A6CE39.svg)](https://orcid.org/0009-0004-0498-426X)
 
 **Given only $N$ decimal digits (or an exact rational uncertainty interval $[L, U]$) of a real constant, how many terms of its expansion can be published with mathematical certainty?**
 
 `ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration and optional Rust kernels, `pip install "ceexp[rust]"`) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
 
-On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
+On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), whose certified Engel expansion is published as OEIS [**A403095**](https://oeis.org/A403095) (*N. León, 2026*), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
-**Author:** Nicolás León Parra · **Version:** `v3.0.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v3.0.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -174,7 +176,7 @@ The canonical machine-readable index for all 17 manuscripts lives in [`papers/IN
 
 | Manuscript | Status | Focus & main proved results | Source & verifier |
 | :--- | :--- | :--- | :--- |
-| **Paper 1** (`LP26`) | `published-preprint` | Dual three-regime Pierce–Engel perturbation classification, unified order-2 sharp thresholds, ERS58/Shallit & CF typicality of $\mathcal{C}_{10}$, and prime-concatenation residues. | [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/make_numbers.py`](paper/make_numbers.py) |
+| **Paper 1** (`LP26`) | `published-preprint` | Dual three-regime Pierce–Engel perturbation classification, unified order-2 sharp thresholds, ERS58/Shallit & CF typicality of $\mathcal{C}_{10}$, prime-concatenation residues, and certified Engel expansion published as OEIS [A403095](https://oeis.org/A403095). | [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/make_numbers.py`](paper/make_numbers.py) |
 | **Paper 2** (`LP26b`) | `published-preprint` | Unified formal Laurent theory (`ceexp.laurent`) across Pierce, Engel & Lüroth; Lüroth jump/run dichotomy; $m$-bonacci eventual period $L = \operatorname{lcm}(1, \dots, D_m(m))$; Jager–de Vroedt $\chi^2$ block/Bonferroni/Holm audit. | [`paper2/luroth-mbonacci-concatenations.tex`](paper2/luroth-mbonacci-concatenations.tex) · [`paper2/verify_paper2.py`](paper2/verify_paper2.py) |
 | **Paper 3** (`LP26c`) | `in-qa` | Doubly-exponential Lüroth trap $T_L^3(y(u)) = y(2u^2 - 1)$, Chebyshev–doubling semiconjugacy & $2$-adic no-late-entry obstruction; Pierce reflection; formal/$t \mapsto it$ Laurent duality; divisor-spectrum $k$-menu densities. | [`paper3/luroth-traps-laurent-duality.tex`](paper3/luroth-traps-laurent-duality.tex) · [`paper3/verify_paper3.py`](paper3/verify_paper3.py) |
 | **Paper 4** (`LP26d`) | `in-qa` | Fermat–CRT residue identities, punctuated Bernoulli autocorrelation dichotomy on $L_n = \operatorname{lcm}(1,\dots,n)$, macro-lag sign-flip thresholds $N_+(h)$, unconditional $b \ge 3$ reduction, and $\mathcal{P}_b$-adic extinction. | [`paper4/residues-resonances-extinction.tex`](paper4/residues-resonances-extinction.tex) · [`paper4/verify_paper4.py`](paper4/verify_paper4.py) |
@@ -219,8 +221,9 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## How to cite
 
-- **Software (`ceexp` `v1.7.0`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+- **Software (`ceexp` `v3.0.0`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 - **Paper 1 companion preprint (`LP26` in [`refs/self.bib`](refs/self.bib)):** [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf)
+- **OEIS sequence:** N. León, *Engel expansion of the Copeland-Erdős constant*, OEIS Foundation Inc. (2026), Entry [A403095](https://oeis.org/A403095) (approved; includes `b`-file `1..1000`).
 - Structured software metadata: [`CITATION.cff`](CITATION.cff)
 
 ## Resumen en español
