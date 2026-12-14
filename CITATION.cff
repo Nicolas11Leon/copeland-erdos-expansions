@@ -6,15 +6,19 @@ authors:
   - family-names: "León Parra"
     given-names: "Nicolás"
     email: "leonparranicolas@gmail.com"
+    orcid: "https://orcid.org/0009-0004-0498-426X"
 repository-code: "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
 license: "MIT"
-version: "1.7.0"
-date-released: "2026-12-07"
+version: "2.5.0"
+date-released: "2026-12-11"
 doi: "10.5281/zenodo.24693622"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24693622"
     description: "Concept DOI: all versions, always resolves to the latest"
+  - type: url
+    value: "https://oeis.org/A403095"
+    description: "OEIS A403095: Engel expansion of the Copeland-Erdős constant"
 keywords:
   - "Copeland-Erdos constant"
   - "Champernowne constant"
