@@ -61,14 +61,14 @@ fn pow_mod(base: u64, mut exp: u64, m: u64) -> u64 {
     result
 }
 
-fn gcd(mut a: u64, mut b: u64) -> u64 {
+pub(crate) fn gcd(mut a: u64, mut b: u64) -> u64 {
     while b != 0 {
         (a, b) = (b, a % b);
     }
     a
 }
 
-fn is_prime_u64(n: u64) -> bool {
+pub(crate) fn is_prime_u64(n: u64) -> bool {
     if n < 2 {
         return false;
     }

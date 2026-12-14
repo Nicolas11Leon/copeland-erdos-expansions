@@ -20,6 +20,7 @@ pub mod exact_interval;
 pub mod expansions;
 pub mod generators;
 pub mod laurent;
+pub mod operators;
 pub mod oppenheim;
 pub mod residue;
 pub mod rootchains;

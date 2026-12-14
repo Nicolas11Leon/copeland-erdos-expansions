@@ -13,6 +13,11 @@ publish = false
 name = "_native"
 crate-type = ["cdylib"]
 
+[features]
+default = ["parallel"]
+# Forwards the "parallel" feature of ceexp_core (rayon batches, contract version 9).
+parallel = ["ceexp_core/parallel"]
+
 [dependencies]
-ceexp_core = { path = "../ceexp_core" }
+ceexp_core = { path = "../ceexp_core", default-features = false }
 pyo3 = { version = "0.30.1", features = ["abi3-py311"] }

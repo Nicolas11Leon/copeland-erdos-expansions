@@ -1,20 +1,21 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 8 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 9 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs; so do the methods of the stream
-//! objects of version 8, each of which keeps its state behind a lock. Kernel errors
-//! become Python exceptions: allocation failures and integers above the size limit
-//! `MemoryError`, out-of-domain arguments `ValueError`, divisions by zero
-//! `ZeroDivisionError`.
+//! objects of version 8, each of which keeps its state behind a lock. The operator
+//! functions of version 9 first read the elements of their list, tuple or range
+//! arguments, which needs the GIL. Kernel errors become Python exceptions: allocation
+//! failures and integers above the size limit `MemoryError`, out-of-domain arguments
+//! `ValueError`, divisions by zero `ZeroDivisionError`.
 //!
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
 //! interval, decimal-prediction and transcendental functions check their own
 //! arguments, in the order and with the exception types of their Python twins. The
-//! expansion kernels, the residue, root-chain, Laurent-series and polynomial kernels and
-//! the generator streams refuse, with `ValueError`, every argument outside the domain
-//! on which they are known to agree with Python. When a kernel raises, `ceexp` runs its
-//! Python code instead, which returns the same value or raises the Python exception and
-//! message.
+//! expansion kernels, the residue, root-chain, Laurent-series and polynomial kernels,
+//! the generator streams and the operator kernels refuse, with `ValueError`, every
+//! argument outside the domain on which they are known to agree with Python. When a
+//! kernel raises, `ceexp` runs its Python code instead, which returns the same value or
+//! raises the Python exception and message.
 #![deny(unsafe_code)]
 
 use ceexp_core::bigint::{Int, MAX_BITS};
@@ -25,17 +26,18 @@ use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::expansions::{self, Expansion};
 use ceexp_core::oppenheim::{self, Factor, Scheme};
 use ceexp_core::{
-    KernelError, algebraic, constants, digits, generators, laurent, residue, rootchains, sieve,
-    transcendentals, zeta,
+    KernelError, algebraic, constants, digits, generators, laurent, operators, residue, rootchains,
+    sieve, transcendentals, zeta,
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
+use pyo3::types::{PyBytes, PyInt, PyList, PyRange, PyString, PyTuple};
+use std::cell::Cell;
 use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 8;
+const CONTRACT_VERSION: u32 = 9;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -1518,6 +1520,452 @@ fn decimal_cross_level_uncovered(py: Python<'_>, k: u32, base: u64) -> PyResult<
         .map_err(to_py_err)
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 9: operators
+// ---------------------------------------------------------------------------
+
+/// The elements of a `list`, `tuple` or `range` (exactly those types, not subclasses),
+/// read without running Python code. A range whose bounds or step pass 128 bits, or
+/// whose length passes `isize::MAX`, is refused (`OverflowError`).
+enum Elements<'py> {
+    List(Bound<'py, PyList>),
+    Tuple(Bound<'py, PyTuple>),
+    Range { start: i128, step: i128, len: usize },
+}
+
+impl<'py> Elements<'py> {
+    fn of(seq: &Bound<'py, PyAny>) -> PyResult<Self> {
+        if let Ok(list) = seq.cast_exact::<PyList>() {
+            Ok(Elements::List(list.clone()))
+        } else if let Ok(tuple) = seq.cast_exact::<PyTuple>() {
+            Ok(Elements::Tuple(tuple.clone()))
+        } else if let Ok(range) = seq.cast_exact::<PyRange>() {
+            Ok(Elements::Range {
+                start: range.getattr(pyo3::intern!(seq.py(), "start"))?.extract()?,
+                step: range.getattr(pyo3::intern!(seq.py(), "step"))?.extract()?,
+                len: range.len()?,
+            })
+        } else {
+            Err(PyValueError::new_err("expected a list, tuple or range"))
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Elements::List(list) => list.len(),
+            Elements::Tuple(tuple) => tuple.len(),
+            Elements::Range { len, .. } => *len,
+        }
+    }
+
+    /// The element at `index`, below `len()`; None for an element of a range past 128
+    /// bits.
+    fn item(&self, index: usize) -> Option<Item<'py>> {
+        match self {
+            Elements::List(list) => list.get_item(index).ok().map(Item::Object),
+            Elements::Tuple(tuple) => tuple.get_item(index).ok().map(Item::Object),
+            Elements::Range { start, step, .. } => i128::try_from(index)
+                .ok()
+                .and_then(|i| step.checked_mul(i))
+                .and_then(|offset| start.checked_add(offset))
+                .map(Item::Int),
+        }
+    }
+
+    /// The element at `index` when it is an `int` in `[lo, 2**64 - 1]`.
+    fn u64_at(&self, index: usize, lo: u64) -> Option<u64> {
+        let value = match self.item(index)? {
+            Item::Int(value) => u64::try_from(value).ok()?,
+            Item::Object(obj) => exact_int(&obj)?.extract::<u64>().ok()?,
+        };
+        (value >= lo).then_some(value)
+    }
+
+    /// `a % m` if `m > 1` and `a` otherwise, for the element `m` at `index`, when it is an
+    /// `int`: the terms of `hex_combine`. An `m` outside `[0, 2**64 - 1]` is negative,
+    /// or above `a`, so the term is `a`.
+    fn reduce_at(&self, index: usize, a: u64) -> Option<u64> {
+        let m = match self.item(index)? {
+            Item::Int(value) => u64::try_from(value).ok(),
+            Item::Object(obj) => exact_int(&obj)?.extract::<u64>().ok(),
+        };
+        Some(match m {
+            Some(m) if m > 1 => a % m,
+            _ => a,
+        })
+    }
+}
+
+/// An element of [`Elements`].
+enum Item<'py> {
+    /// An element of a list or tuple.
+    Object(Bound<'py, PyAny>),
+    /// An element of a range.
+    Int(i128),
+}
+
+/// `obj` when it is an `int`, not an instance of a subclass such as `bool`.
+fn exact_int<'a, 'py>(obj: &'a Bound<'py, PyAny>) -> Option<&'a Bound<'py, PyAny>> {
+    obj.is_exact_instance_of::<PyInt>().then_some(obj)
+}
+
+/// The elements of `elements` from `start` up to `end`, stopping before the first one
+/// that is not an `int` in `[lo, 2**64 - 1]`; and whether it stopped there.
+fn read_u64s(
+    elements: &Elements<'_>,
+    start: usize,
+    end: usize,
+    lo: u64,
+) -> PyResult<(Vec<u64>, bool)> {
+    let end = end.min(elements.len());
+    let mut out = Vec::new();
+    out.try_reserve(end.saturating_sub(start))
+        .map_err(|_| to_py_err(KernelError::Alloc))?;
+    for index in start..end {
+        match elements.u64_at(index, lo) {
+            Some(value) => out.push(value),
+            None => return Ok((out, true)),
+        }
+    }
+    Ok((out, false))
+}
+
+/// `rad(n)` for the elements `n` of the list, tuple or range `seq` from index `start` on,
+/// at most `count` of them, on the rayon thread pool for long windows. Stops before the
+/// first element that is not an `int` in `[1, 2**64 - 1]`.
+#[pyfunction]
+#[pyo3(signature = (seq, start, count, /))]
+fn rad_window(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    start: usize,
+    count: usize,
+) -> PyResult<Vec<u64>> {
+    let (ns, _) = read_u64s(&Elements::of(seq)?, start, start.saturating_add(count), 1)?;
+    py.detach(|| operators::rad_batch(&ns)).map_err(to_py_err)
+}
+
+/// `rad(a * b)` for the pairs of elements of `seq_a` and `seq_b` from index `start` on,
+/// at most `count` of them. Stops before the first pair with an element that is not an
+/// `int` in `[1, 2**64 - 1]`.
+#[pyfunction]
+#[pyo3(signature = (seq_a, seq_b, start, count, /))]
+fn rad_lcm_window(
+    py: Python<'_>,
+    seq_a: &Bound<'_, PyAny>,
+    seq_b: &Bound<'_, PyAny>,
+    start: usize,
+    count: usize,
+) -> PyResult<Vec<u128>> {
+    let (a, b) = (Elements::of(seq_a)?, Elements::of(seq_b)?);
+    let (xs, _) = read_u64s(&a, start, start.saturating_add(count), 1)?;
+    let (ys, _) = read_u64s(&b, start, start + xs.len(), 1)?;
+    py.detach(|| operators::rad_lcm_batch(&xs[..ys.len()], &ys))
+        .map_err(to_py_err)
+}
+
+// The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
+// residuo modular)).
+
+/// `base**n % n` for the elements `n` of `seq` from index `start` on, at most `count` of
+/// them. Stops before the first element that is not an `int` in `[1, 2**64 - 1]`.
+#[pyfunction]
+#[pyo3(signature = (seq, start, count, base, /))]
+fn power_residue_window(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    start: usize,
+    count: usize,
+    base: u64,
+) -> PyResult<Vec<u64>> {
+    let (ns, _) = read_u64s(&Elements::of(seq)?, start, start.saturating_add(count), 1)?;
+    py.detach(|| operators::power_residue_batch(&ns, base))
+        .map_err(to_py_err)
+}
+
+/// The radical of `n >= 1`, the product of its distinct prime factors.
+#[pyfunction]
+#[pyo3(signature = (n, /))]
+fn rad(py: Python<'_>, n: u64) -> PyResult<u64> {
+    py.detach(|| operators::rad(n)).map_err(to_py_err)
+}
+
+/// `rad(a * b)` for `a, b >= 1`, as `lcm(rad(a), rad(b))`.
+#[pyfunction]
+#[pyo3(signature = (a, b, /))]
+fn rad_lcm(py: Python<'_>, a: u64, b: u64) -> PyResult<u128> {
+    py.detach(|| operators::rad_lcm(a, b)).map_err(to_py_err)
+}
+
+/// `base**n % n` for `n >= 1`.
+#[pyfunction]
+#[pyo3(signature = (n, base, /))]
+fn power_residue(py: Python<'_>, n: u64, base: u64) -> PyResult<u64> {
+    py.detach(|| operators::power_residue(n, base))
+        .map_err(to_py_err)
+}
+
+/// The digits of the integer `n >= 0` in `base` (2 to 36), letters in upper case.
+#[pyfunction]
+#[pyo3(signature = (n, base, /))]
+fn format_in_base(py: Python<'_>, n: BigInt, base: u8) -> PyResult<String> {
+    if n.0.is_negative() {
+        return Err(PyValueError::new_err("n must be non-negative"));
+    }
+    py.detach(|| match n.0.to_u64() {
+        Some(small) => operators::format_in_base(small, u64::from(base)),
+        None => n.0.to_radix_upper(base).ok_or(KernelError::InvalidArgument(
+            "base must be between 2 and 36",
+        )),
+    })
+    .map_err(to_py_err)
+}
+
+// The positional zero-padding operators M1, M2 and CrossPad (estiramiento).
+
+/// The zeros before each term of a padded concatenation after the first.
+enum Gaps {
+    /// The same count before every term (`concat_digits`, `pad_const`).
+    Const(u64),
+    /// `start + (j - 2) * step` zeros before term `j` (`pad_linear`).
+    Linear(u64, u64),
+    /// The elements of a sequence, capped at `cap`, and whether the sequence stopped at
+    /// an element that is not an `int` in `[0, 2**64 - 1]` (`cross_pad`, `hex_combine`).
+    Seq {
+        zeros: Vec<u64>,
+        stopped: bool,
+        cap: Option<u64>,
+    },
+}
+
+impl Gaps {
+    /// The zeros before term `j >= 2`, None once the sequence has run out.
+    fn before(&self, j: u64) -> Result<Option<u64>, KernelError> {
+        match self {
+            Gaps::Const(count) => Ok(Some(*count)),
+            Gaps::Linear(start, step) => operators::linear_zeros(*start, *step, j).map(Some),
+            Gaps::Seq {
+                zeros,
+                stopped,
+                cap,
+            } => match usize::try_from(j - 2).ok().and_then(|i| zeros.get(i)) {
+                Some(&count) => Ok(Some(cap.map_or(count, |c| count.min(c)))),
+                None if *stopped => Err(operators::UNSUPPORTED),
+                None => Ok(None),
+            },
+        }
+    }
+}
+
+/// How many leading elements a padded concatenation of a sequence of length `len` can
+/// read: one past `max_terms`, and one past `max_digits`, as every term has a digit.
+fn terms_read(len: usize, max_terms: Option<u64>, max_digits: Option<u64>) -> usize {
+    let bound = |limit: Option<u64>| {
+        limit.map_or(usize::MAX, |m| {
+            usize::try_from(m.saturating_add(1)).unwrap_or(usize::MAX)
+        })
+    };
+    len.min(bound(max_terms)).min(bound(max_digits))
+}
+
+/// The arguments of a padded concatenation after its terms and zeros.
+struct Cut {
+    max_terms: Option<u64>,
+    max_digits: Option<u64>,
+    base: u64,
+}
+
+/// The digits of `values` padded by `gaps` and cut by `cut`. `stopped` says that the
+/// terms stopped at an element the kernels do not take, which fails the call when it is
+/// reached, or, with `strict`, as soon as the loop reads it.
+fn padded(
+    py: Python<'_>,
+    values: Vec<u64>,
+    stopped: bool,
+    strict: bool,
+    gaps: Gaps,
+    cut: Cut,
+) -> PyResult<String> {
+    py.detach(move || {
+        let read_unsupported = Cell::new(false);
+        let tail = std::iter::once_with(|| {
+            read_unsupported.set(true);
+            Err(operators::UNSUPPORTED)
+        })
+        .take(usize::from(stopped));
+        let terms = values.into_iter().map(Ok).chain(tail);
+        let digits = operators::pad_digits(
+            terms,
+            |j| gaps.before(j),
+            cut.max_terms,
+            cut.max_digits,
+            cut.base,
+        )?;
+        if strict && read_unsupported.get() {
+            return Err(operators::UNSUPPORTED);
+        }
+        Ok(digits)
+    })
+    .map_err(to_py_err)
+}
+
+/// The digits of `concat_digits` (`zeros` = 0) and `pad_const` on the list, tuple or
+/// range `seq`.
+#[pyfunction]
+#[pyo3(signature = (seq, zeros, max_terms, max_digits, base, /))]
+fn pad_const_digits(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    zeros: u64,
+    max_terms: Option<u64>,
+    max_digits: Option<u64>,
+    base: u64,
+) -> PyResult<String> {
+    let elements = Elements::of(seq)?;
+    let end = terms_read(elements.len(), max_terms, max_digits);
+    let (values, stopped) = read_u64s(&elements, 0, end, 0)?;
+    let cut = Cut {
+        max_terms,
+        max_digits,
+        base,
+    };
+    padded(py, values, stopped, false, Gaps::Const(zeros), cut)
+}
+
+/// The digits of `pad_linear` on the list, tuple or range `seq`.
+#[pyfunction]
+#[pyo3(signature = (seq, start_zeros, step, max_terms, max_digits, base, /))]
+fn pad_linear_digits(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    start_zeros: u64,
+    step: u64,
+    max_terms: Option<u64>,
+    max_digits: Option<u64>,
+    base: u64,
+) -> PyResult<String> {
+    let elements = Elements::of(seq)?;
+    let end = terms_read(elements.len(), max_terms, max_digits);
+    let (values, stopped) = read_u64s(&elements, 0, end, 0)?;
+    let cut = Cut {
+        max_terms,
+        max_digits,
+        base,
+    };
+    padded(
+        py,
+        values,
+        stopped,
+        false,
+        Gaps::Linear(start_zeros, step),
+        cut,
+    )
+}
+
+/// The zeros of `cross_pad` and `hex_combine` for the first `terms` terms.
+fn gap_sequence(zeros_seq: &Bound<'_, PyAny>, terms: usize, cap: Option<u64>) -> PyResult<Gaps> {
+    let (zeros, stopped) = read_u64s(&Elements::of(zeros_seq)?, 0, terms.saturating_sub(1), 0)?;
+    Ok(Gaps::Seq {
+        zeros,
+        stopped,
+        cap,
+    })
+}
+
+/// The digits of `cross_pad` on the lists, tuples or ranges `values` and `zeros_seq`.
+#[pyfunction]
+#[pyo3(signature = (values, zeros_seq, max_terms, max_digits, cap_zeros, base, /))]
+fn cross_pad_digits(
+    py: Python<'_>,
+    values: &Bound<'_, PyAny>,
+    zeros_seq: &Bound<'_, PyAny>,
+    max_terms: Option<u64>,
+    max_digits: Option<u64>,
+    cap_zeros: Option<u64>,
+    base: u64,
+) -> PyResult<String> {
+    let elements = Elements::of(values)?;
+    let end = terms_read(elements.len(), max_terms, max_digits);
+    let (terms, stopped) = read_u64s(&elements, 0, end, 0)?;
+    let gaps = gap_sequence(zeros_seq, end, cap_zeros)?;
+    let cut = Cut {
+        max_terms,
+        max_digits,
+        base,
+    };
+    padded(py, terms, stopped, false, gaps, cut)
+}
+
+/// The digits of `hex_combine` on the lists, tuples or ranges `values`, `zeros_seq` and
+/// `mod_seq`. Python reduces each term as it reads it, so the call fails as soon as the
+/// loop reads a term the kernels do not take.
+#[pyfunction]
+#[pyo3(signature = (values, zeros_seq, mod_seq, max_terms, max_digits, cap_zeros, base, /))]
+#[allow(clippy::too_many_arguments)]
+fn hex_combine_digits(
+    py: Python<'_>,
+    values: &Bound<'_, PyAny>,
+    zeros_seq: &Bound<'_, PyAny>,
+    mod_seq: &Bound<'_, PyAny>,
+    max_terms: Option<u64>,
+    max_digits: Option<u64>,
+    cap_zeros: Option<u64>,
+    base: u64,
+) -> PyResult<String> {
+    let (a, m) = (Elements::of(values)?, Elements::of(mod_seq)?);
+    let end = terms_read(a.len().min(m.len()), max_terms, max_digits);
+    let mut terms = Vec::new();
+    terms
+        .try_reserve(end)
+        .map_err(|_| to_py_err(KernelError::Alloc))?;
+    let mut stopped = false;
+    for index in 0..end {
+        match a.u64_at(index, 0).and_then(|x| m.reduce_at(index, x)) {
+            Some(term) => terms.push(term),
+            None => {
+                stopped = true;
+                break;
+            }
+        }
+    }
+    let gaps = gap_sequence(zeros_seq, end, cap_zeros)?;
+    let cut = Cut {
+        max_terms,
+        max_digits,
+        base,
+    };
+    padded(py, terms, stopped, true, gaps, cut)
+}
+
+/// The digits of `staircase_digits` on the list, tuple or range `seq`.
+#[pyfunction]
+#[pyo3(signature = (seq, terms, base, /))]
+fn staircase_digits(
+    py: Python<'_>,
+    seq: &Bound<'_, PyAny>,
+    terms: u64,
+    base: u64,
+) -> PyResult<String> {
+    let elements = Elements::of(seq)?;
+    let end = usize::try_from(terms).unwrap_or(usize::MAX);
+    let (values, stopped) = read_u64s(&elements, 0, end, 1)?;
+    py.detach(move || {
+        let tail = std::iter::once(Err(operators::UNSUPPORTED)).take(usize::from(stopped));
+        operators::staircase_digits(values.into_iter().map(Ok).chain(tail), terms, base)
+    })
+    .map_err(to_py_err)
+}
+
+// The carry-free radical embedding Phi_b(n) (escala de Copeland–Erdős radical).
+
+/// The digits of `radical_embed_digits(n, base=base, min_primes=min_primes)`.
+#[pyfunction]
+#[pyo3(signature = (n, base, min_primes, /))]
+fn radical_embed_digits(py: Python<'_>, n: u64, base: u64, min_primes: u64) -> PyResult<String> {
+    py.detach(|| operators::radical_embed_digits(n, base, min_primes))
+        .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -1618,5 +2066,18 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(recurrence_stream, m)?)?;
     m.add_function(wrap_pyfunction!(decimal_level_irreducibles, m)?)?;
     m.add_function(wrap_pyfunction!(decimal_cross_level_uncovered, m)?)?;
+    m.add_function(wrap_pyfunction!(rad, m)?)?;
+    m.add_function(wrap_pyfunction!(rad_lcm, m)?)?;
+    m.add_function(wrap_pyfunction!(power_residue, m)?)?;
+    m.add_function(wrap_pyfunction!(format_in_base, m)?)?;
+    m.add_function(wrap_pyfunction!(rad_window, m)?)?;
+    m.add_function(wrap_pyfunction!(rad_lcm_window, m)?)?;
+    m.add_function(wrap_pyfunction!(power_residue_window, m)?)?;
+    m.add_function(wrap_pyfunction!(pad_const_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(pad_linear_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(cross_pad_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(hex_combine_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(staircase_digits, m)?)?;
+    m.add_function(wrap_pyfunction!(radical_embed_digits, m)?)?;
     Ok(())
 }

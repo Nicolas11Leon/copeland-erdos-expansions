@@ -44,7 +44,7 @@ __all__ = [
     "rshift_floor",
 ]
 
-# The Rust kernels of ceexp-core (contract version 8) compute the same values as the
+# The Rust kernels of ceexp-core (contract version 9) compute the same values as the
 # code below. A call goes to them when the Rust backend is active, every argument is an
 # exact int (not bool) of the native domain, and the operation is large enough for the
 # native kernel to be faster. The sizes were measured (docs/native/contract.md): they

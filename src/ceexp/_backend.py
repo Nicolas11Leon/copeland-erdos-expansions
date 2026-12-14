@@ -35,7 +35,7 @@ from contextvars import ContextVar
 from typing import Any
 
 BACKENDS: tuple[str, ...] = ("auto", "rust", "gmpy2", "stdlib")
-NATIVE_CONTRACT = 8  # version of the Python-Rust contract in docs/native/contract.md
+NATIVE_CONTRACT = 9  # version of the Python-Rust contract in docs/native/contract.md
 _NATIVE_ALLOWED = frozenset({"auto", "rust"})
 
 gmpy2: Any
@@ -108,6 +108,14 @@ def native() -> Any:
 
 # Exceptions after which a caller of call_native() runs its Python code instead.
 NATIVE_ERRORS = (ArithmeticError, MemoryError, TypeError, ValueError)
+
+# Largest integer that a native kernel takes as an unsigned 64-bit argument.
+U64_MAX = (1 << 64) - 1
+
+
+def is_u64(value: object) -> bool:
+    """Whether ``value`` is an ``int`` (not a ``bool``) in ``[0, 2**64 - 1]``."""
+    return type(value) is int and 0 <= value <= U64_MAX
 
 
 def call_native(name: str, *args: object) -> Any:

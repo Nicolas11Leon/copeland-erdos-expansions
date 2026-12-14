@@ -1,4 +1,4 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 8, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 9, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
@@ -11,9 +11,10 @@ for the schemes built from 1, a, a - 1 and a + 1; with ``gmpy2`` installed, the
 residues of ``ceexp.residue``, the root chains of ``ceexp.experimental.rootchains``, the
 Laurent-series loops of ``ceexp.laurent`` and the polynomial kernels of
 ``ceexp.algebraic``; contract version 7 adds the Euler--Maclaurin attempts, the direct
-path and the Bernoulli numbers of ``ceexp.zeta``, and contract version 8 the streams of
+path and the Bernoulli numbers of ``ceexp.zeta``, contract version 8 the streams of
 ``ceexp.generators`` (primes, k-almost primes, records of tau and tau_r) and its decimal
-levels. These tests check which calls
+levels, and contract version 9 the operators of ``ceexp.operators``. These tests check
+which calls
 are forwarded, that every forwarded call returns what the pure-Python reference
 returns and raises what it raises (type and message), and that ``NLPReal`` gives the
 same digits with and without the Rust kernels. The reference always runs under
@@ -28,6 +29,7 @@ import inspect
 import unittest
 from collections.abc import Callable, Collection
 from fractions import Fraction
+from itertools import islice
 from typing import Any
 from unittest import mock
 
@@ -36,6 +38,7 @@ from ceexp import _backend
 from ceexp import algebraic as al
 from ceexp import expansions as ex
 from ceexp import laurent as la
+from ceexp import operators as op
 from ceexp import oppenheim as opp
 from ceexp import residue as rs
 from ceexp import zeta as zt
@@ -51,6 +54,10 @@ from ceexp.generators import composite as gc
 from ceexp.generators import patterns as gpat
 from ceexp.generators import primes as gpr
 from ceexp.generators import rings as gr
+from ceexp.operators import _batches as op_batches
+from ceexp.operators import arithmetic as op_arith
+from ceexp.operators import modular as op_mod
+from ceexp.operators import positional as op_pos
 
 try:
     from hypothesis import given, settings, strategies as st
@@ -1326,6 +1333,325 @@ class TestContract8Dispatch(DispatchCase):
                         next(gen)
                 self.assertEqual((next(pending[4]), next(pending[5])), (4, 1))
             self.assertEqual(recorder.calls, ["almost_prime_stream", "record_stream"])
+
+
+CONTRACT9_KERNELS = frozenset(
+    {
+        "rad",
+        "rad_lcm",
+        "power_residue",
+        "format_in_base",
+        "rad_window",
+        "rad_lcm_window",
+        "power_residue_window",
+        "pad_const_digits",
+        "pad_linear_digits",
+        "cross_pad_digits",
+        "hex_combine_digits",
+        "staircase_digits",
+        "radical_embed_digits",
+    }
+)
+_LONG = op_batches.WINDOW_MIN_LENGTH
+
+
+def _drain(make: Callable[[], Any]) -> list[Any]:
+    """The items of the iterator ``make()`` and, if it raises, the exception type and message."""
+    items: list[Any] = []
+    try:
+        for item in make():
+            items.append(item)
+    except Exception as exc:  # type and message are what is compared
+        items.append(("error", type(exc), str(exc)))
+    return items
+
+
+class _MyList(list):  # type: ignore[type-arg]
+    """A list subclass, whose items could come from Python code: read term by term."""
+
+
+# Calls of the operators and the kernels they forward to under the rust backend.
+OPERATOR_CASES: list[tuple[str, Callable[[], Any], list[str]]] = [
+    ("rad", lambda: op.rad(2**20 * 3**10 * 1_000_003), ["rad"]),
+    ("rad_sequence, range", lambda: list(op.rad_sequence(range(1, 200))), ["rad_window"] * 3),
+    ("rad_sequence, list", lambda: list(op.rad_sequence([12, 18, 2**65, *range(30, 50)])), ["rad_window"] * 2),
+    ("rad_sequence, short list", lambda: list(op.rad_sequence([12, 300, 2**40])), ["rad", "rad"]),
+    ("rad_sequence, iterator", lambda: list(op.rad_sequence(iter(range(120, 140)))), ["rad"] * 12),
+    ("diag_rad, lists", lambda: list(op.diag_rad(list(range(1, 40)), tuple(range(10**6, 10**6 + 40)))), ["rad_lcm_window"]),
+    ("diag_rad, iterators", lambda: list(op.diag_rad(iter([2**40, 3]), iter([2**40 + 1, 5]))), ["rad_lcm"]),
+    ("iter_modular_residue, range", lambda: list(op.iter_modular_residue(range(1, 100), base=10)), ["power_residue_window"] * 2),
+    (
+        "iter_modular_residue, iterator",
+        lambda: list(op.iter_modular_residue(iter([5_000, 7, 10**12]), base=3)),
+        ["power_residue", "power_residue"],
+    ),
+    ("extinction_mask, tuple", lambda: list(op.extinction_mask(tuple(range(1, 50)), base=10)), ["power_residue_window"]),
+    ("modular_power_residue", lambda: op.modular_power_residue(10**9 + 7, base=3), ["power_residue"]),
+    ("normalized_residue_fraction", lambda: op.normalized_residue_fraction(2**40 + 15), ["power_residue"]),
+    ("mobius_teichmuller_antiseq", lambda: op.mobius_teichmuller_antiseq(10**6, base=10), ["power_residue"]),
+    ("format_in_base", lambda: op.format_in_base(2**100, 16), ["format_in_base"]),
+    ("format_in_base, base 10", lambda: op.format_in_base(2**100, 10), []),
+    ("concat_digits", lambda: op.concat_digits(range(1, 1_000), max_digits=500), ["pad_const_digits"]),
+    ("concat_digits, iterator", lambda: op.concat_digits(iter(range(1, 50))), []),
+    ("pad_const", lambda: op.pad_const([3, 1, 4, 1, 5], 2, base=7), ["pad_const_digits"]),
+    ("pad_linear", lambda: op.pad_linear(range(1, 30), max_digits=200), ["pad_linear_digits"]),
+    ("pad_linear, huge gaps", lambda: op.pad_linear(range(1, 5), start_zeros=2**63, step=2**63, max_digits=10), ["pad_linear_digits"]),
+    ("cross_pad", lambda: op.cross_pad(range(1, 40), [j % 5 for j in range(40)], cap_zeros=3), ["cross_pad_digits"]),
+    ("hex_combine", lambda: op.hex_combine(range(10, 60), [1] * 50, range(1, 51)), ["hex_combine_digits"]),
+    ("staircase_digits", lambda: op.staircase_digits(range(1, 1_000), terms=100), ["staircase_digits"]),
+    ("radical_embed_digits", lambda: op.radical_embed_digits(2 * 3 * 5 * 7 * 101), ["radical_embed_digits"]),
+    ("radical_embed_digits, min_primes", lambda: op.radical_embed_digits(1, min_primes=20, base=16), ["radical_embed_digits"]),
+    # Arbitrary gap functions run in Python, and so do the operators whose every step
+    # costs less than a call.
+    ("pad_func", lambda: op.pad_func(range(1, 30), lambda j: j % 3), []),
+    ("interleave", lambda: list(op.interleave(range(40), range(40))), []),
+    ("diag_add", lambda: list(op.diag_add(range(40), range(40))), []),
+    ("diag_mul", lambda: list(op.diag_mul(range(40), range(40))), []),
+    ("engel_dual_digits", lambda: op.engel_dual_digits(range(2, 30)), []),
+]
+
+# Arguments that no kernel takes, or elements that a kernel stops at.
+OUTSIDE_CASES: list[tuple[str, Callable[[], Any], list[str]]] = [
+    ("rad of 2**64", lambda: op.rad(2**64), []),
+    ("rad of True", lambda: op.rad(True), []),
+    ("rad of 10.0", lambda: op.rad(10.0), []),
+    ("power residue of 2**64 + 1", lambda: op.modular_power_residue(2**64 + 1), []),
+    ("power residue, base 2**64", lambda: op.modular_power_residue(10**6, base=2**64), []),
+    ("format_in_base of True", lambda: op.format_in_base(True, 2), []),
+    ("format_in_base, base 16.0", lambda: op.format_in_base(10**6, 16.0), []),  # type: ignore[arg-type]
+    ("rad_sequence, list subclass", lambda: list(op.rad_sequence(_MyList(range(1, 40)))), []),
+    # A range of more than sys.maxsize elements has no len(): one term at a time.
+    ("rad_sequence, range past sys.maxsize", lambda: list(islice(op.rad_sequence(range(1, 2**70)), 40)), []),
+    ("concat_digits, range past sys.maxsize", lambda: op.concat_digits(range(1, 2**70), max_digits=60), []),
+    ("staircase_digits, range past sys.maxsize", lambda: op.staircase_digits(range(1, 2**70), terms=20), []),
+    ("rad_sequence, element past 64 bits", lambda: list(op.rad_sequence([*range(1, 20), 2**64 + 2])), ["rad_window"]),
+    ("iter_modular_residue, base 2**70", lambda: list(op.iter_modular_residue(range(1, 40), base=2**70)), []),
+    ("iter_modular_residue, base 2.0", lambda: _drain(lambda: op.iter_modular_residue(range(1, 40), base=2.0)), []),  # type: ignore[arg-type]
+    # One term at a time: the products from 12 * 12 on reach the scalar kernel.
+    ("diag_rad, one iterator", lambda: list(op.diag_rad(list(range(1, 40)), iter(range(1, 40)))), ["rad"] * 28),
+    ("concat_digits, list subclass", lambda: op.concat_digits(_MyList(range(1, 40))), []),
+    ("concat_digits, max_terms True", lambda: op.concat_digits([1, 2], max_terms=True), []),
+    ("concat_digits, base 10.0", lambda: op.concat_digits(range(5), base=10.0), []),  # type: ignore[arg-type]
+    ("concat_digits, element past 64 bits", lambda: op.concat_digits([1, 2**64, 3]), ["pad_const_digits!"]),
+    ("concat_digits, element 2.5", lambda: op.concat_digits([1, 2.5, 3]), ["pad_const_digits!"]),  # type: ignore[list-item]
+    ("concat_digits, element True", lambda: op.concat_digits([1, True, 3]), ["pad_const_digits!"]),
+    ("pad_const, 2**64 zeros", lambda: op.pad_const(range(5), 2**64, max_digits=40), []),
+    ("pad_const, negative max_digits", lambda: op.pad_const(range(5), 1, max_digits=-1), []),
+    ("cross_pad, negative zeros", lambda: op.cross_pad([1, 2, 3], [1, -1]), ["cross_pad_digits!"]),
+    ("cross_pad, zeros past 64 bits", lambda: op.cross_pad([1, 2, 3], [1, 2**64], cap_zeros=4), ["cross_pad_digits!"]),
+    ("hex_combine, string term", lambda: op.hex_combine([1, "x", 3], [0, 0], [5, 5, 5]), ["hex_combine_digits!"]),  # type: ignore[list-item]
+    ("hex_combine, string term read", lambda: op.hex_combine([1, "x"], [0], [5, 5], max_terms=1), ["hex_combine_digits!"]),  # type: ignore[list-item]
+    ("hex_combine, negative term", lambda: op.hex_combine([7, -7], [0], [5, 5]), ["hex_combine_digits!"]),
+    ("staircase_digits, zero", lambda: op.staircase_digits([1, 0, 5]), ["staircase_digits!"]),
+    ("staircase_digits, zero past the terms", lambda: op.staircase_digits([1, 0, 5], terms=1), ["staircase_digits"]),
+    ("radical_embed_digits of 2**64", lambda: op.radical_embed_digits(2**64), []),
+    ("radical_embed_digits, min_primes -3", lambda: op.radical_embed_digits(10, min_primes=-3), []),
+]
+
+# Lazy operators whose terms raise partway: the terms before, then the Python exception.
+RAISING_CASES: list[tuple[str, Callable[[], Any]]] = [
+    ("rad_sequence, zero", lambda: op.rad_sequence([*range(5, 30), 0, 7])),
+    ("rad_sequence, negative range", lambda: op.rad_sequence(range(-3, 30))),
+    ("rad_sequence, string", lambda: op.rad_sequence([*range(4, 30), "x"])),
+    ("rad_sequence, float", lambda: op.rad_sequence([*range(4, 30), 2.5, 9])),
+    ("iter_modular_residue, zero", lambda: op.iter_modular_residue([*range(3, 30), 0, 5], base=2)),
+    ("iter_modular_residue, base 0", lambda: op.iter_modular_residue(range(1, 40), base=0)),
+    ("iter_modular_residue, 2**70", lambda: op.iter_modular_residue([*range(1, 30), 2**70, 5], base=3)),
+    ("iter_modular_residue, bool", lambda: op.iter_modular_residue([*range(1, 30), True, 5], base=3)),
+    ("diag_rad, negative pair", lambda: op.diag_rad([*range(1, 30), -3], [*range(1, 30), -5])),
+    ("diag_rad, negative product", lambda: op.diag_rad([*range(1, 30), -3], [*range(1, 30), 5])),
+    ("extinction_mask, -1", lambda: op.extinction_mask([*range(4, 30), -1], base=2)),
+]
+
+
+class _Windows:
+    """Wraps the native module and records ``(start, count)`` of every window call."""
+
+    def __init__(self, module: Any) -> None:
+        self._module = module
+        self.windows: list[tuple[int, int]] = []
+
+    def __getattr__(self, name: str) -> Any:
+        target = getattr(self._module, name)
+        if not name.endswith("_window"):
+            return target
+
+        def call(*args: Any) -> Any:
+            arity = 2 if name == "rad_lcm_window" else 1
+            self.windows.append((args[arity], args[arity + 1]))
+            return target(*args)
+
+        return call
+
+
+@RUST_ONLY
+class TestContract9Dispatch(DispatchCase):
+    def test_operators_forward(self) -> None:
+        for name, fn, kernels in OPERATOR_CASES:
+            self.assertEqual(self.check(fn), kernels, name)
+
+    def test_scalars_start_at_their_thresholds(self) -> None:
+        cases: list[tuple[str, Callable[[int], Any], int]] = [
+            ("rad", op.rad, op_arith.RAD_NATIVE_MIN),
+            ("power_residue", op.modular_power_residue, op_mod.POW_NATIVE_MIN),
+        ]
+        for base in (2, 3, 16, 36):
+            smallest = base ** (op_pos.FORMAT_NATIVE_MIN_DIGITS - 1)
+            cases.append(("format_in_base", functools.partial(op.format_in_base, base=base), smallest))
+        for kernel, fn, smallest in cases:
+            self.assertEqual(self.check(fn, smallest - 1), [], f"{kernel} below {smallest}")
+            for n in (smallest, smallest + 1):
+                self.assertEqual(self.check(fn, n), [kernel], f"{kernel} at {n}")
+
+    def test_windows_start_at_their_smallest_length(self) -> None:
+        cases: list[tuple[str, Callable[[int], Any]]] = [
+            ("rad_window", lambda n: list(op.rad_sequence(range(1, n + 1)))),
+            ("rad_lcm_window", lambda n: list(op.diag_rad(range(1, n + 1), [3] * n))),
+            ("power_residue_window", lambda n: list(op.iter_modular_residue(list(range(1, n + 1))))),
+        ]
+        for kernel, fn in cases:
+            self.assertEqual(self.check(fn, _LONG - 1), [], f"{kernel} below {_LONG}")
+            self.assertEqual(self.check(fn, _LONG), [kernel], f"{kernel} at {_LONG}")
+
+    def test_arguments_outside_the_kernels_run_in_python(self) -> None:
+        for name, fn, kernels in OUTSIDE_CASES:
+            calls, _ = self.compare(fn)
+            self.assertEqual(calls, kernels, name)
+
+    def test_terms_that_raise_keep_the_python_exception(self) -> None:
+        for name, make in RAISING_CASES:
+            with _backend.force_stdlib():
+                expected = _drain(make)
+            with _backend.force_backend("rust"):
+                self.assertEqual(_drain(make), expected, name)
+
+    def test_refusing_kernels_leave_the_python_result(self) -> None:
+        cases = [(name, fn) for name, fn, _ in OPERATOR_CASES + OUTSIDE_CASES]
+        cases += [(name, functools.partial(_drain, make)) for name, make in RAISING_CASES]
+        for name, fn in cases:
+            with _backend.force_stdlib():
+                expected = _outcome(fn)
+            with _backend.force_backend("rust"):
+                refusing = _Refusing(_backend.native(), CONTRACT9_KERNELS)
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    got = _outcome(fn)
+            self.assertEqual(got, expected, name)
+
+    def test_lazy_operators_keep_the_generator_protocol(self) -> None:
+        makers: list[Callable[[], Any]] = [
+            lambda: op.rad_sequence(list(range(4, 40))),
+            lambda: op.rad_sequence(range(1, 10**6)),
+            lambda: op.rad_sequence([4, 6, 8, 9, 10]),
+            lambda: op.diag_rad(list(range(2, 40)), tuple(range(5, 43))),
+            lambda: op.iter_modular_residue(range(1, 100), base=10),
+            lambda: op.extinction_mask(tuple(range(4, 40))),
+        ]
+        for make in makers:
+            with _backend.force_stdlib():
+                expected = _protocol(make)
+            with _backend.force_backend("rust"):
+                self.assertEqual(_protocol(make), expected)
+                refusing = _Refusing(_backend.native(), CONTRACT9_KERNELS)
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    self.assertEqual(_protocol(make), expected)
+
+    def test_iterators_are_read_one_term_at_a_time(self) -> None:
+        def counted(log: list[int]) -> Any:
+            for n in range(1_000, 10**6):
+                log.append(n)
+                yield n
+
+        makers: list[Callable[[list[int], list[int]], Any]] = [
+            lambda a, b: op.rad_sequence(counted(a)),
+            lambda a, b: op.iter_modular_residue(counted(a), base=10),
+            lambda a, b: op.extinction_mask(counted(a)),
+            lambda a, b: op.diag_rad(counted(a), counted(b)),
+        ]
+        with _backend.force_backend("rust"):
+            for make in makers:
+                a: list[int] = []
+                b: list[int] = []
+                gen = make(a, b)
+                self.assertEqual((a, b), ([], []))
+                next(gen)
+                next(gen)
+                self.assertEqual(a, [1_000, 1_001])
+                self.assertIn(b, ([], [1_000, 1_001]))
+
+    def test_containers_are_read_in_growing_windows(self) -> None:
+        with _backend.force_backend("rust"):
+            recorder = _Windows(_backend.native())
+            with mock.patch.object(_backend, "native", return_value=recorder):
+                gen = op.rad_sequence(range(1, 10**9))
+                self.assertEqual([next(gen) for _ in range(3)], [1, 2, 3])
+                self.assertEqual(recorder.windows, [(0, 64)])
+                recorder.windows.clear()
+                list(op.rad_sequence(range(1, 1_001)))
+                self.assertEqual(recorder.windows, [(0, 64), (64, 128), (192, 256), (448, 512), (960, 40)])
+                recorder.windows.clear()
+                # After an element the kernel refuses, the next window starts past it.
+                list(op.iter_modular_residue([*range(1, 30), 2**70, *range(1, 200)]))
+                self.assertEqual(recorder.windows, [(0, 64), (30, 128), (158, 71)])
+
+    def test_lists_extended_while_iterating(self) -> None:
+        # Items appended while a lazy operator runs are read, as by the Python loop: each
+        # window reads the items present when it starts. The items pass 2**64 - 1 after
+        # about 60 doublings, and Python computes those terms.
+        def run() -> list[int]:
+            items = list(range(2, 2 + _LONG))
+            out: list[int] = []
+            for value in op.rad_sequence(items):
+                out.append(value)
+                if len(items) < 200:
+                    items.append(items[-1] * 2)
+            return out
+
+        calls = self.check(run)
+        self.assertIn("rad_window", calls)
+        self.assertEqual(set(calls), {"rad_window"})
+
+    def test_operators_stay_lazy(self) -> None:
+        # Nothing runs, and nothing is checked, before the first item is asked for.
+        with _backend.force_backend("rust"):
+            recorder = _Recorder(_backend.native())
+            with mock.patch.object(_backend, "native", return_value=recorder):
+                pending = [
+                    op.rad_sequence([0] * _LONG),
+                    op.iter_modular_residue(range(1, 40), base=0),
+                    op.diag_rad([0] * _LONG, [1] * _LONG),
+                    op.extinction_mask(range(1, 40), base=0),
+                ]
+                self.assertEqual(recorder.calls, [])
+                for gen in pending:
+                    with self.assertRaises(ValueError):
+                        next(gen)
+            self.assertEqual(recorder.calls, ["rad_window", "rad_lcm_window"])
+
+    def test_auto_forwards_at_every_size(self) -> None:
+        # The operators do not use gmpy2, so auto forwards wherever the rust backend does.
+        for name, fn, kernels in OPERATOR_CASES:
+            self.assertEqual(_calls_under("auto", fn), kernels, name)
+            if _backend.HAS_GMPY2:
+                self.assertEqual(_calls_under("gmpy2", fn), [], f"{name} on gmpy2")
+
+    def test_parity_on_larger_inputs(self) -> None:
+        primorial = 2 * 3 * 5 * 7 * 11 * 13 * 17 * 19 * 23 * 29 * 31 * 37 * 41 * 43
+        cases: list[tuple[str, Callable[[], Any]]] = [
+            ("rad_sequence", lambda: list(op.rad_sequence(range(1, 20_000)))),
+            ("rad_sequence, large terms", lambda: list(op.rad_sequence(range(2**34 + 1, 2**34 + 200)))),
+            ("diag_rad", lambda: list(op.diag_rad(range(1, 5_000), list(range(5_000, 10_000))))),
+            ("iter_modular_residue", lambda: list(op.iter_modular_residue(range(1, 20_000), base=10))),
+            ("iter_modular_residue, large n", lambda: list(op.iter_modular_residue(range(2**50, 2**50 + 500), base=7))),
+            ("concat_digits", lambda: op.concat_digits(range(1, 10**5), max_digits=10**5, base=7)),
+            ("pad_linear", lambda: op.pad_linear(range(1, 2_000), max_terms=1_500)),
+            ("cross_pad", lambda: op.cross_pad(range(1, 3_000), [j % 7 for j in range(3_000)], base=16)),
+            ("hex_combine", lambda: op.hex_combine(range(1, 3_000), [j % 4 for j in range(3_000)], range(3_000))),
+            ("staircase_digits", lambda: op.staircase_digits(range(1, 5_000), terms=4_000, base=3)),
+            ("radical_embed_digits", lambda: op.radical_embed_digits(primorial * 997, min_primes=300)),
+            ("format_in_base", lambda: op.format_in_base(7**5_000, 36)),
+        ]
+        for name, fn in cases:
+            self.assertNotEqual(self.check(fn), [], name)
 
 
 if HAS_HYPOTHESIS:

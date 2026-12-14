@@ -9,6 +9,16 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+default = ["parallel"]
+# Large batches of the operator kernels run on a rayon thread pool (contract
+# version 9). Build without default features for targets that have no threads,
+# such as WebAssembly: the batches then run on the calling thread, with the same
+# results.
+parallel = ["dep:rayon"]
+
 [dependencies]
 # Big-integer arithmetic, used only through src/bigint.rs (ADR-0005).
 dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }
+# Work-stealing thread pool for the parallel batches (feature "parallel").
+rayon = { version = "1.10", optional = true }

@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 8)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 9)."""
 
 from typing import TypeAlias
 
@@ -182,3 +182,49 @@ def recurrence_stream(
 ) -> RecurrenceStream: ...
 def decimal_level_irreducibles(k: int, base: int, /) -> list[int]: ...
 def decimal_cross_level_uncovered(k: int, base: int, /) -> list[int]: ...
+
+# Contract version 9: operators (ceexp.operators). A window function reads the elements
+# of a list, tuple or range from index start on, at most count of them, and stops before
+# the first element that is not an int in [1, 2**64 - 1].
+Elements: TypeAlias = list[int] | tuple[int, ...] | range
+
+def rad(n: int, /) -> int: ...
+def rad_lcm(a: int, b: int, /) -> int: ...
+def power_residue(n: int, base: int, /) -> int: ...
+def format_in_base(n: int, base: int, /) -> str: ...
+def rad_window(seq: Elements, start: int, count: int, /) -> list[int]: ...
+def rad_lcm_window(seq_a: Elements, seq_b: Elements, start: int, count: int, /) -> list[int]: ...
+def power_residue_window(seq: Elements, start: int, count: int, base: int, /) -> list[int]: ...
+def pad_const_digits(
+    seq: Elements, zeros: int, max_terms: int | None, max_digits: int | None, base: int, /
+) -> str: ...
+def pad_linear_digits(
+    seq: Elements,
+    start_zeros: int,
+    step: int,
+    max_terms: int | None,
+    max_digits: int | None,
+    base: int,
+    /,
+) -> str: ...
+def cross_pad_digits(
+    values: Elements,
+    zeros_seq: Elements,
+    max_terms: int | None,
+    max_digits: int | None,
+    cap_zeros: int | None,
+    base: int,
+    /,
+) -> str: ...
+def hex_combine_digits(
+    values: Elements,
+    zeros_seq: Elements,
+    mod_seq: Elements,
+    max_terms: int | None,
+    max_digits: int | None,
+    cap_zeros: int | None,
+    base: int,
+    /,
+) -> str: ...
+def staircase_digits(seq: Elements, terms: int, base: int, /) -> str: ...
+def radical_embed_digits(n: int, base: int, min_primes: int, /) -> str: ...

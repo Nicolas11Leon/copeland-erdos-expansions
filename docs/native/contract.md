@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 8
+# Native Kernels Contract (`ceexp-core`), Version 9
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259 and #260 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260 and #261 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -31,7 +31,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 5. **Same objects.** A kernel returns the Python type and value of the pure-Python path: `list[int]` directly, or `bytes` that the wrapper turns into a list of digit values with `list(...)`, or `str`. The interval functions of versions 2 to 4 exchange tuples instead of objects (see below), and the wrappers rebuild the `BinInterval`, `Fraction` and `DecimalPrediction` objects. The streams of version 8 are native objects whose methods return lists or tuples of these types, and the wrappers yield their items.
 6. **Exactness.**
    - No floating-point value ever reaches a result. A float may only size a buffer, as the `primes_up_to` capacity hint does; such code must say so in a comment.
-   - Kernels keep no global state.
+   - Kernels keep no global state that a result depends on. The one global object, the thread pool of version 9, only decides where a batch runs.
 
 ## Contract Version 1
 
@@ -851,12 +851,188 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 - `iter_multiplicative_records` with a custom score, `MultiplicativeRecord`, and the scores `divisor_count_from_exponents` and `tau_r_from_exponents`; `iter_primorials` takes its primes from the prime stream.
 - The linear recurrences and the calls below the smallest limits of the streams (Dispatch above), the polynomial, geometric, power, factorial and pattern generators, the filtering and mapping combinators, and the irrational expansions of `ceexp.generators.irrationals`.
 
+## Contract Version 9
+
+Version 9 adds Rust twins of the operators of `ceexp.operators`: the radical, the modular power residue `b^n mod n` and the digits of an integer in a base; windows of radicals and residues over a list, tuple or range, for the lazy operators; and the digit builders, that is, the zero-padded concatenations, the staircase and the radical embedding. Long windows run on a thread pool of `ceexp-core` (Threads below). [ADR-0008](../adrs/0008-operadores-con-ventanas-nativas-y-rayon-opcional.md) records why the lazy operators read only lists, tuples and ranges ahead. The measurements below come from `benchmarks/bench_native_operators.py`, on the machine of version 3.
+
+| Native functions (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `rad(n)` | `rad`; the terms of `rad_sequence`, and those of `diag_rad` whose product is at most `2^64 − 1` | `int` |
+| `rad_lcm(a, b)` | the terms `rad(a * b)` of `diag_rad` whose product passes `2^64 − 1`, as `lcm(rad(a), rad(b))` | `int`, below `2^128` |
+| `power_residue(n, base)` | `pow(base, n, n)` in `modular_power_residue` (and so in `normalized_residue_fraction` and `mobius_teichmuller_antiseq`) and in the terms of `iter_modular_residue` and `extinction_mask` | `int` |
+| `format_in_base(n, base)` | `format_in_base` | `str`, letters in upper case |
+| `rad_window(seq, start, count)`, `rad_lcm_window(seq_a, seq_b, start, count)`, `power_residue_window(seq, start, count, base)` | up to `count` terms of `rad_sequence`, `diag_rad` and `iter_modular_residue`, from the element at index `start` on | `list[int]`, which stops before the first element the kernel does not take |
+| `pad_const_digits(seq, zeros, max_terms, max_digits, base)` | `concat_digits` (`zeros = 0`) and `pad_const` | `str` |
+| `pad_linear_digits(seq, start_zeros, step, max_terms, max_digits, base)` | `pad_linear` | `str` |
+| `cross_pad_digits(values, zeros_seq, max_terms, max_digits, cap_zeros, base)` | `cross_pad` | `str` |
+| `hex_combine_digits(values, zeros_seq, mod_seq, max_terms, max_digits, cap_zeros, base)` | `hex_combine` | `str` |
+| `staircase_digits(seq, terms, base)` | `staircase_digits` | `str` |
+| `radical_embed_digits(n, base, min_primes)` | `radical_embed_digits`, with `min_primes = None` passed as 0 | `str` |
+
+A sequence argument is exactly a `list`, `tuple` or `range`, not a subclass. A function reads the elements it needs while it holds the GIL, which runs no Python code, and then releases the GIL for its kernel. It refuses a range whose start or step passes 128 bits, or whose length passes `isize::MAX`. The radicals and residues take the elements that are exactly `int`s from 1 to `2^64 − 1`; the concatenations take terms and zero counts from 0 to `2^64 − 1`, and any `int` as a modulus of `hex_combine`; the staircase takes terms from 1. The other arguments (`n`, `base`, `zeros`, `start_zeros`, `step`, `terms`, `min_primes`, and `max_terms`, `max_digits` and `cap_zeros` unless `None`) are unsigned 64-bit integers, the bases of the digits run from 2 to 36, and `format_in_base` takes an `int` of any size up to `MAX_BITS`.
+
+### Dispatch
+
+- **Scalars.** `rad` forwards an `int` from `RAD_NATIVE_MIN = 2^7` to `2^64 − 1`; the power residue an `int` `n` from `POW_NATIVE_MIN = 2^12` to `2^64 − 1`, with an `int` base from 0 to `2^64 − 1`; and `format_in_base` an `int` of at least `FORMAT_NATIVE_MIN_DIGITS = 5` digits (`n ≥ base^4`) in a base other than 10, which keeps `str()`. Below these thresholds Python returns sooner (Speed below). `diag_rad` takes the radical of a product past `2^64 − 1` of two factors up to `2^64 − 1` from `rad_lcm`.
+- **Lazy operators** (`rad_sequence`, `diag_rad` and `iter_modular_residue`, and `extinction_mask` through it). They remain Python generator functions: nothing runs, and no argument is checked, before the first term is requested. When their sequence is an exact `list`, `tuple` or `range` of at least `WINDOW_MIN_LENGTH = 16` elements (both sequences for `diag_rad`), and the base of `iter_modular_residue` is an `int` from 0 to `2^64 − 1`, `ceexp.operators._batches.native_windows` reads it ahead: a window of 64 elements, then twice as many each time, up to 65,536. A window stops before the first element its kernel does not take. Python computes that term, or raises its exception, which ends the generator as before, and the next window starts after it. Each window reads up to the length of the sequence when the window starts, so elements appended while the generator runs are read, as by the Python loop. Every other iterable, and a shorter sequence, is read one term at a time, as before, with the scalar dispatch above for each term.
+- **One difference.** A window holds the elements of a list as they were when it was read. An element that the caller changes, while a lazy operator runs over the list and ahead of the terms it has received, keeps its old value in the terms; the Python loop of `v2.5.0` would read the new one.
+- **Digit builders.** `concat_digits`, `pad_const`, `pad_linear`, `cross_pad`, `hex_combine` and `staircase_digits` forward when every sequence is an exact `list`, `tuple` or `range`, of any length, and every other argument lies in the native domain; `radical_embed_digits` forwards after its own checks when `n` and `min_primes` do. One call reads only the elements that the Python loop would reach (at most `max_terms + 1` and `max_digits + 1` terms) and returns the whole string. An element that the kernel does not take fails the call only when the loop reaches it; `hex_combine` fails as soon as its loop reads one, since Python computes `a % m` as it reads a term. A refused call runs the Python function from the start: reading a list, tuple or range again has no side effects.
+- `pad_func` with an arbitrary gap function, `interleave`, `diag_add`, `diag_mul`, `engel_dual_fraction` and `engel_dual_digits` never forward (What Stays in Python).
+
+There is no `gmpy2` threshold: the operators do not use `gmpy2`, so `auto` forwards wherever the explicit `rust` backend does. The thresholds come from one-off timings of the Python code of `v2.5.0` against the kernels, both called as `ceexp` calls them (best of nine, the paths in alternation). The radical of an integer below 2^7 took Python 0.16 to 0.62 µs and the kernel 0.52 to 0.99 µs; at 8 bits, 0.71 against 0.60 µs. A power residue below 2^12 took Python 0.13 to 0.81 µs, and the kernel 0.53 to 0.99 µs; at 16 bits, 1.42 to 1.70 against 1.13 to 1.18 µs. With fewer than five digits, in bases 2, 3, 16 and 36, Python formatted an integer in 0.31 to 1.13 µs and the kernel in 0.54 to 1.11 µs, each path faster on some of them; at 32 bits the kernel was 1.5 to 6.7 times faster. Over 2 to 12 elements, the Python loops of the lazy operators took 0.85 to 7.3 µs, and a window 2.6 to 5.6 µs; at 16 elements the windows were about as fast (4.31 against 4.67 µs for `rad_sequence`, 4.48 against 4.38 µs for `iter_modular_residue`, 6.42 against 11.47 µs for `diag_rad`), and faster beyond. The digit builders always forward: with one term, or `n = 1`, the call costs up to 0.4 µs more than the Python loop (1.34 against 0.93 µs for `concat_digits`, 0.92 against 0.87 µs for `radical_embed_digits`; Speed below), and from three terms, or `n = 10`, it is faster.
+
+### Threads
+
+With the Cargo feature `parallel`, on by default, a batch of at least `PARALLEL_MIN = 1024` terms runs on a `rayon` thread pool of `ceexp-core`: from the fifth window on, when the sequence is long enough. The pool is built at the first such batch, with `RAYON_NUM_THREADS` threads or one per logical CPU, and is the only global object of `ceexp-core`. The terms are the same, in the same order, on any number of threads. `PARALLEL_MIN` comes from one-off timings of single windows on 8 threads and on one, in two runs: at 1,024 terms the pool computed the radicals of 33-bit integers 4.4 to 5.2 times faster, and on the residues and radicals of the integers up to 1,024 it took from 7 µs longer to 6 µs less, on windows of about 100 µs; at 4,096 terms and more it was faster on both (1.7 to 5.7 times). In a child forked after the pool was built, which has none of its threads, and when the pool cannot be built, the batches run on the calling thread. Python 3.12 and later warn (`DeprecationWarning`) when a process with threads calls `os.fork()`. Built with `--no-default-features`, `ceexp_core` starts no thread, as `wasm32` (#264) needs.
+
+### Speed
+
+Best of three rounds, the paths in alternation (first command in the benchmark's docstring); the two tables of the shortest calls are the best of seven (third command), and the last table repeats the windows on one thread (second command). Each row calls a public operator as a program would, conversions included, and drains the lazy ones with `list`. The Rust column uses the explicit `rust` backend, which is also what `auto` runs here, with the thread pool on the 8 threads of the machine. The operators do not use `gmpy2`, so the `gmpy2` backend runs the Python code and has no column. Every path returned the same values.
+
+**Scalars** (`ceexp.operators`): 200 calls per row, on odd integers of the given size spread over its range:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `[rad(n) for n in xs]` | 8-bit n | 96.3 µs | 1.23× |
+| `[rad(n) for n in xs]` | 16-bit n | 113 µs | 5.24× |
+| `[rad(n) for n in xs]` | 24-bit n | 648 µs | 9.76× |
+| `[rad(n) for n in xs]` | 32-bit n | 1.28 ms | 108.60× |
+| `[modular_power_residue(n, base=10) for n in xs]` | 13-bit n | 141 µs | 1.51× |
+| `[modular_power_residue(n, base=10) for n in xs]` | 16-bit n | 142 µs | 1.93× |
+| `[modular_power_residue(n, base=10) for n in xs]` | 32-bit n | 199 µs | 5.37× |
+| `[modular_power_residue(n, base=10) for n in xs]` | 48-bit n | 493 µs | 3.38× |
+| `[modular_power_residue(n, base=10) for n in xs]` | 64-bit n | 623 µs | 4.25× |
+| `[format_in_base(n, 2) for n in xs]` | 64-bit n | 268 µs | 7.04× |
+| `[format_in_base(n, 16) for n in xs]` | 64-bit n | 259 µs | 2.12× |
+| `[format_in_base(n, 36) for n in xs]` | 64-bit n | 271 µs | 1.72× |
+
+**Digits past 64 bits** (`ceexp.operators.positional`), one call:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `format_in_base(n, 2)` | 1,000-bit n | 4.05 µs | 67.11× |
+| `format_in_base(n, 7)` | 1,000-bit n | 6.1 µs | 16.81× |
+| `format_in_base(n, 36)` | 1,000-bit n | 5.42 µs | 10.55× |
+| `format_in_base(n, 2)` | 100,000-bit n | 215 µs | 7169.40× |
+| `format_in_base(n, 7)` | 100,000-bit n | 1.44 ms | 404.38× |
+| `format_in_base(n, 36)` | 100,000-bit n | 1.37 ms | 230.26× |
+
+**Lazy operators over ranges and lists**, read in windows, with the thread pool on 8 threads:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `list(rad_sequence(range(1, N)))` | N = 1,000 | 151 µs | 4.85× |
+| `list(rad_sequence(range(1, N)))` | N = 100,000 | 11.8 ms | 21.38× |
+| `list(rad_sequence(range(2**32, 2**32 + N)))` | N = 1,000 | 5.42 ms | 86.24× |
+| `list(diag_rad(xs, ys))` | 5,000 pairs | 1.54 ms | 33.62× |
+| `list(iter_modular_residue(range(1, N), base=10))` | N = 1,000 | 142 µs | 4.00× |
+| `list(iter_modular_residue(range(1, N), base=10))` | N = 100,000 | 10.4 ms | 12.44× |
+| `list(iter_modular_residue(range(2**50, 2**50 + N), base=3))` | N = 20,000 | 7.42 ms | 17.28× |
+| `list(extinction_mask(range(1, N)))` | N = 100,000 | 12.3 ms | 10.08× |
+
+**Lazy operators over iterators**, read one term at a time; each term reaches the scalar kernels above their thresholds:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `list(rad_sequence(iter(range(1, N))))` | N = 100,000 | 71.7 ms | 3.53× |
+| `list(iter_modular_residue(iter(range(1, N)), base=10))` | N = 100,000 | 73.4 ms | 1.81× |
+
+**Digit builders** (`ceexp.operators`):
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `concat_digits(range(1, 10**7), max_digits=D)` | D = 1,000 | 11.9 µs | 10.64× |
+| `concat_digits(range(1, 10**7), max_digits=D)` | D = 1,000,000 | 7.72 ms | 9.07× |
+| `concat_digits(range(1, N), base=2)` | N = 100,000 | 2.7 ms | 96.65× |
+| `pad_const(range(1, N), 3)` | N = 100,000 | 2.36 ms | 19.62× |
+| `pad_linear(range(1, N))` | N = 1,000 | 99.6 µs | 5.52× |
+| `cross_pad(range(1, N), zeros)` | N = 100,000 | 3.91 ms | 11.37× |
+| `hex_combine(range(1, N), zeros, mods)` | N = 100,000 | 4.26 ms | 12.07× |
+| `staircase_digits(range(1, N), terms=N)` | N = 100,000 | 2.28 ms | 16.88× |
+| `radical_embed_digits(n)` | n = 9,973 | 39.1 µs | 74.77× |
+| `radical_embed_digits(n)` | n = 999,983 | 2.89 ms | 280.18× |
+| `radical_embed_digits(n)` | n = 614,889,782,588,491,410 | 1.97 µs | 6.75× |
+
+**Shortest calls** (best of seven rounds): the scalars at their thresholds, windows of 16 elements, and builders with one to ten terms:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `rad(n)` | n = 128 | 0.516 µs | 1.23× |
+| `modular_power_residue(n)` | n = 4097 | 0.724 µs | 1.15× |
+| `format_in_base(n, 16)` | n = 16**4 | 0.544 µs | 1.87× |
+| `list(rad_sequence(xs))` | 16 terms | 4.09 µs | 1.08× |
+| `list(iter_modular_residue(xs))` | 16 terms | 4.06 µs | 0.99× |
+| `list(diag_rad(xs, xs))` | 16 pairs | 5.98 µs | 1.68× |
+| `concat_digits(range(1, N + 1))` | N = 1 | 1.34 µs | 0.69× |
+| `concat_digits(range(1, N + 1))` | N = 3 | 1.39 µs | 1.09× |
+| `concat_digits(range(1, N + 1))` | N = 10 | 1.51 µs | 2.22× |
+| `staircase_digits([1, 10, 100])` | 3 terms | 1.27 µs | 1.13× |
+| `radical_embed_digits(n)` | n = 1 | 0.924 µs | 0.94× |
+| `radical_embed_digits(n)` | n = 10 | 1.27 µs | 1.81× |
+| `radical_embed_digits(n)` | n = 210 | 1.31 µs | 2.23× |
+
+**Under the thresholds, not forwarded** (best of seven rounds). `ceexp` runs these calls in Python; the Rust column lowers the thresholds to zero, so that the operators call the kernels:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `rad(n)` | n = 127 | 0.485 µs | 0.84× |
+| `rad(n)` | n = 12 | 0.479 µs | 0.55× |
+| `modular_power_residue(n)` | n = 4095 | 0.682 µs | 0.87× |
+| `modular_power_residue(n)` | n = 100 | 0.624 µs | 0.55× |
+| `format_in_base(n, 16)` | n = 16**4 - 1 | 0.543 µs | 1.35× |
+| `format_in_base(n, 36)` | n = 35 | 0.51 µs | 0.66× |
+| `list(rad_sequence(xs))` | 3 terms | 2.59 µs | 0.38× |
+| `list(iter_modular_residue(xs))` | 3 terms | 2.88 µs | 0.35× |
+| `list(diag_rad(xs, xs))` | 3 pairs | 3.31 µs | 0.54× |
+| `list(rad_sequence(xs))` | 15 terms | 3.94 µs | 1.01× |
+| `list(iter_modular_residue(xs))` | 15 terms | 3.97 µs | 0.97× |
+| `list(diag_rad(xs, xs))` | 15 pairs | 5.77 µs | 1.62× |
+
+**Threads**: the windows above on one thread (`RAYON_NUM_THREADS=1`, second command) and on 8. The windows of the calls of 1,000 elements stay below `PARALLEL_MIN`:
+
+| Call | Size | 1 thread | 8 threads | 1 thread / 8 threads |
+| :--- | :--- | ---: | ---: | ---: |
+| `list(rad_sequence(range(1, N)))` | N = 1,000 | 160 µs | 151 µs | 1.06× |
+| `list(rad_sequence(range(1, N)))` | N = 100,000 | 30.4 ms | 11.8 ms | 2.58× |
+| `list(rad_sequence(range(2**32, 2**32 + N)))` | N = 1,000 | 5.45 ms | 5.42 ms | 1.01× |
+| `list(diag_rad(xs, ys))` | 5,000 pairs | 2.22 ms | 1.54 ms | 1.44× |
+| `list(iter_modular_residue(range(1, N), base=10))` | N = 1,000 | 142 µs | 142 µs | 1.00× |
+| `list(iter_modular_residue(range(1, N), base=10))` | N = 100,000 | 22.4 ms | 10.4 ms | 2.15× |
+| `list(iter_modular_residue(range(2**50, 2**50 + N), base=3))` | N = 20,000 | 30.4 ms | 7.42 ms | 4.10× |
+| `list(extinction_mask(range(1, N)))` | N = 100,000 | 24.4 ms | 12.3 ms | 1.98× |
+
+### Algorithms
+
+- **Radicals.** Trial division by the primes below 256, then, for the cofactor, the Miller–Rabin test of version 6 and Pollard's rho with Brent's cycle detection (products in batches of 128, with backtracking), and a square-root test for perfect squares. The radical is the product of the distinct prime factors; `rad_lcm(a, b) = rad(a) · rad(b) / gcd(rad(a), rad(b))`, in 128 bits. Python divides by every odd number up to the square root: for the same `n` the values agree, and the time of the Python loop grows with the square root of the largest prime factor.
+- **Power residues.** Square and multiply, with a 64-bit product for moduli below 2^32 and a 128-bit product above.
+- **Digits in a base.** Up to `2^64 − 1`, the number of digits, then the digits from the right, with the bases 2, 8, 10 and 16 compiled apart. Past 64 bits, the radix conversion of `dashu-int`, which divides and conquers: a 4,096-bit integer in base 2 took 12.0 µs, against 3.38 ms for the Python loop, which divides the whole number once per digit.
+- **Zero-padded concatenations.** The loop of `pad_func` and `cross_pad`, with its reads in the same order: a term, then the check of `max_terms`, then the zeros before the term, then the cut at `max_digits`, within the zeros or within the digits of the term. `pad_linear` computes `start_zeros + (j − 2) · step` with checked arithmetic.
+- **Staircase.** The number of digits of each term in the base.
+- **Radical embedding.** The prime factors, as for `rad`, then the primes up to the largest of them, or the first `min_primes` primes, from the segmented sieve of version 1, with segments sized by Rosser's bound `p_k < k (ln k + ln ln k)` (for `k ≥ 6`).
+
+### Refusals
+
+A function raises `ValueError`, `OverflowError`, `TypeError` or `MemoryError`, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Outside the domain.** `n = 0` for the radicals and residues, a base outside 2 to 36 for the digits, or a sequence that is not exactly a `list`, `tuple` or `range`. The public operators pass these only when Python rejects them too, and Python then raises its own error.
+2. **Range.** An argument that is not an `int`, or lies outside 0 to `2^64 − 1` (`OverflowError`, `TypeError`), or a range whose start or step passes 128 bits, or whose length passes `isize::MAX` (`OverflowError`).
+3. **Elements.** A builder whose loop reaches an element that the kernel does not take, or, for `hex_combine`, reads one (`ValueError`). The windows do not refuse: they stop before such an element.
+4. **Size.** A string or a run of zeros that does not fit in memory, `start_zeros + (j − 2) · step` past `2^64 − 1`, an integer above `MAX_BITS`, or a radical embedding with a prime factor of `2^32` or more, or with more than `2^28` primes (`MemoryError`).
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`, its exception messages included.
+
+### What Stays in Python
+
+- The operator functions, their argument checks and error messages, the window sizes and the hand-over to Python (`ceexp.operators._batches`).
+- `pad_func` with an arbitrary gap function, which calls Python before every term; `interleave`, `diag_add` and `diag_mul`, whose one Python operation per term costs less than a call; and `engel_dual_fraction` and `engel_dual_digits`, which add `Fraction`s.
+- The `Fraction` of `normalized_residue_fraction`, the subtraction of `mobius_teichmuller_antiseq`, the iterables other than exact lists, tuples and ranges, which are read one term at a time, and the terms at which a window stops.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py`, `tests/test_native_zeta.py` and `tests/test_native_generators.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py`, `tests/test_native_zeta.py`, `tests/test_native_generators.py` and `tests/test_native_operators.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
 3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees, and the terms and digests of expansion certificates.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
@@ -873,12 +1049,12 @@ A kernel is merged only when all of the following hold:
 | #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | `residue.rs` (primality, factors, orders, Legendre symbols, concatenation residues), `rootchains.rs` (root carry chains, quadratic-unit maps), `laurent.rs` (series inverse and product, rational series) and `algebraic.rs` (pseudo-remainders, gcd, square-free parts, Sturm sequences, root isolation and bisection): contract version 6. The formal Laurent trees stay in Python |
 | #259 (R3.3) | `zeta.py` | `decimal.rs` (the `decimal` arithmetic that `ceexp.zeta` uses, with correctly rounded `ln` and `exp`) and `zeta.rs` (Bernoulli numbers by tangent numbers, powers, direct sums, Euler–Maclaurin attempts and the direct path): contract version 7 |
 | #260 (R4.1) | `generators/` | `generators.rs`: streams of primes (over `sieve.rs`), k-almost primes, records of τ and τ_r and linear recurrences, and the decimal levels: contract version 8. Recurrences are not forwarded |
-| #261 (R4.2) | `operators/` | positional and modular operators with `rayon` |
+| #261 (R4.2) | `operators/` | `operators.rs`: radicals, modular power residues, digits in a base and their windows over lists, tuples and ranges (on a `rayon` thread pool when long), and the digit builders: contract version 9. `pad_func` with an arbitrary gap function, `interleave`, `diag_add`, `diag_mul` and the Engel duals are not forwarded |
 | #262 (R5.1) | `analyzers/` | heavy analyzer kernels behind `ExperimentMatrix` |
 | #263 (R5.2) | all ported kernels | `proptest`, Hypothesis and differential fuzzing |
 | #264 (R5.3) | packaging | wheels for Linux, macOS, Windows and WASM; PyPI; release gate `v4.0.0` |
 
-`ceexp_core` uses no operating-system services (no threads, files or clocks), which keeps the `wasm32` target of #264 open. That build is not tested yet.
+Built without default features, `ceexp_core` uses no operating-system services (no threads, files or clocks), which keeps the `wasm32` target of #264 open; the default feature `parallel` adds the thread pool of version 9 and nothing else. The `wasm32` build is not tested yet.
 
 ## Naming
 
@@ -889,3 +1065,5 @@ Version 6 implements two of the author's objects, and each kernel carries the re
 Version 7 is classical: tangent and Bernoulli numbers, the Euler–Maclaurin formula for the Riemann zeta function, decimal arithmetic with directed and correct rounding, and Ziv's strategy for `ln` and `exp`. `decimal.rs` and `zeta.rs` carry no names.
 
 Version 8 implements no object of the registry. Three of its sequences carry a colloquial name of the author that the registry does not list, only the internal glossary (§12 of [`docs/plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md`](../plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md)) and, for the first, the internal note of `ceexp.generators.rings`: the irreducibles of Z[1/b] and of the bounded decimal levels `D_k`, the highly composite numbers coprime to `b`, and the records of τ_2. At the author's request, their kernels (`PrimeStream` and `prime_stream`, `decimal_level_irreducibles`, `RecordStream` and `record_stream`) and their Python functions carry that name in a source comment (`//` and `#`), in the registry format. The rest is classical: segmented sieves, almost primes, the highly composite numbers themselves, and linear recurrences.
+
+Version 9 computes three objects of the author. `power_residue` and `power_residue_batch` in `operators.rs` compute `f_b(n) = b^n mod n`, the numerator of `N_b(n)` in the modular residue operator family (#3), and carry its registry name in a `//` comment, as the Python helper of `ceexp.operators.modular` does in a `#` comment. The positional zero-padding operators M1, M2 and CrossPad, and the carry-free radical embedding Φ_b, carry a colloquial name of the author that the registry does not list, only the internal glossary (§12 of [`docs/plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md`](../plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md)). At the author's request, their kernels (`pad_digits` and `radical_embed_digits` in `operators.rs`), their bindings and their Python functions carry that name in a source comment (`//` and `#`), in the registry format. The rest is classical: radicals, Pollard's rho with Brent's cycle detection, the Miller–Rabin test, modular exponentiation, radix conversion and the sieve. The staircase digits and `hex_combine` carry no name.

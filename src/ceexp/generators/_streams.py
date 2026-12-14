@@ -12,6 +12,7 @@ from itertools import islice
 from typing import Any, TypeVar
 
 from ceexp import _backend
+from ceexp._backend import U64_MAX, is_u64
 
 __all__ = [
     "PRIME_STREAM_MIN_LIMIT",
@@ -22,9 +23,6 @@ __all__ = [
 ]
 
 T = TypeVar("T")
-
-# Largest limit or base that a native stream takes (an unsigned 64-bit integer).
-U64_MAX = (1 << 64) - 1
 
 # Terms asked for in the first batch of a stream. Each later batch asks for twice as
 # many, up to _LAST_BATCH. A caller that takes a few terms then pays for at most 64,
@@ -42,11 +40,6 @@ _LAST_BATCH = 1 << 16
 # first term, 2**k, on: their Python sieve is slower from the start.
 PRIME_STREAM_MIN_LIMIT = 3
 SEMIPRIME_STREAM_MIN_LIMIT = 6
-
-
-def is_u64(value: object) -> bool:
-    """Whether ``value`` is an ``int`` (not a ``bool``) in ``[0, 2**64 - 1]``."""
-    return type(value) is int and 0 <= value <= U64_MAX
 
 
 def native_terms(stream: Any, python: Callable[[], Iterator[T]]) -> Iterator[T]:

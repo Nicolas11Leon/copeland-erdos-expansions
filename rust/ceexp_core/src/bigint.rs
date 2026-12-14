@@ -266,6 +266,15 @@ impl Int {
         self.0.to_string()
     }
 
+    /// Digits in `radix` (2 to 36), letters in upper case, with a leading `-` when
+    /// negative; None for any other radix.
+    pub fn to_radix_upper(&self, radix: u8) -> Option<String> {
+        // The alternate form of dashu's radix formatting writes upper-case letters.
+        (2..=36)
+            .contains(&radix)
+            .then(|| format!("{:#}", self.0.in_radix(radix)))
+    }
+
     /// Parses a non-empty string of ASCII decimal digits (no sign, no separators).
     pub fn from_decimal_digits(digits: &str) -> Option<Int> {
         if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -590,5 +599,37 @@ mod tests {
 
     fn one_shl(k: u64) -> Int {
         Int::ONE.checked_shl(k).unwrap()
+    }
+
+    #[test]
+    fn radix_digits_match_repeated_division() {
+        // Oracle: the digits of Python's format_in_base, by repeated division.
+        const DIGITS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let mut rng = Numbers(0x2545_f491_4f6c_dd1d);
+        for radix in 2u8..=36 {
+            for bits in [1u64, 7, 63, 64, 65, 200, 1000] {
+                let n = rng.next(bits).abs();
+                let mut digits = Vec::new();
+                let mut cur = n.clone();
+                let b = Int::from(i64::from(radix));
+                loop {
+                    let (q, r) = cur.divmod_floor(&b).unwrap();
+                    digits.push(DIGITS[r.to_u64().unwrap() as usize]);
+                    cur = q;
+                    if cur.is_zero() {
+                        break;
+                    }
+                }
+                digits.reverse();
+                let expected = String::from_utf8(digits).unwrap();
+                assert_eq!(n.to_radix_upper(radix), Some(expected.clone()));
+                if !n.is_zero() {
+                    assert_eq!((-n).to_radix_upper(radix), Some(format!("-{expected}")));
+                }
+            }
+            assert_eq!(Int::ZERO.to_radix_upper(radix).as_deref(), Some("0"));
+        }
+        assert_eq!(Int::ONE.to_radix_upper(1), None);
+        assert_eq!(Int::ONE.to_radix_upper(37), None);
     }
 }
