@@ -45,7 +45,7 @@ def rad(n: int) -> int:
     """Return the radical (largest squarefree divisor) of positive integer ``n``."""
     if n < 1:
         raise ValueError("rad(n) requires n >= 1")
-    if type(n) is int and RAD_NATIVE_MIN <= n <= U64_MAX:
+    if _backend._NATIVE is not None and type(n) is int and RAD_NATIVE_MIN <= n <= U64_MAX:
         radical: int | None = _backend.call_native("rad", n)
         if radical is not None:
             return radical

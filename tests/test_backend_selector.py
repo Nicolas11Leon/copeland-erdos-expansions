@@ -162,6 +162,45 @@ class TestForceBackend(unittest.TestCase):
             self.assertEqual(constant.primes_up_to(10), [2, 3, 5, 7])
 
 
+class TestPerTermFunctionsWithoutTheExtension(unittest.TestCase):
+    def test_no_kernel_is_asked_for_without_ceexp_core(self) -> None:
+        """Without ceexp-core, the functions that run once per term never call call_native().
+
+        That call would return None, and its cost made the pure-Python loops of rad, power
+        residues and base conversion up to a third slower than in v2.5.0 (#264). The
+        results stay those of the Python code.
+        """
+        from ceexp.analyzers import detect_patterns
+        from ceexp.operators import (
+            extinction_mask,
+            format_in_base,
+            iter_modular_residue,
+            mobius_teichmuller_antiseq,
+            modular_power_residue,
+            rad,
+            rad_sequence,
+        )
+
+        calls: dict[str, Any] = {
+            "rad": lambda: rad(720_720),
+            "rad_sequence": lambda: list(rad_sequence(range(1_000, 1_040))),
+            "format_in_base": lambda: format_in_base(10**12 + 7, 7),
+            "modular_power_residue": lambda: modular_power_residue(5_003, base=3),
+            "mobius_teichmuller_antiseq": lambda: mobius_teichmuller_antiseq(5_003, base=3),
+            "iter_modular_residue": lambda: list(iter_modular_residue(range(4_096, 4_136), base=3)),
+            "extinction_mask": lambda: list(extinction_mask(range(4_096, 4_136), base=10)),
+            "detect_patterns": lambda: detect_patterns(list(range(120, 400))),
+        }
+        with _backend.force_stdlib():
+            expected = {name: call() for name, call in calls.items()}
+        refuse = mock.Mock(side_effect=AssertionError("call_native() without ceexp-core"))
+        with mock.patch.object(_backend, "_NATIVE", None), mock.patch.object(_backend, "call_native", refuse):
+            for name, call in calls.items():
+                with self.subTest(name):
+                    self.assertEqual(call(), expected[name])
+        refuse.assert_not_called()
+
+
 class TestBackendAtImport(unittest.TestCase):
     def test_default_is_auto(self) -> None:
         result = _probe(None)

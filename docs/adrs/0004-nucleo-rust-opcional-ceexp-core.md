@@ -2,11 +2,11 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-11
-- **Issues:** #239, #253 (epic #240, release `v4.0.0`)
+- **Issues:** #239, #253 (epic #240, release 3.0.0, which the issues call `v4.0.0`; see [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md))
 
 ## Context
 
-The `v4.0` line moves the hot kernels of `ceexp` to Rust (epic #240). [ADR-0002](0002-arquitectura-modular-stdlib-y-aceleracion-gmp.md) requires that `ceexp` installs and runs on the Python standard library alone, with optional accelerators that never change a result. If the Rust code were compiled into `ceexp` itself, with maturin as its build backend, installing from the sdist would require a Rust compiler. That breaks `pip install ceexp` on every platform without a prebuilt wheel.
+The 3.0 line moves the hot kernels of `ceexp` to Rust (epic #240). [ADR-0002](0002-arquitectura-modular-stdlib-y-aceleracion-gmp.md) requires that `ceexp` installs and runs on the Python standard library alone, with optional accelerators that never change a result. If the Rust code were compiled into `ceexp` itself, with maturin as its build backend, installing from the sdist would require a Rust compiler. That breaks `pip install ceexp` on every platform without a prebuilt wheel.
 
 ## Decision
 
@@ -25,7 +25,7 @@ The `v4.0` line moves the hot kernels of `ceexp` to Rust (epic #240). [ADR-0002]
 4. **Big integers are decided later.**
    - Contract version 1 needs only machine integers.
    - The big-integer library is chosen in #254 (R2.1), after measuring the candidates. Whether a library under LGPL may be bundled, or only MIT/Apache ones, is the author's decision.
-5. **Publication follows the wheels.** The extra `ceexp[native] = ["ceexp-core"]` is added when multi-platform wheels are published to PyPI (#264). Until then, `ceexp-core` is built from source with `pip install ./rust/ceexp_py`.
+5. **Publication follows the wheels.** The extra is added when multi-platform wheels are published to PyPI (#264). It is `ceexp[rust]`, which requires `ceexp-core~=3.0.0` ([ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md)). Before 3.0.0, `ceexp-core` is built from source with `pip install ./rust/ceexp_py`.
 
 ## Alternatives Considered
 

@@ -112,6 +112,103 @@ jobs:
           done
           exit "$failed"
 
+  platforms:
+    # Release platforms of 3.0 (#264, ADR-0010). Each entry runs the Rust tests, builds the
+    # ceexp-core wheel the way the release does, twice from a clean build directory, and
+    # requires the two wheels to be identical. It then runs the whole suite on pure Python,
+    # before the wheel is installed, and again on the installed wheel with CEEXP_BACKEND=rust.
+    # Python 3.11 is the floor of the abi3 wheel and 3.14 the newest release; each runs on
+    # Linux, macOS and Windows.
+    name: platforms (${{ matrix.platform }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64, os: ubuntu-latest, python-version: "3.11" }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm, python-version: "3.14" }
+          - { platform: macos-arm64, os: macos-latest, python-version: "3.11" }
+          - { platform: macos-x86_64, os: macos-15-intel, python-version: "3.14" }
+          - { platform: windows-x86_64, os: windows-latest, python-version: "3.11" }
+          - { platform: windows-x86_64, os: windows-latest, python-version: "3.14" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Rust unit tests and properties
+        working-directory: rust
+        run: cargo test -p ceexp_core --release --locked
+      - name: Date the wheels with the last commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Build the ceexp-core wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/wheel-target
+        with:
+          working-directory: rust/ceexp_py
+          maturin-version: v1.16.0
+          rust-toolchain: 1.100.0
+          manylinux: "2014"
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: --release --locked --out dist
+      - name: Remove the build directory
+        # On Linux the wheel is built in a manylinux container, whose files may belong to root.
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo rm -rf wheel-target; else rm -rf wheel-target; fi
+      - name: Build the ceexp-core wheel again
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/wheel-target
+        with:
+          working-directory: rust/ceexp_py
+          maturin-version: v1.16.0
+          rust-toolchain: 1.100.0
+          manylinux: "2014"
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: --release --locked --out dist-again
+      - name: The two builds gave the same wheel
+        run: python scripts/check_reproducible.py rust/ceexp_py/dist rust/ceexp_py/dist-again
+      - name: Full suite on pure Python, before ceexp-core is installed
+        run: |
+          pip install hypothesis
+          PYTHONPATH=src python -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+      - name: Install the wheel
+        run: pip install rust/ceexp_py/dist/*.whl
+      - name: Full suite on the installed wheel
+        env:
+          CEEXP_BACKEND: rust
+        run: PYTHONPATH=src python -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
+
+  wasm:
+    # The configuration of targets without threads (#264, ADR-0010): ceexp_core without its
+    # default feature parallel. Its tests run on Linux; then it is built and linted for
+    # wasm32-unknown-unknown. Nothing runs the WebAssembly build, and no wheel is made for it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain with the wasm32 target
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default 1.100.0
+      - name: Rust tests without the parallel feature
+        working-directory: rust
+        run: cargo test -p ceexp_core --release --locked --no-default-features
+      - name: Build and lints for wasm32-unknown-unknown
+        working-directory: rust
+        run: |
+          cargo build -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
+          cargo clippy -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
+
   timing-budgets:
     # Wall-clock budgets run apart from the exactness suites, best of three cold runs, and
     # record the runner's CPU. Informative only: a slow shared runner must not block a merge.
@@ -141,7 +238,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/cross_validate_verifiers.py benchmarks)
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py benchmarks)
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
@@ -261,8 +358,12 @@ jobs:
         run: pip install build twine
       - name: Build and verify sdist + wheel metadata
         run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           python -m build
           twine check dist/*
+          # A second build of the same commit must give the same wheel (#264, ADR-0010).
+          python -m build --outdir dist-again
+          python scripts/check_reproducible.py dist dist-again
       - name: Test built wheel and sdist in isolated temp directories (no PYTHONPATH=src)
         shell: bash
         run: |

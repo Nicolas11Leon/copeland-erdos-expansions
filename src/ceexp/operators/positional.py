@@ -40,7 +40,7 @@ def format_in_base(n: int, base: int = 10) -> str:
         return str(n)
     if n == 0:
         return "0"
-    if type(n) is int and type(base) is int and n >= _FORMAT_NATIVE_MIN[base]:
+    if _backend._NATIVE is not None and type(n) is int and type(base) is int and n >= _FORMAT_NATIVE_MIN[base]:
         digits: str | None = _backend.call_native("format_in_base", n, base)
         if digits is not None:
             return digits

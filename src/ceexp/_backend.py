@@ -50,7 +50,11 @@ except ImportError:  # pragma: no cover - optional dependency
     HAS_GMPY2 = False
 _GMPY2_INSTALLED = HAS_GMPY2
 
-_NATIVE: Any = None  # the ceexp_core module, when installed and compatible
+# The ceexp_core module, when installed and compatible. Functions that run once per term
+# test it before they call call_native(): without ceexp-core that call returns None, and
+# its cost made the pure-Python loops of rad, power residues and base conversion up to a
+# third slower than in v2.5.0 (#264).
+_NATIVE: Any = None
 HAS_RUST = False
 RUST_UNAVAILABLE_REASON: str | None = None
 try:

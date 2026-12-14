@@ -54,11 +54,15 @@ def iter_z_inv_b_primes(
         if stream is not None:
             yield from native_terms(stream, lambda: _python_z_inv_b_primes(base, limit))
             return
-    yield from _python_z_inv_b_primes(base, limit)
+    # The loop of _python_z_inv_b_primes, written out: delegating to it would put one more
+    # generator between each prime and the caller, about 2 % of the time of the loop (#264).
+    for p in iter_primes(limit=limit):
+        if gcd(p, base) == 1:
+            yield p
 
 
 def _python_z_inv_b_primes(base: int, limit: int | None) -> Iterator[int]:
-    """The Python filter of ``iter_z_inv_b_primes``."""
+    """The Python filter of ``iter_z_inv_b_primes``, for the hand-over of a stream."""
     for p in iter_primes(limit=limit):
         if gcd(p, base) == 1:
             yield p
@@ -82,11 +86,14 @@ def iter_z_inv_b_semiprimes(
                 stream, lambda: _python_z_inv_b_semiprimes(base, limit)
             )
             return
-    yield from _python_z_inv_b_semiprimes(base, limit)
+    # The loop of _python_z_inv_b_semiprimes, written out, as in iter_z_inv_b_primes.
+    for n in iter_semiprimes(limit=limit):
+        if gcd(n, base) == 1:
+            yield n
 
 
 def _python_z_inv_b_semiprimes(base: int, limit: int | None) -> Iterator[int]:
-    """The Python filter of ``iter_z_inv_b_semiprimes``."""
+    """The Python filter of ``iter_z_inv_b_semiprimes``, for the hand-over of a stream."""
     for n in iter_semiprimes(limit=limit):
         if gcd(n, base) == 1:
             yield n

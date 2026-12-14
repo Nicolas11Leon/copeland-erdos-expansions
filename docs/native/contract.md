@@ -1,6 +1,6 @@
 # Native Kernels Contract (`ceexp-core`), Version 10
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262 and #263 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -19,6 +19,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 3. `force_backend(name)` overrides the default for one block. The Rust-or-Python choice lives in a `ContextVar`: it is local to the thread or asyncio task that makes it. `force_backend("stdlib")` and `force_stdlib()` also disable `gmpy2` by replacing module globals. That part is process-wide and not thread-safe, but it can change only speed, because every backend returns the same results.
 4. `native()` returns the `ceexp_core` module when the current context is `auto` or `rust` and the module is loaded; otherwise `None`. Public functions call it once per call, never per term.
 5. `call_native(name, *args)` runs one kernel and returns its result. It returns `None` instead when `native()` is `None`, when the module has no function `name`, or when the kernel raises `ArithmeticError`, `MemoryError`, `TypeError` or `ValueError`; the caller then runs its Python code. Any other exception propagates, because it would be a bug.
+6. The functions that run once per term (`rad`, the radicals of `detect_patterns`, the modular power residues and `format_in_base`) first test whether `ceexp-core` is loaded, and call nothing when it is not: in a pure-Python install the call to `call_native()` cost up to a third of their time (#264).
 
 ## Calling Convention
 
@@ -1156,6 +1157,71 @@ Issue #263 adds no kernel and leaves the contract at version 10. It checks the k
 
 `tests/test_api_golden.py` passes on the three backends with its fixture unchanged. On the machine of version 3, the 4,096 cases of every property took 3.7 minutes on 8 threads, the 400 examples of every fuzzing property 77 s, and the cross-validation 10.5 minutes (263 s under `stdlib`, 191 s under `gmpy2` and 172 s under `rust`). All 18 scripts printed the same output on the three backends, and in two full runs, which also checks that the masks absorb what changes from one run to the next.
 
+## Release 3.0 Against `v2.5.0`
+
+Issue #264 adds no kernel and leaves the contract at version 10. It publishes `ceexp-core` as abi3 wheels for Linux, macOS and Windows, makes their builds reproducible, checks that the kernels compile for WebAssembly, and compares release 3.0 with `v2.5.0`. [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md) records the decision.
+
+1. **Platforms.** The CI job `platforms` builds the `ceexp-core` wheel as the release does, on Linux x86_64 and aarch64 (manylinux2014), macOS arm64 and x86_64, and Windows x86_64, with Python 3.11 and 3.14. Each entry runs the Rust tests and builds the wheel twice from an empty build directory; `scripts/check_reproducible.py` requires the same bytes. It then runs the whole Python suite on pure Python, and again on the installed wheel with `CEEXP_BACKEND=rust`.
+2. **WebAssembly.** The CI job `wasm` runs the Rust tests without `parallel` on Linux, then builds and lints `ceexp_core` without `parallel` for `wasm32-unknown-unknown`. Nothing runs the WebAssembly build.
+3. **Versions.** `ceexp` loads `ceexp-core` only when both implement the same contract version (rule 1 of Loading and Selection). The two packages therefore share their version number, and the extra `ceexp[rust]` requires `ceexp-core~=3.0.0`.
+
+### Speed and Memory
+
+`benchmarks/bench_release.py` times 16 calls of the public API, each in a fresh process, under six configurations:
+
+- the sources of `v2.5.0` and of 3.0, each on pure Python and with `gmpy2`;
+- 3.0 with `ceexp-core`, alone and with `gmpy2`.
+
+The generators are consumed with `list`. Under all six configurations, each call returned the same SHA-256 digest of its result; for certificates, the digest leaves out their `ceexp_version` and `engine` fields. Conditions: Intel Core i5-10300H (8 logical CPUs), Linux, CPython 3.12.3, `gmpy2` 2.3.2, Rust 1.100.0, release profile, the thread pool on 8 threads. Each cell is the median of five processes, run in rounds of one process per configuration.
+
+**Time of the call.** The column 3.0 runs without `ceexp-core`. Each speed-up compares 3.0 with `ceexp-core` against `v2.5.0` with the same arithmetic.
+
+| Call | `v2.5.0` | 3.0 | 3.0 with `ceexp-core` | Speed-up | `v2.5.0` with `gmpy2` | 3.0 with both | Speed-up |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `copeland_erdos_digits(2_000_000)` | 128 ms | 127 ms | 13 ms | 9.98× | 127 ms | 13 ms | 10.00× |
+| `certify_decimal_maps(copeland_erdos_digits(100_000))` | 761 ms | 762 ms | 247 ms | 3.08× | 244 ms | 212 ms | 1.16× |
+| `compute.pi.digits(100_000)` | 704 ms | 706 ms | 107 ms | 6.61× | 702 ms | 107 ms | 6.58× |
+| `compute.ln(3).digits(3_000)` | 687 ms | 687 ms | 95 ms | 7.24× | 687 ms | 94 ms | 7.29× |
+| `zeta_interval(3, digits=1_000)` | 345 ms | 344 ms | 63 ms | 5.49× | 288 ms | 63 ms | 4.56× |
+| `certify_algebraic([-2, 0, 0, 1], target_terms=3_000)` | 1.16 s | 1.15 s | 428 ms | 2.72× | 479 ms | 469 ms | 1.02× |
+| `iter_primes(limit=10**7)` | 250 ms | 259 ms | 55 ms | 4.53× | 249 ms | 56 ms | 4.42× |
+| `iter_semiprimes(limit=2 * 10**6)` | 181 ms | 186 ms | 40 ms | 4.58× | 183 ms | 40 ms | 4.63× |
+| `iter_tau_r_records(2, limit=10**800)` | 294 ms | 302 ms | 43 ms | 6.87× | 296 ms | 42 ms | 7.04× |
+| `iter_z_inv_b_primes(10, limit=5 * 10**6)` | 156 ms | 164 ms | 30 ms | 5.20× | 156 ms | 30 ms | 5.18× |
+| `rad_sequence(range(1, 300_001))` | 1.07 s | 1.07 s | 52 ms | 20.63× | 1.05 s | 53 ms | 19.98× |
+| `concat_digits(range(1, 300_001))` | 101 ms | 101 ms | 8 ms | 12.90× | 100 ms | 8 ms | 12.66× |
+| `pad_const(range(1, 300_001))` | 125 ms | 126 ms | 8 ms | 14.78× | 126 ms | 9 ms | 14.79× |
+| `radical_embed_digits(n)` for n = 2 … 5,000 | 630 ms | 636 ms | 19 ms | 32.54× | 623 ms | 19 ms | 31.98× |
+| `analyze_modular_thermometer(range(1, 200_001), base=10)` | 2.34 s | 2.34 s | 108 ms | 21.72× | 2.32 s | 109 ms | 21.36× |
+| `detect_patterns(list(range(1, 200_001)))` | 595 ms | 608 ms | 39 ms | 15.44× | 598 ms | 38 ms | 15.53× |
+
+Without `ceexp-core`, 3.0 takes between 99 % and 102 % of the time of `v2.5.0` in 12 of the 16 calls, with and without `gmpy2`. The four generators take 1 to 5 % more: each of their terms passes through one generator more than in `v2.5.0`, the one that chooses between the native stream and the Python code (contract version 8). Before #264, the functions that run once per term were up to 38 % slower without `ceexp-core`, because they asked for a kernel on every term (rule 6 of Loading and Selection).
+
+With `ceexp-core`, every call is faster than under `v2.5.0` with the same arithmetic: from 2.7 times (the algebraic certificate) to 33 times (the radical embedding) without `gmpy2`. With `gmpy2` installed in both, the certified expansions and the algebraic certificate gain only 1.16 and 1.02 times, because `v2.5.0` already runs their big-integer arithmetic on `gmpy2`.
+
+**Memory.** The peak resident set of the process, imports included, in MiB, without `gmpy2`:
+
+| Call | `v2.5.0` | 3.0 | 3.0 with `ceexp-core` |
+| :--- | ---: | ---: | ---: |
+| `copeland_erdos_digits(2_000_000)` | 28.9 | 26.4 | 25.3 |
+| `certify_decimal_maps(copeland_erdos_digits(100_000))` | 25.9 | 25.2 | 30.6 |
+| `compute.pi.digits(100_000)` | 25.2 | 24.3 | 24.0 |
+| `compute.ln(3).digits(3_000)` | 22.9 | 20.7 | 21.8 |
+| `zeta_interval(3, digits=1_000)` | 23.1 | 22.6 | 23.9 |
+| `certify_algebraic([-2, 0, 0, 1], target_terms=3_000)` | 23.1 | 20.5 | 22.1 |
+| `iter_primes(limit=10**7)` | 47.9 | 45.7 | 48.4 |
+| `iter_semiprimes(limit=2 * 10**6)` | 43.4 | 41.3 | 38.6 |
+| `iter_tau_r_records(2, limit=10**800)` | 32.7 | 32.6 | 37.4 |
+| `iter_z_inv_b_primes(10, limit=5 * 10**6)` | 35.7 | 33.6 | 36.4 |
+| `rad_sequence(range(1, 300_001))` | 33.8 | 31.6 | 35.6 |
+| `concat_digits(range(1, 300_001))` | 39.8 | 37.9 | 25.4 |
+| `pad_const(range(1, 300_001))` | 42.6 | 40.6 | 25.8 |
+| `radical_embed_digits(n)` for n = 2 … 5,000 | 23.0 | 21.8 | 22.8 |
+| `analyze_modular_thermometer(range(1, 200_001), base=10)` | 69.4 | 67.6 | 57.3 |
+| `detect_patterns(list(range(1, 200_001)))` | 39.2 | 37.0 | 40.3 |
+
+Without `ceexp-core`, no call of 3.0 peaks higher than under `v2.5.0`: after the imports, 3.0 holds 20.3 MiB and `v2.5.0` 23.0 MiB. `ceexp-core` adds 0.9 MiB to the imports. Compared with `v2.5.0`, the peak with `ceexp-core` falls by 12 to 17 MiB in the concatenation, the zero padding and the thermometer, and by 5 MiB in the semiprimes. It rises by 4.7 MiB in the certified expansions and the records of τ_2, and by 0.5 to 1.8 MiB in five other calls; it falls in the remaining five. Between two runs of the benchmark, the peak after the imports moved by up to 1.6 MiB, so smaller differences are noise.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
@@ -1166,8 +1232,9 @@ A kernel is merged only when all of the following hold:
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`, and `scripts/cross_validate_verifiers.py` finds the same output under `stdlib`, `gmpy2` and `rust`.
 6. **Rust gates:** `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` report nothing.
+7. **Platforms:** the CI job `platforms` passes on Linux, macOS and Windows, and `wasm` builds the kernels for `wasm32-unknown-unknown` without warnings.
 
-## Port Order (`v4.0` Backlog)
+## Port Order (3.0 Backlog)
 
 | Issue | Python modules | Planned Rust modules |
 | :--- | :--- | :--- |
@@ -1181,9 +1248,9 @@ A kernel is merged only when all of the following hold:
 | #261 (R4.2) | `operators/` | `operators.rs`: radicals, modular power residues, digits in a base and their windows over lists, tuples and ranges (on a `rayon` thread pool when long), and the digit builders: contract version 9. `pad_func` with an arbitrary gap function, `interleave`, `diag_add`, `diag_mul` and the Engel duals are not forwarded |
 | #262 (R5.1) | `analyzers/` | `analyzers.rs`: the residues, counts and exact sum of the modular thermometer, and the radical windows of `detect_patterns`, with the thread pool of version 9 moved to `threads.rs`: contract version 10. The seismograph and `ExperimentMatrix` certify with the kernels of version 5; `dynamics.py` and `analytic.py` are not forwarded |
 | #263 (R5.2) | all ported kernels | no new module: the `proptest` properties of `tests/properties.rs`, the Hypothesis fuzzing of `tests/test_differential_fuzz.py` and `scripts/cross_validate_verifiers.py`; contract version 10 unchanged |
-| #264 (R5.3) | packaging | wheels for Linux, macOS, Windows and WASM; PyPI; release gate `v4.0.0` |
+| #264 (R5.3) | packaging | no new module: abi3 wheels for Linux, macOS and Windows on PyPI, reproducible builds, a WebAssembly build check, the comparison with `v2.5.0` and release 3.0.0; contract version 10 unchanged |
 
-Built without default features, `ceexp_core` uses no operating-system services (no threads, files or clocks), which keeps the `wasm32` target of #264 open; the default feature `parallel` adds the thread pool of version 9 and nothing else. The `wasm32` build is not tested yet.
+Built without default features, `ceexp_core` uses no operating-system services (no threads, files or clocks), so it compiles for `wasm32-unknown-unknown`: the CI job `wasm` builds and lints it for that target and runs its tests without `parallel` on Linux. The default feature `parallel` adds the thread pool of version 9 and nothing else. Nothing runs the WebAssembly build yet.
 
 ## Naming
 
@@ -1200,3 +1267,5 @@ Version 9 computes three objects of the author. `power_residue` and `power_resid
 Version 10 computes one object of the author. `modular_thermometer` in `analyzers.rs` computes `f_b(n) = b^n mod n` over a sample, the numerator of `N_b(n)` in the modular residue operator family (#3), with its extinctions and Fermat fixed points, and carries its registry name in a `//` comment, as its binding and `analyze_modular_thermometer` in `ceexp.analyzers.modular_stats` (in a `#` comment) do. The rest is classical: radicals and the exact sum of fractions over a product tree. `pattern_radicals` and `threads.rs` carry no name.
 
 The tests of #263 for these objects carry the same names: the properties of `rust/ceexp_core/tests/properties.rs` in `//` comments (the concatenation residues, the power residues and the modular thermometer, the root chains, the prime streams coprime to `b`, the decimal levels, the records of τ and τ_2, the zero-padding operators and the radical embedding), and the properties of `tests/test_differential_fuzz.py` in `#` comments (the same objects, except the concatenation residues and the root chains, whose public functions it does not call).
+
+The benchmark of #264, `benchmarks/bench_release.py`, carries them in `#` comments next to the workloads of these objects: the primes coprime to `b`, the records of τ_2, the zero-padding operator `pad_const`, the radical embedding and the modular thermometer.

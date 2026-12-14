@@ -13,3 +13,4 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0007](0007-generadores-python-sobre-streams-nativos.md) | Generators Keep Their Python Generator Functions over Native Streams | Proposed | 2026-12-13 |
 | [ADR-0008](0008-operadores-con-ventanas-nativas-y-rayon-opcional.md) | Operators Read Lists, Tuples and Ranges Ahead in Native Windows, with Optional Rayon Threads | Proposed | 2026-12-14 |
 | [ADR-0009](0009-rigor-nativo-propiedades-fuzzing-y-validacion-cruzada.md) | Native Kernels Checked by Properties, Differential Fuzzing and Cross-Validated Verifiers in CI | Proposed | 2026-12-14 |
+| [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md) | Release 3.0 Ships `ceexp-core` as Reproducible Wheels for Linux, macOS and Windows | Proposed | 2026-12-14 |

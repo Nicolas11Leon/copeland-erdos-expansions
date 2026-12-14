@@ -8,11 +8,11 @@
 
 **Given only $N$ decimal digits (or an exact rational uncertainty interval $[L, U]$) of a real constant, how many terms of its expansion can be published with mathematical certainty?**
 
-`ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
+`ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration and optional Rust kernels, `pip install "ceexp[rust]"`) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
 
 On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
-**Author:** Nicolás León Parra · **Version:** `v2.5.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author:** Nicolás León Parra · **Version:** `v3.0.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -22,6 +22,7 @@ On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS 
 pip install ceexp               # zero required dependencies (Python 3.11+)
 pip install "ceexp[fast]"       # recommended for large N: optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
 pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
+pip install "ceexp[rust]"       # optional Rust kernels (ceexp-core, wheels for Linux, macOS and Windows): same results bit for bit
 ```
 
 ## Quickstart
@@ -213,8 +214,8 @@ AGENTS.md         Project constitution, strict nomenclature originality policy, 
 ## Engineering governance & CI/CD
 
 Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with mandatory Research-to-Code Traceability (see [docs/adrs/](docs/adrs/) and [docs/api.md](docs/api.md)):
-- Every PR targeting `qa` or `main` runs **11 CI jobs**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.13 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build` + `twine check`, `verify-research` across both backends, `rust-native` (`cargo fmt`, `clippy`, `cargo test`, then the full suite and the verifiers on the optional Rust kernels), and `rigor` (4,096 `proptest` cases per property of the Rust kernels, 400 Hypothesis examples per differential property of the generators, operators and analyzers, and every research verifier under `stdlib`, `gmpy2` and `rust`, whose outputs must agree line by line, timings aside).
-- Tagged GitHub Releases on `main` publish automatically to PyPI via Trusted Publishing with digital provenance attestations and archive to Zenodo.
+- Every PR targeting `qa` or `main` runs **13 CI jobs**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.14 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build` + `twine check`, `verify-research` across both backends, `rust-native` (`cargo fmt`, `clippy`, `cargo test`, then the full suite and the verifiers on the optional Rust kernels), `rigor` (4,096 `proptest` cases per property of the Rust kernels, 400 Hypothesis examples per differential property of the generators, operators and analyzers, and every research verifier under `stdlib`, `gmpy2` and `rust`, whose outputs must agree line by line, timings aside), `platforms` (the release wheel of `ceexp-core` on Linux x86_64 and aarch64, macOS arm64 and x86_64, and Windows x86_64, with Python 3.11 and 3.14: two clean builds that must be identical, then the whole suite on pure Python and on the wheel) and `wasm` (the kernels without threads, built and linted for `wasm32-unknown-unknown`).
+- Tagged GitHub Releases on `main` publish `ceexp-core` (its five wheels and sdist, after the whole suite passes on each wheel) and then `ceexp` automatically to PyPI via Trusted Publishing with digital provenance attestations, and archive to Zenodo.
 
 ## How to cite
 
@@ -224,4 +225,4 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## Resumen en español
 
-`ceexp` es una librería en Python puro (sin dependencias obligatorias y con aceleración opcional vía `gmpy2`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 verificables entre entornos. Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–14** (incluido el artículo de software **JOSS**).
+`ceexp` es una librería en Python puro (sin dependencias obligatorias, con aceleración opcional vía `gmpy2` o los núcleos Rust de `ceexp-core`, `pip install "ceexp[rust]"`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 verificables entre entornos. Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–14** (incluido el artículo de software **JOSS**).

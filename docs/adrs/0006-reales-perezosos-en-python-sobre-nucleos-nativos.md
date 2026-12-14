@@ -42,6 +42,6 @@ Harness: `benchmarks/bench_native_dispatch.py`. Conditions: Intel Core i5-10300H
 
 ## Alternatives Considered
 
-- **Port the graph (design 1) now.** Rejected for `v4.0`. It would move operator overloading, caching, the precision loop, the error messages and the transcendental nodes (not ported before #256) across the boundary, to save at most 4 % from 3,000 digits on.
+- **Port the graph (design 1) now.** Rejected for 3.0. It would move operator overloading, caching, the precision loop, the error messages and the transcendental nodes (not ported before #256) across the boundary, to save at most 4 % from 3,000 digits on.
 - **Forward every interval operation.** Rejected: the linear operations, and the multiplicative ones on small operands, are slower through Rust.
 - **Keep `gmpy2` above a size** ([ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md) §4). No module of `ceexp.compute` uses `gmpy2`, so there is no such path to keep.

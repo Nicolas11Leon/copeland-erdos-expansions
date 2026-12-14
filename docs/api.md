@@ -1,9 +1,9 @@
-# `ceexp` API Reference (`v2.5.0`)
+# `ceexp` API Reference (`v3.0.0`)
 
 `ceexp` provides interval-certified unit-fraction expansions, exact minimal-polynomial algebraic root certification, generalized Oppenheim schemes, a formal Laurent-series branching engine in $\mathbb{Q}((t))$, modular residue operators and partial/vectorial lattices, interval-certified quadratic-unit and root remainder chains, OEIS b-file verification, prime-concatenation helpers, residue arithmetic, and precision-failure benchmarks using only the Python standard library (with optional `gmpy2` and `mpmath` support and PEP 561 `py.typed` metadata). For a runnable walkthrough, see [the Tutorial](tutorial.md).
 
 Package metadata:
-- `ceexp.__version__: str` (`"2.5.0"`)
+- `ceexp.__version__: str` (`"3.0.0"`)
 
 Guarantee legend used throughout this reference:
 - **Certified:** mathematically proved over the full input interval / bounds (zero unverified truncation or heuristic approximation).
@@ -301,7 +301,7 @@ Quadratic-field and interval-certified carry/remainder chain primitives from Pap
 
 ## Internal Backend Utilities (`ceexp._backend`)
 
-Three backends return bit-for-bit identical results: the optional Rust kernels of `ceexp-core` (`rust`, [ADR-0004](adrs/0004-nucleo-rust-opcional-ceexp-core.md), contract in [`native/contract.md`](native/contract.md)), the optional `gmpy2` arithmetic (`gmpy2`) and the pure-Python reference (`stdlib`). `auto`, the default, uses every accelerator that is installed. The environment variable `CEEXP_BACKEND=auto|rust|gmpy2|stdlib`, read once at import, sets the process default; asking for an unavailable backend makes the import fail with `ImportError`, while a missing, broken or incompatible `ceexp-core` never breaks `auto`.
+Three backends return bit-for-bit identical results: the optional Rust kernels of `ceexp-core` (`rust`, installed with `pip install "ceexp[rust]"`, [ADR-0004](adrs/0004-nucleo-rust-opcional-ceexp-core.md), contract in [`native/contract.md`](native/contract.md)), the optional `gmpy2` arithmetic (`gmpy2`) and the pure-Python reference (`stdlib`). `auto`, the default, uses every accelerator that is installed. The environment variable `CEEXP_BACKEND=auto|rust|gmpy2|stdlib`, read once at import, sets the process default; asking for an unavailable backend makes the import fail with `ImportError`, while a missing, broken or incompatible `ceexp-core` never breaks `auto`.
 
 - `ceexp._backend.force_backend(name: str) -> Iterator[None]` *(context manager)*  
   **Guarantee:** Testing/benchmarking utility.  

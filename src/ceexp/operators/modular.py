@@ -37,7 +37,12 @@ POW_NATIVE_MIN = 1 << 12
 # modular)).
 def _power_residue(n: int, base: int) -> int:
     """``pow(base, n, n)``, from the Rust kernel for an int ``n`` from POW_NATIVE_MIN on."""
-    if type(n) is int and POW_NATIVE_MIN <= n <= U64_MAX and is_u64(base):
+    if (
+        _backend._NATIVE is not None
+        and type(n) is int
+        and POW_NATIVE_MIN <= n <= U64_MAX
+        and is_u64(base)
+    ):
         residue: int | None = _backend.call_native("power_residue", n, base)
         if residue is not None:
             return residue
@@ -57,6 +62,8 @@ def modular_power_residue(n: int, *, base: int = 2) -> int:
         raise ValueError("n must be >= 1")
     if base < 1:
         raise ValueError("base must be >= 1")
+    if _backend._NATIVE is None:  # pure Python: pow() at once, as in v2.5.0
+        return pow(base, n, n)
     return _power_residue(n, base)
 
 
@@ -69,6 +76,12 @@ def iter_modular_residue(seq: Iterable[int], *, base: int = 2) -> Iterator[int]:
             (seq,), "power_residue_window", lambda n: _residue_term(n, base), base
         ):
             yield value
+        return
+    if _backend._NATIVE is None:  # pure Python: pow() at once, as in v2.5.0
+        for n in seq:
+            if n < 1:
+                raise ValueError(f"n must be >= 1; got {n}")
+            yield pow(base, n, n)
         return
     for n in seq:
         yield _residue_term(n, base)

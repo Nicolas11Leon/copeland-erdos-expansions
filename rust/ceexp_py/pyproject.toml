@@ -14,6 +14,9 @@ dynamic = ["version"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Rust",
@@ -27,3 +30,6 @@ Repository = "https://github.com/Nicolas11Leon/copeland-erdos-expansions"
 python-source = "python"
 module-name = "ceexp_core._native"
 features = ["pyo3/extension-module"]
+# The bytecode that a development install leaves next to the sources stays out of the
+# wheel, so that the wheel depends only on the sources (ADR-0010).
+exclude = ["python/ceexp_core/__pycache__/**"]
