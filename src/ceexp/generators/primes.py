@@ -10,6 +10,14 @@ from __future__ import annotations
 from collections.abc import Iterator
 from math import isqrt
 
+from ceexp import _backend
+from ceexp.generators._streams import (
+    PRIME_STREAM_MIN_LIMIT,
+    SEMIPRIME_STREAM_MIN_LIMIT,
+    is_u64,
+    native_terms,
+)
+
 __all__ = [
     "iter_k_almost_primes",
     "iter_primes",
@@ -19,6 +27,15 @@ __all__ = [
 
 # Default segment size (65,536 odds = 131,072 integers per block; fits in L1/L2 cache).
 _DEFAULT_SEGMENT_SIZE = 1 << 16
+
+# The Rust streams of ceexp-core (contract version 8) yield the primes and the k-almost
+# primes (2 <= k <= 63) of this module, a batch at a time, when the Rust backend is
+# active and the limit is None or an int up to 2**64 - 1 from 3 for the primes, 6 for
+# the semiprimes and the first term, 2**k, for the other k-almost primes (below these
+# limits Python returns sooner than a stream; see _streams). They yield the same
+# integers in the same order; segment_size, once valid, changes only the speed of the
+# Python sieves. A stream that cannot go on (past 2**64) hands over to the Python
+# generator, which skips the terms already yielded.
 
 
 def _small_primes(limit: int) -> list[int]:
@@ -49,6 +66,20 @@ def iter_primes(
 
     If ``limit`` is provided, stops once primes exceed ``limit``.
     """
+    if (
+        (limit is None or (is_u64(limit) and limit >= PRIME_STREAM_MIN_LIMIT))
+        and type(segment_size) is int
+        and segment_size >= 64
+    ):
+        stream = _backend.call_native("prime_stream", limit, None)
+        if stream is not None:
+            yield from native_terms(stream, lambda: _python_primes(limit, segment_size))
+            return
+    yield from _python_primes(limit, segment_size)
+
+
+def _python_primes(limit: int | None, segment_size: int) -> Iterator[int]:
+    """The Python sieve of ``iter_primes``."""
     if limit is not None and limit < 2:
         return
     if segment_size < 64:
@@ -134,6 +165,26 @@ def iter_k_almost_primes(
     Uses a segmented prime-power counting sieve in O(N log log N) time and
     O(segment_size + sqrt(N)) memory.
     """
+    if (
+        type(k) is int
+        and 2 <= k <= 63
+        and (limit is None or (is_u64(limit) and limit >= 1 << k))
+        and type(segment_size) is int
+        and segment_size >= 1
+    ):
+        stream = _backend.call_native("almost_prime_stream", k, limit, None)
+        if stream is not None:
+            yield from native_terms(
+                stream, lambda: _python_k_almost_primes(k, limit, segment_size)
+            )
+            return
+    yield from _python_k_almost_primes(k, limit, segment_size)
+
+
+def _python_k_almost_primes(
+    k: int, limit: int | None, segment_size: int
+) -> Iterator[int]:
+    """The Python sieve of ``iter_k_almost_primes``."""
     if k < 1:
         raise ValueError("k must be >= 1")
     if k == 1:
@@ -201,6 +252,16 @@ def iter_k_almost_primes(
 
 def iter_semiprimes(*, limit: int | None = None) -> Iterator[int]:
     """Yield semiprimes ``4, 6, 9, 10, 14, 15, ...`` (Omega(n) = 2)."""
+    if limit is None or (is_u64(limit) and limit >= SEMIPRIME_STREAM_MIN_LIMIT):
+        stream = _backend.call_native("almost_prime_stream", 2, limit, None)
+        if stream is not None:
+            yield from native_terms(stream, lambda: _python_semiprimes(limit))
+            return
+    yield from _python_semiprimes(limit)
+
+
+def _python_semiprimes(limit: int | None) -> Iterator[int]:
+    """The Python sieves of ``iter_semiprimes``."""
     if limit is not None and limit < 4:
         return
     # Fast path for bounded limits <= 2_000_000: mark exact p*q products directly
@@ -221,4 +282,4 @@ def iter_semiprimes(*, limit: int | None = None) -> Iterator[int]:
             if marks[n]:
                 yield n
         return
-    yield from iter_k_almost_primes(2, limit=limit)
+    yield from _python_k_almost_primes(2, limit, 1 << 15)

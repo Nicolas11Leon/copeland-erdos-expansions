@@ -35,7 +35,7 @@ from contextvars import ContextVar
 from typing import Any
 
 BACKENDS: tuple[str, ...] = ("auto", "rust", "gmpy2", "stdlib")
-NATIVE_CONTRACT = 7  # version of the Python-Rust contract in docs/native/contract.md
+NATIVE_CONTRACT = 8  # version of the Python-Rust contract in docs/native/contract.md
 _NATIVE_ALLOWED = frozenset({"auto", "rust"})
 
 gmpy2: Any
@@ -107,7 +107,7 @@ def native() -> Any:
 
 
 # Exceptions after which a caller of call_native() runs its Python code instead.
-_NATIVE_ERRORS = (ArithmeticError, MemoryError, TypeError, ValueError)
+NATIVE_ERRORS = (ArithmeticError, MemoryError, TypeError, ValueError)
 
 
 def call_native(name: str, *args: object) -> Any:
@@ -123,7 +123,7 @@ def call_native(name: str, *args: object) -> Any:
         return None
     try:
         return kernel(*args)
-    except _NATIVE_ERRORS:
+    except NATIVE_ERRORS:
         return None
 
 
@@ -204,6 +204,7 @@ __all__ = [
     "HAS_GMPY2",
     "HAS_RUST",
     "NATIVE_CONTRACT",
+    "NATIVE_ERRORS",
     "RUST_UNAVAILABLE_REASON",
     "available_backends",
     "call_native",

@@ -1,6 +1,6 @@
-# Native Kernels Contract (`ceexp-core`), Version 7
+# Native Kernels Contract (`ceexp-core`), Version 8
 
-This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258 and #259 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
+This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259 and #260 of the `v4.0` migration (epic #240). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
 ## Components
 
@@ -28,7 +28,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 4. **Never abort.**
    - The digit kernels reserve their output buffers with `try_reserve`. An allocation failure becomes `MemoryError`, and an argument outside the domain becomes `ValueError`.
    - The big-integer library cannot report a failed allocation: it aborts. So `ceexp_core::bigint` checks every operation that can grow a number by more than one bit (shifts, products, powers). It refuses, with `MemoryError`, any result that could exceed `MAX_BITS = 2**32` bits (512 MiB, about 1.29 billion decimal digits). Below that bound, a real out-of-memory still aborts the process.
-5. **Same objects.** A kernel returns the Python type and value of the pure-Python path: `list[int]` directly, or `bytes` that the wrapper turns into a list of digit values with `list(...)`, or `str`. The interval functions of versions 2 to 4 exchange tuples instead of objects (see below), and the wrappers rebuild the `BinInterval`, `Fraction` and `DecimalPrediction` objects.
+5. **Same objects.** A kernel returns the Python type and value of the pure-Python path: `list[int]` directly, or `bytes` that the wrapper turns into a list of digit values with `list(...)`, or `str`. The interval functions of versions 2 to 4 exchange tuples instead of objects (see below), and the wrappers rebuild the `BinInterval`, `Fraction` and `DecimalPrediction` objects. The streams of version 8 are native objects whose methods return lists or tuples of these types, and the wrappers yield their items.
 6. **Exactness.**
    - No floating-point value ever reaches a result. A float may only size a buffer, as the `primes_up_to` capacity hint does; such code must say so in a comment.
    - Kernels keep no global state.
@@ -689,12 +689,174 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 - `DecimalInterval` and its public arithmetic, and the conversion of an enclosure to `ExactInterval`. `zeta_bin_interval` of `ceexp.compute.constants` reaches the kernels through `zeta_interval`.
 - The decimal cache of `B_{2k}/(2k)!` of the Python attempt (`_bernoulli_over_fact_decimal`): the kernel computes these quotients again in each attempt.
 
+## Contract Version 8
+
+Version 8 adds Rust twins of the generators of `ceexp.generators`: the primes, the k-almost primes, the primes and semiprimes of Z[1/b], the strict records of τ and τ_r, the terms of linear recurrences, and the decimal levels `D_k` of `ceexp.generators.rings`. A generator yields its terms one at a time, so version 8 brings the first native objects: a stream holds the state of one sequence (its sieve segment, or its heap of exponent vectors) behind a lock and hands out its terms a batch at a time. [ADR-0007](../adrs/0007-generadores-python-sobre-streams-nativos.md) records why the public generators stay Python generator functions over these streams. The measurements below come from `benchmarks/bench_native_generators.py`, on the machine of version 3.
+
+| Native functions and methods (positional only) | Python twins | Returns |
+| :--- | :--- | :--- |
+| `prime_stream(limit, coprime_to)` | `iter_primes`; `iter_z_inv_b_primes` with `coprime_to = base` | a `PrimeStream` |
+| `almost_prime_stream(k, limit, coprime_to)` | `iter_k_almost_primes` for `2 ≤ k ≤ 63`; `iter_semiprimes` and `iter_z_inv_b_semiprimes` with `k = 2` | an `AlmostPrimeStream` |
+| `PrimeStream.next_batch(count)`, `AlmostPrimeStream.next_batch(count)` | the next `count` terms | `list[int]`, shorter than `count` only once the stream has ended |
+| `record_stream(r, limit, max_exp, coprime_to, include_one)` | `iter_multiplicative_records` with `divisor_count_from_exponents` (`r` None: `iter_hcns`, `iter_coprime_hcns`) or with `tau_r_from_exponents` (`iter_tau_r_records`) | a `RecordStream` |
+| `RecordStream.next_record()` | the next `MultiplicativeRecord` | `(value, score, exponents, primes)`, or `None` once the stream has ended |
+| `recurrence_stream(coeffs, init)`, `RecurrenceStream.next_batch(count)` | the terms of `iter_linear_recurrence` and `iter_kbonacci` after their initial values (not forwarded) | a `RecurrenceStream`; `list[int]` |
+| `decimal_level_irreducibles(k, base)` | `decimal_level_irreducibles` | `list[int]` |
+| `decimal_cross_level_uncovered(k, base)` | `decimal_cross_level_uncovered` | `list[int]` |
+
+A limit, `coprime_to` or base is an unsigned 64-bit integer or `None`, except the limit of a record stream, an integer of any size up to `MAX_BITS`; `r` and `max_exp` are unsigned 32-bit integers. A method releases the GIL as a function does. A stream whose method raised may have advanced past terms it never returned, so it refuses every later call with `ValueError` (`Fused` in `generators.rs`); `ceexp` never calls it again.
+
+### Dispatch
+
+- The public generators remain Python generator functions: nothing runs, and no argument is checked, before the first term is requested. They are still generator objects, and a value sent into one is ignored (with a limit up to `2 · segment_size` the Python `iter_primes` delegates to a list, which rejects a value other than `None`; the stream path ignores it). The generator then forwards when the Rust backend is active and its arguments lie in the native domain: a limit that is `None` or an `int` up to `2^64 − 1` and at least the smallest limit of the stream (3 for the primes, 6 for the semiprimes, those of Z[1/b] included, and the first term `2^k` for the other k-almost primes; `PRIME_STREAM_MIN_LIMIT` and `SEMIPRIME_STREAM_MIN_LIMIT` in `ceexp.generators._streams`); a base or `coprime_to` from 1 to `2^64 − 1`; and a `segment_size` that Python accepts (`≥ 64` for the primes, `≥ 1` for the k-almost primes), which changes only the speed of the Python sieves. Below the smallest limits no stream is built: Python returns sooner (below).
+- `ceexp.generators._streams.native_terms` asks a stream for 64 terms, then doubles each batch up to 65,536 terms, and stops at the first short batch. A caller that takes a few terms pays for a few, and the fixed cost of a call, about 0.2 µs, falls below a nanosecond per term. A record stream returns one record per call: its heap grows with every record, so it computes none in advance.
+- If a stream refuses a batch (a prime or integer past `2^64 − 1`, a score past `2^64 − 1`, a failed allocation), the generator yields the rest of the sequence from its Python code, after skipping the terms already yielded, so the caller sees one sequence. Arguments outside the native domain take the Python path from the start, which raises its own exceptions.
+- `iter_primorials` reaches the prime stream through `iter_primes`, and so does `iter_multiplicative_records` with a custom score; `iter_k_almost_primes` with `k = 1` is `iter_primes`.
+- `decimal_level_irreducibles` and `decimal_cross_level_uncovered` forward every call. A refused call (`k` below its minimum, `base < 2`, a level of `base^k` flags that does not fit in memory) runs the Python code, which raises its own error.
+
+There is no `gmpy2` threshold: the generators do not use `gmpy2`, so `auto` takes a stream wherever the explicit `rust` backend does. The smallest limits play the part of the size thresholds of version 3: below them, crossing to Rust and back costs more than the stream saves (Speed below). With limit 2 for the primes and 4 or 5 for the semiprimes, those of Z[1/10] included, the Python generators return in 0.8 to 2.1 µs, and a stream, built and drained by the public generator, took 1.1 to 2.4 times as long (Python / Rust from 0.41 to 0.89). From those limits on, the streams were faster than Python on every forwarded call in the tables, and the gap grows with the length of the sequence: 1.05 to 2.4 times on the shortest calls of the primes and semiprimes (limits from 3 or 6 to 100), 3.1 to 4.9 times on longer runs of primes, 3.8 to 24 times on the semiprimes, 16 to 21 times on the 3-almost primes, 4.0 to 19 times on the primes and semiprimes of Z[1/10], 3.6 to 71 times on runs of 10 to 200 records, and 4.0 to 22 times on the decimal levels. Short runs of records gain most: the Python walk takes its primes from an unbounded `iter_primes()`, whose first segment costs about 1.8 ms, and the record stream from a sieve of 2^12 odd numbers.
+
+**Linear recurrences stay in Python.** `iter_linear_recurrence` and `iter_kbonacci` never forward. A term costs Python one or a few big-integer additions, and converting it into a Python `int` costs more: the native stream, drained as `ceexp` would drain it, took 1.7 to 8.3 times as long as the Python generator (Python / Rust from 0.12 to 0.60, last table below). The kernel stays in the contract for the differential tests and for a later function that needs only selected terms.
+
+### Speed
+
+Best of three rounds, the paths in alternation (first command in the benchmark's docstring); the two tables of the shortest calls are the best of seven (second command), since those calls take microseconds. Each row consumes a public generator as a program would, with `take` or `list`, conversions included. The Rust column uses the explicit `rust` backend, which is also what `auto` runs here. The generators do not use `gmpy2`, so the `gmpy2` backend runs the Python code and has no column. Every path returned the same terms.
+
+**Primes and k-almost primes** (`ceexp.generators.primes`, `ceexp.generators.rings`): the first `n` terms, or every term up to a limit `L`:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `take(iter_primes(), n)` | n = 1,000 | 397 µs | 4.60× |
+| `take(iter_primes(), n)` | n = 100,000 | 11.2 ms | 3.20× |
+| `take(iter_primes(), n)` | n = 1,000,000 | 100 ms | 4.89× |
+| `list(iter_primes(limit=L))` | L = 1,000 | 13.2 µs | 3.10× |
+| `list(iter_primes(limit=L))` | L = 100,000 | 812 µs | 4.16× |
+| `list(iter_primes(limit=L))` | L = 10,000,000 | 69.2 ms | 4.34× |
+| `take(iter_semiprimes(), n)` | n = 1,000 | 685 µs | 16.18× |
+| `take(iter_semiprimes(), n)` | n = 100,000 | 13.4 ms | 17.91× |
+| `list(iter_semiprimes(limit=L))` | L = 1,000 | 24.6 µs | 3.84× |
+| `list(iter_semiprimes(limit=L))` | L = 2,000,000 | 53.3 ms | 4.19× |
+| `list(iter_semiprimes(limit=L))` | L = 10,000,000 | 217 ms | 24.44× |
+| `take(iter_k_almost_primes(3), n)` | n = 1,000 | 870 µs | 15.76× |
+| `take(iter_k_almost_primes(3), n)` | n = 100,000 | 12.1 ms | 17.24× |
+| `list(iter_k_almost_primes(3, limit=L))` | L = 10,000 | 222 µs | 19.87× |
+| `list(iter_k_almost_primes(3, limit=L))` | L = 1,000,000 | 25.7 ms | 20.67× |
+| `take(iter_z_inv_b_primes(10), n)` | n = 1,000 | 471 µs | 5.44× |
+| `take(iter_z_inv_b_semiprimes(10), n)` | n = 1,000 | 938 µs | 13.84× |
+| `take(iter_z_inv_b_primes(10), n)` | n = 100,000 | 12.5 ms | 3.96× |
+| `take(iter_z_inv_b_semiprimes(10), n)` | n = 100,000 | 23.2 ms | 18.69× |
+
+**Records of τ and τ_r** (`ceexp.generators.composite`):
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `take(iter_hcns(), n)` | n = 10 | 26.7 µs | 68.59× |
+| `take(iter_hcns(), n)` | n = 100 | 3.16 ms | 4.07× |
+| `take(iter_hcns(), n)` | n = 200 | 129 ms | 3.65× |
+| `list(iter_hcns(limit=L))` | L = 10^6 | 193 µs | 12.10× |
+| `list(iter_hcns(limit=L))` | L = 10^18 | 21.1 ms | 4.73× |
+| `take(iter_coprime_hcns(10), n)` | n = 10 | 27.7 µs | 70.29× |
+| `take(iter_coprime_hcns(10), n)` | n = 100 | 14.4 ms | 3.63× |
+| `take(iter_tau_r_records(2), n)` | n = 10 | 27.7 µs | 71.08× |
+| `take(iter_tau_r_records(2), n)` | n = 40 | 101 µs | 20.84× |
+| `take(iter_tau_r_records(3), n)` | n = 40 | 146 µs | 17.94× |
+
+**Decimal levels `D_k`, base 10** (`ceexp.generators.rings`):
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `decimal_level_irreducibles(k)` | k = 1 | 0.908 µs | 3.98× |
+| `decimal_level_irreducibles(k)` | k = 2 | 6.77 µs | 8.32× |
+| `decimal_level_irreducibles(k)` | k = 3 | 128 µs | 8.23× |
+| `decimal_level_irreducibles(k)` | k = 4 | 2.08 ms | 8.18× |
+| `decimal_level_irreducibles(k)` | k = 5 | 24.7 ms | 10.62× |
+| `decimal_cross_level_uncovered(k)` | k = 2 | 1.39 µs | 6.61× |
+| `decimal_cross_level_uncovered(k)` | k = 3 | 11.1 µs | 8.15× |
+| `decimal_cross_level_uncovered(k)` | k = 4 | 115 µs | 14.21× |
+| `decimal_cross_level_uncovered(k)` | k = 5 | 1.06 ms | 16.11× |
+| `decimal_cross_level_uncovered(k)` | k = 6 | 11.7 ms | 21.94× |
+
+**Shortest calls that reach a stream** (best of seven rounds): the smallest limits, one term or one record:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `list(iter_primes(limit=L))` | L = 3 | 1.76 µs | 1.05× |
+| `list(iter_primes(limit=L))` | L = 10 | 1.86 µs | 1.46× |
+| `list(iter_primes(limit=L))` | L = 100 | 3.03 µs | 2.28× |
+| `list(iter_semiprimes(limit=L))` | L = 6 | 2.32 µs | 1.17× |
+| `list(iter_semiprimes(limit=L))` | L = 10 | 2.46 µs | 1.21× |
+| `list(iter_semiprimes(limit=L))` | L = 100 | 4.5 µs | 2.41× |
+| `list(iter_k_almost_primes(3, limit=L))` | L = 8 | 2.39 µs | 4.51× |
+| `list(iter_k_almost_primes(3, limit=L))` | L = 100 | 3.94 µs | 8.60× |
+| `list(iter_z_inv_b_primes(10, limit=L))` | L = 3 | 2 µs | 1.44× |
+| `list(iter_z_inv_b_primes(10, limit=L))` | L = 100 | 3.1 µs | 3.04× |
+| `list(iter_z_inv_b_semiprimes(10, limit=L))` | L = 6 | 2.29 µs | 1.44× |
+| `list(iter_z_inv_b_semiprimes(10, limit=L))` | L = 300 | 6.84 µs | 5.15× |
+| `list(iter_hcns(limit=L))` | L = 1 | 2.91 µs | 585.54× |
+| `list(iter_hcns(limit=L))` | L = 2 | 6.65 µs | 257.34× |
+| `list(iter_hcns(limit=L))` | L = 10 | 10.7 µs | 168.28× |
+| `take(iter_primes(), 1)` | 1 term | 278 µs | 6.43× |
+| `take(iter_semiprimes(), 1)` | 1 term | 563 µs | 19.09× |
+| `take(iter_hcns(), 1)` | 1 record | 2.86 µs | 1.10× |
+| `take(iter_hcns(include_one=False), 1)` | 1 record | 5.62 µs | 303.25× |
+| `take(iter_tau_r_records(2), 1)` | 1 record | 6.76 µs | 253.86× |
+
+**Below the smallest limits, not forwarded** (best of seven rounds). `ceexp` runs these calls in Python; the Rust column lowers the smallest limits to the first terms, 2 and 4, so that the public generator takes its terms from a stream:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `list(iter_primes(limit=L))` | L = 2 | 2.03 µs | 0.41× |
+| `list(iter_z_inv_b_primes(10, limit=L))` | L = 2 | 1.75 µs | 0.89× |
+| `list(iter_semiprimes(limit=L))` | L = 4 | 3.89 µs | 0.55× |
+| `list(iter_z_inv_b_semiprimes(10, limit=L))` | L = 4 | 2.35 µs | 0.79× |
+| `list(iter_semiprimes(limit=L))` | L = 5 | 2.26 µs | 0.56× |
+| `list(iter_z_inv_b_semiprimes(10, limit=L))` | L = 5 | 2.31 µs | 0.81× |
+
+**Linear recurrences, not forwarded** (`ceexp.generators.patterns`). The Rust column drains the native stream as `ceexp` would if it forwarded them:
+
+| Call | Size | Rust | Python / Rust |
+| :--- | :--- | ---: | ---: |
+| `take(iter_kbonacci(2), n)` | n = 100 | 56.7 µs | 0.25× |
+| `take(iter_kbonacci(2), n)` | n = 10,000 | 31.2 ms | 0.12× |
+| `take(iter_kbonacci(5), n)` | n = 10,000 | 38.9 ms | 0.12× |
+| Pell numbers, `a_n = 2 a_(n-1) + a_(n-2)` | n = 1,000 | 1.73 ms | 0.57× |
+| Pell numbers, `a_n = 2 a_(n-1) + a_(n-2)` | n = 10,000 | 46.3 ms | 0.37× |
+| `a_n = 3 a_(n-1) - 2 a_(n-2) + 5 a_(n-3)` | n = 1,000 | 1.92 ms | 0.60× |
+
+### Algorithms
+
+Each stream takes the steps of its Python twin that decide the sequence:
+
+- **Primes.** The segmented odd-only sieve of `sieve.rs` (version 1). A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`.
+- **k-almost primes.** A segmented sieve over all integers. For each integer of a segment `[low, high]`, the stream counts the prime powers `p^e ≤ high` with `p ≤ ⌊√high⌋` that divide it and multiplies the primes of those powers. If the product falls short of the integer, the quotient is one more prime, above `√high`. The integer has `Ω(n) = k` when the count, with that prime, equals `k`. A segment spans about `2√low` integers, at least 2^16 and at most 2^22: up to `low` near 2^42, every base prime then divides at least two integers of each segment. Python divides a copy of each integer by its small prime factors instead, and checks whether the cofactor exceeds 1; the stream multiplies, which spares a division per prime factor.
+- **Records.** The walk of `iter_multiplicative_records`: a binary min-heap of exponent vectors `e_0 ≥ e_1 ≥ … ≥ 1` on the smallest allowed primes, ordered by `n`, with the same two children per vector and the same set of values seen. Scores are 64-bit: τ as the product of the `e_i + 1`, τ_r by the closed forms for `r ≤ 2` and otherwise as the coefficient `[x^r] Π (1 + x + … + x^{e_i})`, which is 0 when `r` exceeds `Ω(n)`.
+- **Recurrences.** The running sum of the k-bonacci fast path when every coefficient is 1, and the sum of the products of the coefficients and the window otherwise.
+- **Decimal levels.** The marking loops of the Python functions, with one flag per numerator and the products `a · c` in 128-bit integers.
+
+### Refusals
+
+A factory or a method raises `ValueError`, `OverflowError`, `TypeError` or `MemoryError`, and `ceexp` runs the Python code instead, in these cases:
+
+1. **Outside the domain.** `k` outside 2 to 63, a zero `coprime_to` or `max_exp`, empty `coeffs` or `init` of another length, a level `k` below 1 (below 2 for the uncovered numerators), or `base < 2`. The public generators pass these only when Python rejects them too, and Python then raises its own error.
+2. **Range.** A limit, base or `coprime_to` outside 0 to `2^64 − 1`, `r` or `max_exp` outside 0 to `2^32 − 1`, an `include_one` that is not a `bool`, or an argument that is not an `int` (`OverflowError`, `TypeError`).
+3. **End of the machine integers.** A prime or k-almost-prime stream with no limit that would pass `2^64 − 1`, or a record stream whose score or next prime would (`MemoryError`). No run can reach these.
+4. **Size.** A record value or recurrence term above `MAX_BITS`, or a failed allocation (`MemoryError`).
+5. **A failed stream.** Every call after a refusal (`ValueError`).
+
+In each case the Python code then behaves exactly as it does without `ceexp-core`, its exception messages included.
+
+### What Stays in Python
+
+- The generator functions, their argument checks and error messages, the batch sizes, and the hand-over to Python after a refusal (`ceexp.generators._streams`).
+- `iter_multiplicative_records` with a custom score, `MultiplicativeRecord`, and the scores `divisor_count_from_exponents` and `tau_r_from_exponents`; `iter_primorials` takes its primes from the prime stream.
+- The linear recurrences and the calls below the smallest limits of the streams (Dispatch above), the polynomial, geometric, power, factorial and pattern generators, the filtering and mapping combinators, and the irrational expansions of `ceexp.generators.irrationals`.
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:
 
 1. **Rust unit tests** compare it with an independent oracle written in Rust: trial division, naive digit conversion, exact rational recomputation, brute force over small integers, or the defining inequalities of a result (`q·d ≤ n < (q+1)·d`, `r^k ≤ n < (r+1)^k`).
-2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py` and `tests/test_native_zeta.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
+2. **Differential tests** in `tests/test_native_kernels.py`, `tests/test_native_intervals.py`, `tests/test_native_transcendentals.py`, `tests/test_native_expansions.py`, `tests/test_native_algebraic.py`, `tests/test_native_zeta.py` and `tests/test_native_generators.py` compare the Rust kernel with the pure-Python reference under `force_stdlib()`, on fixed inputs, on Hypothesis inputs, and on SHA-256 digests of outputs with a million digits or more. The interval tests also run random chains of operations in lockstep and compare the exception type of every rejected argument.
 3. **Dispatch tests** in `tests/test_native_dispatch.py` check which calls `ceexp` forwards, on both sides of every threshold, and that a refused call runs the Python code. Every forwarded call must return what Python returns and raise what Python raises, message included. They also compare `NLPReal` digits on random expression trees, and the terms and digests of expansion certificates.
 4. **Golden corpora:** `tests/test_api_golden.py` (every public name) and `tests/test_parity_golden.py` (large kernels) pass on every available backend.
 5. **Research verifiers** of P1–P17 and the JOSS scripts reproduce their manifests with `CEEXP_BACKEND=rust`.
@@ -710,7 +872,7 @@ A kernel is merged only when all of the following hold:
 | #257 (R3.1) | `expansions.py` (Engel, Pierce, Lüroth and CF word batches, Lehmer, Half-GCD), `oppenheim.py` | `expansions.rs` (the five certified expansions) and `oppenheim.rs` (both Oppenheim loops): contract version 5. The certificate digests of `certificate.py` stay in Python |
 | #258 (R3.2) | `algebraic.py`, `rootchains.py`, `experimental/rootchains.py`, `residue.py`, `laurent.py` | `residue.rs` (primality, factors, orders, Legendre symbols, concatenation residues), `rootchains.rs` (root carry chains, quadratic-unit maps), `laurent.rs` (series inverse and product, rational series) and `algebraic.rs` (pseudo-remainders, gcd, square-free parts, Sturm sequences, root isolation and bisection): contract version 6. The formal Laurent trees stay in Python |
 | #259 (R3.3) | `zeta.py` | `decimal.rs` (the `decimal` arithmetic that `ceexp.zeta` uses, with correctly rounded `ln` and `exp`) and `zeta.rs` (Bernoulli numbers by tangent numbers, powers, direct sums, Euler–Maclaurin attempts and the direct path): contract version 7 |
-| #260 (R4.1) | `generators/` | streaming generators (reusing `sieve.rs`) |
+| #260 (R4.1) | `generators/` | `generators.rs`: streams of primes (over `sieve.rs`), k-almost primes, records of τ and τ_r and linear recurrences, and the decimal levels: contract version 8. Recurrences are not forwarded |
 | #261 (R4.2) | `operators/` | positional and modular operators with `rayon` |
 | #262 (R5.1) | `analyzers/` | heavy analyzer kernels behind `ExperimentMatrix` |
 | #263 (R5.2) | all ported kernels | `proptest`, Hypothesis and differential fuzzing |
@@ -725,3 +887,5 @@ Code follows the standard mathematical terminology of `AGENTS.md` §1. When a ke
 Version 6 implements two of the author's objects, and each kernel carries the registry name of [`docs/terminology.md`](../terminology.md) in a `//` comment: `concatenation_residues` in `residue.rs` (#2, prime-concatenation residue) and `root_chain` in `rootchains.rs` (#5, interval-certified root remainder and carry chains, Models A and B). The rest of version 6 is classical: primality tests (Miller–Rabin, the strong Lucas test of Baillie–PSW), Pollard's rho, multiplicative orders and Legendre symbols, the five expansion maps applied to quadratic units, the inverse and product of formal power series, pseudo-remainders, polynomial gcd and square-free parts, Sturm sequences, bisection, and the simplest rational in an interval. The formal Laurent trees of `ceexp.laurent`, which certify the author's traps and duality (#8), stay in Python; the kernels run only their series arithmetic, so `laurent.rs` carries no name.
 
 Version 7 is classical: tangent and Bernoulli numbers, the Euler–Maclaurin formula for the Riemann zeta function, decimal arithmetic with directed and correct rounding, and Ziv's strategy for `ln` and `exp`. `decimal.rs` and `zeta.rs` carry no names.
+
+Version 8 implements no object of the registry. Three of its sequences carry a colloquial name of the author that the registry does not list, only the internal glossary (§12 of [`docs/plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md`](../plans/CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md)) and, for the first, the internal note of `ceexp.generators.rings`: the irreducibles of Z[1/b] and of the bounded decimal levels `D_k`, the highly composite numbers coprime to `b`, and the records of τ_2. At the author's request, their kernels (`PrimeStream` and `prime_stream`, `decimal_level_irreducibles`, `RecordStream` and `record_stream`) and their Python functions carry that name in a source comment (`//` and `#`), in the registry format. The rest is classical: segmented sieves, almost primes, the highly composite numbers themselves, and linear recurrences.

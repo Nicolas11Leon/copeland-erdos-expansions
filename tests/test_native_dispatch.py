@@ -1,4 +1,4 @@
-"""How ``ceexp`` forwards to the Rust kernels of contract version 7, and parity.
+"""How ``ceexp`` forwards to the Rust kernels of contract version 8, and parity.
 
 ``ceexp.compute.interval_ops`` forwards its multiplicative operations to ``ceexp-core``
 above measured operand sizes; ``ceexp.compute.decimal_predict`` forwards every
@@ -11,7 +11,9 @@ for the schemes built from 1, a, a - 1 and a + 1; with ``gmpy2`` installed, the
 residues of ``ceexp.residue``, the root chains of ``ceexp.experimental.rootchains``, the
 Laurent-series loops of ``ceexp.laurent`` and the polynomial kernels of
 ``ceexp.algebraic``; contract version 7 adds the Euler--Maclaurin attempts, the direct
-path and the Bernoulli numbers of ``ceexp.zeta``. These tests check which calls
+path and the Bernoulli numbers of ``ceexp.zeta``, and contract version 8 the streams of
+``ceexp.generators`` (primes, k-almost primes, records of tau and tau_r) and its decimal
+levels. These tests check which calls
 are forwarded, that every forwarded call returns what the pure-Python reference
 returns and raises what it raises (type and message), and that ``NLPReal`` gives the
 same digits with and without the Rust kernels. The reference always runs under
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import inspect
 import unittest
 from collections.abc import Callable, Collection
 from fractions import Fraction
@@ -43,6 +46,11 @@ from ceexp.compute import interval_ops as io
 from ceexp.compute import transcendentals as trans
 from ceexp.constant import first_primes
 from ceexp.experimental import rootchains as rc
+from ceexp.generators import _streams as gst
+from ceexp.generators import composite as gc
+from ceexp.generators import patterns as gpat
+from ceexp.generators import primes as gpr
+from ceexp.generators import rings as gr
 
 try:
     from hypothesis import given, settings, strategies as st
@@ -1058,6 +1066,266 @@ class TestContract7Dispatch(DispatchCase):
             (Fraction(81, 2), 60),
         ):
             self.check(_zeta_endpoints, s, digits)
+
+
+# -- contract version 8: streaming generators ---------------------------------------
+
+
+CONTRACT8_KERNELS = frozenset(
+    {
+        "prime_stream",
+        "almost_prime_stream",
+        "record_stream",
+        "decimal_level_irreducibles",
+        "decimal_cross_level_uncovered",
+    }
+)
+
+
+def _take(make: Callable[[], Any], count: int) -> list[Any]:
+    """The first ``count`` items of the generator ``make()``."""
+    return gpat.take(make(), count)
+
+
+class _FailingStream:
+    """A native stream whose ``fail_at``-th method call raises ``MemoryError``."""
+
+    def __init__(self, stream: Any, fail_at: int) -> None:
+        self._stream = stream
+        self._fail_at = fail_at
+        self._calls = 0
+
+    def _count(self) -> None:
+        self._calls += 1
+        if self._calls == self._fail_at:
+            raise MemoryError("refused midway")
+
+    def next_batch(self, count: int) -> list[int]:
+        self._count()
+        result: list[int] = self._stream.next_batch(count)
+        return result
+
+    def next_record(self) -> Any:
+        self._count()
+        return self._stream.next_record()
+
+
+class _FailingStreams:
+    """The native module, with streams that fail at their ``fail_at``-th call."""
+
+    def __init__(self, module: Any, fail_at: int) -> None:
+        self._module = module
+        self._fail_at = fail_at
+
+    def __getattr__(self, name: str) -> Any:
+        target = getattr(self._module, name)
+        if not name.endswith("_stream"):
+            return target
+
+        def make(*args: Any) -> _FailingStream:
+            return _FailingStream(target(*args), self._fail_at)
+
+        return make
+
+
+# Calls of the public generators and the kernels they forward to under the rust backend.
+GENERATOR_CASES: list[tuple[str, Callable[[], Any], list[str]]] = [
+    ("primes", lambda: _take(gpr.iter_primes, 1_000), ["prime_stream"]),
+    ("primes <= 10^4", lambda: list(gpr.iter_primes(limit=10_000)), ["prime_stream"]),
+    ("primes, segment 64", lambda: list(gpr.iter_primes(limit=5_000, segment_size=64)), ["prime_stream"]),
+    ("3-almost primes", lambda: _take(lambda: gpr.iter_k_almost_primes(3), 500), ["almost_prime_stream"]),
+    ("4-almost primes <= 10^4", lambda: list(gpr.iter_k_almost_primes(4, limit=10_000)), ["almost_prime_stream"]),
+    ("semiprimes <= 10^4", lambda: list(gpr.iter_semiprimes(limit=10_000)), ["almost_prime_stream"]),
+    ("Z[1/10] primes", lambda: _take(gr.iter_z_inv_b_primes, 500), ["prime_stream"]),
+    ("Z[1/6] semiprimes", lambda: _take(lambda: gr.iter_z_inv_b_semiprimes(6), 500), ["almost_prime_stream"]),
+    ("hcns", lambda: _take(gc.iter_hcns, 60), ["record_stream"]),
+    ("hcns <= 10^12", lambda: list(gc.iter_hcns(limit=10**12, include_one=False)), ["record_stream"]),
+    ("Z[1/10] hcns", lambda: _take(gc.iter_coprime_hcns, 40), ["record_stream"]),
+    ("tau_3 records", lambda: _take(lambda: gc.iter_tau_r_records(3), 30), ["record_stream"]),
+    ("tau_2 records, Z[1/10]", lambda: _take(lambda: gc.iter_tau_r_records(2, coprime_to=10), 30), ["record_stream"]),
+    ("D_3 irreducibles", lambda: gr.decimal_level_irreducibles(3), ["decimal_level_irreducibles"]),
+    ("D_4 uncovered", lambda: gr.decimal_cross_level_uncovered(4), ["decimal_cross_level_uncovered"]),
+    # k = 1 is the prime stream; primorials take their primes from iter_primes.
+    ("1-almost primes", lambda: _take(lambda: gpr.iter_k_almost_primes(1), 100), ["prime_stream"]),
+    ("primorials", lambda: _take(gpr.iter_primorials, 20), ["prime_stream"]),
+    # A custom score runs in Python, on the prime stream.
+    (
+        "records of a custom score",
+        lambda: _take(lambda: gc.iter_multiplicative_records(lambda e: len(e) + sum(e)), 20),
+        ["prime_stream"],
+    ),
+    # Linear recurrences stay in Python: converting each term costs more than the sum.
+    ("k-bonacci", lambda: _take(lambda: gpat.iter_kbonacci(3), 300), []),
+    ("Pell", lambda: _take(lambda: gpat.iter_linear_recurrence((2, 1), (0, 1)), 300), []),
+    # Below the smallest limits of the streams Python returns sooner than a stream.
+    ("primes <= 1", lambda: list(gpr.iter_primes(limit=1)), []),
+    ("primes <= 2", lambda: list(gpr.iter_primes(limit=2)), []),
+    ("Z[1/3] primes <= 2", lambda: list(gr.iter_z_inv_b_primes(3, limit=2)), []),
+    ("semiprimes <= 3", lambda: list(gpr.iter_semiprimes(limit=3)), []),
+    ("semiprimes <= 5", lambda: list(gpr.iter_semiprimes(limit=5)), []),
+    ("Z[1/7] semiprimes <= 5", lambda: list(gr.iter_z_inv_b_semiprimes(7, limit=5)), []),
+    ("5-almost primes <= 31", lambda: list(gpr.iter_k_almost_primes(5, limit=31)), []),
+]
+
+def _protocol(make: Callable[[], Any]) -> list[Any]:
+    """What ``send``, ``close`` and ``throw`` do to the generator ``make()``."""
+    gen = make()
+    out: list[Any] = [inspect.isgenerator(gen), next(gen), gen.send(None), gen.send(5), next(gen)]
+    gen.close()
+    out.append(next(gen, "closed"))
+    gen = make()
+    next(gen)
+    try:
+        gen.throw(KeyError("thrown"))
+    except KeyError as exc:
+        out.append(repr(exc))
+    out.append(next(gen, "ended"))
+    return out
+
+
+# The smallest limits at which a public generator takes its terms from a stream:
+# (kernel, call of the generator up to a limit, smallest limit).
+STREAM_LIMIT_CASES: list[tuple[str, Callable[[int], list[int]], int]] = [
+    ("prime_stream", lambda n: list(gpr.iter_primes(limit=n)), gst.PRIME_STREAM_MIN_LIMIT),
+    ("prime_stream", lambda n: list(gr.iter_z_inv_b_primes(3, limit=n)), gst.PRIME_STREAM_MIN_LIMIT),
+    ("almost_prime_stream", lambda n: list(gpr.iter_semiprimes(limit=n)), gst.SEMIPRIME_STREAM_MIN_LIMIT),
+    (
+        "almost_prime_stream",
+        lambda n: list(gr.iter_z_inv_b_semiprimes(7, limit=n)),
+        gst.SEMIPRIME_STREAM_MIN_LIMIT,
+    ),
+    # The other k-almost primes start at their first term, 2**k.
+    ("almost_prime_stream", lambda n: list(gpr.iter_k_almost_primes(2, limit=n)), 4),
+    ("almost_prime_stream", lambda n: list(gpr.iter_k_almost_primes(5, limit=n)), 32),
+]
+
+
+@RUST_ONLY
+class TestContract8Dispatch(DispatchCase):
+    def test_generators_forward(self) -> None:
+        for name, fn, kernels in GENERATOR_CASES:
+            self.assertEqual(self.check(fn), kernels, name)
+
+    def test_generators_keep_the_generator_protocol(self) -> None:
+        # A value sent into a forwarded generator is ignored, as by the Python generators.
+        # (With a limit up to 2 * segment_size, the Python iter_primes delegates to a list,
+        # which rejects sent values; the stream path then ignores them.)
+        makers: list[Callable[[], Any]] = [
+            gpr.iter_primes,
+            lambda: gpr.iter_primes(limit=10**6),
+            lambda: gpr.iter_k_almost_primes(3),
+            gpr.iter_semiprimes,
+            lambda: gpr.iter_semiprimes(limit=10**4),
+            gpr.iter_primorials,
+            lambda: gr.iter_z_inv_b_primes(10, limit=100),
+            lambda: gr.iter_z_inv_b_semiprimes(10),
+            gc.iter_hcns,
+            lambda: gc.iter_tau_r_records(2),
+        ]
+        for make in makers:
+            with _backend.force_stdlib():
+                expected = _protocol(make)
+            with _backend.force_backend("rust"):
+                self.assertEqual(_protocol(make), expected)
+                # A stream refused at its first call hands over to the Python generator.
+                failing = _FailingStreams(_backend.native(), 1)
+                with mock.patch.object(_backend, "native", return_value=failing):
+                    self.assertEqual(_protocol(make), expected)
+
+    def test_streams_start_at_their_smallest_limits(self) -> None:
+        for kernel, run, smallest in STREAM_LIMIT_CASES:
+            self.assertEqual(self.check(run, smallest - 1), [], f"{kernel} below {smallest}")
+            for limit in (smallest, smallest + 1):
+                self.assertEqual(self.check(run, limit), [kernel], f"{kernel} at {limit}")
+
+    def test_auto_forwards_at_every_size(self) -> None:
+        # No gmpy2 threshold: the generators do not use gmpy2, so auto takes a stream
+        # wherever the rust backend does.
+        for name, fn, kernels in GENERATOR_CASES:
+            self.assertEqual(_calls_under("auto", fn), kernels, name)
+            if _backend.HAS_GMPY2:
+                self.assertEqual(_calls_under("gmpy2", fn), [], f"{name} on gmpy2")
+
+    def test_arguments_outside_the_streams_run_in_python(self) -> None:
+        cases: list[tuple[str, Callable[[], Any], list[str]]] = [
+            # Limits and bases past 2**64 - 1, other types and invalid segment sizes. (The
+            # Python sieve of iter_primes first lists the primes up to the square root of
+            # its limit, so a limit past 2**64 is out of reach for the reference.)
+            ("semiprimes, limit 2**64", lambda: _take(lambda: gpr.iter_semiprimes(limit=2**64), 50), []),
+            (
+                "3-almost primes, limit 2**70",
+                lambda: _take(lambda: gpr.iter_k_almost_primes(3, limit=2**70), 50),
+                [],
+            ),
+            ("primes, float limit", lambda: list(gpr.iter_primes(limit=10.5)), []),
+            ("primes, segment 63", lambda: _take(lambda: gpr.iter_primes(segment_size=63), 5), []),
+            ("primes <= 1, segment 1", lambda: list(gpr.iter_primes(limit=1, segment_size=1)), []),
+            ("semiprimes, negative limit", lambda: list(gpr.iter_semiprimes(limit=-5)), []),
+            ("2-almost primes, segment 0", lambda: _take(lambda: gpr.iter_k_almost_primes(2, segment_size=0), 5), []),
+            ("64-almost primes <= 100", lambda: list(gpr.iter_k_almost_primes(64, limit=100)), []),
+            ("0-almost primes", lambda: _take(lambda: gpr.iter_k_almost_primes(0), 5), []),
+            ("Z[1/1] primes", lambda: _take(lambda: gr.iter_z_inv_b_primes(1), 3), []),
+            ("Z[1/2**64] primes", lambda: _take(lambda: gr.iter_z_inv_b_primes(2**64), 20), ["prime_stream"]),
+            ("Z[1/2**64] semiprimes", lambda: _take(lambda: gr.iter_z_inv_b_semiprimes(2**64), 20), ["almost_prime_stream"]),
+            ("tau_0 records", lambda: _take(lambda: gc.iter_tau_r_records(0), 3), []),
+            ("D_0 irreducibles", lambda: gr.decimal_level_irreducibles(0), ["decimal_level_irreducibles!"]),
+            ("D_2 in base 1", lambda: gr.decimal_level_irreducibles(2, base=1), ["decimal_level_irreducibles!"]),
+            ("D_1 uncovered", lambda: gr.decimal_cross_level_uncovered(1), ["decimal_cross_level_uncovered!"]),
+            # Refused by the record stream, then run in Python on the prime stream.
+            ("Z[1/0] hcns", lambda: _take(lambda: gc.iter_coprime_hcns(0), 3), ["record_stream!"]),
+            (
+                "Z[1/(2**64 + 1)] hcns",
+                lambda: _take(lambda: gc.iter_coprime_hcns(2**64 + 1), 10),
+                ["record_stream!", "prime_stream"],
+            ),
+            ("hcns, float limit", lambda: list(gc.iter_hcns(limit=1e6)), ["record_stream!", "prime_stream"]),
+            ("hcns, include_one=1", lambda: _take(lambda: gc.iter_hcns(include_one=1), 10), ["record_stream!", "prime_stream"]),
+        ]
+        for name, fn, kernels in cases:
+            calls, _ = self.compare(fn)
+            self.assertEqual(calls, kernels, name)
+
+    def test_refusing_kernels_leave_the_python_result(self) -> None:
+        for name, fn, _ in GENERATOR_CASES:
+            with _backend.force_stdlib():
+                expected = _outcome(fn)
+            with _backend.force_backend("rust"):
+                refusing = _Refusing(_backend.native(), CONTRACT8_KERNELS)
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    got = _outcome(fn)
+            self.assertEqual(got, expected, name)
+
+    def test_streams_that_fail_midway_hand_over_to_python(self) -> None:
+        # The Python generator yields the terms after those the stream already gave.
+        for fail_at in (1, 2, 3, 7):
+            for name, fn, _ in GENERATOR_CASES:
+                with _backend.force_stdlib():
+                    expected = _outcome(fn)
+                with _backend.force_backend("rust"):
+                    failing = _FailingStreams(_backend.native(), fail_at)
+                    with mock.patch.object(_backend, "native", return_value=failing):
+                        got = _outcome(fn)
+                self.assertEqual(got, expected, f"{name}, failing at call {fail_at}")
+
+    def test_generators_stay_lazy(self) -> None:
+        # Nothing runs, and nothing is checked, before the first item is asked for.
+        with _backend.force_backend("rust"):
+            recorder = _Recorder(_backend.native())
+            with mock.patch.object(_backend, "native", return_value=recorder):
+                pending = [
+                    gpr.iter_primes(segment_size=1),
+                    gpr.iter_k_almost_primes(0),
+                    gr.iter_z_inv_b_primes(1),
+                    gc.iter_tau_r_records(0),
+                    gpr.iter_semiprimes(),
+                    gc.iter_hcns(),
+                ]
+                self.assertEqual(recorder.calls, [])
+                for gen in pending[:4]:
+                    with self.assertRaises(ValueError):
+                        next(gen)
+                self.assertEqual((next(pending[4]), next(pending[5])), (4, 1))
+            self.assertEqual(recorder.calls, ["almost_prime_stream", "record_stream"])
 
 
 if HAS_HYPOTHESIS:

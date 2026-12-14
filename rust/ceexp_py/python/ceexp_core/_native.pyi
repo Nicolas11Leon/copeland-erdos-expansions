@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 7)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 8)."""
 
 from typing import TypeAlias
 
@@ -148,3 +148,37 @@ def zeta_euler_maclaurin(
     s: RationalTuple, digits: int, n_cut: int, m_limit: int, prec: int, /
 ) -> tuple[int, str, str]: ...
 def decimal_operation(op: str, a: str, b: str, prec: int, rounding: str, /) -> str: ...
+
+# Contract version 8: streaming generators (ceexp.generators). A stream hands out the
+# terms of one sequence; next_batch returns fewer than count terms only once the stream
+# has ended, and after a method raises, every later call raises ValueError.
+class PrimeStream:
+    def next_batch(self, count: int, /) -> list[int]: ...
+
+class AlmostPrimeStream:
+    def next_batch(self, count: int, /) -> list[int]: ...
+
+class RecordStream:
+    # (value, score, exponents, primes), or None once the stream has ended.
+    def next_record(self) -> tuple[int, int, list[int], list[int]] | None: ...
+
+class RecurrenceStream:
+    def next_batch(self, count: int, /) -> list[int]: ...
+
+def prime_stream(limit: int | None, coprime_to: int | None, /) -> PrimeStream: ...
+def almost_prime_stream(
+    k: int, limit: int | None, coprime_to: int | None, /
+) -> AlmostPrimeStream: ...
+def record_stream(
+    r: int | None,
+    limit: int | None,
+    max_exp: int | None,
+    coprime_to: int | None,
+    include_one: bool,
+    /,
+) -> RecordStream: ...
+def recurrence_stream(
+    coeffs: list[int] | tuple[int, ...], init: list[int] | tuple[int, ...], /
+) -> RecurrenceStream: ...
+def decimal_level_irreducibles(k: int, base: int, /) -> list[int]: ...
+def decimal_cross_level_uncovered(k: int, base: int, /) -> list[int]: ...

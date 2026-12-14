@@ -18,6 +18,7 @@ pub mod decimal_predict;
 pub mod digits;
 pub mod exact_interval;
 pub mod expansions;
+pub mod generators;
 pub mod laurent;
 pub mod oppenheim;
 pub mod residue;

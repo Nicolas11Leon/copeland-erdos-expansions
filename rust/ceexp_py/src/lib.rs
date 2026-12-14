@@ -1,16 +1,18 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 7 (see `docs/native/contract.md`). Every function is positional
-//! only and releases the GIL while its kernel runs. Kernel errors become Python
-//! exceptions: allocation failures and integers above the size limit `MemoryError`,
-//! out-of-domain arguments `ValueError`, divisions by zero `ZeroDivisionError`.
+//! Contract version 8 (see `docs/native/contract.md`). Every function is positional
+//! only and releases the GIL while its kernel runs; so do the methods of the stream
+//! objects of version 8, each of which keeps its state behind a lock. Kernel errors
+//! become Python exceptions: allocation failures and integers above the size limit
+//! `MemoryError`, out-of-domain arguments `ValueError`, divisions by zero
+//! `ZeroDivisionError`.
 //!
 //! `ceexp` checks every argument before it calls the prime and digit kernels. The
 //! interval, decimal-prediction and transcendental functions check their own
 //! arguments, in the order and with the exception types of their Python twins. The
-//! expansion kernels and the residue, root-chain, Laurent-series and polynomial kernels
-//! refuse, with `ValueError`, every argument outside the domain on which they are known
-//! to agree with Python. When a kernel raises, `ceexp` runs its
+//! expansion kernels, the residue, root-chain, Laurent-series and polynomial kernels and
+//! the generator streams refuse, with `ValueError`, every argument outside the domain
+//! on which they are known to agree with Python. When a kernel raises, `ceexp` runs its
 //! Python code instead, which returns the same value or raises the Python exception and
 //! message.
 #![deny(unsafe_code)]
@@ -23,16 +25,17 @@ use ceexp_core::exact_interval::{ExactInterval, Rational};
 use ceexp_core::expansions::{self, Expansion};
 use ceexp_core::oppenheim::{self, Factor, Scheme};
 use ceexp_core::{
-    KernelError, algebraic, constants, digits, laurent, residue, rootchains, sieve,
+    KernelError, algebraic, constants, digits, generators, laurent, residue, rootchains, sieve,
     transcendentals, zeta,
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyInt, PyString, PyTuple};
+use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 7;
+const CONTRACT_VERSION: u32 = 8;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -1361,6 +1364,160 @@ fn decimal_operation(
     .map_err(to_py_err)
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 8: streaming generators (ceexp.generators)
+// ---------------------------------------------------------------------------
+
+use generators::{FAILED_STREAM, Fused};
+
+/// Runs `step` on the stream behind `cell`. A stream that failed once, or whose lock a
+/// panic poisoned, refuses every later call with `ValueError`.
+fn step_stream<S, T>(
+    cell: &Mutex<Fused<S>>,
+    step: impl FnOnce(&mut S) -> Result<T, KernelError>,
+) -> Result<T, KernelError> {
+    cell.lock().map_err(|_| FAILED_STREAM)?.step(step)
+}
+
+/// The primes in increasing order, a batch at a time (see `prime_stream`).
+#[pyclass(frozen, name = "PrimeStream", module = "ceexp_core._native")]
+struct PyPrimeStream(Mutex<Fused<generators::PrimeStream>>);
+
+#[pymethods]
+impl PyPrimeStream {
+    /// Up to `count` further primes, fewer only once the stream has ended.
+    #[pyo3(signature = (count, /))]
+    fn next_batch(&self, py: Python<'_>, count: usize) -> PyResult<Vec<u64>> {
+        py.detach(|| step_stream(&self.0, |stream| stream.next_batch(count)))
+            .map_err(to_py_err)
+    }
+}
+
+/// The primes `p <= limit` (every prime when `limit` is None) that do not divide
+/// `coprime_to` (when given), as `iter_primes` and `iter_z_inv_b_primes`.
+//
+// The primes coprime to b are the irreducibles of Z[1/b] (primos nicolianos, for b = 10).
+#[pyfunction]
+#[pyo3(signature = (limit, coprime_to, /))]
+fn prime_stream(limit: Option<u64>, coprime_to: Option<u64>) -> PyResult<PyPrimeStream> {
+    generators::PrimeStream::new(limit, coprime_to)
+        .map(|stream| PyPrimeStream(Mutex::new(Fused::new(stream))))
+        .map_err(to_py_err)
+}
+
+/// The k-almost primes in increasing order, a batch at a time (see `almost_prime_stream`).
+#[pyclass(frozen, name = "AlmostPrimeStream", module = "ceexp_core._native")]
+struct PyAlmostPrimeStream(Mutex<Fused<generators::AlmostPrimeStream>>);
+
+#[pymethods]
+impl PyAlmostPrimeStream {
+    /// Up to `count` further terms, fewer only once the stream has ended.
+    #[pyo3(signature = (count, /))]
+    fn next_batch(&self, py: Python<'_>, count: usize) -> PyResult<Vec<u64>> {
+        py.detach(|| step_stream(&self.0, |stream| stream.next_batch(count)))
+            .map_err(to_py_err)
+    }
+}
+
+/// The integers `2^k <= n <= limit` with exactly `k` prime factors counted with
+/// multiplicity (`2 <= k <= 63`), coprime to `coprime_to` when given, as
+/// `iter_k_almost_primes`, `iter_semiprimes` and `iter_z_inv_b_semiprimes`.
+#[pyfunction]
+#[pyo3(signature = (k, limit, coprime_to, /))]
+fn almost_prime_stream(
+    k: u32,
+    limit: Option<u64>,
+    coprime_to: Option<u64>,
+) -> PyResult<PyAlmostPrimeStream> {
+    generators::AlmostPrimeStream::new(k, limit, coprime_to)
+        .map(|stream| PyAlmostPrimeStream(Mutex::new(Fused::new(stream))))
+        .map_err(to_py_err)
+}
+
+/// The strict records of a multiplicative score, one at a time (see `record_stream`).
+#[pyclass(frozen, name = "RecordStream", module = "ceexp_core._native")]
+struct PyRecordStream(Mutex<Fused<generators::RecordStream>>);
+
+type RecordTuple = (BigInt, u64, Vec<u32>, Vec<u64>);
+
+#[pymethods]
+impl PyRecordStream {
+    /// The next record `(value, score, exponents, primes)`, or None once the stream has
+    /// ended.
+    fn next_record(&self, py: Python<'_>) -> PyResult<Option<RecordTuple>> {
+        py.detach(|| step_stream(&self.0, |stream| stream.next_record()))
+            .map(|record| record.map(|r| (BigInt(r.value), r.score, r.exponents, r.primes)))
+            .map_err(to_py_err)
+    }
+}
+
+/// The strict records of `tau` (`r` None) or of `tau_r` in increasing order, as
+/// `iter_hcns`, `iter_coprime_hcns` and `iter_tau_r_records`.
+//
+// The records of tau coprime to b are the coprime-to-b highly composite numbers
+// (antiprimos decimales, for b = 10), and the records of tau_2 the highly
+// semiprime-divisible numbers (antisemiprimos).
+#[pyfunction]
+#[pyo3(signature = (r, limit, max_exp, coprime_to, include_one, /))]
+fn record_stream(
+    r: Option<u32>,
+    limit: Option<BigInt>,
+    max_exp: Option<u32>,
+    coprime_to: Option<u64>,
+    include_one: bool,
+) -> PyResult<PyRecordStream> {
+    let score = r.map_or(generators::Score::Divisors, generators::Score::TauR);
+    generators::RecordStream::new(score, limit.map(|l| l.0), max_exp, coprime_to, include_one)
+        .map(|stream| PyRecordStream(Mutex::new(Fused::new(stream))))
+        .map_err(to_py_err)
+}
+
+/// The terms of a linear recurrence after its initial values (see `recurrence_stream`).
+#[pyclass(frozen, name = "RecurrenceStream", module = "ceexp_core._native")]
+struct PyRecurrenceStream(Mutex<Fused<generators::RecurrenceStream>>);
+
+#[pymethods]
+impl PyRecurrenceStream {
+    /// The next `count` terms.
+    #[pyo3(signature = (count, /))]
+    fn next_batch(&self, py: Python<'_>, count: usize) -> PyResult<Vec<BigInt>> {
+        py.detach(|| step_stream(&self.0, |stream| stream.next_batch(count)))
+            .map(|terms| terms.into_iter().map(BigInt).collect())
+            .map_err(to_py_err)
+    }
+}
+
+/// The terms after `init` of `a_n = sum_i coeffs[i-1] a_{n-i}`, as
+/// `iter_linear_recurrence` and `iter_kbonacci`.
+#[pyfunction]
+#[pyo3(signature = (coeffs, init, /))]
+fn recurrence_stream(coeffs: Vec<BigInt>, init: Vec<BigInt>) -> PyResult<PyRecurrenceStream> {
+    generators::RecurrenceStream::new(
+        coeffs.into_iter().map(|c| c.0).collect(),
+        init.into_iter().map(|v| v.0).collect(),
+    )
+    .map(|stream| PyRecurrenceStream(Mutex::new(Fused::new(stream))))
+    .map_err(to_py_err)
+}
+
+/// The numerators `m` in `[1, base^k - 1]` irreducible in `D_k x D_k`.
+//
+// Irreducibles of the bounded decimal level D_k (primos nicolianos, for base 10).
+#[pyfunction]
+#[pyo3(signature = (k, base, /))]
+fn decimal_level_irreducibles(py: Python<'_>, k: u32, base: u64) -> PyResult<Vec<u64>> {
+    py.detach(|| generators::decimal_level_irreducibles(k, base))
+        .map_err(to_py_err)
+}
+
+/// The numerators `m` in `[1, base^k - 1]` that no product of `D_i x D_(k-i)` reaches.
+#[pyfunction]
+#[pyo3(signature = (k, base, /))]
+fn decimal_cross_level_uncovered(py: Python<'_>, k: u32, base: u64) -> PyResult<Vec<u64>> {
+    py.detach(|| generators::decimal_cross_level_uncovered(k, base))
+        .map_err(to_py_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -1451,5 +1608,15 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(zeta_direct_path, m)?)?;
     m.add_function(wrap_pyfunction!(zeta_euler_maclaurin, m)?)?;
     m.add_function(wrap_pyfunction!(decimal_operation, m)?)?;
+    m.add_class::<PyPrimeStream>()?;
+    m.add_class::<PyAlmostPrimeStream>()?;
+    m.add_class::<PyRecordStream>()?;
+    m.add_class::<PyRecurrenceStream>()?;
+    m.add_function(wrap_pyfunction!(prime_stream, m)?)?;
+    m.add_function(wrap_pyfunction!(almost_prime_stream, m)?)?;
+    m.add_function(wrap_pyfunction!(record_stream, m)?)?;
+    m.add_function(wrap_pyfunction!(recurrence_stream, m)?)?;
+    m.add_function(wrap_pyfunction!(decimal_level_irreducibles, m)?)?;
+    m.add_function(wrap_pyfunction!(decimal_cross_level_uncovered, m)?)?;
     Ok(())
 }

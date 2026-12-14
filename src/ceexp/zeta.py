@@ -76,7 +76,7 @@ _TANGENT_COLUMN: list[int] = []
 # Integers above this size reach Decimal through their decimal string (see _decimal_from_int).
 _DECIMAL_DIRECT_MAX_BITS = 2048
 
-# The Rust kernels of ceexp-core (contract version 7) run one Euler--Maclaurin attempt
+# The Rust kernels of ceexp-core (contract version 8) run one Euler--Maclaurin attempt
 # (_euler_maclaurin_zeta_once, with the direct sum and the powers it needs), the direct
 # path of decimal_zeta_interval for moderately large s and the Bernoulli numbers of this
 # module when the Rust backend is active. They repeat the Decimal operations of this module

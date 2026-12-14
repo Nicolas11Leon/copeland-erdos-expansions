@@ -24,14 +24,22 @@ quadratic-unit expansions of ``ceexp.experimental.rootchains``, the Laurent-seri
 coefficient loops of ``ceexp.laurent`` and the polynomial arithmetic, Sturm sequences,
 root isolation and bisection of ``ceexp.algebraic``. Contract version 7 adds the
 Riemann zeta enclosures of ``ceexp.zeta`` (one Euler--Maclaurin attempt, the direct path
-and the Bernoulli numbers, with decimals as ``[-]<digits>E<exponent>`` strings); see
-``docs/native/contract.md``.
+and the Bernoulli numbers, with decimals as ``[-]<digits>E<exponent>`` strings).
+Contract version 8 adds the streams of ``ceexp.generators``: objects that hand out the
+primes, the k-almost primes, the records of tau and tau_r and the terms of linear
+recurrences a batch at a time, and the decimal levels of ``ceexp.generators.rings``;
+see ``docs/native/contract.md``.
 """
 
 from ._native import (
+    AlmostPrimeStream,
     CONTRACT_VERSION,
     MAX_BITS,
+    PrimeStream,
+    RecordStream,
+    RecurrenceStream,
     __version__,
+    almost_prime_stream,
     atan_interval,
     certify_greedy_interval,
     certify_rec,
@@ -44,6 +52,8 @@ from ._native import (
     cylinder_engel,
     cylinder_luroth,
     cylinder_pierce,
+    decimal_cross_level_uncovered,
+    decimal_level_irreducibles,
     decimal_operation,
     div_ceil,
     div_floor,
@@ -99,9 +109,12 @@ from ._native import (
     pow_real_interval,
     predict_decimal,
     prime_factors,
+    prime_stream,
     primes_up_to,
     quad_unit_map,
     rational_series,
+    record_stream,
+    recurrence_stream,
     root_bisect,
     root_chain,
     rshift_ceil,
@@ -120,9 +133,14 @@ from ._native import (
 )
 
 __all__ = [
+    "AlmostPrimeStream",
     "CONTRACT_VERSION",
     "MAX_BITS",
+    "PrimeStream",
+    "RecordStream",
+    "RecurrenceStream",
     "__version__",
+    "almost_prime_stream",
     "atan_interval",
     "certify_greedy_interval",
     "certify_rec",
@@ -135,6 +153,8 @@ __all__ = [
     "cylinder_engel",
     "cylinder_luroth",
     "cylinder_pierce",
+    "decimal_cross_level_uncovered",
+    "decimal_level_irreducibles",
     "decimal_operation",
     "div_ceil",
     "div_floor",
@@ -190,9 +210,12 @@ __all__ = [
     "pow_real_interval",
     "predict_decimal",
     "prime_factors",
+    "prime_stream",
     "primes_up_to",
     "quad_unit_map",
     "rational_series",
+    "record_stream",
+    "recurrence_stream",
     "root_bisect",
     "root_chain",
     "rshift_ceil",
