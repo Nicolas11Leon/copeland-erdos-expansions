@@ -30,7 +30,7 @@ Four constraints frame the choice:
 8. **Each path is tested where it can run** (CI jobs `asm-levels`, `sde`, `miri`, `platforms` and `rigor`, from #292).
    - Property tests compare every level available on the machine with the scalar mirror.
    - Miri runs the scalar mirror and the dispatch with the feature `asm` off.
-   - In CI, the x86_64 tests run once per level of `CEEXP_ASM_MODE`, and once under `qemu-x86_64 -cpu qemu64`, a CPU with none of the extensions, where any stray instruction raises `SIGILL`.
+   - In CI, the x86_64 tests run once per level of `CEEXP_ASM_MODE`, and once under `qemu-x86_64 -cpu qemu64`, a CPU with none of the extensions, where any stray instruction raises `SIGILL`. Those binaries link musl statically (`x86_64-unknown-linux-musl`), because a glibc built for x86-64-v3, as on Ubuntu's `amd64v3` archive, would raise it first.
    - The AVX-512 IFMA and SHA-NI paths run under Intel SDE (a CI job, and locally), on an emulated Ice Lake server and Sapphire Rapids. `scripts/sde_run.sh` retries only the start-up failures of Pin, which happen before the program runs.
    - The aarch64 paths run on the `linux-aarch64` and `macos-arm64` runners, and locally under `qemu-aarch64`.
    - #308 adds AddressSanitizer and fuzzing of every path against the mirror.

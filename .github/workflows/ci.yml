@@ -233,18 +233,23 @@ jobs:
             CEEXP_ASM_MODE=$mode cargo run -q -p ceexp_asm --release --locked --example cpu_report
             CEEXP_ASM_MODE=$mode cargo test -p ceexp_asm -p ceexp_core --release --locked
           done
-      - name: Install QEMU user-mode emulation
+      - name: Install QEMU user-mode emulation and the musl target
         run: |
           sudo apt-get update
           sudo apt-get install -y qemu-user
+          rustup target add x86_64-unknown-linux-musl
       - name: Tests on CPUs emulated by QEMU
         working-directory: rust
+        # The glibc of the runner comes from Ubuntu's amd64v3 archive and executes
+        # x86-64-v3 instructions, which qemu64 lacks. The emulated binaries link musl
+        # statically instead, built for the x86-64 baseline, so the only instructions past
+        # it are those of the kernels that the dispatch chooses.
         run: |
           for cpu in qemu64 Haswell-noTSX Broadwell-noTSX; do
             echo "=== qemu-x86_64 -cpu $cpu"
-            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="qemu-x86_64 -cpu $cpu"
-            cargo run -q -p ceexp_asm --release --locked --example cpu_report
-            cargo test -p ceexp_asm -p ceexp_core --release --locked
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="qemu-x86_64 -cpu $cpu"
+            cargo run -q -p ceexp_asm --release --locked --target x86_64-unknown-linux-musl --example cpu_report
+            cargo test -p ceexp_asm -p ceexp_core --release --locked --target x86_64-unknown-linux-musl
           done
 
   sde:
