@@ -13,7 +13,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - `miri` runs `ceexp_asm` without the feature `asm` under Miri, and `msrv` builds `ceexp_asm` and `ceexp_core` with Rust 1.85.
   - `rust/ceexp_asm/tests/parity.rs` checks every version of every kernel against the scalar mirror with `proptest`, at every level that the CPU has; the job `rigor` runs it with 4096 cases.
 
-### Algorithmic wins without assembly (E0.5: #305, #312, #313)
+### Algorithmic wins without assembly (E0.5: #305, #312, #313, #314)
 - **Radical sieve (#305):**
   - `rad_batch`, behind `rad_window` (`rad_sequence`) and the radicals of `detect_patterns`, now sieves a dense batch instead of factoring each value. A batch is dense when:
     - it has at least 64 values;
@@ -36,6 +36,11 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - Each segment of 32 KiB starts as the integers prime to 7, 11, ..., 31, copied from three periods computed at compile time. Each prime from 37 on crosses off 8 multiples per turn of the wheel, at offsets fixed for that prime, with masks known at compile time and no bounds checks. The primes come out through `trailing_zeros` and a table of 64 offsets, and the primes up to 31 from a table: a stream allocates no segment until it passes 31.
   - Kernel time of `primes_up_to(10^8)` on the i5-10300H: 0.145 s → 0.034 s (4.23×), with the same fingerprint. About 0.021 s of it is writing the 46 MB of the list to new pages, as before.
   - Against a copy of the 3.0.1 code in the same process, `primes_up_to` is 3.8 to 12.7 times faster at every limit measured, from 2 to `3·10^8`, and a stream of 1 to `10^7` primes 1.8 to 6,870 times faster at every segment size measured. The primes and their order are unchanged; contract version 10 is unchanged.
+- **Bernoulli numbers (#314):**
+  - The table of `B_{2k}` behind `zeta_interval`, `decimal_zeta_interval` and the exact values `zeta(-n)` keeps the column of the tangent-number recurrence divided by factorials, `U(j, k) = T(j, k)/(j − k)!`. Its recurrence, `U(j, k) = U(j − 1, k) + (j − k + 1)(j − k + 2) U(j, k − 1)`, takes one product by a word per limb instead of two, and 29% fewer limbs up to `k = 1,800`; `U(j, j)` is the tangent number `T_j` itself.
+  - `B_{2j} = ±2j T_j / (4^j (4^j − 1))` loses its powers of 2 by a shift and the rest by a gcd with `4^j − 1`, half the size of the old divisor. The tangent number passes to `Int` from its limbs, without the detour through bytes.
+  - Kernel time of `zeta_em_cold` (`zeta_interval(3, digits=3000)` from an empty table) on the i5-10300H: 1.846 s → 1.442 s (1.28×), with the same fingerprint. The table alone, up to `k = 1,800`: 0.882 s → 0.495 s (1.78×). `zeta_em_warm` keeps its time.
+  - The Bernoulli numbers are those of 3.0.1 up to `B_8192`, and those of `_ensure_bernoulli_even` up to `k = 4,096`. Contract version 10 is unchanged.
 
 ## 3.0.1 (2026-12-14)
 

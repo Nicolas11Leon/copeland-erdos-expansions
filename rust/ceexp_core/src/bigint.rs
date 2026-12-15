@@ -308,6 +308,21 @@ impl Int {
         Int(IBig::from_parts(sign, m))
     }
 
+    /// The nonnegative integer whose little-endian 64-bit limbs are `limbs`. Trailing
+    /// zero limbs are allowed.
+    pub fn from_limbs_le(limbs: &[u64]) -> Int {
+        // dashu-int keeps 64-bit words wherever pointers have 64 bits: the limbs are
+        // its words. Elsewhere, as on WebAssembly, they go through bytes.
+        #[cfg(target_pointer_width = "64")]
+        let magnitude = UBig::from_words(limbs);
+        #[cfg(not(target_pointer_width = "64"))]
+        let magnitude = {
+            let bytes: Vec<u8> = limbs.iter().flat_map(|limb| limb.to_le_bytes()).collect();
+            UBig::from_le_bytes(&bytes)
+        };
+        Int(IBig::from(magnitude))
+    }
+
     /// The value as `i64`, when it fits.
     pub fn to_i64(&self) -> Option<i64> {
         i64::try_from(&self.0).ok()
@@ -589,6 +604,22 @@ mod tests {
             );
         }
         assert_eq!(Int::from_sign_magnitude_le(true, &[0, 0]), Int::ZERO);
+        let cases: [&[u64]; 6] = [
+            &[],
+            &[0, 0],
+            &[1],
+            &[u64::MAX, u64::MAX],
+            &[0, 1, 0],
+            &[0x0123_4567_89ab_cdef, 0, 0xfedc_ba98_7654_3210, 7],
+        ];
+        for limbs in cases {
+            let bytes: Vec<u8> = limbs.iter().flat_map(|l| l.to_le_bytes()).collect();
+            assert_eq!(
+                Int::from_limbs_le(limbs),
+                Int::from_sign_magnitude_le(false, &bytes),
+                "{limbs:?}"
+            );
+        }
         assert_eq!(Int::from_decimal_digits(""), None);
         assert_eq!(Int::from_decimal_digits("12a"), None);
         assert_eq!(Int::from_decimal_digits("+12"), None);
