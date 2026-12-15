@@ -17,10 +17,10 @@
 //! can wrap, since the four limbs of a block plus their carry out fit in five limbs.
 //!
 //! The functions with a `_raw` suffix take `n >= 1` limbs at raw pointers. The versions
-//! at the end have the signatures of the dispatch tables: they return early on empty
-//! slices and take a single limb of a product in Rust.
+//! at the end have the signatures of the dispatch tables. Below four limbs they run the
+//! mirror's own code, inlined: on the aarch64 runners of the CI, a block started more
+//! slowly than the mirror's loop at one to three limbs.
 
-use crate::arch::{limb_mul_add, limb_mul_sub};
 use core::arch::asm;
 
 /// `r = a + b` on `n` limbs, with `adcs`; returns the carry out.
@@ -396,67 +396,72 @@ unsafe fn submul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
 // they are `unsafe` for the type of the slots.
 // ---------------------------------------------------------------------------------------
 
-/// [`scalar::add_n`](crate::scalar::add_n) with `adcs`.
+/// [`scalar::add_n`](crate::scalar::add_n) with `adcs`, from four limbs on.
 ///
 /// # Safety
 ///
 /// The three slices have the same length.
 pub(crate) unsafe fn add_n(rp: &mut [u64], ap: &[u64], bp: &[u64]) -> u64 {
     debug_assert!(rp.len() == ap.len() && ap.len() == bp.len());
-    if rp.is_empty() {
-        return 0;
+    match rp.len() {
+        0..=3 => crate::scalar::add_n(rp, ap, bp),
+        // SAFETY: the slices hold `n >= 4` limbs each, and `rp`, a unique borrow,
+        // overlaps neither `ap` nor `bp`.
+        n => unsafe { add_raw(rp.as_mut_ptr(), ap.as_ptr(), bp.as_ptr(), n) },
     }
-    // SAFETY: the slices hold `rp.len() >= 1` limbs each, and `rp`, a unique borrow,
-    // overlaps neither `ap` nor `bp`.
-    unsafe { add_raw(rp.as_mut_ptr(), ap.as_ptr(), bp.as_ptr(), rp.len()) }
 }
 
-/// [`scalar::add_n_in`](crate::scalar::add_n_in) with `adcs`.
+/// [`scalar::add_n_in`](crate::scalar::add_n_in) with `adcs`, from four limbs on.
 ///
 /// # Safety
 ///
 /// The two slices have the same length.
 pub(crate) unsafe fn add_n_in(ap: &mut [u64], bp: &[u64]) -> u64 {
     debug_assert_eq!(ap.len(), bp.len());
-    if ap.is_empty() {
-        return 0;
+    match ap.len() {
+        0..=3 => crate::scalar::add_n_in(ap, bp),
+        n => {
+            let p = ap.as_mut_ptr();
+            // SAFETY: the slices hold `n >= 4` limbs each, and `ap`, a unique borrow,
+            // does not overlap `bp`; the sum goes over `ap` itself, which `add_raw`
+            // allows.
+            unsafe { add_raw(p, p, bp.as_ptr(), n) }
+        }
     }
-    let p = ap.as_mut_ptr();
-    // SAFETY: the slices hold `ap.len() >= 1` limbs each, and `ap`, a unique borrow, does
-    // not overlap `bp`; the sum goes over `ap` itself, which `add_raw` allows.
-    unsafe { add_raw(p, p, bp.as_ptr(), ap.len()) }
 }
 
-/// [`scalar::sub_n`](crate::scalar::sub_n) with `sbcs`.
+/// [`scalar::sub_n`](crate::scalar::sub_n) with `sbcs`, from four limbs on.
 ///
 /// # Safety
 ///
 /// The three slices have the same length.
 pub(crate) unsafe fn sub_n(rp: &mut [u64], ap: &[u64], bp: &[u64]) -> u64 {
     debug_assert!(rp.len() == ap.len() && ap.len() == bp.len());
-    if rp.is_empty() {
-        return 0;
+    match rp.len() {
+        0..=3 => crate::scalar::sub_n(rp, ap, bp),
+        // SAFETY: as in `add_n`.
+        n => unsafe { sub_raw(rp.as_mut_ptr(), ap.as_ptr(), bp.as_ptr(), n) },
     }
-    // SAFETY: as in `add_n`.
-    unsafe { sub_raw(rp.as_mut_ptr(), ap.as_ptr(), bp.as_ptr(), rp.len()) }
 }
 
-/// [`scalar::sub_n_in`](crate::scalar::sub_n_in) with `sbcs`.
+/// [`scalar::sub_n_in`](crate::scalar::sub_n_in) with `sbcs`, from four limbs on.
 ///
 /// # Safety
 ///
 /// The two slices have the same length.
 pub(crate) unsafe fn sub_n_in(ap: &mut [u64], bp: &[u64]) -> u64 {
     debug_assert_eq!(ap.len(), bp.len());
-    if ap.is_empty() {
-        return 0;
+    match ap.len() {
+        0..=3 => crate::scalar::sub_n_in(ap, bp),
+        n => {
+            let p = ap.as_mut_ptr();
+            // SAFETY: as in `add_n_in`.
+            unsafe { sub_raw(p, p, bp.as_ptr(), n) }
+        }
     }
-    let p = ap.as_mut_ptr();
-    // SAFETY: as in `add_n_in`.
-    unsafe { sub_raw(p, p, bp.as_ptr(), ap.len()) }
 }
 
-/// [`scalar::mul_1`](crate::scalar::mul_1) with `mul` and `umulh`.
+/// [`scalar::mul_1`](crate::scalar::mul_1) with `mul` and `umulh`, from four limbs on.
 ///
 /// # Safety
 ///
@@ -464,40 +469,32 @@ pub(crate) unsafe fn sub_n_in(ap: &mut [u64], bp: &[u64]) -> u64 {
 pub(crate) unsafe fn mul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
     debug_assert_eq!(rp.len(), ap.len());
     match rp.len() {
-        0 => 0,
-        1 => {
-            let (low, high) = limb_mul_add(0, ap[0], b);
-            rp[0] = low;
-            high
-        }
-        // SAFETY: the slices hold `n >= 2` limbs each, and are disjoint.
+        0..=3 => crate::scalar::mul_1(rp, ap, b),
+        // SAFETY: the slices hold `n >= 4` limbs each, and are disjoint.
         n => unsafe { mul_1_raw(rp.as_mut_ptr(), ap.as_ptr(), n, b) },
     }
 }
 
-/// [`scalar::mul_1_in`](crate::scalar::mul_1_in) with `mul` and `umulh`.
+/// [`scalar::mul_1_in`](crate::scalar::mul_1_in) with `mul` and `umulh`, from four limbs
+/// on.
 ///
 /// # Safety
 ///
 /// None beyond Rust's.
 pub(crate) unsafe fn mul_1_in(ap: &mut [u64], b: u64) -> u64 {
     match ap.len() {
-        0 => 0,
-        1 => {
-            let (low, high) = limb_mul_add(0, ap[0], b);
-            ap[0] = low;
-            high
-        }
+        0..=3 => crate::scalar::mul_1_in(ap, b),
         n => {
             let p = ap.as_mut_ptr();
-            // SAFETY: `ap` holds `n >= 2` limbs; the product goes over `ap` itself, which
+            // SAFETY: `ap` holds `n >= 4` limbs; the product goes over `ap` itself, which
             // `mul_1_raw` allows.
             unsafe { mul_1_raw(p, p, n, b) }
         }
     }
 }
 
-/// [`scalar::addmul_1`](crate::scalar::addmul_1) with `mul` and `umulh`.
+/// [`scalar::addmul_1`](crate::scalar::addmul_1) with `mul` and `umulh`, from four limbs
+/// on.
 ///
 /// # Safety
 ///
@@ -505,18 +502,14 @@ pub(crate) unsafe fn mul_1_in(ap: &mut [u64], b: u64) -> u64 {
 pub(crate) unsafe fn addmul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
     debug_assert_eq!(rp.len(), ap.len());
     match rp.len() {
-        0 => 0,
-        1 => {
-            let (low, high) = limb_mul_add(rp[0], ap[0], b);
-            rp[0] = low;
-            high
-        }
-        // SAFETY: the slices hold `n >= 2` limbs each, and are disjoint.
+        0..=3 => crate::scalar::addmul_1(rp, ap, b),
+        // SAFETY: the slices hold `n >= 4` limbs each, and are disjoint.
         n => unsafe { addmul_1_raw(rp.as_mut_ptr(), ap.as_ptr(), n, b) },
     }
 }
 
-/// [`scalar::submul_1`](crate::scalar::submul_1) with `mul` and `umulh`.
+/// [`scalar::submul_1`](crate::scalar::submul_1) with `mul` and `umulh`, from four limbs
+/// on.
 ///
 /// # Safety
 ///
@@ -524,13 +517,8 @@ pub(crate) unsafe fn addmul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
 pub(crate) unsafe fn submul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
     debug_assert_eq!(rp.len(), ap.len());
     match rp.len() {
-        0 => 0,
-        1 => {
-            let (low, borrow) = limb_mul_sub(rp[0], ap[0], b);
-            rp[0] = low;
-            borrow
-        }
-        // SAFETY: the slices hold `n >= 2` limbs each, and are disjoint.
+        0..=3 => crate::scalar::submul_1(rp, ap, b),
+        // SAFETY: the slices hold `n >= 4` limbs each, and are disjoint.
         n => unsafe { submul_1_raw(rp.as_mut_ptr(), ap.as_ptr(), n, b) },
     }
 }

@@ -47,7 +47,8 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - x86_64, level `baseline` (`adc`, `sbb`, `mul`): loops of four limbs. `mul_1` multiplies two limbs before it adds, so that three additions per two limbs wait for the carry.
   - x86_64, level `adx` (BMI2 and ADX): `mulx` and two carry chains, CF through `adcx` and OF through `adox`, in loops of eight limbs, followed by a block of four and then the last `n mod 4` limbs one by one.
   - aarch64, level `baseline`: blocks of four limbs with paired loads and stores, and `adcs`/`sbcs` chains.
-  - A single limb of a product is computed in Rust. Below four limbs, the BMI2 versions leave a product to the baseline ones, whose setup is shorter, and `mul_1_in` runs the mirror's own code, inlined.
+  - On x86_64, a single limb of a product is computed in Rust. Below four limbs, the BMI2 versions leave a product to the baseline ones, whose setup is shorter, and `mul_1_in` runs the mirror's own code, inlined.
+  - On aarch64, every kernel runs the mirror's own code below four limbs. In the benchmark's run on each aarch64 runner of the CI (`linux-aarch64`, `macos-arm64`), the blocks took up to 29% longer than the mirror at one to three limbs (`sub_n` of one limb on `linux-aarch64`: 4.0 ns against 3.1), and were 1.66× to 4.06× faster at 512 limbs.
   - Time per call on the i5-10300H, scalar mirror → level in use (`adx`), at 64 limbs:
     - `add_n` 44.1 → 23.3 ns (1.89×), `add_n_in` 55.6 → 22.9 ns (2.43×);
     - `sub_n` 42.8 → 22.7 ns (1.89×), `sub_n_in` 55.4 → 22.6 ns (2.45×);
