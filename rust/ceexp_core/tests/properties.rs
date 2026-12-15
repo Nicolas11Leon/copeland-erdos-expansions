@@ -2097,6 +2097,29 @@ proptest! {
     }
 
     #[test]
+    fn power_residues_of_small_moduli_match_square_and_multiply(
+        n in 1u64..1 << 16,
+        base in prop_oneof![any::<u64>(), 0u64..=1 << 16],
+    ) {
+        // Below 2^16 the powering takes Lemire's remainder.
+        let expected = pow_mod_u128(base.into(), n.into(), n.into());
+        prop_assert_eq!(u128::from(operators::power_residue(n, base).unwrap()), expected);
+    }
+
+    #[test]
+    fn power_residues_of_even_moduli_match_square_and_multiply(
+        m in prop_oneof![Just(1u64), 1u64..=1 << 20, 1u64..=u64::MAX],
+        v in 1u32..64,
+        base in prop_oneof![any::<u64>(), 0u64..=16],
+    ) {
+        // n = 2^v m with m odd, below 2^64: the path of the Chinese remainder theorem.
+        let m = (m >> v) | 1;
+        let n = m << v;
+        let expected = pow_mod_u128(base.into(), n.into(), n.into());
+        prop_assert_eq!(u128::from(operators::power_residue(n, base).unwrap()), expected);
+    }
+
+    #[test]
     fn digits_in_a_base_parse_back(n in any::<u64>(), base in 2u64..=36) {
         let text = operators::format_in_base(n, base).unwrap();
         prop_assert_eq!(u64::from_str_radix(&text, base as u32), Ok(n));

@@ -13,7 +13,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - `miri` runs `ceexp_asm` without the feature `asm` under Miri, and `msrv` builds `ceexp_asm` and `ceexp_core` with Rust 1.85.
   - `rust/ceexp_asm/tests/parity.rs` checks every version of every kernel against the scalar mirror with `proptest`, at every level that the CPU has; the job `rigor` runs it with 4096 cases.
 
-### Algorithmic wins without assembly (E0.5: #305)
+### Algorithmic wins without assembly (E0.5: #305, #312)
 - **Radical sieve (#305):**
   - `rad_batch`, behind `rad_window` (`rad_sequence`) and the radicals of `detect_patterns`, now sieves a dense batch instead of factoring each value. A batch is dense when:
     - it has at least 64 values;
@@ -23,6 +23,14 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - The small primes and their powers sieve segments of 8,192 numbers, which stay in the level-2 cache; the larger primes go over each part at once. Parts of the span run on the thread pool from 1,024 numbers on, as the batches do. Contract version 10 is unchanged.
   - Kernel time of the radicals of 1 to 2,000,000 on the i5-10300H: 0.538 s → 0.0092 s (58.7×), with the same fingerprint.
   - The thresholds were measured on batches of 64 to 262,144 values between 1 and `2^48`. On every batch that they send to the sieve, it was at least 1.24 times faster than one factorization per value on 8 threads, and 1.30 times on one. The other batches keep the per-value path of 3.0.1.
+- **Power residues (#312):**
+  - `power_residue` and `power_residue_batch` serve `modular_power_residue`, `power_residue_window` (`iter_modular_residue`, `extinction_mask`) and `analyze_modular_thermometer`. Their paths are now:
+    - A modulus below `2^16` takes square and multiply with Lemire's remainder: two products by `⌈2^64/n⌉` instead of a division.
+    - From `2^16` on, an even modulus `n = 2^v m`, with `m` odd, is split by the Chinese remainder theorem. Modulo `2^v` the power is 0 for an even base and 1 for an odd one; modulo `m` it takes Montgomery products. In 3.0.1, every step for an even modulus above `2^32` paid a 128-bit remainder.
+    - The Montgomery setup divides once in 64 bits, for `R mod n`. Base 2 needs nothing more, and a modulus below `2^32` one more 64-bit division. Above that, the one 128-bit remainder left (`R² mod n`) also reduces a base larger than the modulus.
+    - The moduli 2 and 3 return `base mod n`, by Fermat's little theorem.
+  - Kernel time of `power_residue_batch` over `10^12 + 1 ..= 10^12 + 500,000` in base 2 on the i5-10300H: 0.0851 s → 0.0257 s (3.31×), with the same fingerprint. In `modular_thermometer` over 200,000 moduli, the residues take 10.0 ms instead of 32.8 ms. The exact sum of the fractions (about 0.31 s) is unchanged.
+  - Per call, against a copy of the 3.0.1 code in the same process: 29 bit sizes from 2 to 64 bits; odd, even and `2 mod 4` moduli; bases 2, 3, 10, 65,537 and `2^63 + 3`. Below `2^16` every case is 1.13 to 8.3 times faster. Above, even moduli are 1.50 to 6.4 times faster and odd ones 1.01 to 1.14 times. Contract version 10 is unchanged.
 
 ## 3.0.1 (2026-12-14)
 

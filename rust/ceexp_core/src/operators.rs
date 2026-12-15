@@ -68,7 +68,86 @@ fn mont_mul(a: u64, b: u64, n: u64, n_neg_inv: u64) -> u64 {
     }
 }
 
+/// Montgomery arithmetic modulo an odd `n >= 3`, with `R = 2^64`: the form of `x` is
+/// `x R mod n`.
+#[derive(Clone, Copy)]
+struct Montgomery {
+    n: u64,
+    neg_inv: u64,
+}
+
+impl Montgomery {
+    #[inline]
+    fn new(n: u64) -> Self {
+        Montgomery {
+            n,
+            neg_inv: mont_neg_inv(n),
+        }
+    }
+
+    #[inline]
+    fn mul(self, a: u64, b: u64) -> u64 {
+        mont_mul(a, b, self.n, self.neg_inv)
+    }
+
+    /// The form of `b mod n`, for `b < n` when `n < 2^32` and for any `b` above, from
+    /// `R mod n` (one 64-bit division). For 2, the base of the thermometer, it is `R + R`
+    /// reduced. Below `2^32` the product `b (R mod n)` fits in 64 bits and takes one more
+    /// 64-bit division. Above, it is a Montgomery product by `R^2 mod n`, the only 128-bit
+    /// remainder left (six Montgomery squarings of the form of 2 also reach `R^2`, but
+    /// measured slower); since `b R^2 mod n < R n` for any `b < 2^64`, that product also
+    /// reduces `b` modulo `n`.
+    #[inline]
+    fn form(self, b: u64) -> u64 {
+        let n = self.n;
+        let one = n.wrapping_neg() % n;
+        if b == 2 {
+            add_mod(one, one, n)
+        } else if n >> 32 == 0 {
+            b * one % n
+        } else {
+            let r2 = (u128::from(one) * u128::from(one) % u128::from(n)) as u64;
+            self.mul(b, r2)
+        }
+    }
+
+    /// `b^e mod n` for `e >= 1` and `b` as in [`Montgomery::form`], by right-to-left
+    /// binary powering. The lowest set bit of `e` starts the product, so the form of 1 is
+    /// never needed, and no squaring is spent past the top bit.
+    #[inline]
+    fn pow(self, b: u64, e: u64) -> u64 {
+        let mut power = self.form(b);
+        let zeros = e.trailing_zeros();
+        for _ in 0..zeros {
+            power = self.mul(power, power);
+        }
+        let mut result = power;
+        let mut e = (e >> zeros) >> 1;
+        while e > 0 {
+            power = self.mul(power, power);
+            if e & 1 == 1 {
+                result = self.mul(result, power);
+            }
+            e >>= 1;
+        }
+        // Out of the form: a product by 1.
+        self.mul(result, 1)
+    }
+}
+
+/// Moduli below this, of either parity, take square-and-multiply with Lemire's
+/// remainder ([`small_pow`]): it needs no Montgomery form and no Chinese remainder
+/// theorem, whose setup costs more than it saves on so few bits.
+const POW_SMALL_END: u64 = 1 << 16;
+
 /// `base^n mod n` for `n >= 1`, as Python's `pow(base, n, n)` (zero for `n = 1`).
+///
+/// A modulus below `POW_SMALL_END` takes [`small_pow`]. Above, write `n = 2^v m` with
+/// `m` odd. An odd modulus (`v = 0`) takes Montgomery powering. An even one is split by
+/// the Chinese remainder theorem. Modulo `2^v` the power is 0 for an even base
+/// (`n >= v` factors of 2) and 1 for an odd one (`2^v` divides `n`, a multiple of the
+/// exponent of the units modulo `2^v`); modulo `m` it takes Montgomery powering. Without
+/// the split, an even modulus above `2^32` paid a 128-bit remainder at every step.
 pub fn power_residue(n: u64, base: u64) -> Res<u64> {
     if n == 0 {
         return Err(N_BELOW_ONE);
@@ -76,37 +155,82 @@ pub fn power_residue(n: u64, base: u64) -> Res<u64> {
     if n == 1 {
         return Ok(0);
     }
-    let mut b = base % n;
-    if b <= 1 {
-        return Ok(b);
+    if n == 2 {
+        // Fermat's little theorem: base^2 = base mod 2.
+        return Ok(base & 1);
     }
-    if n & 1 == 1 {
-        // Odd modulus: division-free Montgomery exponentiation.
-        let n_neg_inv = mont_neg_inv(n);
-        let r = n.wrapping_neg() % n; // 2^64 mod n
-        let r2 = ((u128::from(r) * u128::from(r)) % u128::from(n)) as u64;
-        let mut result = r; // 1 in Montgomery form
-        let mut cur = mont_mul(b, r2, n, n_neg_inv);
-        let mut e = n;
-        while e > 0 {
-            if e & 1 == 1 {
-                result = mont_mul(result, cur, n, n_neg_inv);
-            }
-            cur = mont_mul(cur, cur, n, n_neg_inv);
-            e >>= 1;
+    if n == 3 {
+        // Fermat's little theorem again, base^3 = base mod 3: the remainder by the
+        // constant 3 is a product, with no division instruction.
+        return Ok(base % 3);
+    }
+    if n < POW_SMALL_END {
+        let b = if base < n { base } else { base % n };
+        return Ok(if b <= 1 { b } else { small_pow(b, n, n) });
+    }
+    let v = n.trailing_zeros();
+    let m = n >> v;
+    // The base of the Montgomery powering modulo m: base itself for an odd n, base mod m
+    // for an even one, where base mod 2^v needs only the parity of base. The powering
+    // reduces it when m >= 2^32 (`Montgomery::form`); below, a base past the modulus
+    // takes one division.
+    let (bm, low) = if v == 0 {
+        let b = if base < n || n >> 32 != 0 {
+            base
+        } else {
+            base % n
+        };
+        if b <= 1 {
+            return Ok(b);
         }
-        return Ok(mont_mul(result, 1, n, n_neg_inv));
+        (b, 0)
+    } else {
+        let low = base & 1;
+        if m == 1 {
+            return Ok(low);
+        }
+        let b = if base < m || m >> 32 != 0 {
+            base
+        } else {
+            base % m
+        };
+        (b, low)
+    };
+    // The odd modulus, or the odd part of an even one, takes Montgomery powering.
+    let mont = Montgomery::new(m);
+    let high = if bm <= 1 { bm } else { mont.pow(bm, n) };
+    if v == 0 {
+        return Ok(high);
     }
+    // x = high + m t with t = (low - high) m^(-1) mod 2^v: x = high mod m, x = low mod
+    // 2^v, and x <= m - 1 + m (2^v - 1) = n - 1. Here 1 <= v <= 63.
+    let mask = (1u64 << v) - 1;
+    let t = low
+        .wrapping_sub(high)
+        .wrapping_mul(mont.neg_inv.wrapping_neg())
+        & mask;
+    Ok(high + m * t)
+}
+
+/// `b^e mod n` for `2 <= n < 2^16` and `b < n`, by right-to-left square-and-multiply.
+/// Each product is below `2^32`, and its remainder is Lemire's: with
+/// `M = ceil(2^64 / n)`, any `x < 2^32` has `x mod n = ((M x mod 2^64) n) >> 64`, two
+/// products instead of a division (Lemire, Kaser and Kurz, "Faster remainder by direct
+/// computation", 2019).
+fn small_pow(b: u64, mut e: u64, n: u64) -> u64 {
+    debug_assert!((2..1 << 16).contains(&n) && b < n);
+    let magic = u64::MAX / n + 1;
+    let reduce = |x: u64| ((u128::from(magic.wrapping_mul(x)) * u128::from(n)) >> 64) as u64;
+    let mut power = b;
     let mut result = 1u64;
-    let mut e = n;
     while e > 0 {
         if e & 1 == 1 {
-            result = mul_mod(result, b, n);
+            result = reduce(result * power);
         }
-        b = mul_mod(b, b, n);
+        power = reduce(power * power);
         e >>= 1;
     }
-    Ok(result)
+    result
 }
 
 /// `power_residue(n, base)` for every `n` of `ns`, in order.
@@ -833,6 +957,54 @@ mod tests {
         assert_eq!(rad_lcm(u64::MAX, 2).unwrap(), 2 * u128::from(u64::MAX));
         let (p, q) = (18_446_744_073_709_551_557u64, 4_294_967_291u64);
         assert_eq!(rad_lcm(p, q * q).unwrap(), u128::from(p) * u128::from(q));
+    }
+
+    #[test]
+    fn power_residues_of_even_moduli_match_pow() {
+        // n = 2^v m for every v from 1 to 63, with m = 1 (a power of two) and odd m of every
+        // size, against even, odd and large bases, and bases at and past n.
+        for v in 1..64u32 {
+            for m in [1u64, 3, 5, 7, 255, 65_537, 4_294_967_291, u64::MAX >> 1] {
+                let Some(n) = m.checked_mul(1u64 << v) else {
+                    continue;
+                };
+                for base in [
+                    2,
+                    3,
+                    4,
+                    6,
+                    7,
+                    10,
+                    m,
+                    m + 1,
+                    n - 1,
+                    n,
+                    n + 1,
+                    u64::MAX - 1,
+                    u64::MAX,
+                ] {
+                    assert_eq!(
+                        power_residue(n, base).unwrap(),
+                        pow_oracle(n, base),
+                        "{base}^{n} mod {n}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn power_residues_match_pow_around_the_small_moduli() {
+        // Both sides of POW_SMALL_END, both parities, bases below, at and past n.
+        for n in POW_SMALL_END - 700..=POW_SMALL_END + 700 {
+            for base in [2, 3, 10, 65_535, n - 1, n, n + 1, 2 * n + 3, u64::MAX] {
+                assert_eq!(
+                    power_residue(n, base).unwrap(),
+                    pow_oracle(n, base),
+                    "{base}^{n} mod {n}"
+                );
+            }
+        }
     }
 
     #[test]
