@@ -93,3 +93,5 @@ flowchart LR
    - Certificación automática de integrales oscilatorias de Borwein (Paper 14), transformadas de Mellin y constantes espectrales con cotas rigurosas del integrando en el plano complejo.
 5. **DSL Simbólico-Numérico Compilado (Grafo de Expresiones sobre Bolas y Limbs):**
    - Permite definir nuevas series, recurrencias y operadores en alto nivel (Python/TOML) y compilarlos en vuelo a un grafo optimizado de operaciones nativas sin cruzar el intérprete de Python por término.
+6. **Motor Inverso de Entropía, Perturbación y Modelos Nulos (etiqueta `Heuristic`):**
+   - Aplica operadores inversos ($\mu *$, diferencias $\Delta^k$, inversión temporal, *knockouts*) y perturbaciones con PRNG determinista, midiendo entropía por bloques $H_k$, complejidad de Lempel–Ziv, entropía de permutación y desviaciones frente a campanas de Gauss vs. colas de Lévy con corrección estadística por pruebas múltiples (Bonferroni/FDR) para cazar leyes ocultas sin *p-hacking*.
