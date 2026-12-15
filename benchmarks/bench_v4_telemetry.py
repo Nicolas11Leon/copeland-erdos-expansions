@@ -24,6 +24,7 @@ built with ``maturin``); ``cargo`` is needed for the kernel part:
     python3 benchmarks/bench_v4_telemetry.py --runs 5 --json telemetry.json
     python3 benchmarks/bench_v4_telemetry.py --only primes_up_to rad_window --no-rust
     python3 benchmarks/bench_v4_telemetry.py --rust-json kernels.json
+    python3 benchmarks/bench_v4_telemetry.py --render benchmarks/results/telemetry_v3.0.1.json
 
 Times depend on the machine, its load and its temperature: on a laptop, differences
 below about 20 % between two runs are noise. Compare runs made on the same machine.
@@ -211,11 +212,43 @@ def seconds(value: object) -> str:
     return f"{value:.4f}" if isinstance(value, float) else "—"
 
 
+def render(report: dict[str, object]) -> None:
+    """Print the Markdown summary of a report, measured now or read back from ``--json``."""
+    env = report["environment"]
+    assert isinstance(env, dict)
+    public = report["public"]
+    assert isinstance(public, dict)
+    rust = report.get("rust")
+    points: list[dict[str, object]] = list(rust["points"]) if isinstance(rust, dict) else []
+    kernel = {str(p["name"]): float(str(p["seconds"])) for p in points if p["group"] == "kernel"}
+
+    print(f"ceexp-core {env['ceexp_core']} on {env['cpu']}, commit {env['commit']}")
+    print(f"Python {env['python']}, {report['runs']} calls per workload, {env['date']}\n")
+    print("| workload | first (s) | best (s) | kernel (s) | boundary (s) | SHA-256 |")
+    print("| :--- | ---: | ---: | ---: | ---: | :--- |")
+    for name, data in public.items():
+        times = [float(t) for t in data["times"]]
+        first = times[0]
+        best = min(times[1:]) if len(times) > 1 else first
+        k = kernel.get(WORKLOADS[name][3]) if name in WORKLOADS else None
+        boundary = best - k if k is not None else None
+        digest = str(data["sha256"])[:16]
+        print(f"| `{name}` | {seconds(first)} | {seconds(best)} | {seconds(k)} | {seconds(boundary)} | `{digest}` |")
+    ints = [p for p in points if p["group"] == "int"]
+    if ints:
+        print("\n| `Int` operation | digits | ms | fingerprint |")
+        print("| :--- | ---: | ---: | :--- |")
+        for p in ints:
+            ms = float(str(p["seconds"])) * 1e3
+            print(f"| `{p['name']}` | {int(str(p['size'])):,} | {ms:.4f} | `{p['fingerprint']}` |")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--runs", type=int, default=3, help="calls per workload (default 3)")
     parser.add_argument("--only", nargs="+", choices=sorted(WORKLOADS), help="run these workloads")
     parser.add_argument("--json", type=Path, help="write every measurement to this file")
+    parser.add_argument("--render", type=Path, help="print the summary of a saved --json file and exit")
     rust = parser.add_mutually_exclusive_group()
     rust.add_argument("--no-rust", action="store_true", help="skip the Rust example")
     rust.add_argument("--rust-json", type=Path, help="read the Rust example's output from a file")
@@ -226,52 +259,28 @@ def main() -> None:
         help="run the Int operations too (all, the default) or the kernels only",
     )
     args = parser.parse_args()
+    if args.render is not None:
+        render(json.loads(args.render.read_text()))
+        return
     if args.runs < 1:
         parser.error("--runs must be at least 1")
 
-    names = args.only or list(WORKLOADS)
-    env = environment()
-    report: dict[str, object] = {"schema": 1, "environment": env, "runs": args.runs}
+    report: dict[str, object] = {"schema": 1, "environment": environment(), "runs": args.runs}
     public: dict[str, dict[str, list[float] | str]] = {}
-    for name in names:
+    for name in args.only or list(WORKLOADS):
         print(f"public  {name} ...", file=sys.stderr, flush=True)
         public[name] = run_public(name, args.runs)
     report["public"] = public
-
-    points: list[dict[str, object]] = []
     if not args.no_rust:
         print("rust    telemetry example ...", file=sys.stderr, flush=True)
         if args.rust_json is not None:
-            rust_data = json.loads(args.rust_json.read_text())
+            report["rust"] = json.loads(args.rust_json.read_text())
         else:
-            rust_data = run_rust(args.rust_groups)
-        report["rust"] = rust_data
-        points = list(rust_data.get("points", []))
-    kernel = {str(p["name"]): float(str(p["seconds"])) for p in points if p["group"] == "kernel"}
-
-    print(f"\nceexp-core {env['ceexp_core']} on {env['cpu']}, commit {env['commit']}")
-    print(f"Python {env['python']}, {args.runs} calls per workload\n")
-    print("| workload | first (s) | best (s) | kernel (s) | boundary (s) | SHA-256 |")
-    print("| :--- | ---: | ---: | ---: | ---: | :--- |")
-    for name in names:
-        times = public[name]["times"]
-        assert isinstance(times, list)
-        first = times[0]
-        best = min(times[1:]) if len(times) > 1 else first
-        k = kernel.get(WORKLOADS[name][3])
-        boundary = best - k if k is not None else None
-        digest = str(public[name]["sha256"])[:16]
-        print(f"| `{name}` | {seconds(first)} | {seconds(best)} | {seconds(k)} | {seconds(boundary)} | `{digest}` |")
-    ints = [p for p in points if p["group"] == "int"]
-    if ints:
-        print("\n| `Int` operation | digits | seconds | fingerprint |")
-        print("| :--- | ---: | ---: | :--- |")
-        for p in ints:
-            print(f"| `{p['name']}` | {int(str(p['size'])):,} | {float(str(p['seconds'])):.6f} | `{p['fingerprint']}` |")
-
+            report["rust"] = run_rust(args.rust_groups)
     if args.json is not None:
         args.json.write_text(json.dumps(report, indent=2) + "\n")
-        print(f"\nwrote {args.json}", file=sys.stderr)
+        print(f"wrote {args.json}", file=sys.stderr)
+    render(report)
 
 
 if __name__ == "__main__":
