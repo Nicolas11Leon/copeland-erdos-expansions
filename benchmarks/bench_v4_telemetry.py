@@ -223,7 +223,12 @@ def render(report: dict[str, object]) -> None:
     kernel = {str(p["name"]): float(str(p["seconds"])) for p in points if p["group"] == "kernel"}
 
     print(f"ceexp-core {env['ceexp_core']} on {env['cpu']}, commit {env['commit']}")
-    print(f"Python {env['python']}, {report['runs']} calls per workload, {env['date']}\n")
+    print(f"Python {env['python']}, {report['runs']} calls per workload, {env['date']}")
+    asm = rust.get("asm") if isinstance(rust, dict) else None
+    if isinstance(asm, dict):
+        features = ", ".join(str(f) for f in rust.get("cpu_features", [])) if isinstance(rust, dict) else ""
+        print(f"Limb kernels at level {asm['level']} of {asm['max_level']} (mode {asm['mode']}; CPU: {features or 'none'})")
+    print()
     print("| workload | first (s) | best (s) | kernel (s) | boundary (s) | SHA-256 |")
     print("| :--- | ---: | ---: | ---: | ---: | :--- |")
     for name, data in public.items():

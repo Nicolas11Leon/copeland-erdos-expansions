@@ -1,0 +1,83 @@
+//! Limb kernels of `ceexp_core` ([ADR-0012]).
+//!
+//! The kernels work on natural numbers stored as little-endian slices of `u64` limbs.
+//! Each kernel has a safe version in [`scalar`], which defines its result. On x86_64
+//! and aarch64, with the default feature `asm`, a kernel may also have versions in
+//! assembly or SIMD; [`dispatch`] reads the CPU once and gives each kernel the fastest
+//! version that the CPU can run. Every version returns the bits of the scalar one.
+//!
+//! The environment variable `CEEXP_ASM_MODE` can lower the level of the versions in
+//! use, for tests and benchmarks, but never raise it: `auto` (the default), `scalar`,
+//! `baseline`, `adx`, `avx2` or `avx512`. A level above what the CPU has gives the
+//! highest level it has.
+//!
+//! This crate holds all the `unsafe` code of `ceexp_core`, which forbids its own, and
+//! has no dependency. Without the feature `asm`, or on another architecture, it has no
+//! `unsafe` code either.
+//!
+//! [ADR-0012]: https://github.com/Nicolas11Leon/copeland-erdos-expansions/blob/main/docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md
+#![deny(unsafe_op_in_unsafe_fn)]
+#![warn(missing_docs, clippy::undocumented_unsafe_blocks)]
+#![cfg_attr(
+    not(all(feature = "asm", any(target_arch = "x86_64", target_arch = "aarch64"))),
+    forbid(unsafe_code)
+)]
+
+pub mod dispatch;
+pub mod scalar;
+
+pub use dispatch::{Kernels, Level, Report, kernels, report};
+
+/// `rp = ap + bp`, with the versions in use; returns the carry out (0 or 1). See
+/// [`scalar::add_n`].
+#[inline]
+pub fn add_n(rp: &mut [u64], ap: &[u64], bp: &[u64]) -> u64 {
+    kernels().add_n(rp, ap, bp)
+}
+
+/// `ap += bp`, with the versions in use; returns the carry out. See [`scalar::add_n_in`].
+#[inline]
+pub fn add_n_in(ap: &mut [u64], bp: &[u64]) -> u64 {
+    kernels().add_n_in(ap, bp)
+}
+
+/// `rp = ap - bp`, with the versions in use; returns the borrow out (0 or 1). See
+/// [`scalar::sub_n`].
+#[inline]
+pub fn sub_n(rp: &mut [u64], ap: &[u64], bp: &[u64]) -> u64 {
+    kernels().sub_n(rp, ap, bp)
+}
+
+/// `ap -= bp`, with the versions in use; returns the borrow out. See
+/// [`scalar::sub_n_in`].
+#[inline]
+pub fn sub_n_in(ap: &mut [u64], bp: &[u64]) -> u64 {
+    kernels().sub_n_in(ap, bp)
+}
+
+/// `rp = ap * b`, with the versions in use; returns the high limb. See
+/// [`scalar::mul_1`].
+#[inline]
+pub fn mul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
+    kernels().mul_1(rp, ap, b)
+}
+
+/// `ap *= b`, with the versions in use; returns the high limb. See [`scalar::mul_1_in`].
+#[inline]
+pub fn mul_1_in(ap: &mut [u64], b: u64) -> u64 {
+    kernels().mul_1_in(ap, b)
+}
+
+/// `rp += ap * b`, with the versions in use; returns the high limb. See
+/// [`scalar::addmul_1`].
+#[inline]
+pub fn addmul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
+    kernels().addmul_1(rp, ap, b)
+}
+
+/// `rp -= ap * b`, with the versions in use; returns the limb to borrow. See
+/// [`scalar::submul_1`].
+#[inline]
+pub fn submul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
+    kernels().submul_1(rp, ap, b)
+}

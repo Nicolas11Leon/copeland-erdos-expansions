@@ -35,6 +35,10 @@ embedding digit strings. Contract version 10 adds kernels of ``ceexp.analyzers``
 statistics of the modular power residue thermometer, with their exact sum on the same
 thread pool, and windows of the radicals of ``detect_patterns``; see
 ``docs/native/contract.md``.
+
+``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
+that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
+and the version of each kernel. ``ceexp`` never calls it, and no result depends on it.
 """
 
 from ._native import (
@@ -54,6 +58,7 @@ from ._native import (
     concatenation_digits,
     concatenation_residues,
     copeland_erdos_digits,
+    cpu_features,
     cross_pad_digits,
     cylinder_cf,
     cylinder_engel,
@@ -170,6 +175,7 @@ __all__ = [
     "concatenation_digits",
     "concatenation_residues",
     "copeland_erdos_digits",
+    "cpu_features",
     "cross_pad_digits",
     "cylinder_cf",
     "cylinder_engel",

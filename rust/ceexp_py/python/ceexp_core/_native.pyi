@@ -1,6 +1,6 @@
 """Type stubs for the native module built from ``rust/ceexp_py`` (contract version 10)."""
 
-from typing import TypeAlias
+from typing import TypeAlias, TypedDict
 
 BinIntervalTuple: TypeAlias = tuple[int, int, int]  # (lo, hi, bits)
 RationalTuple: TypeAlias = tuple[int, int]  # (numerator, denominator)
@@ -236,3 +236,20 @@ def radical_embed_digits(n: int, base: int, min_primes: int, /) -> str: ...
 
 def pattern_radicals(seq: Elements, start: int, count: int, /) -> tuple[list[int], int]: ...
 def modular_thermometer(seq: Elements, base: int, /) -> tuple[int, int, int, int]: ...
+
+# Diagnostics, outside the contract tables: the limb kernels of ceexp_asm in use (ADR-0012).
+# ceexp never calls it, and no result depends on it.
+CpuFeatures = TypedDict(
+    "CpuFeatures",
+    {
+        "arch": str,
+        "detected": tuple[str, ...],
+        "mode": str,
+        "ignored_mode": str | None,
+        "max_level": str,
+        "level": str,
+        "kernels": dict[str, str],
+    },
+)
+
+def cpu_features() -> CpuFeatures: ...

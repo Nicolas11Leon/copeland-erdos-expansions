@@ -472,43 +472,6 @@ fn kernels(rec: &mut Recorder) {
     );
 }
 
-/// The CPU features that the v4.0 dispatch will look at, as detected at run time.
-fn cpu_features() -> Vec<&'static str> {
-    #[allow(unused_mut)]
-    let mut found = Vec::new();
-    #[cfg(target_arch = "x86_64")]
-    {
-        macro_rules! probe {
-            ($($f:tt),*) => {$(
-                if std::is_x86_feature_detected!($f) {
-                    found.push($f);
-                }
-            )*};
-        }
-        probe!(
-            "bmi2",
-            "adx",
-            "avx2",
-            "avx512f",
-            "avx512vl",
-            "avx512ifma",
-            "sha"
-        );
-    }
-    #[cfg(target_arch = "aarch64")]
-    {
-        macro_rules! probe {
-            ($($f:tt),*) => {$(
-                if std::arch::is_aarch64_feature_detected!($f) {
-                    found.push($f);
-                }
-            )*};
-        }
-        probe!("neon", "sha2", "sve", "sve2");
-    }
-    found
-}
-
 fn main() {
     let opts = options();
     let mut rec = Recorder {
@@ -523,13 +486,21 @@ fn main() {
     }
     if opts.json {
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let features = cpu_features()
+        let cpu = ceexp_core::cpu_features();
+        let features = cpu
+            .detected
             .iter()
             .map(|f| format!("\"{f}\""))
             .collect::<Vec<_>>()
             .join(", ");
+        let versions = cpu
+            .kernels
+            .iter()
+            .map(|(kernel, version)| format!("\"{kernel}\": \"{version}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
         println!("{{");
-        println!("  \"schema\": 1,");
+        println!("  \"schema\": 2,");
         println!("  \"ceexp_core\": \"{}\",", env!("CARGO_PKG_VERSION"));
         println!(
             "  \"target\": \"{}-{}\",",
@@ -539,6 +510,10 @@ fn main() {
         println!("  \"parallel\": {},", cfg!(feature = "parallel"));
         println!("  \"threads\": {threads},");
         println!("  \"cpu_features\": [{features}],");
+        println!(
+            "  \"asm\": {{\"mode\": \"{}\", \"max_level\": \"{}\", \"level\": \"{}\", \"kernels\": {{{versions}}}}},",
+            cpu.mode, cpu.max_level, cpu.level
+        );
         println!("  \"points\": [");
         let last = rec.points.len().saturating_sub(1);
         for (i, p) in rec.points.iter().enumerate() {

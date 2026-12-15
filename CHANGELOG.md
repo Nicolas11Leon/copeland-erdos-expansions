@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.0 (unreleased)
+
+Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
+
+### Foundation (E0: #290, #291)
+- **Telemetry (#290):** `rust/ceexp_core/examples/telemetry.rs` times the kernels and the operations of `ceexp_core::bigint::Int` in Rust alone, and `benchmarks/bench_v4_telemetry.py` times the same work through the public calls, so that every figure splits into kernel time and the cost of the Python boundary. The baseline of 3.0.1 is in `benchmarks/results/telemetry_v3.0.1.md`.
+- **Crate `ceexp_asm` (#291):** a new internal crate of the workspace, with no dependency, holds the limb kernels (`add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and their in-place forms) as a safe scalar mirror, in tables of versions per CPU level. The first kernel call reads the CPU with the detection macros of the standard library and keeps the result; `CEEXP_ASM_MODE=auto|scalar|baseline|adx|avx2|avx512` can lower the level, never raise it. `ceexp_core` keeps `#![forbid(unsafe_code)]` and gains the default feature `asm`; without it, as on WebAssembly, `ceexp_asm` has no `unsafe` code. `ceexp_core.cpu_features()` reports the detected features, the level and the version of each kernel: a diagnostic outside the contract tables, which `ceexp` never calls (contract version 10 unchanged).
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)

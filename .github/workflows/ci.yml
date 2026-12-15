@@ -77,7 +77,7 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test -p ceexp_core --release --locked
+          cargo test -p ceexp_asm -p ceexp_core --release --locked
       - name: Build and install ceexp-core, gmpy2 and hypothesis
         run: pip install ./rust/ceexp_py gmpy2 hypothesis
       - name: Full suite on the rust backend
@@ -146,7 +146,7 @@ jobs:
           rustup default 1.100.0
       - name: Rust unit tests and properties
         working-directory: rust
-        run: cargo test -p ceexp_core --release --locked
+        run: cargo test -p ceexp_asm -p ceexp_core --release --locked
       - name: Date the wheels with the last commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Build the ceexp-core wheel
@@ -190,7 +190,8 @@ jobs:
 
   wasm:
     # The configuration of targets without threads (#264, ADR-0010): ceexp_core without its
-    # default feature parallel. Its tests run on Linux; then it is built and linted for
+    # default features parallel and asm, so ceexp_asm compiles only its scalar mirror
+    # (ADR-0012). Its tests run on Linux; then it is built and linted for
     # wasm32-unknown-unknown. Nothing runs the WebAssembly build, and no wheel is made for it.
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -200,14 +201,14 @@ jobs:
         run: |
           rustup toolchain install 1.100.0 --profile minimal --component clippy --target wasm32-unknown-unknown
           rustup default 1.100.0
-      - name: Rust tests without the parallel feature
+      - name: Rust tests without the features parallel and asm
         working-directory: rust
-        run: cargo test -p ceexp_core --release --locked --no-default-features
+        run: cargo test -p ceexp_asm -p ceexp_core --release --locked --no-default-features
       - name: Build and lints for wasm32-unknown-unknown
         working-directory: rust
         run: |
-          cargo build -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
-          cargo clippy -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
+          cargo build -p ceexp_asm -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
+          cargo clippy -p ceexp_asm -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
 
   timing-budgets:
     # Wall-clock budgets run apart from the exactness suites, best of three cold runs, and
