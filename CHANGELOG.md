@@ -63,7 +63,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - The products run by rows of the linear kernels, inlined into one loop. `mul_basecase` runs its rows along the longer operand. `sqr_basecase` computes each `a_i a_j` with `i < j` once, in a triangle of rows; `sqr_diag_addlsh1` then doubles the triangle and adds the squares. A single limb is squared in Rust.
   - x86_64, level `adx`: rows of `mulx`, `adcx` and `adox`. The diagonal step makes one pass with both carry chains: it adds each limb of the triangle twice, straight from memory, through OF to the square and through CF to that sum.
   - x86_64, level `baseline`: rows of `mul`, and the mirror's diagonal step.
-  - aarch64, level `baseline`: rows of `mul` and `umulh`, and a diagonal step that doubles with `extr` and adds with `adcs`.
+  - aarch64, level `baseline`: rows of `mul` and `umulh` from four limbs on, and the mirror's code below, as in the linear kernels; a diagonal step that doubles with `extr` and adds with `adcs`.
   - x86_64, level `avx512` (AVX-512 F, VL and IFMA): `mul_basecase` of two operands of 32 to 128 limbs in digits of 52 bits, with `vpmadd52luq` and `vpmadd52huq` on `ymm` registers and 16 columns per pass; other lengths take the rows of `adx`.
     - It runs under Intel SDE (CI job `sde`), and is never chosen on the CPUs without IFMA that QEMU emulates.
     - It has not been timed: no machine at hand has IFMA. ADR-0012 now names it as the one version admitted on a count of its instructions (decision 9).

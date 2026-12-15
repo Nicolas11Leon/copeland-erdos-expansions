@@ -11,7 +11,7 @@ pub(crate) mod x86_64;
 /// `r + a * b` on one limb each: the low limb and the high limb. The x86_64 versions
 /// take a single limb of a product here, in Rust, rather than in a block, whose setup
 /// costs more than the limb; the aarch64 ones run the mirror's code below four limbs.
-#[cfg(target_arch = "x86_64")]
+/// Both square a single limb here ([`square_limb`]).
 #[inline(always)]
 pub(crate) fn limb_mul_add(r: u64, a: u64, b: u64) -> (u64, u64) {
     let t = u128::from(a) * u128::from(b) + u128::from(r);

@@ -2,31 +2,32 @@
 //! `sqr_diag_addlsh1` (#294, ADR-0012).
 //!
 //! The products run by rows of the kernels of [`super::limbs`], inlined into one loop,
-//! as on x86_64 ([`crate::arch::product_by_rows`], [`crate::arch::triangle`]); a single
-//! limb of a row, and the square of a single limb, run in Rust. `sqr_diag_addlsh1`
+//! as on x86_64 ([`crate::arch::product_by_rows`], [`crate::arch::triangle`]). A row of
+//! up to three limbs runs the mirror's code, as the wrappers of those kernels do, and the
+//! square of a single limb runs in Rust. `sqr_diag_addlsh1`
 //! doubles each pair of limbs of `r` with `extr`, which shifts a limb in from the one
 //! below and leaves the flags alone, and adds the squares through the carry flag, with
 //! `adcs`.
 
 use super::limbs;
-use crate::arch::{limb_mul_add, product_by_rows, square_limb, triangle};
+use crate::arch::{product_by_rows, square_limb, triangle};
+use crate::scalar;
 use core::arch::asm;
+use core::slice;
 
 /// `r = a * b` on `n >= 1` limbs; returns the high limb.
 ///
 /// # Safety
 ///
-/// `n >= 1`; `a` is valid for reads, and `r` for writes, of `n` limbs, and `r` does not
-/// overlap `a`.
+/// `n >= 1`; `a` is valid for reads, and `r` for reads and writes, of `n` initialized
+/// limbs, and `r` does not overlap `a`.
 #[inline(always)]
 unsafe fn mul_row(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
-    if n == 1 {
-        // SAFETY: `a` and `r` are valid for one limb.
-        unsafe {
-            let (low, high) = limb_mul_add(0, *a, b);
-            *r = low;
-            high
-        }
+    if n <= 3 {
+        // SAFETY: as this function's own contract, which makes the two slices valid and
+        // apart.
+        let (rp, ap) = unsafe { (slice::from_raw_parts_mut(r, n), slice::from_raw_parts(a, n)) };
+        scalar::mul_1(rp, ap, b)
     } else {
         // SAFETY: as this function's own contract.
         unsafe { limbs::mul_1_raw(r, a, n, b) }
@@ -37,16 +38,13 @@ unsafe fn mul_row(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
 ///
 /// # Safety
 ///
-/// As [`mul_row`], with `r` also valid for reads.
+/// As [`mul_row`].
 #[inline(always)]
 unsafe fn addmul_row(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
-    if n == 1 {
-        // SAFETY: `a` and `r` are valid for one limb.
-        unsafe {
-            let (low, high) = limb_mul_add(*r, *a, b);
-            *r = low;
-            high
-        }
+    if n <= 3 {
+        // SAFETY: as in `mul_row`.
+        let (rp, ap) = unsafe { (slice::from_raw_parts_mut(r, n), slice::from_raw_parts(a, n)) };
+        scalar::addmul_1(rp, ap, b)
     } else {
         // SAFETY: as this function's own contract.
         unsafe { limbs::addmul_1_raw(r, a, n, b) }
