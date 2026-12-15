@@ -52,6 +52,10 @@ The function is outside the tables below and carries no contract version: `ceexp
 
 `CONTRACT_VERSION`, `MAX_BITS` and `__version__` are module attributes. Any change to these tables, whether a new function or a change of semantics, raises the contract version on both sides in the same pull request.
 
+### Algorithms
+
+- **Primes.** Since 4.0.0, `primes_up_to` and the prime streams of version 8 share one segmented sieve of Eratosthenes on the wheel of 30 (`sieve.rs`), in place of an odd-only sieve: a byte stands for 30 integers, and its bits for the 8 of them prime to 30. Each segment of 32 KiB starts as the pattern of the integers prime to every prime from 7 to 31, copied from three periods computed at compile time, and each prime from 37 to the square root of the end of the segment crosses off its multiples a turn of the wheel at a time: 8 multiples at fixed offsets. The primes up to 31 come from a table. The list is the same, in the same order.
+
 ## Contract Version 2
 
 Version 2 adds Rust twins of every function of `ceexp.compute.interval_ops` and of the arithmetic of `ceexp.intervals.ExactInterval`. They are the foundation of the next steps (lazy reals in #255, binary splitting in #256). In version 2 `ceexp` did not call them; version 3 forwards the multiplicative interval functions (below). They check their own arguments, in the order of their Python twins, so `tests/test_native_intervals.py` can call them directly on any argument.
@@ -835,7 +839,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 Each stream takes the steps of its Python twin that decide the sequence:
 
-- **Primes.** The segmented odd-only sieve of `sieve.rs` (version 1). A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`.
+- **Primes.** The segmented sieve of `sieve.rs` (version 1), on the wheel of 30 since 4.0.0. A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`.
 - **k-almost primes.** A segmented sieve over all integers. For each integer of a segment `[low, high]`, the stream counts the prime powers `p^e ≤ high` with `p ≤ ⌊√high⌋` that divide it and multiplies the primes of those powers. If the product falls short of the integer, the quotient is one more prime, above `√high`. The integer has `Ω(n) = k` when the count, with that prime, equals `k`. A segment spans about `2√low` integers, at least 2^16 and at most 2^22: up to `low` near 2^42, every base prime then divides at least two integers of each segment. Python divides a copy of each integer by its small prime factors instead, and checks whether the cofactor exceeds 1; the stream multiplies, which spares a division per prime factor.
 - **Records.** The walk of `iter_multiplicative_records`: a binary min-heap of exponent vectors `e_0 ≥ e_1 ≥ … ≥ 1` on the smallest allowed primes, ordered by `n`, with the same two children per vector and the same set of values seen. Scores are 64-bit: τ as the product of the `e_i + 1`, τ_r by the closed forms for `r ≤ 2` and otherwise as the coefficient `[x^r] Π (1 + x + … + x^{e_i})`, which is 0 when `r` exceeds `Ω(n)`.
 - **Recurrences.** The running sum of the k-bonacci fast path when every coefficient is 1, and the sum of the products of the coefficients and the window otherwise.

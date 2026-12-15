@@ -13,7 +13,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - `miri` runs `ceexp_asm` without the feature `asm` under Miri, and `msrv` builds `ceexp_asm` and `ceexp_core` with Rust 1.85.
   - `rust/ceexp_asm/tests/parity.rs` checks every version of every kernel against the scalar mirror with `proptest`, at every level that the CPU has; the job `rigor` runs it with 4096 cases.
 
-### Algorithmic wins without assembly (E0.5: #305, #312)
+### Algorithmic wins without assembly (E0.5: #305, #312, #313)
 - **Radical sieve (#305):**
   - `rad_batch`, behind `rad_window` (`rad_sequence`) and the radicals of `detect_patterns`, now sieves a dense batch instead of factoring each value. A batch is dense when:
     - it has at least 64 values;
@@ -31,6 +31,11 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - The moduli 2 and 3 return `base mod n`, by Fermat's little theorem.
   - Kernel time of `power_residue_batch` over `10^12 + 1 ..= 10^12 + 500,000` in base 2 on the i5-10300H: 0.0851 s → 0.0257 s (3.31×), with the same fingerprint. In `modular_thermometer` over 200,000 moduli, the residues take 10.0 ms instead of 32.8 ms. The exact sum of the fractions (about 0.31 s) is unchanged.
   - Per call, against a copy of the 3.0.1 code in the same process: 29 bit sizes from 2 to 64 bits; odd, even and `2 mod 4` moduli; bases 2, 3, 10, 65,537 and `2^63 + 3`. Below `2^16` every case is 1.13 to 8.3 times faster. Above, even moduli are 1.50 to 6.4 times faster and odd ones 1.01 to 1.14 times. Contract version 10 is unchanged.
+- **Prime sieve on the wheel of 30 (#313):**
+  - `primes_up_to` and the prime streams behind `iter_primes`, `iter_z_inv_b_primes`, `iter_hcns`, `iter_coprime_hcns` and `iter_tau_r_records` share one segmented sieve of Eratosthenes on the wheel of 30, in place of the odd-only sieve of 3.0.1. A byte holds the 8 integers prime to 30 among 30 consecutive ones: 8 bits for 30 integers instead of 15.
+  - Each segment of 32 KiB starts as the integers prime to 7, 11, ..., 31, copied from three periods computed at compile time. Each prime from 37 on crosses off 8 multiples per turn of the wheel, at offsets fixed for that prime, with masks known at compile time and no bounds checks. The primes come out through `trailing_zeros` and a table of 64 offsets, and the primes up to 31 from a table: a stream allocates no segment until it passes 31.
+  - Kernel time of `primes_up_to(10^8)` on the i5-10300H: 0.145 s → 0.034 s (4.23×), with the same fingerprint. About 0.021 s of it is writing the 46 MB of the list to new pages, as before.
+  - Against a copy of the 3.0.1 code in the same process, `primes_up_to` is 3.8 to 12.7 times faster at every limit measured, from 2 to `3·10^8`, and a stream of 1 to `10^7` primes 1.8 to 6,870 times faster at every segment size measured. The primes and their order are unchanged; contract version 10 is unchanged.
 
 ## 3.0.1 (2026-12-14)
 

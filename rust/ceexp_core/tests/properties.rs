@@ -155,6 +155,20 @@ fn oracle_primes() -> &'static [u64] {
     PRIMES.get_or_init(|| (2..=ORACLE_LIMIT).filter(|&n| is_prime_td(n)).collect())
 }
 
+/// Limit of [`wide_oracle_primes`], past the end of the first segment of the default
+/// size, at 983,040.
+const WIDE_ORACLE_LIMIT: u64 = 1 << 20;
+
+/// The primes up to `WIDE_ORACLE_LIMIT`, by trial division.
+fn wide_oracle_primes() -> &'static [u64] {
+    static PRIMES: OnceLock<Vec<u64>> = OnceLock::new();
+    PRIMES.get_or_init(|| {
+        (2..=WIDE_ORACLE_LIMIT)
+            .filter(|&n| is_prime_td(n))
+            .collect()
+    })
+}
+
 /// `Omega(n)`, the number of prime factors of `n` counted with multiplicity, for
 /// `n <= OMEGA_LIMIT`.
 const OMEGA_LIMIT: u64 = 30_000;
@@ -311,6 +325,51 @@ proptest! {
 // Primes and digits
 // ---------------------------------------------------------------------------
 
+/// `primes_up_to` at every limit up to 10^5, against trial division (every 97th limit,
+/// and those up to 3,000, in a debug build).
+#[test]
+fn primes_up_to_matches_trial_division_at_every_limit_to_10_5() {
+    let oracle = wide_oracle_primes();
+    let step = if cfg!(debug_assertions) { 97 } else { 1 };
+    let limits = (0..=3_000u64).chain((3_001..=100_000).step_by(step));
+    for limit in limits {
+        let count = oracle.partition_point(|&p| p <= limit);
+        assert!(
+            sieve::primes_up_to(limit).unwrap() == oracle[..count],
+            "{limit}"
+        );
+    }
+}
+
+/// The stream counts pi(10^k) for k = 1..9 (OEIS A006880), to 10^7 in a debug build.
+#[test]
+fn prime_stream_counts_match_known_values() {
+    let known = [
+        (10u64, 4usize),
+        (100, 25),
+        (1_000, 168),
+        (10_000, 1_229),
+        (100_000, 9_592),
+        (1_000_000, 78_498),
+        (10_000_000, 664_579),
+        (100_000_000, 5_761_455),
+        (1_000_000_000, 50_847_534),
+    ];
+    let top = if cfg!(debug_assertions) {
+        10_000_000
+    } else {
+        1_000_000_000
+    };
+    let mut primes = sieve::Primes::new().peekable();
+    let mut count = 0usize;
+    for (limit, expected) in known.into_iter().filter(|&(limit, _)| limit <= top) {
+        while primes.next_if(|&p| p <= limit).is_some() {
+            count += 1;
+        }
+        assert_eq!(count, expected, "pi({limit})");
+    }
+}
+
 proptest! {
     #![proptest_config(config(256))]
 
@@ -325,6 +384,22 @@ proptest! {
         prop_assert_eq!(sieve::primes_up_to(limit).unwrap(), below);
         let streamed: Vec<u64> = sieve::Primes::with_segment(segment).take(count).collect();
         prop_assert_eq!(&streamed[..], &oracle[..count]);
+    }
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    #[test]
+    fn wheel_sieves_match_trial_division_across_segments(
+        limit in 0u64..=WIDE_ORACLE_LIMIT,
+        segment in prop_oneof![1usize..5_000, Just(sieve::DEFAULT_SEGMENT)],
+    ) {
+        let oracle = wide_oracle_primes();
+        let count = oracle.partition_point(|&p| p <= limit);
+        prop_assert!(sieve::primes_up_to(limit).unwrap() == oracle[..count]);
+        let streamed: Vec<u64> = sieve::Primes::with_segment(segment).take(count).collect();
+        prop_assert!(streamed == oracle[..count]);
     }
 
     #[test]
