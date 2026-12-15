@@ -216,7 +216,7 @@ macro_rules! mul_pair {
 /// `n >= 1`; `a` is valid for reads and `r` for writes of `n` limbs; `r` equals `a` or
 /// does not overlap it.
 #[inline]
-unsafe fn mul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
+pub(super) unsafe fn mul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
     let high: u64;
     // SAFETY: the block reads `n` limbs at `a` and writes `n` limbs at `r`, valid by the
     // caller's contract: one limb if `n` is odd, two if `n & 2`, then `n / 4` blocks of
@@ -274,7 +274,7 @@ unsafe fn mul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
 /// `n >= 1`; `a` is valid for reads, and `r` for reads and writes, of `n` limbs; they do
 /// not overlap.
 #[inline]
-unsafe fn addmul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
+pub(super) unsafe fn addmul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
     let high: u64;
     // SAFETY: the block reads `n` limbs at `a` and reads and writes `n` limbs at `r`,
     // valid and disjoint by the caller's contract. Each limb adds the limb of `r` to the
@@ -671,7 +671,7 @@ macro_rules! submul_1_limb {
 ///
 /// As [`mul_1_raw`], and the CPU has BMI2.
 #[inline]
-unsafe fn mul_1_mulx_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
+pub(super) unsafe fn mul_1_mulx_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
     let high: u64;
     // SAFETY: the block reads `n` limbs at `a` and writes `n` limbs at `r`, valid by the
     // caller's contract: `n / 8` iterations of eight, a block of four if `n & 4`, then
@@ -725,7 +725,7 @@ unsafe fn mul_1_mulx_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
 ///
 /// As [`addmul_1_raw`], and the CPU has BMI2 and ADX.
 #[inline]
-unsafe fn addmul_1_adx_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
+pub(super) unsafe fn addmul_1_adx_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
     let high: u64;
     // SAFETY: the block reads `n` limbs at `a` and reads and writes `n` limbs at `r`,
     // valid and disjoint by the caller's contract, as in `mul_1_mulx_raw`; the caller

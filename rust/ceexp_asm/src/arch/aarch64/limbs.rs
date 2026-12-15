@@ -152,7 +152,7 @@ unsafe fn sub_raw(r: *mut u64, a: *const u64, b: *const u64, n: usize) -> u64 {
 /// `n >= 1`; `a` is valid for reads and `r` for writes of `n` limbs; `r` equals `a` or
 /// does not overlap it.
 #[inline]
-unsafe fn mul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
+pub(super) unsafe fn mul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
     let high: u64;
     // SAFETY: the block reads `n` limbs at `a` and writes `n` limbs at `r`, valid by the
     // caller's contract; it reads each limb of `a` before it writes the limb of `r` at the
@@ -228,7 +228,7 @@ unsafe fn mul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
 /// `n >= 1`; `a` is valid for reads, and `r` for reads and writes, of `n` limbs; they do
 /// not overlap.
 #[inline]
-unsafe fn addmul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
+pub(super) unsafe fn addmul_1_raw(r: *mut u64, a: *const u64, n: usize, b: u64) -> u64 {
     let high: u64;
     // SAFETY: the block reads `n` limbs at `a` and reads and writes `n` limbs at `r`,
     // valid and disjoint by the caller's contract. The carry between blocks stays in

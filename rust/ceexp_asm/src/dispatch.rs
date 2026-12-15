@@ -387,6 +387,8 @@ kernel_type!(BinaryFn = fn(&mut [u64], &[u64], &[u64]) -> u64);
 kernel_type!(InPlaceFn = fn(&mut [u64], &[u64]) -> u64);
 kernel_type!(ByLimbFn = fn(&mut [u64], &[u64], u64) -> u64);
 kernel_type!(ByLimbInPlaceFn = fn(&mut [u64], u64) -> u64);
+kernel_type!(ProductFn = fn(&mut [u64], &[u64], &[u64]));
+kernel_type!(SquareFn = fn(&mut [u64], &[u64]));
 
 /// One kernel of a table: the version to run, and its name for [`Report::kernels`].
 #[derive(Clone, Copy)]
@@ -418,6 +420,9 @@ pub struct Kernels {
     mul_1_in: Slot<ByLimbInPlaceFn>,
     addmul_1: Slot<ByLimbFn>,
     submul_1: Slot<ByLimbFn>,
+    mul_basecase: Slot<ProductFn>,
+    sqr_basecase: Slot<SquareFn>,
+    sqr_diag_addlsh1: Slot<InPlaceFn>,
 }
 
 /// The table of `level`: the scalar mirror, with each kernel replaced by the fastest
@@ -438,6 +443,9 @@ const fn table(level: Level) -> Kernels {
         mul_1_in: scalar_slot(scalar::mul_1_in),
         addmul_1: scalar_slot(scalar::addmul_1),
         submul_1: scalar_slot(scalar::submul_1),
+        mul_basecase: scalar_slot(scalar::mul_basecase),
+        sqr_basecase: scalar_slot(scalar::sqr_basecase),
+        sqr_diag_addlsh1: scalar_slot(scalar::sqr_diag_addlsh1),
     };
     #[cfg(all(feature = "asm", target_arch = "x86_64"))]
     {
@@ -458,6 +466,20 @@ const fn table(level: Level) -> Kernels {
             k.addmul_1 = slot(x::addmul_1_adx, "x86_64-adx");
             k.submul_1 = slot(x::submul_1_adx, "x86_64-adx");
         }
+        use crate::arch::x86_64::products as p;
+        if level as u8 >= Level::Baseline as u8 {
+            k.mul_basecase = slot(p::mul_basecase, "x86_64-mul");
+            k.sqr_basecase = slot(p::sqr_basecase, "x86_64-mul");
+        }
+        if level as u8 >= Level::Adx as u8 {
+            k.mul_basecase = slot(p::mul_basecase_adx, "x86_64-adx");
+            k.sqr_basecase = slot(p::sqr_basecase_adx, "x86_64-adx");
+            k.sqr_diag_addlsh1 = slot(p::sqr_diag_addlsh1_adx, "x86_64-adx");
+        }
+        if level as u8 >= Level::Avx512 as u8 {
+            use crate::arch::x86_64::ifma;
+            k.mul_basecase = slot(ifma::mul_basecase_ifma, "x86_64-ifma");
+        }
     }
     #[cfg(all(feature = "asm", target_arch = "aarch64"))]
     {
@@ -471,6 +493,10 @@ const fn table(level: Level) -> Kernels {
             k.mul_1_in = slot(x::mul_1_in, "aarch64-umulh");
             k.addmul_1 = slot(x::addmul_1, "aarch64-umulh");
             k.submul_1 = slot(x::submul_1, "aarch64-umulh");
+            use crate::arch::aarch64::products as p;
+            k.mul_basecase = slot(p::mul_basecase, "aarch64-umulh");
+            k.sqr_basecase = slot(p::sqr_basecase, "aarch64-umulh");
+            k.sqr_diag_addlsh1 = slot(p::sqr_diag_addlsh1, "aarch64-extr");
         }
     }
     k
@@ -502,6 +528,9 @@ impl Kernels {
             ("mul_1_in", self.mul_1_in.version),
             ("addmul_1", self.addmul_1.version),
             ("submul_1", self.submul_1.version),
+            ("mul_basecase", self.mul_basecase.version),
+            ("sqr_basecase", self.sqr_basecase.version),
+            ("sqr_diag_addlsh1", self.sqr_diag_addlsh1.version),
         ]
     }
 
@@ -558,6 +587,27 @@ impl Kernels {
     pub fn submul_1(&self, rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
         scalar::check_pair_len("submul_1", rp.len(), ap.len());
         call!(self.submul_1, rp, ap, b)
+    }
+
+    /// [`scalar::mul_basecase`] with the version of this table.
+    #[inline]
+    pub fn mul_basecase(&self, rp: &mut [u64], ap: &[u64], bp: &[u64]) {
+        scalar::check_product_len("mul_basecase", rp.len(), ap.len(), bp.len());
+        call!(self.mul_basecase, rp, ap, bp)
+    }
+
+    /// [`scalar::sqr_basecase`] with the version of this table.
+    #[inline]
+    pub fn sqr_basecase(&self, rp: &mut [u64], ap: &[u64]) {
+        scalar::check_product_len("sqr_basecase", rp.len(), ap.len(), ap.len());
+        call!(self.sqr_basecase, rp, ap)
+    }
+
+    /// [`scalar::sqr_diag_addlsh1`] with the version of this table.
+    #[inline]
+    pub fn sqr_diag_addlsh1(&self, rp: &mut [u64], ap: &[u64]) -> u64 {
+        scalar::check_product_len("sqr_diag_addlsh1", rp.len(), ap.len(), ap.len());
+        call!(self.sqr_diag_addlsh1, rp, ap)
     }
 }
 
@@ -695,7 +745,7 @@ mod tests {
         assert_eq!(report.max_level, max_level().name());
         assert_eq!(report.detected, detected().names());
         assert_eq!(report.kernels, kernels().versions());
-        assert_eq!(report.kernels.len(), 8);
+        assert_eq!(report.kernels.len(), 11);
     }
 
     #[test]
@@ -759,6 +809,24 @@ mod tests {
                     assert_eq!(got, want);
                     assert_eq!(table.mul_1_in(&mut got, k), scalar::mul_1_in(&mut want, k));
                     assert_eq!(got, want);
+                    for m in [0, 1, 2, 3, 5, 8, 17] {
+                        let c: Vec<u64> = (0..m).map(|_| limb()).collect();
+                        let (mut want, mut got) = (vec![0; n + m], vec![1; n + m]);
+                        scalar::mul_basecase(&mut want, &a, &c);
+                        table.mul_basecase(&mut got, &a, &c);
+                        assert_eq!(got, want, "mul_basecase, {n} by {m}, {level:?}");
+                    }
+                    let (mut want, mut got) = (vec![0; 2 * n], vec![1; 2 * n]);
+                    scalar::sqr_basecase(&mut want, &a);
+                    table.sqr_basecase(&mut got, &a);
+                    assert_eq!(got, want, "sqr_basecase, {n}, {level:?}");
+                    let r: Vec<u64> = (0..2 * n).map(|_| limb()).collect();
+                    let (mut want, mut got) = (r.clone(), r);
+                    assert_eq!(
+                        table.sqr_diag_addlsh1(&mut got, &a),
+                        scalar::sqr_diag_addlsh1(&mut want, &a)
+                    );
+                    assert_eq!(got, want);
                 }
             }
         }
@@ -768,5 +836,11 @@ mod tests {
     #[should_panic(expected = "sub_n: slices of lengths 1, 1 and 0 differ")]
     fn tables_check_the_lengths() {
         kernels().sub_n(&mut [0], &[0], &[]);
+    }
+
+    #[test]
+    #[should_panic(expected = "sqr_basecase: the product of 2 and 2 limbs takes 4 limbs, not 5")]
+    fn tables_check_the_length_of_a_product() {
+        kernels().sqr_basecase(&mut [0; 5], &[1; 2]);
     }
 }

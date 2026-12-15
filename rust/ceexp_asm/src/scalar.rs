@@ -22,6 +22,18 @@ pub(crate) fn check_pair_len(kernel: &str, rp: usize, ap: usize) {
     assert!(rp == ap, "{kernel}: slices of lengths {rp} and {ap} differ");
 }
 
+/// Panics unless `rp` has as many limbs as `ap` and `bp` together, the length of their
+/// product.
+#[inline]
+#[track_caller]
+pub(crate) fn check_product_len(kernel: &str, rp: usize, ap: usize, bp: usize) {
+    assert!(
+        rp == ap + bp,
+        "{kernel}: the product of {ap} and {bp} limbs takes {} limbs, not {rp}",
+        ap + bp
+    );
+}
+
 /// `rp = ap + bp` over `n` limbs, where `n` is the common length of the three slices.
 /// Returns the carry out of the top limb, 0 or 1.
 ///
@@ -161,6 +173,89 @@ pub fn submul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
     borrow
 }
 
+/// `rp = ap * bp`, the schoolbook product, where `rp` has `ap.len() + bp.len()` limbs.
+/// Each limb of the shorter operand gives a row: the first by [`mul_1`], the others by
+/// [`addmul_1`] into the limbs above.
+///
+/// # Panics
+///
+/// If `rp` does not have `ap.len() + bp.len()` limbs.
+pub fn mul_basecase(rp: &mut [u64], ap: &[u64], bp: &[u64]) {
+    check_product_len("mul_basecase", rp.len(), ap.len(), bp.len());
+    let (ap, bp) = if ap.len() >= bp.len() {
+        (ap, bp)
+    } else {
+        (bp, ap)
+    };
+    let n = ap.len();
+    let Some((&first, rest)) = bp.split_first() else {
+        rp.fill(0);
+        return;
+    };
+    rp[n] = mul_1(&mut rp[..n], ap, first);
+    for (j, &b) in (1..).zip(rest) {
+        rp[n + j] = addmul_1(&mut rp[j..n + j], ap, b);
+    }
+}
+
+/// `rp = ap^2`, where `rp` has `2 ap.len()` limbs. The products `a_i a_j` with `i < j`
+/// are computed once, by rows of [`mul_1`] and [`addmul_1`]; [`sqr_diag_addlsh1`] then
+/// doubles their sum and adds the squares `a_i^2`.
+///
+/// # Panics
+///
+/// If `rp` does not have `2 ap.len()` limbs.
+pub fn sqr_basecase(rp: &mut [u64], ap: &[u64]) {
+    check_product_len("sqr_basecase", rp.len(), ap.len(), ap.len());
+    let n = ap.len();
+    if n == 0 {
+        return;
+    }
+    // The sum of a_i a_j 2^(64 (i + j)) over i < j, in rp[1 .. 2n - 1]: row i, from
+    // a_i a_(i + 1), starts at limb 2i + 1 and leaves its high limb at limb n + i.
+    rp[0] = 0;
+    rp[2 * n - 1] = 0;
+    if n > 1 {
+        rp[n] = mul_1(&mut rp[1..n], &ap[1..], ap[0]);
+        for i in 1..n - 1 {
+            rp[n + i] = addmul_1(&mut rp[2 * i + 1..n + i], &ap[i + 1..], ap[i]);
+        }
+    }
+    // The sum is below 2^(64 (2n - 1)), so twice it plus the squares fits in 2n limbs.
+    let carry = sqr_diag_addlsh1(rp, ap);
+    debug_assert_eq!(carry, 0);
+}
+
+/// `rp = 2 rp + sum of a_i^2 2^(128 i)` modulo `2^(128 n)`, where `n = ap.len()` and `rp`
+/// has `2n` limbs. Returns what does not fit, `(2 rp + sum) >> (128 n)`: 0, 1 or 2.
+/// [`sqr_basecase`] ends with it, on the sum of its cross products, and nothing is left
+/// over.
+///
+/// # Panics
+///
+/// If `rp` does not have `2 ap.len()` limbs.
+pub fn sqr_diag_addlsh1(rp: &mut [u64], ap: &[u64]) -> u64 {
+    check_product_len("sqr_diag_addlsh1", rp.len(), ap.len(), ap.len());
+    // The top bit of the limb before, which the doubling moves up.
+    let mut top = 0u64;
+    let mut carry = false;
+    for (pair, &a) in rp.chunks_exact_mut(2).zip(ap) {
+        let square = u128::from(a) * u128::from(a);
+        let doubled_low = (pair[0] << 1) | top;
+        let doubled_high = (pair[1] << 1) | (pair[0] >> 63);
+        top = pair[1] >> 63;
+        // At most one of each two additions carries.
+        let (low, c1) = doubled_low.overflowing_add(square as u64);
+        let (low, c2) = low.overflowing_add(u64::from(carry));
+        let (high, c3) = doubled_high.overflowing_add((square >> 64) as u64);
+        let (high, c4) = high.overflowing_add(u64::from(c1 | c2));
+        pair[0] = low;
+        pair[1] = high;
+        carry = c3 | c4;
+    }
+    top + u64::from(carry)
+}
+
 #[cfg(test)]
 mod tests {
     //! The kernels against an independent oracle: schoolbook arithmetic on 32-bit
@@ -264,6 +359,23 @@ mod tests {
         [0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 64, 65].into_iter()
     }
 
+    /// The product `a b` on 32-bit halves, as `a.len() + b.len()` limbs.
+    fn oracle_product(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let (a, b) = (halves(a), halves(b));
+        let mut prod = vec![0u64; a.len() + b.len()];
+        for (j, &bj) in b.iter().enumerate() {
+            let mut carry = 0u64;
+            for (i, &ai) in a.iter().enumerate() {
+                // At most (2^32 - 1)^2 + 2 (2^32 - 1) = 2^64 - 1.
+                let t = ai * bj + prod[i + j] + carry;
+                prod[i + j] = t & 0xffff_ffff;
+                carry = t >> 32;
+            }
+            prod[a.len() + j] = carry;
+        }
+        join(&prod)
+    }
+
     #[test]
     fn add_and_sub_match_the_oracle() {
         let mut rng = Limbs(1);
@@ -337,6 +449,67 @@ mod tests {
             let (want, want_borrow) = oracle_mul(&vec![0; n], &ones, MAX, -1);
             assert_eq!((acc, borrow), (want, want_borrow));
         }
+    }
+
+    #[test]
+    fn products_match_the_oracle() {
+        let mut rng = Limbs(3);
+        let short = [0, 1, 2, 3, 4, 5, 7, 8, 9, 16, 17];
+        for n in lengths() {
+            for &m in &short {
+                for _ in 0..ROUNDS / 8 + 1 {
+                    let (a, b) = (rng.vec(n), rng.vec(m));
+                    let want = oracle_product(&a, &b);
+                    let mut rp = rng.vec(n + m);
+                    mul_basecase(&mut rp, &a, &b);
+                    assert_eq!(rp, want, "mul_basecase, {n} by {m} limbs");
+                    mul_basecase(&mut rp, &b, &a);
+                    assert_eq!(rp, want, "mul_basecase, {m} by {n} limbs");
+                }
+            }
+            for _ in 0..ROUNDS / 4 + 1 {
+                let a = rng.vec(n);
+                let mut rp = rng.vec(2 * n);
+                sqr_basecase(&mut rp, &a);
+                assert_eq!(rp, oracle_product(&a, &a), "sqr_basecase, {n} limbs");
+            }
+        }
+        // The largest square: every cross product and every doubling carries.
+        for n in lengths() {
+            let ones = vec![MAX; n];
+            let mut rp = vec![0; 2 * n];
+            sqr_basecase(&mut rp, &ones);
+            assert_eq!(rp, oracle_product(&ones, &ones));
+        }
+    }
+
+    #[test]
+    fn the_diagonal_step_matches_the_oracle() {
+        let mut rng = Limbs(4);
+        for n in lengths() {
+            for _ in 0..ROUNDS {
+                let (r, a) = (rng.vec(2 * n), rng.vec(n));
+                // 2 r + the squares of the limbs of a at the even positions, and the
+                // carry.
+                let (doubled, c1) = oracle_add_sub(&r, &r, false);
+                let diag: Vec<u64> = a.iter().flat_map(|&x| oracle_product(&[x], &[x])).collect();
+                let (want, c2) = oracle_add_sub(&doubled, &diag, false);
+                let mut got = r.clone();
+                assert_eq!(sqr_diag_addlsh1(&mut got, &a), c1 + c2, "n = {n}");
+                assert_eq!(got, want);
+            }
+            // 2 (2^(128 n) - 1) + the largest squares: the carry out is 2.
+            if n > 0 {
+                let mut got = vec![MAX; 2 * n];
+                assert_eq!(sqr_diag_addlsh1(&mut got, &vec![MAX; n]), 2);
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "mul_basecase: the product of 2 and 2 limbs takes 4 limbs, not 3")]
+    fn mul_basecase_refuses_a_short_result() {
+        mul_basecase(&mut [0; 3], &[1; 2], &[1; 2]);
     }
 
     #[test]

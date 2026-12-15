@@ -83,3 +83,24 @@ pub fn addmul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
 pub fn submul_1(rp: &mut [u64], ap: &[u64], b: u64) -> u64 {
     kernels().submul_1(rp, ap, b)
 }
+
+/// `rp = ap * bp`, the schoolbook product, with the versions in use; `rp` has
+/// `ap.len() + bp.len()` limbs. See [`scalar::mul_basecase`].
+#[inline]
+pub fn mul_basecase(rp: &mut [u64], ap: &[u64], bp: &[u64]) {
+    kernels().mul_basecase(rp, ap, bp)
+}
+
+/// `rp = ap^2`, with the versions in use; `rp` has `2 ap.len()` limbs. See
+/// [`scalar::sqr_basecase`].
+#[inline]
+pub fn sqr_basecase(rp: &mut [u64], ap: &[u64]) {
+    kernels().sqr_basecase(rp, ap)
+}
+
+/// `rp = 2 rp + sum of a_i^2 2^(128 i)`, with the versions in use; returns the carry
+/// out, 0, 1 or 2. See [`scalar::sqr_diag_addlsh1`].
+#[inline]
+pub fn sqr_diag_addlsh1(rp: &mut [u64], ap: &[u64]) -> u64 {
+    kernels().sqr_diag_addlsh1(rp, ap)
+}

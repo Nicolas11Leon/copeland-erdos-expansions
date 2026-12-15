@@ -42,7 +42,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - Kernel time of `zeta_em_cold` (`zeta_interval(3, digits=3000)` from an empty table) on the i5-10300H: 1.846 s → 1.442 s (1.28×), with the same fingerprint. The table alone, up to `k = 1,800`: 0.882 s → 0.495 s (1.78×). `zeta_em_warm` keeps its time.
   - The Bernoulli numbers are those of 3.0.1 up to `B_8192`, and those of `_ensure_bernoulli_even` up to `k = 4,096`. Contract version 10 is unchanged.
 
-### Limb kernels in assembly (E1: #293)
+### Limb kernels in assembly (E1: #293, #294)
 - **Linear limb kernels (#293):** `add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and the in-place forms have versions in inline assembly for x86_64 and aarch64, in `rust/ceexp_asm/src/arch/`. Each version is one `asm!` block that keeps the carry in the flags or in a register from the first limb to the last, and saves no register.
   - x86_64, level `baseline` (`adc`, `sbb`, `mul`): loops of four limbs. `mul_1` multiplies two limbs before it adds, so that three additions per two limbs wait for the carry.
   - x86_64, level `adx` (BMI2 and ADX): `mulx` and two carry chains, CF through `adcx` and OF through `adox`, in loops of eight limbs, followed by a block of four and then the last `n mod 4` limbs one by one.
@@ -58,6 +58,24 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - Each figure is the fastest of three runs of `rust/ceexp_asm/examples/limb_bench.rs`, which times every level against the mirror on the same buffers. The buffers start 1,344 bytes apart modulo 4 KiB.
   - The benchmark takes kernel names and `--rounds`. The CI job `platforms` prints its table on each runner, and the job `asm-levels` runs the parity tests with 100,000 cases per property.
   - The tests with extreme operands cover the in-place forms, and every remainder after the eight-limb loops with none, one or more iterations before it.
+- **Basecase products (#294):** `mul_basecase`, `sqr_basecase` and `sqr_diag_addlsh1` join the kernels. The scalar mirror defines each result, and the dispatch chooses a version per level.
+  - The products run by rows of the linear kernels, inlined into one loop. `mul_basecase` runs its rows along the longer operand. `sqr_basecase` computes each `a_i a_j` with `i < j` once, in a triangle of rows; `sqr_diag_addlsh1` then doubles the triangle and adds the squares. A single limb is squared in Rust.
+  - x86_64, level `adx`: rows of `mulx`, `adcx` and `adox`. The diagonal step makes one pass with both carry chains: it adds each limb of the triangle twice, straight from memory, through OF to the square and through CF to that sum.
+  - x86_64, level `baseline`: rows of `mul`, and the mirror's diagonal step.
+  - aarch64, level `baseline`: rows of `mul` and `umulh`, and a diagonal step that doubles with `extr` and adds with `adcs`.
+  - x86_64, level `avx512` (AVX-512 F, VL and IFMA): `mul_basecase` of two operands of 32 to 128 limbs in digits of 52 bits, with `vpmadd52luq` and `vpmadd52huq` on `ymm` registers and 16 columns per pass; other lengths take the rows of `adx`.
+    - It runs under Intel SDE (CI job `sde`), and is never chosen on the CPUs without IFMA that QEMU emulates.
+    - It has not been timed: no machine at hand has IFMA. ADR-0012 now names it as the one version admitted on a count of its instructions (decision 9).
+  - Time per call on the i5-10300H, scalar mirror → level in use (`adx`):
+    - `mul_basecase`, two operands of 16 limbs: 281.4 → 141.9 ns (1.98×); of 64 limbs: 4,353 → 2,094 ns (2.08×);
+    - `sqr_basecase` of 16 limbs: 151.9 → 102.0 ns (1.49×); of 64 limbs: 2,060 → 1,141 ns (1.81×);
+    - `sqr_diag_addlsh1` of 64 limbs: 95.7 → 55.0 ns (1.74×).
+  - No level is slower than the mirror at any of the 14 lengths from 1 to 128 limbs, and the level in use is at least 1.22× faster.
+  - `sqr_basecase` against `mul_basecase`, at the level in use: 1.39× at 16 limbs, 1.55× at 24, 1.62× at 32, 1.77× at 48 and 1.84× at 64.
+    - The objective of 1.6× from 16 to 64 limbs is met from 32 limbs on.
+    - Below 32, the rows weigh too much. A fit of the times of `mul_basecase` gives about 1.3 ns per row besides 0.48 ns per product, and the triangle has nearly as many rows as the full product.
+  - An `addmul_2` row on ADX, two rows per pass, was left out. With `mulx`, each limb of the result takes five terms, and the two carry chains of ADX add two per limb. By count, folding the other two costs about 6.75 µops per product against 6 for a row of `addmul_1`, more than the 1.3 ns it would save per row from 16 limbs on. This count is not measured.
+  - The parity tests compare every level with the mirror at all operand lengths from 1 to 128 limbs, at every offset from a 64-byte boundary, and with extreme operands.
 
 ## 3.0.1 (2026-12-14)
 

@@ -15,25 +15,32 @@
 //! store whose address agrees with its own in the low 12 bits ("4K aliasing"). The levels
 //! run interleaved, in batches of about half a millisecond; a time is the fastest batch
 //! of the rounds, in nanoseconds per call, and the last column is the time of the scalar
-//! mirror over that of the level in use. The CI prints this table on each platform.
+//! mirror over that of the level in use. The products (`mul_basecase` of two operands of
+//! `n` limbs, `sqr_basecase` and `sqr_diag_addlsh1`) run at the lengths of a basecase,
+//! up to 128 limbs, and a last table gives the time of `mul_basecase` over that of
+//! `sqr_basecase` at the level in use. The CI prints these tables on each platform.
 
 use ceexp_asm::dispatch::{self, Kernels, Level};
 use std::hint::black_box;
 use std::time::Instant;
 
 const LENGTHS: [usize; 15] = [1, 2, 3, 4, 5, 6, 7, 8, 16, 32, 64, 128, 512, 2048, 8192];
+/// The lengths of the operands of the products.
+const PRODUCT_LENGTHS: [usize; 14] = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128];
 /// The batches per time, by default.
 const ROUNDS: usize = 21;
 /// The multiplier of `mul_1`, `addmul_1` and `submul_1`.
 const LIMB: u64 = 0x9e37_79b9_7f4a_7c15;
 
-/// The result and the two operands of a call, `n` limbs each, in one allocation.
+/// The result, of `len` limbs, and the two operands of a call, of `n` limbs each, in one
+/// allocation.
 struct Buffers {
     arena: Vec<u64>,
     r: usize,
     a: usize,
     b: usize,
     n: usize,
+    len: usize,
 }
 
 impl Buffers {
@@ -42,40 +49,51 @@ impl Buffers {
     /// The distance in limbs between the starts of two buffers, modulo 4 KiB.
     const STEP: usize = 168;
 
-    fn new(n: usize) -> Buffers {
-        let span = n.div_ceil(Self::PAGE) * Self::PAGE + Self::STEP;
+    fn new(n: usize, len: usize) -> Buffers {
+        let span = n.max(len).div_ceil(Self::PAGE) * Self::PAGE + Self::STEP;
         let mut arena = vec![0u64; 3 * span + Self::PAGE];
         // The first limb of the arena that starts a page; the address of a `u64` is a
         // multiple of 8.
         let skip = (4096 - arena.as_ptr() as usize % 4096) % 4096 / 8;
         let (r, a, b) = (skip, skip + span, skip + 2 * span);
-        for (start, seed) in [(r, 3u64), (a, 1), (b, 2)] {
+        for (start, seed, count) in [(r, 3u64, len), (a, 1, n), (b, 2, n)] {
             let mut x = seed;
-            for limb in &mut arena[start..start + n] {
+            for limb in &mut arena[start..start + count] {
                 x = x
                     .wrapping_mul(6_364_136_223_846_793_005)
                     .wrapping_add(1_442_695_040_888_963_407);
                 *limb = x ^ (x >> 29);
             }
         }
-        Buffers { arena, r, a, b, n }
+        Buffers {
+            arena,
+            r,
+            a,
+            b,
+            n,
+            len,
+        }
     }
 
     fn parts(&mut self) -> (&mut [u64], &[u64], &[u64]) {
         let n = self.n;
         let (low, high) = self.arena.split_at_mut(self.a);
         let b = self.b - self.a;
-        (&mut low[self.r..self.r + n], &high[..n], &high[b..b + n])
+        (
+            &mut low[self.r..self.r + self.len],
+            &high[..n],
+            &high[b..b + n],
+        )
     }
 }
 
-/// Nanoseconds per call of `run` with each table, on buffers of `n` limbs: the fastest
-/// of `rounds` batches.
-fn time<F>(tables: &[&'static Kernels], n: usize, rounds: usize, run: F) -> Vec<f64>
+/// Nanoseconds per call of `run` with each table, on operands of `n` limbs and a result
+/// of `len`: the fastest of `rounds` batches.
+fn time<F>(tables: &[&'static Kernels], n: usize, len: usize, rounds: usize, run: F) -> Vec<f64>
 where
     F: Fn(&Kernels, &mut [u64], &[u64], &[u64]) -> u64,
 {
-    let mut bufs = Buffers::new(n);
+    let mut bufs = Buffers::new(n, len);
     let (r, a, b) = bufs.parts();
     let mut batch = |table: &Kernels, reps: u64| {
         let start = Instant::now();
@@ -108,22 +126,29 @@ struct Plan {
 
 /// Prints the rows of one kernel, unless the plan leaves it out: a time per table and
 /// length, and the speed-up of the table in use over the scalar mirror (`tables[0]`).
-fn rows<F>(plan: &Plan, name: &str, run: F)
+/// The result has `n` limbs, or `2n` for a product. Returns the times of the table in
+/// use, by length.
+fn rows<F>(plan: &Plan, name: &str, product: bool, run: F) -> Option<Vec<f64>>
 where
     F: Fn(&Kernels, &mut [u64], &[u64], &[u64]) -> u64 + Copy,
 {
     if !plan.only.is_empty() && !plan.only.iter().any(|k| k == name) {
-        return;
+        return None;
     }
     let (tables, current) = (&plan.tables, plan.current);
-    for n in LENGTHS {
-        let times = time(tables, n, plan.rounds, run);
+    let lengths: &[usize] = if product { &PRODUCT_LENGTHS } else { &LENGTHS };
+    let mut in_use = Vec::new();
+    for &n in lengths {
+        let len = if product { 2 * n } else { n };
+        let times = time(tables, n, len, plan.rounds, run);
         let mut row = format!("| `{name}` | {n} |");
         for ns in &times {
             row.push_str(&format!(" {ns:.1} |"));
         }
         println!("{row} {:.2} |", times[0] / times[current]);
+        in_use.push(times[current]);
     }
+    Some(in_use)
 }
 
 fn main() {
@@ -182,18 +207,37 @@ fn main() {
         only,
         rounds,
     };
-    rows(&plan, "add_n", |k, r, a, b| k.add_n(r, a, b));
-    rows(&plan, "add_n_in", |k, r, _, b| k.add_n_in(r, b));
-    rows(&plan, "sub_n", |k, r, a, b| k.sub_n(r, a, b));
-    rows(&plan, "sub_n_in", |k, r, _, b| k.sub_n_in(r, b));
-    rows(&plan, "mul_1", |k, r, a, _| k.mul_1(r, a, black_box(LIMB)));
-    rows(&plan, "mul_1_in", |k, r, _, _| {
+    rows(&plan, "add_n", false, |k, r, a, b| k.add_n(r, a, b));
+    rows(&plan, "add_n_in", false, |k, r, _, b| k.add_n_in(r, b));
+    rows(&plan, "sub_n", false, |k, r, a, b| k.sub_n(r, a, b));
+    rows(&plan, "sub_n_in", false, |k, r, _, b| k.sub_n_in(r, b));
+    rows(&plan, "mul_1", false, |k, r, a, _| {
+        k.mul_1(r, a, black_box(LIMB))
+    });
+    rows(&plan, "mul_1_in", false, |k, r, _, _| {
         k.mul_1_in(r, black_box(LIMB))
     });
-    rows(&plan, "addmul_1", |k, r, a, _| {
+    rows(&plan, "addmul_1", false, |k, r, a, _| {
         k.addmul_1(r, a, black_box(LIMB))
     });
-    rows(&plan, "submul_1", |k, r, a, _| {
+    rows(&plan, "submul_1", false, |k, r, a, _| {
         k.submul_1(r, a, black_box(LIMB))
     });
+    let mul = rows(&plan, "mul_basecase", true, |k, r, a, b| {
+        k.mul_basecase(r, a, b);
+        r[0]
+    });
+    let sqr = rows(&plan, "sqr_basecase", true, |k, r, a, _| {
+        k.sqr_basecase(r, a);
+        r[0]
+    });
+    rows(&plan, "sqr_diag_addlsh1", true, |k, r, a, _| {
+        k.sqr_diag_addlsh1(r, a)
+    });
+    if let (Some(mul), Some(sqr)) = (mul, sqr) {
+        println!("\n| n | `mul_basecase` / `sqr_basecase`, level in use |\n| ---: | ---: |");
+        for ((n, mul), sqr) in PRODUCT_LENGTHS.iter().zip(mul).zip(sqr) {
+            println!("| {n} | {:.2} |", mul / sqr);
+        }
+    }
 }
