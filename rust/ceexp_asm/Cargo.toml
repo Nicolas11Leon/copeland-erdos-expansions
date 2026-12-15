@@ -18,3 +18,8 @@ asm = []
 
 # No dependencies: every kernel is written here, and the CPU is read with the detection
 # macros of the standard library.
+
+[dev-dependencies]
+# Property tests of every version of every kernel against the scalar mirror (#292). Without
+# default features it forks no process, and works under Miri.
+proptest = { version = "1", default-features = false, features = ["std"] }

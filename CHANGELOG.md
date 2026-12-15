@@ -4,9 +4,14 @@
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
 
-### Foundation (E0: #290, #291)
+### Foundation (E0: #290, #291, #292)
 - **Telemetry (#290):** `rust/ceexp_core/examples/telemetry.rs` times the kernels and the operations of `ceexp_core::bigint::Int` in Rust alone, and `benchmarks/bench_v4_telemetry.py` times the same work through the public calls, so that every figure splits into kernel time and the cost of the Python boundary. The baseline of 3.0.1 is in `benchmarks/results/telemetry_v3.0.1.md`.
 - **Crate `ceexp_asm` (#291):** a new internal crate of the workspace, with no dependency, holds the limb kernels (`add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and their in-place forms) as a safe scalar mirror, in tables of versions per CPU level. The first kernel call reads the CPU with the detection macros of the standard library and keeps the result; `CEEXP_ASM_MODE=auto|scalar|baseline|adx|avx2|avx512` can lower the level, never raise it. `ceexp_core` keeps `#![forbid(unsafe_code)]` and gains the default feature `asm`; without it, as on WebAssembly, `ceexp_asm` has no `unsafe` code. `ceexp_core.cpu_features()` reports the detected features, the level and the version of each kernel: a diagnostic outside the contract tables, which `ceexp` never calls (contract version 10 unchanged).
+- **CI for the limb kernels (#292):** four new jobs, 17 in all.
+  - `asm-levels` runs the tests of `ceexp_asm` and `ceexp_core` at each level of `CEEXP_ASM_MODE`, then on CPUs emulated by QEMU without the extensions (`qemu64`, Haswell without ADX, Broadwell), so that a stray instruction raises `SIGILL`.
+  - `sde` runs them on CPUs with AVX-512 IFMA and SHA-NI emulated by Intel SDE 10.17 (Ice Lake server, Sapphire Rapids), whose download is checked against Intel's SHA-512.
+  - `miri` runs `ceexp_asm` without the feature `asm` under Miri, and `msrv` builds `ceexp_asm` and `ceexp_core` with Rust 1.85.
+  - `rust/ceexp_asm/tests/parity.rs` checks every version of every kernel against the scalar mirror with `proptest`, at every level that the CPU has; the job `rigor` runs it with 4096 cases.
 
 ## 3.0.1 (2026-12-14)
 

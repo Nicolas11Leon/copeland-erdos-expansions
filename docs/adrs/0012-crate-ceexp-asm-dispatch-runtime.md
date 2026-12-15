@@ -24,14 +24,14 @@ Four constraints frame the choice:
    - aarch64: `baseline` (`mul`, `umulh`, `adds`/`adcs`, NEON) and the SHA-2 extension;
    - every other target, WebAssembly included: the scalar mirror.
 4. **`CEEXP_ASM_MODE` can only lower the level.** `auto` (the default), `scalar`, `baseline`, `adx`, `avx2` or `avx512` caps the level for tests and benchmarks. A request above what the CPU has gives the highest level it has: the variable never makes a kernel run an instruction that the CPU lacks. It is read once, with the CPU features.
-5. **Inline assembly for carry chains, intrinsics for SIMD.** The carry-chain kernels (`add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1`, the basecases, the shifts, `divrem_1`) use `core::arch::asm!`. SIMD kernels use the intrinsics of `core::arch` inside functions marked `#[target_feature(enable = "...")]`, so that the compiler allocates the registers. With the minimum Rust version at 1.85, such functions are `unsafe fn` (safe `#[target_feature]` functions need 1.86).
+5. **Inline assembly for carry chains, intrinsics for SIMD.** The carry-chain kernels (`add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1`, the basecases, the shifts, `divrem_1`) use `core::arch::asm!`. SIMD kernels use the intrinsics of `core::arch` inside functions marked `#[target_feature(enable = "...")]`, so that the compiler allocates the registers. With the minimum Rust version at 1.85, such functions are `unsafe fn` (safe `#[target_feature]` functions need 1.86). The AVX-512 target features became stable only in Rust 1.89, so the AVX-512 IFMA kernels are inline assembly too, on explicitly named and clobbered registers, without mask registers; their detection, `is_x86_feature_detected!("avx512ifma")`, is stable since Rust 1.27. The CI job `msrv` builds the crates with Rust 1.85.
 6. **Safe wrappers check every precondition.** Lengths and overlaps are checked before an `unsafe` kernel is entered; a violated precondition panics instead of reading or writing out of bounds.
 7. **A Cargo feature turns the assembly off.** `ceexp_asm` has a default feature `asm`, and `ceexp_core` a default feature `asm` that enables it. Without it (the WebAssembly build, `--no-default-features`), `ceexp_asm` compiles only the scalar mirror and contains no `unsafe` code.
-8. **Each path is tested where it can run.**
+8. **Each path is tested where it can run** (CI jobs `asm-levels`, `sde`, `miri`, `platforms` and `rigor`, from #292).
    - Property tests compare every level available on the machine with the scalar mirror.
    - Miri runs the scalar mirror and the dispatch with the feature `asm` off.
    - In CI, the x86_64 tests run once per level of `CEEXP_ASM_MODE`, and once under `qemu-x86_64 -cpu qemu64`, a CPU with none of the extensions, where any stray instruction raises `SIGILL`.
-   - The AVX-512 IFMA and SHA-NI paths run under Intel SDE (a CI job, and locally).
+   - The AVX-512 IFMA and SHA-NI paths run under Intel SDE (a CI job, and locally), on an emulated Ice Lake server and Sapphire Rapids. `scripts/sde_run.sh` retries only the start-up failures of Pin, which happen before the program runs.
    - The aarch64 paths run on the `linux-aarch64` and `macos-arm64` runners, and locally under `qemu-aarch64`.
    - #308 adds AddressSanitizer and fuzzing of every path against the mirror.
 9. **A read-only diagnostic.** `ceexp_core::cpu_features()` and `ceexp_core._native.cpu_features()` report the detected features and the level in use, for telemetry and bug reports.

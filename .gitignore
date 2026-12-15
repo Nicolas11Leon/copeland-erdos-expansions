@@ -41,3 +41,6 @@ rust/ceexp_py/python/ceexp_core/*.pyd
 
 # Standalone big-integer benchmark (ADR-0005)
 benchmarks/rust_bigint/target/
+
+# Logs that Pin writes when Intel SDE fails to start a program (scripts/sde_run.sh)
+pinos.log.*
