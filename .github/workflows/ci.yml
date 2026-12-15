@@ -297,7 +297,8 @@ jobs:
 
   miri:
     # Miri runs the scalar mirror and the dispatch of ceexp_asm without the feature asm (it
-    # cannot execute inline assembly) and fails on any undefined behaviour (#292).
+    # cannot execute inline assembly) and fails on any undefined behaviour (#292). It also
+    # runs the unit tests of the integer engine of ceexp_core, over that mirror (#296).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -309,6 +310,9 @@ jobs:
         run: |
           cargo +nightly-2026-12-15 miri setup
           cargo +nightly-2026-12-15 miri test -p ceexp_asm --locked --no-default-features
+      - name: The integer engine of ceexp_core under Miri
+        working-directory: rust
+        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib bigint::raw
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies

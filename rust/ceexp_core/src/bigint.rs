@@ -13,6 +13,10 @@
 //! is checked: [`Int::checked_shl`], [`Int::checked_mul`] and [`Int::checked_pow`]
 //! refuse, with [`KernelError::TooLarge`], any result that could exceed [`MAX_BITS`].
 //! Addition and subtraction add at most one bit and are not checked.
+//!
+//! The submodule `raw` holds the engine that replaces the library (ADR-0011). It grows
+//! beside [`Int`], whose results it must reproduce, until #303 makes it the body of
+//! `Int`.
 
 use core::cmp::Ordering;
 use core::fmt;
@@ -23,6 +27,11 @@ use dashu_int::ops::{BitTest, DivRem, Gcd, SquareRoot, UnsignedAbs};
 use dashu_int::{IBig, Sign, UBig};
 
 use crate::KernelError;
+
+// Public only for the tests of the crate, which compare it with `Int` and count its
+// allocations; it is not part of the API.
+#[doc(hidden)]
+pub mod raw;
 
 /// The largest result, in bits, of a checked operation: `2**32` bits, that is 512 MiB
 /// or about 1.29 billion decimal digits.

@@ -20,7 +20,8 @@
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-use ceexp_core::bigint::Int;
+use ceexp_core::bigint::raw::Integer;
+use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self as bi, BinInterval};
 use ceexp_core::decimal::{Dec, Decimals, Round};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
@@ -318,6 +319,232 @@ proptest! {
         let expected = pow_mod_u128(base.into(), exp.into(), m.into());
         let got = Int::from(base).pow_mod(&Int::from(exp), &Int::from(m));
         prop_assert_eq!(got, Some(int(i128::try_from(expected).unwrap())));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The integer engine (#296) against `Int`
+// ---------------------------------------------------------------------------
+
+/// The engine's copy of `x`, through its bytes.
+fn engine(x: &Int) -> Integer {
+    let (negative, magnitude) = x.to_sign_magnitude_le();
+    Integer::from_sign_magnitude_le(negative, &magnitude)
+}
+
+/// Whether the engine's `a` and `Int`'s `x` are the same integer.
+fn same(a: &Integer, x: &Int) -> bool {
+    a.to_sign_magnitude_le() == x.to_sign_magnitude_le()
+}
+
+/// Little-endian limbs biased toward the edges of the representations: limbs of 0, 1,
+/// `2^63` and `2^64 - 1`, and lengths around the two limbs that the engine keeps inline.
+fn edge_limbs() -> impl Strategy<Value = Vec<u64>> {
+    let limb = prop_oneof![
+        3 => any::<u64>(),
+        1 => Just(0u64),
+        1 => Just(1u64),
+        1 => Just(1u64 << 63),
+        1 => Just(u64::MAX),
+    ];
+    prop_oneof![
+        4 => prop::collection::vec(limb.clone(), 0..=5),
+        1 => prop::collection::vec(limb, 6..=40),
+    ]
+}
+
+/// An integer of either sign from [`edge_limbs`], as `Int` and in the engine, each built
+/// from the limbs by its own code.
+fn engine_pairs() -> impl Strategy<Value = (Int, Integer)> {
+    (any::<bool>(), edge_limbs()).prop_map(|(negative, limbs)| {
+        let (x, a) = (Int::from_limbs_le(&limbs), Integer::from_limbs_le(&limbs));
+        if negative { (-x, -a) } else { (x, a) }
+    })
+}
+
+/// Checks every form of `a + b` and `a - b`, and the comparisons, against `x` and `y`.
+fn check_additive(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
+    let (sum, difference) = (x + y, x - y);
+    prop_assert!(same(&(a + b), &sum), "{} + {}", x, y);
+    prop_assert!(same(&(a.clone() + b), &sum), "owned {} + {}", x, y);
+    prop_assert!(same(&(a + b.clone()), &sum), "{} + owned {}", x, y);
+    prop_assert!(
+        same(&(a.clone() + b.clone()), &sum),
+        "owned {} + owned {}",
+        x,
+        y
+    );
+    prop_assert!(same(&a.try_add(b).unwrap(), &sum));
+    prop_assert!(same(&(a - b), &difference), "{} - {}", x, y);
+    prop_assert!(same(&(a.clone() - b), &difference), "owned {} - {}", x, y);
+    prop_assert!(same(&(a - b.clone()), &difference), "{} - owned {}", x, y);
+    prop_assert!(
+        same(&(a.clone() - b.clone()), &difference),
+        "owned {} - owned {}",
+        x,
+        y
+    );
+    prop_assert!(same(&a.try_sub(b).unwrap(), &difference));
+    prop_assert_eq!(a.cmp(b), x.cmp(y));
+    prop_assert_eq!(a == b, x == y);
+    Ok(())
+}
+
+/// Checks the shifts by `k`, and the bits, signs and conversions of `a`, against `x`.
+fn check_bits(x: &Int, a: &Integer, k: u64, i: u64) -> Result<(), TestCaseError> {
+    prop_assert!(same(&a.shr_floor(k), &x.shr_floor(k)), "{} >> {}", x, k);
+    prop_assert!(same(&a.shr_ceil(k), &x.shr_ceil(k)), "ceil {} >> {}", x, k);
+    match (a.checked_shl(k), x.checked_shl(k)) {
+        (Ok(shifted), Ok(want)) => prop_assert!(same(&shifted, &want), "{} << {}", x, k),
+        (got, want) => prop_assert_eq!(got.err(), want.err()),
+    }
+    prop_assert_eq!(a.bit_length(), x.bit_length());
+    prop_assert_eq!(a.trailing_zeros(), x.trailing_zeros());
+    prop_assert_eq!(a.is_odd(), x.is_odd());
+    let lowest = x.trailing_zeros().unwrap_or(0);
+    for bit in [
+        0,
+        1,
+        63,
+        64,
+        65,
+        127,
+        128,
+        129,
+        i,
+        x.bit_length(),
+        lowest,
+        lowest + 1,
+    ] {
+        prop_assert_eq!(a.test_bit(bit), x.test_bit(bit), "bit {} of {}", bit, x);
+    }
+    let signs = (a.is_zero(), a.is_negative(), a.is_positive());
+    prop_assert_eq!(signs, (x.is_zero(), x.is_negative(), x.is_positive()));
+    prop_assert!(same(&-a, &-x) && same(&-a.clone(), &-x) && same(&a.abs(), &x.abs()));
+    prop_assert_eq!(a.to_u64(), x.to_u64());
+    prop_assert_eq!(a.to_i64(), x.to_i64());
+    prop_assert_eq!(a.to_sign_magnitude_le(), x.to_sign_magnitude_le());
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn the_engine_adds_and_compares_as_int(
+        (x, a) in engine_pairs(),
+        (y, b) in engine_pairs(),
+    ) {
+        check_additive(&x, &y, &a, &b)?;
+    }
+
+    /// Operands that share their top limbs, whose difference cancels them.
+    #[test]
+    fn the_engine_subtracts_near_operands_as_int(
+        (x, a) in engine_pairs(),
+        (d, _) in engine_pairs(),
+        low in 0usize..=3,
+    ) {
+        // `d` cut to its `low` lowest limbs, so that `x + d` keeps the top limbs of `x`.
+        let (negative, bytes) = d.to_sign_magnitude_le();
+        let d = Int::from_sign_magnitude_le(negative, &bytes[..bytes.len().min(8 * low)]);
+        let y = &x + &d;
+        check_additive(&x, &y, &a, &engine(&y))?;
+        check_additive(&y, &x, &engine(&y), &a)?;
+        check_additive(&x, &x, &a, &a.clone())?;
+    }
+
+    #[test]
+    fn the_engine_shifts_and_reads_bits_as_int(
+        (x, a) in engine_pairs(),
+        k in prop_oneof![4 => 0u64..300, 1 => 300u64..3_000],
+        i in 0u64..3_000,
+    ) {
+        check_bits(&x, &a, k, i)?;
+    }
+
+    #[test]
+    fn the_engine_converts_as_int(
+        v in any::<i128>(),
+        w in any::<i64>(),
+        u in any::<u64>(),
+        negative in any::<bool>(),
+        bytes in prop::collection::vec(any::<u8>(), 0..=40),
+    ) {
+        prop_assert!(same(&Integer::from(v), &Int::from(v)));
+        prop_assert!(same(&Integer::from(w), &Int::from(w)));
+        prop_assert!(same(&Integer::from(u), &Int::from(u)));
+        prop_assert!(same(
+            &Integer::from_sign_magnitude_le(negative, &bytes),
+            &Int::from_sign_magnitude_le(negative, &bytes),
+        ));
+        let limbs: Vec<u64> = bytes
+            .chunks(8)
+            .map(|chunk| {
+                let mut word = [0; 8];
+                word[..chunk.len()].copy_from_slice(chunk);
+                u64::from_le_bytes(word)
+            })
+            .collect();
+        prop_assert!(same(&Integer::from_limbs_le(&limbs), &Int::from_limbs_le(&limbs)));
+    }
+}
+
+/// The integers at the edges of the representations, all pairs: 0, ±1, ±(2^(64 k) - 1),
+/// ±2^(64 k) and ±(2^(64 k) + 1) for k = 1, 2, 3, and the extremes of `i64` and `i128`.
+/// It also checks [`MAX_BITS`]: the engine refuses a shift exactly where `Int` does.
+#[test]
+fn the_engine_matches_int_at_the_limb_boundaries() {
+    let mut values = vec![
+        Int::ZERO,
+        Int::ONE,
+        int(i64::MIN.into()),
+        int(i64::MAX.into()),
+        int(i128::MIN),
+        int(i128::MAX),
+    ];
+    for k in [64, 128, 192] {
+        let p = pow2(k);
+        values.extend([&p - &Int::ONE, p.clone(), &p + &Int::ONE]);
+    }
+    let values: Vec<Int> = values.iter().flat_map(|v| [v.clone(), -v]).collect();
+    for x in &values {
+        let a = engine(x);
+        for y in &values {
+            check_additive(x, y, &a, &engine(y)).unwrap();
+        }
+        for k in [
+            0,
+            1,
+            63,
+            64,
+            65,
+            127,
+            128,
+            129,
+            191,
+            192,
+            193,
+            1_000,
+            u64::MAX,
+        ] {
+            check_bits(x, &a, k, k).unwrap();
+        }
+        if !x.is_zero() {
+            let past = MAX_BITS - x.bit_length() + 1;
+            assert_eq!(a.checked_shl(past), Err(KernelError::TooLarge));
+            assert_eq!(x.checked_shl(past), Err(KernelError::TooLarge));
+        }
+    }
+    for (a, x) in [
+        (Integer::from(i32::MIN), Int::from(i32::MIN)),
+        (Integer::from(u32::MAX), Int::from(u32::MAX)),
+        (Integer::from(i64::MIN), Int::from(i64::MIN)),
+        (Integer::from(u64::MAX), Int::from(u64::MAX)),
+        (Integer::from(i128::MIN), Int::from(i128::MIN)),
+        (Integer::from(i128::MAX), Int::from(i128::MAX)),
+    ] {
+        assert!(same(&a, &x), "{x}");
     }
 }
 

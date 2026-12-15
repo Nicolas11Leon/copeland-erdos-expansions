@@ -104,6 +104,43 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - every length up to 70 limbs, with every shift and nine edge divisors, the operand and the result at each offset of a limb from a 64-byte boundary;
     - all-ones operands and operands with only the top bit set, up to 512 limbs.
 
+### Own integer engine (E2: #296)
+- **The engine starts (#296):** `ceexp_core::bigint::raw::Integer` is the signed integer of ADR-0011, on the limb kernels of `ceexp_asm`. It adds, subtracts, compares and shifts (`checked_shl`, `shr_floor`, `shr_ceil`). It answers the bit queries of `Int` (`bit_length`, `is_odd`, `test_bit` in two's complement, `trailing_zeros`) and converts from and to limbs, bytes and the primitive integers.
+  - It grows beside `Int`, which still runs on `dashu-int`, and becomes its body in #303. The module is `#[doc(hidden)]` and public only for the integration tests: the public API and contract version 10 are unchanged.
+  - **Representation.** One enum whose tag, a whole word, holds the sign and the place of the magnitude. Its four variants are declared in the order of the numbers they hold: large negative, small negative, small, large.
+    - A magnitude below `2^128` is inline in two limbs, as in `dashu-int`.
+    - A larger one is a vector of at least three limbs whose top limb is not zero.
+    - Zero is never negative, so equal numbers have equal representations, from which `Eq` and `Hash` follow.
+  - **Why one tag.** With a `bool` sign beside an enum of two places, comparing two small numbers read four words for the signs and the places, against two in `dashu-int`. That comparison was 0.81 to 0.87 times as fast as `Int`. With one tag, the tags alone order two integers of different kinds, and the comparison is faster than `Int` at every size.
+  - **Why a whole word.** With a one-byte tag, the compiler moved a result as bytes 1 to 31, and the 8-byte loads that read its limbs back straddled that copy. `checked_shl` of two limbs was 0.95 to 0.99 times as fast as `Int`; with a word-sized tag, 1.13 times.
+  - **Memory.**
+    - `try_add`, `try_sub` and `checked_shl` reserve their limbs with `try_reserve` and report `KernelError::Alloc`.
+    - `checked_shl` refuses a result beyond `MAX_BITS` with `KernelError::TooLarge`, as `Int` does.
+    - The operators and the methods without a `Result` allocate like the standard collections, as `Int` does through `dashu-int`.
+    - `try_reserve_exact` was left out: on an empty vector it takes a slower path of the standard library, 22.6 ns against 20.6 to allocate, fill and free three limbs.
+  - **Owned operands lend their limbs.** When `a` is on the heap and has at least as many limbs as `b`, `a + &b` and `a - &b` compute in `a`'s vector. `&a + b` uses `b`'s vector, and owned + owned uses the longer one.
+  - **Code layout.** The heap paths are `#[inline(never)]` and the carry out of two limbs is a `#[cold]` function, so the paths of small numbers stay short where they are inlined. The dispatch of the owned operators is `#[inline(always)]`. As a call, it returned its result through the stack, and `acc + y - y` on an owned accumulator of one limb took 42 ns, against 16.8 for `Int`; inlined, it takes 5.8 ns.
+  - **Deviations from the ticket.**
+    - Two inline limbs, not the one (`|x| < 2^64`) of the ticket and of ADR-0011: with one, every sum of numbers between `2^64` and `2^128` would allocate where `dashu-int` does not. ADR-0011's representation clause now says two limbs.
+    - `from_limbs_raw` is named `from_limbs_le`, like `Int::from_limbs_le`, which takes the same `&[u64]`.
+    - `dashu-int` stays a normal dependency rather than a dev-dependency, as the author's revision of 2026-12-15 decided: `Int` is the oracle until #303.
+  - **Tests.**
+    - Four properties of 1,024 cases compare the engine with `Int`, on operands biased toward the edges of the representations: limbs of 0, 1, `2^63` and `2^64 - 1`, and lengths around two limbs. They cover every form of `+` and `-` with owned and borrowed operands, the comparisons, the shifts and bits, and the conversions. The job `rigor` runs 4,096 cases.
+    - A fixed test takes all pairs of the integers at the edges of the representations: 0, ±1, ±(2^(64k) − 1), ±2^(64k) and ±(2^(64k) + 1) for k = 1, 2, 3, and the extremes of `i64` and `i128`. It also shifts across each limb boundary and checks the refusal at `MAX_BITS`.
+    - `rust/ceexp_core/tests/engine_allocations.rs` counts the allocations of each thread, with a global allocator that hands every call to the system's. Over more than 100,000 operations on operands below `2^128`, the engine makes none when the result stays below `2^128`, and exactly one when the result needs a third limb. Its `unsafe impl GlobalAlloc` is the only `unsafe` code among the tests of `ceexp_core`; the library keeps `#![forbid(unsafe_code)]`.
+    - Seventeen faults were planted in the engine one at a time. They include a dropped borrow, a negative zero, a reversed comparison of negatives, a carry limb of 0, an owned operand that lends limbs it does not have, an exact quotient rounded away from zero, and an off-by-one at the three-limb shift. The unit tests, the properties or the allocation test caught each of them.
+    - The CI job `miri` also runs the engine's unit tests, over the scalar mirror of `ceexp_asm`.
+  - **Time per call on the i5-10300H, `Int` → engine** (`rust/ceexp_core/examples/engine_bench.rs`, sizes from 1 to 16,384 limbs). Each cell takes the fastest of 15 rounds per side, alternating which side goes first, and the ratio is the median of the paired ratios. Times are from the second of two full runs; ranges cover both:
+    - `+`: 10.0 → 3.1 ns (3.28×) at one limb, 1.21× to 1.32× from 3 to 16 limbs, and 1,067 → 403 ns (2.62×) at 1,024 limbs;
+    - `-`: 2.35× to 2.36× at one and two limbs, 1.29× to 1.39× from 3 to 16 limbs, 1.44× to 2.63× from 64 on;
+    - `acc + y - y` on an owned accumulator: 16.8 → 5.8 ns (2.91×) at one limb, 2.91× to 2.92× at two, 1.68× to 2.82× from 3 limbs on;
+    - `cmp`: 1.02× to 1.12× at one and two limbs, 1.21× to 1.25× above;
+    - `shr_floor` by 13 bits: 9.5 → 2.6 ns (3.57× to 3.58×) at one and two limbs, 1.07× to 1.41× from 3 to 16 limbs, 2.36× to 4.91× from 64 on;
+    - `checked_shl` by 13 bits: 1.42× to 1.45× at one limb, 1.13× at two, 1.18× to 3.02× from 16 limbs on;
+    - `from_limbs_le`: 6.5× at one and two limbs, 1.01× to 1.65× above (from 4,096 limbs both copy at the speed of memory);
+    - `from_sign_magnitude_le` 1.19× to 1.88×, and `to_sign_magnitude_le` 1.13× to 1.96×.
+  - **The thinnest cells.** `checked_shl` from 3 to 8 limbs, which an allocation dominates, measured 1.02× to 1.09× in the two full runs, except once: 0.93× at 4 limbs, where the fastest rounds still favour the engine (35.6 against 36.2 ns). Three more runs of that cell measured 1.01× to 1.07×. Two variants that shift short magnitudes without the kernel were slower at 8 limbs (0.92× to 0.98×) and were not kept.
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)
