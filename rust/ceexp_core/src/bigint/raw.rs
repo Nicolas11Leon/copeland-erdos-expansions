@@ -4,10 +4,10 @@
 //! `2^128` lives inline, in two limbs, so that arithmetic on such numbers allocates
 //! nothing unless a result outgrows them; `dashu-int` keeps the same two words inline. A
 //! larger magnitude is a vector of at least three little-endian limbs whose top limb is
-//! not zero. One tag holds the sign and the place of the magnitude, so that a comparison
-//! or a sum of small numbers learns both from one byte per operand, as `dashu-int` learns
-//! them from one word. Zero is never negative: equal numbers have equal representations,
-//! from which `Eq` and `Hash` follow.
+//! not zero. One tag, a whole word, holds the sign and the place of the magnitude, so that
+//! a comparison or a sum of small numbers learns both from one word per operand, as
+//! `dashu-int` learns them from its word of capacity. Zero is never negative: equal
+//! numbers have equal representations, from which `Eq` and `Hash` follow.
 //!
 //! The engine grows beside [`Int`](super::Int), which still runs on `dashu-int`, and the
 //! tests compare the two operation by operation; #303 makes the engine the body of `Int`.
@@ -378,7 +378,9 @@ fn shr_magnitude<R: Reserve>(limbs: &[u64], k: u64) -> Result<(SmallLimbs, bool)
 
 /// The representation of an [`Integer`]: the sign and the place of the magnitude, in one
 /// tag. The variants are declared in the order of the numbers they hold, which orders two
-/// integers of different kinds.
+/// integers of different kinds. The tag is a whole word: with a byte, the compiler moved
+/// the limbs of a result as bytes 1 to 31, and the loads that read them back straddled
+/// that copy.
 #[repr(u64)]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum Repr {
