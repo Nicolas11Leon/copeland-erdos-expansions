@@ -131,7 +131,12 @@ fn extreme_operands_at_the_lengths_of_the_unrolled_loops() {
     let lengths: &[usize] = if cfg!(miri) {
         &[0, 1, 2, 3, 4, 5, 8]
     } else {
-        &[0, 1, 2, 3, 4, 5, 7, 8, 15, 16, 64, 512]
+        // Every remainder after the loops of eight limbs, with none, one and more
+        // iterations before it, and the loops of four.
+        &[
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 23, 24, 25, 31, 64, 65,
+            512,
+        ]
     };
     for &n in lengths {
         let ones = vec![u64::MAX; n];
@@ -150,16 +155,34 @@ fn extreme_operands_at_the_lengths_of_the_unrolled_loops() {
                         |t, r| t.add_n(r, a, b),
                     )?;
                     agree(
+                        "add_n_in",
+                        a,
+                        |r| scalar::add_n_in(r, b),
+                        |t, r| t.add_n_in(r, b),
+                    )?;
+                    agree(
                         "sub_n",
                         &zero,
                         |r| scalar::sub_n(r, a, b),
                         |t, r| t.sub_n(r, a, b),
                     )?;
                     agree(
+                        "sub_n_in",
+                        a,
+                        |r| scalar::sub_n_in(r, b),
+                        |t, r| t.sub_n_in(r, b),
+                    )?;
+                    agree(
                         "mul_1",
                         &zero,
                         |r| scalar::mul_1(r, a, k),
                         |t, r| t.mul_1(r, a, k),
+                    )?;
+                    agree(
+                        "mul_1_in",
+                        a,
+                        |r| scalar::mul_1_in(r, k),
+                        |t, r| t.mul_1_in(r, k),
                     )?;
                     agree(
                         "addmul_1",

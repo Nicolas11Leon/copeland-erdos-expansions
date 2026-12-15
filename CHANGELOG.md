@@ -42,6 +42,23 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - Kernel time of `zeta_em_cold` (`zeta_interval(3, digits=3000)` from an empty table) on the i5-10300H: 1.846 s → 1.442 s (1.28×), with the same fingerprint. The table alone, up to `k = 1,800`: 0.882 s → 0.495 s (1.78×). `zeta_em_warm` keeps its time.
   - The Bernoulli numbers are those of 3.0.1 up to `B_8192`, and those of `_ensure_bernoulli_even` up to `k = 4,096`. Contract version 10 is unchanged.
 
+### Limb kernels in assembly (E1: #293)
+- **Linear limb kernels (#293):** `add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and the in-place forms have versions in inline assembly for x86_64 and aarch64, in `rust/ceexp_asm/src/arch/`. Each version is one `asm!` block that keeps the carry in the flags or in a register from the first limb to the last, and saves no register.
+  - x86_64, level `baseline` (`adc`, `sbb`, `mul`): loops of four limbs. `mul_1` multiplies two limbs before it adds, so that three additions per two limbs wait for the carry.
+  - x86_64, level `adx` (BMI2 and ADX): `mulx` and two carry chains, CF through `adcx` and OF through `adox`, in loops of eight limbs, followed by a block of four and then the last `n mod 4` limbs one by one.
+  - aarch64, level `baseline`: blocks of four limbs with paired loads and stores, and `adcs`/`sbcs` chains.
+  - A single limb of a product is computed in Rust. Below four limbs, the BMI2 versions leave a product to the baseline ones, whose setup is shorter, and `mul_1_in` runs the mirror's own code, inlined.
+  - Time per call on the i5-10300H, scalar mirror → level in use (`adx`), at 64 limbs:
+    - `add_n` 44.1 → 23.3 ns (1.89×), `add_n_in` 55.6 → 22.9 ns (2.43×);
+    - `sub_n` 42.8 → 22.7 ns (1.89×), `sub_n_in` 55.4 → 22.6 ns (2.45×);
+    - `mul_1` 49.9 → 31.3 ns (1.59×), `mul_1_in` 41.6 → 30.5 ns (1.36×);
+    - `addmul_1` 66.5 → 36.1 ns (1.84×, against an objective of 2.2×), `submul_1` 67.8 → 41.9 ns (1.62×).
+  - At 512 limbs, `addmul_1` is 2.09× faster and `submul_1` 1.73×.
+  - No level is slower than the scalar mirror at any of the 15 lengths from 1 to 8,192 limbs. The level in use is at least 1.04× faster at every length. The closest cell of any level is `mul_1_in` at 4 limbs on `baseline`, level with the mirror at 4.8 ns.
+  - Each figure is the fastest of three runs of `rust/ceexp_asm/examples/limb_bench.rs`, which times every level against the mirror on the same buffers. The buffers start 1,344 bytes apart modulo 4 KiB.
+  - The benchmark takes kernel names and `--rounds`. The CI job `platforms` prints its table on each runner, and the job `asm-levels` runs the parity tests with 100,000 cases per property.
+  - The tests with extreme operands cover the in-place forms, and every remainder after the eight-limb loops with none, one or more iterations before it.
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)

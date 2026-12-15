@@ -147,6 +147,9 @@ jobs:
       - name: Rust unit tests and properties
         working-directory: rust
         run: cargo test -p ceexp_asm -p ceexp_core --release --locked
+      - name: Time the limb kernels at each level against the scalar mirror
+        working-directory: rust
+        run: cargo run -q -p ceexp_asm --release --locked --example limb_bench
       - name: Date the wheels with the last commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Build the ceexp-core wheel
@@ -233,6 +236,9 @@ jobs:
             CEEXP_ASM_MODE=$mode cargo run -q -p ceexp_asm --release --locked --example cpu_report
             CEEXP_ASM_MODE=$mode cargo test -p ceexp_asm -p ceexp_core --release --locked
           done
+      - name: Parity of every level with the scalar mirror, 100,000 cases per property
+        working-directory: rust
+        run: PROPTEST_CASES=100000 cargo test -p ceexp_asm --release --locked --test parity
       - name: Install QEMU user-mode emulation and the musl target
         run: |
           sudo apt-get update

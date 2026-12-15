@@ -396,10 +396,11 @@ struct Slot<F> {
 }
 
 const fn scalar_slot<F>(run: F) -> Slot<F> {
-    Slot {
-        run,
-        version: "scalar",
-    }
+    slot(run, "scalar")
+}
+
+const fn slot<F>(run: F, version: &'static str) -> Slot<F> {
+    Slot { run, version }
 }
 
 /// A table of kernels: for each kernel, the fastest version allowed by one level.
@@ -419,9 +420,15 @@ pub struct Kernels {
     submul_1: Slot<ByLimbFn>,
 }
 
-/// The table of `level`.
+/// The table of `level`: the scalar mirror, with each kernel replaced by the fastest
+/// version of the architecture whose instructions the level allows. A version that is not
+/// faster than the mirror at some length on the CPUs we measure stays out of the table.
+#[cfg_attr(
+    not(all(feature = "asm", any(target_arch = "x86_64", target_arch = "aarch64"))),
+    allow(unused_mut)
+)]
 const fn table(level: Level) -> Kernels {
-    Kernels {
+    let mut k = Kernels {
         level,
         add_n: scalar_slot(scalar::add_n),
         add_n_in: scalar_slot(scalar::add_n_in),
@@ -431,7 +438,42 @@ const fn table(level: Level) -> Kernels {
         mul_1_in: scalar_slot(scalar::mul_1_in),
         addmul_1: scalar_slot(scalar::addmul_1),
         submul_1: scalar_slot(scalar::submul_1),
+    };
+    #[cfg(all(feature = "asm", target_arch = "x86_64"))]
+    {
+        use crate::arch::x86_64::limbs as x;
+        if level as u8 >= Level::Baseline as u8 {
+            k.add_n = slot(x::add_n, "x86_64-adc");
+            k.add_n_in = slot(x::add_n_in, "x86_64-adc");
+            k.sub_n = slot(x::sub_n, "x86_64-sbb");
+            k.sub_n_in = slot(x::sub_n_in, "x86_64-sbb");
+            k.mul_1 = slot(x::mul_1, "x86_64-mul");
+            k.mul_1_in = slot(x::mul_1_in, "x86_64-mul");
+            k.addmul_1 = slot(x::addmul_1, "x86_64-mul");
+            k.submul_1 = slot(x::submul_1, "x86_64-mul");
+        }
+        if level as u8 >= Level::Adx as u8 {
+            k.mul_1 = slot(x::mul_1_mulx, "x86_64-mulx");
+            k.mul_1_in = slot(x::mul_1_in_mulx, "x86_64-mulx");
+            k.addmul_1 = slot(x::addmul_1_adx, "x86_64-adx");
+            k.submul_1 = slot(x::submul_1_adx, "x86_64-adx");
+        }
     }
+    #[cfg(all(feature = "asm", target_arch = "aarch64"))]
+    {
+        use crate::arch::aarch64::limbs as x;
+        if level as u8 >= Level::Baseline as u8 {
+            k.add_n = slot(x::add_n, "aarch64-adcs");
+            k.add_n_in = slot(x::add_n_in, "aarch64-adcs");
+            k.sub_n = slot(x::sub_n, "aarch64-sbcs");
+            k.sub_n_in = slot(x::sub_n_in, "aarch64-sbcs");
+            k.mul_1 = slot(x::mul_1, "aarch64-umulh");
+            k.mul_1_in = slot(x::mul_1_in, "aarch64-umulh");
+            k.addmul_1 = slot(x::addmul_1, "aarch64-umulh");
+            k.submul_1 = slot(x::submul_1, "aarch64-umulh");
+        }
+    }
+    k
 }
 
 /// The tables, indexed by level.

@@ -34,7 +34,8 @@ Four constraints frame the choice:
    - The AVX-512 IFMA and SHA-NI paths run under Intel SDE (a CI job, and locally), on an emulated Ice Lake server and Sapphire Rapids. `scripts/sde_run.sh` retries only the start-up failures of Pin, which happen before the program runs.
    - The aarch64 paths run on the `linux-aarch64` and `macos-arm64` runners, and locally under `qemu-aarch64`.
    - #308 adds AddressSanitizer and fuzzing of every path against the mirror.
-9. **A read-only diagnostic.** `ceexp_core::cpu_features()` and `ceexp_core._native.cpu_features()` report the detected features and the level in use, for telemetry and bug reports.
+9. **No version slower than the mirror.** A version enters the table of a level only if `rust/ceexp_asm/examples/limb_bench.rs` finds it no slower than the scalar mirror at any length from 1 to 8,192 limbs. Its wrapper may hand the lengths where its block starts too slowly to a faster path: a single limb in Rust, the block of a lower level, or the mirror's own code (#293). The CI job `platforms` prints that comparison on every runner.
+10. **A read-only diagnostic.** `ceexp_core::cpu_features()` and `ceexp_core._native.cpu_features()` report the detected features and the level in use, for telemetry and bug reports.
 
 ## Consequences
 
