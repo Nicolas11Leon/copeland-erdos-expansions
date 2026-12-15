@@ -104,3 +104,31 @@ pub fn sqr_basecase(rp: &mut [u64], ap: &[u64]) {
 pub fn sqr_diag_addlsh1(rp: &mut [u64], ap: &[u64]) -> u64 {
     kernels().sqr_diag_addlsh1(rp, ap)
 }
+
+/// `rp = ap << shift` modulo `2^(64 n)`, with the versions in use; returns the bits
+/// shifted out. See [`scalar::shl_bits`].
+#[inline]
+pub fn shl_bits(rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
+    kernels().shl_bits(rp, ap, shift)
+}
+
+/// `rp = ap >> shift`, with the versions in use; returns the bits shifted out, at the top
+/// of a limb. See [`scalar::shr_bits`].
+#[inline]
+pub fn shr_bits(rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
+    kernels().shr_bits(rp, ap, shift)
+}
+
+/// `qp = floor(ap / d)`, with the versions in use; returns `ap mod d`. See
+/// [`scalar::divrem_1`].
+#[inline]
+pub fn divrem_1(qp: &mut [u64], ap: &[u64], d: u64) -> u64 {
+    kernels().divrem_1(qp, ap, d)
+}
+
+/// `rp = ap / 3` when 3 divides `ap`, with the versions in use; returns `ap mod 3`. See
+/// [`scalar::divexact_by3`].
+#[inline]
+pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
+    kernels().divexact_by3(rp, ap)
+}

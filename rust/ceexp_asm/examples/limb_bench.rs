@@ -18,7 +18,9 @@
 //! mirror over that of the level in use. The products (`mul_basecase` of two operands of
 //! `n` limbs, `sqr_basecase` and `sqr_diag_addlsh1`) run at the lengths of a basecase,
 //! up to 128 limbs, and a last table gives the time of `mul_basecase` over that of
-//! `sqr_basecase` at the level in use. The CI prints these tables on each platform.
+//! `sqr_basecase` at the level in use. `divrem_1` runs twice: by `10^19`, whose top bit is
+//! set, and by `10^18`, whose top bit is clear, so that the division also shifts the
+//! dividend. The CI prints these tables on each platform.
 
 use ceexp_asm::dispatch::{self, Kernels, Level};
 use std::hint::black_box;
@@ -31,6 +33,14 @@ const PRODUCT_LENGTHS: [usize; 14] = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 
 const ROUNDS: usize = 21;
 /// The multiplier of `mul_1`, `addmul_1` and `submul_1`.
 const LIMB: u64 = 0x9e37_79b9_7f4a_7c15;
+/// The shift of `shl_bits` and `shr_bits`.
+const SHIFT: u32 = 13;
+/// The divisors of `divrem_1`: 10^19, whose top bit is set, and 10^18, whose top bit is
+/// not, so that the division shifts the dividend as it goes.
+const DIVISORS: [(&str, u64); 2] = [
+    ("divrem_1", 10_000_000_000_000_000_000),
+    ("divrem_1 by 10^18", 1_000_000_000_000_000_000),
+];
 
 /// The result, of `len` limbs, and the two operands of a call, of `n` limbs each, in one
 /// allocation.
@@ -132,7 +142,8 @@ fn rows<F>(plan: &Plan, name: &str, product: bool, run: F) -> Option<Vec<f64>>
 where
     F: Fn(&Kernels, &mut [u64], &[u64], &[u64]) -> u64 + Copy,
 {
-    if !plan.only.is_empty() && !plan.only.iter().any(|k| k == name) {
+    let kernel = name.split(' ').next().unwrap_or(name);
+    if !plan.only.is_empty() && !plan.only.iter().any(|k| k == kernel) {
         return None;
     }
     let (tables, current) = (&plan.tables, plan.current);
@@ -233,6 +244,20 @@ fn main() {
     });
     rows(&plan, "sqr_diag_addlsh1", true, |k, r, a, _| {
         k.sqr_diag_addlsh1(r, a)
+    });
+    rows(&plan, "shl_bits", false, |k, r, a, _| {
+        k.shl_bits(r, a, black_box(SHIFT))
+    });
+    rows(&plan, "shr_bits", false, |k, r, a, _| {
+        k.shr_bits(r, a, black_box(SHIFT))
+    });
+    for (name, d) in DIVISORS {
+        rows(&plan, name, false, |k, r, a, _| {
+            k.divrem_1(r, a, black_box(d))
+        });
+    }
+    rows(&plan, "divexact_by3", false, |k, r, a, _| {
+        k.divexact_by3(r, a)
     });
     if let (Some(mul), Some(sqr)) = (mul, sqr) {
         println!("\n| n | `mul_basecase` / `sqr_basecase`, level in use |\n| ---: | ---: |");

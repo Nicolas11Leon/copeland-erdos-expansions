@@ -389,6 +389,7 @@ kernel_type!(ByLimbFn = fn(&mut [u64], &[u64], u64) -> u64);
 kernel_type!(ByLimbInPlaceFn = fn(&mut [u64], u64) -> u64);
 kernel_type!(ProductFn = fn(&mut [u64], &[u64], &[u64]));
 kernel_type!(SquareFn = fn(&mut [u64], &[u64]));
+kernel_type!(ShiftFn = fn(&mut [u64], &[u64], u32) -> u64);
 
 /// One kernel of a table: the version to run, and its name for [`Report::kernels`].
 #[derive(Clone, Copy)]
@@ -423,6 +424,10 @@ pub struct Kernels {
     mul_basecase: Slot<ProductFn>,
     sqr_basecase: Slot<SquareFn>,
     sqr_diag_addlsh1: Slot<InPlaceFn>,
+    shl_bits: Slot<ShiftFn>,
+    shr_bits: Slot<ShiftFn>,
+    divrem_1: Slot<ByLimbFn>,
+    divexact_by3: Slot<InPlaceFn>,
 }
 
 /// The table of `level`: the scalar mirror, with each kernel replaced by the fastest
@@ -446,6 +451,10 @@ const fn table(level: Level) -> Kernels {
         mul_basecase: scalar_slot(scalar::mul_basecase),
         sqr_basecase: scalar_slot(scalar::sqr_basecase),
         sqr_diag_addlsh1: scalar_slot(scalar::sqr_diag_addlsh1),
+        shl_bits: scalar_slot(scalar::shl_bits),
+        shr_bits: scalar_slot(scalar::shr_bits),
+        divrem_1: scalar_slot(scalar::divrem_1),
+        divexact_by3: scalar_slot(scalar::divexact_by3),
     };
     #[cfg(all(feature = "asm", target_arch = "x86_64"))]
     {
@@ -480,6 +489,17 @@ const fn table(level: Level) -> Kernels {
             use crate::arch::x86_64::ifma;
             k.mul_basecase = slot(ifma::mul_basecase_ifma, "x86_64-ifma");
         }
+        use crate::arch::x86_64::{division as d, shifts as s};
+        if level as u8 >= Level::Baseline as u8 {
+            k.shl_bits = slot(s::shl_bits, "x86_64-sse2");
+            k.shr_bits = slot(s::shr_bits, "x86_64-sse2");
+            k.divrem_1 = slot(d::divrem_1, "x86_64-mul");
+            k.divexact_by3 = slot(d::divexact_by3, "x86_64-mul");
+        }
+        if level as u8 >= Level::Avx2 as u8 {
+            k.shl_bits = slot(s::shl_bits_avx2, "x86_64-avx2");
+            k.shr_bits = slot(s::shr_bits_avx2, "x86_64-avx2");
+        }
     }
     #[cfg(all(feature = "asm", target_arch = "aarch64"))]
     {
@@ -497,6 +517,11 @@ const fn table(level: Level) -> Kernels {
             k.mul_basecase = slot(p::mul_basecase, "aarch64-umulh");
             k.sqr_basecase = slot(p::sqr_basecase, "aarch64-umulh");
             k.sqr_diag_addlsh1 = slot(p::sqr_diag_addlsh1, "aarch64-extr");
+            use crate::arch::aarch64::{division as d, shifts as s};
+            k.shl_bits = slot(s::shl_bits, "aarch64-neon");
+            k.shr_bits = slot(s::shr_bits, "aarch64-neon");
+            k.divrem_1 = slot(d::divrem_1, "aarch64-umulh");
+            k.divexact_by3 = slot(d::divexact_by3, "aarch64-umulh");
         }
     }
     k
@@ -531,6 +556,10 @@ impl Kernels {
             ("mul_basecase", self.mul_basecase.version),
             ("sqr_basecase", self.sqr_basecase.version),
             ("sqr_diag_addlsh1", self.sqr_diag_addlsh1.version),
+            ("shl_bits", self.shl_bits.version),
+            ("shr_bits", self.shr_bits.version),
+            ("divrem_1", self.divrem_1.version),
+            ("divexact_by3", self.divexact_by3.version),
         ]
     }
 
@@ -608,6 +637,37 @@ impl Kernels {
     pub fn sqr_diag_addlsh1(&self, rp: &mut [u64], ap: &[u64]) -> u64 {
         scalar::check_product_len("sqr_diag_addlsh1", rp.len(), ap.len(), ap.len());
         call!(self.sqr_diag_addlsh1, rp, ap)
+    }
+
+    /// [`scalar::shl_bits`] with the version of this table.
+    #[inline]
+    pub fn shl_bits(&self, rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
+        scalar::check_pair_len("shl_bits", rp.len(), ap.len());
+        scalar::check_shift("shl_bits", shift);
+        call!(self.shl_bits, rp, ap, shift)
+    }
+
+    /// [`scalar::shr_bits`] with the version of this table.
+    #[inline]
+    pub fn shr_bits(&self, rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
+        scalar::check_pair_len("shr_bits", rp.len(), ap.len());
+        scalar::check_shift("shr_bits", shift);
+        call!(self.shr_bits, rp, ap, shift)
+    }
+
+    /// [`scalar::divrem_1`] with the version of this table.
+    #[inline]
+    pub fn divrem_1(&self, qp: &mut [u64], ap: &[u64], d: u64) -> u64 {
+        scalar::check_pair_len("divrem_1", qp.len(), ap.len());
+        scalar::check_divisor("divrem_1", d);
+        call!(self.divrem_1, qp, ap, d)
+    }
+
+    /// [`scalar::divexact_by3`] with the version of this table.
+    #[inline]
+    pub fn divexact_by3(&self, rp: &mut [u64], ap: &[u64]) -> u64 {
+        scalar::check_pair_len("divexact_by3", rp.len(), ap.len());
+        call!(self.divexact_by3, rp, ap)
     }
 }
 
@@ -745,7 +805,7 @@ mod tests {
         assert_eq!(report.max_level, max_level().name());
         assert_eq!(report.detected, detected().names());
         assert_eq!(report.kernels, kernels().versions());
-        assert_eq!(report.kernels.len(), 11);
+        assert_eq!(report.kernels.len(), 15);
     }
 
     #[test]
@@ -825,6 +885,32 @@ mod tests {
                     assert_eq!(
                         table.sqr_diag_addlsh1(&mut got, &a),
                         scalar::sqr_diag_addlsh1(&mut want, &a)
+                    );
+                    assert_eq!(got, want);
+                    let (mut want, mut got) = (vec![0; n], vec![1; n]);
+                    let shift = (k % 63) as u32 + 1;
+                    assert_eq!(
+                        table.shl_bits(&mut got, &a, shift),
+                        scalar::shl_bits(&mut want, &a, shift)
+                    );
+                    assert_eq!(got, want);
+                    assert_eq!(
+                        table.shr_bits(&mut got, &a, shift),
+                        scalar::shr_bits(&mut want, &a, shift)
+                    );
+                    assert_eq!(got, want);
+                    for d in [1, 3, k >> (k % 64), k | 1 << 63, u64::MAX] {
+                        let d = d.max(1);
+                        assert_eq!(
+                            table.divrem_1(&mut got, &a, d),
+                            scalar::divrem_1(&mut want, &a, d),
+                            "divrem_1 by {d:#x}, {n} limbs, {level:?}"
+                        );
+                        assert_eq!(got, want);
+                    }
+                    assert_eq!(
+                        table.divexact_by3(&mut got, &a),
+                        scalar::divexact_by3(&mut want, &a)
                     );
                     assert_eq!(got, want);
                 }

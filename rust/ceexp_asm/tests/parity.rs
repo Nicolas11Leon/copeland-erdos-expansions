@@ -177,6 +177,184 @@ proptest! {
     }
 }
 
+/// A divisor of `divrem_1`: often one at an edge of the normalization, or one whose top
+/// bit is at a random place (#295).
+fn divisor() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        2 => any::<u64>().prop_map(|d| d.max(1)),
+        1 => prop::sample::select(vec![
+            1u64,
+            2,
+            3,
+            1 << 63,
+            u64::MAX,
+            10_000_000_000_000_000_000,
+            1_000_000_000_000_000_000,
+        ]),
+        1 => (0u32..64).prop_map(|k| 1u64 << k),
+        1 => (0u32..64).prop_map(|k| u64::MAX >> k),
+        1 => (1u32..=64, any::<u64>()).prop_map(|(bits, x)| (x >> (64 - bits)) | 1 << (bits - 1)),
+    ]
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn shifts_and_divisions_agree_with_the_scalar_mirror(
+        (a, r) in pair(),
+        shift in 1u32..64,
+        d in divisor(),
+    ) {
+        // The outputs start as garbage, which every version must overwrite.
+        agree("shl_bits", &r, |o| scalar::shl_bits(o, &a, shift), |k, o| k.shl_bits(o, &a, shift))?;
+        agree("shr_bits", &r, |o| scalar::shr_bits(o, &a, shift), |k, o| k.shr_bits(o, &a, shift))?;
+        agree("divrem_1", &r, |o| scalar::divrem_1(o, &a, d), |k, o| k.divrem_1(o, &a, d))?;
+        agree("divexact_by3", &r, |o| scalar::divexact_by3(o, &a), |k, o| k.divexact_by3(o, &a))?;
+        // A multiple of 3, three times a number below 2^(64 n - 2): every version returns
+        // 0 and the number.
+        let mut third = a.clone();
+        if let Some(top) = third.last_mut() {
+            *top >>= 2;
+        }
+        let mut multiple = vec![0; a.len()];
+        prop_assert_eq!(scalar::mul_1(&mut multiple, &third, 3), 0);
+        for table in tables() {
+            let mut q = r.clone();
+            prop_assert_eq!(table.divexact_by3(&mut q, &multiple), 0, "level {:?}", table.level());
+            prop_assert_eq!(&q, &third, "level {:?}", table.level());
+        }
+    }
+}
+
+/// Every shift and the divisors at the edges, on every length up to 70 limbs, with the
+/// operand and the result at each of the eight offsets of a limb from a 64-byte boundary
+/// (#295). Miri takes a few lengths and shifts.
+#[test]
+fn shifts_and_divisions_agree_at_every_length_and_offset() {
+    let (max, shifts): (usize, Vec<u32>) = if cfg!(miri) {
+        (4, vec![1, 63])
+    } else {
+        (70, (1..64).collect())
+    };
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut limb = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        match seed % 8 {
+            0 => 0,
+            1 | 2 => u64::MAX,
+            _ => seed,
+        }
+    };
+    let tables = tables();
+    for n in 0..=max {
+        let a: Vec<u64> = (0..n).map(|_| limb()).collect();
+        let garbage: Vec<u64> = (0..n).map(|_| limb()).collect();
+        let (abuf, astart) = at_offset(&a, n % 8);
+        let a = &abuf[astart..astart + n];
+        let check = |name: &str,
+                     offset: usize,
+                     scalar: &dyn Fn(&mut [u64]) -> u64,
+                     kernel: &dyn Fn(&Kernels, &mut [u64]) -> u64| {
+            let mut want = garbage.clone();
+            let want_out = scalar(&mut want);
+            for table in &tables {
+                let (mut got, start) = at_offset(&garbage, offset);
+                let got_out = kernel(table, &mut got[start..start + n]);
+                assert_eq!(
+                    (got_out, &got[start..start + n]),
+                    (want_out, &want[..]),
+                    "{name}, {n} limbs, at level {:?}",
+                    table.level()
+                );
+            }
+        };
+        for &shift in &shifts {
+            let offset = (n + shift as usize) % 8;
+            check(
+                "shl_bits",
+                offset,
+                &|r| scalar::shl_bits(r, a, shift),
+                &|t, r| t.shl_bits(r, a, shift),
+            );
+            check(
+                "shr_bits",
+                offset,
+                &|r| scalar::shr_bits(r, a, shift),
+                &|t, r| t.shr_bits(r, a, shift),
+            );
+        }
+        for d in [
+            1,
+            2,
+            3,
+            7,
+            1 << 32,
+            1 << 63,
+            (1 << 63) + 1,
+            u64::MAX,
+            u64::MAX >> 1,
+        ] {
+            check(
+                "divrem_1",
+                (n + 3) % 8,
+                &|r| scalar::divrem_1(r, a, d),
+                &|t, r| t.divrem_1(r, a, d),
+            );
+        }
+        check(
+            "divexact_by3",
+            (n + 5) % 8,
+            &|r| scalar::divexact_by3(r, a),
+            &|t, r| t.divexact_by3(r, a),
+        );
+    }
+}
+
+/// The largest operands, all ones, by the largest divisors, and the quotients of exact
+/// divisions by 3 whose every limb borrows.
+#[test]
+fn extreme_divisions() {
+    let lengths: &[usize] = if cfg!(miri) {
+        &[1, 2, 3]
+    } else {
+        &[1, 2, 3, 4, 5, 7, 8, 9, 16, 17, 64, 65, 512]
+    };
+    for &n in lengths {
+        let ones = vec![u64::MAX; n];
+        let mut top = vec![0u64; n];
+        top[n - 1] = 1 << 63;
+        for a in [&ones, &top] {
+            for d in [1, 3, 1 << 63, u64::MAX, u64::MAX - 1, u64::MAX >> 1] {
+                let mut want = vec![0; n];
+                let rem = scalar::divrem_1(&mut want, a, d);
+                for table in tables() {
+                    let mut got = vec![7; n];
+                    assert_eq!(table.divrem_1(&mut got, a, d), rem);
+                    assert_eq!(
+                        got,
+                        want,
+                        "divrem_1 by {d:#x}, {n} limbs, at level {:?}",
+                        table.level()
+                    );
+                }
+            }
+        }
+        // 2^(64 n) - 1 is a multiple of 3, whose quotient has every limb (2^64 - 1) / 3.
+        for table in tables() {
+            let mut q = vec![7; n];
+            assert_eq!(table.divexact_by3(&mut q, &ones), 0);
+            assert!(
+                q.iter().all(|&l| l == u64::MAX / 3),
+                "level {:?}",
+                table.level()
+            );
+        }
+    }
+}
+
 #[test]
 fn extreme_operands_at_the_lengths_of_the_unrolled_loops() {
     let lengths: &[usize] = if cfg!(miri) {

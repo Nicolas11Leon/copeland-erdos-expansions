@@ -34,6 +34,23 @@ pub(crate) fn check_product_len(kernel: &str, rp: usize, ap: usize, bp: usize) {
     );
 }
 
+/// Panics unless `1 <= shift <= 63`.
+#[inline]
+#[track_caller]
+pub(crate) fn check_shift(kernel: &str, shift: u32) {
+    assert!(
+        (1..64).contains(&shift),
+        "{kernel}: a shift of {shift} bits is outside 1..=63"
+    );
+}
+
+/// Panics if `d` is zero.
+#[inline]
+#[track_caller]
+pub(crate) fn check_divisor(kernel: &str, d: u64) {
+    assert!(d != 0, "{kernel}: division by zero");
+}
+
 /// `rp = ap + bp` over `n` limbs, where `n` is the common length of the three slices.
 /// Returns the carry out of the top limb, 0 or 1.
 ///
@@ -254,6 +271,106 @@ pub fn sqr_diag_addlsh1(rp: &mut [u64], ap: &[u64]) -> u64 {
         carry = c3 | c4;
     }
     top + u64::from(carry)
+}
+
+/// `rp = ap << shift` modulo `2^(64 n)`, where `n` is the common length of the two slices
+/// and `1 <= shift <= 63`; returns the bits shifted out at the top, `ap >> (64 n -
+/// shift)`, which is 0 for empty slices.
+///
+/// # Panics
+///
+/// If the lengths differ, or `shift` is outside `1..=63`.
+pub fn shl_bits(rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
+    check_pair_len("shl_bits", rp.len(), ap.len());
+    check_shift("shl_bits", shift);
+    // The top bits of the limb below, which move to the bottom of this one.
+    let mut low = 0;
+    for (r, &a) in rp.iter_mut().zip(ap) {
+        *r = (a << shift) | low;
+        low = a >> (64 - shift);
+    }
+    low
+}
+
+/// `rp = ap >> shift`, where the two slices have the same length and `1 <= shift <= 63`;
+/// returns the bits shifted out at the bottom, at the top of a limb: `ap << (64 - shift)`
+/// modulo `2^64`, which is 0 for empty slices.
+///
+/// # Panics
+///
+/// If the lengths differ, or `shift` is outside `1..=63`.
+pub fn shr_bits(rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
+    check_pair_len("shr_bits", rp.len(), ap.len());
+    check_shift("shr_bits", shift);
+    // The bottom bits of the limb above, which move to the top of this one.
+    let mut high = 0;
+    for (r, &a) in rp.iter_mut().zip(ap).rev() {
+        *r = (a >> shift) | high;
+        high = a << (64 - shift);
+    }
+    high
+}
+
+/// The reciprocal of a normalized limb `d`, one whose top bit is set, in the division by
+/// an invariant limb of Möller and Granlund (#295): `floor((2^128 - 1) / d) - 2^64`, which
+/// lies below `2^64`.
+///
+/// # Panics
+///
+/// If the top bit of `d` is clear.
+pub fn invert_limb(d: u64) -> u64 {
+    assert!(d >> 63 == 1, "invert_limb: {d:#x} is not normalized");
+    // `2^63 <= d < 2^64` puts the quotient in `(2^64, 2^65)`: the cast drops its bit 64,
+    // which subtracts `2^64`.
+    (u128::MAX / u128::from(d)) as u64
+}
+
+/// `qp = floor(ap / d)`, where the two slices have the same length and `d >= 1`; returns
+/// the remainder, `ap mod d`.
+///
+/// # Panics
+///
+/// If the lengths differ, or `d` is zero.
+pub fn divrem_1(qp: &mut [u64], ap: &[u64], d: u64) -> u64 {
+    check_pair_len("divrem_1", qp.len(), ap.len());
+    check_divisor("divrem_1", d);
+    let divisor = u128::from(d);
+    let mut rem = 0u64;
+    for (q, &a) in qp.iter_mut().zip(ap).rev() {
+        // `rem < d`, so the quotient fits in a limb.
+        let t = (u128::from(rem) << 64) | u128::from(a);
+        let quotient = t / divisor;
+        *q = quotient as u64;
+        rem = (t - quotient * divisor) as u64;
+    }
+    rem
+}
+
+/// The inverse of 3 modulo `2^64`: `3 INV3 = 2^65 + 1`.
+const INV3: u64 = 0xaaaa_aaaa_aaaa_aaab;
+
+/// `rp = (ap + c 2^(64 n)) / 3`, where `n` is the common length of the two slices and `c`
+/// is the one of 0, 1 and 2 that makes the division exact; returns `ap mod 3`. When 3
+/// divides `ap`, `c = 0` and `rp = ap / 3`; otherwise `c = 3 - ap mod 3`.
+///
+/// # Panics
+///
+/// If the lengths differ.
+pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
+    check_pair_len("divexact_by3", rp.len(), ap.len());
+    // From the bottom limb up: `q = (a - borrow) / 3` modulo `2^64`, by the inverse, and
+    // the next borrow is what `3 q` takes from the limb above. Then `3 rp = ap + borrow
+    // 2^(64 n)`, with a last borrow of at most 2, and `ap = -borrow` modulo 3, since
+    // `2^64 = 1` modulo 3.
+    let mut borrow = 0u64;
+    for (r, &a) in rp.iter_mut().zip(ap) {
+        let (s, under) = a.overflowing_sub(borrow);
+        let q = s.wrapping_mul(INV3);
+        *r = q;
+        // `3 q = s + (3 q >> 64) 2^64`, and `s = a - borrow + under 2^64`.
+        borrow = ((u128::from(q) * 3) >> 64) as u64 + u64::from(under);
+    }
+    (3 - borrow) % 3
 }
 
 #[cfg(test)]
@@ -504,6 +621,144 @@ mod tests {
                 assert_eq!(sqr_diag_addlsh1(&mut got, &vec![MAX; n]), 2);
             }
         }
+    }
+
+    #[test]
+    fn shifts_match_the_oracle() {
+        let mut rng = Limbs(5);
+        for n in lengths() {
+            for shift in 1..64 {
+                let a = rng.vec(n);
+                // a 2^shift, and a 2^(64 - shift), whose top n limbs are a >> shift.
+                let up = oracle_product(&a, &[1 << shift]);
+                let down = oracle_product(&a, &[1 << (64 - shift)]);
+                let mut r = rng.vec(n);
+                assert_eq!(
+                    shl_bits(&mut r, &a, shift),
+                    up[n],
+                    "n = {n}, shift = {shift}"
+                );
+                assert_eq!(r, up[..n]);
+                assert_eq!(
+                    shr_bits(&mut r, &a, shift),
+                    down[0],
+                    "n = {n}, shift = {shift}"
+                );
+                assert_eq!(r, down[1..]);
+            }
+        }
+    }
+
+    /// Divisors at the edges of the normalization, and random ones of every bit length.
+    fn divisors(rng: &mut Limbs) -> Vec<u64> {
+        let mut ds = vec![
+            1,
+            2,
+            3,
+            5,
+            7,
+            10,
+            1 << 32,
+            (1 << 32) + 1,
+            1 << 63,
+            (1 << 63) + 1,
+            MAX - 1,
+            MAX,
+        ];
+        ds.extend([10_000_000_000_000_000_000, 1_000_000_000_000_000_000]);
+        ds.extend((1..=64).map(|bits| (rng.next() >> (64 - bits)) | 1 << (bits - 1)));
+        ds
+    }
+
+    #[test]
+    fn the_reciprocal_matches_its_definition() {
+        let mut rng = Limbs(6);
+        for d in divisors(&mut rng).into_iter().filter(|d| d >> 63 == 1) {
+            let v = invert_limb(d);
+            // (2^64 + v) d <= 2^128 - 1 < (2^64 + v + 1) d, with the product on halves.
+            let p = oracle_product(&[v, 1], &[d]);
+            assert_eq!(p[2], 0, "d = {d:#x}");
+            let low = u128::from(p[0]) | u128::from(p[1]) << 64;
+            assert!(u128::MAX - low < u128::from(d), "d = {d:#x}");
+        }
+    }
+
+    #[test]
+    fn division_by_a_limb_matches_its_definition() {
+        let mut rng = Limbs(7);
+        for d in divisors(&mut rng) {
+            for n in lengths() {
+                for _ in 0..ROUNDS / 8 + 1 {
+                    let a = rng.vec(n);
+                    let mut q = rng.vec(n);
+                    let rem = divrem_1(&mut q, &a, d);
+                    assert!(rem < d, "n = {n}, d = {d:#x}");
+                    // q d + rem = a, on halves: the sum has a zero top limb.
+                    let mut rem_limbs = vec![0; n + 1];
+                    rem_limbs[0] = rem;
+                    let (sum, carry) = oracle_add_sub(&oracle_product(&q, &[d]), &rem_limbs, false);
+                    assert_eq!((carry, sum[n]), (0, 0), "n = {n}, d = {d:#x}");
+                    assert_eq!(sum[..n], a, "n = {n}, d = {d:#x}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn exact_division_by_3_matches_its_definition() {
+        let mut rng = Limbs(8);
+        for n in lengths() {
+            for round in 0..ROUNDS {
+                let mut a = rng.vec(n);
+                if round % 2 == 0 && n > 0 {
+                    // A multiple of 3: 3 times a number below 2^(64 n - 2).
+                    let mut third = rng.vec(n);
+                    third[n - 1] >>= 2;
+                    let product = oracle_product(&third, &[3]);
+                    assert_eq!(product[n], 0);
+                    a = product[..n].to_vec();
+                }
+                // a mod 3 is the sum of the limbs modulo 3, since 2^64 = 1 modulo 3.
+                let want = a.iter().map(|&l| l % 3).sum::<u64>() % 3;
+                let mut q = rng.vec(n);
+                assert_eq!(divexact_by3(&mut q, &a), want, "n = {n}");
+                // 3 q = a + c 2^(64 n), with c = 3 - a mod 3 when 3 does not divide a.
+                let p = oracle_product(&q, &[3]);
+                assert_eq!(p[..n], a, "n = {n}");
+                if n > 0 {
+                    assert_eq!(p[n], (3 - want) % 3, "n = {n}");
+                }
+            }
+            // The largest number: 2^(64 n) - 1 = 0 modulo 3, and every limb borrows.
+            let ones = vec![MAX; n];
+            let mut q = vec![0; n];
+            assert_eq!(divexact_by3(&mut q, &ones), 0);
+            assert!(q.iter().all(|&l| l == MAX / 3));
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "shl_bits: a shift of 64 bits is outside 1..=63")]
+    fn shl_bits_refuses_a_shift_of_a_whole_limb() {
+        shl_bits(&mut [0; 2], &[1; 2], 64);
+    }
+
+    #[test]
+    #[should_panic(expected = "shr_bits: a shift of 0 bits is outside 1..=63")]
+    fn shr_bits_refuses_a_shift_of_nothing() {
+        shr_bits(&mut [0; 2], &[1; 2], 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "divrem_1: division by zero")]
+    fn divrem_1_refuses_a_zero_divisor() {
+        divrem_1(&mut [0; 2], &[1; 2], 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "invert_limb: 0x7fffffffffffffff is not normalized")]
+    fn invert_limb_refuses_a_divisor_that_is_not_normalized() {
+        invert_limb(MAX >> 1);
     }
 
     #[test]

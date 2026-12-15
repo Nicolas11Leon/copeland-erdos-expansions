@@ -42,7 +42,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - Kernel time of `zeta_em_cold` (`zeta_interval(3, digits=3000)` from an empty table) on the i5-10300H: 1.846 s → 1.442 s (1.28×), with the same fingerprint. The table alone, up to `k = 1,800`: 0.882 s → 0.495 s (1.78×). `zeta_em_warm` keeps its time.
   - The Bernoulli numbers are those of 3.0.1 up to `B_8192`, and those of `_ensure_bernoulli_even` up to `k = 4,096`. Contract version 10 is unchanged.
 
-### Limb kernels in assembly (E1: #293, #294)
+### Limb kernels in assembly (E1: #293, #294, #295)
 - **Linear limb kernels (#293):** `add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and the in-place forms have versions in inline assembly for x86_64 and aarch64, in `rust/ceexp_asm/src/arch/`. Each version is one `asm!` block that keeps the carry in the flags or in a register from the first limb to the last, and saves no register.
   - x86_64, level `baseline` (`adc`, `sbb`, `mul`): loops of four limbs. `mul_1` multiplies two limbs before it adds, so that three additions per two limbs wait for the carry.
   - x86_64, level `adx` (BMI2 and ADX): `mulx` and two carry chains, CF through `adcx` and OF through `adox`, in loops of eight limbs, followed by a block of four and then the last `n mod 4` limbs one by one.
@@ -77,6 +77,32 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - Below 32, the rows weigh too much. A fit of the times of `mul_basecase` gives about 1.3 ns per row besides 0.48 ns per product, and the triangle has nearly as many rows as the full product.
   - An `addmul_2` row on ADX, two rows per pass, was left out. With `mulx`, each limb of the result takes five terms, and the two carry chains of ADX add two per limb. By count, folding the other two costs about 6.75 µops per product against 6 for a row of `addmul_1`, more than the 1.3 ns it would save per row from 16 limbs on. This count is not measured.
   - The parity tests compare every level with the mirror at all operand lengths from 1 to 128 limbs, at every offset from a 64-byte boundary, and with extreme operands.
+- **Shifts, division by a limb and exact division by 3 (#295):** `shl_bits`, `shr_bits`, `divrem_1` and `divexact_by3` join the kernels, and the scalar mirror gains `invert_limb`. The mirror defines each result: `divrem_1` divides two limbs at a time in `u128`, `invert_limb(d)` is `floor((2^128 - 1) / d) - 2^64`, and `divexact_by3` multiplies by `0xaaaa_aaaa_aaaa_aaab`, the inverse of 3 modulo `2^64`, and returns `ap mod 3`.
+  - The shifts move the limbs by 1 to 63 bits in one pass and return the bits shifted out. On x86_64 they use vector shifts rather than the `shld` and `shrd` of the ticket: SSE2 at level `baseline`, in blocks of four limbs, and AVX2 (`vpsllvq`, `vpsrlvq`) in blocks of eight, which leaves up to four limbs to SSE2.
+    - The SSE2 loop takes about 0.35 ns per limb at 512 limbs. A `shld` with its count in `cl` decodes to four µops on these Intel cores, so a loop of them was not written. This comparison is a count, not a measurement.
+  - aarch64: NEON `ushl` on blocks of four limbs with paired stores, and the mirror's code below eight limbs.
+  - `divrem_1` follows algorithm 4 of Möller and Granlund (*Improved division by invariant integers*, IEEE Trans. Computers 60(2), 2011).
+    - The divisor is normalized and its reciprocal is computed once, with one `div` on x86_64 and a `u128` division on aarch64.
+    - Each limb then costs one widening multiplication by the reciprocal, one product by the divisor and two conditional corrections, the second of them rare.
+    - On x86_64 the whole division, the reciprocal included, is one `asm!` block with `mul` at level `baseline`. A `mulx` version was left out: the loop waits on its chain of dependent instructions, not on the multiplier.
+    - aarch64 uses `mul`, `umulh` and `csel`, and the mirror's code below four limbs.
+  - `divexact_by3` gives the mirror's quotient in another way: it multiplies each limb by `(2^64 - 1) / 3` and subtracts the products in one borrow chain. The step carried from one limb to the next is then a subtraction with borrow, not a multiplication, and the final borrow word gives `ap mod 3`. x86_64 runs a loop of four limbs of `mul`, `sub` and `sbb`; aarch64 runs blocks of four with `mul`, `umulh` and `subs`/`sbc` pairs.
+  - Time per call on the i5-10300H, scalar mirror → level in use (`avx2`; the divisions have no AVX2 version and run the `baseline` one):
+    - `shl_bits` of 64 limbs: 62.5 → 13.4 ns (4.66×); of 512: 476.6 → 75.2 ns (6.34×);
+    - `shr_bits` of 64 limbs: 73.7 → 13.8 ns (5.34×); of 512: 492.7 → 71.9 ns (6.85×);
+    - `divrem_1` by 10^19, whose top bit is set, of 16 limbs: 390.1 → 75.4 ns (5.17×); of 64: 1,576 → 227.6 ns (6.92×); of 8,192: 202,884 → 26,152 ns (7.76×). By 10^18, which has to be normalized first, the times of the level in use stay within 3% of these;
+    - `divexact_by3` of 64 limbs: 152.6 → 45.2 ns (3.38×); of 8,192: 20,577 → 5,721 ns (3.60×).
+  - The objective of `divrem_1`, at least 4× faster than the mirror's `u128` division from 16 limbs on, is met: 5.17× at 16 limbs and more than 6× from 32 on.
+  - No level is slower than the mirror at any of the 15 lengths from 1 to 8,192 limbs.
+    - At one limb, the x86_64 shifts and `divrem_1` (a single `div`, with no reciprocal) run the mirror's own code, inlined into each level's version. They measured 1.08× to 1.10× faster there, which comes from the call, not from the method.
+    - Where the assembly runs, the closest cell is `divrem_1` of two limbs, only 1.14× faster, because the reciprocal costs a `div` of its own.
+    - From two to four limbs, the AVX2 shifts hand over to the SSE2 ones and take 0.1 to 0.3 ns longer than level `baseline`, which is still faster than the mirror.
+  - aarch64 has not been timed, because no aarch64 machine was at hand. The CI job `platforms` prints its table on each aarch64 runner.
+  - The unit tests check each mirror kernel against its definition (`q d + r = a`, `3 q = a + c 2^(64 n)`) and its panics.
+  - The parity tests compare every level with the mirror:
+    - properties of 100,000 cases with every shift from 1 to 63, and divisors among 1, 2, 3, 2^63, 2^64 - 1, 10^18, 10^19, the powers of two, `(2^64 - 1) >> k` and random divisors of every bit length;
+    - every length up to 70 limbs, with every shift and nine edge divisors, the operand and the result at each offset of a limb from a 64-byte boundary;
+    - all-ones operands and operands with only the top bit set, up to 512 limbs.
 
 ## 3.0.1 (2026-12-14)
 
