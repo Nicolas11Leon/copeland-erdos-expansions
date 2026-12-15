@@ -2058,6 +2058,36 @@ proptest! {
         prop_assert_eq!(operators::rad_lcm(a, b).unwrap(), ra / gcd_u128(ra, rb) * rb);
     }
 
+    #[test]
+    fn radicals_of_dense_batches_match_trial_division(
+        lo in prop_oneof![Just(1u64), 1u64..=1 << 12, 1u64..=1 << 24],
+        len in 0u64..2_048,
+        layout in 0u8..4,
+        seed in any::<u64>(),
+    ) {
+        // Windows of a range, reversed, scrambled with repetitions, and every third value:
+        // batches dense enough for the sieve of `rad_batch` once they reach 64 values.
+        let mut x = seed | 1;
+        let ns: Vec<u64> = match layout {
+            0 => (lo..lo + len).collect(),
+            1 => (lo..lo + len).rev().collect(),
+            2 => (0..len)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    lo + x % len
+                })
+                .collect(),
+            _ => (0..len).map(|i| lo + 3 * i).collect(),
+        };
+        let radicals = operators::rad_batch(&ns).unwrap();
+        prop_assert_eq!(radicals.len(), ns.len());
+        for (&n, &r) in ns.iter().zip(&radicals) {
+            prop_assert_eq!(r, rad_td(n), "rad({})", n);
+        }
+    }
+
     // The modular power residue operator f_b(n) = b^n mod n (Operador Nicoliano (de
     // residuo modular)).
     #[test]

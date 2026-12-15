@@ -13,6 +13,17 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
   - `miri` runs `ceexp_asm` without the feature `asm` under Miri, and `msrv` builds `ceexp_asm` and `ceexp_core` with Rust 1.85.
   - `rust/ceexp_asm/tests/parity.rs` checks every version of every kernel against the scalar mirror with `proptest`, at every level that the CPU has; the job `rigor` runs it with 4096 cases.
 
+### Algorithmic wins without assembly (E0.5: #305)
+- **Radical sieve (#305):**
+  - `rad_batch`, behind `rad_window` (`rad_sequence`) and the radicals of `detect_patterns`, now sieves a dense batch instead of factoring each value. A batch is dense when:
+    - it has at least 64 values;
+    - the span from its least to its greatest value is at most 8 numbers per value;
+    - the square root of its greatest value is at most 512 times its length, and at most `2^24`.
+  - Each odd prime up to that root multiplies the radicals of its multiples and divides their odd parts exactly, through its inverse modulo `2^64`, once per power that divides them. What is left is 1 or the one prime factor above the root.
+  - The small primes and their powers sieve segments of 8,192 numbers, which stay in the level-2 cache; the larger primes go over each part at once. Parts of the span run on the thread pool from 1,024 numbers on, as the batches do. Contract version 10 is unchanged.
+  - Kernel time of the radicals of 1 to 2,000,000 on the i5-10300H: 0.538 s → 0.0092 s (58.7×), with the same fingerprint.
+  - The thresholds were measured on batches of 64 to 262,144 values between 1 and `2^48`. On every batch that they send to the sieve, it was at least 1.24 times faster than one factorization per value on 8 threads, and 1.30 times on one. The other batches keep the per-value path of 3.0.1.
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)
