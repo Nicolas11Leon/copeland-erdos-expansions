@@ -56,14 +56,18 @@ fn limb() -> impl Strategy<Value = u64> {
 }
 
 /// A length: short ones, which the assembly loops handle in their tails, and some around
-/// multiples of their unrolling.
-fn length() -> impl Strategy<Value = usize> {
-    let max = if cfg!(miri) { 9 } else { 70 };
+/// multiples of their unrolling. Under Miri, which interprets the scalar mirror only (it
+/// cannot run inline assembly), short ones suffice and keep the job short.
+fn length() -> BoxedStrategy<usize> {
+    if cfg!(miri) {
+        return (0usize..=9).boxed();
+    }
     prop_oneof![
         3 => 0usize..=17,
-        1 => 0usize..=max,
+        1 => 0usize..=70,
         1 => prop::sample::select(vec![31usize, 32, 33, 63, 64, 65, 127, 128, 129, 512]),
     ]
+    .boxed()
 }
 
 /// Two numbers of the same length.
