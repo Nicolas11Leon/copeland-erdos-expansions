@@ -13,8 +13,9 @@
 //!
 //! Loops take blocks of four limbs, or of eight with AVX2, and the rest follows in pairs
 //! and a single limb. The versions use named vector registers, which they declare as
-//! clobbered, so that no target feature is needed; the AVX2 blocks end with
-//! `vzeroupper`. The wrappers with the signatures of the dispatch tables leave a single
+//! clobbered, so that no target feature is needed; the AVX2 blocks end with `vzeroupper`
+//! when the crate is built without the target feature `avx` (the macro `vzeroupper!`).
+//! The wrappers with the signatures of the dispatch tables leave a single
 //! limb to the mirror's own code, and the AVX2 ones leave up to four limbs to SSE2, whose
 //! setup is shorter.
 
@@ -206,9 +207,11 @@ unsafe fn shr_sse2_raw(r: *mut u64, a: *const u64, n: usize, s: u32) -> u64 {
 #[inline]
 unsafe fn shl_avx2_raw(r: *mut u64, a: *const u64, n: usize, s: u32) -> u64 {
     let out: u64;
-    // SAFETY: as in `shl_sse2_raw`, by blocks of eight limbs; the caller guarantees AVX2,
-    // and `vzeroupper` clears the upper halves of the `ymm` registers before the
-    // compiler's code runs again.
+    // SAFETY: as in `shl_sse2_raw`, by blocks of eight limbs; the caller guarantees AVX2.
+    // Without the target feature `avx`, the block ends with `vzeroupper`, which also
+    // clears the upper halves of `ymm6` to `ymm15`, which it does not declare: the
+    // compiler's code reads none of them then, and their lower halves stay. With `avx`, it
+    // leaves them alone.
     unsafe {
         asm!(
             "vmovq xmm4, {s}",
@@ -279,7 +282,7 @@ unsafe fn shl_avx2_raw(r: *mut u64, a: *const u64, n: usize, s: u32) -> u64 {
             "vpor xmm0, xmm0, xmm1",
             "vmovq qword ptr [{r}], xmm0",
             "5:",
-            "vzeroupper",
+            vzeroupper!(),
             a = inout(reg) a => _,
             r = inout(reg) r => _,
             n = inout(reg) n => _,
@@ -309,8 +312,7 @@ unsafe fn shl_avx2_raw(r: *mut u64, a: *const u64, n: usize, s: u32) -> u64 {
 unsafe fn shr_avx2_raw(r: *mut u64, a: *const u64, n: usize, s: u32) -> u64 {
     let out: u64;
     // SAFETY: as in `shr_sse2_raw`, by blocks of eight limbs; the caller guarantees AVX2,
-    // and `vzeroupper` clears the upper halves of the `ymm` registers before the
-    // compiler's code runs again.
+    // and the block ends as in `shl_avx2_raw`.
     unsafe {
         asm!(
             "vmovq xmm4, {s}",
@@ -379,7 +381,7 @@ unsafe fn shr_avx2_raw(r: *mut u64, a: *const u64, n: usize, s: u32) -> u64 {
             "vpor xmm0, xmm0, xmm1",
             "vmovq qword ptr [{r}], xmm0",
             "5:",
-            "vzeroupper",
+            vzeroupper!(),
             a = inout(reg) a => _,
             r = inout(reg) r => _,
             n = inout(reg) n => _,

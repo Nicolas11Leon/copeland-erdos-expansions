@@ -611,6 +611,9 @@ fn backward_butterfly(x: u64, y: u64, w: u64, ws: u64, p: u64, two_p: u64) -> [u
 /// two limbs for each block.
 pub fn ntt_forward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
     check_ntt_level("ntt_forward_level", a.len(), roots.len(), half);
+    if a.is_empty() {
+        return;
+    }
     let two_p = p.wrapping_mul(2);
     // The blocks of two and four points, many and short, go without an inner loop.
     match half {
@@ -652,6 +655,9 @@ pub fn ntt_forward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
 /// As [`ntt_forward_level`].
 pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
     check_ntt_level("ntt_backward_level", a.len(), roots.len(), half);
+    if a.is_empty() {
+        return;
+    }
     let two_p = p.wrapping_mul(2);
     match half {
         1 => {
@@ -1320,6 +1326,14 @@ mod tests {
     #[should_panic(expected = "ntt_backward_level: 8 points in blocks of 2 x 2 do not take 2")]
     fn ntt_backward_level_refuses_a_missing_root() {
         ntt_backward_level(&mut [0; 8], &[0; 2], 2, 17);
+    }
+
+    #[test]
+    fn ntt_levels_accept_empty_slices_with_large_half() {
+        for half in [1, 4, 1usize << (usize::BITS - 1), usize::MAX] {
+            ntt_forward_level(&mut [], &[], half, (27 << 56) + 1);
+            ntt_backward_level(&mut [], &[], half, (27 << 56) + 1);
+        }
     }
 
     #[test]

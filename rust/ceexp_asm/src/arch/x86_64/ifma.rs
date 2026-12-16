@@ -16,7 +16,8 @@
 //!   the next.
 //!
 //! The kernel is one `asm!` block per pass on `ymm0` to `ymm7` and `ymm15`, with the EVEX
-//! encodings of AVX-512 VL and IFMA (`{evex}`), and ends with `vzeroupper`. The digits
+//! encodings of AVX-512 VL and IFMA (`{evex}`), and ends with `vzeroupper` when the crate
+//! is built without the target feature `avx` (the macro `vzeroupper!`). The digits
 //! live in buffers on the stack, sized for operands of up to [`MAX_LIMBS`] limbs and
 //! left uninitialized but for the digits and the zeros that the passes read; the
 //! dispatch puts this version in the table of level `avx512` only, which the CPU has
@@ -154,8 +155,10 @@ unsafe fn pass(c: *mut u64, a: *const u64, b: *const u64, count: usize) {
     // SAFETY: the loop runs `count >= 1` steps; step `s` reads the digit at `a + 8 s` and
     // the windows of 32 bytes at `b - 8 s + 32 q` and `b - 8 s - 8 + 32 q`, `q < 4`, all
     // in the ranges that the caller guarantees, which also guarantees VL and IFMA. The
-    // block writes the 128 bytes at `c`, and declares every vector register it uses;
-    // `vzeroupper` clears their upper halves before the compiler's code runs again.
+    // block writes the 128 bytes at `c`, and declares every vector register it uses.
+    // Without the target feature `avx`, it ends with `vzeroupper`, which also clears the
+    // upper halves of the registers that it does not declare: the compiler's code reads
+    // none of them then, and their lower halves stay. With `avx`, it leaves them alone.
     unsafe {
         asm!(
             "vpxor xmm0, xmm0, xmm0",
@@ -189,7 +192,7 @@ unsafe fn pass(c: *mut u64, a: *const u64, b: *const u64, count: usize) {
             "vmovdqu ymmword ptr [{c} + 32], ymm1",
             "vmovdqu ymmword ptr [{c} + 64], ymm2",
             "vmovdqu ymmword ptr [{c} + 96], ymm3",
-            "vzeroupper",
+            vzeroupper!(),
             a = inout(reg) a => _,
             b = inout(reg) b => _,
             count = inout(reg) count => _,
