@@ -29,6 +29,7 @@ use dashu_int::{IBig, Sign, UBig};
 use crate::KernelError;
 
 mod mul;
+mod toom;
 // Public only for the tests of the crate, which compare it with `Int` and count its
 // allocations; it is not part of the API.
 #[doc(hidden)]

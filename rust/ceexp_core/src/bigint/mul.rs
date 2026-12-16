@@ -1,4 +1,4 @@
-//! Products of natural numbers in limbs, for the integer engine (ADR-0011, #297).
+//! Products of natural numbers in limbs, for the integer engine (ADR-0011, #297, #298).
 //!
 //! The operands are little-endian `u64` limbs, and their top limbs may be zero. A square
 //! of one or two limbs runs inline, in `u128` arithmetic, as products below `2^128` do
@@ -23,19 +23,29 @@
 //! a b = V0L + (V0L + W) B + (W + VIH) B^2 + VIH B^3 - vm1 B
 //! ```
 //!
-//! so a level needs `2h` limbs of scratch besides the result, for `vm1`. A product whose
-//! shorter operand has at most `ceil(n / 2)` limbs runs by blocks of that length. Each
-//! product takes one scratch slice of [`mul_scratch_len`] or [`sqr_scratch_len`] limbs,
-//! which the recursion divides among its levels: nothing is allocated inside it.
+//! so a level needs `2h` limbs of scratch besides the result, for `vm1`. From
+//! [`TOOM3_MUL_THRESHOLD`] limbs in the shorter operand, and [`TOOM3_SQR_THRESHOLD`] for
+//! squares, Toom-Cook in three parts takes over (the module `toom`): five products of about
+//! a third of the size, `toom33`, or four when the longer operand has from 1.5 to 2 times
+//! as many limbs, `toom32`. A product whose shorter operand has at most `ceil(n / 2)` limbs
+//! runs by blocks of that length. Each product takes one scratch slice of
+//! [`mul_scratch_len`] or [`sqr_scratch_len`] limbs, which the recursion divides among its
+//! levels: nothing is allocated inside it.
 
 use core::cmp::Ordering;
 
 use super::raw::{decrement, increment};
+use super::toom;
 
 /// From this many limbs in the shorter operand on, a product runs Karatsuba's method.
 pub(super) const KARATSUBA_MUL_THRESHOLD: usize = 32;
 /// From this many limbs on, a square runs Karatsuba's method.
 pub(super) const KARATSUBA_SQR_THRESHOLD: usize = 48;
+/// From this many limbs in the shorter operand on, a product runs Toom-Cook in three
+/// parts (`toom33`, or `toom32` when the longer operand has `1.5` to `2` times as many).
+pub(super) const TOOM3_MUL_THRESHOLD: usize = 128;
+/// From this many limbs on, a square runs Toom-Cook in three parts.
+pub(super) const TOOM3_SQR_THRESHOLD: usize = 160;
 
 /// The scratch, in limbs, that [`mul`] needs for operands of `an >= bn` limbs. It grows
 /// with `an` for a fixed `bn`, and is largest for `bn = an` among the `bn <= an`.
@@ -44,24 +54,48 @@ pub(super) fn mul_scratch_len(an: usize, bn: usize) -> usize {
     if bn < KARATSUBA_MUL_THRESHOLD {
         return 0;
     }
-    let h = an.div_ceil(2);
-    if bn > h {
+    if bn <= an.div_ceil(2) {
+        // The product of one block, then the products of the blocks; and never less than
+        // the longest product not by blocks, `2 bn - 2` by `bn`, so that the length grows
+        // with `an`.
+        return (2 * bn + mul_scratch_len(bn, bn)).max(mul_scratch_len(2 * bn - 2, bn));
+    }
+    if bn < TOOM3_MUL_THRESHOLD {
         // `vm1`, then the three products, of which `v0` and `vm1` are the largest.
+        let h = an.div_ceil(2);
         2 * h + mul_scratch_len(h, h)
     } else {
-        // The product of one block, then the products of the blocks.
-        2 * bn + mul_scratch_len(bn, bn)
+        toom_scratch_len(an)
     }
+}
+
+/// The scratch of `toom33` and `toom32` for a longer operand of `an` limbs: four buffers of
+/// `2k + 2` limbs, for `k = ceil(an / 3)`, then the products of `k + 1` limbs. `toom32`
+/// uses three of the buffers; it takes the length of four so that the length grows with
+/// `an` from one method to the other.
+pub(super) fn toom_scratch_len(an: usize) -> usize {
+    let k = an.div_ceil(3);
+    4 * (2 * k + 2) + mul_scratch_len(k + 1, k + 1)
 }
 
 /// The scratch, in limbs, that [`sqr`] needs for an operand of `n` limbs. It grows with
 /// `n`.
 pub(super) fn sqr_scratch_len(n: usize) -> usize {
     if n < KARATSUBA_SQR_THRESHOLD {
-        return 0;
+        0
+    } else if n < TOOM3_SQR_THRESHOLD {
+        let h = n.div_ceil(2);
+        2 * h + sqr_scratch_len(h)
+    } else {
+        toom_sqr_scratch_len(n)
     }
-    let h = n.div_ceil(2);
-    2 * h + sqr_scratch_len(h)
+}
+
+/// The scratch of `sqr_toom3` for an operand of `n` limbs: four buffers of `2k + 2` limbs,
+/// for `k = ceil(n / 3)`, then the squares of `k + 1` limbs.
+pub(super) fn toom_sqr_scratch_len(n: usize) -> usize {
+    let k = n.div_ceil(3);
+    4 * (2 * k + 2) + sqr_scratch_len(k + 1)
 }
 
 /// `rp = ap bp`, for `ap.len() >= bp.len() >= 1` and `rp.len() == ap.len() + bp.len()`,
@@ -72,10 +106,14 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
     debug_assert!(scratch.len() >= mul_scratch_len(an, bn));
     if bn < KARATSUBA_MUL_THRESHOLD {
         ceexp_asm::mul_basecase(rp, ap, bp);
-    } else if bn > an.div_ceil(2) {
-        karatsuba(rp, ap, bp, scratch);
-    } else {
+    } else if bn <= an.div_ceil(2) {
         by_blocks(rp, ap, bp, scratch);
+    } else if bn < TOOM3_MUL_THRESHOLD {
+        karatsuba(rp, ap, bp, scratch);
+    } else if bn > 2 * an.div_ceil(3) {
+        toom::toom33(rp, ap, bp, scratch);
+    } else {
+        toom::toom32(rp, ap, bp, scratch);
     }
 }
 
@@ -134,6 +172,10 @@ pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
     }
     if n < KARATSUBA_SQR_THRESHOLD {
         ceexp_asm::sqr_basecase(rp, ap);
+        return;
+    }
+    if n >= TOOM3_SQR_THRESHOLD {
+        toom::sqr_toom3(rp, ap, scratch);
         return;
     }
     let h = n.div_ceil(2);
@@ -203,7 +245,7 @@ fn middle(rp: &mut [u64], h: usize, vm1: &[u64], subtract: bool) {
 }
 
 /// `limbs += c`, modulo `2^(64 limbs.len())`.
-fn add_small(limbs: &mut [u64], c: u64) {
+pub(super) fn add_small(limbs: &mut [u64], c: u64) {
     if let Some((first, rest)) = limbs.split_first_mut() {
         let (sum, carry) = first.overflowing_add(c);
         *first = sum;
@@ -244,7 +286,7 @@ fn by_blocks(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
 
 /// `d = |x - y|`, for `x` of `d.len()` limbs and `y` of at most as many; returns whether
 /// `x < y`.
-fn difference(d: &mut [u64], x: &[u64], y: &[u64]) -> bool {
+pub(super) fn difference(d: &mut [u64], x: &[u64], y: &[u64]) -> bool {
     let m = y.len();
     let (x_low, x_high) = x.split_at(m);
     let less = x_high.iter().all(|&limb| limb == 0)
@@ -266,8 +308,8 @@ fn difference(d: &mut [u64], x: &[u64], y: &[u64]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        KARATSUBA_MUL_THRESHOLD, KARATSUBA_SQR_THRESHOLD, mul, mul_dword_in, mul_dwords,
-        mul_scratch_len, sqr, sqr_scratch_len,
+        KARATSUBA_MUL_THRESHOLD, KARATSUBA_SQR_THRESHOLD, TOOM3_MUL_THRESHOLD, TOOM3_SQR_THRESHOLD,
+        mul, mul_dword_in, mul_dwords, mul_scratch_len, sqr, sqr_scratch_len,
     };
 
     /// A generator of limbs, so that the tests need no dependency.
@@ -365,9 +407,14 @@ mod tests {
                 }
             }
         }
-        // About twice the operand, as the halving recursion needs.
-        assert!(mul_scratch_len(4000, 4000) <= 2 * 4000 + 64 * 12);
-        assert!(sqr_scratch_len(4000) <= 2 * 4000 + 64 * 12);
+        // About twice the operand below the thresholds of Toom-3, as the halving recursion
+        // needs, and four times above, as the recursion in thirds does: `8k + 8` limbs at
+        // each level, and a third of that below.
+        let (m, q) = (TOOM3_MUL_THRESHOLD - 1, TOOM3_SQR_THRESHOLD - 1);
+        assert!(mul_scratch_len(m, m) <= 2 * m + 64);
+        assert!(sqr_scratch_len(q) <= 2 * q + 64);
+        assert!(mul_scratch_len(4000, 4000) <= 4 * 4000);
+        assert!(sqr_scratch_len(4000) <= 4 * 4000);
     }
 
     #[test]

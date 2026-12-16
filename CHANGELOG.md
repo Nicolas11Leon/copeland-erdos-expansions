@@ -104,7 +104,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - every length up to 70 limbs, with every shift and nine edge divisors, the operand and the result at each offset of a limb from a 64-byte boundary;
     - all-ones operands and operands with only the top bit set, up to 512 limbs.
 
-### Own integer engine (E2: #296, #297)
+### Own integer engine (E2: #296, #297, #298)
 - **The engine starts (#296):** `ceexp_core::bigint::raw::Integer` is the signed integer of ADR-0011, on the limb kernels of `ceexp_asm`. It adds, subtracts, compares and shifts (`checked_shl`, `shr_floor`, `shr_ceil`). It answers the bit queries of `Int` (`bit_length`, `is_odd`, `test_bit` in two's complement, `trailing_zeros`) and converts from and to limbs, bytes and the primitive integers.
   - It grows beside `Int`, which still runs on `dashu-int`, and becomes its body in #303. The module is `#[doc(hidden)]` and public only for the integration tests: the public API and contract version 10 are unchanged.
   - **Representation.** One enum whose tag, a whole word, holds the sign and the place of the magnitude. Its four variants are declared in the order of the numbers they hold: large negative, small negative, small, large.
@@ -201,6 +201,56 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
       - 1.81× to 2.04× at 10,000;
       - 1.64× to 1.83× at 100,000.
   - **The cell that fails the gate.** At 16,384 limbs, products and squares are 0.92× to 0.97× as fast as `Int`. There `dashu-int` 0.6.3 multiplies by NTT, which it uses from 4,000 limbs, and Karatsuba alone does not keep up. Nothing runs on the engine until #303, and Toom-3 (#298) is meant to close this cell.
+- **Toom-3 (#298):** products whose shorter factor has 128 limbs or more, and squares from 160 limbs, run Toom-Cook in three parts, in the new module `bigint::toom`. That closes the cell that failed the gate in #297: at 16,384 limbs, products and squares are now 1.52× to 1.63× as fast as `Int`, up from 0.92× to 0.97×.
+  - **Three methods.**
+    - `toom33` cuts both factors in three parts of `k = ceil(an / 3)` limbs and evaluates their polynomials at 0, 1, -1, 2 and infinity: five products of about `k` limbs instead of the nine products of the parts.
+    - `toom32` takes a longer factor of 1.5 to 2 times as many limbs as the shorter one. It cuts the longer one in three parts and the shorter in two, and takes four products, at 0, 1, -1 and infinity.
+    - `sqr_toom3` takes five squares.
+  - **Interpolation.** Bodrato's sequence of seven steps, derived from the definitions. No GMP code was used.
+    - Every value it computes is a sum of coefficients of the product with positive weights, so no step goes below zero.
+    - Every division is exact: by 3 with `ceexp_asm::divexact_by3`, and by 2 with a shift.
+    - Only the values at -1 can be negative. They are kept as a magnitude and a sign.
+    - Debug builds assert at every step that no division by 3 leaves a remainder, no halving loses a bit and no subtraction borrows.
+  - **The ladder.**
+    - Below 32 limbs in the shorter factor (48 for squares), the basecase.
+    - Below `TOOM3_MUL_THRESHOLD` = 128 limbs (`TOOM3_SQR_THRESHOLD` = 160 for squares), Karatsuba.
+    - From there, `toom33` when the shorter factor has more than `2 ceil(an / 3)` limbs, and `toom32` from `ceil(an / 2) + 1` limbs up to that.
+    - Below `ceil(an / 2) + 1` limbs, by blocks.
+  - **Memory.**
+    - Each level takes four buffers of `2k + 2` limbs at the head of the scratch. They first hold the values of the factors, two to a buffer, then the products, each in a buffer whose factors are spent. `v0` and `vinf` are computed in their places in the result.
+    - That makes about `4n` limbs of scratch for factors of `n` limbs, against `2n` for Karatsuba.
+    - It is still one allocation per product: `tests/engine_allocations.rs` still counts exactly two allocations, the result and the scratch, from 64×64 to 4,000×4,000 limbs.
+    - The powers size one scratch for their largest step, so the scratch length must not fall when the longer factor grows. `toom32` reports the scratch of `toom33`, and a product by blocks reports at least that of `2 bn - 2` by `bn` limbs. The unit test of the lengths checks this for every pair of lengths below 700.
+  - **Tests.**
+    - **Unit tests of `bigint::toom`.** They compare with the schoolbook product of the scalar mirror of `ceexp_asm`, and a guard limb after the scratch catches any write past it. They cover:
+      - every longer factor from 3 to 60 limbs, with every shorter length that each method takes, and its square;
+      - lengths through the recursion: around both thresholds, and where the parts of `k + 1` limbs cross them one level down;
+      - all nine pairs of signs of `a(-1)` and `b(-1)` (negative, zero and positive), at `k` = 5, 40 and 120;
+      - limbs of all ones, a single top bit, a part of zeros in the middle, at the bottom, and below a single top limb.
+    - **Against `Int` from 100 to 20,000 limbs** (`tests/properties.rs`), as the ticket asks.
+      - For each length: shorter factors at the lengths where the methods change, squares, all ones, a single top bit, and a factor whose value at -1 is negative.
+      - The job `rigor` takes every length to 600 and every 97th to 20,000, in 26.6 s here. Other runs take 24 lengths around the thresholds, and a few up to 20,000.
+    - **Planted faults.** 31 faults were planted one at a time:
+      - in the values: a lost carry, a wrong sign, a wrong shift;
+      - in each step of the interpolation;
+      - in the lengths of the additions at the end;
+      - in the choice of method and in the scratch lengths.
+
+      The tests caught all 30 faults that change a result. The 31st inverts the sign at -1 of both factors, which leaves the sign of their product, the only use made of them, unchanged.
+    - **Miri.** The CI job `miri` also runs the four unit tests of `bigint::toom`, on shorter lists of lengths, in 136 s of Miri's clock.
+  - **Thresholds.**
+    - A sweep of eight pairs of thresholds timed products, squares and 3:2 products from 64 to 16,384 limbs. 128 for products and 160 for squares scored best: on geometric mean, their times were 1.6% above the best of the eight at each size, for both.
+    - A second sweep of the product threshold, at 128, 136, 144, 152 and 160, kept 128: 1.1% above the best on balanced products and 0.8% on 3:2 products. The others were 1.7% to 3.6% and 5% to 12% above it.
+    - At 128 limbs, its first size, Toom-3 is 1% to 6% slower than Karatsuba was in #297. That is the cost of one threshold for `toom33` and `toom32`: without `toom32`, a product of 192 by 128 limbs takes 16% to 20% longer.
+  - **Time per call on the i5-10300H, `Int` → engine.** From `rust/ceexp_core/examples/engine_bench.rs`, in two full runs; the ranges cover both. The benchmark now also times products by a factor of `2n / 3 + 1` limbs, the shape of `toom32`, and sizes of 160, 384, 2,048 and 5,192 limbs.
+    - **Products:** 1.72× to 1.90× from 32 to 96 limbs, 1.90× to 2.56× from 128 to 5,192 limbs, and 1.52× to 1.63× at 16,384.
+    - **Squares:** 1.73× to 2.14× from 32 to 128 limbs, 1.95× to 2.56× from 160 to 5,192 limbs, and 1.57× to 1.62× at 16,384.
+    - **Products by `2n / 3 + 1` limbs:** 2.11× to 2.42× from 192 to 5,192 limbs, and 1.86× to 1.91× at 16,384.
+    - **Products by `n / 4 + 1` limbs:** 1.44× to 2.13× from 8 to 5,192 limbs, and 1.79× to 1.86× at 16,384.
+    - **Powers of 3, of 10 and of a two-limb base:** 2.02× to 2.08× at 10,000 digits, and 2.17× to 2.24× at 100,000 (1.64× to 1.83× in #297).
+    - **The ticket's objective.** From 10^4 to 10^5 digits (520 to 5,192 limbs), products are 1.91× to 2.56× and squares 2.00× to 2.56× as fast as `Int`, past the 1.5× the ticket aims at.
+    - **Below 128 limbs nothing changed.** Timed alternately, this engine and the one of #297 are within 3.4% of each other there, the noise of these runs.
+  - **Where the operands land.** Timed by a first version of the new benchmark, products at 32 and 56 limbs looked 6% to 10% slower than in #297. The same engine, timed by the benchmark of #297, showed no gap: the new factor had moved the others in memory. The new cells now run in a loop of their own, after those of #297.
 
 ## 3.0.1 (2026-12-14)
 

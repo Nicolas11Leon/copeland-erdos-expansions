@@ -656,31 +656,8 @@ fn the_engine_multiplies_as_int_at_every_length_to_4000() {
         lengths
     };
     let mut state = 0x297u64;
-    let mut random = |n: usize| -> Vec<u64> {
-        (0..n)
-            .map(|_| {
-                state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-                let mut z = state;
-                z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-                z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-                z ^ (z >> 31)
-            })
-            .collect()
-    };
-    let check = |a: &[u64], b: &[u64], negative: bool| {
-        let (mut x, y) = (Int::from_limbs_le(a), Int::from_limbs_le(b));
-        let (mut e, f) = (Integer::from_limbs_le(a), Integer::from_limbs_le(b));
-        if negative {
-            (x, e) = (-x, -e);
-        }
-        let product = e.checked_mul(&f).unwrap();
-        assert!(
-            same(&product, &x.checked_mul(&y).unwrap()),
-            "{} x {} limbs",
-            a.len(),
-            b.len()
-        );
-    };
+    let mut random = |n: usize| splitmix_limbs(&mut state, n);
+    let check = check_limbs_product;
     for n in lengths {
         let (a, b) = (random(n), random(n));
         let short = random(n / 3 + 1);
@@ -695,6 +672,83 @@ fn the_engine_multiplies_as_int_at_every_length_to_4000() {
         check(&ones, &ones[..n / 2 + 1], true);
         check(&top, &top, false);
         check(&top, &a, negative);
+    }
+}
+
+/// `n` limbs of SplitMix64 from `state`.
+fn splitmix_limbs(state: &mut u64, n: usize) -> Vec<u64> {
+    (0..n)
+        .map(|_| {
+            *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = *state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        })
+        .collect()
+}
+
+/// The product of the engine against that of `Int`, for the magnitudes `a` and `b`; `a`
+/// is negated when `negative`.
+fn check_limbs_product(a: &[u64], b: &[u64], negative: bool) {
+    let (mut x, y) = (Int::from_limbs_le(a), Int::from_limbs_le(b));
+    let (mut e, f) = (Integer::from_limbs_le(a), Integer::from_limbs_le(b));
+    if negative {
+        (x, e) = (-x, -e);
+    }
+    let product = e.checked_mul(&f).unwrap();
+    assert!(
+        same(&product, &x.checked_mul(&y).unwrap()),
+        "{} x {} limbs",
+        a.len(),
+        b.len()
+    );
+}
+
+/// The products and squares of Toom-3 against `Int`, from 100 to 20,000 limbs (#298). For
+/// `a` of `n` limbs and `k = ceil(n / 3)`, `b` takes the lengths where the methods change:
+/// `n`, `2k + 1` (`toom33` with a top part of one limb), `2k` and `ceil(n / 2) + 1` (the
+/// two ends of `toom32`), and `ceil(n / 2)` (by blocks). Then squares, all ones, a single
+/// top bit, and an operand whose value at -1 is negative: a middle part of ones between
+/// parts of ones in their lowest bit only. The job `rigor` takes every length to 600 and
+/// every 97th above. Other runs, under emulated CPUs among them, take the lengths around
+/// the thresholds of Toom-3 (128 limbs for products, 160 for squares), around those where
+/// its products of `k + 1` limbs run Toom-3 again (379 and 475) and a level deeper (1,135
+/// and 1,423), and a few up to 20,000.
+#[test]
+fn the_engine_multiplies_as_int_from_100_to_20000_limbs() {
+    let lengths: Vec<usize> = if rigorous() {
+        (100..=600)
+            .chain((601..20_000).step_by(97))
+            .chain([20_000])
+            .collect()
+    } else {
+        vec![
+            100, 127, 128, 129, 159, 160, 161, 255, 256, 257, 378, 379, 380, 474, 475, 476, 1_135,
+            1_136, 1_423, 1_424, 3_001, 8_191, 16_384, 20_000,
+        ]
+    };
+    let mut state = 0x298u64;
+    let mut random = |n: usize| splitmix_limbs(&mut state, n);
+    let check = check_limbs_product;
+    for n in lengths {
+        let k = n.div_ceil(3);
+        let a = random(n);
+        let negative = n % 2 == 1;
+        for bn in [n, 2 * k + 1, 2 * k, n.div_ceil(2) + 1, n.div_ceil(2)] {
+            check(&a, &random(bn), negative);
+        }
+        check(&a, &a, !negative);
+        let ones = vec![u64::MAX; n];
+        check(&ones, &ones, false);
+        check(&ones, &ones[..2 * k], true);
+        let mut top = vec![0; n];
+        top[n - 1] = 1 << 63;
+        check(&top, &top, false);
+        let mut dip = vec![1; n];
+        dip[k..2 * k].fill(u64::MAX);
+        check(&dip, &a, negative);
+        check(&dip, &dip, false);
     }
 }
 

@@ -1,5 +1,5 @@
 //! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296, #297).
+//! `dashu-int`, operation by operation (#296, #297, #298).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
 //! limbs, and the powers at results from 100 to 100,000 decimal digits. A round times a
@@ -12,7 +12,7 @@
 //! ```text
 //! cargo run --release -p ceexp_core --example engine_bench
 //! cargo run --release -p ceexp_core --example engine_bench -- add shl
-//! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_quarter pow
+//! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_two_thirds mul_quarter pow
 //! ```
 
 use std::hint::black_box;
@@ -24,10 +24,10 @@ use ceexp_core::bigint::raw::Integer;
 /// Operand sizes, in limbs.
 const SIZES: [usize; 11] = [1, 2, 3, 4, 8, 16, 64, 256, 1024, 4096, 16384];
 /// Operand sizes of the products, in limbs: closer around the thresholds of the methods
-/// of both, and through the range of 10^2 to 10^4 digits (5 to 520 limbs).
-const PRODUCT_SIZES: [usize; 25] = [
-    1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128, 192, 256, 520, 1024,
-    4096, 16384,
+/// of both, and through the range of 10^2 to 10^5 digits (5 to 5,192 limbs).
+const PRODUCT_SIZES: [usize; 29] = [
+    1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128, 160, 192, 256, 384, 520,
+    1024, 2048, 4096, 5192, 16384,
 ];
 /// The decimal digits of the powers.
 const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
@@ -241,6 +241,21 @@ fn main() {
                 "mul_quarter",
                 n,
                 compare(|| x.checked_mul(&z), || e.checked_mul(&g)),
+            );
+        }
+    }
+    // By `2n / 3 + 1` limbs: `toom32` in the engine, once the shorter operand passes the
+    // threshold of Toom-3. In a loop of its own, so that the loop above allocates as it did
+    // for #297: where the operands land in memory moves some cells by up to 10%.
+    if wanted("mul_two_thirds") {
+        for &n in PRODUCT_SIZES.iter().filter(|&&n| n >= 8) {
+            let (a, d) = (rng.limbs(n), rng.limbs(2 * n / 3 + 1));
+            let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+            let (w, h) = (Int::from_limbs_le(&d), Integer::from_limbs_le(&d));
+            row(
+                "mul_two_thirds",
+                n,
+                compare(|| x.checked_mul(&w), || e.checked_mul(&h)),
             );
         }
     }
