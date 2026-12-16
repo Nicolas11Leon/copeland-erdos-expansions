@@ -82,6 +82,16 @@ where
     }
 }
 
+/// The number of threads that [`join`] can run on: those of the pool when the `parallel`
+/// feature is on and the pool is usable, and 1 otherwise. The first call builds the pool.
+pub(crate) fn width() -> usize {
+    #[cfg(feature = "parallel")]
+    if let Some(pool) = pool() {
+        return pool.current_num_threads();
+    }
+    1
+}
+
 /// Runs `a` and `b` and returns both values: on two threads of the pool when the
 /// `parallel` feature is on and the pool is usable, one after the other on the calling
 /// thread otherwise. Nested calls from the pool's own threads stay on the pool.

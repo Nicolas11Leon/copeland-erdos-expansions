@@ -752,6 +752,101 @@ fn the_engine_multiplies_as_int_from_100_to_20000_limbs() {
     }
 }
 
+/// The products and squares of the engine by number-theoretic transforms against those of
+/// `Int` (#299). The lengths lie around the first sums that may take them (3,900 limbs in
+/// all for products, 4,600 for squares), around their crossings with Toom-3 and where the
+/// transforms double, and at 10^5 and 10^6 decimal digits, 5,191 and 51,906 limbs; the job
+/// `rigor` adds 10^7 digits, 519,052 limbs. Each length takes random limbs, a product one
+/// limb shorter, a square, the product and square of all ones, whose coefficients are the
+/// largest the convolution can reach and so press on the bound of Garner's method, and a
+/// product by a third of the length, which goes by blocks.
+#[test]
+fn the_engine_multiplies_as_int_by_transforms() {
+    let mut lengths = vec![
+        1_949, 1_950, 2_048, 2_049, 2_299, 2_300, 3_000, 3_300, 4_097, 5_150, 5_350, 8_600, 9_000,
+        16_385, 5_191, 51_906,
+    ];
+    if rigorous() {
+        lengths.push(519_052);
+    }
+    let mut state = 0x299u64;
+    let check = check_limbs_product;
+    for n in lengths {
+        let a = splitmix_limbs(&mut state, n);
+        let b = splitmix_limbs(&mut state, n);
+        check(&a, &b, n % 2 == 1);
+        check(&a, &b[..n - 1], false);
+        check(&a, &a, false);
+        let ones = vec![u64::MAX; n];
+        check(&ones, &ones, true);
+        check(&ones, &ones[..n - 1], false);
+        check(&a, &ones[..n.div_ceil(3)], false);
+    }
+}
+
+/// The fingerprint of the magnitude of `x`, as `scripts/engine_product_fingerprints.py`
+/// computes it: its little-endian limbs, up to the top nonzero one, folded from the lowest
+/// by `h = h K + limb` modulo `2^64`, with `K = 0x9e37_79b9_7f4a_7c15`.
+fn fingerprint(x: &Integer) -> u64 {
+    let (_, bytes) = x.to_sign_magnitude_le();
+    bytes.chunks(8).fold(0, |h: u64, chunk| {
+        let mut limb = [0; 8];
+        limb[..chunk.len()].copy_from_slice(chunk);
+        h.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+            .wrapping_add(u64::from_le_bytes(limb))
+    })
+}
+
+/// The products by transforms against CPython's `int`, an oracle independent of
+/// `dashu-int` (#299): `scripts/engine_product_fingerprints.py` multiplied the operands of
+/// 10^5, 10^6 and 10^7 decimal digits that `splitmix_limbs` gives from the seed `0x299`,
+/// `a` and then `b`, and printed the fingerprints of `a b`, `a^2` and the square of all
+/// ones. 10^7 digits run in the job `rigor` alone.
+#[test]
+fn products_by_transforms_match_cpython() {
+    const FINGERPRINTS: [(usize, [u64; 3]); 3] = [
+        (
+            5_191,
+            [
+                0x389c_de7e_fe67_8765,
+                0x0e23_7cae_e181_8b2c,
+                0xbc2c_3395_dd64_44a1,
+            ],
+        ),
+        (
+            51_906,
+            [
+                0xba9b_0329_ba02_ff06,
+                0x50c5_b5b7_a0e0_10ec,
+                0x4424_6d17_cd75_17c2,
+            ],
+        ),
+        (
+            519_052,
+            [
+                0x2abb_f800_16fb_e225,
+                0x162c_367d_e147_182c,
+                0x96ac_3465_16c6_229c,
+            ],
+        ),
+    ];
+    for (n, want) in FINGERPRINTS {
+        if n > 100_000 && !rigorous() {
+            continue;
+        }
+        let mut state = 0x299u64;
+        let a = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let b = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let ones = Integer::from_limbs_le(&vec![u64::MAX; n]);
+        let got = [
+            fingerprint(&a.checked_mul(&b).unwrap()),
+            fingerprint(&a.checked_mul(&a).unwrap()),
+            fingerprint(&ones.checked_mul(&ones).unwrap()),
+        ];
+        assert_eq!(got, want, "{n} limbs");
+    }
+}
+
 /// Powers at the edges of the lifted base of one limb, `w^k < 2^64`, and of the refusal
 /// at [`MAX_BITS`], against `Int`.
 #[test]
@@ -807,10 +902,15 @@ fn the_engine_raises_to_powers_as_int_at_the_edges() {
             check_pow(&x, &engine(&x), e).unwrap();
         }
     }
-    // 10^100,000, as the telemetry has it, and a power of a base of 40 limbs.
+    // 10^100,000, as the telemetry has it; 3^209,590, of as many digits, whose last square
+    // goes by transforms on the pool, from a scratch sized by the largest square; and a
+    // base of 40 limbs, whose products by the base run by blocks of Karatsuba's method.
     check_pow(&Int::from(10), &Integer::from(10), 100_000).unwrap();
+    check_pow(&Int::from(3), &Integer::from(3), 209_590).unwrap();
     let wide = Int::from_limbs_le(&[0x9e37_79b9_7f4a_7c15; 40]);
-    check_pow(&wide, &engine(&wide), 100).unwrap();
+    for e in [2, 3, 5, 7, 100] {
+        check_pow(&wide, &engine(&wide), e).unwrap();
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -1113,8 +1113,12 @@ fn pow_of_limb<'a>(
     let mut n = 1;
     if q > 0 {
         x[0] = lifted;
-        // The squares take at most half the room, and so their scratch.
-        let mut scratch = zeroed(mul::sqr_scratch_len(x.len() / 2 + 1))?;
+        // The last square, the largest, is that of `lifted^(q / 2)`, of at most
+        // `(q / 2) bit_length(lifted)` bits, and the scratch of a square grows with its
+        // length. The room of `x` would be a looser bound: it holds the shift of
+        // `pow_magnitude` too, and could ask for the scratch of transforms that never run.
+        let largest = limbs_for(u64::from(64 - lifted.leading_zeros()) * (q / 2))?;
+        let mut scratch = zeroed(mul::sqr_scratch_len(largest))?;
         for i in (0..63 - q.leading_zeros()).rev() {
             mul::sqr(&mut y[..2 * n], &x[..n], &mut scratch);
             n = 2 * n - usize::from(y[2 * n - 1] == 0);
@@ -1150,8 +1154,10 @@ fn pow_of_dword<'a>(
     y: &'a mut [u64],
 ) -> Result<(usize, bool), KernelError> {
     let (mut x, mut y, mut in_y) = (x, y, false);
-    // The squares take at most half the room, and so their scratch.
-    let mut scratch = zeroed(mul::sqr_scratch_len(x.len() / 2 + 1))?;
+    // The last square, the largest, is that of `w^(exp / 2)`, of at most
+    // `(exp / 2) bit_length(w)` bits (see `pow_of_limb`).
+    let largest = limbs_for(u64::from(128 - w.leading_zeros()) * (exp / 2))?;
+    let mut scratch = zeroed(mul::sqr_scratch_len(largest))?;
     x[..2].copy_from_slice(&pair(w));
     let mut n = 2;
     for i in (0..63 - exp.leading_zeros()).rev() {
@@ -1180,10 +1186,12 @@ fn pow_of_limbs<'a>(
 ) -> Result<(usize, bool), KernelError> {
     let (mut x, mut y, mut in_y) = (x, y, false);
     let m = odd.len();
-    let room = x.len();
-    // The scratch of the largest square and of the largest product by `odd`: both grow
-    // with the length of the longer operand.
-    let need = mul::sqr_scratch_len(room / 2 + 1).max(mul::mul_scratch_len(room, m));
+    let bits = bit_length_of(odd);
+    // The largest square is that of `odd^(exp / 2)`, and the largest product by `odd` that
+    // of `odd^(exp - 1)`, of at most `bits (exp / 2)` and `bits (exp - 1)` bits; both
+    // scratches grow with the length of the longer operand (see `pow_of_limb`).
+    let need = mul::sqr_scratch_len(limbs_for(bits * (exp / 2))?)
+        .max(mul::mul_scratch_len(limbs_for(bits * (exp - 1))?, m));
     let mut scratch = zeroed(need)?;
     x[..m].copy_from_slice(odd);
     let mut n = m;

@@ -71,6 +71,15 @@ fn counted<R>(f: impl FnOnce() -> R) -> (R, u64) {
 fn warm_up() {
     let shifted = Integer::ONE.checked_shl(200).unwrap();
     assert_eq!((shifted + &Integer::ONE).shr_floor(70).bit_length(), 131);
+    // A square by transforms of 32,768 points, which run on the thread pool with the
+    // `parallel` feature (#299): the pool is built at its first use, and this thread first
+    // enters it, before the counts. Its queue of jobs takes a new block every 63 jobs, so
+    // the counts hold while the tests hand the pool fewer than that.
+    let wide = Integer::from_limbs_le(&[u64::MAX; 9_000]);
+    assert_eq!(
+        wide.checked_mul(&wide).unwrap().bit_length(),
+        2 * 9_000 * 64
+    );
 }
 
 /// The allocations expected for a result: one when it needs a third limb.

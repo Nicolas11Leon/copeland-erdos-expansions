@@ -1,8 +1,10 @@
 //! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296, #297, #298).
+//! `dashu-int`, operation by operation (#296, #297, #298, #299).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
-//! limbs, and the powers at results from 100 to 100,000 decimal digits. A round times a
+//! limbs, and the powers at results from 100 to 100,000 decimal digits. Products and
+//! squares by number-theoretic transforms run last, from 1,950 limbs to 10^7 decimal
+//! digits. A round times a
 //! batch of each, back to back, and alternates which goes first, because the clock of a
 //! laptop drifts between rounds. A cell is the fastest round of each side; the last
 //! column is the median of the paired ratios `Int / engine`, so a ratio below 1 marks the
@@ -29,6 +31,10 @@ const PRODUCT_SIZES: [usize; 29] = [
     1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128, 160, 192, 256, 384, 520,
     1024, 2048, 4096, 5192, 16384,
 ];
+/// Operand sizes of the products and squares by transforms, in limbs, in a loop of their
+/// own: around the first sizes that take them (1,950 limbs for products, 2,300 for
+/// squares) and their crossings with Toom-3, and at 10^5, 10^6 and 10^7 decimal digits.
+const TRANSFORM_SIZES: [usize; 8] = [1_950, 2_300, 3_000, 3_300, 9_000, 5_191, 51_906, 519_052];
 /// The decimal digits of the powers.
 const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
 /// Rounds per cell.
@@ -284,6 +290,27 @@ fn main() {
                     compare(|| x.checked_pow(exp), || e.checked_pow(exp)),
                 );
             }
+        }
+    }
+    // Products and squares by transforms (#299), after every other cell, so that the cells
+    // above allocate as they did before.
+    for &n in &TRANSFORM_SIZES {
+        let (a, b) = (rng.limbs(n), rng.limbs(n));
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        if wanted("mul") {
+            row(
+                "mul",
+                n,
+                compare(|| x.checked_mul(&y), || e.checked_mul(&f)),
+            );
+        }
+        if wanted("sqr") {
+            row(
+                "sqr",
+                n,
+                compare(|| x.checked_mul(&x), || e.checked_mul(&e)),
+            );
         }
     }
     if slower.is_empty() {

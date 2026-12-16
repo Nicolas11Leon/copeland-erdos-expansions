@@ -51,6 +51,17 @@ pub(crate) fn check_divisor(kernel: &str, d: u64) {
     assert!(d != 0, "{kernel}: division by zero");
 }
 
+/// Panics unless `half >= 1`, `len` points make whole blocks of `2 half`, and `roots`
+/// holds two limbs for each block.
+#[inline]
+#[track_caller]
+pub(crate) fn check_ntt_level(kernel: &str, len: usize, roots: usize, half: usize) {
+    assert!(
+        half >= 1 && len % half == 0 && (len / half) % 2 == 0 && roots == len / half,
+        "{kernel}: {len} points in blocks of 2 x {half} do not take {roots} limbs of roots"
+    );
+}
+
 /// `rp = ap + bp` over `n` limbs, where `n` is the common length of the three slices.
 /// Returns the carry out of the top limb, 0 or 1.
 ///
@@ -371,6 +382,120 @@ pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
         borrow = ((u128::from(q) * 3) >> 64) as u64 + u64::from(under);
     }
     (3 - borrow) % 3
+}
+
+/// Shoup's product of `x` by `w`: `x w - floor(x ws / 2^64) p` modulo `2^64`. For
+/// `w < p < 2^63` and `ws = floor(w 2^64 / p)`, it is `x w mod p` or that plus `p`, for
+/// every `x`.
+#[inline(always)]
+fn shoup_product(x: u64, w: u64, ws: u64, p: u64) -> u64 {
+    let q = ((u128::from(x) * u128::from(ws)) >> 64) as u64;
+    x.wrapping_mul(w).wrapping_sub(q.wrapping_mul(p))
+}
+
+/// Harvey's forward butterfly, modulo `2^64`: `(x, y) -> (u + t, u + 2p - t)`, where `u`
+/// is `x - 2p` when `x >= 2p`, `x` otherwise, and `t` is Shoup's product of `y` by `w`.
+#[inline(always)]
+fn forward_butterfly(x: u64, y: u64, w: u64, ws: u64, p: u64, two_p: u64) -> [u64; 2] {
+    // The compiler makes a conditional move of this comparison, beside the subtraction.
+    let u = if x >= two_p { x - two_p } else { x };
+    let t = shoup_product(y, w, ws, p);
+    [u.wrapping_add(t), u.wrapping_add(two_p).wrapping_sub(t)]
+}
+
+/// Harvey's backward butterfly, modulo `2^64`: `(x, y) -> (s, t)`, where `s` is `x + y`
+/// less `2p` when that sum is at least `2p`, and `t` is Shoup's product of `x + 2p - y` by
+/// `w`.
+#[inline(always)]
+fn backward_butterfly(x: u64, y: u64, w: u64, ws: u64, p: u64, two_p: u64) -> [u64; 2] {
+    let s = x.wrapping_add(y);
+    [
+        if s >= two_p { s - two_p } else { s },
+        shoup_product(x.wrapping_add(two_p).wrapping_sub(y), w, ws, p),
+    ]
+}
+
+/// One level of the forward butterflies of a number-theoretic transform modulo `p`, in
+/// place: Cooley and Tukey's, with Harvey's lazy reductions (#299). The points of `a` make
+/// blocks of `2 half`; block `j` takes the root `w = roots[2j]` and its factor of
+/// Shoup's, `ws = roots[2j + 1]`. Each point `x` of the lower half of a block, and the
+/// point `y` that lies `half` places above it, become `u + t` and `u + 2p - t`, modulo
+/// `2^64`: `u` is `x - 2p` when `x >= 2p`, `x` otherwise, and
+/// `t = y w - floor(y ws / 2^64) p`, modulo `2^64`.
+///
+/// For a prime `p < 2^62`, roots `w < p` with `ws = floor(w 2^64 / p)`, and points below
+/// `4p`, the points stay below `4p`, and modulo `p` the butterflies are
+/// `(x, y) -> (x + w y, x - w y)`. The result is defined for every input.
+///
+/// # Panics
+///
+/// Unless `half >= 1`, the points of `a` make whole blocks of `2 half`, and `roots` holds
+/// two limbs for each block.
+pub fn ntt_forward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
+    check_ntt_level("ntt_forward_level", a.len(), roots.len(), half);
+    let two_p = p.wrapping_mul(2);
+    // The blocks of two and four points, many and short, go without an inner loop.
+    match half {
+        1 => {
+            for (pair, w) in a.chunks_exact_mut(2).zip(roots.chunks_exact(2)) {
+                [pair[0], pair[1]] = forward_butterfly(pair[0], pair[1], w[0], w[1], p, two_p);
+            }
+        }
+        2 => {
+            for (quad, w) in a.chunks_exact_mut(4).zip(roots.chunks_exact(2)) {
+                [quad[0], quad[2]] = forward_butterfly(quad[0], quad[2], w[0], w[1], p, two_p);
+                [quad[1], quad[3]] = forward_butterfly(quad[1], quad[3], w[0], w[1], p, two_p);
+            }
+        }
+        _ => {
+            for (block, w) in a.chunks_exact_mut(2 * half).zip(roots.chunks_exact(2)) {
+                let (lo, hi) = block.split_at_mut(half);
+                for (x, y) in lo.iter_mut().zip(hi.iter_mut()) {
+                    [*x, *y] = forward_butterfly(*x, *y, w[0], w[1], p, two_p);
+                }
+            }
+        }
+    }
+}
+
+/// One level of the backward butterflies of a number-theoretic transform modulo `p`, in
+/// place: Gentleman and Sande's, with Harvey's lazy reductions (#299). The blocks and
+/// roots are those of [`ntt_forward_level`]. Each point `x` of the lower half of a block,
+/// and the point `y` that lies `half` places above it, become `s` and `t`: `s` is `x + y`
+/// less `2p` when that sum is at least `2p`, and `t = v w - floor(v ws / 2^64) p` for
+/// `v = x + 2p - y`, all modulo `2^64`.
+///
+/// For a prime `p < 2^62`, roots `w < p` with `ws = floor(w 2^64 / p)`, and points below
+/// `2p`, the points stay below `2p`, and modulo `p` the butterflies are
+/// `(x, y) -> (x + y, (x - y) w)`. The result is defined for every input.
+///
+/// # Panics
+///
+/// As [`ntt_forward_level`].
+pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
+    check_ntt_level("ntt_backward_level", a.len(), roots.len(), half);
+    let two_p = p.wrapping_mul(2);
+    match half {
+        1 => {
+            for (pair, w) in a.chunks_exact_mut(2).zip(roots.chunks_exact(2)) {
+                [pair[0], pair[1]] = backward_butterfly(pair[0], pair[1], w[0], w[1], p, two_p);
+            }
+        }
+        2 => {
+            for (quad, w) in a.chunks_exact_mut(4).zip(roots.chunks_exact(2)) {
+                [quad[0], quad[2]] = backward_butterfly(quad[0], quad[2], w[0], w[1], p, two_p);
+                [quad[1], quad[3]] = backward_butterfly(quad[1], quad[3], w[0], w[1], p, two_p);
+            }
+        }
+        _ => {
+            for (block, w) in a.chunks_exact_mut(2 * half).zip(roots.chunks_exact(2)) {
+                let (lo, hi) = block.split_at_mut(half);
+                for (x, y) in lo.iter_mut().zip(hi.iter_mut()) {
+                    [*x, *y] = backward_butterfly(*x, *y, w[0], w[1], p, two_p);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -765,6 +890,84 @@ mod tests {
     #[should_panic(expected = "mul_basecase: the product of 2 and 2 limbs takes 4 limbs, not 3")]
     fn mul_basecase_refuses_a_short_result() {
         mul_basecase(&mut [0; 3], &[1; 2], &[1; 2]);
+    }
+
+    /// `floor(w 2^64 / p)`, the factor of Shoup's of `w`, by a division in `u128`.
+    fn shoup(w: u64, p: u64) -> u64 {
+        ((u128::from(w) << 64) / u128::from(p)) as u64
+    }
+
+    #[test]
+    fn ntt_butterflies_keep_their_bounds_and_their_values_modulo_p() {
+        // The primes of the transforms of `ceexp_core`, at every half to 8 points, with the
+        // root `p - 1` in the first block and points of `4p - 1` in the first round.
+        let mut rng = Limbs(0x299);
+        for p in [(27u64 << 56) + 1, (69 << 55) + 1, (177 << 54) + 1] {
+            let m = u128::from(p);
+            for half in [1usize, 2, 4, 8] {
+                let blocks = 3;
+                let mut roots = Vec::new();
+                for j in 0..blocks {
+                    let w = if j == 0 { p - 1 } else { rng.next() % p };
+                    roots.extend([w, shoup(w, p)]);
+                }
+                for round in 0..ROUNDS {
+                    let points: Vec<u64> = (0..2 * half * blocks)
+                        .map(|_| {
+                            if round == 0 {
+                                4 * p - 1
+                            } else {
+                                rng.next() % (4 * p)
+                            }
+                        })
+                        .collect();
+                    let mut a = points.clone();
+                    ntt_forward_level(&mut a, &roots, half, p);
+                    for (j, w) in roots.chunks_exact(2).enumerate() {
+                        for i in 2 * half * j..2 * half * j + half {
+                            let (x, y) = (u128::from(points[i]), u128::from(points[i + half]));
+                            let wy = u128::from(w[0]) * y % m;
+                            assert!(a[i] < 4 * p && a[i + half] < 4 * p, "p = {p:#x}");
+                            assert_eq!(u128::from(a[i]) % m, (x + wy) % m);
+                            assert_eq!(u128::from(a[i + half]) % m, (x + m - wy) % m);
+                        }
+                    }
+                    let points: Vec<u64> = points.iter().map(|x| x % (2 * p)).collect();
+                    let mut a = points.clone();
+                    ntt_backward_level(&mut a, &roots, half, p);
+                    for (j, w) in roots.chunks_exact(2).enumerate() {
+                        for i in 2 * half * j..2 * half * j + half {
+                            let (x, y) = (u128::from(points[i]), u128::from(points[i + half]));
+                            assert!(a[i] < 2 * p && a[i + half] < 2 * p, "p = {p:#x}");
+                            assert_eq!(u128::from(a[i]) % m, (x + y) % m);
+                            let difference = (x + 2 * m - y) % m;
+                            assert_eq!(
+                                u128::from(a[i + half]) % m,
+                                difference * u128::from(w[0]) % m
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "ntt_forward_level: 6 points in blocks of 2 x 2")]
+    fn ntt_forward_level_refuses_a_partial_block() {
+        ntt_forward_level(&mut [0; 6], &[0; 3], 2, 17);
+    }
+
+    #[test]
+    #[should_panic(expected = "ntt_backward_level: 8 points in blocks of 2 x 2 do not take 2")]
+    fn ntt_backward_level_refuses_a_missing_root() {
+        ntt_backward_level(&mut [0; 8], &[0; 2], 2, 17);
+    }
+
+    #[test]
+    #[should_panic(expected = "ntt_forward_level: 0 points in blocks of 2 x 0")]
+    fn ntt_forward_level_refuses_empty_blocks() {
+        ntt_forward_level(&mut [], &[], 0, 17);
     }
 
     #[test]

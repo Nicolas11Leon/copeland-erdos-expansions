@@ -132,3 +132,17 @@ pub fn divrem_1(qp: &mut [u64], ap: &[u64], d: u64) -> u64 {
 pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
     kernels().divexact_by3(rp, ap)
 }
+
+/// One level of the forward butterflies of a number-theoretic transform modulo `p`, in
+/// place, with the versions in use. See [`scalar::ntt_forward_level`].
+#[inline]
+pub fn ntt_forward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
+    kernels().ntt_forward_level(a, roots, half, p)
+}
+
+/// One level of the backward butterflies of a number-theoretic transform modulo `p`, in
+/// place, with the versions in use. See [`scalar::ntt_backward_level`].
+#[inline]
+pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
+    kernels().ntt_backward_level(a, roots, half, p)
+}
