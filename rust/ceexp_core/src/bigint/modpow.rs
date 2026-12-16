@@ -579,4 +579,32 @@ mod tests {
             }
         }
     }
+
+    /// Odd moduli of one and two limbs with the top bit set. There, Montgomery's product
+    /// can pass the top of its limbs before its last subtraction: in `pow_odd_u64` the sum
+    /// carries out of 128 bits, and in `mont_mul_2` a third limb appears.
+    #[test]
+    fn moduli_with_the_top_bit_set() {
+        let mut rng = SplitMix64(0x503);
+        let rounds = if cfg!(miri) { 4 } else { 300 };
+        for n in 1..=2 {
+            for round in 0..rounds {
+                let mut limbs: Vec<u64> = (0..n).map(|_| rng.next()).collect();
+                if round == 0 {
+                    // The largest modulus of `n` limbs.
+                    limbs.fill(u64::MAX);
+                }
+                limbs[0] |= 1;
+                limbs[n - 1] |= 1 << 63;
+                let m = Integer::from_limbs_le(&limbs);
+                let base = rng.integer(n + 1);
+                let exp = rng.integer(1 + round % 2);
+                assert_eq!(
+                    base.pow_mod(&exp, &m).unwrap(),
+                    oracle(&base, &exp, &m),
+                    "{n} limbs, round {round}"
+                );
+            }
+        }
+    }
 }
