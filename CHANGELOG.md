@@ -103,6 +103,10 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - properties of 100,000 cases with every shift from 1 to 63, and divisors among 1, 2, 3, 2^63, 2^64 - 1, 10^18, 10^19, the powers of two, `(2^64 - 1) >> k` and random divisors of every bit length;
     - every length up to 70 limbs, with every shift and nine edge divisors, the operand and the result at each offset of a limb from a 64-byte boundary;
     - all-ones operands and operands with only the top bit set, up to 512 limbs.
+- **`vzeroupper` and the target feature `avx` (fix to #294 and #295):** the AVX-512 IFMA pass of `mul_basecase` and the two AVX2 shifts ended with `vzeroupper`, which clears the upper halves of all 16 `ymm` registers, but declared only the registers they use: `ymm0` to `ymm7` and `ymm15` for the pass, `ymm0` to `ymm5` for the shifts.
+  - Built with `avx` (`-C target-cpu=native`, `-C target-feature=+avx2`), the compiler may keep vectors of 256 bits in the other registers across the inlined blocks, and `vzeroupper` would have cleared their upper halves behind its back.
+  - The blocks now end with `vzeroupper` only without `avx`, through the macro `vzeroupper!` of `rust/ceexp_asm/src/arch/x86_64/mod.rs`. Without `avx` the compiler's code touches no upper half, and runs in the encodings of SSE, whose transition from a dirty upper state `vzeroupper` still avoids. With `avx` all of its code is in the encodings of VEX, and the compiler inserts `vzeroupper` itself where it calls or returns to other code.
+  - No build of the project sets `avx`: the wheels, the CI and the default `cargo` builds are compiled without it, and the assembly of their kernels is the same as before.
 
 ### Own integer engine (E2: #296, #297, #298, #299)
 - **The engine starts (#296):** `ceexp_core::bigint::raw::Integer` is the signed integer of ADR-0011, on the limb kernels of `ceexp_asm`. It adds, subtracts, compares and shifts (`checked_shl`, `shr_floor`, `shr_ceil`). It answers the bit queries of `Int` (`bit_length`, `is_odd`, `test_bit` in two's complement, `trailing_zeros`) and converts from and to limbs, bytes and the primitive integers.
