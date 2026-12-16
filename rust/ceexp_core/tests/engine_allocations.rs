@@ -179,6 +179,81 @@ fn numbers_below_two_limbs_never_allocate() {
     assert!(checked > 100_000, "{checked} operations checked");
 }
 
+/// Products (#297) allocate their result and one scratch for Karatsuba's method, whatever
+/// the depth of its recursion: nothing is allocated inside it. Below `2^128`, a product
+/// allocates only a result of three limbs or more.
+#[test]
+fn products_allocate_the_result_and_one_scratch() {
+    warm_up();
+    let small = operands();
+    for a in &small {
+        for b in &small {
+            let (product, n) = counted(|| a.checked_mul(b).unwrap());
+            assert_eq!(n, expected(&product), "{a:?} * {b:?}");
+        }
+    }
+    let mut state = 0x297_u64;
+    let mut limbs = |n: usize| -> Integer {
+        let limbs: Vec<u64> = (0..n)
+            .map(|_| {
+                state ^= state >> 12;
+                state ^= state << 25;
+                state ^= state >> 27;
+                state.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1
+            })
+            .collect();
+        Integer::from_limbs_le(&limbs)
+    };
+    // The basecase and one limb by many: the result alone.
+    for (an, bn) in [(3, 3), (3, 1), (5, 2), (20, 20), (300, 1), (300, 2)] {
+        let (a, b) = (limbs(an), limbs(bn));
+        let (_, n) = counted(|| a.checked_mul(&b).unwrap());
+        assert_eq!(n, 1, "{an} x {bn} limbs");
+    }
+    // Karatsuba's method, from one level to seven, by blocks, and squares: the result
+    // and one scratch.
+    for (an, bn) in [
+        (64, 64),
+        (200, 150),
+        (1_000, 1_000),
+        (4_000, 4_000),
+        (4_000, 100),
+    ] {
+        let (a, b) = (limbs(an), limbs(bn));
+        let (_, n) = counted(|| a.checked_mul(&b).unwrap());
+        assert_eq!(n, 2, "{an} x {bn} limbs");
+        let (_, n) = counted(|| a.checked_mul(&a).unwrap());
+        assert_eq!(n, 2, "square of {an} limbs");
+    }
+}
+
+/// A power (#297) allocates two buffers and at most one scratch, whatever its exponent,
+/// and one copy of the odd part of a base whose odd part needs two limbs or more.
+#[test]
+fn powers_allocate_the_same_whatever_the_exponent() {
+    warm_up();
+    let wide = Integer::from_limbs_le(&[0x9e37_79b9_7f4a_7c15; 3]);
+    let wide_even = wide.checked_shl(70).unwrap();
+    let cases = [
+        (Integer::from(3), 3, 100_000),
+        (Integer::from(10), 3, 100_000),
+        (Integer::from(-12), 3, 100_000),
+        (wide, 3, 10_000),
+        (wide_even, 4, 10_000),
+    ];
+    for (base, most, largest) in cases {
+        for e in [100, 1_000, 10_000, 100_000] {
+            if e > largest {
+                continue;
+            }
+            let ((), n) = counted(|| {
+                base.checked_pow(e).unwrap();
+            });
+            assert!(n <= most, "{base:?} ** {e}: {n} allocations");
+        }
+    }
+}
+
 /// The control: the count sees an allocation, and a third limb costs exactly one.
 #[test]
 fn the_first_number_on_the_heap_allocates_once() {

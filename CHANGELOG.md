@@ -104,7 +104,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - every length up to 70 limbs, with every shift and nine edge divisors, the operand and the result at each offset of a limb from a 64-byte boundary;
     - all-ones operands and operands with only the top bit set, up to 512 limbs.
 
-### Own integer engine (E2: #296)
+### Own integer engine (E2: #296, #297)
 - **The engine starts (#296):** `ceexp_core::bigint::raw::Integer` is the signed integer of ADR-0011, on the limb kernels of `ceexp_asm`. It adds, subtracts, compares and shifts (`checked_shl`, `shr_floor`, `shr_ceil`). It answers the bit queries of `Int` (`bit_length`, `is_odd`, `test_bit` in two's complement, `trailing_zeros`) and converts from and to limbs, bytes and the primitive integers.
   - It grows beside `Int`, which still runs on `dashu-int`, and becomes its body in #303. The module is `#[doc(hidden)]` and public only for the integration tests: the public API and contract version 10 are unchanged.
   - **Representation.** One enum whose tag, a whole word, holds the sign and the place of the magnitude. Its four variants are declared in the order of the numbers they hold: large negative, small negative, small, large.
@@ -140,6 +140,67 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - `from_limbs_le`: 6.5× at one and two limbs, 1.01× to 1.65× above (from 4,096 limbs both copy at the speed of memory);
     - `from_sign_magnitude_le` 1.19× to 1.88×, and `to_sign_magnitude_le` 1.13× to 1.96×.
   - **The thinnest cells.** `checked_shl` from 3 to 8 limbs, which an allocation dominates, measured 1.02× to 1.09× in the two full runs, except once: 0.93× at 4 limbs, where the fastest rounds still favour the engine (35.6 against 36.2 ns). Three more runs of that cell measured 1.01× to 1.07×. Two variants that shift short magnitudes without the kernel were slower at 8 limbs (0.92× to 0.98×) and were not kept.
+- **Products and powers (#297):** the engine multiplies (`Integer::checked_mul`) and raises to powers (`Integer::checked_pow`), and refuses a result beyond `MAX_BITS` with `KernelError::TooLarge`, as `Int` does. The products live in the new module `bigint::mul`.
+  - **The ladder of products.**
+    - Both factors below `2^128`: inline, in `u128` arithmetic. A product of three or four limbs takes four 64×64 products and allocates only its result.
+    - A factor of one limb: one pass of `ceexp_asm::mul_1`.
+    - A shorter factor below `KARATSUBA_MUL_THRESHOLD` = 32 limbs: the schoolbook basecase of `ceexp_asm`.
+    - Squares, detected by equal magnitudes as `dashu-int` detects them: the square basecase below `KARATSUBA_SQR_THRESHOLD` = 48 limbs, and inline at one and two limbs.
+    - Above the thresholds: Karatsuba's method, which splits at `h = ceil(n / 2)` limbs.
+    - A shorter factor of at most `ceil(n / 2)` limbs: the longer one is cut into blocks of that length, and each block is a balanced product added into the result.
+  - **One scratch, no allocation in the recursion.**
+    - `v0 = a0 b0` and `vinf = a1 b1` are computed in their places in the result, and the middle term is added over them in blocks of `h` limbs. With `B = 2^(64 h)` and `W = V0H + VIL`: `a b = V0L + (V0L + W) B + (W + VIH) B^2 + VIH B^3 - σ vm1 B`. Here `vm1 = |a0 - a1| |b0 - b1|`, and `σ` is the sign of `(a0 - a1)(b0 - b1)`.
+    - A level needs `2h` limbs of scratch, for `vm1`. The two differences wait in the room of `v0` until it is computed.
+    - Each product takes one slice of `mul_scratch_len(an, bn)` limbs (`sqr_scratch_len(n)` for a square), which the recursion divides among its levels.
+    - The combination follows from the identity above. No GMP code was used.
+  - **Powers.**
+    - With `a = odd 2^zeros`, `a^exp = odd^exp 2^(zeros exp)`, so the powers of 2 cost one shift at the end.
+    - `odd^exp` runs from the top bit of `exp` down, by squares and products by `odd`. Two buffers take turns as source and destination, with one scratch; up to 16 limbs, both buffers are on the stack.
+    - As in `dashu-int`, a one-limb `odd` is first lifted to `odd^k`, the largest power below `2^64` (from a table below 256). The products by an `odd` of one or two limbs run in place, one pass each.
+    - A power of at most 128 bits is computed in `u128`, and `exp = 2` is a square.
+  - **Allocations** (`tests/engine_allocations.rs`):
+    - A product of numbers below `2^128` allocates only when it needs a third limb.
+    - A larger product allocates its result, plus one scratch once the shorter factor reaches the threshold. That makes exactly one allocation for 3×3, 3×1, 5×2, 20×20, 300×1 and 300×2 limbs, and exactly two from 64×64 to 4,000×4,000 limbs, squares included.
+    - A power allocates at most three times (the result, the second buffer and the scratch) for every exponent from 100 to 100,000. It allocates four times when the base is even and its odd part has three limbs or more, since that odd part is copied.
+  - **Deviations from the ticket.**
+    - **Entry names.** The ticket names `mul_karatsuba` and `sqr_karatsuba`. The module's entries are `mul` and `sqr`, which run the whole ladder down to the basecase. Karatsuba's product is the function `karatsuba` inside it, and the square's is the body of `sqr`.
+    - **Three additions.** The inline squares of one and two limbs, the in-place products by a two-limb base and the table of lifted bases are not in the ticket. They are what made powers of 10^2 digits faster than `dashu-int`: the cube of a two-limb base went from 0.81× to 1.28×.
+    - **Thresholds.** 32 and 48 are the measured best (see below), against 24 and 30 in `dashu-int`.
+  - **Tests.**
+    - **Unit tests of `bigint::mul`.** They compare with the schoolbook product of the scalar mirror of `ceexp_asm`, and a guard limb after the scratch catches any write past it. They cover:
+      - lengths around both thresholds, their doubles and quadruples;
+      - limbs of all ones, a single top bit, and zero halves;
+      - factors whose upper halves are zero, as the differences inside the recursion can be;
+      - unbalanced products by blocks;
+      - products by two limbs.
+    - **Properties against `Int`.** Three properties: products (1,024 cases); long products of 1 to 300 limbs (128 cases); and powers with results of up to `2^16` bits, among them small bases shifted by up to 200 bits (1,024 cases).
+    - **Every length from 1 to 4,000 limbs**, as the ticket asks. Each length runs random × random, random × a third, squares, all ones squared, all ones × half, a single top bit squared, and the top bit × random, with alternating signs. The job `rigor` (4,096 cases) runs every length. Other runs take 1 to 160, every 37th length above, and the lengths around each power of 2 from 2^5 to 2^11.
+    - **Powers at the edges.**
+      - Bases: ±3, 2, 5, ±10, 12, 3^40, `u64::MAX`, 2^64 + 1, 3·2^64, 3·2^200, `i128::MAX`, 2^127, 2^127 + 1 and a three-limb base. Also 31, 1023, 2^26 − 1 and 2^43 − 1, whose powers pass `2^128` at `bits exp` = 129 or 130.
+      - Exponents around the lifted base and around `128 / bits`, and the refusal at `MAX_BITS`.
+      - 10^100,000, and a 40-limb base to the 100th.
+    - **Planted faults.** 31 faults were planted one at a time in the products and powers. They include:
+      - a lost carry or borrow in the middle term;
+      - a wrong sign of `vm1`;
+      - a short scratch;
+      - a lost carry between blocks;
+      - a wrong lifted exponent;
+      - a wrong odd part;
+      - a lost shift.
+
+      The tests caught all 30 faults that change a result. The 31st inverts the signs of both differences, which leaves their comparison, the only use made of them, unchanged. Two faults survived the first round: a borrow out of the middle term, and powers of 129 or 130 bits. The tests of factors with zero upper halves and of bases near `2^128` were added for them.
+    - **Miri.** The CI job `miri` also runs the six unit tests of `bigint::mul`, on shorter lists of lengths under Miri. With those of `bigint::raw`, that makes 13 tests in 104 s of Miri's clock.
+  - **Thresholds.** A sweep of eight pairs of thresholds timed products and squares from 16 to 16,384 limbs. 32 for products and 48 for squares scored best: on geometric mean, their times were 1.3% and 1.0% above the best of the eight at each size, and never more than 9% and 4% above it.
+  - **Time per call on the i5-10300H, `Int` → engine.** From `rust/ceexp_core/examples/engine_bench.rs`, measured as for #296, in two full runs; the ranges cover both.
+    - **Products:** 3.61× to 5.08× at one limb and 1.48× to 1.67× at two. From 3 to 28 limbs, 1.14× to 1.81×; from 32 to 4,096 limbs, 1.58× to 1.99×.
+    - **Squares:** 9.2× to 9.7× at one limb and 1.67× to 1.75× at two. From 3 to 28 limbs, 1.05× to 1.55×; from 32 to 4,096 limbs, 1.69× to 2.18×.
+    - **Products by a factor of `n / 4 + 1` limbs:** 1.36× to 2.01× from 8 to 4,096 limbs, and 1.33× to 1.36× at 16,384.
+    - **Powers of 3, of 10 and of a two-limb base:**
+      - 1.16× to 1.37× at 100 digits;
+      - 1.31× to 1.50× at 1,000;
+      - 1.81× to 2.04× at 10,000;
+      - 1.64× to 1.83× at 100,000.
+  - **The cell that fails the gate.** At 16,384 limbs, products and squares are 0.92× to 0.97× as fast as `Int`. There `dashu-int` 0.6.3 multiplies by NTT, which it uses from 4,000 limbs, and Karatsuba alone does not keep up. Nothing runs on the engine until #303, and Toom-3 (#298) is meant to close this cell.
 
 ## 3.0.1 (2026-12-14)
 

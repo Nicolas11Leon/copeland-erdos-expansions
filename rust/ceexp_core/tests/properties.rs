@@ -549,6 +549,217 @@ fn the_engine_matches_int_at_the_limb_boundaries() {
 }
 
 // ---------------------------------------------------------------------------
+// Products and powers of the engine (#297) against `Int`
+// ---------------------------------------------------------------------------
+
+/// Checks `a b` and `a^2`, through `checked_mul`, against `x y` and `x^2`.
+fn check_mul(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
+    match (a.checked_mul(b), x.checked_mul(y)) {
+        (Ok(product), Ok(want)) => prop_assert!(same(&product, &want), "{} * {}", x, y),
+        (got, want) => prop_assert_eq!(got.err(), want.err()),
+    }
+    let square = a.checked_mul(a).unwrap();
+    prop_assert!(same(&square, &x.checked_mul(x).unwrap()), "{}^2", x);
+    Ok(())
+}
+
+/// Checks `a^e` against `x^e`, refusals included.
+fn check_pow(x: &Int, a: &Integer, e: u64) -> Result<(), TestCaseError> {
+    match (a.checked_pow(e), x.checked_pow(e)) {
+        (Ok(power), Ok(want)) => prop_assert!(same(&power, &want), "{} ** {}", x, e),
+        (got, want) => prop_assert_eq!(got.err(), want.err(), "{} ** {}", x, e),
+    }
+    Ok(())
+}
+
+/// Limbs as [`edge_limbs`] draws them, from 1 to 300: past the thresholds of Karatsuba's
+/// method and one or two levels of its recursion.
+fn long_engine_pairs() -> impl Strategy<Value = (Int, Integer)> {
+    let limb = prop_oneof![
+        3 => any::<u64>(),
+        1 => Just(0u64),
+        1 => Just(u64::MAX),
+    ];
+    let limbs = prop_oneof![
+        1 => prop::collection::vec(limb.clone(), 1..=40),
+        2 => prop::collection::vec(limb, 41..=300),
+    ];
+    (any::<bool>(), limbs).prop_map(|(negative, limbs)| {
+        let (x, a) = (Int::from_limbs_le(&limbs), Integer::from_limbs_le(&limbs));
+        if negative { (-x, -a) } else { (x, a) }
+    })
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn the_engine_multiplies_as_int(
+        (x, a) in engine_pairs(),
+        (y, b) in engine_pairs(),
+    ) {
+        check_mul(&x, &y, &a, &b)?;
+    }
+
+    /// Bases at the edges of the representations, and small bases times powers of 2, as
+    /// those of `10^k` and `6^k`, with powers of up to `2^16` bits.
+    #[test]
+    fn the_engine_raises_to_powers_as_int(
+        (x, a) in engine_pairs(),
+        small in -50i64..=50,
+        shift in prop_oneof![3 => Just(0u64), 1 => 0u64..200],
+        e in 0u64..=4_000,
+    ) {
+        check_pow(&x, &a, e.min(65_536 / x.bit_length().max(1)))?;
+        let base = Int::from(small).checked_shl(shift).unwrap();
+        check_pow(&base, &engine(&base), e.min(65_536 / base.bit_length().max(1)))?;
+    }
+}
+
+proptest! {
+    #![proptest_config(config(128))]
+
+    #[test]
+    fn the_engine_multiplies_long_operands_as_int(
+        (x, a) in long_engine_pairs(),
+        (y, b) in long_engine_pairs(),
+    ) {
+        check_mul(&x, &y, &a, &b)?;
+    }
+}
+
+/// Whether `PROPTEST_CASES` asks for 4,096 cases or more, as the CI job `rigor` does.
+fn rigorous() -> bool {
+    std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .is_some_and(|cases| cases >= 4_096)
+}
+
+/// The products and squares of the engine against those of `Int` at the lengths of the
+/// ticket, from 1 to 4,000 limbs: balanced and unbalanced operands of random limbs, all
+/// ones, and powers of 2. Every length runs in the CI job `rigor`; other runs, under
+/// emulated CPUs among them, take every length to 160, every 37th above, and the lengths
+/// around each power of 2.
+#[test]
+fn the_engine_multiplies_as_int_at_every_length_to_4000() {
+    let lengths: Vec<usize> = if rigorous() {
+        (1..=4_000).collect()
+    } else {
+        let mut lengths: Vec<usize> = (1..=160).chain((161..=4_000).step_by(37)).collect();
+        for k in 5..=11 {
+            lengths.extend([(1 << k) - 1, 1 << k, (1 << k) + 1, 3 << (k - 1)]);
+        }
+        lengths.push(4_000);
+        lengths.sort_unstable();
+        lengths.dedup();
+        lengths
+    };
+    let mut state = 0x297u64;
+    let mut random = |n: usize| -> Vec<u64> {
+        (0..n)
+            .map(|_| {
+                state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+                let mut z = state;
+                z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+                z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+                z ^ (z >> 31)
+            })
+            .collect()
+    };
+    let check = |a: &[u64], b: &[u64], negative: bool| {
+        let (mut x, y) = (Int::from_limbs_le(a), Int::from_limbs_le(b));
+        let (mut e, f) = (Integer::from_limbs_le(a), Integer::from_limbs_le(b));
+        if negative {
+            (x, e) = (-x, -e);
+        }
+        let product = e.checked_mul(&f).unwrap();
+        assert!(
+            same(&product, &x.checked_mul(&y).unwrap()),
+            "{} x {} limbs",
+            a.len(),
+            b.len()
+        );
+    };
+    for n in lengths {
+        let (a, b) = (random(n), random(n));
+        let short = random(n / 3 + 1);
+        let ones = vec![u64::MAX; n];
+        let mut top = vec![0; n];
+        top[n - 1] = 1 << 63;
+        let negative = n % 2 == 1;
+        check(&a, &b, negative);
+        check(&a, &short, !negative);
+        check(&a, &a, negative);
+        check(&ones, &ones, false);
+        check(&ones, &ones[..n / 2 + 1], true);
+        check(&top, &top, false);
+        check(&top, &a, negative);
+    }
+}
+
+/// Powers at the edges of the lifted base of one limb, `w^k < 2^64`, and of the refusal
+/// at [`MAX_BITS`], against `Int`.
+#[test]
+fn the_engine_raises_to_powers_as_int_at_the_edges() {
+    let three_40 = 3u64.pow(40);
+    let bases: Vec<Int> = [
+        Int::from(2),
+        Int::from(3),
+        Int::from(-3),
+        Int::from(5),
+        Int::from(10),
+        Int::from(-10),
+        Int::from(12),
+        Int::from(three_40),
+        Int::from(u64::MAX),
+        pow2(64) + Int::ONE,
+        Int::from(3).checked_shl(64).unwrap(),
+        Int::from(3).checked_shl(200).unwrap(),
+        Int::from(i128::MAX),
+        pow2(127),
+        pow2(127) + Int::ONE,
+        Int::from_limbs_le(&[0x1234_5678_9abc_def1, 0xfedc_ba98_7654_3211, 7]),
+        // Bases whose powers just past `bits * exp = 128` pass 2^128: 31^26, 1023^13,
+        // (2^26 - 1)^5 and (2^43 - 1)^3 have 129 or 130 bits.
+        Int::from(31),
+        Int::from(1023),
+        pow2(26) - Int::ONE,
+        pow2(43) - Int::ONE,
+    ]
+    .into_iter()
+    .collect();
+    for x in &bases {
+        let a = engine(x);
+        for e in [
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 27, 39, 40, 41, 63, 64, 65, 79, 80, 81, 127,
+            128, 129, 1_000, 4_097,
+        ] {
+            check_pow(x, &a, e).unwrap();
+        }
+        // Around the powers of at most 128 bits, which stay in `u128`.
+        let edge = 128 / x.bit_length();
+        for e in edge.saturating_sub(1)..=edge + 2 {
+            check_pow(x, &a, e).unwrap();
+        }
+        // The largest exponent that `Int` accepts, and the next one; only the refusal runs.
+        let past = MAX_BITS / x.bit_length() + 1;
+        assert_eq!(a.checked_pow(past).err(), x.checked_pow(past).err(), "{x}");
+        assert_eq!(a.checked_pow(past), Err(KernelError::TooLarge));
+        assert_eq!(a.checked_pow(u64::MAX), Err(KernelError::TooLarge));
+    }
+    for e in [0, 1, 2, 3, u64::MAX] {
+        for x in [Int::ZERO, Int::ONE, -Int::ONE] {
+            check_pow(&x, &engine(&x), e).unwrap();
+        }
+    }
+    // 10^100,000, as the telemetry has it, and a power of a base of 40 limbs.
+    check_pow(&Int::from(10), &Integer::from(10), 100_000).unwrap();
+    let wide = Int::from_limbs_le(&[0x9e37_79b9_7f4a_7c15; 40]);
+    check_pow(&wide, &engine(&wide), 100).unwrap();
+}
+
+// ---------------------------------------------------------------------------
 // Primes and digits
 // ---------------------------------------------------------------------------
 

@@ -1,16 +1,18 @@
 //! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296).
+//! `dashu-int`, operation by operation (#296, #297).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
-//! limbs. A round times a batch of each, back to back, and alternates which goes first,
-//! because the clock of a laptop drifts between rounds. A cell is the fastest round of
-//! each side; the last column is the median of the paired ratios `Int / engine`, so a
-//! ratio below 1 marks the engine slower, which the gate of ADR-0011 forbids. The tickets
-//! of E2 and E3 add their operations here.
+//! limbs, and the powers at results from 100 to 100,000 decimal digits. A round times a
+//! batch of each, back to back, and alternates which goes first, because the clock of a
+//! laptop drifts between rounds. A cell is the fastest round of each side; the last
+//! column is the median of the paired ratios `Int / engine`, so a ratio below 1 marks the
+//! engine slower, which the gate of ADR-0011 forbids. The tickets of E2 and E3 add their
+//! operations here.
 //!
 //! ```text
 //! cargo run --release -p ceexp_core --example engine_bench
 //! cargo run --release -p ceexp_core --example engine_bench -- add shl
+//! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_quarter pow
 //! ```
 
 use std::hint::black_box;
@@ -21,6 +23,14 @@ use ceexp_core::bigint::raw::Integer;
 
 /// Operand sizes, in limbs.
 const SIZES: [usize; 11] = [1, 2, 3, 4, 8, 16, 64, 256, 1024, 4096, 16384];
+/// Operand sizes of the products, in limbs: closer around the thresholds of the methods
+/// of both, and through the range of 10^2 to 10^4 digits (5 to 520 limbs).
+const PRODUCT_SIZES: [usize; 25] = [
+    1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128, 192, 256, 520, 1024,
+    4096, 16384,
+];
+/// The decimal digits of the powers.
+const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
 /// Rounds per cell.
 const ROUNDS: usize = 15;
 /// Target duration of one batch, in seconds.
@@ -204,6 +214,61 @@ fn main() {
                 n,
                 compare(|| x.to_sign_magnitude_le(), || a.to_sign_magnitude_le()),
             );
+        }
+    }
+    for &n in &PRODUCT_SIZES {
+        let (a, b, c) = (rng.limbs(n), rng.limbs(n), rng.limbs(n / 4 + 1));
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        let (z, g) = (Int::from_limbs_le(&c), Integer::from_limbs_le(&c));
+        if wanted("mul") {
+            row(
+                "mul",
+                n,
+                compare(|| x.checked_mul(&y), || e.checked_mul(&f)),
+            );
+        }
+        if wanted("sqr") {
+            row(
+                "sqr",
+                n,
+                compare(|| x.checked_mul(&x), || e.checked_mul(&e)),
+            );
+        }
+        if wanted("mul_quarter") && n >= 8 {
+            // By `n / 4 + 1` limbs: by blocks in the engine, once both pass the threshold.
+            row(
+                "mul_quarter",
+                n,
+                compare(|| x.checked_mul(&z), || e.checked_mul(&g)),
+            );
+        }
+    }
+    // Powers of 3 (one odd limb, lifted to 3^40), of 10 (a factor 2 and the odd 5), and
+    // of a base of two limbs, with results of about `digits` decimal digits; the second
+    // column gives the limbs of the result.
+    let wide = rng.limbs(2);
+    let bases: [(&str, Int, Integer, f64); 3] = [
+        ("pow_3", Int::from(3), Integer::from(3), 3f64.log10()),
+        ("pow_10", Int::from(10), Integer::from(10), 1.0),
+        (
+            "pow_2_limbs",
+            Int::from_limbs_le(&wide),
+            Integer::from_limbs_le(&wide),
+            Int::from_limbs_le(&wide).bit_length() as f64 * 2f64.log10(),
+        ),
+    ];
+    for &digits in &POWER_DIGITS {
+        for (name, x, e, digits_per_power) in &bases {
+            if wanted("pow") || wanted(name) {
+                let exp = (digits as f64 / digits_per_power).ceil() as u64;
+                let limbs = (x.bit_length() * exp).div_ceil(64) as usize;
+                row(
+                    name,
+                    limbs,
+                    compare(|| x.checked_pow(exp), || e.checked_pow(exp)),
+                );
+            }
         }
     }
     if slower.is_empty() {

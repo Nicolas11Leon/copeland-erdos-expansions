@@ -26,8 +26,9 @@
 
 use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
+use std::borrow::Cow;
 
-use super::MAX_BITS;
+use super::{MAX_BITS, mul};
 use crate::KernelError;
 
 /// How an operation reserves the limbs of its result.
@@ -188,7 +189,7 @@ fn cmp_limbs(a: &[u64], b: &[u64]) -> Ordering {
 }
 
 /// Adds one to `limbs`; returns the carry out of the top.
-fn increment(limbs: &mut [u64]) -> u64 {
+pub(super) fn increment(limbs: &mut [u64]) -> u64 {
     for limb in limbs {
         *limb = limb.wrapping_add(1);
         if *limb != 0 {
@@ -199,7 +200,7 @@ fn increment(limbs: &mut [u64]) -> u64 {
 }
 
 /// Subtracts one from `limbs`; returns the borrow out of the top.
-fn decrement(limbs: &mut [u64]) -> u64 {
+pub(super) fn decrement(limbs: &mut [u64]) -> u64 {
     for limb in limbs {
         let (difference, borrow) = limb.overflowing_sub(1);
         *limb = difference;
@@ -823,6 +824,382 @@ fn add_into<R: Reserve>(
         }
     }
     Integer(large(negative, limbs)).add_large::<R>(other, other_negative)
+}
+
+impl Integer {
+    /// `self * other`, refused when the product could exceed [`MAX_BITS`], as
+    /// `Int::checked_mul` refuses it. Equal magnitudes are squared, as `dashu-int` squares
+    /// them.
+    #[inline]
+    pub fn checked_mul(&self, other: &Integer) -> Result<Integer, KernelError> {
+        if let (Some(x), Some(y)) = (self.small(), other.small()) {
+            // Below 2^256, far from `MAX_BITS`; a product by zero is zero.
+            let negative = self.is_negative() != other.is_negative();
+            return mul_small(negative, x, y);
+        }
+        self.mul_large(other)
+    }
+
+    /// [`checked_mul`](Integer::checked_mul) when one operand at least has three limbs.
+    #[inline(never)]
+    fn mul_large(&self, other: &Integer) -> Result<Integer, KernelError> {
+        if self.is_zero() || other.is_zero() {
+            return Ok(Integer::ZERO);
+        }
+        if self
+            .bit_length()
+            .checked_add(other.bit_length())
+            .is_none_or(|bits| bits > MAX_BITS)
+        {
+            return Err(KernelError::TooLarge);
+        }
+        let negative = self.is_negative() != other.is_negative();
+        Ok(Integer::new(
+            negative,
+            mul_magnitudes(self.limbs(), other.limbs())?,
+        ))
+    }
+
+    /// `self ** exp`, refused when the result could exceed [`MAX_BITS`], as
+    /// `Int::checked_pow` refuses it.
+    pub fn checked_pow(&self, exp: u64) -> Result<Integer, KernelError> {
+        if exp == 0 {
+            return Ok(Integer::ONE);
+        }
+        let bits = self.bit_length();
+        if bits <= 1 {
+            // 0, 1 and -1, for any exponent.
+            if self.is_negative() && exp % 2 == 0 {
+                return Ok(Integer::ONE);
+            }
+            return self.try_clone();
+        }
+        // |self| < 2^bits, so the power has at most `bits * exp` bits.
+        let Some(power_bits) = bits.checked_mul(exp).filter(|&b| b <= MAX_BITS) else {
+            return Err(KernelError::TooLarge);
+        };
+        match exp {
+            1 => return self.try_clone(),
+            // A square, as `dashu-int` computes it.
+            2 => return self.checked_mul(self),
+            _ => {}
+        }
+        let negative = self.is_negative() && exp % 2 == 1;
+        if power_bits <= 128 {
+            // `exp <= 64`, and the power stays inline.
+            let x = self.small().unwrap_or_default();
+            return Ok(Integer::from_small(negative, x.pow(exp as u32)));
+        }
+        Ok(Integer::new(negative, pow_magnitude(self.limbs(), exp)?))
+    }
+}
+
+/// `(-1)^negative x y`, for `x` and `y` below `2^128`.
+#[inline]
+fn mul_small(negative: bool, x: u128, y: u128) -> Result<Integer, KernelError> {
+    if (x | y) >> 64 == 0 {
+        // Below 2^128.
+        return Ok(Integer::from_small(negative, x * y));
+    }
+    mul_wide(negative, x, y)
+}
+
+/// [`mul_small`] when `x` or `y` has two limbs; the limbs of a product that needs three or
+/// four come from [`Fallible`].
+#[inline(never)]
+fn mul_wide(negative: bool, x: u128, y: u128) -> Result<Integer, KernelError> {
+    Ok(Integer::new(
+        negative,
+        SmallLimbs::from_slice::<Fallible>(&mul::mul_dwords(x, y))?,
+    ))
+}
+
+/// `len` zero limbs from [`Fallible`]; nothing is allocated when `len == 0`.
+fn zeroed(len: usize) -> Result<Vec<u64>, KernelError> {
+    let mut limbs = Fallible::vec(len)?;
+    limbs.resize(len, 0);
+    Ok(limbs)
+}
+
+/// The number of limbs that hold `bits` bits; `bits <= MAX_BITS = 2^32`, so it fits a
+/// `usize` on every target.
+fn limbs_for(bits: u64) -> Result<usize, KernelError> {
+    usize::try_from(bits.div_ceil(64)).map_err(|_| KernelError::TooLarge)
+}
+
+/// `|a| |b|`, for magnitudes of which one at least has three limbs, in [`Fallible`]
+/// limbs. Each product takes one scratch of the length that [`mul`] asks for, and
+/// nothing more.
+fn mul_magnitudes(a: &[u64], b: &[u64]) -> Result<SmallLimbs, KernelError> {
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    let (an, bn) = (a.len(), b.len());
+    let mut product = zeroed(an + bn)?;
+    if bn == 1 {
+        product[an] = ceexp_asm::mul_1(&mut product[..an], a, b[0]);
+    } else if a == b {
+        let mut scratch = zeroed(mul::sqr_scratch_len(an))?;
+        mul::sqr(&mut product, a, &mut scratch);
+    } else {
+        let mut scratch = zeroed(mul::mul_scratch_len(an, bn))?;
+        mul::mul(&mut product, a, b, &mut scratch);
+    }
+    Ok(SmallLimbs::from_vec(product))
+}
+
+/// Up to this many limbs, with the room of one limb, a power runs in two buffers on the
+/// stack and allocates only its result.
+const STACK_POWER: usize = 16;
+
+/// `a^exp`, for a magnitude `a >= 2`, `exp >= 2` and a power of more than 128 and at most
+/// [`MAX_BITS`] bits, in [`Fallible`] limbs.
+///
+/// With `a = odd 2^zeros`, the power is `odd^exp 2^(zeros exp)`: the powers of 2 cost a
+/// shift at the end. `odd^exp` runs from the top bit of `exp` down, by squares and products
+/// by `odd`, in two buffers that take turns as source and destination, with one scratch:
+/// no step allocates, and up to [`STACK_POWER`] limbs the buffers are on the stack. As in
+/// `dashu-int`, an `odd` of one limb is first raised to `odd^k`, the largest power below
+/// `2^64`, and the products by an `odd` of one or two limbs run in place, in one pass over
+/// the limbs each.
+fn pow_magnitude(a: &[u64], exp: u64) -> Result<SmallLimbs, KernelError> {
+    let zeros = trailing_zeros_of(a).unwrap_or(0);
+    let odd_bits = bit_length_of(a) - zeros;
+    // At most `bit_length(a) exp <= MAX_BITS` bits, and one limb of room for the top limb
+    // of each product.
+    let shift = zeros * exp;
+    let len = limbs_for(odd_bits * exp + shift)? + 1;
+    if len <= STACK_POWER {
+        let mut buffers = [[0u64; STACK_POWER]; 2];
+        let [x, y] = &mut buffers;
+        let (x, y) = (&mut x[..len], &mut y[..len]);
+        let (n, in_y) = odd_power(a, zeros, odd_bits, exp, x, y)?;
+        let (power, spare) = if in_y { (y, x) } else { (x, y) };
+        if shift == 0 {
+            return SmallLimbs::from_slice::<Fallible>(&power[..n]);
+        }
+        let end = shifted_into(&power[..n], spare, shift)?;
+        return SmallLimbs::from_slice::<Fallible>(&spare[..end]);
+    }
+    let (mut x, mut y) = (zeroed(len)?, zeroed(len)?);
+    let (n, in_y) = odd_power(a, zeros, odd_bits, exp, &mut x, &mut y)?;
+    let (mut power, mut spare) = if in_y { (y, x) } else { (x, y) };
+    if shift == 0 {
+        power.truncate(n);
+        return Ok(SmallLimbs::from_vec(power));
+    }
+    let end = shifted_into(&power[..n], &mut spare, shift)?;
+    spare.truncate(end);
+    Ok(SmallLimbs::from_vec(spare))
+}
+
+/// Writes `source 2^shift` to `target`, which has room for it, and returns its length.
+fn shifted_into(source: &[u64], target: &mut [u64], shift: u64) -> Result<usize, KernelError> {
+    let whole = usize::try_from(shift / 64).map_err(|_| KernelError::TooLarge)?;
+    let part = (shift % 64) as u32;
+    let end = whole + source.len();
+    target[..whole].fill(0);
+    if part == 0 {
+        target[whole..end].copy_from_slice(source);
+        return Ok(end);
+    }
+    target[end] = ceexp_asm::shl_bits(&mut target[whole..end], source, part);
+    Ok(end + 1)
+}
+
+/// Writes `odd^exp`, where `odd = a / 2^zeros` has `odd_bits` bits, to `x` or `y`, which
+/// take turns; returns its length in limbs and whether it ended in `y`.
+fn odd_power(
+    a: &[u64],
+    zeros: u64,
+    odd_bits: u64,
+    exp: u64,
+    x: &mut [u64],
+    y: &mut [u64],
+) -> Result<(usize, bool), KernelError> {
+    if odd_bits <= 64 {
+        pow_of_limb(odd_small(a, zeros) as u64, exp, x, y)
+    } else if odd_bits <= 128 {
+        pow_of_dword(odd_small(a, zeros), exp, x, y)
+    } else {
+        let odd = odd_part(a, zeros, odd_bits)?;
+        pow_of_limbs(&odd, exp, x, y)
+    }
+}
+
+/// The odd part `a / 2^zeros` of a magnitude, when it fits two limbs, read in place.
+fn odd_small(a: &[u64], zeros: u64) -> u128 {
+    // `zeros < bit_length(a)`, so the counts fit a `usize`.
+    let (skip, part) = ((zeros / 64) as usize, (zeros % 64) as u32);
+    let limb = |i: usize| u128::from(a.get(skip + i).copied().unwrap_or(0));
+    let low = (limb(0) | limb(1) << 64) >> part;
+    if part == 0 {
+        low
+    } else {
+        // The bits of the third limb that the shift brings below 2^128.
+        low | limb(2) << (128 - part)
+    }
+}
+
+/// The odd part `a / 2^zeros` of a magnitude, which has `odd_bits` bits: `a` itself when
+/// `zeros == 0`, new limbs otherwise.
+fn odd_part(a: &[u64], zeros: u64, odd_bits: u64) -> Result<Cow<'_, [u64]>, KernelError> {
+    if zeros == 0 {
+        return Ok(Cow::Borrowed(a));
+    }
+    // `zeros < bit_length(a)`, so the counts fit a `usize`.
+    let source = &a[(zeros / 64) as usize..];
+    let part = (zeros % 64) as u32;
+    let mut odd = zeroed(limbs_for(odd_bits)?)?;
+    let n = odd.len();
+    if part == 0 {
+        odd.copy_from_slice(&source[..n]);
+    } else if source.len() > n {
+        // The bits shifted in from the limb above the last one.
+        ceexp_asm::shr_bits(&mut odd, &source[..n], part);
+        odd[n - 1] |= source[n] << (64 - part);
+    } else {
+        ceexp_asm::shr_bits(&mut odd, source, part);
+    }
+    Ok(Cow::Owned(odd))
+}
+
+/// For each odd `w < 256`, at index `w / 2`, the largest power `w^k` below `2^64` and its
+/// exponent `k`.
+const LIFTED: [(u64, u64); 128] = {
+    let mut table = [(1, 0); 128];
+    let mut i = 1;
+    while i < 128 {
+        let w = 2 * i as u64 + 1;
+        let (mut power, mut k) = (w, 1);
+        while let Some(next) = power.checked_mul(w) {
+            power = next;
+            k += 1;
+        }
+        table[i] = (power, k);
+        i += 1;
+    }
+    table
+};
+
+/// The largest power `w^k` below `2^64` of an odd `w >= 3`, and its exponent `k`: from
+/// [`LIFTED`] below 256, where `k` reaches 40, and by at most eight products above.
+fn lifted(w: u64) -> (u64, u64) {
+    if w < 256 {
+        return LIFTED[(w / 2) as usize];
+    }
+    let (mut power, mut k) = (w, 1);
+    while let Some(next) = power.checked_mul(w) {
+        power = next;
+        k += 1;
+    }
+    (power, k)
+}
+
+/// Writes `w^exp` to `x` or `y`, which take turns, for an odd `w` and `exp >= 2`; returns
+/// its length in limbs and whether it ended in `y`. Both have room for every step (see
+/// [`pow_magnitude`]).
+fn pow_of_limb<'a>(
+    w: u64,
+    exp: u64,
+    x: &'a mut [u64],
+    y: &'a mut [u64],
+) -> Result<(usize, bool), KernelError> {
+    let (mut x, mut y, mut in_y) = (x, y, false);
+    x[0] = 1;
+    if w == 1 {
+        return Ok((1, false));
+    }
+    let (lifted, k) = lifted(w);
+    let (q, r) = (exp / k, exp % k);
+    let mut n = 1;
+    if q > 0 {
+        x[0] = lifted;
+        // The squares take at most half the room, and so their scratch.
+        let mut scratch = zeroed(mul::sqr_scratch_len(x.len() / 2 + 1))?;
+        for i in (0..63 - q.leading_zeros()).rev() {
+            mul::sqr(&mut y[..2 * n], &x[..n], &mut scratch);
+            n = 2 * n - usize::from(y[2 * n - 1] == 0);
+            core::mem::swap(&mut x, &mut y);
+            in_y = !in_y;
+            if q >> i & 1 == 1 {
+                let top = ceexp_asm::mul_1_in(&mut x[..n], lifted);
+                if top != 0 {
+                    x[n] = top;
+                    n += 1;
+                }
+            }
+        }
+    }
+    if r > 0 {
+        // `w^r < 2^64`, since `r < k`.
+        let top = ceexp_asm::mul_1_in(&mut x[..n], w.pow(r as u32));
+        if top != 0 {
+            x[n] = top;
+            n += 1;
+        }
+    }
+    Ok((n, in_y))
+}
+
+/// Writes `w^exp` to `x` or `y`, which take turns, for `w` of two limbs and `exp >= 2`;
+/// returns its length in limbs and whether it ended in `y`. Both have room for every step
+/// (see [`pow_magnitude`]).
+fn pow_of_dword<'a>(
+    w: u128,
+    exp: u64,
+    x: &'a mut [u64],
+    y: &'a mut [u64],
+) -> Result<(usize, bool), KernelError> {
+    let (mut x, mut y, mut in_y) = (x, y, false);
+    // The squares take at most half the room, and so their scratch.
+    let mut scratch = zeroed(mul::sqr_scratch_len(x.len() / 2 + 1))?;
+    x[..2].copy_from_slice(&pair(w));
+    let mut n = 2;
+    for i in (0..63 - exp.leading_zeros()).rev() {
+        mul::sqr(&mut y[..2 * n], &x[..n], &mut scratch);
+        n = 2 * n - usize::from(y[2 * n - 1] == 0);
+        core::mem::swap(&mut x, &mut y);
+        in_y = !in_y;
+        if exp >> i & 1 == 1 {
+            // `w >= 2^64`, so the product has one limb or two more.
+            let top = mul::mul_dword_in(&mut x[..n], w);
+            x[n..n + 2].copy_from_slice(&pair(top));
+            n += 2 - usize::from(x[n + 1] == 0);
+        }
+    }
+    Ok((n, in_y))
+}
+
+/// Writes `odd^exp` to `x` or `y`, which take turns, for `odd` of three limbs or more,
+/// the top one not zero, and `exp >= 2`; returns its length in limbs and whether it ended
+/// in `y`. Both have room for every step (see [`pow_magnitude`]).
+fn pow_of_limbs<'a>(
+    odd: &[u64],
+    exp: u64,
+    x: &'a mut [u64],
+    y: &'a mut [u64],
+) -> Result<(usize, bool), KernelError> {
+    let (mut x, mut y, mut in_y) = (x, y, false);
+    let m = odd.len();
+    let room = x.len();
+    // The scratch of the largest square and of the largest product by `odd`: both grow
+    // with the length of the longer operand.
+    let need = mul::sqr_scratch_len(room / 2 + 1).max(mul::mul_scratch_len(room, m));
+    let mut scratch = zeroed(need)?;
+    x[..m].copy_from_slice(odd);
+    let mut n = m;
+    for i in (0..63 - exp.leading_zeros()).rev() {
+        mul::sqr(&mut y[..2 * n], &x[..n], &mut scratch);
+        n = 2 * n - usize::from(y[2 * n - 1] == 0);
+        core::mem::swap(&mut x, &mut y);
+        in_y = !in_y;
+        if exp >> i & 1 == 1 {
+            mul::mul(&mut y[..n + m], &x[..n], odd, &mut scratch);
+            n = n + m - usize::from(y[n + m - 1] == 0);
+            core::mem::swap(&mut x, &mut y);
+            in_y = !in_y;
+        }
+    }
+    Ok((n, in_y))
 }
 
 impl Ord for Integer {
