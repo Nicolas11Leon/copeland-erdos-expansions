@@ -13,8 +13,8 @@
 //!
 //! The versions take the levels whose half blocks are whole vectors of four points, modulo
 //! such primes; the other levels and moduli go to the mirror. They write all sixteen
-//! vector registers and declare them clobbered, so the `vzeroupper` at their end, which
-//! zeroes the upper halves of all sixteen, discards nothing of the compiler's.
+//! vector registers and declare them clobbered, and end with `vzeroupper` when the crate
+//! is built without the target feature `avx` (the macro `vzeroupper!`).
 //!
 //! [`scalar::ntt_forward_level`]: crate::scalar::ntt_forward_level
 //! [`scalar::ntt_backward_level`]: crate::scalar::ntt_backward_level
@@ -119,8 +119,8 @@ unsafe fn forward_raw(
     // SAFETY: block `j` reads its root and factor at `roots + 16 j` bytes, and reads and
     // writes its `half` lower points from `a + 16 half j` bytes and the `half` above them,
     // four at a time: all within the caller's ranges. The caller guarantees AVX2. The
-    // block declares all sixteen vector registers clobbered, so its `vzeroupper` clears
-    // only registers that hold nothing of the compiler's.
+    // block declares all sixteen vector registers clobbered, and ends with `vzeroupper`
+    // when built without the target feature `avx`.
     unsafe {
         asm!(
             load_constants!(),
@@ -152,7 +152,7 @@ unsafe fn forward_raw(
             "add {roots}, 16",
             "dec {blocks}",
             "jnz 2b",
-            "vzeroupper",
+            vzeroupper!(),
             a = inout(reg) a => _,
             roots = inout(reg) roots => _,
             blocks = inout(reg) blocks => _,
@@ -231,7 +231,7 @@ unsafe fn backward_raw(
             "add {roots}, 16",
             "dec {blocks}",
             "jnz 2b",
-            "vzeroupper",
+            vzeroupper!(),
             a = inout(reg) a => _,
             roots = inout(reg) roots => _,
             blocks = inout(reg) blocks => _,
@@ -283,7 +283,12 @@ fn vector_form(p: u64) -> Option<(u64, u64)> {
 /// The CPU has AVX2; `half >= 1`, the points of `a` make whole blocks of `2 half`, and
 /// `roots` holds two limbs for each block.
 pub(crate) unsafe fn ntt_forward_level_avx2(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
-    debug_assert!(half >= 1 && a.len() % (2 * half) == 0 && roots.len() == a.len() / half);
+    debug_assert!(
+        half >= 1
+            && a.len() % half == 0
+            && (a.len() / half) % 2 == 0
+            && roots.len() == a.len() / half
+    );
     match vector_form(p) {
         Some((c, k)) if half % 4 == 0 && !a.is_empty() => {
             let blocks = a.len() / (2 * half);
@@ -312,7 +317,12 @@ pub(crate) unsafe fn ntt_forward_level_avx2(a: &mut [u64], roots: &[u64], half: 
 ///
 /// As [`ntt_forward_level_avx2`].
 pub(crate) unsafe fn ntt_backward_level_avx2(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
-    debug_assert!(half >= 1 && a.len() % (2 * half) == 0 && roots.len() == a.len() / half);
+    debug_assert!(
+        half >= 1
+            && a.len() % half == 0
+            && (a.len() / half) % 2 == 0
+            && roots.len() == a.len() / half
+    );
     match vector_form(p) {
         Some((c, k)) if half % 4 == 0 && !a.is_empty() => {
             let blocks = a.len() / (2 * half);

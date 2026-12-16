@@ -732,6 +732,18 @@ fn ntt_levels_agree_at_the_edges_of_their_bounds() {
 }
 
 #[test]
+fn ntt_levels_agree_on_empty_slices_with_large_half() {
+    for p in NTT_MODULI {
+        for half in [1, 4, 1usize << (usize::BITS - 1), usize::MAX] {
+            for table in tables() {
+                table.ntt_forward_level(&mut [], &[], half, p);
+                table.ntt_backward_level(&mut [], &[], half, p);
+            }
+        }
+    }
+}
+
+#[test]
 fn the_level_in_use_is_the_one_the_variable_allows() {
     let max = dispatch::max_level();
     let level = dispatch::level();
