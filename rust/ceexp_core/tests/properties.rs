@@ -3239,3 +3239,161 @@ proptest! {
         prop_assert_eq!(analyzers::residue_sum(&first).unwrap(), analyzers::residue_sum(&second).unwrap());
     }
 }
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn the_engine_takes_gcds_and_roots_as_int(
+        (x, a) in engine_pairs(),
+        (y, b) in engine_pairs(),
+        k in 1u64..200,
+    ) {
+        prop_assert!(same(&a.gcd(&b), &x.gcd(&y)));
+        prop_assert!(same(&a.gcd(&a), &x.gcd(&x)));
+        let roots = |r: Option<Integer>| r.map(|r| r.to_sign_magnitude_le());
+        let int_roots = |r: Option<Int>| r.map(|r| r.to_sign_magnitude_le());
+        prop_assert_eq!(roots(a.isqrt()), int_roots(x.isqrt()));
+        prop_assert_eq!(roots(a.iroot_floor(k)), int_roots(x.iroot_floor(k)));
+        prop_assert_eq!(roots(a.iroot_floor(0)), int_roots(x.iroot_floor(0)));
+    }
+
+    #[test]
+    fn the_engine_raises_modular_powers_as_int(
+        (x, a) in engine_pairs(),
+        (y, b) in engine_pairs(),
+        (z, c) in engine_pairs(),
+    ) {
+        let got = a.pow_mod(&b, &c).map(|r| r.to_sign_magnitude_le());
+        prop_assert_eq!(got, x.pow_mod(&y, &z).map(|r| r.to_sign_magnitude_le()));
+        // An even modulus with many factors 2, and a power of 2.
+        let (_, magnitude) = z.to_sign_magnitude_le();
+        let shifted = Integer::from_sign_magnitude_le(false, &magnitude).checked_shl(70).unwrap();
+        let int_shifted = Int::from_sign_magnitude_le(false, &magnitude).checked_shl(70).unwrap();
+        let got = a.pow_mod(&b, &shifted).map(|r| r.to_sign_magnitude_le());
+        prop_assert_eq!(got, x.pow_mod(&y, &int_shifted).map(|r| r.to_sign_magnitude_le()));
+    }
+}
+
+/// gcds against identities that need no other gcd: `gcd(F(m), F(n)) = F(gcd(m, n))`, so
+/// consecutive Fibonacci numbers are coprime, `gcd(a^k - 1, a^j - 1) = a^gcd(k, j) - 1`, and
+/// the gcd of `a^k + 1` and `a^j + 1`.
+#[test]
+fn the_engine_takes_gcds_of_fibonacci_numbers_and_near_powers() {
+    let mut fib = vec![Integer::ZERO, Integer::ONE];
+    for i in 2..=6000 {
+        let next = &fib[i - 1] + &fib[i - 2];
+        fib.push(next);
+    }
+    let euclid = |mut m: usize, mut n: usize| {
+        while n != 0 {
+            (m, n) = (n, m % n);
+        }
+        m
+    };
+    for (m, n) in [
+        (5999, 6000),
+        (6000, 4500),
+        (5000, 3750),
+        (4096, 2048),
+        (5987, 4181),
+        (3600, 2700),
+    ] {
+        assert_eq!(fib[m].gcd(&fib[n]), fib[euclid(m, n)], "F({m}), F({n})");
+    }
+    let one = Integer::ONE;
+    for base in [2u64, 3, 10, 0xffff_fffb] {
+        let a = Integer::from_limbs_le(&[base]);
+        for (k, j) in [(1000, 600), (997, 991), (1200, 1800), (4096, 1536)] {
+            let x = &a.checked_pow(k).unwrap() - &one;
+            let y = &a.checked_pow(j).unwrap() - &one;
+            let g = &a
+                .checked_pow(euclid(k as usize, j as usize) as u64)
+                .unwrap()
+                - &one;
+            assert_eq!(x.gcd(&y), g, "{base}^{k} - 1, {base}^{j} - 1");
+            // `gcd(a^k + 1, a^j + 1)` is `a^g + 1` when `k / g` and `j / g` are odd, else 1
+            // or 2 as `a` is even or odd.
+            let (x, y) = (&x + &one + &one, &y + &one + &one);
+            let gk = euclid(k as usize, j as usize) as u64;
+            let expected = if (k / gk) % 2 == 1 && (j / gk) % 2 == 1 {
+                &a.checked_pow(gk).unwrap() + &one
+            } else {
+                Integer::from_limbs_le(&[1 + base % 2])
+            };
+            assert_eq!(x.gcd(&y), expected, "{base}^{k} + 1, {base}^{j} + 1");
+        }
+    }
+}
+
+/// The gcds, roots and modular powers of the engine against CPython's `int`, an oracle
+/// independent of `dashu-int` (#301). `scripts/engine_gcd_root_fingerprints.py` took, from
+/// the limbs that `splitmix_limbs` gives from the seed `0x301`, `x` and `y` of `n` limbs and
+/// `c` of `ceil(n / 4)`, and printed the fingerprints of `gcd(x, y)`, `gcd(x c, y c)`,
+/// `isqrt(x y)` and the floors of the cube and seventh roots of `x y`. From the seed `0x302`,
+/// it took the base `b` of `2m` limbs, the exponent `e` and the number `d` of `m`, and printed
+/// those of `pow(b, e, d | 1)` and `pow(-b, e, (d & ~1) << 70)`. 10^6 digits run in the job
+/// `rigor` alone.
+#[test]
+fn gcds_roots_and_powers_match_cpython() {
+    const ROOTS: [(usize, [u64; 5]); 2] = [
+        (
+            5_191,
+            [
+                0x3,
+                0x54ef_24b8_2673_9fdb,
+                0xe27a_b07a_fcd8_d0be,
+                0xe7e0_4dbe_fd73_80af,
+                0x4fb6_0727_7cc9_8786,
+            ],
+        ),
+        (
+            51_906,
+            [
+                0x5,
+                0xbc7c_fe3e_dbe0_ed2f,
+                0x588f_34ba_0081_e817,
+                0x4f60_6668_ba65_7181,
+                0x1c44_84e2_cd41_3f73,
+            ],
+        ),
+    ];
+    const POWERS: [(usize, [u64; 2]); 2] = [
+        (64, [0x2e34_ebb3_6838_3cc2, 0x99c6_f041_61f1_fd39]),
+        (128, [0x42e7_9e38_5369_cc37, 0xe7d3_4dfb_20da_b812]),
+    ];
+    for (n, want) in ROOTS {
+        if n > 10_000 && !rigorous() {
+            continue;
+        }
+        let mut state = 0x301u64;
+        let x = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let y = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let c = Integer::from_limbs_le(&splitmix_limbs(&mut state, n.div_ceil(4)));
+        let xy = x.checked_mul(&y).unwrap();
+        let common = x.checked_mul(&c).unwrap().gcd(&y.checked_mul(&c).unwrap());
+        let got = [
+            fingerprint(&x.gcd(&y)),
+            fingerprint(&common),
+            fingerprint(&xy.isqrt().unwrap()),
+            fingerprint(&xy.iroot_floor(3).unwrap()),
+            fingerprint(&xy.iroot_floor(7).unwrap()),
+        ];
+        assert_eq!(got, want, "{n} limbs");
+    }
+    for (m, want) in POWERS {
+        let mut state = 0x302u64;
+        let b = Integer::from_limbs_le(&splitmix_limbs(&mut state, 2 * m));
+        let e = Integer::from_limbs_le(&splitmix_limbs(&mut state, m));
+        let mut d = splitmix_limbs(&mut state, m);
+        d[0] |= 1;
+        let odd = Integer::from_limbs_le(&d);
+        d[0] &= !1;
+        let even = Integer::from_limbs_le(&d).checked_shl(70).unwrap();
+        let got = [
+            fingerprint(&b.pow_mod(&e, &odd).unwrap()),
+            fingerprint(&(-&b).pow_mod(&e, &even).unwrap()),
+        ];
+        assert_eq!(got, want, "{m} limbs");
+    }
+}

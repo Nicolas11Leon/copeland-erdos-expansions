@@ -28,7 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
-use super::{MAX_BITS, div, mul};
+use super::{MAX_BITS, div, gcd, modpow, mul, root};
 use crate::KernelError;
 
 /// How an operation reserves the limbs of its result.
@@ -1414,6 +1414,88 @@ impl Integer {
             "div_exact on a non-multiple"
         );
         Some(q)
+    }
+}
+
+impl Integer {
+    /// The non-negative greatest common divisor, as `math.gcd` (`gcd(0, 0) == 0`).
+    pub fn gcd(&self, other: &Integer) -> Integer {
+        if let (Some(x), Some(y)) = (self.small(), other.small()) {
+            return Integer::from_small(false, gcd::gcd_u128(x, y));
+        }
+        if self.is_zero() {
+            return other.abs();
+        }
+        if other.is_zero() {
+            return self.abs();
+        }
+        let g = gcd::gcd(self.limbs(), other.limbs());
+        Integer::new(false, SmallLimbs::from_vec(g))
+    }
+
+    /// `pow(self, exp, modulus)`, as Python's three-argument `pow` with `exp >= 0` and
+    /// `modulus > 0`: the result lies in `[0, modulus)`. `None` for a negative `exp` or a
+    /// non-positive `modulus`.
+    pub fn pow_mod(&self, exp: &Integer, modulus: &Integer) -> Option<Integer> {
+        if exp.is_negative() || !modulus.is_positive() {
+            return None;
+        }
+        if *modulus == Integer::ONE {
+            return Some(Integer::ZERO);
+        }
+        if exp.is_zero() {
+            return Some(Integer::ONE);
+        }
+        let (_, base) = self.divmod_floor(modulus)?;
+        if base.is_zero() {
+            return Some(Integer::ZERO);
+        }
+        let x = modpow::pow_mod(base.limbs(), exp.limbs(), modulus.limbs());
+        Some(Integer::new(false, SmallLimbs::from_vec(x)))
+    }
+
+    /// `floor(sqrt(self))`, as `math.isqrt`. `None` when `self < 0`.
+    pub fn isqrt(&self) -> Option<Integer> {
+        if self.is_negative() {
+            return None;
+        }
+        if let Some(x) = self.small() {
+            return Some(Integer::from_small(false, root::sqrt_u128(x)));
+        }
+        let limbs = self.limbs();
+        if limbs.len() <= 4 {
+            return Some(Integer::from_small(false, root::sqrt_4(limbs)));
+        }
+        let (s, _) = root::sqrt(limbs, false);
+        Some(Integer::new(false, SmallLimbs::from_vec(s)))
+    }
+
+    /// `floor(self^(1/k))`, as `Int::iroot_floor`. `None` when `self < 0` or `k == 0`.
+    ///
+    /// # Panics
+    ///
+    /// When a power of Newton's iteration would exceed [`MAX_BITS`], which takes `self`
+    /// within `k` bits of it.
+    pub fn iroot_floor(&self, k: u64) -> Option<Integer> {
+        if self.is_negative() || k == 0 {
+            return None;
+        }
+        let bits = self.bit_length();
+        if k == 1 || bits <= 1 {
+            return Some(self.clone());
+        }
+        if k >= bits {
+            // 2 <= self < 2^bits <= 2^k, so the root lies in [1, 2).
+            return Some(Integer::ONE);
+        }
+        if k == 2 {
+            return self.isqrt();
+        }
+        if let Some(x) = self.small() {
+            // k < bits <= 128.
+            return Some(Integer::from_small(false, root::root_u128(x, k as u32)));
+        }
+        Some(root::nth_root(self, k))
     }
 }
 

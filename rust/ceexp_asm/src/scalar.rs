@@ -414,6 +414,154 @@ pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
     (3 - borrow) % 3
 }
 
+/// Euclid's steps on `x` and `y`, the top bits of two numbers taken at the same position,
+/// while both stay at least `floor`: the matrix `[m00, m01, m10, m11]` of the steps, with
+/// `(x; y) = M (x'; y')` for the values `x'` and `y'` that they reach, or `None` when not
+/// even one step keeps its result at `floor` or above (#301).
+///
+/// Each step takes from the larger value the largest multiple of the smaller that leaves
+/// it at `floor` or above, a quotient that `wide_quotient` finds without a division in
+/// almost every step. The steps stop when neither value can lose the other, so `|x' - y'|
+/// < floor`. `M` is a product of the
+/// matrices `(1 q; 0 1)` and `(1 0; q 1)` of the steps, with determinant 1. Its entries
+/// fit a limb: `x' >= floor >= 2^64` and `y' >= 2^64`, so `x = m00 x' + m01 y' < 2^128`
+/// gives `m00 + m01 < 2^64`, and `y` gives `m10 + m11 < 2^64` alike.
+///
+/// This is the step of Lehmer's method for the greatest common divisor, on the top two
+/// limbs of the numbers (Jebelean's double-digit variant, with Möller's condition on the
+/// values instead of a test of each quotient): see [`mat2_apply`].
+///
+/// # Panics
+///
+/// If `floor < 2^64`.
+pub fn lehmer_step(mut x: u128, mut y: u128, floor: u128) -> Option<[u64; 4]> {
+    assert!(
+        floor >> 64 != 0,
+        "lehmer_step: a floor of {floor:#x} is below 2^64"
+    );
+    if x < floor || y < floor {
+        return None;
+    }
+    let (mut m00, mut m01, mut m10, mut m11) = (1u64, 0u64, 0u64, 1u64);
+    let mut stepped = false;
+    loop {
+        if x >= y {
+            // The largest `q` with `x - q y >= floor`, below `2^64` as `y >= 2^64`.
+            let room = x - floor;
+            if room < y {
+                break;
+            }
+            let (q, r) = wide_quotient(room, y);
+            x = floor + r;
+            m01 += q * m00;
+            m11 += q * m10;
+        } else {
+            let room = y - floor;
+            if room < x {
+                break;
+            }
+            let (q, r) = wide_quotient(room, x);
+            y = floor + r;
+            m00 += q * m01;
+            m10 += q * m11;
+        }
+        stepped = true;
+    }
+    stepped.then_some([m00, m01, m10, m11])
+}
+
+/// `floor(n / d)` and `n mod d`, for `2^64 <= d <= n < 2^128`, so the quotient fits a limb.
+///
+/// A division of `u128` costs a call and a hardware division, from 40 to 90 cycles on some
+/// cores. Quotients of 1 to 3, two steps in three of Euclid's algorithm, need at most three
+/// subtractions. Otherwise `n` and `d`, shifted alike so that `n` has its top bit set, give their top
+/// limbs `nt` and `dt`; when `dt >= 2^40`, `n / d` is below `2^24` and differs by less
+/// than `2^-15` from the ratio of `nt` and `dt` halved, whose `f64` quotient, after three
+/// roundings of relative size `2^-53`, differs by less than `2^-27` more: its integer part
+/// `g` is `q - 1`, `q` or `q + 1`. The remainder of `g - 1`, below `3d`, then loses `d`
+/// at most twice, which makes the quotient exact: the `f64` value is a guess that integer
+/// comparisons settle, so every platform gets the same result. Quotients of `2^24` or more,
+/// rare, come from a division.
+#[inline(always)]
+fn wide_quotient(n: u128, d: u128) -> (u64, u128) {
+    debug_assert!(d >> 64 != 0 && d <= n);
+    let r = n - d;
+    if r < d {
+        return (1, r);
+    }
+    let r = r - d;
+    if r < d {
+        return (2, r);
+    }
+    let r = r - d;
+    if r < d {
+        return (3, r);
+    }
+    let shift = n.leading_zeros();
+    let (nt, dt) = ((n << shift >> 64) as u64, (d << shift >> 64) as u64);
+    if dt >> 40 == 0 {
+        let q = n / d;
+        return (q as u64, n - q * d);
+    }
+    // Both halves lie below 2^63, so they convert as signed values; `g >= 1` as `n >= 2d`.
+    let g = ((nt >> 1) as i64 as f64 / (dt >> 1) as i64 as f64) as i64 as u64;
+    let mut q = g - 1;
+    let mut r = n - u128::from(q) * d;
+    if r >= d {
+        r -= d;
+        q += 1;
+        if r >= d {
+            r -= d;
+            q += 1;
+        }
+    }
+    (q, r)
+}
+
+/// `(a, b) = (m11 a - m01 b, m00 b - m10 a)` for `m = [m00, m01, m10, m11]`, over the `n`
+/// limbs of `a` and `b`: the inverse of a matrix of determinant 1, applied to the vector
+/// `(a; b)` (#301). Returns the limbs above the results, `(m11 a - m01 b) >> 64n` and
+/// `(m00 b - m10 a) >> 64n`, modulo `2^64`: both are 0 when the results are non-negative
+/// and below `2^(64 n)`, as when `M` comes from [`lehmer_step`] on the top bits of `a` and
+/// `b`.
+///
+/// # Panics
+///
+/// If the lengths of `a` and `b` differ.
+pub fn mat2_apply(a: &mut [u64], b: &mut [u64], m: [u64; 4]) -> (u64, u64) {
+    check_pair_len("mat2_apply", a.len(), b.len());
+    let [m00, m01, m10, m11] = m;
+    // Each result is a product less another: the carries of the four products run apart,
+    // and the borrow of each subtraction with them.
+    let (mut pa, mut qa, mut pb, mut qb) = (0u64, 0u64, 0u64, 0u64);
+    let (mut borrow_a, mut borrow_b) = (false, false);
+    for (x, y) in a.iter_mut().zip(b.iter_mut()) {
+        let (ai, bi) = (u128::from(*x), u128::from(*y));
+        let p = u128::from(m11) * ai + u128::from(pa);
+        let q = u128::from(m01) * bi + u128::from(qa);
+        let r = u128::from(m00) * bi + u128::from(pb);
+        let t = u128::from(m10) * ai + u128::from(qb);
+        (pa, qa, pb, qb) = (
+            (p >> 64) as u64,
+            (q >> 64) as u64,
+            (r >> 64) as u64,
+            (t >> 64) as u64,
+        );
+        let (v, under1) = (p as u64).overflowing_sub(q as u64);
+        let (v, under2) = v.overflowing_sub(u64::from(borrow_a));
+        borrow_a = under1 | under2;
+        let (w, under3) = (r as u64).overflowing_sub(t as u64);
+        let (w, under4) = w.overflowing_sub(u64::from(borrow_b));
+        borrow_b = under3 | under4;
+        *x = v;
+        *y = w;
+    }
+    (
+        pa.wrapping_sub(qa).wrapping_sub(u64::from(borrow_a)),
+        pb.wrapping_sub(qb).wrapping_sub(u64::from(borrow_b)),
+    )
+}
+
 /// Shoup's product of `x` by `w`: `x w - floor(x ws / 2^64) p` modulo `2^64`. For
 /// `w < p < 2^63` and `ws = floor(w 2^64 / p)`, it is `x w mod p` or that plus `p`, for
 /// every `x`.
@@ -915,6 +1063,161 @@ mod tests {
             assert_eq!(divexact_by3(&mut q, &ones), 0);
             assert!(q.iter().all(|&l| l == MAX / 3));
         }
+    }
+
+    /// `x` as two limbs.
+    fn limbs_of(x: u128) -> [u64; 2] {
+        [x as u64, (x >> 64) as u64]
+    }
+
+    /// Checks what [`lehmer_step`] promises for `x`, `y` and `floor`; returns whether it
+    /// stepped.
+    fn check_lehmer_step(x: u128, y: u128, floor: u128) -> bool {
+        let Some([m00, m01, m10, m11]) = lehmer_step(x, y, floor) else {
+            // No step: a value below the floor, or neither can lose the other.
+            assert!(
+                x < floor || y < floor || x.abs_diff(y) < floor,
+                "{x:#x} {y:#x}"
+            );
+            return false;
+        };
+        // Determinant 1; the products of two limbs are exact in `u128`.
+        let (m00w, m01w, m10w, m11w) = (
+            u128::from(m00),
+            u128::from(m01),
+            u128::from(m10),
+            u128::from(m11),
+        );
+        assert_eq!(m00w * m11w - m01w * m10w, 1, "{x:#x} {y:#x} {floor:#x}");
+        // `x'` and `y'` lie in `[floor, 2^128)`, so wrapping arithmetic gives them exactly;
+        // then `(x; y) = M (x'; y')`, on 32-bit halves.
+        let xr = m11w.wrapping_mul(x).wrapping_sub(m01w.wrapping_mul(y));
+        let yr = m00w.wrapping_mul(y).wrapping_sub(m10w.wrapping_mul(x));
+        assert!(xr >= floor && yr >= floor, "{x:#x} {y:#x} {floor:#x}");
+        assert!(
+            xr.abs_diff(yr) < floor,
+            "a step was left: {x:#x} {y:#x} {floor:#x}"
+        );
+        for (value, first, second) in [(x, m00, m01), (y, m10, m11)] {
+            let (s, carry) = oracle_add_sub(
+                &oracle_product(&[first], &limbs_of(xr)),
+                &oracle_product(&[second], &limbs_of(yr)),
+                false,
+            );
+            assert_eq!(
+                (&s[..], carry),
+                (&[value as u64, (value >> 64) as u64, 0][..], 0)
+            );
+        }
+        true
+    }
+
+    #[test]
+    fn lehmer_steps_reach_their_floor_and_stop_there() {
+        let mut rng = Limbs(0x401);
+        let rounds = if cfg!(miri) { 60 } else { 40_000 };
+        let mut stepped = 0;
+        for _ in 0..rounds {
+            let x = u128::from(rng.next() | 1 << 63) << 64 | u128::from(rng.next());
+            let y = match rng.next() % 5 {
+                0 => x - u128::from(rng.next()),
+                1 => x >> (rng.next() % 66),
+                2 => x,
+                _ => u128::from(rng.next()) << 64 | u128::from(rng.next()),
+            };
+            let floor = match rng.next() % 3 {
+                0 => 1 << 64,
+                1 => (1 << 64) + (1 << (rng.next() % 127)),
+                _ => u128::from(rng.limb()) << 64 | u128::from(rng.limb()),
+            }
+            .max(1 << 64);
+            stepped += usize::from(check_lehmer_step(x, y, floor));
+            stepped += usize::from(check_lehmer_step(y, x, floor));
+        }
+        assert!(stepped > rounds / 2, "{stepped} steps");
+        // Consecutive Fibonacci numbers take one subtraction a step, the longest run.
+        let (mut x, mut y) = (1u128, 1u128);
+        while let Some(z) = x.checked_add(y) {
+            (x, y) = (y, z);
+        }
+        assert!(check_lehmer_step(y, x, 1 << 64));
+        let Some([m00, m01, m10, m11]) = lehmer_step(y, x, 1 << 64) else {
+            unreachable!()
+        };
+        assert!(m00.max(m01).max(m10).max(m11) > 1 << 60, "a short run");
+        // Values at the floor, or below it, step no more.
+        assert_eq!(lehmer_step(1 << 64, 1 << 64, 1 << 64), None);
+        assert_eq!(lehmer_step(u128::MAX, (1 << 64) - 1, 1 << 64), None);
+        assert_eq!(lehmer_step(u128::MAX, 1 << 64, u128::MAX), None);
+    }
+
+    #[test]
+    fn mat2_apply_matches_the_oracle() {
+        let mut rng = Limbs(0x402);
+        for n in lengths() {
+            for _ in 0..ROUNDS {
+                let (a, b) = (rng.vec(n), rng.vec(n));
+                let m = [rng.limb(), rng.limb(), rng.limb(), rng.limb()];
+                let (mut x, mut y) = (a.clone(), b.clone());
+                let top = mat2_apply(&mut x, &mut y, m);
+                // `p u - q v` modulo `B^(n + 1)`.
+                let difference = |p: &[u64], u: u64, q: &[u64], v: u64| {
+                    let (mut pu, high) = oracle_mul(&vec![0; n], p, u, 1);
+                    pu.push(high);
+                    let (mut qv, high) = oracle_mul(&vec![0; n], q, v, 1);
+                    qv.push(high);
+                    oracle_add_sub(&pu, &qv, true).0
+                };
+                let want_a = difference(&a, m[3], &b, m[1]);
+                let want_b = difference(&b, m[0], &a, m[2]);
+                assert_eq!((&x[..], top.0), (&want_a[..n], want_a[n]), "n = {n}");
+                assert_eq!((&y[..], top.1), (&want_b[..n], want_b[n]), "n = {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_matrix_of_a_lehmer_step_reduces_whole_numbers() {
+        let mut rng = Limbs(0x403);
+        let mut reduced = 0;
+        for n in [2usize, 3, 4, 9, 33] {
+            for _ in 0..ROUNDS {
+                let (mut a, mut b) = (rng.vec(n), rng.vec(n));
+                a[n - 1] |= 1 << 63;
+                b[n - 1] = b[n - 1].max(1 << 40);
+                let top = |v: &[u64]| u128::from(v[n - 1]) << 64 | u128::from(v[n - 2]);
+                let Some(m) = lehmer_step(top(&a), top(&b), 1 << 64) else {
+                    continue;
+                };
+                let (mut x, mut y) = (a.clone(), b.clone());
+                assert_eq!(mat2_apply(&mut x, &mut y, m), (0, 0));
+                // `(a; b) = M (x; y)`, on 32-bit halves.
+                for (value, first, second) in [(&a, m[0], m[1]), (&b, m[2], m[3])] {
+                    let (s, carry) = oracle_add_sub(
+                        &oracle_product(&[first], &x),
+                        &oracle_product(&[second], &y),
+                        false,
+                    );
+                    assert_eq!(carry, 0);
+                    assert_eq!((&s[..n], s[n]), (&value[..], 0));
+                }
+                assert!(x[n - 1] < a[n - 1] || y[n - 1] < b[n - 1]);
+                reduced += 1;
+            }
+        }
+        assert!(reduced > 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "lehmer_step: a floor of 0xffffffffffffffff is below 2^64")]
+    fn lehmer_step_refuses_a_floor_below_a_limb() {
+        lehmer_step(u128::MAX, u128::MAX / 3, u128::from(u64::MAX));
+    }
+
+    #[test]
+    #[should_panic(expected = "mat2_apply: slices of lengths 3 and 2 differ")]
+    fn mat2_apply_refuses_slices_of_different_lengths() {
+        mat2_apply(&mut [1, 2, 3], &mut [4, 5], [1, 0, 0, 1]);
     }
 
     #[test]

@@ -201,7 +201,7 @@ fn sub_1(a: &mut [u64], b: u64) -> u64 {
 /// `q = floor(n / d)` and `n mod d` in `n[..2]`, for the divisor `d` of two limbs that
 /// `rec` holds and `n.len() >= 2`. `q` has `n.len() - 2` limbs; returns the top limb of
 /// the quotient, 0 or 1.
-fn div_2(q: &mut [u64], n: &mut [u64], rec: &Reciprocal) -> bool {
+pub(super) fn div_2(q: &mut [u64], n: &mut [u64], rec: &Reciprocal) -> bool {
     let nn = n.len();
     debug_assert!(nn >= 2 && q.len() == nn - 2);
     let d = rec.divisor();
@@ -275,7 +275,7 @@ fn div_small(q: &mut [u64], n: &mut [u64], d: &[u64], rec: &Reciprocal) -> bool 
 }
 
 /// `rp = ap bp` through `mul::mul`, for operands of any order of length, both non-empty.
-fn multiply(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
+pub(super) fn multiply(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
     if ap.len() >= bp.len() {
         mul::mul(rp, ap, bp, scratch);
     } else {
@@ -284,7 +284,7 @@ fn multiply(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
 }
 
 /// The scratch of [`mul::mul`] for operands of `a` and `b` limbs, in either order.
-fn multiply_scratch_len(a: usize, b: usize) -> usize {
+pub(super) fn multiply_scratch_len(a: usize, b: usize) -> usize {
     mul::mul_scratch_len(a.max(b), a.min(b))
 }
 
@@ -495,8 +495,17 @@ fn div_same_len(q: &mut [u64], r: &mut [u64], a: &[u64], d: &[u64]) {
 /// after it, and the scratch of a division of `nn` limbs or of `nn + 1`, as the shift
 /// turns out.
 pub(super) fn div_qr_work_len(nn: usize, d: &[u64]) -> usize {
-    let dn = d.len();
-    if dn == 1 || is_same_len(nn, d) {
+    if is_same_len(nn, d) {
+        0
+    } else {
+        div_qr_work_bound(nn, d.len())
+    }
+}
+
+/// The limbs of work that [`div_qr`] takes for a numerator of `nn` limbs and any divisor of
+/// `dn` limbs: at least [`div_qr_work_len`], for work sized before the divisor is known.
+pub(super) fn div_qr_work_bound(nn: usize, dn: usize) -> usize {
+    if dn == 1 {
         return 0;
     }
     let scratch = normalized_scratch_len(nn, dn).max(normalized_scratch_len(nn + 1, dn));
