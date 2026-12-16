@@ -32,7 +32,7 @@ use ceexp_core::{
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyInt, PyList, PyRange, PyString, PyTuple};
+use pyo3::types::{PyBytes, PyDict, PyInt, PyList, PyRange, PyString, PyTuple};
 use std::cell::Cell;
 use std::sync::Mutex;
 
@@ -2072,6 +2072,31 @@ fn modular_thermometer(
     ))
 }
 
+// Diagnostics, outside the contract tables (docs/native/contract.md, Diagnostics)
+
+/// cpu_features() -> dict: the limb kernels in use. `arch`, the CPU features that
+/// `ceexp_asm` detected (`detected`), what `CEEXP_ASM_MODE` asks for (`mode`, and
+/// `ignored_mode` when it names no level), the highest level of the CPU and the build
+/// (`max_level`), the level in use (`level`) and the version of each kernel (`kernels`).
+/// `ceexp` never calls it, and no result depends on it.
+#[pyfunction]
+fn cpu_features(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
+    let report = ceexp_core::cpu_features();
+    let kernels = PyDict::new(py);
+    for (kernel, version) in &report.kernels {
+        kernels.set_item(kernel, version)?;
+    }
+    let out = PyDict::new(py);
+    out.set_item("arch", report.arch)?;
+    out.set_item("detected", PyTuple::new(py, &report.detected)?)?;
+    out.set_item("mode", report.mode)?;
+    out.set_item("ignored_mode", report.ignored_mode)?;
+    out.set_item("max_level", report.max_level)?;
+    out.set_item("level", report.level)?;
+    out.set_item("kernels", kernels)?;
+    Ok(out)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
@@ -2187,5 +2212,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(radical_embed_digits, m)?)?;
     m.add_function(wrap_pyfunction!(pattern_radicals, m)?)?;
     m.add_function(wrap_pyfunction!(modular_thermometer, m)?)?;
+    m.add_function(wrap_pyfunction!(cpu_features, m)?)?;
     Ok(())
 }

@@ -14,3 +14,5 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0008](0008-operadores-con-ventanas-nativas-y-rayon-opcional.md) | Operators Read Lists, Tuples and Ranges Ahead in Native Windows, with Optional Rayon Threads | Proposed | 2026-12-14 |
 | [ADR-0009](0009-rigor-nativo-propiedades-fuzzing-y-validacion-cruzada.md) | Native Kernels Checked by Properties, Differential Fuzzing and Cross-Validated Verifiers in CI | Proposed | 2026-12-14 |
 | [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md) | Release 3.0 Ships `ceexp-core` as Reproducible Wheels for Linux, macOS and Windows | Proposed | 2026-12-14 |
+| [ADR-0011](0011-motor-bigint-propio-cero-dependencias.md) | An In-House Big-Integer Engine Replaces `dashu-int` Behind `ceexp_core::bigint` | Proposed | 2026-12-15 |
+| [ADR-0012](0012-crate-ceexp-asm-dispatch-runtime.md) | Assembly and SIMD Kernels Live in an Internal `ceexp_asm` Crate, Chosen at Run Time | Proposed | 2026-12-15 |

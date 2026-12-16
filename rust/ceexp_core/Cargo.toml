@@ -10,14 +10,20 @@ repository.workspace = true
 publish = false
 
 [features]
-default = ["parallel"]
+default = ["parallel", "asm"]
 # Large batches of the operator and analyzer kernels, and the halves of large
 # exact sums, run on a rayon thread pool (contract versions 9 and 10). Build
 # without default features for targets that have no threads, such as WebAssembly:
 # they then run on the calling thread, with the same results.
 parallel = ["dep:rayon"]
+# Assembly and SIMD versions of the limb kernels of ceexp_asm on x86_64 and aarch64,
+# chosen at run time (ADR-0012). Without it, as on WebAssembly, the limb kernels are the
+# safe scalar mirror, with the same results.
+asm = ["ceexp_asm/asm"]
 
 [dependencies]
+# The limb kernels: internal crate of the workspace, with no dependency (ADR-0012).
+ceexp_asm = { path = "../ceexp_asm", default-features = false }
 # Big-integer arithmetic, used only through src/bigint.rs (ADR-0005).
 dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }
 # Work-stealing thread pool for the parallel batches and sums (feature "parallel").

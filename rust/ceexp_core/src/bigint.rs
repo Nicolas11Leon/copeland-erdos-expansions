@@ -13,6 +13,10 @@
 //! is checked: [`Int::checked_shl`], [`Int::checked_mul`] and [`Int::checked_pow`]
 //! refuse, with [`KernelError::TooLarge`], any result that could exceed [`MAX_BITS`].
 //! Addition and subtraction add at most one bit and are not checked.
+//!
+//! The submodule `raw` holds the engine that replaces the library (ADR-0011). It grows
+//! beside [`Int`], whose results it must reproduce, until #303 makes it the body of
+//! `Int`.
 
 use core::cmp::Ordering;
 use core::fmt;
@@ -23,6 +27,13 @@ use dashu_int::ops::{BitTest, DivRem, Gcd, SquareRoot, UnsignedAbs};
 use dashu_int::{IBig, Sign, UBig};
 
 use crate::KernelError;
+
+mod mul;
+mod toom;
+// Public only for the tests of the crate, which compare it with `Int` and count its
+// allocations; it is not part of the API.
+#[doc(hidden)]
+pub mod raw;
 
 /// The largest result, in bits, of a checked operation: `2**32` bits, that is 512 MiB
 /// or about 1.29 billion decimal digits.
@@ -308,6 +319,21 @@ impl Int {
         Int(IBig::from_parts(sign, m))
     }
 
+    /// The nonnegative integer whose little-endian 64-bit limbs are `limbs`. Trailing
+    /// zero limbs are allowed.
+    pub fn from_limbs_le(limbs: &[u64]) -> Int {
+        // dashu-int keeps 64-bit words wherever pointers have 64 bits: the limbs are
+        // its words. Elsewhere, as on WebAssembly, they go through bytes.
+        #[cfg(target_pointer_width = "64")]
+        let magnitude = UBig::from_words(limbs);
+        #[cfg(not(target_pointer_width = "64"))]
+        let magnitude = {
+            let bytes: Vec<u8> = limbs.iter().flat_map(|limb| limb.to_le_bytes()).collect();
+            UBig::from_le_bytes(&bytes)
+        };
+        Int(IBig::from(magnitude))
+    }
+
     /// The value as `i64`, when it fits.
     pub fn to_i64(&self) -> Option<i64> {
         i64::try_from(&self.0).ok()
@@ -589,6 +615,22 @@ mod tests {
             );
         }
         assert_eq!(Int::from_sign_magnitude_le(true, &[0, 0]), Int::ZERO);
+        let cases: [&[u64]; 6] = [
+            &[],
+            &[0, 0],
+            &[1],
+            &[u64::MAX, u64::MAX],
+            &[0, 1, 0],
+            &[0x0123_4567_89ab_cdef, 0, 0xfedc_ba98_7654_3210, 7],
+        ];
+        for limbs in cases {
+            let bytes: Vec<u8> = limbs.iter().flat_map(|l| l.to_le_bytes()).collect();
+            assert_eq!(
+                Int::from_limbs_le(limbs),
+                Int::from_sign_magnitude_le(false, &bytes),
+                "{limbs:?}"
+            );
+        }
         assert_eq!(Int::from_decimal_digits(""), None);
         assert_eq!(Int::from_decimal_digits("12a"), None);
         assert_eq!(Int::from_decimal_digits("+12"), None);

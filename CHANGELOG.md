@@ -1,5 +1,257 @@
 # Changelog
 
+## 4.0.0 (unreleased)
+
+Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
+
+### Foundation (E0: #290, #291, #292)
+- **Telemetry (#290):** `rust/ceexp_core/examples/telemetry.rs` times the kernels and the operations of `ceexp_core::bigint::Int` in Rust alone, and `benchmarks/bench_v4_telemetry.py` times the same work through the public calls, so that every figure splits into kernel time and the cost of the Python boundary. The baseline of 3.0.1 is in `benchmarks/results/telemetry_v3.0.1.md`.
+- **Crate `ceexp_asm` (#291):** a new internal crate of the workspace, with no dependency, holds the limb kernels (`add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and their in-place forms) as a safe scalar mirror, in tables of versions per CPU level. The first kernel call reads the CPU with the detection macros of the standard library and keeps the result; `CEEXP_ASM_MODE=auto|scalar|baseline|adx|avx2|avx512` can lower the level, never raise it. `ceexp_core` keeps `#![forbid(unsafe_code)]` and gains the default feature `asm`; without it, as on WebAssembly, `ceexp_asm` has no `unsafe` code. `ceexp_core.cpu_features()` reports the detected features, the level and the version of each kernel: a diagnostic outside the contract tables, which `ceexp` never calls (contract version 10 unchanged).
+- **CI for the limb kernels (#292):** four new jobs, 17 in all.
+  - `asm-levels` runs the tests of `ceexp_asm` and `ceexp_core` at each level of `CEEXP_ASM_MODE`, then on CPUs emulated by QEMU without the extensions (`qemu64`, Haswell without ADX, Broadwell), so that a stray instruction raises `SIGILL`. The emulated binaries link musl statically, built for the x86-64 baseline: the runner's glibc, from Ubuntu's `amd64v3` archive, needs x86-64-v3.
+  - `sde` runs them on CPUs with AVX-512 IFMA and SHA-NI emulated by Intel SDE 10.17 (Ice Lake server, Sapphire Rapids), whose download is checked against Intel's SHA-512.
+  - `miri` runs `ceexp_asm` without the feature `asm` under Miri, and `msrv` builds `ceexp_asm` and `ceexp_core` with Rust 1.85.
+  - `rust/ceexp_asm/tests/parity.rs` checks every version of every kernel against the scalar mirror with `proptest`, at every level that the CPU has; the job `rigor` runs it with 4096 cases.
+
+### Algorithmic wins without assembly (E0.5: #305, #312, #313, #314)
+- **Radical sieve (#305):**
+  - `rad_batch`, behind `rad_window` (`rad_sequence`) and the radicals of `detect_patterns`, now sieves a dense batch instead of factoring each value. A batch is dense when:
+    - it has at least 64 values;
+    - the span from its least to its greatest value is at most 8 numbers per value;
+    - the square root of its greatest value is at most 512 times its length, and at most `2^24`.
+  - Each odd prime up to that root multiplies the radicals of its multiples and divides their odd parts exactly, through its inverse modulo `2^64`, once per power that divides them. What is left is 1 or the one prime factor above the root.
+  - The small primes and their powers sieve segments of 8,192 numbers, which stay in the level-2 cache; the larger primes go over each part at once. Parts of the span run on the thread pool from 1,024 numbers on, as the batches do. Contract version 10 is unchanged.
+  - Kernel time of the radicals of 1 to 2,000,000 on the i5-10300H: 0.538 s → 0.0092 s (58.7×), with the same fingerprint.
+  - The thresholds were measured on batches of 64 to 262,144 values between 1 and `2^48`. On every batch that they send to the sieve, it was at least 1.24 times faster than one factorization per value on 8 threads, and 1.30 times on one. The other batches keep the per-value path of 3.0.1.
+- **Power residues (#312):**
+  - `power_residue` and `power_residue_batch` serve `modular_power_residue`, `power_residue_window` (`iter_modular_residue`, `extinction_mask`) and `analyze_modular_thermometer`. Their paths are now:
+    - A modulus below `2^16` takes square and multiply with Lemire's remainder: two products by `⌈2^64/n⌉` instead of a division.
+    - From `2^16` on, an even modulus `n = 2^v m`, with `m` odd, is split by the Chinese remainder theorem. Modulo `2^v` the power is 0 for an even base and 1 for an odd one; modulo `m` it takes Montgomery products. In 3.0.1, every step for an even modulus above `2^32` paid a 128-bit remainder.
+    - The Montgomery setup divides once in 64 bits, for `R mod n`. Base 2 needs nothing more, and a modulus below `2^32` one more 64-bit division. Above that, the one 128-bit remainder left (`R² mod n`) also reduces a base larger than the modulus.
+    - The moduli 2 and 3 return `base mod n`, by Fermat's little theorem.
+  - Kernel time of `power_residue_batch` over `10^12 + 1 ..= 10^12 + 500,000` in base 2 on the i5-10300H: 0.0851 s → 0.0257 s (3.31×), with the same fingerprint. In `modular_thermometer` over 200,000 moduli, the residues take 10.0 ms instead of 32.8 ms. The exact sum of the fractions (about 0.31 s) is unchanged.
+  - Per call, against a copy of the 3.0.1 code in the same process: 29 bit sizes from 2 to 64 bits; odd, even and `2 mod 4` moduli; bases 2, 3, 10, 65,537 and `2^63 + 3`. Below `2^16` every case is 1.13 to 8.3 times faster. Above, even moduli are 1.50 to 6.4 times faster and odd ones 1.01 to 1.14 times. Contract version 10 is unchanged.
+- **Prime sieve on the wheel of 30 (#313):**
+  - `primes_up_to` and the prime streams behind `iter_primes`, `iter_z_inv_b_primes`, `iter_hcns`, `iter_coprime_hcns` and `iter_tau_r_records` share one segmented sieve of Eratosthenes on the wheel of 30, in place of the odd-only sieve of 3.0.1. A byte holds the 8 integers prime to 30 among 30 consecutive ones: 8 bits for 30 integers instead of 15.
+  - Each segment of 32 KiB starts as the integers prime to 7, 11, ..., 31, copied from three periods computed at compile time. Each prime from 37 on crosses off 8 multiples per turn of the wheel, at offsets fixed for that prime, with masks known at compile time and no bounds checks. The primes come out through `trailing_zeros` and a table of 64 offsets, and the primes up to 31 from a table: a stream allocates no segment until it passes 31.
+  - Kernel time of `primes_up_to(10^8)` on the i5-10300H: 0.145 s → 0.034 s (4.23×), with the same fingerprint. About 0.021 s of it is writing the 46 MB of the list to new pages, as before.
+  - Against a copy of the 3.0.1 code in the same process, `primes_up_to` is 3.8 to 12.7 times faster at every limit measured, from 2 to `3·10^8`, and a stream of 1 to `10^7` primes 1.8 to 6,870 times faster at every segment size measured. The primes and their order are unchanged; contract version 10 is unchanged.
+- **Bernoulli numbers (#314):**
+  - The table of `B_{2k}` behind `zeta_interval`, `decimal_zeta_interval` and the exact values `zeta(-n)` keeps the column of the tangent-number recurrence divided by factorials, `U(j, k) = T(j, k)/(j − k)!`. Its recurrence, `U(j, k) = U(j − 1, k) + (j − k + 1)(j − k + 2) U(j, k − 1)`, takes one product by a word per limb instead of two, and 29% fewer limbs up to `k = 1,800`; `U(j, j)` is the tangent number `T_j` itself.
+  - `B_{2j} = ±2j T_j / (4^j (4^j − 1))` loses its powers of 2 by a shift and the rest by a gcd with `4^j − 1`, half the size of the old divisor. The tangent number passes to `Int` from its limbs, without the detour through bytes.
+  - Kernel time of `zeta_em_cold` (`zeta_interval(3, digits=3000)` from an empty table) on the i5-10300H: 1.846 s → 1.442 s (1.28×), with the same fingerprint. The table alone, up to `k = 1,800`: 0.882 s → 0.495 s (1.78×). `zeta_em_warm` keeps its time.
+  - The Bernoulli numbers are those of 3.0.1 up to `B_8192`, and those of `_ensure_bernoulli_even` up to `k = 4,096`. Contract version 10 is unchanged.
+
+### Limb kernels in assembly (E1: #293, #294, #295)
+- **Linear limb kernels (#293):** `add_n`, `sub_n`, `mul_1`, `addmul_1`, `submul_1` and the in-place forms have versions in inline assembly for x86_64 and aarch64, in `rust/ceexp_asm/src/arch/`. Each version is one `asm!` block that keeps the carry in the flags or in a register from the first limb to the last, and saves no register.
+  - x86_64, level `baseline` (`adc`, `sbb`, `mul`): loops of four limbs. `mul_1` multiplies two limbs before it adds, so that three additions per two limbs wait for the carry.
+  - x86_64, level `adx` (BMI2 and ADX): `mulx` and two carry chains, CF through `adcx` and OF through `adox`, in loops of eight limbs, followed by a block of four and then the last `n mod 4` limbs one by one.
+  - aarch64, level `baseline`: blocks of four limbs with paired loads and stores, and `adcs`/`sbcs` chains.
+  - On x86_64, a single limb of a product is computed in Rust. Below four limbs, the BMI2 versions leave a product to the baseline ones, whose setup is shorter, and `mul_1_in` runs the mirror's own code, inlined.
+  - On aarch64, every kernel runs the mirror's own code below four limbs. In the benchmark's run on each aarch64 runner of the CI (`linux-aarch64`, `macos-arm64`), the blocks took up to 29% longer than the mirror at one to three limbs (`sub_n` of one limb on `linux-aarch64`: 4.0 ns against 3.1), and were 1.66× to 4.06× faster at 512 limbs.
+  - Time per call on the i5-10300H, scalar mirror → level in use (`adx`), at 64 limbs:
+    - `add_n` 44.1 → 23.3 ns (1.89×), `add_n_in` 55.6 → 22.9 ns (2.43×);
+    - `sub_n` 42.8 → 22.7 ns (1.89×), `sub_n_in` 55.4 → 22.6 ns (2.45×);
+    - `mul_1` 49.9 → 31.3 ns (1.59×), `mul_1_in` 41.6 → 30.5 ns (1.36×);
+    - `addmul_1` 66.5 → 36.1 ns (1.84×, against an objective of 2.2×), `submul_1` 67.8 → 41.9 ns (1.62×).
+  - At 512 limbs, `addmul_1` is 2.09× faster and `submul_1` 1.73×.
+  - No level is slower than the scalar mirror at any of the 15 lengths from 1 to 8,192 limbs. The level in use is at least 1.04× faster at every length. The closest cell of any level is `mul_1_in` at 4 limbs on `baseline`, level with the mirror at 4.8 ns.
+  - Each figure is the fastest of three runs of `rust/ceexp_asm/examples/limb_bench.rs`, which times every level against the mirror on the same buffers. The buffers start 1,344 bytes apart modulo 4 KiB.
+  - The benchmark takes kernel names and `--rounds`. The CI job `platforms` prints its table on each runner, and the job `asm-levels` runs the parity tests with 100,000 cases per property.
+  - The tests with extreme operands cover the in-place forms, and every remainder after the eight-limb loops with none, one or more iterations before it.
+- **Basecase products (#294):** `mul_basecase`, `sqr_basecase` and `sqr_diag_addlsh1` join the kernels. The scalar mirror defines each result, and the dispatch chooses a version per level.
+  - The products run by rows of the linear kernels, inlined into one loop. `mul_basecase` runs its rows along the longer operand. `sqr_basecase` computes each `a_i a_j` with `i < j` once, in a triangle of rows; `sqr_diag_addlsh1` then doubles the triangle and adds the squares. A single limb is squared in Rust.
+  - x86_64, level `adx`: rows of `mulx`, `adcx` and `adox`. The diagonal step makes one pass with both carry chains: it adds each limb of the triangle twice, straight from memory, through OF to the square and through CF to that sum.
+  - x86_64, level `baseline`: rows of `mul`, and the mirror's diagonal step.
+  - aarch64, level `baseline`: rows of `mul` and `umulh` from four limbs on, and the mirror's code below, as in the linear kernels; a diagonal step that doubles with `extr` and adds with `adcs`.
+  - x86_64, level `avx512` (AVX-512 F, VL and IFMA): `mul_basecase` of two operands of 32 to 128 limbs in digits of 52 bits, with `vpmadd52luq` and `vpmadd52huq` on `ymm` registers and 16 columns per pass; other lengths take the rows of `adx`.
+    - It runs under Intel SDE (CI job `sde`), and is never chosen on the CPUs without IFMA that QEMU emulates.
+    - It has not been timed: no machine at hand has IFMA. ADR-0012 now names it as the one version admitted on a count of its instructions (decision 9).
+  - Time per call on the i5-10300H, scalar mirror → level in use (`adx`):
+    - `mul_basecase`, two operands of 16 limbs: 281.4 → 141.9 ns (1.98×); of 64 limbs: 4,353 → 2,094 ns (2.08×);
+    - `sqr_basecase` of 16 limbs: 151.9 → 102.0 ns (1.49×); of 64 limbs: 2,060 → 1,141 ns (1.81×);
+    - `sqr_diag_addlsh1` of 64 limbs: 95.7 → 55.0 ns (1.74×).
+  - No level is slower than the mirror at any of the 14 lengths from 1 to 128 limbs, and the level in use is at least 1.22× faster.
+  - `sqr_basecase` against `mul_basecase`, at the level in use: 1.39× at 16 limbs, 1.55× at 24, 1.62× at 32, 1.77× at 48 and 1.84× at 64.
+    - The objective of 1.6× from 16 to 64 limbs is met from 32 limbs on.
+    - Below 32, the rows weigh too much. A fit of the times of `mul_basecase` gives about 1.3 ns per row besides 0.48 ns per product, and the triangle has nearly as many rows as the full product.
+  - An `addmul_2` row on ADX, two rows per pass, was left out. With `mulx`, each limb of the result takes five terms, and the two carry chains of ADX add two per limb. By count, folding the other two costs about 6.75 µops per product against 6 for a row of `addmul_1`, more than the 1.3 ns it would save per row from 16 limbs on. This count is not measured.
+  - The parity tests compare every level with the mirror at all operand lengths from 1 to 128 limbs, at every offset from a 64-byte boundary, and with extreme operands.
+- **Shifts, division by a limb and exact division by 3 (#295):** `shl_bits`, `shr_bits`, `divrem_1` and `divexact_by3` join the kernels, and the scalar mirror gains `invert_limb`. The mirror defines each result: `divrem_1` divides two limbs at a time in `u128`, `invert_limb(d)` is `floor((2^128 - 1) / d) - 2^64`, and `divexact_by3` multiplies by `0xaaaa_aaaa_aaaa_aaab`, the inverse of 3 modulo `2^64`, and returns `ap mod 3`.
+  - The shifts move the limbs by 1 to 63 bits in one pass and return the bits shifted out. On x86_64 they use vector shifts rather than the `shld` and `shrd` of the ticket: SSE2 at level `baseline`, in blocks of four limbs, and AVX2 (`vpsllvq`, `vpsrlvq`) in blocks of eight, which leaves up to four limbs to SSE2.
+    - The SSE2 loop takes about 0.35 ns per limb at 512 limbs. A `shld` with its count in `cl` decodes to four µops on these Intel cores, so a loop of them was not written. This comparison is a count, not a measurement.
+  - aarch64: NEON `ushl` on blocks of four limbs with paired stores, and the mirror's code below eight limbs.
+  - `divrem_1` follows algorithm 4 of Möller and Granlund (*Improved division by invariant integers*, IEEE Trans. Computers 60(2), 2011).
+    - The divisor is normalized and its reciprocal is computed once, with one `div` on x86_64 and a `u128` division on aarch64.
+    - Each limb then costs one widening multiplication by the reciprocal, one product by the divisor and two conditional corrections, the second of them rare.
+    - On x86_64 the whole division, the reciprocal included, is one `asm!` block with `mul` at level `baseline`. A `mulx` version was left out: the loop waits on its chain of dependent instructions, not on the multiplier.
+    - aarch64 uses `mul`, `umulh` and `csel`, and the mirror's code below four limbs.
+  - `divexact_by3` gives the mirror's quotient in another way: it multiplies each limb by `(2^64 - 1) / 3` and subtracts the products in one borrow chain. The step carried from one limb to the next is then a subtraction with borrow, not a multiplication, and the final borrow word gives `ap mod 3`. x86_64 runs a loop of four limbs of `mul`, `sub` and `sbb`; aarch64 runs blocks of four with `mul`, `umulh` and `subs`/`sbc` pairs.
+  - Time per call on the i5-10300H, scalar mirror → level in use (`avx2`; the divisions have no AVX2 version and run the `baseline` one):
+    - `shl_bits` of 64 limbs: 62.5 → 13.4 ns (4.66×); of 512: 476.6 → 75.2 ns (6.34×);
+    - `shr_bits` of 64 limbs: 73.7 → 13.8 ns (5.34×); of 512: 492.7 → 71.9 ns (6.85×);
+    - `divrem_1` by 10^19, whose top bit is set, of 16 limbs: 390.1 → 75.4 ns (5.17×); of 64: 1,576 → 227.6 ns (6.92×); of 8,192: 202,884 → 26,152 ns (7.76×). By 10^18, which has to be normalized first, the times of the level in use stay within 3% of these;
+    - `divexact_by3` of 64 limbs: 152.6 → 45.2 ns (3.38×); of 8,192: 20,577 → 5,721 ns (3.60×).
+  - The objective of `divrem_1`, at least 4× faster than the mirror's `u128` division from 16 limbs on, is met: 5.17× at 16 limbs and more than 6× from 32 on.
+  - No level is slower than the mirror at any of the 15 lengths from 1 to 8,192 limbs.
+    - At one limb, the x86_64 shifts and `divrem_1` (a single `div`, with no reciprocal) run the mirror's own code, inlined into each level's version. They measured 1.08× to 1.10× faster there, which comes from the call, not from the method.
+    - Where the assembly runs, the closest cell is `divrem_1` of two limbs, only 1.14× faster, because the reciprocal costs a `div` of its own.
+    - From two to four limbs, the AVX2 shifts hand over to the SSE2 ones and take 0.1 to 0.3 ns longer than level `baseline`, which is still faster than the mirror.
+  - aarch64 has not been timed, because no aarch64 machine was at hand. The CI job `platforms` prints its table on each aarch64 runner.
+  - The unit tests check each mirror kernel against its definition (`q d + r = a`, `3 q = a + c 2^(64 n)`) and its panics.
+  - The parity tests compare every level with the mirror:
+    - properties of 100,000 cases with every shift from 1 to 63, and divisors among 1, 2, 3, 2^63, 2^64 - 1, 10^18, 10^19, the powers of two, `(2^64 - 1) >> k` and random divisors of every bit length;
+    - every length up to 70 limbs, with every shift and nine edge divisors, the operand and the result at each offset of a limb from a 64-byte boundary;
+    - all-ones operands and operands with only the top bit set, up to 512 limbs.
+
+### Own integer engine (E2: #296, #297, #298)
+- **The engine starts (#296):** `ceexp_core::bigint::raw::Integer` is the signed integer of ADR-0011, on the limb kernels of `ceexp_asm`. It adds, subtracts, compares and shifts (`checked_shl`, `shr_floor`, `shr_ceil`). It answers the bit queries of `Int` (`bit_length`, `is_odd`, `test_bit` in two's complement, `trailing_zeros`) and converts from and to limbs, bytes and the primitive integers.
+  - It grows beside `Int`, which still runs on `dashu-int`, and becomes its body in #303. The module is `#[doc(hidden)]` and public only for the integration tests: the public API and contract version 10 are unchanged.
+  - **Representation.** One enum whose tag, a whole word, holds the sign and the place of the magnitude. Its four variants are declared in the order of the numbers they hold: large negative, small negative, small, large.
+    - A magnitude below `2^128` is inline in two limbs, as in `dashu-int`.
+    - A larger one is a vector of at least three limbs whose top limb is not zero.
+    - Zero is never negative, so equal numbers have equal representations, from which `Eq` and `Hash` follow.
+  - **Why one tag.** With a `bool` sign beside an enum of two places, comparing two small numbers read four words for the signs and the places, against two in `dashu-int`. That comparison was 0.81 to 0.87 times as fast as `Int`. With one tag, the tags alone order two integers of different kinds, and the comparison is faster than `Int` at every size.
+  - **Why a whole word.** With a one-byte tag, the compiler moved a result as bytes 1 to 31, and the 8-byte loads that read its limbs back straddled that copy. `checked_shl` of two limbs was 0.95 to 0.99 times as fast as `Int`; with a word-sized tag, 1.13 times.
+  - **Memory.**
+    - `try_add`, `try_sub` and `checked_shl` reserve their limbs with `try_reserve` and report `KernelError::Alloc`.
+    - `checked_shl` refuses a result beyond `MAX_BITS` with `KernelError::TooLarge`, as `Int` does.
+    - The operators and the methods without a `Result` allocate like the standard collections, as `Int` does through `dashu-int`.
+    - `try_reserve_exact` was left out: on an empty vector it takes a slower path of the standard library, 22.6 ns against 20.6 to allocate, fill and free three limbs.
+  - **Owned operands lend their limbs.** When `a` is on the heap and has at least as many limbs as `b`, `a + &b` and `a - &b` compute in `a`'s vector. `&a + b` uses `b`'s vector, and owned + owned uses the longer one.
+  - **Code layout.** The heap paths are `#[inline(never)]` and the carry out of two limbs is a `#[cold]` function, so the paths of small numbers stay short where they are inlined. The dispatch of the owned operators is `#[inline(always)]`. As a call, it returned its result through the stack, and `acc + y - y` on an owned accumulator of one limb took 42 ns, against 16.8 for `Int`; inlined, it takes 5.8 ns.
+  - **Deviations from the ticket.**
+    - Two inline limbs, not the one (`|x| < 2^64`) of the ticket and of ADR-0011: with one, every sum of numbers between `2^64` and `2^128` would allocate where `dashu-int` does not. ADR-0011's representation clause now says two limbs.
+    - `from_limbs_raw` is named `from_limbs_le`, like `Int::from_limbs_le`, which takes the same `&[u64]`.
+    - `dashu-int` stays a normal dependency rather than a dev-dependency, as the author's revision of 2026-12-15 decided: `Int` is the oracle until #303.
+  - **Tests.**
+    - Four properties of 1,024 cases compare the engine with `Int`, on operands biased toward the edges of the representations: limbs of 0, 1, `2^63` and `2^64 - 1`, and lengths around two limbs. They cover every form of `+` and `-` with owned and borrowed operands, the comparisons, the shifts and bits, and the conversions. The job `rigor` runs 4,096 cases.
+    - A fixed test takes all pairs of the integers at the edges of the representations: 0, ±1, ±(2^(64k) − 1), ±2^(64k) and ±(2^(64k) + 1) for k = 1, 2, 3, and the extremes of `i64` and `i128`. It also shifts across each limb boundary and checks the refusal at `MAX_BITS`.
+    - `rust/ceexp_core/tests/engine_allocations.rs` counts the allocations of each thread, with a global allocator that hands every call to the system's. Over more than 100,000 operations on operands below `2^128`, the engine makes none when the result stays below `2^128`, and exactly one when the result needs a third limb. Its `unsafe impl GlobalAlloc` is the only `unsafe` code among the tests of `ceexp_core`; the library keeps `#![forbid(unsafe_code)]`.
+    - Seventeen faults were planted in the engine one at a time. They include a dropped borrow, a negative zero, a reversed comparison of negatives, a carry limb of 0, an owned operand that lends limbs it does not have, an exact quotient rounded away from zero, and an off-by-one at the three-limb shift. The unit tests, the properties or the allocation test caught each of them.
+    - The CI job `miri` also runs the engine's unit tests, over the scalar mirror of `ceexp_asm`.
+  - **Time per call on the i5-10300H, `Int` → engine** (`rust/ceexp_core/examples/engine_bench.rs`, sizes from 1 to 16,384 limbs). Each cell takes the fastest of 15 rounds per side, alternating which side goes first, and the ratio is the median of the paired ratios. Times are from the second of two full runs; ranges cover both:
+    - `+`: 10.0 → 3.1 ns (3.28×) at one limb, 1.21× to 1.32× from 3 to 16 limbs, and 1,067 → 403 ns (2.62×) at 1,024 limbs;
+    - `-`: 2.35× to 2.36× at one and two limbs, 1.29× to 1.39× from 3 to 16 limbs, 1.44× to 2.63× from 64 on;
+    - `acc + y - y` on an owned accumulator: 16.8 → 5.8 ns (2.91×) at one limb, 2.91× to 2.92× at two, 1.68× to 2.82× from 3 limbs on;
+    - `cmp`: 1.02× to 1.12× at one and two limbs, 1.21× to 1.25× above;
+    - `shr_floor` by 13 bits: 9.5 → 2.6 ns (3.57× to 3.58×) at one and two limbs, 1.07× to 1.41× from 3 to 16 limbs, 2.36× to 4.91× from 64 on;
+    - `checked_shl` by 13 bits: 1.42× to 1.45× at one limb, 1.13× at two, 1.18× to 3.02× from 16 limbs on;
+    - `from_limbs_le`: 6.5× at one and two limbs, 1.01× to 1.65× above (from 4,096 limbs both copy at the speed of memory);
+    - `from_sign_magnitude_le` 1.19× to 1.88×, and `to_sign_magnitude_le` 1.13× to 1.96×.
+  - **The thinnest cells.** `checked_shl` from 3 to 8 limbs, which an allocation dominates, measured 1.02× to 1.09× in the two full runs, except once: 0.93× at 4 limbs, where the fastest rounds still favour the engine (35.6 against 36.2 ns). Three more runs of that cell measured 1.01× to 1.07×. Two variants that shift short magnitudes without the kernel were slower at 8 limbs (0.92× to 0.98×) and were not kept.
+- **Products and powers (#297):** the engine multiplies (`Integer::checked_mul`) and raises to powers (`Integer::checked_pow`), and refuses a result beyond `MAX_BITS` with `KernelError::TooLarge`, as `Int` does. The products live in the new module `bigint::mul`.
+  - **The ladder of products.**
+    - Both factors below `2^128`: inline, in `u128` arithmetic. A product of three or four limbs takes four 64×64 products and allocates only its result.
+    - A factor of one limb: one pass of `ceexp_asm::mul_1`.
+    - A shorter factor below `KARATSUBA_MUL_THRESHOLD` = 32 limbs: the schoolbook basecase of `ceexp_asm`.
+    - Squares, detected by equal magnitudes as `dashu-int` detects them: the square basecase below `KARATSUBA_SQR_THRESHOLD` = 48 limbs, and inline at one and two limbs.
+    - Above the thresholds: Karatsuba's method, which splits at `h = ceil(n / 2)` limbs.
+    - A shorter factor of at most `ceil(n / 2)` limbs: the longer one is cut into blocks of that length, and each block is a balanced product added into the result.
+  - **One scratch, no allocation in the recursion.**
+    - `v0 = a0 b0` and `vinf = a1 b1` are computed in their places in the result, and the middle term is added over them in blocks of `h` limbs. With `B = 2^(64 h)` and `W = V0H + VIL`: `a b = V0L + (V0L + W) B + (W + VIH) B^2 + VIH B^3 - σ vm1 B`. Here `vm1 = |a0 - a1| |b0 - b1|`, and `σ` is the sign of `(a0 - a1)(b0 - b1)`.
+    - A level needs `2h` limbs of scratch, for `vm1`. The two differences wait in the room of `v0` until it is computed.
+    - Each product takes one slice of `mul_scratch_len(an, bn)` limbs (`sqr_scratch_len(n)` for a square), which the recursion divides among its levels.
+    - The combination follows from the identity above. No GMP code was used.
+  - **Powers.**
+    - With `a = odd 2^zeros`, `a^exp = odd^exp 2^(zeros exp)`, so the powers of 2 cost one shift at the end.
+    - `odd^exp` runs from the top bit of `exp` down, by squares and products by `odd`. Two buffers take turns as source and destination, with one scratch; up to 16 limbs, both buffers are on the stack.
+    - As in `dashu-int`, a one-limb `odd` is first lifted to `odd^k`, the largest power below `2^64` (from a table below 256). The products by an `odd` of one or two limbs run in place, one pass each.
+    - A power of at most 128 bits is computed in `u128`, and `exp = 2` is a square.
+  - **Allocations** (`tests/engine_allocations.rs`):
+    - A product of numbers below `2^128` allocates only when it needs a third limb.
+    - A larger product allocates its result, plus one scratch once the shorter factor reaches the threshold. That makes exactly one allocation for 3×3, 3×1, 5×2, 20×20, 300×1 and 300×2 limbs, and exactly two from 64×64 to 4,000×4,000 limbs, squares included.
+    - A power allocates at most three times (the result, the second buffer and the scratch) for every exponent from 100 to 100,000. It allocates four times when the base is even and its odd part has three limbs or more, since that odd part is copied.
+  - **Deviations from the ticket.**
+    - **Entry names.** The ticket names `mul_karatsuba` and `sqr_karatsuba`. The module's entries are `mul` and `sqr`, which run the whole ladder down to the basecase. Karatsuba's product is the function `karatsuba` inside it, and the square's is the body of `sqr`.
+    - **Three additions.** The inline squares of one and two limbs, the in-place products by a two-limb base and the table of lifted bases are not in the ticket. They are what made powers of 10^2 digits faster than `dashu-int`: the cube of a two-limb base went from 0.81× to 1.28×.
+    - **Thresholds.** 32 and 48 are the measured best (see below), against 24 and 30 in `dashu-int`.
+  - **Tests.**
+    - **Unit tests of `bigint::mul`.** They compare with the schoolbook product of the scalar mirror of `ceexp_asm`, and a guard limb after the scratch catches any write past it. They cover:
+      - lengths around both thresholds, their doubles and quadruples;
+      - limbs of all ones, a single top bit, and zero halves;
+      - factors whose upper halves are zero, as the differences inside the recursion can be;
+      - unbalanced products by blocks;
+      - products by two limbs.
+    - **Properties against `Int`.** Three properties: products (1,024 cases); long products of 1 to 300 limbs (128 cases); and powers with results of up to `2^16` bits, among them small bases shifted by up to 200 bits (1,024 cases).
+    - **Every length from 1 to 4,000 limbs**, as the ticket asks. Each length runs random × random, random × a third, squares, all ones squared, all ones × half, a single top bit squared, and the top bit × random, with alternating signs. The job `rigor` (4,096 cases) runs every length. Other runs take 1 to 160, every 37th length above, and the lengths around each power of 2 from 2^5 to 2^11.
+    - **Powers at the edges.**
+      - Bases: ±3, 2, 5, ±10, 12, 3^40, `u64::MAX`, 2^64 + 1, 3·2^64, 3·2^200, `i128::MAX`, 2^127, 2^127 + 1 and a three-limb base. Also 31, 1023, 2^26 − 1 and 2^43 − 1, whose powers pass `2^128` at `bits exp` = 129 or 130.
+      - Exponents around the lifted base and around `128 / bits`, and the refusal at `MAX_BITS`.
+      - 10^100,000, and a 40-limb base to the 100th.
+    - **Planted faults.** 31 faults were planted one at a time in the products and powers. They include:
+      - a lost carry or borrow in the middle term;
+      - a wrong sign of `vm1`;
+      - a short scratch;
+      - a lost carry between blocks;
+      - a wrong lifted exponent;
+      - a wrong odd part;
+      - a lost shift.
+
+      The tests caught all 30 faults that change a result. The 31st inverts the signs of both differences, which leaves their comparison, the only use made of them, unchanged. Two faults survived the first round: a borrow out of the middle term, and powers of 129 or 130 bits. The tests of factors with zero upper halves and of bases near `2^128` were added for them.
+    - **Miri.** The CI job `miri` also runs the six unit tests of `bigint::mul`, on shorter lists of lengths under Miri. With those of `bigint::raw`, that makes 13 tests in 104 s of Miri's clock.
+  - **Thresholds.** A sweep of eight pairs of thresholds timed products and squares from 16 to 16,384 limbs. 32 for products and 48 for squares scored best: on geometric mean, their times were 1.3% and 1.0% above the best of the eight at each size, and never more than 9% and 4% above it.
+  - **Time per call on the i5-10300H, `Int` → engine.** From `rust/ceexp_core/examples/engine_bench.rs`, measured as for #296, in two full runs; the ranges cover both.
+    - **Products:** 3.61× to 5.08× at one limb and 1.48× to 1.67× at two. From 3 to 28 limbs, 1.14× to 1.81×; from 32 to 4,096 limbs, 1.58× to 1.99×.
+    - **Squares:** 9.2× to 9.7× at one limb and 1.67× to 1.75× at two. From 3 to 28 limbs, 1.05× to 1.55×; from 32 to 4,096 limbs, 1.69× to 2.18×.
+    - **Products by a factor of `n / 4 + 1` limbs:** 1.36× to 2.01× from 8 to 4,096 limbs, and 1.33× to 1.36× at 16,384.
+    - **Powers of 3, of 10 and of a two-limb base:**
+      - 1.16× to 1.37× at 100 digits;
+      - 1.31× to 1.50× at 1,000;
+      - 1.81× to 2.04× at 10,000;
+      - 1.64× to 1.83× at 100,000.
+  - **The cell that fails the gate.** At 16,384 limbs, products and squares are 0.92× to 0.97× as fast as `Int`. There `dashu-int` 0.6.3 multiplies by NTT, which it uses from 4,000 limbs, and Karatsuba alone does not keep up. Nothing runs on the engine until #303, and Toom-3 (#298) is meant to close this cell.
+- **Toom-3 (#298):** products whose shorter factor has 128 limbs or more, and squares from 160 limbs, run Toom-Cook in three parts, in the new module `bigint::toom`. That closes the cell that failed the gate in #297: at 16,384 limbs, products and squares are now 1.52× to 1.63× as fast as `Int`, up from 0.92× to 0.97×.
+  - **Three methods.**
+    - `toom33` cuts both factors in three parts of `k = ceil(an / 3)` limbs and evaluates their polynomials at 0, 1, -1, 2 and infinity: five products of about `k` limbs instead of the nine products of the parts.
+    - `toom32` takes a longer factor of 1.5 to 2 times as many limbs as the shorter one. It cuts the longer one in three parts and the shorter in two, and takes four products, at 0, 1, -1 and infinity.
+    - `sqr_toom3` takes five squares.
+  - **Interpolation.** Bodrato's sequence of seven steps, derived from the definitions. No GMP code was used.
+    - Every value it computes is a sum of coefficients of the product with positive weights, so no step goes below zero.
+    - Every division is exact: by 3 with `ceexp_asm::divexact_by3`, and by 2 with a shift.
+    - Only the values at -1 can be negative. They are kept as a magnitude and a sign.
+    - Debug builds assert at every step that no division by 3 leaves a remainder, no halving loses a bit and no subtraction borrows.
+  - **The ladder.**
+    - Below 32 limbs in the shorter factor (48 for squares), the basecase.
+    - Below `TOOM3_MUL_THRESHOLD` = 128 limbs (`TOOM3_SQR_THRESHOLD` = 160 for squares), Karatsuba.
+    - From there, `toom33` when the shorter factor has more than `2 ceil(an / 3)` limbs, and `toom32` from `ceil(an / 2) + 1` limbs up to that.
+    - Below `ceil(an / 2) + 1` limbs, by blocks.
+  - **Memory.**
+    - Each level takes four buffers of `2k + 2` limbs at the head of the scratch. They first hold the values of the factors, two to a buffer, then the products, each in a buffer whose factors are spent. `v0` and `vinf` are computed in their places in the result.
+    - That makes about `4n` limbs of scratch for factors of `n` limbs, against `2n` for Karatsuba.
+    - It is still one allocation per product: `tests/engine_allocations.rs` still counts exactly two allocations, the result and the scratch, from 64×64 to 4,000×4,000 limbs.
+    - The powers size one scratch for their largest step, so the scratch length must not fall when the longer factor grows. `toom32` reports the scratch of `toom33`, and a product by blocks reports at least that of `2 bn - 2` by `bn` limbs. The unit test of the lengths checks this for every pair of lengths below 700.
+  - **Tests.**
+    - **Unit tests of `bigint::toom`.** They compare with the schoolbook product of the scalar mirror of `ceexp_asm`, and a guard limb after the scratch catches any write past it. They cover:
+      - every longer factor from 3 to 60 limbs, with every shorter length that each method takes, and its square;
+      - lengths through the recursion: around both thresholds, and where the parts of `k + 1` limbs cross them one level down;
+      - all nine pairs of signs of `a(-1)` and `b(-1)` (negative, zero and positive), at `k` = 5, 40 and 120;
+      - limbs of all ones, a single top bit, a part of zeros in the middle, at the bottom, and below a single top limb.
+    - **Against `Int` from 100 to 20,000 limbs** (`tests/properties.rs`), as the ticket asks.
+      - For each length: shorter factors at the lengths where the methods change, squares, all ones, a single top bit, and a factor whose value at -1 is negative.
+      - The job `rigor` takes every length to 600 and every 97th to 20,000, in 26.6 s here. Other runs take 24 lengths around the thresholds, and a few up to 20,000.
+    - **Planted faults.** 31 faults were planted one at a time:
+      - in the values: a lost carry, a wrong sign, a wrong shift;
+      - in each step of the interpolation;
+      - in the lengths of the additions at the end;
+      - in the choice of method and in the scratch lengths.
+
+      The tests caught all 30 faults that change a result. The 31st inverts the sign at -1 of both factors, which leaves the sign of their product, the only use made of them, unchanged.
+    - **Miri.** The CI job `miri` also runs the four unit tests of `bigint::toom`, on shorter lists of lengths, in 136 s of Miri's clock.
+  - **Thresholds.**
+    - A sweep of eight pairs of thresholds timed products, squares and 3:2 products from 64 to 16,384 limbs. 128 for products and 160 for squares scored best: on geometric mean, their times were 1.6% above the best of the eight at each size, for both.
+    - A second sweep of the product threshold, at 128, 136, 144, 152 and 160, kept 128: 1.1% above the best on balanced products and 0.8% on 3:2 products. The others were 1.7% to 3.6% and 5% to 12% above it.
+    - At 128 limbs, its first size, Toom-3 is 1% to 6% slower than Karatsuba was in #297. That is the cost of one threshold for `toom33` and `toom32`: without `toom32`, a product of 192 by 128 limbs takes 16% to 20% longer.
+  - **Time per call on the i5-10300H, `Int` → engine.** From `rust/ceexp_core/examples/engine_bench.rs`, in two full runs; the ranges cover both. The benchmark now also times products by a factor of `2n / 3 + 1` limbs, the shape of `toom32`, and sizes of 160, 384, 2,048 and 5,192 limbs.
+    - **Products:** 1.72× to 1.90× from 32 to 96 limbs, 1.90× to 2.56× from 128 to 5,192 limbs, and 1.52× to 1.63× at 16,384.
+    - **Squares:** 1.73× to 2.14× from 32 to 128 limbs, 1.95× to 2.56× from 160 to 5,192 limbs, and 1.57× to 1.62× at 16,384.
+    - **Products by `2n / 3 + 1` limbs:** 2.11× to 2.42× from 192 to 5,192 limbs, and 1.86× to 1.91× at 16,384.
+    - **Products by `n / 4 + 1` limbs:** 1.44× to 2.13× from 8 to 5,192 limbs, and 1.79× to 1.86× at 16,384.
+    - **Powers of 3, of 10 and of a two-limb base:** 2.02× to 2.08× at 10,000 digits, and 2.17× to 2.24× at 100,000 (1.64× to 1.83× in #297).
+    - **The ticket's objective.** From 10^4 to 10^5 digits (520 to 5,192 limbs), products are 1.91× to 2.56× and squares 2.00× to 2.56× as fast as `Int`, past the 1.5× the ticket aims at.
+    - **Below 128 limbs nothing changed.** Timed alternately, this engine and the one of #297 are within 3.4% of each other there, the noise of these runs.
+  - **Where the operands land.** Timed by a first version of the new benchmark, products at 32 and 56 limbs looked 6% to 10% slower than in #297. The same engine, timed by the benchmark of #297, showed no gap: the new factor had moved the others in memory. The new cells now run in a loop of their own, after those of #297.
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)
