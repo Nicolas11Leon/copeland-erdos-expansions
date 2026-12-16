@@ -99,6 +99,84 @@ fn pair() -> impl Strategy<Value = (Vec<u64>, Vec<u64>)> {
     })
 }
 
+/// The moduli of the butterflies of the number-theoretic transforms: the three primes of
+/// `ceexp_core`; other moduli `c 2^k + 1` with `k >= 32`, which the vector versions take,
+/// up to `2^64 - 2^32 + 1`, where `2p` wraps around; and moduli that they leave to the
+/// mirror, from `3 2^31 + 1`, just below their form, down to 0.
+const NTT_MODULI: [u64; 11] = [
+    (27 << 56) + 1,
+    (69 << 55) + 1,
+    (177 << 54) + 1,
+    (1 << 32) + 1,
+    (3 << 40) + 1,
+    (1 << 63) + 1,
+    0xffff_ffff_0000_0001,
+    (3 << 31) + 1,
+    998_244_353,
+    1,
+    0,
+];
+
+/// `floor(w 2^64 / p)`, the factor of Shoup's of a root `w < p`; 0 for `p = 0`.
+fn shoup(w: u64, p: u64) -> u64 {
+    if p == 0 {
+        return 0;
+    }
+    ((u128::from(w) << 64) / u128::from(p)) as u64
+}
+
+/// A point of a butterfly modulo `p`: mostly below `4p`, the bound of the forward
+/// butterflies, and sometimes any limb, or one at the edges of the bounds.
+fn ntt_point(p: u64) -> impl Strategy<Value = u64> {
+    let four_p = p.saturating_mul(4);
+    let two_p = p.wrapping_mul(2);
+    prop_oneof![
+        4 => 0..=four_p.saturating_sub(1),
+        1 => any::<u64>(),
+        1 => prop::sample::select(vec![
+            0,
+            1,
+            two_p.wrapping_sub(1),
+            two_p,
+            four_p.wrapping_sub(1),
+            u64::MAX,
+        ]),
+    ]
+}
+
+/// A root modulo `p` and its factor: mostly a root below `p` with its factor of Shoup's,
+/// and sometimes any two limbs.
+fn ntt_root(p: u64) -> impl Strategy<Value = [u64; 2]> {
+    prop_oneof![
+        3 => (0..p.max(1)).prop_map(move |w| [w, shoup(w, p)]),
+        1 => any::<[u64; 2]>(),
+    ]
+}
+
+/// A level of butterflies: the modulus, the half of the blocks, the points and the roots.
+/// Halves from 4 points on take the vector versions, and blocks from 1 to 6 their outer
+/// loop; under Miri, which interprets the mirror only, short ones suffice.
+fn ntt_level() -> impl Strategy<Value = (u64, usize, Vec<u64>, Vec<u64>)> {
+    let (halves, blocks) = if cfg!(miri) {
+        (vec![1usize, 2, 4], 1usize..=2)
+    } else {
+        (vec![1, 2, 4, 8, 12, 16, 32, 64, 256], 1..=6)
+    };
+    (
+        prop::sample::select(NTT_MODULI.to_vec()),
+        prop::sample::select(halves),
+        blocks,
+    )
+        .prop_flat_map(|(p, half, blocks)| {
+            (
+                Just(p),
+                Just(half),
+                prop::collection::vec(ntt_point(p), 2 * half * blocks),
+                prop::collection::vec(ntt_root(p), blocks).prop_map(|roots| roots.concat()),
+            )
+        })
+}
+
 /// Runs `kernel` of every table on copies of the same inputs, and compares each result,
 /// and the output slice, with those of the scalar mirror.
 fn agree<T: PartialEq + std::fmt::Debug>(
@@ -125,6 +203,22 @@ fn agree<T: PartialEq + std::fmt::Debug>(
 
 proptest! {
     #![proptest_config(config(256))]
+
+    #[test]
+    fn ntt_levels_agree_with_the_scalar_mirror((p, half, points, roots) in ntt_level()) {
+        agree(
+            "ntt_forward_level",
+            &points,
+            |o| scalar::ntt_forward_level(o, &roots, half, p),
+            |k, o| k.ntt_forward_level(o, &roots, half, p),
+        )?;
+        agree(
+            "ntt_backward_level",
+            &points,
+            |o| scalar::ntt_backward_level(o, &roots, half, p),
+            |k, o| k.ntt_backward_level(o, &roots, half, p),
+        )?;
+    }
 
     #[test]
     fn add_and_sub_agree_with_the_scalar_mirror((a, b) in pair()) {
@@ -572,6 +666,79 @@ fn extreme_products() {
                 "sqr_diag_addlsh1, {n}, at level {:?}",
                 table.level()
             );
+        }
+    }
+}
+
+/// The butterflies of every table at every half to 1,024 points, on one block and on
+/// three, at the edges of their bounds: all points equal to 0, `p` (whose sums are `2p`),
+/// `2p - 1`, `4p - 1` or `2^64 - 1`, with the root `p - 1` and its factor, and with roots
+/// and factors of all ones.
+#[test]
+fn ntt_levels_agree_at_the_edges_of_their_bounds() {
+    let halves: &[usize] = if cfg!(miri) {
+        &[1, 2, 4]
+    } else {
+        &[1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1_024]
+    };
+    type Level = fn(&Kernels, &mut [u64], &[u64], usize, u64);
+    type Mirror = fn(&mut [u64], &[u64], usize, u64);
+    let kernels: [(&str, Mirror, Level); 2] = [
+        (
+            "ntt_forward_level",
+            scalar::ntt_forward_level,
+            Kernels::ntt_forward_level,
+        ),
+        (
+            "ntt_backward_level",
+            scalar::ntt_backward_level,
+            Kernels::ntt_backward_level,
+        ),
+    ];
+    for p in NTT_MODULI {
+        let w = p.saturating_sub(1);
+        for &half in halves {
+            for blocks in [1, 3] {
+                for root in [[w, shoup(w, p)], [u64::MAX; 2]] {
+                    let roots = root.repeat(blocks);
+                    for fill in [
+                        0,
+                        p,
+                        p.wrapping_mul(2).wrapping_sub(1),
+                        p.wrapping_mul(4).wrapping_sub(1),
+                        u64::MAX,
+                    ] {
+                        let points = vec![fill; 2 * half * blocks];
+                        for (name, mirror, kernel) in kernels {
+                            let mut want = points.clone();
+                            mirror(&mut want, &roots, half, p);
+                            for table in tables() {
+                                let mut got = points.clone();
+                                kernel(table, &mut got, &roots, half, p);
+                                assert_eq!(
+                                    got,
+                                    want,
+                                    "{name} at level {:?}, p = {p:#x}, half {half}, {blocks} \
+                                     blocks, points {fill:#x}, root {root:x?}",
+                                    table.level()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ntt_levels_agree_on_empty_slices_with_large_half() {
+    for p in NTT_MODULI {
+        for half in [1, 4, 1usize << (usize::BITS - 1), usize::MAX] {
+            for table in tables() {
+                table.ntt_forward_level(&mut [], &[], half, p);
+                table.ntt_backward_level(&mut [], &[], half, p);
+            }
         }
     }
 }

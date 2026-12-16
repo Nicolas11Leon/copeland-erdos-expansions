@@ -390,6 +390,7 @@ kernel_type!(ByLimbInPlaceFn = fn(&mut [u64], u64) -> u64);
 kernel_type!(ProductFn = fn(&mut [u64], &[u64], &[u64]));
 kernel_type!(SquareFn = fn(&mut [u64], &[u64]));
 kernel_type!(ShiftFn = fn(&mut [u64], &[u64], u32) -> u64);
+kernel_type!(NttLevelFn = fn(&mut [u64], &[u64], usize, u64));
 
 /// One kernel of a table: the version to run, and its name for [`Report::kernels`].
 #[derive(Clone, Copy)]
@@ -428,6 +429,8 @@ pub struct Kernels {
     shr_bits: Slot<ShiftFn>,
     divrem_1: Slot<ByLimbFn>,
     divexact_by3: Slot<InPlaceFn>,
+    ntt_forward_level: Slot<NttLevelFn>,
+    ntt_backward_level: Slot<NttLevelFn>,
 }
 
 /// The table of `level`: the scalar mirror, with each kernel replaced by the fastest
@@ -455,6 +458,8 @@ const fn table(level: Level) -> Kernels {
         shr_bits: scalar_slot(scalar::shr_bits),
         divrem_1: scalar_slot(scalar::divrem_1),
         divexact_by3: scalar_slot(scalar::divexact_by3),
+        ntt_forward_level: scalar_slot(scalar::ntt_forward_level),
+        ntt_backward_level: scalar_slot(scalar::ntt_backward_level),
     };
     #[cfg(all(feature = "asm", target_arch = "x86_64"))]
     {
@@ -499,6 +504,9 @@ const fn table(level: Level) -> Kernels {
         if level as u8 >= Level::Avx2 as u8 {
             k.shl_bits = slot(s::shl_bits_avx2, "x86_64-avx2");
             k.shr_bits = slot(s::shr_bits_avx2, "x86_64-avx2");
+            use crate::arch::x86_64::ntt as n;
+            k.ntt_forward_level = slot(n::ntt_forward_level_avx2, "x86_64-avx2");
+            k.ntt_backward_level = slot(n::ntt_backward_level_avx2, "x86_64-avx2");
         }
     }
     #[cfg(all(feature = "asm", target_arch = "aarch64"))]
@@ -560,6 +568,8 @@ impl Kernels {
             ("shr_bits", self.shr_bits.version),
             ("divrem_1", self.divrem_1.version),
             ("divexact_by3", self.divexact_by3.version),
+            ("ntt_forward_level", self.ntt_forward_level.version),
+            ("ntt_backward_level", self.ntt_backward_level.version),
         ]
     }
 
@@ -668,6 +678,20 @@ impl Kernels {
     pub fn divexact_by3(&self, rp: &mut [u64], ap: &[u64]) -> u64 {
         scalar::check_pair_len("divexact_by3", rp.len(), ap.len());
         call!(self.divexact_by3, rp, ap)
+    }
+
+    /// [`scalar::ntt_forward_level`] with the version of this table.
+    #[inline]
+    pub fn ntt_forward_level(&self, a: &mut [u64], roots: &[u64], half: usize, p: u64) {
+        scalar::check_ntt_level("ntt_forward_level", a.len(), roots.len(), half);
+        call!(self.ntt_forward_level, a, roots, half, p)
+    }
+
+    /// [`scalar::ntt_backward_level`] with the version of this table.
+    #[inline]
+    pub fn ntt_backward_level(&self, a: &mut [u64], roots: &[u64], half: usize, p: u64) {
+        scalar::check_ntt_level("ntt_backward_level", a.len(), roots.len(), half);
+        call!(self.ntt_backward_level, a, roots, half, p)
     }
 }
 
@@ -805,7 +829,7 @@ mod tests {
         assert_eq!(report.max_level, max_level().name());
         assert_eq!(report.detected, detected().names());
         assert_eq!(report.kernels, kernels().versions());
-        assert_eq!(report.kernels.len(), 15);
+        assert_eq!(report.kernels.len(), 17);
     }
 
     #[test]

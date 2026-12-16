@@ -752,6 +752,101 @@ fn the_engine_multiplies_as_int_from_100_to_20000_limbs() {
     }
 }
 
+/// The products and squares of the engine by number-theoretic transforms against those of
+/// `Int` (#299). The lengths lie around the first sums that may take them (3,900 limbs in
+/// all for products, 4,600 for squares), around their crossings with Toom-3 and where the
+/// transforms double, and at 10^5 and 10^6 decimal digits, 5,191 and 51,906 limbs; the job
+/// `rigor` adds 10^7 digits, 519,052 limbs. Each length takes random limbs, a product one
+/// limb shorter, a square, the product and square of all ones, whose coefficients are the
+/// largest the convolution can reach and so press on the bound of Garner's method, and a
+/// product by a third of the length, which goes by blocks.
+#[test]
+fn the_engine_multiplies_as_int_by_transforms() {
+    let mut lengths = vec![
+        1_949, 1_950, 2_048, 2_049, 2_299, 2_300, 3_000, 3_300, 4_097, 5_150, 5_350, 8_600, 9_000,
+        16_385, 5_191, 51_906,
+    ];
+    if rigorous() {
+        lengths.push(519_052);
+    }
+    let mut state = 0x299u64;
+    let check = check_limbs_product;
+    for n in lengths {
+        let a = splitmix_limbs(&mut state, n);
+        let b = splitmix_limbs(&mut state, n);
+        check(&a, &b, n % 2 == 1);
+        check(&a, &b[..n - 1], false);
+        check(&a, &a, false);
+        let ones = vec![u64::MAX; n];
+        check(&ones, &ones, true);
+        check(&ones, &ones[..n - 1], false);
+        check(&a, &ones[..n.div_ceil(3)], false);
+    }
+}
+
+/// The fingerprint of the magnitude of `x`, as `scripts/engine_product_fingerprints.py`
+/// computes it: its little-endian limbs, up to the top nonzero one, folded from the lowest
+/// by `h = h K + limb` modulo `2^64`, with `K = 0x9e37_79b9_7f4a_7c15`.
+fn fingerprint(x: &Integer) -> u64 {
+    let (_, bytes) = x.to_sign_magnitude_le();
+    bytes.chunks(8).fold(0, |h: u64, chunk| {
+        let mut limb = [0; 8];
+        limb[..chunk.len()].copy_from_slice(chunk);
+        h.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+            .wrapping_add(u64::from_le_bytes(limb))
+    })
+}
+
+/// The products by transforms against CPython's `int`, an oracle independent of
+/// `dashu-int` (#299): `scripts/engine_product_fingerprints.py` multiplied the operands of
+/// 10^5, 10^6 and 10^7 decimal digits that `splitmix_limbs` gives from the seed `0x299`,
+/// `a` and then `b`, and printed the fingerprints of `a b`, `a^2` and the square of all
+/// ones. 10^7 digits run in the job `rigor` alone.
+#[test]
+fn products_by_transforms_match_cpython() {
+    const FINGERPRINTS: [(usize, [u64; 3]); 3] = [
+        (
+            5_191,
+            [
+                0x389c_de7e_fe67_8765,
+                0x0e23_7cae_e181_8b2c,
+                0xbc2c_3395_dd64_44a1,
+            ],
+        ),
+        (
+            51_906,
+            [
+                0xba9b_0329_ba02_ff06,
+                0x50c5_b5b7_a0e0_10ec,
+                0x4424_6d17_cd75_17c2,
+            ],
+        ),
+        (
+            519_052,
+            [
+                0x2abb_f800_16fb_e225,
+                0x162c_367d_e147_182c,
+                0x96ac_3465_16c6_229c,
+            ],
+        ),
+    ];
+    for (n, want) in FINGERPRINTS {
+        if n > 100_000 && !rigorous() {
+            continue;
+        }
+        let mut state = 0x299u64;
+        let a = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let b = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let ones = Integer::from_limbs_le(&vec![u64::MAX; n]);
+        let got = [
+            fingerprint(&a.checked_mul(&b).unwrap()),
+            fingerprint(&a.checked_mul(&a).unwrap()),
+            fingerprint(&ones.checked_mul(&ones).unwrap()),
+        ];
+        assert_eq!(got, want, "{n} limbs");
+    }
+}
+
 /// Powers at the edges of the lifted base of one limb, `w^k < 2^64`, and of the refusal
 /// at [`MAX_BITS`], against `Int`.
 #[test]
@@ -807,10 +902,282 @@ fn the_engine_raises_to_powers_as_int_at_the_edges() {
             check_pow(&x, &engine(&x), e).unwrap();
         }
     }
-    // 10^100,000, as the telemetry has it, and a power of a base of 40 limbs.
+    // 10^100,000, as the telemetry has it; 3^209,590, of as many digits, whose last square
+    // goes by transforms on the pool, from a scratch sized by the largest square; and a
+    // base of 40 limbs, whose products by the base run by blocks of Karatsuba's method.
     check_pow(&Int::from(10), &Integer::from(10), 100_000).unwrap();
+    check_pow(&Int::from(3), &Integer::from(3), 209_590).unwrap();
     let wide = Int::from_limbs_le(&[0x9e37_79b9_7f4a_7c15; 40]);
-    check_pow(&wide, &engine(&wide), 100).unwrap();
+    for e in [2, 3, 5, 7, 100] {
+        check_pow(&wide, &engine(&wide), e).unwrap();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Division of the engine (#300) against `Int`
+// ---------------------------------------------------------------------------
+
+/// Checks the divisions of `a` by `b` against those of `x` by `y`: `div_floor`,
+/// `div_ceil`, `div_floor_ceil` and `divmod_floor`, and `div_exact` of `a b` by `b`, whose
+/// quotient is `a`. A zero divisor gives `None` in both.
+fn check_div(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
+    let one = |got: Option<Integer>, want: Option<Int>, op: &str| -> Result<(), TestCaseError> {
+        match (got, want) {
+            (Some(got), Some(want)) => prop_assert!(same(&got, &want), "{} {} {}", x, op, y),
+            (got, want) => prop_assert!(got.is_none() && want.is_none(), "{} {} {}", x, op, y),
+        }
+        Ok(())
+    };
+    let two = |got: Option<(Integer, Integer)>,
+               want: Option<(Int, Int)>,
+               op: &str|
+     -> Result<(), TestCaseError> {
+        match (got, want) {
+            (Some((g, h)), Some((w, z))) => {
+                prop_assert!(same(&g, &w) && same(&h, &z), "{} {} {}", x, op, y);
+            }
+            (got, want) => prop_assert!(got.is_none() && want.is_none(), "{} {} {}", x, op, y),
+        }
+        Ok(())
+    };
+    one(a.div_floor(b), x.div_floor(y), "//")?;
+    one(a.div_ceil(b), x.div_ceil(y), "ceil/")?;
+    two(a.div_floor_ceil(b), x.div_floor_ceil(y), "floor_ceil")?;
+    two(a.divmod_floor(b), x.divmod_floor(y), "divmod")?;
+    if y.is_zero() {
+        prop_assert!(a.div_exact(b).is_none());
+    } else {
+        let product = a.checked_mul(b).unwrap();
+        let quotient = product.div_exact(b).unwrap();
+        prop_assert!(same(&quotient, x), "{} * {} / {}", x, y, y);
+    }
+    Ok(())
+}
+
+/// A numerator and a divisor of either sign for the long divisions: a divisor of 1 to 200
+/// limbs, as [`long_engine_pairs`] draws them and with top limbs of `2^63`, and a quotient
+/// of 1 to 250 limbs, which pass the threshold of Burnikel and Ziegler's method (48 limbs)
+/// and a level of its recursion. The numerator is `q d + r` for the remainder 0, the
+/// largest remainder `d - 1`, or limbs of up to 200, below `d` or not.
+fn division_pairs() -> impl Strategy<Value = (Int, Int)> {
+    let limb = prop_oneof![
+        3 => any::<u64>(),
+        1 => Just(0u64),
+        1 => Just(u64::MAX),
+        1 => Just(1u64 << 63),
+    ];
+    let limbs = |len: std::ops::RangeInclusive<usize>| prop::collection::vec(limb.clone(), len);
+    (
+        (any::<bool>(), any::<bool>(), 0u8..3),
+        limbs(1..=200),
+        limbs(1..=250),
+        limbs(0..=200),
+    )
+        .prop_map(|((negative_a, negative_d, kind), d, q, r)| {
+            let d = Int::from_limbs_le(&d);
+            let d = if d.is_zero() { Int::ONE } else { d };
+            let r = match kind {
+                0 => Int::ZERO,
+                1 => &d - &Int::ONE,
+                _ => Int::from_limbs_le(&r),
+            };
+            let a = &Int::from_limbs_le(&q).checked_mul(&d).unwrap() + &r;
+            (
+                if negative_a { -a } else { a },
+                if negative_d { -d } else { d },
+            )
+        })
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn the_engine_divides_as_int(
+        (x, a) in engine_pairs(),
+        (y, b) in engine_pairs(),
+    ) {
+        check_div(&x, &y, &a, &b)?;
+    }
+}
+
+proptest! {
+    #![proptest_config(config(128))]
+
+    #[test]
+    fn the_engine_divides_long_operands_as_int((x, y) in division_pairs()) {
+        check_div(&x, &y, &engine(&x), &engine(&y))?;
+    }
+}
+
+/// The divisions of the engine against `Int` between the integers at the edges of its
+/// representations, of both signs: zero, one limb, the two limbs kept inline and the three
+/// of the heap, and the cases of the schoolbook whose estimate is one too large (`B^3` by
+/// `2^63 B^2 + 1`) and whose top limbs match the divisor's (`2^63 B^3 + 5 B^2` by
+/// `2^63 B^2 + 5 B + 1`).
+#[test]
+fn the_engine_divides_as_int_at_the_edges() {
+    let mut naturals: Vec<Int> = [
+        &[][..],
+        &[1],
+        &[2],
+        &[3],
+        &[7],
+        &[1 << 63],
+        &[u64::MAX],
+        &[0, 1],
+        &[1, 1],
+        &[0, 1 << 63],
+        &[u64::MAX, u64::MAX],
+        &[0, 0, 1],
+        &[1, 0, 1],
+        &[u64::MAX, u64::MAX, u64::MAX],
+        &[0, 0, 0, 1],
+        &[1, 0, 1 << 63],
+        &[0, 0, 5, 1 << 63],
+        &[1, 5, 1 << 63],
+        &[2, 1],
+        &[0, 5],
+    ]
+    .iter()
+    .map(|limbs| Int::from_limbs_le(limbs))
+    .collect();
+    naturals.push(ten_pow(40));
+    naturals.push(pow(&int(3), 100));
+    let integers: Vec<Int> = naturals
+        .iter()
+        .flat_map(|x| [x.clone(), -x.clone()])
+        .collect();
+    for x in &integers {
+        for y in &integers {
+            check_div(x, y, &engine(x), &engine(y)).unwrap();
+        }
+    }
+}
+
+/// The divisions of the engine against `Int` at divisor lengths around the thresholds of
+/// the products (32, 128) and of Burnikel and Ziegler's method (48 and its halvings), each
+/// with quotients of one limb, half, as many, twice and three times as many as the
+/// divisor: random limbs, numerators `q d + d - 1`, and divisors with all their low limbs
+/// at ones under a top limb of `2^63`. The job `rigor` takes every divisor length to 300
+/// and every 97th to 3,000.
+#[test]
+fn the_engine_divides_as_int_at_every_shape_to_3000_limbs() {
+    let lengths: Vec<usize> = if rigorous() {
+        (1..=300).chain((301..=3_000).step_by(97)).collect()
+    } else {
+        vec![
+            1, 2, 3, 4, 5, 8, 16, 31, 32, 33, 47, 48, 49, 50, 63, 64, 65, 95, 96, 97, 127, 128,
+            129, 191, 192, 193, 255, 256, 257, 500, 1_000, 2_000,
+        ]
+    };
+    let mut state = 0x300u64;
+    for dn in lengths {
+        let mut quotients = vec![
+            1,
+            dn / 2,
+            dn.saturating_sub(1),
+            dn,
+            dn + 1,
+            2 * dn,
+            3 * dn + 5,
+        ];
+        quotients.retain(|&qn| qn >= 1);
+        quotients.sort_unstable();
+        quotients.dedup();
+        let d = splitmix_limbs(&mut state, dn);
+        let mut steep = vec![u64::MAX; dn];
+        steep[dn - 1] = 1 << 63;
+        for divisor in [d, steep] {
+            let y = Int::from_limbs_le(&divisor);
+            if y.is_zero() {
+                continue;
+            }
+            for &qn in &quotients {
+                let x = Int::from_limbs_le(&splitmix_limbs(&mut state, dn + qn - 1));
+                let q = Int::from_limbs_le(&splitmix_limbs(&mut state, qn));
+                let near = &(&q.checked_mul(&y).unwrap() + &y) - &Int::ONE;
+                for x in [x, near] {
+                    for (x, y) in [(x.clone(), y.clone()), (-x, y.clone())] {
+                        check_div(&x, &y, &engine(&x), &engine(&y)).unwrap();
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The divisions of the engine against CPython's `int`, an oracle independent of
+/// `dashu-int` (#300): `scripts/engine_division_fingerprints.py` divided the operands of
+/// 2 x 10^5 by 10^5, 2 x 10^6 by 10^6 and 2 x 10^7 by 10^7 decimal digits that
+/// `splitmix_limbs` gives from the seed `0x300`, the numerator of `2n` limbs and then the
+/// divisor of `n`, and printed the fingerprints of the quotients and remainders of
+/// `divmod(a, d)`, `divmod(-a, d)` and `divmod(a, s)`, `s` the low `ceil(n / 7)` limbs of
+/// `d`. Each quotient times its divisor is then divided exactly. 10^7 digits run in the job
+/// `rigor` alone.
+#[test]
+fn divisions_match_cpython() {
+    const FINGERPRINTS: [(usize, [u64; 6]); 3] = [
+        (
+            5_191,
+            [
+                0x887f_986c_03ba_5af9,
+                0x6314_cd8a_66ec_022c,
+                0x10b0_511b_979d_c416,
+                0x6c4d_52bc_c362_bd9f,
+                0x5970_f531_e378_facc,
+                0x522e_8b9c_1a89_6820,
+            ],
+        ),
+        (
+            51_906,
+            [
+                0xc110_b6e0_3c51_17fb,
+                0x1dbb_79ae_7740_4e89,
+                0xc9fa_1ea7_73c0_7910,
+                0xeff0_ae02_173f_ce39,
+                0x65fe_7b33_8ca2_1c65,
+                0xb5f3_1152_1c8e_dc05,
+            ],
+        ),
+        (
+            519_052,
+            [
+                0xd919_69da_2cea_15ef,
+                0x843e_23d4_9092_fc3b,
+                0x05a2_ee47_40d6_08fc,
+                0xa3ba_854c_8587_7d68,
+                0x4146_ed16_3111_df1c,
+                0x2fe9_9786_8abb_c854,
+            ],
+        ),
+    ];
+    for (n, want) in FINGERPRINTS {
+        if n > 100_000 && !rigorous() {
+            continue;
+        }
+        let mut state = 0x300u64;
+        let a_limbs = splitmix_limbs(&mut state, 2 * n);
+        let d_limbs = splitmix_limbs(&mut state, n);
+        let a = Integer::from_limbs_le(&a_limbs);
+        let d = Integer::from_limbs_le(&d_limbs);
+        let short = Integer::from_limbs_le(&d_limbs[..n.div_ceil(7)]);
+        let mut got = [0; 6];
+        for (i, (num, den)) in [(a.clone(), &d), (-a.clone(), &d), (a, &short)]
+            .into_iter()
+            .enumerate()
+        {
+            let (q, r) = num.divmod_floor(den).unwrap();
+            got[2 * i] = fingerprint(&q);
+            got[2 * i + 1] = fingerprint(&r);
+            let product = q.checked_mul(den).unwrap();
+            assert!(
+                product.div_exact(den).unwrap() == q,
+                "{n} limbs: exact quotient {i}"
+            );
+        }
+        assert_eq!(got, want, "{n} limbs");
+    }
 }
 
 // ---------------------------------------------------------------------------

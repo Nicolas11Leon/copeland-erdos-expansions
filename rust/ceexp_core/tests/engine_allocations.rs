@@ -71,6 +71,15 @@ fn counted<R>(f: impl FnOnce() -> R) -> (R, u64) {
 fn warm_up() {
     let shifted = Integer::ONE.checked_shl(200).unwrap();
     assert_eq!((shifted + &Integer::ONE).shr_floor(70).bit_length(), 131);
+    // A square by transforms of 32,768 points, which run on the thread pool with the
+    // `parallel` feature (#299): the pool is built at its first use, and this thread first
+    // enters it, before the counts. Its queue of jobs takes a new block every 63 jobs, so
+    // the counts hold while the tests hand the pool fewer than that.
+    let wide = Integer::from_limbs_le(&[u64::MAX; 9_000]);
+    assert_eq!(
+        wide.checked_mul(&wide).unwrap().bit_length(),
+        2 * 9_000 * 64
+    );
 }
 
 /// The allocations expected for a result: one when it needs a third limb.
@@ -251,6 +260,89 @@ fn powers_allocate_the_same_whatever_the_exponent() {
             });
             assert!(n <= most, "{base:?} ** {e}: {n} allocations");
         }
+    }
+}
+
+/// Divisions (#300) allocate only the limbs of a result that needs the heap while their
+/// quotient, remainder and work fit the buffers on the stack, 256 limbs together, as they
+/// do for every pair of numbers below `2^128`. A longer division allocates its quotient,
+/// its remainder and one work, whatever the depth of its recursion, and an exact division
+/// its quotient and one work. A debug build also checks each exact quotient by a product,
+/// which allocates as products do.
+#[test]
+fn divisions_allocate_their_results_and_one_work() {
+    warm_up();
+    let check = |product: &Integer, large: u64| {
+        if cfg!(debug_assertions) {
+            large.max(expected(product))
+        } else {
+            0
+        }
+    };
+    let small = operands();
+    for a in &small {
+        for b in small.iter().step_by(3).filter(|b| !b.is_zero()) {
+            let (_, n) = counted(|| {
+                (
+                    a.div_floor(b),
+                    a.div_ceil(b),
+                    a.div_floor_ceil(b),
+                    a.divmod_floor(b),
+                )
+            });
+            assert_eq!(n, 0, "{a:?} / {b:?}");
+            let product = a.checked_mul(b).unwrap();
+            let (quotient, n) = counted(|| product.div_exact(b).unwrap());
+            assert_eq!(&quotient, a, "{a:?} * {b:?} / {b:?}");
+            assert_eq!(n, check(&product, 0), "{a:?} * {b:?} / {b:?}");
+        }
+    }
+    let mut state = 0x300_u64;
+    let mut limbs = |n: usize| -> Integer {
+        let limbs: Vec<u64> = (0..n)
+            .map(|_| {
+                state ^= state >> 12;
+                state ^= state << 25;
+                state ^= state >> 27;
+                state.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1
+            })
+            .collect();
+        Integer::from_limbs_le(&limbs)
+    };
+    // On the stack, in each of its buffers, and without work for numerators as long as
+    // their divisor: the results alone, when they need the heap.
+    let shapes = [
+        (3, 2),
+        (4, 2),
+        (3, 3),
+        (8, 7),
+        (20, 19),
+        (40, 39),
+        (30, 1),
+        (50, 50),
+        (98, 96),
+        (120, 100),
+    ];
+    for (an, bn) in shapes {
+        let (a, b) = (limbs(an), limbs(bn));
+        let ((q, r), n) = counted(|| a.divmod_floor(&b).unwrap());
+        assert_eq!(n, expected(&q) + expected(&r), "{an} by {bn} limbs");
+    }
+    // On the heap: the schoolbook, Burnikel and Ziegler's method to a few levels, by blocks,
+    // and the exact division by halves.
+    for (an, bn) in [(300, 200), (600, 300), (1_000, 100), (2_000, 1_000)] {
+        let (a, b) = (limbs(an), limbs(bn));
+        let (_, n) = counted(|| a.divmod_floor(&b).unwrap());
+        assert_eq!(n, 3, "{an} by {bn} limbs");
+        let (_, n) = counted(|| a.div_floor(&b).unwrap());
+        assert_eq!(n, 3, "{an} by {bn} limbs, the quotient alone");
+        let product = a.checked_mul(&b).unwrap();
+        let (_, n) = counted(|| product.div_exact(&b).unwrap());
+        assert_eq!(
+            n,
+            2 + check(&product, 2),
+            "{an} + {bn} by {bn} limbs, exactly"
+        );
     }
 }
 

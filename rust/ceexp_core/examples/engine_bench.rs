@@ -1,8 +1,10 @@
 //! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296, #297, #298).
+//! `dashu-int`, operation by operation (#296, #297, #298, #299, #300).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
-//! limbs, and the powers at results from 100 to 100,000 decimal digits. A round times a
+//! limbs, and the powers at results from 100 to 100,000 decimal digits. Products and
+//! squares by number-theoretic transforms run last, from 1,950 limbs to 10^7 decimal
+//! digits. A round times a
 //! batch of each, back to back, and alternates which goes first, because the clock of a
 //! laptop drifts between rounds. A cell is the fastest round of each side; the last
 //! column is the median of the paired ratios `Int / engine`, so a ratio below 1 marks the
@@ -13,6 +15,7 @@
 //! cargo run --release -p ceexp_core --example engine_bench
 //! cargo run --release -p ceexp_core --example engine_bench -- add shl
 //! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_two_thirds mul_quarter pow
+//! cargo run --release -p ceexp_core --example engine_bench -- divrem divrem_quarter divrem_few div_exact
 //! ```
 
 use std::hint::black_box;
@@ -29,8 +32,17 @@ const PRODUCT_SIZES: [usize; 29] = [
     1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128, 160, 192, 256, 384, 520,
     1024, 2048, 4096, 5192, 16384,
 ];
+/// Operand sizes of the products and squares by transforms, in limbs, in a loop of their
+/// own: around the first sizes that take them (1,950 limbs for products, 2,300 for
+/// squares) and their crossings with Toom-3, and at 10^5, 10^6 and 10^7 decimal digits.
+const TRANSFORM_SIZES: [usize; 8] = [1_950, 2_300, 3_000, 3_300, 9_000, 5_191, 51_906, 519_052];
 /// The decimal digits of the powers.
 const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
+/// Divisor sizes of the divisions, in limbs: around the threshold of Burnikel and
+/// Ziegler's method (48 limbs) and up to 10^6 decimal digits (51,906 limbs).
+const DIVISION_SIZES: [usize; 19] = [
+    1, 2, 3, 4, 8, 16, 32, 47, 48, 64, 96, 128, 256, 512, 1024, 2048, 4096, 16384, 51_906,
+];
 /// Rounds per cell.
 const ROUNDS: usize = 15;
 /// Target duration of one batch, in seconds.
@@ -284,6 +296,73 @@ fn main() {
                     compare(|| x.checked_pow(exp), || e.checked_pow(exp)),
                 );
             }
+        }
+    }
+    // Products and squares by transforms (#299), after every other cell, so that the cells
+    // above allocate as they did before.
+    for &n in &TRANSFORM_SIZES {
+        let (a, b) = (rng.limbs(n), rng.limbs(n));
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        if wanted("mul") {
+            row(
+                "mul",
+                n,
+                compare(|| x.checked_mul(&y), || e.checked_mul(&f)),
+            );
+        }
+        if wanted("sqr") {
+            row(
+                "sqr",
+                n,
+                compare(|| x.checked_mul(&x), || e.checked_mul(&e)),
+            );
+        }
+    }
+    // Divisions (#300), after every other cell: `2n` limbs by `n`, as the telemetry's
+    // `divrem`; `n` limbs by `n / 4 + 1`, a quotient three times as long as its divisor;
+    // `n + 2` limbs by `n`, a quotient of a few limbs; and the exact division of a product
+    // of two operands of `n` limbs by one of them.
+    for &n in &DIVISION_SIZES {
+        let (a, b, c) = (rng.limbs(2 * n), rng.limbs(n), rng.limbs(n));
+        let few = rng.limbs(n + 2);
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        if wanted("divrem") {
+            row(
+                "divrem",
+                n,
+                compare(|| x.divmod_floor(&y), || e.divmod_floor(&f)),
+            );
+        }
+        if wanted("divrem_quarter") && n >= 4 {
+            let (z, g) = (
+                Int::from_limbs_le(&b[..n / 4 + 1]),
+                Integer::from_limbs_le(&b[..n / 4 + 1]),
+            );
+            let (w, h) = (Int::from_limbs_le(&a[..n]), Integer::from_limbs_le(&a[..n]));
+            row(
+                "divrem_quarter",
+                n,
+                compare(|| w.divmod_floor(&z), || h.divmod_floor(&g)),
+            );
+        }
+        if wanted("divrem_few") {
+            let (w, h) = (Int::from_limbs_le(&few), Integer::from_limbs_le(&few));
+            row(
+                "divrem_few",
+                n,
+                compare(|| w.divmod_floor(&y), || h.divmod_floor(&f)),
+            );
+        }
+        if wanted("div_exact") {
+            let (z, g) = (Int::from_limbs_le(&c), Integer::from_limbs_le(&c));
+            let (p, q) = (z.checked_mul(&y).unwrap(), g.checked_mul(&f).unwrap());
+            row(
+                "div_exact",
+                n,
+                compare(|| p.div_exact(&y), || q.div_exact(&f)),
+            );
         }
     }
     if slower.is_empty() {

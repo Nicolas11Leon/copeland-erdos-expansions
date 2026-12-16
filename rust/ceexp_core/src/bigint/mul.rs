@@ -27,15 +27,18 @@
 //! [`TOOM3_MUL_THRESHOLD`] limbs in the shorter operand, and [`TOOM3_SQR_THRESHOLD`] for
 //! squares, Toom-Cook in three parts takes over (the module `toom`): five products of about
 //! a third of the size, `toom33`, or four when the longer operand has from 1.5 to 2 times
-//! as many limbs, `toom32`. A product whose shorter operand has at most `ceil(n / 2)` limbs
-//! runs by blocks of that length. Each product takes one scratch slice of
-//! [`mul_scratch_len`] or [`sqr_scratch_len`] limbs, which the recursion divides among its
-//! levels: nothing is allocated inside it.
+//! as many limbs, `toom32`. Larger products go by number-theoretic transforms (the module
+//! `ntt`), where `ntt::faster` finds them faster: the transforms cost the same throughout
+//! a band of sizes that takes the same number of points, a power of 2, so the crossing with
+//! Toom-3 falls at a different place in each band. A product whose shorter operand has at
+//! most `ceil(n / 2)` limbs runs by blocks of that length. Each product takes one scratch
+//! slice of [`mul_scratch_len`] or [`sqr_scratch_len`] limbs, which the recursion divides
+//! among its levels: nothing is allocated inside it.
 
 use core::cmp::Ordering;
 
 use super::raw::{decrement, increment};
-use super::toom;
+use super::{ntt, toom};
 
 /// From this many limbs in the shorter operand on, a product runs Karatsuba's method.
 pub(super) const KARATSUBA_MUL_THRESHOLD: usize = 32;
@@ -64,6 +67,9 @@ pub(super) fn mul_scratch_len(an: usize, bn: usize) -> usize {
         // `vm1`, then the three products, of which `v0` and `vm1` are the largest.
         let h = an.div_ceil(2);
         2 * h + mul_scratch_len(h, h)
+    } else if ntt::possible(an + bn, false) {
+        // Whichever method `ntt::faster` chooses, which may depend on the threads.
+        toom_scratch_len(an).max(ntt::mul_scratch_len(an, bn))
     } else {
         toom_scratch_len(an)
     }
@@ -86,6 +92,8 @@ pub(super) fn sqr_scratch_len(n: usize) -> usize {
     } else if n < TOOM3_SQR_THRESHOLD {
         let h = n.div_ceil(2);
         2 * h + sqr_scratch_len(h)
+    } else if ntt::possible(2 * n, true) {
+        toom_sqr_scratch_len(n).max(ntt::sqr_scratch_len(n))
     } else {
         toom_sqr_scratch_len(n)
     }
@@ -110,6 +118,8 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
         by_blocks(rp, ap, bp, scratch);
     } else if bn < TOOM3_MUL_THRESHOLD {
         karatsuba(rp, ap, bp, scratch);
+    } else if ntt::faster(an, bn, false) {
+        ntt::mul(rp, ap, bp, scratch);
     } else if bn > 2 * an.div_ceil(3) {
         toom::toom33(rp, ap, bp, scratch);
     } else {
@@ -172,6 +182,10 @@ pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
     }
     if n < KARATSUBA_SQR_THRESHOLD {
         ceexp_asm::sqr_basecase(rp, ap);
+        return;
+    }
+    if n >= TOOM3_SQR_THRESHOLD && ntt::faster(n, n, true) {
+        ntt::sqr(rp, ap, scratch);
         return;
     }
     if n >= TOOM3_SQR_THRESHOLD {
@@ -311,6 +325,7 @@ mod tests {
         KARATSUBA_MUL_THRESHOLD, KARATSUBA_SQR_THRESHOLD, TOOM3_MUL_THRESHOLD, TOOM3_SQR_THRESHOLD,
         mul, mul_dword_in, mul_dwords, mul_scratch_len, sqr, sqr_scratch_len,
     };
+    use crate::bigint::ntt::FIRST_SUM;
 
     /// A generator of limbs, so that the tests need no dependency.
     struct SplitMix64(u64);
@@ -408,13 +423,61 @@ mod tests {
             }
         }
         // About twice the operand below the thresholds of Toom-3, as the halving recursion
-        // needs, and four times above, as the recursion in thirds does: `8k + 8` limbs at
-        // each level, and a third of that below.
+        // needs; four times below the transforms, as the recursion in thirds does (`8k + 8`
+        // limbs at each level, and a third of that below); and `9N` limbs for a product by
+        // transforms of `N` points, `6N` for a square, from the first sums that may take
+        // them, `FIRST_SUM`.
         let (m, q) = (TOOM3_MUL_THRESHOLD - 1, TOOM3_SQR_THRESHOLD - 1);
         assert!(mul_scratch_len(m, m) <= 2 * m + 64);
         assert!(sqr_scratch_len(q) <= 2 * q + 64);
-        assert!(mul_scratch_len(4000, 4000) <= 4 * 4000);
-        assert!(sqr_scratch_len(4000) <= 4 * 4000);
+        let (a, b) = (FIRST_SUM[0].div_ceil(2), FIRST_SUM[0] / 2);
+        let below = mul_scratch_len(a, b - 1);
+        assert!(below <= 4 * a + 64, "{below}");
+        let points = (FIRST_SUM[0] - 1).next_power_of_two();
+        assert_eq!(mul_scratch_len(a, b), 9 * points);
+        let q = FIRST_SUM[1].div_ceil(2);
+        let below = sqr_scratch_len(q - 1);
+        assert!(below <= 4 * q + 64, "{below}");
+        assert_eq!(sqr_scratch_len(q), 6 * (2 * q - 1).next_power_of_two());
+    }
+
+    #[test]
+    fn scratch_lengths_grow_across_the_transforms() {
+        // The test above stops short of the transforms: lengths around the first ones that
+        // may take them, around twice the first, where products go by blocks, around the
+        // crossings, and where `N` doubles.
+        let mut lengths = Vec::new();
+        let (first, first_square) = (FIRST_SUM[0] / 2, FIRST_SUM[1] / 2);
+        for base in [
+            first,
+            first_square,
+            2 * first - 1,
+            3 * first,
+            2_049,
+            3_000,
+            3_300,
+            4_097,
+            5_150,
+            5_350,
+            8_193,
+            8_600,
+            9_000,
+            16_385,
+        ] {
+            lengths.extend(base - 3..=base + 3);
+        }
+        lengths.sort_unstable();
+        lengths.dedup();
+        for &an in &lengths {
+            assert!(sqr_scratch_len(an) >= sqr_scratch_len(an - 1), "sqr {an}");
+            for &bn in lengths.iter().filter(|&&bn| bn <= an) {
+                let need = mul_scratch_len(an, bn);
+                assert!(need <= mul_scratch_len(an, an), "{an} x {bn}");
+                if an > bn {
+                    assert!(need >= mul_scratch_len(an - 1, bn), "{an} x {bn}");
+                }
+            }
+        }
     }
 
     #[test]
