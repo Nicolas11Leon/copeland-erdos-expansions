@@ -43,6 +43,12 @@ const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
 const DIVISION_SIZES: [usize; 19] = [
     1, 2, 3, 4, 8, 16, 32, 47, 48, 64, 96, 128, 256, 512, 1024, 2048, 4096, 16384, 51_906,
 ];
+/// Sizes of the gcds, roots and modular powers, in limbs: through the base cases of the
+/// roots (1 to 5 limbs) and the threshold of the half-gcd (400 limbs), and up to a square
+/// root of 10^6 decimal digits (51,906 limbs), the only cell at that size.
+const ROOT_SIZES: [usize; 15] = [
+    1, 2, 3, 4, 5, 8, 16, 32, 64, 128, 400, 1024, 4096, 16384, 51_906,
+];
 /// Rounds per cell.
 const ROUNDS: usize = 15;
 /// Target duration of one batch, in seconds.
@@ -363,6 +369,56 @@ fn main() {
                 n,
                 compare(|| p.div_exact(&y), || q.div_exact(&f)),
             );
+        }
+    }
+    // gcds, roots and modular powers (#301), after every other cell: the gcd of two operands
+    // of `n` limbs, and of two with a common factor of `n / 4 + 1` limbs; the square root of
+    // `2n` limbs and the cube root of `3n`, roots of `n`; and up to 64 limbs, `pow_mod` with a
+    // base, an exponent and a modulus of `n` limbs, the modulus odd and then even.
+    for &n in &ROOT_SIZES {
+        let (a, b, c) = (rng.limbs(n), rng.limbs(n), rng.limbs(n / 4 + 1));
+        let (square, cube) = (rng.limbs(2 * n), rng.limbs(3 * n));
+        let (base, exponent, mut modulus) = (rng.limbs(n), rng.limbs(n), rng.limbs(n));
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        let small = n <= ROOT_SIZES[ROOT_SIZES.len() - 2];
+        if wanted("gcd") && small {
+            row("gcd", n, compare(|| x.gcd(&y), || e.gcd(&f)));
+        }
+        if wanted("gcd_common") && small {
+            let (z, g) = (Int::from_limbs_le(&c), Integer::from_limbs_le(&c));
+            let (p, q) = (x.checked_mul(&z).unwrap(), e.checked_mul(&g).unwrap());
+            let (r, t) = (y.checked_mul(&z).unwrap(), f.checked_mul(&g).unwrap());
+            row("gcd_common", n, compare(|| p.gcd(&r), || q.gcd(&t)));
+        }
+        if wanted("isqrt") {
+            let (z, g) = (Int::from_limbs_le(&square), Integer::from_limbs_le(&square));
+            row("isqrt", n, compare(|| z.isqrt(), || g.isqrt()));
+        }
+        if wanted("iroot3") && small {
+            let (z, g) = (Int::from_limbs_le(&cube), Integer::from_limbs_le(&cube));
+            row(
+                "iroot3",
+                n,
+                compare(|| z.iroot_floor(3), || g.iroot_floor(3)),
+            );
+        }
+        if n <= 64 {
+            let (z, g) = (Int::from_limbs_le(&base), Integer::from_limbs_le(&base));
+            let (w, h) = (
+                Int::from_limbs_le(&exponent),
+                Integer::from_limbs_le(&exponent),
+            );
+            for (name, low) in [("pow_mod", 1), ("pow_mod_even", 0)] {
+                if wanted(name) {
+                    modulus[0] = modulus[0] & !1 | low;
+                    let (m, k) = (
+                        Int::from_limbs_le(&modulus),
+                        Integer::from_limbs_le(&modulus),
+                    );
+                    row(name, n, compare(|| z.pow_mod(&w, &m), || g.pow_mod(&h, &k)));
+                }
+            }
         }
     }
     if slower.is_empty() {
