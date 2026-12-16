@@ -142,7 +142,7 @@ const POW_SMALL_END: u64 = 1 << 16;
 
 /// `base^n mod n` for `n >= 1`, as Python's `pow(base, n, n)` (zero for `n = 1`).
 ///
-/// A modulus below `POW_SMALL_END` takes [`small_pow`]. Above, write `n = 2^v m` with
+/// A modulus below `POW_SMALL_END` takes `small_pow`. Above, write `n = 2^v m` with
 /// `m` odd. An odd modulus (`v = 0`) takes Montgomery powering. An even one is split by
 /// the Chinese remainder theorem. Modulo `2^v` the power is 0 for an even base
 /// (`n >= v` factors of 2) and 1 for an odd one (`2^v` divides `n`, a multiple of the

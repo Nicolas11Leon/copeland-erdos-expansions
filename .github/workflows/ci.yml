@@ -256,8 +256,8 @@ jobs:
     # The AVX-512 IFMA and SHA-NI versions of ceexp_asm (ADR-0012), which no runner is sure
     # to have, run on Intel's Software Development Emulator: an Ice Lake server (AVX-512
     # IFMA, SHA-NI) and a Sapphire Rapids. The download is checked against the SHA-512 that
-    # Intel publishes for the package. scripts/sde_run.sh retries only the start-up failures
-    # of Pin, which happen before the program runs.
+    # Intel publishes for the package. scripts/sde_run.sh keeps the memory of Pin apart from
+    # the program's, and retries only the failures of Pin to place a mapping.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
