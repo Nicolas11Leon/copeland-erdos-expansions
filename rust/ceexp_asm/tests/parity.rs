@@ -1,0 +1,593 @@
+//! Every version of every kernel against the scalar mirror (#292, ADR-0012).
+//!
+//! For each level that the CPU and the build have ([`dispatch::kernels_for`]), each
+//! kernel of the level's table must return the bits of the function of the same name in
+//! `ceexp_asm::scalar`, on random limbs biased towards the values that make carries and
+//! borrows ripple, and on lengths around the unrolling of the assembly loops. The CI runs
+//! these tests at each level of `CEEXP_ASM_MODE`, on CPUs emulated by QEMU and by Intel
+//! SDE, and under Miri without the feature `asm`.
+//!
+//! The environment variable `PROPTEST_CASES` replaces the number of cases of every
+//! property; a deep run is
+//!
+//! ```text
+//! PROPTEST_CASES=100000 cargo test -p ceexp_asm --release --test parity
+//! ```
+
+use ceexp_asm::dispatch::{self, Kernels, Level};
+use ceexp_asm::scalar;
+use proptest::prelude::*;
+
+/// `cases` cases per property (a few under Miri), or `PROPTEST_CASES` when it is set.
+/// Failing cases are reported, not written to disk.
+fn config(cases: u32) -> ProptestConfig {
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(if cfg!(miri) { 4 } else { cases });
+    ProptestConfig {
+        cases,
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    }
+}
+
+/// The tables of the levels that this CPU and this build have, from the lowest.
+fn tables() -> Vec<&'static Kernels> {
+    let tables: Vec<_> = Level::ALL
+        .into_iter()
+        .filter_map(dispatch::kernels_for)
+        .collect();
+    assert_eq!(tables[0].level(), Level::Scalar);
+    tables
+}
+
+/// A limb, often one of the values that make carries and borrows ripple.
+fn limb() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        3 => any::<u64>(),
+        1 => Just(0u64),
+        1 => Just(u64::MAX),
+        1 => Just(1u64),
+        1 => Just(u64::MAX - 1),
+        1 => (0u32..64).prop_map(|k| 1u64 << k),
+        1 => (0u32..64).prop_map(|k| u64::MAX >> k),
+    ]
+}
+
+/// A length: short ones, which the assembly loops handle in their tails, and some around
+/// multiples of their unrolling. Under Miri, which interprets the scalar mirror only (it
+/// cannot run inline assembly), short ones suffice and keep the job short.
+fn length() -> BoxedStrategy<usize> {
+    if cfg!(miri) {
+        return (0usize..=9).boxed();
+    }
+    prop_oneof![
+        3 => 0usize..=17,
+        1 => 0usize..=70,
+        1 => prop::sample::select(vec![31usize, 32, 33, 63, 64, 65, 127, 128, 129, 512]),
+    ]
+    .boxed()
+}
+
+/// The length of an operand of a product: short ones, which the rows take in their tails,
+/// and longer ones up to the 128 limbs of the basecase and a little beyond.
+fn product_length() -> BoxedStrategy<usize> {
+    if cfg!(miri) {
+        return (0usize..=5).boxed();
+    }
+    prop_oneof![3 => 0usize..=17, 1 => 0usize..=136].boxed()
+}
+
+/// Two numbers of independent lengths.
+fn operands() -> impl Strategy<Value = (Vec<u64>, Vec<u64>)> {
+    (product_length(), product_length()).prop_flat_map(|(n, m)| {
+        (
+            prop::collection::vec(limb(), n),
+            prop::collection::vec(limb(), m),
+        )
+    })
+}
+
+/// Two numbers of the same length.
+fn pair() -> impl Strategy<Value = (Vec<u64>, Vec<u64>)> {
+    length().prop_flat_map(|n| {
+        (
+            prop::collection::vec(limb(), n),
+            prop::collection::vec(limb(), n),
+        )
+    })
+}
+
+/// Runs `kernel` of every table on copies of the same inputs, and compares each result,
+/// and the output slice, with those of the scalar mirror.
+fn agree<T: PartialEq + std::fmt::Debug>(
+    name: &str,
+    out: &[u64],
+    scalar: impl Fn(&mut [u64]) -> T,
+    kernel: impl Fn(&Kernels, &mut [u64]) -> T,
+) -> Result<(), TestCaseError> {
+    let mut want_out = out.to_vec();
+    let want = scalar(&mut want_out);
+    for table in tables() {
+        let mut got_out = out.to_vec();
+        let got = kernel(table, &mut got_out);
+        prop_assert_eq!(
+            (&got, &got_out),
+            (&want, &want_out),
+            "{} at level {:?}",
+            name,
+            table.level()
+        );
+    }
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn add_and_sub_agree_with_the_scalar_mirror((a, b) in pair()) {
+        let zero = vec![0u64; a.len()];
+        agree("add_n", &zero, |r| scalar::add_n(r, &a, &b), |k, r| k.add_n(r, &a, &b))?;
+        agree("sub_n", &zero, |r| scalar::sub_n(r, &a, &b), |k, r| k.sub_n(r, &a, &b))?;
+        agree("add_n_in", &a, |r| scalar::add_n_in(r, &b), |k, r| k.add_n_in(r, &b))?;
+        agree("sub_n_in", &a, |r| scalar::sub_n_in(r, &b), |k, r| k.sub_n_in(r, &b))?;
+    }
+
+    #[test]
+    fn products_by_a_limb_agree_with_the_scalar_mirror((a, r) in pair(), b in limb()) {
+        let zero = vec![0u64; a.len()];
+        agree("mul_1", &zero, |o| scalar::mul_1(o, &a, b), |k, o| k.mul_1(o, &a, b))?;
+        agree("mul_1_in", &a, |o| scalar::mul_1_in(o, b), |k, o| k.mul_1_in(o, b))?;
+        agree("addmul_1", &r, |o| scalar::addmul_1(o, &a, b), |k, o| k.addmul_1(o, &a, b))?;
+        agree("submul_1", &r, |o| scalar::submul_1(o, &a, b), |k, o| k.submul_1(o, &a, b))?;
+    }
+}
+
+proptest! {
+    #![proptest_config(config(128))]
+
+    #[test]
+    fn basecase_products_agree_with_the_scalar_mirror((a, b) in operands(), fill in limb()) {
+        // The result starts as garbage, which every version must overwrite.
+        let out = vec![fill; a.len() + b.len()];
+        agree(
+            "mul_basecase",
+            &out,
+            |r| scalar::mul_basecase(r, &a, &b),
+            |k, r| k.mul_basecase(r, &a, &b),
+        )?;
+        let out = vec![fill; 2 * a.len()];
+        agree(
+            "sqr_basecase",
+            &out,
+            |r| scalar::sqr_basecase(r, &a),
+            |k, r| k.sqr_basecase(r, &a),
+        )?;
+        // b, cut or padded to 2n limbs, as the number to double.
+        let mut r = b.clone();
+        r.resize(2 * a.len(), fill);
+        agree(
+            "sqr_diag_addlsh1",
+            &r,
+            |r| scalar::sqr_diag_addlsh1(r, &a),
+            |k, r| k.sqr_diag_addlsh1(r, &a),
+        )?;
+    }
+}
+
+/// A divisor of `divrem_1`: often one at an edge of the normalization, or one whose top
+/// bit is at a random place (#295).
+fn divisor() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        2 => any::<u64>().prop_map(|d| d.max(1)),
+        1 => prop::sample::select(vec![
+            1u64,
+            2,
+            3,
+            1 << 63,
+            u64::MAX,
+            10_000_000_000_000_000_000,
+            1_000_000_000_000_000_000,
+        ]),
+        1 => (0u32..64).prop_map(|k| 1u64 << k),
+        1 => (0u32..64).prop_map(|k| u64::MAX >> k),
+        1 => (1u32..=64, any::<u64>()).prop_map(|(bits, x)| (x >> (64 - bits)) | 1 << (bits - 1)),
+    ]
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn shifts_and_divisions_agree_with_the_scalar_mirror(
+        (a, r) in pair(),
+        shift in 1u32..64,
+        d in divisor(),
+    ) {
+        // The outputs start as garbage, which every version must overwrite.
+        agree("shl_bits", &r, |o| scalar::shl_bits(o, &a, shift), |k, o| k.shl_bits(o, &a, shift))?;
+        agree("shr_bits", &r, |o| scalar::shr_bits(o, &a, shift), |k, o| k.shr_bits(o, &a, shift))?;
+        agree("divrem_1", &r, |o| scalar::divrem_1(o, &a, d), |k, o| k.divrem_1(o, &a, d))?;
+        agree("divexact_by3", &r, |o| scalar::divexact_by3(o, &a), |k, o| k.divexact_by3(o, &a))?;
+        // A multiple of 3, three times a number below 2^(64 n - 2): every version returns
+        // 0 and the number.
+        let mut third = a.clone();
+        if let Some(top) = third.last_mut() {
+            *top >>= 2;
+        }
+        let mut multiple = vec![0; a.len()];
+        prop_assert_eq!(scalar::mul_1(&mut multiple, &third, 3), 0);
+        for table in tables() {
+            let mut q = r.clone();
+            prop_assert_eq!(table.divexact_by3(&mut q, &multiple), 0, "level {:?}", table.level());
+            prop_assert_eq!(&q, &third, "level {:?}", table.level());
+        }
+    }
+}
+
+/// Every shift and the divisors at the edges, on every length up to 70 limbs, with the
+/// operand and the result at each of the eight offsets of a limb from a 64-byte boundary
+/// (#295). Miri takes a few lengths and shifts.
+#[test]
+fn shifts_and_divisions_agree_at_every_length_and_offset() {
+    let (max, shifts): (usize, Vec<u32>) = if cfg!(miri) {
+        (4, vec![1, 63])
+    } else {
+        (70, (1..64).collect())
+    };
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut limb = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        match seed % 8 {
+            0 => 0,
+            1 | 2 => u64::MAX,
+            _ => seed,
+        }
+    };
+    let tables = tables();
+    for n in 0..=max {
+        let a: Vec<u64> = (0..n).map(|_| limb()).collect();
+        let garbage: Vec<u64> = (0..n).map(|_| limb()).collect();
+        let (abuf, astart) = at_offset(&a, n % 8);
+        let a = &abuf[astart..astart + n];
+        let check = |name: &str,
+                     offset: usize,
+                     scalar: &dyn Fn(&mut [u64]) -> u64,
+                     kernel: &dyn Fn(&Kernels, &mut [u64]) -> u64| {
+            let mut want = garbage.clone();
+            let want_out = scalar(&mut want);
+            for table in &tables {
+                let (mut got, start) = at_offset(&garbage, offset);
+                let got_out = kernel(table, &mut got[start..start + n]);
+                assert_eq!(
+                    (got_out, &got[start..start + n]),
+                    (want_out, &want[..]),
+                    "{name}, {n} limbs, at level {:?}",
+                    table.level()
+                );
+            }
+        };
+        for &shift in &shifts {
+            let offset = (n + shift as usize) % 8;
+            check(
+                "shl_bits",
+                offset,
+                &|r| scalar::shl_bits(r, a, shift),
+                &|t, r| t.shl_bits(r, a, shift),
+            );
+            check(
+                "shr_bits",
+                offset,
+                &|r| scalar::shr_bits(r, a, shift),
+                &|t, r| t.shr_bits(r, a, shift),
+            );
+        }
+        for d in [
+            1,
+            2,
+            3,
+            7,
+            1 << 32,
+            1 << 63,
+            (1 << 63) + 1,
+            u64::MAX,
+            u64::MAX >> 1,
+        ] {
+            check(
+                "divrem_1",
+                (n + 3) % 8,
+                &|r| scalar::divrem_1(r, a, d),
+                &|t, r| t.divrem_1(r, a, d),
+            );
+        }
+        check(
+            "divexact_by3",
+            (n + 5) % 8,
+            &|r| scalar::divexact_by3(r, a),
+            &|t, r| t.divexact_by3(r, a),
+        );
+    }
+}
+
+/// The largest operands, all ones, by the largest divisors, and the quotients of exact
+/// divisions by 3 whose every limb borrows.
+#[test]
+fn extreme_divisions() {
+    let lengths: &[usize] = if cfg!(miri) {
+        &[1, 2, 3]
+    } else {
+        &[1, 2, 3, 4, 5, 7, 8, 9, 16, 17, 64, 65, 512]
+    };
+    for &n in lengths {
+        let ones = vec![u64::MAX; n];
+        let mut top = vec![0u64; n];
+        top[n - 1] = 1 << 63;
+        for a in [&ones, &top] {
+            for d in [1, 3, 1 << 63, u64::MAX, u64::MAX - 1, u64::MAX >> 1] {
+                let mut want = vec![0; n];
+                let rem = scalar::divrem_1(&mut want, a, d);
+                for table in tables() {
+                    let mut got = vec![7; n];
+                    assert_eq!(table.divrem_1(&mut got, a, d), rem);
+                    assert_eq!(
+                        got,
+                        want,
+                        "divrem_1 by {d:#x}, {n} limbs, at level {:?}",
+                        table.level()
+                    );
+                }
+            }
+        }
+        // 2^(64 n) - 1 is a multiple of 3, whose quotient has every limb (2^64 - 1) / 3.
+        for table in tables() {
+            let mut q = vec![7; n];
+            assert_eq!(table.divexact_by3(&mut q, &ones), 0);
+            assert!(
+                q.iter().all(|&l| l == u64::MAX / 3),
+                "level {:?}",
+                table.level()
+            );
+        }
+    }
+}
+
+#[test]
+fn extreme_operands_at_the_lengths_of_the_unrolled_loops() {
+    let lengths: &[usize] = if cfg!(miri) {
+        &[0, 1, 2, 3, 4, 5, 8]
+    } else {
+        // Every remainder after the loops of eight limbs, with none, one and more
+        // iterations before it, and the loops of four.
+        &[
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 23, 24, 25, 31, 64, 65,
+            512,
+        ]
+    };
+    for &n in lengths {
+        let ones = vec![u64::MAX; n];
+        let zero = vec![0u64; n];
+        let mut one = zero.clone();
+        if let Some(first) = one.first_mut() {
+            *first = 1;
+        }
+        for (a, b) in [(&ones, &one), (&zero, &one), (&ones, &ones), (&zero, &ones)] {
+            for k in [0, 1, u64::MAX] {
+                let run = || -> Result<(), TestCaseError> {
+                    agree(
+                        "add_n",
+                        &zero,
+                        |r| scalar::add_n(r, a, b),
+                        |t, r| t.add_n(r, a, b),
+                    )?;
+                    agree(
+                        "add_n_in",
+                        a,
+                        |r| scalar::add_n_in(r, b),
+                        |t, r| t.add_n_in(r, b),
+                    )?;
+                    agree(
+                        "sub_n",
+                        &zero,
+                        |r| scalar::sub_n(r, a, b),
+                        |t, r| t.sub_n(r, a, b),
+                    )?;
+                    agree(
+                        "sub_n_in",
+                        a,
+                        |r| scalar::sub_n_in(r, b),
+                        |t, r| t.sub_n_in(r, b),
+                    )?;
+                    agree(
+                        "mul_1",
+                        &zero,
+                        |r| scalar::mul_1(r, a, k),
+                        |t, r| t.mul_1(r, a, k),
+                    )?;
+                    agree(
+                        "mul_1_in",
+                        a,
+                        |r| scalar::mul_1_in(r, k),
+                        |t, r| t.mul_1_in(r, k),
+                    )?;
+                    agree(
+                        "addmul_1",
+                        b,
+                        |r| scalar::addmul_1(r, a, k),
+                        |t, r| t.addmul_1(r, a, k),
+                    )?;
+                    agree(
+                        "submul_1",
+                        b,
+                        |r| scalar::submul_1(r, a, k),
+                        |t, r| t.submul_1(r, a, k),
+                    )
+                };
+                if let Err(error) = run() {
+                    panic!("n = {n}, k = {k:#x}: {error}");
+                }
+            }
+        }
+    }
+}
+
+/// A buffer whose limbs from `start` on begin `offset` limbs past a 64-byte boundary.
+fn at_offset(limbs: &[u64], offset: usize) -> (Vec<u64>, usize) {
+    let mut buffer = vec![0u64; limbs.len() + 16];
+    let misalign = (buffer.as_ptr() as usize / 8) % 8;
+    let start = (8 - misalign + offset) % 8;
+    buffer[start..start + limbs.len()].copy_from_slice(limbs);
+    (buffer, start)
+}
+
+/// Every product of 1 to 128 limbs by 1 to 128 limbs, and every square and diagonal step
+/// of 1 to 128 limbs, at every level, on operands and results at each of the eight
+/// offsets of a limb from a 64-byte boundary (#294). A debug build stops at 40 limbs, and
+/// Miri at 4.
+#[test]
+fn basecase_products_agree_at_every_size() {
+    let max = if cfg!(miri) {
+        4
+    } else if cfg!(debug_assertions) {
+        40
+    } else {
+        128
+    };
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut limb = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        match seed % 8 {
+            0 => 0,
+            1 | 2 => u64::MAX,
+            _ => seed,
+        }
+    };
+    let tables = tables();
+    let mut fresh = |len: usize| -> Vec<u64> { (0..len).map(|_| limb()).collect() };
+    for n in 1..=max {
+        let a = fresh(n);
+        let (abuf, astart) = at_offset(&a, n % 8);
+        let a = &abuf[astart..astart + n];
+        for m in 1..=max {
+            let b = fresh(m);
+            let (bbuf, bstart) = at_offset(&b, (3 * m + n) % 8);
+            let b = &bbuf[bstart..bstart + m];
+            let garbage = fresh(n + m);
+            let mut want = garbage.clone();
+            scalar::mul_basecase(&mut want, a, b);
+            for table in &tables {
+                let (mut got, start) = at_offset(&garbage, (n + 5 * m) % 8);
+                table.mul_basecase(&mut got[start..start + n + m], a, b);
+                assert_eq!(
+                    &got[start..start + n + m],
+                    &want[..],
+                    "mul_basecase, {n} by {m} limbs, at level {:?}",
+                    table.level()
+                );
+            }
+        }
+        let garbage = fresh(2 * n);
+        let mut want = garbage.clone();
+        scalar::sqr_basecase(&mut want, a);
+        let mut want_diag = garbage.clone();
+        let want_carry = scalar::sqr_diag_addlsh1(&mut want_diag, a);
+        for table in &tables {
+            let (mut got, start) = at_offset(&garbage, (7 * n + 1) % 8);
+            table.sqr_basecase(&mut got[start..start + 2 * n], a);
+            assert_eq!(
+                &got[start..start + 2 * n],
+                &want[..],
+                "sqr_basecase, {n} limbs, at level {:?}",
+                table.level()
+            );
+            let (mut got, start) = at_offset(&garbage, (5 * n + 3) % 8);
+            let carry = table.sqr_diag_addlsh1(&mut got[start..start + 2 * n], a);
+            assert_eq!(
+                (carry, &got[start..start + 2 * n]),
+                (want_carry, &want_diag[..]),
+                "sqr_diag_addlsh1, {n} limbs, at level {:?}",
+                table.level()
+            );
+        }
+    }
+}
+
+/// The products whose every row and every doubling carries: all ones by all ones, and
+/// by zero and one, at the lengths around the unrolling of the rows.
+#[test]
+fn extreme_products() {
+    let lengths: &[usize] = if cfg!(miri) {
+        &[1, 2, 3, 5]
+    } else {
+        &[
+            1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 16, 17, 31, 32, 33, 64, 127, 128,
+        ]
+    };
+    for &n in lengths {
+        let ones = vec![u64::MAX; n];
+        for &m in lengths {
+            let mut one = vec![0u64; m];
+            one[0] = 1;
+            for b in [vec![u64::MAX; m], vec![0u64; m], one] {
+                let mut want = vec![0; n + m];
+                scalar::mul_basecase(&mut want, &ones, &b);
+                for table in tables() {
+                    let mut got = vec![7; n + m];
+                    table.mul_basecase(&mut got, &ones, &b);
+                    assert_eq!(
+                        got,
+                        want,
+                        "mul_basecase, {n} by {m}, at level {:?}",
+                        table.level()
+                    );
+                    table.mul_basecase(&mut got, &b, &ones);
+                    assert_eq!(
+                        got,
+                        want,
+                        "mul_basecase, {m} by {n}, at level {:?}",
+                        table.level()
+                    );
+                }
+            }
+        }
+        let mut want = vec![0; 2 * n];
+        scalar::sqr_basecase(&mut want, &ones);
+        let mut diag = vec![u64::MAX; 2 * n];
+        let carry = scalar::sqr_diag_addlsh1(&mut diag, &ones);
+        assert_eq!(carry, 2);
+        for table in tables() {
+            let mut got = vec![7; 2 * n];
+            table.sqr_basecase(&mut got, &ones);
+            assert_eq!(got, want, "sqr_basecase, {n}, at level {:?}", table.level());
+            let mut got = vec![u64::MAX; 2 * n];
+            assert_eq!(table.sqr_diag_addlsh1(&mut got, &ones), carry);
+            assert_eq!(
+                got,
+                diag,
+                "sqr_diag_addlsh1, {n}, at level {:?}",
+                table.level()
+            );
+        }
+    }
+}
+
+#[test]
+fn the_level_in_use_is_the_one_the_variable_allows() {
+    let max = dispatch::max_level();
+    let level = dispatch::level();
+    assert!(level <= max);
+    match std::env::var(dispatch::MODE_VARIABLE) {
+        Ok(value) if !value.trim().eq_ignore_ascii_case("auto") => {
+            let cap = Level::from_name(&value)
+                .unwrap_or_else(|| panic!("{}={value:?} names no level", dispatch::MODE_VARIABLE));
+            assert_eq!(level, cap.min(max));
+        }
+        _ => assert_eq!(level, max),
+    }
+    assert_eq!(ceexp_asm::kernels().level(), level);
+}

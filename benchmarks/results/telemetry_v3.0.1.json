@@ -1,0 +1,408 @@
+{
+  "schema": 1,
+  "environment": {
+    "date": "2026-12-15T03:41:48+00:00",
+    "commit": "c698c2bd8249",
+    "python": "3.12.3",
+    "implementation": "CPython",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "cpu_count": 8,
+    "ceexp_core": "3.0.1",
+    "gmpy2": "2.3.2"
+  },
+  "runs": 3,
+  "public": {
+    "zeta_interval": {
+      "times": [
+        1.9676621920007165,
+        0.9371800279986928,
+        1.0038752319960622
+      ],
+      "sha256": "8b556b78cd3bd7b0ea3d97f4fbce8544339356ccb4126323a28f2e3aa3d90731"
+    },
+    "rad_window": {
+      "times": [
+        0.5176613590010675,
+        0.6465128739946522,
+        0.627358705001825
+      ],
+      "sha256": "c5d403f62dc4bf0e5136623466523b6b9520f73433135cd83182ae5a94b4cd2f"
+    },
+    "modular_thermometer": {
+      "times": [
+        0.34561280100024305,
+        0.3317806369959726,
+        0.36673058599990327
+      ],
+      "sha256": "83b5564e8309914149af2387bcc4f2c596d5e2d1916bd92db8ef69c27ba25d8e"
+    },
+    "primes_up_to": {
+      "times": [
+        0.31877450500178384,
+        0.37431821299833246,
+        0.3450977820029948
+      ],
+      "sha256": "c3504733c5e25fc12bc208ba48cac61d0e25411104a25447959d7f412ad168cd"
+    },
+    "pi_interval": {
+      "times": [
+        0.42718835300183855,
+        0.40565565100405365,
+        0.42510354000114603
+      ],
+      "sha256": "05808c181f7a9a668d58080f76121ac0eb6e56923c0cc9d7f1e268e16e2d2542"
+    },
+    "certify_cf_ce100k": {
+      "times": [
+        0.22042818100453587,
+        0.2115300820005359,
+        0.20409178800036898
+      ],
+      "sha256": "3a6e60a71f8ef5b2616fec84054ac8306841a4ecb2524afa27c22f7c60365267"
+    },
+    "power_residue_window": {
+      "times": [
+        0.08461870999599341,
+        0.08655803299916442,
+        0.08374618800007738
+      ],
+      "sha256": "4c6bcfa0a66b97040b38c9fa5c1042f93d22bb0ba3112425c39de82f8add493b"
+    }
+  },
+  "rust": {
+    "schema": 1,
+    "ceexp_core": "3.0.1",
+    "target": "x86_64-linux",
+    "parallel": true,
+    "threads": 8,
+    "cpu_features": [
+      "bmi2",
+      "adx",
+      "avx2"
+    ],
+    "points": [
+      {
+        "group": "int",
+        "name": "conv",
+        "size": 1000,
+        "seconds": 1.2e-07,
+        "reps": 524109,
+        "fingerprint": "b141420001ea8d88"
+      },
+      {
+        "group": "int",
+        "name": "mul",
+        "size": 1000,
+        "seconds": 2.258e-06,
+        "reps": 17981,
+        "fingerprint": "4a479d8e908f1071"
+      },
+      {
+        "group": "int",
+        "name": "sqr",
+        "size": 1000,
+        "seconds": 1.4e-06,
+        "reps": 94840,
+        "fingerprint": "98e8d393962e314e"
+      },
+      {
+        "group": "int",
+        "name": "divrem",
+        "size": 1000,
+        "seconds": 4.774e-06,
+        "reps": 37988,
+        "fingerprint": "f27aa41d9e3f1c0b"
+      },
+      {
+        "group": "int",
+        "name": "gcd",
+        "size": 1000,
+        "seconds": 3.1472e-05,
+        "reps": 6950,
+        "fingerprint": "d6b5707bf4b8d9c4"
+      },
+      {
+        "group": "int",
+        "name": "isqrt",
+        "size": 1000,
+        "seconds": 3.073e-06,
+        "reps": 19220,
+        "fingerprint": "e4cd0db86bc9889c"
+      },
+      {
+        "group": "int",
+        "name": "from_dec",
+        "size": 1000,
+        "seconds": 2.573e-06,
+        "reps": 56255,
+        "fingerprint": "5f9997980511786c"
+      },
+      {
+        "group": "int",
+        "name": "to_dec",
+        "size": 1000,
+        "seconds": 8.573e-06,
+        "reps": 10366,
+        "fingerprint": "52e96fa8d8d28117"
+      },
+      {
+        "group": "int",
+        "name": "conv",
+        "size": 10000,
+        "seconds": 7.91e-07,
+        "reps": 246062,
+        "fingerprint": "8f6f616d3c9bd6ee"
+      },
+      {
+        "group": "int",
+        "name": "mul",
+        "size": 10000,
+        "seconds": 0.000104301,
+        "reps": 1600,
+        "fingerprint": "920fc72b0e13a31e"
+      },
+      {
+        "group": "int",
+        "name": "sqr",
+        "size": 10000,
+        "seconds": 6.3327e-05,
+        "reps": 3605,
+        "fingerprint": "718f53e0e372c493"
+      },
+      {
+        "group": "int",
+        "name": "divrem",
+        "size": 10000,
+        "seconds": 0.000199313,
+        "reps": 917,
+        "fingerprint": "20bbd9398dd7fba9"
+      },
+      {
+        "group": "int",
+        "name": "gcd",
+        "size": 10000,
+        "seconds": 0.001010999,
+        "reps": 246,
+        "fingerprint": "d6bd707bf4c0ab72"
+      },
+      {
+        "group": "int",
+        "name": "isqrt",
+        "size": 10000,
+        "seconds": 0.000120949,
+        "reps": 1792,
+        "fingerprint": "441ebeed604873e6"
+      },
+      {
+        "group": "int",
+        "name": "from_dec",
+        "size": 10000,
+        "seconds": 0.000137883,
+        "reps": 1755,
+        "fingerprint": "04155efa65ff9d20"
+      },
+      {
+        "group": "int",
+        "name": "to_dec",
+        "size": 10000,
+        "seconds": 0.000263545,
+        "reps": 902,
+        "fingerprint": "d33342d0740008bc"
+      },
+      {
+        "group": "int",
+        "name": "conv",
+        "size": 100000,
+        "seconds": 7.228e-06,
+        "reps": 15226,
+        "fingerprint": "54da62138ad0411f"
+      },
+      {
+        "group": "int",
+        "name": "mul",
+        "size": 100000,
+        "seconds": 0.003967512,
+        "reps": 50,
+        "fingerprint": "5d557f5b122c7537"
+      },
+      {
+        "group": "int",
+        "name": "sqr",
+        "size": 100000,
+        "seconds": 0.002416612,
+        "reps": 90,
+        "fingerprint": "8fc1c341db398760"
+      },
+      {
+        "group": "int",
+        "name": "divrem",
+        "size": 100000,
+        "seconds": 0.006799495,
+        "reps": 36,
+        "fingerprint": "ad840ac83a055149"
+      },
+      {
+        "group": "int",
+        "name": "gcd",
+        "size": 100000,
+        "seconds": 0.046721931,
+        "reps": 5,
+        "fingerprint": "d6b5707bf4b8d9c4"
+      },
+      {
+        "group": "int",
+        "name": "isqrt",
+        "size": 100000,
+        "seconds": 0.004978663,
+        "reps": 47,
+        "fingerprint": "0ef1571f851455ec"
+      },
+      {
+        "group": "int",
+        "name": "from_dec",
+        "size": 100000,
+        "seconds": 0.004951963,
+        "reps": 52,
+        "fingerprint": "2c37db942ff12bb1"
+      },
+      {
+        "group": "int",
+        "name": "to_dec",
+        "size": 100000,
+        "seconds": 0.008116602,
+        "reps": 27,
+        "fingerprint": "6087f2fcb93a5fc5"
+      },
+      {
+        "group": "int",
+        "name": "conv",
+        "size": 1000000,
+        "seconds": 7.8955e-05,
+        "reps": 2698,
+        "fingerprint": "13523df4f6faa88b"
+      },
+      {
+        "group": "int",
+        "name": "mul",
+        "size": 1000000,
+        "seconds": 0.06846547,
+        "reps": 3,
+        "fingerprint": "77ead131747a5157"
+      },
+      {
+        "group": "int",
+        "name": "sqr",
+        "size": 1000000,
+        "seconds": 0.041369629,
+        "reps": 5,
+        "fingerprint": "e532a143741abf80"
+      },
+      {
+        "group": "int",
+        "name": "divrem",
+        "size": 1000000,
+        "seconds": 0.211992053,
+        "reps": 1,
+        "fingerprint": "888beea9183ae9db"
+      },
+      {
+        "group": "int",
+        "name": "gcd",
+        "size": 1000000,
+        "seconds": 4.210253643,
+        "reps": 1,
+        "fingerprint": "d6b5707bf4b8d9c4"
+      },
+      {
+        "group": "int",
+        "name": "isqrt",
+        "size": 1000000,
+        "seconds": 0.148249616,
+        "reps": 1,
+        "fingerprint": "78f0412e9b1c24e4"
+      },
+      {
+        "group": "int",
+        "name": "from_dec",
+        "size": 1000000,
+        "seconds": 0.126316133,
+        "reps": 1,
+        "fingerprint": "ef01c16a6bf5f5fc"
+      },
+      {
+        "group": "int",
+        "name": "to_dec",
+        "size": 1000000,
+        "seconds": 0.267614143,
+        "reps": 1,
+        "fingerprint": "8f96fe2485b45893"
+      },
+      {
+        "group": "kernel",
+        "name": "zeta_em_cold",
+        "size": 3000,
+        "seconds": 2.010965579,
+        "reps": 1,
+        "fingerprint": "7615a59d461aea49"
+      },
+      {
+        "group": "kernel",
+        "name": "zeta_em_warm",
+        "size": 3000,
+        "seconds": 0.947468889,
+        "reps": 1,
+        "fingerprint": "7615a59d461aea49"
+      },
+      {
+        "group": "kernel",
+        "name": "rad_batch",
+        "size": 2000000,
+        "seconds": 0.538156901,
+        "reps": 1,
+        "fingerprint": "c54c406b8e481321"
+      },
+      {
+        "group": "kernel",
+        "name": "modular_thermometer",
+        "size": 200000,
+        "seconds": 0.32680566,
+        "reps": 1,
+        "fingerprint": "fa120a92c9cece09"
+      },
+      {
+        "group": "kernel",
+        "name": "primes_up_to",
+        "size": 100000000,
+        "seconds": 0.147750195,
+        "reps": 1,
+        "fingerprint": "fbfb65f130306c51"
+      },
+      {
+        "group": "kernel",
+        "name": "pi_interval",
+        "size": 1000000,
+        "seconds": 0.431116803,
+        "reps": 1,
+        "fingerprint": "006f9f77c0856c1c"
+      },
+      {
+        "group": "kernel",
+        "name": "certify_rec_cf",
+        "size": 100000,
+        "seconds": 0.076067779,
+        "reps": 3,
+        "fingerprint": "6f582fd3ff81b4a9"
+      },
+      {
+        "group": "kernel",
+        "name": "power_residue_batch",
+        "size": 500000,
+        "seconds": 0.078410413,
+        "reps": 3,
+        "fingerprint": "8593c1fd58ab885d"
+      }
+    ]
+  }
+}

@@ -102,7 +102,7 @@ impl PrimeStream {
         if coprime_to == Some(0) {
             return Err(BAD_ARGUMENT);
         }
-        // A bounded stream sieves segments no longer than its range, as `primes_up_to`.
+        // A bounded stream sieves segments about as long as its range, as `primes_up_to`.
         let primes = match limit {
             Some(limit) => {
                 let odd = usize::try_from(limit.saturating_sub(1) / 2).unwrap_or(usize::MAX);
