@@ -31,8 +31,13 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 - **Corpus de 17 manuscritos (`P1`–`P17`):** indexados en [`papers/INDEX.yaml`](../../papers/INDEX.yaml), con sus 16 suites de verificación pasando en `3.0.1`.
 
 ### En ejecución AHORA MISMO (`v4.0.0`)
-- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`) — Épicas `E0`, `E0.5` (victorias algorítmicas en Rust seguro), `E1` (ASM multi-limb), `E2`–`E3` (`BigInt` 100 % propio y retiro de `dashu-int`), `E4` (hotspots), `E5` (rigor Miri/Fuzz/QEMU y release PyPI `4.0.0`).
-- **PRs abiertos en `qa`:** `#316` (`A0.1`), `#317` (`A0.2`), `#318` (este índice + horizonte `v4→v8+`), `#319` (`A0.3`).
+- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`)
+- **Ya mergeado en `qa` (`d72d1e1`, PRs `#316`–`#317`, `#319`–`#329`):**
+  - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
+  - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
+  - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE) y `aarch64` (`#293`, `#294`, `#295`).
+  - **E2 parcial (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`, ya `1.52×–1.63×` sobre `dashu-int` hasta 16,384 limbs).
+- **Siguiente bloque pendiente en `v4.0.0`:** **`A2.4` (`#299`, NTT)** $\to$ **E3 (`#287`: `#300`–`#303`, división/Half-GCD/raíces/radix y retiro de `dashu-int`)** $\to$ **E4 (`#288`)** $\to$ **E5 (`#289`, rigor y release PyPI `4.0.0`)**.
 
 ---
 
