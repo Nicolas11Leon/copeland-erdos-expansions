@@ -322,18 +322,48 @@ pub fn shr_bits(rp: &mut [u64], ap: &[u64], shift: u32) -> u64 {
     high
 }
 
+/// `floor((2^19 - 3 2^8) / d9)` for the `d9` of 9 bits, `2^8 <= d9 < 2^9`, at `d9 - 2^8`:
+/// the reciprocal of the top 9 bits of a normalized limb to 11 bits, where [`invert_limb`]
+/// starts.
+const RECIPROCAL_TABLE: [u16; 256] = {
+    let mut table = [0; 256];
+    let mut i = 0;
+    while i < 256 {
+        table[i] = (((1 << 19) - 3 * (1 << 8)) / (256 + i)) as u16;
+        i += 1;
+    }
+    table
+};
+
 /// The reciprocal of a normalized limb `d`, one whose top bit is set, in the division by
 /// an invariant limb of Möller and Granlund (#295): `floor((2^128 - 1) / d) - 2^64`, which
 /// lies below `2^64`.
+///
+/// It is their algorithm 3 (*Improved division by invariant integers*, IEEE Transactions
+/// on Computers 60(2), 2011), which divides nothing: the reciprocal of the top 9 bits of
+/// `d` from a table, to 11 bits; two steps of Newton's iteration on the top 40 bits, to
+/// 21 and 34 bits; a third on all of `d`, to 64 bits less one unit at most; and a last
+/// correction by the product `(2^64 + v + 1) d`. A division of 128 bits by 64, which the
+/// definition takes, costs several times as much on x86_64, and runs a software routine
+/// on aarch64.
 ///
 /// # Panics
 ///
 /// If the top bit of `d` is clear.
 pub fn invert_limb(d: u64) -> u64 {
     assert!(d >> 63 == 1, "invert_limb: {d:#x} is not normalized");
-    // `2^63 <= d < 2^64` puts the quotient in `(2^64, 2^65)`: the cast drops its bit 64,
-    // which subtracts `2^64`.
-    (u128::MAX / u128::from(d)) as u64
+    let d0 = d & 1;
+    let d40 = (d >> 24) + 1;
+    let d63 = (d >> 1) + d0;
+    let v0 = u64::from(RECIPROCAL_TABLE[(d >> 55) as usize - 256]);
+    let v1 = (v0 << 11) - ((v0 * v0 * d40) >> 40) - 1;
+    let v2 = (v1 << 13) + ((v1 * ((1 << 60) - v1 * d40)) >> 47);
+    // `e = 2^96 - v2 d63 + floor(v2 / 2) d0`, which lies in `[0, 2^64)`, modulo `2^64`.
+    let e = ((v2 >> 1) & 0u64.wrapping_sub(d0)).wrapping_sub(v2.wrapping_mul(d63));
+    let v3 = (v2 << 31).wrapping_add(((u128::from(v2) * u128::from(e)) >> 65) as u64);
+    // `v3 - floor((v3 + 2^64 + 1) d / 2^64)` modulo `2^64`, with `(v3 + 1) d < 2^128`.
+    let high = (((u128::from(v3) + 1) * u128::from(d)) >> 64) as u64;
+    v3.wrapping_sub(high).wrapping_sub(d)
 }
 
 /// `qp = floor(ap / d)`, where the two slices have the same length and `d >= 1`; returns
@@ -805,6 +835,31 @@ mod tests {
             assert_eq!(p[2], 0, "d = {d:#x}");
             let low = u128::from(p[0]) | u128::from(p[1]) << 64;
             assert!(u128::MAX - low < u128::from(d), "d = {d:#x}");
+        }
+    }
+
+    #[test]
+    fn the_reciprocal_matches_a_division_at_every_entry_of_its_table() {
+        // The definition, by a division of two limbs by one whose quotient fits in a limb.
+        let divided = |d: u64| ((u128::from(!d) << 64 | u128::from(MAX)) / u128::from(d)) as u64;
+        let mut rng = Limbs(8);
+        let draws = if cfg!(miri) { 1 } else { 4_096 };
+        for top in 256u64..512 {
+            // The ends of the entry, and of the top 40 bits that the iteration reads.
+            let low = top << 55;
+            let high = low | ((1 << 55) - 1);
+            let mut ds = vec![
+                low,
+                low + 1,
+                high - 1,
+                high,
+                low | ((1 << 24) - 1),
+                low | 1 << 24,
+            ];
+            ds.extend((0..draws).map(|_| low | rng.next() >> 9));
+            for d in ds {
+                assert_eq!(invert_limb(d), divided(d), "d = {d:#x}");
+            }
         }
     }
 

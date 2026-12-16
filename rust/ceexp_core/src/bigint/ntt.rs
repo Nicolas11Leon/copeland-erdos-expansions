@@ -124,7 +124,7 @@ const fn pow_mod(mut a: u64, mut e: u64, p: u64) -> u64 {
 
 /// `p^-1 mod 2^64`, for odd `p`, by Newton's iteration: `p` is its own inverse modulo
 /// `2^3`, and each step doubles the bits.
-const fn inverse_mod_2_64(p: u64) -> u64 {
+pub(super) const fn inverse_mod_2_64(p: u64) -> u64 {
     let mut inverse = p;
     let mut step = 0;
     while step < 5 {

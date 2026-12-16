@@ -1,5 +1,5 @@
 //! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296, #297, #298, #299).
+//! `dashu-int`, operation by operation (#296, #297, #298, #299, #300).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
 //! limbs, and the powers at results from 100 to 100,000 decimal digits. Products and
@@ -15,6 +15,7 @@
 //! cargo run --release -p ceexp_core --example engine_bench
 //! cargo run --release -p ceexp_core --example engine_bench -- add shl
 //! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_two_thirds mul_quarter pow
+//! cargo run --release -p ceexp_core --example engine_bench -- divrem divrem_quarter divrem_few div_exact
 //! ```
 
 use std::hint::black_box;
@@ -37,6 +38,11 @@ const PRODUCT_SIZES: [usize; 29] = [
 const TRANSFORM_SIZES: [usize; 8] = [1_950, 2_300, 3_000, 3_300, 9_000, 5_191, 51_906, 519_052];
 /// The decimal digits of the powers.
 const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
+/// Divisor sizes of the divisions, in limbs: around the threshold of Burnikel and
+/// Ziegler's method (48 limbs) and up to 10^6 decimal digits (51,906 limbs).
+const DIVISION_SIZES: [usize; 19] = [
+    1, 2, 3, 4, 8, 16, 32, 47, 48, 64, 96, 128, 256, 512, 1024, 2048, 4096, 16384, 51_906,
+];
 /// Rounds per cell.
 const ROUNDS: usize = 15;
 /// Target duration of one batch, in seconds.
@@ -310,6 +316,52 @@ fn main() {
                 "sqr",
                 n,
                 compare(|| x.checked_mul(&x), || e.checked_mul(&e)),
+            );
+        }
+    }
+    // Divisions (#300), after every other cell: `2n` limbs by `n`, as the telemetry's
+    // `divrem`; `n` limbs by `n / 4 + 1`, a quotient three times as long as its divisor;
+    // `n + 2` limbs by `n`, a quotient of a few limbs; and the exact division of a product
+    // of two operands of `n` limbs by one of them.
+    for &n in &DIVISION_SIZES {
+        let (a, b, c) = (rng.limbs(2 * n), rng.limbs(n), rng.limbs(n));
+        let few = rng.limbs(n + 2);
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        if wanted("divrem") {
+            row(
+                "divrem",
+                n,
+                compare(|| x.divmod_floor(&y), || e.divmod_floor(&f)),
+            );
+        }
+        if wanted("divrem_quarter") && n >= 4 {
+            let (z, g) = (
+                Int::from_limbs_le(&b[..n / 4 + 1]),
+                Integer::from_limbs_le(&b[..n / 4 + 1]),
+            );
+            let (w, h) = (Int::from_limbs_le(&a[..n]), Integer::from_limbs_le(&a[..n]));
+            row(
+                "divrem_quarter",
+                n,
+                compare(|| w.divmod_floor(&z), || h.divmod_floor(&g)),
+            );
+        }
+        if wanted("divrem_few") {
+            let (w, h) = (Int::from_limbs_le(&few), Integer::from_limbs_le(&few));
+            row(
+                "divrem_few",
+                n,
+                compare(|| w.divmod_floor(&y), || h.divmod_floor(&f)),
+            );
+        }
+        if wanted("div_exact") {
+            let (z, g) = (Int::from_limbs_le(&c), Integer::from_limbs_le(&c));
+            let (p, q) = (z.checked_mul(&y).unwrap(), g.checked_mul(&f).unwrap());
+            row(
+                "div_exact",
+                n,
+                compare(|| p.div_exact(&y), || q.div_exact(&f)),
             );
         }
     }

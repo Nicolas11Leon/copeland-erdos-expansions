@@ -28,6 +28,7 @@ use dashu_int::{IBig, Sign, UBig};
 
 use crate::KernelError;
 
+mod div;
 mod mul;
 mod ntt;
 mod toom;

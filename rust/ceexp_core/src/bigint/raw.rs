@@ -28,7 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
-use super::{MAX_BITS, mul};
+use super::{MAX_BITS, div, mul};
 use crate::KernelError;
 
 /// How an operation reserves the limbs of its result.
@@ -1208,6 +1208,213 @@ fn pow_of_limbs<'a>(
         }
     }
     Ok((n, in_y))
+}
+
+// ---------------------------------------------------------------------------
+// Division (#300)
+// ---------------------------------------------------------------------------
+
+/// Up to this many limbs together, the quotient, the remainder and the work of a division
+/// live in one buffer on the stack; up to [`STACK_DIVISION_LARGE`], and then up to
+/// [`STACK_DIVISION_HUGE`], in larger ones. Past that, each takes a vector of its own, and
+/// the vectors of the quotient and of the remainder become the results. Zeroing a larger
+/// buffer costs less than the allocations it saves, but more than the division of a few
+/// limbs that a smaller one serves.
+const STACK_DIVISION: usize = 32;
+/// See [`STACK_DIVISION`].
+const STACK_DIVISION_LARGE: usize = 256;
+/// See [`STACK_DIVISION`].
+const STACK_DIVISION_HUGE: usize = 512;
+
+/// `len` zero limbs, for the work of a division: the operations that use it return no
+/// `Result`, and a failed allocation ends the process, as [`Aborting`] does.
+fn zeros(len: usize) -> Vec<u64> {
+    vec![0; len]
+}
+
+/// [`div_magnitudes`] in `buffer`, which holds the quotient, the remainder and the work.
+fn div_in(
+    buffer: &mut [u64],
+    a: &[u64],
+    d: &[u64],
+    work: usize,
+    remainder: bool,
+) -> (SmallLimbs, Option<SmallLimbs>, bool) {
+    let (q, rest) = buffer.split_at_mut(a.len() - d.len() + 1);
+    let (r, rest) = rest.split_at_mut(d.len());
+    div::div_qr(q, r, a, d, &mut rest[..work]);
+    let exact = r.iter().all(|&limb| limb == 0);
+    let rest = remainder.then(|| done(SmallLimbs::from_slice::<Aborting>(r)));
+    (done(SmallLimbs::from_slice::<Aborting>(q)), rest, exact)
+}
+
+/// The magnitudes of `trunc(a / d)` and `a mod d`, for magnitudes `a` and `d >= 1` without
+/// trailing zero limbs, the remainder only when `remainder`; and whether `d` divides `a`.
+fn div_magnitudes(a: &[u64], d: &[u64], remainder: bool) -> (SmallLimbs, Option<SmallLimbs>, bool) {
+    debug_assert!(!d.is_empty());
+    if cmp_limbs(a, d) == Ordering::Less {
+        let rest = remainder.then(|| done(SmallLimbs::from_slice::<Aborting>(a)));
+        return (SmallLimbs::inline(0), rest, a.is_empty());
+    }
+    let (nn, dn) = (a.len(), d.len());
+    let (qn, wn) = (nn - dn + 1, div::div_qr_work_len(nn, d));
+    let total = qn + dn + wn;
+    if total <= STACK_DIVISION {
+        return div_in(&mut [0; STACK_DIVISION], a, d, wn, remainder);
+    }
+    if total <= STACK_DIVISION_LARGE {
+        return div_in(&mut [0; STACK_DIVISION_LARGE], a, d, wn, remainder);
+    }
+    if total <= STACK_DIVISION_HUGE {
+        return div_in(&mut [0; STACK_DIVISION_HUGE], a, d, wn, remainder);
+    }
+    let (mut q, mut r, mut work) = (zeros(qn), zeros(dn), zeros(wn));
+    div::div_qr(&mut q, &mut r, a, d, &mut work);
+    let exact = r.iter().all(|&limb| limb == 0);
+    let rest = remainder.then(|| SmallLimbs::from_vec(r));
+    (SmallLimbs::from_vec(q), rest, exact)
+}
+
+/// The magnitude of `a / d`, for magnitudes `a >= d >= 1` without trailing zero limbs, `d`
+/// dividing `a`, in buffers as [`div_magnitudes`] takes them.
+fn div_exact_magnitudes(a: &[u64], d: &[u64]) -> SmallLimbs {
+    let (qn, wn) = (a.len() - d.len() + 1, div::div_exact_work_len(a, d));
+    let exact_in = |buffer: &mut [u64]| {
+        let (q, work) = buffer.split_at_mut(qn);
+        div::div_exact(q, a, d, &mut work[..wn]);
+        done(SmallLimbs::from_slice::<Aborting>(q))
+    };
+    if qn + wn <= STACK_DIVISION {
+        return exact_in(&mut [0; STACK_DIVISION]);
+    }
+    if qn + wn <= STACK_DIVISION_LARGE {
+        return exact_in(&mut [0; STACK_DIVISION_LARGE]);
+    }
+    let (mut q, mut work) = (zeros(qn), zeros(wn));
+    div::div_exact(&mut q, a, d, &mut work);
+    SmallLimbs::from_vec(q)
+}
+
+impl Integer {
+    /// The magnitudes of `trunc(self / d)` and of the remainder, when `remainder`, for
+    /// `d != 0`; and whether `d` divides `self`.
+    fn divide(&self, d: &Integer, remainder: bool) -> (SmallLimbs, Option<SmallLimbs>, bool) {
+        if let (Some(x), Some(y)) = (self.small(), d.small()) {
+            let q = x / y;
+            let r = x - q * y;
+            return (
+                SmallLimbs::inline(q),
+                remainder.then(|| SmallLimbs::inline(r)),
+                r == 0,
+            );
+        }
+        div_magnitudes(self.limbs(), d.limbs(), remainder)
+    }
+
+    /// `|d| - r`, for the magnitude `r` of a remainder by `d`, `0 < r < |d|`.
+    fn complement(d: &Integer, r: &SmallLimbs) -> SmallLimbs {
+        let r: &[u64] = match r {
+            Inline(x) => trimmed(x),
+            Heap(limbs) => limbs,
+        };
+        let (_, len) = compare(d.limbs(), r);
+        done(sub_magnitudes::<Aborting>(d.limbs(), r, len))
+    }
+
+    /// `floor(self / d)`, as Python's `self // d`. `None` when `d == 0`.
+    pub fn div_floor(&self, d: &Integer) -> Option<Integer> {
+        if d.is_zero() {
+            return None;
+        }
+        let (q, _, exact) = self.divide(d, false);
+        let negative = self.is_negative() != d.is_negative();
+        // A negative quotient that is not exact rounds away from zero.
+        let q = if negative && !exact {
+            done(q.incremented::<Aborting>())
+        } else {
+            q
+        };
+        Some(Integer::new(negative, q))
+    }
+
+    /// `ceil(self / d)`, as Python's `-((-self) // d)`. `None` when `d == 0`.
+    pub fn div_ceil(&self, d: &Integer) -> Option<Integer> {
+        if d.is_zero() {
+            return None;
+        }
+        let (q, _, exact) = self.divide(d, false);
+        let negative = self.is_negative() != d.is_negative();
+        // A positive quotient that is not exact rounds away from zero.
+        let q = if !negative && !exact {
+            done(q.incremented::<Aborting>())
+        } else {
+            q
+        };
+        Some(Integer::new(negative, q))
+    }
+
+    /// `(floor(self / d), ceil(self / d))` from a single division. `None` when `d == 0`.
+    pub fn div_floor_ceil(&self, d: &Integer) -> Option<(Integer, Integer)> {
+        if d.is_zero() {
+            return None;
+        }
+        let (q, _, exact) = self.divide(d, false);
+        let negative = self.is_negative() != d.is_negative();
+        let q = Integer::new(negative, q);
+        if exact {
+            return Some((q.clone(), q));
+        }
+        // The two differ by one: the truncated quotient is the ceiling of a negative
+        // quotient and the floor of a positive one.
+        Some(if negative {
+            (q.clone() - Integer::ONE, q)
+        } else {
+            (q.clone(), q + Integer::ONE)
+        })
+    }
+
+    /// `(self // d, self % d)`, as Python's `divmod(self, d)`: the remainder has the sign
+    /// of `d`. `None` when `d == 0`.
+    pub fn divmod_floor(&self, d: &Integer) -> Option<(Integer, Integer)> {
+        if d.is_zero() {
+            return None;
+        }
+        let (q, r, exact) = self.divide(d, true);
+        let r = r.unwrap_or(SmallLimbs::inline(0));
+        let negative = self.is_negative() != d.is_negative();
+        if negative && !exact {
+            // `self = -(q + 1) d + (d - r)`, in the signs of `d`.
+            let q = done(q.incremented::<Aborting>());
+            let r = Integer::complement(d, &r);
+            return Some((Integer::new(true, q), Integer::new(d.is_negative(), r)));
+        }
+        Some((Integer::new(negative, q), Integer::new(d.is_negative(), r)))
+    }
+
+    /// `self / d` when `d` divides `self`. `None` when `d == 0`. When `d` does not divide
+    /// `self`, the result has no meaning, as `Int`'s says nothing of it either; a debug
+    /// build checks the division.
+    pub fn div_exact(&self, d: &Integer) -> Option<Integer> {
+        if d.is_zero() {
+            return None;
+        }
+        let negative = self.is_negative() != d.is_negative();
+        let q = if let (Some(x), Some(y)) = (self.small(), d.small()) {
+            Integer::from_small(negative, x / y)
+        } else {
+            let (a, b) = (self.limbs(), d.limbs());
+            if a.len() < b.len() {
+                Integer::ZERO
+            } else {
+                Integer::new(negative, div_exact_magnitudes(a, b))
+            }
+        };
+        debug_assert!(
+            q.checked_mul(d).ok().as_ref() == Some(self),
+            "div_exact on a non-multiple"
+        );
+        Some(q)
+    }
 }
 
 impl Ord for Integer {
