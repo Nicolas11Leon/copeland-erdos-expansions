@@ -178,6 +178,18 @@ Línea inaugural prevista para estrenar el motor propio de `v4.0.0` + frontera P
   1. **Fase 1 (Exploración masiva):** usar estadísticos robustos frente a colas pesadas (media geométrica / $\ln a_k$, cuantiles, entropía empírica, test KS — nunca promedios aritméticos crudos sobre CF/Lüroth) y corrección por comparaciones múltiples (Bonferroni / FDR) según el total $M$ de celdas evaluadas.
   2. **Fase 2 (Confirmación fuera de muestra a $10\times$–$100\times$):** extender únicamente las anomalías sobrevivientes a un orden de magnitud superior. Descartar inmediatamente lo que derive o se diluya; promover a demostración algebraica, detección de relaciones (PSLQ) y envío a OEIS las cifras o subsucesiones que se estabilicen.
 
+### 6.6 Potencias Perfectas ($g(n) \ge 2$) y Matriz Prima–Prima $M_{i,j} = p_i^{p_j}$
+- **Clasificación por multiplicidad de raíces enteras exactas:** Para $n = \prod p_i^{e_i}$, sea $g(n) = \gcd(e_1, \dots, e_r)$. El número de raíces enteras no triviales ($k \ge 2$) de $n$ es $d(g(n)) - 1$:
+  - **Ceros de la función ($g(n) = 1$, sin raíces enteras puras):** todos los primos ($2, 3, 5, 7, 11, \dots$) y los compuestos libres de potencias perfectas (como $6, 10, 21$).
+  - **Potencias perfectas (`OEIS A001597`, $g(n) \ge 2$):** $4, 8, 9, 16, 25, 27, 32, 36, 49, 64, \dots$, donde $g(16) = 4$ tiene 2 raíces exactas ($\sqrt{16}=4, \sqrt[4]{16}=2$) y $g(64) = 6$ tiene 3 ($\sqrt{64}=8, \sqrt[3]{64}=4, \sqrt[6]{64}=2$). Coinciden exactamente con los ceros de acarreo de `root_chains` y satisfacen la identidad exacta de Goldbach–Euler $\sum_{n \in \text{A001597},\, n \ge 4} (n - 1)^{-1} = 1$.
+  - **Contraste a probar:** `A001597` estratificada por $g(n)$ vs. primos y compuestos con $g(n) = 1$ bajo expansiones, `root_chains` y $f_b$.
+- **Matriz prima–prima $M_{i,j} = p_i^{p_j}$ y triángulo superior ($p_j \ge p_i$, diagonal = $p_n^{p_n}$):**
+  - **Fila $p_i = 2$ (`OEIS A034785`:** $4, 8, 32, 128, 2048, \dots$**):** números de Mersenne $+ 1$; bajo $f_b(2^{p_j})$ colapsa exactamente a $1$ (si $b$ es impar) o $0$ (si $b$ es par).
+  - **Estabilidad $p_i$-ádica exacta en cada fila impar ($p_i \nmid b$):** por §6.2,
+    $$f_b(p_i^{p_{j+1}}) \equiv f_b(p_i^{p_j}) \equiv \omega_{p_i}(b) \pmod{p_i^{p_j}}$$
+    de modo que cada fila $i$ revela progresivamente los dígitos base-$p_i$ de un único irracional/raíz de la unidad $p_i$-ádica (p. ej. para $p_i = 5, b = 2$, $f_2(5^2)=7=12_5$, $f_2(5^3)=57=212_5$, revelando $\sqrt{-1} \in \mathbb{Z}_5$).
+  - **Constantes características de primos por fila:** $\Theta_{p_i} = \sum_{q \in \mathbb{P}} p_i^{-q}$ (para $p_i = 2$, constante prima binaria `OEIS A051006`, irracional probada) y sus colas triangulares $\sum_{q \ge p_i} p_i^{-q}$, además de potencias $2^x$ con $x \in D_k^{(b)}$ ($2^{c/b^k}$ algebraicos en $(1, 2)$).
+
 ---
 
 ## 7. Frontera Computable de Constantes Incomputables ($\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver*)
