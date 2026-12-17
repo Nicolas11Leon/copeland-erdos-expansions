@@ -317,43 +317,75 @@ fn pow_2v_u128(base: &[u64], exp: &[u64], v: usize) -> Vec<u64> {
     trimmed(vec![acc as u64, (acc >> 64) as u64])
 }
 
-/// The low `len` limbs of `a b`, its bits from `bits` up cleared: `a b mod 2^bits` for
-/// `len = ceil(bits / 64)`. An empty operand is 0.
+/// `x mod 2^bits`, in at most `ceil(bits / 64)` limbs: the limbs from there on dropped, and
+/// the bits from `bits` up cleared in the last one kept.
+fn cut(mut x: Vec<u64>, bits: usize) -> Vec<u64> {
+    let len = bits.div_ceil(64);
+    if x.len() >= len {
+        x.truncate(len);
+        if bits % 64 != 0 {
+            x[len - 1] &= (1 << (bits % 64)) - 1;
+        }
+    }
+    x
+}
+
+/// `a b mod 2^bits`, in at most `ceil(bits / 64)` limbs. An empty operand is 0.
 fn mul_low(a: &[u64], b: &[u64], bits: usize) -> Vec<u64> {
     let len = bits.div_ceil(64);
     let (a, b) = (&a[..a.len().min(len)], &b[..b.len().min(len)]);
     if a.is_empty() || b.is_empty() {
         // `mul` takes operands of one limb or more.
-        return vec![0; len];
+        return Vec::new();
     }
     let mut out = vec![0u64; a.len() + b.len()];
     let (long, short) = if a.len() >= b.len() { (a, b) } else { (b, a) };
     let mut scratch = vec![0u64; mul::mul_scratch_len(long.len(), short.len())];
     mul::mul(&mut out, long, short, &mut scratch);
-    out.resize(len, 0);
-    if bits % 64 != 0 {
-        out[len - 1] &= (1 << (bits % 64)) - 1;
-    }
-    out
+    cut(out, bits)
 }
 
-/// `base^exp mod 2^v`, for `v >= 1`, `base` and `exp` not empty: square and multiply from
-/// the top bit, with products cut to `v` bits.
+/// `a^2 mod 2^bits`, as [`mul_low`] computes `a a`, with the methods of the square.
+fn sqr_low(a: &[u64], bits: usize) -> Vec<u64> {
+    let a = &a[..a.len().min(bits.div_ceil(64))];
+    if a.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![0u64; 2 * a.len()];
+    let mut scratch = vec![0u64; mul::sqr_scratch_len(a.len())];
+    mul::sqr(&mut out, a, &mut scratch);
+    cut(out, bits)
+}
+
+/// `base^exp mod 2^v`, in at most `ceil(v / 64)` limbs, for `v >= 1`, `base` and `exp`
+/// without zero limbs at the top and not empty: square and multiply from the top bit, with
+/// products cut to `v` bits.
 pub(super) fn pow_2v(base: &[u64], exp: &[u64], v: usize) -> Vec<u64> {
+    // `base = 2^z b'` with `b'` odd: `2^(z exp)` divides the power, which is then 0 modulo
+    // `2^v` once `z exp >= v`. An exponent of two limbs or more is above any `v`.
+    let z = base
+        .iter()
+        .position(|&limb| limb != 0)
+        .map_or(0, |i| 64 * i + base[i].trailing_zeros() as usize);
+    if z > 0 && (exp.len() > 1 || z as u128 * u128::from(exp[0]) >= v as u128) {
+        return Vec::new();
+    }
     if v <= 128 {
         return pow_2v_u128(base, exp, v);
     }
-    let mut low = mul_low(base, &[1], v);
+    // The base modulo `2^(64 ceil(v / 64))`, without zero limbs at the top, which neither
+    // the products by it nor the first squares then take. It is not empty: `z < v`.
+    let low = &base[..base.len().min(v.div_ceil(64))];
+    let low = &low[..low.iter().rposition(|&limb| limb != 0).map_or(0, |i| i + 1)];
     let bits = 64 * exp.len() - exp[exp.len() - 1].leading_zeros() as usize;
-    let mut acc = low.clone();
+    let mut acc = low.to_vec();
     for i in (0..bits - 1).rev() {
-        acc = mul_low(&acc, &acc, v);
+        acc = sqr_low(&acc, v);
         if bit(exp, i) == 1 {
-            acc = mul_low(&acc, &low, v);
+            acc = mul_low(&acc, low, v);
         }
     }
-    low.clear();
-    acc
+    cut(acc, v)
 }
 
 /// `m^-1 mod 2^v`, for odd `m`: from the inverse modulo `B`, each step of Newton's
