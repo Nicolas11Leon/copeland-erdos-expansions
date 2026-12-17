@@ -899,7 +899,11 @@ mod tests {
 
     /// `x` as an exact fraction `(n, d)`, `d` a power of 10.
     fn as_fraction(x: &Dec) -> (Int, Int) {
-        let coef = if x.neg { -x.coef.clone() } else { x.coef.clone() };
+        let coef = if x.neg {
+            -x.coef.clone()
+        } else {
+            x.coef.clone()
+        };
         let ten = Int::from(10i64);
         let scale = ten.checked_pow(x.exp.unsigned_abs()).unwrap();
         if x.exp >= 0 {
