@@ -51,6 +51,16 @@ pub(crate) fn check_divisor(kernel: &str, d: u64) {
     assert!(d != 0, "{kernel}: division by zero");
 }
 
+/// Panics unless `digits` holds [`DECIMAL_CHUNK_DIGITS`] bytes for each of the `values`.
+#[inline]
+#[track_caller]
+pub(crate) fn check_chunks_len(kernel: &str, values: usize, digits: usize) {
+    assert!(
+        values.checked_mul(DECIMAL_CHUNK_DIGITS) == Some(digits),
+        "{kernel}: {digits} digits do not make {values} chunks of {DECIMAL_CHUNK_DIGITS}"
+    );
+}
+
 /// Panics unless `half >= 1`, `len` points make whole blocks of `2 half`, and `roots`
 /// holds two limbs for each block.
 #[inline]
@@ -680,6 +690,98 @@ pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
             }
         }
     }
+}
+
+/// Decimal digits per chunk of [`decimal_chunks`]: `10^19 < 2^64`, the most that one limb
+/// holds whole.
+pub const DECIMAL_CHUNK_DIGITS: usize = 19;
+
+/// `10^8`, the place of the second word of eight digits of a chunk.
+pub(crate) const TEN_8: u64 = 100_000_000;
+
+/// `10^16`, the place of the top three digits of a chunk.
+pub(crate) const TEN_16: u64 = 10_000_000_000_000_000;
+
+/// `values[i] = ` the value of the [`DECIMAL_CHUNK_DIGITS`] ASCII decimal digits
+/// `digits[19 i .. 19 i + 19]`, the most significant first, where `digits` holds 19 bytes
+/// for each value (#302); returns whether every byte is a digit, `b'0'..=b'9'`. When one is
+/// not, every value is zero.
+///
+/// The mirror takes the top three digits of a chunk one by one, and the other sixteen as
+/// two words of eight bytes ([`eight_digits`]).
+///
+/// # Panics
+///
+/// Unless `digits.len() = 19 values.len()`.
+pub fn decimal_chunks(values: &mut [u64], digits: &[u8]) -> bool {
+    check_chunks_len("decimal_chunks", values.len(), digits.len());
+    let mut valid = true;
+    for (value, chunk) in values
+        .iter_mut()
+        .zip(digits.chunks_exact(DECIMAL_CHUNK_DIGITS))
+    {
+        let (v, ok) = decimal_chunk(chunk);
+        *value = v;
+        valid &= ok;
+    }
+    if !valid {
+        values.fill(0);
+    }
+    valid
+}
+
+/// The value of a chunk of 19 ASCII digits, and whether each byte is a digit; for bytes
+/// that are not, some value defined for every input.
+#[inline(always)]
+pub(crate) fn decimal_chunk(chunk: &[u8]) -> (u64, bool) {
+    let (head, head_ok) = head_digits(chunk);
+    let (high, high_ok) = eight_digits(le_word(&chunk[3..11]));
+    let (low, low_ok) = eight_digits(le_word(&chunk[11..19]));
+    let value = head
+        .wrapping_mul(TEN_16)
+        .wrapping_add(high.wrapping_mul(TEN_8))
+        .wrapping_add(low);
+    (value, head_ok & high_ok & low_ok)
+}
+
+/// The value of the top three digits of a chunk, and whether the three bytes are digits.
+#[inline(always)]
+pub(crate) fn head_digits(chunk: &[u8]) -> (u64, bool) {
+    let [a, b, c] = [chunk[0], chunk[1], chunk[2]].map(|x| x.wrapping_sub(b'0'));
+    let value = u64::from(a) * 100 + u64::from(b) * 10 + u64::from(c);
+    (value, (a <= 9) & (b <= 9) & (c <= 9))
+}
+
+/// The little-endian word of eight bytes.
+#[inline(always)]
+fn le_word(bytes: &[u8]) -> u64 {
+    let mut word = [0; 8];
+    word.copy_from_slice(bytes);
+    u64::from_le_bytes(word)
+}
+
+/// The value of the eight ASCII digits of a little-endian word, whose low byte holds the
+/// most significant digit, and whether each byte is a digit: products within the word, as
+/// fast_float's `parse_eight_digits_unrolled` does. Less `0x30` in each byte, a product
+/// by 10 and a shift by 8 put `10 d_0 + d_1` in the low byte of the first 16-bit lane, and
+/// so on; two products by `100 + 10^6 2^32` and by `1 + 10^4 2^32` then gather the four
+/// pairs into the high half. A byte lies in `0x30..=0x39` when adding `0x46` leaves its top
+/// bit clear and so does subtracting `0x30`: at the lowest byte that is not a digit, the
+/// bytes below it neither carry nor borrow, so one of the two sets its top bit.
+#[inline(always)]
+pub(crate) fn eight_digits(word: u64) -> (u64, bool) {
+    let valid = (word.wrapping_add(0x4646_4646_4646_4646)
+        | word.wrapping_sub(0x3030_3030_3030_3030))
+        & 0x8080_8080_8080_8080
+        == 0;
+    let v = word.wrapping_sub(0x3030_3030_3030_3030);
+    let v = v.wrapping_mul(10).wrapping_add(v >> 8);
+    const MASK: u64 = 0x0000_00ff_0000_00ff;
+    let v = (v & MASK)
+        .wrapping_mul(0x000f_4240_0000_0064)
+        .wrapping_add(((v >> 16) & MASK).wrapping_mul(0x0000_2710_0000_0001))
+        >> 32;
+    (v, valid)
 }
 
 #[cfg(test)]
@@ -1352,5 +1454,67 @@ mod tests {
     #[should_panic(expected = "addmul_1: slices of lengths 1 and 2 differ")]
     fn addmul_1_refuses_slices_of_different_lengths() {
         addmul_1(&mut [0; 1], &[0; 2], 3);
+    }
+
+    /// The value of ASCII digits, one by one: the oracle of [`decimal_chunks`].
+    fn fold_digits(digits: &[u8]) -> u64 {
+        digits
+            .iter()
+            .fold(0, |value, &d| value * 10 + u64::from(d - b'0'))
+    }
+
+    #[test]
+    fn decimal_chunks_read_digits_one_by_one() {
+        let mut rng = Limbs(0x302);
+        for chunks in 0..if cfg!(miri) { 3 } else { 12 } {
+            for round in 0..ROUNDS {
+                let digits: Vec<u8> = (0..19 * chunks)
+                    .map(|i| match round % 4 {
+                        // All nines, all zeros, and nines and zeros in turn.
+                        0 => b'9',
+                        1 => b'0',
+                        2 if i % 2 == 0 => b'9',
+                        2 => b'0',
+                        _ => b'0' + (rng.next() % 10) as u8,
+                    })
+                    .collect();
+                let mut values = vec![1; chunks];
+                assert!(decimal_chunks(&mut values, &digits));
+                let want: Vec<u64> = digits.chunks_exact(19).map(fold_digits).collect();
+                assert_eq!(values, want, "{chunks} chunks, round {round}");
+            }
+        }
+        let mut values = [0];
+        assert!(decimal_chunks(&mut values, b"9999999999999999999"));
+        assert_eq!(values, [9_999_999_999_999_999_999]);
+    }
+
+    #[test]
+    fn decimal_chunks_refuse_every_byte_that_is_not_a_digit() {
+        // Every byte value at every place of two chunks; the values are all zero then.
+        let base: Vec<u8> = (0..38).map(|i| b'0' + (i % 10) as u8).collect();
+        let places: Vec<usize> = if cfg!(miri) {
+            vec![0, 2, 3, 10, 11, 18, 37]
+        } else {
+            (0..38).collect()
+        };
+        for at in places {
+            for byte in 0..=255u8 {
+                let mut digits = base.clone();
+                digits[at] = byte;
+                let mut values = [7, 7];
+                let valid = decimal_chunks(&mut values, &digits);
+                assert_eq!(valid, byte.is_ascii_digit(), "byte {byte:#x} at {at}");
+                if !valid {
+                    assert_eq!(values, [0, 0]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "decimal_chunks: 20 digits do not make 1 chunks of 19")]
+    fn decimal_chunks_refuse_a_partial_chunk() {
+        decimal_chunks(&mut [0], &[b'0'; 20]);
     }
 }

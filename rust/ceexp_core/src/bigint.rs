@@ -33,6 +33,7 @@ mod gcd;
 mod modpow;
 mod mul;
 mod ntt;
+mod radix;
 mod root;
 mod toom;
 // Public only for the tests of the crate, which compare it with `Int` and count its

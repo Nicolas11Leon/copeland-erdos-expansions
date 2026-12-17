@@ -3397,3 +3397,119 @@ fn gcds_roots_and_powers_match_cpython() {
         assert_eq!(got, want, "{m} limbs");
     }
 }
+
+/// Decimal digits as text: each value of `digits`, below 10, is one digit.
+fn digit_text(digits: &[u8]) -> String {
+    digits.iter().map(|&d| char::from(b'0' + d)).collect()
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn the_engine_writes_digits_as_int((x, a) in engine_pairs(), radix in 0u8..=40) {
+        prop_assert_eq!(a.to_decimal(), x.to_decimal());
+        prop_assert_eq!(a.to_radix_upper(radix), x.to_radix_upper(radix));
+        // The decimal digits of the magnitude read back as the magnitude.
+        let text = a.to_decimal();
+        let back = Integer::from_decimal_digits(text.trim_start_matches('-')).unwrap();
+        prop_assert_eq!(back.to_sign_magnitude_le(), (false, a.to_sign_magnitude_le().1));
+    }
+
+    #[test]
+    fn the_engine_parses_digits_as_int(
+        digits in prop::collection::vec(0u8..10, 1..=120),
+        zeros in 0usize..=30,
+        (at, c) in (any::<prop::sample::Index>(), any::<char>()),
+    ) {
+        let text = "0".repeat(zeros) + &digit_text(&digits);
+        let got = Integer::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le());
+        prop_assert_eq!(got, Int::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le()));
+        // A character that is not an ASCII digit, anywhere, makes the text invalid.
+        if !c.is_ascii_digit() {
+            let mut text = text;
+            text.insert(at.index(text.len() + 1), c);
+            prop_assert!(Integer::from_decimal_digits(&text).is_none(), "{:?}", text);
+            prop_assert!(Int::from_decimal_digits(&text).is_none(), "{:?}", text);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(config(24))]
+
+    // Up to 300 limbs: the engine writes the digits of a radix that is not a power of 2 by
+    // halves above 24 limbs.
+    #[test]
+    fn the_engine_writes_and_parses_long_numbers_as_int(
+        (x, a) in long_engine_pairs(),
+        radix in 2u8..=36,
+        digits in prop::collection::vec(0u8..10, 9_400..=10_100),
+    ) {
+        prop_assert_eq!(a.to_decimal(), x.to_decimal());
+        prop_assert_eq!(a.to_radix_upper(radix), x.to_radix_upper(radix));
+        // Around the 9,728 digits from which the engine parses by halves.
+        let text = digit_text(&digits);
+        let got = Integer::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le());
+        prop_assert_eq!(got, Int::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le()));
+    }
+}
+
+/// The fingerprint of an ASCII text: its bytes as little-endian words of 64 bits, the last
+/// one padded with zero bytes, folded as [`fingerprint`] folds limbs.
+fn text_fingerprint(text: &str) -> u64 {
+    text.as_bytes().chunks(8).fold(0, |h: u64, chunk| {
+        let mut word = [0; 8];
+        word[..chunk.len()].copy_from_slice(chunk);
+        h.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+            .wrapping_add(u64::from_le_bytes(word))
+    })
+}
+
+/// The radix conversions of the engine against CPython's `int`, an oracle independent of
+/// `dashu-int` (#302). `scripts/engine_radix_fingerprints.py` took `x` of `n` limbs from the
+/// limbs that `splitmix_limbs` gives from the seed `0x1302`, wrote it in each radix of the
+/// list that goes with `n` and `-x` in base 10, and printed the fingerprint of those texts
+/// joined by newlines. From the seed `0x2302`, each next value `v` gave the digit `v mod 10`,
+/// and it printed the fingerprint of the number that `00` and `d` such digits write. 10^6
+/// digits run in the job `rigor` alone.
+#[test]
+fn radix_conversions_match_cpython() {
+    let every: Vec<u8> = (2..=36).collect();
+    let written: [(usize, &[u8], u64); 3] = [
+        (300, &every, 0xf80c_76bb_a4f4_883a),
+        (5_191, &[7, 10, 36], 0xe7d9_1fa2_62d3_6dee),
+        (51_906, &[10], 0x0d9e_c815_01fb_d32e),
+    ];
+    for (n, radixes, want) in written {
+        if n > 10_000 && !rigorous() {
+            continue;
+        }
+        let mut state = 0x1302u64;
+        let x = Integer::from_limbs_le(&splitmix_limbs(&mut state, n));
+        let mut texts: Vec<String> = radixes
+            .iter()
+            .map(|&radix| x.to_radix_upper(radix).unwrap())
+            .collect();
+        texts.push((-&x).to_decimal());
+        assert_eq!(text_fingerprint(&texts.join("\n")), want, "{n} limbs");
+    }
+    const PARSED: [(usize, u64); 3] = [
+        (3_000, 0x1c33_bc87_4463_fe46),
+        (100_000, 0x2e77_7f23_60c7_7944),
+        (1_000_000, 0x7ae9_a6db_508e_b2e6),
+    ];
+    for (d, want) in PARSED {
+        if d > 200_000 && !rigorous() {
+            continue;
+        }
+        let mut state = 0x2302u64;
+        let digits = splitmix_limbs(&mut state, d);
+        let text: String = "00"
+            .chars()
+            .chain(digits.iter().map(|&v| char::from(b'0' + (v % 10) as u8)))
+            .collect();
+        let x = Integer::from_decimal_digits(&text).unwrap();
+        assert_eq!(fingerprint(&x), want, "{d} digits");
+    }
+}

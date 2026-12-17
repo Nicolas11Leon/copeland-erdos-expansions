@@ -28,7 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
-use super::{MAX_BITS, div, gcd, modpow, mul, root};
+use super::{MAX_BITS, div, gcd, modpow, mul, radix, root};
 use crate::KernelError;
 
 /// How an operation reserves the limbs of its result.
@@ -464,7 +464,7 @@ impl Integer {
 
     /// The limbs of `|self|`, without trailing zero limbs: none for zero.
     #[inline]
-    fn limbs(&self) -> &[u64] {
+    pub(super) fn limbs(&self) -> &[u64] {
         match &self.0 {
             Small(x) | SmallNeg(x) => trimmed(x),
             Large(limbs) | LargeNeg(limbs) => limbs,
@@ -1452,6 +1452,31 @@ impl Integer {
         }
         let x = modpow::pow_mod(base.limbs(), exp.limbs(), modulus.limbs());
         Some(Integer::new(false, SmallLimbs::from_vec(x)))
+    }
+
+    /// Decimal digits, with a leading `-` when negative, as `Int::to_decimal` and Python's
+    /// `str(int)`.
+    pub fn to_decimal(&self) -> String {
+        radix::to_radix(self.limbs(), self.is_negative(), 10)
+    }
+
+    /// Digits in `radix` (2 to 36), letters in upper case, with a leading `-` when
+    /// negative, as `Int::to_radix_upper`; `None` for any other radix.
+    pub fn to_radix_upper(&self, radix: u8) -> Option<String> {
+        (2..=36)
+            .contains(&radix)
+            .then(|| radix::to_radix(self.limbs(), self.is_negative(), u32::from(radix)))
+    }
+
+    /// Parses a non-empty string of ASCII decimal digits (no sign, no separators), as
+    /// `Int::from_decimal_digits`.
+    pub fn from_decimal_digits(digits: &str) -> Option<Integer> {
+        let digits = digits.as_bytes();
+        if digits.len() <= radix::DECIMAL_CHUNK {
+            return radix::small_decimal(digits).map(|v| Integer::from_limbs_le(&[v]));
+        }
+        radix::from_decimal_digits(digits)
+            .map(|limbs| Integer::new(false, SmallLimbs::from_vec(limbs)))
     }
 
     /// `floor(sqrt(self))`, as `math.isqrt`. `None` when `self < 0`.

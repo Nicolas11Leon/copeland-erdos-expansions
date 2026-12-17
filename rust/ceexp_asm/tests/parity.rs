@@ -758,3 +758,83 @@ fn the_level_in_use_is_the_one_the_variable_allows() {
     }
     assert_eq!(ceexp_asm::kernels().level(), level);
 }
+
+/// Chunks of 19 ASCII digits, and sometimes one byte at a random place that may not be a
+/// digit: the digits are random, or all nines, or all zeros.
+fn digit_chunks() -> impl Strategy<Value = Vec<u8>> {
+    let chunks = if cfg!(miri) { 0usize..=4 } else { 0usize..=40 };
+    let digit = prop_oneof![6 => b'0'..=b'9', 1 => Just(b'9'), 1 => Just(b'0')];
+    (
+        chunks.prop_flat_map(move |n| prop::collection::vec(digit.clone(), 19 * n)),
+        any::<prop::sample::Index>(),
+        prop::option::of(any::<u8>()),
+    )
+        .prop_map(|(mut digits, at, byte)| {
+            if let (Some(byte), false) = (byte, digits.is_empty()) {
+                let at = at.index(digits.len());
+                digits[at] = byte;
+            }
+            digits
+        })
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn decimal_chunks_agree_with_the_scalar_mirror(digits in digit_chunks(), fill in limb()) {
+        let values = vec![fill; digits.len() / 19];
+        agree(
+            "decimal_chunks",
+            &values,
+            |v| scalar::decimal_chunks(v, &digits),
+            |k, v| k.decimal_chunks(v, &digits),
+        )?;
+    }
+}
+
+/// Every byte at every place of one to five chunks, at every level, with the digits at every
+/// third offset from a 32-byte boundary (#302). Miri tries a few bytes at a few places.
+#[test]
+fn decimal_chunks_agree_on_every_byte_at_every_place() {
+    let tables = tables();
+    let bytes: Vec<u8> = if cfg!(miri) {
+        vec![0, b'/', b'0', b'9', b':', 0x80, 0xb9, 0xff]
+    } else {
+        (0..=255).collect()
+    };
+    for chunks in 1..=if cfg!(miri) { 2 } else { 5 } {
+        let len = 19 * chunks;
+        let digits: Vec<u8> = (0..len).map(|i| b'0' + (i * 7 % 10) as u8).collect();
+        for offset in (0..if cfg!(miri) { 2 } else { 32 }).step_by(3) {
+            let mut buffer = vec![0u8; len + 64];
+            let misalign = buffer.as_ptr() as usize % 32;
+            let start = (32 - misalign + offset) % 32;
+            buffer[start..start + len].copy_from_slice(&digits);
+            let places: Vec<usize> = if cfg!(miri) {
+                vec![0, 3, len - 1]
+            } else {
+                (0..len).collect()
+            };
+            for at in places {
+                for &byte in &bytes {
+                    buffer[start + at] = byte;
+                    let text = &buffer[start..start + len];
+                    let mut want = vec![1; chunks];
+                    let valid = scalar::decimal_chunks(&mut want, text);
+                    assert_eq!(valid, byte.is_ascii_digit(), "byte {byte:#x} at {at}");
+                    for table in &tables {
+                        let mut got = vec![2; chunks];
+                        assert_eq!(
+                            (table.decimal_chunks(&mut got, text), &got),
+                            (valid, &want),
+                            "byte {byte:#x} at {at} of {chunks} chunks, offset {offset}, {:?}",
+                            table.level()
+                        );
+                    }
+                }
+                buffer[start + at] = digits[at];
+            }
+        }
+    }
+}

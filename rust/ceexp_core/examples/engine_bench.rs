@@ -1,5 +1,5 @@
 //! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296, #297, #298, #299, #300).
+//! `dashu-int`, operation by operation (#296 to #302).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
 //! limbs, and the powers at results from 100 to 100,000 decimal digits. Products and
@@ -16,6 +16,7 @@
 //! cargo run --release -p ceexp_core --example engine_bench -- add shl
 //! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_two_thirds mul_quarter pow
 //! cargo run --release -p ceexp_core --example engine_bench -- divrem divrem_quarter divrem_few div_exact
+//! cargo run --release -p ceexp_core --example engine_bench -- to_decimal to_radix36 to_radix16 to_radix8 from_decimal
 //! ```
 
 use std::hint::black_box;
@@ -48,6 +49,11 @@ const DIVISION_SIZES: [usize; 19] = [
 /// root of 10^6 decimal digits (51,906 limbs), the only cell at that size.
 const ROOT_SIZES: [usize; 15] = [
     1, 2, 3, 4, 5, 8, 16, 32, 64, 128, 400, 1024, 4096, 16384, 51_906,
+];
+
+/// Sizes of the radix conversions, in limbs, up to 10^6 decimal digits (51,906 limbs).
+const RADIX_SIZES: [usize; 15] = [
+    1, 2, 3, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 4096, 16384, 51_906,
 ];
 /// Rounds per cell.
 const ROUNDS: usize = 15;
@@ -419,6 +425,41 @@ fn main() {
                     row(name, n, compare(|| z.pow_mod(&w, &m), || g.pow_mod(&h, &k)));
                 }
             }
+        }
+    }
+
+    // Radix conversions (#302), after every other cell: the decimal digits, the digits in
+    // base 36, in base 16 and in base 8, whose digits cross limbs, of a number of `n`
+    // limbs, and the parsing of its decimal digits.
+    for &n in &RADIX_SIZES {
+        let a = rng.limbs(n);
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        if wanted("to_decimal") {
+            row(
+                "to_decimal",
+                n,
+                compare(|| x.to_decimal(), || e.to_decimal()),
+            );
+        }
+        for (name, radix) in [("to_radix36", 36), ("to_radix16", 16), ("to_radix8", 8)] {
+            if wanted(name) {
+                row(
+                    name,
+                    n,
+                    compare(|| x.to_radix_upper(radix), || e.to_radix_upper(radix)),
+                );
+            }
+        }
+        if wanted("from_decimal") {
+            let text = x.to_decimal();
+            row(
+                "from_decimal",
+                n,
+                compare(
+                    || Int::from_decimal_digits(&text),
+                    || Integer::from_decimal_digits(&text),
+                ),
+            );
         }
     }
     if slower.is_empty() {
