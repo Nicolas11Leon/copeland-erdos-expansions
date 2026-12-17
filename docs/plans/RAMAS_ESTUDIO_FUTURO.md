@@ -192,6 +192,10 @@ Línea inaugural prevista para estrenar el motor propio de `v4.0.0` + frontera P
 - **Pruebas de estrés y barrido de fuerza bruta sobre dimensiones de hipercubo con radio racional/entero ($k^2$ y $4m^2$: `1, 4, 16, 36, 64, ...`, `OEIS A016742`):**
   - Extender la constante $C = 0.14163664100144\dots$ (y variante sin el `1` inicial) a $10^5$–$10^6$ dígitos para someter a prueba de estrés la CF (resonancias polinomiales crecientes: ya verificado pico de 80 dígitos en $a_{82}$ y ley exacta $\times 10$), Engel, Pierce y Lüroth, además del pipeline completo `constante -> Engel/Pierce y convergentes q_k -> f_b`.
   - Cruce masivo en `ExperimentMatrix` con todos los demás datos y operadores nicolianos ($f_b$, $r_b$, $N_b$, $g_b$, $M_g$, $\Phi_b$, $\mathcal{L}_b^{\mathcal{A}}$, prefijos decimales $P_k$ y bloques $B_m$, detección automática de prefijos semiprimos $3q$ vía $f_b(P_k) = b^3$ y familias $D_k^{(b)}$, $\mathbb{P}$, semiprimos y HCN) bajo el tamiz en 2 fases de §6.5.
+- **Variante pseudo-euclidiana $\mathbb{R}^{p,1}$ / 4.º Problema de Landau ($4m^2 + 1$: `5, 17, 37, 65, 101, 145, 197, 257, ...`) y ceros semiprimos de la Anti-Nicoliana $g_b(pq) = 0$:**
+  - Todos sus factores primos son pitagóricos ($p \equiv 1 \pmod 4$) y su constante $0.5173765101\dots$ reproduce resonancias polinomiales de 80 dígitos en CF (`a_78`) con bloques $B_m \equiv 1 \pmod 4$.
+  - En los primeros 200 términos ($57$ primos), $f_b(4m^2 + 1) = b$ atrapa como único impostor común en $b \in \{2, 3, 5, 10\}$ al **número de Carmichael $46{,}657 = 6^6 + 1 = 13 \times 37 \times 97$**, y todos los semiprimos $5q$ fijan $f_2(5q) = 32$, $g_2(5q) = 28$.
+  - **Ceros semiprimos no-Wieferich de $g_2 = \mu * f_2$:** el único cero en $m \le 200$ es **$20{,}737 = 12^4 + 1 = 89 \times 233$** ($f_2(20737) = 4$ porque $\operatorname{ord}_{89}(2) = 11$ y $\operatorname{ord}_{233}(2) = 29$ dividen ambos a $20737 - 2$, dando $g_2(pq) = 4 - 2 - 2 = 0$). Barrer en `v4.1.0` todos los ceros semiprimos $g_b(pq) = 0$ (donde $f_b(pq) = 2b$) en $4m^2 + 1$ y en semiprimos generales hasta $10^7$+.
 
 ---
 
