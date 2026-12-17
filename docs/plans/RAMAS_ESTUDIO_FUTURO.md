@@ -206,3 +206,23 @@ Línea inaugural prevista para estrenar el motor propio de `v4.0.0` + frontera P
 - **Líneas a probar en `ceexp` (ideal para CPU paralela en `v4.1` y GPU masiva en `v5.0`):**
   1. **Certificación del prefijo exacto de $\Omega_U$:** combinar la simulación masiva hasta $T$ pasos (cota inferior exacta $L_T$) con un demostrador/filtro estático de no-parada para programas cortos (cota superior exacta $U_T$ dada por el peso de los programas aún no decididos), y alimentar el intervalo riguroso $[L_T, U_T]$ al certificador de `ceexp` para emitir los primeros términos certificados de Engel, Pierce, Lüroth y CF de $\Omega_U$ hasta chocar con el horizonte de indecidibilidad (estilo Calude–Dinneen–Shu 2002 / $BB(5)$).
   2. **Sismógrafo de la incomputabilidad:** registrar las expansiones de $\Omega_{L,T}$ conforme crece $T$ ($10, 10^2, 10^4, 10^6, \dots$) y medir con `seismograph` los saltos en cascada que producen las paradas tardías de programas estilo *Busy Beaver*.
+
+---
+
+## 8. Hipercubos Pseudo-Euclidianos $\mathbb{R}^{p,q}$ Guiados por Aritmética y Cuboides en $\mathbb{R}^{2,1}$
+
+Extensión geométrico-aritmética del experimento de cajas con ejes reales ($+1$) e imaginarios ($i$, aporte $-1$), separando la combinatoria trivial ($p - q$) de las dos familias profundas:
+
+### 8.1 Camino A — Hipercubos $\mathbb{R}^{p,q}$ guiados por funciones aritméticas ($d_N^2 = \sum_{k=1}^N s_k^2$)
+- **Hipercubo de Mertens ($\mu(k)$):** eje $k$ real ($1$) si $\mu(k)=+1$, imaginario ($i$) si $\mu(k)=-1$, omitido ($0$) si $\mu(k)=0$.
+  - $d_N^2 = M(N) = \sum_{k=1}^N \mu(k)$: cada cancelación $d_N = 0$ es un cero exacto de Mertens (en $N \le 200{,}000$: $2{,}179$ ceros, primeros: $2, 39, 40, 58, 65, 93, 101, 145, \dots$), y la cota $|d_N| = O(N^{1/4+\varepsilon})$ es equivalente a la Hipótesis de Riemann.
+  - Línea `ceexp`: certificar la envolvente $|d_N|/N^{1/4}$, los ceros consecutivos y los cambios de régimen real $\leftrightarrow$ imaginario en escalas grandes ($10^8$–$10^{10}$ con las cribas propias), además de pasar la sucesión de ceros por expansiones y $f_b$.
+- **Hipercubo de Chebyshov ($p_k \bmod 4$):** eje $k$ real ($1$) si $p_k \equiv 1 \pmod 4$ e imaginario ($i$) si $p_k \equiv 3 \pmod 4$.
+  - $d_N^2 = \#\{p \equiv 1\} - \#\{p \equiv 3\}$: en $p \le 200{,}000$ ($17{,}983$ primos impares), la diagonal es imaginaria el **$99.94\,\%$** del tiempo, empata en $d_N = 0$ solo $10$ veces (empezando en $p = 5, 17, 41, 461, 26{,}833$) y cruza por primera vez a real puro en **$p = 26{,}861$** ($d^2 = +1$).
+  - Línea `ceexp`: barrido paralelo de cruces real/imaginario hasta $10^9$+ y comparación con caracteres $\chi_q(p_k)$ en otros módulos ($q = 3, 5, 8, 12$).
+
+### 8.2 Camino B — Ladrillos de Euler y Cuboides Perfectos en $\mathbb{R}^{2,1}$ (aristas $(a, b, ci)$)
+- **Familia nula exacta ($d = 0$):** toda terna pitagórica $(a, b, c)$ forma automáticamente un **cuboide perfecto nulo en $\mathbb{R}^{2,1}$** con aristas $(a, b, ci)$, caras exactas $(c,\; bi,\; ai)$ y diagonal espacial $0$ (p. ej. $(3, 4, 5i)$).
+- **Imposibilidad con 1 sola cara nula ($c = a$):** equivale a que $b^2 + a^2$ y $b^2 - a^2$ sean ambos cuadrados — imposible por el teorema de Fermat (1640) sobre números congruentes.
+- **Equivalencia con el problema abierto de Euler (1719):** un cuboide perfecto no nulo en $\mathbb{R}^{2,1}$ con $c > \sqrt{a^2+b^2}$ equivale biyectivamente a un cuboide perfecto euclidiano clásico $(a, b, g)$ con diagonal espacial $c$.
+- **Línea `ceexp`:** barrido masivo de **ladrillos de Euler en $\mathbb{R}^{2,1}$** (las 3 diagonales de cara exactas) y de los regímenes no nulos $c < a < b$ y $a < c < b$ (sistemas $u^2+c^2=a^2, v^2+c^2=b^2, u^2+v^2+c^2=g^2, u^2+v^2+2c^2=f^2$) con el motor `v4.0` / GPU `v5.0`.

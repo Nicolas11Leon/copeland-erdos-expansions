@@ -63,7 +63,8 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 5. **Razones Impares vs. Pares, Derivadas y $\mathbb{Z}[i]$ (§3–§4):** Ley de escala $\div 10$ en CF, integrales de Borwein eternas, fase compleja $i^n$ y primos gaussianos.
 6. **Contraste de Áreas, Campanas de Gauss vs. Lévy e Hiperuniformidad:** Barrido sobre miles de sucesiones midiendo desviación respecto a Gauss ($O(\sqrt{N})$), colas pesadas (Lévy) e hiperuniformidad Clase I ($O(1)$).
 7. **Frontera Computable de $\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver* (`RAMAS_ESTUDIO_FUTURO.md` §7):** Aproximaciones diádicas $\Omega_{L,T} \nearrow \Omega_U$, certificación del prefijo exacto de Engel/Pierce/Lüroth/CF hasta el muro de indecidibilidad y detección de saltos tardíos estilo *Busy Beaver* (ideal para `v4.1` / GPU `v5.0`).
-8. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
+8. **Hipercubos $\mathbb{R}^{p,q}$ Guiados por Aritmética y Cuboides en $\mathbb{R}^{2,1}$ (`RAMAS_ESTUDIO_FUTURO.md` §8):** Camino A: hipercubo de Mertens ($\mu(k)$, $d_N^2 = M(N)$ y RH) + hipercubo de Chebyshov ($p_k \bmod 4$, cruces imaginario $\to$ real). Camino B: familia nula exacta $(a,b,ci)$ y barrido de ladrillos/cuboides de Euler en $\mathbb{R}^{2,1}$.
+9. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
 
 ### C. Motores y Versiones Futuras (en [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md))
 - **`v4.1.0`:** Formato binario entrópico `.ceexp` (`schema_version = 3`, ~2.0 bits Lüroth / ~3.43 bits CF) + Checkpoints Merkle + cruce Python *zero-copy*.
