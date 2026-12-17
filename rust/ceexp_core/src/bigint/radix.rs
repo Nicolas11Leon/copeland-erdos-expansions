@@ -494,6 +494,15 @@ pub(super) fn from_decimal_digits(digits: &[u8]) -> Option<Vec<u64>> {
     {
         return None;
     }
+    // Leading zeros add nothing: the work starts at the first other digit, or at the last
+    // digit of a run of zeros, so that they build no powers.
+    let digits = &digits[digits
+        .iter()
+        .position(|&d| d != b'0')
+        .unwrap_or(digits.len() - 1)..];
+    if digits.len() <= PARSE_DC_DIGITS {
+        return parse_chunks(digits);
+    }
     parse_halves(digits, PARSE_LEAF_DIGITS).or_else(|| parse_chunks(digits))
 }
 
@@ -873,6 +882,50 @@ mod tests {
                 .map(|_| char::from(b'0' + (rng.next() % 10) as u8))
                 .collect();
             check(&text, &format!("{len} digits"));
+        }
+    }
+
+    #[test]
+    fn leading_zeros_parse_as_the_digits_after_them() {
+        // Runs of zeros before short and long digits, and alone: the value of the digits
+        // after the zeros, which the work by halves reaches only past 9,728 digits; a
+        // byte that is not a digit, before or after the zeros, still refuses the text.
+        let mut rng = SplitMix64(0x706);
+        let (zeros, tails): (&[usize], &[usize]) = if cfg!(miri) {
+            (&[1, 400], &[0, 1, 20])
+        } else {
+            (
+                &[1, 19, 9_727, 9_728, 50_000],
+                &[0, 1, 2, 19, 3_649, 9_728, 9_729, 12_160],
+            )
+        };
+        for &z in zeros {
+            for &t in tails {
+                let mut tail: Vec<u8> = (0..t).map(|_| b'0' + (rng.next() % 10) as u8).collect();
+                if let Some(first) = tail.first_mut() {
+                    *first = b'1' + (rng.next() % 9) as u8;
+                }
+                let mut text = vec![b'0'; z];
+                text.extend_from_slice(&tail);
+                let expected = if t == 0 {
+                    Some(Vec::new())
+                } else {
+                    super::from_decimal_digits(&tail)
+                };
+                assert_eq!(
+                    super::from_decimal_digits(&text),
+                    expected,
+                    "{z} zeros, {t} digits"
+                );
+                for &bad in b"a " {
+                    let mut before = text.clone();
+                    before.insert(0, bad);
+                    let mut after = text.clone();
+                    after.push(bad);
+                    assert_eq!(super::from_decimal_digits(&before), None, "{z} zeros, {t}");
+                    assert_eq!(super::from_decimal_digits(&after), None, "{z} zeros, {t}");
+                }
+            }
         }
     }
 
