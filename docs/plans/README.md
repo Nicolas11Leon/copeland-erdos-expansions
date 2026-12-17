@@ -32,13 +32,13 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 
 ### En ejecución AHORA MISMO (`v4.0.0`)
 - **Milestone GitHub:** `v4.0.0` (`#284`–`#315`)
-- **Ya mergeado en `qa` (`661fe67`, PRs `#316`–`#332`):**
+- **Ya mergeado en `qa` (`95ef4ea`, PRs `#316`–`#334`, `#336`):**
   - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
   - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
   - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE + fix `vzeroupper!`) y `aarch64` (`#293`, `#294`, `#295`, `#330`).
-  - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, $10^6$ dígitos en `15.0 ms` 1 hilo / `5.8–8.4 ms` pool)**.
-  - **E3 en curso (`#287`):** **División completa (`#300`, Knuth D + Möller–Granlund 3-por-2 + Burnikel–Ziegler + Jebelean `div_exact`, $2\times 10^6 / 10^6$ dígitos en `49.7–51.6 ms`)** ya en `qa`.
-- **Siguiente bloque pendiente en `v4.0.0`:** **`A3.2` (`#301`, Half-GCD/raíces/modpow, PR `#333`)** $\to$ **`A3.3` (`#302`, radix SIMD)** $\to$ **`A3.4` (`#303`, switch y retiro de `dashu-int`)** $\to$ **E4 (`#288`)** $\to$ **E5 (`#289`, rigor y release PyPI `4.0.0`)**.
+  - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, $10^6$ dígitos en `5.3–8.7 ms` pool / `15.0 ms` 1 hilo)**.
+  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, `ceexp_core --no-default-features` con 0 dependencias externas; `pi_interval` `2.94×–3.02×`, `modular_thermometer` `2.90×–2.91×`, ciclo acumulado vs. `3.0.1`: `1.71×`–`51.0×`)**.
+- **Siguiente bloque pendiente en `v4.0.0`:** **E4 (`#288`: `#304`, `#306`, `#307` — aceleración de hotspots)** $\to$ **E5 (`#289`: `#308`, `#309`, `#310` — rigor extremo, calibración y release PyPI `4.0.0`)**.
 
 ---
 
