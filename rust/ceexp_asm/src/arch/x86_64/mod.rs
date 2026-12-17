@@ -26,6 +26,7 @@ macro_rules! vzeroupper {
     };
 }
 
+pub(crate) mod digits;
 pub(crate) mod division;
 pub(crate) mod ifma;
 pub(crate) mod limbs;

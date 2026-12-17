@@ -1,352 +1,262 @@
 //! Arbitrary-precision integers.
 //!
-//! This is the only module that names the big-integer library: `dashu-int`, MIT OR
-//! Apache-2.0 (ADR-0005). Every other module, the bindings included, uses [`Int`]
-//! through the operators and methods below, so replacing the library means rewriting
-//! this file alone.
+//! [`Int`] is the integer of `ceexp_core`: every other module, the bindings included, uses
+//! it through the operators and methods below. Its body is the crate's own engine, the
+//! submodules of this module on the limb kernels of `ceexp_asm`, and no external crate
+//! computes with it (ADR-0011). Up to 3.0.1 the body was `dashu-int` (ADR-0005); #303
+//! kept every signature of that version.
 //!
 //! Rounding follows Python exactly: [`Int::div_floor`] is `//`, [`Int::shr_floor`] is
 //! `>>`, and the ceiling variants are `-((-a) // b)` and `-((-a) >> k)`.
 //!
-//! The library aborts the process when an allocation fails, so nothing here can report
-//! out-of-memory. Instead, every operation that can grow a number by more than one bit
-//! is checked: [`Int::checked_shl`], [`Int::checked_mul`] and [`Int::checked_pow`]
-//! refuse, with [`KernelError::TooLarge`], any result that could exceed [`MAX_BITS`].
-//! Addition and subtraction add at most one bit and are not checked.
-//!
-//! The submodule `raw` holds the engine that replaces the library (ADR-0011). It grows
-//! beside [`Int`], whose results it must reproduce, until #303 makes it the body of
-//! `Int`.
+//! Every operation that can grow a number by more than one bit is checked:
+//! [`Int::checked_shl`], [`Int::checked_mul`] and [`Int::checked_pow`] refuse, with
+//! [`KernelError::TooLarge`], any result that could exceed [`MAX_BITS`], and report an
+//! allocation that fails as [`KernelError::Alloc`]. Addition and subtraction add at most
+//! one bit and are not checked; they and the other operations that return no `Result` end
+//! the process when an allocation fails, as the standard collections do.
 
 use core::cmp::Ordering;
 use core::fmt;
 use core::ops::{Add, Neg, Sub};
 
-use dashu_int::fast_div::ConstDivisor;
-use dashu_int::ops::{BitTest, DivRem, Gcd, SquareRoot, UnsignedAbs};
-use dashu_int::{IBig, Sign, UBig};
-
 use crate::KernelError;
 
 mod div;
+mod gcd;
+mod modpow;
 mod mul;
 mod ntt;
+mod radix;
+mod root;
 mod toom;
-// Public only for the tests of the crate, which compare it with `Int` and count its
+// Public only for the integration tests, which test the engine itself and count its
 // allocations; it is not part of the API.
 #[doc(hidden)]
 pub mod raw;
+
+use raw::Integer;
 
 /// The largest result, in bits, of a checked operation: `2**32` bits, that is 512 MiB
 /// or about 1.29 billion decimal digits.
 pub const MAX_BITS: u64 = 1 << 32;
 
-fn within_limit(bits: Option<u64>) -> Result<(), KernelError> {
-    match bits {
-        Some(b) if b <= MAX_BITS => Ok(()),
-        _ => Err(KernelError::TooLarge),
-    }
-}
-
 /// An arbitrary-precision signed integer.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Int(IBig);
+pub struct Int(Integer);
 
 impl Int {
     /// The integer `0`.
-    pub const ZERO: Int = Int(IBig::ZERO);
+    pub const ZERO: Int = Int(Integer::ZERO);
     /// The integer `1`.
-    pub const ONE: Int = Int(IBig::ONE);
+    pub const ONE: Int = Int(Integer::ONE);
 
     /// Whether `self == 0`.
+    #[inline]
     pub fn is_zero(&self) -> bool {
         self.0.is_zero()
     }
 
     /// Whether `self < 0`.
+    #[inline]
     pub fn is_negative(&self) -> bool {
-        self.0 < IBig::ZERO
+        self.0.is_negative()
     }
 
     /// Whether `self > 0`.
+    #[inline]
     pub fn is_positive(&self) -> bool {
-        self.0 > IBig::ZERO
+        self.0.is_positive()
     }
 
     /// `|self|`.
+    #[inline]
     pub fn abs(&self) -> Int {
-        Int(IBig::from((&self.0).unsigned_abs()))
+        Int(self.0.abs())
     }
 
     /// Number of bits of `|self|`, as Python's `int.bit_length()` (`0` for zero).
+    #[inline]
     pub fn bit_length(&self) -> u64 {
-        self.0.bit_len() as u64
+        self.0.bit_length()
     }
 
     /// `self << k`, refused when the result could exceed [`MAX_BITS`].
+    #[inline]
     pub fn checked_shl(&self, k: u64) -> Result<Int, KernelError> {
-        if self.is_zero() || k == 0 {
-            return Ok(self.clone());
-        }
-        within_limit(self.bit_length().checked_add(k))?;
-        let k = usize::try_from(k).map_err(|_| KernelError::TooLarge)?;
-        Ok(Int(&self.0 << k))
+        self.0.checked_shl(k).map(Int)
     }
 
     /// `self * other`, refused when the result could exceed [`MAX_BITS`].
+    #[inline]
     pub fn checked_mul(&self, other: &Int) -> Result<Int, KernelError> {
-        if self.is_zero() || other.is_zero() {
-            return Ok(Int::ZERO);
-        }
-        within_limit(self.bit_length().checked_add(other.bit_length()))?;
-        Ok(Int(&self.0 * &other.0))
+        self.0.checked_mul(&other.0).map(Int)
     }
 
     /// `self ** exp`, refused when the result could exceed [`MAX_BITS`].
+    #[inline]
     pub fn checked_pow(&self, exp: u64) -> Result<Int, KernelError> {
-        if exp == 0 {
-            return Ok(Int::ONE);
-        }
-        let bits = self.bit_length();
-        if bits <= 1 {
-            // 0, 1 and -1 for any exponent.
-            if self.is_negative() && exp % 2 == 0 {
-                return Ok(Int::ONE);
-            }
-            return Ok(self.clone());
-        }
-        // |self| < 2^bits, so the power has at most bits * exp bits.
-        within_limit(bits.checked_mul(exp))?;
-        let exp = usize::try_from(exp).map_err(|_| KernelError::TooLarge)?;
-        Ok(Int(self.0.pow(exp)))
+        self.0.checked_pow(exp).map(Int)
     }
 
     /// Compares `a * b` with `c * d`.
     ///
     /// The two products are formed without the size check. They are transient, and
-    /// each is no larger than its two factors together.
+    /// each is no larger than its two factors together. When the signs or the bit
+    /// lengths of the factors decide the order, they are not formed at all.
+    #[inline]
     pub fn cmp_products(a: &Int, b: &Int, c: &Int, d: &Int) -> Ordering {
-        (&a.0 * &b.0).cmp(&(&c.0 * &d.0))
+        Integer::cmp_products(&a.0, &b.0, &c.0, &d.0)
     }
 
     /// `floor(self / d)`, as Python's `self // d`. `None` when `d == 0`.
+    #[inline]
     pub fn div_floor(&self, d: &Int) -> Option<Int> {
-        self.div_floor_ceil(d).map(|(floor, _)| floor)
+        self.0.div_floor(&d.0).map(Int)
     }
 
     /// `ceil(self / d)`, as Python's `-((-self) // d)`. `None` when `d == 0`.
+    #[inline]
     pub fn div_ceil(&self, d: &Int) -> Option<Int> {
-        self.div_floor_ceil(d).map(|(_, ceil)| ceil)
+        self.0.div_ceil(&d.0).map(Int)
     }
 
     /// `(floor(self / d), ceil(self / d))` from a single division. `None` when `d == 0`.
+    #[inline]
     pub fn div_floor_ceil(&self, d: &Int) -> Option<(Int, Int)> {
-        if d.is_zero() {
-            return None;
-        }
-        // div_rem truncates toward zero and gives the remainder the sign of `self`.
-        let (q, r) = (&self.0).div_rem(&d.0);
-        if r.is_zero() {
-            return Some((Int(q.clone()), Int(q)));
-        }
-        if (r < IBig::ZERO) != (d.0 < IBig::ZERO) {
-            // The exact quotient is negative: truncation rounded it up.
-            Some((Int(&q - IBig::ONE), Int(q)))
-        } else {
-            Some((Int(q.clone()), Int(q + IBig::ONE)))
-        }
+        self.0
+            .div_floor_ceil(&d.0)
+            .map(|(floor, ceil)| (Int(floor), Int(ceil)))
     }
 
     /// `(self // d, self % d)`, as Python's `divmod(self, d)`: the remainder has the
     /// sign of `d`. `None` when `d == 0`.
+    #[inline]
     pub fn divmod_floor(&self, d: &Int) -> Option<(Int, Int)> {
-        if d.is_zero() {
-            return None;
-        }
-        let (q, r) = (&self.0).div_rem(&d.0);
-        if !r.is_zero() && ((r < IBig::ZERO) != (d.0 < IBig::ZERO)) {
-            Some((Int(q - IBig::ONE), Int(r + &d.0)))
-        } else {
-            Some((Int(q), Int(r)))
-        }
+        self.0.divmod_floor(&d.0).map(|(q, r)| (Int(q), Int(r)))
     }
 
-    /// `self / d` when `d` divides `self`. `None` when `d == 0`.
+    /// `self / d` when `d` divides `self`. `None` when `d == 0`. When `d` does not divide
+    /// `self`, the result has no meaning; a debug build checks the division.
+    #[inline]
     pub fn div_exact(&self, d: &Int) -> Option<Int> {
-        if d.is_zero() {
-            return None;
-        }
-        let (q, r) = (&self.0).div_rem(&d.0);
-        debug_assert!(r.is_zero(), "div_exact on a non-multiple");
-        Some(Int(q))
+        self.0.div_exact(&d.0).map(Int)
     }
 
     /// `floor(self / 2**k)`, as Python's `self >> k`.
+    #[inline]
     pub fn shr_floor(&self, k: u64) -> Int {
-        let bits = self.bit_length();
-        if k >= bits {
-            // |self| < 2^k: the quotient lies in (-1, 1).
-            return if self.is_negative() {
-                Int(-IBig::ONE)
-            } else {
-                Int::ZERO
-            };
-        }
-        // k < bits, and bits came from a usize, so the cast is exact.
-        Int(&self.0 >> k as usize)
+        Int(self.0.shr_floor(k))
     }
 
     /// `ceil(self / 2**k)`, as Python's `-((-self) >> k)`.
+    #[inline]
     pub fn shr_ceil(&self, k: u64) -> Int {
-        -(-self).shr_floor(k)
+        Int(self.0.shr_ceil(k))
     }
 
     /// Whether `self` is odd, as Python's `self & 1 == 1` (parity does not depend on
     /// the sign).
+    #[inline]
     pub fn is_odd(&self) -> bool {
-        self.0.bit(0)
+        self.0.is_odd()
     }
 
     /// Bit `i` of `self >= 0`, as Python's `(self >> i) & 1 == 1`.
+    #[inline]
     pub fn test_bit(&self, i: u64) -> bool {
-        usize::try_from(i).is_ok_and(|i| self.0.bit(i))
+        self.0.test_bit(i)
     }
 
     /// The number of trailing zero bits of `self`; `None` when `self == 0`.
+    #[inline]
     pub fn trailing_zeros(&self) -> Option<u64> {
-        self.0.trailing_zeros().map(|z| z as u64)
+        self.0.trailing_zeros()
     }
 
     /// `self` as a `u64`; `None` when it is negative or too large.
+    #[inline]
     pub fn to_u64(&self) -> Option<u64> {
-        u64::try_from(&self.0).ok()
+        self.0.to_u64()
     }
 
     /// `pow(self, exp, modulus)`, as Python's three-argument `pow` with `exp >= 0` and
     /// `modulus > 0`: the result lies in `[0, modulus)`. `None` for a negative `exp` or
     /// a non-positive `modulus`.
+    #[inline]
     pub fn pow_mod(&self, exp: &Int, modulus: &Int) -> Option<Int> {
-        if exp.is_negative() || !modulus.is_positive() {
-            return None;
-        }
-        if *modulus == Int::ONE {
-            return Some(Int::ZERO);
-        }
-        let ring = ConstDivisor::new(UBig::try_from(modulus.0.clone()).ok()?);
-        let exp = UBig::try_from(exp.0.clone()).ok()?;
-        let residue = ring.reduce(self.0.clone()).pow(&exp).residue();
-        Some(Int(IBig::from(residue)))
+        self.0.pow_mod(&exp.0, &modulus.0).map(Int)
     }
 
     /// Non-negative greatest common divisor, as `math.gcd` (`gcd(0, 0) == 0`).
+    #[inline]
     pub fn gcd(&self, other: &Int) -> Int {
-        if self.is_zero() {
-            return other.abs();
-        }
-        if other.is_zero() {
-            return self.abs();
-        }
-        Int(IBig::from((&self.0).gcd(&other.0)))
+        Int(self.0.gcd(&other.0))
     }
 
     /// `floor(sqrt(self))`, as `math.isqrt`. `None` when `self < 0`.
+    #[inline]
     pub fn isqrt(&self) -> Option<Int> {
-        if self.is_negative() {
-            return None;
-        }
-        Some(Int(IBig::from(self.0.sqrt())))
+        self.0.isqrt().map(Int)
     }
 
     /// `floor(self ** (1/k))`. `None` when `self < 0` or `k == 0`.
+    #[inline]
     pub fn iroot_floor(&self, k: u64) -> Option<Int> {
-        if self.is_negative() || k == 0 {
-            return None;
-        }
-        let bits = self.bit_length();
-        if k == 1 || bits <= 1 {
-            return Some(self.clone());
-        }
-        if k >= bits {
-            // 2 <= self < 2^bits <= 2^k, so the root lies in [1, 2).
-            return Some(Int::ONE);
-        }
-        // k < bits, and bits came from a usize, so the cast is exact.
-        Some(Int(self.0.nth_root(k as usize)))
+        self.0.iroot_floor(k).map(Int)
     }
 
     /// Decimal digits, with a leading `-` when negative, as Python's `str(int)`.
+    #[inline]
     pub fn to_decimal(&self) -> String {
-        self.0.to_string()
+        self.0.to_decimal()
     }
 
     /// Digits in `radix` (2 to 36), letters in upper case, with a leading `-` when
     /// negative; None for any other radix.
+    #[inline]
     pub fn to_radix_upper(&self, radix: u8) -> Option<String> {
-        // The alternate form of dashu's radix formatting writes upper-case letters.
-        (2..=36)
-            .contains(&radix)
-            .then(|| format!("{:#}", self.0.in_radix(radix)))
+        self.0.to_radix_upper(radix)
     }
 
     /// Parses a non-empty string of ASCII decimal digits (no sign, no separators).
+    #[inline]
     pub fn from_decimal_digits(digits: &str) -> Option<Int> {
-        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        UBig::from_str_radix(digits, 10)
-            .ok()
-            .map(|m| Int(IBig::from(m)))
+        Integer::from_decimal_digits(digits).map(Int)
     }
 
     /// `(self < 0, little-endian bytes of |self|)`, with no trailing zero byte.
+    #[inline]
     pub fn to_sign_magnitude_le(&self) -> (bool, Vec<u8>) {
-        let mut bytes = (&self.0).unsigned_abs().to_le_bytes().into_vec();
-        while bytes.last() == Some(&0) {
-            bytes.pop();
-        }
-        (self.is_negative(), bytes)
+        self.0.to_sign_magnitude_le()
     }
 
     /// Inverse of [`Int::to_sign_magnitude_le`]. Trailing zero bytes are allowed.
+    #[inline]
     pub fn from_sign_magnitude_le(negative: bool, magnitude: &[u8]) -> Int {
-        let m = UBig::from_le_bytes(magnitude);
-        if m.is_zero() {
-            return Int::ZERO;
-        }
-        let sign = if negative {
-            Sign::Negative
-        } else {
-            Sign::Positive
-        };
-        Int(IBig::from_parts(sign, m))
+        Int(Integer::from_sign_magnitude_le(negative, magnitude))
     }
 
     /// The nonnegative integer whose little-endian 64-bit limbs are `limbs`. Trailing
     /// zero limbs are allowed.
+    #[inline]
     pub fn from_limbs_le(limbs: &[u64]) -> Int {
-        // dashu-int keeps 64-bit words wherever pointers have 64 bits: the limbs are
-        // its words. Elsewhere, as on WebAssembly, they go through bytes.
-        #[cfg(target_pointer_width = "64")]
-        let magnitude = UBig::from_words(limbs);
-        #[cfg(not(target_pointer_width = "64"))]
-        let magnitude = {
-            let bytes: Vec<u8> = limbs.iter().flat_map(|limb| limb.to_le_bytes()).collect();
-            UBig::from_le_bytes(&bytes)
-        };
-        Int(IBig::from(magnitude))
+        Int(Integer::from_limbs_le(limbs))
     }
 
     /// The value as `i64`, when it fits.
+    #[inline]
     pub fn to_i64(&self) -> Option<i64> {
-        i64::try_from(&self.0).ok()
+        self.0.to_i64()
     }
 }
 
 macro_rules! from_primitive {
     ($($t:ty),*) => {$(
         impl From<$t> for Int {
+            #[inline]
             fn from(v: $t) -> Int {
-                Int(IBig::from(v))
+                Int(Integer::from(v))
             }
         }
     )*};
@@ -404,21 +314,25 @@ impl Neg for &Int {
     }
 }
 
+/// The decimal digits, with the width, fill, alignment, `+` and zero padding of the
+/// formatter, as for the primitive integers and as `dashu-int` wrote them.
 impl fmt::Display for Int {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.0, f)
+        let text = self.0.to_decimal();
+        let digits = text.strip_prefix('-').unwrap_or(&text);
+        f.pad_integral(!self.is_negative(), "", digits)
     }
 }
 
 impl fmt::Debug for Int {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.0, f)
+        fmt::Display::fmt(self, f)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Int, MAX_BITS, within_limit};
+    use super::{Int, MAX_BITS};
     use crate::KernelError;
 
     fn int(v: i64) -> Int {
@@ -578,11 +492,8 @@ mod tests {
 
     #[test]
     fn growth_beyond_the_limit_is_refused() {
-        // The limit itself is accepted and one bit more is refused. Only the refusals
-        // run here: building a number at the limit would allocate 512 MiB.
-        assert_eq!(within_limit(Some(MAX_BITS)), Ok(()));
-        assert_eq!(within_limit(Some(MAX_BITS + 1)), Err(KernelError::TooLarge));
-        assert_eq!(within_limit(None), Err(KernelError::TooLarge));
+        // One bit past the limit is refused. Only the refusals run here: building a
+        // number at the limit would allocate 512 MiB.
         assert_eq!(Int::ONE.checked_shl(MAX_BITS), Err(KernelError::TooLarge));
         assert_eq!(int(-5).checked_shl(u64::MAX), Err(KernelError::TooLarge));
         assert_eq!(Int::ZERO.checked_shl(u64::MAX), Ok(Int::ZERO));

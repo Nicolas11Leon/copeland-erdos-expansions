@@ -146,3 +146,11 @@ pub fn ntt_forward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
 pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
     kernels().ntt_backward_level(a, roots, half, p)
 }
+
+/// `values[i] = ` the value of the 19 ASCII decimal digits `digits[19 i .. 19 i + 19]`,
+/// with the versions in use; returns whether every byte is a digit, and leaves every value
+/// zero when one is not. See [`scalar::decimal_chunks`].
+#[inline]
+pub fn decimal_chunks(values: &mut [u64], digits: &[u8]) -> bool {
+    kernels().decimal_chunks(values, digits)
+}

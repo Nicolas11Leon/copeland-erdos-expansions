@@ -51,6 +51,16 @@ pub(crate) fn check_divisor(kernel: &str, d: u64) {
     assert!(d != 0, "{kernel}: division by zero");
 }
 
+/// Panics unless `digits` holds [`DECIMAL_CHUNK_DIGITS`] bytes for each of the `values`.
+#[inline]
+#[track_caller]
+pub(crate) fn check_chunks_len(kernel: &str, values: usize, digits: usize) {
+    assert!(
+        values.checked_mul(DECIMAL_CHUNK_DIGITS) == Some(digits),
+        "{kernel}: {digits} digits do not make {values} chunks of {DECIMAL_CHUNK_DIGITS}"
+    );
+}
+
 /// Panics unless `half >= 1`, `len` points make whole blocks of `2 half`, and `roots`
 /// holds two limbs for each block.
 #[inline]
@@ -414,6 +424,154 @@ pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
     (3 - borrow) % 3
 }
 
+/// Euclid's steps on `x` and `y`, the top bits of two numbers taken at the same position,
+/// while both stay at least `floor`: the matrix `[m00, m01, m10, m11]` of the steps, with
+/// `(x; y) = M (x'; y')` for the values `x'` and `y'` that they reach, or `None` when not
+/// even one step keeps its result at `floor` or above (#301).
+///
+/// Each step takes from the larger value the largest multiple of the smaller that leaves
+/// it at `floor` or above, a quotient that `wide_quotient` finds without a division in
+/// almost every step. The steps stop when neither value can lose the other, so `|x' - y'|
+/// < floor`. `M` is a product of the
+/// matrices `(1 q; 0 1)` and `(1 0; q 1)` of the steps, with determinant 1. Its entries
+/// fit a limb: `x' >= floor >= 2^64` and `y' >= 2^64`, so `x = m00 x' + m01 y' < 2^128`
+/// gives `m00 + m01 < 2^64`, and `y` gives `m10 + m11 < 2^64` alike.
+///
+/// This is the step of Lehmer's method for the greatest common divisor, on the top two
+/// limbs of the numbers (Jebelean's double-digit variant, with Möller's condition on the
+/// values instead of a test of each quotient): see [`mat2_apply`].
+///
+/// # Panics
+///
+/// If `floor < 2^64`.
+pub fn lehmer_step(mut x: u128, mut y: u128, floor: u128) -> Option<[u64; 4]> {
+    assert!(
+        floor >> 64 != 0,
+        "lehmer_step: a floor of {floor:#x} is below 2^64"
+    );
+    if x < floor || y < floor {
+        return None;
+    }
+    let (mut m00, mut m01, mut m10, mut m11) = (1u64, 0u64, 0u64, 1u64);
+    let mut stepped = false;
+    loop {
+        if x >= y {
+            // The largest `q` with `x - q y >= floor`, below `2^64` as `y >= 2^64`.
+            let room = x - floor;
+            if room < y {
+                break;
+            }
+            let (q, r) = wide_quotient(room, y);
+            x = floor + r;
+            m01 += q * m00;
+            m11 += q * m10;
+        } else {
+            let room = y - floor;
+            if room < x {
+                break;
+            }
+            let (q, r) = wide_quotient(room, x);
+            y = floor + r;
+            m00 += q * m01;
+            m10 += q * m11;
+        }
+        stepped = true;
+    }
+    stepped.then_some([m00, m01, m10, m11])
+}
+
+/// `floor(n / d)` and `n mod d`, for `2^64 <= d <= n < 2^128`, so the quotient fits a limb.
+///
+/// A division of `u128` costs a call and a hardware division, from 40 to 90 cycles on some
+/// cores. Quotients of 1 to 3, two steps in three of Euclid's algorithm, need at most three
+/// subtractions. Otherwise `n` and `d`, shifted alike so that `n` has its top bit set, give their top
+/// limbs `nt` and `dt`; when `dt >= 2^40`, `n / d` is below `2^24` and differs by less
+/// than `2^-15` from the ratio of `nt` and `dt` halved, whose `f64` quotient, after three
+/// roundings of relative size `2^-53`, differs by less than `2^-27` more: its integer part
+/// `g` is `q - 1`, `q` or `q + 1`. The remainder of `g - 1`, below `3d`, then loses `d`
+/// at most twice, which makes the quotient exact: the `f64` value is a guess that integer
+/// comparisons settle, so every platform gets the same result. Quotients of `2^24` or more,
+/// rare, come from a division.
+#[inline(always)]
+fn wide_quotient(n: u128, d: u128) -> (u64, u128) {
+    debug_assert!(d >> 64 != 0 && d <= n);
+    let r = n - d;
+    if r < d {
+        return (1, r);
+    }
+    let r = r - d;
+    if r < d {
+        return (2, r);
+    }
+    let r = r - d;
+    if r < d {
+        return (3, r);
+    }
+    let shift = n.leading_zeros();
+    let (nt, dt) = ((n << shift >> 64) as u64, (d << shift >> 64) as u64);
+    if dt >> 40 == 0 {
+        let q = n / d;
+        return (q as u64, n - q * d);
+    }
+    // Both halves lie below 2^63, so they convert as signed values; `g >= 1` as `n >= 2d`.
+    let g = ((nt >> 1) as i64 as f64 / (dt >> 1) as i64 as f64) as i64 as u64;
+    let mut q = g - 1;
+    let mut r = n - u128::from(q) * d;
+    if r >= d {
+        r -= d;
+        q += 1;
+        if r >= d {
+            r -= d;
+            q += 1;
+        }
+    }
+    (q, r)
+}
+
+/// `(a, b) = (m11 a - m01 b, m00 b - m10 a)` for `m = [m00, m01, m10, m11]`, over the `n`
+/// limbs of `a` and `b`: the inverse of a matrix of determinant 1, applied to the vector
+/// `(a; b)` (#301). Returns the limbs above the results, `(m11 a - m01 b) >> 64n` and
+/// `(m00 b - m10 a) >> 64n`, modulo `2^64`: both are 0 when the results are non-negative
+/// and below `2^(64 n)`, as when `M` comes from [`lehmer_step`] on the top bits of `a` and
+/// `b`.
+///
+/// # Panics
+///
+/// If the lengths of `a` and `b` differ.
+pub fn mat2_apply(a: &mut [u64], b: &mut [u64], m: [u64; 4]) -> (u64, u64) {
+    check_pair_len("mat2_apply", a.len(), b.len());
+    let [m00, m01, m10, m11] = m;
+    // Each result is a product less another: the carries of the four products run apart,
+    // and the borrow of each subtraction with them.
+    let (mut pa, mut qa, mut pb, mut qb) = (0u64, 0u64, 0u64, 0u64);
+    let (mut borrow_a, mut borrow_b) = (false, false);
+    for (x, y) in a.iter_mut().zip(b.iter_mut()) {
+        let (ai, bi) = (u128::from(*x), u128::from(*y));
+        let p = u128::from(m11) * ai + u128::from(pa);
+        let q = u128::from(m01) * bi + u128::from(qa);
+        let r = u128::from(m00) * bi + u128::from(pb);
+        let t = u128::from(m10) * ai + u128::from(qb);
+        (pa, qa, pb, qb) = (
+            (p >> 64) as u64,
+            (q >> 64) as u64,
+            (r >> 64) as u64,
+            (t >> 64) as u64,
+        );
+        let (v, under1) = (p as u64).overflowing_sub(q as u64);
+        let (v, under2) = v.overflowing_sub(u64::from(borrow_a));
+        borrow_a = under1 | under2;
+        let (w, under3) = (r as u64).overflowing_sub(t as u64);
+        let (w, under4) = w.overflowing_sub(u64::from(borrow_b));
+        borrow_b = under3 | under4;
+        *x = v;
+        *y = w;
+    }
+    (
+        pa.wrapping_sub(qa).wrapping_sub(u64::from(borrow_a)),
+        pb.wrapping_sub(qb).wrapping_sub(u64::from(borrow_b)),
+    )
+}
+
 /// Shoup's product of `x` by `w`: `x w - floor(x ws / 2^64) p` modulo `2^64`. For
 /// `w < p < 2^63` and `ws = floor(w 2^64 / p)`, it is `x w mod p` or that plus `p`, for
 /// every `x`.
@@ -532,6 +690,98 @@ pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
             }
         }
     }
+}
+
+/// Decimal digits per chunk of [`decimal_chunks`]: `10^19 < 2^64`, the most that one limb
+/// holds whole.
+pub const DECIMAL_CHUNK_DIGITS: usize = 19;
+
+/// `10^8`, the place of the second word of eight digits of a chunk.
+pub(crate) const TEN_8: u64 = 100_000_000;
+
+/// `10^16`, the place of the top three digits of a chunk.
+pub(crate) const TEN_16: u64 = 10_000_000_000_000_000;
+
+/// `values[i] = ` the value of the [`DECIMAL_CHUNK_DIGITS`] ASCII decimal digits
+/// `digits[19 i .. 19 i + 19]`, the most significant first, where `digits` holds 19 bytes
+/// for each value (#302); returns whether every byte is a digit, `b'0'..=b'9'`. When one is
+/// not, every value is zero.
+///
+/// The mirror takes the top three digits of a chunk one by one, and the other sixteen as
+/// two words of eight bytes ([`eight_digits`]).
+///
+/// # Panics
+///
+/// Unless `digits.len() = 19 values.len()`.
+pub fn decimal_chunks(values: &mut [u64], digits: &[u8]) -> bool {
+    check_chunks_len("decimal_chunks", values.len(), digits.len());
+    let mut valid = true;
+    for (value, chunk) in values
+        .iter_mut()
+        .zip(digits.chunks_exact(DECIMAL_CHUNK_DIGITS))
+    {
+        let (v, ok) = decimal_chunk(chunk);
+        *value = v;
+        valid &= ok;
+    }
+    if !valid {
+        values.fill(0);
+    }
+    valid
+}
+
+/// The value of a chunk of 19 ASCII digits, and whether each byte is a digit; for bytes
+/// that are not, some value defined for every input.
+#[inline(always)]
+pub(crate) fn decimal_chunk(chunk: &[u8]) -> (u64, bool) {
+    let (head, head_ok) = head_digits(chunk);
+    let (high, high_ok) = eight_digits(le_word(&chunk[3..11]));
+    let (low, low_ok) = eight_digits(le_word(&chunk[11..19]));
+    let value = head
+        .wrapping_mul(TEN_16)
+        .wrapping_add(high.wrapping_mul(TEN_8))
+        .wrapping_add(low);
+    (value, head_ok & high_ok & low_ok)
+}
+
+/// The value of the top three digits of a chunk, and whether the three bytes are digits.
+#[inline(always)]
+pub(crate) fn head_digits(chunk: &[u8]) -> (u64, bool) {
+    let [a, b, c] = [chunk[0], chunk[1], chunk[2]].map(|x| x.wrapping_sub(b'0'));
+    let value = u64::from(a) * 100 + u64::from(b) * 10 + u64::from(c);
+    (value, (a <= 9) & (b <= 9) & (c <= 9))
+}
+
+/// The little-endian word of eight bytes.
+#[inline(always)]
+fn le_word(bytes: &[u8]) -> u64 {
+    let mut word = [0; 8];
+    word.copy_from_slice(bytes);
+    u64::from_le_bytes(word)
+}
+
+/// The value of the eight ASCII digits of a little-endian word, whose low byte holds the
+/// most significant digit, and whether each byte is a digit: products within the word, as
+/// fast_float's `parse_eight_digits_unrolled` does. Less `0x30` in each byte, a product
+/// by 10 and a shift by 8 put `10 d_0 + d_1` in the low byte of the first 16-bit lane, and
+/// so on; two products by `100 + 10^6 2^32` and by `1 + 10^4 2^32` then gather the four
+/// pairs into the high half. A byte lies in `0x30..=0x39` when adding `0x46` leaves its top
+/// bit clear and so does subtracting `0x30`: at the lowest byte that is not a digit, the
+/// bytes below it neither carry nor borrow, so one of the two sets its top bit.
+#[inline(always)]
+pub(crate) fn eight_digits(word: u64) -> (u64, bool) {
+    let valid = (word.wrapping_add(0x4646_4646_4646_4646)
+        | word.wrapping_sub(0x3030_3030_3030_3030))
+        & 0x8080_8080_8080_8080
+        == 0;
+    let v = word.wrapping_sub(0x3030_3030_3030_3030);
+    let v = v.wrapping_mul(10).wrapping_add(v >> 8);
+    const MASK: u64 = 0x0000_00ff_0000_00ff;
+    let v = (v & MASK)
+        .wrapping_mul(0x000f_4240_0000_0064)
+        .wrapping_add(((v >> 16) & MASK).wrapping_mul(0x0000_2710_0000_0001))
+        >> 32;
+    (v, valid)
 }
 
 #[cfg(test)]
@@ -923,6 +1173,161 @@ mod tests {
         }
     }
 
+    /// `x` as two limbs.
+    fn limbs_of(x: u128) -> [u64; 2] {
+        [x as u64, (x >> 64) as u64]
+    }
+
+    /// Checks what [`lehmer_step`] promises for `x`, `y` and `floor`; returns whether it
+    /// stepped.
+    fn check_lehmer_step(x: u128, y: u128, floor: u128) -> bool {
+        let Some([m00, m01, m10, m11]) = lehmer_step(x, y, floor) else {
+            // No step: a value below the floor, or neither can lose the other.
+            assert!(
+                x < floor || y < floor || x.abs_diff(y) < floor,
+                "{x:#x} {y:#x}"
+            );
+            return false;
+        };
+        // Determinant 1; the products of two limbs are exact in `u128`.
+        let (m00w, m01w, m10w, m11w) = (
+            u128::from(m00),
+            u128::from(m01),
+            u128::from(m10),
+            u128::from(m11),
+        );
+        assert_eq!(m00w * m11w - m01w * m10w, 1, "{x:#x} {y:#x} {floor:#x}");
+        // `x'` and `y'` lie in `[floor, 2^128)`, so wrapping arithmetic gives them exactly;
+        // then `(x; y) = M (x'; y')`, on 32-bit halves.
+        let xr = m11w.wrapping_mul(x).wrapping_sub(m01w.wrapping_mul(y));
+        let yr = m00w.wrapping_mul(y).wrapping_sub(m10w.wrapping_mul(x));
+        assert!(xr >= floor && yr >= floor, "{x:#x} {y:#x} {floor:#x}");
+        assert!(
+            xr.abs_diff(yr) < floor,
+            "a step was left: {x:#x} {y:#x} {floor:#x}"
+        );
+        for (value, first, second) in [(x, m00, m01), (y, m10, m11)] {
+            let (s, carry) = oracle_add_sub(
+                &oracle_product(&[first], &limbs_of(xr)),
+                &oracle_product(&[second], &limbs_of(yr)),
+                false,
+            );
+            assert_eq!(
+                (&s[..], carry),
+                (&[value as u64, (value >> 64) as u64, 0][..], 0)
+            );
+        }
+        true
+    }
+
+    #[test]
+    fn lehmer_steps_reach_their_floor_and_stop_there() {
+        let mut rng = Limbs(0x401);
+        let rounds = if cfg!(miri) { 60 } else { 40_000 };
+        let mut stepped = 0;
+        for _ in 0..rounds {
+            let x = u128::from(rng.next() | 1 << 63) << 64 | u128::from(rng.next());
+            let y = match rng.next() % 5 {
+                0 => x - u128::from(rng.next()),
+                1 => x >> (rng.next() % 66),
+                2 => x,
+                _ => u128::from(rng.next()) << 64 | u128::from(rng.next()),
+            };
+            let floor = match rng.next() % 3 {
+                0 => 1 << 64,
+                1 => (1 << 64) + (1 << (rng.next() % 127)),
+                _ => u128::from(rng.limb()) << 64 | u128::from(rng.limb()),
+            }
+            .max(1 << 64);
+            stepped += usize::from(check_lehmer_step(x, y, floor));
+            stepped += usize::from(check_lehmer_step(y, x, floor));
+        }
+        assert!(stepped > rounds / 2, "{stepped} steps");
+        // Consecutive Fibonacci numbers take one subtraction a step, the longest run.
+        let (mut x, mut y) = (1u128, 1u128);
+        while let Some(z) = x.checked_add(y) {
+            (x, y) = (y, z);
+        }
+        assert!(check_lehmer_step(y, x, 1 << 64));
+        let Some([m00, m01, m10, m11]) = lehmer_step(y, x, 1 << 64) else {
+            unreachable!()
+        };
+        assert!(m00.max(m01).max(m10).max(m11) > 1 << 60, "a short run");
+        // Values at the floor, or below it, step no more.
+        assert_eq!(lehmer_step(1 << 64, 1 << 64, 1 << 64), None);
+        assert_eq!(lehmer_step(u128::MAX, (1 << 64) - 1, 1 << 64), None);
+        assert_eq!(lehmer_step(u128::MAX, 1 << 64, u128::MAX), None);
+    }
+
+    #[test]
+    fn mat2_apply_matches_the_oracle() {
+        let mut rng = Limbs(0x402);
+        for n in lengths() {
+            for _ in 0..ROUNDS {
+                let (a, b) = (rng.vec(n), rng.vec(n));
+                let m = [rng.limb(), rng.limb(), rng.limb(), rng.limb()];
+                let (mut x, mut y) = (a.clone(), b.clone());
+                let top = mat2_apply(&mut x, &mut y, m);
+                // `p u - q v` modulo `B^(n + 1)`.
+                let difference = |p: &[u64], u: u64, q: &[u64], v: u64| {
+                    let (mut pu, high) = oracle_mul(&vec![0; n], p, u, 1);
+                    pu.push(high);
+                    let (mut qv, high) = oracle_mul(&vec![0; n], q, v, 1);
+                    qv.push(high);
+                    oracle_add_sub(&pu, &qv, true).0
+                };
+                let want_a = difference(&a, m[3], &b, m[1]);
+                let want_b = difference(&b, m[0], &a, m[2]);
+                assert_eq!((&x[..], top.0), (&want_a[..n], want_a[n]), "n = {n}");
+                assert_eq!((&y[..], top.1), (&want_b[..n], want_b[n]), "n = {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_matrix_of_a_lehmer_step_reduces_whole_numbers() {
+        let mut rng = Limbs(0x403);
+        let mut reduced = 0;
+        for n in [2usize, 3, 4, 9, 33] {
+            for _ in 0..ROUNDS {
+                let (mut a, mut b) = (rng.vec(n), rng.vec(n));
+                a[n - 1] |= 1 << 63;
+                b[n - 1] = b[n - 1].max(1 << 40);
+                let top = |v: &[u64]| u128::from(v[n - 1]) << 64 | u128::from(v[n - 2]);
+                let Some(m) = lehmer_step(top(&a), top(&b), 1 << 64) else {
+                    continue;
+                };
+                let (mut x, mut y) = (a.clone(), b.clone());
+                assert_eq!(mat2_apply(&mut x, &mut y, m), (0, 0));
+                // `(a; b) = M (x; y)`, on 32-bit halves.
+                for (value, first, second) in [(&a, m[0], m[1]), (&b, m[2], m[3])] {
+                    let (s, carry) = oracle_add_sub(
+                        &oracle_product(&[first], &x),
+                        &oracle_product(&[second], &y),
+                        false,
+                    );
+                    assert_eq!(carry, 0);
+                    assert_eq!((&s[..n], s[n]), (&value[..], 0));
+                }
+                assert!(x[n - 1] < a[n - 1] || y[n - 1] < b[n - 1]);
+                reduced += 1;
+            }
+        }
+        assert!(reduced > 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "lehmer_step: a floor of 0xffffffffffffffff is below 2^64")]
+    fn lehmer_step_refuses_a_floor_below_a_limb() {
+        lehmer_step(u128::MAX, u128::MAX / 3, u128::from(u64::MAX));
+    }
+
+    #[test]
+    #[should_panic(expected = "mat2_apply: slices of lengths 3 and 2 differ")]
+    fn mat2_apply_refuses_slices_of_different_lengths() {
+        mat2_apply(&mut [1, 2, 3], &mut [4, 5], [1, 0, 0, 1]);
+    }
+
     #[test]
     #[should_panic(expected = "shl_bits: a shift of 64 bits is outside 1..=63")]
     fn shl_bits_refuses_a_shift_of_a_whole_limb() {
@@ -1049,5 +1454,67 @@ mod tests {
     #[should_panic(expected = "addmul_1: slices of lengths 1 and 2 differ")]
     fn addmul_1_refuses_slices_of_different_lengths() {
         addmul_1(&mut [0; 1], &[0; 2], 3);
+    }
+
+    /// The value of ASCII digits, one by one: the oracle of [`decimal_chunks`].
+    fn fold_digits(digits: &[u8]) -> u64 {
+        digits
+            .iter()
+            .fold(0, |value, &d| value * 10 + u64::from(d - b'0'))
+    }
+
+    #[test]
+    fn decimal_chunks_read_digits_one_by_one() {
+        let mut rng = Limbs(0x302);
+        for chunks in 0..if cfg!(miri) { 3 } else { 12 } {
+            for round in 0..ROUNDS {
+                let digits: Vec<u8> = (0..19 * chunks)
+                    .map(|i| match round % 4 {
+                        // All nines, all zeros, and nines and zeros in turn.
+                        0 => b'9',
+                        1 => b'0',
+                        2 if i % 2 == 0 => b'9',
+                        2 => b'0',
+                        _ => b'0' + (rng.next() % 10) as u8,
+                    })
+                    .collect();
+                let mut values = vec![1; chunks];
+                assert!(decimal_chunks(&mut values, &digits));
+                let want: Vec<u64> = digits.chunks_exact(19).map(fold_digits).collect();
+                assert_eq!(values, want, "{chunks} chunks, round {round}");
+            }
+        }
+        let mut values = [0];
+        assert!(decimal_chunks(&mut values, b"9999999999999999999"));
+        assert_eq!(values, [9_999_999_999_999_999_999]);
+    }
+
+    #[test]
+    fn decimal_chunks_refuse_every_byte_that_is_not_a_digit() {
+        // Every byte value at every place of two chunks; the values are all zero then.
+        let base: Vec<u8> = (0..38).map(|i| b'0' + (i % 10) as u8).collect();
+        let places: Vec<usize> = if cfg!(miri) {
+            vec![0, 2, 3, 10, 11, 18, 37]
+        } else {
+            (0..38).collect()
+        };
+        for at in places {
+            for byte in 0..=255u8 {
+                let mut digits = base.clone();
+                digits[at] = byte;
+                let mut values = [7, 7];
+                let valid = decimal_chunks(&mut values, &digits);
+                assert_eq!(valid, byte.is_ascii_digit(), "byte {byte:#x} at {at}");
+                if !valid {
+                    assert_eq!(values, [0, 0]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "decimal_chunks: 20 digits do not make 1 chunks of 19")]
+    fn decimal_chunks_refuse_a_partial_chunk() {
+        decimal_chunks(&mut [0], &[b'0'; 20]);
     }
 }

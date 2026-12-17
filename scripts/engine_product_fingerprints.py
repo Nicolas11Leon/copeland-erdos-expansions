@@ -2,7 +2,8 @@
 """Fingerprints of large products computed with CPython's ``int`` (#299).
 
 They are the independent oracle of the products by number-theoretic transforms of
-``ceexp_core``, next to ``dashu-int``. The Rust test ``products_by_transforms_match_cpython``
+``ceexp_core``, exact where the residues of its tests are not (next to ``dashu-int`` until
+#303). The Rust test ``products_by_transforms_match_cpython``
 in ``rust/ceexp_core/tests/properties.rs`` builds the same operands from the same
 SplitMix64 stream and multiplies them with the engine. It then compares the fingerprint of
 each product with the one this script prints.
