@@ -19,9 +19,9 @@ pub(super) const DECIMAL_CHUNK: usize = 19;
 const TEN_19: u64 = 10_000_000_000_000_000_000;
 
 /// Limbs above which the digits of a radix that is not a power of 2 come by halves instead
-/// of the base case. Swept with [`LEAF_THRESHOLD`] in `engine_bench` (2026-12-16): from 16
-/// to 24 limbs the two ways are within a few percent, and from 28 limbs the halves win by
-/// 10 % or more.
+/// of the base case. Swept with [`LEAF_THRESHOLD`] in `engine_bench` (2026-12-16, now in
+/// `benchmarks/engine_bench`): from 16 to 24 limbs the two ways are within a few percent,
+/// and from 28 limbs the halves win by 10 % or more.
 const DC_THRESHOLD: usize = 24;
 
 /// Limbs above which a part splits again once the digits come by halves. In the same
@@ -32,9 +32,9 @@ const LEAF_THRESHOLD: usize = 12;
 /// Digits above which parsing goes by halves instead of the base case: 512 chunks of 19.
 /// Swept with [`PARSE_LEAF_DIGITS`] (2026-12-16) over entries of 2,432 to 19,456 digits.
 /// Right above a lower entry the halves pay for their powers and lose up to a third
-/// against the base case, which stays twice as fast as `Int` up to 512 limbs; from 7,296
-/// digits on, every entry gave within 7 % of the others from 384 to 16,384 limbs, and this
-/// one the best of their slowest sizes.
+/// against the base case, which stays twice as fast as `dashu-int` up to 512 limbs; from
+/// 7,296 digits on, every entry gave within 7 % of the others from 384 to 16,384 limbs, and
+/// this one the best of their slowest sizes.
 const PARSE_DC_DIGITS: usize = 9_728;
 
 /// Digits up to which a part of the work by halves is parsed in the base case: 192 chunks
@@ -594,7 +594,6 @@ fn add_1(limbs: &mut [u64], mut x: u64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Int;
     use super::super::raw::Integer;
 
     /// SplitMix64, for reproducible limbs.
@@ -610,14 +609,77 @@ mod tests {
         }
     }
 
-    /// The same number as an `Int`, the oracle on `dashu-int`.
-    fn twin(x: &Integer) -> Int {
-        let (negative, magnitude) = x.to_sign_magnitude_le();
-        Int::from_sign_magnitude_le(negative, &magnitude)
+    /// The digits of `x` in `radix` by schoolbook division, the oracle of these tests:
+    /// the magnitude is divided again and again by the largest power `radix^k` below
+    /// `2^32`, each limb as two halves of 32 bits, and each remainder gives `k` digits.
+    /// `None` unless `2 <= radix <= 36`.
+    fn schoolbook(x: &Integer, radix: u8) -> Option<String> {
+        if !(2..=36).contains(&radix) {
+            return None;
+        }
+        let radix = u64::from(radix);
+        let (mut power, mut k) = (radix, 1);
+        while power * radix < 1 << 32 {
+            power *= radix;
+            k += 1;
+        }
+        let mut rest = x.limbs().to_vec();
+        let mut digits = Vec::new();
+        while !rest.is_empty() {
+            let mut r = 0u64;
+            for limb in rest.iter_mut().rev() {
+                let high = r << 32 | *limb >> 32;
+                let low = (high % power) << 32 | (*limb & 0xffff_ffff);
+                *limb = ((high / power) << 32) | (low / power);
+                r = low % power;
+            }
+            while rest.last() == Some(&0) {
+                rest.pop();
+            }
+            for _ in 0..k {
+                digits.push(r % radix);
+                r /= radix;
+            }
+        }
+        while digits.last() == Some(&0) {
+            digits.pop();
+        }
+        if digits.is_empty() {
+            digits.push(0);
+        }
+        let sign = if x.is_negative() { "-" } else { "" };
+        let text: String = digits
+            .iter()
+            .rev()
+            .map(|&d| char::from_digit(d as u32, 36).unwrap().to_ascii_uppercase())
+            .collect();
+        Some(sign.to_string() + &text)
+    }
+
+    /// The limbs of the value of a text of ASCII decimal digits, by Horner's rule over
+    /// chunks of at most 19 digits: the oracle of the reading.
+    fn schoolbook_value(text: &str) -> Vec<u64> {
+        let mut limbs: Vec<u64> = Vec::new();
+        for chunk in text.as_bytes().chunks(19) {
+            let value = chunk
+                .iter()
+                .fold(0u64, |v, &b| v * 10 + u64::from(b - b'0'));
+            let mut carry = u128::from(value);
+            for limb in limbs.iter_mut() {
+                let t = u128::from(*limb) * u128::from(10u64.pow(chunk.len() as u32)) + carry;
+                *limb = t as u64;
+                carry = t >> 64;
+            }
+            limbs.push(carry as u64);
+            while limbs.last() == Some(&0) {
+                limbs.pop();
+            }
+        }
+        limbs
     }
 
     #[test]
-    fn digits_match_int_in_every_radix() {
+    fn digits_match_schoolbook_in_every_radix() {
         let mut rng = SplitMix64(0x701);
         let (lengths, rounds): (&[usize], usize) = if cfg!(miri) {
             (&[0, 1, 2, 3], 2)
@@ -635,12 +697,15 @@ mod tests {
                 }
                 let x = Integer::from_limbs_le(&limbs);
                 let x = if round % 2 == 1 { -&x } else { x };
-                let y = twin(&x);
-                assert_eq!(x.to_decimal(), y.to_decimal(), "{n} limbs, round {round}");
+                assert_eq!(
+                    Some(x.to_decimal()),
+                    schoolbook(&x, 10),
+                    "{n} limbs, round {round}"
+                );
                 for radix in 0..=40u8 {
                     assert_eq!(
                         x.to_radix_upper(radix),
-                        y.to_radix_upper(radix),
+                        schoolbook(&x, radix),
                         "{n} limbs, round {round}, radix {radix}"
                     );
                 }
@@ -697,17 +762,15 @@ mod tests {
                 let below = p.try_sub(&Integer::ONE).unwrap();
                 let above = p.try_add(&Integer::ONE).unwrap();
                 for x in [below, p, above] {
-                    let y = twin(&x);
                     assert_eq!(
                         x.to_radix_upper(radix),
-                        y.to_radix_upper(radix),
+                        schoolbook(&x, radix),
                         "{radix}^{j}"
                     );
                     let x = -&x;
-                    let y = twin(&x);
                     assert_eq!(
                         x.to_radix_upper(radix),
-                        y.to_radix_upper(radix),
+                        schoolbook(&x, radix),
                         "-{radix}^{j}"
                     );
                 }
@@ -727,12 +790,11 @@ mod tests {
             let limbs: Vec<u64> = (0..n).map(|_| rng.next()).collect();
             let x = Integer::from_limbs_le(&limbs);
             let x = if n % 2 == 1 { -&x } else { x };
-            let y = twin(&x);
-            assert_eq!(x.to_decimal(), y.to_decimal(), "{n} limbs");
+            assert_eq!(Some(x.to_decimal()), schoolbook(&x, 10), "{n} limbs");
             for radix in [3, 7, 12, 36] {
                 assert_eq!(
                     x.to_radix_upper(radix),
-                    y.to_radix_upper(radix),
+                    schoolbook(&x, radix),
                     "{n} limbs, radix {radix}"
                 );
             }
@@ -748,14 +810,23 @@ mod tests {
             let below = p.try_sub(&Integer::ONE).unwrap();
             let above = p.try_add(&Integer::ONE).unwrap();
             for x in [below, p, above] {
-                assert_eq!(x.to_decimal(), twin(&x).to_decimal(), "10^{e}");
+                assert_eq!(Some(x.to_decimal()), schoolbook(&x, 10), "10^{e}");
             }
         }
     }
 
     #[test]
-    fn decimal_digits_parse_as_int() {
+    fn decimal_digits_parse_as_schoolbook() {
         let parse = |text: &str| Integer::from_decimal_digits(text).map(|x| x.to_decimal());
+        // The value read against Horner's rule, and its digits against the text without its
+        // leading zeros.
+        let check = |text: &str, what: &str| {
+            let x = Integer::from_decimal_digits(text).unwrap();
+            assert_eq!(x.limbs(), schoolbook_value(text), "{what}");
+            let stripped = text.trim_start_matches('0');
+            let want = if stripped.is_empty() { "0" } else { stripped };
+            assert_eq!(x.to_decimal(), want, "{what}");
+        };
         for text in [
             "0",
             "000",
@@ -768,12 +839,10 @@ mod tests {
             "18446744073709551616",
             "00000000000000000000000000000000000000001",
         ] {
-            let expected = Int::from_decimal_digits(text).map(|y| y.to_decimal());
-            assert_eq!(parse(text), expected, "{text}");
+            check(text, text);
         }
         for text in ["", "-1", "+1", " 1", "1 ", "1_000", "12a", "\u{661}\u{662}"] {
             assert_eq!(parse(text), None, "{text:?}");
-            assert!(Int::from_decimal_digits(text).is_none(), "{text:?}");
         }
         // Long runs of zeros, above and below the work by halves.
         let runs: &[(usize, &str)] = if cfg!(miri) {
@@ -789,8 +858,7 @@ mod tests {
         };
         for &(zeros, tail) in runs {
             let text = "0".repeat(zeros) + tail;
-            let expected = Int::from_decimal_digits(&text).map(|y| y.to_decimal());
-            assert_eq!(parse(&text), expected, "{zeros} zeros");
+            check(&text, &format!("{zeros} zeros"));
         }
         let mut rng = SplitMix64(0x702);
         let lengths: &[usize] = if cfg!(miri) {
@@ -804,11 +872,7 @@ mod tests {
             let text: String = (0..len)
                 .map(|_| char::from(b'0' + (rng.next() % 10) as u8))
                 .collect();
-            let got = parse(&text).unwrap();
-            let expected = Int::from_decimal_digits(&text).unwrap().to_decimal();
-            assert_eq!(got, expected, "{len} digits");
-            let stripped = text.trim_start_matches('0');
-            assert_eq!(got, if stripped.is_empty() { "0" } else { stripped });
+            check(&text, &format!("{len} digits"));
         }
     }
 

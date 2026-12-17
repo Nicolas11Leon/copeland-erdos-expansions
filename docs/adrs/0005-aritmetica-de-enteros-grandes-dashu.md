@@ -1,6 +1,6 @@
 # ADR-0005: Big-Integer Arithmetic in `ceexp_core`: `dashu-int` Behind One Internal Module
 
-- **Status:** Accepted
+- **Status:** Accepted; its first decision, the choice of `dashu-int`, superseded by [ADR-0011](0011-motor-bigint-propio-cero-dependencias.md) since #303 (4.0)
 - **Date:** 2026-12-11
 - **Issues:** #254 (R2.1), epic #240; follows [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) §4
 

@@ -8,8 +8,9 @@
 //!
 //! The `Int` operations take the inputs of `benchmarks/rust_bigint` (splitmix64, same
 //! seeds and sizes), so their times compare with the `dashu-int` column of ADR-0005. They
-//! go through `Int` only: when the in-house engine replaces `dashu-int` behind it, this
-//! example measures the new engine unchanged.
+//! go through `Int` only, so the example measured `dashu-int` up to 3.0.1
+//! (`benchmarks/results/telemetry_v3.0.1.md`) and the engine of ADR-0011 since #303,
+//! unchanged.
 //!
 //! ```text
 //! cargo run --release -p ceexp_core --example telemetry

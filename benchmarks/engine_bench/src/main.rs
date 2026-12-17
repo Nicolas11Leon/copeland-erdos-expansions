@@ -1,29 +1,31 @@
-//! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296 to #302).
+//! The integer engine of `ceexp_core` (ADR-0011), the body of `Int` since #303, against
+//! `Int` of 3.0.1 on `dashu-int` (`src/dashu.rs`, the library target `int301`), operation
+//! by operation (#296 to #303).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
 //! limbs, and the powers at results from 100 to 100,000 decimal digits. Products and
 //! squares by number-theoretic transforms run last, from 1,950 limbs to 10^7 decimal
-//! digits. A round times a
-//! batch of each, back to back, and alternates which goes first, because the clock of a
-//! laptop drifts between rounds. A cell is the fastest round of each side; the last
-//! column is the median of the paired ratios `Int / engine`, so a ratio below 1 marks the
-//! engine slower, which the gate of ADR-0011 forbids. The tickets of E2 and E3 add their
-//! operations here.
+//! digits. A round times a batch of each, back to back, and alternates which goes first,
+//! because the clock of a laptop drifts between rounds. A cell is the fastest round of
+//! each side; the last column is the median of the paired ratios `dashu-int / engine`, so
+//! a ratio below 1 marks the engine slower, which the gate of ADR-0011 forbids. Up to
+//! A3.3 (#302) this was the example `engine_bench` of `ceexp_core`, which timed the engine
+//! against `Int` while `Int` still ran on `dashu-int`; it moved here when #303 removed
+//! `dashu-int` from the dependencies of `ceexp_core`.
 //!
 //! ```text
-//! cargo run --release -p ceexp_core --example engine_bench
-//! cargo run --release -p ceexp_core --example engine_bench -- add shl
-//! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_two_thirds mul_quarter pow
-//! cargo run --release -p ceexp_core --example engine_bench -- divrem divrem_quarter divrem_few div_exact
-//! cargo run --release -p ceexp_core --example engine_bench -- to_decimal to_radix36 to_radix16 to_radix8 from_decimal
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- add shl
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- mul sqr mul_two_thirds mul_quarter pow
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- divrem divrem_quarter divrem_few div_exact
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- to_decimal to_radix36 to_radix16 to_radix8 from_decimal
 //! ```
 
 use std::hint::black_box;
 use std::time::Instant;
 
-use ceexp_core::bigint::Int;
-use ceexp_core::bigint::raw::Integer;
+use ceexp_core::bigint::Int as Integer;
+use int301::Int;
 
 /// Operand sizes, in limbs.
 const SIZES: [usize; 11] = [1, 2, 3, 4, 8, 16, 64, 256, 1024, 4096, 16384];
@@ -130,7 +132,7 @@ fn compare<R, S>(mut int: impl FnMut() -> R, mut engine: impl FnMut() -> S) -> (
     (best_int * 1e9, best_engine * 1e9, ratios[ROUNDS / 2])
 }
 
-/// The operands of one size, as `Int` and in the engine.
+/// The operands of one size, on `dashu-int` and in the engine.
 struct Operands {
     x: (Int, Integer),
     y: (Int, Integer),
@@ -162,7 +164,7 @@ fn main() {
         .iter()
         .map(|&n| (n, Operands::new(n, &mut rng)))
         .collect();
-    println!("| operation | limbs | `Int` (ns) | engine (ns) | `Int` / engine |");
+    println!("| operation | limbs | `dashu-int` (ns) | engine (ns) | `dashu-int` / engine |");
     println!("| :--- | ---: | ---: | ---: | ---: |");
     let mut slower = Vec::new();
     let mut row = |name: &str, n: usize, (int, engine, ratio): (f64, f64, f64)| {
@@ -463,7 +465,7 @@ fn main() {
         }
     }
     if slower.is_empty() {
-        println!("\nThe engine is not slower than `Int` in any cell.");
+        println!("\nThe engine is not slower than `dashu-int` in any cell.");
     } else {
         println!("\nCells where the engine is slower: {}.", slower.join("; "));
     }

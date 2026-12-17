@@ -2,7 +2,8 @@
 """Fingerprints of large gcds, roots and modular powers computed with CPython's ``int`` (#301).
 
 They are the independent oracle of the gcd, the roots and the modular powers of
-``ceexp_core``'s integer engine, next to ``dashu-int``. The Rust test
+``ceexp_core``'s integer engine on operands too long for the schoolbook arithmetic of its
+tests (next to ``dashu-int`` until #303). The Rust test
 ``gcds_roots_and_powers_match_cpython`` in ``rust/ceexp_core/tests/properties.rs`` builds the
 same operands from the same SplitMix64 stream and computes them with the engine. It then
 compares the fingerprint of each result with the ones this script prints.

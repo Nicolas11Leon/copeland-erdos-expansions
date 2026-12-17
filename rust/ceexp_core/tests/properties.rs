@@ -5,10 +5,13 @@
 //! series or a rounding, or an identity of the mathematics (`sin^2 + cos^2 = 1`, the
 //! recurrence of the Bernoulli numbers, Sturm's theorem). The batches that run on the
 //! thread pool are checked against the scalar kernels, and the exact sums against the
-//! same pairs in another order. The unit tests of each module compare the kernels with
-//! transcriptions of their Python twins, and the Python suites compare them with the
-//! Python code itself; these properties check that the results are right independently
-//! of both.
+//! same pairs in another order. The integer engine behind `Int` is checked against the
+//! schoolbook arithmetic of `tests/schoolbook`, against identities on its own operations
+//! and residues modulo four primes where operands are too long for the schoolbook, and
+//! against fingerprints computed by CPython. The unit tests of each module compare the
+//! kernels with transcriptions of their Python twins, and the Python suites compare them
+//! with the Python code itself; these properties check that the results are right
+//! independently of both.
 //!
 //! The environment variable `PROPTEST_CASES` replaces the number of cases of every
 //! property; a deep run is
@@ -34,6 +37,9 @@ use ceexp_core::{
     operators, oppenheim, residue, rootchains, sieve, transcendentals, zeta,
 };
 use proptest::prelude::*;
+
+mod schoolbook;
+use schoolbook::Number;
 
 // ---------------------------------------------------------------------------
 // Configuration and oracles
@@ -323,17 +329,274 @@ proptest! {
 }
 
 // ---------------------------------------------------------------------------
-// The integer engine (#296) against `Int`
+// `Int` against schoolbook arithmetic, through its public API (#303)
 // ---------------------------------------------------------------------------
 
-/// The engine's copy of `x`, through its bytes.
-fn engine(x: &Int) -> Integer {
+/// `Int`'s copy of the schoolbook `x`, through its bytes.
+fn as_int(x: &Number) -> Int {
+    let (negative, magnitude) = x.to_sign_magnitude_le();
+    Int::from_sign_magnitude_le(negative, &magnitude)
+}
+
+/// The schoolbook copy of `a`, through its bytes.
+fn as_number(a: &Int) -> Number {
+    let (negative, magnitude) = a.to_sign_magnitude_le();
+    Number::from_sign_magnitude_le(negative, &magnitude)
+}
+
+/// An integer of either sign from [`edge_limbs`], in schoolbook arithmetic and as an
+/// `Int`, each built from the limbs by its own code.
+fn int_pairs() -> impl Strategy<Value = (Number, Int)> {
+    (any::<bool>(), edge_limbs()).prop_map(|(negative, limbs)| {
+        let (x, a) = (Number::from_limbs_le(&limbs), Int::from_limbs_le(&limbs));
+        if negative { (-x, -a) } else { (x, a) }
+    })
+}
+
+/// Checks the operators of `Int`, in the four forms of ownership, and its checked
+/// operations, comparisons, bits, divisions, roots and conversions, against `x` and `y`.
+fn check_int(x: &Number, y: &Number, a: &Int, b: &Int, k: u64) -> Result<(), TestCaseError> {
+    let is = |c: &Int, z: &Number| as_number(c) == *z;
+    prop_assert!(is(a, x) && is(&as_int(x), x), "{}", x);
+    let (sum, difference) = (x + y, x - y);
+    prop_assert!(
+        is(&(a + b), &sum) && is(&(a.clone() + b), &sum),
+        "{} + {}",
+        x,
+        y
+    );
+    prop_assert!(is(&(a + b.clone()), &sum), "{} + owned {}", x, y);
+    prop_assert!(
+        is(&(a.clone() + b.clone()), &sum),
+        "owned {} + owned {}",
+        x,
+        y
+    );
+    prop_assert!(is(&(a - b), &difference), "{} - {}", x, y);
+    prop_assert!(is(&(a.clone() - b), &difference), "owned {} - {}", x, y);
+    prop_assert!(is(&(a - b.clone()), &difference), "{} - owned {}", x, y);
+    prop_assert!(
+        is(&(a.clone() - b.clone()), &difference),
+        "owned {} - owned {}",
+        x,
+        y
+    );
+    prop_assert!(is(&-a, &-x) && is(&-a.clone(), &-x), "-{}", x);
+    prop_assert_eq!(a.cmp(b), x.cmp(y));
+    prop_assert_eq!(a == b, x == y);
+    prop_assert_eq!(
+        (a.is_zero(), a.is_negative(), a.is_positive()),
+        (x.is_zero(), x.is_negative(), x.is_positive())
+    );
+    prop_assert!(is(&a.abs(), &x.abs()));
+    prop_assert_eq!(a.bit_length(), x.bit_length());
+    prop_assert_eq!(a.trailing_zeros(), x.trailing_zeros());
+    prop_assert_eq!(a.is_odd(), x.is_odd());
+    for i in [0, k, k + 64, x.bit_length(), x.bit_length() + 1] {
+        prop_assert_eq!(a.test_bit(i), x.test_bit(i), "bit {} of {}", i, x);
+    }
+    prop_assert_eq!(a.to_u64(), x.to_u64());
+    prop_assert_eq!(a.to_i64(), x.to_i64());
+    prop_assert!(is(&a.shr_floor(k), &x.shr_floor(k)), "{} >> {}", x, k);
+    prop_assert!(is(&a.shr_ceil(k), &x.shr_ceil(k)), "ceil {} >> {}", x, k);
+    match (a.checked_shl(k), x.checked_shl(k)) {
+        (Ok(shifted), Ok(want)) => prop_assert!(is(&shifted, &want), "{} << {}", x, k),
+        (got, want) => prop_assert_eq!(got.err(), want.err()),
+    }
+    let product = x.checked_mul(y).unwrap();
+    prop_assert!(is(&a.checked_mul(b).unwrap(), &product), "{} * {}", x, y);
+    let e = k % 5;
+    let power = x.checked_pow(e).unwrap();
+    prop_assert!(is(&a.checked_pow(e).unwrap(), &power), "{} ** {}", x, e);
+    prop_assert_eq!(Int::cmp_products(a, b, b, a), std::cmp::Ordering::Equal);
+    let square = x.checked_mul(x).unwrap();
+    prop_assert_eq!(Int::cmp_products(a, b, a, a), product.cmp(&square));
+    prop_assert!(is(&a.gcd(b), &x.gcd(y)), "gcd({}, {})", x, y);
+    if y.is_zero() {
+        prop_assert!(a.div_floor(b).is_none() && a.div_ceil(b).is_none());
+        prop_assert!(a.div_floor_ceil(b).is_none() && a.divmod_floor(b).is_none());
+        prop_assert!(a.div_exact(b).is_none());
+    } else {
+        let (q, r) = a.divmod_floor(b).unwrap();
+        let (qx, rx) = (as_number(&q), as_number(&r));
+        prop_assert_eq!(
+            &qx.checked_mul(y).unwrap() + &rx,
+            x.clone(),
+            "{} divmod {}",
+            x,
+            y
+        );
+        prop_assert!(rx.is_zero() || rx.is_negative() == y.is_negative());
+        prop_assert!(rx.abs() < y.abs(), "{} % {}", x, y);
+        let ceil = if r.is_zero() {
+            q.clone()
+        } else {
+            &q + &Int::ONE
+        };
+        prop_assert_eq!(a.div_floor(b), Some(q.clone()));
+        prop_assert_eq!(a.div_ceil(b), Some(ceil.clone()));
+        prop_assert_eq!(a.div_floor_ceil(b), Some((q, ceil)));
+        prop_assert_eq!(as_int(&product).div_exact(b), Some(a.clone()));
+    }
+    let order = k % 7 + 2;
+    for (order, root) in [(2, a.isqrt()), (order, a.iroot_floor(order))] {
+        let Some(r) = root else {
+            prop_assert!(x.is_negative(), "root {} of {}", order, x);
+            continue;
+        };
+        let (r, above) = (as_number(&r), &as_number(&r) + &Number::from(1));
+        prop_assert!(
+            !x.is_negative() && !r.is_negative(),
+            "root {} of {}",
+            order,
+            x
+        );
+        prop_assert!(
+            r.checked_pow(order).unwrap() <= *x,
+            "root {} of {}",
+            order,
+            x
+        );
+        prop_assert!(
+            above.checked_pow(order).unwrap() > *x,
+            "root {} of {}",
+            order,
+            x
+        );
+    }
+    prop_assert!(a.iroot_floor(0).is_none());
+    let radix = u8::try_from(k % 40).unwrap();
+    prop_assert_eq!(a.to_radix_upper(radix), x.to_radix_upper(radix));
+    prop_assert_eq!(a.to_decimal(), x.to_decimal());
+    let digits = x.abs().to_decimal();
+    prop_assert_eq!(Int::from_decimal_digits(&digits), Some(a.abs()));
+    Ok(())
+}
+
+/// `$v` written under each flag of the formatter: sign, width, fill, alignment, `0`
+/// padding and the alternate form, which writes decimal digits as the plain form does.
+macro_rules! formats {
+    ($v:expr, $width:expr) => {{
+        let (v, width) = (&$v, $width);
+        vec![
+            format!("{v}"),
+            format!("{v:?}"),
+            format!("{v:#}"),
+            format!("{v:+}"),
+            format!("{v:width$}"),
+            format!("{v:+width$}"),
+            format!("{v:0width$}"),
+            format!("{v:+0width$}"),
+            format!("{v:<0width$}"),
+            format!("{v:*<width$}"),
+            format!("{v:*<+width$}"),
+            format!("{v:*^width$}"),
+            format!("{v:*^+width$}"),
+            format!("{v:*>width$}"),
+            format!("{v:*>+width$}"),
+        ]
+    }};
+}
+
+/// What [`formats!`] writes for `x`, as the formatter writes the primitive integers: the
+/// sign before the zeros of `0` padding, whatever the alignment, and the fill around the
+/// sign and the digits otherwise, to the right by default.
+fn expected_formats(x: &Number, width: usize) -> Vec<String> {
+    let digits = x.abs().to_decimal();
+    let pad = |width: usize, plus: bool, fill: char, align: char| -> String {
+        let sign = if x.is_negative() {
+            "-"
+        } else if plus {
+            "+"
+        } else {
+            ""
+        };
+        let n = width.saturating_sub(sign.len() + digits.len());
+        let fills = |count: usize| fill.to_string().repeat(count);
+        match align {
+            '0' => format!("{sign}{}{digits}", "0".repeat(n)),
+            '<' => format!("{sign}{digits}{}", fills(n)),
+            '^' => format!("{}{sign}{digits}{}", fills(n / 2), fills(n - n / 2)),
+            _ => format!("{}{sign}{digits}", fills(n)),
+        }
+    };
+    let text = x.to_decimal();
+    vec![
+        text.clone(),
+        text.clone(),
+        text,
+        pad(0, true, ' ', '>'),
+        pad(width, false, ' ', '>'),
+        pad(width, true, ' ', '>'),
+        pad(width, false, '0', '0'),
+        pad(width, true, '0', '0'),
+        pad(width, false, '0', '0'),
+        pad(width, false, '*', '<'),
+        pad(width, true, '*', '<'),
+        pad(width, false, '*', '^'),
+        pad(width, true, '*', '^'),
+        pad(width, false, '*', '>'),
+        pad(width, true, '*', '>'),
+    ]
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    /// Every public operation of `Int`, which delegates to the engine since #303, against
+    /// schoolbook arithmetic, on integers of up to 40 limbs biased toward the edges of the
+    /// representations; its writing under every flag of the formatter, against the
+    /// schoolbook digits and against `i64`; and equal values built from limbs and from
+    /// bytes, which must hash alike.
+    #[test]
+    fn int_matches_schoolbook_through_its_api(
+        (x, a) in int_pairs(),
+        (y, b) in int_pairs(),
+        k in 0u64..200,
+        width in 0usize..120,
+    ) {
+        check_int(&x, &y, &a, &b, k)?;
+        check_int(&x, &x, &a, &a, k)?;
+        check_int(&x, &Number::ZERO, &a, &Int::ZERO, k)?;
+        let written = formats!(a, width);
+        prop_assert_eq!(&written, &expected_formats(&x, width));
+        if let Some(v) = x.to_i64() {
+            prop_assert_eq!(&written, &formats!(v, width));
+        }
+        let set: HashSet<Int> = [a.clone(), as_int(&x)].into_iter().collect();
+        prop_assert_eq!(set.len(), 1);
+    }
+
+    #[test]
+    fn int_converts_machine_integers_as_schoolbook(v in any::<i128>()) {
+        prop_assert!(as_number(&Int::from(v)) == Number::from(v));
+        prop_assert!(as_number(&Int::from(v as i64)) == Number::from(v as i64));
+        prop_assert!(as_number(&Int::from(v as u64)) == Number::from(v as u64));
+        prop_assert!(as_number(&Int::from(v as i32)) == Number::from(v as i32));
+        prop_assert!(as_number(&Int::from(v as u32)) == Number::from(v as u32));
+        prop_assert!(as_number(&Int::ZERO) == Number::ZERO);
+        prop_assert!(as_number(&Int::ONE) == Number::from(1));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The integer engine (#296) against schoolbook arithmetic
+// ---------------------------------------------------------------------------
+
+/// The engine's copy of the schoolbook `x`, through its bytes.
+fn engine(x: &Number) -> Integer {
     let (negative, magnitude) = x.to_sign_magnitude_le();
     Integer::from_sign_magnitude_le(negative, &magnitude)
 }
 
-/// Whether the engine's `a` and `Int`'s `x` are the same integer.
-fn same(a: &Integer, x: &Int) -> bool {
+/// The schoolbook copy of the engine's `a`, through its bytes.
+fn number(a: &Integer) -> Number {
+    let (negative, magnitude) = a.to_sign_magnitude_le();
+    Number::from_sign_magnitude_le(negative, &magnitude)
+}
+
+/// Whether the engine's `a` and the schoolbook `x` are the same integer.
+fn same(a: &Integer, x: &Number) -> bool {
     a.to_sign_magnitude_le() == x.to_sign_magnitude_le()
 }
 
@@ -353,17 +616,20 @@ fn edge_limbs() -> impl Strategy<Value = Vec<u64>> {
     ]
 }
 
-/// An integer of either sign from [`edge_limbs`], as `Int` and in the engine, each built
-/// from the limbs by its own code.
-fn engine_pairs() -> impl Strategy<Value = (Int, Integer)> {
+/// An integer of either sign from [`edge_limbs`], in schoolbook arithmetic and in the
+/// engine, each built from the limbs by its own code.
+fn engine_pairs() -> impl Strategy<Value = (Number, Integer)> {
     (any::<bool>(), edge_limbs()).prop_map(|(negative, limbs)| {
-        let (x, a) = (Int::from_limbs_le(&limbs), Integer::from_limbs_le(&limbs));
+        let (x, a) = (
+            Number::from_limbs_le(&limbs),
+            Integer::from_limbs_le(&limbs),
+        );
         if negative { (-x, -a) } else { (x, a) }
     })
 }
 
 /// Checks every form of `a + b` and `a - b`, and the comparisons, against `x` and `y`.
-fn check_additive(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
+fn check_additive(x: &Number, y: &Number, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
     let (sum, difference) = (x + y, x - y);
     prop_assert!(same(&(a + b), &sum), "{} + {}", x, y);
     prop_assert!(same(&(a.clone() + b), &sum), "owned {} + {}", x, y);
@@ -391,7 +657,7 @@ fn check_additive(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), Test
 }
 
 /// Checks the shifts by `k`, and the bits, signs and conversions of `a`, against `x`.
-fn check_bits(x: &Int, a: &Integer, k: u64, i: u64) -> Result<(), TestCaseError> {
+fn check_bits(x: &Number, a: &Integer, k: u64, i: u64) -> Result<(), TestCaseError> {
     prop_assert!(same(&a.shr_floor(k), &x.shr_floor(k)), "{} >> {}", x, k);
     prop_assert!(same(&a.shr_ceil(k), &x.shr_ceil(k)), "ceil {} >> {}", x, k);
     match (a.checked_shl(k), x.checked_shl(k)) {
@@ -431,7 +697,7 @@ proptest! {
     #![proptest_config(config(1024))]
 
     #[test]
-    fn the_engine_adds_and_compares_as_int(
+    fn the_engine_adds_and_compares_as_schoolbook(
         (x, a) in engine_pairs(),
         (y, b) in engine_pairs(),
     ) {
@@ -440,14 +706,14 @@ proptest! {
 
     /// Operands that share their top limbs, whose difference cancels them.
     #[test]
-    fn the_engine_subtracts_near_operands_as_int(
+    fn the_engine_subtracts_near_operands_as_schoolbook(
         (x, a) in engine_pairs(),
         (d, _) in engine_pairs(),
         low in 0usize..=3,
     ) {
         // `d` cut to its `low` lowest limbs, so that `x + d` keeps the top limbs of `x`.
         let (negative, bytes) = d.to_sign_magnitude_le();
-        let d = Int::from_sign_magnitude_le(negative, &bytes[..bytes.len().min(8 * low)]);
+        let d = Number::from_sign_magnitude_le(negative, &bytes[..bytes.len().min(8 * low)]);
         let y = &x + &d;
         check_additive(&x, &y, &a, &engine(&y))?;
         check_additive(&y, &x, &engine(&y), &a)?;
@@ -455,7 +721,7 @@ proptest! {
     }
 
     #[test]
-    fn the_engine_shifts_and_reads_bits_as_int(
+    fn the_engine_shifts_and_reads_bits_as_schoolbook(
         (x, a) in engine_pairs(),
         k in prop_oneof![4 => 0u64..300, 1 => 300u64..3_000],
         i in 0u64..3_000,
@@ -464,19 +730,19 @@ proptest! {
     }
 
     #[test]
-    fn the_engine_converts_as_int(
+    fn the_engine_converts_as_schoolbook(
         v in any::<i128>(),
         w in any::<i64>(),
         u in any::<u64>(),
         negative in any::<bool>(),
         bytes in prop::collection::vec(any::<u8>(), 0..=40),
     ) {
-        prop_assert!(same(&Integer::from(v), &Int::from(v)));
-        prop_assert!(same(&Integer::from(w), &Int::from(w)));
-        prop_assert!(same(&Integer::from(u), &Int::from(u)));
+        prop_assert!(same(&Integer::from(v), &Number::from(v)));
+        prop_assert!(same(&Integer::from(w), &Number::from(w)));
+        prop_assert!(same(&Integer::from(u), &Number::from(u)));
         prop_assert!(same(
             &Integer::from_sign_magnitude_le(negative, &bytes),
-            &Int::from_sign_magnitude_le(negative, &bytes),
+            &Number::from_sign_magnitude_le(negative, &bytes),
         ));
         let limbs: Vec<u64> = bytes
             .chunks(8)
@@ -486,28 +752,30 @@ proptest! {
                 u64::from_le_bytes(word)
             })
             .collect();
-        prop_assert!(same(&Integer::from_limbs_le(&limbs), &Int::from_limbs_le(&limbs)));
+        prop_assert!(same(&Integer::from_limbs_le(&limbs), &Number::from_limbs_le(&limbs)));
     }
 }
 
 /// The integers at the edges of the representations, all pairs: 0, ±1, ±(2^(64 k) - 1),
 /// ±2^(64 k) and ±(2^(64 k) + 1) for k = 1, 2, 3, and the extremes of `i64` and `i128`.
-/// It also checks [`MAX_BITS`]: the engine refuses a shift exactly where `Int` does.
+/// It also checks [`MAX_BITS`]: the engine refuses a shift exactly where `Int` of 3.0.1
+/// did, as the schoolbook does.
 #[test]
-fn the_engine_matches_int_at_the_limb_boundaries() {
+fn the_engine_matches_schoolbook_at_the_limb_boundaries() {
+    let one = Number::from(1);
     let mut values = vec![
-        Int::ZERO,
-        Int::ONE,
-        int(i64::MIN.into()),
-        int(i64::MAX.into()),
-        int(i128::MIN),
-        int(i128::MAX),
+        Number::ZERO,
+        one.clone(),
+        Number::from(i64::MIN),
+        Number::from(i64::MAX),
+        Number::from(i128::MIN),
+        Number::from(i128::MAX),
     ];
     for k in [64, 128, 192] {
-        let p = pow2(k);
-        values.extend([&p - &Int::ONE, p.clone(), &p + &Int::ONE]);
+        let p = Number::pow2(k);
+        values.extend([&p - &one, p.clone(), &p + &one]);
     }
-    let values: Vec<Int> = values.iter().flat_map(|v| [v.clone(), -v]).collect();
+    let values: Vec<Number> = values.iter().flat_map(|v| [v.clone(), -v]).collect();
     for x in &values {
         let a = engine(x);
         for y in &values {
@@ -537,23 +805,23 @@ fn the_engine_matches_int_at_the_limb_boundaries() {
         }
     }
     for (a, x) in [
-        (Integer::from(i32::MIN), Int::from(i32::MIN)),
-        (Integer::from(u32::MAX), Int::from(u32::MAX)),
-        (Integer::from(i64::MIN), Int::from(i64::MIN)),
-        (Integer::from(u64::MAX), Int::from(u64::MAX)),
-        (Integer::from(i128::MIN), Int::from(i128::MIN)),
-        (Integer::from(i128::MAX), Int::from(i128::MAX)),
+        (Integer::from(i32::MIN), Number::from(i32::MIN)),
+        (Integer::from(u32::MAX), Number::from(u32::MAX)),
+        (Integer::from(i64::MIN), Number::from(i64::MIN)),
+        (Integer::from(u64::MAX), Number::from(u64::MAX)),
+        (Integer::from(i128::MIN), Number::from(i128::MIN)),
+        (Integer::from(i128::MAX), Number::from(i128::MAX)),
     ] {
         assert!(same(&a, &x), "{x}");
     }
 }
 
 // ---------------------------------------------------------------------------
-// Products and powers of the engine (#297) against `Int`
+// Products and powers of the engine (#297) against schoolbook arithmetic and residues
 // ---------------------------------------------------------------------------
 
 /// Checks `a b` and `a^2`, through `checked_mul`, against `x y` and `x^2`.
-fn check_mul(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
+fn check_mul(x: &Number, y: &Number, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
     match (a.checked_mul(b), x.checked_mul(y)) {
         (Ok(product), Ok(want)) => prop_assert!(same(&product, &want), "{} * {}", x, y),
         (got, want) => prop_assert_eq!(got.err(), want.err()),
@@ -564,7 +832,7 @@ fn check_mul(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseE
 }
 
 /// Checks `a^e` against `x^e`, refusals included.
-fn check_pow(x: &Int, a: &Integer, e: u64) -> Result<(), TestCaseError> {
+fn check_pow(x: &Number, a: &Integer, e: u64) -> Result<(), TestCaseError> {
     match (a.checked_pow(e), x.checked_pow(e)) {
         (Ok(power), Ok(want)) => prop_assert!(same(&power, &want), "{} ** {}", x, e),
         (got, want) => prop_assert_eq!(got.err(), want.err(), "{} ** {}", x, e),
@@ -574,7 +842,7 @@ fn check_pow(x: &Int, a: &Integer, e: u64) -> Result<(), TestCaseError> {
 
 /// Limbs as [`edge_limbs`] draws them, from 1 to 300: past the thresholds of Karatsuba's
 /// method and one or two levels of its recursion.
-fn long_engine_pairs() -> impl Strategy<Value = (Int, Integer)> {
+fn long_engine_pairs() -> impl Strategy<Value = (Number, Integer)> {
     let limb = prop_oneof![
         3 => any::<u64>(),
         1 => Just(0u64),
@@ -585,7 +853,10 @@ fn long_engine_pairs() -> impl Strategy<Value = (Int, Integer)> {
         2 => prop::collection::vec(limb, 41..=300),
     ];
     (any::<bool>(), limbs).prop_map(|(negative, limbs)| {
-        let (x, a) = (Int::from_limbs_le(&limbs), Integer::from_limbs_le(&limbs));
+        let (x, a) = (
+            Number::from_limbs_le(&limbs),
+            Integer::from_limbs_le(&limbs),
+        );
         if negative { (-x, -a) } else { (x, a) }
     })
 }
@@ -594,7 +865,7 @@ proptest! {
     #![proptest_config(config(1024))]
 
     #[test]
-    fn the_engine_multiplies_as_int(
+    fn the_engine_multiplies_as_schoolbook(
         (x, a) in engine_pairs(),
         (y, b) in engine_pairs(),
     ) {
@@ -604,15 +875,51 @@ proptest! {
     /// Bases at the edges of the representations, and small bases times powers of 2, as
     /// those of `10^k` and `6^k`, with powers of up to `2^16` bits.
     #[test]
-    fn the_engine_raises_to_powers_as_int(
+    fn the_engine_raises_to_powers_as_schoolbook(
         (x, a) in engine_pairs(),
         small in -50i64..=50,
         shift in prop_oneof![3 => Just(0u64), 1 => 0u64..200],
         e in 0u64..=4_000,
     ) {
         check_pow(&x, &a, e.min(65_536 / x.bit_length().max(1)))?;
-        let base = Int::from(small).checked_shl(shift).unwrap();
+        let base = Number::from(small).checked_shl(shift).unwrap();
         check_pow(&base, &engine(&base), e.min(65_536 / base.bit_length().max(1)))?;
+    }
+}
+
+/// Checks `Integer::cmp_products(a, b, c, d)` against the order of the schoolbook products
+/// `x y` and `z w`.
+fn check_cmp_products(x: &Number, y: &Number, z: &Number, w: &Number) -> Result<(), TestCaseError> {
+    let want = x.checked_mul(y).unwrap().cmp(&z.checked_mul(w).unwrap());
+    let got = Integer::cmp_products(&engine(x), &engine(y), &engine(z), &engine(w));
+    prop_assert_eq!(got, want, "{} {} against {} {}", x, y, z, w);
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    /// Products of every sign and of zero, and products whose bit lengths are equal or one
+    /// apart, which the bit lengths of the factors alone do not order: `x 2^s y` against
+    /// `x y 2^s`, and its neighbours.
+    #[test]
+    fn the_engine_compares_products_as_schoolbook(
+        (x, _) in engine_pairs(),
+        (y, _) in engine_pairs(),
+        (z, _) in engine_pairs(),
+        (w, _) in engine_pairs(),
+        shift in 0u64..130,
+    ) {
+        check_cmp_products(&x, &y, &z, &w)?;
+        check_cmp_products(&x, &y, &y, &x)?;
+        let one = Number::from(1);
+        let scaled = x.checked_shl(shift).unwrap();
+        let wide = y.checked_shl(shift).unwrap();
+        for v in [&scaled - &one, scaled.clone(), &scaled + &one] {
+            check_cmp_products(&v, &y, &x, &wide)?;
+            check_cmp_products(&x, &wide, &v, &y)?;
+            check_cmp_products(&v, &y, &z, &w)?;
+        }
     }
 }
 
@@ -620,7 +927,7 @@ proptest! {
     #![proptest_config(config(128))]
 
     #[test]
-    fn the_engine_multiplies_long_operands_as_int(
+    fn the_engine_multiplies_long_operands_as_schoolbook(
         (x, a) in long_engine_pairs(),
         (y, b) in long_engine_pairs(),
     ) {
@@ -636,13 +943,13 @@ fn rigorous() -> bool {
         .is_some_and(|cases| cases >= 4_096)
 }
 
-/// The products and squares of the engine against those of `Int` at the lengths of the
-/// ticket, from 1 to 4,000 limbs: balanced and unbalanced operands of random limbs, all
+/// The products and squares of the engine, by [`check_limbs_product`], at the lengths of
+/// the ticket, from 1 to 4,000 limbs: balanced and unbalanced operands of random limbs, all
 /// ones, and powers of 2. Every length runs in the CI job `rigor`; other runs, under
 /// emulated CPUs among them, take every length to 160, every 37th above, and the lengths
 /// around each power of 2.
 #[test]
-fn the_engine_multiplies_as_int_at_every_length_to_4000() {
+fn the_engine_multiplies_at_every_length_to_4000() {
     let lengths: Vec<usize> = if rigorous() {
         (1..=4_000).collect()
     } else {
@@ -688,24 +995,91 @@ fn splitmix_limbs(state: &mut u64, n: usize) -> Vec<u64> {
         .collect()
 }
 
-/// The product of the engine against that of `Int`, for the magnitudes `a` and `b`; `a`
-/// is negated when `negative`.
-fn check_limbs_product(a: &[u64], b: &[u64], negative: bool) {
-    let (mut x, y) = (Int::from_limbs_le(a), Int::from_limbs_le(b));
-    let (mut e, f) = (Integer::from_limbs_le(a), Integer::from_limbs_le(b));
-    if negative {
-        (x, e) = (-x, -e);
+/// The moduli of the residue checks: four primes below `2^64`, the largest of them the
+/// largest prime below `2^64`, and then `2^64` itself.
+const PRIMES: [u64; 4] = [(1 << 61) - 1, (1 << 62) - 57, (1 << 63) - 25, u64::MAX - 58];
+
+/// `x` modulo each prime of [`PRIMES`], and then modulo `2^64`, from the bytes of `x`
+/// alone: Horner's rule over its limbs from the top, one `u128` remainder per limb. Two
+/// integers whose difference is below the product of the moduli, about `2^311`, are equal
+/// when their residues are; for a wrong result to pass, its error would have to be a
+/// multiple of that product.
+fn residues(x: &Integer) -> [u64; 5] {
+    let (negative, bytes) = x.to_sign_magnitude_le();
+    let limbs: Vec<u64> = bytes
+        .chunks(8)
+        .map(|chunk| {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            u64::from_le_bytes(word)
+        })
+        .collect();
+    let mut out = [0; 5];
+    for (slot, &p) in out.iter_mut().zip(&PRIMES) {
+        let p = u128::from(p);
+        let r = limbs
+            .iter()
+            .rev()
+            .fold(0, |h, &limb| ((h << 64) | u128::from(limb)) % p);
+        *slot = if negative && r != 0 { p - r } else { r } as u64;
     }
-    let product = e.checked_mul(&f).unwrap();
+    let low = limbs.first().copied().unwrap_or(0);
+    out[4] = if negative { low.wrapping_neg() } else { low };
+    out
+}
+
+/// The residues of a sum, from those of its terms.
+fn residue_sum(a: [u64; 5], b: [u64; 5]) -> [u64; 5] {
+    let mut out = [0; 5];
+    for i in 0..4 {
+        let p = u128::from(PRIMES[i]);
+        out[i] = ((u128::from(a[i]) + u128::from(b[i])) % p) as u64;
+    }
+    out[4] = a[4].wrapping_add(b[4]);
+    out
+}
+
+/// The residues of a product, from those of its factors.
+fn residue_product(a: [u64; 5], b: [u64; 5]) -> [u64; 5] {
+    let mut out = [0; 5];
+    for i in 0..4 {
+        let p = u128::from(PRIMES[i]);
+        out[i] = (u128::from(a[i]) * u128::from(b[i]) % p) as u64;
+    }
+    out[4] = a[4].wrapping_mul(b[4]);
+    out
+}
+
+/// The product of the engine for the magnitudes `a` and `b`, `a` negated when `negative`,
+/// against what the factors fix of it, for operands too long for the schoolbook: its
+/// residues, its sign and its bit length, which is `bits(x) + bits(y) - 1` or
+/// `bits(x) + bits(y)`.
+fn check_limbs_product(a: &[u64], b: &[u64], negative: bool) {
+    let (mut x, y) = (Integer::from_limbs_le(a), Integer::from_limbs_le(b));
+    if negative {
+        x = -x;
+    }
+    let product = x.checked_mul(&y).unwrap();
+    let shape = format!("{} x {} limbs", a.len(), b.len());
+    assert_eq!(
+        residues(&product),
+        residue_product(residues(&x), residues(&y)),
+        "{shape}"
+    );
+    if x.is_zero() || y.is_zero() {
+        assert!(product.is_zero(), "{shape}");
+        return;
+    }
+    assert_eq!(product.is_negative(), negative, "{shape}");
+    let bits = x.bit_length() + y.bit_length();
     assert!(
-        same(&product, &x.checked_mul(&y).unwrap()),
-        "{} x {} limbs",
-        a.len(),
-        b.len()
+        product.bit_length() == bits || product.bit_length() == bits - 1,
+        "{shape}"
     );
 }
 
-/// The products and squares of Toom-3 against `Int`, from 100 to 20,000 limbs (#298). For
+/// The products and squares of Toom-3, by [`check_limbs_product`], from 100 to 20,000
+/// limbs (#298). For
 /// `a` of `n` limbs and `k = ceil(n / 3)`, `b` takes the lengths where the methods change:
 /// `n`, `2k + 1` (`toom33` with a top part of one limb), `2k` and `ceil(n / 2) + 1` (the
 /// two ends of `toom32`), and `ceil(n / 2)` (by blocks). Then squares, all ones, a single
@@ -716,7 +1090,7 @@ fn check_limbs_product(a: &[u64], b: &[u64], negative: bool) {
 /// its products of `k + 1` limbs run Toom-3 again (379 and 475) and a level deeper (1,135
 /// and 1,423), and a few up to 20,000.
 #[test]
-fn the_engine_multiplies_as_int_from_100_to_20000_limbs() {
+fn the_engine_multiplies_from_100_to_20000_limbs() {
     let lengths: Vec<usize> = if rigorous() {
         (100..=600)
             .chain((601..20_000).step_by(97))
@@ -752,8 +1126,8 @@ fn the_engine_multiplies_as_int_from_100_to_20000_limbs() {
     }
 }
 
-/// The products and squares of the engine by number-theoretic transforms against those of
-/// `Int` (#299). The lengths lie around the first sums that may take them (3,900 limbs in
+/// The products and squares of the engine by number-theoretic transforms, by
+/// [`check_limbs_product`] (#299). The lengths lie around the first sums that may take them (3,900 limbs in
 /// all for products, 4,600 for squares), around their crossings with Toom-3 and where the
 /// transforms double, and at 10^5 and 10^6 decimal digits, 5,191 and 51,906 limbs; the job
 /// `rigor` adds 10^7 digits, 519,052 limbs. Each length takes random limbs, a product one
@@ -761,7 +1135,7 @@ fn the_engine_multiplies_as_int_from_100_to_20000_limbs() {
 /// largest the convolution can reach and so press on the bound of Garner's method, and a
 /// product by a third of the length, which goes by blocks.
 #[test]
-fn the_engine_multiplies_as_int_by_transforms() {
+fn the_engine_multiplies_by_transforms() {
     let mut lengths = vec![
         1_949, 1_950, 2_048, 2_049, 2_299, 2_300, 3_000, 3_300, 4_097, 5_150, 5_350, 8_600, 9_000,
         16_385, 5_191, 51_906,
@@ -797,8 +1171,8 @@ fn fingerprint(x: &Integer) -> u64 {
     })
 }
 
-/// The products by transforms against CPython's `int`, an oracle independent of
-/// `dashu-int` (#299): `scripts/engine_product_fingerprints.py` multiplied the operands of
+/// The products by transforms against CPython's `int`, an oracle independent of the
+/// engine, exact where the residues are not (#299): `scripts/engine_product_fingerprints.py` multiplied the operands of
 /// 10^5, 10^6 and 10^7 decimal digits that `splitmix_limbs` gives from the seed `0x299`,
 /// `a` and then `b`, and printed the fingerprints of `a b`, `a^2` and the square of all
 /// ones. 10^7 digits run in the job `rigor` alone.
@@ -848,33 +1222,34 @@ fn products_by_transforms_match_cpython() {
 }
 
 /// Powers at the edges of the lifted base of one limb, `w^k < 2^64`, and of the refusal
-/// at [`MAX_BITS`], against `Int`.
+/// at [`MAX_BITS`], against schoolbook powers.
 #[test]
-fn the_engine_raises_to_powers_as_int_at_the_edges() {
+fn the_engine_raises_to_powers_as_schoolbook_at_the_edges() {
     let three_40 = 3u64.pow(40);
-    let bases: Vec<Int> = [
-        Int::from(2),
-        Int::from(3),
-        Int::from(-3),
-        Int::from(5),
-        Int::from(10),
-        Int::from(-10),
-        Int::from(12),
-        Int::from(three_40),
-        Int::from(u64::MAX),
-        pow2(64) + Int::ONE,
-        Int::from(3).checked_shl(64).unwrap(),
-        Int::from(3).checked_shl(200).unwrap(),
-        Int::from(i128::MAX),
-        pow2(127),
-        pow2(127) + Int::ONE,
-        Int::from_limbs_le(&[0x1234_5678_9abc_def1, 0xfedc_ba98_7654_3211, 7]),
+    let one = Number::from(1);
+    let bases: Vec<Number> = [
+        Number::from(2),
+        Number::from(3),
+        Number::from(-3),
+        Number::from(5),
+        Number::from(10),
+        Number::from(-10),
+        Number::from(12),
+        Number::from(three_40),
+        Number::from(u64::MAX),
+        &Number::pow2(64) + &one,
+        Number::from(3).checked_shl(64).unwrap(),
+        Number::from(3).checked_shl(200).unwrap(),
+        Number::from(i128::MAX),
+        Number::pow2(127),
+        &Number::pow2(127) + &one,
+        Number::from_limbs_le(&[0x1234_5678_9abc_def1, 0xfedc_ba98_7654_3211, 7]),
         // Bases whose powers just past `bits * exp = 128` pass 2^128: 31^26, 1023^13,
         // (2^26 - 1)^5 and (2^43 - 1)^3 have 129 or 130 bits.
-        Int::from(31),
-        Int::from(1023),
-        pow2(26) - Int::ONE,
-        pow2(43) - Int::ONE,
+        Number::from(31),
+        Number::from(1023),
+        &Number::pow2(26) - &one,
+        &Number::pow2(43) - &one,
     ]
     .into_iter()
     .collect();
@@ -898,59 +1273,76 @@ fn the_engine_raises_to_powers_as_int_at_the_edges() {
         assert_eq!(a.checked_pow(u64::MAX), Err(KernelError::TooLarge));
     }
     for e in [0, 1, 2, 3, u64::MAX] {
-        for x in [Int::ZERO, Int::ONE, -Int::ONE] {
+        for x in [Number::ZERO, one.clone(), -&one] {
             check_pow(&x, &engine(&x), e).unwrap();
         }
     }
     // 10^100,000, as the telemetry has it; 3^209,590, of as many digits, whose last square
     // goes by transforms on the pool, from a scratch sized by the largest square; and a
     // base of 40 limbs, whose products by the base run by blocks of Karatsuba's method.
-    check_pow(&Int::from(10), &Integer::from(10), 100_000).unwrap();
-    check_pow(&Int::from(3), &Integer::from(3), 209_590).unwrap();
-    let wide = Int::from_limbs_le(&[0x9e37_79b9_7f4a_7c15; 40]);
+    check_pow(&Number::from(10), &Integer::from(10), 100_000).unwrap();
+    check_pow(&Number::from(3), &Integer::from(3), 209_590).unwrap();
+    let wide = Number::from_limbs_le(&[0x9e37_79b9_7f4a_7c15; 40]);
     for e in [2, 3, 5, 7, 100] {
         check_pow(&wide, &engine(&wide), e).unwrap();
     }
 }
 
 // ---------------------------------------------------------------------------
-// Division of the engine (#300) against `Int`
+// Division of the engine (#300) against its definition
 // ---------------------------------------------------------------------------
 
-/// Checks the divisions of `a` by `b` against those of `x` by `y`: `div_floor`,
-/// `div_ceil`, `div_floor_ceil` and `divmod_floor`, and `div_exact` of `a b` by `b`, whose
-/// quotient is `a`. A zero divisor gives `None` in both.
-fn check_div(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
-    let one = |got: Option<Integer>, want: Option<Int>, op: &str| -> Result<(), TestCaseError> {
-        match (got, want) {
-            (Some(got), Some(want)) => prop_assert!(same(&got, &want), "{} {} {}", x, op, y),
-            (got, want) => prop_assert!(got.is_none() && want.is_none(), "{} {} {}", x, op, y),
-        }
-        Ok(())
-    };
-    let two = |got: Option<(Integer, Integer)>,
-               want: Option<(Int, Int)>,
-               op: &str|
-     -> Result<(), TestCaseError> {
-        match (got, want) {
-            (Some((g, h)), Some((w, z))) => {
-                prop_assert!(same(&g, &w) && same(&h, &z), "{} {} {}", x, op, y);
-            }
-            (got, want) => prop_assert!(got.is_none() && want.is_none(), "{} {} {}", x, op, y),
-        }
-        Ok(())
-    };
-    one(a.div_floor(b), x.div_floor(y), "//")?;
-    one(a.div_ceil(b), x.div_ceil(y), "ceil/")?;
-    two(a.div_floor_ceil(b), x.div_floor_ceil(y), "floor_ceil")?;
-    two(a.divmod_floor(b), x.divmod_floor(y), "divmod")?;
+/// Checks the divisions of `a` by `b`, whose schoolbook values are `x` and `y`, by what
+/// defines them, in schoolbook arithmetic: `divmod_floor` gives `q` and `r` with
+/// `q y + r = x`, `r` zero or of the sign of `y`, and `|r| < |y|`. `div_floor`, `div_ceil`
+/// and `div_floor_ceil` must then give `q` and `q + 1` or `q`, and `div_exact` of the
+/// schoolbook `x y` by `b` must give `a`. A zero divisor gives `None` everywhere.
+fn check_div(x: &Number, y: &Number, a: &Integer, b: &Integer) -> Result<(), TestCaseError> {
     if y.is_zero() {
+        prop_assert!(a.div_floor(b).is_none() && a.div_ceil(b).is_none());
+        prop_assert!(a.div_floor_ceil(b).is_none() && a.divmod_floor(b).is_none());
         prop_assert!(a.div_exact(b).is_none());
-    } else {
-        let product = a.checked_mul(b).unwrap();
-        let quotient = product.div_exact(b).unwrap();
-        prop_assert!(same(&quotient, x), "{} * {} / {}", x, y, y);
+        return Ok(());
     }
+    let (q, r) = a.divmod_floor(b).unwrap();
+    let (qx, rx) = (number(&q), number(&r));
+    prop_assert_eq!(
+        &qx.checked_mul(y).unwrap() + &rx,
+        x.clone(),
+        "{} divmod {}",
+        x,
+        y
+    );
+    prop_assert!(
+        rx.is_zero() || rx.is_negative() == y.is_negative(),
+        "{} % {}",
+        x,
+        y
+    );
+    prop_assert!(rx.abs() < y.abs(), "{} % {}", x, y);
+    let ceil = if r.is_zero() {
+        q.clone()
+    } else {
+        &q + &Integer::ONE
+    };
+    prop_assert_eq!(a.div_floor(b), Some(q.clone()), "{} // {}", x, y);
+    prop_assert_eq!(a.div_ceil(b), Some(ceil.clone()), "{} ceil/ {}", x, y);
+    prop_assert_eq!(
+        a.div_floor_ceil(b),
+        Some((q, ceil)),
+        "{} floor_ceil {}",
+        x,
+        y
+    );
+    let product = engine(&x.checked_mul(y).unwrap());
+    prop_assert_eq!(
+        product.div_exact(b),
+        Some(a.clone()),
+        "{} * {} / {}",
+        x,
+        y,
+        y
+    );
     Ok(())
 }
 
@@ -959,7 +1351,7 @@ fn check_div(x: &Int, y: &Int, a: &Integer, b: &Integer) -> Result<(), TestCaseE
 /// of 1 to 250 limbs, which pass the threshold of Burnikel and Ziegler's method (48 limbs)
 /// and a level of its recursion. The numerator is `q d + r` for the remainder 0, the
 /// largest remainder `d - 1`, or limbs of up to 200, below `d` or not.
-fn division_pairs() -> impl Strategy<Value = (Int, Int)> {
+fn division_pairs() -> impl Strategy<Value = (Number, Number)> {
     let limb = prop_oneof![
         3 => any::<u64>(),
         1 => Just(0u64),
@@ -974,14 +1366,15 @@ fn division_pairs() -> impl Strategy<Value = (Int, Int)> {
         limbs(0..=200),
     )
         .prop_map(|((negative_a, negative_d, kind), d, q, r)| {
-            let d = Int::from_limbs_le(&d);
-            let d = if d.is_zero() { Int::ONE } else { d };
+            let one = Number::from(1);
+            let d = Number::from_limbs_le(&d);
+            let d = if d.is_zero() { one.clone() } else { d };
             let r = match kind {
-                0 => Int::ZERO,
-                1 => &d - &Int::ONE,
-                _ => Int::from_limbs_le(&r),
+                0 => Number::ZERO,
+                1 => &d - &one,
+                _ => Number::from_limbs_le(&r),
             };
-            let a = &Int::from_limbs_le(&q).checked_mul(&d).unwrap() + &r;
+            let a = &Number::from_limbs_le(&q).checked_mul(&d).unwrap() + &r;
             (
                 if negative_a { -a } else { a },
                 if negative_d { -d } else { d },
@@ -993,7 +1386,7 @@ proptest! {
     #![proptest_config(config(1024))]
 
     #[test]
-    fn the_engine_divides_as_int(
+    fn the_engine_divides_as_schoolbook(
         (x, a) in engine_pairs(),
         (y, b) in engine_pairs(),
     ) {
@@ -1005,19 +1398,19 @@ proptest! {
     #![proptest_config(config(128))]
 
     #[test]
-    fn the_engine_divides_long_operands_as_int((x, y) in division_pairs()) {
+    fn the_engine_divides_long_operands_as_schoolbook((x, y) in division_pairs()) {
         check_div(&x, &y, &engine(&x), &engine(&y))?;
     }
 }
 
-/// The divisions of the engine against `Int` between the integers at the edges of its
+/// The divisions of the engine, by [`check_div`], between the integers at the edges of its
 /// representations, of both signs: zero, one limb, the two limbs kept inline and the three
 /// of the heap, and the cases of the schoolbook whose estimate is one too large (`B^3` by
 /// `2^63 B^2 + 1`) and whose top limbs match the divisor's (`2^63 B^3 + 5 B^2` by
 /// `2^63 B^2 + 5 B + 1`).
 #[test]
-fn the_engine_divides_as_int_at_the_edges() {
-    let mut naturals: Vec<Int> = [
+fn the_engine_divides_at_the_edges() {
+    let mut naturals: Vec<Number> = [
         &[][..],
         &[1],
         &[2],
@@ -1040,11 +1433,11 @@ fn the_engine_divides_as_int_at_the_edges() {
         &[0, 5],
     ]
     .iter()
-    .map(|limbs| Int::from_limbs_le(limbs))
+    .map(|limbs| Number::from_limbs_le(limbs))
     .collect();
-    naturals.push(ten_pow(40));
-    naturals.push(pow(&int(3), 100));
-    let integers: Vec<Int> = naturals
+    naturals.push(Number::from(10).checked_pow(40).unwrap());
+    naturals.push(Number::from(3).checked_pow(100).unwrap());
+    let integers: Vec<Number> = naturals
         .iter()
         .flat_map(|x| [x.clone(), -x.clone()])
         .collect();
@@ -1055,14 +1448,45 @@ fn the_engine_divides_as_int_at_the_edges() {
     }
 }
 
-/// The divisions of the engine against `Int` at divisor lengths around the thresholds of
-/// the products (32, 128) and of Burnikel and Ziegler's method (48 and its halvings), each
-/// with quotients of one limb, half, as many, twice and three times as many as the
-/// divisor: random limbs, numerators `q d + d - 1`, and divisors with all their low limbs
-/// at ones under a top limb of `2^63`. The job `rigor` takes every divisor length to 300
-/// and every 97th to 3,000.
+/// Checks `divmod_floor` of `a` by `b != 0`, for operands too long for the schoolbook: by
+/// the engine's own products, `q b + r = a` with `0 <= r < b` for `b > 0` and `b < r <= 0`
+/// for `b < 0`, and by the residues of `a`, `q`, `b` and `r`, which need no product of the
+/// engine. `div_floor`, `div_ceil` and `div_floor_ceil` must then agree with `q` and `r`,
+/// and `q b` must divide exactly by `b`.
+fn check_div_by_identity(a: &Integer, b: &Integer) {
+    let shape = format!("{} by {} bits", a.bit_length(), b.bit_length());
+    let (q, r) = a.divmod_floor(b).unwrap();
+    let qb = q.checked_mul(b).unwrap();
+    assert_eq!(&qb + &r, *a, "{shape}");
+    if b.is_positive() {
+        assert!(!r.is_negative() && r < *b, "{shape}");
+    } else {
+        assert!(!r.is_positive() && r > *b, "{shape}");
+    }
+    assert_eq!(
+        residues(a),
+        residue_sum(residue_product(residues(&q), residues(b)), residues(&r)),
+        "{shape}"
+    );
+    let ceil = if r.is_zero() {
+        q.clone()
+    } else {
+        &q + &Integer::ONE
+    };
+    assert_eq!(a.div_floor(b), Some(q.clone()), "{shape}");
+    assert_eq!(a.div_ceil(b), Some(ceil.clone()), "{shape}");
+    assert_eq!(a.div_floor_ceil(b), Some((q.clone(), ceil)), "{shape}");
+    assert_eq!(qb.div_exact(b), Some(q), "{shape}");
+}
+
+/// The divisions of the engine, by [`check_div_by_identity`], at divisor lengths around the
+/// thresholds of the products (32, 128) and of Burnikel and Ziegler's method (48 and its
+/// halvings), each with quotients of one limb, half, as many, twice and three times as many
+/// as the divisor: random limbs, numerators `q d + d - 1`, and divisors with all their low
+/// limbs at ones under a top limb of `2^63`. The job `rigor` takes every divisor length to
+/// 300 and every 97th to 3,000.
 #[test]
-fn the_engine_divides_as_int_at_every_shape_to_3000_limbs() {
+fn the_engine_divides_at_every_shape_to_3000_limbs() {
     let lengths: Vec<usize> = if rigorous() {
         (1..=300).chain((301..=3_000).step_by(97)).collect()
     } else {
@@ -1089,26 +1513,26 @@ fn the_engine_divides_as_int_at_every_shape_to_3000_limbs() {
         let mut steep = vec![u64::MAX; dn];
         steep[dn - 1] = 1 << 63;
         for divisor in [d, steep] {
-            let y = Int::from_limbs_le(&divisor);
+            let y = Integer::from_limbs_le(&divisor);
             if y.is_zero() {
                 continue;
             }
             for &qn in &quotients {
-                let x = Int::from_limbs_le(&splitmix_limbs(&mut state, dn + qn - 1));
-                let q = Int::from_limbs_le(&splitmix_limbs(&mut state, qn));
-                let near = &(&q.checked_mul(&y).unwrap() + &y) - &Int::ONE;
+                let x = Integer::from_limbs_le(&splitmix_limbs(&mut state, dn + qn - 1));
+                let q = Integer::from_limbs_le(&splitmix_limbs(&mut state, qn));
+                let near = &(&q.checked_mul(&y).unwrap() + &y) - &Integer::ONE;
                 for x in [x, near] {
-                    for (x, y) in [(x.clone(), y.clone()), (-x, y.clone())] {
-                        check_div(&x, &y, &engine(&x), &engine(&y)).unwrap();
-                    }
+                    check_div_by_identity(&x, &y);
+                    check_div_by_identity(&-&x, &y);
+                    check_div_by_identity(&x, &-&y);
                 }
             }
         }
     }
 }
 
-/// The divisions of the engine against CPython's `int`, an oracle independent of
-/// `dashu-int` (#300): `scripts/engine_division_fingerprints.py` divided the operands of
+/// The divisions of the engine against CPython's `int`, an oracle independent of the
+/// engine (#300): `scripts/engine_division_fingerprints.py` divided the operands of
 /// 2 x 10^5 by 10^5, 2 x 10^6 by 10^6 and 2 x 10^7 by 10^7 decimal digits that
 /// `splitmix_limbs` gives from the seed `0x300`, the numerator of `2n` limbs and then the
 /// divisor of `n`, and printed the fingerprints of the quotients and remainders of
@@ -3240,38 +3664,68 @@ proptest! {
     }
 }
 
+/// Checks that `root` is `floor(x^(1/k))` by its definition, in schoolbook arithmetic:
+/// `r^k <= x < (r + 1)^k`; `None` for `x < 0`.
+fn check_root(x: &Number, root: Option<Integer>, k: u64) -> Result<(), TestCaseError> {
+    let Some(r) = root else {
+        prop_assert!(x.is_negative(), "root {} of {}", k, x);
+        return Ok(());
+    };
+    prop_assert!(!x.is_negative(), "root {} of {}", k, x);
+    let r = number(&r);
+    let above = &r + &Number::from(1);
+    prop_assert!(!r.is_negative(), "root {} of {}", k, x);
+    prop_assert!(r.checked_pow(k).unwrap() <= *x, "root {} of {}", k, x);
+    prop_assert!(above.checked_pow(k).unwrap() > *x, "root {} of {}", k, x);
+    Ok(())
+}
+
+/// `pow(a, e, m)` by squares and products from the top bit of `e`, each reduced by
+/// `divmod_floor`: the textbook method on the products and divisions of the engine, which
+/// the properties above check, against its powers by Montgomery's windows (#301). `None`
+/// for `e < 0` or `m <= 0`, as `Int::pow_mod`.
+fn pow_mod_by_squares(a: &Integer, e: &Integer, m: &Integer) -> Option<Integer> {
+    if e.is_negative() || !m.is_positive() {
+        return None;
+    }
+    let reduce = |x: &Integer| x.divmod_floor(m).unwrap().1;
+    let base = reduce(a);
+    let mut power = reduce(&Integer::ONE);
+    for i in (0..e.bit_length()).rev() {
+        power = reduce(&power.checked_mul(&power).unwrap());
+        if e.test_bit(i) {
+            power = reduce(&power.checked_mul(&base).unwrap());
+        }
+    }
+    Some(power)
+}
+
 proptest! {
     #![proptest_config(config(256))]
 
     #[test]
-    fn the_engine_takes_gcds_and_roots_as_int(
+    fn the_engine_takes_gcds_and_roots_as_schoolbook(
         (x, a) in engine_pairs(),
         (y, b) in engine_pairs(),
         k in 1u64..200,
     ) {
-        prop_assert!(same(&a.gcd(&b), &x.gcd(&y)));
-        prop_assert!(same(&a.gcd(&a), &x.gcd(&x)));
-        let roots = |r: Option<Integer>| r.map(|r| r.to_sign_magnitude_le());
-        let int_roots = |r: Option<Int>| r.map(|r| r.to_sign_magnitude_le());
-        prop_assert_eq!(roots(a.isqrt()), int_roots(x.isqrt()));
-        prop_assert_eq!(roots(a.iroot_floor(k)), int_roots(x.iroot_floor(k)));
-        prop_assert_eq!(roots(a.iroot_floor(0)), int_roots(x.iroot_floor(0)));
+        prop_assert!(same(&a.gcd(&b), &x.gcd(&y)), "gcd({}, {})", x, y);
+        prop_assert!(same(&a.gcd(&a), &x.gcd(&x)), "gcd({}, {})", x, x);
+        check_root(&x, a.isqrt(), 2)?;
+        check_root(&x, a.iroot_floor(k), k)?;
+        prop_assert!(a.iroot_floor(0).is_none());
     }
 
     #[test]
-    fn the_engine_raises_modular_powers_as_int(
-        (x, a) in engine_pairs(),
-        (y, b) in engine_pairs(),
-        (z, c) in engine_pairs(),
+    fn the_engine_raises_modular_powers_by_squares(
+        (_, a) in engine_pairs(),
+        (_, b) in engine_pairs(),
+        (_, c) in engine_pairs(),
     ) {
-        let got = a.pow_mod(&b, &c).map(|r| r.to_sign_magnitude_le());
-        prop_assert_eq!(got, x.pow_mod(&y, &z).map(|r| r.to_sign_magnitude_le()));
+        prop_assert_eq!(a.pow_mod(&b, &c), pow_mod_by_squares(&a, &b, &c));
         // An even modulus with many factors 2, and a power of 2.
-        let (_, magnitude) = z.to_sign_magnitude_le();
-        let shifted = Integer::from_sign_magnitude_le(false, &magnitude).checked_shl(70).unwrap();
-        let int_shifted = Int::from_sign_magnitude_le(false, &magnitude).checked_shl(70).unwrap();
-        let got = a.pow_mod(&b, &shifted).map(|r| r.to_sign_magnitude_le());
-        prop_assert_eq!(got, x.pow_mod(&y, &int_shifted).map(|r| r.to_sign_magnitude_le()));
+        let shifted = c.abs().checked_shl(70).unwrap();
+        prop_assert_eq!(a.pow_mod(&b, &shifted), pow_mod_by_squares(&a, &b, &shifted));
     }
 }
 
@@ -3327,7 +3781,7 @@ fn the_engine_takes_gcds_of_fibonacci_numbers_and_near_powers() {
 }
 
 /// The gcds, roots and modular powers of the engine against CPython's `int`, an oracle
-/// independent of `dashu-int` (#301). `scripts/engine_gcd_root_fingerprints.py` took, from
+/// independent of the engine (#301). `scripts/engine_gcd_root_fingerprints.py` took, from
 /// the limbs that `splitmix_limbs` gives from the seed `0x301`, `x` and `y` of `n` limbs and
 /// `c` of `ceil(n / 4)`, and printed the fingerprints of `gcd(x, y)`, `gcd(x c, y c)`,
 /// `isqrt(x y)` and the floors of the cube and seventh roots of `x y`. From the seed `0x302`,
@@ -3407,7 +3861,7 @@ proptest! {
     #![proptest_config(config(256))]
 
     #[test]
-    fn the_engine_writes_digits_as_int((x, a) in engine_pairs(), radix in 0u8..=40) {
+    fn the_engine_writes_digits_as_schoolbook((x, a) in engine_pairs(), radix in 0u8..=40) {
         prop_assert_eq!(a.to_decimal(), x.to_decimal());
         prop_assert_eq!(a.to_radix_upper(radix), x.to_radix_upper(radix));
         // The decimal digits of the magnitude read back as the magnitude.
@@ -3417,20 +3871,21 @@ proptest! {
     }
 
     #[test]
-    fn the_engine_parses_digits_as_int(
+    fn the_engine_parses_digits_as_schoolbook(
         digits in prop::collection::vec(0u8..10, 1..=120),
         zeros in 0usize..=30,
         (at, c) in (any::<prop::sample::Index>(), any::<char>()),
     ) {
         let text = "0".repeat(zeros) + &digit_text(&digits);
         let got = Integer::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le());
-        prop_assert_eq!(got, Int::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le()));
+        let want = Number::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le());
+        prop_assert_eq!(got, want);
         // A character that is not an ASCII digit, anywhere, makes the text invalid.
         if !c.is_ascii_digit() {
             let mut text = text;
             text.insert(at.index(text.len() + 1), c);
             prop_assert!(Integer::from_decimal_digits(&text).is_none(), "{:?}", text);
-            prop_assert!(Int::from_decimal_digits(&text).is_none(), "{:?}", text);
+            prop_assert!(Number::from_decimal_digits(&text).is_none(), "{:?}", text);
         }
     }
 }
@@ -3441,7 +3896,7 @@ proptest! {
     // Up to 300 limbs: the engine writes the digits of a radix that is not a power of 2 by
     // halves above 24 limbs.
     #[test]
-    fn the_engine_writes_and_parses_long_numbers_as_int(
+    fn the_engine_writes_and_parses_long_numbers_as_schoolbook(
         (x, a) in long_engine_pairs(),
         radix in 2u8..=36,
         digits in prop::collection::vec(0u8..10, 9_400..=10_100),
@@ -3451,7 +3906,8 @@ proptest! {
         // Around the 9,728 digits from which the engine parses by halves.
         let text = digit_text(&digits);
         let got = Integer::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le());
-        prop_assert_eq!(got, Int::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le()));
+        let want = Number::from_decimal_digits(&text).map(|y| y.to_sign_magnitude_le());
+        prop_assert_eq!(got, want);
     }
 }
 
@@ -3467,7 +3923,7 @@ fn text_fingerprint(text: &str) -> u64 {
 }
 
 /// The radix conversions of the engine against CPython's `int`, an oracle independent of
-/// `dashu-int` (#302). `scripts/engine_radix_fingerprints.py` took `x` of `n` limbs from the
+/// the engine (#302). `scripts/engine_radix_fingerprints.py` took `x` of `n` limbs from the
 /// limbs that `splitmix_limbs` gives from the seed `0x1302`, wrote it in each radix of the
 /// list that goes with `n` and `-x` in base 10, and printed the fingerprint of those texts
 /// joined by newlines. From the seed `0x2302`, each next value `v` gave the digit `v mod 10`,

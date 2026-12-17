@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fingerprints of large radix conversions computed with CPython's ``int`` (#302).
 
-They are the independent oracle of the radix conversions of ``ceexp_core``'s integer engine,
-next to ``dashu-int``. The Rust test ``radix_conversions_match_cpython`` in
+They are the independent oracle of the radix conversions of ``ceexp_core``'s integer engine
+on numbers too long for the schoolbook arithmetic of its tests (next to ``dashu-int`` until
+#303). The Rust test ``radix_conversions_match_cpython`` in
 ``rust/ceexp_core/tests/properties.rs`` builds the same numbers and digit strings from the
 same SplitMix64 stream and converts them with the engine. It then compares the fingerprint of
 each result with the ones this script prints.

@@ -307,7 +307,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - **Threads from 8,192 points, not 16,384.** Measured: on three threads, the transforms beat Toom-3 from 4,600 limbs in all, at 8,192 points. Below that, the transforms of one prime take some 100 µs or less, and waking the pool would take too large a share.
     - The loads, the products of the points and Garner's method stay in Rust, in `ceexp_core`.
 
-### Division, gcd, roots and radix conversion in the integer engine (E3: #300, #301, #302)
+### Division, gcd, roots and radix conversion in the integer engine, and `Int` on it (E3: #300, #301, #302, #303)
 - **Division (#300):** the engine divides. `Integer::div_floor`, `div_ceil`, `div_floor_ceil` and `divmod_floor` follow Python's floor division and return `None` for a zero divisor, as those of `Int` do, and `div_exact` divides by a divisor known to divide. They run in the new module `bigint::div`. A division of 2 × 10^6 by 10^6 decimal digits (103,812 by 51,906 limbs), the shape of the telemetry's `divrem`, takes 49.7 to 51.6 ms against 196.2 to 198.5 ms for `Int`: the ticket aims at 70 ms.
   - **Methods.**
     - A divisor of one limb runs `divrem_1` of `ceexp_asm` (#295).
@@ -378,6 +378,55 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - **Other instructions.** AVX2 checks the bytes with `vpsubusb` on the digits less `'0'`, which the values need anyway, instead of `vpaddb` and `vpcmpgtb`; NEON gathers the digits by products by the weights and `uaddlp`, the unsigned form of `vpaddl`, and checks them with `cmhi`, that of `vcgt`.
     - **No table of pairs outside base 10.** The digits of the other radixes come from divisions by the radix as a constant, which compile to products; base 36 already runs 1.95 to 5.50 times as fast as `Int`.
     - **NEON not timed:** this machine has no aarch64; the job `platforms` checks the version against the mirror. **No AVX-512 version:** CPUs with AVX-512 run the AVX2 one.
+- **`Int` on the engine (#303):** `ceexp_core::bigint::Int` is now a wrapper of the engine, `Int(Integer)`. Its methods, constants, operators and conversions keep every public signature of 3.0.1 and delegate to the engine, and `dashu-int` leaves `ceexp_core`. With `--no-default-features` its only dependency is `ceexp_asm` (`cargo tree -e normal`), and `rust/Cargo.lock` loses `dashu-int`, `dashu-base`, `num-modular` and `static_assertions`. `Integer::cmp_products` is new: it compares two products by the bit lengths of their factors, and multiplies them only when those lengths do not decide. `Int` writes its digits through `Formatter::pad_integral`, with the width, fill, alignment, `+` and zero padding of the primitive integers, as it did on `dashu-int`. Every cell of `engine_bench`, from one limb to 10^6 decimal digits, with products and squares to 10^7, is at least as fast as the `Int` of 3.0.1 on `dashu-int`, once the noise ties of `from_limbs`, a copy, are rerun alone. Each kernel of the telemetry is faster than in 3.0.1, with the fingerprints of 3.0.1.
+  - **Oracles after `dashu-int`.** The tests that compared the engine with `Int`, while `Int` ran on `dashu-int`, now compare it with their own schoolbook arithmetic in `rust/ceexp_core/tests/schoolbook`:
+    - sums, products, shifts and bits;
+    - gcds by Stein's method;
+    - digits by short divisions;
+    - parsing by Horner's rule.
+
+    That arithmetic is checked in turn against `i128`. Operands too long for it are checked as before, by identities of the engine and by the fingerprints of CPython, and now also by residues modulo the primes `2^61 - 1`, `2^62 - 57`, `2^63 - 25` and `2^64 - 59` and modulo `2^64`. The unit tests of `bigint::radix` keep their own short division.
+  - **New properties.** 1,024 cases each, 4,096 in the job `rigor`:
+    - `int_matches_schoolbook_through_its_api` runs every public operation of `Int` against the schoolbook, including the four forms of ownership of `+` and `-`. It checks the writing under fifteen combinations of sign, width, fill, alignment, zero padding and the alternate form, against the schoolbook digits and against `i64`.
+    - `int_converts_machine_integers_as_schoolbook` checks the conversions from `i32`, `i64`, `u32`, `u64` and `i128`.
+    - `the_engine_compares_products_as_schoolbook` checks `cmp_products` on products of every sign, on zero, and on products whose bit lengths are equal or one apart.
+  - **`engine_bench` moved** to `benchmarks/engine_bench`, a crate of its own outside the workspace, which CI does not build and nothing ships. It times `Int` against the `Int` of 3.0.1 on `dashu-int`, kept in `src/dashu.rs` as the library target `int301`, its only use of `dashu-int`. Both sides are called across a crate boundary, as in #296 to #302. Compiled into the timing loop's own crate, the old `Int`, whose methods are not `#[inline]`, inlined into the loop. There its operations of one or two limbs (`shl`, `from_bytes`, `to_bytes`) ran 1.2 to 3.5 times as fast as they ever did as part of `ceexp_core`, That run showed the engine slower than `dashu-int` in 18 cells. Eleven were operations of one to eight limbs in `shl`, `from_bytes` and `to_bytes`. The other seven were ties at 0.95 to 1.00: `from_limbs` at 1,024 to 16,384 limbs, `divrem` at one and two limbs, `divrem_few` at two and the gcd at one. Run it with `cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml`.
+  - **Same results.**
+    - The eight kernels of the telemetry print the fingerprints of 3.0.1. So do its 32 operations of `Int` from 10^3 to 10^6 digits, on the inputs of ADR-0005, which in 3.0.1 ran on `dashu-int`.
+    - The Python suite passes with `CEEXP_BACKEND=rust`: 573 tests. The seven suites of Hypothesis, which is not installed here, were skipped.
+    - The 18 scripts of `scripts/cross_validate_verifiers.py` print the same output on `stdlib` and `rust`.
+    - Miri passed the filter of the job `miri`: 60 unit tests of the engine, in 1,072 s of its clock.
+  - **Planted faults.** 27 faults were planted, one at a time, and the properties caught all 27:
+    - 13 in the delegations of `Int`: its writing, divisions, shifts, conversions, operators, negation, roots and digits;
+    - 3 in `cmp_products`;
+    - 11 in the engine (Karatsuba, differences, divisions, gcd, roots, modular powers, digits), all of a kind that the tests caught against `dashu-int` before.
+  - **Time on the i5-10300H.**
+    - **Kernels of the telemetry.** Two runs of each pair, each interleaving both versions in one process.
+      - The first column covers the whole cycle so far, 3.0.1 to this commit. There, the radicals, power residues, primes and the cold Bernoulli table owe most of their gain to E0.5.
+      - The second column isolates this commit, against `afef1ba`, whose `Int` still ran on `dashu-int`. The kernels that compute with big integers are 1.51 to 3.02 times as fast. The three that do not, whose code is unchanged, tie at 0.97 to 1.01.
+
+      | Kernel | 3.0.1 / now | `afef1ba` / now |
+      | --- | --- | --- |
+      | `zeta_em_cold` | 1.84–1.87 | 1.51 |
+      | `zeta_em_warm` | 1.91–1.93 | 1.90–1.91 |
+      | `rad_batch` | 47.8–51.0 | 1.01 |
+      | `modular_thermometer` | 2.90–3.04 | 2.90–2.91 |
+      | `primes_up_to` | 4.36–4.41 | 0.97–0.99 |
+      | `pi_interval` | 2.75–2.94 | 2.94–3.02 |
+      | `certify_rec_cf` | 1.71–1.74 | 1.75–1.76 |
+      | `power_residue_batch` | 3.07–3.17 | 1.00–1.01 |
+    - **`engine_bench`, `dashu-int` → engine.** Three runs of all 456 cells.
+      - **Closest cells.** `from_limbs` at 4,096 and 16,384 limbs came out at 0.96–1.01 and 0.99–1.01. It is a copy that this commit does not touch, and five runs of that cell alone put it at 1.01–1.08 and 1.00–1.01. Next come `shl` at four limbs (1.01–1.05), the gcd of one limb (1.02) and `divrem_few` at two limbs (1.03–1.04).
+      - **At 10^6 digits:**
+        - `mul` takes 5.3–8.7 ms against 63.1–66.0 ms, and `sqr` 3.9–4.3 ms against 42.6–49.8 ms; at 10^7 digits `mul` takes 85.8–112.4 ms against 862.9–1,027.5 ms;
+        - a division of 2 × 10^6 by 10^6 digits takes 51.4–56.1 ms against 195.4–218.5 ms;
+        - `isqrt` takes 44.7–48.9 ms against 145.2–152.1 ms;
+        - writing takes 99.9–112.2 ms against 259.7–280.8 ms, and reading 32.0–34.0 ms against 126.3–128.4 ms.
+      - **gcd.** At 16,384 limbs it takes 102.0–110.6 ms against 404.2–427.7 ms.
+  - **What differs from the ticket.**
+    - **Oracles.** The ticket names `dashu-int` as the parity reference during E2 and E3. After it, the Rust tests compare with the schoolbook arithmetic, residues, identities and CPython, as above. `gmpy2` remains an oracle through the Python suites in CI.
+    - **Papers.** The ticket counts 16 suites of papers. `cross_validate_verifiers.py` runs 18 scripts: the 16 verifiers and the two JOSS scripts.
+    - **`rust/ceexp_py`** had no third-party licence notice to remove: its wheels carry only its own `LICENSE`.
 
 ## 3.0.1 (2026-12-14)
 

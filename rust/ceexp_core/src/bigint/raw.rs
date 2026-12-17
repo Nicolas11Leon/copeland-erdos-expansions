@@ -9,11 +9,11 @@
 //! `dashu-int` learns them from its word of capacity. Zero is never negative: equal
 //! numbers have equal representations, from which `Eq` and `Hash` follow.
 //!
-//! The engine grows beside [`Int`](super::Int), which still runs on `dashu-int`, and the
-//! tests compare the two operation by operation; #303 makes the engine the body of `Int`.
-//! Until then this module is public only for the integration tests, which also count its
-//! allocations with an allocator of their own. Its methods have the names, signatures and
-//! rounding of `Int`'s.
+//! The engine grew beside [`Int`](super::Int), which ran on `dashu-int`, and the tests
+//! compared the two operation by operation until #303 made the engine the body of `Int`.
+//! This module is public only for the integration tests, which check it against schoolbook
+//! arithmetic and count its allocations with an allocator of their own. Its methods have
+//! the names, signatures and rounding of `Int`'s.
 //!
 //! An operation that returns a `Result` reserves its memory with `try_reserve` and
 //! reports a failed allocation as [`KernelError::Alloc`]; one whose result could exceed
@@ -892,6 +892,62 @@ impl Integer {
         }
         Ok(Integer::new(negative, pow_magnitude(self.limbs(), exp)?))
     }
+}
+
+impl Integer {
+    /// Compares `a b` with `c d`, as `Int::cmp_products`. The signs of the factors, and
+    /// then their bit lengths, decide most orders; otherwise the two products are formed,
+    /// without the size check of [`checked_mul`](Integer::checked_mul), and compared.
+    pub fn cmp_products(a: &Integer, b: &Integer, c: &Integer, d: &Integer) -> Ordering {
+        let sign = |x: &Integer, y: &Integer| -> i8 {
+            if x.is_zero() || y.is_zero() {
+                0
+            } else if x.is_negative() == y.is_negative() {
+                1
+            } else {
+                -1
+            }
+        };
+        let (left, right) = (sign(a, b), sign(c, d));
+        if left != right || left == 0 {
+            return left.cmp(&right);
+        }
+        // Two nonzero products of one sign. `|x y|` has `bits(x) + bits(y) - 1` or
+        // `bits(x) + bits(y)` bits, and each sum is at least 2.
+        let p = a.bit_length() + b.bit_length();
+        let q = c.bit_length() + d.bit_length();
+        let magnitudes = if p < q - 1 {
+            Ordering::Less
+        } else if q < p - 1 {
+            Ordering::Greater
+        } else {
+            cmp_limbs(
+                product_magnitude(a, b).limbs(),
+                product_magnitude(c, d).limbs(),
+            )
+        };
+        if left < 0 {
+            magnitudes.reverse()
+        } else {
+            magnitudes
+        }
+    }
+}
+
+/// `|x y|`, for nonzero `x` and `y`, without the size check of
+/// [`Integer::checked_mul`]; as for the operators, the process ends when its limbs cannot
+/// be allocated.
+fn product_magnitude(x: &Integer, y: &Integer) -> Integer {
+    let product = match (x.small(), y.small()) {
+        (Some(u), Some(v)) => mul_small(false, u, v),
+        _ => mul_magnitudes(x.limbs(), y.limbs()).map(|m| Integer::new(false, m)),
+    };
+    product.unwrap_or_else(|_| {
+        let limbs = x.limb_bound() + y.limb_bound();
+        let layout =
+            std::alloc::Layout::array::<u64>(limbs).unwrap_or(std::alloc::Layout::new::<u64>());
+        std::alloc::handle_alloc_error(layout)
+    })
 }
 
 /// `(-1)^negative x y`, for `x` and `y` below `2^128`.
