@@ -19,7 +19,7 @@ use core::cmp::Ordering;
 use std::sync::Mutex;
 
 use crate::KernelError;
-use crate::bigint::Int;
+use crate::bigint::{Int, add_mul_limbs};
 use crate::decimal::{Dec, Decimals, Round};
 use crate::exact_interval::Rational;
 
@@ -70,38 +70,6 @@ fn neg_exponent(digits: u64, extra: u64) -> Result<i64, KernelError> {
         .checked_add(extra)
         .and_then(|v| i64::try_from(v).ok())
         .ok_or(BAD_ARGUMENT)
-}
-
-/// `x <- x + c y` on nonnegative integers held as little-endian 64-bit limbs, in one pass
-/// and in place. Each step `x_i + c y_i + carry` is below `2^128`, for any `c < 2^64`.
-fn add_mul_limbs(x: &mut Vec<u64>, y: &[u64], c: u64) -> Result<(), KernelError> {
-    if x.len() < y.len() {
-        x.try_reserve(y.len() - x.len() + 1)
-            .map_err(|_| KernelError::Alloc)?;
-        x.resize(y.len(), 0);
-    }
-    let c = u128::from(c);
-    let mut carry = 0u64;
-    // The limbs that y has, then those above it, so that no step tests for a limb of y.
-    let (low, high) = x.split_at_mut(y.len());
-    for (limb, &other) in low.iter_mut().zip(y) {
-        let t = u128::from(other) * c + u128::from(*limb) + u128::from(carry);
-        *limb = t as u64;
-        carry = (t >> 64) as u64;
-    }
-    for limb in high {
-        if carry == 0 {
-            break;
-        }
-        let (sum, overflow) = limb.overflowing_add(carry);
-        *limb = sum;
-        carry = u64::from(overflow);
-    }
-    if carry > 0 {
-        x.try_reserve(1).map_err(|_| KernelError::Alloc)?;
-        x.push(carry);
-    }
-    Ok(())
 }
 
 impl Tangents {
@@ -249,8 +217,7 @@ fn iv_from_fraction(dm: &mut Decimals, fr: &Rational, prec: u64) -> Result<DecIv
     if *fr.denom() == Int::ONE {
         return iv_from_int(dm, fr.numer(), prec);
     }
-    let lo = dm.div_int(fr.numer(), fr.denom(), prec, Floor)?;
-    let hi = dm.div_int(fr.numer(), fr.denom(), prec, Ceiling)?;
+    let (lo, hi) = dm.div_int_bounds(fr.numer(), fr.denom(), prec)?;
     Ok(DecIv::new(lo, hi, prec))
 }
 
@@ -428,10 +395,7 @@ fn exp_ln_endpoints(
         let d = dm.int(p)?;
         (d.clone(), d)
     } else {
-        (
-            dm.div_int(p, q, p_int, Floor)?,
-            dm.div_int(p, q, p_int, Ceiling)?,
-        )
+        dm.div_int_bounds(p, q, p_int)?
     };
     let (u_lo, u_hi) = if p.is_positive() {
         (
@@ -687,8 +651,7 @@ pub fn euler_maclaurin(
             .checked_mul(&small(2 * j - 1))?
             .checked_mul(&small(2 * j))?;
         let den = bd.checked_mul(&fact)?;
-        let c_lo = dm.div_int(bn, &den, prec, Floor)?;
-        let c_hi = dm.div_int(bn, &den, prec, Ceiling)?;
+        let (c_lo, c_hi) = dm.div_int_bounds(bn, &den, prec)?;
         let c_j = DecIv::new(c_lo, c_hi, prec);
         let term = iv_mul(dm, &c_j, &rising)?;
         let term = iv_mul(dm, &term, &n_pow)?;

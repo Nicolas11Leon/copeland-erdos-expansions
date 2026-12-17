@@ -428,6 +428,45 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - **Papers.** The ticket counts 16 suites of papers. `cross_validate_verifiers.py` runs 18 scripts: the 16 verifiers and the two JOSS scripts.
     - **`rust/ceexp_py`** had no third-party licence notice to remove: its wheels carry only its own `LICENSE`.
 
+### Telemetry hotspots (E4: #304)
+- **The Euler–Maclaurin kernel of `zeta` (#304):** `zeta::euler_maclaurin`, behind `ceexp.zeta_interval`, keeps the enclosures of 3.0.1 bit for bit. Cold, it runs 2.53 to 2.54 times as fast as in 3.0.1; the ticket aims at twice. Warm, with the Bernoulli table already filled, it runs 2.20 to 2.22 times as fast.
+  - **Tangent numbers on `addmul_1`.** The recurrence of the tangent numbers, behind the Bernoulli table, adds a multiple of each entry of its column to the next, `x += c y`. That sum runs on `addmul_1` of `ceexp_asm`, through the new crate function `bigint::add_mul_limbs`, instead of a loop on `u128`.
+  - **One division per interval.** The interval of each coefficient `B_{2j} / (2j)!`, and those of fractions, took `Decimals::div_int` twice, rounded down and then up. Both results come from the same quotient: `Decimals::div_int_bounds` computes it once and rounds it both ways.
+  - **Verification.**
+    - **Fingerprints.** The eight kernels of the telemetry print the fingerprints of 3.0.1.
+    - **New tests.**
+      - `bigint::add_mul_limbs` is checked against the operators of `Int`, with carries that run to the top limb and past it.
+      - `Decimals::div_int_bounds` must equal `div` rounded down and up. Its two bounds must also enclose the exact fraction `num / den`, and be neighbours of `prec` digits unless they are equal.
+    - **Oracle at 1,000 digits.** For k = 1 to 12, `zeta_interval(2k, digits=1000)` is no wider than 10^-1000. It overlaps the interval of `(-1)^(k+1) B_{2k} (2π)^{2k} / (2 (2k)!)` built on `pi_interval` at 1,040 digits. Those 12 intervals, and those of s = 3, 1/2, -3/2 and 7/3, are identical on `stdlib` and `rust`.
+    - **Python and verifiers.**
+      - The Python suite passes with `CEEXP_BACKEND=rust`: 573 tests. The seven suites of Hypothesis, which is not installed here, were skipped.
+      - The 18 scripts of `scripts/cross_validate_verifiers.py` print the same output on `stdlib` and `rust`, `verify_geom_borwein.py` and `verify_root_carry_locking.py` among them.
+  - **Planted faults.** Six faults were planted, one at a time, and the tests caught all six:
+    - three in `div_int_bounds`: both bounds rounded up, both rounded down, and the upper bound of a zero quotient moved up;
+    - three in `add_mul_limbs`: the top carry lost, the product written over `x` instead of added to it, and a carry stopped after one limb.
+
+    The fingerprints of the telemetry caught only two of them. A bound one unit off in its last digit does not reach the 3,000 digits that the kernel certifies, so the faults of `div_int_bounds` are caught by its new test.
+  - **Time on the i5-10300H.** Two harnesses outside the repository each hold two copies of `ceexp_core`, the old one from `git archive`. Each runs both copies in one process, interleaving them round by round and alternating which goes first. Each pair ran twice; a ratio is the median of the paired ratios, old / new.
+    - **Kernels of the telemetry.** The other six kernels tie with #336 at 1.00 to 1.04: their code is unchanged.
+
+      | Kernel | 3.0.1 / now | #336 (`ed91ea2`) / now |
+      | --- | --- | --- |
+      | `zeta_em_cold` | 2.53–2.54 | 1.30–1.31 |
+      | `zeta_em_warm` | 2.20–2.22 | 1.16 |
+      | `rad_batch` | 55.5–55.9 | 1.01–1.03 |
+      | `modular_thermometer` | 2.97–3.07 | 1.01–1.04 |
+      | `primes_up_to` | 4.25–4.26 | 1.00 |
+      | `pi_interval` | 2.94–3.00 | 1.00–1.03 |
+      | `certify_rec_cf` | 1.74–1.79 | 1.00 |
+      | `power_residue_batch` | 3.12–3.13 | 1.00–1.02 |
+    - **Other sizes.** `zeta::euler_maclaurin` ran at the parameters that `ceexp.zeta_interval` passes to it for s = 3, 1/2, -3/2 and 7/3, at 30, 100, 300, 1,000 and 3,000 digits. In 19 of the 20 cases it is 1.02 to 1.31 times as fast as on #336 cold, and 1.00 to 1.21 times warm. All 20 print the same output as on #336.
+      - **The 20th case, s = 7/3 at 3,000 digits, ties:** 0.94 to 1.01 cold and 0.98 to 1.01 warm, over four runs.
+      - **Why it ties.** Each call lasts 15 s, almost all of it in the `exp` and `ln` of the direct sum. There q (prec + 2) passes the 4,096 digits up to which the powers take integer roots, as in Python, and this commit leaves that code alone. The parts that it speeds up take about a second of those 15 s, as the whole call at s = 3 shows.
+  - **What differs from the ticket.**
+    - **Its points 2 and 3 came with #303.** Since `Int` runs on the engine, the decimal arithmetic of `decimal.rs` takes the engine's products and divisions for each size, with its cache of powers of 10 as before. The reduction of `B_{2j}` takes the engine's gcd and its exact division.
+    - **No combined `x a + y b`.** Each step of the recurrence adds one multiple, `U(j, k) += c U(j, k - 1)`, so `addmul_1` is the whole kernel there.
+    - **`mpmath`** is not installed here. The oracle above stands in for it, and CI runs the suites that use it.
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)
