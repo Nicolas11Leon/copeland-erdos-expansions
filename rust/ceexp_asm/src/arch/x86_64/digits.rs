@@ -13,7 +13,7 @@
 //! of products.
 //!
 //! The top three digits of each chunk, and a last chunk without a pair, take the mirror's
-//! code. The loop writes five vector registers and declares them clobbered, and ends with
+//! code. The loop writes nine vector registers and declares them clobbered, and ends with
 //! `vzeroupper` when the crate is built without the target feature `avx` (the macro
 //! `vzeroupper!`).
 
