@@ -300,8 +300,8 @@ jobs:
     # cannot execute inline assembly) and fails on any undefined behaviour (#292). It also
     # runs the unit tests of the integer engine of ceexp_core, over that mirror (#296), and
     # of its products, Karatsuba's, Toom-3's and those by number-theoretic transforms, and
-    # of its division, on shorter lists of lengths and transforms with smaller leaves under
-    # Miri (#297, #298, #299, #300).
+    # of its division, gcds, roots, modular powers and radix conversions, on shorter lists
+    # of lengths and transforms with smaller leaves under Miri (#297 to #302).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -315,7 +315,7 @@ jobs:
           cargo +nightly-2026-12-15 miri test -p ceexp_asm --locked --no-default-features
       - name: The integer engine of ceexp_core under Miri
         working-directory: rust
-        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div
+        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies

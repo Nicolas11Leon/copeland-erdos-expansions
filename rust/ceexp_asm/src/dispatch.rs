@@ -391,6 +391,7 @@ kernel_type!(ProductFn = fn(&mut [u64], &[u64], &[u64]));
 kernel_type!(SquareFn = fn(&mut [u64], &[u64]));
 kernel_type!(ShiftFn = fn(&mut [u64], &[u64], u32) -> u64);
 kernel_type!(NttLevelFn = fn(&mut [u64], &[u64], usize, u64));
+kernel_type!(ChunksFn = fn(&mut [u64], &[u8]) -> bool);
 
 /// One kernel of a table: the version to run, and its name for [`Report::kernels`].
 #[derive(Clone, Copy)]
@@ -431,6 +432,7 @@ pub struct Kernels {
     divexact_by3: Slot<InPlaceFn>,
     ntt_forward_level: Slot<NttLevelFn>,
     ntt_backward_level: Slot<NttLevelFn>,
+    decimal_chunks: Slot<ChunksFn>,
 }
 
 /// The table of `level`: the scalar mirror, with each kernel replaced by the fastest
@@ -460,6 +462,7 @@ const fn table(level: Level) -> Kernels {
         divexact_by3: scalar_slot(scalar::divexact_by3),
         ntt_forward_level: scalar_slot(scalar::ntt_forward_level),
         ntt_backward_level: scalar_slot(scalar::ntt_backward_level),
+        decimal_chunks: scalar_slot(scalar::decimal_chunks),
     };
     #[cfg(all(feature = "asm", target_arch = "x86_64"))]
     {
@@ -507,6 +510,8 @@ const fn table(level: Level) -> Kernels {
             use crate::arch::x86_64::ntt as n;
             k.ntt_forward_level = slot(n::ntt_forward_level_avx2, "x86_64-avx2");
             k.ntt_backward_level = slot(n::ntt_backward_level_avx2, "x86_64-avx2");
+            use crate::arch::x86_64::digits;
+            k.decimal_chunks = slot(digits::decimal_chunks_avx2, "x86_64-avx2");
         }
     }
     #[cfg(all(feature = "asm", target_arch = "aarch64"))]
@@ -530,6 +535,8 @@ const fn table(level: Level) -> Kernels {
             k.shr_bits = slot(s::shr_bits, "aarch64-neon");
             k.divrem_1 = slot(d::divrem_1, "aarch64-umulh");
             k.divexact_by3 = slot(d::divexact_by3, "aarch64-umulh");
+            use crate::arch::aarch64::digits;
+            k.decimal_chunks = slot(digits::decimal_chunks_neon, "aarch64-neon");
         }
     }
     k
@@ -570,6 +577,7 @@ impl Kernels {
             ("divexact_by3", self.divexact_by3.version),
             ("ntt_forward_level", self.ntt_forward_level.version),
             ("ntt_backward_level", self.ntt_backward_level.version),
+            ("decimal_chunks", self.decimal_chunks.version),
         ]
     }
 
@@ -692,6 +700,13 @@ impl Kernels {
     pub fn ntt_backward_level(&self, a: &mut [u64], roots: &[u64], half: usize, p: u64) {
         scalar::check_ntt_level("ntt_backward_level", a.len(), roots.len(), half);
         call!(self.ntt_backward_level, a, roots, half, p)
+    }
+
+    /// [`scalar::decimal_chunks`] with the version of this table.
+    #[inline]
+    pub fn decimal_chunks(&self, values: &mut [u64], digits: &[u8]) -> bool {
+        scalar::check_chunks_len("decimal_chunks", values.len(), digits.len());
+        call!(self.decimal_chunks, values, digits)
     }
 }
 
@@ -829,7 +844,7 @@ mod tests {
         assert_eq!(report.max_level, max_level().name());
         assert_eq!(report.detected, detected().names());
         assert_eq!(report.kernels, kernels().versions());
-        assert_eq!(report.kernels.len(), 17);
+        assert_eq!(report.kernels.len(), 18);
     }
 
     #[test]
@@ -937,6 +952,21 @@ mod tests {
                         scalar::divexact_by3(&mut want, &a)
                     );
                     assert_eq!(got, want);
+                    // `n` chunks of digits, and the same with one byte that is not a digit.
+                    let mut digits: Vec<u8> = (0..19 * n)
+                        .map(|i| b'0' + (a[i / 19] >> (i % 19 * 3) & 7) as u8 + (k as u8 & 2))
+                        .collect();
+                    for _ in 0..2 {
+                        assert_eq!(
+                            table.decimal_chunks(&mut got, &digits),
+                            scalar::decimal_chunks(&mut want, &digits),
+                            "decimal_chunks, {n} chunks, {level:?}"
+                        );
+                        assert_eq!(got, want);
+                        if let Some(byte) = digits.get_mut((k as usize) % (19 * n).max(1)) {
+                            *byte = (k >> 8) as u8 | 0x80;
+                        }
+                    }
                 }
             }
         }

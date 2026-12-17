@@ -9,11 +9,11 @@
 //! `dashu-int` learns them from its word of capacity. Zero is never negative: equal
 //! numbers have equal representations, from which `Eq` and `Hash` follow.
 //!
-//! The engine grows beside [`Int`](super::Int), which still runs on `dashu-int`, and the
-//! tests compare the two operation by operation; #303 makes the engine the body of `Int`.
-//! Until then this module is public only for the integration tests, which also count its
-//! allocations with an allocator of their own. Its methods have the names, signatures and
-//! rounding of `Int`'s.
+//! The engine grew beside [`Int`](super::Int), which ran on `dashu-int`, and the tests
+//! compared the two operation by operation until #303 made the engine the body of `Int`.
+//! This module is public only for the integration tests, which check it against schoolbook
+//! arithmetic and count its allocations with an allocator of their own. Its methods have
+//! the names, signatures and rounding of `Int`'s.
 //!
 //! An operation that returns a `Result` reserves its memory with `try_reserve` and
 //! reports a failed allocation as [`KernelError::Alloc`]; one whose result could exceed
@@ -28,7 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
-use super::{MAX_BITS, div, mul};
+use super::{MAX_BITS, div, gcd, modpow, mul, radix, root};
 use crate::KernelError;
 
 /// How an operation reserves the limbs of its result.
@@ -464,7 +464,7 @@ impl Integer {
 
     /// The limbs of `|self|`, without trailing zero limbs: none for zero.
     #[inline]
-    fn limbs(&self) -> &[u64] {
+    pub(super) fn limbs(&self) -> &[u64] {
         match &self.0 {
             Small(x) | SmallNeg(x) => trimmed(x),
             Large(limbs) | LargeNeg(limbs) => limbs,
@@ -892,6 +892,62 @@ impl Integer {
         }
         Ok(Integer::new(negative, pow_magnitude(self.limbs(), exp)?))
     }
+}
+
+impl Integer {
+    /// Compares `a b` with `c d`, as `Int::cmp_products`. The signs of the factors, and
+    /// then their bit lengths, decide most orders; otherwise the two products are formed,
+    /// without the size check of [`checked_mul`](Integer::checked_mul), and compared.
+    pub fn cmp_products(a: &Integer, b: &Integer, c: &Integer, d: &Integer) -> Ordering {
+        let sign = |x: &Integer, y: &Integer| -> i8 {
+            if x.is_zero() || y.is_zero() {
+                0
+            } else if x.is_negative() == y.is_negative() {
+                1
+            } else {
+                -1
+            }
+        };
+        let (left, right) = (sign(a, b), sign(c, d));
+        if left != right || left == 0 {
+            return left.cmp(&right);
+        }
+        // Two nonzero products of one sign. `|x y|` has `bits(x) + bits(y) - 1` or
+        // `bits(x) + bits(y)` bits, and each sum is at least 2.
+        let p = a.bit_length() + b.bit_length();
+        let q = c.bit_length() + d.bit_length();
+        let magnitudes = if p < q - 1 {
+            Ordering::Less
+        } else if q < p - 1 {
+            Ordering::Greater
+        } else {
+            cmp_limbs(
+                product_magnitude(a, b).limbs(),
+                product_magnitude(c, d).limbs(),
+            )
+        };
+        if left < 0 {
+            magnitudes.reverse()
+        } else {
+            magnitudes
+        }
+    }
+}
+
+/// `|x y|`, for nonzero `x` and `y`, without the size check of
+/// [`Integer::checked_mul`]; as for the operators, the process ends when its limbs cannot
+/// be allocated.
+fn product_magnitude(x: &Integer, y: &Integer) -> Integer {
+    let product = match (x.small(), y.small()) {
+        (Some(u), Some(v)) => mul_small(false, u, v),
+        _ => mul_magnitudes(x.limbs(), y.limbs()).map(|m| Integer::new(false, m)),
+    };
+    product.unwrap_or_else(|_| {
+        let limbs = x.limb_bound() + y.limb_bound();
+        let layout =
+            std::alloc::Layout::array::<u64>(limbs).unwrap_or(std::alloc::Layout::new::<u64>());
+        std::alloc::handle_alloc_error(layout)
+    })
 }
 
 /// `(-1)^negative x y`, for `x` and `y` below `2^128`.
@@ -1414,6 +1470,113 @@ impl Integer {
             "div_exact on a non-multiple"
         );
         Some(q)
+    }
+}
+
+impl Integer {
+    /// The non-negative greatest common divisor, as `math.gcd` (`gcd(0, 0) == 0`).
+    pub fn gcd(&self, other: &Integer) -> Integer {
+        if let (Some(x), Some(y)) = (self.small(), other.small()) {
+            return Integer::from_small(false, gcd::gcd_u128(x, y));
+        }
+        if self.is_zero() {
+            return other.abs();
+        }
+        if other.is_zero() {
+            return self.abs();
+        }
+        let g = gcd::gcd(self.limbs(), other.limbs());
+        Integer::new(false, SmallLimbs::from_vec(g))
+    }
+
+    /// `pow(self, exp, modulus)`, as Python's three-argument `pow` with `exp >= 0` and
+    /// `modulus > 0`: the result lies in `[0, modulus)`. `None` for a negative `exp` or a
+    /// non-positive `modulus`.
+    pub fn pow_mod(&self, exp: &Integer, modulus: &Integer) -> Option<Integer> {
+        if exp.is_negative() || !modulus.is_positive() {
+            return None;
+        }
+        if *modulus == Integer::ONE {
+            return Some(Integer::ZERO);
+        }
+        if exp.is_zero() {
+            return Some(Integer::ONE);
+        }
+        let (_, base) = self.divmod_floor(modulus)?;
+        if base.is_zero() {
+            return Some(Integer::ZERO);
+        }
+        let x = modpow::pow_mod(base.limbs(), exp.limbs(), modulus.limbs());
+        Some(Integer::new(false, SmallLimbs::from_vec(x)))
+    }
+
+    /// Decimal digits, with a leading `-` when negative, as `Int::to_decimal` and Python's
+    /// `str(int)`.
+    pub fn to_decimal(&self) -> String {
+        radix::to_radix(self.limbs(), self.is_negative(), 10)
+    }
+
+    /// Digits in `radix` (2 to 36), letters in upper case, with a leading `-` when
+    /// negative, as `Int::to_radix_upper`; `None` for any other radix.
+    pub fn to_radix_upper(&self, radix: u8) -> Option<String> {
+        (2..=36)
+            .contains(&radix)
+            .then(|| radix::to_radix(self.limbs(), self.is_negative(), u32::from(radix)))
+    }
+
+    /// Parses a non-empty string of ASCII decimal digits (no sign, no separators), as
+    /// `Int::from_decimal_digits`.
+    pub fn from_decimal_digits(digits: &str) -> Option<Integer> {
+        let digits = digits.as_bytes();
+        if digits.len() <= radix::DECIMAL_CHUNK {
+            return radix::small_decimal(digits).map(|v| Integer::from_limbs_le(&[v]));
+        }
+        radix::from_decimal_digits(digits)
+            .map(|limbs| Integer::new(false, SmallLimbs::from_vec(limbs)))
+    }
+
+    /// `floor(sqrt(self))`, as `math.isqrt`. `None` when `self < 0`.
+    pub fn isqrt(&self) -> Option<Integer> {
+        if self.is_negative() {
+            return None;
+        }
+        if let Some(x) = self.small() {
+            return Some(Integer::from_small(false, root::sqrt_u128(x)));
+        }
+        let limbs = self.limbs();
+        if limbs.len() <= 4 {
+            return Some(Integer::from_small(false, root::sqrt_4(limbs)));
+        }
+        let (s, _) = root::sqrt(limbs, false);
+        Some(Integer::new(false, SmallLimbs::from_vec(s)))
+    }
+
+    /// `floor(self^(1/k))`, as `Int::iroot_floor`. `None` when `self < 0` or `k == 0`.
+    ///
+    /// # Panics
+    ///
+    /// When a power of Newton's iteration would exceed [`MAX_BITS`], which takes `self`
+    /// within `k` bits of it.
+    pub fn iroot_floor(&self, k: u64) -> Option<Integer> {
+        if self.is_negative() || k == 0 {
+            return None;
+        }
+        let bits = self.bit_length();
+        if k == 1 || bits <= 1 {
+            return Some(self.clone());
+        }
+        if k >= bits {
+            // 2 <= self < 2^bits <= 2^k, so the root lies in [1, 2).
+            return Some(Integer::ONE);
+        }
+        if k == 2 {
+            return self.isqrt();
+        }
+        if let Some(x) = self.small() {
+            // k < bits <= 128.
+            return Some(Integer::from_small(false, root::root_u128(x, k as u32)));
+        }
+        Some(root::nth_root(self, k))
     }
 }
 

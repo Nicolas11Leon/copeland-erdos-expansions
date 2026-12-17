@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fingerprints of large divisions computed with CPython's ``int`` (#300).
 
-They are the independent oracle of the division of ``ceexp_core``'s integer engine, next to
-``dashu-int``. The Rust test ``divisions_match_cpython`` in
+They are the independent oracle of the division of ``ceexp_core``'s integer engine on
+operands too long for the schoolbook arithmetic of its tests (next to ``dashu-int`` until
+#303). The Rust test ``divisions_match_cpython`` in
 ``rust/ceexp_core/tests/properties.rs`` builds the same operands from the same SplitMix64
 stream and divides them with the engine. It then compares the fingerprint of each quotient
 and remainder with the ones this script prints.

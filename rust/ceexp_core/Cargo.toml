@@ -24,8 +24,6 @@ asm = ["ceexp_asm/asm"]
 [dependencies]
 # The limb kernels: internal crate of the workspace, with no dependency (ADR-0012).
 ceexp_asm = { path = "../ceexp_asm", default-features = false }
-# Big-integer arithmetic, used only through src/bigint.rs (ADR-0005).
-dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }
 # Work-stealing thread pool for the parallel batches and sums (feature "parallel").
 rayon = { version = "1.10", optional = true }
 

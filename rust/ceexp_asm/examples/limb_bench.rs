@@ -22,8 +22,8 @@
 //! set, and by `10^18`, whose top bit is clear, so that the division also shifts the
 //! dividend. The levels of butterflies of the number-theoretic transforms
 //! (`ntt_forward_level` and `ntt_backward_level`) run on 4,096 points modulo
-//! `69 2^55 + 1`, and their column `n` is the half of their blocks. The CI prints these
-//! tables on each platform.
+//! `69 2^55 + 1`, and their column `n` is the half of their blocks. `decimal_chunks` reads
+//! `n` chunks of 19 random decimal digits. The CI prints these tables on each platform.
 
 use ceexp_asm::dispatch::{self, Kernels, Level};
 use std::hint::black_box;
@@ -44,6 +44,9 @@ const DIVISORS: [(&str, u64); 2] = [
     ("divrem_1", 10_000_000_000_000_000_000),
     ("divrem_1 by 10^18", 1_000_000_000_000_000_000),
 ];
+
+/// The counts of chunks of 19 digits of `decimal_chunks`.
+const CHUNK_COUNTS: [usize; 12] = [1, 2, 3, 4, 5, 8, 16, 32, 64, 128, 512, 2048];
 
 /// The prime of the butterflies, `69 2^55 + 1`, below `2^62`.
 const NTT_PRIME: u64 = (69 << 55) + 1;
@@ -228,6 +231,49 @@ where
     }
 }
 
+/// Prints the rows of `decimal_chunks`, as [`rows`] does, at each count of chunks of
+/// [`CHUNK_COUNTS`], on random digits.
+fn chunk_rows(plan: &Plan) {
+    let name = "decimal_chunks";
+    if !plan.only.is_empty() && !plan.only.iter().any(|k| k == name) {
+        return;
+    }
+    let mut x = 1u64;
+    for n in CHUNK_COUNTS {
+        let digits: Vec<u8> = (0..19 * n)
+            .map(|_| {
+                x = x
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                b'0' + ((x >> 33) % 10) as u8
+            })
+            .collect();
+        let mut values = vec![0u64; n];
+        let mut batch = |table: &Kernels, reps: u64| {
+            let start = Instant::now();
+            for _ in 0..reps {
+                black_box(table.decimal_chunks(black_box(&mut values), black_box(&digits)));
+            }
+            start.elapsed().as_secs_f64()
+        };
+        let mut reps = 1u64;
+        while batch(plan.tables[0], reps) < 5e-4 && reps < 1 << 30 {
+            reps *= 2;
+        }
+        let mut best = vec![f64::INFINITY; plan.tables.len()];
+        for _ in 0..plan.rounds {
+            for (table, best) in plan.tables.iter().zip(&mut best) {
+                *best = best.min(batch(table, reps) * 1e9 / reps as f64);
+            }
+        }
+        let mut row = format!("| `{name}` | {n} |");
+        for ns in &best {
+            row.push_str(&format!(" {ns:.1} |"));
+        }
+        println!("{row} {:.2} |", best[0] / best[plan.current]);
+    }
+}
+
 fn main() {
     let mut only = Vec::new();
     let mut rounds = ROUNDS;
@@ -331,6 +377,7 @@ fn main() {
     ntt_rows(&plan, "ntt_backward_level", |k, a, roots, half, p| {
         k.ntt_backward_level(a, roots, half, p)
     });
+    chunk_rows(&plan);
     if let (Some(mul), Some(sqr)) = (mul, sqr) {
         println!("\n| n | `mul_basecase` / `sqr_basecase`, level in use |\n| ---: | ---: |");
         for ((n, mul), sqr) in PRODUCT_LENGTHS.iter().zip(mul).zip(sqr) {

@@ -1,28 +1,31 @@
-//! The integer engine of ADR-0011 (`bigint::raw`) against `Int`, which runs on
-//! `dashu-int`, operation by operation (#296, #297, #298, #299, #300).
+//! The integer engine of `ceexp_core` (ADR-0011), the body of `Int` since #303, against
+//! `Int` of 3.0.1 on `dashu-int` (`src/dashu.rs`, the library target `int301`), operation
+//! by operation (#296 to #303).
 //!
 //! Each operation runs on the same operands in both, at sizes from one limb to 16,384
 //! limbs, and the powers at results from 100 to 100,000 decimal digits. Products and
 //! squares by number-theoretic transforms run last, from 1,950 limbs to 10^7 decimal
-//! digits. A round times a
-//! batch of each, back to back, and alternates which goes first, because the clock of a
-//! laptop drifts between rounds. A cell is the fastest round of each side; the last
-//! column is the median of the paired ratios `Int / engine`, so a ratio below 1 marks the
-//! engine slower, which the gate of ADR-0011 forbids. The tickets of E2 and E3 add their
-//! operations here.
+//! digits. A round times a batch of each, back to back, and alternates which goes first,
+//! because the clock of a laptop drifts between rounds. A cell is the fastest round of
+//! each side; the last column is the median of the paired ratios `dashu-int / engine`, so
+//! a ratio below 1 marks the engine slower, which the gate of ADR-0011 forbids. Up to
+//! A3.3 (#302) this was the example `engine_bench` of `ceexp_core`, which timed the engine
+//! against `Int` while `Int` still ran on `dashu-int`; it moved here when #303 removed
+//! `dashu-int` from the dependencies of `ceexp_core`.
 //!
 //! ```text
-//! cargo run --release -p ceexp_core --example engine_bench
-//! cargo run --release -p ceexp_core --example engine_bench -- add shl
-//! cargo run --release -p ceexp_core --example engine_bench -- mul sqr mul_two_thirds mul_quarter pow
-//! cargo run --release -p ceexp_core --example engine_bench -- divrem divrem_quarter divrem_few div_exact
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- add shl
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- mul sqr mul_two_thirds mul_quarter pow
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- divrem divrem_quarter divrem_few div_exact
+//! cargo run --release --manifest-path benchmarks/engine_bench/Cargo.toml -- to_decimal to_radix36 to_radix16 to_radix8 from_decimal
 //! ```
 
 use std::hint::black_box;
 use std::time::Instant;
 
-use ceexp_core::bigint::Int;
-use ceexp_core::bigint::raw::Integer;
+use ceexp_core::bigint::Int as Integer;
+use int301::Int;
 
 /// Operand sizes, in limbs.
 const SIZES: [usize; 11] = [1, 2, 3, 4, 8, 16, 64, 256, 1024, 4096, 16384];
@@ -42,6 +45,17 @@ const POWER_DIGITS: [u64; 4] = [100, 1_000, 10_000, 100_000];
 /// Ziegler's method (48 limbs) and up to 10^6 decimal digits (51,906 limbs).
 const DIVISION_SIZES: [usize; 19] = [
     1, 2, 3, 4, 8, 16, 32, 47, 48, 64, 96, 128, 256, 512, 1024, 2048, 4096, 16384, 51_906,
+];
+/// Sizes of the gcds, roots and modular powers, in limbs: through the base cases of the
+/// roots (1 to 5 limbs) and the threshold of the half-gcd (400 limbs), and up to a square
+/// root of 10^6 decimal digits (51,906 limbs), the only cell at that size.
+const ROOT_SIZES: [usize; 15] = [
+    1, 2, 3, 4, 5, 8, 16, 32, 64, 128, 400, 1024, 4096, 16384, 51_906,
+];
+
+/// Sizes of the radix conversions, in limbs, up to 10^6 decimal digits (51,906 limbs).
+const RADIX_SIZES: [usize; 15] = [
+    1, 2, 3, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 4096, 16384, 51_906,
 ];
 /// Rounds per cell.
 const ROUNDS: usize = 15;
@@ -118,7 +132,7 @@ fn compare<R, S>(mut int: impl FnMut() -> R, mut engine: impl FnMut() -> S) -> (
     (best_int * 1e9, best_engine * 1e9, ratios[ROUNDS / 2])
 }
 
-/// The operands of one size, as `Int` and in the engine.
+/// The operands of one size, on `dashu-int` and in the engine.
 struct Operands {
     x: (Int, Integer),
     y: (Int, Integer),
@@ -150,7 +164,7 @@ fn main() {
         .iter()
         .map(|&n| (n, Operands::new(n, &mut rng)))
         .collect();
-    println!("| operation | limbs | `Int` (ns) | engine (ns) | `Int` / engine |");
+    println!("| operation | limbs | `dashu-int` (ns) | engine (ns) | `dashu-int` / engine |");
     println!("| :--- | ---: | ---: | ---: | ---: |");
     let mut slower = Vec::new();
     let mut row = |name: &str, n: usize, (int, engine, ratio): (f64, f64, f64)| {
@@ -365,8 +379,93 @@ fn main() {
             );
         }
     }
+    // gcds, roots and modular powers (#301), after every other cell: the gcd of two operands
+    // of `n` limbs, and of two with a common factor of `n / 4 + 1` limbs; the square root of
+    // `2n` limbs and the cube root of `3n`, roots of `n`; and up to 64 limbs, `pow_mod` with a
+    // base, an exponent and a modulus of `n` limbs, the modulus odd and then even.
+    for &n in &ROOT_SIZES {
+        let (a, b, c) = (rng.limbs(n), rng.limbs(n), rng.limbs(n / 4 + 1));
+        let (square, cube) = (rng.limbs(2 * n), rng.limbs(3 * n));
+        let (base, exponent, mut modulus) = (rng.limbs(n), rng.limbs(n), rng.limbs(n));
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        let (y, f) = (Int::from_limbs_le(&b), Integer::from_limbs_le(&b));
+        let small = n <= ROOT_SIZES[ROOT_SIZES.len() - 2];
+        if wanted("gcd") && small {
+            row("gcd", n, compare(|| x.gcd(&y), || e.gcd(&f)));
+        }
+        if wanted("gcd_common") && small {
+            let (z, g) = (Int::from_limbs_le(&c), Integer::from_limbs_le(&c));
+            let (p, q) = (x.checked_mul(&z).unwrap(), e.checked_mul(&g).unwrap());
+            let (r, t) = (y.checked_mul(&z).unwrap(), f.checked_mul(&g).unwrap());
+            row("gcd_common", n, compare(|| p.gcd(&r), || q.gcd(&t)));
+        }
+        if wanted("isqrt") {
+            let (z, g) = (Int::from_limbs_le(&square), Integer::from_limbs_le(&square));
+            row("isqrt", n, compare(|| z.isqrt(), || g.isqrt()));
+        }
+        if wanted("iroot3") && small {
+            let (z, g) = (Int::from_limbs_le(&cube), Integer::from_limbs_le(&cube));
+            row(
+                "iroot3",
+                n,
+                compare(|| z.iroot_floor(3), || g.iroot_floor(3)),
+            );
+        }
+        if n <= 64 {
+            let (z, g) = (Int::from_limbs_le(&base), Integer::from_limbs_le(&base));
+            let (w, h) = (
+                Int::from_limbs_le(&exponent),
+                Integer::from_limbs_le(&exponent),
+            );
+            for (name, low) in [("pow_mod", 1), ("pow_mod_even", 0)] {
+                if wanted(name) {
+                    modulus[0] = modulus[0] & !1 | low;
+                    let (m, k) = (
+                        Int::from_limbs_le(&modulus),
+                        Integer::from_limbs_le(&modulus),
+                    );
+                    row(name, n, compare(|| z.pow_mod(&w, &m), || g.pow_mod(&h, &k)));
+                }
+            }
+        }
+    }
+
+    // Radix conversions (#302), after every other cell: the decimal digits, the digits in
+    // base 36, in base 16 and in base 8, whose digits cross limbs, of a number of `n`
+    // limbs, and the parsing of its decimal digits.
+    for &n in &RADIX_SIZES {
+        let a = rng.limbs(n);
+        let (x, e) = (Int::from_limbs_le(&a), Integer::from_limbs_le(&a));
+        if wanted("to_decimal") {
+            row(
+                "to_decimal",
+                n,
+                compare(|| x.to_decimal(), || e.to_decimal()),
+            );
+        }
+        for (name, radix) in [("to_radix36", 36), ("to_radix16", 16), ("to_radix8", 8)] {
+            if wanted(name) {
+                row(
+                    name,
+                    n,
+                    compare(|| x.to_radix_upper(radix), || e.to_radix_upper(radix)),
+                );
+            }
+        }
+        if wanted("from_decimal") {
+            let text = x.to_decimal();
+            row(
+                "from_decimal",
+                n,
+                compare(
+                    || Int::from_decimal_digits(&text),
+                    || Integer::from_decimal_digits(&text),
+                ),
+            );
+        }
+    }
     if slower.is_empty() {
-        println!("\nThe engine is not slower than `Int` in any cell.");
+        println!("\nThe engine is not slower than `dashu-int` in any cell.");
     } else {
         println!("\nCells where the engine is slower: {}.", slower.join("; "));
     }
