@@ -177,3 +177,13 @@ Línea inaugural prevista para estrenar el motor propio de `v4.0.0` + frontera P
 - **Tamiz científico en 2 fases (para explorar sin freno y filtrar con rigor):**
   1. **Fase 1 (Exploración masiva):** usar estadísticos robustos frente a colas pesadas (media geométrica / $\ln a_k$, cuantiles, entropía empírica, test KS — nunca promedios aritméticos crudos sobre CF/Lüroth) y corrección por comparaciones múltiples (Bonferroni / FDR) según el total $M$ de celdas evaluadas.
   2. **Fase 2 (Confirmación fuera de muestra a $10\times$–$100\times$):** extender únicamente las anomalías sobrevivientes a un orden de magnitud superior. Descartar inmediatamente lo que derive o se diluya; promover a demostración algebraica, detección de relaciones (PSLQ) y envío a OEIS las cifras o subsucesiones que se estabilicen.
+
+---
+
+## 7. Frontera Computable de Constantes Incomputables ($\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver*)
+
+- **Objeto:** Para una máquina universal de prefijo libre $U$ minimalista implementada en Rust, las aproximaciones racionales/diádicas exactas por la izquierda (*left-c.e.*):
+  $$\Omega_{L,T} = \sum_{\substack{|p| \le L \\ U(p)\text{ para en }\le T\text{ pasos}}} 2^{-|p|} \;\nearrow\; \Omega_U$$
+- **Líneas a probar en `ceexp` (ideal para CPU paralela en `v4.1` y GPU masiva en `v5.0`):**
+  1. **Certificación del prefijo exacto de $\Omega_U$:** combinar la simulación masiva hasta $T$ pasos (cota inferior exacta $L_T$) con un demostrador/filtro estático de no-parada para programas cortos (cota superior exacta $U_T$ dada por el peso de los programas aún no decididos), y alimentar el intervalo riguroso $[L_T, U_T]$ al certificador de `ceexp` para emitir los primeros términos certificados de Engel, Pierce, Lüroth y CF de $\Omega_U$ hasta chocar con el horizonte de indecidibilidad (estilo Calude–Dinneen–Shu 2002 / $BB(5)$).
+  2. **Sismógrafo de la incomputabilidad:** registrar las expansiones de $\Omega_{L,T}$ conforme crece $T$ ($10, 10^2, 10^4, 10^6, \dots$) y medir con `seismograph` los saltos en cascada que producen las paradas tardías de programas estilo *Busy Beaver*.
