@@ -189,6 +189,9 @@ Línea inaugural prevista para estrenar el motor propio de `v4.0.0` + frontera P
     $$f_b(p_i^{p_{j+1}}) \equiv f_b(p_i^{p_j}) \equiv \omega_{p_i}(b) \pmod{p_i^{p_j}}$$
     de modo que cada fila $i$ revela progresivamente los dígitos base-$p_i$ de un único irracional/raíz de la unidad $p_i$-ádica (p. ej. para $p_i = 5, b = 2$, $f_2(5^2)=7=12_5$, $f_2(5^3)=57=212_5$, revelando $\sqrt{-1} \in \mathbb{Z}_5$).
   - **Constantes características de primos por fila:** $\Theta_{p_i} = \sum_{q \in \mathbb{P}} p_i^{-q}$ (para $p_i = 2$, constante prima binaria `OEIS A051006`, irracional probada) y sus colas triangulares $\sum_{q \ge p_i} p_i^{-q}$, además de potencias $2^x$ con $x \in D_k^{(b)}$ ($2^{c/b^k}$ algebraicos en $(1, 2)$).
+- **Pruebas de estrés y barrido de fuerza bruta sobre dimensiones de hipercubo con radio racional/entero ($k^2$ y $4m^2$: `1, 4, 16, 36, 64, ...`, `OEIS A016742`):**
+  - Extender la constante $C = 0.14163664100144\dots$ (y variante sin el `1` inicial) a $10^5$–$10^6$ dígitos para someter a prueba de estrés la CF (resonancias polinomiales crecientes: ya verificado pico de 80 dígitos en $a_{82}$ y ley exacta $\times 10$), Engel, Pierce y Lüroth, además del pipeline completo `constante -> Engel/Pierce y convergentes q_k -> f_b`.
+  - Cruce masivo en `ExperimentMatrix` con todos los demás datos y operadores nicolianos ($f_b$, $r_b$, $N_b$, $g_b$, $M_g$, $\Phi_b$, $\mathcal{L}_b^{\mathcal{A}}$, prefijos decimales $P_k$ y bloques $B_m$, detección automática de prefijos semiprimos $3q$ vía $f_b(P_k) = b^3$ y familias $D_k^{(b)}$, $\mathbb{P}$, semiprimos y HCN) bajo el tamiz en 2 fases de §6.5.
 
 ---
 
