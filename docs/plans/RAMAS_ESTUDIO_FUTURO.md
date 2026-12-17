@@ -129,3 +129,51 @@ Resultados demostrados y verificados computacionalmente en `ceexp`, candidatos d
 2. **Teoría Analítica de Números (Erdős–Ford–Tenenbaum):** La condición de divisores en $(c, b^k)$ se enlaza directamente con $H(x, y, z)$ y la constante de Erdős–Ford $\delta = 1 - \frac{1 + \ln\ln 2}{\ln 2} \approx 0.08607$.
 3. **Sistemas Dinámicos y Cadenas de Markov (*Exact Coupling* / Propp–Wilson):** La coalescencia exacta de Engel/Pierce/Lüroth es un acoplamiento exacto determinista de dos órbitas expansivas.
 4. **Física No Lineal / Acústica (Lenguas de Arnold):** La ley $e_2 = d_2 = p_3 + 1 \approx 2 a_3 \sim (2\varepsilon)^{-1}$ en $1/2 + \varepsilon$ reproduce el escalado de atrapamiento cerca de la resonancia racional $1:2$.
+
+---
+
+## 6. Familia de Potencias ($x^k, x^x, p^p, \sum n^{-n}$), Levantamientos de Teichmüller y Primos de Wieferich *(Prioridad 1 — Primeros Experimentos `v4.1.0`)*
+
+Línea inaugural prevista para estrenar el motor propio de `v4.0.0` + frontera Python *zero-copy* de `v4.1.0` mediante barridos masivos en `ExperimentMatrix`, buscando subsucesiones compartidas, coalescencias, invariantes numéricos y primos inéditos.
+
+### 6.1 Familias de Potencias y Constantes Asociadas
+- **Línea base:** potencias polinomiales $x^k$ (cuya $k$-ésima diferencia finita colapsa a $k!$) y exponenciales $c^x$ (razón constante $c$).
+- **Torre diagonal superexponencial $x^x$ (`OEIS A000312`:** $1, 1, 4, 27, 256, 3125, \dots$**)** restringida a subfamilias aritméticas de `ceexp`:
+  - **Primos:** $p_n^{p_n}$ (`OEIS A051674`: $4, 27, 3125, 823543, \dots$).
+  - **Semiprimos** $s_n^{s_n}$ ($s_n = pq$), **antiprimos / HCN** $h_n^{h_n}$, primos pitagóricos ($\mathbb{P}_{1\bmod 4}$) vs. inertes ($\mathbb{P}_{3\bmod 4}$).
+  - **Irreducibles decimales de precisión acotada $D_k^{(b)}$:** tanto potencias enteras $(m/b^k)^r \in \mathbb{Z}[1/b]$ como auto-potencias decimales $x^x = (m/b^k)^{m/b^k}$ (irracionales algebraicos certificables mediante `iroot_floor` del motor propio).
+- **Constantes objetivo:**
+  1. **Series recíprocas intrínsecas (independientes de base, familia *Sophomore's dream*):**
+     $$S_{\mathcal{A}} = \sum_{n \in \mathcal{A}} n^{-n}, \qquad \mathcal{A} \in \{\mathbb{N},\; \mathbb{P}\;(\text{OEIS A085724}),\; \text{semiprimos},\; \text{HCN},\; D_k^{(b)}\}$$
+     Convergencia superexponencial ($p^{-p} \sim 10^{-p\log_{10} p}$; ~30,000 primos certifican $10^6$ dígitos exactos); la irracionalidad de $S_{\mathbb{N}}$ y $S_{\mathbb{P}}$ sigue siendo un problema abierto.
+  2. **Concatenaciones posicionales** ($M_0, M_{01}, M_1, M_2$ sobre $x^k, x^x, p_n^{p_n}, D_k^{(b)}$) como contraste explícito frente a $S_{\mathcal{A}}$ (controlando el efecto de borde de $d_b(p_n^{p_n}) \sim p_n \log_b p_n$).
+
+### 6.2 Teorema de Colapso $p$-ádico de $f_b(p^k)$ y $f_b(p^p)$ al Levantamiento de Teichmüller
+- **Enunciado:** Sea $f_b(n) = b^n \bmod n$ el Operador Nicoliano. Para todo primo impar $p \nmid b$ y todo entero $k \ge 1$ (en particular $k = p$, esto es, $n = p^p$):
+  $$f_b(p^k) = b^{p^k} \bmod p^k = b^{p^{k-1}} \bmod p^k = \omega_p(b) \bmod p^k$$
+  (y de hecho $b^{p^k} \equiv \omega_p(b) \pmod{p^{k+1}}$ por *Lifting The Exponent*), donde $\omega_p(b) \in \mathbb{Z}_p^{\times}$ es el **levantamiento/carácter de Teichmüller $p$-ádico** (la única raíz $(p-1)$-ésima de la unidad en $\mathbb{Z}_p$ congruente con $b \bmod p$).
+  - Si $p \mid b$ (con $p^k \ge k$), entonces $f_b(p^k) = 0$.
+  - Para $p = 2$ y $k \ge 2$: $f_b(2^k) = 1$ si $b$ es impar y $0$ si $b$ es par.
+- **Contraste estructural entre familias bajo $f_b$:**
+  - **Primos $p$:** trivial ($f_b(p) = b \bmod p$, Pequeño Teorema de Fermat).
+  - **Potencias $p^k$ y $p^p$:** proyección exacta sobre $\omega_p(b) \bmod p^k$ (estructura algebraica pura en $\mathbb{Z}_p$).
+  - **Semiprimos $pq$ ($p \neq q$):** por CRT se acopla de forma cruzada como $(b^q \bmod p,\; b^p \bmod q)$.
+  - **Antiprimos (HCN) $n = \prod p_i^{e_i}$:** se anula en los factores primos de $b$ y colapsa en $\omega_{p_i}(b)^{n/p_i^{e_i} \bmod (p_i - 1)} \bmod p_i^{e_i}$ en el resto.
+
+### 6.3 Caracterización Exacta de Primos de Wieferich y Súper-Wieferich vía $f_b(p^k)$
+- **Equivalencia exacta:** Para todo primo $p > b \ge 2$ y todo entero $k \ge 2$:
+  $$f_b(p^k) = b \iff b^{p-1} \equiv 1 \pmod{p^k}$$
+- **Caso $k = 2$ (Primos de Wieferich en base $b$):** $f_b(p^2) = b$ caracteriza exactamente los primos de Wieferich en base $b$ (ligados a la conjetura `abc` vía Silverman 1988; para $b = 2$ solo se conocen $1093$ y $3511$). Más aún, el residuo de primer orden codifica exactamente el **cociente de Fermat** $q_p(b) = \frac{b^{p-1}-1}{p} \bmod p$:
+  $$\frac{f_b(p^2) - b}{p} \equiv b \cdot q_p(b) \pmod{p}$$
+- **Caso $k \ge 3$:** $f_b(p^k) = b$ detecta primos súper-Wieferich de orden $k$.
+- **Experimento `v4.1.0`:** barrido masivo multi-base ($b = 2 \dots 1000$) de puntos fijos $f_b(p^2) = b$, súper-Wieferich ($k \ge 3$) y espectro comparado de $q_p(b)$ frente a semiprimos, $p^p$ y HCN.
+
+### 6.4 Puentes Certificados hacia la Hipótesis de Riemann (RH)
+- **Criterio de Robin (1984) sobre antiprimos / HCN:** $\text{RH} \iff \sigma(n) < e^\gamma n \ln\ln n$ para todo $n > 5040$. Evaluación certificada sin error de punto flotante de la razón $\sigma(n)/(e^\gamma n \ln\ln n)$ sobre los generadores HCN / superabundantes de `ceexp`.
+- **Criterio de Nicolas (1983) sobre primoriales $N_k = \prod_{i=1}^k p_i$:** $\text{RH} \iff \frac{N_k}{\varphi(N_k)} > e^\gamma \ln\ln N_k$ para todo $k \ge 1$. Medición certificada de la brecha con el motor propio (NTT + `ln`/`e` de alta precisión).
+
+### 6.5 Campaña Inaugural de Fuerza Bruta (`v4.1.0`) y Tamiz Anti-Espejismo en 2 Fases
+- **Matriz cruzada completa:** cruzar toda la familia de potencias ($x^k, x^x, p_n^{p_n}, S_{\mathcal{A}}$, potencias de $D_k^{(b)}$) contra todo el catálogo de `ceexp` (Engel, Pierce, Lüroth, CF, egipcias; operadores $f_b, r_b, M_g, \Phi_b, \mathcal{L}_b^{\mathcal{A}}$; analizadores `seismograph`, `modular_thermometer`, `root_chains`; búsqueda de subsucesiones compartidas, coalescencias y prefijos primos inéditos).
+- **Tamiz científico en 2 fases (para explorar sin freno y filtrar con rigor):**
+  1. **Fase 1 (Exploración masiva):** usar estadísticos robustos frente a colas pesadas (media geométrica / $\ln a_k$, cuantiles, entropía empírica, test KS — nunca promedios aritméticos crudos sobre CF/Lüroth) y corrección por comparaciones múltiples (Bonferroni / FDR) según el total $M$ de celdas evaluadas.
+  2. **Fase 2 (Confirmación fuera de muestra a $10\times$–$100\times$):** extender únicamente las anomalías sobrevivientes a un orden de magnitud superior. Descartar inmediatamente lo que derive o se diluya; promover a demostración algebraica, detección de relaciones (PSLQ) y envío a OEIS las cifras o subsucesiones que se estabilicen.
