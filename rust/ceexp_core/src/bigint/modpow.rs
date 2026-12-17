@@ -318,10 +318,14 @@ fn pow_2v_u128(base: &[u64], exp: &[u64], v: usize) -> Vec<u64> {
 }
 
 /// The low `len` limbs of `a b`, its bits from `bits` up cleared: `a b mod 2^bits` for
-/// `len = ceil(bits / 64)`.
+/// `len = ceil(bits / 64)`. An empty operand is 0.
 fn mul_low(a: &[u64], b: &[u64], bits: usize) -> Vec<u64> {
     let len = bits.div_ceil(64);
     let (a, b) = (&a[..a.len().min(len)], &b[..b.len().min(len)]);
+    if a.is_empty() || b.is_empty() {
+        // `mul` takes operands of one limb or more.
+        return vec![0; len];
+    }
     let mut out = vec![0u64; a.len() + b.len()];
     let (long, short) = if a.len() >= b.len() { (a, b) } else { (b, a) };
     let mut scratch = vec![0u64; mul::mul_scratch_len(long.len(), short.len())];
@@ -428,7 +432,11 @@ pub(super) fn pow_mod(base: &[u64], exp: &[u64], m: &[u64]) -> Vec<u64> {
     }
     let high = reduced(base, &odd);
     if high.is_empty() {
-        // `m'` divides the base, so the power is 0 modulo `m'`: `x = m' ((x2 m'^-1) mod 2^v)`.
+        // `m'` divides the base, so the power is 0 modulo `m'`: `x = m' ((x2 m'^-1) mod 2^v)`,
+        // which is 0 when the power is 0 modulo `2^v` too.
+        if low.is_empty() {
+            return low;
+        }
         let h = mul_low(&low, &inverse_2v(&odd, v), v);
         return product(&odd, &h);
     }
@@ -577,6 +585,59 @@ mod tests {
                     "v = {v}"
                 );
             }
+        }
+    }
+
+    /// Moduli `m = 2^v m'` of several limbs and bases that `m'` divides, `b = 2^z m'`. The
+    /// power is 0 modulo `m'`, and modulo `2^v` too once `z exp >= v`: then `m` divides it,
+    /// and no product of the recombination may take the empty residue modulo `2^v`. The
+    /// exponents put `z exp` on both sides of `v`, for `v` on both sides of 128.
+    #[test]
+    fn bases_that_the_odd_part_of_the_modulus_divides() {
+        let mut rng = SplitMix64(0x504);
+        let mut odds = vec![Integer::from_limbs_le(&[1, 1])];
+        for n in [2, 5] {
+            let mut limbs: Vec<u64> = (0..n).map(|_| rng.next()).collect();
+            limbs[0] |= 1;
+            limbs[n - 1] |= 1;
+            odds.push(Integer::from_limbs_le(&limbs));
+        }
+        let (odds, vs): (&[Integer], &[u64]) = if cfg!(miri) {
+            (&odds[..1], &[2, 130])
+        } else {
+            (&odds, &[1, 2, 63, 64, 65, 127, 128, 129, 200, 256, 1000])
+        };
+        for odd in odds {
+            for &v in vs {
+                let m = odd.checked_shl(v).unwrap();
+                for z in 0..4 {
+                    let base = odd.checked_shl(z).unwrap();
+                    // The power modulo `2^v` becomes 0 between `edge` and `edge + 1`.
+                    let edge = v.checked_div(z).unwrap_or(v);
+                    for e in [1, 2, edge.max(2) - 1, edge, edge + 1, 3 * edge + 7] {
+                        let exp = Integer::from_limbs_le(&[e]);
+                        assert_eq!(
+                            base.pow_mod(&exp, &m).unwrap(),
+                            oracle(&base, &exp, &m),
+                            "v = {v}, z = {z}, exp = {e}"
+                        );
+                    }
+                }
+            }
+        }
+        // `b = 2 (2^64 + 1)` modulo `4 (2^64 + 1)` and `2^200 (2^64 + 1)`: `m` divides
+        // `b^exp` once `exp >= v`, and `b^2 = 4 (2^64 + 1)^2` stays below `2^200 (2^64 + 1)`.
+        let odd = Integer::from_limbs_le(&[1, 1]);
+        let base = odd.checked_shl(1).unwrap();
+        let square = base.checked_mul(&base).unwrap();
+        for (v, e, power) in [
+            (2, 2, Integer::ZERO),
+            (2, 200, Integer::ZERO),
+            (200, 2, square),
+            (200, 200, Integer::ZERO),
+        ] {
+            let (m, exp) = (odd.checked_shl(v).unwrap(), Integer::from_limbs_le(&[e]));
+            assert_eq!(base.pow_mod(&exp, &m), Some(power), "v = {v}, exp = {e}");
         }
     }
 
