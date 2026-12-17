@@ -428,7 +428,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - **Papers.** The ticket counts 16 suites of papers. `cross_validate_verifiers.py` runs 18 scripts: the 16 verifiers and the two JOSS scripts.
     - **`rust/ceexp_py`** had no third-party licence notice to remove: its wheels carry only its own `LICENSE`.
 
-### Telemetry hotspots (E4: #304, #306)
+### Telemetry hotspots (E4: #304, #306, #307)
 - **The Euler–Maclaurin kernel of `zeta` (#304):** `zeta::euler_maclaurin`, behind `ceexp.zeta_interval`, keeps the enclosures of 3.0.1 bit for bit. Cold, it runs 2.53 to 2.54 times as fast as in 3.0.1; the ticket aims at twice. Warm, with the Bernoulli table already filled, it runs 2.20 to 2.22 times as fast.
   - **Tangent numbers on `addmul_1`.** The recurrence of the tangent numbers, behind the Bernoulli table, adds a multiple of each entry of its column to the next, `x += c y`. That sum runs on `addmul_1` of `ceexp_asm`, through the new crate function `bigint::add_mul_limbs`, instead of a loop on `u128`.
   - **One division per interval.** The interval of each coefficient `B_{2j} / (2j)!`, and those of fractions, took `Decimals::div_int` twice, rounded down and then up. Both results come from the same quotient: `Decimals::div_int_bounds` computes it once and rounds it both ways.
@@ -518,6 +518,50 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
       | `power_residue_batch` | 15.5–17.1 | 4.31–5.33 |
     - **Other residues, against #337.** Batches of 500,000 moduli from `10^12` in bases 3 and 10 run 5.50 to 6.11 times as fast. The moduli 1 to 500,000, in base 2, run 3.64 to 3.85 times as fast. Batches of 2,000 moduli run 5.24 to 6.22 times as fast. Moduli above `2^62`, which the vector versions do not take, run 1.17 to 1.35 times as fast. With `CEEXP_ASM_MODE=adx`, as on a CPU without AVX2 or FMA, every case ran 1.13 to 2.05 times as fast as on #337, and the thermometer 1.19 to 1.22 times.
     - **Exact sums, against #337.** From 1,000 to 50,000 pairs from `10^12`, and 2,000 to 10,000 near `2^63`, they run 1.04 to 1.30 times as fast.
+- **The continued-fraction certifier (#307):** `expansions::certify_rec_cf`, behind `certified_interval` for continued fractions and `certify_expansion`, returns the same quotients as before. Kernel time on the Copeland–Erdős digits on the i5-10300H:
+  - at 10^5 digits, 73.5 ms in 3.0.1 → 33.5 ms (2.16–2.17×; the ticket aims at 0.06 s), 1.22–1.24 times as fast as on #339;
+  - at 10^6 digits, 1.91 s in 3.0.1 → 0.73 s (2.57–2.58×), 1.09–1.11 times as fast as on #339.
+  - **Leaves on limbs.** The recursion of 2x2 half-gcd blocks ends in leaves of at most `DEFAULT_BASE_BITS` bits, where batches of quotients run on machine words and an exact division steps in when a batch certifies nothing. The leaves now keep the four endpoint values as limbs, and work on them as the half-gcd of `bigint::gcd` does:
+    - **Remainders in one pass.** A batch of `k` quotients has the continuant `[[p_k, p_(k-1)], [q_k, q_(k-1)]]`, of single limbs and determinant `(-1)^k`. Its inverse takes each endpoint to its remainders in one pass of `mat2_apply` of `ceexp_asm`; for odd `k` the numerator and the denominator trade places, so that the matrix has determinant 1. The leaves took four products and two sums of `Int` per endpoint.
+    - **The matrix of the leaf as a continuant.** The product of the step matrices that a leaf returns is kept as the continuant of its quotients, non-negative. Each batch updates its rows in one pass of `mul_1` and `addmul_1` per entry, instead of eight products of `Int`. On return it becomes the signed product of the step matrices, so the recursion above the leaves is unchanged.
+  - **Profile at 10^6 digits.** The blocks of the recursion now take most of the time: the instrumented run spends 459 of its 794 ms applying their matrices to the endpoints, mostly in products by transforms. Sharing the transforms of those products, as the joins of #306 do, would need Garner's method for coefficients of either sign. That is left for later.
+  - **SHA-256 (point 2 of the ticket): measured, and left to `hashlib`.** In a certificate of the Copeland–Erdős digits at 10^5 digits (96,709 terms), `_compute_terms_sha256` takes 12.74 ms of the 77.7 ms of `certify_expansion` (16.4 %). Hashing its 208,451 bytes takes 0.460 ms (0.59 %); the rest builds the decimal strings of the terms. `hashlib` runs on OpenSSL, which takes SHA-NI on x86_64 and the cryptographic extensions of ARMv8 where the processor has them. A kernel of `ceexp_asm` could at most match that, and none of its paths can be timed here: the i5-10300H has no SHA-NI, SDE does not model timing, and there is no aarch64 machine. As the ticket decided for a marginal hash, `ceexp_asm` gains no SHA-256 kernel and `terms_sha256` stays on `hashlib`, unchanged.
+  - **Verification.**
+    - **Fingerprints.** The eight kernels of the telemetry print the fingerprints of 3.0.1.
+    - **New test.** `leaves_on_limbs_match_the_int_version` runs the leaves against the leaves on `Int` of #339, kept in the tests as its oracle. It draws 750 intervals and checks each with five caps on the terms, with and without the matrix; quotients and matrices must be equal. The intervals cover:
+      - endpoints with denominators of their own;
+      - close endpoints with a long shared prefix;
+      - equal endpoints, the whole expansion of a rational;
+      - a zero numerator;
+      - a first quotient of more than one limb.
+    - **Existing tests.** The certifier still matches its oracles from 8 to 9,000 bits at three cutoffs of the recursion, and still rejects negative endpoints and reversed intervals.
+    - **Emulated CPUs.** Under Intel SDE 10.17 (Ice Lake server, Sapphire Rapids), the tests of `ceexp_core` pass.
+    - **Python and verifiers.**
+      - The Python suite passes with `CEEXP_BACKEND=rust`: 573 tests, with the seven suites of Hypothesis, which is not installed here, skipped.
+      - The 18 scripts of `scripts/cross_validate_verifiers.py` print the same output on `stdlib` and `rust`.
+  - **Planted faults.** 14 faults were planted in the leaves, one at a time, and the tests caught all 14: parity of the remainders exchanged; odd remainders left in exchanged buffers; continuant read from u in place; endpoints not exchanged after an odd batch; lower denominator not rounded up; upper numerator rounded down; continuant columns exchanged; even inverse with the wrong signs; long quotient keeps y in the second column; remainders not trimmed; continuant size not updated; batch limit one past the cap; exact quotients left out of the continuant; word batches left out of the continuant.
+  - **Time on the i5-10300H.** The harnesses of #304 and #306 each hold two copies of `ceexp_core`, the old one from `git archive` (3.0.1 with the `dashu-int` of its lock, 0.6.3), and run them in one process, interleaved round by round. On a quiet machine, the harness against 3.0.1 ran twice and the one against #339 four times; a ratio is the median of a run's paired ratios, old / new, given as its range over the runs, and a time the lower of the medians of the two runs against 3.0.1.
+    - **Kernels of the telemetry.** Over the four runs against #339, the seven kernels that this PR leaves alone have medians of 0.99 to 1.02; single runs of the two shortest, `power_residue_batch` at 3.5 ms on the thread pool and `modular_thermometer` at 70 ms, wander from 0.88 to 1.10.
+
+      | Kernel | 3.0.1 / now | #339 (`f057d6e`) / now |
+      | --- | --- | --- |
+      | `zeta_em_cold` | 2.49–2.52 | 1.00 |
+      | `zeta_em_warm` | 2.20–2.21 | 1.00 |
+      | `rad_batch` | 54.07–54.63 | 1.01–1.02 |
+      | `modular_thermometer` | 3.85–3.93 | 0.99–1.10 |
+      | `primes_up_to` | 4.16–4.17 | 1.00 |
+      | `pi_interval` | 2.96–2.98 | 0.99–1.03 |
+      | `certify_rec_cf` | 2.17–2.18 | 1.22–1.25 |
+      | `power_residue_batch` | 17.81–18.20 | 0.88–1.01 |
+    - **The certifier at other sizes,** on the first `N` digits of the Copeland–Erdős constant:
+
+      | Digits | 3.0.1 (ms) | now (ms) | 3.0.1 / now | #339 / now |
+      | --- | --- | --- | --- | --- |
+      | 10,000 | 2.8 | 1.2 | 2.22–2.28 | 1.63–1.66 |
+      | 30,000 | 12.8 | 5.9 | 2.15–2.16 | 1.40–1.41 |
+      | 100,000 | 73.5 | 33.5 | 2.16–2.17 | 1.22–1.24 |
+      | 300,000 | 348.2 | 149.2 | 2.31 | 1.14–1.17 |
+      | 1,000,000 | 1,910.9 | 726.1 | 2.57–2.58 | 1.09–1.11 |
 
 ## 3.0.1 (2026-12-14)
 

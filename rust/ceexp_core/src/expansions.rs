@@ -644,34 +644,53 @@ fn cf_word_batch(
 /// Continued-fraction quotients of `[lo_n/lo_d, hi_n/hi_d]` with word batches, as
 /// `_cf_iterate`: a batch runs on an outward word enclosure, and when it certifies
 /// nothing one exact step decides. With `need_mat`, returns the product of the step
-/// matrices of the appended quotients.
+/// matrices of the appended quotients. The numerators are non-negative.
+///
+/// The endpoints run as limbs (#307), and stay non-negative: each step leaves remainders.
+/// A batch of `k` quotients has the continuant `K = [[p_k, p_(k-1)], [q_k, q_(k-1)]]`, of
+/// single limbs and determinant `(-1)^k`, whose inverse takes an endpoint to its
+/// remainders ([`remainders`]). The product of the step matrices is kept as the continuant
+/// of all the appended quotients ([`Continuant`]) and returned as its signed inverse.
 fn cf_iterate(
-    mut lo_n: Int,
-    mut lo_d: Int,
-    mut hi_n: Int,
-    mut hi_d: Int,
+    lo_n: Int,
+    lo_d: Int,
+    hi_n: Int,
+    hi_d: Int,
     out: &mut Vec<Int>,
     max_terms: Option<usize>,
     need_mat: bool,
 ) -> Res<Option<Matrix>> {
-    let mut acc: Option<Matrix> = None;
-    while lo_d.is_positive() && hi_d.is_positive() && has_room(out, max_terms) {
+    if !lo_d.is_positive() || !hi_d.is_positive() || !has_room(out, max_terms) {
+        return Ok(None);
+    }
+    if lo_n.is_negative() || hi_n.is_negative() {
+        return Err(CF_NEGATIVE);
+    }
+    let start = out.len();
+    let [mut lo_n, mut lo_d, mut hi_n, mut hi_d] =
+        [&lo_n, &lo_d, &hi_n, &hi_d].map(|v| v.magnitude_limbs().to_vec());
+    let mut acc = need_mat.then(Continuant::identity);
+    while !lo_d.is_empty() && !hi_d.is_empty() && has_room(out, max_terms) {
         let n0 = out.len();
-        let top = lo_n
-            .bit_length()
-            .max(lo_d.bit_length())
-            .max(hi_n.bit_length())
-            .max(hi_d.bit_length());
+        let top = bit_len(&lo_n)
+            .max(bit_len(&lo_d))
+            .max(bit_len(&hi_n))
+            .max(bit_len(&hi_d));
         let s = top.saturating_sub(WORD_BITS);
         let (a_lo, b_lo, a_hi, b_hi) = if s > 0 {
             (
-                word(&lo_n.shr_floor(s)),
-                word(&lo_d.shr_floor(s)) + 1,
-                word(&hi_n.shr_ceil(s)),
-                word(&hi_d.shr_floor(s)),
+                floor_word(&lo_n, s),
+                floor_word(&lo_d, s) + 1,
+                ceil_word(&hi_n, s),
+                floor_word(&hi_d, s),
             )
         } else {
-            (word(&lo_n), word(&lo_d), word(&hi_n), word(&hi_d))
+            (
+                floor_word(&lo_n, 0),
+                floor_word(&lo_d, 0),
+                floor_word(&hi_n, 0),
+                floor_word(&hi_d, 0),
+            )
         };
         let det = i128::from(a_lo) * i128::from(b_hi) - i128::from(a_hi) * i128::from(b_lo);
         if b_hi > 0 && det < 0 {
@@ -679,36 +698,192 @@ fn cf_iterate(
             let u = cf_word_batch(a_lo, b_lo, a_hi, b_hi, limit, out);
             let k = out.len() - n0;
             if k > 0 {
-                let u = u.map(Int::from);
-                let (new_lo_n, new_lo_d) = apply_mat(&u, &lo_n, &lo_d)?;
-                let (new_hi_n, new_hi_d) = apply_mat(&u, &hi_n, &hi_d)?;
-                if k % 2 == 1 {
-                    (lo_n, lo_d, hi_n, hi_d) = (new_hi_n, new_hi_d, new_lo_n, new_lo_d);
-                } else {
-                    (lo_n, lo_d, hi_n, hi_d) = (new_lo_n, new_lo_d, new_hi_n, new_hi_d);
+                // `u = K^-1` is `[[q_(k-1), -p_(k-1)], [-q_k, p_k]]` for even `k`, its
+                // negation for odd `k`; its entries are below the words, so below `2^63`.
+                let c = [u[3], u[1], u[2], u[0]].map(|x| x.unsigned_abs() as u64);
+                let odd = k % 2 == 1;
+                remainders(&mut lo_n, &mut lo_d, c, odd);
+                remainders(&mut hi_n, &mut hi_d, c, odd);
+                if odd {
+                    core::mem::swap(&mut lo_n, &mut hi_n);
+                    core::mem::swap(&mut lo_d, &mut hi_d);
                 }
-                if need_mat {
-                    acc = Some(merge_cf_mat(acc, u)?);
+                if let Some(acc) = &mut acc {
+                    acc.mul_words(c);
                 }
                 continue;
             }
         }
-        let (q_lo, r_lo) = lo_n.divmod_floor(&lo_d).ok_or(DIV_ZERO)?;
-        let (q_hi, r_hi) = hi_n.divmod_floor(&hi_d).ok_or(DIV_ZERO)?;
+        let [n_lo, d_lo, n_hi, d_hi] = [&lo_n, &lo_d, &hi_n, &hi_d].map(|v| Int::from_limbs_le(v));
+        let (q_lo, r_lo) = n_lo.divmod_floor(&d_lo).ok_or(DIV_ZERO)?;
+        let (q_hi, r_hi) = n_hi.divmod_floor(&d_hi).ok_or(DIV_ZERO)?;
         if q_lo != q_hi {
             break;
         }
-        if need_mat {
-            let step = [Int::ZERO, Int::ONE, Int::ONE, -&q_lo];
-            acc = Some(merge_cf_mat(acc, step)?);
+        if let Some(acc) = &mut acc {
+            acc.mul_quotient(&q_lo)?;
         }
         out.push(q_lo);
         if r_lo.is_zero() || r_hi.is_zero() {
             break;
         }
-        (lo_n, lo_d, hi_n, hi_d) = (hi_d, r_hi, lo_d, r_lo);
+        (lo_n, lo_d, hi_n, hi_d) = (
+            hi_d,
+            r_hi.magnitude_limbs().to_vec(),
+            lo_d,
+            r_lo.magnitude_limbs().to_vec(),
+        );
     }
-    Ok(acc)
+    let k = out.len() - start;
+    Ok(acc.filter(|_| k > 0).map(|acc| acc.inverse(k)))
+}
+
+/// The remainders of an endpoint `(n, d)`, non-negative, after `k` quotients of the
+/// continuant `c = [p_k, p_(k-1), q_k, q_(k-1)]`: `(q_(k-1) n - p_(k-1) d, p_k d - q_k n)`
+/// for even `k`, and `(p_(k-1) d - q_(k-1) n, q_k n - p_k d)` for odd `k`. `mat2_apply` of
+/// `ceexp_asm` takes them in one pass, as the inverse of `[[p_k, p_(k-1)], [q_k,
+/// q_(k-1)]]` for even `k` and, with `n` and `d` exchanged, of `[[q_k, q_(k-1)], [p_k,
+/// p_(k-1)]]` for odd `k`, both of determinant 1.
+fn remainders(n: &mut Vec<u64>, d: &mut Vec<u64>, c: [u64; 4], odd: bool) {
+    let len = n.len().max(d.len());
+    n.resize(len, 0);
+    d.resize(len, 0);
+    let [p, p1, q, q1] = c;
+    if odd {
+        let top = ceexp_asm::scalar::mat2_apply(d, n, [q, q1, p, p1]);
+        debug_assert_eq!(top, (0, 0));
+        core::mem::swap(n, d);
+    } else {
+        let top = ceexp_asm::scalar::mat2_apply(n, d, [p, p1, q, q1]);
+        debug_assert_eq!(top, (0, 0));
+    }
+    trim(n);
+    trim(d);
+}
+
+/// The continuant `K = Q(q_1) ... Q(q_k) = [[p_k, p_(k-1)], [q_k, q_(k-1)]]` of the
+/// quotients that a leaf appends, `Q(q) = [[q, 1], [1, 0]]`: non-negative, of
+/// determinant `(-1)^k`, and the inverse of the product `M(q_k) ... M(q_1)` of the step
+/// matrices, since `M(q) = Q(q)^-1`. Each entry has `size` limbs, the top ones possibly
+/// zero.
+struct Continuant {
+    m: [Vec<u64>; 4],
+    size: usize,
+    spare: Vec<u64>,
+}
+
+impl Continuant {
+    fn identity() -> Continuant {
+        Continuant {
+            m: [vec![1], vec![0], vec![0], vec![1]],
+            size: 1,
+            spare: Vec::new(),
+        }
+    }
+
+    /// `self = self S` for `S = [s00, s01, s10, s11]` of single limbs: each row `(x, y)`
+    /// becomes `(x s00 + y s10, x s01 + y s11)`, in one pass of `mul_1` and `addmul_1` of
+    /// `ceexp_asm` per entry, as the matrices of the gcd do.
+    fn mul_words(&mut self, s: [u64; 4]) {
+        let n = self.size;
+        let [s00, s01, s10, s11] = s;
+        self.spare.clear();
+        self.spare.resize(n + 2, 0);
+        for row in [0, 2] {
+            let (left, right) = self.m.split_at_mut(row + 1);
+            let (x, y) = (&mut left[row], &mut right[0]);
+            x.resize(n + 2, 0);
+            y.resize(n + 2, 0);
+            // Each sum of two products of `n + 1` limbs takes `n + 2`.
+            let c = ceexp_asm::mul_1(&mut self.spare[..n], &x[..n], s00);
+            let (top, over) =
+                c.overflowing_add(ceexp_asm::addmul_1(&mut self.spare[..n], &y[..n], s10));
+            (self.spare[n], self.spare[n + 1]) = (top, u64::from(over));
+            let c = ceexp_asm::mul_1_in(&mut y[..n], s11);
+            let (top, over) = c.overflowing_add(ceexp_asm::addmul_1(&mut y[..n], &x[..n], s01));
+            (y[n], y[n + 1]) = (top, u64::from(over));
+            core::mem::swap(x, &mut self.spare);
+        }
+        self.trim();
+    }
+
+    /// `self = self Q(q)`: each row `(x, y)` becomes `(x q + y, x)`.
+    fn mul_quotient(&mut self, q: &Int) -> Res<()> {
+        if let [w] = q.magnitude_limbs() {
+            self.mul_words([*w, 1, 1, 0]);
+            return Ok(());
+        }
+        for row in [0, 2] {
+            let x = Int::from_limbs_le(&self.m[row]);
+            let y = Int::from_limbs_le(&self.m[row + 1]);
+            self.m[row] = (&mul(&x, q)? + &y).magnitude_limbs().to_vec();
+            self.m[row + 1] = x.magnitude_limbs().to_vec();
+        }
+        self.trim();
+        Ok(())
+    }
+
+    /// Takes the zero top limbs that all entries share away from `size`.
+    fn trim(&mut self) {
+        let size = self
+            .m
+            .iter()
+            .map(|e| significant(e))
+            .max()
+            .unwrap_or(0)
+            .max(1);
+        for e in &mut self.m {
+            e.resize(size, 0);
+        }
+        self.size = size;
+    }
+
+    /// The product of the step matrices of the `k` quotients, `K^-1`: `[[q_(k-1),
+    /// -p_(k-1)], [-q_k, p_k]]` for even `k`, and its negation for odd `k`.
+    fn inverse(&self, k: usize) -> Matrix {
+        let [p, p1, q, q1] = [0, 1, 2, 3].map(|i| Int::from_limbs_le(&self.m[i]));
+        if k % 2 == 0 {
+            [q1, -&p1, -&q, p]
+        } else {
+            [-&q1, p1, q, -&p]
+        }
+    }
+}
+
+/// The number of limbs of `v` without its zero top limbs.
+fn significant(v: &[u64]) -> usize {
+    v.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1)
+}
+
+/// Drops the zero top limbs of `v`.
+fn trim(v: &mut Vec<u64>) {
+    v.truncate(significant(v));
+}
+
+/// The bit length of the natural number of limbs `v`, which has no zero top limb.
+fn bit_len(v: &[u64]) -> u64 {
+    v.last().map_or(0, |&top| {
+        64 * (v.len() as u64 - 1) + u64::from(64 - top.leading_zeros())
+    })
+}
+
+/// `floor(v / 2^s)` for the natural number of limbs `v`, when it is below `2^64`.
+fn floor_word(v: &[u64], s: u64) -> u64 {
+    let (i, o) = ((s / 64) as usize, s % 64);
+    let low = v.get(i).map_or(0, |&x| x >> o);
+    let high = match o {
+        0 => 0,
+        _ => v.get(i + 1).map_or(0, |&x| x << (64 - o)),
+    };
+    low | high
+}
+
+/// `ceil(v / 2^s)` for the natural number of limbs `v`, when it is below `2^64`.
+fn ceil_word(v: &[u64], s: u64) -> u64 {
+    let (i, o) = ((s / 64) as usize, s % 64);
+    let below =
+        v.iter().take(i).any(|&x| x != 0) || v.get(i).is_some_and(|&x| x & ((1u64 << o) - 1) != 0);
+    floor_word(v, s) + u64::from(below)
 }
 
 /// Recursive 2x2 half-GCD certification, as `_certify_rec_cf_map`.
@@ -1015,6 +1190,154 @@ mod tests {
             out.push(g);
         }
         out
+    }
+
+    // The leaves as they ran on `Int` up to #339, verbatim but for the name: the oracle of
+    // the leaves on limbs.
+    fn cf_iterate_ints(
+        mut lo_n: Int,
+        mut lo_d: Int,
+        mut hi_n: Int,
+        mut hi_d: Int,
+        out: &mut Vec<Int>,
+        max_terms: Option<usize>,
+        need_mat: bool,
+    ) -> Res<Option<Matrix>> {
+        let mut acc: Option<Matrix> = None;
+        while lo_d.is_positive() && hi_d.is_positive() && has_room(out, max_terms) {
+            let n0 = out.len();
+            let top = lo_n
+                .bit_length()
+                .max(lo_d.bit_length())
+                .max(hi_n.bit_length())
+                .max(hi_d.bit_length());
+            let s = top.saturating_sub(WORD_BITS);
+            let (a_lo, b_lo, a_hi, b_hi) = if s > 0 {
+                (
+                    word(&lo_n.shr_floor(s)),
+                    word(&lo_d.shr_floor(s)) + 1,
+                    word(&hi_n.shr_ceil(s)),
+                    word(&hi_d.shr_floor(s)),
+                )
+            } else {
+                (word(&lo_n), word(&lo_d), word(&hi_n), word(&hi_d))
+            };
+            let det = i128::from(a_lo) * i128::from(b_hi) - i128::from(a_hi) * i128::from(b_lo);
+            if b_hi > 0 && det < 0 {
+                let limit = max_terms.map_or(usize::MAX, |m| m - n0);
+                let u = cf_word_batch(a_lo, b_lo, a_hi, b_hi, limit, out);
+                let k = out.len() - n0;
+                if k > 0 {
+                    let u = u.map(Int::from);
+                    let (new_lo_n, new_lo_d) = apply_mat(&u, &lo_n, &lo_d)?;
+                    let (new_hi_n, new_hi_d) = apply_mat(&u, &hi_n, &hi_d)?;
+                    if k % 2 == 1 {
+                        (lo_n, lo_d, hi_n, hi_d) = (new_hi_n, new_hi_d, new_lo_n, new_lo_d);
+                    } else {
+                        (lo_n, lo_d, hi_n, hi_d) = (new_lo_n, new_lo_d, new_hi_n, new_hi_d);
+                    }
+                    if need_mat {
+                        acc = Some(merge_cf_mat(acc, u)?);
+                    }
+                    continue;
+                }
+            }
+            let (q_lo, r_lo) = lo_n.divmod_floor(&lo_d).ok_or(DIV_ZERO)?;
+            let (q_hi, r_hi) = hi_n.divmod_floor(&hi_d).ok_or(DIV_ZERO)?;
+            if q_lo != q_hi {
+                break;
+            }
+            if need_mat {
+                let step = [Int::ZERO, Int::ONE, Int::ONE, -&q_lo];
+                acc = Some(merge_cf_mat(acc, step)?);
+            }
+            out.push(q_lo);
+            if r_lo.is_zero() || r_hi.is_zero() {
+                break;
+            }
+            (lo_n, lo_d, hi_n, hi_d) = (hi_d, r_hi, lo_d, r_lo);
+        }
+        Ok(acc)
+    }
+
+    /// `lo_n / lo_d <= hi_n / hi_d`, by exchanging the endpoints if needed.
+    fn ordered(lo: (Int, Int), hi: (Int, Int)) -> (Int, Int, Int, Int) {
+        if Int::cmp_products(&lo.0, &hi.1, &hi.0, &lo.1).is_gt() {
+            (hi.0, hi.1, lo.0, lo.1)
+        } else {
+            (lo.0, lo.1, hi.0, hi.1)
+        }
+    }
+
+    #[test]
+    fn leaves_on_limbs_match_the_int_version() {
+        let mut rng = Rng(0x0dd5_eed5_1234_5678);
+        let mut cases = Vec::new();
+        for &bits in &[
+            1u64, 5, 30, 61, 62, 63, 64, 65, 126, 127, 128, 129, 200, 700, 3_000,
+        ] {
+            for _ in 0..10 {
+                // Endpoints with their own denominators.
+                let b1 = 1 + rng.below(bits + 8);
+                let (n1, d1) = (rng.bits(b1), rng.bits(bits));
+                let b2 = 1 + rng.below(bits + 8);
+                let (n2, d2) = (rng.bits(b2), rng.bits(bits));
+                cases.push(ordered((n1, d1), (n2, d2)));
+                // Close endpoints, with a long shared prefix: n / d and (n k + 1) / (d k).
+                let (n, d) = (rng.bits(bits + 2), rng.bits(bits));
+                let bk = 1 + rng.below(bits);
+                let k = rng.bits(bk);
+                let hi = (&mul(&n, &k).unwrap() + &Int::ONE, mul(&d, &k).unwrap());
+                cases.push(ordered((n.clone(), d.clone()), hi));
+                // Equal endpoints: the whole expansion of a rational.
+                cases.push((n.clone(), d.clone(), n.clone(), d.clone()));
+                // A zero numerator, and a first quotient of more than one limb.
+                cases.push(ordered((Int::ZERO, d.clone()), (Int::ONE, d.clone())));
+                let big = rng.bits(64 + bits);
+                let lo = &mul(&big, &d).unwrap()
+                    + &{
+                        let br = 1 + rng.below(bits);
+                        rng.bits(br).min(&d - &Int::ONE)
+                    };
+                cases.push(ordered(
+                    (lo.clone(), d.clone()),
+                    (&lo + &Int::ONE, d.clone()),
+                ));
+            }
+        }
+        for (lo_n, lo_d, hi_n, hi_d) in cases {
+            for cap in [None, Some(1), Some(2), Some(3), Some(57)] {
+                for need_mat in [false, true] {
+                    let mut got = Vec::new();
+                    let got_mat = cf_iterate(
+                        lo_n.clone(),
+                        lo_d.clone(),
+                        hi_n.clone(),
+                        hi_d.clone(),
+                        &mut got,
+                        cap,
+                        need_mat,
+                    )
+                    .unwrap();
+                    let mut want = Vec::new();
+                    let want_mat = cf_iterate_ints(
+                        lo_n.clone(),
+                        lo_d.clone(),
+                        hi_n.clone(),
+                        hi_d.clone(),
+                        &mut want,
+                        cap,
+                        need_mat,
+                    )
+                    .unwrap();
+                    assert_eq!(got, want, "{lo_n} / {lo_d}, {hi_n} / {hi_d}, {cap:?}");
+                    assert_eq!(
+                        got_mat, want_mat,
+                        "{lo_n} / {lo_d}, {hi_n} / {hi_d}, {cap:?}"
+                    );
+                }
+            }
+        }
     }
 
     const CAPS: [Option<usize>; 4] = [None, Some(1), Some(3), Some(57)];

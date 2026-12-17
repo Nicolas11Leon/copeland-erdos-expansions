@@ -256,6 +256,14 @@ impl Int {
         Int(Integer::from_limbs_le(limbs))
     }
 
+    /// The little-endian 64-bit limbs of `|self|`, without trailing zero limbs: none for
+    /// zero. For the loops that keep their numbers as limbs, as the leaves of the
+    /// continued-fraction certifier do.
+    #[inline]
+    pub(crate) fn magnitude_limbs(&self) -> &[u64] {
+        self.0.limbs()
+    }
+
     /// The value as `i64`, when it fits.
     #[inline]
     pub fn to_i64(&self) -> Option<i64> {
