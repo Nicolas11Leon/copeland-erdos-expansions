@@ -361,6 +361,31 @@ impl Prime {
         }
     }
 
+    /// The points of [`join`]: `x1 = (x1 y2 + x2 y1) 2^-64` and `y1 = y1 y2 k 2^-64`, below
+    /// `p`, for values below `4p`, where `x1` and `x2` carry the scale `k` of factor `ks`
+    /// already. The numerator takes one reduction for its two products: below `p` each,
+    /// their sum is below `2 p^2 < p 2^64`.
+    fn pointwise_join(
+        &self,
+        x1: &mut [u64],
+        y1: &mut [u64],
+        x2: &[u64],
+        y2: &[u64],
+        k: u64,
+        ks: u64,
+    ) {
+        for ((a1, b1), (&a2, &b2)) in x1.iter_mut().zip(y1.iter_mut()).zip(x2.iter().zip(y2)) {
+            let full = |x: u64| self.reduce(self.reduce_twice(x));
+            let sum = u128::from(full(*a1)) * u128::from(full(b2))
+                + u128::from(full(a2)) * u128::from(full(*b1));
+            *a1 = self.redc(sum);
+            *b1 = self.mont_mul(
+                self.reduce_twice(*b1),
+                self.mul_shoup(self.reduce_twice(b2), k, ks),
+            );
+        }
+    }
+
     /// `a = a^2 k 2^-64`, point by point, below `p`, for values below `4p` and a root `k`
     /// of factor `ks`: the scale of [`Prime::scale`], which a square cannot take in its
     /// loads.
@@ -451,15 +476,21 @@ pub(super) fn sqr_scratch_len(n: usize) -> usize {
     6 * transform_len(2 * n)
 }
 
-/// Runs the work of the three primes: on threads of the pool from [`PARALLEL_LEN`] points
-/// on, when the `parallel` feature is on, and one after the other otherwise.
-fn for_each_prime<A, B, C>(n: usize, a: A, b: B, c: C)
+/// The scratch, in limbs, of [`join`] for a numerator of `len` limbs: `15N`, for transforms
+/// of `N` points.
+pub(super) fn join_scratch_len(len: usize) -> usize {
+    15 * transform_len(len)
+}
+
+/// Runs the work of the three primes: on threads of the pool when `parallel` and the
+/// `parallel` feature is on, and one after the other otherwise.
+fn for_each_prime<A, B, C>(parallel: bool, a: A, b: B, c: C)
 where
     A: FnOnce() + Send,
     B: FnOnce() + Send,
     C: FnOnce() + Send,
 {
-    if n >= PARALLEL_LEN {
+    if parallel {
         threads::join(a, || threads::join(b, c));
     } else {
         a();
@@ -488,7 +519,7 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
         prime.backward(fa, table);
     };
     for_each_prime(
-        n,
+        n >= PARALLEL_LEN,
         || transform(&PRIMES[0], &mut *room1),
         || transform(&PRIMES[1], &mut *room2),
         || transform(&PRIMES[2], &mut *room3),
@@ -498,6 +529,81 @@ pub(super) fn mul(rp: &mut [u64], ap: &[u64], bp: &[u64], scratch: &mut [u64]) {
     let (high, residues2) = room2.split_at_mut(n);
     let residues = [&residues1[..n], &residues2[..n], &room3[n..2 * n]];
     garner(rp, residues, middle, high);
+}
+
+/// `num = n1 d2 + n2 d1` and `den = d1 d2`, the sum of the fractions `n1 / d1` and
+/// `n2 / d2` unreduced, by transforms that the three products share: each operand is
+/// transformed once, the numerator sums its two products point by point, and two
+/// backward transforms give both results, four forward and two backward per prime where
+/// three products take six and three.
+///
+/// The primes run on threads of the pool from [`PARALLEL_LEN`] points on, and below when
+/// `parallel`, as the product trees ask where the three products would run side by side.
+///
+/// The operands have at least one limb each, `den.len() == d1.len() + d2.len()`, and
+/// `num.len()` is one more than the longest of the three products, which the numerator
+/// may outgrow by one bit; `scratch` has at least [`join_scratch_len`]`(num.len())` limbs.
+/// The transforms have `N` points for a convolution of `num.len() - 1` coefficients, the
+/// last of them zero, so that Garner's method writes every limb of `num`; a coefficient
+/// of the numerator is below `2 min 2^128`, for the shorter operand of `min` limbs, far
+/// below the product of the primes.
+pub(super) fn join(
+    num: &mut [u64],
+    den: &mut [u64],
+    [n1, d1, n2, d2]: [&[u64]; 4],
+    scratch: &mut [u64],
+    parallel: bool,
+) {
+    debug_assert!([n1, d1, n2, d2].iter().all(|x| !x.is_empty()));
+    debug_assert!(den.len() == d1.len() + d2.len());
+    debug_assert!(
+        num.len()
+            == (n1.len() + d2.len())
+                .max(n2.len() + d1.len())
+                .max(den.len())
+                + 1
+    );
+    let n = transform_len(num.len());
+    let (room1, rest) = scratch.split_at_mut(5 * n);
+    let (room2, rest) = rest.split_at_mut(5 * n);
+    let room3 = &mut rest[..5 * n];
+    // In each room: the table, then the transforms of n1, d1, n2 and d2. The numerators
+    // carry the scale, which the denominator takes in its points.
+    let transform = |prime: &Prime, room: &mut [u64]| {
+        let (table, rest) = room.split_at_mut(n);
+        let (f_n1, rest) = rest.split_at_mut(n);
+        let (f_d1, rest) = rest.split_at_mut(n);
+        let (f_n2, f_d2) = rest.split_at_mut(n);
+        prime.roots(table);
+        let (k, ks) = prime.scale(n);
+        prime.load_forward(f_n1, n1, table, k, ks);
+        prime.load_forward(f_d1, d1, table, 1, prime.one);
+        prime.load_forward(f_n2, n2, table, k, ks);
+        prime.load_forward(f_d2, d2, table, 1, prime.one);
+        prime.pointwise_join(f_n1, f_d1, f_n2, f_d2, k, ks);
+        prime.backward(f_n1, table);
+        prime.backward(f_d1, table);
+    };
+    for_each_prime(
+        parallel || n >= PARALLEL_LEN,
+        || transform(&PRIMES[0], &mut *room1),
+        || transform(&PRIMES[1], &mut *room2),
+        || transform(&PRIMES[2], &mut *room3),
+    );
+    // The table and the transform of n2 of the first room are spent: the scratch of
+    // Garner's method, for one result and then the other.
+    let (middle, rest) = room1.split_at_mut(n);
+    let (num1, rest) = rest.split_at_mut(n);
+    let (den1, rest) = rest.split_at_mut(n);
+    let high = &mut rest[..n];
+    let [num2, den2, num3, den3] = [
+        &room2[n..2 * n],
+        &room2[2 * n..3 * n],
+        &room3[n..2 * n],
+        &room3[2 * n..3 * n],
+    ];
+    garner(num, [&*num1, num2, num3], middle, high);
+    garner(den, [&*den1, den2, den3], middle, high);
 }
 
 /// `rp = ap^2`, for `rp.len() == 2 ap.len()`, with at least [`sqr_scratch_len`] limbs of
@@ -517,7 +623,7 @@ pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
         prime.backward(fa, table);
     };
     for_each_prime(
-        n,
+        n >= PARALLEL_LEN,
         || transform(&PRIMES[0], &mut *room1),
         || transform(&PRIMES[1], &mut *room2),
         || transform(&PRIMES[2], &mut *room3),
@@ -918,6 +1024,94 @@ mod tests {
                 by_transforms(&ones, &top),
                 schoolbook(&ones, &top),
                 "{n} by top"
+            );
+        }
+    }
+
+    /// `(n1 d2 + n2 d1, d1 d2)` by [`join`], into results that start with garbage, with a
+    /// guard limb after the scratch.
+    fn joined(ops: [&[u64]; 4]) -> (Vec<u64>, Vec<u64>) {
+        let [n1, d1, n2, d2] = ops;
+        let den_len = d1.len() + d2.len();
+        let num_len = (n1.len() + d2.len()).max(n2.len() + d1.len()).max(den_len) + 1;
+        let (mut num, mut den) = (vec![0x5a5a; num_len], vec![0xa5a5; den_len]);
+        let len = join_scratch_len(num_len);
+        let mut scratch = vec![0xbeef; len + 1];
+        join(&mut num, &mut den, ops, &mut scratch[..len], false);
+        assert_eq!(scratch[len], 0xbeef, "a write past the scratch");
+        (num, den)
+    }
+
+    /// The same by rows: the two products of the numerator summed, and the third.
+    fn joined_by_rows([n1, d1, n2, d2]: [&[u64]; 4]) -> (Vec<u64>, Vec<u64>) {
+        let den = schoolbook(d1, d2);
+        let num_len = (n1.len() + d2.len())
+            .max(n2.len() + d1.len())
+            .max(den.len())
+            + 1;
+        let mut num = vec![0; num_len];
+        for product in [schoolbook(n1, d2), schoolbook(n2, d1)] {
+            let mut carry = 0u128;
+            for (i, limb) in num.iter_mut().enumerate() {
+                let sum =
+                    u128::from(*limb) + u128::from(product.get(i).copied().unwrap_or(0)) + carry;
+                *limb = sum as u64;
+                carry = sum >> 64;
+            }
+            assert_eq!(carry, 0);
+        }
+        (num, den)
+    }
+
+    #[test]
+    fn joins_match_the_products_by_rows() {
+        // Every operand longest in turn, the numerator past the denominator and short of
+        // it, and lengths across the leaves (1,024 points), the threads (8,192 points) and
+        // the edge where the numerator fills its transform: 4,096 + 4,096 + 1 limbs take
+        // 8,192 points for 8,192 coefficients, the last of them zero.
+        let mut rng = SplitMix64(0x2993);
+        let shapes: &[[usize; 4]] = if cfg!(miri) {
+            &[[1, 1, 1, 1], [5, 4, 3, 6], [2, 10, 3, 12], [20, 17, 9, 30]]
+        } else {
+            &[
+                [1, 1, 1, 1],
+                [5, 4, 3, 6],
+                [2, 10, 3, 12],
+                [10, 3, 2, 8],
+                [20, 17, 9, 30],
+                [40, 40, 40, 40],
+                [520, 520, 519, 521],
+                [1_500, 1_501, 1_499, 1_500],
+                [3_000, 2_990, 3_001, 2_999],
+                [4_096, 4_096, 4_096, 4_096],
+                [4_097, 4_095, 4_096, 4_096],
+            ]
+        };
+        for &[a, b, c, d] in shapes {
+            let ops = [rng.limbs(a), rng.limbs(b), rng.limbs(c), rng.limbs(d)];
+            let ops = [&ops[0][..], &ops[1], &ops[2], &ops[3]];
+            assert_eq!(joined(ops), joined_by_rows(ops), "{a}, {b}, {c}, {d} limbs");
+        }
+        // All limbs 2^64 - 1: the top coefficient of the numerator is 2 (2^64 - 1)^2, of
+        // three limbs, and the numerator carries into its last limb.
+        let lengths: &[usize] = if cfg!(miri) {
+            &[1, 2, 7]
+        } else {
+            &[1, 2, 7, 64, 255, 256, 257, 2_048, 4_096]
+        };
+        for &n in lengths {
+            let ones = vec![u64::MAX; n];
+            let ops = [&ones[..], &ones, &ones, &ones];
+            let (num, den) = joined(ops);
+            assert_eq!(
+                (&num, &den),
+                (&joined_by_rows(ops).0, &joined_by_rows(ops).1),
+                "{n} ones"
+            );
+            assert_ne!(
+                num[num.len() - 1],
+                0,
+                "{n} ones: the numerator fills its limbs"
             );
         }
     }

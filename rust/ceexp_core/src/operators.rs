@@ -8,7 +8,7 @@
 use crate::KernelError;
 use crate::residue::{gcd, is_prime_u64};
 use crate::sieve::{DEFAULT_SEGMENT, Primes};
-use crate::threads::map_batch;
+use crate::threads::{fill_chunks, map_batch};
 
 type Res<T> = Result<T, KernelError>;
 
@@ -152,21 +152,8 @@ pub fn power_residue(n: u64, base: u64) -> Res<u64> {
     if n == 0 {
         return Err(N_BELOW_ONE);
     }
-    if n == 1 {
-        return Ok(0);
-    }
-    if n == 2 {
-        // Fermat's little theorem: base^2 = base mod 2.
-        return Ok(base & 1);
-    }
-    if n == 3 {
-        // Fermat's little theorem again, base^3 = base mod 3: the remainder by the
-        // constant 3 is a product, with no division instruction.
-        return Ok(base % 3);
-    }
     if n < POW_SMALL_END {
-        let b = if base < n { base } else { base % n };
-        return Ok(if b <= 1 { b } else { small_pow(b, n, n) });
+        return Ok(small_residue(n, base));
     }
     let v = n.trailing_zeros();
     let m = n >> v;
@@ -212,6 +199,24 @@ pub fn power_residue(n: u64, base: u64) -> Res<u64> {
     Ok(high + m * t)
 }
 
+/// `base^n mod n` for `1 <= n <` [`POW_SMALL_END`], the paths of [`power_residue`] below
+/// Montgomery's.
+fn small_residue(n: u64, base: u64) -> u64 {
+    debug_assert!((1..POW_SMALL_END).contains(&n));
+    match n {
+        1 => 0,
+        // Fermat's little theorem: base^2 = base mod 2.
+        2 => base & 1,
+        // Fermat's little theorem again, base^3 = base mod 3: the remainder by the
+        // constant 3 is a product, with no division instruction.
+        3 => base % 3,
+        _ => {
+            let b = if base < n { base } else { base % n };
+            if b <= 1 { b } else { small_pow(b, n, n) }
+        }
+    }
+}
+
 /// `b^e mod n` for `2 <= n < 2^16` and `b < n`, by right-to-left square-and-multiply.
 /// Each product is below `2^32`, and its remainder is Lemire's: with
 /// `M = ceil(2^64 / n)`, any `x < 2^32` has `x mod n = ((M x mod 2^64) n) >> 64`, two
@@ -233,9 +238,79 @@ fn small_pow(b: u64, mut e: u64, n: u64) -> u64 {
     result
 }
 
+/// The elements of [`power_residue_batch`] per call of `ceexp_asm::powmod_batch`, and per
+/// task of the pool.
+const RESIDUE_CHUNK: usize = 256;
+
 /// `power_residue(n, base)` for every `n` of `ns`, in order.
+///
+/// The moduli from [`POW_SMALL_END`] on take their powers together. An odd one, or the
+/// odd part of an even one, goes to `ceexp_asm::powmod_batch`, by chunks of
+/// [`RESIDUE_CHUNK`], whose versions compute several powers at a time; an even one then
+/// joins its two residues by the Chinese remainder theorem, as in [`power_residue`]. The
+/// other moduli take the paths of [`power_residue`]. The chunks run on the thread pool
+/// from `PARALLEL_MIN` elements.
 pub fn power_residue_batch(ns: &[u64], base: u64) -> Res<Vec<u64>> {
-    map_batch(ns, |n| power_residue(n, base))
+    if ns.contains(&0) {
+        return Err(N_BELOW_ONE);
+    }
+    let mut out = Vec::new();
+    out.try_reserve_exact(ns.len())
+        .map_err(|_| KernelError::Alloc)?;
+    out.resize(ns.len(), 0);
+    fill_chunks(&mut out, RESIDUE_CHUNK, |k, part| {
+        let start = k * RESIDUE_CHUNK;
+        residues_into(&ns[start..start + part.len()], base, part);
+    });
+    Ok(out)
+}
+
+/// The power residues of `ns`, at most [`RESIDUE_CHUNK`] moduli of at least 1, into `out`,
+/// of the same length.
+fn residues_into(ns: &[u64], base: u64, out: &mut [u64]) {
+    debug_assert!(ns.len() == out.len() && ns.len() <= RESIDUE_CHUNK);
+    // The lanes of `powmod_batch`: the place of each modulus in `ns`, its odd part and
+    // the exponent, the modulus itself.
+    let mut at = [0usize; RESIDUE_CHUNK];
+    let mut moduli = [0u64; RESIDUE_CHUNK];
+    let mut exps = [0u64; RESIDUE_CHUNK];
+    let mut lanes = 0;
+    for (i, (&n, slot)) in ns.iter().zip(out.iter_mut()).enumerate() {
+        if n < POW_SMALL_END {
+            *slot = small_residue(n, base);
+            continue;
+        }
+        let m = n >> n.trailing_zeros();
+        if m == 1 {
+            // n = 2^v: base^n mod 2^v needs only the parity of base, as in power_residue.
+            *slot = base & 1;
+            continue;
+        }
+        at[lanes] = i;
+        moduli[lanes] = m;
+        exps[lanes] = n;
+        lanes += 1;
+    }
+    let mut highs = [0u64; RESIDUE_CHUNK];
+    ceexp_asm::powmod_batch(&mut highs[..lanes], base, &exps[..lanes], &moduli[..lanes]);
+    for ((&i, &m), &high) in at[..lanes]
+        .iter()
+        .zip(&moduli[..lanes])
+        .zip(&highs[..lanes])
+    {
+        let v = ns[i].trailing_zeros();
+        out[i] = if v == 0 {
+            high
+        } else {
+            // x = high + m t with t = (low - high) m^(-1) mod 2^v, as in power_residue.
+            let mask = (1u64 << v) - 1;
+            let t = (base & 1)
+                .wrapping_sub(high)
+                .wrapping_mul(inverse_mod_2_64(m))
+                & mask;
+            high + m * t
+        };
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1027,6 +1102,54 @@ mod tests {
         }
         assert_eq!(power_residue(1, 7).unwrap(), 0);
         assert!(power_residue(0, 2).is_err());
+    }
+
+    /// The batch path against the oracle: moduli on both sides of `POW_SMALL_END` and of
+    /// `2^52`, where the IFMA lanes end; powers of 2 times odd parts from 1 to `2^52 - 1`,
+    /// whose Montgomery modulus may be 3; moduli up to `u64::MAX`; over batches of a few
+    /// chunks, and bases below, at and above the moduli.
+    #[test]
+    fn batches_match_the_oracle_on_every_path() {
+        let mut ns: Vec<u64> = Vec::new();
+        for v in 0..64 {
+            for m in [1u64, 3, 5, 7, 65_537, (1 << 52) - 1] {
+                let n = m << v;
+                if n >> v == m {
+                    ns.push(n);
+                }
+            }
+        }
+        ns.extend(POW_SMALL_END - 40..POW_SMALL_END + 40);
+        ns.extend((1u64 << 52) - 40..(1 << 52) + 40);
+        ns.extend(u64::MAX - 80..=u64::MAX);
+        ns.extend(1..40);
+        ns.extend(samples(700));
+        // Whole chunks of large moduli, odd and even, every one a lane of `powmod_batch`:
+        // the groups of its vector versions, and lanes past the last of them.
+        ns.extend((1u64 << 40) + 1..=(1 << 40) + 600);
+        assert!(ns.len() > 3 * RESIDUE_CHUNK);
+        for base in [0, 1, 2, 3, 10, 65_535, 1 << 52, u64::MAX - 1, u64::MAX] {
+            let residues = power_residue_batch(&ns, base).unwrap();
+            for (&n, &r) in ns.iter().zip(&residues) {
+                assert_eq!(r, pow_oracle(n, base), "{base}^{n} mod {n}");
+            }
+        }
+        for n in [
+            65_537,
+            (1 << 40) + 1,
+            (1 << 52) - 1,
+            (1 << 52) + 1,
+            u64::MAX - 1,
+            u64::MAX,
+        ] {
+            for base in [n - 1, n, n.wrapping_add(1)] {
+                let residues = power_residue_batch(&[n; 9], base).unwrap();
+                assert!(
+                    residues.iter().all(|&r| r == pow_oracle(n, base)),
+                    "{base}^{n} mod {n}"
+                );
+            }
+        }
     }
 
     #[test]

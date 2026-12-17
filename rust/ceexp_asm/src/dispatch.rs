@@ -29,9 +29,9 @@ pub enum Level {
     Baseline,
     /// x86_64 with BMI2 and ADX (`mulx`, `adcx`, `adox`).
     Adx,
-    /// x86_64 with BMI2, ADX and AVX2.
+    /// x86_64 with BMI2, ADX, AVX2 and FMA.
     Avx2,
-    /// x86_64 with BMI2, ADX, AVX2, and AVX-512 F, VL and IFMA.
+    /// x86_64 with BMI2, ADX, AVX2, FMA, and AVX-512 F, VL and IFMA.
     Avx512,
 }
 
@@ -74,6 +74,8 @@ pub enum Feature {
     Adx,
     /// x86_64 AVX2.
     Avx2,
+    /// x86_64 FMA (`vfmadd`, `vfmsub`, `vfnmadd`).
+    Fma,
     /// x86_64 AVX-512 Foundation.
     Avx512f,
     /// x86_64 AVX-512 vector length extensions.
@@ -88,10 +90,11 @@ pub enum Feature {
 
 impl Feature {
     /// Every feature.
-    pub const ALL: [Feature; 8] = [
+    pub const ALL: [Feature; 9] = [
         Feature::Bmi2,
         Feature::Adx,
         Feature::Avx2,
+        Feature::Fma,
         Feature::Avx512f,
         Feature::Avx512vl,
         Feature::Avx512ifma,
@@ -105,6 +108,7 @@ impl Feature {
             Feature::Bmi2 => "bmi2",
             Feature::Adx => "adx",
             Feature::Avx2 => "avx2",
+            Feature::Fma => "fma",
             Feature::Avx512f => "avx512f",
             Feature::Avx512vl => "avx512vl",
             Feature::Avx512ifma => "avx512ifma",
@@ -158,7 +162,7 @@ impl Features {
         if cfg!(target_arch = "x86_64") {
             if !(self.has(Feature::Bmi2) && self.has(Feature::Adx)) {
                 Level::Baseline
-            } else if !self.has(Feature::Avx2) {
+            } else if !(self.has(Feature::Avx2) && self.has(Feature::Fma)) {
                 Level::Adx
             } else if self.has(Feature::Avx512f)
                 && self.has(Feature::Avx512vl)
@@ -190,6 +194,7 @@ fn detect() -> Features {
         Bmi2 = "bmi2",
         Adx = "adx",
         Avx2 = "avx2",
+        Fma = "fma",
         Avx512f = "avx512f",
         Avx512vl = "avx512vl",
         Avx512ifma = "avx512ifma",
@@ -392,6 +397,7 @@ kernel_type!(SquareFn = fn(&mut [u64], &[u64]));
 kernel_type!(ShiftFn = fn(&mut [u64], &[u64], u32) -> u64);
 kernel_type!(NttLevelFn = fn(&mut [u64], &[u64], usize, u64));
 kernel_type!(ChunksFn = fn(&mut [u64], &[u8]) -> bool);
+kernel_type!(PowmodFn = fn(&mut [u64], u64, &[u64], &[u64]));
 
 /// One kernel of a table: the version to run, and its name for [`Report::kernels`].
 #[derive(Clone, Copy)]
@@ -433,6 +439,7 @@ pub struct Kernels {
     ntt_forward_level: Slot<NttLevelFn>,
     ntt_backward_level: Slot<NttLevelFn>,
     decimal_chunks: Slot<ChunksFn>,
+    powmod_batch: Slot<PowmodFn>,
 }
 
 /// The table of `level`: the scalar mirror, with each kernel replaced by the fastest
@@ -463,6 +470,7 @@ const fn table(level: Level) -> Kernels {
         ntt_forward_level: scalar_slot(scalar::ntt_forward_level),
         ntt_backward_level: scalar_slot(scalar::ntt_backward_level),
         decimal_chunks: scalar_slot(scalar::decimal_chunks),
+        powmod_batch: scalar_slot(scalar::powmod_batch),
     };
     #[cfg(all(feature = "asm", target_arch = "x86_64"))]
     {
@@ -493,9 +501,14 @@ const fn table(level: Level) -> Kernels {
             k.sqr_basecase = slot(p::sqr_basecase_adx, "x86_64-adx");
             k.sqr_diag_addlsh1 = slot(p::sqr_diag_addlsh1_adx, "x86_64-adx");
         }
+        if level as u8 >= Level::Avx2 as u8 {
+            use crate::arch::x86_64::powmod_fma;
+            k.powmod_batch = slot(powmod_fma::powmod_batch_fma, "x86_64-fma");
+        }
         if level as u8 >= Level::Avx512 as u8 {
-            use crate::arch::x86_64::ifma;
+            use crate::arch::x86_64::{ifma, powmod};
             k.mul_basecase = slot(ifma::mul_basecase_ifma, "x86_64-ifma");
+            k.powmod_batch = slot(powmod::powmod_batch_ifma, "x86_64-ifma");
         }
         use crate::arch::x86_64::{division as d, shifts as s};
         if level as u8 >= Level::Baseline as u8 {
@@ -578,6 +591,7 @@ impl Kernels {
             ("ntt_forward_level", self.ntt_forward_level.version),
             ("ntt_backward_level", self.ntt_backward_level.version),
             ("decimal_chunks", self.decimal_chunks.version),
+            ("powmod_batch", self.powmod_batch.version),
         ]
     }
 
@@ -708,6 +722,13 @@ impl Kernels {
         scalar::check_chunks_len("decimal_chunks", values.len(), digits.len());
         call!(self.decimal_chunks, values, digits)
     }
+
+    /// [`scalar::powmod_batch`] with the version of this table.
+    #[inline]
+    pub fn powmod_batch(&self, out: &mut [u64], base: u64, exps: &[u64], moduli: &[u64]) {
+        scalar::check_powmod("powmod_batch", out.len(), exps.len(), moduli);
+        call!(self.powmod_batch, out, base, exps, moduli)
+    }
 }
 
 impl core::fmt::Debug for Kernels {
@@ -754,7 +775,7 @@ mod tests {
     #[test]
     fn the_levels_of_feature_sets() {
         let adx = Features::NONE.with(Feature::Bmi2).with(Feature::Adx);
-        let avx2 = adx.with(Feature::Avx2);
+        let avx2 = adx.with(Feature::Avx2).with(Feature::Fma);
         let avx512 = avx2
             .with(Feature::Avx512f)
             .with(Feature::Avx512vl)
@@ -767,6 +788,8 @@ mod tests {
                 Level::Baseline,
             ),
             (adx, Level::Adx),
+            // AVX2 without FMA stays at adx: the level avx2 takes both.
+            (adx.with(Feature::Avx2), Level::Adx),
             (avx2, Level::Avx2),
             (avx2.with(Feature::Avx512f), Level::Avx2),
             (avx512, Level::Avx512),
@@ -782,7 +805,7 @@ mod tests {
             };
             assert_eq!(features.max_level(), want, "{:?}", features.names());
         }
-        assert_eq!(avx512.with(Feature::Sha).names().len(), 7);
+        assert_eq!(avx512.with(Feature::Sha).names().len(), 8);
     }
 
     #[test]
@@ -844,7 +867,7 @@ mod tests {
         assert_eq!(report.max_level, max_level().name());
         assert_eq!(report.detected, detected().names());
         assert_eq!(report.kernels, kernels().versions());
-        assert_eq!(report.kernels.len(), 18);
+        assert_eq!(report.kernels.len(), 19);
     }
 
     #[test]
@@ -966,6 +989,24 @@ mod tests {
                         if let Some(byte) = digits.get_mut((k as usize) % (19 * n).max(1)) {
                             *byte = (k >> 8) as u8 | 0x80;
                         }
+                    }
+                    // `n` powers of `k`, or of 2, by the exponents `b`, modulo odd numbers made
+                    // from `a`: all below `2^52`, the lanes of IFMA, in one round of two, and
+                    // below `2^50` with the base 2, the lanes of FMA, in one of four.
+                    // Miri, which interprets each product, takes the short batches only.
+                    if !cfg!(miri) || n <= 4 {
+                        let shift = match k & 3 {
+                            1 => 14,
+                            3 => 0,
+                            _ => 12,
+                        };
+                        let moduli: Vec<u64> =
+                            a.iter().map(|&x| ((x >> shift) | 1).max(3)).collect();
+                        let base = if k & 2 == 0 { 2 } else { k };
+                        let (mut want, mut got) = (vec![0; n], vec![1; n]);
+                        scalar::powmod_batch(&mut want, base, &b, &moduli);
+                        table.powmod_batch(&mut got, base, &b, &moduli);
+                        assert_eq!(got, want, "powmod_batch, {n} moduli, {level:?}");
                     }
                 }
             }

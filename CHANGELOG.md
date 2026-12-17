@@ -428,7 +428,7 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - **Papers.** The ticket counts 16 suites of papers. `cross_validate_verifiers.py` runs 18 scripts: the 16 verifiers and the two JOSS scripts.
     - **`rust/ceexp_py`** had no third-party licence notice to remove: its wheels carry only its own `LICENSE`.
 
-### Telemetry hotspots (E4: #304)
+### Telemetry hotspots (E4: #304, #306)
 - **The Euler–Maclaurin kernel of `zeta` (#304):** `zeta::euler_maclaurin`, behind `ceexp.zeta_interval`, keeps the enclosures of 3.0.1 bit for bit. Cold, it runs 2.53 to 2.54 times as fast as in 3.0.1; the ticket aims at twice. Warm, with the Bernoulli table already filled, it runs 2.20 to 2.22 times as fast.
   - **Tangent numbers on `addmul_1`.** The recurrence of the tangent numbers, behind the Bernoulli table, adds a multiple of each entry of its column to the next, `x += c y`. That sum runs on `addmul_1` of `ceexp_asm`, through the new crate function `bigint::add_mul_limbs`, instead of a loop on `u128`.
   - **One division per interval.** The interval of each coefficient `B_{2j} / (2j)!`, and those of fractions, took `Decimals::div_int` twice, rounded down and then up. Both results come from the same quotient: `Decimals::div_int_bounds` computes it once and rounds it both ways.
@@ -466,6 +466,58 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
     - **Its points 2 and 3 came with #303.** Since `Int` runs on the engine, the decimal arithmetic of `decimal.rs` takes the engine's products and divisions for each size, with its cache of powers of 10 as before. The reduction of `B_{2j}` takes the engine's gcd and its exact division.
     - **No combined `x a + y b`.** Each step of the recurrence adds one multiple, `U(j, k) += c U(j, k - 1)`, so `addmul_1` is the whole kernel there.
     - **`mpmath`** is not installed here. The oracle above stands in for it, and CI runs the suites that use it.
+- **The modular thermometer and the power residues (#306):** `analyzers::modular_thermometer`, behind `analyze_modular_thermometer`, and `operators::power_residue_batch`, behind `power_residue_window` (`iter_modular_residue`, `extinction_mask`), keep their values bit for bit. Kernel time of the thermometer over `10^12 + 1 ..= 10^12 + 200,000` in base 2 on the i5-10300H: 0.301 to 0.317 s in 3.0.1 → 0.078 to 0.080 s (3.87 to 4.08×; the ticket aims at 0.09 s), and 1.24 to 1.33 times as fast as on #337. `power_residue_batch` over `10^12 + 1 ..= 10^12 + 500,000` takes 0.0037 to 0.0040 s instead of 0.070 to 0.075 s in 3.0.1 (15.5 to 17.1×).
+  - **Powers in batches: `ceexp_asm::powmod_batch`, a new kernel.** It computes `out[i] = (base mod n_i)^(e_i) mod n_i` for odd moduli `n_i ≥ 3`, with a table of versions like the limb kernels:
+    - **Scalar mirror.** Montgomery's powering with `R = 2^64`, on four moduli side by side. The base 2 goes one bit at a time, with a branch-free doubling in place of the product by the base. Any other base goes by windows of 3 bits: 58 products for exponents of 40 bits and 86 for 62, against 80 and 124 one bit at a time.
+    - **AVX2 and FMA, level `avx2`.** That level now also requires FMA, as x86-64-v3 does; a CPU that reports AVX2 without FMA runs at the level `adx`. The version takes 32 moduli below `2^50` side by side, using the floating-point unit as an exact multiplier of integers.
+      - Each bit of the exponent takes one product `a r mod n`, with `a = r f` and `f` either 1 or the residue `b` of the base. The lane needs `b n < 2^51`.
+      - `h = fl(a r)`, and `vfmsub` gives the exact error `l = a r − h`.
+      - The quotient `q` is `h · fl(1/n)`, rounded with the constant `1.5 · 2^52`.
+      - `a r − q n = fl(h − q n) + l` is exact and lies in `(−n, n)`; `n` is added where it is negative.
+      - The block sets MXCSR to round to nearest, with every exception masked, for its run, and restores the caller's at the end. It also converts between integers and doubles itself. Its results therefore do not depend on the caller's floating-point environment.
+      - On the i5-10300H, on one thread, it runs 5.0 to 8.3 times as fast as the scalar mirror.
+    - **AVX-512 IFMA, level `avx512`.** 8 moduli below `2^52`, Montgomery with `R = 2^52` on `vpmadd52luq` and `vpmadd52huq`. It was checked under Intel SDE (Ice Lake server, Sapphire Rapids), which does not model timing, so its speed is unmeasured.
+    - **NEON.** No version: there is no aarch64 machine here to time one, and a version enters the tables only when it is measured faster.
+    - **Fallback.** A group with a modulus out of range, and the last lanes, take the scalar mirror.
+  - **Residues on the kernel.** `power_residue_batch` sends the moduli from `2^16` on to `powmod_batch`, in chunks of 256, on the thread pool from 1,024 moduli as before. An even modulus `2^v m` goes as its odd part `m`, and the Chinese remainder theorem lifts the power back. Below `2^16`, the path of #312 stays.
+  - **Leaves of the exact sum on machine words.** The leaves of up to 8 pairs (`num ← num · n + den · r`, `den ← den · n`) run on stack arrays of words, `bigint::fraction_sum_words`, instead of on `Int`, and allocate nothing.
+  - **Joins that share their transforms.** A join `(n1 · d2 + n2 · d1, d1 · d2)` shares the transforms of its products when two conditions hold: the products would go by the number-theoretic transform, and its longest operand is less than twice as long as its shortest. It then transforms `n1`, `d1`, `n2` and `d2` once per prime, forms `n1 d2 + n2 d1` and `d1 d2` point by point, and transforms two results back: 6 transforms per prime instead of 9 (`ntt::join`). In a subtree of `SPLIT_MIN_PAIRS` pairs or more, where the three products ran on threads, the three primes now do.
+  - **Verification.**
+    - **Fingerprints.** The eight kernels of the telemetry print the fingerprints of 3.0.1.
+    - **New tests.**
+      - `ceexp_asm`: every version of `powmod_batch` against the scalar mirror, in the test of every table and in `tests/parity.rs`. That file draws any moduli, moduli below `2^52` (IFMA) and below `2^50` with small bases (FMA), and has groups of 8 and of 32 at the edges of each version.
+      - `the_product_is_exact_at_the_edges` checks the product of the FMA version, in the same IEEE operations of `f64`, against exact integers where `b n` is just below `2^51` and `n` just below `2^50`.
+      - `the_block_keeps_the_callers_mxcsr` runs that version under the four rounding modes, with flush to zero, and with the precision exception unmasked.
+      - `ceexp_core`: the leaves against `Int` (`fraction_sum_words_matches_int`); `ntt::join` against three products, at lengths of up to 4,097 limbs; `Int::fraction_join` against its three products; and `power_residue_batch` against an exact oracle on every path, now with whole chunks of large moduli.
+    - **Emulated CPUs.** Under Intel SDE 10.17 (Ice Lake server, Sapphire Rapids), the tests of `ceexp_asm` pass at the levels `avx512` (IFMA), `avx2` (FMA) and `adx`, and those of `ceexp_core` pass too.
+    - **Miri** passes on `ceexp_asm` without the feature `asm`, and on the CI's filters of `ceexp_core`, whose `bigint::ntt` and `bigint::raw` hold the tests of the joins.
+    - **Python and verifiers.**
+      - The Python suite passes with `CEEXP_BACKEND=rust`: 573 tests, with the seven suites of Hypothesis, which is not installed here, skipped.
+      - The 18 scripts of `scripts/cross_validate_verifiers.py` print the same output on `stdlib` and `rust`.
+  - **Planted faults.** 29 faults were planted, one at a time, and all 29 were caught:
+    - six in the scalar powering: a doubling left at the modulus or past it, a window digit that drops its low bit, a table of squares, the form of a base above `2^32` without `R^2`, four Newton steps for the inverse, and crossed lanes;
+    - three in the residues: the CRT with `-m^-1`, 1 for a power of two as a modulus, and the lanes past 200 of a chunk dropped;
+    - one in the leaves: the carry of their sum lost;
+    - five in the joins: the denominator's scale dropped, `n2 d2` taken for `n2 d1`, the numerator one limb short, `d1` and `d2` swapped, and the second product dropped;
+    - five in the IFMA version, under SDE: the wrong operand selected, a doubling not reduced, the carry of the low half lost, 1 as `2^52 - 1 mod n`, and lanes 4 to 7 reading the moduli of lanes 0 to 3;
+    - nine in the FMA version: the negative remainder not corrected, the error term `l` dropped, exponents shifted by two bits a step, the factor always 1, the caller's MXCSR not restored, its own not set, the base read from the moduli, zero exponents giving 0, and steps counted from the shortest exponent.
+
+    The dropped lanes of a chunk were caught first by the fingerprints alone; the test of `power_residue_batch` now covers whole chunks of large moduli and catches them.
+  - **Time on the i5-10300H.** The two harnesses of #304 each hold two copies of `ceexp_core`, the old one from `git archive`, and run them in one process, interleaved round by round. Each pair ran twice; a ratio is the median of the paired ratios, old / new.
+    - **Kernels of the telemetry.** The other six kernels tie with #337 at 0.97 to 1.02: their code is unchanged.
+
+      | Kernel | 3.0.1 / now | #337 (`84a6372`) / now |
+      | --- | --- | --- |
+      | `zeta_em_cold` | 2.40–2.45 | 0.98–0.99 |
+      | `zeta_em_warm` | 2.22 | 1.00–1.01 |
+      | `rad_batch` | 52.2–56.6 | 0.97–1.02 |
+      | `modular_thermometer` | 3.87–4.08 | 1.24–1.33 |
+      | `primes_up_to` | 3.94–4.20 | 0.99–1.01 |
+      | `pi_interval` | 3.06–3.09 | 1.00–1.02 |
+      | `certify_rec_cf` | 1.67–1.78 | 1.00 |
+      | `power_residue_batch` | 15.5–17.1 | 4.31–5.33 |
+    - **Other residues, against #337.** Batches of 500,000 moduli from `10^12` in bases 3 and 10 run 5.50 to 6.11 times as fast. The moduli 1 to 500,000, in base 2, run 3.64 to 3.85 times as fast. Batches of 2,000 moduli run 5.24 to 6.22 times as fast. Moduli above `2^62`, which the vector versions do not take, run 1.17 to 1.35 times as fast. With `CEEXP_ASM_MODE=adx`, as on a CPU without AVX2 or FMA, every case ran 1.13 to 2.05 times as fast as on #337, and the thermometer 1.19 to 1.22 times.
+    - **Exact sums, against #337.** From 1,000 to 50,000 pairs from `10^12`, and 2,000 to 10,000 near `2^63`, they run 1.04 to 1.30 times as fast.
 
 ## 3.0.1 (2026-12-14)
 

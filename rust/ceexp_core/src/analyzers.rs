@@ -6,7 +6,7 @@
 //! those of contract version 5.
 
 use crate::KernelError;
-use crate::bigint::Int;
+use crate::bigint::{FRACTION_WORDS_MAX, Int, fraction_sum_words};
 use crate::operators::power_residue_batch;
 use crate::threads::join;
 
@@ -15,6 +15,7 @@ type Res<T> = Result<T, KernelError>;
 /// Pairs summed one after the other, at the leaves of the product tree (contract
 /// version 10, Threads).
 const LEAF_PAIRS: usize = 8;
+const _: () = assert!(LEAF_PAIRS <= FRACTION_WORDS_MAX);
 
 /// Subtrees of at least this many pairs sum their two halves, and form the three
 /// products that join them, on two threads of the pool (contract version 10, Threads).
@@ -83,14 +84,7 @@ pub fn residue_sum(pairs: &[(u64, u64)]) -> Res<(Int, Int)> {
 
 fn sum_tree(pairs: &[(u64, u64)]) -> Res<(Int, Int)> {
     if pairs.len() <= LEAF_PAIRS {
-        let mut num = Int::ZERO;
-        let mut den = Int::ONE;
-        for &(r, n) in pairs {
-            let n = Int::from(n);
-            num = num.checked_mul(&n)? + den.checked_mul(&Int::from(r))?;
-            den = den.checked_mul(&n)?;
-        }
-        return Ok((num, den));
+        return Ok(fraction_sum_words(pairs));
     }
     let (left, right) = pairs.split_at(pairs.len() / 2);
     let parallel = pairs.len() >= SPLIT_MIN_PAIRS;
@@ -100,19 +94,9 @@ fn sum_tree(pairs: &[(u64, u64)]) -> Res<(Int, Int)> {
         (sum_tree(left), sum_tree(right))
     };
     let ((n1, d1), (n2, d2)) = (left?, right?);
-    // The three products are independent; the largest are those at the root.
-    let ((a, b), den) = if parallel {
-        join(
-            || join(|| n1.checked_mul(&d2), || n2.checked_mul(&d1)),
-            || d1.checked_mul(&d2),
-        )
-    } else {
-        (
-            (n1.checked_mul(&d2), n2.checked_mul(&d1)),
-            d1.checked_mul(&d2),
-        )
-    };
-    Ok((a? + b?, den?))
+    // The three products of the join are independent: they share their transforms, or run
+    // side by side in a subtree split on two threads.
+    Int::fraction_join([&n1, &d1, &n2, &d2], parallel)
 }
 
 #[cfg(test)]
