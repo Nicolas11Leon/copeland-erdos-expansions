@@ -1,8 +1,9 @@
 //! The arithmetic of `Int` on operands of up to 512 limbs, which reach the schoolbook,
 //! Karatsuba and Toom-3 products and the basecase and divide-and-conquer divisions,
 //! checked by identities and by residues modulo four primes computed without the engine;
-//! and every limb kernel of `ceexp_asm`, at each level that this CPU has, against the
-//! scalar mirror, with the level's buffers against guard pages.
+//! and every limb kernel of `ceexp_asm`, the butterflies of the transforms included, at
+//! each level that this CPU has, against the scalar mirror, with the level's buffers
+//! against guard pages.
 #![no_main]
 
 use ceexp_core::bigint::Int;
@@ -26,6 +27,7 @@ fuzz_target!(|data: &[u8]| {
     roots(&a);
     gcd(&a, &b);
     limb_kernels(&a, &b, small, flags & 4 == 4);
+    ntt_levels(&a, &b, small, flags & 8 == 8, flags & 4 == 4);
 });
 
 fn ring(a: &Int, b: &Int) {
@@ -311,4 +313,81 @@ fn limb_kernels(a: &Int, b: &Int, small: u64, at_end: bool) {
     let (eq, er) = a.abs().divmod_floor(&Int::from(d)).unwrap();
     assert_eq!(Int::from_limbs_le(&q), eq, "divrem_1 quotient against Int");
     assert_eq!(Int::from(r), er, "divrem_1 remainder against Int");
+}
+
+/// The moduli of the butterflies: the three primes of the transforms of `bigint::ntt`,
+/// other moduli `c 2^k + 1` with `k >= 32`, which the vector versions take, and moduli that
+/// they leave to the mirror (`k < 32`, 1 and 0).
+const NTT_MODULI: [u64; 10] = [
+    (27 << 56) + 1,
+    (69 << 55) + 1,
+    (177 << 54) + 1,
+    (1 << 32) + 1,
+    (1 << 63) + 1,
+    0xffff_ffff_0000_0001,
+    (3 << 31) + 1,
+    998_244_353,
+    1,
+    0,
+];
+
+/// The butterflies of the transforms at each level against the scalar mirror, with the
+/// level's buffers against guard pages: points from the limbs of `|a|`, and roots from
+/// those of `|b|`, cycled to whole blocks. Unless `raw`, the points lie below `4p` and the
+/// roots below `p`, with their factors of Shoup's, as in the transforms; with `raw`, the
+/// limbs come as they are, since the kernels are defined for any input. The modulus is one
+/// of [`NTT_MODULI`], or any limb.
+fn ntt_levels(a: &Int, b: &Int, small: u64, raw: bool, at_end: bool) {
+    let x = magnitude_limbs(a);
+    let y = magnitude_limbs(b);
+    let p = match (small >> 40) % 11 {
+        10 => small,
+        i => NTT_MODULI[i as usize],
+    };
+    // The vector versions take the halves that are multiples of 4; 1, 2 and 6 go to the
+    // mirror's code.
+    let half = [1, 2, 4, 6, 8, 12, 16, 32, 64, 256][((small >> 48) % 10) as usize];
+    let blocks = 1 + ((small >> 56) % 6) as usize;
+    let four_p = p.saturating_mul(4);
+    let points: Vec<u64> = (0..2 * half * blocks)
+        .map(|i| {
+            let v = x[i % x.len()];
+            if raw || four_p == 0 { v } else { v % four_p }
+        })
+        .collect();
+    let roots: Vec<u64> = (0..blocks)
+        .flat_map(|j| {
+            let (w, ws) = (y[2 * j % y.len()], y[(2 * j + 1) % y.len()]);
+            if raw || p == 0 {
+                [w, ws]
+            } else {
+                let w = w % p;
+                [w, ((u128::from(w) << 64) / u128::from(p)) as u64]
+            }
+        })
+        .collect();
+    let tables = tables();
+    let scalar = tables[0];
+    let mut forward = points.clone();
+    scalar.ntt_forward_level(&mut forward, &roots, half, p);
+    let mut backward = points.clone();
+    scalar.ntt_backward_level(&mut backward, &roots, half, p);
+    let groots = Guarded::new(&roots, at_end);
+    for table in &tables[1..] {
+        let level = table.level().name();
+        let mut got = Guarded::new(&points, at_end);
+        table.ntt_forward_level(&mut got, &groots, half, p);
+        assert_eq!(
+            got[..],
+            forward[..],
+            "ntt_forward_level {level}, p = {p:#x}, half {half}"
+        );
+        let mut got = Guarded::new(&points, at_end);
+        table.ntt_backward_level(&mut got, &groots, half, p);
+        assert_eq!(
+            got[..],
+            backward[..],
+            "ntt_backward_level {level}, p = {p:#x}, half {half}"
+        );
+    }
 }

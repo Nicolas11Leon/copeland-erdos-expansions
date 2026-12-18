@@ -146,6 +146,15 @@ struct Block {
     exp: [u64; LANES],
 }
 
+// The offsets at which the asm blocks below read the fields.
+const _: () = {
+    assert!(core::mem::offset_of!(Block, n) == 0);
+    assert!(core::mem::offset_of!(Block, inv) == 64);
+    assert!(core::mem::offset_of!(Block, one) == 128);
+    assert!(core::mem::offset_of!(Block, base) == 192);
+    assert!(core::mem::offset_of!(Block, exp) == 256);
+};
+
 impl Block {
     /// The block of the moduli `moduli`, each odd, at least 3 and below `R`, for the base
     /// `base` and the exponents `exps`, and its number of steps, the bits of the longest

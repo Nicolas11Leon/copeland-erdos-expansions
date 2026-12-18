@@ -1233,6 +1233,62 @@ With `ceexp-core`, every call is faster than under `v2.5.0` with the same arithm
 
 Without `ceexp-core`, no call of 3.0 peaks higher than under `v2.5.0`: after the imports, 3.0 holds 20.3 MiB and `v2.5.0` 23.0 MiB. `ceexp-core` adds 0.9 MiB to the imports. Compared with `v2.5.0`, the peak with `ceexp-core` falls by 12 to 17 MiB in the concatenation, the zero padding and the thermometer, and by 5 MiB in the semiprimes. It rises by 4.7 MiB in the certified expansions and the records of τ_2, and by 0.5 to 1.8 MiB in five other calls; it falls in the remaining five. Between two runs of the benchmark, the peak after the imports moved by up to 1.6 MiB, so smaller differences are noise.
 
+## Release 4.0 Against `v3.0.1`
+
+TODO (#309): `benchmarks/bench_release.py --baseline v3.0.1`, the public calls in fresh processes under both releases, each with and without `gmpy2` and `ceexp-core`, time and peak memory, every result with the same SHA-256 digest; the kernel time of `benchmarks/bench_v4_telemetry.py` against 3.0.1; and the gate of `benchmarks/engine_bench` against `dashu-int`. All figures: Intel Core i5-10300H.
+
+### Speed and Memory
+
+TODO: the tables of `benchmarks/results/`.
+
+### Thresholds of the Engine and Their Calibration (#309)
+
+The integer engine changes method at measured sizes: Karatsuba's method for products and
+squares, Toom-Cook in three parts, number-theoretic transforms, Burnikel and Ziegler's
+division, exact division by halves, the half-gcd and the gcd that uses it. A batch of
+`rad_batch` takes the sieve from a length and up to a spread of its values. Each of these
+thresholds can be overridden when `ceexp_core` is compiled, by a variable
+`CEEXP_TUNE_<NAME>` (`rust/ceexp_core/src/tune.rs`), within bounds that its tests cover; a
+value outside them stops the build. No build of the distributed packages sets one. The
+thresholds change the time, never a result: the unit tests of `ceexp_core`, whose sizes
+follow the thresholds, pass at the lowest value of each bound, with the ordered pairs as
+close as they may be, with the two thresholds of the gcd in either order, and with every
+threshold at its highest. Toom-3 stays above Karatsuba, a check at compile time. The test
+of the paths of the gcd counts them only with the distributed thresholds: its draws sit
+around the thresholds, and at a gcd threshold of 24 limbs they reach no long division in
+the half-gcd, though every gcd they draw comes out right.
+
+| Variable | Default | Bounds | Method from that size on |
+| :--- | ---: | :--- | :--- |
+| `CEEXP_TUNE_KARATSUBA_MUL` | TODO | 8 to 512 limbs | Karatsuba's product |
+| `CEEXP_TUNE_KARATSUBA_SQR` | TODO | 8 to 512 limbs | Karatsuba's square |
+| `CEEXP_TUNE_TOOM3_MUL` | TODO | 16 to 1,024 limbs, above Karatsuba's | Toom-3 product |
+| `CEEXP_TUNE_TOOM3_SQR` | TODO | 16 to 1,024 limbs, above Karatsuba's | Toom-3 square |
+| `CEEXP_TUNE_DIV_DC` | TODO | 8 to 2,048 limbs | Burnikel and Ziegler's division |
+| `CEEXP_TUNE_BDIV_DC` | TODO | 16 to 8,192 limbs | exact division by halves |
+| `CEEXP_TUNE_HGCD` | TODO | 12 to 8,192 limbs | half-gcd by halves |
+| `CEEXP_TUNE_GCD_DC` | TODO | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_RAD_SIEVE_MIN` | TODO | 1 to 16,384 values | sieve of radicals |
+| `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 8 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread |
+
+`CEEXP_TUNE_NTT_MODE` serves the calibration of the tables of the transforms: 0, the
+default, chooses by the tables; 1 never multiplies by transforms; 2 always does from 4,096
+points on.
+
+`benchmarks/calibrate_thresholds.py` builds the example `calibrate` of `ceexp_core` once per
+candidate value of a threshold, with the values already chosen for those before it, and
+runs the builds in alternation, in a new random order each round; each cell is the best of
+the rounds. Every build must give the same fingerprints of the results. A candidate's score
+is the geometric mean, over the sizes the threshold affects, of its time divided by that of
+the current value; the lowest wins unless it is within 1 % of the current value. The
+transforms are timed against Toom-3 in each band of points, with one thread for the
+sequential table and all of them for the threaded one. `RAD_SIEVE_SPREAD` also bounds the
+memory of the sieve, whose table takes 8 bytes per number of the span: the script reports
+its scores and keeps it.
+
+Results: TODO (x86_64, Intel Core i5-10300H: `benchmarks/results/calibration_x86_64.md`;
+aarch64, the CI job `calibrate (aarch64)`: `benchmarks/results/calibration_aarch64.md`).
+
 ## Acceptance of a Port
 
 A kernel is merged only when all of the following hold:

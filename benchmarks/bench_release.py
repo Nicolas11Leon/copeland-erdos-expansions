@@ -1,32 +1,39 @@
-"""Time and peak memory of ceexp 3.0 against v2.5.0, through the public API (#264).
+"""Time and peak memory of this checkout against a release, through the public API (#264).
 
 Every workload is one call of the public API, measured in a fresh interpreter (cold
-caches) under six configurations:
+caches) under up to eight configurations:
 
-* ``2.5.0`` and ``2.5.0+gmpy2``: the sources of the tag ``v2.5.0`` (extracted with
-  ``git archive``, or given with ``--baseline-src``), on pure Python and with ``gmpy2``;
-* ``3.0.0``, ``3.0.0+gmpy2``, ``3.0.0+rust`` and ``3.0.0+rust+gmpy2``: the ``src`` tree of
-  this checkout, on pure Python, with ``gmpy2``, with ``ceexp-core`` (the ``rust`` extra)
-  and with both.
+* ``B``, ``B+gmpy2``, ``B+rust`` and ``B+rust+gmpy2``: the sources of the baseline tag
+  ``B`` (``--baseline``, extracted with ``git archive``, or given with ``--baseline-src``),
+  on pure Python, with ``gmpy2``, with the ``ceexp-core`` of that release and with both.
+  The ``ceexp-core`` of a release is a folder holding its package ``ceexp_core``, given
+  with ``--baseline-native``; without it, the baseline runs on pure Python and ``gmpy2``
+  only, as for v2.5.0, which had no ``ceexp-core``.
+* ``C``, ``C+gmpy2``, ``C+rust`` and ``C+rust+gmpy2``: the ``src`` tree of this checkout,
+  labelled ``C`` (``--label``), with the ``ceexp-core`` installed in the interpreter of
+  this script or the one in ``--current-native``.
 
-All configurations run on the interpreter of this script, which needs ``gmpy2`` and
-``ceexp-core`` installed (a configuration whose package is missing is skipped). A
-configuration without one of them hides it with an entry ``None`` in ``sys.modules``, so
-that importing it fails as if it were not installed; each run reports which backends
-``ceexp`` found, and a run that found other backends than its configuration stops the
-script. Each run also prints the SHA-256 of its result, and every configuration of a
-workload must give the same digest: 3.0 returns what 2.5.0 returned.
+All configurations run on the interpreter of this script, which needs ``gmpy2`` installed
+(a configuration whose package is missing is skipped). A configuration without one of the
+packages hides it with an entry ``None`` in ``sys.modules``, so that importing it fails as
+if it were not installed; each run reports which backends ``ceexp`` found, and a run that
+found other backends than its configuration stops the script. Each run also prints the
+SHA-256 of its result, and every configuration of a workload must give the same digest:
+this checkout returns what the baseline returned. The speed-ups compare each
+configuration of this checkout with the same configuration of the baseline, or with the
+pure-Python baseline when the baseline has no ``ceexp-core``.
 
 The time is that of the call alone. The memory is the peak resident set of the process
-(``ru_maxrss``), imports included. The growth during the call alone would favour 2.5.0,
-whose imports hold more memory than those of 3.0: a call that stays under the peak of
-the imports shows no growth. ``ru_maxrss`` exists only on Linux and macOS, where the
+(``ru_maxrss``), imports included. The growth during the call alone would favour the
+side whose imports hold more memory, as 2.5.0 against 3.0: a call that stays under the
+peak of the imports shows no growth. ``ru_maxrss`` exists only on Linux and macOS, where the
 script runs. Each cell is the median of ``--runs`` fresh processes (3 by default), run
 in rounds of one process per configuration. ``--json`` writes every run to a file, with
 the peak after the imports and the growth during the call:
 
-    python3 benchmarks/bench_release.py
+    python3 benchmarks/bench_release.py --baseline v2.5.0 --label 3.0.0
     python3 benchmarks/bench_release.py --runs 1 --only digits zeta
+    python3 benchmarks/bench_release.py --baseline v3.0.1 --baseline-native /path/to/core-3.0.1 --label 4.0.0
 """
 
 from __future__ import annotations
@@ -84,14 +91,12 @@ WORKLOADS: dict[str, tuple[str, str]] = {
     "patterns": ("analyzers.detect_patterns(list(range(1, 200_001)))", "repr(r)"),
 }
 
-# (name, tree, packages hidden from ceexp)
-CONFIGURATIONS = (
-    ("2.5.0", "baseline", ("gmpy2", "ceexp_core")),
-    ("2.5.0+gmpy2", "baseline", ("ceexp_core",)),
-    ("3.0.0", "current", ("gmpy2", "ceexp_core")),
-    ("3.0.0+gmpy2", "current", ("ceexp_core",)),
-    ("3.0.0+rust", "current", ("gmpy2",)),
-    ("3.0.0+rust+gmpy2", "current", ()),
+# (suffix of the name, packages hidden from ceexp), for each tree.
+VARIANTS = (
+    ("", ("gmpy2", "ceexp_core")),
+    ("+gmpy2", ("ceexp_core",)),
+    ("+rust", ("gmpy2",)),
+    ("+rust+gmpy2", ()),
 )
 
 # The child: hide packages, import ceexp, time one call, measure the resident set, hash.
@@ -132,9 +137,11 @@ def _baseline_tree(tag: str, destination: Path) -> Path:
     return destination / "src"
 
 
-def _run(src: Path, call: str, canonical: str, hidden: tuple[str, ...]) -> dict[str, object]:
+def _run(
+    src: Path, native: Path | None, call: str, canonical: str, hidden: tuple[str, ...]
+) -> dict[str, object]:
     env = {key: value for key, value in os.environ.items() if key not in ("CEEXP_BACKEND", "PYTHONPATH")}
-    env["PYTHONPATH"] = str(src)
+    env["PYTHONPATH"] = os.pathsep.join(str(path) for path in (src, native) if path is not None)
     done = subprocess.run(
         [sys.executable, "-c", CHILD, call, canonical, ",".join(hidden)],
         env=env,
@@ -185,13 +192,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument("--runs", type=int, default=3, help="fresh processes per cell (default 3)")
     parser.add_argument("--only", nargs="+", choices=sorted(WORKLOADS), help="workloads to run")
-    parser.add_argument("--baseline", default="v2.5.0", help="git tag of the baseline (default v2.5.0)")
+    parser.add_argument("--baseline", default="v3.0.1", help="git tag of the baseline (default v3.0.1)")
     parser.add_argument("--baseline-src", type=Path, help="src directory of the baseline instead of the tag")
+    parser.add_argument("--baseline-native", type=Path, help="folder holding the ceexp_core package of the baseline")
+    parser.add_argument("--current-native", type=Path, help="folder holding the ceexp_core package of this checkout")
+    parser.add_argument("--label", default="current", help="name of this checkout in the tables (default current)")
     parser.add_argument("--json", type=Path, help="write every run to this file")
     args = parser.parse_args()
 
-    available = {name: importlib.util.find_spec(name) is not None for name in ("gmpy2", "ceexp_core")}
-    configurations = [c for c in CONFIGURATIONS if all(available[p] or p in c[2] for p in available)]
+    base = args.baseline.removeprefix("v")
+    natives = {"baseline": args.baseline_native, "current": args.current_native}
+    installed = importlib.util.find_spec("ceexp_core") is not None
+    rust = {"baseline": args.baseline_native is not None, "current": installed or args.current_native is not None}
+    has_gmpy2 = importlib.util.find_spec("gmpy2") is not None
+    configurations = [
+        (label + suffix, tree, hidden)
+        for tree, label in (("baseline", base), ("current", args.label))
+        for suffix, hidden in VARIANTS
+        if (rust[tree] or "ceexp_core" in hidden) and (has_gmpy2 or "gmpy2" in hidden)
+    ]
     workloads = args.only or list(WORKLOADS)
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -201,8 +220,8 @@ def main() -> int:
         }
         print(
             f"Machine: {_cpu()}, {os.cpu_count()} logical CPUs, {platform.system()}, Python "
-            f"{platform.python_version()}, gmpy2 {_version('gmpy2')}, ceexp-core {_version('ceexp-core')}; "
-            f"median of {args.runs} fresh processes per cell.\n",
+            f"{platform.python_version()}, gmpy2 {_version('gmpy2')}, installed ceexp-core "
+            f"{_version('ceexp-core')}; median of {args.runs} fresh processes per cell.\n",
             flush=True,
         )
         runs: dict[str, dict[str, list[dict[str, object]]]] = {}
@@ -213,8 +232,8 @@ def main() -> int:
             # slows all of them alike instead of the cells of one configuration.
             for _ in range(args.runs):
                 for name, tree, hidden in configurations:
-                    result = _run(trees[tree], call, canonical, hidden)
-                    if result["rust"] != ("ceexp_core" not in hidden and tree == "current"):
+                    result = _run(trees[tree], natives[tree], call, canonical, hidden)
+                    if result["rust"] != ("ceexp_core" not in hidden):
                         raise SystemExit(f"{workload} under {name}: ceexp-core loaded = {result['rust']}")
                     if result["gmpy2"] != ("gmpy2" not in hidden):
                         raise SystemExit(f"{workload} under {name}: gmpy2 loaded = {result['gmpy2']}")
@@ -232,13 +251,13 @@ def main() -> int:
         return statistics.median(float(str(r[key])) for r in runs[workload][name])
 
     time_rows = [[w] + [f"{median(w, n, 'seconds'):.3f}" for n in names] for w in workloads]
+    # Each configuration against the same one of the baseline, or against the baseline
+    # without ceexp-core when it has none.
     pairs = [
         (later, earlier)
         for later, earlier in (
-            ("3.0.0", "2.5.0"),
-            ("3.0.0+gmpy2", "2.5.0+gmpy2"),
-            ("3.0.0+rust", "2.5.0"),
-            ("3.0.0+rust+gmpy2", "2.5.0+gmpy2"),
+            (args.label + suffix, base + (suffix if rust["baseline"] else suffix.replace("+rust", "")))
+            for suffix, _ in VARIANTS
         )
         if later in names and earlier in names
     ]
@@ -250,7 +269,7 @@ def main() -> int:
     import_row = [["after the imports"] + [f"{statistics.median(median(w, n, 'imports_mib') for w in workloads):.1f}" for n in names]]
     print()
     print(_table("Time of the call (s)", ["Workload", *names], time_rows))
-    print(_table("Speed-up against v2.5.0", ["Workload", *[f"{a} / {b}" for a, b in pairs]], speed_rows))
+    print(_table(f"Speed-up against {args.baseline}", ["Workload", *[f"{a} / {b}" for a, b in pairs]], speed_rows))
     print(_table("Peak resident set of the process, imports included (MiB)", ["Workload", *names], memory_rows))
     print(_table("Peak resident set after the imports (MiB)", ["", *names], import_row))
     if args.json:

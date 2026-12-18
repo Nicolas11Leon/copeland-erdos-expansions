@@ -44,6 +44,7 @@
 //! [`MAX_BITS`]: super::MAX_BITS
 
 use crate::threads;
+use crate::tune::tuned;
 
 /// From this many points on, the three primes run on threads of the pool, when the
 /// `parallel` feature is on. Below it, the transforms of one prime take some 100 µs or
@@ -76,9 +77,23 @@ const SEQUENTIAL_FROM: [[usize; 2]; 4] = [
 /// between 4,200 and 4,600 limbs for products, and 4,300 and 4,500 for squares.
 const THREADED_FROM: [[usize; 2]; 1] = [[4_600, 4_600]];
 
+/// How [`faster`] chooses, for the calibration of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`]
+/// (`crate::tune`): 0, by the tables; 1, never by transforms; 2, by transforms whenever they
+/// take [`MIN_POINTS`] points or more, from `an + bn = MIN_POINTS / 2 + 2` on.
+const MODE: usize = if cfg!(miri) {
+    0
+} else {
+    tuned(option_env!("CEEXP_TUNE_NTT_MODE"), 0, 0, 2)
+};
+
 /// The least `an + bn` of a product, then of a square, that may go by transforms: the
-/// least crossing of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`].
-pub(super) const FIRST_SUM: [usize; 2] = [least_crossing(0), least_crossing(1)];
+/// least crossing of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`], or the least that takes
+/// [`MIN_POINTS`] points when [`MODE`] is 2.
+pub(super) const FIRST_SUM: [usize; 2] = if MODE == 2 {
+    [MIN_POINTS / 2 + 2; 2]
+} else {
+    [least_crossing(0), least_crossing(1)]
+};
 
 /// The least crossing in `column` of the two tables.
 const fn least_crossing(column: usize) -> usize {
@@ -450,8 +465,11 @@ pub(super) fn possible(sum: usize, square: bool) -> bool {
 /// [`THREADED_FROM`] when the primes will run on three threads or more.
 pub(super) fn faster(an: usize, bn: usize, square: bool) -> bool {
     let sum = an + bn;
-    if !possible(sum, square) {
+    if !possible(sum, square) || MODE == 1 {
         return false;
+    }
+    if MODE == 2 {
+        return true;
     }
     let n = transform_len(sum);
     let (from, first): (&[[usize; 2]], usize) = if n >= PARALLEL_LEN && threads::width() >= 3 {

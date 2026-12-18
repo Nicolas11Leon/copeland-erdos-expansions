@@ -1,9 +1,10 @@
 //! Reading the CPU once, and choosing a version of each kernel.
 //!
-//! [`Features::detect`] reads the CPU with the detection macros of the standard library
-//! (`is_x86_feature_detected!` and `is_aarch64_feature_detected!`), which work alike on
-//! Linux, macOS and Windows. The first kernel call reads the CPU and the environment
-//! variable [`MODE_VARIABLE`] once, and keeps the result in a `OnceLock`.
+//! [`Features::detect`] reads the CPU with the detection macro of the standard library,
+//! `is_x86_feature_detected!`, which works alike on Linux, macOS and Windows. On aarch64
+//! every kernel takes only the instructions of the baseline, NEON included, so there is
+//! nothing to read. The first kernel call reads the CPU and the environment variable
+//! [`MODE_VARIABLE`] once, and keeps the result in a `OnceLock`.
 //!
 //! The kernels come in tables, one per [`Level`]. The table of a level holds, for each
 //! kernel, the fastest version that needs no instruction above that level. Tables are
@@ -82,15 +83,11 @@ pub enum Feature {
     Avx512vl,
     /// x86_64 AVX-512 52-bit integer multiply-add (IFMA).
     Avx512ifma,
-    /// x86_64 SHA extensions (SHA-NI).
-    Sha,
-    /// aarch64 SHA-2 instructions of the cryptographic extension.
-    Sha2,
 }
 
 impl Feature {
     /// Every feature.
-    pub const ALL: [Feature; 9] = [
+    pub const ALL: [Feature; 7] = [
         Feature::Bmi2,
         Feature::Adx,
         Feature::Avx2,
@@ -98,8 +95,6 @@ impl Feature {
         Feature::Avx512f,
         Feature::Avx512vl,
         Feature::Avx512ifma,
-        Feature::Sha,
-        Feature::Sha2,
     ];
 
     /// The name of the feature in the detection macros of the standard library.
@@ -112,8 +107,6 @@ impl Feature {
             Feature::Avx512f => "avx512f",
             Feature::Avx512vl => "avx512vl",
             Feature::Avx512ifma => "avx512ifma",
-            Feature::Sha => "sha",
-            Feature::Sha2 => "sha2",
         }
     }
 
@@ -198,21 +191,11 @@ fn detect() -> Features {
         Avx512f = "avx512f",
         Avx512vl = "avx512vl",
         Avx512ifma = "avx512ifma",
-        Sha = "sha",
     );
     found
 }
 
-#[cfg(target_arch = "aarch64")]
-fn detect() -> Features {
-    if std::arch::is_aarch64_feature_detected!("sha2") {
-        Features::NONE.with(Feature::Sha2)
-    } else {
-        Features::NONE
-    }
-}
-
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+#[cfg(not(target_arch = "x86_64"))]
 fn detect() -> Features {
     Features::NONE
 }
@@ -793,7 +776,6 @@ mod tests {
             (avx2, Level::Avx2),
             (avx2.with(Feature::Avx512f), Level::Avx2),
             (avx512, Level::Avx512),
-            (avx512.with(Feature::Sha), Level::Avx512),
         ];
         for (features, x86_level) in cases {
             let want = if cfg!(target_arch = "x86_64") {
@@ -805,7 +787,7 @@ mod tests {
             };
             assert_eq!(features.max_level(), want, "{:?}", features.names());
         }
-        assert_eq!(avx512.with(Feature::Sha).names().len(), 8);
+        assert_eq!(avx512.names().len(), Feature::ALL.len());
     }
 
     #[test]
