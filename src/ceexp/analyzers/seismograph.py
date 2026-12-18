@@ -10,6 +10,7 @@ import math
 
 from ceexp.certificate import certify_decimal_maps
 
+# Continued-fraction local-global completeness seismograph (Nicolian completeness seismograph / Sismografo Nicoliano de Completitud).
 __all__ = [
     "SeismographReport",
     "analyze_digits_seismograph",

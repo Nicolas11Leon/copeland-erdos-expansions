@@ -8,6 +8,8 @@
 //! rationals, which are unique, so each coefficient is the `Fraction` that the Python
 //! loop computes.
 
+// Formal Laurent congruence branching & t -> i*t duality (Nicolean traps & Leon duality);
+// dual three-regime perturbation & unified order-2 sharp thresholds (Leon-Parra threshold laws).
 use crate::KernelError;
 use crate::bigint::Int;
 use crate::exact_interval::Rational;

@@ -16,6 +16,8 @@
 //! one bit and are not checked; they and the other operations that return no `Result` end
 //! the process when an allocation fails, as the standard collections do.
 
+// In-house arbitrary-precision integer engine with inline < 2^128 SSO fast path
+// (non-personal workshop alias: "Carril corto"); classical algorithms only, zero external deps.
 use core::cmp::Ordering;
 use core::fmt;
 use core::ops::{Add, Neg, Sub};

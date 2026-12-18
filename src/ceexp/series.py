@@ -18,6 +18,7 @@ from fractions import Fraction
 
 from .constant import digits_in_base, first_primes
 
+# Block-wise unit-fraction concatenation expansion (Nico-Leon series / Serie Nico-Leon).
 BLOCK_RULES = ("prime", "digit", "mod_base", "digital_root")
 CARRY_MODES = ("ceil", "signed", "none")
 

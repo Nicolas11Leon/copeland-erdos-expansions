@@ -5,6 +5,8 @@
 //! of `u64` limbs. The slices of one call have the lengths that each function states,
 //! and the function panics otherwise. An empty slice is the number zero.
 
+// Portable safe-Rust scalar mirror for asm! limb kernels (non-personal workshop alias: "Espejo escalar").
+
 /// Panics unless `rp`, `ap` and `bp` have the same length.
 #[inline]
 #[track_caller]

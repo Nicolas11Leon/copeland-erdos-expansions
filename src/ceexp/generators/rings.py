@@ -1,8 +1,5 @@
 """Decimal-ring Z[1/b] irreducibles, semiprimes, and finite-level D_k generators.
 
-# Internal glossary note: Z[1/10] irreducibles & bounded-level decimal
-# irreducibles correspond to "primos nicolianos" in internal working notes.
-
 In the localized ring Z[1/b], every prime factor of ``b`` is a unit (for b=10,
 2 and 5 are units). The irreducibles of Z[1/b] up to associates are therefore
 the rational primes ``p`` with ``gcd(p, b) == 1``.
@@ -10,6 +7,9 @@ the rational primes ``p`` with ``gcd(p, b) == 1``.
 
 from __future__ import annotations
 
+# Bounded-precision base-b irreducibles D_k^(b), Z[1/b] primes & rq survival dichotomy
+# (Nicolian primes & Nicolian survival dichotomy / Primos Nicolianos y Dicotomia Nicoliana de Supervivencia).
+# Exact infinite coalescence C_b <-> Z_b & finite pseudo-coalescence (Leon coalescence / Coalescencia de Leon).
 from collections.abc import Iterator
 from math import gcd
 
