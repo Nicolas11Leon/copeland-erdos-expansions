@@ -28,7 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
-use super::{MAX_BITS, div, gcd, modpow, mul, radix, root};
+use super::{MAX_BITS, div, gcd, modpow, mul, ntt, radix, root};
 use crate::KernelError;
 
 /// How an operation reserves the limbs of its result.
@@ -840,6 +840,56 @@ impl Integer {
         self.mul_large(other)
     }
 
+    /// `(n1 d2 + n2 d1, d1 d2)`, the sum of the fractions `n1 / d1` and `n2 / d2`,
+    /// unreduced, refused as `checked_mul` refuses any of its three products.
+    ///
+    /// For nonnegative operands whose products go by transforms ([`joins_by_transforms`]),
+    /// the products share them ([`ntt::join`]): the numerator and the denominator come
+    /// from four forward transforms and two backward ones per prime, where three products
+    /// take nine, and the primes run on threads when `parallel` or the transforms are long.
+    /// Otherwise the three products are formed one by one, or on threads of the pool when
+    /// `parallel`, and the numerator is their sum.
+    pub fn fraction_join(
+        [n1, d1, n2, d2]: [&Integer; 4],
+        parallel: bool,
+    ) -> Result<(Integer, Integer), KernelError> {
+        let operands = [n1, d1, n2, d2];
+        if operands
+            .iter()
+            .any(|x| x.is_negative() || x.small().is_some())
+            || !joins_by_transforms(operands.map(|x| x.limbs().len()))
+        {
+            let ((a, b), den) = if parallel {
+                crate::threads::join(
+                    || crate::threads::join(|| n1.checked_mul(d2), || n2.checked_mul(d1)),
+                    || d1.checked_mul(d2),
+                )
+            } else {
+                ((n1.checked_mul(d2), n2.checked_mul(d1)), d1.checked_mul(d2))
+            };
+            return Ok((a? + b?, den?));
+        }
+        for (x, y) in [(n1, d2), (n2, d1), (d1, d2)] {
+            if x.bit_length()
+                .checked_add(y.bit_length())
+                .is_none_or(|bits| bits > MAX_BITS)
+            {
+                return Err(KernelError::TooLarge);
+            }
+        }
+        let [a, b, c, d] = operands.map(Integer::limbs);
+        let den_len = b.len() + d.len();
+        let num_len = (a.len() + d.len()).max(c.len() + b.len()).max(den_len) + 1;
+        let mut num = zeroed(num_len)?;
+        let mut den = zeroed(den_len)?;
+        let mut scratch = zeroed(ntt::join_scratch_len(num_len))?;
+        ntt::join(&mut num, &mut den, [a, b, c, d], &mut scratch, parallel);
+        Ok((
+            Integer::new(false, SmallLimbs::from_vec(num)),
+            Integer::new(false, SmallLimbs::from_vec(den)),
+        ))
+    }
+
     /// [`checked_mul`](Integer::checked_mul) when one operand at least has three limbs.
     #[inline(never)]
     fn mul_large(&self, other: &Integer) -> Result<Integer, KernelError> {
@@ -968,6 +1018,17 @@ fn mul_wide(negative: bool, x: u128, y: u128) -> Result<Integer, KernelError> {
         negative,
         SmallLimbs::from_slice::<Fallible>(&mul::mul_dwords(x, y))?,
     ))
+}
+
+/// Whether [`Integer::fraction_join`] shares the transforms of its products, for operands
+/// of these lengths: when the longest is less than twice the shortest, as in the product
+/// trees of sums, and the product of the two would go by transforms.
+fn joins_by_transforms(lens: [usize; 4]) -> bool {
+    let (shortest, longest) = (lens.into_iter().min(), lens.into_iter().max());
+    let (Some(shortest), Some(longest)) = (shortest, longest) else {
+        return false;
+    };
+    longest < 2 * shortest && ntt::faster(longest, shortest, false)
 }
 
 /// `len` zero limbs from [`Fallible`]; nothing is allocated when `len == 0`.
@@ -1722,6 +1783,53 @@ mod tests {
         increment,
     };
     use crate::KernelError;
+
+    #[test]
+    fn fraction_joins_match_their_three_products() {
+        // Operands of about 2,000 limbs make products of about 4,000, which go by transforms
+        // (#299) and share them; 9 and 100 limbs take Karatsuba and Toom-3; operands of
+        // unequal lengths, negative, zero and small ones take the three products. Each on
+        // one thread and on the pool. Miri, which interprets each step, takes the short ones.
+        let mut state = 0x2994_u64;
+        let mut limbs = |n: usize| -> Vec<u64> {
+            (0..n)
+                .map(|_| {
+                    state = state
+                        .wrapping_mul(6_364_136_223_846_793_005)
+                        .wrapping_add(1_442_695_040_888_963_407);
+                    state ^ (state >> 31)
+                })
+                .collect()
+        };
+        let shapes: &[[usize; 4]] = if cfg!(miri) {
+            &[[9, 9, 8, 10], [3, 40, 4, 41]]
+        } else {
+            &[
+                [9, 9, 8, 10],
+                [100, 101, 99, 100],
+                [3, 40, 4, 41],
+                [2_000, 2_001, 1_999, 2_000],
+            ]
+        };
+        let mut cases: Vec<[Integer; 4]> = shapes
+            .iter()
+            .map(|lens| lens.map(|n| Integer::from_limbs_le(&limbs(n))))
+            .collect();
+        let big = Integer::from_limbs_le(&limbs(if cfg!(miri) { 9 } else { 2_000 }));
+        cases.push([-big.clone(), big.clone(), big.clone(), big.clone()]);
+        cases.push([Integer::ZERO, big.clone(), big.clone(), big.clone()]);
+        cases.push([Integer::from(7_i64), big.clone(), big.clone(), big.clone()]);
+        let ones = Integer::from_limbs_le(&vec![u64::MAX; if cfg!(miri) { 9 } else { 2_000 }]);
+        cases.push([ones.clone(), ones.clone(), ones.clone(), ones]);
+        for [n1, d1, n2, d2] in &cases {
+            let num = &n1.checked_mul(d2).unwrap() + &n2.checked_mul(d1).unwrap();
+            let den = d1.checked_mul(d2).unwrap();
+            for parallel in [false, true] {
+                let joined = Integer::fraction_join([n1, d1, n2, d2], parallel).unwrap();
+                assert_eq!(joined, (num.clone(), den.clone()), "{parallel}");
+            }
+        }
+    }
 
     #[test]
     fn small_magnitudes_stay_inline_and_large_ones_are_normalized() {

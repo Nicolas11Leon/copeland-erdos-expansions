@@ -838,3 +838,255 @@ fn decimal_chunks_agree_on_every_byte_at_every_place() {
         }
     }
 }
+
+/// An odd modulus of at least 3: often below `2^52`, the lanes of the IFMA version, and
+/// often at its edge or past it, where a group of eight goes to the scalar version.
+fn odd_modulus() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        3 => 3u64..1 << 52,
+        1 => 3u64..1 << 20,
+        1 => (1u64 << 52) - 64..(1 << 52) + 64,
+        1 => any::<u64>(),
+        1 => Just(3u64),
+    ]
+    .prop_map(|n| (n | 1).max(3))
+}
+
+/// An exponent: zero and one, short ones, and any.
+fn exponent() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        1 => 0u64..3,
+        1 => 0u64..1 << 12,
+        2 => any::<u64>(),
+        1 => Just(u64::MAX),
+    ]
+}
+
+/// Lanes of `powmod_batch`: groups of eight, mixed groups, and tails.
+fn powmod_lanes() -> impl Strategy<Value = Vec<(u64, u64)>> {
+    let longest = if cfg!(miri) { 9 } else { 41 };
+    prop::collection::vec((odd_modulus(), exponent()), 0..=longest)
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn powmod_batch_agrees_with_the_scalar_mirror(
+        lanes in powmod_lanes(),
+        base in prop_oneof![limb(), Just(2u64)],
+        fill in limb(),
+    ) {
+        let (moduli, exps): (Vec<u64>, Vec<u64>) = lanes.into_iter().unzip();
+        let out = vec![fill; moduli.len()];
+        agree(
+            "powmod_batch",
+            &out,
+            |o| scalar::powmod_batch(o, base, &exps, &moduli),
+            |k, o| k.powmod_batch(o, base, &exps, &moduli),
+        )?;
+    }
+}
+
+/// An odd modulus of at least 3 and below `2^52`, so that every group of eight takes the
+/// IFMA version where the CPU has it: often at either end of that range.
+fn ifma_modulus() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        4 => 3u64..1 << 52,
+        1 => 3u64..1 << 16,
+        1 => (1u64 << 52) - 256..1 << 52,
+    ]
+    .prop_map(|n| (n | 1).max(3))
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn powmod_batch_agrees_below_2_52(
+        lanes in prop::collection::vec(
+            (ifma_modulus(), exponent()),
+            0..=if cfg!(miri) { 9 } else { 41 },
+        ),
+        base in prop_oneof![limb(), Just(2u64), Just(0u64), Just(1u64)],
+    ) {
+        let (moduli, exps): (Vec<u64>, Vec<u64>) = lanes.into_iter().unzip();
+        let out = vec![0; moduli.len()];
+        agree(
+            "powmod_batch",
+            &out,
+            |o| scalar::powmod_batch(o, base, &exps, &moduli),
+            |k, o| k.powmod_batch(o, base, &exps, &moduli),
+        )?;
+    }
+}
+
+/// A small base and lanes for it whose moduli `n` are below `2^50`, with `b n < 2^51` for
+/// the residue `b` of the base: the lanes of the FMA version, often at those edges, where
+/// a group of 32 with a modulus just past them goes to the scalar version.
+fn fma_batch() -> impl Strategy<Value = (u64, Vec<(u64, u64)>)> {
+    prop_oneof![
+        2 => Just(2u64),
+        2 => 0u64..16,
+        1 => 0u64..1 << 20,
+    ]
+    .prop_flat_map(|base| {
+        let top = (((1u64 << 51) - 1) / base.max(2)).min((1 << 50) - 1);
+        let modulus = prop_oneof![
+            4 => 3..=top,
+            1 => 3u64..1 << 16,
+            1 => top - 512..=top,
+        ]
+        .prop_map(|n| (n | 1).max(3));
+        let longest = if cfg!(miri) { 9 } else { 100 };
+        (
+            Just(base),
+            prop::collection::vec((modulus, exponent()), 0..=longest),
+        )
+    })
+}
+
+proptest! {
+    #![proptest_config(config(1024))]
+
+    #[test]
+    fn powmod_batch_agrees_below_2_50((base, lanes) in fma_batch()) {
+        let (moduli, exps): (Vec<u64>, Vec<u64>) = lanes.into_iter().unzip();
+        let out = vec![0; moduli.len()];
+        agree(
+            "powmod_batch",
+            &out,
+            |o| scalar::powmod_batch(o, base, &exps, &moduli),
+            |k, o| k.powmod_batch(o, base, &exps, &moduli),
+        )?;
+    }
+}
+
+/// Groups of 32 at the edges of the FMA version: moduli just below `2^50` (bases 0 to 2)
+/// and just below `2^51 / b` (bases 3 and 10), with one lane just past the edge in some
+/// groups, which sends them to the scalar version; exponents of 0, 1 and 64 bits, and
+/// mixed; at the lengths around a group. Miri tries one length.
+#[test]
+fn powmod_batch_agrees_at_the_fma_edges() {
+    let tables = tables();
+    for base in [0u64, 1, 2, 3, 10] {
+        let top = (((1u64 << 51) - 1) / base.max(2)).min((1 << 50) - 1);
+        let top = top - (1 - top % 2);
+        for past in [false, true] {
+            let moduli: Vec<u64> = (0..65u64)
+                .map(|i| {
+                    if past && i == 17 {
+                        top + 2
+                    } else {
+                        top - 2 * (i % 32)
+                    }
+                })
+                .collect();
+            for pattern in [[0u64; 4], [1; 4], [u64::MAX; 4], [u64::MAX, 1 << 63, 1, 0]] {
+                let lengths: &[usize] = if cfg!(miri) {
+                    &[9]
+                } else {
+                    &[1, 31, 32, 33, 64, 65]
+                };
+                for &len in lengths {
+                    let moduli = &moduli[..len];
+                    let exps: Vec<u64> = (0..len).map(|i| pattern[i % 4]).collect();
+                    let mut want = vec![u64::MAX; len];
+                    scalar::powmod_batch(&mut want, base, &exps, moduli);
+                    for table in &tables {
+                        let mut got = vec![u64::MAX; len];
+                        table.powmod_batch(&mut got, base, &exps, moduli);
+                        assert_eq!(
+                            got,
+                            want,
+                            "{base} by {pattern:?} mod {top}, past {past}, {len} lanes, {:?}",
+                            table.level()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Groups of eight at the edges: the largest and smallest moduli below `2^52`, exponents
+/// of 0 bits (the whole group, which returns ones without powering), 1 bit and 64 bits,
+/// bases below, at and above the moduli, and a modulus of `2^52` or more in one lane,
+/// which sends its group to the scalar version, at the lengths around a group. Miri tries
+/// two bases at one length.
+#[test]
+fn powmod_batch_agrees_at_the_edges() {
+    const TOP: u64 = 1 << 52;
+    let moduli_sets: [[u64; 8]; 4] = [
+        [
+            TOP - 1,
+            TOP - 3,
+            TOP - 5,
+            TOP - 7,
+            TOP - 9,
+            TOP - 11,
+            TOP - 13,
+            TOP - 15,
+        ],
+        [3, 5, 7, 9, 11, 13, 15, 17],
+        [
+            3,
+            TOP - 1,
+            65_537,
+            (1 << 32) + 15,
+            TOP - 3,
+            5,
+            (1 << 40) + 1,
+            999_999_999_989,
+        ],
+        [
+            3,
+            TOP - 1,
+            65_537,
+            TOP + 1,
+            TOP - 3,
+            5,
+            u64::MAX,
+            999_999_999_989,
+        ],
+    ];
+    let exp_sets: [[u64; 8]; 4] = [
+        [0; 8],
+        [1; 8],
+        [u64::MAX; 8],
+        [0, 1, 2, u64::MAX, 1 << 63, (1 << 40) + 1, 3, 1 << 20],
+    ];
+    let tables = tables();
+    for moduli in &moduli_sets {
+        for exps in &exp_sets {
+            let bases: &[u64] = if cfg!(miri) {
+                &[2, u64::MAX]
+            } else {
+                &[0, 1, 2, 3, TOP - 1, TOP, TOP + 1, u64::MAX]
+            };
+            let lengths: &[usize] = if cfg!(miri) {
+                &[9]
+            } else {
+                &[1, 7, 8, 9, 15, 16, 17]
+            };
+            for &base in bases {
+                for &len in lengths {
+                    let moduli: Vec<u64> = (0..len).map(|i| moduli[i % 8]).collect();
+                    let exps: Vec<u64> = (0..len).map(|i| exps[(i + i / 8) % 8]).collect();
+                    let mut want = vec![u64::MAX; len];
+                    scalar::powmod_batch(&mut want, base, &exps, &moduli);
+                    for table in &tables {
+                        let mut got = vec![u64::MAX; len];
+                        table.powmod_batch(&mut got, base, &exps, &moduli);
+                        assert_eq!(
+                            got,
+                            want,
+                            "{base} by {exps:?} mod {moduli:?}, {:?}",
+                            table.level()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

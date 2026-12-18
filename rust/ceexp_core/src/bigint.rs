@@ -93,6 +93,18 @@ impl Int {
         self.0.checked_mul(&other.0).map(Int)
     }
 
+    /// `(n1 d2 + n2 d1, d1 d2)`, the sum of the fractions `n1 / d1` and `n2 / d2`,
+    /// unreduced, for the joins of the product trees of `analyzers`: the three products
+    /// share their transforms where they go by transforms, and run on threads of the pool
+    /// when `parallel` otherwise. Refused as `checked_mul` refuses any of the three.
+    pub(crate) fn fraction_join(
+        [n1, d1, n2, d2]: [&Int; 4],
+        parallel: bool,
+    ) -> Result<(Int, Int), KernelError> {
+        Integer::fraction_join([&n1.0, &d1.0, &n2.0, &d2.0], parallel)
+            .map(|(n, d)| (Int(n), Int(d)))
+    }
+
     /// `self ** exp`, refused when the result could exceed [`MAX_BITS`].
     #[inline]
     pub fn checked_pow(&self, exp: u64) -> Result<Int, KernelError> {
@@ -244,6 +256,14 @@ impl Int {
         Int(Integer::from_limbs_le(limbs))
     }
 
+    /// The little-endian 64-bit limbs of `|self|`, without trailing zero limbs: none for
+    /// zero. For the loops that keep their numbers as limbs, as the leaves of the
+    /// continued-fraction certifier do.
+    #[inline]
+    pub(crate) fn magnitude_limbs(&self) -> &[u64] {
+        self.0.limbs()
+    }
+
     /// The value as `i64`, when it fits.
     #[inline]
     pub fn to_i64(&self) -> Option<i64> {
@@ -330,6 +350,76 @@ impl fmt::Debug for Int {
     }
 }
 
+/// The most pairs that [`fraction_sum_words`] takes.
+pub(crate) const FRACTION_WORDS_MAX: usize = 32;
+
+/// `sum r / n` over at most [`FRACTION_WORDS_MAX`] pairs `(r, n)` of words, unreduced: the
+/// numerator `sum_i r_i prod_{j != i} n_j` and the denominator `prod_i n_i`, `(0, 1)` for
+/// no pairs. It joins the pairs one after the other, `num := num n + den r` and
+/// `den := den n`, in one pass over limbs on the stack, with no allocation but the two
+/// results. For the leaves of the exact sums of `analyzers`.
+pub(crate) fn fraction_sum_words(pairs: &[(u64, u64)]) -> (Int, Int) {
+    // After k pairs, den < 2^(64 k), and num < k 2^(64 k) < 2^(64 (k + 1)), each of its k
+    // terms being below 2^64 2^(64 (k - 1)): both fit in the k + 1 limbs of `len`.
+    const LIMBS: usize = FRACTION_WORDS_MAX + 1;
+    assert!(pairs.len() <= FRACTION_WORDS_MAX);
+    let mut num = [0u64; LIMBS];
+    let mut den = [0u64; LIMBS];
+    den[0] = 1;
+    let mut len = 1;
+    for &(r, n) in pairs {
+        let (r, n) = (u128::from(r), u128::from(n));
+        let (mut carry_num, mut carry_sum, mut carry_den) = (0u64, 0u64, 0u64);
+        for i in 0..len {
+            // Each sum is at most (2^64 - 1)^2 + 2 (2^64 - 1) = 2^128 - 1.
+            let t = u128::from(num[i]) * n + u128::from(carry_num);
+            carry_num = (t >> 64) as u64;
+            let t = u128::from(den[i]) * r + u128::from(t as u64) + u128::from(carry_sum);
+            num[i] = t as u64;
+            carry_sum = (t >> 64) as u64;
+            let t = u128::from(den[i]) * n + u128::from(carry_den);
+            den[i] = t as u64;
+            carry_den = (t >> 64) as u64;
+        }
+        // The carries of the two products of num go to its new top limb; their sum cannot
+        // carry out of it, by the bound on num.
+        num[len] = carry_num + carry_sum;
+        den[len] = carry_den;
+        len += 1;
+    }
+    (
+        Int::from_limbs_le(&num[..len]),
+        Int::from_limbs_le(&den[..len]),
+    )
+}
+
+/// `x += c y` on nonnegative integers held as little-endian 64-bit limbs, in place: `x`
+/// grows to the length of `y`, and by one limb when the sum carries out of it. The product
+/// by `c` and the sum take one pass, with `addmul_1` of `ceexp_asm`. For the recurrences
+/// that keep their numbers as limbs, as the tangent numbers of `zeta` do.
+pub(crate) fn add_mul_limbs(x: &mut Vec<u64>, y: &[u64], c: u64) -> Result<(), KernelError> {
+    if x.len() < y.len() {
+        x.try_reserve(y.len() - x.len() + 1)
+            .map_err(|_| KernelError::Alloc)?;
+        x.resize(y.len(), 0);
+    }
+    let (low, high) = x.split_at_mut(y.len());
+    let mut carry = ceexp_asm::addmul_1(low, y, c);
+    for limb in high {
+        if carry == 0 {
+            break;
+        }
+        let (sum, overflow) = limb.overflowing_add(carry);
+        *limb = sum;
+        carry = u64::from(overflow);
+    }
+    if carry > 0 {
+        x.try_reserve(1).map_err(|_| KernelError::Alloc)?;
+        x.push(carry);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Int, MAX_BITS};
@@ -341,6 +431,76 @@ mod tests {
 
     fn mul(a: &Int, b: &Int) -> Int {
         a.checked_mul(b).unwrap()
+    }
+
+    #[test]
+    fn fraction_sum_words_matches_int() {
+        // Every count of pairs, of words that are often the largest, so that every carry
+        // of the three chains reaches the top limbs; and all of them the largest.
+        let max = u64::MAX;
+        let mut state = 0x5eed_u64;
+        let mut word = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            match (state >> 33) % 4 {
+                0 => max,
+                1 => max - 1,
+                2 => 1,
+                _ => state ^ (state >> 29),
+            }
+        };
+        for count in 0..=super::FRACTION_WORDS_MAX {
+            let mut cases: Vec<Vec<(u64, u64)>> = (0..8)
+                .map(|_| (0..count).map(|_| (word(), word())).collect())
+                .collect();
+            cases.push(vec![(max, max); count]);
+            cases.push(vec![(max - 1, max); count]);
+            for pairs in cases {
+                let (mut num, mut den) = (Int::ZERO, Int::ONE);
+                for &(r, n) in &pairs {
+                    num = &mul(&num, &Int::from(n)) + &mul(&den, &Int::from(r));
+                    den = mul(&den, &Int::from(n));
+                }
+                assert_eq!(super::fraction_sum_words(&pairs), (num, den), "{pairs:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn add_mul_limbs_matches_int() {
+        // Carries through every limb of `x`, out of it, and into limbs above `y`; `x`
+        // shorter and longer than `y`, and either of them empty.
+        let max = u64::MAX;
+        let mut cases: Vec<(Vec<u64>, Vec<u64>, u64)> = vec![
+            (vec![], vec![1], 1),
+            (vec![], vec![max, max], max),
+            (vec![max], vec![max], max),
+            (vec![max, max, max, 7], vec![max], max),
+            (vec![max; 5], vec![1], 1),
+            (vec![1, 2, 3], vec![4, 5, 6, 7, 8], 9),
+            (vec![5], vec![], 3),
+            (vec![max; 3], vec![max; 3], 0),
+        ];
+        let mut state = 0x7a6e_u64;
+        let mut limb = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            state ^ (state >> 29)
+        };
+        for (nx, ny) in [(0, 4), (4, 0), (3, 7), (7, 3), (40, 40), (41, 2)] {
+            let x = (0..nx).map(|_| limb()).collect();
+            let y = (0..ny).map(|_| limb()).collect();
+            cases.push((x, y, limb()));
+        }
+        for (x, y, c) in cases {
+            let expected = &Int::from_limbs_le(&x) + &mul(&Int::from_limbs_le(&y), &Int::from(c));
+            let mut got = x.clone();
+            super::add_mul_limbs(&mut got, &y, c).unwrap();
+            assert_eq!(Int::from_limbs_le(&got), expected, "{x:?} + {c} {y:?}");
+            assert!(got.len() <= x.len().max(y.len()) + 1);
+        }
     }
 
     /// Deterministic pseudo-random integers of up to `max_bits` bits, both signs

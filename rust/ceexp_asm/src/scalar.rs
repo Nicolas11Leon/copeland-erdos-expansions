@@ -51,6 +51,22 @@ pub(crate) fn check_divisor(kernel: &str, d: u64) {
     assert!(d != 0, "{kernel}: division by zero");
 }
 
+/// Panics unless the slices of [`powmod_batch`] have one length and every modulus is odd
+/// and at least 3.
+#[inline]
+#[track_caller]
+pub(crate) fn check_powmod(kernel: &str, out: usize, exps: usize, moduli: &[u64]) {
+    assert!(
+        out == exps && exps == moduli.len(),
+        "{kernel}: {out} outputs, {exps} exponents and {} moduli",
+        moduli.len()
+    );
+    assert!(
+        moduli.iter().all(|&n| n & 1 == 1 && n >= 3),
+        "{kernel}: a modulus is even or below 3"
+    );
+}
+
 /// Panics unless `digits` holds [`DECIMAL_CHUNK_DIGITS`] bytes for each of the `values`.
 #[inline]
 #[track_caller]
@@ -782,6 +798,203 @@ pub(crate) fn eight_digits(word: u64) -> (u64, bool) {
         .wrapping_add(((v >> 16) & MASK).wrapping_mul(0x0000_2710_0000_0001))
         >> 32;
     (v, valid)
+}
+
+// ---------------------------------------------------------------------------
+// Modular powers by batches
+// ---------------------------------------------------------------------------
+
+/// `-n^(-1) mod 2^64` for an odd `n`, by Newton's iteration: `n` is its own inverse modulo
+/// `2^3`, and each step doubles the bits that are right.
+#[inline]
+pub(crate) fn neg_inv_u64(n: u64) -> u64 {
+    debug_assert!(n & 1 == 1);
+    let mut inv = n;
+    for _ in 0..5 {
+        inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
+    }
+    inv.wrapping_neg()
+}
+
+/// Montgomery's product `a b / 2^64 mod n` for an odd `n`, `a b < 2^64 n` and
+/// `neg_inv = -n^(-1) mod 2^64`: the result is below `n`.
+#[inline]
+fn mont_mul(a: u64, b: u64, n: u64, neg_inv: u64) -> u64 {
+    let t = u128::from(a) * u128::from(b);
+    let m = (t as u64).wrapping_mul(neg_inv);
+    let (sum, carry) = t.overflowing_add(u128::from(m) * u128::from(n));
+    let res = (sum >> 64) as u64;
+    if carry || res >= n {
+        res.wrapping_sub(n)
+    } else {
+        res
+    }
+}
+
+/// One modulus of [`powmod_batch`]: the modulus, `-n^(-1) mod 2^64`, the Montgomery form
+/// of 1, `2^64 mod n`, and that of the base.
+#[derive(Clone, Copy, Default)]
+struct PowLane {
+    n: u64,
+    neg_inv: u64,
+    one: u64,
+    base: u64,
+}
+
+impl PowLane {
+    /// The lane of `base mod n`. The form of the base is `one + one` for 2; below `2^32`,
+    /// `(base mod n) one` fits in 64 bits; above, it is Montgomery's product of `base` by
+    /// `2^128 mod n`, which also reduces `base` (`base 2^128 mod n < 2^64 n`).
+    #[inline]
+    fn new(n: u64, base: u64) -> Self {
+        let neg_inv = neg_inv_u64(n);
+        let one = n.wrapping_neg() % n;
+        let base = if base == 2 {
+            let (two, over) = one.overflowing_add(one);
+            if over || two >= n {
+                two.wrapping_sub(n)
+            } else {
+                two
+            }
+        } else if n >> 32 == 0 {
+            base % n * one % n
+        } else {
+            let r2 = (u128::from(one) * u128::from(one) % u128::from(n)) as u64;
+            mont_mul(base, r2, n, neg_inv)
+        };
+        PowLane {
+            n,
+            neg_inv,
+            one,
+            base,
+        }
+    }
+}
+
+/// The bits of a window of [`window_powers`].
+const WINDOW: u32 = 3;
+
+/// The powers of `L` lanes side by side, in the forms of their lanes; the chains of the
+/// lanes are independent, so the processor overlaps their products. The base 2 takes
+/// [`doubling_powers`], any other [`window_powers`].
+#[inline]
+fn pow_lanes<const L: usize>(lanes: &[PowLane; L], exps: &[u64; L], two: bool) -> [u64; L] {
+    let top = exps
+        .iter()
+        .map(|e| 64 - e.leading_zeros())
+        .max()
+        .unwrap_or(0);
+    let acc = if top == 0 {
+        lanes.map(|lane| lane.one)
+    } else if two {
+        doubling_powers(lanes, exps, top)
+    } else {
+        window_powers(lanes, exps, top)
+    };
+    // Out of the form: a product by 1.
+    let mut out = [0; L];
+    for j in 0..L {
+        out[j] = mont_mul(acc[j], 1, lanes[j].n, lanes[j].neg_inv);
+    }
+    out
+}
+
+/// The powers of 2 by the exponents of `top >= 1` bits at most, from the top bit down: each
+/// bit squares every power and doubles those whose exponent has the bit, an addition and a
+/// subtraction kept by a mask, with no branch.
+#[inline]
+fn doubling_powers<const L: usize>(lanes: &[PowLane; L], exps: &[u64; L], top: u32) -> [u64; L] {
+    let mut acc = lanes.map(|lane| lane.one);
+    for bit in (0..top).rev() {
+        for j in 0..L {
+            let PowLane { n, neg_inv, .. } = lanes[j];
+            let square = mont_mul(acc[j], acc[j], n, neg_inv);
+            let (twice, over) = square.overflowing_add(square);
+            let twice = if over || twice >= n {
+                twice.wrapping_sub(n)
+            } else {
+                twice
+            };
+            let mask = 0u64.wrapping_sub((exps[j] >> bit) & 1);
+            acc[j] = (twice & mask) | (square & !mask);
+        }
+    }
+    acc
+}
+
+/// The powers of any base by the exponents of `top >= 1` bits at most, by windows of
+/// [`WINDOW`] bits from the top: each window squares every power `WINDOW` times, then
+/// multiplies it by the power of the base that its digit names, read from a table of the
+/// `2^WINDOW` first powers, the form of 1 for the digit 0. A load at the digit takes the
+/// place of a branch; over 40 to 64 bits, windows of 3 bits take the fewest products, 58
+/// for 40 bits and 86 for 62, where one bit at a time takes 80 and 124.
+#[inline]
+fn window_powers<const L: usize>(lanes: &[PowLane; L], exps: &[u64; L], top: u32) -> [u64; L] {
+    const DIGITS: usize = 1 << WINDOW;
+    const MASK: u64 = DIGITS as u64 - 1;
+    let mut table = [[0u64; DIGITS]; L];
+    for j in 0..L {
+        table[j][0] = lanes[j].one;
+        table[j][1] = lanes[j].base;
+    }
+    for d in 2..DIGITS {
+        for j in 0..L {
+            let PowLane {
+                n, neg_inv, base, ..
+            } = lanes[j];
+            table[j][d] = mont_mul(table[j][d - 1], base, n, neg_inv);
+        }
+    }
+    // The top window holds the top bits, `top mod WINDOW` of them or a whole window; the
+    // power starts at its entry, with no squaring of 1.
+    let windows = top.div_ceil(WINDOW);
+    let mut acc = [0u64; L];
+    for j in 0..L {
+        acc[j] = table[j][((exps[j] >> ((windows - 1) * WINDOW)) & MASK) as usize];
+    }
+    for w in (0..windows - 1).rev() {
+        for _ in 0..WINDOW {
+            for j in 0..L {
+                acc[j] = mont_mul(acc[j], acc[j], lanes[j].n, lanes[j].neg_inv);
+            }
+        }
+        for j in 0..L {
+            let digit = ((exps[j] >> (w * WINDOW)) & MASK) as usize;
+            acc[j] = mont_mul(acc[j], table[j][digit], lanes[j].n, lanes[j].neg_inv);
+        }
+    }
+    acc
+}
+
+/// `out[i] = (base mod moduli[i])^exps[i] mod moduli[i]`, for odd moduli of at least 3
+/// (`x^0 = 1`): the modular powers of one base over a batch of moduli, as the power
+/// residues of `ceexp_core` take them.
+///
+/// Montgomery's powering with `R = 2^64`, four lanes side by side and the rest one by
+/// one ([`pow_lanes`]): for the base 2 one bit at a time with doublings, for any other by
+/// windows of [`WINDOW`] bits.
+///
+/// # Panics
+///
+/// If `out`, `exps` and `moduli` differ in length, or a modulus is even or below 3.
+pub fn powmod_batch(out: &mut [u64], base: u64, exps: &[u64], moduli: &[u64]) {
+    check_powmod("powmod_batch", out.len(), exps.len(), moduli);
+    let two = base == 2;
+    let mut out_quads = out.chunks_exact_mut(4);
+    let mut exp_quads = exps.chunks_exact(4);
+    let mut mod_quads = moduli.chunks_exact(4);
+    for ((o, e), m) in (&mut out_quads).zip(&mut exp_quads).zip(&mut mod_quads) {
+        let lanes = [0, 1, 2, 3].map(|j| PowLane::new(m[j], base));
+        o.copy_from_slice(&pow_lanes(&lanes, &[e[0], e[1], e[2], e[3]], two));
+    }
+    for ((o, &e), &m) in out_quads
+        .into_remainder()
+        .iter_mut()
+        .zip(exp_quads.remainder())
+        .zip(mod_quads.remainder())
+    {
+        *o = pow_lanes(&[PowLane::new(m, base)], &[e], two)[0];
+    }
 }
 
 #[cfg(test)]
@@ -1516,5 +1729,111 @@ mod tests {
     #[should_panic(expected = "decimal_chunks: 20 digits do not make 1 chunks of 19")]
     fn decimal_chunks_refuse_a_partial_chunk() {
         decimal_chunks(&mut [0], &[b'0'; 20]);
+    }
+
+    /// `a b mod n` by doubling and adding, on `u64` with no 128-bit arithmetic.
+    fn mul_mod_oracle(a: u64, b: u64, n: u64) -> u64 {
+        let add = |x: u64, y: u64| {
+            let (sum, over) = x.overflowing_add(y);
+            if over || sum >= n {
+                sum.wrapping_sub(n)
+            } else {
+                sum
+            }
+        };
+        let a = a % n;
+        let mut r = 0;
+        for i in (0..64).rev() {
+            r = add(r, r);
+            if (b >> i) & 1 == 1 {
+                r = add(r, a);
+            }
+        }
+        r
+    }
+
+    /// `b^e mod n` by squaring and multiplying from the low bit, on [`mul_mod_oracle`].
+    fn pow_mod_oracle(b: u64, mut e: u64, n: u64) -> u64 {
+        let mut square = b % n;
+        let mut r = 1 % n;
+        while e > 0 {
+            if e & 1 == 1 {
+                r = mul_mod_oracle(r, square, n);
+            }
+            square = mul_mod_oracle(square, square, n);
+            e >>= 1;
+        }
+        r
+    }
+
+    #[test]
+    fn powmod_batch_matches_square_and_multiply() {
+        let mut src = Limbs(0x306);
+        // Moduli at the edges of the paths of `PowLane::new` and of the 52-bit lanes of
+        // the IFMA version, and exponents of every length.
+        let fixed = [
+            3u64,
+            5,
+            7,
+            65_535,
+            65_537,
+            (1 << 32) - 5,
+            (1 << 32) + 15,
+            (1 << 52) - 3,
+            (1 << 52) + 1,
+            (1 << 63) + 1,
+            MAX - 2,
+            MAX,
+        ];
+        let longest = if cfg!(miri) { 5 } else { 13 };
+        for len in 0..=longest {
+            for _ in 0..ROUNDS {
+                let moduli: Vec<u64> = (0..len)
+                    .map(|_| {
+                        let n = match src.next() % 3 {
+                            0 => fixed[(src.next() % fixed.len() as u64) as usize],
+                            1 => src.next() >> (src.next() % 62),
+                            _ => src.next(),
+                        };
+                        (n | 1).max(3)
+                    })
+                    .collect();
+                // Under Miri, which interprets each product of the oracle, exponents of
+                // up to 12 bits.
+                let exps: Vec<u64> = (0..len)
+                    .map(|_| match src.next() % 4 {
+                        0 => src.next() % 3,
+                        1 => MAX,
+                        _ => src.next() >> (src.next() % 64),
+                    })
+                    .map(|e| if cfg!(miri) { e & 0xfff } else { e })
+                    .collect();
+                for base in [0, 1, 2, 3, 10, MAX, src.next()] {
+                    let mut out = vec![MAX; len];
+                    powmod_batch(&mut out, base, &exps, &moduli);
+                    for i in 0..len {
+                        assert_eq!(
+                            out[i],
+                            pow_mod_oracle(base, exps[i], moduli[i]),
+                            "{base}^{} mod {}",
+                            exps[i],
+                            moduli[i]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "powmod_batch: a modulus is even or below 3")]
+    fn powmod_batch_rejects_an_even_modulus() {
+        powmod_batch(&mut [0, 0], 2, &[5, 5], &[7, 8]);
+    }
+
+    #[test]
+    #[should_panic(expected = "powmod_batch: 2 outputs, 1 exponents and 2 moduli")]
+    fn powmod_batch_rejects_lengths_that_differ() {
+        powmod_batch(&mut [0, 0], 2, &[5], &[7, 9]);
     }
 }

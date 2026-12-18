@@ -154,3 +154,11 @@ pub fn ntt_backward_level(a: &mut [u64], roots: &[u64], half: usize, p: u64) {
 pub fn decimal_chunks(values: &mut [u64], digits: &[u8]) -> bool {
     kernels().decimal_chunks(values, digits)
 }
+
+/// `out[i] = (base mod moduli[i])^exps[i] mod moduli[i]`, the powers of one base over a
+/// batch of odd moduli of at least 3, with the versions in use. See
+/// [`scalar::powmod_batch`].
+#[inline]
+pub fn powmod_batch(out: &mut [u64], base: u64, exps: &[u64], moduli: &[u64]) {
+    kernels().powmod_batch(out, base, exps, moduli)
+}

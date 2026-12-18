@@ -470,20 +470,58 @@ impl Decimals {
         prec: u64,
         round: Round,
     ) -> Result<Dec, KernelError> {
+        let (q, unrounded) = self.int_quotient(num, den, prec)?;
+        if unrounded {
+            self.fix(q, prec, round)
+        } else {
+            Ok(q)
+        }
+    }
+
+    /// [`Decimals::div_int`] rounded with [`Round::Floor`] and with [`Round::Ceiling`],
+    /// from one division: the two differ only in the last rounding.
+    pub fn div_int_bounds(
+        &mut self,
+        num: &Int,
+        den: &Int,
+        prec: u64,
+    ) -> Result<(Dec, Dec), KernelError> {
+        let (q, unrounded) = self.int_quotient(num, den, prec)?;
+        if unrounded {
+            Ok((
+                self.fix(q.clone(), prec, Round::Floor)?,
+                self.fix(q, prec, Round::Ceiling)?,
+            ))
+        } else {
+            Ok((q.clone(), q))
+        }
+    }
+
+    /// The quotient of [`Decimals::div_int`] before its rounding, and whether it is still
+    /// to be rounded: a zero dividend gives the zero that `div_int` returns as it is.
+    fn int_quotient(
+        &mut self,
+        num: &Int,
+        den: &Int,
+        prec: u64,
+    ) -> Result<(Dec, bool), KernelError> {
         check_prec(prec)?;
         if den.is_zero() {
             return Err(DIVISION_BY_ZERO);
         }
         let neg = num.is_negative() != den.is_negative();
         if num.is_zero() {
-            return Dec::with_digits(neg, Int::ZERO, 0, 1);
+            return Ok((Dec::with_digits(neg, Int::ZERO, 0, 1)?, false));
         }
         // A shift at least Python's len(den) - len(num) + prec + 1 gives a quotient of at
         // least prec + 1 digits; the rounded result does not depend on the extra digits.
         let (num_lo, _) = digit_bounds(num.bit_length());
         let (_, den_hi) = digit_bounds(den.bit_length());
         let shift = i128::from(den_hi) - i128::from(num_lo) + i128::from(prec) + 1;
-        self.quotient(neg, &num.abs(), &den.abs(), shift, 0, prec, round)
+        Ok((
+            self.unrounded_quotient(neg, &num.abs(), &den.abs(), shift, 0)?,
+            true,
+        ))
     }
 
     /// The quotient step of `Decimal.__truediv__` for coefficients `ca, cb > 0`: at least
@@ -499,6 +537,19 @@ impl Decimals {
         ideal: i128,
         prec: u64,
         round: Round,
+    ) -> Result<Dec, KernelError> {
+        let q = self.unrounded_quotient(neg, ca, cb, shift, ideal)?;
+        self.fix(q, prec, round)
+    }
+
+    /// The quotient of [`Decimals::quotient`] before its rounding.
+    fn unrounded_quotient(
+        &mut self,
+        neg: bool,
+        ca: &Int,
+        cb: &Int,
+        shift: i128,
+        ideal: i128,
     ) -> Result<Dec, KernelError> {
         let mut exp = ideal - shift;
         let (mut coeff, rem) = if shift >= 0 {
@@ -525,8 +576,7 @@ impl Decimals {
             coeff = stripped;
             exp += i128::from(count);
         }
-        let q = self.make(neg, coeff, exp)?;
-        self.fix(q, prec, round)
+        self.make(neg, coeff, exp)
     }
 
     /// Removes up to `max` trailing decimal zeros of `c > 0`; returns the rest and the count.
@@ -842,6 +892,105 @@ mod tests {
                         dm.div_int(&Int::from(n), &Int::from(m), prec, round)
                             .unwrap()
                     );
+                }
+            }
+        }
+    }
+
+    /// `x` as an exact fraction `(n, d)`, `d` a power of 10.
+    fn as_fraction(x: &Dec) -> (Int, Int) {
+        let coef = if x.neg {
+            -x.coef.clone()
+        } else {
+            x.coef.clone()
+        };
+        let ten = Int::from(10i64);
+        let scale = ten.checked_pow(x.exp.unsigned_abs()).unwrap();
+        if x.exp >= 0 {
+            (coef.checked_mul(&scale).unwrap(), Int::from(1i64))
+        } else {
+            (coef, scale)
+        }
+    }
+
+    /// `div_int_bounds` gives `div` rounded down and up, and those two bound `num / den`
+    /// exactly: equal when it has `prec` digits or fewer, neighbours otherwise.
+    #[test]
+    fn div_int_bounds_enclose_the_quotient() {
+        let mut state = 0x4a1u64;
+        let mut next = move || {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        };
+        let mut pairs: Vec<(Int, Int)> = [
+            (1i64, 3i64),
+            (-1, 3),
+            (1, -3),
+            (-1, -3),
+            (0, 7),
+            (0, -7),
+            (10, 4),
+            (-7, 12),
+            (1, 8),
+            (2, 3),
+            (99999, 1),
+            (-99999, 1),
+            (100000, 1),
+            (123456789, 1000),
+            (5, -8),
+            (i64::MAX, 3),
+            (i64::MIN, 7),
+        ]
+        .into_iter()
+        .map(|(n, m)| (Int::from(n), Int::from(m)))
+        .collect();
+        let mut random = |limbs: u64| {
+            let limbs: Vec<u64> = (0..1 + next() % limbs)
+                .map(|_| match next() % 4 {
+                    0 => u64::MAX,
+                    1 => next() % 1000,
+                    _ => next(),
+                })
+                .collect();
+            let x = Int::from_limbs_le(&limbs);
+            if next() % 2 == 0 { x } else { -x }
+        };
+        for _ in 0..300 {
+            let num = random(4);
+            let den = random(3);
+            pairs.push((num, if den.is_zero() { Int::from(1i64) } else { den }));
+        }
+        let mut dm = Decimals::new();
+        for (num, den) in &pairs {
+            let (pos_num, pos_den) = if den.is_negative() {
+                (-num.clone(), -den.clone())
+            } else {
+                (num.clone(), den.clone())
+            };
+            let (a, b) = (dm.int(num).unwrap(), dm.int(den).unwrap());
+            for prec in [1u64, 2, 4, 5, 19, 20, 40, 100] {
+                let (lo, hi) = dm.div_int_bounds(num, den, prec).unwrap();
+                assert_eq!(lo, dm.div(&a, &b, prec, F).unwrap(), "{num:?} / {den:?}");
+                assert_eq!(hi, dm.div(&a, &b, prec, C).unwrap(), "{num:?} / {den:?}");
+                assert!(lo.digits <= prec && hi.digits <= prec);
+                let (n, d) = as_fraction(&lo);
+                assert_ne!(
+                    Int::cmp_products(&n, &pos_den, &pos_num, &d),
+                    Ordering::Greater,
+                    "{lo} > {num:?} / {den:?}"
+                );
+                let (n, d) = as_fraction(&hi);
+                assert_ne!(
+                    Int::cmp_products(&n, &pos_den, &pos_num, &d),
+                    Ordering::Less,
+                    "{hi} < {num:?} / {den:?}"
+                );
+                if dm.cmp(&lo, &hi).unwrap() != Ordering::Equal {
+                    let up = dm.next_plus(&lo, prec).unwrap();
+                    assert_eq!(dm.cmp(&up, &hi).unwrap(), Ordering::Equal, "{lo} {hi}");
                 }
             }
         }
