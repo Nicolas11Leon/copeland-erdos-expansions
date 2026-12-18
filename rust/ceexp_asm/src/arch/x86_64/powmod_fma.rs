@@ -4,14 +4,15 @@
 //! holds a power `r < n` as a double, for moduli `n < 2^50`. With `b` the residue of the
 //! base modulo `n` and `b n < 2^51`, each bit of the exponent takes one product `a r mod
 //! n`, where `a = r f` and `f` is `b` if the exponent has the bit and 1 otherwise, so that
-//! `a` is exact and `a r < b n^2 < 2^51 n`. With `n' = fl(1/n)`, the double nearest to
-//! `1/n`:
+//! `a` is exact and `a r <= max(b, 1) (n - 1)^2 < 2^51 n`. With `n' = fl(1/n)`, the double
+//! nearest to `1/n`:
 //!
 //! - `h = fl(a r)`, and `l = a r - h`, which `vfmsub` gives exactly (the error of a
 //!   product is a double);
 //! - `q = fl(h n' + 1.5 2^52) - 1.5 2^52` is the integer nearest to `h n'`, which is
-//!   within `(a r / n)(2^-52 + 2^-106) < 1/2` of `a r / n`, since `a r / n < b n < 2^51`:
-//!   so `|q - a r / n| < 1`;
+//!   within `(a r / n)(2^-52 + 2^-106)` of `a r / n`. As `b < n`, `a r / n <= max(b, 1)
+//!   (n - 1)^2 / n < max(b, 1) n - 1 <= 2^51 - 2`, and `(2^51 - 2)(2^-52 + 2^-106) <
+//!   1/2`: so `|q - a r / n| < 1`;
 //! - `h - q n` and its sum with `l`, `a r - q n`, are integers below `2^53` (`|l| <=
 //!   2^47`), so `vfnmadd` and `vaddpd` give them exactly; `a r - q n` is in `(-n, n)`, and
 //!   `n` added where it is negative leaves `a r mod n`.
@@ -279,7 +280,6 @@ unsafe fn powers(block: &mut Block, steps: u32) {
             bit!("ymm7", "992", "224", "480", "736"),
             "dec {steps:e}",
             "jnz 2b",
-            "vbroadcastsd ymm15, qword ptr [{blk} + 1304]",
             leave!("ymm0", "1024"),
             leave!("ymm1", "1056"),
             leave!("ymm2", "1088"),

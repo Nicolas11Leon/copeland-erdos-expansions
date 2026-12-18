@@ -31,6 +31,7 @@ mod series_oracle;
 pub mod sieve;
 pub mod threads;
 pub mod transcendentals;
+mod tune;
 pub mod zeta;
 
 use core::fmt;

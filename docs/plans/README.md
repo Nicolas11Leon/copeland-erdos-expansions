@@ -1,6 +1,6 @@
 # Tablero Maestro de `ceexp` — Qué está Hecho, Qué está en Curso y Qué Queda en Pausa
 
-**Última actualización:** 2026-12-17  
+**Última actualización:** 2026-12-18  
 Este archivo es el **único índice central** del proyecto. Siempre que termines una versión o quieras saber qué dejamos pendiente en el camino (software, matemáticas, papers o publicaciones), abre **solo este archivo**.
 
 ---
@@ -30,16 +30,17 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 - **Identidad académica conectada:** ORCID [`0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X) · Zenodo [`10.5281/zenodo.24693622`](https://doi.org/10.5281/zenodo.24693622) · OEIS aprobado **[`A403095`](https://oeis.org/A403095)**.
 - **Corpus de 17 manuscritos (`P1`–`P17`):** indexados en [`papers/INDEX.yaml`](../../papers/INDEX.yaml), con sus 16 suites de verificación pasando en `3.0.1`.
 
-### En ejecución AHORA MISMO (`v4.0.0`)
-- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`)
-- **Ya mergeado en `qa` (`b5ab2c0`, PRs `#316`–`#340`):**
+### Ciclo `v4.0.0` (cerrado por `#310`; el autor promueve `qa` a `main` y publica)
+- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`).
+- **PRs del ciclo:** `#316`–`#317`, `#319`–`#334`, `#336`–`#337` y `#339`–`#340` (en `qa` desde `b5ab2c0`), y `#341`, `#343` y `#344` para E5:
   - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
   - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
   - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE + fix `vzeroupper!`) y `aarch64` (`#293`, `#294`, `#295`, `#330`).
-  - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, $10^6$ dígitos en `5.3–8.7 ms` pool / `15.0 ms` 1 hilo)**.
-  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, `ceexp_core --no-default-features` con 0 dependencias externas)**.
-  - **E4 cerrada al 100 % (`#288`):** `zeta_em` sobre `addmul_1` + una división por intervalo (`#304`, `2.5×` frío / `2.2×` tibio), `powmod_batch` AVX2+FMA / AVX-512 IFMA + hojas en palabras y NTT compartida en el termómetro (`#306`, `modular_thermometer` `0.078–0.080 s`, `3.9–4.1×`; `power_residue_batch` `15.5–18×`), y hojas en limbs + `mat2_apply` en `certify_rec_cf` (`#307`, `33.5 ms` a $10^5$ dígitos `2.2×`, `0.73 s` a $10^6$ dígitos `2.6×`). Todos los 8 kernels de telemetría superan a `3.0.1` (`2.2×` a `54×`) con paridad bit a bit.
-- **Siguiente bloque pendiente en `v4.0.0`:** **E5 (`#289`: `#308`, `#309`, `#310` — rigor extremo, calibración/poda y release PyPI `4.0.0`)**.
+  - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, PR `#331`, $10^6$ dígitos en `5.3–8.7 ms` pool / `15.0 ms` 1 hilo)**.
+  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, PR `#332`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, PR `#333`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, PR `#334`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, PR `#336`, `ceexp_core --no-default-features` con 0 dependencias externas)**.
+  - **E4 cerrada al 100 % (`#288`):** `zeta_em` sobre `addmul_1` + una división por intervalo (`#304`, PR `#337`, `2.5×` frío / `2.2×` tibio), `powmod_batch` AVX2+FMA / AVX-512 IFMA + hojas en palabras y NTT compartida en el termómetro (`#306`, PR `#339`, `modular_thermometer` `0.078–0.080 s`, `3.9–4.1×`; `power_residue_batch` `15.5–18×`), y hojas en limbs + `mat2_apply` en `certify_rec_cf` (`#307`, PR `#340`, `33.5 ms` a $10^5$ dígitos `2.2×`, `0.73 s` a $10^6$ dígitos `2.6×`; SHA-256 se queda en `hashlib`, ADR-0012 decisión 11). Al cierre de E4, los 8 kernels de telemetría superaban a `3.0.1` (`2.2×` a `54×`) con paridad bit a bit.
+  - **E5 (`#289`):** campaña de rigor (`#308`, PR `#341`: más de 10^7 entradas de fuzzing, Miri, ASan por nivel, puerta de fronteras), umbrales calibrados en x86_64 y aarch64 y tablas oficiales frente a `3.0.1` (`#309`, PR `#343`: con `ceexp-core`, las 16 llamadas públicas de 1,00× a 2,61× más rápidas y los kernels de 2,20× a 69,0×, con los mismos SHA-256), release `4.0.0` y ADR-0013 (`#310`, PR `#344`).
+- **Siguiente (`v4.1.0`):** criba de radicales por ventanas (subir `RAD_SIEVE_SPREAD` sin que crezca la memoria), frontera Python↔Rust con búferes en vez de listas, transformadas compartidas con Garner con signo en el certificador CF, y los primeros experimentos de §3.B; horizonte posterior según `HORIZONTE_V4_A_V8.md`.
 
 ---
 

@@ -44,6 +44,7 @@
 //! [`MAX_BITS`]: super::MAX_BITS
 
 use crate::threads;
+use crate::tune::tuned;
 
 /// From this many points on, the three primes run on threads of the pool, when the
 /// `parallel` feature is on. Below it, the transforms of one prime take some 100 µs or
@@ -60,25 +61,57 @@ const NEVER: usize = usize::MAX;
 /// after the other: the least `an + bn` of a product, then of a square, that is faster by
 /// transforms than by Toom-3. The transforms cost about the same throughout a band of
 /// sizes that takes the same `N`, and Toom-3 grows within it, so each band has one
-/// crossing at most; from `2^16` points on, the transforms are faster throughout. Measured
-/// on the i5-10300H with the butterflies of AVX2, in two runs that agreed within a few
-/// percent at each crossing (#299).
-const SEQUENTIAL_FROM: [[usize; 2]; 4] = [
-    [3_900, NEVER],
-    [6_000, 6_600],
-    [10_300, 10_700],
-    [17_200, 18_000],
-];
+/// crossing at most; from `2^16` points on, the transforms are faster throughout.
+/// Calibrated on the i5-10300H with the butterflies of AVX2 (#309,
+/// `benchmarks/calibrate_thresholds.py`), within a few percent of the crossings of #299;
+/// in the first band the squares crossed only at its last size, 4,096, so they stay with
+/// Toom-3 there. On aarch64 (a Neoverse V3 of GitHub's ARM runners, #309) the transforms
+/// cross earlier, and from `2^15` points on they are faster almost throughout.
+const SEQUENTIAL_FROM: [[usize; 2]; 4] = if cfg!(target_arch = "aarch64") {
+    [
+        [3_500, 3_700],
+        [5_800, 6_300],
+        [9_200, 9_900],
+        [16_400, 16_400],
+    ]
+} else {
+    [
+        [3_900, NEVER],
+        [6_200, 7_100],
+        [11_100, 10_900],
+        [16_800, 18_100],
+    ]
+};
 
 /// The same from [`PARALLEL_LEN`] points on, with the primes on three threads or more,
 /// for transforms of `2^13` points; from `2^14` points on, the transforms are faster
-/// throughout. The threads make these timings noisier: two runs put the crossings
-/// between 4,200 and 4,600 limbs for products, and 4,300 and 4,500 for squares.
-const THREADED_FROM: [[usize; 2]; 1] = [[4_600, 4_600]];
+/// throughout. The threads make these timings noisier: the runs of #299 put the crossings
+/// between 4,200 and 4,600 limbs for products, and 4,300 and 4,500 for squares, and the
+/// calibration of #309, on a quiet machine, at 4,098 and 4,180; on aarch64 it put both at
+/// 4,098, the first size of the band.
+const THREADED_FROM: [[usize; 2]; 1] = if cfg!(target_arch = "aarch64") {
+    [[4_100, 4_100]]
+} else {
+    [[4_100, 4_200]]
+};
+
+/// How [`faster`] chooses, for the calibration of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`]
+/// (`crate::tune`): 0, by the tables; 1, never by transforms; 2, by transforms whenever they
+/// take [`MIN_POINTS`] points or more, from `an + bn = MIN_POINTS / 2 + 2` on.
+const MODE: usize = if cfg!(miri) {
+    0
+} else {
+    tuned(option_env!("CEEXP_TUNE_NTT_MODE"), 0, 0, 2)
+};
 
 /// The least `an + bn` of a product, then of a square, that may go by transforms: the
-/// least crossing of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`].
-pub(super) const FIRST_SUM: [usize; 2] = [least_crossing(0), least_crossing(1)];
+/// least crossing of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`], or the least that takes
+/// [`MIN_POINTS`] points when [`MODE`] is 2.
+pub(super) const FIRST_SUM: [usize; 2] = if MODE == 2 {
+    [MIN_POINTS / 2 + 2; 2]
+} else {
+    [least_crossing(0), least_crossing(1)]
+};
 
 /// The least crossing in `column` of the two tables.
 const fn least_crossing(column: usize) -> usize {
@@ -450,8 +483,11 @@ pub(super) fn possible(sum: usize, square: bool) -> bool {
 /// [`THREADED_FROM`] when the primes will run on three threads or more.
 pub(super) fn faster(an: usize, bn: usize, square: bool) -> bool {
     let sum = an + bn;
-    if !possible(sum, square) {
+    if !possible(sum, square) || MODE == 1 {
         return false;
+    }
+    if MODE == 2 {
+        return true;
     }
     let n = transform_len(sum);
     let (from, first): (&[[usize; 2]], usize) = if n >= PARALLEL_LEN && threads::width() >= 3 {

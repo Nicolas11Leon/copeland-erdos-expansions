@@ -9,6 +9,7 @@ use crate::KernelError;
 use crate::residue::{gcd, is_prime_u64};
 use crate::sieve::{DEFAULT_SEGMENT, Primes};
 use crate::threads::{fill_chunks, map_batch};
+use crate::tune::tuned;
 
 type Res<T> = Result<T, KernelError>;
 
@@ -460,11 +461,11 @@ pub fn rad_lcm_batch(a: &[u64], b: &[u64]) -> Res<Vec<u128>> {
 // ---------------------------------------------------------------------------
 
 /// Batches shorter than this factor each value.
-const RAD_SIEVE_MIN: usize = 64;
+const RAD_SIEVE_MIN: usize = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_MIN"), 4, 1, 16_384);
 
 /// The sieve runs only when the span from the least to the greatest value of the batch
 /// holds at most this many numbers per value of the batch.
-const RAD_SIEVE_SPREAD: u64 = 8;
+const RAD_SIEVE_SPREAD: u64 = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_SPREAD"), 8, 1, 4096) as u64;
 
 /// ... and when the square root of the greatest value is at most this many times the
 /// length of the batch: the sieve first lists the primes up to that root, and each part of

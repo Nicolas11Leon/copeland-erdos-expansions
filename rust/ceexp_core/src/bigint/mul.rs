@@ -39,16 +39,34 @@ use core::cmp::Ordering;
 
 use super::raw::{decrement, increment};
 use super::{ntt, toom};
+use crate::tune::tuned;
 
-/// From this many limbs in the shorter operand on, a product runs Karatsuba's method.
-pub(super) const KARATSUBA_MUL_THRESHOLD: usize = 32;
+/// From this many limbs in the shorter operand on, a product runs Karatsuba's method: 24
+/// on aarch64 and 32 elsewhere, as the calibration of #309 measured.
+pub(super) const KARATSUBA_MUL_THRESHOLD: usize = tuned(
+    option_env!("CEEXP_TUNE_KARATSUBA_MUL"),
+    if cfg!(target_arch = "aarch64") {
+        24
+    } else {
+        32
+    },
+    8,
+    512,
+);
 /// From this many limbs on, a square runs Karatsuba's method.
-pub(super) const KARATSUBA_SQR_THRESHOLD: usize = 48;
+pub(super) const KARATSUBA_SQR_THRESHOLD: usize =
+    tuned(option_env!("CEEXP_TUNE_KARATSUBA_SQR"), 48, 8, 512);
 /// From this many limbs in the shorter operand on, a product runs Toom-Cook in three
 /// parts (`toom33`, or `toom32` when the longer operand has `1.5` to `2` times as many).
-pub(super) const TOOM3_MUL_THRESHOLD: usize = 128;
+pub(super) const TOOM3_MUL_THRESHOLD: usize =
+    tuned(option_env!("CEEXP_TUNE_TOOM3_MUL"), 128, 16, 1024);
 /// From this many limbs on, a square runs Toom-Cook in three parts.
-pub(super) const TOOM3_SQR_THRESHOLD: usize = 160;
+pub(super) const TOOM3_SQR_THRESHOLD: usize =
+    tuned(option_env!("CEEXP_TUNE_TOOM3_SQR"), 160, 16, 1024);
+
+// Toom-3 takes over from Karatsuba's method, which then has a band of sizes of its own.
+const _: () = assert!(KARATSUBA_MUL_THRESHOLD < TOOM3_MUL_THRESHOLD);
+const _: () = assert!(KARATSUBA_SQR_THRESHOLD < TOOM3_SQR_THRESHOLD);
 
 /// The scratch, in limbs, that [`mul`] needs for operands of `an >= bn` limbs. It grows
 /// with `an` for a fixed `bn`, and is largest for `bn = an` among the `bn <= an`.

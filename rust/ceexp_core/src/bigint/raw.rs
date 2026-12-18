@@ -1407,6 +1407,9 @@ fn div_exact_magnitudes(a: &[u64], d: &[u64]) -> SmallLimbs {
     if qn + wn <= STACK_DIVISION_LARGE {
         return exact_in(&mut [0; STACK_DIVISION_LARGE]);
     }
+    if qn + wn <= STACK_DIVISION_HUGE {
+        return exact_in(&mut [0; STACK_DIVISION_HUGE]);
+    }
     let (mut q, mut work) = (zeros(qn), zeros(wn));
     div::div_exact(&mut q, a, d, &mut work);
     SmallLimbs::from_vec(q)

@@ -49,16 +49,21 @@
 use core::cmp::Ordering;
 
 use super::mul;
+use crate::tune::tuned;
 
 /// From this many limbs in the divisor, and in the quotient, a division runs Burnikel and
 /// Ziegler's method.
-pub(super) const DC_THRESHOLD: usize = 48;
+pub(super) const DC_THRESHOLD: usize = tuned(option_env!("CEEXP_TUNE_DIV_DC"), 48, 8, 2048);
 
 /// From this many limbs in the quotient, and in the divisor, an exact division splits its
 /// quotient in two halves. The product of the bottom half by the divisor is a whole
 /// product, of which the division needs only the low limbs, so the halves gain on the
 /// schoolbook only from a few hundred limbs; 16 under Miri, whose tests are shorter.
-pub(super) const BDIV_DC_THRESHOLD: usize = if cfg!(miri) { 16 } else { 320 };
+pub(super) const BDIV_DC_THRESHOLD: usize = if cfg!(miri) {
+    16
+} else {
+    tuned(option_env!("CEEXP_TUNE_BDIV_DC"), 320, 16, 8192)
+};
 
 /// Counts of the rare paths, for the unit tests that must reach them.
 #[cfg(test)]

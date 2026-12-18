@@ -1,6 +1,6 @@
 # ADR-0009: Native Kernels Checked by Properties, Differential Fuzzing and Cross-Validated Verifiers in CI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 - **Issues:** #263 (R5.2), epic #240; extends level 2 of [ADR-0003](0003-puertas-de-calidad-ci-cd-y-oraculos-exactos.md) to the kernels of [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md)
 

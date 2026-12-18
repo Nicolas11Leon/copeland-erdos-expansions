@@ -34,12 +34,31 @@ use core::cmp::Ordering;
 
 use super::div::{self, multiply, multiply_scratch_len};
 use super::raw::{decrement, increment};
+use crate::tune::tuned;
 
-/// From this many limbs, the gcd reduces its operands by the half-gcd of their top limbs.
-pub(super) const GCD_DC_THRESHOLD: usize = if cfg!(miri) { 24 } else { 400 };
+/// From this many limbs, the gcd reduces its operands by the half-gcd of their top limbs:
+/// 800 on aarch64 and 400 elsewhere, as the calibration of #309 measured.
+pub(super) const GCD_DC_THRESHOLD: usize = if cfg!(miri) {
+    24
+} else {
+    tuned(
+        option_env!("CEEXP_TUNE_GCD_DC"),
+        if cfg!(target_arch = "aarch64") {
+            800
+        } else {
+            400
+        },
+        24,
+        16_384,
+    )
+};
 
 /// From this many limbs, the half-gcd splits its operands; below, it runs single steps.
-pub(super) const HGCD_THRESHOLD: usize = if cfg!(miri) { 12 } else { 120 };
+pub(super) const HGCD_THRESHOLD: usize = if cfg!(miri) {
+    12
+} else {
+    tuned(option_env!("CEEXP_TUNE_HGCD"), 120, 12, 8192)
+};
 
 /// Counts of the paths of the gcd, for the unit tests that must reach them.
 #[cfg(test)]
@@ -815,7 +834,9 @@ mod tests {
         ];
         let before: Vec<usize> = counters.iter().map(|&c| counted(c)).collect();
         let t = GCD_DC_THRESHOLD;
-        for n in [t - 1, t, t + 1, 2 * t, 3 * t + 7] {
+        // The gcd hands the half-gcd its top two thirds: at the last size, more than
+        // `HGCD_THRESHOLD` limbs, whichever threshold is the larger.
+        for n in [t - 1, t, t + 1, 2 * t, 3 * t.max(HGCD_THRESHOLD) + 7] {
             for runs in [false, true] {
                 let draw = |rng: &mut SplitMix64, n| if runs { rng.runs(n) } else { rng.limbs(n) };
                 let (x, y, g) = (draw(&mut rng, n), draw(&mut rng, n - 2), draw(&mut rng, 5));
@@ -829,8 +850,14 @@ mod tests {
                 assert_eq!(engine_gcd(&x, &z), binary_gcd(&x, &z));
             }
         }
-        for (i, (&c, b)) in counters.iter().zip(before).enumerate() {
-            assert!(counted(c) > b, "path {i} not reached");
+        // The draws sit around the thresholds. With the distributed ones they reach every
+        // path; with others, which only the calibration of #309 builds (`CEEXP_TUNE_GCD_DC`,
+        // `CEEXP_TUNE_HGCD`), a path may fall between them, and the test checks the gcds
+        // alone.
+        if option_env!("CEEXP_TUNE_GCD_DC").is_none() && option_env!("CEEXP_TUNE_HGCD").is_none() {
+            for (i, (&c, b)) in counters.iter().zip(before).enumerate() {
+                assert!(counted(c) > b, "path {i} not reached");
+            }
         }
     }
 }
