@@ -226,3 +226,52 @@ Extensión geométrico-aritmética del experimento de cajas con ejes reales ($+1
 - **Imposibilidad con 1 sola cara nula ($c = a$):** equivale a que $b^2 + a^2$ y $b^2 - a^2$ sean ambos cuadrados — imposible por el teorema de Fermat (1640) sobre números congruentes.
 - **Equivalencia con el problema abierto de Euler (1719):** un cuboide perfecto no nulo en $\mathbb{R}^{2,1}$ con $c > \sqrt{a^2+b^2}$ equivale biyectivamente a un cuboide perfecto euclidiano clásico $(a, b, g)$ con diagonal espacial $c$.
 - **Línea `ceexp`:** barrido masivo de **ladrillos de Euler en $\mathbb{R}^{2,1}$** (las 3 diagonales de cara exactas) y de los regímenes no nulos $c < a < b$ y $a < c < b$ (sistemas $u^2+c^2=a^2, v^2+c^2=b^2, u^2+v^2+c^2=g^2, u^2+v^2+2c^2=f^2$) con el motor `v4.0` / GPU `v5.0`.
+
+---
+
+## 9. Áreas con Asíntotas, Empaquetamientos Enteros de Bolas (2D Apolonio / $\mathbb{Z}[i]$ y 3D Soddy) e Integración Certificada
+
+Origen de la rama: pregunta sobre áreas bajo curvas con asíntotas en $x = 0$ y $y = 0$, si el llenado con bolas infinitesimales sirve para integrar rápido, cómo aparecen patrones aritméticos en la sucesión de curvaturas (reales, imaginarias y en $\mathbb{R}^n$), qué ocurre con las «trampas de llenado» / dinámica de monedas, y cómo diseñar un motor de integración certificada nativo en `ceexp`.
+
+### 9.1 Curvas con asíntotas en $x = 0$ y $y = 0$ bajo la teoría nicoliana
+- **Divisoria exacta $y = 1/x$:** tender a $0$ en ambos ejes no garantiza área finita ($\int_0^1 \frac{dx}{x} = \int_1^\infty \frac{dx}{x} = \infty$, porque cada duplicación de $x$ contiene un bloque de área $\ge 1/2$). El área total en $(0, \infty)$ es finita si la curva diverge más lento que $1/x$ en $0^+$ y decae más rápido que $1/x$ en $\infty$ (p. ej. $\int_0^\infty \frac{dx}{\sqrt{x}(1+x)} = \pi$, la simétrica $xy(x+y)=2$, o $e^{-x}|\ln x|$ ligada a $\gamma$).
+- **Esqueleto nicoliano en $y = b/x$:** sobre primos $p > b$ (y pseudoprimos de Fermat / Carmichael), $N_b(p) = \frac{b^p \bmod p}{p} = \frac{b}{p}$ yace exactamente sobre la hipérbola $y = b/x$ (suma prima divergente $\sum N_b(p) \sim b \ln\ln X$; cuadrado convergente $b^2 P(2)$).
+- **Detector de convergencia por Cadenas Leonianas (Paper 9):**
+  - **Modelo A ($b = 1$):** sobre $u_j = \{1/j\}$ dispara infinitos acarreos espaciados exponencialmente ($j \approx e^m$), mientras que sobre curvas de área finita ($1/j^2$) los acarreos se congelan tras un número finito de pasos.
+  - **Modelo B ($b \ge 2$, dualidad retrospectiva):** comprime incluso la hipérbola divergente $1/j$ en la constante exacta $\Lambda_b = \sum_{j=1}^\infty \{1/j\} b^{-j} = \ln\bigl(\frac{b}{b-1}\bigr) - \frac{1}{b}$ (para $b = 2$: $\ln 2 - \frac{1}{2}$).
+  - **Polígono de Parra:** $1/j$ genera una espiral logarítmica expansiva de radio $\sim N/\sqrt{1 + 4\pi^2}$; una cola integrable congela el ángulo en un rayo recto.
+
+### 9.2 Relleno físico con bolas (Vitali / Descartes) vs. Integración Certificada en Bolas `[m ± r]`
+- **Prueba empírica en vivo ($\text{Área} = \frac{1}{2} - \frac{\pi}{8} \approx 0.107300918301276$):**
+  - El relleno literal *greedy* con bolas disjuntas cubre el $100\,\%$ en el límite (Teorema de Vitali), pero tras $200{,}000$ bolas exactas de Apolonio el error sigue en $1.14 \times 10^{-4}$ (pendiente log-log $-0.5316 \implies D_2 \approx 1.3058$, frente al teórico $1.305688\dots$).
+  - Sobre la exacta misma integral con singularidad de derivada infinita, la cuadratura **`tanh–sinh`** alcanza error $1.39 \times 10^{-17}$ en solo **$51$ nodos** (y ya supera a $200{,}000$ bolas con $13$ nodos).
+- **Círculos de Ford y conexión `A4.1` + `A4.4`:** las tangencias $|p_1 q_2 - p_2 q_1| = 1$ son exactamente las matrices $2\times 2$ de `certify_rec_cf`, y el área total en $[0, 1]$ satisface
+  $$\frac{\pi}{4}\sum_{q=1}^{\infty}\frac{\varphi(q)}{q^4} = \frac{45\,\zeta(3)}{2\,\pi^3} = 0.87228404106562797617519753217122587\dots$$
+  (certificado a $35$+ dígitos por `ceexp.zeta_interval` + `pi_interval`; cola asintótica exacta $\frac{3}{4\pi Q^2} \approx 0.238732/Q^2$).
+- **Hoja de ruta para un motor nativo de integración certificada en `ceexp` (`v4.1`–`v5.0+`):**
+  1. **Aritmética de bolas en Rust (`Ball { mid: Int, exp: i64, rad: Mag }`):** un solo `Int` + radio redondeado hacia arriba en ~12 bytes (~2× menos RAM y ~2–4× menos productos que `[lo, hi]` a alta precisión).
+  2. **Integración 1D certificada paralela:** `tanh–sinh` / Gauss–Legendre multi-hilo sobre `ceexp_asm` + `rayon` + descomposición por bloques exactos de Euler–Maclaurin (Paper 9) para singularidades/asíntotas, validada con *harness* alternado frente a `mpmath`, `scipy` y `python-flint`/Arb + certificados SHA-256 portables.
+  3. **Integración en alta dimensión con Hiperuniformidad Clase-I (candidato a paper):** usar **Cadenas Leonianas deterministas ($b = 1$, $S(\omega) \sim \omega^2$)** como generador de cuadratura hiperuniforme en dimensión $d = 2\dots 50$ y compararlo con Monte Carlo, Sobol y Halton.
+
+### 9.3 Sucesiones enteras de curvaturas: Apolonio 2D ($\mathbb{Z}$ y $\mathbb{Z}[i]$), Soddy 3D ($\mathbb{Z}[\omega]$) y límite dimensional $\mathbb{R}^n$
+- **Teorema de Soddy–Gosset en $\mathbb{R}^n$:** $(\sum_{j=1}^{n+2} k_j)^2 = n\sum_{j=1}^{n+2} k_j^2 \implies k_{\text{nueva}} = \frac{2}{n-1}\sum_{j=1}^{n+1} k_j - k_{\text{vieja}}$. El factor $\frac{2}{n-1}$ es entero **únicamente para $n = 2$ (factor $2$) y $n = 3$ (factor $1$)**; para $n \ge 4$ aparecen denominadores y solapamientos.
+- **Trilogía aritmética verificada en vivo para cruzar con `ceexp` en `v4.1.0`:**
+  1. **Apolonio 2D real $(0, 1, 1, 4)$:** solo residuos $\{0, 1, 4, 9, 12, 16\} \pmod{24}$; todos los primos cumplen $p \equiv 1 \pmod{24}$ (`73, 97, 193, 313, ...`), $D_2 \approx 1.3057$, grupo en $\mathrm{SO}(3,1)$ (enlazado con §8 y con la refutación de 2023 de la Conjetura Local–Global).
+  2. **Apolonio 2D complejo en enteros gaussianos $\mathbb{Z}[i]$ (`(0, 1, 2i, 3+4i)` — mezcla de bola real e imaginaria):**
+     - En el borde ($k_1 = 0$) genera **todas las ternas pitagóricas** $k = (u + vi)^2$: `3+4i`, `8+6i`, `5+12i`, `15+8i`, `7+24i`, `21+20i`, `35+12i`, `9+40i`…
+     - Ninguna bola hija vuelve a ser puramente real ni puramente imaginaria; sus normas $|k|^2 = a^2 + b^2$ preservan las mismas $6$ clases $\{0, 1, 4, 9, 12, 16\} \pmod{24}$ y $D_{\text{eff}} \approx 1.310$, con primera norma prima en **`63 + 80i`** ($|k|^2 = 10{,}369 \equiv 1 \pmod{24}$).
+     - En $\mathbb{R}^{p,q}$, las bolas reales ($r^2 > 0$), imaginarias ($r^2 < 0$) y el cono nulo ($r = 0$) particionan conjuntamente el $100\,\%$ del espacio.
+  3. **Esferas de Soddy 3D `(0, 0, 1, 1, 1)` ($k_{\text{nueva}} = a + b + c + d - k_{\text{vieja}}$):**
+     - Excluye el $100\,\%$ de $k \equiv 2 \pmod 3$ (solo aparecen $k \equiv 0, 1 \pmod 3$); todos los primos $> 3$ son **primos de Eisenstein** $p \equiv 1 \pmod 3$ (`7, 13, 19, 31, 37, ...`), $D_3 \approx 2.4739$ (`2.437` en $50{,}000$ esferas).
+     - **Efecto medido bajo `ceexp` (`analyze_modular_thermometer` en `3..259`):** en $b = 2$ elimina exactamente todas las potencias impares de $2$ ($2^{2m+1} \equiv 2 \pmod 3$: `4` extinciones vs. `7` en $\mathbb{Z}$; media $N_2$: `0.3348` vs. `0.2917`), mientras que en $b = 3$ preserva el $100\,\%$ de las extinciones (`5` de `5`).
+  4. **Cuadrado unitario $a \times a$ (invariante de escala):** la bola central tiene $r_1 = a/2$ y las $4$ bolas de las esquinas $r_2 = a\frac{3 - 2\sqrt{2}}{2}$, de curvatura $k_2 = 6 + 4\sqrt{2} \in \mathbb{Z}[\sqrt{2}]$ (unidad fundamental de Pell, Paper 6); en hipercubos $1^n$, $r_2(n) = \frac{\sqrt{n}-1}{2(\sqrt{n}+1)} \to \frac{1}{2}$.
+- **Experimentos `v4.1.0`:** barrido masivo de curvaturas 2D (Apolonio real + $\mathbb{Z}[i]$), 3D (Soddy) y cuadrado $\mathbb{Z}[\sqrt{2}]$ bajo `power_residue_batch`, `modular_thermometer`, $g_b = \mu * f_b$ y función zeta de Apolonio/Soddy $\zeta_{\mathcal{P}}(s) = \sum k^{-s}$.
+
+### 9.4 Leyes de escala, equilibrio $\varepsilon^*$ y física de llenado (trampas y alcancía móvil)
+- **Leyes de potencia acopladas por $D$:** al bajar la escala $\varepsilon \to 0$, $N(\varepsilon) \sim c_1 \varepsilon^{-D}$, $V_{\text{vacío}}(\varepsilon) \sim c_2 \varepsilon^{d-D} \to 0$, y $S(\varepsilon) \sim c_3 \varepsilon^{-(D-d+1)} \to \infty$ (en 3D, $V_{\text{vacío}} \sim \varepsilon^{0.526}$ y $S \sim \varepsilon^{-0.474}$, casi espejo exacto en torno a $D = 2.5$).
+- **Equilibrio matemático único:** minimizando $J(\varepsilon) = V_{\text{vacío}}(\varepsilon) + \lambda S(\varepsilon)$ da $\varepsilon^* = \lambda \frac{(D-d+1)c_3}{(d-D)c_2}$ (lineal en $\lambda$ para cualquier $d$).
+- **Clasificación de reducciones, movimiento y trampas:**
+  - *Trampas topológicas:* moldes con interior vacío y área positiva (p. ej. $[0,1]^2 \setminus \mathbb{Q}^2$ o Cantor gordo) tienen área $> 0$ y capacidad de bolas $= 0$.
+  - *Reducción parcial ($k < n$ ejes) o vibración interna de amplitud fija $A > 0$ en $m$ ejes:* toda dirección no reducida o con amplitud fija impone un tamaño efectivo $\varepsilon_{\text{ef}} \approx \varepsilon + A$ y bloquea el llenado en un techo fijo ($90.69\,\%$ en 2D hexagonal; *jamming* $\sim 64\text{–}74\,\%$ en 3D).
+  - *Alcancía móvil:* velocidad constante no altera nada (relatividad galileana); agitación suave controlada (*tapping* / recocido mecánico) rompe trampas de *jamming* y eleva la densidad hacia el óptimo cristalino ($74.05\,\%$) o segrega por tamaño; agitación violenta ($a > g$) fluidiza y reduce la densidad (existe intensidad óptima de agitación).
+  - *Frontera deformable $M(t)$ (globo, función suave o caos):* un globo al vacío alcanza $100\,\%$ de llenado sin aire solo si las piezas forman un bloque convexo sin huecos internos (p. ej. una única pila cilíndrica de monedas; en cuadrícula $2\times 2$ o hexagonal quedan túneles internos sellados del $21.46\,\%$ / $9.31\,\%$); las deformaciones conformes de Möbius en 2D preservan círculos y tangencias de Apolonio, mientras que las no conformes generan histéresis; una deformación pseudoaleatoria rápida ($\tau_{\text{deform}} \ll \tau_{\text{relleno}}$) impone una **escala límite dinámica $\varepsilon_{\text{din}}$** con vacío irreducible $\sim \varepsilon_{\text{din}}^{d-D} > 0$ (y guiada por Modelo A $b=1$ hiperuniforme mantiene fluctuaciones acotadas $O(1)$ frente al $\sqrt{t}$ difusivo).
