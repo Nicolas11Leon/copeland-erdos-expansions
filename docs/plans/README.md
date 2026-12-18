@@ -1,6 +1,6 @@
 # Tablero Maestro de `ceexp` — Qué está Hecho, Qué está en Curso y Qué Queda en Pausa
 
-**Última actualización:** 2026-12-15  
+**Última actualización:** 2026-12-18  
 Este archivo es el **único índice central** del proyecto. Siempre que termines una versión o quieras saber qué dejamos pendiente en el camino (software, matemáticas, papers o publicaciones), abre **solo este archivo**.
 
 ---
@@ -32,15 +32,15 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 
 ### Ciclo `v4.0.0` (cerrado por `#310`; el autor promueve `qa` a `main` y publica)
 - **Milestone GitHub:** `v4.0.0` (`#284`–`#315`).
-- **PRs del ciclo:** `#316`–`#317`, `#319`–`#334`, `#336`–`#337`, `#339`–`#341`, `#343` y el de `#310`:
+- **PRs del ciclo:** `#316`–`#317`, `#319`–`#334`, `#336`–`#337` y `#339`–`#340` (en `qa` desde `b5ab2c0`), y `#341`, `#343` y `#344` para E5:
   - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
   - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
-  - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE) y `aarch64` (`#293`, `#294`, `#295`).
-  - **E2 (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), NTT con tres primos y Garner (`#299`, PR `#331`).
-  - **E3 (`#287`):** división Burnikel–Ziegler y exacta (`#300`, PR `#332`), gcd de Möller, raíces y potencias modulares (`#301`, PR `#333`), conversiones de base (`#302`, PR `#334`), `Int` sobre el motor propio y retiro de `dashu-int` (`#303`, PR `#336`).
-  - **E4 (`#288`):** `zeta` con los números tangentes sobre `addmul_1` y una división por intervalo (`#304`, PR `#337`), potencias modulares por lotes y transformadas compartidas en la suma exacta del termómetro (`#306`, PR `#339`), hojas del certificador de fracciones continuas sobre limbs (`#307`, PR `#340`; SHA-256 se queda en `hashlib`, ADR-0012 decisión 11).
-  - **E5 (`#289`):** campaña de rigor (`#308`, PR `#341`: más de 10^7 entradas de fuzzing, Miri, ASan por nivel, puerta de fronteras), umbrales calibrados en x86_64 y aarch64 y tablas oficiales frente a `3.0.1` (`#309`, PR `#343`: con `ceexp-core`, las 16 llamadas públicas de 1,00× a 2,61× más rápidas y los kernels de 2,20× a 69,0×, con los mismos SHA-256), release `4.0.0` y ADR-0013 (`#310`).
-- **Siguiente (`v4.1.0`):** criba de radicales por ventanas (subir `RAD_SIEVE_SPREAD` sin que crezca la memoria), frontera Python↔Rust con búferes en vez de listas, transformadas compartidas con Garner con signo en el certificador CF; horizonte posterior según `HORIZONTE_V4_A_V8.md`.
+  - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE + fix `vzeroupper!`) y `aarch64` (`#293`, `#294`, `#295`, `#330`).
+  - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, PR `#331`, $10^6$ dígitos en `5.3–8.7 ms` pool / `15.0 ms` 1 hilo)**.
+  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, PR `#332`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, PR `#333`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, PR `#334`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, PR `#336`, `ceexp_core --no-default-features` con 0 dependencias externas)**.
+  - **E4 cerrada al 100 % (`#288`):** `zeta_em` sobre `addmul_1` + una división por intervalo (`#304`, PR `#337`, `2.5×` frío / `2.2×` tibio), `powmod_batch` AVX2+FMA / AVX-512 IFMA + hojas en palabras y NTT compartida en el termómetro (`#306`, PR `#339`, `modular_thermometer` `0.078–0.080 s`, `3.9–4.1×`; `power_residue_batch` `15.5–18×`), y hojas en limbs + `mat2_apply` en `certify_rec_cf` (`#307`, PR `#340`, `33.5 ms` a $10^5$ dígitos `2.2×`, `0.73 s` a $10^6$ dígitos `2.6×`; SHA-256 se queda en `hashlib`, ADR-0012 decisión 11). Al cierre de E4, los 8 kernels de telemetría superaban a `3.0.1` (`2.2×` a `54×`) con paridad bit a bit.
+  - **E5 (`#289`):** campaña de rigor (`#308`, PR `#341`: más de 10^7 entradas de fuzzing, Miri, ASan por nivel, puerta de fronteras), umbrales calibrados en x86_64 y aarch64 y tablas oficiales frente a `3.0.1` (`#309`, PR `#343`: con `ceexp-core`, las 16 llamadas públicas de 1,00× a 2,61× más rápidas y los kernels de 2,20× a 69,0×, con los mismos SHA-256), release `4.0.0` y ADR-0013 (`#310`, PR `#344`).
+- **Siguiente (`v4.1.0`):** criba de radicales por ventanas (subir `RAD_SIEVE_SPREAD` sin que crezca la memoria), frontera Python↔Rust con búferes en vez de listas, transformadas compartidas con Garner con signo en el certificador CF, y los primeros experimentos de §3.B; horizonte posterior según `HORIZONTE_V4_A_V8.md`.
 
 ---
 
@@ -57,13 +57,17 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 | **2027 (al reabrir)** | Reapertura de ***JIS* (*Journal of Integer Sequences*)** $\to$ enviar **Paper 1** apoyado en `OEIS A403095` + nuevas secuencias. | Moratoria temporal de *JIS* |
 | **Post-`v4.0.0`** | Revisar y decidir los issues heredados de consolidación de papers `P1`–`P14` (`#197`–`#206`, `#174`–`#190`). | En pausa consciente |
 
-### B. Matemáticas e Ideas Experimentales en Pausa (para ejecutar apenas vuele `v4.0.0`)
-1. **Candidato directo a Paper 18 (más avanzado):** Irreducibles decimales de precisión acotada $D_k^{(b)}$ ($D_6^{(10)} = 149{,}348$ y $D_{20}^{(2)} = 244{,}533$ ya medidos; empujar $D_7^{(10)}$ a $10^7$) + Teorema de Coalescencia Exacta de Engel ($b = 4^r$ y esporádica única $b = 10$; Pierce $b = 4$; Lüroth $b = 6$, barrido ya hecho hasta $b = 256$, extender a $b = 1024$).
-2. **Geometría Pitagórica (`RAMAS_ESTUDIO_FUTURO.md` §1):** Árbol de Berggren–Barning, escisión $\Phi_b(\mathbb{P}_{1\bmod 4})$ vs. $\Phi_b(\mathbb{P}_{3\bmod 4})$ a $10^5$ dígitos, sumas de dos cuadrados (`A001481`) y diagonales casi cuadradas (`A001653`).
-3. **Números Metálicos y Espiral de Teodoro (§2):** $\sigma_k$ bajo $M_g$ a alta precisión y ángulos $\theta_n = \sum_{k=1}^n \arctan(1/\sqrt{k}) \bmod 2\pi$.
-4. **Razones Impares vs. Pares, Derivadas y $\mathbb{Z}[i]$ (§3–§4):** Ley de escala $\div 10$ en CF, integrales de Borwein eternas, fase compleja $i^n$ y primos gaussianos.
-5. **Contraste de Áreas, Campanas de Gauss vs. Lévy e Hiperuniformidad:** Barrido sobre miles de sucesiones midiendo desviación respecto a Gauss ($O(\sqrt{N})$), colas pesadas (Lévy) e hiperuniformidad Clase I ($O(1)$).
-6. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
+### B. Matemáticas e Ideas Experimentales en Pausa (para ejecutar apenas vuele `v4.0.0` / `v4.1.0`)
+1. **Primeros experimentos `v4.1.0` — Familia de Potencias ($x^k, x^x, p^p, \sum n^{-n}$), Teichmüller y Primos de Wieferich (`RAMAS_ESTUDIO_FUTURO.md` §6):** Barrido cruzado completo en `ExperimentMatrix` (con tamiz anti-espejismo en 2 fases) de $x^k$, $x^x$, $p_n^{p_n}$, series recíprocas $S_{\mathcal{A}} = \sum_{n \in \mathcal{A}} n^{-n}$ y potencias de $D_k^{(b)}$ contra todos los operadores/expansiones de `ceexp`; teoremas exactos $f_b(p^k) = \omega_p(b) \bmod p^k$ (Teichmüller $p$-ádico) y $f_b(p^k) = b \iff b^{p-1} \equiv 1 \pmod{p^k}$ (Wieferich / súper-Wieferich multi-base + cociente de Fermat $q_p(b)$); criterios certificados de Robin (HCN) y Nicolas (primoriales) ligados a RH.
+2. **Candidato directo a Paper 18 (más avanzado):** Irreducibles decimales de precisión acotada $D_k^{(b)}$ ($D_6^{(10)} = 149{,}348$ y $D_{20}^{(2)} = 244{,}533$ ya medidos; empujar $D_7^{(10)}$ a $10^7$) + Teorema de Coalescencia Exacta de Engel ($b = 4^r$ y esporádica única $b = 10$; Pierce $b = 4$; Lüroth $b = 6$, barrido ya hecho hasta $b = 256$, extender a $b = 1024$).
+3. **Geometría Pitagórica (`RAMAS_ESTUDIO_FUTURO.md` §1):** Árbol de Berggren–Barning, escisión $\Phi_b(\mathbb{P}_{1\bmod 4})$ vs. $\Phi_b(\mathbb{P}_{3\bmod 4})$ a $10^5$ dígitos, sumas de dos cuadrados (`A001481`) y diagonales casi cuadradas (`A001653`).
+4. **Números Metálicos y Espiral de Teodoro (§2):** $\sigma_k$ bajo $M_g$ a alta precisión y ángulos $\theta_n = \sum_{k=1}^n \arctan(1/\sqrt{k}) \bmod 2\pi$.
+5. **Razones Impares vs. Pares, Derivadas y $\mathbb{Z}[i]$ (§3–§4):** Ley de escala $\div 10$ en CF, integrales de Borwein eternas, fase compleja $i^n$ y primos gaussianos.
+6. **Contraste de Áreas, Campanas de Gauss vs. Lévy e Hiperuniformidad:** Barrido sobre miles de sucesiones midiendo desviación respecto a Gauss ($O(\sqrt{N})$), colas pesadas (Lévy) e hiperuniformidad Clase I ($O(1)$).
+7. **Frontera Computable de $\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver* (`RAMAS_ESTUDIO_FUTURO.md` §7):** Aproximaciones diádicas $\Omega_{L,T} \nearrow \Omega_U$, certificación del prefijo exacto de Engel/Pierce/Lüroth/CF hasta el muro de indecidibilidad y detección de saltos tardíos estilo *Busy Beaver* (ideal para `v4.1` / GPU `v5.0`).
+8. **Hipercubos $\mathbb{R}^{p,q}$ Guiados por Aritmética y Cuboides en $\mathbb{R}^{2,1}$ (`RAMAS_ESTUDIO_FUTURO.md` §8):** Camino A: hipercubo de Mertens ($\mu(k)$, $d_N^2 = M(N)$ y RH) + hipercubo de Chebyshov ($p_k \bmod 4$, cruces imaginario $\to$ real). Camino B: familia nula exacta $(a,b,ci)$ y barrido de ladrillos/cuboides de Euler en $\mathbb{R}^{2,1}$.
+9. **Áreas con Asíntotas, Bolas de Apolonio ($\mathbb{Z}$ y $\mathbb{Z}[i]$) / Soddy 3D ($\mathbb{Z}[\omega]$) e Integración Certificada (`RAMAS_ESTUDIO_FUTURO.md` §9):** Curvas con asíntotas en $x=0, y=0$ bajo $N_b$ y Cadenas Leonianas; Círculos de Ford ($\frac{45\zeta(3)}{2\pi^3}$); curvaturas enteras en 2D ($\equiv 1 \pmod{24}$), $\mathbb{Z}[i]$ (ternas pitagóricas + primera norma prima $63+80i \to 10{,}369$) y Soddy 3D ($p \equiv 1 \pmod 3$, corte de potencias impares de $2$); equilibrio de escala $\varepsilon^*$ y ruta de aritmética de bolas `[m ± r]` + `tanh–sinh` paralelo + cuadratura hiperuniforme Leoniana.
+10. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
 
 ### C. Motores y Versiones Futuras (en [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md))
 - **`v4.1.0`:** Formato binario entrópico `.ceexp` (`schema_version = 3`, ~2.0 bits Lüroth / ~3.43 bits CF) + Checkpoints Merkle + cruce Python *zero-copy*.
