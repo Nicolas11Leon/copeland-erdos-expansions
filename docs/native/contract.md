@@ -1349,8 +1349,10 @@ value whatever its scores, for the reason that the report gives. `RAD_SIEVE_SPRE
 since #348: its value of 32 was measured against 4.0.0 on every shape of batch of that
 ticket, in every order and from 1 to `2^47`, while the workload of its step holds
 4,096 values from `10^9` alone, which stand neither for short batches nor for other
-magnitudes. In 4.0.0 it also bounded the memory of the sieve, whose table took 8 bytes per
-number of the span; the sieve by windows of #348 no longer depends on it.
+magnitudes. On the i5-10300H that workload scores 0.80 at 128 and at 256 against 32
+(`benchmarks/results/calibration_rad_sieve_spread_x86_64.md`). In 4.0.0 it also bounded
+the memory of the sieve, whose table took 8 bytes per number of the span; the sieve by
+windows of #348 no longer depends on it.
 
 Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.md`): the
 eight thresholds of the products, divisions and gcds keep the values they had, each within
