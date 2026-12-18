@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0 (unreleased)
+## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
 
@@ -593,6 +593,12 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
 - **Short quotients of the exact division (#309):** `div_exact` keeps its quotient and its work on the stack up to 512 limbs, as the division does, instead of two vectors: short quotients, such as those of a fraction reduced by a large gcd, spent most of their time allocating, zeroing and copying. Timed against the previous code in alternation on a quiet machine (best of 7 rounds, on one core), the 62 sizes that the new buffer takes, divisors of 64 to 250 limbs with quotients of 1 to 64 limbs, take 0.45 to 0.99 of the time (geometric mean 0.69), the shortest quotients gaining the most, and none is slower; the 50 sizes outside it, which run the same code, differ by at most 1.4 %.
 - **The auditor's notes on the power residues (#339):** the AVX2+FMA kernel loses a redundant broadcast after its loop; its proof now bounds `a r / n` by `max(b, 1) n - 1 <= 2^51 - 2`, which covers `b = 1`; and the offsets that the assembly reads in `Block` are checked at compile time.
 - **Static cleanup (#309):** `cargo clippy --workspace --all-targets -- -D dead_code -D warnings`, `ruff` and `mypy --strict` report nothing, and no tracked file names an external tool.
+
+### Release (E5: #310)
+- **Version 4.0.0** for `ceexp` and `ceexp-core`, which keep sharing their number: `ceexp.__version__`, the workspace of `rust/Cargo.toml` and its three lock files, `CITATION.cff`, `README.md` and `docs/api.md`; the extra `ceexp[rust]` requires `ceexp-core~=4.0.0`. The contract stays at version 10.
+- **ADR-0013** records the release: the engine of ADR-0011 and the kernels of ADR-0012, no external mathematical dependency in `ceexp_core`, the kernels chosen at run time, the no-regression gate as a condition of the release, and thresholds calibrated per architecture. ADR-0004 and ADR-0006 to ADR-0012, which releases 3.0 and 4.0 implemented, are now Accepted.
+- **Certificates of the papers:** the manifests of Papers 8, 11, 13 and 14 are regenerated: only their 34 fields `ceexp_version` change, and the README of each paper pins the new SHA-256 of its manifest.
+- **Plans:** `docs/plans/README.md` records the state of the cycle and what waits for 4.1.0.
 
 ## 3.0.1 (2026-12-14)
 

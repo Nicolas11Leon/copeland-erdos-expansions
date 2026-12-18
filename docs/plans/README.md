@@ -30,14 +30,17 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 - **Identidad académica conectada:** ORCID [`0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X) · Zenodo [`10.5281/zenodo.24693622`](https://doi.org/10.5281/zenodo.24693622) · OEIS aprobado **[`A403095`](https://oeis.org/A403095)**.
 - **Corpus de 17 manuscritos (`P1`–`P17`):** indexados en [`papers/INDEX.yaml`](../../papers/INDEX.yaml), con sus 16 suites de verificación pasando en `3.0.1`.
 
-### En ejecución AHORA MISMO (`v4.0.0`)
-- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`)
-- **Ya mergeado en `qa` (`d72d1e1`, PRs `#316`–`#317`, `#319`–`#329`):**
+### Ciclo `v4.0.0` (cerrado por `#310`; el autor promueve `qa` a `main` y publica)
+- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`).
+- **PRs del ciclo:** `#316`–`#317`, `#319`–`#334`, `#336`–`#337`, `#339`–`#341`, `#343` y el de `#310`:
   - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
   - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
   - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE) y `aarch64` (`#293`, `#294`, `#295`).
-  - **E2 parcial (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`, ya `1.52×–1.63×` sobre `dashu-int` hasta 16,384 limbs).
-- **Siguiente bloque pendiente en `v4.0.0`:** **`A2.4` (`#299`, NTT)** $\to$ **E3 (`#287`: `#300`–`#303`, división/Half-GCD/raíces/radix y retiro de `dashu-int`)** $\to$ **E4 (`#288`)** $\to$ **E5 (`#289`, rigor y release PyPI `4.0.0`)**.
+  - **E2 (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), NTT con tres primos y Garner (`#299`, PR `#331`).
+  - **E3 (`#287`):** división Burnikel–Ziegler y exacta (`#300`, PR `#332`), gcd de Möller, raíces y potencias modulares (`#301`, PR `#333`), conversiones de base (`#302`, PR `#334`), `Int` sobre el motor propio y retiro de `dashu-int` (`#303`, PR `#336`).
+  - **E4 (`#288`):** `zeta` con los números tangentes sobre `addmul_1` y una división por intervalo (`#304`, PR `#337`), potencias modulares por lotes y transformadas compartidas en la suma exacta del termómetro (`#306`, PR `#339`), hojas del certificador de fracciones continuas sobre limbs (`#307`, PR `#340`; SHA-256 se queda en `hashlib`, ADR-0012 decisión 11).
+  - **E5 (`#289`):** campaña de rigor (`#308`, PR `#341`: más de 10^7 entradas de fuzzing, Miri, ASan por nivel, puerta de fronteras), umbrales calibrados en x86_64 y aarch64 y tablas oficiales frente a `3.0.1` (`#309`, PR `#343`: con `ceexp-core`, las 16 llamadas públicas de 1,00× a 2,61× más rápidas y los kernels de 2,20× a 69,0×, con los mismos SHA-256), release `4.0.0` y ADR-0013 (`#310`).
+- **Siguiente (`v4.1.0`):** criba de radicales por ventanas (subir `RAD_SIEVE_SPREAD` sin que crezca la memoria), frontera Python↔Rust con búferes en vez de listas, transformadas compartidas con Garner con signo en el certificador CF; horizonte posterior según `HORIZONTE_V4_A_V8.md`.
 
 ---
 

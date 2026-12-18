@@ -32,11 +32,11 @@ dependencies = [
 
 [[package]]
 name = "ceexp_asm"
-version = "3.0.1"
+version = "4.0.0"
 
 [[package]]
 name = "ceexp_core"
-version = "3.0.1"
+version = "4.0.0"
 dependencies = [
  "ceexp_asm",
  "rayon",

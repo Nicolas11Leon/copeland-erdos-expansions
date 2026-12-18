@@ -1,6 +1,6 @@
 # ADR-0011: An In-House Big-Integer Engine Replaces `dashu-int` Behind `ceexp_core::bigint`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Issues:** #290 (A0.1), epics #286 and #287; carries out the "future option" of [ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md) and, once #303 lands, supersedes its first decision (the choice of `dashu-int`). The other decisions of ADR-0005 stand: one module names the arithmetic, MIT/Apache-only bundled code, `gmpy2` may be kept above a size threshold, and a change of library needs an ADR.
 

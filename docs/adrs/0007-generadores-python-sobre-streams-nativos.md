@@ -1,6 +1,6 @@
 # ADR-0007: Generators Keep Their Python Generator Functions over Native Streams
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Issues:** #260 (R4.1), epic #240; follows [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) and [ADR-0006](0006-reales-perezosos-en-python-sobre-nucleos-nativos.md)
 

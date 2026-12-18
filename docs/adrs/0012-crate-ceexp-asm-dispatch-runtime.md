@@ -1,6 +1,6 @@
 # ADR-0012: Assembly and SIMD Kernels Live in an Internal `ceexp_asm` Crate, Chosen at Run Time
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Issues:** #290 (A0.1), #291 (A0.2), #292 (A0.3), epics #284 and #285; serves the engine of [ADR-0011](0011-motor-bigint-propio-cero-dependencias.md) and keeps the portable wheels of [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md)
 
