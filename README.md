@@ -10,7 +10,7 @@
 
 **Given only $N$ decimal digits (or an exact rational uncertainty interval $[L, U]$) of a real constant, how many terms of its expansion can be published with mathematical certainty?**
 
-`ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration and optional Rust kernels, `pip install "ceexp[rust]"`) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
+`ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration and an optional in-house Rust + assembly engine, `pip install "ceexp[rust]"`) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
 
 On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), whose certified Engel expansion is published as OEIS [**A403095**](https://oeis.org/A403095) (*N. León, 2026*), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
 
@@ -22,9 +22,9 @@ On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS 
 
 ```bash
 pip install ceexp               # zero required dependencies (Python 3.11+)
-pip install "ceexp[fast]"       # recommended for large N: optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
+pip install "ceexp[rust]"       # recommended: in-house Rust + assembly kernels (ceexp-core, 0 external math deps, abi3 wheels for Linux/macOS/Windows)
+pip install "ceexp[fast]"       # optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
 pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
-pip install "ceexp[rust]"       # optional Rust kernels (ceexp-core, wheels for Linux, macOS and Windows): same results bit for bit
 ```
 
 ## Quickstart
@@ -78,10 +78,11 @@ ceexp order 10 100000000000031
 PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify        # 1M-digit divergence & SHA-256 verification
 PYTHONPATH=src python3 paper/reproduce_applications.py --verify      # 44.1->48 kHz audio resampling & CODATA 2022
 PYTHONPATH=src python3 benchmarks/stress_10m_and_wheel.py --full-all # 10M-digit full-prefix & wheel parity
-PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 322 tests (stdlib; 326 with Hypothesis)
+PYTHONPATH=src python3 benchmarks/bench_release.py                   # 16-call native contract benchmark across backends
+PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 577 tests (stdlib, gmpy2 & rust)
 ```
 
-### 4. Exact intervals, algebraic roots & Oppenheim schemes (`v1.7.0`)
+### 4. Exact intervals, algebraic roots, Oppenheim schemes & lazy reals
 
 ```python
 from fractions import Fraction
@@ -90,7 +91,9 @@ from ceexp import (
     certify_algebraic,
     certify_constant,
     certify_oppenheim,
+    compute,
     verify_certificate,
+    zeta_interval,
 )
 from ceexp.oppenheim import SYLVESTER
 
@@ -108,19 +111,25 @@ assert alg.terms == (0, 2, 2, 2, 2, 2, 2, 2, 2, 2)
 # 3. Generalized Oppenheim schemes (Engel, Luroth, Sylvester, Cantor-product, or custom)
 opp = certify_oppenheim(Fraction(3, 7), scheme=SYLVESTER, max_terms=4)
 assert verify_certificate(opp, interval_certifier=SYLVESTER.interval_certifier()).ok
+
+# 4. Lazy certified reals (NLPReal) & real-axis Riemann zeta enclosures
+print(compute.pi.digits(50))
+z_neg1 = zeta_interval(-1, digits=20)
+assert Fraction(-1, 12) in z_neg1
 ```
 
 ---
 
-## What is new in `v1.7.0`
+## What is new in `v4.0.0`
 
-- **Phase 1 Interval & Constant Engine (`ceexp.intervals`):** Composable outward-rounded `ExactInterval(lo, hi)` rational enclosures (`+`, `-`, `*`, `/`, tight powers, `shift`, `reciprocal`, `.certify(...)`), high-level adaptive `certify_constant()` for `"e"`, `"pi"`, `"ln2"`, `"leonian_primes_base2"` ($\Lambda_2(\mathcal{P})$), `"teichmuller_real"` ($\Theta_{b,p}$), and arbitrary series brackets, plus Möbius–Teichmüller $p$-adic helpers (`mobius_residue_antisequence`, `teichmuller_lift`, `teichmuller_digits`, `is_wieferich_prime`).
-- **Exact Algebraic Root Certification (`ceexp.algebraic`):** Zero-float `IntPolynomial` arithmetic over $\mathbb{Z}[x]$, Sturm sequence real-root isolation, exact rational sign-bisection refinement, and direct `certify_algebraic()` -> `AlgebraicCertification` output (re-exported from top-level `ceexp`).
-- **Unified Oppenheim Expansion Engine (`ceexp.oppenheim`):** Generalized exact point and interval-certified `OppenheimScheme` engine covering presets `ENGEL`, `LUROTH`, `SYLVESTER`, and `CANTOR_PRODUCT` as well as custom $(h(a), g(a))$ schemes via `certify_oppenheim()`, `make_oppenheim_certifier()`, and `reconstruct_oppenheim()` (with `OppenheimScheme` and `certify_oppenheim` re-exported from `ceexp`).
-- **Reproducible Manuscript Audit & Governance (`scripts/audit_all_papers.py`, `AGENTS.md`, `docs/terminology.md`):** Automated LaTeX compilation (`0 Overfull`, `0` undefined refs), nickname-leakage scanning, and verifier execution across all companion manuscripts, alongside finalized P1/P2/P7/JOSS release audits.
-- **Core Capabilities Carried from `v1.6.0`:**
-  - `schema_version = 2` portable JSON certificates (`verify_certificate(..., strict_maximal=False)`), streaming SHA-256 hashing, 600-digit portable string threshold, `certify_batch()`, `force_stdlib()` parity oracle, segmented odd-only prime sieve (**10M digits in `0.73 s` / `46.9 MiB` RSS**), 16-step CF matrix composition, and `ceexp.experimental.modular_residues` / `ceexp.rootchains`.
-  - Applied certification benchmarks (`paper/reproduce_applications.py`): $44.1 \to 48\,\text{kHz}$ audio resampling and CODATA 2022 $1\sigma$ metrology bounds.
+- **In-House Zero-Dependency Rust + Assembly Engine (`ceexp-core 4.0.0`, [ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), [ADR-0013](docs/adrs/0013-version-4-0-motor-propio-y-ensamblador.md)):**
+  - Replaces `dashu-int` with an in-house big-integer engine inside `rust/ceexp_core` (`#![forbid(unsafe_code)]`, **0 external mathematical dependencies**; only optional `rayon` for multi-threading; compiles cleanly to `wasm32-unknown-unknown --no-default-features`): inline `< 2^128` fast path, Karatsuba, Bodrato Toom-3, 3-prime NTT with Garner reconstruction, Burnikel–Ziegler & exact division, Möller Half-GCD, integer roots, and subquadratic radix conversion.
+  - Runtime-dispatched assembly & SIMD limb kernels in `rust/ceexp_asm` for **x86_64** (`BMI2/ADX`, `AVX2+FMA`, `AVX-512 IFMA`) and **aarch64**, paired with a bit-identical scalar mirror, portable `abi3` wheels across 5 platforms (zero `-C target-cpu=native`), and architecture-calibrated method thresholds (`CEEXP_TUNE_*` for x86_64 and aarch64).
+  - **Verified `v4.0.0` vs. `v3.0.1` telemetry** (Intel Core i5-10300H, Python 3.12.3, [`benchmarks/results/telemetry_v4.0.0.md`](benchmarks/results/telemetry_v4.0.0.md), [`docs/native/contract.md`](docs/native/contract.md)): **1.00×–2.61×** faster across all 16 public contract calls (`−12.1` to `+2.0 MiB` peak RSS) and **2.20×–69.0×** faster in isolated native kernels (`rad_window` **69.0×**, `power_residue_window` **19.6×**, `modular_thermometer` **4.44×**, `primes_up_to` **4.21×**, `pi_interval` **3.28×**, `zeta_interval` **2.36×**, `certify_cf_ce100k` **2.20×**), with bit-for-bit identical SHA-256 digests across all four backends (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`) and zero regressions against `dashu-int`.
+- **Extreme Rigor Campaign ([`docs/auditorias/2026-12-17-b5a11e4-campana-de-rigor-v4.md`](docs/auditorias/2026-12-17-b5a11e4-campana-de-rigor-v4.md)):** Dedicated `rust/fuzz` crate with AddressSanitizer + `PROT_NONE` guard pages around assembly buffers (`> 10^7` inputs, 0 UB/panics), Miri verification, QEMU CPU-level emulation, Intel SDE (`AVX-512 IFMA`), and 4-backend differential boundary gate (`tests/test_boundary_gate.py`).
+- **Full Research Platform Carried from `v1.7`–`v3.0`:**
+  - `ceexp.compute` (`NLPReal`, `pi`, `e`, `ln2`, `euler_gamma`, `zeta`, `PrecisionContext`), `ceexp.zeta` (`zeta_interval`, `decimal_zeta_interval`, `DecimalInterval`), `ceexp.generators` (wheel-30 primes, semiprimes, $k$-almost primes, HCN, $\tau_r$-records, decimal rings $D_k^{(b)}$), `ceexp.operators` (`power_residue`, `radical`, `radical_embed`, `pad_const`, `cross_pad`), `ceexp.analyzers` (`analyze_modular_thermometer`, `seismograph`), and `ceexp.engine` (`ExperimentMatrix`).
+  - `ceexp.intervals` (`ExactInterval`, `certify_constant`), `ceexp.algebraic` (`IntPolynomial`, Sturm root isolation, `certify_algebraic`), `ceexp.oppenheim` (`OppenheimScheme`, `certify_oppenheim`), `schema_version = 2` portable JSON certificates, and applied audio ($44.1 \to 48\,\text{kHz}$) / CODATA 2022 benchmarks.
 
 ---
 
@@ -192,31 +201,33 @@ The canonical machine-readable index for all 17 manuscripts lives in [`papers/IN
 | **Paper 14** (`LP26n`) | `in-qa` | Cut-polytope volumes of $\mathbb{F}_2$ corner laws, arithmetic Borwein integrals (non-breaking powerful/Achilles families), geometric anti-randomness invariants, and finite-slip polygon locking. | [`papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex`](papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex) · [`papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py`](papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py) |
 | **Paper 15** (`LP26o`) | `in-qa` | Carry-free radical embedding $\Phi_b$ into the Copeland–Erdős digit scale: arithmetic Cantor set of dimension $0$, exact base-independent staircase values, Ridout transcendence for lacunary prime sets (rational iff finite), Dirichlet factorization $\zeta(s)F_b(s)$, Ramanujan-sum spectrum with bounded window variance, and proved Engel/Pierce/CF/Lüroth laws for $\mathcal{L}_b$. | [`papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex`](papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex) · [`papers/radical-copeland-erdos-embeddings/verify_radical_ce.py`](papers/radical-copeland-erdos-embeddings/verify_radical_ce.py) |
 | **Paper 16** (`LP26p`) | `in-qa` | Strict records of the divisor function $\tau_r(n)=\#\{d\mid n:\Omega(d)=r\}$: $(r+1)$-free rigidity, double-primorial structure $n=p_k\#\cdot p_m\#$ for $r=2$ (multiplier plateaus $\{1,2,6\}$ until record #27), Ramanujan-type maximal order, $\mathbb{Z}[1/b]$ localization, and the rigid-to-ballistic root carry-locking transition. | [`papers/tau-r-records-and-decimal-rings/tau-r-records-and-decimal-rings.tex`](papers/tau-r-records-and-decimal-rings/tau-r-records-and-decimal-rings.tex) · [`papers/tau-r-records-and-decimal-rings/verify_tau_r_decimal_rings.py`](papers/tau-r-records-and-decimal-rings/verify_tau_r_decimal_rings.py) |
-| **Paper 17** (`LP26q`) | `in-qa` | Positional zero-padding operators $M_g$ and $\operatorname{CrossPad}(\mathcal{A},\mathcal{B})$: exact infinite Engel cascades for stretched powers $r^k$, IEEE-754 \texttt{float64} divergence benchmarks, Roth/Liouville Diophantine transitions, and modular power-residue thermometry $(b^n\bmod n)/n$. | [`papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex`](papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex) · [`papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py`](papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py) |
+| **Paper 17** (`LP26q`) | `in-qa` | Positional zero-padding operators $M_g$ and $\operatorname{CrossPad}(\mathcal{A},\mathcal{B})$: exact infinite Engel cascades for stretched powers $r^k$, IEEE-754 `float64` divergence benchmarks, Roth/Liouville Diophantine transitions, and modular power-residue thermometry $(b^n\bmod n)/n$. | [`papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex`](papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex) · [`papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py`](papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py) |
 
 ---
 
 ## Repository layout
 
 ```text
-src/ceexp/        expansions, ExactInterval & certify_constant (ceexp.intervals), algebraic root isolation
-                  (ceexp.algebraic), Oppenheim schemes (ceexp.oppenheim), portable certificates (ceexp.certificate),
-                  formal Laurent engine (ceexp.laurent), rootchains, modular residues, block-wise series, CLI
-tests/            326 unit, property, differential, OEIS, and cross-discovery QA tests
-benchmarks/       1M/10M-digit stress suite, phase-breakdown profiler, and wheel parity verification
+src/ceexp/        expansions, ExactInterval & certify_constant (ceexp.intervals), lazy reals (ceexp.compute),
+                  zeta enclosures (ceexp.zeta), algebraic root isolation (ceexp.algebraic), Oppenheim schemes,
+                  generators, operators, analyzers, ExperimentMatrix, portable certificates, formal Laurent, CLI
+rust/             ceexp_asm (runtime-dispatched x86_64/aarch64 limb kernels), ceexp_core (#![forbid(unsafe_code)]
+                  in-house BigInt + native kernels, 0 external math deps), ceexp_py (PyO3 abi3 bindings), fuzz (ASan)
+tests/            577 unit, property, differential, boundary-gate, OEIS, and cross-discovery QA tests
+benchmarks/       1M/10M-digit stress suite, release parity benchmark, threshold calibration, and Rust telemetry
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + repro scripts)
 paper2/..paper7/  Companion manuscripts (Papers 2–4 and 6–7) with self-contained verifiers
-papers/           Canonical index (papers/INDEX.yaml) and Papers 8–14 with self-contained verifiers
-docs/             API reference (docs/api.md), author nomenclature (docs/terminology.md), roadmap (docs/ROADMAP.md), ADRs
+papers/           Canonical index (papers/INDEX.yaml) and Papers 8–17 with self-contained verifiers
+docs/             API reference (docs/api.md), native contract, author nomenclature, roadmap, plans, ADRs (0001–0013)
 AGENTS.md         Project constitution, strict nomenclature originality policy, and CI phase-gate rules
 ```
 
 ## Engineering governance & CI/CD
 
 Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with mandatory Research-to-Code Traceability (see [docs/adrs/](docs/adrs/) and [docs/api.md](docs/api.md)):
-- Every PR targeting `qa` or `main` runs **13 CI jobs**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.14 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build` + `twine check`, `verify-research` across both backends, `rust-native` (`cargo fmt`, `clippy`, `cargo test`, then the full suite and the verifiers on the optional Rust kernels), `rigor` (4,096 `proptest` cases per property of the Rust kernels, 400 Hypothesis examples per differential property of the generators, operators and analyzers, and every research verifier under `stdlib`, `gmpy2` and `rust`, whose outputs must agree line by line, timings aside), `platforms` (the release wheel of `ceexp-core` on Linux x86_64 and aarch64, macOS arm64 and x86_64, and Windows x86_64, with Python 3.11 and 3.14: two clean builds that must be identical, then the whole suite on pure Python and on the wheel) and `wasm` (the kernels without threads, built and linted for `wasm32-unknown-unknown`).
+- Every PR targeting `qa` or `main` runs **31 CI checks**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.14 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build-package` + `twine check`, `verify-research` across backends, `rust-native` (`cargo fmt`, `clippy`, `cargo test`, full Python suite and verifiers on `ceexp-core`), `asm-levels` (QEMU CPU-level dispatch across x86_64 and aarch64), `sde` (Intel SDE `AVX-512 IFMA`), `miri`, `msrv` (Rust 1.85), `fuzz` (ASan + `PROT_NONE` guard pages on x86_64 and aarch64), `rigor` (4,096 `proptest` cases per Rust kernel property, 400 Hypothesis examples per differential property, and line-by-line verifier parity across `stdlib`, `gmpy2`, and `rust`), `platforms` (reproducible dual-build `abi3` wheels of `ceexp-core` across Linux x86_64/aarch64, macOS arm64/x86_64, and Windows x86_64), `timing-budgets`, `verify-from-wheel`, and `wasm` (`wasm32-unknown-unknown --no-default-features`).
 - Tagged GitHub Releases on `main` publish `ceexp-core` (its five wheels and sdist, after the whole suite passes on each wheel) and then `ceexp` automatically to PyPI via Trusted Publishing with digital provenance attestations, and archive to Zenodo.
 
 ## How to cite
@@ -228,4 +239,4 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## Resumen en español
 
-`ceexp` es una librería en Python puro (sin dependencias obligatorias, con aceleración opcional vía `gmpy2` o los núcleos Rust de `ceexp-core`, `pip install "ceexp[rust]"`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 verificables entre entornos. Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–14** (incluido el artículo de software **JOSS**).
+`ceexp` es una librería en Python puro (sin dependencias obligatorias, con aceleración opcional vía `gmpy2` o el motor propio en Rust y ensamblador `ceexp-core v4.0.0` sin dependencias matemáticas externas, `pip install "ceexp[rust]"`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval`, `NLPReal`, `zeta_interval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 idénticas bit a bit en los cuatro backends (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`). Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–17** (incluido el artículo de software **JOSS**).
