@@ -23,6 +23,8 @@
     forbid(unsafe_code)
 )]
 
+// Runtime-dispatched multi-limb assembly & SIMD kernels (non-personal workshop alias: "La Forja";
+// scalar fallback in `scalar.rs`: "Espejo escalar"). See docs/terminology.md.
 #[cfg(all(feature = "asm", any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod arch;
 pub mod dispatch;

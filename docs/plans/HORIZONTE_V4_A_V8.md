@@ -37,7 +37,7 @@ flowchart LR
 
 ## `v4.1.0` — Certificados Binarios Entrópicos (`.ceexp`) + Checkpoints Merkle + Frontera Python Zero-Copy
 
-- **Motivación:** Los términos de **Lüroth** ($P(d) = \frac{1}{d(d-1)}$, entropía $\approx 2.0\text{ bits/término}$) y **Fracciones Continuas** (Gauss–Kuzmin, entropía $\approx 3.43\text{ bits/término}$) son 20×–30× más compactos que JSON texto y 4×–8× más compactos que BSON/CBOR.
+- **Motivación:** Los términos de **Lüroth** ($P(d) = \frac{1}{d(d-1)}$, entropía $\approx 2,05\text{ nats} \approx 2,95\text{ bits/término}$) y **Fracciones Continuas** (Gauss–Kuzmin, entropía $\approx 3,43\text{ bits/término}$) son ~6×–8× más compactos que JSON compacto (~15×–25× frente a JSON indentado) y ~3×–5× más compactos que BSON/CBOR.
 - **Entregables:**
   1. **Contenedor híbrido `.ceexp` (`schema_version = 3`):** cabecera JSON pequeña (~1 KB, legible y auto-descriptiva) + cuerpo binario puro con codificación entrópica (`Elias-γ` / `Golomb-Rice` / `tANS`) sin dependencias externas y verificable en ~30 líneas de Python `stdlib`.
   2. **Certificados de Checkpoints + Árbol de Merkle por bloques:** permite sellar y auditar cientos de millones o miles de millones de términos en pocos kilobytes (guardando estado de entrada/salida, `SHA-256` por bloque, estadísticas exactas y `merkle_root_sha256`).

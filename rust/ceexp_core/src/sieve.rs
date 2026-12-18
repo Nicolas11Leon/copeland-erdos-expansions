@@ -9,6 +9,7 @@
 //! crosses off its multiples, 8 per turn of the wheel. The segment size changes only the
 //! speed, never the output.
 
+// Wheel-30 segmented prime sieve (non-personal workshop alias: "Criba deslizante").
 use crate::KernelError;
 
 /// Default number of odd candidates per segment: a segment spans `2 DEFAULT_SEGMENT`

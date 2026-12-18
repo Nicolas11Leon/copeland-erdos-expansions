@@ -19,6 +19,7 @@ from .constant import cumulative_digit_counts, first_primes
 # error. This module does not use gmpy2, so the kernels have no size threshold.
 
 
+# Prime-concatenation residue r_b(n) = b^{d_b(n)} mod p_n (Nicolian residue / Residuo Nicoliano).
 def residues(n_terms: int, base: int = 10) -> tuple[list[int], list[int], list[int]]:
     """(primes, d_b(n), r_b(n)) for n = 1..n_terms."""
     ps = first_primes(n_terms)

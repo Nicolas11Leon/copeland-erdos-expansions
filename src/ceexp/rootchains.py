@@ -1,6 +1,7 @@
 """Compatibility shim: canonical implementation lives in ``ceexp.experimental.rootchains``."""
 from __future__ import annotations
 
+# Interval-certified root remainder & carry chains, Model A & B (Leonian carry chains / Cadenas Leonianas).
 from .experimental.rootchains import (
     FibonacciTripleResidual,
     QuadraticUnitExpansions,

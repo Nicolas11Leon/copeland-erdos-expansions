@@ -259,7 +259,8 @@ def iter_coprime_hcns(
         yield rec.value
 
 
-# Records of tau_r; for r = 2, the highly semiprime-divisible numbers (antisemiprimos).
+# Highly r-almost-prime-divisible numbers / tau_r-records & Double-Primorial Theorem
+# (Parra records & Parra Double-Primorial / Records de Parra y Doble-Primorial de Parra).
 def iter_tau_r_records(
     r: int = 2,
     *,

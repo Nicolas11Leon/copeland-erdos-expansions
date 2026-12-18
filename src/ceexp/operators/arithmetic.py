@@ -95,7 +95,7 @@ def _first_primes(count: int) -> list[int]:
     return primes
 
 
-# The carry-free radical embedding Phi_b(n) (escala de Copeland–Erdős radical).
+# Carry-free radical embedding Phi_b & Cantor-set prime splitting (Leon splitting / Escision de Leon).
 def radical_embed_digits(
     n: int,
     *,

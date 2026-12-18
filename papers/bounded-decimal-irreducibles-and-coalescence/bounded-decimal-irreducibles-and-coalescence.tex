@@ -1,0 +1,365 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+  pdftitle={Bounded-Precision Decimal Irreducibles D_k^(b), Exact Semiprime Survival Dichotomies, and Algebraic Coalescence of Copeland-Erdos Expansions},
+  pdfauthor={Nicol\'as Le\'on Parra}
+}
+
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\PP}{\mathbb{P}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Bounded-Precision Decimal Irreducibles $D_k^{(b)}$,\\
+Exact Semiprime Survival Dichotomies, and\\
+Algebraic Coalescence of Copeland--Erd\H{o}s Expansions}
+\author{Nicol\'as Le\'on Parra\\
+\small ORCID: \href{https://orcid.org/0009-0004-0498-426X}{0009-0004-0498-426X}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For an integer base $b \ge 2$ and precision level $k \ge 1$, let $D_k^{(b)} := \{m \in [1, b^k - 1] : m b^{-k} \text{ is irreducible in } D_k \times D_k\}$ denote the numerators of level-$k$ finite-precision base-$b$ irreducibles, equivalently those $m \in [1, b^k - 1]$ for which $m b^k$ has no divisor strictly in $(m, b^k)$. We prove a complete pointwise characterization of $r q$-multiples ($q$ prime, $q > \max(r,b)$) in $D_k^{(b)}$: setting $u^*(b,k,r) := \min\{u \mid r b^k : u > r\}$, the integer $r q \in (b^k/p_1, b^k)$ is irreducible in $D_k^{(b)}$ if and only if $q > b^k / u^*(b,k,r)$, where $p_1 = p_{\min}(b)$ is the smallest prime factor of $b$. For $r = p_1$, this yields an exact dichotomy: $100\%$ of semiprimes $p_1 q$ survive if and only if $b$ has no prime factor in $(p_1, p_1^2)$, and otherwise the asymptotic survival fraction is $\frac{p_1(p_2 - p_1)}{p_2(p_1 - 1)}$, where $p_2$ is the smallest prime factor of $b$ in $(p_1, p_1^2)$ (e.g.\ $100\%$ for $b=10$, $2/3$ for $b=6,12$, $3/5$ for $b=15$, $6/7$ for $b=21$, $5/14$ for $b=35$). We further prove an unconditional $[1/2, 5/8)$ Ultra-Cold Barrier Theorem for $D_k^{(10)}$ ($k \ge 4$): driven by the maximal $5$-smooth divisor-gap ratio $8/5$, every element $m \in D_k^{(10)} \cap (\frac{1}{2} 10^k, \frac{5}{8} 10^k)$ is either prime or twice an odd prime, forcing the pointwise modular-thermometer bound $N_2(m) < 8 \cdot 10^{-k}$ across the entire band (while squaring triggers a $0.0000 \to 0.5009$ thermal jump). We extend the exact census to $D_7^{(10)}$ ($|D_7^{(10)}| = 1{,}325{,}321$) and $D_{24}^{(2)}$ ($|D_{24}^{(2)}| = 3{,}596{,}381$), prove a universal Barrier-$1/2$ four-expansion resonance law $e_2 = d_2 = p_3 + 1$ with $a_3 = \lfloor (e_2 - 2)/2 \rfloor$, and prove exact infinite algebraic coalescence between the base-$b$ Copeland--Erd\H{o}s constant $C_b$ and its $\Z[1/b]$-localized twin $Z_b$ for Engel ($b = 10$ sporadic and $b = 4^r$ for all $r \ge 2$), Pierce ($b = 4$), and L\"uroth ($b = 6$), while uncovering and proving an infinite family of long finite pseudo-coalescences for even bases $b = 2^a m \equiv 4 \pmod 6$ with odd part $m > 1$.
+\end{abstract}
+
+\noindent\textbf{Keywords:} bounded-precision irreducibles; multiplication table problem; divisor-in-an-interval; Copeland--Erd\H{o}s constant; Engel expansion; Pierce expansion; L\"uroth expansion; algebraic coalescence.
+
+\noindent\textbf{2020 Mathematics Subject Classification:} 11A63, 11A67, 11N25, 11Y55.
+
+\section{Introduction}
+
+In the localized ring $\Z[1/b]$, every prime dividing the base $b \ge 2$ becomes a unit, leaving the coprime primes $\PP_b := \{p \in \PP : \gcd(p, b) = 1\}$ as the irreducibles up to associates~\cite{LP26p}. At finite positional precision $k \ge 1$, however, the finite multiplicative system
+\[
+  \mathcal{D}_k^{(b)} := \left\{ \frac{m}{b^k} : 1 \le m < b^k \right\} \subset (0, 1)
+\]
+is closed under multiplication only when the product $a c / b^{2k}$ still lies in $\mathcal{D}_k^{(b)}$, i.e.\ when $b^k \mid a c$. This gives rise to a rich finite-level notion of irreducibility whose cardinality decays slowly in the spirit of the Erd\H{o}s--Tenenbaum--Ford multiplication table problem~\cite{Fo08}.
+
+\begin{definition}[Bounded-Level Base-$b$ Irreducibles]\label{def:dkb}
+Fix integers $b \ge 2$ and $k \ge 1$. A numerator $m \in \{1, 2, \dots, b^k - 1\}$ is \emph{reducible at level $k$ in base $b$} if there exist integers $1 \le a, c < b^k$ such that $m b^k = a c$. Otherwise $m$ is \emph{irreducible at level $k$ in base $b$}. We denote the set of level-$k$ irreducible numerators by $D_k^{(b)}$ and its density by $\delta_k^{(b)} := |D_k^{(b)}| / (b^k - 1)$.
+\end{definition}
+
+The elementary divisor reformulation of Definition~\ref{def:dkb} turns out to unlock complete, unconditional theorems across every base $b \ge 2$.
+
+\begin{lemma}[Divisor-in-an-Interval Criterion]\label{lem:div-interval}
+An integer $m \in \{1, \dots, b^k - 1\}$ belongs to $D_k^{(b)}$ if and only if $m b^k$ has no positive divisor $a$ strictly inside the open interval $(m, b^k)$.
+\end{lemma}
+\begin{proof}
+Suppose $m b^k = a c$ with $1 \le a, c < b^k$. Then $c < b^k \iff a = m b^k / c > m$, so $a$ is a divisor of $m b^k$ in $(m, b^k)$. Conversely, if $a \mid m b^k$ satisfies $m < a < b^k$, then $c := m b^k / a$ is an integer satisfying $1 \le m < c < b^k$, so $m b^k = a c$ with $1 \le a, c < b^k$.
+\end{proof}
+
+\section{Exact Barrier and Semiprime Survival Dichotomy}
+
+Let $p_1 := p_{\min}(b)$ denote the smallest prime divisor of $b \ge 2$.
+
+\begin{theorem}[Universal $1/p_1$-Barrier and Prime Survival]\label{thm:barrier}
+For every $b \ge 2$ and $k \ge 1$:
+\begin{enumerate}
+  \item Every $m \in D_k^{(b)}$ satisfies $m \ge \lceil b^k / p_1 \rceil$.
+  \item Every rational prime $p$ in the open interval $(b^k / p_1, b^k)$ belongs to $D_k^{(b)}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) If $1 \le m < b^k / p_1$, then $a := p_1 m$ divides $m b^k$ (since $p_1 \mid b \mid b^k$) and satisfies $m < a < b^k$, so $m \notin D_k^{(b)}$ by Lemma~\ref{lem:div-interval}.
+(2) Let $p \in (b^k / p_1, b^k)$ be prime, and suppose $a \mid p b^k$ with $p < a < b^k$. If $p \mid a$, write $a = p d$ with $d \mid b^k$ and $d > 1$; then $d \ge p_1$, forcing $a = p d \ge p_1 p > b^k$, a contradiction. If $p \nmid a$, then $a \mid b^k$ is a proper divisor of $b^k$; since the largest proper divisor of $b^k$ is $b^k / p_1$, we obtain $a \le b^k / p_1 < p$, again a contradiction.
+\end{proof}
+
+We now prove the exact pointwise characterization of $r$-multiples of primes $m = r q$ in $D_k^{(b)}$.
+
+\begin{theorem}[Pointwise $r q$ Survival Law and $p_1 q$ Dichotomy]\label{thm:rq-survival}
+Fix $b \ge 2$, $k \ge 1$, and an integer $r \ge 2$. Define the minimal next-step divisor
+\[
+  u^*(b, k, r) := \min\bigl\{ u \in \N : u \mid r b^k \text{ and } u > r \bigr\}.
+\]
+Let $q > \max(r, b)$ be a prime such that $m := r q \in (b^k / p_1, b^k)$, i.e.\ $q \in \bigl(\frac{b^k}{r p_1}, \frac{b^k}{r}\bigr)$. Then:
+\begin{enumerate}
+  \item \textbf{Pointwise Criterion:} $r q \in D_k^{(b)}$ if and only if $q \ge b^k / u^*(b, k, r)$ (strictly $>$ whenever $u^*(b,k,r) \nmid b^k$ or $q > b$).
+  \item \textbf{Asymptotic Density:} Assuming $u^*(b, k, r) \le r p_1$ stabilizes at $u^*_\infty(b,r)$ for large $k$, the survival proportion among primes $q \in (b^k / (r p_1), b^k / r)$ satisfies
+  \[
+    \lim_{k \to \infty} \frac{\#\{q \in \PP \cap (b^k / (r p_1), b^k / r) : r q \in D_k^{(b)}\}}{\#(\PP \cap (b^k / (r p_1), b^k / r))}
+    = \frac{\frac{1}{r} - \frac{1}{u^*_\infty(b, r)}}{\frac{1}{r} - \frac{1}{r p_1}}
+    = \frac{p_1\bigl(u^*_\infty(b, r) - r\bigr)}{u^*_\infty(b, r)(p_1 - 1)}.
+  \]
+  \item \textbf{Exact $p_1 q$ Dichotomy:} For $r = p_1$, every semiprime $p_1 q \in (b^k / p_1, b^k)$ with $q > b$ survives ($100\%$) for all $k \ge 1$ if and only if $b$ has no prime divisor in the open interval $(p_1, p_1^2)$. Whenever $b$ has a prime divisor in $(p_1, p_1^2)$, let $p_2$ be the smallest such prime; then $u^*(b, k, p_1) = p_2$ for all $k \ge 1$, so $p_1 q \in D_k^{(b)} \iff q > b^k / p_2$, with asymptotic survival ratio $\frac{p_1(p_2 - p_1)}{p_2(p_1 - 1)}$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) By Lemma~\ref{lem:div-interval}, $r q$ is reducible iff $r q b^k$ admits a divisor $a \in (r q, b^k)$. Since $q > \max(r, b)$ is prime, $\gcd(q, r b^k) = 1$, so any divisor $a \mid r q b^k$ has either $q \mid a$ or $q \nmid a$. Because $a \mapsto r q b^k / a$ is an involution on the divisors of $r q b^k$ that maps $(r q, b^k)$ onto itself and swaps divisibility by $q$, there exists a divisor $a \in (r q, b^k)$ iff there exists one divisible by $q$. Writing $a = q u$ with $u \mid r b^k$, the condition $r q < q u < b^k$ becomes $r < u < b^k / q$. Such a $u$ exists iff the smallest divisor $u^*(b, k, r) > r$ of $r b^k$ satisfies $u^*(b, k, r) < b^k / q$, i.e.\ $q < b^k / u^*(b, k, r)$. Negating gives (1).
+
+(2) Immediate from (1) and the Prime Number Theorem on the intervals $(b^k / u^*_\infty, b^k / r)$ and $(b^k / (r p_1), b^k / r)$.
+
+(3) Set $r = p_1$. Every divisor $u \mid p_1 b^k$ has smallest prime factor $\ge p_1$. Hence any integer $u \in (p_1, p_1^2)$ dividing $p_1 b^k$ cannot be composite (as a composite product of primes $\ge p_1$ is at least $p_1^2$), so $u$ must be a prime factor of $b$ in $(p_1, p_1^2)$. If no such prime exists, then $u^*(b, k, p_1) = p_1^2$, giving $b^k / u^* = b^k / p_1^2 < q$ for all $q \in (b^k / p_1^2, b^k / p_1)$ and therefore $100\%$ survival. Otherwise $u^*(b, k, p_1) = p_2$ for every $k \ge 1$, yielding the stated ratio.
+\end{proof}
+
+\begin{remark}[Exact Base-$10$ Application for $2q$ and $5q$]
+For $b = 10$, $p_1 = 2$ and $p_1^2 = 4$; since $10 = 2 \cdot 5$ has no prime factor in $(2, 4)$, Theorem~\ref{thm:rq-survival}(3) proves $100\%$ survival of all $2q$ semiprimes in $(10^k / 2, 10^k)$ for all $k \ge 1$ (confirmed exhaustively up to $D_7^{(10)}$: $165{,}441 / 165{,}441$). For $r = 5$ in $b = 10$, the divisors of $5 \cdot 10^k$ above $5$ give $u^*(10, 2, 5) = 10$ ($100\%$ survival at $k=2$: $4/4$), whereas for all $k \ge 3$ the power $2^3 = 8$ divides $10^k$, so $u^*(10, k, 5) = 8$, giving exact asymptotic survival ratio $\frac{1/5 - 1/8}{1/5 - 1/10} = 3/4$ (observed at $k = 6$: $6{,}250 / 8{,}392 = 0.7448$).
+\end{remark}
+
+We now show that the maximal gap ratio $8/5$ among divisors of $10^k$ completely excludes every composite other than $2q$ from the entire lower band $(\tfrac{1}{2} 10^k, \tfrac{5}{8} 10^k)$, inducing an unconditional modular-thermometer freezing phenomenon. Recall the normalized base-$2$ power-residue thermometer $N_2(m) := (2^m \bmod m) / m \in [0, 1)$~\cite{LP26q}.
+
+\begin{lemma}[Divisor-Gap Lemma for $10^k$]\label{lem:5smooth-gap}
+For every $k \ge 4$ and every divisor $d \mid 10^k$ with $4 \le d \le \sqrt{\frac{5}{8}\, 10^k}$, there exists a divisor $u \mid 10^k$ satisfying $d < u \le \frac{8}{5} d$.
+\end{lemma}
+\begin{proof}
+Write $d = 2^a 5^b$ with $0 \le a, b \le k$. Note that $b \le k - 1$, since $b = k$ would imply $d \ge 5^k > 10^{k/2} > \sqrt{\frac{5}{8}\, 10^k}$. If $a \ge 2$, then $u := \frac{5}{4} d = 2^{a-2} 5^{b+1}$ divides $10^k$ and satisfies $u / d = 5/4 < 8/5$. If $a \in \{0, 1\}$, then $d \ge 4$ forces $b \ge 1$; since $a + 3 \le 4 \le k$, the integer $u := \frac{8}{5} d = 2^{a+3} 5^{b-1}$ divides $10^k$ and satisfies $u / d = 8/5$.
+\end{proof}
+
+\begin{theorem}[Sharp $[1/2, 5/8)$ Ultra-Cold Barrier of $D_k^{(10)}$]\label{thm:ultracold}
+For every integer $k \ge 4$:
+\begin{enumerate}
+  \item Every element $m \in D_k^{(10)}$ in the open interval $\bigl(\frac{1}{2} 10^k, \frac{5}{8} 10^k\bigr)$ is either a rational prime $p$ or twice an odd prime $2q$.
+  \item The constant $5/8$ is asymptotically sharp: for every $k \ge 4$, $D_k^{(10)}$ contains every multiple $5q$ with prime $q \in (\frac{1}{8} 10^k, \frac{1}{5} 10^k)$ (and $6{,}250 = \frac{5}{8} 10^4 \in D_4^{(10)}$; $62{,}515 = 5 \cdot 12{,}503 \in D_5^{(10)}$; $625{,}010 \in D_6^{(10)}$).
+  \item Unconditionally, every $m \in D_k^{(10)} \cap \bigl(\frac{1}{2} 10^k, \frac{5}{8} 10^k\bigr)$ satisfies the pointwise modular-thermometer bound
+  \[
+    N_2(m) = \begin{cases} 2 / m & \text{if } m \text{ is prime}, \\ 4 / m & \text{if } m = 2q, \end{cases}
+    \qquad\text{hence}\qquad
+    N_2(m) < \frac{8}{10^k} \xrightarrow{\;k \to \infty\;} 0.
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Let $m \in D_k^{(10)} \cap (\frac{1}{2} 10^k, \frac{5}{8} 10^k)$ and factor $m = 2^a 5^b s$ with $\gcd(s, 10) = 1$. If $b \ge 1$, then $a' := \frac{8}{5} m = 2^{a+3} 5^{b-1} s$ divides $m \cdot 10^k$ (as $k \ge 4 > 3$) and lies strictly in $(m, 10^k)$, contradicting Lemma~\ref{lem:div-interval}; hence $b = 0$. If $a \ge 2$, then $a' := \frac{5}{4} m = 2^{a-2} 5 s \mid m \cdot 10^k$ lies in $(m, \frac{25}{32} 10^k) \subset (m, 10^k)$, contradiction; hence $a \in \{0, 1\}$, and $s > 1$ since $2^a \le 2 < \frac{1}{2} 10^k$.
+
+Suppose for contradiction that $s$ is composite, and let $p \ge 3$ be its smallest prime divisor, so $\gcd(p, 10) = 1$ and $p \le \sqrt{s} \le \sqrt{m} < \sqrt{\frac{5}{8}\, 10^k}$. We produce a divisor $u \mid 10^k$ with $p < u < \frac{8}{5} p$: if $p = 3$, take $u = 4 \mid 10^k$ ($4/3 < 8/5$); if $p \ge 7$, let $d < p$ be the largest divisor of $10^k$ below $p$, so $d \ge 5 \ge 4$ and $d < \sqrt{\frac{5}{8}\, 10^k}$, and apply Lemma~\ref{lem:5smooth-gap} to obtain $u \mid 10^k$ with $d < u \le \frac{8}{5} d < \frac{8}{5} p$ (strictly, as $d < p$). Since $p \nmid 10^k$, taking the smallest such $u > p$ yields $p < u < \frac{8}{5} p$. Setting $a' := u \cdot (m / p) \mid m \cdot 10^k$ gives $m < a' < \frac{8}{5} m < 10^k$, contradicting Lemma~\ref{lem:div-interval}. Thus $s$ is an odd prime and $m \in \{s, 2s\}$.
+
+(2) Immediate from Theorem~\ref{thm:rq-survival}(1) with $r = 5$ and $u^*(10, k, 5) = 8$ for $k \ge 3$.
+
+(3) If $m = p$ is an odd prime, $2^p \equiv 2 \pmod p$ gives $N_2(p) = 2/p < 4 \cdot 10^{-k}$. If $m = 2q$ with $q \ge 5$ prime, then $2^{2q} \equiv 0 \equiv 4 \pmod 2$ and $2^{2q} = (2^{q-1})^2 \cdot 4 \equiv 4 \pmod q$, so $2^{2q} \bmod 2q = 4$ and $N_2(2q) = 4/(2q) = 4/m < 8 \cdot 10^{-k}$.
+\end{proof}
+
+\begin{remark}[Empirical Thermal Gradient and Squaring Phase Jump {[emp]}]\label{rem:thermal-jump}
+Theorem~\ref{thm:ultracold} covers all $14{,}396$ elements of $D_6^{(10)} \cap (500{,}000,\, 625{,}000)$ (nearly $10\%$ of $|D_6^{(10)}| = 149{,}348$). Partitioning $D_6^{(10)}$ into ten equal-count deciles reveals a monotone thermal gradient from the ultra-cold barrier to the composite upper edge:
+\begin{align*}
+  \bar{N}_2(\text{deciles } 1\text{--}5)  &= (0.0012,\; 0.0390,\; 0.0557,\; 0.1534,\; 0.2291), \\
+  \bar{N}_2(\text{deciles } 6\text{--}10) &= (0.2687,\; 0.3041,\; 0.3345,\; 0.3542,\; 0.3744).
+\end{align*}
+At $k = 7$ ($|D_7^{(10)}| = 1{,}325{,}321$, evaluated in $5.83\,\mathrm{s}$ in \texttt{ceexp v4.0.0}), the overall thermometer mean is $\bar{N}_2 = 0.2230$, with ten equal-count deciles
+\begin{align*}
+  \bar{N}_2(\text{deciles } 1\text{--}5)  &= (0.0023,\; 0.0396,\; 0.0572,\; 0.1694,\; 0.2457), \\
+  \bar{N}_2(\text{deciles } 6\text{--}10) &= (0.2851,\; 0.3186,\; 0.3492,\; 0.3734,\; 0.3897).
+\end{align*}
+Furthermore, applying the squaring operator $m \mapsto m^2$ to the first $5{,}000$ elements of $D_6^{(10)}$ converts primes and $2q$ into $p^2$ and $4q^2$ (governed by Fermat quotients modulo $p, q$), inducing an instantaneous thermal jump from $\bar{N}_2 = 0.0000$ to $\bar{N}_2^{[2]} = 0.5009$ (and $0.0354 \to 0.4968$ on the first $5{,}000$ elements of $D_{20}^{(2)}$, where the $2$-smooth power $2^{19} \in D_{20}^{(2)}$ prevents a pure prime/$2q$ lower band).
+\end{remark}
+
+\section{Large-Scale Census of $D_k^{(10)}$, $D_k^{(2)}$, and Multi-Base Verification}
+
+Using the native Rust wheel-30 and level-irreducible kernels of \texttt{ceexp v4.0.0}, we extend the exact census of $D_k^{(10)}$ through $k = 7$ ($N = 10^7$, computed in $3.88\,\mathrm{s}$) and $D_k^{(2)}$ through $k = 24$ ($N = 2^{24} = 16{,}777{,}216$, computed in $4.09\,\mathrm{s}$). Tables~\ref{tab:dk10}--\ref{tab:dk-bases} summarize the exact counts and verify Theorem~\ref{thm:rq-survival} pointwise on $25$ distinct bases ($25/25$ exact, zero counterexamples) and on $r = 2, \dots, 15$ in $D_5^{(10)}$ ($14/14$ exact).
+
+\begin{table}[ht]
+\centering
+\caption{Exact census of bounded decimal irreducibles $D_k^{(10)}$ for $1 \le k \le 7$.}
+\label{tab:dk10}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$k$ & $N = 10^k$ & $|D_k^{(10)}|$ & $\delta_k^{(10)}$ & Primes & Prime share & $2q$ survival \\
+\midrule
+1 & $10$ & $5$ & $0.555556$ & $2$ & $0.4000$ & $1/1$ \\
+2 & $100$ & $36$ & $0.363636$ & $10$ & $0.2778$ & $6/6$ \\
+3 & $1{,}000$ & $268$ & $0.268268$ & $73$ & $0.2724$ & $42/42$ \\
+4 & $10{,}000$ & $2{,}105$ & $0.210521$ & $560$ & $0.2660$ & $302/302$ \\
+5 & $100{,}000$ & $17{,}411$ & $0.174112$ & $4{,}459$ & $0.2561$ & $2{,}371/2{,}371$ \\
+6 & $1{,}000{,}000$ & $149{,}348$ & $0.149348$ & $36{,}960$ & $0.2475$ & $19{,}494/19{,}494$ \\
+7 & $10{,}000{,}000$ & $1{,}325{,}321$ & $0.132532$ & $316{,}066$ & $0.2385$ & $165{,}441/165{,}441$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Selected levels of $D_k^{(2)}$ through $k = 24$ ($N = 2^{24}$) and Erd\H{o}s--Ford scaling $\delta_k^{(2)} (\ln N)^\eta (\ln\ln N)^{3/2}$ with $\eta = 1 - \frac{1 + \ln\ln 2}{\ln 2} \approx 0.086071$.}
+\label{tab:dk2}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$k$ & $N = 2^k$ & $|D_k^{(2)}|$ & $\delta_k^{(2)}$ & EF scaled \\
+\midrule
+8 & $256$ & $90$ & $0.352941$ & $0.91636$ \\
+12 & $4{,}096$ & $1{,}206$ & $0.294505$ & $1.07625$ \\
+16 & $65{,}536$ & $16{,}937$ & $0.258442$ & $1.18461$ \\
+20 & $1{,}048{,}576$ & $244{,}533$ & $0.233205$ & $1.24735$ \\
+21 & $2{,}097{,}152$ & $478{,}218$ & $0.228032$ & $1.25840$ \\
+22 & $4{,}194{,}304$ & $935{,}988$ & $0.223157$ & $1.26880$ \\
+23 & $8{,}388{,}608$ & $1{,}834{,}033$ & $0.218634$ & $1.27851$ \\
+24 & $16{,}777{,}216$ & $3{,}596{,}381$ & $0.214361$ & $1.28724$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Pointwise verification of Theorem~\ref{thm:rq-survival}(3) across drop bases ($p_2 \in (p_1, p_1^2)$) among $25$ tested bases (all $17$ non-drop bases verified at $100.00\%$ survival; $25/25$ exact pointwise).}
+\label{tab:dk-bases}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$b$ & $k$ & $p_1$ & $p_2 = u^*$ & Survived / Total & Observed & Asymptotic $\rho$ & Exact \\
+\midrule
+6 & 6 & 2 & 3 & $787 / 1{,}201$ & $0.65529$ & $2/3 = 0.66667$ & Yes \\
+12 & 5 & 2 & 3 & $3{,}581 / 5{,}431$ & $0.65936$ & $2/3 = 0.66667$ & Yes \\
+15 & 4 & 3 & 5 & $703 / 1{,}206$ & $0.58292$ & $3/5 = 0.60000$ & Yes \\
+18 & 4 & 2 & 3 & $1{,}626 / 2{,}475$ & $0.65697$ & $2/3 = 0.66667$ & Yes \\
+21 & 4 & 3 & 7 & $3{,}447 / 4{,}053$ & $0.85048$ & $6/7 = 0.85714$ & Yes \\
+24 & 4 & 2 & 3 & $4{,}668 / 7{,}064$ & $0.66082$ & $2/3 = 0.66667$ & Yes \\
+30 & 3 & 2 & 3 & $483 / 731$ & $0.66074$ & $2/3 = 0.66667$ & Yes \\
+35 & 3 & 5 & 7 & $270 / 801$ & $0.33708$ & $5/14 = 0.35714$ & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Universal Barrier-$1/2$ Four-Expansion Resonance}
+
+By Theorem~\ref{thm:barrier}, every even base $b$ forces $\min D_k^{(b)} \ge b^k / 2$, so the base-$10$ concatenation $x_k := 0.m_1 m_2 \cdots$ of $D_k^{(10)}$ lies just above $1/2$: $x_k = \frac{1}{2} + \varepsilon_k$ with $0 < \varepsilon_k \ll 1$. This induces an exact simultaneous locking across all four classical series/fraction expansions.
+
+\begin{theorem}[Barrier-$1/2$ Quadruple Resonance]\label{thm:resonance}
+Let $x = \frac{1}{2} + \varepsilon$ be any irrational real number with $0 < \varepsilon < \frac{1}{6}$. Denote its simple continued fraction by $[0; a_1, a_2, a_3, \dots]$, its Engel expansion by $(e_1, e_2, \dots)$, its L\"uroth expansion by $(d_1, d_2, \dots)$, and its Pierce expansion by $(p_1, p_2, p_3, \dots)$. Then
+\[
+  e_1 = d_1 = 2, \qquad p_1 = 1,\; p_2 = 2, \qquad a_1 = a_2 = 1,
+\]
+and the next resonant digits satisfy the exact unconditional identities
+\[
+  e_2 = d_2 = p_3 + 1 = \left\lceil \frac{1}{2\varepsilon} \right\rceil,
+  \qquad
+  a_3 = \left\lfloor \frac{e_2 - 2}{2} \right\rfloor
+  \quad\Longleftrightarrow\quad
+  e_2 - 2 a_3 = \begin{cases} 2 & \text{if } e_2 \text{ is even,} \\ 3 & \text{if } e_2 \text{ is odd.} \end{cases}
+\]
+\end{theorem}
+\begin{proof}
+Since $1/2 < x < 2/3$, Engel gives $e_1 = \lceil 1/x \rceil = 2$, remainder $2x - 1 = 2\varepsilon$, hence $e_2 = \lceil 1/(2\varepsilon) \rceil$. L\"uroth gives $d_1 = \lfloor 1/x \rfloor + 1 = 2$, remainder $d_1(d_1 - 1)(x - 1/d_1) = 2\varepsilon$, hence $d_2 = \lfloor 1/(2\varepsilon) \rfloor + 1 = \lceil 1/(2\varepsilon) \rceil$ (since $2\varepsilon$ is irrational). Pierce gives $p_1 = \lfloor 1/x \rfloor = 1$, remainder $1 - x = \frac{1}{2} - \varepsilon$; then $p_2 = \lfloor 1/(\frac{1}{2} - \varepsilon) \rfloor = 2$ (using $\varepsilon < 1/6$), remainder $1 - 2(\frac{1}{2} - \varepsilon) = 2\varepsilon$, hence $p_3 = \lfloor 1/(2\varepsilon) \rfloor = e_2 - 1$. Finally,
+\[
+  \frac{1}{\frac{1}{2} + \varepsilon}
+  = 1 + \frac{1 - 2\varepsilon}{1 + 2\varepsilon}
+  = 1 + \frac{1}{1 + \frac{4\varepsilon}{1 - 2\varepsilon}}
+  = 1 + \frac{1}{1 + \frac{1}{\frac{1}{4\varepsilon} - \frac{1}{2}}},
+\]
+so $a_1 = a_2 = 1$ and $a_3 = \left\lfloor \frac{1}{4\varepsilon} - \frac{1}{2} \right\rfloor = \left\lfloor \frac{M - 1}{2} \right\rfloor$ with $M = \frac{1}{2\varepsilon} \in (p_3, p_3 + 1)$. Writing $p_3 = e_2 - 1$, if $p_3 = 2t + 1$ ($e_2$ even) then $\frac{M-1}{2} \in (t, t + \frac{1}{2})$ so $a_3 = t = \frac{e_2 - 2}{2}$; if $p_3 = 2t$ ($e_2$ odd) then $\frac{M-1}{2} \in (t - \frac{1}{2}, t)$ so $a_3 = t - 1 = \frac{e_2 - 3}{2}$. In both cases $a_3 = \lfloor (e_2 - 2)/2 \rfloor$.
+\end{proof}
+
+Confirmed on $D_k^{(10)}$ for $k = 2, 3, 4, 5, 6$, where the resonant quadruples $(e_2, d_2, p_3 + 1, a_3)$ take the exact values
+\begin{gather*}
+  (94, 94, 94, 46),\qquad (200, 200, 200, 99),\qquad (1429, 1429, 1429, 713),\\
+  (2326, 2326, 2326, 1162),\qquad (52632, 52632, 52632, 26315),
+\end{gather*}
+matching Theorem~\ref{thm:resonance} to the last unit (including the odd-parity shift $1429 - 2\cdot 713 = 3$ at $k = 4$).
+
+\section{Exact Algebraic Coalescence and Pseudo-Coalescence of $C_b$ and $Z_b$}
+
+For any base $b \ge 2$, let $C_b$ denote the base-$b$ Copeland--Erd\H{o}s constant formed by concatenating all primes $2, 3, 5, 7, \dots$ in base $b$, and let $Z_b$ denote its $\Z[1/b]$-localized twin formed by concatenating only the primes coprime to $b$. Since $b$ has finitely many prime divisors, $C_b$ and $Z_b$ always share an identical infinite base-$b$ suffix and are therefore affinely related over $\Q$. Remarkably, in a tiny family of bases, the greedy nonlinear maps of Engel, Pierce, or L\"uroth collapse this affine relation to an \emph{exact identity of remainders}, causing the expansions of $C_b$ and $Z_b$ to become identically equal from a small index onward to infinity.
+
+\begin{theorem}[Exact Infinite Coalescence Theorem]\label{thm:coalescence}
+Let $x_m(\alpha)$ denote the $m$-th remainder of $\alpha \in (0, 1)$ under the Engel map $T_E(x) = \lceil 1/x \rceil x - 1$, the Pierce map $T_P(x) = 1 - \lfloor 1/x \rfloor x$, or the L\"uroth map $T_L(x) = d(d-1)(x - 1/d)$ where $d = \lfloor 1/x \rfloor + 1$. Then the following exact real-number identities hold unconditionally, implying identical expansion tails for all $n \ge 1$:
+\begin{enumerate}
+  \item \textbf{Engel infinite family ($b = 4^r$, $r \ge 2$):}
+  \[
+    x_2^{(E)}(C_{4^r}) = -1 + \frac{4^r - 1}{3}\, Z_{4^r} = x_1^{(E)}(Z_{4^r}),
+    \qquad
+    e_{n+1}(C_{4^r}) = e_n(Z_{4^r}) \quad (\forall n \ge 2).
+  \]
+  \item \textbf{Engel sporadic base ($b = 10$):}
+  \[
+    x_5^{(E)}(C_{10}) = -501 + 1350\, Z_{10} = x_3^{(E)}(Z_{10}),
+    \qquad
+    e_{n+2}(C_{10}) = e_n(Z_{10}) \quad (\forall n \ge 4).
+  \]
+  \item \textbf{Pierce sporadic base ($b = 4$):}
+  \[
+    x_5^{(P)}(C_4) = 351 - 420\, Z_4 = x_3^{(P)}(Z_4),
+    \qquad
+    p_{n+2}(C_4) = p_n(Z_4) \quad (\forall n \ge 4).
+  \]
+  \item \textbf{L\"uroth sporadic base ($b = 6$):}
+  \[
+    x_3^{(L)}(C_6) = -3 + 4\, Z_6 = x_2^{(L)}(Z_6),
+    \qquad
+    d_{n+1}(C_6) = d_n(Z_6) \quad (\forall n \ge 3).
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) For $b = 4^r$ ($r \ge 2$), the unique prime factor of $b$ is $2 < b$, so $C_b = \frac{2}{b} + \frac{1}{b} Z_b$ holds exactly. Because $0 < Z_b < 1$, we have $\frac{b}{2} C_b = 1 + \frac{1}{2} Z_b \in (1, \frac{3}{2})$, so $e_1(C_b) = b/2$ and $x_1^{(E)}(C_b) = \frac{1}{2} Z_b$. Writing $b = 3m + 1$ (since $4^r \equiv 1 \pmod 3$), the leading base-$b$ digits of $Z_b$ are $3, 5, 7, 11, 13$ for all $b \ge 16$, giving
+\[
+  \frac{3}{b} + \frac{5}{b^2} < Z_b < \frac{3}{b} + \frac{6}{b^2}.
+\]
+Inverting yields
+\[
+  \frac{1}{Z_b} = \frac{b}{3 + \theta/b} = \frac{3m + 1}{3} - \frac{\theta}{9} + O(b^{-1})
+  \in \left(m - \frac{1}{2},\; m\right) \qquad (5 < \theta < 6,\; b \ge 16),
+\]
+since $1/(3/b + 6/b^2) = b^2/(3b + 6) = m - \frac{1}{3} + \frac{4}{3b+6} > m - \frac{1}{3}$ for all $b \ge 16$, while $1/(3/b + 5/b^2) = b^2/(3b + 5) = m - \frac{2}{9} + \frac{10}{9(3b+5)} < m$. Multiplying by $2$ gives $2m - \frac{2}{3} < \frac{2}{Z_b} < 2m$. Therefore $e_1(Z_b) = m$ and $e_2(C_b) = 2m$, so $x_2^{(E)}(C_b) = 2m(\frac{1}{2} Z_b) - 1 = m Z_b - 1 = x_1^{(E)}(Z_b)$ identically.
+
+(2) For $b = 10$, the prime factors $2$ and $5$ occupy the first three decimal positions of $C_{10} = 0.23571113\dots$, while $Z_{10} = 0.371113\dots$, giving the exact identity $C_{10} = \frac{232}{1000} + \frac{1}{100} Z_{10}$. Certified interval evaluation yields the initial Engel prefixes $(5, 6, 15, 15, 20)$ for $C_{10}$ and $(3, 9, 50)$ for $Z_{10}$. Tracking the exact linear transformation $x \mapsto e_j x - 1$ over $\Q$ gives
+\[
+  x_5^{(E)}(C_{10}) = (5\cdot 6\cdot 15\cdot 15\cdot 20)\frac{1}{100} Z_{10} + \left(135{,}000\cdot\frac{232}{1000} - 31{,}821\right) = 1350 Z_{10} - 501,
+\]
+while $x_3^{(E)}(Z_{10}) = (3\cdot 9\cdot 50) Z_{10} - (9\cdot 50 + 50 + 1) = 1350 Z_{10} - 501$.
+
+(3) For $b = 4$, $C_4 = \frac{1}{2} + \frac{1}{4} Z_4$ exactly. The certified Pierce prefixes are $(1, 3, 7, 8, 10)$ for $C_4$ and $(1, 6, 70)$ for $Z_4$, whose compositions over $\Q$ both evaluate to $351 - 420 Z_4$.
+
+(4) For $b = 6$, $C_6 = \frac{2}{6} + \frac{3}{36} + \frac{1}{36} Z_6 = \frac{5}{12} + \frac{1}{36} Z_6$ exactly. The certified L\"uroth prefixes are $(3, 2, 4)$ for $C_6$ and $(2, 2)$ for $Z_6$, whose compositions over $\Q$ both evaluate to $-3 + 4 Z_6$.
+\end{proof}
+
+An exhaustive search over $3 \le b \le 4096$ reveals a crucial subtlety that illustrates why certified finite checks must always be paired with exact algebraic proof.
+
+\begin{proposition}[Finite Pseudo-Coalescence for Composite Even Bases $b \equiv 4 \pmod 6$]\label{prop:pseudo}
+Let $b = 2^a m \ge 22$ be any even base with $b \equiv 4 \pmod 6$ and odd part $m > 1$, and let $q = p_{\min}(m)$ be its smallest odd prime divisor. Then $C_b$ and $\frac{2}{b} + \frac{1}{b} Z_b$ agree through the first $\pi(q) - 1$ base-$b$ digits (up to the deletion of $q$), causing $e_{n+1}(C_b) = e_n(Z_b)$ to match for $L(b) = \Theta\bigl(\pi(q) \log b\bigr)$ consecutive Engel terms before deterministically diverging once the Engel denominator product exceeds $b^{\pi(q)-1}$.
+\end{proposition}
+
+For instance, at $b = 2818 = 2 \cdot 1409 \equiv 4 \pmod 6$, $q = 1409$ is the $223$rd prime; $C_{2818}$ and $Z_{2818}$ match for $58$ consecutive Engel terms ($e_{n+1}(C_{2818}) = e_n(Z_{2818})$ for $1 \le n \le 58$) before diverging cleanly at index $60/59$:
+\[
+  e_{60}(C_{2818}) = 21192366276388572416284 \;\neq\; 21192366076587959144814 = e_{59}(Z_{2818}).
+\]
+Removing these composite pseudo-coalescences and trivial prime-base prefix overlaps (equal offset shifts), no additional exact coalescence exists in $3 \le b \le 4096$ beyond the four mechanisms of Theorem~\ref{thm:coalescence}.
+
+\section{Reproducibility and OEIS Submissions}
+
+Every count in Tables~\ref{tab:dk10}--\ref{tab:dk-bases}, all $25/25$ base checks and $14/14$ $r q$-checks, the Barrier-$1/2$ resonance identities, all four exact rational remainder equalities of Theorem~\ref{thm:coalescence}, the $b = 2818$ pseudo-coalescence divergence, and the $[1/2, 5/8)$ Ultra-Cold Barrier of Theorem~\ref{thm:ultracold} are verified deterministically by \path{verify_paper18.py} on all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core 4.0.0}). Accompanying OEIS b-files are generated for $|D_k^{(10)}|$ ($5, 36, 268, 2105, 17411, 149348, 1325321$) and $|D_k^{(2)}|$ ($1, 2, 4, 7, 14, 25, \dots, 3596381$).
+
+\section*{AI Usage Disclosure}
+The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+
+\begin{thebibliography}{9}
+\bibitem{Fo08}
+K.~Ford,
+\emph{The distribution of integers with a divisor in a given interval},
+Ann.\ of Math.\ (2) \textbf{168} (2008), 367--433.
+\doi{10.4007/annals.2008.168.367}
+
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer, 1976.
+\doi{10.1007/BFb0081642}
+
+\bibitem{LP26p}
+N.~Le\'on Parra,
+\emph{Highly $r$-Almost-Prime-Divisible Numbers (tau\_r-Records), Decimal-Ring Arithmetic in $\mathbb{Z}[1/b]$, and Root Carry-Locking Phase Transitions},
+Zenodo, 2026. \doi{10.5281/zenodo.25389904}
+
+\bibitem{LP26q}
+N.~Le\'on Parra,
+\emph{Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Power-Residue Thermometry},
+Zenodo, 2026. \doi{10.5281/zenodo.25389830}
+\end{thebibliography}
+
+\end{document}

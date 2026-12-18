@@ -11,6 +11,7 @@
 //! handed out only for levels that the CPU has ([`kernels_for`]), and that is what makes
 //! it sound to call the versions they hold.
 
+// Runtime CPU feature detection & kernel-table dispatch for "La Forja" (non-personal workshop alias).
 use crate::scalar;
 use std::sync::OnceLock;
 

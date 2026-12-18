@@ -7,12 +7,13 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 
 ## 1. Mapa de `docs/plans/` (Activos vs. Históricos)
 
-### Documentos ACTIVOS (los únicos 4 que necesitas consultar)
+### Documentos ACTIVOS (los únicos 5 que necesitas consultar)
 | Archivo | Para qué sirve |
 | :--- | :--- |
 | **[`README.md`](README.md)** *(este archivo)* | **Tablero maestro**: estado actual, agenda de publicaciones y lista única de cosas en pausa. |
-| **[`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)** | **Trabajo actual (`v4.0.0`)**: épicas `E0`, `E0.5`, `E1`–`E5` e issues `#284`–`#315`. |
-| **[`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md)** | **Bandeja de matemáticas futuras**: Paper 18 y ramas experimentales sin explotar. |
+| **[`BACKLOG_V4_1.md`](BACKLOG_V4_1.md)** | **Trabajo activo (`v4.1.0`)**: épicas `E1`–`E5` e issues `#347`–`#365` (Milestone `v4.1.0`). |
+| **[`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)** | **Ciclo cerrado (`v4.0.0`)**: referencia completa de `E0`, `E0.5`, `E1`–`E5` e issues `#284`–`#315` (todos cerrados). |
+| **[`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md)** | **Bandeja de matemáticas futuras**: Paper 18–21 y ramas experimentales. |
 | **[`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md)** | **Visión de motores futuros (`v4.1`–`v8.0+`)**: `.ceexp`/Merkle, GPU, microarquitecturas, `PSLQ`/$\mathbb{C}$, Lean 4. |
 
 ### Documentos HISTÓRICOS (referencia cerrada de `v2.0`–`v3.0`, ya cumplidos)
@@ -26,11 +27,11 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 ## 2. Estado Actual del Proyecto (Hecho vs. En Curso)
 
 ### Ya cerrado y en producción
-- **PyPI en vivo:** `ceexp 3.0.1` + `ceexp-core 3.0.1` (`linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`, `windows-x86_64` + check `wasm32`), CI de `main` 24/24 en verde.
+- **PyPI en vivo:** `ceexp 4.0.0` + `ceexp-core 4.0.0` (motor `BigInt` 100 % propio sin `dashu-int`, `ceexp_asm` en `x86_64` y `aarch64`, 5 plataformas + `wasm32`, CI 31/31 en verde, 577 tests unitarios, PR `#346` y GitHub Release `v4.0.0`).
 - **Identidad académica conectada:** ORCID [`0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X) · Zenodo [`10.5281/zenodo.24693622`](https://doi.org/10.5281/zenodo.24693622) · OEIS aprobado **[`A403095`](https://oeis.org/A403095)**.
-- **Corpus de 17 manuscritos (`P1`–`P17`):** indexados en [`papers/INDEX.yaml`](../../papers/INDEX.yaml), con sus 16 suites de verificación pasando en `3.0.1`.
+- **Corpus de 17 manuscritos (`P1`–`P17`):** indexados en [`papers/INDEX.yaml`](../../papers/INDEX.yaml), con sus 16 suites de verificación pasando en `4.0.0` con digests SHA-256 idénticos en los 4 backends.
 
-### Ciclo `v4.0.0` (cerrado por `#310`; el autor promueve `qa` a `main` y publica)
+### Ciclo `v4.0.0` (CERRADO — Milestone `v4.0.0` cerrado 34/34, publicado en `main` y PyPI)
 - **Milestone GitHub:** `v4.0.0` (`#284`–`#315`).
 - **PRs del ciclo:** `#316`–`#317`, `#319`–`#334`, `#336`–`#337` y `#339`–`#340` (en `qa` desde `b5ab2c0`), y `#341`, `#343` y `#344` para E5:
   - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
@@ -40,7 +41,7 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
   - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, PR `#332`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, PR `#333`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, PR `#334`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, PR `#336`, `ceexp_core --no-default-features` con 0 dependencias externas)**.
   - **E4 cerrada al 100 % (`#288`):** `zeta_em` sobre `addmul_1` + una división por intervalo (`#304`, PR `#337`, `2.5×` frío / `2.2×` tibio), `powmod_batch` AVX2+FMA / AVX-512 IFMA + hojas en palabras y NTT compartida en el termómetro (`#306`, PR `#339`, `modular_thermometer` `0.078–0.080 s`, `3.9–4.1×`; `power_residue_batch` `15.5–18×`), y hojas en limbs + `mat2_apply` en `certify_rec_cf` (`#307`, PR `#340`, `33.5 ms` a $10^5$ dígitos `2.2×`, `0.73 s` a $10^6$ dígitos `2.6×`; SHA-256 se queda en `hashlib`, ADR-0012 decisión 11). Al cierre de E4, los 8 kernels de telemetría superaban a `3.0.1` (`2.2×` a `54×`) con paridad bit a bit.
   - **E5 (`#289`):** campaña de rigor (`#308`, PR `#341`: más de 10^7 entradas de fuzzing, Miri, ASan por nivel, puerta de fronteras), umbrales calibrados en x86_64 y aarch64 y tablas oficiales frente a `3.0.1` (`#309`, PR `#343`: con `ceexp-core`, las 16 llamadas públicas de 1,00× a 2,61× más rápidas y los kernels de 2,20× a 69,0×, con los mismos SHA-256), release `4.0.0` y ADR-0013 (`#310`, PR `#344`).
-- **Siguiente (`v4.1.0`):** criba de radicales por ventanas (subir `RAD_SIEVE_SPREAD` sin que crezca la memoria), frontera Python↔Rust con búferes en vez de listas, transformadas compartidas con Garner con signo en el certificador CF, y los primeros experimentos de §3.B; horizonte posterior según `HORIZONTE_V4_A_V8.md`.
+- **Trabajo activo (`v4.1.0`, Milestone `#4`, issues `#347`–`#365`, ver [`BACKLOG_V4_1.md`](BACKLOG_V4_1.md)):** `E1` (`#347`: criba de radicales por ventanas, CF NTT con signo, `bdiv`/SIMD) → `E2` (`#351`: frontera Python *zero-copy* + `terms_sha256` nativo) → `E3` (`#355`: `.ceexp` entrópico + Merkle) → `E4` (`#358`: `Ball` en Rust + `NLPReal` + spike de integración) → `E5` (`#362`: campaña científica §6–§9 + Papers 18–21 + crate en `crates.io` + release `v4.1.0`).
 
 ---
 
@@ -66,11 +67,11 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 6. **Contraste de Áreas, Campanas de Gauss vs. Lévy e Hiperuniformidad:** Barrido sobre miles de sucesiones midiendo desviación respecto a Gauss ($O(\sqrt{N})$), colas pesadas (Lévy) e hiperuniformidad Clase I ($O(1)$).
 7. **Frontera Computable de $\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver* (`RAMAS_ESTUDIO_FUTURO.md` §7):** Aproximaciones diádicas $\Omega_{L,T} \nearrow \Omega_U$, certificación del prefijo exacto de Engel/Pierce/Lüroth/CF hasta el muro de indecidibilidad y detección de saltos tardíos estilo *Busy Beaver* (ideal para `v4.1` / GPU `v5.0`).
 8. **Hipercubos $\mathbb{R}^{p,q}$ Guiados por Aritmética y Cuboides en $\mathbb{R}^{2,1}$ (`RAMAS_ESTUDIO_FUTURO.md` §8):** Camino A: hipercubo de Mertens ($\mu(k)$, $d_N^2 = M(N)$ y RH) + hipercubo de Chebyshov ($p_k \bmod 4$, cruces imaginario $\to$ real). Camino B: familia nula exacta $(a,b,ci)$ y barrido de ladrillos/cuboides de Euler en $\mathbb{R}^{2,1}$.
-9. **Áreas con Asíntotas, Bolas de Apolonio ($\mathbb{Z}$ y $\mathbb{Z}[i]$) / Soddy 3D ($\mathbb{Z}[\omega]$) e Integración Certificada (`RAMAS_ESTUDIO_FUTURO.md` §9):** Curvas con asíntotas en $x=0, y=0$ bajo $N_b$ y Cadenas Leonianas; Círculos de Ford ($\frac{45\zeta(3)}{2\pi^3}$); curvaturas enteras en 2D ($\equiv 1 \pmod{24}$), $\mathbb{Z}[i]$ (ternas pitagóricas + primera norma prima $63+80i \to 10{,}369$) y Soddy 3D ($p \equiv 1 \pmod 3$, corte de potencias impares de $2$); equilibrio de escala $\varepsilon^*$ y ruta de aritmética de bolas `[m ± r]` + `tanh–sinh` paralelo + cuadratura hiperuniforme Leoniana.
+9. **Áreas con Asíntotas, Bolas de Apolonio ($\mathbb{Z}$ y $\mathbb{Z}[i]$) / Soddy 3D ($\mathbb{Z}[\omega]$) e Integración Certificada (`RAMAS_ESTUDIO_FUTURO.md` §9):** Curvas con asíntotas en $x=0, y=0$ bajo $N_b$ y cadenas de restos y acarreos de raíces certificadas ($b = 1$); Círculos de Ford ($\frac{45\zeta(3)}{2\pi^3}$); curvaturas enteras en 2D ($\equiv 1 \pmod{24}$), $\mathbb{Z}[i]$ (ternas pitagóricas + primera norma prima $63+80i \to 10{,}369$) y Soddy 3D ($p \equiv 1 \pmod 3$, corte de potencias impares de $2$); equilibrio de escala $\varepsilon^*$ y ruta de aritmética de bolas `[m ± r]` + `tanh–sinh` paralelo + cuadratura hiperuniforme basada en cadenas de restos y acarreos de raíces certificadas ($b = 1$, Paper 9).
 10. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
 
 ### C. Motores y Versiones Futuras (en [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md))
-- **`v4.1.0`:** Formato binario entrópico `.ceexp` (`schema_version = 3`, ~2.0 bits Lüroth / ~3.43 bits CF) + Checkpoints Merkle + cruce Python *zero-copy*.
+- **`v4.1.0`:** Formato binario entrópico `.ceexp` (`schema_version = 3`, ~2,95 bits / 2,05 nats Lüroth y ~3,43 bits CF; 6×–8× vs. JSON compacto) + Checkpoints Merkle + cruce Python *zero-copy*.
 - **`v5.0.0`:** `ceexp[gpu]` portable (`wgpu`) para barridos independientes $10^{10}$–$10^{12}$.
 - **`v6.0.0`:** Módulos ASM por microarquitectura (`AVX-512IFMA`+SDE, `Zen 4/5`, Apple M-series, `SVE2`, `RVV 1.0`) + autotuner + ABI C multi-lenguaje (`libceexp_core`).
 - **`v7.0.0`:** `PSLQ`/`LLL` certificado, Bolas en $\mathbb{C}$ y $\mathbb{Z}[i]$, contador de primos Meissel–Lehmer (acceso al dígito $10^{15}$), NTT *out-of-core* en NVMe.
