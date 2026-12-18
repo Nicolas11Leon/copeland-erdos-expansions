@@ -65,8 +65,9 @@ class Step:
     candidates: tuple[int, ...]
     group: str
     sizes: tuple[int, ...]
-    # A threshold that also bounds memory: its scores are reported, and it keeps its value.
-    memory: bool = False
+    # Why the threshold keeps its value whatever its scores, when its workload does not
+    # stand for every batch that it affects: the scores are reported with the reason.
+    kept: str = ""
 
 
 # In the order of calibration: each step builds with the values chosen before it. The
@@ -90,10 +91,14 @@ STEPS: tuple[Step, ...] = (
          (128, 192, 256, 320, 400, 512, 640, 800, 1024, 1536, 2048)),
     Step("RAD_SIEVE_MIN", 64, (2, 4, 8, 16, 24, 32, 48, 64), "rad",
          (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128)),
-    # The table of the sieve takes 8 bytes per number of the span, so this bound on the span
-    # per value is also a bound on its memory per value.
-    Step("RAD_SIEVE_SPREAD", 8, (8, 16, 32, 64, 128, 256, 512, 1024), "rad_spread",
-         (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048), memory=True),
+    # The sieve goes over the span one window at a time (#348): this bound on the span per
+    # value no longer bounds its memory. Its workload holds values near 10^9 alone.
+    Step("RAD_SIEVE_SPREAD", 32, (8, 16, 32, 64, 128, 256, 512, 1024), "rad_spread",
+         (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048),
+         kept="32 was measured against 4.0.0 on every shape of batch of #348, in every "
+              "order and from 1 to 2^47, while the workload of this step holds 4,096 "
+              "values from 10^9 alone, which stand neither for short batches nor for other "
+              "magnitudes"),
 )
 
 # For --check-bounds: the lowest value that `tune.rs` accepts for each threshold, one at a
@@ -256,7 +261,7 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
     reference = best[str(current)]
     scores = {int(label): score(times, reference) for label, times in best.items()}
     winner = min(scores, key=lambda v: scores[v])
-    if scores[winner] > 1 - noise or step.memory:
+    if scores[winner] > 1 - noise or step.kept:
         winner = current
     chosen[step.name] = winner
     for binary in bins.values():
@@ -265,7 +270,7 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
     print(f"  chosen: {winner}", flush=True)
     return {
         "name": step.name, "default": step.default, "previous": current, "chosen": winner,
-        "memory": step.memory, "group": step.group, "sizes": list(step.sizes),
+        "kept": step.kept, "group": step.group, "sizes": list(step.sizes),
         "scores": {str(v): s for v, s in sorted(scores.items())},
         "seconds": {label: {str(s): t for s, t in sorted(times.items())}
                     for label, times in best.items()},
@@ -354,8 +359,8 @@ def render(result: dict[str, object]) -> str:
         "",
         "A score is the geometric mean, over the sizes of the threshold, of the time with the "
         "candidate divided by the time with the value before the step; the chosen value is "
-        "in bold. A threshold marked *memory* also bounds the memory of its method: its "
-        "scores are reported and it keeps its value.",
+        "in bold. A threshold marked *kept* keeps its value whatever its scores, for the "
+        "reason given below the table.",
         "",
         "| Threshold | Before | Chosen | Scores |",
         "| :--- | ---: | ---: | :--- |",
@@ -367,9 +372,13 @@ def render(result: dict[str, object]) -> str:
             (f"**{v}: {s:.3f}**" if int(v) == step["chosen"] else f"{v}: {s:.3f}")
             for v, s in step["scores"].items()
         )
-        mark = " (*memory*)" if step.get("memory") else ""
+        mark = " (*kept*)" if step.get("kept") else ""
         lines.append(f"| `{step['name']}`{mark} | {step['previous']} | {step['chosen']} | "
                      f"{scores} |")
+    reasons = [f"- `{step['name']}` keeps its value: {step['kept']}." for step in steps
+               if step.get("kept")]
+    if reasons:
+        lines += ["", *reasons]
     ntt = result.get("ntt")
     if isinstance(ntt, dict):
         lines += ["", "Least `an + bn` from which the transforms are faster than Toom-3 at "
