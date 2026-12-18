@@ -1,5 +1,7 @@
 # Continuidad de auditorías de ceexp
 
+**Auditoría conjunta de los 21 manuscritos (`qa21`)** · 18 de diciembre de 2026 · corte `qa` `e9f8b5a`, `ceexp 4.0.0`. Compilación LaTeX de 20 manuscritos, paridad en 22 verificadores entre `stdlib`/`gmpy2`/`rust`, re-verificación C++ independiente de los censos de P19 ($10^{10}$) y P20 ($3{,}498{,}301$ y $5{,}791{,}618$ estados), contraejemplos y correcciones integradas en PR `#374` (`P9, P11, P16, P17, P18, P19, P20, P21`). [Informe completo](2026-12-18-qa21/README.md) · [Hallazgos y correcciones](2026-12-18-qa21/HALLAZGOS.md).
+
 **Campaña de rigor del motor v4.0 (A5.1, #308)** · 17 de diciembre de 2026 · rama `feat/v4-a5-1`, motor de `b5a11e4`. Miri, AddressSanitizer en cada nivel, más de 10^7 entradas de fuzzing con páginas de guarda para los núcleos asm y compuerta de fronteras con cuatro backends. [Informe y resultados](2026-12-17-b5a11e4-campana-de-rigor-v4.md).
 
 **Auditoría conjunta más reciente** · 6 de diciembre de 2026 · QA `4e5cc6a`, Papers 8, 9, 10 y Física 1 en sus ramas. Incluye once dictámenes, pruebas de frontera, estado de los PDFs y reproducción del rendimiento. [Informe completo y controles](2026-12-06-4e5cc6a-todos-los-papers.md).

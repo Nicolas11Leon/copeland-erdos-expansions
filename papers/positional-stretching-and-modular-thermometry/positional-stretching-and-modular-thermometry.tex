@@ -52,7 +52,7 @@ We introduce a unified family of positional zero-padding concatenation operators
 
 Base-$b$ concatenation constants such as Champernowne's constant and the Copeland--Erd\H{o}s constant~\cite{CE46} are classically studied in their unpadded form $0.a_1 a_2 a_3 \dots$. In earlier work~\cite{LP26sw}, we observed that standard IEEE-754 \texttt{float64} arithmetic diverges early in the Engel and continued-fraction (CF) expansions of concatenation constants.
 
-In this paper we turn positional spacing into a systematic operator $M_g$ parametrized by a zero-gap function $g : \Z_{\ge 2} \to \Z_{\ge 0}$, subsuming classic concatenation ($M_0$, $g \equiv 0$), constant separators ($M_1$, $g \equiv 1$), linear stretching ($M_2$, $g(k) = k$), quadratic/exponential/factorial gaps, and binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$ where a second sequence $\mathcal{B}$ governs the zero gaps. We combine this positional calculus with an orthogonal arithmetic probe—the normalized modular power-residue thermometer $f_b(n)/n := (b^n \bmod n)/n$—across diverse integer families.
+In this paper we turn positional spacing into a systematic operator $M_g$ parametrized by a zero-gap function $g : \Z_{\ge 2} \to \Z_{\ge 0}$, subsuming classic concatenation ($M_0$, $g \equiv 0$), constant separators ($M_1$, $g \equiv 1$), linear stretching ($M_2 := M_{g(k) = k}$, distinct from the fixed two-zero separator $M_{g \equiv 2}$), quadratic/exponential/factorial gaps, and binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$ where a second sequence $\mathcal{B}$ governs the zero gaps. We combine this positional calculus with an orthogonal arithmetic probe—the normalized modular power-residue thermometer $f_b(n)/n := (b^n \bmod n)/n$—across diverse integer families.
 
 \subsection*{Summary of Main Results}
 \begin{enumerate}
@@ -71,8 +71,9 @@ Fix an integer base $b \ge 2$, a sequence of positive integers $\mathcal{A} = (a
 \]
 When $L_1 = 1$ (or after normalizing by $b^{L_1 - 1}$), the $g$-stretched constant is
 \[
-  M_g(\mathcal{A}) := \sum_{k=1}^{\infty} a_k \, b^{-S_k} \in (0, 1).
+  M_g(\mathcal{A}) := \sum_{k=1}^{\infty} a_k \, b^{-S_k} \in (0, 1],
 \]
+lying strictly in $(0, 1)$ except in the saturated case $a_k \equiv b - 1$ with $g \equiv 0$.
 \end{definition}
 
 Recall that for $x \in (0, 1)$, the Engel greedy map iterates $e_k := \lceil 1 / x_{k-1} \rceil$ and $x_k := e_k x_{k-1} - 1$ starting from $x_0 = x$, giving $x = \sum_{k=1}^{\infty} \prod_{j=1}^k e_j^{-1}$ with $2 \le e_1 \le e_2 \le \dots$~\cite{Ga76}.
