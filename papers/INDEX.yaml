@@ -26,7 +26,7 @@ papers:
     tex: paper3/luroth-traps-laurent-duality.tex
     verifier: paper3/verify_paper3.py
     readme: paper3/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P4
     bibkey: LP26d
@@ -53,7 +53,7 @@ papers:
     tex: paper6/prime-root-remainder-chains.tex
     verifier: paper6/verify_paper6.py
     readme: paper6/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P7
     bibkey: LP26g
@@ -80,7 +80,7 @@ papers:
     tex: papers/sigmadelta-hyperuniformity-droot-stars/sigmadelta-hyperuniformity-droot-stars.tex
     verifier: papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py
     readme: papers/sigmadelta-hyperuniformity-droot-stars/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P10
     bibkey: LP26j
@@ -89,7 +89,7 @@ papers:
     tex: papers/almost-prime-expansions-and-lcm-extinction/almost-prime-expansions-and-lcm-extinction.tex
     verifier: papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py
     readme: papers/almost-prime-expansions-and-lcm-extinction/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P11
     bibkey: LP26k
@@ -98,7 +98,7 @@ papers:
     tex: papers/multiplicative-fibonacci-concatenations/multiplicative-fibonacci-concatenations.tex
     verifier: papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py
     readme: papers/multiplicative-fibonacci-concatenations/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P12
     bibkey: LP26l
@@ -107,7 +107,7 @@ papers:
     tex: papers/prime-power-residue-conservation/prime-power-residue-conservation.tex
     verifier: papers/prime-power-residue-conservation/verify_prime_power_residues.py
     readme: papers/prime-power-residue-conservation/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P13
     bibkey: LP26m
@@ -116,7 +116,7 @@ papers:
     tex: papers/prime-gap-root-carry-locking/prime-gap-root-carry-locking.tex
     verifier: papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
     readme: papers/prime-gap-root-carry-locking/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P14
     bibkey: LP26n
@@ -125,7 +125,7 @@ papers:
     tex: papers/polytope-volumes-borwein-integrals-and-polygon-locking/polytope-volumes-borwein-integrals-and-polygon-locking.tex
     verifier: papers/polytope-volumes-borwein-integrals-and-polygon-locking/verify_geom_borwein.py
     readme: papers/polytope-volumes-borwein-integrals-and-polygon-locking/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P15
     bibkey: LP26o
@@ -134,7 +134,7 @@ papers:
     tex: papers/radical-copeland-erdos-embeddings/radical-copeland-erdos-embeddings.tex
     verifier: papers/radical-copeland-erdos-embeddings/verify_radical_ce.py
     readme: papers/radical-copeland-erdos-embeddings/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P16
     bibkey: LP26p
@@ -143,7 +143,7 @@ papers:
     tex: papers/tau-r-records-and-decimal-rings/tau-r-records-and-decimal-rings.tex
     verifier: papers/tau-r-records-and-decimal-rings/verify_tau_r_decimal_rings.py
     readme: papers/tau-r-records-and-decimal-rings/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P17
     bibkey: LP26q
@@ -152,7 +152,7 @@ papers:
     tex: papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex
     verifier: papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py
     readme: papers/positional-stretching-and-modular-thermometry/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P18
     bibkey: LP26r
@@ -161,7 +161,7 @@ papers:
     tex: papers/bounded-decimal-irreducibles-and-coalescence/bounded-decimal-irreducibles-and-coalescence.tex
     verifier: papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py
     readme: papers/bounded-decimal-irreducibles-and-coalescence/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P19
     bibkey: LP26s
@@ -170,7 +170,7 @@ papers:
     tex: papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex
     verifier: papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py
     readme: papers/semiprime-zeros-mobius-teichmuller/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P20
     bibkey: LP26t
@@ -179,7 +179,7 @@ papers:
     tex: papers/integral-sphere-packings-arithmetic/arithmetic-dynamics-integral-sphere-packings.tex
     verifier: papers/integral-sphere-packings-arithmetic/verify_paper20.py
     readme: papers/integral-sphere-packings-arithmetic/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P21
     bibkey: LP26u
@@ -188,4 +188,4 @@ papers:
     tex: papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex
     verifier: papers/power-towers-mobius-scaling/verify_paper21.py
     readme: papers/power-towers-mobius-scaling/README.md
-    status: in-qa
+    status: published-preprint
