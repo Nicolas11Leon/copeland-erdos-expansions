@@ -32,13 +32,14 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 
 ### En ejecución AHORA MISMO (`v4.0.0`)
 - **Milestone GitHub:** `v4.0.0` (`#284`–`#315`)
-- **Ya mergeado en `qa` (`95ef4ea`, PRs `#316`–`#334`, `#336`):**
+- **Ya mergeado en `qa` (`b5ab2c0`, PRs `#316`–`#340`):**
   - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
   - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
   - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE + fix `vzeroupper!`) y `aarch64` (`#293`, `#294`, `#295`, `#330`).
   - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, $10^6$ dígitos en `5.3–8.7 ms` pool / `15.0 ms` 1 hilo)**.
-  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, `ceexp_core --no-default-features` con 0 dependencias externas; `pi_interval` `2.94×–3.02×`, `modular_thermometer` `2.90×–2.91×`, ciclo acumulado vs. `3.0.1`: `1.71×`–`51.0×`)**.
-- **Siguiente bloque pendiente en `v4.0.0`:** **E4 (`#288`: `#304`, `#306`, `#307` — aceleración de hotspots)** $\to$ **E5 (`#289`: `#308`, `#309`, `#310` — rigor extremo, calibración y release PyPI `4.0.0`)**.
+  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, `ceexp_core --no-default-features` con 0 dependencias externas)**.
+  - **E4 cerrada al 100 % (`#288`):** `zeta_em` sobre `addmul_1` + una división por intervalo (`#304`, `2.5×` frío / `2.2×` tibio), `powmod_batch` AVX2+FMA / AVX-512 IFMA + hojas en palabras y NTT compartida en el termómetro (`#306`, `modular_thermometer` `0.078–0.080 s`, `3.9–4.1×`; `power_residue_batch` `15.5–18×`), y hojas en limbs + `mat2_apply` en `certify_rec_cf` (`#307`, `33.5 ms` a $10^5$ dígitos `2.2×`, `0.73 s` a $10^6$ dígitos `2.6×`). Todos los 8 kernels de telemetría superan a `3.0.1` (`2.2×` a `54×`) con paridad bit a bit.
+- **Siguiente bloque pendiente en `v4.0.0`:** **E5 (`#289`: `#308`, `#309`, `#310` — rigor extremo, calibración/poda y release PyPI `4.0.0`)**.
 
 ---
 
@@ -64,7 +65,8 @@ Este archivo es el **único índice central** del proyecto. Siempre que termines
 6. **Contraste de Áreas, Campanas de Gauss vs. Lévy e Hiperuniformidad:** Barrido sobre miles de sucesiones midiendo desviación respecto a Gauss ($O(\sqrt{N})$), colas pesadas (Lévy) e hiperuniformidad Clase I ($O(1)$).
 7. **Frontera Computable de $\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver* (`RAMAS_ESTUDIO_FUTURO.md` §7):** Aproximaciones diádicas $\Omega_{L,T} \nearrow \Omega_U$, certificación del prefijo exacto de Engel/Pierce/Lüroth/CF hasta el muro de indecidibilidad y detección de saltos tardíos estilo *Busy Beaver* (ideal para `v4.1` / GPU `v5.0`).
 8. **Hipercubos $\mathbb{R}^{p,q}$ Guiados por Aritmética y Cuboides en $\mathbb{R}^{2,1}$ (`RAMAS_ESTUDIO_FUTURO.md` §8):** Camino A: hipercubo de Mertens ($\mu(k)$, $d_N^2 = M(N)$ y RH) + hipercubo de Chebyshov ($p_k \bmod 4$, cruces imaginario $\to$ real). Camino B: familia nula exacta $(a,b,ci)$ y barrido de ladrillos/cuboides de Euler en $\mathbb{R}^{2,1}$.
-9. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
+9. **Áreas con Asíntotas, Bolas de Apolonio ($\mathbb{Z}$ y $\mathbb{Z}[i]$) / Soddy 3D ($\mathbb{Z}[\omega]$) e Integración Certificada (`RAMAS_ESTUDIO_FUTURO.md` §9):** Curvas con asíntotas en $x=0, y=0$ bajo $N_b$ y Cadenas Leonianas; Círculos de Ford ($\frac{45\zeta(3)}{2\pi^3}$); curvaturas enteras en 2D ($\equiv 1 \pmod{24}$), $\mathbb{Z}[i]$ (ternas pitagóricas + primera norma prima $63+80i \to 10{,}369$) y Soddy 3D ($p \equiv 1 \pmod 3$, corte de potencias impares de $2$); equilibrio de escala $\varepsilon^*$ y ruta de aritmética de bolas `[m ± r]` + `tanh–sinh` paralelo + cuadratura hiperuniforme Leoniana.
+10. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
 
 ### C. Motores y Versiones Futuras (en [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md))
 - **`v4.1.0`:** Formato binario entrópico `.ceexp` (`schema_version = 3`, ~2.0 bits Lüroth / ~3.43 bits CF) + Checkpoints Merkle + cruce Python *zero-copy*.
