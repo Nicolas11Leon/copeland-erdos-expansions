@@ -1291,13 +1291,13 @@ The two calls that grow, `certify_decimal_maps` and `compute.pi`, multiply opera
 
 | Kernel | 3.0.1 | 4.0 | Speed-up |
 | :--- | ---: | ---: | ---: |
-| `zeta_interval` | 948 ms | 399 ms | 2.38× |
-| `rad_window` | 538 ms | 7.5 ms | 71.8× |
-| `modular_thermometer` | 327 ms | 71.9 ms | 4.55× |
-| `primes_up_to` | 148 ms | 33.4 ms | 4.43× |
-| `pi_interval` | 431 ms | 128 ms | 3.37× |
-| `certify_cf_ce100k` | 76.1 ms | 34.5 ms | 2.21× |
-| `power_residue_window` | 78.4 ms | 3.6 ms | 21.8× |
+| `zeta_interval` | 948 ms | 402 ms | 2.36× |
+| `rad_window` | 538 ms | 7.8 ms | 69.0× |
+| `modular_thermometer` | 327 ms | 73.6 ms | 4.44× |
+| `primes_up_to` | 148 ms | 35.1 ms | 4.21× |
+| `pi_interval` | 431 ms | 131 ms | 3.28× |
+| `certify_cf_ce100k` | 76.1 ms | 34.6 ms | 2.20× |
+| `power_residue_window` | 78.4 ms | 4.0 ms | 19.6× |
 
 Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to`, `certify_cf_ce100k` and `power_residue_window` most of the public call now goes to turning the results into Python objects.
 
