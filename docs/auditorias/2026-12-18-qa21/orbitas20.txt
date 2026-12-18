@@ -1,0 +1,2 @@
+5 coordinates, fixed=0 limit=2500 states=3498301 found=1667 missing=0
+4 coordinates, fixed=1 limit=10000 states=5791618 found=6667 missing=0

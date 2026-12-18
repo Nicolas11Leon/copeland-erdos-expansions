@@ -152,14 +152,21 @@ def main() -> None:
         assert (Ac, Bc) == (Az, Bz) == (exp_A, exp_B), f"Failed {kind} b={b}: {(Ac, Bc)} vs {(Az, Bz)}"
     print("  [OK] Theorem 5.1 exact infinite algebraic coalescence identities verified")
 
-    # 6. Proposition 5.2: Pseudo-coalescence divergence at b = 2818 = 2 * 1409
+    # 6. Proposition 5.2: Pseudo-coalescence divergence at b = 2818 & zero-match family b = 10 * 4^j
     dc = [d for p in small_p[:350] for d in digits_in_base(p, 2818)]
     dz = [d for p in small_p[:350] if 2818 % p != 0 for d in digits_in_base(p, 2818)]
     tc = list(certified_base_interval(engel, dc, base=2818, max_terms=70))
     tz = list(certified_base_interval(engel, dz, base=2818, max_terms=70))
     assert tc[2:60] == tz[1:59]
-    assert tc[60] != tz[59]
-    print("  [OK] Proposition 5.2 b=2818 58-term pseudo-coalescence & divergence verified")
+    assert tc[60] == 21192366276388572416284 and tz[59] == 21192366076587959144814
+    for j in range(1, 5):
+        bj = 10 * (4**j)
+        dc_j = [d for p in small_p[:12] for d in digits_in_base(p, bj)]
+        dz_j = [d for p in small_p[:12] if bj % p != 0 for d in digits_in_base(p, bj)]
+        ec_j = list(certified_base_interval(engel, dc_j, base=bj, max_terms=4))
+        ez_j = list(certified_base_interval(engel, dz_j, base=bj, max_terms=3))
+        assert ec_j[2] == (3 * bj) // 2 - 1 and ez_j[1] == (3 * bj) // 4
+    print("  [OK] Proposition 5.2 b=2818 (58 matches, e_61!=e_60) & b=10*4^j zero-match family verified")
 
     # 7. Lemma 2.4 & Theorem 2.5: Sharp [1/2, 5/8) Ultra-Cold Barrier of D_k^(10)
     p_set = set(all_p)

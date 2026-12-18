@@ -142,7 +142,7 @@ Let $(u_k)_{k \ge 1} \subset [0, 1)$, $b \ge 2$, and $r_0 \in [0, 1)$.
   \begin{equation}\label{eq:kdiv}
     k_{\mathrm{div}} \le \lceil \log_b(1/\delta) \rceil \le \lfloor \log_b(1/\delta) \rfloor + 1,
   \end{equation}
-  with exact pre-divergence amplification $|r_k' - r_k| = b^k \delta$ for $0 \le k < k_{\mathrm{div}}$ (exact Lyapunov exponent $\lambda = \ln b$). By contrast, at $b = 1$, $(r_k' - r_k) \bmod 1 \equiv \delta$ identically ($\lambda = 0$).
+  with exact pre-divergence amplification $|r_k' - r_k| = b^k \delta$ for $0 \le k < k_{\mathrm{div}}$ (exact Lyapunov exponent $\lambda = \ln b$). By contrast, at $b = 1$, $r_k' - r_k \equiv r_0' - r_0 \pmod 1$ identically ($\lambda = 0$).
   \item \emph{Dynamical uniqueness despite alphabet redundancy:} Although the $(b+1)$-symbol alphabet $\{0, \dots, b\}$ admits distinct sequences $(c_j') \neq (c_j)$ with identical base-$b$ value $\sum c_j' b^{-j} = \sum c_j b^{-j}$ (e.g.\ replacing an adjacent pair $(c_k, c_{k+1}) = (1, 0)$ by $(0, b)$), no such alternate string can arise dynamically from~\eqref{eq:carry-rec} for the same $(r_0, (u_k))$, because any first mismatch $c_k' \neq c_k$ forces the implied state $r_k' = r_k + (c_k - c_k') \notin [0, 1)$.
 \end{enumerate}
 \end{theorem}
