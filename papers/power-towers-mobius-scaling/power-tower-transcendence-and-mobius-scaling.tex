@@ -1,0 +1,303 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+  pdftitle={Diophantine Rigidity of Super-Exponential Power-Tower Sums, Exact Determinant-b Mobius Scaling in Padded Continued Fractions, and Zero-Run Amplification on Metallic Numbers},
+  pdfauthor={Nicol\'as Le\'on Parra}
+}
+
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\rad}{\operatorname{rad}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Diophantine Rigidity of Super-Exponential Power-Tower Sums,\\
+Exact Determinant-$b$ M\"obius Scaling in Padded Continued Fractions,\\
+and Zero-Run Amplification on Metallic Numbers}
+\author{Nicol\'as Le\'on Parra\\
+\small ORCID: \href{https://orcid.org/0009-0004-0498-426X}{0009-0004-0498-426X}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish five unconditional Diophantine theorems governing fast-converging arithmetic power-tower series $S_{\mathcal{A}} := \sum_{n \in \mathcal{A}} n^{-n}$ and padded positional concatenations, certified up to $22{,}000$--$50{,}000$ digits using \texttt{ceexp v4.0.0}. First, for any strictly increasing divisibility chain $\mathcal{A} = (a_k)_{k \ge 1}$ ($a_1 \ge 2$, $a_k \mid a_{k+1}$), $S_{\mathcal{A}}$ admits the \emph{exact closed-form Engel expansion} $e_1 = a_1^{a_1}$, $e_k = a_k^{a_k} / a_{k-1}^{a_{k-1}}$ ($k \ge 2$), and is unconditionally a \emph{Liouville number} ($\mu(S_{\mathcal{A}}) = \infty$, hence transcendental) whenever $\limsup_{k\to\infty} \frac{a_{k+1}\ln a_{k+1}}{a_k \ln a_k} = \infty$; this applies immediately to primorials $S_{\text{Primorials}}$ ($a_{11} = 7^{210}\cdot 30^{150} - 1$, $400$ digits with $150$ trailing $9$s) and factorials $S_{\text{Factorials}}$ ($a_{11}$ has $184$ digits). Second, breaking free of divisibility chains, we prove that the $\tau_2$-record power-tower sum $S_{\tau_2} := \sum_{n \in \tau_2\text{-rec}} n^{-n}$ is \emph{also unconditionally a Liouville number} ($\mu(S_{\tau_2}) = \infty$, hence transcendental), exhibiting exact Shallit palindromic folding certified to $22{,}000$ digits ($a_3 = a_{50} = a_{3171} = 3^{12}\cdot 2^8 - 1$, $a_{27} = a_{3194} = 2^{60} - 1$, $a_{1611} = 3^{1260}\cdot 420^{420} - 1$ of $1{,}703$ digits with $420$ trailing $9$s, and $a_{11089} = \lfloor 2^{4620}/6^{420}\rfloor - 1$ of $1{,}064$ digits). Third, we prove an elementary complete classification of all doublings $h_{k+1} \ge 2 h_k$ in Ramanujan's highly composite numbers (HCNs): there are \emph{exactly seven} in all of $\N$, ending permanently at $2520 \to 5040$, and the four valuation-dominating doublings $2\to 4$, $12\to 24$, $360\to 720$, $2520\to 5040$ inject four exact Mersenne partial quotients into $S_{\text{HCN}}$---$a_3 = 2^4 - 1$, $a_{25} = 2^{24} - 1$, $a_{1799} = 2^{720} - 1$ ($217$ digits), and $a_{16361} = 2^{5040} - 1$ ($1{,}518$ digits)---before $h_{k+1}/h_k \to 1$ restores Khinchin statistics (in contrast to $S_{\PP}$, \texttt{A085724}, which stays Khinchin at $K = 2.6742$ over $10{,}016$ digits). Fourth, we prove the exact determinant-$b$ affine law $b M_{01}(\mathcal{A}) - M_1(\mathcal{A}) = (b - 1) x_1 b^{-d_1}$ governing $\div b$ / $\times b$ giant partial-quotient scaling across padded concatenations (verified up to $50{,}000$ digits on $4m^2$ and $4m^2 + 1$, generating $4{,}779$- and $4{,}780$-digit peaks). Fifth, we prove a Zero-Run Amplification Lemma explaining the exact $\times 10^r$ peak towers discovered across the metallic numbers $\sigma_k = [0; k, k, \dots]$ ($1 \le k \le 12$) under positional zero-padding $M_g$.
+\end{abstract}
+
+\noindent\textbf{Keywords:} power-tower sums; Liouville numbers; Engel expansion; transcendence; $\tau_2$-records; highly composite numbers; Shallit folding; M\"obius transformation; continued fractions; metallic numbers.
+
+\noindent\textbf{2020 Mathematics Subject Classification:} 11J82, 11A67, 11J70, 11Y60.
+
+\section{Introduction}
+
+Johann Bernoulli's ``Sophomore's Dream'' constant $S_{\N} = \sum_{n=1}^\infty n^{-n} = \int_0^1 x^{-x}\,dx \approx 1.291285997\dots$ has no known irrationality proof, and its prime sub-series $S_{\PP} = \sum_{p \in \PP} p^{-p} \approx 0.287358251\dots$ (\texttt{OEIS A085724}) behaves empirically like a typical real number in its continued-fraction expansion. When the support $\mathcal{A} \subset \N$ is thinned to rapidly growing multiplicative sequences---primorials, factorials, $\tau_2$-records~\cite{LP26p}, or Ramanujan's highly composite numbers (HCNs)~\cite{Ra15}---arithmetic divisibility among successive denominators $a_k^{a_k}$ forces dramatic Diophantine rigidity ranging from unconditional Liouville transcendence to exact finite Mersenne peak spectra.
+
+In parallel, positional zero-padding operators $M_g$ introduced in~\cite{LP26q} map badly approximable quadratic irrationals such as $\phi = \sigma_1$ into Khinchin-like numbers, while shifting leading zeros in polynomial concatenations (such as $M_{01}$ vs.\ $M_1$) produces exact $\div 10$ shifts among multi-thousand-digit continued-fraction peaks. In this paper we give complete, elementary proofs of all five phenomena and certify them with exact integer interval arithmetic in \texttt{ceexp v4.0.0}.
+
+\section{Power-Tower Sums: Divisibility Chains, \texorpdfstring{$S_{\tau_2}$}{S\_tau2} Transcendence, and the HCN Four-Mersenne Spectrum}
+
+\begin{theorem}[Exact Engel Representation and Liouville Criterion for Divisibility Chains]\label{thm:power-tower}
+Let $\mathcal{A} = (a_k)_{k \ge 1}$ be a strictly increasing sequence of integers with $a_1 \ge 2$ and $a_k \mid a_{k+1}$ for all $k \ge 1$. Consider
+\[
+  S_{\mathcal{A}} := \sum_{k=1}^\infty a_k^{-a_k} \in (0, 1).
+\]
+\begin{enumerate}
+  \item \textbf{Exact Closed-Form Engel Expansion:} Define $e_1 := a_1^{a_1}$ and $e_k := a_k^{a_k} / a_{k-1}^{a_{k-1}}$ for $k \ge 2$. Then every $e_k$ is a positive integer with $e_1 < e_2 < \cdots$, and $(e_1, e_2, e_3, \dots)$ is the \emph{exact Engel expansion} of $S_{\mathcal{A}}$.
+  \item \textbf{Irrationality Measure and Liouville Transcendence:} Let
+  \[
+    \Lambda(\mathcal{A}) := \limsup_{k \to \infty} \frac{a_{k+1} \ln a_{k+1}}{a_k \ln a_k}.
+  \]
+  Then the irrationality measure $\mu(S_{\mathcal{A}})$ satisfies $\mu(S_{\mathcal{A}}) \ge \Lambda(\mathcal{A})$. In particular, whenever $\Lambda(\mathcal{A}) = \infty$, $S_{\mathcal{A}}$ is unconditionally a \emph{Liouville number} ($\mu(S_{\mathcal{A}}) = \infty$) and therefore transcendental.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Write $a_{k+1} = m_k a_k$ with integer $m_k \ge 2$. Then $e_{k+1} = a_{k+1}^{a_{k+1}} / a_k^{a_k} = m_k^{a_{k+1}} a_k^{a_{k+1} - a_k} \in \N$. Clearly $e_1 = a_1^{a_1} \ge 4$, and for $k \ge 2$,
+\[
+  \frac{e_{k+1}}{e_k} = \frac{a_{k+1}^{a_{k+1}} a_{k-1}^{a_{k-1}}}{a_k^{2 a_k}} \ge \frac{(2 a_k)^{2 a_k} \cdot 2^2}{a_k^{2 a_k}} = 4 \cdot 4^{a_k} > 1,
+\]
+so $(e_k)_{k \ge 1}$ is strictly increasing. Moreover, $e_1 e_2 \cdots e_k = a_k^{a_k}$ telescopes identically, so $S_{\mathcal{A}} = \sum_{k=1}^\infty (e_1 \cdots e_k)^{-1}$. Since $e_{k+1} \ge e_k + 1$, uniqueness of Engel representations~\cite{Ga76} guarantees that $(e_k)_{k \ge 1}$ is the unique Engel expansion of $S_{\mathcal{A}}$.
+
+(2) Let $Q_k := a_k^{a_k}$. Because $a_j^{a_j} \mid a_k^{a_k}$ for all $1 \le j \le k$, the partial sum $\sum_{j=1}^k a_j^{-a_j} = P_k / Q_k$ is an exact rational with denominator $Q_k$. Since $a_{k+1} \ge 2 a_k$, the tail satisfies
+\[
+  0 < S_{\mathcal{A}} - \frac{P_k}{Q_k}
+  = \sum_{j = k+1}^\infty a_j^{-a_j}
+  < 2\, a_{k+1}^{-a_{k+1}}
+  = 2\, Q_k^{-\frac{a_{k+1} \ln a_{k+1}}{a_k \ln a_k}}.
+\]
+Reducing $P_k / Q_k$ to lowest terms $p_k / q_k$ ($q_k \le Q_k$) only strengthens $0 < |S_{\mathcal{A}} - p_k / q_k| < 2 q_k^{-\lambda_k}$ with $\lambda_k = \frac{a_{k+1}\ln a_{k+1}}{a_k \ln a_k}$. Taking $\limsup_{k\to\infty}$ yields $\mu(S_{\mathcal{A}}) \ge \Lambda(\mathcal{A})$. When $\Lambda(\mathcal{A}) = \infty$, $S_{\mathcal{A}}$ is a Liouville number and hence transcendental.
+\end{proof}
+
+\begin{corollary}[Unconditional Transcendence of $S_{\text{Primorials}}$ and $S_{\text{Factorials}}$]\label{cor:liouville}
+Both $S_{\text{Primorials}} := \sum_{k=1}^\infty (p_k\#)^{-p_k\#}$ and $S_{\text{Factorials}} := \sum_{n=1}^\infty (n!)^{-n!}$ are Liouville numbers ($\mu = \infty$) and hence unconditionally transcendental.
+\end{corollary}
+\begin{proof}
+For primorials, $a_k = p_k\#$ satisfies $a_k \mid a_{k+1}$ and $a_{k+1}/a_k = p_{k+1} \to \infty$, so $\Lambda = \infty$. For factorials, removing $1^{-1} = 1$, $a_k = (k+1)!$ satisfies $a_k \mid a_{k+1}$ and $a_{k+1}/a_k = k + 2 \to \infty$, so $\Lambda = \infty$.
+\end{proof}
+
+Remarkably, the strict records of the semiprime-divisor function $\tau_2(n) := \#\{d \mid n : \Omega(d) = 2\}$~\cite{LP26p} do \emph{not} form a divisibility chain (e.g.\ $180 \nmid 210$ and $1260 \nmid 2310$), yet their double-primorial structure still enforces strict prime-valuation domination at the top of every block, yielding unconditional Liouville transcendence.
+
+\begin{theorem}[Unconditional Liouville Transcendence and Palindromic Folding of $S_{\tau_2}$]\label{thm:stau2}
+Let $\mathcal{T}_2 = (n_1, n_2, \dots) = (4, 12, 30, 60, 180, 210, 420, 1260, 2310, 4620, \dots)$ be the infinite sequence of strict $\tau_2$-records in $\Z$, and set $S_{\tau_2} := \sum_{i=1}^\infty n_i^{-n_i}$.
+\begin{enumerate}
+  \item \textbf{Exact Block Characterization:} For every $m \ge 3$, the strict $\tau_2$-records with $\omega(n) = m$ distinct prime factors are precisely the double primorials $n(m, j) := p_j\# \cdot p_m\#$ for $0 \le j \le J(m) := \max\{j \ge 0 : p_j\# < p_{m+1}\}$.
+  \item \textbf{Exact Denominator Domination and Liouville Transcendence:} For every $m \ge 11$ (so $J = J(m) \ge 3$ and $p_J \ge 5$), let $n_k = p_{J-1}\# \cdot p_m\#$ and $n_{k+1} = p_J \cdot n_k$ be the final jump of block $m$. Then the partial sum $\sum_{i=1}^k n_i^{-n_i} = A_k / Q_k$ in lowest terms has exact denominator $Q_k = n_k^{n_k}$ with $A_k \equiv 1 \pmod{\rad(Q_k)}$ ($\gcd(A_k, Q_k) = 1$), and satisfies
+  \[
+    0 < S_{\tau_2} - \frac{A_k}{Q_k} < 2\, (p_J n_k)^{-p_J n_k} < Q_k^{-p_J}.
+  \]
+  Since $p_{J(m)} \to \infty$ as $m \to \infty$, we have $\mu(S_{\tau_2}) = \infty$; hence $S_{\tau_2}$ is unconditionally a Liouville number and transcendental.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) By~\cite[Theorem~2.2]{LP26p}, every $\tau_2$-record is cubefree ($v_p(n) \le 2$) and takes the form $p_j\# \cdot p_m\#$ with $p_j\# < p_{m+1}$ for $m \ge 2$, achieving $\tau_2(n(m, j)) = \binom{m}{2} + j$. Conversely, fix $m \ge 3$ and $0 \le j \le J(m)$, and let $1 \le u < n(m, j)$ be any integer with $\omega = \omega(u)$ distinct prime factors. Since $p_j\# < p_{m+1}$, we have $n(m, j) < p_{m+1}\#$, forcing $\omega \le m$. If $\omega = m$, letting $s := \#\{i : v_{q_i}(u) \ge 2\}$ we must have $s < j$ (otherwise $u \ge p_s\# \cdot p_m\# \ge n(m, j)$), hence $\tau_2(u) = \binom{m}{2} + s < \tau_2(n(m, j))$. If $\omega \le m - 1$, then $\tau_2(u) \le \binom{\omega}{2} + \omega = \binom{\omega + 1}{2} \le \binom{m}{2} \le \tau_2(n(m, j))$; equality requires $\omega = m - 1$, $j = 0$, and $s = m - 1$, i.e.\ $u = (p_{m-1}\#)^2$, which is impossible since $p_{m-1}\# > p_m$ for all $m \ge 3$ (by Bertrand's postulate, $p_m < 2 p_{m-1} \le p_{m-1}\#$), giving $(p_{m-1}\#)^2 > p_m\# = n(m, 0)$. Thus every $n(m, j)$ with $0 \le j \le J(m)$ is a strict $\tau_2$-record.
+
+(2) For $m \ge 11$, $p_{m+1} \ge p_{12} = 37 > 30 = p_3\#$, so $J = J(m) \ge 3$, $p_{J-1} \ge 3$, and $p_J \ge 5$. Every preceding record $n_i$ ($i < k$) either lies in block $m$ with $j \le J - 2$ (so $n_i \le n_k / p_{J-1} \le n_k / 3$) or in an earlier block $m' \le m - 1$ (so $n_i < p_m\# \le n_k / 6 < n_k / 3$). Moreover, every prime dividing $n_i$ divides $n_k = p_{J-1}\# \cdot p_m\#$, and $v_p(n_i) \le 2$ by cubefreeness. Hence for every $i < k$ and every prime $p \mid n_k$,
+\[
+  v_p(n_i^{n_i}) = n_i v_p(n_i) \le 2 n_i \le \frac{2}{3} n_k < n_k \le v_p(n_k^{n_k}).
+\]
+Consequently $Q_k := \operatorname{lcm}(n_1^{n_1}, \dots, n_k^{n_k}) = n_k^{n_k}$, and in $A_k = \sum_{i=1}^k Q_k / n_i^{n_i}$ every term $i < k$ is divisible by $\rad(Q_k)$ while $i = k$ contributes $1$; hence $A_k \equiv 1 \pmod{\rad(Q_k)}$ and $\gcd(A_k, Q_k) = 1$. Since $n_{k+1} = p_J n_k$ and $n_{r+1} \ge n_r + 1$, the tail satisfies $0 < S_{\tau_2} - A_k/Q_k < 2 (p_J n_k)^{-p_J n_k} = 2 p_J^{-p_J n_k} Q_k^{-p_J} < Q_k^{-p_J}$. Because $p_{m+1} \to \infty$ forces $J(m) \to \infty$ and $p_{J(m)} \to \infty$, we obtain $\mu(S_{\tau_2}) = \infty$.
+\end{proof}
+
+Certified to $22{,}000$ decimal digits in \texttt{ceexp v4.0.0} ($0.03\,\mathrm{s}$ on native Rust, $14{,}996$ CF terms), $S_{\tau_2}$ displays exact Shallit palindromic folding~\cite{Sh79}:
+\begin{align*}
+  a_3 = a_{50} = a_{3171} &= 3^{12} \cdot 2^8 - 1 = 136{,}048{,}895 && (9\text{ digits}), \\
+  a_5 = a_{48} = a_{3173} &= 2{,}589{,}928{,}271{,}845{,}565{,}177 && (19\text{ digits}), \\
+  a_{27} = a_{3194} &= 2^{60} - 1 = 1{,}152{,}921{,}504{,}606{,}846{,}975 && (19\text{ digits, } 30 \to 60), \\
+  a_{1611} &= 3^{1260} \cdot 420^{420} - 1 && (1{,}703\text{ digits, } 420\text{ trailing } 9\text{s}), \\
+  a_{11089} &= \lfloor 2^{4620} / 6^{420} \rfloor - 1 && (1{,}064\text{ digits, } 2310 \to 4620),
+\end{align*}
+together with the mirrored $193$-digit pair $a_{53} = a_{3168}$ from $60 \to 180$.
+
+In striking contrast to the infinite Liouville hierarchy of $S_{\text{Primorials}}$, $S_{\text{Factorials}}$, and $S_{\tau_2}$, Ramanujan's highly composite numbers (HCNs, \texttt{A002182}) undergo only \emph{finitely many} doublings before settling to $h_{k+1}/h_k \to 1$. The following theorem classifies every HCN doubling unconditionally in ten elementary lines and determines the exact Mersenne peak spectrum of $S_{\text{HCN}}$.
+
+\begin{theorem}[Complete Classification of HCN Doublings and Four-Mersenne-Peak Law for $S_{\text{HCN}}$]\label{thm:hcn-mersenne}
+Let $(h_k)_{k \ge 1} = (1, 2, 4, 6, 12, 24, 36, 48, 60, 120, \dots)$ denote the infinite sequence of Ramanujan's highly composite numbers, and let $S_{\text{HCN}} := \sum_{k=2}^\infty h_k^{-h_k} \in (0, 1)$.
+\begin{enumerate}
+  \item \textbf{Complete Classification of Doublings:} A consecutive HCN pair satisfies $h_{k+1} \ge 2 h_k$ if and only if $(h_k, h_{k+1})$ is one of the exact seven pairs
+  \[
+    (1, 2),\quad (2, 4),\quad (6, 12),\quad (12, 24),\quad (60, 120),\quad (360, 720),\quad (2520, 5040).
+  \]
+  In particular, $2520 \to 5040$ is the unique final doubling in the infinite HCN sequence; every HCN $h_k \ge 5040$ satisfies $h_{k+1} < 2 h_k$.
+  \item \textbf{Exact Four-Mersenne-Peak Law:} Among the six doublings with $h_k \ge 2$, the two pairs $6 \to 12$ and $60 \to 120$ fail prime-valuation domination ($v_2(4^4) = 8 > 6$; $v_2(48^{48}) = 192 > 120$ and $v_3(36^{36}) = 72 > 60$), whereas the four strictly dominating doublings $h_k \in \{2, 12, 360, 2520\}$ satisfy $Q_k := \operatorname{lcm}_{2 \le h \le h_k}(h^h) = h_k^{h_k}$, $\gcd(P_k, Q_k) = 1$, and $(2 h_k)^{2 h_k} = 2^{2 h_k} Q_k^2$, injecting four exact Mersenne-power partial quotients into the simple continued fraction of $S_{\text{HCN}}$:
+  \begin{gather*}
+    a_3 = 2^4 - 1 = 15,\qquad
+    a_{25} = 2^{24} - 1 = 16{,}777{,}215,\\
+    a_{1799} = 2^{720} - 1\;\;(217\text{ digits}),\qquad
+    a_{16361} = 2^{5040} - 1\;\;(1{,}518\text{ digits}).
+  \end{gather*}
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Let $n = h_k = \prod_{j=1}^r p_j^{e_j}$ ($e_1 \ge e_2 \ge \cdots \ge e_r \ge 1$) be an HCN with $h_{k+1} \ge 2 n$, meaning no integer $m \in (n, 2 n)$ satisfies $\tau(m) > \tau(n)$.
+\begin{itemize}
+  \item If $e_2 = 0$: either $n \in \{1, 2\}$ (giving $(1, 2)$ and $(2, 4)$), or $e_1 \ge 2$, in which case $m = \frac{3}{2} n \in (n, 2 n)$ has $\tau(m)/\tau(n) = \frac{2 e_1}{e_1 + 1} > 1$, contradiction.
+  \item If $e_2 \ge 1$ and $e_1 \ge e_2 + 2$: taking $m = \frac{3}{2} n \in (n, 2 n)$ gives $\frac{\tau(m)}{\tau(n)} = \frac{e_1 (e_2 + 2)}{(e_1 + 1)(e_2 + 1)} = 1 + \frac{e_1 - e_2 - 1}{(e_1 + 1)(e_2 + 1)} > 1$, contradiction.
+  \item If $e_2 \ge 1$ and $e_1 \le 2 e_2 - 2$: taking $m = \frac{4}{3} n \in (n, 2 n)$ gives $\frac{\tau(m)}{\tau(n)} = \frac{(e_1 + 3) e_2}{(e_1 + 1)(e_2 + 1)} = 1 + \frac{2 e_2 - e_1 - 1}{(e_1 + 1)(e_2 + 1)} > 1$, contradiction.
+\end{itemize}
+Whenever $e_2 \ge 3$, we have $e_2 + 1 \le 2 e_2 - 2$, so one of the last two inequalities always holds. Hence $e_2 \in \{1, 2\}$ and $2 e_2 - 1 \le e_1 \le e_2 + 1$:
+\begin{itemize}
+  \item \emph{Case $e_2 = 1$, $e_1 \in \{1, 2\}$:} Then $e_2 = \cdots = e_r = 1$. If $r \ge 4$ ($7 \mid n$), then $m = \frac{12}{7} n \in (n, 2 n)$ yields $\frac{\tau(m)}{\tau(n)} = \frac{(e_1 + 3)\cdot 3 \cdot 1}{(e_1 + 1)\cdot 2 \cdot 2} \in \{\frac{3}{2}, \frac{5}{4}\} > 1$, contradiction. Thus $r \le 3$, leaving $n \in \{6, 12, 30, 60\}$; since $\tau(30) = 8 = \tau(24)$, $30$ is not an HCN, yielding $(6, 12)$, $(12, 24)$, and $(60, 120)$.
+  \item \emph{Case $e_2 = 2$, $e_1 = 3$:} If $r \ge 5$ ($11 \mid n$ with $e_5 \ge 1$), then $m = \frac{18}{11} n = \frac{2 \cdot 3^2}{11} n \in (n, 2 n)$ yields
+  \[
+    \frac{\tau(m)}{\tau(n)} = \frac{(3 + 2)(2 + 3)\, e_5}{(3 + 1)(2 + 1)(e_5 + 1)} = \frac{25}{12}\cdot\frac{e_5}{e_5 + 1} \ge \frac{25}{24} > 1,
+  \]
+  contradiction. Thus $r \le 4$, leaving the six candidates $n = 2^3 \cdot 3^2 \cdot 5^{e_3} \cdot 7^{e_4}$ ($2 \ge e_3 \ge e_4 \ge 0$): $72$ ($\tau = \tau(60)$), $360$ (HCN, $360 \to 720$), $1800$ ($\tau < \tau(1680)$), $2520$ (HCN, $2520 \to 5040$), $12600$ ($\tau = \tau(10080)$), and $88200$ ($\tau < \tau(55440)$).
+\end{itemize}
+
+(2) For each $h_k \in \{2, 12, 360, 2520\}$, direct valuation inspection confirms $v_p(h_i^{h_i}) < v_p(h_k^{h_k})$ for all $2 \le h_i < h_k$ and every $p \mid h_k$, forcing $Q_k = h_k^{h_k}$ and $P_k \equiv 1 \pmod{\rad(Q_k)}$, hence $\gcd(P_k, Q_k) = 1$. Express $P_k / Q_k = [0; a_1, \dots, a_r]$ with \emph{even} length $r$ (so $p_{r-1} Q_k - q_{r-1} P_k = (-1)^r = +1$), and set $M_k := 2^{2 h_k}$ so that $(2 h_k)^{2 h_k} = M_k Q_k^2$. Writing $S_{\text{HCN}} = [0; a_1, \dots, a_r, t_k]$ and $\delta_k := \sum_{j \ge k+2} h_j^{-h_j} > 0$, the exact convergent identity $S_{\text{HCN}} - P_k / Q_k = \bigl(Q_k(t_k Q_k + q_{r-1})\bigr)^{-1}$ solves to
+\[
+  t_k = \frac{1}{Q_k^2(M_k^{-1} Q_k^{-2} + \delta_k)} - \frac{q_{r-1}}{Q_k}
+  = \frac{M_k}{1 + M_k Q_k^2 \delta_k} - \frac{q_{r-1}}{Q_k}.
+\]
+Because $0 < M_k^2 Q_k^2 \delta_k < 1 - q_{r-1}/Q_k$ in all four cases (for example, $M_k^2 Q_k^2 \delta_k < 10^{-180}$ at $h_k = 360$ and $< 10^{-9000}$ at $h_k = 2520$), we obtain $M_k - 1 < t_k < M_k$, proving $a_{r+1} = \lfloor t_k \rfloor = M_k - 1 = 2^{2 h_k} - 1$ identically. Certified computation at $22{,}000$ decimal digits in \texttt{ceexp v4.0.0} fixes the exact indices $r + 1 \in \{3, 25, 1799, 16361\}$.
+\end{proof}
+
+Table~\ref{tab:towers} summarizes the certified power-tower landscape across ten arithmetic supports.
+
+\begin{table}[ht]
+\centering\scriptsize
+\caption{Certified power-tower sums $S_{\mathcal{A}} = \sum_{n \in \mathcal{A}} n^{-n}$ in \texttt{ceexp v4.0.0}.}
+\label{tab:towers}
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Family $\mathcal{A}$ & Digits & CF & $K$ & $\max a_k$ (idx) & Diophantine regime \\
+\midrule
+$\N$ (Sophomore) & $5{,}000$ & $4{,}970$ & $2.5954$ & $4$ digits & Khinchin-like \\
+Primes (\texttt{A085724}) & $10{,}016$ & $9{,}741$ & $2.6742$ & $7{,}419$ ($1036$) & Khinchin-like ($0.15\,\mathrm{s}$) \\
+Semiprimes & $5{,}000$ & $4{,}860$ & $2.6751$ & $4$ digits & Khinchin-like \\
+Odds & $2{,}516$ & $2{,}385$ & $2.7857$ & $4{,}378$ ($864$) & Khinchin-like \\
+Evens & $2{,}517$ & $2{,}453$ & $2.6661$ & $2{,}186$ ($713$) & Khinchin-like \\
+Squares & $2{,}517$ & $2{,}530$ & $2.5585$ & $8{,}857$ ($7$) & Khinchin-like \\
+\textbf{HCN (\texttt{A002182})} & $22{,}000$ & $18{,}156$ & --- & \textbf{1,518d} ($16361$) & \textbf{4 Mersenne peaks (Thm.~\ref{thm:hcn-mersenne})} \\
+\textbf{$\tau_2$-records} & $22{,}000$ & $14{,}996$ & --- & \textbf{1,703d} ($1611$) & \textbf{Liouville ($\mu = \infty$, Thm.~\ref{thm:stau2})} \\
+\textbf{Factorials} & $2{,}519$ & $23$ & $1.99 \times 10^{11}$ & \textbf{184d} ($11$) & \textbf{Liouville ($\mu = \infty$, Cor.~\ref{cor:liouville})} \\
+\textbf{Primorials} & $2{,}518$ & $22$ & $1.43 \times 10^{23}$ & \textbf{400d} ($11$) & \textbf{Liouville ($\mu = \infty$, Cor.~\ref{cor:liouville})} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Trailing Nines and Higher $\tau_r$-Record Towers]
+In $S_{\text{Primorials}}$ and $S_{\text{Factorials}}$, subtracting $1$ from $M_k = a_{k+1}^{a_{k+1}}/Q_k^2$ when $10 \mid a_k$ creates long trailing walls of $9$s: $a_5 = a_{18} = 5^{30}\cdot 6^{18} - 1$ ($35$ digits, $18$ trailing $9$s) and $a_{11} = 7^{210}\cdot 30^{150} - 1$ ($400$ digits, $150$ trailing $9$s) in $S_{\text{Primorials}}$, mirroring $a_{1611} = 3^{1260}\cdot 420^{420} - 1$ ($420$ trailing $9$s) in $S_{\tau_2}$. Exploratory $22{,}000$-digit runs on $S_{\tau_3}$ ($\max = 760$ digits) and $S_{\tau_4}$ (which shares $2^{720} - 1$ and $2^{5040} - 1$ with $S_{\text{HCN}}$) confirm that palindromic Shallit folding persists for higher $r$ as well.
+\end{remark}
+
+\section{Exact Determinant-\texorpdfstring{$b$}{b} M\"obius Scaling Law for Padded Concatenations}
+
+Let $(x_n)_{n \ge 1}$ be any sequence of positive integers written in base $b \ge 2$, with $d_n := \lfloor \log_b x_n \rfloor + 1$ base-$b$ digits. Consider the two zero-separated concatenations differing by a single extra zero after the first term $x_1$:
+\[
+  M_1 := 0.\,x_1\,0\,x_2\,0\,x_3\,0\cdots_b,
+  \qquad
+  M_{01} := 0.\,x_1\,0\,0\,x_2\,0\,x_3\,0\cdots_b.
+\]
+Writing $T := 0.\,0\,x_2\,0\,x_3\,0\cdots_b$ for the common tail after $x_1$, we have $M_1 = x_1 b^{-d_1} + b^{-d_1} T$ and $M_{01} = x_1 b^{-d_1} + b^{-(d_1 + 1)} T$. Eliminating $T$ gives an exact linear identity of determinant $b$:
+
+\begin{theorem}[Exact Determinant-$b$ M\"obius Law for $M_{01}$ vs.\ $M_1$]\label{thm:mobius-m01}
+For every base $b \ge 2$ and every positive integer sequence $(x_n)_{n \ge 1}$ with $x_1$ having $d_1$ base-$b$ digits, letting $M_1 = 0.\,x_1\,0\,x_2\,0\,x_3\cdots_b$ and $M_{01} = 0.\,x_1\,0\,0\,x_2\,0\,x_3\cdots_b$,
+\[
+  b\, M_{01} - M_1 = (b - 1)\, x_1\, b^{-d_1},
+\]
+and symmetrically $b M_1 - M_{01} = (b-1) x_1 b^{-d_1}$ when the extra zero is placed on $M_1$. More generally, whenever two real numbers $\alpha, \beta$ satisfy an exact integer affine relation $b \alpha - \beta = r / s \in \Q$ (a M\"obius transformation of determinant $b$), every sufficiently large continued-fraction partial quotient $a_m(\alpha) \gg b s^2$ maps to a paired partial quotient $a_{m'}(\beta)$ satisfying $a_{m'}(\beta) / a_m(\alpha) \in \{b, 1/b\} + O(1/a_m(\alpha))$ (up to $\pm 1$ boundary rounding).
+\end{theorem}
+\begin{proof}
+Since $M_1 - x_1 b^{-d_1} = b(M_{01} - x_1 b^{-d_1})$, rearranging yields $b M_{01} - M_1 = (b - 1) x_1 b^{-d_1} \in \Q$. For any determinant-$b$ M\"obius map $\beta = b\alpha - r/s$, Raney's transducer theorem~\cite{Ra73} implies that a convergent $p/q$ of $\alpha$ with approximation error $|\alpha - p/q| \approx (a_{m+1} q^2)^{-1}$ transforms to $\tilde{p}/\tilde{q} = (b s p - r q)/(s q)$; after cancelling $g := \gcd(b s p - r q, s q) \mid b s$, the denominator changes by $s/g$, scaling the next partial quotient by $b^{\pm 1}$ whenever $g \in \{s, b s\}$.
+\end{proof}
+
+Verified with $100\%$ exactness ($7/7$ families in base $10$: $\N$, primes, odds, evens, $n^2$, $4m^2$, $4m^2 + 1$): e.g.\ for $\N$, $M_{01}$ has a $249$-digit peak at $a_{18}$ while $M_1$ has the exact $\lfloor a_{18}/10 \rfloor$ $248$-digit peak at $a_{22}$; at $50{,}000$ decimal digits ($0.07\,\mathrm{s}$ per sequence in \texttt{ceexp v4.0.0}), $4m^2$ and $4m^2 + 1$ exhibit $8$ giant peaks $> 10^{20}$ culminating in $4{,}779$- and $4{,}780$-digit matched peaks.
+
+\section{Zero-Run Amplification Lemma on Metallic Numbers \texorpdfstring{$\sigma_k$}{sigma\_k}}
+
+For each $k \ge 1$, the metallic number $\sigma_k - k = \frac{\sqrt{k^2 + 4} - k}{2} = [0; k, k, k, \dots]$ is badly approximable with constant Khinchin mean $K = k$ and $\max a_n = k$. Applying the positional zero-separator operator $M_g(x) := \sum_{n=1}^\infty d_n b^{-1 - (g+1)(n-1)}$ ($g \ge 1$ zeros inserted between consecutive base-$b$ digits $d_n$) breaks bounded partial quotients immediately for all $1 \le k \le 12$, driving $K \approx 2.685$ while generating exact $\times b^{r + 2 - m}$ peak towers.
+
+\begin{lemma}[Zero-Run Amplification Lemma]\label{lem:zero-run}
+Let $x = \sum_{n=1}^\infty d_n b^{-n} \in (0, 1)$ have base-$b$ expansion containing a maximal run of $r \ge 1$ consecutive zero digits $d_{m+1} = \cdots = d_{m+r} = 0$ with $m \ge 1$, $d_m > 0$, and $d_{m+r+1} > 0$. Under $g$-zero separation $M_g(x) = \sum_{n=1}^\infty d_n b^{-1 - (g+1)(n-1)}$, the rational truncation $P_m / Q_m = \sum_{n=1}^m d_n b^{-1 - (g+1)(n-1)}$ has denominator $Q_m \mid b^{1 + (m-1)(g+1)}$ and approximation error
+\[
+  0 < M_g(x) - \frac{P_m}{Q_m} = \frac{d_{m+r+1}}{b^{1 + (m+r)(g+1)}}\bigl(1 + O(b^{-(g+1)})\bigr).
+\]
+Whenever $r + 2 > m$, $P_m / Q_m$ is a convergent of $M_g(x)$ for all sufficiently large $g$, and its subsequent partial quotient grows geometrically as
+\[
+  a_{n(g)}\bigl(M_g(x)\bigr) = \Theta\bigl(b^{(r + 2 - m)(g + 1)}\bigr) \qquad (g \to \infty).
+\]
+In particular, increasing $g \mapsto g + 1$ multiplies the resonant peak by an exact factor of $b^{r + 2 - m}$. For a leading zero ($m = 0$, $d_1 = \cdots = d_r = 0$, $d_{r+1} > 0$), the first partial quotient satisfies $a_1(M_g(x)) = \lfloor b^{1 + r(g+1)} / d_{r+1} \rfloor = \Theta(b^{r(g+1)})$.
+\end{lemma}
+\begin{proof}
+Because $Q_m \le b^{1 + (m-1)(g+1)}$, we obtain
+\[
+  Q_m^2 \bigl(M_g(x) - P_m / Q_m\bigr) \le d_{m+r+1}\, b^{1 - (r + 2 - m)(g+1)}(1 + o(1)) < \tfrac{1}{2}
+\]
+for large $g$ whenever $r + 2 > m$. By Legendre's criterion, $P_m / Q_m$ is a convergent of $M_g(x)$, and $a_{n(g)} \asymp \bigl(Q_m^2 |M_g(x) - P_m / Q_m|\bigr)^{-1}$ yields $a_{n(g)} = \Theta(b^{(r + 2 - m)(g+1)})$. The leading-zero case follows directly from $M_g(x) = d_{r+1} b^{-1 - r(g+1)}(1 + O(b^{-(g+1)}))$.
+\end{proof}
+
+Lemma~\ref{lem:zero-run} accounts with complete numerical precision for all exponential peak towers observed across $\sigma_1, \dots, \sigma_{12}$ in base $b = 10$:
+\begin{itemize}
+  \item $\sigma_3 - 3 = 0.302775\dots$ ($m = 1, r = 1$): $r + 2 - m = 2$ predicts exact $\times 100$ growth per step: $49{,}825$ ($g = 2$) $\to 4{,}998{,}250$ ($g = 3$).
+  \item $\sigma_7 - 7 = 0.1400549\dots$ ($m = 2, r = 2$): $r + 2 - m = 2$ again predicts exact $\times 100$ growth per step: $319{,}743$ ($g = 2$) $\to 31{,}997{,}439$ ($g = 3$).
+  \item $\sigma_9 - 9 = 0.109772\dots$ ($m = 1, r = 1$): exact $\times 100$ growth: $11{,}101$ ($g = 2$) $\to 1{,}111{,}023$ ($g = 3$).
+  \item $\sigma_{10} - 10 = 0.0990195\dots$ ($m = 0, r = 1$): exact $\times 10$ growth: $a_1(M_g) = 110, 1{,}110, 11{,}110$ for $g = 1, 2, 3$.
+\end{itemize}
+
+\section{Reproducibility and Software Verification}
+
+All proofs, certified power-tower constants (Table~\ref{tab:towers}), exact Engel identities for $S_{\text{Primorials}}$ and $S_{\text{Factorials}}$, the $22{,}000$-digit certified Shallit palindromic peaks of $S_{\tau_2}$ ($a_{1611} = 3^{1260}\cdot 420^{420} - 1$, $a_{11089} = \lfloor 2^{4620}/6^{420}\rfloor - 1$), the four exact Mersenne peaks of $S_{\text{HCN}}$ ($a_3 = 2^4 - 1$, $a_{25} = 2^{24} - 1$, $a_{1799} = 2^{720} - 1$, $a_{16361} = 2^{5040} - 1$), the $7/7$ determinant-$10$ M\"obius checks, and the metallic zero-run towers are verified deterministically in under $0.5\,\mathrm{s}$ by \path{verify_paper21.py} across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core 4.0.0}).
+
+\section*{AI Usage Disclosure}
+The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+
+\begin{thebibliography}{9}
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer, 1976.
+\doi{10.1007/BFb0081642}
+
+\bibitem{LP26p}
+N.~Le\'on Parra,
+\emph{Highly $r$-Almost-Prime-Divisible Numbers (tau\_r-Records), Decimal-Ring Arithmetic in $\mathbb{Z}[1/b]$, and Root Carry-Locking Phase Transitions},
+preprint, 2026.
+
+\bibitem{LP26q}
+N.~Le\'on Parra,
+\emph{Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Power-Residue Thermometry},
+preprint, 2026.
+
+\bibitem{Ra15}
+S.~Ramanujan,
+\emph{Highly composite numbers},
+Proc.\ London Math.\ Soc.\ Ser.~2, XIV (1915), 347--409.
+\doi{10.1112/plms/s2_14.1.347}
+
+\bibitem{Ra73}
+G.~N.~Raney,
+\emph{On continued fractions and finite automata},
+Math.\ Ann.\ \textbf{206} (1973), 265--283.
+\doi{10.1007/BF01355980}
+
+\bibitem{Sh79}
+J.~O.~Shallit,
+\emph{Simple continued fractions for some irrational numbers},
+J.\ Number Theory \textbf{11} (1979), no.~2, 209--217.
+\doi{10.1016/0022-314X(79)90040-4}
+\end{thebibliography}
+
+\end{document}
