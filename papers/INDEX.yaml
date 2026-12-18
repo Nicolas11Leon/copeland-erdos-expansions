@@ -71,7 +71,7 @@ papers:
     tex: papers/mobius-teichmuller-anti-sequences/mobius-teichmuller-anti-sequences.tex
     verifier: papers/mobius-teichmuller-anti-sequences/verify_paper8.py
     readme: papers/mobius-teichmuller-anti-sequences/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P9
     bibkey: LP26i
