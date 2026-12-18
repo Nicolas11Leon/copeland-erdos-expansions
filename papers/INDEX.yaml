@@ -62,7 +62,7 @@ papers:
     tex: paper7/modular-residue-operators.tex
     verifier: paper7/verify_paper7.py
     readme: paper7/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P8
     bibkey: LP26h
