@@ -247,7 +247,7 @@ Since $\ord_p(b) \mid q$ and $p \nmid b$, lifting the exponent gives $\ord_{p^k}
     \qquad\text{and consequently}\qquad
     g_b(m p^2) = 0.
   \]
-  \item \textbf{$(b - 1)$-Divisor Cascade:} If a prime $p$ divides $b - 1$ (with $k \ge 3$ when $p = 2$ and $b \equiv 3 \pmod 4$), then $f_b(p^k) = 1$ for all $k \ge 1$ and $g_b(p^k) = 0$ for all $k \ge 2$.
+  \item \textbf{$(b - 1)$-Divisor Cascade:} If a prime $p$ divides $b - 1$, then $f_b(p^k) = 1$ for all $k \ge 1$ and $g_b(p^k) = 0$ for all $k \ge 2$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
@@ -256,7 +256,7 @@ Since $\ord_p(b) \mid q$ and $p \nmid b$, lifting the exponent gives $\ord_{p^k}
   g_b(m p^2) = \sum_{d \mid m} \mu(m / d)\bigl(f_b(d p^2) - f_b(d p)\bigr) = 0.
 \]
 
-(2) By the Lifting-the-Exponent Lemma, $v_p(b^{p^k} - 1) \ge k$ whenever $p \mid (b - 1)$ (with $k \ge 3$ if $p = 2, b \equiv 3 \pmod 4$), forcing $f_b(p^k) = 1$ and $g_b(p^k) = f_b(p^k) - f_b(p^{k-1}) = 0$.
+(2) For odd $p \mid (b - 1)$, the Lifting-the-Exponent Lemma gives $v_p(b^{p^k} - 1) = v_p(b - 1) + k \ge k + 1 > k$ for all $k \ge 1$. For $p = 2$ (any odd $b \ge 3$), factoring $b^{2^k} - 1 = (b^2 - 1)\prod_{j=1}^{k-1}(b^{2^j} + 1)$ yields $v_2(b^{2^k} - 1) = v_2(b^2 - 1) + k - 1 \ge k + 2 > k$ for every $k \ge 1$. Hence $f_b(p^k) = 1$ for all $k \ge 1$ and $g_b(p^k) = f_b(p^k) - f_b(p^{k-1}) = 0$ for all $k \ge 2$.
 \end{proof}
 
 For $b = 2$, Theorem~\ref{thm:wief-mult}(1) produces exact zeros at $m \cdot 1093^2$ for all $m \in \{3, 5, 7, 9, 13\}$ ($\ord_9(2) = 6 \mid 1092$ and $2^9 = 512 < 9 \cdot 1093$) and at $m \cdot 3511^2$ for all $m \in \{3, 7, 9, 11\}$ ($\ord_9(2) = 6 \mid 3510$, $\ord_{11}(2) = 10 \mid 3510$). Remarkably, the exhaustive $2.5 \times 10^7$ census confirms all seven new coprime zeros in $(10^7, 2.5 \times 10^7]$:
