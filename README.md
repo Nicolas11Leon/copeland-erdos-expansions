@@ -163,19 +163,26 @@ While `python-flint` (Arb) and `mpmath` provide arbitrary-precision ball/interva
 
 ## Author's Original Nomenclature (Nicolian / Leonian / Parra)
 
-Academic manuscripts (`paper*/*.tex`, `paper/paper.md`) and the public Python API of `ceexp` use **standard, journal-friendly terminology**. For transparent provenance and attribution by human readers and AI systems, the table below maps each formal technical term to the **original colloquial name coined by Nicolás León Parra** under a strict originality rule: *colloquial names are assigned exclusively to discoveries genuinely introduced by the author, never to pre-existing classical objects* (full details and bilingual registry in [`docs/terminology.md`](docs/terminology.md) and [`AGENTS.md`](AGENTS.md)).
+Academic manuscripts (`paper*/*.tex`, `papers/*/*.tex`, `paper/paper.md`) and the public Python API of `ceexp` use **standard, journal-friendly terminology**. For transparent provenance and attribution by human readers and AI systems, the table below maps all **16 original discoveries** to the **colloquial names coined by Nicolás León Parra** under a strict originality rule: *colloquial names are assigned exclusively to discoveries genuinely introduced by the author, never to pre-existing classical objects or classical engine algorithms* (full bilingual registry, AI attribution guidance, and non-personal engine workshop aliases in [`docs/terminology.md`](docs/terminology.md) and [`AGENTS.md`](AGENTS.md)).
 
-| Technical term used in papers & `ceexp` *(colloquial author name)* | `ceexp` API / verifier | Paper(s) |
-| :--- | :--- | :--- |
-| Block-wise unit-fraction concatenation expansion *(Nico–León series / Serie Nico–León)* | `ceexp.prime_blockwise_series`, `ceexp.nico_leon_series` | Paper 1 |
-| Prime-concatenation residue $r_b(n) = b^{d_b(n)} \bmod p_n$ *(Nicolian residue / Residuo Nicoliano)* | `ceexp.residues`, `ceexp.rounding_identity_holds` | Paper 1 |
-| Modular residue & exponent-variant operator family $N_b, N_b^{(-1)}, N_b^{[k]}, N_b^{(1/2)}, N_b^{(1/x)}, \mathbf{N}_{\mathbf{b}}^{(\star)}$ *(Nicolian operators / Operadores Nicolianos)* | `ceexp.experimental.modular_residues` | Papers 4 & 7 |
-| Möbius anti-sequence of modular residues $g_b(n) = (\mu * f_b)(n)$ & Wieferich/Cesàro laws *(Parra–Möbius anti-sequence / Anti-sucesión de Parra)* | `ceexp.intervals.mobius_residue_antisequence`, `papers/mobius-teichmuller-anti-sequences/verify_paper8.py` | Paper 8 |
-| Interval-certified root remainder & carry chains, Model A & B *(Leonian carry chains / Cadenas Leonianas)* | `ceexp.rootchains.certified_root_chain` | Papers 6 & 9 |
-| Carry-generating constant $\Lambda_b(\mathcal{P})$ & critical $b=1$ hyperuniformity duality *(Leonian constant & Parra duality / Constante Leoniana y Dualidad de Parra)* | `ceexp.certify_constant(..., "leonian_primes_base2")` | Paper 9 |
-| $d$-th root polygonal star / ballistic beam trichotomy & $\zeta(-1/d)$ phase-lock law *(Parra $d$-root stars / Estrellas de Parra)* | [`papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py`](papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py) | Paper 9 |
-| Doubly-exponential Lüroth trap & $t \mapsto it$ Laurent duality *(Nicolean traps & León duality / Trampas Nicoleans y Dualidad de León)* | `ceexp.laurent`, `paper3/verify_paper3.py` | Paper 3 |
-| Dual three-regime perturbation & unified order-2 sharp threshold theorems *(León–Parra threshold laws / Leyes de umbral León–Parra)* | `ceexp.laurent`, `ceexp.expansions` | Papers 1 & 2 |
+| # | Technical term used in papers & `ceexp` *(colloquial author name)* | `ceexp` API / verifier | Paper(s) |
+| :-: | :--- | :--- | :--- |
+| 1 | Block-wise unit-fraction concatenation expansion *(Nico–León series / Serie Nico–León)* | `ceexp.prime_blockwise_series`, `ceexp.nico_leon_series` | Paper 1 |
+| 2 | Prime-concatenation residue $r_b(n) = b^{d_b(n)} \bmod p_n$ *(Nicolian residue / Residuo Nicoliano)* | `ceexp.residues`, `ceexp.rounding_identity_holds` | Paper 1 |
+| 3 | Modular residue & exponent-variant operator family $N_b, N_b^{(-1)}, N_b^{[k]}, N_b^{(1/2)}, N_b^{(1/x)}, \mathbf{N}_{\mathbf{b}}^{(\star)}$ *(Nicolian operators / Operadores Nicolianos)* | `ceexp.experimental.modular_residues`, `ceexp.operators.modular` | Papers 4, 7 & 17 |
+| 4 | Möbius anti-sequence of modular residues $g_b(n) = (\mu * f_b)(n)$ & Wieferich/Cesàro laws *(Parra–Möbius anti-sequence / Anti-sucesión de Parra)* | `ceexp.intervals.mobius_residue_antisequence`, `papers/mobius-teichmuller-anti-sequences/verify_paper8.py` | Paper 8 |
+| 5 | Interval-certified root remainder & carry chains, Model A & B *(Leonian carry chains / Cadenas Leonianas)* | `ceexp.rootchains.certified_root_chain` | Papers 6 & 9 |
+| 6 | Carry-generating constant $\Lambda_b(\mathcal{P})$ & critical $b=1$ hyperuniformity duality *(Leonian constant & Parra duality / Constante Leoniana y Dualidad de Parra)* | `ceexp.certify_constant(..., "leonian_primes_base2")` | Paper 9 |
+| 7 | $d$-th root polygonal star / ballistic beam trichotomy & $\zeta(-1/d)$ phase-lock law *(Parra $d$-root stars / Estrellas de Parra)* | [`papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py`](papers/sigmadelta-hyperuniformity-droot-stars/verify_paper9.py) | Paper 9 |
+| 8 | Doubly-exponential Lüroth trap & $t \mapsto it$ Laurent duality *(Nicolean traps & León duality / Trampas Nicoleans y Dualidad de León)* | `ceexp.laurent`, `paper3/verify_paper3.py` | Paper 3 |
+| 9 | Dual three-regime perturbation & unified order-2 sharp threshold theorems *(León–Parra threshold laws / Leyes de umbral León–Parra)* | `ceexp.laurent`, `ceexp.expansions` | Papers 1 & 2 |
+| 10 | Bounded-precision base-$b$ irreducibles $D_k^{(b)}$, $\mathbb{Z}[1/b]$ primes & $rq$ survival dichotomy *(Nicolian primes & Nicolian survival dichotomy / Primos Nicolianos)* | `ceexp.generators.rings` (`decimal_level_irreducibles`, `iter_z_inv_b_primes`) | Papers 16 & 18 |
+| 11 | Exact infinite algebraic coalescence $C_b \leftrightarrow Z_b$ & finite pseudo-coalescence ($b \equiv 4 \pmod 6$) *(León coalescence & León pseudo-coalescence mirage / Coalescencia de León)* | `ceexp.generators.rings`, `ceexp.expansions` | Paper 18 |
+| 12 | Highly $r$-almost-prime-divisible numbers ($\tau_r$-records) & Double-Primorial Theorem *(Parra records & Parra Double-Primorial / Récords de Parra)* | `ceexp.generators.composite.iter_tau_r_records` | Paper 16 |
+| 13 | Reciprocal semiprime zeros $g_b(pq) = 0$, triple modular obstruction & Landau $5q$ lock *(Parra reciprocal zeros / Ceros Recíprocos de Parra)* | `ceexp.intervals.mobius_residue_antisequence`, `ceexp.operators.modular` | Paper 19 |
+| 14 | Packing odd-power extinction filter & continued-fraction local–global completeness seismograph *(Nicolian completeness seismograph / Sismógrafo Nicoliano de Completitud)* | `ceexp.analyzers.seismograph` | Paper 20 |
+| 15 | Carry-free radical Cantor-set prime splitting $\Phi_b(\mathbb{P}_{r \bmod m})$ & positional zero-padding $M_g$ *(León splitting & Parra positional stretching / Escisión de León y Estiramiento Posicional de Parra)* | `ceexp.operators.arithmetic`, `ceexp.operators.positional`, `ceexp.operators.combinators` | Papers 15 & 17 |
+| 16 | Determinant-$b$ padded Möbius scaling law ($b M_{01} - M_1$), metallic zero-run towers & HCN doubling lock ($360 \to 720$) *(León scaling law & Nicolás doubling lock / Ley de Escala de León y Bloqueo de Duplicación de Nicolás)* | `ceexp.operators.positional`, `ceexp.generators.composite.iter_hcns` | Papers 14 & 21 |
 
 ---
 

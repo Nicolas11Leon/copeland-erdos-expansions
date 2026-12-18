@@ -465,6 +465,7 @@ const RAD_SIEVE_MIN: usize = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_MIN"), 4, 1
 
 /// The sieve runs only when the span from the least to the greatest value of the batch
 /// holds at most this many numbers per value of the batch.
+// Range radical sieve threshold (non-personal workshop alias: "Criba deslizante").
 const RAD_SIEVE_SPREAD: u64 = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_SPREAD"), 8, 1, 4096) as u64;
 
 /// ... and when the square root of the greatest value is at most this many times the
@@ -738,7 +739,8 @@ fn into_string(out: Vec<u8>) -> Res<String> {
     String::from_utf8(out).map_err(|_| UNSUPPORTED)
 }
 
-// The positional zero-padding operators M1, M2 and CrossPad (estiramiento).
+// Positional zero-padding operators M1, M2, CrossPad & determinant-b padded Mobius scaling
+// (Parra positional stretching & Leon scaling law / Estiramiento Posicional de Parra y Ley de Escala de Leon).
 
 /// The digits of `pad_func` (so also of `concat_digits`, `pad_const` and `pad_linear`)
 /// and of `cross_pad`: the terms of `values` in base `base`, with `zeros(j)` zeros
@@ -830,7 +832,7 @@ where
     into_string(out)
 }
 
-// The carry-free radical embedding Phi_b(n) (escala de Copeland–Erdős radical).
+// Carry-free radical embedding Phi_b(n) & Cantor-set prime splitting (Leon splitting / Escision de Leon).
 
 /// The largest prime factor, and the largest `min_primes`, of `radical_embed_digits`.
 /// Beyond them the digits would not fit in memory.

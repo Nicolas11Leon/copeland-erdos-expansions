@@ -616,7 +616,8 @@ fn unmarked(marked: &[bool]) -> Result<Vec<u64>, KernelError> {
 /// The numerators `m` in `[1, b^k - 1]` irreducible in `D_k x D_k`, as
 /// `decimal_level_irreducibles`: no `1 <= a, c < b^k` with `m b^k = a c`.
 //
-// Irreducibles of the bounded decimal level D_k (primos nicolianos, for base 10).
+// Bounded-precision base-b irreducibles D_k^(b) & rq survival dichotomy
+// (Nicolian primes & Nicolian survival dichotomy / Primos Nicolianos y Dicotomia Nicoliana de Supervivencia).
 pub fn decimal_level_irreducibles(k: u32, base: u64) -> Result<Vec<u64>, KernelError> {
     if k < 1 {
         return Err(BAD_ARGUMENT);

@@ -21,6 +21,8 @@ from typing import Any, Literal
 
 from . import _backend
 
+# Doubly-exponential Luroth trap & t -> i*t Laurent duality (Nicolean traps & Leon duality);
+# dual three-regime perturbation & unified order-2 sharp thresholds (Leon-Parra threshold laws).
 ExpansionKind = Literal["pierce", "engel", "luroth"]
 
 

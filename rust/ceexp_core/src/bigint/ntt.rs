@@ -43,6 +43,8 @@
 //!
 //! [`MAX_BITS`]: super::MAX_BITS
 
+// Three-prime Number Theoretic Transform with Shoup butterflies and Garner reconstruction
+// (non-personal workshop alias: "Molino NTT"; classical NTT/Garner, zero external deps).
 use crate::threads;
 use crate::tune::tuned;
 

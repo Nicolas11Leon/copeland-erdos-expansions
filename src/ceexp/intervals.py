@@ -476,6 +476,8 @@ def _divisors(n: int) -> list[int]:
     return small + large
 
 
+# Mobius anti-sequence of modular residues g_b(n) & reciprocal semiprime zeros
+# (Parra-Mobius anti-sequence / Anti-sucesion de Parra; Ceros Reciprocos de Parra).
 def mobius_residue_antisequence(b: int, n: int) -> int:
     """Exact Möbius anti-sequence ``g_b(n) = (mu * f_b)(n)`` for ``f_b(d) = b^d mod d``.
 

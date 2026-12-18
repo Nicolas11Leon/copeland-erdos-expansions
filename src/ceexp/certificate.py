@@ -8,6 +8,7 @@ and stateless independent verification (``verify_certificate``).
 """
 from __future__ import annotations
 
+# Portable SHA-256 verifiable certificate container (non-personal workshop alias: "Sello .ceexp").
 import concurrent.futures
 import functools
 import hashlib

@@ -19,6 +19,7 @@
 //! raises the Python exception and message.
 #![deny(unsafe_code)]
 
+// PyO3 abi3 Python<->Rust boundary (non-personal workshop alias: "Puente cero-copia" / aduana Python).
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
 use ceexp_core::decimal::{Dec, Decimals, Round};

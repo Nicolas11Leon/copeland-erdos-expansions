@@ -118,8 +118,8 @@ def concat_digits(
     )
 
 
-# The positional zero-padding operators M1 (pad_const), M2 (pad_linear) and CrossPad
-# (ceexp.operators.combinators.cross_pad) (estiramiento).
+# Positional zero-padding operators M1, M2, CrossPad & determinant-b padded Mobius scaling
+# (Parra positional stretching & Leon scaling law / Estiramiento Posicional de Parra y Ley de Escala de Leon).
 def pad_const(
     seq: Iterable[int],
     zeros: int = 1,

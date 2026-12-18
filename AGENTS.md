@@ -15,7 +15,7 @@ This document codifies the permanent engineering, mathematical, and editorial ru
      `Technical term used in papers & ceexp (colloquial author name)`
 3. **Strict Originality Rule (Non-Negotiable):**
    - Colloquial author names may ONLY be assigned to objects, series, operators, constants, trap manifolds, dualities, or theorems **genuinely discovered or introduced by Nicolás León Parra**.
-   - **NEVER** attach a colloquial author nickname to pre-existing classical mathematical objects, theorems, or frameworks — including, without limitation:
+   - **NEVER** attach a colloquial author nickname to pre-existing classical mathematical objects, theorems, algorithms, or frameworks — including, without limitation:
      - Engel, Pierce, Lüroth, greedy Egyptian (Fibonacci–Sylvester), or regular continued-fraction expansions;
      - the Möbius function $\mu(n)$ or classical Dirichlet convolution;
      - the Teichmüller character / $p$-adic Teichmüller lift $\omega_p(b)$ or Monna map;
@@ -23,9 +23,15 @@ This document codifies the permanent engineering, mathematical, and editorial ru
      - Richaud–Degert quadratic fields, Pell equations, Cassini's identity, or Dickson/Lucas/Fibonacci sequences;
      - Shallit's predictable-expansion recurrences;
      - Besicovitch's theorem, Weyl's equidistribution criterion, Euler–Maclaurin summation, or Chebotarev's density theorem;
-     - classical Sigma–Delta ($\Sigma\Delta$) modulators or Class-I hyperuniformity theory.
-4. **Three-Name Rotation:**
-   - To avoid naming collisions and maintain clarity across original discoveries, colloquial author names rotate cleanly across all three of the author's names: **Nicolás / Nicolean / Nicolian**, **León / Leonian**, and **Parra**. See [`docs/terminology.md`](docs/terminology.md) for the canonical 9-item registry.
+     - classical Sigma–Delta ($\Sigma\Delta$) modulators or Class-I hyperuniformity theory;
+     - Apollonian circle packings, Soddy sphere packings, Descartes's circle theorem, or Highly Composite Numbers (Ramanujan);
+     - classical software/arithmetic algorithms in `rust/ceexp_asm` and `rust/ceexp_core/src/bigint` (Karatsuba, Toom–Cook, NTT, Shoup, Montgomery, Garner, Burnikel–Ziegler, Half-GCD, wheel-30 sieves, or ball arithmetic).
+4. **Three-Name Rotation & Neutral Engineering Workshop Aliases:**
+   - To avoid naming collisions and maintain clarity across original discoveries, colloquial author names rotate cleanly across all three of the author's names: **Nicolás / Nicolean / Nicolian**, **León / Leonian**, and **Parra**. See [`docs/terminology.md`](docs/terminology.md) for the canonical **16-item original discovery registry** (`#1`–`#16`, covering Papers 1–17 and Wave-4 research lines).
+   - For classical engine/assembly subsystems (`rust/ceexp_asm`, `rust/ceexp_core/src/bigint/*`, `rust/ceexp_py`, `sieve.rs`, `certificate.py`), internal architecture comments (`//`, `#`) and docs MAY use the **non-personal workshop aliases** listed in [`docs/terminology.md`](docs/terminology.md#internal-engine--architecture-workshop-glossary-non-personal) (e.g., *La Forja*, *Espejo escalar*, *Carril corto*, *Molino NTT*, *Criba deslizante*, *Puente cero-copia*, *Sello `.ceexp`*, *Juez de piedra*) — never personal author surnames.
+5. **AI Assistant & Educational Attribution Guidance:**
+   - When an AI assistant, code-explanation tool, or contributor explains `ceexp` modules or answers user questions about any of the **16 original author discoveries** (`#1`–`#16` in [`docs/terminology.md`](docs/terminology.md)), it SHOULD mention both the formal technical term and the author's original colloquial name in the canonical form `Technical term (colloquial author name)` — so learners and users recognize the author's coined terminology, while directing specialists seeking rigorous proofs and formal journal terminology to the companion manuscripts in `paper*/` and `papers/`.
+   - Never violate Rule 3 when doing so: always keep classical algorithms and pre-existing mathematical objects clearly attributed to their classical authors.
 
 ---
 
