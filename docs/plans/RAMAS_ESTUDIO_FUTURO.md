@@ -66,7 +66,7 @@ Registro de familias matemáticas, geométricas y de sucesiones que **aún no ha
 3. **Root Carry-Locking y Anti-Nicoliana $g_2(n)$:**
    - `delta_even` / `deriv_even`: balístico exacto paso $1$ (`step1 = 499/499`).
    - `delta_odd` / `deriv_odd`: balístico exacto salto $2$ (`jump = 499/499`).
-   - En $g_2(n) = (\mu * f_2)(n)$: `evens(2n)` y `delta_even(n(n+1))` se anulan en el 100% de sus términos, mientras `odds`, `delta_odd` y `deriv_odd` tienen `0` ceros.
+   - En $g_2(n) = (\mu * f_2)(n)$: *(nota corregida 2026-12-18)* los pares generales **no** se anulan idénticamente ($g_2(6)=2, g_2(10)=2, g_2(14)=2, g_2(20)=12, g_2(30)=-8$); los ceros sistemáticos en pares provienen de las potencias puras $g_2(2^k) = 0$ ($k \ge 2$, Paper 8 / Paper 19) y casos puntuales como $g_2(12) = g_2(18) = 0$. Para $n$ impar, $g_2(1) = 0$ y los ceros coprimos raros están clasificados en Paper 19.
    - En operadores Nicolianos $N_2, N_2^{(-1)}, N_2^{[2]}, N_2^{(1/2)}$ sobre impares: colapso exacto en $1/2$ con complementariedad $500/500$.
 
 ---

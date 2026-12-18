@@ -15,7 +15,7 @@ from fractions import Fraction
 sys.set_int_max_str_digits(0)
 
 import ceexp  # noqa: E402
-from ceexp import _backend, certified_interval, continued_fraction, engel, primes_up_to  # noqa: E402
+from ceexp import _backend, certified_interval, certify_rational_interval, continued_fraction, engel, primes_up_to  # noqa: E402
 from ceexp.generators import iter_hcns, iter_tau_r_records  # noqa: E402
 
 
@@ -116,7 +116,15 @@ def main() -> None:
         assert 10 * v_m01 - v_m1 == Fraction(9 * x1, 10**d1), f"Mobius failed for {name}"
     print("  [OK] Theorem 3.1 exact determinant-10 Mobius identity verified across 7/7 families")
 
-    # 6. Lemma 4.1: Metallic zero-run amplification (sigma_3, sigma_7 & sigma_10)
+    # 6. Adversarial Theorem 3.1 check: g = 2, s = 1, b = 10 -> scaling ratio 2/5
+    for A in (1_000, 10_000, 100_000):
+        lo = Fraction(1, 2 + Fraction(1, A + Fraction(1, 3)))
+        hi = Fraction(1, 2 + Fraction(1, A + Fraction(2, 3)))
+        cert = certify_rational_interval(continued_fraction, 10 * lo - 4, 10 * hi - 4, max_terms=10)
+        assert cert.terms == (0, 1, (2 * A) // 5 - 1), f"Expected 2/5-scaled quotient for A={A}, got {cert.terms}"
+    print("  [OK] Adversarial Theorem 3.1 g=2 (ratio 2/5) Mobius scaling verified (A=1e3, 1e4, 1e5)")
+
+    # 7. Lemma 4.1: Metallic zero-run amplification (sigma_3, sigma_7 & sigma_10, including g=0 tail shift)
     def metallic_digits(k: int, n_digs: int) -> str:
         scale = 10 ** (n_digs + 5)
         rt = math.isqrt((k * k + 4) * scale * scale)
@@ -127,8 +135,8 @@ def main() -> None:
         return ("0" * g).join(digs)
 
     d10 = metallic_digits(10, 60)
-    a1_10 = [certified_interval(continued_fraction, pad_g(d10, g), max_terms=5)[1] for g in (1, 2, 3)]
-    assert a1_10 == [110, 1110, 11110], f"sigma_10 unexpected: {a1_10}"
+    a1_10 = [certified_interval(continued_fraction, pad_g(d10, g), max_terms=5)[1] for g in (0, 1, 2, 3)]
+    assert a1_10 == [10, 110, 1110, 11110], f"sigma_10 unexpected: {a1_10}"
 
     d7 = metallic_digits(7, 80)
     assert d7.startswith("1400549446")
