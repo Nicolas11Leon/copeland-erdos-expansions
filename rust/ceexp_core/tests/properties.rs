@@ -3420,11 +3420,12 @@ proptest! {
     fn radicals_of_dense_batches_match_trial_division(
         lo in prop_oneof![Just(1u64), 1u64..=1 << 12, 1u64..=1 << 24],
         len in 0u64..2_048,
-        layout in 0u8..4,
+        layout in 0u8..5,
         seed in any::<u64>(),
     ) {
-        // Windows of a range, reversed, scrambled with repetitions, and every third value:
-        // batches dense enough for the sieve of `rad_batch` once they reach 64 values.
+        // Windows of a range, reversed, scrambled with repetitions, every third value, and
+        // sequences 1 to 40 numbers apart: batches that the sieve by windows of `rad_batch`
+        // takes up to 32 numbers apart, once they are long enough.
         let mut x = seed | 1;
         let ns: Vec<u64> = match layout {
             0 => (lo..lo + len).collect(),
@@ -3437,7 +3438,8 @@ proptest! {
                     lo + x % len
                 })
                 .collect(),
-            _ => (0..len).map(|i| lo + 3 * i).collect(),
+            3 => (0..len).map(|i| lo + 3 * i).collect(),
+            _ => (0..len).map(|i| lo + (1 + seed % 40) * i).collect(),
         };
         let radicals = operators::rad_batch(&ns).unwrap();
         prop_assert_eq!(radicals.len(), ns.len());
