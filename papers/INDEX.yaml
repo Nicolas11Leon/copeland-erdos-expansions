@@ -1,4 +1,4 @@
-# Canonical index of all 17 companion manuscripts (P1–P17) for `ceexp`.
+# Canonical index of all 21 companion manuscripts (P1–P21) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -152,4 +152,40 @@ papers:
     tex: papers/positional-stretching-and-modular-thermometry/positional-stretching-and-modular-thermometry.tex
     verifier: papers/positional-stretching-and-modular-thermometry/verify_stretching_modular.py
     readme: papers/positional-stretching-and-modular-thermometry/README.md
+    status: in-qa
+
+  - id: P18
+    bibkey: LP26r
+    title: "Bounded-Precision Decimal Irreducibles D_k^(b), Exact Semiprime Survival Dichotomies, and Algebraic Coalescence of Copeland–Erdős Expansions"
+    dir: papers/bounded-decimal-irreducibles-and-coalescence
+    tex: papers/bounded-decimal-irreducibles-and-coalescence/bounded-decimal-irreducibles-and-coalescence.tex
+    verifier: papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py
+    readme: papers/bounded-decimal-irreducibles-and-coalescence/README.md
+    status: in-qa
+
+  - id: P19
+    bibkey: LP26s
+    title: "Reciprocal Semiprime Zeros of the Möbius–Teichmüller Anti-Sequence g_b(pq) = 0, Triple Modular Obstructions, and Mersenne-Factorization Parametrization"
+    dir: papers/semiprime-zeros-mobius-teichmuller
+    tex: papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex
+    verifier: papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py
+    readme: papers/semiprime-zeros-mobius-teichmuller/README.md
+    status: in-qa
+
+  - id: P20
+    bibkey: LP26t
+    title: "Arithmetic Dynamics of Integral Sphere Packings: Modular Extinction Filters, Eisenstein Collapse, and Continued-Fraction Seismographs for Local–Global Completeness"
+    dir: papers/integral-sphere-packings-arithmetic
+    tex: papers/integral-sphere-packings-arithmetic/arithmetic-dynamics-integral-sphere-packings.tex
+    verifier: papers/integral-sphere-packings-arithmetic/verify_paper20.py
+    readme: papers/integral-sphere-packings-arithmetic/README.md
+    status: in-qa
+
+  - id: P21
+    bibkey: LP26u
+    title: "Diophantine Rigidity of Super-Exponential Power-Tower Sums, Exact Determinant-b Möbius Scaling in Padded Continued Fractions, and Zero-Run Amplification on Metallic Numbers"
+    dir: papers/power-towers-mobius-scaling
+    tex: papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex
+    verifier: papers/power-towers-mobius-scaling/verify_paper21.py
+    readme: papers/power-towers-mobius-scaling/README.md
     status: in-qa
