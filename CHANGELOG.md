@@ -563,6 +563,23 @@ Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves t
       | 300,000 | 348.2 | 149.2 | 2.31 | 1.14–1.17 |
       | 1,000,000 | 1,910.9 | 726.1 | 2.57–2.58 | 1.09–1.11 |
 
+### Rigor campaign (E5: #308)
+- **Fuzzing (#308):** `rust/fuzz`, a cargo-fuzz crate of its own (its own workspace and lock, never part of a distribution), with six targets:
+  - `fuzz_bigint_ops`: the arithmetic of `Int` on operands of up to 512 limbs, by identities and by residues modulo four primes computed without the engine, and every limb kernel of `ceexp_asm` at each level the CPU has against the scalar mirror;
+  - `fuzz_ntt_mul`: products of 2,000 to 40,000 limbs, by residues;
+  - `fuzz_bz_div`: divisions built from a known quotient and remainder;
+  - `fuzz_lehmer_gcd`: gcds built from a known common factor and coprime cofactors, against Euclid's algorithm up to 400 limbs;
+  - `fuzz_pow_mod_simd`: `powmod_batch` at each level against the mirror and against powers on `u128`, `power_residue_batch` on any moduli, and `Int::pow_mod`;
+  - `fuzz_wheel30_sieve`: `primes_up_to` and `Primes::with_segment` against a plain sieve of booleans.
+  - **Guard pages.** AddressSanitizer checks only the loads and stores that the compiler emits, not those of `asm!` blocks, so the buffers of each level's kernels sit against a page that can be neither read nor written, after them or before them: a kernel that touches one limb past either end faults at once.
+  - **Campaign.** Locally, 10,500,001 inputs over the six targets, built with `cargo fuzz build --careful` (AddressSanitizer, debug assertions, and the standard library rebuilt with both), half on the kernels of the CPU and half on the scalar mirror: no panic, discrepancy or sanitizer report. The one failure found was in a target, not in the engine (a remainder of 1 with a divisor of 1), and is fixed. A read one limb past the end of an asm kernel, planted on purpose, faults on the guard page at once.
+- **Sanitizers and Miri.** The tests of `ceexp_asm` and `ceexp_core` pass under AddressSanitizer, with the standard library rebuilt with it, at each level of the CPU (scalar, baseline, adx, avx2). Besides the CI's `miri` job, which runs all of `ceexp_asm` and the integer engine, Miri ran 72 of the 133 other unit tests of `ceexp_core` one by one without undefined behaviour (31 take more than ten minutes each under it; they reach the same kernels with larger inputs). Rust has no UndefinedBehaviorSanitizer: the checks it would add come from Miri, from the overflow checks and debug assertions of the fuzz builds, and from careful mode, which rebuilds the standard library with the checks of the preconditions of its unsafe functions.
+- **Boundary gate.** `tests/test_boundary_gate.py` certifies, with the five expansions and on every backend installed, intervals at the edges where a heuristic would certify a wrong cylinder: partial sums of Liouville's constant with their tails, `1 - 10^-N` and `1/2 ± 2^-N`, quadratic units, and quotients of two limbs, of 300 digits and, for the continued fraction, of more than `10^5` digits. The backends must agree term for term and hash for hash, every certificate must verify with `strict_maximal=True`, and the quotients must be those of both endpoints by Euclid's algorithm. A Hypothesis property draws more quotients of up to 4,096 bits.
+- **Four backends in CI.** `assert_agree` of the differential fuzzing also runs gmpy2 when it is installed, and the `rigor` job runs the whole suite again on `rust` with `CEEXP_ASM_MODE=scalar`: rust on the runner's kernels, rust on the scalar mirror, gmpy2 and stdlib must all agree.
+- **CPUs.** The `asm-levels` job adds Skylake-Client (`Skylake-Client-noTSX-IBRS`) to the CPUs that QEMU emulates. aarch64 runs natively on GitHub's ARM runners (`platforms`, and the new `fuzz` job), which is stronger than emulation; AVX-512 IFMA stays under Intel SDE (`sde`).
+- **CI.** A new `fuzz` job runs each target for two minutes in careful mode under AddressSanitizer, on x86_64 and on aarch64.
+- **Report.** `docs/auditorias/2026-12-17-b5a11e4-campana-de-rigor-v4.md`, in Spanish, with the tables of the campaign.
+
 ## 3.0.1 (2026-12-14)
 
 ### Native Rust Hot-Kernel Optimizations (`ceexp_core`, `#![forbid(unsafe_code)]`, 0 new dependencies)

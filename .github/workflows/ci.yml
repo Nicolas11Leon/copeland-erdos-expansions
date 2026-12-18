@@ -217,8 +217,9 @@ jobs:
     # Limb kernels of ceexp_asm (#292, ADR-0012). The tests of ceexp_asm and ceexp_core run
     # at each level that CEEXP_ASM_MODE allows on the runner, then on x86_64 CPUs emulated
     # by QEMU without the extensions: qemu64 (no BMI2, ADX or AVX2), Haswell (BMI2 and AVX2
-    # but no ADX) and Broadwell (ADX). Any SIGILL, or any version of a kernel that differs
-    # from the scalar mirror (tests/parity.rs), fails the job. A level that the runner
+    # but no ADX), Broadwell (ADX) and Skylake-Client (the client cores up to Comet Lake,
+    # AVX2 without AVX-512; #308). Any SIGILL, or any version of a kernel that differs from
+    # the scalar mirror (tests/parity.rs), fails the job. A level that the runner
     # lacks runs the highest level it has; cpu_report prints the level of each run.
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -251,7 +252,7 @@ jobs:
         # statically instead, built for the x86-64 baseline, so the only instructions past
         # it are those of the kernels that the dispatch chooses.
         run: |
-          for cpu in qemu64 Haswell-noTSX Broadwell-noTSX; do
+          for cpu in qemu64 Haswell-noTSX Broadwell-noTSX Skylake-Client-noTSX-IBRS; do
             echo "=== qemu-x86_64 -cpu $cpu"
             export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="qemu-x86_64 -cpu $cpu"
             cargo run -q -p ceexp_asm --release --locked --target x86_64-unknown-linux-musl --example cpu_report
@@ -443,8 +444,46 @@ jobs:
         env:
           CEEXP_FUZZ_EXAMPLES: "400"
         run: PYTHONPATH=src python3 -m unittest discover -s tests -p test_differential_fuzz.py -v
+      - name: The whole suite on rust with the scalar mirror of ceexp_asm
+        # With the step above, rust on the runner's kernels, rust on the scalar mirror,
+        # gmpy2 and stdlib must all agree, the boundary and Liouville gates included (#308).
+        env:
+          CEEXP_BACKEND: rust
+          CEEXP_ASM_MODE: scalar
+          CEEXP_FUZZ_EXAMPLES: "400"
+        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
       - name: Research verifiers and JOSS scripts on stdlib, gmpy2 and rust
         run: PYTHONPATH=src python3 scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust
+
+  fuzz:
+    # A short run of each cargo-fuzz target of rust/fuzz (#308) under AddressSanitizer, in
+    # careful mode (the standard library rebuilt with the checks of the preconditions of
+    # its unsafe functions): every kernel of each level of ceexp_asm that the runner has,
+    # its buffers against guard pages, against the scalar mirror, and the arithmetic of
+    # ceexp_core against oracles that share no code with the engine; on x86_64 and on
+    # aarch64 (NEON). The long campaign is in docs/auditorias/.
+    name: fuzz (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned nightly toolchain and cargo-fuzz
+        run: |
+          rustup toolchain install nightly-2026-12-15 --profile minimal --component rust-src
+          cargo +nightly-2026-12-15 install cargo-fuzz --version 0.13.2 --locked
+      - name: Two minutes per target
+        working-directory: rust
+        run: |
+          host=$(rustc +nightly-2026-12-15 -vV | sed -n 's/^host: //p')
+          for target in $(cargo +nightly-2026-12-15 fuzz list); do
+            echo "=== $target"
+            cargo +nightly-2026-12-15 fuzz run --careful --target "$host" "$target" -- \
+              -max_total_time=120 -max_len=8192 -rss_limit_mb=4096
+          done
 
   verify-from-wheel:
     runs-on: ubuntu-latest
