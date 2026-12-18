@@ -41,9 +41,18 @@ use super::raw::{decrement, increment};
 use super::{ntt, toom};
 use crate::tune::tuned;
 
-/// From this many limbs in the shorter operand on, a product runs Karatsuba's method.
-pub(super) const KARATSUBA_MUL_THRESHOLD: usize =
-    tuned(option_env!("CEEXP_TUNE_KARATSUBA_MUL"), 32, 8, 512);
+/// From this many limbs in the shorter operand on, a product runs Karatsuba's method: 24
+/// on aarch64 and 32 elsewhere, as the calibration of #309 measured.
+pub(super) const KARATSUBA_MUL_THRESHOLD: usize = tuned(
+    option_env!("CEEXP_TUNE_KARATSUBA_MUL"),
+    if cfg!(target_arch = "aarch64") {
+        24
+    } else {
+        32
+    },
+    8,
+    512,
+);
 /// From this many limbs on, a square runs Karatsuba's method.
 pub(super) const KARATSUBA_SQR_THRESHOLD: usize =
     tuned(option_env!("CEEXP_TUNE_KARATSUBA_SQR"), 48, 8, 512);

@@ -1235,11 +1235,73 @@ Without `ceexp-core`, no call of 3.0 peaks higher than under `v2.5.0`: after the
 
 ## Release 4.0 Against `v3.0.1`
 
-TODO (#309): `benchmarks/bench_release.py --baseline v3.0.1`, the public calls in fresh processes under both releases, each with and without `gmpy2` and `ceexp-core`, time and peak memory, every result with the same SHA-256 digest; the kernel time of `benchmarks/bench_v4_telemetry.py` against 3.0.1; and the gate of `benchmarks/engine_bench` against `dashu-int`. All figures: Intel Core i5-10300H.
+Release 4.0 keeps the public API and the results of 3.0.1 and replaces what runs under the kernels: the crate's own integer engine in place of `dashu-int` ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md)), limb kernels in assembly and SIMD chosen at run time ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)), and thresholds calibrated by #309. The figures come from `benchmarks/bench_release.py --baseline v3.0.1`, with `--baseline-native` and `--current-native` naming the `ceexp-core` of each release, `benchmarks/bench_v4_telemetry.py` and `benchmarks/engine_bench`, on an Intel Core i5-10300H with Python 3.12.3 and `gmpy2` 2.3.2, on a quiet machine.
 
 ### Speed and Memory
 
-TODO: the tables of `benchmarks/results/`.
+`bench_release.py` times the 16 calls of the section on release 3.0, each in a fresh process, under eight configurations: 3.0.1 and 4.0, each on pure Python, with `gmpy2`, with its own `ceexp-core`, and with both. Each cell is the median of 15 processes (`benchmarks/results/release_4.0.0_vs_3.0.1.md`). Under all eight configurations each call returned the same SHA-256 digest of its result. Without `ceexp-core` both releases run the same Python code, and their ratios, from 0.98 to 1.03, measure the noise of the method.
+
+**Time of the call.**
+
+| Call | 3.0.1 with `ceexp-core` | 4.0 with `ceexp-core` | Speed-up | 3.0.1 with both | 4.0 with both | Speed-up |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `copeland_erdos_digits(2_000_000)` | 9.06 ms | 5.34 ms | 1.70× | 9.02 ms | 5.35 ms | 1.69× |
+| `certify_decimal_maps(copeland_erdos_digits(100_000))` | 252 ms | 171 ms | 1.48× | 210 ms | 202 ms | 1.04× |
+| `compute.pi.digits(100_000)` | 107 ms | 48.1 ms | 2.22× | 106 ms | 49.7 ms | 2.13× |
+| `compute.ln(3).digits(3_000)` | 94.4 ms | 48.1 ms | 1.96× | 93.8 ms | 48.1 ms | 1.95× |
+| `zeta_interval(3, digits=1_000)` | 65.4 ms | 30.6 ms | 2.14× | 65.9 ms | 30.7 ms | 2.14× |
+| `certify_algebraic([-2, 0, 0, 1], target_terms=3_000)` | 441 ms | 223 ms | 1.98× | 489 ms | 478 ms | 1.03× |
+| `iter_primes(limit=10**7)` | 52.2 ms | 43.6 ms | 1.20× | 53.0 ms | 47.1 ms | 1.12× |
+| `iter_semiprimes(limit=2 * 10**6)` | 42.7 ms | 40.8 ms | 1.05× | 42.3 ms | 43.8 ms | 0.97× |
+| `iter_tau_r_records(2, limit=10**800)` | 46.2 ms | 42.6 ms | 1.08× | 45.0 ms | 43.0 ms | 1.05× |
+| `iter_z_inv_b_primes(10, limit=5 * 10**6)` | 28.9 ms | 23.8 ms | 1.22× | 28.3 ms | 23.4 ms | 1.21× |
+| `rad_sequence(range(1, 300_001))` | 52.8 ms | 22.7 ms | 2.32× | 52.8 ms | 23.6 ms | 2.23× |
+| `concat_digits(range(1, 300_001))` | 8.15 ms | 8.17 ms | 1.00× | 8.09 ms | 8.24 ms | 0.98× |
+| `pad_const(range(1, 300_001))` | 8.46 ms | 8.41 ms | 1.01× | 8.48 ms | 8.43 ms | 1.01× |
+| `radical_embed_digits(n)` for n = 2 … 5,000 | 19.1 ms | 15.0 ms | 1.27× | 18.7 ms | 14.3 ms | 1.31× |
+| `analyze_modular_thermometer(range(1, 200_001), base=10)` | 119 ms | 45.6 ms | 2.61× | 113 ms | 43.7 ms | 2.59× |
+| `detect_patterns(list(range(1, 200_001)))` | 38.0 ms | 23.8 ms | 1.60× | 37.9 ms | 23.7 ms | 1.60× |
+
+With `ceexp-core` alone, 4.0 is faster on 14 of the 16 calls and level on the two whose time goes to Python, `concat_digits` and `pad_const`. With `gmpy2` too, `certify_decimal_maps` and `certify_algebraic` spend their time in the `gmpy2` paths of Python, which did not change. `iter_semiprimes` and `concat_digits` came out at 0.97× and 0.98× with both; run again with 41 processes per cell, they gave 1.05× and 1.00× with both and 1.02× and 0.99× with `ceexp-core` alone, within the noise.
+
+**Peak memory.** The resident set at its peak, in MiB, with `ceexp-core`; the imports alone take 20.8 MiB under both releases.
+
+| Call | 3.0.1 with `ceexp-core` (MiB) | 4.0 with `ceexp-core` (MiB) | Change (MiB) |
+| :--- | ---: | ---: | ---: |
+| `copeland_erdos_digits(2_000_000)` | 24.9 | 25.0 | +0.1 |
+| `certify_decimal_maps(copeland_erdos_digits(100_000))` | 30.2 | 32.2 | +2.0 |
+| `compute.pi.digits(100_000)` | 23.8 | 25.4 | +1.6 |
+| `compute.ln(3).digits(3_000)` | 21.7 | 21.6 | 0.0 |
+| `zeta_interval(3, digits=1_000)` | 23.8 | 23.5 | -0.4 |
+| `certify_algebraic([-2, 0, 0, 1], target_terms=3_000)` | 21.9 | 22.1 | +0.1 |
+| `iter_primes(limit=10**7)` | 47.9 | 48.0 | +0.2 |
+| `iter_semiprimes(limit=2 * 10**6)` | 38.3 | 38.3 | 0.0 |
+| `iter_tau_r_records(2, limit=10**800)` | 37.3 | 36.0 | -1.3 |
+| `iter_z_inv_b_primes(10, limit=5 * 10**6)` | 35.9 | 35.9 | +0.1 |
+| `rad_sequence(range(1, 300_001))` | 35.1 | 34.0 | -1.1 |
+| `concat_digits(range(1, 300_001))` | 25.2 | 25.1 | -0.1 |
+| `pad_const(range(1, 300_001))` | 25.4 | 25.3 | -0.1 |
+| `radical_embed_digits(n)` for n = 2 … 5,000 | 22.6 | 22.6 | +0.1 |
+| `analyze_modular_thermometer(range(1, 200_001), base=10)` | 56.4 | 44.3 | -12.1 |
+| `detect_patterns(list(range(1, 200_001)))` | 39.9 | 38.9 | -1.0 |
+
+The two calls that grow, `certify_decimal_maps` and `compute.pi`, multiply operands large enough for the number-theoretic transforms, whose scratch takes nine limbs per point (#299): 2.0 and 1.6 MiB more, for 1.48× and 2.22× less time. `analyze_modular_thermometer` takes 12.1 MiB less, since #306 raises its powers by batches.
+
+**Kernel time.** `bench_v4_telemetry.py` times each kernel apart from its public call (`benchmarks/results/telemetry_v4.0.0.md`, against `telemetry_v3.0.1.md`):
+
+| Kernel | 3.0.1 | 4.0 | Speed-up |
+| :--- | ---: | ---: | ---: |
+| `zeta_interval` | 948 ms | 399 ms | 2.38× |
+| `rad_window` | 538 ms | 7.5 ms | 71.8× |
+| `modular_thermometer` | 327 ms | 71.9 ms | 4.55× |
+| `primes_up_to` | 148 ms | 33.4 ms | 4.43× |
+| `pi_interval` | 431 ms | 128 ms | 3.37× |
+| `certify_cf_ce100k` | 76.1 ms | 34.5 ms | 2.21× |
+| `power_residue_window` | 78.4 ms | 3.6 ms | 21.8× |
+
+Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to`, `certify_cf_ce100k` and `power_residue_window` most of the public call now goes to turning the results into Python objects.
+
+**Engine against `dashu-int`.** In `benchmarks/engine_bench` (`benchmarks/results/engine_bench_v4.0.0.md`) the engine is not slower than `dashu-int` in any cell. In the whole run one cell, `from_limbs` at 16,384 limbs, a copy of the limbs, came out at a median ratio just below 1; three runs of that operation alone gave 1.00 to 1.01.
 
 ### Thresholds of the Engine and Their Calibration (#309)
 
@@ -1260,15 +1322,15 @@ the half-gcd, though every gcd they draw comes out right.
 
 | Variable | Default | Bounds | Method from that size on |
 | :--- | ---: | :--- | :--- |
-| `CEEXP_TUNE_KARATSUBA_MUL` | TODO | 8 to 512 limbs | Karatsuba's product |
-| `CEEXP_TUNE_KARATSUBA_SQR` | TODO | 8 to 512 limbs | Karatsuba's square |
-| `CEEXP_TUNE_TOOM3_MUL` | TODO | 16 to 1,024 limbs, above Karatsuba's | Toom-3 product |
-| `CEEXP_TUNE_TOOM3_SQR` | TODO | 16 to 1,024 limbs, above Karatsuba's | Toom-3 square |
-| `CEEXP_TUNE_DIV_DC` | TODO | 8 to 2,048 limbs | Burnikel and Ziegler's division |
-| `CEEXP_TUNE_BDIV_DC` | TODO | 16 to 8,192 limbs | exact division by halves |
-| `CEEXP_TUNE_HGCD` | TODO | 12 to 8,192 limbs | half-gcd by halves |
-| `CEEXP_TUNE_GCD_DC` | TODO | 24 to 16,384 limbs | gcd by half-gcds |
-| `CEEXP_TUNE_RAD_SIEVE_MIN` | TODO | 1 to 16,384 values | sieve of radicals |
+| `CEEXP_TUNE_KARATSUBA_MUL` | 32 (24 on aarch64) | 8 to 512 limbs | Karatsuba's product |
+| `CEEXP_TUNE_KARATSUBA_SQR` | 48 | 8 to 512 limbs | Karatsuba's square |
+| `CEEXP_TUNE_TOOM3_MUL` | 128 | 16 to 1,024 limbs, above Karatsuba's | Toom-3 product |
+| `CEEXP_TUNE_TOOM3_SQR` | 160 | 16 to 1,024 limbs, above Karatsuba's | Toom-3 square |
+| `CEEXP_TUNE_DIV_DC` | 48 | 8 to 2,048 limbs | Burnikel and Ziegler's division |
+| `CEEXP_TUNE_BDIV_DC` | 320 | 16 to 8,192 limbs | exact division by halves |
+| `CEEXP_TUNE_HGCD` | 120 | 12 to 8,192 limbs | half-gcd by halves |
+| `CEEXP_TUNE_GCD_DC` | 400 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
 | `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 8 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread |
 
 `CEEXP_TUNE_NTT_MODE` serves the calibration of the tables of the transforms: 0, the
@@ -1286,8 +1348,15 @@ sequential table and all of them for the threaded one. `RAD_SIEVE_SPREAD` also b
 memory of the sieve, whose table takes 8 bytes per number of the span: the script reports
 its scores and keeps it.
 
-Results: TODO (x86_64, Intel Core i5-10300H: `benchmarks/results/calibration_x86_64.md`;
-aarch64, the CI job `calibrate (aarch64)`: `benchmarks/results/calibration_aarch64.md`).
+Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.md`): the
+eight thresholds of the products, divisions and gcds keep the values they had, each within
+1 % of its best candidate; `RAD_SIEVE_MIN` goes from 64 to 4 (batches of 4 to 48 values take
+0.07 to 0.68 of the time); the crossings of the transforms move by 1 to 11 %
+(`SEQUENTIAL_FROM` and `THREADED_FROM` in `bigint/ntt.rs`). On aarch64 (the CI job
+`calibrate (aarch64)` on a Neoverse V3 of GitHub's ARM runners,
+`benchmarks/results/calibration_aarch64.md`): `KARATSUBA_MUL` goes to 24 and `GCD_DC` to 800,
+`RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes
+these values from `cfg!(target_arch = "aarch64")`.
 
 ## Acceptance of a Port
 

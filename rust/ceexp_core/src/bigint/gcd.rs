@@ -36,11 +36,21 @@ use super::div::{self, multiply, multiply_scratch_len};
 use super::raw::{decrement, increment};
 use crate::tune::tuned;
 
-/// From this many limbs, the gcd reduces its operands by the half-gcd of their top limbs.
+/// From this many limbs, the gcd reduces its operands by the half-gcd of their top limbs:
+/// 800 on aarch64 and 400 elsewhere, as the calibration of #309 measured.
 pub(super) const GCD_DC_THRESHOLD: usize = if cfg!(miri) {
     24
 } else {
-    tuned(option_env!("CEEXP_TUNE_GCD_DC"), 400, 24, 16_384)
+    tuned(
+        option_env!("CEEXP_TUNE_GCD_DC"),
+        if cfg!(target_arch = "aarch64") {
+            800
+        } else {
+            400
+        },
+        24,
+        16_384,
+    )
 };
 
 /// From this many limbs, the half-gcd splits its operands; below, it runs single steps.
