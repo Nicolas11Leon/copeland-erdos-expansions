@@ -35,7 +35,7 @@ papers:
     tex: paper4/residues-resonances-extinction.tex
     verifier: paper4/verify_paper4.py
     readme: paper4/README.md
-    status: in-qa
+    status: published-preprint
 
   - id: P5
     bibkey: LP26e
