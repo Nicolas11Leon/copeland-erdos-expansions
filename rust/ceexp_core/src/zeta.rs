@@ -19,7 +19,7 @@ use core::cmp::Ordering;
 use std::sync::Mutex;
 
 use crate::KernelError;
-use crate::bigint::Int;
+use crate::bigint::{Int, add_mul_limbs};
 use crate::decimal::{Dec, Decimals, Round};
 use crate::exact_interval::Rational;
 
@@ -43,8 +43,9 @@ const DIVISION_BY_ZERO: KernelError =
 use Round::{Ceiling, Floor};
 
 /// The shared table: `even[k] = (numerator, denominator)` of `B_{2k}`, and the last
-/// column of the tangent-number recurrence as little-endian 64-bit limbs:
-/// `column[i] = T(n, i + 1)` for `n = even.len() - 1`.
+/// column of the tangent-number recurrence, scaled, as little-endian 64-bit limbs:
+/// `column[i] = U(n, i + 1) = T(n, i + 1) / (n - i - 1)!` for `n = even.len() - 1` (see
+/// [`Tangents::step`]).
 struct Tangents {
     even: Vec<(Int, Int)>,
     column: Vec<Vec<u64>>,
@@ -55,8 +56,8 @@ static TABLE: Mutex<Tangents> = Mutex::new(Tangents {
     column: Vec::new(),
 });
 
-/// Largest index of the table. It keeps the factors of the recurrence below `2^32`, so
-/// that each step of [`mul_add_limbs`] fits in 128 bits.
+/// Largest index of the table. It keeps the factors `(j - k + 1)(j - k + 2) <= (j - 1) j`
+/// of the recurrence below `2^64`, as [`add_mul_limbs`] needs.
 const MAX_TABLE_INDEX: u64 = u32::MAX as u64;
 
 fn small(v: u64) -> Int {
@@ -69,29 +70,6 @@ fn neg_exponent(digits: u64, extra: u64) -> Result<i64, KernelError> {
         .checked_add(extra)
         .and_then(|v| i64::try_from(v).ok())
         .ok_or(BAD_ARGUMENT)
-}
-
-/// `x <- a x + b y` on nonnegative integers held as little-endian 64-bit limbs, in one
-/// pass and in place. With `a, b < 2^32` every step stays below `2^98`.
-fn mul_add_limbs(x: &mut Vec<u64>, a: u64, y: &[u64], b: u64) -> Result<(), KernelError> {
-    if x.len() < y.len() {
-        x.try_reserve(y.len() - x.len() + 1)
-            .map_err(|_| KernelError::Alloc)?;
-        x.resize(y.len(), 0);
-    }
-    let (a, b) = (u128::from(a), u128::from(b));
-    let mut carry = 0u128;
-    for (i, limb) in x.iter_mut().enumerate() {
-        let other = u128::from(y.get(i).copied().unwrap_or(0));
-        let t = u128::from(*limb) * a + other * b + carry;
-        *limb = t as u64;
-        carry = t >> 64;
-    }
-    if carry > 0 {
-        x.try_reserve(1).map_err(|_| KernelError::Alloc)?;
-        x.push(carry as u64);
-    }
-    Ok(())
 }
 
 impl Tangents {
@@ -129,47 +107,53 @@ impl Tangents {
         Ok(())
     }
 
-    /// Advances the column from `T(j - 1, .)` to `T(j, .)` in place and returns `B_{2j}`:
-    /// the recurrence `T(j, 1) = (j - 1) T(j - 1, 1)`,
-    /// `T(j, k) = (j - k) T(j - 1, k) + (j - k + 2) T(j, k - 1)`, `T(j, j) = 2 T(j, j - 1)`,
-    /// then `B_{2j} = (-1)^(j - 1) 2j T(j, j) / (4^j (4^j - 1))` in lowest terms.
+    /// Advances the column from `U(j - 1, .)` to `U(j, .)` in place and returns `B_{2j}`.
+    ///
+    /// The tangent numbers `T_j = T(j, j)` come from the recurrence of
+    /// `_ensure_bernoulli_even`: `T(j, 1) = (j - 1)!`,
+    /// `T(j, k) = (j - k) T(j - 1, k) + (j - k + 2) T(j, k - 1)` for `2 <= k <= j`. The
+    /// column holds `U(j, k) = T(j, k) / (j - k)!` instead. Dividing the recurrence by
+    /// `(j - k)!` gives `U(j, 1) = 1` and
+    /// `U(j, k) = U(j - 1, k) + (j - k + 1)(j - k + 2) U(j, k - 1)`, with
+    /// `U(j - 1, j) = 0`: one product by a word per limb instead of two, on smaller
+    /// integers, and `U(j, j) = T_j`. Then
+    /// `B_{2j} = (-1)^(j - 1) 2j T_j / (4^j (4^j - 1))` in lowest terms.
     fn step(&mut self, j: u64) -> Result<(Int, Int), KernelError> {
         let col = &mut self.column;
         if j == 1 {
             col.clear();
             col.push(vec![1]);
         } else {
-            mul_add_limbs(&mut col[0], j - 1, &[], 0)?;
+            // col[0] = U(j, 1) = 1 for every j.
             for k in 2..j {
                 let (done, rest) = col.split_at_mut((k - 1) as usize);
-                mul_add_limbs(&mut rest[0], j - k, &done[(k - 2) as usize], j - k + 2)?;
+                let factor = (j - k + 1) * (j - k + 2);
+                add_mul_limbs(&mut rest[0], &done[(k - 2) as usize], factor)?;
             }
             let previous = &col[(j - 2) as usize];
             let mut last = Vec::new();
             last.try_reserve_exact(previous.len() + 1)
                 .map_err(|_| KernelError::Alloc)?;
-            last.extend_from_slice(previous);
-            mul_add_limbs(&mut last, 2, &[], 0)?;
+            add_mul_limbs(&mut last, previous, 2)?;
             col.push(last);
         }
-        let mut bytes = Vec::new();
-        let top = &col[(j - 1) as usize];
-        bytes
-            .try_reserve_exact(top.len() * 8)
-            .map_err(|_| KernelError::Alloc)?;
-        for limb in top {
-            bytes.extend_from_slice(&limb.to_le_bytes());
-        }
-        let tangent = Int::from_sign_magnitude_le(false, &bytes);
-        let p4 = Int::ONE.checked_shl(2 * j)?;
-        let den = p4.checked_mul(&(&p4 - &Int::ONE))?;
-        let mut num = small(2 * j).checked_mul(&tangent)?;
+        let tangent = Int::from_limbs_le(&col[(j - 1) as usize]);
+        // In lowest terms, 4^j (4^j - 1) loses its powers of 2 by a shift and its odd
+        // factor 4^j - 1, half its size, by a gcd. The fraction in lowest terms with a
+        // positive denominator is unique, so it is the same as by one gcd of both terms.
+        let num = small(2 * j).checked_mul(&tangent)?;
+        let twos = num.trailing_zeros().unwrap_or(0).min(2 * j);
+        let num = num.shr_floor(twos);
+        let odd = &Int::ONE.checked_shl(2 * j)? - &Int::ONE;
+        let g = num.gcd(&odd);
+        let mut num = num.div_exact(&g).ok_or(BAD_ARGUMENT)?;
+        let den = odd
+            .div_exact(&g)
+            .ok_or(BAD_ARGUMENT)?
+            .checked_shl(2 * j - twos)?;
         if j % 2 == 0 {
             num = -num;
         }
-        let g = num.gcd(&den);
-        let num = num.div_exact(&g).ok_or(BAD_ARGUMENT)?;
-        let den = den.div_exact(&g).ok_or(BAD_ARGUMENT)?;
         Ok((num, den))
     }
 }
@@ -233,8 +217,7 @@ fn iv_from_fraction(dm: &mut Decimals, fr: &Rational, prec: u64) -> Result<DecIv
     if *fr.denom() == Int::ONE {
         return iv_from_int(dm, fr.numer(), prec);
     }
-    let lo = dm.div_int(fr.numer(), fr.denom(), prec, Floor)?;
-    let hi = dm.div_int(fr.numer(), fr.denom(), prec, Ceiling)?;
+    let (lo, hi) = dm.div_int_bounds(fr.numer(), fr.denom(), prec)?;
     Ok(DecIv::new(lo, hi, prec))
 }
 
@@ -412,10 +395,7 @@ fn exp_ln_endpoints(
         let d = dm.int(p)?;
         (d.clone(), d)
     } else {
-        (
-            dm.div_int(p, q, p_int, Floor)?,
-            dm.div_int(p, q, p_int, Ceiling)?,
-        )
+        dm.div_int_bounds(p, q, p_int)?
     };
     let (u_lo, u_hi) = if p.is_positive() {
         (
@@ -671,8 +651,7 @@ pub fn euler_maclaurin(
             .checked_mul(&small(2 * j - 1))?
             .checked_mul(&small(2 * j))?;
         let den = bd.checked_mul(&fact)?;
-        let c_lo = dm.div_int(bn, &den, prec, Floor)?;
-        let c_hi = dm.div_int(bn, &den, prec, Ceiling)?;
+        let (c_lo, c_hi) = dm.div_int_bounds(bn, &den, prec)?;
         let c_j = DecIv::new(c_lo, c_hi, prec);
         let term = iv_mul(dm, &c_j, &rising)?;
         let term = iv_mul(dm, &term, &n_pow)?;
@@ -756,20 +735,71 @@ mod tests {
 
     #[test]
     fn limb_steps_carry_like_integers() {
-        let a = u64::from(u32::MAX);
-        let cases: [(&[u64], &[u64]); 5] = [
+        let cases: [(&[u64], &[u64]); 8] = [
             (&[u64::MAX, u64::MAX], &[u64::MAX]),
             (&[1], &[u64::MAX, u64::MAX, 7]),
             (&[0], &[]),
+            (&[], &[u64::MAX, 2]),
             (&[u64::MAX], &[u64::MAX]),
             (&[5, 0, 9], &[u64::MAX, 3]),
+            (&[u64::MAX, u64::MAX, u64::MAX], &[1]),
+            (&[u64::MAX, 5, 7], &[1]),
         ];
         for (x, y) in cases {
-            let mut got = x.to_vec();
-            mul_add_limbs(&mut got, a, y, a - 1).unwrap();
-            let expect = limbs_int(x).checked_mul(&Int::from(a)).unwrap()
-                + limbs_int(y).checked_mul(&Int::from(a - 1)).unwrap();
-            assert_eq!(limbs_int(&got), expect, "{x:?} {y:?}");
+            for c in [0, 1, 2, u64::from(u32::MAX), u64::MAX - 1, u64::MAX] {
+                let mut got = x.to_vec();
+                add_mul_limbs(&mut got, y, c).unwrap();
+                let expect = limbs_int(x) + limbs_int(y).checked_mul(&Int::from(c)).unwrap();
+                assert_eq!(limbs_int(&got), expect, "{x:?} {y:?} {c}");
+            }
+        }
+    }
+
+    #[test]
+    fn scaled_column_matches_the_tangent_recurrence() {
+        // T(j, 1) = (j - 1)!, T(j, k) = (j - k) T(j - 1, k) + (j - k + 2) T(j, k - 1), in
+        // Int, as _ensure_bernoulli_even; the table keeps U(j, k) = T(j, k) / (j - k)!.
+        const LAST: u64 = 120;
+        let mut table = Tangents {
+            even: Vec::new(),
+            column: Vec::new(),
+        };
+        let mut col: Vec<Int> = Vec::new();
+        for j in 1..=LAST {
+            if j == 1 {
+                col.push(Int::ONE);
+            } else {
+                col[0] = col[0].checked_mul(&small(j - 1)).unwrap();
+                for k in 2..j {
+                    let (done, rest) = col.split_at_mut((k - 1) as usize);
+                    rest[0] = rest[0].checked_mul(&small(j - k)).unwrap()
+                        + done[(k - 2) as usize]
+                            .checked_mul(&small(j - k + 2))
+                            .unwrap();
+                }
+                let last = col[(j - 2) as usize].checked_mul(&small(2)).unwrap();
+                col.push(last);
+            }
+            table.extend(j).unwrap();
+            let four = Int::ONE.checked_shl(2 * j).unwrap();
+            let den = four.checked_mul(&(&four - &Int::ONE)).unwrap();
+            let mut num = small(2 * j).checked_mul(&col[(j - 1) as usize]).unwrap();
+            if j % 2 == 0 {
+                num = -num;
+            }
+            let b = Rational::new(num, den).unwrap();
+            let (bn, bd) = &table.even[j as usize];
+            assert_eq!((bn, bd), (b.numer(), b.denom()), "B_{}", 2 * j);
+            let mut factorial = Int::ONE;
+            for k in (1..=j).rev() {
+                let scaled = Int::from_limbs_le(&table.column[(k - 1) as usize]);
+                assert_eq!(
+                    scaled.checked_mul(&factorial).unwrap(),
+                    col[(k - 1) as usize],
+                    "T({j}, {k})"
+                );
+                factorial = factorial.checked_mul(&small(j - k + 1)).unwrap();
+            }
         }
     }
 

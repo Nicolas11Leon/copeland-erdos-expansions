@@ -8,7 +8,8 @@
 use crate::KernelError;
 use crate::residue::{gcd, is_prime_u64};
 use crate::sieve::{DEFAULT_SEGMENT, Primes};
-use crate::threads::map_batch;
+use crate::threads::{fill_chunks, map_batch};
+use crate::tune::tuned;
 
 type Res<T> = Result<T, KernelError>;
 
@@ -51,13 +52,7 @@ fn add_mod(a: u64, b: u64, m: u64) -> u64 {
 /// `-n^(-1) mod 2^64` for odd `n`, via five Newton steps (zero divisions).
 #[inline]
 fn mont_neg_inv(n: u64) -> u64 {
-    let mut inv = n; // exact mod 8 for every odd n
-    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
-    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
-    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
-    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
-    inv = inv.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(inv)));
-    inv.wrapping_neg()
+    inverse_mod_2_64(n).wrapping_neg()
 }
 
 /// Montgomery product `a * b * 2^(-64) mod n` for odd `n >= 3` and `a, b < n`.
@@ -74,50 +69,249 @@ fn mont_mul(a: u64, b: u64, n: u64, n_neg_inv: u64) -> u64 {
     }
 }
 
+/// Montgomery arithmetic modulo an odd `n >= 3`, with `R = 2^64`: the form of `x` is
+/// `x R mod n`.
+#[derive(Clone, Copy)]
+struct Montgomery {
+    n: u64,
+    neg_inv: u64,
+}
+
+impl Montgomery {
+    #[inline]
+    fn new(n: u64) -> Self {
+        Montgomery {
+            n,
+            neg_inv: mont_neg_inv(n),
+        }
+    }
+
+    #[inline]
+    fn mul(self, a: u64, b: u64) -> u64 {
+        mont_mul(a, b, self.n, self.neg_inv)
+    }
+
+    /// The form of `b mod n`, for `b < n` when `n < 2^32` and for any `b` above, from
+    /// `R mod n` (one 64-bit division). For 2, the base of the thermometer, it is `R + R`
+    /// reduced. Below `2^32` the product `b (R mod n)` fits in 64 bits and takes one more
+    /// 64-bit division. Above, it is a Montgomery product by `R^2 mod n`, the only 128-bit
+    /// remainder left (six Montgomery squarings of the form of 2 also reach `R^2`, but
+    /// measured slower); since `b R^2 mod n < R n` for any `b < 2^64`, that product also
+    /// reduces `b` modulo `n`.
+    #[inline]
+    fn form(self, b: u64) -> u64 {
+        let n = self.n;
+        let one = n.wrapping_neg() % n;
+        if b == 2 {
+            add_mod(one, one, n)
+        } else if n >> 32 == 0 {
+            b * one % n
+        } else {
+            let r2 = (u128::from(one) * u128::from(one) % u128::from(n)) as u64;
+            self.mul(b, r2)
+        }
+    }
+
+    /// `b^e mod n` for `e >= 1` and `b` as in [`Montgomery::form`], by right-to-left
+    /// binary powering. The lowest set bit of `e` starts the product, so the form of 1 is
+    /// never needed, and no squaring is spent past the top bit.
+    #[inline]
+    fn pow(self, b: u64, e: u64) -> u64 {
+        let mut power = self.form(b);
+        let zeros = e.trailing_zeros();
+        for _ in 0..zeros {
+            power = self.mul(power, power);
+        }
+        let mut result = power;
+        let mut e = (e >> zeros) >> 1;
+        while e > 0 {
+            power = self.mul(power, power);
+            if e & 1 == 1 {
+                result = self.mul(result, power);
+            }
+            e >>= 1;
+        }
+        // Out of the form: a product by 1.
+        self.mul(result, 1)
+    }
+}
+
+/// Moduli below this, of either parity, take square-and-multiply with Lemire's
+/// remainder ([`small_pow`]): it needs no Montgomery form and no Chinese remainder
+/// theorem, whose setup costs more than it saves on so few bits.
+const POW_SMALL_END: u64 = 1 << 16;
+
 /// `base^n mod n` for `n >= 1`, as Python's `pow(base, n, n)` (zero for `n = 1`).
+///
+/// A modulus below `POW_SMALL_END` takes `small_pow`. Above, write `n = 2^v m` with
+/// `m` odd. An odd modulus (`v = 0`) takes Montgomery powering. An even one is split by
+/// the Chinese remainder theorem. Modulo `2^v` the power is 0 for an even base
+/// (`n >= v` factors of 2) and 1 for an odd one (`2^v` divides `n`, a multiple of the
+/// exponent of the units modulo `2^v`); modulo `m` it takes Montgomery powering. Without
+/// the split, an even modulus above `2^32` paid a 128-bit remainder at every step.
 pub fn power_residue(n: u64, base: u64) -> Res<u64> {
     if n == 0 {
         return Err(N_BELOW_ONE);
     }
-    if n == 1 {
-        return Ok(0);
+    if n < POW_SMALL_END {
+        return Ok(small_residue(n, base));
     }
-    let mut b = base % n;
-    if b <= 1 {
-        return Ok(b);
-    }
-    if n & 1 == 1 {
-        // Odd modulus: division-free Montgomery exponentiation.
-        let n_neg_inv = mont_neg_inv(n);
-        let r = n.wrapping_neg() % n; // 2^64 mod n
-        let r2 = ((u128::from(r) * u128::from(r)) % u128::from(n)) as u64;
-        let mut result = r; // 1 in Montgomery form
-        let mut cur = mont_mul(b, r2, n, n_neg_inv);
-        let mut e = n;
-        while e > 0 {
-            if e & 1 == 1 {
-                result = mont_mul(result, cur, n, n_neg_inv);
-            }
-            cur = mont_mul(cur, cur, n, n_neg_inv);
-            e >>= 1;
+    let v = n.trailing_zeros();
+    let m = n >> v;
+    // The base of the Montgomery powering modulo m: base itself for an odd n, base mod m
+    // for an even one, where base mod 2^v needs only the parity of base. The powering
+    // reduces it when m >= 2^32 (`Montgomery::form`); below, a base past the modulus
+    // takes one division.
+    let (bm, low) = if v == 0 {
+        let b = if base < n || n >> 32 != 0 {
+            base
+        } else {
+            base % n
+        };
+        if b <= 1 {
+            return Ok(b);
         }
-        return Ok(mont_mul(result, 1, n, n_neg_inv));
-    }
-    let mut result = 1u64;
-    let mut e = n;
-    while e > 0 {
-        if e & 1 == 1 {
-            result = mul_mod(result, b, n);
+        (b, 0)
+    } else {
+        let low = base & 1;
+        if m == 1 {
+            return Ok(low);
         }
-        b = mul_mod(b, b, n);
-        e >>= 1;
+        let b = if base < m || m >> 32 != 0 {
+            base
+        } else {
+            base % m
+        };
+        (b, low)
+    };
+    // The odd modulus, or the odd part of an even one, takes Montgomery powering.
+    let mont = Montgomery::new(m);
+    let high = if bm <= 1 { bm } else { mont.pow(bm, n) };
+    if v == 0 {
+        return Ok(high);
     }
-    Ok(result)
+    // x = high + m t with t = (low - high) m^(-1) mod 2^v: x = high mod m, x = low mod
+    // 2^v, and x <= m - 1 + m (2^v - 1) = n - 1. Here 1 <= v <= 63.
+    let mask = (1u64 << v) - 1;
+    let t = low
+        .wrapping_sub(high)
+        .wrapping_mul(mont.neg_inv.wrapping_neg())
+        & mask;
+    Ok(high + m * t)
 }
 
+/// `base^n mod n` for `1 <= n <` [`POW_SMALL_END`], the paths of [`power_residue`] below
+/// Montgomery's.
+fn small_residue(n: u64, base: u64) -> u64 {
+    debug_assert!((1..POW_SMALL_END).contains(&n));
+    match n {
+        1 => 0,
+        // Fermat's little theorem: base^2 = base mod 2.
+        2 => base & 1,
+        // Fermat's little theorem again, base^3 = base mod 3: the remainder by the
+        // constant 3 is a product, with no division instruction.
+        3 => base % 3,
+        _ => {
+            let b = if base < n { base } else { base % n };
+            if b <= 1 { b } else { small_pow(b, n, n) }
+        }
+    }
+}
+
+/// `b^e mod n` for `2 <= n < 2^16` and `b < n`, by right-to-left square-and-multiply.
+/// Each product is below `2^32`, and its remainder is Lemire's: with
+/// `M = ceil(2^64 / n)`, any `x < 2^32` has `x mod n = ((M x mod 2^64) n) >> 64`, two
+/// products instead of a division (Lemire, Kaser and Kurz, "Faster remainder by direct
+/// computation", 2019).
+fn small_pow(b: u64, mut e: u64, n: u64) -> u64 {
+    debug_assert!((2..1 << 16).contains(&n) && b < n);
+    let magic = u64::MAX / n + 1;
+    let reduce = |x: u64| ((u128::from(magic.wrapping_mul(x)) * u128::from(n)) >> 64) as u64;
+    let mut power = b;
+    let mut result = 1u64;
+    while e > 0 {
+        if e & 1 == 1 {
+            result = reduce(result * power);
+        }
+        power = reduce(power * power);
+        e >>= 1;
+    }
+    result
+}
+
+/// The elements of [`power_residue_batch`] per call of `ceexp_asm::powmod_batch`, and per
+/// task of the pool.
+const RESIDUE_CHUNK: usize = 256;
+
 /// `power_residue(n, base)` for every `n` of `ns`, in order.
+///
+/// The moduli from [`POW_SMALL_END`] on take their powers together. An odd one, or the
+/// odd part of an even one, goes to `ceexp_asm::powmod_batch`, by chunks of
+/// [`RESIDUE_CHUNK`], whose versions compute several powers at a time; an even one then
+/// joins its two residues by the Chinese remainder theorem, as in [`power_residue`]. The
+/// other moduli take the paths of [`power_residue`]. The chunks run on the thread pool
+/// from `PARALLEL_MIN` elements.
 pub fn power_residue_batch(ns: &[u64], base: u64) -> Res<Vec<u64>> {
-    map_batch(ns, |n| power_residue(n, base))
+    if ns.contains(&0) {
+        return Err(N_BELOW_ONE);
+    }
+    let mut out = Vec::new();
+    out.try_reserve_exact(ns.len())
+        .map_err(|_| KernelError::Alloc)?;
+    out.resize(ns.len(), 0);
+    fill_chunks(&mut out, RESIDUE_CHUNK, |k, part| {
+        let start = k * RESIDUE_CHUNK;
+        residues_into(&ns[start..start + part.len()], base, part);
+    });
+    Ok(out)
+}
+
+/// The power residues of `ns`, at most [`RESIDUE_CHUNK`] moduli of at least 1, into `out`,
+/// of the same length.
+fn residues_into(ns: &[u64], base: u64, out: &mut [u64]) {
+    debug_assert!(ns.len() == out.len() && ns.len() <= RESIDUE_CHUNK);
+    // The lanes of `powmod_batch`: the place of each modulus in `ns`, its odd part and
+    // the exponent, the modulus itself.
+    let mut at = [0usize; RESIDUE_CHUNK];
+    let mut moduli = [0u64; RESIDUE_CHUNK];
+    let mut exps = [0u64; RESIDUE_CHUNK];
+    let mut lanes = 0;
+    for (i, (&n, slot)) in ns.iter().zip(out.iter_mut()).enumerate() {
+        if n < POW_SMALL_END {
+            *slot = small_residue(n, base);
+            continue;
+        }
+        let m = n >> n.trailing_zeros();
+        if m == 1 {
+            // n = 2^v: base^n mod 2^v needs only the parity of base, as in power_residue.
+            *slot = base & 1;
+            continue;
+        }
+        at[lanes] = i;
+        moduli[lanes] = m;
+        exps[lanes] = n;
+        lanes += 1;
+    }
+    let mut highs = [0u64; RESIDUE_CHUNK];
+    ceexp_asm::powmod_batch(&mut highs[..lanes], base, &exps[..lanes], &moduli[..lanes]);
+    for ((&i, &m), &high) in at[..lanes]
+        .iter()
+        .zip(&moduli[..lanes])
+        .zip(&highs[..lanes])
+    {
+        let v = ns[i].trailing_zeros();
+        out[i] = if v == 0 {
+            high
+        } else {
+            // x = high + m t with t = (low - high) m^(-1) mod 2^v, as in power_residue.
+            let mask = (1u64 << v) - 1;
+            let t = (base & 1)
+                .wrapping_sub(high)
+                .wrapping_mul(inverse_mod_2_64(m))
+                & mask;
+            high + m * t
+        };
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -240,8 +434,15 @@ pub fn rad_lcm(a: u64, b: u64) -> Res<u128> {
 }
 
 /// `rad(n)` for every `n` of `ns`, in order.
+///
+/// A dense batch (its values close together, as in a window of a range) takes a
+/// segmented sieve of the span from its least to its greatest value; any other batch
+/// factors each value. Both give the same radicals.
 pub fn rad_batch(ns: &[u64]) -> Res<Vec<u64>> {
-    map_batch(ns, rad)
+    match rad_sieve_span(ns) {
+        Some((lo, hi)) => rad_sieve(ns, lo, hi),
+        None => map_batch(ns, rad),
+    }
 }
 
 /// `rad_lcm(a, b)` for the pairs of `a` and `b`, in order; the slices have one length.
@@ -253,6 +454,201 @@ pub fn rad_lcm_batch(a: &[u64], b: &[u64]) -> Res<Vec<u128>> {
     }
     let pairs: Vec<(u64, u64)> = a.iter().copied().zip(b.iter().copied()).collect();
     map_batch(&pairs, |(x, y)| rad_lcm(x, y))
+}
+
+// ---------------------------------------------------------------------------
+// The radicals of a dense batch: a segmented sieve
+// ---------------------------------------------------------------------------
+
+/// Batches shorter than this factor each value.
+const RAD_SIEVE_MIN: usize = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_MIN"), 4, 1, 16_384);
+
+/// The sieve runs only when the span from the least to the greatest value of the batch
+/// holds at most this many numbers per value of the batch.
+const RAD_SIEVE_SPREAD: u64 = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_SPREAD"), 8, 1, 4096) as u64;
+
+/// ... and when the square root of the greatest value is at most this many times the
+/// length of the batch: the sieve first lists the primes up to that root, and each part of
+/// the span pays one division per prime.
+const RAD_SIEVE_ROOT: u64 = 512;
+
+/// ... and at most this bound, which keeps the list of primes under about 26 MB (the
+/// 1,077,870 odd primes below `2^24`, with their inverses).
+const RAD_SIEVE_ROOT_MAX: u64 = 1 << 24;
+
+/// Numbers per segment of the sieve: the radicals and the odd parts still to factor of a
+/// segment, 16 bytes per number, stay in the level-2 cache. The odd primes up to this
+/// bound, and their powers, sieve one segment at a time.
+const RAD_SEGMENT: usize = 1 << 13;
+
+/// The span is cut into parts that the thread pool sieves in parallel, each of at least
+/// this many numbers ...
+const RAD_PART_MIN: usize = 1 << 11;
+
+/// ... and of at least this many numbers per sieving prime: each part pays one division
+/// per prime to find its first multiple.
+const RAD_PART_PER_PRIME: usize = 8;
+
+/// The span `[min, max]` of `ns` when the sieve computes its radicals faster than one
+/// factorization per value: `ns` holds at least [`RAD_SIEVE_MIN`] values, none of them
+/// zero, and its span and the square root of its greatest value are small next to its
+/// length.
+fn rad_sieve_span(ns: &[u64]) -> Option<(u64, u64)> {
+    if ns.len() < RAD_SIEVE_MIN {
+        return None;
+    }
+    let (lo, hi) = ns
+        .iter()
+        .fold((u64::MAX, 0), |(lo, hi), &n| (lo.min(n), hi.max(n)));
+    // A zero fails the batch on the path of one factorization per value.
+    let len = u64::try_from(ns.len()).ok()?;
+    let root = hi.isqrt();
+    (lo >= 1
+        && (hi - lo) / RAD_SIEVE_SPREAD < len
+        && root / RAD_SIEVE_ROOT < len
+        && root <= RAD_SIEVE_ROOT_MAX)
+        .then_some((lo, hi))
+}
+
+/// `rad(n)` for the values `n` of `ns`, which lie in `[lo, hi]` with `lo >= 1`, from a
+/// sieve of that span.
+fn rad_sieve(ns: &[u64], lo: u64, hi: u64) -> Res<Vec<u64>> {
+    let span = usize::try_from(hi - lo)
+        .ok()
+        .and_then(|d| d.checked_add(1))
+        .ok_or(KernelError::Alloc)?;
+    // The odd primes up to the square root of hi, with their inverses modulo 2^64; the
+    // prime 2 goes by trailing zeros.
+    let primes: Vec<(u64, u64)> = crate::sieve::primes_up_to(hi.isqrt())?
+        .into_iter()
+        .skip(1)
+        .map(|p| (p, inverse_mod_2_64(p)))
+        .collect();
+    // A batch shorter than PARALLEL_MIN stays on the calling thread, as on the path of
+    // one factorization per value (contract version 9, Threads): one part.
+    let part = if ns.len() < crate::threads::PARALLEL_MIN {
+        span
+    } else {
+        RAD_PART_MIN.max(primes.len().saturating_mul(RAD_PART_PER_PRIME))
+    };
+    let mut table = Vec::new();
+    table
+        .try_reserve_exact(span)
+        .map_err(|_| KernelError::Alloc)?;
+    table.resize(span, 0u64);
+    crate::threads::fill_chunks(&mut table, part, |k, out| {
+        // k * part < span, so the start lies in [lo, hi].
+        rad_part(lo + (k * part) as u64, out, &primes);
+    });
+    if ns.len() == span && ns.iter().zip(lo..=hi).all(|(&n, m)| n == m) {
+        return Ok(table);
+    }
+    // n - lo < span, which fits in usize.
+    Ok(ns.iter().map(|&n| table[(n - lo) as usize]).collect())
+}
+
+/// The inverse of an odd `p` modulo `2^64`: Newton's iteration doubles the correct low
+/// bits of `x p = 1` at each step, from the three that `x = p` already has (`p^2 = 1`
+/// modulo 8), so five steps give all 64.
+#[inline]
+fn inverse_mod_2_64(p: u64) -> u64 {
+    let mut x = p;
+    for _ in 0..5 {
+        x = x.wrapping_mul(2u64.wrapping_sub(p.wrapping_mul(x)));
+    }
+    x
+}
+
+/// Writes `rad(lo + i)` to `rad[i]` for every index of `rad`, where `lo >= 1`, the last
+/// number `lo + rad.len() - 1` fits in `u64`, and `primes` holds the odd primes up to at
+/// least its square root, in increasing order, each with its inverse modulo `2^64`.
+///
+/// Every number starts as its odd part (`rest[i]`) and with radical 2 or 1. Each odd prime
+/// `p` up to the square root of the last number multiplies the radical of its multiples
+/// by `p`, and divides `rest[i]` by `p` once for each power of `p` that divides the
+/// number: a product by the inverse of `p` modulo `2^64`, exact because `p` divides
+/// `rest[i]` at that point. What is left in `rest[i]` is then 1 or a prime, the one prime
+/// factor above the square root that a number of the part can have (two would exceed the
+/// last number), and it multiplies the radical.
+///
+/// The primes up to [`RAD_SEGMENT`] and their powers go over the part one segment at a
+/// time, each pass carrying its next multiple from segment to segment. A larger prime has
+/// at most a few multiples in a segment: it goes over the whole part at once, and divides
+/// each multiple by itself as long as the division is exact, which a product by its
+/// inverse tells: `x p^(-1) mod 2^64` times `p` stays below `2^64` exactly when `p`
+/// divides `x`.
+fn rad_part(lo: u64, rad: &mut [u64], primes: &[(u64, u64)]) {
+    let len = rad.len();
+    let Some(last) = len.checked_sub(1) else {
+        return;
+    };
+    let hi = lo + last as u64;
+    let primes = &primes[..primes.partition_point(|&(p, _)| p <= hi.isqrt())];
+    let small = primes.partition_point(|&(p, _)| p <= RAD_SEGMENT as u64);
+    let mut rest = vec![0u64; len];
+    for ((r, x), n) in rad.iter_mut().zip(rest.iter_mut()).zip(lo..=hi) {
+        let twos = n.trailing_zeros();
+        *x = n >> twos;
+        *r = if twos == 0 { 1 } else { 2 };
+    }
+    // The passes of the small primes: (q, p, inverse of p, first multiple of q at or after
+    // the start of the current segment, as an offset from it), for every power q = p^k up
+    // to hi.
+    let mut passes: Vec<(u64, u64, u64, u64)> = Vec::new();
+    for &(p, inverse) in &primes[..small] {
+        let mut q = p;
+        loop {
+            passes.push((q, p, inverse, (q - lo % q) % q));
+            match q.checked_mul(p) {
+                Some(next) if next <= hi => q = next,
+                _ => break,
+            }
+        }
+    }
+    for (rad, rest) in rad
+        .chunks_mut(RAD_SEGMENT)
+        .zip(rest.chunks_mut(RAD_SEGMENT))
+    {
+        let end = rad.len() as u64;
+        for (q, p, inverse, next) in passes.iter_mut() {
+            let mut i = *next;
+            if q == p {
+                while i < end {
+                    rad[i as usize] *= *p;
+                    rest[i as usize] = rest[i as usize].wrapping_mul(*inverse);
+                    i += *q;
+                }
+            } else {
+                while i < end {
+                    rest[i as usize] = rest[i as usize].wrapping_mul(*inverse);
+                    i = i.saturating_add(*q);
+                }
+            }
+            // A saturated offset lies past hi, which this part never reaches.
+            *next = i - end;
+        }
+    }
+    for &(p, inverse) in &primes[small..] {
+        // p <= sqrt(hi) < 2^32 and i <= last + p, so i never wraps.
+        let mut i = (p - lo % p) % p;
+        while i <= last as u64 {
+            let k = i as usize;
+            rad[k] *= p;
+            let mut x = rest[k].wrapping_mul(inverse);
+            loop {
+                let y = x.wrapping_mul(inverse);
+                if y.overflowing_mul(p).1 {
+                    break;
+                }
+                x = y;
+            }
+            rest[k] = x;
+            i += p;
+        }
+    }
+    for (r, &x) in rad.iter_mut().zip(&rest) {
+        *r *= x;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -544,6 +940,63 @@ mod tests {
         }
     }
 
+    /// `rad_batch`, and the sieve forced on the span of `ns`, against one factorization
+    /// per value.
+    fn assert_sieve_matches(ns: &[u64]) {
+        let expected: Vec<u64> = ns.iter().map(|&n| rad(n).unwrap()).collect();
+        assert_eq!(rad_batch(ns).unwrap(), expected);
+        if let (Some(&lo), Some(&hi)) = (ns.iter().min(), ns.iter().max()) {
+            assert_eq!(rad_sieve(ns, lo, hi).unwrap(), expected, "[{lo}, {hi}]");
+        }
+    }
+
+    /// `len` values of `[lo, lo + len)` in a scrambled order, with repetitions.
+    fn scrambled(lo: u64, len: u64) -> Vec<u64> {
+        let mut x = 0x2545_F491_4F6C_DD1Du64;
+        (0..len)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                lo + x % len
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_radical_sieve_matches_one_factorization_per_value() {
+        // From 1 across several segments, then shifted windows, one near 2^40.
+        let from_one: Vec<u64> = (1..=3 * RAD_SEGMENT as u64 + 5).collect();
+        assert_sieve_matches(&from_one);
+        for (lo, len) in [
+            (2u64, 1_000u64),
+            (999_999_999_989, 300),
+            (1_000_000_000_000, 20_000),
+            ((1 << 40) - 5_000, 10_000),
+        ] {
+            let window: Vec<u64> = (lo..lo + len).collect();
+            assert_sieve_matches(&window);
+            assert_sieve_matches(&window.iter().rev().copied().collect::<Vec<_>>());
+            assert_sieve_matches(&window.iter().step_by(3).copied().collect::<Vec<_>>());
+            assert_sieve_matches(&scrambled(lo, len));
+        }
+        // Batches too short, too sparse, or too high for the sieve.
+        assert_eq!(rad_sieve_span(&from_one[..RAD_SIEVE_MIN - 1]), None);
+        let sparse: Vec<u64> = (1..=1_000).map(|n| n * (RAD_SIEVE_SPREAD + 1)).collect();
+        assert_eq!(rad_sieve_span(&sparse), None);
+        let top: Vec<u64> = (u64::MAX - 999..=u64::MAX).collect();
+        assert_eq!(rad_sieve_span(&top), None);
+        assert_eq!(
+            rad_batch(&top).unwrap(),
+            top.iter().map(|&n| rad(n).unwrap()).collect::<Vec<_>>()
+        );
+        // A zero fails the batch.
+        let mut with_zero = from_one.clone();
+        with_zero[100] = 0;
+        assert_eq!(rad_sieve_span(&with_zero), None);
+        assert!(rad_batch(&with_zero).is_err());
+    }
+
     #[test]
     fn rad_of_large_factorizations() {
         let p = 4_294_967_291u64; // largest prime below 2^32
@@ -583,6 +1036,54 @@ mod tests {
     }
 
     #[test]
+    fn power_residues_of_even_moduli_match_pow() {
+        // n = 2^v m for every v from 1 to 63, with m = 1 (a power of two) and odd m of every
+        // size, against even, odd and large bases, and bases at and past n.
+        for v in 1..64u32 {
+            for m in [1u64, 3, 5, 7, 255, 65_537, 4_294_967_291, u64::MAX >> 1] {
+                let Some(n) = m.checked_mul(1u64 << v) else {
+                    continue;
+                };
+                for base in [
+                    2,
+                    3,
+                    4,
+                    6,
+                    7,
+                    10,
+                    m,
+                    m + 1,
+                    n - 1,
+                    n,
+                    n + 1,
+                    u64::MAX - 1,
+                    u64::MAX,
+                ] {
+                    assert_eq!(
+                        power_residue(n, base).unwrap(),
+                        pow_oracle(n, base),
+                        "{base}^{n} mod {n}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn power_residues_match_pow_around_the_small_moduli() {
+        // Both sides of POW_SMALL_END, both parities, bases below, at and past n.
+        for n in POW_SMALL_END - 700..=POW_SMALL_END + 700 {
+            for base in [2, 3, 10, 65_535, n - 1, n, n + 1, 2 * n + 3, u64::MAX] {
+                assert_eq!(
+                    power_residue(n, base).unwrap(),
+                    pow_oracle(n, base),
+                    "{base}^{n} mod {n}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn power_residue_matches_pow() {
         for n in 1..=3_000 {
             for base in [1, 2, 3, 10, 255, n, n + 1, u64::MAX] {
@@ -602,6 +1103,54 @@ mod tests {
         }
         assert_eq!(power_residue(1, 7).unwrap(), 0);
         assert!(power_residue(0, 2).is_err());
+    }
+
+    /// The batch path against the oracle: moduli on both sides of `POW_SMALL_END` and of
+    /// `2^52`, where the IFMA lanes end; powers of 2 times odd parts from 1 to `2^52 - 1`,
+    /// whose Montgomery modulus may be 3; moduli up to `u64::MAX`; over batches of a few
+    /// chunks, and bases below, at and above the moduli.
+    #[test]
+    fn batches_match_the_oracle_on_every_path() {
+        let mut ns: Vec<u64> = Vec::new();
+        for v in 0..64 {
+            for m in [1u64, 3, 5, 7, 65_537, (1 << 52) - 1] {
+                let n = m << v;
+                if n >> v == m {
+                    ns.push(n);
+                }
+            }
+        }
+        ns.extend(POW_SMALL_END - 40..POW_SMALL_END + 40);
+        ns.extend((1u64 << 52) - 40..(1 << 52) + 40);
+        ns.extend(u64::MAX - 80..=u64::MAX);
+        ns.extend(1..40);
+        ns.extend(samples(700));
+        // Whole chunks of large moduli, odd and even, every one a lane of `powmod_batch`:
+        // the groups of its vector versions, and lanes past the last of them.
+        ns.extend((1u64 << 40) + 1..=(1 << 40) + 600);
+        assert!(ns.len() > 3 * RESIDUE_CHUNK);
+        for base in [0, 1, 2, 3, 10, 65_535, 1 << 52, u64::MAX - 1, u64::MAX] {
+            let residues = power_residue_batch(&ns, base).unwrap();
+            for (&n, &r) in ns.iter().zip(&residues) {
+                assert_eq!(r, pow_oracle(n, base), "{base}^{n} mod {n}");
+            }
+        }
+        for n in [
+            65_537,
+            (1 << 40) + 1,
+            (1 << 52) - 1,
+            (1 << 52) + 1,
+            u64::MAX - 1,
+            u64::MAX,
+        ] {
+            for base in [n - 1, n, n.wrapping_add(1)] {
+                let residues = power_residue_batch(&[n; 9], base).unwrap();
+                assert!(
+                    residues.iter().all(|&r| r == pow_oracle(n, base)),
+                    "{base}^{n} mod {n}"
+                );
+            }
+        }
     }
 
     #[test]

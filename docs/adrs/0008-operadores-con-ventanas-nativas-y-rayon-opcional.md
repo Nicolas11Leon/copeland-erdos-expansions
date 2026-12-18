@@ -1,6 +1,6 @@
 # ADR-0008: Operators Read Lists, Tuples and Ranges Ahead in Native Windows, with Optional Rayon Threads
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 - **Issues:** #261 (R4.2), epic #240; follows [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) and [ADR-0007](0007-generadores-python-sobre-streams-nativos.md)
 

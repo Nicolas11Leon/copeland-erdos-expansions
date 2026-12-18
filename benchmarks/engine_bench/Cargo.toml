@@ -1,0 +1,29 @@
+[package]
+name = "engine_bench"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+# Measurement only: nothing here is distributed. `dashu-int` is the big-integer library of
+# `ceexp_core` up to 3.0.1 (ADR-0005), against which the engine that replaced it is timed
+# (ADR-0011).
+[dependencies]
+ceexp_core = { path = "../../rust/ceexp_core" }
+dashu-int = { version = "0.6.3", default-features = false, features = ["std"] }
+
+# The `Int` of 3.0.1 is a library target of its own, as it was part of `ceexp_core`: the
+# timing loop calls both sides across a crate boundary. Compiled into the loop's own crate,
+# its operations of one or two limbs inlined into the loop and ran 1.3 to 3.5 times faster
+# than as part of `ceexp_core` (`shl`, `from_bytes`, `to_bytes`), a speed it never had.
+[lib]
+name = "int301"
+path = "src/dashu.rs"
+
+# The release profile of the rust/ workspace, so that the engine is timed as it ships.
+[profile.release]
+codegen-units = 1
+lto = "thin"
+
+# Standalone: not a member of the rust/ workspace, and not built by CI.
+[workspace]

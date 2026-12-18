@@ -7,7 +7,8 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 | Path | Role |
 | :--- | :--- |
 | `rust/ceexp_core` | Pure Rust library: no Python dependency, `#![forbid(unsafe_code)]`, one module per kernel family, unit tests against independent oracles. |
-| `rust/ceexp_core/src/bigint.rs` | The only module that names the big-integer library (`dashu-int`). Every other module, the bindings included, uses its type `Int`. |
+| `rust/ceexp_core/src/bigint.rs` | The integer type `Int`, over the crate's own engine in `bigint/` ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md); `dashu-int` up to 3.0.1). Every other module, the bindings included, uses `Int`. |
+| `rust/ceexp_asm` | Limb kernels (release 4.0, [ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)): a safe scalar mirror of each kernel, and versions in assembly or SIMD chosen at run time from the CPU features. It holds all the `unsafe` code of the workspace and has no dependency. |
 | `rust/ceexp_py` | PyO3 bindings, built by maturin into the `ceexp-core` package: Python package `ceexp_core`, native module `ceexp_core._native`, abi3 for CPython ≥ 3.11. |
 | `src/ceexp/_backend.py` | Discovery, contract check and backend selection. |
 | `src/ceexp/<module>.py` | Public API: validates arguments and dispatches to the native kernel or to its own pure-Python code. |
@@ -34,6 +35,12 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
    - No floating-point value ever reaches a result. A float may only size a buffer, as the `primes_up_to` capacity hint does; such code must say so in a comment.
    - Kernels keep no global state that a result depends on. The one global object, the thread pool of version 9, only decides where a batch or a sum runs.
 
+## Diagnostics
+
+`ceexp_core.cpu_features()` (`ceexp_core::cpu_features()` in Rust, added by #291 for release 4.0) returns a `dict`: the architecture of the build (`arch`), the CPU features that `ceexp_asm` detected (`detected`), what the environment variable `CEEXP_ASM_MODE` asks for (`mode`, and `ignored_mode` when its value names no level), the highest level that the CPU and the build have (`max_level`), the level in use (`level`) and the version of each limb kernel (`kernels`). `CEEXP_ASM_MODE` (`auto`, `scalar`, `baseline`, `adx`, `avx2` or `avx512`; read once, at the first kernel call) can only lower the level: a level above what the CPU has gives the highest level it has ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)).
+
+The function is outside the tables below and carries no contract version: `ceexp` never calls it, and no result depends on it, since every version of a limb kernel returns the bits of its scalar mirror. Benchmarks and bug reports read it, after checking that the installed `ceexp-core` has it.
+
 ## Contract Version 1
 
 | Native function (positional only) | Serves | Native domain | Returns |
@@ -44,6 +51,10 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 | `champernowne_digits(n_digits, base)` | `constant.champernowne_digits` | `1 <= n_digits <= 2**40`, `2 <= base <= 256` | `bytes`, one digit value per byte |
 
 `CONTRACT_VERSION`, `MAX_BITS` and `__version__` are module attributes. Any change to these tables, whether a new function or a change of semantics, raises the contract version on both sides in the same pull request.
+
+### Algorithms
+
+- **Primes.** Since 4.0.0, `primes_up_to` and the prime streams of version 8 share one segmented sieve of Eratosthenes on the wheel of 30 (`sieve.rs`), in place of an odd-only sieve: a byte stands for 30 integers, and its bits for the 8 of them prime to 30. Each segment of 32 KiB starts as the pattern of the integers prime to every prime from 7 to 31, copied from three periods computed at compile time, and each prime from 37 to the square root of the end of the segment crosses off its multiples a turn of the wheel at a time: 8 multiples at fixed offsets. The primes up to 31 come from a table. The list is the same, in the same order.
 
 ## Contract Version 2
 
@@ -421,7 +432,7 @@ The root chains and the evaluation loops use `gmpy2.isqrt`, `gmpy2.iroot` and `g
 | `certified_root_chain`, other root orders | — | every size | 1.07 to 1.15 in Model B at 505 to 511.5 bits, but 0.92 in Model A at 510; 0.52 to 0.93 from 1,020 bits on |
 | `isolate_roots`, `_bisect_loop` | `d · k + c`, for a square-free part of degree `d` whose largest coefficient has `c` bits: `k` is the bits of the larger endpoint denominator plus the bisection steps the loop may take (to its width target or its step limit) in `_bisect_loop`, and the larger of 64 and the bits of the endpoint denominators in `isolate_roots` | 2^14 bits | 1.13 to 1.91 at 16,366 to 16,384 bits; 0.89 to 1.56 at 16,398 to 32,768 |
 
-A range covers the root orders 2, 4 and 8 (or 3, 5 and 7) in both models and in bases 2 and 10, and, for the evaluation loops, `refine_root` on `x^d − 2` for `d` = 2, 5 and 12 together with `isolate_roots` on eight roots `k/a`, `k = 1, …, 8`. The kernels take a root whose order is a power of two as repeated square roots, which `dashu-int` computes almost as fast as GMP. Other orders go through Newton's iteration, where GMP's `mpz_root` is faster on all but the shortest chains, so `auto` never forwards them when `gmpy2` is installed.
+A range covers the root orders 2, 4 and 8 (or 3, 5 and 7) in both models and in bases 2 and 10, and, for the evaluation loops, `refine_root` on `x^d − 2` for `d` = 2, 5 and 12 together with `isolate_roots` on eight roots `k/a`, `k = 1, …, 8`. The kernels take a root whose order is a power of two as repeated square roots, which `dashu-int`, the body of `Int` in 3.0, computed almost as fast as GMP. Other orders go through Newton's iteration, where GMP's `mpz_root` is faster on all but the shortest chains, so `auto` never forwards them when `gmpy2` is installed.
 
 ### Speed
 
@@ -669,7 +680,7 @@ Each kernel takes the steps of its Python twin that decide the result:
 - **Decimal arithmetic.** `decimal.rs` holds a decimal as a sign, an integer coefficient and an exponent, and applies the rules of libmpdec that fix each result: rounding a coefficient to `prec` digits in the three modes; the exponent and the sign of zero in sums (including the sticky digit that stands for a far smaller operand, and `−0` under `ROUND_FLOOR`); products; quotients, whose exact results take the ideal exponent; `plus`, `scaleb`, `next_minus` and `next_plus`; comparisons; and Python's `min` and `max`, which keep the first of equal values. The exponent range is that of the contexts `ceexp.zeta` builds (`Emin = MIN_EMIN`, `Emax = MAX_EMAX`).
 - **`ln` and `exp`.** libmpdec rounds both correctly, half to even. The kernels enclose the value with the binary-interval `ln` and `exp` of version 4, round both ends to `prec` digits, and return the result once both ends round alike; otherwise they retry with more bits (Ziv's strategy).
 - **Powers.** As `_int_pow_rational_endpoints`: exact integer powers within a bit budget; binary exponentiation with outward rounding; integer roots `⌊(n · 10^{q·k})^{1/q}⌋` for `q = 2` and for small `q` at moderate precision; otherwise `exp(e · ln n)` at a guarded precision, widened by two units in the last place on each side.
-- **Bernoulli numbers.** The tangent-number recurrence of Brent and Harvey, one column at a time, as `_ensure_bernoulli_even`. The kernel updates the column in place, on 64-bit limbs and in one pass per entry with factors below 2^32, where Python and `gmpy2` build a new integer for every product and sum. The column stays in one table shared by every call, which an Euler–Maclaurin attempt extends 16 indices at a time; then `B_{2k} = (−1)^{k−1} 2k T_k / (4^k (4^k − 1))` in lowest terms.
+- **Bernoulli numbers.** The tangent-number recurrence of Brent and Harvey, `T(j, 1) = (j − 1)!` and `T(j, k) = (j − k) T(j − 1, k) + (j − k + 2) T(j, k − 1)`, one column at a time, as `_ensure_bernoulli_even`. The kernel updates the column in place, on 64-bit limbs and in one pass per entry, where Python and `gmpy2` build a new integer for every product and sum. The column stays in one table shared by every call, which an Euler–Maclaurin attempt extends 16 indices at a time; then `B_{2k} = (−1)^{k−1} 2k T_k / (4^k (4^k − 1))` in lowest terms. Since 4.0.0 the column is kept divided by factorials, `U(j, k) = T(j, k) / (j − k)!`. Dividing the recurrence by `(j − k)!` gives `U(j, 1) = 1` and `U(j, k) = U(j − 1, k) + (j − k + 1)(j − k + 2) U(j, k − 1)`, and `U(j, j)` is `T_j` itself: one product by a word per limb instead of two, and 29% fewer limbs up to `k = 1,800`. The powers of 2 of `4^k (4^k − 1)` leave by a shift and its odd factor `4^k − 1` by a gcd. The tangent numbers, and so the Bernoulli numbers, are the same.
 - **Euler–Maclaurin.** The direct sum `Σ_{k<N} k^{−s}`, where the power of a composite `k` is the product of those of its smallest prime factor and cofactor, the head `N^{1−s}/(s−1) + N^{−s}/2`, and the terms `B_{2j}/(2j)! · s(s+1)⋯(s+2j−2) · N^{−s−2j+1}` until one brackets the remainder, with every interval operation in Python's order and with its case analysis on the signs.
 
 ### Refusals
@@ -828,7 +839,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 Each stream takes the steps of its Python twin that decide the sequence:
 
-- **Primes.** The segmented odd-only sieve of `sieve.rs` (version 1). A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`.
+- **Primes.** The segmented sieve of `sieve.rs` (version 1), on the wheel of 30 since 4.0.0. A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`.
 - **k-almost primes.** A segmented sieve over all integers. For each integer of a segment `[low, high]`, the stream counts the prime powers `p^e ≤ high` with `p ≤ ⌊√high⌋` that divide it and multiplies the primes of those powers. If the product falls short of the integer, the quotient is one more prime, above `√high`. The integer has `Ω(n) = k` when the count, with that prime, equals `k`. A segment spans about `2√low` integers, at least 2^16 and at most 2^22: up to `low` near 2^42, every base prime then divides at least two integers of each segment. Python divides a copy of each integer by its small prime factors instead, and checks whether the cofactor exceeds 1; the stream multiplies, which spares a division per prime factor.
 - **Records.** The walk of `iter_multiplicative_records`: a binary min-heap of exponent vectors `e_0 ≥ e_1 ≥ … ≥ 1` on the smallest allowed primes, ordered by `n`, with the same two children per vector and the same set of values seen. Scores are 64-bit: τ as the product of the `e_i + 1`, τ_r by the closed forms for `r ≤ 2` and otherwise as the coefficient `[x^r] Π (1 + x + … + x^{e_i})`, which is 0 when `r` exceeds `Ω(n)`.
 - **Recurrences.** The running sum of the k-bonacci fast path when every coefficient is 1, and the sum of the products of the coefficients and the window otherwise.
@@ -1004,9 +1015,9 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 ### Algorithms
 
-- **Radicals.** Trial division by the primes below 256, then, for the cofactor, the Miller–Rabin test of version 6 and Pollard's rho with Brent's cycle detection (products in batches of 128, with backtracking), and a square-root test for perfect squares. The radical is the product of the distinct prime factors; `rad_lcm(a, b) = rad(a) · rad(b) / gcd(rad(a), rad(b))`, in 128 bits. Python divides by every odd number up to the square root: for the same `n` the values agree, and the time of the Python loop grows with the square root of the largest prime factor.
-- **Power residues.** Square and multiply, with a 64-bit product for moduli below 2^32 and a 128-bit product above.
-- **Digits in a base.** Up to `2^64 − 1`, the number of digits, then the digits from the right, with the bases 2, 8, 10 and 16 compiled apart. Past 64 bits, the radix conversion of `dashu-int`, which divides and conquers: a 4,096-bit integer in base 2 took 12.0 µs, against 3.38 ms for the Python loop, which divides the whole number once per digit.
+- **Radicals.** Trial division by the primes below 256, then, for the cofactor, the Miller–Rabin test of version 6 and Pollard's rho with Brent's cycle detection (products in batches of 128, with backtracking), and a square-root test for perfect squares. The radical is the product of the distinct prime factors; `rad_lcm(a, b) = rad(a) · rad(b) / gcd(rad(a), rad(b))`, in 128 bits. Python divides by every odd number up to the square root: for the same `n` the values agree, and the time of the Python loop grows with the square root of the largest prime factor. Since 4.0.0, a dense batch of `rad_batch` takes a segmented sieve of the span from its least to its greatest value instead (at least 64 values, a span of at most 8 numbers per value, and a square root of the greatest value at most 512 times the length and at most `2^24`: `RAD_SIEVE_MIN`, `RAD_SIEVE_SPREAD`, `RAD_SIEVE_ROOT` and `RAD_SIEVE_ROOT_MAX` in `operators.rs`). Each odd prime up to the square root of the greatest value multiplies the radicals of its multiples and divides their odd parts exactly once per power of it that divides them, through its inverse modulo `2^64`. What is left of an odd part is 1 or its one prime factor above that square root. The radicals are the same on either path.
+- **Power residues.** Square and multiply, with a 64-bit product for moduli below 2^32 and a 128-bit product above. Since 4.0.0, a modulus below `2^16` (`POW_SMALL_END` in `operators.rs`) takes square and multiply with Lemire's remainder, two products by `⌈2^64/n⌉` instead of a division. Above, an odd modulus takes Montgomery products, and an even one, `n = 2^v m` with `m` odd, is split by the Chinese remainder theorem: modulo `2^v` the power is 0 for an even base and 1 for an odd one, and modulo `m` it takes Montgomery products. The moduli 2 and 3 return `base mod n` (Fermat's little theorem). The residues are the same on every path.
+- **Digits in a base.** Up to `2^64 − 1`, the number of digits, then the digits from the right, with the bases 2, 8, 10 and 16 compiled apart. Past 64 bits, the radix conversion of `Int` (that of `dashu-int` in 3.0, that of the engine since #302 and #303): a 4,096-bit integer in base 2 took 12.0 µs in 3.0, against 3.38 ms for the Python loop, which divides the whole number once per digit.
 - **Zero-padded concatenations.** The loop of `pad_func` and `cross_pad`, with its reads in the same order: a term, then the check of `max_terms`, then the zeros before the term, then the cut at `max_digits`, within the zeros or within the digits of the term. `pad_linear` computes `start_zeros + (j − 2) · step` with checked arithmetic.
 - **Staircase.** The number of digits of each term in the base.
 - **Radical embedding.** The prime factors, as for `rad`, then the primes up to the largest of them, or the first `min_primes` primes, from the segmented sieve of version 1, with segments sized by Rosser's bound `p_k < k (ln k + ln ln k)` (for `k ≥ 6`).
@@ -1052,7 +1063,7 @@ There is no `gmpy2` threshold: the analyzers do not use `gmpy2`, so `auto` forwa
 
 ### Threads
 
-The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then forms its three products in parallel; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread.
+The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then joins them in parallel: its three products, or, when they share their transforms (Algorithms below), the work of the three primes of the transform; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread.
 
 The two constants come from one-off timings of the kernel alone (best of seven batches of about 0.1 s) on 1,000 to 100,000 small terms and on 2,000 and 10,000 terms near 2^63. On one thread, leaves of 4 to 128 pairs took from 0.194 ms (8 pairs) to 0.260 ms (128 pairs) on 1,000 small terms, and 4.50 ms (8 pairs) against 4.82 ms (32 pairs) on 10,000; near 2^63 the leaf size changed the time by less than 5 %. On 8 threads, splitting from 256 pairs took 1.65 to 1.68 ms on 2,000 terms near 2^63, against 2.03 to 2.07 ms from 1,024 pairs and 3.3 ms from 4,096 (with leaves of 32 pairs), and 0.288 to 0.289 ms on 2,000 small terms, against 0.337 to 0.342 ms from 1,024 pairs; on 10,000 and 100,000 terms the split changed nothing beyond the noise of the timings, which varied by up to 9 % between two runs of the same settings. Splitting from 128 pairs took about 8 % less time on 1,000 small terms (0.167 to 0.168 against 0.180 to 0.182 ms) and gained nothing elsewhere, while each split costs a few microseconds on one thread: from 256 pairs, one thread took at most 6 % longer than from 1,024 (0.206 against 0.194 ms on 1,000 small terms).
 
@@ -1126,8 +1137,8 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 ### Algorithms
 
-- **Power residues.** Those of version 9 (`power_residue_batch`): square and multiply, with a 64-bit product below 2^32 and a 128-bit product above.
-- **Exact sum.** A product tree over `Int`: leaves of up to 8 pairs summed one after the other (`num ← num · n + den · r`, `den ← den · n`), and joins `(n1 · d2 + n2 · d1, d1 · d2)`. The products of `dashu-int` use schoolbook, Karatsuba, Toom-3 and Toom-4 multiplication and, past 4,000 words on 64-bit targets, a number-theoretic transform; CPython multiplies with Karatsuba at most.
+- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of `ceexp_asm`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers; with AVX-512 IFMA, 8 moduli below 2^52, Montgomery with `R = 2^52`.
+- **Exact sum.** A product tree over `Int`: leaves of up to 8 pairs summed one after the other (`num ← num · n + den · r`, `den ← den · n`), on machine words with no allocation from 4.0 (#306), and joins `(n1 · d2 + n2 · d1, d1 · d2)`. The products of `Int` use schoolbook, Karatsuba and Toom-3 multiplication and, from about 3,900 limbs in all, a number-theoretic transform modulo three primes (#297 to #299; in 3.0, those of `dashu-int`, with Toom-4 and a transform past 4,000 words); CPython multiplies with Karatsuba at most. From 4.0 (#306), a join whose longest operand is less than twice as long as its shortest, and whose product of the two would go by the transform, shares the transforms of its products: per prime, those of `n1`, `d1`, `n2` and `d2`, two products and a sum at each point, and two inverse transforms, where three products take nine transforms.
 - **Radicals.** Those of version 9 (`rad_batch`): trial division by the primes below 256, then Miller–Rabin and Pollard's rho with Brent's cycle detection for the cofactor. Python divides by every odd number up to the square root, so the gain grows with the size of the terms.
 
 ### Refusals
@@ -1221,6 +1232,131 @@ With `ceexp-core`, every call is faster than under `v2.5.0` with the same arithm
 | `detect_patterns(list(range(1, 200_001)))` | 39.2 | 37.0 | 40.3 |
 
 Without `ceexp-core`, no call of 3.0 peaks higher than under `v2.5.0`: after the imports, 3.0 holds 20.3 MiB and `v2.5.0` 23.0 MiB. `ceexp-core` adds 0.9 MiB to the imports. Compared with `v2.5.0`, the peak with `ceexp-core` falls by 12 to 17 MiB in the concatenation, the zero padding and the thermometer, and by 5 MiB in the semiprimes. It rises by 4.7 MiB in the certified expansions and the records of τ_2, and by 0.5 to 1.8 MiB in five other calls; it falls in the remaining five. Between two runs of the benchmark, the peak after the imports moved by up to 1.6 MiB, so smaller differences are noise.
+
+## Release 4.0 Against `v3.0.1`
+
+Release 4.0 keeps the public API and the results of 3.0.1 and replaces what runs under the kernels: the crate's own integer engine in place of `dashu-int` ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md)), limb kernels in assembly and SIMD chosen at run time ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)), and thresholds calibrated by #309. The figures come from `benchmarks/bench_release.py --baseline v3.0.1`, with `--baseline-native` and `--current-native` naming the `ceexp-core` of each release, `benchmarks/bench_v4_telemetry.py` and `benchmarks/engine_bench`, on an Intel Core i5-10300H with Python 3.12.3 and `gmpy2` 2.3.2, on a quiet machine.
+
+### Speed and Memory
+
+`bench_release.py` times the 16 calls of the section on release 3.0, each in a fresh process, under eight configurations: 3.0.1 and 4.0, each on pure Python, with `gmpy2`, with its own `ceexp-core`, and with both. Each cell is the median of 15 processes (`benchmarks/results/release_4.0.0_vs_3.0.1.md`). Under all eight configurations each call returned the same SHA-256 digest of its result. Without `ceexp-core` both releases run the same Python code, and their ratios, from 0.98 to 1.03, measure the noise of the method.
+
+**Time of the call.**
+
+| Call | 3.0.1 with `ceexp-core` | 4.0 with `ceexp-core` | Speed-up | 3.0.1 with both | 4.0 with both | Speed-up |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `copeland_erdos_digits(2_000_000)` | 9.06 ms | 5.34 ms | 1.70× | 9.02 ms | 5.35 ms | 1.69× |
+| `certify_decimal_maps(copeland_erdos_digits(100_000))` | 252 ms | 171 ms | 1.48× | 210 ms | 202 ms | 1.04× |
+| `compute.pi.digits(100_000)` | 107 ms | 48.1 ms | 2.22× | 106 ms | 49.7 ms | 2.13× |
+| `compute.ln(3).digits(3_000)` | 94.4 ms | 48.1 ms | 1.96× | 93.8 ms | 48.1 ms | 1.95× |
+| `zeta_interval(3, digits=1_000)` | 65.4 ms | 30.6 ms | 2.14× | 65.9 ms | 30.7 ms | 2.14× |
+| `certify_algebraic([-2, 0, 0, 1], target_terms=3_000)` | 441 ms | 223 ms | 1.98× | 489 ms | 478 ms | 1.03× |
+| `iter_primes(limit=10**7)` | 52.2 ms | 43.6 ms | 1.20× | 53.0 ms | 47.1 ms | 1.12× |
+| `iter_semiprimes(limit=2 * 10**6)` | 42.7 ms | 40.8 ms | 1.05× | 42.3 ms | 43.8 ms | 0.97× |
+| `iter_tau_r_records(2, limit=10**800)` | 46.2 ms | 42.6 ms | 1.08× | 45.0 ms | 43.0 ms | 1.05× |
+| `iter_z_inv_b_primes(10, limit=5 * 10**6)` | 28.9 ms | 23.8 ms | 1.22× | 28.3 ms | 23.4 ms | 1.21× |
+| `rad_sequence(range(1, 300_001))` | 52.8 ms | 22.7 ms | 2.32× | 52.8 ms | 23.6 ms | 2.23× |
+| `concat_digits(range(1, 300_001))` | 8.15 ms | 8.17 ms | 1.00× | 8.09 ms | 8.24 ms | 0.98× |
+| `pad_const(range(1, 300_001))` | 8.46 ms | 8.41 ms | 1.01× | 8.48 ms | 8.43 ms | 1.01× |
+| `radical_embed_digits(n)` for n = 2 … 5,000 | 19.1 ms | 15.0 ms | 1.27× | 18.7 ms | 14.3 ms | 1.31× |
+| `analyze_modular_thermometer(range(1, 200_001), base=10)` | 119 ms | 45.6 ms | 2.61× | 113 ms | 43.7 ms | 2.59× |
+| `detect_patterns(list(range(1, 200_001)))` | 38.0 ms | 23.8 ms | 1.60× | 37.9 ms | 23.7 ms | 1.60× |
+
+With `ceexp-core` alone, 4.0 is faster on 14 of the 16 calls and level on the two whose time goes to Python, `concat_digits` and `pad_const`. With `gmpy2` too, `certify_decimal_maps` and `certify_algebraic` spend their time in the `gmpy2` paths of Python, which did not change. `iter_semiprimes` and `concat_digits` came out at 0.97× and 0.98× with both; run again with 41 processes per cell, they gave 1.05× and 1.00× with both and 1.02× and 0.99× with `ceexp-core` alone, within the noise.
+
+**Peak memory.** The resident set at its peak, in MiB, with `ceexp-core`; the imports alone take 20.8 MiB under both releases.
+
+| Call | 3.0.1 with `ceexp-core` (MiB) | 4.0 with `ceexp-core` (MiB) | Change (MiB) |
+| :--- | ---: | ---: | ---: |
+| `copeland_erdos_digits(2_000_000)` | 24.9 | 25.0 | +0.1 |
+| `certify_decimal_maps(copeland_erdos_digits(100_000))` | 30.2 | 32.2 | +2.0 |
+| `compute.pi.digits(100_000)` | 23.8 | 25.4 | +1.6 |
+| `compute.ln(3).digits(3_000)` | 21.7 | 21.6 | 0.0 |
+| `zeta_interval(3, digits=1_000)` | 23.8 | 23.5 | -0.4 |
+| `certify_algebraic([-2, 0, 0, 1], target_terms=3_000)` | 21.9 | 22.1 | +0.1 |
+| `iter_primes(limit=10**7)` | 47.9 | 48.0 | +0.2 |
+| `iter_semiprimes(limit=2 * 10**6)` | 38.3 | 38.3 | 0.0 |
+| `iter_tau_r_records(2, limit=10**800)` | 37.3 | 36.0 | -1.3 |
+| `iter_z_inv_b_primes(10, limit=5 * 10**6)` | 35.9 | 35.9 | +0.1 |
+| `rad_sequence(range(1, 300_001))` | 35.1 | 34.0 | -1.1 |
+| `concat_digits(range(1, 300_001))` | 25.2 | 25.1 | -0.1 |
+| `pad_const(range(1, 300_001))` | 25.4 | 25.3 | -0.1 |
+| `radical_embed_digits(n)` for n = 2 … 5,000 | 22.6 | 22.6 | +0.1 |
+| `analyze_modular_thermometer(range(1, 200_001), base=10)` | 56.4 | 44.3 | -12.1 |
+| `detect_patterns(list(range(1, 200_001)))` | 39.9 | 38.9 | -1.0 |
+
+The two calls that grow, `certify_decimal_maps` and `compute.pi`, multiply operands large enough for the number-theoretic transforms, whose scratch takes nine limbs per point (#299): 2.0 and 1.6 MiB more, for 1.48× and 2.22× less time. `analyze_modular_thermometer` takes 12.1 MiB less, since #306 raises its powers by batches.
+
+**Kernel time.** `bench_v4_telemetry.py` times each kernel apart from its public call (`benchmarks/results/telemetry_v4.0.0.md`, against `telemetry_v3.0.1.md`):
+
+| Kernel | 3.0.1 | 4.0 | Speed-up |
+| :--- | ---: | ---: | ---: |
+| `zeta_interval` | 948 ms | 402 ms | 2.36× |
+| `rad_window` | 538 ms | 7.8 ms | 69.0× |
+| `modular_thermometer` | 327 ms | 73.6 ms | 4.44× |
+| `primes_up_to` | 148 ms | 35.1 ms | 4.21× |
+| `pi_interval` | 431 ms | 131 ms | 3.28× |
+| `certify_cf_ce100k` | 76.1 ms | 34.6 ms | 2.20× |
+| `power_residue_window` | 78.4 ms | 4.0 ms | 19.6× |
+
+Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to`, `certify_cf_ce100k` and `power_residue_window` most of the public call now goes to turning the results into Python objects.
+
+**Engine against `dashu-int`.** In `benchmarks/engine_bench` (`benchmarks/results/engine_bench_v4.0.0.md`) the engine is not slower than `dashu-int` in any cell. In the whole run one cell, `from_limbs` at 16,384 limbs, a copy of the limbs, came out at a median ratio just below 1; three runs of that operation alone gave 1.00 to 1.01.
+
+### Thresholds of the Engine and Their Calibration (#309)
+
+The integer engine changes method at measured sizes: Karatsuba's method for products and
+squares, Toom-Cook in three parts, number-theoretic transforms, Burnikel and Ziegler's
+division, exact division by halves, the half-gcd and the gcd that uses it. A batch of
+`rad_batch` takes the sieve from a length and up to a spread of its values. Each of these
+thresholds can be overridden when `ceexp_core` is compiled, by a variable
+`CEEXP_TUNE_<NAME>` (`rust/ceexp_core/src/tune.rs`), within bounds that its tests cover; a
+value outside them stops the build. No build of the distributed packages sets one. The
+thresholds change the time, never a result: the unit tests of `ceexp_core`, whose sizes
+follow the thresholds, pass at the lowest value of each bound, with the ordered pairs as
+close as they may be, with the two thresholds of the gcd in either order, and with every
+threshold at its highest. Toom-3 stays above Karatsuba, a check at compile time. The test
+of the paths of the gcd counts them only with the distributed thresholds: its draws sit
+around the thresholds, and at a gcd threshold of 24 limbs they reach no long division in
+the half-gcd, though every gcd they draw comes out right.
+
+| Variable | Default | Bounds | Method from that size on |
+| :--- | ---: | :--- | :--- |
+| `CEEXP_TUNE_KARATSUBA_MUL` | 32 (24 on aarch64) | 8 to 512 limbs | Karatsuba's product |
+| `CEEXP_TUNE_KARATSUBA_SQR` | 48 | 8 to 512 limbs | Karatsuba's square |
+| `CEEXP_TUNE_TOOM3_MUL` | 128 | 16 to 1,024 limbs, above Karatsuba's | Toom-3 product |
+| `CEEXP_TUNE_TOOM3_SQR` | 160 | 16 to 1,024 limbs, above Karatsuba's | Toom-3 square |
+| `CEEXP_TUNE_DIV_DC` | 48 | 8 to 2,048 limbs | Burnikel and Ziegler's division |
+| `CEEXP_TUNE_BDIV_DC` | 320 | 16 to 8,192 limbs | exact division by halves |
+| `CEEXP_TUNE_HGCD` | 120 | 12 to 8,192 limbs | half-gcd by halves |
+| `CEEXP_TUNE_GCD_DC` | 400 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
+| `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 8 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread |
+
+`CEEXP_TUNE_NTT_MODE` serves the calibration of the tables of the transforms: 0, the
+default, chooses by the tables; 1 never multiplies by transforms; 2 always does from 4,096
+points on.
+
+`benchmarks/calibrate_thresholds.py` builds the example `calibrate` of `ceexp_core` once per
+candidate value of a threshold, with the values already chosen for those before it, and
+runs the builds in alternation, in a new random order each round; each cell is the best of
+the rounds. Every build must give the same fingerprints of the results. A candidate's score
+is the geometric mean, over the sizes the threshold affects, of its time divided by that of
+the current value; the lowest wins unless it is within 1 % of the current value. The
+transforms are timed against Toom-3 in each band of points, with one thread for the
+sequential table and all of them for the threaded one. `RAD_SIEVE_SPREAD` also bounds the
+memory of the sieve, whose table takes 8 bytes per number of the span: the script reports
+its scores and keeps it.
+
+Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.md`): the
+eight thresholds of the products, divisions and gcds keep the values they had, each within
+1 % of its best candidate; `RAD_SIEVE_MIN` goes from 64 to 4 (batches of 4 to 48 values take
+0.07 to 0.68 of the time); the crossings of the transforms move by 1 to 11 %
+(`SEQUENTIAL_FROM` and `THREADED_FROM` in `bigint/ntt.rs`). On aarch64 (the CI job
+`calibrate (aarch64)` on a Neoverse V3 of GitHub's ARM runners,
+`benchmarks/results/calibration_aarch64.md`): `KARATSUBA_MUL` goes to 24 and `GCD_DC` to 800,
+`RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes
+these values from `cfg!(target_arch = "aarch64")`.
 
 ## Acceptance of a Port
 

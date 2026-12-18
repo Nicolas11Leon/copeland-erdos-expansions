@@ -55,6 +55,43 @@ where
     xs.iter().map(|&x| f(x)).collect()
 }
 
+/// Calls `f(k, chunk)` on the `k`-th chunk of `chunk` elements of `out` (the last one may
+/// be shorter), on the thread pool when `out` holds at least [`PARALLEL_MIN`] elements,
+/// more than one chunk, and the `parallel` feature is on. `f` must fill each chunk from
+/// its index alone, so that the values do not depend on the thread.
+pub(crate) fn fill_chunks<T, F>(out: &mut [T], chunk: usize, f: F)
+where
+    T: Send,
+    F: Fn(usize, &mut [T]) + Sync + Send,
+{
+    let chunk = chunk.max(1);
+    #[cfg(feature = "parallel")]
+    if out.len() >= PARALLEL_MIN && out.len() > chunk {
+        if let Some(pool) = pool() {
+            use rayon::prelude::*;
+            pool.install(|| {
+                out.par_chunks_mut(chunk)
+                    .enumerate()
+                    .for_each(|(k, part)| f(k, part))
+            });
+            return;
+        }
+    }
+    for (k, part) in out.chunks_mut(chunk).enumerate() {
+        f(k, part);
+    }
+}
+
+/// The number of threads that [`join`] can run on: those of the pool when the `parallel`
+/// feature is on and the pool is usable, and 1 otherwise. The first call builds the pool.
+pub(crate) fn width() -> usize {
+    #[cfg(feature = "parallel")]
+    if let Some(pool) = pool() {
+        return pool.current_num_threads();
+    }
+    1
+}
+
 /// Runs `a` and `b` and returns both values: on two threads of the pool when the
 /// `parallel` feature is on and the pool is usable, one after the other on the calling
 /// thread otherwise. Nested calls from the pool's own threads stay on the pool.
@@ -96,6 +133,19 @@ mod tests {
             }
         });
         assert_eq!(failed, Err(KernelError::InvalidArgument("x")));
+    }
+
+    #[test]
+    fn chunks_are_filled_from_their_index_on_any_thread() {
+        for len in [0, 1, 7, PARALLEL_MIN, 5 * PARALLEL_MIN + 3] {
+            let mut out = vec![0usize; len];
+            fill_chunks(&mut out, 100, |k, part| {
+                for (i, x) in part.iter_mut().enumerate() {
+                    *x = 100 * k + i;
+                }
+            });
+            assert_eq!(out, (0..len).collect::<Vec<_>>());
+        }
     }
 
     #[test]

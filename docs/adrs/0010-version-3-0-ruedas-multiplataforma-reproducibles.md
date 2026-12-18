@@ -1,6 +1,6 @@
 # ADR-0010: Release 3.0 Ships `ceexp-core` as Reproducible Wheels for Linux, macOS and Windows
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 - **Issues:** #264 (R5.3), epic #240; publishes the kernels of [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) through the trusted delivery of [ADR-0003](0003-puertas-de-calidad-ci-cd-y-oraculos-exactos.md)
 

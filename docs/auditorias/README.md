@@ -1,5 +1,7 @@
 # Continuidad de auditorías de ceexp
 
+**Campaña de rigor del motor v4.0 (A5.1, #308)** · 17 de diciembre de 2026 · rama `feat/v4-a5-1`, motor de `b5a11e4`. Miri, AddressSanitizer en cada nivel, más de 10^7 entradas de fuzzing con páginas de guarda para los núcleos asm y compuerta de fronteras con cuatro backends. [Informe y resultados](2026-12-17-b5a11e4-campana-de-rigor-v4.md).
+
 **Auditoría conjunta más reciente** · 6 de diciembre de 2026 · QA `4e5cc6a`, Papers 8, 9, 10 y Física 1 en sus ramas. Incluye once dictámenes, pruebas de frontera, estado de los PDFs y reproducción del rendimiento. [Informe completo y controles](2026-12-06-4e5cc6a-todos-los-papers.md).
 
 **Corte anterior de los Papers 6 y 7** · 5 de diciembre de 2026 · QA integrada `f872f11` y QA final verificada `4b06791` (1.6.0.dev0), Paper 6 `bf97c62`, Paper 7 `83a341b`. [Informe, calificaciones y feedback](2026-12-05-f872f11-papers-6-7.md) · [Cuaderno reproducible](2026-12-05-f872f11-controles.md).

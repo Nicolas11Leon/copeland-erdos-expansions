@@ -1,6 +1,7 @@
 //! Exact kernels of `ceexp`, the certified Copeland–Erdős expansions library.
 //!
-//! This crate is pure Rust: it has no Python dependency and no `unsafe` code. Python
+//! This crate is pure Rust: it has no Python dependency and no `unsafe` code; the limb
+//! kernels in assembly live in the internal crate `ceexp_asm` (ADR-0012). Python
 //! reaches it through the `ceexp_py` bindings (module `ceexp_core._native`), which
 //! `ceexp._backend` loads when the optional `ceexp-core` package is installed.
 //!
@@ -30,6 +31,7 @@ mod series_oracle;
 pub mod sieve;
 pub mod threads;
 pub mod transcendentals;
+mod tune;
 pub mod zeta;
 
 use core::fmt;
@@ -63,3 +65,14 @@ impl fmt::Display for KernelError {
 }
 
 impl std::error::Error for KernelError {}
+
+/// The limb kernels in use: the CPU features that `ceexp_asm` detected, the level that
+/// `CEEXP_ASM_MODE` allows, and the version of each kernel ([ADR-0012]).
+///
+/// A diagnostic for telemetry and bug reports. No result of this crate depends on it:
+/// every version of a kernel returns the bits of its scalar mirror.
+///
+/// [ADR-0012]: https://github.com/Nicolas11Leon/copeland-erdos-expansions/blob/main/docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md
+pub fn cpu_features() -> ceexp_asm::Report {
+    ceexp_asm::report()
+}

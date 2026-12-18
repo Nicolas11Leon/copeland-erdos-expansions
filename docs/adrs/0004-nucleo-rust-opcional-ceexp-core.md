@@ -1,6 +1,6 @@
 # ADR-0004: Optional Rust Kernels in a Separate `ceexp-core` Distribution
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Issues:** #239, #253 (epic #240, release 3.0.0, which the issues call `v4.0.0`; see [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md))
 

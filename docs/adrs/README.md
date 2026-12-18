@@ -7,10 +7,13 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0001](0001-gitflow-qa-main-y-discovery-prs.md) | Gitflow (`feat/* -> qa -> main`), Discovery-Driven PRs, and Research-to-Code Traceability | Accepted | 2026-12-03 |
 | [ADR-0002](0002-arquitectura-modular-stdlib-y-aceleracion-gmp.md) | Zero-Dependency Standard-Library Core with Optional GMP (`gmpy2`) Acceleration | Accepted | 2026-12-03 |
 | [ADR-0003](0003-puertas-de-calidad-ci-cd-y-oraculos-exactos.md) | Three-Level Quality Gates, Exact Mathematical Oracles, and Trusted CD | Accepted | 2026-12-03 |
-| [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) | Optional Rust Kernels in a Separate `ceexp-core` Distribution | Proposed | 2026-12-11 |
-| [ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md) | Big-Integer Arithmetic in `ceexp_core`: `dashu-int` Behind One Internal Module | Accepted | 2026-12-11 |
-| [ADR-0006](0006-reales-perezosos-en-python-sobre-nucleos-nativos.md) | Lazy Reals Keep Their Python Orchestration over the Native Interval Kernels | Proposed | 2026-12-12 |
-| [ADR-0007](0007-generadores-python-sobre-streams-nativos.md) | Generators Keep Their Python Generator Functions over Native Streams | Proposed | 2026-12-13 |
-| [ADR-0008](0008-operadores-con-ventanas-nativas-y-rayon-opcional.md) | Operators Read Lists, Tuples and Ranges Ahead in Native Windows, with Optional Rayon Threads | Proposed | 2026-12-14 |
-| [ADR-0009](0009-rigor-nativo-propiedades-fuzzing-y-validacion-cruzada.md) | Native Kernels Checked by Properties, Differential Fuzzing and Cross-Validated Verifiers in CI | Proposed | 2026-12-14 |
-| [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md) | Release 3.0 Ships `ceexp-core` as Reproducible Wheels for Linux, macOS and Windows | Proposed | 2026-12-14 |
+| [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) | Optional Rust Kernels in a Separate `ceexp-core` Distribution | Accepted | 2026-12-11 |
+| [ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md) | Big-Integer Arithmetic in `ceexp_core`: `dashu-int` Behind One Internal Module | Accepted; choice of `dashu-int` superseded by ADR-0011 (#303) | 2026-12-11 |
+| [ADR-0006](0006-reales-perezosos-en-python-sobre-nucleos-nativos.md) | Lazy Reals Keep Their Python Orchestration over the Native Interval Kernels | Accepted | 2026-12-12 |
+| [ADR-0007](0007-generadores-python-sobre-streams-nativos.md) | Generators Keep Their Python Generator Functions over Native Streams | Accepted | 2026-12-13 |
+| [ADR-0008](0008-operadores-con-ventanas-nativas-y-rayon-opcional.md) | Operators Read Lists, Tuples and Ranges Ahead in Native Windows, with Optional Rayon Threads | Accepted | 2026-12-14 |
+| [ADR-0009](0009-rigor-nativo-propiedades-fuzzing-y-validacion-cruzada.md) | Native Kernels Checked by Properties, Differential Fuzzing and Cross-Validated Verifiers in CI | Accepted | 2026-12-14 |
+| [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md) | Release 3.0 Ships `ceexp-core` as Reproducible Wheels for Linux, macOS and Windows | Accepted | 2026-12-14 |
+| [ADR-0011](0011-motor-bigint-propio-cero-dependencias.md) | An In-House Big-Integer Engine Replaces `dashu-int` Behind `ceexp_core::bigint` | Accepted | 2026-12-15 |
+| [ADR-0012](0012-crate-ceexp-asm-dispatch-runtime.md) | Assembly and SIMD Kernels Live in an Internal `ceexp_asm` Crate, Chosen at Run Time | Accepted | 2026-12-15 |
+| [ADR-0013](0013-version-4-0-motor-propio-y-ensamblador.md) | Release 4.0 Ships the In-House Integer Engine and the Assembly Kernels | Accepted | 2026-12-18 |

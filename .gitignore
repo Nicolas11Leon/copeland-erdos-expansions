@@ -36,8 +36,12 @@ docs/auditorias/2026-12-10-1b00720-superauditoria-qa.md
 
 # Rust build output
 rust/target/
+benchmarks/engine_bench/target/
 rust/ceexp_py/python/ceexp_core/*.so
 rust/ceexp_py/python/ceexp_core/*.pyd
 
 # Standalone big-integer benchmark (ADR-0005)
 benchmarks/rust_bigint/target/
+
+# Logs that Pin writes when Intel SDE fails to start a program (scripts/sde_run.sh)
+pinos.log.*

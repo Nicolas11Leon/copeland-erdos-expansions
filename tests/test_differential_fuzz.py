@@ -10,10 +10,10 @@ the length at which batches go to the thread pool and the ends of the streams. T
 in the elements that the kernels refuse (zero, negative numbers, integers past 64 bits,
 bools, floats, strings, ``None``) and every kind of input the dispatch tells apart
 (list, tuple, list subclass, range and iterator). Each example runs under
-``force_backend("rust")`` and under ``force_stdlib()``, which must agree exactly: the
-same items with the same types all the way down, floats bit for bit, every field and
-property of the reports, and, when a call raises, the same items before the same
-exception with the same message.
+``force_backend("rust")``, under ``force_stdlib()`` and, when gmpy2 is installed, under
+``force_backend("gmpy2")``, which must all agree exactly: the same items with the same
+types all the way down, floats bit for bit, every field and property of the reports,
+and, when a call raises, the same items before the same exception with the same message.
 
 The kernels of the other modules have Hypothesis properties in ``test_native_*.py``,
 and the kernels themselves property tests against independent oracles in
@@ -233,12 +233,16 @@ if HAS_HYPOTHESIS:
 @unittest.skipUnless(HAS_HYPOTHESIS, "hypothesis is not installed")
 class TestDifferentialFuzz(unittest.TestCase):
     def assert_agree(self, run: Callable[[], Any]) -> None:
-        """``run()`` gives the same outcome on the Rust backend and on the reference."""
+        """``run()`` gives the same outcome on the Rust backend and on the reference, and on
+        gmpy2 when it is installed."""
         with _backend.force_backend("rust"):
             fast = _outcome(run)
         with _backend.force_stdlib():
             reference = _outcome(run)
         self.assertEqual(fast, reference)
+        if "gmpy2" in _backend.available_backends():
+            with _backend.force_backend("gmpy2"):
+                self.assertEqual(_outcome(run), reference)
 
     if HAS_HYPOTHESIS:
         # Operators (contract version 9).

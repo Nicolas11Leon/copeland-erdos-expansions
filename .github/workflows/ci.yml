@@ -77,7 +77,7 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test -p ceexp_core --release --locked
+          cargo test -p ceexp_asm -p ceexp_core --release --locked
       - name: Build and install ceexp-core, gmpy2 and hypothesis
         run: pip install ./rust/ceexp_py gmpy2 hypothesis
       - name: Full suite on the rust backend
@@ -146,7 +146,10 @@ jobs:
           rustup default 1.100.0
       - name: Rust unit tests and properties
         working-directory: rust
-        run: cargo test -p ceexp_core --release --locked
+        run: cargo test -p ceexp_asm -p ceexp_core --release --locked
+      - name: Time the limb kernels at each level against the scalar mirror
+        working-directory: rust
+        run: cargo run -q -p ceexp_asm --release --locked --example limb_bench
       - name: Date the wheels with the last commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Build the ceexp-core wheel
@@ -190,7 +193,8 @@ jobs:
 
   wasm:
     # The configuration of targets without threads (#264, ADR-0010): ceexp_core without its
-    # default feature parallel. Its tests run on Linux; then it is built and linted for
+    # default features parallel and asm, so ceexp_asm compiles only its scalar mirror
+    # (ADR-0012). Its tests run on Linux; then it is built and linted for
     # wasm32-unknown-unknown. Nothing runs the WebAssembly build, and no wheel is made for it.
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -200,14 +204,141 @@ jobs:
         run: |
           rustup toolchain install 1.100.0 --profile minimal --component clippy --target wasm32-unknown-unknown
           rustup default 1.100.0
-      - name: Rust tests without the parallel feature
+      - name: Rust tests without the features parallel and asm
         working-directory: rust
-        run: cargo test -p ceexp_core --release --locked --no-default-features
+        run: cargo test -p ceexp_asm -p ceexp_core --release --locked --no-default-features
       - name: Build and lints for wasm32-unknown-unknown
         working-directory: rust
         run: |
-          cargo build -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
-          cargo clippy -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
+          cargo build -p ceexp_asm -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
+          cargo clippy -p ceexp_asm -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
+
+  asm-levels:
+    # Limb kernels of ceexp_asm (#292, ADR-0012). The tests of ceexp_asm and ceexp_core run
+    # at each level that CEEXP_ASM_MODE allows on the runner, then on x86_64 CPUs emulated
+    # by QEMU without the extensions: qemu64 (no BMI2, ADX or AVX2), Haswell (BMI2 and AVX2
+    # but no ADX), Broadwell (ADX), Broadwell without FMA (AVX2 alone, which the level avx2
+    # does not take) and Skylake-Client (the client cores up to Comet Lake, AVX2 without
+    # AVX-512; #308). Any SIGILL, any version of a kernel that differs from the scalar mirror
+    # (tests/parity.rs), or an emulated CPU that gets another level than its features call
+    # for (cpu_report --expect), fails the job. A level that the runner lacks runs the
+    # highest level it has; cpu_report prints the level of each run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Tests at each level of CEEXP_ASM_MODE
+        working-directory: rust
+        run: |
+          for mode in scalar baseline adx avx2 avx512 auto; do
+            echo "=== CEEXP_ASM_MODE=$mode"
+            CEEXP_ASM_MODE=$mode cargo run -q -p ceexp_asm --release --locked --example cpu_report
+            CEEXP_ASM_MODE=$mode cargo test -p ceexp_asm -p ceexp_core --release --locked
+          done
+      - name: Parity of every level with the scalar mirror, 100,000 cases per property
+        working-directory: rust
+        run: PROPTEST_CASES=100000 cargo test -p ceexp_asm --release --locked --test parity
+      - name: Install QEMU user-mode emulation and the musl target
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user
+          rustup target add x86_64-unknown-linux-musl
+      - name: Tests on CPUs emulated by QEMU
+        working-directory: rust
+        # The glibc of the runner comes from Ubuntu's amd64v3 archive and executes
+        # x86-64-v3 instructions, which qemu64 lacks. The emulated binaries link musl
+        # statically instead, built for the x86-64 baseline, so the only instructions past
+        # it are those of the kernels that the dispatch chooses.
+        # Each CPU comes with the level that the dispatch must choose on it, after the colon.
+        run: |
+          for spec in qemu64:baseline Haswell-noTSX:baseline Broadwell-noTSX:avx2 \
+              Broadwell-noTSX,fma=off:adx Skylake-Client-noTSX-IBRS:avx2; do
+            cpu=${spec%:*}
+            echo "=== qemu-x86_64 -cpu $cpu"
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="qemu-x86_64 -cpu $cpu"
+            cargo run -q -p ceexp_asm --release --locked --target x86_64-unknown-linux-musl \
+              --example cpu_report -- --expect "${spec##*:}"
+            cargo test -p ceexp_asm -p ceexp_core --release --locked --target x86_64-unknown-linux-musl
+          done
+
+  sde:
+    # The AVX-512 IFMA versions of ceexp_asm (ADR-0012), which no runner is sure to have,
+    # run on Intel's Software Development Emulator: an Ice Lake server and a Sapphire
+    # Rapids, on which the dispatch must choose the level avx512. The download is checked against the SHA-512 that
+    # Intel publishes for the package. scripts/sde_run.sh keeps the memory of Pin apart from
+    # the program's, and retries only the failures of Pin to place a mapping.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SDE_DIR: sde-external-10.17.0-2026-12-02-lin
+      SDE_URL: https://downloadmirror.intel.com/934942/sde-external-10.17.0-2026-12-02-lin.tar.xz
+      SDE_SHA512: 9c6d0d012648cb50eadb63d9fcb5813ae0d5dd253ac86201618e88742dfe5a30d6d184c8255243cb8a2047d6c36c772f40aa6fca5676c2858c30ef6b667cda43
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Download Intel SDE and check its digest
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/sde.tar.xz" "$SDE_URL"
+          echo "$SDE_SHA512  $RUNNER_TEMP/sde.tar.xz" | sha512sum -c -
+          tar -xJf "$RUNNER_TEMP/sde.tar.xz" -C "$RUNNER_TEMP"
+          echo "SDE=$RUNNER_TEMP/$SDE_DIR/sde64" >> "$GITHUB_ENV"
+      - name: Tests on emulated CPUs with AVX-512 IFMA
+        working-directory: rust
+        run: |
+          for cpu in icx spr; do
+            echo "=== sde64 -$cpu"
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$GITHUB_WORKSPACE/scripts/sde_run.sh -$cpu"
+            cargo run -q -p ceexp_asm --release --locked --example cpu_report -- --expect avx512
+            for mode in auto avx2 adx; do
+              CEEXP_ASM_MODE=$mode cargo test -p ceexp_asm --release --locked
+            done
+            cargo test -p ceexp_core --release --locked
+          done
+
+  miri:
+    # Miri runs the scalar mirror and the dispatch of ceexp_asm without the feature asm (it
+    # cannot execute inline assembly) and fails on any undefined behaviour (#292). It also
+    # runs the unit tests of the integer engine of ceexp_core, over that mirror (#296), and
+    # of its products, Karatsuba's, Toom-3's and those by number-theoretic transforms, and
+    # of its division, gcds, roots, modular powers and radix conversions, on shorter lists
+    # of lengths and transforms with smaller leaves under Miri (#297 to #302).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned nightly toolchain with Miri
+        run: rustup toolchain install nightly-2026-12-15 --profile minimal --component miri,rust-src
+      - name: ceexp_asm under Miri
+        working-directory: rust
+        run: |
+          cargo +nightly-2026-12-15 miri setup
+          cargo +nightly-2026-12-15 miri test -p ceexp_asm --locked --no-default-features
+      - name: The integer engine of ceexp_core under Miri
+        working-directory: rust
+        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix
+
+  msrv:
+    # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies
+    # on it: functions with #[target_feature] stay unsafe fn, and the AVX-512 kernels use
+    # inline assembly rather than target features that Rust stabilized after 1.85.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust 1.85.0
+        run: rustup toolchain install 1.85.0 --profile minimal
+      - name: Build ceexp_asm and ceexp_core with Rust 1.85.0
+        working-directory: rust
+        run: |
+          cargo +1.85.0 check -p ceexp_asm -p ceexp_core --locked
+          cargo +1.85.0 check -p ceexp_asm -p ceexp_core --locked --no-default-features
 
   timing-budgets:
     # Wall-clock budgets run apart from the exactness suites, best of three cold runs, and
@@ -310,15 +441,93 @@ jobs:
         working-directory: rust
         env:
           PROPTEST_CASES: "4096"
-        run: cargo test -p ceexp_core --release --locked --test properties
+        run: |
+          cargo test -p ceexp_core --release --locked --test properties
+          cargo test -p ceexp_asm --release --locked --test parity
       - name: Build and install ceexp-core, gmpy2 and hypothesis
         run: pip install ./rust/ceexp_py gmpy2 hypothesis
       - name: Differential fuzzing of the rust backend, 400 examples per property
         env:
           CEEXP_FUZZ_EXAMPLES: "400"
         run: PYTHONPATH=src python3 -m unittest discover -s tests -p test_differential_fuzz.py -v
+      - name: The whole suite on rust with the scalar mirror of ceexp_asm
+        # With the step above, rust on the runner's kernels, rust on the scalar mirror,
+        # gmpy2 and stdlib must all agree, the boundary and Liouville gates included (#308).
+        env:
+          CEEXP_BACKEND: rust
+          CEEXP_ASM_MODE: scalar
+          CEEXP_FUZZ_EXAMPLES: "400"
+        run: PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v
       - name: Research verifiers and JOSS scripts on stdlib, gmpy2 and rust
         run: PYTHONPATH=src python3 scripts/cross_validate_verifiers.py --backends stdlib,gmpy2,rust
+
+  fuzz:
+    # A short run of each cargo-fuzz target of rust/fuzz (#308) under AddressSanitizer, in
+    # careful mode (the standard library rebuilt with the checks of the preconditions of
+    # its unsafe functions): every kernel of each level of ceexp_asm that the runner has,
+    # its buffers against guard pages, against the scalar mirror, and the arithmetic of
+    # ceexp_core against oracles that share no code with the engine; on x86_64 and on
+    # aarch64 (NEON). The long campaign is in docs/auditorias/.
+    name: fuzz (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned nightly toolchain and cargo-fuzz
+        run: |
+          rustup toolchain install nightly-2026-12-15 --profile minimal --component rust-src
+          cargo +nightly-2026-12-15 install cargo-fuzz --version 0.13.2 --locked
+      - name: Two minutes per target
+        working-directory: rust
+        run: |
+          host=$(rustc +nightly-2026-12-15 -vV | sed -n 's/^host: //p')
+          for target in $(cargo +nightly-2026-12-15 fuzz list); do
+            echo "=== $target"
+            cargo +nightly-2026-12-15 fuzz run --careful --target "$host" "$target" -- \
+              -max_total_time=120 -max_len=8192 -rss_limit_mb=4096
+          done
+
+  calibrate:
+    # The calibration of the engine's thresholds on aarch64 (#309): the script times the
+    # builds of each candidate value in alternation and keeps the best of its rounds, which
+    # a shared runner needs. It runs in full only while
+    # benchmarks/results/calibration_aarch64.json is missing, and then prints its results
+    # into the log and uploads them; once they are committed, the job only finds the file
+    # there.
+    name: calibrate (aarch64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Results already committed
+        id: committed
+        run: |
+          if [ -f benchmarks/results/calibration_aarch64.json ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Calibrate every threshold, then run the unit tests with the chosen values
+        if: steps.committed.outputs.found != 'true'
+        run: python3 benchmarks/calibrate_thresholds.py --out calibration/calibration_aarch64
+      - name: Print the results into the log
+        # Written before the final unit tests, so a failure there still leaves them.
+        if: ${{ !cancelled() && steps.committed.outputs.found != 'true' }}
+        run: |
+          cat calibration/calibration_aarch64.md
+          echo "----- calibration_aarch64.json -----"
+          cat calibration/calibration_aarch64.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.committed.outputs.found != 'true' }}
+        with:
+          name: calibration-aarch64
+          path: calibration/
 
   verify-from-wheel:
     runs-on: ubuntu-latest

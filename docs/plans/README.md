@@ -1,0 +1,85 @@
+# Tablero Maestro de `ceexp` — Qué está Hecho, Qué está en Curso y Qué Queda en Pausa
+
+**Última actualización:** 2026-12-18  
+Este archivo es el **único índice central** del proyecto. Siempre que termines una versión o quieras saber qué dejamos pendiente en el camino (software, matemáticas, papers o publicaciones), abre **solo este archivo**.
+
+---
+
+## 1. Mapa de `docs/plans/` (Activos vs. Históricos)
+
+### Documentos ACTIVOS (los únicos 4 que necesitas consultar)
+| Archivo | Para qué sirve |
+| :--- | :--- |
+| **[`README.md`](README.md)** *(este archivo)* | **Tablero maestro**: estado actual, agenda de publicaciones y lista única de cosas en pausa. |
+| **[`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)** | **Trabajo actual (`v4.0.0`)**: épicas `E0`, `E0.5`, `E1`–`E5` e issues `#284`–`#315`. |
+| **[`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md)** | **Bandeja de matemáticas futuras**: Paper 18 y ramas experimentales sin explotar. |
+| **[`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md)** | **Visión de motores futuros (`v4.1`–`v8.0+`)**: `.ceexp`/Merkle, GPU, microarquitecturas, `PSLQ`/$\mathbb{C}$, Lean 4. |
+
+### Documentos HISTÓRICOS (referencia cerrada de `v2.0`–`v3.0`, ya cumplidos)
+- [`PLAN_ENGINE_V2_V3_RUST_ASM.md`](PLAN_ENGINE_V2_V3_RUST_ASM.md) — plan arquitectónico inicial desde `v1.7.0`.
+- [`PLAN_IMPLEMENTACION_V3_0.md`](PLAN_IMPLEMENTACION_V3_0.md) — plan ejecutado en `v3.0.0`.
+- [`CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md`](CEEXP_V3_0_DISCOVERIES_AND_ENGINE_MASTER.md) — registro de hallazgos `v3.0` y glosario interno.
+- [`PAPERS_V3_0.md`](PAPERS_V3_0.md) — Línea A se convirtió en **Paper 15**; Línea B (`abc`) y Línea C ($D_k^{(b)}$) viven ahora resumidas abajo y en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
+
+---
+
+## 2. Estado Actual del Proyecto (Hecho vs. En Curso)
+
+### Ya cerrado y en producción
+- **PyPI en vivo:** `ceexp 3.0.1` + `ceexp-core 3.0.1` (`linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`, `windows-x86_64` + check `wasm32`), CI de `main` 24/24 en verde.
+- **Identidad académica conectada:** ORCID [`0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X) · Zenodo [`10.5281/zenodo.24693622`](https://doi.org/10.5281/zenodo.24693622) · OEIS aprobado **[`A403095`](https://oeis.org/A403095)**.
+- **Corpus de 17 manuscritos (`P1`–`P17`):** indexados en [`papers/INDEX.yaml`](../../papers/INDEX.yaml), con sus 16 suites de verificación pasando en `3.0.1`.
+
+### Ciclo `v4.0.0` (cerrado por `#310`; el autor promueve `qa` a `main` y publica)
+- **Milestone GitHub:** `v4.0.0` (`#284`–`#315`).
+- **PRs del ciclo:** `#316`–`#317`, `#319`–`#334`, `#336`–`#337` y `#339`–`#340` (en `qa` desde `b5ab2c0`), y `#341`, `#343` y `#344` para E5:
+  - **E0 (`#284`):** telemetría + ADRs `0011`/`0012` (`#290`), crate `rust/ceexp_asm` (`#291`), CI Miri/QEMU/Intel SDE/MSRV (`#292`).
+  - **E0.5 (`#315`):** criba de radicales `58.7×` (`#305`), `power_residue` CRT+Lemire `3.31×` (`#312`), rueda-30 `4.23×` (`#313`), Bernoulli por factoriales `1.78×` (`#314`).
+  - **E1 (`#285`):** kernels ASM `x86_64` (`mulx`/`adcx`/`adox` + `AVX-512 IFMA` vía Intel SDE + fix `vzeroupper!`) y `aarch64` (`#293`, `#294`, `#295`, `#330`).
+  - **E2 cerrada al 100 % (`#286`):** motor `Integer` inline $< 2^{128}$ (`#296`), Karatsuba (`#297`), Bodrato Toom-3 (`#298`), y **NTT 3-primos + AVX2 Shoup (`#299`, PR `#331`, $10^6$ dígitos en `5.3–8.7 ms` pool / `15.0 ms` 1 hilo)**.
+  - **E3 cerrada al 100 % (`#287`):** División completa (`#300`, PR `#332`, `51.4–56.1 ms` a $2\times 10^6 / 10^6$ dígitos), Half-GCD + raíces + `pow_mod` (`#301`, PR `#333`, `gcd` $2\times 10^6$ dígitos `13.5×`, `isqrt` $10^6$ dígitos `44.7–48.9 ms`), radix subcuadrático + SIMD AVX2/NEON (`#302`, PR `#334`, `from_decimal` `3.7×–4.0×`, `to_decimal` `2.5×`), y **switch definitivo + eliminación total de `dashu-int` (`#303`, PR `#336`, `ceexp_core --no-default-features` con 0 dependencias externas)**.
+  - **E4 cerrada al 100 % (`#288`):** `zeta_em` sobre `addmul_1` + una división por intervalo (`#304`, PR `#337`, `2.5×` frío / `2.2×` tibio), `powmod_batch` AVX2+FMA / AVX-512 IFMA + hojas en palabras y NTT compartida en el termómetro (`#306`, PR `#339`, `modular_thermometer` `0.078–0.080 s`, `3.9–4.1×`; `power_residue_batch` `15.5–18×`), y hojas en limbs + `mat2_apply` en `certify_rec_cf` (`#307`, PR `#340`, `33.5 ms` a $10^5$ dígitos `2.2×`, `0.73 s` a $10^6$ dígitos `2.6×`; SHA-256 se queda en `hashlib`, ADR-0012 decisión 11). Al cierre de E4, los 8 kernels de telemetría superaban a `3.0.1` (`2.2×` a `54×`) con paridad bit a bit.
+  - **E5 (`#289`):** campaña de rigor (`#308`, PR `#341`: más de 10^7 entradas de fuzzing, Miri, ASan por nivel, puerta de fronteras), umbrales calibrados en x86_64 y aarch64 y tablas oficiales frente a `3.0.1` (`#309`, PR `#343`: con `ceexp-core`, las 16 llamadas públicas de 1,00× a 2,61× más rápidas y los kernels de 2,20× a 69,0×, con los mismos SHA-256), release `4.0.0` y ADR-0013 (`#310`, PR `#344`).
+- **Siguiente (`v4.1.0`):** criba de radicales por ventanas (subir `RAD_SIEVE_SPREAD` sin que crezca la memoria), frontera Python↔Rust con búferes en vez de listas, transformadas compartidas con Garner con signo en el certificador CF, y los primeros experimentos de §3.B; horizonte posterior según `HORIZONTE_V4_A_V8.md`.
+
+---
+
+## 3. Lista Única de Pendientes al Terminar `v4.0.0` (Para No Olvidar Nada)
+
+### A. Agenda Académica y de Publicaciones (Fechas Clave)
+| Ventana | Acción concreta | Estado / Issue |
+| :--- | :--- | :--- |
+| **Disponible HOY** | Subir **3–5 secuencias nuevas a OEIS** (prioridad: $D_k^{(10)} = 5, 36, 268, 2105, 17411, 149348$; $D_k^{(2)}$; bases de coalescencia). | Pendiente (`#204`) |
+| **Disponible HOY** | Recortar **1 solo paper corto (8–12 p.)** con prosa 100 % humana y enviarlo a ***Integers*** (`integersjournal@gmail.com`, `$0` APC). | Pendiente |
+| **Disponible HOY** | Conseguir **1 *endorser* para arXiv (`math.NT`)** (ej. profesor universitario) para fijar prioridad de preprints. | Pendiente |
+| **Mayo–Junio 2027** | Enviar **`ceexp v4.0.0`** a ***JOSS*** (`paper/paper.md`, `P5`, al cumplirse el requisito de 6 meses de historial público). | Esperando fecha (`paper/JOSS_READINESS_CHECKLIST.md`) |
+| **Mayo 2027** | Reapertura de ***NNTDM*** (pausada dic 2026 – abr 2027). | Esperando fecha |
+| **2027 (al reabrir)** | Reapertura de ***JIS* (*Journal of Integer Sequences*)** $\to$ enviar **Paper 1** apoyado en `OEIS A403095` + nuevas secuencias. | Moratoria temporal de *JIS* |
+| **Post-`v4.0.0`** | Revisar y decidir los issues heredados de consolidación de papers `P1`–`P14` (`#197`–`#206`, `#174`–`#190`). | En pausa consciente |
+
+### B. Matemáticas e Ideas Experimentales en Pausa (para ejecutar apenas vuele `v4.0.0` / `v4.1.0`)
+1. **Primeros experimentos `v4.1.0` — Familia de Potencias ($x^k, x^x, p^p, \sum n^{-n}$), Teichmüller y Primos de Wieferich (`RAMAS_ESTUDIO_FUTURO.md` §6):** Barrido cruzado completo en `ExperimentMatrix` (con tamiz anti-espejismo en 2 fases) de $x^k$, $x^x$, $p_n^{p_n}$, series recíprocas $S_{\mathcal{A}} = \sum_{n \in \mathcal{A}} n^{-n}$ y potencias de $D_k^{(b)}$ contra todos los operadores/expansiones de `ceexp`; teoremas exactos $f_b(p^k) = \omega_p(b) \bmod p^k$ (Teichmüller $p$-ádico) y $f_b(p^k) = b \iff b^{p-1} \equiv 1 \pmod{p^k}$ (Wieferich / súper-Wieferich multi-base + cociente de Fermat $q_p(b)$); criterios certificados de Robin (HCN) y Nicolas (primoriales) ligados a RH.
+2. **Candidato directo a Paper 18 (más avanzado):** Irreducibles decimales de precisión acotada $D_k^{(b)}$ ($D_6^{(10)} = 149{,}348$ y $D_{20}^{(2)} = 244{,}533$ ya medidos; empujar $D_7^{(10)}$ a $10^7$) + Teorema de Coalescencia Exacta de Engel ($b = 4^r$ y esporádica única $b = 10$; Pierce $b = 4$; Lüroth $b = 6$, barrido ya hecho hasta $b = 256$, extender a $b = 1024$).
+3. **Geometría Pitagórica (`RAMAS_ESTUDIO_FUTURO.md` §1):** Árbol de Berggren–Barning, escisión $\Phi_b(\mathbb{P}_{1\bmod 4})$ vs. $\Phi_b(\mathbb{P}_{3\bmod 4})$ a $10^5$ dígitos, sumas de dos cuadrados (`A001481`) y diagonales casi cuadradas (`A001653`).
+4. **Números Metálicos y Espiral de Teodoro (§2):** $\sigma_k$ bajo $M_g$ a alta precisión y ángulos $\theta_n = \sum_{k=1}^n \arctan(1/\sqrt{k}) \bmod 2\pi$.
+5. **Razones Impares vs. Pares, Derivadas y $\mathbb{Z}[i]$ (§3–§4):** Ley de escala $\div 10$ en CF, integrales de Borwein eternas, fase compleja $i^n$ y primos gaussianos.
+6. **Contraste de Áreas, Campanas de Gauss vs. Lévy e Hiperuniformidad:** Barrido sobre miles de sucesiones midiendo desviación respecto a Gauss ($O(\sqrt{N})$), colas pesadas (Lévy) e hiperuniformidad Clase I ($O(1)$).
+7. **Frontera Computable de $\Omega_U$ de Chaitin y Sismógrafo *Busy Beaver* (`RAMAS_ESTUDIO_FUTURO.md` §7):** Aproximaciones diádicas $\Omega_{L,T} \nearrow \Omega_U$, certificación del prefijo exacto de Engel/Pierce/Lüroth/CF hasta el muro de indecidibilidad y detección de saltos tardíos estilo *Busy Beaver* (ideal para `v4.1` / GPU `v5.0`).
+8. **Hipercubos $\mathbb{R}^{p,q}$ Guiados por Aritmética y Cuboides en $\mathbb{R}^{2,1}$ (`RAMAS_ESTUDIO_FUTURO.md` §8):** Camino A: hipercubo de Mertens ($\mu(k)$, $d_N^2 = M(N)$ y RH) + hipercubo de Chebyshov ($p_k \bmod 4$, cruces imaginario $\to$ real). Camino B: familia nula exacta $(a,b,ci)$ y barrido de ladrillos/cuboides de Euler en $\mathbb{R}^{2,1}$.
+9. **Áreas con Asíntotas, Bolas de Apolonio ($\mathbb{Z}$ y $\mathbb{Z}[i]$) / Soddy 3D ($\mathbb{Z}[\omega]$) e Integración Certificada (`RAMAS_ESTUDIO_FUTURO.md` §9):** Curvas con asíntotas en $x=0, y=0$ bajo $N_b$ y Cadenas Leonianas; Círculos de Ford ($\frac{45\zeta(3)}{2\pi^3}$); curvaturas enteras en 2D ($\equiv 1 \pmod{24}$), $\mathbb{Z}[i]$ (ternas pitagóricas + primera norma prima $63+80i \to 10{,}369$) y Soddy 3D ($p \equiv 1 \pmod 3$, corte de potencias impares de $2$); equilibrio de escala $\varepsilon^*$ y ruta de aritmética de bolas `[m ± r]` + `tanh–sinh` paralelo + cuadratura hiperuniforme Leoniana.
+10. **Búsqueda dirigida de ternas `abc` ($c > 2^{63}$, `PAPERS_V3_0.md` Línea B):** Pospuesta hasta contar con filtros rápidos GPU (`v5.0`) + `LLL` (`v7.0`).
+
+### C. Motores y Versiones Futuras (en [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md))
+- **`v4.1.0`:** Formato binario entrópico `.ceexp` (`schema_version = 3`, ~2.0 bits Lüroth / ~3.43 bits CF) + Checkpoints Merkle + cruce Python *zero-copy*.
+- **`v5.0.0`:** `ceexp[gpu]` portable (`wgpu`) para barridos independientes $10^{10}$–$10^{12}$.
+- **`v6.0.0`:** Módulos ASM por microarquitectura (`AVX-512IFMA`+SDE, `Zen 4/5`, Apple M-series, `SVE2`, `RVV 1.0`) + autotuner + ABI C multi-lenguaje (`libceexp_core`).
+- **`v7.0.0`:** `PSLQ`/`LLL` certificado, Bolas en $\mathbb{C}$ y $\mathbb{Z}[i]$, contador de primos Meissel–Lehmer (acceso al dígito $10^{15}$), NTT *out-of-core* en NVMe.
+- **`v8.0.0+`:** Puente de certificados a Lean 4 (*computational reflection*), $\mathbb{Q}_p$/polinomios, `ECM`/`SIQS`/`ECPP`, integración `Tanh–Sinh`, DSL compilado y **Motor Inverso de Entropía y Modelos Nulos** (con corrección FDR anti-*p-hacking*).
+
+---
+
+## 4. Regla de Higiene para No Perder el Orden
+Cuando surja una idea nueva mientras trabajas en un release:
+1. Si es un **experimento o teorema futuro** $\to$ agrégala como 1 viñeta en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md) y su resumen en §3.B de este tablero.
+2. Si es un **motor o cambio de arquitectura futura** $\to$ agrégala en [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md) y su línea en §3.C de este tablero.
+3. **Nunca** interrumpas el ticket activo del release en curso: al cerrar `v4.0.0`, vuelves a §3 de este archivo y eliges el siguiente bloque con total claridad.
