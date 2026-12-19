@@ -304,6 +304,12 @@ pub fn encode_terms(terms: &[Int], codec: Codec) -> Result<Vec<u8>, KernelError>
 pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<Int>, KernelError> {
     match codec {
         Codec::EliasGammaLuroth => {
+            let max_terms = body.len().saturating_mul(8);
+            if term_count > max_terms {
+                return Err(KernelError::InvalidArgument(
+                    "term_count exceeds bitstream capacity",
+                ));
+            }
             let one = Int::from(1u64);
             let mut r = BitReader::new(body);
             let mut out = Vec::with_capacity(term_count);
@@ -315,6 +321,12 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
             Ok(out)
         }
         Codec::EliasGammaCf => {
+            let max_terms = body.len().saturating_mul(8);
+            if term_count > max_terms {
+                return Err(KernelError::InvalidArgument(
+                    "term_count exceeds bitstream capacity",
+                ));
+            }
             let one = Int::from(1u64);
             let mut r = BitReader::new(body);
             let mut out = Vec::with_capacity(term_count);
@@ -331,6 +343,11 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
             Ok(out)
         }
         Codec::VarlenZigzag => {
+            if term_count > body.len() {
+                return Err(KernelError::InvalidArgument(
+                    "term_count exceeds varlen_zigzag payload length",
+                ));
+            }
             let mut pos = 0usize;
             let mut out = Vec::with_capacity(term_count);
             for _ in 0..term_count {
@@ -431,5 +448,15 @@ mod tests {
         let enc = encode_terms(&[Int::from(2u64)], Codec::EliasGammaLuroth).unwrap();
         assert_eq!(enc, vec![0b1000_0000]);
         assert!(decode_terms(&[0b1000_0001], 1, Codec::EliasGammaLuroth).is_err());
+
+        // Huge term_count on empty/short body must return Err without panicking on OOM.
+        for codec in [
+            Codec::EliasGammaLuroth,
+            Codec::EliasGammaCf,
+            Codec::VarlenZigzag,
+        ] {
+            assert!(decode_terms(&[], usize::MAX, codec).is_err());
+            assert!(decode_terms(&[0u8; 4], usize::MAX, codec).is_err());
+        }
     }
 }

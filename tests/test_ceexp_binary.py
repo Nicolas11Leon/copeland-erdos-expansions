@@ -11,6 +11,7 @@ from ceexp.certificate import (
     BINARY_SCHEMA_VERSION,
     CEEXP_MAGIC,
     ExpansionCertificate,
+    _compute_interval_sha256,
     _compute_terms_sha256,
     _encode_ceexp_terms,
     certify_expansion,
@@ -88,7 +89,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
                 max_terms=None,
                 terms=terms,
                 terms_sha256=_compute_terms_sha256(terms),
-                interval_sha256="0" * 64,
+                interval_sha256=_compute_interval_sha256(algo, 10, "0", "1", "1", None),
                 ceexp_version=ceexp.__version__,
                 engine="stdlib",
             )
@@ -177,6 +178,21 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "terms_sha256 mismatch"):
             from_ceexp(tampered_sha_blob)
 
+        # 1b. Kills omitting `interval_sha256` integrity check in header.
+        bad_iv_header = dict(header)
+        orig_iv = bad_iv_header["interval_sha256"]
+        bad_iv_header["interval_sha256"] = ("0" if orig_iv[0] != "0" else "1") + orig_iv[1:]
+        bad_iv_hbytes = json.dumps(bad_iv_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "interval_sha256 mismatch"):
+            from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bad_iv_hbytes)) + bad_iv_hbytes + body_part)
+
+        # 1c. Kills allowing `bool` as `term_count` in header JSON.
+        bool_tc_header = dict(header)
+        bool_tc_header["term_count"] = True
+        bool_tc_hbytes = json.dumps(bool_tc_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "invalid .ceexp v3 term_count"):
+            from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bool_tc_hbytes)) + bool_tc_hbytes + body_part)
+
         # 2. Extreme integer boundaries including > 4300 digits (sys.get_int_max_str_digits).
         giant = (10**4500) + 7
         boundary_terms = (0, -1, 1, (1 << 63) - 1, -(1 << 63), 1 << 64, giant, -giant)
@@ -191,7 +207,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             max_terms=None,
             terms=boundary_terms,
             terms_sha256=_compute_terms_sha256(boundary_terms),
-            interval_sha256="0" * 64,
+            interval_sha256=_compute_interval_sha256("custom_boundary", 10, "0", "1", "1", None),
             ceexp_version=ceexp.__version__,
             engine="stdlib",
         )
