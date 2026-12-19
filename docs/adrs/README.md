@@ -17,3 +17,4 @@ This directory records the architectural, engineering, and scientific-traceabili
 | [ADR-0011](0011-motor-bigint-propio-cero-dependencias.md) | An In-House Big-Integer Engine Replaces `dashu-int` Behind `ceexp_core::bigint` | Accepted | 2026-12-15 |
 | [ADR-0012](0012-crate-ceexp-asm-dispatch-runtime.md) | Assembly and SIMD Kernels Live in an Internal `ceexp_asm` Crate, Chosen at Run Time | Accepted | 2026-12-15 |
 | [ADR-0013](0013-version-4-0-motor-propio-y-ensamblador.md) | Release 4.0 Ships the In-House Integer Engine and the Assembly Kernels | Accepted | 2026-12-18 |
+| [ADR-0015](0015-extraccion-crate-ceexp-bigint-y-versionado.md) | Extraction of the Big-Integer Engine to `ceexp-bigint` and Independent Crate Versioning | Proposed | 2026-12-19 |
