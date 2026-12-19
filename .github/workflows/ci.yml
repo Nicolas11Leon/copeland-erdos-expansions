@@ -529,27 +529,6 @@ jobs:
           name: calibration-aarch64
           path: calibration/
 
-  powmod-bench:
-    # Temporary (#350, part b): powmod_batch of NEON against the scalar mirror on the
-    # aarch64 runner, in alternation, twice, so that the second run confirms the first.
-    name: powmod bench (aarch64)
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned Rust toolchain
-        run: |
-          rustup toolchain install 1.100.0 --profile minimal
-          rustup default 1.100.0
-      - name: CPU
-        run: lscpu
-      - name: Time powmod_batch twice
-        working-directory: rust
-        run: |
-          cargo build --release -p ceexp_asm --example powmod_bench
-          ./target/release/examples/powmod_bench
-          ./target/release/examples/powmod_bench
-
   verify-from-wheel:
     runs-on: ubuntu-latest
     timeout-minutes: 30

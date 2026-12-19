@@ -11,10 +11,10 @@
     - `q` is the integer nearest to `fl(h n')`, rounded by `frintn`;
     - both `fmls` are exact, so the powers stay in `(-n, n)` and are brought into `[0, n)` once, at the end.
   - FPCR is set to round to nearest only when the caller's is not 0 already, since writes of FPCR can drain the pipeline. FPSR is written back only when the run changed its flags.
-  - Kernel time against the scalar version on the `ubuntu-24.04-arm` runner (Neoverse-V3). The lanes are those that `power_residue_batch` makes: consecutive `n`, with their odd parts as moduli. Best of 11 rounds in alternation, run twice, every result checked against the scalar version (the scalar version against itself: 0.999 to 1.001):
-    - base 2: 3.95× to 4.18× faster;
-    - base 10: 1.75× to 1.81× faster;
-    - base 10 from `n = 2^47`, which takes the scalar version: PENDING.
+  - Kernel time against the scalar version on the `ubuntu-24.04-arm` runner, measured on two of its CPUs (Neoverse-V3 and Neoverse-N2, `benchmarks/results/powmod_neon_aarch64.md`). The lanes are those that `power_residue_batch` makes: consecutive `n`, with their odd parts as moduli. Best of 11 rounds in alternation, run twice per measurement, every result checked against the scalar version (the scalar version against itself: 0.999 to 1.001):
+    - base 2: 3.95× to 4.18× faster on the V3, 3.96× to 4.07× on the N2;
+    - base 10: 1.75× to 1.81× faster on the V3, 1.89× to 2.05× on the N2;
+    - base 10 from `n = 2^47`, where every group takes the scalar version: 0.996 to 0.997 of the scalar speed. That is below the noise threshold (1 %), and only for positions beyond practical lengths.
   - New example `powmod_bench` of `ceexp_asm`: it times `powmod_batch` at each level that the CPU has against the scalar version, in alternation.
   - The edge test of `tests/parity.rs` also covers the bound `2^50 / b` of the NEON version.
 
