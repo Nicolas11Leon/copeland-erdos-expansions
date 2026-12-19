@@ -88,6 +88,11 @@ STEPS: tuple[Step, ...] = (
          (400, 512, 768, 1024, 1536, 2048, 4096)),
     Step("GCD_DC", 400, (128, 192, 256, 320, 400, 512, 640, 800), "gcd",
          (128, 192, 256, 320, 400, 512, 640, 800, 1024, 1536, 2048)),
+    # The entries of the first matrix of a continued fraction have about a quarter of the
+    # limbs of its endpoints, and those of the later ones fewer: from four times the least
+    # candidate to where the largest takes the first matrix.
+    Step("NTT_MAT2", 512, (128, 192, 256, 384, 512, 768, 1024, 2048), "cf",
+         (512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288)),
     Step("RAD_SIEVE_MIN", 64, (2, 4, 8, 16, 24, 32, 48, 64), "rad",
          (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128)),
     # The table of the sieve takes 8 bytes per number of the span, so this bound on the span
@@ -110,13 +115,14 @@ BOUNDS: tuple[dict[str, int], ...] = (
     {"HGCD": 12},
     {"GCD_DC": 24},
     {"HGCD": 12, "GCD_DC": 24},
+    {"NTT_MAT2": 8},
     {"RAD_SIEVE_MIN": 1},
     {"RAD_SIEVE_SPREAD": 1},
     {"KARATSUBA_MUL": 127, "TOOM3_MUL": 128},
     {"KARATSUBA_SQR": 159, "TOOM3_SQR": 160},
     {"HGCD": 8192, "GCD_DC": 24},
     {"KARATSUBA_MUL": 512, "KARATSUBA_SQR": 512, "TOOM3_MUL": 1024, "TOOM3_SQR": 1024,
-     "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384,
+     "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384, "NTT_MAT2": 65536,
      "RAD_SIEVE_MIN": 16384, "RAD_SIEVE_SPREAD": 4096},
 )
 

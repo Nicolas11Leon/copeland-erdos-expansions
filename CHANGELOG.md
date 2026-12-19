@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.1.0 (unreleased)
+
+### Bounded-memory engine (E1: #347)
+- **Continued fractions with shared transforms (#349):**
+  - `certify_rec_cf`, behind every certified continued fraction (`certify_decimal_maps` among them), applies the matrix of each block of its half-gcd to the lower endpoint, to the difference of the endpoints and, inside the recursion, to the two columns of the product of the matrices before it, all in one call (`Int::mat2_images`). The four entries are transformed once per prime for all those vectors, and each block of a vector takes two forward transforms and two backward ones per prime, where its four products took twelve: in 4.0.0 each product went by blocks of the length of the entries, and transformed its entry again in each block.
+  - The points of a block combine as `(m0 x + m1 y, m2 x + m3 y)`, with the signs of the entries and of the vector folded in. Each coefficient, a sum of two products of either sign below `2^154` in magnitude, is rebuilt by Garner's method with `2^155` added to its residues, as a natural number below `2^156`. The blocks add up as natural numbers; at the end the bias of every coefficient of every block is taken away, and the final borrow gives the sign.
+  - Entries and vectors take the shared transforms from 512 limbs on (`CEEXP_TUNE_NTT_MAT2`, a new threshold of `benchmarks/calibrate_thresholds.py`, with the group `cf` of the example `calibrate`: over random fractions of 512 to 12,288 limbs, in 7 rounds of alternation on the i5-10300H, 256 and 512 scored 1.000, 128 1.028 and 2,048 1.041, `benchmarks/results/calibration_ntt_mat2_x86_64.md`); below, the four products of 4.0.0. For entries of `a` limbs, the transforms take between `2a` and four times as many points, the power of 2 whose cost, counted as `N log N` per transform, is least over the vectors of the call.
+  - **Memory.** The shared transforms take a scratch of 25 limbs per point for the length of one call: for each prime its table, the four entries and a block of the two components, then Garner's method and the two results of a block. A product by transforms takes 9. The points stay below `4 max(a, l)` for a longest vector of `l` limbs, so the scratch stays below `100 max(a, l) + 4` limbs. At `10^6` digits the first matrix takes `2^15` points, 6.25 MiB, no longer held when the certifier reaches its peak: the peak heap of `certify_rec_cf` grows by 0.3 % to 1.6 %, 0.07 MiB at `10^5` digits, 0.69 MiB at `10^6` and 1.19 MiB at `3·10^6`.
+  - Kernel time against 4.0.0 on the i5-10300H, best of 11 rounds in which both builds alternate in a new random order, with the same fingerprints everywhere (4.0.0 against itself in the same rounds: 0.967 to 1.006):
+    - `10^6` digits of the Copeland–Erdős constant: 740 ms → 507 ms (0.684, 1.46×);
+    - `10^5` digits: 34.4 ms → 31.4 ms (0.914); an interval `10^(d/2)` times wider, 0.910; random digits, 0.929;
+    - `10^4` and `3·10^4` digits, whose matrices stay below the threshold: 0.987 and 0.982 (A/A 0.989 and 0.985);
+    - over 5 rounds, `3·10^5` digits 0.76 to 0.86 and random digits at `10^6` 0.67; in one run, `3·10^6` digits 2.99 s → 1.96 s.
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).

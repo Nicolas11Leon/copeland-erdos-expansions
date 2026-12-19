@@ -1306,8 +1306,9 @@ Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to
 ### Thresholds of the Engine and Their Calibration (#309)
 
 The integer engine changes method at measured sizes: Karatsuba's method for products and
-squares, Toom-Cook in three parts, number-theoretic transforms, Burnikel and Ziegler's
-division, exact division by halves, the half-gcd and the gcd that uses it. A batch of
+squares, Toom-Cook in three parts, number-theoretic transforms, the transforms that the
+products of a 2x2 matrix by its vectors share, Burnikel and Ziegler's division, exact
+division by halves, the half-gcd and the gcd that uses it. A batch of
 `rad_batch` takes the sieve from a length and up to a spread of its values. Each of these
 thresholds can be overridden when `ceexp_core` is compiled, by a variable
 `CEEXP_TUNE_<NAME>` (`rust/ceexp_core/src/tune.rs`), within bounds that its tests cover; a
@@ -1330,8 +1331,19 @@ the half-gcd, though every gcd they draw comes out right.
 | `CEEXP_TUNE_BDIV_DC` | 320 | 16 to 8,192 limbs | exact division by halves |
 | `CEEXP_TUNE_HGCD` | 120 | 12 to 8,192 limbs | half-gcd by halves |
 | `CEEXP_TUNE_GCD_DC` | 400 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_NTT_MAT2` | 512 | 8 to 65,536 limbs, in the entries and in a vector | shared transforms of a 2x2 matrix and its vectors (continued fractions) |
 | `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
 | `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 8 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread |
+
+`CEEXP_TUNE_NTT_MAT2` sets where the continued fractions (`certify_rec_cf`) apply each
+matrix of their half-gcd by transforms that its products share (#349): the entries are
+transformed once for all the vectors of a step, and each block of a vector takes four
+transforms per prime where its four products took twelve. That scratch takes 25 limbs per
+point while one step lasts, for fewer than `4 max(a, l)` points with entries of `a` limbs
+and a longest vector of `l`, where a product by transforms takes 9 limbs per point; the
+peak heap of `certify_rec_cf` grows by 0.3 % to 1.6 % on the i5-10300H (1.19 MiB at
+`3·10^6` digits), as the scratch is no longer held when the certifier reaches its peak.
+The calibration is in `benchmarks/results/calibration_ntt_mat2_x86_64.md`.
 
 `CEEXP_TUNE_NTT_MODE` serves the calibration of the tables of the transforms: 0, the
 default, chooses by the tables; 1 never multiplies by transforms; 2 always does from 4,096
