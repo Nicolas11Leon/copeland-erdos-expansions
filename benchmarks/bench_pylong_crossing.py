@@ -105,7 +105,7 @@ def main() -> None:
         terms = res[0] if isinstance(res, tuple) else res
         nums = [lo, denom, hi, denom]
         tb_ms, _ = _best_of(lambda nums=nums: [_to_le_bytes(x) for x in nums], 5)
-        big_terms = sum(1 for t in terms if t.bit_length() >= 63)
+        big_terms = sum(1 for t in terms if t < -(1 << 63) or t >= (1 << 63))
         print(
             f"| {label} | {len(terms):,} | {big_terms} | {tot_ms:.2f} | "
             f"{tb_ms:.3f} | {tb_ms / tot_ms * 100:.3f} % |"

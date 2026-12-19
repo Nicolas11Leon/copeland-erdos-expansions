@@ -65,10 +65,13 @@ vector never leaves the `PyLong_FromLongLong` fast path.
 
 ## Decision
 
-Even if multi-word `Int <-> PyLong` conversion took zero time, the upper bound on
-end-to-end gain is **0.26 %** at $10^5$ digits and **0.14 %** at $10^6$ digits (and
-**0.001 %** on `zeta_interval`), and the share decreases monotonically with precision
-because `to_bytes` / `from_bytes` is $O(n)$ while the kernels scale superlinearly.
+The observed Python `int.to_bytes` / `int.from_bytes` serialization share is **0.26 %** at
+$10^5$ digits and **0.14 %** at $10^6$ digits on `certify_rec_cf` (and **0.11 %** on
+`pi_interval` at $10^6$ digits, **0.001 %** on `zeta_interval(3)` at 5,000 digits), and
+decreases monotonically with precision because `to_bytes` / `from_bytes` is $O(n)$ while
+the kernels scale superlinearly. (This isolates the Python `to_bytes` / `from_bytes` share
+rather than instrumenting the Rust-side `Vec<u8>`/`PyBytes` copies, which are smaller
+linear-time `memcpy` passes of the same buffers.)
 
 Because no `abi3-py311`-compatible path can clear the 1 % confirmed threshold of #354,
 `rust/ceexp_py/src/lib.rs` is left unchanged without adding ABI-fragile complexity.
