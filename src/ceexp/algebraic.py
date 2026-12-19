@@ -27,7 +27,7 @@ from .expansions import _validate_max_terms
 
 _SUPPORTED_ALGORITHMS = frozenset(_BUILTIN_ALGORITHMS)
 
-# The Rust kernels of ceexp-core (contract version 10) run the polynomial gcd, the
+# The Rust kernels of ceexp-core (contract version 11) run the polynomial gcd, the
 # square-free part, the Sturm sequences, the root isolation and the sign bisection of this
 # module when the Rust backend is active. Coefficients are exact ints (IntPolynomial checks
 # them) and rationals pass as (numerator, denominator) pairs. A kernel refuses what this

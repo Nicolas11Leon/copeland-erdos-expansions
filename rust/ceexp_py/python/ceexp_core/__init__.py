@@ -33,7 +33,9 @@ residues and digits in a base, windows of them over a list, tuple or range (on a
 thread pool when long), and the zero-padded concatenations, staircase and radical
 embedding digit strings. Contract version 10 adds kernels of ``ceexp.analyzers``: the
 statistics of the modular power residue thermometer, with their exact sum on the same
-thread pool, and windows of the radicals of ``detect_patterns``; see
+thread pool, and windows of the radicals of ``detect_patterns``. Contract version 11
+adds the primes of ``primes_up_to`` as a ``bytearray`` of ``u64``, which
+``ceexp.primes_up_to_buffer`` hands out as a ``memoryview`` with no copy; see
 ``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
@@ -131,6 +133,7 @@ from ._native import (
     prime_factors,
     prime_stream,
     primes_up_to,
+    primes_up_to_bytes,
     quad_unit_map,
     rad,
     rad_lcm,
@@ -248,6 +251,7 @@ __all__ = [
     "prime_factors",
     "prime_stream",
     "primes_up_to",
+    "primes_up_to_bytes",
     "quad_unit_map",
     "rad",
     "rad_lcm",

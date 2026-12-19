@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.0 (unreleased)
+
+### Zero-copy Python boundary (E2: #351)
+- **Primes as a buffer (#352):**
+  - New `ceexp.primes_up_to_buffer(limit)`, the primes of `primes_up_to` as a read-only `memoryview` of format `"Q"`: 8 bytes per prime and no `int` per prime. `primes_up_to` itself is unchanged.
+  - With `ceexp-core` the view is over a `bytearray` that the Rust sieve fills with no copy (contract version 11, `primes_up_to_bytes`; `sieve::primes_up_to_ne_bytes` in `ceexp_core`). Without it, the pure-Python sieve fills an `array("Q")` without building a list.
+  - Up to `10^8` on the i5-10300H, best of 5 rounds in alternation, each call in a fresh process, run twice: 0.0387 s against 0.1615 s for `primes_up_to` (4.17× faster), and a peak growth of 52.4 MiB against 264.6 MiB (5.05× lower). On the pure-Python path, up to `10^7`: 1.63× faster, with a 2.39× lower peak (`benchmarks/results/primes_buffer_x86_64.md`, `benchmarks/bench_primes_buffer.py`).
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).

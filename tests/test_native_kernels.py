@@ -50,6 +50,7 @@ class TestNativeKernels(unittest.TestCase):
         limits = [*range(400), 961, 1_024, 65_521, 65_536, 999_983, 1_000_000, 3_000_017]
         for limit in limits:
             self.assert_same(constant.primes_up_to, limit)
+            self.assert_same(constant.primes_up_to_buffer, limit)
 
     def test_first_primes(self) -> None:
         for count in (0, 1, 5, 6, 7, 100, 10_000, 100_000):
@@ -119,6 +120,7 @@ class TestNativeKernels(unittest.TestCase):
         @given(limit=st.integers(min_value=-3, max_value=200_000))
         def test_primes_up_to_property(self, limit: int) -> None:
             self.assert_same(constant.primes_up_to, limit)
+            self.assert_same(constant.primes_up_to_buffer, limit)
 
 
 if __name__ == "__main__":
