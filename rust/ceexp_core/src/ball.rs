@@ -623,9 +623,13 @@ impl Ball {
             ));
         }
         let p = prec.max(2);
+        let target_bits = p
+            .checked_mul(2)
+            .and_then(|v| v.checked_add(4))
+            .ok_or(KernelError::TooLarge)?;
         let bl = self.mid.bit_length();
         // Need scaled_mid to have at least 2*p + 4 bits AND (exp - shift) to be even.
-        let mut shift = (2 * p + 4).saturating_sub(bl);
+        let mut shift = target_bits.saturating_sub(bl);
         let rem_parity = (i128::from(self.exp) - i128::from(shift)).rem_euclid(2);
         if rem_parity != 0 {
             shift += 1;
@@ -901,24 +905,36 @@ mod tests {
             &Rational::new(Int::from(-1i64), Int::from(2i64)).unwrap()
         ));
 
-        // 4. Extreme i64 exponent boundaries in Mag must never panic or wrap.
+        // 4. Extreme i64 exponent boundaries in Mag must never panic or wrap,
+        //    and must return mathematically exact exponents (kills overflow regressions).
         let huge_mag = Mag {
             mant: MAG_HALF as u32,
             exp: i64::MAX,
         };
-        assert!(!huge_mag.sqrt_lower().is_zero());
-        assert!(huge_mag.sqrt_ceil().is_ok());
+        let huge_sq_lo = huge_mag.sqrt_lower();
+        assert!(!huge_sq_lo.is_zero());
+        assert_eq!(huge_sq_lo.exp, 4_611_686_018_427_387_904);
+        let huge_sq_hi = huge_mag.sqrt_ceil().unwrap();
+        assert_eq!(huge_sq_hi.exp, 4_611_686_018_427_387_904);
 
-        let tiny_mag = Mag {
+        // Distinct mantissas at i64::MIN trigger lshift=29 normalization in sub_lower:
+        // must saturate conservatively to ZERO without overflowing `exp - lshift`.
+        let tiny_hi = Mag {
+            mant: (MAG_HALF + 1) as u32,
+            exp: i64::MIN,
+        };
+        let tiny_lo = Mag {
             mant: MAG_HALF as u32,
             exp: i64::MIN,
         };
-        let tiny_sub = tiny_mag.sub_lower(Mag {
-            mant: MAG_HALF as u32,
-            exp: i64::MIN,
-        });
-        assert!(tiny_sub.is_zero());
-        assert!(!tiny_mag.sqrt_lower().is_zero());
-        assert!(tiny_mag.sqrt_ceil().is_ok());
+        assert_eq!(tiny_hi.sub_lower(tiny_lo), Mag::ZERO);
+        assert!(!tiny_lo.sqrt_lower().is_zero());
+        assert!(tiny_lo.sqrt_ceil().is_ok());
+
+        // 5. Extreme `prec` in `Ball::sqrt` must return Err(TooLarge), never wrap `2*p + 4`.
+        assert!(matches!(
+            Ball::from_int(Int::from(2i64)).sqrt(1u64 << 63),
+            Err(KernelError::TooLarge)
+        ));
     }
 }
