@@ -84,7 +84,15 @@ $$g_d(x) = \prod_{j=1}^d \frac{|4 x_j - 2| + j}{1 + j}, \qquad \int_{[0,1]^d} g_
   Halton suffers from prime-base correlation in high dimensions.
 - **Caveat:** Kronecker sequences $\{\{k\sqrt{p_j}\}\}$ are classical in QMC literature
   (Niederreiter, Dick–Pillichshammer), and scrambled Sobol/Halton sequences are stronger
-  baselines than unscrambled Halton. Therefore, before considering a standalone paper, a
-  follow-up study should benchmark against scrambled Sobol / Owen-scrambled nets and test
-  whether the exact carry-bit structure of Paper 9 ($b \ge 2$) provides an advantage beyond
-  standard Kronecker sequences.
+  baselines than unscrambled Halton. Moreover, the integrand evaluation here is empirical
+  `float64` over exact quantized integer coordinates
+  $b_{k,p} = \operatorname{isqrt}(k^2 p Q^2) \bmod Q$ ($Q = 2^{53}$).
+- **Technical stability lemma (Genz product truncation bound):** Comparing exact coordinates
+  $\{k\sqrt{p_j}\}$ against step-truncated grid coordinates $k\lfloor Q\sqrt{p_j}\rfloor \bmod Q$
+  gives
+  $$|I_N - \widetilde{I}_N| \le \frac{(d+2)(N+1)}{Q}\left(H_{d+2} - \frac{3}{2}\right),$$
+  which evaluates to $\le 6.53\times 10^{-11}$ ($d = 16$) and $\le 1.62\times 10^{-10}$
+  ($d = 32$) at $N = 16{,}384$, explaining why exact quantized coordinates and step-truncated
+  coordinates agree to $\sim 10^{-15}$ on this integrand. Before considering a standalone
+  paper, a follow-up study should benchmark against scrambled Sobol / Owen-scrambled nets
+  across all six Genz families.

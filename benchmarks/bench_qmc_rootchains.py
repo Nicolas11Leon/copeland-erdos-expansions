@@ -37,18 +37,17 @@ def _halton_val(index: int, base: int) -> float:
 
 
 def _root_chain_qmc_error(dim: int, n: int, primes: list[int]) -> float:
-    # Certified root remainder-and-carry chain with b = 1 (Paper 9):
-    # r_{k, j} = {k * sqrt(p_j)} using 64-bit certified fixed-point sqrt(p_j).
+    # Exact quantized root remainder-and-carry coordinates (b = 1, Paper 9):
+    # b_{k, p} = isqrt(k^2 * p * Q^2) mod Q with Q = 2^53 (exact integer oracle for
+    # floor(Q * {k * sqrt(p)}); integrand evaluation itself is empirical float64).
     scale = 1 << 53
-    steps = [math.isqrt(p * scale * scale) % scale for p in primes[:dim]]
+    scale_sq = scale * scale
     inv_scale = 1.0 / scale
-    acc = [0] * dim
+    ps = primes[:dim]
     total = 0.0
-    for _ in range(1, n + 1):
-        pt = []
-        for j in range(dim):
-            acc[j] = (acc[j] + steps[j]) % scale
-            pt.append(acc[j] * inv_scale)
+    for k in range(1, n + 1):
+        k2_q2 = k * k * scale_sq
+        pt = [(math.isqrt(k2_q2 * p) % scale) * inv_scale for p in ps]
         total += _genz_product(pt)
     return abs(total / n - 1.0)
 
