@@ -48,8 +48,26 @@ def _run_verifier(label: str, rel_path: str) -> dict[str, object]:
     }
 
 
+OEIS_DRAFTS = (
+    "docs/oeis/pierce_champernowne.md",
+    "docs/oeis/luroth_trap_family.md",
+)
+
+
+def _validate_manifest(results: list[dict[str, object]], draft_paths: tuple[str, ...]) -> None:
+    if len(results) != 4:
+        raise RuntimeError(f"expected exactly 4 verifiers (Papers 18-21), got {len(results)}")
+    for r in results:
+        if int(r["stdout_lines"]) <= 0:  # type: ignore[arg-type]
+            raise RuntimeError(f"verifier {r['script']} produced empty stdout")
+    for rel in draft_paths:
+        if not (ROOT / rel).is_file():
+            raise FileNotFoundError(f"declared OEIS draft missing: {rel}")
+
+
 def main() -> None:
     results = [_run_verifier(label, rel) for label, rel in PAPERS_18_21]
+    _validate_manifest(results, OEIS_DRAFTS)
     bundle_sha = hashlib.sha256(
         json.dumps(results, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -61,11 +79,8 @@ def main() -> None:
         "papers_18_21": results,
         "oeis_package": {
             "A403095": "Approved (Engel expansion of the Copeland-Erdos constant)",
-            "A403818": "Proposed with 500-term b-file (Pierce expansion of the Copeland-Erdos constant)",
-            "ready_drafts": [
-                "docs/oeis/pierce_champernowne.md",
-                "docs/oeis/luroth_trap_family.md",
-            ],
+            "A403818": "Assigned / proposed with 500-term b-file (Pierce expansion of the Copeland-Erdos constant)",
+            "ready_drafts": list(OEIS_DRAFTS),
         },
     }
     cert_path = ROOT / "docs/auditorias/campaign_s7_s9_certificate.json"
