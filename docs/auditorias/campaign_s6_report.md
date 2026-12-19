@@ -7,8 +7,8 @@
 
 | Script | Return code | Lines | `stdout` SHA-256 |
 | :--- | ---: | ---: | :--- |
-| `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | 0 | 12 | `766c19e1bdaa8d1f277c8279617c13eb5e1f73e0cb5540fbcd1d4694d9651271` |
-| `papers/power-towers-mobius-scaling/verify_paper21.py` | 0 | 10 | `5befa439bb516a5bf8b35eef9e60af9ae90414ed686efcae8043f8cd70f74c89` |
+| `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | 0 | 12 | `9428cd53c67bdd83c5b7b963f30fdd8bfdba3dfbd38e6ecfbeee030bb9693b57` |
+| `papers/power-towers-mobius-scaling/verify_paper21.py` | 0 | 10 | `2a283f80ccf19badba43753a6854fc4b3f36355619e476e124eb91260225c5af` |
 
 ## 2. Two-Phase Sieve Classification (Proved vs. Confirmed vs. Noise)
 
