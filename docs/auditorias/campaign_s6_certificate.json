@@ -1,7 +1,7 @@
 {
   "campaign": "v4.1-B5.1-section-6",
   "ceexp_version": "4.0.0",
-  "sieve_sha256": "632de9e568ec2c90e93817c6405fad647e73924529d5d5c2db2f2d9db126bfa8",
+  "sieve_sha256": "c6bffae7f89b93930e33abadbb0c0b50eed3b2c4312a7d4e748814beffe05bbc",
   "verdicts": [
     {
       "bh_q_value": 0.0,
@@ -26,7 +26,7 @@
     {
       "bh_q_value": 0.0,
       "classification": "PROVED_THEOREM",
-      "description": "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental (Paper 21 Thm 2.2)",
+      "description": "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under Paper 21 Thm 2.2 divisibility and growth hypotheses",
       "discovery_p": 0.0,
       "holdout_p": 0.0,
       "hypothesis_id": "P21-THM-LIOUVILLE",
