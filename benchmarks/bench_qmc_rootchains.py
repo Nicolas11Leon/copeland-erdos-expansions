@@ -6,11 +6,13 @@ dimensions d in {2, 4, 8, 16, 32} and sample counts N in {1024, 4096, 16384}:
 
 1. Certified root remainder-and-carry chains with b = 1 (Paper 9):
    x_{k, j} = {k * sqrt(p_j)} generated via exact integer square roots (`ceexp.first_primes`).
-2. Halton low-discrepancy sequence in prime bases p_1, ..., p_d.
+2. Halton low-discrepancy sequence in distinct integer bases >= 2 (prime bases p_1, ..., p_d).
 3. Pseudo-random Monte Carlo (PRNG, RMSE over 5 independent seeds).
 
 Use ``--verify`` to cross-check empirical ``math.fsum`` quadrature against the exact
-``Fraction`` oracle on quantized coordinates (max discrepancy <= 1e-16 across the grid).
+``Fraction`` oracle on quantized coordinates via exact rational difference
+``abs(Fraction.from_float(e_rc) - exact_q) <= Fraction(1, 10**15)``
+(observed maximum across the 15-point grid: 6.32e-17).
 """
 
 from __future__ import annotations
@@ -23,10 +25,12 @@ import random
 
 import ceexp
 
+VERIFY_TOLERANCE = Fraction(1, 10**15)
+
 
 def _validate_positive_int(val: int, name: str) -> int:
-    if isinstance(val, bool) or not isinstance(val, int) or val <= 0:
-        raise ValueError(f"{name} must be a positive int, got {val!r}")
+    if type(val) is not int or val <= 0:
+        raise ValueError(f"{name} must be a positive exact int, got {val!r}")
     return val
 
 
@@ -35,7 +39,15 @@ def _validate_inputs(dim: int, n: int, primes: Sequence[int], scale: int = 1) ->
     _validate_positive_int(n, "n")
     _validate_positive_int(scale, "scale")
     if len(primes) < dim:
-        raise ValueError(f"need at least dim={dim} primes, got {len(primes)}")
+        raise ValueError(f"need at least dim={dim} bases, got {len(primes)}")
+    selected = primes[:dim]
+    seen: set[int] = set()
+    for idx, b in enumerate(selected):
+        if type(b) is not int or b < 2:
+            raise ValueError(f"primes[{idx}] must be an exact int >= 2, got {b!r}")
+        if b in seen:
+            raise ValueError(f"duplicate base in primes[:{dim}]: {b!r}")
+        seen.add(b)
 
 
 def _genz_product(point: Sequence[float]) -> float:
@@ -46,6 +58,10 @@ def _genz_product(point: Sequence[float]) -> float:
 
 
 def _halton_val(index: int, base: int) -> float:
+    if type(index) is not int or index < 0:
+        raise ValueError(f"index must be a non-negative exact int, got {index!r}")
+    if type(base) is not int or base < 2:
+        raise ValueError(f"base must be an exact int >= 2, got {base!r}")
     f = 1.0
     r = 0.0
     i = index
@@ -135,24 +151,28 @@ def main(argv: Sequence[str] | None = None) -> None:
     primes = ceexp.first_primes(32)
     if args.verify:
         print(
-            "| Dim d | Samples N | Exact Fraction (rounded) | float64 math.fsum | |diff| |"
+            "| Dim d | Samples N | Exact Fraction (rounded) | float64 math.fsum | exact |diff| |"
         )
         print("| ---: | ---: | ---: | ---: | ---: |")
-        max_diff = 0.0
+        max_diff = Fraction(0)
         for d in (2, 4, 8, 16, 32):
             for n in (1024, 4096, 16384):
                 exact_q = _root_chain_qmc_exact_rational_error(d, n, primes)
                 e_rc = _root_chain_qmc_error(d, n, primes)
-                diff = abs(float(exact_q) - e_rc)
-                max_diff = max(max_diff, diff)
-                if diff > 1e-15:
+                diff_q = abs(Fraction.from_float(e_rc) - exact_q)
+                if diff_q > max_diff:
+                    max_diff = diff_q
+                if diff_q > VERIFY_TOLERANCE:
                     raise SystemExit(
-                        f"VERIFY FAILED at d={d}, N={n}: |exact - fsum| = {diff:.3e} > 1e-15"
+                        f"VERIFY FAILED at d={d}, N={n}: |exact - fsum| = {float(diff_q):.3e} > {float(VERIFY_TOLERANCE):.3e}"
                     )
                 print(
-                    f"| {d:>5} | {n:>9} | {float(exact_q):>24.8e} | {e_rc:>17.8e} | {diff:>9.3e} |"
+                    f"| {d:>5} | {n:>9} | {float(exact_q):>24.8e} | {e_rc:>17.8e} | {float(diff_q):>12.3e} |"
                 )
-        print(f"\nVerified 15/15 grid points: max |exact_Fraction - float64_fsum| = {max_diff:.3e}")
+        print(
+            f"\nVerified 15/15 grid points (tolerance {float(VERIFY_TOLERANCE):.1e}): "
+            f"max exact |Fraction.from_float(fsum) - exact_Fraction| = {float(max_diff):.3e}"
+        )
         return
 
     print("| Dim d | Samples N | Root-chain QMC (b=1) | Halton QMC | Monte Carlo (5-seed RMSE) |")

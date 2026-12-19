@@ -143,7 +143,8 @@ where
     total.mul(&h, prec)
 }
 
-fn decimal_digits_from_ball(b: &Ball, prec: u64) -> f64 {
+/// Approximate observed decimal digits for non-certified table display (`~xx.x digits`).
+fn approx_observed_digits(b: &Ball, prec: u64) -> f64 {
     let err_mag = Mag::from_int_abs_ceil(&b.mid, b.exp)
         .unwrap()
         .add_ceil(b.rad)
@@ -153,6 +154,113 @@ fn decimal_digits_from_ball(b: &Ball, prec: u64) -> f64 {
     } else {
         -(err_mag.exp as f64) * std::f64::consts::LOG10_2
     }
+}
+
+/// Pure-integer outward-certified decimal exponent `k` (in tenths): returns `None` if `u == 0`,
+/// otherwise the largest integer `k` such that `u <= 10^(-k/10)` verified strictly in `Int`
+/// arithmetic (`A^10 * 10^k <= B^10` for `k >= 0`, `A^10 <= B^10 * 10^(-k)` for `k < 0`).
+fn certified_neg_log10_tenths(u: &Rational) -> Option<i64> {
+    if u.numer().is_zero() {
+        return None;
+    }
+    assert!(u.numer().is_positive(), "upper bound must be non-negative");
+    let ten = Int::from(10u64);
+    let a10 = u.numer().checked_pow(10).unwrap();
+    let b10 = u.denom().checked_pow(10).unwrap();
+    let holds = |k: i64| -> bool {
+        if k >= 0 {
+            let p10 = ten.checked_pow(k as u64).unwrap();
+            a10.checked_mul(&p10).unwrap() <= b10
+        } else {
+            let p10 = ten.checked_pow((-k) as u64).unwrap();
+            a10 <= b10.checked_mul(&p10).unwrap()
+        }
+    };
+    let diff_bits = (u.denom().bit_length() as i128) - (u.numer().bit_length() as i128);
+    let mut k = ((diff_bits * 30_103) / 10_000) as i64;
+    while !holds(k) {
+        k -= 1;
+    }
+    while holds(k + 1) {
+        k += 1;
+    }
+    debug_assert!(holds(k) && !holds(k + 1));
+    Some(k)
+}
+
+/// Format an integer tenths exponent `k` as `10^-d.t` (or `10^+d.t` for `k < 0`) using integer ops.
+fn format_certified_pow10(k_opt: Option<i64>) -> String {
+    match k_opt {
+        None => "0".to_string(),
+        Some(k) => {
+            let sign = if k < 0 { "+" } else { "-" };
+            let abs_k = k.unsigned_abs();
+            format!("10^{sign}{}.{}", abs_k / 10, abs_k % 10)
+        }
+    }
+}
+
+/// Format a rigorous upper bound on `|b|` as both exact dyadic `mant * 2^(exp - 30)` and
+/// integer-certified `10^(-k/10)` decimal bound.
+fn format_certified_upper(b: &Ball) -> String {
+    let mag = Mag::from_int_abs_ceil(&b.mid, b.exp)
+        .unwrap()
+        .add_ceil(b.rad)
+        .unwrap();
+    if mag.is_zero() {
+        return "0".to_string();
+    }
+    let u = mag.to_rational().unwrap();
+    let k = certified_neg_log10_tenths(&u);
+    format!(
+        "{} (exact dyadic {} * 2^{})",
+        format_certified_pow10(k),
+        mag.mant,
+        i128::from(mag.exp) - 30
+    )
+}
+
+/// Regression check on tenth-decimal boundaries so `<= 10^(-k/10)` never rounds favorably.
+fn verify_certified_decimal_bound_edges() {
+    assert_eq!(
+        certified_neg_log10_tenths(&Rational::from_int(Int::ZERO)),
+        None
+    );
+
+    // 2^-60 ~ 10^-18.0618 -> certified outward bound MUST be 10^-18.0 (k=180), NEVER 18.1!
+    let two_m60 = Rational::new(Int::ONE, Int::ONE.checked_shl(60).unwrap()).unwrap();
+    assert_eq!(certified_neg_log10_tenths(&two_m60), Some(180));
+
+    // 0.99 * 2^-60 ~ 10^-18.066 -> still > 10^-18.1, so MUST give k=180.
+    let almost_two_m60 = Rational::new(
+        Int::from(99u64),
+        Int::from(100u64)
+            .checked_mul(&Int::ONE.checked_shl(60).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(certified_neg_log10_tenths(&almost_two_m60), Some(180));
+
+    // Exact 10^-18 and both sides of the tenth boundary:
+    let ten18 = Int::from(10u64).checked_pow(18).unwrap();
+    let ten25 = Int::from(10u64).checked_pow(25).unwrap();
+    let ten7 = Int::from(10u64).checked_pow(7).unwrap();
+    let exact_10m18 = Rational::new(Int::ONE, ten18).unwrap();
+    let just_above = Rational::new(&ten7 + &Int::ONE, ten25.clone()).unwrap();
+    let just_below = Rational::new(&ten7 - &Int::ONE, ten25).unwrap();
+    assert_eq!(certified_neg_log10_tenths(&exact_10m18), Some(180));
+    assert_eq!(certified_neg_log10_tenths(&just_above), Some(179));
+    assert_eq!(certified_neg_log10_tenths(&just_below), Some(180));
+
+    // Values >= 1 (negative k): 1 -> k=0, 2 -> k=-4 (10^0.3 < 2 <= 10^0.4).
+    assert_eq!(
+        certified_neg_log10_tenths(&Rational::from_int(Int::ONE)),
+        Some(0)
+    );
+    assert_eq!(
+        certified_neg_log10_tenths(&Rational::from_int(Int::from(2u64))),
+        Some(-4)
+    );
 }
 
 /// Certified continuous tail upper bounds for `[0, a] U [1 - a, 1]` at cutoff `T = n_half * h`.
@@ -208,15 +316,14 @@ fn print_continuous_tail_bounds(t_num: i64, t_den: i64, prec: u64) {
         .add(&one_minus_a.mul(&ln_1ma, work_prec).unwrap(), work_prec)
         .unwrap();
 
-    let d_a = decimal_digits_from_ball(&a, work_prec);
-    let d_sq = decimal_digits_from_ball(&tail_inv_sqrt, work_prec);
-    let d_ln = decimal_digits_from_ball(&tail_abs_ln, work_prec);
+    println!("  T = {t_num}/{t_den}: a <= {}", format_certified_upper(&a));
     println!(
-        "  T = {:.2}: -log10(a) ~ {:.1}, continuous tail(1/sqrt(x)) <= 10^-{:.1}, continuous tail(|ln(x)|) <= 10^-{:.1}",
-        (t_num as f64) / (t_den as f64),
-        d_a,
-        d_sq,
-        d_ln,
+        "    continuous tail(1/sqrt(x)) <= {}",
+        format_certified_upper(&tail_inv_sqrt)
+    );
+    println!(
+        "    continuous tail(|ln(x)|)   <= {}",
+        format_certified_upper(&tail_abs_ln)
     );
 }
 
@@ -269,7 +376,7 @@ fn bench_integral<F>(
     let res = res_1t.unwrap();
     assert_eq!(res, res_mt.unwrap());
     let diff = res.sub(exact, prec).unwrap();
-    let dec_digits = decimal_digits_from_ball(&diff, prec);
+    let dec_digits = approx_observed_digits(&diff, prec);
     let cutoff = (n_half * h_num) as f64 / (h_den as f64);
     println!(
         "| {name:<28} | {prec:>4} | {cutoff:>4.1} | {:>4} | {best_1t:>7.2} ms | {best_mt:>7.2} ms ({:>4.2}x) | ~{dec_digits:>5.1} digits |",
@@ -279,6 +386,7 @@ fn bench_integral<F>(
 }
 
 fn main() {
+    verify_certified_decimal_bound_edges();
     let n_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1);

@@ -42,14 +42,16 @@ index reduction order `-n_half..=n_half`).
 
 ### Certified continuous tail integrals outside $[a, 1 - a]$
 
-With $a = 1 / (1 + \exp(\pi \sinh T))$, the omitted continuous tails are evaluated in `Ball`:
+With $a = 1 / (1 + \exp(\pi \sinh T))$, the omitted continuous tails are evaluated in `Ball`
+and formatted strictly via pure-integer outward certification ($A^{10}\cdot 10^k \le B^{10}$
+on the exact dyadic upper bound $U = A/B$, zero `f64` in any `<=` bound):
 - $\int_0^a x^{-1/2}\,dx + \int_{1-a}^1 x^{-1/2}\,dx = 2\sqrt{a} + 2(1 - \sqrt{1-a})$,
 - $\int_0^a (-\ln x)\,dx + \int_{1-a}^1 (-\ln x)\,dx = a(1 - \ln a) + a + (1-a)\ln(1-a)$.
 
-| Cutoff $T$ | $-\log_{10}(a)$ | Continuous tail ($1/\sqrt{x}$) | Continuous tail ($|\ln x|$) |
-| ---: | ---: | ---: | ---: |
-| 3.00 | $\sim 13.5$ | $\le 10^{-6.3}$ | $\le 10^{-12.0}$ |
-| 4.00 | $\sim 37.0$ | $\le 10^{-18.1}$ | $\le 10^{-35.2}$ |
+| Cutoff $T$ | Certified $a \le$ | Continuous tail ($1/\sqrt{x}$) | Continuous tail ($|\ln x|$) |
+| ---: | :--- | :--- | :--- |
+| 3 | $10^{-13.6}$ (`811144091 * 2^-75`) | $\le 10^{-6.5}$ (`659908882 * 2^-51`) | $\le 10^{-12.1}$ (`823110552 * 2^-70`) |
+| 4 | $10^{-37.2}$ (`666609679 * 2^-153`) | $\le 10^{-18.3}$ (`598233523 * 2^-90`) | $\le 10^{-35.2}$ (`903399888 * 2^-147`) |
 
 This confirms why halving $h$ at fixed $T = 3.0$ saturates at $\sim 6.6$/$12.6$ digits, while
 extending $T$ to $4.0$ (129 nodes) lifts accuracy to $\sim 19.0$/$36.7$ digits in 5.3–7.0 ms on
