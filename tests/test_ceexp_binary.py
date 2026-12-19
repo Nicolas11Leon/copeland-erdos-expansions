@@ -260,37 +260,60 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         res_mm = ceexp.verify_ceexp_block(bad_mm_blob, 0)
         self.assertFalse(res_mm.ok)
 
-        # 2b. Kills removing ONLY `max_term` check (keeping `min_term` intact and re-hashing leaf/root).
-        h_max = copy.deepcopy(header)
-        blk0 = h_max["checkpoints"]["blocks"][0]
-        blk0["max_term"] = "999999999"
+        # 2b. Kills removing ONLY `max_term` or ONLY `min_term` check (re-hashing leaf/root coherently).
         body_mv = memoryview(body_part)[8:]
         from ceexp.certificate import _compute_merkle_root, _hash_block_bytes
 
-        blk0["sha256"] = _hash_block_bytes(
-            body_mv[blk0["offset"] : blk0["offset"] + blk0["length"]],
-            start_index=blk0["start_index"],
-            term_count=blk0["term_count"],
-            min_term=blk0["min_term"],
-            max_term=blk0["max_term"],
-        )
-        h_max["checkpoints"]["merkle_root_sha256"] = _compute_merkle_root(
-            [b["sha256"] for b in h_max["checkpoints"]["blocks"]]
-        )
-        res_max = ceexp.verify_ceexp_block(_repack(h_max), 0)
-        self.assertFalse(res_max.ok)
-        self.assertIn("min_term/max_term", res_max.detail)
+        for field in ("min_term", "max_term"):
+            h_stat = copy.deepcopy(header)
+            blk0 = h_stat["checkpoints"]["blocks"][0]
+            blk0[field] = "999999999"
+            blk0["sha256"] = _hash_block_bytes(
+                body_mv[blk0["offset"] : blk0["offset"] + blk0["length"]],
+                start_index=blk0["start_index"],
+                term_count=blk0["term_count"],
+                min_term=blk0["min_term"],
+                max_term=blk0["max_term"],
+            )
+            h_stat["checkpoints"]["merkle_root_sha256"] = _compute_merkle_root(
+                [b["sha256"] for b in h_stat["checkpoints"]["blocks"]]
+            )
+            res_stat = ceexp.verify_ceexp_block(_repack(h_stat), 0)
+            self.assertFalse(res_stat.ok)
+            self.assertIn("min_term/max_term", res_stat.detail)
+
+        # 2c. Non-int metadata types (bool / float) MUST be rejected by both CeexpReader and from_ceexp.
+        for bad_field, bad_val in (
+            ("start_index", False),
+            ("start_index", 0.9),
+            ("offset", False),
+            ("term_count", 100.9),
+        ):
+            h_bad = copy.deepcopy(header)
+            h_bad["checkpoints"]["blocks"][0][bad_field] = bad_val
+            bad_type_blob = _repack(h_bad)
+            with self.assertRaises(ValueError):
+                ceexp.CeexpReader(bad_type_blob)
+            with self.assertRaises(ValueError):
+                from_ceexp(bad_type_blob)
 
         # 3. Kills omitting mathematical position (`start_index`) protection:
-        #    Alter block 1's start_index from 100 to 0 -> rejected by both verify_block and from_ceexp.
+        #    Alter block 1's start_index from 100 to 0 -> rejected by CeexpReader.__init__,
+        #    verify_ceexp_block, and from_ceexp.
         h_pos = copy.deepcopy(header)
         h_pos["checkpoints"]["blocks"][1]["start_index"] = 0
         bad_pos_blob = _repack(h_pos)
+        with self.assertRaises(ValueError):
+            ceexp.CeexpReader(bad_pos_blob)
         res_pos = ceexp.verify_ceexp_block(bad_pos_blob, 1)
         self.assertFalse(res_pos.ok)
         self.assertIn("start_index", res_pos.detail)
         with self.assertRaisesRegex(ValueError, "start_index"):
             from_ceexp(bad_pos_blob)
+
+        # 3b. CeexpReader.__init__ rejects tampered Merkle root immediately.
+        with self.assertRaisesRegex(ValueError, "Merkle root SHA-256 mismatch"):
+            ceexp.CeexpReader(bad_root_blob)
 
         # 4. Reusable CeexpReader verifies multiple blocks without re-parsing header.
         reader = ceexp.CeexpReader(blob)

@@ -929,36 +929,79 @@ def _parse_ceexp_envelope(
     return header, mv[body_start:body_end], codec, term_count
 
 
+def _require_exact_nonneg_int(val: Any, field: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+        raise ValueError(f".ceexp v3 checkpoint {field} must be a non-negative int, got {val!r}")
+    return val
+
+
 class CeexpReader:
     """Reusable immutable reader for checkpointed ``.ceexp`` v3 containers (B3.2, #357).
 
-    Parses the JSON header and validates block index contiguity and the Merkle root once
-    at construction time so repeated random-access ``verify_block(i)`` calls decode only
-    the target block slice without re-parsing the header.
+    Parses the JSON header and validates exact integer metadata types, block contiguity,
+    and the Merkle root once at construction time so repeated random-access
+    ``verify_block(i)`` calls decode only the target block slice without re-parsing JSON.
     """
 
-    def __init__(self, payload: bytes | bytearray | memoryview) -> None:
+    def __init__(self, payload: bytes | bytearray | memoryview, *, _strict: bool = True) -> None:
         self._payload = bytes(payload)
         header, body_mv, codec, term_count = _parse_ceexp_envelope(self._payload)
         checkpoints = header.get("checkpoints")
         if not isinstance(checkpoints, dict) or not isinstance(checkpoints.get("blocks"), list):
             raise ValueError(".ceexp v3 container does not contain checkpoints")
-        blocks: list[dict[str, Any]] = checkpoints["blocks"]
+        raw_blocks: list[Any] = checkpoints["blocks"]
         self._header = header
         self._body_mv = body_mv
         self._codec = codec
         self._term_count = term_count
-        self._blocks = tuple(dict(b) for b in blocks)
-        self._declared_root = str(checkpoints.get("merkle_root_sha256", ""))
-        self._recomputed_root = _compute_merkle_root([str(b["sha256"]) for b in self._blocks])
-        # Precompute expected contiguous start_index for each block.
+
+        validated_blocks: list[dict[str, Any]] = []
         starts: list[int] = []
-        acc = 0
-        for b in self._blocks:
-            starts.append(acc)
-            acc += int(b["term_count"])
+        acc_terms = 0
+        cursor = 0
+        contiguity_ok = True
+        for b in raw_blocks:
+            if not isinstance(b, dict):
+                raise ValueError(".ceexp v3 checkpoint block entry must be an object")
+            offset = _require_exact_nonneg_int(b.get("offset"), "offset")
+            length = _require_exact_nonneg_int(b.get("length"), "length")
+            start_index = _require_exact_nonneg_int(b.get("start_index"), "start_index")
+            count = _require_exact_nonneg_int(b.get("term_count"), "term_count")
+            if not isinstance(b.get("min_term"), str) or not isinstance(b.get("max_term"), str):
+                raise ValueError(".ceexp v3 checkpoint min_term/max_term must be strings")
+            if not isinstance(b.get("sha256"), str):
+                raise ValueError(".ceexp v3 checkpoint sha256 must be a string")
+            if start_index != acc_terms or offset != cursor or offset + length > len(body_mv):
+                contiguity_ok = False
+            starts.append(acc_terms)
+            acc_terms += count
+            cursor += length
+            validated_blocks.append(
+                {
+                    "offset": offset,
+                    "length": length,
+                    "start_index": start_index,
+                    "term_count": count,
+                    "min_term": b["min_term"],
+                    "max_term": b["max_term"],
+                    "sha256": b["sha256"],
+                }
+            )
+        if acc_terms != term_count or cursor != len(body_mv):
+            contiguity_ok = False
+
+        self._blocks = tuple(validated_blocks)
+        self._declared_root = str(checkpoints.get("merkle_root_sha256", ""))
+        self._recomputed_root = _compute_merkle_root([b["sha256"] for b in self._blocks])
         self._expected_starts = tuple(starts)
-        self._total_indexed_terms = acc
+        self._total_indexed_terms = acc_terms
+        self._contiguity_ok = contiguity_ok
+
+        if _strict:
+            if not contiguity_ok:
+                raise ValueError(".ceexp v3 checkpoint index contiguity or bounds mismatch")
+            if self._recomputed_root != self._declared_root:
+                raise ValueError(".ceexp v3 Merkle root SHA-256 mismatch")
 
     @property
     def block_count(self) -> int:
@@ -1090,7 +1133,7 @@ def verify_ceexp_block(
     For repeated queries against the same container, prefer ``CeexpReader(payload)`` to
     parse the JSON header once.
     """
-    return CeexpReader(payload).verify_block(block_index)
+    return CeexpReader(payload, _strict=False).verify_block(block_index)
 
 
 def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
@@ -1109,12 +1152,16 @@ def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
         cursor = 0
         expected_start = 0
         for blk in blocks:
-            offset = int(blk["offset"])
-            length = int(blk["length"])
-            start_index = int(blk["start_index"])
-            count = int(blk["term_count"])
-            min_str = str(blk["min_term"])
-            max_str = str(blk["max_term"])
+            if not isinstance(blk, dict):
+                raise ValueError("invalid .ceexp v3 checkpoint block entry")
+            offset = _require_exact_nonneg_int(blk.get("offset"), "offset")
+            length = _require_exact_nonneg_int(blk.get("length"), "length")
+            start_index = _require_exact_nonneg_int(blk.get("start_index"), "start_index")
+            count = _require_exact_nonneg_int(blk.get("term_count"), "term_count")
+            min_str = blk.get("min_term")
+            max_str = blk.get("max_term")
+            if not isinstance(min_str, str) or not isinstance(max_str, str):
+                raise ValueError("invalid .ceexp v3 checkpoint min_term/max_term")
             if start_index != expected_start:
                 raise ValueError("non-contiguous .ceexp v3 checkpoint block start_index")
             if offset != cursor or offset + length > len(body_mv):
