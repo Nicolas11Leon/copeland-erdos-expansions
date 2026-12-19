@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 11
+# Native Kernels Contract (`ceexp-core`), Version 12
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -1171,6 +1171,22 @@ Version 11 (4.1, #352) adds the first output of the native kernels that is not a
 - the binding fills that `bytearray` with the GIL released. Python code cannot reach it until it returns, so nothing else can read or write it meanwhile.
 
 The `bytearray` then shrinks to the primes. There is no `int` per prime and no intermediate `Vec`, and the bridge keeps `#![deny(unsafe_code)]`: the buffer comes from `PyByteArray::new_with`, a safe constructor of `pyo3`, not from an implementation of the buffer protocol. A bound short by rounding would make the kernel fail with `InvalidArgument`, never write past the buffer. The comment of `prime_count_bound` shows that the 64 extra primes cover the rounding of `f64` for every bound below `2^50`.
+
+## Contract Version 12
+
+Version 12 (4.1, #353) adds the decimal text of the terms of a certificate, the bytes that `ceexp.certificate._compute_terms_sha256` hashes for `terms_sha256`.
+
+| Native functions (positional only) | Python twins | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `terms_ascii(terms, start, stop)` | the join of `_compute_terms_sha256`: `",".join(map(str, chunk))`, and `_canonical_int_str` for the terms past `sys.get_int_max_str_digits()` | `terms` a tuple or list; `start >= 0`; `stop` clipped to `len(terms)` | `bytes`: `terms[start:stop]` in decimal ASCII joined by commas, each as `str(int)` writes it; `None` when one is not exactly an `int`, or has more than `2**32` bits |
+
+SHA-256 itself stays on `hashlib` (ADR-0012, decision 11): only the text moves to Rust, where the decimal form of the terms took over 96 % of the time of `_compute_terms_sha256`. How the text is written:
+- **Blocks.** `ceexp` hands the terms over in blocks of 65,536 and joins the blocks with commas, so `hashlib` reads the same bytes as on the pure-Python path. `terms_sha256` is therefore identical on every backend.
+- **Terms that fit in `i64`.** A loop writes them two digits at a time (`digits::push_decimal_i64` in `ceexp_core`).
+- **Terms past `i64` with up to 300 digits.** Python's own `str` writes them; it costs less than crossing them into the engine. The digit limit of `int` is never below 640, so `str` always takes them.
+- **Larger terms.** They cross as their bytes (`int.to_bytes`), and the decimal conversion of the integer engine writes them (`Int::to_decimal`). It has no limit on the number of digits, matching `_canonical_int_str` past `sys.get_int_max_str_digits()`.
+- **No exceptions in runs of large terms.** After a term past `i64`, the next one's float value chooses its path, rounded to nearest: below `9e18` it is inside `i64`, and below `1e300` it has at most 300 digits. A failed `i64` extraction would cost a Python exception per term, as in the Engel and Pierce expansions, where nearly every term is past `i64`.
+- **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 

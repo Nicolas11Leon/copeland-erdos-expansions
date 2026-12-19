@@ -7,6 +7,14 @@
   - New `ceexp.primes_up_to_buffer(limit)`, the primes of `primes_up_to` as a read-only `memoryview` of format `"Q"`: 8 bytes per prime and no `int` per prime. `primes_up_to` itself is unchanged.
   - With `ceexp-core` the view is over a `bytearray` that the Rust sieve fills with no copy (contract version 11, `primes_up_to_bytes`; `sieve::primes_up_to_ne_bytes` in `ceexp_core`). Without it, the pure-Python sieve fills an `array("Q")` without building a list.
   - Up to `10^8` on the i5-10300H, best of 5 rounds in alternation, each call in a fresh process, run twice: 0.0387 s against 0.1615 s for `primes_up_to` (4.17× faster), and a peak growth of 52.4 MiB against 264.6 MiB (5.05× lower). On the pure-Python path, up to `10^7`: 1.63× faster, with a 2.39× lower peak (`benchmarks/results/primes_buffer_x86_64.md`, `benchmarks/bench_primes_buffer.py`).
+- **Decimal text of certificate terms (#353):**
+  - `_compute_terms_sha256`, the digest `terms_sha256` of every certificate, now hashes a text that the Rust bridge writes (contract version 12, `terms_ascii`; `digits::push_decimal_i64` in `ceexp_core`), with no Python string per term.
+  - SHA-256 stays on `hashlib` (ADR-0012, decision 11), and the digest is the same on every backend.
+  - Terms past `i64` with up to 300 digits are written by Python's `str`, larger ones by the integer engine. After a term past `i64`, the float value of the next one chooses its path, so a run of large terms costs no Python exception.
+  - The terms of the continued fraction of the Copeland–Erdős constant, best of 11 rounds in alternation, run twice:
+    - at `10^5` digits: 2.20 ms against 13.54 ms (6.15× faster);
+    - at `10^6` digits: 22.4 ms against 131.4 ms (5.87×).
+  - Other expansions at `10^5` digits: Lüroth 6.10×, greedy Egyptian 5.84×, and Engel and Pierce 1.02× to 1.03× (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
 
 ## 4.0.0 (2026-12-18)
 

@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 11)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 12)."""
 
 from typing import TypeAlias, TypedDict
 
@@ -237,6 +237,13 @@ def radical_embed_digits(n: int, base: int, min_primes: int, /) -> str: ...
 
 def pattern_radicals(seq: Elements, start: int, count: int, /) -> tuple[list[int], int]: ...
 def modular_thermometer(seq: Elements, base: int, /) -> tuple[int, int, int, int]: ...
+
+# Contract version 12: certificates (ceexp.certificate). terms_ascii writes terms[start:stop]
+# of a tuple or list in decimal ASCII joined by commas, as str does, for the hashlib digest
+# of _compute_terms_sha256; None when a term is not exactly an int or has more than 2**32
+# bits.
+
+def terms_ascii(terms: tuple[int, ...] | list[int], start: int, stop: int, /) -> bytes | None: ...
 
 # Diagnostics, outside the contract tables: the limb kernels of ceexp_asm in use (ADR-0012).
 # ceexp never calls it, and no result depends on it.

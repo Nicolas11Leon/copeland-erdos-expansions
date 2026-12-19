@@ -35,8 +35,9 @@ embedding digit strings. Contract version 10 adds kernels of ``ceexp.analyzers``
 statistics of the modular power residue thermometer, with their exact sum on the same
 thread pool, and windows of the radicals of ``detect_patterns``. Contract version 11
 adds the primes of ``primes_up_to`` as a ``bytearray`` of ``u64``, which
-``ceexp.primes_up_to_buffer`` hands out as a ``memoryview`` with no copy; see
-``docs/native/contract.md``.
+``ceexp.primes_up_to_buffer`` hands out as a ``memoryview`` with no copy. Contract
+version 12 adds the decimal text of the terms of a certificate, which ``ceexp`` hashes
+with ``hashlib`` for ``terms_sha256``; see ``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
 that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
@@ -154,6 +155,7 @@ from ._native import (
     staircase_digits,
     sturm_sequence,
     sturm_variations,
+    terms_ascii,
     zeta_bernoulli_even,
     zeta_clear_cache,
     zeta_direct_path,
@@ -272,6 +274,7 @@ __all__ = [
     "staircase_digits",
     "sturm_sequence",
     "sturm_variations",
+    "terms_ascii",
     "zeta_bernoulli_even",
     "zeta_clear_cache",
     "zeta_direct_path",

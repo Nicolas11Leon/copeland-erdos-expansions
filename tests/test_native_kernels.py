@@ -14,7 +14,7 @@ import unittest
 from collections.abc import Callable
 from typing import Any
 
-from ceexp import _backend, constant
+from ceexp import _backend, certificate, constant
 
 try:
     from hypothesis import given, settings, strategies as st
@@ -22,6 +22,13 @@ try:
     HAS_HYPOTHESIS = True
 except ImportError:  # pragma: no cover - optional dev dependency
     HAS_HYPOTHESIS = False
+
+
+class _Subint(int):
+    """An int subclass whose str is not that of its value."""
+
+    def __str__(self) -> str:
+        return f"subint {int(self)}"
 
 
 def _rust_and_reference(fn: Callable[..., Any], *args: Any) -> tuple[Any, Any]:
@@ -104,6 +111,41 @@ class TestNativeKernels(unittest.TestCase):
                     with _backend.force_backend(backend), self.assertRaises(error):
                         fn(*args)
 
+    def test_terms_sha256(self) -> None:
+        rng = random.Random(353)
+        mixed = (rng.choice((rng.randrange(10), rng.randrange(2**70), -rng.randrange(2**130))) for _ in range(3_000))
+        cases: list[tuple[int, ...] | list[int]] = [
+            (),
+            (0,),
+            (1, 2, 3),
+            (-5, 0, 7),
+            (2**63 - 1, 2**63, -(2**63), -(2**63) - 1, 2**64, -(2**200) - 1, 10**5_000 + 7),
+            tuple(rng.randrange(-(10**6), 10**6) for _ in range(5_000)),
+            tuple(mixed),
+            tuple(range((1 << 16) + 3)),  # more than one block of terms_ascii
+            [1, 22, 333],
+            (True, False, 2),  # str(True) is not str(1): the Python join
+            (1, _Subint(5), 3),
+        ]
+        for terms in cases:  # not assert_same: its message would print 10**5_000
+            with self.subTest(terms=terms[:4]):
+                fast, reference = _rust_and_reference(certificate._compute_terms_sha256, terms)
+                self.assertEqual(fast, reference)
+
+    def test_terms_ascii(self) -> None:
+        with _backend.force_backend("rust"):
+            native = _backend.native()
+        terms = (0, -1, 12, 2**64, -(10**40), 10**5_000)
+        text = ",".join(map(certificate._canonical_int_str, terms)).encode()
+        self.assertEqual(native.terms_ascii(terms, 0, len(terms)), text)
+        self.assertEqual(native.terms_ascii(list(terms), 0, 99), text)
+        self.assertEqual(native.terms_ascii(terms, 2, 4), b"12,18446744073709551616")
+        self.assertEqual(native.terms_ascii(terms, 6, 9), b"")
+        self.assertIsNone(native.terms_ascii((1, True), 0, 2))
+        self.assertIsNone(native.terms_ascii([_Subint(4)], 0, 1))
+        with self.assertRaises(TypeError):
+            native.terms_ascii(range(3), 0, 3)
+
     if HAS_HYPOTHESIS:
 
         @settings(max_examples=150, deadline=None)
@@ -121,6 +163,12 @@ class TestNativeKernels(unittest.TestCase):
         def test_primes_up_to_property(self, limit: int) -> None:
             self.assert_same(constant.primes_up_to, limit)
             self.assert_same(constant.primes_up_to_buffer, limit)
+
+        @settings(max_examples=150, deadline=None)
+        @given(terms=st.lists(st.integers(min_value=-(2**200), max_value=2**200), max_size=80))
+        def test_terms_sha256_property(self, terms: list[int]) -> None:
+            self.assert_same(certificate._compute_terms_sha256, tuple(terms))
+            self.assert_same(certificate._compute_terms_sha256, terms)
 
 
 if __name__ == "__main__":

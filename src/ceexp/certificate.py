@@ -150,9 +150,26 @@ def _increment_decimal_str(digits: str) -> str:
 
 
 _TERMS_HASH_CHUNK_SIZE = 4096
+# The Rust bridge of ceexp-core (contract version 12) writes the decimal text of this many
+# terms at a time (terms_ascii); the blocks join with commas, so hashlib reads the same
+# bytes as from the chunks of the Python join below, and the digest is the same.
+_NATIVE_TERMS_BLOCK = 1 << 16
 
 
 def _compute_terms_sha256(terms: Sequence[int]) -> str:
+    native = _backend.native()
+    if native is not None and type(terms) in (tuple, list):
+        h = hashlib.sha256(b"ceexp:terms:v1:")
+        count = len(terms)
+        for start in range(0, count, _NATIVE_TERMS_BLOCK):
+            block = native.terms_ascii(terms, start, start + _NATIVE_TERMS_BLOCK)
+            if block is None:  # a bool, an int subclass or a huge term: the Python join
+                break
+            if start > 0:
+                h.update(b",")
+            h.update(block)
+        else:
+            return h.hexdigest()
     h = hashlib.sha256(b"ceexp:terms:v1:")
     limit = sys.get_int_max_str_digits()
     safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
