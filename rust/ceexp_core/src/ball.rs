@@ -13,7 +13,9 @@
 use crate::KernelError;
 use crate::bigint::Int;
 use crate::bin_interval::BinInterval;
+use crate::constants;
 use crate::exact_interval::{ExactInterval, Rational};
+use crate::transcendentals;
 
 /// Number of mantissa bits in [`Mag`].
 const MAG_BITS: u32 = 30;
@@ -683,6 +685,148 @@ impl Ball {
         let hi = mid_r.add(&rad_r)?;
         ExactInterval::new(lo, hi)
     }
+
+    /// Exact point [`BinInterval`] for the midpoint `mid * 2^exp` at at least `min_bits` fractional bits.
+    fn midpoint_bin_interval(&self, min_bits: u64) -> Result<BinInterval, KernelError> {
+        let bits = if self.exp < 0 {
+            min_bits.max((-i128::from(self.exp)) as u64)
+        } else {
+            min_bits
+        };
+        let shift = i128::from(self.exp) + i128::from(bits);
+        let scaled = if shift >= 0 {
+            self.mid.checked_shl(shift as u64)?
+        } else {
+            self.mid.shr_floor((-shift) as u64)
+        };
+        BinInterval::with_bits(scaled.clone(), scaled, i128::from(bits))
+    }
+
+    /// Certified enclosure of `pi` to `prec` bits (Chudnovsky binary splitting).
+    pub fn pi(prec: u64) -> Result<Self, KernelError> {
+        let bits = i64::try_from(prec.max(2)).map_err(|_| KernelError::TooLarge)?;
+        let iv = constants::pi_interval(bits)?;
+        Self::from_bin_interval(&iv)
+    }
+
+    /// Certified enclosure of Euler's number `e` to `prec` bits.
+    pub fn e(prec: u64) -> Result<Self, KernelError> {
+        let bits = i64::try_from(prec.max(2)).map_err(|_| KernelError::TooLarge)?;
+        let iv = constants::e_interval(bits)?;
+        Self::from_bin_interval(&iv)
+    }
+
+    /// Certified enclosure of `ln(2)` to `prec` bits.
+    pub fn ln2(prec: u64) -> Result<Self, KernelError> {
+        let bits = i64::try_from(prec.max(2)).map_err(|_| KernelError::TooLarge)?;
+        let iv = constants::ln2_interval(bits)?;
+        Self::from_bin_interval(&iv)
+    }
+
+    /// Certified enclosure of `exp(self)` to `prec` bits.
+    ///
+    /// When `self.rad <= 1/2`, evaluates `exp` once at the midpoint and propagates the
+    /// radius in $O(1)$ via $|e^x - e^m| \le e^m (e^r - 1) \le 2 e^m r$.
+    pub fn exp(&self, prec: u64) -> Result<Self, KernelError> {
+        let p = prec.max(2);
+        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
+        // Check if rad <= 1/2 (i.e. rad == 0 or rad.exp <= -1, since val < 2^exp <= 1/2).
+        if !self.rad.is_zero() && self.rad.exp > -1 {
+            let iv = self.to_bin_interval(p)?;
+            let out = constants::exp_interval(&iv, bits)?;
+            return Self::from_bin_interval(&out);
+        }
+        let mid_iv = self.midpoint_bin_interval(p)?;
+        let exp_mid_iv = constants::exp_interval(&mid_iv, bits)?;
+        let mut res = Self::from_bin_interval(&exp_mid_iv)?;
+        if !self.rad.is_zero() {
+            // Upper bound on e^m: |res.mid * 2^res.exp| + res.rad.
+            let em_hi = Mag::from_int_abs_ceil(&res.mid, res.exp)?.add_ceil(res.rad)?;
+            // 2 * em_hi * self.rad (since e^r - 1 <= 2*r for 0 <= r <= 1/2).
+            let two_em = Mag {
+                mant: em_hi.mant,
+                exp: if em_hi.is_zero() {
+                    0
+                } else {
+                    em_hi.exp.checked_add(1).ok_or(KernelError::TooLarge)?
+                },
+            };
+            let prop = two_em.mul_ceil(self.rad)?;
+            res.rad = res.rad.add_ceil(prop)?;
+        }
+        res.round(p)
+    }
+
+    /// Certified enclosure of `ln(self)` to `prec` bits (requires strictly positive ball).
+    ///
+    /// Evaluates `ln` once at the midpoint and propagates the radius in $O(1)$ via
+    /// $|\ln(x) - \ln(m)| \le r / (m - r)$.
+    pub fn ln(&self, prec: u64) -> Result<Self, KernelError> {
+        if !self.mid.is_positive() {
+            return Err(KernelError::InvalidArgument("ln of non-positive ball"));
+        }
+        let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
+        let lower = m_lo.sub_lower(self.rad);
+        if lower.is_zero() {
+            return Err(KernelError::InvalidArgument(
+                "ln of ball not strictly positive",
+            ));
+        }
+        let p = prec.max(2);
+        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
+        let mid_iv = self.midpoint_bin_interval(p)?;
+        let ln_mid_iv = transcendentals::ln_interval(&mid_iv, bits)?;
+        let mut res = Self::from_bin_interval(&ln_mid_iv)?;
+        if !self.rad.is_zero() {
+            let prop = self.rad.div_ceil(lower)?;
+            res.rad = res.rad.add_ceil(prop)?;
+        }
+        res.round(p)
+    }
+
+    /// Certified enclosure of `atan(self)` to `prec` bits.
+    ///
+    /// Evaluates `atan` once at the midpoint and propagates the radius in $O(1)$ via
+    /// $|\arctan(x) - \arctan(m)| \le r$ (since $|\arctan'(t)| = (1+t^2)^{-1} \le 1$).
+    pub fn atan(&self, prec: u64) -> Result<Self, KernelError> {
+        let p = prec.max(2);
+        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
+        let mid_iv = self.midpoint_bin_interval(p)?;
+        let atan_mid_iv = transcendentals::atan_interval(&mid_iv, bits)?;
+        let mut res = Self::from_bin_interval(&atan_mid_iv)?;
+        if !self.rad.is_zero() {
+            res.rad = res.rad.add_ceil(self.rad)?;
+        }
+        res.round(p)
+    }
+
+    /// Certified simultaneous enclosure of `(sin(self), cos(self))` to `prec` bits.
+    ///
+    /// Evaluates `(sin, cos)` once at the midpoint and propagates `self.rad` in $O(1)$
+    /// since $|\sin'(t)| \le 1$ and $|\cos'(t)| \le 1$ everywhere on $\mathbb{R}$.
+    pub fn sin_cos(&self, prec: u64) -> Result<(Self, Self), KernelError> {
+        let p = prec.max(2);
+        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
+        let mid_iv = self.midpoint_bin_interval(p)?;
+        let (sin_iv, cos_iv) = transcendentals::sin_cos_interval(&mid_iv, bits)?;
+        let mut s = Self::from_bin_interval(&sin_iv)?;
+        let mut c = Self::from_bin_interval(&cos_iv)?;
+        if !self.rad.is_zero() {
+            s.rad = s.rad.add_ceil(self.rad)?;
+            c.rad = c.rad.add_ceil(self.rad)?;
+        }
+        Ok((s.round(p)?, c.round(p)?))
+    }
+
+    /// Certified enclosure of `sin(self)` to `prec` bits.
+    pub fn sin(&self, prec: u64) -> Result<Self, KernelError> {
+        Ok(self.sin_cos(prec)?.0)
+    }
+
+    /// Certified enclosure of `cos(self)` to `prec` bits.
+    pub fn cos(&self, prec: u64) -> Result<Self, KernelError> {
+        Ok(self.sin_cos(prec)?.1)
+    }
 }
 
 /// Computes `(floor(x * 2^shift), ceil(x * 2^shift))`.
@@ -842,5 +986,75 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn ball_elementary_functions_rigorous_enclosures() {
+        let prec = 256u64;
+        // 1. pi == 4 * atan(1)
+        let pi = Ball::pi(prec).unwrap();
+        let four_atan1 = Ball::from_int(Int::from(4u64))
+            .mul(&Ball::from_int(Int::ONE).atan(prec).unwrap(), prec)
+            .unwrap();
+        let diff_pi = pi.sub(&four_atan1, prec).unwrap();
+        assert!(encloses_rational(&diff_pi, &Rational::from_int(Int::ZERO)));
+
+        // 2. e == exp(1) and ln(e) == 1
+        let e = Ball::e(prec).unwrap();
+        let exp1 = Ball::from_int(Int::ONE).exp(prec).unwrap();
+        assert!(encloses_rational(
+            &e.sub(&exp1, prec).unwrap(),
+            &Rational::from_int(Int::ZERO)
+        ));
+        assert!(encloses_rational(
+            &e.ln(prec).unwrap(),
+            &Rational::from_int(Int::ONE)
+        ));
+
+        // 3. ln(2) == ln2 and exp(ln(x)) encloses x for rational x with non-zero ball radius
+        let ln2 = Ball::ln2(prec).unwrap();
+        let ln_of_2 = Ball::from_int(Int::from(2u64)).ln(prec).unwrap();
+        assert!(encloses_rational(
+            &ln2.sub(&ln_of_2, prec).unwrap(),
+            &Rational::from_int(Int::ZERO)
+        ));
+
+        let r = Rational::new(Int::from(355i64), Int::from(113i64)).unwrap();
+        let b = Ball::from_rational(&r, prec).unwrap();
+        let back = b.ln(prec).unwrap().exp(prec).unwrap();
+        assert!(encloses_rational(&back, &r));
+
+        // 4. sin(x)^2 + cos(x)^2 encloses 1 for negative, zero, and positive balls
+        for x_num in [-7i64, 0, 1, 5] {
+            let xr = Rational::new(Int::from(x_num), Int::from(3i64)).unwrap();
+            let xb = Ball::from_rational(&xr, prec).unwrap();
+            let (s, c) = xb.sin_cos(prec).unwrap();
+            let sum_sq = s
+                .sqr(prec)
+                .unwrap()
+                .add(&c.sqr(prec).unwrap(), prec)
+                .unwrap();
+            assert!(encloses_rational(&sum_sq, &Rational::from_int(Int::ONE)));
+        }
+
+        // 5. Large-radius exp fallback (rad > 1/2) still encloses exp(m + rad) and exp(m - rad).
+        let wide = Ball {
+            mid: Int::from(2i64),
+            exp: 0,
+            rad: Mag::ONE, // [1, 3]
+        };
+        let exp_wide = wide.exp(128).unwrap();
+        let e1 = Ball::from_int(Int::ONE)
+            .exp(128)
+            .unwrap()
+            .to_exact_interval()
+            .unwrap();
+        let e3 = Ball::from_int(Int::from(3i64))
+            .exp(128)
+            .unwrap()
+            .to_exact_interval()
+            .unwrap();
+        let ew = exp_wide.to_exact_interval().unwrap();
+        assert!(ew.lo() <= e1.lo() && ew.hi() >= e3.hi());
     }
 }
