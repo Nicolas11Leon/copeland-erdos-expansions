@@ -118,6 +118,47 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         # Exact byte-level parity with Rust codec vector: [2] -> 0b1000_0000.
         self.assertEqual(_encode_ceexp_terms([2], "elias_gamma_luroth"), b"\x80")
 
+    def test_checkpointed_merkle_blocks_and_random_access(self) -> None:
+        import time
+
+        digits = ceexp.copeland_erdos_digits(5000)
+        for algo in ("luroth", "continued_fraction", "engel"):
+            cert = certify_expansion(algo, digits)
+            blob = to_ceexp(cert, block_size=500)
+            self.assertEqual(from_ceexp(blob), cert)
+
+            (hlen,) = struct.unpack(">I", blob[8:12])
+            header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+            cp = header["checkpoints"]
+            self.assertEqual(cp["block_size"], 500)
+            self.assertEqual(len(cp["merkle_root_sha256"]), 64)
+            n_blocks = len(cp["blocks"])
+            self.assertGreaterEqual(n_blocks, 1)
+
+            # Verify random block and check timing (< 50 ms even in pure stdlib).
+            target_idx = n_blocks // 2
+            t0 = time.perf_counter()
+            res = ceexp.verify_ceexp_block(blob, target_idx)
+            elapsed_ms = (time.perf_counter() - t0) * 1e3
+            self.assertTrue(res.ok)
+            self.assertEqual(res.block_index, target_idx)
+            self.assertEqual(
+                res.terms,
+                cert.terms[res.start_index : res.start_index + res.term_count],
+            )
+            self.assertLess(elapsed_ms, 50.0)
+
+            # Corrupt a single byte inside target block -> block verification fails cleanly.
+            body_start = 20 + hlen
+            blk_meta = cp["blocks"][target_idx]
+            corrupt = bytearray(blob)
+            corrupt[body_start + blk_meta["offset"]] ^= 0x01
+            bad_res = ceexp.verify_ceexp_block(corrupt, target_idx)
+            self.assertFalse(bad_res.ok)
+            self.assertIn("SHA-256 mismatch", bad_res.detail)
+            with self.assertRaises(ValueError):
+                from_ceexp(corrupt)
+
 
 if __name__ == "__main__":
     unittest.main()

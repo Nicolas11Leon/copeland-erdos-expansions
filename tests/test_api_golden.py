@@ -542,6 +542,22 @@ def _certificate_cases(c: Corpus) -> None:
         lambda: ceexp.from_ceexp(ceexp.to_ceexp(ceexp.certify_expansion("continued_fraction", ce600))),
     )
     c.add(
+        "certificate/verify_ceexp_block/luroth",
+        "verify_ceexp_block",
+        lambda: ceexp.verify_ceexp_block(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100), 1
+        ),
+    )
+    c.add(
+        "certificate/BlockVerification/bool",
+        "BlockVerification",
+        lambda: bool(
+            ceexp.verify_ceexp_block(
+                ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100), 0
+            )
+        ),
+    )
+    c.add(
         "certificate/ExpansionCertificate/to_dict",
         "ExpansionCertificate.to_dict",
         lambda: _dict_without_provenance(ceexp.certify_expansion("luroth", ce600)),

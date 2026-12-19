@@ -6,6 +6,7 @@ from .algebraic import (
     certify_algebraic,
 )
 from .certificate import (
+    BlockVerification,
     CertificateVerification,
     ExpansionCertificate,
     certify_batch,
@@ -14,6 +15,7 @@ from .certificate import (
     certify_rational_interval,
     from_ceexp,
     to_ceexp,
+    verify_ceexp_block,
     verify_certificate,
 )
 from .constant import (
@@ -101,6 +103,7 @@ __version__ = "4.0.0"
 __all__ = [
     "AlgebraicCertification",
     "BLOCK_RULES",
+    "BlockVerification",
     "CARRY_MODES",
     "CertificateVerification",
     "DecimalInterval",
@@ -169,6 +172,7 @@ __all__ = [
     "ten_is_square_mod",
     "to_ceexp",
     "trace_formal_branch",
+    "verify_ceexp_block",
     "verify_certificate",
     "zeta_interval",
 ]
