@@ -174,6 +174,17 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid .ceexp v3 term_count"):
             from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bool_tc_hbytes)) + bool_tc_hbytes + body_part)
 
+        # 1d. Kills accepting float/bool/str/missing as `schema_version` in header JSON.
+        for bad_sv in (3.0, True, "3", None):
+            bad_sv_header = dict(header)
+            if bad_sv is None:
+                bad_sv_header.pop("schema_version", None)
+            else:
+                bad_sv_header["schema_version"] = bad_sv
+            bad_sv_hbytes = json.dumps(bad_sv_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported .ceexp binary schema_version"):
+                from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bad_sv_hbytes)) + bad_sv_hbytes + body_part)
+
         # 2. Extreme integer boundaries including > 4300 digits (sys.get_int_max_str_digits).
         giant = (10**4500) + 7
         boundary_terms = (0, -1, 1, (1 << 63) - 1, -(1 << 63), 1 << 64, giant, -giant)
