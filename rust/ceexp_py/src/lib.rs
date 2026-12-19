@@ -63,31 +63,26 @@ impl<'a, 'py> FromPyObject<'a, 'py> for BigInt {
         if let Ok(small) = int.extract::<i64>() {
             return Ok(BigInt(Int::from(small)));
         }
-        large_int(&int)?
-            .map(BigInt)
-            .ok_or_else(|| to_py_err(KernelError::TooLarge))
+        let bits: u64 = int.call_method0("bit_length")?.extract()?;
+        if bits > MAX_BITS {
+            return Err(to_py_err(KernelError::TooLarge));
+        }
+        large_int(&int, bits).map(BigInt)
     }
 }
 
-/// A Python `int` outside `i64`, through its bytes (`int.to_bytes`); `None` above
-/// `MAX_BITS` bits.
-fn large_int(int: &Bound<'_, PyInt>) -> PyResult<Option<Int>> {
+/// A Python `int` of `bits` bits outside `i64`, through the bytes of its magnitude
+/// (`int.to_bytes`).
+fn large_int(int: &Bound<'_, PyInt>, bits: u64) -> PyResult<Int> {
     let negative = int.lt(0)?;
     let magnitude = if negative {
         int.neg()?
     } else {
         int.to_owned().into_any()
     };
-    let bits: u64 = magnitude.call_method0("bit_length")?.extract()?;
-    if bits > MAX_BITS {
-        return Ok(None);
-    }
     let bytes = magnitude.call_method1("to_bytes", (bits.div_ceil(8), "little"))?;
     let bytes = bytes.cast::<PyBytes>()?;
-    Ok(Some(Int::from_sign_magnitude_le(
-        negative,
-        bytes.as_bytes(),
-    )))
+    Ok(Int::from_sign_magnitude_le(negative, bytes.as_bytes()))
 }
 
 impl<'py> IntoPyObject<'py> for BigInt {
@@ -2113,79 +2108,129 @@ fn primes_up_to_bytes(py: Python<'_>, limit: u64) -> PyResult<Bound<'_, PyByteAr
 // Contract version 12: certificates
 // ---------------------------------------------------------------------------
 
-/// Appends one term to the text of `terms_ascii`: false when it is not exactly an
-/// `int`, or has more than `MAX_BITS` bits. `wide` says that the term before was outside
-/// `i64`. The next one likely is too, and a failed `i64` extraction costs a Python
-/// exception, so its float value chooses the path first.
-fn push_term(out: &mut Vec<u8>, term: &Bound<'_, PyAny>, wide: &mut bool) -> PyResult<bool> {
+/// Terms of at most this many bits (633 digits) are written by Python's `str`: below
+/// every digit limit of `int` (never below 640), and faster than a crossing into the
+/// engine.
+const STR_BITS: u64 = 2_100;
+
+/// How `push_term` reads a term: as the one before it, since runs of terms keep their
+/// size, and a failed conversion costs a Python exception.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Size {
+    /// An `i64` extraction first.
+    Small,
+    /// The float value first: rounded to nearest, below `9e18` the term is inside `i64`,
+    /// and below `1e300` it has at most 300 digits; past `2**1024` it fails.
+    Wide,
+    /// The bit length first, with no conversion that could fail.
+    Huge,
+}
+
+/// Appends one term to the text of `terms_ascii`, and sets `size` for the next one:
+/// false when the term is not exactly an `int`.
+fn push_term(
+    out: &mut Vec<u8>,
+    term: &Bound<'_, PyAny>,
+    (max_bits, large): (u64, &Bound<'_, PyAny>),
+    size: &mut Size,
+) -> PyResult<bool> {
     if !term.is_exact_instance_of::<PyInt>() {
         return Ok(false);
     }
-    if !*wide {
+    if *size == Size::Small {
         if let Ok(small) = term.extract::<i64>() {
             digits::push_decimal_i64(out, small);
             return Ok(true);
         }
-        *wide = true;
+        *size = Size::Wide;
     }
-    // The float value of an int is rounded to nearest:
-    // - below 9e18 the term is inside `i64`;
-    // - below 1e300 it has at most 300 digits. `str` writes those whatever the digit limit
-    //   of `int` (never below 640), and faster than a crossing into the engine.
-    // Past 2**1024 the conversion fails, and the engine writes the term.
-    match term.extract::<f64>() {
-        Ok(x) if x.abs() < 9e18 => {
-            *wide = false;
-            digits::push_decimal_i64(out, term.extract::<i64>()?);
+    if *size == Size::Wide {
+        match term.extract::<f64>() {
+            Ok(x) if x.abs() < 9e18 => {
+                *size = Size::Small;
+                digits::push_decimal_i64(out, term.extract::<i64>()?);
+                return Ok(true);
+            }
+            Ok(x) if x.abs() < 1e300 => {
+                out.extend_from_slice(term.str()?.to_str()?.as_bytes());
+                return Ok(true);
+            }
+            _ => *size = Size::Huge,
         }
-        Ok(x) if x.abs() < 1e300 => out.extend_from_slice(term.str()?.to_str()?.as_bytes()),
-        _ => match large_int(term.cast::<PyInt>()?)? {
-            Some(int) => out.extend_from_slice(int.to_decimal().as_bytes()),
-            None => return Ok(false),
-        },
+    }
+    let bits: u64 = term
+        .call_method0(pyo3::intern!(term.py(), "bit_length"))?
+        .extract()?;
+    if bits < 64 {
+        *size = Size::Small;
+        digits::push_decimal_i64(out, term.extract::<i64>()?);
+        return Ok(true);
+    }
+    if bits < 997 {
+        *size = Size::Wide; // below 2**996 < 1e300
+    }
+    if bits <= STR_BITS {
+        out.extend_from_slice(term.str()?.to_str()?.as_bytes());
+    } else if bits > max_bits {
+        let text = large.call1((term,))?;
+        out.extend_from_slice(text.cast::<PyString>()?.to_str()?.as_bytes());
+    } else {
+        out.extend_from_slice(
+            large_int(term.cast::<PyInt>()?, bits)?
+                .to_decimal()
+                .as_bytes(),
+        );
     }
     Ok(true)
 }
 
+/// The text of `terms_ascii` for the `len` terms that `get` reads.
+fn write_terms<'py>(
+    len: usize,
+    get: impl Fn(usize) -> PyResult<Bound<'py, PyAny>>,
+    start: usize,
+    stop: usize,
+    large: (u64, &Bound<'py, PyAny>),
+) -> PyResult<Option<Vec<u8>>> {
+    let stop = stop.min(len);
+    let mut out = Vec::with_capacity(3 * stop.saturating_sub(start));
+    let mut size = Size::Small;
+    for i in start..stop {
+        if i > start {
+            out.push(b',');
+        }
+        if !push_term(&mut out, &get(i)?, large, &mut size)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(out))
+}
+
 /// The terms `terms[start:stop]` of a certificate, `terms` a tuple or list, in decimal
 /// ASCII joined by commas, each as `str(int)` writes it: the text that
-/// `_compute_terms_sha256` hands to `hashlib`, with no Python string per term. `None`
-/// when one of them is not exactly an `int` (a `bool` or a subclass, whose `str` may
-/// differ from that of its value) or has more than `MAX_BITS` bits: `ceexp` then joins
-/// them in Python.
+/// `_compute_terms_sha256` hands to `hashlib`, with no Python string per term.
+/// `large(term)` writes the terms with more than `STR_BITS` and `max_bits` bits (`max_bits`
+/// at most `MAX_BITS`), and must return their decimal `str`. `None` when a term is not
+/// exactly an `int` (a `bool` or a subclass, whose `str` may differ from that of its
+/// value): `ceexp` then joins the terms in Python.
 #[pyfunction]
-#[pyo3(signature = (terms, start, stop, /))]
+#[pyo3(signature = (terms, start, stop, max_bits, large, /))]
 fn terms_ascii<'py>(
     py: Python<'py>,
     terms: &Bound<'py, PyAny>,
     start: usize,
     stop: usize,
+    max_bits: u64,
+    large: &Bound<'py, PyAny>,
 ) -> PyResult<Option<Bound<'py, PyBytes>>> {
-    let mut out = Vec::new();
-    let mut wide = false;
-    if let Ok(tuple) = terms.cast::<PyTuple>() {
-        let stop = stop.min(tuple.len());
-        out.reserve(3 * stop.saturating_sub(start));
-        for i in start..stop {
-            if i > start {
-                out.push(b',');
-            }
-            if !push_term(&mut out, &tuple.get_item(i)?, &mut wide)? {
-                return Ok(None);
-            }
-        }
+    let large = (max_bits.min(MAX_BITS), large);
+    let written = if let Ok(tuple) = terms.cast::<PyTuple>() {
+        write_terms(tuple.len(), |i| tuple.get_item(i), start, stop, large)?
     } else {
         let list = terms.cast::<PyList>()?;
-        for i in start..stop.min(list.len()) {
-            if i > start {
-                out.push(b',');
-            }
-            if !push_term(&mut out, &list.get_item(i)?, &mut wide)? {
-                return Ok(None);
-            }
-        }
-    }
-    Ok(Some(PyBytes::new(py, &out)))
+        write_terms(list.len(), |i| list.get_item(i), start, stop, large)?
+    };
+    Ok(written.map(|out| PyBytes::new(py, &out)))
 }
 
 // Diagnostics, outside the contract tables (docs/native/contract.md, Diagnostics)

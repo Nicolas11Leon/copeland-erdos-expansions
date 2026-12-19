@@ -10,11 +10,15 @@
 - **Decimal text of certificate terms (#353):**
   - `_compute_terms_sha256`, the digest `terms_sha256` of every certificate, now hashes a text that the Rust bridge writes (contract version 12, `terms_ascii`; `digits::push_decimal_i64` in `ceexp_core`), with no Python string per term.
   - SHA-256 stays on `hashlib` (ADR-0012, decision 11), and the digest is the same on every backend.
-  - Terms past `i64` with up to 300 digits are written by Python's `str`, larger ones by the integer engine. After a term past `i64`, the float value of the next one chooses its path, so a run of large terms costs no Python exception.
+  - Which part writes each term:
+    - terms of up to 2,100 bits (633 digits) past `i64`: Python's `str`;
+    - larger ones: the integer engine;
+    - with gmpy2 under the `auto` backend, those past 4,096 bits: GMP, through `_canonical_int_str`.
+  - Each term is read as the one before it was, so a run of large terms costs no Python exception.
   - The terms of the continued fraction of the Copeland–Erdős constant, best of 11 rounds in alternation, run twice:
-    - at `10^5` digits: 2.20 ms against 13.54 ms (6.15× faster);
-    - at `10^6` digits: 22.4 ms against 131.4 ms (5.87×).
-  - Other expansions at `10^5` digits: Lüroth 6.10×, greedy Egyptian 5.84×, and Engel and Pierce 1.02× to 1.03× (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
+    - at `10^5` digits: 2.05 ms against 12.89 ms (6.28× faster);
+    - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
+  - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
 
 ## 4.0.0 (2026-12-18)
 

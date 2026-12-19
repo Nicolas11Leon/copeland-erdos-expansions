@@ -1178,14 +1178,27 @@ Version 12 (4.1, #353) adds the decimal text of the terms of a certificate, the 
 
 | Native functions (positional only) | Python twins | Arguments | Returns |
 | :--- | :--- | :--- | :--- |
-| `terms_ascii(terms, start, stop)` | the join of `_compute_terms_sha256`: `",".join(map(str, chunk))`, and `_canonical_int_str` for the terms past `sys.get_int_max_str_digits()` | `terms` a tuple or list; `start >= 0`; `stop` clipped to `len(terms)` | `bytes`: `terms[start:stop]` in decimal ASCII joined by commas, each as `str(int)` writes it; `None` when one is not exactly an `int`, or has more than `2**32` bits |
+| `terms_ascii(terms, start, stop, max_bits, large)` | the join of `_compute_terms_sha256`: `",".join(map(str, chunk))`, and `_canonical_int_str` for the terms past `sys.get_int_max_str_digits()` | `terms` a tuple or list; `start >= 0`; `stop` clipped to `len(terms)`; `max_bits >= 0`, at most `2**32` in effect; `large`, a callable that returns the decimal `str` of an `int` (`ceexp` passes `_canonical_int_str`) | `bytes`: `terms[start:stop]` in decimal ASCII joined by commas, each as `str(int)` writes it, those with more than 2,100 bits and more than `max_bits` by `large`; `None` when a term is not exactly an `int` |
 
 SHA-256 itself stays on `hashlib` (ADR-0012, decision 11): only the text moves to Rust, where the decimal form of the terms took over 96 % of the time of `_compute_terms_sha256`. How the text is written:
 - **Blocks.** `ceexp` hands the terms over in blocks of 65,536 and joins the blocks with commas, so `hashlib` reads the same bytes as on the pure-Python path. `terms_sha256` is therefore identical on every backend.
 - **Terms that fit in `i64`.** A loop writes them two digits at a time (`digits::push_decimal_i64` in `ceexp_core`).
-- **Terms past `i64` with up to 300 digits.** Python's own `str` writes them; it costs less than crossing them into the engine. The digit limit of `int` is never below 640, so `str` always takes them.
+- **Terms past `i64` with up to 2,100 bits (633 digits).** Python's own `str` writes them; it costs less than crossing them into the engine. The digit limit of `int` is never below 640, so `str` always takes them.
 - **Larger terms.** They cross as their bytes (`int.to_bytes`), and the decimal conversion of the integer engine writes them (`Int::to_decimal`). It has no limit on the number of digits, matching `_canonical_int_str` past `sys.get_int_max_str_digits()`.
-- **No exceptions in runs of large terms.** After a term past `i64`, the next one's float value chooses its path, rounded to nearest: below `9e18` it is inside `i64`, and below `1e300` it has at most 300 digits. A failed `i64` extraction would cost a Python exception per term, as in the Engel and Pierce expansions, where nearly every term is past `i64`.
+- **gmpy2 under the auto backend.** With gmpy2 installed and the auto backend, `ceexp` passes `max_bits = 4096`, and the bridge hands each term past 4,096 bits (1,233 digits) to `large`, `_canonical_int_str`, which writes it through GMP, without leaving the loop. Around 1,000 digits the engine and GMP with that call cost about the same; past it GMP is faster. Otherwise `max_bits` is `2**64 - 1`, and `large` writes only the terms past `2**32` bits, beyond the engine. The explicit `rust` backend passes no limit, and the engine writes every term, as with the other kernels (ADR-0005 §4). GMP's conversion, with the crossing of the `int` into `gmpy2`, against the engine's, with its own crossing (`terms_ascii` on 16 terms of each size, i5-10300H, gmpy2 2.2):
+
+  | digits | 600 | 1,000 | 2,000 | 4,300 | 10,000 | 20,000 |
+  | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | engine (µs per term) | 4.42 | 6.85 | 14.87 | 40.76 | 145.08 | 413.50 |
+  | GMP (µs per term) | 3.40 | 5.36 | 12.18 | 35.47 | 121.42 | 352.51 |
+
+  The Python join of 4.0.0 wrote the terms up to `sys.get_int_max_str_digits()` (4,300 digits by default) with `str`, which is slower than both from about 1,000 digits, and only the larger ones through GMP.
+- **No exceptions in runs of large terms.** Each term is read as the one before it was, since runs of terms keep their size, and a failed conversion costs a Python exception:
+  - after a term inside `i64`, an `i64` extraction;
+  - after one with at most 300 digits, the float value, rounded to nearest: below `9e18` the term is inside `i64`, below `1e300` it has at most 300 digits, and past `2**1024` the conversion fails;
+  - after a larger one, the bit length, with no conversion that can fail.
+
+  Without this, every term past `i64` would cost an exception, as in the Engel and Pierce expansions, where nearly every term is past `i64`, and so would every term past `2**1024` on the float value.
 - **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python. It does the same when the call raises, as with every kernel that it reaches through `_backend.call_native`.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation

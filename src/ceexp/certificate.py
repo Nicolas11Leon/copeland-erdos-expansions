@@ -150,25 +150,40 @@ def _increment_decimal_str(digits: str) -> str:
 
 
 _TERMS_HASH_CHUNK_SIZE = 4096
-# The Rust bridge of ceexp-core (contract version 12) writes the decimal text of this many
-# terms at a time (terms_ascii); the blocks join with commas, so hashlib reads the same
-# bytes as from the chunks of the Python join below, and the digest is the same.
+# The Rust bridge of ceexp-core (contract version 12) writes the decimal text of up to this
+# many terms at a time (terms_ascii). The pieces join with commas, so hashlib reads the
+# same bytes as from the chunks of the Python join below, and the digest is the same.
 _NATIVE_TERMS_BLOCK = 1 << 16
+# With gmpy2 and the auto backend, the bridge hands the terms above this size back to
+# _canonical_int_str, whose gmpy2 conversion is faster than the engine's from about 1,000
+# digits (docs/native/contract.md, version 12). The explicit rust backend writes every
+# term in Rust.
+_NATIVE_TERMS_GMPY2_MAX_BITS = 1 << 12
+
+
+def _native_terms_sha256(terms: Sequence[int]) -> str | None:
+    """The digest of ``_compute_terms_sha256`` from the text that the Rust bridge writes,
+    or None to run the Python join (a bool, an int subclass, or a refused kernel)."""
+    gmpy2_terms = _backend.gmpy2 is not None and _backend.current_backend() == "auto"
+    max_bits = _NATIVE_TERMS_GMPY2_MAX_BITS if gmpy2_terms else _backend.U64_MAX
+    h = hashlib.sha256(b"ceexp:terms:v1:")
+    for start in range(0, len(terms), _NATIVE_TERMS_BLOCK):
+        block = _backend.call_native(
+            "terms_ascii", terms, start, start + _NATIVE_TERMS_BLOCK, max_bits, _canonical_int_str
+        )
+        if block is None:
+            return None
+        if start > 0:
+            h.update(b",")
+        h.update(block)
+    return h.hexdigest()
 
 
 def _compute_terms_sha256(terms: Sequence[int]) -> str:
     if type(terms) in (tuple, list) and _backend.native() is not None:
-        h = hashlib.sha256(b"ceexp:terms:v1:")
-        count = len(terms)
-        for start in range(0, count, _NATIVE_TERMS_BLOCK):
-            block = _backend.call_native("terms_ascii", terms, start, start + _NATIVE_TERMS_BLOCK)
-            if block is None:  # a refused kernel, a bool, an int subclass or a huge term
-                break
-            if start > 0:
-                h.update(b",")
-            h.update(block)
-        else:
-            return h.hexdigest()
+        digest = _native_terms_sha256(terms)
+        if digest is not None:
+            return digest
     h = hashlib.sha256(b"ceexp:terms:v1:")
     limit = sys.get_int_max_str_digits()
     safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)

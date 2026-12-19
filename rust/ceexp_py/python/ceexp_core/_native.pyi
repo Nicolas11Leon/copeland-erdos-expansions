@@ -1,5 +1,6 @@
 """Type stubs for the native module built from ``rust/ceexp_py`` (contract version 12)."""
 
+from collections.abc import Callable
 from typing import TypeAlias, TypedDict
 
 BinIntervalTuple: TypeAlias = tuple[int, int, int]  # (lo, hi, bits)
@@ -240,10 +241,17 @@ def modular_thermometer(seq: Elements, base: int, /) -> tuple[int, int, int, int
 
 # Contract version 12: certificates (ceexp.certificate). terms_ascii writes terms[start:stop]
 # of a tuple or list in decimal ASCII joined by commas, as str does, for the hashlib digest
-# of _compute_terms_sha256; None when a term is not exactly an int or has more than 2**32
-# bits.
+# of _compute_terms_sha256; large(term) writes the terms with more than 2100 and max_bits
+# bits (at most 2**32). None when a term is not exactly an int.
 
-def terms_ascii(terms: tuple[int, ...] | list[int], start: int, stop: int, /) -> bytes | None: ...
+def terms_ascii(
+    terms: tuple[int, ...] | list[int],
+    start: int,
+    stop: int,
+    max_bits: int,
+    large: Callable[[int], str],
+    /,
+) -> bytes | None: ...
 
 # Diagnostics, outside the contract tables: the limb kernels of ceexp_asm in use (ADR-0012).
 # ceexp never calls it, and no result depends on it.

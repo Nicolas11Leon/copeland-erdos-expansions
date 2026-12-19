@@ -131,20 +131,39 @@ class TestNativeKernels(unittest.TestCase):
             with self.subTest(terms=terms[:4]):
                 fast, reference = _rust_and_reference(certificate._compute_terms_sha256, terms)
                 self.assertEqual(fast, reference)
+                # With gmpy2, auto leaves the terms past 300 digits to _canonical_int_str.
+                with _backend.force_backend("auto"):
+                    self.assertEqual(certificate._compute_terms_sha256(terms), reference)
 
     def test_terms_ascii(self) -> None:
         with _backend.force_backend("rust"):
             native = _backend.native()
-        terms = (0, -1, 12, 2**64, -(10**40), 10**5_000)
+        terms = (0, -1, 12, 2**64, -(10**40), 10**5_000, 7)
         text = ",".join(map(certificate._canonical_int_str, terms)).encode()
-        self.assertEqual(native.terms_ascii(terms, 0, len(terms)), text)
-        self.assertEqual(native.terms_ascii(list(terms), 0, 99), text)
-        self.assertEqual(native.terms_ascii(terms, 2, 4), b"12,18446744073709551616")
-        self.assertEqual(native.terms_ascii(terms, 6, 9), b"")
-        self.assertIsNone(native.terms_ascii((1, True), 0, 2))
-        self.assertIsNone(native.terms_ascii([_Subint(4)], 0, 1))
+        whole, mark = _backend.U64_MAX, lambda term: "L"
+        self.assertEqual(native.terms_ascii(terms, 0, len(terms), whole, mark), text)
+        self.assertEqual(native.terms_ascii(list(terms), 0, 99, whole, mark), text)
+        self.assertEqual(native.terms_ascii(terms, 2, 4, whole, mark), b"12,18446744073709551616")
+        self.assertEqual(native.terms_ascii(terms, 7, 9, whole, mark), b"")
+        # large writes the terms with more than 2,100 bits and max_bits: 10**5_000 has
+        # 16,610; str writes 2**64 and -(10**40), whatever max_bits.
+        marked = text.replace(certificate._canonical_int_str(10**5_000).encode(), b"L")
+        self.assertEqual(native.terms_ascii(terms, 0, 7, 0, mark), marked)
+        self.assertEqual(native.terms_ascii(terms, 5, 7, 16_609, mark), b"L,7")
+        self.assertEqual(native.terms_ascii(terms, 5, 6, 16_610, mark), text.split(b",")[5])
+        for wide in (10**300, -(10**400), 2**2_100 - 1):
+            self.assertEqual(native.terms_ascii((wide,), 0, 1, 0, mark), str(wide).encode())
+        self.assertEqual(native.terms_ascii((2**2_100, 3), 0, 2, 0, mark), b"L,3")
+
+        def refuse(term: int) -> str:
+            raise MemoryError
+
+        with self.assertRaises(MemoryError):
+            native.terms_ascii((2**2_100,), 0, 1, 0, refuse)
+        self.assertIsNone(native.terms_ascii((1, True), 0, 2, whole, mark))
+        self.assertIsNone(native.terms_ascii([_Subint(4)], 0, 1, whole, mark))
         with self.assertRaises(TypeError):
-            native.terms_ascii(range(3), 0, 3)
+            native.terms_ascii(range(3), 0, 3, whole, mark)
 
     if HAS_HYPOTHESIS:
 
