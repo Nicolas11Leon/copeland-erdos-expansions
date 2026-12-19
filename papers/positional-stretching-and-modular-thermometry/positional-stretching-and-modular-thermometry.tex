@@ -41,7 +41,7 @@ Modular Power-Residue Thermometry}
 \maketitle
 
 \begin{abstract}
-We introduce a unified family of positional zero-padding concatenation operators $M_g(\mathcal{A})$ sending any sequence of positive integers $\mathcal{A} = (a_k)_{k \ge 1}$ in base $b \ge 2$ to the fractional constant obtained by inserting $g(k)$ zeros between $a_{k-1}$ and $a_k$, together with binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$. First, we prove an infinite closed-form theorem: whenever $b = c r$ ($c, r \ge 2$), $a_k = r^k$, and the gap function $g$ is non-decreasing, the Engel expansion of $M_g((r^k))$ is exactly $e_1 = b/r$ and $e_k = (b/r)\, b^{\,g(k) + L_k - 1}$ for all $k \ge 2$ (certified on $43$ terms for $M_0$ and $M_1$, $33$ for $M_2$, and $11$ for $g(k)=k^2$). Second, we classify the Diophantine transition induced by $M_g$ on irrational digit streams (such as $\sqrt{2} - 1$), proving transcendence by Roth's theorem when $\limsup S_{k+1}/S_k > 2$ and Liouville transcendence when $g(k+1)/g(k) \to \infty$, together with a certified boost of the early continued-fraction quotients of $\sqrt{2}-1$ from $2$ to $39{,}999$. Finally, we evaluate the normalized modular residue thermometer $f_b(n)/n = (b^n \bmod n)/n$ across $10$ arithmetic families, separating exact $P_b$-adic extinction ($0$), prime Fermat collapse ($O(1/\ln N)$), semiprime intermediate density ($\approx 0.23\text{--}0.40$), and near-uniform distribution ($\approx 0.50$) on highly composite and factorial families.
+We introduce a unified family of positional zero-padding concatenation operators $M_g(\mathcal{A})$ sending any sequence of positive integers $\mathcal{A} = (a_k)_{k \ge 1}$ in base $b \ge 2$ to the fractional constant obtained by inserting $g(k)$ zeros between $a_{k-1}$ and $a_k$, together with binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$. First, we prove an infinite closed-form theorem: whenever $b = c r$ ($c, r \ge 2$), $a_k = r^k$, and the gap function $g$ is non-decreasing, the Engel expansion of $M_g((r^k))$ is exactly $e_1 = b/r$ and $e_k = (b/r)\, b^{\,g(k) + L_k - 1}$ for all $k \ge 2$ (certified on $43$ terms for $M_0$ and $M_1$, $33$ for $M_2$, and $11$ for $g(k)=k^2$). Second, we classify the Diophantine transition induced by $M_g$ on irrational digit streams (such as $\sqrt{2} - 1$), proving transcendence by Ridout's theorem as soon as $\limsup S_{k+1}/S_k > 1$ (covering all exponential gaps $g(k) = c^k$, $c \ge 2$, and strengthening the Roth regime $> 2$) and Liouville transcendence when $g(k+1)/g(k) \to \infty$, together with a certified boost of the early continued-fraction quotients of $\sqrt{2}-1$ from $2$ to $39{,}999$. Finally, we evaluate the normalized modular residue thermometer $f_b(n)/n = (b^n \bmod n)/n$ across $10$ arithmetic families, separating exact $P_b$-adic extinction ($0$), prime Fermat collapse ($\Theta((\ln\ln N)/N)$ over the first $N$ primes), semiprime intermediate density ($\approx 0.23\text{--}0.40$), and near-uniform distribution ($\approx 0.50$) on highly composite and factorial families.
 \end{abstract}
 
 \noindent\textbf{Keywords:} positional concatenation; Engel expansion; continued fractions; Roth theorem; Liouville numbers; modular power residues; IEEE-754 divergence.
@@ -52,13 +52,13 @@ We introduce a unified family of positional zero-padding concatenation operators
 
 Base-$b$ concatenation constants such as Champernowne's constant and the Copeland--Erd\H{o}s constant~\cite{CE46} are classically studied in their unpadded form $0.a_1 a_2 a_3 \dots$. In earlier work~\cite{LP26sw}, we observed that standard IEEE-754 \texttt{float64} arithmetic diverges early in the Engel and continued-fraction (CF) expansions of concatenation constants.
 
-In this paper we turn positional spacing into a systematic operator $M_g$ parametrized by a zero-gap function $g : \Z_{\ge 2} \to \Z_{\ge 0}$, subsuming classic concatenation ($M_0$, $g \equiv 0$), constant separators ($M_1$, $g \equiv 1$), linear stretching ($M_2$, $g(k) = k$), quadratic/exponential/factorial gaps, and binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$ where a second sequence $\mathcal{B}$ governs the zero gaps. We combine this positional calculus with an orthogonal arithmetic probe—the normalized modular power-residue thermometer $f_b(n)/n := (b^n \bmod n)/n$—across diverse integer families.
+In this paper we turn positional spacing into a systematic operator $M_g$ parametrized by a zero-gap function $g : \Z_{\ge 2} \to \Z_{\ge 0}$, subsuming classic concatenation ($M_0$, $g \equiv 0$), constant separators ($M_1$, $g \equiv 1$), linear stretching ($M_2 := M_{g(k) = k}$, distinct from the fixed two-zero separator $M_{g \equiv 2}$), quadratic/exponential/factorial gaps, and binary cross-padding combinators $\operatorname{CrossPad}(\mathcal{A}, \mathcal{B})$ where a second sequence $\mathcal{B}$ governs the zero gaps. We combine this positional calculus with an orthogonal arithmetic probe—the normalized modular power-residue thermometer $f_b(n)/n := (b^n \bmod n)/n$—across diverse integer families.
 
 \subsection*{Summary of Main Results}
 \begin{enumerate}
   \item \textbf{Exact Engel Cascade for Stretched Powers $r^k$ (Theorem~\ref{thm:power-cascade}):} For every integer base $b = c r$ ($c, r \ge 2$) and every non-decreasing gap function $g \ge 0$, the stretched constant $M_g((r^k)) = \sum_{k=1}^{\infty} r^k b^{-S_k}$ has the exact infinite Engel expansion $e_1 = b/r$ and $e_k = (b/r)\, b^{g(k) + L_k - 1}$ for all $k \ge 2$, where $L_k = \lfloor \log_b(r^k)\rfloor + 1$.
   \item \textbf{IEEE-754 Divergence Benchmarks (Proposition~\ref{prop:f64-break}):} Under linear stretching $M_2$, both $(2^k)$ and Tribonacci trigger \texttt{float64} Engel divergence at term $\#4$, while cross-padding $\operatorname{CrossPad}(\mathrm{HCN}, 0^{\mathrm{Fib}})$ breaks \texttt{float64} at $\#5$ with $\max\mathrm{CF} = 137$.
-  \item \textbf{Diophantine Transition Under Stretching (Theorem~\ref{thm:diophantine}):} Stretching a base-$b$ expansion with infinitely many nonzero digits forces $\mu(Y_g) \ge \limsup_{k \to \infty} S_{k+1}/S_k$, yielding transcendence by Roth's theorem for $g(k) = c^k$ (integer $c \ge 3$) and Liouville numbers whenever $g(k+1)/g(k) \to \infty$. On $\sqrt{2}-1$, the early CF maximum jumps along $2 \to 38 \to 399 \to 39{,}999$.
+  \item \textbf{Diophantine Transition Under Stretching (Theorem~\ref{thm:diophantine}):} Stretching a base-$b$ expansion with infinitely many nonzero digits forces $\mu(Y_g) \ge \limsup_{k \to \infty} S_{k+1}/S_k$, yielding transcendence by Ridout's theorem whenever $\limsup S_{k+1}/S_k > 1$ (in particular for $g(k) = c^k$, any integer $c \ge 2$) and Liouville numbers whenever $g(k+1)/g(k) \to \infty$. On $\sqrt{2}-1$, the early CF maximum jumps along $2 \to 38 \to 399 \to 39{,}999$.
   \item \textbf{Modular Power-Residue Thermometry (Proposition~\ref{prop:thermometer}):} The empirical mean $\overline{f_b(n)/n}$ cleanly stratifies $P_b$-adic extinction ($2^k$ in even $b$), prime Fermat collapse ($p$), semiprime intermediate scaling, and uniform-like dispersion ($\approx 0.44\text{--}0.57$) on squares, HCNs, factorials, and $\tau_2$-records.
 \end{enumerate}
 
@@ -71,8 +71,9 @@ Fix an integer base $b \ge 2$, a sequence of positive integers $\mathcal{A} = (a
 \]
 When $L_1 = 1$ (or after normalizing by $b^{L_1 - 1}$), the $g$-stretched constant is
 \[
-  M_g(\mathcal{A}) := \sum_{k=1}^{\infty} a_k \, b^{-S_k} \in (0, 1).
+  M_g(\mathcal{A}) := \sum_{k=1}^{\infty} a_k \, b^{-S_k} \in (0, 1],
 \]
+with $M_g(\mathcal{A}) = 1$ if and only if $g \equiv 0$ and $a_k = b^{L_k} - 1$ for all $k \ge 1$ (every base-$b$ digit of every block equals $b - 1$, e.g.\ $a_k = 10^k - 1$ in base $10$).
 \end{definition}
 
 Recall that for $x \in (0, 1)$, the Engel greedy map iterates $e_k := \lceil 1 / x_{k-1} \rceil$ and $x_k := e_k x_{k-1} - 1$ starting from $x_0 = x$, giving $x = \sum_{k=1}^{\infty} \prod_{j=1}^k e_j^{-1}$ with $2 \le e_1 \le e_2 \le \dots$~\cite{Ga76}.
@@ -92,7 +93,7 @@ Define the candidate remainders
 \[
   x_m := \sum_{t \ge 1} r^{t}\, b^{-(S_{m+t} - S_m)} \qquad (m \ge 0),
 \]
-so that $x_0 = M_g((r^k))$. Since $b^{L_j} > r^j$ we have $r^t b^{-(S_{m+t}-S_m)} \le (r/b)^t$, hence $0 < x_m \le (r/b)/(1 - r/b) = 1/(c-1) \le 1$, and $x_m < 1$ unless $c = 2$ and every digit-length equality is tight, which is excluded because $G_{m+2} \ge 1$ makes the second term of $x_m$ at most $r^2 b^{-2} < r/b$; in all cases $x_m \in (0,1)$.
+so that $x_0 = M_g((r^k))$. Since $G_j \ge 1$ for all $j$, every term satisfies $r^t b^{-(S_{m+t}-S_m)} \le (r/b)^t$, with strict inequality for all sufficiently large $t$ because $G_j \to \infty$; hence $0 < x_m < \sum_{t \ge 1} (r/b)^t = 1/(c - 1) \le 1$, so $x_m \in (0, 1)$ in all cases.
 
 Fix $m \ge 0$ and let $e := c\, b^{G_{m+1}-1}$. The leading ($t=1$) term of $x_m$ is $r\, b^{-G_{m+1}}$ and $e \cdot r\, b^{-G_{m+1}} = (cr)\, b^{-1} = 1$. Therefore
 \[
@@ -129,7 +130,7 @@ The certified \texttt{ceexp} verifier establishes the following \texttt{float64}
 
 \section{Diophantine Transitions on Irrational Digit Streams}
 
-\begin{theorem}[Roth and Liouville Transitions Under Positional Stretching]\label{thm:diophantine}
+\begin{theorem}[Ridout, Roth, and Liouville Transitions Under Positional Stretching]\label{thm:diophantine}
 Let $d_1, d_2, \ldots \in \{0, \dots, b-1\}$ with infinitely many nonzero entries, let $g : \Z_{\ge 2} \to \Z_{\ge 0}$ with $g(j) \to \infty$, and put $S_1 := 1$, $S_j := S_{j-1} + g(j) + 1$ for $j \ge 2$ and
 \[
   Y_g := \sum_{j=1}^{\infty} d_j\, b^{-S_j} \in (0,1).
@@ -137,7 +138,7 @@ Let $d_1, d_2, \ldots \in \{0, \dots, b-1\}$ with infinitely many nonzero entrie
 Then:
 \begin{enumerate}
   \item $Y_g \notin \Q$, and its irrationality exponent satisfies $\mu(Y_g) \ge \limsup_{k \to \infty} S_{k+1}/S_k$.
-  \item If $\limsup_{k \to \infty} S_{k+1}/S_k > 2$ (for instance $g(k) = c^k$ with an integer $c \ge 3$), then $Y_g$ is transcendental by Roth's theorem~\cite{Ro55}.
+  \item If $\limsup_{k \to \infty} S_{k+1}/S_k > 1$ (for instance $g(k) = c^k$ with any integer $c \ge 2$), then $Y_g$ is transcendental by Ridout's theorem~\cite{Ri57}; whenever $\limsup_{k \to \infty} S_{k+1}/S_k > 2$, transcendence also follows directly from $\mu(Y_g) > 2$ via Roth's theorem~\cite{Ro55}.
   \item If $g(k+1)/g(k) \to \infty$ (for instance $g(k) = k!$ or $g(k) = 2^{k^2}$), then $\mu(Y_g) = \infty$, so $Y_g$ is a Liouville number.
 \end{enumerate}
 \end{theorem}
@@ -151,7 +152,7 @@ For the exponent, let $\mathcal{K} := \{k : d_j \ne 0 \text{ for some } j > k\}$
 \]
 Reducing $p_k/q_k$ to lowest terms $p'/q'$ with $q' \le q_k$ only improves the estimate: $0 < |Y_g - p'/q'| < b\, q'^{-S_{k+1}/S_k}$. Given $\omega < \limsup S_{k+1}/S_k$, since $S_k \to \infty$ we have $b\, q_k^{-S_{k+1}/S_k} < q_k^{-\omega} \le q'^{-\omega}$ for infinitely many $k$, and the denominators $q'$ are unbounded because $Y_g$ is irrational. Hence $\mu(Y_g) \ge \omega$.
 
-(2) Roth's theorem~\cite{Ro55} gives $\mu(\alpha) = 2$ for every irrational algebraic $\alpha$; by (1), $\mu(Y_g) > 2$.
+(2) Every denominator $q_k = b^{S_k}$ (and hence every reduced denominator $q' \mid q_k$) is supported exclusively on the finite set of prime divisors of $b$. If $\limsup_{k \to \infty} S_{k+1}/S_k > 1$, choosing $\omega \in (1, \limsup S_{k+1}/S_k)$ produces infinitely many distinct $b$-smooth rationals $p'/q'$ with $0 < |Y_g - p'/q'| < (q')^{-\omega}$; since $Y_g \notin \Q$, Ridout's theorem~\cite{Ri57} implies that $Y_g$ is transcendental. For $g(k) = c^k$ ($c \ge 2$), $S_k = \frac{c^{k+1}}{c-1} + O(k)$, so $S_{k+1}/S_k \to c \ge 2 > 1$. When $\limsup S_{k+1}/S_k > 2$, part (1) gives $\mu(Y_g) > 2$, which already contradicts Roth's theorem~\cite{Ro55} for algebraic irrationals.
 
 (3) Eventually $g(j) \le g(j+1)/2$, so $S_k \le 2\, g(k) + O(k)$, whereas $g$ grows faster than any exponential, thus $k = o(g(k))$. Therefore $S_{k+1}/S_k \ge g(k+1)/\bigl(2 g(k) + O(k)\bigr) \to \infty$, and (1) yields $\mu(Y_g) = \infty$.
 \end{proof}
@@ -219,6 +220,12 @@ N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
 software, Zenodo, 2026.
 \doi{10.5281/zenodo.24693622}
+
+\bibitem{Ri57}
+D.~Ridout,
+\emph{Rational approximations to algebraic numbers},
+Mathematika \textbf{4} (1957), no.~2, 125--131.
+\doi{10.1112/S0025579300001182}
 
 \bibitem{Ro55}
 K.~F.~Roth,

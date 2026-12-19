@@ -171,7 +171,7 @@ For every fixed integer $r \ge 1$,
   \max_{m \le x} \tau_r(m) \ge \tau_r(p_k\#) = \binom{k}{r} = \left(\frac{1}{r!} + o(1)\right)\left(\frac{\ln x}{\ln\ln x}\right)^r.
 \]
 
-\emph{Upper bound.} Let $m \le x$ maximize $\tau_r(m)$, with $\omega = \omega(m)$ distinct prime factors and exponents $e_i \le r$ (Theorem~\ref{thm:r-free}). Since $m \ge p_{\omega}\#$, we have $\omega \le (1 + o(1))\frac{\ln x}{\ln\ln x}$. Each divisor $d \mid m$ with $\Omega(d) = r$ is uniquely represented as a multiset of size $r$ drawn from the $\omega$ prime factors of $m$, so
+\emph{Upper bound.} Let $m \le x$ be the smallest integer maximizing $\tau_r(m)$ on $[1, x]$, with $\omega = \omega(m)$ distinct prime factors and exponents $e_i \le r$ (Theorem~\ref{thm:r-free}). Since $m \ge p_{\omega}\#$, we have $\omega \le (1 + o(1))\frac{\ln x}{\ln\ln x}$. Each divisor $d \mid m$ with $\Omega(d) = r$ is uniquely represented as a multiset of size $r$ drawn from the $\omega$ prime factors of $m$, so
 \[
   \tau_r(m) \le \binom{\omega + r - 1}{r} = \frac{\omega^r}{r!} + O_r(\omega^{r-1}) \le \left(\frac{1}{r!} + o(1)\right)\left(\frac{\ln x}{\ln\ln x}\right)^r. \qedhere
 \]

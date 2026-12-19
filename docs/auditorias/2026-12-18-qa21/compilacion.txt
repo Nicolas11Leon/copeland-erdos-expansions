@@ -1,0 +1,24 @@
+Scanned 24 file(s); found 267 identifier occurrence(s).
+bibcheck (offline) PASSED.
+
+{'directories_audited': 20, 'passed': 20, 'skipped': 0, 'failed': 0, 'nickname_violations': 0, 'overfull_boxes': 0, 'reference_issues': 0, 'verifiers_failed': 0}
+paper passed
+paper2 passed
+paper3 passed
+paper4 passed
+paper6 passed
+paper7 passed
+papers/almost-prime-expansions-and-lcm-extinction passed
+papers/bounded-decimal-irreducibles-and-coalescence passed
+papers/integral-sphere-packings-arithmetic passed
+papers/mobius-teichmuller-anti-sequences passed
+papers/multiplicative-fibonacci-concatenations passed
+papers/polytope-volumes-borwein-integrals-and-polygon-locking passed
+papers/positional-stretching-and-modular-thermometry passed
+papers/power-towers-mobius-scaling passed
+papers/prime-gap-root-carry-locking passed
+papers/prime-power-residue-conservation passed
+papers/radical-copeland-erdos-embeddings passed
+papers/semiprime-zeros-mobius-teichmuller passed
+papers/sigmadelta-hyperuniformity-droot-stars passed
+papers/tau-r-records-and-decimal-rings passed

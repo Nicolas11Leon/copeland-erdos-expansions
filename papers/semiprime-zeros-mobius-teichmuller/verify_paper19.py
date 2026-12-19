@@ -145,12 +145,12 @@ def main() -> None:
     assert sols_127 == [1801, 269089806001]
     print("  [OK] Complete p=127 fiber (2^125 - 1 factorization) verified: exactly {1801, 269089806001}")
 
-    # 3. Verify Remark 2.3: base-3 small-order obstructions
+    # 3. Verify Remark 2.4: base-3 small-order obstructions
     assert mult_order(3, 13) == 3 and (13 % 8) == 5
     assert mult_order(3, 11) == 5 and (11 % 8) == 3
     assert mult_order(3, 7) == 6 and pow(3, 2, 7) == 2 and math.gcd(2 + 1, 6) == 3
     assert mult_order(3, 31) == 30 and pow(3, 24, 31) == 2 and math.gcd(24 + 1, 30) == 5
-    print("  [OK] Remark 2.3 base-3 obstructions (p=7, 11, 13, 31) verified")
+    print("  [OK] Remark 2.4 base-3 obstructions (p=7, 11, 13, 31) verified")
 
     # 4. Verify exhaustive g_2(pq)=0 up to 10^7 using primes_up_to
     ps = primes_up_to(10_000)
@@ -256,6 +256,34 @@ def main() -> None:
         n = math.prod(facs)
         assert g_b_general(n, b) == 0, f"Failed g_{b}({facs}) != 0"
     print(f"  [OK] Theorem 5.3 Composite Wieferich multiples, 7 new (10M, 25M] zeros & {len(multi_zeros)} squarefree 3/4-prime zeros verified")
+
+    # 8. Corollary 2.3 (coprime-order obstruction & exact d^2 base-class count) + p > b domain check
+    for _b, p, q in table_zeros:
+        d = math.gcd(p - 1, q - 1)
+        assert pow(2, (p - 1) // d, p) == 1 and pow(2, (q - 1) // d, q) == 1
+        assert math.gcd(mult_order(2, p), mult_order(2, q)) == 1
+    odd500 = [p for p in primes_up_to(500) if p > 2]
+    n_pairs = n_mod8 = n_cop = 0
+    for i, p in enumerate(odd500):
+        for q in odd500[i + 1 :]:
+            n_pairs += 1
+            if (p % 8) in (1, 7) and (q % 8) in (1, 7):
+                n_mod8 += 1
+            d = math.gcd(p - 1, q - 1)
+            if pow(2, (p - 1) // d, p) == 1 and pow(2, (q - 1) // d, q) == 1:
+                n_cop += 1
+    assert (n_pairs, n_mod8, n_cop) == (4371, 990, 555)
+    odd100 = [p for p in odd500 if p < 100]
+    for i, p in enumerate(odd100):
+        for q in odd100[i + 1 :]:
+            d = math.gcd(p - 1, q - 1)
+            expected = d * d if (pow(2, (p - 1) // d, p) == 1 and pow(2, (q - 1) // d, q) == 1) else 0
+            cp = sum(1 for x in range(1, p) if pow(x, q - 1, p) == 2)
+            cq = sum(1 for y in range(1, q) if pow(y, p - 1, q) == 2)
+            assert cp * cq == expected
+    # Adversarial p < b check: g_4(9) = 0 despite 4^2 != 1 (mod 9)
+    assert g_b_general(9, 4) == 0 and pow(4, 2, 9) != 1
+    print("  [OK] Corollary 2.3 (coprime orders, 4371->990->555 filter, exact d^2 count) & p>b domain guard verified")
 
     print(f"ALL PAPER 19 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 

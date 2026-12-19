@@ -44,7 +44,7 @@ Mersenne-Factorization Parametrization}
 \maketitle
 
 \begin{abstract}
-Let $f_b(n) := b^n \bmod n$ (for $n \ge 1$, base $b \ge 2$) and let $g_b(n) := (\mu * f_b)(n) = \sum_{d \mid n} \mu(n/d) f_b(d)$ be its M\"obius--Teichm\"uller Dirichlet convolution. We prove that for distinct odd primes $p, q > b$, the vanishing condition $g_b(pq) = 0$ is equivalent to the symmetric reciprocal system $b^{q-1} \equiv 2 \pmod p$ and $b^{p-1} \equiv 2 \pmod q$, imposing three universal arithmetic obstructions: (i) quadratic reciprocity forces $p, q \equiv \pm 1 \pmod 8$ for \emph{every} base $b \ge 2$; (ii) writing $b^{r_p} \equiv 2 \pmod p$ with $0 \le r_p < \ord_p(b)$, one must have $r_p$ even whenever $\ord_p(b)$ is even, and $\gcd(r_p + 1, \ord_p(b)) = 1$ for $q > \ord_p(b)$; (iii) for $b = 2$, both $\ord_p(2)$ and $\ord_q(2)$ must be odd (Hasse density $7/24$), and for every fixed odd-order prime $p$, all solutions $(p, q)$ are finitely many, namely the prime divisors $q \mid (2^{p-2} - 1)$ with $q \equiv 2 \pmod{\ord_p(2)}$. Applying this exact parametrization via \texttt{ceexp v4.0.0}, we complete an exhaustive census of $g_2(pq) = 0$ up to $10^{10}$, proving that exactly three semiprime zeros lie below $10^{10}$: $20{,}737 = 89 \cdot 233$, $228{,}727 = 127 \cdot 1{,}801$, and $3{,}543{,}720{,}833 = 73 \cdot 48{,}544{,}121$, together with a fourth $14$-digit zero $34{,}174{,}405{,}362{,}127 = 127 \cdot 269{,}089{,}806{,}001$ completing the entire infinite $p = 127$ fiber and a fifth $16$-digit zero $3{,}435{,}844{,}139{,}667{,}503 = 367 \cdot 9{,}361{,}973{,}132{,}609$ found via divisor-lifting of $2^{73} - 1$. Beyond semiprimes, we classify higher-order coprime zeros of $g_b(n) = 0$ via four additional unconditional theorems: (a) an if-and-only-if Equilateral Teichm\"uller Twin Theorem proving $g_a(p^k) = g_b(p^k)$ for all $k \ge 2$ ($1 < a < b < p$) iff $b = a + 1$ and $a^2 + a + 1 \equiv 0 \pmod p$ (explaining simultaneous multi-base zeros such as $7^5 = 16{,}807$ in bases $2, 3, 9, 10$ and $7^3 = 343$ in bases $4, 5, 11, 12$); (b) a Generalized Order-Lifting Theorem characterizing $g_b(q p^k) = 0$ via base-$p$ digits of $\omega_p(b)$ (e.g.\ $g_2(3 \cdot 7^k) = 0 \iff d_{k-1}(\omega_7(2)) = 6$); (c) a Composite Wieferich Multiplication Law producing exact zeros $g_b(m p^2) = 0$ for every integer $m \ge 2$ coprime to $b p$ with $\ord_m(b) \mid (p - 1)$ and $b^m < m p$ (accounting for $m \cdot 1093^2$ with $m \in \{3, 5, 7, 9, 13\}$ and $m \cdot 3511^2$ with $m \in \{3, 7, 9, 11\}$); and (d) a universal $(b-1)$-divisor cascade explaining multi-base coprime zero counts, paired with an exhaustive all-integer census of all $62$ coprime zeros of $g_2(n) = 0$ up to $2.5 \times 10^7$ (including $3511^2$, $9 \cdot 1093^2$, $13 \cdot 1093^2$, $249^3$, and $4395^2$, with zero squarefree $3$-almost-prime hits) and the first squarefree $3$- and $4$-almost-prime zeros in bases $5, 7, 11, 12$ ($g_5(7 \cdot 13 \cdot 17) = 0$, $g_{12}(47 \cdot 59 \cdot 251) = 0$, $g_5(2 \cdot 13 \cdot 47 \cdot 233) = 0$, $g_7(2 \cdot 5 \cdot 139 \cdot 359) = 0$). We also establish an unconditional lock $f_2(5q) = 32$, $g_2(5q) = 28$ on Landau's sequence $4m^2 + 1$ and record a Wieferich/super-Wieferich census ($b \le 500$, $p \le 10^5$, unique cubic hit $b = 68, p = 113$).
+Let $f_b(n) := b^n \bmod n$ (for $n \ge 1$, base $b \ge 2$) and let $g_b(n) := (\mu * f_b)(n) = \sum_{d \mid n} \mu(n/d) f_b(d)$ be its M\"obius--Teichm\"uller Dirichlet convolution. We prove that for distinct odd primes $p, q > b$, the vanishing condition $g_b(pq) = 0$ is equivalent to the symmetric reciprocal system $b^{q-1} \equiv 2 \pmod p$ and $b^{p-1} \equiv 2 \pmod q$, imposing universal arithmetic obstructions: (i) quadratic reciprocity forces $p, q \equiv \pm 1 \pmod 8$ for \emph{every} base $b \ge 2$, sharpened further by the base-independent coprime-order law $2^{(p-1)/d} \equiv 1 \pmod p$, $2^{(q-1)/d} \equiv 1 \pmod q$ ($d := \gcd(p-1, q-1)$), which implies $\gcd(\ord_p(2), \ord_q(2)) = 1$ and yields exactly $d^2$ or $0$ residue classes $b \pmod{pq}$ solving the reciprocal system; (ii) writing $b^{r_p} \equiv 2 \pmod p$ with $0 \le r_p < \ord_p(b)$, one must have $r_p$ even whenever $\ord_p(b)$ is even, and $\gcd(r_p + 1, \ord_p(b)) = 1$ for $q > \ord_p(b)$; (iii) for $b = 2$, both $\ord_p(2)$ and $\ord_q(2)$ must be odd (Hasse density $7/24$), and for every fixed odd-order prime $p$, all solutions $(p, q)$ are finitely many, namely the prime divisors $q \mid (2^{p-2} - 1)$ with $q \equiv 2 \pmod{\ord_p(2)}$. Applying this exact parametrization via \texttt{ceexp v4.0.0}, we complete an exhaustive census of $g_2(pq) = 0$ up to $10^{10}$, proving that exactly three semiprime zeros lie below $10^{10}$: $20{,}737 = 89 \cdot 233$, $228{,}727 = 127 \cdot 1{,}801$, and $3{,}543{,}720{,}833 = 73 \cdot 48{,}544{,}121$, together with a fourth $14$-digit zero $34{,}174{,}405{,}362{,}127 = 127 \cdot 269{,}089{,}806{,}001$ completing the entire $p = 127$ fiber over all primes $q > 127$ and a fifth $16$-digit zero $3{,}435{,}844{,}139{,}667{,}503 = 367 \cdot 9{,}361{,}973{,}132{,}609$ found via divisor-lifting of $2^{73} - 1$. Beyond semiprimes, we classify higher-order coprime zeros of $g_b(n) = 0$ via four additional unconditional theorems: (a) an if-and-only-if Equilateral Teichm\"uller Twin Theorem proving $g_a(p^k) = g_b(p^k)$ for all $k \ge 2$ ($1 < a < b < p$) iff $b = a + 1$ and $a^2 + a + 1 \equiv 0 \pmod p$ (explaining simultaneous multi-base zeros such as $7^5 = 16{,}807$ in bases $2, 3, 9, 10$ and $7^3 = 343$ in bases $4, 5, 11, 12$); (b) a Generalized Order-Lifting Theorem characterizing $g_b(q p^k) = 0$ via base-$p$ digits of $\omega_p(b)$ (e.g.\ $g_2(3 \cdot 7^k) = 0 \iff d_{k-1}(\omega_7(2)) = 6$); (c) a Composite Wieferich Multiplication Law producing exact zeros $g_b(m p^2) = 0$ for every integer $m \ge 2$ coprime to $b p$ with $\ord_m(b) \mid (p - 1)$ and $b^m < m p$ (accounting for $m \cdot 1093^2$ with $m \in \{3, 5, 7, 9, 13\}$ and $m \cdot 3511^2$ with $m \in \{3, 7, 9, 11\}$); and (d) a universal $(b-1)$-divisor cascade explaining multi-base coprime zero counts, paired with an exhaustive all-integer census of all $62$ coprime zeros of $g_2(n) = 0$ up to $2.5 \times 10^7$ (including $3511^2$, $9 \cdot 1093^2$, $13 \cdot 1093^2$, $249^3$, and $4395^2$, with zero squarefree $3$-almost-prime hits) and the first squarefree $3$- and $4$-almost-prime zeros in bases $5, 7, 11, 12$ ($g_5(7 \cdot 13 \cdot 17) = 0$, $g_{12}(47 \cdot 59 \cdot 251) = 0$, $g_5(2 \cdot 13 \cdot 47 \cdot 233) = 0$, $g_7(2 \cdot 5 \cdot 139 \cdot 359) = 0$). We also establish an unconditional lock $f_2(5q) = 32$, $g_2(5q) = 28$ on Landau's sequence $4m^2 + 1$ and record a Wieferich/super-Wieferich census ($2 \le b \le 500$, primes $b < p \le 10^5$, unique cubic hit $b = 68, p = 113$).
 \end{abstract}
 
 \noindent\textbf{Keywords:} M\"obius inversion; power residues; semiprime zeros; odd multiplicative order; Mersenne factorization; Wieferich primes; Landau sequence $4m^2 + 1$.
@@ -57,7 +57,7 @@ For an integer base $b \ge 2$, the power-residue function $f_b(n) := b^n \bmod n
 \[
   g_b(n) := (\mu * f_b)(n) = \sum_{d \mid n} \mu(n/d)\, f_b(d)
 \]
-vanishes identically on all Wieferich prime squares $p^2$ ($b^{p-1} \equiv 1 \pmod{p^2} \iff f_b(p^2) = b = f_b(p) \iff g_b(p^2) = 0$), and satisfies $g_b(p) = b > 0$ on primes $p > b$.
+vanishes identically on all Wieferich prime squares $p^2$ with $p > b$ ($b^{p-1} \equiv 1 \pmod{p^2} \iff f_b(p^2) = b = f_b(p) \iff g_b(p^2) = 0$; note that $p > b$ is essential, as $b = 4, p = 3$ gives $f_4(9) = f_4(3) = 1$ and $g_4(9) = 0$ even though $4^2 \not\equiv 1 \pmod 9$), and satisfies $g_b(p) = b > 0$ on primes $p > b$.
 
 A natural question left open in~\cite{LP26h} is the classification of \emph{squarefree semiprime zeros} $g_b(pq) = 0$ ($p < q$ primes, $p > b$). Unlike Fermat pseudoprimes $b^{pq - 1} \equiv 1 \pmod{pq}$, which occur at density $\sim x^{1 - o(1)}$ ($311$ base-$2$ semiprime pseudoprimes below $10^7$), semiprime zeros of $g_b$ are roughly two orders of magnitude rarer: only two base-$2$ zeros exist below $10^9$. In this paper we give the exact algebraic characterization of $g_b(pq) = 0$, prove three universal obstructions governing all bases $b \ge 2$, and use the resulting Mersenne-factorization parametrization to complete an exhaustive census to $10^{10}$ and beyond.
 
@@ -107,13 +107,34 @@ Let $b \ge 2$, and let $p, q > b$ be distinct odd primes satisfying $g_b(pq) = 0
 (3) Setting $b = 2$ in Theorem~\ref{thm:crt} yields $2^{q-2} \equiv 1 \pmod p$ and $2^{p-2} \equiv 1 \pmod q$ (cancelling $2$, since $p, q > 2$). Thus $\ord_p(2) \mid (q - 2)$ and $\ord_q(2) \mid (p - 2)$. Because $p - 2$ and $q - 2$ are both odd, $\ord_p(2)$ and $\ord_q(2)$ must both be odd. Conversely, $q \mid (2^{p-2} - 1)$ is equivalent to $2^{p-2} \equiv 1 \pmod q$, and $\ord_p(2) \mid (q - 2)$ is equivalent to $2^{q-2} \equiv 1 \pmod p$. Since $2^{p-2} - 1 > 0$ has finitely many prime factors, each $p$-fiber is finite.
 \end{proof}
 
+\begin{corollary}[Coprime-Order Obstruction and Exact $d^2$ Base-Class Count]\label{cor:coprime-order}
+Let $p, q$ be distinct odd primes and set $d := \gcd(p - 1, q - 1)$.
+\begin{enumerate}
+  \item If $b < \min(p, q)$ satisfies $g_b(pq) = 0$, then
+  \[
+    2^{(p-1)/d} \equiv 1 \pmod p,
+    \qquad
+    2^{(q-1)/d} \equiv 1 \pmod q,
+  \]
+  and consequently $\gcd\bigl(\ord_p(2),\, \ord_q(2)\bigr) = 1$.
+  \item Across all residue classes $b \pmod{pq}$, the reciprocal CRT system $b^{q-1} \equiv 2 \pmod p$, $b^{p-1} \equiv 2 \pmod q$ admits \emph{exact count} $d^2$ solutions when both congruences in~(1) hold, and $0$ solutions otherwise. Each representative in $2 \le b < \min(p, q)$ yields an exact zero $g_b(pq) = 0$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+(1) By Theorem~\ref{thm:crt}, $b^{q-1} \equiv 2 \pmod p$ with $p \nmid b$. Raising both sides to $(p - 1)/d$ yields $2^{(p-1)/d} \equiv (b^{p-1})^{(q-1)/d} \equiv 1 \pmod p$, and symmetrically $2^{(q-1)/d} \equiv 1 \pmod q$. Hence $\ord_p(2) \mid (p - 1)/d$ and $\ord_q(2) \mid (q - 1)/d$; since $(p - 1)/d$ and $(q - 1)/d$ are coprime by definition of $d$, we obtain $\gcd(\ord_p(2), \ord_q(2)) = 1$.
+
+(2) In the cyclic group $(\Z/p\Z)^\times$ of order $p - 1$, the power equation $x^{q-1} \equiv 2 \pmod p$ has $\gcd(q - 1, p - 1) = d$ solutions if $2^{(p-1)/d} \equiv 1 \pmod p$ and $0$ otherwise; symmetrically $y^{p-1} \equiv 2 \pmod q$ has $d$ or $0$ solutions in $(\Z/q\Z)^\times$. Combining by the Chinese Remainder Theorem gives $d^2$ or $0$ residue classes $b \pmod{pq}$, and Theorem~\ref{thm:crt} converts every representative $2 \le b < \min(p, q)$ into $g_b(pq) = 0$.
+\end{proof}
+
+Because $d$ is even for odd primes $p, q$, Corollary~\ref{cor:coprime-order} strictly refines Theorem~\ref{thm:obstructions}(1): among the $4{,}371$ pairs of odd primes $p < q \le 500$, the mod-$8$ filter leaves $990$ pairs and Corollary~\ref{cor:coprime-order} eliminates a further $435/990$ ($43.9\%$), leaving $555$ admissible pairs.
+
 \begin{remark}[Why Base $b = 3$ Has No Zeros Below $2 \times 10^9$]\label{rem:base3}
 Theorem~\ref{thm:obstructions} immediately explains the striking scarcity of $g_3(pq) = 0$ observed numerically. The smallest primes with tiny multiplicative order modulo $3$ are $13$ ($\ord_{13}(3) = 3$) and $11$ ($\ord_{11}(3) = 5$), both eliminated by obstruction~(1) ($13 \equiv 5 \pmod 8$, $11 \equiv 3 \pmod 8$). Among primes $p \equiv \pm 1 \pmod 8$, the smallest admissible orders are $p = 7$ ($\ord_7(3) = 6$, $r_7 = 2 \implies \gcd(3, 6) = 3 > 1$) and $p = 31$ ($\ord_{31}(3) = 30$, $r_{31} = 24 \implies \gcd(25, 30) = 5 > 1$), both eliminated by obstruction~(2c). Consequently, no prime below $p = 23$ ($\ord_{23}(3) = 11$) survives all three obstructions for $b = 3$.
 \end{remark}
 
 \section{Exhaustive \texorpdfstring{$10^{10}$}{10**10} Base-\texorpdfstring{$2$}{2} Census and Multi-Base Discoveries}
 
-For $b = 2$, Theorem~\ref{thm:obstructions}(3) slashes the search space for $pq \le N$ from all squarefree semiprimes to pairs $(p, q)$ with $p \le \sqrt{N}$ of odd order $\ord_p(2)$ and $q$ stepped in the single residue class $q \equiv 2 \pmod{\ord_p(2)}$ (step $2\ord_p(2)$ among odd $q$). Across $p \le 10^5$, exactly $2{,}797$ of the $9{,}591$ odd primes have odd order ($2{,}797 / 9{,}591 = 0.29163$, matching Hasse's constant $7/24 = 0.29167$ to four decimal places). Testing all $163{,}272{,}121$ candidates up to $N = 10^{10}$ in $50.69\,\mathrm{s}$ establishes the following exact census.
+For $b = 2$, Theorem~\ref{thm:obstructions}(1) and~(3) slash the search space for $pq \le N$ from all squarefree semiprimes to pairs $(p, q)$ with $p \le \sqrt{N}$ of odd order $\ord_p(2)$ and odd $q \equiv 2 \pmod{\ord_p(2)}$ (step $2\ord_p(2)$, yielding $326{,}544{,}180$ odd candidates up to $10^{10}$) filtered by $q \equiv \pm 1 \pmod 8$ ($163{,}272{,}121$ candidates). Across $p \le 10^5$, exactly $2{,}797$ of the $9{,}591$ odd primes have odd order ($2{,}797 / 9{,}591 = 0.29163$, matching Hasse's constant $7/24 = 0.29167$ to four decimal places). Testing all $163{,}272{,}121$ candidates up to $N = 10^{10}$ in $50.69\,\mathrm{s}$ establishes the following exact census.
 
 \begin{theorem}[Exhaustive $10^{10}$ Census and Complete $p = 127$ Fiber]\label{thm:census}
 \begin{enumerate}
@@ -127,11 +148,11 @@ For $b = 2$, Theorem~\ref{thm:obstructions}(3) slashes the search space for $pq 
   \[
     2^{125} - 1 = 31 \cdot 601 \cdot 1{,}801 \cdot 269{,}089{,}806{,}001 \cdot 4{,}710{,}883{,}168{,}879{,}506{,}001
   \]
-  contains exactly two prime factors congruent to $2 \pmod 7$, namely $q = 1{,}801$ and $q = 269{,}089{,}806{,}001$. Consequently, the complete infinite set of solutions to $g_2(127 q) = 0$ is $\{228{,}727,\; 34{,}174{,}405{,}362{,}127\}$.
+  contains exactly two prime factors congruent to $2 \pmod 7$, namely $q = 1{,}801$ and $q = 269{,}089{,}806{,}001$. Consequently, the complete set of solutions to $g_2(127 q) = 0$ over all primes $q > 127$ is $\{228{,}727,\; 34{,}174{,}405{,}362{,}127\}$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
-(1) Exhaustive enumeration of all $2{,}797$ odd-order primes $p \le 10^5$ and all odd $q \in (p, \lfloor 10^{10}/p \rfloor]$ with $q \equiv 2 \pmod{\ord_p(2)}$, checking $2^{p-2} \equiv 1 \pmod q$ and deterministic Miller--Rabin primality.
+(1) Exhaustive enumeration of all $2{,}797$ odd-order primes $p \le 10^5$ and all odd $q \in (p, \lfloor 10^{10}/p \rfloor]$ with $q \equiv 2 \pmod{\ord_p(2)}$ and $q \equiv \pm 1 \pmod 8$, checking $2^{p-2} \equiv 1 \pmod q$ and deterministic Miller--Rabin primality.
 (2) Immediate from Theorem~\ref{thm:obstructions}(3): checking residues modulo $7$ of all five prime factors of $2^{125} - 1$ gives $31 \equiv 3$, $601 \equiv 6$, $1{,}801 \equiv 2$, $269{,}089{,}806{,}001 \equiv 2$, and $4{,}710{,}883{,}168{,}879{,}506{,}001 \equiv 5 \pmod 7$.
 \end{proof}
 
@@ -173,7 +194,7 @@ $b$ & $p$ & $q$ & $n = pq$ & $(p, q) \bmod 8$ & Scope / Source \\
 
 \section{Landau's Sequence \texorpdfstring{$4m^2 + 1$}{4m**2+1} and Multi-Base Wieferich Census}
 
-Notably, the smallest base-$2$ zero $n_1 = 20{,}737 = 4 \cdot 72^2 + 1$ lies in Landau's quadratic sequence $L_m := 4m^2 + 1$. Scanning $L_m$ for $1 \le m \le 50{,}000$ ($L_m \le 10^{10}$) yields $6{,}655$ primes, $11$ base-$2$ Fermat impostors, $3$ simultaneous $(2, 3, 5, 10)$ multi-base Fermat impostors ($46{,}657 = 13\cdot 37\cdot 97$, $2{,}433{,}601 = 17\cdot 37\cdot 53\cdot 73$, and $67{,}371{,}265 = 5\cdot 13\cdot 37\cdot 109\cdot 257$), and a single semiprime zero $g_2(L_m) = 0$ ($m = 72$). Moreover, all $5q$-semiprimes in $L_m$ lock rigidly onto a single value of $f_2$ and $g_2$:
+Notably, the smallest base-$2$ zero $n_1 = 20{,}737 = 4 \cdot 72^2 + 1$ lies in Landau's quadratic sequence $L_m := 4m^2 + 1$. Scanning $L_m$ for $1 \le m \le 50{,}000$ ($L_m \le 10^{10} + 1$) yields $6{,}655$ primes, $11$ base-$2$ Fermat impostors, $3$ simultaneous $(2, 3, 5, 10)$ multi-base Fermat impostors ($46{,}657 = 13\cdot 37\cdot 97$, $2{,}433{,}601 = 17\cdot 37\cdot 53\cdot 73$, and $67{,}371{,}265 = 5\cdot 13\cdot 37\cdot 109\cdot 257$), and a single semiprime zero $g_2(L_m) = 0$ ($m = 72$). Moreover, all $5q$-semiprimes in $L_m$ lock rigidly onto a single value of $f_2$ and $g_2$:
 
 \begin{theorem}[Unconditional $5q$ Lock in $4m^2 + 1$]\label{thm:landau-5q}
 For every prime $q \equiv 1 \pmod 4$ with $q \ge 13$ (in particular, every semiprime $5q = 4m^2 + 1$ with $m \ge 4$),
@@ -185,7 +206,7 @@ For every prime $q \equiv 1 \pmod 4$ with $q \ge 13$ (in particular, every semip
 Since $q \equiv 1 \pmod 4$, we have $5q \equiv 1 \pmod 4$, so $2^{5q} \equiv 2^1 = 2 \equiv 32 \pmod 5$. Simultaneously, $2^{5q} = (2^{q-1})^5 \cdot 2^5 \equiv 1^5 \cdot 32 = 32 \pmod q$ by Fermat's Little Theorem. Because $\gcd(5, q) = 1$ and $5q \ge 65 > 32$, the Chinese Remainder Theorem gives $f_2(5q) = 2^{5q} \bmod 5q = 32$. Finally, $f_2(5) = f_2(q) = 2$ and $f_2(1) = 0$, so $g_2(5q) = 32 - 2 - 2 + 0 = 28$.
 \end{proof}
 
-Confirmed on all $953/953$ semiprimes $5q = 4m^2 + 1$ with $m \le 50{,}000$. Finally, an exhaustive multi-base Wieferich sweep over $2 \le b \le 500$ and $p \le 10^5$ finds exactly $387$ Wieferich pairs ($b^{p-1} \equiv 1 \pmod{p^2}$) and a unique cubic super-Wieferich hit $b^{p-1} \equiv 1 \pmod{p^3}$, namely $(b, p) = (68, 113)$, while deep sweeps to $p \le 2 \times 10^6$ for $b \in \{2, 3, 5, 6, 7, 10, 12\}$ recover every classical Wieferich prime with zero cubic hits.
+Confirmed on all $953/953$ semiprimes $5q = 4m^2 + 1$ with $m \le 50{,}000$. Finally, an exhaustive multi-base Wieferich sweep over $2 \le b \le 500$ and primes $b < p \le 10^5$ finds exactly $387$ Wieferich pairs ($b^{p-1} \equiv 1 \pmod{p^2}$) and a unique cubic super-Wieferich hit $b^{p-1} \equiv 1 \pmod{p^3}$, namely $(b, p) = (68, 113)$, while deep sweeps to $p \le 2 \times 10^6$ for $b \in \{2, 3, 5, 6, 7, 10, 12\}$ recover every classical Wieferich prime with zero cubic hits.
 
 \section{Higher-Order Coprime Zeros: Teichm\"uller Twins, Order-Lifting, Composite Wieferich Multiples, and Multi-Prime Zeros}
 
@@ -247,7 +268,7 @@ Since $\ord_p(b) \mid q$ and $p \nmid b$, lifting the exponent gives $\ord_{p^k}
     \qquad\text{and consequently}\qquad
     g_b(m p^2) = 0.
   \]
-  \item \textbf{$(b - 1)$-Divisor Cascade:} If a prime $p$ divides $b - 1$ (with $k \ge 3$ when $p = 2$ and $b \equiv 3 \pmod 4$), then $f_b(p^k) = 1$ for all $k \ge 1$ and $g_b(p^k) = 0$ for all $k \ge 2$.
+  \item \textbf{$(b - 1)$-Divisor Cascade:} If a prime $p$ divides $b - 1$, then $f_b(p^k) = 1$ for all $k \ge 1$ and $g_b(p^k) = 0$ for all $k \ge 2$.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
@@ -256,7 +277,7 @@ Since $\ord_p(b) \mid q$ and $p \nmid b$, lifting the exponent gives $\ord_{p^k}
   g_b(m p^2) = \sum_{d \mid m} \mu(m / d)\bigl(f_b(d p^2) - f_b(d p)\bigr) = 0.
 \]
 
-(2) By the Lifting-the-Exponent Lemma, $v_p(b^{p^k} - 1) \ge k$ whenever $p \mid (b - 1)$ (with $k \ge 3$ if $p = 2, b \equiv 3 \pmod 4$), forcing $f_b(p^k) = 1$ and $g_b(p^k) = f_b(p^k) - f_b(p^{k-1}) = 0$.
+(2) For odd $p \mid (b - 1)$, the Lifting-the-Exponent Lemma gives $v_p(b^{p^k} - 1) = v_p(b - 1) + k \ge k + 1 > k$ for all $k \ge 1$. For $p = 2$ (any odd $b \ge 3$), factoring $b^{2^k} - 1 = (b^2 - 1)\prod_{j=1}^{k-1}(b^{2^j} + 1)$ yields $v_2(b^{2^k} - 1) = v_2(b^2 - 1) + k - 1 \ge k + 2 > k$ for every $k \ge 1$. Hence $f_b(p^k) = 1$ for all $k \ge 1$ and $g_b(p^k) = f_b(p^k) - f_b(p^{k-1}) = 0$ for all $k \ge 2$.
 \end{proof}
 
 For $b = 2$, Theorem~\ref{thm:wief-mult}(1) produces exact zeros at $m \cdot 1093^2$ for all $m \in \{3, 5, 7, 9, 13\}$ ($\ord_9(2) = 6 \mid 1092$ and $2^9 = 512 < 9 \cdot 1093$) and at $m \cdot 3511^2$ for all $m \in \{3, 7, 9, 11\}$ ($\ord_9(2) = 6 \mid 3510$, $\ord_{11}(2) = 10 \mid 3510$). Remarkably, the exhaustive $2.5 \times 10^7$ census confirms all seven new coprime zeros in $(10^7, 2.5 \times 10^7]$:
