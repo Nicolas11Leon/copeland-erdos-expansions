@@ -1,0 +1,75 @@
+"""Unit tests for the B2.3 PyLong crossing telemetry harness (`benchmarks/bench_pylong_crossing.py`)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import unittest
+
+BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
+if str(BENCH_DIR) not in sys.path:
+    sys.path.insert(0, str(BENCH_DIR))
+
+import bench_pylong_crossing as bpc  # noqa: E402
+
+
+class TestBenchPylongCrossing(unittest.TestCase):
+    def test_fits_i64_exact_boundaries(self) -> None:
+        # Kills `bit_length() >= 63` bug on 2**62 and off-by-one boundary mutations.
+        for inside in (0, 1, -1, 1 << 62, -(1 << 62), (1 << 63) - 1, -(1 << 63)):
+            self.assertTrue(bpc._fits_i64(inside), f"expected {inside} to fit in i64")
+        for outside in (1 << 63, -(1 << 63) - 1, 1 << 64, -(1 << 100)):
+            self.assertFalse(bpc._fits_i64(outside), f"expected {outside} outside i64")
+        with self.assertRaises(TypeError):
+            bpc._fits_i64(True)
+
+    def test_to_le_bytes_roundtrip_including_negatives_and_giants(self) -> None:
+        giant = (10**4500) + 7
+        for val in (0, 1, -1, 255, 256, (1 << 63) - 1, -(1 << 63), 1 << 64, giant, -giant):
+            raw = bpc._to_le_bytes(val)
+            self.assertGreaterEqual(len(raw), 1)
+            self.assertEqual(int.from_bytes(raw, "little"), abs(val))
+        with self.assertRaises(TypeError):
+            bpc._to_le_bytes(False)
+
+    def test_best_alternated_picks_minimum_and_computes_ratio(self) -> None:
+        # Deterministic synthetic clock: round 0 (a=0.05s, b=0.04s), round 1 (b=0.02s, a=0.01s),
+        # round 2 (a=0.03s, b=0.06s) -> best_a = 10 ms, best_b = 20 ms, ratio = 0.5.
+        ticks = iter([0.0, 0.05, 0.05, 0.09, 0.10, 0.12, 0.12, 0.13, 0.20, 0.23, 0.23, 0.29])
+        calls: list[str] = []
+
+        def fn_a() -> str:
+            calls.append("a")
+            return "res_a"
+
+        def fn_b() -> str:
+            calls.append("b")
+            return "res_b"
+
+        best_a, best_b, ratio, last = bpc._best_alternated(
+            fn_a, fn_b, rounds=3, clock=lambda: next(ticks)
+        )
+        self.assertEqual(calls, ["a", "b", "b", "a", "a", "b"])
+        self.assertAlmostEqual(best_a, 10.0, places=9)
+        self.assertAlmostEqual(best_b, 20.0, places=9)
+        self.assertAlmostEqual(ratio, 0.5, places=9)
+        self.assertEqual(last, "res_a")
+
+        with self.assertRaises(ValueError):
+            bpc._best_alternated(fn_a, fn_b, rounds=0)
+        with self.assertRaises(ValueError):
+            bpc._best_alternated(fn_a, fn_b, rounds=True)
+
+    def test_share_pct_exact_and_validation(self) -> None:
+        self.assertAlmostEqual(bpc._share_pct(1.5, 60.0), 2.5, places=12)
+        self.assertAlmostEqual(bpc._share_pct(0.0, 10.0), 0.0, places=12)
+        with self.assertRaises(ValueError):
+            bpc._share_pct(-0.1, 10.0)
+        with self.assertRaises(ValueError):
+            bpc._share_pct(1.0, 0.0)
+        with self.assertRaises(ValueError):
+            bpc._share_pct(1.0, -5.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
