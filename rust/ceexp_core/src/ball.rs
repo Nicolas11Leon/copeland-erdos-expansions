@@ -12,7 +12,7 @@
 
 use crate::KernelError;
 use crate::bigint::Int;
-use crate::bin_interval::BinInterval;
+use crate::bin_interval::{BinInterval, iv_from_rational};
 use crate::constants;
 use crate::exact_interval::{ExactInterval, Rational};
 use crate::transcendentals;
@@ -269,6 +269,40 @@ impl Mag {
             q,
             i128::from(self.exp) - i128::from(denom_lower.exp) - i128::from(MAG_BITS),
         )
+    }
+
+    /// Lower bound on `self / denom_upper` (requires `denom_upper > 0`).
+    ///
+    /// Used when converting an exact positive rational `num / den` into a rigorous
+    /// lower-bound `Mag` when the fast 30-bit midpoint-radius filter is inconclusive.
+    pub fn div_lower(self, denom_upper: Mag) -> Result<Self, KernelError> {
+        if denom_upper.is_zero() {
+            return Err(KernelError::DivisionByZero("zero magnitude denominator"));
+        }
+        if self.is_zero() {
+            return Ok(Self::ZERO);
+        }
+        let num = u64::from(self.mant) << MAG_BITS;
+        let den = u64::from(denom_upper.mant);
+        let q = num / den;
+        if q == 0 {
+            return Ok(Self::ZERO);
+        }
+        let bl = 64 - q.leading_zeros();
+        let exp128 = i128::from(self.exp) - i128::from(denom_upper.exp) - i128::from(MAG_BITS)
+            + i128::from(bl);
+        let Ok(exp) = i64::try_from(exp128) else {
+            return Ok(Self::ZERO);
+        };
+        let mant = if bl <= MAG_BITS {
+            q << (MAG_BITS - bl)
+        } else {
+            q >> (bl - MAG_BITS)
+        };
+        Ok(Self {
+            mant: mant as u32,
+            exp,
+        })
     }
 
     /// Lower bound on `sqrt(self)` (for denominator bounding in `Ball::sqrt`).
@@ -557,13 +591,34 @@ impl Ball {
         Self { mid, exp, rad }.round(prec)
     }
 
+    /// Rigorous lower bound on `inf_{x in self} |x|`, returning `ZERO` iff `0 in self`.
+    ///
+    /// Uses the fast 30-bit `Mag` filter first and falls back to exact rational endpoint
+    /// comparison when `|mid| - rad` is smaller than 30-bit resolution (e.g. `[2^-j, 2 + 2^-j]`
+    /// for `j >= 30`).
+    fn abs_lower_mag(&self) -> Result<Mag, KernelError> {
+        let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
+        let fast = m_lo.sub_lower(self.rad);
+        if !fast.is_zero() {
+            return Ok(fast);
+        }
+        let exact = self.to_exact_interval()?;
+        let lo_pos = exact.lo().numer().is_positive();
+        let hi_neg = exact.hi().numer().is_negative();
+        if !lo_pos && !hi_neg {
+            return Ok(Mag::ZERO);
+        }
+        let closest = if lo_pos { exact.lo() } else { exact.hi() };
+        let num_lo = Mag::from_int_abs_floor(closest.numer(), 0)?;
+        let den_hi = Mag::from_int_abs_ceil(closest.denom(), 0)?;
+        num_lo.div_lower(den_hi)
+    }
+
     /// Outward-rounded division `self / other` at working precision `prec` bits.
     ///
-    /// Returns [`KernelError::DivisionByZero`] if `other` contains `0` (or cannot be proven
-    /// strictly bounded away from `0` at 30-bit magnitude resolution).
+    /// Returns [`KernelError::DivisionByZero`] if `other` contains `0`.
     pub fn div(&self, other: &Ball, prec: u64) -> Result<Self, KernelError> {
-        let m2_lo = Mag::from_int_abs_floor(&other.mid, other.exp)?;
-        let denom_lo = m2_lo.sub_lower(other.rad);
+        let denom_lo = other.abs_lower_mag()?;
         if denom_lo.is_zero() {
             return Err(KernelError::DivisionByZero(
                 "division by ball containing zero",
@@ -617,8 +672,7 @@ impl Ball {
                 "square root of non-positive ball",
             ));
         }
-        let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
-        let lower = m_lo.sub_lower(self.rad);
+        let lower = self.abs_lower_mag()?;
         if lower.is_zero() {
             return Err(KernelError::InvalidArgument(
                 "square root of ball not strictly positive",
@@ -796,18 +850,29 @@ impl Ball {
         let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
         let lower = m_lo.sub_lower(self.rad);
         if lower.is_zero() {
-            // Fast 30-bit filter was inconclusive; check exact lower endpoint `mid * 2^exp - rad`.
+            // Fast 30-bit filter was inconclusive; check exact lower endpoint `a = mid * 2^exp - rad > 0`
+            // and exploit monotonicity ln([a, b]) = [ln(a), ln(b)] with adaptive working precision
+            // so `ln_interval`'s internal rescaling never loses positivity (eliminating j = p + 32).
             let exact = self.to_exact_interval()?;
             if !exact.lo().numer().is_positive() {
                 return Err(KernelError::InvalidArgument(
                     "ln of ball not strictly positive",
                 ));
             }
-            // Choose enough fractional bits so `to_bin_interval(iv_bits).lo() > 0`.
-            let lo_bits = exact.lo().denom().bit_length().max(p).saturating_add(4);
-            let iv = self.to_bin_interval(lo_bits)?;
-            let out = transcendentals::ln_interval(&iv, bits)?;
-            return Self::from_bin_interval(&out)?.round(p);
+            let lo_shift = exact
+                .lo()
+                .denom()
+                .bit_length()
+                .saturating_sub(exact.lo().numer().bit_length());
+            let work_p = p.max(lo_shift.saturating_add(16));
+            let work_bits = i64::try_from(work_p).map_err(|_| KernelError::TooLarge)?;
+            let a_iv = iv_from_rational(exact.lo().numer(), exact.lo().denom(), work_bits)?;
+            let b_iv = iv_from_rational(exact.hi().numer(), exact.hi().denom(), work_bits)?;
+            let ln_a = transcendentals::ln_interval(&a_iv, work_bits)?;
+            let ln_b = transcendentals::ln_interval(&b_iv, work_bits)?;
+            let combined =
+                BinInterval::with_bits(ln_a.lo().clone(), ln_b.hi().clone(), i128::from(work_p))?;
+            return Self::from_bin_interval(&combined)?.round(p);
         }
         let mid_iv = self.midpoint_bin_interval(p)?;
         let ln_mid_iv = transcendentals::ln_interval(&mid_iv, bits)?;
@@ -1150,21 +1215,36 @@ mod tests {
             &hi_pt.ln(prec).unwrap(),
         );
 
-        // 3. Strictly positive ball near zero where 30-bit Mag filter is inconclusive:
-        //    m = 1 + 2^-30, r = 1 => [2^-30, 2 + 2^-30] must succeed and enclose ln(2^-30) and ln(2).
-        let near_zero = Ball {
-            mid: Int::from((1u64 << 30) + 1),
-            exp: -30,
-            rad: Mag::ONE,
-        };
-        let ln_nz = near_zero.ln(96).unwrap().to_exact_interval().unwrap();
-        let ln_lo = Ball::from_dyadic(Int::ONE, -30)
-            .ln(96)
-            .unwrap()
-            .to_exact_interval()
-            .unwrap();
-        let ln_2 = Ball::ln2(96).unwrap().to_exact_interval().unwrap();
-        assert!(ln_nz.lo() <= ln_lo.lo() && ln_nz.hi() >= ln_2.hi());
+        // 3. Strictly positive balls near zero X_j = [2^-j, 2 + 2^-j] across j > p + 32:
+        //    must succeed without spurious rejection and enclose BOTH ln(2^-j) and ln(2 + 2^-j).
+        for &(p_test, j) in &[
+            (16u64, 49u64),
+            (96, 30),
+            (96, 129),
+            (96, 255),
+            (256, 289),
+            (256, 512),
+        ] {
+            let xj = Ball {
+                mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+                exp: -(j as i64),
+                rad: Mag::ONE,
+            };
+            let ln_xj = xj.ln(p_test).unwrap().to_exact_interval().unwrap();
+            let ln_lo = Ball::from_dyadic(Int::ONE, -(j as i64))
+                .ln(p_test.max(64))
+                .unwrap()
+                .to_exact_interval()
+                .unwrap();
+            let hi_pt =
+                Ball::from_dyadic(Int::ONE.checked_shl(j + 1).unwrap() + Int::ONE, -(j as i64));
+            let ln_hi = hi_pt
+                .ln(p_test.max(64))
+                .unwrap()
+                .to_exact_interval()
+                .unwrap();
+            assert!(ln_xj.lo() <= ln_lo.lo() && ln_xj.hi() >= ln_hi.hi());
+        }
     }
 
     #[test]
@@ -1233,5 +1313,22 @@ mod tests {
             Ball::from_int(Int::from(2i64)).sqrt(1u64 << 63),
             Err(KernelError::TooLarge)
         ));
+
+        // 6. Strictly positive balls near zero X_j = [2^-j, 2 + 2^-j] for j >= 30
+        //    must succeed in BOTH `sqrt` and `1 / x` (exact positivity fallback).
+        let one = Ball::from_int(Int::ONE);
+        for j in [30u64, 60, 128] {
+            let xj = Ball {
+                mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+                exp: -(j as i64),
+                rad: Mag::ONE,
+            };
+            let s = xj.sqrt(96).unwrap();
+            let s2 = s.sqr(96).unwrap();
+            assert!(encloses_rational(&s2, &Rational::from_int(Int::ONE)));
+            let inv = one.div(&xj, 96).unwrap();
+            let prod_inv = inv.mul(&xj, 96).unwrap();
+            assert!(encloses_rational(&prod_inv, &Rational::from_int(Int::ONE)));
+        }
     }
 }
