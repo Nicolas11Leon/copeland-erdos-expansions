@@ -72,10 +72,16 @@ def _format_fraction(f: Fraction) -> str:
 
 
 def _parse_fraction_str(raw: str) -> Fraction:
+    if type(raw) is not str:
+        raise ValueError(f"invalid exact rational string: {raw!r}")
     parts = raw.split("/")
     if len(parts) != 2:
         raise ValueError(f"invalid exact rational string: {raw!r}")
-    return Fraction(int(parts[0]), int(parts[1]))
+    num = int(parts[0])
+    den = int(parts[1])
+    if den <= 0:
+        raise ValueError(f"non-positive denominator in exact rational string: {raw!r}")
+    return Fraction(num, den)
 
 
 def _to_exact_prob(value: float | Fraction, name: str, *, allow_zero: bool = True) -> Fraction:
@@ -356,6 +362,12 @@ def verify_serialized_verdicts(
         recomputed, recomputed_digest = run_two_phase_sieve(
             rebuilt, fdr_alpha=alpha_fdr, holdout_alpha=alpha_holdout
         )
+        if expected_records is not None:
+            ref_verdicts, ref_digest = run_two_phase_sieve(
+                expected_records, fdr_alpha=alpha_fdr, holdout_alpha=alpha_holdout
+            )
+            if recomputed != ref_verdicts or recomputed_digest != ref_digest:
+                return False
     except ValueError:
         return False
 

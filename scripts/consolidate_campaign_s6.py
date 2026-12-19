@@ -66,6 +66,11 @@ def _prime_mod4_bias_pvalue(primes: list[int]) -> tuple[float, int, int]:
     return two_sided_z_pvalue(z), n, c3
 
 
+def _md_cell(text: str) -> str:
+    """Escape pipe characters and newlines so a cell never breaks Markdown table columns."""
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
 def main() -> None:
     v19 = _run_verifier(
         "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
@@ -86,7 +91,7 @@ def main() -> None:
     records = [
         HypothesisRecord(
             "P19-INTRO-WIEFERICH",
-            "For integer base b >= 2 and prime p > b, g_b(p^2) = 0 iff b^(p-1) = 1 (mod p^2) (p is base-b Wieferich)",
+            "For integer base b >= 2 and prime p > b, `g_b(p^2) = 0` iff `b^(p-1) == 1 (mod p^2)` (p is base-b Wieferich)",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
@@ -94,7 +99,7 @@ def main() -> None:
         ),
         HypothesisRecord(
             "P19-COR-COPRIME-ORD",
-            "For distinct odd primes p != q and d = gcd(p-1, q-1): g_b(pq) = 0 with b < min(p, q) implies gcd(ord_p(2), ord_q(2)) = 1; across all residue classes b mod pq the reciprocal CRT system has exactly d^2 solutions (0 otherwise), each representative in 2 <= b < min(p, q) giving g_b(pq) = 0",
+            "For distinct odd primes p != q and `d = gcd(p-1, q-1)`: `g_b(pq) = 0` with `b < min(p, q)` implies `2^((p-1)/d) == 1 (mod p)`, `2^((q-1)/d) == 1 (mod q)`, and `gcd(ord_p(2), ord_q(2)) = 1`; across all residue classes `b mod pq`, the reciprocal CRT system has exactly `d^2` solutions iff both congruences `2^((p-1)/d) == 1 (mod p)` and `2^((q-1)/d) == 1 (mod q)` hold simultaneously (0 otherwise), and each representative in `2 <= b < min(p, q)` gives `g_b(pq) = 0`",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
@@ -102,7 +107,7 @@ def main() -> None:
         ),
         HypothesisRecord(
             "P21-THM-LIOUVILLE",
-            "Under the divisibility-chain and growth hypotheses of Paper 21 Theorem 2.1 (and Corollary 2.2 for primorials and factorials), S_A = sum_{n in A} n^{-n} has exact Engel representation and is a Liouville transcendental number",
+            "Under the divisibility-chain and super-exponential growth hypothesis `Lambda = infinity` of Paper 21 Theorem 2.1 (and Corollary 2.2 for primorials and factorials), `S_A = sum_{n in A} n^(-n)` has exact Engel representation and is a Liouville transcendental number",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
@@ -110,7 +115,7 @@ def main() -> None:
         ),
         HypothesisRecord(
             "P21-THM-MOBIUS-ASYMPTOTIC",
-            "Under the hypotheses of Paper 21, Theorem 3.1, if beta = b*alpha - r/s (gcd(r,s)=1, s>=1), g = gcd(b*s*p - r*q, s*q) | b*s^2, and the next partial quotient A of alpha satisfies A > 2*b*s^2/g^2, the transformed convergent has next partial quotient B with B/A = g^2/(b*s^2) + O(1/A) and exact integer bound -2*b*s^2 < b*s^2*B - g^2*A < 2*g^2",
+            "Under the hypotheses of Paper 21, Theorem 3.1, if `beta = b*alpha - r/s` (`gcd(r,s) = 1`, `s >= 1`), `g = gcd(b*s*p - r*q, s*q)` divides `b*s^2`, and the next partial quotient `A` of `alpha` satisfies `A > 2*b*s^2/g^2`, then the reduced transformed convergent has next partial quotient `B` with `B/A = g^2/(b*s^2) + O(1/A)` and exact integer bound `-2*b*s^2 < b*s^2*B - g^2*A < 2*g^2`",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
@@ -191,9 +196,10 @@ def main() -> None:
             p1_str = f"{v.discovery_p:.3e}"
             q_str = f"{v.bh_q_value:.3e}"
             hp_str = "N/A" if v.holdout_p is None else f"{v.holdout_p:.3e}"
+        desc_cell = _md_cell(f"{v.description}{ref}")
         lines.append(
             f"| `{v.hypothesis_id}` | **{v.classification}** | {p1_str} | "
-            f"{q_str} | {hp_str} | {v.description}{ref} |"
+            f"{q_str} | {hp_str} | {desc_cell} |"
         )
     lines.extend(
         [
