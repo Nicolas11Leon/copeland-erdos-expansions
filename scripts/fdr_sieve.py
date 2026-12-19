@@ -74,32 +74,54 @@ def benjamini_hochberg_qvalues(p_values: Sequence[float]) -> list[float]:
     return out
 
 
+def _validate_probability(value: float, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float) or math.isnan(value):
+        raise ValueError(f"{name} must be a finite float in [0, 1], got {value!r}")
+    v = float(value)
+    if not (0.0 <= v <= 1.0):
+        raise ValueError(f"{name} out of [0, 1]: {value!r}")
+    return v
+
+
 def run_two_phase_sieve(
     records: Sequence[HypothesisRecord],
     *,
     fdr_alpha: float = 0.05,
     holdout_alpha: float = 0.01,
 ) -> tuple[list[SieveVerdict], str]:
-    """Run Phase 1 (BH-FDR) + Phase 2 (Bonferroni holdout) and return verdicts + SHA-256."""
+    """Run Phase 1 (BH-FDR) + Phase 2 (Bonferroni holdout) and return verdicts + SHA-256.
+
+    Deterministic theorems (``deterministic_proof=True``) are excluded from the empirical
+    multiple-testing family so they never contaminate Benjamini-Hochberg ranks or ``m``.
+    """
     if not (0.0 < fdr_alpha <= 1.0) or not (0.0 < holdout_alpha <= 1.0):
         raise ValueError("alpha levels must lie in (0, 1]")
-    p_vals = [r.discovery_p for r in records]
-    q_vals = benjamini_hochberg_qvalues(p_vals)
 
-    phase1_survivors = sum(
-        1 for r, q in zip(records, q_vals, strict=True) if (not r.deterministic_proof and q <= fdr_alpha)
-    )
+    empirical_indices: list[int] = []
+    empirical_pvals: list[float] = []
+    for idx, r in enumerate(records):
+        _validate_probability(r.discovery_p, f"{r.hypothesis_id}.discovery_p")
+        if r.holdout_p is not None:
+            _validate_probability(r.holdout_p, f"{r.hypothesis_id}.holdout_p")
+        if not r.deterministic_proof:
+            empirical_indices.append(idx)
+            empirical_pvals.append(r.discovery_p)
+
+    empirical_qvals = benjamini_hochberg_qvalues(empirical_pvals)
+    q_by_idx: dict[int, float] = dict(zip(empirical_indices, empirical_qvals, strict=True))
+
+    phase1_survivors = sum(1 for q in empirical_qvals if q <= fdr_alpha)
     bonf_threshold = holdout_alpha / max(1, phase1_survivors)
 
     verdicts: list[SieveVerdict] = []
-    for r, q in zip(records, q_vals, strict=True):
+    for idx, r in enumerate(records):
         if r.deterministic_proof:
             verdicts.append(
                 SieveVerdict(
                     hypothesis_id=r.hypothesis_id,
                     description=r.description,
                     discovery_p=r.discovery_p,
-                    bh_q_value=q,
+                    bh_q_value=0.0,
                     passed_phase1_fdr=True,
                     holdout_p=r.holdout_p,
                     passed_phase2_bonferroni=True,
@@ -107,6 +129,7 @@ def run_two_phase_sieve(
                 )
             )
             continue
+        q = q_by_idx[idx]
         p1 = q <= fdr_alpha
         p2 = p1 and (r.holdout_p is not None) and (r.holdout_p <= bonf_threshold)
         verdicts.append(

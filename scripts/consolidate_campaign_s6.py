@@ -82,7 +82,7 @@ def main() -> None:
         ),
         HypothesisRecord(
             "P21-THM-LIOUVILLE",
-            "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental (Paper 21 Thm 2.2)",
+            "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under Paper 21 Thm 2.2 divisibility and growth hypotheses",
             0.0,
             0.0,
             deterministic_proof=True,

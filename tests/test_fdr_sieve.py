@@ -77,6 +77,38 @@ class TestFdrSieve(unittest.TestCase):
         self.assertEqual(by_id["H2"].classification, "STATISTICAL_NOISE")
         self.assertEqual(by_id["H3"].classification, "CONFIRMED_SIGNAL")
 
+        # 3. Kills changing `<=` to `<` in `phase1_survivors` counter:
+        #    H1 (0.01) and H2 (0.05) yield BH q = [0.02, 0.05]. Both <= 0.05 => 2 survivors =>
+        #    Bonferroni threshold = 0.01 / 2 = 0.005, so H1 (holdout_p=0.0075) MUST fail.
+        tie_counter = [
+            HypothesisRecord("H1", "Fails when H2 is counted at q == 0.05", 0.01, 0.0075),
+            HypothesisRecord("H2", "Exact boundary q == 0.05", 0.05, 0.001),
+        ]
+        v_tie, _ = run_two_phase_sieve(tie_counter, fdr_alpha=0.05, holdout_alpha=0.01)
+        by_tie = {v.hypothesis_id: v for v in v_tie}
+        self.assertEqual(by_tie["H1"].classification, "STATISTICAL_NOISE")
+        self.assertEqual(by_tie["H2"].classification, "CONFIRMED_SIGNAL")
+
+        # 4. Deterministic theorems MUST NOT contaminate empirical BH q-values.
+        emp_only = [
+            HypothesisRecord("E1", "emp 1", 0.04, 0.001),
+            HypothesisRecord("E2", "emp 2", 0.50, 0.001),
+        ]
+        with_theorems = emp_only + [
+            HypothesisRecord(f"T{i}", f"thm {i}", 0.0, 0.0, deterministic_proof=True)
+            for i in range(4)
+        ]
+        v_emp, _ = run_two_phase_sieve(emp_only, fdr_alpha=0.05, holdout_alpha=0.01)
+        v_mix, _ = run_two_phase_sieve(with_theorems, fdr_alpha=0.05, holdout_alpha=0.01)
+        self.assertEqual(v_emp[0].bh_q_value, v_mix[0].bh_q_value)
+        self.assertEqual(v_mix[0].classification, "STATISTICAL_NOISE")
+
+        # 5. Negative or >1 holdout_p MUST raise ValueError.
+        with self.assertRaises(ValueError):
+            run_two_phase_sieve([HypothesisRecord("BAD", "neg holdout", 0.001, -1.0)])
+        with self.assertRaises(ValueError):
+            run_two_phase_sieve([HypothesisRecord("BAD2", "gt1 holdout", 0.001, 1.5)])
+
 
 if __name__ == "__main__":
     unittest.main()
