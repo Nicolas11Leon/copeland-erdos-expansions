@@ -22,17 +22,30 @@ class TestBenchPylongCrossing(unittest.TestCase):
             self.assertTrue(bpc._fits_i64(inside), f"expected {inside} to fit in i64")
         for outside in (1 << 63, -(1 << 63) - 1, 1 << 64, -(1 << 100)):
             self.assertFalse(bpc._fits_i64(outside), f"expected {outside} outside i64")
+        class _IntSub(int):
+            pass
+
         with self.assertRaises(TypeError):
             bpc._fits_i64(True)
+        with self.assertRaises(TypeError):
+            bpc._fits_i64(_IntSub(7))
 
     def test_to_le_bytes_roundtrip_including_negatives_and_giants(self) -> None:
+        class _IntSub(int):
+            pass
+
         giant = (10**4500) + 7
-        for val in (0, 1, -1, 255, 256, (1 << 63) - 1, -(1 << 63), 1 << 64, giant, -giant):
+        for val in (0, 1, -1, 255, 256, -255, -256, (1 << 63) - 1, -(1 << 63), 1 << 64, giant, -giant):
             raw = bpc._to_le_bytes(val)
-            self.assertGreaterEqual(len(raw), 1)
+            expected_len = max(1, (abs(val).bit_length() + 7) // 8)
+            self.assertEqual(
+                len(raw), expected_len, f"non-minimal byte length for bit_length={val.bit_length()}"
+            )
             self.assertEqual(int.from_bytes(raw, "little"), abs(val))
         with self.assertRaises(TypeError):
             bpc._to_le_bytes(False)
+        with self.assertRaises(TypeError):
+            bpc._to_le_bytes(_IntSub(42))
 
     def test_best_alternated_picks_minimum_and_computes_ratio(self) -> None:
         # Deterministic synthetic clock: round 0 (a=0.05s, b=0.04s), round 1 (b=0.02s, a=0.01s),

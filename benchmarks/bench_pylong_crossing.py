@@ -28,14 +28,14 @@ _I64_MAX = (1 << 63) - 1
 
 def _fits_i64(n: int) -> bool:
     """Return True iff exact integer ``n`` fits in a signed 64-bit integer ``i64``."""
-    if isinstance(n, bool) or not isinstance(n, int):
+    if type(n) is not int:
         raise TypeError(f"expected exact int, got {type(n).__name__}")
     return _I64_MIN <= n <= _I64_MAX
 
 
 def _to_le_bytes(n: int) -> bytes:
     """Encode ``|n|`` in minimal little-endian unsigned bytes (matching ``BigInt::extract``)."""
-    if isinstance(n, bool) or not isinstance(n, int):
+    if type(n) is not int:
         raise TypeError(f"expected exact int, got {type(n).__name__}")
     mag = -n if n < 0 else n
     nbytes = max(1, (mag.bit_length() + 7) // 8)
