@@ -827,7 +827,23 @@ def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
     cert_dict = dict(header)
     cert_dict["schema_version"] = header.get("certificate_schema_version", SCHEMA_VERSION)
     cert_dict["terms"] = terms
-    return ExpansionCertificate.from_dict(cert_dict)
+    cert = ExpansionCertificate.from_dict(cert_dict)
+    expected_interval_sha = _compute_interval_sha256(
+        algorithm=cert.algorithm,
+        base=cert.base,
+        lo_num=cert.lo_num,
+        hi_num=cert.hi_num,
+        den=cert.den,
+        max_terms=cert.max_terms,
+        guarantee_level=cert.guarantee_level,
+        guard=cert.guard,
+    )
+    if cert.interval_sha256 != expected_interval_sha:
+        raise ValueError(
+            f".ceexp v3 interval_sha256 mismatch: header={cert.interval_sha256!r}, "
+            f"computed={expected_interval_sha!r}"
+        )
+    return cert
 
 
 @dataclass(frozen=True)
