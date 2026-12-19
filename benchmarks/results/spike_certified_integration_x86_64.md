@@ -87,12 +87,16 @@ $$g_d(x) = \prod_{j=1}^d \frac{|4 x_j - 2| + j}{1 + j}, \qquad \int_{[0,1]^d} g_
   baselines than unscrambled Halton. Moreover, the integrand evaluation here is empirical
   `float64` over exact quantized integer coordinates
   $b_{k,p} = \operatorname{isqrt}(k^2 p Q^2) \bmod Q$ ($Q = 2^{53}$).
-- **Technical stability lemma (Genz product truncation bound):** Comparing exact coordinates
-  $\{k\sqrt{p_j}\}$ against step-truncated grid coordinates $k\lfloor Q\sqrt{p_j}\rfloor \bmod Q$
-  gives
-  $$|I_N - \widetilde{I}_N| \le \frac{(d+2)(N+1)}{Q}\left(H_{d+2} - \frac{3}{2}\right),$$
-  which evaluates to $\le 6.53\times 10^{-11}$ ($d = 16$) and $\le 1.62\times 10^{-10}$
-  ($d = 32$) at $N = 16{,}384$, explaining why exact quantized coordinates and step-truncated
-  coordinates agree to $\sim 10^{-15}$ on this integrand. Before considering a standalone
-  paper, a follow-up study should benchmark against scrambled Sobol / Owen-scrambled nets
-  across all six Genz families.
+- **Uniform $N$-independent quantization bound (exact quantized coordinates):**
+  For the current implementation using exact quantized coordinates
+  $\widetilde{x}_{k,j} = u_{k,j}/Q$ with $u_{k,j} = \operatorname{isqrt}(k^2 p_j Q^2) \bmod Q$
+  ($Q = 2^{53}$), every coordinate error satisfies $|x_{k,j} - \widetilde{x}_{k,j}| < 1/Q$,
+  yielding the $N$-independent bound
+  $$|I_N - \widetilde{I}_N| \le \frac{2(d+2)}{Q}\left(H_{d+2} - \frac{3}{2}\right)$$
+  ($\le 7.98\times 10^{-15}$ at $d = 16$, $\le 1.98\times 10^{-14}$ at $d = 32$).
+- **Exact rational Genz oracle:** `_root_chain_qmc_exact_rational_error` evaluates the
+  quantized Genz average purely in exact integers via
+  $$\widetilde{I}_N = \frac{\sum_{k=1}^{N} \prod_{j=1}^{d} \left(|4 u_{k,j} - 2Q| + jQ\right)}{N\, Q^d\, (d+1)!},$$
+  eliminating floating-point rounding on the reference integrand. Before considering a
+  standalone paper, a follow-up study should benchmark against scrambled Sobol /
+  Owen-scrambled nets across all six Genz families.

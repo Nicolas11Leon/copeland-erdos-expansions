@@ -52,6 +52,29 @@ def _root_chain_qmc_error(dim: int, n: int, primes: list[int]) -> float:
     return abs(total / n - 1.0)
 
 
+def _root_chain_qmc_exact_rational_error(dim: int, n: int, primes: list[int], scale: int = 1 << 53) -> float:
+    """Exact integer-oracle error |I_tilde_N - 1| for quantized coordinates u_{k,j} = isqrt(k^2 p_j Q^2) mod Q.
+
+    Evaluates the Genz product numerator purely in exact integers:
+        I_tilde_N = (sum_{k=1}^N prod_{j=1}^d (|4 u_{k,j} - 2Q| + j Q)) / (N * Q^d * (d+1)!)
+    """
+    from fractions import Fraction
+
+    scale_sq = scale * scale
+    two_q = 2 * scale
+    ps = primes[:dim]
+    num_sum = 0
+    for k in range(1, n + 1):
+        k2_q2 = k * k * scale_sq
+        prod = 1
+        for j, p in enumerate(ps, start=1):
+            u = math.isqrt(k2_q2 * p) % scale
+            prod *= abs(4 * u - two_q) + j * scale
+        num_sum += prod
+    den = n * (scale**dim) * math.factorial(dim + 1)
+    return float(abs(Fraction(num_sum, den) - 1))
+
+
 def _halton_qmc_error(dim: int, n: int, primes: list[int]) -> float:
     total = 0.0
     for k in range(1, n + 1):
