@@ -1,0 +1,43 @@
+{
+  "bundle_sha256": "c59fa8885d06f799cea52adccb570323e88b75e9cace77cfa2fa3428988e2eea",
+  "campaign": "v4.1-B5.2-sections-7-to-9-and-papers-18-21",
+  "ceexp_version": "4.0.0",
+  "oeis_package": {
+    "A403095": "Approved (Engel expansion of the Copeland-Erdos constant)",
+    "A403818": "Proposed with 500-term b-file (Pierce expansion of the Copeland-Erdos constant)",
+    "ready_drafts": [
+      "docs/oeis/pierce_champernowne.md",
+      "docs/oeis/luroth_trap_family.md"
+    ]
+  },
+  "papers_18_21": [
+    {
+      "paper": "Paper 18",
+      "returncode": 0,
+      "script": "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py",
+      "stdout_lines": 9,
+      "stdout_sha256": "a41635b9d7aeb733b46a236894f667bd0898b055180d60d8cf6b6f6ce5461507"
+    },
+    {
+      "paper": "Paper 19",
+      "returncode": 0,
+      "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
+      "stdout_lines": 12,
+      "stdout_sha256": "e7b79f2d83b9a33ded8da332446fe2f9537ca5f3e6896a0b7130280c6664de52"
+    },
+    {
+      "paper": "Paper 20",
+      "returncode": 0,
+      "script": "papers/integral-sphere-packings-arithmetic/verify_paper20.py",
+      "stdout_lines": 8,
+      "stdout_sha256": "c1c5720e90e3f240a3573332d0ae53d0967e16583309aef1999e820be47d1a8a"
+    },
+    {
+      "paper": "Paper 21",
+      "returncode": 0,
+      "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
+      "stdout_lines": 10,
+      "stdout_sha256": "d821a96acf9e10a37d7555fdc3389cfc4c232fbb5fd718de188520ded776d599"
+    }
+  ]
+}

@@ -6,8 +6,8 @@ Searches were made on oeis.org on the dates of the work session by querying the 
 
 | Candidate | Source | Status | File |
 |---|---|---|---|
-| Engel expansion of the Copeland-Erdos constant | paper | nueva | [engel_copeland_erdos.md](engel_copeland_erdos.md) |
-| Pierce expansion of the Copeland-Erdos constant | paper | nueva | [pierce_copeland_erdos.md](pierce_copeland_erdos.md) |
+| Engel expansion of the Copeland-Erdos constant | paper | aprobada en OEIS (`A403095`) | [engel_copeland_erdos.md](engel_copeland_erdos.md) |
+| Pierce expansion of the Copeland-Erdos constant | paper | propuesta en OEIS (`A403818`, b-file 500 términos) | [pierce_copeland_erdos.md](pierce_copeland_erdos.md) |
 | Pierce expansion of the Champernowne constant (base 10) | paper | nueva | [pierce_champernowne.md](pierce_champernowne.md) |
 | Engel expansion of the Champernowne constant | paper | ya en OEIS A096166 | [engel_champernowne.md](engel_champernowne.md) |
 | Engel run R(b) = b - 3 | paper | trivial (b-3); sugerencia de comentario en A096166 | [engel_champernowne.md](engel_champernowne.md) |
