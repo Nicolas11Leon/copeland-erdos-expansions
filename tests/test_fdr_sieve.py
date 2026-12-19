@@ -216,7 +216,8 @@ class TestFdrSieve(unittest.TestCase):
                 expected_digest="0" * 64,
             )
         )
-        # External hypothesis registry rejects forged PROVED_THEOREM classification.
+        # External hypothesis registry rejects forged PROVED_THEOREM AND forged probabilities
+        # (even if a forged digest is recomputed from the tampered payload).
         forged = json.loads(json.dumps(ser_in))
         forged[0]["classification"] = "PROVED_THEOREM"
         forged[0]["proof_ref"] = "forged"
@@ -230,6 +231,74 @@ class TestFdrSieve(unittest.TestCase):
                 ],
             )
         )
+        orig_rec = [HypothesisRecord("H_REG", "noise hypothesis", Fraction(1, 2), Fraction(1, 2))]
+        orig_v, orig_d = run_two_phase_sieve(orig_rec, fdr_alpha=alpha, holdout_alpha=hold_a)
+        orig_ser = json.loads(json.dumps([asdict(orig_v[0])]))
+        self.assertTrue(
+            verify_serialized_verdicts(
+                orig_ser,
+                fdr_alpha_exact="1/20",
+                holdout_alpha_exact="1/100",
+                expected_digest=orig_d,
+                expected_records=orig_rec,
+            )
+        )
+        for fake_dp, fake_hp in (
+            (Fraction(1, 1000), Fraction(1, 1000)),
+            (Fraction(1, 1000), None),
+            (Fraction(1, 2), Fraction(1, 1000)),
+        ):
+            fake_v, fake_d = run_two_phase_sieve(
+                [HypothesisRecord("H_REG", "noise hypothesis", fake_dp, fake_hp)],
+                fdr_alpha=alpha,
+                holdout_alpha=hold_a,
+            )
+            fake_ser = json.loads(json.dumps([asdict(fake_v[0])]))
+            self.assertFalse(
+                verify_serialized_verdicts(
+                    fake_ser,
+                    fdr_alpha_exact="1/20",
+                    holdout_alpha_exact="1/100",
+                    expected_records=orig_rec,
+                )
+            )
+            self.assertFalse(
+                verify_serialized_verdicts(
+                    fake_ser,
+                    fdr_alpha_exact="1/20",
+                    holdout_alpha_exact="1/100",
+                    expected_digest=fake_d,
+                    expected_records=orig_rec,
+                )
+            )
+
+        # Zero denominators ("1/0") and non-str thresholds must return False cleanly (never ZeroDivisionError).
+        self.assertFalse(
+            verify_serialized_verdicts(ser_in, fdr_alpha_exact="1/0", holdout_alpha_exact="1/100")
+        )
+        self.assertFalse(
+            verify_serialized_verdicts(ser_in, fdr_alpha_exact="1/20", holdout_alpha_exact="1/0")
+        )
+        for field in ("discovery_p_exact", "holdout_p_exact"):
+            zero_den = json.loads(json.dumps(ser_in))
+            zero_den[0][field] = "1/0"
+            self.assertFalse(
+                verify_serialized_verdicts(zero_den, fdr_alpha_exact="1/20", holdout_alpha_exact="1/100")
+            )
+        # Kills removing `type(fdr_alpha_exact) is not str or type(holdout_alpha_exact) is not str`.
+        for bad_fdr, bad_hold in (
+            (0.05, "1/100"),
+            ("1/20", 0.01),
+            (Fraction(1, 20), "1/100"),
+            ("1/20", Fraction(1, 100)),
+        ):
+            self.assertFalse(
+                verify_serialized_verdicts(
+                    ser_in,
+                    fdr_alpha_exact=bad_fdr,  # type: ignore[arg-type]
+                    holdout_alpha_exact=bad_hold,  # type: ignore[arg-type]
+                )
+            )
 
         # 6. Exact integer verification of Paper 21 Theorem 3.1 (thm:mobius-m01) counterexample:
         #    alpha = [0; 2, 5, 1, 1, ...], beta = 2*alpha (b=2, r=0, s=1, p/q=1/2 -> g=2, A=5 > 1, B=11).
@@ -241,8 +310,9 @@ class TestFdrSieve(unittest.TestCase):
         self.assertLess(-2 * b * s * s, b * s * s * B - g * g * A)
         self.assertLess(b * s * s * B - g * g * A, 2 * g * g)
 
-        # 7. Saved Campaign §6 certificate passes exact digest verification and every proof_ref
-        #    resolves to an existing .tex file and declared \label{...}.
+        # 7. Saved Campaign §6 certificate passes exact digest verification, every proof_ref
+        #    resolves to an existing .tex file and declared \label{...}, and Markdown table
+        #    rows have exactly 6 columns preserving B/A and thm:mobius-m01 without pipe truncation.
         s6_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
         if s6_path.is_file():
             s6 = json.loads(s6_path.read_text(encoding="utf-8"))
@@ -265,6 +335,22 @@ class TestFdrSieve(unittest.TestCase):
                     tex_body = tex_path.read_text(encoding="utf-8")
                     if not anchor.startswith("L"):
                         self.assertIn(f"\\label{{{anchor}}}", tex_body)
+
+        s6_md_path = ROOT / "docs/auditorias/campaign_s6_report.md"
+        if s6_md_path.is_file():
+            md_lines = s6_md_path.read_text(encoding="utf-8").splitlines()
+            s2_idx = md_lines.index("## 2. Two-Phase Sieve Classification (Proved vs. Confirmed vs. Pending vs. Noise)")
+            table_rows = [ln for ln in md_lines[s2_idx + 1 :] if ln.startswith("|")]
+            self.assertEqual(len(table_rows), 7)  # header + separator + 5 verdicts
+            for ln in table_rows:
+                # Split only on unescaped pipes; header & every data row must have exactly 6 cells.
+                stripped = ln.strip()[1:-1]
+                cells = [c for c in stripped.replace("\\|", "\x00").split("|")]
+                self.assertEqual(len(cells), 6, f"broken Markdown row: {ln}")
+            mobius_row = [ln for ln in table_rows if "P21-THM-MOBIUS-ASYMPTOTIC" in ln][0]
+            last_cell = mobius_row.strip()[1:-1].replace("\\|", "|").split("|")[-1]
+            self.assertIn("B/A = g^2/(b*s^2) + O(1/A)", last_cell)
+            self.assertIn("thm:mobius-m01", last_cell)
 
 
 if __name__ == "__main__":
