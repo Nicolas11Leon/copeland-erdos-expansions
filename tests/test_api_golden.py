@@ -558,6 +558,34 @@ def _certificate_cases(c: Corpus) -> None:
         ),
     )
     c.add(
+        "certificate/CeexpReader/verify_block",
+        "CeexpReader",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).verify_block(1),
+    )
+    c.add(
+        "certificate/CeexpReader/block_count",
+        "CeexpReader.block_count",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).block_count,
+    )
+    c.add(
+        "certificate/CeexpReader/merkle_root_sha256",
+        "CeexpReader.merkle_root_sha256",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).merkle_root_sha256,
+    )
+    c.add(
+        "certificate/CeexpReader/verify_block_method",
+        "CeexpReader.verify_block",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).verify_block(0).ok,
+    )
+    c.add(
         "certificate/ExpansionCertificate/to_dict",
         "ExpansionCertificate.to_dict",
         lambda: _dict_without_provenance(ceexp.certify_expansion("luroth", ce600)),

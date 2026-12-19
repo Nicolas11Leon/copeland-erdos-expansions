@@ -253,13 +253,52 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Merkle root SHA-256 mismatch"):
             from_ceexp(bad_root_blob)
 
-        # 2. Kills disabling min_term/max_term check: intact sha256 & Merkle root, altered min_term.
+        # 2. Kills disabling min_term/max_term check: intact body, altered min_term or max_term.
         h_mm = copy.deepcopy(header)
         h_mm["checkpoints"]["blocks"][0]["min_term"] = "999999999"
         bad_mm_blob = _repack(h_mm)
         res_mm = ceexp.verify_ceexp_block(bad_mm_blob, 0)
         self.assertFalse(res_mm.ok)
-        self.assertIn("min_term/max_term", res_mm.detail)
+
+        # 2b. Kills removing ONLY `max_term` check (keeping `min_term` intact and re-hashing leaf/root).
+        h_max = copy.deepcopy(header)
+        blk0 = h_max["checkpoints"]["blocks"][0]
+        blk0["max_term"] = "999999999"
+        body_mv = memoryview(body_part)[8:]
+        from ceexp.certificate import _compute_merkle_root, _hash_block_bytes
+
+        blk0["sha256"] = _hash_block_bytes(
+            body_mv[blk0["offset"] : blk0["offset"] + blk0["length"]],
+            start_index=blk0["start_index"],
+            term_count=blk0["term_count"],
+            min_term=blk0["min_term"],
+            max_term=blk0["max_term"],
+        )
+        h_max["checkpoints"]["merkle_root_sha256"] = _compute_merkle_root(
+            [b["sha256"] for b in h_max["checkpoints"]["blocks"]]
+        )
+        res_max = ceexp.verify_ceexp_block(_repack(h_max), 0)
+        self.assertFalse(res_max.ok)
+        self.assertIn("min_term/max_term", res_max.detail)
+
+        # 3. Kills omitting mathematical position (`start_index`) protection:
+        #    Alter block 1's start_index from 100 to 0 -> rejected by both verify_block and from_ceexp.
+        h_pos = copy.deepcopy(header)
+        h_pos["checkpoints"]["blocks"][1]["start_index"] = 0
+        bad_pos_blob = _repack(h_pos)
+        res_pos = ceexp.verify_ceexp_block(bad_pos_blob, 1)
+        self.assertFalse(res_pos.ok)
+        self.assertIn("start_index", res_pos.detail)
+        with self.assertRaisesRegex(ValueError, "start_index"):
+            from_ceexp(bad_pos_blob)
+
+        # 4. Reusable CeexpReader verifies multiple blocks without re-parsing header.
+        reader = ceexp.CeexpReader(blob)
+        self.assertEqual(reader.block_count, len(header["checkpoints"]["blocks"]))
+        for idx in (0, reader.block_count - 1):
+            r = reader.verify_block(idx)
+            self.assertTrue(r.ok)
+            self.assertEqual(r.terms, cert.terms[r.start_index : r.start_index + r.term_count])
 
 
 if __name__ == "__main__":

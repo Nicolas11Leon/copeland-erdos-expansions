@@ -762,8 +762,18 @@ class BlockVerification:
         return self.ok
 
 
-def _hash_block_bytes(block_bytes: bytes | memoryview) -> str:
+def _hash_block_bytes(
+    block_bytes: bytes | memoryview,
+    *,
+    start_index: int,
+    term_count: int,
+    min_term: str,
+    max_term: str,
+) -> str:
+    """Bind block payload AND its mathematical position/statistics into the leaf digest."""
+    meta = f"{start_index}:{term_count}:{min_term}:{max_term}:".encode("ascii")
     h = hashlib.sha256(b"ceexp:block:v3:")
+    h.update(meta)
     h.update(block_bytes)
     return h.hexdigest()
 
@@ -824,7 +834,15 @@ def to_ceexp(
             encoded = _encode_ceexp_terms(chunk, chosen_codec)
             offset = len(body_parts)
             body_parts.extend(encoded)
-            digest = _hash_block_bytes(encoded)
+            min_str = _canonical_int_str(min(chunk))
+            max_str = _canonical_int_str(max(chunk))
+            digest = _hash_block_bytes(
+                encoded,
+                start_index=start,
+                term_count=len(chunk),
+                min_term=min_str,
+                max_term=max_str,
+            )
             block_digests.append(digest)
             blocks_meta.append(
                 {
@@ -832,8 +850,8 @@ def to_ceexp(
                     "length": len(encoded),
                     "start_index": start,
                     "term_count": len(chunk),
-                    "min_term": _canonical_int_str(min(chunk)),
-                    "max_term": _canonical_int_str(max(chunk)),
+                    "min_term": min_str,
+                    "max_term": max_str,
                     "sha256": digest,
                 }
             )
@@ -911,107 +929,168 @@ def _parse_ceexp_envelope(
     return header, mv[body_start:body_end], codec, term_count
 
 
-def verify_ceexp_block(
-    payload: bytes | bytearray | memoryview,
-    block_index: int,
-) -> BlockVerification:
-    """Verify a single block of a checkpointed ``.ceexp`` v3 container against its Merkle root.
+class CeexpReader:
+    """Reusable immutable reader for checkpointed ``.ceexp`` v3 containers (B3.2, #357).
 
-    Decodes only the requested block slice in O(block_size) time without unpacking the
-    rest of the certificate.
+    Parses the JSON header and validates block index contiguity and the Merkle root once
+    at construction time so repeated random-access ``verify_block(i)`` calls decode only
+    the target block slice without re-parsing the header.
     """
-    header, body_mv, codec, _term_count = _parse_ceexp_envelope(payload)
-    checkpoints = header.get("checkpoints")
-    if not isinstance(checkpoints, dict) or not isinstance(checkpoints.get("blocks"), list):
-        raise ValueError(".ceexp v3 container does not contain checkpoints")
-    blocks: list[dict[str, Any]] = checkpoints["blocks"]
-    declared_root = str(checkpoints.get("merkle_root_sha256", ""))
-    if isinstance(block_index, bool) or not isinstance(block_index, int) or not (
-        0 <= block_index < len(blocks)
-    ):
-        raise IndexError(f"block_index {block_index!r} out of range for {len(blocks)} blocks")
 
-    blk = blocks[block_index]
-    offset = int(blk["offset"])
-    length = int(blk["length"])
-    start_index = int(blk["start_index"])
-    count = int(blk["term_count"])
-    declared_blk_sha = str(blk["sha256"])
+    def __init__(self, payload: bytes | bytearray | memoryview) -> None:
+        self._payload = bytes(payload)
+        header, body_mv, codec, term_count = _parse_ceexp_envelope(self._payload)
+        checkpoints = header.get("checkpoints")
+        if not isinstance(checkpoints, dict) or not isinstance(checkpoints.get("blocks"), list):
+            raise ValueError(".ceexp v3 container does not contain checkpoints")
+        blocks: list[dict[str, Any]] = checkpoints["blocks"]
+        self._header = header
+        self._body_mv = body_mv
+        self._codec = codec
+        self._term_count = term_count
+        self._blocks = tuple(dict(b) for b in blocks)
+        self._declared_root = str(checkpoints.get("merkle_root_sha256", ""))
+        self._recomputed_root = _compute_merkle_root([str(b["sha256"]) for b in self._blocks])
+        # Precompute expected contiguous start_index for each block.
+        starts: list[int] = []
+        acc = 0
+        for b in self._blocks:
+            starts.append(acc)
+            acc += int(b["term_count"])
+        self._expected_starts = tuple(starts)
+        self._total_indexed_terms = acc
 
-    if offset < 0 or length < 0 or offset + length > len(body_mv):
-        return BlockVerification(
-            ok=False,
-            block_index=block_index,
+    @property
+    def block_count(self) -> int:
+        return len(self._blocks)
+
+    @property
+    def merkle_root_sha256(self) -> str:
+        return self._declared_root
+
+    def verify_block(self, block_index: int) -> BlockVerification:
+        """Verify and decode a single block by index against its position-bound Merkle leaf."""
+        if (
+            isinstance(block_index, bool)
+            or not isinstance(block_index, int)
+            or not (0 <= block_index < len(self._blocks))
+        ):
+            raise IndexError(
+                f"block_index {block_index!r} out of range for {len(self._blocks)} blocks"
+            )
+
+        blk = self._blocks[block_index]
+        offset = int(blk["offset"])
+        length = int(blk["length"])
+        start_index = int(blk["start_index"])
+        count = int(blk["term_count"])
+        min_str = str(blk["min_term"])
+        max_str = str(blk["max_term"])
+        declared_blk_sha = str(blk["sha256"])
+
+        if start_index != self._expected_starts[block_index] or (
+            self._total_indexed_terms != self._term_count
+        ):
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256="",
+                merkle_root_sha256=self._declared_root,
+                detail="block start_index contiguity mismatch",
+            )
+
+        if offset < 0 or length < 0 or offset + length > len(self._body_mv):
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256="",
+                merkle_root_sha256=self._declared_root,
+                detail="block byte slice out of bounds",
+            )
+
+        slice_mv = self._body_mv[offset : offset + length]
+        actual_blk_sha = _hash_block_bytes(
+            slice_mv,
             start_index=start_index,
             term_count=count,
-            block_sha256="",
-            merkle_root_sha256=declared_root,
-            detail="block byte slice out of bounds",
+            min_term=min_str,
+            max_term=max_str,
         )
-
-    slice_mv = body_mv[offset : offset + length]
-    actual_blk_sha = _hash_block_bytes(slice_mv)
-    if actual_blk_sha != declared_blk_sha:
-        return BlockVerification(
-            ok=False,
-            block_index=block_index,
-            start_index=start_index,
-            term_count=count,
-            block_sha256=actual_blk_sha,
-            merkle_root_sha256=declared_root,
-            detail="block SHA-256 mismatch",
-        )
-
-    all_digests = [str(b["sha256"]) for b in blocks]
-    recomputed_root = _compute_merkle_root(all_digests)
-    if recomputed_root != declared_root:
-        return BlockVerification(
-            ok=False,
-            block_index=block_index,
-            start_index=start_index,
-            term_count=count,
-            block_sha256=actual_blk_sha,
-            merkle_root_sha256=recomputed_root,
-            detail="Merkle root SHA-256 mismatch",
-        )
-
-    try:
-        decoded = _decode_ceexp_terms(slice_mv, count, codec)
-    except ValueError as exc:
-        return BlockVerification(
-            ok=False,
-            block_index=block_index,
-            start_index=start_index,
-            term_count=count,
-            block_sha256=actual_blk_sha,
-            merkle_root_sha256=recomputed_root,
-            detail=f"block decode error: {exc}",
-        )
-
-    if decoded:
-        exp_min = _parse_json_int_token(str(blk["min_term"]))
-        exp_max = _parse_json_int_token(str(blk["max_term"]))
-        if min(decoded) != exp_min or max(decoded) != exp_max:
+        if actual_blk_sha != declared_blk_sha:
             return BlockVerification(
                 ok=False,
                 block_index=block_index,
                 start_index=start_index,
                 term_count=count,
                 block_sha256=actual_blk_sha,
-                merkle_root_sha256=recomputed_root,
-                detail="block min_term/max_term metadata mismatch",
+                merkle_root_sha256=self._declared_root,
+                detail="block SHA-256 mismatch",
             )
 
-    return BlockVerification(
-        ok=True,
-        block_index=block_index,
-        start_index=start_index,
-        term_count=count,
-        block_sha256=actual_blk_sha,
-        merkle_root_sha256=recomputed_root,
-        terms=tuple(decoded),
-        detail="OK",
-    )
+        if self._recomputed_root != self._declared_root:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256=actual_blk_sha,
+                merkle_root_sha256=self._recomputed_root,
+                detail="Merkle root SHA-256 mismatch",
+            )
+
+        try:
+            decoded = _decode_ceexp_terms(slice_mv, count, self._codec)
+        except ValueError as exc:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256=actual_blk_sha,
+                merkle_root_sha256=self._recomputed_root,
+                detail=f"block decode error: {exc}",
+            )
+
+        if decoded:
+            exp_min = _parse_json_int_token(min_str)
+            exp_max = _parse_json_int_token(max_str)
+            if min(decoded) != exp_min or max(decoded) != exp_max:
+                return BlockVerification(
+                    ok=False,
+                    block_index=block_index,
+                    start_index=start_index,
+                    term_count=count,
+                    block_sha256=actual_blk_sha,
+                    merkle_root_sha256=self._recomputed_root,
+                    detail="block min_term/max_term metadata mismatch",
+                )
+
+        return BlockVerification(
+            ok=True,
+            block_index=block_index,
+            start_index=start_index,
+            term_count=count,
+            block_sha256=actual_blk_sha,
+            merkle_root_sha256=self._recomputed_root,
+            terms=tuple(decoded),
+            detail="OK",
+        )
+
+
+def verify_ceexp_block(
+    payload: bytes | bytearray | memoryview,
+    block_index: int,
+) -> BlockVerification:
+    """Verify a single block of a checkpointed ``.ceexp`` v3 container against its Merkle root.
+
+    For repeated queries against the same container, prefer ``CeexpReader(payload)`` to
+    parse the JSON header once.
+    """
+    return CeexpReader(payload).verify_block(block_index)
 
 
 def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
@@ -1028,19 +1107,38 @@ def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
         digests: list[str] = []
         terms = []
         cursor = 0
+        expected_start = 0
         for blk in blocks:
             offset = int(blk["offset"])
             length = int(blk["length"])
+            start_index = int(blk["start_index"])
             count = int(blk["term_count"])
+            min_str = str(blk["min_term"])
+            max_str = str(blk["max_term"])
+            if start_index != expected_start:
+                raise ValueError("non-contiguous .ceexp v3 checkpoint block start_index")
             if offset != cursor or offset + length > len(body_mv):
                 raise ValueError("non-contiguous or out-of-bounds .ceexp v3 checkpoint block")
             slice_mv = body_mv[offset : offset + length]
-            actual_sha = _hash_block_bytes(slice_mv)
+            actual_sha = _hash_block_bytes(
+                slice_mv,
+                start_index=start_index,
+                term_count=count,
+                min_term=min_str,
+                max_term=max_str,
+            )
             if actual_sha != str(blk["sha256"]):
                 raise ValueError(".ceexp v3 checkpoint block SHA-256 mismatch")
             digests.append(actual_sha)
-            terms.extend(_decode_ceexp_terms(slice_mv, count, codec))
+            decoded_chunk = _decode_ceexp_terms(slice_mv, count, codec)
+            if decoded_chunk:
+                if min(decoded_chunk) != _parse_json_int_token(min_str) or max(
+                    decoded_chunk
+                ) != _parse_json_int_token(max_str):
+                    raise ValueError(".ceexp v3 checkpoint block min_term/max_term mismatch")
+            terms.extend(decoded_chunk)
             cursor += length
+            expected_start += count
         if cursor != len(body_mv) or len(terms) != term_count:
             raise ValueError(".ceexp v3 checkpointed body length or term_count mismatch")
         if _compute_merkle_root(digests) != declared_root:

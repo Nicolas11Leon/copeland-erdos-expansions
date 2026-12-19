@@ -7,6 +7,7 @@ from .algebraic import (
 )
 from .certificate import (
     BlockVerification,
+    CeexpReader,
     CertificateVerification,
     ExpansionCertificate,
     certify_batch,
@@ -105,6 +106,7 @@ __all__ = [
     "BLOCK_RULES",
     "BlockVerification",
     "CARRY_MODES",
+    "CeexpReader",
     "CertificateVerification",
     "DecimalInterval",
     "DiscriminantBridgeResult",
