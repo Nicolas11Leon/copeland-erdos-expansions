@@ -103,11 +103,37 @@ class TestFdrSieve(unittest.TestCase):
         self.assertEqual(v_emp[0].bh_q_value, v_mix[0].bh_q_value)
         self.assertEqual(v_mix[0].classification, "STATISTICAL_NOISE")
 
-        # 5. Negative or >1 holdout_p MUST raise ValueError.
+        # 5. Negative, >1, or bool probabilities/alphas and non-bool deterministic_proof MUST raise.
         with self.assertRaises(ValueError):
             run_two_phase_sieve([HypothesisRecord("BAD", "neg holdout", 0.001, -1.0)])
         with self.assertRaises(ValueError):
             run_two_phase_sieve([HypothesisRecord("BAD2", "gt1 holdout", 0.001, 1.5)])
+        with self.assertRaises(ValueError):
+            run_two_phase_sieve([HypothesisRecord("BAD3", "str proof", 1.0, 1.0, deterministic_proof="false")])  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            run_two_phase_sieve([HypothesisRecord("OK", "ok", 0.01, 0.001)], fdr_alpha=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            run_two_phase_sieve([HypothesisRecord("OK", "ok", 0.01, 0.001)], holdout_alpha=True)  # type: ignore[arg-type]
+
+    def test_exact_rational_comparisons_prevent_float_misclassification(self) -> None:
+        # 1. Three tied p=0.05 at alpha=0.05: exact q == 0.05 (float 0.05*3/3 gave 0.05000000000000001).
+        tied3 = [HypothesisRecord(f"T{i}", "tied", 0.05, 0.0001) for i in range(3)]
+        v_tied, _ = run_two_phase_sieve(tied3, fdr_alpha=0.05, holdout_alpha=0.01)
+        self.assertTrue(all(v.classification == "CONFIRMED_SIGNAL" for v in v_tied))
+
+        # 2. Five p=0.04166666666666667 + one p=1.0: exact 6*p - 5*0.05 > 0 -> MUST NOT pass BH.
+        fp_case = [HypothesisRecord(f"F{i}", "above 5/120", 0.04166666666666667, 1e-6) for i in range(5)]
+        fp_case.append(HypothesisRecord("F5", "null", 1.0, 1.0))
+        v_fp, _ = run_two_phase_sieve(fp_case, fdr_alpha=0.05, holdout_alpha=0.01)
+        self.assertTrue(all(v.classification == "STATISTICAL_NOISE" for v in v_fp))
+
+        # 3. Bonferroni: 3 survivors, p_h = 0.0033333333333333335 => 3*p_h > 0.01 -> MUST NOT pass.
+        bonf_case = [
+            HypothesisRecord(f"B{i}", "above 0.01/3", 1e-5, 0.0033333333333333335)
+            for i in range(3)
+        ]
+        v_bonf, _ = run_two_phase_sieve(bonf_case, fdr_alpha=0.05, holdout_alpha=0.01)
+        self.assertTrue(all(v.classification == "STATISTICAL_NOISE" for v in v_bonf))
 
 
 if __name__ == "__main__":
