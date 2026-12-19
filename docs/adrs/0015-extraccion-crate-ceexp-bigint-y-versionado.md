@@ -23,9 +23,13 @@ Publishing the standalone big-integer engine to `crates.io` requires defining a 
 3. **Decoupled `crates.io` versioning vs. coupled PyPI versioning:**
    - `ceexp-bigint` follows independent SemVer on `crates.io` (starting at `0.1.0`), allowing Rust consumers to depend on it without coupling to Python wheel releases.
    - `ceexp` and `ceexp-core` continue to share an identical release version on PyPI (e.g., `4.1.0`, ADR-0010), verified by CI.
-4. **Phased migration without merge conflicts:**
-   - **Phase 1 (this PR):** introduces `ADR-0015` and updates `AGENTS.md §2.1` to establish the first-party crate and versioning policy without duplicating `bigint` code or touching `rust/Cargo.toml`.
-   - **Phase 2 (final integration PR on `qa` after `#375`–`#392` merge):** moves the existing `ceexp_core::bigint` implementation (preserving all unit tests, properties, and `ceexp_asm` parity) into `rust/ceexp_bigint`, verifies `cargo publish --dry-run`, flips `ADR-0015` to `Accepted`, and bumps `ceexp` / `ceexp-core` to `4.1.0`.
+4. **Unambiguous ordered execution sequence (acceptance strictly precedes extraction):**
+   1. **Formal acceptance of `ADR-0015`** (this PR, Phase 1): merges `ADR-0015` (flipped to `Accepted` upon author merge approval) and updates `AGENTS.md §2.1` without duplicating `bigint` code or touching `rust/Cargo.toml`.
+   2. **Crate extraction (Phase 2, after `#375`–`#392` merge into `qa`):** move the existing `ceexp_core::bigint` implementation (preserving all unit tests, properties, and `ceexp_asm` parity) into `rust/ceexp_bigint`.
+   3. **Parity & dependency verification:** confirm zero external crates, `#![forbid(unsafe_code)]`, `MIT OR Apache-2.0`, `wasm32`, and 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib`.
+   4. **Dry-run packaging:** `cargo publish --dry-run -p ceexp-bigint` with zero warnings.
+   5. **Multi-platform reproducibility:** verify reproducible wheels (`scripts/check_reproducible.py`) across Linux, macOS, and Windows with coupled `ceexp` / `ceexp-core` version `4.1.0`.
+   6. **Publication & release:** publish `ceexp-bigint` to `crates.io` and `ceexp 4.1.0` + `ceexp-core 4.1.0` to PyPI.
 
 ## Required Verification Criteria for Phase 2
 
