@@ -450,6 +450,79 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         with self.assertRaises(IndexError):
             empty_reader.verify_block(0)
 
+    def test_verify_ceexp_block_three_error_classes(self) -> None:
+        import copy
+
+        digits = ceexp.copeland_erdos_digits(2500)
+        cert = certify_expansion("continued_fraction", digits)
+        blob = to_ceexp(cert, block_size=500)
+        (hlen,) = struct.unpack(">I", blob[8:12])
+        header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+        body_part = blob[12 + hlen :]
+        n_blocks = len(header["checkpoints"]["blocks"])
+        self.assertGreaterEqual(n_blocks, 3)
+
+        def _repack(hdr: dict[str, object]) -> bytes:
+            hb = json.dumps(hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            return CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + body_part
+
+        # Class 1: malformed format, metadata types, or hex digests -> ValueError on all 3 routes
+        # (including when block 1 carries invalid hex and the caller queries intact block 0).
+        class1_cases: list[tuple[str, bytes]] = [("bad_magic", b"NOTCEEXP" + blob[8:])]
+        for label, bad_hex in (
+            ("block1_nonhex_sha256", "z" * 64),
+            ("block1_short_hex_sha256", "abcd"),
+            ("block1_upper_hex_sha256", header["checkpoints"]["blocks"][1]["sha256"].upper()),
+        ):
+            h = copy.deepcopy(header)
+            h["checkpoints"]["blocks"][1]["sha256"] = bad_hex
+            class1_cases.append((label, _repack(h)))
+
+        h_bad_root = copy.deepcopy(header)
+        h_bad_root["checkpoints"]["merkle_root_sha256"] = "not-a-valid-hex-digest"
+        class1_cases.append(("malformed_merkle_root_hex", _repack(h_bad_root)))
+
+        for label, bad_blob in class1_cases:
+            with self.subTest(error_class=1, case=label):
+                with self.assertRaises(ValueError):
+                    from_ceexp(bad_blob)
+                with self.assertRaises(ValueError):
+                    ceexp.CeexpReader(bad_blob)
+                with self.assertRaises(ValueError):
+                    ceexp.verify_ceexp_block(bad_blob, 0)
+
+        # Class 2: well-formed metadata & hex digests with structural/integrity mismatch ->
+        # BlockVerification(ok=False) in verify_ceexp_block, ValueError in CeexpReader/from_ceexp.
+        h_noncontig = copy.deepcopy(header)
+        h_noncontig["checkpoints"]["blocks"][1]["start_index"] = 999
+        h_wrong_root = copy.deepcopy(header)
+        orig_root = h_wrong_root["checkpoints"]["merkle_root_sha256"]
+        h_wrong_root["checkpoints"]["merkle_root_sha256"] = (
+            "0" if orig_root[0] != "0" else "1"
+        ) + orig_root[1:]
+        for label, bad_hdr in (
+            ("block1_noncontiguous_start_index", h_noncontig),
+            ("well_formed_merkle_root_mismatch", h_wrong_root),
+        ):
+            bad_blob = _repack(bad_hdr)
+            with self.subTest(error_class=2, case=label):
+                with self.assertRaises(ValueError):
+                    from_ceexp(bad_blob)
+                with self.assertRaises(ValueError):
+                    ceexp.CeexpReader(bad_blob)
+                res0 = ceexp.verify_ceexp_block(bad_blob, 0)
+                self.assertFalse(res0.ok)
+                self.assertNotEqual(res0.detail, "OK")
+
+        # Class 3: invalid or out-of-range block_index -> IndexError on both block-query APIs.
+        reader = ceexp.CeexpReader(blob)
+        for bad_idx in (-1, n_blocks, True, False, "0"):
+            with self.subTest(error_class=3, block_index=bad_idx):
+                with self.assertRaises(IndexError):
+                    reader.verify_block(bad_idx)  # type: ignore[arg-type]
+                with self.assertRaises(IndexError):
+                    ceexp.verify_ceexp_block(blob, bad_idx)  # type: ignore[arg-type]
+
     def test_elias_gamma_table12_differential_parity_and_giants(self) -> None:
         import random
         from ceexp.certificate import (

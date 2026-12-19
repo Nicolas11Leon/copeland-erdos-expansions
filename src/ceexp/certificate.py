@@ -14,6 +14,7 @@ import functools
 import hashlib
 import json
 import math
+import re
 import struct
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -1026,23 +1027,35 @@ def _require_exact_pos_int(val: Any, field: str) -> int:
     return val
 
 
+_SHA256_HEX_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+
+
+def _require_sha256_hex(val: Any, field: str) -> str:
+    if not isinstance(val, str) or _SHA256_HEX_RE.fullmatch(val) is None:
+        raise ValueError(
+            f".ceexp v3 checkpoint {field} must be a 64-character lowercase hex SHA-256 digest"
+        )
+    return val
+
+
 def _validate_checkpoints_structure(
     checkpoints: Any,
     body_len: int,
     term_count: int,
 ) -> tuple[int, tuple[dict[str, Any], ...], str, str, str | None]:
-    """Validate checkpoint metadata types, block_size rules, contiguity, bounds, and Merkle root.
+    """Validate checkpoint metadata types, digest syntax, block_size rules, contiguity, bounds, and Merkle root.
 
-    Type errors always raise ``ValueError``. Structural / integrity mismatches return a
-    descriptive ``structure_error`` string so callers can either raise (``CeexpReader``,
-    ``from_ceexp``) or report ``BlockVerification(ok=False, detail=...)`` consistently.
+    Error classification:
+    1. Invalid envelope/metadata types or malformed hex SHA-256 digests always raise ``ValueError``.
+    2. Structural / contiguity / Merkle mismatches on well-formed metadata return a descriptive
+       ``structure_error`` string (or mismatched ``recomputed_root``) so callers either raise
+       ``ValueError`` (``CeexpReader``, ``from_ceexp``) or report ``BlockVerification(ok=False)``
+       (``verify_ceexp_block``).
     """
     if not isinstance(checkpoints, dict) or not isinstance(checkpoints.get("blocks"), list):
         raise ValueError(".ceexp v3 container does not contain valid checkpoints")
     block_size = _require_exact_pos_int(checkpoints.get("block_size"), "block_size")
-    raw_root = checkpoints.get("merkle_root_sha256")
-    if not isinstance(raw_root, str):
-        raise ValueError(".ceexp v3 checkpoint merkle_root_sha256 must be a string")
+    raw_root = _require_sha256_hex(checkpoints.get("merkle_root_sha256"), "merkle_root_sha256")
     raw_blocks: list[Any] = checkpoints["blocks"]
 
     validated_blocks: list[dict[str, Any]] = []
@@ -1059,11 +1072,9 @@ def _validate_checkpoints_structure(
         count = _require_exact_nonneg_int(b.get("term_count"), "term_count")
         min_term = b.get("min_term")
         max_term = b.get("max_term")
-        sha256 = b.get("sha256")
+        sha256 = _require_sha256_hex(b.get("sha256"), "sha256")
         if not isinstance(min_term, str) or not isinstance(max_term, str):
             raise ValueError(".ceexp v3 checkpoint min_term/max_term must be strings")
-        if not isinstance(sha256, str):
-            raise ValueError(".ceexp v3 checkpoint sha256 must be a string")
         if structure_error is None:
             is_last = idx == n_blocks - 1
             if (not is_last and count != block_size) or (
