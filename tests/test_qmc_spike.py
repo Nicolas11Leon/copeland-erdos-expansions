@@ -11,6 +11,8 @@ import unittest
 import ceexp
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
+if not (BENCH_DIR / "bench_qmc_rootchains.py").exists():
+    raise unittest.SkipTest("benchmarks/bench_qmc_rootchains.py is not packaged in sdist")
 if str(BENCH_DIR) not in sys.path:
     sys.path.insert(0, str(BENCH_DIR))
 
