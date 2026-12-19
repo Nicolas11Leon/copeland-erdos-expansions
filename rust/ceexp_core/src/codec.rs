@@ -229,7 +229,8 @@ fn read_uleb128(data: &[u8], pos: &mut usize) -> Result<usize, KernelError> {
         let byte = data[*pos];
         *pos += 1;
         let low = (byte & 0x7f) as usize;
-        if shift >= usize::BITS {
+        if shift >= usize::BITS || (shift + 7 > usize::BITS && (low >> (usize::BITS - shift)) != 0)
+        {
             return Err(KernelError::InvalidArgument("LEB128 length overflow"));
         }
         result |= low << shift;
@@ -364,7 +365,7 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
                     } else {
                         read_uleb128(body, &mut pos)?
                     };
-                    if pos + n > body.len() {
+                    if n > body.len() - pos {
                         return Err(KernelError::InvalidArgument(
                             "truncated varlen_zigzag integer payload",
                         ));
@@ -458,5 +459,15 @@ mod tests {
             assert!(decode_terms(&[], usize::MAX, codec).is_err());
             assert!(decode_terms(&[0u8; 4], usize::MAX, codec).is_err());
         }
+
+        // Extreme LEB128 length (usize::MAX) in varlen_zigzag must return Err, never panic on `pos + n`.
+        let huge_leb = [
+            255u8, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
+        ];
+        assert!(decode_terms(&huge_leb, 1, Codec::VarlenZigzag).is_err());
+        let overflow_leb = [
+            255u8, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02,
+        ];
+        assert!(decode_terms(&overflow_leb, 1, Codec::VarlenZigzag).is_err());
     }
 }
