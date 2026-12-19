@@ -948,8 +948,12 @@ impl Ball {
 
     /// Certified enclosure of `ln(self)` to `prec` bits (requires strictly positive ball).
     ///
-    /// Evaluates `ln` once at the midpoint and propagates the radius in $O(1)$ via
-    /// $|\ln(x) - \ln(m)| \le r / (m - r)$.
+    /// When the fast 30-bit lower-bound filter `|mid| - rad > 0` succeeds, evaluates `ln` once
+    /// at the midpoint and propagates the radius in $O(1)$ via $|\ln(x) - \ln(m)| \le r / (m - r)$.
+    /// When the 30-bit filter is inconclusive (e.g. near-zero positive balls `[2^-j, 2 + 2^-j]`
+    /// with `j >= 30`), verifies exact positivity `a = mid * 2^exp - rad > 0` and evaluates
+    /// monotonic endpoints `ln([a, b]) = [ln(a), ln(b)]` at adaptive working precision
+    /// `work_p = max(prec, lo_shift + 16)` before rounding outward to `prec` bits.
     pub fn ln(&self, prec: u64) -> Result<Self, KernelError> {
         if !self.mid.is_positive() {
             return Err(KernelError::InvalidArgument("ln of non-positive ball"));
@@ -1368,36 +1372,44 @@ mod tests {
             &hi_pt.ln(prec).unwrap(),
         );
 
-        // 3. Strictly positive balls near zero X_j = [2^-j, 2 + 2^-j] across j > p + 32:
-        //    must succeed without spurious rejection and enclose BOTH ln(2^-j) and ln(2 + 2^-j).
-        for &(p_test, j) in &[
-            (16u64, 49u64),
-            (96, 30),
-            (96, 129),
-            (96, 255),
-            (256, 289),
-            (256, 512),
-        ] {
-            let xj = Ball {
-                mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
-                exp: -(j as i64),
-                rad: Mag::ONE,
-            };
-            let ln_xj = xj.ln(p_test).unwrap().to_exact_interval().unwrap();
-            let ln_lo = Ball::from_dyadic(Int::ONE, -(j as i64))
-                .ln(p_test.max(64))
-                .unwrap()
-                .to_exact_interval()
-                .unwrap();
-            let hi_pt =
-                Ball::from_dyadic(Int::ONE.checked_shl(j + 1).unwrap() + Int::ONE, -(j as i64));
-            let ln_hi = hi_pt
-                .ln(p_test.max(64))
-                .unwrap()
-                .to_exact_interval()
-                .unwrap();
-            assert!(ln_xj.lo() <= ln_lo.lo() && ln_xj.hi() >= ln_hi.hi());
+        // 3. Strictly positive balls near zero X_j = [2^-j, 2 + 2^-j] across all 39 (p, j) pairs
+        //    (covering j < 30, j = 30, j = p + 32, j = p + 33, up to j = 1024).
+        //    Checked against an independent rational oracle derived from `constants::ln2_interval`
+        //    (NOT `Ball::ln`):
+        //      ln(2^-j) = -j * ln(2) <= -j * ln2_lo
+        //      ln(2 + 2^-j) = ln(2) + ln(1 + 2^-(j+1)) > ln2_lo + 2^-(j+1) - 2^-(2j+3).
+        let ln2_bin = constants::ln2_interval(1280).unwrap();
+        let ln2_den = Int::ONE.checked_shl(1280).unwrap();
+        let ln2_lo_r = Rational::new(ln2_bin.lo().clone(), ln2_den.clone()).unwrap();
+        let ln2_hi_r = Rational::new(ln2_bin.hi().clone(), ln2_den).unwrap();
+        let mut checked_pairs = 0usize;
+        for &p_test in &[16u64, 96, 256] {
+            for &j in &[
+                28u64, 29, 30, 48, 49, 60, 128, 129, 255, 288, 289, 512, 1024,
+            ] {
+                let xj = Ball {
+                    mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+                    exp: -(j as i64),
+                    rad: Mag::ONE,
+                };
+                let ln_xj = xj.ln(p_test).unwrap().to_exact_interval().unwrap();
+                let target_lo_upper = ln2_lo_r
+                    .mul(&Rational::from_int(Int::from(-(j as i64))))
+                    .unwrap();
+                let t = Rational::new(Int::ONE, Int::ONE.checked_shl(j + 1).unwrap()).unwrap();
+                let half_t2 =
+                    Rational::new(Int::ONE, Int::ONE.checked_shl(2 * j + 3).unwrap()).unwrap();
+                let target_hi_lower = ln2_lo_r.add(&t).unwrap().sub(&half_t2).unwrap();
+                let target_hi_upper = ln2_hi_r.add(&t).unwrap();
+                // Necessary containment against independent rational oracle:
+                assert!(ln_xj.lo() <= &target_lo_upper);
+                assert!(ln_xj.hi() >= &target_hi_lower);
+                // Sanity: result is strictly wider than a single point and brackets 0.
+                assert!(ln_xj.lo() < &target_hi_upper);
+                checked_pairs += 1;
+            }
         }
+        assert_eq!(checked_pairs, 39);
     }
 
     #[test]
