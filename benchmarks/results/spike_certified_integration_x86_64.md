@@ -48,7 +48,7 @@ on the exact dyadic upper bound $U = A/B$, zero `f64` in any `<=` bound):
 - $\int_0^a x^{-1/2}\,dx + \int_{1-a}^1 x^{-1/2}\,dx = 2\sqrt{a} + 2(1 - \sqrt{1-a})$,
 - $\int_0^a (-\ln x)\,dx + \int_{1-a}^1 (-\ln x)\,dx = a(1 - \ln a) + a + (1-a)\ln(1-a)$.
 
-| Cutoff $T$ | Certified $a \le$ | Continuous tail ($1/\sqrt{x}$) | Continuous tail ($|\ln x|$) |
+| Cutoff $T$ | Certified $a \le$ | Continuous tail ($1/\sqrt{x}$) | Continuous tail ($-\ln x$) |
 | ---: | :--- | :--- | :--- |
 | 3 | $10^{-13.6}$ (`811144091 * 2^-75`) | $\le 10^{-6.5}$ (`659908882 * 2^-51`) | $\le 10^{-12.1}$ (`823110552 * 2^-70`) |
 | 4 | $10^{-37.2}$ (`666609679 * 2^-153`) | $\le 10^{-18.3}$ (`598233523 * 2^-90`) | $\le 10^{-35.2}$ (`903399888 * 2^-147`) |
@@ -83,29 +83,34 @@ PYTHONPATH=src python -m unittest tests/test_qmc_spike.py
 Test integrand: $d$-dimensional Sobol–Genz product
 $$g_d(x) = \prod_{j=1}^d \frac{|4 x_j - 2| + j}{1 + j}, \qquad \int_{[0,1]^d} g_d(x)\,dx = 1.$$
 
-| Dim $d$ | Samples $N$ | Root-chain QMC ($b = 1$, `fsum`) | Halton QMC | Monte Carlo (5-seed RMSE) | $| \text{exact Fraction} - \text{fsum} |$ |
+| Dim $d$ | Samples $N$ | Root-chain QMC ($b = 1$, `fsum`) | Halton QMC | Monte Carlo (5-seed RMSE) | Exact abs diff |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 1,024 | 5.084e-04 | 7.003e-04 | 4.856e-03 | 5.475e-17 |
-| 2 | 4,096 | 2.056e-04 | 1.783e-04 | 4.700e-03 | 2.247e-17 |
-| 2 | 16,384 | 3.897e-05 | 3.899e-05 | 1.797e-03 | 4.419e-17 |
-| 4 | 1,024 | 1.280e-03 | 1.821e-03 | 1.317e-02 | 1.821e-17 |
-| 4 | 4,096 | 3.705e-04 | 4.101e-04 | 5.973e-03 | 1.821e-17 |
-| 4 | 16,384 | 6.994e-05 | 1.003e-04 | 2.060e-03 | 1.842e-17 |
-| 8 | 1,024 | 1.358e-03 | 3.256e-03 | 1.072e-02 | 1.735e-18 |
-| 8 | 4,096 | 5.436e-04 | 8.702e-04 | 6.236e-03 | 4.662e-18 |
+| 2 | 1,024 | 5.084e-04 | 7.003e-04 | 4.856e-03 | 5.474e-17 |
+| 2 | 4,096 | 2.056e-04 | 1.783e-04 | 4.700e-03 | 2.248e-17 |
+| 2 | 16,384 | 3.897e-05 | 3.899e-05 | 1.797e-03 | 4.420e-17 |
+| 4 | 1,024 | 1.280e-03 | 1.821e-03 | 1.317e-02 | 1.828e-17 |
+| 4 | 4,096 | 3.705e-04 | 4.101e-04 | 5.973e-03 | 1.822e-17 |
+| 4 | 16,384 | 6.994e-05 | 1.003e-04 | 2.060e-03 | 1.841e-17 |
+| 8 | 1,024 | 1.358e-03 | 3.256e-03 | 1.072e-02 | 1.679e-18 |
+| 8 | 4,096 | 5.436e-04 | 8.702e-04 | 6.236e-03 | 4.670e-18 |
 | 8 | 16,384 | 1.559e-04 | 2.112e-04 | 4.342e-03 | 3.445e-17 |
-| 16 | 1,024 | 2.228e-03 | 5.148e-03 | 1.003e-02 | 6.332e-17 |
-| 16 | 4,096 | 7.318e-04 | 1.135e-03 | 6.516e-03 | 3.936e-17 |
-| 16 | 16,384 | **5.096e-05** | 5.111e-04 | 3.068e-03 | 9.053e-18 |
-| 32 | 1,024 | 2.612e-03 | 4.549e-03 | 1.377e-02 | 4.337e-19 |
-| 32 | 4,096 | 8.461e-04 | 1.125e-03 | 9.365e-03 | 2.168e-17 |
-| 32 | 16,384 | **6.942e-05** | 4.270e-04 | 6.453e-03 | 1.504e-18 |
+| 16 | 1,024 | 2.228e-03 | 5.148e-03 | 1.003e-02 | 6.319e-17 |
+| 16 | 4,096 | 7.318e-04 | 1.135e-03 | 6.516e-03 | 3.932e-17 |
+| 16 | 16,384 | **5.096e-05** | 5.111e-04 | 3.068e-03 | 9.052e-18 |
+| 32 | 1,024 | 2.612e-03 | 4.549e-03 | 1.377e-02 | 2.492e-19 |
+| 32 | 4,096 | 8.461e-04 | 1.125e-03 | 9.365e-03 | 2.171e-17 |
+| 32 | 16,384 | **6.942e-05** | 4.270e-04 | 6.453e-03 | 1.509e-18 |
 
 ### Honest assessment (QMC)
 
-- Switching accumulation to `math.fsum` cuts the maximum discrepancy between the `float64`
-  evaluation and the exact `Fraction` oracle across all 15 `(d, N)` pairs from `7.642e-15`
-  down to **`6.332e-17`**.
+- Switching accumulation to `math.fsum` cuts the maximum exact discrepancy
+  `abs(Fraction.from_float(fsum_err) - exact_q)` across all 15 `(d, N)` pairs from `7.642e-15`
+  down to **`6.319e-17`**.
+- Input validation enforces the mathematical equidistribution hypotheses explicitly:
+  root-chain radicands must be integers $\ge 2$ with distinct squarefree cores $> 1$
+  (rejecting perfect squares such as `[4, 9]` and dependent pairs such as `[2, 8]`),
+  and Halton bases must be pairwise coprime (rejecting correlated bases such as `[2, 4]`,
+  which yield exact bias $\frac{1}{24} - \frac{11}{6 N^2} + \frac{1}{3 N^3}$ on $g_2$ at $N = 4^m$).
 - `_root_chain_qmc_exact_rational_error` returns an exact `Fraction` (converting to `float`
   only at table presentation) and is cross-checked by `tests/test_qmc_spike.py` against an
   independent factor-by-factor `Fraction` oracle.

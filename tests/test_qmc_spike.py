@@ -125,6 +125,85 @@ class TestQmcRootChainsSpike(unittest.TestCase):
             with self.assertRaises(ValueError):
                 qmc._root_chain_qmc_exact_rational_error(bad_dim, 4, bad_list)
 
+        # Halton requires pairwise-coprime bases; correlated bases like [2, 4] or [6, 9] fail.
+        for bad_dim, bad_bases in ((2, [2, 4]), (2, [6, 9]), (3, [4, 6, 9])):
+            with self.assertRaises(ValueError):
+                qmc._halton_qmc_error(bad_dim, 4, bad_bases)
+        # Pairwise-coprime composite bases [4, 9] remain valid for Halton.
+        self.assertGreaterEqual(qmc._halton_qmc_error(2, 16, [4, 9]), 0.0)
+
+        # Root chains require integers >= 2 with distinct squarefree cores > 1.
+        for bad_dim, bad_rads in (
+            (1, [4]),
+            (2, [4, 9]),
+            (2, [2, 9]),
+            (2, [2, 8]),
+            (2, [3, 12]),
+            (3, [2, 3, 18]),
+        ):
+            with self.assertRaises(ValueError):
+                qmc._root_chain_qmc_error(bad_dim, 8, bad_rads)
+            with self.assertRaises(ValueError):
+                qmc._root_chain_qmc_exact_rational_error(bad_dim, 8, bad_rads)
+        # Distinct squarefree cores > 1 (e.g. [6, 10]) are valid and match the exact oracle.
+        self.assertEqual(
+            qmc._root_chain_qmc_exact_rational_error(2, 16, [6, 10], scale=1 << 20),
+            _independent_fraction_genz_error(2, 16, [6, 10], scale=1 << 20),
+        )
+
+    def test_degenerate_negative_controls_exact_bias_identities(self) -> None:
+        # Correlated Halton bases (2, 4) have exact dyadic coordinates phi_2(k), phi_4(k).
+        # On g_2(x, y) = ((|4x-2|+1)/2) * ((|4y-2|+2)/3), for every N = 4^m (m >= 1):
+        #   (1/N) * sum_{k=1}^N g_2(phi_2(k), phi_4(k)) - 1 = 1/24 - 11/(6 N^2) + 1/(3 N^3).
+        for n in (4, 16, 64, 256):
+            total = Fraction(0)
+            for k in range(1, n + 1):
+                x = Fraction.from_float(qmc._halton_val(k, 2))
+                y = Fraction.from_float(qmc._halton_val(k, 4))
+                total += ((abs(4 * x - 2) + 1) / Fraction(2)) * (
+                    (abs(4 * y - 2) + 2) / Fraction(3)
+                )
+            signed_bias = total / n - 1
+            expected = Fraction(1, 24) - Fraction(11, 6 * n * n) + Fraction(1, 3 * n * n * n)
+            self.assertEqual(signed_bias, expected)
+            if n == 4:
+                self.assertEqual(signed_bias, Fraction(-13, 192))
+
+        # Perfect-square radicands [4, 9] collapse every coordinate to 0, giving constant error 1.
+        self.assertEqual(
+            _independent_fraction_genz_error(2, 16, [4, 9], scale=1 << 20),
+            Fraction(1),
+        )
+
+    def test_spike_report_markdown_tables_have_well_formed_columns(self) -> None:
+        report = BENCH_DIR / "results" / "spike_certified_integration_x86_64.md"
+        self.assertTrue(report.exists(), f"missing report: {report}")
+        tables: list[list[list[str]]] = []
+        current: list[list[str]] = []
+        for raw in report.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if line.startswith("|") and line.endswith("|"):
+                cells = [c.strip() for c in line[1:-1].split("|")]
+                current.append(cells)
+            elif current:
+                tables.append(current)
+                current = []
+        if current:
+            tables.append(current)
+
+        # Expect 3 tables: 1D tanh-sinh (7 cols, 12 data rows), tails (4 cols, 2 rows),
+        # and QMC grid (6 cols, 15 data rows).
+        self.assertEqual(len(tables), 3)
+        expected_shapes = [(7, 12), (4, 2), (6, 15)]
+        for idx, (tbl, (exp_cols, exp_rows)) in enumerate(zip(tables, expected_shapes, strict=True)):
+            self.assertEqual(len(tbl) - 2, exp_rows, f"table {idx} data row count mismatch")
+            for row_idx, row in enumerate(tbl):
+                self.assertEqual(
+                    len(row),
+                    exp_cols,
+                    f"table {idx} row {row_idx} has {len(row)} columns (expected {exp_cols}): {row}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
