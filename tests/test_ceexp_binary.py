@@ -48,27 +48,49 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             self.assertTrue(verify_certificate(restored).ok)
 
     def test_compression_targets_luroth_and_cf(self) -> None:
-        # 5,000 digits of Copeland-Erdos gives ~6,900 Luroth terms and ~4,800 CF terms.
+        # 5,000 digits of Copeland-Erdos gives 5,823 Luroth terms and 4,857 CF terms.
         digits = ceexp.copeland_erdos_digits(5000)
 
-        for algo, max_bpt in [("luroth", 3.35), ("continued_fraction", 3.90)]:
+        for algo, max_bpt, min_compact_body, min_indent_body in [
+            ("luroth", 3.10, 5.5, 13.5),
+            ("continued_fraction", 3.65, 4.8, 11.5),
+        ]:
             cert = certify_expansion(algo, digits)
             blob = to_ceexp(cert)
             (hlen,) = struct.unpack(">I", blob[8:12])
+            header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+            self.assertEqual(header["interval_encoding"], "canonical_decimal_digits")
+            self.assertNotIn("lo_num", header)
             (blen,) = struct.unpack(">Q", blob[12 + hlen : 20 + hlen])
             bits_per_term = (blen * 8) / len(cert.terms)
 
-            default_json = json.dumps(cert.to_dict()["terms"]).encode()
-            indented_json = json.dumps({"terms": cert.to_dict()["terms"]}, indent=2).encode()
+            # Unambiguous JSON references: compact list (`separators=(",", ":")`) & 2-space indented list.
+            compact_terms = json.dumps(list(cert.terms), separators=(",", ":")).encode("utf-8")
+            indented_terms = json.dumps(list(cert.terms), indent=2).encode("utf-8")
+            compact_full = json.dumps(cert.to_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
+            indented_full = json.dumps(cert.to_dict(), sort_keys=True, indent=2).encode("utf-8")
 
             self.assertLessEqual(
                 bits_per_term,
                 max_bpt,
                 f"{algo}: expected <= {max_bpt} bits/term, got {bits_per_term:.3f}",
             )
-            self.assertGreaterEqual(len(default_json) / blen, 6.0)
-            self.assertGreaterEqual(len(indented_json) / blen, 15.0)
+            self.assertGreaterEqual(len(compact_terms) / blen, min_compact_body)
+            self.assertGreaterEqual(len(indented_terms) / blen, min_indent_body)
+            # Full-container compression with canonical decimal header (>= 4.0x compact, >= 7.0x indented).
+            self.assertGreaterEqual(len(compact_full) / len(blob), 4.0)
+            self.assertGreaterEqual(len(indented_full) / len(blob), 7.0)
             self.assertEqual(from_ceexp(blob), cert)
+
+            # Backwards compatibility: explicit lo_num/hi_num/den v3 header without interval_encoding decodes identically.
+            explicit_hdr = dict(header)
+            explicit_hdr.pop("interval_encoding")
+            explicit_hdr["lo_num"] = cert.lo_num
+            explicit_hdr["hi_num"] = cert.hi_num
+            explicit_hdr["den"] = cert.den
+            ehb = json.dumps(explicit_hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            explicit_blob = CEEXP_MAGIC + struct.pack(">I", len(ehb)) + ehb + blob[12 + hlen :]
+            self.assertEqual(from_ceexp(explicit_blob), cert)
 
     def test_arbitrary_precision_negative_and_empty_terms(self) -> None:
         huge = (1 << 300) + 123456789
@@ -322,6 +344,172 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             r = reader.verify_block(idx)
             self.assertTrue(r.ok)
             self.assertEqual(r.terms, cert.terms[r.start_index : r.start_index + r.term_count])
+
+    def test_three_route_structural_consistency_matrix_and_empty_checkpoints(self) -> None:
+        import copy
+
+        digits = ceexp.copeland_erdos_digits(2500)
+        for algo in ("luroth", "continued_fraction"):
+            cert = certify_expansion(algo, digits)
+            blob = to_ceexp(cert, block_size=500)
+            (hlen,) = struct.unpack(">I", blob[8:12])
+            header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+            body_part = blob[12 + hlen :]
+            self.assertGreaterEqual(len(header["checkpoints"]["blocks"]), 3)
+
+            def _repack(hdr: dict[str, object]) -> bytes:
+                hb = json.dumps(hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                return CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + body_part
+
+            # Structural corruptions: CeexpReader & from_ceexp raise ValueError;
+            # verify_ceexp_block returns ok=False even when querying intact block 0.
+            structural_mutations = []
+
+            h_idx = copy.deepcopy(header)
+            h_idx["checkpoints"]["blocks"][1]["start_index"] = 0
+            structural_mutations.append(("block1_start_index=0", h_idx))
+
+            h_off = copy.deepcopy(header)
+            h_off["checkpoints"]["blocks"][1]["offset"] = 0
+            structural_mutations.append(("block1_offset=0", h_off))
+
+            h_len = copy.deepcopy(header)
+            h_len["checkpoints"]["blocks"][1]["length"] = 0
+            structural_mutations.append(("block1_length=0", h_len))
+
+            h_bs1 = copy.deepcopy(header)
+            h_bs1["checkpoints"]["block_size"] = 1
+            structural_mutations.append(("block_size=1", h_bs1))
+
+            h_root = copy.deepcopy(header)
+            orig_root = h_root["checkpoints"]["merkle_root_sha256"]
+            h_root["checkpoints"]["merkle_root_sha256"] = (
+                "0" if orig_root[0] != "0" else "1"
+            ) + orig_root[1:]
+            structural_mutations.append(("tampered_merkle_root", h_root))
+
+            for label, bad_hdr in structural_mutations:
+                bad_blob = _repack(bad_hdr)
+                with self.subTest(algo=algo, mutation=label):
+                    with self.assertRaises(ValueError):
+                        ceexp.CeexpReader(bad_blob)
+                    with self.assertRaises(ValueError):
+                        from_ceexp(bad_blob)
+                    for target_block in (0, 1):
+                        res = ceexp.verify_ceexp_block(bad_blob, target_block)
+                        self.assertFalse(res.ok, f"expected ok=False on block {target_block}")
+
+            # Type/presence corruptions on block_size: all three routes raise ValueError.
+            for label, mut in (
+                ("block_size=False", lambda cp: cp.__setitem__("block_size", False)),
+                ("block_size_missing", lambda cp: cp.pop("block_size", None)),
+            ):
+                h_type = copy.deepcopy(header)
+                mut(h_type["checkpoints"])
+                bad_blob = _repack(h_type)
+                with self.subTest(algo=algo, mutation=label):
+                    with self.assertRaises(ValueError):
+                        ceexp.CeexpReader(bad_blob)
+                    with self.assertRaises(ValueError):
+                        from_ceexp(bad_blob)
+                    for target_block in (0, 1):
+                        with self.assertRaises(ValueError):
+                            ceexp.verify_ceexp_block(bad_blob, target_block)
+
+        # Valid empty checkpointed certificate round-trips cleanly across all routes.
+        empty_cert = ExpansionCertificate(
+            algorithm="luroth",
+            base=10,
+            digits=None,
+            base_digits=None,
+            lo_num="0",
+            hi_num="1",
+            den="1",
+            max_terms=None,
+            terms=(),
+            terms_sha256=_compute_terms_sha256(()),
+            interval_sha256=_compute_interval_sha256("luroth", 10, "0", "1", "1", None),
+            ceexp_version=ceexp.__version__,
+            engine="stdlib",
+        )
+        empty_blob = to_ceexp(empty_cert, block_size=100)
+        self.assertEqual(from_ceexp(empty_blob), empty_cert)
+        empty_reader = ceexp.CeexpReader(empty_blob)
+        self.assertEqual(empty_reader.block_count, 0)
+        with self.assertRaises(IndexError):
+            empty_reader.verify_block(0)
+
+    def test_elias_gamma_table12_differential_parity_and_giants(self) -> None:
+        import random
+        from ceexp.certificate import (
+            _decode_elias_gamma_stream,
+            _decode_elias_gamma_stream_reference,
+            _encode_elias_gamma_stream,
+        )
+
+        # Edge cases: empty, single-bit values, exact byte boundaries, and giant >4300-digit ints.
+        giant = (10**4500) + 7
+        edge_cases = [
+            [],
+            [1],
+            [1] * 12,
+            [1] * 13,
+            [2, 3, 4, 7, 8, 15, 16, 63, 64, 4095, 4096, (1 << 64) + 3, giant],
+            [giant, 1, 2, giant + 99, 1],
+        ]
+        for seq in edge_cases:
+            raw = _encode_elias_gamma_stream(seq)
+            self.assertEqual(_decode_elias_gamma_stream(raw, len(seq)), seq)
+            self.assertEqual(_decode_elias_gamma_stream_reference(raw, len(seq)), seq)
+
+        # 2,500 deterministic differential cases covering valid, truncated, padded, and random noise.
+        rng = random.Random(20261219)
+        for case_idx in range(2500):
+            if case_idx < 1000:
+                n = rng.randint(0, 40)
+                vals = [
+                    1
+                    if rng.random() < 0.45
+                    else (
+                        rng.randint(2, 64)
+                        if rng.random() < 0.85
+                        else rng.randint(65, 1 << 40)
+                    )
+                    for _ in range(n)
+                ]
+                payload = _encode_elias_gamma_stream(vals)
+                count = n
+                if case_idx % 5 == 1 and payload:
+                    payload = payload[:-1]  # truncated
+                elif case_idx % 5 == 2:
+                    payload = payload + b"\x00"  # trailing byte
+                elif case_idx % 5 == 3 and payload:
+                    ba = bytearray(payload)
+                    ba[-1] ^= 0x01  # padding bit or value flip
+                    payload = bytes(ba)
+                elif case_idx % 5 == 4:
+                    count = max(0, n + rng.choice((-2, -1, 1, 2)))
+            else:
+                blen = rng.randint(0, 12)
+                payload = rng.randbytes(blen)
+                count = rng.randint(0, 20)
+
+            try:
+                ref_out = _decode_elias_gamma_stream_reference(payload, count)
+                ref_err = None
+            except ValueError as exc:
+                ref_out = None
+                ref_err = str(exc)
+
+            try:
+                fast_out = _decode_elias_gamma_stream(payload, count)
+                fast_err = None
+            except ValueError as exc:
+                fast_out = None
+                fast_err = str(exc)
+
+            self.assertEqual(fast_err, ref_err, f"error mismatch at case {case_idx}")
+            self.assertEqual(fast_out, ref_out, f"value mismatch at case {case_idx}")
 
 
 if __name__ == "__main__":

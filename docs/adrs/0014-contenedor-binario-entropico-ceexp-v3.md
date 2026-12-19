@@ -25,7 +25,7 @@ All multi-byte lengths are big-endian unsigned integers:
 | :--- | ---: | :--- | :--- |
 | `0` | 8 B | `magic` | `b"CEEXP\x00\x03\n"` (format signature + binary schema version 3) |
 | `8` | 4 B | `header_len` | `u32` byte length of the UTF-8 compact JSON header |
-| `12` | `header_len` | `header_json` | Self-describing metadata JSON (`schema_version: 3`, `codec`, `term_count`, `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `guard`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine`, `guarantee_level`, and optional `checkpoints` for B3.2) |
+| `12` | `header_len` | `header_json` | Self-describing metadata JSON (`schema_version: 3`, `codec`, `term_count`, `algorithm`, `base`, `digits`, `base_digits`, `interval_encoding` or explicit `lo_num`/`hi_num`/`den`, `max_terms`, `guard`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine`, `guarantee_level`, and optional `checkpoints` for B3.2) |
 | `12 + header_len` | 8 B | `body_len` | `u64` byte length of the entropy-coded payload |
 | `20 + header_len` | `body_len` | `body` | MSB-first bitstream (zero-padded to byte boundary) or byte-aligned variable-length integer payload |
 
@@ -53,6 +53,7 @@ All multi-byte lengths are big-endian unsigned integers:
 
 ## Consequences
 
-- **Body compression (terms payload only):** ~**2.90–3.00 bits/term** on Lüroth and ~**3.51 bits/term** on CF; asymptotic body ratio vs. compact JSON (`separators=(",", ":")`) is **5.66×** (Lüroth) and **4.91×** (CF), and **~11.8×–14.1×** vs. 2-space indented term lists (**~6×–8×** vs. Python default `json.dumps` with spaces). Note that full-container compression is bounded by the uncompressed interval header (`lo_num`, `hi_num`, `den`, `digits`), which dominates on high-precision certificates.
+- **Body compression (terms payload only):** ~**2.90–3.00 bits/term** on Lüroth and ~**3.51 bits/term** on CF; asymptotic body ratio vs. compact JSON (`separators=(",", ":")`) is **5.66×** (Lüroth, observed 5.84× on 5,000 digits) and **4.91×** (CF, observed 4.91× on 5,000 digits), and **11.75×–14.11×** vs. 2-space indented term lists.
+- **Canonical decimal header compression:** When `base == 10` and `digits` generates the exact canonical decimal interval (`lo_num`, `hi_num`, `den`), omitting the three redundant endpoint strings (`interval_encoding = "canonical_decimal_digits"`) eliminates ~75 % of the decimal interval overhead (on 5,000 digits: **7,622 B** Lüroth / **7,650 B** CF, i.e., **4.29× / 4.04×** smaller full container vs. compact JSON and **8.12× / 7.22×** vs. indented JSON), while preserving 100 % backwards-compatible decoding of explicit-endpoint v3 headers.
 - **Compatibility:** JSON `schema_version = 2` is untouched; `from_ceexp(to_ceexp(cert)) == cert` holds identically (with `schema_version` preserved as stored in the object, and `terms_sha256` bit-for-bit identical).
 - **Extensibility:** The JSON header reserves the optional `checkpoints` object for Merkle-tree block verification in B3.2 (#357).
