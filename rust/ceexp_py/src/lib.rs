@@ -1,10 +1,12 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 10 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 11 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs; so do the methods of the stream
 //! objects of version 8, each of which keeps its state behind a lock. The operator
 //! functions of version 9 and the analyzer functions of version 10 first read the
-//! elements of their list, tuple or range arguments, which needs the GIL. Kernel errors
+//! elements of their list, tuple or range arguments, which needs the GIL. The buffer of
+//! version 11 is a `bytearray` that the kernel fills with the GIL released, before any
+//! Python code can reach it. Kernel errors
 //! become Python exceptions: allocation failures and integers above the size limit
 //! `MemoryError`, out-of-domain arguments `ValueError`, divisions by zero
 //! `ZeroDivisionError`.
@@ -33,13 +35,13 @@ use ceexp_core::{
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyInt, PyList, PyRange, PyString, PyTuple};
+use pyo3::types::{PyByteArray, PyBytes, PyDict, PyInt, PyList, PyRange, PyString, PyTuple};
 use std::cell::Cell;
 use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 10;
+const CONTRACT_VERSION: u32 = 11;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -2073,6 +2075,31 @@ fn modular_thermometer(
     ))
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 11: buffers
+// ---------------------------------------------------------------------------
+
+/// All primes `p <= limit`, in increasing order, as a `bytearray` of `u64` in the native
+/// byte order, 8 bytes per prime, which `memoryview(...).cast("Q")` reads without a copy:
+/// no `int` per prime, and no list. The `bytearray` takes the Rosser–Schoenfeld bound on
+/// the number of primes, the kernel writes the primes into it, and it shrinks to them.
+#[pyfunction]
+#[pyo3(signature = (limit, /))]
+fn primes_up_to_bytes(py: Python<'_>, limit: u64) -> PyResult<Bound<'_, PyByteArray>> {
+    let len = sieve::prime_count_bound(limit.max(2))
+        .checked_mul(8)
+        .ok_or_else(|| to_py_err(KernelError::Alloc))?;
+    let mut count = 0;
+    let array = PyByteArray::new_with(py, len, |bytes| {
+        count = py
+            .detach(|| sieve::primes_up_to_ne_bytes(limit, bytes))
+            .map_err(to_py_err)?;
+        Ok(())
+    })?;
+    array.resize(8 * count)?;
+    Ok(array)
+}
+
 // Diagnostics, outside the contract tables (docs/native/contract.md, Diagnostics)
 
 /// cpu_features() -> dict: the limb kernels in use. `arch`, the CPU features that
@@ -2213,6 +2240,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(radical_embed_digits, m)?)?;
     m.add_function(wrap_pyfunction!(pattern_radicals, m)?)?;
     m.add_function(wrap_pyfunction!(modular_thermometer, m)?)?;
+    m.add_function(wrap_pyfunction!(primes_up_to_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(cpu_features, m)?)?;
     Ok(())
 }
