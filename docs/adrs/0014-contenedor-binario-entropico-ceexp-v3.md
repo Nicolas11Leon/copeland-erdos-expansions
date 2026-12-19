@@ -1,0 +1,56 @@
+# ADR-0014: Contenedor Binario Entrópico `.ceexp` (`schema_version = 3`)
+
+- **Status:** Accepted
+- **Date:** 2026-12-19
+- **Tracking:** Epic E3 (#355), Ticket B3.1 (#356)
+
+## Context
+
+JSON certificates (`schema_version = 2`, `ExpansionCertificate.to_json()`) are human-readable and self-contained, but store each certified term in ASCII decimal with separators. For typical real numbers:
+
+- Lüroth terms satisfy $P(a_k = m) = \frac{1}{m(m-1)}$ ($m \ge 2$), with Shannon entropy $h_L \approx 2.05\text{ nats} \approx 2.95\text{ bits/term}$.
+- Continued-fraction partial quotients follow the Gauss–Kuzmin distribution $P(a_k = m) = \log_2 \frac{(m+1)^2}{m(m+2)}$ ($m \ge 1$), with Shannon entropy $h_{\mathrm{CF}} \approx 3.43\text{ bits/term}$.
+
+Compact JSON spends ~2.2–2.5 bytes/term (~18–20 bits/term) and indented JSON spends ~6–8 bytes/term (~50–64 bits/term), making $10^6$–$10^7$-term certificates unnecessarily large while introducing no mathematical advantage over an exact, zero-dependency binary container.
+
+## Decision
+
+We introduce the hybrid binary container format `.ceexp` (`BINARY_SCHEMA_VERSION = 3`) alongside JSON `schema_version = 2` (which remains unchanged for backwards compatibility).
+
+### Wire Layout
+
+All multi-byte lengths are big-endian unsigned integers:
+
+| Offset | Size | Field | Description |
+| :--- | ---: | :--- | :--- |
+| `0` | 8 B | `magic` | `b"CEEXP\x00\x03\n"` (format signature + binary schema version 3) |
+| `8` | 4 B | `header_len` | `u32` byte length of the UTF-8 compact JSON header |
+| `12` | `header_len` | `header_json` | Self-describing metadata JSON (`schema_version: 3`, `codec`, `term_count`, `algorithm`, `base`, `digits`, `base_digits`, `lo_num`, `hi_num`, `den`, `max_terms`, `guard`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine`, `guarantee_level`, and optional `checkpoints` for B3.2) |
+| `12 + header_len` | 8 B | `body_len` | `u64` byte length of the entropy-coded payload |
+| `20 + header_len` | `body_len` | `body` | MSB-first bitstream (zero-padded to byte boundary) or byte-aligned variable-length integer payload |
+
+### Zero-Dependency Codecs
+
+1. **`elias_gamma_luroth`** (default for `luroth` when all $a_k \ge 2$):
+   - Encodes $v_k = a_k - 1 \ge 1$ using universal Elias-$\gamma$ ($L = \lfloor \log_2 v_k \rfloor$ zero bits, followed by the $(L+1)$-bit binary representation of $v_k$).
+   - Theoretical expected rate on typical Lüroth expansions:
+     $$\sum_{L=0}^{\infty} (2L+1)\left(\frac{1}{2^L} - \frac{1}{2^{L+1}}\right) = 3.000\text{ bits/term}$$
+     (within $0.05\text{ bits/term}$ of the Shannon limit $2.95\text{ bits/term}$).
+2. **`elias_gamma_cf`** (default for `continued_fraction` when $a_k \ge 1$ for $k \ge 1$):
+   - Encodes $a_0$ via ZigZag($a_0$) $+ 1$ in Elias-$\gamma$, and each $a_k \ge 1$ ($k \ge 1$) directly in Elias-$\gamma(a_k)$.
+   - Expected rate under Gauss–Kuzmin: $\approx 3.63\text{ bits/term}$.
+3. **`varlen_zigzag`** (default for `engel`, `pierce`, `greedy_egyptian`, and arbitrary custom expansions with negative or super-exponentially growing terms):
+   - Maps each integer $t \in \mathbb{Z}$ to $z = 2t$ ($t \ge 0$) or $z = -2t - 1$ ($t < 0$).
+   - Tag byte: `0..=239` stores $z$ inline in 1 byte; `240..=254` stores $n = \text{tag} - 239 \in [1, 15]$ little-endian bytes of $z$; `255` stores an unsigned LEB128 byte length $n$ followed by $n$ little-endian bytes of $z$.
+
+### Integrity & Reference Implementation
+
+- `terms_sha256` and `interval_sha256` are **identical** to JSON `schema_version = 2`.
+- Decoding verifies magic, header fields, exact `term_count`, trailing padding bits (must be zero), and `terms_sha256`. Any single-bit corruption raises `ValueError`.
+- The canonical encoder/decoder lives in pure Python `stdlib` (`src/ceexp/certificate.py`, ~80 lines with zero external dependencies) and has a matching `#![forbid(unsafe_code)]` Rust codec module in `rust/ceexp_core/src/codec.rs` (`wasm32`-clean, zero external dependencies).
+
+## Consequences
+
+- **Compression:** **6×–8×** smaller than compact JSON and **15×–25×** smaller than indented JSON on typical Lüroth (~3.0 bits/term) and CF (~3.6 bits/term) certificates.
+- **Compatibility:** JSON `schema_version = 2` is untouched; `from_ceexp(to_ceexp(cert)) == cert` holds identically (with `schema_version` preserved as stored in the object, and `terms_sha256` bit-for-bit identical).
+- **Extensibility:** The JSON header reserves the optional `checkpoints` object for Merkle-tree block verification in B3.2 (#357).

@@ -1,0 +1,123 @@
+"""Tests for the `.ceexp` binary entropic container (ADR-0014, schema_version = 3)."""
+
+from __future__ import annotations
+
+import json
+import struct
+import unittest
+
+import ceexp
+from ceexp.certificate import (
+    BINARY_SCHEMA_VERSION,
+    CEEXP_MAGIC,
+    ExpansionCertificate,
+    _compute_terms_sha256,
+    _encode_ceexp_terms,
+    certify_expansion,
+    from_ceexp,
+    to_ceexp,
+    verify_certificate,
+)
+
+
+class TestCeexpBinaryContainer(unittest.TestCase):
+    def test_roundtrip_all_builtin_algorithms(self) -> None:
+        digits = ceexp.copeland_erdos_digits(800)
+        for algo, expected_codec in [
+            ("luroth", "elias_gamma_luroth"),
+            ("continued_fraction", "elias_gamma_cf"),
+            ("engel", "varlen_zigzag"),
+            ("pierce", "varlen_zigzag"),
+            ("greedy_egyptian", "varlen_zigzag"),
+        ]:
+            cert = certify_expansion(algo, digits)
+            blob = to_ceexp(cert)
+            self.assertTrue(blob.startswith(CEEXP_MAGIC))
+            # Inspect header codec & schema version.
+            (hlen,) = struct.unpack(">I", blob[8:12])
+            header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+            self.assertEqual(header["schema_version"], BINARY_SCHEMA_VERSION)
+            self.assertEqual(header["codec"], expected_codec)
+            self.assertEqual(header["terms_sha256"], cert.terms_sha256)
+
+            restored = from_ceexp(blob)
+            self.assertEqual(restored, cert)
+            self.assertEqual(cert.to_ceexp(), blob)
+            self.assertEqual(ExpansionCertificate.from_ceexp(blob), cert)
+            self.assertTrue(verify_certificate(restored).ok)
+
+    def test_compression_targets_luroth_and_cf(self) -> None:
+        # 5,000 digits of Copeland-Erdos gives ~6,900 Luroth terms and ~4,800 CF terms.
+        digits = ceexp.copeland_erdos_digits(5000)
+
+        for algo, max_bpt in [("luroth", 3.35), ("continued_fraction", 3.90)]:
+            cert = certify_expansion(algo, digits)
+            blob = to_ceexp(cert)
+            (hlen,) = struct.unpack(">I", blob[8:12])
+            (blen,) = struct.unpack(">Q", blob[12 + hlen : 20 + hlen])
+            bits_per_term = (blen * 8) / len(cert.terms)
+
+            default_json = json.dumps(cert.to_dict()["terms"]).encode()
+            indented_json = json.dumps({"terms": cert.to_dict()["terms"]}, indent=2).encode()
+
+            self.assertLessEqual(
+                bits_per_term,
+                max_bpt,
+                f"{algo}: expected <= {max_bpt} bits/term, got {bits_per_term:.3f}",
+            )
+            self.assertGreaterEqual(len(default_json) / blen, 6.0)
+            self.assertGreaterEqual(len(indented_json) / blen, 15.0)
+            self.assertEqual(from_ceexp(blob), cert)
+
+    def test_arbitrary_precision_negative_and_empty_terms(self) -> None:
+        huge = (1 << 300) + 123456789
+        for terms, algo in [
+            ((), "luroth"),
+            ((), "continued_fraction"),
+            ((-3, 1, 2, 1, 1, 4, huge), "continued_fraction"),
+            ((0, -1, 1, 119, -120, 120, huge, -huge), "custom_signed"),
+        ]:
+            cert = ExpansionCertificate(
+                algorithm=algo,
+                base=10,
+                digits=None,
+                base_digits=None,
+                lo_num="0",
+                hi_num="1",
+                den="1",
+                max_terms=None,
+                terms=terms,
+                terms_sha256=_compute_terms_sha256(terms),
+                interval_sha256="0" * 64,
+                ceexp_version=ceexp.__version__,
+                engine="stdlib",
+            )
+            blob = to_ceexp(cert)
+            self.assertEqual(from_ceexp(blob), cert)
+
+    def test_corruption_and_validation_errors(self) -> None:
+        cert = certify_expansion("luroth", ceexp.copeland_erdos_digits(200))
+        blob = bytearray(to_ceexp(cert))
+
+        # Corrupt magic.
+        bad_magic = bytearray(blob)
+        bad_magic[0] ^= 0xFF
+        with self.assertRaises(ValueError):
+            from_ceexp(bad_magic)
+
+        # Flip a bit in the entropic body.
+        bad_body = bytearray(blob)
+        bad_body[-1] ^= 0x01
+        with self.assertRaises(ValueError):
+            from_ceexp(bad_body)
+
+        # Truncate payload.
+        with self.assertRaises(ValueError):
+            from_ceexp(blob[:-1])
+
+        # Exact byte-level parity with Rust codec vector: [2] -> 0b1000_0000.
+        self.assertEqual(_encode_ceexp_terms([2], "elias_gamma_luroth"), b"\x80")
+
+
+if __name__ == "__main__":
+    unittest.main()

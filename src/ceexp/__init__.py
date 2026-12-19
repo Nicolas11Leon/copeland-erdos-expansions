@@ -12,6 +12,8 @@ from .certificate import (
     certify_decimal_maps,
     certify_expansion,
     certify_rational_interval,
+    from_ceexp,
+    to_ceexp,
     verify_certificate,
 )
 from .constant import (
@@ -145,6 +147,7 @@ __all__ = [
     "formal_luroth_tree",
     "formal_pierce_tree",
     "formal_rational_tree",
+    "from_ceexp",
     "greedy_egyptian",
     "hypercube_corner_rank",
     "int_from_base_digits",
@@ -164,6 +167,7 @@ __all__ = [
     "residues",
     "rounding_identity_holds",
     "ten_is_square_mod",
+    "to_ceexp",
     "trace_formal_branch",
     "verify_certificate",
     "zeta_interval",
