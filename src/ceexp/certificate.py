@@ -994,10 +994,9 @@ def _parse_ceexp_envelope(
     header = json.loads(header_raw, parse_constant=_reject_json_constant)
     if not isinstance(header, dict):
         raise ValueError(".ceexp v3 header must be a JSON object")
-    if header.get("schema_version") != BINARY_SCHEMA_VERSION:
-        raise ValueError(
-            f"unsupported .ceexp binary schema_version: {header.get('schema_version')!r}"
-        )
+    sv = header.get("schema_version")
+    if type(sv) is not int or sv != BINARY_SCHEMA_VERSION:
+        raise ValueError(f"unsupported .ceexp binary schema_version: {sv!r}")
     codec = header.get("codec")
     if not isinstance(codec, str) or codec not in CEEXP_CODECS:
         raise ValueError(f"unsupported .ceexp v3 codec: {codec!r}")
