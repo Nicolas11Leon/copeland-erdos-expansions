@@ -2,7 +2,7 @@
 
 - **ceexp version:** `4.0.0`
 - **Sieve schema:** `v2` (`fdr_alpha = 1/20`, `holdout_alpha = 1/100`)
-- **Sieve SHA-256:** `7d58881831c64cc1334555d5c887f7a8b77298c8b1359df08e10028f0d1fb636`
+- **Sieve SHA-256:** `ab416d017d53e017e4f19acda24d4c6e272b448483057f6bd76e5842abe73c7a`
 - **Empirical holdout sample:** discovery $N_1 = 17983$ ($2 < p \le 200{,}000$, $c_3 = 9006$), holdout $N_2 = 15876$ ($200{,}000 < p \le 400{,}000$, $c_3 = 7953$), two-sided normal approximation via `math.erfc`.
 - **Scope note:** This consolidation covers the fast deterministic verifiers (`verify_paper19.py` up to $10^7$ and `verify_paper21.py`). The full partitioned $10^{10}+$ semiprime census remains open for Phase 2 of #363.
 
@@ -17,10 +17,10 @@
 
 | ID | Classification | Phase-1 $p$ | BH $q$ | Phase-2 $p$ | Proof Ref / Description |
 | :--- | :--- | ---: | ---: | ---: | :--- |
-| `P19-THM-WIEFERICH` | **PROVED_THEOREM** | 0.000e+00 | 0.000e+00 | 0.000e+00 | g_b(p^2)=0 iff p is base-b Wieferich for prime p > b [Paper 19 Thm 2.1 (papers/semiprime-zeros-mobius-teichmuller)] |
-| `P19-COR-COPRIME-ORD` | **PROVED_THEOREM** | 0.000e+00 | 0.000e+00 | 0.000e+00 | g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes [Paper 19 Cor 2.3 (papers/semiprime-zeros-mobius-teichmuller)] |
-| `P21-THM-LIOUVILLE` | **PROVED_THEOREM** | 0.000e+00 | 0.000e+00 | 0.000e+00 | Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under divisibility and growth hypotheses [Paper 21 Thm 2.2 (papers/power-towers-mobius-scaling)] |
-| `P21-THM-MOBIUS-EXACT` | **PROVED_THEOREM** | 0.000e+00 | 0.000e+00 | 0.000e+00 | Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers [Paper 21 Thm 3.1 (papers/power-towers-mobius-scaling)] |
+| `P19-INTRO-WIEFERICH` | **PROVED_THEOREM** | N/A | N/A | N/A | For integer base b >= 2 and prime p > b, g_b(p^2) = 0 iff b^(p-1) = 1 (mod p^2) (p is base-b Wieferich) [papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#L60 (Introduction; p > b essential)] |
+| `P19-COR-COPRIME-ORD` | **PROVED_THEOREM** | N/A | N/A | N/A | For distinct odd primes p != q and d = gcd(p-1, q-1): g_b(pq) = 0 with b < min(p, q) implies gcd(ord_p(2), ord_q(2)) = 1; across all residue classes b mod pq the reciprocal CRT system has exactly d^2 solutions (0 otherwise), each representative in 2 <= b < min(p, q) giving g_b(pq) = 0 [papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#cor:coprime-order (Corollary 2.3)] |
+| `P21-THM-LIOUVILLE` | **PROVED_THEOREM** | N/A | N/A | N/A | Under the divisibility-chain and growth hypotheses of Paper 21 Theorem 2.1 (and Corollary 2.2 for primorials and factorials), S_A = sum_{n in A} n^{-n} has exact Engel representation and is a Liouville transcendental number [papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex#thm:power-tower (Theorem 2.1; Corollary 2.2 cor:liouville)] |
+| `P21-THM-MOBIUS-ASYMPTOTIC` | **PROVED_THEOREM** | N/A | N/A | N/A | Under the hypotheses of Paper 21, Theorem 3.1, if beta = b*alpha - r/s (gcd(r,s)=1, s>=1), g = gcd(b*s*p - r*q, s*q) | b*s^2, and the next partial quotient A of alpha satisfies A > 2*b*s^2/g^2, the transformed convergent has next partial quotient B with B/A = g^2/(b*s^2) + O(1/A) and exact integer bound -2*b*s^2 < b*s^2*B - g^2*A < 2*g^2 [papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex#thm:mobius-m01 (Theorem 3.1)] |
 | `S6-STAT-MOD4-HOLDOUT` | **STATISTICAL_NOISE** | 8.288e-01 | 8.288e-01 | 8.118e-01 | Disjoint holdout check on odd prime mod-4 excess (two-sided normal approx., expected noise on disjoint tail) |
 
 ## 3. Open Conjectures (Separated from Proved Theorems)

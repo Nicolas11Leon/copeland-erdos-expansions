@@ -143,13 +143,19 @@ def run_two_phase_sieve(
     exact_disc: list[Fraction] = []
     exact_holdouts: list[Fraction | None] = []
 
+    seen_ids: set[str] = set()
     for idx, r in enumerate(records):
-        if not isinstance(r.deterministic_proof, bool):
+        if type(r.hypothesis_id) is not str or not r.hypothesis_id.strip():
+            raise ValueError(f"records[{idx}].hypothesis_id must be a non-empty str")
+        if r.hypothesis_id in seen_ids:
+            raise ValueError(f"duplicate hypothesis_id: {r.hypothesis_id!r}")
+        seen_ids.add(r.hypothesis_id)
+        if type(r.deterministic_proof) is not bool:
             raise ValueError(
                 f"{r.hypothesis_id}.deterministic_proof must be an exact bool, "
                 f"got {r.deterministic_proof!r}"
             )
-        if r.deterministic_proof and (not isinstance(r.proof_ref, str) or not r.proof_ref.strip()):
+        if r.deterministic_proof and (type(r.proof_ref) is not str or not r.proof_ref.strip()):
             raise ValueError(
                 f"{r.hypothesis_id}: deterministic_proof=True requires a non-empty proof_ref"
             )
@@ -235,33 +241,133 @@ def run_two_phase_sieve(
     return verdicts, digest
 
 
+_REQUIRED_VERDICT_KEYS = frozenset(
+    {
+        "hypothesis_id",
+        "description",
+        "discovery_p",
+        "discovery_p_exact",
+        "bh_q_value",
+        "bh_q_exact",
+        "passed_phase1_fdr",
+        "holdout_p",
+        "holdout_p_exact",
+        "passed_phase2_bonferroni",
+        "classification",
+        "proof_ref",
+    }
+)
+
+
 def verify_serialized_verdicts(
     verdicts_data: Sequence[dict[str, object]],
     *,
     fdr_alpha_exact: str,
     holdout_alpha_exact: str,
+    expected_digest: str | None = None,
+    expected_records: Sequence[HypothesisRecord] | None = None,
 ) -> bool:
-    """Recompute every decision from exact serialized rationals and verify 100 % agreement."""
-    alpha_fdr = _parse_fraction_str(fdr_alpha_exact)
-    alpha_holdout = _parse_fraction_str(holdout_alpha_exact)
+    """Recompute every decision from exact serialized rationals with strict type checks.
+
+    Verifies exact Python types (rejecting ``1`` in place of ``True``), mandatory keys,
+    unique hypothesis IDs, optional external hypothesis registry agreement
+    (``expected_records``), and optional canonical SHA-256 digest match (``expected_digest``).
+    Note: arithmetic verification proves internal sieve consistency, not the validity of an
+    external mathematical proof cited by ``proof_ref``.
+    """
+    if type(fdr_alpha_exact) is not str or type(holdout_alpha_exact) is not str:
+        return False
+    try:
+        alpha_fdr = _parse_fraction_str(fdr_alpha_exact)
+        alpha_holdout = _parse_fraction_str(holdout_alpha_exact)
+    except ValueError:
+        return False
+
+    if expected_records is not None and len(expected_records) != len(verdicts_data):
+        return False
+
+    seen_ids: set[str] = set()
     rebuilt: list[HypothesisRecord] = []
-    for row in verdicts_data:
-        is_thm = row["classification"] == "PROVED_THEOREM"
-        hp_raw = row["holdout_p_exact"]
+    for idx, row in enumerate(verdicts_data):
+        if type(row) is not dict or set(row.keys()) != _REQUIRED_VERDICT_KEYS:
+            return False
+        hid = row["hypothesis_id"]
+        desc = row["description"]
+        dp_f = row["discovery_p"]
+        dp_s = row["discovery_p_exact"]
+        q_f = row["bh_q_value"]
+        q_s = row["bh_q_exact"]
+        p1_b = row["passed_phase1_fdr"]
+        hp_f = row["holdout_p"]
+        hp_s = row["holdout_p_exact"]
+        p2_b = row["passed_phase2_bonferroni"]
+        cls = row["classification"]
+        pref = row["proof_ref"]
+
+        if (
+            type(hid) is not str
+            or not hid.strip()
+            or hid in seen_ids
+            or type(desc) is not str
+            or type(dp_f) is not float
+            or type(dp_s) is not str
+            or type(q_f) is not float
+            or type(q_s) is not str
+            or type(p1_b) is not bool
+            or (hp_f is not None and type(hp_f) is not float)
+            or (hp_s is not None and type(hp_s) is not str)
+            or type(p2_b) is not bool
+            or type(cls) is not str
+            or (pref is not None and type(pref) is not str)
+        ):
+            return False
+        seen_ids.add(hid)
+
+        if expected_records is not None:
+            ref_rec = expected_records[idx]
+            if (
+                hid != ref_rec.hypothesis_id
+                or desc != ref_rec.description
+                or pref != ref_rec.proof_ref
+            ):
+                return False
+            is_thm = ref_rec.deterministic_proof
+        else:
+            is_thm = cls == "PROVED_THEOREM"
+
+        try:
+            dp_exact = _parse_fraction_str(dp_s)
+            hp_exact = None if hp_s is None else _parse_fraction_str(hp_s)
+        except ValueError:
+            return False
+
         rebuilt.append(
             HypothesisRecord(
-                hypothesis_id=str(row["hypothesis_id"]),
-                description=str(row["description"]),
-                discovery_p=_parse_fraction_str(str(row["discovery_p_exact"])),
-                holdout_p=None if hp_raw is None else _parse_fraction_str(str(hp_raw)),
+                hypothesis_id=hid,
+                description=desc,
+                discovery_p=dp_exact,
+                holdout_p=hp_exact,
                 deterministic_proof=is_thm,
-                proof_ref=None if row.get("proof_ref") is None else str(row["proof_ref"]),
+                proof_ref=pref,
             )
         )
-    recomputed, _ = run_two_phase_sieve(
-        rebuilt, fdr_alpha=alpha_fdr, holdout_alpha=alpha_holdout
-    )
+
+    try:
+        recomputed, recomputed_digest = run_two_phase_sieve(
+            rebuilt, fdr_alpha=alpha_fdr, holdout_alpha=alpha_holdout
+        )
+    except ValueError:
+        return False
+
+    if expected_digest is not None and (
+        type(expected_digest) is not str or recomputed_digest != expected_digest
+    ):
+        return False
+
     for expected, actual in zip(verdicts_data, recomputed, strict=True):
-        if asdict(actual) != expected:
-            return False
+        act_dict = asdict(actual)
+        for key, act_val in act_dict.items():
+            exp_val = expected[key]
+            if type(act_val) is not type(exp_val) or act_val != exp_val:
+                return False
     return True
