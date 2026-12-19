@@ -536,6 +536,9 @@ EXPANSION_KERNELS = {
     "continued_fraction": "certify_rec_cf",
     "greedy_egyptian": "certify_greedy_interval",
 }
+# Contract version 12: the decimal text of the terms of a certificate, for its digest. A
+# certificate with no terms does not call it.
+DIGEST_KERNEL = "terms_ascii"
 
 
 def _certified(expansion: str, digits: Any, **kwargs: Any) -> tuple[Any, ...]:
@@ -584,17 +587,20 @@ class TestExpansionDispatch(DispatchCase):
             ]:
                 calls = self.check(_certified, *args, **kwargs)
                 self.assertTrue(calls, f"{algo} {kwargs}")
-                self.assertEqual(set(calls), {kernel}, f"{algo} {kwargs}")
+                self.assertEqual(set(calls), {kernel, DIGEST_KERNEL}, f"{algo} {kwargs}")
 
     def test_rational_intervals_forward(self) -> None:
         third, half = Fraction(1, 3), Fraction(1, 2)
         for algo, kernel in EXPANSION_KERNELS.items():
-            self.assertEqual(self.check(_certified_rational, algo, third, half), [kernel], algo)
-        # Points of Engel, Pierce and Lüroth keep their Python loops.
+            digest = [DIGEST_KERNEL] if ceexp.certify_rational_interval(algo, third, half).terms else []
+            self.assertEqual(self.check(_certified_rational, algo, third, half), [kernel, *digest], algo)
+        # Points of Engel, Pierce and Lüroth keep their Python loops; only the digest of their
+        # terms is native.
         for algo in ("engel", "pierce"):
-            self.assertEqual(self.check(_certified_rational, algo, Fraction(3, 7), Fraction(3, 7)), [], algo)
+            calls = self.check(_certified_rational, algo, Fraction(3, 7), Fraction(3, 7))
+            self.assertEqual(calls, [DIGEST_KERNEL], algo)
         self.assertEqual(
-            self.check(_certified_rational, "luroth", Fraction(3, 7), Fraction(3, 7), max_terms=12), []
+            self.check(_certified_rational, "luroth", Fraction(3, 7), Fraction(3, 7), max_terms=12), [DIGEST_KERNEL]
         )
 
     def test_arguments_outside_the_native_domain_run_python(self) -> None:

@@ -157,13 +157,12 @@ _NATIVE_TERMS_BLOCK = 1 << 16
 
 
 def _compute_terms_sha256(terms: Sequence[int]) -> str:
-    native = _backend.native()
-    if native is not None and type(terms) in (tuple, list):
+    if type(terms) in (tuple, list) and _backend.native() is not None:
         h = hashlib.sha256(b"ceexp:terms:v1:")
         count = len(terms)
         for start in range(0, count, _NATIVE_TERMS_BLOCK):
-            block = native.terms_ascii(terms, start, start + _NATIVE_TERMS_BLOCK)
-            if block is None:  # a bool, an int subclass or a huge term: the Python join
+            block = _backend.call_native("terms_ascii", terms, start, start + _NATIVE_TERMS_BLOCK)
+            if block is None:  # a refused kernel, a bool, an int subclass or a huge term
                 break
             if start > 0:
                 h.update(b",")

@@ -1186,7 +1186,7 @@ SHA-256 itself stays on `hashlib` (ADR-0012, decision 11): only the text moves t
 - **Terms past `i64` with up to 300 digits.** Python's own `str` writes them; it costs less than crossing them into the engine. The digit limit of `int` is never below 640, so `str` always takes them.
 - **Larger terms.** They cross as their bytes (`int.to_bytes`), and the decimal conversion of the integer engine writes them (`Int::to_decimal`). It has no limit on the number of digits, matching `_canonical_int_str` past `sys.get_int_max_str_digits()`.
 - **No exceptions in runs of large terms.** After a term past `i64`, the next one's float value chooses its path, rounded to nearest: below `9e18` it is inside `i64`, and below `1e300` it has at most 300 digits. A failed `i64` extraction would cost a Python exception per term, as in the Engel and Pierce expansions, where nearly every term is past `i64`.
-- **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python.
+- **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python. It does the same when the call raises, as with every kernel that it reaches through `_backend.call_native`.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 
