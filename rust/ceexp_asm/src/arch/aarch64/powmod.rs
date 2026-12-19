@@ -73,8 +73,16 @@ const _: () = {
 impl Block {
     /// The block of the 32 lanes of `exps` and `moduli`, with the number of bits of the
     /// longest exponent; `None` if a modulus `n` is `2^50` or more, or the residue `b` of
-    /// the base times it is `2^50` or more.
+    /// the base times it is `2^50` or more. The moduli are checked before the block is
+    /// written, so that a group sent to the scalar version costs no more than the check.
     fn new(base: u64, exps: &[u64], moduli: &[u64]) -> Option<(Block, u32)> {
+        let residue = |n: u64| if base < n { base } else { base % n };
+        if !moduli
+            .iter()
+            .all(|&n| n < LIMIT && residue(n).checked_mul(n).is_some_and(|p| p < LIMIT))
+        {
+            return None;
+        }
         let mut block = Block {
             n: [0; LANES],
             inv: [0; LANES],
@@ -83,12 +91,8 @@ impl Block {
             r: [0; LANES],
         };
         for (i, &n) in moduli.iter().enumerate() {
-            let b = if base < n { base } else { base % n };
-            if n >= LIMIT || !b.checked_mul(n).is_some_and(|p| p < LIMIT) {
-                return None;
-            }
             block.n[i] = n;
-            block.b[i] = b;
+            block.b[i] = residue(n);
         }
         let top = exps
             .iter()

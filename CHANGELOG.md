@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.1.0 (unreleased)
+
+### Bounded-memory engine (E1: #347)
+- **Modular powers with NEON on aarch64 (#350):**
+  - `powmod_batch` of `ceexp_asm` has a NEON version on aarch64, `aarch64-neon`, in the table of level `baseline`. It is behind the power residues of `power_residue_batch` from `2^16` on.
+  - It ports the x86_64 version with AVX2 and FMA to sixteen `v` registers of two lanes, 32 moduli side by side. A group of 32 takes it when every modulus is below `2^50` and so is its product by the residue of the base. Other groups, and the last lanes, take the scalar version.
+  - Each bit of the exponent takes the power `r` to `a r - q n`:
+    - `a = r f`, with `f` the residue of the base or 1;
+    - `q` is the integer nearest to `fl(h n')`, rounded by `frintn`;
+    - both `fmls` are exact, so the powers stay in `(-n, n)` and are brought into `[0, n)` once, at the end.
+  - FPCR is set to round to nearest only when the caller's is not 0 already, since writes of FPCR can drain the pipeline. FPSR is written back only when the run changed its flags.
+  - Kernel time against the scalar version on the `ubuntu-24.04-arm` runner (Neoverse-V3). The lanes are those that `power_residue_batch` makes: consecutive `n`, with their odd parts as moduli. Best of 11 rounds in alternation, run twice, every result checked against the scalar version (the scalar version against itself: 0.999 to 1.001):
+    - base 2: 3.95× to 4.18× faster;
+    - base 10: 1.75× to 1.81× faster;
+    - base 10 from `n = 2^47`, which takes the scalar version: PENDING.
+  - New example `powmod_bench` of `ceexp_asm`: it times `powmod_batch` at each level that the CPU has against the scalar version, in alternation.
+  - The edge test of `tests/parity.rs` also covers the bound `2^50 / b` of the NEON version.
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
