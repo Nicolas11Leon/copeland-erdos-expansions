@@ -85,36 +85,36 @@ def main() -> None:
 
     records = [
         HypothesisRecord(
-            "P19-THM-WIEFERICH",
-            "g_b(p^2)=0 iff p is base-b Wieferich for prime p > b",
+            "P19-INTRO-WIEFERICH",
+            "For integer base b >= 2 and prime p > b, g_b(p^2) = 0 iff b^(p-1) = 1 (mod p^2) (p is base-b Wieferich)",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
-            proof_ref="Paper 19 Thm 2.1 (papers/semiprime-zeros-mobius-teichmuller)",
+            proof_ref="papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#L60 (Introduction; p > b essential)",
         ),
         HypothesisRecord(
             "P19-COR-COPRIME-ORD",
-            "g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes",
+            "For distinct odd primes p != q and d = gcd(p-1, q-1): g_b(pq) = 0 with b < min(p, q) implies gcd(ord_p(2), ord_q(2)) = 1; across all residue classes b mod pq the reciprocal CRT system has exactly d^2 solutions (0 otherwise), each representative in 2 <= b < min(p, q) giving g_b(pq) = 0",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
-            proof_ref="Paper 19 Cor 2.3 (papers/semiprime-zeros-mobius-teichmuller)",
+            proof_ref="papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#cor:coprime-order (Corollary 2.3)",
         ),
         HypothesisRecord(
             "P21-THM-LIOUVILLE",
-            "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under divisibility and growth hypotheses",
+            "Under the divisibility-chain and growth hypotheses of Paper 21 Theorem 2.1 (and Corollary 2.2 for primorials and factorials), S_A = sum_{n in A} n^{-n} has exact Engel representation and is a Liouville transcendental number",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
-            proof_ref="Paper 21 Thm 2.2 (papers/power-towers-mobius-scaling)",
+            proof_ref="papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex#thm:power-tower (Theorem 2.1; Corollary 2.2 cor:liouville)",
         ),
         HypothesisRecord(
-            "P21-THM-MOBIUS-EXACT",
-            "Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers",
+            "P21-THM-MOBIUS-ASYMPTOTIC",
+            "Under the hypotheses of Paper 21, Theorem 3.1, if beta = b*alpha - r/s (gcd(r,s)=1, s>=1), g = gcd(b*s*p - r*q, s*q) | b*s^2, and the next partial quotient A of alpha satisfies A > 2*b*s^2/g^2, the transformed convergent has next partial quotient B with B/A = g^2/(b*s^2) + O(1/A) and exact integer bound -2*b*s^2 < b*s^2*B - g^2*A < 2*g^2",
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
-            proof_ref="Paper 21 Thm 3.1 (papers/power-towers-mobius-scaling)",
+            proof_ref="papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex#thm:mobius-m01 (Theorem 3.1)",
         ),
         HypothesisRecord(
             "S6-STAT-MOD4-HOLDOUT",
@@ -135,6 +135,8 @@ def main() -> None:
         verdicts_dicts,
         fdr_alpha_exact=fdr_alpha_str,
         holdout_alpha_exact=hold_alpha_str,
+        expected_digest=sieve_sha,
+        expected_records=records,
     ):
         raise RuntimeError("serialized sieve verdicts failed exact round-trip verification")
 
@@ -182,11 +184,16 @@ def main() -> None:
         "| :--- | :--- | ---: | ---: | ---: | :--- |",
     ]
     for v in verdicts:
-        hp = "n/a" if v.holdout_p is None else f"{v.holdout_p:.3e}"
         ref = f" [{v.proof_ref}]" if v.proof_ref else ""
+        if v.classification == "PROVED_THEOREM":
+            p1_str, q_str, hp_str = "N/A", "N/A", "N/A"
+        else:
+            p1_str = f"{v.discovery_p:.3e}"
+            q_str = f"{v.bh_q_value:.3e}"
+            hp_str = "N/A" if v.holdout_p is None else f"{v.holdout_p:.3e}"
         lines.append(
-            f"| `{v.hypothesis_id}` | **{v.classification}** | {v.discovery_p:.3e} | "
-            f"{v.bh_q_value:.3e} | {hp} | {v.description}{ref} |"
+            f"| `{v.hypothesis_id}` | **{v.classification}** | {p1_str} | "
+            f"{q_str} | {hp_str} | {v.description}{ref} |"
         )
     lines.extend(
         [

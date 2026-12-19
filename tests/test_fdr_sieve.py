@@ -178,7 +178,71 @@ class TestFdrSieve(unittest.TestCase):
             verify_serialized_verdicts(ser_out, fdr_alpha_exact="1/20", holdout_alpha_exact="1/100")
         )
 
-        # 5. Saved Campaign §6 certificate passes exact serialized round-trip check.
+        # 5. Strict type, duplicate-ID, digest, and external-registry checks in verify_serialized_verdicts.
+        bad_bool_row = json.loads(json.dumps([asdict(v_in[0])]))
+        bad_bool_row[0]["passed_phase1_fdr"] = 1  # int 1 must NOT pass for bool True
+        self.assertFalse(
+            verify_serialized_verdicts(bad_bool_row, fdr_alpha_exact="1/20", holdout_alpha_exact="1/100")
+        )
+        dup_rows = ser_in + ser_in
+        self.assertFalse(
+            verify_serialized_verdicts(dup_rows, fdr_alpha_exact="1/20", holdout_alpha_exact="1/100")
+        )
+        with self.assertRaises(ValueError):
+            run_two_phase_sieve(
+                [
+                    HypothesisRecord("DUP", "first", 0.01, 0.001),
+                    HypothesisRecord("DUP", "second", 0.02, 0.002),
+                ]
+            )
+        _, good_digest = run_two_phase_sieve(
+            [HypothesisRecord("EXACT_IN", "p == 1/20", Fraction(1, 20), Fraction(1, 10**5))],
+            fdr_alpha=alpha,
+            holdout_alpha=hold_a,
+        )
+        self.assertTrue(
+            verify_serialized_verdicts(
+                ser_in,
+                fdr_alpha_exact="1/20",
+                holdout_alpha_exact="1/100",
+                expected_digest=good_digest,
+            )
+        )
+        self.assertFalse(
+            verify_serialized_verdicts(
+                ser_in,
+                fdr_alpha_exact="1/20",
+                holdout_alpha_exact="1/100",
+                expected_digest="0" * 64,
+            )
+        )
+        # External hypothesis registry rejects forged PROVED_THEOREM classification.
+        forged = json.loads(json.dumps(ser_in))
+        forged[0]["classification"] = "PROVED_THEOREM"
+        forged[0]["proof_ref"] = "forged"
+        self.assertFalse(
+            verify_serialized_verdicts(
+                forged,
+                fdr_alpha_exact="1/20",
+                holdout_alpha_exact="1/100",
+                expected_records=[
+                    HypothesisRecord("EXACT_IN", "p == 1/20", Fraction(1, 20), Fraction(1, 10**5))
+                ],
+            )
+        )
+
+        # 6. Exact integer verification of Paper 21 Theorem 3.1 (thm:mobius-m01) counterexample:
+        #    alpha = [0; 2, 5, 1, 1, ...], beta = 2*alpha (b=2, r=0, s=1, p/q=1/2 -> g=2, A=5 > 1, B=11).
+        #    Ratio 11/5 != g^2/(b*s^2) = 2 (asymptotic law, not exact), while integer bound holds:
+        #    -2*b*s^2 < b*s^2*B - g^2*A < 2*g^2 (-4 < 2 < 8).
+        b, s, g, A, B = 2, 1, 2, 5, 11
+        self.assertGreater(A, (2 * b * s * s) // (g * g))
+        self.assertNotEqual(Fraction(B, A), Fraction(g * g, b * s * s))
+        self.assertLess(-2 * b * s * s, b * s * s * B - g * g * A)
+        self.assertLess(b * s * s * B - g * g * A, 2 * g * g)
+
+        # 7. Saved Campaign §6 certificate passes exact digest verification and every proof_ref
+        #    resolves to an existing .tex file and declared \label{...}.
         s6_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
         if s6_path.is_file():
             s6 = json.loads(s6_path.read_text(encoding="utf-8"))
@@ -187,8 +251,20 @@ class TestFdrSieve(unittest.TestCase):
                     s6["verdicts"],
                     fdr_alpha_exact=s6["fdr_alpha_exact"],
                     holdout_alpha_exact=s6["holdout_alpha_exact"],
+                    expected_digest=s6["sieve_sha256"],
                 )
             )
+            for row in s6["verdicts"]:
+                if row["classification"] == "PROVED_THEOREM":
+                    ref = row["proof_ref"]
+                    self.assertIsInstance(ref, str)
+                    target = ref.split(" ", 1)[0]
+                    rel_tex, anchor = target.split("#", 1)
+                    tex_path = ROOT / rel_tex
+                    self.assertTrue(tex_path.is_file(), f"missing TeX ref: {rel_tex}")
+                    tex_body = tex_path.read_text(encoding="utf-8")
+                    if not anchor.startswith("L"):
+                        self.assertIn(f"\\label{{{anchor}}}", tex_body)
 
 
 if __name__ == "__main__":
