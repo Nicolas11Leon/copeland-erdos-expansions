@@ -791,15 +791,24 @@ impl Ball {
         if !self.mid.is_positive() {
             return Err(KernelError::InvalidArgument("ln of non-positive ball"));
         }
+        let p = prec.max(2);
+        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
         let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
         let lower = m_lo.sub_lower(self.rad);
         if lower.is_zero() {
-            return Err(KernelError::InvalidArgument(
-                "ln of ball not strictly positive",
-            ));
+            // Fast 30-bit filter was inconclusive; check exact lower endpoint `mid * 2^exp - rad`.
+            let exact = self.to_exact_interval()?;
+            if !exact.lo().numer().is_positive() {
+                return Err(KernelError::InvalidArgument(
+                    "ln of ball not strictly positive",
+                ));
+            }
+            // Choose enough fractional bits so `to_bin_interval(iv_bits).lo() > 0`.
+            let lo_bits = exact.lo().denom().bit_length().max(p).saturating_add(4);
+            let iv = self.to_bin_interval(lo_bits)?;
+            let out = transcendentals::ln_interval(&iv, bits)?;
+            return Self::from_bin_interval(&out)?.round(p);
         }
-        let p = prec.max(2);
-        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
         let mid_iv = self.midpoint_bin_interval(p)?;
         let ln_mid_iv = transcendentals::ln_interval(&mid_iv, bits)?;
         let mut res = Self::from_bin_interval(&ln_mid_iv)?;
@@ -1140,6 +1149,22 @@ mod tests {
             &lo_pt.ln(prec).unwrap(),
             &hi_pt.ln(prec).unwrap(),
         );
+
+        // 3. Strictly positive ball near zero where 30-bit Mag filter is inconclusive:
+        //    m = 1 + 2^-30, r = 1 => [2^-30, 2 + 2^-30] must succeed and enclose ln(2^-30) and ln(2).
+        let near_zero = Ball {
+            mid: Int::from((1u64 << 30) + 1),
+            exp: -30,
+            rad: Mag::ONE,
+        };
+        let ln_nz = near_zero.ln(96).unwrap().to_exact_interval().unwrap();
+        let ln_lo = Ball::from_dyadic(Int::ONE, -30)
+            .ln(96)
+            .unwrap()
+            .to_exact_interval()
+            .unwrap();
+        let ln_2 = Ball::ln2(96).unwrap().to_exact_interval().unwrap();
+        assert!(ln_nz.lo() <= ln_lo.lo() && ln_nz.hi() >= ln_2.hi());
     }
 
     #[test]
