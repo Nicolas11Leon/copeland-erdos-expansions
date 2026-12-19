@@ -3,14 +3,17 @@
 Used in scientific discovery campaigns (B5.1, #363) to prevent look-elsewhere / multiple-testing
 false positives by enforcing strict separation between:
 
-- ``PROVED_THEOREM``: exact deterministic algebraic/analytic identity (no statistical test).
+- ``PROVED_THEOREM``: deterministic mathematical identity accompanied by an explicit ``proof_ref``.
 - ``CONFIRMED_SIGNAL``: survives Phase 1 (Benjamini-Hochberg FDR) AND Phase 2 (Bonferroni
   on a strictly disjoint holdout domain).
+- ``PENDING_HOLDOUT``: survives Phase 1 (Benjamini-Hochberg FDR) with no holdout evaluation yet
+  (``holdout_p is None``), separated from rejected noise.
 - ``STATISTICAL_NOISE``: fails Phase 1 FDR or fails Phase 2 holdout replication.
 
 All threshold comparisons (``m * p_(i) <= i * fdr_alpha`` and ``s * p_h <= holdout_alpha``)
 are evaluated in exact rational arithmetic (``fractions.Fraction`` via ``as_integer_ratio()``)
-to eliminate IEEE-754 rounding false negatives and false positives. Pure Python ``stdlib`` only.
+and serialized with exact ``"num/den"`` strings so decisions are 100 % auditable and
+reproducible after JSON serialization. Pure Python ``stdlib`` only.
 """
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 
+SIEVE_SCHEMA_VERSION = 2
+
 
 @dataclass(frozen=True)
 class HypothesisRecord:
@@ -32,25 +37,45 @@ class HypothesisRecord:
     discovery_p: float | Fraction
     holdout_p: float | Fraction | None = None
     deterministic_proof: bool = False
+    proof_ref: str | None = None
 
 
 @dataclass(frozen=True)
 class SieveVerdict:
-    """Classification output for a single hypothesis."""
+    """Classification output for a single hypothesis with exact rational traceability."""
 
     hypothesis_id: str
     description: str
     discovery_p: float
+    discovery_p_exact: str
     bh_q_value: float
+    bh_q_exact: str
     passed_phase1_fdr: bool
     holdout_p: float | None
+    holdout_p_exact: str | None
     passed_phase2_bonferroni: bool
-    classification: str  # PROVED_THEOREM | CONFIRMED_SIGNAL | STATISTICAL_NOISE
+    classification: str  # PROVED_THEOREM | CONFIRMED_SIGNAL | PENDING_HOLDOUT | STATISTICAL_NOISE
+    proof_ref: str | None = None
 
 
 def two_sided_z_pvalue(z_score: float) -> float:
-    """Exact two-sided normal p-value via ``math.erfc``."""
+    """Two-sided normal p-value evaluated via ``math.erfc`` (floating-point approximation).
+
+    Exact rational arithmetic in ``run_two_phase_sieve`` applies to the multiple-testing
+    threshold comparisons on the supplied probabilities, not to the normal approximation itself.
+    """
     return math.erfc(abs(z_score) / math.sqrt(2.0))
+
+
+def _format_fraction(f: Fraction) -> str:
+    return f"{f.numerator}/{f.denominator}"
+
+
+def _parse_fraction_str(raw: str) -> Fraction:
+    parts = raw.split("/")
+    if len(parts) != 2:
+        raise ValueError(f"invalid exact rational string: {raw!r}")
+    return Fraction(int(parts[0]), int(parts[1]))
 
 
 def _to_exact_prob(value: float | Fraction, name: str, *, allow_zero: bool = True) -> Fraction:
@@ -106,14 +131,16 @@ def run_two_phase_sieve(
 ) -> tuple[list[SieveVerdict], str]:
     """Run Phase 1 (BH-FDR) + Phase 2 (Bonferroni holdout) in exact rational arithmetic.
 
-    Deterministic theorems (``deterministic_proof=True``) are excluded from the empirical
-    multiple-testing family so they never contaminate Benjamini-Hochberg ranks or ``m``.
+    Deterministic theorems (``deterministic_proof=True``) must carry a non-empty
+    ``proof_ref`` and are excluded from the empirical multiple-testing family so they
+    never contaminate Benjamini-Hochberg ranks or ``m``.
     """
     alpha_fdr = _to_exact_prob(fdr_alpha, "fdr_alpha", allow_zero=False)
     alpha_holdout = _to_exact_prob(holdout_alpha, "holdout_alpha", allow_zero=False)
 
     empirical_indices: list[int] = []
     empirical_pvals: list[Fraction] = []
+    exact_disc: list[Fraction] = []
     exact_holdouts: list[Fraction | None] = []
 
     for idx, r in enumerate(records):
@@ -122,12 +149,17 @@ def run_two_phase_sieve(
                 f"{r.hypothesis_id}.deterministic_proof must be an exact bool, "
                 f"got {r.deterministic_proof!r}"
             )
+        if r.deterministic_proof and (not isinstance(r.proof_ref, str) or not r.proof_ref.strip()):
+            raise ValueError(
+                f"{r.hypothesis_id}: deterministic_proof=True requires a non-empty proof_ref"
+            )
         p_disc = _to_exact_prob(r.discovery_p, f"{r.hypothesis_id}.discovery_p")
         p_hold = (
             None
             if r.holdout_p is None
             else _to_exact_prob(r.holdout_p, f"{r.hypothesis_id}.holdout_p")
         )
+        exact_disc.append(p_disc)
         exact_holdouts.append(p_hold)
         if not r.deterministic_proof:
             empirical_indices.append(idx)
@@ -141,40 +173,95 @@ def run_two_phase_sieve(
 
     verdicts: list[SieveVerdict] = []
     for idx, r in enumerate(records):
+        p_disc = exact_disc[idx]
+        p_hold = exact_holdouts[idx]
         if r.deterministic_proof:
             verdicts.append(
                 SieveVerdict(
                     hypothesis_id=r.hypothesis_id,
                     description=r.description,
-                    discovery_p=float(r.discovery_p),
+                    discovery_p=float(p_disc),
+                    discovery_p_exact=_format_fraction(p_disc),
                     bh_q_value=0.0,
+                    bh_q_exact="0/1",
                     passed_phase1_fdr=True,
-                    holdout_p=None if r.holdout_p is None else float(r.holdout_p),
+                    holdout_p=None if p_hold is None else float(p_hold),
+                    holdout_p_exact=None if p_hold is None else _format_fraction(p_hold),
                     passed_phase2_bonferroni=True,
                     classification="PROVED_THEOREM",
+                    proof_ref=r.proof_ref,
                 )
             )
             continue
         q = q_by_idx[idx]
         p1 = q <= alpha_fdr
-        p_hold = exact_holdouts[idx]
-        # Exact rational Bonferroni comparison: s * p_h <= alpha_holdout.
-        p2 = p1 and (p_hold is not None) and (p_hold * bonf_denom <= alpha_holdout)
+        if not p1:
+            p2 = False
+            label = "STATISTICAL_NOISE"
+        elif p_hold is None:
+            p2 = False
+            label = "PENDING_HOLDOUT"
+        else:
+            # Exact rational Bonferroni comparison: s * p_h <= alpha_holdout.
+            p2 = p_hold * bonf_denom <= alpha_holdout
+            label = "CONFIRMED_SIGNAL" if p2 else "STATISTICAL_NOISE"
         verdicts.append(
             SieveVerdict(
                 hypothesis_id=r.hypothesis_id,
                 description=r.description,
-                discovery_p=float(r.discovery_p),
+                discovery_p=float(p_disc),
+                discovery_p_exact=_format_fraction(p_disc),
                 bh_q_value=float(q),
+                bh_q_exact=_format_fraction(q),
                 passed_phase1_fdr=p1,
-                holdout_p=None if r.holdout_p is None else float(r.holdout_p),
+                holdout_p=None if p_hold is None else float(p_hold),
+                holdout_p_exact=None if p_hold is None else _format_fraction(p_hold),
                 passed_phase2_bonferroni=p2,
-                classification="CONFIRMED_SIGNAL" if p2 else "STATISTICAL_NOISE",
+                classification=label,
+                proof_ref=None,
             )
         )
 
-    canonical = json.dumps(
-        [asdict(v) for v in verdicts], sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    digest = hashlib.sha256(b"ceexp:fdr_sieve:v1:" + canonical).hexdigest()
+    payload = {
+        "schema_version": SIEVE_SCHEMA_VERSION,
+        "fdr_alpha_exact": _format_fraction(alpha_fdr),
+        "holdout_alpha_exact": _format_fraction(alpha_holdout),
+        "empirical_family_size": len(empirical_pvals),
+        "phase1_survivors": phase1_survivors,
+        "verdicts": [asdict(v) for v in verdicts],
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    digest = hashlib.sha256(b"ceexp:fdr_sieve:v2:" + canonical).hexdigest()
     return verdicts, digest
+
+
+def verify_serialized_verdicts(
+    verdicts_data: Sequence[dict[str, object]],
+    *,
+    fdr_alpha_exact: str,
+    holdout_alpha_exact: str,
+) -> bool:
+    """Recompute every decision from exact serialized rationals and verify 100 % agreement."""
+    alpha_fdr = _parse_fraction_str(fdr_alpha_exact)
+    alpha_holdout = _parse_fraction_str(holdout_alpha_exact)
+    rebuilt: list[HypothesisRecord] = []
+    for row in verdicts_data:
+        is_thm = row["classification"] == "PROVED_THEOREM"
+        hp_raw = row["holdout_p_exact"]
+        rebuilt.append(
+            HypothesisRecord(
+                hypothesis_id=str(row["hypothesis_id"]),
+                description=str(row["description"]),
+                discovery_p=_parse_fraction_str(str(row["discovery_p_exact"])),
+                holdout_p=None if hp_raw is None else _parse_fraction_str(str(hp_raw)),
+                deterministic_proof=is_thm,
+                proof_ref=None if row.get("proof_ref") is None else str(row["proof_ref"]),
+            )
+        )
+    recomputed, _ = run_two_phase_sieve(
+        rebuilt, fdr_alpha=alpha_fdr, holdout_alpha=alpha_holdout
+    )
+    for expected, actual in zip(verdicts_data, recomputed, strict=True):
+        if asdict(actual) != expected:
+            return False
+    return True
