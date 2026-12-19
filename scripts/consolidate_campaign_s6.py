@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
+from cross_validate_verifiers import mask as mask_volatile_timings  # noqa: E402
 from fdr_sieve import (  # noqa: E402
     HypothesisRecord,
     run_two_phase_sieve,
@@ -35,13 +36,13 @@ def _run_verifier(rel_path: str) -> dict[str, object]:
         text=True,
         check=True,
     )
-    out = proc.stdout.strip()
-    digest = hashlib.sha256(out.encode("utf-8")).hexdigest()
+    canonical_out = mask_volatile_timings(proc.stdout.strip())
+    digest = hashlib.sha256(canonical_out.encode("utf-8")).hexdigest()
     return {
         "script": rel_path,
         "returncode": proc.returncode,
         "stdout_sha256": digest,
-        "stdout_lines": len(out.splitlines()),
+        "stdout_lines": len(canonical_out.splitlines()),
     }
 
 
