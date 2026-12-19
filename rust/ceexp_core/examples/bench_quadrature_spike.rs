@@ -4,23 +4,28 @@
 //! outward-rounded ball arithmetic on `[0, 1]` transformed via
 //! `x(t) = 1/2 + 1/2 * tanh((pi/2) * sinh(t))`, `w(t) = (pi/4) * cosh(t) / cosh^2((pi/2) * sinh(t))`.
 //!
+//! Includes:
+//! - Cutoff scaling (`T = 3.0` vs `T = 4.0` at 256 bits) to isolate tail truncation from step size.
+//! - Deterministic multi-threaded chunk evaluation (`std::thread::scope`) preserving exact
+//!   left-to-right index reduction order so 1-thread and N-thread runs return bit-identical `Ball`s.
+//! - Certified continuous tail integrals outside `[a, 1 - a]` where `a = 1 / (1 + exp(pi * sinh(T)))`.
+//!
 //! Run with:
 //!   cargo run --release -p ceexp_core --example bench_quadrature_spike
 
 use std::time::Instant;
 
 use ceexp_core::KernelError;
-use ceexp_core::ball::Ball;
+use ceexp_core::ball::{Ball, Mag};
 use ceexp_core::bigint::Int;
 use ceexp_core::exact_interval::Rational;
 
-/// Compute `(tanh(u), sech^2(u))` rigorously on `Ball` using `exp(2u)`.
+/// Compute `(tanh(u), sech^2(u))` rigorously on `Ball` using `exp(-2|u|)`.
 fn tanh_sech2(u: &Ball, prec: u64) -> Result<(Ball, Ball), KernelError> {
     let one = Ball::from_int(Int::ONE);
     let two = Ball::from_int(Int::from(2u64));
     let four = Ball::from_int(Int::from(4u64));
     let two_u = u.mul(&two, prec)?;
-    // Use e^(-2|u|) to avoid overflow when |u| is large.
     if u.mid.is_negative() {
         let e2u = two_u.exp(prec)?;
         let num = e2u.sub(&one, prec)?;
@@ -38,13 +43,47 @@ fn tanh_sech2(u: &Ball, prec: u64) -> Result<(Ball, Ball), KernelError> {
     }
 }
 
-/// Evaluate `h * sum_{k=-N}^{N} f(x(k*h)) * w(k*h)` on `[0, 1]` using `Ball`.
-fn tanh_sinh_ball<F>(
+/// Evaluate a single tanh-sinh node contribution `f(x(k*h)) * w(k*h)`.
+fn eval_node<F>(
+    f: &F,
+    k: i64,
+    h: &Ball,
+    pi_half: &Ball,
+    pi_quarter: &Ball,
+    work_prec: u64,
+) -> Result<Ball, KernelError>
+where
+    F: Fn(&Ball, u64) -> Result<Ball, KernelError> + Sync,
+{
+    let half = Ball::from_dyadic(Int::ONE, -1);
+    let t = h.mul(&Ball::from_int(Int::from(k)), work_prec)?;
+    let et = t.exp(work_prec)?;
+    let emt = t.neg().exp(work_prec)?;
+    let sinh_t = et.sub(&emt, work_prec)?.mul(&half, work_prec)?;
+    let cosh_t = et.add(&emt, work_prec)?.mul(&half, work_prec)?;
+
+    let u = pi_half.mul(&sinh_t, work_prec)?;
+    let (th, sech2) = tanh_sech2(&u, work_prec)?;
+    let x = Ball::from_int(Int::ONE)
+        .add(&th, work_prec)?
+        .mul(&half, work_prec)?;
+    let w = pi_quarter.mul(&cosh_t, work_prec)?.mul(&sech2, work_prec)?;
+    let fx = f(&x, work_prec)?;
+    fx.mul(&w, work_prec)
+}
+
+/// Evaluate `h * sum_{k=-N}^{N} f(x(k*h)) * w(k*h)` deterministically using `threads` workers.
+///
+/// Each worker evaluates a contiguous range of node indices independently; final accumulation
+/// runs strictly in ascending index order `-n_half..=n_half` so 1-thread and multi-thread runs
+/// produce bit-for-bit identical `Ball` outputs.
+fn tanh_sinh_ball_threads<F>(
     f: &F,
     n_half: i64,
     h_num: i64,
     h_den: i64,
     prec: u64,
+    threads: usize,
 ) -> Result<Ball, KernelError>
 where
     F: Fn(&Ball, u64) -> Result<Ball, KernelError> + Sync,
@@ -60,67 +99,204 @@ where
         work_prec,
     )?;
 
-    let mut total = Ball::from_int(Int::ZERO);
-    for k in -n_half..=n_half {
-        let t = h.mul(&Ball::from_int(Int::from(k)), work_prec)?;
-        let et = t.exp(work_prec)?;
-        let emt = t.neg().exp(work_prec)?;
-        let sinh_t = et.sub(&emt, work_prec)?.mul(&half, work_prec)?;
-        let cosh_t = et.add(&emt, work_prec)?.mul(&half, work_prec)?;
+    let nodes: Vec<i64> = (-n_half..=n_half).collect();
+    let workers = threads.clamp(1, nodes.len().max(1));
 
-        let u = pi_half.mul(&sinh_t, work_prec)?;
-        let (th, sech2) = tanh_sech2(&u, work_prec)?;
-        // x(t) = (1 + th) / 2 in (0, 1)
-        let x = Ball::from_int(Int::ONE)
-            .add(&th, work_prec)?
-            .mul(&half, work_prec)?;
-        let w = pi_quarter.mul(&cosh_t, work_prec)?.mul(&sech2, work_prec)?;
-        let fx = f(&x, work_prec)?;
-        total = total.add(&fx.mul(&w, work_prec)?, work_prec)?;
+    let terms: Vec<Ball> = if workers == 1 {
+        let mut out = Vec::with_capacity(nodes.len());
+        for &k in &nodes {
+            out.push(eval_node(f, k, &h, &pi_half, &pi_quarter, work_prec)?);
+        }
+        out
+    } else {
+        let chunk_size = nodes.len().div_ceil(workers);
+        let chunk_results: Vec<Result<Vec<Ball>, KernelError>> = std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(workers);
+            for chunk in nodes.chunks(chunk_size) {
+                let h_ref = &h;
+                let ph_ref = &pi_half;
+                let pq_ref = &pi_quarter;
+                handles.push(s.spawn(move || {
+                    let mut local = Vec::with_capacity(chunk.len());
+                    for &k in chunk {
+                        local.push(eval_node(f, k, h_ref, ph_ref, pq_ref, work_prec)?);
+                    }
+                    Ok(local)
+                }));
+            }
+            handles
+                .into_iter()
+                .map(|jh| jh.join().expect("worker panicked"))
+                .collect()
+        });
+        let mut out = Vec::with_capacity(nodes.len());
+        for part in chunk_results {
+            out.extend(part?);
+        }
+        out
+    };
+
+    let mut total = Ball::from_int(Int::ZERO);
+    for term in &terms {
+        total = total.add(term, work_prec)?;
     }
     total.mul(&h, prec)
 }
 
-fn bench_integral<F>(name: &str, f: F, exact: &Ball, n_half: i64, h_num: i64, h_den: i64, prec: u64)
-where
-    F: Fn(&Ball, u64) -> Result<Ball, KernelError> + Sync,
-{
-    let mut best_ms = f64::INFINITY;
-    let mut last_res = None;
-    for _ in 0..3 {
-        let t0 = Instant::now();
-        let res = tanh_sinh_ball(&f, n_half, h_num, h_den, prec).unwrap();
-        let dt = t0.elapsed().as_secs_f64() * 1e3;
-        if dt < best_ms {
-            best_ms = dt;
-        }
-        last_res = Some(res);
-    }
-    let res = last_res.unwrap();
-    let diff = res.sub(exact, prec).unwrap();
-    // Estimate decimal accuracy from |mid(diff)| + rad(diff).
-    let err_mag = ceexp_core::ball::Mag::from_int_abs_ceil(&diff.mid, diff.exp)
+fn decimal_digits_from_ball(b: &Ball, prec: u64) -> f64 {
+    let err_mag = Mag::from_int_abs_ceil(&b.mid, b.exp)
         .unwrap()
-        .add_ceil(diff.rad)
+        .add_ceil(b.rad)
         .unwrap();
-    let dec_digits = if err_mag.is_zero() {
+    if err_mag.is_zero() {
         (prec as f64) * std::f64::consts::LOG10_2
     } else {
         -(err_mag.exp as f64) * std::f64::consts::LOG10_2
-    };
+    }
+}
+
+/// Certified continuous tail upper bounds for `[0, a] U [1 - a, 1]` at cutoff `T = n_half * h`.
+fn print_continuous_tail_bounds(t_num: i64, t_den: i64, prec: u64) {
+    let work_prec = prec + 64;
+    let one = Ball::from_int(Int::ONE);
+    let two = Ball::from_int(Int::from(2u64));
+    let half = Ball::from_dyadic(Int::ONE, -1);
+    let pi = Ball::pi(work_prec).unwrap();
+    let t = Ball::from_rational(
+        &Rational::new(Int::from(t_num), Int::from(t_den)).unwrap(),
+        work_prec,
+    )
+    .unwrap();
+    let et = t.exp(work_prec).unwrap();
+    let emt = t.neg().exp(work_prec).unwrap();
+    let sinh_t = et
+        .sub(&emt, work_prec)
+        .unwrap()
+        .mul(&half, work_prec)
+        .unwrap();
+    // Left endpoint a = 1 / (1 + exp(pi * sinh(T))) = exp(-pi * sinh(T)) / (1 + exp(-pi * sinh(T))).
+    let pi_sinh = pi.mul(&sinh_t, work_prec).unwrap();
+    let e_neg = pi_sinh.neg().exp(work_prec).unwrap();
+    let a = e_neg
+        .div(&one.add(&e_neg, work_prec).unwrap(), work_prec)
+        .unwrap();
+    let one_minus_a = one.sub(&a, work_prec).unwrap();
+
+    // Tail(1/sqrt(x)) = int_0^a x^(-1/2) dx + int_{1-a}^1 x^(-1/2) dx = 2*sqrt(a) + 2*(1 - sqrt(1-a)).
+    let tail_inv_sqrt = two
+        .mul(&a.sqrt(work_prec).unwrap(), work_prec)
+        .unwrap()
+        .add(
+            &two.mul(
+                &one.sub(&one_minus_a.sqrt(work_prec).unwrap(), work_prec)
+                    .unwrap(),
+                work_prec,
+            )
+            .unwrap(),
+            work_prec,
+        )
+        .unwrap();
+
+    // Tail(|ln(x)|) = int_0^a (-ln x) dx + int_{1-a}^1 (-ln x) dx = a*(1 - ln a) + a + (1-a)*ln(1-a).
+    let ln_a = a.ln(work_prec).unwrap();
+    let ln_1ma = one_minus_a.ln(work_prec).unwrap();
+    let tail_abs_ln = a
+        .mul(&one.sub(&ln_a, work_prec).unwrap(), work_prec)
+        .unwrap()
+        .add(&a, work_prec)
+        .unwrap()
+        .add(&one_minus_a.mul(&ln_1ma, work_prec).unwrap(), work_prec)
+        .unwrap();
+
+    let d_a = decimal_digits_from_ball(&a, work_prec);
+    let d_sq = decimal_digits_from_ball(&tail_inv_sqrt, work_prec);
+    let d_ln = decimal_digits_from_ball(&tail_abs_ln, work_prec);
     println!(
-        "| {name:<28} | {prec:>4} | {:>4} | {best_ms:>8.2} ms | ~{dec_digits:>5.1} digits |",
-        2 * n_half + 1
+        "  T = {:.2}: -log10(a) ~ {:.1}, continuous tail(1/sqrt(x)) <= 10^-{:.1}, continuous tail(|ln(x)|) <= 10^-{:.1}",
+        (t_num as f64) / (t_den as f64),
+        d_a,
+        d_sq,
+        d_ln,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bench_integral<F>(
+    name: &str,
+    f: F,
+    exact: &Ball,
+    n_half: i64,
+    h_num: i64,
+    h_den: i64,
+    prec: u64,
+    n_threads: usize,
+) where
+    F: Fn(&Ball, u64) -> Result<Ball, KernelError> + Sync,
+{
+    let mut best_1t = f64::INFINITY;
+    let mut best_mt = f64::INFINITY;
+    let mut res_1t = None;
+    let mut res_mt = None;
+    for round in 0..3 {
+        if round % 2 == 0 {
+            let t0 = Instant::now();
+            let r1 = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
+            best_1t = best_1t.min(t0.elapsed().as_secs_f64() * 1e3);
+            let t1 = Instant::now();
+            let rm = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, n_threads).unwrap();
+            best_mt = best_mt.min(t1.elapsed().as_secs_f64() * 1e3);
+            assert_eq!(
+                r1, rm,
+                "parallel and serial Ball outputs must be bit-identical"
+            );
+            res_1t = Some(r1);
+            res_mt = Some(rm);
+        } else {
+            let t1 = Instant::now();
+            let rm = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, n_threads).unwrap();
+            best_mt = best_mt.min(t1.elapsed().as_secs_f64() * 1e3);
+            let t0 = Instant::now();
+            let r1 = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
+            best_1t = best_1t.min(t0.elapsed().as_secs_f64() * 1e3);
+            assert_eq!(
+                r1, rm,
+                "parallel and serial Ball outputs must be bit-identical"
+            );
+            res_1t = Some(r1);
+            res_mt = Some(rm);
+        }
+    }
+    let res = res_1t.unwrap();
+    assert_eq!(res, res_mt.unwrap());
+    let diff = res.sub(exact, prec).unwrap();
+    let dec_digits = decimal_digits_from_ball(&diff, prec);
+    let cutoff = (n_half * h_num) as f64 / (h_den as f64);
+    println!(
+        "| {name:<28} | {prec:>4} | {cutoff:>4.1} | {:>4} | {best_1t:>7.2} ms | {best_mt:>7.2} ms ({:>4.2}x) | ~{dec_digits:>5.1} digits |",
+        2 * n_half + 1,
+        best_1t / best_mt,
     );
 }
 
 fn main() {
-    println!("| Integral on [0, 1]           | Bits | Nodes| Best-of-3   | Error bound   |");
-    println!("| :---                         | ---: | ---: | ---:        | ---:          |");
+    let n_threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+    println!(
+        "Deterministic tanh-sinh Ball spike (1 thread vs {n_threads} threads, bit-identical reduction):"
+    );
+    println!(
+        "| Integral on [0, 1]           | Bits |    T | Nodes|   1-thread | {n_threads}-thread (speedup) | Observed diff |"
+    );
+    println!(
+        "| :---                         | ---: | ---: | ---: | ---:       | ---:               | ---:          |"
+    );
 
-    for &(prec, n_half, h_num, h_den) in
-        &[(128u64, 24i64, 1i64, 8i64), (256u64, 48i64, 1i64, 16i64)]
-    {
+    for &(prec, n_half, h_num, h_den) in &[
+        (128u64, 24i64, 1i64, 8i64),  // T = 3.0, 49 nodes
+        (256u64, 48i64, 1i64, 16i64), // T = 3.0, 97 nodes (demonstrates tail saturation)
+        (256u64, 64i64, 1i64, 16i64), // T = 4.0, 129 nodes (breaks tail saturation)
+    ] {
         let pi = Ball::pi(prec + 32).unwrap();
         let e_minus_1 = Ball::e(prec + 32)
             .unwrap()
@@ -140,6 +316,7 @@ fn main() {
             h_num,
             h_den,
             prec,
+            n_threads,
         );
         bench_integral(
             "exp(x) = e - 1",
@@ -149,6 +326,7 @@ fn main() {
             h_num,
             h_den,
             prec,
+            n_threads,
         );
         bench_integral(
             "1 / sqrt(x) = 2 (sing.)",
@@ -158,6 +336,7 @@ fn main() {
             h_num,
             h_den,
             prec,
+            n_threads,
         );
         bench_integral(
             "ln(x) = -1 (log sing.)",
@@ -167,6 +346,13 @@ fn main() {
             h_num,
             h_den,
             prec,
+            n_threads,
         );
     }
+
+    println!(
+        "\nCertified continuous tail integrals outside [a, 1 - a], a = 1 / (1 + exp(pi * sinh(T))):"
+    );
+    print_continuous_tail_bounds(3, 1, 256);
+    print_continuous_tail_bounds(4, 1, 256);
 }
