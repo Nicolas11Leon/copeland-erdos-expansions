@@ -38,7 +38,9 @@ All multi-byte lengths are big-endian unsigned integers:
      (within $0.05\text{ bits/term}$ of the Shannon limit $2.95\text{ bits/term}$).
 2. **`elias_gamma_cf`** (default for `continued_fraction` when $a_k \ge 1$ for $k \ge 1$):
    - Encodes $a_0$ via ZigZag($a_0$) $+ 1$ in Elias-$\gamma$, and each $a_k \ge 1$ ($k \ge 1$) directly in Elias-$\gamma(a_k)$.
-   - Expected rate under Gauss–Kuzmin: $\approx 3.63\text{ bits/term}$.
+   - Exact theoretical expected rate under Gauss–Kuzmin ($\Pr(A \ge m) = \log_2(1 + 1/m)$):
+     $$\mathbb{E}[\ell_\gamma(A)] = 1 + 2\sum_{k=1}^{\infty} \log_2(1 + 2^{-k}) \approx 3.5070480758\text{ bits/term}$$
+     (matching observed `3.508 bits/term` on Copeland–Erdős).
 3. **`varlen_zigzag`** (default for `engel`, `pierce`, `greedy_egyptian`, and arbitrary custom expansions with negative or super-exponentially growing terms):
    - Maps each integer $t \in \mathbb{Z}$ to $z = 2t$ ($t \ge 0$) or $z = -2t - 1$ ($t < 0$).
    - Tag byte: `0..=239` stores $z$ inline in 1 byte; `240..=254` stores $n = \text{tag} - 239 \in [1, 15]$ little-endian bytes of $z$; `255` stores an unsigned LEB128 byte length $n$ followed by $n$ little-endian bytes of $z$.
@@ -46,11 +48,11 @@ All multi-byte lengths are big-endian unsigned integers:
 ### Integrity & Reference Implementation
 
 - `terms_sha256` and `interval_sha256` are **identical** to JSON `schema_version = 2`.
-- Decoding verifies magic, header fields, exact `term_count`, trailing padding bits (must be zero), and `terms_sha256`. Any single-bit corruption raises `ValueError`.
+- Decoding verifies magic, header fields, exact `term_count`, trailing padding bits (must be zero), `terms_sha256` (covering all decoded terms), and `interval_sha256` (covering `algorithm`, `base`, `lo_num`, `hi_num`, `den`, `max_terms`, `guard`, and `guarantee_level`). Provenance metadata (`ceexp_version`, `engine`) is informative and not MAC-protected.
 - The canonical encoder/decoder lives in pure Python `stdlib` (`src/ceexp/certificate.py`, ~80 lines with zero external dependencies) and has a matching `#![forbid(unsafe_code)]` Rust codec module in `rust/ceexp_core/src/codec.rs` (`wasm32`-clean, zero external dependencies).
 
 ## Consequences
 
-- **Compression:** **6×–8×** smaller than compact JSON and **15×–25×** smaller than indented JSON on typical Lüroth (~3.0 bits/term) and CF (~3.6 bits/term) certificates.
+- **Body compression (terms payload only):** ~**2.90–3.00 bits/term** on Lüroth and ~**3.51 bits/term** on CF; asymptotic body ratio vs. compact JSON (`separators=(",", ":")`) is **5.66×** (Lüroth) and **4.91×** (CF), and **~11.8×–14.1×** vs. 2-space indented term lists (**~6×–8×** vs. Python default `json.dumps` with spaces). Note that full-container compression is bounded by the uncompressed interval header (`lo_num`, `hi_num`, `den`, `digits`), which dominates on high-precision certificates.
 - **Compatibility:** JSON `schema_version = 2` is untouched; `from_ceexp(to_ceexp(cert)) == cert` holds identically (with `schema_version` preserved as stored in the object, and `terms_sha256` bit-for-bit identical).
 - **Extensibility:** The JSON header reserves the optional `checkpoints` object for Merkle-tree block verification in B3.2 (#357).
