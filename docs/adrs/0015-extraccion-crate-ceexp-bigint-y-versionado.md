@@ -24,11 +24,11 @@ Publishing the standalone big-integer engine to `crates.io` requires defining a 
    - `ceexp-bigint` follows independent SemVer on `crates.io` (starting at `0.1.0`), allowing Rust consumers to depend on it without coupling to Python wheel releases.
    - `ceexp` and `ceexp-core` continue to share an identical release version on PyPI (e.g., `4.1.0`, ADR-0010), verified by CI.
 4. **Phased migration without merge conflicts:**
-   - This PR introduces `ADR-0015`, updates `AGENTS.md §2.1`, and scaffolds the publishable `rust/ceexp_bigint` crate verified with `cargo publish --dry-run`.
-   - Moving the full `bigint/*` implementation from `ceexp_core` into `ceexp-bigint` and bumping `ceexp` / `ceexp-core` to `4.1.0` happens as the final integration commit on `qa` once all `v4.1.0` feature PRs (`B1.1`–`B5.2`) are merged.
+   - **Phase 1 (this PR):** introduces `ADR-0015` and updates `AGENTS.md §2.1` to establish the first-party crate and versioning policy without duplicating `bigint` code or touching `rust/Cargo.toml`.
+   - **Phase 2 (final integration PR on `qa` after `#375`–`#392` merge):** moves the existing `ceexp_core::bigint` implementation (preserving all unit tests, properties, and `ceexp_asm` parity) into `rust/ceexp_bigint`, verifies `cargo publish --dry-run`, flips `ADR-0015` to `Accepted`, and bumps `ceexp` / `ceexp-core` to `4.1.0`.
 
-## Consequences
+## Required Verification Criteria for Phase 2
 
-- External Rust projects can depend on `ceexp-bigint` with `MIT OR Apache-2.0` licensing, `#![forbid(unsafe_code)]` core safety, `wasm32` support, and zero external dependencies.
-- `ceexp` retains 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib`.
-- No merge conflicts are introduced against the open `v4.1.0` PR stack (`#375`–`#392`).
+- `ceexp-bigint` must compile with `#![forbid(unsafe_code)]`, `MIT OR Apache-2.0` licensing, zero external dependencies, and zero warnings on `wasm32-unknown-unknown`.
+- `ceexp` must preserve 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib` after consuming `ceexp-bigint` from `ceexp_core`.
+- `cargo publish --dry-run -p ceexp-bigint` and reproducible multi-platform wheels (`scripts/check_reproducible.py`) must pass before any publication to `crates.io` or PyPI.
