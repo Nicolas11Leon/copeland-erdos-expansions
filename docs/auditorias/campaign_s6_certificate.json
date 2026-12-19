@@ -1,0 +1,71 @@
+{
+  "campaign": "v4.1-B5.1-section-6",
+  "ceexp_version": "4.0.0",
+  "sieve_sha256": "632de9e568ec2c90e93817c6405fad647e73924529d5d5c2db2f2d9db126bfa8",
+  "verdicts": [
+    {
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "g_b(p^2)=0 iff p is base-b Wieferich for prime p > b (Paper 19 Thm 2.1)",
+      "discovery_p": 0.0,
+      "holdout_p": 0.0,
+      "hypothesis_id": "P19-THM-WIEFERICH",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true
+    },
+    {
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes (Paper 19 Cor 2.3)",
+      "discovery_p": 0.0,
+      "holdout_p": 0.0,
+      "hypothesis_id": "P19-COR-COPRIME-ORD",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true
+    },
+    {
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental (Paper 21 Thm 2.2)",
+      "discovery_p": 0.0,
+      "holdout_p": 0.0,
+      "hypothesis_id": "P21-THM-LIOUVILLE",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true
+    },
+    {
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers (Paper 21 Thm 3.1)",
+      "discovery_p": 0.0,
+      "holdout_p": 0.0,
+      "hypothesis_id": "P21-THM-MOBIUS-EXACT",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true
+    },
+    {
+      "bh_q_value": 0.8287886857001052,
+      "classification": "STATISTICAL_NOISE",
+      "description": "Disjoint holdout check on odd prime mod-4 excess (expected noise on disjoint tail)",
+      "discovery_p": 0.8287886857001052,
+      "holdout_p": 0.811807228003433,
+      "hypothesis_id": "S6-STAT-MOD4-HOLDOUT",
+      "passed_phase1_fdr": false,
+      "passed_phase2_bonferroni": false
+    }
+  ],
+  "verifiers": [
+    {
+      "returncode": 0,
+      "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
+      "stdout_lines": 12,
+      "stdout_sha256": "766c19e1bdaa8d1f277c8279617c13eb5e1f73e0cb5540fbcd1d4694d9651271"
+    },
+    {
+      "returncode": 0,
+      "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
+      "stdout_lines": 10,
+      "stdout_sha256": "5befa439bb516a5bf8b35eef9e60af9ae90414ed686efcae8043f8cd70f74c89"
+    }
+  ]
+}
