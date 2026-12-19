@@ -10,8 +10,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT / "scripts") not in sys.path:
-    sys.path.insert(0, str(ROOT / "scripts"))
+SCRIPTS_DIR = ROOT / "scripts"
+if not (SCRIPTS_DIR / "consolidate_campaign_s7_s9.py").exists():
+    raise unittest.SkipTest("scripts/consolidate_campaign_s7_s9.py is not packaged in sdist")
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
