@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
@@ -39,25 +41,37 @@ class TestCampaignConsolidation(unittest.TestCase):
         # Verify Markdown report matches the exact canonical renderer byte-for-byte.
         self.assertEqual(report_path.read_text(encoding="utf-8"), c79.render_report_markdown(data))
 
-    def test_consolidate_end_to_end_timing_invariance_and_mutation_killers(self) -> None:
-        def _make_runner(elapsed_str: str):
-            def _runner(label: str, rel: str) -> dict[str, object]:
-                raw = f"{label} VERIFIED OK ({elapsed_str})\nTotal: {elapsed_str}"
-                masked = c79.mask_volatile_timings(raw)
-                return {
-                    "paper": label,
-                    "script": rel,
-                    "returncode": 0,
-                    "stdout_lines": len(masked.splitlines()),
-                    "stdout_sha256": hashlib.sha256(masked.encode("utf-8")).hexdigest(),
-                }
+    def test_consolidate_exercises_real_run_verifier_and_kills_all_mutants(self) -> None:
+        # Patch ONLY subprocess.run so production `_run_verifier` executes completely:
+        # kills switching stdout->stderr AND kills removing mask_volatile_timings().
+        def _make_fake_subprocess(elapsed_str: str, stderr_str: str, payload: str = "VERIFIED OK"):
+            def _fake_run(cmd, **_kwargs):
+                script_name = Path(cmd[1]).name
+                out = f"{script_name} {payload} ({elapsed_str})\nTotal: {elapsed_str}\n"
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout=out, stderr=stderr_str
+                )
 
-            return _runner
+            return _fake_run
 
-        with tempfile.TemporaryDirectory() as td1, tempfile.TemporaryDirectory() as td2:
-            p1, p2 = Path(td1), Path(td2)
-            c79.consolidate(out_dir=p1, runner=_make_runner("0.24 s"))
-            c79.consolidate(out_dir=p2, runner=_make_runner("0.37 s"))
+        with tempfile.TemporaryDirectory() as td1, tempfile.TemporaryDirectory() as td2, tempfile.TemporaryDirectory() as td3:
+            p1, p2, p3 = Path(td1), Path(td2), Path(td3)
+            with mock.patch.object(
+                c79.subprocess, "run", side_effect=_make_fake_subprocess("0.24 s", "stderr-run-1")
+            ):
+                a1 = c79.consolidate(out_dir=p1)
+            with mock.patch.object(
+                c79.subprocess, "run", side_effect=_make_fake_subprocess("0.37 s", "stderr-run-2")
+            ):
+                a2 = c79.consolidate(out_dir=p2)
+            with mock.patch.object(
+                c79.subprocess,
+                "run",
+                side_effect=_make_fake_subprocess("0.24 s", "stderr-run-1", payload="CHANGED"),
+            ):
+                a3 = c79.consolidate(out_dir=p3)
+
+            # Same mathematical output with different timings & stderr -> identical bytes.
             self.assertEqual(
                 (p1 / "campaign_s7_s9_certificate.json").read_bytes(),
                 (p2 / "campaign_s7_s9_certificate.json").read_bytes(),
@@ -66,36 +80,62 @@ class TestCampaignConsolidation(unittest.TestCase):
                 (p1 / "campaign_s7_s9_report.md").read_bytes(),
                 (p2 / "campaign_s7_s9_report.md").read_bytes(),
             )
+            self.assertEqual(a1["bundle_sha256"], a2["bundle_sha256"])
+            # Altered mathematical stdout MUST change the bundle SHA-256.
+            self.assertNotEqual(a1["bundle_sha256"], a3["bundle_sha256"])
 
             # 1. Kills omitting the 4th verifier inside consolidate().
-            with self.assertRaises(RuntimeError):
-                c79.consolidate(out_dir=p1, runner=_make_runner("0.24 s"), papers=c79.PAPERS_18_21[:3])
+            with mock.patch.object(
+                c79.subprocess, "run", side_effect=_make_fake_subprocess("0.24 s", "")
+            ):
+                with self.assertRaises(RuntimeError):
+                    c79.consolidate(out_dir=p1, papers=c79.PAPERS_18_21[:3])
 
-            # 2. Kills repeating Paper 18 four times instead of running all 4 unique papers.
-            dup_papers = (c79.PAPERS_18_21[0],) * 4
-            with self.assertRaises(RuntimeError):
-                c79.consolidate(out_dir=p1, runner=_make_runner("0.24 s"), papers=dup_papers)
+                # 2. Kills repeating Paper 18 four times instead of running all 4 unique papers.
+                with self.assertRaises(RuntimeError):
+                    c79.consolidate(out_dir=p1, papers=(c79.PAPERS_18_21[0],) * 4)
 
-            # 3. Kills empty stdout (e.g. accidentally reading empty stderr instead of stdout).
-            def _empty_runner(label: str, rel: str) -> dict[str, object]:
+                # 3. Kills missing OEIS draft file on disk & duplicate draft entries.
+                with self.assertRaises(FileNotFoundError):
+                    c79.consolidate(out_dir=p1, root_dir=p1)
+                with self.assertRaises(RuntimeError):
+                    c79.consolidate(out_dir=p1, drafts=c79.OEIS_DRAFTS + (c79.OEIS_DRAFTS[0],))
+
+            # 4. Kills empty stdout from subprocess.
+            with mock.patch.object(
+                c79.subprocess,
+                "run",
+                side_effect=lambda cmd, **_kw: subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout="", stderr="non-empty stderr"
+                ),
+            ):
+                with self.assertRaises(RuntimeError):
+                    c79.consolidate(out_dir=p1)
+
+            # 5. Kills accepting non-zero returncode (e.g. 7) or non-hex 64-char sha256 ("z"*64).
+            def _bad_rc_runner(label: str, rel: str) -> dict[str, object]:
+                return {
+                    "paper": label,
+                    "script": rel,
+                    "returncode": 7,
+                    "stdout_lines": 1,
+                    "stdout_sha256": "a" * 64,
+                }
+
+            with self.assertRaises(RuntimeError):
+                c79.consolidate(out_dir=p1, runner=_bad_rc_runner)
+
+            def _bad_hex_runner(label: str, rel: str) -> dict[str, object]:
                 return {
                     "paper": label,
                     "script": rel,
                     "returncode": 0,
-                    "stdout_lines": 0,
-                    "stdout_sha256": hashlib.sha256(b"").hexdigest(),
+                    "stdout_lines": 1,
+                    "stdout_sha256": "z" * 64,
                 }
 
             with self.assertRaises(RuntimeError):
-                c79.consolidate(out_dir=p1, runner=_empty_runner)
-
-            # 4. Kills missing OEIS draft file on disk.
-            with self.assertRaises(FileNotFoundError):
-                c79.consolidate(
-                    out_dir=p1,
-                    runner=_make_runner("0.24 s"),
-                    root_dir=p1,  # empty temp dir lacks docs/oeis/*.md
-                )
+                c79.consolidate(out_dir=p1, runner=_bad_hex_runner)
 
     def test_pierce_copeland_erdos_3000_digits_matches_exact_prefix(self) -> None:
         # Reproducible fast verification of Pierce expansion prefix (123 certified terms at 3,000 digits).

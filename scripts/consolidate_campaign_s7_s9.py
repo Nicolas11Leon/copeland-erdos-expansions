@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -74,6 +75,9 @@ def _run_verifier(label: str, rel_path: str) -> dict[str, object]:
     }
 
 
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
 def _validate_manifest(
     results: list[dict[str, object]],
     draft_paths: tuple[str, ...],
@@ -90,15 +94,18 @@ def _validate_manifest(
             f"got {seen_pairs}"
         )
     for r in results:
+        rc = r.get("returncode")
+        if type(rc) is not int or rc != 0:
+            raise RuntimeError(f"verifier {r.get('script')} failed with returncode={rc!r}")
         lines = r.get("stdout_lines", 0)
-        if not isinstance(lines, int) or isinstance(lines, bool) or lines <= 0:
+        if type(lines) is not int or lines <= 0:
             raise RuntimeError(f"verifier {r.get('script')} produced empty stdout")
         sha = r.get("stdout_sha256", "")
-        if not isinstance(sha, str) or len(sha) != 64:
-            raise RuntimeError(f"verifier {r.get('script')} missing valid SHA-256 digest")
-    if set(draft_paths) != set(OEIS_DRAFTS):
+        if type(sha) is not str or not _SHA256_HEX_RE.fullmatch(sha):
+            raise RuntimeError(f"verifier {r.get('script')} missing valid 64-hex SHA-256 digest")
+    if len(draft_paths) != len(OEIS_DRAFTS) or set(draft_paths) != set(OEIS_DRAFTS):
         raise RuntimeError(
-            f"draft_paths mismatch: expected {sorted(OEIS_DRAFTS)}, got {sorted(draft_paths)}"
+            f"draft_paths mismatch: expected {sorted(OEIS_DRAFTS)}, got {list(draft_paths)}"
         )
     for rel in draft_paths:
         if not (root_dir / rel).is_file():
