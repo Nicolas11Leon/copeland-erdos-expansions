@@ -23,6 +23,7 @@
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
+use ceexp_core::ball::{Ball, Mag};
 use ceexp_core::bigint::raw::Integer;
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self as bi, BinInterval};
@@ -3967,5 +3968,138 @@ fn radix_conversions_match_cpython() {
             .collect();
         let x = Integer::from_decimal_digits(&text).unwrap();
         assert_eq!(fingerprint(&x), want, "{d} digits");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Outward-rounded Ball arithmetic properties (B4.1, #359)
+// ---------------------------------------------------------------------------
+
+fn ball_encloses_rational(b: &Ball, r: &Rational) -> bool {
+    let iv = b.to_exact_interval().expect("exact interval");
+    iv.lo() <= r && r <= iv.hi()
+}
+
+fn arb_ball() -> impl Strategy<Value = Ball> {
+    (
+        any::<i64>().prop_map(|v| v >> 12),
+        -40i64..=40i64,
+        0u32..=(1u32 << 20),
+        -40i64..=20i64,
+    )
+        .prop_map(|(mid_i, exp, rad_raw, rad_exp)| {
+            let rad = if rad_raw == 0 {
+                Mag::ZERO
+            } else {
+                Mag::from_int_abs_ceil(&Int::from(u64::from(rad_raw)), rad_exp).expect("finite mag")
+            };
+            Ball {
+                mid: Int::from(mid_i),
+                exp,
+                rad,
+            }
+        })
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn ball_binary_ops_enclose_rational_endpoints(
+        b1 in arb_ball(),
+        b2 in arb_ball(),
+        prec in prop_oneof![Just(16u64), Just(64u64), Just(128u64)],
+        power in 0u64..=5u64,
+    ) {
+        let iv1 = b1.to_exact_interval().unwrap();
+        let iv2 = b2.to_exact_interval().unwrap();
+        let pts1 = [iv1.lo(), iv1.hi()];
+        let pts2 = [iv2.lo(), iv2.hi()];
+
+        let sum = b1.add(&b2, prec).unwrap();
+        let diff = b1.sub(&b2, prec).unwrap();
+        let prod = b1.mul(&b2, prec).unwrap();
+        let sq = b1.sqr(prec).unwrap();
+        let pw = b1.pow_u64(power, prec).unwrap();
+
+        for x in &pts1 {
+            prop_assert!(ball_encloses_rational(&sq, &x.mul(x).unwrap()));
+            let mut exact_p = Rational::from_int(Int::ONE);
+            for _ in 0..power {
+                exact_p = exact_p.mul(x).unwrap();
+            }
+            prop_assert!(ball_encloses_rational(&pw, &exact_p));
+            for y in &pts2 {
+                prop_assert!(ball_encloses_rational(&sum, &x.add(y).unwrap()));
+                prop_assert!(ball_encloses_rational(&diff, &x.sub(y).unwrap()));
+                prop_assert!(ball_encloses_rational(&prod, &x.mul(y).unwrap()));
+            }
+        }
+
+        // Division: must reject iff 0 in iv2; otherwise must enclose all 4 corner quotients.
+        let b2_has_zero = !iv2.lo().numer().is_positive() && !iv2.hi().numer().is_negative();
+        match b1.div(&b2, prec) {
+            Err(KernelError::DivisionByZero(_)) => prop_assert!(b2_has_zero),
+            Ok(q) => {
+                prop_assert!(!b2_has_zero);
+                for x in &pts1 {
+                    for y in &pts2 {
+                        prop_assert!(ball_encloses_rational(&q, &x.div(y).unwrap()));
+                    }
+                }
+            }
+            Err(other) => prop_assert!(false, "unexpected error in Ball::div: {other:?}"),
+        }
+
+        // Square root: must reject iff iv1.lo() <= 0; otherwise square of endpoints brackets iv1.
+        let b1_strictly_pos = iv1.lo().numer().is_positive();
+        match b1.sqrt(prec) {
+            Err(KernelError::InvalidArgument(_)) => prop_assert!(!b1_strictly_pos),
+            Ok(s) => {
+                prop_assert!(b1_strictly_pos);
+                let s_iv = s.to_exact_interval().unwrap();
+                prop_assert!(!s_iv.hi().numer().is_negative());
+                if s_iv.lo().numer().is_positive() {
+                    prop_assert!(s_iv.lo().mul(s_iv.lo()).unwrap() <= *iv1.lo());
+                }
+                prop_assert!(s_iv.hi().mul(s_iv.hi()).unwrap() >= *iv1.hi());
+            }
+            Err(other) => prop_assert!(false, "unexpected error in Ball::sqrt: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ball_near_zero_family_div_and_sqrt_enclose_both_endpoints(
+        j in 1u64..=320u64,
+        prec in prop_oneof![Just(16u64), Just(96u64), Just(256u64)],
+        negate in any::<bool>(),
+    ) {
+        let base = Ball {
+            mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+            exp: -(j as i64),
+            rad: Mag::ONE,
+        };
+        let b = if negate { base.neg() } else { base };
+        let iv = b.to_exact_interval().unwrap();
+        let one = Ball::from_int(Int::ONE);
+        let one_r = Rational::from_int(Int::ONE);
+
+        let inv = one.div(&b, prec).unwrap();
+        prop_assert!(ball_encloses_rational(&inv, &one_r.div(iv.lo()).unwrap()));
+        prop_assert!(ball_encloses_rational(&inv, &one_r.div(iv.hi()).unwrap()));
+
+        if !negate {
+            let s = b.sqrt(prec).unwrap();
+            let s_iv = s.to_exact_interval().unwrap();
+            if s_iv.lo().numer().is_positive() {
+                prop_assert!(s_iv.lo().mul(s_iv.lo()).unwrap() <= *iv.lo());
+            }
+            prop_assert!(s_iv.hi().mul(s_iv.hi()).unwrap() >= *iv.hi());
+            // Tightness: upper bound of sqrt([2^-j, 2 + 2^-j]) stays below 2.5 for all j >= 1.
+            let bound = Rational::new(Int::from(5i64), Int::from(2i64)).unwrap();
+            prop_assert!(s_iv.hi() < &bound);
+        } else {
+            prop_assert!(matches!(b.sqrt(prec), Err(KernelError::InvalidArgument(_))));
+        }
     }
 }
