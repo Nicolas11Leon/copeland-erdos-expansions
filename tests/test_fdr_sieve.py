@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
+if not (SCRIPTS_DIR / "fdr_sieve.py").exists():
+    raise unittest.SkipTest("scripts/fdr_sieve.py is not packaged in sdist")
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
