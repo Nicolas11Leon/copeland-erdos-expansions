@@ -14,6 +14,7 @@ import functools
 import hashlib
 import json
 import math
+import struct
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -47,6 +48,13 @@ from .expansions import (
 )
 
 SCHEMA_VERSION = 2
+BINARY_SCHEMA_VERSION = 3
+CEEXP_MAGIC = b"CEEXP\x00\x03\n"
+CEEXP_CODECS: tuple[str, ...] = (
+    "elias_gamma_luroth",
+    "elias_gamma_cf",
+    "varlen_zigzag",
+)
 
 GUARANTEE_BUILTIN = "builtin_interval_cylinder"
 GUARANTEE_CUSTOM_CERTIFIER = "custom_interval_certifier"
@@ -546,6 +554,789 @@ class ExpansionCertificate:
         if not isinstance(data, dict):
             raise ValueError("certificate JSON root must be an object")
         return cls.from_dict(data)
+
+    def to_ceexp(self, *, codec: str | None = None, block_size: int | None = None) -> bytes:
+        """Serialize the certificate into the binary entropic ``.ceexp`` v3 container (ADR-0014)."""
+        return to_ceexp(self, codec=codec, block_size=block_size)
+
+    @classmethod
+    def from_ceexp(cls, payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
+        """Deserialize and integrity-check a ``.ceexp`` v3 binary container (ADR-0014)."""
+        return from_ceexp(payload)
+
+
+def _zigzag_encode(t: int) -> int:
+    return (t << 1) if t >= 0 else ((-t) << 1) - 1
+
+
+def _zigzag_decode(z: int) -> int:
+    return -((z + 1) >> 1) if (z & 1) else (z >> 1)
+
+
+def _select_ceexp_codec(algorithm: str, terms: Sequence[int]) -> str:
+    canonical = _ALGORITHM_ALIASES.get(algorithm, algorithm)
+    if canonical == "luroth" and all(t >= 2 for t in terms):
+        return "elias_gamma_luroth"
+    if canonical == "continued_fraction" and all(t >= 1 for t in terms[1:]):
+        return "elias_gamma_cf"
+    return "varlen_zigzag"
+
+
+def _encode_elias_gamma_stream(values: Sequence[int]) -> bytes:
+    """Encode strictly positive integers with universal Elias-gamma (MSB-first, zero-padded)."""
+    out = bytearray()
+    acc = 0
+    nbits = 0
+    for v in values:
+        if v <= 0:
+            raise ValueError(f"Elias-gamma requires strictly positive integers, got {v!r}")
+        bit_len = v.bit_length()
+        code_len = (bit_len << 1) - 1
+        acc = (acc << code_len) | v
+        nbits += code_len
+        if nbits >= 64:
+            full_bytes = nbits >> 3
+            shift = nbits & 7
+            out.extend((acc >> shift).to_bytes(full_bytes, "big"))
+            acc &= (1 << shift) - 1
+            nbits = shift
+    if nbits > 0:
+        full_bytes = (nbits + 7) >> 3
+        pad = (full_bytes << 3) - nbits
+        out.extend((acc << pad).to_bytes(full_bytes, "big"))
+    return bytes(out)
+
+
+@functools.lru_cache(maxsize=1)
+def _elias_gamma_table12() -> tuple[tuple[int, tuple[int, ...]], ...]:
+    """Build 4,096-entry 12-bit prefix table for fast pure-stdlib Elias-gamma decoding."""
+    table: list[tuple[int, tuple[int, ...]]] = []
+    for v in range(4096):
+        bits = f"{v:012b}"
+        i = 0
+        vals: list[int] = []
+        while i < 12:
+            k = bits.find("1", i)
+            if k < 0:
+                break
+            end = 2 * k - i + 1
+            if end > 12:
+                break
+            vals.append(int(bits[k:end], 2))
+            i = end
+        table.append((i, tuple(vals)))
+    return tuple(table)
+
+
+def _decode_elias_gamma_stream_reference(body: bytes | memoryview, count: int) -> list[int]:
+    """Bit-by-bit reference Elias-gamma decoder (retained for differential testing)."""
+    out: list[int] = []
+    nbytes = len(body)
+    byte_idx = 0
+    bit_idx = 0
+
+    def _read_bit() -> int:
+        nonlocal byte_idx, bit_idx
+        if byte_idx >= nbytes:
+            raise ValueError("truncated .ceexp bitstream")
+        bit = (body[byte_idx] >> (7 - bit_idx)) & 1
+        bit_idx += 1
+        if bit_idx == 8:
+            bit_idx = 0
+            byte_idx += 1
+        return bit
+
+    for _ in range(count):
+        zeros = 0
+        while _read_bit() == 0:
+            zeros += 1
+        val = 1
+        for _ in range(zeros):
+            val = (val << 1) | _read_bit()
+        out.append(val)
+
+    if bit_idx != 0:
+        while bit_idx != 0:
+            if _read_bit() != 0:
+                raise ValueError("non-zero trailing padding bits in .ceexp bitstream")
+    if byte_idx != nbytes:
+        raise ValueError("trailing unconsumed bytes in .ceexp bitstream")
+    return out
+
+
+def _decode_elias_gamma_stream(body: bytes | memoryview, count: int) -> list[int]:
+    """Decode ``count`` strictly positive integers from an MSB-first Elias-gamma bitstream.
+
+    Uses a 4,096-entry 12-bit prefix lookup table (pure ``stdlib``) with an exact fallback
+    for long codes (>12 bits) and stream tail, preserving exact error checks for truncation,
+    non-zero trailing padding bits, and unconsumed bytes.
+    """
+    raw = bytes(body)
+    n_bits = len(raw) * 8
+    padded = raw + b"\x00\x00"
+    table = _elias_gamma_table12()
+    out: list[int] = []
+    p = 0
+    while len(out) < count:
+        if n_bits - p >= 12:
+            i = p >> 3
+            w = ((padded[i] << 16 | padded[i + 1] << 8 | padded[i + 2]) >> (12 - (p & 7))) & 4095
+            used, values = table[w]
+            if used and len(out) + len(values) <= count:
+                out.extend(values)
+                p += used
+                continue
+        q = p
+        while p < n_bits and ((padded[p >> 3] >> (7 - (p & 7))) & 1) == 0:
+            p += 1
+        if p >= n_bits:
+            raise ValueError("truncated .ceexp bitstream")
+        end = 2 * p - q + 1
+        if end > n_bits:
+            raise ValueError("truncated .ceexp bitstream")
+        word = int.from_bytes(padded[p >> 3 : (end + 7) >> 3], "big") >> (-end & 7)
+        out.append(word & ((1 << (end - p)) - 1))
+        p = end
+
+    if p & 7:
+        rem = 8 - (p & 7)
+        if padded[p >> 3] & ((1 << rem) - 1):
+            raise ValueError("non-zero trailing padding bits in .ceexp bitstream")
+        p += rem
+    if p != n_bits:
+        raise ValueError("trailing unconsumed bytes in .ceexp bitstream")
+    return out
+
+
+def _encode_varlen_zigzag(terms: Sequence[int]) -> bytes:
+    """Encode arbitrary signed integers with byte-aligned variable-length ZigZag."""
+    out = bytearray()
+    for t in terms:
+        z = _zigzag_encode(t)
+        if z < 240:
+            out.append(z)
+            continue
+        raw = z.to_bytes((z.bit_length() + 7) >> 3, "little")
+        n = len(raw)
+        if n <= 15:
+            out.append(239 + n)
+        else:
+            out.append(255)
+            rem = n
+            while True:
+                b = rem & 0x7F
+                rem >>= 7
+                if rem:
+                    out.append(b | 0x80)
+                else:
+                    out.append(b)
+                    break
+        out.extend(raw)
+    return bytes(out)
+
+
+def _decode_varlen_zigzag(body: bytes | memoryview, count: int) -> list[int]:
+    """Decode ``count`` arbitrary signed integers from a ``varlen_zigzag`` payload."""
+    out: list[int] = []
+    pos = 0
+    nbytes = len(body)
+    for _ in range(count):
+        if pos >= nbytes:
+            raise ValueError("truncated varlen_zigzag payload")
+        tag = body[pos]
+        pos += 1
+        if tag < 240:
+            z = tag
+        else:
+            if tag < 255:
+                length = tag - 239
+            else:
+                length = 0
+                shift = 0
+                while True:
+                    if pos >= nbytes:
+                        raise ValueError("truncated LEB128 length in varlen_zigzag payload")
+                    b = body[pos]
+                    pos += 1
+                    length |= (b & 0x7F) << shift
+                    if (b & 0x80) == 0:
+                        break
+                    shift += 7
+            if pos + length > nbytes:
+                raise ValueError("truncated integer payload in varlen_zigzag body")
+            z = int.from_bytes(body[pos : pos + length], "little")
+            pos += length
+        out.append(_zigzag_decode(z))
+    if pos != nbytes:
+        raise ValueError("trailing unconsumed bytes in varlen_zigzag payload")
+    return out
+
+
+def _encode_ceexp_terms(terms: Sequence[int], codec: str) -> bytes:
+    if codec == "elias_gamma_luroth":
+        vals: list[int] = []
+        for t in terms:
+            if t < 2:
+                raise ValueError(f"elias_gamma_luroth requires all terms >= 2, got {t!r}")
+            vals.append(t - 1)
+        return _encode_elias_gamma_stream(vals)
+    if codec == "elias_gamma_cf":
+        vals = []
+        for idx, t in enumerate(terms):
+            if idx == 0:
+                vals.append(_zigzag_encode(t) + 1)
+            else:
+                if t < 1:
+                    raise ValueError(f"elias_gamma_cf requires terms[1:] >= 1, got {t!r}")
+                vals.append(t)
+        return _encode_elias_gamma_stream(vals)
+    if codec == "varlen_zigzag":
+        return _encode_varlen_zigzag(terms)
+    valid = ", ".join(CEEXP_CODECS)
+    raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
+
+
+def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> list[int]:
+    if codec == "elias_gamma_luroth":
+        return [v + 1 for v in _decode_elias_gamma_stream(body, count)]
+    if codec == "elias_gamma_cf":
+        raw = _decode_elias_gamma_stream(body, count)
+        if raw:
+            raw[0] = _zigzag_decode(raw[0] - 1)
+        return raw
+    if codec == "varlen_zigzag":
+        return _decode_varlen_zigzag(body, count)
+    valid = ", ".join(CEEXP_CODECS)
+    raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
+
+
+def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
+    _validate_decimal_digits(digits)
+    if not digits:
+        return ("0", "1", "1")
+    return (digits.lstrip("0") or "0", _increment_decimal_str(digits), "1" + "0" * len(digits))
+
+
+@dataclass(frozen=True)
+class BlockVerification:
+    """Result of random-access Merkle block verification on a checkpointed ``.ceexp`` v3 container."""
+
+    ok: bool
+    block_index: int
+    start_index: int
+    term_count: int
+    block_sha256: str
+    merkle_root_sha256: str
+    terms: tuple[int, ...] = ()
+    detail: str = ""
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+
+def _hash_block_bytes(
+    block_bytes: bytes | memoryview,
+    *,
+    start_index: int,
+    term_count: int,
+    min_term: str,
+    max_term: str,
+) -> str:
+    """Bind block payload AND its mathematical position/statistics into the leaf digest."""
+    meta = f"{start_index}:{term_count}:{min_term}:{max_term}:".encode("ascii")
+    h = hashlib.sha256(b"ceexp:block:v3:")
+    h.update(meta)
+    h.update(block_bytes)
+    return h.hexdigest()
+
+
+def _compute_merkle_root(block_hex_digests: Sequence[str]) -> str:
+    """Domain-separated binary SHA-256 Merkle root over ordered block digests (RFC 6962 style)."""
+    if not block_hex_digests:
+        return hashlib.sha256(b"ceexp:merkle:empty:v3").hexdigest()
+    level = [hashlib.sha256(b"\x00" + bytes.fromhex(d)).digest() for d in block_hex_digests]
+    while len(level) > 1:
+        next_level: list[bytes] = []
+        n = len(level)
+        for i in range(0, n, 2):
+            left = level[i]
+            right = level[i + 1] if i + 1 < n else left
+            next_level.append(hashlib.sha256(b"\x01" + left + right).digest())
+        level = next_level
+    return level[0].hex()
+
+
+def to_ceexp(
+    cert: ExpansionCertificate,
+    *,
+    codec: str | None = None,
+    block_size: int | None = None,
+) -> bytes:
+    """Serialize an ``ExpansionCertificate`` to the binary ``.ceexp`` v3 format (ADR-0014).
+
+    Uses pure-stdlib zero-dependency entropic coding (Elias-gamma for Lüroth/CF,
+    byte-aligned variable-length ZigZag for Engel/Pierce/Greedy/custom) and preserves
+    the exact ``terms_sha256`` and ``interval_sha256`` digests of JSON ``schema_version = 2``.
+
+    When ``cert.base == 10`` and ``cert.digits`` defines the canonical decimal interval
+    ``[lo_num/den, hi_num/den]``, the three redundant endpoint strings are omitted from the
+    header (``interval_encoding = "canonical_decimal_digits"``) and reconstructed identically
+    on decode before verifying ``interval_sha256``.
+
+    When ``block_size`` is a positive integer, the body is partitioned into independently
+    encoded blocks with position-bound SHA-256 digests, exact min/max statistics, and a
+    domain-separated ``merkle_root_sha256`` stored in ``header["checkpoints"]`` (B3.2, #357).
+    """
+    if block_size is not None and (
+        isinstance(block_size, bool) or not isinstance(block_size, int) or block_size <= 0
+    ):
+        raise ValueError(f"block_size must be a positive int or None, got {block_size!r}")
+
+    chosen_codec = (
+        _select_ceexp_codec(cert.algorithm, cert.terms) if codec is None else codec
+    )
+    checkpoints: dict[str, Any] | None = None
+    if block_size is None:
+        body = _encode_ceexp_terms(cert.terms, chosen_codec)
+    else:
+        body_parts = bytearray()
+        blocks_meta: list[dict[str, Any]] = []
+        block_digests: list[str] = []
+        total = len(cert.terms)
+        for start in range(0, total, block_size):
+            chunk = cert.terms[start : start + block_size]
+            encoded = _encode_ceexp_terms(chunk, chosen_codec)
+            offset = len(body_parts)
+            body_parts.extend(encoded)
+            min_str = _canonical_int_str(min(chunk))
+            max_str = _canonical_int_str(max(chunk))
+            digest = _hash_block_bytes(
+                encoded,
+                start_index=start,
+                term_count=len(chunk),
+                min_term=min_str,
+                max_term=max_str,
+            )
+            block_digests.append(digest)
+            blocks_meta.append(
+                {
+                    "offset": offset,
+                    "length": len(encoded),
+                    "start_index": start,
+                    "term_count": len(chunk),
+                    "min_term": min_str,
+                    "max_term": max_str,
+                    "sha256": digest,
+                }
+            )
+        body = bytes(body_parts)
+        checkpoints = {
+            "block_size": block_size,
+            "merkle_root_sha256": _compute_merkle_root(block_digests),
+            "blocks": blocks_meta,
+        }
+
+    canonical_decimal = False
+    if cert.base == 10 and cert.digits is not None:
+        try:
+            c_lo, c_hi, c_den = _canonical_decimal_endpoints(cert.digits)
+            canonical_decimal = (cert.lo_num, cert.hi_num, cert.den) == (c_lo, c_hi, c_den)
+        except ValueError:
+            canonical_decimal = False
+
+    header: dict[str, Any] = {
+        "schema_version": BINARY_SCHEMA_VERSION,
+        "certificate_schema_version": cert.schema_version,
+        "codec": chosen_codec,
+        "term_count": len(cert.terms),
+        "algorithm": cert.algorithm,
+        "base": cert.base,
+        "digits": cert.digits,
+        "base_digits": list(cert.base_digits) if cert.base_digits is not None else None,
+        "max_terms": cert.max_terms,
+        "guard": cert.guard,
+        "terms_sha256": cert.terms_sha256,
+        "interval_sha256": cert.interval_sha256,
+        "ceexp_version": cert.ceexp_version,
+        "engine": cert.engine,
+        "guarantee_level": cert.guarantee_level,
+    }
+    if canonical_decimal:
+        header["interval_encoding"] = "canonical_decimal_digits"
+    else:
+        header["lo_num"] = cert.lo_num
+        header["hi_num"] = cert.hi_num
+        header["den"] = cert.den
+    if checkpoints is not None:
+        header["checkpoints"] = checkpoints
+    header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return (
+        CEEXP_MAGIC
+        + struct.pack(">I", len(header_bytes))
+        + header_bytes
+        + struct.pack(">Q", len(body))
+        + body
+    )
+
+
+def _parse_ceexp_envelope(
+    payload: bytes | bytearray | memoryview,
+) -> tuple[dict[str, Any], memoryview, str, int]:
+    mv = memoryview(payload)
+    if len(mv) < 20 or bytes(mv[:8]) != CEEXP_MAGIC:
+        raise ValueError("invalid .ceexp v3 magic header")
+    (header_len,) = struct.unpack(">I", mv[8:12])
+    header_end = 12 + header_len
+    if header_end + 8 > len(mv):
+        raise ValueError("truncated .ceexp v3 header")
+    header_raw = bytes(mv[12:header_end]).decode("utf-8")
+    header = json.loads(header_raw, parse_constant=_reject_json_constant)
+    if not isinstance(header, dict):
+        raise ValueError(".ceexp v3 header must be a JSON object")
+    if header.get("schema_version") != BINARY_SCHEMA_VERSION:
+        raise ValueError(
+            f"unsupported .ceexp binary schema_version: {header.get('schema_version')!r}"
+        )
+    codec = header.get("codec")
+    if not isinstance(codec, str) or codec not in CEEXP_CODECS:
+        raise ValueError(f"unsupported .ceexp v3 codec: {codec!r}")
+    term_count = header.get("term_count")
+    if isinstance(term_count, bool) or not isinstance(term_count, int) or term_count < 0:
+        raise ValueError(f"invalid .ceexp v3 term_count: {term_count!r}")
+    (body_len,) = struct.unpack(">Q", mv[header_end : header_end + 8])
+    body_start = header_end + 8
+    body_end = body_start + body_len
+    if body_end != len(mv):
+        raise ValueError(
+            f".ceexp v3 body length mismatch: header declares {body_len} bytes, "
+            f"got {len(mv) - body_start}"
+        )
+    return header, mv[body_start:body_end], codec, term_count
+
+
+def _require_exact_nonneg_int(val: Any, field: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+        raise ValueError(f".ceexp v3 checkpoint {field} must be a non-negative int, got {val!r}")
+    return val
+
+
+def _require_exact_pos_int(val: Any, field: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or val <= 0:
+        raise ValueError(f".ceexp v3 checkpoint {field} must be a positive int, got {val!r}")
+    return val
+
+
+def _validate_checkpoints_structure(
+    checkpoints: Any,
+    body_len: int,
+    term_count: int,
+) -> tuple[int, tuple[dict[str, Any], ...], str, str, str | None]:
+    """Validate checkpoint metadata types, block_size rules, contiguity, bounds, and Merkle root.
+
+    Type errors always raise ``ValueError``. Structural / integrity mismatches return a
+    descriptive ``structure_error`` string so callers can either raise (``CeexpReader``,
+    ``from_ceexp``) or report ``BlockVerification(ok=False, detail=...)`` consistently.
+    """
+    if not isinstance(checkpoints, dict) or not isinstance(checkpoints.get("blocks"), list):
+        raise ValueError(".ceexp v3 container does not contain valid checkpoints")
+    block_size = _require_exact_pos_int(checkpoints.get("block_size"), "block_size")
+    raw_root = checkpoints.get("merkle_root_sha256")
+    if not isinstance(raw_root, str):
+        raise ValueError(".ceexp v3 checkpoint merkle_root_sha256 must be a string")
+    raw_blocks: list[Any] = checkpoints["blocks"]
+
+    validated_blocks: list[dict[str, Any]] = []
+    acc_terms = 0
+    cursor = 0
+    structure_error: str | None = None
+    n_blocks = len(raw_blocks)
+    for idx, b in enumerate(raw_blocks):
+        if not isinstance(b, dict):
+            raise ValueError(".ceexp v3 checkpoint block entry must be an object")
+        offset = _require_exact_nonneg_int(b.get("offset"), "offset")
+        length = _require_exact_nonneg_int(b.get("length"), "length")
+        start_index = _require_exact_nonneg_int(b.get("start_index"), "start_index")
+        count = _require_exact_nonneg_int(b.get("term_count"), "term_count")
+        min_term = b.get("min_term")
+        max_term = b.get("max_term")
+        sha256 = b.get("sha256")
+        if not isinstance(min_term, str) or not isinstance(max_term, str):
+            raise ValueError(".ceexp v3 checkpoint min_term/max_term must be strings")
+        if not isinstance(sha256, str):
+            raise ValueError(".ceexp v3 checkpoint sha256 must be a string")
+        if structure_error is None:
+            is_last = idx == n_blocks - 1
+            if (not is_last and count != block_size) or (
+                is_last and not (1 <= count <= block_size)
+            ):
+                structure_error = "checkpoint block_size/term_count mismatch"
+            elif start_index != acc_terms:
+                structure_error = "checkpoint block start_index contiguity mismatch"
+            elif offset != cursor or offset + length > body_len:
+                structure_error = "checkpoint block byte offset/length contiguity mismatch"
+        acc_terms += count
+        cursor += length
+        validated_blocks.append(
+            {
+                "offset": offset,
+                "length": length,
+                "start_index": start_index,
+                "term_count": count,
+                "min_term": min_term,
+                "max_term": max_term,
+                "sha256": sha256,
+            }
+        )
+
+    if structure_error is None:
+        if term_count == 0 and (n_blocks != 0 or body_len != 0):
+            structure_error = "empty checkpointed certificate must have zero blocks and body"
+        elif acc_terms != term_count or cursor != body_len:
+            structure_error = "checkpointed body length or total term_count mismatch"
+
+    recomputed_root = _compute_merkle_root([b["sha256"] for b in validated_blocks])
+    return block_size, tuple(validated_blocks), raw_root, recomputed_root, structure_error
+
+
+class CeexpReader:
+    """Reusable immutable reader for checkpointed ``.ceexp`` v3 containers (B3.2, #357).
+
+    Parses the JSON header and validates exact integer metadata types, ``block_size``
+    invariants, block contiguity, bounds, and the Merkle root once at construction time so
+    repeated random-access ``verify_block(i)`` calls decode only the target block slice.
+    """
+
+    def __init__(self, payload: bytes | bytearray | memoryview, *, _strict: bool = True) -> None:
+        self._payload = bytes(payload)
+        header, body_mv, codec, term_count = _parse_ceexp_envelope(self._payload)
+        (
+            block_size,
+            blocks,
+            declared_root,
+            recomputed_root,
+            structure_error,
+        ) = _validate_checkpoints_structure(header.get("checkpoints"), len(body_mv), term_count)
+        self._header = header
+        self._body_mv = body_mv
+        self._codec = codec
+        self._term_count = term_count
+        self._block_size = block_size
+        self._blocks = blocks
+        self._declared_root = declared_root
+        self._recomputed_root = recomputed_root
+        self._structure_error = structure_error
+
+        if _strict:
+            if self._structure_error is not None:
+                raise ValueError(f".ceexp v3 {self._structure_error}")
+            if self._recomputed_root != self._declared_root:
+                raise ValueError(".ceexp v3 Merkle root SHA-256 mismatch")
+
+    @property
+    def block_count(self) -> int:
+        return len(self._blocks)
+
+    @property
+    def merkle_root_sha256(self) -> str:
+        return self._declared_root
+
+    def verify_block(self, block_index: int) -> BlockVerification:
+        """Verify and decode a single block by index against its position-bound Merkle leaf."""
+        if (
+            isinstance(block_index, bool)
+            or not isinstance(block_index, int)
+            or not (0 <= block_index < len(self._blocks))
+        ):
+            raise IndexError(
+                f"block_index {block_index!r} out of range for {len(self._blocks)} blocks"
+            )
+
+        blk = self._blocks[block_index]
+        offset = int(blk["offset"])
+        length = int(blk["length"])
+        start_index = int(blk["start_index"])
+        count = int(blk["term_count"])
+        min_str = str(blk["min_term"])
+        max_str = str(blk["max_term"])
+        declared_blk_sha = str(blk["sha256"])
+
+        if self._structure_error is not None:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256="",
+                merkle_root_sha256=self._declared_root,
+                detail=self._structure_error,
+            )
+
+        slice_mv = self._body_mv[offset : offset + length]
+        actual_blk_sha = _hash_block_bytes(
+            slice_mv,
+            start_index=start_index,
+            term_count=count,
+            min_term=min_str,
+            max_term=max_str,
+        )
+        if actual_blk_sha != declared_blk_sha:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256=actual_blk_sha,
+                merkle_root_sha256=self._declared_root,
+                detail="block SHA-256 mismatch",
+            )
+
+        if self._recomputed_root != self._declared_root:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256=actual_blk_sha,
+                merkle_root_sha256=self._recomputed_root,
+                detail="Merkle root SHA-256 mismatch",
+            )
+
+        try:
+            decoded = _decode_ceexp_terms(slice_mv, count, self._codec)
+        except ValueError as exc:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256=actual_blk_sha,
+                merkle_root_sha256=self._recomputed_root,
+                detail=f"block decode error: {exc}",
+            )
+
+        if decoded:
+            exp_min = _parse_json_int_token(min_str)
+            exp_max = _parse_json_int_token(max_str)
+            if min(decoded) != exp_min or max(decoded) != exp_max:
+                return BlockVerification(
+                    ok=False,
+                    block_index=block_index,
+                    start_index=start_index,
+                    term_count=count,
+                    block_sha256=actual_blk_sha,
+                    merkle_root_sha256=self._recomputed_root,
+                    detail="block min_term/max_term metadata mismatch",
+                )
+
+        return BlockVerification(
+            ok=True,
+            block_index=block_index,
+            start_index=start_index,
+            term_count=count,
+            block_sha256=actual_blk_sha,
+            merkle_root_sha256=self._recomputed_root,
+            terms=tuple(decoded),
+            detail="OK",
+        )
+
+
+def verify_ceexp_block(
+    payload: bytes | bytearray | memoryview,
+    block_index: int,
+) -> BlockVerification:
+    """Verify a single block of a checkpointed ``.ceexp`` v3 container against its Merkle root.
+
+    Applies the exact same structural validation as ``CeexpReader`` and ``from_ceexp``.
+    For repeated queries against the same container, prefer ``CeexpReader(payload)`` to
+    parse the JSON header once.
+    """
+    return CeexpReader(payload, _strict=False).verify_block(block_index)
+
+
+def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
+    """Deserialize and verify integrity of a ``.ceexp`` v3 binary container (ADR-0014)."""
+    header, body_mv, codec, term_count = _parse_ceexp_envelope(payload)
+    checkpoints = header.get("checkpoints")
+    if checkpoints is None:
+        terms = _decode_ceexp_terms(body_mv, term_count, codec)
+    else:
+        (
+            _block_size,
+            blocks,
+            declared_root,
+            recomputed_root,
+            structure_error,
+        ) = _validate_checkpoints_structure(checkpoints, len(body_mv), term_count)
+        if structure_error is not None:
+            raise ValueError(f".ceexp v3 {structure_error}")
+        if recomputed_root != declared_root:
+            raise ValueError(".ceexp v3 Merkle root SHA-256 mismatch")
+        terms = []
+        for blk in blocks:
+            offset = int(blk["offset"])
+            length = int(blk["length"])
+            start_index = int(blk["start_index"])
+            count = int(blk["term_count"])
+            min_str = str(blk["min_term"])
+            max_str = str(blk["max_term"])
+            slice_mv = body_mv[offset : offset + length]
+            actual_sha = _hash_block_bytes(
+                slice_mv,
+                start_index=start_index,
+                term_count=count,
+                min_term=min_str,
+                max_term=max_str,
+            )
+            if actual_sha != str(blk["sha256"]):
+                raise ValueError(".ceexp v3 checkpoint block SHA-256 mismatch")
+            decoded_chunk = _decode_ceexp_terms(slice_mv, count, codec)
+            if decoded_chunk:
+                if min(decoded_chunk) != _parse_json_int_token(min_str) or max(
+                    decoded_chunk
+                ) != _parse_json_int_token(max_str):
+                    raise ValueError(".ceexp v3 checkpoint block min_term/max_term mismatch")
+            terms.extend(decoded_chunk)
+
+    expected_sha = header.get("terms_sha256")
+    actual_sha = _compute_terms_sha256(terms)
+    if expected_sha != actual_sha:
+        raise ValueError(
+            f".ceexp v3 terms_sha256 mismatch: header={expected_sha!r}, decoded={actual_sha!r}"
+        )
+    cert_dict = dict(header)
+    if header.get("interval_encoding") == "canonical_decimal_digits":
+        if header.get("base") != 10 or not isinstance(header.get("digits"), str):
+            raise ValueError(
+                ".ceexp v3 canonical_decimal_digits requires base=10 and string digits"
+            )
+        c_lo, c_hi, c_den = _canonical_decimal_endpoints(header["digits"])
+        cert_dict["lo_num"] = c_lo
+        cert_dict["hi_num"] = c_hi
+        cert_dict["den"] = c_den
+    elif "interval_encoding" in header and header["interval_encoding"] != "explicit":
+        raise ValueError(
+            f"unsupported .ceexp v3 interval_encoding: {header['interval_encoding']!r}"
+        )
+    cert_dict["schema_version"] = header.get("certificate_schema_version", SCHEMA_VERSION)
+    cert_dict["terms"] = terms
+    cert = ExpansionCertificate.from_dict(cert_dict)
+    expected_interval_sha = _compute_interval_sha256(
+        algorithm=cert.algorithm,
+        base=cert.base,
+        lo_num=cert.lo_num,
+        hi_num=cert.hi_num,
+        den=cert.den,
+        max_terms=cert.max_terms,
+        guarantee_level=cert.guarantee_level,
+        guard=cert.guard,
+    )
+    if cert.interval_sha256 != expected_interval_sha:
+        raise ValueError(
+            f".ceexp v3 interval_sha256 mismatch: header={cert.interval_sha256!r}, "
+            f"computed={expected_interval_sha!r}"
+        )
+    return cert
 
 
 @dataclass(frozen=True)

@@ -516,6 +516,76 @@ def _certificate_cases(c: Corpus) -> None:
         lambda: ceexp.ExpansionCertificate.from_json(ceexp.certify_expansion("greedy_egyptian", ce5000).to_json()),
     )
     c.add(
+        "certificate/ExpansionCertificate/to_ceexp/luroth",
+        "ExpansionCertificate.to_ceexp",
+        lambda: dataclasses.replace(
+            ceexp.certify_expansion("luroth", ce600), ceexp_version="*", engine="*"
+        ).to_ceexp().hex(),
+    )
+    c.add(
+        "certificate/ExpansionCertificate/from_ceexp/luroth",
+        "ExpansionCertificate.from_ceexp",
+        lambda: ceexp.ExpansionCertificate.from_ceexp(ceexp.certify_expansion("luroth", ce600).to_ceexp()),
+    )
+    c.add(
+        "certificate/to_ceexp/cf",
+        "to_ceexp",
+        lambda: ceexp.to_ceexp(
+            dataclasses.replace(
+                ceexp.certify_expansion("continued_fraction", ce600), ceexp_version="*", engine="*"
+            )
+        ).hex(),
+    )
+    c.add(
+        "certificate/from_ceexp/cf",
+        "from_ceexp",
+        lambda: ceexp.from_ceexp(ceexp.to_ceexp(ceexp.certify_expansion("continued_fraction", ce600))),
+    )
+    c.add(
+        "certificate/verify_ceexp_block/luroth",
+        "verify_ceexp_block",
+        lambda: ceexp.verify_ceexp_block(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100), 1
+        ),
+    )
+    c.add(
+        "certificate/BlockVerification/bool",
+        "BlockVerification",
+        lambda: bool(
+            ceexp.verify_ceexp_block(
+                ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100), 0
+            )
+        ),
+    )
+    c.add(
+        "certificate/CeexpReader/verify_block",
+        "CeexpReader",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).verify_block(1),
+    )
+    c.add(
+        "certificate/CeexpReader/block_count",
+        "CeexpReader.block_count",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).block_count,
+    )
+    c.add(
+        "certificate/CeexpReader/merkle_root_sha256",
+        "CeexpReader.merkle_root_sha256",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).merkle_root_sha256,
+    )
+    c.add(
+        "certificate/CeexpReader/verify_block_method",
+        "CeexpReader.verify_block",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).verify_block(0).ok,
+    )
+    c.add(
         "certificate/ExpansionCertificate/to_dict",
         "ExpansionCertificate.to_dict",
         lambda: _dict_without_provenance(ceexp.certify_expansion("luroth", ce600)),
