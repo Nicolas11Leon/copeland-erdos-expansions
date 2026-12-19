@@ -31,6 +31,12 @@ class TestCampaignConsolidation(unittest.TestCase):
         data = json.loads(cert_path.read_text(encoding="utf-8"))
         c79._validate_manifest(data["papers_18_21"], tuple(data["oeis_package"]["ready_drafts"]))
 
+        # Verify inner bundle_sha256 independently over papers_18_21.
+        expected_bundle_sha = hashlib.sha256(
+            json.dumps(data["papers_18_21"], sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(data["bundle_sha256"], expected_bundle_sha)
+
         # Verify manifest_sha256 matches exact contents excluding manifest_sha256 itself.
         base = {k: v for k, v in data.items() if k != "manifest_sha256"}
         expected_manifest_sha = hashlib.sha256(
