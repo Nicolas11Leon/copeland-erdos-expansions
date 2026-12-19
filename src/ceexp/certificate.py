@@ -745,18 +745,39 @@ def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> lis
     raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
 
 
+def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
+    _validate_decimal_digits(digits)
+    if not digits:
+        return ("0", "1", "1")
+    return (digits.lstrip("0") or "0", _increment_decimal_str(digits), "1" + "0" * len(digits))
+
+
 def to_ceexp(cert: ExpansionCertificate, *, codec: str | None = None) -> bytes:
     """Serialize an ``ExpansionCertificate`` to the binary ``.ceexp`` v3 format (ADR-0014).
 
     Uses pure-stdlib zero-dependency entropic coding (Elias-gamma for Lüroth/CF,
     byte-aligned variable-length ZigZag for Engel/Pierce/Greedy/custom) and preserves
     the exact ``terms_sha256`` and ``interval_sha256`` digests of JSON ``schema_version = 2``.
+
+    When ``cert.base == 10`` and ``cert.digits`` defines the canonical decimal interval
+    ``[lo_num/den, hi_num/den]``, the three redundant endpoint strings are omitted from the
+    header (``interval_encoding = "canonical_decimal_digits"``) and reconstructed identically
+    on decode before verifying ``interval_sha256``.
     """
     chosen_codec = (
         _select_ceexp_codec(cert.algorithm, cert.terms) if codec is None else codec
     )
     body = _encode_ceexp_terms(cert.terms, chosen_codec)
-    header = {
+    canonical_decimal = False
+    if cert.base == 10 and cert.digits is not None:
+        try:
+            c_lo, c_hi, c_den = _canonical_decimal_endpoints(cert.digits)
+            canonical_decimal = (cert.lo_num, cert.hi_num, cert.den) == (c_lo, c_hi, c_den)
+        except ValueError:
+            canonical_decimal = False
+
+    header: dict[str, Any] = {
         "schema_version": BINARY_SCHEMA_VERSION,
         "certificate_schema_version": cert.schema_version,
         "codec": chosen_codec,
@@ -765,9 +786,6 @@ def to_ceexp(cert: ExpansionCertificate, *, codec: str | None = None) -> bytes:
         "base": cert.base,
         "digits": cert.digits,
         "base_digits": list(cert.base_digits) if cert.base_digits is not None else None,
-        "lo_num": cert.lo_num,
-        "hi_num": cert.hi_num,
-        "den": cert.den,
         "max_terms": cert.max_terms,
         "guard": cert.guard,
         "terms_sha256": cert.terms_sha256,
@@ -776,6 +794,12 @@ def to_ceexp(cert: ExpansionCertificate, *, codec: str | None = None) -> bytes:
         "engine": cert.engine,
         "guarantee_level": cert.guarantee_level,
     }
+    if canonical_decimal:
+        header["interval_encoding"] = "canonical_decimal_digits"
+    else:
+        header["lo_num"] = cert.lo_num
+        header["hi_num"] = cert.hi_num
+        header["den"] = cert.den
     header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return (
         CEEXP_MAGIC
@@ -825,6 +849,19 @@ def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
             f".ceexp v3 terms_sha256 mismatch: header={expected_sha!r}, decoded={actual_sha!r}"
         )
     cert_dict = dict(header)
+    if header.get("interval_encoding") == "canonical_decimal_digits":
+        if header.get("base") != 10 or not isinstance(header.get("digits"), str):
+            raise ValueError(
+                ".ceexp v3 canonical_decimal_digits requires base=10 and string digits"
+            )
+        c_lo, c_hi, c_den = _canonical_decimal_endpoints(header["digits"])
+        cert_dict["lo_num"] = c_lo
+        cert_dict["hi_num"] = c_hi
+        cert_dict["den"] = c_den
+    elif "interval_encoding" in header and header["interval_encoding"] != "explicit":
+        raise ValueError(
+            f"unsupported .ceexp v3 interval_encoding: {header['interval_encoding']!r}"
+        )
     cert_dict["schema_version"] = header.get("certificate_schema_version", SCHEMA_VERSION)
     cert_dict["terms"] = terms
     cert = ExpansionCertificate.from_dict(cert_dict)

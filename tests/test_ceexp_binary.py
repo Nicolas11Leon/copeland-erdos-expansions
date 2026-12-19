@@ -48,27 +48,49 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             self.assertTrue(verify_certificate(restored).ok)
 
     def test_compression_targets_luroth_and_cf(self) -> None:
-        # 5,000 digits of Copeland-Erdos gives ~6,900 Luroth terms and ~4,800 CF terms.
+        # 5,000 digits of Copeland-Erdos gives 5,823 Luroth terms and 4,857 CF terms.
         digits = ceexp.copeland_erdos_digits(5000)
 
-        for algo, max_bpt in [("luroth", 3.35), ("continued_fraction", 3.90)]:
+        for algo, max_bpt, min_compact_body, min_indent_body in [
+            ("luroth", 3.10, 5.5, 13.5),
+            ("continued_fraction", 3.65, 4.8, 11.5),
+        ]:
             cert = certify_expansion(algo, digits)
             blob = to_ceexp(cert)
             (hlen,) = struct.unpack(">I", blob[8:12])
+            header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+            self.assertEqual(header["interval_encoding"], "canonical_decimal_digits")
+            self.assertNotIn("lo_num", header)
             (blen,) = struct.unpack(">Q", blob[12 + hlen : 20 + hlen])
             bits_per_term = (blen * 8) / len(cert.terms)
 
-            default_json = json.dumps(cert.to_dict()["terms"]).encode()
-            indented_json = json.dumps({"terms": cert.to_dict()["terms"]}, indent=2).encode()
+            # Unambiguous JSON references: compact list (`separators=(",", ":")`) & 2-space indented list.
+            compact_terms = json.dumps(list(cert.terms), separators=(",", ":")).encode("utf-8")
+            indented_terms = json.dumps(list(cert.terms), indent=2).encode("utf-8")
+            compact_full = json.dumps(cert.to_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
+            indented_full = json.dumps(cert.to_dict(), sort_keys=True, indent=2).encode("utf-8")
 
             self.assertLessEqual(
                 bits_per_term,
                 max_bpt,
                 f"{algo}: expected <= {max_bpt} bits/term, got {bits_per_term:.3f}",
             )
-            self.assertGreaterEqual(len(default_json) / blen, 6.0)
-            self.assertGreaterEqual(len(indented_json) / blen, 15.0)
+            self.assertGreaterEqual(len(compact_terms) / blen, min_compact_body)
+            self.assertGreaterEqual(len(indented_terms) / blen, min_indent_body)
+            # Full-container compression with canonical decimal header (>= 4.0x compact, >= 7.0x indented).
+            self.assertGreaterEqual(len(compact_full) / len(blob), 4.0)
+            self.assertGreaterEqual(len(indented_full) / len(blob), 7.0)
             self.assertEqual(from_ceexp(blob), cert)
+
+            # Backwards compatibility: explicit lo_num/hi_num/den v3 header without interval_encoding decodes identically.
+            explicit_hdr = dict(header)
+            explicit_hdr.pop("interval_encoding")
+            explicit_hdr["lo_num"] = cert.lo_num
+            explicit_hdr["hi_num"] = cert.hi_num
+            explicit_hdr["den"] = cert.den
+            ehb = json.dumps(explicit_hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            explicit_blob = CEEXP_MAGIC + struct.pack(">I", len(ehb)) + ehb + blob[12 + hlen :]
+            self.assertEqual(from_ceexp(explicit_blob), cert)
 
     def test_arbitrary_precision_negative_and_empty_terms(self) -> None:
         huge = (1 << 300) + 123456789

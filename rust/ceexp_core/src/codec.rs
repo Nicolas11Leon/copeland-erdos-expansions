@@ -470,4 +470,31 @@ mod tests {
         ];
         assert!(decode_terms(&overflow_leb, 1, Codec::VarlenZigzag).is_err());
     }
+
+    #[test]
+    fn uleb128_exact_word_boundary_and_overflow_rejection() {
+        // Encode usize::MAX directly and confirm read_uleb128 recovers it exactly.
+        let mut max_enc = Vec::new();
+        write_uleb128(&mut max_enc, usize::MAX);
+        let mut pos = 0usize;
+        assert_eq!(read_uleb128(&max_enc, &mut pos), Ok(usize::MAX));
+        assert_eq!(pos, max_enc.len());
+
+        // Increment top byte of usize::MAX encoding to represent usize::MAX + 1 (portable 32/64-bit):
+        // must fail specifically with "LEB128 length overflow" (kills removing high-byte check).
+        let mut over_enc = max_enc.clone();
+        *over_enc.last_mut().unwrap() += 1;
+        let mut pos2 = 0usize;
+        assert_eq!(
+            read_uleb128(&over_enc, &mut pos2),
+            Err(KernelError::InvalidArgument("LEB128 length overflow"))
+        );
+
+        let too_long = [0x80u8; 16];
+        let mut pos3 = 0usize;
+        assert_eq!(
+            read_uleb128(&too_long, &mut pos3),
+            Err(KernelError::InvalidArgument("LEB128 length overflow"))
+        );
+    }
 }
