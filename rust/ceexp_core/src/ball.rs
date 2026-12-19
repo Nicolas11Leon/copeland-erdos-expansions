@@ -205,11 +205,14 @@ impl Mag {
             // other < 2^(self.exp - 32) < 1 ulp of self.
             let m = u64::from(self.mant).saturating_sub(1);
             if m < MAG_HALF {
-                // Borrow from exponent.
+                // Borrow from exponent (saturate to ZERO on i64::MIN underflow — valid lower bound).
+                let Some(new_exp) = self.exp.checked_sub(1) else {
+                    return Self::ZERO;
+                };
                 let new_m = (m << 1) as u32;
                 return Self {
                     mant: new_m,
-                    exp: self.exp - 1,
+                    exp: new_exp,
                 };
             }
             return Self {
@@ -227,9 +230,12 @@ impl Mag {
         let rem = u64::from(self.mant) - subtrahend;
         let bl = 64 - rem.leading_zeros();
         let lshift = MAG_BITS - bl;
+        let Some(new_exp) = self.exp.checked_sub(i64::from(lshift)) else {
+            return Self::ZERO;
+        };
         Self {
             mant: (rem << lshift) as u32,
-            exp: self.exp - i64::from(lshift),
+            exp: new_exp,
         }
     }
 
@@ -270,24 +276,27 @@ impl Mag {
         if self.is_zero() {
             return Self::ZERO;
         }
-        // self = mant * 2^(exp - 30). Make exponent even:
-        // if exp is odd, self = (2*mant) * 2^(exp - 1 - 30).
-        let (m, half_exp) = if self.exp.rem_euclid(2) == 0 {
-            (u64::from(self.mant) << MAG_BITS, self.exp / 2)
+        // Compute in i128 so self.exp == i64::MAX or i64::MIN never overflows.
+        let e = i128::from(self.exp);
+        let (m, half_exp) = if e.rem_euclid(2) == 0 {
+            (u64::from(self.mant) << MAG_BITS, e / 2)
         } else {
-            (u64::from(self.mant) << (MAG_BITS - 1), (self.exp + 1) / 2)
+            (u64::from(self.mant) << (MAG_BITS - 1), (e + 1) / 2)
         };
         let s = isqrt_u64(m);
         if s == 0 {
             return Self::ZERO;
         }
         let bl = 64 - s.leading_zeros();
-        let (mant, exp) = if bl <= MAG_BITS {
+        let (mant, exp128) = if bl <= MAG_BITS {
             let lshift = MAG_BITS - bl;
-            (s << lshift, half_exp - i64::from(lshift))
+            (s << lshift, half_exp - i128::from(lshift))
         } else {
             let rshift = bl - MAG_BITS;
-            (s >> rshift, half_exp + i64::from(rshift))
+            (s >> rshift, half_exp + i128::from(rshift))
+        };
+        let Ok(exp) = i64::try_from(exp128) else {
+            return Self::ZERO;
         };
         Self {
             mant: mant as u32,
@@ -300,16 +309,17 @@ impl Mag {
         if self.is_zero() {
             return Ok(Self::ZERO);
         }
-        let (m, half_exp) = if self.exp.rem_euclid(2) == 0 {
-            (u64::from(self.mant) << MAG_BITS, self.exp / 2)
+        let e = i128::from(self.exp);
+        let (m, half_exp) = if e.rem_euclid(2) == 0 {
+            (u64::from(self.mant) << MAG_BITS, e / 2)
         } else {
-            (u64::from(self.mant) << (MAG_BITS - 1), (self.exp + 1) / 2)
+            (u64::from(self.mant) << (MAG_BITS - 1), (e + 1) / 2)
         };
         let mut s = isqrt_u64(m);
         if s * s < m {
             s += 1;
         }
-        Self::from_u64_scaled_ceil(s, i128::from(half_exp) - i128::from(MAG_BITS))
+        Self::from_u64_scaled_ceil(s, half_exp - i128::from(MAG_BITS))
     }
 
     /// Exact rational value `mant * 2^(exp - 30)`.
@@ -422,14 +432,19 @@ impl Ball {
             return Ok(self);
         }
         let shift = bl - p;
+        let tz = self.mid.trailing_zeros().unwrap_or(bl);
         let new_mid = self.mid.shr_floor(shift);
         let new_exp = self
             .exp
             .checked_add(i64::try_from(shift).map_err(|_| KernelError::TooLarge)?)
             .ok_or(KernelError::TooLarge)?;
-        // |mid - new_mid * 2^shift| < 2^shift, so error in real value < 2^new_exp.
-        let err = Mag::two_pow(new_exp)?;
-        let new_rad = self.rad.add_ceil(err)?;
+        // |mid - new_mid * 2^shift| < 2^shift, so error in real value < 2^new_exp (0 if exact).
+        let new_rad = if tz >= shift {
+            self.rad
+        } else {
+            let err = Mag::two_pow(new_exp)?;
+            self.rad.add_ceil(err)?
+        };
         Ok(Self {
             mid: new_mid,
             exp: new_exp,
@@ -554,6 +569,13 @@ impl Ball {
                 "division by ball containing zero",
             ));
         }
+        if self.mid.is_zero() {
+            return Ok(Self {
+                mid: Int::ZERO,
+                exp: 0,
+                rad: self.rad.div_ceil(denom_lo)?,
+            });
+        }
         let p = prec.max(2);
         let m1_bl = self.mid.bit_length() as i128;
         let m2_bl = other.mid.bit_length() as i128;
@@ -603,9 +625,13 @@ impl Ball {
             ));
         }
         let p = prec.max(2);
+        let target_bits = p
+            .checked_mul(2)
+            .and_then(|v| v.checked_add(4))
+            .ok_or(KernelError::TooLarge)?;
         let bl = self.mid.bit_length();
         // Need scaled_mid to have at least 2*p + 4 bits AND (exp - shift) to be even.
-        let mut shift = (2 * p + 4).saturating_sub(bl);
+        let mut shift = target_bits.saturating_sub(bl);
         let rem_parity = (i128::from(self.exp) - i128::from(shift)).rem_euclid(2);
         if rem_parity != 0 {
             shift += 1;
@@ -765,15 +791,24 @@ impl Ball {
         if !self.mid.is_positive() {
             return Err(KernelError::InvalidArgument("ln of non-positive ball"));
         }
+        let p = prec.max(2);
+        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
         let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
         let lower = m_lo.sub_lower(self.rad);
         if lower.is_zero() {
-            return Err(KernelError::InvalidArgument(
-                "ln of ball not strictly positive",
-            ));
+            // Fast 30-bit filter was inconclusive; check exact lower endpoint `mid * 2^exp - rad`.
+            let exact = self.to_exact_interval()?;
+            if !exact.lo().numer().is_positive() {
+                return Err(KernelError::InvalidArgument(
+                    "ln of ball not strictly positive",
+                ));
+            }
+            // Choose enough fractional bits so `to_bin_interval(iv_bits).lo() > 0`.
+            let lo_bits = exact.lo().denom().bit_length().max(p).saturating_add(4);
+            let iv = self.to_bin_interval(lo_bits)?;
+            let out = transcendentals::ln_interval(&iv, bits)?;
+            return Self::from_bin_interval(&out)?.round(p);
         }
-        let p = prec.max(2);
-        let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
         let mid_iv = self.midpoint_bin_interval(p)?;
         let ln_mid_iv = transcendentals::ln_interval(&mid_iv, bits)?;
         let mut res = Self::from_bin_interval(&ln_mid_iv)?;
@@ -1056,5 +1091,147 @@ mod tests {
             .unwrap();
         let ew = exp_wide.to_exact_interval().unwrap();
         assert!(ew.lo() <= e1.lo() && ew.hi() >= e3.hi());
+    }
+
+    #[test]
+    fn mutation_killers_elementary_radius_and_cos_vs_sin() {
+        let prec = 128u64;
+        // 1. Kills `cos` returning `sin` (and vice versa): cos(0) == 1, sin(0) == 0.
+        let zero = Ball::from_int(Int::ZERO);
+        let c0 = zero.cos(prec).unwrap();
+        let s0 = zero.sin(prec).unwrap();
+        assert!(encloses_rational(&c0, &Rational::from_int(Int::ONE)));
+        assert!(!encloses_rational(&c0, &Rational::from_int(Int::ZERO)));
+        assert!(encloses_rational(&s0, &Rational::from_int(Int::ZERO)));
+        assert!(!encloses_rational(&s0, &Rational::from_int(Int::ONE)));
+
+        // 2. Kills omitting radius propagation in sin, cos, atan, exp, ln:
+        //    Take ball x = [1 - 1/16, 1 + 1/16] = [15/16, 17/16].
+        //    Its image f(x) MUST enclose both f(15/16) and f(17/16).
+        let x = Ball {
+            mid: Int::ONE,
+            exp: 0,
+            rad: Mag::two_pow(-4).unwrap(),
+        };
+        let lo_pt = Ball::from_dyadic(Int::from(15i64), -4);
+        let hi_pt = Ball::from_dyadic(Int::from(17i64), -4);
+
+        let check_encloses_endpoints = |img: &Ball, f_lo: &Ball, f_hi: &Ball| {
+            let iv = img.to_exact_interval().unwrap();
+            let iv_lo = f_lo.to_exact_interval().unwrap();
+            let iv_hi = f_hi.to_exact_interval().unwrap();
+            assert!(iv.lo() <= iv_lo.lo() && iv.hi() >= iv_lo.hi());
+            assert!(iv.lo() <= iv_hi.lo() && iv.hi() >= iv_hi.hi());
+        };
+
+        check_encloses_endpoints(
+            &x.sin(prec).unwrap(),
+            &lo_pt.sin(prec).unwrap(),
+            &hi_pt.sin(prec).unwrap(),
+        );
+        check_encloses_endpoints(
+            &x.cos(prec).unwrap(),
+            &lo_pt.cos(prec).unwrap(),
+            &hi_pt.cos(prec).unwrap(),
+        );
+        check_encloses_endpoints(
+            &x.atan(prec).unwrap(),
+            &lo_pt.atan(prec).unwrap(),
+            &hi_pt.atan(prec).unwrap(),
+        );
+        check_encloses_endpoints(
+            &x.exp(prec).unwrap(),
+            &lo_pt.exp(prec).unwrap(),
+            &hi_pt.exp(prec).unwrap(),
+        );
+        check_encloses_endpoints(
+            &x.ln(prec).unwrap(),
+            &lo_pt.ln(prec).unwrap(),
+            &hi_pt.ln(prec).unwrap(),
+        );
+
+        // 3. Strictly positive ball near zero where 30-bit Mag filter is inconclusive:
+        //    m = 1 + 2^-30, r = 1 => [2^-30, 2 + 2^-30] must succeed and enclose ln(2^-30) and ln(2).
+        let near_zero = Ball {
+            mid: Int::from((1u64 << 30) + 1),
+            exp: -30,
+            rad: Mag::ONE,
+        };
+        let ln_nz = near_zero.ln(96).unwrap().to_exact_interval().unwrap();
+        let ln_lo = Ball::from_dyadic(Int::ONE, -30)
+            .ln(96)
+            .unwrap()
+            .to_exact_interval()
+            .unwrap();
+        let ln_2 = Ball::ln2(96).unwrap().to_exact_interval().unwrap();
+        assert!(ln_nz.lo() <= ln_lo.lo() && ln_nz.hi() >= ln_2.hi());
+    }
+
+    #[test]
+    fn mutation_killers_r1_r2_pow0_and_extreme_exponents() {
+        // 1. Kills removing `r1 * r2` from `Ball::mul`: [-1, 1] * [-1, 1] must enclose +1 and -1.
+        let unit_zero = Ball {
+            mid: Int::ZERO,
+            exp: 0,
+            rad: Mag::ONE,
+        };
+        let prod = unit_zero.mul(&unit_zero, 64).unwrap();
+        assert!(!prod.rad.is_zero());
+        assert!(encloses_rational(&prod, &Rational::from_int(Int::ONE)));
+        assert!(encloses_rational(
+            &prod,
+            &Rational::from_int(Int::from(-1i64))
+        ));
+
+        // 2. Kills returning 0 in `pow_u64(0)`: x^0 == 1 for all x (including 0, negative, positive).
+        for x in [-7i64, 0, 1, 42] {
+            let p0 = Ball::from_int(Int::from(x)).pow_u64(0, 64).unwrap();
+            assert!(encloses_rational(&p0, &Rational::from_int(Int::ONE)));
+            assert!(!encloses_rational(&p0, &Rational::from_int(Int::ZERO)));
+        }
+
+        // 3. Zero-midpoint division: [-1, 1] / [2, 2] must enclose 1/2 and -1/2.
+        let two = Ball::from_int(Int::from(2i64));
+        let half_ball = unit_zero.div(&two, 64).unwrap();
+        assert!(encloses_rational(
+            &half_ball,
+            &Rational::new(Int::ONE, Int::from(2i64)).unwrap()
+        ));
+        assert!(encloses_rational(
+            &half_ball,
+            &Rational::new(Int::from(-1i64), Int::from(2i64)).unwrap()
+        ));
+
+        // 4. Extreme i64 exponent boundaries in Mag must never panic or wrap,
+        //    and must return mathematically exact exponents (kills overflow regressions).
+        let huge_mag = Mag {
+            mant: MAG_HALF as u32,
+            exp: i64::MAX,
+        };
+        let huge_sq_lo = huge_mag.sqrt_lower();
+        assert!(!huge_sq_lo.is_zero());
+        assert_eq!(huge_sq_lo.exp, 4_611_686_018_427_387_904);
+        let huge_sq_hi = huge_mag.sqrt_ceil().unwrap();
+        assert_eq!(huge_sq_hi.exp, 4_611_686_018_427_387_904);
+
+        // Distinct mantissas at i64::MIN trigger lshift=29 normalization in sub_lower:
+        // must saturate conservatively to ZERO without overflowing `exp - lshift`.
+        let tiny_hi = Mag {
+            mant: (MAG_HALF + 1) as u32,
+            exp: i64::MIN,
+        };
+        let tiny_lo = Mag {
+            mant: MAG_HALF as u32,
+            exp: i64::MIN,
+        };
+        assert_eq!(tiny_hi.sub_lower(tiny_lo), Mag::ZERO);
+        assert!(!tiny_lo.sqrt_lower().is_zero());
+        assert!(tiny_lo.sqrt_ceil().is_ok());
+
+        // 5. Extreme `prec` in `Ball::sqrt` must return Err(TooLarge), never wrap `2*p + 4`.
+        assert!(matches!(
+            Ball::from_int(Int::from(2i64)).sqrt(1u64 << 63),
+            Err(KernelError::TooLarge)
+        ));
     }
 }
