@@ -15,16 +15,20 @@ $\pi$ and $e$ at $10^4$, $10^5$, and $10^6$ bits.
 
 | Operation | Bits | `BinInterval` (ms) | `Ball` (ms) | Speedup | A/A control | A5.2 status |
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| `mul` | 10,000 | 0.018 | 0.009 | **1.97×** | 1.002× | Valid |
-| `div` | 10,000 | 0.032 | 0.016 | **1.98×** | 1.000× | Valid |
-| `mul` | 100,000 | 0.533 | 0.268 | **1.99×** | 0.990× | Valid |
-| `div` | 100,000 | 1.190 | 0.592 | 2.01× | 1.023× | Inconclusive (>1 % control drift) |
-| `mul` | 1,000,000 | 2.930 | 1.238 | 2.37× | 0.929× | Inconclusive (>1 % control drift) |
-| `div` | 1,000,000 | 25.937 | 12.202 | 2.13× | 0.973× | Inconclusive (>1 % control drift) |
+| `mul` | 10,000 | 0.018 | 0.009 | **1.98×** | 1.002× | Valid |
+| `div` | 10,000 | 0.032 | 0.017 | **1.96×** | 1.002× | Valid |
+| `mul` | 100,000 | 0.538 | 0.264 | 2.04× | 1.014× | Inconclusive (>1 % control drift) |
+| `div` | 100,000 | 1.118 | 0.564 | **1.98×** | 1.000× | Valid |
+| `mul` | 1,000,000 | 3.169 | 1.269 | 2.50× | 1.027× | Inconclusive (>1 % control drift) |
+| `div` | 1,000,000 | 24.023 | 11.857 | **2.03×** | 0.990× | Valid |
 
-## Notes on memory
+## Notes on memory (Phase 1 vs Phase 2 of #359)
 
-Persistent operand storage is halved (`Ball` stores one `Int` + 16-byte `Mag` instead of
-two `Int` endpoints). At $10^6$ bits, temporary NTT/division scratch buffers dominate peak
-heap during an operation, so persistent-storage savings (~50 %) exceed peak-heap savings
-during a single isolated multiplication.
+- **Persistent operand storage:** halved (~50 %, storing one `Int` midpoint + 16-byte `Mag`
+  radius instead of two `Int` endpoints).
+- **Incremental peak heap during an isolated operation:** independent heap profiling on this
+  machine shows savings of 28.2 % (`mul`) / 36.3 % (`div`) at $10^4$ bits, 25.3 % / 33.6 %
+  at $10^5$ bits, and 8.8 % / 22.3 % at $10^6$ bits, because temporary `BigInt` NTT/division
+  scratch buffers dominate peak live heap at $10^6$ bits. Reaching a 50 % incremental heap
+  reduction at $10^6$ bits requires reusing temporary `BigInt` buffers per operation, which
+  remains open for Phase 2 of #359.

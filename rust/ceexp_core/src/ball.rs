@@ -190,6 +190,50 @@ impl Mag {
         Self::from_u64_scaled_ceil(sum, i128::from(big.exp) - i128::from(MAG_BITS))
     }
 
+    /// Lower bound on `self + other`.
+    ///
+    /// Assumes both operands are valid lower bounds; shifts and carries round strictly toward zero
+    /// and never overflow `i64` exponents.
+    pub fn add_lower(self, other: Mag) -> Self {
+        if self.is_zero() {
+            return other;
+        }
+        if other.is_zero() {
+            return self;
+        }
+        let (big, small) = if self.exp >= other.exp {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        let diff = i128::from(big.exp) - i128::from(small.exp);
+        if diff >= 32 {
+            // small > 0, so big < big + small is a valid lower bound.
+            return big;
+        }
+        let b_shifted = u64::from(small.mant) >> (diff as u32);
+        let sum = u64::from(big.mant) + b_shifted;
+        if sum >= MAG_ONE {
+            if let Some(new_exp) = big.exp.checked_add(1) {
+                Self {
+                    mant: (sum >> 1) as u32,
+                    exp: new_exp,
+                }
+            } else {
+                // Saturate below 2^(i64::MAX) <= (sum / 2^30) * 2^(i64::MAX).
+                Self {
+                    mant: (MAG_ONE - 1) as u32,
+                    exp: i64::MAX,
+                }
+            }
+        } else {
+            Self {
+                mant: sum as u32,
+                exp: big.exp,
+            }
+        }
+    }
+
     /// Lower bound on `self - other` (returns `ZERO` if `self <= other`).
     ///
     /// Assumes `self` is a lower bound and `other` is an upper bound, so the result is a valid lower bound.
@@ -591,12 +635,35 @@ impl Ball {
         Self { mid, exp, rad }.round(prec)
     }
 
+    /// Construct a ball enclosing an [`ExactInterval`] `[lo, hi]` with midpoint precision `prec` bits.
+    pub fn from_exact_interval(iv: &ExactInterval, prec: u64) -> Result<Self, KernelError> {
+        let two = Rational::from_int(Int::from(2i64));
+        let mid_r = iv.lo().add(iv.hi())?.div(&two)?;
+        let half_w = iv.hi().sub(iv.lo())?.div(&two)?;
+        let p = prec.max(2);
+        let m_ball = Self::from_rational(&mid_r, p)?;
+        let w_mag = if half_w.numer().is_zero() {
+            Mag::ZERO
+        } else {
+            let num_hi = Mag::from_int_abs_ceil(half_w.numer(), 0)?;
+            let den_lo = Mag::from_int_abs_floor(half_w.denom(), 0)?;
+            num_hi.div_ceil(den_lo)?
+        };
+        let rad = m_ball.rad.add_ceil(w_mag)?;
+        Self {
+            mid: m_ball.mid,
+            exp: m_ball.exp,
+            rad,
+        }
+        .round(p)
+    }
+
     /// Rigorous lower bound on `inf_{x in self} |x|`, returning `ZERO` iff `0 in self`.
     ///
     /// Uses the fast 30-bit `Mag` filter first and falls back to exact rational endpoint
     /// comparison when `|mid| - rad` is smaller than 30-bit resolution (e.g. `[2^-j, 2 + 2^-j]`
     /// for `j >= 30`).
-    fn abs_lower_mag(&self) -> Result<Mag, KernelError> {
+    pub fn abs_lower_mag(&self) -> Result<Mag, KernelError> {
         let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
         let fast = m_lo.sub_lower(self.rad);
         if !fast.is_zero() {
@@ -617,18 +684,45 @@ impl Ball {
     /// Outward-rounded division `self / other` at working precision `prec` bits.
     ///
     /// Returns [`KernelError::DivisionByZero`] if `other` contains `0`.
+    /// Uses a single midpoint integer division when `other` is separated from zero at 30-bit
+    /// resolution, and falls back to exact rational endpoint quotients re-centered via
+    /// [`Ball::from_exact_interval`] when `other` approaches zero more closely.
     pub fn div(&self, other: &Ball, prec: u64) -> Result<Self, KernelError> {
-        let denom_lo = other.abs_lower_mag()?;
-        if denom_lo.is_zero() {
-            return Err(KernelError::DivisionByZero(
-                "division by ball containing zero",
-            ));
+        let m2_lo = Mag::from_int_abs_floor(&other.mid, other.exp)?;
+        let fast_lo = m2_lo.sub_lower(other.rad);
+        if fast_lo.is_zero() {
+            let other_iv = other.to_exact_interval()?;
+            let lo_pos = other_iv.lo().numer().is_positive();
+            let hi_neg = other_iv.hi().numer().is_negative();
+            if !lo_pos && !hi_neg {
+                return Err(KernelError::DivisionByZero(
+                    "division by ball containing zero",
+                ));
+            }
+            let self_iv = self.to_exact_interval()?;
+            let corners = [
+                self_iv.lo().div(other_iv.lo())?,
+                self_iv.lo().div(other_iv.hi())?,
+                self_iv.hi().div(other_iv.lo())?,
+                self_iv.hi().div(other_iv.hi())?,
+            ];
+            let mut q_lo = corners[0].clone();
+            let mut q_hi = corners[0].clone();
+            for q in &corners[1..] {
+                if q < &q_lo {
+                    q_lo = q.clone();
+                }
+                if q > &q_hi {
+                    q_hi = q.clone();
+                }
+            }
+            return Self::from_exact_interval(&ExactInterval::new(q_lo, q_hi)?, prec);
         }
         if self.mid.is_zero() {
             return Ok(Self {
                 mid: Int::ZERO,
                 exp: 0,
-                rad: self.rad.div_ceil(denom_lo)?,
+                rad: self.rad.div_ceil(fast_lo)?,
             });
         }
         let p = prec.max(2);
@@ -653,7 +747,7 @@ impl Ball {
         };
         let q_exact_upper = q_mag.add_ceil(trunc_err)?;
         let num_err = self.rad.add_ceil(other.rad.mul_ceil(q_exact_upper)?)?;
-        let prop_err = num_err.div_ceil(denom_lo)?;
+        let prop_err = num_err.div_ceil(fast_lo)?;
         let rad = prop_err.add_ceil(trunc_err)?;
         Self {
             mid: q,
@@ -666,16 +760,15 @@ impl Ball {
     /// Outward-rounded square root `sqrt(self)` at working precision `prec` bits.
     ///
     /// Requires `self` to be strictly positive (`mid * 2^exp - rad > 0`).
+    /// On the fast midpoint path, uses the exact difference-of-roots bound
+    /// `|sqrt(m + d) - sqrt(m)| <= rad / (sqrt(m - rad) + sqrt(m))`.
+    /// When the 30-bit filter `|mid| - rad` is inconclusive (e.g. `[2^-j, 2 + 2^-j]` for `j >= 30`),
+    /// evaluates monotonic outward-rounded square-root bounds at both exact endpoints and
+    /// re-centers the resulting ball.
     pub fn sqrt(&self, prec: u64) -> Result<Self, KernelError> {
         if !self.mid.is_positive() {
             return Err(KernelError::InvalidArgument(
                 "square root of non-positive ball",
-            ));
-        }
-        let lower = self.abs_lower_mag()?;
-        if lower.is_zero() {
-            return Err(KernelError::InvalidArgument(
-                "square root of ball not strictly positive",
             ));
         }
         let p = prec.max(2);
@@ -683,6 +776,21 @@ impl Ball {
             .checked_mul(2)
             .and_then(|v| v.checked_add(4))
             .ok_or(KernelError::TooLarge)?;
+
+        let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
+        let fast_lo = m_lo.sub_lower(self.rad);
+        if fast_lo.is_zero() {
+            let iv = self.to_exact_interval()?;
+            if !iv.lo().numer().is_positive() {
+                return Err(KernelError::InvalidArgument(
+                    "square root of ball not strictly positive",
+                ));
+            }
+            let (sq_lo, _) = sqrt_rational_bounds(iv.lo(), p)?;
+            let (_, sq_hi) = sqrt_rational_bounds(iv.hi(), p)?;
+            return Self::from_exact_interval(&ExactInterval::new(sq_lo, sq_hi)?, p);
+        }
+
         let bl = self.mid.bit_length();
         // Need scaled_mid to have at least 2*p + 4 bits AND (exp - shift) to be even.
         let mut shift = target_bits.saturating_sub(bl);
@@ -702,9 +810,10 @@ impl Ball {
         } else {
             Mag::two_pow(s_exp)?
         };
-        // Propagated error: |sqrt(m + d) - sqrt(m)| <= rad / (2 * sqrt(m - rad)) <= rad / sqrt(m - rad).
-        let sqrt_lo = lower.sqrt_lower();
-        let prop_err = self.rad.div_ceil(sqrt_lo)?;
+        // Exact algebraic difference-of-roots bound:
+        // |sqrt(m + d) - sqrt(m)| = |d| / (sqrt(m + d) + sqrt(m)) <= rad / (sqrt(m - rad) + sqrt(m)).
+        let denom_lo = fast_lo.sqrt_lower().add_lower(m_lo.sqrt_lower());
+        let prop_err = self.rad.div_ceil(denom_lo)?;
         let rad = prop_err.add_ceil(trunc_err)?;
         Self {
             mid: s,
@@ -929,6 +1038,40 @@ impl Ball {
     }
 }
 
+/// Rigorous outward-rounded rational bounds `(lo, hi)` with `lo <= sqrt(r) <= hi` for `r > 0`.
+fn sqrt_rational_bounds(r: &Rational, prec: u64) -> Result<(Rational, Rational), KernelError> {
+    if !r.numer().is_positive() {
+        return Err(KernelError::InvalidArgument(
+            "square root of non-positive rational",
+        ));
+    }
+    let p = prec.max(2);
+    let target_bits = p
+        .checked_mul(2)
+        .and_then(|v| v.checked_add(4))
+        .ok_or(KernelError::TooLarge)?;
+    let n_bl = r.numer().bit_length() as i128;
+    let d_bl = r.denom().bit_length() as i128;
+    let two_shift = (i128::from(target_bits) + d_bl - n_bl).max(0);
+    let shift = u64::try_from((two_shift + 1) / 2).map_err(|_| KernelError::TooLarge)?;
+    let double_shift = shift.checked_mul(2).ok_or(KernelError::TooLarge)?;
+    let scaled_num = r.numer().checked_shl(double_shift)?;
+    let (q, rem) = scaled_num
+        .divmod_floor(r.denom())
+        .ok_or(KernelError::DivisionByZero("zero rational denominator"))?;
+    let k = q
+        .isqrt()
+        .ok_or(KernelError::InvalidArgument("negative sqrt input"))?;
+    let den = Int::ONE.checked_shl(shift)?;
+    let lo = Rational::new(k.clone(), den.clone())?;
+    let hi = if rem.is_zero() && k.checked_mul(&k)? == q {
+        lo.clone()
+    } else {
+        Rational::new(k + Int::ONE, den)?
+    };
+    Ok((lo, hi))
+}
+
 /// Computes `(floor(x * 2^shift), ceil(x * 2^shift))`.
 fn shift_int_floor_ceil(x: &Int, shift: i128) -> Result<(Int, Int), KernelError> {
     if shift >= 0 {
@@ -1047,6 +1190,9 @@ mod tests {
             state
         };
 
+        let mut total_checks = 0usize;
+        let mut div_checks = 0usize;
+        let mut sqrt_checks = 0usize;
         for _ in 0..500 {
             let n1 = (next_u64() as i64) >> 20;
             let d1 = (next_u64() & 0xFFFFF) + 1;
@@ -1075,17 +1221,24 @@ mod tests {
                 &b1.sqr(prec).unwrap(),
                 &r1.mul(&r1).unwrap()
             ));
+            total_checks += 4;
             if !r2.numer().is_zero() {
-                if let Ok(q) = b1.div(&b2, prec) {
-                    assert!(encloses_rational(&q, &r1.div(&r2).unwrap()));
-                }
+                let q = b1.div(&b2, prec).unwrap();
+                assert!(encloses_rational(&q, &r1.div(&r2).unwrap()));
+                div_checks += 1;
+                total_checks += 1;
             }
             if r1.numer().is_positive() {
-                if let Ok(s) = b1.sqrt(prec) {
-                    assert!(encloses_rational(&s.sqr(prec).unwrap(), &r1));
-                }
+                let s = b1.sqrt(prec).unwrap();
+                assert!(encloses_rational(&s.sqr(prec).unwrap(), &r1));
+                sqrt_checks += 1;
+                total_checks += 1;
             }
         }
+        // Deterministic seed yields 500/500 non-zero divisions and ~250 positive sqrts (exact > 2700 checks).
+        assert_eq!(div_checks, 500);
+        assert!(sqrt_checks >= 200);
+        assert_eq!(total_checks, 2000 + div_checks + sqrt_checks);
     }
 
     #[test]
@@ -1307,6 +1460,9 @@ mod tests {
         assert_eq!(tiny_hi.sub_lower(tiny_lo), Mag::ZERO);
         assert!(!tiny_lo.sqrt_lower().is_zero());
         assert!(tiny_lo.sqrt_ceil().is_ok());
+        // `add_lower` at i64::MAX must saturate cleanly without overflow.
+        let max_sum = huge_mag.add_lower(huge_mag);
+        assert_eq!(max_sum.exp, i64::MAX);
 
         // 5. Extreme `prec` in `Ball::sqrt` must return Err(TooLarge), never wrap `2*p + 4`.
         assert!(matches!(
@@ -1314,21 +1470,103 @@ mod tests {
             Err(KernelError::TooLarge)
         ));
 
-        // 6. Strictly positive balls near zero X_j = [2^-j, 2 + 2^-j] for j >= 30
-        //    must succeed in BOTH `sqrt` and `1 / x` (exact positivity fallback).
+        // 6. Full 39-pair matrix for near-zero balls X_j = [2^-j, 2 + 2^-j] and -X_j:
+        //    Checks BOTH exact endpoints on sqrt(X_j), 1/X_j, and 1/(-X_j) (117 inclusions),
+        //    plus strict width bound on sqrt(X_60) (upper bound < 2, down from > 10^9).
         let one = Ball::from_int(Int::ONE);
-        for j in [30u64, 60, 128] {
-            let xj = Ball {
-                mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
-                exp: -(j as i64),
-                rad: Mag::ONE,
-            };
-            let s = xj.sqrt(96).unwrap();
-            let s2 = s.sqr(96).unwrap();
-            assert!(encloses_rational(&s2, &Rational::from_int(Int::ONE)));
-            let inv = one.div(&xj, 96).unwrap();
-            let prod_inv = inv.mul(&xj, 96).unwrap();
-            assert!(encloses_rational(&prod_inv, &Rational::from_int(Int::ONE)));
+        let one_r = Rational::from_int(Int::ONE);
+        let precisions = [16u64, 96, 256];
+        let exponents = [
+            28u64, 29, 30, 48, 49, 60, 128, 129, 255, 288, 289, 512, 1024,
+        ];
+        for &prec in &precisions {
+            for &j in &exponents {
+                let xj = Ball {
+                    mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+                    exp: -(j as i64),
+                    rad: Mag::ONE,
+                };
+                let xj_iv = xj.to_exact_interval().unwrap();
+                let lo_r = xj_iv.lo().clone();
+                let hi_r = xj_iv.hi().clone();
+
+                // sqrt(X_j) encloses BOTH exact endpoints [sqrt(lo), sqrt(hi)]
+                let s = xj.sqrt(prec).unwrap();
+                let s_iv = s.to_exact_interval().unwrap();
+                assert!(!s_iv.hi().numer().is_negative());
+                // Check lo_s <= sqrt(lo) (either lo_s <= 0 or lo_s^2 <= lo) and hi_s^2 >= hi.
+                if s_iv.lo().numer().is_positive() {
+                    let lo_sq = s_iv.lo().mul(s_iv.lo()).unwrap();
+                    assert!(lo_sq <= lo_r);
+                }
+                let hi_sq = s_iv.hi().mul(s_iv.hi()).unwrap();
+                assert!(hi_sq >= hi_r);
+
+                // 1 / X_j encloses BOTH exact endpoints [1/hi, 1/lo]
+                let inv_pos = one.div(&xj, prec).unwrap();
+                assert!(encloses_rational(&inv_pos, &one_r.div(&hi_r).unwrap()));
+                assert!(encloses_rational(&inv_pos, &one_r.div(&lo_r).unwrap()));
+
+                // 1 / (-X_j) encloses BOTH exact endpoints [-1/lo, -1/hi]
+                let neg_xj = xj.neg();
+                let inv_neg = one.div(&neg_xj, prec).unwrap();
+                let neg_lo_inv = one_r.div(&lo_r).unwrap().neg();
+                let neg_hi_inv = one_r.div(&hi_r).unwrap().neg();
+                assert!(encloses_rational(&inv_neg, &neg_lo_inv));
+                assert!(encloses_rational(&inv_neg, &neg_hi_inv));
+            }
         }
+
+        // Tightness regression: sqrt(X_60) at 96 bits must have upper endpoint < 2 (in fact < 1.42),
+        // eliminating the 10^9 blowup from dividing by sqrt(m - r).
+        let x60 = Ball {
+            mid: Int::ONE.checked_shl(60).unwrap() + Int::ONE,
+            exp: -60,
+            rad: Mag::ONE,
+        };
+        let s60_iv = x60.sqrt(96).unwrap().to_exact_interval().unwrap();
+        assert!(s60_iv.hi() < &Rational::from_int(Int::from(2i64)));
+
+        // 7. Kills BOTH surviving `abs_lower_mag` mutants (selecting farthest endpoint OR returning Mag::ONE):
+        //    Direct verification on positive & negative near-zero balls AND small (< 1) denominators.
+        for &(ball_lo_is_closest, sign) in &[(true, 1i64), (false, -1i64)] {
+            let b = if sign > 0 { x60.clone() } else { x60.neg() };
+            let low = b.abs_lower_mag().unwrap();
+            assert!(!low.is_zero());
+            let low_r = low.to_rational().unwrap();
+            let closest = Rational::new(Int::ONE, Int::ONE.checked_shl(60).unwrap()).unwrap();
+            assert!(low_r <= closest);
+            assert!(low_r < Rational::from_int(Int::ONE));
+            let _ = ball_lo_is_closest;
+        }
+        // Small denominator [1/8, 3/8] (fast path) and [-3/8, -1/8]: 1 / [1/8, 3/8] = [8/3, 8].
+        // Replacing lower bound by Mag::ONE underestimates rad by 8x and misses endpoint 8!
+        let small_pos = Ball {
+            mid: Int::ONE,
+            exp: -2,
+            rad: Mag::two_pow(-3).unwrap(),
+        };
+        assert!(
+            small_pos.abs_lower_mag().unwrap().to_rational().unwrap()
+                <= Rational::new(Int::ONE, Int::from(8i64)).unwrap()
+        );
+        let inv_small = one.div(&small_pos, 64).unwrap();
+        assert!(encloses_rational(
+            &inv_small,
+            &Rational::from_int(Int::from(8i64))
+        ));
+        assert!(encloses_rational(
+            &inv_small,
+            &Rational::new(Int::from(8i64), Int::from(3i64)).unwrap()
+        ));
+        let inv_small_neg = one.div(&small_pos.neg(), 64).unwrap();
+        assert!(encloses_rational(
+            &inv_small_neg,
+            &Rational::from_int(Int::from(-8i64))
+        ));
+        assert!(encloses_rational(
+            &inv_small_neg,
+            &Rational::new(Int::from(-8i64), Int::from(3i64)).unwrap()
+        ));
     }
 }
