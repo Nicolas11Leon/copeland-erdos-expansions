@@ -12,7 +12,7 @@
 
 use crate::KernelError;
 use crate::bigint::Int;
-use crate::bin_interval::BinInterval;
+use crate::bin_interval::{BinInterval, iv_from_rational};
 use crate::constants;
 use crate::exact_interval::{ExactInterval, Rational};
 use crate::transcendentals;
@@ -850,18 +850,29 @@ impl Ball {
         let m_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?;
         let lower = m_lo.sub_lower(self.rad);
         if lower.is_zero() {
-            // Fast 30-bit filter was inconclusive; check exact lower endpoint `mid * 2^exp - rad`.
+            // Fast 30-bit filter was inconclusive; check exact lower endpoint `a = mid * 2^exp - rad > 0`
+            // and exploit monotonicity ln([a, b]) = [ln(a), ln(b)] with adaptive working precision
+            // so `ln_interval`'s internal rescaling never loses positivity (eliminating j = p + 32).
             let exact = self.to_exact_interval()?;
             if !exact.lo().numer().is_positive() {
                 return Err(KernelError::InvalidArgument(
                     "ln of ball not strictly positive",
                 ));
             }
-            // Choose enough fractional bits so `to_bin_interval(iv_bits).lo() > 0`.
-            let lo_bits = exact.lo().denom().bit_length().max(p).saturating_add(4);
-            let iv = self.to_bin_interval(lo_bits)?;
-            let out = transcendentals::ln_interval(&iv, bits)?;
-            return Self::from_bin_interval(&out)?.round(p);
+            let lo_shift = exact
+                .lo()
+                .denom()
+                .bit_length()
+                .saturating_sub(exact.lo().numer().bit_length());
+            let work_p = p.max(lo_shift.saturating_add(16));
+            let work_bits = i64::try_from(work_p).map_err(|_| KernelError::TooLarge)?;
+            let a_iv = iv_from_rational(exact.lo().numer(), exact.lo().denom(), work_bits)?;
+            let b_iv = iv_from_rational(exact.hi().numer(), exact.hi().denom(), work_bits)?;
+            let ln_a = transcendentals::ln_interval(&a_iv, work_bits)?;
+            let ln_b = transcendentals::ln_interval(&b_iv, work_bits)?;
+            let combined =
+                BinInterval::with_bits(ln_a.lo().clone(), ln_b.hi().clone(), i128::from(work_p))?;
+            return Self::from_bin_interval(&combined)?.round(p);
         }
         let mid_iv = self.midpoint_bin_interval(p)?;
         let ln_mid_iv = transcendentals::ln_interval(&mid_iv, bits)?;
@@ -1204,21 +1215,36 @@ mod tests {
             &hi_pt.ln(prec).unwrap(),
         );
 
-        // 3. Strictly positive ball near zero where 30-bit Mag filter is inconclusive:
-        //    m = 1 + 2^-30, r = 1 => [2^-30, 2 + 2^-30] must succeed and enclose ln(2^-30) and ln(2).
-        let near_zero = Ball {
-            mid: Int::from((1u64 << 30) + 1),
-            exp: -30,
-            rad: Mag::ONE,
-        };
-        let ln_nz = near_zero.ln(96).unwrap().to_exact_interval().unwrap();
-        let ln_lo = Ball::from_dyadic(Int::ONE, -30)
-            .ln(96)
-            .unwrap()
-            .to_exact_interval()
-            .unwrap();
-        let ln_2 = Ball::ln2(96).unwrap().to_exact_interval().unwrap();
-        assert!(ln_nz.lo() <= ln_lo.lo() && ln_nz.hi() >= ln_2.hi());
+        // 3. Strictly positive balls near zero X_j = [2^-j, 2 + 2^-j] across j > p + 32:
+        //    must succeed without spurious rejection and enclose BOTH ln(2^-j) and ln(2 + 2^-j).
+        for &(p_test, j) in &[
+            (16u64, 49u64),
+            (96, 30),
+            (96, 129),
+            (96, 255),
+            (256, 289),
+            (256, 512),
+        ] {
+            let xj = Ball {
+                mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+                exp: -(j as i64),
+                rad: Mag::ONE,
+            };
+            let ln_xj = xj.ln(p_test).unwrap().to_exact_interval().unwrap();
+            let ln_lo = Ball::from_dyadic(Int::ONE, -(j as i64))
+                .ln(p_test.max(64))
+                .unwrap()
+                .to_exact_interval()
+                .unwrap();
+            let hi_pt =
+                Ball::from_dyadic(Int::ONE.checked_shl(j + 1).unwrap() + Int::ONE, -(j as i64));
+            let ln_hi = hi_pt
+                .ln(p_test.max(64))
+                .unwrap()
+                .to_exact_interval()
+                .unwrap();
+            assert!(ln_xj.lo() <= ln_lo.lo() && ln_xj.hi() >= ln_hi.hi());
+        }
     }
 
     #[test]
