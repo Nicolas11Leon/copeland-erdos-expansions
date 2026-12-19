@@ -1,8 +1,12 @@
-"""Reproducible consolidation of Scientific Campaign §6 with 2-phase FDR sieve (B5.1, #363).
+"""Reproducible consolidation of Scientific Campaign §6 (fast verifier scope, B5.1 part 1, #363).
 
-Verifies Paper 19 (Wieferich & semiprime zeros g_b(pq) = 0) and Paper 21 (power towers
-S_A = sum n^{-n}, Liouville transcendence, and Mobius scaling), executes a two-phase
-discovery/holdout anti-mirage sieve, and seals all results with SHA-256 digests.
+Verifies Paper 19 (fast verifier up to 10^7: Wieferich & semiprime zeros g_b(pq) = 0) and
+Paper 21 (power towers S_A = sum n^{-n}, Liouville transcendence, and Mobius scaling),
+executes the two-phase exact-rational anti-mirage sieve with explicit sample sizes, and
+seals all results with deterministic SHA-256 digests.
+
+Note: The full partitioned 10^{10}+ semiprime census referenced in #363 is outside this
+fast verifier consolidation and remains tracked for Phase 2.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ import json
 import subprocess
 import sys
 from dataclasses import asdict
+from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,13 +26,18 @@ sys.path.insert(0, str(ROOT / "src"))
 import ceexp  # noqa: E402
 from cross_validate_verifiers import mask as mask_volatile_timings  # noqa: E402
 from fdr_sieve import (  # noqa: E402
+    SIEVE_SCHEMA_VERSION,
     HypothesisRecord,
     run_two_phase_sieve,
     two_sided_z_pvalue,
+    verify_serialized_verdicts,
 )
 
+FDR_ALPHA = Fraction(1, 20)
+HOLDOUT_ALPHA = Fraction(1, 100)
 
-def _run_verifier(rel_path: str) -> dict[str, object]:
+
+def _run_verifier(rel_path: str, scope: str) -> dict[str, object]:
     p = ROOT / rel_path
     proc = subprocess.run(
         [sys.executable, str(p)],
@@ -40,104 +50,143 @@ def _run_verifier(rel_path: str) -> dict[str, object]:
     digest = hashlib.sha256(canonical_out.encode("utf-8")).hexdigest()
     return {
         "script": rel_path,
+        "scope": scope,
         "returncode": proc.returncode,
         "stdout_sha256": digest,
         "stdout_lines": len(canonical_out.splitlines()),
     }
 
 
-def _prime_mod4_bias_pvalue(primes: list[int]) -> float:
-    # Chebyshev bias sanity check: excess of p == 3 (mod 4) vs p == 1 (mod 4).
+def _prime_mod4_bias_pvalue(primes: list[int]) -> tuple[float, int, int]:
+    # Two-sided normal approximation to odd prime mod-4 excess (empirical check).
     odd = [p for p in primes if p > 2]
     c3 = sum(1 for p in odd if (p & 3) == 3)
     n = len(odd)
     z = (c3 - 0.5 * n) / (0.5 * (n**0.5))
-    return two_sided_z_pvalue(z)
+    return two_sided_z_pvalue(z), n, c3
 
 
 def main() -> None:
-    v19 = _run_verifier("papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py")
-    v21 = _run_verifier("papers/power-towers-mobius-scaling/verify_paper21.py")
+    v19 = _run_verifier(
+        "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
+        "fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2)",
+    )
+    v21 = _run_verifier(
+        "papers/power-towers-mobius-scaling/verify_paper21.py",
+        "exact verification of Paper 21 power-tower & Mobius theorems",
+    )
 
-    # Two-phase discovery (primes <= 200,000) vs disjoint holdout (200,000 < p <= 400,000)
+    # Disjoint two-phase sample: discovery (odd primes <= 200,000) vs holdout (200,000 < p <= 400,000)
     all_p = ceexp.primes_up_to(400_000)
     disc_p = [p for p in all_p if p <= 200_000]
     hold_p = [p for p in all_p if p > 200_000]
+    disc_pval, disc_n, disc_c3 = _prime_mod4_bias_pvalue(disc_p)
+    hold_pval, hold_n, hold_c3 = _prime_mod4_bias_pvalue(hold_p)
 
-    # Example hypotheses demonstrating strict separation:
     records = [
         HypothesisRecord(
             "P19-THM-WIEFERICH",
-            "g_b(p^2)=0 iff p is base-b Wieferich for prime p > b (Paper 19 Thm 2.1)",
-            0.0,
-            0.0,
+            "g_b(p^2)=0 iff p is base-b Wieferich for prime p > b",
+            Fraction(0, 1),
+            Fraction(0, 1),
             deterministic_proof=True,
+            proof_ref="Paper 19 Thm 2.1 (papers/semiprime-zeros-mobius-teichmuller)",
         ),
         HypothesisRecord(
             "P19-COR-COPRIME-ORD",
-            "g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes (Paper 19 Cor 2.3)",
-            0.0,
-            0.0,
+            "g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes",
+            Fraction(0, 1),
+            Fraction(0, 1),
             deterministic_proof=True,
+            proof_ref="Paper 19 Cor 2.3 (papers/semiprime-zeros-mobius-teichmuller)",
         ),
         HypothesisRecord(
             "P21-THM-LIOUVILLE",
-            "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under Paper 21 Thm 2.2 divisibility and growth hypotheses",
-            0.0,
-            0.0,
+            "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under divisibility and growth hypotheses",
+            Fraction(0, 1),
+            Fraction(0, 1),
             deterministic_proof=True,
+            proof_ref="Paper 21 Thm 2.2 (papers/power-towers-mobius-scaling)",
         ),
         HypothesisRecord(
             "P21-THM-MOBIUS-EXACT",
-            "Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers (Paper 21 Thm 3.1)",
-            0.0,
-            0.0,
+            "Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers",
+            Fraction(0, 1),
+            Fraction(0, 1),
             deterministic_proof=True,
+            proof_ref="Paper 21 Thm 3.1 (papers/power-towers-mobius-scaling)",
         ),
         HypothesisRecord(
             "S6-STAT-MOD4-HOLDOUT",
-            "Disjoint holdout check on odd prime mod-4 excess (expected noise on disjoint tail)",
-            _prime_mod4_bias_pvalue(disc_p),
-            _prime_mod4_bias_pvalue(hold_p),
+            "Disjoint holdout check on odd prime mod-4 excess (two-sided normal approx., expected noise on disjoint tail)",
+            disc_pval,
+            hold_pval,
             deterministic_proof=False,
         ),
     ]
 
-    verdicts, sieve_sha = run_two_phase_sieve(records, fdr_alpha=0.05, holdout_alpha=0.01)
+    verdicts, sieve_sha = run_two_phase_sieve(
+        records, fdr_alpha=FDR_ALPHA, holdout_alpha=HOLDOUT_ALPHA
+    )
+    verdicts_dicts = [asdict(v) for v in verdicts]
+    fdr_alpha_str = f"{FDR_ALPHA.numerator}/{FDR_ALPHA.denominator}"
+    hold_alpha_str = f"{HOLDOUT_ALPHA.numerator}/{HOLDOUT_ALPHA.denominator}"
+    if not verify_serialized_verdicts(
+        verdicts_dicts,
+        fdr_alpha_exact=fdr_alpha_str,
+        holdout_alpha_exact=hold_alpha_str,
+    ):
+        raise RuntimeError("serialized sieve verdicts failed exact round-trip verification")
 
     artifact = {
-        "campaign": "v4.1-B5.1-section-6",
+        "campaign": "v4.1-B5.1-part1-section-6-fast-verifiers",
         "ceexp_version": ceexp.__version__,
+        "sieve_schema_version": SIEVE_SCHEMA_VERSION,
+        "fdr_alpha_exact": fdr_alpha_str,
+        "holdout_alpha_exact": hold_alpha_str,
+        "empirical_sample": {
+            "model": "two-sided normal approximation via math.erfc on odd primes mod 4",
+            "discovery_range": "2 < p <= 200000",
+            "discovery_n": disc_n,
+            "discovery_mod4_3": disc_c3,
+            "holdout_range": "200000 < p <= 400000",
+            "holdout_n": hold_n,
+            "holdout_mod4_3": hold_c3,
+        },
         "verifiers": [v19, v21],
         "sieve_sha256": sieve_sha,
-        "verdicts": [asdict(v) for v in verdicts],
+        "verdicts": verdicts_dicts,
     }
     cert_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
     cert_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     lines = [
-        "# Campaign §6 Consolidation & Two-Phase Anti-Mirage Sieve Report (B5.1, #363)",
+        "# Campaign §6 Consolidation & Two-Phase Anti-Mirage Sieve Report (B5.1 part 1, #363)",
         "",
         f"- **ceexp version:** `{ceexp.__version__}`",
+        f"- **Sieve schema:** `v{SIEVE_SCHEMA_VERSION}` (`fdr_alpha = {fdr_alpha_str}`, `holdout_alpha = {hold_alpha_str}`)",
         f"- **Sieve SHA-256:** `{sieve_sha}`",
+        f"- **Empirical holdout sample:** discovery $N_1 = {disc_n}$ ($2 < p \\le 200{{,}}000$, $c_3 = {disc_c3}$), holdout $N_2 = {hold_n}$ ($200{{,}}000 < p \\le 400{{,}}000$, $c_3 = {hold_c3}$), two-sided normal approximation via `math.erfc`.",
+        "- **Scope note:** This consolidation covers the fast deterministic verifiers (`verify_paper19.py` up to $10^7$ and `verify_paper21.py`). The full partitioned $10^{10}+$ semiprime census remains open for Phase 2 of #363.",
         "",
         "## 1. Verifier Digests (Deterministic Exact Oracles)",
         "",
-        "| Script | Return code | Lines | `stdout` SHA-256 |",
-        "| :--- | ---: | ---: | :--- |",
-        f"| `{v19['script']}` | {v19['returncode']} | {v19['stdout_lines']} | `{v19['stdout_sha256']}` |",
-        f"| `{v21['script']}` | {v21['returncode']} | {v21['stdout_lines']} | `{v21['stdout_sha256']}` |",
+        "| Script | Scope | Return code | Lines | `stdout` SHA-256 |",
+        "| :--- | :--- | ---: | ---: | :--- |",
+        f"| `{v19['script']}` | {v19['scope']} | {v19['returncode']} | {v19['stdout_lines']} | `{v19['stdout_sha256']}` |",
+        f"| `{v21['script']}` | {v21['scope']} | {v21['returncode']} | {v21['stdout_lines']} | `{v21['stdout_sha256']}` |",
         "",
-        "## 2. Two-Phase Sieve Classification (Proved vs. Confirmed vs. Noise)",
+        "## 2. Two-Phase Sieve Classification (Proved vs. Confirmed vs. Pending vs. Noise)",
         "",
-        "| ID | Classification | Phase-1 $p$ | BH $q$ | Phase-2 $p$ | Description |",
+        "| ID | Classification | Phase-1 $p$ | BH $q$ | Phase-2 $p$ | Proof Ref / Description |",
         "| :--- | :--- | ---: | ---: | ---: | :--- |",
     ]
     for v in verdicts:
         hp = "n/a" if v.holdout_p is None else f"{v.holdout_p:.3e}"
+        ref = f" [{v.proof_ref}]" if v.proof_ref else ""
         lines.append(
             f"| `{v.hypothesis_id}` | **{v.classification}** | {v.discovery_p:.3e} | "
-            f"{v.bh_q_value:.3e} | {hp} | {v.description} |"
+            f"{v.bh_q_value:.3e} | {hp} | {v.description}{ref} |"
         )
     lines.extend(
         [

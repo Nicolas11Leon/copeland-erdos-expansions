@@ -1,12 +1,16 @@
-"""Tests for the two-phase FDR/Bonferroni anti-mirage sieve (B5.1, #363)."""
+"""Tests for the two-phase exact-rational FDR/Bonferroni anti-mirage sieve (B5.1, #363)."""
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
+from dataclasses import asdict
+from fractions import Fraction
 from pathlib import Path
 
-SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -15,6 +19,7 @@ from fdr_sieve import (  # noqa: E402
     benjamini_hochberg_qvalues,
     run_two_phase_sieve,
     two_sided_z_pvalue,
+    verify_serialized_verdicts,
 )
 
 
@@ -26,10 +31,13 @@ class TestFdrSieve(unittest.TestCase):
         self.assertAlmostEqual(qs[2], 0.06666666666666667, places=12)
         self.assertTrue(all(0.0 <= q <= 1.0 for q in qs))
 
-    def test_two_phase_separates_theorems_signals_and_mirages(self) -> None:
+    def test_two_phase_separates_theorems_signals_pending_and_mirages(self) -> None:
         records = [
-            HypothesisRecord("T1", "Proved algebraic identity", 0.0, 0.0, deterministic_proof=True),
+            HypothesisRecord(
+                "T1", "Proved algebraic identity", 0.0, 0.0, deterministic_proof=True, proof_ref="Thm 1.1"
+            ),
             HypothesisRecord("S1", "True bias replicating on holdout", 1e-8, 1e-9),
+            HypothesisRecord("P1", "Passes Phase 1, holdout missing", 1e-5, None),
             HypothesisRecord("M1", "Phase-1 mirage failing holdout", 0.002, 0.42),
             HypothesisRecord("N1", "Pure noise", 0.71, 0.63),
         ]
@@ -37,6 +45,9 @@ class TestFdrSieve(unittest.TestCase):
         by_id = {v.hypothesis_id: v for v in verdicts}
         self.assertEqual(by_id["T1"].classification, "PROVED_THEOREM")
         self.assertEqual(by_id["S1"].classification, "CONFIRMED_SIGNAL")
+        self.assertEqual(by_id["P1"].classification, "PENDING_HOLDOUT")
+        self.assertTrue(by_id["P1"].passed_phase1_fdr)
+        self.assertFalse(by_id["P1"].passed_phase2_bonferroni)
         self.assertEqual(by_id["M1"].classification, "STATISTICAL_NOISE")
         self.assertEqual(by_id["N1"].classification, "STATISTICAL_NOISE")
 
@@ -50,9 +61,7 @@ class TestFdrSieve(unittest.TestCase):
         self.assertLess(two_sided_z_pvalue(5.0), 1e-6)
 
     def test_mutation_killers_boundary_equality_and_bonferroni(self) -> None:
-        # 1. Kills changing `<=` to `<` on Phase-1 FDR and Phase-2 Bonferroni boundaries:
-        #    Single hypothesis with discovery_p == fdr_alpha and holdout_p == holdout_alpha
-        #    MUST pass both phases.
+        # 1. Exact threshold match passes both phases.
         exact_boundary = [
             HypothesisRecord("B1", "Exact threshold match", 0.05, 0.01),
         ]
@@ -61,9 +70,7 @@ class TestFdrSieve(unittest.TestCase):
         self.assertTrue(verdicts[0].passed_phase2_bonferroni)
         self.assertEqual(verdicts[0].classification, "CONFIRMED_SIGNAL")
 
-        # 2. Kills removing Bonferroni division by `phase1_survivors`:
-        #    With 3 Phase-1 survivors and holdout_alpha = 0.01, Bonferroni threshold is 0.01 / 3 = 0.00333...
-        #    A candidate with holdout_p = 0.005 passes naive alpha=0.01 but MUST FAIL Bonferroni!
+        # 2. Bonferroni division by phase1_survivors.
         multi = [
             HypothesisRecord("H1", "Strong survivor", 1e-5, 1e-6),
             HypothesisRecord("H2", "Passes naive 0.01, fails Bonferroni 0.01/3", 1e-4, 0.005),
@@ -77,9 +84,7 @@ class TestFdrSieve(unittest.TestCase):
         self.assertEqual(by_id["H2"].classification, "STATISTICAL_NOISE")
         self.assertEqual(by_id["H3"].classification, "CONFIRMED_SIGNAL")
 
-        # 3. Kills changing `<=` to `<` in `phase1_survivors` counter:
-        #    H1 (0.01) and H2 (0.05) yield BH q = [0.02, 0.05]. Both <= 0.05 => 2 survivors =>
-        #    Bonferroni threshold = 0.01 / 2 = 0.005, so H1 (holdout_p=0.0075) MUST fail.
+        # 3. Kills changing `<=` to `<` in `phase1_survivors` counter.
         tie_counter = [
             HypothesisRecord("H1", "Fails when H2 is counted at q == 0.05", 0.01, 0.0075),
             HypothesisRecord("H2", "Exact boundary q == 0.05", 0.05, 0.001),
@@ -95,15 +100,15 @@ class TestFdrSieve(unittest.TestCase):
             HypothesisRecord("E2", "emp 2", 0.50, 0.001),
         ]
         with_theorems = emp_only + [
-            HypothesisRecord(f"T{i}", f"thm {i}", 0.0, 0.0, deterministic_proof=True)
+            HypothesisRecord(f"T{i}", f"thm {i}", 0.0, 0.0, deterministic_proof=True, proof_ref=f"Thm {i}")
             for i in range(4)
         ]
         v_emp, _ = run_two_phase_sieve(emp_only, fdr_alpha=0.05, holdout_alpha=0.01)
         v_mix, _ = run_two_phase_sieve(with_theorems, fdr_alpha=0.05, holdout_alpha=0.01)
-        self.assertEqual(v_emp[0].bh_q_value, v_mix[0].bh_q_value)
+        self.assertEqual(v_emp[0].bh_q_exact, v_mix[0].bh_q_exact)
         self.assertEqual(v_mix[0].classification, "STATISTICAL_NOISE")
 
-        # 5. Negative, >1, or bool probabilities/alphas and non-bool deterministic_proof MUST raise.
+        # 5. Strict validation of probabilities, alphas, bools, and proof_ref.
         with self.assertRaises(ValueError):
             run_two_phase_sieve([HypothesisRecord("BAD", "neg holdout", 0.001, -1.0)])
         with self.assertRaises(ValueError):
@@ -111,12 +116,14 @@ class TestFdrSieve(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_two_phase_sieve([HypothesisRecord("BAD3", "str proof", 1.0, 1.0, deterministic_proof="false")])  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
+            run_two_phase_sieve([HypothesisRecord("BAD4", "missing ref", 0.0, 0.0, deterministic_proof=True)])
+        with self.assertRaises(ValueError):
             run_two_phase_sieve([HypothesisRecord("OK", "ok", 0.01, 0.001)], fdr_alpha=True)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             run_two_phase_sieve([HypothesisRecord("OK", "ok", 0.01, 0.001)], holdout_alpha=True)  # type: ignore[arg-type]
 
-    def test_exact_rational_comparisons_prevent_float_misclassification(self) -> None:
-        # 1. Three tied p=0.05 at alpha=0.05: exact q == 0.05 (float 0.05*3/3 gave 0.05000000000000001).
+    def test_exact_rational_comparisons_and_serialized_traceability(self) -> None:
+        # 1. Three tied p=0.05 at alpha=0.05 -> exact q == 0.05.
         tied3 = [HypothesisRecord(f"T{i}", "tied", 0.05, 0.0001) for i in range(3)]
         v_tied, _ = run_two_phase_sieve(tied3, fdr_alpha=0.05, holdout_alpha=0.01)
         self.assertTrue(all(v.classification == "CONFIRMED_SIGNAL" for v in v_tied))
@@ -134,6 +141,52 @@ class TestFdrSieve(unittest.TestCase):
         ]
         v_bonf, _ = run_two_phase_sieve(bonf_case, fdr_alpha=0.05, holdout_alpha=0.01)
         self.assertTrue(all(v.classification == "STATISTICAL_NOISE" for v in v_bonf))
+
+        # 4. Exact rational traceability after JSON serialization for 1/20 vs 1/20 + 10^-19:
+        #    Both round to float 0.05, yet exact serialized rationals preserve the distinct decisions.
+        alpha = Fraction(1, 20)
+        hold_a = Fraction(1, 100)
+        v_in, _ = run_two_phase_sieve(
+            [HypothesisRecord("EXACT_IN", "p == 1/20", Fraction(1, 20), Fraction(1, 10**5))],
+            fdr_alpha=alpha,
+            holdout_alpha=hold_a,
+        )
+        v_out, _ = run_two_phase_sieve(
+            [
+                HypothesisRecord(
+                    "EXACT_OUT",
+                    "p == 1/20 + 10^-19",
+                    Fraction(1, 20) + Fraction(1, 10**19),
+                    Fraction(1, 10**5),
+                )
+            ],
+            fdr_alpha=alpha,
+            holdout_alpha=hold_a,
+        )
+        self.assertEqual(v_in[0].classification, "CONFIRMED_SIGNAL")
+        self.assertEqual(v_out[0].classification, "STATISTICAL_NOISE")
+        ser_in = json.loads(json.dumps([asdict(v_in[0])]))
+        ser_out = json.loads(json.dumps([asdict(v_out[0])]))
+        self.assertEqual(ser_in[0]["discovery_p"], ser_out[0]["discovery_p"])  # both 0.05 as float
+        self.assertNotEqual(ser_in[0]["discovery_p_exact"], ser_out[0]["discovery_p_exact"])
+        self.assertTrue(
+            verify_serialized_verdicts(ser_in, fdr_alpha_exact="1/20", holdout_alpha_exact="1/100")
+        )
+        self.assertTrue(
+            verify_serialized_verdicts(ser_out, fdr_alpha_exact="1/20", holdout_alpha_exact="1/100")
+        )
+
+        # 5. Saved Campaign §6 certificate passes exact serialized round-trip check.
+        s6_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
+        if s6_path.is_file():
+            s6 = json.loads(s6_path.read_text(encoding="utf-8"))
+            self.assertTrue(
+                verify_serialized_verdicts(
+                    s6["verdicts"],
+                    fdr_alpha_exact=s6["fdr_alpha_exact"],
+                    holdout_alpha_exact=s6["holdout_alpha_exact"],
+                )
+            )
 
 
 if __name__ == "__main__":

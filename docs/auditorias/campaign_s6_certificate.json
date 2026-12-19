@@ -1,68 +1,102 @@
 {
-  "campaign": "v4.1-B5.1-section-6",
+  "campaign": "v4.1-B5.1-part1-section-6-fast-verifiers",
   "ceexp_version": "4.0.0",
-  "sieve_sha256": "c6bffae7f89b93930e33abadbb0c0b50eed3b2c4312a7d4e748814beffe05bbc",
+  "empirical_sample": {
+    "discovery_mod4_3": 9006,
+    "discovery_n": 17983,
+    "discovery_range": "2 < p <= 200000",
+    "holdout_mod4_3": 7953,
+    "holdout_n": 15876,
+    "holdout_range": "200000 < p <= 400000",
+    "model": "two-sided normal approximation via math.erfc on odd primes mod 4"
+  },
+  "fdr_alpha_exact": "1/20",
+  "holdout_alpha_exact": "1/100",
+  "sieve_schema_version": 2,
+  "sieve_sha256": "7d58881831c64cc1334555d5c887f7a8b77298c8b1359df08e10028f0d1fb636",
   "verdicts": [
     {
+      "bh_q_exact": "0/1",
       "bh_q_value": 0.0,
       "classification": "PROVED_THEOREM",
-      "description": "g_b(p^2)=0 iff p is base-b Wieferich for prime p > b (Paper 19 Thm 2.1)",
+      "description": "g_b(p^2)=0 iff p is base-b Wieferich for prime p > b",
       "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
       "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
       "hypothesis_id": "P19-THM-WIEFERICH",
       "passed_phase1_fdr": true,
-      "passed_phase2_bonferroni": true
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "Paper 19 Thm 2.1 (papers/semiprime-zeros-mobius-teichmuller)"
     },
     {
+      "bh_q_exact": "0/1",
       "bh_q_value": 0.0,
       "classification": "PROVED_THEOREM",
-      "description": "g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes (Paper 19 Cor 2.3)",
+      "description": "g_b(pq)=0 (p,q>b) => gcd(ord_p(2), ord_q(2))=1 and d^2 CRT classes",
       "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
       "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
       "hypothesis_id": "P19-COR-COPRIME-ORD",
       "passed_phase1_fdr": true,
-      "passed_phase2_bonferroni": true
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "Paper 19 Cor 2.3 (papers/semiprime-zeros-mobius-teichmuller)"
     },
     {
+      "bh_q_exact": "0/1",
       "bh_q_value": 0.0,
       "classification": "PROVED_THEOREM",
-      "description": "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under Paper 21 Thm 2.2 divisibility and growth hypotheses",
+      "description": "Power-tower series S_A = sum_{n in A} n^{-n} is Liouville/transcendental under divisibility and growth hypotheses",
       "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
       "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
       "hypothesis_id": "P21-THM-LIOUVILLE",
       "passed_phase1_fdr": true,
-      "passed_phase2_bonferroni": true
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "Paper 21 Thm 2.2 (papers/power-towers-mobius-scaling)"
     },
     {
+      "bh_q_exact": "0/1",
       "bh_q_value": 0.0,
       "classification": "PROVED_THEOREM",
-      "description": "Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers (Paper 21 Thm 3.1)",
+      "description": "Exact Mobius partial-quotient ratio g^2/(b*s^2) on base-b power towers",
       "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
       "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
       "hypothesis_id": "P21-THM-MOBIUS-EXACT",
       "passed_phase1_fdr": true,
-      "passed_phase2_bonferroni": true
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "Paper 21 Thm 3.1 (papers/power-towers-mobius-scaling)"
     },
     {
+      "bh_q_exact": "3732532416087877/4503599627370496",
       "bh_q_value": 0.8287886857001052,
       "classification": "STATISTICAL_NOISE",
-      "description": "Disjoint holdout check on odd prime mod-4 excess (expected noise on disjoint tail)",
+      "description": "Disjoint holdout check on odd prime mod-4 excess (two-sided normal approx., expected noise on disjoint tail)",
       "discovery_p": 0.8287886857001052,
+      "discovery_p_exact": "3732532416087877/4503599627370496",
       "holdout_p": 0.811807228003433,
+      "holdout_p_exact": "457006841191617/562949953421312",
       "hypothesis_id": "S6-STAT-MOD4-HOLDOUT",
       "passed_phase1_fdr": false,
-      "passed_phase2_bonferroni": false
+      "passed_phase2_bonferroni": false,
+      "proof_ref": null
     }
   ],
   "verifiers": [
     {
       "returncode": 0,
+      "scope": "fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2)",
       "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
       "stdout_lines": 12,
       "stdout_sha256": "9428cd53c67bdd83c5b7b963f30fdd8bfdba3dfbd38e6ecfbeee030bb9693b57"
     },
     {
       "returncode": 0,
+      "scope": "exact verification of Paper 21 power-tower & Mobius theorems",
       "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
       "stdout_lines": 10,
       "stdout_sha256": "2a283f80ccf19badba43753a6854fc4b3f36355619e476e124eb91260225c5af"
