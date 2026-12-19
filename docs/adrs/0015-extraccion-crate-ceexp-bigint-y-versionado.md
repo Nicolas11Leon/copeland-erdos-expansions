@@ -1,7 +1,8 @@
 # ADR-0015: Extracción del Motor de Enteros Grandes al Crate `ceexp-bigint` y Política de Versionado
 
-- **Status:** Proposed (activates on `v4.1.0` release merge)
+- **Status:** Proposed
 - **Date:** 2026-12-19
+- **Milestones:** Policy acceptance & extraction authorization (Phase 1 merge, syncing `docs/adrs/README.md` to `Accepted`) → Crate extraction (Phase 2, branching from a revision where `Accepted` is recorded) → Distributed release effect (`v4.1.0` release merge)
 - **Tracking:** Epic E5 (#362), Ticket B5.3 (#365)
 
 ## Context
@@ -24,8 +25,8 @@ Publishing the standalone big-integer engine to `crates.io` requires defining a 
    - `ceexp-bigint` follows independent SemVer on `crates.io` (starting at `0.1.0`), allowing Rust consumers to depend on it without coupling to Python wheel releases.
    - `ceexp` and `ceexp-core` continue to share an identical release version on PyPI (e.g., `4.1.0`, ADR-0010), verified by CI.
 4. **Unambiguous ordered execution sequence (acceptance strictly precedes extraction):**
-   1. **Formal acceptance of `ADR-0015`** (this PR, Phase 1): merges `ADR-0015` (flipped to `Accepted` upon author merge approval) and updates `AGENTS.md §2.1` without duplicating `bigint` code or touching `rust/Cargo.toml`.
-   2. **Crate extraction (Phase 2, after `#375`–`#392` merge into `qa`):** move the existing `ceexp_core::bigint` implementation (preserving all unit tests, properties, and `ceexp_asm` parity) into `rust/ceexp_bigint`.
+   1. **Formal acceptance of `ADR-0015` (this PR, Phase 1):** remains `Proposed` until explicit author approval; on acceptance, record the policy acceptance date, synchronize `docs/adrs/README.md` to `Accepted`, and update `AGENTS.md §2.1` without duplicating `bigint` code or touching `rust/Cargo.toml`.
+   2. **Crate extraction (Phase 2, targeting a revision where `Accepted` is already recorded and after `#375`–`#392` merge into `qa`):** move the existing `ceexp_core::bigint` implementation (preserving all unit tests, properties, and `ceexp_asm` parity) into `rust/ceexp_bigint`.
    3. **Parity & dependency verification:** confirm zero external crates, `#![forbid(unsafe_code)]`, `MIT OR Apache-2.0`, `wasm32`, and 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib`.
    4. **Dry-run packaging:** `cargo publish --dry-run -p ceexp-bigint` with zero warnings.
    5. **Multi-platform reproducibility:** verify reproducible wheels (`scripts/check_reproducible.py`) across Linux, macOS, and Windows with coupled `ceexp` / `ceexp-core` version `4.1.0`.
