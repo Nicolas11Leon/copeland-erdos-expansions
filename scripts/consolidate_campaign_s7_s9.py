@@ -15,9 +15,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
+from cross_validate_verifiers import mask as mask_volatile_timings  # noqa: E402
 
 PAPERS_18_21 = [
     ("Paper 18", "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py"),
@@ -35,13 +37,13 @@ def _run_verifier(label: str, rel_path: str) -> dict[str, object]:
         text=True,
         check=True,
     )
-    out = proc.stdout.strip()
-    digest = hashlib.sha256(out.encode("utf-8")).hexdigest()
+    canonical_out = mask_volatile_timings(proc.stdout.strip())
+    digest = hashlib.sha256(canonical_out.encode("utf-8")).hexdigest()
     return {
         "paper": label,
         "script": rel_path,
         "returncode": proc.returncode,
-        "stdout_lines": len(out.splitlines()),
+        "stdout_lines": len(canonical_out.splitlines()),
         "stdout_sha256": digest,
     }
 

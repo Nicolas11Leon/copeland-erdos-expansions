@@ -1,6 +1,6 @@
-# OEIS submission drafts
+# OEIS submission drafts and tracking
 
-Borradores; el autor debe revisarlos y enviarlos. (Drafts; the author must review and submit them. Nothing has been submitted.)
+Estado de borradores y envíos a la OEIS (actualizado conforme el autor revisa y envía cada entrada de forma secuencial).
 
 Searches were made on oeis.org on the dates of the work session by querying the first terms of each sequence. Placeholder `A000000` marks the numbers OEIS will assign. Cross-referenced A-numbers (A033308, A096166, A001601, A000051, A191690) were checked to exist.
 

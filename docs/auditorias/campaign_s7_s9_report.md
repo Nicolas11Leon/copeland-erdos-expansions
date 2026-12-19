@@ -1,16 +1,16 @@
 # Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2, #364)
 
 - **ceexp version:** `4.0.0`
-- **Bundle SHA-256:** `c59fa8885d06f799cea52adccb570323e88b75e9cace77cfa2fa3428988e2eea`
+- **Bundle SHA-256:** `a849f20b01d7c5269fa4fd039f70b03113ca264d6e2cf7efc0b75f24b18c9ed4`
 
 ## 1. Papers 18–21 Deterministic Verifiers
 
 | Paper | Verifier script | Return code | Lines | `stdout` SHA-256 |
 | :--- | :--- | ---: | ---: | :--- |
-| Paper 18 | `papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py` | 0 | 9 | `a41635b9d7aeb733b46a236894f667bd0898b055180d60d8cf6b6f6ce5461507` |
-| Paper 19 | `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | 0 | 12 | `e7b79f2d83b9a33ded8da332446fe2f9537ca5f3e6896a0b7130280c6664de52` |
-| Paper 20 | `papers/integral-sphere-packings-arithmetic/verify_paper20.py` | 0 | 8 | `c1c5720e90e3f240a3573332d0ae53d0967e16583309aef1999e820be47d1a8a` |
-| Paper 21 | `papers/power-towers-mobius-scaling/verify_paper21.py` | 0 | 10 | `d821a96acf9e10a37d7555fdc3389cfc4c232fbb5fd718de188520ded776d599` |
+| Paper 18 | `papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py` | 0 | 9 | `e15d35fbbdae68c06a644850ce323d8c21bf0d2c13366edfd075653dd0e86904` |
+| Paper 19 | `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | 0 | 12 | `9428cd53c67bdd83c5b7b963f30fdd8bfdba3dfbd38e6ecfbeee030bb9693b57` |
+| Paper 20 | `papers/integral-sphere-packings-arithmetic/verify_paper20.py` | 0 | 8 | `8bef7ccbccabea9187b8e13a961769d2b207cd8eb9ba0cfb146fb0eeda6a064b` |
+| Paper 21 | `papers/power-towers-mobius-scaling/verify_paper21.py` | 0 | 10 | `2a283f80ccf19badba43753a6854fc4b3f36355619e476e124eb91260225c5af` |
 
 ## 2. OEIS Submission Package Status (#204)
 

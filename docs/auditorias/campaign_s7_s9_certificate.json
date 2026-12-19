@@ -1,5 +1,5 @@
 {
-  "bundle_sha256": "c59fa8885d06f799cea52adccb570323e88b75e9cace77cfa2fa3428988e2eea",
+  "bundle_sha256": "a849f20b01d7c5269fa4fd039f70b03113ca264d6e2cf7efc0b75f24b18c9ed4",
   "campaign": "v4.1-B5.2-sections-7-to-9-and-papers-18-21",
   "ceexp_version": "4.0.0",
   "oeis_package": {
@@ -16,28 +16,28 @@
       "returncode": 0,
       "script": "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py",
       "stdout_lines": 9,
-      "stdout_sha256": "a41635b9d7aeb733b46a236894f667bd0898b055180d60d8cf6b6f6ce5461507"
+      "stdout_sha256": "e15d35fbbdae68c06a644850ce323d8c21bf0d2c13366edfd075653dd0e86904"
     },
     {
       "paper": "Paper 19",
       "returncode": 0,
       "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
       "stdout_lines": 12,
-      "stdout_sha256": "e7b79f2d83b9a33ded8da332446fe2f9537ca5f3e6896a0b7130280c6664de52"
+      "stdout_sha256": "9428cd53c67bdd83c5b7b963f30fdd8bfdba3dfbd38e6ecfbeee030bb9693b57"
     },
     {
       "paper": "Paper 20",
       "returncode": 0,
       "script": "papers/integral-sphere-packings-arithmetic/verify_paper20.py",
       "stdout_lines": 8,
-      "stdout_sha256": "c1c5720e90e3f240a3573332d0ae53d0967e16583309aef1999e820be47d1a8a"
+      "stdout_sha256": "8bef7ccbccabea9187b8e13a961769d2b207cd8eb9ba0cfb146fb0eeda6a064b"
     },
     {
       "paper": "Paper 21",
       "returncode": 0,
       "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
       "stdout_lines": 10,
-      "stdout_sha256": "d821a96acf9e10a37d7555fdc3389cfc4c232fbb5fd718de188520ded776d599"
+      "stdout_sha256": "2a283f80ccf19badba43753a6854fc4b3f36355619e476e124eb91260225c5af"
     }
   ]
 }
