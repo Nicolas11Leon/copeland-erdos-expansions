@@ -6,6 +6,7 @@ Runs cleanly on stdlib, gmpy2, and rust backends.
 """
 from __future__ import annotations
 
+import math
 import time
 from fractions import Fraction
 
@@ -152,7 +153,7 @@ def main() -> None:
         assert (Ac, Bc) == (Az, Bz) == (exp_A, exp_B), f"Failed {kind} b={b}: {(Ac, Bc)} vs {(Az, Bz)}"
     print("  [OK] Theorem 5.1 exact infinite algebraic coalescence identities verified")
 
-    # 6. Proposition 5.2: Pseudo-coalescence divergence at b = 2818 & zero-match family b = 10 * 4^j
+    # 6. Proposition 5.2: Pseudo-coalescence (b=2818), zero-match (10*4^j), gcd(b,35) & Delta deficit law
     dc = [d for p in small_p[:350] for d in digits_in_base(p, 2818)]
     dz = [d for p in small_p[:350] if 2818 % p != 0 for d in digits_in_base(p, 2818)]
     tc = list(certified_base_interval(engel, dc, base=2818, max_terms=70))
@@ -166,7 +167,24 @@ def main() -> None:
         ec_j = list(certified_base_interval(engel, dc_j, base=bj, max_terms=4))
         ez_j = list(certified_base_interval(engel, dz_j, base=bj, max_terms=3))
         assert ec_j[2] == (3 * bj) // 2 - 1 and ez_j[1] == (3 * bj) // 4
-    print("  [OK] Proposition 5.2 b=2818 (58 matches, e_61!=e_60) & b=10*4^j zero-match family verified")
+    # Regressions for e_1(Z_b) = m - floor((s-3)/9) (385 | b failures) and gcd(b, 35) = 1 criterion
+    for b_reg, exp_delta in ((70, 0), (1540, 1), (3850, 1), (3_233_230, 2), (2_156_564_410, 3)):
+        m_reg = (b_reg - 1) // 3
+        cop_p = [p for p in small_p if b_reg % p != 0][:4]
+        s_reg = cop_p[1]
+        assert (s_reg - 3) // 9 == exp_delta
+        ez_reg = list(certified_base_interval(engel, cop_p, base=b_reg, max_terms=3))
+        assert ez_reg[0] == m_reg - exp_delta
+        if exp_delta == 0:
+            ec_reg = list(certified_base_interval(engel, small_p[:5], base=b_reg, max_terms=4))
+            assert ec_reg[2] == (3 * b_reg) // 2 - 1
+            assert (ec_reg[2] == ez_reg[1]) == (math.gcd(b_reg, 35) == 1)
+    # Check gcd(b, 35) = 1 match on b = 22 (q = 11) vs 7 | b mismatch on b = 28 (q = 7)
+    for b_chk, expect_eq in ((22, True), (28, False), (70, False), (2818, True)):
+        ec_c = list(certified_base_interval(engel, small_p[:6], base=b_chk, max_terms=4))
+        ez_c = list(certified_base_interval(engel, [p for p in small_p if b_chk % p != 0][:6], base=b_chk, max_terms=3))
+        assert (ec_c[2] == ez_c[1]) is expect_eq
+    print("  [OK] Proposition 5.2 b=2818, b=10*4^j, Delta=floor((s-3)/9) (1540/3233230/2156564410) & gcd(b,35) verified")
 
     # 7. Lemma 2.4 & Theorem 2.5: Sharp [1/2, 5/8) Ultra-Cold Barrier of D_k^(10)
     p_set = set(all_p)
