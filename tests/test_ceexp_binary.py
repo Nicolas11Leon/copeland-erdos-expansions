@@ -118,6 +118,58 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         # Exact byte-level parity with Rust codec vector: [2] -> 0b1000_0000.
         self.assertEqual(_encode_ceexp_terms([2], "elias_gamma_luroth"), b"\x80")
 
+    def test_mutation_killer_terms_sha256_and_fuzz_and_boundaries(self) -> None:
+        import random
+
+        cert = certify_expansion("luroth", ceexp.copeland_erdos_digits(200))
+        blob = to_ceexp(cert)
+        (hlen,) = struct.unpack(">I", blob[8:12])
+        header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+        body_part = blob[12 + hlen :]
+
+        # 1. Kills disabling `terms_sha256` check: valid body & padding, altered header digest.
+        bad_header = dict(header)
+        orig_sha = bad_header["terms_sha256"]
+        bad_header["terms_sha256"] = ("0" if orig_sha[0] != "0" else "1") + orig_sha[1:]
+        bad_hbytes = json.dumps(bad_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        tampered_sha_blob = CEEXP_MAGIC + struct.pack(">I", len(bad_hbytes)) + bad_hbytes + body_part
+        with self.assertRaisesRegex(ValueError, "terms_sha256 mismatch"):
+            from_ceexp(tampered_sha_blob)
+
+        # 2. Extreme integer boundaries including > 4300 digits (sys.get_int_max_str_digits).
+        giant = (10**4500) + 7
+        boundary_terms = (0, -1, 1, (1 << 63) - 1, -(1 << 63), 1 << 64, giant, -giant)
+        bcert = ExpansionCertificate(
+            algorithm="custom_boundary",
+            base=10,
+            digits=None,
+            base_digits=None,
+            lo_num="0",
+            hi_num="1",
+            den="1",
+            max_terms=None,
+            terms=boundary_terms,
+            terms_sha256=_compute_terms_sha256(boundary_terms),
+            interval_sha256="0" * 64,
+            ceexp_version=ceexp.__version__,
+            engine="stdlib",
+        )
+        self.assertEqual(from_ceexp(to_ceexp(bcert)), bcert)
+
+        # 3. Deterministic fuzz: random truncated/mutated envelope or body bytes must raise ValueError cleanly.
+        rng = random.Random(20261219)
+        body_start = 12 + hlen
+        for _ in range(50):
+            raw = bytearray(blob)
+            if rng.random() < 0.5:
+                cut = rng.randint(0, len(raw) - 1)
+                raw = raw[:cut]
+            else:
+                idx = rng.choice(list(range(0, 12)) + list(range(body_start, len(raw))))
+                raw[idx] ^= rng.randint(1, 255)
+            with self.assertRaises(ValueError):
+                from_ceexp(raw)
+
 
 if __name__ == "__main__":
     unittest.main()
