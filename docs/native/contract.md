@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 10
+# Native Kernels Contract (`ceexp-core`), Version 12
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -1157,6 +1157,49 @@ In each case the Python code then behaves exactly as it does without `ceexp-core
 - The terms past 64 bits, the elements at which a radical window stops, and the iterables other than exact lists, tuples and ranges.
 - `analyze_digits_seismograph` and `ExperimentMatrix`, whose certified expansions run on the kernels of version 5: the float64 Engel divergence, the JSON payloads, the SHA-256 digests and cache, the Markdown and LaTeX exports and the process pool.
 - `ceexp.analyzers.dynamics` and `ceexp.analyzers.analytic`, which #262 does not list: `root_carry_locking_stats` spends its time in `math.isqrt`, which CPython already runs in C, while `sigma_delta_variance` and the bisection of `analyze_borwein_staircase` compute in float64, with the `sum` of CPython, compensated from 3.12 on and plain in 3.11, and the `exp` and `log` of the C library, which a kernel would have to reproduce bit for bit on each version.
+
+## Contract Version 11
+
+Version 11 (4.1, #352) adds the first output of the native kernels that is not a Python list: the primes of `primes_up_to` as a buffer.
+
+| Native functions (positional only) | Python twins | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `primes_up_to_bytes(limit)` | `constant.primes_up_to_buffer`, whose pure-Python path fills an `array("Q")` from the sieve of `primes_up_to` | `2 <= limit <= 2**40` | `bytearray`: the primes up to `limit`, in increasing order, as `u64` in the native byte order, 8 bytes each |
+
+`ceexp` returns `memoryview(primes_up_to_bytes(limit)).cast("Q").toreadonly()`, a view of the `bytearray` with no copy. The kernel (`sieve::primes_up_to_ne_bytes`) is the sieve of `primes_up_to`, writing each prime into the bytes instead of a `Vec<u64>`. Before it runs:
+- the `bytearray` takes 8 bytes per prime of the Rosser–Schoenfeld bound `pi(x) < 1.25506 x / ln x`, plus 64 primes, as `primes_up_to` reserves its `Vec`;
+- the binding fills that `bytearray` with the GIL released. Python code cannot reach it until it returns, so nothing else can read or write it meanwhile.
+
+The `bytearray` then shrinks to the primes. There is no `int` per prime and no intermediate `Vec`, and the bridge keeps `#![deny(unsafe_code)]`: the buffer comes from `PyByteArray::new_with`, a safe constructor of `pyo3`, not from an implementation of the buffer protocol. A bound short by rounding would make the kernel fail with `InvalidArgument`, never write past the buffer. The comment of `prime_count_bound` shows that the 64 extra primes cover the rounding of `f64` for every bound below `2^50`.
+
+## Contract Version 12
+
+Version 12 (4.1, #353) adds the decimal text of the terms of a certificate, the bytes that `ceexp.certificate._compute_terms_sha256` hashes for `terms_sha256`.
+
+| Native functions (positional only) | Python twins | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `terms_ascii(terms, start, stop, max_bits, large)` | the join of `_compute_terms_sha256`: `",".join(map(str, chunk))`, and `_canonical_int_str` for the terms past `sys.get_int_max_str_digits()` | `terms` a tuple or list; `start >= 0`; `stop` clipped to `len(terms)`; `max_bits >= 0`, at most `2**32` in effect; `large`, a callable that returns the decimal `str` of an `int` (`ceexp` passes `_canonical_int_str`) | `bytes`: `terms[start:stop]` in decimal ASCII joined by commas, each as `str(int)` writes it, those with more than 2,100 bits and more than `max_bits` by `large`; `None` when a term is not exactly an `int` |
+
+SHA-256 itself stays on `hashlib` (ADR-0012, decision 11): only the text moves to Rust, where the decimal form of the terms took over 96 % of the time of `_compute_terms_sha256`. How the text is written:
+- **Blocks.** `ceexp` hands the terms over in blocks of 65,536 and joins the blocks with commas, so `hashlib` reads the same bytes as on the pure-Python path. `terms_sha256` is therefore identical on every backend.
+- **Terms that fit in `i64`.** A loop writes them two digits at a time (`digits::push_decimal_i64` in `ceexp_core`).
+- **Terms past `i64` with up to 2,100 bits (633 digits).** Python's own `str` writes them; it costs less than crossing them into the engine. The digit limit of `int` is never below 640, so `str` always takes them.
+- **Larger terms.** They cross as their bytes (`int.to_bytes`), and the decimal conversion of the integer engine writes them (`Int::to_decimal`). It has no limit on the number of digits, matching `_canonical_int_str` past `sys.get_int_max_str_digits()`.
+- **gmpy2 under the auto backend.** With gmpy2 installed and the auto backend, `ceexp` passes `max_bits = 4096`, and the bridge hands each term past 4,096 bits (1,233 digits) to `large`, `_canonical_int_str`, which writes it through GMP, without leaving the loop. Around 1,000 digits the engine and GMP with that call cost about the same; past it GMP is faster. Otherwise `max_bits` is `2**64 - 1`, and `large` writes only the terms past `2**32` bits, beyond the engine. The explicit `rust` backend passes no limit, and the engine writes every term, as with the other kernels (ADR-0005 §4). GMP's conversion, with the crossing of the `int` into `gmpy2`, against the engine's, with its own crossing (`terms_ascii` on 16 terms of each size, i5-10300H, gmpy2 2.2):
+
+  | digits | 600 | 1,000 | 2,000 | 4,300 | 10,000 | 20,000 |
+  | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | engine (µs per term) | 4.42 | 6.85 | 14.87 | 40.76 | 145.08 | 413.50 |
+  | GMP (µs per term) | 3.40 | 5.36 | 12.18 | 35.47 | 121.42 | 352.51 |
+
+  The Python join of 4.0.0 wrote the terms up to `sys.get_int_max_str_digits()` (4,300 digits by default) with `str`, which is slower than both from about 1,000 digits, and only the larger ones through GMP.
+- **No exceptions in runs of large terms.** Each term is read as the one before it was, since runs of terms keep their size, and a failed conversion costs a Python exception:
+  - after a term inside `i64`, an `i64` extraction;
+  - after one with at most 300 digits, the float value, rounded to nearest: below `9e18` the term is inside `i64`, below `1e300` it has at most 300 digits, and past `2**1024` the conversion fails;
+  - after a larger one, the bit length, with no conversion that can fail.
+
+  Without this, every term past `i64` would cost an exception, as in the Engel and Pierce expansions, where nearly every term is past `i64`, and so would every term past `2**1024` on the float value.
+- **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python. It does the same when the call raises, as with every kernel that it reaches through `_backend.call_native`.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 
