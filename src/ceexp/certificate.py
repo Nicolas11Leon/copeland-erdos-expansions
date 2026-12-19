@@ -14,6 +14,7 @@ import functools
 import hashlib
 import json
 import math
+import struct
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -47,6 +48,13 @@ from .expansions import (
 )
 
 SCHEMA_VERSION = 2
+BINARY_SCHEMA_VERSION = 3
+CEEXP_MAGIC = b"CEEXP\x00\x03\n"
+CEEXP_CODECS: tuple[str, ...] = (
+    "elias_gamma_luroth",
+    "elias_gamma_cf",
+    "varlen_zigzag",
+)
 
 GUARANTEE_BUILTIN = "builtin_interval_cylinder"
 GUARANTEE_CUSTOM_CERTIFIER = "custom_interval_certifier"
@@ -546,6 +554,333 @@ class ExpansionCertificate:
         if not isinstance(data, dict):
             raise ValueError("certificate JSON root must be an object")
         return cls.from_dict(data)
+
+    def to_ceexp(self, *, codec: str | None = None) -> bytes:
+        """Serialize the certificate into the binary entropic ``.ceexp`` v3 container (ADR-0014)."""
+        return to_ceexp(self, codec=codec)
+
+    @classmethod
+    def from_ceexp(cls, payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
+        """Deserialize and integrity-check a ``.ceexp`` v3 binary container (ADR-0014)."""
+        return from_ceexp(payload)
+
+
+def _zigzag_encode(t: int) -> int:
+    return (t << 1) if t >= 0 else ((-t) << 1) - 1
+
+
+def _zigzag_decode(z: int) -> int:
+    return -((z + 1) >> 1) if (z & 1) else (z >> 1)
+
+
+def _select_ceexp_codec(algorithm: str, terms: Sequence[int]) -> str:
+    canonical = _ALGORITHM_ALIASES.get(algorithm, algorithm)
+    if canonical == "luroth" and all(t >= 2 for t in terms):
+        return "elias_gamma_luroth"
+    if canonical == "continued_fraction" and all(t >= 1 for t in terms[1:]):
+        return "elias_gamma_cf"
+    return "varlen_zigzag"
+
+
+def _encode_elias_gamma_stream(values: Sequence[int]) -> bytes:
+    """Encode strictly positive integers with universal Elias-gamma (MSB-first, zero-padded)."""
+    out = bytearray()
+    acc = 0
+    nbits = 0
+    for v in values:
+        if v <= 0:
+            raise ValueError(f"Elias-gamma requires strictly positive integers, got {v!r}")
+        bit_len = v.bit_length()
+        code_len = (bit_len << 1) - 1
+        acc = (acc << code_len) | v
+        nbits += code_len
+        if nbits >= 64:
+            full_bytes = nbits >> 3
+            shift = nbits & 7
+            out.extend((acc >> shift).to_bytes(full_bytes, "big"))
+            acc &= (1 << shift) - 1
+            nbits = shift
+    if nbits > 0:
+        full_bytes = (nbits + 7) >> 3
+        pad = (full_bytes << 3) - nbits
+        out.extend((acc << pad).to_bytes(full_bytes, "big"))
+    return bytes(out)
+
+
+def _decode_elias_gamma_stream(body: bytes | memoryview, count: int) -> list[int]:
+    """Decode ``count`` strictly positive integers from an MSB-first Elias-gamma bitstream."""
+    out: list[int] = []
+    nbytes = len(body)
+    byte_idx = 0
+    bit_idx = 0
+
+    def _read_bit() -> int:
+        nonlocal byte_idx, bit_idx
+        if byte_idx >= nbytes:
+            raise ValueError("truncated .ceexp bitstream")
+        bit = (body[byte_idx] >> (7 - bit_idx)) & 1
+        bit_idx += 1
+        if bit_idx == 8:
+            bit_idx = 0
+            byte_idx += 1
+        return bit
+
+    for _ in range(count):
+        zeros = 0
+        while _read_bit() == 0:
+            zeros += 1
+        val = 1
+        for _ in range(zeros):
+            val = (val << 1) | _read_bit()
+        out.append(val)
+
+    if bit_idx != 0:
+        while bit_idx != 0:
+            if _read_bit() != 0:
+                raise ValueError("non-zero trailing padding bits in .ceexp bitstream")
+    if byte_idx != nbytes:
+        raise ValueError("trailing unconsumed bytes in .ceexp bitstream")
+    return out
+
+
+def _encode_varlen_zigzag(terms: Sequence[int]) -> bytes:
+    """Encode arbitrary signed integers with byte-aligned variable-length ZigZag."""
+    out = bytearray()
+    for t in terms:
+        z = _zigzag_encode(t)
+        if z < 240:
+            out.append(z)
+            continue
+        raw = z.to_bytes((z.bit_length() + 7) >> 3, "little")
+        n = len(raw)
+        if n <= 15:
+            out.append(239 + n)
+        else:
+            out.append(255)
+            rem = n
+            while True:
+                b = rem & 0x7F
+                rem >>= 7
+                if rem:
+                    out.append(b | 0x80)
+                else:
+                    out.append(b)
+                    break
+        out.extend(raw)
+    return bytes(out)
+
+
+def _decode_varlen_zigzag(body: bytes | memoryview, count: int) -> list[int]:
+    """Decode ``count`` arbitrary signed integers from a ``varlen_zigzag`` payload."""
+    out: list[int] = []
+    pos = 0
+    nbytes = len(body)
+    for _ in range(count):
+        if pos >= nbytes:
+            raise ValueError("truncated varlen_zigzag payload")
+        tag = body[pos]
+        pos += 1
+        if tag < 240:
+            z = tag
+        else:
+            if tag < 255:
+                length = tag - 239
+            else:
+                length = 0
+                shift = 0
+                while True:
+                    if pos >= nbytes:
+                        raise ValueError("truncated LEB128 length in varlen_zigzag payload")
+                    b = body[pos]
+                    pos += 1
+                    length |= (b & 0x7F) << shift
+                    if (b & 0x80) == 0:
+                        break
+                    shift += 7
+            if pos + length > nbytes:
+                raise ValueError("truncated integer payload in varlen_zigzag body")
+            z = int.from_bytes(body[pos : pos + length], "little")
+            pos += length
+        out.append(_zigzag_decode(z))
+    if pos != nbytes:
+        raise ValueError("trailing unconsumed bytes in varlen_zigzag payload")
+    return out
+
+
+def _encode_ceexp_terms(terms: Sequence[int], codec: str) -> bytes:
+    if codec == "elias_gamma_luroth":
+        vals: list[int] = []
+        for t in terms:
+            if t < 2:
+                raise ValueError(f"elias_gamma_luroth requires all terms >= 2, got {t!r}")
+            vals.append(t - 1)
+        return _encode_elias_gamma_stream(vals)
+    if codec == "elias_gamma_cf":
+        vals = []
+        for idx, t in enumerate(terms):
+            if idx == 0:
+                vals.append(_zigzag_encode(t) + 1)
+            else:
+                if t < 1:
+                    raise ValueError(f"elias_gamma_cf requires terms[1:] >= 1, got {t!r}")
+                vals.append(t)
+        return _encode_elias_gamma_stream(vals)
+    if codec == "varlen_zigzag":
+        return _encode_varlen_zigzag(terms)
+    valid = ", ".join(CEEXP_CODECS)
+    raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
+
+
+def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> list[int]:
+    if codec == "elias_gamma_luroth":
+        return [v + 1 for v in _decode_elias_gamma_stream(body, count)]
+    if codec == "elias_gamma_cf":
+        raw = _decode_elias_gamma_stream(body, count)
+        if raw:
+            raw[0] = _zigzag_decode(raw[0] - 1)
+        return raw
+    if codec == "varlen_zigzag":
+        return _decode_varlen_zigzag(body, count)
+    valid = ", ".join(CEEXP_CODECS)
+    raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
+
+
+def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
+    _validate_decimal_digits(digits)
+    if not digits:
+        return ("0", "1", "1")
+    return (digits.lstrip("0") or "0", _increment_decimal_str(digits), "1" + "0" * len(digits))
+
+
+def to_ceexp(cert: ExpansionCertificate, *, codec: str | None = None) -> bytes:
+    """Serialize an ``ExpansionCertificate`` to the binary ``.ceexp`` v3 format (ADR-0014).
+
+    Uses pure-stdlib zero-dependency entropic coding (Elias-gamma for Lüroth/CF,
+    byte-aligned variable-length ZigZag for Engel/Pierce/Greedy/custom) and preserves
+    the exact ``terms_sha256`` and ``interval_sha256`` digests of JSON ``schema_version = 2``.
+
+    When ``cert.base == 10`` and ``cert.digits`` defines the canonical decimal interval
+    ``[lo_num/den, hi_num/den]``, the three redundant endpoint strings are omitted from the
+    header (``interval_encoding = "canonical_decimal_digits"``) and reconstructed identically
+    on decode before verifying ``interval_sha256``.
+    """
+    chosen_codec = (
+        _select_ceexp_codec(cert.algorithm, cert.terms) if codec is None else codec
+    )
+    body = _encode_ceexp_terms(cert.terms, chosen_codec)
+    canonical_decimal = False
+    if cert.base == 10 and cert.digits is not None:
+        try:
+            c_lo, c_hi, c_den = _canonical_decimal_endpoints(cert.digits)
+            canonical_decimal = (cert.lo_num, cert.hi_num, cert.den) == (c_lo, c_hi, c_den)
+        except ValueError:
+            canonical_decimal = False
+
+    header: dict[str, Any] = {
+        "schema_version": BINARY_SCHEMA_VERSION,
+        "certificate_schema_version": cert.schema_version,
+        "codec": chosen_codec,
+        "term_count": len(cert.terms),
+        "algorithm": cert.algorithm,
+        "base": cert.base,
+        "digits": cert.digits,
+        "base_digits": list(cert.base_digits) if cert.base_digits is not None else None,
+        "max_terms": cert.max_terms,
+        "guard": cert.guard,
+        "terms_sha256": cert.terms_sha256,
+        "interval_sha256": cert.interval_sha256,
+        "ceexp_version": cert.ceexp_version,
+        "engine": cert.engine,
+        "guarantee_level": cert.guarantee_level,
+    }
+    if canonical_decimal:
+        header["interval_encoding"] = "canonical_decimal_digits"
+    else:
+        header["lo_num"] = cert.lo_num
+        header["hi_num"] = cert.hi_num
+        header["den"] = cert.den
+    header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return (
+        CEEXP_MAGIC
+        + struct.pack(">I", len(header_bytes))
+        + header_bytes
+        + struct.pack(">Q", len(body))
+        + body
+    )
+
+
+def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
+    """Deserialize and verify integrity of a ``.ceexp`` v3 binary container (ADR-0014)."""
+    mv = memoryview(payload)
+    if len(mv) < 20 or bytes(mv[:8]) != CEEXP_MAGIC:
+        raise ValueError("invalid .ceexp v3 magic header")
+    (header_len,) = struct.unpack(">I", mv[8:12])
+    header_end = 12 + header_len
+    if header_end + 8 > len(mv):
+        raise ValueError("truncated .ceexp v3 header")
+    header_raw = bytes(mv[12:header_end]).decode("utf-8")
+    header = json.loads(header_raw, parse_constant=_reject_json_constant)
+    if not isinstance(header, dict):
+        raise ValueError(".ceexp v3 header must be a JSON object")
+    if header.get("schema_version") != BINARY_SCHEMA_VERSION:
+        raise ValueError(
+            f"unsupported .ceexp binary schema_version: {header.get('schema_version')!r}"
+        )
+    codec = header.get("codec")
+    if not isinstance(codec, str) or codec not in CEEXP_CODECS:
+        raise ValueError(f"unsupported .ceexp v3 codec: {codec!r}")
+    term_count = header.get("term_count")
+    if isinstance(term_count, bool) or not isinstance(term_count, int) or term_count < 0:
+        raise ValueError(f"invalid .ceexp v3 term_count: {term_count!r}")
+    (body_len,) = struct.unpack(">Q", mv[header_end : header_end + 8])
+    body_start = header_end + 8
+    body_end = body_start + body_len
+    if body_end != len(mv):
+        raise ValueError(
+            f".ceexp v3 body length mismatch: header declares {body_len} bytes, "
+            f"got {len(mv) - body_start}"
+        )
+    terms = _decode_ceexp_terms(mv[body_start:body_end], term_count, codec)
+    expected_sha = header.get("terms_sha256")
+    actual_sha = _compute_terms_sha256(terms)
+    if expected_sha != actual_sha:
+        raise ValueError(
+            f".ceexp v3 terms_sha256 mismatch: header={expected_sha!r}, decoded={actual_sha!r}"
+        )
+    cert_dict = dict(header)
+    if header.get("interval_encoding") == "canonical_decimal_digits":
+        if header.get("base") != 10 or not isinstance(header.get("digits"), str):
+            raise ValueError(
+                ".ceexp v3 canonical_decimal_digits requires base=10 and string digits"
+            )
+        c_lo, c_hi, c_den = _canonical_decimal_endpoints(header["digits"])
+        cert_dict["lo_num"] = c_lo
+        cert_dict["hi_num"] = c_hi
+        cert_dict["den"] = c_den
+    elif "interval_encoding" in header and header["interval_encoding"] != "explicit":
+        raise ValueError(
+            f"unsupported .ceexp v3 interval_encoding: {header['interval_encoding']!r}"
+        )
+    cert_dict["schema_version"] = header.get("certificate_schema_version", SCHEMA_VERSION)
+    cert_dict["terms"] = terms
+    cert = ExpansionCertificate.from_dict(cert_dict)
+    expected_interval_sha = _compute_interval_sha256(
+        algorithm=cert.algorithm,
+        base=cert.base,
+        lo_num=cert.lo_num,
+        hi_num=cert.hi_num,
+        den=cert.den,
+        max_terms=cert.max_terms,
+        guarantee_level=cert.guarantee_level,
+        guard=cert.guard,
+    )
+    if cert.interval_sha256 != expected_interval_sha:
+        raise ValueError(
+            f".ceexp v3 interval_sha256 mismatch: header={cert.interval_sha256!r}, "
+            f"computed={expected_interval_sha!r}"
+        )
+    return cert
 
 
 @dataclass(frozen=True)

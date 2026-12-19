@@ -516,6 +516,32 @@ def _certificate_cases(c: Corpus) -> None:
         lambda: ceexp.ExpansionCertificate.from_json(ceexp.certify_expansion("greedy_egyptian", ce5000).to_json()),
     )
     c.add(
+        "certificate/ExpansionCertificate/to_ceexp/luroth",
+        "ExpansionCertificate.to_ceexp",
+        lambda: dataclasses.replace(
+            ceexp.certify_expansion("luroth", ce600), ceexp_version="*", engine="*"
+        ).to_ceexp().hex(),
+    )
+    c.add(
+        "certificate/ExpansionCertificate/from_ceexp/luroth",
+        "ExpansionCertificate.from_ceexp",
+        lambda: ceexp.ExpansionCertificate.from_ceexp(ceexp.certify_expansion("luroth", ce600).to_ceexp()),
+    )
+    c.add(
+        "certificate/to_ceexp/cf",
+        "to_ceexp",
+        lambda: ceexp.to_ceexp(
+            dataclasses.replace(
+                ceexp.certify_expansion("continued_fraction", ce600), ceexp_version="*", engine="*"
+            )
+        ).hex(),
+    )
+    c.add(
+        "certificate/from_ceexp/cf",
+        "from_ceexp",
+        lambda: ceexp.from_ceexp(ceexp.to_ceexp(ceexp.certify_expansion("continued_fraction", ce600))),
+    )
+    c.add(
         "certificate/ExpansionCertificate/to_dict",
         "ExpansionCertificate.to_dict",
         lambda: _dict_without_provenance(ceexp.certify_expansion("luroth", ce600)),
