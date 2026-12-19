@@ -1,7 +1,9 @@
-# Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2, #364)
+# Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2 part 1, #364)
 
 - **ceexp version:** `4.0.0`
-- **Bundle SHA-256:** `a849f20b01d7c5269fa4fd039f70b03113ca264d6e2cf7efc0b75f24b18c9ed4`
+- **Verifiers bundle SHA-256:** `a849f20b01d7c5269fa4fd039f70b03113ca264d6e2cf7efc0b75f24b18c9ed4`
+- **Full manifest SHA-256:** `b1ec5cf491abcf3f4e416193a4ed3dd784adb91abc32b8df38278511fad70a9d`
+- **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking; full $10^9$ sweeps (§7–§8) remain tracked for Phase 2 of #364.
 
 ## 1. Papers 18–21 Deterministic Verifiers
 
@@ -14,6 +16,6 @@
 
 ## 2. OEIS Submission Package Status (#204)
 
-- **A403095:** Approved — Engel expansion of the Copeland–Erdős constant.
-- **A403818:** Proposed (with 500-term b-file and pure-Python program) — Pierce expansion of the Copeland–Erdős constant.
-- **Ready drafts in `docs/oeis/`:** `pierce_champernowne.md`, `luroth_trap_family.md` (queued sequentially after A403818 approval).
+- **A403095:** Approved in OEIS — Engel expansion of the Copeland-Erdos constant.
+- **A403818:** Public status: Allocated in OEIS (public b-file pending editorial publication). Author submission: Proposed with 500-term b-file and standalone Python program. Local reproduction: 500 exact terms (`terms_sha256`: `3b7dfda54c1bdd0268819f69664f3ce8b3142f1c3f5d33a8727e2ced460a72eb`).
+- **Ready drafts in `docs/oeis/`:** `docs/oeis/pierce_champernowne.md`, `docs/oeis/luroth_trap_family.md` (queued sequentially after A403818 publication).

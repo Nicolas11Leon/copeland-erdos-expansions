@@ -1,9 +1,12 @@
-"""Reproducible consolidation of Campaign §7-§9 and Papers 18-21 verifiers (B5.2, #364).
+"""Reproducible consolidation of Papers 18-21 verifiers and OEIS tracking (B5.2 part 1, #364).
 
 Runs the deterministic exact verifiers for Papers 18, 19, 20, and 21 (covering bounded
 decimal irreducibles & coalescence, semiprime zeros g_b(pq)=0, Apollonius/Soddy integral
-sphere packings in R^{2,1}/R^{3,1}, and power-tower Mobius scaling), records SHA-256
-digests for every verifier, and summarizes OEIS submission readiness (#204).
+sphere packings in R^{2,1}/R^{3,1}, and power-tower Mobius scaling), masks volatile timings
+via ``cross_validate_verifiers.mask``, seals both the verifiers bundle and full manifest
+with SHA-256 digests, and renders JSON and Markdown from a single unified data structure.
+
+Note: Full 10^9 campaign sweeps (§7–§8) remain tracked separately for Phase 2 of #364.
 """
 
 from __future__ import annotations
@@ -12,21 +15,44 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
 from cross_validate_verifiers import mask as mask_volatile_timings  # noqa: E402
 
-PAPERS_18_21 = [
+PAPERS_18_21: tuple[tuple[str, str], ...] = (
     ("Paper 18", "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py"),
     ("Paper 19", "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py"),
     ("Paper 20", "papers/integral-sphere-packings-arithmetic/verify_paper20.py"),
     ("Paper 21", "papers/power-towers-mobius-scaling/verify_paper21.py"),
-]
+)
+
+OEIS_DRAFTS: tuple[str, ...] = (
+    "docs/oeis/pierce_champernowne.md",
+    "docs/oeis/luroth_trap_family.md",
+)
+
+OEIS_PACKAGE: dict[str, object] = {
+    "A403095": {
+        "public_status": "Approved in OEIS",
+        "description": "Engel expansion of the Copeland-Erdos constant",
+    },
+    "A403818": {
+        "public_status": "Allocated in OEIS (public b-file pending editorial publication)",
+        "author_submission_status": "Proposed with 500-term b-file and standalone Python program",
+        "local_reproduced_terms": 500,
+        "local_reproduced_sha256": "3b7dfda54c1bdd0268819f69664f3ce8b3142f1c3f5d33a8727e2ced460a72eb",
+        "description": "Pierce expansion of the Copeland-Erdos constant",
+    },
+    "ready_drafts": list(OEIS_DRAFTS),
+}
 
 
 def _run_verifier(label: str, rel_path: str) -> dict[str, object]:
@@ -48,49 +74,55 @@ def _run_verifier(label: str, rel_path: str) -> dict[str, object]:
     }
 
 
-OEIS_DRAFTS = (
-    "docs/oeis/pierce_champernowne.md",
-    "docs/oeis/luroth_trap_family.md",
-)
-
-
-def _validate_manifest(results: list[dict[str, object]], draft_paths: tuple[str, ...]) -> None:
-    if len(results) != 4:
-        raise RuntimeError(f"expected exactly 4 verifiers (Papers 18-21), got {len(results)}")
+def _validate_manifest(
+    results: list[dict[str, object]],
+    draft_paths: tuple[str, ...],
+    *,
+    root_dir: Path = ROOT,
+) -> None:
+    expected_pairs = set(PAPERS_18_21)
+    seen_pairs: list[tuple[str, str]] = [
+        (str(r.get("paper", "")), str(r.get("script", ""))) for r in results
+    ]
+    if len(results) != len(expected_pairs) or set(seen_pairs) != expected_pairs:
+        raise RuntimeError(
+            f"expected the exact 4 unique Papers 18-21 verifiers {sorted(expected_pairs)}, "
+            f"got {seen_pairs}"
+        )
     for r in results:
-        if int(r["stdout_lines"]) <= 0:  # type: ignore[arg-type]
-            raise RuntimeError(f"verifier {r['script']} produced empty stdout")
+        lines = r.get("stdout_lines", 0)
+        if not isinstance(lines, int) or isinstance(lines, bool) or lines <= 0:
+            raise RuntimeError(f"verifier {r.get('script')} produced empty stdout")
+        sha = r.get("stdout_sha256", "")
+        if not isinstance(sha, str) or len(sha) != 64:
+            raise RuntimeError(f"verifier {r.get('script')} missing valid SHA-256 digest")
+    if set(draft_paths) != set(OEIS_DRAFTS):
+        raise RuntimeError(
+            f"draft_paths mismatch: expected {sorted(OEIS_DRAFTS)}, got {sorted(draft_paths)}"
+        )
     for rel in draft_paths:
-        if not (ROOT / rel).is_file():
+        if not (root_dir / rel).is_file():
             raise FileNotFoundError(f"declared OEIS draft missing: {rel}")
 
 
-def main() -> None:
-    results = [_run_verifier(label, rel) for label, rel in PAPERS_18_21]
-    _validate_manifest(results, OEIS_DRAFTS)
-    bundle_sha = hashlib.sha256(
-        json.dumps(results, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-
-    artifact = {
-        "campaign": "v4.1-B5.2-sections-7-to-9-and-papers-18-21",
-        "ceexp_version": ceexp.__version__,
-        "bundle_sha256": bundle_sha,
-        "papers_18_21": results,
-        "oeis_package": {
-            "A403095": "Approved (Engel expansion of the Copeland-Erdos constant)",
-            "A403818": "Assigned / proposed with 500-term b-file (Pierce expansion of the Copeland-Erdos constant)",
-            "ready_drafts": list(OEIS_DRAFTS),
-        },
-    }
-    cert_path = ROOT / "docs/auditorias/campaign_s7_s9_certificate.json"
-    cert_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+def render_report_markdown(artifact: dict[str, object]) -> str:
+    """Render the Markdown report strictly from the canonical JSON artifact."""
+    oeis = artifact["oeis_package"]
+    assert isinstance(oeis, dict)
+    a403095 = oeis["A403095"]
+    a403818 = oeis["A403818"]
+    drafts = oeis["ready_drafts"]
+    assert isinstance(a403095, dict) and isinstance(a403818, dict) and isinstance(drafts, list)
+    results = artifact["papers_18_21"]
+    assert isinstance(results, list)
 
     lines = [
-        "# Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2, #364)",
+        "# Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2 part 1, #364)",
         "",
-        f"- **ceexp version:** `{ceexp.__version__}`",
-        f"- **Bundle SHA-256:** `{bundle_sha}`",
+        f"- **ceexp version:** `{artifact['ceexp_version']}`",
+        f"- **Verifiers bundle SHA-256:** `{artifact['bundle_sha256']}`",
+        f"- **Full manifest SHA-256:** `{artifact['manifest_sha256']}`",
+        "- **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking; full $10^9$ sweeps (§7–§8) remain tracked for Phase 2 of #364.",
         "",
         "## 1. Papers 18–21 Deterministic Verifiers",
         "",
@@ -107,16 +139,62 @@ def main() -> None:
             "",
             "## 2. OEIS Submission Package Status (#204)",
             "",
-            "- **A403095:** Approved — Engel expansion of the Copeland–Erdős constant.",
-            "- **A403818:** Proposed (with 500-term b-file and pure-Python program) — Pierce expansion of the Copeland–Erdős constant.",
-            "- **Ready drafts in `docs/oeis/`:** `pierce_champernowne.md`, `luroth_trap_family.md` (queued sequentially after A403818 approval).",
+            f"- **A403095:** {a403095['public_status']} — {a403095['description']}.",
+            f"- **A403818:** Public status: {a403818['public_status']}. Author submission: {a403818['author_submission_status']}. Local reproduction: {a403818['local_reproduced_terms']} exact terms (`terms_sha256`: `{a403818['local_reproduced_sha256']}`).",
+            "- **Ready drafts in `docs/oeis/`:** "
+            + ", ".join(f"`{d}`" for d in drafts)
+            + " (queued sequentially after A403818 publication).",
             "",
         ]
     )
-    report_path = ROOT / "docs/auditorias/campaign_s7_s9_report.md"
-    report_path.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Wrote {cert_path.relative_to(ROOT)} and {report_path.relative_to(ROOT)}")
-    print(f"Bundle SHA-256: {bundle_sha}")
+    return "\n".join(lines)
+
+
+def consolidate(
+    *,
+    out_dir: Path | None = None,
+    runner: Callable[[str, str], dict[str, object]] = _run_verifier,
+    papers: tuple[tuple[str, str], ...] = PAPERS_18_21,
+    drafts: tuple[str, ...] = OEIS_DRAFTS,
+    root_dir: Path = ROOT,
+) -> dict[str, object]:
+    """Run verifiers, validate manifest, and write unified JSON and Markdown artifacts."""
+    results = [runner(label, rel) for label, rel in papers]
+    _validate_manifest(results, drafts, root_dir=root_dir)
+    bundle_sha = hashlib.sha256(
+        json.dumps(results, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+    oeis_copy = json.loads(json.dumps(OEIS_PACKAGE))
+    oeis_copy["ready_drafts"] = list(drafts)
+
+    base_manifest: dict[str, object] = {
+        "campaign": "v4.1-B5.2-part1-papers-18-21-and-oeis",
+        "ceexp_version": ceexp.__version__,
+        "bundle_sha256": bundle_sha,
+        "papers_18_21": results,
+        "oeis_package": oeis_copy,
+    }
+    manifest_sha = hashlib.sha256(
+        json.dumps(base_manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    artifact = dict(base_manifest)
+    artifact["manifest_sha256"] = manifest_sha
+
+    target_dir = (ROOT / "docs/auditorias") if out_dir is None else out_dir
+    target_dir.mkdir(parents=True, exist_ok=True)
+    cert_path = target_dir / "campaign_s7_s9_certificate.json"
+    report_path = target_dir / "campaign_s7_s9_report.md"
+    cert_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report_path.write_text(render_report_markdown(artifact), encoding="utf-8")
+    return artifact
+
+
+def main() -> None:
+    artifact = consolidate()
+    print("Wrote docs/auditorias/campaign_s7_s9_certificate.json and docs/auditorias/campaign_s7_s9_report.md")
+    print(f"Bundle SHA-256:   {artifact['bundle_sha256']}")
+    print(f"Manifest SHA-256: {artifact['manifest_sha256']}")
 
 
 if __name__ == "__main__":
