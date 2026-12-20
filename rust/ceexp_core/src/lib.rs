@@ -12,6 +12,7 @@
 
 pub mod algebraic;
 pub mod analyzers;
+pub mod ball;
 pub mod bigint;
 pub mod bin_interval;
 pub mod codec;
