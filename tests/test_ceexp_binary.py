@@ -523,6 +523,118 @@ class TestCeexpBinaryContainer(unittest.TestCase):
                 with self.assertRaises(IndexError):
                     ceexp.verify_ceexp_block(blob, bad_idx)  # type: ignore[arg-type]
 
+    def test_trusted_merkle_root_pinning_and_empty_trailing_block(self) -> None:
+        import copy
+        from ceexp.certificate import (
+            _compute_merkle_root,
+            _encode_ceexp_terms,
+            _hash_block_bytes,
+        )
+
+        digits = ceexp.copeland_erdos_digits(2500)
+        cert = certify_expansion("continued_fraction", digits)
+        blob = to_ceexp(cert, block_size=500)
+        trusted_root = ceexp.CeexpReader(blob).merkle_root_sha256
+
+        # 1. Valid container passes all three routes with trusted expected_merkle_root.
+        self.assertEqual(from_ceexp(blob, expected_merkle_root=trusted_root), cert)
+        pinned_reader = ceexp.CeexpReader(blob, expected_merkle_root=trusted_root)
+        self.assertTrue(pinned_reader.verify_block(0).ok)
+        self.assertTrue(ceexp.verify_ceexp_block(blob, 0, expected_merkle_root=trusted_root).ok)
+
+        # 2. Forged container attack: attacker replaces block 0's terms AND recomputes block 0's
+        #    sha256 and the header's merkle_root_sha256 so the container is self-consistent.
+        (hlen,) = struct.unpack(">I", blob[8:12])
+        header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
+        body_len_off = 12 + hlen
+        body_raw = bytearray(blob[body_len_off + 8 :])
+        forged_terms = list(cert.terms[:500])
+        forged_terms[0] = forged_terms[0] + 1
+        forged_blk0_bytes = _encode_ceexp_terms(forged_terms, header["codec"])
+        old_len0 = header["checkpoints"]["blocks"][0]["length"]
+        delta = len(forged_blk0_bytes) - old_len0
+        forged_body = bytes(forged_blk0_bytes) + bytes(body_raw[old_len0:])
+
+        h_forged = copy.deepcopy(header)
+        blk0 = h_forged["checkpoints"]["blocks"][0]
+        blk0["length"] = len(forged_blk0_bytes)
+        blk0["min_term"] = str(min(forged_terms))
+        blk0["max_term"] = str(max(forged_terms))
+        blk0["sha256"] = _hash_block_bytes(
+            forged_blk0_bytes,
+            start_index=0,
+            term_count=500,
+            min_term=blk0["min_term"],
+            max_term=blk0["max_term"],
+        )
+        for blk in h_forged["checkpoints"]["blocks"][1:]:
+            blk["offset"] += delta
+        h_forged["checkpoints"]["merkle_root_sha256"] = _compute_merkle_root(
+            [b["sha256"] for b in h_forged["checkpoints"]["blocks"]]
+        )
+        hb = json.dumps(h_forged, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        forged_blob = (
+            CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + struct.pack(">Q", len(forged_body)) + forged_body
+        )
+
+        # Without pinning, self-consistent forgery passes block 0; WITH pinning, all 3 routes reject it.
+        self.assertTrue(ceexp.verify_ceexp_block(forged_blob, 0).ok)
+        with self.assertRaisesRegex(ValueError, "expected Merkle root SHA-256 mismatch"):
+            ceexp.CeexpReader(forged_blob, expected_merkle_root=trusted_root)
+        with self.assertRaisesRegex(ValueError, "expected Merkle root SHA-256 mismatch"):
+            from_ceexp(forged_blob, expected_merkle_root=trusted_root)
+        pinned_res = ceexp.verify_ceexp_block(forged_blob, 0, expected_merkle_root=trusted_root)
+        self.assertFalse(pinned_res.ok)
+        self.assertEqual(pinned_res.detail, "expected Merkle root SHA-256 mismatch")
+
+        # Malformed expected_merkle_root -> ValueError; pinning on flat container -> ValueError.
+        for bad_root in ("not-hex", "abcd", trusted_root.upper(), 123):
+            with self.assertRaises(ValueError):
+                ceexp.CeexpReader(blob, expected_merkle_root=bad_root)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                ceexp.verify_ceexp_block(blob, 0, expected_merkle_root=bad_root)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                from_ceexp(blob, expected_merkle_root=bad_root)  # type: ignore[arg-type]
+        flat_blob = to_ceexp(cert)
+        with self.assertRaisesRegex(ValueError, "requires a checkpointed container"):
+            from_ceexp(flat_blob, expected_merkle_root=trusted_root)
+
+        # 3. Empty trailing block appended to a non-empty checkpointed container (with valid
+        #    digest and recomputed Merkle root) must be rejected across all 3 routes.
+        h_trail = copy.deepcopy(header)
+        empty_sha = _hash_block_bytes(
+            b"",
+            start_index=len(cert.terms),
+            term_count=0,
+            min_term="0",
+            max_term="0",
+        )
+        h_trail["checkpoints"]["blocks"].append(
+            {
+                "offset": len(body_raw),
+                "length": 0,
+                "start_index": len(cert.terms),
+                "term_count": 0,
+                "min_term": "0",
+                "max_term": "0",
+                "sha256": empty_sha,
+            }
+        )
+        h_trail["checkpoints"]["merkle_root_sha256"] = _compute_merkle_root(
+            [b["sha256"] for b in h_trail["checkpoints"]["blocks"]]
+        )
+        hb_trail = json.dumps(h_trail, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        trail_blob = CEEXP_MAGIC + struct.pack(">I", len(hb_trail)) + hb_trail + blob[body_len_off:]
+        last_idx = len(h_trail["checkpoints"]["blocks"]) - 1
+        with self.assertRaisesRegex(ValueError, "block_size/term_count mismatch"):
+            ceexp.CeexpReader(trail_blob)
+        with self.assertRaisesRegex(ValueError, "block_size/term_count mismatch"):
+            from_ceexp(trail_blob)
+        for q_idx in (0, last_idx):
+            res = ceexp.verify_ceexp_block(trail_blob, q_idx)
+            self.assertFalse(res.ok)
+            self.assertEqual(res.detail, "checkpoint block_size/term_count mismatch")
+
     def test_elias_gamma_table12_differential_parity_and_giants(self) -> None:
         import random
         from ceexp.certificate import (

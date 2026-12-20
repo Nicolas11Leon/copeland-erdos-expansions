@@ -592,9 +592,14 @@ class ExpansionCertificate:
         return to_ceexp(self, codec=codec, block_size=block_size)
 
     @classmethod
-    def from_ceexp(cls, payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
+    def from_ceexp(
+        cls,
+        payload: bytes | bytearray | memoryview,
+        *,
+        expected_merkle_root: str | None = None,
+    ) -> ExpansionCertificate:
         """Deserialize and integrity-check a ``.ceexp`` v3 binary container (ADR-0014)."""
-        return from_ceexp(payload)
+        return from_ceexp(payload, expected_merkle_root=expected_merkle_root)
 
 
 def _zigzag_encode(t: int) -> int:
@@ -1148,7 +1153,17 @@ class CeexpReader:
     repeated random-access ``verify_block(i)`` calls decode only the target block slice.
     """
 
-    def __init__(self, payload: bytes | bytearray | memoryview, *, _strict: bool = True) -> None:
+    def __init__(
+        self,
+        payload: bytes | bytearray | memoryview,
+        *,
+        expected_merkle_root: str | None = None,
+        _strict: bool = True,
+    ) -> None:
+        if expected_merkle_root is not None:
+            expected_merkle_root = _require_sha256_hex(
+                expected_merkle_root, "expected_merkle_root"
+            )
         self._payload = bytes(payload)
         header, body_mv, codec, term_count = _parse_ceexp_envelope(self._payload)
         (
@@ -1166,6 +1181,7 @@ class CeexpReader:
         self._blocks = blocks
         self._declared_root = declared_root
         self._recomputed_root = recomputed_root
+        self._expected_root = expected_merkle_root
         self._structure_error = structure_error
 
         if _strict:
@@ -1173,6 +1189,8 @@ class CeexpReader:
                 raise ValueError(f".ceexp v3 {self._structure_error}")
             if self._recomputed_root != self._declared_root:
                 raise ValueError(".ceexp v3 Merkle root SHA-256 mismatch")
+            if self._expected_root is not None and self._recomputed_root != self._expected_root:
+                raise ValueError(".ceexp v3 expected Merkle root SHA-256 mismatch")
 
     @property
     def block_count(self) -> int:
@@ -1243,6 +1261,17 @@ class CeexpReader:
                 detail="Merkle root SHA-256 mismatch",
             )
 
+        if self._expected_root is not None and self._recomputed_root != self._expected_root:
+            return BlockVerification(
+                ok=False,
+                block_index=block_index,
+                start_index=start_index,
+                term_count=count,
+                block_sha256=actual_blk_sha,
+                merkle_root_sha256=self._recomputed_root,
+                detail="expected Merkle root SHA-256 mismatch",
+            )
+
         try:
             decoded = _decode_ceexp_terms(slice_mv, count, self._codec)
         except ValueError as exc:
@@ -1285,21 +1314,37 @@ class CeexpReader:
 def verify_ceexp_block(
     payload: bytes | bytearray | memoryview,
     block_index: int,
+    *,
+    expected_merkle_root: str | None = None,
 ) -> BlockVerification:
     """Verify a single block of a checkpointed ``.ceexp`` v3 container against its Merkle root.
 
     Applies the exact same structural validation as ``CeexpReader`` and ``from_ceexp``.
+    When ``expected_merkle_root`` is supplied, pins the container's recomputed Merkle root
+    against that externally trusted digest (preventing self-consistent container forgery).
     For repeated queries against the same container, prefer ``CeexpReader(payload)`` to
     parse the JSON header once.
     """
-    return CeexpReader(payload, _strict=False).verify_block(block_index)
+    return CeexpReader(
+        payload,
+        expected_merkle_root=expected_merkle_root,
+        _strict=False,
+    ).verify_block(block_index)
 
 
-def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
+def from_ceexp(
+    payload: bytes | bytearray | memoryview,
+    *,
+    expected_merkle_root: str | None = None,
+) -> ExpansionCertificate:
     """Deserialize and verify integrity of a ``.ceexp`` v3 binary container (ADR-0014)."""
+    if expected_merkle_root is not None:
+        expected_merkle_root = _require_sha256_hex(expected_merkle_root, "expected_merkle_root")
     header, body_mv, codec, term_count = _parse_ceexp_envelope(payload)
     checkpoints = header.get("checkpoints")
     if checkpoints is None:
+        if expected_merkle_root is not None:
+            raise ValueError(".ceexp v3 expected_merkle_root requires a checkpointed container")
         terms = _decode_ceexp_terms(body_mv, term_count, codec)
     else:
         (
@@ -1313,6 +1358,8 @@ def from_ceexp(payload: bytes | bytearray | memoryview) -> ExpansionCertificate:
             raise ValueError(f".ceexp v3 {structure_error}")
         if recomputed_root != declared_root:
             raise ValueError(".ceexp v3 Merkle root SHA-256 mismatch")
+        if expected_merkle_root is not None and recomputed_root != expected_merkle_root:
+            raise ValueError(".ceexp v3 expected Merkle root SHA-256 mismatch")
         terms = []
         for blk in blocks:
             offset = int(blk["offset"])
