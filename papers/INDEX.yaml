@@ -197,4 +197,4 @@ papers:
     tex: papers/prime-purity-windows-base-b-irreducibles/prime-purity-windows-base-b-irreducibles.tex
     verifier: papers/prime-purity-windows-base-b-irreducibles/verify_paper22.py
     readme: papers/prime-purity-windows-base-b-irreducibles/README.md
-    status: preprint
+    status: published-preprint
