@@ -105,7 +105,7 @@ def build_s6_artifacts() -> tuple[dict[str, object], str]:
             Fraction(0, 1),
             Fraction(0, 1),
             deterministic_proof=True,
-            proof_ref="papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#L60 (Introduction; p > b essential)",
+            proof_ref="papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#sec:intro (Section 1; p > b essential)",
         ),
         HypothesisRecord(
             "P19-COR-COPRIME-ORD",
@@ -223,7 +223,11 @@ def build_s6_artifacts() -> tuple[dict[str, object], str]:
     return artifact, "\n".join(lines)
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    out_dir: Path | None = None,
+) -> None:
     parser = argparse.ArgumentParser(description="Consolidate Campaign §6 fast verifiers (B5.1, #363)")
     parser.add_argument(
         "--check",
@@ -234,20 +238,21 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     artifact, report_text = build_s6_artifacts()
     cert_text = json.dumps(artifact, indent=2, sort_keys=True) + "\n"
-    cert_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
-    report_path = ROOT / "docs/auditorias/campaign_s6_report.md"
+    base_dir = ROOT / "docs/auditorias" if out_dir is None else out_dir
+    cert_path = base_dir / "campaign_s6_certificate.json"
+    report_path = base_dir / "campaign_s6_report.md"
 
     if args.check:
         if not cert_path.is_file() or cert_path.read_text(encoding="utf-8") != cert_text:
-            raise SystemExit(f"STALE ARTIFACT: {cert_path.relative_to(ROOT)} does not match script output")
+            raise SystemExit(f"STALE ARTIFACT: {cert_path} does not match script output")
         if not report_path.is_file() or report_path.read_text(encoding="utf-8") != report_text:
-            raise SystemExit(f"STALE ARTIFACT: {report_path.relative_to(ROOT)} does not match script output")
-        print(f"OK: {cert_path.relative_to(ROOT)} and {report_path.relative_to(ROOT)} are up to date")
+            raise SystemExit(f"STALE ARTIFACT: {report_path} does not match script output")
+        print(f"OK: {cert_path} and {report_path} are up to date")
         return
 
     cert_path.write_text(cert_text, encoding="utf-8")
     report_path.write_text(report_text, encoding="utf-8")
-    print(f"Wrote {cert_path.relative_to(ROOT)} and {report_path.relative_to(ROOT)}")
+    print(f"Wrote {cert_path} and {report_path}")
     print(f"Sieve SHA-256: {artifact['sieve_sha256']}")
 
 
