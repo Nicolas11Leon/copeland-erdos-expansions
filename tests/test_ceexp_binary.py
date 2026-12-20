@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 import unittest
+from typing import Any
 
 import ceexp
 from ceexp.certificate import (
@@ -15,11 +17,77 @@ from ceexp.certificate import (
     _compute_terms_sha256,
     _decode_ceexp_terms,
     _encode_ceexp_terms,
+    _encode_interval_section,
     certify_expansion,
     from_ceexp,
     to_ceexp,
     verify_certificate,
 )
+
+
+# Bytes after the header (ADR-0014, Wire layout): interval and body lengths, the SHA-256
+# of the interval section and the SHA-256 of the envelope. The interval section follows.
+AFTER_HEADER = 16 + 32 + 32
+
+
+def _split(blob: bytes) -> tuple[dict[str, Any], bytes, bytes, int]:
+    """(header, interval section, body, offset of the body) of a container."""
+    (hlen,) = struct.unpack(">I", blob[8:12])
+    (interval_len,) = struct.unpack(">Q", blob[12 + hlen : 20 + hlen])
+    start = 12 + hlen + AFTER_HEADER
+    body_start = start + interval_len
+    return json.loads(blob[12 : 12 + hlen]), blob[start:body_start], blob[body_start:], body_start
+
+
+def _pack(header_bytes: bytes, section: bytes, body: bytes) -> bytes:
+    """A container of `header_bytes`, the interval `section` and `body` with valid digests.
+
+    Both digests are computed here, apart from `ceexp`, as a writer that forges or mangles
+    the container itself would compute them, so that the tests reach the checks behind them.
+    """
+    envelope = (
+        CEEXP_MAGIC
+        + struct.pack(">I", len(header_bytes))
+        + header_bytes
+        + struct.pack(">QQ", len(section), len(body))
+        + hashlib.sha256(b"ceexp:interval-section:v3:" + section).digest()
+    )
+    return envelope + hashlib.sha256(b"ceexp:envelope:v3:" + envelope).digest() + section + body
+
+
+def _seal(header_bytes: bytes, tail: bytes) -> bytes:
+    """`header_bytes` followed by `tail`, the bytes after the header of another container.
+
+    `tail` holds the section lengths, the SHA-256 of the interval section, the envelope
+    SHA-256, the interval section and the body: all of it is kept as declared but the
+    envelope SHA-256, which is computed again over the new envelope.
+    """
+    envelope = CEEXP_MAGIC + struct.pack(">I", len(header_bytes)) + header_bytes + tail[:48]
+    return envelope + hashlib.sha256(b"ceexp:envelope:v3:" + envelope).digest() + tail[80:]
+
+
+def _uleb(n: int) -> bytes:
+    out = bytearray()
+    while True:
+        out.append((n & 0x7F) | (0x80 if n >> 7 else 0))
+        n >>= 7
+        if not n:
+            return bytes(out)
+
+
+def _run10(digits: str) -> bytes:
+    """Digit run of decimal `digits`, written here apart from `ceexp`: groups of 19 digits,
+    each the big-endian integer of its digits in the bytes of `10**k - 1`."""
+    out = b""
+    for i in range(0, len(digits), 19):
+        group = digits[i : i + 19]
+        out += int(group).to_bytes(((10 ** len(group) - 1).bit_length() + 7) // 8, "big")
+    return out
+
+
+def _endpoint(value: str) -> bytes:
+    magnitude = value.removeprefix("-")
+    return bytes([value != magnitude]) + _uleb(len(magnitude)) + _run10(magnitude)
 
 
 class TestCeexpBinaryContainer(unittest.TestCase):
@@ -52,17 +120,20 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         # 5,000 digits of Copeland-Erdos gives 5,823 Luroth terms and 4,857 CF terms.
         digits = ceexp.copeland_erdos_digits(5000)
 
-        for algo, max_bpt, min_compact_body, min_indent_body in [
-            ("luroth", 3.10, 5.5, 13.5),
-            ("continued_fraction", 3.65, 4.8, 11.5),
+        for algo, max_bpt, min_compact_body, min_indent_body, min_compact_full, min_indent_full in [
+            ("luroth", 3.10, 5.5, 13.5, 6.8, 12.8),
+            ("continued_fraction", 3.65, 4.8, 11.5, 6.4, 11.5),
         ]:
             cert = certify_expansion(algo, digits)
             blob = to_ceexp(cert)
             (hlen,) = struct.unpack(">I", blob[8:12])
-            header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
-            self.assertEqual(header["interval_encoding"], "canonical_decimal_digits")
-            self.assertNotIn("lo_num", header)
-            (blen,) = struct.unpack(">Q", blob[12 + hlen : 20 + hlen])
+            header, section, body, _ = _split(blob)
+            # The interval travels in the interval section: the decimal digits alone, 19 in
+            # 8 bytes, from which the endpoints are reconstructed. The header stays small.
+            self.assertFalse({"digits", "base_digits", "lo_num", "hi_num", "den"} & header.keys())
+            self.assertLess(hlen, 1024)
+            self.assertEqual(section, b"\x01" + _uleb(5000) + _run10(digits))
+            blen = len(body)
             bits_per_term = (blen * 8) / len(cert.terms)
 
             # Unambiguous JSON references: compact list (`separators=(",", ":")`) & 2-space indented list.
@@ -78,20 +149,21 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             )
             self.assertGreaterEqual(len(compact_terms) / blen, min_compact_body)
             self.assertGreaterEqual(len(indented_terms) / blen, min_indent_body)
-            # Full-container compression with canonical decimal header (>= 4.0x compact, >= 7.0x indented).
-            self.assertGreaterEqual(len(compact_full) / len(blob), 4.0)
-            self.assertGreaterEqual(len(indented_full) / len(blob), 7.0)
+            # Full container (B3.1 DoD: >= 4.0x compact and >= 7.0x indented; the floors here
+            # are those of the interval section, 6.93x / 13.10x and 6.50x / 11.62x measured).
+            self.assertGreaterEqual(len(compact_full) / len(blob), min_compact_full)
+            self.assertGreaterEqual(len(indented_full) / len(blob), min_indent_full)
             self.assertEqual(from_ceexp(blob), cert)
 
-            # Backwards compatibility: explicit lo_num/hi_num/den v3 header without interval_encoding decodes identically.
-            explicit_hdr = dict(header)
-            explicit_hdr.pop("interval_encoding")
-            explicit_hdr["lo_num"] = cert.lo_num
-            explicit_hdr["hi_num"] = cert.hi_num
-            explicit_hdr["den"] = cert.den
-            ehb = json.dumps(explicit_hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            explicit_blob = CEEXP_MAGIC + struct.pack(">I", len(ehb)) + ehb + blob[12 + hlen :]
-            self.assertEqual(from_ceexp(explicit_blob), cert)
+            # Explicit endpoints decode identically even where the digits generate them.
+            explicit = _encode_interval_section(cert, derive=False)
+            self.assertEqual(
+                explicit,
+                b"\x05" + _uleb(5000) + _run10(digits) + b"".join(
+                    _endpoint(v) for v in (cert.lo_num, cert.hi_num, cert.den)
+                ),
+            )
+            self.assertEqual(from_ceexp(_pack(blob[12 : 12 + hlen], explicit, body)), cert)
 
     def test_arbitrary_precision_negative_and_empty_terms(self) -> None:
         huge = (1 << 300) + 123456789
@@ -148,6 +220,181 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         # Exact byte-level parity with Rust codec vector: [2] -> 0b1000_0000.
         self.assertEqual(_encode_ceexp_terms([2], "elias_gamma_luroth"), b"\x80")
 
+    def test_every_single_bit_flip_is_rejected(self) -> None:
+        # Phase-gate G-E3: every bit of each container is flipped in turn, and `from_ceexp`
+        # must raise ValueError for every flip. On a checkpointed container, `CeexpReader` and
+        # `verify_ceexp_block` must raise or report a block as failed for every flip outside
+        # the interval section; they never read that section, so a flip inside it must leave
+        # every block they return unchanged. The containers cover the three codecs, flat and
+        # checkpointed bodies, every layout of the interval section (decimal and base-b digits
+        # in full and partial groups, explicit endpoints with and without digit fields), and
+        # negative, empty and multi-limb terms.
+        def custom(
+            algorithm: str,
+            terms: tuple[int, ...],
+            *,
+            base: int = 10,
+            digits: str | None = None,
+            base_digits: tuple[int, ...] | None = None,
+            lo: str = "0",
+            hi: str = "1",
+            den: str = "1",
+        ) -> ExpansionCertificate:
+            return ExpansionCertificate(
+                algorithm=algorithm,
+                base=base,
+                digits=digits,
+                base_digits=base_digits,
+                lo_num=lo,
+                hi_num=hi,
+                den=den,
+                max_terms=None,
+                terms=terms,
+                terms_sha256=_compute_terms_sha256(terms),
+                interval_sha256=_compute_interval_sha256(algorithm, base, lo, hi, den, None),
+                ceexp_version=ceexp.__version__,
+                engine="stdlib",
+            )
+
+        digits = ceexp.copeland_erdos_digits(40)  # two groups of 19 digits and one of 2
+        huge = (1 << 300) + 123456789
+        signed = custom("custom_signed", (0, -1, 1, 119, -120, 120, huge, -huge), lo="-7", hi="5", den="3")
+        cases = {
+            "luroth": (to_ceexp(certify_expansion("luroth", digits)), 0x01),
+            "luroth/blocks": (to_ceexp(certify_expansion("luroth", digits), block_size=8), 0x01),
+            "cf/38-digits": (to_ceexp(certify_expansion("continued_fraction", digits[:38])), 0x01),
+            "cf/blocks": (to_ceexp(certify_expansion("continued_fraction", digits), block_size=8), 0x01),
+            "engel/blocks": (to_ceexp(certify_expansion("engel", digits), block_size=4), 0x01),
+            "engel/base3": (
+                to_ceexp(certify_expansion("engel", [1, 0, 2, 1, 0, 2, 2, 1, 1, 0, 2, 1, 2, 0, 1, 2], base=3)),
+                0x02,
+            ),
+            "luroth/base2": (to_ceexp(certify_expansion("luroth", [1, 1, 0, 1] * 20, base=2)), 0x02),
+            "signed/endpoints": (to_ceexp(signed), 0x04),
+            "endpoints+digits": (
+                to_ceexp(custom("custom", (3, 1, 4), base=3, digits="1415", base_digits=(1, 0, 2), lo="1", hi="2", den="7")),
+                0x07,
+            ),
+            "empty": (to_ceexp(custom("luroth", ())), 0x04),
+        }
+        for label, (blob, flags) in cases.items():
+            header, section, _, body_start = _split(blob)
+            self.assertEqual(section[0], flags, label)
+            section_bytes = range(body_start - len(section), body_start)
+            n_blocks = len(header["checkpoints"]["blocks"]) if "checkpoints" in header else 0
+            blocks = [ceexp.verify_ceexp_block(blob, i).terms for i in range(n_blocks)]
+            escapes: list[tuple[str, int, int]] = []
+            for pos in range(len(blob)):
+                for bit in range(8):
+                    raw = bytearray(blob)
+                    raw[pos] ^= 1 << bit
+                    flipped = bytes(raw)
+                    try:
+                        from_ceexp(flipped)
+                    except ValueError:
+                        pass
+                    else:
+                        escapes.append(("from_ceexp", pos, bit))
+                    if not n_blocks:
+                        continue
+                    if pos in section_bytes:
+                        reader = ceexp.CeexpReader(flipped)
+                        if [reader.verify_block(i).terms for i in range(n_blocks)] != blocks or [
+                            ceexp.verify_ceexp_block(flipped, i).terms for i in range(n_blocks)
+                        ] != blocks:
+                            escapes.append(("block routes changed", pos, bit))
+                        continue
+                    try:
+                        reader = ceexp.CeexpReader(flipped)
+                    except ValueError:
+                        pass
+                    else:
+                        if all(reader.verify_block(i).ok for i in range(reader.block_count)):
+                            escapes.append(("CeexpReader", pos, bit))
+                    try:
+                        if all(ceexp.verify_ceexp_block(flipped, i).ok for i in range(n_blocks)):
+                            escapes.append(("verify_ceexp_block", pos, bit))
+                    except (ValueError, IndexError):
+                        pass
+            self.assertEqual(
+                escapes, [], f"{label}: {len(escapes)} of {8 * len(blob)} single-bit flips accepted"
+            )
+
+    def test_interval_section_canonical_encoding(self) -> None:
+        # Every byte of the interval section is checked on its own, besides its SHA-256: each
+        # crafted section below carries valid digests (`_pack`), so `from_ceexp` must reject
+        # it for its encoding alone. A group of k digits in base b must be below b**k, which
+        # leaves no padding bit unchecked (the last group of 12 decimal digits takes 40 bits
+        # for 39.9 of information, a base-3 group of 5 digits takes 8 bits for 7.9).
+        d12 = "235711131719"
+        cert = certify_expansion("luroth", d12)
+        blob = to_ceexp(cert)
+        (hlen,) = struct.unpack(">I", blob[8:12])
+        header_bytes = blob[12 : 12 + hlen]
+        _, section, body, _ = _split(blob)
+        self.assertEqual(section, b"\x01" + _uleb(12) + int(d12).to_bytes(5, "big"))
+        self.assertEqual(from_ceexp(_pack(header_bytes, section, body)), cert)
+        endpoints = b"".join(_endpoint(v) for v in (cert.lo_num, cert.hi_num, cert.den))
+        self.assertEqual(from_ceexp(_pack(header_bytes, b"\x05" + _uleb(12) + _run10(d12) + endpoints, body)), cert)
+
+        base3 = certify_expansion("engel", [1, 0, 2, 1, 0], base=3)
+        b3_blob = to_ceexp(base3)
+        (b3_hlen,) = struct.unpack(">I", b3_blob[8:12])
+        b3_header, b3_section, b3_body, _ = _split(b3_blob)
+        self.assertEqual(b3_section, b"\x02" + _uleb(5) + bytes([1 * 81 + 0 * 27 + 2 * 9 + 1 * 3 + 0]))
+
+        bad_endpoint = b"\x04" + _endpoint("0")
+        cases: list[tuple[str, bytes, bytes, bytes, str]] = [
+            ("padding bits of the last group", header_bytes, b"\x01" + _uleb(12) + (10**12).to_bytes(5, "big"), body, "invalid digit group"),
+            ("padding bits of a full group", header_bytes, b"\x01" + _uleb(19) + (10**19).to_bytes(8, "big"), body, "invalid digit group"),
+            ("padding bits of a base-3 group", b3_blob[12 : 12 + b3_hlen], b"\x02" + _uleb(5) + bytes([243]), b3_body, "invalid digit group"),
+            ("reserved flag", header_bytes, b"\x09" + _uleb(12) + _run10(d12), body, "interval section flags"),
+            ("no field", header_bytes, b"\x00", body, "interval section flags"),
+            ("two derived fields", header_bytes, b"\x03" + _uleb(12) + _run10(d12) + _uleb(0), body, "interval section flags"),
+            ("decimal digits in base 3", b3_blob[12 : 12 + b3_hlen], b"\x01" + _uleb(5) + _run10("10210"), b3_body, "interval section flags"),
+            ("non-canonical count", header_bytes, b"\x01\x8c\x00" + _run10(d12), body, "non-canonical LEB128"),
+            ("trailing byte", header_bytes, section + b"\x00", body, "trailing bytes"),
+            ("truncated run", header_bytes, section[:-1], body, "truncated"),
+            ("empty section", header_bytes, b"", body, "truncated"),
+            ("endpoint sign byte 2", header_bytes, b"\x04\x02" + _uleb(1) + _run10("0") + endpoints, body, "sign byte"),
+            ("negative zero endpoint", header_bytes, b"\x04\x01" + _uleb(1) + _run10("0") + endpoints, body, "non-canonical endpoint"),
+            ("leading zero endpoint", header_bytes, b"\x04\x00" + _uleb(2) + _run10("07") + endpoints, body, "non-canonical endpoint"),
+            ("empty endpoint", header_bytes, b"\x04\x00" + _uleb(0) + endpoints, body, "empty endpoint"),
+            ("missing endpoints", header_bytes, bad_endpoint, body, "truncated"),
+        ]
+        for label, hb, bad_section, bad_body, message in cases:
+            with self.subTest(label), self.assertRaisesRegex(ValueError, message):
+                from_ceexp(_pack(hb, bad_section, bad_body))
+
+        # The SHA-256 of the section is checked first; the block routes never read it.
+        tampered = bytearray(blob)
+        tampered[_split(blob)[3] - 1] ^= 0x01
+        with self.assertRaisesRegex(ValueError, "interval section SHA-256 mismatch"):
+            from_ceexp(bytes(tampered))
+
+        # The header carries exactly its fields at every level: none missing, none unknown.
+        header = json.loads(header_bytes)
+        for mutate in (lambda h: h.pop("guard"), lambda h: h.update(digits=d12), lambda h: h.update(note="x")):
+            mutated = dict(header)
+            mutate(mutated)
+            hb = json.dumps(mutated, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            with self.assertRaisesRegex(ValueError, "header fields mismatch"):
+                from_ceexp(_pack(hb, section, body))
+        self.assertEqual(b3_header["base"], 3)
+        cp_blob = to_ceexp(certify_expansion("luroth", ceexp.copeland_erdos_digits(40)), block_size=8)
+        cp_header, cp_section, cp_body, _ = _split(cp_blob)
+        for path, message in ((("checkpoints",), "checkpoints fields mismatch"), (("checkpoints", "blocks", 0), "block 0 fields mismatch")):
+            mutated = json.loads(json.dumps(cp_header))
+            target = mutated
+            for key in path:
+                target = target[key]
+            target["note"] = "x"
+            hb = json.dumps(mutated, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            forged = _pack(hb, cp_section, cp_body)
+            for route in (from_ceexp, ceexp.CeexpReader, lambda b: ceexp.verify_ceexp_block(b, 0)):
+                with self.subTest(path=path, route=route), self.assertRaisesRegex(ValueError, message):
+                    route(forged)
+
     def test_checkpointed_merkle_blocks_and_random_access(self) -> None:
         import time
 
@@ -179,7 +426,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             self.assertLess(elapsed_ms, 50.0)
 
             # Corrupt a single byte inside target block -> block verification fails cleanly.
-            body_start = 20 + hlen
+            body_start = _split(blob)[3]
             blk_meta = cp["blocks"][target_idx]
             corrupt = bytearray(blob)
             corrupt[body_start + blk_meta["offset"]] ^= 0x01
@@ -244,7 +491,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         orig_sha = bad_header["terms_sha256"]
         bad_header["terms_sha256"] = ("0" if orig_sha[0] != "0" else "1") + orig_sha[1:]
         bad_hbytes = json.dumps(bad_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        tampered_sha_blob = CEEXP_MAGIC + struct.pack(">I", len(bad_hbytes)) + bad_hbytes + body_part
+        tampered_sha_blob = _seal(bad_hbytes, body_part)
         with self.assertRaisesRegex(ValueError, "terms_sha256 mismatch"):
             from_ceexp(tampered_sha_blob)
 
@@ -254,14 +501,14 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         bad_iv_header["interval_sha256"] = ("0" if orig_iv[0] != "0" else "1") + orig_iv[1:]
         bad_iv_hbytes = json.dumps(bad_iv_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
         with self.assertRaisesRegex(ValueError, "interval_sha256 mismatch"):
-            from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bad_iv_hbytes)) + bad_iv_hbytes + body_part)
+            from_ceexp(_seal(bad_iv_hbytes, body_part))
 
         # 1c. Kills allowing `bool` as `term_count` in header JSON.
         bool_tc_header = dict(header)
         bool_tc_header["term_count"] = True
         bool_tc_hbytes = json.dumps(bool_tc_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
         with self.assertRaisesRegex(ValueError, "invalid .ceexp v3 term_count"):
-            from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bool_tc_hbytes)) + bool_tc_hbytes + body_part)
+            from_ceexp(_seal(bool_tc_hbytes, body_part))
 
         # 1d. Kills accepting float/bool/str/missing as `schema_version` in header JSON.
         for bad_sv in (3.0, True, "3", None):
@@ -272,7 +519,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
                 bad_sv_header["schema_version"] = bad_sv
             bad_sv_hbytes = json.dumps(bad_sv_header, sort_keys=True, separators=(",", ":")).encode("utf-8")
             with self.assertRaisesRegex(ValueError, "unsupported .ceexp binary schema_version"):
-                from_ceexp(CEEXP_MAGIC + struct.pack(">I", len(bad_sv_hbytes)) + bad_sv_hbytes + body_part)
+                from_ceexp(_seal(bad_sv_hbytes, body_part))
 
         # 2. Extreme integer boundaries including > 4300 digits (sys.get_int_max_str_digits).
         giant = (10**4500) + 7
@@ -319,7 +566,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
 
         def _repack(hdr: dict[str, object]) -> bytes:
             hb = json.dumps(hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            return CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + body_part
+            return _seal(hb, body_part)
 
         # 1. Kills disabling Merkle root check: intact block bytes & sha256, altered merkle_root_sha256.
         h_root = copy.deepcopy(header)
@@ -342,7 +589,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         self.assertFalse(res_mm.ok)
 
         # 2b. Kills removing ONLY `max_term` or ONLY `min_term` check (re-hashing leaf/root coherently).
-        body_mv = memoryview(body_part)[8:]
+        body_mv = memoryview(_split(blob)[2])
         from ceexp.certificate import _compute_merkle_root, _hash_block_bytes
 
         for field in ("min_term", "max_term"):
@@ -418,7 +665,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
 
             def _repack(hdr: dict[str, object]) -> bytes:
                 hb = json.dumps(hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
-                return CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + body_part
+                return _seal(hb, body_part)
 
             # Structural corruptions: CeexpReader & from_ceexp raise ValueError;
             # verify_ceexp_block returns ok=False even when querying intact block 0.
@@ -512,7 +759,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
 
         def _repack(hdr: dict[str, object]) -> bytes:
             hb = json.dumps(hdr, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            return CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + body_part
+            return _seal(hb, body_part)
 
         # Class 1: malformed format, metadata types, or hex digests -> ValueError on all 3 routes
         # (including when block 1 carries invalid hex and the caller queries intact block 0).
@@ -594,8 +841,8 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         #    sha256 and the header's merkle_root_sha256 so the container is self-consistent.
         (hlen,) = struct.unpack(">I", blob[8:12])
         header = json.loads(blob[12 : 12 + hlen].decode("utf-8"))
-        body_len_off = 12 + hlen
-        body_raw = bytearray(blob[body_len_off + 8 :])
+        _, section, body, _ = _split(blob)
+        body_raw = bytearray(body)
         forged_terms = list(cert.terms[:500])
         forged_terms[0] = forged_terms[0] + 1
         forged_blk0_bytes = _encode_ceexp_terms(forged_terms, header["codec"])
@@ -621,9 +868,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             [b["sha256"] for b in h_forged["checkpoints"]["blocks"]]
         )
         hb = json.dumps(h_forged, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        forged_blob = (
-            CEEXP_MAGIC + struct.pack(">I", len(hb)) + hb + struct.pack(">Q", len(forged_body)) + forged_body
-        )
+        forged_blob = _pack(hb, section, forged_body)
 
         # Without pinning, self-consistent forgery passes block 0; WITH pinning, all 3 routes reject it.
         self.assertTrue(ceexp.verify_ceexp_block(forged_blob, 0).ok)
@@ -656,7 +901,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         (full_hlen,) = struct.unpack(">I", full_blob[8:12])
         full_header = json.loads(full_blob[12 : 12 + full_hlen].decode("utf-8"))
         full_body_off = 12 + full_hlen
-        full_body_raw = full_blob[full_body_off + 8 :]
+        full_body_raw = _split(full_blob)[2]
         self.assertEqual(
             [b["term_count"] for b in full_header["checkpoints"]["blocks"]],
             [500, 500, 500, 500],
@@ -685,7 +930,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             [b["sha256"] for b in h_trail["checkpoints"]["blocks"]]
         )
         hb_trail = json.dumps(h_trail, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        trail_blob = CEEXP_MAGIC + struct.pack(">I", len(hb_trail)) + hb_trail + full_blob[full_body_off:]
+        trail_blob = _seal(hb_trail, full_blob[full_body_off:])
         last_idx = len(h_trail["checkpoints"]["blocks"]) - 1
         with self.assertRaisesRegex(ValueError, "block_size/term_count mismatch"):
             ceexp.CeexpReader(trail_blob)
