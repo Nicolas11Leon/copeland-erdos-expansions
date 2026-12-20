@@ -64,7 +64,7 @@
 - **Outward-rounded `Ball` & `Mag` arithmetic engine in `ceexp_core` (#359, Part 1):**
   - Added `ceexp_core::ball` (`#![forbid(unsafe_code)]`, zero external crates, zero `f64`, `wasm32`-clean) implementing 30-bit outward-rounded error bounds (`Mag`) and arbitrary-precision midpoint-radius balls (`Ball`: `add`, `sub`, `mul`, `sqr`, `div`, `sqrt`, `pow_u64`, `round`, `abs_lower_mag`, exact `BinInterval`/`ExactInterval`/`Rational` conversions).
   - Verified exact rational containment across `Mag` rounding bounds, near-zero families $[2^{-j}, 2 + 2^{-j}]$, property tests (`rust/ceexp_core/tests/properties.rs`), and added `ball` to the CI `miri` test filter.
-  - Measured `~1.98×–2.14×` speedup over `BinInterval` for multiplication and division at 10k–1M bits with `8.8 %–36.3 %` peak heap savings (`rust/ceexp_core/examples/bench_ball_vs_bin_interval.rs`). Redefining/closing the 50 % peak-RAM target on temporary scratch buffers remains tracked for Phase 2 of #359.
+  - Measured `~1.96×–2.03×` speedup over `BinInterval` on valid A/A rows for multiplication and division at 10k–1M bits (meeting the `≈2×` lower edge of the B4.1 speed target; `rust/ceexp_core/examples/bench_ball_vs_bin_interval.rs`, `benchmarks/results/ball_vs_bin_interval_x86_64.md`). Persistent operand storage is halved (`−50.0 %`); isolated-operation peak heap savings (`8.8 %–36.3 %`, measured separately with a `GlobalAlloc` peak harness) are bounded by shared NTT/division scratch buffers, so evaluating multi-operation peak RAM remains tracked for Phase 2 of #359.
 
 ## 4.0.0 (2026-12-18)
 
