@@ -1,4 +1,4 @@
-# Canonical index of all 21 companion manuscripts (P1–P21) for `ceexp`.
+# Canonical index of all 22 companion manuscripts (P1–P22) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -189,3 +189,12 @@ papers:
     verifier: papers/power-towers-mobius-scaling/verify_paper21.py
     readme: papers/power-towers-mobius-scaling/README.md
     status: published-preprint
+
+  - id: P22
+    bibkey: LP26v
+    title: "Prime-Purity Windows in Bounded-Precision Base-b Irreducibles: Fermat-Prime Frontiers, Macroscopic Phase Transitions, Prime-Base Collapse, and r-Ary Shattering"
+    dir: papers/prime-purity-windows-base-b-irreducibles
+    tex: papers/prime-purity-windows-base-b-irreducibles/prime-purity-windows-base-b-irreducibles.tex
+    verifier: papers/prime-purity-windows-base-b-irreducibles/verify_paper22.py
+    readme: papers/prime-purity-windows-base-b-irreducibles/README.md
+    status: preprint
