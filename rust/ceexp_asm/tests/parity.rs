@@ -539,14 +539,14 @@ fn at_offset(limbs: &[u64], offset: usize) -> (Vec<u64>, usize) {
 
 /// Every product of 1 to 128 limbs by 1 to 128 limbs, and every square and diagonal step
 /// of 1 to 128 limbs, at every level, on operands and results at each of the eight
-/// offsets of a limb from a 64-byte boundary (#294). A debug build stops at 40 limbs, and
-/// Miri at 4.
+/// offsets of a limb from a 64-byte boundary (#294). A debug build stops at 72 limbs, past
+/// the 64 from which level `avx512` takes IFMA, and Miri at 4.
 #[test]
 fn basecase_products_agree_at_every_size() {
     let max = if cfg!(miri) {
         4
     } else if cfg!(debug_assertions) {
-        40
+        72
     } else {
         128
     };
@@ -612,14 +612,15 @@ fn basecase_products_agree_at_every_size() {
 }
 
 /// The products whose every row and every doubling carries: all ones by all ones, and
-/// by zero and one, at the lengths around the unrolling of the rows.
+/// by zero and one, at the lengths around the unrolling of the rows and around the
+/// lengths of the IFMA version, 64 to 128.
 #[test]
 fn extreme_products() {
     let lengths: &[usize] = if cfg!(miri) {
         &[1, 2, 3, 5]
     } else {
         &[
-            1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 16, 17, 31, 32, 33, 64, 127, 128,
+            1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129,
         ]
     };
     for &n in lengths {

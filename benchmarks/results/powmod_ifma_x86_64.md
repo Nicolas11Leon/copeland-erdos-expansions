@@ -157,9 +157,9 @@ Level `avx512` now takes the FMA version. The CI job `sde` runs the tests of `ce
 that level, on an emulated Ice Lake server and Sapphire Rapids, as at level `avx2`. ADR-0012
 (decision 9) and `docs/native/contract.md` record the removal.
 
-## `mul_basecase` with IFMA: a finding, not changed here
+## `mul_basecase` with IFMA
 
-The same jobs ran `limb_bench` once. At level `avx512`, `mul_basecase` takes:
+The same jobs ran `limb_bench` once. When they ran, `mul_basecase` at level `avx512` took:
 - the IFMA version for two operands of 32 to 128 limbs, admitted on a count of its
   instructions (ADR-0012, decision 9);
 - the version of level `adx` below 32 limbs, as level `avx2` does at every length.
@@ -187,8 +187,10 @@ A/A control: from 24 limbs on, their times agree within 0.997 to 1.004.
 A single sample of the job `platforms` in the CI of #384 had shown the same at 32 and 48
 limbs: 616.8 against 424.4 ns, and 1,035.6 against 950.2 ns.
 
-These are single runs, not confirmed by a second. The threshold of 32 limbs is left to a
-separate change.
+These are single runs, not confirmed by a second; the loss at 32 limbs holds on all five
+processors and on the runner of #384. PR #398 moves the threshold to 64 limbs, the
+shortest length measured at which the IFMA version wins on all five: it now takes two
+operands of 64 to 128 limbs.
 
 ## Reproduce
 

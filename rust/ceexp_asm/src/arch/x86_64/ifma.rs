@@ -24,10 +24,12 @@
 //! only with AVX-512 F, VL and IFMA, and it hands smaller and larger products to the
 //! rows of `mulx`, `adcx` and `adox`.
 //!
-//! It has not been timed on a CPU with IFMA: the only machine at hand has none, and
-//! Intel SDE, which runs the tests, emulates the instructions without their timing. The
-//! lengths it takes, from [`MIN_LIMBS`] limbs on in both operands, follow from counting
-//! instructions; the job `platforms` of the CI prints its time on any runner with IFMA.
+//! No machine at hand has IFMA, and Intel SDE, which runs the tests, emulates the
+//! instructions without their timing. A count of its instructions first set the lengths
+//! it takes from 32 limbs on; timed on five GitHub runners with IFMA for #350
+//! (`benchmarks/results/powmod_ifma_x86_64.md`), it takes them from [`MIN_LIMBS`] limbs on
+//! in both operands. The job `platforms` of the CI prints its time on any runner with
+//! IFMA.
 
 use super::products::mul_basecase_adx;
 use core::arch::asm;
@@ -38,9 +40,11 @@ use core::mem::MaybeUninit;
 const DIGIT_BITS: u32 = 52;
 /// The low `DIGIT_BITS` bits.
 const DIGIT_MASK: u64 = (1 << DIGIT_BITS) - 1;
-/// The shortest operand that this version takes, in limbs: below it the conversions cost
-/// more than the products save.
-pub(crate) const MIN_LIMBS: usize = 32;
+/// The shortest operand that this version takes, in limbs. Below it the rows of `adx` are
+/// faster: on the five GitHub runners with IFMA timed for #350, this version took 1.17 to
+/// 1.42 times as long at 32 limbs and up to 1.06 times at 48, and was faster on all five
+/// from 64 limbs on.
+pub(crate) const MIN_LIMBS: usize = 64;
 /// The longest operand that this version takes, in limbs: its buffers are on the stack.
 pub(crate) const MAX_LIMBS: usize = 128;
 /// The digits of an operand of [`MAX_LIMBS`] limbs.

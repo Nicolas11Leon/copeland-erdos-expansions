@@ -48,6 +48,15 @@
     - 2.22 to 3.15 times as long for the base 2, 3.36 to 4.61 for the base 10;
     - the scalar version against itself gave 0.980 to 1.011.
   - Two tests of `tests/parity.rs` aimed at its groups of eight below `2^52` go with it, `powmod_batch_agrees_below_2_52` and `powmod_batch_agrees_at_the_edges`; the tests of the FMA and NEON versions stay.
+- **Products with AVX-512 IFMA from 64 limbs (#350):**
+  - `mul_basecase` at level `avx512` takes its IFMA version for two operands of 64 to 128 limbs, instead of 32 to 128. Shorter products take the rows of `adx`, as at level `avx2`.
+  - The same five runners with IFMA ran `limb_bench` once (`benchmarks/results/powmod_ifma_x86_64.md`). Against the rows of `adx`, the IFMA version took:
+    - 1.17 to 1.42 times as long at 32 limbs, on all five;
+    - 1.06 times as long on the EPYC 9V74 at 48 limbs, and 0.89 to 0.94 times on the other four;
+    - 0.48 to 0.89 times as long from 64 limbs on, on all five.
+
+    Levels `adx` and `avx2`, which run the same version, agreed within 0.997 to 1.004 from 24 limbs on.
+  - The tests of `tests/parity.rs` cover the new edge: every product up to 72 limbs in a debug build (40 before), and the extreme products at 63, 65 and 129 limbs.
 
 ### Zero-copy Python boundary (E2: #351)
 - **Primes as a buffer (#352):**
