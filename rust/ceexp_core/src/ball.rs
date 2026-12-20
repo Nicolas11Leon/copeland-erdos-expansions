@@ -1383,15 +1383,24 @@ mod tests {
         //    (NOT `Ball::ln`):
         //      ln(2^-j) = -j * ln(2) <= -j * ln2_lo
         //      ln(2 + 2^-j) = ln(2) + ln(1 + 2^-(j+1)) > ln2_lo + 2^-(j+1) - 2^-(2j+3).
-        let ln2_bin = constants::ln2_interval(1280).unwrap();
-        let ln2_den = Int::ONE.checked_shl(1280).unwrap();
+        let ln2_bits: u64 = if cfg!(miri) { 128 } else { 1280 };
+        let ln2_bin = constants::ln2_interval(ln2_bits as i64).unwrap();
+        let ln2_den = Int::ONE.checked_shl(ln2_bits).unwrap();
         let ln2_lo_r = Rational::new(ln2_bin.lo().clone(), ln2_den.clone()).unwrap();
         let ln2_hi_r = Rational::new(ln2_bin.hi().clone(), ln2_den).unwrap();
+        let p_list: &[u64] = if cfg!(miri) {
+            &[16, 64]
+        } else {
+            &[16, 96, 256]
+        };
+        let j_list: &[u64] = if cfg!(miri) {
+            &[28, 30, 60]
+        } else {
+            &[28, 29, 30, 48, 49, 60, 128, 129, 255, 288, 289, 512, 1024]
+        };
         let mut checked_pairs = 0usize;
-        for &p_test in &[16u64, 96, 256] {
-            for &j in &[
-                28u64, 29, 30, 48, 49, 60, 128, 129, 255, 288, 289, 512, 1024,
-            ] {
+        for &p_test in p_list {
+            for &j in j_list {
                 let xj = Ball {
                     mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
                     exp: -(j as i64),
@@ -1414,7 +1423,91 @@ mod tests {
                 checked_pairs += 1;
             }
         }
-        assert_eq!(checked_pairs, 39);
+        assert_eq!(checked_pairs, p_list.len() * j_list.len());
+    }
+
+    #[test]
+    fn ball_elementary_domain_rejection_and_branch_boundaries() {
+        let prec = 64u64;
+        // 1. `Ball::ln` must reject 0, negative midpoints, [0, 2] (lo == 0), and [-1/4, 7/4] (lo < 0).
+        let bad_ln_inputs = [
+            Ball::from_int(Int::ZERO),
+            Ball::from_int(Int::from(-2i64)),
+            Ball {
+                mid: Int::ONE,
+                exp: 0,
+                rad: Mag::ONE,
+            },
+            Ball {
+                mid: Int::from(3i64),
+                exp: -2,
+                rad: Mag::ONE,
+            },
+        ];
+        for b in &bad_ln_inputs {
+            assert!(matches!(b.ln(prec), Err(KernelError::InvalidArgument(_))));
+        }
+
+        // 2. `Ball::exp` on both sides of the `rad = 1/2` branch boundary:
+        //    fast path (`rad < 1/2`, exp = -1) vs exact full-interval fallback (`rad == 1/2`, exp = 0).
+        let below_half = Ball {
+            mid: Int::ONE,
+            exp: 0,
+            rad: Mag {
+                mant: (1 << 30) - 1,
+                exp: -1,
+            },
+        };
+        let exact_half = Ball {
+            mid: Int::ONE,
+            exp: 0,
+            rad: Mag::two_pow(-1).unwrap(),
+        };
+        for b in [&below_half, &exact_half] {
+            let iv = b.to_exact_interval().unwrap();
+            let lo_pt = Ball::from_rational(iv.lo(), prec).unwrap();
+            let hi_pt = Ball::from_rational(iv.hi(), prec).unwrap();
+            let img = b.exp(prec).unwrap().to_exact_interval().unwrap();
+            let e_lo = lo_pt.exp(prec).unwrap().to_exact_interval().unwrap();
+            let e_hi = hi_pt.exp(prec).unwrap().to_exact_interval().unwrap();
+            assert!(img.lo() <= e_lo.lo() && img.hi() >= e_hi.hi());
+        }
+
+        // 3. Negative arguments & parity identities for exp, atan, sin, cos.
+        let neg_x = Ball {
+            mid: Int::from(-3i64),
+            exp: -2,
+            rad: Mag::two_pow(-6).unwrap(),
+        };
+        let pos_x = neg_x.neg();
+        let prod_exp = neg_x
+            .exp(prec)
+            .unwrap()
+            .mul(&pos_x.exp(prec).unwrap(), prec)
+            .unwrap();
+        assert!(encloses_rational(&prod_exp, &Rational::from_int(Int::ONE)));
+        let sum_atan = neg_x
+            .atan(prec)
+            .unwrap()
+            .add(&pos_x.atan(prec).unwrap(), prec)
+            .unwrap();
+        assert!(encloses_rational(&sum_atan, &Rational::from_int(Int::ZERO)));
+        let (sn, cn) = neg_x.sin_cos(prec).unwrap();
+        let (sp, cp) = pos_x.sin_cos(prec).unwrap();
+        assert!(encloses_rational(
+            &sn.add(&sp, prec).unwrap(),
+            &Rational::from_int(Int::ZERO)
+        ));
+        assert!(encloses_rational(
+            &cn.sub(&cp, prec).unwrap(),
+            &Rational::from_int(Int::ZERO)
+        ));
+        let pyth = sn
+            .sqr(prec)
+            .unwrap()
+            .add(&cn.sqr(prec).unwrap(), prec)
+            .unwrap();
+        assert!(encloses_rational(&pyth, &Rational::from_int(Int::ONE)));
     }
 
     #[test]

@@ -65,6 +65,9 @@
   - Added `ceexp_core::ball` (`#![forbid(unsafe_code)]`, zero external crates, zero `f64`, `wasm32`-clean) implementing 30-bit outward-rounded error bounds (`Mag`) and arbitrary-precision midpoint-radius balls (`Ball`: `add`, `sub`, `mul`, `sqr`, `div`, `sqrt`, `pow_u64`, `round`, `abs_lower_mag`, exact `BinInterval`/`ExactInterval`/`Rational` conversions).
   - Verified exact rational containment across `Mag` rounding bounds, near-zero families $[2^{-j}, 2 + 2^{-j}]$, property tests (`rust/ceexp_core/tests/properties.rs`), and added `ball` to the CI `miri` test filter.
   - Measured `~1.98×–2.14×` speedup over `BinInterval` for multiplication and division at 10k–1M bits with `8.8 %–36.3 %` peak heap savings (`rust/ceexp_core/examples/bench_ball_vs_bin_interval.rs`). Redefining/closing the 50 % peak-RAM target on temporary scratch buffers remains tracked for Phase 2 of #359.
+- **Certified elementary functions on `Ball` (#360, Part 1):**
+  - Added `Ball::pi`, `Ball::e`, `Ball::ln2`, `Ball::exp`, `Ball::ln` (fast 30-bit midpoint filter with adaptive-precision monotonic endpoint fallback near zero), `Ball::atan`, `Ball::sin_cos`, `Ball::sin`, and `Ball::cos` in `ceexp_core::ball`, backed by unit mutation tests, domain/branch-boundary checks, and `proptest` enclosure properties.
+  - Phase 2 architectural decision recorded: Phase 2 of #360 will implement native `Ball`-based transcendental kernels (rather than wrapping v4.0 `BinInterval` kernels) and expose them via the PyO3 bridge for `NLPReal.digits` at $10^4$ and $10^5$ digits.
 
 ## 4.0.0 (2026-12-18)
 
