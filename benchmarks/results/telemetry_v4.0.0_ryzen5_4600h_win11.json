@@ -41,223 +41,223 @@
       "group": "int",
       "name": "conv",
       "size": 1000,
-      "seconds": 1.13e-07,
-      "reps": 625000,
+      "seconds": 1.11e-07,
+      "reps": 500000,
       "fingerprint": "b141420001ea8d88"
     },
     {
       "group": "int",
       "name": "mul",
       "size": 1000,
-      "seconds": 1.294e-06,
-      "reps": 22123,
+      "seconds": 1.281e-06,
+      "reps": 10162,
       "fingerprint": "4a479d8e908f1071"
     },
     {
       "group": "int",
       "name": "sqr",
       "size": 1000,
-      "seconds": 8.68e-07,
-      "reps": 80645,
+      "seconds": 8.55e-07,
+      "reps": 99999,
       "fingerprint": "98e8d393962e314e"
     },
     {
       "group": "int",
       "name": "divrem",
       "size": 1000,
-      "seconds": 2.345e-06,
-      "reps": 11574,
+      "seconds": 2.318e-06,
+      "reps": 11682,
       "fingerprint": "f27aa41d9e3f1c0b"
     },
     {
       "group": "int",
       "name": "gcd",
       "size": 1000,
-      "seconds": 1.5955e-05,
-      "reps": 7485,
+      "seconds": 1.5895e-05,
+      "reps": 8090,
       "fingerprint": "d6b5707bf4b8d9c4"
     },
     {
       "group": "int",
       "name": "isqrt",
       "size": 1000,
-      "seconds": 2.156e-06,
-      "reps": 9765,
+      "seconds": 2.162e-06,
+      "reps": 6038,
       "fingerprint": "e4cd0db86bc9889c"
     },
     {
       "group": "int",
       "name": "from_dec",
       "size": 1000,
-      "seconds": 8.51e-07,
-      "reps": 38461,
+      "seconds": 8.45e-07,
+      "reps": 104166,
       "fingerprint": "5f9997980511786c"
     },
     {
       "group": "int",
       "name": "to_dec",
       "size": 1000,
-      "seconds": 5.344e-06,
-      "reps": 3654,
+      "seconds": 5.517e-06,
+      "reps": 86,
       "fingerprint": "52e96fa8d8d28117"
     },
     {
       "group": "int",
       "name": "conv",
       "size": 10000,
-      "seconds": 4.14e-07,
-      "reps": 357142,
+      "seconds": 4.08e-07,
+      "reps": 312500,
       "fingerprint": "8f6f616d3c9bd6ee"
     },
     {
       "group": "int",
       "name": "mul",
       "size": 10000,
-      "seconds": 4.4305e-05,
-      "reps": 3571,
+      "seconds": 4.3781e-05,
+      "reps": 2702,
       "fingerprint": "920fc72b0e13a31e"
     },
     {
       "group": "int",
       "name": "sqr",
       "size": 10000,
-      "seconds": 2.8394e-05,
-      "reps": 8333,
+      "seconds": 2.7996e-05,
+      "reps": 8278,
       "fingerprint": "718f53e0e372c493"
     },
     {
       "group": "int",
       "name": "divrem",
       "size": 10000,
-      "seconds": 9.2503e-05,
-      "reps": 2248,
+      "seconds": 9.1474e-05,
+      "reps": 2210,
       "fingerprint": "20bbd9398dd7fba9"
     },
     {
       "group": "int",
       "name": "gcd",
       "size": 10000,
-      "seconds": 0.000647866,
-      "reps": 349,
+      "seconds": 0.000624577,
+      "reps": 56,
       "fingerprint": "d6bd707bf4c0ab72"
     },
     {
       "group": "int",
       "name": "isqrt",
       "size": 10000,
-      "seconds": 6.3935e-05,
-      "reps": 2883,
+      "seconds": 6.4721e-05,
+      "reps": 2774,
       "fingerprint": "441ebeed604873e6"
     },
     {
       "group": "int",
       "name": "from_dec",
       "size": 10000,
-      "seconds": 6.1876e-05,
-      "reps": 2340,
+      "seconds": 6.0934e-05,
+      "reps": 2744,
       "fingerprint": "04155efa65ff9d20"
     },
     {
       "group": "int",
       "name": "to_dec",
       "size": 10000,
-      "seconds": 0.000134139,
-      "reps": 1544,
+      "seconds": 0.000131978,
+      "reps": 1465,
       "fingerprint": "d33342d0740008bc"
     },
     {
       "group": "int",
       "name": "conv",
       "size": 100000,
-      "seconds": 4.203e-06,
-      "reps": 8361,
+      "seconds": 4.06e-06,
+      "reps": 54347,
       "fingerprint": "54da62138ad0411f"
     },
     {
       "group": "int",
       "name": "mul",
       "size": 100000,
-      "seconds": 0.001193541,
-      "reps": 123,
+      "seconds": 0.000835803,
+      "reps": 31,
       "fingerprint": "5d557f5b122c7537"
     },
     {
       "group": "int",
       "name": "sqr",
       "size": 100000,
-      "seconds": 0.000571551,
-      "reps": 293,
+      "seconds": 0.000562708,
+      "reps": 382,
       "fingerprint": "8fc1c341db398760"
     },
     {
       "group": "int",
       "name": "divrem",
       "size": 100000,
-      "seconds": 0.003322917,
-      "reps": 70,
+      "seconds": 0.003047529,
+      "reps": 79,
       "fingerprint": "ad840ac83a055149"
     },
     {
       "group": "int",
       "name": "gcd",
       "size": 100000,
-      "seconds": 0.019829708,
-      "reps": 12,
+      "seconds": 0.019385891,
+      "reps": 11,
       "fingerprint": "d6b5707bf4b8d9c4"
     },
     {
       "group": "int",
       "name": "isqrt",
       "size": 100000,
-      "seconds": 0.002547525,
-      "reps": 85,
+      "seconds": 0.002600216,
+      "reps": 89,
       "fingerprint": "0ef1571f851455ec"
     },
     {
       "group": "int",
       "name": "from_dec",
       "size": 100000,
-      "seconds": 0.002320548,
-      "reps": 83,
+      "seconds": 0.002171071,
+      "reps": 104,
       "fingerprint": "2c37db942ff12bb1"
     },
     {
       "group": "int",
       "name": "to_dec",
       "size": 100000,
-      "seconds": 0.004213141,
-      "reps": 54,
+      "seconds": 0.004098118,
+      "reps": 60,
       "fingerprint": "6087f2fcb93a5fc5"
     },
     {
       "group": "int",
       "name": "conv",
       "size": 1000000,
-      "seconds": 5.0604e-05,
-      "reps": 1218,
+      "seconds": 4.6009e-05,
+      "reps": 1469,
       "fingerprint": "13523df4f6faa88b"
     },
     {
       "group": "int",
       "name": "mul",
       "size": 1000000,
-      "seconds": 0.01103599,
-      "reps": 21,
+      "seconds": 0.007544017,
+      "reps": 23,
       "fingerprint": "77ead131747a5157"
     },
     {
       "group": "int",
       "name": "sqr",
       "size": 1000000,
-      "seconds": 0.008398493,
-      "reps": 29,
+      "seconds": 0.005690218,
+      "reps": 39,
       "fingerprint": "e532a143741abf80"
     },
     {
       "group": "int",
       "name": "divrem",
       "size": 1000000,
-      "seconds": 0.0576611,
+      "seconds": 0.054028525,
       "reps": 4,
       "fingerprint": "888beea9183ae9db"
     },
@@ -265,7 +265,7 @@
       "group": "int",
       "name": "gcd",
       "size": 1000000,
-      "seconds": 0.460653,
+      "seconds": 0.4636303,
       "reps": 1,
       "fingerprint": "d6b5707bf4b8d9c4"
     },
@@ -273,7 +273,7 @@
       "group": "int",
       "name": "isqrt",
       "size": 1000000,
-      "seconds": 0.04675982,
+      "seconds": 0.0493664,
       "reps": 5,
       "fingerprint": "78f0412e9b1c24e4"
     },
@@ -281,7 +281,7 @@
       "group": "int",
       "name": "from_dec",
       "size": 1000000,
-      "seconds": 0.033628314,
+      "seconds": 0.034347129,
       "reps": 7,
       "fingerprint": "ef01c16a6bf5f5fc"
     },
@@ -289,7 +289,7 @@
       "group": "int",
       "name": "to_dec",
       "size": 1000000,
-      "seconds": 0.1044165,
+      "seconds": 0.10503225,
       "reps": 2,
       "fingerprint": "8f96fe2485b45893"
     },
@@ -297,15 +297,15 @@
       "group": "int",
       "name": "conv",
       "size": 10000000,
-      "seconds": 0.002054182,
-      "reps": 89,
+      "seconds": 0.00214454,
+      "reps": 133,
       "fingerprint": "e154a1cf154f1f72"
     },
     {
       "group": "int",
       "name": "mul",
       "size": 10000000,
-      "seconds": 0.085302733,
+      "seconds": 0.065024967,
       "reps": 3,
       "fingerprint": "5e86706c33f285f1"
     },
@@ -313,7 +313,7 @@
       "group": "int",
       "name": "sqr",
       "size": 10000000,
-      "seconds": 0.060904575,
+      "seconds": 0.050075425,
       "reps": 4,
       "fingerprint": "a74748747993634c"
     },
@@ -321,7 +321,7 @@
       "group": "int",
       "name": "divrem",
       "size": 10000000,
-      "seconds": 0.7410509,
+      "seconds": 0.6910086,
       "reps": 1,
       "fingerprint": "815d4f0c40673b10"
     },
@@ -329,7 +329,7 @@
       "group": "int",
       "name": "gcd",
       "size": 10000000,
-      "seconds": 8.0809819,
+      "seconds": 6.8165913,
       "reps": 1,
       "fingerprint": "d6b5707bf4b8d9c4"
     },
@@ -337,7 +337,7 @@
       "group": "int",
       "name": "isqrt",
       "size": 10000000,
-      "seconds": 0.6893199,
+      "seconds": 0.649205,
       "reps": 1,
       "fingerprint": "f43fe509b6b71055"
     },
@@ -345,7 +345,7 @@
       "group": "int",
       "name": "from_dec",
       "size": 10000000,
-      "seconds": 0.6315492,
+      "seconds": 0.5685831,
       "reps": 1,
       "fingerprint": "c3f070877695c07f"
     },
@@ -353,7 +353,7 @@
       "group": "int",
       "name": "to_dec",
       "size": 10000000,
-      "seconds": 2.2478786,
+      "seconds": 2.1932954,
       "reps": 1,
       "fingerprint": "7db4e5288d98c280"
     },
@@ -361,7 +361,7 @@
       "group": "kernel",
       "name": "zeta_em_cold",
       "size": 3000,
-      "seconds": 0.8315513,
+      "seconds": 0.7924364,
       "reps": 1,
       "fingerprint": "7615a59d461aea49"
     },
@@ -369,7 +369,7 @@
       "group": "kernel",
       "name": "zeta_em_warm",
       "size": 3000,
-      "seconds": 0.3891957,
+      "seconds": 0.3812905,
       "reps": 1,
       "fingerprint": "7615a59d461aea49"
     },
@@ -377,31 +377,31 @@
       "group": "kernel",
       "name": "rad_batch",
       "size": 2000000,
-      "seconds": 0.010133515,
-      "reps": 20,
+      "seconds": 0.008540581,
+      "reps": 21,
       "fingerprint": "c54c406b8e481321"
     },
     {
       "group": "kernel",
       "name": "modular_thermometer",
       "size": 200000,
-      "seconds": 0.0744702,
-      "reps": 2,
+      "seconds": 0.059954533,
+      "reps": 3,
       "fingerprint": "fa120a92c9cece09"
     },
     {
       "group": "kernel",
       "name": "primes_up_to",
       "size": 100000000,
-      "seconds": 0.029167225,
-      "reps": 8,
+      "seconds": 0.024766364,
+      "reps": 11,
       "fingerprint": "fbfb65f130306c51"
     },
     {
       "group": "kernel",
       "name": "pi_interval",
       "size": 1000000,
-      "seconds": 0.1416665,
+      "seconds": 0.1442043,
       "reps": 1,
       "fingerprint": "006f9f77c0856c1c"
     },
@@ -409,16 +409,16 @@
       "group": "kernel",
       "name": "certify_rec_cf",
       "size": 100000,
-      "seconds": 0.035891333,
-      "reps": 6,
+      "seconds": 0.035299957,
+      "reps": 7,
       "fingerprint": "6f582fd3ff81b4a9"
     },
     {
       "group": "kernel",
       "name": "power_residue_batch",
       "size": 500000,
-      "seconds": 0.003288308,
-      "reps": 72,
+      "seconds": 0.0030616,
+      "reps": 74,
       "fingerprint": "8593c1fd58ab885d"
     }
   ]
