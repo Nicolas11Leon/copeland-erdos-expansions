@@ -41,6 +41,22 @@
     - base 10 from `n = 2^47`, where every group takes the scalar version: 0.996 to 0.997 of the scalar speed. That is below the noise threshold (1 %), and only for positions beyond practical lengths.
   - New example `powmod_bench` of `ceexp_asm`: it times `powmod_batch` at each level that the CPU has against the scalar version, in alternation.
   - The edge test of `tests/parity.rs` also covers the bound `2^50 / b` of the NEON version.
+- **Modular powers on AVX-512 IFMA, timed (#350):**
+  - The AVX-512 IFMA version of `powmod_batch` (`x86_64-ifma`, #306) is removed. On processors with IFMA, level `avx512` takes the version with AVX2 and FMA, as level `avx2` does; `mul_basecase` keeps its IFMA version.
+  - That version had run only under Intel SDE, which gives no times. Five of eight jobs on GitHub's `ubuntu-latest` runners got a processor with IFMA (Xeon 6975P-C, Xeon Platinum 8573C twice, EPYC 9V45 and EPYC 9V74). On each, `powmod_bench` timed both versions on the lanes of `power_residue_batch`, best of 11 rounds in alternation, run twice (`benchmarks/results/powmod_ifma_x86_64.md`):
+    - the IFMA version took 2.22 to 4.61 times as long as the FMA version, at every position from `2^20` to `2^48`;
+    - 2.22 to 3.15 times as long for the base 2, 3.36 to 4.61 for the base 10;
+    - the scalar version against itself gave 0.980 to 1.011.
+  - Two tests of `tests/parity.rs` aimed at its groups of eight below `2^52` go with it, `powmod_batch_agrees_below_2_52` and `powmod_batch_agrees_at_the_edges`; the tests of the FMA and NEON versions stay.
+- **Products with AVX-512 IFMA from 64 limbs (#350):**
+  - `mul_basecase` at level `avx512` takes its IFMA version for two operands of 64 to 128 limbs, instead of 32 to 128. Shorter products take the rows of `adx`, as at level `avx2`.
+  - The same five runners with IFMA ran `limb_bench` once (`benchmarks/results/powmod_ifma_x86_64.md`). Against the rows of `adx`, the IFMA version took:
+    - 1.17 to 1.42 times as long at 32 limbs, on all five;
+    - 1.06 times as long on the EPYC 9V74 at 48 limbs, and 0.89 to 0.94 times on the other four;
+    - 0.48 to 0.89 times as long from 64 limbs on, on all five.
+
+    Levels `adx` and `avx2`, which run the same version, agreed within 0.997 to 1.004 from 24 limbs on.
+  - The tests of `tests/parity.rs` cover the new edge: every product up to 72 limbs in a debug build (40 before), and the extreme products at 63, 65 and 129 limbs.
 
 ### Zero-copy Python boundary (E2: #351)
 - **Primes as a buffer (#352):**
@@ -59,6 +75,7 @@
     - at `10^5` digits: 2.05 ms against 12.89 ms (6.28× faster);
     - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
   - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
+  - `copeland_erdos_digits` keeps the time of 4.0.0. Its digit writer, `push_decimal_ascii`, now carries `#[inline(always)]`. With `push_decimal_i64` as a second caller, `#[inline]` had stopped bringing it into the loop over the primes of `copeland_erdos_ascii`, and `copeland_erdos_digits(2_000_000)` with `ceexp-core` took 6 % longer, in four runs. With the fix, best of 11 rounds in alternation, it takes 0.985 of the time of 4.0.0 (A/A 0.997), and 0.988 with gmpy2 as well (`benchmarks/results/gates_v4.1_e1_e2_x86_64.md`, §4.4).
 - **`Int <-> PyLong` boundary evaluation (#354):**
   - Measured the multi-word `Int <-> PyLong` crossing (`BigInt::extract` and `BigInt::into_pyobject`) under `abi3-py311` across `pi_interval` (100k–2M digits: 0.10 %–0.18 %), `zeta_interval(3)` (1k–5k digits end-to-end: 0.0005 %–0.011 %; isolated 4-integer endpoints at 1M digits: 1.32 ms), and `certify_rec_cf` inputs (0.156 ms / 0.38 % at 100k digits, 1.403 ms / 0.20 % at 1M digits via direct PyO3 instrumentation in `benchmarks/bench_pylong_crossing.py --probe-only`, valid A/A controls).
   - Because multi-word `Int <-> PyLong` conversion stays well below 1 % on every workload and `_PyLong_AsByteArray` / `_PyLong_FromByteArray` are outside `abi3-py311`, `rust/ceexp_py/src/lib.rs` keeps its stable `abi3-py311` conversion path unchanged (`benchmarks/results/evaluation_pylong_crossing_x86_64.md`, `benchmarks/bench_pylong_crossing.py`).

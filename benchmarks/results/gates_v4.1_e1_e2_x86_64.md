@@ -25,7 +25,7 @@ Two pieces are still open, and neither changes what is measured here:
 
 Both gates are met. The backlog also forbids any PR to be slower than 4.0.0, or to take a higher peak, at any measured size (rule 3, protocol A5.2). Three points outside the conditions of the gates were above the threshold of 1 % in more than one run:
 
-1. **`copeland_erdos_digits(2_000_000)` with `ceexp-core`**, 6 % slower (5.2 ms → 5.5 ms) in four runs. B2.2 (#353) gave the private `push_decimal_ascii` a second caller, `push_decimal_i64`, and the compiler stopped inlining it into the loop over the primes (§4.4). With `#[inline(always)]` on that function, `qa` takes the time of 4.0.0 again (0.989, A/A 1.004): a fix of one line, for a PR of its own.
+1. **`copeland_erdos_digits(2_000_000)` with `ceexp-core`**, 6 % slower (5.2 ms → 5.5 ms) in four runs. B2.2 (#353) gave the private `push_decimal_ascii` a second caller, `push_decimal_i64`, and the compiler stopped inlining it into the loop over the primes (§4.4). With `#[inline(always)]` on that function, `qa` takes the time of 4.0.0 again (0.989, A/A 1.004). **Fixed** by PR #399, which makes that change: on its own build, 0.985 (A/A 0.997).
 2. **`Int` squaring at `10^6` digits** in `telemetry.rs`, 9.4 % slower (A/A 0.987) in the quieter run of G-E1, and 7.3 % in the run before it. The two builds run the same instructions for it, placed at other offsets modulo 64 (§2.3). Two later runs, as noisy as the effect, neither reproduced it beyond their noise nor told the placement from the code: open. `isqrt` at `10^6`, which squares inside its square root, was above 1.01 in three runs of four (§2.2).
 3. **Peak of `radical_embedding` with `ceexp-core` alone**: +0.24 MiB on 22.4 MiB (1.1 %), in three runs, with no growth when gmpy2 is also loaded (§4.5). It is anonymous memory, released before the call returns; its cause is not established.
 
@@ -301,6 +301,27 @@ In the last two runs, the A/A control of `+rust+gmpy2` (0.940, 0.910) shows a fi
 
 The fix is that line, or a writer of its own for `push_decimal_i64`. It changes the library, so it belongs to a PR of its own.
 
+**The fix, PR #399.** It puts `#[inline(always)]` on `push_decimal_ascii`. Its package was built from the head of its branch as in §1, in a profile of its own:
+- `copeland_erdos_ascii` takes 1,559 bytes, as in 4.0.0;
+- `push_decimal_ascii` has no symbol of its own: both callers take it inline, and `push_decimal_i64` grows from 121 to 996 bytes.
+
+Against 4.0.0, with `ab_release.py run`, 11 rounds, seed 20261220, on 2026-12-20 at 12:04, best of the rounds:
+
+| workload | configuration | fix / 4.0.0 | A/A |
+| :--- | :--- | ---: | ---: |
+| `digits` | `+rust` | 0.985 | 0.997 |
+| `digits` | `+rust+gmpy2` | 0.988 | 0.986 |
+| `expansions` | `+rust` | 0.815 | 0.985 |
+| `expansions` | `+rust+gmpy2` | 0.877 | 1.010 |
+
+`expansions` writes the terms of its certificates through `push_decimal_i64`, and keeps the gain of B2.2: 0.809 and 0.877 in §4.2.
+
+The cells without `ceexp-core` do not load the library. In that run, `digits` on pure Python and `+gmpy2` gave 1.012 and 1.014, and `expansions` on pure Python gave 1.014, against an A/A of 0.985 to 1.010.
+
+The same run put the peak of `expansions` `+rust` at 1.084, from 29.5 to 32.0 MiB (A/A 0.998). The fix does not cause it. It comes with the Python code that `qa` took in after `fa9cd49` (B3.1 and B3.2), and the allocator holds it, as in §4.5:
+- with the Python sources of the branch in both, the libraries of `qa` at `fa9cd49` and of the fix give 32.2 and 32.0 MiB (7 rounds);
+- with `MALLOC_MMAP_THRESHOLD_=131072` for both versions, against 4.0.0, the peak is 28.2 MiB in both (1.001, A/A 1.002; 11 rounds).
+
 ### 4.5 Peaks: live memory and the allocator
 
 The peak resident set of a fresh process depends on how glibc serves the blocks of each size. That depends on what the imports allocated and freed before: past a freed block of `mmap`, glibc raises its threshold for `mmap` up to the size of that block (the dynamic threshold, from 128 KiB up to 32 MiB). `MALLOC_MMAP_THRESHOLD_` fixes the threshold and turns that adjustment off. With it set to 131072 for both versions (`ab_release.py run`, 11 rounds, `digits`, `patterns` and `radical_embedding`, at 02:19), the growth during the call, in MiB (4.0.0 | 4.0.0 again | qa):
@@ -386,6 +407,20 @@ python3 benchmarks/ab_release.py run --base-src /path/4.0.0/src --base-native /p
 MALLOC_MMAP_THRESHOLD_=131072 python3 benchmarks/ab_release.py run --base-src /path/4.0.0/src \
     --base-native /path/core-4.0.0 --native /path/core-qa --rounds 11 --seed 20261220 \
     --only digits patterns radical_embedding
+```
+
+**§4.4, the fix.** The package of PR #399, built as above in a profile of its own, the sizes of the digit writers in it, then its three runs:
+
+```bash
+nm -S -C /path/core-fix/ceexp_core/_native.abi3.so \
+    | grep -E 'digits::(copeland_erdos_ascii|push_decimal_ascii|push_decimal_i64)$'
+python3 benchmarks/ab_release.py run --base-src /path/4.0.0/src --base-native /path/core-4.0.0 \
+    --native /path/core-fix --label fix --rounds 11 --seed 20261220 --only digits expansions
+python3 benchmarks/ab_release.py run --base-src src --base-native /path/core-qa-fa9cd49 \
+    --base qa-fa9cd49 --native /path/core-fix --label fix --rounds 7 --seed 20261221 --only expansions
+MALLOC_MMAP_THRESHOLD_=131072 python3 benchmarks/ab_release.py run --base-src /path/4.0.0/src \
+    --base-native /path/core-4.0.0 --native /path/core-fix --label fix --rounds 11 --seed 20261220 \
+    --only expansions
 ```
 
 **The API.**
