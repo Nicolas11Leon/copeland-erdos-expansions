@@ -105,7 +105,12 @@ pub fn push_decimal_i64(out: &mut Vec<u8>, v: i64) {
 }
 
 /// Appends the decimal digits of `n >= 1` as ASCII using 2-digit chunks.
-#[inline]
+///
+/// `#[inline(always)]`: with a second caller, `push_decimal_i64` (B2.2, #353), `#[inline]`
+/// no longer brought it into the loop over the primes of `copeland_erdos_ascii`, which
+/// called it once per prime and took 6 % longer at `2·10^6` digits
+/// (`benchmarks/results/gates_v4.1_e1_e2_x86_64.md`, §4.4).
+#[inline(always)]
 fn push_decimal_ascii(out: &mut Vec<u8>, mut n: u64) {
     let mut buf = [0u8; 20];
     let mut start = buf.len();
