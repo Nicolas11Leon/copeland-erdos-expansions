@@ -603,7 +603,8 @@ fn merge_cf_mat(acc: Option<Matrix>, next: Matrix) -> Res<Matrix> {
     ])
 }
 
-/// Applies `m` to the vector `(n, d)`.
+/// Applies `m` to the vector `(n, d)` by its four products, for the oracles of the tests.
+#[cfg(test)]
 fn apply_mat(m: &Matrix, n: &Int, d: &Int) -> Res<(Int, Int)> {
     Ok((
         &mul(&m[0], n)? + &mul(&m[1], d)?,
@@ -931,10 +932,27 @@ fn certify_rec_cf_map(
             break;
         };
         // Exact images; the hi endpoint is the lo image plus the image of the difference.
+        // The products of all the images, `next * acc` among them, share the transforms of
+        // `m` where they go by transforms.
         let dn = &hi_n - &lo_n;
         let dd = &hi_d - &lo_d;
-        let (mut new_lo_n, mut new_lo_d) = apply_mat(&m, &lo_n, &lo_d)?;
-        let (diff_n, diff_d) = apply_mat(&m, &dn, &dd)?;
+        let entries = [&m[0], &m[1], &m[2], &m[3]];
+        let ([mut new_lo_n, mut new_lo_d], [diff_n, diff_d]) = match acc.take() {
+            Some([a0, a1, a2, a3]) if need_map => {
+                let [lo, diff, c0, c1] = Int::mat2_images(
+                    entries,
+                    [[&lo_n, &lo_d], [&dn, &dd], [&a0, &a2], [&a1, &a3]],
+                )?;
+                let [[b0, b2], [b1, b3]] = [c0, c1];
+                acc = Some([b0, b1, b2, b3]);
+                (lo, diff)
+            }
+            previous => {
+                acc = previous;
+                let [lo, diff] = Int::mat2_images(entries, [[&lo_n, &lo_d], [&dn, &dd]])?;
+                (lo, diff)
+            }
+        };
         let mut new_hi_n = &new_lo_n + &diff_n;
         let mut new_hi_d = &new_lo_d + &diff_d;
         if blk.len() % 2 == 1 {
@@ -942,8 +960,8 @@ fn certify_rec_cf_map(
             core::mem::swap(&mut new_lo_d, &mut new_hi_d);
         }
         out.extend(blk);
-        if need_map {
-            acc = Some(merge_cf_mat(acc, m)?);
+        if need_map && acc.is_none() {
+            acc = Some(m);
         }
         (lo_n, lo_d, hi_n, hi_d) = (new_lo_n, new_lo_d, new_hi_n, new_hi_d);
     }

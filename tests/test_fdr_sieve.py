@@ -352,6 +352,27 @@ class TestFdrSieve(unittest.TestCase):
             self.assertIn("B/A = g^2/(b*s^2) + O(1/A)", last_cell)
             self.assertIn("thm:mobius-m01", last_cell)
 
+    def test_committed_s6_certificate_and_report_are_not_stale(self) -> None:
+        cert_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
+        report_path = ROOT / "docs/auditorias/campaign_s6_report.md"
+        p19_path = ROOT / "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py"
+        if not (cert_path.is_file() and report_path.is_file() and p19_path.is_file()):
+            self.skipTest("campaign artifacts or paper verifiers are not packaged in sdist")
+        import consolidate_campaign_s6 as cs6  # noqa: E402
+
+        fresh_artifact, fresh_report = cs6.build_s6_artifacts()
+        fresh_json = json.dumps(fresh_artifact, indent=2, sort_keys=True) + "\n"
+        self.assertEqual(
+            cert_path.read_text(encoding="utf-8"),
+            fresh_json,
+            "docs/auditorias/campaign_s6_certificate.json is stale; re-run scripts/consolidate_campaign_s6.py",
+        )
+        self.assertEqual(
+            report_path.read_text(encoding="utf-8"),
+            fresh_report,
+            "docs/auditorias/campaign_s6_report.md is stale; re-run scripts/consolidate_campaign_s6.py",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
