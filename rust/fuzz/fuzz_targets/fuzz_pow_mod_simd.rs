@@ -1,8 +1,9 @@
 //! Modular powers: `powmod_batch` of `ceexp_asm` at each level that this CPU has (AVX2 and
-//! FMA here, AVX-512 IFMA under Intel SDE) against the scalar mirror and against powers
-//! on `u128`, on moduli at the edges of each version (below `2^50`, `2^52`, near `2^62`,
-//! `2^63` and `2^64`); `power_residue_batch` of `ceexp_core` on any moduli, even ones
-//! included, against `pow(base, n, n)` on `u128`; and `Int::pow_mod` against squarings.
+//! FMA here, AVX-512 IFMA under Intel SDE, NEON on aarch64) against the scalar mirror and
+//! against powers on `u128`, on moduli at the edges of each version (below `2^50`, `2^52`,
+//! near `2^62`, `2^63` and `2^64`); `power_residue_batch` of `ceexp_core` on any moduli,
+//! even ones included, against `pow(base, n, n)` on `u128`; and `Int::pow_mod` against
+//! squarings.
 #![no_main]
 
 use ceexp_core::bigint::Int;

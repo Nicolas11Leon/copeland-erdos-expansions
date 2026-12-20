@@ -1,5 +1,65 @@
 # Changelog
 
+## 4.1.0 (unreleased)
+
+### Bounded-memory engine (E1: #347)
+- **Radical sieve by windows (#348):**
+  - `rad_batch`, behind `rad_window` (`rad_sequence`) and the radicals of `detect_patterns`, sieves a sparse batch one window of at most 65,536 numbers at a time, and only the windows that hold values, instead of a table of 8 bytes per number of the whole span. Besides its radicals, the sieve takes the memory of the windows in progress, one per thread and at most 1 MiB each, and of their bounds, whatever the span; a batch in any order other than increasing first groups its values by window with a counting sort, 12 bytes per value.
+  - A batch now takes the sieve with up to 32 numbers per value (`RAD_SIEVE_SPREAD`, 8 in 4.0.0) when its greatest value is at least `2^16` times the mean gap between consecutive values (`RAD_SPREAD_SHIFT`). Smaller values, whose trial division by the primes below 256 leaves no large part to test, factor faster one at a time: past 8 numbers per value, the sieve made batches of 4 to 256 values below `10^6` up to 2.65 times slower. A batch whose greatest value is below `257^2`, which trial division by the primes below 256 factors alone, takes the sieve only from 64 values on (`RAD_SMALL_MIN`): with the trial division below, factoring 4 to 63 such values one at a time measured 2 to 14 times faster than the sieve of 4.0.0, and faster than the new one. The other conditions of 4.0.0 are unchanged.
+  - The windows of a sparse batch sieve only up to the cube root of its greatest value. What is left of an odd part is then 1, a prime, the square of a prime or the product of two primes, since three would exceed the value; a square test tells the square apart, with an integer square root that starts from the square root in `f64` and is corrected by exact products. A power of a small prime takes a pass of its own while the power before it has at least 16 multiples in the window; the last pass of each prime divides out its higher powers.
+  - A batch of consecutive numbers in increasing order, and a batch in any other order with at most 8 numbers per value, keep the paths of 4.0.0, the radicals of the whole span (the latter its table of 8 bytes per number: grouping its values by window cost it up to 1.7 times more), with the cheaper passes.
+  - **One value at a time.** `rad`, and the batches of `rad_batch` that factor one value at a time, multiply the primes that trial division finds instead of collecting them in a vector allocated for every value: a vector is allocated only when the part left by trial division is composite and at least `257^2`, and that part is tested for primality once instead of twice. Trial division, in `rad` and `distinct_prime_factors`, tests each odd prime below 256 with a product by its inverse modulo `2^64` and a comparison, which also give the exact quotient (Granlund and Montgomery, 1994), instead of a division.
+  - Kernel time against 4.0.0 on the i5-10300H, as the ratio of the two times, best of 7 rounds in which both builds alternate in a new random order, over 560 shapes of batch from 1 to `2^47`, with the same fingerprints everywhere (geometric means):
+    - sparse batches, 9 to 32 numbers apart, that take the sieve: 0.055 from `10^6`, 0.083 from `10^7`, 0.032 from `10^9`, 0.023 from `10^12` and 0.012 from `2^46`, between 0.005 and 0.24 for each batch of at least 16 values;
+    - sparse batches whose values factor one at a time: 0.19 to 0.24 below `10^6`, 0.37 to 0.42 from `10^6` on; batches 64 to 256 numbers apart: 0.63;
+    - consecutive numbers: 0.45, from 0.04 to 0.96; the radicals of 1 to 2,000,000 take 4.93 ms instead of 7.80 ms;
+    - other orders: 0.31 for shuffled batches, 0.46 reversed, 0.44 scrambled, 0.63 for shuffled batches of 400,000 to 4,000,000 values.
+    An A/A control, 4.0.0 against itself in the same rounds, spread from 0.71 to 1.51 on a machine loaded by other programs; the 12 batches above 1.01 in that run, measured again over 11 rounds with the build before the last change as a witness, all came out below 1 (0.84 to 0.996).
+  - Tests: `tests/rad_sieve_memory.rs` measures the memory of the sieve with a counting allocator (the second `unsafe impl` among the tests of `ceexp_core`, after `engine_allocations.rs`), on a million values 8 and 32 numbers apart from `10^9` and `10^12`, increasing and decreasing; the property of the radicals adds sequences up to 40 numbers apart; the fuzz target `fuzz_rad_sieve` compares the sieve with one factorization per value on batches in every order; unit tests check the inverses of the trial primes and the radical against the distinct prime factors.
+  - `benchmarks/calibrate_thresholds.py` gains thresholds that keep their value whatever their scores (*kept*), with the reason in its report, in place of those marked *memory*: `RAD_SIEVE_SPREAD` keeps 32, measured against 4.0.0 on every shape of batch above, while the workload of its step holds 4,096 values from `10^9` alone, where 128 and 256 score 0.80 (`benchmarks/results/calibration_rad_sieve_spread_x86_64.md`). Contract version 10 is unchanged.
+- **Continued fractions with shared transforms (#349):**
+  - `certify_rec_cf`, behind every certified continued fraction (`certify_decimal_maps` among them), applies the matrix of each block of its half-gcd to the lower endpoint, to the difference of the endpoints and, inside the recursion, to the two columns of the product of the matrices before it, all in one call (`Int::mat2_images`). The four entries are transformed once per prime for all those vectors, and each block of a vector takes two forward transforms and two backward ones per prime, where its four products took twelve: in 4.0.0 each product went by blocks of the length of the entries, and transformed its entry again in each block.
+  - The points of a block combine as `(m0 x + m1 y, m2 x + m3 y)`, with the signs of the entries and of the vector folded in. Each coefficient, a sum of two products of either sign below `2^154` in magnitude, is rebuilt by Garner's method with `2^155` added to its residues, as a natural number below `2^156`. The blocks add up as natural numbers; at the end the bias of every coefficient of every block is taken away, and the final borrow gives the sign.
+  - Entries and vectors take the shared transforms from 512 limbs on (`CEEXP_TUNE_NTT_MAT2`, a new threshold of `benchmarks/calibrate_thresholds.py`, with the group `cf` of the example `calibrate`: over random fractions of 512 to 12,288 limbs, in 7 rounds of alternation on the i5-10300H, 256 and 512 scored 1.000, 128 1.028 and 2,048 1.041, `benchmarks/results/calibration_ntt_mat2_x86_64.md`); below, the four products of 4.0.0. For entries of `a` limbs, the transforms take between `2a` and four times as many points, the power of 2 whose cost, counted as `N log N` per transform, is least over the vectors of the call.
+  - **Memory.** The shared transforms take a scratch of 25 limbs per point for the length of one call: for each prime its table, the four entries and a block of the two components, then Garner's method and the two results of a block. A product by transforms takes 9. The points stay below `4 max(a, l)` for a longest vector of `l` limbs, so the scratch stays below `100 max(a, l) + 4` limbs. At `10^6` digits the first matrix takes `2^15` points, 6.25 MiB, no longer held when the certifier reaches its peak: the peak heap of `certify_rec_cf` grows by 0.3 % to 1.6 %, 0.07 MiB at `10^5` digits, 0.69 MiB at `10^6` and 1.19 MiB at `3·10^6`.
+  - Kernel time against 4.0.0 on the i5-10300H, best of 11 rounds in which both builds alternate in a new random order, with the same fingerprints everywhere (4.0.0 against itself in the same rounds: 0.967 to 1.006):
+    - `10^6` digits of the Copeland–Erdős constant: 740 ms → 507 ms (0.684, 1.46×);
+    - `10^5` digits: 34.4 ms → 31.4 ms (0.914); an interval `10^(d/2)` times wider, 0.910; random digits, 0.929;
+    - `10^4` and `3·10^4` digits, whose matrices stay below the threshold: 0.987 and 0.982 (A/A 0.989 and 0.985);
+    - over 5 rounds, `3·10^5` digits 0.76 to 0.86 and random digits at `10^6` 0.67; in one run, `3·10^6` digits 2.99 s → 1.96 s.
+- **Modular powers with NEON on aarch64 (#350):**
+  - `powmod_batch` of `ceexp_asm` has a NEON version on aarch64, `aarch64-neon`, in the table of level `baseline`. It is behind the power residues of `power_residue_batch` from `2^16` on.
+  - It ports the x86_64 version with AVX2 and FMA to sixteen `v` registers of two lanes, 32 moduli side by side. A group of 32 takes it when every modulus is below `2^50` and so is its product by the residue of the base. Other groups, and the last lanes, take the scalar version.
+  - Each bit of the exponent takes the power `r` to `a r - q n`:
+    - `a = r f`, with `f` the residue of the base or 1;
+    - `q` is the integer nearest to `fl(h n')`, rounded by `frintn`;
+    - both `fmls` are exact, so the powers stay in `(-n, n)` and are brought into `[0, n)` once, at the end.
+  - FPCR is set to round to nearest only when the caller's is not 0 already, since writes of FPCR can drain the pipeline. FPSR is written back only when the run changed its flags.
+  - Kernel time against the scalar version on the `ubuntu-24.04-arm` runner, measured on two of its CPUs (Neoverse-V3 and Neoverse-N2, `benchmarks/results/powmod_neon_aarch64.md`). The lanes are those that `power_residue_batch` makes: consecutive `n`, with their odd parts as moduli. Best of 11 rounds in alternation, run twice per measurement, every result checked against the scalar version (the scalar version against itself: 0.999 to 1.001):
+    - base 2: 3.95× to 4.18× faster on the V3, 3.96× to 4.07× on the N2;
+    - base 10: 1.75× to 1.81× faster on the V3, 1.89× to 2.05× on the N2;
+    - base 10 from `n = 2^47`, where every group takes the scalar version: 0.996 to 0.997 of the scalar speed. That is below the noise threshold (1 %), and only for positions beyond practical lengths.
+  - New example `powmod_bench` of `ceexp_asm`: it times `powmod_batch` at each level that the CPU has against the scalar version, in alternation.
+  - The edge test of `tests/parity.rs` also covers the bound `2^50 / b` of the NEON version.
+
+### Zero-copy Python boundary (E2: #351)
+- **Primes as a buffer (#352):**
+  - New `ceexp.primes_up_to_buffer(limit)`, the primes of `primes_up_to` as a read-only `memoryview` of format `"Q"`: 8 bytes per prime and no `int` per prime. `primes_up_to` itself is unchanged.
+  - With `ceexp-core` the view is over a `bytearray` that the Rust sieve fills with no copy (contract version 11, `primes_up_to_bytes`; `sieve::primes_up_to_ne_bytes` in `ceexp_core`). Without it, the pure-Python sieve fills an `array("Q")` without building a list.
+  - Up to `10^8` on the i5-10300H, best of 5 rounds in alternation, each call in a fresh process, run twice: 0.0387 s against 0.1615 s for `primes_up_to` (4.17× faster), and a peak growth of 52.4 MiB against 264.6 MiB (5.05× lower). On the pure-Python path, up to `10^7`: 1.63× faster, with a 2.39× lower peak (`benchmarks/results/primes_buffer_x86_64.md`, `benchmarks/bench_primes_buffer.py`).
+- **Decimal text of certificate terms (#353):**
+  - `_compute_terms_sha256`, the digest `terms_sha256` of every certificate, now hashes a text that the Rust bridge writes (contract version 12, `terms_ascii`; `digits::push_decimal_i64` in `ceexp_core`), with no Python string per term.
+  - SHA-256 stays on `hashlib` (ADR-0012, decision 11), and the digest is the same on every backend.
+  - Which part writes each term:
+    - terms of up to 2,100 bits (633 digits) past `i64`: Python's `str`;
+    - larger ones: the integer engine;
+    - with gmpy2 under the `auto` backend, those past 4,096 bits: GMP, through `_canonical_int_str`.
+  - Each term is read as the one before it was, so a run of large terms costs no Python exception.
+  - The terms of the continued fraction of the Copeland–Erdős constant, best of 11 rounds in alternation, run twice:
+    - at `10^5` digits: 2.05 ms against 12.89 ms (6.28× faster);
+    - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
+  - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
