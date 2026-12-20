@@ -1,9 +1,10 @@
 //! The integer engine of #296 allocates nothing while its numbers stay below `2^128`.
 //!
 //! This test binary counts the allocations of each thread with a global allocator that
-//! hands every call to the system allocator unchanged. Its `unsafe impl` is the only
-//! `unsafe` code among the tests of `ceexp_core`. It lives here, outside the library,
-//! because the library forbids `unsafe` code.
+//! hands every call to the system allocator unchanged. Its `unsafe impl` and that of
+//! `rad_sieve_memory.rs`, which keeps the bytes in use, are the only `unsafe` code among
+//! the tests of `ceexp_core`. They live there, outside the library, because the library
+//! forbids `unsafe` code.
 //!
 //! Every operation of the engine on operands below `2^128` must make no allocation when
 //! its result is also below `2^128`, and exactly one when the result needs a third limb.
