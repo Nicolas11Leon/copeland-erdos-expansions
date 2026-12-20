@@ -107,6 +107,19 @@ impl Int {
             .map(|(n, d)| (Int(n), Int(d)))
     }
 
+    /// The images `(m0 x + m1 y, m2 x + m3 y)` of the vectors `(x, y)` under the matrix
+    /// `[[m0, m1], [m2, m3]]`, for the continued fractions of `expansions`: where the
+    /// products are long, the four of a vector share their transforms, and the entries are
+    /// transformed once for all the vectors. Refused as `checked_mul` refuses any of the
+    /// products.
+    pub(crate) fn mat2_images<const V: usize>(
+        entries: [&Int; 4],
+        vectors: [[&Int; 2]; V],
+    ) -> Result<[[Int; 2]; V], KernelError> {
+        Integer::mat2_images(entries.map(|e| &e.0), vectors.map(|v| v.map(|x| &x.0)))
+            .map(|images| images.map(|pair| pair.map(Int)))
+    }
+
     /// `self ** exp`, refused when the result could exceed [`MAX_BITS`].
     #[inline]
     pub fn checked_pow(&self, exp: u64) -> Result<Int, KernelError> {
