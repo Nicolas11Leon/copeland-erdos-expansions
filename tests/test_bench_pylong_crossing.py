@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
 if not (BENCH_DIR / "bench_pylong_crossing.py").exists():
@@ -86,12 +89,58 @@ class TestBenchPylongCrossing(unittest.TestCase):
             bpc._share_pct(1.0, -5.0)
 
     def test_pyo3_probe_anchor_matches_rust_bridge(self) -> None:
-        rust_lib = Path(__file__).resolve().parents[1] / "rust" / "ceexp_py" / "src" / "lib.rs"
+        rust_dir = Path(__file__).resolve().parents[1] / "rust"
+        rust_lib = rust_dir / "ceexp_py" / "src" / "lib.rs"
         if not rust_lib.exists():
             self.skipTest("rust/ceexp_py/src/lib.rs is not packaged in sdist")
         src = rust_lib.read_text(encoding="utf-8")
         self.assertIn("m.add_function(wrap_pyfunction!(certify_rec_cf, m)?)?;", src)
         self.assertIn("_probe_certify_rec_cf_split", bpc._PROBE_RUST_FN)
+        probe_toml = bpc._extract_probe_cargo_toml(rust_dir)
+        self.assertIn('abi3-py311', probe_toml)
+        self.assertIn('ceexp_core', probe_toml)
+
+    def test_main_smoke_and_non_i64_counting(self) -> None:
+        # Smoke-tests main() end-to-end with minimal sizes and kills F5 (inverted non-i64 count).
+        class _FakeNat:
+            def pi_interval(self, bits: int) -> tuple[int, int, int]:
+                lo = (3 << bits) + (1 << max(0, bits - 3))
+                return lo, lo + 1, bits
+
+            def zeta_clear_cache(self) -> None:
+                return None
+
+            def certify_rec_cf(
+                self,
+                lo_n: int,
+                lo_d: int,
+                hi_n: int,
+                hi_d: int,
+                max_terms: int,
+                base_bits: int,
+            ) -> list[int]:
+                # 3 terms inside i64, 1 term outside i64 (2**70).
+                if lo_n.bit_length() > 100:
+                    return [3, 7, 15, 1 << 70]
+                return [3, 7, 15, 1]
+
+        buf = io.StringIO()
+        with (
+            mock.patch.object(bpc._backend, "_NATIVE", _FakeNat()),
+            contextlib.redirect_stdout(buf),
+        ):
+            bpc.main(
+                argv=[],
+                pi_cases=[("tiny", 64, 2)],
+                zeta_cases=[(20, 2)],
+                isolated_cases=[("tiny", 64)],
+                cf_cases=[("all-i64", 64, 2), ("one-big", 128, 2)],
+                proxy_rounds=2,
+            )
+        out = buf.getvalue()
+        self.assertIn("| all-i64 | 4 | 0 |", out)
+        self.assertIn("| one-big | 4 | 1 |", out)
+        self.assertIn("| N/A | N/A |", out)
 
 
 if __name__ == "__main__":

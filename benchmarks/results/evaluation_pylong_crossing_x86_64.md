@@ -29,6 +29,11 @@ output path (see §Decision below).
 ## Method
 
 - Machine: Intel Core i5-10300H, Linux x86_64, Python 3.12.3, `ceexp 4.0.0` (`rust+asm`, release).
+- Build command (sections 1–3; `--probe-only` builds its isolated probe automatically with the same
+  release flags):
+  ```bash
+  cargo build --manifest-path rust/Cargo.toml --release -p ceexp_py --features pyo3/extension-module
+  ```
 - Commands:
   ```bash
   PYTHONPATH=src python -m unittest tests/test_bench_pylong_crossing.py
@@ -62,7 +67,9 @@ and $10^6$ digits directly.
 | 3,000 | 10,043 | 753.45 | 400.03 | 0.9926 (valid) | 0.0049 | **0.0012 %** |
 | 5,000 | 16,687 | 3,263.24 | 1,504.12 | 0.9899 (noisy) | 0.0076 | 0.0005 % |
 
-### 2b. Isolated 4-integer Zeta-shaped rational endpoints at 100k and 1M decimal digits
+### 2b. Isolated 4-integer `pi_interval`-sized rational endpoints at 100k and 1M decimal digits
+
+*(Four integers of the same bit width as `zeta_interval` endpoints, taken directly from `pi_interval(bits)`.)*
 
 | Digits | Bits/int | `from_bytes` × 4 (ms) | A/A | `to_bytes` × 4 (ms) | A/A |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -103,16 +110,21 @@ gate at both 100k and 1M digits.)*
 ## Decision (`#354`)
 
 1. **Multi-word `Int <-> PyLong` conversion (`BigInt::extract` / `BigInt::into_pyobject`):**
-   Measured directly at **0.10 %–0.38 %** across `pi_interval` (`0.100 %–0.183 %`),
-   `zeta_interval(3)` (`0.0005 %–0.0106 %`, `1.32 ms` for four $10^6$-digit integers), and
-   `certify_rec_cf` input extraction (`0.156 ms` = `0.38 %` at 100k digits; `1.403 ms` = `0.20 %`
-   at 1M digits). Replacing `int.to_bytes` / `int.from_bytes` under `abi3-py311` cannot reach
-   the 1 % threshold, so `rust/ceexp_py/src/lib.rs` keeps its stable `abi3-py311` multi-word path.
+   - Measured **in-process** on `certify_rec_cf` (`--probe-only`, valid A/A): `0.156 ms` (`0.38 %`)
+     at 100k digits and `1.403 ms` (`0.20 %`) at 1M digits.
+   - Measured via the CPython `int.from_bytes` **lower-bound proxy** (~1.3× smaller than full PyO3
+     crossing per §4: `0.122 ms` vs. `0.156 ms` at 100k digits) on the A/A-valid rows of
+     `pi_interval` (`0.100 %–0.116 %` at 1M–2M digits) and `zeta_interval(3)` (`0.0012 %–0.0106 %`
+     at 1,000–3,000 digits; `1.319 ms` isolated for four $10^6$-digit integers). Even scaled by
+     ~1.3×, multi-word conversion stays well below `0.5 %`.
+   - Replacing `int.to_bytes` / `int.from_bytes` under `abi3-py311` cannot reach the 1 % threshold,
+     so `rust/ceexp_py/src/lib.rs` keeps its stable `abi3-py311` multi-word path.
 2. **Output `Vec<BigInt> -> list[int]` in `certify_rec_cf`:** Direct reproducible PyO3
    instrumentation (`--probe-only`, valid A/A) measures full `Vec<BigInt>::into_pyobject(py)` at
-   `0.968 ms` (`2.396 %`) at $10^5$ digits and `16.158 ms` (`2.249 %`) at $10^6$ digits — of
-   which the irreducible CPython `abi3-py311` boxing floor (`array('q').tolist()`) accounts for
-   `0.351 ms` (`0.850 %`) and `4.481 ms` (`0.539 %`) respectively, leaving ~`1.5 %–1.7 %` of
+   `0.968 ms` (`2.396 %` of the `41.58 ms` valid probe total) at $10^5$ digits and `16.158 ms`
+   (`2.249 %` of the `711.6 ms` valid probe total) at $10^6$ digits — against which the irreducible
+   CPython `abi3-py311` boxing floor (`array('q').tolist()`, `0.351 ms` at $10^5$ and `4.481 ms` at
+   $10^6$ digits) accounts for ~`0.84 %` and ~`0.63 %` respectively, leaving ~`1.5 %–1.7 %` of
    PyO3 `Vec<BigInt>` wrapper/list-construction overhead. Because that path is `i64` list
    construction rather than multi-word `Int <-> PyLong` conversion, any follow-up `PyList`
    direct-fill optimization stays decoupled from the multi-word `Int <-> PyLong` decision and

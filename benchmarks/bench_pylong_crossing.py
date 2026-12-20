@@ -2,7 +2,7 @@
 
 Measures under paired alternated A/A controls (A5.2):
 1. Multi-word `int.from_bytes` / `int.to_bytes` boundary cost in `pi_interval` (100k..2M digits),
-   full `zeta_interval(3)` (1k..5k digits), isolated 4-integer Zeta-shaped rational endpoints
+   full `zeta_interval(3)` (1k..5k digits), isolated 4-integer `pi_interval`-sized rational endpoints
    at 100k and 1M decimal digits, and `certify_rec_cf` (100k..1M digits).
 2. The irreducible CPython `abi3-py311` `list[int]` boxing floor (`array('q').tolist()`, calling
    `PyList_New` + `PyLong_FromLongLong`) for the `i64` partial-quotient output of `certify_rec_cf`.
@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from typing import Any, TypeVar
 
 import ceexp
@@ -136,6 +137,36 @@ fn _probe_certify_rec_cf_split<'py>(
 """
 
 
+def _extract_probe_cargo_toml(rust_dir: Path) -> str:
+    """Build standalone probe `Cargo.toml` reading workspace and `pyo3` metadata dynamically."""
+    root_meta = tomllib.loads((rust_dir / "Cargo.toml").read_text(encoding="utf-8"))
+    py_meta = tomllib.loads((rust_dir / "ceexp_py" / "Cargo.toml").read_text(encoding="utf-8"))
+    ws_pkg = root_meta["workspace"]["package"]
+    pyo3_dep = py_meta["dependencies"]["pyo3"]
+    pyo3_version = pyo3_dep["version"] if isinstance(pyo3_dep, dict) else str(pyo3_dep)
+    pyo3_features = pyo3_dep.get("features", ["abi3-py311"]) if isinstance(pyo3_dep, dict) else ["abi3-py311"]
+    features_str = ", ".join(f'"{f}"' for f in pyo3_features)
+    core_path = (rust_dir / "ceexp_core").resolve().as_posix()
+    return (
+        "[package]\n"
+        'name = "ceexp_py_probe"\n'
+        f'version = "{ws_pkg["version"]}"\n'
+        f'edition = "{ws_pkg["edition"]}"\n'
+        f'rust-version = "{ws_pkg["rust-version"]}"\n'
+        "publish = false\n\n"
+        "[lib]\n"
+        'name = "_native_probe"\n'
+        'crate-type = ["cdylib"]\n\n'
+        "[features]\n"
+        'default = ["parallel", "asm"]\n'
+        'parallel = ["ceexp_core/parallel"]\n'
+        'asm = ["ceexp_core/asm"]\n\n'
+        "[dependencies]\n"
+        f'ceexp_core = {{ path = "{core_path}", default-features = false }}\n'
+        f"pyo3 = {{ version = \"{pyo3_version}\", features = [{features_str}] }}\n"
+    )
+
+
 def _build_and_load_pyo3_probe(repo_root: Path) -> tuple[Any, tempfile.TemporaryDirectory[str]]:
     """Build an isolated instrumented `ceexp_py` probe reusing `rust/target`."""
     rust_dir = repo_root / "rust"
@@ -153,31 +184,7 @@ def _build_and_load_pyo3_probe(repo_root: Path) -> tuple[Any, tempfile.Temporary
     probe_dir = Path(td.name)
     (probe_dir / "src").mkdir()
     (probe_dir / "src" / "lib.rs").write_text(patched_lib, encoding="utf-8")
-
-    # Resolve workspace metadata into a standalone Cargo.toml pointing at the repo's crates.
-    root_toml = (rust_dir / "Cargo.toml").read_text(encoding="utf-8")
-    core_path = (rust_dir / "ceexp_core").resolve().as_posix()
-    pkg_toml = (
-        "[package]\n"
-        'name = "ceexp_py_probe"\n'
-        'version = "4.0.0"\n'
-        'edition = "2021"\n'
-        'rust-version = "1.85"\n'
-        "publish = false\n\n"
-        "[lib]\n"
-        'name = "_native_probe"\n'
-        'crate-type = ["cdylib"]\n\n'
-        "[features]\n"
-        'default = ["parallel", "asm"]\n'
-        'parallel = ["ceexp_core/parallel"]\n'
-        'asm = ["ceexp_core/asm"]\n\n'
-        "[dependencies]\n"
-        f'ceexp_core = {{ path = "{core_path}", default-features = false }}\n'
-        'pyo3 = { version = "0.30.1", features = ["abi3-py311"] }\n'
-    )
-    if 'edition = "2024"' in root_toml:
-        pkg_toml = pkg_toml.replace('edition = "2021"', 'edition = "2024"')
-    (probe_dir / "Cargo.toml").write_text(pkg_toml, encoding="utf-8")
+    (probe_dir / "Cargo.toml").write_text(_extract_probe_cargo_toml(rust_dir), encoding="utf-8")
     shutil.copy2(rust_dir / "Cargo.lock", probe_dir / "Cargo.lock")
 
     env = os.environ.copy()
@@ -237,33 +244,13 @@ def _run_pyo3_output_probe(nat: Any, series: int = 2, rounds: int = 13) -> None:
                 out_ms: list[float] = []
                 tot_shares_out: list[float] = []
                 tot_shares_bnd: list[float] = []
-                best_a = float("inf")
-                best_b = float("inf")
-                for r in range(rounds):
-                    if r % 2 == 0:
-                        t0 = time.perf_counter()
-                        res_p = probe_mod._probe_certify_rec_cf_split(
-                            lo, denom, hi, denom, 10_000_000, 1024
-                        )
-                        dt_a = (time.perf_counter() - t0) * 1e3
-                        t1 = time.perf_counter()
-                        res_r = nat.certify_rec_cf(lo, denom, hi, denom, 10_000_000, 1024)
-                        dt_b = (time.perf_counter() - t1) * 1e3
-                    else:
-                        t1 = time.perf_counter()
-                        res_r = nat.certify_rec_cf(lo, denom, hi, denom, 10_000_000, 1024)
-                        dt_b = (time.perf_counter() - t1) * 1e3
-                        t0 = time.perf_counter()
-                        res_p = probe_mod._probe_certify_rec_cf_split(
-                            lo, denom, hi, denom, 10_000_000, 1024
-                        )
-                        dt_a = (time.perf_counter() - t0) * 1e3
-                    if len(res_p[0]) != len(res_r):
+
+                def _call_probe() -> list[int]:
+                    res_p = probe_mod._probe_certify_rec_cf_split(
+                        lo, denom, hi, denom, 10_000_000, 1024
+                    )
+                    if len(res_p[0]) != len(ref_terms):
                         raise RuntimeError("Length mismatch during alternated probe")
-                    if dt_a < best_a:
-                        best_a = dt_a
-                    if dt_b < best_b:
-                        best_b = dt_b
                     e_ms = res_p[1] / 1e6
                     k_ms = res_p[2] / 1e6
                     o_ms = res_p[3] / 1e6
@@ -273,7 +260,15 @@ def _run_pyo3_output_probe(nat: Any, series: int = 2, rounds: int = 13) -> None:
                     out_ms.append(o_ms)
                     tot_shares_out.append(_share_pct(o_ms, total_i))
                     tot_shares_bnd.append(_share_pct(e_ms + o_ms, total_i))
-                aa = best_a / best_b if best_b > 0.0 else float("inf")
+                    return res_p[0]
+
+                def _call_ref() -> list[int]:
+                    res_r = nat.certify_rec_cf(lo, denom, hi, denom, 10_000_000, 1024)
+                    if len(res_r) != len(ref_terms):
+                        raise RuntimeError("Reference length mismatch during alternated probe")
+                    return res_r
+
+                _, _, aa, _ = _best_alternated(_call_probe, _call_ref, rounds=rounds)
                 status = "valid" if 0.99 <= aa <= 1.01 else "noisy"
                 print(
                     f"| {label} | {s_idx} | {len(ref_terms):,} | "
@@ -285,7 +280,26 @@ def _run_pyo3_output_probe(nat: Any, series: int = 2, rounds: int = 13) -> None:
         td.cleanup()
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    pi_cases: Sequence[tuple[str, int, int]] = (
+        ("100k digits", 332_193, 11),
+        ("1M digits", 3_321_928, 7),
+        ("2M digits", 6_643_856, 5),
+    ),
+    zeta_cases: Sequence[tuple[int, int]] = ((1_000, 11), (3_000, 7), (5_000, 5)),
+    isolated_cases: Sequence[tuple[str, int]] = (
+        ("100k digits", 332_193),
+        ("1M digits", 3_321_928),
+    ),
+    cf_cases: Sequence[tuple[str, int, int]] = (
+        ("100k digits", 332_193, 11),
+        ("300k digits", 996_579, 7),
+        ("1M digits", 3_321_928, 5),
+    ),
+    proxy_rounds: int = 11,
+) -> None:
     parser = argparse.ArgumentParser(description="Int <-> PyLong boundary crossing telemetry (B2.3, #354)")
     parser.add_argument(
         "--probe-pyo3-output",
@@ -314,11 +328,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print("## 1. `pi_interval` (Chudnovsky, output `BigInt` x 2 via `int.from_bytes`)")
     print("| Precision | Bits | Total (ms) | A/A | `from_bytes` x2 (ms) | Multi-word share |")
     print("| :--- | ---: | ---: | ---: | ---: | ---: |")
-    for label, bits, rounds in [
-        ("100k digits", 332_193, 11),
-        ("1M digits", 3_321_928, 7),
-        ("2M digits", 6_643_856, 5),
-    ]:
+    for label, bits, rounds in pi_cases:
         fn = lambda bits=bits: nat.pi_interval(bits)  # noqa: E731
         tot_ms, _, aa, (lo, hi, _b) = _best_alternated(fn, fn, rounds)
         b_lo = _to_le_bytes(lo)
@@ -327,7 +337,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             int.from_bytes(b_lo, "little"),
             int.from_bytes(b_hi, "little"),
         )
-        fb_ms, _, _, _ = _best_alternated(fb_fn, fb_fn, 11)
+        fb_ms, _, _, _ = _best_alternated(fb_fn, fb_fn, proxy_rounds)
         print(
             f"| {label} | {bits:,} | {tot_ms:.2f} | {aa:.4f} | "
             f"{fb_ms:.3f} | {_share_pct(fb_ms, tot_ms):.3f} % |"
@@ -337,7 +347,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print("## 2a. `zeta_interval(3)` end-to-end (Euler-Maclaurin, output `BigInt` x 4)")
     print("| Digits | Max bits | Cold (ms) | Warm (ms) | A/A | `from_bytes` x4 (ms) | Share (warm) |")
     print("| :--- | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for digits, rounds in [(1_000, 11), (3_000, 7), (5_000, 5)]:
+    for digits, rounds in zeta_cases:
         nat.zeta_clear_cache()
         t0 = time.perf_counter()
         iv = ceexp.zeta_interval(3, digits)
@@ -347,7 +357,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         nums = [iv.lo.numerator, iv.lo.denominator, iv.hi.numerator, iv.hi.denominator]
         bs = [_to_le_bytes(x) for x in nums]
         fb_fn = lambda bs=bs: [int.from_bytes(x, "little") for x in bs]  # noqa: E731
-        fb_ms, _, _, _ = _best_alternated(fb_fn, fb_fn, 11)
+        fb_ms, _, _, _ = _best_alternated(fb_fn, fb_fn, proxy_rounds)
         max_bits = max(x.bit_length() for x in nums)
         print(
             f"| {digits:,} | {max_bits:,} | {cold_ms:.2f} | {warm_ms:.2f} | {aa:.4f} | "
@@ -355,18 +365,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     print()
 
-    print("## 2b. Isolated 4-integer Zeta-shaped rational endpoints at 100k and 1M decimal digits")
+    print("## 2b. Isolated 4-integer `pi_interval`-sized rational endpoints at 100k and 1M decimal digits")
     print("| Digits | Bits/int | `from_bytes` x4 (ms) | A/A | `to_bytes` x4 (ms) | A/A |")
     print("| :--- | ---: | ---: | ---: | ---: | ---: |")
-    for label, bits in [("100k digits", 332_193), ("1M digits", 3_321_928)]:
+    for label, bits in isolated_cases:
         lo, hi, b = nat.pi_interval(bits)
         den = 1 << b
         nums = [lo, den, hi, den]
         bs = [_to_le_bytes(x) for x in nums]
         fb_fn = lambda bs=bs: [int.from_bytes(x, "little") for x in bs]  # noqa: E731
         tb_fn = lambda nums=nums: [_to_le_bytes(x) for x in nums]  # noqa: E731
-        fb_ms, _, aa_fb, _ = _best_alternated(fb_fn, fb_fn, 11)
-        tb_ms, _, aa_tb, _ = _best_alternated(tb_fn, tb_fn, 11)
+        fb_ms, _, aa_fb, _ = _best_alternated(fb_fn, fb_fn, proxy_rounds)
+        tb_ms, _, aa_tb, _ = _best_alternated(tb_fn, tb_fn, proxy_rounds)
         print(
             f"| {label} | {bits:,} | {fb_ms:.3f} | {aa_fb:.4f} | {tb_ms:.3f} | {aa_tb:.4f} |"
         )
@@ -378,26 +388,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         "Input share | `array('q').tolist()` (ms) | C boxing floor |"
     )
     print("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for label, bits, rounds in [
-        ("100k digits", 332_193, 11),
-        ("300k digits", 996_579, 7),
-        ("1M digits", 3_321_928, 5),
-    ]:
+    for label, bits, rounds in cf_cases:
         lo, hi, b = nat.pi_interval(bits)
         denom = 1 << b
         cf_fn = lambda lo=lo, hi=hi, denom=denom: nat.certify_rec_cf(  # noqa: E731
             lo, denom, hi, denom, 10_000_000, 1024
         )
-        tot_ms, _, aa, res = _best_alternated(cf_fn, cf_fn, rounds)
-        terms = res[0] if isinstance(res, tuple) else res
+        tot_ms, _, aa, terms = _best_alternated(cf_fn, cf_fn, rounds)
         nums = [lo, denom, hi, denom]
         tb_fn = lambda nums=nums: [_to_le_bytes(x) for x in nums]  # noqa: E731
-        tb_ms, _, _, _ = _best_alternated(tb_fn, tb_fn, 11)
+        tb_ms, _, _, _ = _best_alternated(tb_fn, tb_fn, proxy_rounds)
         non_i64 = sum(1 for t in terms if not _fits_i64(t))
         arr = array.array("q", terms) if non_i64 == 0 else None
         if arr is not None:
             box_fn = lambda arr=arr: arr.tolist()  # noqa: E731
-            box_ms, _, _, _ = _best_alternated(box_fn, box_fn, 11)
+            box_ms, _, _, _ = _best_alternated(box_fn, box_fn, proxy_rounds)
             box_str = f"{box_ms:.3f}"
             box_share = f"{_share_pct(box_ms, tot_ms):.3f} %"
         else:
