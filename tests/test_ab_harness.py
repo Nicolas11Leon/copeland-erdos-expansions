@@ -1,0 +1,229 @@
+"""Tests of the A5.2 comparison scripts of the gates of v4.1.0 (``benchmarks/ab_*.py``,
+``benchmarks/api_compat.py``): their tables, ratios, controls and exit codes."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "benchmarks"))
+
+import ab_release  # noqa: E402
+import ab_telemetry  # noqa: E402
+import api_compat  # noqa: E402
+
+
+def _doc(times: dict[tuple[str, str, int], float], fingerprint: str = "f") -> dict:
+    return {
+        "ceexp_core": "test",
+        "threads": 1,
+        "asm": {},
+        "points": [
+            {"group": g, "name": n, "size": s, "seconds": t, "fingerprint": fingerprint}
+            for (g, n, s), t in times.items()
+        ],
+    }
+
+
+class TestAbTelemetry(unittest.TestCase):
+    def test_builds_are_label_and_path(self) -> None:
+        self.assertEqual(ab_telemetry.parse_build("qa=/tmp/t"), ("qa", Path("/tmp/t")))
+        for bad in ("qa", "=/tmp/t", "qa=", "qa~2=/tmp/t"):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                ab_telemetry.parse_build(bad)
+
+    def test_best_of_the_rounds_ratios_and_control(self) -> None:
+        mul, sqr = ("int", "mul", 10), ("int", "sqr", 10)
+        runs = {
+            "old": [_doc({mul: 2.0, sqr: 1.0}), _doc({mul: 1.0, sqr: 3.0})],
+            "old~2": [_doc({mul: 1.1, sqr: 1.0})],
+            "new": [_doc({mul: 0.5, sqr: 1.5}), _doc({mul: 0.9})],
+        }
+        keys, best, prints = ab_telemetry.best_times(runs)
+        self.assertEqual(keys, [mul, sqr])
+        self.assertEqual(best["old"], {mul: 1.0, sqr: 1.0})
+        rows = ab_telemetry.compare("old", ["new"], keys, best, prints)
+        self.assertEqual([r["name"] for r in rows], ["mul", "sqr"])
+        self.assertAlmostEqual(rows[0]["ratios"]["new"], 0.5)
+        self.assertAlmostEqual(rows[0]["aa"], 1.1)
+        self.assertAlmostEqual(rows[1]["ratios"]["new"], 1.5)
+        self.assertTrue(all(r["same_fingerprint"] for r in rows))
+        table = ab_telemetry.render(rows, "old", ["new"])
+        self.assertIn("| int | `sqr` | 10 | 1.000000 | 1.500000 | 1.500 **>1 %** | 1.000 | yes |", table)
+        self.assertIn("A/A spread: 1.000 to 1.100; new: 1 of 2 points above 1.01; fingerprints differing: 0", table)
+
+    def test_a_point_missing_from_a_run_is_left_out_and_fingerprints_compared(self) -> None:
+        a, b = ("kernel", "a", 1), ("kernel", "b", 1)
+        runs = {
+            "old": [_doc({a: 1.0, b: 1.0})],
+            "old~2": [_doc({a: 1.0, b: 1.0})],
+            "new": [_doc({a: 1.0}, fingerprint="g")],
+        }
+        rows = ab_telemetry.compare("old", ["new"], *ab_telemetry.best_times(runs))
+        self.assertEqual([r["name"] for r in rows], ["a"])
+        self.assertFalse(rows[0]["same_fingerprint"])
+        self.assertIn("| NO |", ab_telemetry.render(rows, "old", ["new"]))
+
+    def test_main_runs_the_baseline_twice_per_round_in_fresh_processes(self) -> None:
+        calls: list[list[str]] = []
+
+        def fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+            calls.append(cmd)
+            seconds = {"old": 2.0, "new": 1.0}[Path(cmd[0]).name]
+            return SimpleNamespace(stdout=json.dumps(_doc({("int", "mul", 10): seconds})))
+
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(ab_telemetry.subprocess, "run", fake_run):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = ab_telemetry.main(
+                    ["--build", "old=/old", "--build", "new=/new", "--rounds", "3", "--seed", "1", "--out", td,
+                     "--", "--only", "int"]
+                )
+            summary = json.loads((Path(td) / "summary.json").read_text(encoding="utf-8"))
+            files = sorted(p.name for p in Path(td).glob("r*.json"))
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 9)
+        self.assertEqual(sum(Path(c[0]).name == "old" for c in calls), 6)
+        self.assertTrue(all(c[1:] == ["--json", "--only", "int"] for c in calls))
+        self.assertEqual(summary["args"], ["--only", "int"])
+        self.assertAlmostEqual(summary["rows"][0]["ratios"]["new"], 0.5)
+        self.assertEqual(len(files), 9)
+        self.assertIn("r01_old_2.json", files)
+        self.assertIn("0.500", out.getvalue())
+
+    def test_main_refuses_a_single_build_or_repeated_labels(self) -> None:
+        for argv in (["--build", "a=/x"], ["--build", "a=/x", "--build", "a=/y"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                ab_telemetry.main([*argv, "--out", "unused"])
+
+
+def _release_runs(digest_qa: str = "d") -> dict:
+    def runs(seconds: list[float], peak: float, digest: str = "d") -> list[dict]:
+        return [{"seconds": s, "peak_mib": peak, "sha256": digest} for s in seconds]
+
+    return {
+        "pi": {
+            "4.0.0": runs([1.0, 1.2, 1.1], 20.0),
+            "4.0.0+rust": runs([0.5, 0.6, 0.7], 22.0),
+            "qa": runs([0.99, 1.3, 1.0], 20.0),
+            "qa+rust": runs([0.52, 0.5, 0.9], 22.5, digest_qa),
+        }
+    }
+
+
+class TestAbRelease(unittest.TestCase):
+    def test_ratios_of_the_best_and_median_and_of_the_peak(self) -> None:
+        rows = ab_release.compare(_release_runs(), "4.0.0", "qa")
+        self.assertEqual([r["configuration"] for r in rows], ["pure Python", "+rust"])
+        self.assertAlmostEqual(rows[0]["ratio_best"], 0.99)
+        self.assertAlmostEqual(rows[0]["ratio_median"], 1.0 / 1.1)
+        self.assertAlmostEqual(rows[1]["ratio_best"], 1.0)
+        self.assertAlmostEqual(rows[1]["ratio_median"], 0.52 / 0.6)
+        self.assertAlmostEqual(rows[1]["ratio_peak"], 22.5 / 22.0)
+        self.assertIsNone(rows[0]["aa_best"])
+        table = ab_release.render(rows, "4.0.0", "qa")
+        self.assertIn("| `pi` | +rust | 0.5000 | 0.5000 | 1.000 | - | 0.867 | 22.0 | 22.5 | 1.023 **>1 %** | - | 3 |", table)
+        self.assertIn("Time above 1 %: []", table)
+        self.assertIn("Peak above 1 %: [('pi', '+rust', 1.023)]", table)
+        self.assertNotIn("A/A spread", table)
+
+    def test_differing_digests_fail(self) -> None:
+        self.assertEqual(ab_release.differing_digests(_release_runs()), {})
+        self.assertEqual(ab_release.differing_digests(_release_runs("e")), {"pi": {"d", "e"}})
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "release.json"
+            path.write_text(json.dumps(_release_runs("e")), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(ab_release.main(["read", str(path)]), 1)
+            self.assertIn("DIGESTS DIFFER in pi", err.getvalue())
+
+    def test_run_alternates_the_release_twice_and_the_candidate_in_every_configuration(self) -> None:
+        calls: list[tuple[str, tuple[str, ...]]] = []
+
+        def fake_run(src: Path, native: object, call: str, canonical: str, hidden: tuple[str, ...]) -> dict:
+            calls.append((src.name, hidden))
+            seconds = {"old": 2.0, "new": 1.0}[src.name] * (2 if "ceexp_core" in hidden else 1)
+            return {"seconds": seconds, "peak_mib": 10.0, "sha256": "d",
+                    "rust": "ceexp_core" not in hidden, "gmpy2": "gmpy2" not in hidden}
+
+        trees = {"4.0.0": (Path("old"), Path("core-old")), "qa": (Path("new"), Path("core-new"))}
+        with contextlib.redirect_stderr(io.StringIO()):
+            runs = ab_release.run(trees, ["digits"], rounds=3, seed=1, runner=fake_run)
+        self.assertEqual(len(calls), 3 * 3 * 4)
+        self.assertEqual(sum(src == "old" for src, _ in calls), 2 * 3 * 4)
+        self.assertEqual(sorted(runs["digits"]), sorted(
+            name + suffix for name in ("4.0.0", "4.0.0~2", "qa") for suffix in ab_release.VARIANTS
+        ))
+        rows = ab_release.compare(runs, "4.0.0", "qa")
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(all(abs(r["ratio_best"] - 0.5) < 1e-12 and r["aa_best"] == 1.0 for r in rows))
+        self.assertIn("A/A spread of the time: 1.000 to 1.000", ab_release.render(rows, "4.0.0", "qa"))
+
+    def test_run_stops_when_a_configuration_loads_a_hidden_package(self) -> None:
+        def leaky_run(src: Path, native: object, call: str, canonical: str, hidden: tuple[str, ...]) -> dict:
+            return {"seconds": 1.0, "peak_mib": 1.0, "sha256": "d", "rust": True, "gmpy2": True}
+
+        trees = {"4.0.0": (Path("old"), Path("core-old")), "qa": (Path("new"), Path("core-new"))}
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            ab_release.run(trees, ["digits"], rounds=1, seed=1, runner=leaky_run)
+
+    def test_read_takes_the_file_written_by_run(self) -> None:
+        runs = _release_runs()
+        runs["pi"]["4.0.0~2"] = [{"seconds": 1.05, "peak_mib": 20.0, "sha256": "d"}]
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "ab.json"
+            path.write_text(json.dumps({"meta": {"rounds": 3}, "runs": runs}), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(ab_release.main(["read", str(path)]), 0)
+        self.assertIn("| `pi` | pure Python | 1.0000 | 0.9900 | 0.990 | 1.050 |", out.getvalue())
+        self.assertIn("A/A spread of the time: 1.050 to 1.050", out.getvalue())
+
+
+class TestApiCompat(unittest.TestCase):
+    def test_signatures_compare_without_memory_addresses(self) -> None:
+        old = {"ceexp.f": "(x, g=<function h at 0x7f00aa>)", "ceexp.gone": "()", "ceexp.k": "(x)"}
+        new = {"ceexp.f": "(x, g=<function h at 0x7fffbb>)", "ceexp.k": "(x, y)", "ceexp.new": "()"}
+        self.assertEqual(
+            api_compat.compare_surfaces(old, new),
+            {"missing": ["ceexp.gone"], "changed": ["ceexp.k"], "added": ["ceexp.new"]},
+        )
+
+    def test_golden_cases_compare_by_value(self) -> None:
+        old = {"schema_version": 1, "cases": {"a": 1, "b": [2, 3]}}
+        new = {"schema_version": 1, "cases": {"a": 1, "b": [2, 4], "c": 5}}
+        self.assertEqual(
+            api_compat.compare_golden(old, new), {"missing": [], "changed": ["b"], "added": ["c"]}
+        )
+        with self.assertRaises(ValueError):
+            api_compat.compare_golden(old, {"schema_version": 2, "cases": {}})
+
+    def test_exit_code_counts_only_what_the_release_loses(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            old, new = Path(td) / "old.json", Path(td) / "new.json"
+            old.write_text(json.dumps({"ceexp.f": "(x)"}), encoding="utf-8")
+            new.write_text(json.dumps({"ceexp.f": "(x)", "ceexp.g": "()"}), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(api_compat.main(["surface", str(old), str(new)]), 0)
+            self.assertIn("missing 0, changed 0, added 1", out.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(api_compat.main(["surface", str(new), str(old)]), 1)
+
+    def test_the_surface_of_this_tree_lists_the_public_api(self) -> None:
+        names = api_compat.surface()
+        self.assertIn("ceexp.copeland_erdos_digits", names)
+        self.assertIn("ceexp.primes_up_to_buffer", names)
+        self.assertTrue(names["ceexp.copeland_erdos_digits"].startswith("("))
+
+
+if __name__ == "__main__":
+    unittest.main()
