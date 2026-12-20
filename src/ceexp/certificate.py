@@ -20,7 +20,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Any, NoReturn
+from typing import Any, NamedTuple, NoReturn
 
 from . import _backend
 from .constant import int_from_base_digits, int_from_digits, int_to_digits
@@ -913,6 +913,354 @@ def _compute_merkle_root(block_hex_digests: Sequence[str]) -> str:
     return level[0].hex()
 
 
+# Fixed-size fields of a `.ceexp` v3 container around its header (ADR-0014, Wire layout):
+# magic (8 bytes) and header length (4) before it; interval and body lengths (8 each), the
+# SHA-256 of the interval section (32) and the SHA-256 of the envelope (32) after it.
+_SHA256_SIZE = 32
+_CEEXP_FIXED_SIZE = 12 + 16 + 2 * _SHA256_SIZE
+
+# The keys of a `.ceexp` v3 header: every one of these, and `checkpoints` when the body
+# is checkpointed (B3.2). The interval travels in the interval section.
+_CEEXP_HEADER_FIELDS = frozenset(
+    {
+        "algorithm",
+        "base",
+        "ceexp_version",
+        "certificate_schema_version",
+        "codec",
+        "engine",
+        "guarantee_level",
+        "guard",
+        "interval_sha256",
+        "max_terms",
+        "schema_version",
+        "term_count",
+        "terms_sha256",
+    }
+)
+
+
+# The keys of `header["checkpoints"]` and of each of its block entries (B3.2).
+_CHECKPOINT_FIELDS = frozenset({"block_size", "merkle_root_sha256", "blocks"})
+_CHECKPOINT_BLOCK_FIELDS = frozenset(
+    {"offset", "length", "start_index", "term_count", "min_term", "max_term", "sha256"}
+)
+
+
+def _envelope_sha256(envelope: bytes | memoryview) -> bytes:
+    """Domain-separated SHA-256 of the envelope of a ``.ceexp`` v3 container (ADR-0014).
+
+    The envelope is every byte before this digest: magic, header length, header JSON,
+    interval and body lengths, and the SHA-256 of the interval section. The interval
+    section is covered by that digest and the body by ``terms_sha256`` (and, when
+    checkpointed, by the block digests under ``merkle_root_sha256``), so no bit of a
+    container can change without one of these digests disagreeing, including the provenance fields
+    ``ceexp_version`` and ``engine`` that ``interval_sha256`` does not cover.
+    """
+    h = hashlib.sha256(b"ceexp:envelope:v3:")
+    h.update(envelope)
+    return h.digest()
+
+
+def _interval_section_sha256(section: bytes | memoryview) -> bytes:
+    """Domain-separated SHA-256 of the interval section of a ``.ceexp`` v3 container."""
+    h = hashlib.sha256(b"ceexp:interval-section:v3:")
+    h.update(section)
+    return h.digest()
+
+
+# Flags of the interval section (ADR-0014, Interval section). Without
+# _INTERVAL_ENDPOINTS, exactly one of the two digit fields is present, and the endpoints
+# are its canonical interval, as certify_expansion writes them.
+_INTERVAL_DIGITS = 0x01
+_INTERVAL_BASE_DIGITS = 0x02
+_INTERVAL_ENDPOINTS = 0x04
+_INTERVAL_FLAGS = _INTERVAL_DIGITS | _INTERVAL_BASE_DIGITS | _INTERVAL_ENDPOINTS
+
+_CANONICAL_INT_RE = re.compile(r"\A-?(?:0|[1-9][0-9]*)\Z")
+
+
+def _is_canonical_int_str(value: Any) -> bool:
+    """Whether ``value`` is the decimal string ``str(n)`` of some integer ``n``."""
+    return isinstance(value, str) and _CANONICAL_INT_RE.fullmatch(value) is not None and value != "-0"
+
+
+def _object_without_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """JSON object hook of the ``.ceexp`` v3 header: a key may appear only once.
+
+    ``json.loads`` keeps the last of two equal keys and other parsers may keep the first,
+    so a header with a duplicate key could mean two things.
+    """
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        seen: set[str] = set()
+        for key, _ in pairs:
+            if key in seen:
+                raise ValueError(f"duplicate key in .ceexp v3 header: {key!r}")
+            seen.add(key)
+    return obj
+
+
+# ASCII decimal digits to their values and back, for base-10 digit tuples.
+_DIGIT_CHARS = bytes.maketrans(bytes(range(10)), b"0123456789")
+_DIGIT_VALUES = bytes.maketrans(b"0123456789", bytes(range(10)))
+
+
+def _uleb128(value: int) -> bytes:
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def _read_uleb128(section: memoryview, pos: int) -> tuple[int, int]:
+    """The canonical unsigned LEB128 integer below ``2**64`` at ``pos``, and the position after it."""
+    value = 0
+    shift = 0
+    while True:
+        if pos >= len(section):
+            raise ValueError("truncated .ceexp v3 interval section")
+        byte = section[pos]
+        pos += 1
+        if shift and byte == 0:
+            raise ValueError("non-canonical LEB128 count in .ceexp v3 interval section")
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            break
+        shift += 7
+        if shift > 63:
+            raise ValueError("LEB128 count overflow in .ceexp v3 interval section")
+    if value >> 64:
+        raise ValueError("LEB128 count overflow in .ceexp v3 interval section")
+    return value, pos
+
+
+@functools.lru_cache(maxsize=64)
+def _digit_groups(base: int) -> tuple[int, int, int]:
+    """``(g, base**g, width)`` of the digit runs in ``base`` (ADR-0014, Interval section).
+
+    A run stores its digits in groups of ``g``: the most digits whose values fit in 64
+    bits (19 in base 10, 64 in base 2), and at least 1. A full group is the big-endian
+    integer of its digits in ``width`` bytes, below ``base**g``.
+    """
+    g = 1
+    power = base
+    while power * base <= 1 << 64:
+        power *= base
+        g += 1
+    return g, power, ((power - 1).bit_length() + 7) >> 3
+
+
+def _group_width(base: int, count: int) -> int:
+    """Bytes of a group of ``count`` digits in ``base``: those of ``base**count - 1``."""
+    largest: int = base**count - 1
+    return (largest.bit_length() + 7) >> 3
+
+
+def _digit_run_size(base: int, count: int) -> int:
+    """Bytes of a run of ``count`` digits in ``base``: full groups, then the last digits."""
+    g, _, width = _digit_groups(base)
+    full, rest = divmod(count, g)
+    return full * width + (_group_width(base, rest) if rest else 0)
+
+
+def _encode_decimal_run(digits: str) -> bytes:
+    """Digit run of the ASCII decimal digits ``digits``: groups of 19 in 8 bytes each."""
+    full, rest = divmod(len(digits), 19)
+    run = struct.pack(f">{full}Q", *[int(digits[i : i + 19]) for i in range(0, 19 * full, 19)])
+    if rest:
+        run += int(digits[19 * full :]).to_bytes(_group_width(10, rest), "big")
+    return run
+
+
+def _decode_decimal_run(run: memoryview, count: int) -> str:
+    """The ``count`` ASCII decimal digits of a digit run; a group of k digits must be below ``10**k``."""
+    full, rest = divmod(count, 19)
+    values = struct.unpack_from(f">{full}Q", run)
+    if full and max(values) >= 10**19:
+        raise ValueError("invalid digit group in .ceexp v3 interval section")
+    text = ("%019d" * full) % values  # one formatting call: 3x faster than a join
+    if rest:
+        value = int.from_bytes(run[8 * full :], "big")
+        if value >= 10**rest:
+            raise ValueError("invalid digit group in .ceexp v3 interval section")
+        text += f"{value:0{rest}d}"
+    return text
+
+
+def _encode_digit_run(digits: Sequence[int], base: int) -> bytes:
+    """Digit run of ``digits`` (each in ``[0, base)``) in ``base``."""
+    if base == 10:
+        return _encode_decimal_run(bytes(digits).translate(_DIGIT_CHARS).decode("ascii"))
+    g, _, width = _digit_groups(base)
+    full, rest = divmod(len(digits), g)
+    out = bytearray()
+    for k, start in enumerate(range(0, len(digits), g)):
+        value = 0
+        for d in digits[start : start + g]:
+            value = value * base + d
+        out += value.to_bytes(width if k < full else _group_width(base, rest), "big")
+    return bytes(out)
+
+
+def _decode_digit_run(run: memoryview, count: int, base: int) -> tuple[int, ...]:
+    """The ``count`` digits of a digit run in ``base``; a group of k digits must be below ``base**k``."""
+    if base == 10:
+        return tuple(_decode_decimal_run(run, count).encode("ascii").translate(_DIGIT_VALUES))
+    g, power, width = _digit_groups(base)
+    full, rest = divmod(count, g)
+    out: list[int] = []
+    pos = 0
+    for k in range(full + (1 if rest else 0)):
+        size, bound, w = (g, power, width) if k < full else (rest, base**rest, _group_width(base, rest))
+        value = int.from_bytes(run[pos : pos + w], "big")
+        pos += w
+        if value >= bound:
+            raise ValueError("invalid digit group in .ceexp v3 interval section")
+        group = [0] * size
+        for j in range(size - 1, -1, -1):
+            value, group[j] = divmod(value, base)
+        out += group
+    return tuple(out)
+
+
+def _canonical_base_endpoints(base_digits: Sequence[int], base: int) -> tuple[str, str, str]:
+    """``(lo_num, hi_num, den)`` of ``[v / base**n, (v + 1) / base**n]`` for the ``n`` digits
+    ``base_digits`` of value ``v``, as ``certify_expansion`` writes them."""
+    if base == 10:
+        return _canonical_decimal_endpoints(bytes(base_digits).translate(_DIGIT_CHARS).decode("ascii"))
+    if not base_digits:
+        return ("0", "1", "1")
+    lo = int_from_base_digits(base_digits, base)
+    return (int_to_digits(lo), int_to_digits(lo + 1), int_to_digits(base ** len(base_digits)))
+
+
+def _encode_endpoint(value: str, field: str) -> bytes:
+    """Sign byte, digit count and decimal digit run of the canonical integer string ``value``."""
+    if not _is_canonical_int_str(value):
+        raise ValueError(
+            f"{field} must be a canonical decimal integer string to be written to .ceexp v3, "
+            f"got {str(value)[:32]!r}"
+        )
+    magnitude = value.removeprefix("-")
+    return bytes([value != magnitude]) + _uleb128(len(magnitude)) + _encode_decimal_run(magnitude)
+
+
+def _take_digit_run(section: memoryview, pos: int, base: int, count: int) -> tuple[memoryview, int]:
+    """The bytes of a run of ``count`` digits in ``base`` at ``pos``, and the position after it."""
+    end = pos + _digit_run_size(base, count)
+    if end > len(section):
+        raise ValueError("truncated .ceexp v3 interval section")
+    return section[pos:end], end
+
+
+def _decode_endpoint(section: memoryview, pos: int) -> tuple[str, int]:
+    """The canonical integer string of the endpoint at ``pos``, and the position after it."""
+    if pos >= len(section):
+        raise ValueError("truncated .ceexp v3 interval section")
+    negative = section[pos]
+    if negative > 1:
+        raise ValueError(f"invalid endpoint sign byte in .ceexp v3 interval section: {negative}")
+    count, pos = _read_uleb128(section, pos + 1)
+    if count == 0:
+        raise ValueError("empty endpoint in .ceexp v3 interval section")
+    run, pos = _take_digit_run(section, pos, 10, count)
+    magnitude = _decode_decimal_run(run, count)
+    if (count > 1 and magnitude[0] == "0") or (negative and magnitude == "0"):
+        raise ValueError("non-canonical endpoint in .ceexp v3 interval section")
+    return ("-" + magnitude if negative else magnitude), pos
+
+
+def _encode_interval_section(cert: ExpansionCertificate, *, derive: bool = True) -> bytes:
+    """The interval section of ``cert`` (ADR-0014, Interval section).
+
+    When ``derive`` is true and ``digits`` (in base 10) or ``base_digits`` generates the
+    endpoints as ``certify_expansion`` writes them, only that field is written. Otherwise
+    the endpoints are written, after whichever digit fields the certificate carries.
+    """
+    base, digits, base_digits = cert.base, cert.digits, cert.base_digits
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"base must be an int >= 2, got {base!r}")
+    if digits is not None:
+        _validate_decimal_digits(digits)
+    if base_digits is not None:
+        for d in base_digits:
+            if isinstance(d, bool) or not isinstance(d, int) or not 0 <= d < base:
+                raise ValueError(f"base_digits entry {d!r} out of range for base {base}")
+    endpoints = (cert.lo_num, cert.hi_num, cert.den)
+    if derive and base_digits is None and digits is not None and base == 10 and (
+        _canonical_decimal_endpoints(digits) == endpoints
+    ):
+        flags = _INTERVAL_DIGITS
+    elif derive and digits is None and base_digits is not None and (
+        _canonical_base_endpoints(base_digits, base) == endpoints
+    ):
+        flags = _INTERVAL_BASE_DIGITS
+    else:
+        flags = _INTERVAL_ENDPOINTS
+        flags |= _INTERVAL_DIGITS if digits is not None else 0
+        flags |= _INTERVAL_BASE_DIGITS if base_digits is not None else 0
+    parts = [bytes([flags])]
+    if digits is not None and flags & _INTERVAL_DIGITS:
+        parts += (_uleb128(len(digits)), _encode_decimal_run(digits))
+    if base_digits is not None and flags & _INTERVAL_BASE_DIGITS:
+        parts += (_uleb128(len(base_digits)), _encode_digit_run(base_digits, base))
+    if flags & _INTERVAL_ENDPOINTS:
+        parts += [_encode_endpoint(v, f) for f, v in zip(("lo_num", "hi_num", "den"), endpoints)]
+    return b"".join(parts)
+
+
+def _decode_interval_section(
+    section: memoryview, base: Any
+) -> tuple[str | None, tuple[int, ...] | None, str, str, str]:
+    """``(digits, base_digits, lo_num, hi_num, den)`` of an interval section.
+
+    Every byte is checked: the flags, canonical LEB128 counts, every digit group below
+    ``base**k`` (so no padding bit may be set), canonical endpoints, and no trailing byte.
+    """
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"invalid .ceexp v3 base: {base!r}")
+    if not section:
+        raise ValueError("truncated .ceexp v3 interval section")
+    flags = section[0]
+    explicit = bool(flags & _INTERVAL_ENDPOINTS)
+    has_digits = bool(flags & _INTERVAL_DIGITS)
+    has_base_digits = bool(flags & _INTERVAL_BASE_DIGITS)
+    if flags & ~_INTERVAL_FLAGS or (
+        not explicit and (has_digits == has_base_digits or (has_digits and base != 10))
+    ):
+        raise ValueError(f"invalid .ceexp v3 interval section flags: {flags:#04x}")
+    pos = 1
+    digits: str | None = None
+    base_digits: tuple[int, ...] | None = None
+    if has_digits:
+        count, pos = _read_uleb128(section, pos)
+        run, pos = _take_digit_run(section, pos, 10, count)
+        digits = _decode_decimal_run(run, count)
+    if has_base_digits:
+        count, pos = _read_uleb128(section, pos)
+        run, pos = _take_digit_run(section, pos, base, count)
+        base_digits = _decode_digit_run(run, count, base)
+    if explicit:
+        lo_num, pos = _decode_endpoint(section, pos)
+        hi_num, pos = _decode_endpoint(section, pos)
+        den, pos = _decode_endpoint(section, pos)
+    elif digits is not None:
+        lo_num, hi_num, den = _canonical_decimal_endpoints(digits)
+    elif base_digits is not None:
+        lo_num, hi_num, den = _canonical_base_endpoints(base_digits, base)
+    else:  # excluded by the check of the flags above
+        raise ValueError(f"invalid .ceexp v3 interval section flags: {flags:#04x}")
+    if pos != len(section):
+        raise ValueError("trailing bytes in .ceexp v3 interval section")
+    return digits, base_digits, lo_num, hi_num, den
+
+
 def to_ceexp(
     cert: ExpansionCertificate,
     *,
@@ -925,14 +1273,22 @@ def to_ceexp(
     byte-aligned variable-length ZigZag for Engel/Pierce/Greedy/custom) and preserves
     the exact ``terms_sha256`` and ``interval_sha256`` digests of JSON ``schema_version = 2``.
 
-    When ``cert.base == 10`` and ``cert.digits`` defines the canonical decimal interval
-    ``[lo_num/den, hi_num/den]``, the three redundant endpoint strings are omitted from the
-    header (``interval_encoding = "canonical_decimal_digits"``) and reconstructed identically
-    on decode before verifying ``interval_sha256``.
+    The interval (``digits``, ``base_digits``, ``lo_num``, ``hi_num``, ``den``) is written
+    to a compact binary interval section after the header, which keeps the header near
+    0.4 KB plus 0.19 KB per checkpoint block: when ``digits`` (in base 10) or ``base_digits``
+    generates the endpoints, only those digits are written, 19 decimal digits in 8 bytes,
+    and the endpoints are reconstructed on decode before verifying ``interval_sha256``.
 
     When ``block_size`` is a positive integer, the body is partitioned into independently
     encoded blocks with position-bound SHA-256 digests, exact min/max statistics, and a
     domain-separated ``merkle_root_sha256`` stored in ``header["checkpoints"]`` (B3.2, #357).
+
+    The envelope (magic, header length, header JSON, section lengths and the SHA-256 of
+    the interval section) ends with its own domain-separated SHA-256, which every reader
+    checks before it parses the header. ``from_ceexp`` rejects a container with any bit
+    changed (G-E3). ``CeexpReader`` and ``verify_ceexp_block`` reject a changed envelope
+    and report a changed block as failed when it is verified; they never read the
+    interval section.
     """
     if block_size is not None and (
         isinstance(block_size, bool) or not isinstance(block_size, int) or block_size <= 0
@@ -983,14 +1339,6 @@ def to_ceexp(
             "blocks": blocks_meta,
         }
 
-    canonical_decimal = False
-    if cert.base == 10 and cert.digits is not None:
-        try:
-            c_lo, c_hi, c_den = _canonical_decimal_endpoints(cert.digits)
-            canonical_decimal = (cert.lo_num, cert.hi_num, cert.den) == (c_lo, c_hi, c_den)
-        except ValueError:
-            canonical_decimal = False
-
     header: dict[str, Any] = {
         "schema_version": BINARY_SCHEMA_VERSION,
         "certificate_schema_version": cert.schema_version,
@@ -998,8 +1346,6 @@ def to_ceexp(
         "term_count": len(cert.terms),
         "algorithm": cert.algorithm,
         "base": cert.base,
-        "digits": cert.digits,
-        "base_digits": list(cert.base_digits) if cert.base_digits is not None else None,
         "max_terms": cert.max_terms,
         "guard": cert.guard,
         "terms_sha256": cert.terms_sha256,
@@ -1008,36 +1354,56 @@ def to_ceexp(
         "engine": cert.engine,
         "guarantee_level": cert.guarantee_level,
     }
-    if canonical_decimal:
-        header["interval_encoding"] = "canonical_decimal_digits"
-    else:
-        header["lo_num"] = cert.lo_num
-        header["hi_num"] = cert.hi_num
-        header["den"] = cert.den
     if checkpoints is not None:
         header["checkpoints"] = checkpoints
     header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return (
+    section = _encode_interval_section(cert)
+    envelope = (
         CEEXP_MAGIC
         + struct.pack(">I", len(header_bytes))
         + header_bytes
-        + struct.pack(">Q", len(body))
-        + body
+        + struct.pack(">QQ", len(section), len(body))
+        + _interval_section_sha256(section)
     )
+    return envelope + _envelope_sha256(envelope) + section + body
 
 
-def _parse_ceexp_envelope(
-    payload: bytes | bytearray | memoryview,
-) -> tuple[dict[str, Any], memoryview, str, int]:
+class _CeexpEnvelope(NamedTuple):
+    header: dict[str, Any]
+    interval: memoryview
+    interval_section_sha256: bytes
+    body: memoryview
+    codec: str
+    term_count: int
+
+
+def _parse_ceexp_envelope(payload: bytes | bytearray | memoryview) -> _CeexpEnvelope:
+    """Check the envelope of a ``.ceexp`` v3 container and split it (ADR-0014, Wire layout).
+
+    The envelope SHA-256 is checked before the header is parsed, so a header that fails
+    it is never read. The interval section is returned with its declared SHA-256 but not
+    checked: only ``from_ceexp`` reads it.
+    """
     mv = memoryview(payload)
-    if len(mv) < 20 or bytes(mv[:8]) != CEEXP_MAGIC:
+    if len(mv) < _CEEXP_FIXED_SIZE or bytes(mv[:8]) != CEEXP_MAGIC:
         raise ValueError("invalid .ceexp v3 magic header")
     (header_len,) = struct.unpack(">I", mv[8:12])
     header_end = 12 + header_len
-    if header_end + 8 > len(mv):
+    digest_start = header_end + 16 + _SHA256_SIZE
+    section_start = digest_start + _SHA256_SIZE
+    if section_start > len(mv):
         raise ValueError("truncated .ceexp v3 header")
+    if _envelope_sha256(mv[:digest_start]) != bytes(mv[digest_start:section_start]):
+        raise ValueError(".ceexp v3 envelope SHA-256 mismatch")
     header_raw = bytes(mv[12:header_end]).decode("utf-8")
-    header = json.loads(header_raw, parse_constant=_reject_json_constant)
+    try:
+        header = json.loads(
+            header_raw,
+            parse_constant=_reject_json_constant,
+            object_pairs_hook=_object_without_duplicate_keys,
+        )
+    except RecursionError as exc:  # nested deeper than the parser goes: never a header
+        raise ValueError(".ceexp v3 header JSON nested too deeply") from exc
     if not isinstance(header, dict):
         raise ValueError(".ceexp v3 header must be a JSON object")
     sv = header.get("schema_version")
@@ -1049,15 +1415,28 @@ def _parse_ceexp_envelope(
     term_count = header.get("term_count")
     if isinstance(term_count, bool) or not isinstance(term_count, int) or term_count < 0:
         raise ValueError(f"invalid .ceexp v3 term_count: {term_count!r}")
-    (body_len,) = struct.unpack(">Q", mv[header_end : header_end + 8])
-    body_start = header_end + 8
+    fields = header.keys() - {"checkpoints"}
+    if fields != _CEEXP_HEADER_FIELDS:
+        raise ValueError(
+            f".ceexp v3 header fields mismatch: missing {sorted(_CEEXP_HEADER_FIELDS - fields)}, "
+            f"unexpected {sorted(fields - _CEEXP_HEADER_FIELDS)}"
+        )
+    interval_len, body_len = struct.unpack(">QQ", mv[header_end : header_end + 16])
+    body_start = section_start + interval_len
     body_end = body_start + body_len
     if body_end != len(mv):
         raise ValueError(
-            f".ceexp v3 body length mismatch: header declares {body_len} bytes, "
-            f"got {len(mv) - body_start}"
+            f".ceexp v3 body length mismatch: header declares {interval_len} + {body_len} "
+            f"bytes of interval section and body, got {len(mv) - section_start}"
         )
-    return header, mv[body_start:body_end], codec, term_count
+    return _CeexpEnvelope(
+        header=header,
+        interval=mv[section_start:body_start],
+        interval_section_sha256=bytes(mv[header_end + 16 : digest_start]),
+        body=mv[body_start:body_end],
+        codec=codec,
+        term_count=term_count,
+    )
 
 
 def _require_exact_nonneg_int(val: Any, field: str) -> int:
@@ -1099,6 +1478,8 @@ def _validate_checkpoints_structure(
     """
     if not isinstance(checkpoints, dict) or not isinstance(checkpoints.get("blocks"), list):
         raise ValueError(".ceexp v3 container does not contain valid checkpoints")
+    if checkpoints.keys() != _CHECKPOINT_FIELDS:
+        raise ValueError(f".ceexp v3 checkpoints fields mismatch: {sorted(checkpoints)}")
     block_size = _require_exact_pos_int(checkpoints.get("block_size"), "block_size")
     raw_root = _require_sha256_hex(checkpoints.get("merkle_root_sha256"), "merkle_root_sha256")
     raw_blocks: list[Any] = checkpoints["blocks"]
@@ -1111,6 +1492,8 @@ def _validate_checkpoints_structure(
     for idx, b in enumerate(raw_blocks):
         if not isinstance(b, dict):
             raise ValueError(".ceexp v3 checkpoint block entry must be an object")
+        if b.keys() != _CHECKPOINT_BLOCK_FIELDS:
+            raise ValueError(f".ceexp v3 checkpoint block {idx} fields mismatch: {sorted(b)}")
         offset = _require_exact_nonneg_int(b.get("offset"), "offset")
         length = _require_exact_nonneg_int(b.get("length"), "length")
         start_index = _require_exact_nonneg_int(b.get("start_index"), "start_index")
@@ -1118,8 +1501,10 @@ def _validate_checkpoints_structure(
         min_term = b.get("min_term")
         max_term = b.get("max_term")
         sha256 = _require_sha256_hex(b.get("sha256"), "sha256")
-        if not isinstance(min_term, str) or not isinstance(max_term, str):
-            raise ValueError(".ceexp v3 checkpoint min_term/max_term must be strings")
+        if not _is_canonical_int_str(min_term) or not _is_canonical_int_str(max_term):
+            raise ValueError(
+                ".ceexp v3 checkpoint min_term/max_term must be canonical decimal integer strings"
+            )
         if structure_error is None:
             is_last = idx == n_blocks - 1
             if (not is_last and count != block_size) or (
@@ -1157,9 +1542,11 @@ def _validate_checkpoints_structure(
 class CeexpReader:
     """Reusable immutable reader for checkpointed ``.ceexp`` v3 containers (B3.2, #357).
 
-    Parses the JSON header and validates exact integer metadata types, ``block_size``
-    invariants, block contiguity, bounds, and the Merkle root once at construction time so
-    repeated random-access ``verify_block(i)`` calls decode only the target block slice.
+    Checks the envelope SHA-256, parses the JSON header and validates exact integer
+    metadata types, ``block_size`` invariants, block contiguity, bounds, and the Merkle root
+    once at construction time so repeated random-access ``verify_block(i)`` calls decode
+    only the target block slice. It never reads the interval section, which only
+    ``from_ceexp`` needs.
     """
 
     def __init__(
@@ -1174,7 +1561,13 @@ class CeexpReader:
                 expected_merkle_root, "expected_merkle_root"
             )
         self._payload = bytes(payload)
-        header, body_mv, codec, term_count = _parse_ceexp_envelope(self._payload)
+        envelope = _parse_ceexp_envelope(self._payload)
+        header, body_mv, codec, term_count = (
+            envelope.header,
+            envelope.body,
+            envelope.codec,
+            envelope.term_count,
+        )
         (
             block_size,
             blocks,
@@ -1328,8 +1721,9 @@ def verify_ceexp_block(
 ) -> BlockVerification:
     """Verify a single block of a checkpointed ``.ceexp`` v3 container against its Merkle root.
 
-    Applies the exact same structural validation as ``CeexpReader`` and ``from_ceexp``.
-    When ``expected_merkle_root`` is supplied, pins the container's recomputed Merkle root
+    Checks the envelope SHA-256 and applies the exact same structural validation as
+    ``CeexpReader`` and ``from_ceexp``; like ``CeexpReader``, it never reads the interval
+    section. When ``expected_merkle_root`` is supplied, pins the container's recomputed Merkle root
     against that externally trusted digest (preventing self-consistent container forgery).
     For repeated queries against the same container, prefer ``CeexpReader(payload)`` to
     parse the JSON header once.
@@ -1346,12 +1740,28 @@ def from_ceexp(
     *,
     expected_merkle_root: str | None = None,
 ) -> ExpansionCertificate:
-    """Deserialize and verify integrity of a ``.ceexp`` v3 binary container (ADR-0014)."""
+    """Deserialize and verify integrity of a ``.ceexp`` v3 binary container (ADR-0014).
+
+    Checks the envelope SHA-256, the SHA-256 and the canonical encoding of the interval
+    section, the body against ``terms_sha256`` (and the block digests and Merkle root when
+    checkpointed), and the endpoints against ``interval_sha256``: a container with any bit
+    changed raises ``ValueError`` (G-E3).
+    """
     if expected_merkle_root is not None:
         expected_merkle_root = _require_sha256_hex(expected_merkle_root, "expected_merkle_root")
-    header, body_mv, codec, term_count = _parse_ceexp_envelope(payload)
-    checkpoints = header.get("checkpoints")
-    if checkpoints is None:
+    envelope = _parse_ceexp_envelope(payload)
+    header, body_mv, codec, term_count = (
+        envelope.header,
+        envelope.body,
+        envelope.codec,
+        envelope.term_count,
+    )
+    if _interval_section_sha256(envelope.interval) != envelope.interval_section_sha256:
+        raise ValueError(".ceexp v3 interval section SHA-256 mismatch")
+    digits, base_digits, lo_num, hi_num, den = _decode_interval_section(
+        envelope.interval, header["base"]
+    )
+    if "checkpoints" not in header:
         if expected_merkle_root is not None:
             raise ValueError(".ceexp v3 expected_merkle_root requires a checkpointed container")
         terms = _decode_ceexp_terms(body_mv, term_count, codec)
@@ -1362,7 +1772,7 @@ def from_ceexp(
             declared_root,
             recomputed_root,
             structure_error,
-        ) = _validate_checkpoints_structure(checkpoints, len(body_mv), term_count)
+        ) = _validate_checkpoints_structure(header["checkpoints"], len(body_mv), term_count)
         if structure_error is not None:
             raise ValueError(f".ceexp v3 {structure_error}")
         if recomputed_root != declared_root:
@@ -1395,29 +1805,32 @@ def from_ceexp(
                     raise ValueError(".ceexp v3 checkpoint block min_term/max_term mismatch")
             terms.extend(decoded_chunk)
 
-    expected_sha = header.get("terms_sha256")
+    expected_sha = header["terms_sha256"]
     actual_sha = _compute_terms_sha256(terms)
     if expected_sha != actual_sha:
         raise ValueError(
             f".ceexp v3 terms_sha256 mismatch: header={expected_sha!r}, decoded={actual_sha!r}"
         )
-    cert_dict = dict(header)
-    if header.get("interval_encoding") == "canonical_decimal_digits":
-        if header.get("base") != 10 or not isinstance(header.get("digits"), str):
-            raise ValueError(
-                ".ceexp v3 canonical_decimal_digits requires base=10 and string digits"
-            )
-        c_lo, c_hi, c_den = _canonical_decimal_endpoints(header["digits"])
-        cert_dict["lo_num"] = c_lo
-        cert_dict["hi_num"] = c_hi
-        cert_dict["den"] = c_den
-    elif "interval_encoding" in header and header["interval_encoding"] != "explicit":
-        raise ValueError(
-            f"unsupported .ceexp v3 interval_encoding: {header['interval_encoding']!r}"
-        )
-    cert_dict["schema_version"] = header.get("certificate_schema_version", SCHEMA_VERSION)
-    cert_dict["terms"] = terms
-    cert = ExpansionCertificate.from_dict(cert_dict)
+    cert = ExpansionCertificate.from_dict(
+        {
+            "schema_version": header["certificate_schema_version"],
+            "algorithm": header["algorithm"],
+            "base": header["base"],
+            "digits": digits,
+            "base_digits": base_digits,
+            "lo_num": lo_num,
+            "hi_num": hi_num,
+            "den": den,
+            "max_terms": header["max_terms"],
+            "guard": header["guard"],
+            "terms": terms,
+            "terms_sha256": header["terms_sha256"],
+            "interval_sha256": header["interval_sha256"],
+            "ceexp_version": header["ceexp_version"],
+            "engine": header["engine"],
+            "guarantee_level": header["guarantee_level"],
+        }
+    )
     expected_interval_sha = _compute_interval_sha256(
         algorithm=cert.algorithm,
         base=cert.base,
