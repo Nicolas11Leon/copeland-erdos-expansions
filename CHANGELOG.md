@@ -64,6 +64,8 @@
 - **Exact-rational two-phase FDR sieve and Campaign §6 fast-verifier consolidation (#363, Part 1):**
   - Added `scripts/fdr_sieve.py` (exact `Fraction` Benjamini–Hochberg FDR + Bonferroni holdout separation across `PROVED_THEOREM`, `CONFIRMED_SIGNAL`, `PENDING_HOLDOUT`, and `STATISTICAL_NOISE` with deterministic SHA-256 verification against serialized verdicts and external hypothesis registries).
   - Added `scripts/consolidate_campaign_s6.py` (with `--check` staleness guard verified in CI), regenerating `docs/auditorias/campaign_s6_certificate.json` and `docs/auditorias/campaign_s6_report.md` bit-identically across `stdlib` and `rust`, and wired both scripts into the CI `ruff` lint target. Full partitioned $10^{10}+$ semiprime census remains open for Phase 2 of #363.
+- **Papers 18–21 deterministic verifier bundle and OEIS package tracking (#364, Part 1):**
+  - Added `scripts/consolidate_papers_18_21_bundle.py` (with `--check` staleness guard and CI `ruff` coverage), generating `docs/auditorias/papers_18_21_bundle_certificate.json` and `docs/auditorias/papers_18_21_bundle_report.md` with timing-masked deterministic SHA-256 digests (`bundle_sha256` and `manifest_sha256`) and synchronized `docs/oeis/README.md` tracking (`A403095` approved, `A403818` allocated/proposed with 500 locally reproduced terms). Full $10^9$ sweeps (§7–§8) remain open for Phase 2 of #364.
 
 ## 4.0.0 (2026-12-18)
 

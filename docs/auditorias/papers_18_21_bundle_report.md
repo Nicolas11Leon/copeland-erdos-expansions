@@ -1,9 +1,9 @@
-# Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2 part 1, #364)
+# Papers 18–21 Deterministic Verifiers & OEIS Package Bundle (B5.2 part 1, #364)
 
 - **ceexp version:** `4.0.0`
 - **Verifiers bundle SHA-256:** `a849f20b01d7c5269fa4fd039f70b03113ca264d6e2cf7efc0b75f24b18c9ed4`
 - **Full manifest SHA-256:** `b1ec5cf491abcf3f4e416193a4ed3dd784adb91abc32b8df38278511fad70a9d`
-- **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking; full $10^9$ sweeps (§7–§8) remain tracked for Phase 2 of #364.
+- **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking only; full $10^9$ sweeps (§7–§8) remain tracked separately for Phase 2 of #364.
 
 ## 1. Papers 18–21 Deterministic Verifiers
 

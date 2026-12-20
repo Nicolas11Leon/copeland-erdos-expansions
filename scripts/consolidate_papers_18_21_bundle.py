@@ -11,12 +11,14 @@ Note: Full 10^9 campaign sweeps (§7–§8) remain tracked separately for Phase 
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,9 +59,16 @@ OEIS_PACKAGE: dict[str, object] = {
 
 
 def _run_verifier(label: str, rel_path: str) -> dict[str, object]:
+    env = os.environ.copy()
+    src_dir = str(ROOT / "src")
+    existing = env.get("PYTHONPATH", "")
+    parts = [x for x in existing.split(os.pathsep) if x] if existing else []
+    if src_dir not in parts:
+        env["PYTHONPATH"] = os.pathsep.join([src_dir, *parts])
     proc = subprocess.run(
         [sys.executable, str(ROOT / rel_path)],
         cwd=str(ROOT),
+        env=env,
         capture_output=True,
         text=True,
         check=True,
@@ -124,12 +133,12 @@ def render_report_markdown(artifact: dict[str, object]) -> str:
     assert isinstance(results, list)
 
     lines = [
-        "# Campaign §7–§9 Consolidation, Papers 18–21 Verification & OEIS Package (B5.2 part 1, #364)",
+        "# Papers 18–21 Deterministic Verifiers & OEIS Package Bundle (B5.2 part 1, #364)",
         "",
         f"- **ceexp version:** `{artifact['ceexp_version']}`",
         f"- **Verifiers bundle SHA-256:** `{artifact['bundle_sha256']}`",
         f"- **Full manifest SHA-256:** `{artifact['manifest_sha256']}`",
-        "- **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking; full $10^9$ sweeps (§7–§8) remain tracked for Phase 2 of #364.",
+        "- **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking only; full $10^9$ sweeps (§7–§8) remain tracked separately for Phase 2 of #364.",
         "",
         "## 1. Papers 18–21 Deterministic Verifiers",
         "",
@@ -190,16 +199,37 @@ def consolidate(
 
     target_dir = (ROOT / "docs/auditorias") if out_dir is None else out_dir
     target_dir.mkdir(parents=True, exist_ok=True)
-    cert_path = target_dir / "campaign_s7_s9_certificate.json"
-    report_path = target_dir / "campaign_s7_s9_report.md"
+    cert_path = target_dir / "papers_18_21_bundle_certificate.json"
+    report_path = target_dir / "papers_18_21_bundle_report.md"
     cert_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     report_path.write_text(render_report_markdown(artifact), encoding="utf-8")
     return artifact
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Consolidate Papers 18-21 verifier bundle (B5.2, #364)")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify committed bundle JSON and Markdown match freshly generated output.",
+    )
+    args = parser.parse_args(argv)
+    if args.check:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_dir = Path(td)
+            consolidate(out_dir=tmp_dir)
+            for name in ("papers_18_21_bundle_certificate.json", "papers_18_21_bundle_report.md"):
+                committed = ROOT / "docs/auditorias" / name
+                fresh = tmp_dir / name
+                if not committed.is_file() or committed.read_text(encoding="utf-8") != fresh.read_text(encoding="utf-8"):
+                    raise SystemExit(f"STALE ARTIFACT: docs/auditorias/{name} does not match script output")
+        print("OK: papers_18_21_bundle_certificate.json and papers_18_21_bundle_report.md are up to date")
+        return
+
     artifact = consolidate()
-    print("Wrote docs/auditorias/campaign_s7_s9_certificate.json and docs/auditorias/campaign_s7_s9_report.md")
+    print("Wrote docs/auditorias/papers_18_21_bundle_certificate.json and docs/auditorias/papers_18_21_bundle_report.md")
     print(f"Bundle SHA-256:   {artifact['bundle_sha256']}")
     print(f"Manifest SHA-256: {artifact['manifest_sha256']}")
 

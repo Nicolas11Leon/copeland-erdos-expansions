@@ -13,23 +13,23 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
-if not (SCRIPTS_DIR / "consolidate_campaign_s7_s9.py").exists():
-    raise unittest.SkipTest("scripts/consolidate_campaign_s7_s9.py is not packaged in sdist")
+if not (SCRIPTS_DIR / "consolidate_papers_18_21_bundle.py").exists():
+    raise unittest.SkipTest("scripts/consolidate_papers_18_21_bundle.py is not packaged in sdist")
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 import ceexp  # noqa: E402
-import consolidate_campaign_s7_s9 as c79  # noqa: E402
+import consolidate_papers_18_21_bundle as c18  # noqa: E402
 
 
 class TestCampaignConsolidation(unittest.TestCase):
     def test_saved_certificate_and_report_are_strictly_synchronized(self) -> None:
-        cert_path = ROOT / "docs/auditorias/campaign_s7_s9_certificate.json"
-        report_path = ROOT / "docs/auditorias/campaign_s7_s9_report.md"
+        cert_path = ROOT / "docs/auditorias/papers_18_21_bundle_certificate.json"
+        report_path = ROOT / "docs/auditorias/papers_18_21_bundle_report.md"
         data = json.loads(cert_path.read_text(encoding="utf-8"))
-        c79._validate_manifest(data["papers_18_21"], tuple(data["oeis_package"]["ready_drafts"]))
+        c18._validate_manifest(data["papers_18_21"], tuple(data["oeis_package"]["ready_drafts"]))
 
         # Verify inner bundle_sha256 independently over papers_18_21.
         expected_bundle_sha = hashlib.sha256(
@@ -45,7 +45,21 @@ class TestCampaignConsolidation(unittest.TestCase):
         self.assertEqual(data["manifest_sha256"], expected_manifest_sha)
 
         # Verify Markdown report matches the exact canonical renderer byte-for-byte.
-        self.assertEqual(report_path.read_text(encoding="utf-8"), c79.render_report_markdown(data))
+        self.assertEqual(report_path.read_text(encoding="utf-8"), c18.render_report_markdown(data))
+
+        # Live staleness guard: freshly executed Papers 18-21 verifiers must match committed artifacts.
+        if (ROOT / c18.PAPERS_18_21[0][1]).is_file():
+            with tempfile.TemporaryDirectory() as td:
+                tmp_dir = Path(td)
+                c18.consolidate(out_dir=tmp_dir)
+                self.assertEqual(
+                    cert_path.read_text(encoding="utf-8"),
+                    (tmp_dir / "papers_18_21_bundle_certificate.json").read_text(encoding="utf-8"),
+                )
+                self.assertEqual(
+                    report_path.read_text(encoding="utf-8"),
+                    (tmp_dir / "papers_18_21_bundle_report.md").read_text(encoding="utf-8"),
+                )
 
     def test_consolidate_exercises_real_run_verifier_and_kills_all_mutants(self) -> None:
         # Patch ONLY subprocess.run so production `_run_verifier` executes completely:
@@ -63,28 +77,28 @@ class TestCampaignConsolidation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td1, tempfile.TemporaryDirectory() as td2, tempfile.TemporaryDirectory() as td3:
             p1, p2, p3 = Path(td1), Path(td2), Path(td3)
             with mock.patch.object(
-                c79.subprocess, "run", side_effect=_make_fake_subprocess("0.24 s", "stderr-run-1")
+                c18.subprocess, "run", side_effect=_make_fake_subprocess("0.24 s", "stderr-run-1")
             ):
-                a1 = c79.consolidate(out_dir=p1)
+                a1 = c18.consolidate(out_dir=p1)
             with mock.patch.object(
-                c79.subprocess, "run", side_effect=_make_fake_subprocess("0.37 s", "stderr-run-2")
+                c18.subprocess, "run", side_effect=_make_fake_subprocess("0.37 s", "stderr-run-2")
             ):
-                a2 = c79.consolidate(out_dir=p2)
+                a2 = c18.consolidate(out_dir=p2)
             with mock.patch.object(
-                c79.subprocess,
+                c18.subprocess,
                 "run",
                 side_effect=_make_fake_subprocess("0.24 s", "stderr-run-1", payload="CHANGED"),
             ):
-                a3 = c79.consolidate(out_dir=p3)
+                a3 = c18.consolidate(out_dir=p3)
 
             # Same mathematical output with different timings & stderr -> identical bytes.
             self.assertEqual(
-                (p1 / "campaign_s7_s9_certificate.json").read_bytes(),
-                (p2 / "campaign_s7_s9_certificate.json").read_bytes(),
+                (p1 / "papers_18_21_bundle_certificate.json").read_bytes(),
+                (p2 / "papers_18_21_bundle_certificate.json").read_bytes(),
             )
             self.assertEqual(
-                (p1 / "campaign_s7_s9_report.md").read_bytes(),
-                (p2 / "campaign_s7_s9_report.md").read_bytes(),
+                (p1 / "papers_18_21_bundle_report.md").read_bytes(),
+                (p2 / "papers_18_21_bundle_report.md").read_bytes(),
             )
             self.assertEqual(a1["bundle_sha256"], a2["bundle_sha256"])
             # Altered mathematical stdout MUST change the bundle SHA-256.
@@ -92,31 +106,31 @@ class TestCampaignConsolidation(unittest.TestCase):
 
             # 1. Kills omitting the 4th verifier inside consolidate().
             with mock.patch.object(
-                c79.subprocess, "run", side_effect=_make_fake_subprocess("0.24 s", "")
+                c18.subprocess, "run", side_effect=_make_fake_subprocess("0.24 s", "")
             ):
                 with self.assertRaises(RuntimeError):
-                    c79.consolidate(out_dir=p1, papers=c79.PAPERS_18_21[:3])
+                    c18.consolidate(out_dir=p1, papers=c18.PAPERS_18_21[:3])
 
                 # 2. Kills repeating Paper 18 four times instead of running all 4 unique papers.
                 with self.assertRaises(RuntimeError):
-                    c79.consolidate(out_dir=p1, papers=(c79.PAPERS_18_21[0],) * 4)
+                    c18.consolidate(out_dir=p1, papers=(c18.PAPERS_18_21[0],) * 4)
 
                 # 3. Kills missing OEIS draft file on disk & duplicate draft entries.
                 with self.assertRaises(FileNotFoundError):
-                    c79.consolidate(out_dir=p1, root_dir=p1)
+                    c18.consolidate(out_dir=p1, root_dir=p1)
                 with self.assertRaises(RuntimeError):
-                    c79.consolidate(out_dir=p1, drafts=c79.OEIS_DRAFTS + (c79.OEIS_DRAFTS[0],))
+                    c18.consolidate(out_dir=p1, drafts=c18.OEIS_DRAFTS + (c18.OEIS_DRAFTS[0],))
 
             # 4. Kills empty stdout from subprocess.
             with mock.patch.object(
-                c79.subprocess,
+                c18.subprocess,
                 "run",
                 side_effect=lambda cmd, **_kw: subprocess.CompletedProcess(
                     args=cmd, returncode=0, stdout="", stderr="non-empty stderr"
                 ),
             ):
                 with self.assertRaises(RuntimeError):
-                    c79.consolidate(out_dir=p1)
+                    c18.consolidate(out_dir=p1)
 
             # 5. Kills accepting non-zero returncode (e.g. 7) or non-hex 64-char sha256 ("z"*64).
             def _bad_rc_runner(label: str, rel: str) -> dict[str, object]:
@@ -129,7 +143,7 @@ class TestCampaignConsolidation(unittest.TestCase):
                 }
 
             with self.assertRaises(RuntimeError):
-                c79.consolidate(out_dir=p1, runner=_bad_rc_runner)
+                c18.consolidate(out_dir=p1, runner=_bad_rc_runner)
 
             def _bad_hex_runner(label: str, rel: str) -> dict[str, object]:
                 return {
@@ -141,7 +155,7 @@ class TestCampaignConsolidation(unittest.TestCase):
                 }
 
             with self.assertRaises(RuntimeError):
-                c79.consolidate(out_dir=p1, runner=_bad_hex_runner)
+                c18.consolidate(out_dir=p1, runner=_bad_hex_runner)
 
     def test_pierce_copeland_erdos_3000_digits_matches_exact_prefix(self) -> None:
         # Reproducible fast verification of Pierce expansion prefix (123 certified terms at 3,000 digits).
