@@ -206,7 +206,11 @@ def consolidate(
     return artifact
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    committed_dir: Path | None = None,
+) -> None:
     parser = argparse.ArgumentParser(description="Consolidate Papers 18-21 verifier bundle (B5.2, #364)")
     parser.add_argument(
         "--check",
@@ -217,14 +221,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.check:
         import tempfile
 
+        base_dir = (ROOT / "docs/auditorias") if committed_dir is None else committed_dir
         with tempfile.TemporaryDirectory() as td:
             tmp_dir = Path(td)
             consolidate(out_dir=tmp_dir)
             for name in ("papers_18_21_bundle_certificate.json", "papers_18_21_bundle_report.md"):
-                committed = ROOT / "docs/auditorias" / name
+                committed = base_dir / name
                 fresh = tmp_dir / name
                 if not committed.is_file() or committed.read_text(encoding="utf-8") != fresh.read_text(encoding="utf-8"):
-                    raise SystemExit(f"STALE ARTIFACT: docs/auditorias/{name} does not match script output")
+                    raise SystemExit(f"STALE ARTIFACT: {committed} does not match script output")
         print("OK: papers_18_21_bundle_certificate.json and papers_18_21_bundle_report.md are up to date")
         return
 

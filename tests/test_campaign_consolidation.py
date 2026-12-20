@@ -47,19 +47,25 @@ class TestCampaignConsolidation(unittest.TestCase):
         # Verify Markdown report matches the exact canonical renderer byte-for-byte.
         self.assertEqual(report_path.read_text(encoding="utf-8"), c18.render_report_markdown(data))
 
-        # Live staleness guard: freshly executed Papers 18-21 verifiers must match committed artifacts.
+        # Live staleness guard via the real CLI `--check` path (kills S4: inverted `!=` check).
         if (ROOT / c18.PAPERS_18_21[0][1]).is_file():
+            import contextlib
+            import io
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                c18.main(["--check"])
+            self.assertIn("OK:", buf.getvalue())
+
             with tempfile.TemporaryDirectory() as td:
-                tmp_dir = Path(td)
-                c18.consolidate(out_dir=tmp_dir)
-                self.assertEqual(
-                    cert_path.read_text(encoding="utf-8"),
-                    (tmp_dir / "papers_18_21_bundle_certificate.json").read_text(encoding="utf-8"),
+                stale_dir = Path(td)
+                (stale_dir / "papers_18_21_bundle_certificate.json").write_text("{}\n", encoding="utf-8")
+                (stale_dir / "papers_18_21_bundle_report.md").write_text(
+                    report_path.read_text(encoding="utf-8"), encoding="utf-8"
                 )
-                self.assertEqual(
-                    report_path.read_text(encoding="utf-8"),
-                    (tmp_dir / "papers_18_21_bundle_report.md").read_text(encoding="utf-8"),
-                )
+                with self.assertRaises(SystemExit) as cm:
+                    c18.main(["--check"], committed_dir=stale_dir)
+                self.assertIn("STALE ARTIFACT", str(cm.exception))
 
     def test_consolidate_exercises_real_run_verifier_and_kills_all_mutants(self) -> None:
         # Patch ONLY subprocess.run so production `_run_verifier` executes completely:
