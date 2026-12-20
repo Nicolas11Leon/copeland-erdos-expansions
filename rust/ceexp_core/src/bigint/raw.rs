@@ -890,6 +890,86 @@ impl Integer {
         ))
     }
 
+    /// The images `(m0 x + m1 y, m2 x + m3 y)` of the vectors `(x, y)` of `vectors` under
+    /// the matrix `[[m0, m1], [m2, m3]]` of `entries`, refused as `checked_mul` refuses any
+    /// of their products.
+    ///
+    /// When the entries and the longer component of a vector both reach
+    /// [`ntt::MAT2_FROM`] limbs, the four products of the vector share their transforms
+    /// ([`ntt::mat2_vector`]): the entries are transformed once for all such vectors, and
+    /// each block of a vector takes two forward transforms and two backward ones per prime,
+    /// where its four products would take twelve. The other vectors take their four
+    /// products one by one.
+    pub fn mat2_images<const V: usize>(
+        entries: [&Integer; 4],
+        vectors: [[&Integer; 2]; V],
+    ) -> Result<[[Integer; 2]; V], KernelError> {
+        const ZERO_PAIR: [Integer; 2] = [Integer::ZERO, Integer::ZERO];
+        let [m0, m1, m2, m3] = entries;
+        let mut images = [ZERO_PAIR; V];
+        let a = entries
+            .map(|e| e.limbs().len())
+            .into_iter()
+            .max()
+            .unwrap_or(0);
+        let long = |[x, y]: [&Integer; 2]| x.limbs().len().max(y.limbs().len());
+        let shared = vectors.map(|v| a >= ntt::MAT2_FROM && long(v) >= ntt::MAT2_FROM);
+        for ((image, [x, y]), share) in images.iter_mut().zip(vectors).zip(shared) {
+            if share {
+                for (e, v) in [(m0, x), (m1, y), (m2, x), (m3, y)] {
+                    if e.bit_length()
+                        .checked_add(v.bit_length())
+                        .is_none_or(|bits| bits > MAX_BITS)
+                    {
+                        return Err(KernelError::TooLarge);
+                    }
+                }
+            } else {
+                *image = [
+                    m0.checked_mul(x)? + m1.checked_mul(y)?,
+                    m2.checked_mul(x)? + m3.checked_mul(y)?,
+                ];
+            }
+        }
+        if !shared.contains(&true) {
+            return Ok(images);
+        }
+        // The products pass the checks of `checked_mul`: each coefficient of a block is a
+        // sum of at most `2^25` products of two limbs on either side, as `ntt::BIAS` asks.
+        let lens: [usize; V] =
+            core::array::from_fn(|i| if shared[i] { long(vectors[i]) } else { 0 });
+        let n = ntt::mat2_len(a, &lens);
+        let mut scratch = zeroed(ntt::mat2_scratch_len(n))?;
+        ntt::mat2_prepare(
+            &mut scratch,
+            n,
+            entries.map(Integer::limbs),
+            entries.map(Integer::is_negative),
+            false,
+        );
+        for ((image, [x, y]), share) in images.iter_mut().zip(vectors).zip(shared) {
+            if !share {
+                continue;
+            }
+            let len = long([x, y]) + a + 3;
+            let (mut r1, mut r2) = (zeroed(len)?, zeroed(len)?);
+            let [s1, s2] = ntt::mat2_vector(
+                &mut scratch,
+                n,
+                a,
+                [x.limbs(), y.limbs()],
+                [x.is_negative(), y.is_negative()],
+                [&mut r1, &mut r2],
+                false,
+            );
+            *image = [
+                Integer::new(s1, SmallLimbs::from_vec(r1)),
+                Integer::new(s2, SmallLimbs::from_vec(r2)),
+            ];
+        }
+        Ok(images)
+    }
+
     /// [`checked_mul`](Integer::checked_mul) when one operand at least has three limbs.
     #[inline(never)]
     fn mul_large(&self, other: &Integer) -> Result<Integer, KernelError> {
@@ -1830,6 +1910,90 @@ mod tests {
             for parallel in [false, true] {
                 let joined = Integer::fraction_join([n1, d1, n2, d2], parallel).unwrap();
                 assert_eq!(joined, (num.clone(), den.clone()), "{parallel}");
+            }
+        }
+    }
+
+    #[test]
+    fn matrix_images_match_their_products() {
+        // Entries and vectors on both sides of MAT2_FROM, every sign, zero and small
+        // components and entries, one vector, two and four that share the transforms of the
+        // entries; against the four products of each vector. Miri takes the short ones.
+        let mut state = 0x349_u64;
+        let mut limbs = |n: usize| -> Vec<u64> {
+            (0..n)
+                .map(|_| {
+                    state = state
+                        .wrapping_mul(6_364_136_223_846_793_005)
+                        .wrapping_add(1_442_695_040_888_963_407);
+                    state ^ (state >> 29)
+                })
+                .collect()
+        };
+        let by_products = |m: &[Integer; 4], [x, y]: [&Integer; 2]| {
+            [
+                m[0].checked_mul(x).unwrap() + m[1].checked_mul(y).unwrap(),
+                m[2].checked_mul(x).unwrap() + m[3].checked_mul(y).unwrap(),
+            ]
+        };
+        let shapes: &[([usize; 4], [usize; 2])] = if cfg!(miri) {
+            &[
+                ([9, 8, 9, 3], [20, 9]),
+                ([2, 2, 2, 2], [9, 9]),
+                ([9, 9, 9, 9], [1, 2]),
+            ]
+        } else {
+            &[
+                ([9, 8, 9, 3], [20, 9]),
+                ([600, 599, 600, 598], [2_400, 2_399]),
+                ([600, 599, 600, 598], [100, 3]),
+                ([1_000, 0, 0, 1_000], [700, 5_000]),
+                ([2_100, 2_000, 2_099, 2_050], [8_400, 8_399]),
+                ([5_000, 4_999, 5_000, 4_998], [5_001, 5_000]),
+            ]
+        };
+        for &(lens, [lx, ly]) in shapes {
+            let m = lens.map(|n| Integer::from_limbs_le(&limbs(n)));
+            let (x, y) = (
+                Integer::from_limbs_le(&limbs(lx)),
+                Integer::from_limbs_le(&limbs(ly)),
+            );
+            for signs in [0_u32, 0b10_0110, 0b01_1001, 0b11_1111, 0b00_0101] {
+                let m: [Integer; 4] = core::array::from_fn(|i| {
+                    if signs >> i & 1 == 1 {
+                        -m[i].clone()
+                    } else {
+                        m[i].clone()
+                    }
+                });
+                let x = if signs >> 4 & 1 == 1 {
+                    -x.clone()
+                } else {
+                    x.clone()
+                };
+                let y = if signs >> 5 & 1 == 1 {
+                    -y.clone()
+                } else {
+                    y.clone()
+                };
+                let entries = [&m[0], &m[1], &m[2], &m[3]];
+                let seven = Integer::from(-7_i64);
+                let vectors = [
+                    [&x, &y],
+                    [&y, &x],
+                    [&Integer::ZERO, &seven],
+                    [&x, &Integer::ZERO],
+                ];
+                let images = Integer::mat2_images(entries, vectors).unwrap();
+                for (image, v) in images.iter().zip(vectors) {
+                    assert_eq!(
+                        image,
+                        &by_products(&m, v),
+                        "{lens:?}, {lx}, {ly}, {signs:06b}"
+                    );
+                }
+                let [one] = Integer::mat2_images(entries, [[&x, &y]]).unwrap();
+                assert_eq!(one, by_products(&m, [&x, &y]));
             }
         }
     }

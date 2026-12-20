@@ -1015,7 +1015,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 ### Algorithms
 
-- **Radicals.** Trial division by the primes below 256, then, for the cofactor, the Miller–Rabin test of version 6 and Pollard's rho with Brent's cycle detection (products in batches of 128, with backtracking), and a square-root test for perfect squares. The radical is the product of the distinct prime factors; `rad_lcm(a, b) = rad(a) · rad(b) / gcd(rad(a), rad(b))`, in 128 bits. Python divides by every odd number up to the square root: for the same `n` the values agree, and the time of the Python loop grows with the square root of the largest prime factor. Since 4.0.0, a dense batch of `rad_batch` takes a segmented sieve of the span from its least to its greatest value instead (at least 64 values, a span of at most 8 numbers per value, and a square root of the greatest value at most 512 times the length and at most `2^24`: `RAD_SIEVE_MIN`, `RAD_SIEVE_SPREAD`, `RAD_SIEVE_ROOT` and `RAD_SIEVE_ROOT_MAX` in `operators.rs`). Each odd prime up to the square root of the greatest value multiplies the radicals of its multiples and divides their odd parts exactly once per power of it that divides them, through its inverse modulo `2^64`. What is left of an odd part is 1 or its one prime factor above that square root. The radicals are the same on either path.
+- **Radicals.** Trial division by the primes below 256 (since 4.1.0, #348, each odd one through a product by its inverse modulo `2^64` and a comparison, which also give the exact quotient), then, for the cofactor, the Miller–Rabin test of version 6 and Pollard's rho with Brent's cycle detection (products in batches of 128, with backtracking), and a square-root test for perfect squares. The radical is the product of the distinct prime factors; `rad_lcm(a, b) = rad(a) · rad(b) / gcd(rad(a), rad(b))`, in 128 bits. Python divides by every odd number up to the square root: for the same `n` the values agree, and the time of the Python loop grows with the square root of the largest prime factor. Since 4.0.0, a dense batch of `rad_batch` takes a sieve of the span from its least to its greatest value instead (at least 4 values, a span of at most 8 numbers per value, and a square root of the greatest value at most 512 times the length and at most `2^24`: `RAD_SIEVE_MIN`, `RAD_BASE_SPREAD`, `RAD_SIEVE_ROOT` and `RAD_SIEVE_ROOT_MAX` in `operators.rs`). Since 4.1.0 (#348) the span may hold up to 32 numbers per value (`RAD_SIEVE_SPREAD`) when the greatest value is at least `2^16` times the mean gap between consecutive values (`RAD_SPREAD_SHIFT`): smaller values, whose trial division by the primes below 256 leaves no large part to test, factor faster one at a time. Since 4.1.0 too, a batch whose greatest value is below `257^2`, which that trial division factors alone, takes the sieve only from 64 values on (`RAD_SMALL_MIN`): shorter, it factors each value faster than any sieve pays its fixed costs. In a window of the span, each odd prime up to a bound multiplies the radicals of its multiples and divides their odd parts exactly once per power of it that divides them, through its inverse modulo `2^64`. A batch of consecutive numbers in increasing order, or a batch in any other order whose span holds at most 8 numbers per value, takes the radicals of the whole span as in 4.0.0: the bound is the square root of the last number of each window when the windows hold at least 8 numbers per prime up to the square root of the greatest value, so that what is left of an odd part is 1 or a prime, and the cube root otherwise. Since 4.1.0 (#348) any other batch is sieved one window at a time, of at most 65,536 numbers, up to the cube root, and only over the windows that hold values: besides its radicals, it takes the memory of the windows in progress, one per thread, and of their bounds, whatever the span, and a batch in any order other than increasing 12 bytes per value more, to group its values by window with a counting sort. In 4.0.0 every batch held a table of 8 bytes per number of the span, and a span of at most 8 numbers per value bounded that table; a batch in any order other than increasing within that bound keeps it, since grouping its values costs it more than the table. Above the cube root, what is left of an odd part is 1, a prime, the square of a prime or the product of two distinct primes, since three would exceed the last number: its radical is itself, except for a square, whose radical is its square root. The integer square root starts from the square root in `f64` of the odd part, which converts exactly (it is below `2^49`), as a guess that exact products of integers then correct, whatever its rounding. The radicals are the same on either path.
 - **Power residues.** Square and multiply, with a 64-bit product for moduli below 2^32 and a 128-bit product above. Since 4.0.0, a modulus below `2^16` (`POW_SMALL_END` in `operators.rs`) takes square and multiply with Lemire's remainder, two products by `⌈2^64/n⌉` instead of a division. Above, an odd modulus takes Montgomery products, and an even one, `n = 2^v m` with `m` odd, is split by the Chinese remainder theorem: modulo `2^v` the power is 0 for an even base and 1 for an odd one, and modulo `m` it takes Montgomery products. The moduli 2 and 3 return `base mod n` (Fermat's little theorem). The residues are the same on every path.
 - **Digits in a base.** Up to `2^64 − 1`, the number of digits, then the digits from the right, with the bases 2, 8, 10 and 16 compiled apart. Past 64 bits, the radix conversion of `Int` (that of `dashu-int` in 3.0, that of the engine since #302 and #303): a 4,096-bit integer in base 2 took 12.0 µs in 3.0, against 3.38 ms for the Python loop, which divides the whole number once per digit.
 - **Zero-padded concatenations.** The loop of `pad_func` and `cross_pad`, with its reads in the same order: a term, then the check of `max_terms`, then the zeros before the term, then the cut at `max_digits`, within the zeros or within the digits of the term. `pad_linear` computes `start_zeros + (j − 2) · step` with checked arithmetic.
@@ -1137,7 +1137,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 ### Algorithms
 
-- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of `ceexp_asm`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers; with AVX-512 IFMA, 8 moduli below 2^52, Montgomery with `R = 2^52`.
+- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of `ceexp_asm`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers; with AVX-512 IFMA, 8 moduli below 2^52, Montgomery with `R = 2^52`; with NEON on aarch64 (4.1, #350), 32 moduli below 2^50 whose products by the residue of the base are below 2^50 too, as with FMA.
 - **Exact sum.** A product tree over `Int`: leaves of up to 8 pairs summed one after the other (`num ← num · n + den · r`, `den ← den · n`), on machine words with no allocation from 4.0 (#306), and joins `(n1 · d2 + n2 · d1, d1 · d2)`. The products of `Int` use schoolbook, Karatsuba and Toom-3 multiplication and, from about 3,900 limbs in all, a number-theoretic transform modulo three primes (#297 to #299; in 3.0, those of `dashu-int`, with Toom-4 and a transform past 4,000 words); CPython multiplies with Karatsuba at most. From 4.0 (#306), a join whose longest operand is less than twice as long as its shortest, and whose product of the two would go by the transform, shares the transforms of its products: per prime, those of `n1`, `d1`, `n2` and `d2`, two products and a sum at each point, and two inverse transforms, where three products take nine transforms.
 - **Radicals.** Those of version 9 (`rad_batch`): trial division by the primes below 256, then Miller–Rabin and Pollard's rho with Brent's cycle detection for the cofactor. Python divides by every odd number up to the square root, so the gain grows with the size of the terms.
 
@@ -1349,8 +1349,9 @@ Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to
 ### Thresholds of the Engine and Their Calibration (#309)
 
 The integer engine changes method at measured sizes: Karatsuba's method for products and
-squares, Toom-Cook in three parts, number-theoretic transforms, Burnikel and Ziegler's
-division, exact division by halves, the half-gcd and the gcd that uses it. A batch of
+squares, Toom-Cook in three parts, number-theoretic transforms, the transforms that the
+products of a 2x2 matrix by its vectors share, Burnikel and Ziegler's division, exact
+division by halves, the half-gcd and the gcd that uses it. A batch of
 `rad_batch` takes the sieve from a length and up to a spread of its values. Each of these
 thresholds can be overridden when `ceexp_core` is compiled, by a variable
 `CEEXP_TUNE_<NAME>` (`rust/ceexp_core/src/tune.rs`), within bounds that its tests cover; a
@@ -1373,8 +1374,19 @@ the half-gcd, though every gcd they draw comes out right.
 | `CEEXP_TUNE_BDIV_DC` | 320 | 16 to 8,192 limbs | exact division by halves |
 | `CEEXP_TUNE_HGCD` | 120 | 12 to 8,192 limbs | half-gcd by halves |
 | `CEEXP_TUNE_GCD_DC` | 400 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_NTT_MAT2` | 512 | 8 to 65,536 limbs, in the entries and in a vector | shared transforms of a 2x2 matrix and its vectors (continued fractions) |
 | `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
-| `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 8 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread |
+| `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 32 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread (past 8, for values at least `2^16` times the mean gap) |
+
+`CEEXP_TUNE_NTT_MAT2` sets where the continued fractions (`certify_rec_cf`) apply each
+matrix of their half-gcd by transforms that its products share (#349): the entries are
+transformed once for all the vectors of a step, and each block of a vector takes four
+transforms per prime where its four products took twelve. That scratch takes 25 limbs per
+point while one step lasts, for fewer than `4 max(a, l)` points with entries of `a` limbs
+and a longest vector of `l`, where a product by transforms takes 9 limbs per point; the
+peak heap of `certify_rec_cf` grows by 0.3 % to 1.6 % on the i5-10300H (1.19 MiB at
+`3·10^6` digits), as the scratch is no longer held when the certifier reaches its peak.
+The calibration is in `benchmarks/results/calibration_ntt_mat2_x86_64.md`.
 
 `CEEXP_TUNE_NTT_MODE` serves the calibration of the tables of the transforms: 0, the
 default, chooses by the tables; 1 never multiplies by transforms; 2 always does from 4,096
@@ -1387,9 +1399,15 @@ the rounds. Every build must give the same fingerprints of the results. A candid
 is the geometric mean, over the sizes the threshold affects, of its time divided by that of
 the current value; the lowest wins unless it is within 1 % of the current value. The
 transforms are timed against Toom-3 in each band of points, with one thread for the
-sequential table and all of them for the threaded one. `RAD_SIEVE_SPREAD` also bounds the
-memory of the sieve, whose table takes 8 bytes per number of the span: the script reports
-its scores and keeps it.
+sequential table and all of them for the threaded one. A threshold marked *kept* keeps its
+value whatever its scores, for the reason that the report gives. `RAD_SIEVE_SPREAD` is one
+since #348: its value of 32 was measured against 4.0.0 on every shape of batch of that
+ticket, in every order and from 1 to `2^47`, while the workload of its step holds
+4,096 values from `10^9` alone, which stand neither for short batches nor for other
+magnitudes. On the i5-10300H that workload scores 0.80 at 128 and at 256 against 32
+(`benchmarks/results/calibration_rad_sieve_spread_x86_64.md`). In 4.0.0 it also bounded
+the memory of the sieve, whose table took 8 bytes per number of the span; the sieve by
+windows of #348 no longer depends on it.
 
 Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.md`): the
 eight thresholds of the products, divisions and gcds keep the values they had, each within
