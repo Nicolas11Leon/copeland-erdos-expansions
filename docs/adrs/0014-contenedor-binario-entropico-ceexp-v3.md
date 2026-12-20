@@ -1,8 +1,8 @@
 # ADR-0014: Contenedor Binario Entrópico `.ceexp` (`schema_version = 3`)
 
-- **Status:** Accepted
+- **Status:** Accepted; wire layout amended on 2026-12-20, before any release, by phase gate G-E3 ([Amendment](#amendment-2026-12-20-phase-gate-g-e3))
 - **Date:** 2026-12-19
-- **Tracking:** Epic E3 (#355), Ticket B3.1 (#356)
+- **Tracking:** Epic E3 (#355), Ticket B3.1 (#356), Phase gate G-E3
 
 ## Context
 
@@ -19,15 +19,46 @@ We introduce the hybrid binary container format `.ceexp` (`BINARY_SCHEMA_VERSION
 
 ### Wire Layout
 
-All multi-byte lengths are big-endian unsigned integers:
+All multi-byte lengths are big-endian unsigned integers. `H` is the length of the header and `I` that of the interval section:
 
 | Offset | Size | Field | Description |
 | :--- | ---: | :--- | :--- |
 | `0` | 8 B | `magic` | `b"CEEXP\x00\x03\n"` (format signature + binary schema version 3) |
-| `8` | 4 B | `header_len` | `u32` byte length of the UTF-8 compact JSON header |
-| `12` | `header_len` | `header_json` | Self-describing metadata JSON (`schema_version: 3`, `codec`, `term_count`, `algorithm`, `base`, `digits`, `base_digits`, `interval_encoding` or explicit `lo_num`/`hi_num`/`den`, `max_terms`, `guard`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine`, `guarantee_level`, and optional `checkpoints` for B3.2) |
-| `12 + header_len` | 8 B | `body_len` | `u64` byte length of the entropy-coded payload |
-| `20 + header_len` | `body_len` | `body` | MSB-first bitstream (zero-padded to byte boundary) or byte-aligned variable-length integer payload |
+| `8` | 4 B | `header_len` | `u32` byte length `H` of the header |
+| `12` | `H` | `header_json` | Compact UTF-8 JSON object with sorted keys (fields below) |
+| `12 + H` | 8 B | `interval_len` | `u64` byte length `I` of the interval section |
+| `20 + H` | 8 B | `body_len` | `u64` byte length of the entropy-coded payload |
+| `28 + H` | 32 B | `interval_section_sha256` | SHA-256 of `b"ceexp:interval-section:v3:"` followed by the interval section |
+| `60 + H` | 32 B | `envelope_sha256` | SHA-256 of `b"ceexp:envelope:v3:"` followed by bytes `0` to `60 + H` (exclusive): every byte before this field |
+| `92 + H` | `I` | `interval_section` | Digits and endpoints of the interval (below) |
+| `92 + H + I` | `body_len` | `body` | MSB-first bitstream (zero-padded to byte boundary) or byte-aligned variable-length integer payload |
+
+A container ends with its body: its length is exactly `92 + H + I + body_len` bytes.
+
+### Header Fields
+
+The header holds exactly these thirteen fields, and `checkpoints` when the body is checkpointed (B3.2, #357): `schema_version` (`3`), `certificate_schema_version`, `codec`, `term_count`, `algorithm`, `base`, `max_terms`, `guard`, `terms_sha256`, `interval_sha256`, `ceexp_version`, `engine` and `guarantee_level`. `checkpoints` holds exactly `block_size`, `merkle_root_sha256` and `blocks`, and each block entry exactly `offset`, `length`, `start_index`, `term_count`, `min_term`, `max_term` and `sha256`. Readers reject a missing or unknown key at any of these levels.
+
+The header thus takes about 0.4 KB, plus about 0.19 KB per checkpoint block.
+
+### Interval Section
+
+The interval section holds the fields of the certificate that locate the expanded number: `digits`, `base_digits`, `lo_num`, `hi_num` and `den`. Its first byte holds flags, and the fields they mark follow in this order:
+
+| Flag | Fields | Encoding |
+| :--- | :--- | :--- |
+| `0x01` | `digits` | `uleb128(n)`, then the run of the `n` decimal digits |
+| `0x02` | `base_digits` | `uleb128(n)`, then the run of the `n` digits in base `base` |
+| `0x04` | `lo_num`, `hi_num`, `den` | for each, a sign byte (`0` or `1`), `uleb128(n)` with `n ≥ 1`, then the run of the `n` decimal digits of its magnitude |
+
+- The other five bits of the flags are zero.
+- Without `0x04`, exactly one of `0x01` and `0x02` is set (`0x01` only when `base = 10`), and the endpoints are those of the canonical interval of the digits, as `certify_expansion` writes them: for `n` digits of value `v` in base `b`, `lo_num = v`, `hi_num = v + 1` and `den = b^n` (`0`, `1` and `1` when `n = 0`). The writer takes this form whenever it applies.
+- With `0x04`, the endpoints are stored, after whichever digit fields the certificate carries.
+- No byte follows the last field.
+
+**Digit runs.** A run of `n` digits in base `b` stores them in groups of `g` digits, `g` being the largest `k ≥ 1` with `b^k ≤ 2^64` (19 in base 10, 40 in base 3, 64 in base 2; `g = 1` when `b > 2^64`). Each full group is the big-endian integer of its digits in `⌈bitlen(b^g − 1) / 8⌉` bytes, which is 8 bytes whenever `b ≤ 2^64`; a last group of `r = n mod g > 0` digits takes `⌈bitlen(b^r − 1) / 8⌉` bytes. In base 10, 19 digits take 8 bytes: 0.421 bytes per digit, against the bound `log2(10) / 8 = 0.415`.
+
+**Padding.** The `w` bytes of a group of `k` digits hold integers up to `256^w − 1`, but only those below `b^k` stand for digits: the decoder rejects every group at or above `b^k`. The last 12 decimal digits, for instance, take 5 bytes, 40 bits for 39.9 bits of digits, and the values from `10^12` to `2^40 − 1` are rejected. LEB128 counts must be canonical (no final zero byte after the first) and below `2^64`, endpoints canonical (no leading zero unless the magnitude is `0`, no negative zero), and no byte may trail. Changing any bit of the section therefore either changes the fields it decodes to or makes the decoder reject it; no bit is ignored.
 
 ### Zero-Dependency Codecs
 
@@ -48,12 +79,29 @@ All multi-byte lengths are big-endian unsigned integers:
 ### Integrity & Reference Implementation
 
 - `terms_sha256` and `interval_sha256` are **identical** to JSON `schema_version = 2`.
-- Decoding verifies magic, header fields, exact `term_count`, exact `body_len`, trailing padding bits (must be zero), canonical `varlen_zigzag` lengths, `terms_sha256` (covering all decoded terms), and `interval_sha256` (covering `algorithm`, `base`, `lo_num`, `hi_num`, `den`, `max_terms`, `guard`, and `guarantee_level`). Provenance metadata (`ceexp_version`, `engine`) is informative and not covered by `terms_sha256` / `interval_sha256`.
-- The canonical encoder/decoder lives in pure Python `stdlib` (`src/ceexp/certificate.py`, ~340 lines with zero external dependencies) and has a matching `#![forbid(unsafe_code)]` Rust codec module in `rust/ceexp_core/src/codec.rs` (~580 lines including unit tests, `wasm32`-clean, zero external dependencies), locked together by shared bit-exact golden vectors across all three codecs (including 14-, 15-, and 16-byte boundaries).
+- **Envelope.** Every reader checks `envelope_sha256` before it parses the header. The digest covers the magic, the header (including the checkpoint index and the provenance fields `ceexp_version` and `engine`, which neither `terms_sha256` nor `interval_sha256` covers), both lengths and `interval_section_sha256`.
+- **Interval section.** `from_ceexp` checks `interval_section_sha256`, then decodes the section with every check above. The section needs a digest of its own: `interval_sha256` covers `lo_num`, `hi_num` and `den` but not the digits, and when the endpoints are stored, `digits` and `base_digits` do not generate them, so nothing else would bind them.
+- **Body.** Decoding verifies the exact `term_count` and `body_len`, the trailing padding bits of the bitstream (must be zero), canonical `varlen_zigzag` lengths and `terms_sha256` over all decoded terms. A checkpointed body also verifies its block index, the digest and `min_term` / `max_term` of each block, and the Merkle root.
+- **Routes.** `from_ceexp` checks all of the above, then `interval_sha256` over the decoded endpoints with `algorithm`, `base`, `max_terms`, `guard` and `guarantee_level`: a container with any bit changed raises `ValueError`. `CeexpReader` and `verify_ceexp_block` check the envelope and the block index on open, and each block they are asked for. They never read the interval section, on which no block depends: a bit changed there leaves the blocks they return as they were, and a bit changed anywhere else fails on open or in the block that holds it.
+- **Gate tests.** `tests/test_ceexp_binary.py` flips each bit of ten containers in turn (the three codecs, flat and checkpointed bodies, every layout of the interval section, negative, empty and multi-limb terms) and requires the above of every route; it also rejects each non-canonical interval section, padding bits included, behind valid digests.
+- The canonical encoder/decoder lives in pure Python `stdlib` (`src/ceexp/certificate.py`, zero external dependencies). The term codecs have a matching `#![forbid(unsafe_code)]` Rust codec module in `rust/ceexp_core/src/codec.rs` (~580 lines including unit tests, `wasm32`-clean, zero external dependencies), locked together by shared bit-exact golden vectors across all three codecs (including 14-, 15-, and 16-byte boundaries); the envelope and the interval section have no Rust counterpart yet.
 
 ## Consequences
 
 - **Body compression (terms payload only) and B3.1 DoD amendment:** ~**2.90–3.00 bits/term** on Lüroth and ~**3.51 bits/term** on CF; the information-theoretic Shannon ceilings vs. compact JSON (`separators=(",", ":")`) are ~**5.75×** (Lüroth, $2.95\text{ b/term}$) and ~**5.02×** (CF, $3.43\text{ b/term}$), so the B3.1 backlog target (`docs/plans/BACKLOG_V4_1.md`) was amended from an unattainable `6×` compact target to `≥ 5.5×` Lüroth / `≥ 4.5×` CF body compression (observed **5.84×** Lüroth and **4.91×** CF at 5,000 digits) and `≥ 13.5×` Lüroth / `≥ 11.5×` CF vs. 2-space indented term lists (observed **14.11×** and **11.75×**).
-- **Canonical decimal header compression:** When `base == 10` and `digits` generates the exact canonical decimal interval (`lo_num`, `hi_num`, `den`), omitting the three redundant endpoint strings (`interval_encoding = "canonical_decimal_digits"`) eliminates ~75 % of the decimal interval overhead (on 5,000 digits: **7,622 B** Lüroth / **7,650 B** CF, i.e., **4.29× / 4.04×** smaller full container vs. compact JSON and **8.12× / 7.22×** vs. indented JSON), while preserving 100 % backwards-compatible decoding of explicit-endpoint v3 headers.
-- **Compatibility:** JSON `schema_version = 2` is untouched; `from_ceexp(to_ceexp(cert)) == cert` holds identically (with `schema_version` preserved as stored in the object, and `terms_sha256` bit-for-bit identical).
-- **Extensibility:** The JSON header reserves the optional `checkpoints` object for Merkle-tree block verification in B3.2 (#357).
+- **Container compression:** On 5,000 digits of Copeland–Erdős, the container takes **4,725 B** (Lüroth) and **4,753 B** (CF), with headers of 414 B and 422 B: **6.93×** and **6.50×** smaller than compact JSON, **13.10×** and **11.62×** smaller than 2-space indented JSON. The layout of 2026-12-19, which wrote `digits` into the JSON header, took 7,622 B and 7,650 B (4.29× / 4.04×; 8.12× / 7.22×).
+- **Size and latency at scale:** On the 10,000,000-term CF certificate of 10.5 million digits of Copeland–Erdős, the container takes 8.84 MB at `block_size = 50,000` instead of 14.92 MB: a header of 37.6 KB instead of 10.54 MB, an interval section of 4.42 MB and the same 4.38 MB body. In three alternated runs on the same certificate (`stdlib`, i5-10300H), opening a `CeexpReader` took 1.18–1.22 ms instead of 16.98–17.73 ms, and a one-shot `verify_ceexp_block`, which no longer parses the digits, 14.50–14.89 ms at p50 instead of 34.96–36.05 ms (26.60–29.85 ms instead of 39.94–40.68 ms at `block_size = 100,000`). Queries on an open reader run the same code as before.
+- **Cost of the interval section:** Writing and reading the 10.5 million digits takes about 180 ms and 100 ms in pure Python (plus 10 ms for the SHA-256 of the section), against about 20 ms and 10 ms for the JSON string. Reading the whole 10,000,000-term container with `from_ceexp` took 5.70–6.17 s instead of 5.51–5.98 s in the same runs, and writing it 2.84–3.33 s instead of 2.81–3.18 s.
+- **Compatibility:** JSON `schema_version = 2` is untouched; `from_ceexp(to_ceexp(cert)) == cert` holds identically (with `schema_version` preserved as stored in the object, and `terms_sha256` bit-for-bit identical). Containers in the layout of 2026-12-19, written by `qa` between #386 and this amendment and by no release, are rejected by the amended reader.
+- **Extensibility:** The header's `checkpoints` object carries the Merkle block index of B3.2 (#357).
+
+## Amendment (2026-12-20, phase gate G-E3)
+
+The G-E3 audit of the layout of 2026-12-19 found that `from_ceexp` accepted 527 of the 4,536 single-bit flips of a 40-digit Lüroth container, all of them in the JSON header: 71 changed `ceexp_version` or `engine`, which no digest covered, and 456 changed the name of a key, whose field then took its default value. The fuzz tests never flipped a byte of the header. The header also held `digits` as text: 10.54 MB of the 14.92 MB container at 10,000,000 terms, which every route had to read and parse.
+
+Before any release of the format, the amendment:
+
+1. adds `interval_len` and the two SHA-256 fields to the envelope, and has every reader check `envelope_sha256` before it parses the header;
+2. moves `digits`, `base_digits`, `lo_num`, `hi_num` and `den` from the header to the binary interval section, in place of `interval_encoding`;
+3. fixes the set of keys of the header, of `checkpoints` and of each block entry;
+4. adds the single-bit-flip test over every byte of ten containers and the canonical-encoding tests of the interval section.
