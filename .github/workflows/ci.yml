@@ -322,7 +322,7 @@ jobs:
           cargo +nightly-2026-12-15 miri test -p ceexp_asm --locked --no-default-features
       - name: The integer engine of ceexp_core under Miri
         working-directory: rust
-        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix
+        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix ball
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies
@@ -369,7 +369,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py benchmarks)
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py scripts/fdr_sieve.py scripts/consolidate_campaign_s6.py scripts/consolidate_papers_18_21_bundle.py benchmarks)
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
