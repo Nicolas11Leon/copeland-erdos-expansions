@@ -534,6 +534,8 @@ const fn table(level: Level) -> Kernels {
             k.divexact_by3 = slot(d::divexact_by3, "aarch64-umulh");
             use crate::arch::aarch64::digits;
             k.decimal_chunks = slot(digits::decimal_chunks_neon, "aarch64-neon");
+            use crate::arch::aarch64::powmod;
+            k.powmod_batch = slot(powmod::powmod_batch_neon, "aarch64-neon");
         }
     }
     k

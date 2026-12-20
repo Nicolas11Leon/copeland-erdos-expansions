@@ -34,7 +34,7 @@ __all__ = [
     "staircase_digits",
 ]
 
-# The Rust kernels of ceexp-core (contract version 10) compute rad(n) for n up to
+# The Rust kernels of ceexp-core (contract version 12) compute rad(n) for n up to
 # 2**64 - 1 by Pollard-Brent factorization, the same value as the trial division below.
 # Under RAD_NATIVE_MIN that division takes less time than the call (contract version 9,
 # Speed).

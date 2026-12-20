@@ -29,7 +29,7 @@ __all__ = [
     "iter_z_inv_b_semiprimes",
 ]
 
-# The Rust streams and kernels of ceexp-core (contract version 10) yield the Z[1/b] primes
+# The Rust streams and kernels of ceexp-core (contract version 12) yield the Z[1/b] primes
 # and semiprimes and return the D_k irreducibles and uncovered numerators of this module
 # when the Rust backend is active and base and limit are ints below 2**64 (limits below
 # 3 for the primes and 6 for the semiprimes stay in Python, which returns sooner than a
