@@ -57,7 +57,7 @@ For an integer base $b \ge 2$, the power-residue function $f_b(n) := b^n \bmod n
 \[
   g_b(n) := (\mu * f_b)(n) = \sum_{d \mid n} \mu(n/d)\, f_b(d)
 \]
-vanishes identically on all Wieferich prime squares $p^2$ with $p > b$ ($b^{p-1} \equiv 1 \pmod{p^2} \iff f_b(p^2) = b = f_b(p) \iff g_b(p^2) = 0$; note that $p > b$ is essential, as $b = 4, p = 3$ gives $f_4(9) = f_4(3) = 1$ and $g_4(9) = 0$ even though $4^2 \not\equiv 1 \pmod 9$), and satisfies $g_b(p) = b > 0$ on primes $p > b$.
+vanishes identically on all Wieferich prime squares~\cite{Wi09} $p^2$ with $p > b$ ($b^{p-1} \equiv 1 \pmod{p^2} \iff f_b(p^2) = b = f_b(p) \iff g_b(p^2) = 0$; note that $p > b$ is essential, as $b = 4, p = 3$ gives $f_4(9) = f_4(3) = 1$ and $g_4(9) = 0$ even though $4^2 \not\equiv 1 \pmod 9$), and satisfies $g_b(p) = b > 0$ on primes $p > b$.
 
 A natural question left open in~\cite{LP26h} is the classification of \emph{squarefree semiprime zeros} $g_b(pq) = 0$ ($p < q$ primes, $p > b$). Unlike Fermat pseudoprimes $b^{pq - 1} \equiv 1 \pmod{pq}$, which occur at density $\sim x^{1 - o(1)}$ ($311$ base-$2$ semiprime pseudoprimes below $10^7$), semiprime zeros of $g_b$ are roughly two orders of magnitude rarer: only two base-$2$ zeros exist below $10^9$. In this paper we give the exact algebraic characterization of $g_b(pq) = 0$, prove three universal obstructions governing all bases $b \ge 2$, and use the resulting Mersenne-factorization parametrization to complete an exhaustive census to $10^{10}$ and beyond.
 
