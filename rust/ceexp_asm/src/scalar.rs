@@ -1771,8 +1771,8 @@ mod tests {
     #[test]
     fn powmod_batch_matches_square_and_multiply() {
         let mut src = Limbs(0x306);
-        // Moduli at the edges of the paths of `PowLane::new` and of the 52-bit lanes of
-        // the IFMA version, and exponents of every length.
+        // Moduli at the edges of the paths of `PowLane::new` and near `2^52`, and exponents
+        // of every length.
         let fixed = [
             3u64,
             5,

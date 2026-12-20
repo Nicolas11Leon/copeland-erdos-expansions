@@ -1759,9 +1759,9 @@ mod tests {
     }
 
     /// The batch path against the oracle: moduli on both sides of `POW_SMALL_END` and of
-    /// `2^52`, where the IFMA lanes end; powers of 2 times odd parts from 1 to `2^52 - 1`,
-    /// whose Montgomery modulus may be 3; moduli up to `u64::MAX`; over batches of a few
-    /// chunks, and bases below, at and above the moduli.
+    /// `2^52`; powers of 2 times odd parts from 1 to `2^52 - 1`, whose Montgomery modulus
+    /// may be 3; moduli up to `u64::MAX`; over batches of a few chunks, and bases below, at
+    /// and above the moduli.
     #[test]
     fn batches_match_the_oracle_on_every_path() {
         let mut ns: Vec<u64> = Vec::new();

@@ -33,9 +33,10 @@
 //! The block uses the 16 `ymm` registers and ends with `vzeroupper` when the crate is
 //! built without the target feature `avx` (the macro `vzeroupper!`). The dispatch puts this
 //! version in the tables of the levels `avx2` and up, which the CPU has only with AVX2 and
-//! FMA; the level `avx512` takes the IFMA version instead. A group of 32 lanes with a
-//! modulus of `2^50` or more, or a residue of the base `b` with `b n >= 2^51`, and the last
-//! lanes, take the scalar version.
+//! FMA, `avx512` included: on the CPUs with IFMA timed for #350, the IFMA version of 4.0
+//! took 2.2 to 4.6 times as long, and was removed. A group of 32 lanes with a modulus of
+//! `2^50` or more, or a residue of the base `b` with `b n >= 2^51`, and the last lanes,
+//! take the scalar version.
 
 use crate::scalar;
 use core::arch::asm;

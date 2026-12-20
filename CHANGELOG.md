@@ -41,6 +41,13 @@
     - base 10 from `n = 2^47`, where every group takes the scalar version: 0.996 to 0.997 of the scalar speed. That is below the noise threshold (1 %), and only for positions beyond practical lengths.
   - New example `powmod_bench` of `ceexp_asm`: it times `powmod_batch` at each level that the CPU has against the scalar version, in alternation.
   - The edge test of `tests/parity.rs` also covers the bound `2^50 / b` of the NEON version.
+- **Modular powers on AVX-512 IFMA, timed (#350):**
+  - The AVX-512 IFMA version of `powmod_batch` (`x86_64-ifma`, #306) is removed. On processors with IFMA, level `avx512` takes the version with AVX2 and FMA, as level `avx2` does; `mul_basecase` keeps its IFMA version.
+  - That version had run only under Intel SDE, which gives no times. Five of eight jobs on GitHub's `ubuntu-latest` runners got a processor with IFMA (Xeon 6975P-C, Xeon Platinum 8573C twice, EPYC 9V45 and EPYC 9V74). On each, `powmod_bench` timed both versions on the lanes of `power_residue_batch`, best of 11 rounds in alternation, run twice (`benchmarks/results/powmod_ifma_x86_64.md`):
+    - the IFMA version took 2.22 to 4.61 times as long as the FMA version, at every position from `2^20` to `2^48`;
+    - 2.22 to 3.15 times as long for the base 2, 3.36 to 4.61 for the base 10;
+    - the scalar version against itself gave 0.980 to 1.011.
+  - Two tests of `tests/parity.rs` aimed at its groups of eight below `2^52` go with it, `powmod_batch_agrees_below_2_52` and `powmod_batch_agrees_at_the_edges`; the tests of the FMA and NEON versions stay.
 
 ### Zero-copy Python boundary (E2: #351)
 - **Primes as a buffer (#352):**

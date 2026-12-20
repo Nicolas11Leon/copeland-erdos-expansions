@@ -490,9 +490,10 @@ const fn table(level: Level) -> Kernels {
             k.powmod_batch = slot(powmod_fma::powmod_batch_fma, "x86_64-fma");
         }
         if level as u8 >= Level::Avx512 as u8 {
-            use crate::arch::x86_64::{ifma, powmod};
+            // `powmod_batch` keeps the FMA version: the IFMA version of 4.0 took 2.2 to 4.6
+            // times as long on the CPUs with IFMA timed for #350.
+            use crate::arch::x86_64::ifma;
             k.mul_basecase = slot(ifma::mul_basecase_ifma, "x86_64-ifma");
-            k.powmod_batch = slot(powmod::powmod_batch_ifma, "x86_64-ifma");
         }
         use crate::arch::x86_64::{division as d, shifts as s};
         if level as u8 >= Level::Baseline as u8 {
@@ -976,8 +977,8 @@ mod tests {
                         }
                     }
                     // `n` powers of `k`, or of 2, by the exponents `b`, modulo odd numbers made
-                    // from `a`: all below `2^52`, the lanes of IFMA, in one round of two, and
-                    // below `2^50` with the base 2, the lanes of FMA, in one of four.
+                    // from `a`: all below `2^52` in one round of two, and below `2^50` with the
+                    // base 2, the lanes of FMA, in one of four.
                     // Miri, which interprets each product, takes the short batches only.
                     if !cfg!(miri) || n <= 4 {
                         let shift = match k & 3 {
