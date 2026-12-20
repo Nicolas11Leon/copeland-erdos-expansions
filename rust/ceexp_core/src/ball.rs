@@ -915,12 +915,9 @@ impl Ball {
         } else {
             min_bits
         };
-        let shift = i128::from(self.exp) + i128::from(bits);
-        let scaled = if shift >= 0 {
-            self.mid.checked_shl(shift as u64)?
-        } else {
-            self.mid.shr_floor((-shift) as u64)
-        };
+        let shift = u64::try_from(i128::from(self.exp) + i128::from(bits))
+            .map_err(|_| KernelError::TooLarge)?;
+        let scaled = self.mid.checked_shl(shift)?;
         BinInterval::with_bits(scaled.clone(), scaled, i128::from(bits))
     }
 
@@ -1481,8 +1478,8 @@ mod tests {
             assert!(matches!(b.ln(prec), Err(KernelError::InvalidArgument(_))));
         }
 
-        // 2. `Ball::exp` on both sides of the `rad = 1/2` branch boundary:
-        //    fast path (`rad < 1/2`, exp = -1) vs exact full-interval fallback (`rad == 1/2`, exp = 0).
+        // 2. `Ball::exp` on both sides of the `rad = 1/2` branch boundary plus wide radius `r = 3/2`:
+        //    kills E2 (raising the fast-path cutoff to r < 2, where e^r - 1 > 2r fails at r = 3/2).
         let below_half = Ball {
             mid: Int::ONE,
             exp: 0,
@@ -1496,7 +1493,12 @@ mod tests {
             exp: 0,
             rad: Mag::two_pow(-1).unwrap(),
         };
-        for b in [&below_half, &exact_half] {
+        let wide_three_halves = Ball {
+            mid: Int::ONE,
+            exp: 0,
+            rad: Mag::from_int_abs_ceil(&Int::from(3u64), -1).unwrap(),
+        };
+        for b in [&below_half, &exact_half, &wide_three_halves] {
             let iv = b.to_exact_interval().unwrap();
             let lo_pt = Ball::from_rational(iv.lo(), prec).unwrap();
             let hi_pt = Ball::from_rational(iv.hi(), prec).unwrap();
@@ -1505,6 +1507,15 @@ mod tests {
             let e_hi = hi_pt.exp(prec).unwrap().to_exact_interval().unwrap();
             assert!(img.lo() <= e_lo.lo() && img.hi() >= e_hi.hi());
         }
+
+        // 2b. `midpoint_bin_interval` must never truncate high-precision midpoints (kills E4):
+        //     mid = 2^1000 + 1, exp = -1000, min_bits = 64 must return exact [1 + 2^-1000, 1 + 2^-1000].
+        let fine_mid = Int::ONE.checked_shl(1000).unwrap() + Int::ONE;
+        let fine_ball = Ball::from_dyadic(fine_mid.clone(), -1000);
+        let fine_iv = fine_ball.midpoint_bin_interval(64).unwrap();
+        assert_eq!(fine_iv.bits(), 1000);
+        assert_eq!(fine_iv.lo(), &fine_mid);
+        assert_eq!(fine_iv.hi(), &fine_mid);
 
         // 3. Negative arguments & parity identities for exp, atan, sin, cos.
         let neg_x = Ball {
