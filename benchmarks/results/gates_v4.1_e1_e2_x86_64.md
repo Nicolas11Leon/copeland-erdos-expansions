@@ -5,9 +5,9 @@ The phase gates of the first two epics of `v4.1.0` (`docs/plans/BACKLOG_V4_1.md`
 - E1 (#347): B1.1 (#348, PR #375), B1.2 (#349, PR #378) and parts (a) and (b) of B1.3 (#350, PRs #379 and #380);
 - E2 (#351): B2.1 (#352, PR #382) and B2.2 (#353, PR #384).
 
-Two pieces are still open, and neither changes what is measured here:
+Two pieces were still open at that commit, and neither changes what is measured here. Both have been merged since:
 
-- **Part (c) of B1.3**, the time of `powmod_batch` with AVX-512 IFMA, needs a CPU with IFMA, which this machine lacks.
+- **Part (c) of B1.3**, the time of `powmod_batch` with AVX-512 IFMA, needs a CPU with IFMA, which this machine lacks. It was timed on GitHub runners with IFMA (PR #397, `benchmarks/results/powmod_ifma_x86_64.md`).
 - **B2.3** (#354): its first part (PR #385) adds a benchmark, its report and a test, with no change to the library.
 
 ## Verdict
@@ -26,7 +26,7 @@ Two pieces are still open, and neither changes what is measured here:
 Both gates are met. The backlog also forbids any PR to be slower than 4.0.0, or to take a higher peak, at any measured size (rule 3, protocol A5.2). Three points outside the conditions of the gates were above the threshold of 1 % in more than one run:
 
 1. **`copeland_erdos_digits(2_000_000)` with `ceexp-core`**, 6 % slower (5.2 ms → 5.5 ms) in four runs. B2.2 (#353) gave the private `push_decimal_ascii` a second caller, `push_decimal_i64`, and the compiler stopped inlining it into the loop over the primes (§4.4). With `#[inline(always)]` on that function, `qa` takes the time of 4.0.0 again (0.989, A/A 1.004). **Fixed** by PR #399, which makes that change: on its own build, 0.985 (A/A 0.997).
-2. **`Int` squaring at `10^6` digits** in `telemetry.rs`, 9.4 % slower (A/A 0.987) in the quieter run of G-E1, and 7.3 % in the run before it. The two builds run the same instructions for it, placed at other offsets modulo 64 (§2.3). Two later runs, as noisy as the effect, neither reproduced it beyond their noise nor told the placement from the code: open. `isqrt` at `10^6`, which squares inside its square root, was above 1.01 in three runs of four (§2.2).
+2. **`Int` squaring at `10^6` digits** in `telemetry.rs`, 9.4 % slower (A/A 0.987) in the quieter run of G-E1, and 7.3 % in the run before it. The two builds run the same instructions for it, placed at other offsets modulo 64 (§2.3). Two later runs, as noisy as the effect, neither reproduced it beyond their noise nor told the placement from the code. **Closed** by a run at rest (§2.3): there `qa` takes 0.936 of the time of 4.0.0 (A/A 1.025), and `isqrt` at `10^6`, which squares inside its square root, takes 0.990 (A/A 1.001). Two other points of that run are just above 1.01, not confirmed (§2.2).
 3. **Peak of `radical_embedding` with `ceexp-core` alone**: +0.24 MiB on 22.4 MiB (1.1 %), in three runs, with no growth when gmpy2 is also loaded (§4.5). It is anonymous memory, released before the call returns; its cause is not established.
 
 The other cells above the threshold were not confirmed by the repetition, or were held by the allocator rather than by live memory (§4.2, §4.5).
@@ -109,8 +109,21 @@ Four points are above 1.01:
 - **Two later runs** with `--only int` (§2.3):
   - 7 rounds on 8 threads, with the A/A between 0.861 and 1.159: `sqr` at `10^6` 1.005 (A/A 0.904), `isqrt` at `10^6` 0.990 (A/A 1.007), `sqr` at `10^5` 0.902 (A/A 0.861);
   - 5 rounds on one thread, with the A/A between 0.956 and 1.065: `sqr` at `10^6` 1.052 (A/A 1.065), `isqrt` at `10^6` 1.016 (A/A 1.005), `sqr` at `10^5` 0.986 (A/A 1.014).
+- **A run at rest** with `--only int` (§2.3), 11 rounds on 8 threads, with the A/A between 0.970 and 1.025: `sqr` at `10^6` 0.936 (A/A 1.025), `isqrt` at `10^6` 0.990 (A/A 1.001), `sqr` at `10^5` 0.994 (A/A 1.007), `isqrt` at `10^5` 1.015 (A/A 1.005).
 
-`isqrt` at `10^6` was thus above 1.01 in three runs of four (1.015, 1.041, 0.990 and 1.016). It squares inside its square root (`mul::sqr` at `rust/ceexp_core/src/bigint/root.rs:253`), so it shares the open question of §2.3.
+The ratio qa / 4.0.0 at these points, in the five runs in order:
+
+| point | earlier run | G-E1 | 8 threads (§2.3) | one thread (§2.3) | at rest (§2.3) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `sqr` at `10^6` | 1.073 | 1.094 | 1.005 | 1.052 | 0.936 |
+| `isqrt` at `10^6` | 1.041 | 1.015 | 0.990 | 1.016 | 0.990 |
+| `sqr` at `10^5` | 1.113 | 1.022 | 0.902 | 0.986 | 0.994 |
+| `isqrt` at `10^5` | 0.960 | 1.022 | 0.999 | 1.001 | 1.015 |
+| `mul` at `10^6` | 0.882 | 0.919 | 0.983 | 1.011 | 1.012 |
+| A/A over the points of the run | 0.907–1.121 | 0.924–1.039 | 0.861–1.159 | 0.956–1.065 | 0.970–1.025 |
+
+- **`isqrt` at `10^6`** squares inside its square root (`mul::sqr` at `rust/ceexp_core/src/bigint/root.rs:253`). It was above 1.01 in three runs of five. At rest it is not slower, and neither is the squaring (§2.3).
+- **`isqrt` at `10^5` and `mul` at `10^6`** were each above 1.01 in two runs of five, by at most 2.2 % and 1.2 %, and below it in the other three. At rest they give 1.015 (A/A 1.005) and 1.012 (A/A 0.990). Neither is confirmed: a second run at rest would settle them.
 
 ### 2.3 Squaring at `10^6` digits: the placement of the code
 
@@ -151,9 +164,18 @@ With one thread, 4.0.0 takes 9.9 ms at that point instead of 5.0 ms: the pool of
 
 In both, the A/A control at that point (0.904 and 1.065) is as wide as the effect sought. Over the 32 points it spread from 0.861 to 1.159 and from 0.956 to 1.065: the machine was more loaded than during G-E1, when the same point took 3.8 ms on 8 threads. Neither run reproduced the 9.4 % beyond its noise, and neither tells the placement from the code.
 
-**Status: open.** Two runs put `qa` behind: the quiet run of G-E1 (9.4 %, A/A 0.987) and the loaded run before it (7.3 %, A/A 1.048). The two runs after them, as noisy as the effect, did not reproduce it beyond their noise. The instructions of the squaring are the same; those of the rest of `isqrt` (§2.2) were not compared.
+**At rest.** The four builds ran again on 2026-12-20 from 12:46 to 13:03, with Antigravity closed: it had been running during the runs before. The run used `ab_telemetry.py --only int`, 11 rounds, seed 20261221, and the pool of 8 threads. The A/A control spread from 0.970 to 1.025 over the 32 points, narrower than in any run before it, and every fingerprint was identical.
 
-A run of the four builds on a machine with nothing else running would settle it. Until then, the point cannot be charged to a change of the code.
+| point | 4.0.0 (ms) | A/A | qa / 4.0.0 | 4.0.0-a64 / 4.0.0 | qa-a64 / 4.0.0 | qa-a64 / 4.0.0-a64 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sqr` at `10^6` | 3.974 | 1.025 | 0.936 | 1.003 | 0.936 | 0.933 |
+| `isqrt` at `10^6` | 45.23 | 1.001 | 0.990 | 1.005 | 1.003 | 0.998 |
+
+At rest, `qa` is not slower at either point, and aligning the functions moves neither build beyond the noise.
+
+The times themselves move from one run to the next by more than the A/A control of each run shows. At `sqr` at `10^6`, 4.0.0 took 3.807 ms in G-E1 and 3.974 ms at rest, and `qa` took 4.164 and 3.720 ms.
+
+**Status: closed.** Two runs put `qa` behind: the quiet run of G-E1 (9.4 %, A/A 0.987) and the loaded run before it (7.3 %, A/A 1.048). The two runs after them, as noisy as the effect, did not reproduce it beyond their noise, and the run at rest puts `qa` 6.4 % ahead. The instructions of the squaring are the same in both builds, so the point is not charged to a change of the code.
 
 ## 3. G-E1: memory
 
@@ -393,6 +415,14 @@ RUSTFLAGS="-C llvm-args=-align-all-functions=6" cargo build --locked \
 python3 benchmarks/ab_telemetry.py --build 4.0.0=/path/telemetry-4.0.0 --build qa=/path/telemetry-qa \
     --build 4.0.0-a64=/path/telemetry-4.0.0-a64 --build qa-a64=/path/telemetry-qa-a64 \
     --rounds 7 --seed 20261220 --out /tmp/align -- --only int
+```
+
+The run at rest takes the same four builds, with 11 rounds and another seed:
+
+```bash
+python3 benchmarks/ab_telemetry.py --build 4.0.0=/path/telemetry-4.0.0 --build qa=/path/telemetry-qa \
+    --build 4.0.0-a64=/path/telemetry-4.0.0-a64 --build qa-a64=/path/telemetry-qa-a64 \
+    --rounds 11 --seed 20261221 --out /tmp/rest -- --only int
 ```
 
 **G-E2.** `bench_release.py`, about 6 minutes, then its reading under A5.2 and the repetition with an A/A control, about 13 minutes. Without `--baseline-src`, `bench_release.py` extracts `src/ceexp` of the tag itself.
