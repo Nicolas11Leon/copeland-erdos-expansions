@@ -1,4 +1,4 @@
-"""Boundary telemetry for `Int <-> PyLong` conversion under `abi3-py311` (B2.3 part 1, #354).
+"""Boundary telemetry for `Int <-> PyLong` conversion under `abi3-py311` (B2.3, #354).
 
 Measures under paired alternated A/A controls (A5.2):
 1. Multi-word `int.from_bytes` / `int.to_bytes` boundary cost in `pi_interval` (100k..2M digits),
@@ -6,16 +6,28 @@ Measures under paired alternated A/A controls (A5.2):
    at 100k and 1M decimal digits, and `certify_rec_cf` (100k..1M digits).
 2. The irreducible CPython `abi3-py311` `list[int]` boxing floor (`array('q').tolist()`, calling
    `PyList_New` + `PyLong_FromLongLong`) for the `i64` partial-quotient output of `certify_rec_cf`.
+3. With ``--probe-pyo3-output``, builds an isolated temporary instrumented copy of `ceexp_py`
+   (reusing `rust/target`, without modifying repository files or the native contract) to measure
+   in-process `(extract_ns, kernel_ns, output_ns)` for `certify_rec_cf` with bit-for-bit output
+   verification and alternated A/A controls.
 """
 
 from __future__ import annotations
 
+import argparse
 import array
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+import importlib.util
+import os
+from pathlib import Path
 import platform
+import shutil
+import statistics
+import subprocess
 import sys
+import tempfile
 import time
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import ceexp
 from ceexp import _backend
@@ -91,7 +103,202 @@ def _best_alternated(
     return best_a, best_b, ratio, last_a
 
 
-def main() -> None:
+_PROBE_RUST_FN = r"""
+#[pyfunction]
+#[pyo3(signature = (lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, /))]
+fn _probe_certify_rec_cf_split<'py>(
+    py: Python<'py>,
+    lo_n: &Bound<'py, PyAny>,
+    lo_d: &Bound<'py, PyAny>,
+    hi_n: &Bound<'py, PyAny>,
+    hi_d: &Bound<'py, PyAny>,
+    max_terms: Option<usize>,
+    base_bits: Option<u64>,
+) -> PyResult<(Bound<'py, PyAny>, u64, u64, u64)> {
+    let t0 = std::time::Instant::now();
+    let lo_n: BigInt = lo_n.extract()?;
+    let lo_d: BigInt = lo_d.extract()?;
+    let hi_n: BigInt = hi_n.extract()?;
+    let hi_d: BigInt = hi_d.extract()?;
+    let extract_ns = t0.elapsed().as_nanos() as u64;
+
+    let t1 = std::time::Instant::now();
+    let raw = py
+        .detach(|| expansions::certify_rec_cf(&lo_n.0, &lo_d.0, &hi_n.0, &hi_d.0, max_terms, base_bits))
+        .map_err(to_py_err)?;
+    let kernel_ns = t1.elapsed().as_nanos() as u64;
+
+    let t2 = std::time::Instant::now();
+    let py_list = terms_list(raw).into_pyobject(py)?.into_any();
+    let output_ns = t2.elapsed().as_nanos() as u64;
+    Ok((py_list, extract_ns, kernel_ns, output_ns))
+}
+"""
+
+
+def _build_and_load_pyo3_probe(repo_root: Path) -> tuple[Any, tempfile.TemporaryDirectory[str]]:
+    """Build an isolated instrumented `ceexp_py` probe reusing `rust/target`."""
+    rust_dir = repo_root / "rust"
+    src_lib = (rust_dir / "ceexp_py" / "src" / "lib.rs").read_text(encoding="utf-8")
+    anchor = "m.add_function(wrap_pyfunction!(certify_rec_cf, m)?)?;"
+    if anchor not in src_lib:
+        raise RuntimeError("certify_rec_cf registration anchor not found in rust/ceexp_py/src/lib.rs")
+    patched_lib = src_lib.replace(
+        anchor,
+        anchor + "\n    m.add_function(wrap_pyfunction!(_probe_certify_rec_cf_split, m)?)?;",
+        1,
+    ) + "\n" + _PROBE_RUST_FN
+
+    td = tempfile.TemporaryDirectory(prefix="ceexp_pyo3_probe_")
+    probe_dir = Path(td.name)
+    (probe_dir / "src").mkdir()
+    (probe_dir / "src" / "lib.rs").write_text(patched_lib, encoding="utf-8")
+
+    # Resolve workspace metadata into a standalone Cargo.toml pointing at the repo's crates.
+    root_toml = (rust_dir / "Cargo.toml").read_text(encoding="utf-8")
+    core_path = (rust_dir / "ceexp_core").resolve().as_posix()
+    pkg_toml = (
+        "[package]\n"
+        'name = "ceexp_py_probe"\n'
+        'version = "4.0.0"\n'
+        'edition = "2021"\n'
+        'rust-version = "1.85"\n'
+        "publish = false\n\n"
+        "[lib]\n"
+        'name = "_native_probe"\n'
+        'crate-type = ["cdylib"]\n\n'
+        "[features]\n"
+        'default = ["parallel", "asm"]\n'
+        'parallel = ["ceexp_core/parallel"]\n'
+        'asm = ["ceexp_core/asm"]\n\n'
+        "[dependencies]\n"
+        f'ceexp_core = {{ path = "{core_path}", default-features = false }}\n'
+        'pyo3 = { version = "0.30.1", features = ["abi3-py311"] }\n'
+    )
+    if 'edition = "2024"' in root_toml:
+        pkg_toml = pkg_toml.replace('edition = "2021"', 'edition = "2024"')
+    (probe_dir / "Cargo.toml").write_text(pkg_toml, encoding="utf-8")
+    shutil.copy2(rust_dir / "Cargo.lock", probe_dir / "Cargo.lock")
+
+    env = os.environ.copy()
+    target_dir = Path(env.get("CARGO_TARGET_DIR", str(rust_dir / "target"))).resolve()
+    env["CARGO_TARGET_DIR"] = str(target_dir)
+    subprocess.run(
+        [
+            "cargo",
+            "build",
+            "--offline",
+            "--release",
+            "--manifest-path",
+            str(probe_dir / "Cargo.toml"),
+            "--features",
+            "pyo3/extension-module",
+        ],
+        env=env,
+        check=True,
+    )
+    so_src = target_dir / "release" / "lib_native_probe.so"
+    if not so_src.exists():
+        raise RuntimeError(f"Expected built probe library at {so_src}")
+    so_dst = probe_dir / "_native.abi3.so"
+    shutil.copy2(so_src, so_dst)
+    spec = importlib.util.spec_from_file_location("_native", so_dst)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load probe extension from {so_dst}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod, td
+
+
+def _run_pyo3_output_probe(nat: Any, series: int = 2, rounds: int = 13) -> None:
+    """Measure exact in-process `(extract, kernel, output)` split for `certify_rec_cf`."""
+    repo_root = Path(__file__).resolve().parents[1]
+    probe_mod, td = _build_and_load_pyo3_probe(repo_root)
+    try:
+        print("## 4. Direct PyO3 instrumentation (`certify_rec_cf` extract / kernel / output split)")
+        print(
+            "| Precision | Series | Terms | Extract med (ms) | Kernel med (ms) | Output med (ms) | "
+            "Output share | Boundary share (extract+output) | A/A |"
+        )
+        print("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for label, bits in [("100k digits", 332_193), ("1M digits", 3_321_928)]:
+            lo, hi, b = nat.pi_interval(bits)
+            denom = 1 << b
+            ref_terms = nat.certify_rec_cf(lo, denom, hi, denom, 10_000_000, 1024)
+            p_terms, _, _, _ = probe_mod._probe_certify_rec_cf_split(
+                lo, denom, hi, denom, 10_000_000, 1024
+            )
+            if p_terms != ref_terms:
+                raise RuntimeError(f"Probe output mismatch at {label}!")
+
+            for s_idx in range(1, series + 1):
+                ext_ms: list[float] = []
+                ker_ms: list[float] = []
+                out_ms: list[float] = []
+                tot_shares_out: list[float] = []
+                tot_shares_bnd: list[float] = []
+                best_a = float("inf")
+                best_b = float("inf")
+                for r in range(rounds):
+                    if r % 2 == 0:
+                        t0 = time.perf_counter()
+                        res_p = probe_mod._probe_certify_rec_cf_split(
+                            lo, denom, hi, denom, 10_000_000, 1024
+                        )
+                        dt_a = (time.perf_counter() - t0) * 1e3
+                        t1 = time.perf_counter()
+                        res_r = nat.certify_rec_cf(lo, denom, hi, denom, 10_000_000, 1024)
+                        dt_b = (time.perf_counter() - t1) * 1e3
+                    else:
+                        t1 = time.perf_counter()
+                        res_r = nat.certify_rec_cf(lo, denom, hi, denom, 10_000_000, 1024)
+                        dt_b = (time.perf_counter() - t1) * 1e3
+                        t0 = time.perf_counter()
+                        res_p = probe_mod._probe_certify_rec_cf_split(
+                            lo, denom, hi, denom, 10_000_000, 1024
+                        )
+                        dt_a = (time.perf_counter() - t0) * 1e3
+                    if len(res_p[0]) != len(res_r):
+                        raise RuntimeError("Length mismatch during alternated probe")
+                    if dt_a < best_a:
+                        best_a = dt_a
+                    if dt_b < best_b:
+                        best_b = dt_b
+                    e_ms = res_p[1] / 1e6
+                    k_ms = res_p[2] / 1e6
+                    o_ms = res_p[3] / 1e6
+                    total_i = e_ms + k_ms + o_ms
+                    ext_ms.append(e_ms)
+                    ker_ms.append(k_ms)
+                    out_ms.append(o_ms)
+                    tot_shares_out.append(_share_pct(o_ms, total_i))
+                    tot_shares_bnd.append(_share_pct(e_ms + o_ms, total_i))
+                aa = best_a / best_b if best_b > 0.0 else float("inf")
+                status = "valid" if 0.99 <= aa <= 1.01 else "noisy"
+                print(
+                    f"| {label} | {s_idx} | {len(ref_terms):,} | "
+                    f"{statistics.median(ext_ms):.3f} | {statistics.median(ker_ms):.2f} | "
+                    f"{statistics.median(out_ms):.3f} | {statistics.median(tot_shares_out):.3f} % | "
+                    f"{statistics.median(tot_shares_bnd):.3f} % | {aa:.4f} ({status}) |"
+                )
+    finally:
+        td.cleanup()
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Int <-> PyLong boundary crossing telemetry (B2.3, #354)")
+    parser.add_argument(
+        "--probe-pyo3-output",
+        action="store_true",
+        help="Also build an isolated temporary PyO3 probe to measure extract/kernel/output split.",
+    )
+    parser.add_argument(
+        "--probe-only",
+        action="store_true",
+        help="Run only the isolated temporary PyO3 extract/kernel/output probe.",
+    )
+    args = parser.parse_args(argv)
+
     nat = _backend._NATIVE
     if nat is None:
         raise RuntimeError("Native Rust backend (ceexp_core) is not installed.")
@@ -99,6 +306,10 @@ def main() -> None:
     print(f"Python: {sys.version.split()[0]} ({platform.machine()}, {platform.system()})")
     print(f"ceexp: {ceexp.__version__} | backend: {_backend.current_backend()}")
     print()
+
+    if args.probe_only:
+        _run_pyo3_output_probe(nat)
+        return
 
     print("## 1. `pi_interval` (Chudnovsky, output `BigInt` x 2 via `int.from_bytes`)")
     print("| Precision | Bits | Total (ms) | A/A | `from_bytes` x2 (ms) | Multi-word share |")
@@ -196,6 +407,9 @@ def main() -> None:
             f"| {label} | {len(terms):,} | {non_i64} | {tot_ms:.2f} | {aa:.4f} | "
             f"{tb_ms:.3f} | {_share_pct(tb_ms, tot_ms):.3f} % | {box_str} | {box_share} |"
         )
+    if args.probe_pyo3_output:
+        print()
+        _run_pyo3_output_probe(nat)
 
 
 if __name__ == "__main__":

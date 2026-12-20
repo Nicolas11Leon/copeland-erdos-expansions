@@ -85,6 +85,14 @@ class TestBenchPylongCrossing(unittest.TestCase):
         with self.assertRaises(ValueError):
             bpc._share_pct(1.0, -5.0)
 
+    def test_pyo3_probe_anchor_matches_rust_bridge(self) -> None:
+        rust_lib = Path(__file__).resolve().parents[1] / "rust" / "ceexp_py" / "src" / "lib.rs"
+        if not rust_lib.exists():
+            self.skipTest("rust/ceexp_py/src/lib.rs is not packaged in sdist")
+        src = rust_lib.read_text(encoding="utf-8")
+        self.assertIn("m.add_function(wrap_pyfunction!(certify_rec_cf, m)?)?;", src)
+        self.assertIn("_probe_certify_rec_cf_split", bpc._PROBE_RUST_FN)
+
 
 if __name__ == "__main__":
     unittest.main()
