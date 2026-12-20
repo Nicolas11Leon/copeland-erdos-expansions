@@ -59,6 +59,9 @@
     - at `10^5` digits: 2.05 ms against 12.89 ms (6.28× faster);
     - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
   - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
+- **`Int <-> PyLong` boundary evaluation (#354):**
+  - Measured the multi-word `Int <-> PyLong` crossing (`BigInt::extract` and `BigInt::into_pyobject`) under `abi3-py311` across `pi_interval` (100k–2M digits: 0.10 %–0.18 %), `zeta_interval(3)` (1k–5k digits end-to-end: 0.0005 %–0.011 %; isolated 4-integer endpoints at 1M digits: 1.32 ms), and `certify_rec_cf` inputs (0.156 ms / 0.38 % at 100k digits, 1.403 ms / 0.20 % at 1M digits via direct PyO3 instrumentation in `benchmarks/bench_pylong_crossing.py --probe-only`, valid A/A controls).
+  - Because multi-word `Int <-> PyLong` conversion stays well below 1 % on every workload and `_PyLong_AsByteArray` / `_PyLong_FromByteArray` are outside `abi3-py311`, `rust/ceexp_py/src/lib.rs` keeps its stable `abi3-py311` conversion path unchanged (`benchmarks/results/evaluation_pylong_crossing_x86_64.md`, `benchmarks/bench_pylong_crossing.py`).
 
 ### Binary certificate container (E3: #355)
 - **Hybrid binary entropic `.ceexp` v3 container (#356, [ADR-0014](docs/adrs/0014-contenedor-binario-entropico-ceexp-v3.md)):**
