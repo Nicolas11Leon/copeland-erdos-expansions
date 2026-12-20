@@ -978,6 +978,29 @@ _INTERVAL_ENDPOINTS = 0x04
 _INTERVAL_FLAGS = _INTERVAL_DIGITS | _INTERVAL_BASE_DIGITS | _INTERVAL_ENDPOINTS
 
 _CANONICAL_INT_RE = re.compile(r"\A-?(?:0|[1-9][0-9]*)\Z")
+
+
+def _is_canonical_int_str(value: Any) -> bool:
+    """Whether ``value`` is the decimal string ``str(n)`` of some integer ``n``."""
+    return isinstance(value, str) and _CANONICAL_INT_RE.fullmatch(value) is not None and value != "-0"
+
+
+def _object_without_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """JSON object hook of the ``.ceexp`` v3 header: a key may appear only once.
+
+    ``json.loads`` keeps the last of two equal keys and other parsers may keep the first,
+    so a header with a duplicate key could mean two things.
+    """
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        seen: set[str] = set()
+        for key, _ in pairs:
+            if key in seen:
+                raise ValueError(f"duplicate key in .ceexp v3 header: {key!r}")
+            seen.add(key)
+    return obj
+
+
 # ASCII decimal digits to their values and back, for base-10 digit tuples.
 _DIGIT_CHARS = bytes.maketrans(bytes(range(10)), b"0123456789")
 _DIGIT_VALUES = bytes.maketrans(b"0123456789", bytes(range(10)))
@@ -1119,7 +1142,7 @@ def _canonical_base_endpoints(base_digits: Sequence[int], base: int) -> tuple[st
 
 def _encode_endpoint(value: str, field: str) -> bytes:
     """Sign byte, digit count and decimal digit run of the canonical integer string ``value``."""
-    if not isinstance(value, str) or _CANONICAL_INT_RE.fullmatch(value) is None or value == "-0":
+    if not _is_canonical_int_str(value):
         raise ValueError(
             f"{field} must be a canonical decimal integer string to be written to .ceexp v3, "
             f"got {str(value)[:32]!r}"
@@ -1373,7 +1396,14 @@ def _parse_ceexp_envelope(payload: bytes | bytearray | memoryview) -> _CeexpEnve
     if _envelope_sha256(mv[:digest_start]) != bytes(mv[digest_start:section_start]):
         raise ValueError(".ceexp v3 envelope SHA-256 mismatch")
     header_raw = bytes(mv[12:header_end]).decode("utf-8")
-    header = json.loads(header_raw, parse_constant=_reject_json_constant)
+    try:
+        header = json.loads(
+            header_raw,
+            parse_constant=_reject_json_constant,
+            object_pairs_hook=_object_without_duplicate_keys,
+        )
+    except RecursionError as exc:  # nested deeper than the parser goes: never a header
+        raise ValueError(".ceexp v3 header JSON nested too deeply") from exc
     if not isinstance(header, dict):
         raise ValueError(".ceexp v3 header must be a JSON object")
     sv = header.get("schema_version")
@@ -1471,8 +1501,10 @@ def _validate_checkpoints_structure(
         min_term = b.get("min_term")
         max_term = b.get("max_term")
         sha256 = _require_sha256_hex(b.get("sha256"), "sha256")
-        if not isinstance(min_term, str) or not isinstance(max_term, str):
-            raise ValueError(".ceexp v3 checkpoint min_term/max_term must be strings")
+        if not _is_canonical_int_str(min_term) or not _is_canonical_int_str(max_term):
+            raise ValueError(
+                ".ceexp v3 checkpoint min_term/max_term must be canonical decimal integer strings"
+            )
         if structure_error is None:
             is_last = idx == n_blocks - 1
             if (not is_last and count != block_size) or (
