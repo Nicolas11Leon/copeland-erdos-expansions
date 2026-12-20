@@ -14,9 +14,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "benchmarks"))
+BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
+BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py")
+if not all((BENCH_DIR / name).exists() for name in BENCH_SCRIPTS):
+    raise unittest.SkipTest("benchmarks/ab_*.py and benchmarks/api_compat.py are not packaged in sdist")
+if str(BENCH_DIR) not in sys.path:
+    sys.path.insert(0, str(BENCH_DIR))
 
 import ab_release  # noqa: E402
 import ab_telemetry  # noqa: E402
