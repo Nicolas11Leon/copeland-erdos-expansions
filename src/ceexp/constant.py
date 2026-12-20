@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import sys
 import warnings
+from array import array
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import accumulate, compress
@@ -128,6 +129,16 @@ def int_to_digits(n: int) -> str:
     return _int_to_digits_dc(n, {}, chunk, safe_bits)
 
 
+def _sieve_flags(limit: int) -> bytearray:
+    """The sieve of Eratosthenes up to ``limit >= 2``: a byte per integer, 1 at the primes."""
+    sieve = bytearray([1]) * (limit + 1)
+    sieve[0:2] = b"\x00\x00"
+    for i in range(2, int(limit**0.5) + 1):
+        if sieve[i]:
+            sieve[i * i :: i] = bytearray(len(range(i * i, limit + 1, i)))
+    return sieve
+
+
 def primes_up_to(limit: int) -> list[int]:
     """All primes p <= limit (sieve of Eratosthenes)."""
     if limit < 2:
@@ -136,12 +147,27 @@ def primes_up_to(limit: int) -> list[int]:
     if native is not None and type(limit) is int and limit <= _NATIVE_MAX_SIZE:
         primes: list[int] = native.primes_up_to(limit)
         return primes
-    sieve = bytearray([1]) * (limit + 1)
-    sieve[0:2] = b"\x00\x00"
-    for i in range(2, int(limit**0.5) + 1):
-        if sieve[i]:
-            sieve[i * i :: i] = bytearray(len(range(i * i, limit + 1, i)))
+    sieve = _sieve_flags(limit)
     return [i for i, flag in enumerate(sieve) if flag]
+
+
+def primes_up_to_buffer(limit: int) -> memoryview:
+    """All primes p <= limit, as a read-only ``memoryview`` of format ``"Q"``.
+
+    The primes of :func:`primes_up_to`, in the same order, as unsigned 64-bit integers
+    in the native byte order: 8 bytes per prime, and no ``int`` object until one is
+    read. ``view.tolist() == primes_up_to(limit)``. With ``ceexp-core`` the view is over
+    the buffer that the Rust sieve fills, with no copy; ``numpy.frombuffer(view,
+    dtype=numpy.uint64)`` reads it with no copy either. Without it, the pure-Python sieve
+    fills an ``array("Q")`` without building a list.
+    """
+    if limit < 2:
+        return memoryview(array("Q")).toreadonly()
+    native = _backend.native()
+    if native is not None and type(limit) is int and limit <= _NATIVE_MAX_SIZE:
+        return memoryview(native.primes_up_to_bytes(limit)).cast("Q").toreadonly()
+    primes = array("Q", compress(range(limit + 1), _sieve_flags(limit)))
+    return memoryview(primes).toreadonly()
 
 
 def first_primes(count: int) -> list[int]:
