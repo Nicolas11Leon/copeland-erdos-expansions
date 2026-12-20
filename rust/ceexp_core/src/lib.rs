@@ -15,6 +15,7 @@ pub mod analyzers;
 pub mod ball;
 pub mod bigint;
 pub mod bin_interval;
+pub mod codec;
 pub mod constants;
 pub mod decimal;
 pub mod decimal_predict;
