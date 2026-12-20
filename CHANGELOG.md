@@ -60,6 +60,12 @@
     - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
   - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
 
+### Ball arithmetic (E4: #358)
+- **Outward-rounded `Ball` & `Mag` arithmetic engine in `ceexp_core` (#359, Part 1):**
+  - Added `ceexp_core::ball` (`#![forbid(unsafe_code)]`, zero external crates, zero `f64`, `wasm32`-clean) implementing 30-bit outward-rounded error bounds (`Mag`) and arbitrary-precision midpoint-radius balls (`Ball`: `add`, `sub`, `mul`, `sqr`, `div`, `sqrt`, `pow_u64`, `round`, `abs_lower_mag`, exact `BinInterval`/`ExactInterval`/`Rational` conversions).
+  - Verified exact rational containment across `Mag` rounding bounds, near-zero families $[2^{-j}, 2 + 2^{-j}]$, property tests (`rust/ceexp_core/tests/properties.rs`), and added `ball` to the CI `miri` test filter.
+  - Measured `~1.98×–2.14×` speedup over `BinInterval` for multiplication and division at 10k–1M bits with `8.8 %–36.3 %` peak heap savings (`rust/ceexp_core/examples/bench_ball_vs_bin_interval.rs`). Redefining/closing the 50 % peak-RAM target on temporary scratch buffers remains tracked for Phase 2 of #359.
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).

@@ -1026,10 +1026,11 @@ mod tests {
             state
         };
 
+        let iters: usize = if cfg!(miri) { 12 } else { 500 };
         let mut total_checks = 0usize;
         let mut div_checks = 0usize;
         let mut sqrt_checks = 0usize;
-        for _ in 0..500 {
+        for _ in 0..iters {
             let n1 = (next_u64() as i64) >> 20;
             let d1 = (next_u64() & 0xFFFFF) + 1;
             let n2 = (next_u64() as i64) >> 20;
@@ -1071,10 +1072,14 @@ mod tests {
                 total_checks += 1;
             }
         }
-        // Deterministic seed yields 500/500 non-zero divisions and ~250 positive sqrts (exact > 2700 checks).
-        assert_eq!(div_checks, 500);
-        assert!(sqrt_checks >= 200);
-        assert_eq!(total_checks, 2000 + div_checks + sqrt_checks);
+        // Deterministic seed yields all non-zero divisions and ~50% positive sqrts.
+        assert_eq!(div_checks, iters);
+        if !cfg!(miri) {
+            assert!(sqrt_checks >= 200);
+        } else {
+            assert!(sqrt_checks >= 1);
+        }
+        assert_eq!(total_checks, 4 * iters + div_checks + sqrt_checks);
     }
 
     #[test]
@@ -1152,12 +1157,18 @@ mod tests {
         //    plus strict width bound on sqrt(X_60) (upper bound < 2, down from > 10^9).
         let one = Ball::from_int(Int::ONE);
         let one_r = Rational::from_int(Int::ONE);
-        let precisions = [16u64, 96, 256];
-        let exponents = [
-            28u64, 29, 30, 48, 49, 60, 128, 129, 255, 288, 289, 512, 1024,
-        ];
-        for &prec in &precisions {
-            for &j in &exponents {
+        let precisions: &[u64] = if cfg!(miri) {
+            &[16, 96]
+        } else {
+            &[16, 96, 256]
+        };
+        let exponents: &[u64] = if cfg!(miri) {
+            &[28, 30, 60, 128]
+        } else {
+            &[28, 29, 30, 48, 49, 60, 128, 129, 255, 288, 289, 512, 1024]
+        };
+        for &prec in precisions {
+            for &j in exponents {
                 let xj = Ball {
                     mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
                     exp: -(j as i64),
@@ -1245,5 +1256,143 @@ mod tests {
             &inv_small_neg,
             &Rational::new(Int::from(-8i64), Int::from(3i64)).unwrap()
         ));
+    }
+
+    #[test]
+    fn mag_rounding_bounds_verified_against_exact_rationals() {
+        let zero_r = Rational::from_int(Int::ZERO);
+        let tighten_factor =
+            Rational::new(Int::from((1u64 << 28) + 1), Int::from(1u64 << 28)).unwrap();
+
+        // 1. Exact conversion from Int * 2^exp_shift: floor <= |x| * 2^e <= ceil, and tight within 2^-28.
+        let sample_ints = [
+            Int::ZERO,
+            Int::ONE,
+            Int::from(-1i64),
+            Int::from((1i64 << 29) - 1),
+            Int::from(1i64 << 29),
+            Int::from((1i64 << 30) - 1),
+            Int::from(1i64 << 30),
+            Int::from((1i64 << 30) + 1),
+            Int::from(i64::MAX),
+            Int::from(i64::MIN),
+            Int::ONE.checked_shl(100).unwrap() + Int::from(12345i64),
+            -(Int::ONE.checked_shl(100).unwrap() + Int::from(1i64)),
+        ];
+        let shifts: &[i64] = if cfg!(miri) {
+            &[-17, 0, 19]
+        } else {
+            &[-64, -17, -1, 0, 1, 19, 64]
+        };
+        for x in &sample_ints {
+            for &e in shifts {
+                let exact = if e >= 0 {
+                    Rational::from_int(x.abs().checked_shl(e as u64).unwrap())
+                } else {
+                    Rational::new(x.abs(), Int::ONE.checked_shl((-e) as u64).unwrap()).unwrap()
+                };
+                let up = Mag::from_int_abs_ceil(x, e).unwrap();
+                let lo = Mag::from_int_abs_floor(x, e).unwrap();
+                let up_r = up.to_rational().unwrap();
+                let lo_r = lo.to_rational().unwrap();
+                assert!(
+                    lo_r <= exact,
+                    "Mag::from_int_abs_floor exceeded exact value"
+                );
+                assert!(
+                    up_r >= exact,
+                    "Mag::from_int_abs_ceil fell below exact value"
+                );
+                if exact == zero_r {
+                    assert!(up.is_zero() && lo.is_zero());
+                } else {
+                    assert!(up_r <= exact.mul(&tighten_factor).unwrap());
+                }
+            }
+        }
+
+        // 2. Binary and unary Mag arithmetic checked against exact Rational results.
+        const MAG_MIN: u32 = 1 << 29;
+        const MAG_MAX: u32 = (1 << 30) - 1;
+        let mags = [
+            Mag::ZERO,
+            Mag {
+                mant: MAG_MIN,
+                exp: -100,
+            },
+            Mag {
+                mant: MAG_MAX,
+                exp: -31,
+            },
+            Mag {
+                mant: MAG_MIN,
+                exp: -1,
+            },
+            Mag {
+                mant: MAG_MIN + 1,
+                exp: 0,
+            },
+            Mag {
+                mant: MAG_MAX,
+                exp: 0,
+            },
+            Mag {
+                mant: (MAG_MIN + MAG_MAX) / 2,
+                exp: 1,
+            },
+            Mag {
+                mant: MAG_MAX,
+                exp: 30,
+            },
+            Mag {
+                mant: MAG_MIN + 7,
+                exp: 31,
+            },
+            Mag {
+                mant: MAG_MAX - 1,
+                exp: 100,
+            },
+        ];
+        for &a in &mags {
+            let ar = a.to_rational().unwrap();
+            let sq_hi = a.sqrt_ceil().unwrap().to_rational().unwrap();
+            let sq_lo = a.sqrt_lower().to_rational().unwrap();
+            assert!(sq_lo.mul(&sq_lo).unwrap() <= ar);
+            assert!(sq_hi.mul(&sq_hi).unwrap() >= ar);
+
+            for &b in &mags {
+                let br = b.to_rational().unwrap();
+                let sum = ar.add(&br).unwrap();
+                let add_hi = a.add_ceil(b).unwrap().to_rational().unwrap();
+                let add_lo = a.add_lower(b).to_rational().unwrap();
+                assert!(add_lo <= sum);
+                assert!(add_hi >= sum);
+
+                let sub_lo = a.sub_lower(b).to_rational().unwrap();
+                if ar >= br {
+                    assert!(sub_lo <= ar.sub(&br).unwrap());
+                } else {
+                    assert_eq!(sub_lo, zero_r);
+                }
+
+                let prod = ar.mul(&br).unwrap();
+                let mul_hi = a.mul_ceil(b).unwrap().to_rational().unwrap();
+                assert!(mul_hi >= prod);
+
+                if !b.is_zero() {
+                    let quot = ar.div(&br).unwrap();
+                    let div_hi = a.div_ceil(b).unwrap().to_rational().unwrap();
+                    let div_lo = a.div_lower(b).unwrap().to_rational().unwrap();
+                    assert!(div_lo <= quot);
+                    assert!(div_hi >= quot);
+                } else {
+                    assert!(matches!(a.div_ceil(b), Err(KernelError::DivisionByZero(_))));
+                    assert!(matches!(
+                        a.div_lower(b),
+                        Err(KernelError::DivisionByZero(_))
+                    ));
+                }
+            }
+        }
     }
 }
