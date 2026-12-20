@@ -795,13 +795,22 @@ def _decode_varlen_zigzag(body: bytes | memoryview, count: int) -> list[int]:
                         raise ValueError("truncated LEB128 length in varlen_zigzag payload")
                     b = body[pos]
                     pos += 1
+                    if shift > 0 and b == 0:
+                        raise ValueError("non-canonical LEB128 length in varlen_zigzag payload")
                     length |= (b & 0x7F) << shift
                     if (b & 0x80) == 0:
                         break
                     shift += 7
+                if length < 16:
+                    raise ValueError("non-canonical LEB128 length (< 16) in varlen_zigzag payload")
             if pos + length > nbytes:
                 raise ValueError("truncated integer payload in varlen_zigzag body")
-            z = int.from_bytes(body[pos : pos + length], "little")
+            chunk = body[pos : pos + length]
+            if chunk[-1] == 0:
+                raise ValueError("non-canonical leading zero byte in varlen_zigzag payload")
+            z = int.from_bytes(chunk, "little")
+            if length == 1 and z < 240:
+                raise ValueError("non-canonical 1-byte varlen_zigzag encoding for value < 240")
             pos += length
         out.append(_zigzag_decode(z))
     if pos != nbytes:
