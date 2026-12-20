@@ -30,6 +30,7 @@ from .constant import (
     int_from_digits,
     int_to_digits,
     primes_up_to,
+    primes_up_to_buffer,
 )
 from .expansions import (
     certified,
@@ -167,6 +168,7 @@ __all__ = [
     "pierce",
     "prime_blockwise_series",
     "primes_up_to",
+    "primes_up_to_buffer",
     "quad_rational_interval",
     "quadratic_unit_expansions",
     "residues",

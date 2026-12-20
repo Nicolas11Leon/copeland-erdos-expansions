@@ -45,6 +45,7 @@
 
 // Three-prime Number Theoretic Transform with Shoup butterflies and Garner reconstruction
 // (non-personal workshop alias: "Molino NTT"; classical NTT/Garner, zero external deps).
+use super::raw::increment;
 use crate::threads;
 use crate::tune::tuned;
 
@@ -95,6 +96,18 @@ const THREADED_FROM: [[usize; 2]; 1] = if cfg!(target_arch = "aarch64") {
     [[4_100, 4_100]]
 } else {
     [[4_100, 4_200]]
+};
+
+/// From this many limbs on, in the entries of a matrix and in the longer component of a
+/// vector, the four products of the vector share their transforms ([`mat2_vector`]), and
+/// those of the entries are shared by all such vectors. Each block of the vector then takes
+/// four transforms per prime where its four products would take twelve, so the transforms
+/// pay well below the sizes at which one product goes by them ([`SEQUENTIAL_FROM`]). Under
+/// Miri, from 8 limbs, so that its short tests take both paths.
+pub(super) const MAT2_FROM: usize = if cfg!(miri) {
+    8
+} else {
+    tuned(option_env!("CEEXP_TUNE_NTT_MAT2"), 512, 8, 65_536)
 };
 
 /// How [`faster`] chooses, for the calibration of [`SEQUENTIAL_FROM`] and [`THREADED_FROM`]
@@ -431,6 +444,30 @@ impl Prime {
         }
     }
 
+    /// The points of a block of [`mat2_vector`]: `x = (m0 x + m1 y) 2^-64` and
+    /// `y = (m2 x + m3 y) 2^-64`, below `p`, for `x` and `y` below `4p` and entries `m`
+    /// below `p` or equal to it, which carry the scale and the signs of the matrix already;
+    /// `negate` negates `x` and `y` first, as their components ask. Each result takes one
+    /// reduction for its two products: at most `p^2` each, their sum is below `p 2^64`.
+    fn pointwise_mat2(&self, x: &mut [u64], y: &mut [u64], m: [&[u64]; 4], negate: [bool; 2]) {
+        let n = x.len();
+        let y = &mut y[..n];
+        let [m0, m1, m2, m3] = m.map(|e| &e[..n]);
+        let full = |v: u64| self.reduce(self.reduce_twice(v));
+        for i in 0..n {
+            let (mut u, mut v) = (full(x[i]), full(y[i]));
+            if negate[0] {
+                u = self.p - u;
+            }
+            if negate[1] {
+                v = self.p - v;
+            }
+            let (u, v) = (u128::from(u), u128::from(v));
+            x[i] = self.redc(u128::from(m0[i]) * u + u128::from(m1[i]) * v);
+            y[i] = self.redc(u128::from(m2[i]) * u + u128::from(m3[i]) * v);
+        }
+    }
+
     /// The factor `2^64 / n mod p` and its factor of Shoup's, which takes out in advance
     /// the factor `n 2^-64` that the products of the points and the backward transform of
     /// `n` points leave.
@@ -466,6 +503,19 @@ const P12_INV_P3_SHOUP: u64 = shoup(P12_INV_P3, P3);
 /// `p1 p2`, in two limbs.
 const P12_LOW: u64 = (P1 as u128 * P2 as u128) as u64;
 const P12_HIGH: u64 = ((P1 as u128 * P2 as u128) >> 64) as u64;
+/// `2^155` modulo each prime. A coefficient of [`mat2_vector`] is a sum of two products,
+/// each of at most `2^25` products of two limbs below `2^128` for operands below
+/// [`MAX_BITS`], so its magnitude is below `2^155`: plus `2^155`, it is a natural number
+/// below `2^156`, which Garner's method rebuilds as it rebuilds a product.
+///
+/// [`MAX_BITS`]: super::MAX_BITS
+const BIAS: [u64; 3] = [
+    pow_mod(2, 155, P1),
+    pow_mod(2, 155, P2),
+    pow_mod(2, 155, P3),
+];
+/// `2^155` is `2^27` in the third limb of a coefficient.
+const BIAS_LIMB: u64 = 1 << 27;
 
 /// The number of points of the transforms of a product of `limbs` limbs: a power of 2 at
 /// least `limbs - 1`, the length of the convolution, and at least 2.
@@ -671,6 +721,238 @@ pub(super) fn sqr(rp: &mut [u64], ap: &[u64], scratch: &mut [u64]) {
     garner(rp, [residues1, residues2, &room3[n..]], middle, high);
 }
 
+/// The points of the transforms of [`mat2_prepare`] for entries of at most `a` limbs,
+/// `a >= 1`, and vectors whose longer components have `lens` limbs. A block of a vector
+/// takes `N + 1 - a` limbs, so that its products have at most `N` coefficients; the
+/// least `N` leaves blocks of `a` limbs or more. Among the powers of 2 from it to four
+/// times as many, and not past the one that takes the longest vector in one block, the
+/// choice is the one of least cost, counting `N log N` per transform: four for the
+/// entries, and two forward and two backward per block.
+pub(super) fn mat2_len(a: usize, lens: &[usize]) -> usize {
+    debug_assert!(a >= 1);
+    let least = transform_len(2 * a);
+    let longest = lens.iter().copied().max().unwrap_or(1).max(1);
+    let most = transform_len(a + longest).clamp(least, 4 * least);
+    let mut best = (u128::MAX, least);
+    let mut n = least;
+    while n <= most {
+        let b = n + 1 - a;
+        let blocks: usize = lens.iter().map(|&len| len.div_ceil(b)).sum();
+        let transform = n as u128 * u128::from(n.trailing_zeros());
+        let cost = (4 + 4 * blocks as u128) * transform;
+        if cost < best.0 {
+            best = (cost, n);
+        }
+        n *= 2;
+    }
+    best.1
+}
+
+/// The scratch, in limbs, of [`mat2_prepare`] and [`mat2_vector`] for transforms of `n`
+/// points: for each prime, its table, the transforms of the four entries and those of a
+/// block of the two components (`7N`); then the scratch of Garner's method (`2N`) and the
+/// two results of a block (`2N + 4`). The transforms of the entries stay there from one
+/// block, and one vector, to the next.
+pub(super) fn mat2_scratch_len(n: usize) -> usize {
+    25 * n + 4
+}
+
+/// The three rooms of [`mat2_prepare`], one per prime, of `7N` limbs each.
+fn rooms(scratch: &mut [u64], n: usize) -> [&mut [u64]; 3] {
+    let (room1, rest) = scratch.split_at_mut(7 * n);
+    let (room2, rest) = rest.split_at_mut(7 * n);
+    [room1, room2, &mut rest[..7 * n]]
+}
+
+/// Prepares `scratch`, of [`mat2_scratch_len`]`(n)` limbs, for [`mat2_vector`] to apply
+/// the matrix `[[m0, m1], [m2, m3]]` of the magnitudes `entries` and signs `negative`:
+/// for each prime, the table of `n` points and the forward transforms of the entries,
+/// with the scale of [`Prime::scale`], reduced below `p` and negated where `negative`
+/// (a zero negated is `p`, which the products of the points take as well). The primes run
+/// on threads of the pool when `parallel` or the transforms are long, as in [`join`].
+pub(super) fn mat2_prepare(
+    scratch: &mut [u64],
+    n: usize,
+    entries: [&[u64]; 4],
+    negative: [bool; 4],
+    parallel: bool,
+) {
+    let prepare = |prime: &Prime, room: &mut [u64]| {
+        let (table, rest) = room.split_at_mut(n);
+        prime.roots(table);
+        let (k, ks) = prime.scale(n);
+        for ((f, limbs), minus) in rest.chunks_exact_mut(n).zip(entries).zip(negative) {
+            prime.load_forward(f, limbs, table, k, ks);
+            for v in f.iter_mut() {
+                let r = prime.reduce(prime.reduce_twice(*v));
+                *v = if minus { prime.p - r } else { r };
+            }
+        }
+    };
+    let [room1, room2, room3] = rooms(scratch, n);
+    for_each_prime(
+        parallel || n >= PARALLEL_LEN,
+        || prepare(&PRIMES[0], room1),
+        || prepare(&PRIMES[1], room2),
+        || prepare(&PRIMES[2], room3),
+    );
+}
+
+/// `r1 = m0 x + m1 y` and `r2 = m2 x + m3 y`, for the matrix of [`mat2_prepare`], whose
+/// longest entry has `a` limbs, and the vector `(x, y)` of the magnitudes `x` and `y`
+/// and signs `negate`; returns the signs of `r1` and `r2`, whose magnitudes it leaves in
+/// them. `r1` and `r2` are zero and have `max(x.len(), y.len()) + a + 3` limbs.
+///
+/// The vector goes by blocks of `b = N + 1 - a` limbs. For each block and prime, the
+/// forward transforms of its two components, the products of the points with those of
+/// the entries ([`Prime::pointwise_mat2`]) and two backward transforms give the block's
+/// two results: four transforms, where its four products would take twelve, and the
+/// entries are not transformed again. Their coefficients, sums of two products of either
+/// sign, are rebuilt with [`BIAS`] added ([`garner_signed`]) and added into `r1` and `r2`
+/// at the block's place, as natural numbers; at the end the bias of all the blocks is
+/// taken away ([`unbias`]), and a result that falls below zero is negated.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn mat2_vector(
+    scratch: &mut [u64],
+    n: usize,
+    a: usize,
+    [x, y]: [&[u64]; 2],
+    negate: [bool; 2],
+    [r1, r2]: [&mut [u64]; 2],
+    parallel: bool,
+) -> [bool; 2] {
+    let b = n + 1 - a;
+    let l = x.len().max(y.len());
+    debug_assert!(r1.len() == l + a + 3 && r2.len() == l + a + 3);
+    let (room_part, work) = scratch.split_at_mut(21 * n);
+    let (middle, work) = work.split_at_mut(n);
+    let (high, work) = work.split_at_mut(n);
+    let (out1, out2) = work.split_at_mut(n + 2);
+    let mut start = 0;
+    while start < l {
+        let (xb, yb) = (block_of(x, start, b), block_of(y, start, b));
+        let coefficients = a + xb.len().max(yb.len()) - 1;
+        let block = |prime: &Prime, room: &mut [u64]| {
+            let (table, rest) = room.split_at_mut(n);
+            let (entries, rest) = rest.split_at_mut(4 * n);
+            let (fx, fy) = rest.split_at_mut(n);
+            prime.load_forward(fx, xb, table, 1, prime.one);
+            prime.load_forward(fy, yb, table, 1, prime.one);
+            let (m0, rest) = entries.split_at(n);
+            let (m1, rest) = rest.split_at(n);
+            let (m2, m3) = rest.split_at(n);
+            prime.pointwise_mat2(fx, fy, [m0, m1, m2, m3], negate);
+            prime.backward(fx, table);
+            prime.backward(fy, table);
+        };
+        let [room1, room2, room3] = rooms(room_part, n);
+        for_each_prime(
+            parallel || n >= PARALLEL_LEN,
+            || block(&PRIMES[0], &mut *room1),
+            || block(&PRIMES[1], &mut *room2),
+            || block(&PRIMES[2], &mut *room3),
+        );
+        // The transforms of the components hold the results: `x` the first, `y` the second.
+        for (offset, out, r) in [(5 * n, &mut *out1, &mut *r1), (6 * n, &mut *out2, &mut *r2)] {
+            let residues = [
+                &room1[offset..offset + n],
+                &room2[offset..offset + n],
+                &room3[offset..offset + n],
+            ];
+            let out = &mut out[..coefficients + 2];
+            garner_signed(out, residues, middle, high);
+            let end = start + out.len();
+            if ceexp_asm::add_n_in(&mut r[start..end], out) != 0 {
+                let carry = increment(&mut r[end..]);
+                debug_assert_eq!(carry, 0, "mat2_vector: a block outgrew the result");
+            }
+        }
+        start += b;
+    }
+    let coverage = |j: usize| -> u64 {
+        // The blocks whose coefficients reach coefficient `j`: its own, and the one before.
+        let k = j / b;
+        [k.checked_sub(1), Some(k)]
+            .into_iter()
+            .flatten()
+            .filter(|&k| {
+                let start = k * b;
+                start < l && j - start < a + (l - start).min(b) - 1
+            })
+            .count() as u64
+    };
+    [unbias(r1, &coverage), unbias(r2, &coverage)]
+}
+
+/// The limbs of `v` from `start` on, at most `b` of them.
+fn block_of(v: &[u64], start: usize, b: usize) -> &[u64] {
+    &v[start.min(v.len())..(start + b).min(v.len())]
+}
+
+/// Takes the bias of [`garner_signed`] away from `r`: `2^155` for each block that reaches
+/// coefficient `j`, `coverage(j)` of them, which is [`BIAS_LIMB`] in limb `j + 2`. Returns
+/// whether the result is negative, and leaves its magnitude in `r`.
+fn unbias(r: &mut [u64], coverage: &impl Fn(usize) -> u64) -> bool {
+    let mut borrow = 0;
+    for (i, limb) in r.iter_mut().enumerate() {
+        let bias = match i.checked_sub(2) {
+            Some(j) => BIAS_LIMB * coverage(j),
+            None => 0,
+        };
+        let (d, o1) = limb.overflowing_sub(bias);
+        let (d, o2) = d.overflowing_sub(borrow);
+        *limb = d;
+        borrow = u64::from(o1 | o2);
+    }
+    if borrow == 0 {
+        return false;
+    }
+    // Below zero: `r` holds `2^(64 len) - |result|`.
+    for limb in r.iter_mut() {
+        *limb = !*limb;
+    }
+    increment(r);
+    true
+}
+
+/// [`garner`] for coefficients of either sign below `2^155` in magnitude, as those of
+/// [`mat2_vector`]: writes to `rp`, of two limbs more than the coefficients, the sum of
+/// the coefficients plus [`BIAS`] each, as natural numbers below `2^156`, at their places.
+fn garner_signed(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high: &mut [u64]) {
+    let n = residues[0].len();
+    let coefficients = rp.len() - 2;
+    let (low, _) = rp.split_at_mut(coefficients);
+    let (middle, high) = (&mut middle[..coefficients], &mut high[..coefficients]);
+    if n >= PARALLEL_LEN {
+        let third = coefficients.div_ceil(3);
+        let (l1, l23) = low.split_at_mut(third.min(coefficients));
+        let (m1, m23) = middle.split_at_mut(third.min(coefficients));
+        let (h1, h23) = high.split_at_mut(third.min(coefficients));
+        let mid = third.min(l23.len());
+        let (l2, l3) = l23.split_at_mut(mid);
+        let (m2, m3) = m23.split_at_mut(mid);
+        let (h2, h3) = h23.split_at_mut(mid);
+        threads::join(
+            || coefficients_from::<true>(0, residues, l1, m1, h1),
+            || {
+                threads::join(
+                    || coefficients_from::<true>(third, residues, l2, m2, h2),
+                    || coefficients_from::<true>(2 * third, residues, l3, m3, h3),
+                )
+            },
+        );
+    } else {
+        coefficients_from::<true>(0, residues, low, middle, high);
+    }
+    rp[coefficients] = 0;
+    rp[coefficients + 1] = ceexp_asm::add_n_in(&mut rp[1..=coefficients], middle);
+    let carry = ceexp_asm::add_n_in(&mut rp[2..], high);
+    debug_assert_eq!(
+        carry, 0,
+        "garner_signed: the coefficients outgrew their limbs"
+    );
+}
+
 /// Writes to `rp` the product whose convolution has `rp.len() - 1` coefficients, from the
 /// backward transforms of its three primes, of `N` points each: coefficient `i` is at
 /// `-i mod N`, below `2p`. `middle` and `high`, of `N` limbs each, are scratch.
@@ -694,16 +976,16 @@ fn garner(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high: &mut 
         let (m2, m3) = m23.split_at_mut(third);
         let (h2, h3) = h23.split_at_mut(third);
         threads::join(
-            || coefficients_from(0, residues, l1, m1, h1),
+            || coefficients_from::<false>(0, residues, l1, m1, h1),
             || {
                 threads::join(
-                    || coefficients_from(third, residues, l2, m2, h2),
-                    || coefficients_from(2 * third, residues, l3, m3, h3),
+                    || coefficients_from::<false>(third, residues, l2, m2, h2),
+                    || coefficients_from::<false>(2 * third, residues, l3, m3, h3),
                 )
             },
         );
     } else {
-        coefficients_from(0, residues, low, middle, high);
+        coefficients_from::<false>(0, residues, low, middle, high);
     }
     top[0] = 0;
     let carry = ceexp_asm::add_n_in(&mut rp[1..], middle);
@@ -718,12 +1000,12 @@ fn garner(rp: &mut [u64], residues: [&[u64]; 3], middle: &mut [u64], high: &mut 
 const WAYS: usize = 4;
 
 /// The three limbs of the coefficients from `first` on, one per limb of `low`, into
-/// `low`, `middle` and `high`.
+/// `low`, `middle` and `high`; with `SIGNED`, of the coefficients plus [`BIAS`].
 ///
 /// The steps of one coefficient wait on each other, some 45 cycles end to end, and the
 /// processor sees about two coefficients ahead: the loop takes [`WAYS`] at a time, step
 /// by step, so that their chains of products run side by side.
-fn coefficients_from(
+fn coefficients_from<const SIGNED: bool>(
     first: usize,
     residues: [&[u64]; 3],
     low: &mut [u64],
@@ -742,7 +1024,7 @@ fn coefficients_from(
         .zip(middle.chunks_exact_mut(WAYS))
         .zip(high.chunks_exact_mut(WAYS));
     for (block, ((l, m), h)) in (first..).step_by(WAYS).zip(blocks) {
-        let c = coefficients(
+        let c = coefficients::<WAYS, SIGNED>(
             core::array::from_fn::<_, WAYS, _>(|w| at(block + w)),
             residues,
         );
@@ -754,18 +1036,27 @@ fn coefficients_from(
         .iter_mut()
         .zip(middle_rest.iter_mut().zip(high_rest));
     for (i, (l, (m, h))) in (first + whole..).zip(rest) {
-        [[*l, *m, *h]] = coefficients([at(i)], residues);
+        [[*l, *m, *h]] = coefficients::<1, SIGNED>([at(i)], residues);
     }
 }
 
-/// The three limbs of the coefficients at points `j` of the residues, side by side.
+/// The three limbs of the coefficients at points `j` of the residues, side by side; with
+/// `SIGNED`, of the coefficients plus [`BIAS`], which the residues take first.
 #[inline(always)]
-fn coefficients<const W: usize>(j: [usize; W], residues: [&[u64]; 3]) -> [[u64; 3]; W] {
+fn coefficients<const W: usize, const SIGNED: bool>(
+    j: [usize; W],
+    residues: [&[u64]; 3],
+) -> [[u64; 3]; W] {
     const LIMB: u128 = u64::MAX as u128;
     let [q1, q2, q3] = PRIMES;
-    let r1 = j.map(|j| q1.reduce(residues[0][j]));
-    let r2 = j.map(|j| q2.reduce(residues[1][j]));
-    let r3 = j.map(|j| q3.reduce(residues[2][j]));
+    let mut r1 = j.map(|j| q1.reduce(residues[0][j]));
+    let mut r2 = j.map(|j| q2.reduce(residues[1][j]));
+    let mut r3 = j.map(|j| q3.reduce(residues[2][j]));
+    if SIGNED {
+        r1 = r1.map(|r| q1.reduce(r + BIAS[0]));
+        r2 = r2.map(|r| q2.reduce(r + BIAS[1]));
+        r3 = r3.map(|r| q3.reduce(r + BIAS[2]));
+    }
     // y2 = (r2 - r1) / p1 mod p2, with r1 < p1 < p2.
     let y2: [u64; W] = core::array::from_fn(|w| {
         q2.reduce(q2.mul_shoup(r2[w] + P2 - r1[w], P1_INV_P2, P1_INV_P2_SHOUP))
@@ -1217,5 +1508,271 @@ mod tests {
         }
         assert!(expected[c.len() + 1..].iter().all(|&limb| limb == 0));
         assert_eq!(rp, expected[..c.len() + 1]);
+    }
+
+    /// `v` without its zero top limbs.
+    fn trimmed(mut v: Vec<u64>) -> Vec<u64> {
+        while v.last() == Some(&0) {
+            v.pop();
+        }
+        v
+    }
+
+    /// `(-1)^n1 p1 + (-1)^n2 p2`, as a sign and a magnitude without zero top limbs; zero is
+    /// never negative.
+    fn signed_sum(p1: &[u64], n1: bool, p2: &[u64], n2: bool) -> (bool, Vec<u64>) {
+        let len = p1.len().max(p2.len()) + 1;
+        let pad = |v: &[u64]| {
+            let mut w = v.to_vec();
+            w.resize(len, 0);
+            w
+        };
+        let (a, b) = (pad(p1), pad(p2));
+        let mut r = vec![0; len];
+        if n1 == n2 {
+            let mut carry = 0u128;
+            for i in 0..len {
+                let t = u128::from(a[i]) + u128::from(b[i]) + carry;
+                r[i] = t as u64;
+                carry = t >> 64;
+            }
+            let r = trimmed(r);
+            return (n1 && !r.is_empty(), r);
+        }
+        let less = a.iter().rev().cmp(b.iter().rev()) == core::cmp::Ordering::Less;
+        let (big, small, negative) = if less { (&b, &a, n2) } else { (&a, &b, n1) };
+        let mut borrow = 0u64;
+        for i in 0..len {
+            let (d, o1) = big[i].overflowing_sub(small[i]);
+            let (d, o2) = d.overflowing_sub(borrow);
+            r[i] = d;
+            borrow = u64::from(o1 | o2);
+        }
+        let r = trimmed(r);
+        (negative && !r.is_empty(), r)
+    }
+
+    /// The product of magnitudes by rows, without zero top limbs.
+    fn product(x: &[u64], y: &[u64]) -> Vec<u64> {
+        if x.is_empty() || y.is_empty() {
+            return Vec::new();
+        }
+        trimmed(schoolbook(x, y))
+    }
+
+    type Signed = (bool, Vec<u64>);
+
+    /// The images of the vectors under the matrix, by [`mat2_prepare`] and [`mat2_vector`],
+    /// with a guard limb after the scratch.
+    fn applied(
+        entries: [&[u64]; 4],
+        negative: [bool; 4],
+        vectors: &[([&[u64]; 2], [bool; 2])],
+    ) -> Vec<[Signed; 2]> {
+        let a = entries.iter().map(|e| e.len()).max().unwrap_or(0).max(1);
+        let lens: Vec<usize> = vectors
+            .iter()
+            .map(|(v, _)| v[0].len().max(v[1].len()))
+            .collect();
+        let n = mat2_len(a, &lens);
+        let len = mat2_scratch_len(n);
+        let mut scratch = vec![0xbeef; len + 1];
+        mat2_prepare(&mut scratch[..len], n, entries, negative, false);
+        let out = vectors
+            .iter()
+            .map(|&([x, y], negate)| {
+                let l = x.len().max(y.len()) + a + 3;
+                let (mut r1, mut r2) = (vec![0; l], vec![0; l]);
+                let [s1, s2] = mat2_vector(
+                    &mut scratch[..len],
+                    n,
+                    a,
+                    [x, y],
+                    negate,
+                    [&mut r1, &mut r2],
+                    false,
+                );
+                [(s1, trimmed(r1)), (s2, trimmed(r2))]
+            })
+            .collect();
+        assert_eq!(scratch[len], 0xbeef, "a write past the scratch");
+        out
+    }
+
+    /// The same images, by products by rows.
+    fn applied_by_rows(
+        entries: [&[u64]; 4],
+        negative: [bool; 4],
+        vectors: &[([&[u64]; 2], [bool; 2])],
+    ) -> Vec<[Signed; 2]> {
+        vectors
+            .iter()
+            .map(|&([x, y], [nx, ny])| {
+                let row = |e0: usize, e1: usize| {
+                    signed_sum(
+                        &product(entries[e0], x),
+                        negative[e0] != nx,
+                        &product(entries[e1], y),
+                        negative[e1] != ny,
+                    )
+                };
+                [row(0, 1), row(2, 3)]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn matrices_match_the_products_by_rows() {
+        // Entries of one length and of several, empty ones, vectors shorter than a block,
+        // of one block and of many, components of different lengths and empty ones, and
+        // every sign; the last shapes cross the threads (8,192 points). Past 1,000 limbs, four
+        // patterns of signs, which set and clear each one, keep the products by rows short.
+        let mut rng = SplitMix64(0x349);
+        let shapes: &[([usize; 4], [usize; 2])] = if cfg!(miri) {
+            &[
+                ([1, 1, 1, 1], [1, 1]),
+                ([3, 2, 0, 3], [7, 5]),
+                ([2, 2, 2, 2], [0, 9]),
+            ]
+        } else {
+            &[
+                ([1, 1, 1, 1], [1, 1]),
+                ([3, 2, 0, 3], [7, 5]),
+                ([2, 2, 2, 2], [0, 9]),
+                ([5, 5, 5, 5], [5, 5]),
+                ([40, 39, 38, 40], [160, 150]),
+                ([64, 64, 64, 64], [1_000, 999]),
+                ([100, 0, 0, 100], [37, 512]),
+                ([129, 128, 127, 129], [2_000, 1_998]),
+                ([700, 699, 698, 700], [2_801, 2_800]),
+                ([1_500, 1_500, 1_499, 1_498], [1_499, 1_500]),
+                ([2_100, 2_100, 2_099, 2_098], [2_100, 2_099]),
+                ([2_100, 2_099, 2_100, 2_098], [6_200, 6_199]),
+            ]
+        };
+        for &(lens, [lx, ly]) in shapes {
+            let entries = lens.map(|l| rng.limbs(l));
+            let entries = [&entries[0][..], &entries[1], &entries[2], &entries[3]];
+            let (x, y) = (rng.limbs(lx), rng.limbs(ly));
+            let patterns: Vec<u32> = if lx > 1_000 {
+                vec![0b00_0000, 0b11_1111, 0b10_1010, 0b01_0101]
+            } else {
+                (0..64).collect()
+            };
+            for signs in patterns {
+                let negative = [0, 1, 2, 3].map(|i| signs >> i & 1 == 1);
+                let negate = [signs >> 4 & 1 == 1, signs >> 5 & 1 == 1];
+                let vectors = [([&x[..], &y[..]], negate)];
+                assert_eq!(
+                    applied(entries, negative, &vectors),
+                    applied_by_rows(entries, negative, &vectors),
+                    "{lens:?}, {lx}, {ly}, signs {signs:06b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn matrices_reach_the_largest_coefficients() {
+        // All limbs 2^64 - 1, with signs that make every coefficient of a result as large
+        // as it goes, and as negative; several vectors share the transforms of the entries,
+        // as the certifier asks.
+        let lengths: &[(usize, usize)] = if cfg!(miri) {
+            &[(1, 1), (2, 5)]
+        } else {
+            &[(1, 1), (2, 5), (63, 64), (256, 1_100), (1_024, 4_097)]
+        };
+        for &(a, l) in lengths {
+            let ones = vec![u64::MAX; a];
+            let long = vec![u64::MAX; l];
+            let short: Vec<u64> = vec![u64::MAX; l / 3 + 1];
+            let entries = [&ones[..], &ones, &ones, &ones];
+            for negative in [
+                [false; 4],
+                [true; 4],
+                [false, true, true, false],
+                [true, false, false, true],
+            ] {
+                let vectors = [
+                    ([&long[..], &long[..]], [false, false]),
+                    ([&long[..], &short[..]], [true, false]),
+                    ([&short[..], &long[..]], [false, true]),
+                ];
+                assert_eq!(
+                    applied(entries, negative, &vectors),
+                    applied_by_rows(entries, negative, &vectors),
+                    "{a}, {l}, {negative:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn signed_garner_rebuilds_coefficients_of_either_sign() {
+        // Coefficients at the bound, -(2^155 - 1) and 2^155 - 1, zero, and random values
+        // between; their sums plus 2^155 each, with carries, against u128 limbs.
+        let mut rng = SplitMix64(0x3491);
+        let n = 64;
+        let top = (1u64 << 27) - 1;
+        let mut c: Vec<(bool, [u64; 3])> = vec![
+            (true, [u64::MAX, u64::MAX, top]),
+            (false, [u64::MAX, u64::MAX, top]),
+            (false, [0, 0, 0]),
+            (true, [1, 0, 0]),
+        ];
+        while c.len() < n - 1 {
+            c.push((
+                rng.next() & 1 == 1,
+                [rng.next(), rng.next(), rng.next() & top],
+            ));
+        }
+        let magnitudes: Vec<[u64; 3]> = c.iter().map(|&(_, m)| m).collect();
+        let mut residues = residues_of(&magnitudes, n);
+        for (q, r) in PRIMES.iter().zip(&mut residues) {
+            for (i, &(negative, _)) in c.iter().enumerate() {
+                let at = if i == 0 { 0 } else { n - i };
+                if negative {
+                    let v = r[at] % q.p;
+                    r[at] = (q.p - v) % q.p;
+                }
+            }
+        }
+        let mut rp = vec![0; c.len() + 2];
+        let (mut middle, mut high) = (vec![0; n], vec![0; n]);
+        garner_signed(
+            &mut rp,
+            [&residues[0], &residues[1], &residues[2]],
+            &mut middle,
+            &mut high,
+        );
+        // The expected sum: each coefficient plus 2^155, a natural number of three limbs.
+        let mut expected = vec![0u64; c.len() + 2];
+        for (i, &(negative, m)) in c.iter().enumerate() {
+            let bias = [0, 0, BIAS_LIMB];
+            let value = if negative {
+                let mut v = [0u64; 3];
+                let mut borrow = 0;
+                for k in 0..3 {
+                    let (d, o1) = bias[k].overflowing_sub(m[k]);
+                    let (d, o2) = d.overflowing_sub(borrow);
+                    v[k] = d;
+                    borrow = u64::from(o1 | o2);
+                }
+                assert_eq!(borrow, 0);
+                v
+            } else {
+                let mut v = m;
+                v[2] += BIAS_LIMB;
+                v
+            };
+            let mut carry = 0u128;
+            for k in 0..expected.len() - i {
+                let add = if k < 3 { u128::from(value[k]) } else { 0 };
+                let t = u128::from(expected[i + k]) + add + carry;
+                expected[i + k] = t as u64;
+                carry = t >> 64;
+            }
+        }
+        assert_eq!(rp, expected);
     }
 }

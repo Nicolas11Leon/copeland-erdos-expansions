@@ -63,3 +63,10 @@ path = "fuzz_targets/fuzz_wheel30_sieve.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fuzz_rad_sieve"
+path = "fuzz_targets/fuzz_rad_sieve.rs"
+test = false
+doc = false
+bench = false

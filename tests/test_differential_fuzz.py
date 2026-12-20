@@ -38,7 +38,7 @@ from itertools import islice
 from operator import mul
 from typing import Any
 
-from ceexp import _backend
+from ceexp import _backend, certificate
 from ceexp import operators as op
 from ceexp.analyzers import modular_stats as ms
 from ceexp.analyzers import pattern_finder as pf
@@ -470,6 +470,28 @@ class TestDifferentialFuzz(unittest.TestCase):
         @given(limit=st.one_of(st.none(), st.integers(-3, 300_000)), count=st.integers(0, 10_000))
         def test_semiprimes(self, limit: int | None, count: int) -> None:
             self.assert_agree(_drain(lambda: gpr.iter_semiprimes(limit=limit), count))
+
+        # Certificates (contract version 12): the text of terms_sha256, across the paths that
+        # the float value of a term chooses (i64, up to 300 digits, the engine) and the terms
+        # that fall back to the Python join (bool).
+        @fuzz()
+        @given(
+            terms=st.lists(
+                st.one_of(
+                    st.integers(-(1 << 70), 1 << 70),
+                    u64ish,
+                    st.integers(-(10**340), 10**340),
+                    st.sampled_from(
+                        (2**63 - 1, 2**63, -(2**63), -(2**63) - 1, 9 * 10**18, 10**300 - 1, 10**300, 2**1024, -(2**1024), True)
+                    ),
+                ),
+                max_size=40,
+            ),
+            as_list=st.booleans(),
+        )
+        def test_terms_sha256(self, terms: list[int], as_list: bool) -> None:
+            seq = terms if as_list else tuple(terms)
+            self.assert_agree(lambda: certificate._compute_terms_sha256(seq))
 
         # Coprime-to-b highly composite numbers, Z[1/b]-HCN (antiprimos decimales, for b = 10),
         # and the records of tau_r; for r = 2, the highly semiprime-divisible numbers

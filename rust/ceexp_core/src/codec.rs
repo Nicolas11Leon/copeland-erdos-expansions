@@ -5,7 +5,7 @@
 //! - [`Codec::EliasGammaLuroth`]: encodes $v_k = a_k - 1 \ge 1$ via universal Elias-$\gamma$
 //!   (theoretical rate 3.000 bits/term on typical Lüroth expansions).
 //! - [`Codec::EliasGammaCf`]: encodes $a_0$ via $\mathrm{ZigZag}(a_0) + 1$ and $a_k \ge 1$ ($k \ge 1$)
-//!   via Elias-$\gamma$ (theoretical rate ~3.63 bits/term under Gauss–Kuzmin).
+//!   via Elias-$\gamma$ (theoretical rate ~3.507 bits/term under Gauss–Kuzmin).
 //! - [`Codec::VarlenZigzag`]: byte-aligned variable-length ZigZag encoding for arbitrary-size
 //!   signed integers (`engel`, `pierce`, `greedy_egyptian`, and custom sequences).
 
