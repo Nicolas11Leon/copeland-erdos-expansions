@@ -60,6 +60,11 @@
     - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
   - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
 
+### Research campaign and release preparation (E5: #362)
+- **Exact-rational two-phase FDR sieve and Campaign §6 fast-verifier consolidation (#363, Part 1):**
+  - Added `scripts/fdr_sieve.py` (exact `Fraction` Benjamini–Hochberg FDR + Bonferroni holdout separation across `PROVED_THEOREM`, `CONFIRMED_SIGNAL`, `PENDING_HOLDOUT`, and `STATISTICAL_NOISE` with deterministic SHA-256 verification against serialized verdicts and external hypothesis registries).
+  - Added `scripts/consolidate_campaign_s6.py` (with `--check` staleness guard verified in CI), regenerating `docs/auditorias/campaign_s6_certificate.json` and `docs/auditorias/campaign_s6_report.md` bit-identically across `stdlib` and `rust`, and wired both scripts into the CI `ruff` lint target. Full partitioned $10^{10}+$ semiprime census remains open for Phase 2 of #363.
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).

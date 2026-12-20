@@ -11,10 +11,13 @@ fast verifier consolidation and remains tracked for Phase 2.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import asdict
 from fractions import Fraction
 from pathlib import Path
@@ -39,9 +42,16 @@ HOLDOUT_ALPHA = Fraction(1, 100)
 
 def _run_verifier(rel_path: str, scope: str) -> dict[str, object]:
     p = ROOT / rel_path
+    env = os.environ.copy()
+    src_dir = str(ROOT / "src")
+    existing = env.get("PYTHONPATH", "")
+    parts = [x for x in existing.split(os.pathsep) if x] if existing else []
+    if src_dir not in parts:
+        env["PYTHONPATH"] = os.pathsep.join([src_dir, *parts])
     proc = subprocess.run(
         [sys.executable, str(p)],
         cwd=str(ROOT),
+        env=env,
         capture_output=True,
         text=True,
         check=True,
@@ -71,7 +81,7 @@ def _md_cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
-def main() -> None:
+def build_s6_artifacts() -> tuple[dict[str, object], str]:
     v19 = _run_verifier(
         "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
         "fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2)",
@@ -145,7 +155,7 @@ def main() -> None:
     ):
         raise RuntimeError("serialized sieve verdicts failed exact round-trip verification")
 
-    artifact = {
+    artifact: dict[str, object] = {
         "campaign": "v4.1-B5.1-part1-section-6-fast-verifiers",
         "ceexp_version": ceexp.__version__,
         "sieve_schema_version": SIEVE_SCHEMA_VERSION,
@@ -164,8 +174,6 @@ def main() -> None:
         "sieve_sha256": sieve_sha,
         "verdicts": verdicts_dicts,
     }
-    cert_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
-    cert_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     lines = [
         "# Campaign §6 Consolidation & Two-Phase Anti-Mirage Sieve Report (B5.1 part 1, #363)",
@@ -212,10 +220,35 @@ def main() -> None:
             "",
         ]
     )
+    return artifact, "\n".join(lines)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Consolidate Campaign §6 fast verifiers (B5.1, #363)")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify committed JSON certificate and Markdown report match freshly generated output.",
+    )
+    args = parser.parse_args(argv)
+
+    artifact, report_text = build_s6_artifacts()
+    cert_text = json.dumps(artifact, indent=2, sort_keys=True) + "\n"
+    cert_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
     report_path = ROOT / "docs/auditorias/campaign_s6_report.md"
-    report_path.write_text("\n".join(lines), encoding="utf-8")
+
+    if args.check:
+        if not cert_path.is_file() or cert_path.read_text(encoding="utf-8") != cert_text:
+            raise SystemExit(f"STALE ARTIFACT: {cert_path.relative_to(ROOT)} does not match script output")
+        if not report_path.is_file() or report_path.read_text(encoding="utf-8") != report_text:
+            raise SystemExit(f"STALE ARTIFACT: {report_path.relative_to(ROOT)} does not match script output")
+        print(f"OK: {cert_path.relative_to(ROOT)} and {report_path.relative_to(ROOT)} are up to date")
+        return
+
+    cert_path.write_text(cert_text, encoding="utf-8")
+    report_path.write_text(report_text, encoding="utf-8")
     print(f"Wrote {cert_path.relative_to(ROOT)} and {report_path.relative_to(ROOT)}")
-    print(f"Sieve SHA-256: {sieve_sha}")
+    print(f"Sieve SHA-256: {artifact['sieve_sha256']}")
 
 
 if __name__ == "__main__":
