@@ -577,7 +577,7 @@ def qmc_experiment(
 
 def print_qmc(rows: Sequence[dict[str, Any]], timings: Sequence[dict[str, Any]]) -> None:
     for family in FAMILIES:
-        print(f"\n#### {family.replace('_', ' ')} (||a||_1 = {DIFFICULTY[family]})\n")
+        print(f"\n## {family.replace('_', ' ')} (||a||_1 = {DIFFICULTY[family]})\n")
         print("| d | N | " + " | ".join(METHODS) + " |")
         print("| ---: | ---: | " + " | ".join("---:" for _ in METHODS) + " |")
         for r in rows:
@@ -589,7 +589,7 @@ def print_qmc(rows: Sequence[dict[str, Any]], timings: Sequence[dict[str, Any]])
                 cell = f"{r[m]:.2e}"
                 cells.append(f"**{cell}**" if r[m] == best else cell)
             print(f"| {r['dim']} | 2^{r['log2_n']} | " + " | ".join(cells) + " |")
-    print("\n#### Time to generate the point sets\n")
+    print("\n## Time to generate the point sets\n")
     keys = (
         "Kronecker (root chains)",
         "Kronecker (float64)",

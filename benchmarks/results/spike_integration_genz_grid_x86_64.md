@@ -31,7 +31,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
   unscrambled Halton (which skips the origin), and the first $N$ points of Sobol', which are balanced since
   every $N$ is a power of 2. The lowest error of each row is in bold.
 
-#### oscillatory (||a||_1 = 4.5)
+## oscillatory (||a||_1 = 4.5)
 
 | d | N | Kronecker (root chains) | Kronecker + random shift | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -56,7 +56,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
 | 32 | 2^14 | 4.41e-05 | 1.02e-04 | 3.03e-04 | 9.16e-05 | **5.20e-06** | 3.15e-04 |
 | 32 | 2^16 | 2.51e-05 | 4.79e-05 | 2.70e-05 | 1.47e-05 | **2.50e-06** | 1.84e-04 |
 
-#### product peak (||a||_1 = 7.5)
+## product peak (||a||_1 = 7.5)
 
 | d | N | Kronecker (root chains) | Kronecker + random shift | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -81,7 +81,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
 | 32 | 2^14 | 3.49e-06 | 2.73e-05 | 1.33e-04 | 3.28e-05 | **2.92e-06** | 6.63e-04 |
 | 32 | 2^16 | 2.62e-06 | 8.63e-06 | 6.44e-05 | 9.83e-06 | **2.58e-07** | 3.82e-04 |
 
-#### corner peak (||a||_1 = 2.0)
+## corner peak (||a||_1 = 2.0)
 
 | d | N | Kronecker (root chains) | Kronecker + random shift | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -106,7 +106,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
 | 32 | 2^14 | 9.06e-02 | 6.59e-02 | 3.31e+03 | 6.78e-02 | **5.08e-02** | 6.66e-02 |
 | 32 | 2^16 | 6.85e-02 | 5.46e-02 | 8.27e+02 | 3.67e-02 | **2.47e-02** | 3.36e-02 |
 
-#### gaussian (||a||_1 = 7.0)
+## gaussian (||a||_1 = 7.0)
 
 | d | N | Kronecker (root chains) | Kronecker + random shift | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -131,7 +131,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
 | 32 | 2^14 | 3.75e-05 | 2.63e-05 | 5.18e-04 | 1.95e-05 | **1.31e-06** | 6.65e-04 |
 | 32 | 2^16 | 9.43e-06 | 8.66e-06 | 1.34e-04 | 8.99e-06 | **4.11e-07** | 2.75e-04 |
 
-#### continuous (||a||_1 = 20.0)
+## continuous (||a||_1 = 20.0)
 
 | d | N | Kronecker (root chains) | Kronecker + random shift | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -156,7 +156,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
 | 32 | 2^14 | 1.63e-03 | 2.60e-03 | **2.29e-04** | 2.50e-03 | 2.28e-03 | 9.72e-03 |
 | 32 | 2^16 | **2.25e-04** | 1.35e-03 | 4.68e-03 | 6.26e-04 | 3.67e-04 | 4.73e-03 |
 
-#### discontinuous (||a||_1 = 4.5)
+## discontinuous (||a||_1 = 4.5)
 
 | d | N | Kronecker (root chains) | Kronecker + random shift | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -181,7 +181,7 @@ Environment: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, Linux; Python 3.12.3, mp
 | 32 | 2^14 | 1.41e-03 | 2.21e-03 | 1.89e-03 | 7.60e-04 | **6.67e-04** | 1.47e-02 |
 | 32 | 2^16 | **4.82e-05** | 9.81e-04 | 8.14e-04 | 2.78e-04 | 1.16e-04 | 7.83e-03 |
 
-#### Time to generate the point sets
+## Time to generate the point sets
 
 | d | N | Kronecker (root chains) | Kronecker (float64) | Halton | Halton scrambled | Sobol' scrambled | Monte Carlo | float64 drift |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

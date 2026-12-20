@@ -191,5 +191,44 @@ class TestVectorizedValues(unittest.TestCase):
                     self.assertLessEqual(abs(value - scalar), 1e-12 * max(abs(scalar), 1e-300), (family, dim))
 
 
+class TestGridReport(unittest.TestCase):
+    def test_grid_report_has_one_table_per_family_over_the_full_grid(self) -> None:
+        report = BENCH_DIR / "results" / "spike_integration_genz_grid_x86_64.md"
+        self.assertTrue(report.exists(), f"missing report: {report}")
+        lines = report.read_text(encoding="utf-8").splitlines()
+        headings = [line for line in lines if line.startswith("## ")]
+        expected = [f"## {f.replace('_', ' ')} (||a||_1 = {harness.DIFFICULTY[f]})" for f in harness.FAMILIES]
+        self.assertEqual(headings, expected + ["## Time to generate the point sets"])
+
+        tables: list[list[list[str]]] = []
+        current: list[list[str]] = []
+        for line in lines + [""]:
+            if line.startswith("|") and line.endswith("|"):
+                current.append([c.strip() for c in line[1:-1].split("|")])
+            elif current:
+                tables.append(current)
+                current = []
+        self.assertEqual(len(tables), len(harness.FAMILIES) + 1)
+
+        grid = [(d, f"2^{m}") for d in harness.DIMENSIONS for m in harness.LOG2_SIZES]
+        for table in tables[:-1]:
+            header, _, *rows = table
+            self.assertEqual(header, ["d", "N", *harness.METHODS])
+            self.assertEqual([(int(row[0]), row[1]) for row in rows], grid)
+            for row in rows:
+                self.assertEqual(len(row), len(header), row)
+                errors = [float(cell.strip("*")) for cell in row[2:]]
+                bold = [i for i, cell in enumerate(row[2:]) if cell.startswith("**")]
+                # The lowest error of each row, and only it, is in bold.
+                self.assertEqual(len(bold), 1, row)
+                self.assertEqual(errors[bold[0]], min(errors), row)
+
+        header, _, *rows = tables[-1]
+        self.assertEqual(header[:2], ["d", "N"])
+        n = 1 << max(harness.LOG2_SIZES)
+        self.assertEqual([(int(row[0]), int(row[1])) for row in rows], [(d, n) for d in harness.DIMENSIONS])
+        self.assertTrue(all(len(row) == len(header) for row in rows))
+
+
 if __name__ == "__main__":
     unittest.main()
