@@ -550,12 +550,62 @@ pub fn primes_up_to(limit: u64) -> Result<Vec<u64>, KernelError> {
     Ok(out)
 }
 
-/// Capacity hint: an upper bound on the number of primes up to `x >= 2`.
+/// All primes `p <= limit`, in increasing order, into `out` as the bytes of `u64` in the
+/// native byte order, 8 per prime; returns the number of primes. `out` needs no more than
+/// `8 * prime_count_bound(limit)` bytes; the bytes past the last prime are left alone.
+///
+/// Fails with [`KernelError::InvalidArgument`] when `out` cannot take every prime.
+pub fn primes_up_to_ne_bytes(limit: u64, out: &mut [u8]) -> Result<usize, KernelError> {
+    let mut sink = ByteSink { out, at: 0 };
+    if limit < 2 {
+        return Ok(0);
+    }
+    for &p in SMALL_PRIMES.iter().take_while(|&&p| p <= limit) {
+        sink.put(p)?;
+    }
+    sieve_up_to(limit, |bytes, base| {
+        for (i, chunk) in bytes.chunks_exact(8).enumerate() {
+            let mut word = <[u8; 8]>::try_from(chunk).map_or(0, u64::from_le_bytes);
+            let word_base = base + 240 * i as u64;
+            while word != 0 {
+                sink.put(word_base + WORD_OFFSETS[word.trailing_zeros() as usize])?;
+                word &= word - 1;
+            }
+        }
+        Ok(())
+    })?;
+    Ok(sink.at / 8)
+}
+
+/// The output of [`primes_up_to_ne_bytes`], and where its next prime goes.
+struct ByteSink<'a> {
+    out: &'a mut [u8],
+    at: usize,
+}
+
+impl ByteSink<'_> {
+    /// Writes `p` after the primes so far.
+    fn put(&mut self, p: u64) -> Result<(), KernelError> {
+        let slot = self
+            .out
+            .get_mut(self.at..self.at + 8)
+            .ok_or(KernelError::InvalidArgument(
+                "the output cannot take every prime",
+            ))?;
+        slot.copy_from_slice(&p.to_ne_bytes());
+        self.at += 8;
+        Ok(())
+    }
+}
+
+/// An upper bound on the number of primes up to `x >= 2`, to size a buffer.
 ///
 /// Rosser–Schoenfeld (1962): pi(x) < 1.25506 x / ln x for every x > 1. The bound is
-/// evaluated in `f64` only to size a buffer. The sieve itself is exact, so rounding
-/// here can cost at most one reallocation, never a wrong or missing prime.
-fn prime_count_bound(x: u64) -> usize {
+/// evaluated in `f64`, whose few roundings move it by less than one for any bound below
+/// `2^50`, which the added 64 covers. [`primes_up_to`] only reserves this much, so there a
+/// short bound would cost one reallocation; [`primes_up_to_ne_bytes`] would report it
+/// with an error. Neither can ever give a wrong or missing prime.
+pub fn prime_count_bound(x: u64) -> usize {
     let xf = x as f64;
     let bound = 1.25506 * xf / xf.ln() + 64.0;
     if bound >= usize::MAX as f64 {
@@ -691,6 +741,32 @@ mod tests {
             let naive: Vec<u64> = (0..=limit).filter(|&n| is_prime_naive(n)).collect();
             assert_eq!(primes_up_to(limit).unwrap(), naive, "limit {limit}");
         }
+    }
+
+    #[test]
+    fn primes_as_bytes_match_primes_up_to() {
+        let span = 240 * DEFAULT_WORDS as u64;
+        let mut limits: Vec<u64> = (0..=40).collect();
+        limits.extend([1 << 16, 999_983, span - 1, span, span + 1, 2 * span + 7]);
+        for limit in limits {
+            let want = primes_up_to(limit).unwrap();
+            let mut out = vec![0xA5u8; 8 * prime_count_bound(limit.max(2)) + 3];
+            let count = primes_up_to_ne_bytes(limit, &mut out).unwrap();
+            assert_eq!(count, want.len(), "{limit}");
+            let got: Vec<u64> = out[..8 * count]
+                .chunks_exact(8)
+                .map(|b| u64::from_ne_bytes(b.try_into().unwrap()))
+                .collect();
+            assert!(got == want, "{limit}");
+            assert!(out[8 * count..].iter().all(|&b| b == 0xA5), "{limit}");
+        }
+        let mut short = vec![0u8; 8 * 25 - 1];
+        assert!(matches!(
+            primes_up_to_ne_bytes(100, &mut short),
+            Err(KernelError::InvalidArgument(_))
+        ));
+        let mut exact = vec![0u8; 8 * 25];
+        assert_eq!(primes_up_to_ne_bytes(100, &mut exact), Ok(25));
     }
 
     #[test]

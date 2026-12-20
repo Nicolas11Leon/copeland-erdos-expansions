@@ -322,7 +322,7 @@ jobs:
           cargo +nightly-2026-12-15 miri test -p ceexp_asm --locked --no-default-features
       - name: The integer engine of ceexp_core under Miri
         working-directory: rust
-        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix
+        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix ball
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies

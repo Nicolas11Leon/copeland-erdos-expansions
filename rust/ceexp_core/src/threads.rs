@@ -82,6 +82,44 @@ where
     }
 }
 
+/// Calls `f(k, part)` on the `k`-th part of `out`, the one that ends at `ends[k]` and
+/// starts where the previous one ends (or at 0), on the thread pool when the parts hold
+/// at least [`PARALLEL_MIN`] elements in all, there are more than one, and the `parallel`
+/// feature is on. `ends` does not decrease and stays within `out`, so that a part may be
+/// empty. `f` must fill each part from its index alone, so that the values do not depend
+/// on the thread.
+pub(crate) fn fill_parts<T, F>(out: &mut [T], ends: &[usize], f: F)
+where
+    T: Send,
+    F: Fn(usize, &mut [T]) + Sync + Send,
+{
+    let mut parts = Vec::with_capacity(ends.len());
+    let mut tail = out;
+    let mut start = 0;
+    for &end in ends {
+        let (part, rest) = tail.split_at_mut(end - start);
+        parts.push(part);
+        tail = rest;
+        start = end;
+    }
+    #[cfg(feature = "parallel")]
+    if start >= PARALLEL_MIN && parts.len() > 1 {
+        if let Some(pool) = pool() {
+            use rayon::prelude::*;
+            pool.install(|| {
+                parts
+                    .into_par_iter()
+                    .enumerate()
+                    .for_each(|(k, part)| f(k, part))
+            });
+            return;
+        }
+    }
+    for (k, part) in parts.into_iter().enumerate() {
+        f(k, part);
+    }
+}
+
 /// The number of threads that [`join`] can run on: those of the pool when the `parallel`
 /// feature is on and the pool is usable, and 1 otherwise. The first call builds the pool.
 pub(crate) fn width() -> usize {
@@ -145,6 +183,32 @@ mod tests {
                 }
             });
             assert_eq!(out, (0..len).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn parts_are_filled_from_their_index_on_any_thread() {
+        for len in [0, 1, 7, PARALLEL_MIN, 5 * PARALLEL_MIN + 3] {
+            // Parts of 0, 300, 600, 900 and 1,200 elements in turn, the last one cut at len.
+            let mut ends = Vec::new();
+            let mut end = 0;
+            while end < len {
+                end = (end + 300 * (ends.len() % 5)).min(len);
+                ends.push(end);
+            }
+            let mut out = vec![(0usize, 0usize); len];
+            fill_parts(&mut out, &ends, |k, part| {
+                for (i, x) in part.iter_mut().enumerate() {
+                    *x = (k, i);
+                }
+            });
+            let mut expected = Vec::new();
+            let mut start = 0;
+            for (k, &end) in ends.iter().enumerate() {
+                expected.extend((0..end - start).map(|i| (k, i)));
+                start = end;
+            }
+            assert_eq!(out, expected);
         }
     }
 
