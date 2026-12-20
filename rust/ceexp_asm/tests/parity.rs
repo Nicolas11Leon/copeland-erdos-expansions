@@ -962,15 +962,19 @@ proptest! {
     }
 }
 
-/// Groups of 32 at the edges of the FMA version: moduli just below `2^50` (bases 0 to 2)
-/// and just below `2^51 / b` (bases 3 and 10), with one lane just past the edge in some
-/// groups, which sends them to the scalar version; exponents of 0, 1 and 64 bits, and
-/// mixed; at the lengths around a group. Miri tries one length.
+/// Groups of 32 at the edges of the FMA version of x86_64 and the NEON version of aarch64:
+/// moduli just below `2^50` and just below `2^51 / b` or `2^50 / b`, the residue `b` of
+/// the base taken as 1 when it is 0, with one lane just past the edge in some groups,
+/// which sends them to the scalar version; exponents of 0, 1 and 64 bits, and mixed; at
+/// the lengths around a group. Miri tries one length.
 #[test]
 fn powmod_batch_agrees_at_the_fma_edges() {
     let tables = tables();
-    for base in [0u64, 1, 2, 3, 10] {
-        let top = (((1u64 << 51) - 1) / base.max(2)).min((1 << 50) - 1);
+    for (base, limit) in [0u64, 1, 2, 3, 10]
+        .into_iter()
+        .flat_map(|base| [(base, 1u64 << 51), (base, 1 << 50)])
+    {
+        let top = ((limit - 1) / base.max(1)).min((1 << 50) - 1);
         let top = top - (1 - top % 2);
         for past in [false, true] {
             let moduli: Vec<u64> = (0..65u64)
