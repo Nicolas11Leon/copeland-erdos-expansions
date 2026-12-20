@@ -16,7 +16,7 @@
 use std::time::Instant;
 
 use ceexp_core::KernelError;
-use ceexp_core::ball::{Ball, Mag};
+use ceexp_core::ball::{Ball, Mag, certified_neg_log10_tenths};
 use ceexp_core::bigint::Int;
 use ceexp_core::exact_interval::Rational;
 
@@ -156,38 +156,6 @@ fn approx_observed_digits(b: &Ball, prec: u64) -> f64 {
     }
 }
 
-/// Pure-integer outward-certified decimal exponent `k` (in tenths): returns `None` if `u == 0`,
-/// otherwise the largest integer `k` such that `u <= 10^(-k/10)` verified strictly in `Int`
-/// arithmetic (`A^10 * 10^k <= B^10` for `k >= 0`, `A^10 <= B^10 * 10^(-k)` for `k < 0`).
-fn certified_neg_log10_tenths(u: &Rational) -> Option<i64> {
-    if u.numer().is_zero() {
-        return None;
-    }
-    assert!(u.numer().is_positive(), "upper bound must be non-negative");
-    let ten = Int::from(10u64);
-    let a10 = u.numer().checked_pow(10).unwrap();
-    let b10 = u.denom().checked_pow(10).unwrap();
-    let holds = |k: i64| -> bool {
-        if k >= 0 {
-            let p10 = ten.checked_pow(k as u64).unwrap();
-            a10.checked_mul(&p10).unwrap() <= b10
-        } else {
-            let p10 = ten.checked_pow((-k) as u64).unwrap();
-            a10 <= b10.checked_mul(&p10).unwrap()
-        }
-    };
-    let diff_bits = (u.denom().bit_length() as i128) - (u.numer().bit_length() as i128);
-    let mut k = ((diff_bits * 30_103) / 10_000) as i64;
-    while !holds(k) {
-        k -= 1;
-    }
-    while holds(k + 1) {
-        k += 1;
-    }
-    debug_assert!(holds(k) && !holds(k + 1));
-    Some(k)
-}
-
 /// Format an integer tenths exponent `k` as `10^-d.t` (or `10^+d.t` for `k < 0`) using integer ops.
 fn format_certified_pow10(k_opt: Option<i64>) -> String {
     match k_opt {
@@ -211,7 +179,7 @@ fn format_certified_upper(b: &Ball) -> String {
         return "0".to_string();
     }
     let u = mag.to_rational().unwrap();
-    let k = certified_neg_log10_tenths(&u);
+    let k = certified_neg_log10_tenths(&u).unwrap();
     format!(
         "{} (exact dyadic {} * 2^{})",
         format_certified_pow10(k),
@@ -220,47 +188,14 @@ fn format_certified_upper(b: &Ball) -> String {
     )
 }
 
-/// Regression check on tenth-decimal boundaries so `<= 10^(-k/10)` never rounds favorably.
+/// Smoke check on tenth-decimal boundaries (full boundary + tail suite runs in `ceexp_core::ball::tests`).
 fn verify_certified_decimal_bound_edges() {
     assert_eq!(
-        certified_neg_log10_tenths(&Rational::from_int(Int::ZERO)),
+        certified_neg_log10_tenths(&Rational::from_int(Int::ZERO)).unwrap(),
         None
     );
-
-    // 2^-60 ~ 10^-18.0618 -> certified outward bound MUST be 10^-18.0 (k=180), NEVER 18.1!
     let two_m60 = Rational::new(Int::ONE, Int::ONE.checked_shl(60).unwrap()).unwrap();
-    assert_eq!(certified_neg_log10_tenths(&two_m60), Some(180));
-
-    // 0.99 * 2^-60 ~ 10^-18.066 -> still > 10^-18.1, so MUST give k=180.
-    let almost_two_m60 = Rational::new(
-        Int::from(99u64),
-        Int::from(100u64)
-            .checked_mul(&Int::ONE.checked_shl(60).unwrap())
-            .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(certified_neg_log10_tenths(&almost_two_m60), Some(180));
-
-    // Exact 10^-18 and both sides of the tenth boundary:
-    let ten18 = Int::from(10u64).checked_pow(18).unwrap();
-    let ten25 = Int::from(10u64).checked_pow(25).unwrap();
-    let ten7 = Int::from(10u64).checked_pow(7).unwrap();
-    let exact_10m18 = Rational::new(Int::ONE, ten18).unwrap();
-    let just_above = Rational::new(&ten7 + &Int::ONE, ten25.clone()).unwrap();
-    let just_below = Rational::new(&ten7 - &Int::ONE, ten25).unwrap();
-    assert_eq!(certified_neg_log10_tenths(&exact_10m18), Some(180));
-    assert_eq!(certified_neg_log10_tenths(&just_above), Some(179));
-    assert_eq!(certified_neg_log10_tenths(&just_below), Some(180));
-
-    // Values >= 1 (negative k): 1 -> k=0, 2 -> k=-4 (10^0.3 < 2 <= 10^0.4).
-    assert_eq!(
-        certified_neg_log10_tenths(&Rational::from_int(Int::ONE)),
-        Some(0)
-    );
-    assert_eq!(
-        certified_neg_log10_tenths(&Rational::from_int(Int::from(2u64))),
-        Some(-4)
-    );
+    assert_eq!(certified_neg_log10_tenths(&two_m60).unwrap(), Some(180));
 }
 
 /// Certified continuous tail upper bounds for `[0, a] U [1 - a, 1]` at cutoff `T = n_half * h`.

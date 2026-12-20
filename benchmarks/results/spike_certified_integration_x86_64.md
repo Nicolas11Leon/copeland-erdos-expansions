@@ -1,4 +1,4 @@
-# Certified Integration Spike: 1D `tanh-sinh` on `Ball` and QMC with Certified Root Remainder-and-Carry Chains (B4.3 Part 1, #361)
+# Certified Integration Spike: 1D `tanh-sinh` on `Ball` and Kronecker-Sequence QMC via Certified Root Remainder-and-Carry Chains (B4.3 Part 1, #361)
 
 This Phase 1 spike evaluates two experimental integration directions on `x86_64` (Intel Core
 i5-10300H, 8 logical threads, Linux, release build) with reproducible harnesses and no external
@@ -6,11 +6,14 @@ C dependencies:
 
 1. **1D `tanh-sinh` quadrature over `ceexp_core::ball::Ball`** (`rust/ceexp_core/examples/bench_quadrature_spike.rs`)
    comparing 1-thread vs deterministic 8-thread evaluation (bit-for-bit identical reduction)
-   and cutoff scaling ($T = 3.0$ vs $T = 4.0$) with certified continuous tail bounds;
+   and cutoff scaling ($T = 3.0$ vs $T = 4.0$) with certified continuous tail bounds
+   (verified in CI via `ceexp_core::ball::certified_neg_log10_tenths`);
 2. **Deterministic QMC in dimensions $d = 2 \dots 32$** (`benchmarks/bench_qmc_rootchains.py`,
-   tested by `tests/test_qmc_spike.py`) comparing **certified root remainder-and-carry chains
-   with $b = 1$ (Paper 9)** ($r_{k,j} = \{k \sqrt{p_j}\}$) against unscrambled Halton and
-   pseudo-random Monte Carlo, with an exact `Fraction` oracle (`--verify`).
+   tested by `tests/test_qmc_spike.py`) comparing the **classical Kronecker sequence**
+   $x_{k,j} = \{k \sqrt{p_j}\}$ (equidistributed by Weyl's criterion and Besicovitch's linear
+   independence theorem over $\mathbb{Q}$), evaluated through Paper 9's **certified root
+   remainder-and-carry quantization ($b = 1$)**, against unscrambled Halton and pseudo-random
+   Monte Carlo, with an exact `Fraction` oracle (`--verify`).
 
 ---
 
@@ -70,7 +73,14 @@ extending $T$ to $4.0$ (129 nodes) lifts accuracy to $\sim 19.0$/$36.7$ digits i
 
 ---
 
-## 2. Deterministic QMC with certified root remainder-and-carry chains ($b = 1$, Paper 9)
+## 2. Deterministic Kronecker-sequence QMC via certified root remainder-and-carry chains ($b = 1$, Paper 9)
+
+The underlying quasi-Monte Carlo point set $(\{k \sqrt{p_1}\}, \dots, \{k \sqrt{p_d}\})_{k \ge 1}$
+is the classical **Kronecker sequence** (whose uniform distribution on $[0, 1)^d$ follows from
+Weyl's equidistribution criterion and Besicovitch's theorem on the $\mathbb{Q}$-linear
+independence of square roots of distinct squarefree integers); Paper 9 supplies the exact
+integer root remainder-and-carry quantization $u_{k,j} = \operatorname{isqrt}(k^2 p_j Q^2) \bmod Q$
+($b = 1$) without floating-point accumulation drift.
 
 Commands:
 
@@ -83,7 +93,7 @@ PYTHONPATH=src python -m unittest tests/test_qmc_spike.py
 Test integrand: $d$-dimensional Sobol–Genz product
 $$g_d(x) = \prod_{j=1}^d \frac{|4 x_j - 2| + j}{1 + j}, \qquad \int_{[0,1]^d} g_d(x)\,dx = 1.$$
 
-| Dim $d$ | Samples $N$ | Root-chain QMC ($b = 1$, `fsum`) | Halton QMC | Monte Carlo (5-seed RMSE) | Exact abs diff |
+| Dim $d$ | Samples $N$ | Kronecker QMC (root-chain $b = 1$, `fsum`) | Halton QMC | Monte Carlo (5-seed RMSE) | Exact abs diff |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2 | 1,024 | 5.084e-04 | 7.003e-04 | 4.856e-03 | 5.474e-17 |
 | 2 | 4,096 | 2.056e-04 | 1.783e-04 | 4.700e-03 | 2.248e-17 |

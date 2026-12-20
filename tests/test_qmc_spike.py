@@ -1,4 +1,4 @@
-"""Unit tests for the B4.3 QMC root-chain spike harness (`benchmarks/bench_qmc_rootchains.py`)."""
+"""Unit tests for the B4.3 Kronecker-sequence (root-chain b=1) QMC spike harness (`benchmarks/bench_qmc_rootchains.py`)."""
 
 from __future__ import annotations
 
@@ -132,7 +132,8 @@ class TestQmcRootChainsSpike(unittest.TestCase):
         # Pairwise-coprime composite bases [4, 9] remain valid for Halton.
         self.assertGreaterEqual(qmc._halton_qmc_error(2, 16, [4, 9]), 0.0)
 
-        # Root chains require integers >= 2 with distinct squarefree cores > 1.
+        # Classical Kronecker sequences {k * sqrt(p_j)} require radicands >= 2 with distinct
+        # squarefree cores > 1 (Besicovitch's theorem) for Q-linear independence and equidistribution.
         for bad_dim, bad_rads in (
             (1, [4]),
             (2, [4, 9]),

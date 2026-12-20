@@ -1,11 +1,13 @@
-"""Spike benchmark: deterministic QMC with certified root remainder-and-carry chains (b = 1, Paper 9).
+"""Spike benchmark: deterministic QMC with the classical Kronecker sequence evaluated via
+certified root remainder-and-carry chains (b = 1, Paper 9).
 
 Compares quasi-Monte Carlo integration error on the d-dimensional Sobol-Genz product test
 integrand g_d(x) = prod_{j=1}^d (|4 x_j - 2| + j) / (1 + j) (exact integral = 1) across
 dimensions d in {2, 4, 8, 16, 32} and sample counts N in {1024, 4096, 16384}:
 
-1. Certified root remainder-and-carry chains with b = 1 (Paper 9):
-   x_{k, j} = {k * sqrt(p_j)} generated via exact integer square roots (`ceexp.first_primes`),
+1. Classical Kronecker sequence x_{k, j} = {k * sqrt(p_j)} (Weyl equidistribution with
+   Q-linear independence by Besicovitch's theorem), quantized via Paper 9's certified root
+   remainder-and-carry chains with b = 1 (`isqrt(k^2 * p_j * Q^2) mod Q` on `ceexp.first_primes`),
    requiring integers >= 2 with distinct squarefree cores > 1 (rejecting squares like [4, 9]
    and dependent pairs like [2, 8]).
 2. Halton low-discrepancy sequence in pairwise-coprime integer bases >= 2 (rejecting correlated
@@ -116,7 +118,8 @@ def _halton_val(index: int, base: int) -> float:
 
 
 def _root_chain_qmc_error(dim: int, n: int, primes: Sequence[int], scale: int = 1 << 53) -> float:
-    # Exact quantized root remainder-and-carry coordinates (b = 1, Paper 9):
+    # Classical Kronecker sequence {k * sqrt(p_j)} quantized via exact integer root
+    # remainder-and-carry chains (b = 1, Paper 9):
     # u_{k, p} = isqrt(k^2 * p * Q^2) mod Q with Q = 2^53 (exact integer oracle for
     # floor(Q * {k * sqrt(p)})); integrand evaluation uses float64 with exact `math.fsum`
     # accumulation to suppress sequential summation drift.
@@ -183,7 +186,9 @@ def _mc_rmse(dim: int, n: int, trials: int = 5) -> float:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Root-chain QMC spike benchmark (B4.3, #361)")
+    parser = argparse.ArgumentParser(
+        description="Kronecker-sequence (root-chain b=1) QMC spike benchmark (B4.3, #361)"
+    )
     parser.add_argument(
         "--verify",
         action="store_true",
@@ -218,14 +223,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
         return
 
-    print("| Dim d | Samples N | Root-chain QMC (b=1) | Halton QMC | Monte Carlo (5-seed RMSE) |")
+    print(
+        "| Dim d | Samples N | Kronecker QMC (root-chain b=1) | Halton QMC | Monte Carlo (5-seed RMSE) |"
+    )
     print("| ---: | ---: | ---: | ---: | ---: |")
     for d in (2, 4, 8, 16, 32):
         for n in (1024, 4096, 16384):
             e_rc = _root_chain_qmc_error(d, n, primes)
             e_ha = _halton_qmc_error(d, n, primes)
             e_mc = _mc_rmse(d, n)
-            print(f"| {d:>5} | {n:>9} | {e_rc:>20.3e} | {e_ha:>10.3e} | {e_mc:>25.3e} |")
+            print(f"| {d:>5} | {n:>9} | {e_rc:>30.3e} | {e_ha:>10.3e} | {e_mc:>25.3e} |")
 
 
 if __name__ == "__main__":

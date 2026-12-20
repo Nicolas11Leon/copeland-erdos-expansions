@@ -1042,6 +1042,53 @@ impl Ball {
     }
 }
 
+/// Pure-integer outward-certified decimal exponent `k` (in tenths) for a non-negative rational
+/// upper bound `u = A / B >= 0`.
+///
+/// Returns:
+/// - `Ok(None)` when `u == 0`,
+/// - `Ok(Some(k))` for the largest integer `k` such that `u <= 10^(-k / 10)`, certified strictly
+///   in exact `Int` arithmetic without floating-point rounding (`A^10 * 10^k <= B^10` for `k >= 0`,
+///   and `A^10 <= B^10 * 10^(-k)` for `k < 0`),
+/// - `Err(KernelError::InvalidArgument)` when `u < 0`.
+pub fn certified_neg_log10_tenths(u: &Rational) -> Result<Option<i64>, KernelError> {
+    if u.numer().is_negative() {
+        return Err(KernelError::InvalidArgument(
+            "certified_neg_log10_tenths requires a non-negative upper bound",
+        ));
+    }
+    if u.numer().is_zero() {
+        return Ok(None);
+    }
+    let ten = Int::from(10u64);
+    let a10 = u.numer().checked_pow(10)?;
+    let b10 = u.denom().checked_pow(10)?;
+    let holds = |k: i64| -> Result<bool, KernelError> {
+        if k >= 0 {
+            let p10 = ten.checked_pow(k as u64)?;
+            Ok(a10.checked_mul(&p10)? <= b10)
+        } else {
+            let p10 = ten.checked_pow(k.unsigned_abs())?;
+            Ok(a10 <= b10.checked_mul(&p10)?)
+        }
+    };
+    let diff_bits = (u.denom().bit_length() as i128) - (u.numer().bit_length() as i128);
+    let mut k = i64::try_from((diff_bits * 30_103) / 10_000).map_err(|_| KernelError::TooLarge)?;
+    while !holds(k)? {
+        k = k.checked_sub(1).ok_or(KernelError::TooLarge)?;
+    }
+    loop {
+        let next = k.checked_add(1).ok_or(KernelError::TooLarge)?;
+        if holds(next)? {
+            k = next;
+        } else {
+            break;
+        }
+    }
+    debug_assert!(holds(k).unwrap_or(false));
+    Ok(Some(k))
+}
+
 /// Rigorous outward-rounded rational bounds `(lo, hi)` with `lo <= sqrt(r) <= hi` for `r > 0`.
 fn sqrt_rational_bounds(r: &Rational, prec: u64) -> Result<(Rational, Rational), KernelError> {
     if !r.numer().is_positive() {
@@ -1821,6 +1868,144 @@ mod tests {
                     ));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn certified_neg_log10_tenths_boundaries_and_tanh_sinh_tails() {
+        let assert_exact_tenths = |u: &Rational, expected: i64| {
+            let got = certified_neg_log10_tenths(u).unwrap();
+            assert_eq!(got, Some(expected));
+            let ten = Int::from(10u64);
+            let a10 = u.numer().checked_pow(10).unwrap();
+            let b10 = u.denom().checked_pow(10).unwrap();
+            let check = |k: i64| -> bool {
+                if k >= 0 {
+                    a10.checked_mul(&ten.checked_pow(k as u64).unwrap())
+                        .unwrap()
+                        <= b10
+                } else {
+                    a10 <= b10
+                        .checked_mul(&ten.checked_pow(k.unsigned_abs()).unwrap())
+                        .unwrap()
+                }
+            };
+            assert!(check(expected), "outward bound violated for k={expected}");
+            assert!(!check(expected + 1), "bound not maximal for k={expected}");
+        };
+
+        // Negative upper bounds must be rejected; exact zero returns None.
+        assert!(matches!(
+            certified_neg_log10_tenths(&Rational::from_int(Int::from(-1i64))),
+            Err(KernelError::InvalidArgument(_))
+        ));
+        assert_eq!(
+            certified_neg_log10_tenths(&Rational::from_int(Int::ZERO)).unwrap(),
+            None
+        );
+
+        // 2^-60 ~ 10^-18.0618 -> certified outward bound MUST be 10^-18.0 (k=180), never 18.1.
+        let two_m60 = Rational::new(Int::ONE, Int::ONE.checked_shl(60).unwrap()).unwrap();
+        assert_exact_tenths(&two_m60, 180);
+
+        // 0.99 * 2^-60 ~ 10^-18.066 -> still strictly > 10^-18.1, so k=180.
+        let almost_two_m60 = Rational::new(
+            Int::from(99u64),
+            Int::from(100u64)
+                .checked_mul(&Int::ONE.checked_shl(60).unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+        assert_exact_tenths(&almost_two_m60, 180);
+
+        // Exact 10^-18 and both sides of the tenth boundary.
+        let ten18 = Int::from(10u64).checked_pow(18).unwrap();
+        let ten25 = Int::from(10u64).checked_pow(25).unwrap();
+        let ten7 = Int::from(10u64).checked_pow(7).unwrap();
+        assert_exact_tenths(&Rational::new(Int::ONE, ten18).unwrap(), 180);
+        assert_exact_tenths(
+            &Rational::new(&ten7 + &Int::ONE, ten25.clone()).unwrap(),
+            179,
+        );
+        assert_exact_tenths(&Rational::new(&ten7 - &Int::ONE, ten25).unwrap(), 180);
+
+        // Values >= 1 (negative k): 1 -> 0, 2 -> -4 (10^0.3 < 2 <= 10^0.4),
+        // 10 -> -10, 10 + 1/1000 -> -11.
+        assert_exact_tenths(&Rational::from_int(Int::ONE), 0);
+        assert_exact_tenths(&Rational::from_int(Int::from(2u64)), -4);
+        assert_exact_tenths(&Rational::from_int(Int::from(10u64)), -10);
+        assert_exact_tenths(
+            &Rational::new(Int::from(10_001u64), Int::from(1_000u64)).unwrap(),
+            -11,
+        );
+
+        // Continuous tanh-sinh tail bounds outside [a, 1 - a], a = 1 / (1 + exp(pi * sinh(T))):
+        // certifies the reported T = 3 and T = 4 tail bounds inside CI `cargo test`.
+        let upper_rat = |b: &Ball| -> Rational {
+            Mag::from_int_abs_ceil(&b.mid, b.exp)
+                .unwrap()
+                .add_ceil(b.rad)
+                .unwrap()
+                .to_rational()
+                .unwrap()
+        };
+        let cases: &[(i64, u64, i64, i64, i64)] = if cfg!(miri) {
+            &[(3, 96, 136, 65, 121)]
+        } else {
+            &[(3, 256, 136, 65, 121), (4, 256, 372, 183, 352)]
+        };
+        let one = Ball::from_int(Int::ONE);
+        let two = Ball::from_int(Int::from(2u64));
+        let half = Ball::from_dyadic(Int::ONE, -1);
+        for &(t_val, prec, exp_a, exp_inv_sqrt, exp_ln) in cases {
+            let work_prec = prec + 64;
+            let pi = Ball::pi(work_prec).unwrap();
+            let t = Ball::from_int(Int::from(t_val));
+            let et = t.exp(work_prec).unwrap();
+            let emt = t.neg().exp(work_prec).unwrap();
+            let sinh_t = et
+                .sub(&emt, work_prec)
+                .unwrap()
+                .mul(&half, work_prec)
+                .unwrap();
+            let e_neg = pi
+                .mul(&sinh_t, work_prec)
+                .unwrap()
+                .neg()
+                .exp(work_prec)
+                .unwrap();
+            let a = e_neg
+                .div(&one.add(&e_neg, work_prec).unwrap(), work_prec)
+                .unwrap();
+            let one_minus_a = one.sub(&a, work_prec).unwrap();
+
+            let tail_inv_sqrt = two
+                .mul(&a.sqrt(work_prec).unwrap(), work_prec)
+                .unwrap()
+                .add(
+                    &two.mul(
+                        &one.sub(&one_minus_a.sqrt(work_prec).unwrap(), work_prec)
+                            .unwrap(),
+                        work_prec,
+                    )
+                    .unwrap(),
+                    work_prec,
+                )
+                .unwrap();
+
+            let ln_a = a.ln(work_prec).unwrap();
+            let ln_1ma = one_minus_a.ln(work_prec).unwrap();
+            let tail_abs_ln = a
+                .mul(&one.sub(&ln_a, work_prec).unwrap(), work_prec)
+                .unwrap()
+                .add(&a, work_prec)
+                .unwrap()
+                .add(&one_minus_a.mul(&ln_1ma, work_prec).unwrap(), work_prec)
+                .unwrap();
+
+            assert_exact_tenths(&upper_rat(&a), exp_a);
+            assert_exact_tenths(&upper_rat(&tail_inv_sqrt), exp_inv_sqrt);
+            assert_exact_tenths(&upper_rat(&tail_abs_ln), exp_ln);
         }
     }
 }
