@@ -49,7 +49,7 @@ All multi-byte lengths are big-endian unsigned integers:
 
 - `terms_sha256` and `interval_sha256` are **identical** to JSON `schema_version = 2`.
 - Decoding verifies magic, header fields, exact `term_count`, trailing padding bits (must be zero), `terms_sha256` (covering all decoded terms), and `interval_sha256` (covering `algorithm`, `base`, `lo_num`, `hi_num`, `den`, `max_terms`, `guard`, and `guarantee_level`). Provenance metadata (`ceexp_version`, `engine`) is informative and not MAC-protected.
-- The canonical encoder/decoder lives in pure Python `stdlib` (`src/ceexp/certificate.py`, ~80 lines with zero external dependencies) and has a matching `#![forbid(unsafe_code)]` Rust codec module in `rust/ceexp_core/src/codec.rs` (`wasm32`-clean, zero external dependencies).
+- The canonical encoder/decoder lives in pure Python `stdlib` (`src/ceexp/certificate.py`, ~330 lines with zero external dependencies) and has a matching `#![forbid(unsafe_code)]` Rust codec module in `rust/ceexp_core/src/codec.rs` (`wasm32`-clean, zero external dependencies).
 
 ## Consequences
 

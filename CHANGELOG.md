@@ -60,6 +60,12 @@
     - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
   - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
 
+### Binary certificate container (E3: #355)
+- **Hybrid binary entropic `.ceexp` v3 container (#356, [ADR-0014](docs/adrs/0014-contenedor-binario-entropico-ceexp-v3.md)):**
+  - Added `ceexp.to_ceexp(cert, *, codec=None)`, `ceexp.from_ceexp(payload)`, `ExpansionCertificate.to_ceexp()`, `ExpansionCertificate.from_ceexp()`, `BINARY_SCHEMA_VERSION = 3`, and `CEEXP_CODECS` (`"elias_gamma_luroth"`, `"elias_gamma_cf"`, `"varlen_zigzag"`), plus a matching `#![forbid(unsafe_code)]` Rust codec module (`rust/ceexp_core/src/codec.rs`).
+  - Preserves exact round-trip equality and bit-identical `terms_sha256` / `interval_sha256` with JSON `schema_version = 2` across all backends. Omits redundant decimal endpoint strings via `interval_encoding = "canonical_decimal_digits"` when `base == 10` and `digits` defines the canonical interval (retaining full backwards-compatible decoding of explicit-endpoint v3 headers).
+  - Measured compression on 5,000-digit Copeland–Erdős certificates: **2.90 bits/term** (Lüroth, **5.84×** body / **4.29×** full container vs. compact JSON; **14.11×** / **8.12×** vs. 2-space indented JSON) and **3.51 bits/term** (CF, **4.91×** body / **4.04×** full container vs. compact JSON; **11.75×** / **7.22×** vs. indented JSON). Updated the B3.1 DoD in `docs/plans/BACKLOG_V4_1.md` to reflect the theoretical entropy ceiling (~5.75× for Lüroth vs. compact JSON).
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).
