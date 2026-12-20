@@ -52,6 +52,24 @@ impl Mag {
         self.mant == 0
     }
 
+    /// Returns `true` iff `self` satisfies the canonical `Mag` normalization invariant.
+    #[inline]
+    pub const fn is_normalized(self) -> bool {
+        (self.mant == 0 && self.exp == 0)
+            || (self.mant >= MAG_HALF as u32 && self.mant < MAG_ONE as u32)
+    }
+
+    /// Asserts in debug/test builds that `self` satisfies the canonical `Mag` invariant.
+    #[inline]
+    pub fn debug_check_invariant(self) {
+        debug_assert!(
+            self.is_normalized(),
+            "non-normalized Mag {{ mant: {}, exp: {} }}",
+            self.mant,
+            self.exp
+        );
+    }
+
     /// Normalize a non-zero `u64` mantissa `m` representing `m * 2^bit_exp`, rounding **up** to 30 bits.
     fn from_u64_scaled_ceil(m: u64, bit_exp: i128) -> Result<Self, KernelError> {
         if m == 0 {
@@ -195,6 +213,8 @@ impl Mag {
     /// Assumes both operands are valid lower bounds; shifts and carries round strictly toward zero
     /// and never overflow `i64` exponents.
     pub fn add_lower(self, other: Mag) -> Self {
+        self.debug_check_invariant();
+        other.debug_check_invariant();
         if self.is_zero() {
             return other;
         }
@@ -238,6 +258,8 @@ impl Mag {
     ///
     /// Assumes `self` is a lower bound and `other` is an upper bound, so the result is a valid lower bound.
     pub fn sub_lower(self, other: Mag) -> Self {
+        self.debug_check_invariant();
+        other.debug_check_invariant();
         if other.is_zero() {
             return self;
         }
@@ -298,6 +320,8 @@ impl Mag {
 
     /// Upper bound on `self / denom_lower` (requires `denom_lower > 0`).
     pub fn div_ceil(self, denom_lower: Mag) -> Result<Self, KernelError> {
+        self.debug_check_invariant();
+        denom_lower.debug_check_invariant();
         if denom_lower.is_zero() {
             return Err(KernelError::DivisionByZero("zero magnitude denominator"));
         }
@@ -320,6 +344,8 @@ impl Mag {
     /// Used when converting an exact positive rational `num / den` into a rigorous
     /// lower-bound `Mag` when the fast 30-bit midpoint-radius filter is inconclusive.
     pub fn div_lower(self, denom_upper: Mag) -> Result<Self, KernelError> {
+        self.debug_check_invariant();
+        denom_upper.debug_check_invariant();
         if denom_upper.is_zero() {
             return Err(KernelError::DivisionByZero("zero magnitude denominator"));
         }
@@ -351,6 +377,7 @@ impl Mag {
 
     /// Lower bound on `sqrt(self)` (for denominator bounding in `Ball::sqrt`).
     pub fn sqrt_lower(self) -> Self {
+        self.debug_check_invariant();
         if self.is_zero() {
             return Self::ZERO;
         }
@@ -497,6 +524,7 @@ impl Ball {
 
     /// Round `mid` down to at most `prec` significant bits, folding truncation error into `rad`.
     pub fn round(self, prec: u64) -> Result<Self, KernelError> {
+        self.rad.debug_check_invariant();
         let p = prec.max(2);
         if self.mid.is_zero() {
             return Ok(Self {
@@ -601,6 +629,8 @@ impl Ball {
     /// Performs a single big-integer product `self.mid * other.mid` and propagates the
     /// rigorous radius bound `|m1|*r2 + |m2|*r1 + r1*r2`.
     pub fn mul(&self, other: &Ball, prec: u64) -> Result<Self, KernelError> {
+        self.rad.debug_check_invariant();
+        other.rad.debug_check_invariant();
         let m1_mag = Mag::from_int_abs_ceil(&self.mid, self.exp)?;
         let m2_mag = Mag::from_int_abs_ceil(&other.mid, other.exp)?;
         let t1 = m1_mag.mul_ceil(other.rad)?;
@@ -617,6 +647,7 @@ impl Ball {
 
     /// Outward-rounded squaring `self^2` at working precision `prec` bits.
     pub fn sqr(&self, prec: u64) -> Result<Self, KernelError> {
+        self.rad.debug_check_invariant();
         let m_mag = Mag::from_int_abs_ceil(&self.mid, self.exp)?;
         // 2 * |m| * r + r^2
         let two_m_r = Mag {
@@ -688,6 +719,8 @@ impl Ball {
     /// resolution, and falls back to exact rational endpoint quotients re-centered via
     /// [`Ball::from_exact_interval`] when `other` approaches zero more closely.
     pub fn div(&self, other: &Ball, prec: u64) -> Result<Self, KernelError> {
+        self.rad.debug_check_invariant();
+        other.rad.debug_check_invariant();
         let m2_lo = Mag::from_int_abs_floor(&other.mid, other.exp)?;
         let fast_lo = m2_lo.sub_lower(other.rad);
         if fast_lo.is_zero() {
@@ -1645,7 +1678,7 @@ mod tests {
 
         // 7. Kills BOTH surviving `abs_lower_mag` mutants (selecting farthest endpoint OR returning Mag::ONE):
         //    Direct verification on positive & negative near-zero balls AND small (< 1) denominators.
-        for &(ball_lo_is_closest, sign) in &[(true, 1i64), (false, -1i64)] {
+        for &sign in &[1i64, -1i64] {
             let b = if sign > 0 { x60.clone() } else { x60.neg() };
             let low = b.abs_lower_mag().unwrap();
             assert!(!low.is_zero());
@@ -1653,7 +1686,6 @@ mod tests {
             let closest = Rational::new(Int::ONE, Int::ONE.checked_shl(60).unwrap()).unwrap();
             assert!(low_r <= closest);
             assert!(low_r < Rational::from_int(Int::ONE));
-            let _ = ball_lo_is_closest;
         }
         // Small denominator [1/8, 3/8] (fast path) and [-3/8, -1/8]: 1 / [1/8, 3/8] = [8/3, 8].
         // Replacing lower bound by Mag::ONE underestimates rad by 8x and misses endpoint 8!

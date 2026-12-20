@@ -4174,3 +4174,54 @@ proptest! {
         }
     }
 }
+
+fn arb_large_ball() -> impl Strategy<Value = Ball> {
+    (
+        any::<bool>(),
+        proptest::collection::vec(any::<u8>(), 24..=96),
+        -300i64..=300i64,
+        0u32..=(1u32 << 20),
+        -300i64..=100i64,
+    )
+        .prop_map(|(neg, bytes, exp, rad_raw, rad_exp)| {
+            let mid = Int::from_sign_magnitude_le(neg, &bytes);
+            let rad = if rad_raw == 0 {
+                Mag::ZERO
+            } else {
+                Mag::from_int_abs_ceil(&Int::from(u64::from(rad_raw)), rad_exp).expect("finite mag")
+            };
+            Ball { mid, exp, rad }
+        })
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    #[test]
+    fn ball_large_midpoint_rounding_encloses_rationals(
+        b1 in arb_large_ball(),
+        b2 in arb_large_ball(),
+        prec in prop_oneof![Just(64u64), Just(256u64), Just(512u64), Just(1024u64)],
+    ) {
+        let iv1 = b1.to_exact_interval().unwrap();
+        let iv2 = b2.to_exact_interval().unwrap();
+        let r1 = b1.clone().round(prec).unwrap();
+        let sum = b1.add(&b2, prec).unwrap();
+        let prod = b1.mul(&b2, prec).unwrap();
+        let sq = b1.sqr(prec).unwrap();
+
+        prop_assert!(r1.rad.is_normalized());
+        prop_assert!(sum.rad.is_normalized());
+        prop_assert!(prod.rad.is_normalized());
+        prop_assert!(sq.rad.is_normalized());
+
+        for x in [iv1.lo(), iv1.hi()] {
+            prop_assert!(ball_encloses_rational(&r1, x));
+            prop_assert!(ball_encloses_rational(&sq, &x.mul(x).unwrap()));
+            for y in [iv2.lo(), iv2.hi()] {
+                prop_assert!(ball_encloses_rational(&sum, &x.add(y).unwrap()));
+                prop_assert!(ball_encloses_rational(&prod, &x.mul(y).unwrap()));
+            }
+        }
+    }
+}
