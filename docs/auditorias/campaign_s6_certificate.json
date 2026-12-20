@@ -13,7 +13,7 @@
   "fdr_alpha_exact": "1/20",
   "holdout_alpha_exact": "1/100",
   "sieve_schema_version": 2,
-  "sieve_sha256": "b709102e14aa9717491ec01c6b7f2c9b59ed4a8e2a2e67cd06ee1bf69999547c",
+  "sieve_sha256": "64ae514ffa5959655693eab6e969f5f58ca0fcec1cdfdf04d5b9db6889f87a80",
   "verdicts": [
     {
       "bh_q_exact": "0/1",
@@ -27,7 +27,7 @@
       "hypothesis_id": "P19-INTRO-WIEFERICH",
       "passed_phase1_fdr": true,
       "passed_phase2_bonferroni": true,
-      "proof_ref": "papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#L60 (Introduction; p > b essential)"
+      "proof_ref": "papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#sec:intro (Section 1; p > b essential)"
     },
     {
       "bh_q_exact": "0/1",

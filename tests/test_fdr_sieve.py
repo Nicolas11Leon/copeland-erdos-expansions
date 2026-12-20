@@ -86,6 +86,22 @@ class TestFdrSieve(unittest.TestCase):
         self.assertEqual(by_id["H2"].classification, "STATISTICAL_NOISE")
         self.assertEqual(by_id["H3"].classification, "CONFIRMED_SIGNAL")
 
+        # 2b. Kills G5 (dividing Bonferroni by total empirical m instead of phase1_survivors s):
+        #     m = 3 empirical hypotheses, only s = 1 survives Phase 1 (q = 3/1000 <= 1/20).
+        #     With denominator s = 1: 1 * (1/200) <= 1/100 -> CONFIRMED_SIGNAL;
+        #     with wrong denominator m = 3: 3 * (1/200) > 1/100 -> STATISTICAL_NOISE.
+        m_gt_s = [
+            HypothesisRecord("H1", "Sole Phase-1 survivor", Fraction(1, 1000), Fraction(1, 200)),
+            HypothesisRecord("H2", "Noise 1", Fraction(1, 2), Fraction(1, 2)),
+            HypothesisRecord("H3", "Noise 2", Fraction(9, 10), Fraction(9, 10)),
+        ]
+        v_ms, _ = run_two_phase_sieve(m_gt_s, fdr_alpha=Fraction(1, 20), holdout_alpha=Fraction(1, 100))
+        by_ms = {v.hypothesis_id: v for v in v_ms}
+        self.assertEqual(by_ms["H1"].classification, "CONFIRMED_SIGNAL")
+        self.assertTrue(by_ms["H1"].passed_phase2_bonferroni)
+        self.assertEqual(by_ms["H2"].classification, "STATISTICAL_NOISE")
+        self.assertEqual(by_ms["H3"].classification, "STATISTICAL_NOISE")
+
         # 3. Kills changing `<=` to `<` in `phase1_survivors` counter.
         tie_counter = [
             HypothesisRecord("H1", "Fails when H2 is counted at q == 0.05", 0.01, 0.0075),
@@ -333,8 +349,7 @@ class TestFdrSieve(unittest.TestCase):
                     tex_path = ROOT / rel_tex
                     self.assertTrue(tex_path.is_file(), f"missing TeX ref: {rel_tex}")
                     tex_body = tex_path.read_text(encoding="utf-8")
-                    if not anchor.startswith("L"):
-                        self.assertIn(f"\\label{{{anchor}}}", tex_body)
+                    self.assertIn(f"\\label{{{anchor}}}", tex_body)
 
         s6_md_path = ROOT / "docs/auditorias/campaign_s6_report.md"
         if s6_md_path.is_file():
@@ -353,6 +368,10 @@ class TestFdrSieve(unittest.TestCase):
             self.assertIn("thm:mobius-m01", last_cell)
 
     def test_committed_s6_certificate_and_report_are_not_stale(self) -> None:
+        import contextlib
+        import io
+        import tempfile
+
         cert_path = ROOT / "docs/auditorias/campaign_s6_certificate.json"
         report_path = ROOT / "docs/auditorias/campaign_s6_report.md"
         p19_path = ROOT / "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py"
@@ -360,18 +379,22 @@ class TestFdrSieve(unittest.TestCase):
             self.skipTest("campaign artifacts or paper verifiers are not packaged in sdist")
         import consolidate_campaign_s6 as cs6  # noqa: E402
 
-        fresh_artifact, fresh_report = cs6.build_s6_artifacts()
-        fresh_json = json.dumps(fresh_artifact, indent=2, sort_keys=True) + "\n"
-        self.assertEqual(
-            cert_path.read_text(encoding="utf-8"),
-            fresh_json,
-            "docs/auditorias/campaign_s6_certificate.json is stale; re-run scripts/consolidate_campaign_s6.py",
-        )
-        self.assertEqual(
-            report_path.read_text(encoding="utf-8"),
-            fresh_report,
-            "docs/auditorias/campaign_s6_report.md is stale; re-run scripts/consolidate_campaign_s6.py",
-        )
+        # Execute the real CLI `--check` path directly against the committed artifacts.
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cs6.main(["--check"])
+        self.assertIn("OK:", buf.getvalue())
+
+        # Kills S4 (inverting `!=` to `==` in `--check`): a stale file MUST raise SystemExit.
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            (td_path / "campaign_s6_certificate.json").write_text("{}\n", encoding="utf-8")
+            (td_path / "campaign_s6_report.md").write_text(
+                report_path.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            with self.assertRaises(SystemExit) as cm:
+                cs6.main(["--check"], out_dir=td_path)
+            self.assertIn("STALE ARTIFACT", str(cm.exception))
 
 
 if __name__ == "__main__":
