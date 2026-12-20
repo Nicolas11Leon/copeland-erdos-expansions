@@ -231,7 +231,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         for n in (1024, 4096, 16384):
             e_rc = _root_chain_qmc_error(d, n, primes)
             e_ha = _halton_qmc_error(d, n, primes)
-            e_mc = _mc_rmse(d, n)
+            e_mc = _mc_rmse(d, n, trials=5)
             print(f"| {d:>5} | {n:>9} | {e_rc:>30.3e} | {e_ha:>10.3e} | {e_mc:>25.3e} |")
 
 

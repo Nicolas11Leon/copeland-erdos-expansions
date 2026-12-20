@@ -82,9 +82,11 @@ class TestQmcRootChainsSpike(unittest.TestCase):
         # g_2(1/2, 1/3) = ((|2 - 2| + 1)/2) * ((|4/3 - 2| + 2)/3) = (1/2) * (8/9) = 4/9 -> |4/9 - 1| = 5/9.
         self.assertAlmostEqual(qmc._halton_qmc_error(2, 1, primes), 5.0 / 9.0, places=15)
 
-        # Independent 5-seed and 1-seed MC RMSE checks kill running fewer than `trials` replicates.
+        # Independent 5-seed (both default and explicit) and 1-seed MC RMSE checks kill Q4.
+        rmse_default = qmc._mc_rmse(4, 64)
         rmse_5 = qmc._mc_rmse(4, 64, trials=5)
         expected_5 = _independent_mc_rmse(4, 64, trials=5)
+        self.assertEqual(rmse_default, rmse_5)
         self.assertAlmostEqual(rmse_5, expected_5, places=15)
         self.assertAlmostEqual(rmse_5, 0.05874035985465711, places=14)
 

@@ -275,46 +275,57 @@ fn bench_integral<F>(
 ) where
     F: Fn(&Ball, u64) -> Result<Ball, KernelError> + Sync,
 {
-    let mut best_1t = f64::INFINITY;
+    let mut best_1t_a = f64::INFINITY;
+    let mut best_1t_b = f64::INFINITY;
     let mut best_mt = f64::INFINITY;
     let mut res_1t = None;
     let mut res_mt = None;
-    for round in 0..3 {
+    for round in 0..5 {
         if round % 2 == 0 {
             let t0 = Instant::now();
-            let r1 = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
-            best_1t = best_1t.min(t0.elapsed().as_secs_f64() * 1e3);
+            let r1a = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
+            best_1t_a = best_1t_a.min(t0.elapsed().as_secs_f64() * 1e3);
             let t1 = Instant::now();
             let rm = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, n_threads).unwrap();
             best_mt = best_mt.min(t1.elapsed().as_secs_f64() * 1e3);
+            let t2 = Instant::now();
+            let r1b = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
+            best_1t_b = best_1t_b.min(t2.elapsed().as_secs_f64() * 1e3);
             assert_eq!(
-                r1, rm,
+                r1a, rm,
                 "parallel and serial Ball outputs must be bit-identical"
             );
-            res_1t = Some(r1);
+            assert_eq!(r1a, r1b);
+            res_1t = Some(r1a);
             res_mt = Some(rm);
         } else {
+            let t2 = Instant::now();
+            let r1b = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
+            best_1t_b = best_1t_b.min(t2.elapsed().as_secs_f64() * 1e3);
             let t1 = Instant::now();
             let rm = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, n_threads).unwrap();
             best_mt = best_mt.min(t1.elapsed().as_secs_f64() * 1e3);
             let t0 = Instant::now();
-            let r1 = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
-            best_1t = best_1t.min(t0.elapsed().as_secs_f64() * 1e3);
+            let r1a = tanh_sinh_ball_threads(&f, n_half, h_num, h_den, prec, 1).unwrap();
+            best_1t_a = best_1t_a.min(t0.elapsed().as_secs_f64() * 1e3);
             assert_eq!(
-                r1, rm,
+                r1a, rm,
                 "parallel and serial Ball outputs must be bit-identical"
             );
-            res_1t = Some(r1);
+            assert_eq!(r1a, r1b);
+            res_1t = Some(r1a);
             res_mt = Some(rm);
         }
     }
+    let best_1t = best_1t_a.min(best_1t_b);
+    let aa = best_1t_a / best_1t_b;
     let res = res_1t.unwrap();
     assert_eq!(res, res_mt.unwrap());
     let diff = res.sub(exact, prec).unwrap();
     let dec_digits = approx_observed_digits(&diff, prec);
     let cutoff = (n_half * h_num) as f64 / (h_den as f64);
     println!(
-        "| {name:<28} | {prec:>4} | {cutoff:>4.1} | {:>4} | {best_1t:>7.2} ms | {best_mt:>7.2} ms ({:>4.2}x) | ~{dec_digits:>5.1} digits |",
+        "| {name:<28} | {prec:>4} | {cutoff:>4.1} | {:>4} | {best_1t:>7.2} ms | {best_mt:>7.2} ms ({:>4.2}x, A/A {aa:.3}) | ~{dec_digits:>5.1} digits |",
         2 * n_half + 1,
         best_1t / best_mt,
     );

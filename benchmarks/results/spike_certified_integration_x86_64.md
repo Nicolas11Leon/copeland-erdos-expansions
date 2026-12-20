@@ -62,8 +62,11 @@ extending $T$ to $4.0$ (129 nodes) lifts accuracy to $\sim 19.0$/$36.7$ digits i
 
 ### Honest assessment (1D `tanh-sinh`)
 
-- **What works:** Deterministic multi-threaded `Ball` evaluation gives **3.1×–3.8×** speedup on
-  8 logical threads with bit-identical results and clean handling of endpoint singularities.
+- **What works:** Deterministic multi-threaded `Ball` evaluation gives an exploratory
+  `~3.1×–3.9×` speedup range across repeated runs on 8 logical threads with bit-identical
+  results and clean handling of endpoint singularities (single-run values fluctuate by ~±10 %
+  without an idle A/A gate; `bench_quadrature_spike.rs` now includes 5 alternated rounds with
+  an explicit A/A control column for Phase 2 confirmation).
 - **What remains for Phase 2 of #361 (before graduating to a public API):**
   1. Combine the continuous tail bound above with an explicit verified discretization remainder
      bound (e.g., certified bound on the transformed second derivative or complex-strip
@@ -106,10 +109,10 @@ $$g_d(x) = \prod_{j=1}^d \frac{|4 x_j - 2| + j}{1 + j}, \qquad \int_{[0,1]^d} g_
 | 8 | 16,384 | 1.559e-04 | 2.112e-04 | 4.342e-03 | 3.445e-17 |
 | 16 | 1,024 | 2.228e-03 | 5.148e-03 | 1.003e-02 | 6.319e-17 |
 | 16 | 4,096 | 7.318e-04 | 1.135e-03 | 6.516e-03 | 3.932e-17 |
-| 16 | 16,384 | **5.096e-05** | 5.111e-04 | 3.068e-03 | 9.052e-18 |
+| 16 | 16,384 | 5.096e-05 | 5.111e-04 | 3.068e-03 | 9.052e-18 |
 | 32 | 1,024 | 2.612e-03 | 4.549e-03 | 1.377e-02 | 2.492e-19 |
 | 32 | 4,096 | 8.461e-04 | 1.125e-03 | 9.365e-03 | 2.171e-17 |
-| 32 | 16,384 | **6.942e-05** | 4.270e-04 | 6.453e-03 | 1.509e-18 |
+| 32 | 16,384 | 6.942e-05 | 4.270e-04 | 6.453e-03 | 1.509e-18 |
 
 ### Honest assessment (QMC)
 
