@@ -1,0 +1,105 @@
+{
+  "campaign": "v4.1-B5.1-part1-section-6-fast-verifiers",
+  "ceexp_version": "4.0.0",
+  "empirical_sample": {
+    "discovery_mod4_3": 9006,
+    "discovery_n": 17983,
+    "discovery_range": "2 < p <= 200000",
+    "holdout_mod4_3": 7953,
+    "holdout_n": 15876,
+    "holdout_range": "200000 < p <= 400000",
+    "model": "two-sided normal approximation via math.erfc on odd primes mod 4"
+  },
+  "fdr_alpha_exact": "1/20",
+  "holdout_alpha_exact": "1/100",
+  "sieve_schema_version": 2,
+  "sieve_sha256": "64ae514ffa5959655693eab6e969f5f58ca0fcec1cdfdf04d5b9db6889f87a80",
+  "verdicts": [
+    {
+      "bh_q_exact": "0/1",
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "For integer base b >= 2 and prime p > b, `g_b(p^2) = 0` iff `b^(p-1) == 1 (mod p^2)` (p is base-b Wieferich)",
+      "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
+      "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
+      "hypothesis_id": "P19-INTRO-WIEFERICH",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#sec:intro (Section 1; p > b essential)"
+    },
+    {
+      "bh_q_exact": "0/1",
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "For distinct odd primes p != q and `d = gcd(p-1, q-1)`: `g_b(pq) = 0` with `b < min(p, q)` implies `2^((p-1)/d) == 1 (mod p)`, `2^((q-1)/d) == 1 (mod q)`, and `gcd(ord_p(2), ord_q(2)) = 1`; across all residue classes `b mod pq`, the reciprocal CRT system has exactly `d^2` solutions iff both congruences `2^((p-1)/d) == 1 (mod p)` and `2^((q-1)/d) == 1 (mod q)` hold simultaneously (0 otherwise), and each representative in `2 <= b < min(p, q)` gives `g_b(pq) = 0`",
+      "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
+      "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
+      "hypothesis_id": "P19-COR-COPRIME-ORD",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "papers/semiprime-zeros-mobius-teichmuller/semiprime-zeros-mobius-teichmuller.tex#cor:coprime-order (Corollary 2.3)"
+    },
+    {
+      "bh_q_exact": "0/1",
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "Under the divisibility-chain and super-exponential growth hypothesis `Lambda = infinity` of Paper 21 Theorem 2.1 (and Corollary 2.2 for primorials and factorials), `S_A = sum_{n in A} n^(-n)` has exact Engel representation and is a Liouville transcendental number",
+      "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
+      "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
+      "hypothesis_id": "P21-THM-LIOUVILLE",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex#thm:power-tower (Theorem 2.1; Corollary 2.2 cor:liouville)"
+    },
+    {
+      "bh_q_exact": "0/1",
+      "bh_q_value": 0.0,
+      "classification": "PROVED_THEOREM",
+      "description": "Under the hypotheses of Paper 21, Theorem 3.1, if `beta = b*alpha - r/s` (`gcd(r,s) = 1`, `s >= 1`), `g = gcd(b*s*p - r*q, s*q)` divides `b*s^2`, and the next partial quotient `A` of `alpha` satisfies `A > 2*b*s^2/g^2`, then the reduced transformed convergent has next partial quotient `B` with `B/A = g^2/(b*s^2) + O(1/A)` and exact integer bound `-2*b*s^2 < b*s^2*B - g^2*A < 2*g^2`",
+      "discovery_p": 0.0,
+      "discovery_p_exact": "0/1",
+      "holdout_p": 0.0,
+      "holdout_p_exact": "0/1",
+      "hypothesis_id": "P21-THM-MOBIUS-ASYMPTOTIC",
+      "passed_phase1_fdr": true,
+      "passed_phase2_bonferroni": true,
+      "proof_ref": "papers/power-towers-mobius-scaling/power-tower-transcendence-and-mobius-scaling.tex#thm:mobius-m01 (Theorem 3.1)"
+    },
+    {
+      "bh_q_exact": "3732532416087877/4503599627370496",
+      "bh_q_value": 0.8287886857001052,
+      "classification": "STATISTICAL_NOISE",
+      "description": "Disjoint holdout check on odd prime mod-4 excess (two-sided normal approx., expected noise on disjoint tail)",
+      "discovery_p": 0.8287886857001052,
+      "discovery_p_exact": "3732532416087877/4503599627370496",
+      "holdout_p": 0.811807228003433,
+      "holdout_p_exact": "457006841191617/562949953421312",
+      "hypothesis_id": "S6-STAT-MOD4-HOLDOUT",
+      "passed_phase1_fdr": false,
+      "passed_phase2_bonferroni": false,
+      "proof_ref": null
+    }
+  ],
+  "verifiers": [
+    {
+      "returncode": 0,
+      "scope": "fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2)",
+      "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
+      "stdout_lines": 12,
+      "stdout_sha256": "9428cd53c67bdd83c5b7b963f30fdd8bfdba3dfbd38e6ecfbeee030bb9693b57"
+    },
+    {
+      "returncode": 0,
+      "scope": "exact verification of Paper 21 power-tower & Mobius theorems",
+      "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
+      "stdout_lines": 10,
+      "stdout_sha256": "2a283f80ccf19badba43753a6854fc4b3f36355619e476e124eb91260225c5af"
+    }
+  ]
+}
