@@ -1,6 +1,6 @@
 # ADR-0012: Assembly and SIMD Kernels Live in an Internal `ceexp_asm` Crate, Chosen at Run Time
 
-- **Status:** Accepted
+- **Status:** Accepted; Decision 1 amended by [ADR-0015](0015-extraccion-crate-ceexp-bigint-y-versionado.md) (#365)
 - **Date:** 2026-12-15
 - **Issues:** #290 (A0.1), #291 (A0.2), #292 (A0.3), epics #284 and #285; serves the engine of [ADR-0011](0011-motor-bigint-propio-cero-dependencias.md) and keeps the portable wheels of [ADR-0010](0010-version-3-0-ruedas-multiplataforma-reproducibles.md)
 
@@ -17,7 +17,7 @@ Four constraints frame the choice:
 
 ## Decision
 
-1. **One internal crate holds all `unsafe` code.** `rust/ceexp_asm` is a workspace member with `publish = false` and no runtime dependency. It declares `#![deny(unsafe_op_in_unsafe_fn)]` and `#![warn(clippy::undocumented_unsafe_blocks)]`, and every `unsafe` block carries a `// SAFETY:` comment. `ceexp_core` keeps `#![forbid(unsafe_code)]` and calls only the safe functions of `ceexp_asm`.
+1. **One internal crate holds all `unsafe` code.** `rust/ceexp_asm` is a workspace member with `publish = false` and no runtime dependency. It declares `#![deny(unsafe_op_in_unsafe_fn)]` and `#![warn(clippy::undocumented_unsafe_blocks)]`, and every `unsafe` block carries a `// SAFETY:` comment. `ceexp_core` keeps `#![forbid(unsafe_code)]` and calls only the safe functions of `ceexp_asm`. *(Amended by [ADR-0015](0015-extraccion-crate-ceexp-bigint-y-versionado.md): during Phase 2 extraction of the standalone first-party crate `ceexp-bigint`, the `asm` kernels and scalar mirror move inside `ceexp-bigint` behind its default `asm` feature with module-level `unsafe` isolation — `#![cfg_attr(not(feature = "asm"), forbid(unsafe_code))]` and `#![cfg_attr(feature = "asm", deny(unsafe_code))]`, permitting `#[allow(unsafe_code)]` only inside the internal `asm` module — while `ceexp_core` retains unconditional `#![forbid(unsafe_code)]`.)*
 2. **A scalar mirror defines every result.** Each kernel exists in safe Rust in `ceexp_asm::scalar`. The kernels compute exact integer functions, so every path returns the same bits as the mirror, which the tests check.
 3. **The CPU is read once, at run time.** `ceexp_asm::dispatch` detects the features with the standard library's `is_x86_feature_detected!` and `is_aarch64_feature_detected!` (part of `std`, not a dependency, and working on Linux, macOS and Windows alike, where `getauxval` exists only on Linux), and caches the result in a `OnceLock`. The levels are:
    - x86_64: `baseline` (`mul`, `adc`, `sbb`), `adx` (BMI2 and ADX), `avx2` (AVX2, and FMA since #306, as in x86-64-v3) and `avx512` (AVX-512F, VL and IFMA);
