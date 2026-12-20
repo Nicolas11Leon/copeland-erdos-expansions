@@ -13,6 +13,7 @@ from ceexp.certificate import (
     ExpansionCertificate,
     _compute_interval_sha256,
     _compute_terms_sha256,
+    _decode_ceexp_terms,
     _encode_ceexp_terms,
     certify_expansion,
     from_ceexp,
@@ -138,8 +139,55 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         with self.assertRaises(ValueError):
             from_ceexp(blob[:-1])
 
+        # Trailing garbage byte appended after valid container (kills P5: accepting trailing bytes).
+        with self.assertRaisesRegex(ValueError, "body length mismatch"):
+            from_ceexp(bytes(blob) + b"\x00")
+        with self.assertRaisesRegex(ValueError, "body length mismatch"):
+            from_ceexp(bytes(blob) + b"\xff")
+
         # Exact byte-level parity with Rust codec vector: [2] -> 0b1000_0000.
         self.assertEqual(_encode_ceexp_terms([2], "elias_gamma_luroth"), b"\x80")
+
+    def test_cross_language_golden_vectors_and_canonical_varlen(self) -> None:
+        # Shared bit-exact golden vectors verified identically in
+        # rust/ceexp_core/src/codec.rs::tests::golden_parity_with_python_all_three_codecs_and_canonical_rejection.
+        v_luroth = [2, 3, 2, 5, 17, 1024]
+        exp_luroth = bytes.fromhex("a902000ffc")
+        self.assertEqual(_encode_ceexp_terms(v_luroth, "elias_gamma_luroth"), exp_luroth)
+        self.assertEqual(_decode_ceexp_terms(exp_luroth, len(v_luroth), "elias_gamma_luroth"), v_luroth)
+
+        v_cf = [-3, 1, 2, 1, 1, 4, 257]
+        exp_cf = bytes.fromhex("3564008080")
+        self.assertEqual(_encode_ceexp_terms(v_cf, "elias_gamma_cf"), exp_cf)
+        self.assertEqual(_decode_ceexp_terms(exp_cf, len(v_cf), "elias_gamma_cf"), v_cf)
+
+        # Kills P2 (15-byte boundary tag 254 vs LEB128 tag 255) across 14-, 15-, and 16-byte payloads.
+        v_varlen = [0, -1, 1, 119, -120, 120, 1 << 103, 1 << 111, 1 << 119, -(1 << 119)]
+        exp_varlen = bytes.fromhex(
+            "000102eeeff0f0"
+            "fd0000000000000000000000000001"
+            "fe000000000000000000000000000001"
+            "ff1000000000000000000000000000000001"
+            "feffffffffffffffffffffffffffffff"
+        )
+        self.assertEqual(_encode_ceexp_terms(v_varlen, "varlen_zigzag"), exp_varlen)
+        self.assertEqual(_decode_ceexp_terms(exp_varlen, len(v_varlen), "varlen_zigzag"), v_varlen)
+
+        # Reject non-canonical varlen_zigzag representations of [5] (canonical is 0x0a).
+        self.assertEqual(_decode_ceexp_terms(b"\x0a", 1, "varlen_zigzag"), [5])
+        for bad_hex in ("f00a", "ff010a", "ff81000a", "f10a00"):
+            with self.assertRaises(ValueError):
+                _decode_ceexp_terms(bytes.fromhex(bad_hex), 1, "varlen_zigzag")
+        with self.assertRaises(ValueError):
+            _decode_ceexp_terms(b"\xff\x10" + b"\x01" * 15 + b"\x00", 1, "varlen_zigzag")
+
+        # Reject trailing unconsumed bytes inside decoded term payloads for all three codecs.
+        with self.assertRaises(ValueError):
+            _decode_ceexp_terms(exp_luroth + b"\x00", len(v_luroth), "elias_gamma_luroth")
+        with self.assertRaises(ValueError):
+            _decode_ceexp_terms(exp_cf + b"\x00", len(v_cf), "elias_gamma_cf")
+        with self.assertRaises(ValueError):
+            _decode_ceexp_terms(exp_varlen + b"\x00", len(v_varlen), "varlen_zigzag")
 
     def test_mutation_killer_terms_sha256_and_fuzz_and_boundaries(self) -> None:
         import random

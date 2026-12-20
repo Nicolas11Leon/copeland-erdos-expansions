@@ -228,6 +228,9 @@ fn read_uleb128(data: &[u8], pos: &mut usize) -> Result<usize, KernelError> {
         }
         let byte = data[*pos];
         *pos += 1;
+        if shift > 0 && byte == 0 {
+            return Err(KernelError::InvalidArgument("non-canonical LEB128 length"));
+        }
         let low = (byte & 0x7f) as usize;
         if shift >= usize::BITS || (shift + 7 > usize::BITS && (low >> (usize::BITS - shift)) != 0)
         {
@@ -303,6 +306,7 @@ pub fn encode_terms(terms: &[Int], codec: Codec) -> Result<Vec<u8>, KernelError>
 
 /// Decode `term_count` exact integers from a `.ceexp` v3 body using `codec`.
 pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<Int>, KernelError> {
+    const MAX_PREALLOC: usize = 4096;
     match codec {
         Codec::EliasGammaLuroth => {
             let max_terms = body.len().saturating_mul(8);
@@ -313,7 +317,7 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
             }
             let one = Int::from(1u64);
             let mut r = BitReader::new(body);
-            let mut out = Vec::with_capacity(term_count);
+            let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
             for _ in 0..term_count {
                 let v = r.read_elias_gamma()?;
                 out.push(v + &one);
@@ -330,7 +334,7 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
             }
             let one = Int::from(1u64);
             let mut r = BitReader::new(body);
-            let mut out = Vec::with_capacity(term_count);
+            let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
             for idx in 0..term_count {
                 let v = r.read_elias_gamma()?;
                 if idx == 0 {
@@ -350,7 +354,7 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
                 ));
             }
             let mut pos = 0usize;
-            let mut out = Vec::with_capacity(term_count);
+            let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
             for _ in 0..term_count {
                 if pos >= body.len() {
                     return Err(KernelError::InvalidArgument("truncated varlen_zigzag body"));
@@ -363,7 +367,13 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
                     let n = if tag < 255 {
                         (tag - 239) as usize
                     } else {
-                        read_uleb128(body, &mut pos)?
+                        let len = read_uleb128(body, &mut pos)?;
+                        if len < 16 {
+                            return Err(KernelError::InvalidArgument(
+                                "non-canonical LEB128 length (< 16) in varlen_zigzag payload",
+                            ));
+                        }
+                        len
                     };
                     if n > body.len() - pos {
                         return Err(KernelError::InvalidArgument(
@@ -371,6 +381,16 @@ pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<
                         ));
                     }
                     let slice = &body[pos..pos + n];
+                    if slice[n - 1] == 0 {
+                        return Err(KernelError::InvalidArgument(
+                            "non-canonical leading zero byte in varlen_zigzag payload",
+                        ));
+                    }
+                    if n == 1 && slice[0] < 240 {
+                        return Err(KernelError::InvalidArgument(
+                            "non-canonical 1-byte varlen_zigzag encoding for value < 240",
+                        ));
+                    }
                     pos += n;
                     Int::from_sign_magnitude_le(false, slice)
                 };
@@ -496,5 +516,114 @@ mod tests {
             read_uleb128(&too_long, &mut pos3),
             Err(KernelError::InvalidArgument("LEB128 length overflow"))
         );
+
+        // Non-canonical LEB128 with trailing zero continuation byte (e.g. 0x81 0x00 for 1).
+        let mut pos4 = 0usize;
+        assert_eq!(
+            read_uleb128(&[0x81u8, 0x00], &mut pos4),
+            Err(KernelError::InvalidArgument("non-canonical LEB128 length"))
+        );
+    }
+
+    #[test]
+    fn golden_parity_with_python_all_three_codecs_and_canonical_rejection() {
+        // Shared bit-exact golden vectors verified identically in tests/test_ceexp_binary.py.
+        let v_luroth: Vec<Int> = [2u64, 3, 2, 5, 17, 1024]
+            .into_iter()
+            .map(Int::from)
+            .collect();
+        let expected_luroth = [0xa9u8, 0x02, 0x00, 0x0f, 0xfc];
+        let enc_l = encode_terms(&v_luroth, Codec::EliasGammaLuroth).unwrap();
+        assert_eq!(enc_l, expected_luroth);
+        assert_eq!(
+            decode_terms(&enc_l, v_luroth.len(), Codec::EliasGammaLuroth).unwrap(),
+            v_luroth
+        );
+
+        let v_cf: Vec<Int> = [-3i64, 1, 2, 1, 1, 4, 257]
+            .into_iter()
+            .map(Int::from)
+            .collect();
+        let expected_cf = [0x35u8, 0x64, 0x00, 0x80, 0x80];
+        let enc_cf = encode_terms(&v_cf, Codec::EliasGammaCf).unwrap();
+        assert_eq!(enc_cf, expected_cf);
+        assert_eq!(
+            decode_terms(&enc_cf, v_cf.len(), Codec::EliasGammaCf).unwrap(),
+            v_cf
+        );
+
+        // 14-byte, 15-byte, and 16-byte zigzag boundaries (plus negative 15-byte boundary).
+        let b14 = Int::from(1u64).checked_shl(103).unwrap();
+        let b15 = Int::from(1u64).checked_shl(111).unwrap();
+        let b16 = Int::from(1u64).checked_shl(119).unwrap();
+        let neg_b16 = -&b16;
+        let v_varlen = vec![
+            Int::from(0i64),
+            Int::from(-1i64),
+            Int::from(1i64),
+            Int::from(119i64),
+            Int::from(-120i64),
+            Int::from(120i64),
+            b14,
+            b15,
+            b16,
+            neg_b16,
+        ];
+        let mut expected_varlen: Vec<u8> = vec![0x00, 0x01, 0x02, 0xee, 0xef, 0xf0, 0xf0];
+        // 14 bytes (tag 253 = 0xfd): 13 zeros + 0x01
+        expected_varlen.push(0xfd);
+        expected_varlen.extend_from_slice(&[0u8; 13]);
+        expected_varlen.push(0x01);
+        // 15 bytes (tag 254 = 0xfe): 14 zeros + 0x01
+        expected_varlen.push(0xfe);
+        expected_varlen.extend_from_slice(&[0u8; 14]);
+        expected_varlen.push(0x01);
+        // 16 bytes (tag 255 = 0xff, uleb128 0x10): 15 zeros + 0x01
+        expected_varlen.extend_from_slice(&[0xff, 0x10]);
+        expected_varlen.extend_from_slice(&[0u8; 15]);
+        expected_varlen.push(0x01);
+        // -(1<<119) -> zigzag = 2^120 - 1 -> 15 bytes of 0xff (tag 254 = 0xfe)
+        expected_varlen.push(0xfe);
+        expected_varlen.extend_from_slice(&[0xffu8; 15]);
+
+        let enc_v = encode_terms(&v_varlen, Codec::VarlenZigzag).unwrap();
+        assert_eq!(enc_v, expected_varlen);
+        assert_eq!(
+            decode_terms(&enc_v, v_varlen.len(), Codec::VarlenZigzag).unwrap(),
+            v_varlen
+        );
+
+        // Non-canonical varlen_zigzag encodings of [5] (canonical is [0x0a]) must all be rejected.
+        assert_eq!(
+            decode_terms(&[0x0a], 1, Codec::VarlenZigzag).unwrap(),
+            vec![Int::from(5i64)]
+        );
+        for non_canonical in [
+            &[0xf0u8, 0x0a][..],           // 1-byte payload for z=10 < 240
+            &[0xff, 0x01, 0x0a][..],       // LEB128 for length 1 < 16
+            &[0xff, 0x81, 0x00, 0x0a][..], // non-canonical LEB128 + length < 16
+            &[0xf1, 0x0a, 0x00][..],       // leading zero MSB in 2-byte payload
+        ] {
+            assert!(
+                decode_terms(non_canonical, 1, Codec::VarlenZigzag).is_err(),
+                "expected non-canonical {non_canonical:02x?} to be rejected"
+            );
+        }
+        // Non-canonical 16-byte payload with trailing zero MSB must also be rejected.
+        let mut bad16 = vec![0xffu8, 0x10];
+        bad16.extend_from_slice(&[0x01u8; 15]);
+        bad16.push(0x00);
+        assert!(decode_terms(&bad16, 1, Codec::VarlenZigzag).is_err());
+
+        // Trailing unconsumed bytes must be rejected across all three codecs.
+        let mut l_trail = enc_l.clone();
+        l_trail.push(0x00);
+        assert!(decode_terms(&l_trail, v_luroth.len(), Codec::EliasGammaLuroth).is_err());
+        let mut cf_trail = enc_cf.clone();
+        cf_trail.push(0x00);
+        assert!(decode_terms(&cf_trail, v_cf.len(), Codec::EliasGammaCf).is_err());
+        let mut v_trail = enc_v.clone();
+        v_trail.push(0x00);
+        assert!(decode_terms(&v_trail, v_varlen.len(), Codec::VarlenZigzag).is_err());
     }
 }
