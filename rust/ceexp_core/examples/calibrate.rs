@@ -15,9 +15,10 @@
 //! The groups, with their sizes in limbs unless noted: `mul`, the product of two operands
 //! of the size; `sqr`, a square; `div`, a numerator of twice the size by a divisor of the
 //! size, with its remainder; `bdiv`, the exact division of a product of two operands of the
-//! size by one of them; `gcd`, two operands of the size; `rad`, the radicals of that many
-//! consecutive values from [`RAD_FROM`]; and `rad_spread`, the radicals of [`SPREAD_LEN`]
-//! values from [`SPREAD_FROM`], the size apart. The operands of a size come from the same
+//! size by one of them; `gcd`, two operands of the size; `cf`, the continued fraction shared
+//! by `[x/d, (x + 1)/d]` for `x` and `d` of the size (`certify_rec_cf`); `rad`, the radicals
+//! of that many consecutive values from [`RAD_FROM`]; and `rad_spread`, the radicals of
+//! [`SPREAD_LEN`] values from [`SPREAD_FROM`], the size apart. The operands of a size come from the same
 //! seed in every build. A point is the fastest of [`ROUNDS`] batches, each repeating the
 //! operation for at least [`BATCH`] seconds.
 
@@ -25,7 +26,7 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use ceexp_core::bigint::Int;
-use ceexp_core::operators;
+use ceexp_core::{expansions, operators};
 
 /// Minimum duration of one batch, in seconds.
 const BATCH: f64 = 0.02;
@@ -166,6 +167,17 @@ fn point(group: &str, size: usize) -> Option<(f64, u64)> {
             fingerprint.int(&a.gcd(&b));
             time(|| a.gcd(black_box(&b)))
         }
+        "cf" => {
+            let (lo, den) = (rng.int(size), rng.int(size));
+            let hi = &lo + &Int::ONE;
+            let terms = expansions::certify_rec_cf(&lo, &den, &hi, &den, None, None)
+                .expect("a continued fraction");
+            fingerprint.word(terms.len() as u64);
+            for term in &terms {
+                fingerprint.int(term);
+            }
+            time(|| expansions::certify_rec_cf(black_box(&lo), &den, &hi, &den, None, None))
+        }
         "rad" => {
             let ns: Vec<u64> = (RAD_FROM..).take(size).collect();
             for r in operators::rad_batch(&ns).expect("the radicals") {
@@ -204,7 +216,7 @@ fn main() {
             std::process::exit(2);
         }
         let Some((seconds, fingerprint)) = point(group, size) else {
-            eprintln!("no group {group}: mul, sqr, div, bdiv, gcd, rad or rad_spread");
+            eprintln!("no group {group}: mul, sqr, div, bdiv, gcd, cf, rad or rad_spread");
             std::process::exit(2);
         };
         println!(
