@@ -898,7 +898,7 @@ def _hash_block_bytes(
 
 
 def _compute_merkle_root(block_hex_digests: Sequence[str]) -> str:
-    """Domain-separated binary SHA-256 Merkle root over ordered block digests (RFC 6962 style)."""
+    """Domain-separated binary SHA-256 Merkle root (0x00/0x01; last node duplicated on odd levels)."""
     if not block_hex_digests:
         return hashlib.sha256(b"ceexp:merkle:empty:v3").hexdigest()
     level = [hashlib.sha256(b"\x00" + bytes.fromhex(d)).digest() for d in block_hex_digests]

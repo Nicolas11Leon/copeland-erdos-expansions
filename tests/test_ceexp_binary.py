@@ -647,21 +647,34 @@ class TestCeexpBinaryContainer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires a checkpointed container"):
             from_ceexp(flat_blob, expected_merkle_root=trusted_root)
 
-        # 3. Empty trailing block appended to a non-empty checkpointed container (with valid
-        #    digest and recomputed Merkle root) must be rejected across all 3 routes.
-        h_trail = copy.deepcopy(header)
+        # 3. Empty trailing block appended to an ALL-FULL-BLOCKS checkpointed container (exact
+        #    multiple of block_size so every prior block stays full and ONLY `1 <= count` decides;
+        #    kills F1 mutation `0 <= count` cleanly across all 3 routes).
+        full_cert = certify_expansion("continued_fraction", digits, max_terms=2000)
+        self.assertEqual(len(full_cert.terms), 2000)
+        full_blob = to_ceexp(full_cert, block_size=500)
+        (full_hlen,) = struct.unpack(">I", full_blob[8:12])
+        full_header = json.loads(full_blob[12 : 12 + full_hlen].decode("utf-8"))
+        full_body_off = 12 + full_hlen
+        full_body_raw = full_blob[full_body_off + 8 :]
+        self.assertEqual(
+            [b["term_count"] for b in full_header["checkpoints"]["blocks"]],
+            [500, 500, 500, 500],
+        )
+
+        h_trail = copy.deepcopy(full_header)
         empty_sha = _hash_block_bytes(
             b"",
-            start_index=len(cert.terms),
+            start_index=len(full_cert.terms),
             term_count=0,
             min_term="0",
             max_term="0",
         )
         h_trail["checkpoints"]["blocks"].append(
             {
-                "offset": len(body_raw),
+                "offset": len(full_body_raw),
                 "length": 0,
-                "start_index": len(cert.terms),
+                "start_index": len(full_cert.terms),
                 "term_count": 0,
                 "min_term": "0",
                 "max_term": "0",
@@ -672,7 +685,7 @@ class TestCeexpBinaryContainer(unittest.TestCase):
             [b["sha256"] for b in h_trail["checkpoints"]["blocks"]]
         )
         hb_trail = json.dumps(h_trail, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        trail_blob = CEEXP_MAGIC + struct.pack(">I", len(hb_trail)) + hb_trail + blob[body_len_off:]
+        trail_blob = CEEXP_MAGIC + struct.pack(">I", len(hb_trail)) + hb_trail + full_blob[full_body_off:]
         last_idx = len(h_trail["checkpoints"]["blocks"]) - 1
         with self.assertRaisesRegex(ValueError, "block_size/term_count mismatch"):
             ceexp.CeexpReader(trail_blob)
