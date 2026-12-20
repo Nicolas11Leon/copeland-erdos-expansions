@@ -60,6 +60,10 @@
     - at `10^6` digits: 20.2 ms against 129.5 ms (6.41×).
   - Other expansions at `10^5` digits: Lüroth 6.39×, greedy Egyptian 5.89×, and Engel and Pierce 1.02× to 1.03×. With gmpy2, `auto` matches or beats the join of 4.0.0 on every size of term (`benchmarks/results/terms_sha256_x86_64.md`, `benchmarks/bench_terms_sha256.py`).
 
+### Research campaign and release preparation (E5: #362)
+- **Standalone `ceexp-bigint` extraction policy (#365, Part 1, [ADR-0015](docs/adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)):**
+  - Authored `ADR-0015` (`Proposed`) specifying the self-contained extraction of `ceexp_core::bigint` (integrating the internal `asm` kernels behind the `asm` feature so no unpublished `publish = false` crate dependency blocks `cargo publish`), explicit `MIT OR Apache-2.0` dual licensing with bundled license texts, independent `crates.io` SemVer vs. coupled `ceexp`/`ceexp-core` PyPI versioning, and the Phase 2 extraction & verification sequence without modifying active `AGENTS.md` policy while `Proposed`.
+
 ## 4.0.0 (2026-12-18)
 
 Release 4.0 replaces `dashu-int` with an in-house big-integer engine and moves the innermost limb loops to assembly, with results identical bit for bit on every backend ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), backlog in [`docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](docs/plans/BACKLOG_V4_0_MOTOR_PROPIO_ASM.md)).

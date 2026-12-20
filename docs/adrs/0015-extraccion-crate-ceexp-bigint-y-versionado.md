@@ -16,24 +16,27 @@ Publishing the standalone big-integer engine to `crates.io` requires defining a 
 
 ## Decision
 
-1. **Compliant public crate name (`AGENTS.md §1`):**
-   - The standalone Rust crate is named **`ceexp-bigint`** (dual-licensed `MIT OR Apache-2.0`, zero external dependencies).
+1. **Compliant public crate name and dual licensing (`AGENTS.md §1` & `§2.1`):**
+   - The standalone Rust crate is named **`ceexp-bigint`** with **zero external dependencies**.
+   - `ceexp-bigint` is explicitly dual-licensed **`MIT OR Apache-2.0`** (standard for `crates.io` crates, providing Apache-2.0's explicit patent grant alongside MIT compatibility with the repository's root `LICENSE` file and `AGENTS.md §2.1`). Phase 2 extraction must bundle both `LICENSE-MIT` and `LICENSE-APACHE` inside `rust/ceexp_bigint/` and declare `license = "MIT OR Apache-2.0"` in `rust/ceexp_bigint/Cargo.toml`.
    - No colloquial or personal names appear in the crate name, module paths, or public API identifiers of classical big-integer algorithms.
-2. **First-party crate policy (`AGENTS.md §2.1` update):**
-   - `ceexp_core::bigint` may consume the first-party in-workspace crate `ceexp-bigint` (and `ceexp_asm`), maintaining **zero third-party external crates** in the big-integer engine and **zero external C dependencies** (ADR-0012 decision 11).
+2. **Self-contained assembly integration (eliminating `ceexp_asm` `publish = false` blocker):**
+   - A published crate on `crates.io` cannot depend on a workspace crate marked `publish = false`. Therefore, during Phase 2 extraction, the limb/NTT assembly kernels and safe scalar mirror currently in `ceexp_asm` (ADR-0012) are **integrated directly inside `ceexp-bigint` as an internal module** gated behind the default `asm` feature (leaving `ceexp-bigint` completely self-contained with zero workspace or third-party dependencies).
+   - Without the `asm` feature (`--no-default-features`, including `wasm32-unknown-unknown`), `ceexp-bigint` compiles with `#![forbid(unsafe_code)]`; with `asm` enabled, `unsafe` remains strictly confined to the internal `asm` dispatch module while all high-level big-integer modules stay safe Rust (preserving ADR-0011 and ADR-0012 guarantees).
+   - Once `ADR-0015` is marked `Accepted`, `AGENTS.md §2.1` will be updated so `ceexp_core::bigint` consumes the first-party crate `ceexp-bigint` while preserving **zero third-party external crates** and **zero external C dependencies** (ADR-0012 decision 11). `AGENTS.md` is intentionally NOT modified while this ADR remains `Proposed`.
 3. **Decoupled `crates.io` versioning vs. coupled PyPI versioning:**
    - `ceexp-bigint` follows independent SemVer on `crates.io` (starting at `0.1.0`), allowing Rust consumers to depend on it without coupling to Python wheel releases.
    - `ceexp` and `ceexp-core` continue to share an identical release version on PyPI (e.g., `4.1.0`, ADR-0010), verified by CI.
 4. **Unambiguous ordered execution sequence (acceptance strictly precedes extraction):**
    1. **Formal acceptance of `ADR-0015` (this PR, Phase 1):** remains `Proposed` until explicit author approval; on acceptance, record the policy acceptance date, synchronize `docs/adrs/README.md` to `Accepted`, and update `AGENTS.md §2.1` without duplicating `bigint` code or touching `rust/Cargo.toml`.
-   2. **Crate extraction (Phase 2, targeting a revision where `Accepted` is already recorded and after `#375`–`#392` merge into `qa`):** move the existing `ceexp_core::bigint` implementation (preserving all unit tests, properties, and `ceexp_asm` parity) into `rust/ceexp_bigint`.
-   3. **Parity & dependency verification:** confirm zero external crates, `#![forbid(unsafe_code)]`, `MIT OR Apache-2.0`, `wasm32`, and 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib`.
-   4. **Dry-run packaging:** `cargo publish --dry-run -p ceexp-bigint` with zero warnings.
+   2. **Crate extraction (Phase 2, targeting a revision where `Accepted` is already recorded and after `#375`–`#392` merge into `qa`):** move the existing `ceexp_core::bigint` implementation and its internal `asm` limb/NTT kernels (preserving all unit tests, `proptest` properties, and `CEEXP_ASM_MODE` dispatch parity) into `rust/ceexp_bigint` alongside `LICENSE-MIT` and `LICENSE-APACHE`.
+   3. **Parity & dependency verification:** confirm zero external crates, `#![forbid(unsafe_code)]` under `--no-default-features`, `MIT OR Apache-2.0` license files packaged, clean `wasm32-unknown-unknown` build, and 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib`.
+   4. **Dry-run packaging:** `cargo publish --dry-run -p ceexp-bigint` with zero warnings and zero unpublished path dependencies.
    5. **Multi-platform reproducibility:** verify reproducible wheels (`scripts/check_reproducible.py`) across Linux, macOS, and Windows with coupled `ceexp` / `ceexp-core` version `4.1.0`.
    6. **Publication & release:** publish `ceexp-bigint` to `crates.io` and `ceexp 4.1.0` + `ceexp-core 4.1.0` to PyPI.
 
 ## Required Verification Criteria for Phase 2
 
-- `ceexp-bigint` must compile with `#![forbid(unsafe_code)]`, `MIT OR Apache-2.0` licensing, zero external dependencies, and zero warnings on `wasm32-unknown-unknown`.
+- `ceexp-bigint` must be self-contained (internal `asm` module, no dependency on `publish = false` crates, zero external crates), bundle `LICENSE-MIT` and `LICENSE-APACHE` (`MIT OR Apache-2.0`), compile with `#![forbid(unsafe_code)]` under `--no-default-features`, and build with zero warnings on `wasm32-unknown-unknown`.
 - `ceexp` must preserve 100 % bit-for-bit parity across `rust+asm`, `rust+scalar`, `gmpy2`, and `stdlib` after consuming `ceexp-bigint` from `ceexp_core`.
 - `cargo publish --dry-run -p ceexp-bigint` and reproducible multi-platform wheels (`scripts/check_reproducible.py`) must pass before any publication to `crates.io` or PyPI.
