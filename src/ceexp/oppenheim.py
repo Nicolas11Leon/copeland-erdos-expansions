@@ -130,7 +130,7 @@ def _gcd_int(a: int, b: int) -> int:
     return math.gcd(a, b)
 
 
-# The Rust kernels of ceexp-core (contract version 12) run the loops of
+# The Rust kernels of ceexp-core (contract version 13) run the loops of
 # oppenheim_expansion and oppenheim_interval_certifier for the schemes whose h and g are
 # among the four functions below, which include ENGEL, LUROTH, SYLVESTER and
 # CANTOR_PRODUCT. They evaluate h(a)/g(a) and check it as _eval_scheme_ratio does; when

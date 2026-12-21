@@ -332,6 +332,8 @@ fn bench_integral<F>(
 }
 
 fn main() {
+    // The integer engine runs on the thread pool of ceexp_core, as in the bindings.
+    ceexp_core::threads::lend_to_engine();
     verify_certified_decimal_bound_edges();
     let n_threads = std::thread::available_parallelism()
         .map(|n| n.get())

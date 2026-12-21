@@ -1,7 +1,7 @@
 //! The arithmetic of `Int` on operands of up to 512 limbs, which reach the schoolbook,
 //! Karatsuba and Toom-3 products and the basecase and divide-and-conquer divisions,
 //! checked by identities and by residues modulo four primes computed without the engine;
-//! and every limb kernel of `ceexp_asm`, the butterflies of the transforms included, at
+//! and every limb kernel of `ceexp-bigint`, the butterflies of the transforms included, at
 //! each level that this CPU has, against the scalar mirror, with the level's buffers
 //! against guard pages.
 #![no_main]
@@ -14,6 +14,7 @@ use ceexp_fuzz::{
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    ceexp_core::threads::lend_to_engine();
     let mut input = Input::new(data);
     let flags = input.byte();
     let small = input.u64();

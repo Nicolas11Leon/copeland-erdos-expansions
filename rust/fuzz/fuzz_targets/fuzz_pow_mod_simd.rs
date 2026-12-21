@@ -1,4 +1,4 @@
-//! Modular powers: `powmod_batch` of `ceexp_asm` at each level that this CPU has (AVX2 and
+//! Modular powers: `powmod_batch` of `ceexp-bigint` at each level that this CPU has (AVX2 and
 //! FMA on x86_64, NEON on aarch64) against the scalar mirror and against powers on `u128`,
 //! on moduli below `2^50`, the bound of those versions, and below `2^52`, near `2^62`,
 //! `2^63` and `2^64`; `power_residue_batch` of `ceexp_core` on any moduli, even ones
@@ -11,6 +11,7 @@ use ceexp_fuzz::{Guarded, Input, pow_mod_u64, tables};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    ceexp_core::threads::lend_to_engine();
     let mut input = Input::new(data);
     let base = match input.byte() % 4 {
         0 => 2,

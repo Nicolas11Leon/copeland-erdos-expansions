@@ -1,30 +1,30 @@
 """Calibration of the thresholds of the integer engine and of the radical sieve (#309).
 
-``ceexp_core`` reads each threshold that this script calibrates from a variable
-``CEEXP_TUNE_<NAME>`` when the crate is compiled (``rust/ceexp_core/src/tune.rs``); without
-it, the threshold keeps its default. For one threshold at a time, in the order of
-``STEPS``, the script builds the example ``calibrate`` once per candidate value, with the
-values already chosen for the thresholds before it, and runs the builds in alternation, in
-a new random order each round, so that the drift of the clock between rounds falls on all
-of them alike. Each run times the group of operations of the threshold at the sizes it
-affects (best of five batches); a cell is the best of all rounds. Every build must give
-the same fingerprints of the results at each size, or the script stops: a threshold
-changes the time, never a value. The score of a candidate is the geometric mean, over
-those sizes, of its time divided by that of the current value, and the lowest score wins,
-unless it is within ``--noise`` of 1, which keeps the current value.
+The integer engine, ``ceexp-bigint``, and ``ceexp_core`` read each threshold that this
+script calibrates from a variable ``CEEXP_TUNE_<NAME>`` when they are compiled
+(``rust/ceexp_bigint/src/tune.rs``); without it, the threshold keeps its default. For one
+threshold at a time, in the order of ``STEPS``, the script builds the example ``calibrate``
+once per candidate value, with the values already chosen for the thresholds before it, and
+runs the builds in alternation, in a new random order each round, so that the drift of the
+clock between rounds falls on all of them alike. Each run times the group of operations of
+the threshold at the sizes it affects (best of five batches); a cell is the best of all
+rounds. Every build must give the same fingerprints of the results at each size, or the
+script stops: a threshold changes the time, never a value. The score of a candidate is the
+geometric mean, over those sizes, of its time divided by that of the current value, and the
+lowest score wins, unless it is within ``--noise`` of 1, which keeps the current value.
 
 The transforms are calibrated apart (``NTT``): one build never multiplies by transforms and
 another always does from 4,096 points on (``CEEXP_TUNE_NTT_MODE``). Both are timed at sizes
 through each band of points, with one thread for the table of the sequential transforms
-(``SEQUENTIAL_FROM`` in ``rust/ceexp_core/src/bigint/ntt.rs``) and with all of them for the
+(``SEQUENTIAL_FROM`` in ``rust/ceexp_bigint/src/ntt.rs``) and with all of them for the
 threaded one (``THREADED_FROM``). In each band, the crossing is the least size from which
 the transforms are faster at every size measured; a second pass refines it between the
 last two coarse sizes.
 
-At the end, the unit tests of ``ceexp_core`` run in release with the chosen values (their
-sizes follow the thresholds), unless ``--no-tests``. ``--check-bounds`` runs them instead
-at the lowest value that ``tune.rs`` accepts for each threshold, one threshold at a time,
-and then with every threshold at the highest.
+At the end, the unit tests of ``ceexp-bigint`` and ``ceexp_core`` run in release with the
+chosen values (their sizes follow the thresholds), unless ``--no-tests``. ``--check-bounds``
+runs them instead at the lowest value that ``tune.rs`` accepts for each threshold, one
+threshold at a time, and then with every threshold at the highest.
 
     python3 benchmarks/calibrate_thresholds.py
     python3 benchmarks/calibrate_thresholds.py --only KARATSUBA_MUL TOOM3_MUL --rounds 3
@@ -131,7 +131,7 @@ BOUNDS: tuple[dict[str, int], ...] = (
      "RAD_SIEVE_MIN": 16384, "RAD_SIEVE_SPREAD": 4096},
 )
 
-# Pairs that `ceexp_core` keeps strictly ordered: Toom-3 above Karatsuba.
+# Pairs that the engine keeps strictly ordered: Toom-3 above Karatsuba.
 ORDERED: tuple[tuple[str, str], ...] = (
     ("KARATSUBA_MUL", "TOOM3_MUL"),
     ("KARATSUBA_SQR", "TOOM3_SQR"),
@@ -195,9 +195,10 @@ class Builder:
         return binary
 
     def test(self, env: dict[str, str]) -> bool:
-        """Whether the unit tests of ``ceexp_core`` pass in release with ``env``."""
+        """Whether the unit tests of both crates pass in release with ``env``."""
         try:
-            self.cargo(["test", "--release", "-p", "ceexp_core", "--lib"], env)
+            self.cargo(["test", "--release", "-p", "ceexp-bigint", "-p", "ceexp_core", "--lib"],
+                       env)
         except subprocess.CalledProcessError:
             return False
         return True

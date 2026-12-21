@@ -1,0 +1,32 @@
+[package]
+name = "ceexp-bigint"
+description = "Arbitrary-precision integers on an engine of their own, with assembly limb kernels chosen at run time and no dependency"
+# Its own semantic versioning on crates.io, apart from the version that ceexp and
+# ceexp-core share on PyPI (ADR-0015, decision 3).
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+# Dual-licensed, unlike the rest of the repository (ADR-0015, decision 1): both texts ship
+# with the crate, as LICENSE-MIT and LICENSE-APACHE.
+license = "MIT OR Apache-2.0"
+authors.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["bigint", "arbitrary-precision", "integer", "ntt", "no-dependencies"]
+categories = ["mathematics", "algorithms"]
+include = ["/src", "/tests", "/examples", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[features]
+default = ["asm"]
+# Assembly and SIMD versions of the limb kernels on x86_64 and aarch64, chosen at run time
+# from the features of the CPU (ADR-0012). Without it, as on WebAssembly, the limb kernels
+# are the safe scalar mirror, with the same results, and the crate forbids unsafe code.
+asm = []
+
+# No dependencies: every kernel is written here, the CPU is read with the detection macros
+# of the standard library, and a host lends its thread pool at run time (`threads`).
+
+[dev-dependencies]
+# Property tests of every version of every limb kernel against the scalar mirror (#292).
+# Without default features it forks no process, and works under Miri.
+proptest = { version = "1", default-features = false, features = ["std"] }

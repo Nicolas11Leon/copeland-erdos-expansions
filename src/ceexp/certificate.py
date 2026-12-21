@@ -12,6 +12,7 @@ from __future__ import annotations
 import concurrent.futures
 import functools
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -159,7 +160,7 @@ def _increment_decimal_str(digits: str) -> str:
 
 
 _TERMS_HASH_CHUNK_SIZE = 4096
-# The Rust bridge of ceexp-core (contract version 12) writes the decimal text of up to this
+# The Rust bridge of ceexp-core (contract version 13) writes the decimal text of up to this
 # many terms at a time (terms_ascii). The pieces join with commas, so hashlib reads the
 # same bytes as from the chunks of the Python join below, and the digest is the same.
 _NATIVE_TERMS_BLOCK = 1 << 16
@@ -614,7 +615,8 @@ def _select_ceexp_codec(algorithm: str, terms: Sequence[int]) -> str:
     canonical = _ALGORITHM_ALIASES.get(algorithm, algorithm)
     if canonical == "luroth" and all(t >= 2 for t in terms):
         return "elias_gamma_luroth"
-    if canonical == "continued_fraction" and all(t >= 1 for t in terms[1:]):
+    # islice, not terms[1:]: a slice of a tuple copies it (76 MiB at 10**7 terms).
+    if canonical == "continued_fraction" and all(t >= 1 for t in itertools.islice(terms, 1, None)):
         return "elias_gamma_cf"
     return "varlen_zigzag"
 
@@ -818,7 +820,19 @@ def _decode_varlen_zigzag(body: bytes | memoryview, count: int) -> list[int]:
     return out
 
 
+# The Rust bridge of ceexp-core (contract version 13) encodes and decodes the terms of a
+# .ceexp v3 body: encode_ceexp_terms reads a tuple or list of exact ints, and
+# decode_ceexp_terms returns the list, decoded with the GIL released (docs/native/contract.md,
+# version 13). They give the bytes and the terms of the Python code below, which runs when
+# the bridge refuses: a term that is not exactly an int (encode_ceexp_terms returns None),
+# a malformed body or an unknown codec (both raise, and the Python code raises its own error).
+
+
 def _encode_ceexp_terms(terms: Sequence[int], codec: str) -> bytes:
+    if type(terms) in (tuple, list):
+        encoded: bytes | None = _backend.call_native("encode_ceexp_terms", terms, codec)
+        if encoded is not None:
+            return encoded
     if codec == "elias_gamma_luroth":
         vals: list[int] = []
         for t in terms:
@@ -843,6 +857,11 @@ def _encode_ceexp_terms(terms: Sequence[int], codec: str) -> bytes:
 
 
 def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> list[int]:
+    if _backend.native() is not None:
+        payload = body if type(body) is bytes else bytes(body)
+        decoded: list[int] | None = _backend.call_native("decode_ceexp_terms", payload, count, codec)
+        if decoded is not None:
+            return decoded
     if codec == "elias_gamma_luroth":
         return [v + 1 for v in _decode_elias_gamma_stream(body, count)]
     if codec == "elias_gamma_cf":

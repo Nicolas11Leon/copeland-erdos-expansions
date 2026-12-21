@@ -96,7 +96,7 @@ fn sum_tree(pairs: &[(u64, u64)]) -> Res<(Int, Int)> {
     let ((n1, d1), (n2, d2)) = (left?, right?);
     // The three products of the join are independent: they share their transforms, or run
     // side by side in a subtree split on two threads.
-    Int::fraction_join([&n1, &d1, &n2, &d2], parallel)
+    Int::fraction_join([&n1, &d1, &n2, &d2], parallel).map_err(KernelError::from)
 }
 
 #[cfg(test)]

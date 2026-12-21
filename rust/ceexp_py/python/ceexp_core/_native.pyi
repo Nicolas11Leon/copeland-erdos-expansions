@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 12)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 13)."""
 
 from collections.abc import Callable
 from typing import TypeAlias, TypedDict
@@ -253,7 +253,16 @@ def terms_ascii(
     /,
 ) -> bytes | None: ...
 
-# Diagnostics, outside the contract tables: the limb kernels of ceexp_asm in use (ADR-0012).
+# Contract version 13: the codecs of the body of a .ceexp v3 container (ceexp.certificate).
+# encode_ceexp_terms writes the terms of a tuple or list in a codec (elias_gamma_luroth,
+# elias_gamma_cf or varlen_zigzag), None when a term is not exactly an int;
+# decode_ceexp_terms reads count terms from a body. Both raise ValueError for an unknown
+# codec, a term outside its domain or a malformed body.
+
+def encode_ceexp_terms(terms: tuple[int, ...] | list[int], codec: str, /) -> bytes | None: ...
+def decode_ceexp_terms(body: bytes, count: int, codec: str, /) -> list[int]: ...
+
+# Diagnostics, outside the contract tables: the limb kernels of ceexp-bigint in use (ADR-0012).
 # ceexp never calls it, and no result depends on it.
 CpuFeatures = TypedDict(
     "CpuFeatures",

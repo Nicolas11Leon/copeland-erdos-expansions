@@ -250,7 +250,7 @@ Origen de la rama: pregunta sobre áreas bajo curvas con asíntotas en $x = 0$ y
   (certificado a $35$+ dígitos por `ceexp.zeta_interval` + `pi_interval`; cola asintótica exacta $\frac{3}{4\pi Q^2} \approx 0.238732/Q^2$).
 - **Hoja de ruta para un motor nativo de integración certificada en `ceexp` (`v4.1`–`v5.0+`):**
   1. **Aritmética de bolas en Rust (`Ball { mid: Int, exp: i64, rad: Mag }`):** un solo `Int` + radio redondeado hacia arriba en ~12 bytes (~2× menos RAM y ~2–4× menos productos que `[lo, hi]` a alta precisión).
-  2. **Integración 1D certificada paralela:** `tanh–sinh` / Gauss–Legendre multi-hilo sobre `ceexp_asm` + `rayon` + descomposición por bloques exactos de Euler–Maclaurin (Paper 9) para singularidades/asíntotas, validada con *harness* alternado frente a `mpmath`, `scipy` y `python-flint`/Arb + certificados SHA-256 portables.
+  2. **Integración 1D certificada paralela:** `tanh–sinh` / Gauss–Legendre multi-hilo sobre `ceexp-bigint` + `rayon` + descomposición por bloques exactos de Euler–Maclaurin (Paper 9) para singularidades/asíntotas, validada con *harness* alternado frente a `mpmath`, `scipy` y `python-flint`/Arb + certificados SHA-256 portables.
   3. **Integración en alta dimensión con Hiperuniformidad Clase-I (candidato a paper):** usar **Cadenas Leonianas deterministas ($b = 1$, $S(\omega) \sim \omega^2$)** como generador de cuadratura hiperuniforme en dimensión $d = 2\dots 50$ y compararlo con Monte Carlo, Sobol y Halton.
 
 ### 9.3 Sucesiones enteras de curvaturas: Apolonio 2D ($\mathbb{Z}$ y $\mathbb{Z}[i]$), Soddy 3D ($\mathbb{Z}[\omega]$) y límite dimensional $\mathbb{R}^n$

@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 12
+# Native Kernels Contract (`ceexp-core`), Version 13
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -7,8 +7,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 | Path | Role |
 | :--- | :--- |
 | `rust/ceexp_core` | Pure Rust library: no Python dependency, `#![forbid(unsafe_code)]`, one module per kernel family, unit tests against independent oracles. |
-| `rust/ceexp_core/src/bigint.rs` | The integer type `Int`, over the crate's own engine in `bigint/` ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md); `dashu-int` up to 3.0.1). Every other module, the bindings included, uses `Int`. |
-| `rust/ceexp_asm` | Limb kernels (release 4.0, [ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)): a safe scalar mirror of each kernel, and versions in assembly or SIMD chosen at run time from the CPU features. It holds all the `unsafe` code of the workspace and has no dependency. |
+| `rust/ceexp_bigint` | The crate `ceexp-bigint` (release 4.1, [ADR-0015](../adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)), which `ceexp_core` re-exports as `ceexp_core::bigint`. It has no dependency and holds: the integer type `Int` and the engine below it ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md); `dashu-int` up to 3.0.1), which every module of `ceexp_core`, the bindings included, uses; and, in its internal module `asm`, the limb kernels ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)): a safe scalar mirror of each kernel, and versions in assembly or SIMD chosen at run time from the CPU features. Those versions hold all the `unsafe` code of the workspace. Up to 4.0 the engine was `rust/ceexp_core/src/bigint.rs`, and the limb kernels were the crate `rust/ceexp_asm`. |
 | `rust/ceexp_py` | PyO3 bindings, built by maturin into the `ceexp-core` package: Python package `ceexp_core`, native module `ceexp_core._native`, abi3 for CPython ≥ 3.11. |
 | `src/ceexp/_backend.py` | Discovery, contract check and backend selection. |
 | `src/ceexp/<module>.py` | Public API: validates arguments and dispatches to the native kernel or to its own pure-Python code. |
@@ -37,7 +36,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 
 ## Diagnostics
 
-`ceexp_core.cpu_features()` (`ceexp_core::cpu_features()` in Rust, added by #291 for release 4.0) returns a `dict`: the architecture of the build (`arch`), the CPU features that `ceexp_asm` detected (`detected`), what the environment variable `CEEXP_ASM_MODE` asks for (`mode`, and `ignored_mode` when its value names no level), the highest level that the CPU and the build have (`max_level`), the level in use (`level`) and the version of each limb kernel (`kernels`). `CEEXP_ASM_MODE` (`auto`, `scalar`, `baseline`, `adx`, `avx2` or `avx512`; read once, at the first kernel call) can only lower the level: a level above what the CPU has gives the highest level it has ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)).
+`ceexp_core.cpu_features()` (`ceexp_core::cpu_features()` in Rust, added by #291 for release 4.0) returns a `dict`: the architecture of the build (`arch`), the CPU features that `ceexp-bigint` detected (`detected`), what the environment variable `CEEXP_ASM_MODE` asks for (`mode`, and `ignored_mode` when its value names no level), the highest level that the CPU and the build have (`max_level`), the level in use (`level`) and the version of each limb kernel (`kernels`). `CEEXP_ASM_MODE` (`auto`, `scalar`, `baseline`, `adx`, `avx2` or `avx512`; read once, at the first kernel call) can only lower the level: a level above what the CPU has gives the highest level it has ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)).
 
 The function is outside the tables below and carries no contract version: `ceexp` never calls it, and no result depends on it, since every version of a limb kernel returns the bits of its scalar mirror. Benchmarks and bug reports read it, after checking that the installed `ceexp-core` has it.
 
@@ -1063,7 +1062,7 @@ There is no `gmpy2` threshold: the analyzers do not use `gmpy2`, so `auto` forwa
 
 ### Threads
 
-The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then joins them in parallel: its three products, or, when they share their transforms (Algorithms below), the work of the three primes of the transform; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread.
+The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then joins them in parallel: its three products, or, when they share their transforms (Algorithms below), the work of the three primes of the transform; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread. From 4.1 (B5.3) the joins run in the crate `ceexp-bigint`, which has no pool of its own: the bindings lend it this one when Python imports them (`ceexp_core::threads::lend_to_engine`, amendment of [ADR-0015](../adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)), and its products and primes run on it as before.
 
 The two constants come from one-off timings of the kernel alone (best of seven batches of about 0.1 s) on 1,000 to 100,000 small terms and on 2,000 and 10,000 terms near 2^63. On one thread, leaves of 4 to 128 pairs took from 0.194 ms (8 pairs) to 0.260 ms (128 pairs) on 1,000 small terms, and 4.50 ms (8 pairs) against 4.82 ms (32 pairs) on 10,000; near 2^63 the leaf size changed the time by less than 5 %. On 8 threads, splitting from 256 pairs took 1.65 to 1.68 ms on 2,000 terms near 2^63, against 2.03 to 2.07 ms from 1,024 pairs and 3.3 ms from 4,096 (with leaves of 32 pairs), and 0.288 to 0.289 ms on 2,000 small terms, against 0.337 to 0.342 ms from 1,024 pairs; on 10,000 and 100,000 terms the split changed nothing beyond the noise of the timings, which varied by up to 9 % between two runs of the same settings. Splitting from 128 pairs took about 8 % less time on 1,000 small terms (0.167 to 0.168 against 0.180 to 0.182 ms) and gained nothing elsewhere, while each split costs a few microseconds on one thread: from 256 pairs, one thread took at most 6 % longer than from 1,024 (0.206 against 0.194 ms on 1,000 small terms).
 
@@ -1137,7 +1136,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 ### Algorithms
 
-- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of `ceexp_asm`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers, also on processors with AVX-512 IFMA (4.1, #350: the IFMA version of 4.0, 8 moduli below 2^52, took 2.2 to 4.6 times as long, and was removed); with NEON on aarch64 (4.1, #350), 32 moduli below 2^50 whose products by the residue of the base are below 2^50 too, as with FMA.
+- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of the limb kernels of `ceexp-bigint`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers, also on processors with AVX-512 IFMA (4.1, #350: the IFMA version of 4.0, 8 moduli below 2^52, took 2.2 to 4.6 times as long, and was removed); with NEON on aarch64 (4.1, #350), 32 moduli below 2^50 whose products by the residue of the base are below 2^50 too, as with FMA.
 - **Exact sum.** A product tree over `Int`: leaves of up to 8 pairs summed one after the other (`num ← num · n + den · r`, `den ← den · n`), on machine words with no allocation from 4.0 (#306), and joins `(n1 · d2 + n2 · d1, d1 · d2)`. The products of `Int` use schoolbook, Karatsuba and Toom-3 multiplication and, from about 3,900 limbs in all, a number-theoretic transform modulo three primes (#297 to #299; in 3.0, those of `dashu-int`, with Toom-4 and a transform past 4,000 words); CPython multiplies with Karatsuba at most. From 4.0 (#306), a join whose longest operand is less than twice as long as its shortest, and whose product of the two would go by the transform, shares the transforms of its products: per prime, those of `n1`, `d1`, `n2` and `d2`, two products and a sum at each point, and two inverse transforms, where three products take nine transforms.
 - **Radicals.** Those of version 9 (`rad_batch`): trial division by the primes below 256, then Miller–Rabin and Pollard's rho with Brent's cycle detection for the cofactor. Python divides by every odd number up to the square root, so the gain grows with the size of the terms.
 
@@ -1200,6 +1199,53 @@ SHA-256 itself stays on `hashlib` (ADR-0012, decision 11): only the text moves t
 
   Without this, every term past `i64` would cost an exception, as in the Engel and Pierce expansions, where nearly every term is past `i64`, and so would every term past `2**1024` on the float value.
 - **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python. It does the same when the call raises, as with every kernel that it reaches through `_backend.call_native`.
+
+## Contract Version 13
+
+Version 13 (4.1, #356, B3.1 part 2) adds the codecs of the body of a `.ceexp` v3 container ([ADR-0014](../adrs/0014-contenedor-binario-entropico-ceexp-v3.md)): the bridge to `ceexp_core::codec`, which writes and reads the bytes of the pure-Python codecs of `ceexp.certificate` bit for bit.
+
+| Native functions (positional only) | Python twins | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `encode_ceexp_terms(terms, codec)` | `certificate._encode_ceexp_terms` | `terms` a tuple or list; `codec` one of `CEEXP_CODECS`: `elias_gamma_luroth`, `elias_gamma_cf` or `varlen_zigzag` | `bytes`: the body; `None` when a term is not exactly an `int` |
+| `decode_ceexp_terms(body, count, codec)` | `certificate._decode_ceexp_terms` | `body` a `bytes`; `count >= 0`; `codec` as above | `list[int]`: the `count` terms of the body |
+
+### Dispatch
+
+- **Callers.** `to_ceexp` encodes the body with `encode_ceexp_terms`, or each block of a checkpointed container. `from_ceexp`, `CeexpReader.verify_block` and `verify_ceexp_block` decode with `decode_ceexp_terms`. They hand over the body, or the block, as a `memoryview` of the container, which `_decode_ceexp_terms` copies into `bytes` before the call, as the Python decoder of the Elias-gamma codecs does.
+- **No threshold.** The bridge was faster on every body measured, down to 13 terms (Speed, below), so every body goes to it.
+- **Python decides the errors.** The bridge refuses with `ValueError`:
+  - an unknown codec;
+  - a term outside the domain of its codec: a Lüroth term below 2, or a continued-fraction term after the first below 1;
+  - a body that does not hold exactly `count` terms in canonical form: one cut short, with a padding bit set or a byte left over, or with a non-canonical length or payload of `varlen_zigzag`.
+
+  It refuses a term past `MAX_BITS` with `MemoryError`, and a negative `count` with `OverflowError`. `ceexp` then runs its Python codec, which raises its own exception and message; `CeexpReader` reports them in `BlockVerification.detail`, as before.
+- **Not exactly an `int`.** A `bool` or a subclass of `int` makes `encode_ceexp_terms` return `None`, and `ceexp` encodes the terms in Python, where a subclass can redefine the comparisons and methods that the codec calls. Other sequences than a tuple or a list (a `range`, a subclass of `list`) never reach the bridge.
+
+### Memory and the GIL
+
+- **Encoder.** `encode_ceexp_terms` reads one term at a time and writes it at once (`codec::TermEncoder`), so it keeps no `Vec<Int>` of the terms. It reads them with the GIL held, as `terms_ascii` does: a term inside `i64` by one conversion; after a larger term, the next one by its bit length first, so that runs of large terms (Engel, Pierce) cost no failed conversion, which raises a Python exception.
+- **Decoder.** `decode_ceexp_terms` decodes 65,536 terms at a time with the GIL released (`codec::TermDecoder`), then appends them to its list with the GIL held. It keeps at most 2 MiB of `Int` (32 bytes each), whatever the length of the body. The body is a `bytes` object, which no other thread can change while the GIL is released.
+- **Peak memory.** At 10,000,000 continued-fraction terms, `encode_ceexp_terms` raises the peak resident set by 2.7 MiB, the body, against 76 MiB for the Python codec, which lists the values first. Decoding is dominated on both sides by the list of the terms: 91 MiB through the bridge, 95 MiB in Python.
+
+### Tests
+
+- `tests/test_native_kernels.py` compares the bytes and the terms of the bridge with those of the Python codecs on the three codecs: empty bodies, terms on both sides of the `i64` limit and of the 15- and 16-byte lengths of `varlen_zigzag`, a term past `10**5000`, bodies longer than one run of the decoder, tuples and lists, `bytes` and `memoryview` bodies. It checks the exception and the message of each refused term and malformed body against the Python codec, the terms that make the encoder return `None`, and a Hypothesis property of both directions.
+- `tests/test_differential_fuzz.py` runs `_encode_ceexp_terms` and `_decode_ceexp_terms` under `force_backend("rust")` and under `force_stdlib()`, and with `gmpy2` where it is installed: drawn terms of every size, with the values each codec refuses and `bool`; bodies with a bit flipped, bytes cut or a term count off by one; and arbitrary bytes. Both paths must return the same value or raise the same exception with the same message.
+- `tests/test_native_dispatch.py` checks that `to_ceexp`, `from_ceexp` and `CeexpReader.verify_block` call the codecs once per body or block on the three codecs, that a refused call falls back to the Python codec with the same result, and that malformed bodies raise the errors of the Python codec.
+- `tests/test_verify_ceexp.py` runs in the `rust` job of CI as in the others, so `scripts/verify_ceexp.py`, which implements ADR-0014 with the standard library alone and never imports `ceexp`, reads and checks the containers that the bridge writes, and `ceexp` reads with the bridge the containers that the verifier accepts.
+- `streaming_matches_one_shot_in_every_run_length` in `codec.rs` decodes with `TermDecoder` in runs of 1, 2, 3, 7 and more terms than the body holds, and checks the refusals of `TermEncoder`, of `TermDecoder::new` and of `TermDecoder::finish`.
+
+### Speed
+
+`benchmarks/bench_ceexp_codec.py`, on the i5-10300H with Python 3.12.3, protocol A5.2 ([report](../../benchmarks/results/ceexp_codec_x86_64.md)). The codecs alone, at 10,000 to 1,000,000 digits of the Copeland–Erdős constant and at 10,000,000 continued-fraction terms, against the Python codecs:
+
+| Codec | Expansions | Encoding | Decoding |
+| :--- | :--- | ---: | ---: |
+| `elias_gamma_cf` | continued fraction | 5.0–5.6× | 6.8–6.9× |
+| `elias_gamma_luroth` | Lüroth | 3.8–4.0× | 5.4–5.5× |
+| `varlen_zigzag` | Engel, Pierce, greedy Egyptian | 1.02–1.34× | 1.09–1.67× |
+
+The terms of `varlen_zigzag` bodies are few and mostly past `i64`: both sides spend their time on the bytes of those terms. At 10,000,000 continued-fraction terms, against the Rust backend of version 12 (the codecs in Python, the other kernels native): `to_ceexp` takes 0.91 s instead of 2.48 s, `from_ceexp` 1.98 s instead of 3.93 s, and `CeexpReader.verify_block` 5.9 ms instead of 23.5 ms on a block of 100,000 terms (median).
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 
@@ -1351,18 +1397,19 @@ Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to
 The integer engine changes method at measured sizes: Karatsuba's method for products and
 squares, Toom-Cook in three parts, number-theoretic transforms, the transforms that the
 products of a 2x2 matrix by its vectors share, Burnikel and Ziegler's division, exact
-division by halves, the half-gcd and the gcd that uses it. A batch of
-`rad_batch` takes the sieve from a length and up to a spread of its values. Each of these
-thresholds can be overridden when `ceexp_core` is compiled, by a variable
-`CEEXP_TUNE_<NAME>` (`rust/ceexp_core/src/tune.rs`), within bounds that its tests cover; a
-value outside them stops the build. No build of the distributed packages sets one. The
-thresholds change the time, never a result: the unit tests of `ceexp_core`, whose sizes
-follow the thresholds, pass at the lowest value of each bound, with the ordered pairs as
-close as they may be, with the two thresholds of the gcd in either order, and with every
-threshold at its highest. Toom-3 stays above Karatsuba, a check at compile time. The test
-of the paths of the gcd counts them only with the distributed thresholds: its draws sit
-around the thresholds, and at a gcd threshold of 24 limbs they reach no long division in
-the half-gcd, though every gcd they draw comes out right.
+division by halves, the half-gcd and the gcd that uses it. A batch of `rad_batch` takes the
+sieve from a length and up to a spread of its values. Each of these thresholds can be
+overridden when its crate (`ceexp-bigint` for the engine, `ceexp_core` for the sieve) is
+compiled, by a variable `CEEXP_TUNE_<NAME>` (`rust/ceexp_bigint/src/tune.rs`), within
+bounds that its tests cover; a value outside them stops the build. No build of the
+distributed packages sets one. The thresholds change the time, never a result: the unit
+tests of `ceexp-bigint` and `ceexp_core`, whose sizes follow the thresholds, pass at the
+lowest value of each bound, with the ordered pairs as close as they may be, with the two
+thresholds of the gcd in either order, and with every threshold at its highest. Toom-3
+stays above Karatsuba, a check at compile time. The test of the paths of the gcd counts
+them only with the distributed thresholds: its draws sit around the thresholds, and at a
+gcd threshold of 24 limbs they reach no long division in the half-gcd, though every gcd
+they draw comes out right.
 
 | Variable | Default | Bounds | Method from that size on |
 | :--- | ---: | :--- | :--- |
@@ -1413,7 +1460,7 @@ Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.
 eight thresholds of the products, divisions and gcds keep the values they had, each within
 1 % of its best candidate; `RAD_SIEVE_MIN` goes from 64 to 4 (batches of 4 to 48 values take
 0.07 to 0.68 of the time); the crossings of the transforms move by 1 to 11 %
-(`SEQUENTIAL_FROM` and `THREADED_FROM` in `bigint/ntt.rs`). On aarch64 (the CI job
+(`SEQUENTIAL_FROM` and `THREADED_FROM` in `rust/ceexp_bigint/src/ntt.rs`). On aarch64 (the CI job
 `calibrate (aarch64)` on a Neoverse V3 of GitHub's ARM runners,
 `benchmarks/results/calibration_aarch64.md`): `KARATSUBA_MUL` goes to 24 and `GCD_DC` to 800,
 `RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes

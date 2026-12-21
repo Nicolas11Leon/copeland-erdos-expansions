@@ -1,7 +1,9 @@
 //! Exact kernels of `ceexp`, the certified Copeland–Erdős expansions library.
 //!
-//! This crate is pure Rust: it has no Python dependency and no `unsafe` code; the limb
-//! kernels in assembly live in the internal crate `ceexp_asm` (ADR-0012). Python
+//! This crate is pure Rust: it has no Python dependency and no `unsafe` code. Its big
+//! integers, and their limb kernels in assembly, are those of the first-party crate
+//! `ceexp-bigint` (ADR-0011, ADR-0012, ADR-0015), to which [`threads::lend_to_engine`]
+//! lends the thread pool of this crate. Python
 //! reaches it through the `ceexp_py` bindings (module `ceexp_core._native`), which
 //! `ceexp._backend` loads when the optional `ceexp-core` package is installed.
 //!
@@ -13,7 +15,6 @@
 pub mod algebraic;
 pub mod analyzers;
 pub mod ball;
-pub mod bigint;
 pub mod bin_interval;
 pub mod codec;
 pub mod constants;
@@ -33,10 +34,15 @@ mod series_oracle;
 pub mod sieve;
 pub mod threads;
 pub mod transcendentals;
-mod tune;
 pub mod zeta;
 
+/// The arbitrary-precision integers of this crate: those of `ceexp-bigint` (ADR-0015).
+pub use ceexp_bigint as bigint;
+
 use core::fmt;
+
+// The thresholds of the radical sieve are read as those of the engine are (#309).
+use ceexp_bigint::tune;
 
 /// Why a kernel could not produce its output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,13 +74,26 @@ impl fmt::Display for KernelError {
 
 impl std::error::Error for KernelError {}
 
-/// The limb kernels in use: the CPU features that `ceexp_asm` detected, the level that
+/// The refusals of the integer engine, one for one, so that the bindings raise for them what
+/// they raised when the engine was part of this crate: `MemoryError` for both (amendment
+/// of ADR-0015). The match has no catch-all arm: a refusal added to the engine stops the
+/// build here until it has a mapping.
+impl From<bigint::Error> for KernelError {
+    fn from(refusal: bigint::Error) -> KernelError {
+        match refusal {
+            bigint::Error::Alloc => KernelError::Alloc,
+            bigint::Error::TooLarge => KernelError::TooLarge,
+        }
+    }
+}
+
+/// The limb kernels in use: the CPU features that `ceexp-bigint` detected, the level that
 /// `CEEXP_ASM_MODE` allows, and the version of each kernel ([ADR-0012]).
 ///
 /// A diagnostic for telemetry and bug reports. No result of this crate depends on it:
 /// every version of a kernel returns the bits of its scalar mirror.
 ///
 /// [ADR-0012]: https://github.com/Nicolas11Leon/copeland-erdos-expansions/blob/main/docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md
-pub fn cpu_features() -> ceexp_asm::Report {
-    ceexp_asm::report()
+pub fn cpu_features() -> ceexp_bigint::limb::Report {
+    ceexp_bigint::limb::report()
 }

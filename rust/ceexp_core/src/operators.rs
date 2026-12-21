@@ -6,6 +6,7 @@
 //! feature, which only spreads them over the thread pool of [`crate::threads`].
 
 use crate::KernelError;
+use crate::bigint::limb;
 use crate::residue::{gcd, is_prime_u64};
 use crate::sieve::{DEFAULT_SEGMENT, Primes};
 use crate::threads::{fill_chunks, map_batch};
@@ -239,14 +240,14 @@ fn small_pow(b: u64, mut e: u64, n: u64) -> u64 {
     result
 }
 
-/// The elements of [`power_residue_batch`] per call of `ceexp_asm::powmod_batch`, and per
-/// task of the pool.
+/// The elements of [`power_residue_batch`] per call of `limb::powmod_batch`, of
+/// `ceexp-bigint`, and per task of the pool.
 const RESIDUE_CHUNK: usize = 256;
 
 /// `power_residue(n, base)` for every `n` of `ns`, in order.
 ///
 /// The moduli from [`POW_SMALL_END`] on take their powers together. An odd one, or the
-/// odd part of an even one, goes to `ceexp_asm::powmod_batch`, by chunks of
+/// odd part of an even one, goes to `limb::powmod_batch` of `ceexp-bigint`, by chunks of
 /// [`RESIDUE_CHUNK`], whose versions compute several powers at a time; an even one then
 /// joins its two residues by the Chinese remainder theorem, as in [`power_residue`]. The
 /// other moduli take the paths of [`power_residue`]. The chunks run on the thread pool
@@ -293,7 +294,7 @@ fn residues_into(ns: &[u64], base: u64, out: &mut [u64]) {
         lanes += 1;
     }
     let mut highs = [0u64; RESIDUE_CHUNK];
-    ceexp_asm::powmod_batch(&mut highs[..lanes], base, &exps[..lanes], &moduli[..lanes]);
+    limb::powmod_batch(&mut highs[..lanes], base, &exps[..lanes], &moduli[..lanes]);
     for ((&i, &m), &high) in at[..lanes]
         .iter()
         .zip(&moduli[..lanes])

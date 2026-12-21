@@ -93,6 +93,7 @@ pub(crate) fn shl(x: &Int, s: i128) -> Result<Int, KernelError> {
         return Ok(Int::ZERO);
     }
     x.checked_shl(u64::try_from(s).map_err(|_| KernelError::TooLarge)?)
+        .map_err(KernelError::from)
 }
 
 /// A right-shift count. Every count at least as large as the operand's bit length

@@ -8,6 +8,11 @@
 //!   via Elias-$\gamma$ (theoretical rate ~3.507 bits/term under Gauss–Kuzmin).
 //! - [`Codec::VarlenZigzag`]: byte-aligned variable-length ZigZag encoding for arbitrary-size
 //!   signed integers (`engel`, `pierce`, `greedy_egyptian`, and custom sequences).
+//!
+//! [`TermEncoder`] writes a body one term at a time and [`TermDecoder`] reads it a run of
+//! terms at a time; [`encode_terms`] and [`decode_terms`] run them over a whole slice. The
+//! Python bridge (contract version 13) uses the streaming types, so that it keeps no
+//! `Vec<Int>` of every term of a body.
 
 use crate::KernelError;
 use crate::bigint::Int;
@@ -244,62 +249,227 @@ fn read_uleb128(data: &[u8], pos: &mut usize) -> Result<usize, KernelError> {
     }
 }
 
-/// Encode a slice of exact integers into a `.ceexp` v3 body using `codec`.
-pub fn encode_terms(terms: &[Int], codec: Codec) -> Result<Vec<u8>, KernelError> {
-    match codec {
-        Codec::EliasGammaLuroth => {
-            let one = Int::from(1u64);
-            let mut w = BitWriter::new();
-            for t in terms {
-                if t <= &one {
+/// The encoder of a `.ceexp` v3 body, one term at a time: [`encode_terms`] in steps, for a
+/// caller that reads the terms from elsewhere (the Python bridge reads them from a tuple or
+/// a list) and so needs no `Vec<Int>` of them.
+pub struct TermEncoder {
+    codec: Codec,
+    written: usize,
+    writer: BitWriter,
+}
+
+impl TermEncoder {
+    /// An encoder with no term written.
+    pub fn new(codec: Codec) -> Self {
+        Self {
+            codec,
+            written: 0,
+            writer: BitWriter::new(),
+        }
+    }
+
+    /// Appends `term`. A term outside the domain of the codec is refused with
+    /// `InvalidArgument` and leaves the encoder unusable: its body is then incomplete.
+    pub fn push(&mut self, term: &Int) -> Result<(), KernelError> {
+        match self.codec {
+            Codec::EliasGammaLuroth => {
+                if term <= &Int::ONE {
                     return Err(KernelError::InvalidArgument(
                         "elias_gamma_luroth requires all terms >= 2",
                     ));
                 }
-                let shifted = t - &one;
-                w.write_elias_gamma(&shifted)?;
+                self.writer.write_elias_gamma(&(term - &Int::ONE))?;
             }
-            Ok(w.finish())
-        }
-        Codec::EliasGammaCf => {
-            let one = Int::from(1u64);
-            let mut w = BitWriter::new();
-            for (idx, t) in terms.iter().enumerate() {
-                if idx == 0 {
-                    let v = zigzag_encode(t) + &one;
-                    w.write_elias_gamma(&v)?;
+            Codec::EliasGammaCf => {
+                if self.written == 0 {
+                    self.writer
+                        .write_elias_gamma(&(zigzag_encode(term) + &Int::ONE))?;
                 } else {
-                    if !t.is_positive() {
+                    if !term.is_positive() {
                         return Err(KernelError::InvalidArgument(
                             "elias_gamma_cf requires all terms a_k >= 1 for k >= 1",
                         ));
                     }
-                    w.write_elias_gamma(t)?;
+                    self.writer.write_elias_gamma(term)?;
                 }
             }
-            Ok(w.finish())
-        }
-        Codec::VarlenZigzag => {
-            let mut out = Vec::with_capacity(terms.len());
-            for t in terms {
-                let z = zigzag_encode(t);
-                if let Some(u) = z.to_u64() {
-                    if u < 240 {
-                        out.push(u as u8);
-                        continue;
+            Codec::VarlenZigzag => {
+                // Byte-aligned: the bit writer never holds a partial byte here.
+                let out = &mut self.writer.buf;
+                let z = zigzag_encode(term);
+                match z.to_u64() {
+                    Some(u) if u < 240 => out.push(u as u8),
+                    _ => {
+                        let (_, bytes) = z.to_sign_magnitude_le();
+                        let n = bytes.len();
+                        if n <= 15 {
+                            out.push((239 + n) as u8);
+                        } else {
+                            out.push(255u8);
+                            write_uleb128(out, n);
+                        }
+                        out.extend_from_slice(&bytes);
                     }
                 }
-                let (_, bytes) = z.to_sign_magnitude_le();
-                let n = bytes.len();
-                if n <= 15 {
-                    out.push((239 + n) as u8);
-                } else {
-                    out.push(255u8);
-                    write_uleb128(&mut out, n);
-                }
-                out.extend_from_slice(&bytes);
             }
-            Ok(out)
+        }
+        self.written += 1;
+        Ok(())
+    }
+
+    /// The body: the terms written, with the last byte padded by zero bits.
+    pub fn finish(self) -> Vec<u8> {
+        self.writer.finish()
+    }
+}
+
+/// Encode a slice of exact integers into a `.ceexp` v3 body using `codec`.
+pub fn encode_terms(terms: &[Int], codec: Codec) -> Result<Vec<u8>, KernelError> {
+    let mut encoder = TermEncoder::new(codec);
+    if codec == Codec::VarlenZigzag {
+        encoder.writer.buf.reserve(terms.len());
+    }
+    for t in terms {
+        encoder.push(t)?;
+    }
+    Ok(encoder.finish())
+}
+
+/// The decoder of a `.ceexp` v3 body, a run of terms at a time: [`decode_terms`] in steps,
+/// for a caller that hands the terms on as it goes (the Python bridge appends them to a
+/// list) and so keeps at most one run of them as `Int`.
+pub struct TermDecoder<'a> {
+    codec: Codec,
+    remaining: usize,
+    read: usize,
+    bits: BitReader<'a>,
+    pos: usize,
+}
+
+impl<'a> TermDecoder<'a> {
+    /// A decoder of `term_count` terms from `body`. Refuses, with `InvalidArgument`, a
+    /// `term_count` that the body cannot hold: at least one bit per term of the
+    /// Elias-gamma codecs, one byte per term of `varlen_zigzag`.
+    pub fn new(body: &'a [u8], term_count: usize, codec: Codec) -> Result<Self, KernelError> {
+        match codec {
+            Codec::EliasGammaLuroth | Codec::EliasGammaCf => {
+                if term_count > body.len().saturating_mul(8) {
+                    return Err(KernelError::InvalidArgument(
+                        "term_count exceeds bitstream capacity",
+                    ));
+                }
+            }
+            Codec::VarlenZigzag => {
+                if term_count > body.len() {
+                    return Err(KernelError::InvalidArgument(
+                        "term_count exceeds varlen_zigzag payload length",
+                    ));
+                }
+            }
+        }
+        Ok(Self {
+            codec,
+            remaining: term_count,
+            read: 0,
+            bits: BitReader::new(body),
+            pos: 0,
+        })
+    }
+
+    /// The number of terms not yet decoded.
+    pub fn remaining(&self) -> usize {
+        self.remaining
+    }
+
+    /// Appends the next `max` terms to `out`, or all the remaining ones if fewer.
+    pub fn decode_into(&mut self, out: &mut Vec<Int>, max: usize) -> Result<(), KernelError> {
+        for _ in 0..max.min(self.remaining) {
+            let term = self.next_term()?;
+            out.push(term);
+        }
+        Ok(())
+    }
+
+    fn next_term(&mut self) -> Result<Int, KernelError> {
+        let term = match self.codec {
+            Codec::EliasGammaLuroth => self.bits.read_elias_gamma()? + &Int::ONE,
+            Codec::EliasGammaCf => {
+                let v = self.bits.read_elias_gamma()?;
+                if self.read == 0 {
+                    zigzag_decode(&(v - &Int::ONE))
+                } else {
+                    v
+                }
+            }
+            Codec::VarlenZigzag => self.next_varlen()?,
+        };
+        self.read += 1;
+        self.remaining -= 1;
+        Ok(term)
+    }
+
+    fn next_varlen(&mut self) -> Result<Int, KernelError> {
+        let body = self.bits.data;
+        if self.pos >= body.len() {
+            return Err(KernelError::InvalidArgument("truncated varlen_zigzag body"));
+        }
+        let tag = body[self.pos];
+        self.pos += 1;
+        let z = if tag < 240 {
+            Int::from(u64::from(tag))
+        } else {
+            let n = if tag < 255 {
+                (tag - 239) as usize
+            } else {
+                let len = read_uleb128(body, &mut self.pos)?;
+                if len < 16 {
+                    return Err(KernelError::InvalidArgument(
+                        "non-canonical LEB128 length (< 16) in varlen_zigzag payload",
+                    ));
+                }
+                len
+            };
+            if n > body.len() - self.pos {
+                return Err(KernelError::InvalidArgument(
+                    "truncated varlen_zigzag integer payload",
+                ));
+            }
+            let slice = &body[self.pos..self.pos + n];
+            if slice[n - 1] == 0 {
+                return Err(KernelError::InvalidArgument(
+                    "non-canonical leading zero byte in varlen_zigzag payload",
+                ));
+            }
+            if n == 1 && slice[0] < 240 {
+                return Err(KernelError::InvalidArgument(
+                    "non-canonical 1-byte varlen_zigzag encoding for value < 240",
+                ));
+            }
+            self.pos += n;
+            Int::from_sign_magnitude_le(false, slice)
+        };
+        Ok(zigzag_decode(&z))
+    }
+
+    /// Checks the end of the body once every term is decoded: zero padding bits in the
+    /// last byte of the Elias-gamma codecs, and no byte left over. Refuses, with
+    /// `InvalidArgument`, a decoder with terms left.
+    pub fn finish(self) -> Result<(), KernelError> {
+        if self.remaining != 0 {
+            return Err(KernelError::InvalidArgument(
+                "terms left undecoded in .ceexp body",
+            ));
+        }
+        match self.codec {
+            Codec::EliasGammaLuroth | Codec::EliasGammaCf => self.bits.finish(),
+            Codec::VarlenZigzag => {
+                if self.pos != self.bits.data.len() {
+                    return Err(KernelError::InvalidArgument(
+                        "trailing unconsumed bytes in varlen_zigzag body",
+                    ));
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -307,103 +477,11 @@ pub fn encode_terms(terms: &[Int], codec: Codec) -> Result<Vec<u8>, KernelError>
 /// Decode `term_count` exact integers from a `.ceexp` v3 body using `codec`.
 pub fn decode_terms(body: &[u8], term_count: usize, codec: Codec) -> Result<Vec<Int>, KernelError> {
     const MAX_PREALLOC: usize = 4096;
-    match codec {
-        Codec::EliasGammaLuroth => {
-            let max_terms = body.len().saturating_mul(8);
-            if term_count > max_terms {
-                return Err(KernelError::InvalidArgument(
-                    "term_count exceeds bitstream capacity",
-                ));
-            }
-            let one = Int::from(1u64);
-            let mut r = BitReader::new(body);
-            let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
-            for _ in 0..term_count {
-                let v = r.read_elias_gamma()?;
-                out.push(v + &one);
-            }
-            r.finish()?;
-            Ok(out)
-        }
-        Codec::EliasGammaCf => {
-            let max_terms = body.len().saturating_mul(8);
-            if term_count > max_terms {
-                return Err(KernelError::InvalidArgument(
-                    "term_count exceeds bitstream capacity",
-                ));
-            }
-            let one = Int::from(1u64);
-            let mut r = BitReader::new(body);
-            let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
-            for idx in 0..term_count {
-                let v = r.read_elias_gamma()?;
-                if idx == 0 {
-                    let z = v - &one;
-                    out.push(zigzag_decode(&z));
-                } else {
-                    out.push(v);
-                }
-            }
-            r.finish()?;
-            Ok(out)
-        }
-        Codec::VarlenZigzag => {
-            if term_count > body.len() {
-                return Err(KernelError::InvalidArgument(
-                    "term_count exceeds varlen_zigzag payload length",
-                ));
-            }
-            let mut pos = 0usize;
-            let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
-            for _ in 0..term_count {
-                if pos >= body.len() {
-                    return Err(KernelError::InvalidArgument("truncated varlen_zigzag body"));
-                }
-                let tag = body[pos];
-                pos += 1;
-                let z = if tag < 240 {
-                    Int::from(u64::from(tag))
-                } else {
-                    let n = if tag < 255 {
-                        (tag - 239) as usize
-                    } else {
-                        let len = read_uleb128(body, &mut pos)?;
-                        if len < 16 {
-                            return Err(KernelError::InvalidArgument(
-                                "non-canonical LEB128 length (< 16) in varlen_zigzag payload",
-                            ));
-                        }
-                        len
-                    };
-                    if n > body.len() - pos {
-                        return Err(KernelError::InvalidArgument(
-                            "truncated varlen_zigzag integer payload",
-                        ));
-                    }
-                    let slice = &body[pos..pos + n];
-                    if slice[n - 1] == 0 {
-                        return Err(KernelError::InvalidArgument(
-                            "non-canonical leading zero byte in varlen_zigzag payload",
-                        ));
-                    }
-                    if n == 1 && slice[0] < 240 {
-                        return Err(KernelError::InvalidArgument(
-                            "non-canonical 1-byte varlen_zigzag encoding for value < 240",
-                        ));
-                    }
-                    pos += n;
-                    Int::from_sign_magnitude_le(false, slice)
-                };
-                out.push(zigzag_decode(&z));
-            }
-            if pos != body.len() {
-                return Err(KernelError::InvalidArgument(
-                    "trailing unconsumed bytes in varlen_zigzag body",
-                ));
-            }
-            Ok(out)
-        }
-    }
+    let mut decoder = TermDecoder::new(body, term_count, codec)?;
+    let mut out = Vec::with_capacity(term_count.min(MAX_PREALLOC));
+    decoder.decode_into(&mut out, term_count)?;
+    decoder.finish()?;
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -489,6 +567,71 @@ mod tests {
             255u8, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02,
         ];
         assert!(decode_terms(&overflow_leb, 1, Codec::VarlenZigzag).is_err());
+    }
+
+    #[test]
+    fn streaming_matches_one_shot_in_every_run_length() {
+        let huge = Int::from(1u64).checked_shl(300).unwrap() + Int::from(7u64);
+        let luroth: Vec<Int> = [2u64, 3, 2, 5, 2, 2, 17, 1024, 999_999, 2]
+            .into_iter()
+            .map(Int::from)
+            .chain([huge.clone()])
+            .collect();
+        let cf: Vec<Int> = [-3i64, 1, 2, 1, 1, 4, 1, 1, 6, 1, 257]
+            .into_iter()
+            .map(Int::from)
+            .chain([huge.clone()])
+            .collect();
+        let varlen: Vec<Int> = [0i64, -1, 1, 119, -120, 120, i64::MIN, i64::MAX]
+            .into_iter()
+            .map(Int::from)
+            .chain([huge.clone(), -&huge])
+            .collect();
+        for (codec, terms) in [
+            (Codec::EliasGammaLuroth, &luroth),
+            (Codec::EliasGammaCf, &cf),
+            (Codec::VarlenZigzag, &varlen),
+        ] {
+            let body = encode_terms(terms, codec).unwrap();
+            let mut encoder = TermEncoder::new(codec);
+            for t in terms.iter() {
+                encoder.push(t).unwrap();
+            }
+            assert_eq!(encoder.finish(), body, "{codec:?}");
+            for run in [1, 2, 3, 7, terms.len(), terms.len() + 5] {
+                let mut decoder = TermDecoder::new(&body, terms.len(), codec).unwrap();
+                let mut out = Vec::new();
+                while decoder.remaining() > 0 {
+                    let before = out.len();
+                    decoder.decode_into(&mut out, run).unwrap();
+                    assert_eq!(out.len() - before, run.min(terms.len() - before));
+                }
+                assert_eq!(&out, terms, "{codec:?} in runs of {run}");
+                decoder.finish().unwrap();
+            }
+            // A decoder with terms left, and a body with a byte left, are refused at the end.
+            let mut decoder = TermDecoder::new(&body, terms.len(), codec).unwrap();
+            decoder
+                .decode_into(&mut Vec::new(), terms.len() - 1)
+                .unwrap();
+            assert_eq!(decoder.remaining(), 1);
+            assert!(decoder.finish().is_err());
+            let mut longer = body.clone();
+            longer.push(0);
+            let mut decoder = TermDecoder::new(&longer, terms.len(), codec).unwrap();
+            decoder.decode_into(&mut Vec::new(), usize::MAX).unwrap();
+            assert!(decoder.finish().is_err(), "{codec:?}");
+        }
+        // The encoder refuses what encode_terms refuses: a Lüroth term below 2, a later CF
+        // term below 1; a first CF term may be any integer.
+        let mut luroth_encoder = TermEncoder::new(Codec::EliasGammaLuroth);
+        assert!(luroth_encoder.push(&Int::from(1u64)).is_err());
+        let mut cf_encoder = TermEncoder::new(Codec::EliasGammaCf);
+        cf_encoder.push(&Int::from(0u64)).unwrap();
+        assert!(cf_encoder.push(&Int::from(0u64)).is_err());
+        // A body too short for its term count is refused before any term is read.
+        assert!(TermDecoder::new(&[0xff], 9, Codec::EliasGammaCf).is_err());
+        assert!(TermDecoder::new(&[0x00, 0x00], 3, Codec::VarlenZigzag).is_err());
     }
 
     #[test]

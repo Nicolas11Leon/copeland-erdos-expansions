@@ -13,8 +13,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::ops::{Add, Neg, Sub};
 
-use ceexp_core::KernelError;
-use ceexp_core::bigint::MAX_BITS;
+use ceexp_core::bigint::{Error, MAX_BITS};
 
 /// A signed integer: `-magnitude` when `negative`, else `magnitude`. The magnitude has no
 /// trailing zero limb, so that zero has no limb, and zero is never negative.
@@ -338,7 +337,7 @@ impl Number {
 
     /// `self 2^k`, refused as `Int::checked_shl` refuses it: when the result could have
     /// more than [`MAX_BITS`] bits.
-    pub fn checked_shl(&self, k: u64) -> Result<Number, KernelError> {
+    pub fn checked_shl(&self, k: u64) -> Result<Number, Error> {
         if self.is_zero() || k == 0 {
             return Ok(self.clone());
         }
@@ -347,7 +346,7 @@ impl Number {
             .checked_add(k)
             .is_none_or(|bits| bits > MAX_BITS)
         {
-            return Err(KernelError::TooLarge);
+            return Err(Error::TooLarge);
         }
         Ok(Number::new(
             self.negative,
@@ -356,12 +355,12 @@ impl Number {
     }
 
     /// `self other`, refused as `Int::checked_mul` refuses it.
-    pub fn checked_mul(&self, other: &Number) -> Result<Number, KernelError> {
+    pub fn checked_mul(&self, other: &Number) -> Result<Number, Error> {
         if self.is_zero() || other.is_zero() {
             return Ok(Number::ZERO);
         }
         if self.bit_length() + other.bit_length() > MAX_BITS {
-            return Err(KernelError::TooLarge);
+            return Err(Error::TooLarge);
         }
         let product = mul_magnitudes(&self.magnitude, &other.magnitude);
         Ok(Number::new(self.negative != other.negative, product))
@@ -369,7 +368,7 @@ impl Number {
 
     /// `self^exp`, refused as `Int::checked_pow` refuses it: by squares and products from
     /// the top bit of `exp`.
-    pub fn checked_pow(&self, exp: u64) -> Result<Number, KernelError> {
+    pub fn checked_pow(&self, exp: u64) -> Result<Number, Error> {
         if exp == 0 {
             return Ok(Number::from(1));
         }
@@ -382,7 +381,7 @@ impl Number {
             return Ok(self.clone());
         }
         if bits.checked_mul(exp).is_none_or(|b| b > MAX_BITS) {
-            return Err(KernelError::TooLarge);
+            return Err(Error::TooLarge);
         }
         let mut power = vec![1];
         for i in (0..64 - exp.leading_zeros()).rev() {
