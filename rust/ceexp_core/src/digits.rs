@@ -91,8 +91,26 @@ fn push_digits(out: &mut Vec<u8>, mut n: u64, base: u64) {
     out.extend_from_slice(&buf[start..]);
 }
 
+/// Appends `v` in decimal ASCII as Python's `str(int)` writes it: a leading `-` when
+/// negative, and no leading zeros. The terms of a certificate up to `i64` take this
+/// path into the text that `ceexp` hashes for `terms_sha256`.
+pub fn push_decimal_i64(out: &mut Vec<u8>, v: i64) {
+    if v < 0 {
+        out.push(b'-');
+    }
+    match v.unsigned_abs() {
+        0 => out.push(b'0'),
+        n => push_decimal_ascii(out, n),
+    }
+}
+
 /// Appends the decimal digits of `n >= 1` as ASCII using 2-digit chunks.
-#[inline]
+///
+/// `#[inline(always)]`: with a second caller, `push_decimal_i64` (B2.2, #353), `#[inline]`
+/// no longer brought it into the loop over the primes of `copeland_erdos_ascii`, which
+/// called it once per prime and took 6 % longer at `2·10^6` digits
+/// (`benchmarks/results/gates_v4.1_e1_e2_x86_64.md`, §4.4).
+#[inline(always)]
 fn push_decimal_ascii(out: &mut Vec<u8>, mut n: u64) {
     let mut buf = [0u8; 20];
     let mut start = buf.len();
@@ -172,6 +190,21 @@ pub fn champernowne_digits(n_digits: usize, base: u32) -> Result<Vec<u8>, Kernel
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decimal_i64_is_written_as_python_str() {
+        let mut values = vec![0, 1, -1, 9, -9, i64::MAX, i64::MIN, i64::MIN + 1];
+        let mut p: i64 = 1;
+        for _ in 0..18 {
+            p *= 10;
+            values.extend([p - 1, p, p + 1, 1 - p, -p, -1 - p]);
+        }
+        for v in values {
+            let mut out = b"7,".to_vec();
+            push_decimal_i64(&mut out, v);
+            assert_eq!(out, format!("7,{v}").into_bytes(), "{v}");
+        }
+    }
 
     /// Independent oracle for digits: repeated division into a vector, then reversal.
     fn naive_digits(mut n: u64, base: u64) -> Vec<u8> {

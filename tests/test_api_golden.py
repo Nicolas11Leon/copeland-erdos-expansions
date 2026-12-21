@@ -294,6 +294,12 @@ class Corpus:
         self.cases[name] = (frozenset((covers,) if isinstance(covers, str) else covers), fn)
 
 
+def _primes_buffer(limit: int) -> tuple[str, int, bool, list[int]]:
+    """``primes_up_to_buffer`` as its format, item size, read-only flag and primes."""
+    view = ceexp.primes_up_to_buffer(limit)
+    return view.format, view.itemsize, view.readonly, view.tolist()
+
+
 def _constant_cases(c: Corpus) -> None:
     for n in (1, 10, 4_300, 20_000):
         c.add(f"constant/copeland_erdos_digits/{n}", "copeland_erdos_digits", partial(ceexp.copeland_erdos_digits, n))
@@ -304,6 +310,7 @@ def _constant_cases(c: Corpus) -> None:
         c.add(f"constant/first_primes/{count}", "first_primes", partial(ceexp.first_primes, count))
     for limit in (0, 1, 2, 3, 100, 100_000):
         c.add(f"constant/primes_up_to/{limit}", "primes_up_to", partial(ceexp.primes_up_to, limit))
+        c.add(f"constant/primes_up_to_buffer/{limit}", "primes_up_to_buffer", partial(_primes_buffer, limit))
     for base in (2, 10, 16):
         c.add(f"constant/cumulative_digit_counts/base={base}", "cumulative_digit_counts", partial(ceexp.cumulative_digit_counts, PRIMES[:300], base))
     for label, n, base in (
@@ -514,6 +521,76 @@ def _certificate_cases(c: Corpus) -> None:
         "certificate/ExpansionCertificate/from_json",
         "ExpansionCertificate.from_json",
         lambda: ceexp.ExpansionCertificate.from_json(ceexp.certify_expansion("greedy_egyptian", ce5000).to_json()),
+    )
+    c.add(
+        "certificate/ExpansionCertificate/to_ceexp/luroth",
+        "ExpansionCertificate.to_ceexp",
+        lambda: dataclasses.replace(
+            ceexp.certify_expansion("luroth", ce600), ceexp_version="*", engine="*"
+        ).to_ceexp().hex(),
+    )
+    c.add(
+        "certificate/ExpansionCertificate/from_ceexp/luroth",
+        "ExpansionCertificate.from_ceexp",
+        lambda: ceexp.ExpansionCertificate.from_ceexp(ceexp.certify_expansion("luroth", ce600).to_ceexp()),
+    )
+    c.add(
+        "certificate/to_ceexp/cf",
+        "to_ceexp",
+        lambda: ceexp.to_ceexp(
+            dataclasses.replace(
+                ceexp.certify_expansion("continued_fraction", ce600), ceexp_version="*", engine="*"
+            )
+        ).hex(),
+    )
+    c.add(
+        "certificate/from_ceexp/cf",
+        "from_ceexp",
+        lambda: ceexp.from_ceexp(ceexp.to_ceexp(ceexp.certify_expansion("continued_fraction", ce600))),
+    )
+    c.add(
+        "certificate/verify_ceexp_block/luroth",
+        "verify_ceexp_block",
+        lambda: ceexp.verify_ceexp_block(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100), 1
+        ),
+    )
+    c.add(
+        "certificate/BlockVerification/bool",
+        "BlockVerification",
+        lambda: bool(
+            ceexp.verify_ceexp_block(
+                ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100), 0
+            )
+        ),
+    )
+    c.add(
+        "certificate/CeexpReader/verify_block",
+        "CeexpReader",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).verify_block(1),
+    )
+    c.add(
+        "certificate/CeexpReader/block_count",
+        "CeexpReader.block_count",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).block_count,
+    )
+    c.add(
+        "certificate/CeexpReader/merkle_root_sha256",
+        "CeexpReader.merkle_root_sha256",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).merkle_root_sha256,
+    )
+    c.add(
+        "certificate/CeexpReader/verify_block_method",
+        "CeexpReader.verify_block",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).verify_block(0).ok,
     )
     c.add(
         "certificate/ExpansionCertificate/to_dict",

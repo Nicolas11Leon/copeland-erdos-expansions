@@ -149,7 +149,9 @@ pub fn primitive_part(p: &[Int], normalize_sign: bool) -> Res<Vec<Int>> {
 
 fn scale(p: &[Int], k: &Int) -> Res<Vec<Int>> {
     Ok(strip(
-        p.iter().map(|c| c.checked_mul(k)).collect::<Res<_>>()?,
+        p.iter()
+            .map(|c| c.checked_mul(k).map_err(KernelError::from))
+            .collect::<Res<_>>()?,
     ))
 }
 

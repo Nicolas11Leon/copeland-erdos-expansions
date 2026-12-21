@@ -5,6 +5,11 @@
 //! the pool is not usable, they run on the calling thread. The values never depend on
 //! the thread that computes them. Every kernel reaches the pool through this module,
 //! never through the global pool of `rayon`, which a forked child cannot use.
+//!
+//! The integer engine, in the crate `ceexp-bigint`, has no pool of its own: [`lend_to_engine`]
+//! lends it this one, through the hook of that crate (amendment of ADR-0015). The bindings
+//! lend it when Python imports them; a Rust program that uses this crate lends it once, at
+//! its start. Without it, the engine runs on the calling thread, with the same values.
 
 use crate::KernelError;
 
@@ -82,14 +87,50 @@ where
     }
 }
 
-/// The number of threads that [`join`] can run on: those of the pool when the `parallel`
-/// feature is on and the pool is usable, and 1 otherwise. The first call builds the pool.
-pub(crate) fn width() -> usize {
-    #[cfg(feature = "parallel")]
-    if let Some(pool) = pool() {
-        return pool.current_num_threads();
+/// Calls `f(k, part)` on the `k`-th part of `out`, the one that ends at `ends[k]` and
+/// starts where the previous one ends (or at 0), on the thread pool when the parts hold
+/// at least [`PARALLEL_MIN`] elements in all, there are more than one, and the `parallel`
+/// feature is on. `ends` does not decrease and stays within `out`, so that a part may be
+/// empty. `f` must fill each part from its index alone, so that the values do not depend
+/// on the thread.
+pub(crate) fn fill_parts<T, F>(out: &mut [T], ends: &[usize], f: F)
+where
+    T: Send,
+    F: Fn(usize, &mut [T]) + Sync + Send,
+{
+    let mut parts = Vec::with_capacity(ends.len());
+    let mut tail = out;
+    let mut start = 0;
+    for &end in ends {
+        let (part, rest) = tail.split_at_mut(end - start);
+        parts.push(part);
+        tail = rest;
+        start = end;
     }
-    1
+    #[cfg(feature = "parallel")]
+    if start >= PARALLEL_MIN && parts.len() > 1 {
+        if let Some(pool) = pool() {
+            use rayon::prelude::*;
+            pool.install(|| {
+                parts
+                    .into_par_iter()
+                    .enumerate()
+                    .for_each(|(k, part)| f(k, part))
+            });
+            return;
+        }
+    }
+    for (k, part) in parts.into_iter().enumerate() {
+        f(k, part);
+    }
+}
+
+/// The number of threads that [`join`] can run on: those of the pool when it is usable,
+/// and 1 otherwise. The first call builds the pool. Only the integer engine reads it,
+/// through [`lend_to_engine`].
+#[cfg(feature = "parallel")]
+fn width() -> usize {
+    pool().map_or(1, |pool| pool.current_num_threads())
 }
 
 /// Runs `a` and `b` and returns both values: on two threads of the pool when the
@@ -107,6 +148,38 @@ where
         return pool.install(|| rayon::join(a, b));
     }
     (a(), b())
+}
+
+/// The pool, as the integer engine of `ceexp-bigint` sees it: [`width`] and [`join`].
+#[cfg(feature = "parallel")]
+struct Lent;
+
+#[cfg(feature = "parallel")]
+impl ceexp_bigint::threads::Parallelism for Lent {
+    fn width(&self) -> usize {
+        width()
+    }
+
+    fn join(&self, a: &mut (dyn FnMut() + Send), b: &mut (dyn FnMut() + Send)) {
+        join(a, b);
+    }
+}
+
+/// Lends the thread pool of this crate to the integer engine of `ceexp-bigint`, for the rest
+/// of the process (amendment of ADR-0015): the three primes of a long number-theoretic
+/// transform, and the products of the joins of the product trees, then run on its threads,
+/// and the transforms take over from Toom-Cook at the sizes measured with three threads or
+/// more. Later calls change nothing, and so does the call without the `parallel` feature.
+///
+/// The engine builds no pool of its own: without this call it runs on the calling thread,
+/// with the same values, more slowly.
+pub fn lend_to_engine() {
+    #[cfg(feature = "parallel")]
+    {
+        static LENT: Lent = Lent;
+        // Refused only when a pool is already lent: by an earlier call, or by the program.
+        let _ = ceexp_bigint::threads::set_parallelism(&LENT);
+    }
 }
 
 #[cfg(test)]
@@ -149,9 +222,62 @@ mod tests {
     }
 
     #[test]
+    fn parts_are_filled_from_their_index_on_any_thread() {
+        for len in [0, 1, 7, PARALLEL_MIN, 5 * PARALLEL_MIN + 3] {
+            // Parts of 0, 300, 600, 900 and 1,200 elements in turn, the last one cut at len.
+            let mut ends = Vec::new();
+            let mut end = 0;
+            while end < len {
+                end = (end + 300 * (ends.len() % 5)).min(len);
+                ends.push(end);
+            }
+            let mut out = vec![(0usize, 0usize); len];
+            fill_parts(&mut out, &ends, |k, part| {
+                for (i, x) in part.iter_mut().enumerate() {
+                    *x = (k, i);
+                }
+            });
+            let mut expected = Vec::new();
+            let mut start = 0;
+            for (k, &end) in ends.iter().enumerate() {
+                expected.extend((0..end - start).map(|i| (k, i)));
+                start = end;
+            }
+            assert_eq!(out, expected);
+        }
+    }
+
+    #[test]
     fn join_returns_both_values_in_order() {
         assert_eq!(join(|| 1, || "two"), (1, "two"));
         let (left, right) = join(|| join(|| 1u64, || 2u64), || 3u64);
         assert_eq!((left, right), ((1, 2), 3));
+    }
+
+    #[test]
+    fn the_pool_is_lent_to_the_engine_once() {
+        lend_to_engine();
+        lend_to_engine();
+        #[cfg(feature = "parallel")]
+        {
+            struct Other;
+            impl ceexp_bigint::threads::Parallelism for Other {
+                fn width(&self) -> usize {
+                    1
+                }
+                fn join(&self, a: &mut (dyn FnMut() + Send), b: &mut (dyn FnMut() + Send)) {
+                    a();
+                    b();
+                }
+            }
+            assert_eq!(
+                ceexp_bigint::threads::set_parallelism(&Other),
+                Err(ceexp_bigint::threads::AlreadySet)
+            );
+        }
+        #[cfg(feature = "parallel")]
+        assert_eq!(ceexp_bigint::threads::width(), width());
+        #[cfg(not(feature = "parallel"))]
+        assert_eq!(ceexp_bigint::threads::width(), 1);
     }
 }

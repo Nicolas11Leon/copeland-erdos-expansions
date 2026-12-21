@@ -2,7 +2,9 @@
 
 Hypothesis draws arguments for the public functions of ``ceexp.generators``,
 ``ceexp.operators`` and ``ceexp.analyzers`` that hand their work to the Rust kernels of
-``ceexp-core`` (contract versions 8 to 10). The draws straddle every size at which the
+``ceexp-core`` (contract versions 8 to 10), and for the certificate helpers of versions 12
+and 13 (the digest text of the terms and the codecs of ``.ceexp`` bodies). The draws
+straddle every size at which the
 dispatch switches between a kernel and the Python code (``RAD_NATIVE_MIN``,
 ``POW_NATIVE_MIN``, ``FORMAT_NATIVE_MIN_DIGITS``, ``WINDOW_MIN_LENGTH``,
 ``THERMOMETER_NATIVE_MIN``, ``RADICALS_NATIVE_MIN``), the 64-bit limit of the kernels,
@@ -38,7 +40,7 @@ from itertools import islice
 from operator import mul
 from typing import Any
 
-from ceexp import _backend
+from ceexp import _backend, certificate
 from ceexp import operators as op
 from ceexp.analyzers import modular_stats as ms
 from ceexp.analyzers import pattern_finder as pf
@@ -470,6 +472,77 @@ class TestDifferentialFuzz(unittest.TestCase):
         @given(limit=st.one_of(st.none(), st.integers(-3, 300_000)), count=st.integers(0, 10_000))
         def test_semiprimes(self, limit: int | None, count: int) -> None:
             self.assert_agree(_drain(lambda: gpr.iter_semiprimes(limit=limit), count))
+
+        # Certificates (contract version 12): the text of terms_sha256, across the paths that
+        # the float value of a term chooses (i64, up to 300 digits, the engine) and the terms
+        # that fall back to the Python join (bool).
+        @fuzz()
+        @given(
+            terms=st.lists(
+                st.one_of(
+                    st.integers(-(1 << 70), 1 << 70),
+                    u64ish,
+                    st.integers(-(10**340), 10**340),
+                    st.sampled_from(
+                        (2**63 - 1, 2**63, -(2**63), -(2**63) - 1, 9 * 10**18, 10**300 - 1, 10**300, 2**1024, -(2**1024), True)
+                    ),
+                ),
+                max_size=40,
+            ),
+            as_list=st.booleans(),
+        )
+        def test_terms_sha256(self, terms: list[int], as_list: bool) -> None:
+            seq = terms if as_list else tuple(terms)
+            self.assert_agree(lambda: certificate._compute_terms_sha256(seq))
+
+        # Codecs of .ceexp v3 bodies (contract version 13): the bytes of the terms in each
+        # codec, with the terms that a codec refuses and those that fall back to the Python
+        # encoder (bool); and the terms, or the error, of bodies with a bit flipped, bytes
+        # cut or a term count off by one, which the bridge refuses where Python does.
+        @fuzz()
+        @given(
+            codec=st.sampled_from(certificate.CEEXP_CODECS),
+            terms=st.lists(
+                st.one_of(
+                    st.integers(1, 40),
+                    st.integers(-(1 << 70), 1 << 70),
+                    u64ish,
+                    st.integers(-(10**340), 10**340),
+                    st.sampled_from((0, 1, 2, -1, 2**63 - 1, 2**63, -(2**63), -(2**63) - 1, True)),
+                ),
+                max_size=40,
+            ),
+            as_list=st.booleans(),
+        )
+        def test_ceexp_encode(self, codec: str, terms: list[int], as_list: bool) -> None:
+            seq = terms if as_list else tuple(terms)
+            self.assert_agree(lambda: certificate._encode_ceexp_terms(seq, codec))
+
+        @fuzz()
+        @given(
+            codec=st.sampled_from(certificate.CEEXP_CODECS),
+            terms=st.lists(st.one_of(st.integers(0, 40), st.integers(0, 1 << 70)), max_size=40),
+            flip=st.one_of(st.none(), st.integers(0, 1 << 16)),
+            cut=st.integers(0, 2),
+            off=st.sampled_from((-1, 0, 0, 1)),
+        )
+        def test_ceexp_decode(self, codec: str, terms: list[int], flip: int | None, cut: int, off: int) -> None:
+            valid = [t + 2 for t in terms]  # inside the domain of every codec
+            with _backend.force_stdlib():
+                body = bytearray(certificate._encode_ceexp_terms(valid, codec))
+            if flip is not None and body:
+                body[flip % len(body)] ^= 1 << (flip % 8)
+            payload = bytes(body[: len(body) - cut])
+            self.assert_agree(lambda: certificate._decode_ceexp_terms(payload, len(valid) + off, codec))
+
+        @fuzz()
+        @given(
+            codec=st.sampled_from(certificate.CEEXP_CODECS),
+            body=st.binary(max_size=48),
+            count=st.integers(-1, 64),
+        )
+        def test_ceexp_decode_arbitrary_bytes(self, codec: str, body: bytes, count: int) -> None:
+            self.assert_agree(lambda: certificate._decode_ceexp_terms(body, count, codec))
 
         # Coprime-to-b highly composite numbers, Z[1/b]-HCN (antiprimos decimales, for b = 10),
         # and the records of tau_r; for r = 2, the highly semiprime-divisible numbers

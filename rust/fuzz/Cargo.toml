@@ -1,4 +1,4 @@
-# The fuzz targets of ceexp_asm and ceexp_core (#308), for cargo-fuzz on nightly with
+# The fuzz targets of ceexp-bigint and ceexp_core (#308), for cargo-fuzz on nightly with
 # AddressSanitizer: cargo +nightly-2026-12-15 fuzz run <target>. Not a member of the
 # workspace of rust/, and never part of a distribution: libfuzzer-sys stays here.
 [package]
@@ -13,7 +13,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 libc = "0.2"
-ceexp_asm = { path = "../ceexp_asm" }
+ceexp-bigint = { path = "../ceexp_bigint" }
 ceexp_core = { path = "../ceexp_core" }
 
 [workspace]
@@ -60,6 +60,13 @@ bench = false
 [[bin]]
 name = "fuzz_wheel30_sieve"
 path = "fuzz_targets/fuzz_wheel30_sieve.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_rad_sieve"
+path = "fuzz_targets/fuzz_rad_sieve.rs"
 test = false
 doc = false
 bench = false

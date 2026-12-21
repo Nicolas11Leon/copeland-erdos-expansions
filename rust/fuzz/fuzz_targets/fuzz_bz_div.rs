@@ -9,6 +9,7 @@ use ceexp_fuzz::{Input, add_mod, combine, int_of_limbs, mul_mod, residues, shape
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    ceexp_core::threads::lend_to_engine();
     let mut input = Input::new(data);
     let lb = 1 + usize::from(input.u16()) % 4_000;
     let lq = 1 + usize::from(input.u16()) % 4_000;

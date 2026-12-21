@@ -77,7 +77,11 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test -p ceexp_asm -p ceexp_core --release --locked
+          cargo test -p ceexp-bigint -p ceexp_core --release --locked
+      - name: Package ceexp-bigint for crates.io and build the package, without publishing it
+        if: matrix.python-version == '3.11'
+        working-directory: rust
+        run: cargo publish --dry-run -p ceexp-bigint --locked
       - name: Build and install ceexp-core, gmpy2 and hypothesis
         run: pip install ./rust/ceexp_py gmpy2 hypothesis
       - name: Full suite on the rust backend
@@ -146,10 +150,10 @@ jobs:
           rustup default 1.100.0
       - name: Rust unit tests and properties
         working-directory: rust
-        run: cargo test -p ceexp_asm -p ceexp_core --release --locked
+        run: cargo test -p ceexp-bigint -p ceexp_core --release --locked
       - name: Time the limb kernels at each level against the scalar mirror
         working-directory: rust
-        run: cargo run -q -p ceexp_asm --release --locked --example limb_bench
+        run: cargo run -q -p ceexp-bigint --release --locked --example limb_bench
       - name: Date the wheels with the last commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Build the ceexp-core wheel
@@ -193,9 +197,12 @@ jobs:
 
   wasm:
     # The configuration of targets without threads (#264, ADR-0010): ceexp_core without its
-    # default features parallel and asm, so ceexp_asm compiles only its scalar mirror
-    # (ADR-0012). Its tests run on Linux; then it is built and linted for
-    # wasm32-unknown-unknown. Nothing runs the WebAssembly build, and no wheel is made for it.
+    # default features parallel and asm, so ceexp-bigint compiles only its scalar mirror and
+    # forbids unsafe code (ADR-0012, ADR-0015). Its tests run on Linux; then it is built and
+    # linted for wasm32-unknown-unknown, and ceexp-bigint is linted there with its default
+    # features too, as a crate of crates.io is built: with asm on, it still forbids unsafe
+    # code outside x86_64 and aarch64. Nothing runs the WebAssembly build, and no wheel is
+    # made for it.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -206,15 +213,16 @@ jobs:
           rustup default 1.100.0
       - name: Rust tests without the features parallel and asm
         working-directory: rust
-        run: cargo test -p ceexp_asm -p ceexp_core --release --locked --no-default-features
+        run: cargo test -p ceexp-bigint -p ceexp_core --release --locked --no-default-features
       - name: Build and lints for wasm32-unknown-unknown
         working-directory: rust
         run: |
-          cargo build -p ceexp_asm -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
-          cargo clippy -p ceexp_asm -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
+          cargo build -p ceexp-bigint -p ceexp_core --release --locked --no-default-features --target wasm32-unknown-unknown
+          cargo clippy -p ceexp-bigint -p ceexp_core --locked --no-default-features --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy -p ceexp-bigint --locked --target wasm32-unknown-unknown -- -D warnings
 
   asm-levels:
-    # Limb kernels of ceexp_asm (#292, ADR-0012). The tests of ceexp_asm and ceexp_core run
+    # Limb kernels of ceexp-bigint (#292, ADR-0012). The tests of ceexp-bigint and ceexp_core run
     # at each level that CEEXP_ASM_MODE allows on the runner, then on x86_64 CPUs emulated
     # by QEMU without the extensions: qemu64 (no BMI2, ADX or AVX2), Haswell (BMI2 and AVX2
     # but no ADX), Broadwell (ADX), Broadwell without FMA (AVX2 alone, which the level avx2
@@ -236,12 +244,12 @@ jobs:
         run: |
           for mode in scalar baseline adx avx2 avx512 auto; do
             echo "=== CEEXP_ASM_MODE=$mode"
-            CEEXP_ASM_MODE=$mode cargo run -q -p ceexp_asm --release --locked --example cpu_report
-            CEEXP_ASM_MODE=$mode cargo test -p ceexp_asm -p ceexp_core --release --locked
+            CEEXP_ASM_MODE=$mode cargo run -q -p ceexp-bigint --release --locked --example cpu_report
+            CEEXP_ASM_MODE=$mode cargo test -p ceexp-bigint -p ceexp_core --release --locked
           done
       - name: Parity of every level with the scalar mirror, 100,000 cases per property
         working-directory: rust
-        run: PROPTEST_CASES=100000 cargo test -p ceexp_asm --release --locked --test parity
+        run: PROPTEST_CASES=100000 cargo test -p ceexp-bigint --release --locked --test parity
       - name: Install QEMU user-mode emulation and the musl target
         run: |
           sudo apt-get update
@@ -260,13 +268,13 @@ jobs:
             cpu=${spec%:*}
             echo "=== qemu-x86_64 -cpu $cpu"
             export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="qemu-x86_64 -cpu $cpu"
-            cargo run -q -p ceexp_asm --release --locked --target x86_64-unknown-linux-musl \
+            cargo run -q -p ceexp-bigint --release --locked --target x86_64-unknown-linux-musl \
               --example cpu_report -- --expect "${spec##*:}"
-            cargo test -p ceexp_asm -p ceexp_core --release --locked --target x86_64-unknown-linux-musl
+            cargo test -p ceexp-bigint -p ceexp_core --release --locked --target x86_64-unknown-linux-musl
           done
 
   sde:
-    # The AVX-512 IFMA versions of ceexp_asm (ADR-0012), which no runner is sure to have,
+    # The AVX-512 IFMA versions of ceexp-bigint (ADR-0012), which no runner is sure to have,
     # run on Intel's Software Development Emulator: an Ice Lake server and a Sapphire
     # Rapids, on which the dispatch must choose the level avx512. The download is checked against the SHA-512 that
     # Intel publishes for the package. scripts/sde_run.sh keeps the memory of Pin apart from
@@ -295,34 +303,42 @@ jobs:
           for cpu in icx spr; do
             echo "=== sde64 -$cpu"
             export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$GITHUB_WORKSPACE/scripts/sde_run.sh -$cpu"
-            cargo run -q -p ceexp_asm --release --locked --example cpu_report -- --expect avx512
+            cargo run -q -p ceexp-bigint --release --locked --example cpu_report -- --expect avx512
             for mode in auto avx2 adx; do
-              CEEXP_ASM_MODE=$mode cargo test -p ceexp_asm --release --locked
+              CEEXP_ASM_MODE=$mode cargo test -p ceexp-bigint --release --locked --lib -- asm::
+              CEEXP_ASM_MODE=$mode cargo test -p ceexp-bigint --release --locked --test parity
             done
+            cargo test -p ceexp-bigint --release --locked --lib --test threads -- --skip asm::
             cargo test -p ceexp_core --release --locked
           done
 
   miri:
-    # Miri runs the scalar mirror and the dispatch of ceexp_asm without the feature asm (it
-    # cannot execute inline assembly) and fails on any undefined behaviour (#292). It also
-    # runs the unit tests of the integer engine of ceexp_core, over that mirror (#296), and
+    # Miri runs the scalar mirror and the dispatch of the limb kernels of ceexp-bigint without
+    # the feature asm (it cannot execute inline assembly) and fails on any undefined behaviour
+    # (#292). It also runs the unit tests of the integer engine, over that mirror (#296), and
     # of its products, Karatsuba's, Toom-3's and those by number-theoretic transforms, and
     # of its division, gcds, roots, modular powers and radix conversions, on shorter lists
-    # of lengths and transforms with smaller leaves under Miri (#297 to #302).
+    # of lengths and transforms with smaller leaves under Miri (#297 to #302), with those of
+    # the hook through which a host lends the engine its threads (ADR-0015), and the tests of
+    # the balls of ceexp_core. The job took from 14 to 30 minutes on GitHub's runners in
+    # December 2026, and was cancelled at its former limit of 30 (#407), hence 45.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned nightly toolchain with Miri
         run: rustup toolchain install nightly-2026-12-15 --profile minimal --component miri,rust-src
-      - name: ceexp_asm under Miri
+      - name: The limb kernels of ceexp-bigint under Miri
         working-directory: rust
         run: |
           cargo +nightly-2026-12-15 miri setup
-          cargo +nightly-2026-12-15 miri test -p ceexp_asm --locked --no-default-features
-      - name: The integer engine of ceexp_core under Miri
+          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --lib -- asm::
+          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --test parity
+      - name: The integer engine of ceexp-bigint, and the balls of ceexp_core, under Miri
         working-directory: rust
-        run: cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- bigint::raw bigint::mul bigint::toom bigint::ntt bigint::div bigint::gcd bigint::root bigint::modpow bigint::radix
+        run: |
+          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --lib -- raw:: mul:: toom:: ntt:: div:: gcd:: root:: modpow:: radix:: threads::
+          cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- ball
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies
@@ -334,11 +350,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Rust 1.85.0
         run: rustup toolchain install 1.85.0 --profile minimal
-      - name: Build ceexp_asm and ceexp_core with Rust 1.85.0
+      - name: Build ceexp-bigint and ceexp_core with Rust 1.85.0
         working-directory: rust
         run: |
-          cargo +1.85.0 check -p ceexp_asm -p ceexp_core --locked
-          cargo +1.85.0 check -p ceexp_asm -p ceexp_core --locked --no-default-features
+          cargo +1.85.0 check -p ceexp-bigint -p ceexp_core --locked
+          cargo +1.85.0 check -p ceexp-bigint -p ceexp_core --locked --no-default-features
 
   timing-budgets:
     # Wall-clock budgets run apart from the exactness suites, best of three cold runs, and
@@ -369,7 +385,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py benchmarks)
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py scripts/fdr_sieve.py scripts/consolidate_campaign_s6.py scripts/consolidate_papers_18_21_bundle.py scripts/verify_ceexp.py benchmarks)
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
@@ -378,7 +394,7 @@ jobs:
             done
           done
           ruff check "${ruff_targets[@]}"
-          mypy --strict --ignore-missing-imports src/ceexp
+          mypy --strict --ignore-missing-imports src/ceexp scripts/verify_ceexp.py
 
   verify-research:
     runs-on: ubuntu-latest
@@ -443,14 +459,14 @@ jobs:
           PROPTEST_CASES: "4096"
         run: |
           cargo test -p ceexp_core --release --locked --test properties
-          cargo test -p ceexp_asm --release --locked --test parity
+          cargo test -p ceexp-bigint --release --locked --test parity
       - name: Build and install ceexp-core, gmpy2 and hypothesis
         run: pip install ./rust/ceexp_py gmpy2 hypothesis
       - name: Differential fuzzing of the rust backend, 400 examples per property
         env:
           CEEXP_FUZZ_EXAMPLES: "400"
         run: PYTHONPATH=src python3 -m unittest discover -s tests -p test_differential_fuzz.py -v
-      - name: The whole suite on rust with the scalar mirror of ceexp_asm
+      - name: The whole suite on rust with the scalar mirror of ceexp-bigint
         # With the step above, rust on the runner's kernels, rust on the scalar mirror,
         # gmpy2 and stdlib must all agree, the boundary and Liouville gates included (#308).
         env:
@@ -464,7 +480,7 @@ jobs:
   fuzz:
     # A short run of each cargo-fuzz target of rust/fuzz (#308) under AddressSanitizer, in
     # careful mode (the standard library rebuilt with the checks of the preconditions of
-    # its unsafe functions): every kernel of each level of ceexp_asm that the runner has,
+    # its unsafe functions): every kernel of each level of ceexp-bigint that the runner has,
     # its buffers against guard pages, against the scalar mirror, and the arithmetic of
     # ceexp_core against oracles that share no code with the engine; on x86_64 and on
     # aarch64 (NEON). The long campaign is in docs/auditorias/.

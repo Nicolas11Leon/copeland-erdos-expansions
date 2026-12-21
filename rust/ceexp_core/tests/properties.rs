@@ -23,8 +23,9 @@
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
+use ceexp_core::ball::{Ball, Mag};
 use ceexp_core::bigint::raw::Integer;
-use ceexp_core::bigint::{Int, MAX_BITS};
+use ceexp_core::bigint::{self, Int, MAX_BITS};
 use ceexp_core::bin_interval::{self as bi, BinInterval};
 use ceexp_core::decimal::{Dec, Decimals, Round};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
@@ -800,8 +801,8 @@ fn the_engine_matches_schoolbook_at_the_limb_boundaries() {
         }
         if !x.is_zero() {
             let past = MAX_BITS - x.bit_length() + 1;
-            assert_eq!(a.checked_shl(past), Err(KernelError::TooLarge));
-            assert_eq!(x.checked_shl(past), Err(KernelError::TooLarge));
+            assert_eq!(a.checked_shl(past), Err(bigint::Error::TooLarge));
+            assert_eq!(x.checked_shl(past), Err(bigint::Error::TooLarge));
         }
     }
     for (a, x) in [
@@ -1269,8 +1270,8 @@ fn the_engine_raises_to_powers_as_schoolbook_at_the_edges() {
         // The largest exponent that `Int` accepts, and the next one; only the refusal runs.
         let past = MAX_BITS / x.bit_length() + 1;
         assert_eq!(a.checked_pow(past).err(), x.checked_pow(past).err(), "{x}");
-        assert_eq!(a.checked_pow(past), Err(KernelError::TooLarge));
-        assert_eq!(a.checked_pow(u64::MAX), Err(KernelError::TooLarge));
+        assert_eq!(a.checked_pow(past), Err(bigint::Error::TooLarge));
+        assert_eq!(a.checked_pow(u64::MAX), Err(bigint::Error::TooLarge));
     }
     for e in [0, 1, 2, 3, u64::MAX] {
         for x in [Number::ZERO, one.clone(), -&one] {
@@ -3420,11 +3421,12 @@ proptest! {
     fn radicals_of_dense_batches_match_trial_division(
         lo in prop_oneof![Just(1u64), 1u64..=1 << 12, 1u64..=1 << 24],
         len in 0u64..2_048,
-        layout in 0u8..4,
+        layout in 0u8..5,
         seed in any::<u64>(),
     ) {
-        // Windows of a range, reversed, scrambled with repetitions, and every third value:
-        // batches dense enough for the sieve of `rad_batch` once they reach 64 values.
+        // Windows of a range, reversed, scrambled with repetitions, every third value, and
+        // sequences 1 to 40 numbers apart: batches that the sieve by windows of `rad_batch`
+        // takes up to 32 numbers apart, once they are long enough.
         let mut x = seed | 1;
         let ns: Vec<u64> = match layout {
             0 => (lo..lo + len).collect(),
@@ -3437,7 +3439,8 @@ proptest! {
                     lo + x % len
                 })
                 .collect(),
-            _ => (0..len).map(|i| lo + 3 * i).collect(),
+            3 => (0..len).map(|i| lo + 3 * i).collect(),
+            _ => (0..len).map(|i| lo + (1 + seed % 40) * i).collect(),
         };
         let radicals = operators::rad_batch(&ns).unwrap();
         prop_assert_eq!(radicals.len(), ns.len());
@@ -3967,5 +3970,258 @@ fn radix_conversions_match_cpython() {
             .collect();
         let x = Integer::from_decimal_digits(&text).unwrap();
         assert_eq!(fingerprint(&x), want, "{d} digits");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Outward-rounded Ball arithmetic properties (B4.1, #359)
+// ---------------------------------------------------------------------------
+
+fn ball_encloses_rational(b: &Ball, r: &Rational) -> bool {
+    let iv = b.to_exact_interval().expect("exact interval");
+    iv.lo() <= r && r <= iv.hi()
+}
+
+fn arb_ball() -> impl Strategy<Value = Ball> {
+    (
+        any::<i64>().prop_map(|v| v >> 12),
+        -40i64..=40i64,
+        0u32..=(1u32 << 20),
+        -40i64..=20i64,
+    )
+        .prop_map(|(mid_i, exp, rad_raw, rad_exp)| {
+            let rad = if rad_raw == 0 {
+                Mag::ZERO
+            } else {
+                Mag::from_int_abs_ceil(&Int::from(u64::from(rad_raw)), rad_exp).expect("finite mag")
+            };
+            Ball {
+                mid: Int::from(mid_i),
+                exp,
+                rad,
+            }
+        })
+}
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    #[test]
+    fn ball_binary_ops_enclose_rational_endpoints(
+        b1 in arb_ball(),
+        b2 in arb_ball(),
+        prec in prop_oneof![Just(16u64), Just(64u64), Just(128u64)],
+        power in 0u64..=5u64,
+    ) {
+        let iv1 = b1.to_exact_interval().unwrap();
+        let iv2 = b2.to_exact_interval().unwrap();
+        let pts1 = [iv1.lo(), iv1.hi()];
+        let pts2 = [iv2.lo(), iv2.hi()];
+
+        let sum = b1.add(&b2, prec).unwrap();
+        let diff = b1.sub(&b2, prec).unwrap();
+        let prod = b1.mul(&b2, prec).unwrap();
+        let sq = b1.sqr(prec).unwrap();
+        let pw = b1.pow_u64(power, prec).unwrap();
+
+        for x in &pts1 {
+            prop_assert!(ball_encloses_rational(&sq, &x.mul(x).unwrap()));
+            let mut exact_p = Rational::from_int(Int::ONE);
+            for _ in 0..power {
+                exact_p = exact_p.mul(x).unwrap();
+            }
+            prop_assert!(ball_encloses_rational(&pw, &exact_p));
+            for y in &pts2 {
+                prop_assert!(ball_encloses_rational(&sum, &x.add(y).unwrap()));
+                prop_assert!(ball_encloses_rational(&diff, &x.sub(y).unwrap()));
+                prop_assert!(ball_encloses_rational(&prod, &x.mul(y).unwrap()));
+            }
+        }
+
+        // Division: must reject iff 0 in iv2; otherwise must enclose all 4 corner quotients.
+        let b2_has_zero = !iv2.lo().numer().is_positive() && !iv2.hi().numer().is_negative();
+        match b1.div(&b2, prec) {
+            Err(KernelError::DivisionByZero(_)) => prop_assert!(b2_has_zero),
+            Ok(q) => {
+                prop_assert!(!b2_has_zero);
+                for x in &pts1 {
+                    for y in &pts2 {
+                        prop_assert!(ball_encloses_rational(&q, &x.div(y).unwrap()));
+                    }
+                }
+            }
+            Err(other) => prop_assert!(false, "unexpected error in Ball::div: {other:?}"),
+        }
+
+        // Square root: must reject iff iv1.lo() <= 0; otherwise square of endpoints brackets iv1.
+        let b1_strictly_pos = iv1.lo().numer().is_positive();
+        match b1.sqrt(prec) {
+            Err(KernelError::InvalidArgument(_)) => prop_assert!(!b1_strictly_pos),
+            Ok(s) => {
+                prop_assert!(b1_strictly_pos);
+                let s_iv = s.to_exact_interval().unwrap();
+                prop_assert!(!s_iv.hi().numer().is_negative());
+                if s_iv.lo().numer().is_positive() {
+                    prop_assert!(s_iv.lo().mul(s_iv.lo()).unwrap() <= *iv1.lo());
+                }
+                prop_assert!(s_iv.hi().mul(s_iv.hi()).unwrap() >= *iv1.hi());
+            }
+            Err(other) => prop_assert!(false, "unexpected error in Ball::sqrt: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ball_near_zero_family_div_and_sqrt_enclose_both_endpoints(
+        j in 1u64..=320u64,
+        prec in prop_oneof![Just(16u64), Just(96u64), Just(256u64)],
+        negate in any::<bool>(),
+    ) {
+        let base = Ball {
+            mid: Int::ONE.checked_shl(j).unwrap() + Int::ONE,
+            exp: -(j as i64),
+            rad: Mag::ONE,
+        };
+        let b = if negate { base.neg() } else { base };
+        let iv = b.to_exact_interval().unwrap();
+        let one = Ball::from_int(Int::ONE);
+        let one_r = Rational::from_int(Int::ONE);
+
+        let inv = one.div(&b, prec).unwrap();
+        prop_assert!(ball_encloses_rational(&inv, &one_r.div(iv.lo()).unwrap()));
+        prop_assert!(ball_encloses_rational(&inv, &one_r.div(iv.hi()).unwrap()));
+
+        if !negate {
+            let s = b.sqrt(prec).unwrap();
+            let s_iv = s.to_exact_interval().unwrap();
+            if s_iv.lo().numer().is_positive() {
+                prop_assert!(s_iv.lo().mul(s_iv.lo()).unwrap() <= *iv.lo());
+            }
+            prop_assert!(s_iv.hi().mul(s_iv.hi()).unwrap() >= *iv.hi());
+            // Tightness: upper bound of sqrt([2^-j, 2 + 2^-j]) stays below 2.5 for all j >= 1.
+            let bound = Rational::new(Int::from(5i64), Int::from(2i64)).unwrap();
+            prop_assert!(s_iv.hi() < &bound);
+        } else {
+            prop_assert!(matches!(b.sqrt(prec), Err(KernelError::InvalidArgument(_))));
+        }
+    }
+
+    #[test]
+    fn ball_elementary_functions_enclose_endpoints_and_identities(
+        mid in -64i64..=64i64,
+        exp in -4i64..=1i64,
+        rad_exp in -12i64..=-1i64,
+        prec in prop_oneof![Just(32u64), Just(64u64)],
+    ) {
+        let b = Ball {
+            mid: Int::from(mid),
+            exp,
+            rad: Mag::two_pow(rad_exp).unwrap(),
+        };
+        let oracle_prec = prec + 96;
+        let iv = b.to_exact_interval().unwrap();
+        let lo_pt = Ball::from_rational(iv.lo(), oracle_prec).unwrap();
+        let hi_pt = Ball::from_rational(iv.hi(), oracle_prec).unwrap();
+
+        // exp: monotone enclosure of true exp(lo) and exp(hi) (via high-precision endpoint oracles)
+        // + exp(x) * exp(-x) encloses 1.
+        let exp_b = b.exp(prec).unwrap();
+        let exp_iv = exp_b.to_exact_interval().unwrap();
+        let exp_lo_oracle = lo_pt.exp(oracle_prec).unwrap().to_exact_interval().unwrap();
+        let exp_hi_oracle = hi_pt.exp(oracle_prec).unwrap().to_exact_interval().unwrap();
+        prop_assert!(exp_iv.lo() <= exp_lo_oracle.hi());
+        prop_assert!(exp_iv.hi() >= exp_hi_oracle.lo());
+        let exp_prod = exp_b.mul(&b.neg().exp(prec).unwrap(), prec).unwrap();
+        prop_assert!(ball_encloses_rational(&exp_prod, &Rational::from_int(Int::ONE)));
+
+        // atan: monotone endpoint enclosure + odd symmetry atan(x) + atan(-x) encloses 0.
+        let atan_b = b.atan(prec).unwrap();
+        let atan_iv = atan_b.to_exact_interval().unwrap();
+        let atan_lo_oracle = lo_pt.atan(oracle_prec).unwrap().to_exact_interval().unwrap();
+        let atan_hi_oracle = hi_pt.atan(oracle_prec).unwrap().to_exact_interval().unwrap();
+        prop_assert!(atan_iv.lo() <= atan_lo_oracle.hi());
+        prop_assert!(atan_iv.hi() >= atan_hi_oracle.lo());
+        let atan_sum = atan_b.add(&b.neg().atan(prec).unwrap(), prec).unwrap();
+        prop_assert!(ball_encloses_rational(&atan_sum, &Rational::from_int(Int::ZERO)));
+
+        // sin_cos: Pythagorean identity sin^2 + cos^2 encloses 1 & endpoint enclosure.
+        let (sb, cb) = b.sin_cos(prec).unwrap();
+        let pyth = sb.sqr(prec).unwrap().add(&cb.sqr(prec).unwrap(), prec).unwrap();
+        prop_assert!(ball_encloses_rational(&pyth, &Rational::from_int(Int::ONE)));
+        let (s_lo, c_lo) = lo_pt.sin_cos(oracle_prec).unwrap();
+        let (s_hi, c_hi) = hi_pt.sin_cos(oracle_prec).unwrap();
+        let sb_iv = sb.to_exact_interval().unwrap();
+        let cb_iv = cb.to_exact_interval().unwrap();
+        let s_lo_iv = s_lo.to_exact_interval().unwrap();
+        let s_hi_iv = s_hi.to_exact_interval().unwrap();
+        let c_lo_iv = c_lo.to_exact_interval().unwrap();
+        let c_hi_iv = c_hi.to_exact_interval().unwrap();
+        prop_assert!(sb_iv.lo() <= s_lo_iv.hi() && sb_iv.hi() >= s_lo_iv.lo());
+        prop_assert!(sb_iv.lo() <= s_hi_iv.hi() && sb_iv.hi() >= s_hi_iv.lo());
+        prop_assert!(cb_iv.lo() <= c_lo_iv.hi() && cb_iv.hi() >= c_lo_iv.lo());
+        prop_assert!(cb_iv.lo() <= c_hi_iv.hi() && cb_iv.hi() >= c_hi_iv.lo());
+
+        // ln: rejected iff iv.lo() <= 0; otherwise exp(ln(b)) encloses both exact endpoints of b.
+        let strictly_pos = iv.lo().numer().is_positive();
+        match b.ln(prec) {
+            Err(KernelError::InvalidArgument(_)) => prop_assert!(!strictly_pos),
+            Ok(ln_b) => {
+                prop_assert!(strictly_pos);
+                let rt = ln_b.exp(prec).unwrap();
+                prop_assert!(ball_encloses_rational(&rt, iv.lo()));
+                prop_assert!(ball_encloses_rational(&rt, iv.hi()));
+            }
+            Err(other) => prop_assert!(false, "unexpected error in Ball::ln: {other:?}"),
+        }
+    }
+}
+
+fn arb_large_ball() -> impl Strategy<Value = Ball> {
+    (
+        any::<bool>(),
+        proptest::collection::vec(any::<u8>(), 24..=96),
+        -300i64..=300i64,
+        0u32..=(1u32 << 20),
+        -300i64..=100i64,
+    )
+        .prop_map(|(neg, bytes, exp, rad_raw, rad_exp)| {
+            let mid = Int::from_sign_magnitude_le(neg, &bytes);
+            let rad = if rad_raw == 0 {
+                Mag::ZERO
+            } else {
+                Mag::from_int_abs_ceil(&Int::from(u64::from(rad_raw)), rad_exp).expect("finite mag")
+            };
+            Ball { mid, exp, rad }
+        })
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    #[test]
+    fn ball_large_midpoint_rounding_encloses_rationals(
+        b1 in arb_large_ball(),
+        b2 in arb_large_ball(),
+        prec in prop_oneof![Just(64u64), Just(256u64), Just(512u64), Just(1024u64)],
+    ) {
+        let iv1 = b1.to_exact_interval().unwrap();
+        let iv2 = b2.to_exact_interval().unwrap();
+        let r1 = b1.clone().round(prec).unwrap();
+        let sum = b1.add(&b2, prec).unwrap();
+        let prod = b1.mul(&b2, prec).unwrap();
+        let sq = b1.sqr(prec).unwrap();
+
+        prop_assert!(r1.rad.is_normalized());
+        prop_assert!(sum.rad.is_normalized());
+        prop_assert!(prod.rad.is_normalized());
+        prop_assert!(sq.rad.is_normalized());
+
+        for x in [iv1.lo(), iv1.hi()] {
+            prop_assert!(ball_encloses_rational(&r1, x));
+            prop_assert!(ball_encloses_rational(&sq, &x.mul(x).unwrap()));
+            for y in [iv2.lo(), iv2.hi()] {
+                prop_assert!(ball_encloses_rational(&sum, &x.add(y).unwrap()));
+                prop_assert!(ball_encloses_rational(&prod, &x.mul(y).unwrap()));
+            }
+        }
     }
 }

@@ -1,10 +1,15 @@
 //! Python bindings for `ceexp_core`, built by maturin as `ceexp_core._native`.
 //!
-//! Contract version 10 (see `docs/native/contract.md`). Every function is positional
+//! Contract version 13 (see `docs/native/contract.md`). Every function is positional
 //! only and releases the GIL while its kernel runs; so do the methods of the stream
 //! objects of version 8, each of which keeps its state behind a lock. The operator
 //! functions of version 9 and the analyzer functions of version 10 first read the
-//! elements of their list, tuple or range arguments, which needs the GIL. Kernel errors
+//! elements of their list, tuple or range arguments, which needs the GIL. The buffer of
+//! version 11 is a `bytearray` that the kernel fills with the GIL released, before any
+//! Python code can reach it. The decimal text of version 12 reads the terms of a
+//! tuple or list, which needs the GIL, and so does the encoder of version 13; its
+//! decoder releases the GIL while it decodes each run of terms, and appends the run to
+//! its list with the GIL held. Kernel errors
 //! become Python exceptions: allocation failures and integers above the size limit
 //! `MemoryError`, out-of-domain arguments `ValueError`, divisions by zero
 //! `ZeroDivisionError`.
@@ -22,6 +27,7 @@
 // PyO3 abi3 Python<->Rust boundary (non-personal workshop alias: "Puente cero-copia" / aduana Python).
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
+use ceexp_core::codec::{self, Codec};
 use ceexp_core::decimal::{Dec, Decimals, Round};
 use ceexp_core::decimal_predict::{self, Prediction};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
@@ -33,13 +39,13 @@ use ceexp_core::{
 };
 use pyo3::exceptions::{PyMemoryError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyInt, PyList, PyRange, PyString, PyTuple};
+use pyo3::types::{PyByteArray, PyBytes, PyDict, PyInt, PyList, PyRange, PyString, PyTuple};
 use std::cell::Cell;
 use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 10;
+const CONTRACT_VERSION: u32 = 13;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -60,23 +66,31 @@ impl<'a, 'py> FromPyObject<'a, 'py> for BigInt {
         if let Ok(small) = int.extract::<i64>() {
             return Ok(BigInt(Int::from(small)));
         }
-        let negative = int.lt(0)?;
-        let magnitude = if negative {
-            int.neg()?
-        } else {
-            int.to_owned().into_any()
-        };
-        let bits: u64 = magnitude.call_method0("bit_length")?.extract()?;
+        let bits: u64 = int.call_method0("bit_length")?.extract()?;
         if bits > MAX_BITS {
             return Err(to_py_err(KernelError::TooLarge));
         }
-        let bytes = magnitude.call_method1("to_bytes", (bits.div_ceil(8), "little"))?;
-        let bytes = bytes.cast::<PyBytes>()?;
-        Ok(BigInt(Int::from_sign_magnitude_le(
-            negative,
-            bytes.as_bytes(),
-        )))
+        large_int(&int, bits).map(BigInt)
     }
+}
+
+/// A Python `int` of `bits` bits outside `i64`, through the bytes of its magnitude
+/// (`int.to_bytes`). The method name and the byte order are interned: runs of large terms
+/// (the `varlen_zigzag` bodies of Engel and Pierce expansions) cross one term at a time.
+fn large_int(int: &Bound<'_, PyInt>, bits: u64) -> PyResult<Int> {
+    let py = int.py();
+    let negative = int.lt(0)?;
+    let magnitude = if negative {
+        int.neg()?
+    } else {
+        int.to_owned().into_any()
+    };
+    let bytes = magnitude.call_method1(
+        pyo3::intern!(py, "to_bytes"),
+        (bits.div_ceil(8), pyo3::intern!(py, "little")),
+    )?;
+    let bytes = bytes.cast::<PyBytes>()?;
+    Ok(Int::from_sign_magnitude_le(negative, bytes.as_bytes()))
 }
 
 impl<'py> IntoPyObject<'py> for BigInt {
@@ -2073,10 +2087,268 @@ fn modular_thermometer(
     ))
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 11: buffers
+// ---------------------------------------------------------------------------
+
+/// All primes `p <= limit`, in increasing order, as a `bytearray` of `u64` in the native
+/// byte order, 8 bytes per prime, which `memoryview(...).cast("Q")` reads without a copy:
+/// no `int` per prime, and no list. The `bytearray` takes the Rosser–Schoenfeld bound on
+/// the number of primes, the kernel writes the primes into it, and it shrinks to them.
+#[pyfunction]
+#[pyo3(signature = (limit, /))]
+fn primes_up_to_bytes(py: Python<'_>, limit: u64) -> PyResult<Bound<'_, PyByteArray>> {
+    let len = sieve::prime_count_bound(limit.max(2))
+        .checked_mul(8)
+        .ok_or_else(|| to_py_err(KernelError::Alloc))?;
+    let mut count = 0;
+    let array = PyByteArray::new_with(py, len, |bytes| {
+        count = py
+            .detach(|| sieve::primes_up_to_ne_bytes(limit, bytes))
+            .map_err(to_py_err)?;
+        Ok(())
+    })?;
+    array.resize(8 * count)?;
+    Ok(array)
+}
+
+// ---------------------------------------------------------------------------
+// Contract version 12: certificates
+// ---------------------------------------------------------------------------
+
+/// Terms of at most this many bits (633 digits) are written by Python's `str`: below
+/// every digit limit of `int` (never below 640), and faster than a crossing into the
+/// engine.
+const STR_BITS: u64 = 2_100;
+
+/// How `push_term` reads a term: as the one before it, since runs of terms keep their
+/// size, and a failed conversion costs a Python exception.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Size {
+    /// An `i64` extraction first.
+    Small,
+    /// The float value first: rounded to nearest, below `9e18` the term is inside `i64`,
+    /// and below `1e300` it has at most 300 digits; past `2**1024` it fails.
+    Wide,
+    /// The bit length first, with no conversion that could fail.
+    Huge,
+}
+
+/// Appends one term to the text of `terms_ascii`, and sets `size` for the next one:
+/// false when the term is not exactly an `int`.
+fn push_term(
+    out: &mut Vec<u8>,
+    term: &Bound<'_, PyAny>,
+    (max_bits, large): (u64, &Bound<'_, PyAny>),
+    size: &mut Size,
+) -> PyResult<bool> {
+    if !term.is_exact_instance_of::<PyInt>() {
+        return Ok(false);
+    }
+    if *size == Size::Small {
+        if let Ok(small) = term.extract::<i64>() {
+            digits::push_decimal_i64(out, small);
+            return Ok(true);
+        }
+        *size = Size::Wide;
+    }
+    if *size == Size::Wide {
+        match term.extract::<f64>() {
+            Ok(x) if x.abs() < 9e18 => {
+                *size = Size::Small;
+                digits::push_decimal_i64(out, term.extract::<i64>()?);
+                return Ok(true);
+            }
+            Ok(x) if x.abs() < 1e300 => {
+                out.extend_from_slice(term.str()?.to_str()?.as_bytes());
+                return Ok(true);
+            }
+            _ => *size = Size::Huge,
+        }
+    }
+    let bits: u64 = term
+        .call_method0(pyo3::intern!(term.py(), "bit_length"))?
+        .extract()?;
+    if bits < 64 {
+        *size = Size::Small;
+        digits::push_decimal_i64(out, term.extract::<i64>()?);
+        return Ok(true);
+    }
+    if bits < 997 {
+        *size = Size::Wide; // below 2**996 < 1e300
+    }
+    if bits <= STR_BITS {
+        out.extend_from_slice(term.str()?.to_str()?.as_bytes());
+    } else if bits > max_bits {
+        let text = large.call1((term,))?;
+        out.extend_from_slice(text.cast::<PyString>()?.to_str()?.as_bytes());
+    } else {
+        out.extend_from_slice(
+            large_int(term.cast::<PyInt>()?, bits)?
+                .to_decimal()
+                .as_bytes(),
+        );
+    }
+    Ok(true)
+}
+
+/// The text of `terms_ascii` for the `len` terms that `get` reads.
+fn write_terms<'py>(
+    len: usize,
+    get: impl Fn(usize) -> PyResult<Bound<'py, PyAny>>,
+    start: usize,
+    stop: usize,
+    large: (u64, &Bound<'py, PyAny>),
+) -> PyResult<Option<Vec<u8>>> {
+    let stop = stop.min(len);
+    let mut out = Vec::with_capacity(3 * stop.saturating_sub(start));
+    let mut size = Size::Small;
+    for i in start..stop {
+        if i > start {
+            out.push(b',');
+        }
+        if !push_term(&mut out, &get(i)?, large, &mut size)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(out))
+}
+
+/// The terms `terms[start:stop]` of a certificate, `terms` a tuple or list, in decimal
+/// ASCII joined by commas, each as `str(int)` writes it: the text that
+/// `_compute_terms_sha256` hands to `hashlib`, with no Python string per term.
+/// `large(term)` writes the terms with more than `STR_BITS` and `max_bits` bits (`max_bits`
+/// at most `MAX_BITS`), and must return their decimal `str`. `None` when a term is not
+/// exactly an `int` (a `bool` or a subclass, whose `str` may differ from that of its
+/// value): `ceexp` then joins the terms in Python.
+#[pyfunction]
+#[pyo3(signature = (terms, start, stop, max_bits, large, /))]
+fn terms_ascii<'py>(
+    py: Python<'py>,
+    terms: &Bound<'py, PyAny>,
+    start: usize,
+    stop: usize,
+    max_bits: u64,
+    large: &Bound<'py, PyAny>,
+) -> PyResult<Option<Bound<'py, PyBytes>>> {
+    let large = (max_bits.min(MAX_BITS), large);
+    let written = if let Ok(tuple) = terms.cast::<PyTuple>() {
+        write_terms(tuple.len(), |i| tuple.get_item(i), start, stop, large)?
+    } else {
+        let list = terms.cast::<PyList>()?;
+        write_terms(list.len(), |i| list.get_item(i), start, stop, large)?
+    };
+    Ok(written.map(|out| PyBytes::new(py, &out)))
+}
+
+// ---------------------------------------------------------------------------
+// Contract version 13: the term codecs of .ceexp v3 containers
+// ---------------------------------------------------------------------------
+
+/// The terms that `decode_ceexp_terms` decodes at a time with the GIL released, before it
+/// appends them to its list: 2 MiB of `Int` (32 bytes each), whatever the length of the
+/// body.
+const DECODE_RUN: usize = 1 << 16;
+
+/// A term of `encode_ceexp_terms`, or `None` when it is not exactly an `int`. `small` says
+/// whether the term before it fitted in `i64`: after a larger one the bit length is read
+/// first, so runs of large terms (Engel, Pierce) cost no failed `i64` conversion, which
+/// raises a Python exception.
+fn read_term(term: &Bound<'_, PyAny>, small: &mut bool) -> PyResult<Option<Int>> {
+    if !term.is_exact_instance_of::<PyInt>() {
+        return Ok(None);
+    }
+    if *small {
+        if let Ok(value) = term.extract::<i64>() {
+            return Ok(Some(Int::from(value)));
+        }
+    }
+    let bits: u64 = term
+        .call_method0(pyo3::intern!(term.py(), "bit_length"))?
+        .extract()?;
+    *small = bits < 64;
+    if *small {
+        return Ok(Some(Int::from(term.extract::<i64>()?)));
+    }
+    if bits > MAX_BITS {
+        return Err(to_py_err(KernelError::TooLarge));
+    }
+    large_int(term.cast::<PyInt>()?, bits).map(Some)
+}
+
+/// Writes the `len` terms that `get` reads into `encoder`: false when a term is not
+/// exactly an `int`.
+fn encode_run<'py>(
+    encoder: &mut codec::TermEncoder,
+    len: usize,
+    get: impl Fn(usize) -> PyResult<Bound<'py, PyAny>>,
+) -> PyResult<bool> {
+    let mut small = true;
+    for i in 0..len {
+        let Some(term) = read_term(&get(i)?, &mut small)? else {
+            return Ok(false);
+        };
+        encoder.push(&term).map_err(to_py_err)?;
+    }
+    Ok(true)
+}
+
+/// The body of a `.ceexp` v3 container for `terms`, a tuple or list, in `codec`
+/// (`elias_gamma_luroth`, `elias_gamma_cf` or `varlen_zigzag`): the bytes that
+/// `ceexp.certificate._encode_ceexp_terms` writes. The terms are read one at a time and
+/// written as they are read, with the GIL held: no `Vec<Int>` of them. `None` when a term
+/// is not exactly an `int` (a `bool` or a subclass): `ceexp` then encodes in Python.
+/// `ValueError` for an unknown codec or a term outside its domain, `MemoryError` for a
+/// term past `MAX_BITS`.
+#[pyfunction]
+#[pyo3(signature = (terms, codec, /))]
+fn encode_ceexp_terms<'py>(
+    py: Python<'py>,
+    terms: &Bound<'py, PyAny>,
+    codec: &str,
+) -> PyResult<Option<Bound<'py, PyBytes>>> {
+    let mut encoder = codec::TermEncoder::new(Codec::parse(codec).map_err(to_py_err)?);
+    let complete = if let Ok(tuple) = terms.cast::<PyTuple>() {
+        encode_run(&mut encoder, tuple.len(), |i| tuple.get_item(i))?
+    } else {
+        let list = terms.cast::<PyList>()?;
+        encode_run(&mut encoder, list.len(), |i| list.get_item(i))?
+    };
+    Ok(complete.then(|| PyBytes::new(py, &encoder.finish())))
+}
+
+/// The `count` terms that `body`, the body of a `.ceexp` v3 container in `codec`, holds:
+/// the list of `int` that `ceexp.certificate._decode_ceexp_terms` returns. The terms are
+/// decoded `DECODE_RUN` at a time with the GIL released, and each run is appended to the
+/// list with the GIL held. `ValueError` for an unknown codec, or for a body that does not
+/// hold exactly `count` terms in canonical form.
+#[pyfunction]
+#[pyo3(signature = (body, count, codec, /))]
+fn decode_ceexp_terms<'py>(
+    py: Python<'py>,
+    body: &[u8],
+    count: usize,
+    codec: &str,
+) -> PyResult<Bound<'py, PyList>> {
+    let codec = Codec::parse(codec).map_err(to_py_err)?;
+    let mut decoder = codec::TermDecoder::new(body, count, codec).map_err(to_py_err)?;
+    let list = PyList::empty(py);
+    let mut run = Vec::with_capacity(count.min(DECODE_RUN));
+    while decoder.remaining() > 0 {
+        py.detach(|| decoder.decode_into(&mut run, DECODE_RUN))
+            .map_err(to_py_err)?;
+        for term in run.drain(..) {
+            list.append(BigInt(term))?;
+        }
+    }
+    decoder.finish().map_err(to_py_err)?;
+    Ok(list)
+}
+
 // Diagnostics, outside the contract tables (docs/native/contract.md, Diagnostics)
 
 /// cpu_features() -> dict: the limb kernels in use. `arch`, the CPU features that
-/// `ceexp_asm` detected (`detected`), what `CEEXP_ASM_MODE` asks for (`mode`, and
+/// `ceexp-bigint` detected (`detected`), what `CEEXP_ASM_MODE` asks for (`mode`, and
 /// `ignored_mode` when it names no level), the highest level of the CPU and the build
 /// (`max_level`), the level in use (`level`) and the version of each kernel (`kernels`).
 /// `ceexp` never calls it, and no result depends on it.
@@ -2100,6 +2372,9 @@ fn cpu_features(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // The integer engine of ceexp-bigint has no thread pool of its own: it gets that of
+    // ceexp_core before any kernel runs (amendment of ADR-0015).
+    ceexp_core::threads::lend_to_engine();
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("MAX_BITS", MAX_BITS)?;
@@ -2213,6 +2488,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(radical_embed_digits, m)?)?;
     m.add_function(wrap_pyfunction!(pattern_radicals, m)?)?;
     m.add_function(wrap_pyfunction!(modular_thermometer, m)?)?;
+    m.add_function(wrap_pyfunction!(primes_up_to_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(terms_ascii, m)?)?;
+    m.add_function(wrap_pyfunction!(encode_ceexp_terms, m)?)?;
+    m.add_function(wrap_pyfunction!(decode_ceexp_terms, m)?)?;
     m.add_function(wrap_pyfunction!(cpu_features, m)?)?;
     Ok(())
 }

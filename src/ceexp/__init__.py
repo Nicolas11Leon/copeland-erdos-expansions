@@ -6,12 +6,17 @@ from .algebraic import (
     certify_algebraic,
 )
 from .certificate import (
+    BlockVerification,
+    CeexpReader,
     CertificateVerification,
     ExpansionCertificate,
     certify_batch,
     certify_decimal_maps,
     certify_expansion,
     certify_rational_interval,
+    from_ceexp,
+    to_ceexp,
+    verify_ceexp_block,
     verify_certificate,
 )
 from .constant import (
@@ -25,6 +30,7 @@ from .constant import (
     int_from_digits,
     int_to_digits,
     primes_up_to,
+    primes_up_to_buffer,
 )
 from .expansions import (
     certified,
@@ -94,12 +100,14 @@ from .zeta import (
     zeta_interval,
 )
 
-__version__ = "4.0.0"
+__version__ = "4.1.0"
 
 __all__ = [
     "AlgebraicCertification",
     "BLOCK_RULES",
+    "BlockVerification",
     "CARRY_MODES",
+    "CeexpReader",
     "CertificateVerification",
     "DecimalInterval",
     "DiscriminantBridgeResult",
@@ -145,6 +153,7 @@ __all__ = [
     "formal_luroth_tree",
     "formal_pierce_tree",
     "formal_rational_tree",
+    "from_ceexp",
     "greedy_egyptian",
     "hypercube_corner_rank",
     "int_from_base_digits",
@@ -159,12 +168,15 @@ __all__ = [
     "pierce",
     "prime_blockwise_series",
     "primes_up_to",
+    "primes_up_to_buffer",
     "quad_rational_interval",
     "quadratic_unit_expansions",
     "residues",
     "rounding_identity_holds",
     "ten_is_square_mod",
+    "to_ceexp",
     "trace_formal_branch",
+    "verify_ceexp_block",
     "verify_certificate",
     "zeta_interval",
 ]

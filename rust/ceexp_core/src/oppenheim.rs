@@ -93,7 +93,7 @@ impl Scheme {
 }
 
 fn mul(a: &Int, b: &Int) -> Res<Int> {
-    a.checked_mul(b)
+    a.checked_mul(b).map_err(KernelError::from)
 }
 
 fn has_room(out: &[Int], max_terms: Option<usize>) -> bool {

@@ -1,30 +1,30 @@
 """Calibration of the thresholds of the integer engine and of the radical sieve (#309).
 
-``ceexp_core`` reads each threshold that this script calibrates from a variable
-``CEEXP_TUNE_<NAME>`` when the crate is compiled (``rust/ceexp_core/src/tune.rs``); without
-it, the threshold keeps its default. For one threshold at a time, in the order of
-``STEPS``, the script builds the example ``calibrate`` once per candidate value, with the
-values already chosen for the thresholds before it, and runs the builds in alternation, in
-a new random order each round, so that the drift of the clock between rounds falls on all
-of them alike. Each run times the group of operations of the threshold at the sizes it
-affects (best of five batches); a cell is the best of all rounds. Every build must give
-the same fingerprints of the results at each size, or the script stops: a threshold
-changes the time, never a value. The score of a candidate is the geometric mean, over
-those sizes, of its time divided by that of the current value, and the lowest score wins,
-unless it is within ``--noise`` of 1, which keeps the current value.
+The integer engine, ``ceexp-bigint``, and ``ceexp_core`` read each threshold that this
+script calibrates from a variable ``CEEXP_TUNE_<NAME>`` when they are compiled
+(``rust/ceexp_bigint/src/tune.rs``); without it, the threshold keeps its default. For one
+threshold at a time, in the order of ``STEPS``, the script builds the example ``calibrate``
+once per candidate value, with the values already chosen for the thresholds before it, and
+runs the builds in alternation, in a new random order each round, so that the drift of the
+clock between rounds falls on all of them alike. Each run times the group of operations of
+the threshold at the sizes it affects (best of five batches); a cell is the best of all
+rounds. Every build must give the same fingerprints of the results at each size, or the
+script stops: a threshold changes the time, never a value. The score of a candidate is the
+geometric mean, over those sizes, of its time divided by that of the current value, and the
+lowest score wins, unless it is within ``--noise`` of 1, which keeps the current value.
 
 The transforms are calibrated apart (``NTT``): one build never multiplies by transforms and
 another always does from 4,096 points on (``CEEXP_TUNE_NTT_MODE``). Both are timed at sizes
 through each band of points, with one thread for the table of the sequential transforms
-(``SEQUENTIAL_FROM`` in ``rust/ceexp_core/src/bigint/ntt.rs``) and with all of them for the
+(``SEQUENTIAL_FROM`` in ``rust/ceexp_bigint/src/ntt.rs``) and with all of them for the
 threaded one (``THREADED_FROM``). In each band, the crossing is the least size from which
 the transforms are faster at every size measured; a second pass refines it between the
 last two coarse sizes.
 
-At the end, the unit tests of ``ceexp_core`` run in release with the chosen values (their
-sizes follow the thresholds), unless ``--no-tests``. ``--check-bounds`` runs them instead
-at the lowest value that ``tune.rs`` accepts for each threshold, one threshold at a time,
-and then with every threshold at the highest.
+At the end, the unit tests of ``ceexp-bigint`` and ``ceexp_core`` run in release with the
+chosen values (their sizes follow the thresholds), unless ``--no-tests``. ``--check-bounds``
+runs them instead at the lowest value that ``tune.rs`` accepts for each threshold, one
+threshold at a time, and then with every threshold at the highest.
 
     python3 benchmarks/calibrate_thresholds.py
     python3 benchmarks/calibrate_thresholds.py --only KARATSUBA_MUL TOOM3_MUL --rounds 3
@@ -65,8 +65,9 @@ class Step:
     candidates: tuple[int, ...]
     group: str
     sizes: tuple[int, ...]
-    # A threshold that also bounds memory: its scores are reported, and it keeps its value.
-    memory: bool = False
+    # Why the threshold keeps its value whatever its scores, when its workload does not
+    # stand for every batch that it affects: the scores are reported with the reason.
+    kept: str = ""
 
 
 # In the order of calibration: each step builds with the values chosen before it. The
@@ -88,12 +89,21 @@ STEPS: tuple[Step, ...] = (
          (400, 512, 768, 1024, 1536, 2048, 4096)),
     Step("GCD_DC", 400, (128, 192, 256, 320, 400, 512, 640, 800), "gcd",
          (128, 192, 256, 320, 400, 512, 640, 800, 1024, 1536, 2048)),
+    # The entries of the first matrix of a continued fraction have about a quarter of the
+    # limbs of its endpoints, and those of the later ones fewer: from four times the least
+    # candidate to where the largest takes the first matrix.
+    Step("NTT_MAT2", 512, (128, 192, 256, 384, 512, 768, 1024, 2048), "cf",
+         (512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288)),
     Step("RAD_SIEVE_MIN", 64, (2, 4, 8, 16, 24, 32, 48, 64), "rad",
          (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128)),
-    # The table of the sieve takes 8 bytes per number of the span, so this bound on the span
-    # per value is also a bound on its memory per value.
-    Step("RAD_SIEVE_SPREAD", 8, (8, 16, 32, 64, 128, 256, 512, 1024), "rad_spread",
-         (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048), memory=True),
+    # The sieve goes over the span one window at a time (#348): this bound on the span per
+    # value no longer bounds its memory. Its workload holds values near 10^9 alone.
+    Step("RAD_SIEVE_SPREAD", 32, (8, 16, 32, 64, 128, 256, 512, 1024), "rad_spread",
+         (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048),
+         kept="32 was measured against 4.0.0 on every shape of batch of #348, in every "
+              "order and from 1 to 2^47, while the workload of this step holds 4,096 "
+              "values from 10^9 alone, which stand neither for short batches nor for other "
+              "magnitudes"),
 )
 
 # For --check-bounds: the lowest value that `tune.rs` accepts for each threshold, one at a
@@ -110,17 +120,18 @@ BOUNDS: tuple[dict[str, int], ...] = (
     {"HGCD": 12},
     {"GCD_DC": 24},
     {"HGCD": 12, "GCD_DC": 24},
+    {"NTT_MAT2": 8},
     {"RAD_SIEVE_MIN": 1},
     {"RAD_SIEVE_SPREAD": 1},
     {"KARATSUBA_MUL": 127, "TOOM3_MUL": 128},
     {"KARATSUBA_SQR": 159, "TOOM3_SQR": 160},
     {"HGCD": 8192, "GCD_DC": 24},
     {"KARATSUBA_MUL": 512, "KARATSUBA_SQR": 512, "TOOM3_MUL": 1024, "TOOM3_SQR": 1024,
-     "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384,
+     "DIV_DC": 2048, "BDIV_DC": 8192, "HGCD": 8192, "GCD_DC": 16384, "NTT_MAT2": 65536,
      "RAD_SIEVE_MIN": 16384, "RAD_SIEVE_SPREAD": 4096},
 )
 
-# Pairs that `ceexp_core` keeps strictly ordered: Toom-3 above Karatsuba.
+# Pairs that the engine keeps strictly ordered: Toom-3 above Karatsuba.
 ORDERED: tuple[tuple[str, str], ...] = (
     ("KARATSUBA_MUL", "TOOM3_MUL"),
     ("KARATSUBA_SQR", "TOOM3_SQR"),
@@ -184,9 +195,10 @@ class Builder:
         return binary
 
     def test(self, env: dict[str, str]) -> bool:
-        """Whether the unit tests of ``ceexp_core`` pass in release with ``env``."""
+        """Whether the unit tests of both crates pass in release with ``env``."""
         try:
-            self.cargo(["test", "--release", "-p", "ceexp_core", "--lib"], env)
+            self.cargo(["test", "--release", "-p", "ceexp-bigint", "-p", "ceexp_core", "--lib"],
+                       env)
         except subprocess.CalledProcessError:
             return False
         return True
@@ -256,7 +268,7 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
     reference = best[str(current)]
     scores = {int(label): score(times, reference) for label, times in best.items()}
     winner = min(scores, key=lambda v: scores[v])
-    if scores[winner] > 1 - noise or step.memory:
+    if scores[winner] > 1 - noise or step.kept:
         winner = current
     chosen[step.name] = winner
     for binary in bins.values():
@@ -265,7 +277,7 @@ def calibrate_step(step: Step, chosen: dict[str, int], builder: Builder, rounds:
     print(f"  chosen: {winner}", flush=True)
     return {
         "name": step.name, "default": step.default, "previous": current, "chosen": winner,
-        "memory": step.memory, "group": step.group, "sizes": list(step.sizes),
+        "kept": step.kept, "group": step.group, "sizes": list(step.sizes),
         "scores": {str(v): s for v, s in sorted(scores.items())},
         "seconds": {label: {str(s): t for s, t in sorted(times.items())}
                     for label, times in best.items()},
@@ -354,8 +366,8 @@ def render(result: dict[str, object]) -> str:
         "",
         "A score is the geometric mean, over the sizes of the threshold, of the time with the "
         "candidate divided by the time with the value before the step; the chosen value is "
-        "in bold. A threshold marked *memory* also bounds the memory of its method: its "
-        "scores are reported and it keeps its value.",
+        "in bold. A threshold marked *kept* keeps its value whatever its scores, for the "
+        "reason given below the table.",
         "",
         "| Threshold | Before | Chosen | Scores |",
         "| :--- | ---: | ---: | :--- |",
@@ -367,9 +379,13 @@ def render(result: dict[str, object]) -> str:
             (f"**{v}: {s:.3f}**" if int(v) == step["chosen"] else f"{v}: {s:.3f}")
             for v, s in step["scores"].items()
         )
-        mark = " (*memory*)" if step.get("memory") else ""
+        mark = " (*kept*)" if step.get("kept") else ""
         lines.append(f"| `{step['name']}`{mark} | {step['previous']} | {step['chosen']} | "
                      f"{scores} |")
+    reasons = [f"- `{step['name']}` keeps its value: {step['kept']}." for step in steps
+               if step.get("kept")]
+    if reasons:
+        lines += ["", *reasons]
     ntt = result.get("ntt")
     if isinstance(ntt, dict):
         lines += ["", "Least `an + bn` from which the transforms are faster than Toom-3 at "

@@ -33,8 +33,13 @@ residues and digits in a base, windows of them over a list, tuple or range (on a
 thread pool when long), and the zero-padded concatenations, staircase and radical
 embedding digit strings. Contract version 10 adds kernels of ``ceexp.analyzers``: the
 statistics of the modular power residue thermometer, with their exact sum on the same
-thread pool, and windows of the radicals of ``detect_patterns``; see
-``docs/native/contract.md``.
+thread pool, and windows of the radicals of ``detect_patterns``. Contract version 11
+adds the primes of ``primes_up_to`` as a ``bytearray`` of ``u64``, which
+``ceexp.primes_up_to_buffer`` hands out as a ``memoryview`` with no copy. Contract
+version 12 adds the decimal text of the terms of a certificate, which ``ceexp`` hashes
+with ``hashlib`` for ``terms_sha256``. Contract version 13 adds the codecs of the body of
+a ``.ceexp`` v3 container, which ``ceexp.to_ceexp`` writes and ``ceexp.from_ceexp`` and
+``ceexp.CeexpReader`` read; see ``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
 that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
@@ -67,9 +72,11 @@ from ._native import (
     decimal_cross_level_uncovered,
     decimal_level_irreducibles,
     decimal_operation,
+    decode_ceexp_terms,
     div_ceil,
     div_floor,
     e_interval,
+    encode_ceexp_terms,
     exact_abs,
     exact_add,
     exact_contains,
@@ -131,6 +138,7 @@ from ._native import (
     prime_factors,
     prime_stream,
     primes_up_to,
+    primes_up_to_bytes,
     quad_unit_map,
     rad,
     rad_lcm,
@@ -151,6 +159,7 @@ from ._native import (
     staircase_digits,
     sturm_sequence,
     sturm_variations,
+    terms_ascii,
     zeta_bernoulli_even,
     zeta_clear_cache,
     zeta_direct_path,
@@ -184,9 +193,11 @@ __all__ = [
     "decimal_cross_level_uncovered",
     "decimal_level_irreducibles",
     "decimal_operation",
+    "decode_ceexp_terms",
     "div_ceil",
     "div_floor",
     "e_interval",
+    "encode_ceexp_terms",
     "exact_abs",
     "exact_add",
     "exact_contains",
@@ -248,6 +259,7 @@ __all__ = [
     "prime_factors",
     "prime_stream",
     "primes_up_to",
+    "primes_up_to_bytes",
     "quad_unit_map",
     "rad",
     "rad_lcm",
@@ -268,6 +280,7 @@ __all__ = [
     "staircase_digits",
     "sturm_sequence",
     "sturm_variations",
+    "terms_ascii",
     "zeta_bernoulli_even",
     "zeta_clear_cache",
     "zeta_direct_path",

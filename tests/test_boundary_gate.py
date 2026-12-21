@@ -1,9 +1,9 @@
 """Boundary gate of the interval certifiers (#308).
 
 Intervals at the edges where a heuristic would certify a wrong cylinder, certified with
-each of the five expansions on every backend installed: ``rust`` (at the level of
-``ceexp_asm`` that ``CEEXP_ASM_MODE`` allows, so the CI runs it twice, on the runner's
-kernels and on the scalar mirror), ``gmpy2`` and ``stdlib``. The backends must give the
+each of the five expansions on every backend installed: ``rust`` (at the level of the limb
+kernels of ``ceexp-bigint`` that ``CEEXP_ASM_MODE`` allows, so the CI runs it twice, on the
+runner's kernels and on the scalar mirror), ``gmpy2`` and ``stdlib``. The backends must give the
 same terms and the same hashes, and every certificate must verify with
 ``strict_maximal=True`` (a rational point stops at ``POINT_TERMS`` terms, since its Lüroth
 expansion is periodic, and skips the greedy Egyptian one, whose denominators square). The terms of the continued fraction must also be a prefix of the

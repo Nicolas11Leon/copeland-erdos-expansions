@@ -13,8 +13,9 @@ Laurent-series loops of ``ceexp.laurent`` and the polynomial kernels of
 ``ceexp.algebraic``; contract version 7 adds the Euler--Maclaurin attempts, the direct
 path and the Bernoulli numbers of ``ceexp.zeta``, contract version 8 the streams of
 ``ceexp.generators`` (primes, k-almost primes, records of tau and tau_r) and its decimal
-levels, contract version 9 the operators of ``ceexp.operators``, and contract version 10
-the modular thermometer and the radicals of ``ceexp.analyzers``. These tests check which
+levels, contract version 9 the operators of ``ceexp.operators``, contract version 10
+the modular thermometer and the radicals of ``ceexp.analyzers``, and contract version 13
+the codecs of the body of a ``.ceexp`` v3 container. These tests check which
 calls are forwarded, that every forwarded call returns what the pure-Python reference
 returns and raises what it raises (type and message), and that ``NLPReal`` gives the
 same digits with and without the Rust kernels. The reference always runs under
@@ -36,6 +37,7 @@ from unittest import mock
 import ceexp
 from ceexp import _backend
 from ceexp import algebraic as al
+from ceexp import certificate as ce
 from ceexp import expansions as ex
 from ceexp import laurent as la
 from ceexp import operators as op
@@ -536,6 +538,9 @@ EXPANSION_KERNELS = {
     "continued_fraction": "certify_rec_cf",
     "greedy_egyptian": "certify_greedy_interval",
 }
+# Contract version 12: the decimal text of the terms of a certificate, for its digest. A
+# certificate with no terms does not call it.
+DIGEST_KERNEL = "terms_ascii"
 
 
 def _certified(expansion: str, digits: Any, **kwargs: Any) -> tuple[Any, ...]:
@@ -584,17 +589,20 @@ class TestExpansionDispatch(DispatchCase):
             ]:
                 calls = self.check(_certified, *args, **kwargs)
                 self.assertTrue(calls, f"{algo} {kwargs}")
-                self.assertEqual(set(calls), {kernel}, f"{algo} {kwargs}")
+                self.assertEqual(set(calls), {kernel, DIGEST_KERNEL}, f"{algo} {kwargs}")
 
     def test_rational_intervals_forward(self) -> None:
         third, half = Fraction(1, 3), Fraction(1, 2)
         for algo, kernel in EXPANSION_KERNELS.items():
-            self.assertEqual(self.check(_certified_rational, algo, third, half), [kernel], algo)
-        # Points of Engel, Pierce and Lüroth keep their Python loops.
+            digest = [DIGEST_KERNEL] if ceexp.certify_rational_interval(algo, third, half).terms else []
+            self.assertEqual(self.check(_certified_rational, algo, third, half), [kernel, *digest], algo)
+        # Points of Engel, Pierce and Lüroth keep their Python loops; only the digest of their
+        # terms is native.
         for algo in ("engel", "pierce"):
-            self.assertEqual(self.check(_certified_rational, algo, Fraction(3, 7), Fraction(3, 7)), [], algo)
+            calls = self.check(_certified_rational, algo, Fraction(3, 7), Fraction(3, 7))
+            self.assertEqual(calls, [DIGEST_KERNEL], algo)
         self.assertEqual(
-            self.check(_certified_rational, "luroth", Fraction(3, 7), Fraction(3, 7), max_terms=12), []
+            self.check(_certified_rational, "luroth", Fraction(3, 7), Fraction(3, 7), max_terms=12), [DIGEST_KERNEL]
         )
 
     def test_arguments_outside_the_native_domain_run_python(self) -> None:
@@ -2042,6 +2050,93 @@ if HAS_HYPOTHESIS:
                 # denominators square at every step.
                 max_terms = min(max_terms or 8, 8)
             self.check(_certified_rational, algo, lo, hi, max_terms=max_terms)
+
+
+
+# Contract version 13: the codecs of the body of a .ceexp v3 container. to_ceexp encodes
+# each block (the whole body when it has none), from_ceexp and CeexpReader decode them.
+ENCODE_KERNEL = "encode_ceexp_terms"
+DECODE_KERNEL = "decode_ceexp_terms"
+CONTAINER_EXPANSIONS = {
+    "luroth": "elias_gamma_luroth",
+    "continued_fraction": "elias_gamma_cf",
+    "engel": "varlen_zigzag",
+}
+
+
+def _container_certificate(expansion: str) -> Any:
+    with _backend.force_stdlib():
+        return ceexp.certify_expansion(expansion, ceexp.copeland_erdos_digits(400))
+
+
+def _verified_blocks(payload: bytes) -> list[Any]:
+    reader = ceexp.CeexpReader(payload)
+    return [reader.verify_block(i) for i in range(reader.block_count)]
+
+
+def _codec_calls(calls: list[str]) -> list[str]:
+    return [call for call in calls if call.rstrip("!") in (ENCODE_KERNEL, DECODE_KERNEL)]
+
+
+class TestContract13Dispatch(DispatchCase):
+    def test_containers_forward_every_body_and_block(self) -> None:
+        for expansion, codec in CONTAINER_EXPANSIONS.items():
+            cert = _container_certificate(expansion)
+            for block_size in (None, 7, len(cert.terms)):
+                blocks = 1 if block_size is None else -(-len(cert.terms) // block_size)
+                kwargs = {} if block_size is None else {"block_size": block_size}
+                with self.subTest(expansion=expansion, block_size=block_size):
+                    calls = self.check(ceexp.to_ceexp, cert, **kwargs)
+                    self.assertEqual(_codec_calls(calls), [ENCODE_KERNEL] * blocks)
+                    with _backend.force_stdlib():
+                        payload = ceexp.to_ceexp(cert, **kwargs)
+                    self.assertEqual(ceexp.from_ceexp(payload).terms, cert.terms)
+                    calls = self.check(ceexp.from_ceexp, payload)
+                    self.assertEqual(_codec_calls(calls), [DECODE_KERNEL] * blocks)
+                    if block_size is not None:
+                        calls = self.check(_verified_blocks, payload)
+                        self.assertEqual(_codec_calls(calls), [DECODE_KERNEL] * blocks)
+            self.assertEqual(ceexp.to_ceexp(cert, codec=codec), ceexp.to_ceexp(cert))
+
+    def test_refused_codecs_fall_back_to_python(self) -> None:
+        for expansion in CONTAINER_EXPANSIONS:
+            cert = _container_certificate(expansion)
+            with _backend.force_stdlib():
+                payload = ceexp.to_ceexp(cert, block_size=9)
+                expected = [_outcome(ceexp.to_ceexp, cert), _outcome(ceexp.from_ceexp, payload)]
+            with _backend.force_backend("rust"):
+                refusing = _Refusing(_backend.native(), (ENCODE_KERNEL, DECODE_KERNEL))
+                with mock.patch.object(_backend, "native", return_value=refusing):
+                    got = [_outcome(ceexp.to_ceexp, cert), _outcome(ceexp.from_ceexp, payload)]
+            self.assertEqual(got, expected, expansion)
+
+    def test_terms_that_are_not_ints_are_encoded_in_python(self) -> None:
+        for terms in ((1, True, 2), [3, _SubInt(4)], (True, False)):
+            calls = self.check(ce._encode_ceexp_terms, terms, "varlen_zigzag")
+            self.assertEqual(calls, [ENCODE_KERNEL], terms)  # it returned None
+        # The terms of a range or another sequence are not read by the bridge.
+        self.assertEqual(self.check(ce._encode_ceexp_terms, range(2, 9), "elias_gamma_luroth"), [])
+
+    def test_bodies_the_bridge_refuses_raise_the_python_errors(self) -> None:
+        with _backend.force_stdlib():
+            body = ce._encode_ceexp_terms((-3, 1, 2, 1, 1, 4, 257), "elias_gamma_cf")
+        cases: list[tuple[Any, int, str]] = [
+            (body, 8, "elias_gamma_cf"),
+            (body + b"\x00", 7, "elias_gamma_cf"),
+            (memoryview(body)[:-1], 7, "elias_gamma_cf"),
+            (b"\xf0\x0a", 1, "varlen_zigzag"),
+            (body, 7, "lzma"),
+        ]
+        for payload, count, codec in cases:
+            calls, outcome = self.compare(ce._decode_ceexp_terms, payload, count, codec)
+            self.assertEqual(outcome[0], "error", _brief((payload, count, codec)))
+            self.assertEqual(calls, [f"{DECODE_KERNEL}!"])
+        calls, outcome = self.compare(ce._encode_ceexp_terms, (2, 1), "elias_gamma_luroth")
+        self.assertEqual((calls, outcome[:2]), ([f"{ENCODE_KERNEL}!"], ("error", ValueError)))
+
+
+class _SubInt(int):
+    pass
 
 
 if __name__ == "__main__":

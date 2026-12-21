@@ -170,7 +170,7 @@ def iter_multiplicative_records(
                     heapq.heappush(heap, (cand, new_exps))
 
 
-# The Rust record streams of ceexp-core (contract version 10) walk the heap of
+# The Rust record streams of ceexp-core (contract version 13) walk the heap of
 # iter_multiplicative_records for the scores tau and tau_r (iter_hcns, iter_coprime_hcns,
 # iter_tau_r_records) when the Rust backend is active, one record per call, with the same
 # children, the same seen set and the same records. They take limits of any size, and

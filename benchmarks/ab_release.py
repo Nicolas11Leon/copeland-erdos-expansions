@@ -1,0 +1,209 @@
+"""A5.2 comparison of a candidate tree with a release through the public API, with an A/A control.
+
+``bench_release.py`` times the workloads of the public API, each in fresh interpreters,
+under four configurations of each tree: pure Python, ``+gmpy2``, ``+rust`` and
+``+rust+gmpy2``. Its rounds run the configurations in a fixed order, and its tables compare
+medians. ``run`` takes the same workloads, configurations and child process under protocol
+A5.2: every round runs each configuration of the release twice (the second run is the A/A
+control) and of the candidate once, all in a new random order. A cell takes the best of the
+rounds. Above 1.01, the ratio candidate / release is an apparent regression, to be
+confirmed by a repetition; the A/A ratio, the second run of the release over the first,
+shows how far the noise of the machine reaches in that cell. The peak resident set gets
+the same reading. Every configuration of a workload must return the same digest.
+
+    python3 benchmarks/ab_release.py run --base-src /path/to/4.0.0/src \\
+        --base-native /path/to/core-4.0.0 --native /path/to/core-qa --label qa \\
+        --rounds 11 --seed 20261220 --json /tmp/ab_release.json --only digits zeta
+    python3 benchmarks/ab_release.py read /tmp/ab_release.json --base 4.0.0 --label qa
+
+The candidate is the ``src`` tree of this checkout unless ``--src`` names another one; a
+native folder holds the package ``ceexp_core`` built from its tree. ``read`` also takes
+the file written by ``bench_release.py --json``, which has no A/A control. Both exit with
+1 when the configurations of a workload returned different digests.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import statistics
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Optional
+
+import bench_release
+
+CONTROL = "~2"  # suffix of the label of the second run of the release in each round
+THRESHOLD = 1.01
+VARIANTS = [suffix for suffix, _ in bench_release.VARIANTS]
+
+Runs = dict[str, dict[str, list[dict[str, Any]]]]
+Runner = Callable[[Path, Optional[Path], str, str, tuple[str, ...]], dict[str, Any]]
+
+
+def run(
+    trees: dict[str, tuple[Path, Path]],
+    workloads: list[str],
+    rounds: int,
+    seed: int | None,
+    runner: Runner = bench_release._run,
+) -> Runs:
+    """The runs of every workload, by configuration. ``trees`` maps the label of the
+    release, then that of the candidate, to their ``src`` and native folders."""
+    base, label = list(trees)
+    sides = [(base, trees[base]), (base + CONTROL, trees[base]), (label, trees[label])]
+    plan = [
+        (name + suffix, src, native, hidden)
+        for name, (src, native) in sides
+        for suffix, hidden in bench_release.VARIANTS
+    ]
+    rng = random.Random(seed)
+    runs: Runs = {}
+    for workload in workloads:
+        call, canonical = bench_release.WORKLOADS[workload]
+        runs[workload] = {name: [] for name, _, _, _ in plan}
+        for r in range(1, rounds + 1):
+            order = plan[:]
+            rng.shuffle(order)
+            for name, src, native, hidden in order:
+                result = runner(src, native, call, canonical, hidden)
+                for package, key in (("ceexp_core", "rust"), ("gmpy2", "gmpy2")):
+                    if result[key] != (package not in hidden):
+                        raise SystemExit(f"{workload} under {name}: {package} loaded = {result[key]}")
+                runs[workload][name].append(result)
+            print(f"{workload}: round {r} of {rounds}", file=sys.stderr, flush=True)
+    return runs
+
+
+def compare(runs: Runs, base: str, label: str) -> list[dict[str, Any]]:
+    """One row per workload and configuration that both sides ran, with the A/A ratios
+    when the runs hold the control."""
+    rows = []
+    for workload, per_config in runs.items():
+        for variant in VARIANTS:
+            b, c, a = (per_config.get(name + variant) for name in (base, label, base + CONTROL))
+            if not b or not c:
+                continue
+            tb, tc = [float(r["seconds"]) for r in b], [float(r["seconds"]) for r in c]
+            mb, mc = [float(r["peak_mib"]) for r in b], [float(r["peak_mib"]) for r in c]
+            row: dict[str, Any] = {
+                "workload": workload,
+                "configuration": variant or "pure Python",
+                "base_best": min(tb),
+                "best": min(tc),
+                "ratio_best": min(tc) / min(tb),
+                "ratio_median": statistics.median(tc) / statistics.median(tb),
+                "base_peak": min(mb),
+                "peak": min(mc),
+                "ratio_peak": min(mc) / min(mb),
+                "aa_best": None,
+                "aa_peak": None,
+                "runs": len(tc),
+            }
+            if a:
+                row["aa_best"] = min(float(r["seconds"]) for r in a) / min(tb)
+                row["aa_peak"] = min(float(r["peak_mib"]) for r in a) / min(mb)
+            rows.append(row)
+    return rows
+
+
+def differing_digests(runs: Runs) -> dict[str, set[str]]:
+    """The workloads whose configurations did not all return the same digest."""
+    out = {}
+    for workload, per_config in runs.items():
+        digests = {str(r["sha256"]) for results in per_config.values() for r in results}
+        if len(digests) != 1:
+            out[workload] = digests
+    return out
+
+
+def _ratio(value: float | None, flag: bool = False) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.3f}" + (" **>1 %**" if flag and value > THRESHOLD else "")
+
+
+def render(rows: list[dict[str, Any]], base: str, label: str) -> str:
+    """The rows as a Markdown table, the cells above the threshold and the spread of the
+    A/A control."""
+    lines = [
+        f"| workload | configuration | {base} best (s) | {label} best (s) | {label} / {base} best | A/A best "
+        f"| {label} / {base} median | peak {base} (MiB) | peak {label} (MiB) | peak {label} / {base} "
+        "| A/A peak | runs |",
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        lines.append(
+            f"| `{r['workload']}` | {r['configuration']} | {r['base_best']:.4f} | {r['best']:.4f} | "
+            f"{_ratio(r['ratio_best'], True)} | {_ratio(r['aa_best'])} | {_ratio(r['ratio_median'])} | "
+            f"{r['base_peak']:.1f} | {r['peak']:.1f} | {_ratio(r['ratio_peak'], True)} | "
+            f"{_ratio(r['aa_peak'])} | {r['runs']} |"
+        )
+    above = {
+        key: [(r["workload"], r["configuration"], round(r[key], 3)) for r in rows if r[key] > THRESHOLD]
+        for key in ("ratio_best", "ratio_peak")
+    }
+    lines += ["", f"Time above 1 %: {above['ratio_best']}", f"Peak above 1 %: {above['ratio_peak']}"]
+    for key, what in (("aa_best", "time"), ("aa_peak", "peak")):
+        values = [r[key] for r in rows if r[key] is not None]
+        if values:
+            lines.append(f"A/A spread of the {what}: {min(values):.3f} to {max(values):.3f}")
+    return "\n".join(lines)
+
+
+def _load(path: str) -> Runs:
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    runs: Runs = doc["runs"] if "meta" in doc and "runs" in doc else doc
+    return runs
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="A5.2 comparison of a candidate tree with a release.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("run", help="run the workloads under A5.2 with an A/A control")
+    p.add_argument("--base-src", type=Path, required=True, help="src folder of the release")
+    p.add_argument("--base-native", type=Path, required=True, help="folder of the ceexp_core package of the release")
+    p.add_argument(
+        "--src", type=Path, default=bench_release.REPO / "src", help="src folder of the candidate (default: this checkout)"
+    )
+    p.add_argument("--native", type=Path, required=True, help="folder of the ceexp_core package of the candidate")
+    p.add_argument("--base", default="4.0.0", help="label of the release (default 4.0.0)")
+    p.add_argument("--label", default="qa", help="label of the candidate (default qa)")
+    p.add_argument("--rounds", type=int, default=11, help="rounds (default 11)")
+    p.add_argument("--seed", type=int, help="seed of the order of the runs in each round")
+    p.add_argument("--only", nargs="+", choices=sorted(bench_release.WORKLOADS), help="workloads to run")
+    p.add_argument("--json", type=Path, help="write every run to this file")
+    r = sub.add_parser("read", help="print the table of a file of run or of bench_release.py --json")
+    r.add_argument("json")
+    r.add_argument("--base", default="4.0.0", help="label of the release (default 4.0.0)")
+    r.add_argument("--label", default="qa", help="label of the candidate (default qa)")
+    args = parser.parse_args(argv)
+
+    if args.command == "run":
+        if args.rounds < 1:
+            parser.error("--rounds must be at least 1")
+        if args.base == args.label or CONTROL in args.base or CONTROL in args.label:
+            parser.error("--base and --label must differ and must not hold '~2'")
+        trees = {args.base: (args.base_src, args.base_native), args.label: (args.src, args.native)}
+        runs = run(trees, args.only or list(bench_release.WORKLOADS), args.rounds, args.seed)
+        if args.json:
+            meta = {
+                "rounds": args.rounds,
+                "seed": args.seed,
+                "trees": {name: [str(path) for path in paths] for name, paths in trees.items()},
+            }
+            args.json.write_text(json.dumps({"meta": meta, "runs": runs}, indent=1), encoding="utf-8")
+    else:
+        runs = _load(args.json)
+    print(render(compare(runs, args.base, args.label), args.base, args.label))
+    differing = differing_digests(runs)
+    for workload, digests in differing.items():
+        print(f"DIGESTS DIFFER in {workload}: {sorted(digests)}", file=sys.stderr)
+    return 1 if differing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

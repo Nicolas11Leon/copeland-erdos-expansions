@@ -15,7 +15,7 @@ __all__ = [
     "analyze_modular_thermometer",
 ]
 
-# The Rust kernels of ceexp-core (contract version 10) compute the residues, the two
+# The Rust kernels of ceexp-core (contract version 13) compute the residues, the two
 # counts and the unreduced sum of a list, tuple or range of ints in [1, 2**64 - 1], with
 # the long sums on the thread pool; the sum is the pair that the product tree below
 # returns. Under THERMOMETER_NATIVE_MIN terms the Python loop takes less time than the

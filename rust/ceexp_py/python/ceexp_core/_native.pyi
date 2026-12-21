@@ -1,5 +1,6 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 10)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 13)."""
 
+from collections.abc import Callable
 from typing import TypeAlias, TypedDict
 
 BinIntervalTuple: TypeAlias = tuple[int, int, int]  # (lo, hi, bits)
@@ -15,6 +16,7 @@ __version__: str
 
 # Contract version 1: primes and digits.
 def primes_up_to(limit: int, /) -> list[int]: ...
+def primes_up_to_bytes(limit: int, /) -> bytearray: ...
 def concatenation_digits(n_digits: int, base: int, /) -> bytes: ...
 def copeland_erdos_digits(n_digits: int, /) -> str: ...
 def champernowne_digits(n_digits: int, base: int, /) -> bytes: ...
@@ -237,7 +239,30 @@ def radical_embed_digits(n: int, base: int, min_primes: int, /) -> str: ...
 def pattern_radicals(seq: Elements, start: int, count: int, /) -> tuple[list[int], int]: ...
 def modular_thermometer(seq: Elements, base: int, /) -> tuple[int, int, int, int]: ...
 
-# Diagnostics, outside the contract tables: the limb kernels of ceexp_asm in use (ADR-0012).
+# Contract version 12: certificates (ceexp.certificate). terms_ascii writes terms[start:stop]
+# of a tuple or list in decimal ASCII joined by commas, as str does, for the hashlib digest
+# of _compute_terms_sha256; large(term) writes the terms with more than 2100 and max_bits
+# bits (at most 2**32). None when a term is not exactly an int.
+
+def terms_ascii(
+    terms: tuple[int, ...] | list[int],
+    start: int,
+    stop: int,
+    max_bits: int,
+    large: Callable[[int], str],
+    /,
+) -> bytes | None: ...
+
+# Contract version 13: the codecs of the body of a .ceexp v3 container (ceexp.certificate).
+# encode_ceexp_terms writes the terms of a tuple or list in a codec (elias_gamma_luroth,
+# elias_gamma_cf or varlen_zigzag), None when a term is not exactly an int;
+# decode_ceexp_terms reads count terms from a body. Both raise ValueError for an unknown
+# codec, a term outside its domain or a malformed body.
+
+def encode_ceexp_terms(terms: tuple[int, ...] | list[int], codec: str, /) -> bytes | None: ...
+def decode_ceexp_terms(body: bytes, count: int, codec: str, /) -> list[int]: ...
+
+# Diagnostics, outside the contract tables: the limb kernels of ceexp-bigint in use (ADR-0012).
 # ceexp never calls it, and no result depends on it.
 CpuFeatures = TypedDict(
     "CpuFeatures",

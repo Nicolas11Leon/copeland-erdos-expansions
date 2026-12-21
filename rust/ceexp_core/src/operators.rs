@@ -6,6 +6,7 @@
 //! feature, which only spreads them over the thread pool of [`crate::threads`].
 
 use crate::KernelError;
+use crate::bigint::limb;
 use crate::residue::{gcd, is_prime_u64};
 use crate::sieve::{DEFAULT_SEGMENT, Primes};
 use crate::threads::{fill_chunks, map_batch};
@@ -239,14 +240,14 @@ fn small_pow(b: u64, mut e: u64, n: u64) -> u64 {
     result
 }
 
-/// The elements of [`power_residue_batch`] per call of `ceexp_asm::powmod_batch`, and per
-/// task of the pool.
+/// The elements of [`power_residue_batch`] per call of `limb::powmod_batch`, of
+/// `ceexp-bigint`, and per task of the pool.
 const RESIDUE_CHUNK: usize = 256;
 
 /// `power_residue(n, base)` for every `n` of `ns`, in order.
 ///
 /// The moduli from [`POW_SMALL_END`] on take their powers together. An odd one, or the
-/// odd part of an even one, goes to `ceexp_asm::powmod_batch`, by chunks of
+/// odd part of an even one, goes to `limb::powmod_batch` of `ceexp-bigint`, by chunks of
 /// [`RESIDUE_CHUNK`], whose versions compute several powers at a time; an even one then
 /// joins its two residues by the Chinese remainder theorem, as in [`power_residue`]. The
 /// other moduli take the paths of [`power_residue`]. The chunks run on the thread pool
@@ -293,7 +294,7 @@ fn residues_into(ns: &[u64], base: u64, out: &mut [u64]) {
         lanes += 1;
     }
     let mut highs = [0u64; RESIDUE_CHUNK];
-    ceexp_asm::powmod_batch(&mut highs[..lanes], base, &exps[..lanes], &moduli[..lanes]);
+    limb::powmod_batch(&mut highs[..lanes], base, &exps[..lanes], &moduli[..lanes]);
     for ((&i, &m), &high) in at[..lanes]
         .iter()
         .zip(&moduli[..lanes])
@@ -324,6 +325,45 @@ const TRIAL_PRIMES: [u64; 54] = [
     101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193,
     197, 199, 211, 223, 227, 229, 233, 239, 241, 251,
 ];
+
+/// The odd primes of [`TRIAL_PRIMES`], each with its inverse modulo `2^64` and the greatest
+/// quotient `(2^64 - 1) / p`: `p` divides `m` exactly when `m` times the inverse, modulo
+/// `2^64`, is at most that quotient, and the product is then `m / p` (Granlund and
+/// Montgomery, 1994). A product and a comparison stand for a division (#348).
+const TRIAL_ODD_PRIMES: [(u64, u64, u64); 53] = {
+    let mut table = [(0, 0, 0); 53];
+    let mut i = 0;
+    while i < 53 {
+        let p = TRIAL_PRIMES[i + 1];
+        table[i] = (p, inverse_mod_2_64(p), u64::MAX / p);
+        i += 1;
+    }
+    table
+};
+
+/// Divides the primes below 256 out of `m >= 1`, in increasing order, while the square of
+/// the next one is at most what is left, and calls `found` with each one that divides `m`.
+/// Returns what is left: 1, a prime, or a number with no prime factor below 257.
+fn divide_out_trial_primes(mut m: u64, mut found: impl FnMut(u64)) -> u64 {
+    if m & 1 == 0 {
+        found(2);
+        m >>= m.trailing_zeros();
+    }
+    for &(p, inverse, most) in &TRIAL_ODD_PRIMES {
+        if p * p > m {
+            break;
+        }
+        let mut quotient = m.wrapping_mul(inverse);
+        if quotient <= most {
+            found(p);
+            while quotient <= most {
+                m = quotient;
+                quotient = m.wrapping_mul(inverse);
+            }
+        }
+    }
+    m
+}
 
 /// A factor `1 < d < n` of the composite `n` by Pollard's rho with Brent's cycle search
 /// and the polynomial `x^2 + c`, or None when this `c` fails.
@@ -372,6 +412,12 @@ fn push_large_prime_factors(n: u64, out: &mut Vec<u64>) {
         out.push(n);
         return;
     }
+    push_composite_prime_factors(n, out);
+}
+
+/// [`push_large_prime_factors`] for an `n` already known to be composite, which it does not
+/// test again (#348).
+fn push_composite_prime_factors(n: u64, out: &mut Vec<u64>) {
     let root = n.isqrt();
     if root * root == n {
         push_large_prime_factors(root, out);
@@ -390,18 +436,7 @@ pub fn distinct_prime_factors(n: u64) -> Res<Vec<u64>> {
         return Err(N_BELOW_ONE);
     }
     let mut primes = Vec::new();
-    let mut m = n;
-    for p in TRIAL_PRIMES {
-        if p * p > m {
-            break;
-        }
-        if m % p == 0 {
-            primes.push(p);
-            while m % p == 0 {
-                m /= p;
-            }
-        }
-    }
+    let m = divide_out_trial_primes(n, |p| primes.push(p));
     if m > 1 {
         if m < 257 * 257 {
             // No prime factor below 257, and below 257^2: m is prime.
@@ -418,12 +453,30 @@ pub fn distinct_prime_factors(n: u64) -> Res<Vec<u64>> {
 }
 
 /// The radical of `n >= 1`, the product of its distinct prime factors, as `rad(n)`.
+///
+/// The trial division of [`distinct_prime_factors`], multiplying the primes as it finds
+/// them: no vector is allocated unless a part of at least `257^2` is composite, and that
+/// part is tested for primality once (#348).
 pub fn rad(n: u64) -> Res<u64> {
     if n == 0 {
         return Err(KernelError::InvalidArgument("rad(n) requires n >= 1"));
     }
-    // A product of distinct factors of n is at most n.
-    Ok(distinct_prime_factors(n)?.into_iter().product())
+    // A product of distinct prime factors of n is at most n.
+    let mut radical = 1;
+    let m = divide_out_trial_primes(n, |p| radical *= p);
+    if m > 1 {
+        if m < 257 * 257 || is_prime_u64(m) {
+            // No prime factor below 257, and below 257^2 or prime: m is prime.
+            radical *= m;
+        } else {
+            let mut large = Vec::new();
+            push_composite_prime_factors(m, &mut large);
+            large.sort_unstable();
+            large.dedup();
+            radical *= large.into_iter().product::<u64>();
+        }
+    }
+    Ok(radical)
 }
 
 /// `rad(a * b)` for `a, b >= 1`, as `lcm(rad(a), rad(b))`: the product of the primes
@@ -435,12 +488,12 @@ pub fn rad_lcm(a: u64, b: u64) -> Res<u128> {
 
 /// `rad(n)` for every `n` of `ns`, in order.
 ///
-/// A dense batch (its values close together, as in a window of a range) takes a
-/// segmented sieve of the span from its least to its greatest value; any other batch
-/// factors each value. Both give the same radicals.
+/// A dense batch (its values close together, as in a window of a range or a sequence a
+/// few dozen numbers apart) takes a sieve of the span from its least to its greatest
+/// value, by windows; any other batch factors each value. Both give the same radicals.
 pub fn rad_batch(ns: &[u64]) -> Res<Vec<u64>> {
     match rad_sieve_span(ns) {
-        Some((lo, hi)) => rad_sieve(ns, lo, hi),
+        Some(span) => rad_sieve(ns, span),
         None => map_batch(ns, rad),
     }
 }
@@ -457,151 +510,513 @@ pub fn rad_lcm_batch(a: &[u64], b: &[u64]) -> Res<Vec<u128>> {
 }
 
 // ---------------------------------------------------------------------------
-// The radicals of a dense batch: a segmented sieve
+// The radicals of a dense batch: a sieve by windows
 // ---------------------------------------------------------------------------
 
 /// Batches shorter than this factor each value.
 const RAD_SIEVE_MIN: usize = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_MIN"), 4, 1, 16_384);
 
 /// The sieve runs only when the span from the least to the greatest value of the batch
-/// holds at most this many numbers per value of the batch.
+/// holds at most this many numbers per value of the batch. The sieve goes over the span
+/// of a sparse batch one window at a time, so that its memory does not grow with the
+/// span.
 // Range radical sieve threshold (non-personal workshop alias: "Criba deslizante").
-const RAD_SIEVE_SPREAD: u64 = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_SPREAD"), 8, 1, 4096) as u64;
+const RAD_SIEVE_SPREAD: u64 = tuned(option_env!("CEEXP_TUNE_RAD_SIEVE_SPREAD"), 32, 1, 4096) as u64;
+/// A batch whose greatest value is below `257^2`, which trial division by the primes below
+/// 256 factors alone, takes the sieve only from this many values on: shorter, it factors
+/// its values one at a time faster than any sieve pays its fixed costs (#348).
+const RAD_SMALL_MIN: usize = 64;
+
+/// ... and, past [`RAD_BASE_SPREAD`] numbers per value, a mean gap between consecutive
+/// values at most the greatest value shifted right by this many bits: smaller values,
+/// whose trial division by the primes below 256 leaves no large part to test, factor
+/// faster one at a time than the sieve goes over so many numbers per value (#348).
+const RAD_SPREAD_SHIFT: u32 = 16;
 
 /// ... and when the square root of the greatest value is at most this many times the
-/// length of the batch: the sieve first lists the primes up to that root, and each part of
-/// the span pays one division per prime.
+/// length of the batch. This is the bound of `4.0.0`, calibrated when every batch was
+/// sieved up to that root (#309); since #348 a sparse batch is sieved only up to the cube
+/// root.
 const RAD_SIEVE_ROOT: u64 = 512;
 
-/// ... and at most this bound, which keeps the list of primes under about 26 MB (the
-/// 1,077,870 odd primes below `2^24`, with their inverses).
+/// ... and at most this bound. The greatest value then lies below `2^49`, and its cube
+/// root is at most `2^16`, so that a window of [`RAD_WINDOW_PER_PRIME`] numbers per prime
+/// up to it stays within [`RAD_WINDOW`].
 const RAD_SIEVE_ROOT_MAX: u64 = 1 << 24;
 
-/// Numbers per segment of the sieve: the radicals and the odd parts still to factor of a
+/// Numbers per window of the sieve, at most: the radicals of a window and the parts of
+/// its numbers still to factor, 16 bytes per number, take at most 1 MiB, whatever the
+/// span. A batch on the calling thread takes windows this long, or as long as its span.
+const RAD_WINDOW: usize = 1 << 16;
+
+/// Numbers per segment of a window: the radicals and the parts still to factor of a
 /// segment, 16 bytes per number, stay in the level-2 cache. The odd primes up to this
 /// bound, and their powers, sieve one segment at a time.
 const RAD_SEGMENT: usize = 1 << 13;
 
-/// The span is cut into parts that the thread pool sieves in parallel, each of at least
-/// this many numbers ...
-const RAD_PART_MIN: usize = 1 << 11;
+/// A batch on the thread pool is sieved in windows of at least this many numbers ...
+const RAD_WINDOW_MIN: usize = 1 << 11;
 
-/// ... and of at least this many numbers per sieving prime: each part pays one division
-/// per prime to find its first multiple.
-const RAD_PART_PER_PRIME: usize = 8;
+/// ... and of at least this many numbers per sieving prime: each window pays one
+/// division per prime, and per power of a small prime, to find its first multiple. A run
+/// of consecutive numbers sieves up to the square root of its greatest number only when
+/// its windows can hold this many numbers per prime up to that root ([`rad_runs`]).
+const RAD_WINDOW_PER_PRIME: usize = 8;
 
-/// The span `[min, max]` of `ns` when the sieve computes its radicals faster than one
-/// factorization per value: `ns` holds at least [`RAD_SIEVE_MIN`] values, none of them
-/// zero, and its span and the square root of its greatest value are small next to its
-/// length.
-fn rad_sieve_span(ns: &[u64]) -> Option<(u64, u64)> {
+/// A power of a small prime takes a pass of its own over a window while the power before
+/// it is at most the length of the window over this: each pass pays one division to find
+/// its first multiple, and a power with fewer multiples than that leaves its division to
+/// the last pass of the prime ([`rad_part`]).
+const RAD_POWER_PASS: u64 = 16;
+
+/// The spread of `4.0.0`: a batch whose span holds at most this many numbers per value
+/// takes the sieve whatever the size of its values. In any order other than increasing,
+/// such a batch takes the radicals of its whole span as `4.0.0` did, at most this many
+/// times the memory of its own radicals: grouping its values by windows costs it more
+/// than that table.
+const RAD_BASE_SPREAD: u64 = 8;
+
+/// The span of a batch that the sieve takes: its least and greatest values, and whether
+/// the batch is in strictly increasing order, as a range or a sequence is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SieveSpan {
+    lo: u64,
+    hi: u64,
+    increasing: bool,
+}
+
+/// The span of `ns` when the sieve computes its radicals faster than one factorization
+/// per value: `ns` holds at least [`RAD_SIEVE_MIN`] values ([`RAD_SMALL_MIN`] if they are
+/// all below `257^2`), none of them zero, and its span and the square root of its greatest
+/// value are small next to its length. The span
+/// may hold [`RAD_BASE_SPREAD`] numbers per value, and up to [`RAD_SIEVE_SPREAD`] when the
+/// greatest value is at least `2^16` times the mean gap between consecutive values.
+fn rad_sieve_span(ns: &[u64]) -> Option<SieveSpan> {
     if ns.len() < RAD_SIEVE_MIN {
         return None;
     }
-    let (lo, hi) = ns
-        .iter()
-        .fold((u64::MAX, 0), |(lo, hi), &n| (lo.min(n), hi.max(n)));
-    // A zero fails the batch on the path of one factorization per value.
+    // A batch in increasing order has its least and greatest values at its ends: the pass
+    // that tells the order stands for the one that would look for them.
+    let increasing = ns.is_sorted_by(|a, b| a < b);
+    let (lo, hi) = match (ns.first(), ns.last()) {
+        (Some(&lo), Some(&hi)) if increasing => (lo, hi),
+        _ => ns
+            .iter()
+            .fold((u64::MAX, 0), |(lo, hi), &n| (lo.min(n), hi.max(n))),
+    };
+    // A zero fails the batch on the path of one factorization per value. A batch in any
+    // other order than increasing keeps the position of each value in 32 bits: a longer
+    // one (of 32 GiB) factors each value, from `rad_batch`, whose only call of that path
+    // the compiler then inlines.
+    if !increasing && u32::try_from(ns.len()).is_err() {
+        return None;
+    }
+    if hi < 257 * 257 && ns.len() < RAD_SMALL_MIN {
+        return None;
+    }
     let len = u64::try_from(ns.len()).ok()?;
+    // Within the spread of 4.0.0; or within RAD_SIEVE_SPREAD, with values at least 2^16
+    // times the mean gap between them, len - 1 gaps over the span.
+    let base = (hi - lo) / RAD_BASE_SPREAD.min(RAD_SIEVE_SPREAD) < len;
+    let wide = (hi - lo) / RAD_SIEVE_SPREAD < len
+        && hi - lo <= (len - 1).saturating_mul(hi >> RAD_SPREAD_SHIFT);
     let root = hi.isqrt();
-    (lo >= 1
-        && (hi - lo) / RAD_SIEVE_SPREAD < len
-        && root / RAD_SIEVE_ROOT < len
-        && root <= RAD_SIEVE_ROOT_MAX)
-        .then_some((lo, hi))
+    (lo >= 1 && (base || wide) && root / RAD_SIEVE_ROOT < len && root <= RAD_SIEVE_ROOT_MAX)
+        .then_some(SieveSpan { lo, hi, increasing })
 }
 
-/// `rad(n)` for the values `n` of `ns`, which lie in `[lo, hi]` with `lo >= 1`, from a
-/// sieve of that span.
-fn rad_sieve(ns: &[u64], lo: u64, hi: u64) -> Res<Vec<u64>> {
-    let span = usize::try_from(hi - lo)
+/// `rad(n)` for the values `n` of `ns`, whose span `span` the sieve takes
+/// ([`rad_sieve_span`]).
+///
+/// A batch of consecutive numbers in increasing order takes the radicals of its span in
+/// place ([`rad_runs`]), and so does a batch in any other order whose span holds at most
+/// [`RAD_BASE_SPREAD`] numbers per value, which then reads the radicals of its values
+/// from those of the span: the two paths of `4.0.0`.
+///
+/// Any other batch is sieved one window of numbers at a time, up to the cube root of its
+/// greatest value. A batch in increasing order is cut where its values reach a window
+/// above the first value of the current window, without a pass over them; one in any
+/// other order is first grouped by windows of numbers from its least value, with a
+/// counting sort that keeps the position of each value. Each window then sieves the
+/// numbers from its least value to its greatest and replaces each value by its radical
+/// ([`rad_in_window`]), and a window that holds no value is skipped. Besides the radicals,
+/// the sieve then takes the memory of the windows in progress, one per thread, and of
+/// their bounds, whatever the span; grouping a batch in any other order takes 12 bytes
+/// per value more, for its values and their positions.
+fn rad_sieve(ns: &[u64], span: SieveSpan) -> Res<Vec<u64>> {
+    let SieveSpan { lo, hi, increasing } = span;
+    // lo >= 1, so the count of numbers of the span fits in u64; it is below
+    // RAD_SIEVE_SPREAD times the length of the batch, so it fits in usize.
+    let numbers = usize::try_from(hi - lo)
         .ok()
         .and_then(|d| d.checked_add(1))
         .ok_or(KernelError::Alloc)?;
-    // The odd primes up to the square root of hi, with their inverses modulo 2^64; the
-    // prime 2 goes by trailing zeros.
-    let primes: Vec<(u64, u64)> = crate::sieve::primes_up_to(hi.isqrt())?
+    let len = ns.len();
+    // A batch shorter than PARALLEL_MIN stays on the calling thread, as on the path of one
+    // factorization per value (contract version 9, Threads).
+    let parallel = len >= crate::threads::PARALLEL_MIN;
+    if increasing && numbers == len {
+        let mut radicals = filled(len, 0u64)?;
+        rad_runs(lo, &mut radicals, parallel)?;
+        return Ok(radicals);
+    }
+    if !increasing && (hi - lo) / RAD_BASE_SPREAD < len as u64 {
+        let mut table = filled(numbers, 0u64)?;
+        rad_runs(lo, &mut table, parallel)?;
+        let mut radicals = Vec::new();
+        radicals
+            .try_reserve_exact(len)
+            .map_err(|_| KernelError::Alloc)?;
+        // Every n lies in [lo, hi], so n - lo < numbers and the 0 never comes. Read so, the
+        // loop has no branch to a panic, and it reads the table as a slice taken by value:
+        // through the vector, with a bounds check, it ran up to 40 % slower (#348).
+        let table = table.as_slice();
+        radicals.extend(ns.iter().map(move |&n| {
+            debug_assert!(n >= lo && n - lo < table.len() as u64);
+            table.get((n - lo) as usize).copied().unwrap_or(0)
+        }));
+        return Ok(radicals);
+    }
+    let primes = odd_primes_up_to(icbrt(hi))?;
+    let window = if parallel {
+        RAD_WINDOW_MIN
+            .max(primes.len().saturating_mul(RAD_WINDOW_PER_PRIME))
+            .min(RAD_WINDOW)
+    } else {
+        RAD_WINDOW
+    };
+    if increasing {
+        let ends = increasing_windows(ns, numbers, window)?;
+        let mut radicals = filled(len, 0u64)?;
+        crate::threads::fill_parts(&mut radicals, &ends, |k, out| {
+            let start = k.checked_sub(1).map_or(0, |j| ends[j]);
+            out.copy_from_slice(&ns[start..start + out.len()]);
+            rad_in_window(out, true, &primes);
+        });
+        return Ok(radicals);
+    }
+    // The positions of the values take 32 bits ([`rad_sieve_span`]).
+    debug_assert!(u32::try_from(len).is_ok());
+    let window = window.next_power_of_two();
+    let shift = window.trailing_zeros();
+    // (hi - lo) >> shift < numbers, which fits in usize.
+    let windows = ((hi - lo) >> shift) as usize + 1;
+    // The count of values in each window, then where the values of each window start in
+    // the order of the sieve, and once they are placed, where they end.
+    let mut ends = filled(windows, 0usize)?;
+    let mut values = filled(len, 0u64)?;
+    let mut positions = filled(len, 0u32)?;
+    // The loops below go through slices, which the compiler keeps in registers, rather
+    // than through the vectors.
+    let (counts, placed, at) = (&mut ends[..], &mut values[..], &mut positions[..]);
+    for &n in ns {
+        counts[((n - lo) >> shift) as usize] += 1;
+    }
+    let mut total = 0;
+    for end in counts.iter_mut() {
+        let count = *end;
+        *end = total;
+        total += count;
+    }
+    for (position, &n) in ns.iter().enumerate() {
+        let next = &mut counts[((n - lo) >> shift) as usize];
+        placed[*next] = n;
+        // position < len <= u32::MAX.
+        at[*next] = position as u32;
+        *next += 1;
+    }
+    crate::threads::fill_parts(&mut values, &ends, |_, values| {
+        rad_in_window(values, false, &primes)
+    });
+    let mut radicals = filled(len, 0u64)?;
+    let out = &mut radicals[..];
+    for (&position, &r) in positions.iter().zip(&values) {
+        out[position as usize] = r;
+    }
+    Ok(radicals)
+}
+
+/// Where each window of `ns`, in strictly increasing order and with `numbers` numbers in
+/// its span, ends: a window takes the values less than `window` numbers above its first
+/// value, at most `window` of them, so a search among those finds its end. Each window
+/// starts at least `window` numbers above the previous one, hence their count.
+fn increasing_windows(ns: &[u64], numbers: usize, window: usize) -> Res<Vec<usize>> {
+    let mut ends = Vec::new();
+    ends.try_reserve_exact(ns.len().min((numbers - 1) / window + 1))
+        .map_err(|_| KernelError::Alloc)?;
+    let mut start = 0;
+    while let Some(&first) = ns.get(start) {
+        let reach = ns.len().min(start + window);
+        // The first value passes the test, so every window holds at least one.
+        start += ns[start..reach].partition_point(|&n| n - first < window as u64);
+        ends.push(start);
+    }
+    Ok(ends)
+}
+
+/// The odd primes up to `bound`, each with its inverse modulo `2^64`; the prime 2 goes by
+/// trailing zeros.
+fn odd_primes_up_to(bound: u64) -> Res<Vec<(u64, u64)>> {
+    Ok(crate::sieve::primes_up_to(bound)?
         .into_iter()
         .skip(1)
         .map(|p| (p, inverse_mod_2_64(p)))
-        .collect();
-    // A batch shorter than PARALLEL_MIN stays on the calling thread, as on the path of
-    // one factorization per value (contract version 9, Threads): one part.
-    let part = if ns.len() < crate::threads::PARALLEL_MIN {
-        span
-    } else {
-        RAD_PART_MIN.max(primes.len().saturating_mul(RAD_PART_PER_PRIME))
+        .collect())
+}
+
+/// `len` copies of `value`, or [`KernelError::Alloc`].
+fn filled<T: Clone>(len: usize, value: T) -> Res<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).map_err(|_| KernelError::Alloc)?;
+    v.resize(len, value);
+    Ok(v)
+}
+
+/// The integer cube root of `n`: the greatest `b` with `b^3 <= n`, found bit by bit from
+/// the top. For `2^k <= n < 2^(k+1)`, `b < 2^((k+1)/3)`, so its highest bit is at most
+/// `floor(k/3)`.
+fn icbrt(n: u64) -> u64 {
+    let Some(k) = n.checked_ilog2() else {
+        return 0;
     };
-    let mut table = Vec::new();
-    table
-        .try_reserve_exact(span)
-        .map_err(|_| KernelError::Alloc)?;
-    table.resize(span, 0u64);
-    crate::threads::fill_chunks(&mut table, part, |k, out| {
-        // k * part < span, so the start lies in [lo, hi].
-        rad_part(lo + (k * part) as u64, out, &primes);
-    });
-    if ns.len() == span && ns.iter().zip(lo..=hi).all(|(&n, m)| n == m) {
-        return Ok(table);
+    let mut b = 0u64;
+    for bit in (0..=k / 3).rev() {
+        let c = b | 1 << bit;
+        if u128::from(c).pow(3) <= u128::from(n) {
+            b = c;
+        }
     }
-    // n - lo < span, which fits in usize.
-    Ok(ns.iter().map(|&n| table[(n - lo) as usize]).collect())
+    b
+}
+
+/// An upper bound on the number of primes up to `x`: `2 x / floor(log2(x))`, rounded
+/// down, stays above the `1.25506 x / ln x` of Rosser and Schoenfeld (1962), since
+/// `ln x >= ln 2 floor(log2(x))` and `1.25506 / ln 2 < 2`. It decides only how far a sieve
+/// goes, never a radical.
+fn prime_count_upper(x: u64) -> u64 {
+    2 * x / u64::from(x.max(2).ilog2())
+}
+
+/// How far the primes that sieve a window go, from its greatest number: up to its square
+/// root, past which a number has at most one prime factor, or up to its cube root, past
+/// which it has at most two.
+#[derive(Clone, Copy)]
+enum Root {
+    Square,
+    Cube,
+}
+
+impl Root {
+    fn of(self, hi: u64) -> u64 {
+        match self {
+            // hi < 2^49 within the bounds of the sieve.
+            Root::Square => isqrt_below_2_52(hi),
+            Root::Cube => icbrt(hi),
+        }
+    }
+}
+
+/// Writes `rad(lo + i)` to `radicals[i]` for every index of `radicals`, which is not
+/// empty, where `lo >= 1` and the last number `hi` lies within the bounds of the sieve
+/// ([`rad_sieve_span`]), in windows of consecutive numbers; on the thread pool when
+/// `parallel`.
+///
+/// The windows sieve up to the square root of their greatest number when the windows can
+/// hold [`RAD_WINDOW_PER_PRIME`] numbers per prime up to the square root of `hi`, as in
+/// `4.0.0`: each window pays one division per prime, and the sieve then leaves of each
+/// number 1 or a prime. Otherwise they sieve up to the cube root, with fewer primes, and
+/// [`rad_of_rest`] finishes the radical of each number.
+fn rad_runs(lo: u64, radicals: &mut [u64], parallel: bool) -> Res<()> {
+    let numbers = radicals.len();
+    let hi = lo + (numbers - 1) as u64;
+    // hi < 2^49, and its square root is at most RAD_SIEVE_ROOT_MAX, so the bound fits in
+    // usize.
+    let square_primes = prime_count_upper(isqrt_below_2_52(hi)) as usize;
+    let root = if square_primes.saturating_mul(RAD_WINDOW_PER_PRIME) <= numbers.min(RAD_WINDOW) {
+        Root::Square
+    } else {
+        Root::Cube
+    };
+    let primes = odd_primes_up_to(root.of(hi))?;
+    // Up to the square root, the windows hold that many numbers per prime by the test
+    // above; up to the cube root, the bound on the root keeps them within RAD_WINDOW.
+    let window = if parallel {
+        RAD_WINDOW_MIN
+            .max(primes.len().saturating_mul(RAD_WINDOW_PER_PRIME))
+            .min(RAD_WINDOW)
+    } else {
+        numbers
+    };
+    crate::threads::fill_chunks(radicals, window, |k, out| {
+        // k * window < numbers, so the start lies in [lo, hi].
+        rad_run(lo + (k * window) as u64, out, root, &primes);
+    });
+    Ok(())
+}
+
+/// Writes `rad(lo + i)` to `rad[i]` for every index of `rad`, where `lo >= 1`, the last
+/// number `hi` lies within the bounds of the sieve, and `primes` holds the odd primes up
+/// to at least the `root` of `hi`, in increasing order, each with its inverse modulo
+/// `2^64`.
+fn rad_run(lo: u64, rad: &mut [u64], root: Root, primes: &[(u64, u64)]) {
+    let Some(last) = rad.len().checked_sub(1) else {
+        return;
+    };
+    let hi = lo + last as u64;
+    let bound = root.of(hi);
+    let mut rest = vec![0u64; rad.len()];
+    rad_part(lo, rad, &mut rest, primes, bound);
+    // bound <= sqrt(hi) < 2^25, so the square fits in u64.
+    let square_from = (bound + 1) * (bound + 1);
+    if square_from > hi {
+        // Up to the square root, what is left of each number is 1 or a prime.
+        for (r, &x) in rad.iter_mut().zip(&rest) {
+            *r *= x;
+        }
+    } else {
+        for (r, &x) in rad.iter_mut().zip(&rest) {
+            *r *= rad_of_rest(x, square_from);
+        }
+    }
+}
+
+/// Replaces each value of `values`, all of them in one window of the sieve and in strictly
+/// increasing order if `increasing`, by its radical: [`rad_part`] sieves the numbers from
+/// the least value to the greatest up to the cube root of the greatest, and
+/// [`rad_of_rest`] finishes the radical of each value from what that sieve leaves of it.
+/// Values in increasing order that make a run of consecutive numbers take their radicals
+/// in place.
+fn rad_in_window(values: &mut [u64], increasing: bool, primes: &[(u64, u64)]) {
+    let (Some(&first), Some(&last)) = (values.first(), values.last()) else {
+        return;
+    };
+    let (lo, hi) = if increasing {
+        (first, last)
+    } else {
+        values
+            .iter()
+            .fold((first, first), |(lo, hi), &n| (lo.min(n), hi.max(n)))
+    };
+    // hi - lo < RAD_WINDOW, so the count fits in usize.
+    let numbers = (hi - lo) as usize + 1;
+    if increasing && numbers == values.len() {
+        rad_run(lo, values, Root::Cube, primes);
+        return;
+    }
+    let root = icbrt(hi);
+    let mut table = vec![0u64; 2 * numbers];
+    let (rad, rest) = table.split_at_mut(numbers);
+    rad_part(lo, rad, rest, primes, root);
+    // root < 2^17, so the square fits in u64.
+    let square_from = (root + 1) * (root + 1);
+    for n in values.iter_mut() {
+        // n - lo < numbers.
+        let i = (*n - lo) as usize;
+        *n = rad[i] * rad_of_rest(rest[i], square_from);
+    }
+}
+
+/// The radical of what [`rad_part`] leaves of a number when it sieves up to a bound at
+/// least the cube root of the number: 1, a prime, the square of a prime or the product of
+/// two distinct primes, all above the bound, where `square_from` is the square of the
+/// next integer. Below that square, it is 1 or a prime. From it on, only the square of a
+/// prime has a radical other than itself, and that square is odd, so 1 modulo 8.
+#[inline]
+fn rad_of_rest(x: u64, square_from: u64) -> u64 {
+    if x < square_from || x & 7 != 1 {
+        return x;
+    }
+    // x is at most the greatest value, below 2^49 within the bounds of the sieve.
+    let root = isqrt_below_2_52(x);
+    if root * root == x { root } else { x }
+}
+
+/// The integer square root of `x < 2^52`, as [`u64::isqrt`] gives it but faster (#348):
+/// the square root in `f64` of `x`, which converts to `f64` exactly, is only a first
+/// guess, which the two loops correct to the exact root with products of integers,
+/// whatever its rounding. The guess is below `2^27`, so the products stay below `2^64`.
+#[inline]
+fn isqrt_below_2_52(x: u64) -> u64 {
+    debug_assert!(x < 1 << 52);
+    let mut root = (x as f64).sqrt() as u64;
+    while root * root > x {
+        root -= 1;
+    }
+    while (root + 1) * (root + 1) <= x {
+        root += 1;
+    }
+    root
 }
 
 /// The inverse of an odd `p` modulo `2^64`: Newton's iteration doubles the correct low
 /// bits of `x p = 1` at each step, from the three that `x = p` already has (`p^2 = 1`
 /// modulo 8), so five steps give all 64.
 #[inline]
-fn inverse_mod_2_64(p: u64) -> u64 {
+const fn inverse_mod_2_64(p: u64) -> u64 {
     let mut x = p;
-    for _ in 0..5 {
+    let mut step = 0;
+    while step < 5 {
         x = x.wrapping_mul(2u64.wrapping_sub(p.wrapping_mul(x)));
+        step += 1;
     }
     x
 }
 
-/// Writes `rad(lo + i)` to `rad[i]` for every index of `rad`, where `lo >= 1`, the last
-/// number `lo + rad.len() - 1` fits in `u64`, and `primes` holds the odd primes up to at
-/// least its square root, in increasing order, each with its inverse modulo `2^64`.
+/// Sieves the numbers `lo + i` for the indices `i` of `rad` and `rest`, which have one
+/// length, where `lo >= 1`, the last number `hi = lo + rad.len() - 1` fits in `u64`,
+/// `bound` is at least the cube root of `hi` and at most its square root, and `primes`
+/// holds the odd primes up to at least `bound`, in increasing order, each with its inverse
+/// modulo `2^64`. Writes to `rad[i]` the product of the primes up to `bound` that divide
+/// `lo + i`, and to `rest[i]` what is left of `lo + i` once they are all divided out.
 ///
 /// Every number starts as its odd part (`rest[i]`) and with radical 2 or 1. Each odd prime
-/// `p` up to the square root of the last number multiplies the radical of its multiples
-/// by `p`, and divides `rest[i]` by `p` once for each power of `p` that divides the
-/// number: a product by the inverse of `p` modulo `2^64`, exact because `p` divides
-/// `rest[i]` at that point. What is left in `rest[i]` is then 1 or a prime, the one prime
-/// factor above the square root that a number of the part can have (two would exceed the
-/// last number), and it multiplies the radical.
+/// `p` up to `bound` multiplies the radical of its multiples by `p`, and divides `rest[i]`
+/// by `p` once for each power of `p` that divides the number: a product by the inverse of
+/// `p` modulo `2^64`, exact because `p` divides `rest[i]` at that point. What is left in
+/// `rest[i]` is then 1, a prime, the square of a prime or the product of two distinct
+/// primes, all above `bound`: three would exceed `hi`. Above the square root of `hi`, it
+/// is 1 or a prime.
 ///
-/// The primes up to [`RAD_SEGMENT`] and their powers go over the part one segment at a
-/// time, each pass carrying its next multiple from segment to segment. A larger prime has
-/// at most a few multiples in a segment: it goes over the whole part at once, and divides
-/// each multiple by itself as long as the division is exact, which a product by its
-/// inverse tells: `x p^(-1) mod 2^64` times `p` stays below `2^64` exactly when `p`
-/// divides `x`.
-fn rad_part(lo: u64, rad: &mut [u64], primes: &[(u64, u64)]) {
+/// The primes up to [`RAD_SEGMENT`] and their powers go over the window one segment at a
+/// time, each pass carrying its next multiple from segment to segment. Each pass pays one
+/// division to find its first multiple: a power of a prime takes a pass of its own while
+/// the power before it is at most the length of the window over [`RAD_POWER_PASS`], and
+/// the last pass of the prime divides out the higher powers, whose multiples are too few
+/// in a window to pay for that division. A larger prime has at most a few multiples in a
+/// segment: it goes over the whole window at once, and divides each multiple by itself as
+/// long as the division is exact ([`divided_out`]).
+fn rad_part(lo: u64, rad: &mut [u64], rest: &mut [u64], primes: &[(u64, u64)], bound: u64) {
     let len = rad.len();
     let Some(last) = len.checked_sub(1) else {
         return;
     };
     let hi = lo + last as u64;
-    let primes = &primes[..primes.partition_point(|&(p, _)| p <= hi.isqrt())];
+    let primes = &primes[..primes.partition_point(|&(p, _)| p <= bound)];
     let small = primes.partition_point(|&(p, _)| p <= RAD_SEGMENT as u64);
-    let mut rest = vec![0u64; len];
     for ((r, x), n) in rad.iter_mut().zip(rest.iter_mut()).zip(lo..=hi) {
         let twos = n.trailing_zeros();
         *x = n >> twos;
         *r = if twos == 0 { 1 } else { 2 };
     }
     // The passes of the small primes: (q, p, inverse of p, first multiple of q at or after
-    // the start of the current segment, as an offset from it), for every power q = p^k up
-    // to hi.
-    let mut passes: Vec<(u64, u64, u64, u64)> = Vec::new();
+    // the start of the current segment, as an offset from it, whether the pass divides out
+    // the higher powers of p), for p and its powers q = p^k up to hi while the previous
+    // power is at most the length of the window over RAD_POWER_PASS.
+    let dense = len as u64 / RAD_POWER_PASS;
+    let mut passes: Vec<(u64, u64, u64, u64, bool)> = Vec::with_capacity(2 * small);
     for &(p, inverse) in &primes[..small] {
         let mut q = p;
         loop {
-            passes.push((q, p, inverse, (q - lo % q) % q));
-            match q.checked_mul(p) {
-                Some(next) if next <= hi => q = next,
+            let higher = q.checked_mul(p).filter(|&h| h <= hi);
+            passes.push((
+                q,
+                p,
+                inverse,
+                first_multiple(lo, q),
+                higher.is_some() && q > dense,
+            ));
+            match higher {
+                Some(h) if q <= dense => q = h,
                 _ => break,
             }
         }
@@ -611,44 +1026,75 @@ fn rad_part(lo: u64, rad: &mut [u64], primes: &[(u64, u64)]) {
         .zip(rest.chunks_mut(RAD_SEGMENT))
     {
         let end = rad.len() as u64;
-        for (q, p, inverse, next) in passes.iter_mut() {
+        for &mut (q, p, inverse, ref mut next, divide_out) in passes.iter_mut() {
+            // q is p, at most RAD_SEGMENT, or p times a power at most 2^12, so i + q stays
+            // far below 2^64.
             let mut i = *next;
-            if q == p {
-                while i < end {
-                    rad[i as usize] *= *p;
-                    rest[i as usize] = rest[i as usize].wrapping_mul(*inverse);
-                    i += *q;
+            match (q == p, divide_out) {
+                (true, false) => {
+                    while i < end {
+                        rad[i as usize] *= p;
+                        rest[i as usize] = rest[i as usize].wrapping_mul(inverse);
+                        i += q;
+                    }
                 }
-            } else {
-                while i < end {
-                    rest[i as usize] = rest[i as usize].wrapping_mul(*inverse);
-                    i = i.saturating_add(*q);
+                (false, false) => {
+                    while i < end {
+                        rest[i as usize] = rest[i as usize].wrapping_mul(inverse);
+                        i += q;
+                    }
+                }
+                (true, true) => {
+                    while i < end {
+                        let k = i as usize;
+                        rad[k] *= p;
+                        rest[k] = divided_out(rest[k].wrapping_mul(inverse), p, inverse);
+                        i += q;
+                    }
+                }
+                (false, true) => {
+                    while i < end {
+                        let k = i as usize;
+                        rest[k] = divided_out(rest[k].wrapping_mul(inverse), p, inverse);
+                        i += q;
+                    }
                 }
             }
-            // A saturated offset lies past hi, which this part never reaches.
             *next = i - end;
         }
     }
     for &(p, inverse) in &primes[small..] {
-        // p <= sqrt(hi) < 2^32 and i <= last + p, so i never wraps.
-        let mut i = (p - lo % p) % p;
+        // p <= bound <= sqrt(hi) < 2^32 and i <= last + p, so i never wraps.
+        let mut i = first_multiple(lo, p);
         while i <= last as u64 {
             let k = i as usize;
             rad[k] *= p;
-            let mut x = rest[k].wrapping_mul(inverse);
-            loop {
-                let y = x.wrapping_mul(inverse);
-                if y.overflowing_mul(p).1 {
-                    break;
-                }
-                x = y;
-            }
-            rest[k] = x;
+            rest[k] = divided_out(rest[k].wrapping_mul(inverse), p, inverse);
             i += p;
         }
     }
-    for (r, &x) in rad.iter_mut().zip(&rest) {
-        *r *= x;
+}
+
+/// The offset from `lo` of the first multiple of `q` at or after it: one division.
+#[inline]
+fn first_multiple(lo: u64, q: u64) -> u64 {
+    match lo % q {
+        0 => 0,
+        r => q - r,
+    }
+}
+
+/// What is left of `x` once every factor `p` of it is divided out, by products with the
+/// `inverse` of the odd `p` modulo `2^64`: `x p^(-1) mod 2^64` times `p` stays below
+/// `2^64` exactly when `p` divides `x`.
+#[inline]
+fn divided_out(mut x: u64, p: u64, inverse: u64) -> u64 {
+    loop {
+        let y = x.wrapping_mul(inverse);
+        if y.overflowing_mul(p).1 {
+            return x;
+        }
+        x = y;
     }
 }
 
@@ -943,12 +1389,17 @@ mod tests {
     }
 
     /// `rad_batch`, and the sieve forced on the span of `ns`, against one factorization
-    /// per value.
+    /// per value. The paths of a batch in any order also run on a batch in increasing
+    /// order.
     fn assert_sieve_matches(ns: &[u64]) {
         let expected: Vec<u64> = ns.iter().map(|&n| rad(n).unwrap()).collect();
         assert_eq!(rad_batch(ns).unwrap(), expected);
         if let (Some(&lo), Some(&hi)) = (ns.iter().min(), ns.iter().max()) {
-            assert_eq!(rad_sieve(ns, lo, hi).unwrap(), expected, "[{lo}, {hi}]");
+            let increasing = ns.is_sorted_by(|a, b| a < b);
+            for increasing in [false, increasing] {
+                let span = SieveSpan { lo, hi, increasing };
+                assert_eq!(rad_sieve(ns, span).unwrap(), expected, "{span:?}");
+            }
         }
     }
 
@@ -970,6 +1421,7 @@ mod tests {
         // From 1 across several segments, then shifted windows, one near 2^40.
         let from_one: Vec<u64> = (1..=3 * RAD_SEGMENT as u64 + 5).collect();
         assert_sieve_matches(&from_one);
+        assert_sieve_matches(&from_one.iter().rev().copied().collect::<Vec<_>>());
         for (lo, len) in [
             (2u64, 1_000u64),
             (999_999_999_989, 300),
@@ -986,17 +1438,217 @@ mod tests {
         assert_eq!(rad_sieve_span(&from_one[..RAD_SIEVE_MIN - 1]), None);
         let sparse: Vec<u64> = (1..=1_000).map(|n| n * (RAD_SIEVE_SPREAD + 1)).collect();
         assert_eq!(rad_sieve_span(&sparse), None);
+        // Past RAD_BASE_SPREAD numbers per value, the values must reach 2^16 times the
+        // spread: near 10^6, 9 numbers apart but not 16.
+        let step = RAD_BASE_SPREAD + 1;
+        let small: Vec<u64> = (1..=1_000).map(|n| n * step).collect();
+        assert_eq!(rad_sieve_span(&small), None);
+        let near: Vec<u64> = (0..1_000).map(|i| 1_000_000 + i * step).collect();
+        let long_enough = near.len() >= RAD_SIEVE_MIN;
+        assert_eq!(
+            rad_sieve_span(&near).is_some(),
+            long_enough && step <= RAD_SIEVE_SPREAD
+        );
+        let wider: Vec<u64> = (0..1_000).map(|i| 1_000_000 + i * 16).collect();
+        assert_eq!(rad_sieve_span(&wider), None);
+        let within: Vec<u64> = (0..1_000)
+            .map(|i| 1_000_000 + i * RAD_BASE_SPREAD)
+            .collect();
+        assert_eq!(
+            rad_sieve_span(&within).is_some(),
+            long_enough && RAD_BASE_SPREAD <= RAD_SIEVE_SPREAD
+        );
+        for ns in [&small, &near, &wider, &within] {
+            assert_sieve_matches(ns);
+        }
         let top: Vec<u64> = (u64::MAX - 999..=u64::MAX).collect();
         assert_eq!(rad_sieve_span(&top), None);
         assert_eq!(
             rad_batch(&top).unwrap(),
             top.iter().map(|&n| rad(n).unwrap()).collect::<Vec<_>>()
         );
+        // Values below 257^2 take the sieve only from RAD_SMALL_MIN values on; from 257^2
+        // on, the other conditions decide.
+        let below: Vec<u64> = (65_900..65_900 + RAD_SMALL_MIN as u64).collect();
+        assert!(below[RAD_SMALL_MIN - 1] < 257 * 257);
+        assert_eq!(rad_sieve_span(&below[..RAD_SMALL_MIN - 1]), None);
+        assert_eq!(
+            rad_sieve_span(&below).is_some(),
+            RAD_SMALL_MIN >= RAD_SIEVE_MIN
+        );
+        let above: Vec<u64> = (257 * 257..257 * 257 + RAD_SMALL_MIN as u64 - 1).collect();
+        let root = above[above.len() - 1].isqrt();
+        assert_eq!(
+            rad_sieve_span(&above).is_some(),
+            above.len() >= RAD_SIEVE_MIN && root / RAD_SIEVE_ROOT < above.len() as u64
+        );
+        for ns in [&below, &above] {
+            assert_sieve_matches(ns);
+        }
         // A zero fails the batch.
         let mut with_zero = from_one.clone();
         with_zero[100] = 0;
         assert_eq!(rad_sieve_span(&with_zero), None);
         assert!(rad_batch(&with_zero).is_err());
+    }
+
+    #[test]
+    fn the_inverses_of_the_trial_primes_test_divisibility() {
+        for &(p, inverse, most) in &TRIAL_ODD_PRIMES {
+            assert_eq!(p.wrapping_mul(inverse), 1, "{p}");
+            assert_eq!(most, u64::MAX / p);
+            let edges = [
+                u64::MAX,
+                u64::MAX - 1,
+                most * p,
+                most * p - 1,
+                (most * p).wrapping_add(1),
+            ];
+            for m in (1..5_000u64).chain(edges) {
+                let quotient = m.wrapping_mul(inverse);
+                assert_eq!(quotient <= most, m % p == 0, "{m} by {p}");
+                if m % p == 0 {
+                    assert_eq!(quotient, m / p, "{m} by {p}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rad_is_the_product_of_the_distinct_prime_factors() {
+        let p = 4_294_967_291u64; // largest prime below 2^32
+        let q = 65_537u64;
+        let mut ns: Vec<u64> = (1..=70_000).collect();
+        ns.extend([
+            257 * 257,
+            257 * 263,
+            q * q,
+            q * q * q,
+            p * q,
+            p * p,
+            p * 3 * 3,
+            (1 << 61) - 1,
+            u64::MAX,
+            u64::MAX - 58,
+            3_215_031_751,
+            1 << 63,
+            2 * 3 * 5 * 7 * 11 * 13 * 17 * 19 * 23 * 29 * 31 * 37 * 41 * 43 * 47,
+        ]);
+        ns.extend((0..2_000).map(|i| 1_000_000_007 + 2 * i));
+        for n in ns {
+            let expected: u64 = distinct_prime_factors(n).unwrap().into_iter().product();
+            assert_eq!(rad(n).unwrap(), expected, "rad({n})");
+        }
+        assert!(rad(0).is_err());
+    }
+
+    #[test]
+    fn the_integer_cube_root_is_exact() {
+        for b in (0u64..=1 << 12).chain(2_642_000..=2_642_245) {
+            let cube = b * b * b;
+            assert_eq!(icbrt(cube), b, "icbrt({cube})");
+            if b > 0 {
+                assert_eq!(icbrt(cube - 1), b - 1, "icbrt({cube} - 1)");
+            }
+            if let Some(next) = (b + 1).checked_pow(3) {
+                assert_eq!(icbrt(next - 1), b, "icbrt({next} - 1)");
+            }
+        }
+        assert_eq!(icbrt(u64::MAX), 2_642_245);
+    }
+
+    #[test]
+    fn the_integer_square_root_from_a_guess_is_exact() {
+        // Squares, their neighbours and the powers of 2 up to 2^52, where a square root
+        // in f64 rounds closest to the next integer.
+        for r in (0u64..=1 << 12).chain((1 << 26) - 4_096..1 << 26) {
+            for x in [r * r, (r * r).saturating_sub(1), r * r + 1, r * r + 2 * r] {
+                assert_eq!(isqrt_below_2_52(x), x.isqrt(), "isqrt({x})");
+            }
+        }
+        for bits in 0..52 {
+            let x = 1u64 << bits;
+            for x in [x - 1, x, x + 1] {
+                assert_eq!(isqrt_below_2_52(x), x.isqrt(), "isqrt({x})");
+            }
+        }
+        for x in samples(20_000).into_iter().map(|x| x >> 12) {
+            assert_eq!(isqrt_below_2_52(x), x.isqrt(), "isqrt({x})");
+        }
+    }
+
+    #[test]
+    fn the_sieve_finishes_squares_and_products_of_primes_above_the_cube_root() {
+        // For each last number hi, up to the greatest that the sieve meets (its square
+        // root at RAD_SIEVE_ROOT_MAX), the primes p < q < r just above its cube root and
+        // the greatest multiples of p^2, p q, q^2, p r, r^2 and p up to hi, with their
+        // neighbours: the sieve leaves of them a square, a product of two distinct primes
+        // or a prime.
+        for hi in [
+            999_999_999_989u64,
+            1_000_000_000_000,
+            (1 << 40) + 12_345,
+            (1 << 48) + (1 << 25),
+        ] {
+            let root = icbrt(hi);
+            let above: Vec<u64> = (root + 1..).filter(|&p| is_prime_u64(p)).take(3).collect();
+            let (p, q, r) = (above[0], above[1], above[2]);
+            let mut ns = vec![hi];
+            for c in [p * p, p * q, q * q, p * r, r * r, p] {
+                let m = hi / c * c;
+                ns.extend(
+                    [m - 2 * c, m - c, m - 1, m, m + 1]
+                        .into_iter()
+                        .filter(|&n| n <= hi),
+                );
+                // A run of consecutive numbers around m, sieved up to the cube root.
+                let run: Vec<u64> = (m - 60..=m + 60).filter(|&n| n <= hi).collect();
+                assert_sieve_matches(&run);
+                assert_sieve_matches(&run.iter().rev().copied().collect::<Vec<_>>());
+            }
+            assert_sieve_matches(&ns);
+            ns.sort_unstable();
+            assert_sieve_matches(&ns);
+        }
+    }
+
+    #[test]
+    fn sparse_and_clustered_batches_take_the_sieve() {
+        // Sequences up to RAD_SIEVE_SPREAD numbers apart, on the calling thread and on the
+        // pool, in increasing, decreasing and mixed order.
+        for (lo, len) in [
+            (1_000_000_000u64, 700u64),
+            (1_000_000_000, 5_000),
+            (1_000_000_000_000, 3_000),
+            (1 << 40, 10_000),
+        ] {
+            for step in [2, 9, 17, RAD_SIEVE_SPREAD] {
+                let ns: Vec<u64> = (0..len).map(|i| lo + i * step).collect();
+                // With the distributed thresholds, every one of them takes the sieve.
+                if step <= RAD_SIEVE_SPREAD && ns.len() >= RAD_SIEVE_MIN {
+                    assert!(rad_sieve_span(&ns).is_some(), "[{lo}; {len} by {step}]");
+                }
+                let expected: Vec<u64> = ns.iter().map(|&n| rad(n).unwrap()).collect();
+                assert_eq!(rad_batch(&ns).unwrap(), expected, "[{lo}; {len} by {step}]");
+                let reversed: Vec<u64> = ns.iter().rev().copied().collect();
+                let expected_reversed: Vec<u64> = expected.iter().rev().copied().collect();
+                assert_eq!(rad_batch(&reversed).unwrap(), expected_reversed);
+                // 7,919 is a prime that divides none of the lengths: a permutation.
+                let order: Vec<usize> = (0..len).map(|i| (i * 7_919 % len) as usize).collect();
+                let mixed: Vec<u64> = order.iter().map(|&i| ns[i]).collect();
+                let expected_mixed: Vec<u64> = order.iter().map(|&i| expected[i]).collect();
+                assert_eq!(rad_batch(&mixed).unwrap(), expected_mixed);
+            }
+        }
+        // Two clusters, with the windows between them empty.
+        let lo = 1_000_000_000u64;
+        let clusters: Vec<u64> = (lo..lo + 2_000).chain(lo + 60_000..lo + 62_000).collect();
+        // 4,000 values over 62,000 numbers: 15.5 per value.
+        if RAD_SIEVE_SPREAD >= 16 && clusters.len() >= RAD_SIEVE_MIN {
+            assert!(rad_sieve_span(&clusters).is_some());
+        }
+        assert_sieve_matches(&clusters);
+        assert_sieve_matches(&clusters.iter().rev().copied().collect::<Vec<_>>());
     }
 
     #[test]
@@ -1108,9 +1760,9 @@ mod tests {
     }
 
     /// The batch path against the oracle: moduli on both sides of `POW_SMALL_END` and of
-    /// `2^52`, where the IFMA lanes end; powers of 2 times odd parts from 1 to `2^52 - 1`,
-    /// whose Montgomery modulus may be 3; moduli up to `u64::MAX`; over batches of a few
-    /// chunks, and bases below, at and above the moduli.
+    /// `2^52`; powers of 2 times odd parts from 1 to `2^52 - 1`, whose Montgomery modulus
+    /// may be 3; moduli up to `u64::MAX`; over batches of a few chunks, and bases below, at
+    /// and above the moduli.
     #[test]
     fn batches_match_the_oracle_on_every_path() {
         let mut ns: Vec<u64> = Vec::new();

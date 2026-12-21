@@ -1,0 +1,53 @@
+{
+  "bundle_sha256": "19abedec6f642cd1728251e83b164738f4b89f6f34f99bb3f21d65ba12486390",
+  "campaign": "v4.1-B5.2-part1-papers-18-21-and-oeis",
+  "ceexp_version": "4.1.0",
+  "manifest_sha256": "4ec2b99006faf8b07bfe4d7500c12666c32c1ae4c0b738ea1e919ee17d364ed8",
+  "oeis_package": {
+    "A403095": {
+      "description": "Engel expansion of the Copeland-Erdos constant",
+      "public_status": "Approved in OEIS"
+    },
+    "A403818": {
+      "author_submission_status": "Proposed with 500-term b-file and standalone Python program",
+      "description": "Pierce expansion of the Copeland-Erdos constant",
+      "local_reproduced_sha256": "3b7dfda54c1bdd0268819f69664f3ce8b3142f1c3f5d33a8727e2ced460a72eb",
+      "local_reproduced_terms": 500,
+      "public_status": "Allocated in OEIS (public b-file pending editorial publication)"
+    },
+    "ready_drafts": [
+      "docs/oeis/pierce_champernowne.md",
+      "docs/oeis/luroth_trap_family.md"
+    ]
+  },
+  "papers_18_21": [
+    {
+      "paper": "Paper 18",
+      "returncode": 0,
+      "script": "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py",
+      "stdout_lines": 9,
+      "stdout_sha256": "74e30a3a4d3aa664b7d447f81d991637a3595abb14cd2c1c930ca78b57a466d6"
+    },
+    {
+      "paper": "Paper 19",
+      "returncode": 0,
+      "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
+      "stdout_lines": 12,
+      "stdout_sha256": "51f6a71715061b027fb41e762a571935942fbee0896f2cd06c8fd43d39c18be5"
+    },
+    {
+      "paper": "Paper 20",
+      "returncode": 0,
+      "script": "papers/integral-sphere-packings-arithmetic/verify_paper20.py",
+      "stdout_lines": 8,
+      "stdout_sha256": "f928ae5974da8344fd74056e2f9bf5e4a82aaf57898b9a7f18fb8274934b7cb4"
+    },
+    {
+      "paper": "Paper 21",
+      "returncode": 0,
+      "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
+      "stdout_lines": 10,
+      "stdout_sha256": "ff251aa1d56300a72b00632312468c0500675d01dbc710c957b10300f82ff740"
+    }
+  ]
+}

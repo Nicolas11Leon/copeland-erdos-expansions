@@ -1,11 +1,12 @@
 //! Timings for the calibration of the engine's thresholds (#309).
 //!
 //! `benchmarks/calibrate_thresholds.py` builds this example once per candidate value of a
-//! threshold, through the variables `CEEXP_TUNE_*` that `ceexp_core` reads when it is
-//! compiled (its module `tune`), and runs the builds in alternation. A run times one group
-//! of operations at the sizes it is given and prints one line of JSON per size. Each line
-//! also carries a 64-bit FNV-1a fingerprint of the results, which is not cryptographic and
-//! must be the same in every build: a threshold changes the time, never a value.
+//! threshold, through the variables `CEEXP_TUNE_*` that `ceexp-bigint` and `ceexp_core`
+//! read when they are compiled (the module `tune` of `ceexp-bigint`), and runs the builds
+//! in alternation. A run times one group of operations at the sizes it is given and prints
+//! one line of JSON per size. Each line also carries a 64-bit FNV-1a fingerprint of the
+//! results, which is not cryptographic and must be the same in every build: a threshold
+//! changes the time, never a value.
 //!
 //! ```text
 //! cargo run --release -p ceexp_core --example calibrate -- mul 16,24,32,48
@@ -15,9 +16,10 @@
 //! The groups, with their sizes in limbs unless noted: `mul`, the product of two operands
 //! of the size; `sqr`, a square; `div`, a numerator of twice the size by a divisor of the
 //! size, with its remainder; `bdiv`, the exact division of a product of two operands of the
-//! size by one of them; `gcd`, two operands of the size; `rad`, the radicals of that many
-//! consecutive values from [`RAD_FROM`]; and `rad_spread`, the radicals of [`SPREAD_LEN`]
-//! values from [`SPREAD_FROM`], the size apart. The operands of a size come from the same
+//! size by one of them; `gcd`, two operands of the size; `cf`, the continued fraction shared
+//! by `[x/d, (x + 1)/d]` for `x` and `d` of the size (`certify_rec_cf`); `rad`, the radicals
+//! of that many consecutive values from [`RAD_FROM`]; and `rad_spread`, the radicals of
+//! [`SPREAD_LEN`] values from [`SPREAD_FROM`], the size apart. The operands of a size come from the same
 //! seed in every build. A point is the fastest of [`ROUNDS`] batches, each repeating the
 //! operation for at least [`BATCH`] seconds.
 
@@ -25,7 +27,7 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use ceexp_core::bigint::Int;
-use ceexp_core::operators;
+use ceexp_core::{expansions, operators};
 
 /// Minimum duration of one batch, in seconds.
 const BATCH: f64 = 0.02;
@@ -166,6 +168,17 @@ fn point(group: &str, size: usize) -> Option<(f64, u64)> {
             fingerprint.int(&a.gcd(&b));
             time(|| a.gcd(black_box(&b)))
         }
+        "cf" => {
+            let (lo, den) = (rng.int(size), rng.int(size));
+            let hi = &lo + &Int::ONE;
+            let terms = expansions::certify_rec_cf(&lo, &den, &hi, &den, None, None)
+                .expect("a continued fraction");
+            fingerprint.word(terms.len() as u64);
+            for term in &terms {
+                fingerprint.int(term);
+            }
+            time(|| expansions::certify_rec_cf(black_box(&lo), &den, &hi, &den, None, None))
+        }
         "rad" => {
             let ns: Vec<u64> = (RAD_FROM..).take(size).collect();
             for r in operators::rad_batch(&ns).expect("the radicals") {
@@ -189,6 +202,8 @@ fn point(group: &str, size: usize) -> Option<(f64, u64)> {
 }
 
 fn main() {
+    // The integer engine runs on the thread pool of ceexp_core, as in the bindings.
+    ceexp_core::threads::lend_to_engine();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [group, sizes] = &args[..] else {
         eprintln!("usage: calibrate GROUP SIZE[,SIZE...]");
@@ -204,7 +219,7 @@ fn main() {
             std::process::exit(2);
         }
         let Some((seconds, fingerprint)) = point(group, size) else {
-            eprintln!("no group {group}: mul, sqr, div, bdiv, gcd, rad or rad_spread");
+            eprintln!("no group {group}: mul, sqr, div, bdiv, gcd, cf, rad or rad_spread");
             std::process::exit(2);
         };
         println!(
