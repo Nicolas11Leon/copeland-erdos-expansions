@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 12
+# Native Kernels Contract (`ceexp-core`), Version 13
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -1200,6 +1200,53 @@ SHA-256 itself stays on `hashlib` (ADR-0012, decision 11): only the text moves t
 
   Without this, every term past `i64` would cost an exception, as in the Engel and Pierce expansions, where nearly every term is past `i64`, and so would every term past `2**1024` on the float value.
 - **Fallback.** A `bool`, or a subclass of `int`, can have a `str` that differs from that of its value; a term past `2**32` bits is past the engine's limit. Either makes the call return `None`, and `ceexp` then joins the terms in Python. It does the same when the call raises, as with every kernel that it reaches through `_backend.call_native`.
+
+## Contract Version 13
+
+Version 13 (4.1, #356, B3.1 part 2) adds the codecs of the body of a `.ceexp` v3 container ([ADR-0014](../adrs/0014-contenedor-binario-entropico-ceexp-v3.md)): the bridge to `ceexp_core::codec`, which writes and reads the bytes of the pure-Python codecs of `ceexp.certificate` bit for bit.
+
+| Native functions (positional only) | Python twins | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `encode_ceexp_terms(terms, codec)` | `certificate._encode_ceexp_terms` | `terms` a tuple or list; `codec` one of `CEEXP_CODECS`: `elias_gamma_luroth`, `elias_gamma_cf` or `varlen_zigzag` | `bytes`: the body; `None` when a term is not exactly an `int` |
+| `decode_ceexp_terms(body, count, codec)` | `certificate._decode_ceexp_terms` | `body` a `bytes`; `count >= 0`; `codec` as above | `list[int]`: the `count` terms of the body |
+
+### Dispatch
+
+- **Callers.** `to_ceexp` encodes the body with `encode_ceexp_terms`, or each block of a checkpointed container. `from_ceexp`, `CeexpReader.verify_block` and `verify_ceexp_block` decode with `decode_ceexp_terms`. They hand over the body, or the block, as a `memoryview` of the container, which `_decode_ceexp_terms` copies into `bytes` before the call, as the Python decoder of the Elias-gamma codecs does.
+- **No threshold.** The bridge was faster on every body measured, down to 13 terms (Speed, below), so every body goes to it.
+- **Python decides the errors.** The bridge refuses with `ValueError`:
+  - an unknown codec;
+  - a term outside the domain of its codec: a Lüroth term below 2, or a continued-fraction term after the first below 1;
+  - a body that does not hold exactly `count` terms in canonical form: one cut short, with a padding bit set or a byte left over, or with a non-canonical length or payload of `varlen_zigzag`.
+
+  It refuses a term past `MAX_BITS` with `MemoryError`, and a negative `count` with `OverflowError`. `ceexp` then runs its Python codec, which raises its own exception and message; `CeexpReader` reports them in `BlockVerification.detail`, as before.
+- **Not exactly an `int`.** A `bool` or a subclass of `int` makes `encode_ceexp_terms` return `None`, and `ceexp` encodes the terms in Python, where a subclass can redefine the comparisons and methods that the codec calls. Other sequences than a tuple or a list (a `range`, a subclass of `list`) never reach the bridge.
+
+### Memory and the GIL
+
+- **Encoder.** `encode_ceexp_terms` reads one term at a time and writes it at once (`codec::TermEncoder`), so it keeps no `Vec<Int>` of the terms. It reads them with the GIL held, as `terms_ascii` does: a term inside `i64` by one conversion; after a larger term, the next one by its bit length first, so that runs of large terms (Engel, Pierce) cost no failed conversion, which raises a Python exception.
+- **Decoder.** `decode_ceexp_terms` decodes 65,536 terms at a time with the GIL released (`codec::TermDecoder`), then appends them to its list with the GIL held. It keeps at most 2 MiB of `Int` (32 bytes each), whatever the length of the body. The body is a `bytes` object, which no other thread can change while the GIL is released.
+- **Peak memory.** At 10,000,000 continued-fraction terms, `encode_ceexp_terms` raises the peak resident set by 2.7 MiB, the body, against 76 MiB for the Python codec, which lists the values first. Decoding is dominated on both sides by the list of the terms: 91 MiB through the bridge, 95 MiB in Python.
+
+### Tests
+
+- `tests/test_native_kernels.py` compares the bytes and the terms of the bridge with those of the Python codecs on the three codecs: empty bodies, terms on both sides of the `i64` limit and of the 15- and 16-byte lengths of `varlen_zigzag`, a term past `10**5000`, bodies longer than one run of the decoder, tuples and lists, `bytes` and `memoryview` bodies. It checks the exception and the message of each refused term and malformed body against the Python codec, the terms that make the encoder return `None`, and a Hypothesis property of both directions.
+- `tests/test_differential_fuzz.py` runs `_encode_ceexp_terms` and `_decode_ceexp_terms` under `force_backend("rust")` and under `force_stdlib()`, and with `gmpy2` where it is installed: drawn terms of every size, with the values each codec refuses and `bool`; bodies with a bit flipped, bytes cut or a term count off by one; and arbitrary bytes. Both paths must return the same value or raise the same exception with the same message.
+- `tests/test_native_dispatch.py` checks that `to_ceexp`, `from_ceexp` and `CeexpReader.verify_block` call the codecs once per body or block on the three codecs, that a refused call falls back to the Python codec with the same result, and that malformed bodies raise the errors of the Python codec.
+- `tests/test_verify_ceexp.py` runs in the `rust` job of CI as in the others, so `scripts/verify_ceexp.py`, which implements ADR-0014 with the standard library alone and never imports `ceexp`, reads and checks the containers that the bridge writes, and `ceexp` reads with the bridge the containers that the verifier accepts.
+- `streaming_matches_one_shot_in_every_run_length` in `codec.rs` decodes with `TermDecoder` in runs of 1, 2, 3, 7 and more terms than the body holds, and checks the refusals of `TermEncoder`, of `TermDecoder::new` and of `TermDecoder::finish`.
+
+### Speed
+
+`benchmarks/bench_ceexp_codec.py`, on the i5-10300H with Python 3.12.3, protocol A5.2 ([report](../../benchmarks/results/ceexp_codec_x86_64.md)). The codecs alone, at 10,000 to 1,000,000 digits of the Copeland–Erdős constant and at 10,000,000 continued-fraction terms, against the Python codecs:
+
+| Codec | Expansions | Encoding | Decoding |
+| :--- | :--- | ---: | ---: |
+| `elias_gamma_cf` | continued fraction | 5.0–5.6× | 6.8–6.9× |
+| `elias_gamma_luroth` | Lüroth | 3.8–4.0× | 5.4–5.5× |
+| `varlen_zigzag` | Engel, Pierce, greedy Egyptian | 1.02–1.34× | 1.09–1.67× |
+
+The terms of `varlen_zigzag` bodies are few and mostly past `i64`: both sides spend their time on the bytes of those terms. At 10,000,000 continued-fraction terms, against the Rust backend of version 12 (the codecs in Python, the other kernels native): `to_ceexp` takes 0.91 s instead of 2.48 s, `from_ceexp` 1.98 s instead of 3.93 s, and `CeexpReader.verify_block` 5.9 ms instead of 23.5 ms on a block of 100,000 terms (median).
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 

@@ -15,7 +15,7 @@ __all__ = [
     "detect_patterns",
 ]
 
-# The Rust kernels of ceexp-core (contract version 12) compute the radicals of the ints
+# The Rust kernels of ceexp-core (contract version 13) compute the radicals of the ints
 # in [1, 2**64 - 1] of a list, tuple or range, up to _RADICAL_WINDOW elements per call,
 # and skip the ints below 1; long windows run on the thread pool. A window stops before
 # any other element, which the Python loop takes, so a list changed by the Python code

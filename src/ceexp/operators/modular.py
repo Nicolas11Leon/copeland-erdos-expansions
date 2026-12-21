@@ -27,7 +27,7 @@ __all__ = [
     "normalized_residue_fraction",
 ]
 
-# The Rust kernels of ceexp-core (contract version 12) compute base**n % n for n up to
+# The Rust kernels of ceexp-core (contract version 13) compute base**n % n for n up to
 # 2**64 - 1, with a 64-bit product below 2**32 and a 128-bit one above. Under
 # POW_NATIVE_MIN, pow() takes less time than the call (contract version 9, Speed).
 POW_NATIVE_MIN = 1 << 12
