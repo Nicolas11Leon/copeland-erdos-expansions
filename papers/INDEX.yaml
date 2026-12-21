@@ -1,4 +1,4 @@
-# Canonical index of all 22 companion manuscripts (P1–P22) for `ceexp`.
+# Canonical index of all 23 companion manuscripts (P1–P23) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -198,3 +198,12 @@ papers:
     verifier: papers/prime-purity-windows-base-b-irreducibles/verify_paper22.py
     readme: papers/prime-purity-windows-base-b-irreducibles/README.md
     status: published-preprint
+
+  - id: P23
+    bibkey: LP26w
+    title: "Graded Base-b Irreducibles Across the Unit Mirror: Mersenne-Prime Frontiers, Dual Prime-Purity Invariants, Sharp Upper Walls, Asymmetric r-Ary Shattering, and Prime-Zeta Transfer"
+    dir: papers/graded-base-b-irreducibles-unit-mirror
+    tex: papers/graded-base-b-irreducibles-unit-mirror/graded-base-b-irreducibles-unit-mirror.tex
+    verifier: papers/graded-base-b-irreducibles-unit-mirror/verify_paper23.py
+    readme: papers/graded-base-b-irreducibles-unit-mirror/README.md
+    status: preprint

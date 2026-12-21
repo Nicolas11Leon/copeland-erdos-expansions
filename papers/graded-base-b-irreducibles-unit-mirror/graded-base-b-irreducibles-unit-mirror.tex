@@ -1,0 +1,786 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+  pdftitle={Graded Base-b Irreducibles Across the Unit Mirror: Mersenne-Prime Frontiers, Dual Prime-Purity Invariants, Sharp Upper Walls, Asymmetric r-Ary Shattering, and Prime-Zeta Transfer},
+  pdfauthor={Nicol\'as Le\'on Parra}
+}
+
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\nxt}{\operatorname{next}}
+\newcommand{\prv}{\operatorname{prev}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Graded Base-$b$ Irreducibles Across the Unit Mirror:\\
+Mersenne-Prime Frontiers, Dual Prime-Purity Invariants,\\
+Sharp Upper Walls, Asymmetric $r$-Ary Shattering, and Prime-Zeta Transfer}
+\author{Nicol\'as Le\'on Parra\\
+\small ORCID: \href{https://orcid.org/0009-0004-0498-426X}{0009-0004-0498-426X}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $b \ge 2$ be an integer base, write $p_1 := p_{\min}(b)$ for its smallest prime factor, and grade the positive localized rationals $x \in \Z[1/b]_{>0} \setminus \{1\}$ by exact positional degree $k = \deg_b(x) \ge 0$ (so $m = x b^k \in \N$ with $b \nmid m$ whenever $k \ge 1$). Extending the sub-unit bounded-precision irreducibles $D_k^{(b)} \subset (0, 1)$ classified in~\cite{LP26v} across the multiplicative unit $x = 1$, we define the unified graded family $\mathcal{N}^{(b)} = \bigsqcup_{k \ge 0} \mathcal{N}_k^{(b)}$ by forbidding any level-$k$ factorization $x = y z$ with both factors strictly between $1$ and $x$. At degree $k = 0$ this recovers the rational primes $\mathcal{N}_0^{(b)} = \PP$; at degree $k \ge 1$ below $1$ it recovers $D_k^{(b)} \setminus b\Z$; and above $1$ it yields the super-unit mirror branch $M_k^{(b)} := \{m > b^k : b \nmid m,\; \nexists\, b^k < a, c < m \text{ with } a c = m b^k\}$ together with its coprime projection $M_k^{(b),\times}$. We establish seven unconditional structural theorems across all bases $b \ge 2$:
+(1)~pointwise $b$-smooth predecessor characterization of $M_k^{(b),\times}$ and unconditional survival of every prime $p > b^k$;
+(2)~a sharp universal upper composite wall $W_k(b) := \max\bigl(p_1, \max_{u < v \text{ consec.\ in } S_k(b),\, u \ge 2} v/u\bigr)$ requiring \emph{no} coprimality hypothesis, which locks onto $W_k(b) = p_1$ for every prime power ($k \ge 1$) and whenever $k v_{p_1}(b) \ge \lfloor \log_{p_1}(p_{\max}(b)) \rfloor$ (an exact equivalence for $\omega(b) = 2$, attained sharply by $m = p_2^{k v_{p_2}(b) + 1}$ below the onset);
+(3)~for prime powers $b = p^e$ ($\omega(b) = 1$, $K = e k \ge 3$), square-root upper prime-purity windows whose base-$2$ boundary characterizes Mersenne primes exactly ($2^{k+1} - 1 \in M_k^{(2),\times} \iff 2^{k+1} - 1$ is a Mersenne prime, and for odd $k = 2r - 1 \ge 3$, $M_{\max}(2, 2r - 1) = (2^r - 1)^2 \iff 2^r - 1$ is a Mersenne prime), dualizing the Fermat-prime frontiers of~\cite{LP26v};
+(4)~for composite bases ($\omega(b) \ge 2$), macroscopic phase transition to the dual rational invariant $\Theta^*(b) := \max_{p \nmid b} p / \prv_{S_\infty(b)}(p) \in (1, p_1)$, exact finite-$k$ locking $k_0^*(b)$ creating an infinite $100\%$ prime-purity ray $(\Theta^*(b) b^k, \infty)$ inside $M_k^{(b),\times}$ (with exact $k_0^*(10) = 6 = k_0(10)$ and $\Theta^*(10) = 3/2$ proved by hand), an unconditional $p_1$-scaling-window certificate on $[L, p_1 L]$ certifying both $(\theta^*(b), \Theta^*(b))$ across $23$ bases through $P_7\# = 510{,}510$ (exposing genuine mirror asymmetry $\theta^*(b)\Theta^*(b) \neq 1$), and elementary primorial mirror exhaustion $\Theta^*(P_m\#) < (p_m + 1)/(p_m - 1) \to 1^+$;
+(5)~for $r$-ary super-unit irreducibles $M_k^{(b, r)}$, unconditional binary-to-ternary nesting $M_k^{(b, 2)} \subseteq M_k^{(b, 3)}$ for all $\omega(b) \le 2$ and sharp but asymmetrically delayed $\omega(b) = 3$ shattering ($3$ of $22$ squarefree $\omega(b) = 3$ bases $\le 231$ shatter at $k = 1$, while $b = 30$ delays shattering to $k = 3$ with $86$ witnesses in $(27{,}000, 36{,}000]$);
+(6)~universal finite extinction of every fixed $x > 1$ in every composite base ($\omega(b) \ge 2$), with prime-numerator lifetimes governed directly by convergents of $\log_{p_1}(p_2)$; and
+(7)~exact Prime-Zeta decomposition $\zeta_{M_k^{(b)}}(s) = b^{ks} P(s) + C_{b,k}(s) - b^{ks}\sum_{p \le b^k} p^{-s}$ transferring every nontrivial Riemann zero $\rho/n$ and the natural boundary $\operatorname{Re}(s) = 0$ directly onto $\zeta_{M_k^{(b)}}(s)$, corroborated empirically {[emp]} on a $10^6$-scale $30$-zero Hann-windowed spectrometer and across companion-paper invariants.
+\end{abstract}
+
+\noindent\textbf{Keywords:} graded base-$b$ irreducibles; $b$-smooth numbers; Mersenne primes; dual prime-purity windows; primorial exhaustion; $r$-ary shattering; Diophantine lifetimes; prime zeta function.
+
+\noindent\textbf{2020 Mathematics Subject Classification:} 11A51, 11A63, 11B83, 11J70, 11M06, 11N25.
+
+% ===========================================================================
+\section{Introduction, Unified Graded Family, and Pointwise Characterization}\label{sec:intro}
+% ===========================================================================
+
+In~\cite{LP26p,LP26r,LP26v}, bounded-precision multiplicative irreducibles were studied inside the open unit interval $(0, 1)$: for a base $b \ge 2$ and precision $k \ge 1$, a numerator $m \in \{1, \dots, b^k - 1\}$ belongs to $D_k^{(b)}$ if $m b^{-k}$ cannot be written as $(a b^{-k})(c b^{-k})$ with $1 \le a, c < b^k$ (equivalently, $m b^k$ has no positive divisor strictly inside $(m, b^k)$, connecting directly to the Erd\H{o}s--Tenenbaum--Ford divisor-in-an-interval framework~\cite{Fo08,Te15}). Paper~\cite{LP26v} completed the global classification of $D_k^{(b),\times} := \{m \in D_k^{(b)} : \gcd(m, b) = 1\}$ across all bases $b \ge 2$: prime-power bases ($\omega(b) = 1$) exhibit square-root prime-purity windows whose base-$2$ frontier characterizes Fermat primes, whereas composite bases ($\omega(b) \ge 2$) undergo a macroscopic phase transition to a rational threshold $\theta^*(b) \in (1/p_1, 1)$ that approaches $1^-$ along primorials.
+
+The multiplicative unit $x = 1$ reverses the inequalities between a positive real number and its proper factors: below $1$, every factor of $x = y z$ with $y, z \in (0, 1)$ satisfies $x < y, z < 1$; above $1$, every factor of $x = y z$ with $y, z > 1$ satisfies $1 < y, z < x$. Unifying both regimes with the ordinary rational primes $\PP$ at degree $k = 0$ yields a single graded arithmetic structure across all of $\Z[1/b]_{>0} \setminus \{1\}$.
+
+\begin{definition}[Positional Degree, Unified Graded Family $\mathcal{N}^{(b)}$, and Super-Unit Mirror $M_k^{(b)}$]\label{def:graded}
+Fix an integer base $b \ge 2$, write $b = \prod_{i=1}^s p_i^{e_i}$ with primes $p_1 < p_2 < \dots < p_s$ ($s = \omega(b)$) and $e_i \ge 1$, and denote $S_k(b) := \{u \in \N : u \mid b^k\}$ and $S_\infty(b) := \{u \in \N : \rad(u) \mid b\}$. For any $S \subseteq \N$ and $t \in \N$, define
+\[
+  \nxt_S(t) := \min\{u \in S : u > t\}, \qquad
+  \prv_S(t) := \max\{u \in S : u < t\}
+\]
+whenever the respective set is nonempty.
+\begin{enumerate}
+  \item For each $x \in \Z[1/b]_{>0} \setminus \{1\}$, its \emph{exact base-$b$ positional degree} is
+  \[
+    \deg_b(x) := \min\bigl\{k \in \Z_{\ge 0} : x b^k \in \N\bigr\}.
+  \]
+  Thus $k = \deg_b(x) = 0$ iff $x \in \N_{\ge 2}$, and $k \ge 1$ iff $m := x b^k \in \N$ satisfies $b \nmid m$.
+  \item A rational $x \in \Z[1/b]_{>0} \setminus \{1\}$ of exact degree $k = \deg_b(x)$ belongs to the \emph{degree-$k$ graded base-$b$ irreducibles} $\mathcal{N}_k^{(b)}$ if there do \emph{not} exist $y, z \in b^{-k}\N$ lying strictly between $1$ and $x$ such that $y z = x$. The \emph{unified graded family} is the disjoint union
+  \[
+    \mathcal{N}^{(b)} := \bigsqcup_{k \ge 0} \mathcal{N}_k^{(b)} \;\subset\; \Z[1/b]_{>0} \setminus \{1\}.
+  \]
+  \item For $k \ge 1$, define the \emph{super-unit level-$k$ irreducibles} and their coprime projection by
+  \begin{align*}
+    M_k^{(b)} &:= \bigl\{m > b^k : b \nmid m \text{ and } \nexists\, a, c \in \N \text{ with } b^k < a, c < m,\; a c = m b^k\bigr\}, \\
+    M_k^{(b),\times} &:= \bigl\{m \in M_k^{(b)} : \gcd(m, b) = 1\bigr\},
+  \end{align*}
+  and define the \emph{largest coprime composite survivor}
+  \[
+    M_{\max}(b, k) := \max\bigl(\{m \in M_k^{(b),\times} : m \text{ is composite}\} \cup \{b^k\}\bigr).
+  \]
+  (Theorem~\ref{thm:upper-wall} shows that this set of composites is always finite, so $M_{\max}(b, k)$ is well defined.)
+  \item For any arity $r \ge 2$, define the \emph{$r$-ary super-unit irreducibles}
+  \[
+    M_k^{(b, r)} := \bigl\{m > b^k : b \nmid m \text{ and } \nexists\, b^k < a_1, \dots, a_r < m \text{ with } a_1 \cdots a_r = m b^{(r-1)k}\bigr\},
+  \]
+  so that $M_k^{(b, 2)} = M_k^{(b)}$.
+\end{enumerate}
+\end{definition}
+
+Note why the exact-degree constraint $b \nmid m$ is essential at $k \ge 1$: if $b = p$ is prime and $m = p \cdot p^k$, then $m p^k = p^{2k+1}$ has no divisor strictly between $p^k$ and $p^{k+1}$, yet $m / p^k = p$ already lies in $\mathcal{N}_0^{(p)} = \PP$. Theorem~\ref{thm:extinction} below proves a far deeper reason for grading by exact degree: for every composite base ($\omega(b) \ge 2$), every fixed $x > 1$ eventually becomes reducible once embedded at sufficiently high precision $k$.
+
+\begin{theorem}[Unified Divisor-Interval Criterion and Pointwise Predecessor Law]\label{thm:unified-char}
+Fix any integer base $b \ge 2$.
+\begin{enumerate}
+  \item \textbf{Degree-$0$ unification:} $\mathcal{N}_0^{(b)} = \PP$, the exact set of rational primes.
+  \item \textbf{Uniform divisor-interval criterion across $1$:} For every $k \ge 1$ and every $x = m b^{-k} \in \Z[1/b]_{>0} \setminus \{1\}$ with $\deg_b(x) = k$ ($b \nmid m$):
+  \[
+    x \in \mathcal{N}_k^{(b)}
+    \quad\Longleftrightarrow\quad
+    m b^k \text{ has no positive divisor strictly between } m \text{ and } b^k.
+  \]
+  Consequently, $\mathcal{N}_k^{(b)} \cap (0, 1) = \{m b^{-k} : m \in D_k^{(b)},\; b \nmid m\}$ and $\mathcal{N}_k^{(b)} \cap (1, \infty) = \{m b^{-k} : m \in M_k^{(b)}\}$.
+  \item \textbf{Unconditional prime survival above $1$:} Every rational prime $p > b^k$ belongs to $M_k^{(b),\times}$.
+  \item \textbf{Pointwise $b$-smooth predecessor criterion for $M_k^{(b),\times}$:} For every $k \ge 1$ and every integer $m > b^k$ with $\gcd(m, b) = 1$,
+  \begin{align*}
+    m \in M_k^{(b),\times}
+    \quad\Longleftrightarrow\quad
+    &\text{for every proper divisor } d \mid m \;(1 < d < m),\\
+    &\frac{m}{d} \le b^k \;\;\text{and}\;\; \prv_{S_k(b)}\!\left(\frac{m}{d}\right) \cdot d \;\le\; b^k.
+  \end{align*}
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) For $x = m \in \N_{\ge 2}$ ($k = 0$), $y, z \in \N$ satisfy $1 < y, z < m$ and $y z = m$ iff $m$ is composite.
+
+(2) Setting $y = a b^{-k}$ and $z = c b^{-k}$ ($a, c \in \N$), the equation $y z = x$ is $a c = m b^k$. If $x < 1$ ($m < b^k$), then $x < y, z < 1 \iff m < a, c < b^k$; if $x > 1$ ($m > b^k$), then $1 < y, z < x \iff b^k < a, c < m$. In either direction, if a divisor $a \mid m b^k$ lies strictly between $m$ and $b^k$, then its complementary divisor $c := m b^k / a$ also lies strictly between $m$ and $b^k$ (since $a c = m b^k$).
+
+(3) If $p > b^k$ is prime, then $\gcd(p, b) = 1$, so every positive divisor $a \mid p b^k$ is either $u \in S_k(b)$ (hence $a \le b^k$) or $p u$ (hence $a \ge p$). Thus no divisor lies strictly in $(b^k, p)$, so $p \in M_k^{(b),\times}$.
+
+(4) Suppose $m > b^k$ with $\gcd(m, b) = 1$. By~(2), $m \notin M_k^{(b),\times}$ iff there exists $a \mid m b^k$ with $b^k < a < m$. Since $\gcd(m, b) = 1$, every divisor $a \mid m b^k$ factors uniquely as $a = d u$ with $d \mid m$ and $u \in S_k(b)$. Neither $d = 1$ (giving $a = u \le b^k$) nor $d = m$ (giving $a = m u \ge m$) can satisfy $b^k < a < m$; hence $d$ must be a proper divisor of $m$ ($1 < d < m$). Putting $t := m / d$ (so $t \ge 2$ and $\gcd(t, b) = 1$), the double inequality $b^k < d u < m$ is equivalent to
+\[
+  \frac{b^k}{d} \;<\; u \;<\; t.
+\]
+If $t > b^k$, then $u := b^k \in S_k(b)$ automatically satisfies $b^k / d < b^k < t$ (equivalently $a = t$ lies in $(b^k, m)$), killing $m$. If $t \le b^k$ (hence $t < b^k$ since $\gcd(t, b) = 1$), an element $u \in S_k(b)$ satisfies $b^k / d < u < t$ if and only if the largest element of $S_k(b)$ strictly below $t$ satisfies $\prv_{S_k(b)}(t) > b^k / d$, i.e.\ $\prv_{S_k(b)}(t) \cdot d > b^k$. Taking contrapositives completes the proof.
+\end{proof}
+
+% ===========================================================================
+\section{Universal Sharp Upper Wall \texorpdfstring{$W_k(b)$}{Wk(b)} and Exact \texorpdfstring{$> p_1$}{> p1} Prime-Purity}\label{sec:wall}
+% ===========================================================================
+
+Below $1$, Paper~\cite{LP26r} proved the universal lower barrier $m \ge \lceil b^k / p_1 \rceil$ for all $m \in D_k^{(b)}$ (without coprimality). Across the unit mirror, the exact dual phenomenon is far stronger: above a finite rational ceiling $W_k(b)$, \emph{every} composite numerator---whether coprime to $b$ or not---is extinguished from $M_k^{(b)}$, leaving an infinite ray consisting exclusively of rational primes.
+
+\begin{theorem}[Sharp Universal Upper Wall $W_k(b)$]\label{thm:upper-wall}
+Fix any integer base $b = \prod_{i=1}^s p_i^{e_i} \ge 2$ ($p_1 < \dots < p_s$) and any precision level $k \ge 1$. Define
+\begin{equation}\label{eq:wall-def}
+  W_k(b) \;:=\; \max\Biggl(p_1,\; \max_{\substack{u < v \text{ consec.\ in } S_k(b) \\ u \ge 2}} \frac{v}{u}\Biggr).
+\end{equation}
+\begin{enumerate}
+  \item \textbf{Unconditional prime-purity above $W_k(b)$ (no coprimality needed):} For every integer $m > W_k(b)\, b^k$ with $b \nmid m$,
+  \[
+    m \in M_k^{(b)} \quad\Longleftrightarrow\quad m \text{ is a rational prime.}
+  \]
+  \item \textbf{Locking onto $p_1$:} We have $W_k(b) = p_1$ for every prime power ($\omega(b) = 1$, all $k \ge 1$) and for every composite base whenever
+  \begin{equation}\label{eq:wall-onset}
+    k e_1 \;\ge\; \bigl\lfloor \log_{p_1}\bigl(p_{\max}(b)\bigr) \bigr\rfloor.
+  \end{equation}
+  In particular, for every such $(b, k)$, the infinite open ray $(p_1 b^k, \infty)$ inside $M_k^{(b)}$ consists $100\%$ of rational primes with zero composite exceptions.
+  \item \textbf{Exact sharpness for two-prime bases ($\omega(b) = 2$):} When $b = p_1^{e_1} p_2^{e_2}$, $M_k^{(b)}$ is $100\%$ prime-pure on $(p_1 b^k, \infty)$ if and only if $k e_1 \ge \lfloor \log_{p_1}(p_2) \rfloor$. Whenever $k e_1 < \lfloor \log_{p_1}(p_2) \rfloor$, we have $W_k(b) = p_2 / p_1^{k e_1} > p_1$, and this ceiling is attained with exact equality by the composite survivor
+  \[
+    m_* \;:=\; p_2^{k e_2 + 1} \;\in\; M_k^{(b)}, \qquad \frac{m_*}{b^k} \;=\; \frac{p_2}{p_1^{k e_1}} \;=\; W_k(b).
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Every prime $m > W_k(b) b^k \ge b^k$ lies in $M_k^{(b)}$ by Theorem~\ref{thm:unified-char}(3). Conversely, let $m > W_k(b) b^k$ be composite with $b \nmid m$. We exhibit a divisor $a \mid m b^k$ strictly inside $(b^k, m)$, which kills $m$ by Theorem~\ref{thm:unified-char}(2).
+
+\emph{Case A: $\gcd(m, b) > 1$.} Let $p \mid \gcd(m, b)$ be prime.
+\begin{itemize}
+  \item If $p = p_1$, then $a := m / p_1 \in \N$ divides $m$ (hence $m b^k$) and satisfies $a < m$ and $a = m / p_1 > W_k(b) b^k / p_1 \ge b^k$.
+  \item If $p = p_\ell > p_1$, then both $p_1$ and $p_\ell$ lie in $S_k(b)$ (since $k \ge 1$). Hence $u := \prv_{S_k(b)}(p_\ell)$ satisfies $2 \le p_1 \le u < p_\ell$, and $(u, p_\ell)$ is a consecutive pair in $S_k(b)$. By~\eqref{eq:wall-def}, $1 < p_\ell / u \le W_k(b)$. Since $u \mid b^k$ and $p_\ell \mid m$, the integer $a := p_\ell (b^k / u)$ divides $m b^k$ (with complementary integer factor $c := u (m / p_\ell)$) and satisfies
+  \[
+    b^k \;<\; \frac{p_\ell}{u}\, b^k = a \;\le\; W_k(b)\, b^k \;<\; m.
+  \]
+\end{itemize}
+
+\emph{Case B: $\gcd(m, b) = 1$.} Let $d := p_{\min}(m) \ge 2$ be the smallest prime factor of $m$, and put $t := m / d$. Since $m$ is composite, $1 < d \le \sqrt{m} \le t < m$. If $t > b^k$, then $a := t$ lies in $(b^k, m)$ and divides $m b^k$. Otherwise $t \le b^k$ (strictly $t < b^k$ as $\gcd(t, b) = 1$). Because $m > W_k(b) b^k \ge p_1 b^k \ge p_1^2$, we have $t \ge \sqrt{m} > p_1$, so $u := \prv_{S_k(b)}(t)$ satisfies $u \ge p_1 \ge 2$. Letting $v := \nxt_{S_k(b)}(u) \in S_k(b)$ (which exists since $t < b^k \in S_k(b)$), we have $u < t < v$ and $v / u \le W_k(b)$ by~\eqref{eq:wall-def}. Hence $u > t / W_k(b)$, so $a := d u \mid m b^k$ satisfies
+\[
+  b^k \;<\; \frac{m}{W_k(b)} = d \cdot \frac{t}{W_k(b)} \;<\; d u = a \;<\; d t = m.
+\]
+Thus $m \notin M_k^{(b)}$ in every case.
+
+(2) For $\omega(b) = 1$ ($b = p_1^{e_1}$), every consecutive ratio in $S_k(b) = \{1, p_1, \dots, p_1^{k e_1}\}$ equals $p_1$, so $W_k(b) = p_1$ for all $k \ge 1$. For $\omega(b) \ge 2$, write $E_i := k e_i$ and $r_i := \lfloor \log_{p_1}(p_i) \rfloor$ ($2 \le i \le s$), so $1 < p_i / p_1^{r_i} < p_1$. Assume~\eqref{eq:wall-onset}, i.e.\ $E_1 \ge r_i$ for all $i \ge 2$. Let $u < v$ be any consecutive pair in $S_k(b)$. If $v_{p_1}(u) < E_1$, then $p_1 u \in S_k(b)$ gives $v \le p_1 u$, hence $v / u \le p_1$. If $v_{p_1}(u) = E_1$, then since $u < b^k$ there exists $i \ge 2$ with $v_{p_i}(u) < E_i$; because $E_1 \ge r_i$, the integer $u' := u \cdot p_i / p_1^{r_i}$ belongs to $S_k(b)$ and satisfies $u < u' < p_1 u$, whence $v \le u' < p_1 u$. Therefore $v / u \le p_1$ for every consecutive pair in $S_k(b)$, proving $W_k(b) = p_1$.
+
+(3) Suppose $b = p_1^{e_1} p_2^{e_2}$ and $E_1 = k e_1 < \lfloor \log_{p_1}(p_2) \rfloor$, so $p_1^{E_1 + 1} < p_2$. First, for any $u = p_1^a p_2^c \in S_k(b)$ with $u < b^k$: if $a < E_1$ then $p_1 u \in S_k(b)$ gives $v/u \le p_1 < p_2 / p_1^{E_1}$; if $a = E_1$ then $c < E_2$ and $u' := p_2^{c+1} \in S_k(b)$ satisfies $u' / u = p_2 / p_1^{E_1}$, and at $c = 0$ the consecutive pair $(p_1^{E_1}, p_2)$ attains $p_2 / p_1^{E_1}$ exactly (since every $p_1^a \le p_1^{E_1}$ while every $p_1^a p_2^c$ with $c \ge 1$ is $\ge p_2$). Hence $W_k(b) = p_2 / p_1^{E_1} > p_1$. Finally, take $m_* := p_2^{E_2 + 1}$. Clearly $m_*$ is composite ($E_2 + 1 \ge 2$), $b \nmid m_*$ ($p_1 \nmid m_*$), and $m_* b^k = p_1^{E_1} p_2^{2 E_2 + 1}$. Every divisor $a = p_1^\alpha p_2^\gamma \mid m_* b^k$ has $0 \le \alpha \le E_1$: if $\gamma \le E_2$ then $a \le p_1^{E_1} p_2^{E_2} = b^k$, whereas if $\gamma \ge E_2 + 1$ then $a \ge p_2^{E_2 + 1} = m_*$. Thus $m_* b^k$ has no divisor strictly in $(b^k, m_*)$, proving $m_* \in M_k^{(b)}$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Exact exhaustive verification of the Sharp Universal Upper Wall $W_k(b)$ (Theorem~\ref{thm:upper-wall}) across prime powers, tricky $p_2 > p_1^2$ bases crossing the onset $k e_1 = \lfloor \log_{p_1} p_2 \rfloor$, and large-scale scans through $3 \cdot 10^5$. Every entry scans all $m \in (b^k, (\lceil W_k(b)\rceil + 1) b^k)$ with $b \nmid m$; zero composite exceptions exceed $W_k(b)$.}
+\label{tab:upper-wall}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$b$ & $p_1$ & $k$ & $b^k$ & $W_k(b)$ & Comps in $M_k^{(b)}$ & $\max(m/b^k)$ & $> p_1$ & $> W_k(b)$ \\
+\midrule
+$2$ & $2$ & $10$ & $1{,}024$ & $2$ & $123$ & $1.84668$ & $0$ & $0$ \\
+$3$ & $3$ & $7$ & $2{,}187$ & $3$ & $596$ & $2.85368$ & $0$ & $0$ \\
+$5$ & $5$ & $5$ & $3{,}125$ & $5$ & $1{,}594$ & $4.55584$ & $0$ & $0$ \\
+$10$ & $2$ & $1$ & $10$ & $5/2$ & $5$ & $2.50000$ ($5^2$) & $1$ & $0$ \\
+$10$ & $2$ & $2$ & $100$ & $2$ & $34$ & $1.94000$ & $0$ & $0$ \\
+$10$ & $2$ & $5$ & $100{,}000$ & $2$ & $18{,}241$ & $1.99996$ & $0$ & $0$ \\
+$6$ & $2$ & $6$ & $46{,}656$ & $2$ & $6{,}411$ & $1.99970$ & $0$ & $0$ \\
+$12$ & $2$ & $4$ & $20{,}736$ & $2$ & $3{,}304$ & $1.99952$ & $0$ & $0$ \\
+$30$ & $2$ & $3$ & $27{,}000$ & $2$ & $3{,}811$ & $1.99948$ & $0$ & $0$ \\
+$22$ & $2$ & $2$ & $484$ & $11/4$ & $198$ & $2.75000$ ($11^3$) & $8$ & $0$ \\
+$22$ & $2$ & $3$ & $10{,}648$ & $2$ & $3{,}218$ & $1.99962$ & $0$ & $0$ \\
+$26$ & $2$ & $2$ & $676$ & $13/4$ & $296$ & $3.25000$ ($13^3$) & $24$ & $0$ \\
+$26$ & $2$ & $3$ & $17{,}576$ & $2$ & $5{,}376$ & $1.99966$ & $0$ & $0$ \\
+$34$ & $2$ & $2$ & $1{,}156$ & $17/4$ & $558$ & $4.25000$ ($17^3$) & $70$ & $0$ \\
+$34$ & $2$ & $3$ & $39{,}304$ & $17/8$ & $13{,}010$ & $2.12500$ ($17^4$) & $39$ & $0$ \\
+$38$ & $2$ & $2$ & $1{,}444$ & $19/4$ & $734$ & $4.75000$ ($19^3$) & $122$ & $0$ \\
+$39$ & $3$ & $2$ & $1{,}521$ & $3$ & $747$ & $2.98028$ & $0$ & $0$ \\
+$65$ & $5$ & $2$ & $4{,}225$ & $5$ & $2{,}288$ & $4.99290$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Prime-Power Bases (\texorpdfstring{$\omega(b) = 1$}{omega(b) = 1}): Square-Root Mirror Windows and Mersenne-Prime Frontiers}\label{sec:prime-power}
+% ===========================================================================
+
+For prime powers $b = p^e$ ($K := e k$), Paper~\cite[Theorem~3.1]{LP26v} proved that the sub-unit pure-prime window just above $p^{K-1}$ has square-root width $\ge 2\sqrt{p^{K-1}}$ and locks onto Fermat primes $2^r + 1$ in base $2$. Crossing the unit mirror to $M_k^{(p^e),\times}$ replaces lower successors by upper predecessors and flips Fermat primes $2^r + 1$ directly into \emph{Mersenne primes} $2^r - 1$.
+
+\begin{theorem}[Prime-Power Mirror Windows, Odd-Prime Sharpening, and Mersenne-Prime Frontiers]\label{thm:mersenne}
+Let $b = p^e$ ($p$ prime, $e \ge 1$) and $K := e k \ge 2$, so that $b^k = p^K$.
+\begin{enumerate}
+  \item \textbf{Exact criterion:} An integer $m \in (p^K, p^{K+1})$ with $p \nmid m$ belongs to $M_k^{(p^e),\times}$ if and only if every proper divisor $t \mid m$ satisfies $t < p^K$ and
+  \[
+    \frac{t}{p^{\lfloor \log_p t \rfloor}} \;\ge\; \frac{m}{p^K}.
+  \]
+  \item \textbf{Square-root $100\%$ prime-purity mirror window:} Every composite $m = r s \in M_k^{(p^e),\times}$ ($1 < r \le s$) satisfies $\lfloor \log_p r \rfloor + \lfloor \log_p s \rfloor = K - 1$ and
+  \begin{equation}\label{eq:mersenne-ub}
+    M_{\max}(p^e, k) \;\le\; \bigl(p^{\lfloor (K+1)/2 \rfloor} - 1\bigr)\bigl(p^{\lceil (K+1)/2 \rceil} - 1\bigr)
+    = p^{K+1} - p^{\lfloor (K+1)/2 \rfloor} - p^{\lceil (K+1)/2 \rceil} + 1.
+  \end{equation}
+  In particular, every integer $m$ with $p \nmid m$ in the open window $\bigl(p^{K+1} - p^{\lfloor (K+1)/2 \rfloor} - p^{\lceil (K+1)/2 \rceil} + 1,\; p^{K+1}\bigr)$ of width $\ge 2\sqrt{p^{K+1}} - 1$ satisfies $m \in M_k^{(p^e),\times} \iff m$ is prime.
+
+  Moreover, when $p \ge 3$ is an odd prime, no even integer strictly above $2 p^K$ belongs to $M_k^{(p^e),\times}$, sharpening~\eqref{eq:mersenne-ub} to
+  \begin{equation}\label{eq:odd-ub}
+    M_{\max}(p^e, k) \;\le\; \max\Bigl(2 p^K,\; \bigl(p^{\lfloor (K+1)/2 \rfloor} - 2\bigr)\bigl(p^{\lceil (K+1)/2 \rceil} - 2\bigr)\Bigr).
+  \end{equation}
+  \item \textbf{Exact Mersenne-prime characterizations in base $2$:} For $b = 2$ and every $k \ge 3$:
+  \begin{enumerate}
+    \item $2^{k+1} - 1 \in M_k^{(2),\times} \iff 2^{k+1} - 1$ is a Mersenne prime, and $2^{k+1} - 3 \in M_k^{(2),\times} \iff 2^{k+1} - 3$ is prime.
+    \item For every odd $k = 2r - 1$ with $r \ge 2$, the upper bound~\eqref{eq:mersenne-ub} is attained with exact equality,
+    \[
+      M_{\max}(2, 2r - 1) = (2^r - 1)^2
+      \qquad\Longleftrightarrow\qquad
+      2^r - 1 \text{ is a Mersenne prime.}
+    \]
+  \end{enumerate}
+  \item \textbf{Relative measure collapse:} $\lim_{k \to \infty} M_{\max}(p^e, k) / p^{ek} = p$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Since $S_k(p^e) = \{1, p, \dots, p^K\}$ and $p \nmid t$, we have $\prv_{S_k(p^e)}(t) = p^{\lfloor \log_p t \rfloor}$ for every $1 < t < p^K$. Dividing $\prv_{S_k(p^e)}(t) \cdot (m/t) \le p^K$ in Theorem~\ref{thm:unified-char}(4) by $m$ yields~(1).
+
+(2) Let $m = r s \in M_k^{(p^e),\times}$ with $1 < r \le s < p^K$ and $p \nmid r s$. Put $a := \lfloor \log_p r \rfloor$ and $c := \lfloor \log_p s \rfloor$, so $r = p^{a+1} - \alpha$ and $s = p^{c+1} - \beta$ with integers $\alpha, \beta \ge 1$. Applying Theorem~\ref{thm:unified-char}(4) at $d = s$ ($t = r$) gives $p^a s \le p^K$; since $p \nmid s$, strict inequality $s < p^{K - a}$ holds, forcing $c \le K - a - 1$, i.e.\ $a + c \le K - 1$. Meanwhile $p^K < m = r s < p^{a+1} p^{c+1} = p^{a + c + 2}$, forcing $a + c + 2 \ge K + 1$, i.e.\ $a + c \ge K - 1$. Therefore $a + c = K - 1$, so $(a + 1) + (c + 1) = K + 1$ and
+\[
+  m = (p^{a+1} - \alpha)(p^{c+1} - \beta) \le (p^{a+1} - 1)(p^{c+1} - 1) = p^{K+1} - p^{a+1} - p^{c+1} + 1.
+\]
+By convexity of $x \mapsto p^x$ subject to $(a+1)+(c+1) = K + 1$, $p^{a+1} + p^{c+1}$ is minimized at $\{a+1, c+1\} = \{\lfloor (K+1)/2 \rfloor, \lceil (K+1)/2 \rceil\}$, establishing~\eqref{eq:mersenne-ub}.
+
+When $p \ge 3$ is odd, if $m \in M_k^{(p^e),\times}$ is even, then $t = 2$ has $\prv_{S_k(p^e)}(2) = 1$, so Theorem~\ref{thm:unified-char}(4) at $d = m/2$ requires $1 \cdot (m/2) \le p^K$, i.e.\ $m \le 2 p^K$. Hence any composite $m = r s \in M_k^{(p^e),\times}$ strictly above $2 p^K$ must be odd; both $r, s$ are odd while $p^{a+1} - 1$ and $p^{c+1} - 1$ are even, forcing $\alpha, \beta \ge 2$ and proving~\eqref{eq:odd-ub}.
+
+(3) For $b = 2$ and $k \ge 3$, $2^{\lfloor(k+1)/2\rfloor} + 2^{\lceil(k+1)/2\rceil} - 1 \ge 4 + 4 - 1 = 7 > 3$, so both odd integers $2^{k+1} - 1$ and $2^{k+1} - 3$ lie strictly inside the prime-purity window of~(2), proving~(a).
+
+For~(b), let $k = 2r - 1$ ($r \ge 2$) and set $m_0 := (2^r - 1)^2 = 2^{2r} - 2^{r+1} + 1$. Since $r \ge 2$, $2^{2r-1} < m_0 < 2^{2r}$ and $2 \nmid m_0$.
+\begin{itemize}
+  \item[$(\Leftarrow)$] If $q := 2^r - 1$ is prime, its unique proper divisor is $t = q < 2^{2r-1}$, with $\prv_{S_k(2)}(q) = 2^{r-1}$. Then $2^{r-1}(2^r - 1) = 2^{2r-1} - 2^{r-1} < 2^{2r-1}$, so $m_0 \in M_{2r-1}^{(2),\times}$ by~(1), attaining~\eqref{eq:mersenne-ub}.
+  \item[$(\Rightarrow)$] Suppose $2^r - 1$ is composite (so $r \ge 4$). Let $t$ be the smallest prime factor of $2^r - 1$; then $t$ is odd with $3 \le t \le \sqrt{2^r - 1} < 2^{r/2}$. Put $a := \lfloor \log_2 t \rfloor \ge 1$. Since $2^a < t < 2^{r/2}$, we have $a \le \lfloor (r - 1)/2 \rfloor \le r - 2$ for every $r \ge 4$, whence $2^{-a} \ge 4 \cdot 2^{-r} > 4 \cdot 2^{-r} - 2 \cdot 2^{-2r}$. Therefore $2(1 - 2^{-r})^2 = 2 - 4 \cdot 2^{-r} + 2 \cdot 2^{-2r} > 2 - 2^{-a}$, which gives
+  \[
+    \frac{2^a}{t} \;\ge\; \frac{2^a}{2^{a+1} - 1} = \frac{1}{2 - 2^{-a}} \;>\; \frac{1}{2(1 - 2^{-r})^2} = \frac{2^{2r-1}}{(2^r - 1)^2}.
+  \]
+  Multiplying by $m_0 = (2^r - 1)^2$ yields $\prv_{S_k(2)}(t) \cdot (m_0 / t) = 2^a (m_0 / t) > 2^{2r-1} = 2^k$, so $m_0 \notin M_{2r-1}^{(2),\times}$ by Theorem~\ref{thm:unified-char}(4).
+\end{itemize}
+
+(4) By the Prime Number Theorem~\cite{HW08,RS62}, for every $\varepsilon \in (0, 1/2)$ and all sufficiently large $K = e k$, there exist primes $q_1 \in ((1 - \varepsilon) p^{\lfloor (K+1)/2 \rfloor}, p^{\lfloor (K+1)/2 \rfloor})$ and $q_2 \in ((1 - \varepsilon) p^{\lceil (K+1)/2 \rceil}, p^{\lceil (K+1)/2 \rceil})$. For small $\varepsilon$ with $(1-\varepsilon)^2 p > 1$, the semiprime $m := q_1 q_2$ lies in $(p^K, p^{K+1})$, is coprime to $p$, and satisfies $\prv(q_1) q_2 = p^{\lfloor (K+1)/2 \rfloor - 1} q_2 < p^K$ and $\prv(q_2) q_1 = p^{\lceil (K+1)/2 \rceil - 1} q_1 < p^K$. Hence $m \in M_k^{(p^e),\times}$, giving $(1 - \varepsilon)^2 p \le M_{\max}(p^e, k) / p^K < p$. Letting $\varepsilon \to 0^+$ completes the proof.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Exact largest coprime composite survivor $M_{\max}(2, k)$ in $M_k^{(2),\times}$ for $3 \le k \le 20$ against the square-root upper bound $U(k) := (2^{\lfloor(k+1)/2\rfloor}-1)(2^{\lceil(k+1)/2\rceil}-1)$ of Theorem~\ref{thm:mersenne}. Equality at odd $k = 2r - 1$ ($k = 3, 5, 9, 13$) occurs precisely at the Mersenne prime squares $3^2, 7^2, 31^2, 127^2$.}
+\label{tab:mmax-base2}
+\begin{tabular}{@{}rrrrrrc@{}}
+\toprule
+$k$ & $2^k$ & $U(k)$ & $M_{\max}(2, k)$ & Factorization & $M_{\max}/2^k$ & Mersenne hit \\
+\midrule
+3 & $8$ & $9$ & $9$ & $3^2$ & $1.125000$ & $M_2^2 = 3^2$ \\
+4 & $16$ & $21$ & $21$ & $3 \cdot 7$ & $1.312500$ & (even $k$) \\
+5 & $32$ & $49$ & $49$ & $7^2$ & $1.531250$ & $M_3^2 = 7^2$ \\
+6 & $64$ & $105$ & $93$ & $3 \cdot 31$ & $1.453125$ & --- \\
+7 & $128$ & $225$ & $217$ & $7 \cdot 31$ & $1.695312$ & $2^4 - 1 = 15$ comp. \\
+8 & $256$ & $465$ & $427$ & $7 \cdot 61$ & $1.667969$ & --- \\
+9 & $512$ & $961$ & $961$ & $31^2$ & $1.876953$ & $M_5^2 = 31^2$ \\
+10 & $1{,}024$ & $1{,}953$ & $1{,}891$ & $31 \cdot 61$ & $1.846680$ & --- \\
+11 & $2{,}048$ & $3{,}969$ & $3{,}937$ & $31 \cdot 127$ & $1.922363$ & $2^6 - 1 = 63$ comp. \\
+12 & $4{,}096$ & $8{,}001$ & $7{,}781$ & $31 \cdot 251$ & $1.899658$ & --- \\
+13 & $8{,}192$ & $16{,}129$ & $16{,}129$ & $127^2$ & $1.968872$ & $M_7^2 = 127^2$ \\
+14 & $16{,}384$ & $32{,}385$ & $31{,}877$ & $127 \cdot 251$ & $1.945618$ & --- \\
+15 & $32{,}768$ & $65{,}025$ & $64{,}643$ & $127 \cdot 509$ & $1.972748$ & $2^8 - 1 = 255$ comp. \\
+16 & $65{,}536$ & $130{,}305$ & $129{,}667$ & $127 \cdot 1{,}021$ & $1.978561$ & --- \\
+17 & $131{,}072$ & $261{,}121$ & $259{,}081$ & $509^2$ & $1.976631$ & $2^9 - 1 = 511$ comp. \\
+18 & $262{,}144$ & $522{,}753$ & $519{,}811$ & $127 \cdot 4{,}093$ & $1.982922$ & --- \\
+19 & $524{,}288$ & $1{,}046{,}529$ & $1{,}042{,}441$ & $1{,}021^2$ & $1.988298$ & $2^{10} - 1 = 1{,}023$ comp. \\
+20 & $1{,}048{,}576$ & $2{,}094{,}081$ & $2{,}083{,}337$ & $509 \cdot 4{,}093$ & $1.986825$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Sharpness of the Odd Prime-Power Upper Bound~\eqref{eq:odd-ub}]
+The sharpened odd-prime bound~\eqref{eq:odd-ub} is attained with exact equality whenever $p^{\lfloor(K+1)/2\rfloor} - 2$ and $p^{\lceil(K+1)/2\rceil} - 2$ are both prime: for $p = 3$, $M_{\max}(3, 7) = 6{,}241 = 79^2$; for $p = 5$, $M_{\max}(5, 2) = 69 = 3 \cdot 23$ and $M_{\max}(5, 3) = 529 = 23^2$; for $p = 7$, $M_{\max}(7, 2) = 235 = 5 \cdot 47$ and $M_{\max}(7, 3) = 2{,}209 = 47^2$. At $(p, K) = (3, 2)$, the even threshold $2 \cdot 3^2 = 18$ allows $M_{\max}(3, 2) = 14 = 2 \cdot 7 > (3 - 2)(9 - 2) = 7$, showing that the $\max(2 p^K, \cdot)$ guard in~\eqref{eq:odd-ub} is essential.
+\end{remark}
+
+% ===========================================================================
+\section{Composite Bases (\texorpdfstring{$\omega(b) \ge 2$}{omega(b) >= 2}): Dual Invariant \texorpdfstring{$\Theta^*(b)$}{Theta*(b)}, Scaling-Window Certificates, and Primorial Mirror Exhaustion}\label{sec:composite}
+% ===========================================================================
+
+For composite bases ($\omega(b) \ge 2$), the $b$-smooth lattice becomes dense on a logarithmic scale, pushing the composite frontier strictly below $p_1$ to a radical-invariant rational ceiling $\Theta^*(b) \in (1, p_1)$. We first record the downward counterpart of the LOW/MID/HIGH Box-Covering Lemma~\cite[Lemma~4.1]{LP26v}.
+
+\begin{lemma}[Downward LOW/MID/HIGH Box-Covering Lemma for $S_k(b)$]\label{lem:downward-box}
+Let $b = \prod_{i=1}^s p_i^{e_i}$ ($s \ge 2$, $e_i \ge 1$). For every $\varepsilon > 0$, there exists $M = M(b, \varepsilon) \ge 1$ such that, for every $k \ge 1$ with $k e_i \ge 2 M$ ($1 \le i \le s$), every $v = \prod_{i=1}^s p_i^{a_i} \in S_k(b)$ lying neither in the lower corner $[0, M)^s$ nor in the upper corner $\prod_{i=1}^s (k e_i - M, k e_i]$ admits a downward neighbor $v' \in S_k(b)$ satisfying
+\[
+  (1 + \varepsilon)^{-1} v \;<\; v' \;<\; v.
+\]
+\end{lemma}
+\begin{proof}
+By Dirichlet's approximation theorem~\cite{HW08} applied to the irrational ratios $\log p_i / \log p_j$ ($i \neq j$), choose integers $r_{ij}, s_{ij} \ge 1$ with $(1 + \varepsilon)^{-1} < p_j^{r_{ij}} / p_i^{s_{ij}} < 1$, and set $M := \max_{i \neq j} \max(r_{ij}, s_{ij})$. If $v \in S_k(b)$ is neither all-LOW ($< M$) nor all-HIGH ($> k e_i - M$), then as in~\cite[Lemma~4.1]{LP26v} there exist $i \neq j$ with $a_i \ge M \ge s_{ij}$ and $a_j \le k e_j - M \le k e_j - r_{ij}$; thus $v' := v \cdot p_j^{r_{ij}} / p_i^{s_{ij}} \in S_k(b)$ satisfies $(1 + \varepsilon)^{-1} v < v' < v$.
+\end{proof}
+
+\begin{theorem}[Dual Macroscopic Phase Transition and Infinite Prime-Purity Ray]\label{thm:dual-phase}
+For every composite base $b \ge 6$ with $\omega(b) \ge 2$, define the dual critical rational invariant
+\begin{equation}\label{eq:Theta-star}
+  \Theta^*(b) \;:=\; \max_{\substack{p \in \PP \\ p \nmid b}} \frac{p}{\prv_{S_\infty(b)}(p)}.
+\end{equation}
+\begin{enumerate}
+  \item \textbf{Existence, strict bounds, and radical invariance:} The maximum in~\eqref{eq:Theta-star} is attained at finitely many primes $p_* \nmid b$, depends solely on $\rad(b)$, and satisfies
+  \[
+    1 \;<\; \Theta^*(b) \;<\; p_1.
+  \]
+  \item \textbf{Exact universal limit:}
+  \[
+    \lim_{k \to \infty} \frac{M_{\max}(b, k)}{b^k} \;=\; \Theta^*(b).
+  \]
+  \item \textbf{Exact infinite $100\%$ prime-purity ray (without $+\eta$ loss):} There exists $k_0^*(b) \ge 1$ such that for \emph{every} $k \ge k_0^*(b)$ and every integer $m > \Theta^*(b)\, b^k$ with $\gcd(m, b) = 1$,
+  \[
+    m \in M_k^{(b),\times} \quad\Longleftrightarrow\quad m \text{ is a rational prime.}
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Radical invariance follows from $S_\infty(b) = S_\infty(\rad(b))$. Fix any prime $p_0 \nmid b$ and set $\Theta_0 := p_0 / \prv_{S_\infty(b)}(p_0) > 1$. Choosing $\varepsilon > 0$ with $1 + \varepsilon < \Theta_0$, the downward multipliers $p_j^{r_{ij}}/p_i^{s_{ij}} \in ((1+\varepsilon)^{-1}, 1)$ show that every $v \in S_\infty(b) \setminus [0, M)^s$ satisfies $\prv_{S_\infty(b)}(v) > (1+\varepsilon)^{-1} v$, whence every prime $p \in (\prv_{S_\infty(b)}(v), v)$ obeys $p / \prv_{S_\infty(b)}(p) < v / \prv_{S_\infty(b)}(v) < 1 + \varepsilon < \Theta_0$. Thus the supremum is attained over finitely many gaps bounded above by $[0, M)^s$. For every prime $p \nmid b$, let $u_0 := \prv_{S_\infty(b)}(p) \in S_\infty(b)$; since $p_1 u_0 \in S_\infty(b)$ exceeds $u_0$, we must have $p < p_1 u_0$ (as $p \neq p_1 u_0$), giving $p / u_0 < p_1$. Taking the attained maximum yields $1 < \Theta^*(b) < p_1$.
+
+(2)--(3) \emph{Upper bound (exact for all $k \ge k_0^*(b)$):} Choose $\varepsilon > 0$ with $1 + \varepsilon < \Theta^*(b)$, and let $M = M(b, \varepsilon)$ be given by Lemma~\ref{lem:downward-box}. Define the finite exponent cap
+\[
+  E_{\max}^* := \max_{v \in [0, M)^s \setminus \{1\}} \max_{1 \le i \le s} v_{p_i}\bigl(\prv_{S_\infty(b)}(v)\bigr),
+\]
+and choose $k_0^*(b) \ge 1$ large enough that for all $k \ge k_0^*(b)$:
+(i)~$k e_1 \ge \lfloor \log_{p_1}(p_{\max}(b)) \rfloor$ (so $W_k(b) = p_1$ by Theorem~\ref{thm:upper-wall}(2));
+(ii)~$k e_i \ge \max(2M, E_{\max}^*)$ for all $1 \le i \le s$; and
+(iii)~$b^k / \prod_{i=1}^s p_i^{M-1} > p_1^{3/2} b^{k/2}$.
+
+Now let $k \ge k_0^*(b)$ and let $m > \Theta^*(b) b^k$ be composite with $\gcd(m, b) = 1$. If $m > p_1 b^k$, Theorem~\ref{thm:upper-wall}(1)--(2) immediately gives $m \notin M_k^{(b),\times}$. Otherwise $\Theta^*(b) b^k < m < p_1 b^k$. Let $p \le \sqrt{m} < \sqrt{p_1}\, b^{k/2}$ be the smallest prime factor of $m$ ($p \nmid b$), and set $v := \nxt_{S_k(b)}(p) \in S_k(b)$. Since $W_k(b) = p_1$, every consecutive ratio in $S_k(b)$ is at most $p_1$, so $v \le p_1 \prv_{S_k(b)}(p) < p_1 p < p_1^{3/2} b^{k/2}$. By~(iii), $v$ does not lie in the upper corner.
+\begin{itemize}
+  \item If $v \in [0, M)^s$, then by~(ii) the integer $u := \prv_{S_\infty(b)}(v)$ belongs to $S_k(b)$. Since $u < v = \nxt_{S_k(b)}(p)$ and $p \notin S_k(b)$, we must have $u < p < v$, whence $\prv_{S_k(b)}(p) = \prv_{S_\infty(b)}(p) = u$. By~\eqref{eq:Theta-star},
+  \[
+    \frac{p}{\prv_{S_k(b)}(p)} \;\le\; \Theta^*(b) \;<\; \frac{m}{b^k}
+    \quad\Longrightarrow\quad
+    \prv_{S_k(b)}(p) \cdot \frac{m}{p} \;>\; b^k.
+  \]
+  \item If $v \notin [0, M)^s$, Lemma~\ref{lem:downward-box} supplies $v' \in S_k(b)$ with $(1 + \varepsilon)^{-1} v < v' < v$. By minimality of $v = \nxt_{S_k(b)}(p)$, we must have $v' < p$, so $\prv_{S_k(b)}(p) \ge v' > (1 + \varepsilon)^{-1} v > (1 + \varepsilon)^{-1} p$. Hence
+  \[
+    \frac{p}{\prv_{S_k(b)}(p)} \;<\; 1 + \varepsilon \;<\; \Theta^*(b) \;<\; \frac{m}{b^k}
+    \quad\Longrightarrow\quad
+    \prv_{S_k(b)}(p) \cdot \frac{m}{p} \;>\; b^k.
+  \]
+\end{itemize}
+In both cases Theorem~\ref{thm:unified-char}(4) gives $m \notin M_k^{(b),\times}$. Hence $M_{\max}(b, k) \le \Theta^*(b) b^k$ for all $k \ge k_0^*(b)$, establishing~(3) and $\limsup_{k\to\infty} M_{\max}(b, k)/b^k \le \Theta^*(b)$.
+
+\emph{Lower bound (inversion duality, covering both $u_* = 1$ and $u_* \ge 2$):} Pick a prime $p_* \nmid b$ attaining $\Theta^*(b) = p_* / u_*$ with $u_* := \prv_{S_\infty(b)}(p_*)$. For all sufficiently large $k$, $u_* \mid b^k$, so $u_* \in S_k(b) \subseteq S_\infty(b)$ forces $\prv_{S_k(b)}(p_*) = u_*$. Let $q$ be the largest prime strictly below the integer $b^k / u_*$. By the Prime Number Theorem~\cite{HW08,RS62}, $q = (1 - o(1)) b^k / u_*$, so for large $k$ we have $q > \max(p_*, b)$, $\gcd(p_* q, b) = 1$, and $m := p_* q = (\Theta^*(b) - o(1)) b^k \in (b^k, \Theta^*(b) b^k)$. Check both proper divisors of $m$:
+\begin{itemize}
+  \item At $d = q$ ($t = p_*$): $\prv_{S_k(b)}(p_*) \cdot q = u_* q < u_* (b^k / u_*) = b^k$.
+  \item At $d = p_*$ ($t = q < b^k$): suppose for contradiction that some $w \in S_k(b)$ satisfies $b^k / p_* < w < q$. Since $q < b^k / u_*$, the complementary divisor $u' := b^k / w \in S_k(b) \subseteq S_\infty(b)$ satisfies $u_* < u' < p_*$, contradicting $u_* = \prv_{S_\infty(b)}(p_*)$ (even when $u_* = 1$ and $p_* < p_1$, since no $u' \in S_\infty(b)$ lies in $(1, p_1)$). Hence $\prv_{S_k(b)}(q) \le b^k / p_*$, i.e.\ $\prv_{S_k(b)}(q) \cdot p_* \le b^k$.
+\end{itemize}
+By Theorem~\ref{thm:unified-char}(4), $m = p_* q \in M_k^{(b),\times}$, so $\liminf_{k\to\infty} M_{\max}(b, k)/b^k \ge \Theta^*(b)$, proving~(2).
+\end{proof}
+
+Notice that the proof of Theorem~\ref{thm:dual-phase}(1) admits an even simpler finite certification principle than the multidimensional exponent box of~\cite[Proposition~4.3]{LP26v}: scaling a single verified window $[L, p_1 L]$ by powers $p_1^j$ simultaneously certifies \emph{both} $\theta^*(b)$ and $\Theta^*(b)$ over all infinitely many primes $p \nmid b$.
+
+\begin{proposition}[Unconditional $p_1$-Scaling-Window Certification of $(\theta^*(b), \Theta^*(b))$]\label{prop:scaling-cert}
+Let $b \ge 6$ with $\omega(b) \ge 2$ and $p_1 = p_{\min}(b)$. Suppose $L \in S_\infty(b)$ is such that the consecutive $b$-smooth integers $L = w_0 < w_1 < \dots < w_r = p_1 L$ in $[L, p_1 L]$ satisfy
+\[
+  \max_{0 \le i < r} \frac{w_{i+1}}{w_i} \;\le\; \Gamma
+\]
+for a real bound $\Gamma > 1$. Then every prime $p > L$ with $p \nmid b$ satisfies both $p / \prv_{S_\infty(b)}(p) < \Gamma$ and $p / \nxt_{S_\infty(b)}(p) > \Gamma^{-1}$. Consequently, if a candidate $\Theta_0 = p_* / \prv_{S_\infty(b)}(p_*)$ (resp.\ $\theta_0 = p^* / \nxt_{S_\infty(b)}(p^*)$) is realized at $p_* < L$ (resp.\ $p^* < L$) and satisfies $\Gamma \le \Theta_0$ (resp.\ $\Gamma \le \theta_0^{-1}$), then $\Theta^*(b) = \Theta_0$ (resp.\ $\theta^*(b) = \theta_0$) unconditionally over all primes $p \nmid b$.
+\end{proposition}
+\begin{proof}
+For any prime $p > L$ with $p \nmid b$, let $j \ge 0$ be the unique integer with $p_1^j L \le p < p_1^{j+1} L$, and choose $0 \le i < r$ with $w_i \le p / p_1^j < w_{i+1}$. Because $p \notin S_\infty(b)$ while $u' := p_1^j w_i$ and $v' := p_1^j w_{i+1}$ lie in $S_\infty(b)$, we have $u' < p < v'$ and $v' / u' = w_{i+1} / w_i \le \Gamma$. Hence $p / \prv_{S_\infty(b)}(p) \le p / u' < v' / u' \le \Gamma$ and $p / \nxt_{S_\infty(b)}(p) \ge p / v' > u' / v' \ge \Gamma^{-1}$.
+\end{proof}
+
+\begin{corollary}[Exact Base-$10$ Symmetric Lock: $\Theta^*(10) = 3/2$ and $k_0^*(10) = k_0(10) = 6$]\label{cor:base10-mirror}
+For base $b = 10$, $\Theta^*(10) = 3/2$ unconditionally, and $k_0^*(10) = 6$ is exact (matching $k_0(10) = 6$ in~\cite[Corollary~4.4]{LP26v}):
+\begin{enumerate}
+  \item For every integer $k \ge 6$ and every integer $m > \frac{3}{2} 10^k$ with $\gcd(m, 10) = 1$, we have $m \in M_k^{(10),\times} \iff m$ is prime.
+  \item The onset $k_0^*(10) = 6$ is sharp: for $k \in \{3, 4, 5\}$, finite-$k$ truncations admit coprime composite survivors above $\frac{3}{2} 10^k$, namely $M_{\max}(10, 3) = 1{,}843 = 19 \cdot 97$, $M_{\max}(10, 4) = 15{,}721 = 79 \cdot 199$, and $M_{\max}(10, 5) = 157{,}921 = 79 \cdot 1{,}999$, whereas at $k = 6$ we have $M_{\max}(10, 6) = 1{,}499{,}937 = 3 \cdot 499{,}979$ and all $34{,}778$ elements of $M_6^{(10),\times} \cap (1{,}500{,}000,\, 2{,}000{,}000)$ are prime.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+At $L = 16$ ($p_1 L = 32$), the $10$-smooth integers in $[16, 32]$ are $\{16, 20, 25, 32\}$, with consecutive ratios $5/4, 5/4, 32/25 \le 32/25 = 1.28 < \min(3/2,\, 16/11)$. By Proposition~\ref{prop:scaling-cert}, checking the four primes $\{3, 7, 11, 13\}$ below $16$ coprime to $10$ (ratios $3/2, 7/5, 11/10, 13/10$) simultaneously proves $\Theta^*(10) = 3/2$ (and reproves $\theta^*(10) = 11/16$ in four lines).
+
+Now let $k \ge 6$ and let $m > \frac{3}{2} 10^k$ be composite with $\gcd(m, 10) = 1$. If $m > 2 \cdot 10^k$, Theorem~\ref{thm:upper-wall}(1)--(2) kills $m$ (since $k \ge 6 \ge \lfloor \log_2 5 \rfloor = 2$). Otherwise $\frac{3}{2} 10^k < m < 2 \cdot 10^k$. Let $p \le \sqrt{m} < \sqrt{2} \cdot 10^{k/2}$ be the smallest prime factor of $m$, and let $v = 2^{a_1} 5^{a_2} := \nxt_{S_k(10)}(p)$. Since $W_k(10) = 2$, we have $v < 2 p < 2\sqrt{2} \cdot 10^{k/2}$. For all $k \ge 6$, $5^{k-1} = 3{,}125 \cdot 5^{k-6} > 2{,}000\sqrt{2} \cdot 10^{(k-6)/2} = 2\sqrt{2}\cdot 10^{k/2} > v$, which forces $a_2 \le k - 2$.
+\begin{itemize}
+  \item If $a_1 \ge 5$, then $u' := 2^{a_1 - 5} 5^{a_2 + 2} \in S_k(10)$ satisfies $u' = \frac{25}{32} v < v$, hence $u' < p$ by minimality of $v$, giving $p / \prv_{S_k(10)}(p) < \frac{32}{25} < \frac{3}{2}$.
+  \item If $a_1 \le 4$ and $a_2 \ge 1$, then $a_1 + 2 \le 6 \le k$ ensures $u' := 2^{a_1 + 2} 5^{a_2 - 1} \in S_k(10)$ with $u' = \frac{4}{5} v < v$, hence $u' < p$ and $p / \prv_{S_k(10)}(p) < \frac{5}{4} < \frac{3}{2}$.
+  \item Otherwise $a_1 \le 4$ and $a_2 = 0$, so $p < v \le 16$, i.e.\ $p \in \{3, 7, 11, 13\}$; since $\{2, 5, 10\} \subset S_k(10)$, we have $p / \prv_{S_k(10)}(p) \le \frac{3}{2}$.
+\end{itemize}
+In all three cases $\prv_{S_k(10)}(p) \cdot (m/p) \ge \frac{2}{3} m > 10^k$, killing $m$ by Theorem~\ref{thm:unified-char}(4). Direct verification on $1{,}843, 15{,}721, 157{,}921$ (where missing powers $2^4, 2^6$ open smooth gaps $(10, 20), (50, 80)$ in $S_k(10)$) and $1{,}499{,}937$ establishes~(2).
+\end{proof}
+
+\begin{corollary}[Elementary Primorial Mirror Exhaustion]\label{cor:primorial-mirror}
+For every primorial $P_m\# := \prod_{i=1}^m p_i$ with $m \ge 2$,
+\[
+  \Theta^*(P_m\#) \;<\; \frac{p_m + 1}{p_m - 1} \;\xrightarrow{\;m \to \infty\;}\; 1^+.
+\]
+Combined with~\cite[Corollary~4.5]{LP26v}, the entire coprime composite zone $(\theta^*(P_m\#),\, \Theta^*(P_m\#))$ collapses symmetrically onto the unit mirror $\{1\}$ from both sides as $m \to \infty$.
+\end{corollary}
+\begin{proof}
+Let $p \nmid P_m\#$ be any prime, so $p > p_m \ge 3$ and $p$ is odd. Choose the smallest integer $t \ge 1$ with $x := p / 2^t \le p_m$; by minimality of $t$ and oddness of $p$, we have $p_m / 2 < x < p_m$. Put $c := \lfloor x \rfloor$. Because $p_m$ is odd, $p_m / 2 = (p_m - 1)/2 + 1/2$, so $c \ge (p_m - 1)/2 \ge 1$ and $c \le p_m$, making $c$ a $p_m$-smooth integer. Therefore $u := c \cdot 2^t \in S_\infty(P_m\#)$ satisfies $u < p$ and
+\[
+  \frac{p}{\prv_{S_\infty(P_m\#)}(p)} \;\le\; \frac{p}{u} = \frac{x}{c} \;<\; \frac{c + 1}{c} = 1 + \frac{1}{c} \;\le\; 1 + \frac{2}{p_m - 1} = \frac{p_m + 1}{p_m - 1}.
+\]
+Taking the attained maximum (Theorem~\ref{thm:dual-phase}(1)) yields $\Theta^*(P_m\#) < (p_m + 1)/(p_m - 1)$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Unconditional $p_1$-scaling-window certificates (Proposition~\ref{prop:scaling-cert}) of both $(\theta^*(b), \Theta^*(b))$ across $23$ composite bases through $P_7\# = 510{,}510$ (all with zero uncertified primes). Note genuine mirror asymmetry $\theta^*(b)\Theta^*(b) \neq 1$: two bases ($b = 14, 34$) satisfy $\theta^*\Theta^* < 1$, while $21$ bases satisfy $\theta^*\Theta^* > 1$. On odd bases where a prime $p < p_1$ attains the maximum ($b = 15, 55, 105$), $\prv_{S_\infty(b)}(p) = 1$ yields the integer ceiling $\Theta^*(b) \in \{2, 3\}$.}
+\label{tab:mirror-atlas}
+\begin{tabular}{@{}rrcrrcrr@{}}
+\toprule
+$b$ & $\theta^*(b)$ & $(p^*, u^*)$ & $L_L$ & $\Theta^*(b)$ & $(p_*, u_*)$ & $L_R$ & $\theta^*\Theta^*$ \\
+\midrule
+$6$ ($P_2\#$) & $37/48$ & $(37, 48)$ & $48$ & $47/36$ & $(47, 36)$ & $48$ & $1.00637$ \\
+$10$ & $11/16$ & $(11, 16)$ & $16$ & $3/2$ & $(3, 2)$ & $16$ & $1.03125$ \\
+$14$ & $17/28$ & $(17, 28)$ & $28$ & $13/8$ & $(13, 8)$ & $28$ & $\mathbf{0.98661}$ \\
+$15$ & $137/225$ & $(137, 225)$ & $225$ & $2$ & $(2, 1)$ & $3$ & $1.21778$ \\
+$21$ & $11/21$ & $(11, 21)$ & $21$ & $19/9$ & $(19, 9)$ & $21$ & $1.10582$ \\
+$22$ & $5/8$ & $(5, 8)$ & $8$ & $7/4$ & $(7, 4)$ & $8$ & $1.09375$ \\
+$26$ & $5/8$ & $(5, 8)$ & $104$ & $7/4$ & $(7, 4)$ & $8$ & $1.09375$ \\
+$30$ ($P_3\#$) & $13/15$ & $(13, 15)$ & $24$ & $7/6$ & $(7, 6)$ & $24$ & $1.01111$ \\
+$33$ & $37/81$ & $(37, 81)$ & $81$ & $79/33$ & $(79, 33)$ & $81$ & $1.09353$ \\
+$34$ & $137/256$ & $(137, 256)$ & $256$ & $127/68$ & $(127, 68)$ & $256$ & $\mathbf{0.99948}$ \\
+$35$ & $2/5$ & $(2, 5)$ & $125$ & $23/7$ & $(23, 7)$ & $25$ & $1.31429$ \\
+$38$ & $157/256$ & $(157, 256)$ & $256$ & $7/4$ & $(7, 4)$ & $16$ & $1.07324$ \\
+$39$ & $41/81$ & $(41, 81)$ & $81$ & $7/3$ & $(7, 3)$ & $9$ & $1.18107$ \\
+$42$ & $5/6$ & $(5, 6)$ & $12$ & $5/4$ & $(5, 4)$ & $12$ & $1.04167$ \\
+$55$ & $2/5$ & $(2, 5)$ & $5$ & $3$ & $(3, 1)$ & $5$ & $1.20000$ \\
+$66$ & $13/16$ & $(13, 16)$ & $16$ & $5/4$ & $(5, 4)$ & $16$ & $1.01562$ \\
+$70$ & $3/4$ & $(3, 4)$ & $14$ & $3/2$ & $(3, 2)$ & $4$ & $1.12500$ \\
+$105$ & $2/3$ & $(2, 3)$ & $15$ & $2$ & $(2, 1)$ & $3$ & $1.33333$ \\
+$210$ ($P_4\#$) & $11/12$ & $(11, 12)$ & $70$ & $11/10$ & $(11, 10)$ & $40$ & $1.00833$ \\
+$254$ & $4099/8128$ & $(4099, 8128)$ & $8{,}128$ & $8123/4096$ & $(8123, 4096)$ & $8{,}128$ & $1.00012$ \\
+$2{,}310$ ($P_5\#$) & $37/40$ & $(37, 40)$ & $40$ & $13/12$ & $(13, 12)$ & $40$ & $1.00208$ \\
+$30{,}030$ ($P_6\#$) & $17/18$ & $(17, 18)$ & $70$ & $17/16$ & $(17, 16)$ & $60$ & $1.00347$ \\
+$510{,}510$ ($P_7\#$) & $37/39$ & $(37, 39)$ & $96$ & $19/18$ & $(19, 18)$ & $60$ & $1.00142$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Higher-Arity Super-Unit Irreducibles \texorpdfstring{$M_k^{(b, r)}$}{Mk(b, r)}: \texorpdfstring{$\omega(b) \le 2$}{omega(b) <= 2} Nesting and Delayed \texorpdfstring{$\omega(b) = 3$}{omega(b) = 3} Shattering}\label{sec:rary}
+% ===========================================================================
+
+Below $1$, Paper~\cite[Theorem~6.1]{LP26v} proved binary-to-ternary inclusion $D_k^{(b, 2)} \subseteq D_k^{(b, 3)}$ for all $\omega(b) \le 2$ and immediate shattering at $k = 1$ in the smallest $3$-prime bases $b = 30$ and $b = 105$. Above $1$, the same $\omega(b) \le 2$ pigeonhole protection holds unconditionally, yet $\omega(b) = 3$ shattering displays a striking geometric asymmetry: $b = 30$ resists shattering through $k = 1, 2$ and breaks only at $k = 3$, whereas $b = 42, 110, 231$ shatter immediately at $k = 1$.
+
+\begin{theorem}[Super-Unit $r$-Ary Nesting and Asymmetrically Delayed $\omega(b) = 3$ Shattering]\label{thm:rary-mirror}
+Fix integers $b \ge 2$ and $k \ge 1$.
+\begin{enumerate}
+  \item \textbf{Unconditional binary-to-ternary nesting for $\omega(b) \le 2$:} For every base $b \ge 2$ with $\omega(b) \le 2$ and every $k \ge 1$,
+  \[
+    M_k^{(b, 2)} \;\subseteq\; M_k^{(b, 3)}.
+  \]
+  \item \textbf{Sharp $\omega(b) = 3$ shattering and asymmetric delay above $1$:} The threshold $\omega(b) \le 2$ is sharp.
+  \begin{enumerate}
+    \item Among all $22$ squarefree bases $b \le 231$ with $\omega(b) = 3$, exactly three shatter already at $k = 1$: $b = 42$ ($2$ witnesses, minimal $44 \cdot 45 \cdot 49 = 55 \cdot 42^2$), $b = 110$ ($11$ witnesses, minimal $112 \cdot 121 \cdot 125 = 140 \cdot 110^2$), and $b = 231$ ($4$ witnesses, minimal $234 \cdot 242 \cdot 245 = 260 \cdot 231^2$). At $\omega(b) = 4$, $b = 210$ shatters at $k = 1$ with $5$ witnesses (minimal $212 \cdot 225 \cdot 245 = 265 \cdot 210^2$).
+    \item At the smallest $3$-prime base $b = 30$, $M_k^{(30, 2)} \setminus M_k^{(30, 3)} = \emptyset$ for both $k = 1$ and $k = 2$, while at $k = 3$ monotonicity shatters with $86$ witnesses in $(27{,}000,\, 36{,}000]$, starting at $m = 28{,}006 \in M_3^{(30, 2)} \setminus M_3^{(30, 3)}$ via $27{,}135 \cdot 27{,}360 \cdot 27{,}500 = 28{,}006 \cdot 27{,}000^2$.
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Let $B := b^k = \prod_{\ell=1}^{\omega(b)} p_\ell^{E_\ell}$ and suppose $m \notin M_k^{(b, 3)}$ with $b \nmid m$ and $m > B$, so $a_1 a_2 a_3 = m B^2$ with $B < a_1, a_2, a_3 < m$. For each prime $p_\ell \mid b$, set $v_{\ell, j} := v_{p_\ell}(a_j) \ge 0$; then $v_{\ell, 1} + v_{\ell, 2} + v_{\ell, 3} \ge 2 E_\ell$. As in~\cite[Theorem~6.1(2b)]{LP26v}, if an unordered pair $\{1, 2\}$ satisfies $v_{\ell, 1} + v_{\ell, 2} < E_\ell$, then $v_{\ell, 3} > E_\ell$, forcing $v_{\ell, 1} + v_{\ell, 3} > E_\ell$ and $v_{\ell, 2} + v_{\ell, 3} > E_\ell$. Hence each $p_\ell \mid b$ blocks at most one of the three pairs $\{i, j\} \subset \{1, 2, 3\}$ from satisfying $p_\ell^{E_\ell} \mid a_i a_j$. Since $\omega(b) \le 2$, by the pigeonhole principle at least one pair $\{i, j\}$ satisfies $B \mid a_i a_j$. Setting $a' := a_i a_j / B \in \N$ and keeping the third factor $a_t \in (B, m)$, we have $a' a_t = m B$. Because $a_i, a_j > B$, $a' = a_i a_j / B > B$; because $a_t > B$, $a' = m B / a_t < m$. Thus $B < a', a_t < m$ and $a' a_t = m B$, giving $m \notin M_k^{(b, 2)}$.
+
+(2) Direct verification of both binary irreducibility ($m B$ has no divisor strictly in $(B, m)$) and the explicit ternary identities listed above, combined with exhaustive enumeration across all $m \in (b^k, W_k(b) b^k]$ ($b \nmid m$) for all $22$ squarefree $\omega(b) = 3$ bases $\le 231$ at $k = 1$ and for $b = 30$ at $k \in \{1, 2\}$ (and $(27{,}000, 36{,}000]$ at $k = 3$), establishes both parts. Notice the structural mechanism: in $44 \cdot 45 \cdot 49 = 55 \cdot 42^2$, the three prime-power squares $2^2 \mid 44$, $3^2 \mid 45$, $7^2 \mid 49$ segregate onto three distinct factors strictly above $42$, blocking every pairwise merge.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Super-unit $r$-ary shattering census $M_k^{(b, 2)} \setminus M_k^{(b, 3)}$ (Theorem~\ref{thm:rary-mirror}). Exhaustive scans cover the full composite range $(b^k, W_k(b) b^k]$ at $k = 1, 2$ and $(27{,}000, 36{,}000]$ for $b = 30, k = 3$.}
+\label{tab:rary-mirror}
+\begin{tabular}{@{}rrrcrl@{}}
+\toprule
+$b$ & $\omega(b)$ & $k$ & $W_k(b)$ & $|M_k^{(b,2)} \setminus M_k^{(b,3)}|$ & Minimal witness $a_1 \cdot a_2 \cdot a_3 = m \cdot (b^k)^2$ \\
+\midrule
+$30$ & $3$ & $1$ & $2$ & $0$ & $\emptyset$ (cf.\ $21 \in D_1^{(30,2)} \setminus D_1^{(30,3)}$ below $1$) \\
+$30$ & $3$ & $2$ & $2$ & $0$ & $\emptyset$ (cf.\ $6$ witnesses in $D_2^{(30,2)} \setminus D_2^{(30,3)}$) \\
+$30$ & $3$ & $3$ & $2$ & $86$ & $27{,}135 \cdot 27{,}360 \cdot 27{,}500 = 28{,}006 \cdot 27{,}000^2$ \\
+$42$ & $3$ & $1$ & $2$ & $2$ & $44 \cdot 45 \cdot 49 = 55 \cdot 42^2$ (also $m = 65$) \\
+$110$ & $3$ & $1$ & $5/2$ & $11$ & $112 \cdot 121 \cdot 125 = 140 \cdot 110^2$ \\
+$231$ & $3$ & $1$ & $3$ & $4$ & $234 \cdot 242 \cdot 245 = 260 \cdot 231^2$ \\
+$210$ & $4$ & $1$ & $2$ & $5$ & $212 \cdot 225 \cdot 245 = 265 \cdot 210^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Universal Finite Extinction of Fixed \texorpdfstring{$x > 1$}{x > 1} and Diophantine \texorpdfstring{$\log_{p_1}(p_2)$}{log p1(p2)} Lifetimes}\label{sec:extinction}
+% ===========================================================================
+
+Why must Definition~\ref{def:graded} grade $\mathcal{N}^{(b)}$ by exact positional degree $k = \deg_b(x)$ rather than allowing a fixed rational $x = m_0 / b^{k_0} > 1$ to be tested at arbitrarily high precision $k \ge k_0$ (as $m = m_0 b^{k - k_0}$)? In a prime-power base $b = p^e$, a prime-numerator $x = p_0 / p^{e k_0} \in (1, p)$ survives at \emph{every} precision $k \ge k_0$ because $p_0 p^{e(2k-k_0)}$ has no divisor strictly in $(p^{ek}, p_0 p^{e(k-k_0)})$. In every composite base ($\omega(b) \ge 2$), the opposite holds: every fixed $x > 1$ dies at a finite precision level governed by continued-fraction convergents of $\log_{p_1}(p_2)$.
+
+\begin{theorem}[Universal Finite Extinction and Diophantine Lifetime Criterion]\label{thm:extinction}
+Let $b = \prod_{i=1}^s p_i^{e_i}$ be a composite base ($\omega(b) \ge 2$), and fix any base-$b$ rational $x = m_0 / b^{k_0} > 1$ ($k_0 \ge 0$, $m_0 > b^{k_0}$). Define its \emph{extinction level}
+\[
+  k_{\mathrm{death}}(b, x) \;:=\; \min\bigl\{k \ge k_0 : (x b^k) \cdot b^k \text{ has a divisor strictly in } (b^k, x b^k)\bigr\}.
+\]
+\begin{enumerate}
+  \item \textbf{Universal finite extinction:} $k_{\mathrm{death}}(b, x) < \infty$ for every composite base ($\omega(b) \ge 2$) and every fixed base-$b$ rational $x > 1$. Moreover, $x$ remains reducible at every level $k \ge k_{\mathrm{death}}(b, x)$.
+  \item \textbf{Exact lattice criterion for prime-numerator rationals in two-prime bases:} Suppose $b = p_1^{e_1} p_2^{e_2}$ ($\omega(b) = 2$) and $m_0$ is a prime coprime to $b$. Then $x$ is killed at level $k \ge k_0$ if and only if there exist integers $(u, v)$ with $-k e_1 \le u \le (k - k_0) e_1$ and $-k e_2 \le v \le (k - k_0) e_2$ such that
+  \begin{equation}\label{eq:dioph-box}
+    1 \;<\; p_1^u\, p_2^v \;<\; x.
+  \end{equation}
+  In particular, even-index convergents $p_{2j}/q_{2j} < \log_{p_1}(p_2)$ yield $p_2^{q_{2j}} / p_1^{p_{2j}} > 1$ striking at $k = \lceil p_{2j}/e_1 \rceil$, while odd-index convergents $p_{2j+1}/q_{2j+1} > \log_{p_1}(p_2)$ yield $p_1^{p_{2j+1}} / p_2^{q_{2j+1}} > 1$ striking at $k = k_0 + \lceil p_{2j+1}/e_1 \rceil$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Since $\log p_2 / \log p_1 \notin \Q$, Dirichlet's approximation theorem~\cite{HW08} furnishes positive integers $r, s \ge 1$ such that $1 < p_2^r / p_1^s < x$. Choose any $k \ge k_0$ with $k e_1 \ge s$ and $(k - k_0) e_2 \ge r$. Then $a := b^k \cdot (p_2^r / p_1^s) = p_1^{k e_1 - s} p_2^{k e_2 + r} \prod_{i \ge 3} p_i^{k e_i}$ is an integer dividing $m_0 b^{2k - k_0} = (x b^k) b^k$ (as $k e_2 + r \le (2k - k_0) e_2$) and satisfies $b^k < a < x b^k$. If $a \mid m_0 b^{2k - k_0}$ lies in $(b^k, x b^k)$ at level $k$, then $a b \mid m_0 b^{2(k+1) - k_0}$ lies in $(b^{k+1}, x b^{k+1})$ at level $k + 1$, proving permanence of extinction.
+
+(2) At level $k \ge k_0$, $m B = m_0 b^{2k - k_0} = m_0 p_1^{(2k - k_0)e_1} p_2^{(2k - k_0)e_2}$. Since $m_0$ is prime and $\gcd(m_0, b) = 1$, any divisor $a \mid m B$ with $b^k < a < m_0 b^{k - k_0}$ takes the form $a = d p_1^\alpha p_2^\gamma$ with $d \in \{1, m_0\}$ and $0 \le \alpha \le (2k - k_0)e_1$, $0 \le \gamma \le (2k - k_0)e_2$. By complementation $a \leftrightarrow m B / a$, a witness exists with $d = m_0$ iff one exists with $d = 1$. Setting $u := \alpha - k e_1$ and $v := \gamma - k e_2$ transforms $b^k < p_1^\alpha p_2^\gamma < x b^k$ identically into~\eqref{eq:dioph-box} on the stated box. Checking the two sign patterns $(u, v) = (-p_{2j}, q_{2j})$ and $(p_{2j+1}, -q_{2j+1})$ yields the exact convergent hitting levels.
+\end{proof}
+
+Using \texttt{ceexp}~v4.1.0 to certify $\operatorname{CF}(\log_{p_1} p_2)$ across four composite bases ($b = 6, 10, 14, 15$), Table~\ref{tab:lifetimes} records exact extinction levels $k_{\mathrm{death}}(b, x)$. Notice that every prime-numerator entry hits a literal continued-fraction convergent of $\log_{p_1}(p_2)$ to the exact integer: $19/12$ ($p_4/q_4$ of $\log_2 3$), $65/28$ ($p_2/q_2$ of $\log_2 5$), $306/109$ ($p_4/q_4$ of $\log_2 7$), and $63/43$ ($p_5/q_5$ of $\log_3 5$, yielding $k = 63 + 2 = 65$). By contrast, composite numerators such as $1.001 = 7 \cdot 11 \cdot 13 / 10^3$ borrow non-smooth prime factors (here $d = 11$) to die dramatically earlier ($k = 29 < 65$). Across all $100$ two-decimal rationals $1.01, 1.02, \dots, 2.00$ in base $10$, the exact lifetime histogram is $\{2:43,\; 3:35,\; 4:1,\; 5:1,\; 6:2,\; 7:3,\; 8:5,\; 9:8,\; 18:1,\; 65:1\}$, with $1.02$ dying at $k = 18$ ($3 \cdot 2^{17}/5^8$) and $1.01$ at $k = 65$ ($5^{28}/2^{65}$).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Certified multi-base extinction levels $k_{\mathrm{death}}(b, x)$ (Theorem~\ref{thm:extinction}) against \texttt{ceexp}-certified $\operatorname{CF}(\log_{p_1} p_2)$ across $b \in \{6, 10, 14, 15\}$. Prime-numerator rationals strike directly on convergents $p_n / q_n$ of $\log_{p_1}(p_2)$.}
+\label{tab:lifetimes}
+\begin{tabular}{@{}rllrrl@{}}
+\toprule
+$b$ & $\operatorname{CF}(\log_{p_1} p_2)$ prefix & $x$ & $k_{\mathrm{death}}$ & Witness ratio $a/b^k \in (1, x)$ & Diophantine origin \\
+\midrule
+$6$ & $[1; 1, 1, 2, 2, 3, 1, 5, \dots]$ & $1 + 1/6$ & $3$ & $3^2 / 2^3 = 1.125000$ & $p_2/q_2 = 3/2$ \\
+$6$ & & $1 + 1/6^2$ & $19$ & $3^{12} / 2^{19} \approx 1.013643$ & $p_4/q_4 = 19/12$ (exact) \\
+$6$ & & $1 + 2/6^2$ & $9$ & $2^8 / 3^5 \approx 1.053498$ & $p_3/q_3 = 8/5$ ($+1$) \\
+$10$ & $[2; 3, 9, 2, 2, 4, 6, 2, \dots]$ & $1 + 1/10$ & $8$ & $2^7 / 5^3 = 1.024000$ & $p_1/q_1 = 7/3$ ($+1$) \\
+$10$ & & $1 + 1/10^2$ & $65$ & $5^{28} / 2^{65} \approx 1.009742$ & $p_2/q_2 = 65/28$ (exact) \\
+$10$ & & $1 + 2/10^2$ & $18$ & $3 \cdot 2^{17} / 5^8 \approx 1.006633$ & composite factor $d = 3$ \\
+$10$ & & $1 + 1/10^3$ & $29$ & $11 \cdot 5^{11} / 2^{29} \approx 1.000444$ & composite factor $d = 11$ \\
+$14$ & $[2; 1, 4, 5, 4, 5, 4, 1, \dots]$ & $1 + 1/14$ & $10$ & $3 \cdot 7^3 / 2^{10} \approx 1.004883$ & composite factor $d = 3$ \\
+$14$ & & $1 + 1/14^2$ & $306$ & $7^{109} / 2^{306} \approx 1.001170$ & $p_4/q_4 = 306/109$ (exact) \\
+$15$ & $[1; 2, 6, 1, 1, 1, 3, 7, \dots]$ & $1 + 1/15$ & $5$ & $2 \cdot 5^3 / 3^5 \approx 1.028807$ & composite factor $d = 2$ \\
+$15$ & & $1 + 1/15^2$ & $27$ & $2 \cdot 5^{18} / 3^{27} \approx 1.000498$ & composite factor $d = 2$ \\
+$15$ & & $1 + 2/15^2$ & $65$ & $3^{63} / 5^{43} \approx 1.006767$ & $p_5/q_5 = 63/43$ ($+2$, exact) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Prime-Zeta Decomposition \texorpdfstring{$\zeta_{M_k^{(b)}}(s)$}{zeta Mk(b)(s)} and Analytic Spectral Transfer}\label{sec:zeta}
+% ===========================================================================
+
+A direct analytic consequence of Theorems~\ref{thm:unified-char} and~\ref{thm:upper-wall} is that the Dirichlet series supported on the super-unit mirror branch $M_k^{(b)}$ differs from a rescaled copy of the classical prime zeta function $P(s) := \sum_{p \in \PP} p^{-s}$~\cite{Fr68,Te15} by an \emph{entire} finite Dirichlet polynomial.
+
+\begin{theorem}[Prime-Zeta Decomposition and Riemann-Zero Spectral Transfer]\label{thm:zeta}
+Fix any base $b \ge 2$ and any level $k \ge 1$ (with upper wall $W_k(b)$ from Theorem~\ref{thm:upper-wall}; in particular $W_k(b) = p_1$ whenever $\omega(b) = 1$ or $k e_1 \ge \lfloor \log_{p_1}(p_{\max}(b)) \rfloor$). Define the scaled Dirichlet series
+\[
+  \zeta_{M_k^{(b)}}(s) \;:=\; \sum_{m \in M_k^{(b)}} \left(\frac{m}{b^k}\right)^{-s}
+  \qquad (\operatorname{Re}(s) > 1).
+\]
+\begin{enumerate}
+  \item \textbf{Exact decomposition:} For every $s \in \C$ with $\operatorname{Re}(s) > 1$,
+  \begin{equation}\label{eq:prime-zeta-decomp}
+    \zeta_{M_k^{(b)}}(s) \;=\; b^{k s}\, P(s) \;+\; C_{b, k}(s) \;-\; b^{k s} \sum_{p \le b^k} p^{-s},
+  \end{equation}
+  where $P(s) = \sum_{p \in \PP} p^{-s}$ is the prime zeta function and
+  \[
+    C_{b, k}(s) \;:=\; \sum_{\substack{m \in M_k^{(b)} \cap (b^k,\, W_k(b) b^k] \\ m \text{ composite}}} \left(\frac{m}{b^k}\right)^{-s}
+  \]
+  is a finite Dirichlet polynomial (hence entire on all of $\C$).
+  \item \textbf{Analytic continuation, Riemann-zero singularities, and natural boundary:} The function $\zeta_{M_k^{(b)}}(s)$ continues analytically to the half-plane $\operatorname{Re}(s) > 0$ punctured at the logarithmic branch points $s = 1/n$ ($n \ge 1$) and $s = \rho / n$ ($n \ge 1$, $\rho$ running over every nontrivial zero of the Riemann zeta function $\zeta(s)$), and has the imaginary axis $\operatorname{Re}(s) = 0$ as its natural boundary.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) By Theorem~\ref{thm:unified-char}(3), every prime $p > b^k$ lies in $M_k^{(b)}$, while by Theorem~\ref{thm:upper-wall}(1) every composite element of $M_k^{(b)}$ lies in $(b^k, W_k(b) b^k]$. Splitting the sum over primes and composites gives
+\[
+  \zeta_{M_k^{(b)}}(s)
+  = b^{k s} \sum_{p > b^k} p^{-s} + \sum_{\substack{m \in M_k^{(b)} \cap (b^k,\, W_k(b) b^k] \\ m \text{ composite}}} \left(\frac{m}{b^k}\right)^{-s}
+  = b^{k s}\Bigl(P(s) - \sum_{p \le b^k} p^{-s}\Bigr) + C_{b, k}(s),
+\]
+converging absolutely on $\operatorname{Re}(s) > 1$ because $P(s)$ does.
+
+(2) The two correction terms $C_{b, k}(s)$ and $-b^{ks}\sum_{p \le b^k} p^{-s}$ are finite linear combinations of exponentials $c^{-s}$, hence entire, and the prefactor $b^{ks}$ is entire and nonvanishing. By M\"obius inversion of the Euler product~\cite{Fr68},
+\[
+  P(s) \;=\; \sum_{n = 1}^\infty \frac{\mu(n)}{n}\, \log \zeta(n s) \qquad (\operatorname{Re}(s) > 0),
+\]
+whose logarithmic singularities on $\operatorname{Re}(s) > 0$ occur precisely at $s = 1/n$ and $s = \rho / n$ (for $\mu(n) \neq 0$, where $\zeta(\rho) = 0$), and which admits no analytic continuation across $\operatorname{Re}(s) = 0$ by the Landau--Walfisz theorem~\cite{LW20}. Multiplying by the nonvanishing entire factor $b^{ks}$ and adding entire functions preserves every singularity and the natural boundary identically.
+\end{proof}
+
+% ===========================================================================
+\section{Empirical Spectral Transfer and Cross-Paper Diagnostics {[emp]}}\label{sec:empirical}
+% ===========================================================================
+
+To test the finite-scale visibility of Theorem~\ref{thm:zeta} and connect the graded family $\mathcal{N}^{(b)}$ directly to the companion invariants of~\cite{LP26h,LP26i,LP26m,LP26q,LP26s,LP26t,LP26u}, we record two controlled empirical experiments {[emp]} executed on \texttt{ceexp}~v4.1.0.
+
+\subsection{Million-Scale Hann-Windowed Riemann-Zero Spectrometer {[emp]}}
+
+For a sequence $\mathcal{A} \subset (A, X]$ ($X = 10^6$), form the smooth Hann-windowed cosine probe
+\[
+  R_{\mathcal{A}}(\gamma) \;:=\; \sum_{n \in \mathcal{A}} w(n)\, \frac{\ln n}{\sqrt{n}}\, \cos(\gamma \ln n),
+  \qquad w(n) := \sin^2\!\left(\pi\, \frac{\ln n - \ln A}{\ln X - \ln A}\right),
+\]
+which by the explicit formula for $\psi(x)$ exhibits sharp negative dips at the ordinates $\gamma_j$ of nontrivial zeros $\rho_j = \tfrac{1}{2} + i \gamma_j$ of $\zeta(s)$ whenever $\mathcal{A}$ carries the prime spectrum, while hovering near $0$ at off-zero controls (we evaluate at the first $30$ Riemann zeros $\gamma_1 \approx 14.1347, \dots, \gamma_{30} \approx 101.3179$ and at the $30$ midpoints $\tilde{\gamma}_j := \tfrac{1}{2}(\gamma_j + \gamma_{j+1})$). Table~\ref{tab:riemann-spec} shows that $M_2^{(10)}$ on $(100, 10^6)$ tracks $\PP$ across all $30$ Riemann zeros to maximum pointwise deviation $0.02659$ (Welch $t = -15.41$, $30/30$ hits $< -1$), whereas the sub-unit union $\bigcup D_k^{(10)}$ exhibits base-$10$ logarithmic-clock harmonics at frequencies $2\pi m / \ln 10$ caught immediately by off-zero controls {[emp]}.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Empirical {[emp]} $10^6$-scale Hann-windowed Riemann spectrometer across the first $30$ nontrivial zeros $\gamma_1, \dots, \gamma_{30}$ versus $30$ midpoint controls. On $(100, 10^6)$, $M_2^{(10)}$ matches the rational primes $\PP$ to $\max_{1 \le j \le 30} |R_{\PP}(\gamma_j) - R_{M_2^{(10)}}(\gamma_j)| = 0.02659$.}
+\label{tab:riemann-spec}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Sequence $\mathcal{A}$ & Range $(A, X)$ & Zeros mean (sd) & Hits $< -1$ & Controls mean (sd) & Welch $t$ \\
+\midrule
+Rational primes $\PP$ & $(100, 10^6)$ & $-4.602$ ($0.238$) & $30/30$ & $-0.360$ ($1.488$) & $-15.41$ \\
+$M_2^{(10)}$ (exact) & $(100, 10^6)$ & $-4.605$ ($0.240$) & $30/30$ & $-0.359$ ($1.491$) & $-15.41$ \\
+$M_3^{(10)}$ (exact) & $(1{,}000, 10^6)$ & $-3.430$ ($0.313$) & $30/30$ & $-0.339$ ($1.684$) & $-9.88$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-Paper Invariant Bridges {[emp]}}
+
+Evaluating companion-paper probes from \texttt{ceexp}~v4.1.0 across $D_4^{(10)}$ and $M_4^{(10)} \cap (10^4, 2\cdot 10^4)$ reveals four reproducible cross-paper bridges (with Benjamini--Hochberg FDR control at $q = 0.01$ over $33$ tested hypotheses: $20$ verified signals, $13$ null/noise rejections {[emp]}):
+\begin{enumerate}
+  \item \textbf{Modular power-residue thermometry~\cite{LP26q}:} Writing $N_b(n) := (b^n \bmod n)/n$, coprime composite impostors on opposite sides of the unit mirror exhibit virtually identical base-$2$ mean temperature: $\bar{N}_2(D_4^{(10)}\text{ imp.}) = 0.2826$ ($N = 1{,}545$) versus $\bar{N}_2(M_4^{(10),\times}\text{ imp.}) = 0.2824$ ($N = 602$), while full $M_4^{(10)}$ composite impostors ($N = 2{,}185$, including multiples of $2$ and $5$) exhibit a massive base-$10$ thermal jump $\bar{N}_{10} - \bar{N}_2 = 0.3660 - 0.1998 = +0.1662$ ($z = +19.03$, $p = 8.85 \times 10^{-81}$).
+  \item \textbf{Root-carry locking and $\Sigma\Delta$ variance~\cite{LP26i,LP26m}:} Over $600$-step square-root carry chains, $M_4^{(10)}$ achieves $596/600$ ($99.3\%$) zero-carry locking ($\Sigma\Delta$ variance $135.47$ at window $W = 100$) versus $582/600$ ($97.0\%$) on $D_4^{(10)}$ and $534/600$ ($89.0\%$) on primes $\PP$.
+  \item \textbf{Base-$2$ Fermat pseudoprimes and M\"obius--Teichm\"uller zeros~\cite{LP26h,LP26s}:} Among all $36$ odd composite base-$2$ Fermat pseudoprimes ($2^n \equiv 2 \pmod n$) up to $20{,}000$, exactly two survive in $D_4^{(10)}$ ($8{,}321 = 53 \cdot 157$, with $g_2(8{,}321) = -2$ by the semiprime equivalence of~\cite{LP26h}, and $8{,}481 = 3 \cdot 11 \cdot 257$) and two survive in $M_4^{(10)}$ ($10{,}261 = 31 \cdot 331$ with $g_2(10{,}261) = -2$, and the Carmichael number $10{,}585 = 5 \cdot 29 \cdot 73$). Among the $7$ odd composite zeros of the M\"obius--Teichm\"uller anti-sequence $g_2(n) = (\mu * f_2)(n) = 0$ up to $20{,}000$, none survive in $D_4^{(10)}$ and exactly one survives in $M_4^{(10)}$, namely $12{,}005 = 5 \cdot 7^4$.
+  \item \textbf{Gaussian $\Z[i]$ norm enrichment~\cite{LP26t} and power-tower expansions~\cite{LP26u}:} Among first-quadrant Gaussian lattice points with norm $a^2 + b^2 \in [500, 1{,}000)$, $262 / 392$ ($66.8\%$) have norm in $D_3^{(10)}$, versus $353 / 782$ ($45.1\%$) in $M_3^{(10)}$ on $(1{,}000, 2{,}000)$. Evaluating $S_{\mathcal{A}} = \sum_{n \in \mathcal{A}} n^{-n}$ via \texttt{ceexp} gives certified continued-fraction prefixes $[0; 2917, 1, 11]$ on $D_1^{(10)}$ and $[0; 276205731956, 1, 1, 3, 1, 1, 2, 1, 20, 1, 1]$ on $M_1^{(10)} \cap [11, 29]$.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Summary {[emp]} of cross-paper diagnostics linking $D_k^{(10)}$ and $M_k^{(10)}$ to companion invariants in~\cite{LP26h,LP26i,LP26m,LP26q,LP26s,LP26t}.}
+\label{tab:cross-paper}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Family (base $10$, $k = 4$) & $N$ & $\bar{N}_2$ & $\bar{N}_{10}$ & $\bar{N}_{30}$ & $2^n \equiv 2 \pmod n$ & Carry lock ($/600$) \\
+\midrule
+Rational primes $\PP$ & $2{,}000$ & $0.0020$ & $0.0072$ & $0.0166$ & $99.8\%$ & $534$ ($89.0\%$) \\
+$D_4^{(10)}$ all & $2{,}105$ & $0.2075$ & $0.2557$ & $0.3086$ & $58.0\%$ & $582$ ($97.0\%$) \\
+$D_4^{(10)}$ composite impostors & $1{,}545$ & $0.2826$ & $0.3478$ & $0.4189$ & $0.0\%$ & $577$ ($96.2\%$) \\
+$M_4^{(10)} \cap (10^4, 2\cdot 10^4)$ all & $3{,}218$ & $0.1357$ & $0.2488$ & $0.2566$ & $13.2\%$ & $596$ ($99.3\%$) \\
+$M_4^{(10)}$ composite impostors & $2{,}185$ & $0.1998$ & $0.3660$ & $0.3769$ & $0.2\%$ & $595$ ($99.2\%$) \\
+$M_4^{(10),\times}$ coprime impostors & $602$ & $0.2824$ & $0.3627$ & $0.4967$ & $0.2\%$ & --- \\
+All composites in $(5{,}000, 10^4)$ & $2{,}000$ & $0.3639$ & $0.4466$ & $0.4712$ & $0.0\%$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Reproducibility, Software Verification, and Archival Sequences}\label{sec:repro}
+% ===========================================================================
+
+Every unconditional theorem and table in this paper---Theorem~\ref{thm:unified-char} across eight bases, the Sharp Universal Upper Wall $W_k(b)$ and exact $p_2^{k e_2 + 1}$ attainments of Theorem~\ref{thm:upper-wall} and Table~\ref{tab:upper-wall}, all $18$ entries of Table~\ref{tab:mmax-base2} ($k = 3, \dots, 20$) together with the Mersenne-prime characterizations and odd prime-power hits of Theorem~\ref{thm:mersenne}, all $23$ unconditional $p_1$-scaling-window certificates of Table~\ref{tab:mirror-atlas} through $P_7\# = 510{,}510$ (Proposition~\ref{prop:scaling-cert}, Theorem~\ref{thm:dual-phase}, Corollary~\ref{cor:primorial-mirror}), the exact base-$10$ mirror onset $k_0^*(10) = 6$ (Corollary~\ref{cor:base10-mirror}), $r$-ary nesting and all shattering witnesses of Table~\ref{tab:rary-mirror} (Theorem~\ref{thm:rary-mirror}), the multi-base Diophantine lifetimes and \texttt{ceexp}-certified $\operatorname{CF}(\log_{p_1} p_2)$ convergents of Table~\ref{tab:lifetimes} (Theorem~\ref{thm:extinction}), the Prime-Zeta identity of Theorem~\ref{thm:zeta}, and representative empirical cross-checks of Section~\ref{sec:empirical}---are verified deterministically by \path{verify_paper23.py} with bit-identical output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
+
+Two natural sequences arising from this mirror duality are recorded for archival indexing (complementing the sub-unit sequences of~\cite{LP26v}):
+\begin{itemize}
+  \item Base-$2$ largest coprime composite survivors $M_{\max}(2, k)$ for $k \ge 3$:
+  9, 21, 49, 93, 217, 427, 961, 1891, 3937, 7781, 16129, 31877, 64643, 129667, 259081, 519811, 1042441, 2083337, \dots
+  \item Primorial upper prime-purity rational ceilings $\Theta^*(P_m\#)$ for $m \ge 2$:
+  $47/36$, $7/6$, $11/10$, $13/12$, $17/16$, $19/18$, \dots
+\end{itemize}
+
+\section*{AI Usage Disclosure}
+The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+
+\begin{thebibliography}{19}
+\bibitem{Fo08}
+K.~Ford,
+\emph{The distribution of integers with a divisor in a given interval},
+Ann.\ of Math.\ (2) \textbf{168} (2008), 367--433.
+\doi{10.4007/annals.2008.168.367}
+
+\bibitem{Fr68}
+C.-E.~Fr\"oberg,
+\emph{On the prime zeta function},
+BIT \textbf{8} (1968), 187--202.
+\doi{10.1007/BF01933420}
+
+\bibitem{HW08}
+G.~H.~Hardy and E.~M.~Wright,
+\emph{An Introduction to the Theory of Numbers},
+6th ed., Oxford University Press, Oxford, 2008.
+\doi{10.1093/oso/9780199219858.001.0001}
+
+\bibitem{LW20}
+E.~Landau and A.~Walfisz,
+\emph{\"Uber die Nichtfortsetzbarkeit einiger durch Dirichletsche Reihen definierter Funktionen},
+Rend.\ Circ.\ Mat.\ Palermo \textbf{44} (1920), 82--86.
+\doi{10.1007/BF03014596}
+
+\bibitem{LP26h}
+N.~Le\'on Parra,
+\emph{M\"obius--Teichm\"uller Anti-Sequences of Modular Residue Operators: Exact $p$-adic Digit Extraction, Wieferich Criteria, and Dirichlet--Ces\`aro Laws},
+Zenodo, 2026. \doi{10.5281/zenodo.25388623}
+
+\bibitem{LP26i}
+N.~Le\'on Parra,
+\emph{Retrospective Sigma--Delta Duality, Class-I Hyperuniformity of Root Carry Chains, and Zeta-Locked $d$-th Root Polygonal Stars},
+Zenodo, 2026. \doi{10.5281/zenodo.25399915}
+
+\bibitem{LP26m}
+N.~Le\'on Parra,
+\emph{Carry Phase-Locking in Consecutive Prime-Product Root Chains and Square-Freezing Dichotomies on Powerful and Achilles Numbers},
+Zenodo, 2026. \doi{10.5281/zenodo.25389880}
+
+\bibitem{LP26p}
+N.~Le\'on Parra,
+\emph{Highly $r$-Almost-Prime-Divisible Numbers (tau\_r-Records), Decimal-Ring Arithmetic in $\mathbb{Z}[1/b]$, and Root Carry-Locking Phase Transitions},
+Zenodo, 2026. \doi{10.5281/zenodo.25399920}
+
+\bibitem{LP26q}
+N.~Le\'on Parra,
+\emph{Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Power-Residue Thermometry},
+Zenodo, 2026. \doi{10.5281/zenodo.25402140}
+
+\bibitem{LP26r}
+N.~Le\'on Parra,
+\emph{Bounded-Precision Decimal Irreducibles $D_k^{(b)}$, Exact Semiprime Survival Dichotomies, and Algebraic Coalescence of Copeland--Erd\H{o}s Expansions},
+Zenodo, 2026. \doi{10.5281/zenodo.25402144}
+
+\bibitem{LP26s}
+N.~Le\'on Parra,
+\emph{Reciprocal Semiprime Zeros of the M\"obius--Teichm\"uller Anti-Sequence $g_b(pq) = 0$, Triple Modular Obstructions, and Mersenne-Factorization Parametrization},
+Zenodo, 2026. \doi{10.5281/zenodo.25399925}
+
+\bibitem{LP26t}
+N.~Le\'on Parra,
+\emph{Arithmetic Dynamics of Integral Sphere Packings: Modular Extinction Filters, Eisenstein Collapse, and Continued-Fraction Seismographs for Local--Global Completeness},
+Zenodo, 2026. \doi{10.5281/zenodo.25399930}
+
+\bibitem{LP26u}
+N.~Le\'on Parra,
+\emph{Diophantine Rigidity of Super-Exponential Power-Tower Sums, Exact Determinant-$b$ M\"obius Scaling in Padded Continued Fractions, and Zero-Run Amplification on Metallic Numbers},
+Zenodo, 2026. \doi{10.5281/zenodo.25402145}
+
+\bibitem{LP26v}
+N.~Le\'on Parra,
+\emph{Prime-Purity Windows in Bounded-Precision Base-$b$ Irreducibles: Fermat-Prime Frontiers, Macroscopic Phase Transitions, Prime-Base Collapse, and $r$-Ary Shattering},
+Zenodo, 2026. \doi{10.5281/zenodo.25462442}
+
+\bibitem{RS62}
+J.~B.~Rosser and L.~Schoenfeld,
+\emph{Approximate formulas for some functions of prime numbers},
+Illinois J.\ Math.\ \textbf{6} (1962), 64--94.
+\doi{10.1215/ijm/1255631807}
+
+\bibitem{Te15}
+G.~Tenenbaum,
+\emph{Introduction to Analytic and Probabilistic Number Theory},
+3rd ed., Graduate Studies in Mathematics, vol.~163, American Mathematical Society, Providence, RI, 2015.
+\doi{10.1090/gsm/163}
+\end{thebibliography}
+
+\end{document}
