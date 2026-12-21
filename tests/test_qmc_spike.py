@@ -194,10 +194,11 @@ class TestQmcRootChainsSpike(unittest.TestCase):
         if current:
             tables.append(current)
 
-        # Expect 3 tables: 1D tanh-sinh (7 cols, 12 data rows), tails (4 cols, 2 rows),
-        # and QMC grid (6 cols, 15 data rows).
-        self.assertEqual(len(tables), 3)
-        expected_shapes = [(7, 12), (4, 2), (6, 15)]
+        # Expect 5 tables. Phase 1: 1D tanh-sinh (7 cols, 12 data rows), tails (4 cols, 2 rows)
+        # and QMC grid (6 cols, 15 data rows). Phase 2 (section 3): quadrature against mpmath,
+        # Arb and SciPy (5 cols, 4 rows) and lowest-error counts on the Genz grid (8 cols, 6 rows).
+        self.assertEqual(len(tables), 5)
+        expected_shapes = [(7, 12), (4, 2), (6, 15), (5, 4), (8, 6)]
         for idx, (tbl, (exp_cols, exp_rows)) in enumerate(zip(tables, expected_shapes, strict=True)):
             self.assertEqual(len(tbl) - 2, exp_rows, f"table {idx} data row count mismatch")
             for row_idx, row in enumerate(tbl):
