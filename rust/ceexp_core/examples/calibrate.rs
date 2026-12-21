@@ -1,11 +1,12 @@
 //! Timings for the calibration of the engine's thresholds (#309).
 //!
 //! `benchmarks/calibrate_thresholds.py` builds this example once per candidate value of a
-//! threshold, through the variables `CEEXP_TUNE_*` that `ceexp_core` reads when it is
-//! compiled (its module `tune`), and runs the builds in alternation. A run times one group
-//! of operations at the sizes it is given and prints one line of JSON per size. Each line
-//! also carries a 64-bit FNV-1a fingerprint of the results, which is not cryptographic and
-//! must be the same in every build: a threshold changes the time, never a value.
+//! threshold, through the variables `CEEXP_TUNE_*` that `ceexp-bigint` and `ceexp_core`
+//! read when they are compiled (the module `tune` of `ceexp-bigint`), and runs the builds
+//! in alternation. A run times one group of operations at the sizes it is given and prints
+//! one line of JSON per size. Each line also carries a 64-bit FNV-1a fingerprint of the
+//! results, which is not cryptographic and must be the same in every build: a threshold
+//! changes the time, never a value.
 //!
 //! ```text
 //! cargo run --release -p ceexp_core --example calibrate -- mul 16,24,32,48
@@ -201,6 +202,8 @@ fn point(group: &str, size: usize) -> Option<(f64, u64)> {
 }
 
 fn main() {
+    // The integer engine runs on the thread pool of ceexp_core, as in the bindings.
+    ceexp_core::threads::lend_to_engine();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [group, sizes] = &args[..] else {
         eprintln!("usage: calibrate GROUP SIZE[,SIZE...]");

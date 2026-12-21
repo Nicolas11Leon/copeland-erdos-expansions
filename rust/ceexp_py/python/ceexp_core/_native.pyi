@@ -253,7 +253,7 @@ def terms_ascii(
     /,
 ) -> bytes | None: ...
 
-# Diagnostics, outside the contract tables: the limb kernels of ceexp_asm in use (ADR-0012).
+# Diagnostics, outside the contract tables: the limb kernels of ceexp-bigint in use (ADR-0012).
 # ceexp never calls it, and no result depends on it.
 CpuFeatures = TypedDict(
     "CpuFeatures",

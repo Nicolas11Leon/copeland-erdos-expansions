@@ -10,7 +10,7 @@
 ## 0. Principios y Reglas Transversales Heredadas de `v4.0.0`
 
 Todo ticket de `v4.1.0` respeta los mismos candados que blindaron `v4.0.0`:
-1. **Aislamiento de `unsafe`:** `rust/ceexp_core` mantiene `#![forbid(unsafe_code)]`; cualquier nuevo kernel ASM/SIMD vive exclusivamente en `rust/ceexp_asm` con espejo `scalar`, comentarios `// SAFETY:`, páginas de guarda en `rust/fuzz` y pruebas en Miri / QEMU / Intel SDE.
+1. **Aislamiento de `unsafe`:** `rust/ceexp_core` mantiene `#![forbid(unsafe_code)]`; cualquier nuevo kernel ASM/SIMD vive exclusivamente en el módulo interno `asm` de `rust/ceexp_bigint` (`rust/ceexp_asm` hasta `B5.3`, ADR-0015) con espejo `scalar`, comentarios `// SAFETY:`, páginas de guarda en `rust/fuzz` y pruebas en Miri / QEMU / Intel SDE.
 2. **Paridad bit a bit inquebrantable:** la API pública existente (`list[int]`, certificados JSON `schema_version = 2`, las **16 suites de verificación** de Papers 1–17) mantiene compatibilidad total e idénticos digests `SHA-256` en los cuatro backends (`rust+asm`, `rust+scalar`, `gmpy2`, `stdlib`).
 3. **Gate de no regresión con tolerancia al ruido (`A5.2`) y presupuesto de RAM acotada:**
    - **Tiempo:** ningún PR puede ser más lento que `v4.0.0` en ningún tamaño medido siguiendo el protocolo de `A5.2` (`benchmarks/bench_release.py` + `rust/ceexp_core/examples/telemetry.rs`, mediciones alternadas, mejor de 5, umbral de ruido del **1 %** y repetición para confirmar cualquier regresión aparente).

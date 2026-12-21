@@ -157,6 +157,8 @@ impl Operands {
 }
 
 fn main() {
+    // The integer engine runs on the thread pool of ceexp_core, as in the bindings.
+    ceexp_core::threads::lend_to_engine();
     let only: Vec<String> = std::env::args().skip(1).collect();
     let wanted = |name: &str| only.is_empty() || only.iter().any(|o| o == name);
     let mut rng = SplitMix64(0x5eed);

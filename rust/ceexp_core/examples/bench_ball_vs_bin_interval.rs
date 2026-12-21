@@ -41,6 +41,8 @@ where
 }
 
 fn main() {
+    // The integer engine runs on the thread pool of ceexp_core, as in the bindings.
+    ceexp_core::threads::lend_to_engine();
     println!("| Operation | Bits | BinInterval (ms) | Ball (ms) | Speedup | A/A control |");
     println!("| :--- | ---: | ---: | ---: | ---: | ---: |");
     for &bits in &[10_000i64, 100_000, 1_000_000] {

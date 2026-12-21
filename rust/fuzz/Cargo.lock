@@ -21,24 +21,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ceexp-bigint"
+version = "0.1.0"
+
+[[package]]
 name = "ceexp-fuzz"
 version = "0.0.0"
 dependencies = [
- "ceexp_asm",
+ "ceexp-bigint",
  "ceexp_core",
  "libc",
  "libfuzzer-sys",
 ]
 
 [[package]]
-name = "ceexp_asm"
-version = "4.0.0"
-
-[[package]]
 name = "ceexp_core"
 version = "4.0.0"
 dependencies = [
- "ceexp_asm",
+ "ceexp-bigint",
  "rayon",
 ]
 

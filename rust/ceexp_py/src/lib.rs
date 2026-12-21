@@ -2236,7 +2236,7 @@ fn terms_ascii<'py>(
 // Diagnostics, outside the contract tables (docs/native/contract.md, Diagnostics)
 
 /// cpu_features() -> dict: the limb kernels in use. `arch`, the CPU features that
-/// `ceexp_asm` detected (`detected`), what `CEEXP_ASM_MODE` asks for (`mode`, and
+/// `ceexp-bigint` detected (`detected`), what `CEEXP_ASM_MODE` asks for (`mode`, and
 /// `ignored_mode` when it names no level), the highest level of the CPU and the build
 /// (`max_level`), the level in use (`level`) and the version of each kernel (`kernels`).
 /// `ceexp` never calls it, and no result depends on it.
@@ -2260,6 +2260,9 @@ fn cpu_features(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // The integer engine of ceexp-bigint has no thread pool of its own: it gets that of
+    // ceexp_core before any kernel runs (amendment of ADR-0015).
+    ceexp_core::threads::lend_to_engine();
     m.add("CONTRACT_VERSION", CONTRACT_VERSION)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("MAX_BITS", MAX_BITS)?;

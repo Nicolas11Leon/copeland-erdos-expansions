@@ -1,8 +1,8 @@
-//! Helpers of the fuzz targets of `ceexp_asm` and `ceexp_core` (#308): a reader of the
+//! Helpers of the fuzz targets of `ceexp-bigint` and `ceexp_core` (#308): a reader of the
 //! fuzzer's bytes, operands of chosen shapes, and oracles that share no code with the
 //! engine, so that a wrong result of the engine cannot also be the oracle's.
 
-use ceexp_asm::dispatch::{Kernels, Level, kernels_for};
+use ceexp_bigint::limb::dispatch::{Kernels, Level, kernels_for};
 use ceexp_core::bigint::Int;
 
 /// Reads the fuzzer's bytes front to back; once they run out, every read gives zeros.
@@ -176,7 +176,7 @@ pub fn pow_mod_u64(b: u64, mut e: u64, m: u64) -> u64 {
     acc as u64
 }
 
-/// The tables of the levels of `ceexp_asm` that this CPU and this build have, above the
+/// The tables of the levels of the limb kernels of `ceexp-bigint` that this CPU and this build have, above the
 /// scalar mirror, which comes first.
 pub fn tables() -> Vec<&'static Kernels> {
     let tables: Vec<_> = Level::ALL.into_iter().filter_map(kernels_for).collect();
@@ -200,7 +200,7 @@ pub fn magnitude_limbs(x: &Int) -> Vec<u64> {
 /// A copy of some values in pages of their own, flush against a page that can be neither
 /// read nor written: the page after them when `at_end`, the one before them otherwise. A
 /// kernel that touches one element past that edge faults at once. AddressSanitizer alone
-/// would not see it in the `asm!` blocks of `ceexp_asm`: it checks only the loads and
+/// would not see it in the `asm!` blocks of `ceexp-bigint`: it checks only the loads and
 /// stores that the compiler emits.
 pub struct Guarded<T: Copy> {
     base: *mut libc::c_void,

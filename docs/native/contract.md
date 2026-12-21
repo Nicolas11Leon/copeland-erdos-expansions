@@ -7,8 +7,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 | Path | Role |
 | :--- | :--- |
 | `rust/ceexp_core` | Pure Rust library: no Python dependency, `#![forbid(unsafe_code)]`, one module per kernel family, unit tests against independent oracles. |
-| `rust/ceexp_core/src/bigint.rs` | The integer type `Int`, over the crate's own engine in `bigint/` ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md); `dashu-int` up to 3.0.1). Every other module, the bindings included, uses `Int`. |
-| `rust/ceexp_asm` | Limb kernels (release 4.0, [ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)): a safe scalar mirror of each kernel, and versions in assembly or SIMD chosen at run time from the CPU features. It holds all the `unsafe` code of the workspace and has no dependency. |
+| `rust/ceexp_bigint` | The crate `ceexp-bigint` (release 4.1, [ADR-0015](../adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)), which `ceexp_core` re-exports as `ceexp_core::bigint`. It has no dependency and holds: the integer type `Int` and the engine below it ([ADR-0011](../adrs/0011-motor-bigint-propio-cero-dependencias.md); `dashu-int` up to 3.0.1), which every module of `ceexp_core`, the bindings included, uses; and, in its internal module `asm`, the limb kernels ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)): a safe scalar mirror of each kernel, and versions in assembly or SIMD chosen at run time from the CPU features. Those versions hold all the `unsafe` code of the workspace. Up to 4.0 the engine was `rust/ceexp_core/src/bigint.rs`, and the limb kernels were the crate `rust/ceexp_asm`. |
 | `rust/ceexp_py` | PyO3 bindings, built by maturin into the `ceexp-core` package: Python package `ceexp_core`, native module `ceexp_core._native`, abi3 for CPython ≥ 3.11. |
 | `src/ceexp/_backend.py` | Discovery, contract check and backend selection. |
 | `src/ceexp/<module>.py` | Public API: validates arguments and dispatches to the native kernel or to its own pure-Python code. |
@@ -37,7 +36,7 @@ This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-cor
 
 ## Diagnostics
 
-`ceexp_core.cpu_features()` (`ceexp_core::cpu_features()` in Rust, added by #291 for release 4.0) returns a `dict`: the architecture of the build (`arch`), the CPU features that `ceexp_asm` detected (`detected`), what the environment variable `CEEXP_ASM_MODE` asks for (`mode`, and `ignored_mode` when its value names no level), the highest level that the CPU and the build have (`max_level`), the level in use (`level`) and the version of each limb kernel (`kernels`). `CEEXP_ASM_MODE` (`auto`, `scalar`, `baseline`, `adx`, `avx2` or `avx512`; read once, at the first kernel call) can only lower the level: a level above what the CPU has gives the highest level it has ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)).
+`ceexp_core.cpu_features()` (`ceexp_core::cpu_features()` in Rust, added by #291 for release 4.0) returns a `dict`: the architecture of the build (`arch`), the CPU features that `ceexp-bigint` detected (`detected`), what the environment variable `CEEXP_ASM_MODE` asks for (`mode`, and `ignored_mode` when its value names no level), the highest level that the CPU and the build have (`max_level`), the level in use (`level`) and the version of each limb kernel (`kernels`). `CEEXP_ASM_MODE` (`auto`, `scalar`, `baseline`, `adx`, `avx2` or `avx512`; read once, at the first kernel call) can only lower the level: a level above what the CPU has gives the highest level it has ([ADR-0012](../adrs/0012-crate-ceexp-asm-dispatch-runtime.md)).
 
 The function is outside the tables below and carries no contract version: `ceexp` never calls it, and no result depends on it, since every version of a limb kernel returns the bits of its scalar mirror. Benchmarks and bug reports read it, after checking that the installed `ceexp-core` has it.
 
@@ -1063,7 +1062,7 @@ There is no `gmpy2` threshold: the analyzers do not use `gmpy2`, so `auto` forwa
 
 ### Threads
 
-The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then joins them in parallel: its three products, or, when they share their transforms (Algorithms below), the work of the three primes of the transform; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread.
+The pool of version 9 moves to `threads.rs` and serves both kernels: the residues of a sample and the radicals of a window of at least `PARALLEL_MIN = 1024` elements are spread over it, as in version 9. The exact sum splits its pairs in halves: a subtree of at least `SPLIT_MIN_PAIRS = 256` pairs sums its two halves on two threads of the pool, and then joins them in parallel: its three products, or, when they share their transforms (Algorithms below), the work of the three primes of the transform; smaller subtrees, down to leaves of `LEAF_PAIRS = 8` pairs summed one after the other, run on one thread. The values are the same on any number of threads. In a forked child, where the pool has no threads, and without the feature `parallel`, everything runs on the calling thread. From 4.1 (B5.3) the joins run in the crate `ceexp-bigint`, which has no pool of its own: the bindings lend it this one when Python imports them (`ceexp_core::threads::lend_to_engine`, amendment of [ADR-0015](../adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)), and its products and primes run on it as before.
 
 The two constants come from one-off timings of the kernel alone (best of seven batches of about 0.1 s) on 1,000 to 100,000 small terms and on 2,000 and 10,000 terms near 2^63. On one thread, leaves of 4 to 128 pairs took from 0.194 ms (8 pairs) to 0.260 ms (128 pairs) on 1,000 small terms, and 4.50 ms (8 pairs) against 4.82 ms (32 pairs) on 10,000; near 2^63 the leaf size changed the time by less than 5 %. On 8 threads, splitting from 256 pairs took 1.65 to 1.68 ms on 2,000 terms near 2^63, against 2.03 to 2.07 ms from 1,024 pairs and 3.3 ms from 4,096 (with leaves of 32 pairs), and 0.288 to 0.289 ms on 2,000 small terms, against 0.337 to 0.342 ms from 1,024 pairs; on 10,000 and 100,000 terms the split changed nothing beyond the noise of the timings, which varied by up to 9 % between two runs of the same settings. Splitting from 128 pairs took about 8 % less time on 1,000 small terms (0.167 to 0.168 against 0.180 to 0.182 ms) and gained nothing elsewhere, while each split costs a few microseconds on one thread: from 256 pairs, one thread took at most 6 % longer than from 1,024 (0.206 against 0.194 ms on 1,000 small terms).
 
@@ -1137,7 +1136,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 ### Algorithms
 
-- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of `ceexp_asm`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers, also on processors with AVX-512 IFMA (4.1, #350: the IFMA version of 4.0, 8 moduli below 2^52, took 2.2 to 4.6 times as long, and was removed); with NEON on aarch64 (4.1, #350), 32 moduli below 2^50 whose products by the residue of the base are below 2^50 too, as with FMA.
+- **Power residues.** Those of version 9 (`power_residue_batch`), by chunks of 256 moduli (4.0, #312 and #306). Below 2^16, square and multiply with Lemire's remainder. From 2^16 on, an even modulus `2^v m` is split by the Chinese remainder theorem, and the odd parts take `powmod_batch` of the limb kernels of `ceexp-bigint`: Montgomery powering of four moduli side by side in its scalar version, by doublings for the base 2 and by windows of 3 bits for any other; with AVX2 and FMA, 32 moduli below 2^50 side by side, on the floating-point unit used as an exact multiplier of integers, also on processors with AVX-512 IFMA (4.1, #350: the IFMA version of 4.0, 8 moduli below 2^52, took 2.2 to 4.6 times as long, and was removed); with NEON on aarch64 (4.1, #350), 32 moduli below 2^50 whose products by the residue of the base are below 2^50 too, as with FMA.
 - **Exact sum.** A product tree over `Int`: leaves of up to 8 pairs summed one after the other (`num ← num · n + den · r`, `den ← den · n`), on machine words with no allocation from 4.0 (#306), and joins `(n1 · d2 + n2 · d1, d1 · d2)`. The products of `Int` use schoolbook, Karatsuba and Toom-3 multiplication and, from about 3,900 limbs in all, a number-theoretic transform modulo three primes (#297 to #299; in 3.0, those of `dashu-int`, with Toom-4 and a transform past 4,000 words); CPython multiplies with Karatsuba at most. From 4.0 (#306), a join whose longest operand is less than twice as long as its shortest, and whose product of the two would go by the transform, shares the transforms of its products: per prime, those of `n1`, `d1`, `n2` and `d2`, two products and a sum at each point, and two inverse transforms, where three products take nine transforms.
 - **Radicals.** Those of version 9 (`rad_batch`): trial division by the primes below 256, then Miller–Rabin and Pollard's rho with Brent's cycle detection for the cofactor. Python divides by every odd number up to the square root, so the gain grows with the size of the terms.
 
@@ -1351,18 +1350,19 @@ Every kernel returns the SHA-256 digest of 3.0.1. In `rad_window`, `primes_up_to
 The integer engine changes method at measured sizes: Karatsuba's method for products and
 squares, Toom-Cook in three parts, number-theoretic transforms, the transforms that the
 products of a 2x2 matrix by its vectors share, Burnikel and Ziegler's division, exact
-division by halves, the half-gcd and the gcd that uses it. A batch of
-`rad_batch` takes the sieve from a length and up to a spread of its values. Each of these
-thresholds can be overridden when `ceexp_core` is compiled, by a variable
-`CEEXP_TUNE_<NAME>` (`rust/ceexp_core/src/tune.rs`), within bounds that its tests cover; a
-value outside them stops the build. No build of the distributed packages sets one. The
-thresholds change the time, never a result: the unit tests of `ceexp_core`, whose sizes
-follow the thresholds, pass at the lowest value of each bound, with the ordered pairs as
-close as they may be, with the two thresholds of the gcd in either order, and with every
-threshold at its highest. Toom-3 stays above Karatsuba, a check at compile time. The test
-of the paths of the gcd counts them only with the distributed thresholds: its draws sit
-around the thresholds, and at a gcd threshold of 24 limbs they reach no long division in
-the half-gcd, though every gcd they draw comes out right.
+division by halves, the half-gcd and the gcd that uses it. A batch of `rad_batch` takes the
+sieve from a length and up to a spread of its values. Each of these thresholds can be
+overridden when its crate (`ceexp-bigint` for the engine, `ceexp_core` for the sieve) is
+compiled, by a variable `CEEXP_TUNE_<NAME>` (`rust/ceexp_bigint/src/tune.rs`), within
+bounds that its tests cover; a value outside them stops the build. No build of the
+distributed packages sets one. The thresholds change the time, never a result: the unit
+tests of `ceexp-bigint` and `ceexp_core`, whose sizes follow the thresholds, pass at the
+lowest value of each bound, with the ordered pairs as close as they may be, with the two
+thresholds of the gcd in either order, and with every threshold at its highest. Toom-3
+stays above Karatsuba, a check at compile time. The test of the paths of the gcd counts
+them only with the distributed thresholds: its draws sit around the thresholds, and at a
+gcd threshold of 24 limbs they reach no long division in the half-gcd, though every gcd
+they draw comes out right.
 
 | Variable | Default | Bounds | Method from that size on |
 | :--- | ---: | :--- | :--- |
@@ -1413,7 +1413,7 @@ Results on x86_64 (Intel Core i5-10300H, `benchmarks/results/calibration_x86_64.
 eight thresholds of the products, divisions and gcds keep the values they had, each within
 1 % of its best candidate; `RAD_SIEVE_MIN` goes from 64 to 4 (batches of 4 to 48 values take
 0.07 to 0.68 of the time); the crossings of the transforms move by 1 to 11 %
-(`SEQUENTIAL_FROM` and `THREADED_FROM` in `bigint/ntt.rs`). On aarch64 (the CI job
+(`SEQUENTIAL_FROM` and `THREADED_FROM` in `rust/ceexp_bigint/src/ntt.rs`). On aarch64 (the CI job
 `calibrate (aarch64)` on a Neoverse V3 of GitHub's ARM runners,
 `benchmarks/results/calibration_aarch64.md`): `KARATSUBA_MUL` goes to 24 and `GCD_DC` to 800,
 `RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes

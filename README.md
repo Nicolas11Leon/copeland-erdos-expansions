@@ -223,8 +223,8 @@ The canonical machine-readable index for all 22 manuscripts lives in [`papers/IN
 src/ceexp/        expansions, ExactInterval & certify_constant (ceexp.intervals), lazy reals (ceexp.compute),
                   zeta enclosures (ceexp.zeta), algebraic root isolation (ceexp.algebraic), Oppenheim schemes,
                   generators, operators, analyzers, ExperimentMatrix, portable certificates, formal Laurent, CLI
-rust/             ceexp_asm (runtime-dispatched x86_64/aarch64 limb kernels), ceexp_core (#![forbid(unsafe_code)]
-                  in-house BigInt + native kernels, 0 external math deps), ceexp_py (PyO3 abi3 bindings), fuzz (ASan)
+rust/             ceexp_bigint (in-house BigInt engine with runtime-dispatched x86_64/aarch64 limb kernels, 0 deps),
+                  ceexp_core (#![forbid(unsafe_code)] native kernels), ceexp_py (PyO3 abi3 bindings), fuzz (ASan)
 tests/            577 unit, property, differential, boundary-gate, OEIS, and cross-discovery QA tests
 benchmarks/       1M/10M-digit stress suite, release parity benchmark, threshold calibration, and Rust telemetry
 data/             b-files in OEIS format ("n a(n)") for certified sequences

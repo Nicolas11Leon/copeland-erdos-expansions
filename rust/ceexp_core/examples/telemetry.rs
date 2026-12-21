@@ -474,6 +474,8 @@ fn kernels(rec: &mut Recorder) {
 }
 
 fn main() {
+    // The integer engine runs on the thread pool of ceexp_core, as in the bindings.
+    ceexp_core::threads::lend_to_engine();
     let opts = options();
     let mut rec = Recorder {
         points: Vec::new(),

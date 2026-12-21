@@ -147,7 +147,9 @@ fn range_product(lo: u64, hi: u64) -> Result<Int, KernelError> {
         return Ok(acc);
     }
     let mid = lo + (hi - lo) / 2;
-    range_product(lo, mid)?.checked_mul(&range_product(mid + 1, hi)?)
+    range_product(lo, mid)?
+        .checked_mul(&range_product(mid + 1, hi)?)
+        .map_err(KernelError::from)
 }
 
 /// The `n` at which Python's loop `n, fact = 4, 24; while n * fact <= target: n += 1;

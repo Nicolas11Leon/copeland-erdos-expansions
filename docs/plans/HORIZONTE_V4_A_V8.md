@@ -61,7 +61,7 @@ flowchart LR
 
 - **Principio realista (estilo GMP / FLINT):** Se mantiene ~85–90 % de la orquestación en Rust seguro y se afinan las ~15 primitivas críticas por microarquitectura real — **siempre** con pruebas obligatorias en CI (hardware real o emulación oficial Intel SDE).
 - **Entregables:**
-  1. **Perfiles por microarquitectura en `rust/ceexp_asm`:**
+  1. **Perfiles por microarquitectura en el módulo `asm` de `rust/ceexp_bigint` (`rust/ceexp_asm` hasta 4.0):**
      - `x86_64` Intel moderno: **`AVX-512IFMA`** (`vpmadd52luq`/`huq`) + **`SHA-NI`** verificados en CI con **Intel SDE**.
      - `x86_64` AMD **`Zen 4` / `Zen 5`**: scheduling afinado para su pipeline `AVX-512` y latencias de `mulx`/`adcx`.
      - `aarch64`: perfiles separados para **Apple Silicon (M1–M4)** y servidores **ARM Neoverse / `SVE2`**.

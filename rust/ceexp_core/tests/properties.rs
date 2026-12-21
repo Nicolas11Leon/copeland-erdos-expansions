@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 
 use ceexp_core::ball::{Ball, Mag};
 use ceexp_core::bigint::raw::Integer;
-use ceexp_core::bigint::{Int, MAX_BITS};
+use ceexp_core::bigint::{self, Int, MAX_BITS};
 use ceexp_core::bin_interval::{self as bi, BinInterval};
 use ceexp_core::decimal::{Dec, Decimals, Round};
 use ceexp_core::exact_interval::{ExactInterval, Rational};
@@ -801,8 +801,8 @@ fn the_engine_matches_schoolbook_at_the_limb_boundaries() {
         }
         if !x.is_zero() {
             let past = MAX_BITS - x.bit_length() + 1;
-            assert_eq!(a.checked_shl(past), Err(KernelError::TooLarge));
-            assert_eq!(x.checked_shl(past), Err(KernelError::TooLarge));
+            assert_eq!(a.checked_shl(past), Err(bigint::Error::TooLarge));
+            assert_eq!(x.checked_shl(past), Err(bigint::Error::TooLarge));
         }
     }
     for (a, x) in [
@@ -1270,8 +1270,8 @@ fn the_engine_raises_to_powers_as_schoolbook_at_the_edges() {
         // The largest exponent that `Int` accepts, and the next one; only the refusal runs.
         let past = MAX_BITS / x.bit_length() + 1;
         assert_eq!(a.checked_pow(past).err(), x.checked_pow(past).err(), "{x}");
-        assert_eq!(a.checked_pow(past), Err(KernelError::TooLarge));
-        assert_eq!(a.checked_pow(u64::MAX), Err(KernelError::TooLarge));
+        assert_eq!(a.checked_pow(past), Err(bigint::Error::TooLarge));
+        assert_eq!(a.checked_pow(u64::MAX), Err(bigint::Error::TooLarge));
     }
     for e in [0, 1, 2, 3, u64::MAX] {
         for x in [Number::ZERO, one.clone(), -&one] {

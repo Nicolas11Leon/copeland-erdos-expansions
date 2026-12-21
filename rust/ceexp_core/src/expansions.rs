@@ -21,7 +21,7 @@
 //! checked, so a result above [`crate::bigint::MAX_BITS`] gives [`KernelError::TooLarge`].
 
 use crate::KernelError;
-use crate::bigint::Int;
+use crate::bigint::{Int, limb};
 
 type Res<T> = Result<T, KernelError>;
 
@@ -61,7 +61,7 @@ pub enum Expansion {
 }
 
 fn mul(a: &Int, b: &Int) -> Res<Int> {
-    a.checked_mul(b)
+    a.checked_mul(b).map_err(KernelError::from)
 }
 
 fn two() -> Int {
@@ -742,7 +742,7 @@ fn cf_iterate(
 /// The remainders of an endpoint `(n, d)`, non-negative, after `k` quotients of the
 /// continuant `c = [p_k, p_(k-1), q_k, q_(k-1)]`: `(q_(k-1) n - p_(k-1) d, p_k d - q_k n)`
 /// for even `k`, and `(p_(k-1) d - q_(k-1) n, q_k n - p_k d)` for odd `k`. `mat2_apply` of
-/// `ceexp_asm` takes them in one pass, as the inverse of `[[p_k, p_(k-1)], [q_k,
+/// `ceexp-bigint` takes them in one pass, as the inverse of `[[p_k, p_(k-1)], [q_k,
 /// q_(k-1)]]` for even `k` and, with `n` and `d` exchanged, of `[[q_k, q_(k-1)], [p_k,
 /// p_(k-1)]]` for odd `k`, both of determinant 1.
 fn remainders(n: &mut Vec<u64>, d: &mut Vec<u64>, c: [u64; 4], odd: bool) {
@@ -751,11 +751,11 @@ fn remainders(n: &mut Vec<u64>, d: &mut Vec<u64>, c: [u64; 4], odd: bool) {
     d.resize(len, 0);
     let [p, p1, q, q1] = c;
     if odd {
-        let top = ceexp_asm::scalar::mat2_apply(d, n, [q, q1, p, p1]);
+        let top = limb::scalar::mat2_apply(d, n, [q, q1, p, p1]);
         debug_assert_eq!(top, (0, 0));
         core::mem::swap(n, d);
     } else {
-        let top = ceexp_asm::scalar::mat2_apply(n, d, [p, p1, q, q1]);
+        let top = limb::scalar::mat2_apply(n, d, [p, p1, q, q1]);
         debug_assert_eq!(top, (0, 0));
     }
     trim(n);
@@ -784,7 +784,7 @@ impl Continuant {
 
     /// `self = self S` for `S = [s00, s01, s10, s11]` of single limbs: each row `(x, y)`
     /// becomes `(x s00 + y s10, x s01 + y s11)`, in one pass of `mul_1` and `addmul_1` of
-    /// `ceexp_asm` per entry, as the matrices of the gcd do.
+    /// `ceexp-bigint` per entry, as the matrices of the gcd do.
     fn mul_words(&mut self, s: [u64; 4]) {
         let n = self.size;
         let [s00, s01, s10, s11] = s;
@@ -796,12 +796,11 @@ impl Continuant {
             x.resize(n + 2, 0);
             y.resize(n + 2, 0);
             // Each sum of two products of `n + 1` limbs takes `n + 2`.
-            let c = ceexp_asm::mul_1(&mut self.spare[..n], &x[..n], s00);
-            let (top, over) =
-                c.overflowing_add(ceexp_asm::addmul_1(&mut self.spare[..n], &y[..n], s10));
+            let c = limb::mul_1(&mut self.spare[..n], &x[..n], s00);
+            let (top, over) = c.overflowing_add(limb::addmul_1(&mut self.spare[..n], &y[..n], s10));
             (self.spare[n], self.spare[n + 1]) = (top, u64::from(over));
-            let c = ceexp_asm::mul_1_in(&mut y[..n], s11);
-            let (top, over) = c.overflowing_add(ceexp_asm::addmul_1(&mut y[..n], &x[..n], s01));
+            let c = limb::mul_1_in(&mut y[..n], s11);
+            let (top, over) = c.overflowing_add(limb::addmul_1(&mut y[..n], &x[..n], s01));
             (y[n], y[n + 1]) = (top, u64::from(over));
             core::mem::swap(x, &mut self.spare);
         }
