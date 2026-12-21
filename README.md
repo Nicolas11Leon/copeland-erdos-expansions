@@ -1,20 +1,23 @@
-# `ceexp` — Interval-Certified Unit-Fraction Expansions, Portable Certificates & Residues
+# `ceexp` — Certified Arbitrary-Precision Mathematics Engine for Python & Rust
 
 [![CI](https://github.com/Nicolas11Leon/copeland-erdos-expansions/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicolas11Leon/copeland-erdos-expansions/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ceexp.svg)](https://pypi.org/project/ceexp/)
+[![crates.io](https://img.shields.io/crates/v/ceexp-bigint.svg)](https://crates.io/crates/ceexp-bigint)
 [![Python](https://img.shields.io/pypi/pyversions/ceexp.svg)](https://pypi.org/project/ceexp/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/ceexp-MIT-blue.svg)](LICENSE)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/ceexp--bigint-MIT%20OR%20Apache--2.0-blue.svg)](rust/ceexp_bigint/LICENSE-APACHE)
+[![Text & Data: CC BY 4.0](https://img.shields.io/badge/docs%20%26%20papers-CC%20BY%204.0-lightgrey.svg)](LICENSE-docs.md)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 [![OEIS A403095](https://img.shields.io/badge/OEIS-A403095-brightgreen.svg)](https://oeis.org/A403095)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0004--0498--426X-A6CE39.svg)](https://orcid.org/0009-0004-0498-426X)
 
-**Given only $N$ decimal digits (or an exact rational uncertainty interval $[L, U]$) of a real constant, how many terms of its expansion can be published with mathematical certainty?**
+**Exact, interval-certified arbitrary-precision arithmetic, lazy reals, algebraic root isolation, modular operators, and tamper-evident binary certificates — powered by pure Python (0 dependencies) and an in-house zero-dependency Rust + x86_64/aarch64 assembly engine.**
 
-`ceexp` is a zero-dependency Python library (with optional `gmpy2` acceleration and an optional in-house Rust + assembly engine, `pip install "ceexp[rust]"`) for **interval-certified computations**, **portable SHA-256 verifiable JSON certificates (`schema_version = 2`)**, **formal Laurent series analysis**, and **modular residue arithmetic** across five classical unit-fraction expansions: **Engel, Pierce, Lüroth, greedy Egyptian, and continued fractions**.
+Standard `float64` accumulates rounding drift silently without signaling when results lose validity. `ceexp` computes with outward-rounded exact intervals (`ExactInterval`), arbitrary-precision lazy reals (`NLPReal`), Rust `Ball` arithmetic (`#![forbid(unsafe_code)]`, zero `f64`), real-axis Riemann zeta enclosures (`zeta_interval`), algebraic Sturm isolation, modular arithmetic & prime/radical sieves (`primes_up_to_buffer` zero-copy `memoryview`), unit-fraction & continued-fraction certifiers, portable JSON (`schema_version = 2`), and Merkle-verified binary `.ceexp` v3 containers — guaranteeing **bit-for-bit identical SHA-256 outputs across four backends** (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`) and scaling to **10,000,000+ digits**. Its standalone integer engine is published separately on `crates.io` as [`ceexp-bigint`](https://crates.io/crates/ceexp-bigint) (`0` dependencies, `MIT OR Apache-2.0`).
 
-On the **Copeland–Erdős constant** `C = 0.235711131719232931374143…` (OEIS [A033308](https://oeis.org/A033308)), whose certified Engel expansion is published as OEIS [**A403095**](https://oeis.org/A403095) (*N. León, 2026*), standard `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and even 1,000-digit `Decimal` / `mpmath` fail at **term 73–74**. `ceexp` proves every emitted term via outward-rounded exact integer/interval arithmetic and stops cleanly where interval uncertainty prevents further certification — scaling to **10,000,000 digits** (**11.25M Lüroth** and **9.70M continued-fraction terms**).
+As a concrete stress benchmark on a classical reference constant (`C = 0.235711131719…`, OEIS [A033308](https://oeis.org/A033308), certified Engel expansion OEIS [**A403095**](https://oeis.org/A403095)), `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and 1,000-digit `Decimal`/`mpmath` fail at **term 73–74**; `ceexp` proves every emitted term via outward-rounded exact arithmetic and scales to **11.25M Lüroth** and **9.70M continued-fraction terms** at `10,000,000` digits.
 
-**Author:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v4.1.0` · **Code:** MIT · **Text & data:** CC BY 4.0 · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author & IP Owner:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v4.1.0` (`ceexp-bigint` `0.1.0`) · **Code (`ceexp` / `ceexp-core`):** [`MIT`](LICENSE) · **Rust crate (`ceexp-bigint`):** [`MIT OR Apache-2.0`](rust/ceexp_bigint/LICENSE-APACHE) *(includes Apache-2.0 patent grant & attribution)* · **Manuscripts & Data:** [`CC BY 4.0`](LICENSE-docs.md) · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -25,6 +28,7 @@ pip install ceexp               # zero required dependencies (Python 3.11+)
 pip install "ceexp[rust]"       # recommended: in-house Rust + assembly kernels (ceexp-core, 0 external math deps, abi3 wheels for Linux/macOS/Windows)
 pip install "ceexp[fast]"       # optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
 pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
+cargo add ceexp-bigint          # standalone zero-dependency Rust integer crate on crates.io (0.1.0, MIT OR Apache-2.0)
 ```
 
 ## Quickstart
@@ -79,7 +83,7 @@ PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify        # 1M-digit 
 PYTHONPATH=src python3 paper/reproduce_applications.py --verify      # 44.1->48 kHz audio resampling & CODATA 2022
 PYTHONPATH=src python3 benchmarks/stress_10m_and_wheel.py --full-all # 10M-digit full-prefix & wheel parity
 PYTHONPATH=src python3 benchmarks/bench_release.py                   # 16-call native contract benchmark across backends
-PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 577 tests (stdlib, gmpy2 & rust)
+PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 716 tests (stdlib, gmpy2 & rust)
 ```
 
 ### 4. Exact intervals, algebraic roots, Oppenheim schemes & lazy reals
@@ -130,7 +134,7 @@ assert Fraction(-1, 12) in z_neg1
   - `ceexp.to_ceexp` / `ceexp.from_ceexp` write and read the hybrid entropic `.ceexp` v3 container (`BINARY_SCHEMA_VERSION = 3`; codecs `elias_gamma_luroth`, `elias_gamma_cf`, `varlen_zigzag`) with exact round-trip equality and the same `terms_sha256` / `interval_sha256` as JSON `schema_version = 2`: 2.90 bits/term (Lüroth, 6.93× smaller than compact JSON) and 3.51 bits/term (continued fraction, 6.50×) on 5,000-digit Copeland–Erdős certificates.
   - Checkpointed bodies carry a domain-separated Merkle root; `CeexpReader` and `verify_ceexp_block` verify one block of a 10,000,000-term certificate in under 50 ms (`block_size = 50,000`), and `scripts/verify_ceexp.py` checks containers and JSON certificates with the Python standard library alone. With `ceexp-core` (contract version 13), the codecs run natively: at 10,000,000 continued-fraction terms `to_ceexp` is 2.73× faster and `from_ceexp` 1.98× faster than the Python codecs.
 - **Ball Arithmetic (E4):** `ceexp_core::ball` (`#![forbid(unsafe_code)]`, no external crate, no `f64`) provides outward-rounded `Mag` and midpoint-radius `Ball` with `pi`, `e`, `ln2`, `exp`, `ln`, `atan`, `sin_cos`, `sin` and `cos`; it is 1.96×–2.03× faster than `BinInterval` for products and quotients at 10k–1M bits, and what a sequence keeps takes 48.9 %–50.0 % less memory. Neither direction of the integration spike became public API: `tanh-sinh` on `Ball` has no certified discretization bound, and Kronecker QMC loses to scrambled Sobol' in 91 of 120 cells. Both results stay documented in `benchmarks/results/spike_certified_integration_x86_64.md`.
-- **Research Campaign and the `ceexp-bigint` Crate (E5, [ADR-0015](docs/adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)):** an exact-rational two-phase FDR sieve (`scripts/fdr_sieve.py`), the Campaign §6 and Papers 18–21 verifier bundles with `--check` staleness guards in CI, and the integer engine extracted to the crate `ceexp-bigint` 0.1.0 (`rust/ceexp_bigint`, `MIT OR Apache-2.0`, no dependency, versioned independently of `ceexp`). The engine has no thread pool of its own: `ceexp_core` lends it its `rayon` pool at run time.
+- **Research Campaign and the `ceexp-bigint` Crate (E5, [ADR-0015](docs/adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)):** an exact-rational two-phase FDR sieve (`scripts/fdr_sieve.py`), the Campaign §6 and Papers 18–21 verifier bundles with `--check` staleness guards in CI, and the integer engine extracted to the crate [`ceexp-bigint` 0.1.0](https://crates.io/crates/ceexp-bigint) (`rust/ceexp_bigint`, `MIT OR Apache-2.0`, no dependency, versioned independently of `ceexp`). The engine has no thread pool of its own: `ceexp_core` lends it its `rayon` pool at run time.
 - **Release against `v4.0.0` ([`release_4.1.0_vs_4.0.0.md`](benchmarks/results/release_4.1.0_vs_4.0.0.md)):** in a final run at rest (Intel Core i5-10300H, protocol A5.2 with an A/A control), each of the 16 public calls of `benchmarks/bench_release.py` returns the same SHA-256 under the four configurations of both releases. With `ceexp-core`, `expansions` takes 0.831 of its `v4.0.0` time, and a block of a 10,000,000-term certificate verifies in at most 40.6 ms in pure Python and 7.0 ms with `ceexp-core`. The report records four small deviations: `from_dec` at 1,000 digits (+11 ns per call), the kernels `zeta_em_cold` and `pi_interval` (1.0–1.3 % at the best) and the public call `records` (2.3–3.3 % in three configurations).
 - **Platform Carried from `v1.7`–`v4.0`:** the `v4.0.0` in-house zero-dependency Rust + assembly engine ([ADR-0011](docs/adrs/0011-motor-bigint-propio-cero-dependencias.md), [ADR-0012](docs/adrs/0012-crate-ceexp-asm-dispatch-runtime.md), [ADR-0013](docs/adrs/0013-version-4-0-motor-propio-y-ensamblador.md)); `ceexp.compute` (`NLPReal`, `pi`, `e`, `ln2`, `euler_gamma`, `zeta`, `PrecisionContext`), `ceexp.zeta`, `ceexp.generators`, `ceexp.operators`, `ceexp.analyzers`, `ceexp.engine` (`ExperimentMatrix`), `ceexp.intervals`, `ceexp.algebraic`, `ceexp.oppenheim`, `schema_version = 2` portable JSON certificates (unchanged), and applied audio / CODATA 2022 benchmarks.
 
@@ -228,14 +232,14 @@ src/ceexp/        expansions, ExactInterval & certify_constant (ceexp.intervals)
                   generators, operators, analyzers, ExperimentMatrix, portable certificates, formal Laurent, CLI
 rust/             ceexp_bigint (in-house BigInt engine with runtime-dispatched x86_64/aarch64 limb kernels, 0 deps),
                   ceexp_core (#![forbid(unsafe_code)] native kernels), ceexp_py (PyO3 abi3 bindings), fuzz (ASan)
-tests/            577 unit, property, differential, boundary-gate, OEIS, and cross-discovery QA tests
+tests/            716 unit, property, differential, boundary-gate, OEIS, and cross-discovery QA tests
 benchmarks/       1M/10M-digit stress suite, release parity benchmark, threshold calibration, and Rust telemetry
 data/             b-files in OEIS format ("n a(n)") for certified sequences
 experiments/      scripts and raw logs behind the paper tables and figures
 paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + repro scripts)
 paper2/..paper7/  Companion manuscripts (Papers 2–4 and 6–7) with self-contained verifiers
 papers/           Canonical index (papers/INDEX.yaml) and Papers 8–22 with self-contained verifiers
-docs/             API reference (docs/api.md), native contract, author nomenclature, roadmap, plans, ADRs (0001–0013)
+docs/             API reference (docs/api.md), native contract, author nomenclature, roadmap, plans, ADRs (0001–0015)
 AGENTS.md         Project constitution, strict nomenclature originality policy, and CI phase-gate rules
 ```
 
@@ -244,6 +248,13 @@ AGENTS.md         Project constitution, strict nomenclature originality policy, 
 Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with mandatory Research-to-Code Traceability (see [docs/adrs/](docs/adrs/) and [docs/api.md](docs/api.md)):
 - Every PR targeting `qa` or `main` runs **31 CI checks**: `ruff` + strict `mypy`, `unittest` across Python 3.11–3.14 (`stdlib`, coverage $\ge 88\%$, plus runnable `docs/tutorial.md` checks), `gmpy2`/`mpmath` parity, `bibcheck --online`, `compile-papers` (`latexmk -pdf -halt-on-error` with 0 `Overfull` boxes), `build-package` + `twine check`, `verify-research` across backends, `rust-native` (`cargo fmt`, `clippy`, `cargo test`, full Python suite and verifiers on `ceexp-core`), `asm-levels` (QEMU CPU-level dispatch across x86_64 and aarch64), `sde` (Intel SDE `AVX-512 IFMA`), `miri`, `msrv` (Rust 1.85), `fuzz` (ASan + `PROT_NONE` guard pages on x86_64 and aarch64), `rigor` (4,096 `proptest` cases per Rust kernel property, 400 Hypothesis examples per differential property, and line-by-line verifier parity across `stdlib`, `gmpy2`, and `rust`), `platforms` (reproducible dual-build `abi3` wheels of `ceexp-core` across Linux x86_64/aarch64, macOS arm64/x86_64, and Windows x86_64), `timing-budgets`, `verify-from-wheel`, and `wasm` (`wasm32-unknown-unknown --no-default-features`).
 - Tagged GitHub Releases on `main` publish `ceexp-core` (its five wheels and sdist, after the whole suite passes on each wheel) and then `ceexp` automatically to PyPI via Trusted Publishing with digital provenance attestations, and archive to Zenodo.
+
+## Licensing & intellectual property
+
+- **`ceexp` and `ceexp-core` (Python package & Rust/PyO3 bindings):** licensed under the **MIT License** ([`LICENSE`](LICENSE)).
+- **`ceexp-bigint` (standalone zero-dependency Rust integer crate on [`crates.io`](https://crates.io/crates/ceexp-bigint)):** dual-licensed under **MIT OR Apache-2.0** ([`LICENSE-MIT`](rust/ceexp_bigint/LICENSE-MIT), [`LICENSE-APACHE`](rust/ceexp_bigint/LICENSE-APACHE), [ADR-0015](docs/adrs/0015-extraccion-crate-ceexp-bigint-y-versionado.md)), providing the explicit Apache-2.0 patent grant and attribution notices for downstream Rust consumers.
+- **Manuscripts, documentation, figures & datasets:** licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)** ([`LICENSE-docs.md`](LICENSE-docs.md), Copyright © 2026 Nicolás León Parra).
+- **Author attribution & original nomenclature:** all original mathematical discoveries (`#1`–`#16`) coined by Nicolás León Parra ([ORCID `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) are canonically registered in [`docs/terminology.md`](docs/terminology.md), [`CITATION.cff`](CITATION.cff), and Zenodo DOIs.
 
 ## How to cite
 
@@ -254,4 +265,4 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## Resumen en español
 
-`ceexp` es una librería en Python puro (sin dependencias obligatorias, con aceleración opcional vía `gmpy2` o el motor propio en Rust y ensamblador `ceexp-core v4.1.0` sin dependencias matemáticas externas, `pip install "ceexp[rust]"`) para calcular, certificar y archivar expansiones en fracciones unitarias (**Engel, Pierce, Lüroth, egipcia voraz y fracciones continuas**) con **aritmética exacta de intervalos** (`ExactInterval`, `NLPReal`, `zeta_interval` y `certify_constant`) y **certificados JSON portables (`schema_version = 2`)** con huellas SHA-256 idénticas bit a bit en los cuatro backends (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`). Escala hasta **10 millones de dígitos** (`11,25M` términos de Lüroth y `9,70M` de fracción continua), incluye ejemplos aplicados de **remuestreo de audio ($44{,}1 \to 48\,\text{kHz}$)** y **metrología (CODATA 2022)**, documenta la nomenclatura original del autor en [`docs/terminology.md`](docs/terminology.md) y [`AGENTS.md`](AGENTS.md), y acompaña a los **Papers 1–22** (incluido el artículo de software **JOSS**).
+`ceexp` es un **motor abierto de matemáticas certificadas de precisión arbitraria para Python y Rust**, diseñado para eliminar los errores silenciosos del punto flotante (`float64`). Combina Python puro sin dependencias obligatorias, aceleración opcional vía `gmpy2`, un motor propio en Rust y ensamblador `x86_64`/`aarch64` sin dependencias matemáticas externas (`ceexp-core v4.1.0`, `pip install "ceexp[rust]"`) y el crate independiente [`ceexp-bigint 0.1.0`](https://crates.io/crates/ceexp-bigint) en `crates.io` (doble licencia **MIT OR Apache-2.0** con concesión explícita de patentes y atribución). Ofrece aritmética exacta de intervalos (`ExactInterval`), reales perezosos (`NLPReal`), aritmética `Ball` en Rust (`#![forbid(unsafe_code)]`), recintos de zeta (`zeta_interval`), aislamiento algebraico de Sturm, cribas y buffers *zero-copy* (`primes_up_to_buffer`), operadores modulares, certificadores de expansiones, certificados JSON portables (`schema_version = 2`) y el contenedor binario entrópico `.ceexp` v3 con verificación Merkle y verificador independiente sin dependencias (`scripts/verify_ceexp.py`), todo con paridad SHA-256 bit a bit en cuatro backends (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`). Escala a **10+ millones de dígitos**, cuenta con derechos de autoría y nomenclatura original documentados por Nicolás León Parra en [`docs/terminology.md`](docs/terminology.md), [`CITATION.cff`](CITATION.cff) y [`LICENSE-docs.md`](LICENSE-docs.md) (CC BY 4.0), y respalda los **Papers 1–22** (incluido el artículo de software **JOSS**).
