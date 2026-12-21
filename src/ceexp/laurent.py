@@ -95,7 +95,7 @@ def _lcm(a: int, b: int) -> int:
     return a * b // math.gcd(a, b)
 
 
-# The Rust kernels of ceexp-core (contract version 12) compute the coefficient loops of
+# The Rust kernels of ceexp-core (contract version 13) compute the coefficient loops of
 # _ls_inv, _ls_mul and _rational_series_coeffs when the Rust backend is active and every
 # coefficient is an exact Fraction or int. They pass rationals as (numerator, denominator)
 # pairs and compute with the same exact normalized rationals, so each coefficient equals

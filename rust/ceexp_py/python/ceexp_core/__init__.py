@@ -37,7 +37,9 @@ thread pool, and windows of the radicals of ``detect_patterns``. Contract versio
 adds the primes of ``primes_up_to`` as a ``bytearray`` of ``u64``, which
 ``ceexp.primes_up_to_buffer`` hands out as a ``memoryview`` with no copy. Contract
 version 12 adds the decimal text of the terms of a certificate, which ``ceexp`` hashes
-with ``hashlib`` for ``terms_sha256``; see ``docs/native/contract.md``.
+with ``hashlib`` for ``terms_sha256``. Contract version 13 adds the codecs of the body of
+a ``.ceexp`` v3 container, which ``ceexp.to_ceexp`` writes and ``ceexp.from_ceexp`` and
+``ceexp.CeexpReader`` read; see ``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
 that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
@@ -70,9 +72,11 @@ from ._native import (
     decimal_cross_level_uncovered,
     decimal_level_irreducibles,
     decimal_operation,
+    decode_ceexp_terms,
     div_ceil,
     div_floor,
     e_interval,
+    encode_ceexp_terms,
     exact_abs,
     exact_add,
     exact_contains,
@@ -189,9 +193,11 @@ __all__ = [
     "decimal_cross_level_uncovered",
     "decimal_level_irreducibles",
     "decimal_operation",
+    "decode_ceexp_terms",
     "div_ceil",
     "div_floor",
     "e_interval",
+    "encode_ceexp_terms",
     "exact_abs",
     "exact_add",
     "exact_contains",
