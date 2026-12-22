@@ -239,6 +239,20 @@ def main() -> None:
     t0 = time.perf_counter()
     print(f"Paper 22 verifier | ceexp {ceexp.__version__} | backend={_backend.current_backend()}")
 
+    # 0. Remark 1.2: Semantic separation of D_k^(b,x) from ring irreducibility in Z[1/b]
+    assert math.gcd(25, 32) == 1 and 25 == 5 * 5
+    assert not any((25 * 32) % a == 0 for a in range(26, 32))
+    assert 25 in decimal_level_irreducibles(5, base=2)
+    f1, f2 = Fraction(5, 4), Fraction(5, 8)
+    assert f1 * f2 == Fraction(25, 32) and f1 > 1
+    assert f1.numerator == 5 and f2.numerator == 5
+    assert (f1.denominator & (f1.denominator - 1)) == 0
+    assert (f2.denominator & (f2.denominator - 1)) == 0
+    assert math.gcd(1, 2) == 1 and not any((1 * 2) % a == 0 for a in range(2, 2))
+    assert 1 in decimal_level_irreducibles(1, base=2)
+    assert Fraction(1, 2).numerator == 1 and Fraction(1, 2).denominator == 2
+    print("  [OK] Remark 1.2 semantic separation (25/32 = (5/4)(5/8), unit 1/2 in Z[1/2]) verified")
+
     # 1. Theorem 2.1: Exact b-smooth divisor characterization across 9 bases
     thm21_cases = [
         (2, 10), (3, 6), (4, 5), (5, 4), (6, 4),
@@ -324,7 +338,24 @@ def main() -> None:
             if m % p_eq != 0 and not is_prime(m)
         ]
         assert min(comps_eq) == exp_eq
-    print("  [OK] Theorem 3.1 & Table 1 (base-2 k=3..20 incl. (2,3)/(8,1), odd (3,4) 54 vs 55) verified")
+    # Direct brute-force interior-divisor checks on the 7 boundary-control bases (k = 1)
+    boundary_bases = (8, 27, 81, 125, 243, 729, 2187)
+    boundary_expected = [8, 20, 55, 49, 121, 319, 841]
+    boundary_recovered = []
+    for B in boundary_bases:
+        p1 = distinct_prime_factors(B)[0]
+        found_m = B
+        for m in range(B // p1 + 1, B):
+            if math.gcd(m, B) == 1 and not is_prime(m):
+                mB = m * B
+                if not any(mB % a == 0 for a in range(m + 1, B)):
+                    found_m = m
+                    break
+        boundary_recovered.append(found_m)
+    assert boundary_recovered == boundary_expected, (
+        f"Boundary control mismatch: {boundary_recovered} != {boundary_expected}"
+    )
+    print("  [OK] Theorem 3.1 & Table 1 (base-2 k=3..20 incl. (2,3)/(8,1), odd (3,4) 54 vs 55, 7 brute-force B) verified")
 
     # 3. Theorem 4.2, Proposition 4.3, Corollary 4.4 & Table 2: 15 certified bases through P_7# = 510510
     expected_theta = [

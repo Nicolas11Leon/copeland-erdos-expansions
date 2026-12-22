@@ -7,6 +7,7 @@ Runs cleanly on stdlib, gmpy2, and rust backends.
 """
 from __future__ import annotations
 
+import argparse
 import bisect
 import math
 import time
@@ -97,7 +98,63 @@ def mult_order(a: int, p: int) -> int:
     return o
 
 
+def exhaustive_base2_sweep(
+    limit: int,
+) -> tuple[int, int, int, int, int, list[tuple[int, int, int]]]:
+    """Exhaustive base-2 squarefree semiprime sweep g_2(pq) = 0 over 2 < p < q, pq <= limit.
+
+    Returns (odd_primes, odd_ord_primes, pre_mod8, post_mod8, mod8_discards, hits),
+    with hits sorted in increasing order of n = p * q.
+    """
+    lim_p = math.isqrt(limit)
+    ps_odd = [p for p in primes_up_to(lim_p) if p > 2]
+    odd_ord: list[tuple[int, int]] = []
+    for p in ps_odd:
+        op = mult_order(2, p)
+        if op % 2 == 1:
+            assert (p & 7) in (1, 7)
+            odd_ord.append((p, op))
+
+    pre_mod8 = 0
+    post_mod8 = 0
+    tested = 0
+    hits: list[tuple[int, int, int]] = []
+    for p, op in odd_ord:
+        step = 2 * op
+        q0 = 2 + ((p - 2) // op + 1) * op
+        if q0 % 2 == 0:
+            q0 += op
+        hi = limit // p
+        if q0 > hi:
+            continue
+        assert q0 > p and q0 - step <= p and q0 % 2 == 1 and (q0 - 2) % op == 0
+        cnt = (hi - q0) // step + 1
+        pre_mod8 += cnt
+        step4 = 4 * step
+        for r in range(4):
+            if r >= cnt:
+                break
+            q_start = q0 + r * step
+            if (q_start & 7) in (1, 7):
+                post_mod8 += (cnt - 1 - r) // 4 + 1
+                for q in range(q_start, hi + 1, step4):
+                    tested += 1
+                    if pow(2, p - 2, q) == 1 and is_prime(q):
+                        hits.append((p, q, p * q))
+    assert tested == post_mod8
+    hits.sort(key=lambda t: t[2])
+    return len(ps_odd), len(odd_ord), pre_mod8, post_mod8, pre_mod8 - post_mod8, hits
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Exact verifier for Paper 19.")
+    parser.add_argument(
+        "--full-1e10",
+        action="store_true",
+        help="Run the complete exhaustive base-2 semiprime search up to 10^10 (p <= 10^5).",
+    )
+    args = parser.parse_args()
+
     t0 = time.perf_counter()
     print(f"Paper 19 verifier | ceexp {ceexp.__version__} | backend={_backend.current_backend()}")
 
@@ -172,20 +229,18 @@ def main() -> None:
                 psp_1e7 += 1
             q += step
     assert total_s2 == 1_555_366 and psp_1e7 == 311
-    odd_ord = [(p, mult_order(2, p)) for p in ps_odd_third if p <= 10_000 and mult_order(2, p) % 2 == 1]
-    found_1e7 = []
-    for p, op in odd_ord:
-        if p * p > 10_000_000:
-            break
-        q = 2 + ((p - 2) // op + 1) * op
-        if q % 2 == 0:
-            q += op
-        while p * q <= 10_000_000:
-            if pow(2, p - 2, q) == 1 and is_prime(q):
-                found_1e7.append((p, q, p * q))
-            q += 2 * op
-    assert sorted(found_1e7) == [(89, 233, 20737), (127, 1801, 228727)]
-    print("  [OK] Same-domain x=10^7 (|S_2|=1555366, P_2=311, Z_2=2) & Hasse rounding (0.2916 vs 0.2917) verified")
+    n_odd_1e7, n_oo_1e7, pre8_1e7, post8_1e7, disc8_1e7, found_1e7 = exhaustive_base2_sweep(10_000_000)
+    assert (n_odd_1e7, n_oo_1e7) == (445, 129)
+    assert (pre8_1e7, post8_1e7, disc8_1e7) == (325_690, 162_844, 162_846)
+    assert pre8_1e7 == post8_1e7 + disc8_1e7
+    assert found_1e7 == [(89, 233, 20_737), (127, 1_801, 228_727)]
+    assert [t[2] for t in found_1e7] == [20_737, 228_727]
+    print(
+        f"  [OK] Same-domain x=10^7 (|S_2|=1555366, P_2=311, Z_2=2; "
+        f"odd_primes={n_odd_1e7}, odd_ord={n_oo_1e7}, pre_mod8={pre8_1e7}, "
+        f"post_mod8={post8_1e7}, discards={disc8_1e7}, hits={[t[2] for t in found_1e7]}) "
+        f"& Hasse rounding (0.2916 vs 0.2917) verified"
+    )
 
     # 5. Verify Theorem 4.1: Landau 4m^2 + 1 5q lock & 3 multi-base impostors
     lock_cnt = 0
@@ -317,6 +372,24 @@ def main() -> None:
     for _b, p, q in table_zeros:
         assert (q - 1) % (p - 1) != 0
     print(f"  [OK] Corollary 2.4 LP26y cross-exclusion ((p-1)|(q-1)) verified across {excl_cnt} triples (b<=20, q<=500)")
+
+    if args.full_1e10:
+        t_full = time.perf_counter()
+        n_odd, n_oo, pre8, post8, disc8, hits_1e10 = exhaustive_base2_sweep(10_000_000_000)
+        assert (n_odd, n_oo) == (9591, 2797)
+        assert (pre8, post8, disc8) == (326_544_180, 163_272_121, 163_272_059)
+        assert [t[2] for t in hits_1e10] == [20_737, 228_727, 3_543_720_833]
+        assert hits_1e10 == [
+            (89, 233, 20_737),
+            (127, 1_801, 228_727),
+            (73, 48_544_121, 3_543_720_833),
+        ]
+        print(
+            f"  [OK] Full 10^10 exhaustive base-2 sweep "
+            f"(odd_primes={n_odd}, odd_ord={n_oo}, pre_mod8={pre8}, post_mod8={post8}, "
+            f"discards={disc8}, hits={[t[2] for t in hits_1e10]}) verified "
+            f"in {time.perf_counter() - t_full:.2f}s"
+        )
 
     print(f"ALL PAPER 19 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 
