@@ -10,6 +10,7 @@ import bisect
 import math
 import time
 from fractions import Fraction
+from functools import lru_cache
 from heapq import heappop, heappush
 
 import ceexp
@@ -220,6 +221,20 @@ def compute_dk_r(b: int, k: int, r: int) -> set[int]:
     raise ValueError(f"Unsupported arity r={r}")
 
 
+def is_r_reducible(B: int, m: int, r: int) -> bool:
+    """Return True iff m not in D_1^(B, r), i.e. prod_{j=1}^r a_j = m * B^(r-1) with 1 <= a_j < B."""
+    assert 1 <= m < B and r >= 2
+    divs = [1, *proper_divisors(m * (B ** (r - 1))), m * (B ** (r - 1))]
+
+    @lru_cache(None)
+    def go(x: int, rem: int, lo: int) -> bool:
+        if rem == 1:
+            return lo <= x < B
+        return any(go(x // d, rem - 1, d) for d in divs if x % d == 0 and lo <= d < B and d**rem <= x)
+
+    return go(m * (B ** (r - 1)), r, m + 1)
+
+
 def main() -> None:
     t0 = time.perf_counter()
     print(f"Paper 22 verifier | ceexp {ceexp.__version__} | backend={_backend.current_backend()}")
@@ -241,9 +256,9 @@ def main() -> None:
         assert irred_cop == pred_cop, f"Theorem 2.1 mismatch for b={b}, k={k}"
     print("  [OK] Theorem 2.1 b-smooth divisor characterization verified across 9 bases (0 mismatches)")
 
-    # 2. Theorem 3.1 & Table 1: Prime-power windows, Fermat-prime frontiers, and odd prime sharpness
+    # 2. Theorem 3.1 & Table 1: Prime-power windows, Fermat-prime frontiers (k=3..20), and odd prime sharpness
     expected_mimp2 = {
-        4: 15, 5: 25, 6: 51, 7: 85, 8: 185, 9: 289, 10: 629, 11: 1139,
+        3: 8, 4: 15, 5: 25, 6: 51, 7: 85, 8: 185, 9: 289, 10: 629, 11: 1139,
         12: 2227, 13: 4369, 14: 8777, 15: 17161, 16: 33667, 17: 66049,
         18: 133897, 19: 264967, 20: 527621,
     }
@@ -251,11 +266,20 @@ def main() -> None:
         bound = 2**k
         s_k = [1 << j for j in range(k + 1)]
         lb = (2 ** ((k - 1) // 2) + 1) * (2 ** (k // 2) + 1)
-        m_imp = next(
-            m for m in range(2 ** (k - 1) + 1, bound, 2)
+        scan_hi = bound if k == 3 else exp_m + 1
+        composites = [
+            m for m in range(2 ** (k - 1) + 1, scan_hi, 2)
             if (not is_prime(m)) and in_dk_coprime_via_thm21(m, bound, s_k)
-        )
-        assert m_imp == exp_m >= lb, f"k={k}: got {m_imp}, expected {exp_m}"
+        ]
+        # Universal lower bound on every composite survivor (vacuously true when empty at k=3;
+        # for k>=4, no composite survives below exp_m so min composite survivor is exp_m >= lb)
+        assert all(m >= lb for m in composites)
+        m_imp = min(composites) if composites else bound
+        assert m_imp == exp_m >= min(bound, lb), f"k={k}: got {m_imp}, expected {exp_m}"
+        if k == 3:
+            assert composites == [] and m_imp == 8 < 9 == lb
+        else:
+            assert composites == [exp_m] and lb < bound
         # Check Fermat-prime characterization for 2^(k-1)+1 and 2^(k-1)+3
         for delta in (1, 3):
             cand = 2 ** (k - 1) + delta
@@ -263,12 +287,18 @@ def main() -> None:
         if k % 2 == 1 and k >= 5:
             r = (k - 1) // 2
             assert (m_imp == (2**r + 1) ** 2) == is_prime(2**r + 1)
-    # Cross-check directly against decimal_level_irreducibles for k <= 12
-    for k in range(4, 13):
+    # Cross-check directly against decimal_level_irreducibles for k=3..12 and equivalent prime power (8, 1)
+    for k in range(3, 13):
         irred = decimal_level_irreducibles(k, base=2)
-        m_imp_ce = next(m for m in irred if m % 2 == 1 and not is_prime(m))
+        comps = [m for m in irred if m % 2 == 1 and not is_prime(m)]
+        m_imp_ce = min(comps) if comps else 2**k
         assert m_imp_ce == expected_mimp2[k]
-    # Odd prime-power sharpened lower bound & exact equality hits (Remark 3.2)
+    d1_8_cop = {m for m in decimal_level_irreducibles(1, base=8) if math.gcd(m, 8) == 1}
+    d3_2_cop = {m for m in decimal_level_irreducibles(3, base=2) if math.gcd(m, 2) == 1}
+    assert d1_8_cop == d3_2_cop == {5, 7}
+    # Odd prime-power sharpened lower bound, coprimality exclusions & exact equality hits (Remark 3.2)
+    assert 2 * (3**3) == 54 and 54 % 3 == 0 and min(54, 55) == 54 and min(56, 55) == 55
+    assert 2 * (3**2) == 18 and 18 % 3 == 0 and min(18, 25) == 18 and min(20, 25) == 20
     odd_checks = [
         (3, 3, 20), (3, 4, 55), (3, 5, 121), (3, 6, 319), (3, 7, 841),
         (5, 3, 49), (5, 4, 203), (7, 3, 106),
@@ -276,13 +306,25 @@ def main() -> None:
     for p, K, exp_m in odd_checks:
         bound = p**K
         s_k = [p**j for j in range(K + 1)]
-        lb_odd = min(2 * p ** (K - 1), (p ** ((K - 1) // 2) + 2) * (p ** (K // 2) + 2))
-        m_imp = next(
-            m for m in range(p ** (K - 1) + 1, bound)
+        lb = (p ** ((K - 1) // 2) + 1) * (p ** (K // 2) + 1)
+        lb_odd_raw = (p ** ((K - 1) // 2) + 2) * (p ** (K // 2) + 2)
+        lb_odd = min(2 * p ** (K - 1) + 2, lb_odd_raw)
+        assert lb < bound and 2 * p ** (K - 1) + 2 < bound
+        composites = [
+            m for m in range(p ** (K - 1) + 1, exp_m + 1)
             if m % p != 0 and (not is_prime(m)) and in_dk_coprime_via_thm21(m, bound, s_k)
-        )
-        assert m_imp == exp_m >= lb_odd, f"p={p}, K={K}: got {m_imp}, expected {exp_m}"
-    print("  [OK] Theorem 3.1 & Table 1 (base-2 Fermat frontiers k=4..20, odd prime-power hits) verified")
+        ]
+        assert composites == [exp_m] and all(m >= lb and m >= lb_odd for m in composites)
+        m_imp = min(composites) if composites else bound
+        assert m_imp == exp_m >= min(bound, lb) and m_imp >= lb_odd, f"p={p}, K={K}: got {m_imp}, expected {exp_m}"
+    # Equivalent prime powers (27, 1) == (3, 3) and (9, 2) == (3, 4)
+    for b_eq, k_eq, p_eq, exp_eq in ((27, 1, 3, 20), (9, 2, 3, 55)):
+        comps_eq = [
+            m for m in decimal_level_irreducibles(k_eq, base=b_eq)
+            if m % p_eq != 0 and not is_prime(m)
+        ]
+        assert min(comps_eq) == exp_eq
+    print("  [OK] Theorem 3.1 & Table 1 (base-2 k=3..20 incl. (2,3)/(8,1), odd (3,4) 54 vs 55) verified")
 
     # 3. Theorem 4.2, Proposition 4.3, Corollary 4.4 & Table 2: 15 certified bases through P_7# = 510510
     expected_theta = [
@@ -312,7 +354,7 @@ def main() -> None:
     # Verify radical invariance on non-squarefree multiples
     for b1, b2 in ((6, 12), (6, 18), (10, 20), (30, 60), (254, 508)):
         assert certify_theta_star(b1)[0] == certify_theta_star(b2)[0]
-    # Verify Corollary 4.4 strict bound theta*(P_m#) > p_m / (p_m + 2)
+    # Verify Corollary 4.5 strict bound theta*(P_m#) > p_m / (p_m + 2)
     primorials = [
         (6, 3, Fraction(37, 48)),
         (30, 5, Fraction(13, 15)),
@@ -323,7 +365,7 @@ def main() -> None:
     ]
     for _pm, last_p, th in primorials:
         assert th > Fraction(last_p, last_p + 2)
-    # Corollary 4.5: Exact base-10 onset k_0(10) = 6 (failures at k=3,4,5 and exact hit 687511 at k=6)
+    # Corollary 4.4: Exact base-10 onset k_0(10) = 6 (failures at k=3,4,5 and exact hit 687511 at k=6)
     for k, exp_imp in ((3, 583), (4, 6731), (5, 63001)):
         irred = decimal_level_irreducibles(k, base=10)
         m_imp = next(m for m in irred if math.gcd(m, 10) == 1 and not is_prime(m))
@@ -376,7 +418,7 @@ def main() -> None:
     d4_34 = compute_dk_r(3, 4, 4)
     assert d3_34 <= d4_34 and min(d4_34) == 3
 
-    # (b) Composite pinning & omega(b) = 2 binary-to-ternary nesting
+    # (b) Composite pinning & omega(b) <= 2 all-arity nesting (r = 2, 3, 4, 5 across 2 <= B <= 12)
     omega2_expected = [
         (6, 1, 3, 4, 2),
         (6, 2, 12, 15, 19),
@@ -389,6 +431,19 @@ def main() -> None:
         d3 = compute_dk_r(b, k, 3)
         assert len(d2) == exp_d2 and len(d3) == exp_d3 and min(d3) == exp_min3
         assert d2 <= d3
+    pair_count = 0
+    for B in range(2, 13):
+        assert len(distinct_prime_factors(B)) <= 2
+        sets_by_r = {r: compute_dk_r(B, 1, r) for r in (2, 3, 4)}
+        for m in range(1, B):
+            flags = [is_r_reducible(B, m, r) for r in (2, 3, 4, 5)]
+            # D_1^(B, r) <= D_1^(B, r+1) iff reducibility flags are non-increasing
+            assert flags == sorted(flags, reverse=True), f"Nesting failed for B={B}, m={m}: {flags}"
+            for r_idx, r_val in enumerate((2, 3, 4)):
+                assert (not flags[r_idx]) == (m in sets_by_r[r_val])
+            pair_count += 1
+    assert pair_count == 66
+    print("  [OK] Theorem 6.1(2) all-arity nesting (2<=B<=12, r=2..5, 66 pairs / 198 implications) verified")
 
     # (c) Sharp omega(b) = 3 shattering witnesses
     d2_30_1 = compute_dk_r(30, 1, 2)

@@ -7,8 +7,10 @@ Runs cleanly on stdlib, gmpy2, and rust backends.
 """
 from __future__ import annotations
 
+import bisect
 import math
 import time
+from fractions import Fraction
 
 import ceexp
 from ceexp import _backend, primes_up_to
@@ -145,16 +147,32 @@ def main() -> None:
     assert sols_127 == [1801, 269089806001]
     print("  [OK] Complete p=127 fiber (2^125 - 1 factorization) verified: exactly {1801, 269089806001}")
 
-    # 3. Verify Remark 2.4: base-3 small-order obstructions
+    # 3. Verify Remark 2.5: base-3 small-order obstructions
     assert mult_order(3, 13) == 3 and (13 % 8) == 5
     assert mult_order(3, 11) == 5 and (11 % 8) == 3
     assert mult_order(3, 7) == 6 and pow(3, 2, 7) == 2 and math.gcd(2 + 1, 6) == 3
     assert mult_order(3, 31) == 30 and pow(3, 24, 31) == 2 and math.gcd(24 + 1, 30) == 5
-    print("  [OK] Remark 2.4 base-3 obstructions (p=7, 11, 13, 31) verified")
+    print("  [OK] Remark 2.5 base-3 obstructions (p=7, 11, 13, 31) verified")
 
-    # 4. Verify exhaustive g_2(pq)=0 up to 10^7 using primes_up_to
-    ps = primes_up_to(10_000)
-    odd_ord = [(p, mult_order(2, p)) for p in ps if p > 2 and mult_order(2, p) % 2 == 1]
+    # 4. Verify Introduction same-domain comparison at x=10^7, Hasse rounding, and exhaustive g_2(pq)=0 <= 10^7
+    assert abs(Fraction(2797, 9591) - Fraction(7, 24)) == Fraction(1, 25576) < Fraction(4, 100_000)
+    assert round(2797 / 9591, 4) == 0.2916 and round(7 / 24, 4) == 0.2917
+    ps_odd_third = [p for p in primes_up_to(10_000_000 // 3) if p > 2]
+    total_s2 = psp_1e7 = 0
+    for i, p in enumerate(ps_odd_third):
+        if p * p > 10_000_000:
+            break
+        hi = bisect.bisect_right(ps_odd_third, 10_000_000 // p)
+        total_s2 += hi - (i + 1)
+        op = mult_order(2, p)
+        step = op if op % 2 == 0 else 2 * op
+        q = p + step
+        while p * q <= 10_000_000:
+            if pow(2, p - 1, q) == 1 and ps_odd_third[bisect.bisect_left(ps_odd_third, q)] == q:
+                psp_1e7 += 1
+            q += step
+    assert total_s2 == 1_555_366 and psp_1e7 == 311
+    odd_ord = [(p, mult_order(2, p)) for p in ps_odd_third if p <= 10_000 and mult_order(2, p) % 2 == 1]
     found_1e7 = []
     for p, op in odd_ord:
         if p * p > 10_000_000:
@@ -167,7 +185,7 @@ def main() -> None:
                 found_1e7.append((p, q, p * q))
             q += 2 * op
     assert sorted(found_1e7) == [(89, 233, 20737), (127, 1801, 228727)]
-    print("  [OK] Exhaustive g_2(pq)=0 up to 10^7 verified: exactly {20737, 228727}")
+    print("  [OK] Same-domain x=10^7 (|S_2|=1555366, P_2=311, Z_2=2) & Hasse rounding (0.2916 vs 0.2917) verified")
 
     # 5. Verify Theorem 4.1: Landau 4m^2 + 1 5q lock & 3 multi-base impostors
     lock_cnt = 0
@@ -257,7 +275,7 @@ def main() -> None:
         assert g_b_general(n, b) == 0, f"Failed g_{b}({facs}) != 0"
     print(f"  [OK] Theorem 5.3 Composite Wieferich multiples, 7 new (10M, 25M] zeros & {len(multi_zeros)} squarefree 3/4-prime zeros verified")
 
-    # 8. Corollary 2.3 (coprime-order obstruction & exact d^2 base-class count) + p > b domain check
+    # 10. Corollary 2.3 (coprime-order obstruction & exact d^2 base-class count) + p > b domain check
     for _b, p, q in table_zeros:
         d = math.gcd(p - 1, q - 1)
         assert pow(2, (p - 1) // d, p) == 1 and pow(2, (q - 1) // d, q) == 1
@@ -284,6 +302,21 @@ def main() -> None:
     # Adversarial p < b check: g_4(9) = 0 despite 4^2 != 1 (mod 9)
     assert g_b_general(9, 4) == 0 and pow(4, 2, 9) != 1
     print("  [OK] Corollary 2.3 (coprime orders, 4371->990->555 filter, exact d^2 count) & p>b domain guard verified")
+
+    # 11. Corollary 2.4 (cross-exclusion with LP26y: (p - 1) | (q - 1) and b < p < q => g_b(pq) != 0)
+    excl_cnt = 0
+    for b in range(2, 21):
+        for i, p in enumerate(odd500):
+            if p <= b:
+                continue
+            for q in odd500[i + 1 :]:
+                if (q - 1) % (p - 1) == 0:
+                    assert pow(b, q - 1, p) == 1
+                    assert g_b_semiprime(p, q, b) != 0
+                    excl_cnt += 1
+    for _b, p, q in table_zeros:
+        assert (q - 1) % (p - 1) != 0
+    print(f"  [OK] Corollary 2.4 LP26y cross-exclusion ((p-1)|(q-1)) verified across {excl_cnt} triples (b<=20, q<=500)")
 
     print(f"ALL PAPER 19 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 

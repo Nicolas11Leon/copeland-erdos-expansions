@@ -2,7 +2,8 @@
 """Exact verifier for Paper 21:
 Power-Tower Engel Closed Form & Liouville Transcendence (Primorials, Factorials, S_tau2),
 Complete HCN Doubling Classification & Four-Mersenne-Peak Spectrum (to 2^5040 - 1),
-Exact Determinant-b Mobius Law M01 vs M1, and Metallic Zero-Run Amplification.
+Exact Affine Mobius Law (determinant b s^2, specializing to b at s=1) M01 vs M1,
+and Metallic Zero-Run Amplification with Exact Floor-Loss Identity & m=1 Witness.
 Runs cleanly on stdlib, gmpy2, and rust backends.
 """
 from __future__ import annotations
@@ -87,7 +88,43 @@ def main() -> None:
     assert cf_h[25] == (1 << 24) - 1 == 16_777_215
     assert cf_h[1799] == (1 << 720) - 1 and len(str(cf_h[1799])) == 217
     assert cf_h[16361] == (1 << 5040) - 1 and len(str(cf_h[16361])) == 1518
-    print("  [OK] Theorem 2.4 HCN 7 doublings & 4 exact Mersenne peaks (2^4-1, 2^24-1, 2^720-1, 2^5040-1) verified")
+    # Exact integer tail inequality 2 M^2 Q^3 < (Q - q_-) j^j over HCN records up to 7560
+    tau = [0] * 7561
+    for div in range(1, len(tau)):
+        for mult in range(div, len(tau), div):
+            tau[mult] += 1
+    hcn_rec: list[int] = []
+    best_tau = 1
+    for n, d_cnt in enumerate(tau):
+        if d_cnt > best_tau:
+            hcn_rec.append(n)
+            best_tau = d_cnt
+    assert (5**5) % 5 == 0 and (12**12) % (5**5) != 0  # lcm runs over HCN records only, not all integers <= 12
+    expected_hcn_peaks = [(2, 6, 3), (12, 36, 25), (360, 840, 1799), (2520, 7560, 16361)]
+    for h, exp_j, exp_idx in expected_hcn_peaks:
+        idx_h = hcn_rec.index(h)
+        assert hcn_rec[idx_h + 1] == 2 * h
+        j = hcn_rec[idx_h + 2]
+        assert j == exp_j
+        Q = h**h
+        M = 1 << (2 * h)
+        assert all(Q % (prev_h**prev_h) == 0 for prev_h in hcn_rec[:idx_h])
+        P = sum(Q // (prev_h**prev_h) for prev_h in hcn_rec[: idx_h + 1])
+        cf_even: list[int] = []
+        num, den = P, Q
+        while den:
+            cf_even.append(num // den)
+            num, den = den, num % den
+        if len(cf_even) % 2 == 0:
+            cf_even[-1] -= 1
+            cf_even.append(1)
+        u_prev, v_prev = 1, 0
+        for term in cf_even:
+            u_prev, v_prev = v_prev, u_prev + term * v_prev
+        assert v_prev == Q
+        assert 2 * M * M * (Q**3) < (Q - u_prev) * (j**j)
+        assert len(cf_even) == exp_idx
+    print("  [OK] Theorem 2.4 HCN 7 doublings, exact integer tail inequality & 4 forced Mersenne peaks verified")
 
     # 4. Prime Sophomore sum A085724 prefix
     ps = primes_up_to(2000)
@@ -114,7 +151,7 @@ def main() -> None:
         v_m01 = Fraction(int(s_m01[:L]), 10**L)
         v_m1 = Fraction(int(s_m1[: L - 1]), 10 ** (L - 1))
         assert 10 * v_m01 - v_m1 == Fraction(9 * x1, 10**d1), f"Mobius failed for {name}"
-    print("  [OK] Theorem 3.1 exact determinant-10 Mobius identity verified across 7/7 families")
+    print("  [OK] Theorem 3.1 exact affine Mobius identity (b=10, det b s^2) verified across 7/7 families")
 
     # 6. Adversarial Theorem 3.1 check: g = 2, s = 1, b = 10 -> scaling ratio 2/5
     for A in (1_000, 10_000, 100_000):
@@ -149,6 +186,53 @@ def main() -> None:
     m3_3 = max(certified_interval(continued_fraction, pad_g(d3, 3), max_terms=60)[1:])
     assert m3_2 == 49825 and m3_3 == 4998250
     print("  [OK] Lemma 4.1 Metallic zero-run amplification (sigma_3, sigma_7, sigma_10) verified")
+
+    # 8. Lemma 4.1 exact floor identity & Remark 4.2 diagnostic witnesses (0.0101, 0.071, 0.401)
+    def exact_ceil_frac(frac: Fraction) -> int:
+        return -(-frac.numerator // frac.denominator)
+
+    for g in range(1, 40):
+        G = g + 1
+        V = 10**G
+        A = 10 * V
+        # Family (i): x = 0.0101_10 (m=0, r=1, d=1, d_3=0, d_4=1) -> a_1 = A - 1 for all g >= 1
+        val_0101 = (A * V * V) // (V * V + 1)
+        assert val_0101 == A - 1
+        a1_q, s1_r = divmod(A, 1)
+        delta_0101 = Fraction(1, V * V)
+        loss_0101 = exact_ceil_frac((a1_q * delta_0101 - s1_r) / (1 + delta_0101))
+        real_loss_0101 = (A * delta_0101) / (1 * (1 + delta_0101))
+        assert 0 < real_loss_0101 < 1
+        assert a1_q - val_0101 == loss_0101 == 1
+        assert (val_0101 == a1_q) == (a1_q * delta_0101 <= s1_r)
+        assert abs((a1_q - val_0101) - real_loss_0101) < 1
+        if g == 1:
+            assert (val_0101, a1_q) == (999, 1000)
+
+        # Family (ii): x = 0.071_10 (m=0, r=1, d=7, d_3=1) -> floor loss == 0 whenever G == 2 (mod 6)
+        val_071 = (A * V) // (7 * V + 1)
+        a7_q, s7_r = divmod(A, 7)
+        delta_071 = Fraction(1, V)
+        loss_071 = exact_ceil_frac((a7_q * delta_071 - s7_r) / (7 + delta_071))
+        real_loss_071 = (A * delta_071) / (7 * (7 + delta_071))
+        assert a7_q - val_071 == loss_071
+        assert (val_071 == a7_q) == (a7_q * delta_071 <= s7_r)
+        assert abs((a7_q - val_071) - real_loss_071) < 1
+        if (g - 1) % 6 == 0:
+            assert s7_r == 6 and real_loss_071 < Fraction(10, 49) < Fraction(6, 7)
+            assert val_071 == a7_q
+        if g == 1:
+            assert (val_071, a7_q) == (142, 142)
+
+    # Family (iii): x = 0.401_10 (m=1, r=1, d_1=4, d_3=1) -> c_1 = gcd(4, 10) = 2 (not 4)
+    p1_trunc = Fraction(4, 10)
+    assert p1_trunc == Fraction(2, 5) and math.gcd(4, 10) == 2
+    for g in range(1, 5):
+        G = g + 1
+        x_val = p1_trunc + Fraction(1, 10 ** (1 + 2 * G))
+        cert_401 = certify_rational_interval(continued_fraction, x_val, x_val, max_terms=10)
+        assert cert_401.terms[:4] == (0, 2, 2, 4 * 10 ** (2 * g + 1) - 1)
+    print("  [OK] Remark 4.2 exact floor identity & witnesses (0.0101, 0.071, 0.401) verified")
 
     print(f"ALL PAPER 21 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 

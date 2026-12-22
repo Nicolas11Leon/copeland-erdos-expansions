@@ -112,37 +112,47 @@ def main() -> None:
     assert 73 in ap_set and (73 * 73) in ap_set
     print("  [OK] Theorem 2.1 Apollonian 2D mod-24 filter, odd-power extinction & 104 omissions verified")
 
-    # 2. Gaussian Z[i] Apollonian: full orbit (409, 1321, 2713, 3361, 5233) & forward subtree (10369)
+    # 2. Gaussian Z[i] Apollonian: bounded-coordinate subgraph (409, 1321, 2713, 3361, 5233) & forward subtree (10369)
     def nm(z: tuple[int, int]) -> int:
         return z[0] * z[0] + z[1] * z[1]
 
-    # Full orbit through minimal root (0, -1, 1, 2i) up to norm 15,000
-    froot = tuple(sorted([(0, 0), (1, 0), (0, 2), (3, 4)]))
-    fseen = {froot}
-    fh = [(25, froot)]
-    fnorms = {1, 4, 25}
-    while fh:
-        mn, t = heapq.heappop(fh)
-        if mn > 15_000:
-            break
-        sx = sum(z[0] for z in t)
-        sy = sum(z[1] for z in t)
-        for i in range(4):
-            zn = (2 * sx - 3 * t[i][0], 2 * sy - 3 * t[i][1])
-            nn = nm(zn)
-            if nn <= 15_000:
-                nt = tuple(sorted(t[:i] + (zn,) + t[i + 1 :]))
-                if nt not in fseen:
-                    fseen.add(nt)
-                    if nn > 0:
-                        fnorms.add(nn)
-                    heapq.heappush(fh, (max(nm(z) for z in nt), nt))
-    assert sorted(set(n % 24 for n in fnorms)) == [0, 1, 4, 9, 12, 16]
-    f_primes = sorted(n for n in fnorms if is_prime_small(n))
+    def gauss_bounded(limit: int) -> tuple[list[int], int]:
+        froot = tuple(sorted([(0, 0), (1, 0), (0, 2), (3, 4)]))
+        fseen = {froot}
+        fh = [(25, froot)]
+        fnorms = {1, 4, 25}
+        while fh:
+            mn, t = heapq.heappop(fh)
+            if mn > limit:
+                break
+            sx = sum(z[0] for z in t)
+            sy = sum(z[1] for z in t)
+            for i in range(4):
+                zn = (2 * sx - 3 * t[i][0], 2 * sy - 3 * t[i][1])
+                nn = nm(zn)
+                if nn <= limit:
+                    nt = tuple(sorted(t[:i] + (zn,) + t[i + 1 :]))
+                    if nt not in fseen:
+                        fseen.add(nt)
+                        if nn > 0:
+                            fnorms.add(nn)
+                        heapq.heappush(fh, (max(nm(z) for z in nt), nt))
+        return sorted(fnorms), len(fseen)
+
+    # Bounded-coordinate subgraph with all four norms <= 15,000 (and <= 250,000 for Table 1 N_2 mean & count)
+    fnorms_15k, _ = gauss_bounded(15_000)
+    assert sorted(set(n % 24 for n in fnorms_15k)) == [0, 1, 4, 9, 12, 16]
+    f_primes = [n for n in fnorms_15k if is_prime_small(n)]
     assert f_primes[:5] == [409, 1321, 2713, 3361, 5233]
     assert all(p % 24 == 1 for p in f_primes)
 
+    fnorms_250k, states_250k = gauss_bounded(250_000)
+    assert states_250k == 3592 and len(fnorms_250k) == 931
+    assert sorted(set(n % 24 for n in fnorms_250k)) == [0, 1, 4, 9, 12, 16]
+    assert fnorms_250k[:120] == fnorms_15k[:120]
+
     # Strictly norm-increasing forward subtree from (0, 1, 2i, 3+4i)
+    froot = tuple(sorted([(0, 0), (1, 0), (0, 2), (3, 4)]))
     gseen = {froot}
     gh = [(25, froot)]
     gnorms = {1, 4, 25}
@@ -171,13 +181,28 @@ def main() -> None:
                     heapq.heappush(gh, (max(nm(z) for z in nt), nt))
     assert sorted(set(n % 24 for n in gnorms)) == [0, 1, 4, 9, 12, 16]
     assert 10369 in gnorms and b_pyth > 200
-    print(f"  [OK] Gaussian Z[i] Apollonian full-orbit primes {f_primes[:5]} & {b_pyth}/{b_pyth} Pythagorean boundary verified")
+    print(
+        f"  [OK] Gaussian Z[i] bounded subgraph (250k: {states_250k} states, {len(fnorms_250k)} norms, "
+        f"primes {f_primes[:5]}) & {b_pyth}/{b_pyth} Pythagorean boundary verified"
+    )
 
-    # 3. Theorem 3.1(2): Single-plane Soddy 3D == Eisenstein norms up to 1,000
+    # 3. Theorem 3.1(2) & Remark 3.2: Single-plane Soddy 3D == Eisenstein norms <= 1,000 + Northshield bridge
     s_plane = soddy_3d_plane(1000)
     eisen = {x * x + x * y + y * y for x in range(40) for y in range(40) if 1 <= x * x + x * y + y * y <= 1000}
     assert s_plane == eisen and len(s_plane) == 277
-    print("  [OK] Theorem 3.1(2) Soddy 3D single-plane == Eisenstein norms (277/277 exact <= 1000)")
+    admis_mod3_1k = [n for n in range(1, 1001) if (n % 3) in (0, 1)]
+    assert len(admis_mod3_1k) - len(s_plane) == 390
+    for bary in ((1, 1, 1, -1), (12, 12, 3, -8)):
+        a, b, c, d = bary
+        assert (a + b + c + d) ** 2 == a * a + b * b + c * c + d * d
+        tot = a + b + c + d
+        ks = (tot - a, tot - b, tot - c, tot - d)
+        assert sum(ks) ** 2 == 3 * sum(x * x for x in ks)
+        bary2 = (-a, a + b, a + c, a + d)
+        tot2 = sum(bary2)
+        ks2 = tuple(tot2 - v for v in bary2)
+        assert ks2 == (sum(ks) - 2 * ks[0], ks[1], ks[2], ks[3])
+    print("  [OK] Theorem 3.1(2) & Remark 3.2 Soddy plane == Eisenstein norms (277/277, 390 vs mod-3) & Northshield bridge verified")
 
     # 4. Theorem 3.1(1,3): Full Soddy 3D mod-3 filter & 0 omissions up to K=500
     s_full = soddy_3d_full(500)
@@ -185,17 +210,63 @@ def main() -> None:
     assert s_full == expected_s and len(s_full) == 333
     print("  [OK] Theorem 3.1(1,3) Full Soddy 3D mod-3 filter & 0 omissions (333/333 <= 500)")
 
-    # 5. Table 1: CF Seismograph — 106-digit spike in Soddy 3D vs Khinchin in Apollonian 2D
-    dig_soddy = "".join(str(x) for x in s_full[:120])[:350]
-    cf_soddy = list(certified_interval(continued_fraction, dig_soddy, max_terms=250))
-    max_soddy = max(cf_soddy[1:])
-    assert len(str(max_soddy)) == 106 and str(max_soddy).startswith("1009069822531585")
+    # 5. Table 1 N_2 means & Table 2 certified CF protocol (exact integer rounding bounds)
+    def n2_mean(vals: list[int]) -> float:
+        return sum(pow(2, n, n) / n for n in vals) / len(vals)
 
-    dig_ap = "".join(str(x) for x in ap[:120])[:350]
-    cf_ap = list(certified_interval(continued_fraction, dig_ap, max_terms=250))
-    k_ap = math.exp(sum(math.log(a) for a in cf_ap[1:]) / len(cf_ap[1:]))
-    assert max(cf_ap[1:]) == 266 and abs(k_ap - 2.7544) < 0.01
-    print(f"  [OK] CF Seismograph verified: Soddy 3D max={len(str(max_soddy))} digits vs Apollonian 2D max=266 (K={k_ap:.4f})")
+    sp_sorted = sorted(s_plane)
+    assert f"{n2_mean(ap):.4f}" == "0.3630"
+    assert f"{n2_mean(fnorms_250k):.4f}" == "0.4169"
+    assert f"{n2_mean(sp_sorted):.4f}" == "0.2557"
+    assert f"{n2_mean(s_full):.4f}" == "0.3105"
+
+    def exact_k_4dp(pos_terms: list[int]) -> int:
+        count = len(pos_terms)
+        p_val = math.prod(pos_terms)
+        k = round(10000 * math.exp(sum(math.log(v) for v in pos_terms) / count))
+        while not ((2 * k - 1) ** count < p_val * 20000**count < (2 * k + 1) ** count):
+            k += 1 if p_val * 20000**count >= (2 * k + 1) ** count else -1
+        assert (2 * k - 1) ** count < p_val * 20000**count < (2 * k + 1) ** count
+        return k
+
+    dig_ap_333 = "".join(str(x) for x in ap[:120])
+    dig_ap_350 = "".join(str(x) for x in ap)[:350]
+    dig_gf_350 = "".join(str(x) for x in fnorms_250k)[:350]
+    dig_gf_445 = "".join(str(x) for x in fnorms_250k[:120])
+    dig_sp_320 = "".join(str(x) for x in sp_sorted[:120])
+    dig_sp_350 = "".join(str(x) for x in sp_sorted)[:350]
+    dig_s3_288 = "".join(str(x) for x in s_full[:120])
+    dig_s3_350 = "".join(str(x) for x in s_full)[:350]
+
+    cf_specs = [
+        ("2D 333d cap=250", dig_ap_333, 333, 250, 249, "cap", 27544, "266", 3),
+        ("2D 333d cap=10000", dig_ap_333, 333, 10000, 333, "uncert.", 25519, "266", 3),
+        ("2D 350d cap=250", dig_ap_350, 350, 250, 249, "cap", 27544, "266", 3),
+        ("2D 350d cap=10000", dig_ap_350, 350, 10000, 350, "uncert.", 25784, "976", 3),
+        ("Z[i] 350d cap=250", dig_gf_350, 350, 250, 249, "cap", 26075, "352", 3),
+        ("Z[i] 350d cap=10000", dig_gf_350, 350, 10000, 332, "uncert.", 27453, "1943", 4),
+        ("Z[i] 445d cap=10000", dig_gf_445, 445, 10000, 426, "uncert.", 27084, "14385", 5),
+        ("Plane 320d cap=250", dig_sp_320, 320, 250, 249, "cap", 25857, "393", 3),
+        ("Plane 320d cap=10000", dig_sp_320, 320, 10000, 302, "uncert.", 27575, "393", 3),
+        ("Plane 350d cap=10000", dig_sp_350, 350, 10000, 337, "uncert.", 26793, "393", 3),
+        ("3D 288d cap=250", dig_s3_288, 288, 250, 56, "uncert.", 1919916, "1009069822531585", 106),
+        ("3D 288d cap=10000", dig_s3_288, 288, 10000, 56, "uncert.", 1919916, "1009069822531585", 106),
+        ("3D 350d cap=250", dig_s3_350, 350, 250, 56, "uncert.", 1919916, "1009069822531585", 106),
+        ("3D 350d cap=10000", dig_s3_350, 350, 10000, 56, "uncert.", 1919916, "1009069822531585", 106),
+    ]
+    for label, digits, exp_len, cap, exp_pos, exp_stop, exp_k, exp_pfx, exp_max_len in cf_specs:
+        assert len(digits) == exp_len, f"{label}: len={len(digits)} != {exp_len}"
+        cf_vals = list(certified_interval(continued_fraction, digits, max_terms=cap))
+        assert cf_vals[0] == 0
+        pos = cf_vals[1:]
+        stop = "cap" if len(cf_vals) == cap else "uncert."
+        k_int = exact_k_4dp(pos)
+        max_str = str(max(pos))
+        assert len(pos) == exp_pos, f"{label}: pos={len(pos)} != {exp_pos}"
+        assert stop == exp_stop, f"{label}: stop={stop} != {exp_stop}"
+        assert k_int == exp_k, f"{label}: K={k_int} != {exp_k}"
+        assert max_str.startswith(exp_pfx) and len(max_str) == exp_max_len, f"{label}: max={max_str[:20]} ({len(max_str)}d)"
+    print(f"  [OK] Table 1 N_2 means & all {len(cf_specs)} Table 2 certified CF rows (integer-bounded K) verified")
 
     # 6. Unit-square Z[sqrt(2)] Pell ladder & Theorem 5.1 R^{2,1} Pythagorean + Dual Twin Euler bricks
     A, B = 2, 0
