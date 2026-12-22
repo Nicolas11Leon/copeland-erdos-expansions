@@ -33,7 +33,8 @@ which does not ship ``scripts/``), and a count of divisors up to 20,000 for the 
 calls that 4.1.0 could not answer are frozen too: decimal places of rationals that raise
 ``PrecisionLimitError``, listed under ``limitations``, and the expressions of 512 and 1,024
 nodes, which raise ``RecursionError``. A change of 4.2.0 that answers them updates this test
-with the answers and their oracle. Every other outcome must stay byte for byte what 4.1.0
+with the answers and their oracle: #424 answers the limitations, and #440 the deep expressions
+(``DEEP_ANSWERS``). Every other outcome must stay byte for byte what 4.1.0
 returned.
 
 Regenerate the fixture only from the sources of tag v4.1.0, for instance from an export of the
@@ -48,6 +49,7 @@ import base64
 import hashlib
 import json
 import math
+import os
 import random
 import subprocess
 import sys
@@ -108,6 +110,20 @@ RECORD_ORACLE_LIMIT = 20_000
 # stack between 256 and 512 nodes.
 DEPTHS = {"sum": (128, 256, 512, 1024), "shared": (128, 256, 512, 1024), "muldiv": (128, 512, 1024)}
 DEPTH_ORACLE_BITS = 1100
+# The expressions that 4.1.0 left at RecursionError, answered since #440 by the explicit stack of
+# NLPReal: the SHA-256 of each outcome, the same on every backend, which the oracle encloses. The
+# chains of products ask for each operand at 16 bits before its full precision, so their work
+# grows with the square of the depth, as in 4.1.0: muldiv/512 took 70 s without gmpy2 and 54 s
+# with it, and muldiv/1024 621 s with it. Both run only with CEEXP_NLPREAL_SLOW=1.
+DEEP_ANSWERS = {
+    "sum/512": "d828e4ef6e65891d3c5907618174757767dcae69f7403602677d3cf37de4b1e8",
+    "sum/1024": "f88cda483368804379879af11364fcc6eb120a369436b2db822ba9eb03b9d513",
+    "shared/512": "5a2bd0fcda32bdd030e583f64a023cddda6725dfe506421369052570f31f5cf1",
+    "shared/1024": "5a2bd0fcda32bdd030e583f64a023cddda6725dfe506421369052570f31f5cf1",
+    "muldiv/512": "1a6a83a89cb6bc896b2e72aa5d18259cb27cd4a1452e250e685d5b3ddb46a3fd",
+    "muldiv/1024": "5a001f9dc2c1aa0752027d028303ff77adce2391064f16e9c94ceec934aa4e5e",
+}
+SLOW_DEEP = {"muldiv/512", "muldiv/1024"}
 
 # Rational intervals: the inputs of the audit, odd numerators u and u + gap over 2**32768
 # ("other": over 2**32768 + 123), 16 per kind, from random.Random(424242); then the shapes of
@@ -726,11 +742,14 @@ class TestFrozenV410(unittest.TestCase):
         for shape, depths in DEPTHS.items():
             for n in depths:
                 with self.subTest(shape=shape, depth=n):
-                    out = _deep_outcome(shape, n)
-                    expected = frozen["outcomes"][f"{shape}/{n}"]
+                    key = f"{shape}/{n}"
+                    expected = frozen["outcomes"][key]
                     if expected == RECURSION:
-                        self.assertEqual(out, RECURSION)
-                        continue
+                        # 4.1.0 raised RecursionError; since #440 the explicit stack answers.
+                        expected = DEEP_ANSWERS[key]
+                        if key in SLOW_DEEP and os.environ.get("CEEXP_NLPREAL_SLOW") != "1":
+                            continue
+                    out = _deep_outcome(shape, n)
                     self.assertEqual(hashlib.sha256(out.encode("utf-8")).hexdigest(), expected)
                     self.assertTrue(_deep_encloses(out, _deep_oracle(shape, n)))
 

@@ -9,9 +9,11 @@ computed on demand with automatic guard-bit doubling.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from fractions import Fraction
 import re
+import threading
+from typing import Any
 
 from ceexp.certificate import certify_rational_interval
 from ceexp.constant import int_from_digits
@@ -84,6 +86,278 @@ _BITS_PER_DEC_NUM = 3322
 _BITS_PER_DEC_DEN = 1000
 
 
+# The inner nodes of the DAG of an NLPReal are operations (#440). An operation computes its
+# interval in two ways that ask for the same intervals of its operands, at the same precisions and
+# in the same order as the closures of 4.1.0: ``bound(bits)`` calls ``NLPReal.interval`` on them,
+# and ``steps(bits)`` is a generator that yields each request ``(operand, bits)`` and receives the
+# interval. ``NLPReal.interval`` takes ``bound`` while fewer than ``_RECURSIVE_DEPTH`` operations
+# of the thread are being evaluated, and below that ``_evaluate``, which answers the requests of
+# ``steps`` with an explicit stack, so that the depth of a DAG never meets Python's recursion limit.
+_Step = Generator[tuple["NLPReal", int], BinInterval, BinInterval]
+
+# Each recursive level takes two frames (interval and bound), so 64 levels take at most 128 of the
+# 1,000 of Python's default limit. Below them a whole subtree goes through the stack, which costs
+# about what recursion costs per operation, after a fixed cost of about 10 us per evaluation.
+_RECURSIVE_DEPTH = 64
+
+
+class _Depth(threading.local):
+    """The operations that ``bound`` is evaluating in this thread."""
+
+    depth = 0
+
+
+_depth = _Depth()
+
+
+class _Operation:
+    """An inner node of the DAG of an ``NLPReal``: see ``_evaluate``."""
+
+    __slots__ = ()
+
+    def bound(self, bits: int) -> BinInterval:
+        raise NotImplementedError
+
+    def steps(self, bits: int) -> _Step:
+        raise NotImplementedError
+
+    def __call__(self, bits: int) -> BinInterval:
+        """The interval at ``bits``, as the ``_bound`` of the node: recursive or by the stack."""
+        state = _depth
+        depth = state.depth
+        if depth >= _RECURSIVE_DEPTH:
+            return _evaluate(self, bits)
+        state.depth = depth + 1
+        try:
+            return self.bound(bits)
+        finally:
+            state.depth = depth
+
+
+def _evaluate(op: _Operation, bits: int) -> BinInterval:
+    """The interval of ``op`` at ``bits``, its operands evaluated through an explicit stack.
+
+    The generators of the operations ask for the intervals of their operands. An operand whose cache
+    holds the precision asked answers at once; a leaf runs its oracle; an operation goes on the
+    stack. Each is cached as ``NLPReal.interval`` caches it and rescaled to the precision asked, so
+    every interval, every cache and every exception is that of the recursive evaluation, at any
+    depth. An exception closes the generators left on the stack.
+    """
+    # The frames below the current one: the node (None for op, which its caller caches), its cache
+    # when its evaluation began, the precision asked of it, and its generator.
+    frames: list[tuple[NLPReal | None, BinInterval | None, int, _Step]] = []
+    node: NLPReal | None = None
+    cached: BinInterval | None = None
+    asked = bits
+    step = op.steps(bits)
+    value: Any = None
+    try:
+        while True:
+            try:
+                child, child_bits = step.send(value)
+            except StopIteration as done:
+                iv: BinInterval = done.value
+                if node is None:
+                    return iv
+                if cached is None or iv.bits > cached.bits:
+                    node._cache_iv = iv
+                value = iv_rescale(iv, asked)
+                node, cached, asked, step = frames.pop()
+                continue
+            if child_bits < 0:
+                raise ValueError("bits must be non-negative")
+            child_cached = child._cache_iv
+            if child_cached is not None and child_cached.bits >= child_bits:
+                value = iv_rescale(child_cached, child_bits)
+                continue
+            child_op = child._op
+            if child_op is None:
+                leaf = child._bound(child_bits)
+                if child_cached is None or leaf.bits > child_cached.bits:
+                    child._cache_iv = leaf
+                value = iv_rescale(leaf, child_bits)
+                continue
+            frames.append((node, cached, asked, step))
+            node, cached, asked, step = child, child_cached, child_bits, child_op.steps(child_bits)
+            value = None
+    finally:
+        step.close()
+        for frame in reversed(frames):
+            frame[3].close()
+
+
+class _Neg(_Operation):
+    __slots__ = ("x",)
+
+    def __init__(self, x: NLPReal) -> None:
+        self.x = x
+
+    def bound(self, bits: int) -> BinInterval:
+        return iv_neg(self.x.interval(bits))
+
+    def steps(self, bits: int) -> _Step:
+        iv = yield self.x, bits
+        return iv_neg(iv)
+
+
+class _Abs(_Operation):
+    __slots__ = ("x",)
+
+    def __init__(self, x: NLPReal) -> None:
+        self.x = x
+
+    def bound(self, bits: int) -> BinInterval:
+        return iv_abs(self.x.interval(bits))
+
+    def steps(self, bits: int) -> _Step:
+        iv = yield self.x, bits
+        return iv_abs(iv)
+
+
+class _Sum(_Operation):
+    """``x + y`` or ``x - y``, as ``combine`` is ``iv_add`` or ``iv_sub``."""
+
+    __slots__ = ("combine", "x", "y")
+
+    def __init__(
+        self, x: NLPReal, y: NLPReal, combine: Callable[[BinInterval, BinInterval, int], BinInterval]
+    ) -> None:
+        self.x, self.y, self.combine = x, y, combine
+
+    def bound(self, bits: int) -> BinInterval:
+        return self.combine(self.x.interval(bits + 4), self.y.interval(bits + 4), bits)
+
+    def steps(self, bits: int) -> _Step:
+        a = yield self.x, bits + 4
+        b = yield self.y, bits + 4
+        return self.combine(a, b, bits)
+
+
+class _Mul(_Operation):
+    __slots__ = ("x", "y")
+
+    def __init__(self, x: NLPReal, y: NLPReal) -> None:
+        self.x, self.y = x, y
+
+    def bound(self, bits: int) -> BinInterval:
+        # Estimate magnitude of both operands at coarse precision to allocate guard bits.
+        a0 = self.x.interval(16)
+        b0 = self.y.interval(16)
+        mag_a = max(abs(a0.lo), abs(a0.hi)).bit_length()
+        mag_b = max(abs(b0.lo), abs(b0.hi)).bit_length()
+        extra = max(16, mag_a + mag_b)
+        return iv_mul(self.x.interval(bits + extra), self.y.interval(bits + extra), bits)
+
+    def steps(self, bits: int) -> _Step:
+        a0 = yield self.x, 16
+        b0 = yield self.y, 16
+        mag_a = max(abs(a0.lo), abs(a0.hi)).bit_length()
+        mag_b = max(abs(b0.lo), abs(b0.hi)).bit_length()
+        extra = max(16, mag_a + mag_b)
+        a = yield self.x, bits + extra
+        b = yield self.y, bits + extra
+        return iv_mul(a, b, bits)
+
+
+class _Div(_Operation):
+    __slots__ = ("x", "y")
+
+    def __init__(self, x: NLPReal, y: NLPReal) -> None:
+        self.x, self.y = x, y
+
+    def bound(self, bits: int) -> BinInterval:
+        guard = 32
+        while guard <= bits + 4096:
+            b_iv = self.y.interval(bits + guard)
+            if not b_iv.contains_zero():
+                a_iv = self.x.interval(bits + guard)
+                return iv_div(a_iv, b_iv, bits)
+            guard *= 2
+        raise ZeroDivisionError("divisor interval still contains zero after refinement")
+
+    def steps(self, bits: int) -> _Step:
+        guard = 32
+        while guard <= bits + 4096:
+            b_iv = yield self.y, bits + guard
+            if not b_iv.contains_zero():
+                a_iv = yield self.x, bits + guard
+                return iv_div(a_iv, b_iv, bits)
+            guard *= 2
+        raise ZeroDivisionError("divisor interval still contains zero after refinement")
+
+
+class _PowInt(_Operation):
+    __slots__ = ("exponent", "x")
+
+    def __init__(self, x: NLPReal, exponent: int) -> None:
+        self.x, self.exponent = x, exponent
+
+    def bound(self, bits: int) -> BinInterval:
+        n = self.exponent
+        return iv_pow_int(self.x.interval(bits + abs(n).bit_length() + 24), n, bits)
+
+    def steps(self, bits: int) -> _Step:
+        n = self.exponent
+        iv = yield self.x, bits + abs(n).bit_length() + 24
+        return iv_pow_int(iv, n, bits)
+
+
+class _PowReal(_Operation):
+    __slots__ = ("x", "y")
+
+    def __init__(self, x: NLPReal, y: NLPReal) -> None:
+        self.x, self.y = x, y
+
+    def bound(self, bits: int) -> BinInterval:
+        return pow_real_interval(self.x.interval(bits + 32), self.y.interval(bits + 32), bits)
+
+    def steps(self, bits: int) -> _Step:
+        base = yield self.x, bits + 32
+        exponent = yield self.y, bits + 32
+        return pow_real_interval(base, exponent, bits)
+
+
+class _Unary(_Operation):
+    """``fn(x.interval(bits + extra), bits)``: the roots and the elementary functions."""
+
+    __slots__ = ("extra", "fn", "x")
+
+    def __init__(self, fn: Callable[[BinInterval, int], BinInterval], x: NLPReal, extra: int) -> None:
+        self.fn, self.x, self.extra = fn, x, extra
+
+    def bound(self, bits: int) -> BinInterval:
+        return self.fn(self.x.interval(bits + self.extra), bits)
+
+    def steps(self, bits: int) -> _Step:
+        iv = yield self.x, bits + self.extra
+        return self.fn(iv, bits)
+
+
+class _NthRoot(_Operation):
+    __slots__ = ("n", "x")
+
+    def __init__(self, x: NLPReal, n: int) -> None:
+        self.x, self.n = x, n
+
+    def bound(self, bits: int) -> BinInterval:
+        return iv_nth_root(self.x.interval(bits + 16), self.n, bits)
+
+    def steps(self, bits: int) -> _Step:
+        iv = yield self.x, bits + 16
+        return iv_nth_root(iv, self.n, bits)
+
+
+def _op_real(op: _Operation) -> NLPReal:
+    """The ``NLPReal`` of the operation ``op``, which is also its ``_bound``."""
+    node: NLPReal = object.__new__(NLPReal)
+    node._bound = op
+    node._op = op
+    node._cache_iv = None
+    node._exact_rational = None
+    node._label = None
+    return node
+
+
 class PrecisionLimitError(RuntimeError):
     """Raised when adaptive refinement exceeds ``max_digits`` without certifying."""
 
@@ -127,7 +401,7 @@ class NLPReal:
     - a custom interval oracle ``bound(bits: int) -> BinInterval``.
     """
 
-    __slots__ = ("_bound", "_cache_iv", "_exact_rational", "_label")
+    __slots__ = ("_bound", "_cache_iv", "_exact_rational", "_label", "_op")
 
     def __init__(
         self,
@@ -139,9 +413,12 @@ class NLPReal:
         self._exact_rational: Fraction | None = None
         self._label: str | None = label
         self._bound: Callable[[int], BinInterval]
+        # The operation of an inner node of the DAG (#440), which is also its _bound; None for a leaf.
+        self._op: _Operation | None = None
 
         if isinstance(value, NLPReal):
             self._bound = value._bound
+            self._op = value._op
             self._cache_iv = value._cache_iv
             self._exact_rational = value._exact_rational
             if label is None:
@@ -194,7 +471,21 @@ class NLPReal:
         cached = self._cache_iv
         if cached is not None and cached.bits >= bits:
             return iv_rescale(cached, bits)
-        iv = self._bound(bits)
+        op = self._op
+        if op is None:
+            iv = self._bound(bits)
+        else:
+            # As op(bits), the _bound of the node, without the call of __call__ (#440).
+            state = _depth
+            depth = state.depth
+            if depth >= _RECURSIVE_DEPTH:
+                iv = _evaluate(op, bits)
+            else:
+                state.depth = depth + 1
+                try:
+                    iv = op.bound(bits)
+                finally:
+                    state.depth = depth
         if cached is None or iv.bits > cached.bits:
             self._cache_iv = iv
         return iv_rescale(iv, bits)
@@ -351,7 +642,7 @@ class NLPReal:
     def __neg__(self) -> NLPReal:
         if self._exact_rational is not None:
             return NLPReal(-self._exact_rational)
-        return NLPReal(lambda bits: iv_neg(self.interval(bits)))
+        return _op_real(_Neg(self))
 
     def __pos__(self) -> NLPReal:
         return self
@@ -359,15 +650,13 @@ class NLPReal:
     def __abs__(self) -> NLPReal:
         if self._exact_rational is not None:
             return NLPReal(abs(self._exact_rational))
-        return NLPReal(lambda bits: iv_abs(self.interval(bits)))
+        return _op_real(_Abs(self))
 
     def __add__(self, other: NLPReal | int | Fraction | str) -> NLPReal:
         rhs = _coerce(other)
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational + rhs._exact_rational)
-        return NLPReal(
-            lambda bits: iv_add(self.interval(bits + 4), rhs.interval(bits + 4), bits)
-        )
+        return _op_real(_Sum(self, rhs, iv_add))
 
     def __radd__(self, other: int | Fraction | str) -> NLPReal:
         return _coerce(other) + self
@@ -376,9 +665,7 @@ class NLPReal:
         rhs = _coerce(other)
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational - rhs._exact_rational)
-        return NLPReal(
-            lambda bits: iv_sub(self.interval(bits + 4), rhs.interval(bits + 4), bits)
-        )
+        return _op_real(_Sum(self, rhs, iv_sub))
 
     def __rsub__(self, other: int | Fraction | str) -> NLPReal:
         return _coerce(other) - self
@@ -388,16 +675,7 @@ class NLPReal:
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational * rhs._exact_rational)
 
-        def _bound(bits: int) -> BinInterval:
-            # Estimate magnitude of both operands at coarse precision to allocate guard bits.
-            a0 = self.interval(16)
-            b0 = rhs.interval(16)
-            mag_a = max(abs(a0.lo), abs(a0.hi)).bit_length()
-            mag_b = max(abs(b0.lo), abs(b0.hi)).bit_length()
-            extra = max(16, mag_a + mag_b)
-            return iv_mul(self.interval(bits + extra), rhs.interval(bits + extra), bits)
-
-        return NLPReal(_bound)
+        return _op_real(_Mul(self, rhs))
 
     def __rmul__(self, other: int | Fraction | str) -> NLPReal:
         return _coerce(other) * self
@@ -407,17 +685,7 @@ class NLPReal:
         if self._exact_rational is not None and rhs._exact_rational is not None:
             return NLPReal(self._exact_rational / rhs._exact_rational)
 
-        def _bound(bits: int) -> BinInterval:
-            guard = 32
-            while guard <= bits + 4096:
-                b_iv = rhs.interval(bits + guard)
-                if not b_iv.contains_zero():
-                    a_iv = self.interval(bits + guard)
-                    return iv_div(a_iv, b_iv, bits)
-                guard *= 2
-            raise ZeroDivisionError("divisor interval still contains zero after refinement")
-
-        return NLPReal(_bound)
+        return _op_real(_Div(self, rhs))
 
     def __rtruediv__(self, other: int | Fraction | str) -> NLPReal:
         return _coerce(other) / self
@@ -432,17 +700,8 @@ class NLPReal:
                 return NLPReal(1)
             if exponent == 1:
                 return self
-            return NLPReal(
-                lambda bits: iv_pow_int(
-                    self.interval(bits + abs(exponent).bit_length() + 24), exponent, bits
-                )
-            )
-        exp_real = _coerce(exponent)
-        return NLPReal(
-            lambda bits: pow_real_interval(
-                self.interval(bits + 32), exp_real.interval(bits + 32), bits
-            )
-        )
+            return _op_real(_PowInt(self, exponent))
+        return _op_real(_PowReal(self, _coerce(exponent)))
 
     # --- Certified ordering & trichotomic equality ---
 
@@ -562,7 +821,7 @@ ln2: NLPReal = NLPReal(ln2_interval, label="ln2")
 def sqrt(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable square root as an ``NLPReal``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: iv_sqrt(x.interval(bits + 16), bits))
+    return _op_real(_Unary(iv_sqrt, x, 16))
 
 
 def nth_root(value: NLPReal | int | Fraction | str, n: int) -> NLPReal:
@@ -570,19 +829,19 @@ def nth_root(value: NLPReal | int | Fraction | str, n: int) -> NLPReal:
     if n < 1:
         raise ValueError("root degree n must be >= 1")
     x = _coerce(value)
-    return NLPReal(lambda bits: iv_nth_root(x.interval(bits + 16), n, bits))
+    return _op_real(_NthRoot(x, n))
 
 
 def exp(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable exponential ``exp(value)`` as an ``NLPReal``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: exp_interval(x.interval(bits + 32), bits))
+    return _op_real(_Unary(exp_interval, x, 32))
 
 
 def ln(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable natural logarithm ``ln(value)`` for ``value > 0``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: ln_interval(x.interval(bits + 32), bits))
+    return _op_real(_Unary(ln_interval, x, 32))
 
 
 def log(
@@ -598,25 +857,25 @@ def log(
 def sin(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable sine ``sin(value)`` as an ``NLPReal``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: sin_interval(x.interval(bits + 32), bits))
+    return _op_real(_Unary(sin_interval, x, 32))
 
 
 def cos(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable cosine ``cos(value)`` as an ``NLPReal``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: cos_interval(x.interval(bits + 32), bits))
+    return _op_real(_Unary(cos_interval, x, 32))
 
 
 def tan(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable tangent ``tan(value)`` as an ``NLPReal``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: tan_interval(x.interval(bits + 32), bits))
+    return _op_real(_Unary(tan_interval, x, 32))
 
 
 def atan(value: NLPReal | int | Fraction | str) -> NLPReal:
     """Return the exact computable arctangent ``atan(value)`` as an ``NLPReal``."""
     x = _coerce(value)
-    return NLPReal(lambda bits: atan_interval(x.interval(bits + 32), bits))
+    return _op_real(_Unary(atan_interval, x, 32))
 
 
 def zeta(s: int | Fraction, *, max_digits: int = 2000) -> NLPReal:
