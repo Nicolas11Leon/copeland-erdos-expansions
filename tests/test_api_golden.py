@@ -65,7 +65,7 @@ from ceexp import (
     verify,
     zeta,
 )
-from ceexp.experimental import modular_residues, rootchains
+from ceexp.experimental import batch, modular_residues, rootchains
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "api_golden.json"
 SCHEMA_VERSION = 1
@@ -89,6 +89,7 @@ MODULES: tuple[ModuleType, ...] = (
     zeta,
     modular_residues,
     rootchains,
+    batch,
 )
 OPERATORS = frozenset(
     {
@@ -1284,6 +1285,38 @@ def _experimental_cases(c: Corpus) -> None:
     )
 
 
+def _batch(scale: int, values: list[Any]) -> batch.ScaledRationalBatch:
+    return batch.ScaledRationalBatch(scale, values)
+
+
+def _batch_appended() -> tuple[list[F], int]:
+    b = batch.ScaledRationalBatch(8, [F(1, 8)])
+    b.append(F(1, 3))
+    b.extend([2, F(-5, 8), (1 << 63) - 1])
+    return list(b), b.exception_count
+
+
+def _batch_cases(c: Corpus) -> None:
+    """``ScaledRationalBatch`` (#445): a batch at a common scale with exceptions, and the edges
+    of 64 bits, through every public method."""
+    srb = "ScaledRationalBatch"
+    values = [F(1, 10), F(3, 10), F(-7, 10), F(1, 3), F(9, 10), F(9, 10), F(10**30, 10), F(2, 10)]
+    c.add("experimental/batch/values", (srb, f"{srb}.scale", f"{srb}.exception_count"), lambda: (list(_batch(10, values)), _batch(10, values).scale, _batch(10, values).exception_count))
+    c.add(
+        "experimental/batch/from_numerators",
+        f"{srb}.from_numerators",
+        lambda: [list(batch.ScaledRationalBatch.from_numerators(1 << 20, ns)) for ns in ([-3, 0, 5], [(1 << 63) - 1, -(1 << 63), 1 << 63])],
+    )
+    c.add("experimental/batch/append_extend", (f"{srb}.append", f"{srb}.extend"), _batch_appended)
+    c.add("experimental/batch/sum_mean", (f"{srb}.sum", f"{srb}.mean"), lambda: (_batch(10, values).sum(), _batch(10, values).mean()))
+    c.add("experimental/batch/extremes", (f"{srb}.maximum", f"{srb}.minimum"), lambda: (_batch(10, values).maximum(), _batch(10, values).minimum()))
+    c.add(
+        "experimental/batch/windows",
+        (f"{srb}.window_sums", f"{srb}.window_means"),
+        lambda: [(list(_batch(10, values).window_sums(w)), list(_batch(10, values).window_means(w))) for w in (1, 3, 8, 9)],
+    )
+
+
 def build_cases() -> dict[str, Case]:
     """Every case of the corpus, keyed by name."""
     c = Corpus()
@@ -1299,6 +1332,7 @@ def build_cases() -> dict[str, Case]:
         _algebraic_cases,
         _verify_cases,
         _experimental_cases,
+        _batch_cases,
     ):
         section(c)
     return c.cases

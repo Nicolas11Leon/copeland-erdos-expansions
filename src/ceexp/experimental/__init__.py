@@ -1,10 +1,13 @@
-"""Experimental research primitives for modular residue operators and root chains.
+"""Experimental research primitives for modular residue operators and root chains, and
+exact rationals in compact batches.
 
-These modules house research-stage operators (Papers 6–8) outside the stable
-core ``ceexp`` certification API.
+These modules house research-stage operators (Papers 6–8), and the compact batch of exact
+rationals of 4.2.0 (``ScaledRationalBatch``, #445), outside the stable core ``ceexp``
+certification API.
 """
 from __future__ import annotations
 
+from .batch import ScaledRationalBatch
 from .modular_residues import (
     DiscriminantBridgeResult,
     bivariate_residue,
@@ -41,6 +44,7 @@ __all__ = [
     "FibonacciTripleResidual",
     "QuadraticUnitExpansions",
     "RootChainResult",
+    "ScaledRationalBatch",
     "bivariate_residue",
     "certified_root_chain",
     "certify_legendre_constant",
