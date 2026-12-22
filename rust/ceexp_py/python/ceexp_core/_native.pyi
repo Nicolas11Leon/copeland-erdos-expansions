@@ -1,4 +1,4 @@
-"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 13)."""
+"""Type stubs for the native module built from ``rust/ceexp_py`` (contract version 14)."""
 
 from collections.abc import Callable
 from typing import TypeAlias, TypedDict
@@ -261,6 +261,16 @@ def terms_ascii(
 
 def encode_ceexp_terms(terms: tuple[int, ...] | list[int], codec: str, /) -> bytes | None: ...
 def decode_ceexp_terms(body: bytes, count: int, codec: str, /) -> list[int]: ...
+
+# Contract version 14: straight-line programs of balls (NLPReal.digits). ball_program_interval
+# evaluates the operations (code, a, b) over the rational leaves (numerator, denominator) at prec
+# bits and returns the least interval at scale 2^bits that holds the result, and whether every
+# operation is conditioned; None when the balls cannot evaluate the program (a domain error, a
+# value past MAX_BITS); ValueError for a malformed program.
+
+def ball_program_interval(
+    ops: list[tuple[int, int, int]], leaves: list[RationalTuple], prec: int, bits: int, /
+) -> tuple[BinIntervalTuple, bool] | None: ...
 
 # Diagnostics, outside the contract tables: the limb kernels of ceexp-bigint in use (ADR-0012).
 # ceexp never calls it, and no result depends on it.

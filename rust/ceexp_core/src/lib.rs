@@ -15,6 +15,7 @@
 pub mod algebraic;
 pub mod analyzers;
 pub mod ball;
+pub mod ball_program;
 pub mod bin_interval;
 pub mod codec;
 pub mod constants;

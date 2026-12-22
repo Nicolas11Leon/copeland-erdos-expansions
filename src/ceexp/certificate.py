@@ -179,7 +179,7 @@ def _add_to_decimal_str(digits: str, k: int) -> str:
 
 
 _TERMS_HASH_CHUNK_SIZE = 4096
-# The Rust bridge of ceexp-core (contract version 13) writes the decimal text of up to this
+# The Rust bridge of ceexp-core (contract version 14) writes the decimal text of up to this
 # many terms at a time (terms_ascii). The pieces join with commas, so hashlib reads the
 # same bytes as from the chunks of the Python join below, and the digest is the same.
 _NATIVE_TERMS_BLOCK = 1 << 16
@@ -876,7 +876,7 @@ def _decode_varlen_zigzag(body: bytes | memoryview, count: int) -> list[int]:
     return out
 
 
-# The Rust bridge of ceexp-core (contract version 13) encodes and decodes the terms of a
+# The Rust bridge of ceexp-core (contract version 14) encodes and decodes the terms of a
 # .ceexp v3 body: encode_ceexp_terms reads a tuple or list of exact ints, and
 # decode_ceexp_terms returns the list, decoded with the GIL released (docs/native/contract.md,
 # version 13). They give the bytes and the terms of the Python code below, which runs when

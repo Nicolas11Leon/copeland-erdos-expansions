@@ -879,6 +879,114 @@ impl Ball {
         acc.round(prec)
     }
 
+    /// Outward-rounded integer power `self^n` for any `n`: `1 / self^|n|` below zero, an error
+    /// when that power holds zero.
+    pub fn pow_int(&self, n: i64, prec: u64) -> Result<Self, KernelError> {
+        if n >= 0 {
+            return self.pow_u64(n.unsigned_abs(), prec);
+        }
+        let power = self.pow_u64(n.unsigned_abs(), prec.saturating_add(32))?;
+        Self::from_int(Int::ONE).div(&power, prec)
+    }
+
+    /// Outward-rounded absolute value (#443): the ball of `|mid|` and the same radius when no
+    /// value of the ball has the other sign than its midpoint, and otherwise `[0, h]`, with `h`
+    /// an upper bound of `|mid| 2^exp + rad`, as the ball `h/2 ± h/2`.
+    pub fn abs(&self) -> Result<Self, KernelError> {
+        let low = Mag::from_int_abs_floor(&self.mid, self.exp)?;
+        // Normalized magnitudes compare as (exp, mant).
+        if self.rad.is_zero()
+            || (!low.is_zero() && (self.rad.exp, self.rad.mant) <= (low.exp, low.mant))
+        {
+            return Ok(Self {
+                mid: self.mid.abs(),
+                exp: self.exp,
+                rad: self.rad,
+            });
+        }
+        let h = Mag::from_int_abs_ceil(&self.mid, self.exp)?.add_ceil(self.rad)?;
+        // h = mant 2^(exp - 30), so h/2 = mant 2^(exp - 31), exactly.
+        let half_exp = h.exp.checked_sub(1).ok_or(KernelError::TooLarge)?;
+        let mid_exp = half_exp
+            .checked_sub(i64::from(MAG_BITS))
+            .ok_or(KernelError::TooLarge)?;
+        Ok(Self {
+            mid: Int::from(u64::from(h.mant)),
+            exp: mid_exp,
+            rad: Mag {
+                mant: h.mant,
+                exp: half_exp,
+            },
+        })
+    }
+
+    /// Certified enclosure of the `n`-th root, `n >= 2`, of a ball of positive values, to `prec`
+    /// bits (#443). The root of the midpoint is `Int::iroot_floor` of the midpoint shifted to at
+    /// least `n (prec + 2)` bits, within one unit; the radius propagates as
+    /// `rad / (n t^(n - 1))`, with `t` a lower bound of the root of `mid - rad`: the mean value
+    /// theorem, since the derivative `x^(1/n - 1) / n` of the root decreases. A ball that reaches
+    /// zero is an error, which the `BinInterval` twin of the caller then decides.
+    pub fn nth_root(&self, n: u64, prec: u64) -> Result<Self, KernelError> {
+        if n < 2 {
+            return Err(KernelError::InvalidArgument("root of degree below 2"));
+        }
+        if n == 2 {
+            return self.sqrt(prec);
+        }
+        if !self.mid.is_positive() {
+            return Err(KernelError::InvalidArgument("root of non-positive ball"));
+        }
+        let p = prec.max(2);
+        let fast_lo = Mag::from_int_abs_floor(&self.mid, self.exp)?.sub_lower(self.rad);
+        if fast_lo.is_zero() {
+            return Err(KernelError::InvalidArgument(
+                "root of ball not strictly positive",
+            ));
+        }
+        let degree = i128::from(n);
+        // The midpoint shifted to at least n (p + 2) bits, with an exponent that n divides.
+        let target = n
+            .checked_mul(p.checked_add(2).ok_or(KernelError::TooLarge)?)
+            .ok_or(KernelError::TooLarge)?;
+        let mut shift = target.saturating_sub(self.mid.bit_length());
+        let rem = (i128::from(self.exp) - i128::from(shift)).rem_euclid(degree);
+        shift = shift
+            .checked_add(u64::try_from(rem).map_err(|_| KernelError::TooLarge)?)
+            .ok_or(KernelError::TooLarge)?;
+        let scaled = self.mid.checked_shl(shift)?;
+        let s = scaled
+            .iroot_floor(n)
+            .ok_or(KernelError::InvalidArgument("negative root input"))?;
+        let s_exp = i64::try_from((i128::from(self.exp) - i128::from(shift)) / degree)
+            .map_err(|_| KernelError::TooLarge)?;
+        let trunc_err = if s.checked_pow(n)? == scaled {
+            Mag::ZERO
+        } else {
+            Mag::two_pow(s_exp)?
+        };
+        // t: the root of fast_lo = mant 2^(exp - 30) from below, mant shifted by k >= 29 (n - 1)
+        // bits so that the root has 29 bits or more, and k such that n divides exp - 30 - k.
+        let base_exp = i128::from(fast_lo.exp) - i128::from(MAG_BITS);
+        let mut k = 29 * degree - 29;
+        k += (base_exp - k).rem_euclid(degree);
+        let t = Int::from(u64::from(fast_lo.mant))
+            .checked_shl(u64::try_from(k).map_err(|_| KernelError::TooLarge)?)?
+            .iroot_floor(n)
+            .ok_or(KernelError::InvalidArgument("negative root input"))?;
+        let t_exp = (base_exp - k) / degree;
+        // n t^(n - 1), from below.
+        let denom = Int::from(n).checked_mul(&t.checked_pow(n - 1)?)?;
+        let denom_exp = i64::try_from(t_exp * (degree - 1)).map_err(|_| KernelError::TooLarge)?;
+        let denom_lo = Mag::from_int_abs_floor(&denom, denom_exp)?;
+        let rad = self.rad.div_ceil(denom_lo)?.add_ceil(trunc_err)?;
+        Self {
+            mid: s,
+            exp: s_exp,
+            rad,
+        }
+        .round(p)
+    }
+
     /// Certified outward-rounded conversion to a [`BinInterval`] with `bits` fractional bits: the
     /// least one, `[floor((m - r) 2^bits), ceil((m + r) 2^bits)]`, each endpoint rounded once (#441).
     /// Rounding the midpoint and the radius apart, as before 4.2.0, could widen each endpoint by one
@@ -1106,6 +1214,13 @@ impl Ball {
     /// Certified enclosure of `cos(self)` to `prec` bits.
     pub fn cos(&self, prec: u64) -> Result<Self, KernelError> {
         Ok(self.sin_cos(prec)?.1)
+    }
+
+    /// Certified enclosure of `tan(self) = sin(self) / cos(self)` to `prec` bits (#443): an error
+    /// when the enclosure of the cosine holds zero.
+    pub fn tan(&self, prec: u64) -> Result<Self, KernelError> {
+        let (s, c) = self.sin_cos(prec.saturating_add(16))?;
+        s.div(&c, prec)
     }
 }
 

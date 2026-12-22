@@ -48,7 +48,7 @@ _CHUD_C3_OVER_24 = 10939058860032000
 # Each Chudnovsky term contributes > 47.11 bits (log2(640320^3 / (12^3 * 24))).
 _CHUD_BITS_PER_TERM = 47
 
-# The Rust kernels of ceexp-core (contract version 13) compute the same enclosures as
+# The Rust kernels of ceexp-core (contract version 14) compute the same enclosures as
 # the functions of this module and of ceexp.compute.transcendentals. A call goes to
 # them when the Rust backend is active, the precision is an exact int from 0 to
 # 2**63 - 1 and every interval argument is a BinInterval of exact ints. They are faster

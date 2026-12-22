@@ -39,7 +39,9 @@ adds the primes of ``primes_up_to`` as a ``bytearray`` of ``u64``, which
 version 12 adds the decimal text of the terms of a certificate, which ``ceexp`` hashes
 with ``hashlib`` for ``terms_sha256``. Contract version 13 adds the codecs of the body of
 a ``.ceexp`` v3 container, which ``ceexp.to_ceexp`` writes and ``ceexp.from_ceexp`` and
-``ceexp.CeexpReader`` read; see ``docs/native/contract.md``.
+``ceexp.CeexpReader`` read. Contract version 14 adds the evaluation of a straight-line
+program of balls, on which ``NLPReal.digits`` evaluates long or precise expressions; see
+``docs/native/contract.md``.
 
 ``cpu_features()`` is a diagnostic outside the contract: it reports the CPU features
 that the limb kernels of release 4.0 detected, the level that ``CEEXP_ASM_MODE`` allows
@@ -56,6 +58,7 @@ from ._native import (
     __version__,
     almost_prime_stream,
     atan_interval,
+    ball_program_interval,
     certify_greedy_interval,
     certify_rec,
     certify_rec_cf,
@@ -177,6 +180,7 @@ __all__ = [
     "__version__",
     "almost_prime_stream",
     "atan_interval",
+    "ball_program_interval",
     "certify_greedy_interval",
     "certify_rec",
     "certify_rec_cf",
