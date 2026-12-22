@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import ceexp
+from ceexp import generators
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 API_DOC = REPO_ROOT / "docs" / "api.md"
@@ -306,6 +307,20 @@ class TestDocsSync(unittest.TestCase):
                 doc_params,
                 expected_params,
                 f"docs/api.md parameters for {func_name} drifted from ceexp.{func_name}",
+            )
+
+        # The primitives of Papers 23 and 24 in ceexp.generators.rings (#446).
+        for func_name in (
+            "decimal_super_unit_irreducibles",
+            "super_unit_wall",
+            "certify_prime_purity_thresholds",
+            "hereditary_irreducible_tree",
+        ):
+            fn = getattr(generators, func_name)
+            self.assertEqual(
+                _extract_doc_signature_params(doc_text, func_name),
+                list(inspect.signature(fn).parameters.keys()),
+                f"docs/api.md parameters for {func_name} drifted from ceexp.generators.{func_name}",
             )
 
         for zeta_fn in ("decimal_zeta_interval", "zeta_interval"):
