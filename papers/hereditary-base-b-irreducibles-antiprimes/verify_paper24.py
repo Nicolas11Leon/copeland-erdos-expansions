@@ -951,6 +951,7 @@ def verify_section_4() -> None:
     assert min(s for s in sm6_small if s > 26) == 27
 
     mirrors: dict[int, tuple[Fraction, Fraction]] = {}
+    left_wits: list[int] = []
     for k in range(2, 9):
         ps = PRIMES_8[:k]
         Q_k = primorial(k)
@@ -960,6 +961,7 @@ def verify_section_4() -> None:
         # and confirm every consecutive smooth gap in [L, 2L] encloses tl / tr.
         assert 2 <= wl[0] < bl and math.gcd(wl[0], Q_k) == 1 and Fraction(wl[0], wl[1]) == tl
         assert 2 <= wr[0] < br and math.gcd(wr[0], Q_k) == 1 and Fraction(wr[0], wr[1]) == tr
+        left_wits.append(wl[0])
         sm_box = smooth_up_to(ps, 2 * max(bl, br))
         assert bl in sm_box and (2 * bl) in sm_box and br in sm_box and (2 * br) in sm_box
         for u, v in zip(sm_box, sm_box[1:]):
@@ -969,6 +971,8 @@ def verify_section_4() -> None:
                 assert Fraction(v, u) <= tr
         mirrors[k] = (tl, tr)
         print(f"  [mirror] P_{k}#: theta*={tl} (wit {wl[0]}/{wl[1]}, box_L={bl}), Theta*={tr} (wit {wr[0]}/{wr[1]}, box_R={br})")
+    assert left_wits == [37, 13, 11, 37, 17, 37, 23]
+    assert all(is_prime_det(w) for w in left_wits)
 
     # Prime sieve up to 2 * P_8# via ceexp
     max_q = primorial(8)
@@ -1575,7 +1579,134 @@ def verify_section_5(spf: list[int], primes_buf: list[int]) -> None:
                 direct_recs.add(m)
         assert direct_recs == {h for h in zhcn_by_b[b_chk] if h < SWEEP_N}
 
-    print("  [OK] Sec 5: 55/55 DFS+sieve + 8/8 DFS (63/63 least, 62/63 all, (14,1,5) refut.), 397/397 sweep (177/177 strict), tie-aware & decay bound")
+    # General Coprime Interior-Divisor Identity (all coprime 1 <= m < B, 2 <= B <= 250)
+    gen_id_checks = 0
+    divs_cache: dict[int, list[int]] = {n: sorted(divisors_from_pf(factor_spf(n, spf))) for n in range(1, 251)}
+    for B_id in range(2, 251):
+        b_divs = divs_cache[B_id]
+        tau_B = len(b_divs)
+        pf_B = factor_spf(B_id, spf)
+        for m in range(1, B_id):
+            if gcd_fn(m, B_id) != 1:
+                continue
+            m_divs = divs_cache[m]
+            sum_db = sum(bisect.bisect_right(b_divs, d) for d in m_divs)
+            rhs1 = len(m_divs) * tau_B - 2 * sum_db
+            rhs2 = sum(tau_B - 2 * bisect.bisect_right(b_divs, d) for d in m_divs)
+            pf_tot = dict(pf_B)
+            for p, e in factor_spf(m, spf).items():
+                pf_tot[p] = pf_tot.get(p, 0) + e
+            direct_cnt = sum(1 for a in divisors_from_pf(pf_tot) if m < a < B_id)
+            assert direct_cnt == rhs1 == rhs2, f"General identity mismatch at B={B_id}, m={m}"
+            gen_id_checks += 1
+    assert gen_id_checks == 19_023
+
+    # Empty-interval edge case for direct exponent-interval proof: (p=2, K=2, m=3)
+    def ilog_int(n: int, p: int) -> int:
+        acc = 0
+        while n >= p:
+            n //= p
+            acc += 1
+        return acc
+
+    p_e, K_e, m_e = 2, 2, 3
+    intervals_e = [(ilog_int(m_e // d, p_e) + 1, K_e - 1 - ilog_int(d, p_e)) for d in (1, 3)]
+    assert intervals_e == [(2, 1), (1, 0)]
+    assert all(lo_e > hi_e and hi_e - lo_e + 1 == 0 for lo_e, hi_e in intervals_e)
+    assert (K_e - 1) * 2 - 2 * sum(ilog_int(d, p_e) for d in (1, 3)) == 0
+    assert sum(1 for a in divisors_from_pf(factor_trial(m_e * (p_e**K_e))) if m_e < a < p_e**K_e) == 0
+
+    # Refutation 1 (composite, level 1, unique coprime maximizer): B = 146,587 = 7 * 43 * 487
+    B_comp = 146_587
+    assert B_comp == 7 * 43 * 487 and all(is_prime_det(p) for p in (7, 43, 487))
+    f_comp = [0] * B_comp
+    for a in range(2, B_comp):
+        step = a // gcd_fn(a, B_comp)
+        if step < a:
+            for m in range(step, a, step):
+                f_comp[m] += 1
+    best_comp = -1
+    win_comp: list[int] = []
+    n_cop_comp = 0
+    for m in range(1, B_comp):
+        if gcd_fn(m, B_comp) == 1:
+            n_cop_comp += 1
+            sc = f_comp[m]
+            if sc > best_comp:
+                best_comp = sc
+                win_comp = [m]
+            elif sc == best_comp:
+                win_comp.append(m)
+    assert n_cop_comp == 122_472 and best_comp == 112 and win_comp == [4320]
+    pf_B_comp = {7: 1, 43: 1, 487: 1}
+    divs_B_comp = sorted(divisors_from_pf(pf_B_comp))
+    assert len(divs_B_comp) == 8
+    for m_w, exp_tau, exp_sum_db, exp_sc in ((4320, 48, 136, 112), (3960, 48, 137, 110)):
+        assert gcd_fn(m_w, B_comp) == 1
+        pf_m = factor_spf(m_w, spf)
+        dm = divisors_from_pf(pf_m)
+        sum_db = sum(bisect.bisect_right(divs_B_comp, d) for d in dm)
+        pf_tot = dict(pf_B_comp)
+        for p, e in pf_m.items():
+            pf_tot[p] = pf_tot.get(p, 0) + e
+        direct_sc = sum(1 for a in divisors_from_pf(pf_tot) if m_w < a < B_comp)
+        assert (len(dm), sum_db, len(dm) * 8 - 2 * sum_db, direct_sc, f_comp[m_w]) == (
+            exp_tau, exp_sum_db, exp_sc, exp_sc, exp_sc,
+        )
+    assert max(tau_from_pf(factor_spf(n, spf)) for n in range(1, 4320) if gcd_fn(n, B_comp) == 1) == 48
+
+    # Refutation 2 (prime-power): b = 1123, k = 2, B = 1,261,129 via monotone-exponent reduction
+    p_ref = 1123
+    assert is_prime_det(p_ref)
+    B_pp = p_ref * p_ref
+    cop_primes_pp = [p for p in primes_buf[:40] if p != p_ref]
+    mono_cands: list[tuple[int, dict[int, int]]] = []
+
+    def gen_mono(idx: int, max_e: int, val: int, cur_pf: dict[int, int]) -> None:
+        mono_cands.append((val, dict(cur_pf)))
+        if idx >= len(cop_primes_pp):
+            return
+        q = cop_primes_pp[idx]
+        pv = q
+        for e in range(1, max_e + 1):
+            if val * pv >= B_pp:
+                break
+            cur_pf[q] = e
+            gen_mono(idx + 1, e, val * pv, cur_pf)
+            pv *= q
+        cur_pf.pop(q, None)
+
+    gen_mono(0, B_pp.bit_length(), 1, {})
+    assert len(mono_cands) == 304
+    best_pp = -1
+    win_pp: list[int] = []
+    for m_c, pf_c in mono_cands:
+        dm_c = divisors_from_pf(pf_c)
+        sc_c = len(dm_c) - 2 * sum(1 for d in dm_c if d >= p_ref)
+        if sc_c > best_pp:
+            best_pp = sc_c
+            win_pp = [m_c]
+        elif sc_c == best_pp:
+            win_pp.append(m_c)
+    win_pp.sort()
+    assert best_pp == 60 and win_pp == [30_240, 55_440]
+    for m_w, exp_tau, exp_ge, exp_sc in ((30_240, 96, 18, 60), (27_720, 96, 19, 58)):
+        assert gcd_fn(m_w, B_pp) == 1
+        pf_m = factor_spf(m_w, spf)
+        dm = divisors_from_pf(pf_m)
+        ge_cnt = sum(1 for d in dm if d >= p_ref)
+        pf_tot = dict(pf_m)
+        pf_tot[p_ref] = 2
+        direct_sc = sum(1 for a in divisors_from_pf(pf_tot) if m_w < a < B_pp)
+        assert (len(dm), ge_cnt, len(dm) - 2 * ge_cnt, direct_sc) == (
+            exp_tau, exp_ge, exp_sc, exp_sc,
+        )
+    assert max(tau_from_pf(factor_spf(n, spf)) for n in range(1, 30_240) if gcd_fn(n, p_ref) == 1) == 96
+
+    print(
+        f"  [OK] Sec 5: 55/55 DFS+sieve + 8/8 DFS (63/63 least, 62/63 all, (14,1,5) refut.), "
+        f"397/397 sweep (177/177 strict), gen_id={gen_id_checks}, refut B=146587/1123^2, tie-aware & decay bound"
+    )
 
 
 # ---------------------------------------------------------------------------
