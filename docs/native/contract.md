@@ -709,7 +709,7 @@ Version 8 adds Rust twins of the generators of `ceexp.generators`: the primes, t
 | `prime_stream(limit, coprime_to)` | `iter_primes`; `iter_z_inv_b_primes` with `coprime_to = base` | a `PrimeStream` |
 | `almost_prime_stream(k, limit, coprime_to)` | `iter_k_almost_primes` for `2 ≤ k ≤ 63`; `iter_semiprimes` and `iter_z_inv_b_semiprimes` with `k = 2` | an `AlmostPrimeStream` |
 | `PrimeStream.next_batch(count)`, `AlmostPrimeStream.next_batch(count)` | the next `count` terms | `list[int]`, shorter than `count` only once the stream has ended |
-| `record_stream(r, limit, max_exp, coprime_to, include_one)` | `iter_multiplicative_records` with `divisor_count_from_exponents` (`r` None: `iter_hcns`, `iter_coprime_hcns`) or with `tau_r_from_exponents` (`iter_tau_r_records`) | a `RecordStream` |
+| `record_stream(r, limit, max_exp, coprime_to, include_one)` | `iter_multiplicative_records` with `divisor_count_from_exponents` (`r` None: `iter_hcns`, `iter_coprime_hcns`) or with `tau_r_from_exponents` (`iter_tau_r_records` for `r ≥ 3`; since 4.2.0 the records of τ_1 and τ_2 are enumerated directly in Python, without a stream) | a `RecordStream` |
 | `RecordStream.next_record()` | the next `MultiplicativeRecord` | `(value, score, exponents, primes)`, or `None` once the stream has ended |
 | `recurrence_stream(coeffs, init)`, `RecurrenceStream.next_batch(count)` | the terms of `iter_linear_recurrence` and `iter_kbonacci` after their initial values (not forwarded) | a `RecurrenceStream`; `list[int]` |
 | `decimal_level_irreducibles(k, base)` | `decimal_level_irreducibles` | `list[int]` |
@@ -757,7 +757,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 | `take(iter_z_inv_b_primes(10), n)` | n = 100,000 | 12.5 ms | 3.96× |
 | `take(iter_z_inv_b_semiprimes(10), n)` | n = 100,000 | 23.2 ms | 18.69× |
 
-**Records of τ and τ_r** (`ceexp.generators.composite`):
+**Records of τ and τ_r** (`ceexp.generators.composite`). The rows of `iter_tau_r_records(2)`, here and among the shortest calls below, measured the record stream of this version. Since 4.2.0 the public function enumerates the records of τ_1 and τ_2 directly in Python on every backend (#428), from the products of primorials of the Double-Primorial Theorem. Under the `rust` backend it takes 0.11 times the time of the stream for the records below `10^800`, and 0.62 times for the first record in a new process; `record_stream` still serves those scores when called directly:
 
 | Call | Size | Rust | Python / Rust |
 | :--- | :--- | ---: | ---: |
