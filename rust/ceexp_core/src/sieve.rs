@@ -20,6 +20,12 @@ pub const DEFAULT_SEGMENT: usize = 491_520;
 /// Words of 8 bytes in a segment of `DEFAULT_SEGMENT` odd candidates.
 const DEFAULT_WORDS: usize = DEFAULT_SEGMENT.div_ceil(120);
 
+/// Odd candidates in the first segment of a prime stream (#430), whose later segments
+/// double up to the size of the stream, at most `DEFAULT_SEGMENT`. A stream that yields
+/// a few primes then sieves 2,160 integers, 72 bytes, instead of the 983,040 of a full
+/// segment, and a long one reaches full segments after nine doublings.
+pub const FIRST_SEGMENT: usize = 1_024;
+
 /// The residues modulo 30 of the integers prime to 30: bit `j` of a byte stands for the
 /// integer `30 b + RESIDUES[j]`, where `b` is the index of the byte.
 const RESIDUES: [u64; 8] = [1, 7, 11, 13, 17, 19, 23, 29];
@@ -352,8 +358,10 @@ pub struct Primes {
     /// The sieve, from the first segment on: listing the primes up to 31 allocates
     /// nothing.
     sieve: Option<Box<WheelSieve>>,
-    /// Bytes per segment.
+    /// Bytes of the next segment, and of the segments once grown: `len` doubles at each
+    /// segment up to `max_len`.
     len: usize,
+    max_len: usize,
     /// The number of `SMALL_PRIMES` already listed.
     small: usize,
     /// The current word of the segment, its index, the number of words of the segment,
@@ -371,18 +379,27 @@ impl Default for Primes {
 }
 
 impl Primes {
-    /// A generator with the default segment size.
+    /// A generator whose segments grow from `FIRST_SEGMENT` odd candidates to the
+    /// default segment size.
     pub fn new() -> Self {
-        Self::with_segment(DEFAULT_SEGMENT)
+        Self::with_segments(FIRST_SEGMENT, DEFAULT_SEGMENT)
     }
 
     /// A generator whose segments span at least `2 segment` integers, as those of an
     /// odd-only sieve of `segment` candidates (at least one).
     pub fn with_segment(segment: usize) -> Self {
-        let words = segment.div_ceil(120).max(1);
+        Self::with_segments(segment, segment)
+    }
+
+    /// A generator whose first segment spans at least `2 first` integers and each later
+    /// one twice as many as the one before, up to the `2 segment` of `with_segment`; a
+    /// `first` above `segment` counts as `segment`.
+    pub fn with_segments(first: usize, segment: usize) -> Self {
+        let max_len = 8 * segment.div_ceil(120).max(1);
         Primes {
             sieve: None,
-            len: 8 * words,
+            len: (8 * first.div_ceil(120).max(1)).min(max_len),
+            max_len,
             small: 0,
             word: 0,
             index: 0,
@@ -405,11 +422,15 @@ impl Primes {
         else {
             return false;
         };
+        if sieve.bytes.len() < len {
+            sieve.bytes.resize(len, 0);
+        }
         sieve.sieve_next(len, (end - 1).isqrt());
         self.word = word_at(&sieve.bytes, 0);
         self.word_base = 30 * start;
         self.words = len / 8;
         self.index = 0;
+        self.len = len.saturating_mul(2).min(self.max_len);
         true
     }
 }
@@ -733,6 +754,47 @@ mod tests {
             let got: Vec<u64> = Primes::with_segment(segment).take(plain.len()).collect();
             assert!(got == plain, "segment {segment}");
         }
+    }
+
+    #[test]
+    fn growing_segments_match_the_plain_sieve() {
+        // #430: the first segment, every doubling and the cap change only the speed.
+        let plain = plain_primes_up_to(2_100_000);
+        for (first, segment) in [
+            (1, 1),
+            (1, 7),
+            (64, 1_000),
+            (256, DEFAULT_SEGMENT),
+            (FIRST_SEGMENT, DEFAULT_SEGMENT),
+            (FIRST_SEGMENT, 5_000),
+            (65_536, DEFAULT_SEGMENT),
+            (DEFAULT_SEGMENT, 1_000),
+        ] {
+            let got: Vec<u64> = Primes::with_segments(first, segment)
+                .take(plain.len())
+                .collect();
+            assert!(got == plain, "first {first}, segment {segment}");
+        }
+    }
+
+    #[test]
+    fn segments_double_from_the_first_up_to_the_cap() {
+        let mut primes = Primes::new();
+        let mut lens = Vec::new();
+        for _ in 0..11 {
+            lens.push(primes.len);
+            assert!(primes.refill());
+        }
+        let full = 8 * DEFAULT_WORDS;
+        assert_eq!(
+            lens,
+            [
+                72, 144, 288, 576, 1_152, 2_304, 4_608, 9_216, 18_432, full, full
+            ]
+        );
+        let fixed = Primes::with_segment(5_000);
+        assert_eq!((fixed.len, fixed.max_len), (336, 336));
+        assert_eq!(Primes::with_segments(DEFAULT_SEGMENT, 1).len, 8);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! The sieve on the wheel of 30: `primes_up_to` and the segmented generator `Primes`,
-//! with any segment size, against a plain sieve of Eratosthenes on booleans.
+//! with any segment size and any first segment (#430), against a plain sieve of
+//! Eratosthenes on booleans.
 #![no_main]
 
 use ceexp_core::sieve::{Primes, primes_up_to};
@@ -11,6 +12,7 @@ fuzz_target!(|data: &[u8]| {
     let bits = input.byte() % 22;
     let limit = input.u64() % (1u64 << bits).max(2);
     let segment = 1 + usize::from(input.u16());
+    let first = 1 + usize::from(input.u16());
     let want = plain_sieve(limit);
     assert_eq!(primes_up_to(limit).unwrap(), want, "primes_up_to({limit})");
     let got: Vec<u64> = Primes::with_segment(segment)
@@ -19,6 +21,13 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(
         got, want,
         "Primes with segments of {segment}, up to {limit}"
+    );
+    let grown: Vec<u64> = Primes::with_segments(first, segment)
+        .take_while(|&p| p <= limit)
+        .collect();
+    assert_eq!(
+        grown, want,
+        "Primes with segments from {first} to {segment}, up to {limit}"
     );
 });
 

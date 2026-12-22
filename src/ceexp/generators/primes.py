@@ -28,6 +28,15 @@ __all__ = [
 # Default segment size (65,536 odds = 131,072 integers per block; fits in L1/L2 cache).
 _DEFAULT_SEGMENT_SIZE = 1 << 16
 
+# The first window of the Python sieve, and its first segment, hold this many odd numbers
+# (or segment_size, if smaller), and each later segment twice as many as the one before,
+# up to segment_size (#430). A stream that takes its first 97 primes sieves only the 512
+# integers of its first window, where 4.1.0 first sieved every integer below segment_size
+# (65,536 by default), and a long sweep reaches full segments of the default size after
+# eight doublings. benchmarks/bench_prime_window.py compares first windows of 64, 256,
+# 1,024 and 65,536 odd numbers.
+_FIRST_SEGMENT_SIZE = 1 << 8
+
 # The Rust streams of ceexp-core (contract version 13) yield the primes and the k-almost
 # primes (2 <= k <= 63) of this module, a batch at a time, when the Rust backend is
 # active and the limit is None or an int up to 2**64 - 1 from 3 for the primes, 6 for
@@ -90,7 +99,10 @@ def _python_primes(limit: int | None, segment_size: int) -> Iterator[int]:
         yield from _small_primes(limit)
         return
 
-    base_limit = max(256, isqrt(limit) + 1) if limit is not None else segment_size
+    # The sieving primes beyond the first window come from the loop below, which extends
+    # them as the segments grow, so a bounded stream starts as soon as an unbounded one.
+    first = min(_FIRST_SEGMENT_SIZE, segment_size)
+    base_limit = 2 * first
     base_primes = _small_primes(base_limit)
     for p in base_primes:
         if limit is not None and p > limit:
@@ -105,7 +117,7 @@ def _python_primes(limit: int | None, segment_size: int) -> Iterator[int]:
     if low % 2 == 0:
         low += 1  # Always start on an odd integer.
 
-    span = 2 * segment_size
+    span = 2 * first
     while True:
         high = low + span - 2
         if limit is not None and high > limit:
@@ -143,6 +155,7 @@ def _python_primes(limit: int | None, segment_size: int) -> Iterator[int]:
         low = high + 1
         if low % 2 == 0:
             low += 1
+        span = min(2 * span, 2 * segment_size)
 
 
 def iter_primorials(*, coprime_to: int | None = None) -> Iterator[int]:

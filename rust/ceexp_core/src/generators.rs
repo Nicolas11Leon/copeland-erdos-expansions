@@ -102,11 +102,12 @@ impl PrimeStream {
         if coprime_to == Some(0) {
             return Err(BAD_ARGUMENT);
         }
-        // A bounded stream sieves segments about as long as its range, as `primes_up_to`.
+        // The segments of a stream grow from `FIRST_SEGMENT` odd candidates (#430): those
+        // of a bounded stream up to about the length of its range, as in `primes_up_to`.
         let primes = match limit {
             Some(limit) => {
                 let odd = usize::try_from(limit.saturating_sub(1) / 2).unwrap_or(usize::MAX);
-                Primes::with_segment(odd.clamp(1, sieve::DEFAULT_SEGMENT))
+                Primes::with_segments(sieve::FIRST_SEGMENT, odd.clamp(1, sieve::DEFAULT_SEGMENT))
             }
             None => Primes::new(),
         };
