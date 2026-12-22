@@ -54,6 +54,7 @@ The function is outside the tables below and carries no contract version: `ceexp
 ### Algorithms
 
 - **Primes.** Since 4.0.0, `primes_up_to` and the prime streams of version 8 share one segmented sieve of Eratosthenes on the wheel of 30 (`sieve.rs`), in place of an odd-only sieve: a byte stands for 30 integers, and its bits for the 8 of them prime to 30. Each segment of 32 KiB starts as the pattern of the integers prime to every prime from 7 to 31, copied from three periods computed at compile time, and each prime from 37 to the square root of the end of the segment crosses off its multiples a turn of the wheel at a time: 8 multiples at fixed offsets. The primes up to 31 come from a table. The list is the same, in the same order. Since 4.2.0 a prime stream starts with a segment of 1,024 odd candidates, 72 bytes for 2,160 integers, and each later segment is twice as long, up to 32 KiB or the length of a bounded range (`FIRST_SEGMENT`, #430); `primes_up_to` and the other users of the sieve keep segments of a fixed length.
+- **Decimal digits.** `copeland_erdos_digits` writes the primes in decimal ASCII as the sieve yields them, two digits at a time. Since 4.2.0 the primes from `10^4` to `10^8`, of 5 to 8 digits, go through a cache of their four leading digits instead (`Block` in `digits.rs`, #432). Those digits and the width change once every `10^4` integers, so each prime costs the four digits of its remainder modulo `10^4`, computed with SWAR arithmetic in one `u32`, and a copy of 8 bytes. The string is the same.
 
 ## Contract Version 2
 
