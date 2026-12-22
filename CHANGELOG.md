@@ -11,6 +11,9 @@
   - the `.ceexp` containers of the seven certificates of `certificates_v4_0_0.json` under each admissible codec, with and without checkpoints, checked by `scripts/verify_ceexp.py`, and the errors raised on damaged copies;
   - the records of `iter_tau_r_records` for `r = 1, 2, 3`, bounded up to `10^800` and as prefixes, against a count of divisors up to 20,000; the 1,389 records of `τ_2` below `10^800` keep the digest `ec723371…` of the `records` workload of `benchmarks/bench_release.py`.
   - `--write` takes the package from an export of the tag and refuses when any of its files differs from the tag. A change of 4.2.0 that answers a call 4.1.0 could not answer updates the test with the answer and its oracle; every other outcome must stay byte for byte that of 4.1.0.
+- **Exact rounding of known rationals (#424):** `NLPReal.digits` rounds a real known to be an exact rational (built from an `int`, a `Fraction` or a decimal `str`, or exact arithmetic on those) with `divmod` in every rounding mode, as 4.1.0 did for `"truncate"` only.
+  - A decimal boundary such as `NLPReal(Fraction(1, 10)).digits(1, rounding="ceil")`, or a tie such as `Fraction(3, 20)` in `"nearest"`, lies strictly inside every dyadic enclosure: 4.1.0 refined it up to `max_digits` and raised `PrecisionLimitError`. In the frozen grid of #423 that was 327 of 2,080 calls (106 in `"floor"`, 106 in `"ceil"`, 115 in `"nearest"`), the same on the three backends. They now return the exact digits without refining any interval, and every other call returns what 4.1.0 returned, `"-0"` never among them.
+  - Reals not known to be rational keep the bounded refinement and still raise `PrecisionLimitError` exactly on a boundary of the mode (on a tie, for `"nearest"`).
 
 ## 4.1.0 (2026-12-21)
 

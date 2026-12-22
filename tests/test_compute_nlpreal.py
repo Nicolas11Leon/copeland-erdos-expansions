@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 import unittest
+from unittest import mock
 
 from ceexp.compute import (
     NLPReal,
@@ -20,6 +21,8 @@ from ceexp.compute import (
     sqrt,
     zeta,
 )
+from ceexp.compute import real as real_module
+from ceexp.compute.interval_ops import iv_from_rational
 
 # Known 60-digit references (truncated, never rounded).
 _PI_60 = "3.141592653589793238462643383279502884197169399375105820974944"
@@ -92,6 +95,73 @@ class TestNLPRealArithmeticAndSafety(unittest.TestCase):
     def test_zero_division_raises(self) -> None:
         with self.assertRaises(ZeroDivisionError):
             (NLPReal(1) / (sqrt(2) - sqrt(2))).digits(10)
+
+
+class TestNLPRealExactRationalDigits(unittest.TestCase):
+    """#424: a known exact rational is rounded with integer arithmetic in every mode."""
+
+    def test_decimal_boundaries_and_ties_without_refinement(self) -> None:
+        refuse = mock.Mock(side_effect=AssertionError("exact rationals never refine"))
+        cases = {
+            # value, places: truncate, floor, ceil, nearest (ties toward +infinity)
+            (Fraction(1, 10), 1): ("0.1", "0.1", "0.1", "0.1"),
+            (Fraction(-1, 10), 1): ("-0.1", "-0.1", "-0.1", "-0.1"),
+            (Fraction(3, 20), 1): ("0.1", "0.1", "0.2", "0.2"),
+            (Fraction(-3, 20), 1): ("-0.1", "-0.2", "-0.1", "-0.1"),
+            (Fraction(-1, 1000), 2): ("0.00", "-0.01", "0.00", "0.00"),
+            (Fraction(1, 1000), 2): ("0.00", "0.00", "0.01", "0.00"),
+            (Fraction(-5, 2), 0): ("-2", "-3", "-2", "-2"),
+            (Fraction(5, 2), 0): ("2", "2", "3", "3"),
+            (Fraction(0), 3): ("0.000", "0.000", "0.000", "0.000"),
+            (Fraction(7), 2): ("7.00", "7.00", "7.00", "7.00"),
+        }
+        with mock.patch.object(real_module, "iv_to_decimal_rounded", refuse), mock.patch.object(NLPReal, "interval", refuse):
+            for (q, places), expected in cases.items():
+                for rounding, digits in zip(("truncate", "floor", "ceil", "nearest"), expected):
+                    for value in (q, str(q) if q.denominator == 1 else None, NLPReal(q) + 0):
+                        if value is None:
+                            continue
+                        with self.subTest(q=q, places=places, rounding=rounding, value=type(value).__name__):
+                            # max_digits=places is the tightest budget, and it no longer matters.
+                            self.assertEqual(NLPReal(value).digits(places, rounding=rounding, max_digits=places), digits)
+        refuse.assert_not_called()
+
+    def test_inputs_and_context_keep_their_behaviour(self) -> None:
+        from ceexp.compute import precision
+
+        third = NLPReal(Fraction(1, 3))
+        with self.assertRaisesRegex(ValueError, "n must be non-negative"):
+            third.digits(-1, rounding="ceil")
+        for places in (2, 700):
+            with self.assertRaisesRegex(ValueError, "unsupported rounding mode: 'bogus'"):
+                third.digits(places, rounding="bogus")  # type: ignore[arg-type]
+        with precision(digits=3, rounding="ceil", max_digits=3):
+            self.assertEqual(NLPReal(Fraction(1, 10)).digits(), "0.100")
+            self.assertEqual(third.digits(), "0.334")
+        # A negative zero written as text is zero, with no "-0" in any mode, as in 4.1.0, and
+        # a float is still refused.
+        for text in ("-0", "-0.0", "-0.000"):
+            for rounding in ("truncate", "floor", "ceil", "nearest"):
+                with self.subTest(text=text, rounding=rounding):
+                    self.assertEqual(NLPReal(text).digits(3, rounding=rounding), "0.000")
+        with self.assertRaises(TypeError):
+            NLPReal(-0.0)  # type: ignore[arg-type]
+
+    def test_other_reals_still_refine(self) -> None:
+        # Oracles enclosing 1/10 and 3/20 are not known to be rational: a decimal boundary
+        # (for nearest, a tie) stays undecidable for them, and the bounded refinement says so.
+        tenth = NLPReal(lambda bits: iv_from_rational(1, 10, bits))
+        tie = NLPReal(lambda bits: iv_from_rational(3, 20, bits))
+        self.assertIsNone(tenth.exact_rational)
+        for rounding in ("truncate", "floor", "ceil"):
+            with self.subTest(rounding=rounding), self.assertRaises(PrecisionLimitError):
+                tenth.digits(3, rounding=rounding, max_digits=40)
+        with self.assertRaises(PrecisionLimitError):
+            tie.digits(1, rounding="nearest", max_digits=40)
+        self.assertEqual(tenth.digits(3, rounding="nearest", max_digits=40), "0.100")
+        self.assertEqual([tie.digits(1, rounding=m) for m in ("truncate", "floor", "ceil")], ["0.1", "0.1", "0.2"])
+        self.assertEqual(sqrt(2).digits(5, rounding="ceil"), "1.41422")
+        self.assertEqual((-sqrt(2)).digits(5, rounding="nearest"), "-1.41421")
 
 
 class TestNLPRealExpansionsAndInversePrediction(unittest.TestCase):

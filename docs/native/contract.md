@@ -147,7 +147,7 @@ There is no size threshold. The shortest Engel and continued-fraction cylinders 
 
 ### Rounding Modes
 
-`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. The outward rounding of the enclosures is the semantics of every interval kernel. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
+`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. A real known to be an exact rational skips the intervals: since 4.2.0, `NLPReal.digits` rounds it with `divmod` in Python in every mode, as 4.1.0 did for `"truncate"` only, so a decimal boundary such as `1/10` in `"ceil"`, which lies inside every dyadic enclosure, no longer raises `PrecisionLimitError` (#424). The outward rounding of the enclosures is the semantics of every interval kernel. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
 
 ### What Stays in Python
 

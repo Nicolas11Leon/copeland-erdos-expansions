@@ -14,7 +14,7 @@ from fractions import Fraction
 import re
 
 from ceexp.certificate import certify_rational_interval
-from ceexp.constant import int_from_digits, int_to_digits
+from ceexp.constant import int_from_digits
 from ceexp.compute.constants import (
     e_interval,
     exp_interval,
@@ -33,6 +33,7 @@ from ceexp.compute.decimal_predict import (
 )
 from ceexp.compute.interval_ops import (
     BinInterval,
+    _format_scaled_decimal,
     iv_abs,
     iv_add,
     iv_div,
@@ -210,7 +211,16 @@ class NLPReal:
         Uses adaptive precision doubling until lower and upper bounds agree on
         all ``n`` fractional digits under ``rounding`` (``"truncate"``,
         ``"nearest"``, ``"floor"``, or ``"ceil"``). Defaults come from the active
-        ``with precision(...)`` context.
+        ``with precision(...)`` context. ``"nearest"`` rounds a tie toward
+        +infinity.
+
+        A real known to be an exact rational (built from an ``int``, a
+        ``Fraction`` or a decimal ``str``, or exact arithmetic on those) is
+        rounded exactly in every mode, with no refinement, so ``max_digits``
+        never limits it: ``NLPReal(Fraction(1, 10)).digits(1, rounding="ceil")``
+        is ``"0.1"``. Any other real that lies exactly on a decimal boundary of
+        ``rounding`` (or on a tie, for ``"nearest"``) raises
+        ``PrecisionLimitError``.
         """
         ctx = get_precision()
         d = ctx.digits if n is None else n
@@ -220,18 +230,23 @@ class NLPReal:
             raise ValueError("n must be non-negative")
         if cap < d:
             cap = d + 64
-        if self._exact_rational is not None and rnd == "truncate":
-            q = self._exact_rational
-            neg = q < 0
-            mag = -q if neg else q
-            scaled = (mag.numerator * (10**d)) // mag.denominator
-            s = int_to_digits(scaled)
-            if d == 0:
-                return f"-{s}" if (neg and scaled != 0) else s
-            if len(s) <= d:
-                s = "0" * (d - len(s) + 1) + s
-            prefix = "-" if (neg and scaled != 0) else ""
-            return f"{prefix}{s[:-d]}.{s[-d:]}"
+        q = self._exact_rational
+        if q is not None and rnd in ("truncate", "floor", "ceil", "nearest"):
+            # Exact rounding of a known rational a/b, b > 0, at d places: divmod gives
+            # a * 10**d = b*t + r with 0 <= r < b, so floor is t, ceil is t + [r > 0],
+            # truncation (toward zero) is t + [a < 0 and r > 0], and nearest (half toward
+            # +infinity, as iv_to_decimal_rounded) is t + [2r >= b]. Comparing integers
+            # decides a decimal boundary such as 1/10, which lies strictly inside every
+            # dyadic enclosure, so the refinement below could never certify it (#424).
+            scaled = q.numerator * 10**d
+            t, r = divmod(scaled, q.denominator)
+            if r and (
+                rnd == "ceil"
+                or (rnd == "truncate" and scaled < 0)
+                or (rnd == "nearest" and 2 * r >= q.denominator)
+            ):
+                t += 1
+            return _format_scaled_decimal(t, d)
 
         guard = 32
         max_bits = ((cap * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
