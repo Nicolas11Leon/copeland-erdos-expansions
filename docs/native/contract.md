@@ -1220,6 +1220,8 @@ Version 13 (4.1, #356, B3.1 part 2) adds the codecs of the body of a `.ceexp` v3
   - a body that does not hold exactly `count` terms in canonical form: one cut short, with a padding bit set or a byte left over, or with a non-canonical length or payload of `varlen_zigzag`.
 
   It refuses a term past `MAX_BITS` with `MemoryError`, and a negative `count` with `OverflowError`. `ceexp` then runs its Python codec, which raises its own exception and message; `CeexpReader` reports them in `BlockVerification.detail`, as before.
+
+  Without a codec, `to_ceexp` takes the `ValueError` of `encode_ceexp_terms` on an Elias-gamma codec for a term outside its domain, the only one it raises there, after every earlier term was read as an exact `int`, and writes the terms in `varlen_zigzag` without scanning them (#437).
 - **Not exactly an `int`.** A `bool` or a subclass of `int` makes `encode_ceexp_terms` return `None`, and `ceexp` encodes the terms in Python, where a subclass can redefine the comparisons and methods that the codec calls. Other sequences than a tuple or a list (a `range`, a subclass of `list`) never reach the bridge.
 
 ### Memory and the GIL

@@ -892,6 +892,154 @@ def _encode_ceexp_terms(terms: Sequence[int], codec: str) -> bytes:
     raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
 
 
+def _encode_ceexp_body(
+    terms: Sequence[int],
+    codec: str,
+    block_size: int | None,
+    encode: Callable[[Sequence[int], str], bytes],
+    bounds: Sequence[tuple[Any, Any]] | None = None,
+) -> tuple[bytes, dict[str, Any] | None]:
+    """The body of a ``.ceexp`` v3 container for ``terms`` in ``codec``, and its checkpoints
+    when ``block_size`` is given (B3.2, #357): ``encode`` writes the body, or each block.
+    ``bounds``, when given, holds the least and greatest term of each block (#437)."""
+    if block_size is None:
+        return encode(terms, codec), None
+    body_parts = bytearray()
+    blocks_meta: list[dict[str, Any]] = []
+    block_digests: list[str] = []
+    total = len(terms)
+    for index, start in enumerate(range(0, total, block_size)):
+        chunk = terms[start : start + block_size]
+        encoded = encode(chunk, codec)
+        offset = len(body_parts)
+        body_parts.extend(encoded)
+        if bounds is None:
+            min_str = _canonical_int_str(min(chunk))
+            max_str = _canonical_int_str(max(chunk))
+        else:
+            min_str = _canonical_int_str(bounds[index][0])
+            max_str = _canonical_int_str(bounds[index][1])
+        digest = _hash_block_bytes(
+            encoded,
+            start_index=start,
+            term_count=len(chunk),
+            min_term=min_str,
+            max_term=max_str,
+        )
+        block_digests.append(digest)
+        blocks_meta.append(
+            {
+                "offset": offset,
+                "length": len(encoded),
+                "start_index": start,
+                "term_count": len(chunk),
+                "min_term": min_str,
+                "max_term": max_str,
+                "sha256": digest,
+            }
+        )
+    checkpoints: dict[str, Any] = {
+        "block_size": block_size,
+        "merkle_root_sha256": _compute_merkle_root(block_digests),
+        "blocks": blocks_meta,
+    }
+    return bytes(body_parts), checkpoints
+
+
+class _OutsideCodecDomain(ValueError):
+    """A term that the bridge refused for the domain of the codec (#437). The bridge reads
+    the terms in order and stops with None at the first one that is not exactly an ``int``,
+    so every term before it is an exact ``int``."""
+
+
+def _encode_ceexp_terms_or_refuse(terms: Sequence[int], codec: str) -> bytes:
+    """``_encode_ceexp_terms``, except that terms the bridge refuses raise ``ValueError``
+    instead of being encoded again in Python: ``_OutsideCodecDomain`` for a term outside the
+    domain of the codec, the only ``ValueError`` of the bridge for a known codec."""
+    kernel = getattr(_backend.native(), "encode_ceexp_terms", None)
+    if type(terms) in (tuple, list) and kernel is not None:
+        try:
+            encoded: bytes | None = kernel(terms, codec)
+        except ValueError as exc:
+            raise _OutsideCodecDomain(str(exc)) from None
+        except _backend.NATIVE_ERRORS:
+            encoded = None
+        if encoded is None:
+            raise ValueError(f"the bridge refused these terms in {codec}")
+        return encoded
+    return _encode_ceexp_terms(terms, codec)
+
+
+# The codec that _select_ceexp_codec chooses for these expansions when every term lies in its domain.
+_ELIAS_GAMMA_CODECS = {"luroth": "elias_gamma_luroth", "continued_fraction": "elias_gamma_cf"}
+
+
+def _ceexp_block_bounds(terms: Sequence[int], block_size: int) -> list[tuple[Any, Any]]:
+    """The least and greatest term of each block of ``terms``, as the checkpoints record them."""
+    bounds = []
+    for start in range(0, len(terms), block_size):
+        chunk = terms[start : start + block_size]
+        bounds.append((min(chunk), max(chunk)))
+    return bounds
+
+
+def _elias_gamma_domain_holds(
+    codec: str, terms: Sequence[int], block_size: int, bounds: Sequence[tuple[Any, Any]]
+) -> bool:
+    """The predicate that ``_select_ceexp_codec`` scans for, from the least term of each
+    block: every term at least 2 for ``elias_gamma_luroth``, and every term after the first at
+    least 1 for ``elias_gamma_cf``, whose first block is checked without its first term."""
+    if codec == "elias_gamma_luroth":
+        return all(least >= 2 for least, _ in bounds)
+    head = terms[1:block_size]
+    return (not head or min(head) >= 1) and all(least >= 1 for least, _ in bounds[1:])
+
+
+def _choose_and_encode_ceexp_body(
+    algorithm: str, terms: Sequence[int], block_size: int | None
+) -> tuple[str, bytes, dict[str, Any] | None]:
+    """The codec that ``_select_ceexp_codec`` chooses for ``terms``, with their body and
+    checkpoints in it, the work of ``to_ceexp`` without a codec (#437).
+
+    The terms of a Lüroth or continued-fraction expansion are encoded in its Elias-gamma
+    codec without the scan of ``_select_ceexp_codec``:
+    - A flat body is encoded at once. The encoders, in Python and in the bridge, check every
+      term against the predicate of the scan before they write it, so when they write every
+      term the scan would have chosen that codec, and the bytes are the same.
+    - In blocks, the least and greatest term of each block, which its entry records anyway,
+      are computed first and checked against the predicate (an ``elias_gamma_cf`` block writes
+      its first term without the check). A term outside the domain then costs no block.
+    When the bridge refuses a term for the domain, every term before it is an exact ``int``,
+    so the scan would stop at the first term outside the domain without an error and choose
+    ``varlen_zigzag``, in which the terms are encoded. After any other error of the attempt,
+    the codec is chosen and the terms are encoded as in 4.1.0, which give its bytes or its
+    error; the bounds of the blocks, once computed, are not computed again.
+    """
+    elias = _ELIAS_GAMMA_CODECS.get(_ALGORITHM_ALIASES.get(algorithm, algorithm))
+    codec: str | None = None
+    bounds: list[tuple[Any, Any]] | None = None
+    if elias is not None:
+        try:
+            if block_size is None:
+                in_domain = True
+            else:
+                bounds = _ceexp_block_bounds(terms, block_size)
+                in_domain = _elias_gamma_domain_holds(elias, terms, block_size, bounds)
+            if in_domain:
+                body, checkpoints = _encode_ceexp_body(
+                    terms, elias, block_size, _encode_ceexp_terms_or_refuse, bounds
+                )
+                return elias, body, checkpoints
+        except _OutsideCodecDomain:
+            codec = "varlen_zigzag"
+        except Exception:  # the path of 4.1.0 below decides, with its bytes or its error
+            pass
+    if codec is None:
+        codec = _select_ceexp_codec(algorithm, terms)
+    body, checkpoints = _encode_ceexp_body(terms, codec, block_size, _encode_ceexp_terms, bounds)
+    return codec, body, checkpoints
+
+
 def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> list[int]:
     if _backend.native() is not None:
         payload = body if type(body) is bytes else bytes(body)
@@ -1363,49 +1511,13 @@ def to_ceexp(
     ):
         raise ValueError(f"block_size must be a positive int or None, got {block_size!r}")
 
-    chosen_codec = (
-        _select_ceexp_codec(cert.algorithm, cert.terms) if codec is None else codec
-    )
-    checkpoints: dict[str, Any] | None = None
-    if block_size is None:
-        body = _encode_ceexp_terms(cert.terms, chosen_codec)
+    if codec is None:
+        chosen_codec, body, checkpoints = _choose_and_encode_ceexp_body(
+            cert.algorithm, cert.terms, block_size
+        )
     else:
-        body_parts = bytearray()
-        blocks_meta: list[dict[str, Any]] = []
-        block_digests: list[str] = []
-        total = len(cert.terms)
-        for start in range(0, total, block_size):
-            chunk = cert.terms[start : start + block_size]
-            encoded = _encode_ceexp_terms(chunk, chosen_codec)
-            offset = len(body_parts)
-            body_parts.extend(encoded)
-            min_str = _canonical_int_str(min(chunk))
-            max_str = _canonical_int_str(max(chunk))
-            digest = _hash_block_bytes(
-                encoded,
-                start_index=start,
-                term_count=len(chunk),
-                min_term=min_str,
-                max_term=max_str,
-            )
-            block_digests.append(digest)
-            blocks_meta.append(
-                {
-                    "offset": offset,
-                    "length": len(encoded),
-                    "start_index": start,
-                    "term_count": len(chunk),
-                    "min_term": min_str,
-                    "max_term": max_str,
-                    "sha256": digest,
-                }
-            )
-        body = bytes(body_parts)
-        checkpoints = {
-            "block_size": block_size,
-            "merkle_root_sha256": _compute_merkle_root(block_digests),
-            "blocks": blocks_meta,
-        }
+        chosen_codec = codec
+        body, checkpoints = _encode_ceexp_body(cert.terms, codec, block_size, _encode_ceexp_terms)
 
     header: dict[str, Any] = {
         "schema_version": BINARY_SCHEMA_VERSION,
