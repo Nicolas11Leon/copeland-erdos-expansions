@@ -27,6 +27,7 @@ pub mod generators;
 pub mod laurent;
 pub mod operators;
 pub mod oppenheim;
+mod point;
 pub mod residue;
 pub mod rootchains;
 #[cfg(test)]

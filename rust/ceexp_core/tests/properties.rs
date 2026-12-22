@@ -4258,3 +4258,54 @@ proptest! {
         prop_assert!(hi <= above && Rational::from_int(iv.hi().clone() - &Int::ONE) < hi);
     }
 }
+
+/// Whether the exact interval of the ball `r` holds the interval `t`.
+fn ball_holds(r: &Ball, t: &BinInterval) -> bool {
+    let e = r.to_exact_interval().expect("exact interval");
+    let den = Int::ONE.checked_shl(t.bits()).expect("scale");
+    let lo = Rational::new(t.lo().clone(), den.clone()).expect("non-zero denominator");
+    let hi = Rational::new(t.hi().clone(), den).expect("non-zero denominator");
+    e.lo() <= &lo && &hi <= e.hi()
+}
+
+/// Whether the ball `r` is at most a few units wide at `bits` bits, relative to the magnitude of
+/// its value (absolute below 1), as the tests of `point.rs` ask.
+fn ball_is_tight(r: &Ball, bits: u64) -> bool {
+    let iv = r.to_bin_interval(bits).expect("interval");
+    let width = iv.hi() - iv.lo();
+    let magnitude = core::cmp::max(core::cmp::max(iv.hi().abs(), iv.lo().abs()), Int::ONE);
+    width.bit_length() <= magnitude.bit_length().saturating_sub(bits).max(1) + 3
+}
+
+proptest! {
+    #![proptest_config(config(64))]
+
+    /// The elementary functions of a point ball, which evaluate it as one point (#442): each
+    /// result holds the exact interval of its `BinInterval` twin computed with 192 more bits, an
+    /// independent enclosure of the exact value far narrower than the ball, so the ball encloses
+    /// the exact value; and it is a few units wide at the precision asked.
+    #[test]
+    fn ball_point_elementary_functions_hold_their_finer_interval_twins(
+        mid in -(1i64 << 20)..(1i64 << 20),
+        exp in -60i64..=-10,
+        prec in prop_oneof![Just(32u64), Just(64u64), Just(200u64), Just(1000u64)],
+    ) {
+        let b = Ball { mid: Int::from(mid), exp, rad: Mag::ZERO };
+        let x = BinInterval::new(Int::from(mid), Int::from(mid), -exp).unwrap();
+        let fine = prec as i64 + 192;
+        // exp of a negative argument is as small as 2^(1.443 x): its twin takes those bits too.
+        let tiny = if mid < 0 { 3 * (mid.unsigned_abs() >> -exp) as i64 / 2 + 2 } else { 0 };
+        let r = b.exp(prec).unwrap();
+        prop_assert!(ball_holds(&r, &constants::exp_interval(&x, fine + tiny).unwrap()) && ball_is_tight(&r, prec));
+        let r = b.atan(prec).unwrap();
+        prop_assert!(ball_holds(&r, &transcendentals::atan_interval(&x, fine).unwrap()) && ball_is_tight(&r, prec));
+        let (s, c) = b.sin_cos(prec).unwrap();
+        let (ts, tc) = transcendentals::sin_cos_interval(&x, fine).unwrap();
+        prop_assert!(ball_holds(&s, &ts) && ball_is_tight(&s, prec));
+        prop_assert!(ball_holds(&c, &tc) && ball_is_tight(&c, prec));
+        if mid > 0 {
+            let r = b.ln(prec).unwrap();
+            prop_assert!(ball_holds(&r, &transcendentals::ln_interval(&x, fine).unwrap()) && ball_is_tight(&r, prec));
+        }
+    }
+}

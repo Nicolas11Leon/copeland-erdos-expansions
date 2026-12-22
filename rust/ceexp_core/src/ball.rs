@@ -968,9 +968,15 @@ impl Ball {
             let out = constants::exp_interval(&iv, bits)?;
             return Self::from_bin_interval(&out);
         }
-        let mid_iv = self.midpoint_bin_interval(p)?;
-        let exp_mid_iv = constants::exp_interval(&mid_iv, bits)?;
-        let mut res = Self::from_bin_interval(&exp_mid_iv)?;
+        // The midpoint as one point with its error (#442); its BinInterval twin when the
+        // argument is too large for the precision.
+        let mut res = match crate::point::exp_mid(&self.mid, self.exp, p)? {
+            Some(point) => point.into_ball()?,
+            None => {
+                let mid_iv = self.midpoint_bin_interval(p)?;
+                Self::from_bin_interval(&constants::exp_interval(&mid_iv, bits)?)?
+            }
+        };
         if !self.rad.is_zero() {
             // Upper bound on e^m: |res.mid * 2^res.exp| + res.rad.
             let em_hi = Mag::from_int_abs_ceil(&res.mid, res.exp)?.add_ceil(res.rad)?;
@@ -1030,9 +1036,14 @@ impl Ball {
                 BinInterval::with_bits(ln_a.lo().clone(), ln_b.hi().clone(), i128::from(work_p))?;
             return Self::from_bin_interval(&combined)?.round(p);
         }
-        let mid_iv = self.midpoint_bin_interval(p)?;
-        let ln_mid_iv = transcendentals::ln_interval(&mid_iv, bits)?;
-        let mut res = Self::from_bin_interval(&ln_mid_iv)?;
+        // The midpoint as one point with its error (#442), or its BinInterval twin.
+        let mut res = match crate::point::ln_mid(&self.mid, self.exp, p)? {
+            Some(point) => point.into_ball()?,
+            None => {
+                let mid_iv = self.midpoint_bin_interval(p)?;
+                Self::from_bin_interval(&transcendentals::ln_interval(&mid_iv, bits)?)?
+            }
+        };
         if !self.rad.is_zero() {
             let prop = self.rad.div_ceil(lower)?;
             res.rad = res.rad.add_ceil(prop)?;
@@ -1047,9 +1058,14 @@ impl Ball {
     pub fn atan(&self, prec: u64) -> Result<Self, KernelError> {
         let p = prec.max(2);
         let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
-        let mid_iv = self.midpoint_bin_interval(p)?;
-        let atan_mid_iv = transcendentals::atan_interval(&mid_iv, bits)?;
-        let mut res = Self::from_bin_interval(&atan_mid_iv)?;
+        // The midpoint as one point with its error (#442), or its BinInterval twin.
+        let mut res = match crate::point::atan_mid(&self.mid, self.exp, p)? {
+            Some(point) => point.into_ball()?,
+            None => {
+                let mid_iv = self.midpoint_bin_interval(p)?;
+                Self::from_bin_interval(&transcendentals::atan_interval(&mid_iv, bits)?)?
+            }
+        };
         if !self.rad.is_zero() {
             res.rad = res.rad.add_ceil(self.rad)?;
         }
@@ -1063,10 +1079,18 @@ impl Ball {
     pub fn sin_cos(&self, prec: u64) -> Result<(Self, Self), KernelError> {
         let p = prec.max(2);
         let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
-        let mid_iv = self.midpoint_bin_interval(p)?;
-        let (sin_iv, cos_iv) = transcendentals::sin_cos_interval(&mid_iv, bits)?;
-        let mut s = Self::from_bin_interval(&sin_iv)?;
-        let mut c = Self::from_bin_interval(&cos_iv)?;
+        // The midpoint as one point with its error (#442), or its BinInterval twin.
+        let (mut s, mut c) = match crate::point::sin_cos_mid(&self.mid, self.exp, p)? {
+            Some((sin_p, cos_p)) => (sin_p.into_ball()?, cos_p.into_ball()?),
+            None => {
+                let mid_iv = self.midpoint_bin_interval(p)?;
+                let (sin_iv, cos_iv) = transcendentals::sin_cos_interval(&mid_iv, bits)?;
+                (
+                    Self::from_bin_interval(&sin_iv)?,
+                    Self::from_bin_interval(&cos_iv)?,
+                )
+            }
+        };
         if !self.rad.is_zero() {
             s.rad = s.rad.add_ceil(self.rad)?;
             c.rad = c.rad.add_ceil(self.rad)?;
