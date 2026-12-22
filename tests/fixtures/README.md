@@ -11,7 +11,17 @@
 - `api_golden.json`: one line per case of `tests/test_api_golden.py` (every public function, method
   and operator): the canonical result inline when short, otherwise its SHA-256 and a preview.
   Written by `tests/test_api_golden.py --write`.
+- `certificates_v4_0_0.json`: certificates written by `ExpansionCertificate.to_json()` of ceexp
+  4.0.0, read by `tests/test_verify_ceexp.py`.
+- `frozen_v4_1_0.json`: what the sources of tag `v4.1.0` return on fixed grids of boundary inputs
+  (decimal places of rationals and irrationals, decimal bounds of dyadic intervals, deep
+  expressions, certificates of rational intervals with denominators up to `2^65536`, `.ceexp`
+  containers and their damaged copies, errors, and the records of `iter_tau_r_records`), with the
+  counts and SHA-256 digests of each grid; the calls that 4.1.0 could not answer are frozen as
+  such. Written by `tests/test_frozen_v4_1_0.py --write` from an export of the tag
+  (`git archive v4.1.0 src`), which refuses any package other than the one of the tag, and
+  checked by the same file against oracles of its own.
 
-Both golden fixtures were generated from commit `0eeb3aa`, before the v3 kernel optimisations, and
+`parity_golden.json` and `api_golden.json` were generated from commit `0eeb3aa`, before the v3 kernel optimisations, and
 must be reproduced bit for bit on both backends. Regenerate one only when an output change is
 intended and reviewed, never to make an optimisation pass.

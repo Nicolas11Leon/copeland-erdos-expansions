@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.2.0 (unreleased)
+
+### Shielded contracts (E1: #417)
+- **Frozen boundary corpus of 4.1.0 (#423):** `tests/fixtures/frozen_v4_1_0.json` records what the sources of tag `v4.1.0` (native contract 13) return on fixed grids of boundary inputs, the baseline of every change of 4.2.0. `tests/test_frozen_v4_1_0.py` checks each outcome on the three backends against an oracle of its own and against the counts and SHA-256 digests of 4.1.0:
+  - 2,080 decimal places of exact rationals on and around decimal boundaries and ties in the four rounding modes, with the 327 calls that 4.1.0 cannot certify (106 in `"floor"`, 106 in `"ceil"`, 115 in `"nearest"`, which raise `PrecisionLimitError`) listed apart; 80 decimal places of `±sqrt(2)` and `±pi`; the errors of invalid arguments and of the active context;
+  - 7,168 decimal bounds of dyadic intervals of both signs, across zero, degenerate and wide, around the native threshold of 600 places, against exact `Fraction` arithmetic;
+  - the enclosures of three chains of square roots, 128 and 256 nodes deep, two of them on a leaf shared by every node, at 128 and 512 bits, on the same object and on a fresh one, against bounds from `isqrt`; at 512 and 1,024 nodes 4.1.0 raises `RecursionError`, frozen as such;
+  - 274 certificates of `certify_rational_interval`, each verified strictly: the 64 inputs of the audit around `2^32768` (seed 424242), whose continued fractions are checked against the Euclidean algorithm, and a sweep of dyadic denominators from `2^128` to `2^65536` with 0 to 129 requested terms; then invalid intervals and the calls made to user callbacks;
+  - the `.ceexp` containers of the seven certificates of `certificates_v4_0_0.json` under each admissible codec, with and without checkpoints, checked by `scripts/verify_ceexp.py`, and the errors raised on damaged copies;
+  - the records of `iter_tau_r_records` for `r = 1, 2, 3`, bounded up to `10^800` and as prefixes, against a count of divisors up to 20,000; the 1,389 records of `τ_2` below `10^800` keep the digest `ec723371…` of the `records` workload of `benchmarks/bench_release.py`.
+  - `--write` takes the package from an export of the tag and refuses when any of its files differs from the tag. A change of 4.2.0 that answers a call 4.1.0 could not answer updates the test with the answer and its oracle; every other outcome must stay byte for byte that of 4.1.0.
+
 ## 4.1.0 (2026-12-21)
 
 ### Bounded-memory engine (E1: #347)
