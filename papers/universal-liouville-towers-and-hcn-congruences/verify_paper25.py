@@ -28,6 +28,9 @@ from ceexp.generators import (  # noqa: E402
     iter_z_inv_b_semiprimes,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 KHINCHIN_K0 = 2.68545200106530644530971483548179569382038229399446
 GK_P1 = math.log2(4.0 / 3.0)
 
