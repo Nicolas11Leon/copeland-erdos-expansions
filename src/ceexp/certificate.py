@@ -2046,17 +2046,8 @@ def certify_rational_interval(
             ]
     elif builtin_key is not None:
         assert fn is not None
-        _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
-        has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
-        terms_list = _certify_builtin_rational_interval(
-            builtin_key,
-            fn,
-            lo_int,
-            hi_int,
-            den_int,
-            effective_max_terms,
-            effective_guard,
-            allow_fast=not has_extra_kw,
+        terms_list = _builtin_terms(
+            builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
         )
     else:
         assert fn is not None
@@ -2101,6 +2092,58 @@ def certify_rational_interval(
         guarantee_level=guarantee_level,
         guard=effective_guard,
         schema_version=SCHEMA_VERSION,
+    )
+
+
+def _builtin_terms(
+    builtin_key: str,
+    fn: Callable[..., list[int]],
+    lo_int: int,
+    hi_int: int,
+    den_int: int,
+    max_terms: int | None,
+    guard: int | None,
+) -> list[int]:
+    """The terms ``certify_rational_interval`` certifies for a built-in map on
+    ``[lo_int / den_int, hi_int / den_int]``."""
+    _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
+    has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
+    return _certify_builtin_rational_interval(
+        builtin_key,
+        fn,
+        lo_int,
+        hi_int,
+        den_int,
+        max_terms,
+        guard,
+        allow_fast=not has_extra_kw,
+    )
+
+
+def _rational_interval_terms(
+    expansion: str,
+    lo: Fraction,
+    hi: Fraction,
+    *,
+    max_terms: int | None = None,
+    guard: int | None = None,
+) -> list[int]:
+    """The terms of ``certify_rational_interval(expansion, lo, hi, max_terms=max_terms,
+    guard=guard)`` for a built-in ``expansion``, without the digests and decimal texts of the
+    certificate (#431).
+
+    For an interval inside one that ``certify_rational_interval`` accepted with the same
+    arguments, as ``certify_algebraic`` counts the cells of its bisection.
+    """
+    _, fn, effective_max_terms, effective_guard, _, builtin_key = _resolve_expander(
+        expansion, None, None, max_terms, guard
+    )
+    assert fn is not None and builtin_key is not None
+    den_int = math.lcm(lo.denominator, hi.denominator)
+    lo_int = lo.numerator * (den_int // lo.denominator)
+    hi_int = hi.numerator * (den_int // hi.denominator)
+    return _builtin_terms(
+        builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
     )
 
 

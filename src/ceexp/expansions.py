@@ -989,6 +989,50 @@ def _certify_rec_cf(
     return _certify_rec_cf_map(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, False)[0]
 
 
+class _NestedCFTerms:
+    """Counts the terms ``_certify_rec_cf`` certifies on each interval of a nested sequence,
+    resuming each interval from the terms of the one before (#431).
+
+    The terms of an interval inside another begin with the terms of the outer one. Each
+    shared quotient ``q`` puts the outer interval in ``[q, q + 1)``. The step
+    ``x -> 1/(x - q)`` keeps the inner interval inside the image of the outer one, and an inner
+    endpoint can meet ``q`` only where an outer endpoint does. So each interval needs only its
+    image under the matrix of the terms counted so far. ``certify_algebraic`` counts the cells
+    of its bisection this way, and the whole sequence costs about one certification of the last
+    cell instead of one per cell.
+    """
+
+    def __init__(self, max_terms: int | None) -> None:
+        self.max_terms = max_terms
+        self.count = 0
+        self._mat: tuple[int, int, int, int] | None = None
+
+    def extend(self, lo_n: int, hi_n: int, den: int) -> int:
+        """The terms certified on ``[lo_n / den, hi_n / den]`` (``den > 0``), an interval inside
+        every interval counted before."""
+        if self.max_terms is not None and self.count >= self.max_terms:
+            return self.count
+        if _backend.gmpy2 is not None:
+            mpz = _backend.gmpy2.mpz
+            lo_n, hi_n, den = mpz(lo_n), mpz(hi_n), mpz(den)
+        mat = self._mat
+        if mat is None:
+            l_n, l_d, h_n, h_d = lo_n, den, hi_n, den
+        else:
+            a, b, c, e = mat
+            l_n, l_d = a * lo_n + b * den, c * lo_n + e * den
+            h_n, h_d = a * hi_n + b * den, c * hi_n + e * den
+            if self.count & 1:
+                # An odd number of steps x -> 1/(x - q) reverses the interval.
+                l_n, l_d, h_n, h_d = h_n, h_d, l_n, l_d
+        rem = None if self.max_terms is None else self.max_terms - self.count
+        more, step = _certify_rec_cf_map(l_n, l_d, h_n, h_d, rem, 4096, True)
+        self.count += len(more)
+        if step is not None:
+            self._mat = _merge_cf_mat(mat, step)
+        return self.count
+
+
 def _certified_cf_block_recursive(
     digits: str, max_terms: int | None = None, base_bits: int | None = None
 ) -> list[int]:
