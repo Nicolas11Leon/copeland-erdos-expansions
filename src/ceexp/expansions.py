@@ -22,7 +22,7 @@ from typing import Any
 from . import _backend
 from ._backend import gmpy2 as gmpy2
 
-from .constant import int_from_base_digits, int_from_digits
+from .constant import _int_from_checked_base_digits, _plain_digits_below, int_from_digits
 
 LOG10_2 = 0.30102999566398120
 
@@ -88,8 +88,16 @@ def _validate_max_terms(max_terms: int | None) -> int | None:
 
 
 def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, ...]:
+    """``base_digits`` as a tuple, after checking that every entry is an int in ``[0, base)``.
+
+    A tuple or a list of plain ints passes with the loops in C of ``_plain_digits_below``
+    (a tuple is returned as it is); any other sequence, or one with a bad entry, is read
+    once, in order, and the first bad entry raises.
+    """
     if isinstance(base, bool) or not isinstance(base, int) or base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
+    if _plain_digits_below(base_digits, base):
+        return tuple(base_digits)
     out: list[int] = []
     for d in base_digits:
         if isinstance(d, bool) or not isinstance(d, int):
@@ -1323,7 +1331,7 @@ def _certify_fast_base_digits(
 ) -> list[int]:
     """Certify a built-in expansion on [L_b, L_b + b^-M] from validated base-b digits."""
     n_len = len(bd_tuple)
-    lo_int = int_from_base_digits(bd_tuple, base)
+    lo_int = _int_from_checked_base_digits(bd_tuple, base)
     if _backend.gmpy2 is not None:
         lo: int = _backend.gmpy2.mpz(lo_int)
         d: int = _backend.gmpy2.mpz(base) ** n_len
@@ -1368,7 +1376,27 @@ def certified_base_interval(
     when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     _validate_certifier_args(expansion, interval_certifier)
-    bd_tuple = _validate_base_digits(base_digits, base)
+    return _certified_base_tuple(
+        expansion,
+        _validate_base_digits(base_digits, base),
+        base,
+        interval_certifier=interval_certifier,
+        assume_interval_cylinders=assume_interval_cylinders,
+        **kw,
+    )
+
+
+def _certified_base_tuple(
+    expansion: Callable[..., list[int]] | None,
+    bd_tuple: tuple[int, ...],
+    base: int,
+    *,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None,
+    assume_interval_cylinders: bool,
+    **kw: Any,
+) -> list[int]:
+    """``certified_base_interval`` on the output of ``_validate_base_digits``, after
+    ``_validate_certifier_args``: ``certify_expansion`` calls it so as not to check the digits twice."""
     if "max_terms" in kw:
         _validate_max_terms(kw["max_terms"])
     n_len = len(bd_tuple)
@@ -1380,7 +1408,7 @@ def certified_base_interval(
             )
         if n_len == 0 or max_terms == 0:
             return []
-        lo_int = int_from_base_digits(bd_tuple, base)
+        lo_int = _int_from_checked_base_digits(bd_tuple, base)
         den = base**n_len
         res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
         return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
@@ -1406,7 +1434,7 @@ def certified_base_interval(
     builtin_target = _unwrap_builtin_target(expansion)
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
-    lo_int = int_from_base_digits(bd_tuple, base)
+    lo_int = _int_from_checked_base_digits(bd_tuple, base)
     if _backend.gmpy2 is not None:
         lo_c: int = _backend.gmpy2.mpz(lo_int)
         d_c: int = _backend.gmpy2.mpz(base) ** n_len

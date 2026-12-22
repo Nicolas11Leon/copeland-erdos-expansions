@@ -24,7 +24,12 @@ from fractions import Fraction
 from typing import Any, NamedTuple, NoReturn
 
 from . import _backend
-from .constant import int_from_base_digits, int_from_digits, int_to_digits
+from .constant import (
+    _int_from_checked_base_digits,
+    _plain_digits_below,
+    int_from_digits,
+    int_to_digits,
+)
 from .expansions import (
     _ceil_div_rem,
     _certified_block_recursive,
@@ -32,10 +37,12 @@ from .expansions import (
     _certified_greedy_digits,
     _certify_greedy_interval,
     _certify_rec,
+    _certified_base_tuple,
     _certify_rec_cf,
     _digits_to_mpz_or_int,
     _floor_div_rem,
     _validate_base_digits,
+    _validate_certifier_args,
     _validate_decimal_digits,
     _validate_max_terms,
     _warn_custom_expander,
@@ -875,12 +882,19 @@ def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> lis
     raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
 
 
-def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
-    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
-    _validate_decimal_digits(digits)
+def _decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """``(lo_num, hi_num, den)`` of the checked decimal digits ``digits``: the digits without
+    their leading zeros, their decimal successor, and a one followed by a zero per digit, so
+    ``"000999"`` gives ``("999", "1000", "1000000")``. No integer is converted."""
     if not digits:
         return ("0", "1", "1")
     return (digits.lstrip("0") or "0", _increment_decimal_str(digits), "1" + "0" * len(digits))
+
+
+def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
+    _validate_decimal_digits(digits)
+    return _decimal_endpoints(digits)
 
 
 @dataclass(frozen=True)
@@ -1150,13 +1164,19 @@ def _decode_digit_run(run: memoryview, count: int, base: int) -> tuple[int, ...]
 
 def _canonical_base_endpoints(base_digits: Sequence[int], base: int) -> tuple[str, str, str]:
     """``(lo_num, hi_num, den)`` of ``[v / base**n, (v + 1) / base**n]`` for the ``n`` digits
-    ``base_digits`` of value ``v``, as ``certify_expansion`` writes them."""
-    if base == 10:
-        return _canonical_decimal_endpoints(bytes(base_digits).translate(_DIGIT_CHARS).decode("ascii"))
+    ``base_digits`` of value ``v``, as ``certify_expansion`` writes them.
+
+    The digits must already be checked to be ints in ``[0, base)``. In base 10 the endpoints
+    come from their text, with no integer conversion; in the other bases ``v`` and
+    ``base**n`` are converted to decimal once each, and ``hi_num`` is the decimal successor of
+    the text of ``v``. Creation, verification and the ``.ceexp`` v3 interval section share it.
+    """
     if not base_digits:
         return ("0", "1", "1")
-    lo = int_from_base_digits(base_digits, base)
-    return (int_to_digits(lo), int_to_digits(lo + 1), int_to_digits(base ** len(base_digits)))
+    if base == 10:
+        return _decimal_endpoints(bytes(base_digits).translate(_DIGIT_CHARS).decode("ascii"))
+    lo_num = _canonical_int_str(_int_from_checked_base_digits(base_digits, base))
+    return (lo_num, _increment_decimal_str(lo_num), _canonical_int_str(base ** len(base_digits)))
 
 
 def _encode_endpoint(value: str, field: str) -> bytes:
@@ -1207,7 +1227,7 @@ def _encode_interval_section(cert: ExpansionCertificate, *, derive: bool = True)
         raise ValueError(f"base must be an int >= 2, got {base!r}")
     if digits is not None:
         _validate_decimal_digits(digits)
-    if base_digits is not None:
+    if base_digits is not None and not _plain_digits_below(base_digits, base):
         for d in base_digits:
             if isinstance(d, bool) or not isinstance(d, int) or not 0 <= d < base:
                 raise ValueError(f"base_digits entry {d!r} out of range for base {base}")
@@ -1931,32 +1951,21 @@ def certify_expansion(
             assume_interval_cylinders=assume_interval_cylinders,
             **kw,
         )
-        if not digits:
-            lo_num, hi_num, den = "0", "1", "1"
-        else:
-            lo_num = digits.lstrip("0") or "0"
-            hi_num = _increment_decimal_str(digits)
-            den = "1" + "0" * len(digits)
+        lo_num, hi_num, den = _decimal_endpoints(digits)
         digits_field: str | None = digits
         base_digits_field: tuple[int, ...] | None = None
     else:
+        _validate_certifier_args(fn, interval_certifier)
         bd_tuple = _validate_base_digits(digits, base)
-        terms_list = certified_base_interval(
+        terms_list = _certified_base_tuple(
             fn,
             bd_tuple,
-            base=base,
+            base,
             interval_certifier=interval_certifier,
             assume_interval_cylinders=assume_interval_cylinders,
             **kw,
         )
-        if not bd_tuple:
-            lo_num, hi_num, den = "0", "1", "1"
-        else:
-            lo_int = int_from_base_digits(bd_tuple, base)
-            den_int = base ** len(bd_tuple)
-            lo_num = int_to_digits(lo_int)
-            hi_num = int_to_digits(lo_int + 1)
-            den = int_to_digits(den_int)
+        lo_num, hi_num, den = _canonical_base_endpoints(bd_tuple, base)
         digits_field = None
         base_digits_field = bd_tuple
 
@@ -2334,30 +2343,18 @@ def verify_certificate(
             if cert.base != 10:
                 raise ValueError("digits field requires base == 10")
             _validate_decimal_digits(cert.digits)
-            if cert.digits == "":
-                exp_lo, exp_hi, exp_den = "0", "1", "1"
-            else:
-                exp_lo = cert.digits.lstrip("0") or "0"
-                exp_hi = _increment_decimal_str(cert.digits)
-                exp_den = "1" + "0" * len(cert.digits)
-            if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo, exp_hi, exp_den):
+            if (cert.lo_num, cert.hi_num, cert.den) != _decimal_endpoints(cert.digits):
                 raise ValueError("digits do not match interval endpoints (lo_num, hi_num, den)")
 
         if cert.base_digits is not None:
-            for d in cert.base_digits:
-                if isinstance(d, bool) or not isinstance(d, int):
-                    raise ValueError(f"base_digits must contain integers, got {d!r}")
-                if not (0 <= d < cert.base):
-                    raise ValueError("base_digits out of range for base")
-            if len(cert.base_digits) == 0:
-                exp_lo_b, exp_hi_b, exp_den_b = "0", "1", "1"
-            else:
-                lo_b = int_from_base_digits(cert.base_digits, cert.base)
-                den_b = cert.base ** len(cert.base_digits)
-                exp_lo_b = int_to_digits(lo_b)
-                exp_hi_b = int_to_digits(lo_b + 1)
-                exp_den_b = int_to_digits(den_b)
-            if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo_b, exp_hi_b, exp_den_b):
+            if not _plain_digits_below(cert.base_digits, cert.base):
+                for d in cert.base_digits:
+                    if isinstance(d, bool) or not isinstance(d, int):
+                        raise ValueError(f"base_digits must contain integers, got {d!r}")
+                    if not (0 <= d < cert.base):
+                        raise ValueError("base_digits out of range for base")
+            expected = _canonical_base_endpoints(cert.base_digits, cert.base)
+            if (cert.lo_num, cert.hi_num, cert.den) != expected:
                 raise ValueError(
                     "base_digits do not match interval endpoints (lo_num, hi_num, den)"
                 )
