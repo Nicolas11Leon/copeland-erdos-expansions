@@ -18,6 +18,9 @@ import ceexp
 from ceexp import _backend, primes_up_to_buffer
 from ceexp.generators.composite import iter_coprime_hcns, iter_tau_r_records
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 PRIMES_8: tuple[int, ...] = (2, 3, 5, 7, 11, 13, 17, 19)
 
 
@@ -950,8 +953,32 @@ def verify_section_4() -> None:
     assert min(s for s in sm6_small if s > 13) == 16
     assert min(s for s in sm6_small if s > 26) == 27
 
+    # Domain separation witness (Remark rem:domain-separation): b = 273 = 3 * 7 * 13
+    assert 273 == 3 * 7 * 13
+    sm273 = smooth_up_to((3, 7, 13), 63)
+    assert sm273 == [1, 3, 7, 9, 13, 21, 27, 39, 49, 63]
+    tail_ratios_273 = [Fraction(u, v) for u, v in zip(sm273, sm273[1:]) if 21 <= u < 63]
+    assert min(tail_ratios_273) == Fraction(9, 13) > Fraction(2, 3)
+    prime_ratios_273 = [
+        (m, Fraction(m, sm273[bisect.bisect_right(sm273, m)]))
+        for m in range(2, 21)
+        if math.gcd(m, 273) == 1 and is_prime_det(m)
+    ]
+    min_prime_273 = min(r for _, r in prime_ratios_273)
+    assert min_prime_273 == Fraction(2, 3)
+    assert [m for m, r in prime_ratios_273 if r == min_prime_273] == [2]
+    cop_ratios_273 = [
+        (m, Fraction(m, sm273[bisect.bisect_right(sm273, m)]))
+        for m in range(2, 21)
+        if math.gcd(m, 273) == 1
+    ]
+    min_cop_273 = min(r for _, r in cop_ratios_273)
+    assert min_cop_273 == Fraction(4, 7) < min_prime_273
+    assert [m for m, r in cop_ratios_273 if r == min_cop_273] == [4]
+
     mirrors: dict[int, tuple[Fraction, Fraction]] = {}
     left_wits: list[int] = []
+    right_wits: list[int] = []
     for k in range(2, 9):
         ps = PRIMES_8[:k]
         Q_k = primorial(k)
@@ -962,6 +989,7 @@ def verify_section_4() -> None:
         assert 2 <= wl[0] < bl and math.gcd(wl[0], Q_k) == 1 and Fraction(wl[0], wl[1]) == tl
         assert 2 <= wr[0] < br and math.gcd(wr[0], Q_k) == 1 and Fraction(wr[0], wr[1]) == tr
         left_wits.append(wl[0])
+        right_wits.append(wr[0])
         sm_box = smooth_up_to(ps, 2 * max(bl, br))
         assert bl in sm_box and (2 * bl) in sm_box and br in sm_box and (2 * br) in sm_box
         for u, v in zip(sm_box, sm_box[1:]):
@@ -973,6 +1001,8 @@ def verify_section_4() -> None:
         print(f"  [mirror] P_{k}#: theta*={tl} (wit {wl[0]}/{wl[1]}, box_L={bl}), Theta*={tr} (wit {wr[0]}/{wr[1]}, box_R={br})")
     assert left_wits == [37, 13, 11, 37, 17, 37, 23]
     assert all(is_prime_det(w) for w in left_wits)
+    assert right_wits == [47, 7, 11, 13, 17, 19, 23]
+    assert all(is_prime_det(w) for w in right_wits)
 
     # Prime sieve up to 2 * P_8# via ceexp
     max_q = primorial(8)
@@ -1238,7 +1268,7 @@ def verify_section_4() -> None:
         ) == exp_prim_tau[k], f"Primorial tau mismatch at P_{k}#"
 
     # Check P_7# non-coprime counts only? P_7#=510510 is fast with Model A check using divisor-sieve (skipping ~1s if needed)
-    print("  [OK] Sec 4: P_2#..P_8# mirror boxes, Model A/B left+right, impostor anatomy, no-gap pq, P_2#..P_6# noncop & tau_un")
+    print("  [OK] Sec 4: b=273 separation, P_2#..P_8# mirror boxes (14 prime wits), Model A/B left+right, anatomy, no-gap pq, P_2#..P_6# noncop & tau_un")
 
 
 # ---------------------------------------------------------------------------
