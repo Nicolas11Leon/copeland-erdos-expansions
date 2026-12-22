@@ -47,7 +47,7 @@ Carmichael Modular Inverse Laws on Highly Composite Numbers}
 \maketitle
 
 \begin{abstract}
-We establish an unconditional suite of Diophantine, continued-fraction, and modular-congruence theorems unifying localized multiplicative record sequences in $\Z[1/b]$ with the modular power-residue operator $N_b(n) := (b^n \bmod n)/n$, verified deterministically with \texttt{ceexp v4.1.0} across both pure-Python and native Rust backends. First, for every integer $b \ge 1$, letting $q_1 < q_2 < \cdots$ denote the primes not dividing $b$ and $Q_b(j) := \prod_{i=1}^j q_i$, we classify the entire infinite sequence of strict localized semiprime-divisor records $\tau_2^{(b)}$ in closed form as the blocks $\{Q_b(t)Q_b(m) : t_{\min}(m) \le t \le t_{\max}(m)\}$ with $t_{\min}(m) \in \{0,1\}$ and $t_{\max}(m) = \max\{t \le m : Q_b(t) < q_{m+1}\} \ge 1$, verified with zero discrepancies up to $10^8$ across ten bases $b \in \{1,2,3,5,6,10,12,15,30,210\}$. Although divisibility chains $r_k^{r_k} \mid r_{k+1}^{r_{k+1}}$ break repeatedly at block boundaries (such as $(180,210)$ for $b=1$, $(20{,}369{,}349,22{,}309{,}287)$ for $b=10$, $(539,1001)$ for $b=30$, and $(1573,2431)$ for $b=210$), we prove an exact Block-End Resynchronization Lemma showing that at the end $R_m$ of every block $m \ge 1$, the reduced denominator of $\sum_{r \le R_m} r^{-r}$ resets identically to $R_m^{R_m}$; coupling this with Bertrand's postulate yields $\mu(S_{\tau_2^{(b)}}) = +\infty$, proving that $S_{\tau_2^{(b)}} := \sum_{r \in \tau_2^{(b)}} r^{-r}$ is unconditionally a Liouville number (hence transcendental) for \emph{every} $b \ge 1$. Second, for the localized highly composite power-tower sum $S_{\HCN^{(b)}}$, we prove unconditionally that $a_0 = 1$, $a_1 = q_1^{q_1}-1$, and $a_2 = 1$ for every $b \ge 1$, and derive the exact necessary-and-sufficient floor criterion $R \le \bigl(AB(B-1)\bigr)^{-1}$ (with strict inequality characterizing $M - 1 < x_3 < M$) separating exact Mersenne partial quotients $a_3 = q_1^{2q_1(q_1-1)}-1$ (including $15$ for all odd $b$, $531{,}440$ for all $b \equiv 2,4 \pmod 6$, and resurgence to $5^{40}-1$ at $b=42$) from tail-shifted peaks (such as $5^{40}-732{,}687{,}595$ at $b=6,12$, a $71$-digit peak at $b=30$, and a $230$-digit peak at $b=210$), alongside certified Shallit palindromic folding on $S_{\tau_2^{(10)}}$, $S_{\HCN^{(10)}}$, and $S_{\HCN^{(6)}}$. Third, we give a six-line proof that Carmichael's function satisfies $\lambda(n) \mid n$ for every classical highly composite number $n \ge 1$ without exception, deducing the exact $\rad(b)$-adic modular inverse law $N_b(n) = \bigl((-m_b(n)^{-1})\bmod s_b(n)\bigr)/s_b(n) + 1/n$ (when $m_b(n)>1$), confirmed across all $241/241$ classical HCNs $\le 10^{26}$ and seven bases ($1{,}680/1{,}680$ nontrivial pairs), while proving its sharp localized breakdown in $\HCN^{(b)}$ where the $\rad(b)$-coprime part of $\lambda(n)$ survives ($206/206$ in $\HCN^{(10)} \le 10^{40}$, $0/205$ with $2^n \equiv 1 \pmod n$). Finally, we prove exact root causes for two modular-residue diagnostics: the Fermat trap $d_{p,p}=0$ ($p > b^2$) in the modular Cantor diagonal $\Delta_b^N$ (whose $3{,}000$-digit prefix has $K=2.6482$ and $\mathrm{GK}_1 = 0.4158$, consistent with the Gauss--Kuzmin reference values), and the CRT threshold law $b^{pq} \equiv b^p \pmod{pq}$ explaining the apparent thermal jump $N_{10}-N_2 = +0.0984$ on $\Z[1/10]$-semiprimes (and excluding this family from semiprime zeros of the M\"obius--Teichm\"uller convolution $g_b$), together with a Benjamini--Hochberg step-up negative-control benchmark ($0/7$ rejections at nominal $q=0.01$, minimum adjusted $q_{\mathrm{BH}}=0.23042$).
+We establish an unconditional suite of Diophantine, continued-fraction, and modular-congruence theorems unifying localized multiplicative record sequences in $\Z[1/b]$ with the modular power-residue operator $N_b(n) := (b^n \bmod n)/n$, verified deterministically with \texttt{ceexp v4.1.0} across both pure-Python and native Rust backends. First, for every integer $b \ge 1$, letting $q_1 < q_2 < \cdots$ denote the primes not dividing $b$ and $Q_b(j) := \prod_{i=1}^j q_i$, we classify the entire infinite sequence of strict localized semiprime-divisor records $\tau_2^{(b)}$ in closed form as the blocks $\{Q_b(t)Q_b(m) : t_{\min}(m) \le t \le t_{\max}(m)\}$ with $t_{\min}(m) \in \{0,1\}$ and $t_{\max}(m) = \max\{t \le m : Q_b(t) < q_{m+1}\} \ge 1$, verified with zero discrepancies up to $10^8$ across ten bases $b \in \{1,2,3,5,6,10,12,15,30,210\}$. Although divisibility chains $r_k^{r_k} \mid r_{k+1}^{r_{k+1}}$ break repeatedly at block boundaries (such as $(180,210)$ for $b=1$, $(20{,}369{,}349,22{,}309{,}287)$ for $b=10$, $(539,1001)$ for $b=30$, and $(1573,2431)$ for $b=210$), we give a self-contained penultimate-record valuation-dominance proof showing that $\mu(S_{\tau_2^{(b)}}) = +\infty$—hence $S_{\tau_2^{(b)}} := \sum_{r \in \tau_2^{(b)}} r^{-r}$ is unconditionally a Liouville number (and therefore transcendental) for \emph{every} $b \ge 1$ without invoking Bertrand's postulate—alongside an exact Block-End Resynchronization Lemma showing that at the end $R_m$ of every block $m \ge 1$, the reduced denominator of $\sum_{r \le R_m} r^{-r}$ resets identically to $R_m^{R_m}$ (which, coupled with Bertrand's postulate, produces a second Liouville subsequence along block boundaries). Second, for the localized highly composite power-tower sum $S_{\HCN^{(b)}}$, we prove unconditionally that $a_0 = 1$, $a_1 = q_1^{q_1}-1$, and $a_2 = 1$ for every $b \ge 1$, and derive the exact necessary-and-sufficient floor criterion $R \le \bigl(AB(B-1)\bigr)^{-1}$ (with strict inequality characterizing $M - 1 < x_3 < M$) separating exact Mersenne partial quotients $a_3 = q_1^{2q_1(q_1-1)}-1$ (including $15$ for all odd $b$, $531{,}440$ for all $b \equiv 2,4 \pmod 6$, and resurgence to $5^{40}-1$ at $b=42$) from tail-shifted peaks (such as $5^{40}-732{,}687{,}595$ at $b=6,12$, a $71$-digit peak at $b=30$, and a $230$-digit peak at $b=210$), alongside certified Shallit palindromic folding on $S_{\tau_2^{(10)}}$, $S_{\HCN^{(10)}}$, and $S_{\HCN^{(6)}}$. Third, we give a six-line proof that Carmichael's function satisfies $\lambda(n) \mid n$ for every classical highly composite number $n \ge 1$ without exception, deducing the exact $\rad(b)$-adic modular inverse law $N_b(n) = \bigl((-m_b(n)^{-1})\bmod s_b(n)\bigr)/s_b(n) + 1/n$ (when $m_b(n)>1$), confirmed across all $241/241$ classical HCNs $\le 10^{26}$ and seven bases ($1{,}680/1{,}680$ nontrivial pairs), while proving its sharp localized breakdown in $\HCN^{(b)}$ where the $\rad(b)$-coprime part of $\lambda(n)$ survives ($206/206$ in $\HCN^{(10)} \le 10^{40}$, $0/205$ with $2^n \equiv 1 \pmod n$). Finally, we prove exact root causes for two modular-residue diagnostics: the Fermat trap $d_{p,p}=0$ ($p > b^2$) in the modular Cantor diagonal $\Delta_b^N$ (whose $3{,}000$-digit prefix has $K=2.6482$ and $\mathrm{GK}_1 = 0.4158$, consistent with the Gauss--Kuzmin reference values), and the CRT threshold law $b^{pq} \equiv b^p \pmod{pq}$ explaining the apparent thermal jump $N_{10}-N_2 = +0.0984$ on $\Z[1/10]$-semiprimes (and excluding this family from semiprime zeros of the M\"obius--Teichm\"uller convolution $g_b$), together with a Benjamini--Hochberg step-up negative-control benchmark ($0/7$ rejections at nominal $q=0.01$, minimum adjusted $q_{\mathrm{BH}}=0.23042$).
 \end{abstract}
 
 \noindent\textbf{Keywords:} power-tower sums; Liouville numbers; transcendence; $\tau_2$-records; highly composite numbers; Carmichael function; Shallit folding; Engel expansion; Chinese remainder theorem; Gauss--Kuzmin statistics.
@@ -94,7 +94,7 @@ Table~\ref{tab:roadmap} summarizes the structure of our main results and their e
 Result & Object / law & Scope & Exact verification \\
 \midrule
 Thm.~\ref{thm:tau2-class} & Exact $\tau_2^{(b)}$ block classification & All $b \ge 1$ & $10$ bases, $\le 10^8$ \\
-Thm.~\ref{thm:tau2-liouville} & Resync.\ \& $\mu(S_{\tau_2^{(b)}}) = +\infty$ & All $b \ge 1$ & Breaks, $45/45$ mirrors \\
+Thm.~\ref{thm:tau2-liouville} & $\mu(S_{\tau_2^{(b)}}) = +\infty$ \& resync. & All $b \ge 1$ & Breaks, $45/45$ mirrors \\
 Prop.~\ref{prop:oppenheim} & Engel seqs.\ of primorial series & Classical & $11$ primes, $8$ primorials \\
 Thm.~\ref{thm:hcn-q1} & $a_0,a_1,a_2$ \& $a_3$ Mersenne test & All $b \ge 1$ & $12$ bases, Shallit folding \\
 Thm.~\ref{thm:carmichael-hcn} & Universal $\lambda(n) \mid n$ on $\HCN$ & All $n \in \HCN$ & $241/241$ ($\le 10^{26}$) \\
@@ -168,9 +168,9 @@ First, at $b = 5$, we have $(q_1, q_2, q_3) = (2, 3, 7)$, so $Q_5(2) = 6 < 7 = q
 Second, at $b = 15$, $(q_1, q_2, q_3, q_4) = (2, 7, 11, 13)$, so at $m = 3$ we have $Q_{15}(2) = 14 > 13 = q_4 > 11 = q_3$: hence $t_{\min}(3) = 0$ and $t_{\max}(3) = 1$, producing consecutive records $N_{15}(3, 0) = 154$ and $R_3 = N_{15}(3, 1) = 308 = 2 \cdot 154$ with exact step ratio $2$.
 \end{remark}
 
-\subsection{Block-End Resynchronization and Universal Liouville Transcendence}
+\subsection{Universal Liouville Transcendence and Block-End Resynchronization}
 
-\begin{theorem}[Block-End Resynchronization and Universal Liouville Transcendence of $S_{\tau_2^{(b)}}$]\label{thm:tau2-liouville}
+\begin{theorem}[Universal Liouville Transcendence and Block-End Resynchronization of $S_{\tau_2^{(b)}}$]\label{thm:tau2-liouville}
 Let $b \ge 1$ be any integer, write $\tau_2^{(b)} = (r_1 < r_2 < \cdots)$, and set $S_{\tau_2^{(b)}} := \sum_{k=1}^\infty r_k^{-r_k}$. For each $m \ge 1$, let $R_m := N_b(m, t_{\max}(m))$ be the final record of block $m$ (with $t_{\max}(1) := 1$).
 \begin{enumerate}
   \item[\textnormal{(a)}] \textbf{Divisibility-Chain Breaks.} Successive denominators frequently fail $r_k^{r_k} \mid r_{k+1}^{r_{k+1}}$ at block transitions (whenever $R_m \cdot v_p(R_m) > R_m^+ \cdot v_p(R_m^+)$ for some prime $p \mid R_m$). Explicit first breaks verified in Table~\ref{tab:tau2-summary} include:
@@ -186,8 +186,9 @@ Let $b \ge 1$ be any integer, write $\tau_2^{(b)} = (r_1 < r_2 < \cdots)$, and s
   \]
   Consequently, $\operatorname{lcm}\{r^r : r \in \tau_2^{(b)},\, r \le R_m\} = R_m^{R_m}$, and the partial sum $\sum_{r \le R_m} r^{-r} = P_m / D_m$ in lowest terms satisfies
   \[
-    D_m = R_m^{R_m}, \qquad P_m \equiv 1 \pmod{\rad(R_m)}, \qquad \gcd(P_m, D_m) = 1.
+    D_m = R_m^{R_m}, \qquad P_m \equiv 1 \pmod{\rad(R_m)}, \qquad \gcd(P_m, D_m) = 1,
   \]
+  governing exact denominator resets across divisibility-chain breaks (and restoring the single-power denominator structure underlying Shallit palindromic folding~\cite{Sh79} on subsequent chains where $R_m^{R_m} \mid (R_m^+)^{R_m^+}$).
   \item[\textnormal{(c)}] \textbf{Universal Unconditional Liouville Transcendence.} For every integer $b \ge 1$, the constant $S_{\tau_2^{(b)}}$ is unconditionally a Liouville number ($\mu(S_{\tau_2^{(b)}}) = +\infty$) and therefore transcendental.
 \end{enumerate}
 \end{theorem}
@@ -206,45 +207,46 @@ Part (a) follows by direct prime-valuation inspection of the pairs listed (and v
 \end{itemize}
 Thus $D_m := \operatorname{lcm}\{r^r : r \le R_m\} = R_m^{R_m}$, and writing $P_m = \sum_{r \le R_m} D_m / r^r$, every term with $r < R_m$ is divisible by $\rad(R_m)$ while $r = R_m$ contributes $1$, giving $P_m \equiv 1 \pmod{\rad(R_m)}$ and $\gcd(P_m, D_m) = 1$.
 
-(c) Let $t \ge 1$ be any integer sufficiently large that $X := Q_b(t + 1) \ge 2 \max(b, 2)$. Put $n := \lfloor X / 2 \rfloor \ge \max(b, 2) \ge 2$. By Bertrand's postulate~\cite[Theorem~418]{HW08}, there exists a prime $p$ with $n < p < 2 n \le X$. Whether $X$ is even ($n = X/2$) or odd ($n = (X-1)/2$, so $p \ge (X+1)/2$), we have the strict inequality $p > X / 2$; moreover $p > n \ge b$, so $\gcd(p, b) = 1$.
+(c) We give a direct, self-contained proof via penultimate block records (requiring neither part~(b) nor Bertrand's postulate, and reusing the valuation-dominance mechanism of~\cite{LP26u}). Since there are infinitely many primes not dividing $b$, we have $q_{m+1} \to \infty$ as $m \to \infty$; hence every fixed $j \ge 1$ eventually satisfies $m \ge j$ and $Q_b(j) < q_{m+1}$, so $t := t_{\max}(m) \to \infty$ (non-decreasingly, since $q_{m+1} < q_{m+2}$).
 
-Let $q_{m+1}$ (with $m = m(t)$) be the largest prime strictly below $X = Q_b(t + 1)$. Then $q_{m+1} \ge p > X/2 \ge b$ (so $q_{m+1} > b$ and $\gcd(q_{m+1}, b) = 1$), and $q_{m+1}$ indeed appears in $(q_j)_{j \ge 1}$. Since $t \ge 1$, we have $q_{t+1} \ge q_2 \ge 3$ and $Q_b(t) \ge q_1 \ge 2$, which yield two consequences:
-\begin{enumerate}
-  \item $q_{t+1} \le Q_b(t+1)/2 < q_{m+1}$, so $t + 1 < m + 1$, i.e., $t \le m - 1$;
-  \item $Q_b(t) = Q_b(t+1)/q_{t+1} \le X/3 < X/2 < q_{m+1} < X = Q_b(t+1)$, whence $t_{\max}(m) = t$.
-\end{enumerate}
-Furthermore, since $m \ge t + 1$, we have $Q_b(m) \ge Q_b(t+1) = X > q_{m+1}$, forcing $t_{\min}(m + 1) = 0$. By Theorem~\ref{thm:tau2-class}(b), the very next record in $\tau_2^{(b)}$ after $R_m = N_b(m, t) = Q_b(t) Q_b(m)$ is $R_m^+ := N_b(m+1, 0) = Q_b(m+1) = q_{m+1} Q_b(m)$, with ratio
+Whenever $t = t_{\max}(m) \ge 3$ (which forces $m \ge t \ge 3$ and $t_{\min}(m) \le 1 < t - 1$), consider the \emph{penultimate} record $n := N_b(m, t - 1) = Q_b(m) Q_b(t - 1) \in \tau_2^{(b)}$, whose immediate successor in $\tau_2^{(b)}$ by Theorem~\ref{thm:tau2-class}(b) is $n' := N_b(m, t) = q_t n$. Every earlier record $h \in \tau_2^{(b)}$ with $h < n$ has the form $N_b(m', t')$ with $m' \le m$, so $h$ is cubefree ($v_p(h) \le 2$) and satisfies $\supp(h) \subseteq \supp(n)$. Moreover, $h \le n / 3$:
+\begin{itemize}
+  \item if $m' = m$, then $t' \le t - 2$, so $h \le N_b(m, t - 2) = n / q_{t-1} \le n / 3$ (as $t - 1 \ge 2$ implies $q_{t-1} \ge q_2 \ge 3$);
+  \item if $m' \le m - 1$, then $h \le R_{m-1} = Q_b(t_{\max}(m-1)) Q_b(m-1) < q_m Q_b(m-1) = Q_b(m) = n / Q_b(t - 1) \le n / (q_1 q_2) \le n / 6 < n / 3$ (since $Q_b(t_{\max}(m-1)) < q_m$, and $t - 1 \ge 2$ gives $Q_b(t - 1) \ge q_1 q_2 \ge 6$).
+\end{itemize}
+Hence, for every prime $p \mid h$, we have $p \mid n$ and
 \[
-  \frac{R_m^+}{R_m} = \frac{q_{m+1}}{Q_b(t)} > \frac{\tfrac{1}{2} Q_b(t+1)}{Q_b(t)} = \frac{1}{2} q_{t+1} =: \lambda_t.
+  v_p(h^h) = h v_p(h) \le 2h < 3h \le n \le n v_p(n) = v_p(n^n).
 \]
-Note that $m \ge 2$ implies $R_m \ge 2 \cdot 6 = 12$ and $q_{t+1} \ge 3$ implies $\lambda_t \ge 3/2$. By part (b), $\sum_{r \le R_m} r^{-r} = P_m / D_m$ in lowest terms with $D_m = R_m^{R_m} \ge 12^{12} > 1$. Since subsequent records are strictly increasing integers $\ge R_m^+ + j$ ($j \ge 1$),
+Consequently, $\operatorname{lcm}\{h^h : h \in \tau_2^{(b)},\, h \le n\} = n^n =: D$, and writing $\sum_{h \le n} h^{-h} = P / D$ with $P = \sum_{h \le n} D / h^h$, every term with $h < n$ is divisible by $\rad(n)$ while $h = n$ contributes $1$, giving $P \equiv 1 \pmod{\rad(n)}$ and $\gcd(P, D) = 1$.
+
+Note that $n \ge Q_b(3) Q_b(2) \ge 30 \cdot 6 = 180$ (so $D = n^n \ge 180^{180} > 2$), $q_t \ge q_3 \ge 5 > 1$, and $n' = q_t n > n \ge 180$. Because subsequent records are strictly increasing integers $\ge n' + j$ ($j \ge 0$), the strictly positive tail satisfies
+\begin{align*}
+  0 < S_{\tau_2^{(b)}} - \frac{P}{D}
+  &\le \sum_{j=0}^\infty (n' + j)^{-(n' + j)}
+  < (n')^{-n'} \sum_{j=0}^\infty (n')^{-j} \\
+  &= \frac{n'}{n' - 1} (n')^{-n'}
+  < 2 (n')^{-n'}
+  = 2 (q_t n)^{-q_t n}
+  < 2 D^{-q_t}.
+\end{align*}
+In particular, strict positivity rules out $S_{\tau_2^{(b)}} = P / D$. For any fixed rational $a / d \in \Q$ ($a \in \Z$, $d \in \N$), if $S_{\tau_2^{(b)}} = a / d$ then $a / d \ne P / D$ and hence $|a / d - P / D| \ge 1 / (dD)$; yet choosing $m$ large enough that $t \ge 3$ and $D^{q_t - 1} > 2d$ gives
 \[
-  0 < S_{\tau_2^{(b)}} - \frac{P_m}{D_m}
-  \le \sum_{j=0}^\infty (R_m^+ + j)^{-(R_m^+ + j)}
-  < (R_m^+)^{-R_m^+} \sum_{j=0}^\infty (R_m^+)^{-j}
-  < 2 (R_m^+)^{-R_m^+}.
+  \frac{1}{dD} \le \left|\frac{a}{d} - \frac{P}{D}\right| = S_{\tau_2^{(b)}} - \frac{P}{D} < 2 D^{-q_t} < \frac{1}{dD},
 \]
-Because $R_m^+ > \lambda_t R_m$ and $\lambda_t^{\lambda_t R_m} \ge (3/2)^{18} > 2$, we obtain
-\[
-  (R_m^+)^{R_m^+} > (\lambda_t R_m)^{\lambda_t R_m} = \lambda_t^{\lambda_t R_m} D_m^{\lambda_t} > 2 D_m^{\lambda_t},
-\]
-and consequently
-\[
-  0 < S_{\tau_2^{(b)}} - \frac{P_m}{D_m} < D_m^{-\frac{1}{2} q_{t+1}}.
-\]
-Letting $t \to \infty$ sends $\frac{1}{2} q_{t+1} \to +\infty$ and $D_m \to +\infty$ (since $q_{m(t)+1} > \frac{1}{2} Q_b(t+1) \to \infty$), proving $\mu(S_{\tau_2^{(b)}}) = +\infty$. Every Liouville number is transcendental by Liouville's theorem~\cite[Theorem~191]{HW08}.
+a contradiction. Thus $S_{\tau_2^{(b)}} \notin \Q$. Moreover, for any real $\omega > 0$, choosing $m$ large enough that $t \ge 3$ and $q_t > \omega + 1$ yields $2 D^{-q_t} < D^{-\omega}$ (as $D^{q_t - \omega} > D > 2$). Since $n = Q_b(m) Q_b(t_{\max}(m) - 1)$ strictly increases with $m$, this furnishes infinitely many distinct reduced rationals $P / D$ satisfying $0 < |S_{\tau_2^{(b)}} - P / D| < D^{-\omega}$, proving $\mu(S_{\tau_2^{(b)}}) = +\infty$. Every Liouville number is transcendental by Liouville's theorem~\cite[Theorem~191]{HW08}.
 \end{proof}
 
-\begin{remark}[Shorter Proof of Liouville Transcendence via Penultimate Block Records]\label{rem:penultimate-liouville}
-If only transcendence (and not the exact block-boundary resynchronization jumps of Theorem~\ref{thm:tau2-liouville}(b)) is needed, Bertrand's postulate can be bypassed completely. For any fixed $b \ge 1$, since $q_{m+1} \to \infty$, every fixed $j \ge 1$ eventually satisfies $m \ge j$ and $Q_b(j) < q_{m+1}$, so $t := t_{\max}(m) \to \infty$. Whenever $t \ge 3$, consider the \emph{penultimate} record $n := N_b(m, t - 1) = Q_b(m) Q_b(t - 1)$ of block $m$, whose immediate successor in $\tau_2^{(b)}$ is $n' := N_b(m, t) = q_t n$. Every earlier record $h \in \tau_2^{(b)}$ with $h < n$ is cubefree with $\supp(h) \subseteq \supp(n)$, and satisfies $h \le n / 3$: records in block $m$ satisfy $h \le n / q_{t-1} \le n / 3$ (as $t - 1 \ge 2$ implies $q_{t-1} \ge q_2 \ge 3$), while records from earlier blocks satisfy $h < Q_b(m) \le n / (q_1 q_2) \le n / 6$ (since $t - 1 \ge 2$ implies $Q_b(t - 1) \ge q_1 q_2 \ge 6$). Hence for every prime $p \mid n$,
+\begin{remark}[Alternative Proof via Block-End Resynchronization and Bertrand's Postulate]\label{rem:bertrand-liouville}
+Coupling the Block-End Resynchronization Lemma (Theorem~\ref{thm:tau2-liouville}(b)) with Bertrand's postulate~\cite[Theorem~418]{HW08} shows that the \emph{block-end} denominators $D_m = R_m^{R_m}$ themselves furnish a second Liouville subsequence. Let $t \ge 1$ be large enough that $X := Q_b(t + 1) \ge 2 \max(b, 2)$, and put $k := \lfloor X / 2 \rfloor \ge \max(b, 2) \ge 2$. By Bertrand's postulate, there exists a prime $p$ with $k < p < 2k \le X$; whether $X$ is even or odd, $p > X / 2 \ge b$, so $\gcd(p, b) = 1$. Let $q_{m+1}$ (with $m = m(t)$) be the largest prime strictly below $X$. Then $q_{m+1} \ge p > X / 2 \ge b$, so $q_{m+1}$ appears in $(q_j)_{j \ge 1}$. Since $t \ge 1$ gives $q_{t+1} \ge q_2 \ge 3$ and $Q_b(t) \ge q_1 \ge 2$, we obtain $q_{t+1} \le X / 2 < q_{m+1}$ (so $t \le m - 1$) and $Q_b(t) = X / q_{t+1} \le X / 3 < X / 2 < q_{m+1} < X = Q_b(t + 1)$ (so $t_{\max}(m) = t$). Moreover, $Q_b(m) \ge Q_b(t + 1) = X > q_{m+1}$ forces $t_{\min}(m + 1) = 0$. By Theorem~\ref{thm:tau2-class}(b), the immediate successor of $R_m = Q_b(t) Q_b(m)$ is $R_m^+ := N_b(m + 1, 0) = q_{m+1} Q_b(m)$, with ratio
 \[
-  v_p(h^h) \le 2h < n \le v_p(n^n).
+  \frac{R_m^+}{R_m} = \frac{q_{m+1}}{Q_b(t)} > \frac{\tfrac{1}{2} Q_b(t + 1)}{Q_b(t)} = \frac{1}{2} q_{t+1} =: \lambda_t \ge \frac{3}{2}.
 \]
-Thus $\sum_{h \le n} h^{-h} = P / D$ in lowest terms has reduced denominator $D = n^n$ and numerator $P \equiv 1 \pmod{\rad(n)}$, while the strictly positive tail satisfies
+Since $m \ge 2$ implies $R_m \ge 12$, Theorem~\ref{thm:tau2-liouville}(b) gives $D_m = R_m^{R_m} \ge 12^{12}$ and $(R_m^+)^{R_m^+} > \lambda_t^{\lambda_t R_m} D_m^{\lambda_t} \ge (3/2)^{18} D_m^{\lambda_t} > 2 D_m^{\lambda_t}$, whence
 \[
-  0 < S_{\tau_2^{(b)}} - \frac{P}{D} < 2 (n')^{-n'} = 2 (q_t n)^{-q_t n} \le 2 D^{-q_t}.
+  0 < S_{\tau_2^{(b)}} - \frac{P_m}{D_m} < 2 (R_m^+)^{-R_m^+} < D_m^{-\frac{1}{2} q_{t+1}}.
 \]
-Positivity rules out equality with any truncation $P/D$, and any fixed rational $u/d \ne P/D$ satisfies $|u/d - P/D| \ge 1/(dD) > 2 D^{-q_t}$ for sufficiently large $q_t$. As $q_t \to \infty$, this proves both irrationality and $\mu(S_{\tau_2^{(b)}}) = +\infty$ directly from Theorem~\ref{thm:tau2-class} (reusing the valuation-dominance mechanism of~\cite{LP26u}). Unlike Theorem~\ref{thm:tau2-liouville}(b), this shorter proof does not locate the resynchronization jumps across block boundaries, nor does it extend automatically to $\tau_3^{(b)}$ without an analogous control of valuations, prime supports, and record gaps.
+Letting $t \to \infty$ sends $\frac{1}{2} q_{t+1} \to +\infty$ and $D_m \to +\infty$, independently confirming $\mu(S_{\tau_2^{(b)}}) = +\infty$. Note that neither proof extends automatically to $\tau_3^{(b)}$ without an analogous control of valuations, prime supports, and record gaps.
 \end{remark}
 
 Table~\ref{tab:tau2-summary} records the exact verification of Theorems~\ref{thm:tau2-class} and~\ref{thm:tau2-liouville}(b) up to $10^8$ across ten bases, and also notes the biquadratic-free structure verified for $\tau_3^{(b)}$ up to $10^7$.
@@ -618,8 +620,9 @@ Let $b \ge 2$ be an integer, and let $n = pq$ be a semiprime with distinct prime
 \]
 In particular, whenever $b^p < pq$, one has $b^{pq} \bmod (pq) = b^p$ and hence
 \[
-  N_b(pq) = \frac{b^p}{pq} \longrightarrow 0 \qquad (q \to \infty).
+  N_b(pq) = \frac{b^p}{pq} \longrightarrow 0^+ \qquad (q \to \infty \text{ for fixed } b \text{ and } p),
 \]
+remaining strictly positive for all such $q$.
 Specifically, for $p = 3$ and every prime $q \ge 5$, one has $2 \mid (q - 1)$, giving $N_2(3q) = \frac{8}{3q}$ for all $q \ge 5$ and $N_{10}(3q) = \frac{1000}{3q}$ for all $q > 333$.
 \end{proposition}
 
@@ -670,8 +673,8 @@ To guard against false discoveries and prime-tautology artifacts (note that coun
 \toprule
 Control hypothesis & Observed $k/n$ & Raw $p$ & $q_{\mathrm{BH}}$ & Reject & Note \\
 \midrule
-Classical semiprimes (comp.\ PSP$_2$) & $9 / 2{,}000$   & $0.24480$ & $0.42841$ & No & null vs.\ baseline \\
-$\Z[1/10]$-semiprimes (comp.\ PSP$_2$) & $12 / 1{,}991$ & $0.04327$ & $0.23042$ & No & null after FDR \\
+Classical semiprimes (comp.\ PSP$_2$) & $9 / 2{,}000$   & $0.24480$ & $0.42841$ & No & not rejected \\
+$\Z[1/10]$-semiprimes (comp.\ PSP$_2$) & $12 / 1{,}991$ & $0.04327$ & $0.23042$ & No & not rejected ($q = 0.01$) \\
 $D_{\mathrm{Cantor}}(2310)$ (comp.\ PSP$_2$) & $1 / 20$ & $0.06584$ & $0.23042$ & No & witness $2047 = 23 \cdot 89$ \\
 $D_{\mathrm{Cantor}}(30030)$ (comp.\ PSP$_2$) & $0 / 236$ & $1.00000$ & $1.00000$ & No & zero composite PSP$_2$ \\
 $\Delta_{10}^N$ ($\mathrm{GK}_1 \ne \log_2(4/3)$) & $1{,}224 / 2{,}944$ & $0.95056$ & $1.00000$ & No & near ref.\ $\mathrm{GK}_1$ \\
@@ -685,7 +688,7 @@ As an additional anti-mirage safeguard for concatenation constants, \path{verify
 
 \section{Reproducibility, Open Problems, and Concluding Remarks}
 
-Every theorem, table entry, Shallit mirror, exact deficit, prime-valuation break, Engel chain, Oppenheim primorial identity, HCN congruence, CRT stratification, Fermat diagonal zero-count, lossless \texttt{.ceexp v3} Merkle round-trip, and Benjamini--Hochberg FDR control reported in this paper is independently checked and asserted by the self-contained script \path{verify_paper25.py} using \texttt{ceexp v4.1.0}, producing bit-identical masked output across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
+Every finite table entry, computational check, Shallit mirror, exact deficit, prime-valuation break, Engel chain, Oppenheim primorial identity, HCN congruence, CRT stratification, Fermat diagonal zero-count, lossless \texttt{.ceexp v3} Merkle round-trip, and Benjamini--Hochberg FDR control reported in this paper is independently checked and asserted by the self-contained script \path{verify_paper25.py} using \texttt{ceexp v4.1.0}, producing bit-identical masked output across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
 
 Three natural open problems emerge from the results proved here:
 \begin{enumerate}
@@ -752,12 +755,12 @@ Zenodo, 2026. \doi{10.5281/zenodo.25402140}
 \bibitem{LP26s}
 N.~Le\'on Parra,
 \emph{Reciprocal Semiprime Zeros of the M\"obius--Teichm\"uller Anti-Sequence $g_b(pq) = 0$, Triple Modular Obstructions, and Mersenne-Factorization Parametrization},
-Zenodo, 2026. \doi{10.5281/zenodo.25399925}
+Zenodo, 2026. \doi{10.5281/zenodo.25389840} (Concept DOI).
 
 \bibitem{LP26u}
 N.~Le\'on Parra,
 \emph{Diophantine Rigidity of Super-Exponential Power-Tower Sums, Exact Determinant-$b$ M\"obius Scaling in Padded Continued Fractions, and Zero-Run Amplification on Metallic Numbers},
-Zenodo, 2026. \doi{10.5281/zenodo.25402145}
+Zenodo, 2026. \doi{10.5281/zenodo.25389923} (Concept DOI).
 
 \bibitem{NR97}
 J.-L.~Nicolas and G.~Robin,

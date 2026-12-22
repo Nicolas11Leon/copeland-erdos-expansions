@@ -371,7 +371,46 @@ def k_plus(a: int, c: int, e1: int, e2: int, k0: int) -> int:
     return max(k0 + (a + e1 - 1) // e1, (c + e2 - 1) // e2)
 
 
-def exact_death_level(b: int, m0: int, k0: int, max_k: int = 350) -> int:
+def _build_pow_table(base: int, max_exp: int) -> list[int]:
+    pows = [1] * (max_exp + 1)
+    for i in range(1, max_exp + 1):
+        pows[i] = pows[i - 1] * base
+    return pows
+
+
+def _has_interior_witness_with_tables(
+    b: int,
+    m0: int,
+    k0: int,
+    k: int,
+    e1: int,
+    e2: int,
+    v1_0: int,
+    v2_0: int,
+    base_divs: list[int],
+    pow1: list[int],
+    pow2: list[int],
+) -> bool:
+    """Exact integer test: True iff m0 * b^(2k - k0) has a divisor strictly in (b^k, m0 * b^(k - k0))."""
+    lo = b**k
+    hi = m0 * (b ** (k - k0))
+    max_a1 = v1_0 + (2 * k - k0) * e1
+    max_a2 = v2_0 + (2 * k - k0) * e2
+    hi_a1 = max_a1 + 1
+    for d in base_divs:
+        for a2 in range(max_a2 + 1):
+            prefix = d * pow2[a2]
+            if prefix >= hi:
+                break
+            idx = bisect.bisect_right(pow1, lo // prefix, 0, hi_a1)
+            if idx < hi_a1 and prefix * pow1[idx] < hi:
+                return True
+    return False
+
+
+def has_interior_witness_exact(b: int, m0: int, k0: int, k: int) -> bool:
+    """Pure exact-integer test for whether x = m0 / b^k0 has an interior divisor at level k."""
+    assert k >= k0
     pf_b = factor_dict(b)
     ps = sorted(pf_b.keys())
     assert len(ps) == 2
@@ -379,27 +418,32 @@ def exact_death_level(b: int, m0: int, k0: int, max_k: int = 350) -> int:
     e1, e2 = pf_b[p1], pf_b[p2]
     pf_m0 = factor_dict(m0)
     rem_pf = {p: e for p, e in pf_m0.items() if p not in (p1, p2)}
-    base_divs = divisors_from_pf(rem_pf)
+    base_divs = sorted(divisors_from_pf(rem_pf))
     v1_0 = pf_m0.get(p1, 0)
     v2_0 = pf_m0.get(p2, 0)
-    x_num = m0
-    x_den = b**k0
-    log_p1_p2 = math.log(p2) / math.log(p1)
+    pow1 = _build_pow_table(p1, v1_0 + (2 * k - k0) * e1)
+    pow2 = _build_pow_table(p2, v2_0 + (2 * k - k0) * e2)
+    return _has_interior_witness_with_tables(b, m0, k0, k, e1, e2, v1_0, v2_0, base_divs, pow1, pow2)
+
+
+def exact_death_level(b: int, m0: int, k0: int, max_k: int = 350) -> int:
+    """Exact integer search (zero floating point) for k_death(b, m0 / b^k0)."""
+    pf_b = factor_dict(b)
+    ps = sorted(pf_b.keys())
+    assert len(ps) == 2
+    p1, p2 = ps
+    e1, e2 = pf_b[p1], pf_b[p2]
+    pf_m0 = factor_dict(m0)
+    rem_pf = {p: e for p, e in pf_m0.items() if p not in (p1, p2)}
+    base_divs = sorted(divisors_from_pf(rem_pf))
+    v1_0 = pf_m0.get(p1, 0)
+    v2_0 = pf_m0.get(p2, 0)
+    pow1 = _build_pow_table(p1, v1_0 + (2 * max_k - k0) * e1)
+    pow2 = _build_pow_table(p2, v2_0 + (2 * max_k - k0) * e2)
 
     for k in range(k0, max_k + 1):
-        max_a1 = v1_0 + (2 * k - k0) * e1
-        max_a2 = v2_0 + (2 * k - k0) * e2
-        for d in base_divs:
-            for a2 in range(max_a2 + 1):
-                u2 = a2 - k * e2
-                est = -(math.log(d) / math.log(p1) + u2 * log_p1_p2)
-                u1_lo = max(-k * e1, math.floor(est) - 1)
-                u1_hi = min(max_a1 - k * e1, math.ceil(est + math.log(x_num / x_den) / math.log(p1)) + 1)
-                for u1 in range(u1_lo, u1_hi + 1):
-                    num = d * (p1**u1 if u1 >= 0 else 1) * (p2**u2 if u2 >= 0 else 1)
-                    den = (p1 ** (-u1) if u1 < 0 else 1) * (p2 ** (-u2) if u2 < 0 else 1)
-                    if num > den and num * x_den < x_num * den:
-                        return k
+        if _has_interior_witness_with_tables(b, m0, k0, k, e1, e2, v1_0, v2_0, base_divs, pow1, pow2):
+            return k
     raise AssertionError(f"Did not die up to k={max_k} for b={b}, x={m0}/{b}^{k0}")
 
 
@@ -502,7 +546,62 @@ def main() -> None:
         pf_b = factor_dict(b)
         m_star = p2 ** (k * pf_b[p2] + 1)
         assert in_mk_exact(m_star, b, k, bound, divisors_of_bk(b, k), pf_b, {p2: k * pf_b[p2] + 1})
-    print("  [OK] Theorem 2.1, closed-form W(B) (2..2500), & Table 1 (18 scans through 300,000) verified")
+
+    # Exhaustive verification of Proposition 2.2 (Exact Boundary Attainment of W(B)) for 2 <= B <= 20,000
+    wall_case_counts = [0, 0, 0]  # [j == 1, j == s >= 2, 1 < j < s]
+    named_wall_expected = {
+        70: (Fraction(5, 2), 2, 3, 175, False),
+        102: (Fraction(17, 6), 3, 3, 289, True),
+        114: (Fraction(19, 6), 3, 3, 361, True),
+        130: (Fraction(5, 2), 2, 3, 325, False),
+        154: (Fraction(7, 2), 2, 3, 539, False),
+        170: (Fraction(5, 2), 2, 3, 425, False),
+    }
+    for big_b in range(2, 20_001):
+        pf_big = factor_with_spf(big_b, spf)
+        ps_big = sorted(pf_big)
+        h_prefix = 1
+        ratios: list[tuple[Fraction, int, int, int]] = []
+        for idx0, p_i in enumerate(ps_big):
+            assert math.gcd(p_i, h_prefix) == 1
+            ratios.append((Fraction(p_i, h_prefix), idx0 + 1, p_i, h_prefix))
+            h_prefix *= p_i ** pf_big[p_i]
+        assert len({r[0] for r in ratios}) == len(ratios), f"Non-unique wall ratio at B={big_b}"
+        w_val, j_max, p_j, h_j = max(ratios, key=lambda item: item[0])
+        assert w_val == wall_closed_form(pf_big)
+        assert (big_b * p_j) % h_j == 0
+        m_cand = (big_b * p_j) // h_j
+        s_len = len(ps_big)
+        if j_max == 1:
+            wall_case_counts[0] += 1
+            assert m_cand == big_b * ps_big[0] and m_cand % big_b == 0
+            attained = False
+        elif j_max == s_len and s_len >= 2:
+            wall_case_counts[1] += 1
+            assert m_cand == ps_big[-1] ** (pf_big[ps_big[-1]] + 1)
+            assert m_cand % big_b != 0 and math.gcd(m_cand, big_b) == ps_big[-1] ** pf_big[ps_big[-1]] > 1
+            pf_bm = dict(pf_big)
+            pf_bm[ps_big[-1]] += pf_big[ps_big[-1]] + 1
+            assert not any(v > big_b for v in divisors_from_pf(pf_bm, hi_limit=m_cand))
+            attained = True
+        else:
+            wall_case_counts[2] += 1
+            assert m_cand % big_b != 0
+            q_next = ps_big[j_max]  # 0-based index for p_{j+1}
+            t_prev = max(divisors_from_pf(pf_big, hi_limit=q_next))
+            assert math.gcd(q_next, t_prev) == 1
+            assert Fraction(1, 1) < Fraction(q_next, t_prev) < w_val
+            assert (big_b * q_next) % t_prev == 0
+            a_wit = (big_b * q_next) // t_prev
+            assert (big_b * m_cand) % a_wit == 0 and big_b < a_wit < m_cand
+            attained = False
+        if big_b in named_wall_expected:
+            assert (w_val, j_max, s_len, m_cand, attained) == named_wall_expected[big_b]
+    assert sum(wall_case_counts) == 19_999 and all(c > 0 for c in wall_case_counts)
+    print(
+        f"  [OK] Theorem 2.1, closed-form W(B) (2..2500), Prop. 2.2 (2..20000: "
+        f"cases={wall_case_counts}), & Table 1 (18 scans through 300,000) verified"
+    )
 
     # 3. Theorem 3.1 (including (p,K)=(2,2) sentinel regression) & Table 2
     comps_2_2 = [
@@ -703,8 +802,14 @@ def main() -> None:
         (15, 226, 2, 27),
         (15, 227, 2, 65),
     ]
-    for b, m0, k0, exp_k in table5_checks:
+    all_13_named = table5_checks + [(6, 11, 1, 2)]
+    for b, m0, k0, exp_k in all_13_named:
         assert exact_death_level(b, m0, k0, max_k=exp_k + 5) == exp_k
+        for earlier_k in range(k0, exp_k):
+            assert not has_interior_witness_exact(b, m0, k0, earlier_k), (
+                f"Earlier witness found at k={earlier_k} for b={b}, x={m0}/{b}^{k0}"
+            )
+        assert has_interior_witness_exact(b, m0, k0, exp_k)
     # Exact k_- / k_+ agreement on all six prime-numerator entries, plus v_2(38)=1 note
     assert k_minus(3, 2, 1, 1, 1) == 3
     assert k_minus(19, 12, 1, 1, 2) == 19
@@ -722,11 +827,13 @@ def main() -> None:
     assert hist == {2: 43, 3: 35, 4: 1, 5: 1, 6: 2, 7: 3, 8: 5, 9: 8, 18: 1, 65: 1}
     print("  [OK] Theorem 6.1 ((6,11/6) regression, k_pm formulas, CFs) & Table 5 verified")
 
-    # 7. Theorem 7.1: independent direct-enumeration s=2 check & C(1/m) = -mu(m)/m sanity
-    assert mobius(4) == 0
-    for m_pole in range(1, 13):
-        c_val = Fraction(-mobius(m_pole), m_pole)
-        assert (c_val != 0) == (mobius(m_pole) != 0)
+    # 7. Theorem 7.1: independent direct-enumeration s=2 check (exact index-set equality) & C(1/m) reference
+    expected_c_1_over_m = [
+        Fraction(-1, 1), Fraction(1, 2), Fraction(1, 3), Fraction(0, 1),
+        Fraction(1, 5), Fraction(-1, 6), Fraction(1, 7), Fraction(0, 1),
+        Fraction(0, 1), Fraction(-1, 10), Fraction(1, 11), Fraction(0, 1),
+    ]
+    assert [Fraction(-mobius(m), m) for m in range(1, 13)] == expected_c_1_over_m
     limit_s2 = 20_000
     m2_direct = [
         m for m in range(101, limit_s2 + 1)
@@ -741,17 +848,20 @@ def main() -> None:
     ]
     lhs_s2 = math.fsum(10_000.0 / (m * m) for m in m2_direct)
     ps_20k = primes_up_to(limit_s2)
+    ps_gt_100 = [p for p in ps_20k if p > 100]
     comps_m2_brute = [
         m for m in range(101, 201)
         if m % 10 != 0 and (not is_prime(m)) and all((m * 100) % a != 0 for a in range(101, m))
     ]
     assert len(comps_m2_brute) == 34
+    assert set(ps_gt_100).isdisjoint(comps_m2_brute)
+    assert m2_direct == sorted(ps_gt_100 + comps_m2_brute), "Index-set mismatch at s=2"
     rhs_s2 = (
         10_000.0 * (math.fsum(1.0 / (p * p) for p in ps_20k) - math.fsum(1.0 / (p * p) for p in ps_20k if p <= 100))
         + math.fsum(10_000.0 / (m * m) for m in comps_m2_brute)
     )
     assert abs(lhs_s2 - rhs_s2) < 1e-12, f"Independent s=2 mismatch: {lhs_s2} vs {rhs_s2}"
-    print("  [OK] Theorem 7.1 (independent direct-enumeration s=2 identity & C(1/m) check) verified")
+    print("  [OK] Theorem 7.1 (independent direct-enumeration s=2 index-set + sum & C(1/m) ref) verified")
 
     # 8. Section 8.1 [emp]: 31-zero Hann-windowed spectrometer (Table 6) & deterministic bounds
     midpoints = [(a + b) / 2.0 for a, b in zip(RIEMANN_ZEROS_31, RIEMANN_ZEROS_31[1:])]
