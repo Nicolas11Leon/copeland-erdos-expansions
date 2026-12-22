@@ -21,9 +21,10 @@ from .certificate import (
     ExpansionCertificate,
     _ALGORITHM_ALIASES,
     _BUILTIN_ALGORITHMS,
+    _rational_interval_terms,
     certify_rational_interval,
 )
-from .expansions import _validate_max_terms
+from .expansions import _NestedCFTerms, _validate_max_terms
 
 _SUPPORTED_ALGORITHMS = frozenset(_BUILTIN_ALGORITHMS)
 
@@ -898,6 +899,148 @@ def _native_bisect(
     return _fraction(*lo_pair), _fraction(*hi_pair), int(steps)
 
 
+def _iroot_from_above(radicand: int, n: int, upper: int) -> int:
+    """``floor(radicand ** (1/n))`` for ``radicand >= 0`` and ``n >= 2``, given ``upper >= 1``
+    at or above it.
+
+    Integer Newton steps from above never fall below the root and decrease until they reach
+    it, so a close ``upper`` (the previous bracket of a bisection) takes one or two steps.
+    """
+    if radicand == 0:
+        return 0
+    x, n1 = upper, n - 1
+    while True:
+        y = (n1 * x + radicand // x**n1) // n
+        if y >= x:
+            return x
+        x = y
+
+
+def _cell_fraction(num: int, odd: int, twos: int) -> Fraction:
+    """``num / (odd * 2^twos)`` in lowest terms, for an odd ``odd >= 1`` (#431).
+
+    The gcd with the denominator is a power of two times ``gcd(num, odd)``: a division by the
+    short odd part of the denominator instead of a gcd of two long integers.
+    """
+    if num == 0:
+        return Fraction(0)
+    t = min((num & -num).bit_length() - 1, twos)
+    num >>= t
+    g = math.gcd(num, odd)
+    if g != 1:
+        num //= g
+        odd //= g
+    return _fraction(num, odd << (twos - t))
+
+
+def _binomial_root(coeffs: tuple[int, ...]) -> tuple[int, int, int] | None:
+    """``(n, num, den)`` when ``coeffs`` is ``c_0 + c_n x^n`` with ``n >= 2``, real roots, and
+    no rational root: every real root ``x`` then has ``|x|^n = num / den`` in lowest terms.
+    None for every other polynomial, which keeps the bisection by signs (#431).
+    """
+    n = len(coeffs) - 1
+    if n < 2 or not coeffs[0] or any(coeffs[1:-1]):
+        return None
+    c0, cn = coeffs[0], coeffs[-1]
+    if n % 2 == 0 and (c0 > 0) == (cn > 0):
+        return None  # c_0 + c_n x^n keeps the sign of c_0: no real root.
+    g = math.gcd(c0, cn)
+    num, den = abs(c0) // g, abs(cn) // g
+    # A root p/q in lowest terms has p^n = num and q^n = den (rational root theorem).
+    if all(
+        _iroot_from_above(v, n, 1 << -(-v.bit_length() // n)) ** n == v for v in (num, den)
+    ):
+        return None
+    return n, num, den
+
+
+def _closed_form_steps(
+    width: int, den: int, width_target: Fraction | None, max_steps: int | None
+) -> int | None:
+    """The steps ``_bisect_loop`` takes from an interval of width ``width / den`` that never
+    meets a root: the least ``k`` with ``width / den / 2^k <= width_target``, capped by
+    ``max_steps``. None when neither rule stops it.
+    """
+    by_width: int | None = None
+    if width_target is not None and width_target > 0:
+        x = width * width_target.denominator
+        y = width_target.numerator * den
+        k = max(0, x.bit_length() - y.bit_length())
+        while (y << k) < x:
+            k += 1
+        while k > 0 and (y << (k - 1)) >= x:
+            k -= 1
+        by_width = k
+    if max_steps is None:
+        return by_width
+    cap = max(max_steps, 0)
+    return cap if by_width is None else min(by_width, cap)
+
+
+def _binomial_bisect(
+    p_sf: IntPolynomial,
+    lo_f: Fraction,
+    hi_f: Fraction,
+    width_target: Fraction | None,
+    max_steps: int | None,
+) -> tuple[Fraction, Fraction, int] | None:
+    """``_bisect_loop`` in closed form for the binomials of ``_binomial_root`` (#431).
+
+    Over a common denominator ``den``, the loop keeps after ``s`` steps the cell
+    ``[(A + j w) / C, (A + (j + 1) w) / C]`` that holds the root ``x``, with ``C = den * 2^s``,
+    ``A = lo * C`` and ``w = (hi - lo) * den``: no midpoint and no simplest rational of a cell
+    is a root, since ``x`` is irrational. So ``j = floor((x C - A) / w) = (floor(x C) - A) // w``,
+    and ``floor(|x| C)`` is the integer n-th root of ``floor(num C^n / den)``. The signs at both
+    ends of the cell are then checked, which proves it is the cell the loop keeps; None hands
+    any other case back to the loop.
+    """
+    if max_steps is not None and type(max_steps) is not int:
+        return None
+    root = _binomial_root(p_sf.coeffs)
+    if root is None:
+        return None
+    n, num, den_x = root
+    coeffs = p_sf.coeffs
+    s_lo = _sign_at_ratio(coeffs, lo_f.numerator, lo_f.denominator)
+    s_hi = _sign_at_ratio(coeffs, hi_f.numerator, hi_f.denominator)
+    if s_lo * s_hi >= 0:
+        return None
+    den = math.lcm(lo_f.denominator, hi_f.denominator)
+    lo_v = lo_f.numerator * (den // lo_f.denominator)
+    hi_v = hi_f.numerator * (den // hi_f.denominator)
+    width = hi_v - lo_v
+    steps = _closed_form_steps(width, den, width_target, max_steps)
+    if steps is None:
+        return None
+    if steps == 0:
+        return lo_f, hi_f, 0
+    scale = den << steps
+    lo_s = lo_v << steps
+    # The only root in (lo, hi) is positive when lo >= 0, or when 0 lies inside and p(0) = c_0
+    # has the sign of p(lo).
+    positive = lo_f >= 0 or (hi_f > 0 and _sign_int(coeffs[0]) == s_lo)
+    gmpy2_mod = _backend.gmpy2
+    if gmpy2_mod is not None:
+        radicand = gmpy2_mod.mpz(num) * gmpy2_mod.mpz(scale) ** n // den_x
+        r = int(gmpy2_mod.iroot(radicand, n)[0])
+    else:
+        r = _iroot_from_above(num * scale**n // den_x, n, (hi_v if positive else -lo_v) << steps)
+    floor_x = r if positive else -r - 1
+    j = (floor_x - lo_s) // width
+    if j < 0 or j >> steps:
+        return None
+    cell_lo = lo_s + j * width
+    cell_hi = cell_lo + width
+    if (
+        _sign_at_ratio(coeffs, cell_lo, scale) != s_lo
+        or _sign_at_ratio(coeffs, cell_hi, scale) != s_hi
+    ):
+        return None
+    twos = (den & -den).bit_length() - 1
+    odd = den >> twos
+    return _cell_fraction(cell_lo, odd, twos + steps), _cell_fraction(cell_hi, odd, twos + steps), steps
+
+
 def _bisect_loop(
     p_sf: IntPolynomial,
     lo_f: Fraction,
@@ -913,6 +1056,9 @@ def _bisect_loop(
     native = _native_bisect(p_sf, lo_f, hi_f, width_target, max_steps, check_simplest)
     if native is not None:
         return native
+    closed = _binomial_bisect(p_sf, lo_f, hi_f, width_target, max_steps)
+    if closed is not None:
+        return closed
 
     if check_simplest:
         cand = _simplest_rational_between(lo_f, hi_f)
@@ -1195,27 +1341,40 @@ def certify_algebraic(
         )
         total_steps += step_inc
 
+    def _eff_max(cur_lo: Fraction, cur_hi: Fraction) -> int | None:
+        if cur_lo == cur_hi and algo == "luroth" and max_terms_v is None and needed_terms is not None:
+            return needed_terms
+        return max_terms_v
+
     def _certify_bounds(cur_lo: Fraction, cur_hi: Fraction) -> ExpansionCertificate:
-        eff_max = max_terms_v
-        if cur_lo == cur_hi and algo == "luroth" and eff_max is None and needed_terms is not None:
-            eff_max = needed_terms
         return certify_rational_interval(
             algo,
             cur_lo,
             cur_hi,
-            max_terms=eff_max,
+            max_terms=_eff_max(cur_lo, cur_hi),
             guard=guard,
         )
 
     cert = _certify_bounds(lo_f, hi_f)
-    if needed_terms is not None:
-        while lo_f < hi_f and len(cert.terms) < needed_terms:
+    if needed_terms is not None and lo_f < hi_f and len(cert.terms) < needed_terms:
+        # The loop needs only the number of terms of each cell: it counts them without the
+        # certificate and certifies the last cell (#431). Without the kernels, the continued
+        # fraction of each cell resumes from the terms of the cell before (_NestedCFTerms).
+        counter = (
+            _NestedCFTerms(max_terms_v)
+            if algo == "continued_fraction"
+            and (guard is None or guard == 40)
+            and _backend.native() is None
+            else None
+        )
+        n_terms = len(cert.terms)
+        while lo_f < hi_f and n_terms < needed_terms:
             if total_steps >= max_steps_v:
                 raise ValueError(
                     f"reached max_bisection_steps={max_bisection_steps} with only "
-                    f"{len(cert.terms)} certified terms (requested {needed_terms})"
+                    f"{n_terms} certified terms (requested {needed_terms})"
                 )
-            gap = needed_terms - len(cert.terms)
+            gap = needed_terms - n_terms
             batch = min(max(8, gap * 2), max_steps_v - total_steps)
             lo_f, hi_f, step_inc = _bisect_loop(
                 p_sf,
@@ -1225,7 +1384,21 @@ def certify_algebraic(
                 check_simplest=True,
             )
             total_steps += step_inc
-            cert = _certify_bounds(lo_f, hi_f)
+            if counter is not None:
+                den = math.lcm(lo_f.denominator, hi_f.denominator)
+                n_terms = counter.extend(
+                    lo_f.numerator * (den // lo_f.denominator),
+                    hi_f.numerator * (den // hi_f.denominator),
+                    den,
+                )
+            else:
+                n_terms = len(
+                    _rational_interval_terms(
+                        algo, lo_f, hi_f, max_terms=_eff_max(lo_f, hi_f), guard=guard
+                    )
+                )
+        cert = _certify_bounds(lo_f, hi_f)
+        assert len(cert.terms) == n_terms, (len(cert.terms), n_terms)
 
     return AlgebraicCertification(
         polynomial=p_in,
