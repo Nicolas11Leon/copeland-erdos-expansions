@@ -19,6 +19,9 @@ from ceexp import _backend, compute, primes_up_to
 from ceexp.generators.rings import decimal_level_irreducibles
 from ceexp.intervals import mobius_residue_antisequence
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # First 31 nontrivial Riemann zeta zero ordinates (15 decimal digits, mpmath dps=30).
 RIEMANN_ZEROS_31: tuple[float, ...] = (
     14.134725141734695, 21.022039638771556, 25.010857580145689, 30.424876125859512,
@@ -87,6 +90,36 @@ def is_prime(n: int) -> bool:
         if n % d == 0:
             return False
         d += 2
+    return True
+
+
+def is_prime_det(n: int) -> bool:
+    """Deterministic Miller-Rabin exact for all integers n < 3.317e24."""
+    if n < 2:
+        return False
+    small = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
+    for p in small:
+        if n == p:
+            return True
+        if n % p == 0:
+            return False
+    d = n - 1
+    s = 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for a in small:
+        if a >= n:
+            continue
+        x = pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = (x * x) % n
+            if x == n - 1:
+                break
+        else:
+            return False
     return True
 
 
@@ -725,7 +758,74 @@ def main() -> None:
         assert Fraction(p, u) <= Fraction(3, 2)
     ps_2m = primes_up_to(2_000_000)
     assert sum(1 for p in ps_2m if 1_500_000 < p < 2_000_000) == 34778
-    print("  [OK] Theorem 4.2, Prop. 4.3 (b=10 false-candidate rejections + 46 certs), Cor. 4.4-4.5 verified")
+
+    # Theorem 4.6: exhaustive k=6 base-10 upper strip (7*10^6/5, 3*10^6/2) via direct divisor-multiple sieve
+    assert is_prime_det(49_999) and 3 * 49_999 == 149_997 and 157_921 != 149_997
+    b6 = 1_000_000
+    lo6, hi6 = (7 * b6) // 5, (3 * b6) // 2
+    assert lo6 == 1_400_000 and hi6 == 1_500_000
+    is_p_hi6 = bytearray(b"\x01") * (hi6 + 1)
+    is_p_hi6[0] = is_p_hi6[1] = 0
+    for i in range(2, math.isqrt(hi6) + 1):
+        if is_p_hi6[i]:
+            is_p_hi6[i * i : hi6 + 1 : i] = b"\x00" * ((hi6 - i * i) // i + 1)
+    killed6 = bytearray(hi6 - lo6)
+    for idx in range(len(s6_10) - 1):
+        u = s6_10[idx]
+        u_next = s6_10[idx + 1]
+        d_min = max(2, b6 // u + 1)
+        d_max = (hi6 - 1) // (u + 1)
+        for d in range(d_min, d_max + 1):
+            if d % 2 == 0 or d % 5 == 0:
+                continue
+            t_lo = max(u + 1, lo6 // d + 1)
+            t_hi = min(u_next - 1, (hi6 - 1) // d)
+            for t in range(t_lo, t_hi + 1):
+                if t % 2 == 0 or t % 5 == 0:
+                    continue
+                killed6[d * t - lo6] = 1
+    strip6_survivors: list[int] = []
+    strip6_discrepancies = 0
+    for m in range(lo6 + 1, hi6):
+        if m % 2 == 0 or m % 5 == 0 or is_p_hi6[m]:
+            continue
+        surv = killed6[m - lo6] == 0
+        is_3q = m % 3 == 0 and bool(is_p_hi6[m // 3])
+        if surv != is_3q:
+            strip6_discrepancies += 1
+        if surv:
+            strip6_survivors.append(m)
+    assert strip6_discrepancies == 0
+    assert len(strip6_survivors) == 2575
+    assert strip6_survivors[-1] == 1_499_937 == 3 * 499_979
+
+    # Check Dusart Proposition 6.8 threshold & inequality at k=7, plus 3*P_<(10^k/2) for k=6..15
+    x7 = Fraction(7 * 10**7, 15)
+    assert x7 > 396_738 and math.log(float(x7)) > 15.0
+    assert 1.0 + 1.0 / (25.0 * (math.log(float(x7)) ** 2)) < 15.0 / 14.0
+    expected_b10_mmax = [
+        (6, 1499937),
+        (7, 14999997),
+        (8, 149999973),
+        (9, 1499999979),
+        (10, 14999999811),
+        (11, 149999999901),
+        (12, 1499999999937),
+        (13, 14999999999811),
+        (14, 149999999999943),
+        (15, 1499999999999997),
+    ]
+    for k, exp_val in expected_b10_mmax:
+        assert exp_val % 3 == 0
+        q_val = exp_val // 3
+        half_bk = (10**k) // 2
+        assert q_val < half_bk and is_prime_det(q_val)
+        assert all(not is_prime_det(cand) for cand in range(q_val + 1, half_bk))
+        assert 15 * q_val > 7 * (10**k)
+    print(
+        "  [OK] Theorem 4.2, Prop. 4.3 (46 certs), Cor. 4.4-4.5, & Theorem 4.6 "
+        "(k=6 strip: 2575 survivors, 0 disc., k=6..15 exact) verified"
+    )
 
     # 5. Theorem 5.1 (all-arity nesting for omega(b)<=2) & Table 4
     checked_implications = 0
