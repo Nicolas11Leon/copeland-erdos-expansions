@@ -50,7 +50,7 @@ Sharp Upper Walls, Asymmetric $r$-Ary Shattering, and Prime-Zeta Transfer}
 \begin{abstract}
 Let $b \ge 2$ be an integer base, write $p_1 := p_{\min}(b)$ for its smallest prime factor, and grade the positive localized rationals $x \in \Z[1/b]_{>0} \setminus \{1\}$ by exact positional degree $k = \deg_b(x) \ge 0$ (so $m = x b^k \in \N$ with $b \nmid m$ whenever $k \ge 1$). Extending the sub-unit bounded-precision irreducibles $D_k^{(b)} \subset (0, 1)$ classified in~\cite{LP26v} across the multiplicative unit $x = 1$, we define the unified graded family $\mathcal{N}^{(b)} = \bigsqcup_{k \ge 0} \mathcal{N}_k^{(b)}$ by forbidding any level-$k$ factorization $x = y z$ with both factors strictly between $1$ and $x$. At degree $k = 0$ this recovers the rational primes $\mathcal{N}_0^{(b)} = \PP$; at degree $k \ge 1$ below $1$ it recovers $D_k^{(b)} \setminus b\Z$; and above $1$ it yields the super-unit mirror branch $M_k^{(b)} := \{m > b^k : b \nmid m,\; \nexists\, b^k < a, c < m \text{ with } a c = m b^k\}$ together with its coprime projection $M_k^{(b),\times}$. We establish seven unconditional structural theorems across all bases $b \ge 2$:
 (1)~pointwise $b$-smooth predecessor characterization of $M_k^{(b),\times}$ and unconditional survival of every prime $p > b^k$;
-(2)~a sharp universal upper composite wall $W_k(b) := \max_{u < v \text{ consec.\ in } S_k(b)} v/u$ requiring \emph{no} coprimality hypothesis, given in closed form without enumerating divisors by $W_k(b) = \max_{1 \le i \le s} p_i / \prod_{j < i} p_j^{k e_j}$, which locks onto $W_k(b) = p_1$ for every prime power ($k \ge 1$) and whenever $k v_{p_1}(b) \ge \lfloor \log_{p_1}(p_{\max}(b)) \rfloor$ (an exact equivalence for $\omega(b) = 2$, attained sharply by $m = p_2^{k v_{p_2}(b) + 1}$ below the onset);
+(2)~a sharp universal upper composite wall $W_k(b) := \max_{u < v \text{ consec.\ in } S_k(b)} v/u$ requiring \emph{no} coprimality hypothesis, given in closed form without enumerating divisors by $W_k(b) = \max_{1 \le i \le s} p_i / \prod_{j < i} p_j^{k e_j}$ (a classical divisor-ratio identity applied here to exact-degree graded irreducibles), which locks onto $W_k(b) = p_1$ for every prime power ($k \ge 1$) and whenever $k v_{p_1}(b) \ge \lfloor \log_{p_1}(p_{\max}(b)) \rfloor$ (an exact equivalence for $\omega(b) = 2$, and attained by a graded composite across all $\omega(b)$ if and only if the unique maximizing index is $j = s \ge 2$, at $m = p_s^{k e_s + 1}$);
 (3)~for prime powers $b = p^e$ ($\omega(b) = 1$, $K = e k \ge 3$), square-root upper prime-purity windows whose base-$2$ boundary characterizes Mersenne primes exactly ($2^{k+1} - 1 \in M_k^{(2),\times} \iff 2^{k+1} - 1$ is a Mersenne prime, and for odd $k = 2r - 1 \ge 3$, $M_{\max}(2, 2r - 1) = (2^r - 1)^2 \iff 2^r - 1$ is a Mersenne prime), dualizing the Fermat-prime frontiers of~\cite{LP26v};
 (4)~for composite bases ($\omega(b) \ge 2$), macroscopic phase transition to the dual rational invariant $\Theta^*(b) := \max_{p \nmid b} p / \prv_{S_\infty(b)}(p) \in (1, p_1)$, exact finite-$k$ locking $k_0^*(b)$ creating an infinite $100\%$ prime-purity ray $(\Theta^*(b) b^k, \infty)$ inside $M_k^{(b),\times}$ (with exact $k_0^*(10) = 6 = k_0(10)$ and $\Theta^*(10) = 3/2$ proved by hand), an unconditional certificate combining an exact finite prefix check over primes $p < L$ with a $p_1$-scaling-window bound on $[L, p_1 L]$ certifying both $(\theta^*(b), \Theta^*(b))$ across $23$ bases through $P_7\# = 510{,}510$ (exposing genuine mirror asymmetry $\theta^*(b)\Theta^*(b) \neq 1$), and elementary primorial mirror exhaustion $\Theta^*(P_m\#) < (p_m + 1)/(p_m - 1) \to 1^+$;
 (5)~for $r$-ary super-unit irreducibles $M_k^{(b, r)}$, unconditional all-arity nesting $M_k^{(b, r)} \subseteq M_k^{(b, r+1)}$ for all $\omega(b) \le 2$, $k \ge 1$, and $r \ge 2$, together with sharp but asymmetrically delayed $\omega(b) = 3$ shattering ($3$ of $22$ squarefree $\omega(b) = 3$ bases $\le 231$ shatter at $k = 1$, while $b = 30$ delays shattering to $k = 3$ with $86$ witnesses in $(27{,}000, 36{,}000]$);
@@ -174,7 +174,7 @@ which is always nonempty because $(1, p_1)$ is the first consecutive pair in $S_
     W(B) \;:=\; \max_{u < v \text{ consec.\ divisors of } B} \frac{v}{u}
     \;=\; \max_{1 \le i \le s} \frac{p_i}{H_i}.
   \end{equation}
-  In particular, $W_k(b) = \max_{1 \le i \le s} p_i / H_i$ directly from the prime factorization of $b^k$ without enumerating $S_k(b)$. (Whether a graded composite $m \in M_k^{(b)}$ actually attains $W_k(b)$ is a separate question; part~(3) settles it positively for $\omega(b) = 2$ below the onset.)
+  While~\eqref{eq:wall-closed-form} itself is a classical divisor-ratio characterization (see Weingartner~\cite{We14} on integers with bounded consecutive-divisor ratios; we include a self-contained proof below), applying it to $B = b^k$ evaluates the exact-degree graded-irreducible wall $W_k(b) = \max_{1 \le i \le s} p_i / H_i$ directly from the prime factorization of $b^k$ without enumerating $S_k(b)$. Whether a graded composite $m \in M_k^{(b)}$ actually attains $W_k(b)$ is completely characterized across all $\omega(b)$ by Proposition~\ref{prop:wall-attainment} below.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
@@ -205,6 +205,25 @@ Thus $m \notin M_k^{(b)}$ in every case.
 
 We prove the reverse inequality $W(B) \le \max_{1 \le i \le s} p_i / H_i$ by induction on $s$. For $s = 1$, every consecutive divisor ratio of $p_1^{E_1}$ is $p_1 = p_1 / H_1$. For $s \ge 2$, write $H := H_s$, $p := p_s$, $E := E_s$, and let $\mathcal{D}(n)$ denote the set of positive divisors of $n$, so $\mathcal{D}(B) = \bigcup_{j=0}^E p^j \mathcal{D}(H)$. Given any consecutive pair $u < v$ in $\mathcal{D}(B)$, pick $j \in \{0, \dots, E\}$ with $u \in p^j \mathcal{D}(H)$. If $u < p^j H$, then $v_0 := \nxt_{p^j \mathcal{D}(H)}(u)$ exists in $\mathcal{D}(B)$ with $u < v \le v_0$, so $v / u \le v_0 / u \le W(H)$. Otherwise $u = p^j H$ (with $j < E$ since $v$ exists). Since $p$ is prime and $p \nmid H$, either $p > H$ or $p < H$. If $p > H$, then every divisor in $p^{j'} \mathcal{D}(H)$ with $j' \le j$ is $\le u$ while every divisor with $j' \ge j + 1$ is $\ge p^{j+1} > u$, so $v = p^{j+1}$ and $v / u = p / H$. If $p < H$, then $p^{j+1} < p^j H = u < p^{j+1} H$; since $u \notin p^{j+1}\mathcal{D}(H)$ (as $v_p(u) = j$), the consecutive neighbors $u_1 := \prv_{p^{j+1}\mathcal{D}(H)}(u)$ and $v_1 := \nxt_{p^{j+1}\mathcal{D}(H)}(u)$ both exist and satisfy $u_1 < u < v \le v_1$, whence $v / u < v_1 / u_1 \le W(H)$. Thus $W(B) \le \max(W(H), p / H) \le \max_{1 \le i \le s} p_i / H_i$ by the inductive hypothesis, establishing~\eqref{eq:wall-closed-form}.
 \end{proof}
+
+\begin{proposition}[Exact Boundary Attainment of $W(B)$ across All $\omega(B)$]\label{prop:wall-attainment}
+Let $b \ge 2$ and $k \ge 1$, and write $B := b^k = \prod_{i=1}^s p_i^{E_i}$ ($p_1 < \dots < p_s$, $E_i = k e_i \ge 1$, $s = \omega(B) = \omega(b)$), $H_i := \prod_{\ell < i} p_\ell^{E_\ell}$ ($H_1 := 1$), and $W(B) = W_k(b) = \max_{1 \le i \le s} p_i / H_i$. Then the maximizing index $j \in \{1, \dots, s\}$ is unique, and there exists a graded composite $m \in M_k^{(b)}$ ($b \nmid m$) attaining the boundary $m / B = W(B)$ \emph{if and only if} $j = s \ge 2$, in which case the unique attaining integer is $m = p_s^{E_s + 1}$ (lying in $M_k^{(b)} \setminus M_k^{(b),\times}$ since $p_s \mid \gcd(m, b)$).
+\end{proposition}
+\begin{proof}
+For each $1 \le i \le s$, every prime factor of $H_i$ is strictly smaller than $p_i$, so $\gcd(p_i, H_i) = 1$. Thus the fractions $p_1 / H_1, \dots, p_s / H_s$ are already in lowest terms with pairwise distinct prime numerators $p_1 < \dots < p_s$; hence they are pairwise distinct, and the maximizing index $j$ is unique. Moreover, $m / B = W(B) = p_j / H_j$ determines the unique positive integer candidate
+\[
+  m \;=\; B \cdot \frac{p_j}{H_j} \;=\; p_j^{E_j + 1} \prod_{\ell = j+1}^s p_\ell^{E_\ell}.
+\]
+We analyze the three exhaustive cases for $j$:
+\begin{itemize}
+  \item \emph{Case $j = 1$.} Here $H_1 = 1$, $W(B) = p_1$, and $m = B p_1 = b^k p_1$. Since $k \ge 1$, we have $b \mid B \mid m$, so $m$ fails the exact-degree requirement $b \nmid m$ and does not lie in $M_k^{(b)}$.
+  \item \emph{Case $j = s \ge 2$.} Here $m = p_s^{E_s + 1}$. By uniqueness of $j \neq 1$, we have $W(B) = p_s / H_s > p_1 > 1$, so $m > B$; since $E_s + 1 \ge 2$, $m$ is composite; and since $p_1 \nmid m$, we have $b \nmid m$ (while $p_s \mid \gcd(m, b)$ places $m$ outside $M_k^{(b),\times}$). Every positive divisor of $B m = H_s p_s^{2 E_s + 1}$ has the form $a = h p_s^\gamma$ with $h \mid H_s$ ($1 \le h \le H_s$) and $0 \le \gamma \le 2 E_s + 1$: if $\gamma \le E_s$ then $a \le H_s p_s^{E_s} = B$, whereas if $\gamma \ge E_s + 1$ then $a \ge p_s^{E_s + 1} = m$. Thus $B m$ has no divisor strictly in $(B, m)$, so $m \in M_k^{(b)}$ by Theorem~\ref{thm:unified-char}(2).
+  \item \emph{Case $1 < j < s$.} Again $m > B$ is composite with $b \nmid m$ (as $p_1 \nmid m$). Set $q := p_{j+1}$ (which exists since $j < s$ and divides $m$ since $E_{j+1} \ge 1$) and $t := \max\{d \mid B : d < q\}$ (which exists since $p_1 \mid B$ and $p_1 < q$). Because no divisor of $B$ lies strictly between $t$ and $q$, $(t, q)$ is a consecutive pair of divisors of $B$, so $1 < q / t \le W(B) = p_j / H_j$. Every prime factor of $t$ is strictly smaller than $q$, giving $\gcd(q, t) = 1$; thus $q / t$ is in lowest terms with prime numerator $q = p_{j+1} \neq p_j$, forcing the strict inequality $q / t < p_j / H_j = W(B) = m / B$. Since $q \mid m$ and $t \mid B$, the integer $a := B q / t = q (B / t)$ divides $B m$ (with integer complement $c := m t / q = (m / q) t$) and satisfies $B < a < m$. By Theorem~\ref{thm:unified-char}(2), $m \notin M_k^{(b)}$.
+\end{itemize}
+This completes the proof.
+\end{proof}
+
+As concrete $\omega(B) = 3$ illustrations (at $k = 1$, $b = B$), take $B = 70 = 2 \cdot 5 \cdot 7$ versus $B = 102 = 2 \cdot 3 \cdot 17$. For $B = 70$, the ratios $(2/1, 5/2, 7/10)$ attain their unique maximum $W(70) = 5/2$ at the interior index $j = 2 < 3$, so the candidate $m = 70 \cdot (5/2) = 175$ is blocked via $q = 7, t = 5$ by the interior divisor $a = 98$ (complement $c = 125$, since $98 \cdot 125 = 70 \cdot 175$). By contrast, for $B = 102$, the ratios $(2/1, 3/2, 17/6)$ maximize at the final index $j = s = 3$, so $W(102) = 17/6$ is attained sharply by $m = 17^2 = 289 \in M_1^{(102)} \setminus M_1^{(102),\times}$. (In the special case $\omega(b) = 2$, $j = s = 2$ holds iff $k e_1 < \lfloor \log_{p_1}(p_2) \rfloor$, recovering Theorem~\ref{thm:upper-wall}(3) and showing further that $W_k(b) = p_1$ is never attained by any graded composite once the onset is reached.)
 
 \begin{table}[ht]
 \centering
@@ -661,9 +680,9 @@ Fix any base $b \ge 2$ and any level $k \ge 1$ (with upper wall $W_k(b)$ from Th
   \[
     C(s_0) \;:=\; \sum_{n = 1}^\infty \frac{\mu(n)}{n}\, \operatorname{ord}_{n s_0} \zeta,
   \]
-  where $\operatorname{ord}_w \zeta$ denotes the order of vanishing of the Riemann zeta function $\zeta$ at $w$ (with $\operatorname{ord}_1 \zeta = -1$ at its simple pole, and only finitely many nonzero terms since $n \operatorname{Re}(s_0) > 1$ for large $n$). Let $\Omega \subset \{\operatorname{Re}(s) > 0\}$ be the simply connected slit domain obtained by removing the horizontal rays $\{s_0 - t : t \ge 0\}$ emanating from all points $s_0$ with $\operatorname{Re}(s_0) > 0$ where $n s_0 = 1$ or $\zeta(n s_0) = 0$ for some $n \ge 1$ with $\mu(n) \neq 0$. Then $\zeta_{M_k^{(b)}}(s)$ continues holomorphically to $\Omega$; a point $s_0$ with $\operatorname{Re}(s_0) > 0$ is a logarithmic branch point of $\zeta_{M_k^{(b)}}(s)$ if and only if $C(s_0) \neq 0$ (and $\zeta_{M_k^{(b)}}(s)$ continues holomorphically across $s_0$ whenever $C(s_0) = 0$). In particular:
+  where $\operatorname{ord}_w \zeta$ denotes the order of vanishing of the Riemann zeta function $\zeta$ at $w$ (with $\operatorname{ord}_1 \zeta = -1$ at its simple pole, and only finitely many nonzero terms since $n \operatorname{Re}(s_0) > 1$ for large $n$). Let $\Omega_{\mathrm{slit}} \subset \{\operatorname{Re}(s) > 0\}$ be the simply connected slit domain obtained by removing the horizontal rays $\{s_0 - t : t \ge 0\}$ emanating from all points $s_0$ with $\operatorname{Re}(s_0) > 0$ where $n s_0 = 1$ or $\zeta(n s_0) = 0$ for some $n \ge 1$ with $\mu(n) \neq 0$. Then $\zeta_{M_k^{(b)}}(s)$ continues holomorphically to $\Omega_{\mathrm{slit}}$. Moreover, for any $s_0$ with $\operatorname{Re}(s_0) > 0$ and any local branch of $\zeta_{M_k^{(b)}}(s)$ continued from $\{\operatorname{Re}(s) > 1\}$ into a punctured disk around $s_0$ (avoiding the other poles and zeros of $\zeta(n s)$ for $\mu(n) \neq 0$), the point $s_0$ is a logarithmic branch point of that local branch if and only if $C(s_0) \neq 0$ (and the local branch continues holomorphically across $s_0$ whenever $C(s_0) = 0$). In particular:
   \begin{enumerate}
-    \item $s_0 = 1/m$ ($m \in \N$) is a logarithmic branch point if and only if $m$ is squarefree ($\mu(m) \neq 0$); e.g.\ $s_0 = 1/4$ is \emph{not} a singularity;
+    \item $s_0 = 1/m$ ($m \in \N$) is a logarithmic branch point if and only if $m$ is squarefree ($\mu(m) \neq 0$); e.g.\ $s_0 = 1/4$ introduces no branch point (every local branch continued near $1/4$ extends holomorphically across $1/4$);
     \item $s_0 = \rho / m$ ($\rho$ a nontrivial zero of $\zeta$, $m \in \N$) is a logarithmic branch point whenever $C(\rho / m) \neq 0$.
   \end{enumerate}
   Moreover, $\zeta_{M_k^{(b)}}(s)$ has the imaginary axis $\operatorname{Re}(s) = 0$ as its natural boundary.
@@ -680,7 +699,7 @@ converging absolutely on $\operatorname{Re}(s) > 1$ because $P(s)$ does.
 
 (2) The correction terms $C_{b, k}(s)$ and $-b^{ks}\sum_{p \le b^k} p^{-s}$ are finite linear combinations of exponentials $c^{-s}$, hence entire, and $b^{ks}$ is entire and nowhere zero. Thus $\zeta_{M_k^{(b)}}(s)$ shares the exact local analytic behavior, branch points, and natural boundary of $P(s)$ on $\{\operatorname{Re}(s) > 0\}$.
 
-For any $s_0$ with $\operatorname{Re}(s_0) > 0$, choose $N := \lfloor 1 / \operatorname{Re}(s_0) \rfloor$ and pick an open disk $U$ around $s_0$ and $\sigma_0 > 0$ such that $\operatorname{Re}(s) > \sigma_0$ on $U$ and $\delta := (N + 1)\sigma_0 > 1$. For every $w$ with $\operatorname{Re}(w) \ge \delta$, the principal logarithm of the Euler product satisfies
+For any $s_0$ with $\operatorname{Re}(s_0) > 0$, choose $N := \lfloor 1 / \operatorname{Re}(s_0) \rfloor$ and pick an open disk $U$ around $s_0$ and $\sigma_0 > 0$ such that $\operatorname{Re}(s) > \sigma_0$ on $U$ and $\delta := (N + 1)\sigma_0 > 1$. For every $w$ with $\operatorname{Re}(w) \ge \delta$, the holomorphic branch of $\log\zeta(w)$ defined by the Euler product for $\operatorname{Re}(w) > 1$ (real on the real ray $(1, \infty)$) satisfies
 \[
   |\log \zeta(w)|
   = \Biggl|\sum_{p \in \PP} \sum_{m = 1}^\infty \frac{1}{m p^{m w}}\Biggr|
@@ -692,14 +711,16 @@ Hence the tail $T_N(s) := \sum_{n = N+1}^\infty \frac{\mu(n)}{n}\log\zeta(n s)$ 
 \[
   P(s) \;=\; \sum_{n = 1}^N \frac{\mu(n)}{n}\, \log \zeta(n s) \;+\; T_N(s).
 \]
-Because every compact subset of $\{\operatorname{Re}(s) > 0\}$ meets only finitely many removed rays, $\Omega$ is an open, simply connected domain containing $\{\operatorname{Re}(s) > 1\}$ on which each $\log\zeta(n s)$ ($\mu(n) \neq 0$) extends single-valuedly and holomorphically, continuing $P(s)$ holomorphically to $\Omega$. Shrinking $U$ so no other pole or zero of $\zeta(n s)$ ($1 \le n \le N$) lies in $U$, write $\zeta(n s) = (s - s_0)^{\operatorname{ord}_{n s_0}\zeta} g_n(s)$ with $g_n$ holomorphic and zero-free on $U$. Since $\operatorname{ord}_{n s_0}\zeta = 0$ for all $n > N$, we obtain locally on $U$ (slit from $s_0$)
+Because every compact subset of $\{\operatorname{Re}(s) > 0\}$ meets only finitely many removed rays, $\Omega_{\mathrm{slit}}$ is an open domain containing $\{\operatorname{Re}(s) > 1\}$; it is simply connected because every point $s \in \Omega_{\mathrm{slit}}$ retracts linearly horizontally along $\{s + t : t \ge 0\}$ into the convex half-plane $\{\operatorname{Re}(s) \ge 2\} \subset \Omega_{\mathrm{slit}}$, which in turn contracts linearly onto $2$. Each term $\log\zeta(n s)$ ($\mu(n) \neq 0$) extends single-valuedly and holomorphically from $\{\operatorname{Re}(s) > 1\}$ to $\Omega_{\mathrm{slit}}$, continuing $P(s)$ holomorphically to $\Omega_{\mathrm{slit}}$.
+
+Now shrink $U$ around $s_0$ so that no other pole or zero of $\zeta(n s)$ ($1 \le n \le N$, $\mu(n) \neq 0$) lies in $U$, and write $\zeta(n s) = (s - s_0)^{\operatorname{ord}_{n s_0}\zeta} g_n(s)$ with $g_n$ holomorphic and zero-free on the disk $U$. Given any local analytic continuation of $P(s)$ from $\{\operatorname{Re}(s) > 1\}$ into a punctured disk $U \setminus \{s_0\}$ (slit along a ray from $s_0$ to fix a branch of $\log(s - s_0)$), each continued term satisfies $\log\zeta(n s) = (\operatorname{ord}_{n s_0}\zeta)\log(s - s_0) + \log g_n(s)$ for a single-valued holomorphic branch of $\log g_n$ on all of $U$ (continuing past a horizontal slit from a point to the right of $s_0$ shifts $\log g_n$ only by a constant in $2\pi i \Z$). Since $\operatorname{ord}_{n s_0}\zeta = 0$ for all $n > N$, we obtain on the slit neighborhood inside $U$
 \[
   P(s) \;=\; C(s_0)\, \log(s - s_0) \;+\; h_{s_0}(s),
   \qquad h_{s_0}(s) := \sum_{n = 1}^N \frac{\mu(n)}{n}\log g_n(s) + T_N(s),
 \]
-with $h_{s_0}$ holomorphic on all of $U$. Thus $s_0$ is a logarithmic branch point iff $C(s_0) \neq 0$ (and a removable/regular point whenever $C(s_0) = 0$).
+with $h_{s_0}$ holomorphic on all of $U$. Thus $s_0$ is a logarithmic branch point of the local branch iff $C(s_0) \neq 0$, and $P(s) = h_{s_0}(s)$ extends holomorphically across $s_0$ whenever $C(s_0) = 0$.
 
-For $t \in (0, 1)$, the alternating eta series satisfies $(1 - 2^{1-t})\zeta(t) = \sum_{j=1}^\infty (-1)^{j-1} j^{-t} > 0$ with $1 - 2^{1-t} < 0$, so $\zeta(t) < 0$ and hence $\zeta(t) \neq 0$. Also $\zeta(t) \neq 0$ for $t > 1$. Therefore, for any $m \in \N$, the only possible nonzero term in $C(1/m)$ is $n = m$, giving $C(1/m) = -\mu(m)/m$; this vanishes iff $m$ is not squarefree (in particular $C(1/4) = 0$). Finally, $P(s)$ admits no analytic continuation across $\operatorname{Re}(s) = 0$ by the Landau--Walfisz theorem~\cite{LW20}, transferring the natural boundary identically to $\zeta_{M_k^{(b)}}(s)$.
+For $t \in (0, 1)$, the alternating eta series satisfies $(1 - 2^{1-t})\zeta(t) = \sum_{j=1}^\infty (-1)^{j-1} j^{-t} > 0$ with $1 - 2^{1-t} < 0$, so $\zeta(t) < 0$ and hence $\zeta(t) \neq 0$. Also $\zeta(t) \neq 0$ for $t > 1$. Therefore, for any $m \in \N$, the only possible nonzero term in $C(1/m)$ is $n = m$, giving $C(1/m) = -\mu(m)/m$; this vanishes iff $m$ is not squarefree. In particular, at $s_0 = 1/4$, the pole of $\zeta(4s)$ drops out because $\mu(4) = 0$ and $C(1/4) = 0$; although $1/4$ lies on the horizontal slit $(-\infty, 1/2]$ emanating from the $n = 2$ branch point at $s = 1/2$, any local branch continued from either the upper or lower side of that slit extends holomorphically across $s = 1/4$ (with the two continuations differing locally only by the constant jump from $\frac{\mu(2)}{2}\log\zeta(2s)$ around $1/2$). Finally, $P(s)$ admits no analytic continuation across $\operatorname{Re}(s) = 0$ by the Landau--Walfisz theorem~\cite{LW20}, transferring the natural boundary identically to $\zeta_{M_k^{(b)}}(s)$.
 \end{proof}
 
 % ===========================================================================
@@ -715,7 +736,7 @@ For a sequence $\mathcal{A} \subset (A, X)$ ($X = 10^6$), form the smooth Hann-w
   R_{\mathcal{A}}(\gamma) \;:=\; \sum_{n \in \mathcal{A}} w(n)\, \frac{\ln n}{\sqrt{n}}\, \cos(\gamma \ln n),
   \qquad w(n) := \sin^2\!\left(\pi\, \frac{\ln n - \ln A}{\ln X - \ln A}\right),
 \]
-which by the explicit formula for $\psi(x)$ exhibits sharp negative dips at the ordinates $\gamma_j$ of nontrivial zeros $\rho_j = \tfrac{1}{2} + i \gamma_j$ of $\zeta(s)$ whenever $\mathcal{A}$ carries the prime spectrum, while hovering near $0$ at off-zero controls. Using the first $31$ Riemann zeta zero ordinates $\gamma_1 \approx 14.134725, \dots, \gamma_{31} \approx 103.725538$ (stored to $15$ decimal digits in \path{verify_paper23.py}), we evaluate $R_{\mathcal{A}}$ via \texttt{math.fsum} at the $30$ zeros $\gamma_1, \dots, \gamma_{30}$ and at the $30$ consecutive midpoints $\tilde{\gamma}_j := \tfrac{1}{2}(\gamma_j + \gamma_{j+1})$ ($1 \le j \le 30$). Table~\ref{tab:riemann-spec} reports means, sample standard deviations, and Welch's $t$ rounded half-to-even to three decimals (two decimals for $t$); because consecutive midpoints $\tilde{\gamma}_j$ share adjacent zeros, Welch's $t$ is reported strictly as a \emph{descriptive} separation statistic rather than a formal independent-sample inference.
+which by the explicit formula for $\psi(x)$ produces sharp negative spectral valleys observed at finite cutoffs at the ordinates $\gamma_j$ of nontrivial zeros $\rho_j = \tfrac{1}{2} + i \gamma_j$ of $\zeta(s)$ whenever $\mathcal{A}$ carries the prime spectrum, while hovering near $0$ at off-zero controls. Using the first $31$ Riemann zeta zero ordinates $\gamma_1 \approx 14.134725, \dots, \gamma_{31} \approx 103.725538$ (stored to $15$ decimal digits in \path{verify_paper23.py}), we evaluate $R_{\mathcal{A}}$ via \texttt{math.fsum} at the $30$ zeros $\gamma_1, \dots, \gamma_{30}$ and at the $30$ consecutive midpoints $\tilde{\gamma}_j := \tfrac{1}{2}(\gamma_j + \gamma_{j+1})$ ($1 \le j \le 30$). Table~\ref{tab:riemann-spec} reports means, sample standard deviations, and Welch's $t$ rounded half-to-even to three decimals (two decimals for $t$); because consecutive midpoints $\tilde{\gamma}_j$ share adjacent zeros, Welch's $t$ is reported strictly as a \emph{descriptive} separation statistic rather than a formal independent-sample inference.
 
 The spectral proximity between $M_k^{(10)}$ and $\PP$ on $(B, 10^6)$ ($B = 10^k$, $k \in \{2, 3\}$) admits an immediate deterministic explanation: letting $C_k := M_k^{(10)} \setminus \PP$ denote the finite set of composite survivors (all inside $(B, 2B]$ since $W_k(10) = 2$), for every $\gamma \in \R$ we have
 \[
@@ -723,7 +744,7 @@ The spectral proximity between $M_k^{(10)}$ and $\PP$ on $(B, 10^6)$ ($B = 10^k$
   \;=\; \bigl|R_{C_k}(\gamma)\bigr|
   \;\le\; \sum_{m \in C_k} w(m)\,\frac{\ln m}{\sqrt{m}}.
 \]
-At $B = 100$ ($|C_2| = 34$), this deterministic ceiling equals $0.16847$, and the observed maximum deviation over $\gamma_1, \dots, \gamma_{30}$ is $0.02659$ ($0.03065$ across all $60$ points). At $B = 1{,}000$ ($|C_3| = 284$), the ceiling equals $1.09491$, and the observed maximum deviation over $\gamma_1, \dots, \gamma_{30}$ is $0.18659$ ($0.19593$ across all $60$ points).
+At $B = 100$ ($|C_2| = 34$), this deterministic ceiling equals $0.16847$, and the exact finite-cutoff maximum deviation over $\gamma_1, \dots, \gamma_{30}$ is $0.02659$ ($0.03065$ across all $60$ points). At $B = 1{,}000$ ($|C_3| = 284$), the ceiling equals $1.09491$, and the exact finite-cutoff maximum deviation over $\gamma_1, \dots, \gamma_{30}$ is $0.18659$ ($0.19593$ across all $60$ points).
 
 \begin{table}[ht]
 \centering
@@ -776,7 +797,7 @@ Composites in $(5{,}000, 10^4)$ & $2{,}000$ & $0.3639$ & $0.4467$ & $0.4712$ & $
 \section{Reproducibility, Software Verification, and Archival Sequences}\label{sec:repro}
 % ===========================================================================
 
-Every unconditional theorem and table in this paper---Theorem~\ref{thm:unified-char} across eight bases, the Sharp Universal Upper Wall $W_k(b)$, its closed-form gap identity~\eqref{eq:wall-closed-form} verified against sorted divisors for all $2 \le B \le 2{,}500$, and all $18$ scans and $p_2^{k e_2 + 1}$ attainments of Theorem~\ref{thm:upper-wall} and Table~\ref{tab:upper-wall}, all $18$ entries of Table~\ref{tab:mmax-base2} ($k = 3, \dots, 20$) together with the $(p, K) = (2, 2)$ sentinel regression, Mersenne-prime characterizations, and odd prime-power hits of Theorem~\ref{thm:mersenne}, all $23$ complete prefix-and-window certificates of Table~\ref{tab:mirror-atlas} through $P_7\# = 510{,}510$ together with the $b = 10, L = 16$ false-candidate rejections (Proposition~\ref{prop:scaling-cert}, Theorem~\ref{thm:dual-phase}, Corollary~\ref{cor:primorial-mirror}), the exact base-$10$ mirror onset $k_0^*(10) = 6$ (Corollary~\ref{cor:base10-mirror}), all-arity nesting ($2 \le B \le 12$, $r = 2, \dots, 5$) and all shattering witnesses of Table~\ref{tab:rary-mirror} (Theorem~\ref{thm:rary-mirror}), the multi-base Diophantine lifetimes, $(6, 11/6)$ regression, exact $k_\pm$ convergent checks, and \texttt{ceexp}-certified $\operatorname{CF}(\log_{p_1} p_2)$ prefixes of Table~\ref{tab:lifetimes} (Theorem~\ref{thm:extinction}), an independent direct-enumeration $s = 2$ check of Theorem~\ref{thm:zeta}, the full $31$-zero spectral vectors and deterministic bounds of Table~\ref{tab:riemann-spec}, and the modular-residue, pseudoprime, M\"obius--Teichm\"uller, Gaussian-norm, and power-tower checks of Section~\ref{sec:empirical}---are verified deterministically by \path{verify_paper23.py} with bit-identical output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
+Every unconditional theorem and table in this paper---Theorem~\ref{thm:unified-char} across eight bases, the Sharp Universal Upper Wall $W_k(b)$, its closed-form gap identity~\eqref{eq:wall-closed-form} verified against sorted divisors for all $2 \le B \le 2{,}500$, the exact boundary-attainment characterization (Proposition~\ref{prop:wall-attainment}) verified exhaustively for all $2 \le B \le 20{,}000$ (including $B \in \{70, 102, 114, 130, 154, 170\}$), and all $18$ scans and $p_2^{k e_2 + 1}$ attainments of Theorem~\ref{thm:upper-wall} and Table~\ref{tab:upper-wall}, all $18$ entries of Table~\ref{tab:mmax-base2} ($k = 3, \dots, 20$) together with the $(p, K) = (2, 2)$ sentinel regression, Mersenne-prime characterizations, and odd prime-power hits of Theorem~\ref{thm:mersenne}, all $23$ complete prefix-and-window certificates of Table~\ref{tab:mirror-atlas} through $P_7\# = 510{,}510$ together with the $b = 10, L = 16$ false-candidate rejections (Proposition~\ref{prop:scaling-cert}, Theorem~\ref{thm:dual-phase}, Corollary~\ref{cor:primorial-mirror}), the exact base-$10$ mirror onset $k_0^*(10) = 6$ (Corollary~\ref{cor:base10-mirror}), all-arity nesting ($2 \le B \le 12$, $r = 2, \dots, 5$) and all shattering witnesses of Table~\ref{tab:rary-mirror} (Theorem~\ref{thm:rary-mirror}), the multi-base Diophantine lifetimes verified strictly in exact integer arithmetic (confirming no earlier witness at any $j \in [k_0, k_{\mathrm{death}} - 1]$ across all $13$ named cases), $(6, 11/6)$ regression, exact $k_\pm$ convergent checks, base-$10$ $100$-numerator histogram, and \texttt{ceexp}-certified $\operatorname{CF}(\log_{p_1} p_2)$ prefixes of Table~\ref{tab:lifetimes} (Theorem~\ref{thm:extinction}), exact $C(1/m) = -\mu(m)/m$ reference checks ($1 \le m \le 12$) and an independent direct-enumeration $s = 2$ check (with exact index-set equality) of Theorem~\ref{thm:zeta}, the full $31$-zero spectral vectors and deterministic bounds of Table~\ref{tab:riemann-spec}, and the modular-residue, pseudoprime, M\"obius--Teichm\"uller, Gaussian-norm, and power-tower checks of Section~\ref{sec:empirical}---are verified deterministically by \path{verify_paper23.py} with bit-identical output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
 
 Two natural sequences arising from this mirror duality are recorded for archival indexing (complementing the sub-unit sequences of~\cite{LP26v}):
 \begin{itemize}
@@ -847,22 +868,22 @@ Zenodo, 2026. \doi{10.5281/zenodo.25402144}
 \bibitem{LP26s}
 N.~Le\'on Parra,
 \emph{Reciprocal Semiprime Zeros of the M\"obius--Teichm\"uller Anti-Sequence $g_b(pq) = 0$, Triple Modular Obstructions, and Mersenne-Factorization Parametrization},
-Zenodo, 2026. \doi{10.5281/zenodo.25399925}
+Zenodo, 2026 (Concept DOI). \doi{10.5281/zenodo.25389840}
 
 \bibitem{LP26t}
 N.~Le\'on Parra,
 \emph{Arithmetic Dynamics of Integral Sphere Packings: Modular Extinction Filters, Eisenstein Collapse, and Continued-Fraction Seismographs for Local--Global Completeness},
-Zenodo, 2026. \doi{10.5281/zenodo.25399930}
+Zenodo, 2026 (Concept DOI). \doi{10.5281/zenodo.25389865}
 
 \bibitem{LP26u}
 N.~Le\'on Parra,
 \emph{Diophantine Rigidity of Super-Exponential Power-Tower Sums, Exact Determinant-$b$ M\"obius Scaling in Padded Continued Fractions, and Zero-Run Amplification on Metallic Numbers},
-Zenodo, 2026. \doi{10.5281/zenodo.25402145}
+Zenodo, 2026 (Concept DOI). \doi{10.5281/zenodo.25389923}
 
 \bibitem{LP26v}
 N.~Le\'on Parra,
 \emph{Prime-Purity Windows in Bounded-Precision Base-$b$ Irreducibles: Fermat-Prime Frontiers, Macroscopic Phase Transitions, Prime-Base Collapse, and $r$-Ary Shattering},
-Zenodo, 2026. \doi{10.5281/zenodo.25462442}
+Zenodo, 2026 (Concept DOI). \doi{10.5281/zenodo.25462441}
 
 \bibitem{RS62}
 J.~B.~Rosser and L.~Schoenfeld,
@@ -875,6 +896,11 @@ G.~Tenenbaum,
 \emph{Introduction to Analytic and Probabilistic Number Theory},
 3rd ed., Graduate Studies in Mathematics, vol.~163, American Mathematical Society, Providence, RI, 2015.
 \doi{10.1090/gsm/163}
+
+\bibitem{We14}
+A.~Weingartner,
+\emph{Practical numbers and the distribution of divisors},
+\href{https://arxiv.org/abs/1405.2585}{arXiv:1405.2585} [math.NT], 2014.
 \end{thebibliography}
 
 \end{document}

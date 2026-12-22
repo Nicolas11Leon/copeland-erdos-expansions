@@ -228,6 +228,19 @@ def binom_upper_tail(k: int, n: int, p0: float) -> float:
     return min(1.0, max(0.0, betainc(k, n - k + 1, p0)))
 
 
+def binom_upper_tail_exact(k: int, n: int, p0: Fraction) -> Fraction:
+    """Exact rational binomial upper tail P(X >= k) for X ~ Binomial(n, p0)."""
+    if k <= 0:
+        return Fraction(1)
+    if k > n:
+        return Fraction(0)
+    a, d = p0.numerator, p0.denominator
+    b = d - a
+    dn = d**n
+    cdf_num = sum(math.comb(n, j) * (a**j) * (b ** (n - j)) for j in range(k))
+    return Fraction(dn - cdf_num, dn)
+
+
 def binom_two_sided(k: int, n: int, p0: float) -> float:
     if k / n <= p0:
         return min(1.0, 2.0 * betainc(n - k, k + 1, 1.0 - p0))
@@ -898,6 +911,23 @@ def verify_section_5() -> None:
     assert not any(rejs), f"Unexpected negative-control rejection: {list(zip(ctrl_labels, qvals, rejs))}"
     for (lbl, k, n, pv), qv, rj in zip(ctrl_labels, qvals, rejs):
         print(f"  BH-FDR ctrl {lbl:18s}: {k:4d}/{n:<4d} p={pv:.5f} q_BH={qv:.5f} rej={rj}")
+
+    # Exact-rational cross-check for binomial upper tails 12/1991, 1/20, and adjusted q_BH
+    p0_exact = Fraction(psp2_base, len(odd_comps))
+    tail_12_1991 = binom_upper_tail_exact(len(sp10_psp2), len(sp10), p0_exact)
+    tail_1_20 = binom_upper_tail_exact(len(dc5_psp2), len(dc5_comp), p0_exact)
+    q_bh_1_20 = Fraction(7, 2) * tail_1_20
+    assert Fraction(43274, 1_000_000) < tail_12_1991 < Fraction(43275, 1_000_000)
+    assert Fraction(65835, 1_000_000) < tail_1_20 < Fraction(65836, 1_000_000)
+    assert abs(float(tail_12_1991) - ctrl_labels[1][3]) < 1e-12
+    assert abs(float(tail_1_20) - ctrl_labels[2][3]) < 1e-12
+    assert q_bh_1_20 > Fraction(23042, 100_000)
+    assert min(7 * tail_12_1991, q_bh_1_20) == q_bh_1_20
+    assert abs(float(q_bh_1_20) - qvals[1]) < 1e-12 and abs(float(q_bh_1_20) - qvals[2]) < 1e-12
+    print(
+        f"  Exact Fraction BH-FDR check: tail(12/1991)={float(tail_12_1991):.6f}, "
+        f"tail(1/20)={float(tail_1_20):.6f}, q_BH=(7/2)*tail(1/20)={float(q_bh_1_20):.6f} > 23042/100000 OK"
+    )
 
     # AP mirage sanity check: 10001..10200,10202 (since 10201=101^2 is reducible) agrees with 10000/99999 + 10^5/99999^2 for 1,004 digits
     rat_ap = Fraction(10000, 99999) + Fraction(10**5, 99999**2)
