@@ -206,4 +206,4 @@ papers:
     tex: papers/graded-base-b-irreducibles-unit-mirror/graded-base-b-irreducibles-unit-mirror.tex
     verifier: papers/graded-base-b-irreducibles-unit-mirror/verify_paper23.py
     readme: papers/graded-base-b-irreducibles-unit-mirror/README.md
-    status: preprint
+    status: published-preprint
