@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Iterator
 from functools import partial
 from itertools import islice
@@ -9,7 +10,7 @@ from math import gcd, prod
 import unittest
 from unittest import mock
 
-from ceexp.generators import composite
+from ceexp.generators import composite, primes
 from ceexp.generators import (
     iter_coprime_hcns,
     iter_factorials,
@@ -51,6 +52,29 @@ class TestPrimeGenerators(unittest.TestCase):
         self.assertEqual(len(primes_100k), 9_592)
         self.assertEqual(primes_100k[:10], [2, 3, 5, 7, 11, 13, 17, 19, 23, 29])
         self.assertEqual(primes_100k[-1], 99_991)
+
+    def test_python_sieve_grows_its_segments_from_a_short_first_window(self) -> None:
+        # #430: the Python sieve starts with _FIRST_SEGMENT_SIZE odd numbers (segment_size,
+        # if smaller), and each segment doubles up to segment_size. The primes are those of
+        # one plain sieve whatever the sizes, bounded or not, across the extensions of the
+        # sieving primes, which segments reach from 513**2 on with the default sizes (then
+        # 1025**2 and 2049**2), and from 129**2 on with a segment_size of 64.
+        reference = primes._small_primes(2048**2 + 10_000)
+        self.assertEqual(list(islice(primes._python_primes(None, 1 << 16), len(reference))), reference)
+        self.assertEqual(list(islice(primes._python_primes(None, 64), 7_000)), reference[:7_000])
+        for segment_size, limits in ((64, (129, 4_097, 129**2, 70_001)), (1 << 16, (131_073, 513**2 - 1, 513**2, 513**2 + 1, 2049**2 - 1, 2049**2, 2049**2 + 1))):
+            for limit in limits:
+                with self.subTest(segment_size=segment_size, limit=limit):
+                    expected = reference[: bisect_right(reference, limit)]
+                    self.assertEqual(list(primes._python_primes(limit, segment_size)), expected)
+        # A short stream sieves only its first window, bounded or not.
+        sizes: list[int] = []
+        sieve = primes._small_primes
+        with mock.patch.object(primes, "_small_primes", side_effect=lambda n: sizes.append(n) or sieve(n)):
+            self.assertEqual(list(islice(primes._python_primes(None, 1 << 16), 100)), reference[:100])
+            self.assertEqual(list(islice(primes._python_primes(10**12, 1 << 16), 100)), reference[:100])
+            self.assertEqual(list(islice(primes._python_primes(None, 100), 10)), reference[:10])
+        self.assertEqual(sizes, [2 * primes._FIRST_SEGMENT_SIZE, 2 * primes._FIRST_SEGMENT_SIZE, 200])
 
     def test_semiprimes_and_k_almost_primes(self) -> None:
         self.assertEqual(

@@ -1687,6 +1687,19 @@ proptest! {
     }
 
     #[test]
+    fn growing_segments_match_trial_division(
+        limit in 0u64..=WIDE_ORACLE_LIMIT,
+        first in prop_oneof![1usize..5_000, Just(sieve::FIRST_SEGMENT)],
+        segment in prop_oneof![1usize..5_000, Just(sieve::DEFAULT_SEGMENT)],
+    ) {
+        // #430: the first segment and its doublings change only the speed.
+        let oracle = wide_oracle_primes();
+        let count = oracle.partition_point(|&p| p <= limit);
+        let streamed: Vec<u64> = sieve::Primes::with_segments(first, segment).take(count).collect();
+        prop_assert!(streamed == oracle[..count]);
+    }
+
+    #[test]
     fn concatenations_are_the_digits_of_their_terms(
         n_digits in 0usize..2_500,
         base in 2u32..=256,
