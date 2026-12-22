@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import bisect
 import math
+import statistics
 import time
 from fractions import Fraction
 from heapq import heappop, heappush
@@ -18,13 +19,16 @@ from ceexp import _backend, compute, primes_up_to
 from ceexp.generators.rings import decimal_level_irreducibles
 from ceexp.intervals import mobius_residue_antisequence
 
-RIEMANN_ZEROS_30: tuple[float, ...] = (
-    14.1347251417, 21.0220396388, 25.0108575801, 30.4248761259, 32.9350615877,
-    37.5861781588, 40.9187190121, 43.3270732809, 48.0051508812, 49.7738324777,
-    52.9703214777, 56.4462476971, 59.3470440026, 60.8317785246, 65.1125440481,
-    67.0798105295, 69.5464017112, 72.0671576745, 75.7046906991, 77.1448400689,
-    79.3373750202, 82.9103808541, 84.7354929805, 87.4252746131, 88.8091112076,
-    92.4918992706, 94.6513440405, 95.8706342282, 98.8311942182, 101.3178510057,
+# First 31 nontrivial Riemann zeta zero ordinates (15 decimal digits, mpmath dps=30).
+RIEMANN_ZEROS_31: tuple[float, ...] = (
+    14.134725141734695, 21.022039638771556, 25.010857580145689, 30.424876125859512,
+    32.935061587739192, 37.586178158825675, 40.918719012147498, 43.327073280915002,
+    48.005150881167161, 49.773832477672300, 52.970321477714464, 56.446247697063392,
+    59.347044002602352, 60.831778524609810, 65.112544048081602, 67.079810529494168,
+    69.546401711173985, 72.067157674481905, 75.704690699083926, 77.144840068874799,
+    79.337375020249368, 82.910380854086029, 84.735492980517051, 87.425274613125225,
+    88.809111207634459, 92.491899270558491, 94.651344040519888, 95.870634228245308,
+    98.831194218193687, 101.317851005731384, 103.725538040478341,
 )
 
 
@@ -66,6 +70,13 @@ def factor_dict(n: int) -> dict[int, int]:
     return pf
 
 
+def mobius(n: int) -> int:
+    pf = factor_dict(n)
+    if any(e > 1 for e in pf.values()):
+        return 0
+    return -1 if len(pf) % 2 == 1 else 1
+
+
 def is_prime(n: int) -> bool:
     if n < 2:
         return False
@@ -96,6 +107,19 @@ def divisors_from_pf(pf: dict[int, int], hi_limit: int | None = None) -> list[in
 
 def divisors_of_bk(b: int, k: int) -> list[int]:
     return sorted(divisors_from_pf({p: e * k for p, e in factor_dict(b).items()}))
+
+
+def wall_closed_form(pf: dict[int, int]) -> Fraction:
+    """Closed-form maximal consecutive divisor ratio W(B) = max_i p_i / prod_{j<i} p_j^{E_j}."""
+    assert pf
+    h = 1
+    best = Fraction(0, 1)
+    for p in sorted(pf):
+        cand = Fraction(p, h)
+        if cand > best:
+            best = cand
+        h *= p ** pf[p]
+    return best
 
 
 def in_mk_coprime_via_thm12(m: int, bound: int, s_k: list[int], pf_m: dict[int, int]) -> bool:
@@ -129,21 +153,80 @@ def in_mk_exact(
     return not any(v > bound for v in divisors_from_pf(pf_all, hi_limit=m))
 
 
+def smooth_up_to(ps: list[int], limit: int) -> list[int]:
+    heap = [1]
+    seen = {1}
+    out: list[int] = []
+    while heap:
+        v = heappop(heap)
+        if v > limit:
+            break
+        out.append(v)
+        for p in ps:
+            nv = v * p
+            if nv <= limit and nv not in seen:
+                seen.add(nv)
+                heappush(heap, nv)
+    return out
+
+
+def validate_scaling_certificate(
+    b: int,
+    window_lo: int,
+    candidate: Fraction,
+    side: str,
+) -> tuple[bool, bool, Fraction, Fraction]:
+    """Validate Proposition 4.3 certificate independently.
+
+    Returns (prefix_ok, tail_ok, prefix_extremum, gamma).
+    side is 'upper' for Theta*(b) or 'lower' for theta*(b).
+    """
+    ps = sorted(factor_dict(b).keys())
+    assert len(ps) >= 2
+    p1 = ps[0]
+    first_coprime = next(p for p in range(2, window_lo + 2) if is_prime(p) and all(p % q != 0 for q in ps))
+    assert window_lo > first_coprime
+    smooth = smooth_up_to(ps, p1 * window_lo)
+    assert window_lo in smooth and p1 * window_lo in smooth, "L must be b-smooth"
+
+    # (i) Exact finite prefix check over ALL admissible primes p in [2, L)
+    prefix_ratios: list[Fraction] = []
+    for p in range(2, window_lo):
+        if is_prime(p) and all(p % q != 0 for q in ps):
+            idx = bisect.bisect_left(smooth, p)
+            if side == "upper":
+                prefix_ratios.append(Fraction(p, smooth[idx - 1]))
+            elif side == "lower":
+                prefix_ratios.append(Fraction(p, smooth[idx]))
+            else:
+                raise ValueError(f"Unknown side={side!r}")
+    assert prefix_ratios
+    prefix_ext = max(prefix_ratios) if side == "upper" else min(prefix_ratios)
+    prefix_ok = (candidate == prefix_ext)
+
+    # (ii) Scaling-window tail bound on consecutive b-smooths in [L, p1 * L]
+    start = bisect.bisect_left(smooth, window_lo)
+    end = bisect.bisect_left(smooth, p1 * window_lo)
+    gamma = max(Fraction(smooth[i + 1], smooth[i]) for i in range(start, end))
+    tail_ok = (gamma <= candidate) if side == "upper" else (gamma <= Fraction(1, 1) / candidate)
+    return prefix_ok, tail_ok, prefix_ext, gamma
+
+
 def certify_mirror_scaling_window(
     b: int,
 ) -> tuple[Fraction, tuple[int, int], int, Fraction, tuple[int, int], int]:
-    """Unconditional p_1-scaling-window certificate (Proposition 4.3) of (theta*(b), Theta*(b))."""
+    """Find minimal scaling-window certificate (Proposition 4.3) of (theta*(b), Theta*(b))."""
     ps = sorted(factor_dict(b).keys())
     p1 = ps[0]
     assert len(ps) >= 2
     heap = [1]
     seen = {1}
     smooth: list[int] = []
-    best_l, wit_l = Fraction(1, 1), (0, 0)
-    best_r, wit_r = Fraction(1, 1), (0, 0)
+    best_lo, wit_lo = Fraction(1, 1), (0, 0)
+    best_hi, wit_hi = Fraction(1, 1), (0, 0)
     checked = 0
-    box_l: int | None = None
-    box_r: int | None = None
+    box_lo: int | None = None
+    box_hi: int | None = None
 
     while len(smooth) < 250_000:
         for _ in range(2_500):
@@ -156,24 +239,24 @@ def certify_mirror_scaling_window(
                     heappush(heap, nv)
         while checked < len(smooth) - 1:
             u, v = smooth[checked], smooth[checked + 1]
-            if Fraction(u + 1, v) < best_l:
+            if Fraction(u + 1, v) < best_lo:
                 for p in range(u + 1, v):
                     if is_prime(p) and all(p % q != 0 for q in ps):
                         r = Fraction(p, v)
-                        if r < best_l:
-                            best_l, wit_l = r, (p, v)
+                        if r < best_lo:
+                            best_lo, wit_lo = r, (p, v)
                         break
-            if Fraction(v - 1, u) > best_r:
+            if Fraction(v - 1, u) > best_hi:
                 for p in range(v - 1, u, -1):
                     if is_prime(p) and all(p % q != 0 for q in ps):
                         r = Fraction(p, u)
-                        if r > best_r:
-                            best_r, wit_r = r, (p, u)
+                        if r > best_hi:
+                            best_hi, wit_hi = r, (p, u)
                         break
             checked += 1
 
         max_u = smooth[-1]
-        if box_l is None and best_l < 1:
+        if box_lo is None and best_lo < 1:
             for i in range(len(smooth) - 1):
                 lo = smooth[i]
                 if p1 * lo > max_u:
@@ -181,14 +264,14 @@ def certify_mirror_scaling_window(
                 ok = True
                 j = i
                 while smooth[j] < p1 * lo:
-                    if smooth[j] * best_l.denominator < smooth[j + 1] * best_l.numerator:
+                    if smooth[j] * best_lo.denominator < smooth[j + 1] * best_lo.numerator:
                         ok = False
                         break
                     j += 1
                 if ok:
-                    box_l = lo
+                    box_lo = lo
                     break
-        if box_r is None and best_r > 1:
+        if box_hi is None and best_hi > 1:
             for i in range(len(smooth) - 1):
                 lo = smooth[i]
                 if p1 * lo > max_u:
@@ -196,18 +279,44 @@ def certify_mirror_scaling_window(
                 ok = True
                 j = i
                 while smooth[j] < p1 * lo:
-                    if smooth[j + 1] * best_r.denominator > smooth[j] * best_r.numerator:
+                    if smooth[j + 1] * best_hi.denominator > smooth[j] * best_hi.numerator:
                         ok = False
                         break
                     j += 1
                 if ok:
-                    box_r = lo
+                    box_hi = lo
                     break
-        if box_l is not None and box_r is not None:
+        if box_lo is not None and box_hi is not None:
             break
 
-    assert box_l is not None and box_r is not None, f"Uncertified scaling window for b={b}"
-    return best_l, wit_l, box_l, best_r, wit_r, box_r
+    assert box_lo is not None and box_hi is not None, f"Uncertified scaling window for b={b}"
+    return best_lo, wit_lo, box_lo, best_hi, wit_hi, box_hi
+
+
+def has_r_ary_factorization(m: int, bound: int, arity: int) -> bool:
+    """Return True iff m * bound^(arity - 1) factors into `arity` integers strictly in (bound, m)."""
+    target = m * (bound ** (arity - 1))
+    cands = [d for d in sorted(divisors_from_pf(factor_dict(target), hi_limit=m)) if d > bound]
+
+    def dfs(rem: int, left: int, idx: int) -> bool:
+        if left == 1:
+            return bound < rem < m
+        if idx >= len(cands):
+            return False
+        # Prune using monotonicity of sorted candidates
+        if cands[idx] ** left > rem:
+            return False
+        if (m - 1) ** left < rem:
+            return False
+        for j in range(idx, len(cands)):
+            a = cands[j]
+            if a ** left > rem:
+                break
+            if rem % a == 0 and dfs(rem // a, left - 1, j):
+                return True
+        return False
+
+    return dfs(target, arity, 0)
 
 
 def find_m2_minus_m3(
@@ -254,15 +363,21 @@ def find_m2_minus_m3(
     return hits
 
 
+def k_minus(a: int, c: int, e1: int, e2: int, k0: int) -> int:
+    return max((a + e1 - 1) // e1, k0 + (c + e2 - 1) // e2)
+
+
+def k_plus(a: int, c: int, e1: int, e2: int, k0: int) -> int:
+    return max(k0 + (a + e1 - 1) // e1, (c + e2 - 1) // e2)
+
+
 def exact_death_level(b: int, m0: int, k0: int, max_k: int = 350) -> int:
     pf_b = factor_dict(b)
     ps = sorted(pf_b.keys())
     assert len(ps) == 2
     p1, p2 = ps
     e1, e2 = pf_b[p1], pf_b[p2]
-    # Fast exact check for prime-numerator or general rational m0 / b^k0 > 1
     pf_m0 = factor_dict(m0)
-    # Remove factors of p1, p2 from m0 for clean divisor iteration
     rem_pf = {p: e for p, e in pf_m0.items() if p not in (p1, p2)}
     base_divs = divisors_from_pf(rem_pf)
     v1_0 = pf_m0.get(p1, 0)
@@ -272,26 +387,32 @@ def exact_death_level(b: int, m0: int, k0: int, max_k: int = 350) -> int:
     log_p1_p2 = math.log(p2) / math.log(p1)
 
     for k in range(k0, max_k + 1):
-        # m * b^k = m0 * b^(2k - k0) has exponents A1 = v1_0 + (2k-k0)*e1, A2 = v2_0 + (2k-k0)*e2
-        # Need d * p1^a1 * p2^a2 in (b^k, x * b^k), i.e. 1 < d * p1^(a1 - k*e1) * p2^(a2 - k*e2) < x
         max_a1 = v1_0 + (2 * k - k0) * e1
         max_a2 = v2_0 + (2 * k - k0) * e2
         for d in base_divs:
-            # For each a2 in [0, max_a2], solve for a1 such that d * p1^(a1-k*e1) * p2^(a2-k*e2) > 1
             for a2 in range(max_a2 + 1):
                 u2 = a2 - k * e2
-                # Need p1^u1 > 1 / (d * p2^u2)
-                # u1 > -(log(d)/log(p1) + u2 * log_p1_p2)
                 est = -(math.log(d) / math.log(p1) + u2 * log_p1_p2)
                 u1_lo = max(-k * e1, math.floor(est) - 1)
                 u1_hi = min(max_a1 - k * e1, math.ceil(est + math.log(x_num / x_den) / math.log(p1)) + 1)
                 for u1 in range(u1_lo, u1_hi + 1):
-                    # Exact integer comparison: 1 < d * p1^u1 * p2^u2 < x_num / x_den
                     num = d * (p1**u1 if u1 >= 0 else 1) * (p2**u2 if u2 >= 0 else 1)
                     den = (p1 ** (-u1) if u1 < 0 else 1) * (p2 ** (-u2) if u2 < 0 else 1)
                     if num > den and num * x_den < x_num * den:
                         return k
     raise AssertionError(f"Did not die up to k={max_k} for b={b}, x={m0}/{b}^{k0}")
+
+
+def cf_prefix_fraction(frac: Fraction, terms: int) -> list[int]:
+    num, den = frac.numerator, frac.denominator
+    out: list[int] = []
+    for _ in range(terms):
+        if den == 0:
+            break
+        q, r = divmod(num, den)
+        out.append(q)
+        num, den = den, r
+    return out
 
 
 def main() -> None:
@@ -300,7 +421,8 @@ def main() -> None:
 
     spf = build_spf(300_005)
 
-    # 1. Theorem 1.2: Pointwise predecessor characterization of M_k^(b,x) across 8 bases
+    # 1. Definition 1.1 edge check & Theorem 1.2 pointwise predecessor criterion across 8 bases
+    assert 3 % 10 != 0  # degree 0 despite 10 not dividing 3
     thm12_cases = [
         (2, 6), (3, 4), (4, 3), (5, 3), (6, 3), (10, 2), (12, 2), (15, 2),
     ]
@@ -319,9 +441,19 @@ def main() -> None:
             brute = not any(v > bound for v in divisors_from_pf(pf_all, hi_limit=m))
             pred = in_mk_coprime_via_thm12(m, bound, s_k, pf_m)
             assert brute == pred, f"Theorem 1.2 mismatch b={b}, k={k}, m={m}"
-    print("  [OK] Theorem 1.2 pointwise b-smooth predecessor criterion verified across 8 bases (0 mismatches)")
+    print("  [OK] Def. 1.1 & Theorem 1.2 pointwise b-smooth predecessor criterion (8 bases, 0 mismatches)")
 
-    # 2. Theorem 2.1 & Table 1: Sharp Universal Upper Wall W_k(b) & large-scale scans
+    # 2. Theorem 2.1, Closed-Form Wall Identity (2 <= B <= 2500), & Table 1
+    for prime_b in (2, 3, 5, 7):
+        s_p = divisors_of_bk(prime_b, 1)
+        wall_p = max(Fraction(s_p[i + 1], s_p[i]) for i in range(len(s_p) - 1))
+        assert wall_p == Fraction(prime_b, 1) == wall_closed_form({prime_b: 1})
+    for big_b in range(2, 2501):
+        pf_big = factor_dict(big_b)
+        divs_big = sorted(divisors_from_pf(pf_big))
+        w_brute = max(Fraction(divs_big[i + 1], divs_big[i]) for i in range(len(divs_big) - 1))
+        assert w_brute == wall_closed_form(pf_big), f"Closed-form wall mismatch at B={big_b}"
+
     table1_cases = [
         (2, 10, Fraction(2, 1), 123, 0, "1.84668"),
         (3, 7, Fraction(3, 1), 596, 0, "2.85368"),
@@ -347,11 +479,8 @@ def main() -> None:
         pf_b = factor_dict(b)
         p1 = min(pf_b)
         s_k = divisors_of_bk(b, k)
-        wall = max(
-            Fraction(p1, 1),
-            max(Fraction(s_k[i + 1], s_k[i]) for i in range(len(s_k) - 1) if s_k[i] >= 2),
-        )
-        assert wall == exp_wall, f"Wall mismatch b={b}, k={k}: {wall} != {exp_wall}"
+        wall = max(Fraction(s_k[i + 1], s_k[i]) for i in range(len(s_k) - 1))
+        assert wall == exp_wall == wall_closed_form({p: e * k for p, e in pf_b.items()})
         upper = (int(math.ceil(float(wall))) + 1) * bound
         cnt = 0
         gt_p1 = 0
@@ -366,21 +495,26 @@ def main() -> None:
                 max_m = m
                 if m > p1 * bound:
                     gt_p1 += 1
-        assert cnt == exp_cnt and gt_p1 == exp_gt_p1, (
-            f"Table 1 mismatch b={b}, k={k}: {(cnt, gt_p1)} != {(exp_cnt, exp_gt_p1)}"
-        )
-        assert f"{max_m / bound:.5f}" == exp_max_str, (
-            f"Table 1 max_x mismatch b={b}, k={k}: {max_m / bound:.5f} != {exp_max_str}"
-        )
-    # Verify exact p2^(k*e2 + 1) attainment on all omega(b)=2 sub-onset cases
+        assert cnt == exp_cnt and gt_p1 == exp_gt_p1
+        assert f"{max_m / bound:.5f}" == exp_max_str
     for b, k, p2 in ((10, 1, 5), (22, 2, 11), (26, 2, 13), (34, 2, 17), (34, 3, 17), (38, 2, 19)):
         bound = b**k
         pf_b = factor_dict(b)
         m_star = p2 ** (k * pf_b[p2] + 1)
         assert in_mk_exact(m_star, b, k, bound, divisors_of_bk(b, k), pf_b, {p2: k * pf_b[p2] + 1})
-    print("  [OK] Theorem 2.1 & Table 1 (18 exhaustive scans through 300,000, 0 wall violations) verified")
+    print("  [OK] Theorem 2.1, closed-form W(B) (2..2500), & Table 1 (18 scans through 300,000) verified")
 
-    # 3. Theorem 3.1 & Table 2: Base-2 Mersenne-prime mirror frontiers k=3..20 & odd prime-power hits
+    # 3. Theorem 3.1 (including (p,K)=(2,2) sentinel regression) & Table 2
+    comps_2_2 = [
+        m for m in range(5, 8)
+        if m % 2 != 0 and (not is_prime(m))
+        and in_mk_coprime_via_thm12(m, 4, [1, 2, 4], factor_dict(m))
+    ]
+    assert comps_2_2 == []
+    m_max_2_2 = max(comps_2_2 + [4])
+    u_2_2 = ((1 << 1) - 1) * ((1 << 2) - 1)
+    assert m_max_2_2 == 4 and u_2_2 == 3 < 4 and m_max_2_2 <= max(4, u_2_2)
+
     expected_mmax2 = {
         3: 9, 4: 21, 5: 49, 6: 93, 7: 217, 8: 427, 9: 961, 10: 1891,
         11: 3937, 12: 7781, 13: 16129, 14: 31877, 15: 64643, 16: 129667,
@@ -390,11 +524,12 @@ def main() -> None:
         bound = 1 << k
         s_k = [1 << j for j in range(k + 1)]
         ub = ((1 << ((k + 1) // 2)) - 1) * ((1 << ((k + 2) // 2)) - 1)
+        assert ub > bound
         m_max = next(
             m for m in range(2 * bound - 1, bound, -2)
             if (not is_prime(m)) and in_mk_coprime_via_thm12(m, bound, s_k, factor_dict(m))
         )
-        assert m_max == exp_m <= ub, f"Table 2 mismatch k={k}: {m_max} vs {exp_m}"
+        assert m_max == exp_m <= ub
         for delta in (1, 3):
             cand = 2 * bound - delta
             assert in_mk_coprime_via_thm12(cand, bound, s_k, factor_dict(cand)) == is_prime(cand)
@@ -405,18 +540,23 @@ def main() -> None:
         (3, 2, 14), (3, 3, 49), (3, 4, 161), (3, 5, 553), (3, 6, 1817), (3, 7, 6241),
         (5, 2, 69), (5, 3, 529), (5, 4, 2599), (7, 2, 235), (7, 3, 2209),
     ]
-    for p, K, exp_m in odd_hits:
-        bound = p**K
-        s_k = [p**j for j in range(K + 1)]
-        ub = max(2 * bound, (p ** ((K + 1) // 2) - 2) * (p ** ((K + 2) // 2) - 2))
+    for p, big_k, exp_m in odd_hits:
+        bound = p**big_k
+        s_k = [p**j for j in range(big_k + 1)]
+        ub = max(2 * bound, (p ** ((big_k + 1) // 2) - 2) * (p ** ((big_k + 2) // 2) - 2))
         m_max = next(
             m for m in range(p * bound - 1, bound, -1)
             if m % p != 0 and (not is_prime(m)) and in_mk_coprime_via_thm12(m, bound, s_k, factor_dict(m))
         )
-        assert m_max == exp_m <= ub, f"Odd hit mismatch p={p}, K={K}: {m_max} vs {exp_m}"
-    print("  [OK] Theorem 3.1 & Table 2 (base-2 Mersenne frontiers k=3..20, odd prime-power hits) verified")
+        assert m_max == exp_m <= ub
+    print("  [OK] Theorem 3.1 ((2,2) sentinel regression, k=3..20 Mersenne frontiers, odd hits) verified")
 
-    # 4. Theorem 4.2, Prop. 4.3, Cor. 4.4-4.5 & Table 3: All 23 scaling-window certificates through P_7#
+    # 4. Theorem 4.2, Prop. 4.3 (prefix + tail regression), Cor. 4.4-4.5 & Table 3
+    p_ok_hi, t_ok_hi, ext_hi, gam_hi = validate_scaling_certificate(10, 16, Fraction(7, 5), "upper")
+    assert (not p_ok_hi) and t_ok_hi and ext_hi == Fraction(3, 2) and gam_hi == Fraction(32, 25)
+    p_ok_lo, t_ok_lo, ext_lo, gam_lo = validate_scaling_certificate(10, 16, Fraction(3, 4), "lower")
+    assert (not p_ok_lo) and t_ok_lo and ext_lo == Fraction(11, 16) and gam_lo == Fraction(32, 25)
+
     expected_mirror = [
         (6, Fraction(37, 48), (37, 48), 48, Fraction(47, 36), (47, 36), 48),
         (10, Fraction(11, 16), (11, 16), 16, Fraction(3, 2), (3, 2), 16),
@@ -446,19 +586,18 @@ def main() -> None:
     for b, exp_tl, exp_wl, exp_bl, exp_tr, exp_wr, exp_br in expected_mirror:
         tl, wl, bl, tr, wr, br = certify_mirror_scaling_window(b)
         p1 = min(factor_dict(b))
-        assert (tl, wl, bl, tr, wr, br) == (exp_tl, exp_wl, exp_bl, exp_tr, exp_wr, exp_br), (
-            f"Table 3 mismatch b={b}: {(tl, wl, bl, tr, wr, br)}"
-        )
+        assert (tl, wl, bl, tr, wr, br) == (exp_tl, exp_wl, exp_bl, exp_tr, exp_wr, exp_br)
+        ok_l1, ok_l2, _, _ = validate_scaling_certificate(b, bl, tl, "lower")
+        ok_r1, ok_r2, _, _ = validate_scaling_certificate(b, br, tr, "upper")
+        assert ok_l1 and ok_l2 and ok_r1 and ok_r2, f"Prop 4.3 certificate failed b={b}"
         assert Fraction(1, p1) < tl < 1 < tr < p1
         if tl * tr < 1:
             lt_one_count += 1
     assert lt_one_count == 2  # b = 14 and b = 34
-    # Radical invariance check
     for b1, b2 in ((6, 12), (10, 20), (30, 60)):
         r1 = certify_mirror_scaling_window(b1)
         r2 = certify_mirror_scaling_window(b2)
         assert r1[0] == r2[0] and r1[3] == r2[3]
-    # Corollary 4.5: Primorial mirror bound Theta*(P_m#) < (p_m + 1) / (p_m - 1)
     for _pm, last_p, th_r in (
         (6, 3, Fraction(47, 36)),
         (30, 5, Fraction(7, 6)),
@@ -468,7 +607,6 @@ def main() -> None:
         (510510, 17, Fraction(19, 18)),
     ):
         assert th_r < Fraction(last_p + 1, last_p - 1)
-    # Corollary 4.4: Exact base-10 mirror onset k_0*(10) = 6
     for k, exp_max in ((3, 1843), (4, 15721), (5, 157921)):
         bound = 10**k
         s_k = divisors_of_bk(10, k)
@@ -481,7 +619,6 @@ def main() -> None:
     s6_10 = divisors_of_bk(10, 6)
     assert 1499937 == 3 * 499979 and is_prime(499979)
     assert in_mk_coprime_via_thm12(1499937, 10**6, s6_10, {3: 1, 499979: 1})
-    # Verify every prime p <= sqrt(2) * 10^3 coprime to 10 satisfies p / prev_{S_6(10)}(p) <= 3/2
     for p in primes_up_to(math.isqrt(2 * 10**6)):
         if p in (2, 5):
             continue
@@ -489,9 +626,25 @@ def main() -> None:
         assert Fraction(p, u) <= Fraction(3, 2)
     ps_2m = primes_up_to(2_000_000)
     assert sum(1 for p in ps_2m if 1_500_000 < p < 2_000_000) == 34778
-    print("  [OK] Theorem 4.2, Prop. 4.3, Cor. 4.4-4.5 & Table 3 (23 bases through P_7# = 510510) verified")
+    print("  [OK] Theorem 4.2, Prop. 4.3 (b=10 false-candidate rejections + 46 certs), Cor. 4.4-4.5 verified")
 
-    # 5. Theorem 5.1 & Table 4: r-ary nesting for omega(b)<=2 & delayed omega(b)=3 shattering
+    # 5. Theorem 5.1 (all-arity nesting for omega(b)<=2) & Table 4
+    checked_implications = 0
+    for big_b in range(2, 13):
+        assert len(factor_dict(big_b)) <= 2
+        for m in range(big_b + 1, 2 * big_b + 1):
+            if m % big_b == 0:
+                continue
+            states = [not has_r_ary_factorization(m, big_b, r) for r in (2, 3, 4, 5)]
+            for idx in range(3):
+                if states[idx]:
+                    assert states[idx + 1], f"Nesting failed B={big_b}, m={m}, r={idx + 2}"
+                checked_implications += 1
+    assert checked_implications == 198
+    # Outside omega(b) <= 2, binary-to-ternary nesting breaks at B=42 for m=55, 65
+    for m_out in (55, 65):
+        assert (not has_r_ary_factorization(m_out, 42, 2)) and has_r_ary_factorization(m_out, 42, 3)
+
     for b, k in ((2, 5), (3, 3), (5, 2), (6, 2), (10, 2), (12, 1), (15, 2)):
         p1 = min(factor_dict(b))
         assert find_m2_minus_m3(b, k, p1 * (b**k), spf) == []
@@ -502,11 +655,7 @@ def main() -> None:
     assert len(sqfree_w3) == 22
     k1_shatter: dict[int, list[tuple[int, tuple[int, int, int]]]] = {}
     for b in sqfree_w3:
-        s_1 = divisors_of_bk(b, 1)
-        w1 = max(
-            Fraction(min(factor_dict(b)), 1),
-            max(Fraction(s_1[i + 1], s_1[i]) for i in range(len(s_1) - 1) if s_1[i] >= 2),
-        )
+        w1 = wall_closed_form(factor_dict(b))
         hits = find_m2_minus_m3(b, 1, int(math.ceil(float(w1) * b)) + 1, spf)
         if hits:
             k1_shatter[b] = hits
@@ -521,9 +670,14 @@ def main() -> None:
     hits_30_3 = find_m2_minus_m3(30, 3, 36_000, spf)
     assert len(hits_30_3) == 86 and hits_30_3[0] == (28006, (27135, 27360, 27500))
     assert 27135 * 27360 * 27500 == 28006 * 27000 * 27000
-    print("  [OK] Theorem 5.1 & Table 4 (omega<=2 nesting, 22 w=3 bases, delayed b=30 k=3) verified")
+    print(f"  [OK] Theorem 5.1 & Table 4 (all-arity r=2..5, {checked_implications} implications, w=3) verified")
 
-    # 6. Theorem 6.1 & Table 5: Diophantine lifetimes & ceexp-certified CF(log_{p1}(p2))
+    # 6. Theorem 6.1 ((6, 11/6) regression + k_pm formulas) & Table 5
+    divs_66 = [d for d in sorted(divisors_from_pf(factor_dict(66))) if 6 < d < 11]
+    divs_2376 = [d for d in sorted(divisors_from_pf(factor_dict(2376))) if 36 < d < 66]
+    assert divs_66 == [] and divs_2376 == [44, 54]
+    assert exact_death_level(6, 11, 1, max_k=10) == 2 == k_minus(1, 1, 1, 1, 1)
+
     cf_checks = [
         (2, 3, [1, 1, 1, 2, 2, 3, 1, 5]),
         (2, 5, [2, 3, 9, 2, 2, 4, 6, 2]),
@@ -534,6 +688,7 @@ def main() -> None:
         val = compute.log(p2) / compute.log(p1)
         got_cf = list(val.cf(8))
         assert got_cf == exp_cf, f"CF(log_{p1}({p2})) mismatch: {got_cf} != {exp_cf}"
+
     table5_checks = [
         (6, 7, 1, 3),
         (6, 37, 2, 19),
@@ -549,85 +704,206 @@ def main() -> None:
         (15, 227, 2, 65),
     ]
     for b, m0, k0, exp_k in table5_checks:
-        got_k = exact_death_level(b, m0, k0, max_k=exp_k + 5)
-        assert got_k == exp_k, f"Table 5 mismatch b={b}, {m0}/{b}^{k0}: {got_k} != {exp_k}"
-    # Verify 100-number base-10 histogram on [1.01 .. 2.00]
+        assert exact_death_level(b, m0, k0, max_k=exp_k + 5) == exp_k
+    # Exact k_- / k_+ agreement on all six prime-numerator entries, plus v_2(38)=1 note
+    assert k_minus(3, 2, 1, 1, 1) == 3
+    assert k_minus(19, 12, 1, 1, 2) == 19
+    assert k_plus(8, 5, 1, 1, 2) == 10  # m0=38 shares 2^1 with 6, hitting one level early at k=9
+    assert 10_097_379 * 10_616_832 == 38 * (6**7) * (6**9)
+    assert k_plus(7, 3, 1, 1, 1) == 8
+    assert k_minus(65, 28, 1, 1, 2) == 65
+    assert k_minus(306, 109, 1, 1, 2) == 306
+    assert k_plus(63, 43, 1, 1, 2) == 65
+
     hist: dict[int, int] = {}
     for m0 in range(101, 201):
         kd = exact_death_level(10, m0, 2, max_k=70)
         hist[kd] = hist.get(kd, 0) + 1
     assert hist == {2: 43, 3: 35, 4: 1, 5: 1, 6: 2, 7: 3, 8: 5, 9: 8, 18: 1, 65: 1}
-    print("  [OK] Theorem 6.1 & Table 5 (ceexp-certified CF(log_{p1} p2) & all 12 lifetimes) verified")
+    print("  [OK] Theorem 6.1 ((6,11/6) regression, k_pm formulas, CFs) & Table 5 verified")
 
-    # 7. Theorem 7.1 & Section 8 [emp]: Prime-Zeta decomposition, 30-zero spectrometer, & cross-paper bridges
-    # 7A. Exact Prime-Zeta identity check at s=2 on M_2^(10) truncated at 10^5
-    ps_100k = primes_up_to(100_000)
-    s2_10 = divisors_of_bk(10, 2)
-    comps_m2 = [
-        m for m in range(101, 200)
-        if m % 10 != 0 and spf[m] != m and in_mk_exact(m, 10, 2, 100, s2_10, {2: 1, 5: 1}, factor_with_spf(m, spf))
+    # 7. Theorem 7.1: independent direct-enumeration s=2 check & C(1/m) = -mu(m)/m sanity
+    assert mobius(4) == 0
+    for m_pole in range(1, 13):
+        c_val = Fraction(-mobius(m_pole), m_pole)
+        assert (c_val != 0) == (mobius(m_pole) != 0)
+    limit_s2 = 20_000
+    m2_direct = [
+        m for m in range(101, limit_s2 + 1)
+        if m % 10 != 0 and not any(
+            v > 100 for v in divisors_from_pf(
+                {**factor_with_spf(m, spf),
+                 2: factor_with_spf(m, spf).get(2, 0) + 2,
+                 5: factor_with_spf(m, spf).get(5, 0) + 2},
+                hi_limit=m,
+            )
+        )
     ]
-    assert len(comps_m2) == 34
-    lhs_s2 = sum((m / 100.0) ** -2 for m in comps_m2) + sum((p / 100.0) ** -2 for p in ps_100k if p > 100)
-    rhs_s2 = (100.0**2) * sum(p**-2 for p in ps_100k if p > 100) + sum((m / 100.0) ** -2 for m in comps_m2)
-    assert abs(lhs_s2 - rhs_s2) < 1e-9
+    lhs_s2 = math.fsum(10_000.0 / (m * m) for m in m2_direct)
+    ps_20k = primes_up_to(limit_s2)
+    comps_m2_brute = [
+        m for m in range(101, 201)
+        if m % 10 != 0 and (not is_prime(m)) and all((m * 100) % a != 0 for a in range(101, m))
+    ]
+    assert len(comps_m2_brute) == 34
+    rhs_s2 = (
+        10_000.0 * (math.fsum(1.0 / (p * p) for p in ps_20k) - math.fsum(1.0 / (p * p) for p in ps_20k if p <= 100))
+        + math.fsum(10_000.0 / (m * m) for m in comps_m2_brute)
+    )
+    assert abs(lhs_s2 - rhs_s2) < 1e-12, f"Independent s=2 mismatch: {lhs_s2} vs {rhs_s2}"
+    print("  [OK] Theorem 7.1 (independent direct-enumeration s=2 identity & C(1/m) check) verified")
 
-    # 7B. 10^6-scale 30-zero Hann-windowed spectrometer (Table 6 [emp])
-    ps_1m = [p for p in ps_2m if 100 < p < 1_000_000]
-    lo_ln, span_ln = math.log(100.0), math.log(1_000_000.0) - math.log(100.0)
+    # 8. Section 8.1 [emp]: 31-zero Hann-windowed spectrometer (Table 6) & deterministic bounds
+    midpoints = [(a + b) / 2.0 for a, b in zip(RIEMANN_ZEROS_31, RIEMANN_ZEROS_31[1:])]
+    gammas_60 = list(RIEMANN_ZEROS_31[:30]) + midpoints
 
-    def hann_probe(seq: list[int], gamma: float) -> float:
-        total = 0.0
+    def hann_spectrum(seq: list[int], lo_b: int) -> list[float]:
+        lo_ln = math.log(lo_b)
+        span_ln = math.log(1_000_000.0) - lo_ln
+        samples: list[tuple[float, float]] = []
         for n in seq:
             ln_n = math.log(n)
-            s = math.sin(math.pi * (ln_n - lo_ln) / span_ln)
-            total += (s * s) * (ln_n / math.sqrt(n)) * math.cos(gamma * ln_n)
-        return total
+            sv = math.sin(math.pi * (ln_n - lo_ln) / span_ln)
+            samples.append((ln_n, (sv * sv) * ln_n / math.sqrt(n)))
+        return [math.fsum(w * math.cos(g * x) for x, w in samples) for g in gammas_60]
 
-    # Evaluate on the 34 composite elements of M_2^(10) directly to get exact delta |R_P - R_M2|!
-    max_dev = max(abs(hann_probe(comps_m2, g)) for g in RIEMANN_ZEROS_30)
-    assert abs(max_dev - 0.02659) < 1e-4, f"Unexpected max_dev={max_dev}"
-    # Verify mean on primes over the 30 zeros matches Table 6 (-4.602)
-    vals_p = [hann_probe(ps_1m, g) for g in RIEMANN_ZEROS_30]
-    assert all(v < -1.0 for v in vals_p)
-    assert abs((sum(vals_p) / len(vals_p)) - (-4.602)) < 0.002
+    def hann_det_bound(seq: list[int], lo_b: int) -> float:
+        lo_ln = math.log(lo_b)
+        span_ln = math.log(1_000_000.0) - lo_ln
+        terms: list[float] = []
+        for n in seq:
+            ln_n = math.log(n)
+            sv = math.sin(math.pi * (ln_n - lo_ln) / span_ln)
+            terms.append((sv * sv) * ln_n / math.sqrt(n))
+        return math.fsum(terms)
 
-    # 7C. Cross-paper exact witnesses (Section 8.2 [emp]): Fermat-2 PSPs, g_2(n)=0 & Gaussian norms
-    d4_set = set(decimal_level_irreducibles(4, base=10))
+    def summarize_spec(vals: list[float]) -> tuple[float, float, int, float, float, float]:
+        xz, yc = vals[:30], vals[30:]
+        mz, sz = statistics.mean(xz), statistics.stdev(xz)
+        mc, sc = statistics.mean(yc), statistics.stdev(yc)
+        wt = (mz - mc) / math.sqrt((sz * sz + sc * sc) / 30.0)
+        return mz, sz, sum(1 for v in xz if v < -1.0), mc, sc, wt
+
+    expected_spec = {
+        100: (
+            34, 0.02659, 0.03065, 0.16847,
+            (-4.602, 0.238, 30, -0.359, 1.489, -15.42),
+            (-4.605, 0.240, 30, -0.357, 1.491, -15.41),
+        ),
+        1000: (
+            284, 0.18659, 0.19593, 1.09491,
+            (-3.445, 0.316, 30, -0.347, 1.679, -9.93),
+            (-3.430, 0.313, 30, -0.338, 1.684, -9.89),
+        ),
+    }
+    for lo_b, (exp_nc, exp_dz, exp_da, exp_bd, exp_p, exp_m) in expected_spec.items():
+        ps_rng = [p for p in ps_2m if lo_b < p < 1_000_000]
+        cs_rng = [
+            m for m in range(lo_b + 1, 2 * lo_b + 1)
+            if m % 10 != 0 and (not is_prime(m)) and all((m * lo_b) % a != 0 for a in range(lo_b + 1, m))
+        ]
+        assert len(cs_rng) == exp_nc
+        sp_p = hann_spectrum(ps_rng, lo_b)
+        sp_c = hann_spectrum(cs_rng, lo_b)
+        sp_m = [x + y for x, y in zip(sp_p, sp_c)]
+        max_dz = max(abs(y) for y in sp_c[:30])
+        max_da = max(abs(y) for y in sp_c)
+        det_bd = hann_det_bound(cs_rng, lo_b)
+        assert max_dz <= max_da <= det_bd
+        assert f"{max_dz:.5f}" == f"{exp_dz:.5f}"
+        assert f"{max_da:.5f}" == f"{exp_da:.5f}"
+        assert f"{det_bd:.5f}" == f"{exp_bd:.5f}"
+        for got_vals, exp_vals in ((summarize_spec(sp_p), exp_p), (summarize_spec(sp_m), exp_m)):
+            assert f"{got_vals[0]:.3f}" == f"{exp_vals[0]:.3f}"
+            assert f"{got_vals[1]:.3f}" == f"{exp_vals[1]:.3f}"
+            assert got_vals[2] == exp_vals[2]
+            assert f"{got_vals[3]:.3f}" == f"{exp_vals[3]:.3f}"
+            assert f"{got_vals[4]:.3f}" == f"{exp_vals[4]:.3f}"
+            assert f"{got_vals[5]:.2f}" == f"{exp_vals[5]:.2f}"
+
+    # 9. Section 8.2 [emp]: Table 7 modular-residue checks & cross-paper witnesses
+    d4_list = list(decimal_level_irreducibles(4, base=10))
+    d4_set = set(d4_list)
+    d4_imp = [n for n in d4_list if not is_prime(n)]
     s4_10 = divisors_of_bk(10, 4)
-    for n in (8321, 8481):
-        assert n in d4_set and pow(2, n, n) == 2
+    m4_list = [
+        m for m in range(10_001, 20_000)
+        if m % 10 != 0 and in_mk_exact(m, 10, 4, 10_000, s4_10, {2: 1, 5: 1}, factor_with_spf(m, spf))
+    ]
+    m4_imp = [n for n in m4_list if not is_prime(n)]
+    m4x_imp = [n for n in m4_imp if math.gcd(n, 10) == 1]
+    primes_2k = primes_up_to(20_000)[:2000]
+    comps_5k = [n for n in range(5_001, 10_000) if not is_prime(n)][:2000]
+
+    table7_expected = [
+        (primes_2k, 2000, "0.0020", "0.0072", "0.0166", "100.0"),
+        (d4_list, 2105, "0.2075", "0.2557", "0.3086", "26.7"),
+        (d4_imp, 1545, "0.2826", "0.3478", "0.4189", "0.1"),
+        (m4_list, 3218, "0.1357", "0.2488", "0.2566", "32.2"),
+        (m4_imp, 2185, "0.1998", "0.3660", "0.3769", "0.1"),
+        (m4x_imp, 602, "0.2824", "0.3627", "0.4967", "0.2"),
+        (comps_5k, 2000, "0.3639", "0.4467", "0.4712", "0.1"),
+    ]
+    for seq, exp_n, exp_n2, exp_n10, exp_n30, exp_fp in table7_expected:
+        assert len(seq) == exp_n
+        n2 = math.fsum(pow(2, x, x) / x for x in seq) / exp_n
+        n10 = math.fsum(pow(10, x, x) / x for x in seq) / exp_n
+        n30 = math.fsum(pow(30, x, x) / x for x in seq) / exp_n
+        fp = 100.0 * sum(1 for x in seq if pow(2, x, x) == 2) / exp_n
+        assert f"{n2:.4f}" == exp_n2
+        assert f"{n10:.4f}" == exp_n10
+        assert f"{n30:.4f}" == exp_n30
+        assert f"{fp:.1f}" == exp_fp
+
+    diffs_m4 = [(pow(10, x, x) - pow(2, x, x)) / x for x in m4_imp]
+    t_paired = statistics.mean(diffs_m4) / (statistics.stdev(diffs_m4) / math.sqrt(len(diffs_m4)))
+    assert f"{statistics.mean(diffs_m4):.4f}" == "0.1662"
+    assert f"{t_paired:.2f}" == "20.46"
+
+    psps_20k = [n for n in range(9, 20_000, 2) if (not is_prime(n)) and pow(2, n, n) == 2]
+    assert len(psps_20k) == 36
+    assert [n for n in psps_20k if n in d4_set] == [8321, 8481]
     assert mobius_residue_antisequence(2, 8321) == -2
-    for n in (10261, 10585):
-        assert in_mk_exact(n, 10, 4, 10_000, s4_10, {2: 1, 5: 1}, factor_with_spf(n, spf))
-        assert pow(2, n, n) == 2
+    m4_set = set(m4_list)
+    assert [n for n in psps_20k if n in m4_set] == [10261, 10585]
     assert mobius_residue_antisequence(2, 10261) == -2
-    assert in_mk_exact(12005, 10, 4, 10_000, s4_10, {2: 1, 5: 1}, factor_with_spf(12005, spf))
-    assert mobius_residue_antisequence(2, 12005) == 0
-    assert not any(
-        (n % 2 == 1) and spf[n] != n and mobius_residue_antisequence(2, n) == 0
-        for n in d4_set
-    )
+
+    g2_zeros = [
+        n for n in range(9, 20_000, 2)
+        if (not is_prime(n)) and mobius_residue_antisequence(2, n) == 0
+    ]
+    assert len(g2_zeros) == 7
+    assert [n for n in g2_zeros if n in d4_set] == []
+    assert [n for n in g2_zeros if n in m4_set] == [12005]
+
     d3_set = set(decimal_level_irreducibles(3, base=10))
     s3_10 = divisors_of_bk(10, 3)
     m3_set = {
         m for m in range(1001, 2000)
         if m % 10 != 0 and in_mk_exact(m, 10, 3, 1000, s3_10, {2: 1, 5: 1}, factor_with_spf(m, spf))
     }
-    g_tot_l = g_hit_l = g_tot_r = g_hit_r = 0
+    g_tot_lo = g_hit_lo = g_tot_hi = g_hit_hi = 0
     for a in range(1, 46):
         for b_im in range(0, 46):
             norm = a * a + b_im * b_im
             if 500 <= norm < 1000:
-                g_tot_l += 1
+                g_tot_lo += 1
                 if norm in d3_set:
-                    g_hit_l += 1
+                    g_hit_lo += 1
             elif 1000 < norm < 2000:
-                g_tot_r += 1
+                g_tot_hi += 1
                 if norm in m3_set:
-                    g_hit_r += 1
-    assert (g_hit_l, g_tot_l) == (262, 392) and (g_hit_r, g_tot_r) == (353, 782)
-    print("  [OK] Theorem 7.1 & Section 8 [emp] (Prime-Zeta, 30-zero spectrometer, cross-paper witnesses) verified")
+                    g_hit_hi += 1
+    assert (g_hit_lo, g_tot_lo) == (262, 392) and (g_hit_hi, g_tot_hi) == (353, 782)
+
+    d1_list = list(decimal_level_irreducibles(1, base=10))
+    assert d1_list == [5, 6, 7, 8, 9]
+    assert cf_prefix_fraction(sum(Fraction(1, n**n) for n in d1_list), 4) == [0, 2917, 1, 11]
+    m1_list = [m for m in range(11, 30) if m % 10 != 0 and all((m * 10) % a != 0 for a in range(11, m))]
+    assert cf_prefix_fraction(sum(Fraction(1, n**n) for n in m1_list), 12) == [
+        0, 276205731956, 1, 1, 3, 1, 1, 2, 1, 20, 1, 1,
+    ]
+    print("  [OK] Section 8 [emp] (31-zero Table 6, Table 7, pseudoprimes, g2=0, Gaussian, power-tower) verified")
 
     print(f"ALL PAPER 23 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 
