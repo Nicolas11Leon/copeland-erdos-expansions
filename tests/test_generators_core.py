@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from functools import partial
+from itertools import islice
+from math import gcd, prod
 import unittest
+from unittest import mock
 
+from ceexp.generators import composite
 from ceexp.generators import (
     iter_coprime_hcns,
     iter_factorials,
@@ -23,6 +29,18 @@ from ceexp.generators import (
     take,
     tau_r_from_exponents,
 )
+
+
+# The bases of the 4.2.0 audit (None to 3 * 5 * 7 * 11 * 13) and a few more: a prime, a large
+# prime, and an integer past 64 bits.
+RECORD_BASES = (None, 1, 2, 3, 5, 6, 7, 10, 30, 97, 210, 2310, 15015, 30030, 510510, 2**64 + 1)
+
+
+def _heap_records(r: int, limit: int | None, coprime_to: int | None) -> Iterator[composite.MultiplicativeRecord]:
+    """The records of tau_r from the heap of iter_multiplicative_records, in Python."""
+    return composite.iter_multiplicative_records(
+        partial(tau_r_from_exponents, r=r), limit=limit, max_exp=r, coprime_to=coprime_to
+    )
 
 
 class TestPrimeGenerators(unittest.TestCase):
@@ -88,6 +106,96 @@ class TestCompositeRecordGenerators(unittest.TestCase):
             [r.value for r in z10_recs],
             [9, 63, 231, 693, 3003, 9009, 51051, 153153],
         )
+
+    def test_direct_tau1_tau2_records_match_the_heap(self) -> None:
+        # #428: r = 1, 2 enumerate the primorial products directly. The checks of the 4.2.0
+        # audit, on more bases: the heap of iter_multiplicative_records with the same score is
+        # the reference, on unbounded prefixes of 80 records and on limits empty, small, just
+        # before, on and just after each of the first 25 records, and up to 10**75.
+        compared = 0
+        for r in (1, 2):
+            for coprime_to in RECORD_BASES:
+                prefix = list(islice(_heap_records(r, None, coprime_to), 80))
+                with self.subTest(r=r, coprime_to=coprime_to, limit=None):
+                    self.assertEqual(list(islice(iter_tau_r_records(r, coprime_to=coprime_to), 80)), prefix)
+                limits = {-1, 0, 1, 2, 3, 4, 5, 6, 10, 12, 30, 210, 10_000, 10**6, 10**35, 10**40, 10**75}
+                for rec in prefix[:25]:
+                    limits |= {rec.value - 1, rec.value, rec.value + 1}
+                for limit in sorted(limits):
+                    if limit < prefix[-1].value:  # the records up to a limit are a prefix
+                        expected = [rec for rec in prefix if rec.value <= limit]
+                    else:
+                        expected = list(_heap_records(r, limit, coprime_to))
+                    with self.subTest(r=r, coprime_to=coprime_to, limit=limit):
+                        self.assertEqual(list(iter_tau_r_records(r, limit=limit, coprime_to=coprime_to)), expected)
+                    compared += 1
+        self.assertGreaterEqual(compared, 2 * len(RECORD_BASES) * 80)
+
+    def test_direct_tau1_tau2_records_match_a_count_of_divisors(self) -> None:
+        # An oracle independent of the generators: tau_r(n) counted over the multiples of each
+        # divisor with Omega = r, for every n up to 20,000, and its strict records.
+        limit = 20_000
+        spf = list(range(limit + 1))
+        for p in range(2, 142):
+            if spf[p] == p:
+                for m in range(p * p, limit + 1, p):
+                    if spf[m] == m:
+                        spf[m] = p
+        omega = [0, 0] + [0] * (limit - 1)
+        for n in range(2, limit + 1):
+            omega[n] = omega[n // spf[n]] + 1
+        for r in (1, 2):
+            tau = [0] * (limit + 1)
+            for d in range(2, limit + 1):
+                if omega[d] == r:
+                    for m in range(d, limit + 1, d):
+                        tau[m] += 1
+            for coprime_to in RECORD_BASES:
+                expected, best = [], 0
+                for n in range(2, limit + 1):
+                    if (coprime_to is None or gcd(n, coprime_to) == 1) and tau[n] > best:
+                        best = tau[n]
+                        expected.append((n, best))
+                with self.subTest(r=r, coprime_to=coprime_to):
+                    found = [(x.value, x.score) for x in iter_tau_r_records(r, limit=limit, coprime_to=coprime_to)]
+                    self.assertEqual(found, expected)
+
+    def test_direct_records_past_the_prime_tables(self) -> None:
+        # The direct enumeration takes its primes from the table of the 18 primes below 64,
+        # then from that of the 309 primes below 2,048, then from the sieve: bases that exclude
+        # all or most of a table, and more primorials than a table holds, cross into the next.
+        small, large = (composite._record_primes(bound) for bound in composite._RECORD_PRIME_TABLES)
+        self.assertEqual((len(small), len(large)), (18, 309))
+        self.assertEqual(large[: len(small)], small)
+        cases = [(1, None, 320), (2, None, 120)]
+        for table, cut in ((small, 50), (large, 1_000)):
+            every, most = prod(table), prod(p for p in table if p < cut)
+            cases += [(1, every, 5), (2, every, 12), (2, most, 40)]
+        for r, coprime_to, count in cases:
+            with self.subTest(r=r, coprime_to=coprime_to is not None, count=count):
+                reference = list(islice(_heap_records(r, None, coprime_to), count))
+                self.assertEqual(list(islice(iter_tau_r_records(r, coprime_to=coprime_to), count)), reference)
+
+    def test_direct_records_keep_the_other_arguments_on_their_paths(self) -> None:
+        # Arguments outside the direct enumeration take the general path, with its results
+        # and its errors: a bool or float r or limit, a float coprime_to, or one below 1.
+        direct = mock.Mock(side_effect=AssertionError("direct enumeration"))
+        with mock.patch.object(composite, "_direct_tau_records", direct):
+            self.assertEqual([x.value for x in iter_tau_r_records(True, limit=100)], [2, 6, 30])
+            self.assertEqual([x.value for x in iter_tau_r_records(2.0, limit=100)], [4, 12, 30, 60])  # type: ignore[arg-type]
+            self.assertEqual([x.value for x in iter_tau_r_records(2, limit=100.5)], [4, 12, 30, 60])  # type: ignore[arg-type]
+            with self.assertRaisesRegex(ValueError, "coprime_to must be >= 1"):
+                next(iter_tau_r_records(2, coprime_to=0))
+            with self.assertRaises(TypeError):
+                next(iter_tau_r_records(2, coprime_to=10.0))  # type: ignore[arg-type]
+            self.assertEqual(list(iter_tau_r_records(3, limit=10**6)), list(_heap_records(3, 10**6, None)))
+        direct.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "r must be >= 1"):
+            next(iter_tau_r_records(0))
+        # Nothing runs before the first record is asked for, not even the table of primes.
+        with mock.patch.object(composite, "_record_primes", mock.Mock(side_effect=AssertionError("eager"))):
+            pending = iter_tau_r_records(2)
+        self.assertEqual(next(pending).value, 4)
 
     def test_tau3_records_4free(self) -> None:
         # tau_3(n) = #{d | n : Omega(d) = 3}: every record must satisfy v_p <= 3.

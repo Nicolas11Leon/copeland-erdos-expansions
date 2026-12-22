@@ -1169,7 +1169,9 @@ GENERATOR_CASES: list[tuple[str, Callable[[], Any], list[str]]] = [
     ("hcns <= 10^12", lambda: list(gc.iter_hcns(limit=10**12, include_one=False)), ["record_stream"]),
     ("Z[1/10] hcns", lambda: _take(gc.iter_coprime_hcns, 40), ["record_stream"]),
     ("tau_3 records", lambda: _take(lambda: gc.iter_tau_r_records(3), 30), ["record_stream"]),
-    ("tau_2 records, Z[1/10]", lambda: _take(lambda: gc.iter_tau_r_records(2, coprime_to=10), 30), ["record_stream"]),
+    # The records of tau_1 and tau_2 are enumerated directly in Python, on a Python sieve.
+    ("tau_2 records, Z[1/10]", lambda: _take(lambda: gc.iter_tau_r_records(2, coprime_to=10), 30), []),
+    ("tau_1 records", lambda: _take(lambda: gc.iter_tau_r_records(1), 30), []),
     ("D_3 irreducibles", lambda: gr.decimal_level_irreducibles(3), ["decimal_level_irreducibles"]),
     ("D_4 uncovered", lambda: gr.decimal_cross_level_uncovered(4), ["decimal_cross_level_uncovered"]),
     # k = 1 is the prime stream; primorials take their primes from iter_primes.
