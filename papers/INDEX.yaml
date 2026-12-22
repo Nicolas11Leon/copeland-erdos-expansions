@@ -216,3 +216,12 @@ papers:
     verifier: papers/hereditary-base-b-irreducibles-antiprimes/verify_paper24.py
     readme: papers/hereditary-base-b-irreducibles-antiprimes/README.md
     status: preprint
+
+  - id: P25
+    bibkey: LP26y
+    title: "Universal Liouville Transcendence of Localized Semi-Antiprime Power-Tower Sums, Exact q_1-Adic Mersenne Peaks, and Carmichael Modular Inverse Laws on Highly Composite Numbers"
+    dir: papers/universal-liouville-towers-and-hcn-congruences
+    tex: papers/universal-liouville-towers-and-hcn-congruences/universal-liouville-towers-and-hcn-congruences.tex
+    verifier: papers/universal-liouville-towers-and-hcn-congruences/verify_paper25.py
+    readme: papers/universal-liouville-towers-and-hcn-congruences/README.md
+    status: preprint
