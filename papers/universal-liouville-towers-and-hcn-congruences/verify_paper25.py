@@ -6,7 +6,7 @@ Exact q_1-Adic Mersenne Peaks, and Carmichael Modular Inverse Laws on Highly Com
 Verifies every theorem, corollary, proposition, table entry, Shallit palindrome,
 Engel chain, Oppenheim primorial identity, HCN congruence, CRT law, Fermat diagonal
 trap, .ceexp v3 Merkle round-trip, and Benjamini-Hochberg FDR negative control.
-Runs cleanly with bit-identical masked output on stdlib and rust backends.
+Runs cleanly with bit-identical masked output on stdlib, gmpy2, and rust backends.
 """
 from __future__ import annotations
 
@@ -294,6 +294,76 @@ def verify_section_2() -> None:
     assert (3, 0, 154, 3) in b15 and (3, 1, 308, 4) in b15 and 308 == 2 * 154
     print("  Edge witnesses: b=5 (Q_5(2)=6<7 -> 36=2^2*3^2 skips 42, t_min(3)=1 -> 84), b=15 (R_3=308=2*154) OK")
 
+    # Direct divisor-enumeration sanity check on tau_2^(b) up to n <= 2,000 (independent of iter_tau_r_records & Thm 2.1)
+    def omega_big(x: int) -> int:
+        cnt = 0
+        while (x & 1) == 0:
+            cnt += 1
+            x >>= 1
+        d = 3
+        while d * d <= x:
+            while x % d == 0:
+                cnt += 1
+                x //= d
+            d += 2
+        if x > 1:
+            cnt += 1
+        return cnt
+
+    def tau2_brute(n: int) -> int:
+        cnt = 0
+        root = math.isqrt(n)
+        for d in range(1, root + 1):
+            if n % d == 0:
+                if omega_big(d) == 2:
+                    cnt += 1
+                other = n // d
+                if other != d and omega_big(other) == 2:
+                    cnt += 1
+        return cnt
+
+    tau2_table = [0] + [tau2_brute(n) for n in range(1, 2001)]
+    for b in (1, 2, 3, 5, 6, 10, 15, 30):
+        best = 0
+        brute_recs: list[tuple[int, int]] = []
+        for n in range(1, 2001):
+            if math.gcd(n, b) == 1 and tau2_table[n] > best:
+                best = tau2_table[n]
+                brute_recs.append((n, best))
+        pred_small = [(row[2], row[3]) for row in thm21_tau2_records(b, 2000)]
+        assert brute_recs == pred_small, f"brute tau_2^({b}) mismatch <= 2000"
+    print("  Direct divisor-sum tau_2^(b) check (<= 2,000, 8 bases) OK")
+
+    # Remark (penultimate block records): verify v_p(h^h) <= 2h < n <= v_p(n^n) for first block with t_max(m) >= 3
+    for b in (1, 2, 10):
+        qs = coprime_primes(b, 80)
+        Q = [1]
+        for q in qs:
+            Q.append(Q[-1] * q)
+        m_pen = next(m for m in range(3, len(qs)) if Q[3] < qs[m])
+        t_pen = max(t for t in range(1, m_pen + 1) if Q[t] < qs[m_pen])
+        assert t_pen >= 3
+        n_pen = Q[m_pen] * Q[t_pen - 1]
+        n_next = qs[t_pen - 1] * n_pen
+        assert n_next == Q[m_pen] * Q[t_pen]
+        fm = factorize(n_pen)
+        for m0 in range(1, m_pen + 1):
+            if m0 == 1:
+                ts: list[int] = [1]
+            else:
+                t_lo = 1 if Q[m0 - 1] < qs[m0 - 1] else 0
+                t_hi = max(t for t in range(1, m0 + 1) if Q[t] < qs[m0])
+                ts = list(range(t_lo, t_hi + 1))
+            for t0 in ts:
+                h = Q[t0] * Q[m0]
+                if h >= n_pen:
+                    continue
+                assert 3 * h <= n_pen
+                fh = factorize(h)
+                for p, e in fh.items():
+                    assert p in fm and e * h <= 2 * h < n_pen <= fm[p] * n_pen
+    print("  Remark (penultimate block record Liouville shortcut, b in {1,2,10}) OK")
+
     # Exact tau_3^(b) biquadratic-free & brute-force verification
     def tau3_brute(n: int) -> int:
         cnt = 0
@@ -467,7 +537,7 @@ def verify_section_3() -> None:
             assert cf_ce[3] == M - 1
             hit = True
         else:
-            assert R_lo >= thresh and cf_ce[3] < M - 1
+            assert R_lo > thresh and cf_ce[3] < M - 1
             hit = False
         # Cross-check exact closed-form rational expression for x_3
         def eval_x3(R: Fraction) -> Fraction:
@@ -590,7 +660,17 @@ def verify_section_4() -> None:
         if all(n % ((p - 1) & -(p - 1)) == 0 for p in pf if p > 2):
             h3_two_ok += 1
     assert h3_cop_ok == len(h3) and h3_two_ok == len(h3) and h3_full_ok < len(h3)
-    print(f"  Odd-base control Z[1/3]-HCN <= 10^12: {h3_cop_ok}/{len(h3)} rad(3)-coprime OK, {h3_full_ok}/{len(h3)} full (p-1)|n")
+    # Explicit odd-base regression check for Theorem 4.3(b): b=3, n=140, p=7
+    def tau_brute(n: int) -> int:
+        return sum(1 for d in range(1, n + 1) if n % d == 0)
+
+    tau_140 = tau_brute(140)
+    max_prior_140 = max(tau_brute(u) for u in range(1, 140) if math.gcd(u, 3) == 1)
+    assert math.gcd(140, 3) == 1 and tau_140 == 12 and max_prior_140 == 10 and tau_140 > max_prior_140
+    assert 140 % 7 == 0 and math.gcd(6, 3) == 3 > 1 and 140 % 6 != 0
+    assert split_smooth_coprime(6, 3)[1] == 2 and 140 % 2 == 0
+    assert 140 % carmichael_lambda_from_pf(factorize(140)) != 0
+    print(f"  Odd-base control Z[1/3]-HCN <= 10^12: {h3_cop_ok}/{len(h3)} rad(3)-coprime OK, {h3_full_ok}/{len(h3)} full (p-1)|n (b=3,n=140,p=7 regression OK)")
 
 
 def verify_section_5() -> None:
@@ -621,6 +701,32 @@ def verify_section_5() -> None:
     assert diag_s.startswith("030064010937460555094460478333")
     assert anti_s.startswith("141175121048571666105571589444")
 
+    expected_certs = {
+        "Delta_10^N": (
+            5259,
+            "0e531d67597d54599cc6328f12a191cb80a37e7b52c8fb55044dc7cd0cd017f4",
+            "ab39139eb9047a595d7e26af5e2683e2b2e460c516467126a4b455671e993c2e",
+            "8d699d8ed4e3abd980e32aa0ff6b1c557b522de33cbbced4bb3e37e1b97a8165",
+        ),
+        "Delta_10^N'": (
+            5255,
+            "f55b596418199d996d9783b8408c8b8e3c983e0dfbaab23f58253fb496e32535",
+            "572a309067340937ef1d483da30d55f4461b1fc83c224a00917d8ce3541ad876",
+            "81e7e01ab1fe7419201c4c998fe4f1bcb034bad674b7cde37ac45f10a93f2cc6",
+        ),
+        "Delta_10^alt": (
+            5268,
+            "1c9e17ddf24c4586425b55a780a6e541930074e2f2d482df48b60cd53698bd6f",
+            "adb0b05f8fdde5bde071ab6d2d93d1c3222e2393f2a69af9bf3ee664cb5f1cba",
+            "add2f7dce39deb45e2d9fc989336ed2ae328669370585d21f0695c4ed43258c9",
+        ),
+        "pi_3000": (
+            5255,
+            "60d9fe2d0df4769454de9eb5d1968450e692b41728cfa7a0cdba273caa3c9d2a",
+            "41ac00a2e195a036bc415b92b294652ac1a29469d3049dbc6451a00e31806f70",
+            "f1ba90336e8153c9a93f188284db13ba348ae6dbf8bfb4107b033666d46f85ef",
+        ),
+    }
     stats_rows = {}
     for name, s in [
         ("Delta_10^N", diag_s),
@@ -635,13 +741,19 @@ def verify_section_5() -> None:
         blob = ceexp.to_ceexp(cf, block_size=256)
         reader = ceexp.CeexpReader(blob)
         rt = ceexp.from_ceexp(blob, expected_merkle_root=reader.merkle_root_sha256)
+        exp_bytes, exp_terms_h, exp_int_h, exp_merkle_h = expected_certs[name]
+        # stdlib tag is 6 bytes, gmpy2 tag is 5 bytes; mathematical hashes are invariant across all 3 backends
+        assert len(blob) in (exp_bytes, exp_bytes - 1), f"{name}: unexpected v3 size {len(blob)}"
         assert rt.terms == cf.terms
+        assert cf.terms_sha256 == rt.terms_sha256 == exp_terms_h
+        assert cf.interval_sha256 == rt.interval_sha256 == exp_int_h
+        assert reader.merkle_root_sha256 == exp_merkle_h
         a = cf.terms[1:]
         kh = math.exp(sum(math.log(t) for t in a) / len(a))
         cnt1 = sum(1 for t in a if t == 1)
         gk1 = cnt1 / len(a)
         stats_rows[name] = (len(a), kh, gk1, max(a), len(lu.terms), len(en.terms), len(pi.terms), len(blob), reader.merkle_root_sha256[:8], cnt1)
-        print(f"  {name:12s}: |CF|={len(a):4d} K={kh:.4f} GK1={gk1:.4f} max={max(a):4d} | Lu={len(lu.terms)} En={len(en.terms)} Pi={len(pi.terms)} v3={len(blob)}B merkle={reader.merkle_root_sha256[:8]}")
+        print(f"  {name:12s}: |CF|={len(a):4d} K={kh:.4f} GK1={gk1:.4f} max={max(a):4d} | Lu={len(lu.terms)} En={len(en.terms)} Pi={len(pi.terms)} terms={cf.terms_sha256[:8]} merkle={reader.merkle_root_sha256[:8]}")
 
     assert stats_rows["Delta_10^N"][:4] == (2944, stats_rows["Delta_10^N"][1], stats_rows["Delta_10^N"][2], 6316)
     assert f"{stats_rows['Delta_10^N'][1]:.4f}" == "2.6482" and f"{stats_rows['Delta_10^N'][2]:.4f}" == "0.4158"
@@ -686,7 +798,28 @@ def verify_section_5() -> None:
     assert f"{mean_nb(p7, 2):.4f}" == "0.3088" and f"{mean_nb(p7, 10):.4f}" == "0.5063" and f"{mean_nb(p7, 30):.4f}" == "0.4931"
     assert f"{mean_nb(p7_1, 2):.4f}" == "0.0688" and f"{mean_nb(p7_5, 2):.4f}" == "0.5381"
     assert f"{mean_nb(p11, 2):.4f}" == "0.4922" and f"{mean_nb(p11, 10):.4f}" == "0.4963" and f"{mean_nb(p11, 30):.4f}" == "0.4932"
-    print(f"  Prop 5.2 CRT split: p=3 (548/548: 2^n=8, N_2=0.0082), p=7 (127/127 q=1 mod 6: 2^n=128), p>=11 (N_2=0.4922 vs N_10=0.4963) OK")
+    # Contrast witness q = 23 == 5 (mod 6) for p = 7
+    assert 23 % 6 == 5 and pow(2, 7 * 23, 7) == 4 and 128 % 7 == 2 and pow(2, 7 * 23, 7 * 23) == 151 != 128
+    # Corollary (cross-exclusion with Paper 19 / LP26s): g_b(pq) != 0 whenever b < p < q and (p-1) | (q-1)
+    excl_checked = 0
+    for n in p3:
+        q = n // 3
+        if q > 3:  # exclude 9 = 3^2
+            assert pow(2, q - 1, 3) == 1 != 2
+            gb = pow(2, n, n) - pow(2, 3, 3) - pow(2, q, q)
+            assert gb != 0
+            excl_checked += 1
+    for n in p7_1:
+        q = n // 7
+        if q > 7:  # exclude 49 = 7^2
+            assert (q - 1) % 6 == 0
+            for b in (2, 3, 4, 5, 6):
+                assert pow(b, q - 1, 7) == 1 != 2
+                gb = pow(b, n, n) - pow(b, 7, 7) - pow(b, q, q)
+                assert gb != 0
+                excl_checked += 1
+    print(f"  Prop 5.2 CRT split: p=3 (548/548: 2^n=8, N_2=0.0082), p=7 (127/127 q=1 mod 6: 2^n=128; q=23 contrast=151), p>=11 (N_2=0.4922 vs N_10=0.4963) OK")
+    print(f"  Cor (LP26s cross-exclusion): {excl_checked}/{excl_checked} (n,b) witnesses satisfy b^(q-1)=1 mod p & g_b(pq)!=0 OK")
 
     # Negative-control BH-FDR audit (baseline odd-composite PSP2 in [9, 30030])
     odd_comps = [n for n in range(9, 30031, 2) if not is_prime_exact(n)]

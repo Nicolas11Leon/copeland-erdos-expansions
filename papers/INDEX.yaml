@@ -1,4 +1,4 @@
-# Canonical index of all 23 companion manuscripts (P1–P23) for `ceexp`.
+# Canonical index of all 25 companion manuscripts (P1–P25) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -206,7 +206,7 @@ papers:
     tex: papers/graded-base-b-irreducibles-unit-mirror/graded-base-b-irreducibles-unit-mirror.tex
     verifier: papers/graded-base-b-irreducibles-unit-mirror/verify_paper23.py
     readme: papers/graded-base-b-irreducibles-unit-mirror/README.md
-    status: preprint
+    status: published-preprint
 
   - id: P24
     bibkey: LP26x
@@ -215,7 +215,7 @@ papers:
     tex: papers/hereditary-base-b-irreducibles-antiprimes/hereditary-base-b-irreducibles-antiprimes.tex
     verifier: papers/hereditary-base-b-irreducibles-antiprimes/verify_paper24.py
     readme: papers/hereditary-base-b-irreducibles-antiprimes/README.md
-    status: preprint
+    status: published-preprint
 
   - id: P25
     bibkey: LP26y
@@ -224,4 +224,4 @@ papers:
     tex: papers/universal-liouville-towers-and-hcn-congruences/universal-liouville-towers-and-hcn-congruences.tex
     verifier: papers/universal-liouville-towers-and-hcn-congruences/verify_paper25.py
     readme: papers/universal-liouville-towers-and-hcn-congruences/README.md
-    status: preprint
+    status: published-preprint

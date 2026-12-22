@@ -631,8 +631,37 @@ def verify_section_3(spf: list[int]) -> None:
                 for j in range(1, k + 1):
                     assert hlps[j].in_dk(m // (b ** (k - j)))
 
-    # 3B. omega(b) = 1 prime-power infinite path survival check
+    # 3B. omega(b) = 1 prime-power zero-extension bijection (Thm 3.4(a)) & coprime identity (Prop 5.2)
+    def ilog_int(n: int, p: int) -> int:
+        acc = 0
+        while n >= p:
+            n //= p
+            acc += 1
+        return acc
+
+    pp_checks = 0
+    for p in (2, 3, 5, 7):
+        for K in range(1, 14):
+            B = p**K
+            if B > 2500:
+                break
+            hlp_r = BaseLevelHelper(p, K)
+            hlp_k = BaseLevelHelper(p, K + 1)
+            for m in range(1, B):
+                tk_m = hlp_r.tau_k(m, 0)
+                assert tk_m == hlp_k.tau_k(p * m, 0)
+                if m % p != 0:
+                    ds = divisors_from_pf(factor_trial(m))
+                    assert tk_m == (K - 1) * len(ds) - 2 * sum(ilog_int(d, p) for d in ds)
+                pp_checks += 1
+    assert pp_checks == 10_927
+
+    # Unconditional infinite family m = b^r - 1 and prime nodes in T_inf^(p^e)
     for b, p in ((2, 2), (3, 3), (4, 2), (5, 5), (9, 3)):
+        for r in range(1, 4):
+            m0 = b**r - 1
+            for k in range(r, 7):
+                assert BaseLevelHelper(b, k).in_dk(m0 * (b ** (k - r)))
         q = next(x for x in range((b * b) // p + 1, b * b) if is_prime_det(x))
         assert q != p
         for k in range(2, 9):
@@ -754,7 +783,8 @@ def verify_section_3(spf: list[int]) -> None:
         op = sum(1 for x in layer if (x & 1) and is_prime_det(x))
         assert (len(layer), odds, op) == (e_tot, e_odd, e_op)
 
-    # 3G. Angell-Godwin base-10 right-truncatable primes & theta*(10) = 11/16
+    # 3G. Angell-Godwin base-10 right-truncatable primes, theta*(10) = 11/16,
+    # finite-level theta_j(b) converse (Prop 3.5(b)), and Remark 3.6 counterexamples
     sm10 = smooth_up_to((2, 5), 10_000)
     best_th10 = Fraction(1, 1)
     for u, v in zip(sm10, sm10[1:]):
@@ -764,6 +794,55 @@ def verify_section_3(spf: list[int]) -> None:
         if p < v and Fraction(p, v) < best_th10:
             best_th10 = Fraction(p, v)
     assert best_th10 == Fraction(11, 16)
+
+    def finite_theta_j(b: int, j: int) -> Fraction:
+        B = b**j
+        b_pf = factor_trial(b)
+        b_ps = tuple(sorted(b_pf))
+        s_divs = sorted(divisors_from_pf({p: e * j for p, e in b_pf.items()}))
+        best = Fraction(1, 1)
+        for cand in range(2, math.isqrt(B - 1) + 1):
+            if any(cand % p == 0 for p in b_ps) or not is_prime_det(cand):
+                continue
+            nxt_s = s_divs[bisect.bisect_right(s_divs, cand)]
+            ratio = Fraction(cand, nxt_s)
+            if ratio < best:
+                best = ratio
+        return best
+
+    for b in (6, 10, 18, 26):
+        p1 = min(factor_trial(b))
+        for j in range(1, 5):
+            B = b**j
+            if B > 5_000:
+                break
+            th_j = finite_theta_j(b, j)
+            hlp = BaseLevelHelper(b, j, spf)
+            lo_m = B // p1 + 1
+            hi_m = (th_j.numerator * B - 1) // th_j.denominator
+            for m in range(lo_m, hi_m + 1):
+                if math.gcd(m, b) == 1 and hlp.in_dk(m):
+                    assert is_prime_det(m), f"theta_j failed at b={b}, j={j}, m={m}"
+
+    # Counterexample 1: b=26, k=1, m=15 (theta*(26) = 5/8, theta_1(26) = 3/13)
+    th26, _, _, _, _, _ = certify_mirror_box((2, 13))
+    assert th26 == Fraction(5, 8)
+    assert finite_theta_j(26, 1) == Fraction(3, 13) < th26
+    assert math.gcd(15, 26) == 1 and not is_prime_det(15)
+    assert 13 < 15 and 15 * 8 < 5 * 26
+    assert BaseLevelHelper(26, 1).in_dk(15)
+    assert all((15 * 26) % a != 0 for a in range(16, 26))
+
+    # Counterexample 2: two-prefix witness b=18, k=2 (13 and 247 = 13*19, theta*(18) = 37/48)
+    th18, _, _, _, _, _ = certify_mirror_box((2, 3))
+    assert th18 == Fraction(37, 48)
+    assert 247 == 13 * 18 + 13 and 247 == 13 * 19
+    assert math.gcd(13, 18) == 1 and math.gcd(247, 18) == 1 and not is_prime_det(247)
+    assert 9 < 13 and 13 * 48 < 37 * 18
+    assert 162 < 247 and 247 * 48 < 37 * 324
+    assert BaseLevelHelper(18, 1).in_dk(13) and BaseLevelHelper(18, 2).in_dk(247)
+    assert all((13 * 18) % a != 0 for a in range(14, 18))
+    assert all((247 * 324) % a != 0 for a in range(248, 324))
 
     rtp_layer = [2, 3, 5, 7]
     all_rtp = list(rtp_layer)
@@ -783,7 +862,7 @@ def verify_section_3(spf: list[int]) -> None:
         for p in rtp_d5
         for j in range(1, len(str(p)) + 1)
     )
-    print("  [OK] Sec 3: Exp growth, omega(b) dichotomy, T_k^(10), d1=5/6/7, greedy-min, T_k^(2), 36/83 AG77 RTPs")
+    print("  [OK] Sec 3: Exp growth, omega(b) + pp bijection (10927 checks), T_k^(10), T_k^(2), 36/83 AG77, theta_j + 2 counterex")
 
 
 # ---------------------------------------------------------------------------
@@ -864,11 +943,30 @@ def verify_section_4() -> None:
         7: (Fraction(37, 39), 102, Fraction(19, 18), 64),
         8: (Fraction(23, 24), 102, Fraction(23, 22), 78),
     }
+    # Non-invariance example cited in proof of Thm 4.1 (S_inf(6))
+    sm6_small = smooth_up_to((2, 3), 30)
+    assert max(s for s in sm6_small if s < 5) == 4
+    assert max(s for s in sm6_small if s < 10) == 9
+    assert min(s for s in sm6_small if s > 13) == 16
+    assert min(s for s in sm6_small if s > 26) == 27
+
     mirrors: dict[int, tuple[Fraction, Fraction]] = {}
     for k in range(2, 9):
         ps = PRIMES_8[:k]
+        Q_k = primorial(k)
         tl, wl, bl, tr, wr, br = certify_mirror_box(ps)
         assert (tl, bl, tr, br) == expected_mirrors[k], f"P_{k}# mirror mismatch: {(tl, bl, tr, br)}"
+        # Explicitly confirm witnesses lie strictly in [2, L) and are coprime to Q,
+        # and confirm every consecutive smooth gap in [L, 2L] encloses tl / tr.
+        assert 2 <= wl[0] < bl and math.gcd(wl[0], Q_k) == 1 and Fraction(wl[0], wl[1]) == tl
+        assert 2 <= wr[0] < br and math.gcd(wr[0], Q_k) == 1 and Fraction(wr[0], wr[1]) == tr
+        sm_box = smooth_up_to(ps, 2 * max(bl, br))
+        assert bl in sm_box and (2 * bl) in sm_box and br in sm_box and (2 * br) in sm_box
+        for u, v in zip(sm_box, sm_box[1:]):
+            if bl <= u < 2 * bl:
+                assert Fraction(u, v) >= tl
+            if br <= u < 2 * br:
+                assert Fraction(v, u) <= tr
         mirrors[k] = (tl, tr)
         print(f"  [mirror] P_{k}#: theta*={tl} (wit {wl[0]}/{wl[1]}, box_L={bl}), Theta*={tr} (wit {wr[0]}/{wr[1]}, box_R={br})")
 
@@ -1165,74 +1263,156 @@ def verify_section_5(spf: list[int], primes_buf: list[int]) -> None:
         ztau3_by_b[b] = {rec.value for rec in iter_tau_r_records(3, limit=REF_LIM, coprime_to=b)}
 
     noncop_bel: list[tuple[int, int, int, int, int, int, int]] = []
-    non_zhcn_bel = 0
+    any_nc_bel = all_nc_bel = ties_bel = mixed_bel = 0
+    non_zhcn_least_bel = 0
     non_ztau2_bel = 0
+    strictly_cop_bel = strictly_cop_nontau2_bel = 0
     cop_bel = 0
     noncop_abv: list[tuple[int, int, int, int]] = []
+    any_nc_abv = all_nc_abv = ties_abv = mixed_abv = 0
     non_ztau2_abv = 0
+    strictly_cop_abv = strictly_cop_nontau2_abv = 0
     cop_abv = 0
     n_cases = 0
+    core_all_ok = core_first_ok = core_ties = core_tot_w = core_tot_rec = 0
+    gcd_fn = math.gcd
 
     for b, ks in specs:
-        p1 = min(factor_trial(b))
+        b_pf = factor_trial(b)
+        p1 = min(b_pf)
         for k in ks:
             n_cases += 1
             B = b**k
             hlp = BaseLevelHelper(b, k, spf)
-            # BELOW 1
+
+            # BELOW 1 via independent divisor-multiple sieve: a | m*B <=> (a/gcd(a,B)) | m
+            f_lo = [0] * B
+            for a in range(2, B):
+                step = a // gcd_fn(a, B)
+                if step < a:
+                    for m in range(step, a, step):
+                        f_lo[m] += 1
             bt = bct = -1
             bms: list[int] = []
             bcms: list[int] = []
             for m in range(1, B):
                 if m % b == 0:
                     continue
-                is_c = math.gcd(m, b) == 1
-                tk = hlp.tau_k(m, min(bt, bct) if is_c else bt)
-                if tk >= 0:
-                    if tk > bt:
-                        bt, bms = tk, [m]
-                    elif tk == bt:
-                        bms.append(m)
-                    if is_c:
-                        if tk > bct:
-                            bct, bcms = tk, [m]
-                        elif tk == bct:
-                            bcms.append(m)
+                tk = f_lo[m]
+                if tk > bt:
+                    bt, bms = tk, [m]
+                elif tk == bt:
+                    bms.append(m)
+                if gcd_fn(m, b) == 1:
+                    if tk > bct:
+                        bct, bcms = tk, [m]
+                    elif tk == bct:
+                        bcms.append(m)
+
+            # Cross-check winners against BaseLevelHelper.tau_k and exact_max_tau_k_dfs
+            for m in bms:
+                assert hlp.tau_k(m, 0) == bt
+            for m in bcms:
+                assert hlp.tau_k(m, 0) == bct
+            if B >= 3:
+                seed_t = f_lo[1] if 1 % b != 0 else -1
+                seed_m = [1] if seed_t >= 0 else []
+                s_lo = max(bt, seed_t)
+                dfs_t, dfs_ms, _ = exact_max_tau_k_dfs(b, k, 2, B - 1, s_lo, [m for m in bms if m >= 2], primes_buf)
+                if seed_t > dfs_t:
+                    dfs_t, dfs_ms = seed_t, seed_m
+                elif seed_t == dfs_t and 1 not in dfs_ms:
+                    dfs_ms = [1] + dfs_ms
+                assert (dfs_t, dfs_ms) == (bt, bms), f"DFS vs sieve mismatch below ({b},{k})"
+
+            # Coprime winner stats (Prop 5.1)
+            core_first_ok += bcms[0] in zhcn_by_b[b]
+            core_all_ok += all(m in zhcn_by_b[b] for m in bcms)
+            core_ties += len(bcms) > 1
+            core_tot_w += len(bcms)
+            core_tot_rec += sum(m in zhcn_by_b[b] for m in bcms)
+
+            # Concrete counterexample (b=14, k=1): coprime {1,3,5}, global {1..6}, tau(3)=tau(5)=2
+            if (b, k) == (14, 1):
+                assert bcms == [1, 3, 5] and bms == [1, 2, 3, 4, 5, 6] and bct == 2
+                assert [a for a in range(2, 14) if (14 * 1) % a == 0] == [2, 7]
+                assert [a for a in range(4, 14) if (14 * 3) % a == 0] == [6, 7]
+                assert [a for a in range(6, 14) if (14 * 5) % a == 0] == [7, 10]
+                assert tau_from_pf(factor_trial(1)) == 1
+                assert tau_from_pf(factor_trial(3)) == 2 and tau_from_pf(factor_trial(5)) == 2
+                assert 1 in zhcn_by_b[14] and 3 in zhcn_by_b[14] and 5 not in zhcn_by_b[14]
+
+            # Tie-aware global below-1 stats (Thm 5.3(1)-(2))
+            nc_cnt = sum(gcd_fn(m, b) > 1 for m in bms)
+            any_nc_bel += nc_cnt > 0
+            all_nc_bel += nc_cnt == len(bms)
+            ties_bel += len(bms) > 1
+            mixed_bel += 0 < nc_cnt < len(bms)
+            if nc_cnt == 0:
+                strictly_cop_bel += 1
+                if all(m not in ztau2_by_b[b] for m in bms):
+                    strictly_cop_nontau2_bel += 1
+
             m0 = bms[0]
-            g = math.gcd(m0, b)
+            g = gcd_fn(m0, b)
             if g > 1:
                 noncop_bel.append((b, k, m0, g, bt, bcms[0], bct))
                 assert bcms[0] in zhcn_by_b[b]
             else:
                 cop_bel += 1
                 if m0 not in zhcn_by_b[b]:
-                    non_zhcn_bel += 1
+                    non_zhcn_least_bel += 1
                 if m0 not in ztau2_by_b[b]:
                     non_ztau2_bel += 1
             if (b, k) == (10, 5):
                 assert m0 == 2079 and bt == 218 and m0 in ztau3_by_b[10] and m0 not in ztau2_by_b[10]
 
-            # ABOVE 1
+            # ABOVE 1 via independent divisor-multiple sieve: B < a < m and a | m*B <=> step | m, m > a
+            hi_abv = p1 * B
+            f_hi = [0] * hi_abv
+            for a in range(B + 1, hi_abv):
+                step = a // gcd_fn(a, B)
+                first_m = (a // step + 1) * step
+                for m in range(first_m, hi_abv, step):
+                    f_hi[m] += 1
             at = act = -1
             ams: list[int] = []
             acms: list[int] = []
-            for m in range(B + 1, p1 * B):
+            for m in range(B + 1, hi_abv):
                 if m % b == 0:
                     continue
-                is_c = math.gcd(m, b) == 1
-                tk = hlp.tau_k(m, min(at, act) if is_c else at)
-                if tk >= 0:
-                    if tk > at:
-                        at, ams = tk, [m]
-                    elif tk == at:
-                        ams.append(m)
-                    if is_c:
-                        if tk > act:
-                            act, acms = tk, [m]
-                        elif tk == act:
-                            acms.append(m)
+                tk = f_hi[m]
+                if tk > at:
+                    at, ams = tk, [m]
+                elif tk == at:
+                    ams.append(m)
+                if gcd_fn(m, b) == 1:
+                    if tk > act:
+                        act, acms = tk, [m]
+                    elif tk == act:
+                        acms.append(m)
+
+            # Cross-check winners + unconditional uniform above-1 decay bound (Thm 5.3(3))
+            for m in set(ams) | set(acms):
+                tk_chk, tau_tot, pf_m = hlp.tau_k_and_total(m)
+                expected_tk = at if m in ams else act
+                assert tk_chk == expected_tk
+                for p, vp_b in b_pf.items():
+                    vp_m = pf_m.get(p, 0)
+                    assert tk_chk * (1 + k * vp_b + vp_m) <= tau_tot
+
+            nc_a = sum(gcd_fn(m, b) > 1 for m in ams)
+            any_nc_abv += nc_a > 0
+            all_nc_abv += nc_a == len(ams)
+            ties_abv += len(ams) > 1
+            mixed_abv += 0 < nc_a < len(ams)
+            if nc_a == 0:
+                strictly_cop_abv += 1
+                if all(m not in ztau2_by_b[b] for m in ams):
+                    strictly_cop_nontau2_abv += 1
+
             a0 = ams[0]
-            ga = math.gcd(a0, b)
+            ga = gcd_fn(a0, b)
             if ga > 1:
                 noncop_abv.append((b, k, a0, ga))
             else:
@@ -1241,15 +1421,16 @@ def verify_section_5(spf: list[int], primes_buf: list[int]) -> None:
                     non_ztau2_abv += 1
 
     assert n_cases == 55
-    assert len(noncop_bel) == 7 and all(row[3] == 2 for row in noncop_bel)
+    assert (len(noncop_bel), any_nc_bel, all_nc_bel, ties_bel, mixed_bel) == (7, 12, 5, 23, 7)
+    assert all(row[3] == 2 for row in noncop_bel)
     assert [(r[0], r[1], r[2]) for r in noncop_bel] == [
         (6, 2, 2), (14, 2, 6), (14, 3, 90), (14, 4, 990), (30, 1, 2), (30, 2, 28), (30, 3, 308),
     ]
     assert [r[5] for r in noncop_bel] == [5, 15, 45, 495, 1, 7, 1001]
-    assert non_zhcn_bel == 0
-    assert (cop_bel, non_ztau2_bel) == (48, 35)
-    assert len(noncop_abv) == 15
-    assert (cop_abv, non_ztau2_abv) == (40, 35)
+    assert non_zhcn_least_bel == 0
+    assert (cop_bel, non_ztau2_bel, strictly_cop_bel, strictly_cop_nontau2_bel) == (48, 35, 43, 26)
+    assert (len(noncop_abv), any_nc_abv, all_nc_abv, ties_abv, mixed_abv) == (15, 17, 12, 16, 5)
+    assert (cop_abv, non_ztau2_abv, strictly_cop_abv, strictly_cop_nontau2_abv) == (40, 35, 38, 32)
 
     # Exact DFS extensions (8 below-1 cases + b=10, k=6 above-1 tie)
     def seed_from_zhcn(b: int, k: int, lo_m: int, hi_m: int) -> tuple[int, list[int]]:
@@ -1293,8 +1474,11 @@ def verify_section_5(spf: list[int], primes_buf: list[int]) -> None:
     sta, smsa = seed_from_zhcn(10, 6, 10**6 + 1, 2 * 10**6 - 1)
     at6, ams6, _ = exact_max_tau_k_dfs(10, 6, 10**6 + 1, 2 * 10**6 - 1, sta, smsa, primes_buf)
     assert at6 == 200 and ams6 == [1864863, 1999998]
-    assert hlp10_6.tau_k_and_total(1864863)[:2] == (200, 3920)
-    assert hlp10_6.tau_k_and_total(1999998)[:2] == (200, 3584)
+    for m_abv, exp_tot in ((1864863, 3920), (1999998, 3584)):
+        tk_a, tot_a, pf_a = hlp10_6.tau_k_and_total(m_abv)
+        assert (tk_a, tot_a) == (200, exp_tot)
+        for p in (2, 5):
+            assert tk_a * (1 + 6 + pf_a.get(p, 0)) <= tot_a
 
     # b=2, k=16..20 below 1
     exp_b2_hi = [
@@ -1306,6 +1490,10 @@ def verify_section_5(spf: list[int], primes_buf: list[int]) -> None:
         t_out, ms_out, _ = exact_max_tau_k_dfs(2, k, 2, (1 << k) - 1, st2, sm2, primes_buf)
         assert t_out == etk and ms_out == [em] and em in zhcn_by_b[2]
         assert BaseLevelHelper(2, k).tau_k_and_total(em)[:2] == (etk, etot)
+        core_first_ok += 1
+        core_all_ok += 1
+        core_tot_w += 1
+        core_tot_rec += 1
 
     # b=6, k=7, 8 below 1
     for k, em, etk, etot in ((7, 5005, 404, 1024), (8, 25025, 720, 1944)):
@@ -1313,15 +1501,88 @@ def verify_section_5(spf: list[int], primes_buf: list[int]) -> None:
         t_out, ms_out, _ = exact_max_tau_k_dfs(6, k, 2, 6**k - 1, st6, sm6, primes_buf)
         assert t_out == etk and ms_out == [em] and em in zhcn_by_b[6]
         assert BaseLevelHelper(6, k).tau_k_and_total(em)[:2] == (etk, etot)
+        core_first_ok += 1
+        core_all_ok += 1
+        core_tot_w += 1
+        core_tot_rec += 1
 
-    print("  [OK] Sec 5: 55/55 exhaustive below+above + 8/8 DFS (63/63 Z[1/b]-HCN), 7/55 & 15/55 noncop, 35/48 & 35/40 non-tau2, b=10,k=6 exact")
+    # Count (10, 6) below-1 unique winner 27027
+    core_first_ok += 1
+    core_all_ok += 1
+    core_tot_w += 1
+    core_tot_rec += 1
+    assert (core_first_ok, core_all_ok, core_ties, core_tot_w, core_tot_rec) == (63, 62, 22, 92, 91)
+
+    # Independent multiple-sieve sweep: 2 <= b <= 200, b^k <= 20,000 (397 pairs)
+    SWEEP_N = 20_000
+    d_cnt = [0] * (SWEEP_N + 1)
+    for a in range(1, SWEEP_N + 1):
+        for j in range(a, SWEEP_N + 1, a):
+            d_cnt[j] += 1
+    sw_cases = sw_all = sw_first = sw_ties = sw_w = sw_rec = 0
+    sw_pos = sw_gt1 = sw_only1 = sw_all3 = sw_all3_ok = 0
+    for b in range(2, 201):
+        N = b
+        while N <= SWEEP_N:
+            f_arr = [0] * N
+            for a in range(2, N):
+                step = a // gcd_fn(a, N)
+                if step < a:
+                    for j in range(step, a, step):
+                        f_arr[j] += 1
+            max_tau = 0
+            best = -1
+            w_list: list[int] = []
+            is_rec = bytearray(N)
+            for m in range(1, N):
+                if gcd_fn(m, b) == 1:
+                    dm = d_cnt[m]
+                    if dm > max_tau:
+                        max_tau = dm
+                        is_rec[m] = 1
+                    fm = f_arr[m]
+                    if fm > best:
+                        best = fm
+                        w_list = [m]
+                    elif fm == best:
+                        w_list.append(m)
+            sw_cases += 1
+            sw_first += is_rec[w_list[0]]
+            sw_all += all(is_rec[m] for m in w_list)
+            sw_ties += len(w_list) > 1
+            sw_w += len(w_list)
+            sw_rec += sum(is_rec[m] for m in w_list)
+            p_pos = best > 0
+            p_gt1 = w_list[0] > 1
+            p_o1 = len(w_list) == 1
+            sw_pos += p_pos
+            sw_gt1 += p_gt1
+            sw_only1 += p_o1
+            if p_pos and p_gt1 and p_o1:
+                sw_all3 += 1
+                sw_all3_ok += is_rec[w_list[0]]
+            N *= b
+    assert (sw_cases, sw_all, sw_first, sw_ties, sw_w, sw_rec) == (397, 287, 397, 214, 5443, 1065)
+    assert (sw_pos, sw_gt1, sw_only1, sw_all3, sw_all3_ok) == (351, 318, 183, 177, 177)
+
+    # Confirm iter_coprime_hcns agrees with strict divisor records on (2, 6, 10, 14)
+    for b_chk in (2, 6, 10, 14):
+        mx = 0
+        direct_recs = set()
+        for m in range(1, SWEEP_N):
+            if gcd_fn(m, b_chk) == 1 and d_cnt[m] > mx:
+                mx = d_cnt[m]
+                direct_recs.add(m)
+        assert direct_recs == {h for h in zhcn_by_b[b_chk] if h < SWEEP_N}
+
+    print("  [OK] Sec 5: 55/55 DFS+sieve + 8/8 DFS (63/63 least, 62/63 all, (14,1,5) refut.), 397/397 sweep (177/177 strict), tie-aware & decay bound")
 
 
 # ---------------------------------------------------------------------------
 # Section 6: Square-Locked Parity Dichotomy & Non-Unique Factorization
 # ---------------------------------------------------------------------------
 def def_b_pairs(
-    nic_set: set[int],
+    irr_set: set[int],
     b: int,
     k: int,
     below: bool,
@@ -1329,7 +1590,7 @@ def def_b_pairs(
 ) -> tuple[dict[int, list[tuple[int, int]]], int]:
     B = b**k
     by_g: dict[int, list[int]] = defaultdict(list)
-    for a in sorted(nic_set):
+    for a in sorted(irr_set):
         by_g[math.gcd(a, B)].append(a)
     gs = sorted(by_g)
     pairs_by_m: dict[int, list[tuple[int, int]]] = defaultdict(list)
@@ -1411,7 +1672,7 @@ def verify_section_6(spf: list[int]) -> None:
         B = b**k
         p1 = min(factor_trial(b))
         hlp = BaseLevelHelper(b, k, spf)
-        nic: set[int] = set()
+        irr: set[int] = set()
         a1: set[int] = set()
         a2: set[int] = set()
         for m in range(1, B):
@@ -1419,16 +1680,16 @@ def verify_section_6(spf: list[int]) -> None:
                 continue
             tk = hlp.tau_k(m, 0)
             if tk == 0:
-                nic.add(m)
+                irr.add(m)
             elif tk == 1:
                 a1.add(m)
             elif tk == 2:
                 a2.add(m)
         def_a = a1 | a2
-        pb, _ = def_b_pairs(nic, b, k, True, p1)
+        pb, _ = def_b_pairs(irr, b, k, True, p1)
         def_b = set(pb)
         assert (
-            len(nic), len(a1), len(a2), len(def_a),
+            len(irr), len(a1), len(a2), len(def_a),
             len(def_b), len(def_b & def_a), len(def_b - def_a), len(def_a - def_b),
         ) == exp, f"Below Def A/B mismatch b={b}, k={k}"
         # Lower barrier m > B / p1^2 for all m in Def B
@@ -1471,7 +1732,7 @@ def verify_section_6(spf: list[int]) -> None:
         B = b**k
         p1 = min(factor_trial(b))
         hlp = BaseLevelHelper(b, k, spf)
-        nic = set()
+        irr = set()
         a1 = set()
         a2 = set()
         for m in range(B + 1, p1 * B):
@@ -1479,16 +1740,16 @@ def verify_section_6(spf: list[int]) -> None:
                 continue
             tk = hlp.tau_k(m, 0)
             if tk == 0:
-                nic.add(m)
+                irr.add(m)
             elif tk == 1:
                 a1.add(m)
             elif tk == 2:
                 a2.add(m)
         def_a = a1 | a2
-        pb, _ = def_b_pairs(nic, b, k, False, p1)
+        pb, _ = def_b_pairs(irr, b, k, False, p1)
         def_b = set(pb)
         assert (
-            len(nic), len(a1), len(a2), len(def_a),
+            len(irr), len(a1), len(a2), len(def_a),
             len(def_b), len(def_b & def_a), len(def_b - def_a), len(def_a - def_b),
         ) == exp, f"Above Def A/B mismatch b={b}, k={k}"
         sqf = 1
@@ -1545,10 +1806,10 @@ def verify_section_6(spf: list[int]) -> None:
     for b, k in ((4, 2), (4, 3), (9, 2), (8, 2)):
         hlp = BaseLevelHelper(b, k, spf)
         B = b**k
-        nic_l = {m for m in range(1, B) if m % b != 0 and hlp.in_dk(m)}
-        nic_r = {m for m in range(B + 1, min(factor_trial(b)) * B) if m % b != 0 and hlp.in_mk(m)}
-        pb_l, _ = def_b_pairs(nic_l, b, k, True, min(factor_trial(b)))
-        pb_r, _ = def_b_pairs(nic_r, b, k, False, min(factor_trial(b)))
+        irr_l = {m for m in range(1, B) if m % b != 0 and hlp.in_dk(m)}
+        irr_r = {m for m in range(B + 1, min(factor_trial(b)) * B) if m % b != 0 and hlp.in_mk(m)}
+        pb_l, _ = def_b_pairs(irr_l, b, k, True, min(factor_trial(b)))
+        pb_r, _ = def_b_pairs(irr_r, b, k, False, min(factor_trial(b)))
         assert not pb_l and not pb_r
 
     # Sharpness of m >= b^k / p1^2 at k=1, v_{p1}(b)>=2: b=404=4*101, a=c=202 in D_1^(404,gr), m=101=404/2^2

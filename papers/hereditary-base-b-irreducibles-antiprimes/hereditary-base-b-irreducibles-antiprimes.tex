@@ -48,13 +48,14 @@ in Base-$b$ Irreducibles}
 \maketitle
 
 \begin{abstract}
-Let $b \ge 2$ be an integer base with smallest prime factor $p_1 := p_{\min}(b)$ and distinct prime count $\omega(b)$. For each precision level $k \ge 1$, the sub-unit bounded-precision irreducibles $D_k^{(b)}$ and their super-unit mirror counterparts $M_k^{(b)}$ consist of those integers $m$ for which $m b^k$ has no divisor strictly between $m$ and $b^k$. Building on the decimal-ring, irreducible, and prime-purity frameworks of~\cite{LP26p,LP26r,LP26v} and a companion study of the graded mirror across the multiplicative unit $x = 1$, we investigate the fine extremal, tree-theoretic, primorial, and multiplicative-factorization structure of base-$b$ irreducibles. We prove five unconditional theorems:
+Let $b \ge 2$ be an integer base with smallest prime factor $p_1 := p_{\min}(b)$ and distinct prime count $\omega(b)$. For each precision level $k \ge 1$, the sub-unit bounded-precision irreducibles $D_k^{(b)}$ and their super-unit mirror counterparts $M_k^{(b)}$ consist of those integers $m$ for which $m b^k$ has no divisor strictly between $m$ and $b^k$. Building on the decimal-ring, irreducible, prime-purity, and graded unit-mirror frameworks of~\cite{LP26p,LP26r,LP26v,LP26w}, we investigate the fine extremal, tree-theoretic, primorial, and multiplicative-factorization structure of base-$b$ irreducibles. We prove six unconditional results:
 (1)~an \emph{Exact Bilateral Near-Unit Barrier Theorem} characterizing the largest sub-unit failure $m_-^*(b, k) = (u - 1)(v - 1)$ and the smallest super-unit failure $m_+^*(b, k) = (u + 1)(v + 1)$ for every composite $N = b^k$ in terms of its most balanced nontrivial factorization $N = u v$, together with $D_1^{(p)} = \{1, \dots, p - 1\}$ and $m_+^*(p, 1) = 2(p + 1)$ for prime $N = p$, yielding exact square-level irreducible gaps $((r - 1)^2, r^2)$ and $(r^2, (r + 1)^2)$;
-(2)~exponential finite-level growth $|T_k^{(b)}| \ge b^{\lfloor k/2 \rfloor}$ of the prefix-hereditary truncatable tree $T_k^{(b)}$, coupled with an exact $\omega(b)$ terminating-rational dichotomy showing that prime-power bases admit infinitely many terminating-rational paths in $T_\infty^{(b)} = \varprojlim T_k^{(b)}$ whereas composite bases ($\omega(b) \ge 2$) kill every terminating rational in $(0, 1)$, while leaving irrational paths strictly open;
-(3)~unconditional finite $2$-scaling-window certificates for the dual prime-purity invariants $(\theta^*(P_m\#), \Theta^*(P_m\#))$ of all primorials through $P_8\# = 9{,}699{,}690$, attaining $\theta^*(P_8\#) = 23/24$ and $\Theta^*(P_8\#) = 23/22$, together with exact Model~A versus Model~B exhaustion explaining the non-monotone Model~A prime-purity dip ($86.35\%$ left at $P_6\#$, rebounding to $90.29\%$ at $P_8\#$; $91.21\%$ right at $P_5\#$, rebounding to $94.91\%$ at $P_8\#$) against zero Model~B breaches;
-(4)~a \emph{Square-Locked Parity Dichotomy} proving that in the graded domain ($b \nmid m$) the unit-divisor count $\tau_k^{(b)}(m) = 1$ is identically empty on both sides of $1$ whenever $b$ is squarefree and $k$ is odd, while non-squarefree $b = 12$ at $k = 3$ exhibits exact witnesses $1587$, $1875$, and $2187$; and
-(5)~structural separation of bounded semiprimes ($\mathcal{B}_k^{(b)} \not\subseteq \mathcal{A}_k^{(b)}$, witnessed by $5522$ at $b = 10, k = 4$), prime-power collapse ($\mathcal{B}_k^{(p^e)} = \emptyset$ for all $k \ge 2$), and the exact onset of non-unique factorization into two graded irreducibles across bases $6, 10, 12, 30$ (first breaking at $(10, 6)$, $(6, 7)$, $(12, 4)$, and $(30, 2)$).
-Empirical sections labeled \textup{[emp]} document the $63/63$ $\Z[1/b]$-HCN law for coprime bounded-factorization antiprimes alongside three sharp negative refutations, including exact base-$10$ level-$6$ maxima ($27{,}027$ below~$1$ with $\tau_6^{(10)} = 478$, and the tie $1{,}864{,}863$ vs.\ $1{,}999{,}998$ above~$1$ with $\tau_6^{(10)} = 200$). Every theorem, table entry, counterexample, and witness is verified deterministically with bit-identical output across the \texttt{stdlib} and \texttt{rust} backends of \texttt{ceexp~4.1.0}.
+(2)~exponential finite-level growth $|T_k^{(b)}| \ge b^{\lfloor k/2 \rfloor}$ of the prefix-hereditary truncatable tree $T_k^{(b)}$, coupled with an exact prime-power zero-extension bijection $\tau_k^{(p^e)}(m p^{e(k-r)}) = \tau_r^{(p^e)}(m)$ (yielding unconditionally infinitely many eventually-zero terminating-rational paths $1 - b^{-r} \in T_\infty^{(p^e)}$) and an $\omega(b)$ dichotomy proving that composite bases ($\omega(b) \ge 2$) kill every eventually-zero terminating rational in $(0, 1)$, plus a finite-level threshold repair $\theta_j(b)$ for the right-truncatable prime converse;
+(3)~unconditional finite $2$-scaling-box certificates for the dual prime-purity invariants $(\theta^*(P_m\#), \Theta^*(P_m\#))$ of all primorials through $P_8\# = 9{,}699{,}690$, attaining $\theta^*(P_8\#) = 23/24$ and $\Theta^*(P_8\#) = 23/22$, together with exact Model~A versus Model~B exhaustion explaining the non-monotone Model~A prime-purity dip ($86.35\%$ left at $P_6\#$, rebounding to $90.29\%$ at $P_8\#$; $91.21\%$ right at $P_5\#$, rebounding to $94.91\%$ at $P_8\#$) against zero Model~B breaches;
+(4)~an exact prime-power coprime divisor identity $\tau_k^{(p^e)}(m) = (e k - 1)\tau(m) - 2\sum_{d \mid m}\lfloor\log_p d\rfloor$, tie-aware non-coprimality refutations ($5/55$ below~$1$ and $12/55$ above~$1$ having no coprime global winner), and an unconditional uniform above-$1$ decay bound $\tau_k^{(b)}(m)/\tau(m b^k) \le (1 + k v_p(b) + v_p(m))^{-1} \to 0$ valid for all $m \in (b^k, p_1 b^k)$ and $p \mid b$;
+(5)~a \emph{Square-Locked Parity Dichotomy} proving that in the graded domain ($b \nmid m$) the unit-divisor count $\tau_k^{(b)}(m) = 1$ is identically empty on both sides of $1$ whenever $b$ is squarefree and $k$ is odd, while non-squarefree $b = 12$ at $k = 3$ exhibits exact witnesses $1587$, $1875$, and $2187$; and
+(6)~structural separation of bounded semiprimes ($\mathcal{B}_k^{(b)} \not\subseteq \mathcal{A}_k^{(b)}$, witnessed by $5522$ at $b = 10, k = 4$), prime-power collapse ($\mathcal{B}_k^{(p^e)} = \emptyset$ for all $k \ge 2$), and the exact onset of non-unique factorization into two graded irreducibles across bases $6, 10, 12, 30$ (first breaking at $(10, 6)$, $(6, 7)$, $(12, 4)$, and $(30, 2)$).
+We also refute the universal-over-ties $\Z[1/b]$-HCN claim via the explicit counterexample $(b, k, m) = (14, 1, 5)$ while documenting \textup{[emp]} that the \emph{least} coprime maximizer $m_c(b, k)$ is a strict $\Z[1/b]$-HCN in $63/63$ core cases and $397/397$ extended-sieve cases ($2 \le b \le 200$, $b^k \le 20{,}000$), including exact base-$10$ level-$6$ maxima ($27{,}027$ below~$1$ with $\tau_6^{(10)} = 478$, and the tie $1{,}864{,}863$ vs.\ $1{,}999{,}998$ above~$1$ with $\tau_6^{(10)} = 200$). Every theorem, table entry, counterexample, and witness is verified deterministically with bit-identical output across the \texttt{stdlib} and \texttt{rust} backends of \texttt{ceexp~4.1.0}.
 \end{abstract}
 
 \noindent\textbf{Keywords:} base-$b$ irreducibles; near-unit barriers; hereditary truncatable trees; right-truncatable primes; primorial exhaustion; highly composite numbers; bounded-factorization antiprimes; non-unique factorization.
@@ -65,7 +66,7 @@ Empirical sections labeled \textup{[emp]} document the $63/63$ $\Z[1/b]$-HCN law
 
 Fix an integer base $b \ge 2$. Write $p_1 := p_{\min}(b)$ for the smallest prime factor of $b$, $\omega(b)$ for the number of distinct prime divisors of $b$, $\rad(b) := \prod_{p \mid b} p$ for its radical, and $\sqf(n) := \prod_{v_p(n) \equiv 1 \pmod 2} p$ for the squarefree kernel of $n \in \N$. Write $S_k(b) := \{u \in \N : u \mid b^k\}$ for the divisors of $b^k$ and $S_\infty(b) := \{s \in \N : p \mid s \Rightarrow p \mid b\}$ for the full monoid of $b$-smooth positive integers.
 
-The arithmetic of finite-precision representations in the localization $\Z[1/b]$ was initiated in~\cite{LP26p} (via $\Z[1/b]$-restricted highly composite and $\tau_r$-record numbers) and~\cite{LP26r} (via bounded-precision sub-unit irreducibles $D_k^{(b)}$). Prime-purity windows below $1$ governed by Fermat-prime frontiers and the rational invariant $\theta^*(b)$ were established in~\cite{LP26v}, and extended across the multiplicative unit $x = 1$ to the super-unit mirror branch $M_k^{(b)}$ and its dual ceiling $\Theta^*(b)$ in a companion study of the graded mirror. This paper develops four deeper structural themes that govern both branches simultaneously.
+The arithmetic of finite-precision representations in the localization $\Z[1/b]$ was initiated in~\cite{LP26p} (via $\Z[1/b]$-restricted highly composite and $\tau_r$-record numbers) and~\cite{LP26r} (via bounded-precision sub-unit irreducibles $D_k^{(b)}$). Prime-purity windows below $1$ governed by Fermat-prime frontiers and the rational invariant $\theta^*(b)$ were established in~\cite{LP26v}, and extended across the multiplicative unit $x = 1$ to the graded super-unit mirror branch $M_k^{(b),\mathrm{gr}}$ and its dual ceiling $\Theta^*(b)$ in~\cite{LP26w}. This paper develops four deeper structural themes that govern both branches simultaneously.
 
 \begin{definition}[Level-$k$ Irreducibles, Graded Variants, and Bounded Divisor Counts]\label{def:core}
 Let $b \ge 2$ and $k \ge 1$, and write $N := b^k$.
@@ -101,13 +102,31 @@ Let $b \ge 2$ and $k \ge 1$, and write $N := b^k$.
 \end{enumerate}
 \end{definition}
 
+\begin{remark}[Notation Correspondence with~\cite{LP26w}]\label{rem:notation-bridge}
+To avoid ambiguity between ungraded and graded sets, this paper reserves $D_k^{(b)}, M_k^{(b)}$ for the \emph{ungraded} sets (allowing $b \mid m$) and appends the superscript $\mathrm{gr}$ when imposing $b \nmid m$. The correspondence with~\cite{LP26w} is summarized below:
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Object & This paper & Companion~\cite{LP26w} \\
+\midrule
+Sub-unit irreducibles (ungraded) & $D_k^{(b)}$ & $D_k^{(b),\mathrm{un}}$ (cf.~\cite{LP26r,LP26v}) \\
+Sub-unit irreducibles (graded, $b \nmid m$) & $D_k^{(b),\mathrm{gr}}$ & $D_k^{(b)}$ (graded slice) \\
+Super-unit irreducibles (ungraded) & $M_k^{(b)}$ & --- \\
+Super-unit irreducibles (graded, $b \nmid m$) & $M_k^{(b),\mathrm{gr}}$ & $M_k^{(b)}$ \\
+Coprime projections ($\gcd(m, b) = 1$) & $D_k^{(b),\times},\; M_k^{(b),\times}$ & $D_k^{(b),\times},\; M_k^{(b),\times}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{remark}
+
 For clarity of scope, we state the convention used in each section: Section~\ref{sec:barrier} studies the ungraded sets $D_k^{(b)}, M_k^{(b)}$ (and remarks explicitly on the single case where $b \mid m_+^*(b, k)$); Section~\ref{sec:trees} studies the prefix-hereditary tree $T_k^{(b)}$ inside $D_k^{(b)}$ together with its zero-free subtree $T_k^{(b),\mathrm{nz}} \subseteq D_k^{(b),\mathrm{gr}}$; Section~\ref{sec:primorial} studies the coprime projections $D_1^{(P_m\#),\times}, M_1^{(P_m\#),\times}$ alongside their non-coprime Model~A complements and smooth-limit Model~B counterparts (reporting unordered $\tau_1^{(Q),\mathrm{un}}(m)$ where $Q = P_m\#$ is squarefree, so $\tau_1^{(Q)}(m) = 2\,\tau_1^{(Q),\mathrm{un}}(m)$); and Sections~\ref{sec:antiprimes} and~\ref{sec:semiprimes} operate strictly in the graded domain ($b \nmid m$) using the ordered count $\tau_k^{(b)}(m)$.
 
 \paragraph{Epistemic labeling.}
 All theorems, propositions, corollaries, and proofs are unconditional. Observational data, heuristic scaling laws, and finite-range record laws are explicitly labeled \textup{[emp]}. All numerical assertions, tables, and witnesses are verified deterministically by \texttt{verify\_paper24.py} using \texttt{ceexp~4.1.0}.
 
 \paragraph{Paper organization.}
-Section~\ref{sec:barrier} proves the Exact Bilateral Near-Unit Barrier Theorem and its square-level corollary. Section~\ref{sec:trees} proves exponential finite-level growth and the $\omega(b)$ terminating-rational dichotomy for hereditary truncatable trees $T_k^{(b)}$, connects them to Angell--Godwin right-truncatable primes~\cite{AG77}, and states the irrational-path open problem. Section~\ref{sec:primorial} certifies $(\theta^*(P_m\#), \Theta^*(P_m\#))$ unconditionally through $P_8\# = 9{,}699{,}690$ and resolves the Model~A prime-purity dip against Model~B sharpness. Section~\ref{sec:antiprimes} presents the bounded-factorization antiprime atlas, the $63/63$ $\Z[1/b]$-HCN verification \textup{[emp]}, and three sharp negative refutations (including exact base-$10$, $k = 6$ DFS optima and above-unit logarithmic-window scaling). Section~\ref{sec:semiprimes} proves the Square-Locked Parity Dichotomy, separates bounded semiprime definitions $\mathcal{B}_k^{(b)}$ and $\mathcal{A}_k^{(b)}$, and pinpoints the exact onset of non-unique factorization into two graded irreducibles (contextualized via~\cite{GHK06}). Section~\ref{sec:repro} records reproducibility details and archival sequences.
+Section~\ref{sec:barrier} proves the Exact Bilateral Near-Unit Barrier Theorem and its square-level corollary. Section~\ref{sec:trees} proves exponential finite-level growth, the exact prime-power zero-extension bijection, and the $\omega(b)$ eventually-zero terminating-rational dichotomy for hereditary truncatable trees $T_k^{(b)}$, repairs the converse of the Angell--Godwin right-truncatable prime embedding~\cite{AG77} using the exact finite-level threshold $\theta_j(b)$, and states the irrational-path open problem. Section~\ref{sec:primorial} certifies $(\theta^*(P_m\#), \Theta^*(P_m\#))$ unconditionally through $P_8\# = 9{,}699{,}690$ via a corrected gap-enclosure proof and resolves the Model~A prime-purity dip against Model~B sharpness. Section~\ref{sec:antiprimes} presents the bounded-factorization antiprime atlas, proves the exact prime-power coprime identity, refutes the universal-over-ties $\Z[1/b]$-HCN claim at $(14, 1, 5)$ while documenting the least-maximizer law \textup{[emp]} across $63/63$ core and $397/397$ extended-sieve cases, gives tie-aware non-coprimality counts, and proves an unconditional uniform above-$1$ decay theorem. Section~\ref{sec:semiprimes} proves the Square-Locked Parity Dichotomy, separates bounded semiprime definitions $\mathcal{B}_k^{(b)}$ and $\mathcal{A}_k^{(b)}$, and pinpoints the exact onset of non-unique factorization into two graded irreducibles (contextualized via~\cite{GHK06}). Section~\ref{sec:repro} records reproducibility details and archival sequences.
 
 % ==========================================================================
 \section{Exact Bilateral Near-Unit Barriers}\label{sec:barrier}
@@ -212,16 +231,20 @@ The remaining $k - p = \lfloor k/2 \rfloor$ digits range freely over $\{0, \dots
 For $k \ge 2$, imposing the graded constraint $b \nmid m$ excludes only the final digit $0$, so the same construction yields $|T_k^{(b)} \cap D_k^{(b),\mathrm{gr}}| \ge (b - 1) b^{\lfloor k/2 \rfloor - 1}$.
 \end{remark}
 
-\begin{theorem}[$\omega(b)$ Terminating-Rational Survival/Extinction Dichotomy]\label{thm:omega-dichotomy}
-Let $b \ge 2$, and call a real number $x \in (0, 1)$ a \emph{terminating base-$b$ rational} if $x = a / b^r$ for some integers $r \ge 1$ and $1 \le a < b^r$.
+\begin{theorem}[Prime-Power Zero-Extension Bijection and $\omega(b)$ Terminating-Rational Dichotomy]\label{thm:omega-dichotomy}
+Let $b \ge 2$. Here a \emph{terminating base-$b$ rational} $x = a / b^r \in (0, 1)$ \textup{(}$r \ge 1$, $1 \le a < b^r$\textup{)} refers specifically to its \emph{eventually-zero} base-$b$ representation $(a b^{k - r})_{k \ge r}$, which is distinct as a path in $T_\infty^{(b)}$ from the alternative representation ending in repeating digits $b - 1$.
 \begin{enumerate}
-  \item[\textup{(a)}] \emph{Prime-power bases \textup{(}$\omega(b) = 1$, $b = p^e$\textup{)}.} For every $r \ge 1$ and every prime $q$ with $b^r / p < q < b^r$, one automatically has $q \neq p$ and $q b^{k - r} \in D_k^{(b)}$ for \emph{all} $k \ge r$. In particular, every prime node $q \in T_r^{(b)}$ with $q > b^r / p$ extends via trailing zeros $(q b^{k - r})_{k \ge r}$ to a distinct infinite terminating-rational path in $T_\infty^{(b)}$.
-  \item[\textup{(b)}] \emph{Composite bases \textup{(}$\omega(b) \ge 2$\textup{)}.} \emph{No} terminating base-$b$ rational $x = a / b^r \in (0, 1)$ survives in $T_\infty^{(b)}$: for every such $x$, there exists $K(b, x) \in \N$ such that $a b^{k - r} \notin D_k^{(b)}$ for all $k \ge K(b, x)$.
+  \item[\textup{(a)}] \emph{Prime-power bases \textup{(}$\omega(b) = 1$, $b = p^e$, $e \ge 1$\textup{)}.} For every $r \ge 1$, every $k \ge r$ \textup{(}putting $\Delta := e(k - r)$\textup{)}, and \emph{every} integer $1 \le m < b^r$ \textup{(}including non-coprime $m$\textup{)},
+  \[
+    \tau_k^{(b)}(m p^\Delta) = \tau_r^{(b)}(m).
+  \]
+  Consequently, every node $m \in T_r^{(b)}$ extends via trailing zeros $(m b^{k - r})_{k \ge r}$ to an infinite eventually-zero path in $T_\infty^{(b)}$. In particular, taking $m = b^r - 1 \in T_r^{(b)}$ \textup{(}$r = 1, 2, 3, \dots$\textup{)} yields unconditionally infinitely many distinct eventually-zero terminating-rational paths $1 - b^{-r} \in T_\infty^{(b)}$ \textup{(}and likewise every prime node $q \in T_r^{(b)}$ with $q > b^r / p$ extends via trailing zeros to a distinct path with $q \neq p$\textup{)}.
+  \item[\textup{(b)}] \emph{Composite bases \textup{(}$\omega(b) \ge 2$\textup{)}.} \emph{No} eventually-zero terminating base-$b$ rational $x = a / b^r \in (0, 1)$ survives in $T_\infty^{(b)}$: for every such $x$, there exists $K(b, x) \in \N$ such that $a b^{k - r} \notin D_k^{(b)}$ for all $k \ge K(b, x)$.
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}
-For~(a), write $b = p^e$ ($e \ge 1$) and let $q$ be a prime satisfying $b^r / p < q < b^r$ ($r \ge 1$). Note that $q = p$ is impossible because $p \le b^r / p = p^{er - 1}$ whenever $er \ge 2$, while $er = 1$ forces $b^r = p = q$, contradicting $q < b^r$. Fix any $k \ge r$ and put $m_k := q b^{k - r} = q p^{e(k - r)}$. Then $m_k b^k = q p^{e(2k - r)}$, whose divisors are exclusively $p^j$ and $q p^j$ ($0 \le j \le e(2k - r)$). Neither type lies in $(m_k, b^k) = (q p^{e(k - r)}, p^{ek})$: since $q > p^{er - 1}$, we have $p^{ek - 1} < m_k < p^j < p^{ek}$, impossible for $j \in \Z$; and $q p^j > q p^{e(k - r)}$ forces $j \ge e(k - r) + 1$, giving $q p^j \ge q p \cdot p^{e(k - r)} > b^r p^{e(k - r)} = b^k$. Thus $m_k \in D_k^{(b)}$ for all $k \ge r$. If $q \in T_r^{(b)}$ is prime with $q > b^r / p$, its shorter prefixes ($j \le r$) already lie in $D_j^{(b)}$, so the trailing-zero path lies in $T_\infty^{(b)}$. Distinct pairs $(r, q)$ yield distinct reduced rationals $q / b^r$ (since $q \neq p$), hence distinct paths.
+For~(a), write $B := b^r = p^{er}$, so $b^k = B p^\Delta$ and $(m p^\Delta) b^k = m B p^{2\Delta}$. Multiplication by $p^\Delta$ injects the divisors $a \mid m B$ in $(m, B)$ into the divisors $D = a p^\Delta \mid m B p^{2\Delta}$ in $(m p^\Delta, B p^\Delta)$. Conversely, let $D$ be any divisor of $m B p^{2\Delta}$ satisfying $m p^\Delta < D < B p^\Delta$. Write $m = p^c u$ with $c \ge 0$ and $p \nmid u$, so $m B p^{2\Delta} = u p^{c + er + 2\Delta}$, and express $D / p^\Delta = d p^j$ with $d \mid u$ and $j \in \Z$; then $m < d p^j < B = p^{er}$. We cannot have $j < 0$ (since then $d p^j < d \le u \le p^c u = m$), and since $d \ge 1$ we have $p^j \le d p^j < p^{er}$, forcing $j \le er - 1 < er + c$. Thus $0 \le j \le er + c$, so $d p^j \mid u p^{er + c} = m B$ and $m < d p^j < B$. Hence $a \mapsto a p^\Delta$ is a bijection, proving $\tau_k^{(b)}(m p^\Delta) = \tau_r^{(b)}(m)$. In particular, $\tau_r^{(b)}(m) = 0$ implies $\tau_k^{(b)}(m b^{k - r}) = 0$ for all $k \ge r$, so every $m \in T_r^{(b)}$ extends via trailing zeros to a path in $T_\infty^{(b)}$. By Theorem~\ref{thm:exp-growth}, $m = b^r - 1 \in T_r^{(b)}$ for every $r \ge 1$; these produce the strictly increasing, hence pairwise distinct, rationals $1 - b^{-r} \in (0, 1)$ in $T_\infty^{(b)}$. Finally, if $q$ is a prime with $b^r / p < q < b^r$, then $q \neq p$ (as $p \le p^{er - 1}$ for $er \ge 2$, while $er = 1$ forces $b^r = p = q$), and $q \in D_r^{(b)}$ (since divisors of $q b^r$ are $p^j$ or $q p^j$, neither falling in $(q, b^r)$), so $q b^{k - r} \in D_k^{(b)}$ for all $k \ge r$ and distinct pairs $(r, q)$ give distinct reduced rationals $q / b^r$.
 
 For~(b), pick two distinct primes $p_1, p_2 \mid b$ and set $\alpha := \log(p_2)/\log(p_1)$. By unique prime factorization, $\alpha \notin \Q$, so Kronecker's theorem implies that $\{v \alpha \bmod 1 : v \in \N\}$ is dense in $[0, 1)$. Setting $\varepsilon := (-\log x)/\log p_1 > 0$, choose $v \in \N$ with $\{v \alpha\} \in (1 - \varepsilon, 1)$ (if $\varepsilon \ge 1$, any $v \in \N$ suffices) and put $u := \lfloor v \alpha \rfloor + 1 \in \N$. Then $-\varepsilon < v \alpha - u < 0$; multiplying by $\log p_1$ and exponentiating gives
 \[
@@ -230,10 +253,10 @@ For~(b), pick two distinct primes $p_1, p_2 \mid b$ and set $\alpha := \log(p_2)
 Let $K(b, x) := r + \max(u, v)$. For every $k \ge K(b, x)$, consider $d := (b^k / p_1^u) p_2^v$. Since $k \ge u$ and $v_{p_1}(b) \ge 1$, $d$ is an integer; since $v_{p_2}(d) = k v_{p_2}(b) + v \le (2k - r) v_{p_2}(b)$ (as $k - r \ge v$ and $v_{p_2}(b) \ge 1$), $v_{p_1}(d) = k v_{p_1}(b) - u \le (2k - r) v_{p_1}(b)$, and $v_p(d) = k v_p(b) \le (2k - r) v_p(b)$ for all other $p \mid b$, we have $d \mid b^{2k - r} \mid (a b^{k - r}) b^k$. Finally, multiplying $x < p_2^v / p_1^u < 1$ by $b^k$ gives $a b^{k - r} < d < b^k$, killing $a b^{k - r} \notin D_k^{(b)}$.
 \end{proof}
 
-Explicit minimal killer witnesses verified in \texttt{verify\_paper24.py} illustrate Theorem~\ref{thm:omega-dichotomy}(b): $9/10$ in base~$10$ is killed by $5^3 / 2^7 = 125/128$ (killing $9 \cdot 10^7$ at $k = 8$); $5/6$ in base~$6$ is killed by $2^3 / 3^2 = 8/9$ (killing $5 \cdot 6^3$ at $k = 4$); and $14/15$ in base~$15$ is killed by $3^{19} / 5^{13}$ (killing $14 \cdot 15^{19}$ at $k = 20$). Conversely, Theorem~\ref{thm:omega-dichotomy}(a) is verified across prime-power bases $b \in \{2, 3, 4, 5, 9\}$ through $k = 8$.
+Explicit minimal killer witnesses verified in \texttt{verify\_paper24.py} illustrate Theorem~\ref{thm:omega-dichotomy}(b): $9/10$ in base~$10$ is killed by $5^3 / 2^7 = 125/128$ (killing $9 \cdot 10^7$ at $k = 8$); $5/6$ in base~$6$ is killed by $2^3 / 3^2 = 8/9$ (killing $5 \cdot 6^3$ at $k = 4$); and $14/15$ in base~$15$ is killed by $3^{19} / 5^{13}$ (killing $14 \cdot 15^{19}$ at $k = 20$). Conversely, the prime-power bijection of Theorem~\ref{thm:omega-dichotomy}(a) is verified exhaustively for all $p \in \{2, 3, 5, 7\}$, $B = p^K \le 2{,}500$, and all $1 \le m < B$ ($10{,}927$ checks, including non-coprime $m$; see also Proposition~\ref{prop:pp-coprime-identity}), together with the zero-extensions of $b^r - 1$ and prime nodes for $b \in \{2, 3, 4, 5, 9\}$.
 
 \paragraph{Open Problem (Irrational Paths in $T_\infty^{(b)}$).}
-Theorems~\ref{thm:exp-growth} and~\ref{thm:omega-dichotomy} prove that $T_\infty^{(b)}$ is always nonempty (containing $0.\overline{b-1} = 1$), contains infinitely many terminating rationals when $\omega(b) = 1$, and contains no terminating rational in $(0, 1)$ when $\omega(b) \ge 2$. Whether $T_\infty^{(b)}$ contains \emph{any} irrational number $x \in (0, 1)$—and in particular whether $|T_\infty^{(b)}| = 2^{\aleph_0}$ or is countable (even equal to $\{1\}$ when $\omega(b) \ge 2$?)—remains completely open.
+Theorems~\ref{thm:exp-growth} and~\ref{thm:omega-dichotomy} prove that $T_\infty^{(b)}$ is always nonempty (containing $0.\overline{b-1} = 1$), contains infinitely many eventually-zero terminating rationals when $\omega(b) = 1$, and contains no eventually-zero terminating rational in $(0, 1)$ when $\omega(b) \ge 2$. Whether $T_\infty^{(b)}$ contains \emph{any} irrational number $x \in (0, 1)$—and in particular whether $|T_\infty^{(b)}| = 2^{\aleph_0}$ or is countable (even equal to $\{1\}$ when $\omega(b) \ge 2$?)—remains completely open.
 
 \subsection{Exact Census of \texorpdfstring{$T_k^{(10)}$}{Tk(10)}, \texorpdfstring{$T_k^{(2)}$}{Tk(2)}, and Right-Truncatable Primes}
 
@@ -298,13 +321,35 @@ $k$ & $|T_k^{(2)}|$ & Odd & Odd primes & Frac. & $k$ & $|T_k^{(2)}|$ & Odd & Odd
 \end{tabular}
 \end{table}
 
-\begin{proposition}[Embedding of Angell--Godwin Right-Truncatable Primes]\label{prop:rtp}
-For any base $b \ge 2$, every base-$b$ right-truncatable prime~\cite{AG77} whose prefixes $q_j$ satisfy $q_j > b^j / p_1$ for all $j \ge 1$ \textup{(}or $q_1 \ge b / p_1$ with $q_1 \in D_1^{(b)}$ and $q_j > b^j / p_1$ for $j \ge 2$\textup{)} lies in $T_k^{(b)}$. Conversely, for composite $b$ with $\omega(b) \ge 2$, any node $m \in T_k^{(b)}$ whose prefixes all satisfy $\gcd(q_j, b) = 1$ and $b^j / p_1 < q_j < \theta^*(b) b^j$ is forced to be a base-$b$ right-truncatable prime.
+\begin{proposition}[Embedding of Angell--Godwin Right-Truncatable Primes and Exact Finite-Level Converse]\label{prop:rtp}
+For $b \ge 2$ and $j \ge 1$, define the finite-level smooth-lattice threshold
+\[
+  \theta_j(b) := \min\bigl\{p / \nxt_{S_j(b)}(p) : p \text{ prime},\; p \nmid b,\; p < \sqrt{b^j}\bigr\}
+\]
+\textup{(}with the convention $\min \emptyset := 1$\textup{)}.
+\begin{enumerate}
+  \item[\textup{(a)}] \emph{Forward embedding.} Every base-$b$ right-truncatable prime~\cite{AG77} whose prefixes $q_j$ satisfy $q_j > b^j / p_1$ for all $j \ge 1$ \textup{(}or $q_1 \ge b / p_1$ with $q_1 \in D_1^{(b)}$ and $q_j > b^j / p_1$ for $j \ge 2$\textup{)} lies in $T_k^{(b)}$.
+  \item[\textup{(b)}] \emph{Exact finite-level converse.} For every $j \ge 1$, any coprime node $m \in D_j^{(b),\times}$ satisfying $b^j / p_1 < m < \theta_j(b)\, b^j$ is prime. Consequently, any $m \in T_k^{(b)}$ whose prefixes all satisfy $\gcd(q_j, b) = 1$ and $b^j / p_1 < q_j < \theta_j(b)\, b^j$ is a base-$b$ right-truncatable prime.
+  \item[\textup{(c)}] \emph{Asymptotic $\theta^*(b)$ corollary.} Whenever $\omega(b) \ge 2$, there exists a finite threshold $k_0(b) \in \N$ such that $\theta_j(b) \ge \theta^*(b)$ for all $j \ge k_0(b)$. Hence any $m \in T_k^{(b)}$ whose prefixes $q_j$ are coprime to $b$, are directly verified prime for $j < k_0(b)$, and satisfy $b^j / p_1 < q_j < \theta^*(b)\, b^j$ for $j \ge k_0(b)$ is a base-$b$ right-truncatable prime.
+\end{enumerate}
 \end{proposition}
 
 \begin{proof}
-Every prime $q_j$ coprime to $b$ with $q_j > b^j / p_1$ satisfies $q_j \in D_j^{(b)}$ because any proper divisor of $q_j b^j$ is either $s$ or $q_j s$ with $s \mid b^j$: the former is either $b^j$ or $\le b^j / p_1 < q_j$, while the latter is either $q_j$ or $\ge q_j p_1 > b^j$. Conversely, by definition of the sub-unit prime-purity invariant $\theta^*(b) := \min_{p \nmid b} p / \nxt_{S_\infty(b)}(p)$~\cite{LP26v}, every coprime integer in $(b^j / p_1, \theta^*(b) b^j)$ that survives $D_j^{(b)}$ is prime.
+For~(a), every prime $q_j$ coprime to $b$ with $q_j > b^j / p_1$ satisfies $q_j \in D_j^{(b)}$ because any proper divisor of $q_j b^j$ is either $s$ or $q_j s$ with $s \mid b^j$: the former is either $b^j$ or $\le b^j / p_1 < q_j$, while the latter is either $q_j$ or $\ge q_j p_1 > b^j$.
+
+For~(b), let $m \in D_j^{(b),\times}$ satisfy $b^j / p_1 < m < \theta_j(b)\, b^j$ (so $m > 1$ as $b^j / p_1 \ge 1$). Suppose for contradiction that $m$ is composite, and let $p$ be its least prime factor. Then $p \nmid b$ and $p^2 \le m < b^j$, so $p < \sqrt{b^j}$ (in particular the set defining $\theta_j(b)$ is nonempty). Let $s := \nxt_{S_j(b)}(p) \in S_j(b)$; then $s \mid b^j$ and $s > p$ (as $p \nmid b$). Setting $a := (m / p) s$, we have $a \mid m b^j$, $a > (m / p) p = m$, and—since $m < \theta_j(b)\, b^j \le (p / s) b^j$—also $a < b^j$, contradicting $m \in D_j^{(b)}$. Applying this to every prefix $q_j$ yields the tree statement.
+
+For~(c), factor $b = \prod_{i=1}^{\omega} p_i^{e_i}$ with $\omega := \omega(b) \ge 2$ and $p_1 < \dots < p_\omega$. Letting $q$ be the least prime not dividing $b$, we have $\theta^*(b) \le q / \nxt_{S_\infty(b)}(q) < 1$. Choose $\varepsilon$ with $0 < \varepsilon < \min(-\ln \theta^*(b), \ln p_1)$. Since $\ln p_2 / \ln p_1 \notin \Q$, Kronecker's theorem gives $M \in \N$ such that $\bigcup_{c=0}^{M} (c \ln p_2 - \varepsilon, c \ln p_2)$ covers $\R / (\ln p_1)\Z$. Choose $k_0(b) \in \N$ so that every $j \ge k_0(b)$ satisfies: (i)~every $s \in S_\infty(b)$ with $s \le p_2^M / \theta^*(b)$ divides $b^j$; (ii)~$j \ge M$; (iii)~$e_1 j \ln p_1 - \varepsilon - M \ln p_2 \ge \ln p_\omega$; and (iv)~$\frac{j}{2}\ln b \ge M \ln p_2 + \varepsilon$. Fix $j \ge k_0(b)$ and any prime $p \nmid b$ with $p < \sqrt{b^j}$. If $p < p_2^M$, then $\nxt_{S_\infty(b)}(p) \le p / \theta^*(b) < p_2^M / \theta^*(b)$, so by~(i) we have $\nxt_{S_j(b)}(p) = \nxt_{S_\infty(b)}(p)$ and $p / \nxt_{S_j(b)}(p) \ge \theta^*(b)$. If $p_2^M \le p < b^{j/2}$, set $r := \ln p \in [M \ln p_2, \frac{j}{2}\ln b)$ and define caps $C_i := e_i j$ ($i \ge 3$) and $C_2 := e_2 j - M \ge 0$. Stepping through $i = \omega, \omega - 1, \dots, 2$, stop if $r \le e_1 j \ln p_1 - \varepsilon$ (setting remaining $c_i := 0$); otherwise put $c_i := \min(C_i, \lfloor (r - M \ln p_2) / \ln p_i \rfloor) \ge 0$ and replace $r \leftarrow r - c_i \ln p_i$. Then $r \ge M \ln p_2$ persists; if $c_i < C_i$, condition~(iii) forces $r < M \ln p_2 + \ln p_i \le e_1 j \ln p_1 - \varepsilon$, while if $c_i = C_i$ for all $i$, condition~(iv) forces $r = \ln p - j \ln(b / p_1^{e_1}) + M \ln p_2 < e_1 j \ln p_1 + M \ln p_2 - \frac{j}{2}\ln b \le e_1 j \ln p_1 - \varepsilon$. Upon termination, pick $c \in \{0, \dots, M\}$ and $\delta \in (0, \varepsilon)$ with $a := (r - c \ln p_2 + \delta)/\ln p_1 \in \Z$. Since $0 < \delta \le r - c \ln p_2 + \delta \le e_1 j \ln p_1$, we have $1 \le a \le e_1 j$, and $0 \le c_2 + c \le e_2 j$. Thus $s := p_1^a p_2^{c_2 + c} \prod_{i=3}^{\omega} p_i^{c_i} \in S_j(b)$ satisfies $\ln s = \ln p + \delta \in (\ln p, \ln p + \varepsilon)$, so $p < s < e^\varepsilon p < p / \theta^*(b)$ and $p / \nxt_{S_j(b)}(p) \ge p / s > \theta^*(b)$. Therefore $\theta_j(b) \ge \theta^*(b)$ for all $j \ge k_0(b)$, and~(b) finishes the proof.
 \end{proof}
+
+\begin{remark}[Why $\theta^*(b)$ Alone Fails at Small Finite Levels]\label{rem:rtp-counterexamples}
+Because $S_j(b) \subsetneq S_\infty(b)$, the infinite-monoid bound $\theta^*(b)$ can strictly exceed $\theta_j(b)$ at small $j$, admitting \emph{composite} coprime survivors inside $(b^j / p_1, \theta^*(b)\, b^j)$:
+\begin{itemize}
+  \item \emph{Single-level failure \textup{(}$b = 26, k = 1, m = 15$\textup{)}.} Here $\theta^*(26) = 5/8 = 0.625$ and $13 < 15 < 16.25 = \frac{5}{8}\cdot 26$ with $\gcd(15, 26) = 1$, yet $15 \cdot 26 = 390$ has no divisor in $(15, 26)$, so the composite integer $15$ belongs to $T_1^{(26)}$. The obstruction is that $\nxt_{S_\infty(26)}(3) = 4 \in S_\infty(26) \setminus S_1(26)$, lowering $\theta_1(26)$ to $3/13 < 5/8$.
+  \item \emph{Two-prefix failure \textup{(}$b = 18, k = 2$\textup{)}.} Here $\theta^*(18) = \theta^*(6) = 37/48$ (same prime support $\{2, 3\}$). The prefixes $q_1 = 13$ and $q_2 = 247 = 13 \cdot 19$ (digits $(13, 13)_{18}$) are both coprime to $18$ and satisfy $9 < 13 < 13.875 = \frac{37}{48}\cdot 18$ and $162 < 247 < 249.75 = \frac{37}{48}\cdot 324$, yet neither $13 \cdot 18$ nor $247 \cdot 324$ has an interior divisor, so the composite integer $247$ belongs to $T_2^{(18)}$.
+\end{itemize}
+Both counterexamples and the exact finite-level converse $\theta_j(b)$ are verified in \texttt{verify\_paper24.py}.
+\end{remark}
 
 In base~$10$, we verify $\theta^*(10) = 11/16 = 0.6875$ (computed directly over $S_\infty(10)$ up to $10{,}000$; cf.~\cite{LP26v}). Among the $83$ classical base-$10$ right-truncatable primes~\cite{AG77} (largest $73939133$), exactly $36$ embed wholly into $T_k^{(10)}$: all $12$ starting with $5$ (largest $59393339$, every prefix inside $[1/2, 11/16) = [1/p_1, \theta^*(10))$) and all $24$ starting with $7$ (largest $73939133$).
 
@@ -316,7 +361,7 @@ Let $P_m\# := \prod_{i=1}^m p_i$ denote the $m$-th primorial ($P_2\# = 6, \dots,
   \item \textbf{Model~A (finite level $k = 1$).} The exact level-$1$ sets $D_1^{(Q),\times}$ and $M_1^{(Q),\times}$, where smooth factors are restricted to \emph{squarefree} divisors $u \mid Q$.
   \item \textbf{Model~B (full $Q$-smooth limit).} The asymptotic smooth-monoid sets obtained by replacing $S_1(Q)$ with the full monoid $S_\infty(Q) = \{s \in \N : p \mid s \Rightarrow p \le p_m\}$ (equivalently, requiring no $t \mid m$ with $t \ge 2$ and $s \in S_\infty(Q)$ satisfying $m < t s < Q$ on the left, or $Q < t s < m$ on the right).
 \end{itemize}
-Recall from~\cite{LP26v} and the companion unit-mirror study the dual smooth-monoid invariants
+Recall from~\cite{LP26v,LP26w} the dual smooth-monoid invariants
 \[
   \theta^*(Q) := \inf_{\substack{t \ge 2 \\ \gcd(t, Q) = 1}} \frac{t}{\nxt_{S_\infty(Q)}(t)},
   \qquad
@@ -334,7 +379,17 @@ For every $m \in \{2, 3, 4, 5, 6, 7, 8\}$, the exact values of $\theta^*(P_m\#)$
 \end{theorem}
 
 \begin{proof}
-Because $2 \in S_\infty(Q)$, multiplication by $2$ leaves both ratios $t / \nxt_{S_\infty(Q)}(t)$ and $t / \prv_{S_\infty(Q)}(t)$ invariant. Hence every integer $t \ge 2$ coprime to $Q$ has a unique scaling $2^j t \in [L, 2L)$ whenever $L \ge 2$. Specifically, if $u < v$ are consecutive elements of $S_\infty(Q)$ containing a coprime integer $c$, then letting $c_{\min}(u, v)$ and $c_{\max}(u, v)$ denote the smallest and largest coprime integers in $(u, v)$, we have $c_{\min}(u, v)/v \ge u/v$ and $c_{\max}(u, v)/u \le v/u$. Therefore, once every consecutive smooth gap $(u, v)$ intersecting $[L, 2L]$ satisfies $u/v \ge \theta_0$ (for an attained coprime witness ratio $\theta_0 = c_{\min}/v$), no $t \ge 2$ outside the finitely many gaps below $2L$ can produce a smaller ratio—proving $\theta^*(Q) = \theta_0$ unconditionally. Symmetrically, once every consecutive gap $(u, v)$ intersecting $[L, 2L]$ satisfies $v/u \le \Theta_0$ (for an attained witness ratio $\Theta_0 = c_{\max}/u$), we have $\Theta^*(Q) = \Theta_0$ unconditionally. Algorithm \texttt{certify\_mirror\_box} in \texttt{verify\_paper24.py} generates $S_\infty(P_m\#)$ strictly in increasing order via a min-heap and certifies both boxes and attained witnesses directly for all $2 \le m \le 8$.
+Because $2 \in S_\infty(Q)$ for every primorial $Q = P_m\#$, note that multiplication by $2$ does \emph{not} preserve exact nearest neighbors (e.g.\ in $S_\infty(6)$, $\prv(5) = 4$ whereas $\prv(10) = 9$, and $\nxt(13) = 16$ whereas $\nxt(26) = 27$), so one argues by enclosure rather than exact ratio invariance.
+\begin{enumerate}
+  \item[\textup{(i)}] \emph{Finite prefix evaluation.} Directly evaluate $t / \nxt_{S_\infty(Q)}(t)$ and $t / \prv_{S_\infty(Q)}(t)$ for every coprime integer $2 \le t < L$ (equivalently, take the minimum $c_{\min}(u, v)/v$ and maximum $c_{\max}(u, v)/u$ over the smallest and largest coprime integers inside each consecutive smooth gap $(u, v)$ below $L$), obtaining attained witness ratios $\theta_0$ and $\Theta_0$ (in fact all $14$ witnesses in Table~\ref{tab:primorial-cert} are prime and strictly less than $L$).
+  \item[\textup{(ii)}] \emph{Tail enclosure by $[L, 2L]$.} Take any coprime integer $t > L$ (note that $L \in S_\infty(Q)$ is never coprime to $Q$ for the box values in Table~\ref{tab:primorial-cert}). Pick the unique integer $j \ge 0$ such that $2^j L \le t < 2^{j+1} L$, so $L \le t / 2^j < 2L$. Let $u < v$ be the consecutive elements of $S_\infty(Q)$ satisfying $u \le t / 2^j < v$; since $L, 2L \in S_\infty(Q)$, we have $L \le u < v \le 2L$. Because $2^j \in S_\infty(Q)$, both $2^j u$ and $2^j v$ belong to $S_\infty(Q)$, and since $t > 1$ is coprime to $Q$ we have $t \notin S_\infty(Q)$, giving the strict enclosure $2^j u < t < 2^j v$. Consequently $\prv_{S_\infty(Q)}(t) \ge 2^j u$ and $\nxt_{S_\infty(Q)}(t) \le 2^j v$, whence
+  \[
+    \frac{t}{\nxt_{S_\infty(Q)}(t)} \ge \frac{t}{2^j v} > \frac{u}{v}
+    \qquad\text{and}\qquad
+    \frac{t}{\prv_{S_\infty(Q)}(t)} \le \frac{t}{2^j u} < \frac{v}{u}.
+  \]
+\end{enumerate}
+Therefore, once every consecutive smooth gap $(u, v)$ with $L \le u < v \le 2L$ satisfies $u / v \ge \theta_0$ (respectively $v / u \le \Theta_0$), no coprime $t > L$ can improve on $\theta_0$ (respectively $\Theta_0$), proving $\theta^*(Q) = \theta_0$ and $\Theta^*(Q) = \Theta_0$ unconditionally. Algorithm \texttt{certify\_mirror\_box} in \texttt{verify\_paper24.py} generates $S_\infty(P_m\#)$ strictly in increasing order via a min-heap, evaluates every coprime $2 \le t < L$ (confirming explicit witnesses $< L$), and asserts both gap inequalities on every consecutive pair in $[L, 2L]$ for all $2 \le m \le 8$.
 \end{proof}
 
 \begin{table}[ht]
@@ -464,7 +519,7 @@ Using exact divisor-threshold branch-and-bound DFS (pruning every integer with $
 
 \begin{table}[ht]
 \centering
-\caption{Exact below-$1$ bounded-factorization antiprimes ($1 \le m < b^k$, $b \nmid m$) for representative bases ($b \in \{2, 6, 10, 12, 30\}$) including exact DFS extensions ($b = 2, k = 16..20$; $b = 6, k = 7..8$; $b = 10, k = 6$). Column $\mathrm{cop}^*$ lists the coprime maximizer when $\gcd(m^*, b) > 1$.}
+\caption{Exact below-$1$ bounded-factorization antiprimes ($1 \le m < b^k$, $b \nmid m$) for representative bases ($b \in \{2, 6, 10, 12, 30\}$) including exact DFS extensions ($b = 2, k = 16..20$; $b = 6, k = 7..8$; $b = 10, k = 6$). Column $\mathrm{cop}^*$ in Note lists the least coprime maximizer $m_c(b, k)$ when $\gcd(m^*, b) > 1$.}
 \label{tab:anti-below}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -531,28 +586,93 @@ $b$ & $k$ & $m^*$ & $g$ & Factorization & $\tau_k^{(b)}$ & $\tau(mb^k)$ & Ratio 
 \end{tabular}
 \end{table}
 
-\begin{proposition}[Empirical $63/63$ {$\Z[1/b]$}-HCN Law {\textup{{[}emp{]}}}]\label{prop:zhcn-63}
-Across all $63$ verified below-$1$ instances \textup{(}$55$ exhaustive plus $8$ exact-DFS extensions\textup{)}, every coprime maximizer of $\tau_k^{(b)}(m)$—namely all $56$ coprime global winners plus the coprime maximizer $\mathrm{cop}^*$ in each of the $7$ non-coprime cases—is a $\Z[1/b]$-highly composite number in the sense of~\cite{LP26p} \textup{(}$63/63$, zero exceptions\textup{)}.
+Define the \emph{least coprime sub-unit maximizer}
+\[
+  m_c(b, k) := \min\arg\max_{\substack{1 \le m < b^k \\ \gcd(m, b) = 1}} \tau_k^{(b)}(m),
+\]
+and call an integer $m$ coprime to $b$ a \emph{strict $\Z[1/b]$-HCN} (in the sense of~\cite{LP26p}) if $\tau(m) > \tau(n)$ for every $1 \le n < m$ with $\gcd(n, b) = 1$.
+
+\begin{proposition}[Least-Coprime-Maximizer {$\Z[1/b]$}-HCN Law {\textup{{[}emp{]}}} and Universal-Tie Refutation]\label{prop:zhcn-63}
+Work on the sub-unit coprime domain $\{1 \le m < b^k : \gcd(m, b) = 1\}$:
+\begin{enumerate}
+  \item[\textup{(a)}] \emph{Least-maximizer law \textup{[emp]}.} Across all $63$ core below-$1$ instances \textup{(}$55$ exhaustive pairs, cross-checked independently by both exact-DFS and the divisor-multiple sieve $a \mid m b^k \iff (a / \gcd(a, b^k)) \mid m$, plus $8$ exact-DFS extensions; $22$ pairs exhibit coprime ties, totaling $92$ coprime winners\textup{)}, the least coprime maximizer $m_c(b, k)$ is a strict $\Z[1/b]$-HCN in \textbf{$63/63$} cases \textup{(}zero exceptions\textup{)}. In an independent multiple-sieve sweep over all $397$ pairs with $2 \le b \le 200$ and $b^k \le 20{,}000$, we likewise find $m_c(b, k) \in \mathrm{HCN}^{(b)}$ in \textbf{$397/397$} cases \textup{(}with $214$ tied pairs; $351$ pairs have positive maximum, $318$ have $m_c(b, k) > 1$, $183$ have a unique coprime winner, and all $177/177$ pairs satisfying all three conditions simultaneously have a strict $\Z[1/b]$-HCN winner\textup{)}.
+  \item[\textup{(b)}] \emph{Refutation of the universal-over-ties version \textup{(}unconditional\textup{)}.} The stronger statement requiring \emph{every} tied coprime maximizer to be a strict $\Z[1/b]$-HCN is \emph{false}. At $b = 14, k = 1$ \textup{(}$B = 14$\textup{)}, the coprime maximizers are $\{1, 3, 5\}$ \textup{(}also global maximizers alongside $\{2, 4, 6\}$\textup{)}, all attaining $\tau_1^{(14)} = 2$:
+  \begin{center}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}rllrc@{}}
+  \toprule
+  $m$ ($\gcd(m, 14) = 1$) & Interior divisors of $14m$ in $(m, 14)$ & $\tau_1^{(14)}(m)$ & $\tau(m)$ & Strict $\Z[1/14]$-HCN? \\
+  \midrule
+  $1$ & $\{2, 7\}$ & $2$ & $1$ & Yes \\
+  $3$ & $\{6, 7\}$ & $2$ & $2$ & Yes \\
+  $5$ & $\{7, 10\}$ & $2$ & $2$ & \textbf{No} (tied with $3$) \\
+  $9, 11, 13$ & $\emptyset$ & $0$ & $3, 2, 2$ & Not a maximizer \\
+  \bottomrule
+  \end{tabular}
+  \end{center}
+  Across the $63$ core pairs, $91/92$ coprime winners and $62/63$ pairs satisfy the universal condition; across the $397$ extended-sieve pairs, $1{,}065/5{,}443$ winners and $287/397$ pairs satisfy it.
+\end{enumerate}
 \end{proposition}
 
-Proposition~\ref{prop:zhcn-63} is strictly an empirical law verified through $b^k \le 10^6$ (base~$10$), $2^{20}$ (base~$2$), and $6^8$ (base~$6$); whether it holds for all $(b, k)$ remains open. By contrast, three tempting stronger conjectures are \emph{provably false} by explicit counterexamples verified in \texttt{verify\_paper24.py}.
+Part~(a) is strictly an empirical law on correlated parameter pairs (not independent random trials) verified through $b^k \le 10^6$ (base~$10$), $2^{20}$ (base~$2$), $6^8$ (base~$6$), and the $20{,}000$ sweep; whether $m_c(b, k) \in \mathrm{HCN}^{(b)}$ holds for all $(b, k)$ remains open. For prime-power bases, the following exact identity separates the divisor-count advantage from the logarithmic scale penalty.
 
-\begin{theorem}[Three Sharp Negative Laws for Bounded-Factorization Antiprimes]\label{thm:three-refutations}
+\begin{proposition}[Exact Prime-Power Coprime Divisor Identity]\label{prop:pp-coprime-identity}
+Let $p$ be prime, $b = p^e$ \textup{(}$e \ge 1$\textup{)}, $k \ge 1$, and $K := e k$ \textup{(}so $b^k = p^K$\textup{)}. For every integer $1 \le m < p^K$ with $p \nmid m$,
+\[
+  \tau_k^{(b)}(m) = (K - 1)\tau(m) - 2 \sum_{d \mid m} \lfloor \log_p d \rfloor.
+\]
+\end{proposition}
+
+\begin{proof}
+Since $p \nmid m$, every divisor of $m p^K$ has a unique representation $d p^j$ with $d \mid m$ and $0 \le j \le K$. The strict condition $m < d p^j < p^K$ holds if and only if $m / d < p^j < p^K / d$, equivalently $\lfloor \log_p(m / d) \rfloor + 1 \le j \le K - 1 - \lfloor \log_p d \rfloor$ (both endpoints automatically lie in $[1, K - 1] \subset [0, K]$). Because $m < p^K$, we have $\lfloor \log_p d \rfloor + \lfloor \log_p(m / d) \rfloor \le \log_p m < K$, hence $\le K - 1$, so the number of valid exponents $j$ for each $d \mid m$ is identically $K - 1 - \lfloor \log_p d \rfloor - \lfloor \log_p(m / d) \rfloor \ge 0$. Summing over $d \mid m$ and re-indexing the second sum via $d \leftrightarrow m / d$ yields the identity.
+\end{proof}
+
+Proposition~\ref{prop:pp-coprime-identity} is verified exhaustively in \texttt{verify\_paper24.py} alongside Theorem~\ref{thm:omega-dichotomy}(a) for all $p \in \{2, 3, 5, 7\}$, $p^K \le 2{,}500$, and all coprime $1 \le m < p^K$ (included in the $10{,}927$ prime-power checks). Note that proving $m_c(p^e, k) \in \mathrm{HCN}^{(p^e)}$ from this formula would require showing that every non-record candidate is dominated under both terms jointly, since a larger $\tau(m)$ alone does not control the penalty $-2\sum_{d \mid m}\lfloor\log_p d\rfloor$; this remains open.
+
+By contrast, three stronger structural statements are resolved unconditionally below (two negative refutations under explicit tie-aware counting, and one uniform above-$1$ decay theorem).
+
+\begin{theorem}[Tie-Aware Non-Coprimality, Non-{$\tau_2$} Lock, and Unconditional Above-$1$ Decay]\label{thm:three-refutations}
 Restricting to the graded domain $b \nmid m$:
 \begin{enumerate}
-  \item[\textup{(1)}] \emph{Failure of spontaneous coprimality.} Global maximizers $m^*$ need not satisfy $\gcd(m^*, b) = 1$, on either side of $1$. Below $1$, exactly $7/55$ exhaustive cases are non-coprime—all with $\gcd(m^*, b) = 2$:
+  \item[\textup{(1)}] \emph{Failure of spontaneous coprimality \textup{(}tie-aware\textup{)}.} Global maximizers $m^*$ need not satisfy $\gcd(m^*, b) = 1$, on either side of $1$. Across the $55$ exhaustive pairs, distinguishing the \emph{least} global winner, \emph{at least one} non-coprime winner, and \emph{all} global winners non-coprime \textup{(}no coprime alternative\textup{)} gives:
+  \begin{center}
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  Region & Least non-cop. & Any non-cop. & All non-cop. & Global ties & Mixed ties \\
+  \midrule
+  Below $1$ &  7/55 & 12/55 &  \textbf{5/55} & 23 & 7 \\
+  Above $1$ & 15/55 & 17/55 & \textbf{12/55} & 16 & 5 \\
+  \bottomrule
+  \end{tabular}
+  \end{center}
+  In particular, $5/55$ below-$1$ and $12/55$ above-$1$ cases admit \emph{no} coprime global winner at all. The $7$ below-$1$ cases whose least global winner is non-coprime—all with $\gcd(m^*, b) = 2$—are
   \[
     (6,2)\!\to\!2,\; (14,2)\!\to\!6,\; (14,3)\!\to\!90,\; (14,4)\!\to\!990,\; (30,1)\!\to\!2,\; (30,2)\!\to\!28,\; (30,3)\!\to\!308,
   \]
-  whose coprime maximizers are $5, 15, 45, 495, 1, 7, 1001$, respectively. Above $1$, exactly $15/55$ exhaustive cases are non-coprime \textup{(}e.g.\ $(6,2)\!\to\!70$, $(6,5)\!\to\!15015$, $(10,1)\!\to\!18$, $(10,3)\!\to\!1848$, $(10,4)\!\to\!18018$, $(12,1)\!\to\!20$, $(30,1)\!\to\!48$, $(30,2)\!\to\!1596$, $(30,3)\!\to\!51051$\textup{)}, and at $(10, 6)$ the coprime integer $1{,}864{,}863$ ties the non-coprime integer $1{,}999{,}998$ at $\tau_6^{(10)} = 200$.
-  \item[\textup{(2)}] \emph{Failure of $\Z[1/b]$-$\tau_2$-record lock.} Coprime global maximizers need not belong to the $\Z[1/b]$-$\tau_2$ record sequence of~\cite{LP26p}: $35/48$ below-$1$ and $35/40$ above-$1$ coprime exhaustive global maxima lie outside $\Z[1/b]$-$\tau_2$. In base~$10$ below $1$, the lock breaks at $k = 5$ \textup{(}$m^* = 2079 = 3^3\cdot 7\cdot 11$, $\tau_5^{(10)} = 218$\textup{)} and $k = 6$ \textup{(}$m^* = 27027 = 3^3\cdot 7\cdot 11\cdot 13$, $\tau_6^{(10)} = 478$, vs.\ runner-ups $18018$ at $452$ and $45045$ at $318$\textup{)}; both $2079$ and $27027$ are $\Z[1/10]$-$\tau_3$ records rather than $\tau_2$ records.
-  \item[\textup{(3)}] \emph{Decay of $\tau_k^{(b)}(m^*)/\tau(m^* b^k)$ and above-$1$ window scaling \textup{[emp]}.} Empirically, the captured divisor fraction $\tau_k^{(b)}(m^*)/\tau(m^* b^k)$ decays strongly with $k$ on both sides of $1$ \textup{(}base~$10$ below~$1$: $0.5000 \to 0.3048$; base~$10$ above~$1$: $0.1111 \to 0.0510$; base~$2$ below~$1$ at $k = 20$: $0.2163$; base~$2$ above~$1$ at $k = 15$: $0.0547$\textup{)}, matching the qualitative concentration of divisors~\cite{Fo08,HW08,Te15}. Above $1$, the rescaled product $k \cdot \tau_k^{(b)}(m^*) / \tau(m^* b^k)$ tracks the logarithmic window ratio $\ln p_1 / \ln b$ \textup{(}Table~\ref{tab:anti-above}: at $b = 6, k = 6$, $0.375$ vs.\ $0.387$; at $b = 10, k = 6$ coprime, $0.306$ vs.\ $0.301$; at $b = 12, k = 4$, $0.281$ vs.\ $0.279$; at $b = 30, k = 3$, $0.211$ vs.\ $0.204$\textup{)}.
+  whose least coprime maximizers $m_c$ are $5, 15, 45, 495, 1, 7, 1001$, respectively. Above $1$, the $15$ least-non-coprime cases include $(6,2)\!\to\!70$, $(6,5)\!\to\!15015$, $(10,1)\!\to\!18$, $(10,3)\!\to\!1848$, $(10,4)\!\to\!18018$, $(12,1)\!\to\!20$, $(30,1)\!\to\!48$, $(30,2)\!\to\!1596$, and $(30,3)\!\to\!51051$, and at $(10, 6)$ the coprime integer $1{,}864{,}863$ ties the non-coprime integer $1{,}999{,}998$ at $\tau_6^{(10)} = 200$.
+  \item[\textup{(2)}] \emph{Failure of $\Z[1/b]$-$\tau_2$-record lock \textup{(}least-winner convention\textup{)}.} Among the $48$ below-$1$ and $40$ above-$1$ exhaustive pairs whose \emph{least} global winner is coprime, exactly $35/48$ below-$1$ and $35/40$ above-$1$ lie outside the $\Z[1/b]$-$\tau_2$ record sequence of~\cite{LP26p} \textup{(}even restricting to strictly all-coprime-winner pairs, $26/43$ below-$1$ and $32/38$ above-$1$ contain no $\Z[1/b]$-$\tau_2$ winner\textup{)}. In base~$10$ below $1$, the lock breaks at $k = 5$ \textup{(}$m^* = 2079 = 3^3\cdot 7\cdot 11$, $\tau_5^{(10)} = 218$\textup{)} and $k = 6$ \textup{(}$m^* = 27027 = 3^3\cdot 7\cdot 11\cdot 13$, $\tau_6^{(10)} = 478$, vs.\ runner-ups $18018$ at $452$ and $45045$ at $318$\textup{)}; both $2079$ and $27027$ are $\Z[1/10]$-$\tau_3$ records rather than $\tau_2$ records.
+  \item[\textup{(3)}] \emph{Unconditional uniform above-$1$ decay.} For every $b \ge 2$, every $k \ge 1$, every integer $m$ with $B := b^k < m < p_1 B$, and every prime $p \mid b$,
+  \[
+    0 \le \frac{\tau_k^{(b)}(m)}{\tau(m B)}
+      \le \frac{1}{1 + k v_p(b) + v_p(m)}
+      \le \frac{1}{1 + k v_p(b)}
+      \longrightarrow 0 \qquad (k \to \infty),
+  \]
+  uniformly in $m \in (B, p_1 B)$ \textup{(}in particular, for any maximizer $m^*$ chosen after observing the data\textup{)}.
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}
-Items~(1) and~(2) are proved unconditionally by the explicit verified witnesses listed above and asserted in \texttt{verify\_paper24.py}. For item~(3), note heuristically that above $1$ the interval $(b^k, m^*)$ has logarithmic width $\ln(m^*/b^k) \le \ln p_1$, while the divisors of $m^* b^k$ span $[0, \ln(m^* b^k)]$ of width $\approx (k + 1)\ln b$, giving the first-order scaling $\tau_k^{(b)}(m^*)/\tau(m^* b^k) \approx \ln p_1 / (k \ln b)$ observed empirically \textup{[emp]} across all composite bases (with prime-power bases $b = 2, 3, 5$, where $\ln p_1 / \ln b = 1$, reaching $0.80$--$0.87$). Establishing an exact asymptotic law for the extremal ratio $\tau_k^{(b)}(m^*)/\tau(m^* b^k) \to 0$ remains open (unlike the random-integer divisor-concentration estimates of~\cite{Fo08}).
+Items~(1) and~(2) are proved unconditionally by the exhaustive enumeration and explicit verified witnesses asserted in \texttt{verify\_paper24.py}.
+
+For~(3), write $m B = p^a u$ with $p \nmid u$, so $a = v_p(m B) = k v_p(b) + v_p(m)$ and $\tau(m B) = (a + 1)\tau(u)$. Every divisor of $m B$ has the unique form $d p^j$ with $d \mid u$ and $0 \le j \le a$. For any fixed $d \mid u$, at most one exponent $j$ can satisfy $B < d p^j < m$: if $j_1 < j_2$ both satisfied this inequality, then $p \le p^{j_2 - j_1} = (d p^{j_2})/(d p^{j_1}) < m / B < p_1 \le p$, a contradiction. Therefore $\tau_k^{(b)}(m) \le \tau(u)$, and dividing by $\tau(m B) = (a + 1)\tau(u)$ yields the claimed inequalities.
 \end{proof}
+
+\begin{remark}[Empirical Decay Scaling {\textup{{[}emp{]}}} vs.\ Proved Upper Bound]\label{rem:decay-emp}
+Theorem~\ref{thm:three-refutations}(3) resolves the qualitative above-$1$ decay uniformly (note that $m = B + 1$ attains $0$ exactly, whereas any $m$ with interior divisors has a strictly positive ratio bounded by $(1 + k v_p(b) + v_p(m))^{-1}$; this bound is asserted on every winner across all $55$ above-$1$ pairs plus $(10, 6)$ in \texttt{verify\_paper24.py}). Note carefully that for $B < m < p_1 B$ the logarithmic span of $m B$ is $\ln(m B) = 2 k \ln b + O_b(1)$ (not $(k + 1)\ln b$), and logarithmic width alone does \emph{not} imply uniform distribution of divisors (cf.~\cite{Fo08,HW08,Te15}). Empirically \textup{[emp]}, the captured fraction decays strongly on both sides of $1$ (base~$10$ below~$1$: $0.5000 \to 0.3048$; base~$10$ above~$1$: $0.1111 \to 0.0510$; base~$2$ below~$1$ at $k = 20$: $0.2163$; base~$2$ above~$1$ at $k = 15$: $0.0547$), and above~$1$ the rescaled product $k \cdot \tau_k^{(b)}(m^*)/\tau(m^* b^k)$ closely tracks $\ln p_1 / \ln b$ (Table~\ref{tab:anti-above}: at $b = 6, k = 6$, $0.375$ vs.\ $0.387$; at $b = 10, k = 6$ coprime, $0.306$ vs.\ $0.301$; at $b = 12, k = 4$, $0.281$ vs.\ $0.279$; at $b = 30, k = 3$, $0.211$ vs.\ $0.204$; for prime powers $b = 2, 3, 5$ with $\ln p_1 / \ln b = 1$, reaching $0.80$--$0.87$). Proving an asymptotic equivalent, the value of the rescaled constant, or the corresponding below-$1$ decay remains open.
+\end{remark}
 
 % ==========================================================================
 \section{Square-Locked Parity Dichotomy and Non-Unique Factorization}\label{sec:semiprimes}
@@ -587,7 +707,7 @@ Now contrast the two natural definitions of graded level-$k$ \emph{bounded semip
   \item \textbf{Definition~A ($\mathcal{A}_k^{(b)}$):} $\{m \in \text{range},\; b \nmid m : \tau_k^{(b)}(m) \in \{1, 2\}\} = A_1 \sqcup A_2$, counting integers with at most one unordered factorization strictly inside the interval.
   \item \textbf{Definition~B ($\mathcal{B}_k^{(b)}$):} $\{m \in \text{range},\; b \nmid m : \exists\, a, c \in \mathcal{N}_k^{(b)} \text{ with } a c = m b^k\}$, counting genuine products of two graded level-$k$ irreducibles~\cite{GHK06}.
 \end{itemize}
-Write $\tau_{k,\mathrm{Nic}}^{(b),\mathrm{un}}(m) := \#\{\{a, c\} : a, c \in D_k^{(b),\mathrm{gr}},\; a c = m b^k\}$ for the number of distinct unordered factorizations of $m$ into two graded sub-unit irreducibles (so $m \in \mathcal{B}_k^{(b)}$ iff $\tau_{k,\mathrm{Nic}}^{(b),\mathrm{un}}(m) \ge 1$, and non-unique factorization into two irreducibles occurs iff $\tau_{k,\mathrm{Nic}}^{(b),\mathrm{un}}(m) \ge 2$).
+Write $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) := \#\{\{a, c\} : a, c \in D_k^{(b),\mathrm{gr}},\; a c = m b^k\}$ for the number of distinct unordered factorizations of $m$ into two graded sub-unit irreducibles (so $m \in \mathcal{B}_k^{(b)}$ iff $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) \ge 1$, and non-unique factorization into two irreducibles occurs iff $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) \ge 2$).
 
 \begin{theorem}[Structural Separation of $\mathcal{A}_k^{(b)}$ and $\mathcal{B}_k^{(b)}$, Prime-Power Collapse, and Non-Unique Factorization]\label{thm:semiprime-nuf}
 In the graded domain $b \nmid m$:
@@ -595,7 +715,7 @@ In the graded domain $b \nmid m$:
   \item[\textup{(a)}] \emph{Prime-power collapse.} For every prime power $b = p^e$ \textup{(}$e \ge 1$\textup{)} and every $k \ge 2$, $\mathcal{B}_k^{(b)} = \emptyset$ on \emph{both} sides of $1$. For prime bases $b = p$ \textup{(}$e = 1$\textup{)}, $\mathcal{B}_k^{(p)} = \emptyset$ for all $k \ge 1$.
   \item[\textup{(b)}] \emph{Sub-unit $\mathcal{B}_k^{(b)}$ lower barrier.} Whenever $\omega(b) \ge 2$ and $k \ge 1$, every $m \in \mathcal{B}_k^{(b)}$ below $1$ satisfies $m \ge b^k / p_1^2$, with strict inequality $m > b^k / p_1^2$ whenever $k \ge 2$ or $v_{p_1}(b) = 1$. At $k = 1$ with $v_{p_1}(b) \ge 2$, equality is sharp \textup{(}e.g.\ $b = 404 = 2^2\cdot 101$, $a = c = 202 \in D_1^{(404),\mathrm{gr}}$, $m = 101 = b / p_1^2$\textup{)}.
   \item[\textup{(c)}] \emph{Failure of inclusion $\mathcal{B}_k^{(b)} \subseteq \mathcal{A}_k^{(b)}$.} There exist $m \in \mathcal{B}_k^{(b)} \setminus \mathcal{A}_k^{(b)}$ on both sides of $1$. At $b = 10, k = 4$ below $1$, $78/152$ elements of $\mathcal{B}_4^{(10)}$ satisfy $\tau_4^{(10)}(m) \ge 4$; the smallest is $m = 5522 = 2\cdot 11\cdot 251$, which satisfies $5522 \cdot 10^4 = 6875 \cdot 8032$ with $6875, 8032 \in D_4^{(10),\mathrm{gr}}$ yet $\tau_4^{(10)}(5522) = 4$.
-  \item[\textup{(d)}] \emph{Exact onset of non-unique factorization.} Factorization in $D_k^{(b),\mathrm{gr}}$ into two irreducibles is unique \textup{(}$\max \tau_{k,\mathrm{Nic}}^{(b),\mathrm{un}} \le 1$\textup{)} for $b = 10$ \textup{(}$k \le 5$\textup{)}, $b = 6$ \textup{(}$k \le 6$\textup{)}, $b = 12$ \textup{(}$k \le 3$\textup{)}, and $b = 30$ \textup{(}$k = 1$\textup{)}, and breaks cleanly with $\tau_{k,\mathrm{Nic}}^{(b),\mathrm{un}}(m) = 2$ at:
+  \item[\textup{(d)}] \emph{Exact onset of non-unique factorization.} Factorization in $D_k^{(b),\mathrm{gr}}$ into two irreducibles is unique \textup{(}$\max \tau_{k,\mathrm{irr}}^{(b),\mathrm{un}} \le 1$\textup{)} for $b = 10$ \textup{(}$k \le 5$\textup{)}, $b = 6$ \textup{(}$k \le 6$\textup{)}, $b = 12$ \textup{(}$k \le 3$\textup{)}, and $b = 30$ \textup{(}$k = 1$\textup{)}, and breaks cleanly with $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) = 2$ at:
   \begin{itemize}
     \item $(10, 6)$: $13$ witnesses, smallest $784{,}877 = 53\cdot 59\cdot 251$ \textup{(}$\tau_6^{(10)} = 4$\textup{)}, via
     \[
@@ -689,12 +809,12 @@ $b$ & $k$ & $b^k$ & $|M_k^{(b),\mathrm{gr}}|$ & $A_1$ & $A_2$ & $|\mathcal{A}|$ 
 % ==========================================================================
 \section{Reproducibility and Archival Sequences}\label{sec:repro}
 
-The companion script \texttt{verify\_paper24.py} performs every check reported in this manuscript deterministically, with zero unverified shortcuts, using \texttt{ceexp~4.1.0} (\texttt{primes\_up\_to\_buffer}, \texttt{iter\_coprime\_hcns}, and \texttt{iter\_tau\_r\_records}). It executes in under $30$~seconds on both the \texttt{stdlib} and \texttt{rust} backends and produces bit-identical stdout across backends (after masking wall-clock durations and the backend name). Specifically, \texttt{verify\_paper24.py} asserts:
+The companion script \texttt{verify\_paper24.py} performs every check reported in this manuscript deterministically, with zero unverified shortcuts, using \texttt{ceexp~4.1.0} (\texttt{primes\_up\_to\_buffer}, \texttt{iter\_coprime\_hcns}, and \texttt{iter\_tau\_r\_records}). It executes in under $35$~seconds on both the \texttt{stdlib} and \texttt{rust} backends and produces bit-identical stdout across backends (after masking wall-clock durations and the backend name). Specifically, \texttt{verify\_paper24.py} asserts:
 \begin{enumerate}
   \item Theorem~\ref{thm:barrier} on all $113$ composite pairs and $10$ prime pairs with $2 \le b \le 30$, $1 \le k \le 7$, $b^k \le 120{,}000$, plus square-level sharpness at $(10, 4)$ and the $(6, 1)$ ungraded remark;
-  \item Theorems~\ref{thm:exp-growth} and~\ref{thm:omega-dichotomy}, Tables~\ref{tab:t10}--\ref{tab:t2}, the $d_1 = 5, 6$ extinction witnesses, greedy-minimal extinctions, and Proposition~\ref{prop:rtp} ($36/83$ base-$10$ right-truncatable primes, $\theta^*(10) = 11/16$);
-  \item Theorem~\ref{thm:primorial-cert} and Tables~\ref{tab:primorial-cert}--\ref{tab:primorial-tau} through $P_8\# = 9{,}699{,}690$ (Model~A/B, impostor anatomy, no-integer-gap counts, and $P_2\#..P_6\#$ non-coprime and $\tau_{\mathrm{un}}$ counts);
-  \item Proposition~\ref{prop:zhcn-63} and Theorem~\ref{thm:three-refutations} across all $55$ exhaustive below/above-$1$ pairs plus all $8$ exact-DFS extensions and $(10, 6)$ above-$1$ tie;
+  \item Theorems~\ref{thm:exp-growth} and~\ref{thm:omega-dichotomy} (including the prime-power bijection across $p \in \{2, 3, 5, 7\}$, $p^K \le 2{,}500$, $10{,}927$ checks, and $b^r - 1$ zero-extensions), Tables~\ref{tab:t10}--\ref{tab:t2}, the $d_1 = 5, 6$ extinction witnesses, greedy-minimal extinctions, and Proposition~\ref{prop:rtp} with Remark~\ref{rem:rtp-counterexamples} ($36/83$ base-$10$ right-truncatable primes, $\theta^*(10) = 11/16$, finite-level $\theta_j(b)$ verification, and composite counterexamples $(26, 1, 15)$ and $(18, 2, \{13, 247\})$);
+  \item Theorem~\ref{thm:primorial-cert} (explicitly asserting every witness $< L$ and every consecutive smooth gap in $[L, 2L]$) and Tables~\ref{tab:primorial-cert}--\ref{tab:primorial-tau} through $P_8\# = 9{,}699{,}690$ (Model~A/B, impostor anatomy, no-integer-gap counts, and $P_2\#..P_6\#$ non-coprime and $\tau_{\mathrm{un}}$ counts);
+  \item Propositions~\ref{prop:zhcn-63} and~\ref{prop:pp-coprime-identity} and Theorem~\ref{thm:three-refutations} across all $55$ exhaustive below/above-$1$ pairs (cross-checked by both exact-DFS and independent divisor-multiple sieve), all $8$ exact-DFS extensions, the $(14, 1, 5)$ universal-over-ties counterexample, the $397$-pair extended sieve sweep ($2 \le b \le 200$, $b^k \le 20{,}000$), tie-aware global counts, the unconditional above-$1$ decay bound on every winner, and the $(10, 6)$ above-$1$ tie;
   \item Theorems~\ref{thm:square-locked} and~\ref{thm:semiprime-nuf} and Tables~\ref{tab:semi-below}--\ref{tab:semi-above}, including the exact non-uniqueness onsets at $(10, 6)$, $(6, 7)$, $(12, 4)$, $(30, 2)$, and $(30, 3)$.
 \end{enumerate}
 
@@ -709,7 +829,7 @@ The following integer and rational sequences arise directly from these results a
 \section*{AI Usage Disclosure}
 The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
 
-\begin{thebibliography}{11}
+\begin{thebibliography}{12}
 \bibitem{AE44}
 L.~Alaoglu and P.~Erd\H{o}s,
 \emph{On highly composite and similar numbers},
@@ -754,6 +874,11 @@ Zenodo, 2026. \doi{10.5281/zenodo.25402144}
 N.~Le\'on Parra,
 \emph{Prime-Purity Windows in Bounded-Precision Base-$b$ Irreducibles: Fermat-Prime Frontiers, Macroscopic Phase Transitions, Prime-Base Collapse, and $r$-Ary Shattering},
 Zenodo, 2026. \doi{10.5281/zenodo.25462442}
+
+\bibitem{LP26w}
+N.~Le\'on Parra,
+\emph{Graded Base-$b$ Irreducibles Across the Unit Mirror: Mersenne-Prime Frontiers, Dual Prime-Purity Invariants, Sharp Upper Walls, Asymmetric $r$-Ary Shattering, and Prime-Zeta Transfer},
+Zenodo, 2026. \doi{10.5281/zenodo.25511095}
 
 \bibitem{Ra15}
 S.~Ramanujan,
