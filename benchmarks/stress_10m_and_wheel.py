@@ -16,7 +16,6 @@ import gc
 import hashlib
 import json
 import os
-import resource
 import shutil
 import subprocess
 import sys
@@ -29,6 +28,8 @@ from typing import Any
 import ceexp
 import ceexp.expansions as _exp
 from ceexp.constant import int_to_digits
+
+import rss
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ALL_FIVE_BUILTINS = ("engel", "pierce", "luroth", "continued_fraction", "greedy_egyptian")
@@ -49,7 +50,8 @@ EXPECTED_10M_FULL_SHA256: dict[str, str] = {
 
 
 def _rss_mib() -> float:
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    """The peak resident set of this process in MiB (``benchmarks/rss.py``)."""
+    return (rss.peak_rss_kib() or 0) / 1024.0
 
 
 def _sha256_terms(terms: list[int] | tuple[int, ...]) -> str:
@@ -122,7 +124,7 @@ def run_10m_stress(*, skip_10m_full: bool = False, full_all: bool = False) -> di
         )
         print(
             f"  copeland_erdos_digits(10_000_000): {t_gen:.3f} s | "
-            f"ru_maxrss={rss_gen:.1f} MiB | sha256={digits_10m_sha[:16]}"
+            f"peak_rss={rss_gen:.1f} MiB | sha256={digits_10m_sha[:16]}"
         )
 
         report: dict[str, Any] = {
@@ -173,13 +175,13 @@ def run_10m_stress(*, skip_10m_full: bool = False, full_all: bool = False) -> di
                 verified_full.append(f"{algo}={n_terms}")
             print(
                 f"  {algo:18s} [{label:11s}] : {wall_s:7.3f} s | "
-                f"terms={n_terms:10,d} | ru_maxrss={rss_after:6.1f} MiB | "
+                f"terms={n_terms:10,d} | peak_rss={rss_after:6.1f} MiB | "
                 f"sha256={digest[:16]}{verified_tag}"
             )
             report["runs"][f"{algo}:{label}"] = {
                 "wall_s": round(wall_s, 4),
                 "terms": n_terms,
-                "ru_maxrss_mib": round(rss_after, 1),
+                "peak_rss_mib": round(rss_after, 1),
                 "sha256": digest,
             }
 
@@ -206,12 +208,12 @@ def run_1m_gmp_check() -> dict[str, Any]:
             digest = str(res["sha256"])
             print(
                 f"  {algo:18s} [full_1m] : {wall_s:6.3f} s | "
-                f"terms={n_terms:7,d} | ru_maxrss={rss_after:6.1f} MiB | sha256={digest[:16]}"
+                f"terms={n_terms:7,d} | peak_rss={rss_after:6.1f} MiB | sha256={digest[:16]}"
             )
             out[algo] = {
                 "wall_s": round(wall_s, 3),
                 "terms": n_terms,
-                "ru_maxrss_mib": round(rss_after, 1),
+                "peak_rss_mib": round(rss_after, 1),
                 "sha256": digest,
             }
         return out

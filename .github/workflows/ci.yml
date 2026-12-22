@@ -71,12 +71,13 @@ jobs:
         run: |
           rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt
           rustup default 1.100.0
-      - name: Rust format, lints and unit tests
+      - name: Rust format, lints, documentation and unit tests
         if: matrix.python-version == '3.11'
         working-directory: rust
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
           cargo test -p ceexp-bigint -p ceexp_core --release --locked
       - name: Package ceexp-bigint for crates.io and build the package, without publishing it
         if: matrix.python-version == '3.11'

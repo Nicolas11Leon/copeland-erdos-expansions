@@ -28,6 +28,11 @@
   - **Memory.** The thresholds weigh time only. During a call the kernels hold two to four times as much memory as the `gmpy2` path: at 2,525,223 digits the peak resident set rose by 140 MiB against 39 MiB for Lüroth.
   - `benchmarks/bench_native_expansions.py` gains `--expansions`, `--schemes` and `--kinds`, which restrict its rows, and its docstring lists the commands of the new measurement. `benchmarks/bench_native_algebraic.py` measures square roots up to `2^16`, Newton's iteration up to `2^14` and root isolation up to `2^17`, and prints the table of root isolation once instead of twice.
   - Tests: `tests/test_native_dispatch.py` checks each threshold on both sides, both thresholds of the root chains in both models, and that `auto` forwards at `2^22` bits where there is no threshold.
+- **Closing hygiene of 4.1.0 (#427):**
+  - `cargo doc` of the workspace runs with `RUSTDOCFLAGS="-D warnings"` in the `rust-native` job of CI. Its only warnings were the two links of the public documentation of `power_residue_batch` to private constants, `POW_SMALL_END` and `RESIDUE_CHUNK`, which became plain names with their values.
+  - The benchmarks read the resident set from `VmHWM` and `VmRSS` of `/proc/self/status` (`benchmarks/rss.py`) instead of `ru_maxrss`, which a child started by `subprocess` inherits from the process image before its `exec`: from a parent holding 300 MiB, a child that never held more than 10 MiB read 318,916 KiB in `ru_maxrss` and 10,516 KiB in `VmHWM`. `bench_release.py` (and so `ab_release.py`), `bench_primes_buffer.py`, `profile_luroth_cf.py` and `stress_10m_and_wheel.py` take it, the last with the JSON key `peak_rss_mib` in place of `ru_maxrss_mib`; `bench_ceexp_codec.py` already read `/proc`. On macOS the peak falls back to `ru_maxrss`.
+  - The probe of `tests/test_backend_selector.py` keeps the parent's `PYTHONPATH` entries after `src` and the stand-in extension, so the test also passes when `ceexp-core` is reachable only through `PYTHONPATH`.
+  - Item (b), the plans board and `BACKLOG_V4_1.md`, is brought up to date by the backlog of 4.2.0 (#453).
 
 ## 4.1.0 (2026-12-21)
 

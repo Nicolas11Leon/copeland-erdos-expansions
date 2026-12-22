@@ -1,7 +1,8 @@
 """Time and peak memory of ``primes_up_to`` against ``primes_up_to_buffer`` (#352).
 
 Each measurement runs in a fresh process: it imports ``ceexp``, reads the peak resident
-set of the process (``ru_maxrss``), calls the function once, and reads the time and the
+set of the process (``VmHWM``, or ``ru_maxrss`` on macOS: ``benchmarks/rss.py``), calls the
+function once, and reads the time and the
 peak again; the growth of the peak is what the call added. The two functions alternate,
 in one order and then in the other, for ``--rounds`` rounds; each keeps its best time and
 its lowest peak. Both must find the same number of primes. Requires ``ceexp-core``
@@ -19,17 +20,19 @@ import os
 import subprocess
 import sys
 
-CHILD = r"""
-import json, resource, sys, time
+import rss
+
+CHILD = rss.SOURCE + r"""
+import json, sys, time
 import ceexp
 from ceexp import _backend
 fn = getattr(ceexp, sys.argv[1])
 limit = int(sys.argv[2])
-before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+before = peak_rss_kib()
 start = time.perf_counter()
 primes = fn(limit)
 seconds = time.perf_counter() - start
-after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+after = peak_rss_kib()
 print(json.dumps({"seconds": seconds, "peak_kib": after - before, "count": len(primes),
                   "native": _backend.native() is not None}))
 """
