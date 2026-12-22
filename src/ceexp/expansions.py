@@ -673,14 +673,19 @@ def _certify_luroth(
 # domain on which they are known to agree with this module (continued fractions with a
 # negative endpoint, for instance); the Python code then runs. With gmpy2 installed and
 # the auto backend, a call keeps the gmpy2 path above the size from which GMP's
-# arithmetic is faster than the kernels' (ADR-0005 §4; the sizes are measured in
-# docs/native/contract.md). The explicit rust backend always uses the kernels.
-_NATIVE_GMPY2_MAX_BITS = {
-    "engel": 1 << 16,
-    "pierce": 1 << 16,
-    "luroth": 1 << 21,
-    "continued_fraction": 1 << 18,
-    "greedy_egyptian": 1 << 6,
+# arithmetic is faster than the kernels' (ADR-0005 §4). The sizes were measured again in
+# 4.2.0 on the integer engine of 4.1.0 (#426; docs/native/contract.md). The kernels of
+# Lüroth and of continued fractions were faster than gmpy2 at every size measured, by a
+# margin that held up to the largest, 2,525,223 digits (8,388,610 bits), so they have no
+# threshold (None). Those of Engel and Pierce alternate with gmpy2 within 10 % from about
+# 2**20 bits on; 2**21 keeps auto closest to the faster path. The explicit rust backend
+# always uses the kernels.
+_NATIVE_GMPY2_MAX_BITS: dict[str, int | None] = {
+    "engel": 1 << 21,
+    "pierce": 1 << 21,
+    "luroth": None,
+    "continued_fraction": None,
+    "greedy_egyptian": 1 << 18,
 }
 
 
@@ -688,13 +693,13 @@ def _native_terms(expansion: str, bits: int, kernel: str, *args: Any) -> list[in
     """Terms from the native kernel ``kernel`` on ``args``, or None to run the Python code.
 
     ``bits`` is the size of the interval's denominator, compared with the gmpy2 threshold
-    of ``expansion``.
+    of ``expansion`` (None: no threshold).
     """
-    limit = _NATIVE_GMPY2_MAX_BITS.get(expansion)
-    if limit is None or _backend.native() is None:
+    if expansion not in _NATIVE_GMPY2_MAX_BITS or _backend.native() is None:
         return None
+    limit = _NATIVE_GMPY2_MAX_BITS[expansion]
     mpz = _backend.gmpy2.mpz if _backend.gmpy2 is not None else None
-    if mpz is not None and bits > limit and _backend.current_backend() == "auto":
+    if mpz is not None and limit is not None and bits > limit and _backend.current_backend() == "auto":
         return None
     plain: list[object] = []
     for value in args:

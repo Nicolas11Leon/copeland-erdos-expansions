@@ -35,9 +35,11 @@ _SUPPORTED_ALGORITHMS = frozenset(_BUILTIN_ALGORITHMS)
 # exact division or sign-variation count stays in Python: converting its operands costs
 # about as much as the operation (docs/native/contract.md). The gcd, square-free part and
 # Sturm sequences do not use gmpy2; the evaluation loops do, and with gmpy2 installed and
-# the auto backend they keep the gmpy2 path above the size estimate, in bits, from which
-# GMP is faster than the kernels (ADR-0005 §4).
-_NATIVE_GMPY2_MAX_EVAL_BITS = 1 << 14
+# the auto backend they keep the gmpy2 path above a size estimate, in bits (ADR-0005 §4).
+# Measured again in 4.2.0 on the integer engine of 4.1.0 (#426; docs/native/contract.md),
+# the kernels were faster at every size measured, up to 2**17 bits, but by less at each
+# doubling, so the gmpy2 path is kept above that size.
+_NATIVE_GMPY2_MAX_EVAL_BITS = 1 << 17
 
 
 def _native_eval_allowed(bits: int) -> bool:
