@@ -459,6 +459,33 @@ def _format_scaled_decimal(scaled_int: int, digits: int) -> str:
     return f"{prefix}{int_part}.{frac_part}"
 
 
+def _scaled_endpoints(iv: BinInterval, digits: int) -> tuple[int, int, int]:
+    """``(m_lo, m_hi, shift)`` with ``iv.lo * 10**digits / 2**iv.bits = m_lo / 2**shift``,
+    and the same for ``iv.hi`` and ``m_hi`` (#433).
+
+    ``10**digits / 2**bits`` is ``5**digits / 2**(bits - digits)``: the power of two of
+    ``10**digits`` cancels against the denominator, so ``5**digits``, of 2.32 bits per
+    place instead of 3.32, is the only factor, and from ``bits <= digits`` on the scaled
+    endpoints are integers (``shift`` 0). ``m_hi`` is ``m_lo`` plus the width of ``iv``
+    times ``5**digits``, a short product for the narrow intervals of a refinement.
+    """
+    five = 5**digits
+    m_lo = iv.lo * five
+    m_hi = m_lo + (iv.hi - iv.lo) * five
+    shift = iv.bits - digits
+    if shift < 0:
+        return m_lo << -shift, m_hi << -shift, 0
+    return m_lo, m_hi, shift
+
+
+def _format_pair(lo: int, hi: int, digits: int) -> tuple[str, str, bool]:
+    """The texts of two scaled endpoints and whether they agree; one text when they do."""
+    lo_str = _format_scaled_decimal(lo, digits)
+    if lo == hi:
+        return lo_str, lo_str, True
+    return lo_str, _format_scaled_decimal(hi, digits), False
+
+
 def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
     """Truncate the endpoints of ``iv`` toward zero at ``digits`` decimal places.
 
@@ -482,27 +509,17 @@ def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
                 return out
     if digits < 0:
         raise ValueError("digits must be non-negative")
-    scale10 = 10**digits
-    d_lo = rshift_floor(iv.lo * scale10, iv.bits)
-    d_hi = rshift_ceil(iv.hi * scale10, iv.bits)
+    m_lo, m_hi, shift = _scaled_endpoints(iv, digits)
     # Truncation is monotone, so when iv.lo >= 0 every x in [lo, hi] has
     # floor(lo * 10**digits) <= floor(x * 10**digits) <= floor(hi * 10**digits),
     # and equal floors of the endpoints fix the truncated digits of all of iv.
-    f_lo = d_lo
-    f_hi = rshift_floor(iv.hi * scale10, iv.bits)
     if iv.lo >= 0:
-        lo_str = _format_scaled_decimal(f_lo, digits)
-        hi_str = _format_scaled_decimal(f_hi, digits)
-        return lo_str, hi_str, (f_lo == f_hi)
+        return _format_pair(m_lo >> shift, m_hi >> shift, digits)
     if iv.hi <= 0:
         # For negative values, truncate toward zero: ceil(x * 10**digits).
-        c_lo = rshift_ceil(iv.lo * scale10, iv.bits)
-        c_hi = rshift_ceil(iv.hi * scale10, iv.bits)
-        lo_str = _format_scaled_decimal(c_lo, digits)
-        hi_str = _format_scaled_decimal(c_hi, digits)
-        return lo_str, hi_str, (c_lo == c_hi)
-    lo_str = _format_scaled_decimal(d_lo, digits)
-    hi_str = _format_scaled_decimal(d_hi, digits)
+        return _format_pair(-(-m_lo >> shift), -(-m_hi >> shift), digits)
+    lo_str = _format_scaled_decimal(m_lo >> shift, digits)
+    hi_str = _format_scaled_decimal(-(-m_hi >> shift), digits)
     return lo_str, hi_str, False
 
 
@@ -523,10 +540,9 @@ def iv_to_decimal_enclosure(iv: BinInterval, digits: int) -> tuple[str, str]:
     """
     if digits < 0:
         raise ValueError("digits must be non-negative")
-    scale10 = 10**digits
-    lo = rshift_floor(iv.lo * scale10, iv.bits)
-    hi = rshift_ceil(iv.hi * scale10, iv.bits)
-    return _format_scaled_decimal(lo, digits), _format_scaled_decimal(hi, digits)
+    m_lo, m_hi, shift = _scaled_endpoints(iv, digits)
+    lo_str, hi_str, _ = _format_pair(m_lo >> shift, -(-m_hi >> shift), digits)
+    return lo_str, hi_str
 
 
 def iv_to_decimal_rounded(
@@ -566,31 +582,14 @@ def iv_to_decimal_rounded(
     if rounding == "truncate":
         return iv_to_decimal_bounds(iv, digits)
 
-    scale10 = 10**digits
+    if rounding not in ("floor", "ceil", "nearest"):
+        raise ValueError(f"unsupported rounding mode: {rounding!r}")
+    m_lo, m_hi, shift = _scaled_endpoints(iv, digits)
     if rounding == "floor":
-        f_lo = rshift_floor(iv.lo * scale10, iv.bits)
-        f_hi = rshift_floor(iv.hi * scale10, iv.bits)
-        return (
-            _format_scaled_decimal(f_lo, digits),
-            _format_scaled_decimal(f_hi, digits),
-            f_lo == f_hi,
-        )
+        return _format_pair(m_lo >> shift, m_hi >> shift, digits)
     if rounding == "ceil":
-        c_lo = rshift_ceil(iv.lo * scale10, iv.bits)
-        c_hi = rshift_ceil(iv.hi * scale10, iv.bits)
-        return (
-            _format_scaled_decimal(c_lo, digits),
-            _format_scaled_decimal(c_hi, digits),
-            c_lo == c_hi,
-        )
-    if rounding == "nearest":
-        # Add 1/2 ulp in base 10: floor(x * 10^d + 1/2) = floor((2 * x * 10^d + 1) / 2).
-        half = 1 << iv.bits
-        n_lo = rshift_floor(2 * iv.lo * scale10 + half, iv.bits + 1)
-        n_hi = rshift_floor(2 * iv.hi * scale10 + half, iv.bits + 1)
-        return (
-            _format_scaled_decimal(n_lo, digits),
-            _format_scaled_decimal(n_hi, digits),
-            n_lo == n_hi,
-        )
-    raise ValueError(f"unsupported rounding mode: {rounding!r}")
+        return _format_pair(-(-m_lo >> shift), -(-m_hi >> shift), digits)
+    # Half-up: floor(m / 2**shift + 1/2) = floor((m + 2**(shift - 1)) / 2**shift), and the
+    # scaled endpoints are integers when shift is 0.
+    half = 1 << shift >> 1
+    return _format_pair((m_lo + half) >> shift, (m_hi + half) >> shift, digits)
