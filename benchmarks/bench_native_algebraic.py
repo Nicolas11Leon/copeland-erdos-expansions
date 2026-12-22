@@ -333,9 +333,9 @@ def _root_chain_thresholds() -> None:
     _threshold_header("Root chains around the thresholds: m · P̄, P̄ the mean working precision")
     guard = 96
     for m in (2, 3, 4, 5, 7, 8):
-        # Square roots (m a power of two) are measured from 2^12 to 2^15, Newton's
-        # iteration (other m) from 2^9 to 2^12.
-        sizes = (1 << 12, 1 << 13, 1 << 14, 1 << 15) if m & (m - 1) == 0 else (1 << 9, 1 << 10, 1 << 11, 1 << 12)
+        # Square roots (m a power of two) are measured from 2^12 to 2^16, Newton's
+        # iteration (other m) from 2^9 to 2^14.
+        sizes = tuple(1 << k for k in (range(12, 17) if m & (m - 1) == 0 else range(9, 15)))
         for size in sizes:
             # Model B falls linearly from P_0 to the guard, so P̄ = size / m when
             # P_0 = 2 size / m - guard; the longest chain whose P_0 does not exceed that.
@@ -374,7 +374,6 @@ def _evaluation_thresholds() -> None:
                 f"{bits:,} bits, estimate {degree * (1 + bits) + 2:,}",
                 lambda p=poly, b=bits: al.refine_root(p, 1, 2, precision_bits=b),
             )
-    _isolation_thresholds()
 
 
 def _isolation_thresholds() -> None:
@@ -382,7 +381,7 @@ def _isolation_thresholds() -> None:
     # Eight roots k / a, 1 / a apart: the bisection goes about log2(a) levels deep for each.
     # The size estimate is that of isolate_roots, from the integer Cauchy bounds of the
     # square-free part: 8 * 64 + the bits of its largest coefficient, about 8 log2(a).
-    for exponent in (64, 256, 1_024, 1_982, 1_986, 3_982):
+    for exponent in (64, 256, 1_024, 1_982, 1_986, 3_982, 7_982, 15_982):
         a = (1 << exponent) + 1
         poly = al.IntPolynomial([1])
         for k in range(1, 9):

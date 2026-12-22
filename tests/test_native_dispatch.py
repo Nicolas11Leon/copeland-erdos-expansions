@@ -673,7 +673,7 @@ class TestExpansionDispatch(DispatchCase):
 
     @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not installed")
     def test_auto_keeps_gmpy2_above_each_threshold(self) -> None:
-        cases: list[tuple[str, int, Callable[[int], tuple[Any, ...]]]] = []
+        cases: list[tuple[str, int | None, Callable[[int], tuple[Any, ...]]]] = []
         for algo, limit in ex._NATIVE_GMPY2_MAX_BITS.items():
             kernel = EXPANSION_KERNELS[algo]
             if algo == "continued_fraction":
@@ -699,6 +699,12 @@ class TestExpansionDispatch(DispatchCase):
         cases.append(("oppenheim_interval_certifier", opp._NATIVE_GMPY2_MAX_BITS_INTERVAL, interval))
         cases.append(("oppenheim_expansion", opp._NATIVE_GMPY2_MAX_BITS_POINT, sylvester_point))
         for kernel, limit, build in cases:
+            if limit is None:
+                # No threshold (#426): auto forwards at every size, here 2**22 bits.
+                fn, *args = build(1 << 22)
+                self.assertEqual(_calls_under("auto", fn, *args), [kernel], f"{kernel} without a threshold")
+                self.assertEqual(_calls_under("gmpy2", fn, *args), [], f"{kernel} on gmpy2")
+                continue
             fn, *args = build(limit)
             self.assertEqual(_calls_under("auto", fn, *args), [kernel], f"{kernel} at {limit}")
             fn, *args = build(limit + 1)
@@ -713,7 +719,8 @@ class TestExpansionDispatch(DispatchCase):
 
     @unittest.skipIf(_backend.HAS_GMPY2, "gmpy2 is installed")
     def test_auto_forwards_every_size_without_gmpy2(self) -> None:
-        lo, hi, d = _interval_of_bits(1 << 18)
+        # Past every threshold of the expansions.
+        lo, hi, d = _interval_of_bits(max(t for t in ex._NATIVE_GMPY2_MAX_BITS.values() if t is not None) + 1)
         self.assertEqual(_calls_under("auto", ex._certify_rec, "engel", lo, hi, d, 40, 4096), ["certify_rec"])
         self.assertEqual(_calls_under("auto", ex._certify_greedy_interval, lo, hi, d, 40), ["certify_greedy_interval"])
 
@@ -943,36 +950,38 @@ class TestContract6Dispatch(DispatchCase):
 
     @unittest.skipUnless(_backend.HAS_GMPY2, "gmpy2 is not installed")
     def test_auto_keeps_gmpy2_for_large_root_chains(self) -> None:
-        limit = rc._NATIVE_GMPY2_MAX_SQRT_BITS
+        sqrt_limit, root_limit = rc._NATIVE_GMPY2_MAX_SQRT_BITS, rc._NATIVE_GMPY2_MAX_ROOT_BITS
         chain = rc.certified_root_chain
         values = first_primes(5)
-        # Model A works at P = max(128, guard_bits) throughout: m * P is compared.
-        for m in (2, 4, 8):
+        # Square roots (m a power of two) and Newton's iteration (other m) have thresholds of
+        # their own (#426). Model A works at P = max(128, guard_bits) throughout: m * P is
+        # compared.
+        for m, limit in ((2, sqrt_limit), (4, sqrt_limit), (8, sqrt_limit), (3, root_limit), (5, root_limit)):
             kwargs: dict[str, Any] = {"model": "A", "root_order": m}
             at, above = limit // m, limit // m + 1
+            self.assertGreaterEqual(at, 128)
             self.assertEqual(_calls_under("auto", chain, values, 1, guard_bits=at, **kwargs), ["root_chain"], m)
             self.assertEqual(_calls_under("auto", chain, values, 1, guard_bits=above, **kwargs), [], m)
             self.assertEqual(_calls_under("rust", chain, values, 1, guard_bits=above, **kwargs), ["root_chain"], m)
             self.assertEqual(_calls_under("gmpy2", chain, values, 1, guard_bits=above, **kwargs), [], m)
             self.check(chain, values, 1, guard_bits=above, **kwargs)
         # Model B falls linearly from P_0 = ceil((N - 1) log2 b) + guard_bits to guard_bits:
-        # m * (P_0 + guard_bits) / 2 is compared.
-        for base in (2, 10):
-            lo, hi = 2, 1 << 15  # the longest chain of square roots that forwards
+        # m * (P_0 + guard_bits) / 2 is compared. Bases of 64 bits keep the chains of square
+        # roots short; 2**64 and 10**19 take the two branches of _model_b_precisions.
+        cases = [(2, sqrt_limit, 2**64), (4, sqrt_limit, 10**19)]
+        cases += [(3, root_limit, 2), (5, root_limit, 10), (6, root_limit, 2), (7, root_limit, 10)]
+        for m, limit, base in cases:
+            lo, hi = 2, 1 << 17  # the longest chain that forwards
             while lo < hi:
                 mid = (lo + hi + 1) // 2
-                if 2 * (rc._model_b_precisions(mid, base, 96)[0] + 96) <= 2 * limit:
+                if m * (rc._model_b_precisions(mid, base, 96)[0] + 96) <= 2 * limit:
                     lo = mid
                 else:
                     hi = mid - 1
             n = lo
-            self.assertEqual(_calls_under("auto", chain, first_primes(n), base), ["root_chain"], base)
-            self.assertEqual(_calls_under("auto", chain, first_primes(n + 1), base), [], base)
-            self.assertEqual(_calls_under("rust", chain, first_primes(n + 1), base), ["root_chain"], base)
-        # Other root orders take Newton's iteration, and keep gmpy2 at every size.
-        for m in (3, 5, 6, 7):
-            self.assertEqual(_calls_under("auto", chain, values, 2, root_order=m), [], m)
-            self.assertEqual(_calls_under("rust", chain, values, 2, root_order=m), ["root_chain"], m)
+            self.assertEqual(_calls_under("auto", chain, first_primes(n), base, root_order=m), ["root_chain"], (m, base))
+            self.assertEqual(_calls_under("auto", chain, first_primes(n + 1), base, root_order=m), [], (m, base))
+            self.assertEqual(_calls_under("rust", chain, first_primes(n + 1), base, root_order=m), ["root_chain"], (m, base))
         self.assertEqual(_calls_under("auto", rc.quadratic_unit_expansions, 3, 4), ["quad_unit_map"] * 5)
 
     @unittest.skipIf(_backend.HAS_GMPY2, "gmpy2 is installed")

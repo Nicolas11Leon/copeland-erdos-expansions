@@ -137,17 +137,20 @@ def _gcd_int(a: int, b: int) -> int:
 # a check fails, or the orbit of an exact rational is periodic, they raise and the
 # Python loop runs, which raises its own message. With gmpy2 installed and the auto
 # backend, a call keeps the gmpy2 path above the size of the denominator from which
-# GMP's arithmetic is faster than the kernels' (ADR-0005 §4; docs/native/contract.md):
-# 2**14 bits for intervals, 2**10 bits for points when g is not 1. When g is 1 the point
-# kernel keeps the denominator unreduced and is faster at every size measured.
+# GMP's arithmetic is faster than the kernels' (ADR-0005 §4; docs/native/contract.md,
+# measured again in 4.2.0 on the integer engine of 4.1.0, #426): 2**12 bits for points
+# when g is not 1. The interval kernel was faster at every size measured, by a margin that
+# held up to the largest, 1,262,612 digits (4,194,307 bits), and when g is 1 the point
+# kernel keeps the denominator unreduced and is faster at every size measured: neither has
+# a threshold (None).
 _NATIVE_FACTORS: tuple[tuple[Callable[[int], int], str], ...] = (
     (_const_one, "1"),
     (_identity, "a"),
     (_minus_one, "a-1"),
     (_plus_one, "a+1"),
 )
-_NATIVE_GMPY2_MAX_BITS_INTERVAL = 1 << 14
-_NATIVE_GMPY2_MAX_BITS_POINT = 1 << 10
+_NATIVE_GMPY2_MAX_BITS_INTERVAL: int | None = None
+_NATIVE_GMPY2_MAX_BITS_POINT = 1 << 12
 
 
 def _native_factor(fn: object) -> str | None:
