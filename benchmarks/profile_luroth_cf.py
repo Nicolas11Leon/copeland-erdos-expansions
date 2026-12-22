@@ -12,7 +12,6 @@ import cProfile
 import gc
 import io
 import pstats
-import resource
 import sys
 import time
 import tracemalloc
@@ -22,10 +21,12 @@ import ceexp
 from ceexp._backend import force_stdlib
 import ceexp.expansions as _exp
 
+import rss
+
 
 def _rss_mib() -> float:
-    # On Linux, ru_maxrss is reported in KiB.
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    """The peak resident set of this process in MiB (``benchmarks/rss.py``)."""
+    return (rss.peak_rss_kib() or 0) / 1024.0
 
 
 def _profile_call(fn: Any, *args: Any, **kwargs: Any) -> tuple[Any, float, str]:

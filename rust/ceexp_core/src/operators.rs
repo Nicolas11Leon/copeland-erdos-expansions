@@ -246,9 +246,9 @@ const RESIDUE_CHUNK: usize = 256;
 
 /// `power_residue(n, base)` for every `n` of `ns`, in order.
 ///
-/// The moduli from [`POW_SMALL_END`] on take their powers together. An odd one, or the
-/// odd part of an even one, goes to `limb::powmod_batch` of `ceexp-bigint`, by chunks of
-/// [`RESIDUE_CHUNK`], whose versions compute several powers at a time; an even one then
+/// The moduli from `POW_SMALL_END` (`2^16`) on take their powers together. An odd one, or
+/// the odd part of an even one, goes to `limb::powmod_batch` of `ceexp-bigint`, by chunks of
+/// `RESIDUE_CHUNK` (256), whose versions compute several powers at a time; an even one then
 /// joins its two residues by the Chinese remainder theorem, as in [`power_residue`]. The
 /// other moduli take the paths of [`power_residue`]. The chunks run on the thread pool
 /// from `PARALLEL_MIN` elements.
