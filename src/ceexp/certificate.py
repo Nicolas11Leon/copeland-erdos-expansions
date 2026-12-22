@@ -166,6 +166,18 @@ def _increment_decimal_str(digits: str) -> str:
     return (prefix[:-1] + chr(ord(prefix[-1]) + 1) + "0" * nines).lstrip("0") or "0"
 
 
+def _add_to_decimal_str(digits: str, k: int) -> str:
+    """Exact decimal text of ``int(digits) + k`` for a canonical decimal text and
+    ``0 <= k < 10**18``: only the last 19 digits change, and a run of nines before them on a
+    carry, so no integer of the size of ``digits`` is converted (#435)."""
+    if len(digits) <= 19:
+        return str(int(digits) + k)
+    head, tail = digits[:-19], int(digits[-19:]) + k
+    if tail < 10**19:
+        return f"{head}{tail:019d}"
+    return f"{_increment_decimal_str(head)}{tail - 10**19:019d}"
+
+
 _TERMS_HASH_CHUNK_SIZE = 4096
 # The Rust bridge of ceexp-core (contract version 13) writes the decimal text of up to this
 # many terms at a time (terms_ascii). The pieces join with commas, so hashlib reads the
@@ -2029,21 +2041,17 @@ def certify_rational_interval(
         raise TypeError(f"hi must be Fraction or int, got {type(hi).__name__}")
     lo_f = Fraction(lo)
     hi_f = Fraction(hi)
-    if lo_f < 0:
+    lo_int, hi_int, den_int = _common_denominator(lo_f, hi_f)
+    if lo_int < 0:
         raise ValueError(f"lo must be non-negative, got {lo_f}")
-    if hi_f < lo_f:
+    if hi_int < lo_int:
         raise ValueError(f"hi must be >= lo, got lo={lo_f}, hi={hi_f}")
 
     algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
         _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
     )
 
-    den_int = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_int = lo_f.numerator * (den_int // lo_f.denominator)
-    hi_int = hi_f.numerator * (den_int // hi_f.denominator)
-    lo_num = int_to_digits(lo_int)
-    hi_num = int_to_digits(hi_int)
-    den_str = int_to_digits(den_int)
+    lo_num, hi_num, den_str = _rational_endpoint_texts(lo_int, hi_int, den_int)
 
     if interval_certifier is not None:
         if effective_max_terms == 0:
@@ -2102,6 +2110,38 @@ def certify_rational_interval(
         guard=effective_guard,
         schema_version=SCHEMA_VERSION,
     )
+
+
+def _common_denominator(lo: Fraction, hi: Fraction) -> tuple[int, int, int]:
+    """``(lo_int, hi_int, den_int)`` with ``lo = lo_int / den_int`` and ``hi = hi_int / den_int``
+    over the least common denominator. When both reduced denominators are powers of two, that
+    is the larger one and the other numerator is shifted (#435); otherwise ``math.lcm``."""
+    a, b = lo.denominator, hi.denominator
+    if not (a & (a - 1) or b & (b - 1)):
+        if a >= b:
+            return lo.numerator, hi.numerator << (a.bit_length() - b.bit_length()), a
+        return lo.numerator << (b.bit_length() - a.bit_length()), hi.numerator, b
+    den = math.lcm(a, b)
+    return lo.numerator * (den // a), hi.numerator * (den // b), den
+
+
+# Below this distance the text of hi_num is the text of lo_num plus the distance.
+_TEXT_STEP_LIMIT = 10**18
+
+
+def _rational_endpoint_texts(lo: int, hi: int, den: int) -> tuple[str, str, str]:
+    """The canonical texts of ``0 <= lo <= hi`` and ``den`` in a rational certificate: ``hi``
+    reuses the text of ``lo`` when they are equal and adds their distance to it when it is
+    below ``10**18``, so close endpoints cost one conversion instead of two (#435)."""
+    lo_num = _canonical_int_str(lo)
+    step = hi - lo
+    if step == 0:
+        hi_num = lo_num
+    elif step < _TEXT_STEP_LIMIT:
+        hi_num = _add_to_decimal_str(lo_num, step)
+    else:
+        hi_num = _canonical_int_str(hi)
+    return lo_num, hi_num, _canonical_int_str(den)
 
 
 def _builtin_terms(
@@ -2199,6 +2239,31 @@ def _certify_builtin_rational_interval(
     return [int(t) for t in common_prefix(fn(lo_v, den_v, **kw), fn(hi_v, den_v, **kw))]
 
 
+# Continued fractions of at most this many terms first try a short outer interval (#435).
+_CF_SHORT_MAX_TERMS = 128
+
+
+def _certify_cf_interval(lo: int, hi: int, den: int, max_terms: int | None) -> list[int]:
+    """``_certify_rec_cf`` on ``[lo / den, hi / den]``, first on an outer interval of about
+    ``6 n + 64`` bits when ``n <= 128`` terms are asked of an interval of more than twice as
+    many bits, with ``0 <= lo`` (#435).
+
+    The outer interval rounds ``lo`` down and ``hi`` up, so it holds every ``x`` of the
+    interval, and the terms it certifies are a prefix of the terms of the interval. When it
+    certifies all ``n`` they are the answer; otherwise the interval itself is certified. The
+    result never depends on the attempt: ``6 n + 64`` bits, about six per term, is a guess at
+    the cost, not a hypothesis of the proof.
+    """
+    if max_terms is not None and 0 < max_terms <= _CF_SHORT_MAX_TERMS and lo >= 0:
+        bits = 6 * max_terms + 64
+        shift = den.bit_length() - bits
+        if shift > bits:
+            short = _certify_rec_cf(lo >> shift, (den >> shift) + 1, -(-hi >> shift), den >> shift, max_terms)
+            if len(short) == max_terms:
+                return short
+    return _certify_rec_cf(lo, den, hi, den, max_terms)
+
+
 def _recertify_rational_interval(
     algo: str,
     lo: int,
@@ -2216,7 +2281,7 @@ def _recertify_rational_interval(
     else:
         lo_v, hi_v, den_v = lo, hi, den
     if algo == "continued_fraction":
-        return _certify_rec_cf(lo_v, den_v, hi_v, den_v, max_terms)
+        return _certify_cf_interval(lo_v, hi_v, den_v, max_terms)
     if algo == "engel":
         if lo_v <= 0:
             return []
