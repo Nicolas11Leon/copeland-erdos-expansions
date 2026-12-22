@@ -4238,3 +4238,23 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #![proptest_config(config(256))]
+
+    /// `Ball::to_bin_interval` gives the least interval at `bits` fractional bits (#441): its
+    /// endpoints are the floor and the ceiling of the endpoints of the exact interval of the
+    /// ball, scaled by `2^bits`, which `to_exact_interval` computes with rationals.
+    #[test]
+    fn ball_to_bin_interval_is_the_least_enclosure(b in arb_large_ball(), bits in 0u64..=400) {
+        let iv = b.to_bin_interval(bits).unwrap();
+        let exact = b.to_exact_interval().unwrap();
+        let scale = Rational::from_int(Int::ONE.checked_shl(bits).unwrap());
+        let lo = exact.lo().mul(&scale).unwrap();
+        let hi = exact.hi().mul(&scale).unwrap();
+        let below = Rational::from_int(iv.lo().clone());
+        let above = Rational::from_int(iv.hi().clone());
+        prop_assert!(below <= lo && lo < Rational::from_int(iv.lo().clone() + &Int::ONE));
+        prop_assert!(hi <= above && Rational::from_int(iv.hi().clone() - &Int::ONE) < hi);
+    }
+}

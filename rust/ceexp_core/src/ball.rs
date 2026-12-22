@@ -879,18 +879,31 @@ impl Ball {
         acc.round(prec)
     }
 
-    /// Certified outward-rounded conversion to a [`BinInterval`] with `bits` fractional bits.
+    /// Certified outward-rounded conversion to a [`BinInterval`] with `bits` fractional bits: the
+    /// least one, `[floor((m - r) 2^bits), ceil((m + r) 2^bits)]`, each endpoint rounded once (#441).
+    /// Rounding the midpoint and the radius apart, as before 4.2.0, could widen each endpoint by one
+    /// unit: `[n, n + 1]` came back from its ball as `[n - 1, n + 2]`.
     pub fn to_bin_interval(&self, bits: u64) -> Result<BinInterval, KernelError> {
-        let (m_lo, m_hi) =
-            shift_int_floor_ceil(&self.mid, i128::from(self.exp) + i128::from(bits))?;
-        let r_hi = if self.rad.is_zero() {
-            Int::ZERO
-        } else {
-            let r_shift = i128::from(self.rad.exp) - i128::from(MAG_BITS) + i128::from(bits);
-            shift_int_floor_ceil(&Int::from(u64::from(self.rad.mant)), r_shift)?.1
-        };
-        let lo = m_lo - &r_hi;
-        let hi = m_hi + &r_hi;
+        // At the scale 2^bits, the midpoint is mid * 2^a and the radius mant * 2^b.
+        let a = i128::from(self.exp) + i128::from(bits);
+        if self.rad.is_zero() {
+            let (lo, hi) = shift_int_floor_ceil(&self.mid, a)?;
+            return BinInterval::with_bits(lo, hi, i128::from(bits));
+        }
+        let b = i128::from(self.rad.exp) - i128::from(MAG_BITS) + i128::from(bits);
+        // Both are taken in units of 2^c, c = min(max(a, b), 0). The coarser of the two is a
+        // multiple of 2^c and stays exact; the finer one is rounded to a multiple of 2^c, outward
+        // for each endpoint. That changes neither endpoint: for c <= 0 and y a multiple of 2^c,
+        // floor(y + z) = floor(y + floor_c(z)) and ceil(y + z) = ceil(y + ceil_c(z)), since no
+        // integer lies strictly between two consecutive multiples of 2^c. A shift to the right
+        // only shrinks an operand, and a shift to the left is one that the endpoints need anyway,
+        // so exponents far apart cost no more than close ones.
+        let c = a.max(b).min(0);
+        let (m_lo, m_hi) = shift_int_floor_ceil(&self.mid, a - c)?;
+        let r_up = shift_int_floor_ceil(&Int::from(u64::from(self.rad.mant)), b - c)?.1;
+        let unit = u64::try_from(-c).map_err(|_| KernelError::TooLarge)?;
+        let lo = (m_lo - &r_up).shr_floor(unit);
+        let hi = (m_hi + &r_up).shr_ceil(unit);
         BinInterval::with_bits(lo, hi, i128::from(bits))
     }
 
@@ -2050,5 +2063,204 @@ mod tests {
             assert_exact_tenths(&upper_rat(&tail_inv_sqrt), exp_inv_sqrt);
             assert_exact_tenths(&upper_rat(&tail_abs_ln), exp_ln);
         }
+    }
+
+    /// The endpoints of a ball at `bits` fractional bits, `floor((m - r) 2^bits)` and
+    /// `ceil((m + r) 2^bits)`, from both on an exponent fine enough to hold them exactly (#441).
+    fn exact_endpoints(b: &Ball, bits: u64) -> (Int, Int) {
+        let a = i128::from(b.exp) + i128::from(bits);
+        let rb = i128::from(b.rad.exp) - i128::from(MAG_BITS) + i128::from(bits);
+        let fine = a.min(rb).min(0);
+        let m = b.mid.checked_shl(u64::try_from(a - fine).unwrap()).unwrap();
+        let r = Int::from(u64::from(b.rad.mant))
+            .checked_shl(u64::try_from(rb - fine).unwrap())
+            .unwrap();
+        let k = u64::try_from(-fine).unwrap();
+        ((m.clone() - &r).shr_floor(k), (m + &r).shr_ceil(k))
+    }
+
+    #[test]
+    fn to_bin_interval_rounds_each_endpoint_once() {
+        // Midpoints, exponents and radii on both sides of the scale of the output, against the
+        // exact endpoints: 706,563 balls and precisions (a few under Miri). The conversion of
+        // 4.1.0, which rounded the midpoint and the radius apart, encloses every result, and is
+        // wider in 109,314 of them.
+        let mants = [1u32 << 29, (1 << 29) + 1, 3 << 28, (1 << 30) - 1];
+        let (mids, exps, rexps, precisions) = if cfg!(miri) {
+            (-2i64..=2, -2i64..=1, -2i64..=1, 0u64..=2)
+        } else {
+            (-40i64..=40, -8i64..=4, -12i64..=2, 0u64..=10)
+        };
+        let mut cases = 0u64;
+        let mut tighter = 0u64;
+        for mid in mids {
+            for exp in exps.clone() {
+                let radii = std::iter::once(Mag::ZERO).chain(
+                    mants
+                        .iter()
+                        .flat_map(|&mant| rexps.clone().map(move |exp| Mag { mant, exp })),
+                );
+                for rad in radii {
+                    let ball = Ball {
+                        mid: Int::from(mid),
+                        exp,
+                        rad,
+                    };
+                    for bits in precisions.clone() {
+                        let iv = ball.to_bin_interval(bits).unwrap();
+                        let (lo, hi) = exact_endpoints(&ball, bits);
+                        assert_eq!((iv.lo(), iv.hi()), (&lo, &hi), "{ball:?} at {bits} bits");
+                        let a = i128::from(exp) + i128::from(bits);
+                        let (m_lo, m_hi) = shift_int_floor_ceil(&ball.mid, a).unwrap();
+                        let r_up = if rad.is_zero() {
+                            Int::ZERO
+                        } else {
+                            let b = i128::from(rad.exp) - i128::from(MAG_BITS) + i128::from(bits);
+                            shift_int_floor_ceil(&Int::from(u64::from(rad.mant)), b)
+                                .unwrap()
+                                .1
+                        };
+                        let (old_lo, old_hi) = (m_lo - &r_up, m_hi + &r_up);
+                        assert!(old_lo <= lo && hi <= old_hi);
+                        tighter += u64::from(old_lo != lo || old_hi != hi);
+                        cases += 1;
+                    }
+                }
+            }
+        }
+        if !cfg!(miri) {
+            assert_eq!((cases, tighter), (706_563, 109_314));
+        }
+    }
+
+    #[test]
+    fn an_interval_comes_back_from_its_ball() {
+        // [n, n + w] at p bits, as a ball and back at p bits: the conversion of 4.1.0 gave
+        // [n - 1, n + w + 1] whenever w was odd.
+        for n in [-5i64, -1, 0, 1, 7, 1 << 40] {
+            for w in [1i64, 2, 3, 5] {
+                for p in [0u64, 1, 8, 31, 64, 200] {
+                    let iv = BinInterval::with_bits(Int::from(n), Int::from(n + w), i128::from(p))
+                        .unwrap();
+                    let back = Ball::from_bin_interval(&iv)
+                        .unwrap()
+                        .to_bin_interval(p)
+                        .unwrap();
+                    assert_eq!(
+                        (back.lo(), back.hi()),
+                        (iv.lo(), iv.hi()),
+                        "[{n}, {}] at {p} bits",
+                        n + w
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn extreme_exponents_cost_nothing_more() {
+        // A radius 10^6 bits finer than the midpoint, and a midpoint 10^6 bits finer than the
+        // radius: the finer one is rounded to the unit of the coarser one, never shifted up.
+        let fine = Mag {
+            mant: 1 << 29,
+            exp: -1_000_000,
+        };
+        let ball = Ball {
+            mid: Int::from(3i64),
+            exp: -1,
+            rad: fine,
+        };
+        let iv = ball.to_bin_interval(0).unwrap();
+        assert_eq!((iv.lo(), iv.hi()), (&Int::from(1i64), &Int::from(2i64)));
+        let iv = ball.to_bin_interval(1).unwrap();
+        assert_eq!((iv.lo(), iv.hi()), (&Int::from(2i64), &Int::from(4i64)));
+        let tiny_mid = Ball {
+            mid: Int::from(1i64),
+            exp: -1_000_000,
+            rad: Mag::ONE,
+        };
+        let iv = tiny_mid.to_bin_interval(4).unwrap();
+        assert_eq!((iv.lo(), iv.hi()), (&Int::from(-16i64), &Int::from(17i64)));
+    }
+
+    /// One of the seven operations of the matrix of the audit of 4.1.0 (C02) at `p + g` bits, on
+    /// balls converted to `p` bits, or on intervals rounded outward to `p` bits.
+    fn guard_case(
+        x: &BinInterval,
+        y: &BinInterval,
+        op: &str,
+        ball: bool,
+        p: i64,
+        g: i64,
+    ) -> BinInterval {
+        let k = p + g;
+        let u = k as u64;
+        if ball {
+            let a = Ball::from_bin_interval(x).unwrap();
+            let b = Ball::from_bin_interval(y).unwrap();
+            let v = match op {
+                "mul" => a.mul(&b, u),
+                "div" => a.div(&b, u),
+                "sqrt" => a.sqrt(u),
+                "ln" => a.ln(u),
+                "exp" => a.exp(u),
+                "sin" => a.sin(u),
+                _ => {
+                    let mut s = a;
+                    for _ in 0..16 {
+                        s = s.mul(&b, u).unwrap().add(&b, u).unwrap();
+                    }
+                    Ok(s)
+                }
+            };
+            v.unwrap().to_bin_interval(p as u64).unwrap()
+        } else {
+            let v = match op {
+                "mul" => crate::bin_interval::iv_mul(x, y, k),
+                "div" => crate::bin_interval::iv_div(x, y, k),
+                "sqrt" => crate::bin_interval::iv_sqrt(x, k),
+                "ln" => transcendentals::ln_interval(x, k),
+                "exp" => constants::exp_interval(x, k),
+                "sin" => transcendentals::sin_cos_interval(x, k).map(|z| z.0),
+                _ => {
+                    let mut s = x.clone();
+                    for _ in 0..16 {
+                        s = crate::bin_interval::iv_mul(&s, y, k).unwrap();
+                        s = crate::bin_interval::iv_add(&s, y, k).unwrap();
+                    }
+                    Ok(s)
+                }
+            }
+            .unwrap();
+            BinInterval::new(v.lo().shr_floor(g as u64), v.hi().shr_ceil(g as u64), p).unwrap()
+        }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn balls_and_bin_intervals_agree_with_twelve_guard_bits() {
+        // The matrix of C02: x = 7/11 and y = 5/7 at p + 32 bits, seven operations, p from 32 to
+        // 16,384 bits (the elementary functions up to 4,096): 53 cases. With 12 guard bits, the
+        // ball converted to p bits is the interval computed with the same guard and rounded
+        // outward to p bits, in each case; with the conversion of 4.1.0, in none.
+        let mut cases = 0;
+        for p in [32i64, 64, 128, 256, 512, 1024, 4096, 16384] {
+            for op in ["mul", "div", "sqrt", "ln", "exp", "sin", "chain"] {
+                if p > 4096 && matches!(op, "exp" | "sin" | "ln") {
+                    continue;
+                }
+                let x = iv_from_rational(&Int::from(7i64), &Int::from(11i64), p + 32).unwrap();
+                let y = iv_from_rational(&Int::from(5i64), &Int::from(7i64), p + 32).unwrap();
+                let reference = guard_case(&x, &y, op, false, p, 12);
+                let ball = guard_case(&x, &y, op, true, p, 12);
+                assert_eq!(
+                    (ball.lo(), ball.hi()),
+                    (reference.lo(), reference.hi()),
+                    "{op} at {p} bits"
+                );
+                cases += 1;
+            }
+        }
+        assert_eq!(cases, 53);
     }
 }
