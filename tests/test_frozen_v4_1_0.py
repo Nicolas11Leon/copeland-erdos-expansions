@@ -28,12 +28,13 @@ Each grid keeps its count of cases and the SHA-256 of its canonical outcomes. Ev
 also checked against an oracle written here: exact ``Fraction`` arithmetic for the decimal grids,
 ``isqrt`` and ``tests/fixtures/pi_2000.txt`` for the irrational ones, enclosures from ``isqrt``
 for the deep expressions, the Euclidean algorithm for the certificates of the audit's inputs,
-the independent verifier ``scripts/verify_ceexp.py`` for the containers, and a count of divisors
-up to 20,000 for the records. The calls that 4.1.0 could not answer are frozen too: decimal
-places of rationals that raise ``PrecisionLimitError``, listed under ``limitations``, and the
-expressions of 512 and 1,024 nodes, which raise ``RecursionError``. A change of 4.2.0 that
-answers them updates this test with the answers and their oracle. Every other outcome must stay
-byte for byte what 4.1.0 returned.
+the independent verifier ``scripts/verify_ceexp.py`` for the containers (outside the sdist,
+which does not ship ``scripts/``), and a count of divisors up to 20,000 for the records. The
+calls that 4.1.0 could not answer are frozen too: decimal places of rationals that raise
+``PrecisionLimitError``, listed under ``limitations``, and the expressions of 512 and 1,024
+nodes, which raise ``RecursionError``. A change of 4.2.0 that answers them updates this test
+with the answers and their oracle. Every other outcome must stay byte for byte what 4.1.0
+returned.
 
 Regenerate the fixture only from the sources of tag v4.1.0, for instance from an export of the
 tag: ``git archive v4.1.0 src | tar -x -C /tmp/v4.1.0``, then
@@ -72,8 +73,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "frozen_v4_1_0.json"
 CERTIFICATES = ROOT / "tests" / "fixtures" / "certificates_v4_0_0.json"
 PI_DIGITS = (ROOT / "tests" / "fixtures" / "pi_2000.txt").read_text(encoding="utf-8").strip()
-sys.path.insert(0, str(ROOT / "scripts"))
-import verify_ceexp  # noqa: E402
+# The sdist ships tests/ without scripts/: there the containers skip the independent verifier.
+VERIFIER_SCRIPT = ROOT / "scripts" / "verify_ceexp.py"
+if VERIFIER_SCRIPT.exists():
+    sys.path.insert(0, str(VERIFIER_SCRIPT.parent))
+    import verify_ceexp
 
 MODES = ("truncate", "floor", "ceil", "nearest")
 LIMIT = "!PrecisionLimitError"
@@ -748,8 +752,17 @@ class TestFrozenV410(unittest.TestCase):
                     continue
                 blob = base64.b64decode(expected["base64"])
                 self.assertEqual(from_ceexp(blob).to_json(), text)
-                self.assertEqual(verify_ceexp.certificate_json(verify_ceexp.decode_ceexp(blob).certificate), text)
         self.assertEqual(labels, list(frozen))
+
+    @unittest.skipUnless(VERIFIER_SCRIPT.exists(), "scripts/verify_ceexp.py is not packaged in sdist")
+    def test_containers_through_the_independent_verifier(self) -> None:
+        frozen = self.frozen["containers"]
+        for label, text, _, _ in _container_cases():
+            if "base64" in frozen[label]:
+                with self.subTest(label):
+                    blob = base64.b64decode(frozen[label]["base64"])
+                    certificate = verify_ceexp.decode_ceexp(blob).certificate
+                    self.assertEqual(verify_ceexp.certificate_json(certificate), text)
 
     def test_damaged_containers(self) -> None:
         frozen = self.frozen["damaged_containers"]
