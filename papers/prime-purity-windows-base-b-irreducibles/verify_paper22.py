@@ -20,6 +20,9 @@ from ceexp.generators.rings import (
     decimal_level_irreducibles,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 def distinct_prime_factors(n: int) -> list[int]:
     res: list[int] = []
@@ -109,6 +112,17 @@ def next_prime_coprime(x: int, ps: list[int]) -> int:
         if is_prime(n) and all(n % p != 0 for p in ps):
             return n
         n += 1
+
+
+def next_prime_gt(x: int) -> int:
+    n = x + 1
+    if n <= 2:
+        return 2
+    if n % 2 == 0:
+        n += 1
+    while not is_prime(n):
+        n += 2
+    return n
 
 
 def certify_theta_star(b: int) -> tuple[Fraction, tuple[int, int], int]:
@@ -414,6 +428,120 @@ def main() -> None:
         assert Fraction(p, u) >= Fraction(11, 16)
     print("  [OK] Theorem 4.2, Prop. 4.3, Cor. 4.4-4.5 & Table 2 (15 bases through P_7# = 510510) verified")
 
+    # 3b. Theorem 4.6 & Table 3: Base-10 lower strip (k=6 exhaustive, k=5 sharpness, k=6..15 formula)
+    # and J_- = 2 quadratic-branch necessity witness B = 120393 = 3^3 * 7^3 * 13
+    B10_6 = 10**6
+    lo_6 = (11 * B10_6) // 16 + 1
+    hi_6 = (3 * B10_6 + 3) // 4 - 1
+    assert lo_6 == 687501 and hi_6 == 749999
+    lim_6 = math.isqrt(hi_6)
+    assert lo_6 > lim_6
+    is_p_small = bytearray(b"\x01") * (lim_6 + 1)
+    is_p_small[0] = 0
+    is_p_small[1] = 0
+    for d in range(2, math.isqrt(lim_6) + 1):
+        if is_p_small[d]:
+            is_p_small[d * d : lim_6 + 1 : d] = b"\x00" * len(range(d * d, lim_6 + 1, d))
+    width_6 = hi_6 - lo_6 + 1
+    is_p_seg = bytearray(b"\x01") * width_6
+    for p in range(2, lim_6 + 1):
+        if is_p_small[p]:
+            start = max(p * p, ((lo_6 + p - 1) // p) * p)
+            if start <= hi_6:
+                is_p_seg[start - lo_6 : hi_6 - lo_6 + 1 : p] = b"\x00" * len(range(start, hi_6 + 1, p))
+    killed_6 = bytearray(width_6)
+    for t in range(2, lim_6 + 1):
+        if t % 2 == 0 or t % 5 == 0:
+            continue
+        u = s6_10[bisect.bisect_right(s6_10, t)]
+        upper = (B10_6 * t - 1) // u
+        if upper >= lo_6:
+            end = min(hi_6, upper)
+            start = ((lo_6 + t - 1) // t) * t
+            if start <= end:
+                killed_6[start - lo_6 : end - lo_6 + 1 : t] = b"\x01" * len(range(start, end + 1, t))
+    strip_survivors = [
+        lo_6 + idx
+        for idx in range(width_6)
+        if (not is_p_seg[idx])
+        and (not killed_6[idx])
+        and (lo_6 + idx) % 2 != 0
+        and (lo_6 + idx) % 5 != 0
+        and in_dk_coprime_via_thm21(lo_6 + idx, B10_6, s6_10)
+    ]
+    expected_strip_6 = [
+        11 * q
+        for q in range(lo_6 // 11, hi_6 // 11 + 2)
+        if lo_6 <= 11 * q <= hi_6 and is_prime(q)
+    ]
+    assert strip_survivors == expected_strip_6
+    assert len(strip_survivors) == 512 and strip_survivors[0] == 687511 == 11 * 62501
+    assert not any((687511 * B10_6) % a == 0 for a in range(687512, B10_6))
+    # Sharpness at k = 5 and Dusart Proposition 6.8 threshold for k >= 7
+    assert (10**5) % 16 == 0 and next_prime_gt(10**5 // 16) == 6257
+    assert 63001 != 11 * 6257 and 11 * 6257 == 68827
+    assert (10**7) // 16 == 625000 >= 396738
+    assert math.exp(13) < 625000 and 1.0 + 1.0 / (25.0 * math.log(625000) ** 2) < 12.0 / 11.0
+    # Formula values 11 * P_>(10^k / 16) for k = 6..15
+    expected_b10_formula = [
+        687511,
+        6875077,
+        68750099,
+        687500011,
+        6875000297,
+        68750000231,
+        687500000209,
+        6875000000429,
+        68750000000363,
+        687500000000011,
+    ]
+    for k_idx, exp_val in enumerate(expected_b10_formula, start=6):
+        Bk = 10**k_idx
+        assert Bk % 16 == 0
+        q_val = next_prime_gt(Bk // 16)
+        assert is_prime(q_val) and 11 * q_val == exp_val
+        assert 16 * q_val > Bk and 44 * q_val < 3 * Bk and math.gcd(11 * q_val, 10) == 1
+
+    # Necessity of quadratic branch (J_- = 2): B = 120393 = 3^3 * 7^3 * 13 (k = 1)
+    B_quad = 120393
+    assert B_quad == (3**3) * (7**3) * 13
+    th_q, pair_q, bsz_q = certify_theta_star(B_quad)
+    assert th_q == Fraction(2, 3) and pair_q == (2, 3) and bsz_q == 4
+    s1_quad = divisors_of_bk(B_quad, 1)
+    assert s1_quad[bisect.bisect_right(s1_quad, 2)] == 3
+    assert s1_quad[bisect.bisect_right(s1_quad, 4)] == 7 and Fraction(4, 7) < Fraction(2, 3)
+    assert s1_quad[bisect.bisect_right(s1_quad, 8)] == 9 and Fraction(8, 9) > Fraction(2, 3)
+    is_p_q = bytearray(b"\x01") * B_quad
+    is_p_q[0] = 0
+    is_p_q[1] = 0
+    for d in range(2, math.isqrt(B_quad) + 1):
+        if is_p_q[d]:
+            is_p_q[d * d : B_quad : d] = b"\x00" * len(range(d * d, B_quad, d))
+    killed_q = bytearray(B_quad)
+    for m in range(2, B_quad // 3 + 1):
+        killed_q[m] = 1
+    for t in range(2, B_quad // 2 + 1):
+        if math.gcd(t, B_quad) != 1:
+            continue
+        u = s1_quad[bisect.bisect_right(s1_quad, t)]
+        r_max = min((B_quad - 1) // u, (B_quad - 1) // t)
+        if r_max >= 2:
+            end = r_max * t
+            killed_q[2 * t : end + 1 : t] = b"\x01" * len(range(2 * t, end + 1, t))
+    quad_survivors = [
+        m for m in range(2, B_quad) if (not is_p_q[m]) and (not killed_q[m]) and math.gcd(m, B_quad) == 1
+    ]
+    assert quad_survivors[0] == 80284 == 4 * 20071
+    assert is_prime(20071) and is_prime(40151)
+    assert 80284 < 80302 == 2 * 40151
+    assert math.gcd(80284, B_quad) == 1 and math.gcd(80302, B_quad) == 1
+    assert next_prime_gt(B_quad // 6) == 20071 and next_prime_gt(B_quad // 3) == 40151
+    assert is_prime(191) and s1_quad[bisect.bisect_right(s1_quad, 191)] == 273
+    assert Fraction(191, 273) > Fraction(80284, B_quad)
+    assert not any((80284 * B_quad) % a == 0 for a in range(80285, B_quad))
+    assert not any((80302 * B_quad) % a == 0 for a in range(80303, B_quad))
+    print("  [OK] Theorem 4.6 & Table 3 (base-10 k=6 strip 512/512, k=6..15 formula, B=120393 J_-=2) verified")
+
     # 4. Theorem 5.1: Prime-Base Collapse D_k^(b) = U_k^(b) iff b is prime
     for b in range(2, 14):
         k = 4 if b <= 4 else (3 if b <= 10 else 2)
@@ -433,7 +561,7 @@ def main() -> None:
     assert set(decimal_cross_level_uncovered(2, base=4)) - set(decimal_level_irreducibles(2, base=4)) == {5, 7}
     print("  [OK] Theorem 5.1 Prime-Base Collapse D_k^(b) = U_k^(b) iff b prime verified (b=2..13)")
 
-    # 5. Theorem 6.1 & Table 3: r-ary lower barrier dichotomy, nesting, and omega(b)=3 shattering
+    # 5. Theorem 6.1 & Table 4: r-ary lower barrier dichotomy, nesting, and omega(b)=3 shattering
     # (a) Prime-power attainment & full nesting r=2,3,4
     for b, k in ((2, 5), (3, 3), (5, 2)):
         p = distinct_prime_factors(b)[0]
@@ -504,23 +632,23 @@ def main() -> None:
     assert len(d2_105_1) == 40 and len(d3_105_1) == 48
     assert sorted(d2_105_1 - d3_105_1) == [88]
     assert 98 * 99 * 100 == 88 * 105 * 105
-    print("  [OK] Theorem 6.1 & Table 3 (r-ary barrier dichotomy, nesting, b=30 & b=105 shattering) verified")
+    print("  [OK] Theorem 6.1 & Table 4 (r-ary barrier dichotomy, nesting, b=30 & b=105 shattering) verified")
 
-    # 6. Table 4 [emp] exact count & top-decile cross-checks via decimal_level_irreducibles
-    table4_checks = [
+    # 6. Table 5 [emp] exact count & top-decile cross-checks via decimal_level_irreducibles
+    table5_checks = [
         (2, 16, 16937, "35.0"),
         (3, 10, 18609, "29.4"),
         (6, 6, 7200, "48.4"),
         (10, 5, 17411, "45.2"),
         (30, 3, 3803, "49.2"),
     ]
-    for b, k, exp_cnt, exp_top in table4_checks:
+    for b, k, exp_cnt, exp_top in table5_checks:
         bound = b**k
         irred = decimal_level_irreducibles(k, base=b)
-        assert len(irred) == exp_cnt, f"Table 4 mismatch b={b}, k={k}: {len(irred)} != {exp_cnt}"
+        assert len(irred) == exp_cnt, f"Table 5 mismatch b={b}, k={k}: {len(irred)} != {exp_cnt}"
         top_pct = f"{100.0 * sum(1 for m in irred if 10 * m >= 9 * bound) / len(irred):.1f}"
-        assert top_pct == exp_top, f"Table 4 top decile b={b}, k={k}: {top_pct} != {exp_top}"
-    print("  [OK] Table 4 [emp] representative exact counts and top-decile shares verified via ceexp")
+        assert top_pct == exp_top, f"Table 5 top decile b={b}, k={k}: {top_pct} != {exp_top}"
+    print("  [OK] Table 5 [emp] representative exact counts and top-decile shares verified via ceexp")
 
     print(f"ALL PAPER 22 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 

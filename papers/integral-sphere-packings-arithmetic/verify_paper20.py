@@ -13,6 +13,9 @@ import time
 import ceexp
 from ceexp import _backend, certified_interval, continued_fraction
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 def apollonian_2d(kmax: int) -> list[int]:
     root = (0, 1, 1, 4)

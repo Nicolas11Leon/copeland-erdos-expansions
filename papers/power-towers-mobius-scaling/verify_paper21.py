@@ -19,6 +19,9 @@ import ceexp  # noqa: E402
 from ceexp import _backend, certified_interval, certify_rational_interval, continued_fraction, engel, primes_up_to  # noqa: E402
 from ceexp.generators import iter_hcns, iter_tau_r_records  # noqa: E402
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 def fast_power_tower_digits(terms: list[int], n_digits: int) -> str:
     """Return guaranteed matching fractional decimal digits of sum_{n in terms} n^(-n)."""
