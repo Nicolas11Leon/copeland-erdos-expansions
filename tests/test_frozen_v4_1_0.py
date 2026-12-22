@@ -671,8 +671,9 @@ class TestFrozenV410(unittest.TestCase):
             key = _place_key(*case)
             out = _place_outcome(*case)
             with self.subTest(case=key):
-                self.assertEqual(out, LIMIT if json.dumps(key) in limitations else _place_oracle(*case))
-            lines.append(f"{key}|{out}")
+                # 4.1.0 left the limitations unanswered; since #424 every call has the exact digits.
+                self.assertEqual(out, _place_oracle(*case))
+            lines.append(f"{key}|{LIMIT if json.dumps(key) in limitations else out}")
         self.assertEqual(_digest(iter(lines)), (frozen["count"], frozen["sha256"]))
 
     def test_decimal_places_of_irrationals(self) -> None:
@@ -686,7 +687,15 @@ class TestFrozenV410(unittest.TestCase):
         self.assertEqual(_digest(iter(lines)), (frozen["count"], frozen["sha256"]))
 
     def test_errors_and_context(self) -> None:
-        self.assertEqual({label: _error_outcome(call) for label, call in _error_cases()}, self.frozen["errors"])
+        expected = dict(self.frozen["errors"])
+        # 4.1.0 could not certify 1/10 at a decimal boundary in floor and ceil; #424 answers it.
+        for label, exact in (
+            ("1/10 in precision(digits=3, rounding='ceil')", "0.100"),
+            ("1/10 in precision(digits=1, rounding='floor', max_digits=8)", "0.1"),
+        ):
+            self.assertEqual(expected[label], LIMIT, label)
+            expected[label] = exact
+        self.assertEqual({label: _error_outcome(call) for label, call in _error_cases()}, expected)
 
     def test_decimal_bounds_of_intervals(self) -> None:
         frozen = self.frozen["decimal_bounds"]
