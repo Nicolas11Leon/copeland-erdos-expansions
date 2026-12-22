@@ -39,6 +39,7 @@ __all__ = [
     "iv_sqrt",
     "iv_sub",
     "iv_to_decimal_bounds",
+    "iv_to_decimal_enclosure",
     "iv_to_decimal_rounded",
     "rshift_ceil",
     "rshift_floor",
@@ -52,6 +53,8 @@ __all__ = [
 # instead, so exceptions and their messages stay those of Python. Additions,
 # subtractions, negation, absolute value, rescaling, shifts and division by a small
 # integer always stay in Python: crossing into Rust costs more than they do.
+# iv_to_decimal_enclosure (4.2.0) stays in Python too: its Rust kernel in ceexp-core has
+# no twin in contract 13.
 _NATIVE_MIN_BITS = 2048  # products, rational enclosures, integer quotients
 _NATIVE_MIN_BITS_DIV = 1024  # interval quotients
 _NATIVE_MIN_BITS_SQRT = 1024  # square roots
@@ -457,11 +460,19 @@ def _format_scaled_decimal(scaled_int: int, digits: int) -> str:
 
 
 def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
-    """Convert ``iv`` to outward-rounded decimal strings with ``digits`` places.
+    """Truncate the endpoints of ``iv`` toward zero at ``digits`` decimal places.
 
-    Returns ``(lo_str, hi_str, exact_match)``. When ``exact_match`` is True,
-    ``lo_str == hi_str`` and every displayed decimal digit is mathematically
-    certified (truncation toward -inf / +inf agree identically).
+    Returns ``(lo_str, hi_str, exact_match)``. When ``iv`` does not hold zero in
+    its interior, the two texts are the endpoints truncated toward zero: the
+    floor of both when ``iv.lo >= 0``, the ceiling of both when ``iv.hi <= 0``.
+    ``exact_match`` is True when they agree, and then every real in ``iv`` has
+    exactly the digits ``lo_str`` under truncation.
+
+    The two texts are digits, not an enclosure: ``[1/8, 1/8]`` at two places
+    gives ``("0.12", "0.12", True)``, while the smallest decimal interval that
+    holds it is ``[0.12, 0.13]``, from ``iv_to_decimal_enclosure``. When ``iv.lo < 0 < iv.hi``, the texts are the floor of
+    ``iv.lo`` and the ceiling of ``iv.hi``, which do enclose ``iv``, and
+    ``exact_match`` is False.
     """
     if type(digits) is int and _NATIVE_MIN_DIGITS <= digits <= _I64_MAX:
         t = _native_iv(iv)
@@ -474,17 +485,11 @@ def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
     scale10 = 10**digits
     d_lo = rshift_floor(iv.lo * scale10, iv.bits)
     d_hi = rshift_ceil(iv.hi * scale10, iv.bits)
-    # Floor of both endpoints agrees iff every value in [lo, hi] shares the
-    # exact same truncated decimal representation (with the caveat that
-    # exact integers on the upper boundary could step by 1; d_lo == d_hi
-    # guarantees even tighter agreement when iv is non-degenerate, and
-    # floor(hi) == floor(lo) guarantees identical truncated digits).
+    # Truncation is monotone, so when iv.lo >= 0 every x in [lo, hi] has
+    # floor(lo * 10**digits) <= floor(x * 10**digits) <= floor(hi * 10**digits),
+    # and equal floors of the endpoints fix the truncated digits of all of iv.
     f_lo = d_lo
     f_hi = rshift_floor(iv.hi * scale10, iv.bits)
-    # If iv.hi * scale10 is an exact multiple of 2**bits and strictly > iv.lo,
-    # f_hi == d_hi; requiring f_lo == f_hi and d_hi - f_lo <= 1 is exact for
-    # all non-boundary intervals, and f_lo == f_hi guarantees every x in [lo, hi]
-    # has floor(x * 10**digits) == f_lo when x >= 0.
     if iv.lo >= 0:
         lo_str = _format_scaled_decimal(f_lo, digits)
         hi_str = _format_scaled_decimal(f_hi, digits)
@@ -501,17 +506,48 @@ def iv_to_decimal_bounds(iv: BinInterval, digits: int) -> tuple[str, str, bool]:
     return lo_str, hi_str, False
 
 
+def iv_to_decimal_enclosure(iv: BinInterval, digits: int) -> tuple[str, str]:
+    """The smallest interval of decimals with ``digits`` places that holds ``iv``.
+
+    Returns ``(lo_str, hi_str)``: the lower endpoint of ``iv`` rounded toward
+    -infinity and the upper one toward +infinity, so every real ``x`` in ``iv``
+    satisfies ``lo_str <= x <= hi_str`` whatever the signs, and no closer pair
+    of decimals with ``digits`` places does: ``[1/8, 1/8]`` at two places gives
+    ``("0.12", "0.13")`` and ``[-1/8, -1/8]`` gives ``("-0.13", "-0.12")``. The
+    two texts agree only when ``iv`` is one decimal with ``digits`` places.
+
+    These are the ``"floor"`` text of ``iv.lo`` and the ``"ceil"`` text of
+    ``iv.hi`` from ``iv_to_decimal_rounded``. The texts of
+    ``iv_to_decimal_bounds`` are digits truncated toward zero, not bounds. The
+    conversion stays in Python on every backend.
+    """
+    if digits < 0:
+        raise ValueError("digits must be non-negative")
+    scale10 = 10**digits
+    lo = rshift_floor(iv.lo * scale10, iv.bits)
+    hi = rshift_ceil(iv.hi * scale10, iv.bits)
+    return _format_scaled_decimal(lo, digits), _format_scaled_decimal(hi, digits)
+
+
 def iv_to_decimal_rounded(
     iv: BinInterval, digits: int, rounding: str = "truncate"
 ) -> tuple[str, str, bool]:
     """Convert ``iv`` to certified decimal string under a chosen rounding mode.
 
-    Supported modes:
-    - ``"truncate"``: toward zero (exact agreement on truncated digits).
+    Returns ``(lo_str, hi_str, exact_match)``: each endpoint of ``iv`` rounded
+    at ``digits`` places in the mode, and whether the two agree, in which case
+    every real in ``iv`` rounds to ``lo_str``. Supported modes:
+    - ``"truncate"``: toward zero, as ``iv_to_decimal_bounds`` (its texts are
+      digits, not an enclosure).
     - ``"floor"``: toward -infinity.
     - ``"ceil"``: toward +infinity.
-    - ``"nearest"``: round half-up; certified iff both endpoints round to the
-      same scaled integer (i.e. interval does not straddle a half-way tie).
+    - ``"nearest"``: round half-up (a tie goes toward +infinity); certified iff
+      both endpoints round to the same scaled integer (i.e. interval does not
+      straddle a half-way tie).
+
+    The ``"floor"`` text of ``iv.lo`` and the ``"ceil"`` text of ``iv.hi`` are
+    the smallest decimal interval with ``digits`` places that holds ``iv``, as
+    ``iv_to_decimal_enclosure`` returns it.
     """
     if (
         type(digits) is int

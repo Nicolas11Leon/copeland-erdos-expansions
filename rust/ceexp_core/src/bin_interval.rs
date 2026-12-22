@@ -548,8 +548,14 @@ fn format_pair(lo: &Int, hi: &Int, places: usize, exact: bool) -> (String, Strin
     )
 }
 
-/// Outward decimal bounds of `iv` with `digits` places, and whether they agree
-/// (every displayed digit certified), as `iv_to_decimal_bounds`.
+/// The endpoints of `iv` truncated toward zero at `digits` places, and whether
+/// they agree (then every real in `iv` has those digits), as
+/// `iv_to_decimal_bounds`: the floor of both when `iv.lo >= 0`, the ceiling of
+/// both when `iv.hi <= 0`. These texts are digits, not an enclosure: `[1/8, 1/8]`
+/// at two places gives `0.12` twice, while `[0.12, 0.13]` holds it (the floor of
+/// `iv.lo` and the ceiling of `iv.hi`, from [`iv_to_decimal_enclosure`]). When
+/// `iv.lo < 0 < iv.hi`, the texts are that floor and that ceiling, which enclose
+/// `iv`, and they never agree.
 pub fn iv_to_decimal_bounds(
     iv: &BinInterval,
     digits: i64,
@@ -573,6 +579,25 @@ pub fn iv_to_decimal_bounds(
     Ok(format_pair(&d_lo, &d_hi, places, false))
 }
 
+/// The smallest interval of decimals with `digits` places that holds `iv`, as
+/// `iv_to_decimal_enclosure`: the floor of `iv.lo` and the ceiling of `iv.hi`, so
+/// every real `x` of `iv` satisfies `lo <= x <= hi` whatever the signs, and no
+/// closer pair of decimals with `digits` places does. `[1/8, 1/8]` at two places
+/// gives `0.12` and `0.13`, `[-1/8, -1/8]` gives `-0.13` and `-0.12`. The texts of
+/// [`iv_to_decimal_bounds`], truncated toward zero, are digits, not bounds.
+pub fn iv_to_decimal_enclosure(
+    iv: &BinInterval,
+    digits: i64,
+) -> Result<(String, String), KernelError> {
+    let (places, scale10) = decimal_scale(digits)?;
+    let lo = iv.lo.checked_mul(&scale10)?.shr_floor(iv.bits);
+    let hi = iv.hi.checked_mul(&scale10)?.shr_ceil(iv.bits);
+    Ok((
+        format_scaled_decimal(&lo, places),
+        format_scaled_decimal(&hi, places),
+    ))
+}
+
 /// Rounding modes of [`iv_to_decimal_rounded`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
@@ -582,7 +607,7 @@ pub enum Rounding {
     Floor,
     /// Toward `+inf`.
     Ceil,
-    /// Half-up to the nearest decimal.
+    /// Half-up to the nearest decimal: a tie goes toward `+inf`.
     Nearest,
 }
 
@@ -599,7 +624,8 @@ impl Rounding {
     }
 }
 
-/// Decimal bounds of `iv` under `rounding`, as `iv_to_decimal_rounded`.
+/// Each endpoint of `iv` rounded at `digits` places under `rounding`, and
+/// whether they agree, as `iv_to_decimal_rounded`.
 pub fn iv_to_decimal_rounded(
     iv: &BinInterval,
     digits: i64,
@@ -903,5 +929,77 @@ mod tests {
         assert_eq!(format_scaled_decimal(&int(-12345), 2), "-123.45");
         assert_eq!(format_scaled_decimal(&int(7), 0), "7");
         assert_eq!(format_scaled_decimal(&int(-7), 0), "-7");
+    }
+
+    /// The text `s` of a decimal with `places` places, as the integer `s * 10^places`.
+    fn scaled_text(s: &str, places: usize) -> Int {
+        let (neg, body) = s.strip_prefix('-').map_or((false, s), |b| (true, b));
+        let point = body.find('.').map_or(0, |i| body.len() - i - 1);
+        assert_eq!(point, places, "{s} has {point} places, not {places}");
+        let digits: String = body.chars().filter(|c| *c != '.').collect();
+        let v = Int::from_decimal_digits(&digits).unwrap();
+        if neg { -v } else { v }
+    }
+
+    #[test]
+    fn decimal_enclosures() {
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        let enclosure = |lo: i64, hi: i64, bits: i64, places: i64| {
+            iv_to_decimal_enclosure(&iv(lo, hi, bits), places).unwrap()
+        };
+        // 1/8 has the digits 0.12 truncated, while [0.12, 0.13] holds it.
+        assert_eq!(enclosure(1, 1, 3, 2), pair("0.12", "0.13"));
+        assert_eq!(enclosure(-1, -1, 3, 2), pair("-0.13", "-0.12"));
+        assert_eq!(
+            iv_to_decimal_bounds(&iv(1, 1, 3), 2).unwrap(),
+            ("0.12".to_string(), "0.12".to_string(), true)
+        );
+        assert_eq!(enclosure(-1, 1, 4, 2), pair("-0.07", "0.07"));
+        assert_eq!(enclosure(1, 1, 1, 1), pair("0.5", "0.5"));
+        assert_eq!(enclosure(0, 0, 9, 3), pair("0.000", "0.000"));
+        assert_eq!(enclosure(-5, -5, 1, 0), pair("-3", "-2"));
+        assert!(iv_to_decimal_enclosure(&iv(1, 2, 3), -1).is_err());
+
+        // Exact inequalities on intervals of both signs, across zero, degenerate and wide:
+        // lo <= iv.lo / 2^bits and iv.hi / 2^bits <= hi, and neither decimal can move
+        // one unit inward, so the pair is the smallest that holds iv.
+        let mut checked = 0;
+        for bits in [0u32, 1, 3, 7, 53, 128] {
+            for places in [0usize, 1, 2, 7, 30] {
+                let scale10 = Int::from(10u32).checked_pow(places as u64).unwrap();
+                let den = pow2(u64::from(bits));
+                for lo in [
+                    int(-21),
+                    int(-2),
+                    int(-1),
+                    int(0),
+                    int(1),
+                    int(2),
+                    int(17),
+                    den.clone(),
+                ] {
+                    for hi in [lo.clone(), &lo + &int(1), &lo + &int(3), lo.abs() + int(2)] {
+                        let interval =
+                            BinInterval::new(lo.clone(), hi.clone(), i64::from(bits)).unwrap();
+                        let (lo_text, hi_text) =
+                            iv_to_decimal_enclosure(&interval, places as i64).unwrap();
+                        let (a, b) = (scaled_text(&lo_text, places), scaled_text(&hi_text, places));
+                        let (lo10, hi10) = (mul_int(&lo, &scale10), mul_int(&hi, &scale10));
+                        assert!(mul_int(&a, &den) <= lo10, "{lo_text} > {lo}/2^{bits}");
+                        assert!(
+                            mul_int(&(&a + &Int::ONE), &den) > lo10,
+                            "{lo_text} is not the floor"
+                        );
+                        assert!(hi10 <= mul_int(&b, &den), "{hi_text} < {hi}/2^{bits}");
+                        assert!(
+                            mul_int(&(&b - &Int::ONE), &den) < hi10,
+                            "{hi_text} is not the ceiling"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 960);
     }
 }

@@ -126,9 +126,13 @@ class TestNativeIntervals(unittest.TestCase):
     def test_contract_lists_every_interval_function(self) -> None:
         self.assertEqual(self.native.CONTRACT_VERSION, _backend.NATIVE_CONTRACT)
         self.assertEqual(self.native.MAX_BITS, 2**32)
+        # iv_to_decimal_enclosure (4.2.0, #425) has a Rust kernel in ceexp_core that contract 13
+        # does not bridge: it stays in Python.
+        python_only = {"BinInterval", "iv_to_decimal_enclosure"}
         for name in io.__all__:
-            if name != "BinInterval":
+            if name not in python_only:
                 self.assertTrue(callable(getattr(self.native, name)), name)
+        self.assertFalse(hasattr(self.native, "iv_to_decimal_enclosure"))
         for name in EXACT_TWINS:
             self.assertTrue(callable(getattr(self.native, name)), name)
 
