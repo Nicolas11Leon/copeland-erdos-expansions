@@ -594,6 +594,39 @@ def _certificate_cases(c: Corpus) -> None:
         ).verify_block(0).ok,
     )
     c.add(
+        "certificate/CeexpReader/term_count",
+        "CeexpReader.term_count",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).term_count,
+    )
+    c.add(
+        "certificate/CeexpReader/block_size",
+        "CeexpReader.block_size",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).block_size,
+    )
+    for start, stop in ((0, 5), (95, 105), (100, 100), (199, 201), (700, None)):
+        c.add(
+            f"certificate/CeexpReader/read_terms/{start}-{stop}",
+            "CeexpReader.read_terms",
+            partial(
+                lambda a, b: ceexp.CeexpReader(
+                    ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+                ).read_terms(a, b),
+                start,
+                stop,
+            ),
+        )
+    c.add(
+        "raises/certificate/CeexpReader/read_terms/past_the_last_term",
+        "CeexpReader.read_terms",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).read_terms(700, 705),
+    )
+    c.add(
         "certificate/CeexpReader/iter_blocks",
         "CeexpReader.iter_blocks",
         lambda: [
