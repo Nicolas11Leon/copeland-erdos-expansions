@@ -2075,10 +2075,47 @@ class CeexpReader:
     def merkle_root_sha256(self) -> str:
         return self._declared_root
 
+    @property
+    def term_count(self) -> int:
+        """The number of terms in the container, over all its blocks (#439)."""
+        return self._term_count
+
+    @property
+    def block_size(self) -> int:
+        """The terms of every block but the last, which holds 1 to ``block_size`` of them: the
+        term of index ``k`` is in block ``k // block_size`` (#439)."""
+        return self._block_size
+
     def iter_blocks(self) -> Iterator[BlockVerification]:
         """``verify_block(i)`` for every block in order: the terms of one block at a time (#438)."""
         for block_index in range(len(self._blocks)):
             yield self.verify_block(block_index)
+
+    def read_terms(self, start: int = 0, stop: int | None = None) -> tuple[int, ...]:
+        """The terms of indices ``start`` to ``stop - 1``, decoded from the blocks that hold
+        them and from no other (#439).
+
+        ``stop`` defaults to ``term_count``, and ``0 <= start <= stop <= term_count``, or
+        ``IndexError``. Each of those blocks is verified as by ``verify_block``; one that
+        fails raises ``ValueError`` with its detail. ``read_terms()`` decodes every block.
+        """
+        if stop is None:
+            stop = self._term_count
+        for name, value in (("start", start), ("stop", stop)):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise TypeError(f"{name} must be an int, got {type(value).__name__}")
+        if not 0 <= start <= stop <= self._term_count:
+            raise IndexError(f"terms {start} to {stop} out of range for {self._term_count} terms")
+        if start == stop:
+            return ()
+        terms: list[int] = []
+        for block_index in range(start // self._block_size, (stop - 1) // self._block_size + 1):
+            block = self.verify_block(block_index)
+            if not block.ok:
+                raise ValueError(f".ceexp v3 block {block_index}: {block.detail}")
+            first = block.start_index
+            terms.extend(block.terms[max(start - first, 0) : stop - first])
+        return tuple(terms)
 
     def verify_block(self, block_index: int) -> BlockVerification:
         """Verify and decode a single block by index against its position-bound Merkle leaf."""

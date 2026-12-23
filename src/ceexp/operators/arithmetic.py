@@ -2,7 +2,7 @@
 
 Implements the exact, carry-free embeddings from Paper 15 and their
 generalizations to arbitrary strictly increasing sequences A:
-- ``rad(n)`` and ``rad_sequence(seq)``
+- ``rad(n)``, ``rad_sequence(seq)`` and ``rad_sequence_buffer(seq)``
 - ``radical_embed_digits(n, base=10)``: Phi_b(n) = sum_{p_j | n} p_j * b^{-S_j}
 - ``staircase_digits(seq, terms, base=10)``: L_b^A = sum_{j=1}^T b^{-S_j^A}
 - ``engel_dual_fraction(seq, terms)``: Psi(A) = sum_{k=1}^T 1 / (a_1 * ... * a_k)
@@ -10,6 +10,7 @@ generalizations to arbitrary strictly increasing sequences A:
 
 from __future__ import annotations
 
+from array import array
 from collections.abc import Iterable, Iterator
 from fractions import Fraction
 
@@ -30,6 +31,7 @@ __all__ = [
     "engel_dual_fraction",
     "rad",
     "rad_sequence",
+    "rad_sequence_buffer",
     "radical_embed_digits",
     "staircase_digits",
 ]
@@ -75,6 +77,48 @@ def rad_sequence(seq: Iterable[int]) -> Iterator[int]:
         return
     for a in seq:
         yield rad(a)
+
+
+# rad_sequence_buffer reads an exact range, tuple or list in windows of this many terms: the
+# list of int objects that the kernel returns for a window lives only until its values are
+# copied into the array, about 2.4 MB for one of 65,536 radicals, and a call costs a few
+# microseconds against the 1 to 4 ms that the kernel takes for such a window.
+_BUFFER_WINDOW = 1 << 16
+
+
+def rad_sequence_buffer(seq: Iterable[int]) -> memoryview:
+    """``rad(a_k)`` for every term of ``seq``, as a read-only ``memoryview`` of format ``"Q"``.
+
+    The values of :func:`rad_sequence`, in the same order, as unsigned 64-bit integers in
+    the native byte order: 8 bytes per value, and no ``int`` object until one is read.
+    ``view.tolist() == list(rad_sequence(seq))``, and the errors are those of
+    ``array("Q", rad_sequence(seq))``: ``rad`` raises for a term below 1, and a radical of
+    ``2**64`` or more raises ``OverflowError``. With ``ceexp-core``, the Rust kernel of
+    ``rad_sequence`` computes the radicals of an exact ``range``, ``tuple`` or ``list`` a
+    window at a time, on its thread pool; without it, or for any other iterable, ``rad``
+    computes them one at a time (#439).
+    """
+    out = array("Q")
+    if not readable(seq):
+        out.extend(map(rad, seq))
+        return memoryview(out).toreadonly()
+    # As native_windows: the length is read again after each term that rad computes, which
+    # may run code of the caller's objects.
+    index = 0
+    while index < len(seq):
+        count = min(_BUFFER_WINDOW, len(seq) - index)
+        window: list[int] | None = _backend.call_native("rad_window", seq, index, count)
+        if window is None:
+            break  # the kernel refused the arguments: rad takes the rest
+        out.extend(window)
+        index += len(window)
+        if len(window) < count and index < len(seq):
+            out.append(rad(seq[index]))  # the kernel stopped before a term it does not take
+            index += 1
+    while index < len(seq):
+        out.append(rad(seq[index]))
+        index += 1
+    return memoryview(out).toreadonly()
 
 
 def _first_primes(count: int) -> list[int]:
