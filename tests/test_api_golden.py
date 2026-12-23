@@ -1191,6 +1191,22 @@ def _verify_cases(c: Corpus) -> None:
     c.add("verify/verify_bfile/offset=0", "verify_bfile", bfile(good, expected_offset=0))
     c.add("raises/verify/parse_bfile/malformed", ("parse_bfile", "BFileFormatError"), bfile(["1 2", "x y"], parse_only=True))
 
+    def integer_bfile(lines: list[str], term: Any, offset: int = 1) -> Callable[[], Any]:
+        def run() -> Any:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "b.txt"
+                path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                return verify.verify_integer_bfile(path, term, offset)
+
+        return run
+
+    squares = [f"{n} {n * n}" for n in range(1, 8)]
+    c.add("verify/verify_integer_bfile/ok", "verify_integer_bfile", integer_bfile(squares, lambda n: n * n))
+    c.add("verify/verify_integer_bfile/list", "verify_integer_bfile", integer_bfile(squares, [n * n for n in range(1, 8)]))
+    c.add("verify/verify_integer_bfile/partial", "verify_integer_bfile", integer_bfile(squares, [1, 4, 9]))
+    c.add("verify/verify_integer_bfile/mismatch", "verify_integer_bfile", integer_bfile([*squares[:3], "4 15"], lambda n: n * n))
+    c.add("verify/verify_integer_bfile/offset", "verify_integer_bfile", integer_bfile(squares, lambda n: n * n, offset=0))
+
 
 def _experimental_cases(c: Corpus) -> None:
     mr = modular_residues

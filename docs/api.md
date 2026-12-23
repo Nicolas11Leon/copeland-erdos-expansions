@@ -212,6 +212,10 @@ Unified exact point and interval-certified engine for generalized Oppenheim maps
   **Guarantee:** Certified.  
   Verifies an OEIS b-file against `certified_interval`, requiring exactly 2 integer columns per data line and consecutive indices starting at `expected_offset` (defaults to `0` for `continued_fraction` / `functools.partial(continued_fraction, ...)`, `1` otherwise; custom `@functools.wraps` decorators should pass `expected_offset` explicitly), returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified). Handles arbitrary-size integers (>4300 digits).  
   Example: `res = verify_bfile(Path("b_engel.txt"), ceexp.engel, "23571113")`
+- `verify_integer_bfile(path: Path, term: Callable[[int], int] | Sequence[int], offset: int = 1) -> BFileVerification` (4.2.0, #449)  
+  **Guarantee:** Exact.  
+  Verifies an OEIS b-file of an integer sequence against exact reference terms: `term` is a callable of the index `n` (called once per row, in order) or the terms from `offset` on. The indices must be consecutive from `offset`; `status` is in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}`, `"PARTIAL"` when a sequence of reference terms is shorter than the b-file.  
+  Example: `res = verify_integer_bfile(Path("b_mmax2.txt"), [9, 21, 49], offset=3)`
 - `parse_bfile(path: Path) -> list[tuple[int, int]]`  
   **Guarantee:** Exact.  
   Example: `rows = parse_bfile(Path("b_engel.txt"))`
