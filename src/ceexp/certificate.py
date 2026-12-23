@@ -483,6 +483,18 @@ class ExpansionCertificate:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ExpansionCertificate:
         """Deserialize an ``ExpansionCertificate`` from a dictionary."""
+        return cls._from_fields(data, decoded=False)
+
+    @classmethod
+    def _from_fields(cls, data: Mapping[str, Any], *, decoded: bool) -> ExpansionCertificate:
+        """``from_dict``, and with ``decoded=True`` the constructor of ``from_ceexp`` (#436).
+
+        ``from_ceexp`` passes the terms that its codecs decoded, a tuple of exact ``int``, and
+        the base digits of its interval section, a tuple of ``int`` in ``[0, base)`` or
+        ``None``: both are taken as they are instead of being read again one by one. Every
+        other field goes through the checks of ``from_dict``, in the same order and with the
+        same errors.
+        """
         required = (
             "algorithm",
             "base",
@@ -517,6 +529,8 @@ class ExpansionCertificate:
         raw_base_digits = data.get("base_digits", None)
         if raw_base_digits is None:
             base_digits: tuple[int, ...] | None = None
+        elif decoded:
+            base_digits = raw_base_digits
         elif isinstance(raw_base_digits, list | tuple):
             parsed_bd: list[int] = []
             for d in raw_base_digits:
@@ -535,9 +549,12 @@ class ExpansionCertificate:
             raise ValueError(f"max_terms must be int or None, got {raw_max_terms!r}") from exc
         guard = _validate_guard(data.get("guard", None))
         raw_terms = data["terms"]
-        if not isinstance(raw_terms, list | tuple):
-            raise ValueError("terms must be a sequence")
-        terms = tuple(_parse_int_term(t) for t in raw_terms)
+        if decoded:
+            terms: tuple[int, ...] = raw_terms
+        else:
+            if not isinstance(raw_terms, list | tuple):
+                raise ValueError("terms must be a sequence")
+            terms = tuple(_parse_int_term(t) for t in raw_terms)
         for fld in (
             "lo_num",
             "hi_num",
@@ -1862,7 +1879,9 @@ def from_ceexp(
         raise ValueError(
             f".ceexp v3 terms_sha256 mismatch: header={expected_sha!r}, decoded={actual_sha!r}"
         )
-    cert = ExpansionCertificate.from_dict(
+    # The codecs give exact ints and the interval section checked digits: the constructor
+    # takes them as they are and checks every other field as from_dict does (#436).
+    cert = ExpansionCertificate._from_fields(
         {
             "schema_version": header["certificate_schema_version"],
             "algorithm": header["algorithm"],
@@ -1874,13 +1893,14 @@ def from_ceexp(
             "den": den,
             "max_terms": header["max_terms"],
             "guard": header["guard"],
-            "terms": terms,
+            "terms": tuple(terms),
             "terms_sha256": header["terms_sha256"],
             "interval_sha256": header["interval_sha256"],
             "ceexp_version": header["ceexp_version"],
             "engine": header["engine"],
             "guarantee_level": header["guarantee_level"],
-        }
+        },
+        decoded=True,
     )
     expected_interval_sha = _compute_interval_sha256(
         algorithm=cert.algorithm,
