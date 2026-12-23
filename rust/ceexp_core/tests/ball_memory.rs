@@ -20,8 +20,13 @@
 //! chain keeps one value, so its peak is mostly that scratch, and `Ball` saves less. The
 //! counts do not depend on the threads of the pool.
 //!
+//! It also counts the blocks that one product or quotient allocates, and the memory that the
+//! first operations of each size leave in use once their results are dropped (#444, C04 of the
+//! audit of 4.1.0): none, as the transforms keep no table, and a second call adds nothing.
+//!
 //! `cargo test -p ceexp_core --release --test ball_memory -- --nocapture` prints the
-//! table of `benchmarks/results/ball_vs_bin_interval_x86_64.md`.
+//! table of `benchmarks/results/ball_vs_bin_interval_x86_64.md`, and those of the blocks and
+//! of the retained memory in `benchmarks/results/threads_buffers_cutoffs_x86_64.md`.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -34,10 +39,15 @@ use ceexp_core::constants::{e_interval, pi_interval};
 /// The bytes in use, and the most in use since the last reset.
 static IN_USE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
+/// The calls that allocated or grew a block, and the bytes they asked for (#444).
+static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
+static ALLOCATED: AtomicUsize = AtomicUsize::new(0);
 
 fn grew(bytes: usize) {
     let now = IN_USE.fetch_add(bytes, Ordering::Relaxed) + bytes;
     PEAK.fetch_max(now, Ordering::Relaxed);
+    ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+    ALLOCATED.fetch_add(bytes, Ordering::Relaxed);
 }
 
 /// The system allocator, keeping the bytes in use.
@@ -89,21 +99,38 @@ unsafe impl GlobalAlloc for Measuring {
 static ALLOCATOR: Measuring = Measuring;
 
 /// What a sequence took: the peak of the bytes in use while it ran, and the bytes that
-/// its result keeps, both above those in use before.
+/// its result keeps, both above those in use before; and the blocks it allocated or grew,
+/// with their bytes (#444).
 #[derive(Clone, Copy, Debug)]
 struct Taken {
     peak: usize,
     kept: usize,
+    allocations: usize,
+    allocated: usize,
 }
 
 /// The result of `f()` and what it took.
 fn measured<R>(f: impl FnOnce() -> R) -> (R, Taken) {
     let before = IN_USE.load(Ordering::Relaxed);
+    let (calls, bytes) = (
+        ALLOCATIONS.load(Ordering::Relaxed),
+        ALLOCATED.load(Ordering::Relaxed),
+    );
     PEAK.store(before, Ordering::Relaxed);
     let value = f();
     let peak = PEAK.load(Ordering::Relaxed) - before;
     let kept = IN_USE.load(Ordering::Relaxed).saturating_sub(before);
-    (value, Taken { peak, kept })
+    let allocations = ALLOCATIONS.load(Ordering::Relaxed) - calls;
+    let allocated = ALLOCATED.load(Ordering::Relaxed) - bytes;
+    (
+        value,
+        Taken {
+            peak,
+            kept,
+            allocations,
+            allocated,
+        },
+    )
 }
 
 /// The operations that a sequence repeats, on intervals and on balls.
@@ -218,10 +245,19 @@ fn mib(bytes: usize) -> f64 {
 fn ball_sequences_take_half_the_memory_of_interval_sequences() {
     // Builds the thread pool and runs a product and a quotient of every size once, outside
     // the measures: the pool, the tables of the transforms and the kernels' choices
-    // allocate at their first use.
+    // allocate at their first use. What stays in use once their results are dropped is
+    // the memory that a large input leaves retained (#444); a second time retains nothing.
+    let mut retained = Vec::new();
     for bits in [10_000i64, 100_000, 1_000_000] {
+        let before = IN_USE.load(Ordering::Relaxed);
         measure(Op::Mul, bits, 2, true);
         measure(Op::Div, bits, 2, true);
+        let first = IN_USE.load(Ordering::Relaxed).saturating_sub(before);
+        let again = IN_USE.load(Ordering::Relaxed);
+        measure(Op::Mul, bits, 2, true);
+        measure(Op::Div, bits, 2, true);
+        let second = IN_USE.load(Ordering::Relaxed).saturating_sub(again);
+        retained.push((bits, first, second));
     }
 
     let mut rows = Vec::new();
@@ -253,6 +289,51 @@ fn ball_sequences_take_half_the_memory_of_interval_sequences() {
             mib(r.ball.kept),
             100.0 * (r.peak_ratio() - 1.0),
             100.0 * (r.kept_ratio() - 1.0),
+        );
+    }
+
+    // The blocks of one operation (a chain of 64 makes 63 of them), and what the first
+    // calls of each size left retained (#444).
+    println!();
+    println!(
+        "| Operation | Bits | `BinInterval` blocks / KiB per operation | `Ball` blocks / KiB per operation |"
+    );
+    println!("| :--- | ---: | ---: | ---: |");
+    for r in rows.iter().filter(|r| !r.table) {
+        let ops = (r.k - 1) as f64;
+        println!(
+            "| {} | {} | {:.1} / {:.1} | {:.1} / {:.1} |",
+            if r.op == Op::Mul {
+                "product"
+            } else {
+                "quotient"
+            },
+            r.bits,
+            r.interval.allocations as f64 / ops,
+            r.interval.allocated as f64 / ops / 1024.0,
+            r.ball.allocations as f64 / ops,
+            r.ball.allocated as f64 / ops / 1024.0,
+        );
+    }
+    println!();
+    println!(
+        "| Bits | Retained after the first product and quotient (KiB) | After the second (KiB) |"
+    );
+    println!("| ---: | ---: | ---: |");
+    for (bits, first, second) in &retained {
+        println!(
+            "| {bits} | {:.1} | {:.1} |",
+            *first as f64 / 1024.0,
+            *second as f64 / 1024.0
+        );
+    }
+    for (bits, first, second) in &retained {
+        // The transforms keep tables for the sizes they met, at most a few MiB; nothing else
+        // stays, and a size met again adds nothing.
+        assert!(*first <= 8 << 20, "{bits} bits: {first} bytes retained");
+        assert_eq!(
+            *second, 0,
+            "{bits} bits: a second call retained {second} bytes"
         );
     }
 
