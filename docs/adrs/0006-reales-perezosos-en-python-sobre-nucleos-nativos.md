@@ -40,6 +40,16 @@ Harness: `benchmarks/bench_native_dispatch.py`. Conditions: Intel Core i5-10300H
 - The transcendental functions of #256 can start from the same pattern: run their series and argument reductions on the forwarded kernels first, and port a kernel of their own only where a measurement shows the Python code dominating.
 - **When to revisit.** If a real workload spends most of its time outside the kernels (for instance, millions of evaluations at low precision), port the evaluation of the graph to Rust behind the same `NLPReal` API.
 
+## Evaluation Without Recursion (4.2.0, #440)
+
+Up to 4.1.0 each inner node of the graph was a closure that called `interval` on its operands, so a graph about 500 nodes deep reached Python's recursion limit. Since 4.2.0 an inner node holds an operation (`_Operation` in `ceexp.compute.real`): a small object with two ways to compute its interval, which ask for the same intervals of its operands, at the same precisions and in the same order as the closures did.
+- `bound(bits)` calls `interval` on the operands.
+- `steps(bits)` is a generator that yields each request `(operand, bits)` and receives the interval.
+
+`interval` takes `bound` while fewer than 64 operations of the thread are being evaluated (a `threading.local` counter), and `_evaluate` below that. `_evaluate` answers the requests of `steps` with an explicit stack, caches each interval as `interval` does, and closes the generators left on the stack when an exception passes. Every interval, cache, request and exception is the one of 4.1.0: a log of every request and operation, frozen from its sources, is the same through both paths. The recursion limit is never raised.
+
+An operation keeps its operands in slots instead of a closure, and a node is built without `NLPReal.__init__`, so a graph takes less memory and less time to build. A chain of products still costs the square of its depth, as in 4.1.0, since each product asks for its operands at 16 bits before their full precision.
+
 ## Alternatives Considered
 
 - **Port the graph (design 1) now.** Rejected for 3.0. It would move operator overloading, caching, the precision loop, the error messages and the transcendental nodes (not ported before #256) across the boundary, to save at most 4 % from 3,000 digits on.
