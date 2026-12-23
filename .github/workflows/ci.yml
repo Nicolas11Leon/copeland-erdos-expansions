@@ -386,7 +386,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py scripts/fdr_sieve.py scripts/consolidate_campaign_s6.py scripts/consolidate_papers_18_21_bundle.py scripts/verify_ceexp.py benchmarks)
+          ruff_targets=(src/ceexp tests scripts/bibcheck.py scripts/check_reproducible.py scripts/cross_validate_verifiers.py scripts/fdr_sieve.py scripts/census_semiprime_zeros.py scripts/consolidate_campaign_s6.py scripts/consolidate_papers_18_21_bundle.py scripts/verify_ceexp.py benchmarks)
           for d in paper*/ papers/*/; do
             [ -d "$d" ] || continue
             [ "$d" = "papers/" ] && continue
