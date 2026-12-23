@@ -3,9 +3,9 @@
 Instead of linear sieving, symmetric multiplicative record families — Highly
 Composite Numbers (HCN), coprime-to-b HCNs (Z[1/b]-HCN), and tau_r-records
 (Highly r-Almost-Prime-Divisible numbers, including antisemiprimes for r = 2)
-— are generated directly by traversing the non-increasing exponent DAG
-``e_0 >= e_1 >= ... >= e_{k-1} >= 1`` in ascending order of ``n`` using a
-binary min-heap (``heapq``).
+— are generated directly by walking the canonical tree of the non-increasing
+exponent vectors ``e_0 >= e_1 >= ... >= e_{k-1} >= 1`` in ascending order of
+``n`` with a binary min-heap (``heapq``).
 
 This generates records up to 10^18+ in milliseconds with pure Python integers.
 The records of tau_1 and tau_2 skip the heap: they are enumerated directly from
@@ -132,8 +132,15 @@ def iter_multiplicative_records(
     if limit is not None and p0 > limit:
         return
 
+    # The canonical tree of the exponent vectors (#429). Each vector but (1,) has one parent:
+    # itself with its last exponent lowered by one, and dropped when it reaches 0. So the
+    # children of a vector are the vector with one more prime of exponent 1, and the vector
+    # with its last exponent raised by one when the order (and max_exp) allows it, and every
+    # vector is pushed once, by its parent, with no set of the values seen. A child is its
+    # parent times a prime, and every ancestor of a vector up to limit is up to limit too: the
+    # heap pops the same vectors as the walk of 4.1.0, which raised any exponent and kept a
+    # set, in the same increasing order of n, so the records are the same.
     heap: list[tuple[int, tuple[int, ...]]] = [(p0, (1,))]
-    seen: set[int] = {p0}
 
     while heap:
         n, exps = heapq.heappop(heap)
@@ -141,9 +148,9 @@ def iter_multiplicative_records(
             return
 
         sc = score_fn(exps)
+        k = len(exps)
         if sc > best_score:
             best_score = sc
-            k = len(exps)
             yield MultiplicativeRecord(
                 value=n,
                 score=sc,
@@ -151,31 +158,120 @@ def iter_multiplicative_records(
                 primes=tuple(allowed_primes[:k]),
             )
 
-        k = len(exps)
-        # Child 1: append next allowed prime with exponent 1.
-        p_next = _prime_at(k)
-        cand = n * p_next
-        if (limit is None or cand <= limit) and cand not in seen:
-            seen.add(cand)
+        # Child 1: the next allowed prime with exponent 1.
+        cand = n * _prime_at(k)
+        if limit is None or cand <= limit:
             heapq.heappush(heap, (cand, exps + (1,)))
 
-        # Child 2: increment e_i where non-increasing constraint (and max_exp) holds.
-        for i in range(k):
-            e_i = exps[i]
-            if max_exp is not None and e_i >= max_exp:
-                continue
-            if i == 0 or e_i < exps[i - 1]:
-                cand = n * allowed_primes[i]
-                if (limit is None or cand <= limit) and cand not in seen:
-                    seen.add(cand)
-                    new_exps = exps[:i] + (e_i + 1,) + exps[i + 1 :]
-                    heapq.heappush(heap, (cand, new_exps))
+        # Child 2: the last exponent raised by one, where the order (and max_exp) allows it.
+        last = exps[-1]
+        if (max_exp is None or last < max_exp) and (k == 1 or last < exps[-2]):
+            cand = n * allowed_primes[k - 1]
+            if limit is None or cand <= limit:
+                heapq.heappush(heap, (cand, exps[:-1] + (last + 1,)))
+
+
+# The records of tau and tau_r take _tau_tree_records for r up to this bound. Past it, the
+# generic walk keeps its behaviour, including its errors for a table of r + 1 coefficients
+# that does not fit; the records of interest have r below 10.
+_TREE_MAX_R = 1_024
+
+
+def _times_geometric(poly: tuple[int, ...], e: int, r: int) -> tuple[int, ...]:
+    """``poly * (1 + x + ... + x^e)``, without the terms past ``x^r``."""
+    top = min(r, len(poly) - 1 + e)
+    out: list[int] = []
+    window = 0
+    for j in range(top + 1):
+        if j < len(poly):
+            window += poly[j]
+        if 0 <= j - e - 1 < len(poly):
+            window -= poly[j - e - 1]
+        out.append(window)
+    return tuple(out)
+
+
+def _tau_tree_records(
+    r: int | None,
+    limit: int | None,
+    max_exp: int | None,
+    coprime_to: int | None,
+    include_one: bool,
+) -> Iterator[MultiplicativeRecord]:
+    """The records of ``iter_multiplicative_records`` with ``divisor_count_from_exponents``
+    (``r`` None) or ``tau_r_from_exponents``, each score from that of the parent (#429).
+
+    A heap entry carries the score of its vector without its last prime: ``(prod (e_i + 1),)``
+    for tau, and for tau_r the coefficients of ``prod (1 + x + ... + x^e_i)`` up to ``x^r``,
+    and no further than the degree of the product. With ``e`` the last exponent, the score is
+    that product times ``e + 1``, or the sum of the coefficients of ``x^(r - e)`` to ``x^r``.
+    The child with one more prime multiplies the product by the last factor, in O(r); the child
+    with the last exponent raised keeps it. The walk, its order and the records are those of
+    ``iter_multiplicative_records``, whose score costs O(k r) on k primes. The arguments are
+    plain: ``limit`` None or an ``int``, ``max_exp`` and ``coprime_to`` None or an ``int`` of
+    at least 1, and ``r`` None or an ``int`` from 0 to ``_TREE_MAX_R``.
+    """
+    prime_stream = iter_primes()
+    allowed_primes: list[int] = []
+
+    def _prime_at(idx: int) -> int:
+        while len(allowed_primes) <= idx:
+            p = next(prime_stream)
+            if coprime_to is None or gcd(p, coprime_to) == 1:
+                allowed_primes.append(p)
+        return allowed_primes[idx]
+
+    empty_score = 1 if r is None or r == 0 else 0
+    best_score = -1
+    if include_one:
+        if limit is None or 1 <= limit:
+            best_score = empty_score
+            yield MultiplicativeRecord(value=1, score=empty_score, exponents=(), primes=())
+    else:
+        best_score = empty_score
+
+    p0 = _prime_at(0)
+    if limit is not None and p0 > limit:
+        return
+
+    heap: list[tuple[int, tuple[int, ...], tuple[int, ...]]] = [(p0, (1,), (1,))]
+    while heap:
+        n, exps, prefix = heapq.heappop(heap)
+        if limit is not None and n > limit:
+            return
+
+        k = len(exps)
+        last = exps[-1]
+        if r is None:
+            sc = prefix[0] * (last + 1)
+        else:
+            sc = sum(prefix[r - min(last, r) : r + 1])
+        if sc > best_score:
+            best_score = sc
+            yield MultiplicativeRecord(
+                value=n,
+                score=sc,
+                exponents=exps,
+                primes=tuple(allowed_primes[:k]),
+            )
+
+        # Child 1: the next allowed prime with exponent 1, whose prefix ends with this factor.
+        cand = n * _prime_at(k)
+        if limit is None or cand <= limit:
+            child = (sc,) if r is None else _times_geometric(prefix, last, r)
+            heapq.heappush(heap, (cand, exps + (1,), child))
+
+        # Child 2: the last exponent raised by one, with the same prefix.
+        if (max_exp is None or last < max_exp) and (k == 1 or last < exps[-2]):
+            cand = n * allowed_primes[k - 1]
+            if limit is None or cand <= limit:
+                heapq.heappush(heap, (cand, exps[:-1] + (last + 1,), prefix))
 
 
 # The Rust record streams of ceexp-core (contract version 13) walk the heap of
-# iter_multiplicative_records for the scores tau and tau_r (iter_hcns, iter_coprime_hcns,
+# _tau_tree_records for the scores tau and tau_r (iter_hcns, iter_coprime_hcns,
 # iter_tau_r_records for r >= 3) when the Rust backend is active, one record per call, with
-# the same children, the same seen set and the same records. They take limits of any size, and
+# the same canonical tree, the same scores from the parents and the same records. They take limits of any size, and
 # max_exp, r and coprime_to as unsigned machine integers; for other arguments, and for the
 # arguments that iter_multiplicative_records rejects, the Python generator runs instead.
 # A stream that cannot go on (a score past 2**64) hands over to the Python generator,
@@ -196,6 +292,13 @@ def _score_records(
     )
 
     def python() -> Iterator[MultiplicativeRecord]:
+        if (
+            (r is None or (type(r) is int and 0 <= r <= _TREE_MAX_R))
+            and (limit is None or type(limit) is int)
+            and (max_exp is None or (type(max_exp) is int and max_exp >= 1))
+            and (coprime_to is None or (type(coprime_to) is int and coprime_to >= 1))
+        ):
+            return _tau_tree_records(r, limit, max_exp, coprime_to, include_one)
         return iter_multiplicative_records(
             score_fn,
             limit=limit,
