@@ -296,6 +296,7 @@ class TestDocsSync(unittest.TestCase):
             "zeta_interval",
             "certify_constant",
             "certify_rational_interval",
+            "CeexpBlockWriter",
         )
         for func_name in targets:
             fn = getattr(ceexp, func_name)

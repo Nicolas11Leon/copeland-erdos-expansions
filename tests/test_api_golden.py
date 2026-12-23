@@ -31,6 +31,7 @@ import dataclasses
 import functools
 import hashlib
 import inspect
+import io
 import json
 import math
 import operator
@@ -592,6 +593,76 @@ def _certificate_cases(c: Corpus) -> None:
             ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
         ).verify_block(0).ok,
     )
+    c.add(
+        "certificate/CeexpReader/iter_blocks",
+        "CeexpReader.iter_blocks",
+        lambda: [
+            (b.ok, b.start_index, b.term_count, len(b.terms))
+            for b in ceexp.CeexpReader(
+                ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+            ).iter_blocks()
+        ],
+    )
+
+    def block_writer(expansion: str, block_size: int) -> ceexp.CeexpBlockWriter:
+        cert = ceexp.certify_expansion(expansion, ce600)
+        return ceexp.CeexpBlockWriter(
+            algorithm=cert.algorithm,
+            lo_num=cert.lo_num,
+            hi_num=cert.hi_num,
+            den=cert.den,
+            digits=cert.digits,
+            max_terms=cert.max_terms,
+            guard=cert.guard,
+            guarantee_level=cert.guarantee_level,
+            block_size=block_size,
+            ceexp_version="*",
+            engine="*",
+        )
+
+    def written(expansion: str, block_size: int) -> bytes:
+        writer = block_writer(expansion, block_size)
+        terms = ceexp.certify_expansion(expansion, ce600).terms
+        writer.write(terms[:150])
+        writer.write(iter(terms[150:]))
+        return writer.finish()
+
+    c.add(
+        "certificate/CeexpBlockWriter/continued_fraction",
+        "CeexpBlockWriter",
+        lambda: written("continued_fraction", 100).hex(),
+    )
+    c.add(
+        "certificate/CeexpBlockWriter/write",
+        "CeexpBlockWriter.write",
+        lambda: ceexp.from_ceexp(written("engel", 64)).terms,
+    )
+    c.add(
+        "certificate/CeexpBlockWriter/finish",
+        "CeexpBlockWriter.finish",
+        lambda: written("luroth", 100)
+        == ceexp.to_ceexp(
+            dataclasses.replace(ceexp.certify_expansion("luroth", ce600), ceexp_version="*", engine="*"),
+            block_size=100,
+        ),
+    )
+
+    def written_into(expansion: str) -> tuple[int, str]:
+        writer = block_writer(expansion, 100)
+        writer.write(ceexp.certify_expansion(expansion, ce600).terms)
+        sink = io.BytesIO()
+        return writer.finish_into(sink), hashlib.sha256(sink.getvalue()).hexdigest()
+
+    c.add("certificate/CeexpBlockWriter/finish_into", "CeexpBlockWriter.finish_into", lambda: written_into("pierce"))
+
+    def writer_state() -> tuple[int, str, int]:
+        writer = block_writer("continued_fraction", 64)
+        writer.write(ceexp.certify_expansion("continued_fraction", ce600).terms[:100])
+        return writer.block_size, writer.codec, writer.term_count
+
+    c.add("certificate/CeexpBlockWriter/block_size", "CeexpBlockWriter.block_size", lambda: writer_state()[0])
+    c.add("certificate/CeexpBlockWriter/codec", "CeexpBlockWriter.codec", lambda: writer_state()[1])
+    c.add("certificate/CeexpBlockWriter/term_count", "CeexpBlockWriter.term_count", lambda: writer_state()[2])
     c.add(
         "certificate/ExpansionCertificate/to_dict",
         "ExpansionCertificate.to_dict",
