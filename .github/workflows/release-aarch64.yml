@@ -175,6 +175,7 @@ jobs:
           path: ${{ runner.temp }}/rr/out
           if-no-files-found: warn
           retention-days: 90
+          overwrite: true # a re-run of the job, for a repetition under A5.2, keeps its own tables
       - name: Same results on every build
         run: |
           python -c '
