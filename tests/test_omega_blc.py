@@ -19,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "docs" / "campaigns" / "omega_blc" / "manifest.json"
+if not (ROOT / "scripts" / "omega_blc.py").exists():
+    raise unittest.SkipTest("scripts/omega_blc.py is not packaged in sdist")
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import omega_blc as ob  # noqa: E402

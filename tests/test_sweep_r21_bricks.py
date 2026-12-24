@@ -18,6 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "docs" / "campaigns" / "r21_euler_bricks" / "manifest.json"
+if not (ROOT / "scripts" / "sweep_r21_bricks.py").exists():
+    raise unittest.SkipTest("scripts/sweep_r21_bricks.py is not packaged in sdist")
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import sweep_r21_bricks as sw  # noqa: E402
