@@ -45,7 +45,7 @@ __all__ = [
     "rshift_floor",
 ]
 
-# The Rust kernels of ceexp-core (contract version 13) compute the same values as the
+# The Rust kernels of ceexp-core (contract version 14) compute the same values as the
 # code below. A call goes to them when the Rust backend is active, every argument is an
 # exact int (not bool) of the native domain, and the operation is large enough for the
 # native kernel to be faster. The sizes were measured (docs/native/contract.md): they
@@ -54,7 +54,7 @@ __all__ = [
 # subtractions, negation, absolute value, rescaling, shifts and division by a small
 # integer always stay in Python: crossing into Rust costs more than they do.
 # iv_to_decimal_enclosure (4.2.0) stays in Python too: its Rust kernel in ceexp-core has
-# no twin in contract 13.
+# no twin in contract 14.
 _NATIVE_MIN_BITS = 2048  # products, rational enclosures, integer quotients
 _NATIVE_MIN_BITS_DIV = 1024  # interval quotients
 _NATIVE_MIN_BITS_SQRT = 1024  # square roots

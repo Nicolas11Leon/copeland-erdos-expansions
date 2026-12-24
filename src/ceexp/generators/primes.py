@@ -37,7 +37,7 @@ _DEFAULT_SEGMENT_SIZE = 1 << 16
 # 1,024 and 65,536 odd numbers.
 _FIRST_SEGMENT_SIZE = 1 << 8
 
-# The Rust streams of ceexp-core (contract version 13) yield the primes and the k-almost
+# The Rust streams of ceexp-core (contract version 14) yield the primes and the k-almost
 # primes (2 <= k <= 63) of this module, a batch at a time, when the Rust backend is
 # active and the limit is None or an int up to 2**64 - 1 from 3 for the primes, 6 for
 # the semiprimes and the first term, 2**k, for the other k-almost primes (below these

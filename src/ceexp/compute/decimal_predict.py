@@ -32,7 +32,7 @@ __all__ = [
     "predict_decimal_from_rational_interval",
 ]
 
-# The Rust kernels of ceexp-core (contract version 13) compute the same cylinders and
+# The Rust kernels of ceexp-core (contract version 14) compute the same cylinders and
 # predictions. A call goes to them when the Rust backend is active and every argument is
 # an exact int or Fraction; if a kernel raises, the Python code below runs instead, so
 # exceptions and their messages stay those of Python.

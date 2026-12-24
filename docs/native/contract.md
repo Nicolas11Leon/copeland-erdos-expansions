@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 13
+# Native Kernels Contract (`ceexp-core`), Version 14
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -148,7 +148,7 @@ There is no size threshold. The shortest Engel and continued-fraction cylinders 
 
 ### Rounding Modes
 
-`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. A real known to be an exact rational skips the intervals: since 4.2.0, `NLPReal.digits` rounds it with `divmod` in Python in every mode, as 4.1.0 did for `"truncate"` only, so a decimal boundary such as `1/10` in `"ceil"`, which lies inside every dyadic enclosure, no longer raises `PrecisionLimitError` (#424). The outward rounding of the enclosures is the semantics of every interval kernel. The two texts of `iv_to_decimal_bounds`, and of `iv_to_decimal_rounded` in `"truncate"`, are the endpoints truncated toward zero, digits rather than an enclosure: `[1/8, 1/8]` at two places gives `"0.12"` twice. The `"floor"` text of the lower endpoint and the `"ceil"` text of the upper one enclose the interval, and so do the two truncated texts of an interval with zero inside, which never agree. Since 4.2.0, `iv_to_decimal_enclosure(iv, digits)` returns that floor and that ceiling, the smallest interval of decimals with `digits` places that holds `iv`: `("0.12", "0.13")` for `[1/8, 1/8]` (#425). It stays in Python on every backend; its Rust kernel, `bin_interval::iv_to_decimal_enclosure`, has no twin in contract 13. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
+`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. A real known to be an exact rational skips the intervals: since 4.2.0, `NLPReal.digits` rounds it with `divmod` in Python in every mode, as 4.1.0 did for `"truncate"` only, so a decimal boundary such as `1/10` in `"ceil"`, which lies inside every dyadic enclosure, no longer raises `PrecisionLimitError` (#424). The outward rounding of the enclosures is the semantics of every interval kernel. The two texts of `iv_to_decimal_bounds`, and of `iv_to_decimal_rounded` in `"truncate"`, are the endpoints truncated toward zero, digits rather than an enclosure: `[1/8, 1/8]` at two places gives `"0.12"` twice. The `"floor"` text of the lower endpoint and the `"ceil"` text of the upper one enclose the interval, and so do the two truncated texts of an interval with zero inside, which never agree. Since 4.2.0, `iv_to_decimal_enclosure(iv, digits)` returns that floor and that ceiling, the smallest interval of decimals with `digits` places that holds `iv`: `("0.12", "0.13")` for `[1/8, 1/8]` (#425). It stays in Python on every backend; its Rust kernel, `bin_interval::iv_to_decimal_enclosure`, has no twin in contract 14. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
 
 ### What Stays in Python
 
@@ -1249,6 +1249,50 @@ Version 13 (4.1, #356, B3.1 part 2) adds the codecs of the body of a `.ceexp` v3
 | `varlen_zigzag` | Engel, Pierce, greedy Egyptian | 1.02–1.34× | 1.09–1.67× |
 
 The terms of `varlen_zigzag` bodies are few and mostly past `i64`: both sides spend their time on the bytes of those terms. At 10,000,000 continued-fraction terms, against the Rust backend of version 12 (the codecs in Python, the other kernels native): `to_ceexp` takes 0.91 s instead of 2.48 s, `from_ceexp` 1.98 s instead of 3.93 s, and `CeexpReader.verify_block` 5.9 ms instead of 23.5 ms on a block of 100,000 terms (median).
+
+## Contract Version 14
+
+Version 14 (4.2, #443, C03 of the audit of 4.1.0) adds the evaluation of a straight-line program of balls, on which `NLPReal.digits` evaluates an expression from 4,096 bits on ([ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md), Digits on Balls).
+
+| Native function (positional only) | Python twin | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `ball_program_interval(ops, leaves, prec, bits)` | the intervals of `NLPReal.digits` | `ops` a list of operations `(code, a, b)` in topological order, each on the results of earlier ones; `leaves` a list of rationals `(numerator, denominator)`; `prec >= 0` the working precision of the balls; `bits >= 0` | `((lo, hi, bits), conditioned)`: the least interval at scale `2^bits` that holds the result (#441), and whether every operation is conditioned; `None` when the balls cannot evaluate the program |
+
+The codes of `ceexp_core::ball_program::Op::from_code`: 0 a leaf (`a` its index in `leaves`), 1 to 3 π, e and ln 2, 4 and 5 `-a` and `|a|`, 6 to 9 `a + b`, `a - b`, `a b` and `a / b`, 10 `a^b` for an integer `b`, 11 and 12 the square root and the `b`-th root of `a`, 13 to 18 `exp`, `ln`, `sin`, `cos`, `tan` and `atan` of `a`, 19 `a^b` for a real `b` (`exp(b ln a)`). An unused operand is ignored.
+
+### Dispatch
+
+- **Caller.** `NLPReal.digits(n)`, from 4,096 bits (`_BALL_MIN_BITS`), on an inner node without an interval of its own at that precision, when the native module runs and the last precision of `digits` (`max_digits`) is at least 96 bits past the first. `_ball_program` writes the graph of the node, each node once; an oracle leaf (`zeta`, a custom bound) or a custom operation leaves no program. `interval` never calls the kernel.
+- **Certification.** The balls are evaluated at 64 bits past the first precision `b` of `digits`, and the interval at scale `2^(b + 64)` is widened by its width and one unit before `iv_to_decimal_rounded`. A ball that lost bits (a large magnitude, a cancellation) is evaluated once more with them, if they are fewer than `b`.
+- **Conditioning.** `digits` uses the digits of the balls only when `conditioned` is true: at every operation, the derivative bounded from the balls magnifies the width of an inexact operand by at most a quarter of the factor of extra bits that the intervals of 4.1.0 ask of it (`Program::eval_checked`). Then every interval of 4.1.0 is at most 4 units of its precision wide, and the last precision of `digits` certifies the same digits. Otherwise, and when the balls do not certify, `digits` runs the intervals from the same precision, as in 4.1.0.
+- **A second call.** The interval of the balls stays on the root as a `_BallEnclosure`, whose `bits` of -1 make `interval` replace it; a later `digits` with as many places or fewer reads it.
+
+### Refusals
+
+- `None`: a root or a logarithm of a ball that reaches zero or below, a quotient by a ball that holds zero, a value past `MAX_BITS`. The kernel returns rather than raises, because the balls declining a program is an expected outcome: `digits` then runs the intervals, which raise their own exception and message where 4.1.0 did.
+- `ValueError`: a malformed program (an unknown code, an operand that names no earlier operation, a leaf out of range, a root of degree below 2, no operation). `_ball_program` never writes one.
+
+### Memory and the GIL
+
+The kernel runs with the GIL released. It keeps one ball per value until the last operation that reads it, so a chain keeps a few, and the graph keeps no interval: `digits` on balls leaves one interval on the root, where the intervals of 4.1.0 left one on every node. The elementary functions of the balls take no more memory at their peak than their `BinInterval` twins (#442).
+
+### Tests
+
+- `tests/test_nlpreal_ball_dispatch.py` compares `digits` with the intervals alone on fresh nodes: expressions of every operation in the four modes; the 360 reals of the matrix of the audit near a decimal boundary, in the four modes; reals near non-dyadic boundaries; expressions that are not conditioned; the exceptions and their messages; a chain past the recursion limit; a second call; the caches of `interval`; the expressions without a program; the precisions and `max_digits` that keep the intervals; the `stdlib` backend; and the answers of the kernel to domain errors and malformed programs.
+- `rust/ceexp_core/src/ball_program.rs` tests every operation against its `BinInterval` twin, the conditioning of each operation, shared and dropped values, errors, and a program of 20,000 operations; `ball.rs` tests `Ball::abs`, `nth_root`, `pow_int` and `tan`; a property of `tests/properties.rs` checks that random programs of balls hold their twins at 192 more bits.
+
+### Speed
+
+`benchmarks/bench_nlpreal_digits.py` on the i5-10300H, in fresh processes, against 4.1.0 and 4.0.0 built from their tags (best of 5 rounds at 10,000 and 30,000 places, of 2 and 1 at 100,000, with an A/A control):
+
+| `NLPReal.digits(n)` | 10,000 places | 30,000 places | 100,000 places |
+| :--- | ---: | ---: | ---: |
+| `exp(sin(1/3)) atan(7/5)` | 13.2× | 15.9× | 20.3× (618 s → 30.5 s) |
+| `(sqrt(2) sqrt(3) - 1/3)^3 / 5^(1/5)` | 1.71× | 1.75× | 1.82× |
+| `sqrt(2) + 3^(1/3) / 7` | 1.67× | 1.73× | 1.79× |
+| `pi e - ln2` | 1.08× | 1.07× | 1.10× |
+
+A ball takes one root or product where an interval takes two, and an elementary function of a ball sums its series on one point by rectangular splitting (#442); the decimal output and the constants π, e and ln 2 cost both paths the same. The Python heap of `digits` is about half on balls.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 

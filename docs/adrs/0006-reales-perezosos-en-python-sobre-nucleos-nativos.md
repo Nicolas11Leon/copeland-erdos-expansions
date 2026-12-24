@@ -50,6 +50,16 @@ Up to 4.1.0 each inner node of the graph was a closure that called `interval` on
 
 An operation keeps its operands in slots instead of a closure, and a node is built without `NLPReal.__init__`, so a graph takes less memory and less time to build. A chain of products still costs the square of its depth, as in 4.1.0, since each product asks for its operands at 16 bits before their full precision.
 
+## Digits on Balls (4.2.0, #443)
+
+Since 4.2.0, `NLPReal.digits` evaluates an expression once in `ceexp-core` from 4,096 bits on (about 1,220 places), as a straight-line program of balls (contract 14): the operations of the graph in topological order, each node once, each value a `Ball` with one midpoint instead of the two endpoints of a `BinInterval`, dropped after the last operation that reads it. `interval`, and everything built on it, keeps the intervals of this ADR: certificates, `interval_sha256` and expansions need their canonical endpoints, which balls do not give (the audit of 4.1.0 found 144 different but valid enclosures in 360 cases near a boundary).
+
+The digits are a function of the real alone, so `digits` may take them from any enclosure that certifies them. It takes them from the balls only when two things hold, so that it returns, or raises, exactly what 4.1.0 did:
+- **A margin.** The interval of the balls, at 64 bits past the first precision of `digits`, is widened by its own width and one unit before the rounding: a decimal boundary is farther from the real than the width of the balls.
+- **Conditioning.** The intervals of 4.1.0 ask each operand for a fixed number of bits more than they need. The program says whether, at every operation, the derivative bounded from the balls magnifies the width of an inexact operand by at most a quarter of that. Then every interval of 4.1.0 is at most 4 units of its precision wide, and the last precision of `digits`, at least 96 bits past the first, resolves the real 2^32 times finer than the balls: it certifies the same digits.
+
+Where an operation is not conditioned (a root or a logarithm of an inexact tiny value, a quotient by one, a large exponential of an inexact value), the intervals of 4.1.0 lose bits that the balls keep, and 4.1.0 raised `PrecisionLimitError` for reals whose digits the balls certify: the first version of this change returned those digits, in 477 of the 1,440 calls of its tests near decimal boundaries. `digits` takes the intervals there instead. When the balls do not certify or cannot evaluate (a boundary within their reach, a domain error, an oracle leaf, no native module), it runs the intervals from the same precision, which decide and raise as before. The interval of the balls stays on the root, marked so that `interval` replaces it, for a later call with as many places or fewer.
+
 ## Alternatives Considered
 
 - **Port the graph (design 1) now.** Rejected for 3.0. It would move operator overloading, caching, the precision loop, the error messages and the transcendental nodes (not ported before #256) across the boundary, to save at most 4 % from 3,000 digits on.

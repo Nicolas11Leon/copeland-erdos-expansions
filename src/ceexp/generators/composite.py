@@ -268,7 +268,7 @@ def _tau_tree_records(
                 heapq.heappush(heap, (cand, exps[:-1] + (last + 1,), prefix))
 
 
-# The Rust record streams of ceexp-core (contract version 13) walk the heap of
+# The Rust record streams of ceexp-core (contract version 14) walk the heap of
 # _tau_tree_records for the scores tau and tau_r (iter_hcns, iter_coprime_hcns,
 # iter_tau_r_records for r >= 3) when the Rust backend is active, one record per call, with
 # the same canonical tree, the same scores from the parents and the same records. They take limits of any size, and

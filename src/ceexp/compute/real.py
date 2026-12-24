@@ -15,6 +15,7 @@ import re
 import threading
 from typing import Any
 
+from ceexp import _backend
 from ceexp.certificate import certify_rational_interval
 from ceexp.constant import int_from_digits
 from ceexp.compute.constants import (
@@ -358,6 +359,184 @@ def _op_real(op: _Operation) -> NLPReal:
     return node
 
 
+# --- NLPReal.digits on balls (#443) ---
+#
+# From _BALL_MIN_BITS bits on, NLPReal.digits evaluates the DAG of an expression once as a
+# straight-line program of balls in the native module (contract 14), at _BALL_GUARD bits over
+# those of the digits, and certifies the digits from the interval of the result widened by its
+# own width and one unit. A decimal boundary is then farther from the real than the width of the
+# balls. The native module also says whether every operation is conditioned: whether the
+# intervals of 4.1.0 lose at most 8 of the bits that they ask of its operands (no root or
+# logarithm of a tiny value, no quotient by one, no large exponential), so that their interval of
+# the root is a few units wide at every precision. Then they certify the same digits by their last
+# precision, whose units are 2^32 times finer: digits() returns what it returned. When the balls
+# do not certify or are not conditioned (a boundary within reach, a domain error, a value that
+# the intervals resolve worse, no native module), digits() runs the intervals as in 4.1.0, which
+# decide and raise as before. interval(), and every result built on it, never sees the balls.
+_BALL_MIN_BITS = 4096
+_BALL_GUARD = 64
+
+# Codes of ball_program::Op::from_code.
+_BALL_CONSTANTS = ((pi_interval, 1), (e_interval, 2), (ln2_interval, 3))
+_BALL_UNARY: dict[Callable[..., BinInterval], int] = {
+    iv_sqrt: 11,
+    exp_interval: 13,
+    ln_interval: 14,
+    sin_interval: 15,
+    cos_interval: 16,
+    tan_interval: 17,
+    atan_interval: 18,
+}
+_I64 = 1 << 63
+
+_BallProgram = tuple[list[tuple[int, int, int]], list[tuple[int, int]]]
+_NO_PROGRAM: _BallProgram = ([], [])
+
+
+class _BallEnclosure(BinInterval):
+    """The interval of balls from which ``digits`` certified its digits (#443), kept in
+    ``_cache_iv`` for a later call: its ``bits`` are -1, so ``interval`` and ``_evaluate`` take it
+    for no interval and replace it with theirs, and only ``digits`` reads ``lo``, ``hi`` and
+    ``scale``. It never leaves the cache."""
+
+    __slots__ = ("scale",)
+    scale: int
+
+    def __init__(self, lo: int, hi: int, scale: int) -> None:
+        object.__setattr__(self, "lo", lo)
+        object.__setattr__(self, "hi", hi)
+        object.__setattr__(self, "bits", -1)
+        object.__setattr__(self, "scale", scale)
+
+
+def _ball_program(root: NLPReal) -> _BallProgram | None:
+    """The straight-line program of balls of the DAG of ``root``: its operations in topological
+    order, each node once, and its rational leaves; None when a leaf is an oracle other than
+    pi, e and ln2, or an operation has no ball (a custom combination). Iterative, as ``_evaluate``:
+    any depth."""
+    index: dict[int, int] = {}
+    ops: list[tuple[int, int, int]] = []
+    leaves: list[tuple[int, int]] = []
+    stack = [root]
+    while stack:
+        node = stack[-1]
+        op = node._op
+        key = id(node) if op is None else id(op)
+        if key in index:
+            stack.pop()
+            continue
+        if op is None:
+            q = node._exact_rational
+            if q is not None:
+                entry = (0, len(leaves), 0)
+                leaves.append((q.numerator, q.denominator))
+            else:
+                bound = node._bound
+                code = next((c for fn, c in _BALL_CONSTANTS if bound is fn), None)
+                if code is None:
+                    return None
+                entry = (code, 0, 0)
+        else:
+            y: NLPReal | None = None
+            param = 0
+            if isinstance(op, _Sum):
+                x, y = op.x, op.y
+                if op.combine is iv_add:
+                    code = 6
+                elif op.combine is iv_sub:
+                    code = 7
+                else:
+                    return None
+            elif isinstance(op, (_Mul, _Div, _PowReal)):
+                x, y = op.x, op.y
+                code = 8 if isinstance(op, _Mul) else 9 if isinstance(op, _Div) else 19
+            elif isinstance(op, _Unary):
+                x = op.x
+                found = _BALL_UNARY.get(op.fn)
+                if found is None:
+                    return None
+                code = found
+            elif isinstance(op, (_Neg, _Abs)):
+                x = op.x
+                code = 4 if isinstance(op, _Neg) else 5
+            elif isinstance(op, _PowInt):
+                x, param, code = op.x, op.exponent, 10
+                if not -_I64 <= param < _I64:
+                    return None
+            elif isinstance(op, _NthRoot):
+                x, param, code = op.x, op.n, 12
+                if not 2 <= param < _I64:
+                    return None
+            else:
+                return None
+            kx = id(x) if x._op is None else id(x._op)
+            pending = kx not in index
+            if pending:
+                stack.append(x)
+            ky = 0
+            if y is not None:
+                ky = id(y) if y._op is None else id(y._op)
+                if ky not in index:
+                    stack.append(y)
+                    pending = True
+            if pending:
+                continue
+            entry = (code, index[kx], index[ky] if y is not None else param)
+        index[key] = len(ops)
+        ops.append(entry)
+        stack.pop()
+    return ops, leaves
+
+
+def _ball_digits(
+    node: NLPReal, program: _BallProgram, bits: int, d: int, rounding: RoundingMode
+) -> str | None:
+    """The ``d`` places of ``node`` under ``rounding`` from its balls at ``bits + _BALL_GUARD``
+    bits, or None when they do not certify them. The interval of the balls is widened by its
+    width and one unit before the rounding (see the note on ``_BALL_MIN_BITS``). A ball that lost
+    bits (a large magnitude, a cancellation) is evaluated once more with them."""
+    scale = bits + _BALL_GUARD
+    cached = node._cache_iv
+    if type(cached) is _BallEnclosure and cached.scale >= scale:
+        shift = cached.scale - scale
+        lo, hi = cached.lo >> shift, -((-cached.hi) >> shift)
+        return _certify_ball(node, lo, hi, scale, d, rounding, keep=False)
+    ops, leaves = program
+    prec = scale
+    for _ in range(2):
+        out = _backend.call_native("ball_program_interval", ops, leaves, prec, scale)
+        if out is None:
+            return None
+        (lo, hi, _), conditioned = out
+        if not conditioned:
+            return None
+        text = _certify_ball(node, lo, hi, scale, d, rounding, keep=True)
+        if text is not None:
+            return text
+        # Tight (2^-(bits + 32) or less): a boundary is within reach, and the intervals decide.
+        # Wider: the balls lost bits, which a second evaluation takes, unless they are more
+        # than those of the digits.
+        lost = (hi - lo).bit_length() - _BALL_GUARD // 2
+        if lost <= 0 or lost > bits:
+            return None
+        prec += lost + _BALL_GUARD // 2
+    return None
+
+
+def _certify_ball(
+    node: NLPReal, lo: int, hi: int, scale: int, d: int, rounding: RoundingMode, *, keep: bool
+) -> str | None:
+    """The digits of ``[lo, hi]`` at ``scale``, widened by its width and one unit, if certified;
+    with ``keep``, the interval is cached on ``node`` for a later call."""
+    margin = hi - lo + 1
+    lo_s, _hi_s, ok = iv_to_decimal_rounded(BinInterval(lo - margin, hi + margin, scale), d, rounding)
+    if not ok:
+        return None
+    if keep and (node._cache_iv is None or type(node._cache_iv) is _BallEnclosure):
+        node._cache_iv = _BallEnclosure(lo, hi, scale)
+    return lo_s
+
+
 class PrecisionLimitError(RuntimeError):
     """Raised when adaptive refinement exceeds ``max_digits`` without certifying."""
 
@@ -542,8 +721,16 @@ class NLPReal:
         guard = 32
         max_bits = ((cap * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
         base_bits = ((d * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 16
+        program = self._ball_plan(base_bits + guard, max_bits)
         while True:
             bits = base_bits + guard
+            if program is not None:
+                # Once, at the first precision (#443): if the balls do not certify, the
+                # intervals run from it as in 4.1.0.
+                text = _ball_digits(self, program, bits, d, rnd)
+                program = None
+                if text is not None:
+                    return text
             iv = self.interval(bits)
             lo_s, _hi_s, ok = iv_to_decimal_rounded(iv, d, rounding=rnd)
             if ok:
@@ -554,6 +741,22 @@ class NLPReal:
                     f"within max_digits={cap} (last bounds: [{lo_s}, {_hi_s}])"
                 )
             guard *= 2
+
+    def _ball_plan(self, bits: int, max_bits: int) -> _BallProgram | None:
+        """The program of balls of ``digits`` at ``bits`` bits (#443), or None to run the
+        intervals: from ``_BALL_MIN_BITS`` bits on, for an inner node with no interval of its
+        own at ``bits``, when the native module runs and the last precision of the intervals is
+        at least 2^32 times finer than the balls."""
+        if bits < _BALL_MIN_BITS or self._op is None or max_bits < bits + _BALL_GUARD + 32:
+            return None
+        cached = self._cache_iv
+        if cached is not None and cached.bits >= bits:
+            return None
+        if _backend.native() is None:
+            return None
+        if type(cached) is _BallEnclosure and cached.scale >= bits + _BALL_GUARD:
+            return _NO_PROGRAM  # _ball_digits reads the interval of the balls
+        return _ball_program(self)
 
     def _certify_map(
         self, map_name: str, count: int, *, max_digits: int = 5_000
