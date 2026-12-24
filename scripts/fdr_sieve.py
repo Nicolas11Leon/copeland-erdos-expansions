@@ -22,7 +22,7 @@ import hashlib
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, fields
 from fractions import Fraction
 
 SIEVE_SCHEMA_VERSION = 2
@@ -58,6 +58,13 @@ class SieveVerdict:
     proof_ref: str | None = None
 
 
+# The field names of a verdict, in their order. The payload and the verifier read the fields of a
+# verdict by name (#447): dataclasses.asdict builds a tuple of the fields of every verdict and
+# walks them to copy containers that a verdict does not hold, and vars() would attach a
+# materialized __dict__ to every verdict, which the caller keeps.
+_VERDICT_FIELDS = tuple(f.name for f in fields(SieveVerdict))
+
+
 def two_sided_z_pvalue(z_score: float) -> float:
     """Two-sided normal p-value evaluated via ``math.erfc`` (floating-point approximation).
 
@@ -85,20 +92,35 @@ def _parse_fraction_str(raw: str) -> Fraction:
 
 
 def _to_exact_prob(value: float | Fraction, name: str, *, allow_zero: bool = True) -> Fraction:
-    if isinstance(value, bool):
-        raise ValueError(f"{name} must not be a bool, got {value!r}")
-    if isinstance(value, Fraction):
-        frac = value
-    elif isinstance(value, int):
-        frac = Fraction(value, 1)
-    elif isinstance(value, float):
+    # The exact types float and Fraction first, without the isinstance checks against the numbers
+    # ABCs that comparisons of fractions make (#447). A float is compared with 0.0 and 1.0, which
+    # is exact (Fraction(value), which spares a gcd, raised the peak RSS of 40,000 records); a
+    # Fraction has a positive denominator, so 0 <= n/d <= 1 is 0 <= n <= d. Values and errors are
+    # those of the general path, which subclasses take.
+    if type(value) is float:
         if not math.isfinite(value):
             raise ValueError(f"{name} must be finite, got {value!r}")
+        inside = (value >= 0.0 if allow_zero else value > 0.0) and value <= 1.0
         frac = Fraction(*value.as_integer_ratio())
+    elif type(value) is Fraction:
+        num = value.numerator
+        inside = (num >= 0 if allow_zero else num > 0) and num <= value.denominator
+        frac = value
     else:
-        raise ValueError(f"{name} must be a real number or Fraction, got {value!r}")
-    low_ok = (frac >= 0) if allow_zero else (frac > 0)
-    if not (low_ok and frac <= 1):
+        if isinstance(value, bool):
+            raise ValueError(f"{name} must not be a bool, got {value!r}")
+        if isinstance(value, Fraction):
+            frac = value
+        elif isinstance(value, int):
+            frac = Fraction(value, 1)
+        elif isinstance(value, float):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite, got {value!r}")
+            frac = Fraction(*value.as_integer_ratio())
+        else:
+            raise ValueError(f"{name} must be a real number or Fraction, got {value!r}")
+        inside = ((frac >= 0) if allow_zero else (frac > 0)) and frac <= 1
+    if not inside:
         bound = "[0, 1]" if allow_zero else "(0, 1]"
         raise ValueError(f"{name} out of {bound}: {value!r}")
     return frac
@@ -109,17 +131,25 @@ def _benjamini_hochberg_exact(p_values: Sequence[Fraction]) -> list[Fraction]:
     m = len(p_values)
     if m == 0:
         return []
-    indexed = sorted(enumerate(p_values), key=lambda kv: kv[1])
-    q_sorted: list[Fraction] = [Fraction(0)] * m
-    running_min = Fraction(1, 1)
-    for rank in range(m, 0, -1):
-        _, p = indexed[rank - 1]
-        q = min(running_min, p * Fraction(m, rank))
-        running_min = q
-        q_sorted[rank - 1] = q
+    # The indices in the order of their p-values, ties in index order, by a stable sort on
+    # (float(p), p): rounding to float is monotone, so the floats order every pair they tell apart
+    # and the exact values decide only between equal floats, which spares most comparisons of
+    # fractions (#447).
+    approx = [float(p) for p in p_values]
+    order = sorted(range(m), key=lambda i: (approx[i], p_values[i]))
     out: list[Fraction] = [Fraction(0)] * m
-    for pos, (orig_idx, _) in enumerate(indexed):
-        out[orig_idx] = q_sorted[pos]
+    running_min = Fraction(1, 1)
+    run_num, run_den = 1, 1
+    for rank in range(m, 0, -1):
+        idx = order[rank - 1]
+        p = p_values[idx]
+        # q = min(running_min, p * m / rank), compared on integers (both denominators are
+        # positive); the Fraction, one gcd, is built only for a new minimum (#447).
+        num, den = p.numerator * m, p.denominator * rank
+        if num * run_den < run_num * den:
+            running_min = Fraction(num, den)
+            run_num, run_den = running_min.numerator, running_min.denominator
+        out[idx] = running_min
     return out
 
 
@@ -240,7 +270,7 @@ def run_two_phase_sieve(
         "holdout_alpha_exact": _format_fraction(alpha_holdout),
         "empirical_family_size": len(empirical_pvals),
         "phase1_survivors": phase1_survivors,
-        "verdicts": [asdict(v) for v in verdicts],
+        "verdicts": [{name: getattr(v, name) for name in _VERDICT_FIELDS} for v in verdicts],
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     digest = hashlib.sha256(b"ceexp:fdr_sieve:v2:" + canonical).hexdigest()
@@ -377,8 +407,8 @@ def verify_serialized_verdicts(
         return False
 
     for expected, actual in zip(verdicts_data, recomputed, strict=True):
-        act_dict = asdict(actual)
-        for key, act_val in act_dict.items():
+        for key in _VERDICT_FIELDS:
+            act_val = getattr(actual, key)
             exp_val = expected[key]
             if type(act_val) is not type(exp_val) or act_val != exp_val:
                 return False
