@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+### Integer engine
+- **The vector of `parse_chunks` in registers (follow-up of #451):** `radix::parse_chunks`, the base case of `Int::from_decimal_digits` (numbers of up to 9,728 digits, and the leaves of at most 3,648 digits of the work by halves above), reads the table of the kernels once per call instead of once per chunk, and asserts before each push that the capacity holds the new limb, which it always does. The push then has no path that grows the vector, the one use that took the vector's address, and the compiler keeps the pointer and the length in registers across the indirect calls of `mul_1_in`, where since 4.1.0 (#408) it reloaded both from the stack after each call. On x86_64 the loop takes 21 instructions per chunk instead of 29.
+  - `from_dec` at 1,000 digits in `examples/telemetry.rs` (A5.2, 11 rounds): on x86_64, 0.956 of the time of qa and 0.969 of that of 4.0.0, about 878 ns against 918 and 906 (A/A 1.000); on aarch64 (Neoverse-V3), 0.974 of qa and 0.984 of 4.0.0 (A/A 1.000). At 10^4 and 10^5 digits it takes 0.993 to 0.996 of qa on both, and no other point of the telemetry moves on aarch64 (0.989 to 1.001 of qa). Every fingerprint is unchanged.
+  - `conv` on x86_64 reads 1.02 to 1.08 of qa up to 10^5 digits, and 0.985 to 0.997 of 4.0.0: the message of the assertion moves `.text` 32 bytes, and the loop of `conv` goes back to its placement in 4.0.0. With the executable segment on a page boundary in both builds it reads 0.989 to 1.000 of qa (`benchmarks/results/parse_chunks_x86_64_aarch64.md`, with the shapes tried and left out).
+  - Tests: `the_largest_numbers_fill_the_capacity` parses the nines of every length up to 1,300 digits, which fill the capacity to its last limb at 634 lengths from 20 to 1,291 digits.
+
 ## 4.2.0 (unreleased)
 
 ### Shielded contracts (E1: #417)
