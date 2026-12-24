@@ -32,11 +32,6 @@ on:
         required: true
         default: "20261224"
         type: string
-  # TEMPORARY, for the evidence of #451 inside its pull request: runs when this file is pushed
-  # to that branch. Removed before the pull request merges, which leaves workflow_dispatch.
-  push:
-    branches: [perf/v4-2-release-run]
-    paths: [.github/workflows/release-aarch64.yml]
 
 permissions:
   contents: read
@@ -51,9 +46,9 @@ jobs:
         shell: bash
     env:
       # The inputs reach the scripts only through the environment, and are checked first.
-      BASES: ${{ inputs.bases || 'v4.1.0 v4.0.0' }}
-      ROUNDS: ${{ inputs.rounds || '11' }}
-      SEED: ${{ inputs.seed || '20261224' }}
+      BASES: ${{ inputs.bases }}
+      ROUNDS: ${{ inputs.rounds }}
+      SEED: ${{ inputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
