@@ -551,20 +551,29 @@ fn parse_chunks(digits: &[u8]) -> Option<Vec<u64>> {
         h => h,
     };
     let top = small_decimal(digits.get(..head)?)?;
-    // A limb holds more than 19 digits, so this is enough.
+    // The kernels in use, read once: `crate::asm::mul_1_in` would read the dispatch state
+    // again for every chunk.
+    let kernels = crate::asm::kernels();
+    // A limb holds more than 19 digits, so this is enough: after the head and `k` chunks the
+    // number is below `10^(19 (k + 1)) < 2^(64 (k + 1))`, in at most `k + 1` limbs.
     let mut limbs = Vec::with_capacity(digits.len() / DECIMAL_CHUNK + 1);
     limbs.push(top);
     let mut values = [0u64; CHUNK_BLOCK];
     for block in digits[head..].chunks(DECIMAL_CHUNK * CHUNK_BLOCK) {
         let values = &mut values[..block.len() / DECIMAL_CHUNK];
-        if !crate::asm::decimal_chunks(values, block) {
+        if !kernels.decimal_chunks(values, block) {
             return None;
         }
         for &value in values.iter() {
-            let mut top = crate::asm::mul_1_in(&mut limbs, TEN_19);
+            let mut top = kernels.mul_1_in(&mut limbs, TEN_19);
             // `top < 10^19`, so adding the carry of the sum cannot overflow it.
             top += u64::from(add_1(&mut limbs, value));
             if top != 0 {
+                // True by the capacity. Checked here, it leaves the push no path that grows
+                // the vector, the one use that took its address: the compiler then keeps the
+                // pointer and the length in registers across the calls of the kernels,
+                // instead of reloading them from the stack after each call (#451).
+                assert!(limbs.len() < limbs.capacity(), "a limb beyond the capacity");
                 limbs.push(top);
             }
         }
@@ -882,6 +891,22 @@ mod tests {
                 .map(|_| char::from(b'0' + (rng.next() % 10) as u8))
                 .collect();
             check(&text, &format!("{len} digits"));
+        }
+    }
+
+    #[test]
+    fn the_largest_numbers_fill_the_capacity() {
+        // The nines of a length write the largest number of that length. At 634 lengths from
+        // 20 to 1,291 digits it needs every limb of the capacity of `parse_chunks`, where the
+        // assertion before each push has no limb to spare.
+        let longest = if cfg!(miri) { 60 } else { 1_300 };
+        for len in 1..=longest {
+            let text = "9".repeat(len);
+            assert_eq!(
+                super::parse_chunks(text.as_bytes()),
+                Some(schoolbook_value(&text)),
+                "{len} nines"
+            );
         }
     }
 
