@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+### Continuous integration
+- **Scans of the dependencies and of the Python code, informational:** two workflows run beside `ci.yml`, on every push to `qa` and `main` and every pull request into them. None of their jobs is a required check of either branch; a finding fails its own job only.
+  - `.github/workflows/dependency-audit.yml` runs cargo-deny 0.22.3, its release binary checked against its SHA-256, on every Cargo lockfile that git tracks (`rust/`, `rust/fuzz/`, `benchmarks/engine_bench/`, `benchmarks/rust_bigint/`), with the policy of `deny.toml` at the root of the repository. `cargo-deny (advisories)` checks the RustSec database: vulnerabilities and notices, unsound crates anywhere in the graph, unmaintained crates that a workspace crate uses directly, and yanked versions. `cargo-deny (licenses bans sources)` checks the licences against AGENTS.md §2.1 and ADR-0015, MIT and Apache-2.0 with six exceptions for named crates, each with its reason in `deny.toml`; the bans, which keep third-party big-integer crates in the benchmarks (ADR-0011) and libFuzzer in the fuzz targets, and refuse version wildcards; and the sources, crates.io only. The advisories change with the database and the rest only with a lockfile or `deny.toml`, so they run in two jobs, and either can be made required without the other.
+  - The same workflow runs pip-audit 2.10.1 against the OSV database on the requirements of `pyproject.toml`: the optional dependencies of every extra (`gmpy2`, `mpmath`, `hypothesis`, `numpy`, `scipy`) and the build requirement `setuptools`, but not `ceexp-core`, which is built from `rust/`. `pip-audit (Python 3.11)` and `pip-audit (Python 3.14)` audit the releases that pip installs today on the oldest and the newest supported Python, with their dependencies (pip-audit puts the newest `setuptools` in its own environment first, so these two leave it out). `pip-audit (lowest admitted versions)` audits, for each requirement, the lowest release on PyPI that its range admits.
+  - `.github/workflows/codeql.yml` runs CodeQL (action 4.39.7) with the `security-extended` queries on the Python code of the repository; its alerts go to the Security tab.
+  - Their first run found two problems in the code that this pull request does not change: `rust_bigint_bench` (`benchmarks/rust_bigint/Cargo.toml`) had neither a licence nor `publish = false`, so cargo-deny checked it as a publishable crate without a licence; and the lower bounds `setuptools>=77` and `mpmath>=1.2` admitted releases with known vulnerabilities (CVE-2025-47273, CVE-2026-59890 and GHSA-xmj3-9gf7-h52w in setuptools 77.0.1, fixed in 78.1.1, 83.0.0 and 84.1.0; CVE-2021-29063 in mpmath 1.2.1, fixed in 1.3.0). A separate pull request fixes both.
+
 ## 4.2.0 (unreleased)
 
 ### Shielded contracts (E1: #417)
