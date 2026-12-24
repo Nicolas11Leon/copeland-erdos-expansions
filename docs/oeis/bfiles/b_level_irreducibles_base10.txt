@@ -1,0 +1,12 @@
+# level_irreducibles_base10: a(k) = |D_k^(10)|
+# Exact terms from scripts/oeis_sequences.py (ceexp, #449).
+1 5
+2 36
+3 268
+4 2105
+5 17411
+6 149348
+7 1325321
+8 11974762
+9 109182494
+10 1004786670

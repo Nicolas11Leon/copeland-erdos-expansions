@@ -36,17 +36,26 @@ from ceexp.generators.primes import (
     iter_semiprimes,
 )
 from ceexp.generators.rings import (
+    PrimePurityCertificate,
+    certify_prime_purity_thresholds,
     decimal_cross_level_uncovered,
     decimal_level_irreducibles,
+    decimal_super_unit_irreducibles,
+    hereditary_irreducible_tree,
     iter_z_inv_b_primes,
     iter_z_inv_b_semiprimes,
+    super_unit_wall,
 )
 
 __all__ = [
     "MultiplicativeRecord",
+    "PrimePurityCertificate",
+    "certify_prime_purity_thresholds",
     "decimal_cross_level_uncovered",
     "decimal_level_irreducibles",
+    "decimal_super_unit_irreducibles",
     "divisor_count_from_exponents",
+    "hereditary_irreducible_tree",
     "iter_cf_e",
     "iter_cf_phi",
     "iter_cf_quadratic",
@@ -70,6 +79,7 @@ __all__ = [
     "iter_tau_r_records",
     "iter_z_inv_b_primes",
     "iter_z_inv_b_semiprimes",
+    "super_unit_wall",
     "take",
     "tau_r_from_exponents",
 ]

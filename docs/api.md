@@ -212,6 +212,10 @@ Unified exact point and interval-certified engine for generalized Oppenheim maps
   **Guarantee:** Certified.  
   Verifies an OEIS b-file against `certified_interval`, requiring exactly 2 integer columns per data line and consecutive indices starting at `expected_offset` (defaults to `0` for `continued_fraction` / `functools.partial(continued_fraction, ...)`, `1` otherwise; custom `@functools.wraps` decorators should pass `expected_offset` explicitly), returning `status` in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}` (`ok=True` only when all terms are certified). Handles arbitrary-size integers (>4300 digits).  
   Example: `res = verify_bfile(Path("b_engel.txt"), ceexp.engel, "23571113")`
+- `verify_integer_bfile(path: Path, term: Callable[[int], int] | Sequence[int], offset: int = 1) -> BFileVerification` (4.2.0, #449)  
+  **Guarantee:** Exact.  
+  Verifies an OEIS b-file of an integer sequence against exact reference terms: `term` is a callable of the index `n` (called once per row, in order) or the terms from `offset` on. The indices must be consecutive from `offset`; `status` is in `{"OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", "EMPTY"}`, `"PARTIAL"` when a sequence of reference terms is shorter than the b-file.  
+  Example: `res = verify_integer_bfile(Path("b_mmax2.txt"), [9, 21, 49], offset=3)`
 - `parse_bfile(path: Path) -> list[tuple[int, int]]`  
   **Guarantee:** Exact.  
   Example: `rows = parse_bfile(Path("b_engel.txt"))`
@@ -283,6 +287,17 @@ Exact rational arithmetic in $\mathbb{Q}((t))$ ($t = 1/b$) implementing the cons
 - `legendre(a: int, p: int) -> int` — **Guarantee:** Exact *(primality deterministic below $2^{64}$, BPSW probable prime above $2^{64}$)*. Example: `ceexp.legendre(10, 7)`
 - `ten_is_square_mod(p: int) -> bool` — **Guarantee:** Exact *(for primes $p \neq 2, 5$, checks mod-40 criterion)*. Example: `ceexp.ten_is_square_mod(13)`
 - `rounding_identity_holds(p: int, d: int) -> bool` — **Guarantee:** Exact. Example: `ceexp.rounding_identity_holds(7, 6)`
+
+## Base-$b$ Irreducibles and Hereditary Trees (`ceexp.generators.rings`)
+
+The irreducibles of the localized ring $\mathbb{Z}[1/b]$ and of the finite-precision base-$b$ levels of Papers 16, 18 and 22 to 24. Below 1, a level-$k$ numerator $m < b^k$ is irreducible, in $D_k^{(b)}$, when $m b^k$ has no divisor strictly between $m$ and $b^k$; above 1, a numerator $m > b^k$ that $b$ does not divide is a super-unit irreducible, in $M_k^{(b)}$, when $m b^k$ has no divisor strictly between $b^k$ and $m$. The quotients $m / b^k$ of both, with $b \nmid m$, form the graded irreducibles $\mathcal{N}_k^{(b)}$ of degree $k$ (Paper 23). Every function gives the same integers on every backend.
+
+- `iter_z_inv_b_primes(base: int = 10, *, limit: int | None = None) -> Iterator[int]` and `iter_z_inv_b_semiprimes(...)` — **Guarantee:** Exact. The primes and semiprimes coprime to `base`. Example: `list(iter_z_inv_b_primes(10, limit=20))  # [3, 7, 11, 13, 17, 19]`
+- `decimal_level_irreducibles(k: int, *, base: int = 10) -> list[int]` and `decimal_cross_level_uncovered(k: int, *, base: int = 10) -> list[int]` — **Guarantee:** Exact. $D_k^{(b)}$, and the numerators of level $k$ that no product of two lower levels reaches. Example: `decimal_level_irreducibles(1)  # [5, 6, 7, 8, 9]`
+- `decimal_super_unit_irreducibles(k: int, *, base: int = 10, limit: int | None = None, coprime: bool = False) -> list[int]` (4.2.0, #446) — **Guarantee:** Exact. $M_k^{(b)}$ between $b^k$ and `limit`, which defaults to the wall $\lfloor W_k(b)\, b^k \rfloor$: above it only the primes remain (Paper 23, Theorem 2.1). `coprime=True` keeps the numerators coprime to `base`, $M_k^{(b),\times}$. Pure Python: a sieve of smallest prime factors up to `limit`, and, for each composite, the divisors of $b^k$ next to its own. Example: `decimal_super_unit_irreducibles(1)  # [11, 12, 13, 14, 15, 16, 17, 19, 23, 25]`
+- `super_unit_wall(k: int, *, base: int = 10) -> Fraction` (4.2.0, #446) — **Guarantee:** Exact. $W_k(b)$, the largest ratio of consecutive divisors of $b^k$, from its closed form $\max_i p_i / (p_1^{E_1} \cdots p_{i-1}^{E_{i-1}})$ over $b^k = \prod_i p_i^{E_i}$. Example: `super_unit_wall(1)  # Fraction(5, 2)`
+- `certify_prime_purity_thresholds(base: int) -> PrimePurityCertificate` (4.2.0, #446) — **Guarantee:** Exact *(certified over every prime: a finite prefix and one $p_1$-scaling window, Paper 23, Proposition 4.3)*. $\theta^*(b) = \min p / \operatorname{next}(p)$ and $\Theta^*(b) = \max p / \operatorname{prev}(p)$ over the primes $p \nmid b$, with $\operatorname{next}$ and $\operatorname{prev}$ the $b$-smooth integers around $p$, for a base with two or more distinct prime factors (a prime power raises `ValueError`). The frozen dataclass `PrimePurityCertificate` holds both thresholds, their witnesses `(p, neighbour)` and their windows; `verify()` checks the witnesses, the prefix and the window of each side from scratch. Example: `certify_prime_purity_thresholds(10)  # theta* = 11/16, Theta* = 3/2, both with window 16`
+- `hereditary_irreducible_tree(k: int, *, base: int = 10, nonzero: bool = False, root: int | None = None) -> list[int]` (4.2.0, #446) — **Guarantee:** Exact. $T_k^{(b)}$ (Paper 24): the numerators whose every prefix of $j$ digits lies in $D_j^{(b)}$. `nonzero=True` drops the nodes with a digit 0, and `root` keeps the subtree below one node. Built one level at a time with a test per child: a sieve of smallest prime factors below $2^{22}$, Pollard's rho above. Example: `len(hereditary_irreducible_tree(6, nonzero=True))  # 37155`
 
 ## Experimental Modular Residues & Vectorial Lattices (`ceexp.experimental.modular_residues`)
 
