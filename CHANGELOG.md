@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+### Dependencies
+- **Lower bounds without known vulnerabilities (#489):** the dependency audit of #489 found that the lowest releases that two requirements of `pyproject.toml` admitted have known vulnerabilities.
+  - The build requirement `setuptools>=77` admitted 77.0.1, which has CVE-2025-47273 (a path traversal in `PackageIndex.download`, fixed in 78.1.1), CVE-2026-59890 (exclusions of `MANIFEST.in` bypassed through Unicode normalization on macOS file systems, fixed in 83.0.0) and GHSA-xmj3-9gf7-h52w (a Windows path escape through `namespace_packages.txt` when legacy wheels are installed, fixed in 84.1.0). It is now `setuptools>=84.1`; the licence metadata of PEP 639, which required 77, is unchanged.
+  - The extra `benchmark` admitted `mpmath` 1.2.1, which has CVE-2021-29063 (a denial of service by regular expression in `mpmathify`, fixed in 1.3.0). It is now `mpmath>=1.3`.
+  - pip installs the newest releases either way (setuptools 84.2.1 and mpmath 1.4.1 today); the bounds stop an environment that already holds an older release from keeping it.
+- **`rust_bigint_bench` cannot be published (#489):** `benchmarks/rust_bigint/Cargo.toml` gains `publish = false`, as `engine_bench` and the fuzz targets have. Without it, cargo-deny checked the crate as one that could be published, and failed it for having no licence. Nothing there is distributed (ADR-0005).
+
 ## 4.2.0 (unreleased)
 
 ### Shielded contracts (E1: #417)
