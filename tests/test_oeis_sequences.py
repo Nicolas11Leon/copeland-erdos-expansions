@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if not (ROOT / "scripts" / "oeis_sequences.py").exists():
+    raise unittest.SkipTest("scripts/oeis_sequences.py is not packaged in sdist")
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import oeis_sequences as oeis  # noqa: E402
