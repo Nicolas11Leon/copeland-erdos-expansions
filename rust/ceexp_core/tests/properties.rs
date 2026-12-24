@@ -4446,6 +4446,35 @@ fn interval_twin(
     Ok(v.pop().expect("a program has an operation"))
 }
 
+/// The program on which `ball_programs_hold_their_finer_interval_twins` failed at 16 bits (#451):
+/// `1 / (1 + atan(((-4)^2 + 1)^4)^2)`, 0.28840356773... At 16 bits 83521 = 17^4 rounds to
+/// [83518, 83522], whose arctangent is 6e-10 wide; with the radius of its argument added as it
+/// was, the ball of the arctangent was 4 wide, its square held negative values, and the quotient
+/// by `1 + x x` met zero. With the radius scaled by the derivative it holds its twin.
+#[test]
+fn ball_program_of_a_large_arctangent_holds_its_twin() {
+    use ceexp_core::ball_program::{Op, Program};
+    let leaves = vec![rational(1, 1), rational(-4, 1)];
+    let ops = vec![
+        Op::Leaf(0),
+        Op::Leaf(1),
+        Op::Mul(1, 1),    // 16
+        Op::Add(2, 0),    // 17
+        Op::PowInt(3, 2), // 289
+        Op::Mul(4, 4),    // 83521
+        Op::Atan(5),
+        Op::Mul(6, 6),
+        Op::Add(7, 0),
+        Op::Div(0, 8),
+    ];
+    let program = Program::new(ops.clone(), leaves.clone()).unwrap();
+    for prec in [16u64, 17, 64, 256] {
+        let ball = program.eval(prec).unwrap();
+        let twin = interval_twin(&ops, &leaves, prec as i64 + 192).unwrap();
+        assert!(ball_holds(&ball, &twin), "{prec}: {ball:?} misses {twin:?}");
+    }
+}
+
 proptest! {
     #![proptest_config(config(64))]
 
