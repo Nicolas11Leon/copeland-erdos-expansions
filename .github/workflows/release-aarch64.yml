@@ -1,0 +1,189 @@
+name: Release A/B on aarch64
+
+# Protocol A5.2 on a GitHub-hosted Linux aarch64 runner, the second architecture of the
+# release runs (#451): the example telemetry of ceexp_core and the 16 public calls of
+# benchmarks/bench_release.py, this tree against each release tag of `bases`. Every tree is
+# taken from a git archive and built in the release profile with the pinned toolchain, at a
+# path of the same length, and its package ceexp_core is given as a folder, the method of
+# benchmarks/results/release_4.1.0_vs_4.0.0.md. It runs only on demand, so ordinary CI spends
+# no minutes on it.
+#
+# A hosted runner is a shared virtual machine, and the pool behind this label mixes
+# processors (benchmarks/results/powmod_neon_aarch64.md): every ratio is read with its A/A
+# control, and only within one run, whose processor the artifact records. The job fails when
+# the configurations of a public call return different digests, or the builds of a telemetry
+# point different fingerprints. The tables and every run are kept as an artifact either way.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bases:
+        description: Release tags to compare against, separated by spaces; the first one is the baseline of the telemetry
+        required: true
+        default: v4.1.0 v4.0.0
+        type: string
+      rounds:
+        description: Rounds of protocol A5.2 (1 to 99)
+        required: true
+        default: "11"
+        type: string
+      seed:
+        description: Seed of the order of the runs in each round
+        required: true
+        default: "20261224"
+        type: string
+  # TEMPORARY, for the evidence of #451 inside its pull request: runs when this file is pushed
+  # to that branch. Removed before the pull request merges, which leaves workflow_dispatch.
+  push:
+    branches: [perf/v4-2-release-run]
+    paths: [.github/workflows/release-aarch64.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  ab:
+    name: A5.2 on linux-aarch64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The inputs reach the scripts only through the environment, and are checked first.
+      BASES: ${{ inputs.bases || 'v4.1.0 v4.0.0' }}
+      ROUNDS: ${{ inputs.rounds || '11' }}
+      SEED: ${{ inputs.seed || '20261224' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check the inputs
+        run: |
+          read -ra tags <<< "$BASES"
+          if [ "${#tags[@]}" -lt 1 ] || [ "${#tags[@]}" -gt 8 ]; then echo "give one to eight tags"; exit 1; fi
+          for tag in "${tags[@]}"; do
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $tag"; exit 1; }
+            git rev-parse --verify --quiet "refs/tags/$tag^{commit}" > /dev/null || { echo "no tag $tag"; exit 1; }
+          done
+          [[ "$ROUNDS" =~ ^[1-9][0-9]?$ ]] || { echo "rounds must be 1 to 99"; exit 1; }
+          [[ "$SEED" =~ ^[0-9]{1,12}$ ]] || { echo "the seed must be a non-negative integer"; exit 1; }
+          # Paths of the same length for every tree: t0 is this tree, t1, t2, ... the tags.
+          echo "RR=$RUNNER_TEMP/rr" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/rr/out" >> "$GITHUB_ENV"
+      - name: Install the pinned Rust toolchain and gmpy2
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          python -m pip install gmpy2
+      - name: Record the machine
+        run: |
+          mkdir -p "$OUT"
+          {
+            uname -a
+            lscpu
+            echo "nproc: $(nproc)"
+            head -n 1 /proc/meminfo
+            python -VV
+            python -c 'import gmpy2; print("gmpy2", gmpy2.version())'
+            rustc -vV
+          } > "$OUT/machine.txt"
+          cat "$OUT/machine.txt"
+      - name: Lay out and build every tree
+        run: |
+          read -ra tags <<< "$BASES"
+          refs=(HEAD "${tags[@]}")
+          mkdir -p "$RR/bin"
+          for i in "${!refs[@]}"; do
+            commit=$(git rev-parse --verify "${refs[$i]}^{commit}")
+            paths=(rust src)
+            if [ "$i" = 0 ]; then paths+=(benchmarks); fi # the harness of this tree runs every tree
+            mkdir -p "$RR/t$i" "$RR/c$i"
+            git archive "$commit" "${paths[@]}" | tar -x -C "$RR/t$i"
+            (
+              cd "$RR/t$i/rust"
+              cargo build --release --locked -p ceexp_core --example telemetry
+              cargo build --release --locked -p ceexp_py --features pyo3/extension-module
+            )
+            cp "$RR/t$i/rust/target/release/examples/telemetry" "$RR/bin/telemetry-$i"
+            cp -r "$RR/t$i/rust/ceexp_py/python/ceexp_core" "$RR/c$i/"
+            cp "$RR/t$i/rust/target/release/lib_native.so" "$RR/c$i/ceexp_core/_native.abi3.so"
+            # Bytecode first, as an installed package has it: a run that compiled the sources
+            # would count the compiler's memory in its peak, and more of it for a larger tree.
+            python -m compileall -q "$RR/t$i/src" "$RR/c$i"
+            version=$(PYTHONPATH="$RR/t$i/src:$RR/c$i" python -c '
+          import ceexp, ceexp_core
+          from ceexp import _backend as b
+          assert getattr(b, "HAS_RUST", b.native() is not None) and b.HAS_GMPY2, "rust and gmpy2 must both load"
+          print("ceexp", ceexp.__version__, "ceexp_core", ceexp_core.__version__, "contract", ceexp_core.CONTRACT_VERSION)')
+            echo "t$i ${refs[$i]} $commit $version" | tee -a "$OUT/trees.txt"
+          done
+      - name: Telemetry, against the first tag (A5.2)
+        run: |
+          read -ra tags <<< "$BASES"
+          builds=()
+          for i in "${!tags[@]}"; do builds+=(--build "${tags[$i]#v}=$RR/bin/telemetry-$((i + 1))"); done
+          cd "$RR/t0"
+          python benchmarks/ab_telemetry.py "${builds[@]}" --build "candidate=$RR/bin/telemetry-0" \
+            --rounds "$ROUNDS" --seed "$SEED" --out "$OUT/telemetry" > "$OUT/telemetry.md"
+          cat "$OUT/telemetry.md"
+      - name: Public calls, against each tag (A5.2)
+        run: |
+          read -ra tags <<< "$BASES"
+          cd "$RR/t0"
+          rc=0
+          for i in "${!tags[@]}"; do
+            j=$((i + 1))
+            MALLOC_MMAP_THRESHOLD_=131072 python benchmarks/ab_release.py run --base-src "$RR/t$j/src" \
+              --base-native "$RR/c$j" --src "$RR/t0/src" --native "$RR/c0" --base "${tags[$i]#v}" \
+              --label candidate --rounds "$ROUNDS" --seed "$SEED" --json "$OUT/release_${tags[$i]}.json" \
+              > "$OUT/release_${tags[$i]}.md" || rc=1
+            cat "$OUT/release_${tags[$i]}.md"
+          done
+          echo "$rc" > "$OUT/release_rc.txt"
+      - name: Summary
+        if: always()
+        run: |
+          [ -d "${OUT:-}" ] || exit 0
+          {
+            echo "## Release A/B on linux-aarch64 (A5.2, $ROUNDS rounds, seed $SEED)"
+            echo
+            echo '```'
+            # The summary must never fail the job: a missing file or line only leaves a gap.
+            cat "$OUT/trees.txt" 2> /dev/null || true
+            grep -m 1 'Model name' "$OUT/machine.txt" 2> /dev/null || true
+            grep -m 1 '^nproc' "$OUT/machine.txt" 2> /dev/null || true
+            echo '```'
+            if [ -s "$OUT/telemetry.md" ]; then
+              echo; echo "### Telemetry"; echo; cat "$OUT/telemetry.md"
+            fi
+            for f in "$OUT"/release_v*.md; do
+              [ -s "$f" ] || continue
+              name=$(basename "$f" .md)
+              echo; echo "### Public calls against ${name#release_}"; echo; cat "$f"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep every run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-ab-aarch64
+          path: ${{ runner.temp }}/rr/out
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Same results on every build
+        run: |
+          python -c '
+          import json, sys
+          rows = json.load(open(sys.argv[1]))["rows"]
+          bad = [str(r["group"]) + "/" + str(r["name"]) + " " + str(r["size"]) for r in rows if not r["same_fingerprint"]]
+          print(f"{len(rows)} telemetry points, {len(bad)} with differing fingerprints", *bad, sep="\n")
+          sys.exit(1 if bad or not rows else 0)' "$OUT/telemetry/summary.json"
+          if [ "$(cat "$OUT/release_rc.txt")" != 0 ]; then
+            echo "the configurations of a public call returned different digests (see the log of that step)"
+            exit 1
+          fi
