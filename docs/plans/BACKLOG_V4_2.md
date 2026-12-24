@@ -1,6 +1,6 @@
 # Backlog Maestro `ceexp v4.2.0` — «El Súper Salto»
 
-- **Estado:** Plan aprobado y congelado (`2026-12-21`) — **6 épicas (`E1`–`E6`), 30 tickets atómicos (`V42-1.1`–`V42-6.2`)**.
+- **Estado:** **Ciclo cerrado a la espera de la etiqueta (`v4.2.0`)** — 6 épicas (`E1`–`E6`), 30 tickets atómicos (`V42-1.1`–`V42-6.2`); plan aprobado y congelado el `2026-12-21`, resultados en la [sección 5](#5-cierre-del-ciclo-resultado-medido-de-cada-ticket).
 - **Milestone GitHub:** `v4.2.0` (Milestone `#5`, issues **`#417`–`#452`**, etiqueta `v4.2-engine`).
 - **Línea base en producción:** `ceexp 4.1.0` + `ceexp-core 4.1.0` en PyPI (contrato nativo `13`, 5 ruedas `abi3` + `wasm32`, 716 tests) y `ceexp-bigint 0.1.0` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias externas).
 - **Destino de contrato nativo:** `13 → 14`.
@@ -153,3 +153,42 @@ flowchart LR
 4. **Bloque 4 (Papers 22–23, campañas `10^9`/`10^{10}+`, `A5.2` y release):** `#446` → `#447` → `#448` → `#449` → `#450` → `#451` → `#452`.
 
 > **Regla de contingencia:** cada ticket se fusiona en su propio PR hacia `qa` con prueba A/A′ y verificación en los 3 backends. Si `#443` (`NLPReal` sobre `Ball`) presenta una sola discrepancia no explicada en las `360` fronteras, permanece tras bandera opt-in hasta cerrar el `100 %` de paridad sin bloquear el resto de `v4.2.0`.
+
+---
+
+## 5. Cierre del Ciclo: Resultado Medido de Cada Ticket
+
+Tiempos frente a `4.1.0` con el protocolo `A5.2` en el i5-10300H, salvo donde se indica. El detalle, los controles A/A y los casos adversos están en [`CHANGELOG.md`](../../CHANGELOG.md), sección `4.2.0`.
+
+| Ticket | Issue | PR | Resultado | Meta |
+| :--- | :---: | :---: | :--- | :---: |
+| `V42-1.1` | `#423` | `#456` | Corpus congelado de `4.1.0`: 2.080 redondeos, 7.168 cotas decimales, 274 certificados, cadenas de raíces, contenedores `.ceexp` y registros, con oráculos propios y en los 3 motores | Cumplida |
+| `V42-1.2` | `#424` | `#457` | 2.080 de 2.080 redondeos exactos; las 327 llamadas que `4.1.0` no podía certificar ya responden | Cumplida |
+| `V42-1.3` | `#425` | `#458` | 7.168 de 7.168 textos de `4.1.0`; nueva `iv_to_decimal_enclosure`, comprobada en 2.016 intervalos | Cumplida |
+| `V42-1.4` | `#426` | `#459` | `auto` a menos de un 1 % del más rápido en las 16 cargas, con las mismas huellas | Cumplida |
+| `V42-1.5` | `#427` | `#460`, `#453` | `rustdoc` con `-D warnings` en CI, memoria leída de `VmHWM`, sonda del selector y planes al día | Cumplida |
+| `V42-2.1` | `#428` | `#461` | $\tau_2$ hasta $10^{800}$: 71× en `stdlib` y −79 % de memoria; termina bajo un tope de 40 MiB | Cumplida |
+| `V42-2.2` | `#429` | `#461`, `#474` | $r = 1, 2$ con `rust`: 0,11 del tiempo; $r = 3$ a $5$: 2,7× a 3,3× con `rust` y 4,6× a 9,6× sin él. La vía directa de `#428` sirve a todos los motores, sin gemela en Rust | Cumplida |
+| `V42-2.3` | `#430` | `#464` | Primeros 1 a 100 primos en 0,010 a 0,018 del tiempo (`stdlib`) y 0,062 a 0,165 (`rust`); barridos largos sin cambio | Cumplida |
+| `V42-2.4` | `#431` | `#465` | $\sqrt[3]{2}$ a 3.000 términos: 54× en `stdlib`, 53× con `gmpy2`, 28× con `rust` y 56× con ambos | Cumplida |
+| `V42-2.5` | `#432` | `#466` | 1,44× a 2.000.000 de dígitos (1,46× frente a `4.0.0`), con una caché de cifras altas en vez de la tabla de pares | Cumplida |
+| `V42-2.6` | `#433` | `#467` | $\sqrt{2}$ a 30.000 cifras: 1,43× a 1,51× en frío y 1,99× a 2,27× en tibio | Cumplida |
+| `V42-3.1` | `#434` | `#468` | Tuplas de 32.768 dígitos: 15,8× a 16,8× al certificar y 9,6× a 10,0× al verificar | Cumplida |
+| `V42-3.2` | `#435` | `#469` | Las 64 semillas idénticas; 1,57× a 1,67× sin `gmpy2` y 6,1× a 7,2× con él | Cumplida |
+| `V42-3.3` | `#436` | `#470` | `from_ceexp` con `rust`: 2,04× a 2,73×; los 129 errores y 150 cambios de un bit, como en `4.1.0` | Cumplida |
+| `V42-3.4` | `#437` | `#471` | `to_ceexp` con `rust`: 1,42× a 1,85× en fracciones continuas, con los mismos bytes | Cumplida |
+| `V42-3.5` | `#438` | `#472` | 100.000.000 de términos escritos con un pico de 77 a 79 MiB, frente a 933 MiB, byte a byte iguales | Cumplida |
+| `V42-3.6` | `#439` | `#473` | [`docs/readers_and_buffers.md`](../readers_and_buffers.md), 52 ejemplos ejecutados en CI con y sin `ceexp-core`; `read_terms` y `rad_sequence_buffer` | Cumplida |
+| `V42-4.1` | `#440` | `#475` | Cadenas de 10.000 nodos en las pruebas y de 65.536 en local; intervalos y peticiones de `4.1.0` | Cumplida |
+| `V42-4.2` | `#441` | `#476` | Extremos exactos en 706.563 bolas; 53 de 53 casos iguales a `BinInterval` | Cumplida |
+| `V42-4.3` | `#442` | `#477` | De 4.096 a 65.536 bits: `exp` 3,2× a 9,4×, `ln` 4,9× a 15,0×, `atan` 7,8× a 17,1×, `sin` 5,4× a 12,5× | Cumplida |
+| `V42-4.4` | `#443` | `#478`, `#488` | De 10.000 a 100.000 cifras, en reposo: funciones elementales 13× a 18×; raíces 1,67× a 1,84×; constantes, sin ganancia (0,99× a 1,00×). Las mismas cifras y errores en las 1.440 llamadas de frontera | En parte: el 2× a 4× no se alcanza en raíces ni en constantes |
+| `V42-4.5` | `#444` | `#483` | Hilos, buffers y cortes medidos; ningún cambio gana en cargas reales, así que se conservan ([informe](../../benchmarks/results/threads_buffers_cutoffs_x86_64.md)) | Cumplida |
+| `V42-4.6` | `#445` | `#479` | 8,00 bytes por fila, 8,97 y 17,90 con 1 y 10 % de excepciones; la lista de numeradores enteros sigue siendo 1,07× a 2,9× más rápida, con 3 a 5 veces la memoria ([informe](../../benchmarks/results/scaled_rational_batch_x86_64.md)) | Cumplida |
+| `V42-5.1` | `#446` | `#481` | Primitivas de los Papers 22 a 24, con las tablas de los manuscritos reproducidas y 98 % de cobertura | Cumplida |
+| `V42-5.2` | `#447` | `#480` | 1,59× a 4.000 registros, con las mismas huellas | Cumplida |
+| `V42-5.3` | `#448` | `#482` | Censo hasta $10^{14}$: 7 ceros, los 3 primeros de Paper 19 | Cumplida |
+| `V42-5.4` | `#449` | `#484` | $0{,}0764924 < \Omega_\lambda < 0{,}0785567$; 13.645 ladrillos primitivos hasta $10^9$, ningún cuboide perfecto; 6 borradores OEIS con *b-files* | Cumplida |
+| `V42-5.5` | `#450` | `#416`, `#454`, `#455`, `#462` | Papers 23, 24 y 25, y las demostraciones reforzadas de los Papers 19 a 22, en cuatro PR apilados; su integración espera los DOI | En curso |
+| `V42-6.1` | `#451` | `#491` | Un SHA-256 por llamada y 40 de 40 huellas en las tres versiones, en x86_64 y en aarch64. Contra `4.1.0`, 62 de 64 celdas en 1,01 o menos en una CPU; las otras dos (`concatenation` y `padding` en Python puro) siguen la colocación en memoria del proceso. De las 4 desviaciones de `4.1.0`, 3 cerradas; `from_dec` a 1.000 cifras (1,009), explicada y con arreglo en `#486` para `4.3.0`. Consulta de bloque más lenta: 48,6 ms en `stdlib` y 9,2 ms en `rust` ([informe](../../benchmarks/results/release_4.2.0_vs_4.1.0.md)) | Cumplida |
+| `V42-6.2` | `#452` | `#491` | API pública de `4.1.0` intacta (ningún nombre quitado ni firma cambiada; 10 nombres nuevos y 4 miembros nuevos de `CeexpReader`), contrato `14`, contenedores `.ceexp` legibles en ambos sentidos. Sin `ADR-0016`: las decisiones del ciclo están en las ampliaciones de [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md) y [ADR-0014](../adrs/0014-contenedor-binario-entropico-ceexp-v3.md) | Cumplida |

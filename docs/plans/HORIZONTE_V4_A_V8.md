@@ -15,7 +15,7 @@
 flowchart LR
     V3["v3.0.1 (PyPI)\nRust puro + 5 ruedas\nreproducibles + wasm32"] --> V4["v4.0.0 (Publicado)\nBigInt 100% propio +\nASM quirurgico CPU"]
     V4 --> V41["v4.1.0 (Publicado)\n.ceexp v3 + Merkle +\nceexp-bigint + Ball"]
-    V41 --> V42["v4.2.0 (En curso)\nContratos + tau_r 76x +\nBall nativo + Streaming +\nLotes 8-16 B + 10^10"]
+    V41 --> V42["v4.2.0 (Cerrado)\nContratos + tau_2 71x +\nBall nativo + Streaming +\nLotes 8 B + censo 10^14"]
     V42 --> V43["v4.3.0 (Proximo)\nComplexBall + FFT/Fourier\n+ tanh-sinh certificado\n+ Hurwitz CF"]
     V43 --> V5["v5.0.0\nceexp[gpu] (wgpu)\nBarridos masivos\n10^10 - 10^12"]
     V5 --> V6["v6.0.0\nASM por microarquitectura\n(AVX-512/SDE, Zen, M-series,\nSVE2, RVV) + ABI C"]
