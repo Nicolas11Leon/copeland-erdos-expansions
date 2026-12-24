@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+### Continuous integration
+- **Rate limits in `bibcheck --online` (#480):** of 125 runs of the `bibcheck` job from 20 to 24 December 2026, six failed, none on a reference: HTTP 429 from arXiv twice and a read timeout from arXiv once, HTTP 429 from Crossref on six DOIs once, and read timeouts from DataCite twice. Every retry waited 0.75, 1.5 and 3 s, so arXiv's spacing of 3 s put its four attempts within 10 s.
+  - HTTP 429 and 503 from Crossref and DataCite wait 2, 4, 8, 16 and 32 s before the retries (62 s in all). Any retryable failure from arXiv, which a run asks once (the corpus cites one arXiv identifier), waits 10, 20, 40, 60, 60 and 60 s (250 s); when its servers are at capacity arXiv answers HTTP 429 `Rate exceeded.` whatever the client's own rate. HTTP 500, 502 and 504 and network errors from Crossref and DataCite keep the waits of 4.2.0.
+  - A `Retry-After` header on HTTP 429 or 503, in seconds or as a date (RFC 9110), is honoured: the wait is the longer of the header and the schedule, and a request asked to wait more than 120 s fails at once. All the waits of a run share a budget of 300 s, past which a failure stands. Each retry is reported on stderr as it happens.
+  - A lookup that fails fails the later occurrences of its identifier without being sent again, and a DOI that Crossref does not hold and DataCite fails to answer is reported with DataCite's status instead of as missing from both.
+  - Every check is as strict as before: the retries only give the registries more time to answer.
+  - Tests: `tests/test_bibcheck.py` drives the retries with a scripted opener and clock, without network: the three schedules, `Retry-After` in both forms and past its cap, the budget across the requests of a run, arXiv's spacing, and one request per failed identifier.
+
 ## 4.2.0 (unreleased)
 
 ### Shielded contracts (E1: #417)

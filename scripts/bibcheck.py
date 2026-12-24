@@ -14,15 +14,18 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import difflib
+import email.utils
 import hashlib
 import json
 from pathlib import Path
 import re
 import sys
 import time
+from typing import Any
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -229,8 +232,39 @@ TITLE_OFFICIAL_COVERAGE_MIN = 0.80
 TITLE_SHORT_MAX_CONTENT_WORDS = 6
 SELF_TITLE_MIN_SIMILARITY = 0.80
 YEAR_MAX_DRIFT = 1
+ARXIV_HOST = "export.arxiv.org"
+# arXiv's terms of use for its legacy APIs: at most one request every three seconds.
 ARXIV_MIN_INTERVAL_SEC = 3.0
-_LAST_ARXIV_REQUEST_TS = 0.0
+
+# Retries of --online. A failed request is retried after the waits, in seconds, of one
+# of three schedules, chosen by the failure:
+#
+# * TRANSIENT_RETRY_DELAYS_SEC, for HTTP 500, 502 or 504, a timeout or a connection
+#   error from Crossref or DataCite: the schedule of 4.2.0. These hosts answer about
+#   160 requests per run, and long waits on each would stretch an outage over all.
+# * THROTTLED_RETRY_DELAYS_SEC, for HTTP 429 or 503 from Crossref or DataCite, which
+#   ask the client to slow down: doubling from 2 s, 62 s in all. The 5.25 s of the
+#   schedule of 4.2.0 let HTTP 429 fail six DOIs of one run of CI.
+# * ARXIV_RETRY_DELAYS_SEC, for any retryable failure from export.arxiv.org: doubling
+#   from 10 s up to 60 s, 250 s in all. When its servers are at capacity, arXiv answers
+#   HTTP 429 "Rate exceeded." whatever the client's own rate, with no Retry-After in
+#   the responses reported, and its staff advise trying again later. A run of CI sends
+#   arXiv a single request (one identifier in the corpus), and the four attempts of
+#   4.2.0, all within 10 s, lost it to HTTP 429 twice and to a read timeout once (#480).
+#
+# A Retry-After header on HTTP 429 or 503 (RFC 9110, section 10.2.3) is honoured: the
+# wait is the longer of the header and the schedule, and a request whose server asks
+# for more than RETRY_AFTER_MAX_SEC fails at once. All the waits of a run share
+# RETRY_BUDGET_SEC, which bounds the time that retries add to it: a wait that would
+# overrun the budget is not taken, and the failure stands.
+TRANSIENT_RETRY_DELAYS_SEC: tuple[float, ...] = (0.75, 1.5, 3.0)
+THROTTLED_RETRY_DELAYS_SEC: tuple[float, ...] = (2.0, 4.0, 8.0, 16.0, 32.0)
+ARXIV_RETRY_DELAYS_SEC: tuple[float, ...] = (10.0, 20.0, 40.0, 60.0, 60.0, 60.0)
+RETRY_AFTER_MAX_SEC = 120.0
+RETRY_BUDGET_SEC = 300.0
+THROTTLED_STATUSES = frozenset({429, 503})
+RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+_RETRY_AFTER_SECONDS_RE = re.compile(r"[0-9]+")
 
 
 @dataclass(frozen=True)
@@ -925,38 +959,138 @@ def analyze_file(path: Path) -> tuple[list[str], list[IdentifierOccurrence]]:
     return errors, occurrences
 
 
-def _http_get(url: str, timeout: float, retries: int = 3) -> tuple[int, bytes]:
-    """Perform an HTTP GET with polite User-Agent, arXiv rate spacing, and retry backoff."""
-    global _LAST_ARXIV_REQUEST_TS
-    is_arxiv = urllib.parse.urlsplit(url).netloc.lower() == "export.arxiv.org"
-    delay = 0.75
-    for attempt in range(retries + 1):
-        if is_arxiv and _LAST_ARXIV_REQUEST_TS > 0.0:
-            elapsed = time.monotonic() - _LAST_ARXIV_REQUEST_TS
+@dataclass
+class RetryState:
+    """Retry budget and arXiv request clock, shared by the requests of one run."""
+
+    budget_sec: float = RETRY_BUDGET_SEC
+    last_arxiv_request: float | None = None
+
+
+_RETRY_STATE = RetryState()
+
+
+def parse_retry_after(value: str | None, *, now: datetime | None = None) -> float | None:
+    """Return the wait in seconds that an HTTP ``Retry-After`` value asks for.
+
+    The value is a whole number of seconds or an HTTP-date (RFC 9110, section 10.2.3); a
+    date in the past asks for no wait. Returns ``None`` for a missing or malformed value.
+    *now* (aware, UTC) stands in for the current time in tests.
+    """
+    if value is None:
+        return None
+    text = value.strip()
+    if _RETRY_AFTER_SECONDS_RE.fullmatch(text):
+        return float(int(text))
+    try:
+        when = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    reference = now if now is not None else datetime.now(timezone.utc)
+    return max(0.0, (when - reference).total_seconds())
+
+
+def _retry_delays(host: str, status: int | None) -> tuple[float, ...]:
+    """Return the schedule of waits for a failure from *host* (*status* ``None``: network error)."""
+    if host == ARXIV_HOST:
+        return ARXIV_RETRY_DELAYS_SEC
+    if status in THROTTLED_STATUSES:
+        return THROTTLED_RETRY_DELAYS_SEC
+    return TRANSIENT_RETRY_DELAYS_SEC
+
+
+def _log_retry(message: str) -> None:
+    """Report a retry on stderr as it happens, so that the logs of CI show each wait."""
+    print(message, file=sys.stderr, flush=True)
+
+
+def _http_get(
+    url: str,
+    timeout: float,
+    *,
+    opener: Callable[..., Any] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+    state: RetryState | None = None,
+    log: Callable[[str], None] | None = None,
+) -> tuple[int, bytes]:
+    """Perform an HTTP GET with a polite User-Agent, arXiv's spacing, and bounded retries.
+
+    Returns ``(status, body)``: the body on success, ``(404, b"")`` at once on HTTP 404,
+    and ``(status, b"")`` on an HTTP error that is not retryable or that outlasts its
+    retries. Raises ``RuntimeError`` when a network error outlasts its retries. The
+    retries follow the schedules, the Retry-After rule and the budget described with
+    ``RETRY_BUDGET_SEC``. *opener*, *sleep*, *clock*, *state* and *log* default to
+    ``urllib.request.urlopen``, ``time.sleep``, ``time.monotonic``, the state shared by
+    the run and stderr; tests pass fakes.
+    """
+    urlopen = opener if opener is not None else urllib.request.urlopen
+    pause = sleep if sleep is not None else time.sleep
+    monotonic = clock if clock is not None else time.monotonic
+    retry_state = state if state is not None else _RETRY_STATE
+    report = log if log is not None else _log_retry
+    host = urllib.parse.urlsplit(url).netloc.lower()
+    is_arxiv = host == ARXIV_HOST
+    retry = 0
+    while True:
+        if is_arxiv and retry_state.last_arxiv_request is not None:
+            elapsed = monotonic() - retry_state.last_arxiv_request
             if elapsed < ARXIV_MIN_INTERVAL_SEC:
-                time.sleep(ARXIV_MIN_INTERVAL_SEC - elapsed)
+                pause(ARXIV_MIN_INTERVAL_SEC - elapsed)
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        status = 0
+        network_error: Exception | None = None
+        retry_after: float | None = None
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urlopen(req, timeout=timeout) as resp:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                return 404, b""
-            if exc.code in {429, 500, 502, 503, 504} and attempt < retries:
-                time.sleep(delay)
-                delay *= 2.0
-                continue
-            return exc.code, b""
+            if exc.code not in RETRYABLE_STATUSES:
+                return exc.code, b""
+            status = exc.code
+            if status in THROTTLED_STATUSES and exc.headers is not None:
+                retry_after = parse_retry_after(exc.headers.get("Retry-After"))
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            if attempt < retries:
-                time.sleep(delay)
-                delay *= 2.0
-                continue
-            raise RuntimeError(f"Network error fetching {url}: {exc}") from exc
+            network_error = exc
         finally:
             if is_arxiv:
-                _LAST_ARXIV_REQUEST_TS = time.monotonic()
-    return 500, b""
+                retry_state.last_arxiv_request = monotonic()
+
+        if network_error is None:
+            failure = f"HTTP {status}"
+            delays = _retry_delays(host, status)
+        else:
+            failure = f"{type(network_error).__name__}: {network_error}"
+            delays = _retry_delays(host, None)
+        give_up = ""
+        delay = 0.0
+        if retry >= len(delays):
+            give_up = f"after {retry} retries"
+        else:
+            delay = delays[retry]
+            if retry_after is not None:
+                if retry_after > RETRY_AFTER_MAX_SEC:
+                    give_up = (
+                        f"at once: Retry-After asks for {retry_after:g} s, "
+                        f"more than {RETRY_AFTER_MAX_SEC:g} s"
+                    )
+                delay = max(delay, retry_after)
+            if not give_up and delay > retry_state.budget_sec:
+                give_up = (
+                    f"with {retry_state.budget_sec:g} s left of the retry budget "
+                    f"of {RETRY_BUDGET_SEC:g} s, short of {delay:g} s"
+                )
+        if give_up:
+            report(f"bibcheck: {host}: {failure}; giving up {give_up}")
+            if network_error is not None:
+                raise RuntimeError(f"Network error fetching {url}: {network_error}") from network_error
+            return status, b""
+        report(f"bibcheck: {host}: {failure}; retry {retry + 1} of {len(delays)} in {delay:g} s")
+        retry_state.budget_sec -= delay
+        pause(delay)
+        retry += 1
 
 
 def _extract_date_parts_year(val: object) -> int | None:
@@ -1068,7 +1202,11 @@ def fetch_doi_metadata(doi: str, timeout: float) -> RemoteMetadata:
             return RemoteMetadata(
                 source="DataCite", authors=tuple(authors), title=title, year=year
             )
-        raise RuntimeError(f"DOI '{doi}' not found on Crossref or DataCite (HTTP 404)")
+        if dc_status == 404:
+            raise RuntimeError(f"DOI '{doi}' not found on Crossref or DataCite (HTTP 404)")
+        raise RuntimeError(
+            f"DataCite returned HTTP {dc_status} for DOI '{doi}' (Crossref: HTTP 404)"
+        )
 
     raise RuntimeError(f"Crossref returned HTTP {status} for DOI '{doi}'")
 
@@ -1696,7 +1834,12 @@ def run_checks(
                     warnings.append(f"WARNING: {msg}")
 
     if online:
+        _RETRY_STATE.budget_sec = RETRY_BUDGET_SEC
         cache: dict[tuple[str, str], RemoteMetadata] = {}
+        # A lookup that failed fails the later occurrences of its identifier without being
+        # sent again: the run fails either way, and repeating it would spend the retry
+        # budget on a registry that is already failing.
+        fetch_errors: dict[tuple[str, str], str] = {}
         for occ in all_occurrences:
             fmt_err = (
                 validate_doi_format(occ.value)
@@ -1706,13 +1849,22 @@ def run_checks(
             if fmt_err:
                 continue
             key = (occ.kind, occ.value)
+            if key in fetch_errors:
+                errors.append(
+                    f"{occ.path} [{occ.entry_key or 'inline'}] ({occ.kind}:{occ.value}): {fetch_errors[key]}"
+                )
+                continue
             try:
                 if key not in cache:
                     time.sleep(0.15)
-                    if occ.kind == "doi":
-                        cache[key] = fetch_doi_metadata(occ.value, timeout=timeout)
-                    else:
-                        cache[key] = fetch_arxiv_metadata(occ.value, timeout=timeout)
+                    try:
+                        if occ.kind == "doi":
+                            cache[key] = fetch_doi_metadata(occ.value, timeout=timeout)
+                        else:
+                            cache[key] = fetch_arxiv_metadata(occ.value, timeout=timeout)
+                    except Exception as exc:
+                        fetch_errors[key] = str(exc)
+                        raise
                 remote = cache[key]
                 matched, detail = metadata_matches(occ, remote)
                 if not matched:
