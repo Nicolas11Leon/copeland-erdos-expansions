@@ -619,19 +619,73 @@ jobs:
   compile-papers:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TEXLIVE_PACKAGES: >-
+        texlive-latex-base
+        texlive-latex-recommended
+        texlive-latex-extra
+        texlive-pictures
+        texlive-fonts-recommended
+        lmodern
+        latexmk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install TeX Live and latexmk
+      # The .deb files of TeX Live (about 125 MB) come from the Actions cache when it holds
+      # them. A typical run downloads them in seconds, but the Ubuntu mirror has served them
+      # at about 200 kB/s, which ran the install past the 15 minutes of the job (#483). The
+      # key is the list of files that apt resolves, with their sizes and SHA-512 sums, so a
+      # new version of any of them makes a new entry.
+      - name: Resolve the TeX Live packages
+        id: texlive
+        shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
+          read -ra packages <<< "$TEXLIVE_PACKAGES"
+          debs="$RUNNER_TEMP/texlive-debs"
+          mkdir -p "$debs"
+          # The files that apt would fetch into the empty directory, then their SHA-512
+          # sums from the signed indices (install --print-uris shows only MD5 sums).
+          apt-get install --print-uris -qq --no-install-recommends \
+            -o Dir::Cache::Archives="$debs" "${packages[@]}" > "$RUNNER_TEMP/texlive-resolved.txt"
+          awk '{ split($2, f, "_"); v = f[2]; gsub("%3a", ":", v); print f[1] "=" v }' \
+            "$RUNNER_TEMP/texlive-resolved.txt" > "$RUNNER_TEMP/texlive-versions.txt"
+          xargs -r apt-get download --print-uris < "$RUNNER_TEMP/texlive-versions.txt" \
+            | awk '{ print $2, $3, $4 }' | sort > "$RUNNER_TEMP/texlive-debs.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/texlive-debs.txt") files to install, $(awk '{ s += $2 } END { print s + 0 }' "$RUNNER_TEMP/texlive-debs.txt") bytes"
+          echo "key=texlive-debs-$RUNNER_OS-$RUNNER_ARCH-$(sha256sum < "$RUNNER_TEMP/texlive-debs.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the TeX Live packages from the cache
+        id: texlive-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/texlive-debs/*.deb
+          key: ${{ steps.texlive.outputs.key }}
+      - name: Install TeX Live and latexmk
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          read -ra packages <<< "$TEXLIVE_PACKAGES"
+          debs="$RUNNER_TEMP/texlive-debs"
+          # apt takes a file of the expected name and size in its archive directory without
+          # checking its hash, so every restored file must match its SHA-512 in the signed
+          # indices; a file that does not is deleted, and apt downloads it again.
+          for deb in "$debs"/*.deb; do
+            file="${deb##*/}"
+            sum="$(awk -v f="$file" '$1 == f { print $3 }' "$RUNNER_TEMP/texlive-debs.txt")"
+            if [[ "$sum" != SHA512:* ]] || ! printf '%s  %s\n' "${sum#SHA512:}" "$deb" | sha512sum --check --status; then
+              echo "::warning::$file from the cache does not match the signed index; downloading it again"
+              rm -f "$deb"
+            fi
+          done
           sudo apt-get install -y --no-install-recommends \
-            texlive-latex-base \
-            texlive-latex-recommended \
-            texlive-latex-extra \
-            texlive-pictures \
-            texlive-fonts-recommended \
-            lmodern \
-            latexmk
+            -o Dir::Cache::Archives="$debs" "${packages[@]}"
+      - name: Save the TeX Live packages to the cache
+        if: steps.texlive-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/texlive-debs/*.deb
+          key: ${{ steps.texlive.outputs.key }}
       - name: Compile all LaTeX manuscripts and check logs
         shell: bash
         run: |

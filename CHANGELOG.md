@@ -9,6 +9,10 @@
   - A lookup that fails fails the later occurrences of its identifier without being sent again, and a DOI that Crossref does not hold and DataCite fails to answer is reported with DataCite's status instead of as missing from both.
   - Every check is as strict as before: the retries only give the registries more time to answer.
   - Tests: `tests/test_bibcheck.py` drives the retries with a scripted opener and clock, without network: the three schedules, `Retry-After` in both forms and past its cap, the budget across the requests of a run, arXiv's spacing, and one request per failed identifier.
+- **TeX Live from the Actions cache in `compile-papers` (#483):** of 122 runs of the job over the same days, installing TeX Live took 52 s at the median and 60 s at the 90th percentile: a few seconds to download the 125 MB of packages (25 to 51 MB/s in the runs sampled) and 31 to 48 s of `dpkg`. In five runs the Ubuntu mirror served them at 261 kB/s or less: three installs took 9 to 12 minutes, and two were still downloading when the job reached its 15 minutes.
+  - The job keeps the `.deb` files in the Actions cache, keyed on the files that apt resolves with their sizes and SHA-512 sums, and installs from them when the key matches, so the mirror serves only the indices of `apt-get update`.
+  - apt takes a file of the expected name and size in its archive directory without checking its hash, so every restored file is checked against its SHA-512 in the signed indices before the install; a file that does not match is downloaded again.
+  - The timeout stays at 15 minutes.
 
 ## 4.2.0 (unreleased)
 
