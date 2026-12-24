@@ -1161,8 +1161,12 @@ impl Ball {
 
     /// Certified enclosure of `atan(self)` to `prec` bits.
     ///
-    /// Evaluates `atan` once at the midpoint and propagates the radius in $O(1)$ via
-    /// $|\arctan(x) - \arctan(m)| \le r$ (since $|\arctan'(t)| = (1+t^2)^{-1} \le 1$).
+    /// Evaluates `atan` once at the midpoint and propagates the radius in $O(1)$ by the mean
+    /// value theorem: $|\arctan(x) - \arctan(m)| \le r \max_t (1+t^2)^{-1}$ over the ball, which
+    /// is at most $r$, and at most $r / L^2$ when every point of the ball has $|t| \ge L \ge 1$.
+    /// The bound $r$ alone made the ball of a large argument as wide as its radius: at 16 bits,
+    /// $83521$ rounds to $[83518, 83522]$, whose arctangent is $6 \cdot 10^{-10}$ wide, and $r$
+    /// gave it a width of 4, which a later quotient by $1 + x^2$ or a tangent could not survive.
     pub fn atan(&self, prec: u64) -> Result<Self, KernelError> {
         let p = prec.max(2);
         let bits = i64::try_from(p).map_err(|_| KernelError::TooLarge)?;
@@ -1175,7 +1179,14 @@ impl Ball {
             }
         };
         if !self.rad.is_zero() {
-            res.rad = res.rad.add_ceil(self.rad)?;
+            // A lower bound of |t| on the ball; a Mag at or above 1 has an exponent of 1 or more.
+            let lower = Mag::from_int_abs_floor(&self.mid, self.exp)?.sub_lower(self.rad);
+            let prop = if lower.exp >= 1 {
+                self.rad.div_ceil(lower)?.div_ceil(lower)?
+            } else {
+                self.rad
+            };
+            res.rad = res.rad.add_ceil(prop)?;
         }
         res.round(p)
     }
@@ -2401,5 +2412,36 @@ mod tests {
             }
         }
         assert_eq!(cases, 53);
+    }
+
+    #[test]
+    fn atan_scales_the_radius_of_a_large_ball_by_its_derivative() {
+        // 83521 = 17^4 takes 17 bits, so at 16 bits it rounds to a ball of radius 1 or 2 around
+        // it, as a program of balls (#443) met it in `ball_programs_hold_their_finer_interval_twins`.
+        let x = Ball::from_int(Int::from(83_521i64)).round(16).unwrap();
+        assert!(!x.rad.is_zero());
+        let y = x.atan(16).unwrap();
+        // The arctangent is 6e-10 wide on the ball, so the radius is the rounding to 16 bits near
+        // pi/2 (about 2^-15); the bound r alone left it at 2 or more.
+        assert!(y.rad.exp <= -12, "radius {:?}", y.rad);
+        let iv = y.to_exact_interval().unwrap();
+        let ends = x.to_exact_interval().unwrap();
+        for end in [ends.lo(), ends.hi()] {
+            let at = Ball::from_rational(end, 64)
+                .unwrap()
+                .atan(64)
+                .unwrap()
+                .to_exact_interval()
+                .unwrap();
+            assert!(iv.lo() <= at.lo() && at.hi() <= iv.hi());
+        }
+        // Below 1 in absolute value the derivative bound stays 1: [-1/2, 3/2] keeps radius r.
+        let near = Ball {
+            mid: Int::ONE,
+            exp: -1,
+            rad: Mag::ONE,
+        };
+        let z = near.atan(64).unwrap();
+        assert!(z.rad.exp >= 1, "radius {:?}", z.rad);
     }
 }
