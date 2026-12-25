@@ -1,0 +1,42 @@
+name: CodeQL
+
+# Informational static analysis of the Python code of the repository by CodeQL, with its
+# security-extended queries: the library, the scripts, the tests, the benchmarks and the
+# verifiers of the papers. Not a required check of qa or main. Its alerts go to the Security
+# tab, and on a pull request CodeQL compares them with those of the base branch.
+
+on:
+  push:
+    branches: [main, qa]
+  pull_request:
+    branches: [main, qa]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: codeql (python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Uploads the results to code scanning.
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: python
+          # Python is analysed from its sources, with nothing to build.
+          build-mode: none
+          # Every query of the default suite, and the security queries of lower precision.
+          queries: security-extended
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:python

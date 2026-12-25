@@ -1,0 +1,156 @@
+name: Dependency audit
+
+# Informational scans of the dependencies of the repository: cargo-deny on every Cargo lockfile,
+# pip-audit on the Python requirements of pyproject.toml. No job here is a required check of qa
+# or main; each reports what it finds, and a finding fails its job only.
+
+on:
+  push:
+    branches: [main, qa]
+  pull_request:
+    branches: [main, qa]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # cargo-deny, the release binary for Linux x86_64, checked against the SHA-256 that its release
+  # publishes (the same as the digest that GitHub records for the asset).
+  CARGO_DENY_VERSION: "0.22.3"
+  CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  PIP_AUDIT_VERSION: "2.10.1"
+
+jobs:
+  cargo-deny:
+    # Every lockfile that git tracks, against deny.toml at the root of the repository
+    # (AGENTS.md §2.1, ADR-0011, ADR-0015). The advisories of the RustSec database change on
+    # their own, so they run in a job apart from the licences, bans and sources, which change
+    # only with a lockfile or deny.toml: either job can be made required without the other.
+    name: cargo-deny (${{ matrix.checks }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        checks: [advisories, licenses bans sources]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Download cargo-deny and check its digest
+        run: |
+          name="cargo-deny-$CARGO_DENY_VERSION-x86_64-unknown-linux-musl"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$CARGO_DENY_VERSION/$name.tar.gz"
+          echo "$CARGO_DENY_SHA256  $RUNNER_TEMP/$name.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/cargo-deny"
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/cargo-deny" --strip-components=1
+          echo "$RUNNER_TEMP/cargo-deny" >> "$GITHUB_PATH"
+      - name: cargo deny check ${{ matrix.checks }}, on each lockfile
+        shell: bash
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          set -uo pipefail
+          cargo deny --version
+          failed=0
+          for lockfile in $(git ls-files -- '*Cargo.lock'); do
+            dir=$(dirname "$lockfile")
+            echo "=== $lockfile"
+            # Each lockfile reaches only some of the wrappers of the bans of deny.toml, which serves
+            # all four, so a wrapper that it does not reach is no cause for a warning.
+            # shellcheck disable=SC2086  # CHECKS holds one to three names of checks
+            if ! cargo deny --manifest-path "$dir/Cargo.toml" --config deny.toml --locked \
+                check --show-stats --allow unused-wrapper $CHECKS; then
+              echo "::error file=$lockfile::cargo deny check $CHECKS failed on $lockfile"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  pip-audit:
+    # The optional dependencies of every extra of pyproject.toml (gmpy2, mpmath, hypothesis, numpy,
+    # scipy) and the build requirement of its sdist (setuptools), against the OSV database:
+    # - "Python 3.11" and "Python 3.14": the releases that pip installs today on the oldest and the
+    #   newest Python that ceexp supports, with their dependencies. pip-audit puts the newest pip,
+    #   wheel and setuptools in its environment before it resolves, and reports only what pip
+    #   would add, so these two leave setuptools out.
+    # - "lowest admitted versions": for each requirement, the lowest release on PyPI that its range
+    #   admits, alone: a lower bound that admits a vulnerable release lets an environment that
+    #   already holds it keep it.
+    # ceexp-core is left out: it is built from rust/ in this repository, whose crates cargo-deny
+    # checks.
+    name: pip-audit (${{ matrix.audit }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { audit: Python 3.11, python-version: "3.11", requirements: ranges.txt, options: "" }
+          - { audit: Python 3.14, python-version: "3.14", requirements: ranges.txt, options: "" }
+          # The pinned releases alone, looked up in OSV without pip.
+          - { audit: lowest admitted versions, python-version: "3.11", requirements: floors.txt, options: --no-deps --disable-pip }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install pip-audit
+        run: |
+          python -m venv "$RUNNER_TEMP/pip-audit"
+          "$RUNNER_TEMP/pip-audit/bin/python" -m pip install --quiet "pip-audit==$PIP_AUDIT_VERSION"
+      - name: Requirements of pyproject.toml, and the lowest release on PyPI that each admits
+        # With the packaging library that pip-audit depends on.
+        run: |
+          "$RUNNER_TEMP/pip-audit/bin/python" - "$RUNNER_TEMP" <<'PY'
+          import json, pathlib, sys, tomllib, urllib.request
+
+          from packaging.requirements import Requirement
+          from packaging.utils import canonicalize_name
+          from packaging.version import InvalidVersion, Version
+
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          texts = list(project["build-system"]["requires"]) + list(project["project"].get("dependencies", []))
+          for extra in project["project"].get("optional-dependencies", {}).values():
+              texts += extra
+          ranges = [r for r in map(Requirement, texts) if canonicalize_name(r.name) not in {"ceexp", "ceexp-core"}]
+          floors = []
+          for requirement in ranges:
+              if requirement.url or requirement.marker:
+                  sys.exit(f"pyproject.toml: {requirement} has a URL or a marker, which this audit does not handle")
+              url = f"https://pypi.org/pypi/{canonicalize_name(requirement.name)}/json"
+              with urllib.request.urlopen(url, timeout=60) as response:
+                  releases = json.load(response)["releases"]
+              admitted = []
+              for text, files in releases.items():
+                  try:
+                      version = Version(text)
+                  except InvalidVersion:
+                      continue
+                  if files and not all(f["yanked"] for f in files) and requirement.specifier.contains(version):
+                      admitted.append(version)
+              if not admitted:
+                  sys.exit(f"PyPI has no release that {requirement} admits")
+              floors.append(f"{canonicalize_name(requirement.name)}=={min(admitted)}")
+          out = pathlib.Path(sys.argv[1])
+          (out / "ranges.txt").write_text("".join(f"{r}\n" for r in ranges), encoding="utf-8")
+          (out / "floors.txt").write_text("".join(f"{f}\n" for f in floors), encoding="utf-8")
+          print("Requirements:", *ranges, sep="\n  ")
+          print("Lowest releases on PyPI that they admit:", *floors, sep="\n  ")
+          PY
+      - name: pip-audit on ${{ matrix.requirements }}
+        env:
+          REQUIREMENTS: ${{ matrix.requirements }}
+          OPTIONS: ${{ matrix.options }}
+        run: |
+          # shellcheck disable=SC2086  # OPTIONS holds zero to two flags
+          "$RUNNER_TEMP/pip-audit/bin/pip-audit" --requirement "$RUNNER_TEMP/$REQUIREMENTS" $OPTIONS \
+            --vulnerability-service osv --strict --desc off --aliases on --progress-spinner off
