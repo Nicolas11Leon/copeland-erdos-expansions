@@ -55,6 +55,9 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # ===========================================================================
 # PART A: PURE-PYTHON INDEPENDENT ORACLE (ZERO ceexp IMPORTS)
 # ===========================================================================

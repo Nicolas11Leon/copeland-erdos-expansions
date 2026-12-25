@@ -132,7 +132,7 @@ Cor.~\ref{cor:ce-luroth-b0} & Certified computation & $B_0^{\mathrm{L}}(k)$, $k 
 Thm.~\ref{thm:ce-luroth} & Proved & all $b \ge 8$; small bases $b \in \{8,9,10,11,13\}$ by interval certification \\
 Thm.~\ref{thm:luroth-exact-formula}, Cor.~\ref{cor:luroth-exact-sum} & Proved & even blocks $m \ge 5$, odd blocks $m \ge 6$ \\
 Cor.~\ref{cor:luroth-post-run}--\ref{cor:luroth-block-max} & Proved & limit statements as $m \to \infty$; exact block maximum \\
-Thm.~\ref{thm:mbonacci}, Cor.~\ref{cor:mbonacci-max}--\ref{cor:mbonacci-onset} & Proved & all $m \ge 3$, $b \ge m$ \\
+Thm.~\ref{thm:mbonacci}, Cor.~\ref{cor:mbonacci-max}--\ref{cor:mbonacci-onset} & Proved (partly in Lean) & all $m \ge 3$, $b \ge m$ \\
 Prop.~\ref{prop:ce-deep}, Prop.~\ref{prop:ce-engel-222} & Proved & exact polynomial brackets in $\mathbb{Q}[k]$; thresholds checked in \texttt{tests/test\_paper2\_theorems.py} \\
 Table~\ref{tab:luroth-cb} & Certified computation & nine anomalies, $b \in \{2,4,6,8,9,10,12,16\}$, exact integer agreement \\
 $\chi^2$ test of $\C$ vs.\ Jager--de Vroedt law (Sec.~\ref{sec:luroth-cb}) & Empirical [emp] & $N = 1{,}125{,}611$ certified L\"uroth digits (from $10^6$ decimal digits), $K \in \{15,20,25,30,50,100\}$, Holm--Bonferroni; $C_{10}$ control $N = 1{,}152{,}549$ \\ \bottomrule
@@ -406,7 +406,7 @@ In~\cite{LP26} we noted numerically that the $m$-bonacci generating rationals ($
 begin with $[b - 2, b - 1, b]$ but exhibit varying Pierce length in $b$. The following theorem
 resolves this completely for every $m \ge 3$ and every base $b \ge m$:
 
-\begin{theorem}[Complete $m$-bonacci Pierce remainder-chain classification]\label{thm:mbonacci}
+\begin{theorem}[Complete $m$-bonacci Pierce remainder-chain classification (Lean: Parts~1--2)]\label{thm:mbonacci}
 For integers $m \ge 3$ and $b \ge m$, let $D_m(b) := b^m - \sum_{j=0}^{m-1} b^j = \frac{(b-2)b^m + 1}{b-1}$,
 so that $\frac{b^{m-1}}{D_m(b)} = \sum_{n=1}^\infty T_n^{(m)} b^{-n}$ is the generating rational of
 the $m$-bonacci sequence ($T_1^{(m)} = 1$, $T_n^{(m)} = \sum_{j=1}^m T_{n-j}^{(m)}$). Then:
@@ -457,7 +457,7 @@ $r_k = D_m(b) \bmod r_{k-1}$:
 \end{enumerate}
 \end{proof}
 
-\begin{corollary}[Exact global maximum Pierce length and classification of extremal bases]\label{cor:mbonacci-max}
+\begin{corollary}[Exact global maximum Pierce length and classification of extremal bases (Lean: general statement)]\label{cor:mbonacci-max}
 For every $m \ge 3$, put $M := D_m(m) = \frac{(m - 2)m^m + 1}{m - 1}$ and
 $L := \operatorname{lcm}(1, 2, \dots, M)$. The global maximum canonical Pierce length of
 $\frac{b^{m-1}}{D_m(b)}$ across all integer bases $b \ge m$ is \emph{exactly} $L_{\max}(m) = M + 5$,
@@ -881,7 +881,8 @@ lift back to positive order $d_j = s_j \ge 1$ whenever a right-side cylinder bou
 \begin{theorem}[Effective formal Laurent dichotomy for L\"uroth expansions]\label{thm:luroth-dichotomy}
 Let $(u_n)_{n \ge 1}$ be a sequence of nonnegative integers with $u_1 \ge 1$ and infinitely many
 nonzero terms, let $F(t) := \sum_{n=1}^\infty u_n t^n \in \mathbb{Z}[[t]]$, and let
-$x_b := \sum_{n=1}^\infty u_n b^{-n} \in (0, 1)$. Fix $k \ge 1$. Starting from $z_0(t) = F(t)$
+$x_b \in (0, 1)$ be the base-$b$ concatenation of $(u_n)_{n \ge 1}$ (as in
+Theorem~\ref{thm:dichotomy}; $x_b = F(1/b)$ only while every $u_n < b$). Fix $k \ge 1$. Starting from $z_0(t) = F(t)$
 (order $d_0 = 1$), inductively on each congruence branch $b \equiv r \pmod{M_{j-1}}$ where
 $z_{j-1}(t)$ has order $d_{j-1} \ge 0$ and leading coefficient $c_{j-1} > 0$, write
 \[
@@ -1514,7 +1515,24 @@ thanks the maintainers of the OEIS and the open-source Python and \texttt{gmpy2}
 The author reports there are no competing interests to declare.
 
 \subsection*{Declaration of Generative AI Use}
-In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}
+(\doi{10.5281/zenodo.24693622}), the computational tool with which the expansions, formal Laurent
+trees and certificates underlying the results of this paper were obtained and checked. All definitions,
+theorems, proofs and conclusions are the responsibility of the author, and every numerical claim is
+reproduced by the scripts listed in Section~\ref{sec:code}.
+
+\subsection*{Formal verification}
+Parts~1 and~2 of Theorem~\ref{thm:mbonacci} and the general statement of
+Corollary~\ref{cor:mbonacci-max} (the bound $M + 5$, its characterization by $b > m + M$ and
+$D_m(b) \equiv -1 \pmod L$, and the existence of extremal bases) are formally verified in Lean~4 with
+Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files compile without \texttt{sorry}; see
+\nolinkurl{lean_formalizacion/LeanFormalizacion/P2.lean}. Part~3 of Theorem~\ref{thm:mbonacci}, the
+numerical data for $m = 3, 4, 5$ in Corollary~\ref{cor:mbonacci-max}, and the remaining results are not
+formalized; the computations are verified by the Python scripts, not by Lean.
 
 \appendix
 \section{Unified onset-threshold table}\label{app:thresholds}
@@ -1599,7 +1617,7 @@ $m$-bonacci Pierce (Cor.~\ref{cor:mbonacci-onset}) & $m = 3, 4, 5$ periodicity &
 \bibitem{JV69} H.~Jager and C.~de Vroedt, \emph{L\"uroth series and their ergodic properties},
   Indag. Math. (Proc.) \textbf{72} (1969), 31--42. \doi{10.1016/1385-7258(69)90023-7}
 \bibitem{LP26} N.~Le\'on Parra, \emph{Engel and Pierce expansions of concatenation-normal constants},
-  Zenodo (2026), Version 1.0. \doi{10.5281/zenodo.24693622}
+  Zenodo archive of the \texttt{ceexp} repository (2026). \doi{10.5281/zenodo.24693622}
 \bibitem{Lu83} J.~L\"uroth, \emph{Ueber eine eindeutige Entwickelung von Zahlen in eine unendliche Reihe},
   Math. Ann. \textbf{21} (1883), 411--423. \doi{10.1007/BF01443883}
 \bibitem{Sc61} A.~Schinzel, \emph{On some problems of the arithmetical theory of continued fractions},

@@ -38,6 +38,9 @@ from typing import Any
 
 from ceexp import _backend, certify_rational_interval, verify_certificate
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 HERE = Path(__file__).resolve().parent
 MANIFEST_PATH = HERE / "paper15_certificates.json"
 README_PATH = HERE / "README.md"
