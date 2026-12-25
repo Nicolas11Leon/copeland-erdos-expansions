@@ -107,7 +107,7 @@ whenever the respective set is nonempty.
 
 Note why the exact-degree constraint $b \nmid m$ is essential at $k \ge 1$: if $b = p$ is prime and $m = p \cdot p^k$, then $m p^k = p^{2k+1}$ has no divisor strictly between $p^k$ and $p^{k+1}$, yet $m / p^k = p$ already lies in $\mathcal{N}_0^{(p)} = \PP$. Theorem~\ref{thm:extinction} below proves a far deeper reason for grading by exact degree: for every composite base ($\omega(b) \ge 2$), every fixed $x > 1$ eventually becomes reducible once embedded at sufficiently high precision $k$.
 
-\begin{theorem}[Unified Divisor-Interval Criterion and Pointwise Predecessor Law]\label{thm:unified-char}
+\begin{theorem}[Unified Divisor-Interval Criterion and Pointwise Predecessor Law (Lean: (3))]\label{thm:unified-char}
 Fix any integer base $b \ge 2$.
 \begin{enumerate}
   \item \textbf{Degree-$0$ unification:} $\mathcal{N}_0^{(b)} = \PP$, the exact set of rational primes.
@@ -148,7 +148,7 @@ If $t > b^k$, then $u := b^k \in S_k(b)$ automatically satisfies $b^k / d < b^k 
 
 Below $1$, Paper~\cite{LP26r} proved the universal lower barrier $m \ge \lceil b^k / p_1 \rceil$ for all $m \in D_k^{(b)}$ (without coprimality). Across the unit mirror, the exact dual phenomenon is far stronger: above a finite rational ceiling $W_k(b)$, \emph{every} composite numerator---whether coprime to $b$ or not---is extinguished from $M_k^{(b)}$, leaving an infinite ray consisting exclusively of rational primes.
 
-\begin{theorem}[Sharp Universal Upper Wall $W_k(b)$ and Closed-Form Gap Identity]\label{thm:upper-wall}
+\begin{theorem}[Sharp Universal Upper Wall $W_k(b)$ and Closed-Form Gap Identity (Lean: attainment in (3))]\label{thm:upper-wall}
 Fix any integer base $b = \prod_{i=1}^s p_i^{e_i} \ge 2$ ($p_1 < \dots < p_s$) and any precision level $k \ge 1$. Write $E_i := k e_i$ and $H_i := \prod_{j=1}^{i-1} p_j^{E_j}$ (with empty product $H_1 := 1$). Define
 \begin{equation}\label{eq:wall-def}
   W_k(b) \;:=\; \max_{u < v \text{ consec.\ in } S_k(b)} \frac{v}{u}
@@ -262,7 +262,7 @@ $65$ & $5$ & $2$ & $4{,}225$ & $5$ & $2{,}288$ & $4.99290$ & $0$ & $0$ \\
 
 For prime powers $b = p^e$ ($K := e k$), Paper~\cite[Theorem~3.1]{LP26v} proved that the sub-unit pure-prime window just above $p^{K-1}$ has square-root width $\ge 2\sqrt{p^{K-1}}$ and locks onto Fermat primes $2^r + 1$ in base $2$. Crossing the unit mirror to $M_k^{(p^e),\times}$ replaces lower successors by upper predecessors and flips Fermat primes $2^r + 1$ directly into \emph{Mersenne primes} $2^r - 1$.
 
-\begin{theorem}[Prime-Power Mirror Windows, Odd-Prime Sharpening, and Mersenne-Prime Frontiers]\label{thm:mersenne}
+\begin{theorem}[Prime-Power Mirror Windows, Odd-Prime Sharpening, and Mersenne-Prime Frontiers (Lean: steps of (2) and (3b))]\label{thm:mersenne}
 Let $b = p^e$ ($p$ prime, $e \ge 1$) and $K := e k \ge 2$, so that $b^k = p^K$.
 \begin{enumerate}
   \item \textbf{Exact criterion:} An integer $m \in (p^K, p^{K+1})$ with $p \nmid m$ belongs to $M_k^{(p^e),\times}$ if and only if every proper divisor $t \mid m$ satisfies $t < p^K$ and
@@ -304,7 +304,7 @@ Let $b = p^e$ ($p$ prime, $e \ge 1$) and $K := e k \ge 2$, so that $b^k = p^K$.
 \[
   m = (p^{a+1} - \alpha)(p^{c+1} - \beta) \le (p^{a+1} - 1)(p^{c+1} - 1) = p^{K+1} - p^{a+1} - p^{c+1} + 1.
 \]
-By convexity of $x \mapsto p^x$ subject to $(a+1)+(c+1) = K + 1$, $p^{a+1} + p^{c+1}$ is minimized at $\{a+1, c+1\} = \{\lfloor (K+1)/2 \rfloor, \lceil (K+1)/2 \rceil\}$, giving $m \le U(p, K)$. Including the sentinel $p^K$ from Definition~\ref{def:graded}(3) (for the case when no composite survivor exists) establishes~\eqref{eq:mersenne-ub}. For $K \in \{2, 3\}$ with $p \ge 3$ (or $K = 3, p = 2$), $U(p, K) - p^K = p^{K-1}(p - 2)(p + 1) + 1 \ge 1$; for $K \ge 4$, $\lceil(K+1)/2\rceil \le K - 1$ implies $p^{\lfloor(K+1)/2\rfloor} + p^{\lceil(K+1)/2\rceil} \le 2 p^{K-1} \le p^K(p - 1)$, so $U(p, K) - p^K \ge 1$. At $(p, K) = (2, 2)$, the only odd integers in $(4, 8)$ are the primes $5$ and $7$, giving $M_{\max}(2, 2) = 4 > 3 = U(2, 2)$ while the open-window prime-purity claim still holds vacuously.
+By convexity of $x \mapsto p^x$ subject to $(a+1)+(c+1) = K + 1$, $p^{a+1} + p^{c+1}$ is minimized at $\{a+1, c+1\} = \{\lfloor (K+1)/2 \rfloor, \lceil (K+1)/2 \rceil\}$, giving $m \le U(p, K)$. Including the sentinel $p^K$ from Definition~\ref{def:graded}(3) (for the case when no composite survivor exists) establishes~\eqref{eq:mersenne-ub}. For $K = 3$, $U(p, 3) - p^3 = p^2(p - 2)(p + 1) + 1 \ge 1$ for every $p \ge 2$; for $K = 2$ and $p \ge 3$, $U(p, 2) - p^2 = p(p^2 - 2p - 1) + 1 \ge 7$; for $K \ge 4$, $\lceil(K+1)/2\rceil \le K - 1$ implies $p^{\lfloor(K+1)/2\rfloor} + p^{\lceil(K+1)/2\rceil} \le 2 p^{K-1} \le p^K(p - 1)$, so $U(p, K) - p^K \ge 1$. At $(p, K) = (2, 2)$, the only odd integers in $(4, 8)$ are the primes $5$ and $7$, giving $M_{\max}(2, 2) = 4 > 3 = U(2, 2)$ while the open-window prime-purity claim still holds vacuously.
 
 When $p \ge 3$ is odd, if $m \in M_k^{(p^e),\times}$ is even, then $t = 2$ has $\prv_{S_k(p^e)}(2) = 1$, so Theorem~\ref{thm:unified-char}(4) at $d = m/2$ requires $1 \cdot (m/2) \le p^K$, i.e.\ $m \le 2 p^K$. Hence any composite $m = r s \in M_k^{(p^e),\times}$ strictly above $2 p^K$ must be odd; both $r, s$ are odd while $p^{a+1} - 1$ and $p^{c+1} - 1$ are even, forcing $\alpha, \beta \ge 2$ and proving~\eqref{eq:odd-ub}.
 
@@ -477,7 +477,7 @@ Now let $k \ge 6$ and let $m > \frac{3}{2} 10^k$ be composite with $\gcd(m, 10) 
 In all three cases $\prv_{S_k(10)}(p) \cdot (m/p) \ge \frac{2}{3} m > 10^k$, killing $m$ by Theorem~\ref{thm:unified-char}(4). Direct verification on $1{,}843, 15{,}721, 157{,}921$ (where missing powers $2^4, 2^6$ open smooth gaps $(10, 20), (50, 80)$ in $S_k(10)$) and $1{,}499{,}937$ establishes~(2).
 \end{proof}
 
-\begin{corollary}[Elementary Primorial Mirror Exhaustion]\label{cor:primorial-mirror}
+\begin{corollary}[Elementary Primorial Mirror Exhaustion (Lean: final inequality)]\label{cor:primorial-mirror}
 For every primorial $P_m\# := \prod_{i=1}^m p_i$ with $m \ge 2$,
 \[
   \Theta^*(P_m\#) \;<\; \frac{p_m + 1}{p_m - 1} \;\xrightarrow{\;m \to \infty\;}\; 1^+.
@@ -613,9 +613,9 @@ $510{,}510$ ($P_7\#$) & $37/39$ & $(37, 39)$ & $96$ & $19/18$ & $(19, 18)$ & $60
 \section{Higher-Arity Super-Unit Irreducibles \texorpdfstring{$M_k^{(b, r)}$}{Mk(b, r)}: \texorpdfstring{$\omega(b) \le 2$}{omega(b) <= 2} Nesting and Delayed \texorpdfstring{$\omega(b) = 3$}{omega(b) = 3} Shattering}\label{sec:rary}
 % ===========================================================================
 
-Below $1$, Paper~\cite[Theorem~6.1]{LP26v} proved binary-to-ternary inclusion $D_k^{(b, 2)} \subseteq D_k^{(b, 3)}$ for all $\omega(b) \le 2$ and immediate shattering at $k = 1$ in the smallest $3$-prime bases $b = 30$ and $b = 105$. Above $1$, a sharper pigeonhole argument establishes nesting $M_k^{(b, r)} \subseteq M_k^{(b, r+1)}$ across \emph{all} arities $r \ge 2$ whenever $\omega(b) \le 2$, yet $\omega(b) = 3$ shattering displays a striking geometric asymmetry: $b = 30$ resists shattering through $k = 1, 2$ and breaks only at $k = 3$, whereas $b = 42, 110, 231$ shatter immediately at $k = 1$.
+Below $1$, Paper~\cite[Theorem~6.1]{LP26v} proved all-arity nesting $D_k^{(b, r)} \subseteq D_k^{(b, r+1)}$ ($r \ge 2$) for all $\omega(b) \le 2$ and immediate shattering at $k = 1$ in the smallest $3$-prime bases $b = 30$ and $b = 105$. Above $1$, the analogous pigeonhole argument establishes nesting $M_k^{(b, r)} \subseteq M_k^{(b, r+1)}$ across \emph{all} arities $r \ge 2$ whenever $\omega(b) \le 2$, yet $\omega(b) = 3$ shattering displays a striking geometric asymmetry: $b = 30$ resists shattering through $k = 1, 2$ and breaks only at $k = 3$, whereas $b = 42, 110, 231$ shatter immediately at $k = 1$.
 
-\begin{theorem}[Super-Unit All-Arity Nesting and Asymmetrically Delayed $\omega(b) = 3$ Shattering]\label{thm:rary-mirror}
+\begin{theorem}[Super-Unit All-Arity Nesting and Asymmetrically Delayed $\omega(b) = 3$ Shattering (Lean: merge step of (1))]\label{thm:rary-mirror}
 Fix integers $b \ge 2$ and $k \ge 1$.
 \begin{enumerate}
   \item \textbf{Unconditional all-arity nesting for $\omega(b) \le 2$:} For every base $b \ge 2$ with $\omega(b) \le 2$, every $k \ge 1$, and every arity $r \ge 2$,
@@ -666,7 +666,7 @@ $210$ & $4$ & $1$ & $2$ & $5$ & $212 \cdot 225 \cdot 245 = 265 \cdot 210^2$ \\
 
 Why must Definition~\ref{def:graded} grade $\mathcal{N}^{(b)}$ by exact positional degree $k = \deg_b(x)$ rather than allowing a fixed rational $x = m_0 / b^{k_0} > 1$ to be tested at arbitrarily high precision $k \ge k_0$ (as $m = m_0 b^{k - k_0}$)? In a prime-power base $b = p^e$, a prime-numerator $x = p_0 / p^{e k_0} \in (1, p)$ survives at \emph{every} precision $k \ge k_0$ because $p_0 p^{e(2k-k_0)}$ has no divisor strictly in $(p^{ek}, p_0 p^{e(k-k_0)})$. In every composite base ($\omega(b) \ge 2$), the opposite holds: every fixed $x > 1$ dies at a finite precision level governed by continued-fraction convergents of $\log_{p_1}(p_2)$.
 
-\begin{theorem}[Universal Finite Extinction and Diophantine Lifetime Criterion]\label{thm:extinction}
+\begin{theorem}[Universal Finite Extinction and Diophantine Lifetime Criterion (Lean: permanence in (1))]\label{thm:extinction}
 Let $b = \prod_{i=1}^s p_i^{e_i}$ be a composite base ($\omega(b) \ge 2$), and fix any base-$b$ rational $x = m_0 / b^{k_0} > 1$ ($k_0 \ge 0$, $m_0 > b^{k_0}$). Define its \emph{extinction level}
 \[
   k_{\mathrm{death}}(b, x) \;:=\; \min\bigl\{k \ge k_0 : (x b^k) \cdot b^k \text{ has a divisor strictly in } (b^k, x b^k)\bigr\}.
@@ -708,7 +708,7 @@ Now examine the sign of $(u, v)$ for $k \ge k_0$. The pair $(0, 0)$ violates $1 
 
 As a diagnostic example illustrating why both coordinates of $k_-$ are essential, take $b = 6$, $x = 11/6$, and $k_0 = 1$: the convergent $a_0 / c_0 = 1/1 < \log_2 3$ yields $3/2 \in (1, 11/6)$ with exact first admissible level $k_-(1, 1) = \max\{\lceil 1/1 \rceil,\, 1 + \lceil 1/1 \rceil\} = 2$ (indeed, at $k = 1$, $11 \cdot 6 = 66$ has no divisor strictly in $(6, 11)$, whereas at $k = 2$, $11 \cdot 6^3 = 2{,}376$ has divisors $44, 54 \in (36, 66)$).
 
-Using \texttt{ceexp}~v4.1.0 to certify $\operatorname{CF}(\log_{p_1} p_2)$ across four composite bases ($b = 6, 10, 14, 15$), Table~\ref{tab:lifetimes} records exact extinction levels $k_{\mathrm{death}}(b, x)$ verified exhaustively over all smaller levels $k$. All six prime-numerator entries ($7/6, 37/36, 11/10, 101/100, 197/196, 227/225$) attain $k_-$ or $k_+$ on a continued-fraction convergent $a_n / c_n$ of $\log_{p_1}(p_2)$: $3/2$ ($k_- = 3$), $19/12$ ($k_- = 19$), $7/3$ ($k_+ = 8$), $65/28$ ($k_- = 65$), $306/109$ ($k_- = 306$), and $63/43$ ($k_+ = 65$). By contrast, composite numerators can borrow prime factors of $m_0$ to die earlier: $1.001 = 7 \cdot 11 \cdot 13 / 10^3$ borrows $d = 11$ ($k = 29 < 65$), and $38/6^2 = 2 \cdot 19 / 6^2$ shares a factor of $2$ with $b = 6$ (raising the upper bound on $v_2(a)$ by $1$ so $2^8 / 3^5$ strikes at $k = 9$, one level earlier than $k_+(8, 5) = 10$ for $k_0 = 2$). Across all $100$ two-decimal rationals $1.01, 1.02, \dots, 2.00$ in base $10$, the exact lifetime histogram is $\{2:43,\; 3:35,\; 4:1,\; 5:1,\; 6:2,\; 7:3,\; 8:5,\; 9:8,\; 18:1,\; 65:1\}$, with $1.02$ dying at $k = 18$ ($3 \cdot 2^{17}/5^8$) and $1.01$ at $k = 65$ ($5^{28}/2^{65}$).
+Using \texttt{ceexp}~v4.1.0 to certify $\operatorname{CF}(\log_{p_1} p_2)$ across four composite bases ($b = 6, 10, 14, 15$), Table~\ref{tab:lifetimes} records exact extinction levels $k_{\mathrm{death}}(b, x)$ verified exhaustively over all smaller levels $k$. All six prime-numerator entries ($7/6, 37/36, 11/10, 101/100, 197/196, 227/225$) attain $k_-$ or $k_+$ on a continued-fraction convergent $a_n / c_n$ of $\log_{p_1}(p_2)$: $3/2$ ($k_- = 3$), $19/12$ ($k_- = 19$), $7/3$ ($k_+ = 8$), $65/28$ ($k_- = 65$), $306/109$ ($k_- = 306$), and $63/43$ ($k_+ = 65$). By contrast, composite numerators can borrow prime factors of $m_0$ to die earlier: $1.001 = 7 \cdot 11 \cdot 13 / 10^3$ borrows $d = 11$ ($k = 29 < 65$), and $38/6^2 = 2 \cdot 19 / 6^2$ shares a factor of $2$ with $b = 6$ (raising the upper bound on $v_2(a)$ by $1$ so $2^8 / 3^5$ strikes at $k = 9$, one level earlier than $k_+(8, 5) = 10$ for $k_0 = 2$). Across all $100$ two-decimal rationals $1.01, 1.02, \dots, 2.00$ in base $10$ (each written as $x = (100 + j)/10^2$ with $k_0 = 2$), the exact lifetime histogram is $\{2:43,\; 3:35,\; 4:1,\; 5:1,\; 6:2,\; 7:3,\; 8:5,\; 9:8,\; 18:1,\; 65:1\}$, with $1.02$ dying at $k = 18$ ($3 \cdot 2^{17}/5^8$) and $1.01$ at $k = 65$ ($5^{28}/2^{65}$).
 
 \begin{table}[ht]
 \centering
@@ -808,7 +808,7 @@ For $t \in (0, 1)$, the alternating eta series satisfies $(1 - 2^{1-t})\zeta(t) 
 \section{Empirical Spectral Transfer and Cross-Paper Diagnostics {[emp]}}\label{sec:empirical}
 % ===========================================================================
 
-To test the finite-scale visibility of Theorem~\ref{thm:zeta} and connect the graded family $\mathcal{N}^{(b)}$ directly to the companion invariants of~\cite{LP26h,LP26i,LP26m,LP26q,LP26s,LP26t,LP26u}, we record two controlled empirical experiments {[emp]} executed on \texttt{ceexp}~v4.1.0.
+To test the finite-scale visibility of Theorem~\ref{thm:zeta} and connect the graded family $\mathcal{N}^{(b)}$ directly to the companion invariants of~\cite{LP26h,LP26m,LP26q,LP26s,LP26t,LP26u}, we record two controlled empirical experiments {[emp]} executed on \texttt{ceexp}~v4.1.0.
 
 \subsection{Million-Scale Hann-Windowed Riemann-Zero Spectrometer {[emp]}}
 
@@ -846,10 +846,10 @@ $M_3^{(10)}$ (exact) & $(1{,}000, 10^6)$ & $-3.430$ ($0.313$) & $30/30$ & $-0.33
 
 \subsection{Cross-Paper Invariant Bridges {[emp]}}
 
-We record four descriptive cross-paper diagnostics comparing $D_k^{(10)}$ and $M_k^{(10)}$ against companion invariants from~\cite{LP26h,LP26i,LP26m,LP26q,LP26s,LP26t,LP26u} using \texttt{ceexp}~v4.1.0. No unarchived multiple-testing family is claimed here; all modular-residue, pseudoprime, M\"obius--Teichm\"uller, Gaussian-norm, and power-tower quantities below are recomputed and asserted deterministically by \path{verify_paper23.py}, while the root-carry locking column and $\Sigma\Delta$ variance are quoted strictly as companion-paper summary values from~\cite{LP26i,LP26m}:
+We record four descriptive cross-paper diagnostics comparing $D_k^{(10)}$ and $M_k^{(10)}$ against companion invariants from~\cite{LP26h,LP26m,LP26q,LP26s,LP26t,LP26u} using \texttt{ceexp}~v4.1.0. No unarchived multiple-testing family is claimed here; all modular-residue, pseudoprime, M\"obius--Teichm\"uller, Gaussian-norm, and power-tower quantities below are recomputed and asserted deterministically by \path{verify_paper23.py}, while the root-carry locking counts are reproduced by \path{carry_lock_table.py}:
 \begin{enumerate}
   \item \textbf{Modular power-residue thermometry~\cite{LP26q}:} Writing $N_b(n) := (b^n \bmod n)/n$, coprime composite impostors on opposite sides of the unit mirror exhibit virtually identical base-$2$ mean temperature: $\bar{N}_2(D_4^{(10)}\text{ imp.}) = 0.2826$ ($N = 1{,}545$) versus $\bar{N}_2(M_4^{(10),\times}\text{ imp.}) = 0.2824$ ($N = 602$). Full $M_4^{(10)}$ composite impostors ($N = 2{,}185$, including multiples of $2$ and $5$) exhibit a base-$10$ thermal jump $\bar{N}_{10} - \bar{N}_2 = 0.3660 - 0.1998 = +0.1662$ (descriptive paired $t = +20.46$ over the $N = 2{,}185$ integers; no independent-sample $p$-value is claimed).
-  \item \textbf{Root-carry locking and $\Sigma\Delta$ variance~\cite{LP26i,LP26m}:} Companion-paper summaries over $600$-step square-root carry chains report $596/600$ ($99.3\%$) zero-carry locking on $M_4^{(10)}$ ($\Sigma\Delta$ variance $135.47$ at window $W = 100$) versus $582/600$ ($97.0\%$) on $D_4^{(10)}$ and $534/600$ ($89.0\%$) on primes $\PP$ (cited from~\cite{LP26i,LP26m}; not re-executed in \path{verify_paper23.py}).
+  \item \textbf{Root-carry locking~\cite{LP26m}:} With the carry step $\Delta_j := \lfloor \sqrt{a_{j+1}} \rfloor - \lfloor \sqrt{a_j} \rfloor$ over the $599$ steps between the first $600$ terms, zero-carry steps $\Delta_j = 0$ occur $596/599$ ($99.5\%$) times on $M_4^{(10)}$, versus $582/599$ ($97.2\%$) on $D_4^{(10)}$ and $534/599$ ($89.1\%$) on the primes $\PP$ (exact integer square roots; reproduced by \path{carry_lock_table.py}, not by \path{verify_paper23.py}).
   \item \textbf{Base-$2$ Fermat pseudoprimes and M\"obius--Teichm\"uller zeros~\cite{LP26h,LP26s}:} Among all $36$ odd composite base-$2$ Fermat pseudoprimes ($2^n \equiv 2 \pmod n$) up to $20{,}000$, exactly two survive in $D_4^{(10)}$ ($8{,}321 = 53 \cdot 157$, with $g_2(8{,}321) = -2$ by the semiprime equivalence of~\cite{LP26h}, and $8{,}481 = 3 \cdot 11 \cdot 257$) and two survive in $M_4^{(10)}$ ($10{,}261 = 31 \cdot 331$ with $g_2(10{,}261) = -2$, and the Carmichael number $10{,}585 = 5 \cdot 29 \cdot 73$). Among the $7$ odd composite zeros of the M\"obius--Teichm\"uller anti-sequence $g_2(n) = (\mu * f_2)(n) = 0$ up to $20{,}000$, none survive in $D_4^{(10)}$ and exactly one survives in $M_4^{(10)}$, namely $12{,}005 = 5 \cdot 7^4$.
   \item \textbf{Gaussian $\Z[i]$ norm enrichment~\cite{LP26t} and power-tower expansions~\cite{LP26u}:} Among first-quadrant Gaussian lattice points with norm $a^2 + b^2 \in [500, 1{,}000)$, $262 / 392$ ($66.8\%$) have norm in $D_3^{(10)}$, versus $353 / 782$ ($45.1\%$) in $M_3^{(10)}$ on $(1{,}000, 2{,}000)$. Exact rational evaluation of $S_{\mathcal{A}} = \sum_{n \in \mathcal{A}} n^{-n}$ yields continued-fraction prefixes $[0; 2917, 1, 11]$ on $D_1^{(10)} = \{5, 6, 7, 8, 9\}$ and $[0; 276205731956, 1, 1, 3, 1, 1, 2, 1, 20, 1, 1]$ on $M_1^{(10)} \cap [11, 29]$.
 \end{enumerate}
@@ -857,17 +857,17 @@ We record four descriptive cross-paper diagnostics comparing $D_k^{(10)}$ and $M
 \begin{table}[ht]
 \centering
 \footnotesize
-\caption{Summary {[emp]} of cross-paper diagnostics linking $D_k^{(10)}$ and $M_k^{(10)}$ to companion invariants in~\cite{LP26h,LP26i,LP26m,LP26q,LP26s,LP26t}. Columns $N$ through $2^n \equiv 2 \pmod n$ are recomputed directly in \texttt{verify\_paper23.py} (using the first $2{,}000$ primes and the first $2{,}000$ composites in $(5{,}000, 10^4)$); the final carry-lock column is cited from~\cite{LP26i,LP26m}.}
+\caption{Summary {[emp]} of cross-paper diagnostics linking $D_k^{(10)}$ and $M_k^{(10)}$ to companion invariants in~\cite{LP26h,LP26m,LP26q,LP26s,LP26t}. Columns $N$ through $2^n \equiv 2 \pmod n$ are recomputed directly in \texttt{verify\_paper23.py} (using the first $2{,}000$ primes and the first $2{,}000$ composites in $(5{,}000, 10^4)$); the final carry-lock column counts zero-carry steps among the $599$ steps between the first $600$ terms and is reproduced by \texttt{carry\_lock\_table.py}.}
 \label{tab:cross-paper}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-Family (base $10$, $k = 4$) & $N$ & $\bar{N}_2$ & $\bar{N}_{10}$ & $\bar{N}_{30}$ & $2^n \equiv 2 \pmod n$ & Carry lock ($/600$) \\
+Family (base $10$, $k = 4$) & $N$ & $\bar{N}_2$ & $\bar{N}_{10}$ & $\bar{N}_{30}$ & $2^n \equiv 2 \pmod n$ & Carry lock ($/599$) \\
 \midrule
-Rational primes $\PP$ & $2{,}000$ & $0.0020$ & $0.0072$ & $0.0166$ & $100.0\%$ & $534$ ($89.0\%$) \\
-$D_4^{(10)}$ all & $2{,}105$ & $0.2075$ & $0.2557$ & $0.3086$ & $26.7\%$ & $582$ ($97.0\%$) \\
-$D_4^{(10)}$ composite impostors & $1{,}545$ & $0.2826$ & $0.3478$ & $0.4189$ & $0.1\%$ & $577$ ($96.2\%$) \\
-$M_4^{(10)} \cap (10^4, 2\cdot 10^4)$ all & $3{,}218$ & $0.1357$ & $0.2488$ & $0.2566$ & $32.2\%$ & $596$ ($99.3\%$) \\
-$M_4^{(10)}$ composite impostors & $2{,}185$ & $0.1998$ & $0.3660$ & $0.3769$ & $0.1\%$ & $595$ ($99.2\%$) \\
+Rational primes $\PP$ & $2{,}000$ & $0.0020$ & $0.0072$ & $0.0166$ & $100.0\%$ & $534$ ($89.1\%$) \\
+$D_4^{(10)}$ all & $2{,}105$ & $0.2075$ & $0.2557$ & $0.3086$ & $26.7\%$ & $582$ ($97.2\%$) \\
+$D_4^{(10)}$ composite impostors & $1{,}545$ & $0.2826$ & $0.3478$ & $0.4189$ & $0.1\%$ & $577$ ($96.3\%$) \\
+$M_4^{(10)} \cap (10^4, 2\cdot 10^4)$ all & $3{,}218$ & $0.1357$ & $0.2488$ & $0.2566$ & $32.2\%$ & $596$ ($99.5\%$) \\
+$M_4^{(10)}$ composite impostors & $2{,}185$ & $0.1998$ & $0.3660$ & $0.3769$ & $0.1\%$ & $595$ ($99.3\%$) \\
 $M_4^{(10),\times}$ coprime impostors & $602$ & $0.2824$ & $0.3627$ & $0.4967$ & $0.2\%$ & --- \\
 Composites in $(5{,}000, 10^4)$ & $2{,}000$ & $0.3639$ & $0.4467$ & $0.4712$ & $0.1\%$ & --- \\
 \bottomrule
@@ -878,7 +878,7 @@ Composites in $(5{,}000, 10^4)$ & $2{,}000$ & $0.3639$ & $0.4467$ & $0.4712$ & $
 \section{Reproducibility, Software Verification, and Archival Sequences}\label{sec:repro}
 % ===========================================================================
 
-Our verification separates three distinct epistemic tiers: (i)~general structural statements proved analytically in the text (Theorems~\ref{thm:unified-char}, \ref{thm:upper-wall}, \ref{thm:mersenne}, \ref{thm:dual-phase}, \ref{thm:upper-branch}, \ref{thm:rary-mirror}, \ref{thm:extinction}, and~\ref{thm:zeta}, Propositions~\ref{prop:wall-attainment} and~\ref{prop:scaling-cert}, and Corollaries~\ref{cor:base10-mirror} and~\ref{cor:primorial-mirror}); (ii)~finite tables, box certificates, exact-integer extinction levels, wall-attainment checks ($2 \le B \le 20{,}000$), and base-$10$ upper-strip enumerations certified deterministically by \path{verify_paper23.py}; and (iii)~empirical spectral and modular diagnostics ({[emp]}) of Section~\ref{sec:empirical} reproduced numerically by \path{verify_paper23.py} (except for the carry-lock column quoted from~\cite{LP26i,LP26m}). Specifically, \path{verify_paper23.py} checks: Theorem~\ref{thm:unified-char} across eight bases; the Sharp Universal Upper Wall $W_k(b)$, its closed-form gap identity~\eqref{eq:wall-closed-form} against sorted divisors for all $2 \le B \le 2{,}500$, the exact boundary-attainment characterization (Proposition~\ref{prop:wall-attainment}) exhaustively for all $2 \le B \le 20{,}000$ (including $B \in \{70, 102, 114, 130, 154, 170\}$), and all $18$ scans and $p_2^{k e_2 + 1}$ attainments of Theorem~\ref{thm:upper-wall} and Table~\ref{tab:upper-wall}; all $18$ entries of Table~\ref{tab:mmax-base2} ($k = 3, \dots, 20$) together with the $(p, K) = (2, 2)$ sentinel regression, Mersenne-prime characterizations, and odd prime-power hits of Theorem~\ref{thm:mersenne}; all $23$ complete prefix-and-window certificates of Table~\ref{tab:mirror-atlas} through $P_7\# = 510{,}510$ together with the $b = 10, L = 16$ false-candidate rejections (Proposition~\ref{prop:scaling-cert}, Theorem~\ref{thm:dual-phase}, Corollary~\ref{cor:primorial-mirror}); the exact base-$10$ mirror onset $k_0^*(10) = 6$ (Corollary~\ref{cor:base10-mirror}), exhaustive divisor-multiple sieving of the $k = 6$ base-$10$ upper strip $(7 \cdot 10^6 / 5,\, 3 \cdot 10^6 / 2)$ ($2{,}575$ composite coprime survivors, zero discrepancies with $m = 3 q$, $M_{\max}(10, 6) = 1{,}499{,}937$), $k = 5$ sharpness, and exact values of $3 P_<(10^k / 2)$ for $6 \le k \le 15$ (Theorem~\ref{thm:upper-branch}); all-arity nesting ($2 \le B \le 12$, $r = 2, \dots, 5$) and all shattering witnesses of Table~\ref{tab:rary-mirror} (Theorem~\ref{thm:rary-mirror}); the multi-base Diophantine lifetimes verified strictly in exact integer arithmetic (confirming no earlier witness at any $j \in [k_0, k_{\mathrm{death}} - 1]$ across all $13$ named cases), $(6, 11/6)$ regression, exact $k_\pm$ convergent checks, base-$10$ $100$-numerator histogram, and \texttt{ceexp}-certified $\operatorname{CF}(\log_{p_1} p_2)$ prefixes of Table~\ref{tab:lifetimes} (Theorem~\ref{thm:extinction}); exact $C(1/m) = -\mu(m)/m$ reference checks ($1 \le m \le 12$) and an independent direct-enumeration $s = 2$ check (with exact index-set equality) of Theorem~\ref{thm:zeta}; and the full $31$-zero spectral vectors and deterministic bounds of Table~\ref{tab:riemann-spec} together with the modular-residue, pseudoprime, M\"obius--Teichm\"uller, Gaussian-norm, and power-tower checks of Section~\ref{sec:empirical}. All assertions run under default Python (with an explicit runtime guard rejecting \texttt{-O}/\texttt{-OO}) and produce bit-identical output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
+Our verification separates three distinct epistemic tiers: (i)~general structural statements proved analytically in the text (Theorems~\ref{thm:unified-char}, \ref{thm:upper-wall}, \ref{thm:mersenne}, \ref{thm:dual-phase}, \ref{thm:upper-branch}, \ref{thm:rary-mirror}, \ref{thm:extinction}, and~\ref{thm:zeta}, Propositions~\ref{prop:wall-attainment} and~\ref{prop:scaling-cert}, and Corollaries~\ref{cor:base10-mirror} and~\ref{cor:primorial-mirror}); (ii)~finite tables, box certificates, exact-integer extinction levels, wall-attainment checks ($2 \le B \le 20{,}000$), and base-$10$ upper-strip enumerations certified deterministically by \path{verify_paper23.py}; and (iii)~empirical spectral and modular diagnostics ({[emp]}) of Section~\ref{sec:empirical} reproduced numerically by \path{verify_paper23.py} (except for the carry-lock column, reproduced by \path{carry_lock_table.py}). Specifically, \path{verify_paper23.py} checks: Theorem~\ref{thm:unified-char} across eight bases; the Sharp Universal Upper Wall $W_k(b)$, its closed-form gap identity~\eqref{eq:wall-closed-form} against sorted divisors for all $2 \le B \le 2{,}500$, the exact boundary-attainment characterization (Proposition~\ref{prop:wall-attainment}) exhaustively for all $2 \le B \le 20{,}000$ (including $B \in \{70, 102, 114, 130, 154, 170\}$), and all $18$ scans and $p_2^{k e_2 + 1}$ attainments of Theorem~\ref{thm:upper-wall} and Table~\ref{tab:upper-wall}; all $18$ entries of Table~\ref{tab:mmax-base2} ($k = 3, \dots, 20$) together with the $(p, K) = (2, 2)$ sentinel regression, Mersenne-prime characterizations, and odd prime-power hits of Theorem~\ref{thm:mersenne}; all $23$ complete prefix-and-window certificates of Table~\ref{tab:mirror-atlas} through $P_7\# = 510{,}510$ together with the $b = 10, L = 16$ false-candidate rejections (Proposition~\ref{prop:scaling-cert}, Theorem~\ref{thm:dual-phase}, Corollary~\ref{cor:primorial-mirror}); the exact base-$10$ mirror onset $k_0^*(10) = 6$ (Corollary~\ref{cor:base10-mirror}), exhaustive divisor-multiple sieving of the $k = 6$ base-$10$ upper strip $(7 \cdot 10^6 / 5,\, 3 \cdot 10^6 / 2)$ ($2{,}575$ composite coprime survivors, zero discrepancies with $m = 3 q$, $M_{\max}(10, 6) = 1{,}499{,}937$), $k = 5$ sharpness, and exact values of $3 P_<(10^k / 2)$ for $6 \le k \le 15$ (Theorem~\ref{thm:upper-branch}); all-arity nesting ($2 \le B \le 12$, $r = 2, \dots, 5$) and all shattering witnesses of Table~\ref{tab:rary-mirror} (Theorem~\ref{thm:rary-mirror}); the multi-base Diophantine lifetimes verified strictly in exact integer arithmetic (confirming no earlier witness at any $j \in [k_0, k_{\mathrm{death}} - 1]$ across all $13$ named cases), $(6, 11/6)$ regression, exact $k_\pm$ convergent checks, base-$10$ $100$-numerator histogram, and \texttt{ceexp}-certified $\operatorname{CF}(\log_{p_1} p_2)$ prefixes of Table~\ref{tab:lifetimes} (Theorem~\ref{thm:extinction}); exact $C(1/m) = -\mu(m)/m$ reference checks ($1 \le m \le 12$) and an independent direct-enumeration $s = 2$ check (with exact index-set equality) of Theorem~\ref{thm:zeta}; and the full $31$-zero spectral vectors and deterministic bounds of Table~\ref{tab:riemann-spec} together with the modular-residue, pseudoprime, M\"obius--Teichm\"uller, Gaussian-norm, and power-tower checks of Section~\ref{sec:empirical}. All assertions run under default Python (with an explicit runtime guard rejecting \texttt{-O}/\texttt{-OO}) and produce bit-identical output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
 
 Two natural sequences arising from this mirror duality are recorded for archival indexing (complementing the sub-unit sequences of~\cite{LP26v}):
 \begin{itemize}
@@ -888,8 +888,29 @@ Two natural sequences arising from this mirror duality are recorded for archival
   $47/36$, $7/6$, $11/10$, $13/12$, $17/16$, $19/18$, \dots
 \end{itemize}
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the scripts \path{verify_paper23.py} and
+\path{carry_lock_table.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P23.lean}.
+Theorem~\ref{thm:unified-char}(3); the attaining survivor $m = p_s^{E_s + 1}$ of
+Theorem~\ref{thm:upper-wall}(3) and Proposition~\ref{prop:wall-attainment}; in Theorem~\ref{thm:mersenne},
+the digit balance $a + c = K - 1$, the inequalities $U(p, K) > p^K$ for $K = 2, 3$, and the two
+inequalities of part~(3b); the bound $\Theta^*(b) < p_1$ of Theorem~\ref{thm:dual-phase}(1); the final
+inequality of Corollary~\ref{cor:primorial-mirror}; the merge step of Theorem~\ref{thm:rary-mirror}(1);
+the permanence of extinction in Theorem~\ref{thm:extinction}(1) and the example $b = 6$, $x = 11/6$; and
+the numerical step $e^{15} < 3{,}269{,}018$, $1 + 1/5625 < 15/14$ of Theorem~\ref{thm:upper-branch}(2). Not
+formalized: the closed-form gap identity, the box-covering lemma and the limits of
+Theorems~\ref{thm:dual-phase} and~\ref{thm:upper-branch} (Dirichlet's theorem and the prime number theorem),
+Dusart's estimate, the analytic continuation in Theorem~\ref{thm:zeta}, and every enumeration, which is
+verified by the Python scripts, not by Lean.
 
 \begin{thebibliography}{19}
 \bibitem{Du10}
@@ -906,7 +927,7 @@ Ann.\ of Math.\ (2) \textbf{168} (2008), 367--433.
 \bibitem{Fr68}
 C.-E.~Fr\"oberg,
 \emph{On the prime zeta function},
-BIT \textbf{8} (1968), 187--202.
+BIT \textbf{8} (1968), 187--202. \doi{10.1007/BF01933420}
 \doi{10.1007/BF01933420}
 
 \bibitem{HW08}
@@ -918,18 +939,13 @@ G.~H.~Hardy and E.~M.~Wright,
 \bibitem{LW20}
 E.~Landau and A.~Walfisz,
 \emph{\"Uber die Nichtfortsetzbarkeit einiger durch Dirichletsche Reihen definierter Funktionen},
-Rend.\ Circ.\ Mat.\ Palermo \textbf{44} (1920), 82--86.
+Rend.\ Circ.\ Mat.\ Palermo \textbf{44} (1920), 82--86. \doi{10.1007/BF03014596}
 \doi{10.1007/BF03014596}
 
 \bibitem{LP26h}
 N.~Le\'on Parra,
 \emph{M\"obius--Teichm\"uller Anti-Sequences of Modular Residue Operators: Exact $p$-adic Digit Extraction, Wieferich Criteria, and Dirichlet--Ces\`aro Laws},
 Zenodo, 2026. \doi{10.5281/zenodo.25388623}
-
-\bibitem{LP26i}
-N.~Le\'on Parra,
-\emph{Retrospective Sigma--Delta Duality, Class-I Hyperuniformity of Root Carry Chains, and Zeta-Locked $d$-th Root Polygonal Stars},
-Zenodo, 2026. \doi{10.5281/zenodo.25399915}
 
 \bibitem{LP26m}
 N.~Le\'on Parra,

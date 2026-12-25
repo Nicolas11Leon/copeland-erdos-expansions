@@ -83,7 +83,7 @@ concentrates onto the binary corner set
 \]
 which by quadratic reciprocity and Dirichlet's theorem on primes in arithmetic progressions is an $\F_2$-linear code $C(\mathbf{b}) := V(\mathbf{b}) \subseteq \F_2^d$ of dimension $r = \rank_{\F_2}(\mathbf{b})$ (the $\F_2$-rank of the squarefree parts of $b_1, \dots, b_d$ in $\Q^\times/(\Q^\times)^2$). While the cardinality $|V(\mathbf{b})| = 2^r$ depends only on the $\F_2$-rank, the Euclidean convex hull $\mathcal{P}(\mathbf{b}) := \conv(C(\mathbf{b})) \subseteq [0, 1]^d$ is a binary linear code polytope encoding the Hamming weights and overlap topology of the parity-check code $C(\mathbf{b})^\perp \subset \F_2^d$. Whenever every squarefree part uses at most two basis classes from $\Q^\times/(\Q^\times)^2$, $C(\mathbf{b})$ is the cut space of an explicit graph $G_{\mathbf{b}}$, so $\mathcal{P}(\mathbf{b}) = \CUT(G_{\mathbf{b}})$~\cite{BM86,DL97}.
 
-\begin{theorem}[Demihypercube, Cut-Polytope, and Hub-Join Volumes]\label{thm:polytopes}
+\begin{theorem}[Demihypercube, Cut-Polytope, and Hub-Join Volumes (Lean: final identity in (4))]\label{thm:polytopes}
 Let $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ have $\F_2$-rank $r = \dim_{\F_2} V(\mathbf{b})$, and let $\mathcal{P}(\mathbf{b}) := \conv(V(\mathbf{b})) \subseteq [0, 1]^d$ be the Hausdorff limit of $\conv\{\mathbf{N}_{\mathbf{b}}^{(1/2)}(p) : p \le X,\ p \nmid 2\prod b_i\}$ as $X \to \infty$.
 \begin{enumerate}
   \item \emph{(Full rank)} If $r = d$, then $\mathcal{P}(\mathbf{b}) = [0, 1]^d$ and $\Vol_d(\mathcal{P}(\mathbf{b})) = 1$.
@@ -113,7 +113,7 @@ Borwein and Borwein~\cite{BB01} discovered that the trigonometric sinc integral
 \]
 equals $1$ identically for odd integers $a_k = 2k+1$ across $n = 1, \dots, 6$ ($3, 5, \dots, 13$), before breaking abruptly at $a_7 = 15$ because $\sum_{k=1}^6 (2k+1)^{-1} < 1 < \sum_{k=1}^7 (2k+1)^{-1}$. Replacing odd integers by arithmetic sequences uncovers sharp rational breakdown thresholds alongside an entire class of infinite arithmetic sequences for which the integral \emph{never breaks}.
 
-\begin{theorem}[Arithmetic Borwein Breakdowns and Eternal Non-Breaking]\label{thm:borwein}
+\begin{theorem}[Arithmetic Borwein Breakdowns and Eternal Non-Breaking (Lean: the two single-term deficits in (1))]\label{thm:borwein}
 Let $(a_k)_{k \ge 1}$ be a strictly increasing sequence of integers $a_k \ge 2$.
 \begin{enumerate}
   \item \emph{(Exact finite breakdowns)}
@@ -155,7 +155,7 @@ Consider a sequence $(X_k)_{k=1}^N \subset [0, 1)$ linearly interpolated as $f_N
 \]
 Define the trapezoidal second moment $\E_N^{\mathrm{tr}}[X^2] := \frac{1}{N-1}\bigl(\sum_{k=1}^N X_k^2 - \frac{X_1^2 + X_N^2}{2}\bigr)$ and the mean square successive difference $\mathrm{MSSD}_N := \frac{1}{N-1}\sum_{k=1}^{N-1} (X_{k+1} - X_k)^2$.
 
-\begin{theorem}[Disk Volume, Arc Variation, and Model~A Carry Autocorrelation]\label{thm:antirandom}
+\begin{theorem}[Disk Volume, Arc Variation, and Model~A Carry Autocorrelation (Lean: identity~\eqref{eq:vdisk}; descent identity in (3))]\label{thm:antirandom}
 \leavevmode
 \begin{enumerate}
   \item \emph{(Exact disk-volume--MSSD identity)} For every $N \ge 2$ and every $(X_k)_{k=1}^N \subset [0, 1)$, the disk volume of revolution $V_{\mathrm{disk}}(N) := \pi \int_0^1 f_N(t)^2\,dt$ satisfies the \emph{exact} zero-error identity
@@ -209,7 +209,7 @@ The next theorem elevates both linear and quadratic Weyl rotations in our diagno
 \subsection{Eternal finite-slip phase-locking of regular inscribed polygons}
 For $n \ge 3$, the regular $n$-gon inscribed in the unit circle has area $A_{\mathrm{poly}}(n) = \frac{n}{2}\sin(2\pi/n) \in (0, \pi)$, so its normalized ratio $a(n) := \frac{n}{2\pi}\sin(2\pi/n) \in (0, 1)$ satisfies $1 - a(n) = \frac{2\pi^2}{3n^2} + O(n^{-4})$. In contrast to $\{\sqrt{p_n p_{n+1}}\}$, whose Model~A carry chain achieves asymptotic $100\%$ locking yet suffers infinitely many phase slips $Z(N) \gg (\log p_N)^2$ (as shown in the companion prime-gap study building on~\cite{LP26f}), the summable polygon deficit produces \emph{eternal locking after a finite, exact number of slips}.
 
-\begin{theorem}[Eternal Finite-Slip Polygon Locking]\label{thm:polygon}
+\begin{theorem}[Eternal Finite-Slip Polygon Locking (Lean: deficit bound and telescoping)]\label{thm:polygon}
 Let $(n_k)_{k \ge 1}$ be any strictly increasing sequence of integers $n_k \ge 3$, define $a_k := \frac{n_k}{2\pi}\sin(2\pi/n_k) \in (0, 1)$, and set $\Dpoly := \sum_{k=1}^\infty (1 - a_k)$, which converges because $0 < 1 - a_k < \frac{2\pi^2}{3n_k^2}$ and the $n_k$ are distinct. Then the total number of Model~A phase slips $Z(\infty) := \#\{k \ge 1 : c_k = 0\}$ is finite and equals $\lceil \Dpoly \rceil$, also when $\Dpoly \in \Z$. Moreover $\Dpoly < \frac{8\pi^2}{27} < \frac{3872}{1323} < 3$, so $1 \le Z(\infty) \le 3$ for every such sequence, and items~(1)--(3) attain all three values. In particular:
 \begin{enumerate}
   \item For odd primes ($n_k = p_{k+1} \ge 3$),
@@ -273,7 +273,7 @@ Let $\mathbf{b} = (b_1, \dots, b_d) \in \Z_{\ge 2}^d$ and write each $b_i = u_i 
 
 If every $u_j$ is a product of at most two elements from a fixed $\F_2$-basis $\{e_1, \dots, e_r\}$ of $\langle u_1, \dots, u_d \rangle \subset \Q^\times/(\Q^\times)^2$, define a graph $G_{\mathbf{b}}$ on vertices $\{0_{\mathrm{root}}, 1, \dots, r\}$ by placing an edge $\{0_{\mathrm{root}}, u\}$ for each $u_j = e_u$ and $\{u, v\}$ for each $u_j = e_u e_v$. Evaluating $s \in \F_2^r$ (with $s_{0_{\mathrm{root}}} := 0$) gives $\chi_j = s_u \oplus s_v$ across edge $e = \{u, v\}$, i.e.\ the cut vector $\delta(\{w : s_w = 1\})$ of $G_{\mathbf{b}}$. Hence $V(\mathbf{b})$ is the cut space of $G_{\mathbf{b}}$ and $\mathcal{P}(\mathbf{b}) = \CUT(G_{\mathbf{b}})$~\cite{BM86,DL97}.
 
-\begin{lemma}[Disjoint Corner-Simplex Decomposition of the Demihypercube]\label{lem:demi}
+\begin{lemma}[Disjoint Corner-Simplex Decomposition of the Demihypercube (Lean: disjointness in (1))]\label{lem:demi}
 For every integer $s \ge 2$, let $V_{\mathrm{even}}^{(s)} := \{v \in \{0, 1\}^s : \sum_{i=1}^s v_i \equiv 0 \pmod 2\}$ and $V_{\mathrm{odd}}^{(s)} := \{0, 1\}^s \setminus V_{\mathrm{even}}^{(s)}$. For each $v \in V_{\mathrm{odd}}^{(s)}$, define the open corner simplex
 \[
   S_v := \left\{x \in [0, 1]^s : \sum_{i=1}^{s} |x_i - v_i| < 1\right\}.
@@ -367,7 +367,7 @@ $(2, 3, 5, 7, 6, 10, 14)$ & $7$ & $4$ & $16$ & $7$ & Hub-join $\CUT(K_{1,1,3})$ 
 \section{Exact Arithmetic Borwein Integrals and Eternal Non-Breaking}\label{sec:borwein}
 % ===========================================================================
 
-For positive reals $a_1, \dots, a_n > 0$, Borwein and Borwein~\cite[Theorem~1]{BB01} established the exact evaluation
+For positive reals $a_1, \dots, a_n > 0$, Borwein and Borwein~\cite{BB01} established the exact evaluation
 \begin{equation}\label{eq:borwein-formula}
   B(a_1, \dots, a_n)
   := \frac{2}{\pi} \int_0^\infty \sinc(x) \prod_{k=1}^{n} \sinc\!\left(\frac{x}{a_k}\right) dx
@@ -643,7 +643,25 @@ The scripts \texttt{verify\_geom\_borwein.py} and \texttt{antirandom\_table.py},
 (vi) bit-for-bit verification of all $20$ \texttt{ceexp} certificates in $12$ entries, at \texttt{strict\_maximal=True}, under both the default and \texttt{force\_stdlib()} backends.
 
 \subsection*{Declaration of Generative AI Use}
-In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the scripts \nolinkurl{verify_geom_borwein.py} and
+\nolinkurl{antirandom_table.py}.
+
+\subsection*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P14.lean}.
+The disjointness in Lemma~\ref{lem:demi}(1); the identity $2^k (k!)^2/(2k+1)! = k!/(2k+1)!!$ in
+Theorem~\ref{thm:polytopes}(4); the single-term deficits $1/21600$ and $1/31104$ of
+Theorem~\ref{thm:borwein}(1); the segment integral and the identity behind~\eqref{eq:vdisk}; the
+identity $c_k = \mathbf{1}_{\{r_k < r_{k-1}\}}$ of Theorem~\ref{thm:antirandom}(3); and, for
+Theorem~\ref{thm:polygon}, the bound $0 < 1 - a(n) < 2\pi^2/(3n^2)$ and the telescoping identity for
+the number of slips. The volume computations, the Borwein formula itself, the equidistribution laws and
+the numerical constants are not formalized; the computations are verified by the Python scripts, not
+by Lean.
 
 \begin{thebibliography}{23}
 \raggedright
@@ -705,13 +723,13 @@ Amer.\ Math.\ Monthly \textbf{104} (1997), no.~2, 138--149.
 \bibitem{LOS16}
 R.~J.~Lemke Oliver and K.~Soundararajan,
 \emph{Unexpected biases in the distribution of consecutive primes},
-Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{113} (2016), no.~28, E3986--E3992.
+Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{113} (2016), no.~31.
 \doi{10.1073/pnas.1605366113}
 
 \bibitem{LP26sw}
 N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
-software v1.7.0, Zenodo, 2026.
+software, Zenodo, 2026.
 \doi{10.5281/zenodo.24693622}
 
 \bibitem{LP26f}

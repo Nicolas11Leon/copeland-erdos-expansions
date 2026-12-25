@@ -19,6 +19,9 @@ from decimal import Decimal, localcontext
 from io import StringIO
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 _KS_SMALL_Z = 0.05
 _FIRST_ODD_PRIME = 3
 

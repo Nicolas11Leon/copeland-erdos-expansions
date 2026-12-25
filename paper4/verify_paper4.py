@@ -17,6 +17,9 @@ import math
 import statistics
 import time
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 # ---------------------------------------------------------------------------
 # Number-theoretic helpers (pure stdlib)

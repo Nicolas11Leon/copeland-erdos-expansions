@@ -109,7 +109,7 @@ Sec.~\ref{sec:bhfdr} & BH negative-control suite & $M=7$, $q=0.01$ & $0/7$ rej.\
 
 \section{Universal Classification and Liouville Transcendence of \texorpdfstring{$S_{\tau_2^{(b)}}$}{S\_tau2\^(b)}}
 
-We begin by generalizing~\cite[Theorem~2.2]{LP26p} and~\cite[Theorem~2.3]{LP26u} from $b=1$ to every localization $\N_b$ ($b \ge 1$). Unlike the classical case—where $2 \cdot 3 = 6 > 5 = p_3$ forces $t_{\min}(m) = 0$ for every $m \ge 3$—arbitrary localizations introduce early double-primorial transitions (such as $36 = 2^2 \cdot 3^2$ skipping $42 = 2 \cdot 3 \cdot 7$ when $b = 5$) and factor-$2$ step ratios at block ends (such as $154 \to 308$ when $b = 15$). Both edge cases are handled cleanly below.
+We begin by generalizing~\cite[Theorems~2.2 and~2.3]{LP26p} and~\cite[Theorem~2.3]{LP26u} from $b=1$ to every localization $\N_b$ ($b \ge 1$). Unlike the classical case—where $2 \cdot 3 = 6 > 5 = p_3$ forces $t_{\min}(m) = 0$ for every $m \ge 3$—arbitrary localizations introduce early double-primorial transitions (such as $36 = 2^2 \cdot 3^2$ skipping $42 = 2 \cdot 3 \cdot 7$ when $b = 5$) and factor-$2$ step ratios at block ends (such as $154 \to 308$ when $b = 15$). Both edge cases are handled cleanly below.
 
 \subsection{Exact Classification of \texorpdfstring{$\tau_2^{(b)}$}{tau\_2\^(b)}-Records}
 
@@ -332,7 +332,7 @@ We turn to the localized highly composite power-tower sum $S_{\HCN^{(b)}} := \su
 
 \subsection{Exact First Partial Quotients and the Third Mersenne-Peak Criterion}
 
-\begin{theorem}[Exact Initial Partial Quotients and Conditional Third Mersenne Peak of $S_{\HCN^{(b)}}$]\label{thm:hcn-q1}
+\begin{theorem}[Exact Initial Partial Quotients and Conditional Third Mersenne Peak of $S_{\HCN^{(b)}}$ (Lean: algebraic steps of (b), numerics of (c))]\label{thm:hcn-q1}
 Fix any integer $b \ge 1$, and let $q_1 < q_2$ be the two smallest primes not dividing $b$.
 \begin{enumerate}
   \item[\textnormal{(a)}] The first four elements of $\HCN^{(b)}$ are identically
@@ -465,7 +465,7 @@ Empirical evaluations of the modular power-residue operator $N_b(n) = (b^n \bmod
 
 Classical exponent bounds for highly composite numbers go back to Ramanujan~\cite{Ra15} (see also the annotated edition by Nicolas and Robin~\cite{NR97}) and Alaoglu--Erd\H{o}s~\cite{AE44}. The divisibility of every classical HCN by its Carmichael function~\cite{Ca10} follows directly from a six-line exchange argument with zero exceptions.
 
-\begin{theorem}[Universal Carmichael Divisibility of Classical HCNs]\label{thm:carmichael-hcn}
+\begin{theorem}[Universal Carmichael Divisibility of Classical HCNs (Lean: exchange step and assembly)]\label{thm:carmichael-hcn}
 Let $n \ge 1$ be any classical highly composite number ($n \in \HCN^{(1)}$). Then:
 \begin{enumerate}
   \item[\textnormal{(a)}] $(p - 1) \mid n$ for every prime $p \mid n$;
@@ -521,7 +521,7 @@ matching $10^{60} \bmod 60 = 40$ and $10^{12} \bmod 12 = 4$ exactly.
 
 The exchange argument of Theorem~\ref{thm:carmichael-hcn} reveals exactly which part of Carmichael's divisibility survives localization to $\N_b$ and which part is destroyed.
 
-\begin{theorem}[Sharp Localized Breakdown and Surviving $\rad(b)$-Coprime Law]\label{thm:hcn-loc-break}
+\begin{theorem}[Sharp Localized Breakdown and Surviving $\rad(b)$-Coprime Law (Lean: (b))]\label{thm:hcn-loc-break}
 Fix any integer base $b \ge 2$.
 \begin{enumerate}
   \item[\textnormal{(a)}] \textbf{Universal $\rad(b)$-Coprime Survival.} For every $n \in \HCN^{(b)}$ and every prime $p \mid n$, the $\rad(b)$-coprime part $m_b(p - 1)$ divides $n$. Consequently, $m_b(\lambda(n)) \mid n$ for every $n \in \HCN^{(b)}$.
@@ -567,7 +567,7 @@ For any integer base $b \ge 2$, list the base-$b$ fractional digits of $N_b(n) =
   \Delta_b^{N,\mathrm{alt}} &:= \sum_{n=2}^\infty d_{n,n-1}\, b^{-(n-1)}.
 \end{align*}
 
-\begin{proposition}[Fermat Zero-Digit Trap on Prime Positions of $\Delta_b^N$]\label{prop:fermat-diag}
+\begin{proposition}[Fermat Zero-Digit Trap on Prime Positions of $\Delta_b^N$ (Lean: Fermat congruences)]\label{prop:fermat-diag}
 Fix any integer base $b \ge 2$. For every $n \ge 2$ and $j \ge 1$, the $j$-th base-$b$ digit of $N_b(n)$ is
 \[
   d_{n,j} = \left\lfloor \frac{b \cdot (b^{n + j - 1} \bmod n)}{n} \right\rfloor.
@@ -613,7 +613,7 @@ $\pi$ ($3{,}000$d ref.)        & $2{,}922$ & $2.6749$ & $0.4199$ & $20{,}776$  &
 
 On the first $1{,}991$ $\Z[1/10]$-semiprimes ($\le 12{,}000$, ranging from $9$ to $11{,}993$), the sample mean of $N_b(n)$ jumps sharply from $N_2 = 0.3346$ to $N_{10} = 0.4331$ (an apparent $+0.0984$ shift). The following elementary CRT identity accounts for the entire effect.
 
-\begin{proposition}[Exact CRT Law for Semiprime Modular Residues]\label{prop:crt-semi}
+\begin{proposition}[Exact CRT Law for Semiprime Modular Residues (Lean)]\label{prop:crt-semi}
 Let $b \ge 2$ be an integer, and let $n = pq$ be a semiprime with distinct primes $p < q$ satisfying $\gcd(b, pq) = 1$ and $(p - 1) \mid (q - 1)$. Then
 \[
   b^{pq} \equiv b^p \pmod{pq}.
@@ -697,8 +697,25 @@ Three natural open problems emerge from the results proved here:
   \item \emph{Normality and irrationality of $\Delta_b^N$.} Despite the Fermat zero-digit density inflation of Proposition~\ref{prop:fermat-diag}, the $3{,}000$-digit prefix of $\Delta_{10}^N$ agrees closely with the Gauss--Kuzmin reference values ($K_0$, $\log_2(4/3)$); proving unconditionally that $\Delta_b^N$ is irrational (or transcendental) remains open.
 \end{enumerate}
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script \path{verify_paper25.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P25.lean}.
+In Theorem~\ref{thm:carmichael-hcn}, the exchange inequality $k a_P \le a_q$ and the assembly
+$(p - 1) p^{a_p - 1} \mid n$; Theorem~\ref{thm:hcn-loc-break}(b); in Theorem~\ref{thm:hcn-q1}, the three
+Euclidean steps leading to $x_3$, the identity for $x_3 - (M - 1)$ and the numerical checks of part~(c);
+the Fermat congruences behind Proposition~\ref{prop:fermat-diag}; Proposition~\ref{prop:crt-semi}; and
+the two examples after Corollary~\ref{cor:nb-inverse}. Not formalized: the classification of
+$\tau_2^{(b)}$-records and the Liouville arguments of Theorem~\ref{thm:tau2-liouville}, the Engel
+expansions of Proposition~\ref{prop:oppenheim}, and every enumeration and statistical benchmark, which are
+verified by the Python script, not by Lean.
 
 \begin{thebibliography}{99}
 \bibitem{AE44}

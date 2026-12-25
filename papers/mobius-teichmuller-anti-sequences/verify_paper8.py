@@ -32,6 +32,9 @@ from ceexp import __version__ as CEEXP_VERSION  # noqa: E402
 from ceexp import certify_rational_interval, verify_certificate  # noqa: E402
 from ceexp._backend import force_stdlib  # noqa: E402
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # ---------------------------------------------------------------------------
 # Number-theoretic helpers (pure stdlib)
 # ---------------------------------------------------------------------------

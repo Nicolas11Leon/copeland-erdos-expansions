@@ -46,6 +46,9 @@ from ceexp import (  # noqa: E402
     verify_certificate,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 def _use_gmpy2() -> bool:
     return _HAS_GMPY2 and _backend.gmpy2 is not None

@@ -69,7 +69,7 @@ counting base-$b$ squarefree semiprime Fermat pseudoprimes and squarefree semipr
 
 \section{CRT Characterization and Triple Modular Obstructions}
 
-\begin{theorem}[Reciprocal CRT Characterization]\label{thm:crt}
+\begin{theorem}[Reciprocal CRT Characterization (Lean: local step)]\label{thm:crt}
 Fix an integer base $b \ge 2$ and distinct primes $p, q > b$. Then
 \[
   g_b(pq) = 0
@@ -85,7 +85,7 @@ Since $p, q > b$ are distinct primes, $f_b(1) = 0$ and $f_b(p) = f_b(q) = b$, so
 Because $p, q > b$ and $p \neq q$, we have $pq \ge (b+1)(b+2) > 2b$, so $0 \le 2b < pq$. Hence $g_b(pq) = 0$ if and only if $b^{pq} \equiv 2b \pmod{pq}$. By the Chinese Remainder Theorem, this holds iff $b^{pq} \equiv 2b \pmod p$ and $b^{pq} \equiv 2b \pmod q$. Since $\gcd(b, pq) = 1$, cancelling $b$ yields $b^{pq - 1} \equiv 2 \pmod p$ and $b^{pq - 1} \equiv 2 \pmod q$. Writing $pq - 1 = q(p - 1) + (q - 1)$ and invoking $b^{p - 1} \equiv 1 \pmod p$ reduces the first congruence to $b^{q - 1} \equiv 2 \pmod p$, and symmetrically the second to $b^{p - 1} \equiv 2 \pmod q$.
 \end{proof}
 
-\begin{theorem}[Triple Universal Obstruction Theorem]\label{thm:obstructions}
+\begin{theorem}[Triple Universal Obstruction Theorem (Lean: (1) and (3))]\label{thm:obstructions}
 Let $b \ge 2$, and let $p, q > b$ be distinct odd primes satisfying $g_b(pq) = 0$. Then:
 \begin{enumerate}
   \item \textbf{Universal Quadratic-Reciprocity Obstruction:} $p \equiv \pm 1 \pmod 8$ and $q \equiv \pm 1 \pmod 8$, independently of the base $b$.
@@ -134,7 +134,7 @@ Let $p, q$ be distinct odd primes and set $d := \gcd(p - 1, q - 1)$.
 
 Because $d$ is even for odd primes $p, q$, Corollary~\ref{cor:coprime-order} strictly refines Theorem~\ref{thm:obstructions}(1): among the $4{,}371$ pairs of odd primes $p < q \le 500$, the mod-$8$ filter leaves $990$ pairs and Corollary~\ref{cor:coprime-order} eliminates a further $435/990$ ($43.9\%$), leaving $555$ admissible pairs.
 
-\begin{corollary}[Cross-Exclusion of the $(p - 1) \mid (q - 1)$ Congruence Family]\label{cor:crt-exclusion}
+\begin{corollary}[Cross-Exclusion of the $(p - 1) \mid (q - 1)$ Congruence Family (Lean)]\label{cor:crt-exclusion}
 Let $b \ge 2$ be an integer, and let $p, q$ be primes satisfying $b < p < q$ and $(p - 1) \mid (q - 1)$. Then $g_b(pq) \neq 0$. In particular, no semiprime in the congruence family governing small-residue CRT collapse in~\cite{LP26y} can ever be a zero of $g_b$ (even prior to imposing the size condition $b^p < pq$).
 \end{corollary}
 \begin{proof}
@@ -146,7 +146,7 @@ contradicting the necessary condition $b^{q - 1} \equiv 2 \pmod p$ of Theorem~\r
 \end{proof}
 
 \begin{remark}[Why Base $b = 3$ Has No Zeros Below $2 \times 10^9$]\label{rem:base3}
-Theorem~\ref{thm:obstructions} immediately explains the striking scarcity of $g_3(pq) = 0$ observed numerically. The smallest primes with tiny multiplicative order modulo $3$ are $13$ ($\ord_{13}(3) = 3$) and $11$ ($\ord_{11}(3) = 5$), both eliminated by obstruction~(1) ($13 \equiv 5 \pmod 8$, $11 \equiv 3 \pmod 8$). Among primes $p \equiv \pm 1 \pmod 8$, the smallest admissible orders are $p = 7$ ($\ord_7(3) = 6$, $r_7 = 2 \implies \gcd(3, 6) = 3 > 1$) and $p = 31$ ($\ord_{31}(3) = 30$, $r_{31} = 24 \implies \gcd(25, 30) = 5 > 1$), both eliminated by obstruction~(2c). Consequently, no prime below $p = 23$ ($\ord_{23}(3) = 11$) survives all three obstructions for $b = 3$.
+Theorem~\ref{thm:obstructions} immediately explains the striking scarcity of $g_3(pq) = 0$ observed numerically. The smallest primes with tiny multiplicative order modulo $3$ are $13$ ($\ord_{13}(3) = 3$) and $11$ ($\ord_{11}(3) = 5$), both eliminated by obstruction~(1) ($13 \equiv 5 \pmod 8$, $11 \equiv 3 \pmod 8$). Among primes $p \equiv \pm 1 \pmod 8$, the smallest admissible orders are $p = 7$ ($\ord_7(3) = 6$, $r_7 = 2 \implies \gcd(3, 6) = 3 > 1$) and $p = 31$ ($\ord_{31}(3) = 30$, $r_{31} = 24 \implies \gcd(25, 30) = 5 > 1$), both eliminated by obstruction~(2c). The smallest primes that survive all three obstructions for $b = 3$ are $p = 17$ ($\ord_{17}(3) = 16$, $r_{17} = 14$, $\gcd(15, 16) = 1$) and $p = 23$ ($\ord_{23}(3) = 11$, $r_{23} = 7$).
 \end{remark}
 
 \section{Exhaustive \texorpdfstring{$10^{10}$}{10**10} Base-\texorpdfstring{$2$}{2} Census and Multi-Base Discoveries}
@@ -213,7 +213,7 @@ $b$ & $p$ & $q$ & $n = pq$ & $(p, q) \bmod 8$ & Scope / Source \\
 
 Notably, the smallest base-$2$ zero $n_1 = 20{,}737 = 4 \cdot 72^2 + 1$ lies in Landau's quadratic sequence $L_m := 4m^2 + 1$. Scanning $L_m$ for $1 \le m \le 50{,}000$ ($L_m \le 10^{10} + 1$) yields $6{,}655$ primes, $11$ base-$2$ Fermat impostors, $3$ simultaneous $(2, 3, 5, 10)$ multi-base Fermat impostors ($46{,}657 = 13\cdot 37\cdot 97$, $2{,}433{,}601 = 17\cdot 37\cdot 53\cdot 73$, and $67{,}371{,}265 = 5\cdot 13\cdot 37\cdot 109\cdot 257$), and a single semiprime zero $g_2(L_m) = 0$ ($m = 72$). Moreover, all $5q$-semiprimes in $L_m$ lock rigidly onto a single value of $f_2$ and $g_2$:
 
-\begin{theorem}[Unconditional $5q$ Lock in $4m^2 + 1$]\label{thm:landau-5q}
+\begin{theorem}[Unconditional $5q$ Lock in $4m^2 + 1$ (Lean)]\label{thm:landau-5q}
 For every prime $q \equiv 1 \pmod 4$ with $q \ge 13$ (in particular, every semiprime $5q = 4m^2 + 1$ with $m \ge 4$),
 \[
   f_2(5q) = 32 \qquad\text{and}\qquad g_2(5q) = 28.
@@ -235,7 +235,7 @@ Recall from~\cite{LP26h} that for any prime $p \nmid b$, $f_b(p^k) = \omega_p(b)
 \]
 where $\omega_p(b) = \sum_{j=0}^\infty d_j(\omega_p(b))\, p^j \in \Z_p$ is the canonical base-$p$ expansion of the Teichm\"uller lift ($d_0 = b \bmod p$). Hence $g_b(p^k) = 0 \iff d_{k-1}(\omega_p(b)) = 0$---explaining non-Wieferich higher prime-power zeros such as $7^5 = 16{,}807$ and $5^9 = 1{,}953{,}125$ in base $b = 2$. Strikingly, $7^5 = 16{,}807$ simultaneously annihilates $g_2$ and $g_{10}$. The following theorem gives the exact if-and-only-if mechanism behind all such multi-base collisions.
 
-\begin{theorem}[Equilateral Teichm\"uller Twin Theorem]\label{thm:twins}
+\begin{theorem}[Equilateral Teichm\"uller Twin Theorem (Lean: algebraic steps)]\label{thm:twins}
 Let $p$ be an odd prime and let $1 < a < b < p$ be integers. Then
 \[
   g_a(p^k) = g_b(p^k) \quad \text{for all } k \ge 2
@@ -277,7 +277,7 @@ In particular:
 Since $\ord_p(b) \mid q$ and $p \nmid b$, lifting the exponent gives $\ord_{p^k}(b) \mid q p^{k-1}$, hence $b^{q p^k} \equiv 1 \pmod{p^k}$. Simultaneously, $b^{q p^k} \equiv b^{p^k} \pmod q$ by Fermat's Little Theorem. Because $p \equiv 1 \pmod q$, we have $p^k \equiv 1 \pmod q$, so the unique integer $x \in [0, q p^k - 1]$ satisfying $x \equiv 1 \pmod{p^k}$ and $x \equiv b^{p^k} \pmod q$ is $x = c_k p^k + 1$. Thus $f_b(q p^k) - f_b(q p^{k-1}) = (c_k p - c_{k-1}) p^{k-1}$. Subtracting $f_b(p^k) - f_b(p^{k-1}) = d_{k-1}(\omega_p(b)) p^{k-1}$ yields the stated formula for $g_b(q p^k)$. When $p \equiv 1 \pmod{\ord_q(b)}$, $p^k \equiv 1 \pmod{\ord_q(b)}$ implies $b^{p^k} \equiv b \pmod q$, making $c_k = (b - 1) \bmod q$ constant.
 \end{proof}
 
-\begin{theorem}[Composite Wieferich Multiplication Law and $(b-1)$-Cascade]\label{thm:wief-mult}
+\begin{theorem}[Composite Wieferich Multiplication Law and $(b-1)$-Cascade (Lean: (2))]\label{thm:wief-mult}
 For any integer base $b \ge 2$:
 \begin{enumerate}
   \item \textbf{Composite Wieferich Multiplication Law:} Let $p > b$ be a base-$b$ Wieferich prime ($b^{p-1} \equiv 1 \pmod{p^2}$) and let $m \ge 2$ be any integer (prime or composite) coprime to $b p$ such that $\ord_m(b) \mid (p - 1)$ and $b^m < m p$. Then for every divisor $d \mid m$,
@@ -322,8 +322,23 @@ In base $b = 2$, no squarefree $3$-almost-prime zero $g_2(pqr) = 0$ exists for $
 
 All theorems and corollaries (including Theorems~\ref{thm:crt}, \ref{thm:obstructions}, \ref{thm:census}, \ref{thm:landau-5q}, \ref{thm:twins}, \ref{thm:ord-lift}, and \ref{thm:wief-mult}, and Corollaries~\ref{cor:coprime-order} and~\ref{cor:crt-exclusion}), the exact same-domain comparison $P_2(10^7) = 311$ versus $Z_2(10^7) = 2$ (out of $\#\mathcal{S}_2(10^7) = 1{,}555{,}366$), the five base-$2$ semiprime zeros (including the complete $p = 127$ factorization), every entry of Table~\ref{tab:multibase}, the base-$3$ obstructions of Remark~\ref{rem:base3}, the seven new $(10^7, 2.5 \times 10^7]$ odd coprime zeros, the explicit squarefree $3$- and $4$-almost-prime coprime zeros, and the cubic super-Wieferich hit $(68, 113)$ are verified deterministically by \path{verify_paper19.py} (which aborts immediately under Python's \texttt{-O}/\texttt{-OO} flags so that all assertions execute) across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust; campaign runs performed on \texttt{ceexp v4.0.0} and re-verified on \texttt{v4.1.0}). On top of the mod-$8$ progression filter, the sweep applies two provably exact prunings: (i) the Mersenne upper cap $q \le 2^{p-2} - 1$ implied by $2^{p-2} \equiv 1 \pmod q$, and (ii) whenever $\ell := p - 2$ is prime, the congruence $q \equiv 1 \pmod \ell$ (since $2^\ell \equiv 1 \pmod q$ for odd $q > 2$ forces $\ord_r(2) = \ell$ and hence $r \equiv 1 \pmod \ell$ for every prime factor $r \mid q$ by Fermat's Little Theorem). The default fast run cross-checks the pruned sweep against an unpruned mod-$8$-only reference implementation across $14$ boundary limits ($49$, $70$, $203$, $217$, $218$, $1{,}000$, $20{,}736$, $20{,}737$, $20{,}738$, $228{,}726$, $228{,}727$, $228{,}728$, $10^6$, and $10^7$) with identical counts and hits, and enforces exact itemized rejection accounting at $x = 10^7$: across $129$ odd-order primes among $445$ odd primes $p \le 3{,}162$, $325{,}690$ pre-mod-$8$ candidates split into $162{,}846$ mod-$8$ discards plus $162{,}844$ post-mod-$8$ survivors ($119{,}045$ cap discards, $21{,}334$ prime-exponent discards, and $22{,}465$ tested). Passing the optional flag \texttt{--full-1e10} runs the same routine over $p \le 10^5$ ($2{,}797$ odd-order primes among $9{,}591$ odd primes) to reproduce the exhaustive $10^{10}$ census with exact itemized totals: $326{,}544{,}180$ pre-mod-$8$ candidates split into $163{,}272{,}059$ mod-$8$ discards plus $163{,}272{,}121$ post-mod-$8$ survivors ($128{,}881{,}376$ cap discards, $21{,}432{,}620$ prime-exponent discards, and $12{,}958{,}125$ tested), yielding the exact hits $20{,}737$, $228{,}727$, and $3{,}543{,}720{,}833$ in $6.34\,\mathrm{s}$ (\texttt{rust}) and $6.44\,\mathrm{s}$ (\texttt{stdlib}).
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script \path{verify_paper19.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P19.lean}.
+The local step of Theorem~\ref{thm:crt} ($b^{pq} \equiv 2b \iff b^{q-1} \equiv 2$ modulo a prime
+$p \nmid b$); Parts~(1) and~(3) of Theorem~\ref{thm:obstructions}; Corollary~\ref{cor:crt-exclusion};
+Theorem~\ref{thm:landau-5q}; in Theorem~\ref{thm:twins}, the identity $(\zeta + 1)^6 = 1$ for
+$\zeta^2 + \zeta + 1 = 0$ and the fact that $|z| = |z + 1| = 1$ forces $z^2 + z + 1 = 0$; and
+Theorem~\ref{thm:wief-mult}(2). The census, the Teichm\"uller-lift statements and the remaining parts are
+not formalized; the computations are verified by the Python script, not by Lean.
 
 \begin{thebibliography}{9}
 \bibitem{LP26h}

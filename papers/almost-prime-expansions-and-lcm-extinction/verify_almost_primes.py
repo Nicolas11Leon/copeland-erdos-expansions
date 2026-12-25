@@ -29,6 +29,9 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal
 from fractions import Fraction
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # =============================================================================
 # Independent Pure-Python Oracle (ZERO `ceexp` imports)
 # =============================================================================

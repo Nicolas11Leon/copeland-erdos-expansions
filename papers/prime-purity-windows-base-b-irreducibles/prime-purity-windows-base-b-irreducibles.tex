@@ -84,7 +84,7 @@ Fix integers $b \ge 2$ and $k \ge 1$, and let $p_1 := p_{\min}(b)$ denote the sm
   \[
     m_{\mathrm{imp}}(b, k) := \min\bigl(\{m \in D_k^{(b),\times} : m \text{ is composite}\} \cup \{b^k\}\bigr).
   \]
-  \item For $k \ge 2$, recall from~\cite{LP26p} the \emph{cross-level uncovered set}
+  \item For $k \ge 2$, define the \emph{cross-level uncovered set}
   \[
     U_k^{(b)} := \bigl\{m \in \{1, \dots, b^k - 1\} : \nexists\, 1 \le i \le k - 1,\; 1 \le a' < b^i,\; 1 \le c' < b^{k-i} \text{ with } a' c' = m\bigr\}.
   \]
@@ -146,7 +146,7 @@ An element $u \in S_k(b)$ satisfies this strict double inequality if and only if
 
 When $b = p^e$ is a prime power, the divisor lattice $S_k(p^e) = \{1, p, p^2, \dots, p^K\}$ ($K := e k$) has uniform multiplicative ratio $p$ between consecutive elements. This forces every composite survivor in $D_k^{(p^e),\times}$ to balance the base-$p$ digit lengths of its factors, locking the prime-purity window to a sharp square-root neighborhood of $p^{K-1}$.
 
-\begin{theorem}[Prime-Power Windows, Odd-Prime Sharpening, and Fermat-Prime Frontiers]\label{thm:prime-power}
+\begin{theorem}[Prime-Power Windows, Odd-Prime Sharpening, and Fermat-Prime Frontiers (Lean: steps of (2) and (3b))]\label{thm:prime-power}
 Let $b = p^e$ ($p$ prime, $e \ge 1$) and $K := e k \ge 3$, so that $b^k = p^K$.
 \begin{enumerate}
   \item \textbf{Exact criterion:} An integer $m \in (p^{K-1}, p^K)$ with $p \nmid m$ belongs to $D_k^{(p^e),\times}$ if and only if every proper divisor $t \mid m$ satisfies
@@ -274,7 +274,7 @@ Suppose $u = \prod_{i=1}^s p_i^{a_i} \in S_k(b)$ is neither all-LOW nor all-HIGH
 has every exponent in $[0, k e_\ell]$, hence $u' \in S_k(b)$, and satisfies $u < u' < (1 + \varepsilon) u$.
 \end{proof}
 
-\begin{theorem}[Macroscopic Phase Transition for Composite Bases]\label{thm:composite-phase}
+\begin{theorem}[Macroscopic Phase Transition for Composite Bases (Lean: uniqueness in (1))]\label{thm:composite-phase}
 For every composite base $b \ge 6$ with $\omega(b) \ge 2$, define the critical rational constant
 \begin{equation}\label{eq:theta-star}
   \theta^*(b) \;:=\; \min_{\substack{p \in \PP \\ p \nmid b}} \frac{p}{\nxt_{S_\infty(b)}(p)}.
@@ -408,7 +408,7 @@ $510{,}510$ & $P_7\#$ & $1/2$ & $(37, 39)$ & $37/39 \approx 0.948718$ & $89.74\%
 
 Table~\ref{tab:theta-star} illustrates both extremes of Theorem~\ref{thm:composite-phase}: on the strongly asymmetric base $b = 254 = 2 \cdot 127$, the macroscopic window survives with an exact $0.86\%$ width ($\theta^*(254) = 4099/8128$ from the gap $2^{12} = 4096 \to 2^6 \cdot 127 = 8128$), whereas along the primorial sequence $P_2\#, \dots, P_7\#$ the $100\%$ prime-purity share climbs monotonically from $54.17\%$ to $89.74\%$, strictly above Corollary~\ref{cor:primorial}'s elementary floor $p_m / (p_m + 2)$.
 
-\begin{theorem}[Asymptotic Prime-Power-Branch Formula and Effective Base-$10$ Strip]\label{thm:prime-power-branch}
+\begin{theorem}[Asymptotic Prime-Power-Branch Formula and Effective Base-$10$ Strip (Lean: Dusart step in (2))]\label{thm:prime-power-branch}
 For any real number $x > 0$, write $P_>(x)$ for the least rational prime strictly greater than $x$.
 \begin{enumerate}
   \item \textbf{General composite bases ($\omega(b) \ge 2$):} Let $b = \prod_{\ell=1}^s p_\ell^{e_\ell}$ with $s = \omega(b) \ge 2$ and $e_\ell \ge 1$. Let $p := p^*(b) \nmid b$ be the unique prime attaining $\theta^* := \theta^*(b) = p / u_1$ (Theorem~\ref{thm:composite-phase}(1)), set $u_j := \nxt_{S_\infty(b)}(p^j)$ for each $j \ge 1$, and define the finite blocking index
@@ -522,9 +522,9 @@ $15$ & $62{,}500{,}000{,}000{,}000$ & $62{,}500{,}000{,}000{,}001$ & $687{,}500{
 \section{Exact Prime-Base Collapse: \texorpdfstring{$D_k^{(b)} = U_k^{(b)} \iff b$}{Dk(b) = Uk(b) iff b} Is Prime}\label{sec:collapse}
 % ===========================================================================
 
-Paper~\cite{LP26p} introduced two natural finite-level notions of irreducibility for $m \in \{1, \dots, b^k - 1\}$: same-level irreducibles $D_k^{(b)}$ (no $a c = m b^k$ with $1 \le a, c < b^k$) and cross-level uncovered numerators $U_k^{(b)}$ (no $a' c' = m$ with $1 \le a' < b^i$, $1 \le c' < b^{k-i}$ for any $1 \le i \le k - 1$). In general these sets differ sharply (for instance, $|D_6^{(10)}| = 149{,}348$ while $|U_6^{(10)}| = 408{,}531$). We now prove that they coincide \emph{precisely} when the base is prime.
+Two natural finite-level notions of irreducibility for $m \in \{1, \dots, b^k - 1\}$ are the same-level irreducibles $D_k^{(b)}$ (no $a c = m b^k$ with $1 \le a, c < b^k$; this is the reducibility notion of~\cite{LP26p}) and the cross-level uncovered numerators $U_k^{(b)}$ (no $a' c' = m$ with $1 \le a' < b^i$, $1 \le c' < b^{k-i}$ for any $1 \le i \le k - 1$). In general these sets differ sharply (for instance, $|D_6^{(10)}| = 149{,}348$ while $|U_6^{(10)}| = 408{,}531$). We now prove that they coincide \emph{precisely} when the base is prime.
 
-\begin{theorem}[Prime-Base Collapse Theorem]\label{thm:prime-base-collapse}
+\begin{theorem}[Prime-Base Collapse Theorem (Lean)]\label{thm:prime-base-collapse}
 For every integer base $b \ge 2$ and every precision level $k \ge 2$:
 \begin{enumerate}
   \item $D_k^{(b)} \subseteq U_k^{(b)}$ unconditionally.
@@ -559,7 +559,7 @@ For the smallest composite base $b = 4$ at $k = 2$, Theorem~\ref{thm:prime-base-
 
 Allowing $r$-fold products $(a_1 b^{-k}) \cdots (a_r b^{-k}) = m b^{-k}$ ($r \ge 2$) might naively be expected to shrink the lower barrier to $1/p_1^{r-1}$ across all bases and to yield a monotone inclusion tower $D_k^{(b, 2)} \subseteq D_k^{(b, 3)} \subseteq \cdots$ (since an $r$-product looks easier to form than an $(r+1)$-product---or conversely, since adding a factor introduces an extra $b^k$ multiplier). In reality, both intuitions fail in opposite directions, governed sharply by $\omega(b) \in \{1, 2, \ge 3\}$.
 
-\begin{theorem}[$r$-Ary Barrier Dichotomy, $\omega(b) \le 2$ Nesting, and $\omega(b) = 3$ Shattering]\label{thm:rary}
+\begin{theorem}[$r$-Ary Barrier Dichotomy, $\omega(b) \le 2$ Nesting, and $\omega(b) = 3$ Shattering (Lean: (1a) and steps of (2))]\label{thm:rary}
 Fix integers $b \ge 2$, $k \ge 1$, and $r \ge 2$, and let $p_1 := p_{\min}(b)$.
 \begin{enumerate}
   \item \textbf{Prime-power collapse vs.\ composite pinning of the lower barrier:}
@@ -665,7 +665,7 @@ $30$ & $4$ & $810{,}000$ & $84{,}957$ & $0.10489$ & $1.4269$ & $35.85\%$ & $50.7
 Table~\ref{tab:global-density} reflects the geometric imprint of Theorems~\ref{thm:prime-power}--\ref{thm:prime-base-collapse} {[emp]}:
 \begin{itemize}
   \item In prime bases ($b = 2, 3$), where $D_k^{(p)} = U_k^{(p)}$ and the prime-purity window collapses to relative measure $0$, the density $\rho$ decays far more slowly than $1 / \ln B$ ($\rho \ln B$ climbs steadily to $3.23$ at $2^{20}$ and $4.01$ at $3^{13}$), while the prime share drops to $15.8\%$--$17.1\%$.
-  \item In composite bases ($b = 6, 10, 12, 30$), the macroscopic pure-prime window $(1/p_1, \theta^*(b))$ sweeps composites out of the lower active range and piles roughly $48\%$--$52\%$ of all irreducibles into the top decile $[0.9, 1.0)$ at the largest levels tested. At $b = 30 = P_3\#$ ($\theta^*(30) = 13/15 \approx 0.867$), $\rho \ln B$ hovers near $1.43$ and the prime share stabilizes near $35.8\%$ over $k = 1, \dots, 4$. Determining the exact asymptotic order of $|D_k^{(b)}| / b^k$ as $k \to \infty$ for composite bases $\omega(b) \ge 2$ remains an open analytic problem.
+  \item In composite bases ($b = 6, 10, 12, 30$), the macroscopic pure-prime window $(1/p_1, \theta^*(b))$ sweeps composites out of the lower active range and piles roughly $48\%$--$52\%$ of all irreducibles into the top decile $[0.9, 1.0)$ at the largest levels tested. At $b = 30 = P_3\#$ ($\theta^*(30) = 13/15 \approx 0.867$), $\rho \ln B$ hovers near $1.43$ for $k = 2, 3, 4$ ($1.4134$, $1.4372$, $1.4269$; it is $1.2471$ at $k = 1$), and the prime share stays between $35.79\%$ and $36.36\%$ over $k = 1, \dots, 4$. Determining the exact asymptotic order of $|D_k^{(b)}| / b^k$ as $k \to \infty$ for composite bases $\omega(b) \ge 2$ remains an open analytic problem.
 \end{itemize}
 
 % ===========================================================================
@@ -682,8 +682,27 @@ Two natural integer sequences arising from this work are directly formatted for 
   $37/48$, $13/15$, $11/12$, $37/40$, $17/18$, $37/39$, \dots
 \end{itemize}
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script \path{verify_paper22.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P22.lean}.
+Theorem~\ref{thm:prime-base-collapse} in full (the inclusion $D_k^{(b)} \subseteq U_k^{(b)}$, the splitting of
+same-level factorizations for a prime base, and the primes of $(b^{k-1}, b^k/p_1)$ in
+$U_k^{(b)} \setminus D_k^{(b)}$); in Theorem~\ref{thm:prime-power}, the digit balance $a + c = K - 1$, the
+bound $L(p, K) < p^K$ for $p \ge 3$, and the two inequalities of part~(3b); the uniqueness of $p^*(b)$ in
+Theorem~\ref{thm:composite-phase}(1); in Theorem~\ref{thm:rary}, the factorization of part~(1a), the merge
+step and the pigeonhole bound of part~(2); and the numerical step $e^{13} < 625{,}000$,
+$1 + 1/4225 < 12/11$ in Theorem~\ref{thm:prime-power-branch}(2). Not formalized: the box-covering lemma
+and the limits of Theorems~\ref{thm:composite-phase} and~\ref{thm:prime-power-branch}, which rely on
+Dirichlet's approximation theorem and the prime number theorem; Dusart's estimate itself; and every
+enumeration, which is verified by the Python script, not by Lean.
 
 \begin{thebibliography}{9}
 \bibitem{Du10}

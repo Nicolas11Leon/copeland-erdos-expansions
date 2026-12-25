@@ -239,7 +239,7 @@ The algebraic number $\alpha(m)$ satisfies the two fundamental Pell identities
 
 \subsection{The invariant trap manifold and exact direct-entry criterion}
 
-\begin{theorem}[Invariant L\"uroth Trap Manifold and Direct-Entry Criterion]\label{thm:luroth-trap}
+\begin{theorem}[Invariant L\"uroth Trap Manifold and Direct-Entry Criterion (Lean: Part~1)]\label{thm:luroth-trap}
 \leavevmode
 \begin{enumerate}
   \item \emph{(Invariant trap manifold.)} For every integer $u \ge 2$, define
@@ -743,7 +743,7 @@ implies $\Pierce(\fracpart(\sqrt[r]{-m})) = \Phi(\Pierce(\fracpart(\sqrt[r]{m}))
 all orders.
 \end{remark}
 
-\begin{proposition}[Cubic Pell--Pierce Recurrence; Shallit~{\cite{Sh84}}]\label{prop:pell-pierce}
+\begin{proposition}[Cubic Pell--Pierce Recurrence; Shallit~{\cite{Sh84}} (Lean: Part~1)]\label{prop:pell-pierce}
 \leavevmode
 \begin{enumerate}
   \item \emph{(Shallit~\cite{Sh84}.)} For every integer $c \ge 3$, let
@@ -1305,7 +1305,7 @@ Part~\ref{part:menus} is a self-contained unit of elementary number theory built
 
 \section{Divisor-Termination Laws and Bijective Simultaneous Parametrization}\label{sec:divisor-obstructions}
 
-\begin{corollary}[Divisor-Termination and Regime-Flip Law for $f_h$]\label{cor:divisor-termination}
+\begin{corollary}[Divisor-Termination and Regime-Flip Law for $f_h$ (Lean: Part~1)]\label{cor:divisor-termination}
 Let $b \ge 2$ and $1 \le h < b^2$, and set $B := b^2$ and $D := b^4 + h$. Under
 Theorem~\ref{thm:obstruction-family}(1), the Pierce remainder of $\tilde{f}_h(1/b)$ after
 digit~$2$ is $x_3^{(P)} = h/D$, and step~$3$ leaves the exact remainder
@@ -2021,7 +2021,23 @@ from the repository root regenerates the deterministic tables while printing ben
 The author reports there are no competing interests to declare.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}
+(\doi{10.5281/zenodo.24693622}), the computational tool (in particular its formal Laurent engine
+\texttt{ceexp.laurent}) with which the expansions, formal trees and certificates underlying the results
+of this paper were obtained and checked. All definitions, theorems, proofs and conclusions are the
+responsibility of the author, and every numerical claim is reproduced by the script described in
+Section~\ref{sec:verify}.
+
+\subsection*{Formal verification}
+Part~1 of Theorem~\ref{thm:luroth-trap}, Part~1 of Proposition~\ref{prop:pell-pierce}, and Part~1 of
+Corollary~\ref{cor:divisor-termination} (the remainder formula and the count $(\tau(b^4) - 1)/2$) are
+formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files compile without
+\texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P3.lean}. The same file checks, as
+steps and not as full statements, the first-digit identity behind Lemma~\ref{lem:pierce-reflect} and the
+divisor count $\tau(B)\tau(B + 1)/2 - 1$ of Theorem~\ref{thm:engel-simultaneous}(1). The remaining results
+are not formalized; the computations are verified by the Python script, not by Lean.
 
 \begin{thebibliography}{99}
 

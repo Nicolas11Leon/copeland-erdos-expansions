@@ -189,7 +189,7 @@ For (2)--(3), we enumerate all elements of $\mathcal{R} \cap [1, 4]$: any odd pr
 Because $\max_{1 \le i \le 4} w(\rho_i) = 2$, part~(1) yields~\eqref{eq:universal-prefix4} for all $k \ge 2$. For $k = 2$, removing $\rho_5 = 27/8$ (the sole element with weight~$3$) leaves $\rho_6 = 7/2$, giving $a_5^{(2)} = 14$ (and $a_6^{(2)} = 15$); for $k \ge 3$, $\max_{1 \le i \le 7} w(\rho_i) = 3$, giving $a_5^{(k)} = 27\cdot 2^{k-3}$, $a_6^{(k)} = 7\cdot 2^{k-1}$, and $a_7^{(k)} = 15\cdot 2^{k-2}$.
 \end{proof}
 
-\begin{corollary}[Geometric-Defect Reciprocal Identity]\label{cor:geom-defect}
+\begin{corollary}[Geometric-Defect Reciprocal Identity (Lean: polynomial identity)]\label{cor:geom-defect}
 Let $k \ge 2$, $M := 2^k$, and $b > a_4^{(k)} = 5\cdot 2^{k-1}$. Then $a_1^{(k)}, \dots, a_4^{(k)}$ are single base-$b$ digits, so
 \begin{equation}\label{eq:ap-4digit}
   \AP_b^{(k)} = \frac{M}{b} + \frac{3M}{2b^2} + \frac{9M}{4b^3} + \frac{5M}{2b^4} + \frac{\theta}{b^4}
@@ -207,7 +207,7 @@ Since $0 < a_1^{(k)} < a_2^{(k)} < a_3^{(k)} < a_4^{(k)} < b$, the first four ba
   \left(1 - \frac{3}{2}u\right)\left(1 + \frac{3}{2}u + \frac{9}{4}u^2 + \frac{5}{2}u^3\right)
   = 1 - \frac{7}{8}u^3 - \frac{15}{4}u^4,
 \]
-so $(1 + \frac{3}{2}u + \frac{9}{4}u^2 + \frac{5}{2}u^3 + O(u^4))^{-1} = 1 - \frac{3}{2}u + \frac{7}{8}u^3 + O(u^4)$, which yields~\eqref{eq:reciprocal-laurent}.
+so $(1 + \frac{3}{2}u + \frac{9}{4}u^2 + \frac{5}{2}u^3 + O(u^4))^{-1} = 1 - \frac{3}{2}u + \frac{7}{8}u^3 + O(u^4)$. The tail $\theta/b^4$ is indeed $O_k(u^5)$ as $b \to \infty$: for $b > a_5^{(k)}$ the fifth digit is $a_5^{(k)}$ and $\theta < (a_5^{(k)} + 1)/b$ (Lemma~\ref{lem:tail-bound}). This yields~\eqref{eq:reciprocal-laurent}.
 \end{proof}
 
 By contrast, for $k = 1$ ($\mathcal{A}^{(1)} = \{2, 3, 5, 7, \dots\}$), the geometric progression breaks one step earlier with negative defect $(3/2)^2 - 5/2 = -1/4$, yielding $1/\CE_b = \frac{b}{2} - \frac{3}{4} - \frac{1}{8b} + O(b^{-2})$. This sign and order shift explains every difference between $k = 1$ and $k \ge 2$ below.
@@ -724,7 +724,7 @@ Let $\vartheta(y) := \sum_{p \le y} \log p$ denote Chebyshev's first prime-count
 
 \subsection{Exact Valuation and Chebyshev Sum Identity}
 
-\begin{theorem}[Exact $p$-adic Valuation and Chebyshev Sum Identity]\label{thm:valuation}
+\begin{theorem}[Exact $p$-adic Valuation and Chebyshev Sum Identity (Lean: combinatorial core)]\label{thm:valuation}
 For every integer $k \ge 1$, every $n \ge 1$, and every prime $p$:
 \begin{equation}\label{eq:exact-vp}
   v_p\bigl(L_n^{(k)}\bigr) = \#\bigl\{1 \le e \le k : p^e \cdot 2^{k-e} \le a_n^{(k)}\bigr\}.
@@ -760,7 +760,7 @@ Consequently, the classical $2 < e < 3$ base dichotomy for $\lcm(1, \dots, n)$ c
 \end{theorem}
 
 \begin{proof}
-By Landau's theorem (1900/1909; see~\cite{La09}, \cite[Theorem~437]{HW08}, and~\cite[Ch.~II.6, Theorem~6.4]{Te15}), for every fixed $k \ge 1$ the counting function of $\Ak$ satisfies
+By Landau's theorem (1900/1909; see~\cite{La09}, \cite[Theorem~437]{HW08}, and~\cite[Ch.~II.6]{Te15}), for every fixed $k \ge 1$ the counting function of $\Ak$ satisfies
 \[
   N_k(x) \sim \frac{x (\log\log x)^{k-1}}{(k - 1)! \log x} \qquad (x \to \infty).
 \]
@@ -799,7 +799,7 @@ Because~\eqref{eq:superlinear-asymp} is asymptotic, proving exact values of $N_{
 \end{theorem}
 
 \begin{proof}
-\emph{Part (1).} By~\cite[Theorems~3 and~10]{RS62}, $p_n > n\log n$ for all $n \ge 1$ and $\vartheta(x) > 0.84 x$ for all $x \ge 101$. Hence for every $n \ge 101$ (where $p_n \ge 547 > 101$),
+\emph{Part (1).} By~\cite{RS62}, $p_n > n\log n$ for all $n \ge 1$, and $\vartheta(x) > x(1 - 1/(2\log x)) > 0.92x$ for all $x \ge 563$; together with a direct computation of $\vartheta(x)/x$ on $101 \le x < 563$, this gives $\vartheta(x) > 0.84 x$ for all $x \ge 101$. Hence for every $n \ge 101$ (where $p_n \ge 547 > 101$),
 \[
   \frac{\log L_n^{(1)}}{n} = \frac{\vartheta(p_n)}{n} > 0.84 \log n \ge 0.84 \log 101 > 3.87 > \log 10.
 \]
@@ -807,9 +807,9 @@ Thus $N_{\mathrm{last}}^{(1)}(b) \le 100$ for all $b \le 10$; direct exact integ
 
 \emph{Part (2).} Let $x = a_n^{(2)}$ so $n = N_2(x)$, and recall from~\cite{RS62} the four unconditional inequalities:
 \begin{align}
-  \pi(y) &< \frac{y}{\log y}\left(1 + \frac{3}{2\log y}\right) && (y > 1,\; \text{\cite[eq.~(3.6)]{RS62}}), \label{eq:rs-pi} \\
-  \vartheta(y) &> y\left(1 - \frac{1}{2\log y}\right) && (y \ge 563,\; \text{\cite[eq.~(3.16)]{RS62}}), \label{eq:rs-theta} \\
-  \log\log t + B - \frac{1}{2\log^2 t} &< S(t) < \log\log t + B + \frac{1}{\log^2 t} && (t > 1,\; \text{\cite[eqs.~(3.19)--(3.20)]{RS62}}), \label{eq:rs-S}
+  \pi(y) &< \frac{y}{\log y}\left(1 + \frac{3}{2\log y}\right) && (y > 1), \label{eq:rs-pi} \\
+  \vartheta(y) &> y\left(1 - \frac{1}{2\log y}\right) && (y \ge 563), \label{eq:rs-theta} \\
+  \log\log t + B - \frac{1}{2\log^2 t} &< S(t) < \log\log t + B + \frac{1}{\log^2 t} && (t > 1), \label{eq:rs-S}
 \end{align}
 where $S(t) := \sum_{p \le t} 1/p$ and $B = 0.2614972128\ldots$ is the Meissel--Mertens constant. Fix the $20$th prime $P_0 := 71$, write $u := \log x$, and assume $x \ge 10^6$ (so $\sqrt{x} \ge 10^3 > P_0$ and $x/2 \ge 5\cdot 10^5 > 563$). Since every semiprime $pq \le x$ ($p \le q$) satisfies $p \le \sqrt{x}$ and $q \le x/p$, equation~\eqref{eq:rs-pi} gives
 \[
@@ -874,7 +874,7 @@ Although Theorem~\ref{thm:superlinear} guarantees $\frac{1}{n}\log L_n^{(k)} \to
 
 \subsection{Exact Analytic Geometry of the Landau Trough}
 
-\begin{proposition}[Analytic Geometry of the Landau Trough]\label{prop:trough}
+\begin{proposition}[Analytic Geometry of the Landau Trough (Lean: bound in (3))]\label{prop:trough}
 For each integer $k \ge 1$, define the Landau growth-rate profile on $(e, \infty)$ by
 \[
   f_k(x) := \frac{(k - 1)!}{2^{k-1}} \cdot \frac{\log x}{(\log\log x)^{k-1}}.
@@ -920,14 +920,14 @@ Fix an integer base $b \ge 2$, and recall $\mathcal{O}^{(k)}(b) = \{n \ge 1 : b^
 \begin{proof}
 Phase~I holds for every $k > \log_2 b$ because $L_n^{(k)} \ge L_1^{(k)} = 2^k > b^n$ whenever $1 \le n < k/\log_2 b$. Phase~III holds for every $k \ge 1$ and $b \ge 2$ by Theorem~\ref{thm:superlinear}. It remains to prove Phase~II.
 
-Fix $k \ge 9$, set $x := \exp(e^{k-1})$, and set $y := x^{1/(k+1)} = \exp\!\bigl(\frac{e^{k-1}}{k+1}\bigr)$. Consider all integers of the form $m = p_1 p_2 \cdots p_{k-1}\, q \le x$, where $p_1 \le p_2 \le \dots \le p_{k-1} \le y$ is an unordered multiset of $k - 1$ primes not exceeding $y$, and $q$ is a prime satisfying $y < q \le x/(p_1 \cdots p_{k-1})$. Because $q > y \ge p_{k-1}$, $q$ is uniquely recoverable as the largest prime factor of $m$, and $m/q$ uniquely determines the multiset $\{p_1, \dots, p_{k-1}\}$; hence distinct choices yield distinct elements of $\Ak \cap [1, x]$. Since $p_1 \cdots p_{k-1} \le y^{k-1}$, we have $z := x/(p_1 \cdots p_{k-1}) \ge x/y^{k-1} = y^2 > 17$, so $\pi(z) > z/\log z \ge z/\log x$ by~\cite[eq.~(3.5)]{RS62}. The number of multisets $\{p_1, \dots, p_{k-1}\}$ is at most $\pi(y)^{k-1} < y^{k-1}$, so subtracting $\pi(y) < y$ for each multiset removes at most $y^k = x^{k/(k+1)}$. Furthermore, every unordered $(k - 1)$-element multiset corresponds to at most $(k - 1)!$ ordered $(k - 1)$-tuples, whence
+Fix $k \ge 9$, set $x := \exp(e^{k-1})$, and set $y := x^{1/(k+1)} = \exp\!\bigl(\frac{e^{k-1}}{k+1}\bigr)$. Consider all integers of the form $m = p_1 p_2 \cdots p_{k-1}\, q \le x$, where $p_1 \le p_2 \le \dots \le p_{k-1} \le y$ is an unordered multiset of $k - 1$ primes not exceeding $y$, and $q$ is a prime satisfying $y < q \le x/(p_1 \cdots p_{k-1})$. Because $q > y \ge p_{k-1}$, $q$ is uniquely recoverable as the largest prime factor of $m$, and $m/q$ uniquely determines the multiset $\{p_1, \dots, p_{k-1}\}$; hence distinct choices yield distinct elements of $\Ak \cap [1, x]$. Since $p_1 \cdots p_{k-1} \le y^{k-1}$, we have $z := x/(p_1 \cdots p_{k-1}) \ge x/y^{k-1} = y^2 > 17$, so $\pi(z) > z/\log z \ge z/\log x$ by~\cite{RS62} (valid for $z \ge 17$). The number of multisets $\{p_1, \dots, p_{k-1}\}$ is at most $\pi(y)^{k-1} < y^{k-1}$, so subtracting $\pi(y) < y$ for each multiset removes at most $y^k = x^{k/(k+1)}$. Furthermore, every unordered $(k - 1)$-element multiset corresponds to at most $(k - 1)!$ ordered $(k - 1)$-tuples, whence
 \[
   N_k(x) \ge \sum_{p_1 \le \dots \le p_{k-1} \le y} \left(\pi\!\left(\frac{x}{p_1\cdots p_{k-1}}\right) - \pi(y)\right)
   > \frac{x}{\log x} \cdot \frac{S(y)^{k-1}}{(k - 1)!} - x^{k/(k+1)}.
 \]
 Since $k \ge 9$, $\log y = \frac{e^{k-1}}{k+1} \ge \frac{e^8}{10} > 298$, so~\eqref{eq:rs-S} gives $S(y) > \log\log y + B - \frac{1}{2\log^2 y} > \log\log y = (k - 1) - \log(k + 1) > 0$. Setting $M_k := \frac{x}{\log x}\frac{(\log\log y)^{k-1}}{(k-1)!}$ gives $N_k(x) > M_k(1 - E_k)$ with $E_k := x^{k/(k+1)}/M_k = (k - 1)!\,e^{k-1}/(y\,(k - 1 - \log(k + 1))^{k-1})$. Because $\log y = e^{k-1}/(k + 1) \ge 298$ grows exponentially in $k$ while $\log((k - 1)!) + (k - 1) < k\log k + k$, direct evaluation at $k = 9$ gives $E_9 < 4\times 10^{-128}$ and $E_k$ decreases strictly for all $k \ge 9$, so $E_k < 10^{-100}$ for all $k \ge 9$.
 
-On the other hand, letting $n := N_k(x)$, we have $a_n^{(k)} \le x$, so Theorem~\ref{thm:valuation} together with Rosser--Schoenfeld's upper bound $\vartheta(z) < 1.01624 z$ ($z > 0$,~\cite[eq.~(3.15)]{RS62}) yields
+On the other hand, letting $n := N_k(x)$, we have $a_n^{(k)} \le x$, so Theorem~\ref{thm:valuation} together with Rosser--Schoenfeld's upper bound $\vartheta(z) < 1.01624 z$ ($z > 0$,~\cite{RS62}) yields
 \[
   \log L_n^{(k)}
   \le \sum_{e=1}^k \vartheta\!\left(\left(\frac{x}{2^{k-e}}\right)^{1/e}\right)
@@ -1006,7 +1006,24 @@ Two natural questions remain open beyond the theorems established here:
 The author reports there are no competing interests to declare.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script
+\nolinkurl{papers/almost-prime-expansions-and-lcm-extinction/verify_almost_primes.py}.
+
+\subsection*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P10.lean}.
+From Theorem~\ref{thm:valuation}: the bound $2^{\Omega(r)} \le r$, the criterion that $p^e$
+($1 \le e \le k$) divides some $m \le x$ with $\Omega(m) = k$ if and only if $p^e 2^{k-e} \le x$, and the
+monotonicity of $e \mapsto p^e 2^{k-e}$; the polynomial identity in the proof of
+Corollary~\ref{cor:geom-defect}; and the bound $(1 - 1/k)^{k-1} \le \frac{1}{2}$ of
+Proposition~\ref{prop:trough}(3). The expansion laws, the thresholds, the asymptotic and explicit
+prime-counting arguments and the computer-assisted steps are not formalized; the computations are
+verified by the Python script, not by Lean.
 
 {\raggedright
 \begin{thebibliography}{99}
@@ -1064,7 +1081,7 @@ Preprint, 2026.
 \bibitem{LP26sw}
 N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
-software version 1.7.0, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+software, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
 
 \bibitem{LP26d}
 N.~Le\'on Parra,

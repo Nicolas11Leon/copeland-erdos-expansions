@@ -197,7 +197,7 @@ theorems strictly separated from the global asymptotic conjecture.
 
 \subsection{Exact algebraic structure (proved)}
 
-\begin{lemma}[$b$-smooth divisibility]\label{lem:bsmooth}
+\begin{lemma}[$b$-smooth divisibility (Lean)]\label{lem:bsmooth}
 For every integer $b \ge 2$ and every integer $k \ge 1$, let $k = s \cdot m$ with $s = s_b(k)$ and
 $m = u_b(k)$. Then $s \mid b^k$.
 \end{lemma}
@@ -208,7 +208,7 @@ $q^{v_q(k)} \le k < 2^k \le q^k$, it follows that $v_q(k) < k \le k \cdot v_q(b)
 Hence $q^{v_q(k)} \mid b^k$ for all $q \in \Pb$, so $s \mid b^k$.
 \end{proof}
 
-\begin{theorem}[Exact Fermat--CRT identity]\label{thm:1A}
+\begin{theorem}[Exact Fermat--CRT identity (Lean)]\label{thm:1A}
 Let $b \ge 2$, $k \ge 1$, and let $p$ be a prime with $p \nmid bk$. Writing $n = kp$, there
 exists a unique residue $j_b(k, p) \in \{0, 1, \dots, k-1\}$ defined by
 \begin{equation}\label{eq:j-def}
@@ -408,7 +408,7 @@ and has a unique representation $(k, p)$ (since $p = P^+(n) > k$). Consequently,
 Because $0 \le (b^n \bmod n)/n < 1$, every $n \in \mathcal{B}_b(N)$ contributes at most $1/2$ in
 absolute value, so $|\Delta_b^{\mathrm{comp}}(N)| \le \frac{|\mathcal{B}_b(N)|}{2N} = \frac{1}{2} - \frac{|\mathcal{A}_b(N)|}{2N}$.
 For any $1 \le k < \log_b N$ and any prime $p$ with $p_0(N, k) < p \le N/k$, we have
-$p > \log_b N > k \ge P^+(k)$ (so $p \nmid k$ and $P^+(kp) = p$) and $p > b^k / k$ (so $kp \le N$
+$p > \log_b N > k \ge P^+(k)$ (so $p \nmid k$ and $P^+(kp) = p$) and $p > b^k / k \ge b$ (so $p \nmid b$, and $kp \le N$
 lies in $\mathcal{A}_b(N)$ by~\eqref{eq:covered-def}). Uniqueness of $p = P^+(n)$ makes the sets
 $\{kp : p_0(N,k) < p \le N/k\}$ pairwise disjoint across $1 \le k < \log_b N$, proving the stated
 finite-$N$ inequality. Restricting the sum to $1 \le k \le \frac{1}{2}\log_b N$ (where
@@ -500,7 +500,7 @@ chaotic maps.
 
 \subsection{Exact resonances in cumulative digit-length mode}
 
-\begin{theorem}[Period-$4$ limit for Jacobsthal numbers in base~$2$]\label{thm:2A}
+\begin{theorem}[Period-$4$ limit for Jacobsthal numbers in base~$2$ (Lean: $D_n$ and the exact residues)]\label{thm:2A}
 Let $J_n := (2^n - (-1)^n)/3$ ($n \ge 1$) be the Jacobsthal sequence, and let
 $y_n := \mathcal{N}_2(J)(n) = (2^{D_n} \bmod J_n)/J_n$ in cumulative digit-length mode
 $D_n = \sum_{j=1}^n L_2(J_j)$. Then $D_n = 1 + \frac{n(n-1)}{2}$ for all $n \ge 1$, and for all
@@ -659,9 +659,11 @@ $\rho_2(2) > \rho_1(2)$.
 \end{proposition}
 
 \begin{proof}
-By~\cite[Theorem~10]{RS62}, $\theta(x) > 0.84x$ for all $x \ge 101$ (and
-\texttt{verify\_paper4.py} also independently verifies $\theta(n) > 0.84n$ for $101 \le n \le 600$
-via exact integer arithmetic $\prod_{p \le n} p > (58/25)^n > e^{0.84 n}$), so
+By the explicit lower bound $\theta(x) > x\bigl(1 - 1/(2\log x)\bigr)$ for $x \ge 563$ of Rosser and
+Schoenfeld~\cite{RS62}, $\theta(x) > 0.92x > 0.84x$ for all $x \ge 563$, and
+\texttt{verify\_paper4.py} verifies $\theta(n) > 0.84n$ for $101 \le n \le 600$
+via exact integer arithmetic $\prod_{p \le n} p > (58/25)^n > e^{0.84 n}$; hence $\theta(n) > 0.84n$
+for every integer $n \ge 101$, so
 $\psi(n) \ge \theta(n) > 0.84n$ for every $n \ge 101$.
 Hence for all $n \ge 101$ (and $b = 2$),
 \begin{equation}\label{eq:rs-decay}
@@ -733,7 +735,7 @@ $(y_n)_{n \ge 1} = (\{b^n / L_n\})_{n \ge 1}$ is equidistributed modulo~$1$ in $
 
 \begin{proof}
 Assume $b \ge 3$ and $(y_n)$ is equidistributed in $[0, 1)$. By Weyl's equidistribution
-criterion~\cite{We16} for Riemann-integrable functions~\cite[Chapter~1, Theorem~1.1]{KN74},
+criterion~\cite{We16} for Riemann-integrable functions~\cite[Chapter~1, Corollary~1.1]{KN74},
 \[
   \bar{y}_N \to \int_0^1 x\,dx = \frac{1}{2},
   \qquad
@@ -1035,7 +1037,7 @@ Although the first-level normalized prime residues $r_b(n)/p_n$ appear empirical
 iterating $\Tb$ on \emph{any} initial positive integer sequence triggers an irreversible $\Pb$-adic
 collapse into the fixed attractor~$0$.
 
-\begin{lemma}[General $\Pb$-adic ratchet collapse and finite-prefix extinction]\label{thm:3}
+\begin{lemma}[General $\Pb$-adic ratchet collapse and finite-prefix extinction (Lean)]\label{thm:3}
 Fix an integer base $b \ge 2$ with prime divisor set $\Pb = \{q \text{ prime} : q \mid b\}$. For
 any positive integer $x = s_b(x) \cdot u_b(x)$ and exponent $D \ge 1$, set $y := b^D \bmod x$.
 Whenever the valuation threshold
@@ -1246,7 +1248,21 @@ reproduced from a clean checkout in under $35\,\mathrm{s}$ by running
 The author reports there are no competing interests to declare.
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}
+(\doi{10.5281/zenodo.24693622}) and of the computational tools of this series. The computations of this
+paper use only the standard-library script \texttt{verify\_paper4.py}. All definitions, theorems,
+proofs and conclusions are the responsibility of the author, and every numerical claim is reproduced
+by that script.
+
+\subsection*{Formal verification}
+Lemma~\ref{lem:bsmooth}, Theorem~\ref{thm:1A}, Lemma~\ref{thm:3}, and in Theorem~\ref{thm:2A} the
+formula for $D_n$ and the exact residues $2^{D_n} \bmod J_n$ ($n \ge 8$) are formally verified in Lean~4
+with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files compile without \texttt{sorry}; see
+\nolinkurl{lean_formalizacion/LeanFormalizacion/P4.lean}. The limiting statistics in
+Theorem~\ref{thm:2A} and the remaining results are not formalized; the computations are verified by
+the Python script, not by Lean.
 
 \begin{thebibliography}{99}
 
@@ -1277,7 +1293,7 @@ Wiley-Interscience, New York, 1974.
 
 \bibitem{KP05}
 P.~Kurlberg and C.~Pomerance,
-\emph{On the periods of linear congruential and power generators},
+\emph{On the periods of the linear congruential and power generators},
 Acta Arith.\ \textbf{119} (2005), 149--169. \doi{10.4064/aa119-2-2}
 
 \bibitem{LP26}

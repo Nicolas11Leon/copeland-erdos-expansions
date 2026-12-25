@@ -133,7 +133,7 @@ Section~\ref{sec:barrier} proves the Exact Bilateral Near-Unit Barrier Theorem a
 
 Near $x = 1$, both $D_k^{(b)}$ and $M_k^{(b)}$ exhibit completely deterministic, divisor-free protection bands whose exact endpoints depend only on the most balanced nontrivial factorization of $N = b^k$. Notice that the result below holds for every integer $N \ge 2$ without needing any restriction beyond $N = b^k$.
 
-\begin{theorem}[Exact Bilateral Near-Unit Barrier]\label{thm:barrier}
+\begin{theorem}[Exact Bilateral Near-Unit Barrier (Lean: core of the sub-unit case and attainment)]\label{thm:barrier}
 Let $b \ge 2$, $k \ge 1$, and $N := b^k \ge 2$.
 \begin{enumerate}
   \item[\textup{(a)}] If $N = p$ is prime \textup{(}so $k = 1$ and $b = p$\textup{)}, then $D_1^{(p)} = \{1, \dots, p - 1\}$ \textup{(}no sub-unit failure exists\textup{)}, and the smallest integer $m > p$ outside $M_1^{(p)}$ is exactly
@@ -440,7 +440,7 @@ $m$ & $P_m\#$ & $p_m$ & $\theta^*$ & $\theta^*$ (dec.) & $\mathrm{box}_L$ & $\Th
 \end{tabular}
 \end{table}
 
-Tables~\ref{tab:primorial-left} and~\ref{tab:primorial-right} compare exact Model~A and Model~B counts across all $P_2\#, \dots, P_8\#$, computed via an exact $O(\sqrt{Q}\,\varphi(Q)/Q)$ slice sieve powered by \texttt{ceexp.primes\_up\_to\_buffer} ($1{,}234{,}841$ primes up to $2 P_8\#$).
+Tables~\ref{tab:primorial-left} and~\ref{tab:primorial-right} compare exact Model~A and Model~B counts across all $P_2\#, \dots, P_8\#$, computed via an exact $O(\sqrt{Q}\,\varphi(Q)/Q)$ slice sieve powered by \texttt{ceexp.primes\_up\_to\_buffer} ($1{,}234{,}841$ primes up to $2 P_8\#$) for Model~A, and by a complete cofactor sieve over every coprime cofactor (\path{model_b_complete.py}) for Model~B, since a reduction $m < t s < Q$ with $s \in S_\infty(Q)$ may require a small coprime part $t$ together with a large smooth factor $s$.
 
 \begin{table}[ht]
 \centering
@@ -455,10 +455,10 @@ $m$ & $P_m\#$ & $\pi_L$ & $A:|D|$ & $A:I_L$ & $<\theta^*$ & $A:P\%$ & $\theta_{\
 2 &         6 &       1 &       1 &      0 &     0 & 100.00 & 1     &       1 &      0 & 0 & 100.00 & 0.0000 \\
 3 &        30 &       4 &       4 &      0 &     0 & 100.00 & 1     &       4 &      0 & 0 & 100.00 & 0.0000 \\
 4 &       210 &      19 &      21 &      2 &     1 &  90.48 & 11/14 &      20 &      1 & 0 &  95.00 & 0.0526 \\
-5 &     2,310 &     152 &     172 &     20 &     6 &  88.37 & 23/30 &     162 &     10 & 0 &  93.83 & 0.0658 \\
-6 &    30,030 &   1,493 &   1,729 &    236 &   109 &  86.35 & 43/55 &   1,577 &     84 & 0 &  94.67 & 0.0563 \\
-7 &   510,510 &  19,865 &  22,344 &  2,479 &   610 &  88.91 & 43/51 &  20,755 &    890 & 0 &  95.71 & 0.0448 \\
-8 & 9,699,690 & 307,341 & 340,395 & 33,054 & 8,337 &  90.29 & 43/51 & 317,733 & 10,392 & 0 &  96.73 & 0.0338 \\
+5 &     2,310 &     152 &     172 &     20 &     6 &  88.37 & 23/30 &     156 &      4 & 0 &  97.44 & 0.0263 \\
+6 &    30,030 &   1,493 &   1,729 &    236 &   109 &  86.35 & 43/55 &   1,510 &     17 & 0 &  98.87 & 0.0114 \\
+7 &   510,510 &  19,865 &  22,344 &  2,479 &   610 &  88.91 & 43/51 &  19,981 &    116 & 0 &  99.42 & 0.0058 \\
+8 & 9,699,690 & 307,341 & 340,395 & 33,054 & 8,337 &  90.29 & 43/51 & 308,031 &    690 & 0 &  99.78 & 0.0022 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -476,17 +476,17 @@ $m$ & $P_m\#$ & $\pi_R$ & $A:|M|$ & $A:I_R$ & $>\Theta^*$ & $A:P\%$ & $B:|M|$ & 
 2 &         6 &       2 &       2 &      0 &     0 & 100.00 &       2 &      0 & 0 & 100.00 & 0.0000 \\
 3 &        30 &       7 &       7 &      0 &     0 & 100.00 &       7 &      0 & 0 & 100.00 & 0.0000 \\
 4 &       210 &      35 &      37 &      2 &     1 &  94.59 &      36 &      1 & 0 &  97.22 & 0.0286 \\
-5 &     2,310 &     280 &     307 &     27 &    14 &  91.21 &     288 &      8 & 0 &  97.22 & 0.0286 \\
-6 &    30,030 &   2,814 &   3,054 &    240 &   105 &  92.14 &   2,891 &     77 & 0 &  97.34 & 0.0274 \\
-7 &   510,510 &  37,720 &  40,194 &  2,474 &   568 &  93.84 &  38,636 &    916 & 0 &  97.63 & 0.0243 \\
-8 & 9,699,690 & 588,812 & 620,359 & 31,547 & 5,510 &  94.91 & 600,031 & 11,219 & 0 &  98.13 & 0.0191 \\
+5 &     2,310 &     280 &     307 &     27 &    14 &  91.21 &     285 &      5 & 0 &  98.25 & 0.0179 \\
+6 &    30,030 &   2,814 &   3,054 &    240 &   105 &  92.14 &   2,831 &     17 & 0 &  99.40 & 0.0060 \\
+7 &   510,510 &  37,720 &  40,194 &  2,474 &   568 &  93.84 &  37,829 &    109 & 0 &  99.71 & 0.0029 \\
+8 & 9,699,690 & 588,812 & 620,359 & 31,547 & 5,510 &  94.91 & 589,500 &    688 & 0 &  99.88 & 0.0012 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Two sharp structural phenomena emerge from Tables~\ref{tab:primorial-left} and~\ref{tab:primorial-right}:
 \begin{enumerate}
-  \item \textbf{Model~B sharpness.} Across all seven primorials through $P_8\# = 9{,}699{,}690$, Model~B registers \emph{zero} breaches below $\theta^*(P_m\#) P_m\#$ and \emph{zero} breaches above $\Theta^*(P_m\#) P_m\#$, while its prime purity climbs steadily to $96.73\%$ (left) and $98.13\%$ (right).
+  \item \textbf{Model~B sharpness.} Across all seven primorials through $P_8\# = 9{,}699{,}690$, Model~B registers \emph{zero} breaches below $\theta^*(P_m\#) P_m\#$ and \emph{zero} breaches above $\Theta^*(P_m\#) P_m\#$, while its prime purity climbs steadily to $99.78\%$ (left) and $99.88\%$ (right).
   \item \textbf{Resolution of the Model~A dip.} In Model~A, left prime purity dips to a minimum of $86.35\%$ at $P_6\# = 30{,}030$ before rebounding to $88.91\%$ ($P_7\#$) and $90.29\%$ ($P_8\#$); right prime purity dips to $91.21\%$ at $P_5\# = 2{,}310$ before rebounding to $94.91\%$ ($P_8\#$). The dip is driven by two competing effects: first, the squarefree divisor gap floor $\theta_{\mathrm{sf}}^*(Q) := \min\{t / \nxt_{S_1(Q)}(t) : p_m < t \le \sqrt{Q},\; \gcd(t, Q) = 1\}$ initially drops to $23/30 \approx 0.7667$ at $P_5\#$ and $43/55 \approx 0.7818$ at $P_6\#$ (far below $\theta^*(P_6\#) = 17/18$), admitting large bands of semiprime impostors (over $91\%$ of $A:I_L$ through $P_7\#$); second, as $m$ grows past $6$, the density of squarefree divisors $u \mid P_m\#$ expands exponentially ($2^m$ divisors), pushing $\theta_{\mathrm{sf}}^*$ up to $43/51 \approx 0.8431$ while shrinking the fraction of ``no-integer-gap'' semiprimes $p q \in (Q p / (p + 1), Q)$ relative to $\pi_L$ (governed asymptotically by the prime-counting scale~\cite{RS62}) from $0.0526$ ($P_4\#, P_5\#$) to $0.0262$ ($P_8\#$).
 \end{enumerate}
 
@@ -503,10 +503,10 @@ Table~\ref{tab:primorial-anatomy} records the exact impostor witnesses, semiprim
 $m$ & $A:I_L$ & $p q$ & $\Omega \ge 3$ & All $pq$ & No-gap $pq$ & $\min(A:I_L)$ & $\min(B:I_L)$ & $\max(A:I_R)$ / $\max(B:I_R)$ \\
 \midrule
 4 &      2 &     2 &   0 &       3 &     1 &       187 &       209 & 247 / 221 \\
-5 &     20 &    19 &   1 &      83 &     8 &     1,817 &     2,171 & 2,987 / 2,483 \\
-6 &    236 &   223 &  13 &   1,276 &    65 &    23,521 &    28,373 & 37,981 / 31,841 \\
-7 &  2,479 & 2,276 & 203 &  22,181 &   690 &   431,591 &   484,441 & 571,003 / 538,669 \\
-8 & 33,054 &   --- & --- & 405,403 & 8,040 & 8,178,901 & 9,295,703 & 10,854,227 / 10,140,539 \\
+5 &     20 &    19 &   1 &      83 &     8 &     1,817 &     2,257 & 2,987 / 2,369 \\
+6 &    236 &   223 &  13 &   1,276 &    65 &    23,521 &    29,839 & 37,981 / 30,337 \\
+7 &  2,479 & 2,276 & 203 &  22,181 &   690 &   431,591 &   506,777 & 571,003 / 514,601 \\
+8 & 33,054 &   --- & --- & 405,403 & 8,040 & 8,178,901 & 9,653,249 & 10,854,227 / 9,765,709 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -673,7 +673,7 @@ This follows immediately as a corollary of Proposition~\ref{prop:general-coprime
 
 Both Proposition~\ref{prop:general-coprime-identity} (directly against exact interior-divisor enumeration for all coprime pairs $1 \le m < B$ with $2 \le B \le 250$) and Proposition~\ref{prop:pp-coprime-identity} (for all $p \in \{2, 3, 5, 7\}$, $p^K \le 2{,}500$, included in the $10{,}927$ prime-power checks, plus the empty-interval witness $(p, K, m) = (2, 2, 3)$) are checked exhaustively in \texttt{verify\_paper24.py}.
 
-\begin{lemma}[Ramanujan Monotone-Exponent Reduction]\label{lem:monotone-exponent}
+\begin{lemma}[Ramanujan Monotone-Exponent Reduction (Lean: swap step)]\label{lem:monotone-exponent}
 Let $b \ge 2$, $k \ge 1$, and $B := b^k \ge 2$, and let $q_1 < q_2 < \dots$ be the increasing sequence of primes coprime to $b$. Then the least coprime maximizer $m_c(b, k) = \min \arg\max_{1 \le m < B,\, \gcd(m, B) = 1} \tau_k^{(b)}(m)$ has the canonical form
 \[
   m_c(b, k) = \prod_{i=1}^{t} q_i^{e_i}
@@ -751,7 +751,7 @@ always hold?
 
 In addition, three other structural statements are resolved unconditionally below (two negative refutations under explicit tie-aware counting, and one uniform above-$1$ decay theorem).
 
-\begin{theorem}[Tie-Aware Non-Coprimality, Non-{$\tau_2$} Lock, and Unconditional Above-$1$ Decay]\label{thm:three-refutations}
+\begin{theorem}[Tie-Aware Non-Coprimality, Non-{$\tau_2$} Lock, and Unconditional Above-$1$ Decay (Lean: (3))]\label{thm:three-refutations}
 Restricting to the graded domain $b \nmid m$:
 \begin{enumerate}
   \item[\textup{(1)}] \emph{Failure of spontaneous coprimality \textup{(}tie-aware\textup{)}.} Global maximizers $m^*$ need not satisfy $\gcd(m^*, b) = 1$, on either side of $1$. Across the $55$ exhaustive pairs, distinguishing the \emph{least} global winner, \emph{at least one} non-coprime winner, and \emph{all} global winners non-coprime \textup{(}no coprime alternative\textup{)} gives:
@@ -798,7 +798,7 @@ Theorem~\ref{thm:three-refutations}(3) resolves the qualitative above-$1$ decay 
 
 We next examine the bottom of the bounded divisor spectrum—analogues of semiprimes in the graded multiplicative system of base-$b$ irreducibles~\cite{GHK06}.
 
-\begin{theorem}[Square-Locked Parity Dichotomy for $\tau_k^{(b)}(m) = 1$]\label{thm:square-locked}
+\begin{theorem}[Square-Locked Parity Dichotomy for $\tau_k^{(b)}(m) = 1$ (Lean: (b) and witnesses)]\label{thm:square-locked}
 Work in the graded domain $b \nmid m$ with $b \ge 2$ and $k \ge 1$, and set
 \[
   r_k(b) := \begin{cases}
@@ -828,7 +828,7 @@ Now contrast the two natural definitions of graded level-$k$ \emph{bounded semip
 \end{itemize}
 Write $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) := \#\{\{a, c\} : a, c \in D_k^{(b),\mathrm{gr}},\; a c = m b^k\}$ for the number of distinct unordered factorizations of $m$ into two graded sub-unit irreducibles (so $m \in \mathcal{B}_k^{(b)}$ iff $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) \ge 1$, and non-unique factorization into two irreducibles occurs iff $\tau_{k,\mathrm{irr}}^{(b),\mathrm{un}}(m) \ge 2$).
 
-\begin{theorem}[Structural Separation of $\mathcal{A}_k^{(b)}$ and $\mathcal{B}_k^{(b)}$, Prime-Power Collapse, and Non-Unique Factorization]\label{thm:semiprime-nuf}
+\begin{theorem}[Structural Separation of $\mathcal{A}_k^{(b)}$ and $\mathcal{B}_k^{(b)}$, Prime-Power Collapse, and Non-Unique Factorization (Lean: (a), example of (b), identities)]\label{thm:semiprime-nuf}
 In the graded domain $b \nmid m$:
 \begin{enumerate}
   \item[\textup{(a)}] \emph{Prime-power collapse.} For every prime power $b = p^e$ \textup{(}$e \ge 1$\textup{)} and every $k \ge 2$, $\mathcal{B}_k^{(b)} = \emptyset$ on \emph{both} sides of $1$. For prime bases $b = p$ \textup{(}$e = 1$\textup{)}, $\mathcal{B}_k^{(p)} = \emptyset$ for all $k \ge 1$.
@@ -932,7 +932,7 @@ The companion script \texttt{verify\_paper24.py} deterministically checks every 
 \begin{enumerate}
   \item Theorem~\ref{thm:barrier} on all $113$ composite pairs and $10$ prime pairs with $2 \le b \le 30$, $1 \le k \le 7$, $b^k \le 120{,}000$, plus square-level sharpness at $(10, 4)$ and the $(6, 1)$ ungraded remark;
   \item Theorems~\ref{thm:exp-growth} and~\ref{thm:omega-dichotomy} (including the prime-power bijection across $p \in \{2, 3, 5, 7\}$, $p^K \le 2{,}500$, $10{,}927$ checks, and $b^r - 1$ zero-extensions), Tables~\ref{tab:t10}--\ref{tab:t2}, the $d_1 = 5, 6$ extinction witnesses, greedy-minimal extinctions, and Proposition~\ref{prop:rtp} with Remarks~\ref{rem:rtp-counterexamples}--\ref{rem:theta-eventual-eq} ($36/83$ base-$10$ right-truncatable primes, $\theta^*(10) = 11/16$, finite-level $\theta_j(b)$ verification, composite counterexamples $(26, 1, 15)$ and $(18, 2, \{13, 247\})$, and primality of all seven primorial left and all seven right witnesses);
-  \item Theorem~\ref{thm:primorial-cert} (explicitly asserting every witness $< L$, primality of all seven left and all seven right witnesses, and every consecutive smooth gap in $[L, 2L]$), Remark~\ref{rem:domain-separation} (the $b = 273$ separation between $\theta_{\mathrm{cop}}(273) = 4/7$ and $\theta^*(273) = 2/3$), and Tables~\ref{tab:primorial-cert}--\ref{tab:primorial-tau} through $P_8\# = 9{,}699{,}690$ (Model~A/B, impostor anatomy, no-integer-gap counts, and $P_2\#..P_6\#$ non-coprime and $\tau_{\mathrm{un}}$ counts);
+  \item Theorem~\ref{thm:primorial-cert} (explicitly asserting every witness $< L$, primality of all seven left and all seven right witnesses, and every consecutive smooth gap in $[L, 2L]$), Remark~\ref{rem:domain-separation} (the $b = 273$ separation between $\theta_{\mathrm{cop}}(273) = 4/7$ and $\theta^*(273) = 2/3$), and Tables~\ref{tab:primorial-cert}--\ref{tab:primorial-tau} through $P_8\# = 9{,}699{,}690$ (Model~A, impostor anatomy, no-integer-gap counts, and $P_2\#..P_6\#$ non-coprime and $\tau_{\mathrm{un}}$ counts); the Model~B columns are reproduced by \path{model_b_complete.py};
   \item Propositions~\ref{prop:zhcn-63}, \ref{prop:general-coprime-identity}, and~\ref{prop:pp-coprime-identity}, Lemma~\ref{lem:monotone-exponent}, and Theorems~\ref{thm:strict-zhcn-refutation} and~\ref{thm:three-refutations}: all $55$ exhaustive below/above-$1$ pairs (cross-checked by both exact-DFS and independent divisor-multiple sieve), all $8$ exact-DFS extensions, the $(14, 1, 5)$ universal-over-ties counterexample, the $397$-pair extended sieve sweep ($2 \le b \le 200$, $b^k \le 20{,}000$), Proposition~\ref{prop:general-coprime-identity} against direct interior-divisor enumeration for all coprime $1 \le m < B$ with $2 \le B \le 250$, the empty-interval case $(p, K, m) = (2, 2, 3)$, the strict-record refutations at $B = 146{,}587$ (complete direct sieve over $122{,}472$ coprimes) and $B = 1123^2$ (monotone-exponent reduction search over $304$ candidates plus direct divisor enumeration), tie-aware global counts, the unconditional above-$1$ decay bound on every winner, and the $(10, 6)$ above-$1$ tie;
   \item Theorems~\ref{thm:square-locked} and~\ref{thm:semiprime-nuf} and Tables~\ref{tab:semi-below}--\ref{tab:semi-above}, including the exact non-uniqueness onsets at $(10, 6)$, $(6, 7)$, $(12, 4)$, $(30, 2)$, and $(30, 3)$.
 \end{enumerate}
@@ -945,8 +945,27 @@ The following integer and rational sequences arise directly from these results a
   \item Primorial super-unit prime-purity invariants $\Theta^*(P_m\#)$ ($m = 2..8$): $47/36$, $7/6$, $11/10$, $13/12$, $17/16$, $19/18$, $23/22$.
 \end{itemize}
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the scripts \path{verify_paper24.py} and
+\path{model_b_complete.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P24.lean}.
+In Theorem~\ref{thm:barrier}, the core of the sub-unit case (from $y_1 y_2 = q N$ and $y_1, y_2 < c$ one
+obtains $N = A B$ with $A, B \ge 2$ and $c \ge A + B - 1$) and the two attaining identities; the
+uniform decay bound of Theorem~\ref{thm:three-refutations}(3); part~(b) of
+Theorem~\ref{thm:square-locked} and the witnesses of part~(c); in Theorem~\ref{thm:semiprime-nuf}, the
+prime-power collapse of part~(a), the example $b = 404$ of part~(b) and the factorization identities of
+parts~(c) and~(d); and the swap step of Lemma~\ref{lem:monotone-exponent}. Not formalized: the trees and
+the limits that use Kronecker's theorem, the counting identities of
+Propositions~\ref{prop:general-coprime-identity} and~\ref{prop:pp-coprime-identity}, and every enumeration,
+which is verified by the Python scripts, not by Lean.
 
 \begin{thebibliography}{12}
 \bibitem{AE44}

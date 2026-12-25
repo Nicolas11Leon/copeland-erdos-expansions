@@ -40,6 +40,9 @@ from ceexp.operators import (  # noqa: E402
     pad_linear,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 CERT_PATH = Path(__file__).resolve().parent / "paper17_certificates.json"
 
 

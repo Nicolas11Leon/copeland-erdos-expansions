@@ -101,7 +101,7 @@ Numbers written with ``$\approx$'' are rounded displays of such certified values
 
 \section{Carry-Free Valuation and Arithmetic Cantor Set}\label{sec:valuation}
 
-\begin{theorem}[Carry-free valuation and strict injectivity]\label{thm:valuation}
+\begin{theorem}[Carry-free valuation and strict injectivity (Lean: finite tail bound; identity in (2))]\label{thm:valuation}
 Fix an integer base $b \ge 2$.
 \begin{enumerate}
 \item For every $k \ge 0$, the infinite tail satisfies the strict inequality
@@ -250,7 +250,7 @@ Since $\Phi_b(A)$ is irrational by part~(1), it is not algebraic.
 (4) If $\lambda(A) = \infty$, part~(2) gives $\mu(\Phi_b(A)) = \infty$; together with~(1), $\Phi_b(A)$ is a Liouville number.
 \end{proof}
 
-\begin{corollary}[Mersenne and Fermat dichotomies]\label{cor:mersenne-fermat}
+\begin{corollary}[Mersenne and Fermat dichotomies (Lean: ratio bounds)]\label{cor:mersenne-fermat}
 Let $\mathbb{M}$ and $\mathbb{F}$ denote the sets of Mersenne primes $2^e - 1$ and Fermat primes $2^{2^m} + 1$, and let $b \ge 2$.
 Then $\Phi_b(\mathbb{M})$ is rational if $\mathbb{M}$ is finite and transcendental otherwise, and $\Phi_b(\mathbb{F})$ is rational if $\mathbb{F}$ is finite and a Liouville number otherwise.
 \end{corollary}
@@ -357,7 +357,7 @@ V_f(L) \;:=\; \lim_{N \to \infty} \frac{1}{N} \sum_{x=0}^{N-1} \Bigl(\sum_{n=x+1
 exists, and $\sup_{L \ge 1} V_f(L) < \infty$ (the one-dimensional analogue of number variance growing like the window's surface area).
 \end{definition}
 
-\begin{theorem}[Exact discrepancy and Class-I hyperuniformity]\label{thm:hyperuniform}
+\begin{theorem}[Exact discrepancy and Class-I hyperuniformity (Lean: per-prime count in (1))]\label{thm:hyperuniform}
 Let $b \ge 2$ and $R_b(L) := \sum_{j=1}^{\infty} (L \bmod p_j)\, b^{-S_j}$.
 \begin{enumerate}
 \item For every integer $L \ge 1$,
@@ -510,7 +510,7 @@ u_b = \frac{b^{1-k_1}}{b+1} + b^{-k_1 - 2k_2} \Bigl(\frac{1}{b+1} - (b - 1)\tau_
 and the bounds on $\tau_b$ yield the claim, because $\frac{1}{b+1} - \frac{b-1}{b^3 - 1} = \beta_b$ and $\frac{b-1}{b^3-1} = \frac{1}{b^2+b+1}$.
 \end{proof}
 
-\begin{theorem}[Expansions of $\mathcal{L}_b$ governed by $\pi(b^d)$]\label{thm:Lb-expansions}
+\begin{theorem}[Expansions of $\mathcal{L}_b$ governed by $\pi(b^d)$ (Lean: Engel step in (1))]\label{thm:Lb-expansions}
 Let $\mathcal{L}_b = \sum_{j=1}^{\infty} b^{-S_j}$.
 \begin{enumerate}
 \item \textbf{Engel ($b \ge 2$):} $a_j(\mathcal{L}_b) = b^{L_j}$ for every $j \ge 1$. Thus the Engel expansion of $\mathcal{L}_b$ consists of $b^d$ repeated $\pi(b^d - 1) - \pi(b^{d-1} - 1)$ times for $d = 1, 2, \dots$, and $\mathcal{L}_b$ is irrational.
@@ -606,7 +606,7 @@ The same threshold governs the dominance argument for $F_{b,\alpha}(s) := \sum_{
 Both criteria therefore switch at $\alpha_c(b) := t_b = 1 - \sigma_0(b)$; for instance $\alpha_c(10) \in (3.92, 3.93)$.
 \end{remark}
 
-\begin{proposition}[Universalized $\mathcal{L}_b^{\mathcal{A}}$ Engel law and infinite Borwein integral]\label{prop:universal-Lb-borwein}
+\begin{proposition}[Universalized $\mathcal{L}_b^{\mathcal{A}}$ Engel law and infinite Borwein integral (Lean: Borwein condition in (2))]\label{prop:universal-Lb-borwein}
 Let $\mathcal{A} = (q_1 < q_2 < \cdots) \subset \mathbb{Z}_{\ge 1}$ be any strictly increasing sequence of positive integers, and define $L_j^{\mathcal{A}} := \lfloor \log_b(q_j) \rfloor + 1$, $S_j^{\mathcal{A}} := \sum_{i=1}^{j} L_i^{\mathcal{A}}$, and $\mathcal{L}_b^{\mathcal{A}} := \sum_{j=1}^{\infty} b^{-S_j^{\mathcal{A}}}$ for any integer base $b \ge 2$. Then:
 \begin{enumerate}
 \item \textbf{Universal Engel expansion:} $a_j(\mathcal{L}_b^{\mathcal{A}}) = b^{L_j^{\mathcal{A}}}$ for every $j \ge 1$, and $\mathcal{L}_b^{\mathcal{A}}$ is irrational.
@@ -659,9 +659,26 @@ PYTHONPATH=src python3 \
 \end{verbatim}
 \end{small}
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and independent verification checks.
-All mathematical definitions, proofs, and claims were reviewed by the author, who takes full responsibility for the content of this manuscript.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
+bibliographic references, each of which was then verified against the publisher's or the indexing
+service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script
+\nolinkurl{papers/radical-copeland-erdos-embeddings/verify_radical_ce.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P15.lean}.
+The telescoping tail bound of Theorem~\ref{thm:valuation}(1) for finite sums and the identity
+$\Phi_b(\lcm(a,c)) + \Phi_b(\gcd(a,c)) = \Phi_b(a) + \Phi_b(c)$ of Theorem~\ref{thm:valuation}(2), for an
+arbitrary weight on the primes; the count $\sum_{n \le L} p\,\mathbf{1}_{p \mid n} = L - (L \bmod p)$
+behind Theorem~\ref{thm:hyperuniform}(1); the Engel step behind Theorem~\ref{thm:Lb-expansions}(1); the
+ratio bounds of Corollary~\ref{cor:mersenne-fermat}; and the geometric bound behind
+Proposition~\ref{prop:universal-Lb-borwein}(2). The Cantor-set, transcendence, analytic and
+expansion statements are not formalized; the computations are verified by the Python script, not by
+Lean.
 
 \begin{thebibliography}{9}
 \bibitem{BB01}

@@ -24,6 +24,9 @@ from ceexp import (
 from ceexp.constant import digits_in_base
 from ceexp.generators.rings import decimal_level_irreducibles
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 def smallest_prime_factor(n: int) -> int:
     if n % 2 == 0:

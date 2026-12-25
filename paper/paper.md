@@ -52,7 +52,7 @@ reproduced by `paper/reproduce_applications.py --verify`.
 
 # AI usage disclosure
 
-In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, LaTeX typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the publication.
+Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check bibliographic references, each of which was then verified against the publisher's or the indexing service's record; and in the development of `ceexp` itself, the software described here. All design decisions, mathematical statements and conclusions are the responsibility of the author, and every number reported above is reproduced by the scripts named in the text.
 
 # Acknowledgements
 
