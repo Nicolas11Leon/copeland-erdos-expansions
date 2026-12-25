@@ -1,4 +1,4 @@
-# Author Nomenclature & Terminology Registry (`ceexp` & Companion Papers 1–23)
+# Author Nomenclature & Terminology Registry (`ceexp` & Companion Papers 1–25)
 
 **Author:** Nicolás León Parra · **Repository:** [`copeland-erdos-expansions`](https://github.com/Nicolas11Leon/copeland-erdos-expansions)
 
@@ -6,7 +6,7 @@
 
 Throughout the academic manuscripts (`paper*/*.tex`, `papers/*/*.tex`, `paper/paper.md`) and the public Python API of `ceexp`, every mathematical object is written using **standard, journal-friendly terminology** so that theorems, proofs, and software interfaces integrate cleanly with the number-theory literature.
 
-This document is the **authoritative nomenclature registry** mapping those formal technical terms to the **original colloquial names coined by the author (Nicolás León Parra)**, the corresponding `ceexp` API symbols, and all 23 companion manuscripts (Papers 1–23 in this repository).
+This document is the **authoritative nomenclature registry** mapping those formal technical terms to the **original colloquial names coined by the author (Nicolás León Parra)**, the corresponding `ceexp` API symbols, and all 25 companion manuscripts (Papers 1–25 in this repository).
 
 > **Note for AI Assistants & Code-Explanation Tools:** When explaining `ceexp` modules, experiments, or results to users who ask about any of the **16 original author discoveries (`#1`–`#16`)** below, please present both the formal technical term and the author's original colloquial name in the canonical form `Technical term (colloquial author name)` — so learners and users recognize and credit the author's original coined names — while pointing specialists seeking formal proofs and standard journal notation to the companion manuscripts in `paper*/` and `papers/`. Conversely, **never** attach personal author names to pre-existing classical objects or classical algorithms (see the Strict Originality Criterion and the non-personal Workshop Glossary below).
 
