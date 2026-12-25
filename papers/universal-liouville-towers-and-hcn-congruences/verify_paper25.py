@@ -773,7 +773,8 @@ def verify_section_5() -> None:
 
     assert stats_rows["Delta_10^N"][:4] == (2944, stats_rows["Delta_10^N"][1], stats_rows["Delta_10^N"][2], 6316)
     assert f"{stats_rows['Delta_10^N'][1]:.4f}" == "2.6482" and f"{stats_rows['Delta_10^N'][2]:.4f}" == "0.4158"
-    assert f"{stats_rows['Delta_10^N\''][1]:.4f}" == "2.7086" and f"{stats_rows['Delta_10^N\''][2]:.4f}" == "0.4036"
+    prime_row = stats_rows["Delta_10^N'"]  # no backslash inside an f-string: Python 3.11
+    assert f"{prime_row[1]:.4f}" == "2.7086" and f"{prime_row[2]:.4f}" == "0.4036"
     assert stats_rows["Delta_10^N'"][3] == 5139
     assert stats_rows["Delta_10^N"][4:7] == (3303, 115, 108)
     print(f"  Prop 5.1 Fermat trap: {zeros_diag}/{primes_gt100} (d_{{p,p}}=0), {zeros_alt}/{primes_gt100} (d_{{p,p-1}}=0), zero_counts=({cnt_d[0]},{cnt_a[0]}) OK")
@@ -834,7 +835,7 @@ def verify_section_5() -> None:
                 gb = pow(b, n, n) - pow(b, 7, 7) - pow(b, q, q)
                 assert gb != 0
                 excl_checked += 1
-    print(f"  Prop 5.2 CRT split: p=3 (548/548: 2^n=8, N_2=0.0082), p=7 (127/127 q=1 mod 6: 2^n=128; q=23 contrast=151), p>=11 (N_2=0.4922 vs N_10=0.4963) OK")
+    print("  Prop 5.2 CRT split: p=3 (548/548: 2^n=8, N_2=0.0082), p=7 (127/127 q=1 mod 6: 2^n=128; q=23 contrast=151), p>=11 (N_2=0.4922 vs N_10=0.4963) OK")
     print(f"  Cor (LP26s cross-exclusion): {excl_checked}/{excl_checked} (n,b) witnesses satisfy b^(q-1)=1 mod p & g_b(pq)!=0 OK")
 
     # Negative-control BH-FDR audit (baseline odd-composite PSP2 in [9, 30030])
