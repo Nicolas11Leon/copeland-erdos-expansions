@@ -318,9 +318,11 @@ Lemma~\ref{lem:zero-run} accounts quantitatively for all exponential peak towers
 All proofs, certified power-tower constants (Table~\ref{tab:towers}), exact Engel identities for $S_{\text{Primorials}}$ and $S_{\text{Factorials}}$, the $22{,}000$-digit certified Shallit palindromic peaks of $S_{\tau_2}$ ($a_{1611} = 3^{1260}\cdot 420^{420} - 1$, $a_{11089} = \lfloor 2^{4620}/6^{420}\rfloor - 1$), the four forced exact Mersenne peaks of $S_{\text{HCN}}$ ($a_3 = 2^4 - 1$, $a_{25} = 2^{24} - 1$, $a_{1799} = 2^{720} - 1$, $a_{16361} = 2^{5040} - 1$) together with the exact integer tail inequality $2 M_k^2 Q_k^3 < (Q_k - q_{r-1}) j^j$, the $7/7$ affine M\"obius checks for $b = 10$ (determinant $b s^2$, reducing to determinant $10$ when $s = 1$, including the adversarial $g = 2, s = 1$ ratio-$2/5$ test), the metallic zero-run towers, and the exact floor-identity and $m = 1$ denominator witnesses ($0.0101_{10}, 0.071_{10}, 0.401_{10}$ of Remark~\ref{rem:zero-run-witnesses}) are verified deterministically in \path{verify_paper21.py} across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
 
 \section*{Declaration of Generative AI Use}
-Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
-bibliographic references, each of which was then verified against the publisher's or the indexing
-service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
 tool with which the certificates and exact computations underlying the results of this paper were
 obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
 author, and every numerical claim is reproduced by the script \path{verify_paper21.py}.

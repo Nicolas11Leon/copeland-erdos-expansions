@@ -192,9 +192,11 @@ arising from the two distinct Pythagorean decompositions $481^2 = 360^2 + 319^2 
 All modular-orbit proofs, odd-power extinction tables, both the bounded-coordinate Gaussian subgraph prime norms ($409, 1321, 2713, 3361, 5233$; fast verifier cutoff all norms $\le 15{,}000$, full campaign cutoff all norms $\le 250{,}000$ giving $3{,}592$ states and $931$ distinct positive norms) and the forward-subtree Pythagorean boundary checks (fast cutoff norm $\le 2 \times 10^6$ with $337$ boundary children; full campaign norm $\le 5 \times 10^6$ with $530$ boundary children), the exact $277/277$ single-plane Eisenstein identity and Northshield algebraic bridge (Remark~\ref{rem:northshield-bridge}), the zero-omission Soddy 3D verification against $\{0, 1\} \bmod 3$ (up to $K = 500$ in fast verifier mode; full campaign $K = 2{,}500$ on full 3D and $K = 10{,}000$ on $k_1 = 1$, independently reproduced by the standalone C++ oracle in the repository audit), all $N_2$ means in Table~\ref{tab:seismograph}, every row of the certified continued-fraction truncation Table~\ref{tab:cf-protocol} (verified by exact integer rounding bounds), the $\Z[\sqrt{2}]$ Pell ladder, Theorem~\ref{thm:euler-brick}, and the dual twin $\R^{2,1}$ Euler brick pair are verified deterministically by \path{verify_paper20.py} across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust; campaign runs performed on \texttt{ceexp v4.0.0} and re-verified on \texttt{v4.1.0}).
 
 \section*{Declaration of Generative AI Use}
-Artificial-intelligence tools were used in two supporting roles: to help locate and cross-check
-bibliographic references, each of which was then verified against the publisher's or the indexing
-service's record; and in the development of the open-source package \texttt{ceexp}, the computational
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
 tool with which the certificates and exact computations underlying the results of this paper were
 obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
 author, and every numerical claim is reproduced by the script \path{verify_paper20.py}.
