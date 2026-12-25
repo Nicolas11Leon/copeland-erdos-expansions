@@ -15,6 +15,7 @@
 pub mod algebraic;
 pub mod analyzers;
 pub mod ball;
+pub mod ball_program;
 pub mod bin_interval;
 pub mod codec;
 pub mod constants;
@@ -27,6 +28,7 @@ pub mod generators;
 pub mod laurent;
 pub mod operators;
 pub mod oppenheim;
+mod point;
 pub mod residue;
 pub mod rootchains;
 #[cfg(test)]

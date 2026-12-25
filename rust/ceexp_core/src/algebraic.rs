@@ -464,7 +464,8 @@ pub type Bisection = (Rational, Rational, u64);
 /// The integer-scaled sign bisection of `_bisect_loop` on `[lo, hi]`: stops when the
 /// width is at most `width_target`, after `max_steps` steps, or at an exact rational
 /// root (also found by trying the simplest rational of the interval before and after,
-/// when `check_simplest`). At least one stopping rule must be given.
+/// when `check_simplest`). At least one stopping rule must be given. The binomials of
+/// `binomial_root` take the closed form of `bisect_binomial`, as `_binomial_bisect`.
 pub fn bisect(
     coeffs: &[Int],
     lo: &Rational,
@@ -479,6 +480,21 @@ pub fn bisect(
     if width_target.is_none() && max_steps.is_none() {
         return Err(UNBOUNDED);
     }
+    if let Some(cell) = bisect_binomial(coeffs, lo, hi, width_target, max_steps) {
+        return Ok(cell);
+    }
+    bisect_by_signs(coeffs, lo, hi, width_target, max_steps, check_simplest)
+}
+
+/// The loop of [`bisect`]: one sign evaluation per step.
+fn bisect_by_signs(
+    coeffs: &[Int],
+    lo: &Rational,
+    hi: &Rational,
+    width_target: Option<&Rational>,
+    max_steps: Option<u64>,
+    check_simplest: bool,
+) -> Res<Bisection> {
     if check_simplest {
         let cand = simplest_rational_between(lo, hi)?;
         if sign_at(coeffs, &cand)? == 0 {
@@ -535,6 +551,148 @@ pub fn bisect(
         }
     }
     Ok((lo_out, hi_out, steps))
+}
+
+/// `(n, num, den)` when `coeffs` is `c_0 + c_n x^n` with `n >= 2`, real roots and no rational
+/// root: every real root `x` then has `|x|^n = num / den` in lowest terms. `None` for every
+/// other polynomial, and for coefficients too long for the root test, which keep the loop,
+/// as `_binomial_root` (#431).
+fn binomial_root(coeffs: &[Int]) -> Option<(u64, Int, Int)> {
+    let n = coeffs.len().checked_sub(1)?;
+    if n < 2 || coeffs[0].is_zero() || coeffs[1..n].iter().any(|c| !c.is_zero()) {
+        return None;
+    }
+    let (c0, cn) = (&coeffs[0], &coeffs[n]);
+    if n % 2 == 0 && c0.is_positive() == cn.is_positive() {
+        // c_0 + c_n x^n keeps the sign of c_0: no real root.
+        return None;
+    }
+    let n = u64::try_from(n).ok()?;
+    let g = c0.gcd(cn);
+    let num = c0.abs().div_floor(&g)?;
+    let den = cn.abs().div_floor(&g)?;
+    if !root_fits(&num, n) || !root_fits(&den, n) {
+        return None;
+    }
+    // A root p/q in lowest terms has p^n = num and q^n = den (rational root theorem).
+    let power = |v: &Int| {
+        v.iroot_floor(n)
+            .and_then(|r| r.checked_pow(n).ok())
+            .is_some_and(|p| &p == v)
+    };
+    if power(&num) && power(&den) {
+        return None;
+    }
+    Some((n, num, den))
+}
+
+/// Whether `v.iroot_floor(n)` stays clear of `bigint::MAX_BITS`, which its Newton steps
+/// reach only for `v` within `n` bits of it.
+fn root_fits(v: &Int, n: u64) -> bool {
+    v.bit_length().saturating_add(n).saturating_add(64) <= crate::bigint::MAX_BITS
+}
+
+/// The steps the loop of [`bisect`] takes from an interval of width `width / den` that never
+/// meets a root: the least `k` with `width / den / 2^k <= width_target`, capped by
+/// `max_steps`, as `_closed_form_steps`. `None` when no rule stops the loop, or when a
+/// product would exceed `bigint::MAX_BITS`.
+fn steps_to_stop(
+    width: &Int,
+    den: &Int,
+    width_target: Option<&Rational>,
+    max_steps: Option<u64>,
+) -> Option<u64> {
+    let mut by_width = None;
+    if let Some(w) = width_target.filter(|w| w.is_positive()) {
+        let x = width.checked_mul(w.denom()).ok()?;
+        let y = w.numer().checked_mul(den).ok()?;
+        let mut k = x.bit_length().saturating_sub(y.bit_length());
+        while y.checked_shl(k).ok()? < x {
+            k += 1;
+        }
+        while k > 0 && y.checked_shl(k - 1).ok()? >= x {
+            k -= 1;
+        }
+        by_width = Some(k);
+    }
+    match (by_width, max_steps) {
+        (None, cap) => cap,
+        (Some(k), None) => Some(k),
+        (Some(k), Some(cap)) => Some(k.min(cap)),
+    }
+}
+
+/// [`bisect`] in closed form for the binomials of [`binomial_root`], as `_binomial_bisect`
+/// (#431).
+///
+/// Over a common denominator `den`, the loop keeps after `s` steps the cell
+/// `[(A + j w) / C, (A + (j + 1) w) / C]` that holds the root `x`, with `C = den 2^s`,
+/// `A = lo C` and `w = (hi - lo) den`: no midpoint and no simplest rational of a cell is a
+/// root, since `x` is irrational. So `j = (floor(x C) - A) div w`, and `floor(|x| C)` is the
+/// integer n-th root of `floor(num C^n / den)`. The signs at both ends of the cell are then
+/// checked, which proves it is the cell the loop keeps. `None` hands every other case back
+/// to the loop, among them the products that would exceed `bigint::MAX_BITS`.
+fn bisect_binomial(
+    coeffs: &[Int],
+    lo: &Rational,
+    hi: &Rational,
+    width_target: Option<&Rational>,
+    max_steps: Option<u64>,
+) -> Option<Bisection> {
+    let (n, num, den_x) = binomial_root(coeffs)?;
+    let s_lo = sign_at(coeffs, lo).ok()?;
+    let s_hi = sign_at(coeffs, hi).ok()?;
+    if s_lo * s_hi >= 0 {
+        return None;
+    }
+    let g = lo.denom().gcd(hi.denom());
+    let den = exact_quotient(lo.denom(), &g)
+        .ok()?
+        .checked_mul(hi.denom())
+        .ok()?;
+    let lo_v = lo
+        .numer()
+        .checked_mul(&exact_quotient(&den, lo.denom()).ok()?)
+        .ok()?;
+    let hi_v = hi
+        .numer()
+        .checked_mul(&exact_quotient(&den, hi.denom()).ok()?)
+        .ok()?;
+    let width = &hi_v - &lo_v;
+    let steps = steps_to_stop(&width, &den, width_target, max_steps)?;
+    if steps == 0 {
+        return Some((lo.clone(), hi.clone(), 0));
+    }
+    let scale = den.checked_shl(steps).ok()?;
+    let lo_s = lo_v.checked_shl(steps).ok()?;
+    // The only root in (lo, hi) is positive when lo >= 0, or when 0 lies inside and
+    // p(0) = c_0 has the sign of p(lo).
+    let positive = !lo.is_negative() || (hi.is_positive() && sign(&coeffs[0]) == s_lo);
+    let radicand = num
+        .checked_mul(&scale.checked_pow(n).ok()?)
+        .ok()?
+        .div_floor(&den_x)?;
+    if !root_fits(&radicand, n) {
+        return None;
+    }
+    let r = radicand.iroot_floor(n)?;
+    let floor_x = if positive { r } else { -(r + Int::ONE) };
+    let j = (&floor_x - &lo_s).div_floor(&width)?;
+    if j.is_negative() || j.bit_length() > steps {
+        return None;
+    }
+    let cell_lo = &lo_s + &j.checked_mul(&width).ok()?;
+    let cell_hi = &cell_lo + &width;
+    if sign_at_ratio(coeffs, &cell_lo, &scale).ok()? != s_lo
+        || sign_at_ratio(coeffs, &cell_hi, &scale).ok()? != s_hi
+    {
+        return None;
+    }
+    Some((
+        Rational::new(cell_lo, scale.clone()).ok()?,
+        Rational::new(cell_hi, scale).ok()?,
+        steps,
+    ))
 }
 
 #[cfg(test)]
@@ -830,5 +988,78 @@ mod tests {
             bisect(&f, &q(1, 1), &q(2, 1), None, None, true),
             Err(UNBOUNDED)
         );
+    }
+
+    #[test]
+    fn binomials_bisect_in_closed_form_as_the_loop() {
+        // c_0 + c_n x^n with irrational roots take the closed form, those with rational roots
+        // the loop, and both give the loop's cell, steps and exact roots (#431).
+        let targets: [(Option<Rational>, Option<u64>); 10] = [
+            (None, Some(0)),
+            (None, Some(1)),
+            (None, Some(8)),
+            (None, Some(64)),
+            (None, Some(120)),
+            (Some(q(1, 1)), None),
+            (Some(q(1, 1 << 40)), None),
+            (Some(q(3, 1 << 50)), Some(30)),
+            (Some(q(1, 1 << 62)), Some(200)),
+            (Some(q(-1, 1)), Some(9)),
+        ];
+        let (mut closed, mut loops) = (0, 0);
+        for n in [2usize, 3, 4, 5, 6, 7, 9] {
+            for c0 in [-16i64, -7, -2, 1, 8, 27] {
+                for cn in [-5i64, 1, 2, 27] {
+                    let mut cs = vec![0i64; n + 1];
+                    (cs[0], cs[n]) = (c0, cn);
+                    let f = p(&cs);
+                    let mut starts = vec![(q(-64, 1), q(64, 1)), (q(-1, 2), q(64, 1))];
+                    for (lo, hi) in isolate_roots(&f, &q(-64, 1), &q(64, 1)).unwrap() {
+                        if lo < hi {
+                            let (a, b, _) =
+                                bisect_by_signs(&f, &lo, &hi, None, Some(5), true).unwrap();
+                            starts.push((lo, hi));
+                            if a < b {
+                                starts.push((a, b));
+                            }
+                        }
+                    }
+                    for (lo, hi) in &starts {
+                        for (wt, steps) in &targets {
+                            for simplest in [true, false] {
+                                let want =
+                                    bisect_by_signs(&f, lo, hi, wt.as_ref(), *steps, simplest)
+                                        .unwrap();
+                                let got =
+                                    bisect(&f, lo, hi, wt.as_ref(), *steps, simplest).unwrap();
+                                assert_eq!(
+                                    got, want,
+                                    "{cs:?} on [{lo:?}, {hi:?}], {wt:?}, {steps:?}"
+                                );
+                                if bisect_binomial(&f, lo, hi, wt.as_ref(), *steps).is_some() {
+                                    closed += 1;
+                                } else {
+                                    loops += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            closed > 8_000 && loops > 4_000,
+            "{closed} closed, {loops} by the loop"
+        );
+        // Only binomials with real, irrational roots qualify.
+        assert!(binomial_root(&p(&[-2, 0, 0, 1])).is_some());
+        assert!(binomial_root(&p(&[-8, 0, 0, 1])).is_none()); // root 2
+        assert!(binomial_root(&p(&[-27, 0, 0, 8])).is_none()); // root 3/2
+        assert!(binomial_root(&p(&[-16, 0, 0, 0, 1])).is_none()); // roots 2 and -2
+        assert!(binomial_root(&p(&[-4, 0, 0, 0, 1])).is_some()); // roots sqrt 2 and -sqrt 2
+        assert!(binomial_root(&p(&[2, 0, 1])).is_none()); // no real root
+        assert!(binomial_root(&p(&[-2, 1, 1])).is_none()); // not a binomial
+        assert!(binomial_root(&p(&[0, -2, 0, 1])).is_none()); // root 0
+        assert!(binomial_root(&p(&[-2, 1])).is_none()); // degree 1
     }
 }

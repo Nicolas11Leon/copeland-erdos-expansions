@@ -135,10 +135,10 @@ Two changes came out of these measurements:
 ## What remains
 
 At 10,000,000 continued-fraction terms, two steps outside the codecs now take a large share of both calls:
-- **Re-checking the terms in `from_ceexp`.** It builds the tuple of the certificate with `tuple(_parse_int_term(t) for t in raw_terms)`. That checks each term again, although the codecs return exact `int`s: 1.08 s of its 1.98 s, and the list and the tuple are alive together at the peak.
-- **Choosing the codec in `to_ceexp`.** `_select_ceexp_codec` scans every term in Python to choose between an Elias-gamma codec and `varlen_zigzag`: 0.30 s of its 0.91 s. The encoder of the bridge checks the same domain as it writes. Letting it decide would mean restarting `to_ceexp` with `varlen_zigzag` whenever a block refuses, while keeping today's choice for terms that are not plain `int`s.
+- **Re-checking the terms in `from_ceexp`.** It builds the tuple of the certificate with `tuple(_parse_int_term(t) for t in raw_terms)`. That checks each term again, although the codecs return exact `int`s: 1.08 s of its 1.98 s, and the list and the tuple are alive together at the peak. Since 4.2.0 (#436) the certificate takes the decoded terms as they are; the list and the tuple are still alive together at the peak.
+- **Choosing the codec in `to_ceexp`.** `_select_ceexp_codec` scans every term in Python to choose between an Elias-gamma codec and `varlen_zigzag`: 0.30 s of its 0.91 s. The encoder of the bridge checks the same domain as it writes. Letting it decide would mean restarting `to_ceexp` with `varlen_zigzag` whenever a block refuses, while keeping today's choice for terms that are not plain `int`s. Since 4.2.0 (#437) the encoders decide: one body is encoded in the Elias-gamma codec at once, blocks are checked against the domain from their least terms before any is written, and a term that the bridge refuses for the domain sends the terms to `varlen_zigzag` without the scan.
 
-Neither belongs to the codecs, and both are left for later.
+Neither belongs to the codecs.
 
 ## Parity
 

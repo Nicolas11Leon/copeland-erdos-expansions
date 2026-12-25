@@ -27,6 +27,13 @@ _SAFE_BIT_LEN = 13000  # 2^13000 < 10^3914 < 10^4300
 _NATIVE_MAX_BASE = 256
 _NATIVE_MAX_SIZE = 1 << 40
 
+# Digit values to ASCII, for the text of a digit sequence: int() parses the bases 2, 4, 8,
+# 16 and 32 in linear time and without the int <-> str limit, and base 10 goes through
+# int_from_digits, which keeps under it.
+_DECIMAL_CHARS = bytes.maketrans(bytes(range(10)), b"0123456789")
+_ALNUM_CHARS = bytes.maketrans(bytes(range(32)), b"0123456789abcdefghijklmnopqrstuv")
+_LINEAR_INT_BASES = frozenset((2, 4, 8, 16, 32))
+
 
 @contextmanager
 def unlimited_int_digits() -> Iterator[None]:
@@ -296,18 +303,33 @@ def champernowne_digits(n_digits: int, base: int = 10) -> list[int]:
     return out[:n_digits]
 
 
-def int_from_base_digits(digits: Sequence[int], base: int) -> int:
-    """Convert a base-`base` digit sequence to int via divide-and-conquer."""
-    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
-        raise ValueError(f"base must be >= 2, got {base}")
+def _plain_digits_below(digits: object, base: int) -> bool:
+    """Whether ``digits`` is a tuple or a list of ``int`` (no subclass) in ``[0, base)``.
+
+    The common case of a digit sequence, checked with three loops in C (the types, the
+    minimum and the maximum). False does not mean invalid: the caller then checks the
+    entries one by one, in order, so that the first bad entry raises the same error as
+    before, and int subclasses other than ``bool`` stay accepted.
+    """
+    if not isinstance(digits, (tuple, list)):
+        return False
+    return not digits or (set(map(type, digits)) == {int} and min(digits) >= 0 and max(digits) < base)
+
+
+def _int_from_checked_base_digits(digits: Sequence[int], base: int) -> int:
+    """The value of the base-``base`` digits ``digits``, each already checked to be an int in
+    ``[0, base)``: by ``int.from_bytes`` in base 256, by ``int`` on their text in the bases 2,
+    4, 8, 16 and 32 and through ``int_from_digits`` in base 10, and by divide and conquer in
+    the other bases."""
     n = len(digits)
     if n == 0:
         return 0
-    for d in digits:
-        if isinstance(d, bool) or not isinstance(d, int):
-            raise TypeError(f"base_digits must contain integers, got {type(d).__name__}")
-        if not (0 <= d < base):
-            raise ValueError(f"digit {d!r} out of range for base {base}")
+    if base == 256:
+        return int.from_bytes(bytes(digits), "big")
+    if base in _LINEAR_INT_BASES:
+        return int(bytes(digits).translate(_ALNUM_CHARS).decode("ascii"), base)
+    if base == 10:
+        return int_from_digits(bytes(digits).translate(_DECIMAL_CHARS).decode("ascii"))
 
     def dc(lo: int, hi: int, pow_cache: dict[int, int]) -> int:
         m = hi - lo
@@ -323,6 +345,23 @@ def int_from_base_digits(digits: Sequence[int], base: int) -> int:
         return dc(lo, mid, pow_cache) * pow_cache[rlen] + dc(mid, hi, pow_cache)
 
     return dc(0, n, {})
+
+
+def int_from_base_digits(digits: Sequence[int], base: int) -> int:
+    """Convert a base-`base` digit sequence to int: in linear time in the bases 2, 4, 8, 16, 32
+    and 256, through the decimal text in base 10, and via divide-and-conquer otherwise."""
+    if isinstance(base, bool) or not isinstance(base, int) or base < 2:
+        raise ValueError(f"base must be >= 2, got {base}")
+    n = len(digits)
+    if n == 0:
+        return 0
+    if not _plain_digits_below(digits, base):
+        for d in digits:
+            if isinstance(d, bool) or not isinstance(d, int):
+                raise TypeError(f"base_digits must contain integers, got {type(d).__name__}")
+            if not (0 <= d < base):
+                raise ValueError(f"digit {d!r} out of range for base {base}")
+    return _int_from_checked_base_digits(digits, base)
 
 
 def cumulative_digit_counts(primes: list[int], base: int = 10) -> list[int]:

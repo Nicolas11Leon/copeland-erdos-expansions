@@ -34,6 +34,9 @@ def _probe(backend: str | None, extra_path: str | None = None) -> subprocess.Com
     if backend is not None:
         env["CEEXP_BACKEND"] = backend
     paths = [str(SRC)] if extra_path is None else [extra_path, str(SRC)]
+    # The parent's own entries go last: a ceexp-core reached through PYTHONPATH stays
+    # importable, and SRC and a stand-in extension still come first.
+    paths += [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
     env["PYTHONPATH"] = os.pathsep.join(paths)
     return subprocess.run(
         [sys.executable, "-c", PROBE], env=env, capture_output=True, text=True, timeout=120

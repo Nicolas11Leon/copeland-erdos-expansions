@@ -7,6 +7,7 @@ from ceexp.operators.arithmetic import (
     engel_dual_fraction,
     rad,
     rad_sequence,
+    rad_sequence_buffer,
     radical_embed_digits,
     staircase_digits,
 )
@@ -54,6 +55,7 @@ __all__ = [
     "pad_linear",
     "rad",
     "rad_sequence",
+    "rad_sequence_buffer",
     "radical_embed_digits",
     "staircase_digits",
 ]

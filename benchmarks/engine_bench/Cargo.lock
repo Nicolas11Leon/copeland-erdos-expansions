@@ -8,7 +8,7 @@ version = "0.1.0"
 
 [[package]]
 name = "ceexp_core"
-version = "4.1.0"
+version = "4.2.0"
 dependencies = [
  "ceexp-bigint",
  "rayon",

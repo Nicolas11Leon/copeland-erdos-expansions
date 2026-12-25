@@ -22,7 +22,7 @@ from typing import Any
 from . import _backend
 from ._backend import gmpy2 as gmpy2
 
-from .constant import int_from_base_digits, int_from_digits
+from .constant import _int_from_checked_base_digits, _plain_digits_below, int_from_digits
 
 LOG10_2 = 0.30102999566398120
 
@@ -88,8 +88,16 @@ def _validate_max_terms(max_terms: int | None) -> int | None:
 
 
 def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, ...]:
+    """``base_digits`` as a tuple, after checking that every entry is an int in ``[0, base)``.
+
+    A tuple or a list of plain ints passes with the loops in C of ``_plain_digits_below``
+    (a tuple is returned as it is); any other sequence, or one with a bad entry, is read
+    once, in order, and the first bad entry raises.
+    """
     if isinstance(base, bool) or not isinstance(base, int) or base < 2:
         raise ValueError(f"base must be >= 2, got {base}")
+    if _plain_digits_below(base_digits, base):
+        return tuple(base_digits)
     out: list[int] = []
     for d in base_digits:
         if isinstance(d, bool) or not isinstance(d, int):
@@ -666,21 +674,26 @@ def _certify_luroth(
     return out
 
 
-# The Rust kernels of ceexp-core (contract version 13) return the terms of _certify_rec,
+# The Rust kernels of ceexp-core (contract version 14) return the terms of _certify_rec,
 # _certify_rec_cf and _certify_greedy_interval. A call goes to them when the Rust
 # backend is active and every integer argument is an exact int or a gmpy2 integer
 # (converted to int). The kernels refuse, with ValueError, the arguments outside the
 # domain on which they are known to agree with this module (continued fractions with a
 # negative endpoint, for instance); the Python code then runs. With gmpy2 installed and
 # the auto backend, a call keeps the gmpy2 path above the size from which GMP's
-# arithmetic is faster than the kernels' (ADR-0005 §4; the sizes are measured in
-# docs/native/contract.md). The explicit rust backend always uses the kernels.
-_NATIVE_GMPY2_MAX_BITS = {
-    "engel": 1 << 16,
-    "pierce": 1 << 16,
-    "luroth": 1 << 21,
-    "continued_fraction": 1 << 18,
-    "greedy_egyptian": 1 << 6,
+# arithmetic is faster than the kernels' (ADR-0005 §4). The sizes were measured again in
+# 4.2.0 on the integer engine of 4.1.0 (#426; docs/native/contract.md). The kernels of
+# Lüroth and of continued fractions were faster than gmpy2 at every size measured, by a
+# margin that held up to the largest, 2,525,223 digits (8,388,610 bits), so they have no
+# threshold (None). Those of Engel and Pierce alternate with gmpy2 within 10 % from about
+# 2**20 bits on; 2**21 keeps auto closest to the faster path. The explicit rust backend
+# always uses the kernels.
+_NATIVE_GMPY2_MAX_BITS: dict[str, int | None] = {
+    "engel": 1 << 21,
+    "pierce": 1 << 21,
+    "luroth": None,
+    "continued_fraction": None,
+    "greedy_egyptian": 1 << 18,
 }
 
 
@@ -688,13 +701,13 @@ def _native_terms(expansion: str, bits: int, kernel: str, *args: Any) -> list[in
     """Terms from the native kernel ``kernel`` on ``args``, or None to run the Python code.
 
     ``bits`` is the size of the interval's denominator, compared with the gmpy2 threshold
-    of ``expansion``.
+    of ``expansion`` (None: no threshold).
     """
-    limit = _NATIVE_GMPY2_MAX_BITS.get(expansion)
-    if limit is None or _backend.native() is None:
+    if expansion not in _NATIVE_GMPY2_MAX_BITS or _backend.native() is None:
         return None
+    limit = _NATIVE_GMPY2_MAX_BITS[expansion]
     mpz = _backend.gmpy2.mpz if _backend.gmpy2 is not None else None
-    if mpz is not None and bits > limit and _backend.current_backend() == "auto":
+    if mpz is not None and limit is not None and bits > limit and _backend.current_backend() == "auto":
         return None
     plain: list[object] = []
     for value in args:
@@ -982,6 +995,50 @@ def _certify_rec_cf(
         # With word-batched leaves the cutoff barely matters on either backend.
         base_bits = 4096
     return _certify_rec_cf_map(lo_n, lo_d, hi_n, hi_d, max_terms, base_bits, False)[0]
+
+
+class _NestedCFTerms:
+    """Counts the terms ``_certify_rec_cf`` certifies on each interval of a nested sequence,
+    resuming each interval from the terms of the one before (#431).
+
+    The terms of an interval inside another begin with the terms of the outer one. Each
+    shared quotient ``q`` puts the outer interval in ``[q, q + 1)``. The step
+    ``x -> 1/(x - q)`` keeps the inner interval inside the image of the outer one, and an inner
+    endpoint can meet ``q`` only where an outer endpoint does. So each interval needs only its
+    image under the matrix of the terms counted so far. ``certify_algebraic`` counts the cells
+    of its bisection this way, and the whole sequence costs about one certification of the last
+    cell instead of one per cell.
+    """
+
+    def __init__(self, max_terms: int | None) -> None:
+        self.max_terms = max_terms
+        self.count = 0
+        self._mat: tuple[int, int, int, int] | None = None
+
+    def extend(self, lo_n: int, hi_n: int, den: int) -> int:
+        """The terms certified on ``[lo_n / den, hi_n / den]`` (``den > 0``), an interval inside
+        every interval counted before."""
+        if self.max_terms is not None and self.count >= self.max_terms:
+            return self.count
+        if _backend.gmpy2 is not None:
+            mpz = _backend.gmpy2.mpz
+            lo_n, hi_n, den = mpz(lo_n), mpz(hi_n), mpz(den)
+        mat = self._mat
+        if mat is None:
+            l_n, l_d, h_n, h_d = lo_n, den, hi_n, den
+        else:
+            a, b, c, e = mat
+            l_n, l_d = a * lo_n + b * den, c * lo_n + e * den
+            h_n, h_d = a * hi_n + b * den, c * hi_n + e * den
+            if self.count & 1:
+                # An odd number of steps x -> 1/(x - q) reverses the interval.
+                l_n, l_d, h_n, h_d = h_n, h_d, l_n, l_d
+        rem = None if self.max_terms is None else self.max_terms - self.count
+        more, step = _certify_rec_cf_map(l_n, l_d, h_n, h_d, rem, 4096, True)
+        self.count += len(more)
+        if step is not None:
+            self._mat = _merge_cf_mat(mat, step)
+        return self.count
 
 
 def _certified_cf_block_recursive(
@@ -1274,7 +1331,7 @@ def _certify_fast_base_digits(
 ) -> list[int]:
     """Certify a built-in expansion on [L_b, L_b + b^-M] from validated base-b digits."""
     n_len = len(bd_tuple)
-    lo_int = int_from_base_digits(bd_tuple, base)
+    lo_int = _int_from_checked_base_digits(bd_tuple, base)
     if _backend.gmpy2 is not None:
         lo: int = _backend.gmpy2.mpz(lo_int)
         d: int = _backend.gmpy2.mpz(base) ** n_len
@@ -1319,7 +1376,27 @@ def certified_base_interval(
     when passing a custom ``expansion`` callable without ``interval_certifier``.
     """
     _validate_certifier_args(expansion, interval_certifier)
-    bd_tuple = _validate_base_digits(base_digits, base)
+    return _certified_base_tuple(
+        expansion,
+        _validate_base_digits(base_digits, base),
+        base,
+        interval_certifier=interval_certifier,
+        assume_interval_cylinders=assume_interval_cylinders,
+        **kw,
+    )
+
+
+def _certified_base_tuple(
+    expansion: Callable[..., list[int]] | None,
+    bd_tuple: tuple[int, ...],
+    base: int,
+    *,
+    interval_certifier: Callable[[Fraction, Fraction, int | None], list[int]] | None,
+    assume_interval_cylinders: bool,
+    **kw: Any,
+) -> list[int]:
+    """``certified_base_interval`` on the output of ``_validate_base_digits``, after
+    ``_validate_certifier_args``: ``certify_expansion`` calls it so as not to check the digits twice."""
     if "max_terms" in kw:
         _validate_max_terms(kw["max_terms"])
     n_len = len(bd_tuple)
@@ -1331,7 +1408,7 @@ def certified_base_interval(
             )
         if n_len == 0 or max_terms == 0:
             return []
-        lo_int = int_from_base_digits(bd_tuple, base)
+        lo_int = _int_from_checked_base_digits(bd_tuple, base)
         den = base**n_len
         res = interval_certifier(Fraction(lo_int, den), Fraction(lo_int + 1, den), max_terms)
         return [int(t) for t in (res[:max_terms] if max_terms is not None else res)]
@@ -1357,7 +1434,7 @@ def certified_base_interval(
     builtin_target = _unwrap_builtin_target(expansion)
     if builtin_target is None and not assume_interval_cylinders:
         _warn_custom_expander()
-    lo_int = int_from_base_digits(bd_tuple, base)
+    lo_int = _int_from_checked_base_digits(bd_tuple, base)
     if _backend.gmpy2 is not None:
         lo_c: int = _backend.gmpy2.mpz(lo_int)
         d_c: int = _backend.gmpy2.mpz(base) ** n_len

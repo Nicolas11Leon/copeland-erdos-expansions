@@ -25,6 +25,7 @@
 #![deny(unsafe_code)]
 
 // PyO3 abi3 Python<->Rust boundary (non-personal workshop alias: "Puente cero-copia" / aduana Python).
+use ceexp_core::ball_program;
 use ceexp_core::bigint::{Int, MAX_BITS};
 use ceexp_core::bin_interval::{self, BinInterval, Rounding};
 use ceexp_core::codec::{self, Codec};
@@ -45,7 +46,7 @@ use std::sync::Mutex;
 
 /// Version of the Python-Rust contract. `ceexp` ignores a native module whose
 /// contract differs from the one it was written for.
-const CONTRACT_VERSION: u32 = 13;
+const CONTRACT_VERSION: u32 = 14;
 
 fn to_py_err(err: KernelError) -> PyErr {
     match err {
@@ -2345,6 +2346,40 @@ fn decode_ceexp_terms<'py>(
     Ok(list)
 }
 
+// ---------------------------------------------------------------------------
+// Contract version 14: straight-line programs of balls (NLPReal.digits)
+// ---------------------------------------------------------------------------
+
+/// The least `BinInterval` at scale `2^bits` that holds the value of a straight-line program
+/// of balls, each operation evaluated at `prec` bits (#443), and whether every operation is
+/// conditioned (`ball_program::Program::eval_checked`); `None` when the balls cannot evaluate
+/// it (a root or a logarithm of a ball that reaches zero, a quotient by a ball that holds it, a
+/// value past `MAX_BITS`), where `NLPReal.digits` evaluates the expression as before 4.2.0.
+/// `ops` are the operations `(code, a, b)` of `ball_program::Op::from_code` in topological
+/// order, and `leaves` the rationals `(numerator, denominator)` that the code 0 names.
+/// ValueError for a malformed program: an unknown code, an operand that names no earlier
+/// operation, a leaf out of range or a root of degree below 2.
+#[pyfunction]
+fn ball_program_interval(
+    py: Python<'_>,
+    ops: Vec<(u8, i64, i64)>,
+    leaves: Vec<PyRational>,
+    prec: u64,
+    bits: u64,
+) -> PyResult<Option<(PyBinInterval, bool)>> {
+    let ops = ops
+        .into_iter()
+        .map(|(code, a, b)| ball_program::Op::from_code(code, a, b))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(to_py_err)?;
+    let leaves = leaves.into_iter().map(|r| r.0).collect();
+    let program = ball_program::Program::new(ops, leaves).map_err(to_py_err)?;
+    Ok(py
+        .detach(|| program.eval_interval_checked(prec, bits))
+        .ok()
+        .map(|(iv, conditioned)| (PyBinInterval(iv), conditioned)))
+}
+
 // Diagnostics, outside the contract tables (docs/native/contract.md, Diagnostics)
 
 /// cpu_features() -> dict: the limb kernels in use. `arch`, the CPU features that
@@ -2492,6 +2527,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(terms_ascii, m)?)?;
     m.add_function(wrap_pyfunction!(encode_ceexp_terms, m)?)?;
     m.add_function(wrap_pyfunction!(decode_ceexp_terms, m)?)?;
+    m.add_function(wrap_pyfunction!(ball_program_interval, m)?)?;
     m.add_function(wrap_pyfunction!(cpu_features, m)?)?;
     Ok(())
 }

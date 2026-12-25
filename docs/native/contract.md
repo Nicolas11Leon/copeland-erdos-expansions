@@ -1,4 +1,4 @@
-# Native Kernels Contract (`ceexp-core`), Version 13
+# Native Kernels Contract (`ceexp-core`), Version 14
 
 This document specifies how `ceexp` uses the optional Rust kernels of `ceexp-core`, and what each kernel must guarantee to be accepted. It covers issues #239, #253, #254, #255, #256, #257, #258, #259, #260, #261, #262, #263 and #264 of the migration for release 3.0 (epic #240, whose issues call the release `v4.0`). The packaging decision is recorded in [ADR-0004](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), its wheels and release in [ADR-0010](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md), the big-integer library in [ADR-0005](../adrs/0005-aritmetica-de-enteros-grandes-dashu.md), and the split between the lazy reals, which stay in Python, and the native arithmetic in [ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md).
 
@@ -53,7 +53,8 @@ The function is outside the tables below and carries no contract version: `ceexp
 
 ### Algorithms
 
-- **Primes.** Since 4.0.0, `primes_up_to` and the prime streams of version 8 share one segmented sieve of Eratosthenes on the wheel of 30 (`sieve.rs`), in place of an odd-only sieve: a byte stands for 30 integers, and its bits for the 8 of them prime to 30. Each segment of 32 KiB starts as the pattern of the integers prime to every prime from 7 to 31, copied from three periods computed at compile time, and each prime from 37 to the square root of the end of the segment crosses off its multiples a turn of the wheel at a time: 8 multiples at fixed offsets. The primes up to 31 come from a table. The list is the same, in the same order.
+- **Primes.** Since 4.0.0, `primes_up_to` and the prime streams of version 8 share one segmented sieve of Eratosthenes on the wheel of 30 (`sieve.rs`), in place of an odd-only sieve: a byte stands for 30 integers, and its bits for the 8 of them prime to 30. Each segment of 32 KiB starts as the pattern of the integers prime to every prime from 7 to 31, copied from three periods computed at compile time, and each prime from 37 to the square root of the end of the segment crosses off its multiples a turn of the wheel at a time: 8 multiples at fixed offsets. The primes up to 31 come from a table. The list is the same, in the same order. Since 4.2.0 a prime stream starts with a segment of 1,024 odd candidates, 72 bytes for 2,160 integers, and each later segment is twice as long, up to 32 KiB or the length of a bounded range (`FIRST_SEGMENT`, #430); `primes_up_to` and the other users of the sieve keep segments of a fixed length.
+- **Decimal digits.** `copeland_erdos_digits` writes the primes in decimal ASCII as the sieve yields them, two digits at a time. Since 4.2.0 the primes from `10^4` to `10^8`, of 5 to 8 digits, go through a cache of their four leading digits instead (`Block` in `digits.rs`, #432). Those digits and the width change once every `10^4` integers, so each prime costs the four digits of its remainder modulo `10^4`, computed with SWAR arithmetic in one `u32`, and a copy of 8 bytes. The string is the same.
 
 ## Contract Version 2
 
@@ -119,10 +120,10 @@ A public function of `ceexp.compute.interval_ops` forwards a call when the nativ
 | `iv_from_rational(num, den, bits)` | `iv_from_rational` | `bits` ≥ 2,048 | 1.6× (40-bit terms) |
 | `div_floor(num, den)`, `div_ceil(num, den)` | `div_floor`, `div_ceil` | both operands have ≥ 2,048 bits | 1.7× |
 | `iroot_floor(n, k)`, `iroot_ceil(n, k)` | `iroot_floor`, `iroot_ceil` | `n` has ≥ 2,048 bits (`k = 2`) or ≥ 256 bits (`k` ≥ 3) | 2.1× (`k = 2`), 1.9× (`k = 3`) |
-| `iv_to_decimal_bounds(iv, digits)` | `iv_to_decimal_bounds` | `digits` ≥ 600 | 2.1× |
-| `iv_to_decimal_rounded(iv, digits, rounding)` | `iv_to_decimal_rounded` | `digits` ≥ 600 and `rounding` is a `str` | 1.7× (`"nearest"`) |
+| `iv_to_decimal_bounds(iv, digits)` | `iv_to_decimal_bounds` | `digits` ≥ 600 | 1.8× |
+| `iv_to_decimal_rounded(iv, digits, rounding)` | `iv_to_decimal_rounded` | `digits` ≥ 600 and `rounding` is a `str` | 1.8× (`"nearest"`) |
 
-One measured size below each threshold the speed-up is between 0.8× and 1.4×, except for roots of degree 3 or more and integer powers, where 256 bits is the smallest size measured. At 65,536 bits the kernels are between 3.7 and 29 times faster. Forwarding a little earlier or later changes only speed, never a result.
+One measured size below each threshold the speed-up is between 0.8× and 1.4×, except for roots of degree 3 or more and integer powers, where 256 bits is the smallest size measured. At 65,536 bits the kernels are between 3.7 and 29 times faster. Forwarding a little earlier or later changes only speed, never a result. Since 4.2.0 the decimal conversions, in Python and in Rust, scale the endpoints by `5^digits` and shift them by `bits − digits` instead of multiplying them by `10^digits` and shifting by `bits`, and write one text when the endpoints agree (#433). Their two rows were measured again then: 1.8× at 2,048 bits and 1.2× to 1.3× at 1,024 bits, so the threshold of 600 places stays (they read 2.1× and 1.7× before).
 
 **Linear operations stay in Python.** `iv_add`, `iv_sub`, `iv_neg`, `iv_abs`, `iv_rescale`, `iv_from_int`, `iv_div_pos_int`, `rshift_floor` and `rshift_ceil` never forward. Through Rust, `iv_add` is 5 to 11 times slower than in Python at every size from 256 to 65,536 bits, and `iv_rescale` 3 to 5 times slower, because converting the integers costs more than the operation. A product or quotient whose interval operand has few fractional bits (an exact integer, for instance) is linear too, and stays in Python.
 
@@ -147,7 +148,7 @@ There is no size threshold. The shortest Engel and continued-fraction cylinders 
 
 ### Rounding Modes
 
-`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. The outward rounding of the enclosures is the semantics of every interval kernel. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
+`PrecisionContext` offers four rounding modes for `NLPReal.digits`: `"truncate"` (toward zero), `"floor"` (toward −∞), `"ceil"` (toward +∞) and `"nearest"` (ties toward +∞). Each is the `rounding` argument of `iv_to_decimal_rounded`, so from 600 digits on the rounding runs natively. A real known to be an exact rational skips the intervals: since 4.2.0, `NLPReal.digits` rounds it with `divmod` in Python in every mode, as 4.1.0 did for `"truncate"` only, so a decimal boundary such as `1/10` in `"ceil"`, which lies inside every dyadic enclosure, no longer raises `PrecisionLimitError` (#424). The outward rounding of the enclosures is the semantics of every interval kernel. The two texts of `iv_to_decimal_bounds`, and of `iv_to_decimal_rounded` in `"truncate"`, are the endpoints truncated toward zero, digits rather than an enclosure: `[1/8, 1/8]` at two places gives `"0.12"` twice. The `"floor"` text of the lower endpoint and the `"ceil"` text of the upper one enclose the interval, and so do the two truncated texts of an interval with zero inside, which never agree. Since 4.2.0, `iv_to_decimal_enclosure(iv, digits)` returns that floor and that ceiling, the smallest interval of decimals with `digits` places that holds `iv`: `("0.12", "0.13")` for `[1/8, 1/8]` (#425). It stays in Python on every backend; its Rust kernel, `bin_interval::iv_to_decimal_enclosure`, has no twin in contract 14. Issue #255 calls the modes `ROUND_OUT`, `ROUND_HALF_EVEN`, `ROUND_FLOOR` and `ROUND_CEIL`, but `ceexp` has never defined those names and has no ties-to-even mode; version 3 changes neither.
 
 ### What Stays in Python
 
@@ -295,20 +296,20 @@ Every public function that certifies one of these expansions reaches the kernels
 
 Without `gmpy2`, the `auto` backend forwards at every size. The kernels were faster than pure Python at every size measured: 2.0 to 5.7 times on the certified expansions from 2,000 to 200,000 digits (1.2 to 4.8 times at 200 digits), 1.5 to 3.7 times on the Oppenheim intervals and on the points with `g` other than 1, and 5.5 to 750 times on the Engel and Lüroth Oppenheim points. At 20 digits a certified expansion takes 5 to 15 µs on every path.
 
-With `gmpy2` installed, GMP's arithmetic overtakes the kernels' big integers on large numbers (ADR-0005 §4), so `auto` keeps the `gmpy2` path above a size of the denominator; the explicit `rust` backend always forwards. Each threshold is the largest power of two at which the kernel was still at least as fast as `gmpy2` on every input measured, with both paths in alternation (best of seven rounds; second and third commands in the benchmark's docstring):
+With `gmpy2` installed, GMP's arithmetic overtakes the kernels' big integers on large numbers (ADR-0005 §4), so `auto` keeps the `gmpy2` path above a size of the denominator; the explicit `rust` backend always forwards. The thresholds of 3.0 were measured on `dashu-int`. Version 4.2.0 measured them again on the integer engine of 4.1.0 (#426), with both paths in alternation (best of seven rounds, of three from 240,000 digits on, and of fifteen in a second run from 100 to 1,233 digits; the commands of the benchmark's docstring after the first). Each threshold is the power of two that keeps `auto` closest to the faster path: over every input measured, the largest ratio of the time of `auto` to that of the faster path is the smallest. Where the kernel was faster at every size measured, `auto` keeps `gmpy2` above the largest size measured, as in 3.0, unless the lead of the kernel held steady up to it: Lüroth and continued fractions, still 1.47 and 1.78 times faster than `gmpy2` at 8,388,610 bits (2,525,223 digits), and the Oppenheim intervals, 1.06 to 1.21 times faster at 4,194,307 bits (1,262,612 digits), have no threshold:
 
-| Function | Size compared | `auto` keeps `gmpy2` above | `gmpy2` time / Rust time around the threshold |
+| Function | Size compared | `auto` keeps `gmpy2` above (in 3.0) | `gmpy2` time / Rust time |
 | :--- | :--- | :--- | :--- |
-| Engel (`certify_rec`) | bits of `d` | 2^16 bits (19,728 digits) | 1.11 at 46,507 bits, 1.09 to 1.13 at 66,439, 0.94 at 93,014 |
-| Pierce (`certify_rec`) | bits of `d` | 2^16 bits (19,728 digits) | 1.05 at 46,507 bits, 1.02 to 1.25 at 66,439, 0.97 at 93,014 |
-| Lüroth (`certify_rec`) | bits of `d` | 2^21 bits (631,305 digits) | 1.13 at 1,494,868 bits, 1.03 at 2,657,543, 0.95 to 0.97 at 3,321,929 |
-| continued fractions (`certify_rec_cf`) | bits of the larger denominator | 2^18 bits (78,913 digits) | 1.14 at 265,755 bits, 0.99 at 531,509, 0.98 at 664,386 |
-| greedy Egyptian fractions (`certify_greedy_interval`) | bits of `d` | 2^6 bits (19 digits) | 1.23 at 64 bits, 0.98 to 1.02 at 67, 0.88 at 133 |
-| Oppenheim intervals, four presets | bits of the common denominator | 2^14 bits (4,932 digits) | 1.02 to 1.66 at 16,384 bits, 0.96 to 1.21 at 32,768, 0.95 to 1.05 at 43,186 |
-| Oppenheim points, Sylvester and Cantor product (`g` other than 1) | bits of the denominator of `x` | 2^10 bits (308 digits) | 1.13 to 1.20 at 1,024 bits, 1.00 to 1.05 at 1,661, 0.91 to 0.95 at 2,047 |
-| Oppenheim points, Engel and Lüroth (`g = 1`) | — | none | 5.1 to 153 from 20 to 20,000 digits |
+| Engel (`certify_rec`) | bits of `d` | 2^21 bits, 631,305 digits (2^16) | 1.04 to 2.56 up to 1,048,577 bits; 0.96 to 1.10 from 1,162,675 to 2,097,154; 0.89 to 0.96 from 2,325,350 to 3,321,929; 1.03 at 4,194,307 and 8,388,610 |
+| Pierce (`certify_rec`) | bits of `d` | 2^21 bits (2^16) | 1.04 to 2.44 up to 1,048,577 bits; 0.96 to 1.08 from 1,162,675 to 2,097,154; 0.89 to 0.96 from 2,325,350 to 3,321,929; 1.01 at 4,194,307 and 8,388,610 |
+| Lüroth (`certify_rec`) | bits of `d` | none (2^21) | 1.47 to 7.48 at every size measured, 1.47 at 8,388,610 bits |
+| continued fractions (`certify_rec_cf`) | bits of the larger denominator | none (2^18) | 1.75 to 8.65 at every size measured, 1.78 at 8,388,610 bits |
+| greedy Egyptian fractions (`certify_greedy_interval`) | bits of `d` | 2^18 bits, 78,913 digits (2^6) | 1.00 to 1.48 up to 333 bits; 0.95 to 0.99 from 512 to 2,658; 1.04 to 1.47 from 4,096 to 262,144; 0.70 to 0.96 from 398,632 on |
+| Oppenheim intervals, four presets | bits of the common denominator | none (2^14) | 1.03 to 4.08 at every size measured, up to 4,194,307 bits; 1.03 to 1.29 from 1,048,577 bits on |
+| Oppenheim points, Sylvester and Cantor product (`g` other than 1) | bits of the denominator of `x` | 2^12 bits, 1,233 digits (2^10) | 1.05 to 1.39 up to 4,096 bits; 0.99 to 1.02 at 8,192; 0.90 to 0.97 from 16,384 to 65,535; 0.98 to 1.10 from 131,074 to 1,048,577 |
+| Oppenheim points, Engel and Lüroth (`g = 1`) | — | none (none) | 6.4 to 1,311 from 308 to 315,653 digits |
 
-A range covers the presets, or the two runs at that size. Below their thresholds the kernels are up to 5.4 times faster than `gmpy2` (Lüroth at 200 digits).
+A range covers the presets, or the runs at that size. Engel and Pierce were measured again from 996,579 to 3,321,929 bits, best of seven rounds, and three Oppenheim intervals at 1,494,868, 2,097,154 and 4,194,307 bits, best of three. The largest loss of `auto` against the faster path is 10 %, above their thresholds, on Engel at 2,097,154 bits and on the Oppenheim points at 262,144; below theirs, Engel and Pierce lose up to 4 % between 1,162,675 and 1,660,965 bits, and the greedy Egyptian fractions up to 5 % between 512 and 2,658. With the thresholds of 4.1.0, `auto` lost up to 2.07 times on the expansions (continued fractions at 398,632 bits) and up to 2.43 times on the Oppenheim intervals (Lüroth at 32,768 bits). Below their thresholds the kernels of the expansions are up to 8.7 times faster than `gmpy2` (continued fractions at 616 digits). The thresholds weigh time only. During a call the kernels hold two to four times as much memory as the `gmpy2` path: the peak resident set rose by 140 MiB against 39 MiB for Lüroth at 2,525,223 digits, and by 114 MiB against 38 MiB for continued fractions (`VmHWM`, one fresh process per call).
 
 ### Speed
 
@@ -412,7 +413,7 @@ Version 6 adds Rust twins of the number-theoretic functions of `ceexp.residue`, 
 | `sturm_variations(sequence, x)` | `algebraic.sturm_variations_at` (not forwarded) | `int` |
 | `simplest_rational_between(lo, hi)` | `algebraic._simplest_rational_between` (not forwarded) | a rational |
 
-In `root_bisect`, `width_target` is `None` or a rational and `max_steps` is `None` or an `int`, and at least one of them must be given. The last three rows are single steps that the other kernels take internally: `ceexp` does not forward them on their own (see What Stays in Python), and the differential tests compare them with their twins directly.
+In `root_bisect`, `width_target` is `None` or a rational and `max_steps` is `None` or an `int`, and at least one of them must be given. Since 4.2.0 (#431) both twins solve a binomial `c_0 + c_n x^n` with an irrational real root in closed form, whatever the number of steps: one integer `n`-th root gives the cell where the loop would stop, and the signs of the polynomial at its two ends confirm it. Any other polynomial, a rational root, and a binomial whose integers would pass the size limit of the native domain keep the loop; the cell and the number of steps are those of the loop. The last three rows are single steps that the other kernels take internally: `ceexp` does not forward them on their own (see What Stays in Python), and the differential tests compare them with their twins directly.
 
 ### Dispatch
 
@@ -423,15 +424,15 @@ In `root_bisect`, `width_target` is `None` or a rational and `max_steps` is `Non
 
 `ceexp.residue`, `ceexp.laurent`, and the gcd, square-free parts and Sturm sequences of `ceexp.algebraic` compute with CPython `int` whether `gmpy2` is installed or not, so they forward at every size. The quadratic-unit maps use `gmpy2.isqrt`, but the kernels were 1.8 to 3.9 times faster than `gmpy2` on every map measured, with states of up to 740,000 bits, so they forward at every size too.
 
-The root chains and the evaluation loops use `gmpy2.isqrt`, `gmpy2.iroot` and `gmpy2` integers when `gmpy2` is installed, and `auto` then keeps the `gmpy2` path where GMP is faster (ADR-0005 §4); the explicit `rust` backend always forwards. A threshold is the largest power of two at which the kernels were still at least as fast as `gmpy2` on every input measured, with both paths in alternation (best of seven rounds; second command in the benchmark's docstring):
+The root chains and the evaluation loops use `gmpy2.isqrt`, `gmpy2.iroot` and `gmpy2` integers when `gmpy2` is installed, and `auto` then keeps the `gmpy2` path where GMP is faster (ADR-0005 §4); the explicit `rust` backend always forwards. Version 4.2.0 measured the thresholds again on the integer engine of 4.1.0 (#426), with both paths in alternation (best of seven rounds; second command in the benchmark's docstring), and chose them as for the expansions: each keeps `auto` closest to the faster path over every input measured, and where the kernels were faster at every size measured, `auto` keeps `gmpy2` above the largest:
 
-| Function | Size compared | `auto` keeps `gmpy2` above | `gmpy2` time / Rust time around the threshold |
+| Function | Size compared | `auto` keeps `gmpy2` above (in 3.0) | `gmpy2` time / Rust time |
 | :--- | :--- | :--- | :--- |
-| `certified_root_chain`, root order `m` a power of two | `m · P̄`, with `P̄` the mean working precision: `max(128, guard_bits)` in Model A, and `(P_0 + guard_bits) / 2` in Model B, whose precision falls linearly from `P_0`, about `(N − 1) log₂ b + guard_bits` for `N` values in base `b`, to `guard_bits` | 2^13 bits | 1.02 to 1.37 at 8,184 to 8,192 bits; 0.77 to 0.98 at 16,380 to 16,384 |
-| `certified_root_chain`, other root orders | — | every size | 1.07 to 1.15 in Model B at 505 to 511.5 bits, but 0.92 in Model A at 510; 0.52 to 0.93 from 1,020 bits on |
-| `isolate_roots`, `_bisect_loop` | `d · k + c`, for a square-free part of degree `d` whose largest coefficient has `c` bits: `k` is the bits of the larger endpoint denominator plus the bisection steps the loop may take (to its width target or its step limit) in `_bisect_loop`, and the larger of 64 and the bits of the endpoint denominators in `isolate_roots` | 2^14 bits | 1.13 to 1.91 at 16,366 to 16,384 bits; 0.89 to 1.56 at 16,398 to 32,768 |
+| `certified_root_chain`, root order `m` a power of two | `m · P̄`, with `P̄` the mean working precision: `max(128, guard_bits)` in Model A, and `(P_0 + guard_bits) / 2` in Model B, whose precision falls linearly from `P_0`, about `(N − 1) log₂ b + guard_bits` for `N` values in base `b`, to `guard_bits` | 2^16 bits (2^13) | 1.13 to 1.86 at every size measured, from 4,084 to 65,536 bits; 1.13 to 1.33 at 65,534 to 65,536 |
+| `certified_root_chain`, other root orders | the same | 2^10 bits (every size) | 1.06 to 1.28 at 505 to 511.5 bits; 0.97 to 1.12 at 1,020 to 1,023; 0.84 to 0.96 at 2,044 to 2,047.5; 0.40 to 0.85 from 4,088 to 16,383.5 |
+| `isolate_roots`, `_bisect_loop` | `d · k + c`, for a square-free part of degree `d` whose largest coefficient has `c` bits: `k` is the bits of the larger endpoint denominator plus the bisection steps the loop may take (to its width target or its step limit) in `_bisect_loop`, and the larger of 64 and the bits of the endpoint denominators in `isolate_roots` | 2^17 bits (2^14) | 1.28 to 4.92 at every size measured, from 1,025 to 131,072 bits; 1.28 to 2.32 from 128,366 to 131,072 |
 
-A range covers the root orders 2, 4 and 8 (or 3, 5 and 7) in both models and in bases 2 and 10, and, for the evaluation loops, `refine_root` on `x^d − 2` for `d` = 2, 5 and 12 together with `isolate_roots` on eight roots `k/a`, `k = 1, …, 8`. The kernels take a root whose order is a power of two as repeated square roots, which `dashu-int`, the body of `Int` in 3.0, computed almost as fast as GMP. Other orders go through Newton's iteration, where GMP's `mpz_root` is faster on all but the shortest chains, so `auto` never forwards them when `gmpy2` is installed.
+A range covers the root orders 2, 4 and 8 (or 3, 5 and 7) in both models and in bases 2 and 10, and, for the evaluation loops, `refine_root` on `x^d − 2` for `d` = 2, 5 and 12 together with `isolate_roots` on eight roots `k/a`, `k = 1, …, 8`. The kernels take a root whose order is a power of two as repeated square roots, and any other order by Newton's iteration, where GMP's `mpz_root` is faster from about 2,000 bits on: the largest loss of `auto` against the faster path is 3 %, on a chain of cube roots in Model A at 1,023 bits. The lead of the kernels shrinks at each doubling of the size, for the square roots and for the evaluation loops alike, which is why `gmpy2` is kept above the largest size measured.
 
 ### Speed
 
@@ -552,7 +553,7 @@ Each kernel takes the steps of its Python twin that decide the result:
 - **Root chains.** As Python: the integer roots of `x` and of `x · 2^{mP}` bracket each fractional root to `2^{-P}`, Model B lowers the precision at each step with the lower bound shifted down and the upper bound shifted up, and a carry whose bounds disagree is refused. Each remainder is converted to a float as Python's correctly rounded integer division converts it.
 - **Quadratic units.** Exact arithmetic on `(a + b√d) / c` in lowest terms, with floors from integer square roots, as `_run_quad_map`.
 - **Laurent series.** The coefficient recurrences of the inverse, the truncated product and the Taylor series of `N(t)/D(t)`, on exact normalized rationals, skipping zero factors as Python does.
-- **Polynomials.** Pseudo-remainders with Python's multipliers (sign-preserving or not), gcd by primitive pseudo-remainder sequences, square-free part `p / gcd(p, p')`, Sturm sequences of negated pseudo-remainders, signs by homogeneous evaluation at the numerator and denominator of a rational, and bisection with Python's stack order and its snaps to the simplest rational of an interval.
+- **Polynomials.** Pseudo-remainders with Python's multipliers (sign-preserving or not), gcd by primitive pseudo-remainder sequences, square-free part `p / gcd(p, p')`, Sturm sequences of negated pseudo-remainders, signs by homogeneous evaluation at the numerator and denominator of a rational, and bisection with Python's stack order and its snaps to the simplest rational of an interval. Since 4.2.0 (#431) a binomial `c_0 + c_n x^n` with an irrational real root skips the loop: after `s` steps from `[lo, hi]` over a common denominator `d`, the loop keeps the cell `[(A + j w) / C, (A + (j + 1) w) / C]`, with `C = d · 2^s`, `A = 2^s · d · lo` and `w = d · (hi − lo)`, and `j = ⌊(⌊x C⌋ − A) / w⌋`, where `⌊|x| C⌋` is the integer `n`-th root of `⌊|c_0| C^n / |c_n|⌋`. The number of steps is the least that meets the width target, capped by the step limit, as in the loop. The loop snaps only to a rational root, the simplest rational of the interval or a midpoint, and the real roots of such a binomial are all irrational, so the closed form skips no snap.
 
 ### Refusals
 
@@ -709,7 +710,7 @@ Version 8 adds Rust twins of the generators of `ceexp.generators`: the primes, t
 | `prime_stream(limit, coprime_to)` | `iter_primes`; `iter_z_inv_b_primes` with `coprime_to = base` | a `PrimeStream` |
 | `almost_prime_stream(k, limit, coprime_to)` | `iter_k_almost_primes` for `2 ≤ k ≤ 63`; `iter_semiprimes` and `iter_z_inv_b_semiprimes` with `k = 2` | an `AlmostPrimeStream` |
 | `PrimeStream.next_batch(count)`, `AlmostPrimeStream.next_batch(count)` | the next `count` terms | `list[int]`, shorter than `count` only once the stream has ended |
-| `record_stream(r, limit, max_exp, coprime_to, include_one)` | `iter_multiplicative_records` with `divisor_count_from_exponents` (`r` None: `iter_hcns`, `iter_coprime_hcns`) or with `tau_r_from_exponents` (`iter_tau_r_records`) | a `RecordStream` |
+| `record_stream(r, limit, max_exp, coprime_to, include_one)` | `iter_multiplicative_records` with `divisor_count_from_exponents` (`r` None: `iter_hcns`, `iter_coprime_hcns`) or with `tau_r_from_exponents` (`iter_tau_r_records` for `r ≥ 3`; since 4.2.0 the records of τ_1 and τ_2 are enumerated directly in Python, without a stream); since 4.2.0 the walk of `_tau_tree_records`, on the canonical tree with each score from the parent (#429) | a `RecordStream` |
 | `RecordStream.next_record()` | the next `MultiplicativeRecord` | `(value, score, exponents, primes)`, or `None` once the stream has ended |
 | `recurrence_stream(coeffs, init)`, `RecurrenceStream.next_batch(count)` | the terms of `iter_linear_recurrence` and `iter_kbonacci` after their initial values (not forwarded) | a `RecurrenceStream`; `list[int]` |
 | `decimal_level_irreducibles(k, base)` | `decimal_level_irreducibles` | `list[int]` |
@@ -725,7 +726,7 @@ A limit, `coprime_to` or base is an unsigned 64-bit integer or `None`, except th
 - `iter_primorials` reaches the prime stream through `iter_primes`, and so does `iter_multiplicative_records` with a custom score; `iter_k_almost_primes` with `k = 1` is `iter_primes`.
 - `decimal_level_irreducibles` and `decimal_cross_level_uncovered` forward every call. A refused call (`k` below its minimum, `base < 2`, a level of `base^k` flags that does not fit in memory) runs the Python code, which raises its own error.
 
-There is no `gmpy2` threshold: the generators do not use `gmpy2`, so `auto` takes a stream wherever the explicit `rust` backend does. The smallest limits play the part of the size thresholds of version 3: below them, crossing to Rust and back costs more than the stream saves (Speed below). With limit 2 for the primes and 4 or 5 for the semiprimes, those of Z[1/10] included, the Python generators return in 0.8 to 2.1 µs, and a stream, built and drained by the public generator, took 1.1 to 2.4 times as long (Python / Rust from 0.41 to 0.89). From those limits on, the streams were faster than Python on every forwarded call in the tables, and the gap grows with the length of the sequence: 1.05 to 2.4 times on the shortest calls of the primes and semiprimes (limits from 3 or 6 to 100), 3.1 to 4.9 times on longer runs of primes, 3.8 to 24 times on the semiprimes, 16 to 21 times on the 3-almost primes, 4.0 to 19 times on the primes and semiprimes of Z[1/10], 3.6 to 71 times on runs of 10 to 200 records, and 4.0 to 22 times on the decimal levels. Short runs of records gain most: the Python walk takes its primes from an unbounded `iter_primes()`, whose first segment costs about 1.8 ms, and the record stream from a sieve of 2^12 odd numbers.
+There is no `gmpy2` threshold: the generators do not use `gmpy2`, so `auto` takes a stream wherever the explicit `rust` backend does. The smallest limits play the part of the size thresholds of version 3: below them, crossing to Rust and back costs more than the stream saves (Speed below). With limit 2 for the primes and 4 or 5 for the semiprimes, those of Z[1/10] included, the Python generators return in 0.8 to 2.1 µs, and a stream, built and drained by the public generator, took 1.1 to 2.4 times as long (Python / Rust from 0.41 to 0.89). From those limits on, the streams were faster than Python on every forwarded call in the tables, and the gap grows with the length of the sequence: 1.05 to 2.4 times on the shortest calls of the primes and semiprimes (limits from 3 or 6 to 100), 3.1 to 4.9 times on longer runs of primes, 3.8 to 24 times on the semiprimes, 16 to 21 times on the 3-almost primes, 4.0 to 19 times on the primes and semiprimes of Z[1/10], 3.6 to 71 times on runs of 10 to 200 records, and 4.0 to 22 times on the decimal levels. Short runs of records gain most: the Python walk takes its primes from an unbounded `iter_primes()`, whose first segment cost about 1.8 ms until 4.2.0 (below), and the record stream from a sieve of 2^12 odd numbers.
 
 **Linear recurrences stay in Python.** `iter_linear_recurrence` and `iter_kbonacci` never forward. A term costs Python one or a few big-integer additions, and converting it into a Python `int` costs more: the native stream, drained as `ceexp` would drain it, took 1.7 to 8.3 times as long as the Python generator (Python / Rust from 0.12 to 0.60, last table below). The kernel stays in the contract for the differential tests and for a later function that needs only selected terms.
 
@@ -733,7 +734,7 @@ There is no `gmpy2` threshold: the generators do not use `gmpy2`, so `auto` take
 
 Best of three rounds, the paths in alternation (first command in the benchmark's docstring); the two tables of the shortest calls are the best of seven (second command), since those calls take microseconds. Each row consumes a public generator as a program would, with `take` or `list`, conversions included. The Rust column uses the explicit `rust` backend, which is also what `auto` runs here. The generators do not use `gmpy2`, so the `gmpy2` backend runs the Python code and has no column. Every path returned the same terms.
 
-**Primes and k-almost primes** (`ceexp.generators.primes`, `ceexp.generators.rings`): the first `n` terms, or every term up to a limit `L`:
+**Primes and k-almost primes** (`ceexp.generators.primes`, `ceexp.generators.rings`): the first `n` terms, or every term up to a limit `L`. The rows of the primes, here and among the shortest calls below, measured the sieves as they were before 4.2.0. Since 4.2.0 both sieves start with a short segment and double it (#430): the first 1 to 100 primes take 0.062 to 0.165 times as long through the stream and 0.010 to 0.018 times as long in Python, best of each process against 4.1.0, and the long runs keep their times on both paths:
 
 | Call | Size | Rust | Python / Rust |
 | :--- | :--- | ---: | ---: |
@@ -757,7 +758,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 | `take(iter_z_inv_b_primes(10), n)` | n = 100,000 | 12.5 ms | 3.96× |
 | `take(iter_z_inv_b_semiprimes(10), n)` | n = 100,000 | 23.2 ms | 18.69× |
 
-**Records of τ and τ_r** (`ceexp.generators.composite`):
+**Records of τ and τ_r** (`ceexp.generators.composite`). The rows of `iter_tau_r_records(2)`, here and among the shortest calls below, measured the record stream of this version. Since 4.2.0 the public function enumerates the records of τ_1 and τ_2 directly in Python on every backend (#428), from the products of primorials of the Double-Primorial Theorem. Under the `rust` backend it takes 0.11 times the time of the stream for the records below `10^800`, and 0.62 times for the first record in a new process; `record_stream` still serves those scores when called directly. Since 4.2.0 the stream also walks the canonical tree of the exponent vectors, with each score from that of the parent (#429): against the stream of 4.1.0 it gives the records of τ_3 to τ_5 2.73 to 3.28 times faster, and those of τ 2.23 to 2.66 times, so the Rust times below, measured before, are upper bounds:
 
 | Call | Size | Rust | Python / Rust |
 | :--- | :--- | ---: | ---: |
@@ -838,7 +839,7 @@ Best of three rounds, the paths in alternation (first command in the benchmark's
 
 Each stream takes the steps of its Python twin that decide the sequence:
 
-- **Primes.** The segmented sieve of `sieve.rs` (version 1), on the wheel of 30 since 4.0.0. A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`.
+- **Primes.** The segmented sieve of `sieve.rs` (version 1), on the wheel of 30 since 4.0.0. A bounded stream sizes its segments to its range, as `primes_up_to` does, and `coprime_to = b` drops the primes that divide `b`. Since 4.2.0 (#430) every stream starts with a segment of 1,024 odd candidates and doubles each later one up to that size, or up to 491,520 odd candidates for an unbounded stream: a caller that takes a few primes of an unbounded stream sieves 2,160 integers instead of 983,040, and a long stream reaches full segments after nine doublings.
 - **k-almost primes.** A segmented sieve over all integers. For each integer of a segment `[low, high]`, the stream counts the prime powers `p^e ≤ high` with `p ≤ ⌊√high⌋` that divide it and multiplies the primes of those powers. If the product falls short of the integer, the quotient is one more prime, above `√high`. The integer has `Ω(n) = k` when the count, with that prime, equals `k`. A segment spans about `2√low` integers, at least 2^16 and at most 2^22: up to `low` near 2^42, every base prime then divides at least two integers of each segment. Python divides a copy of each integer by its small prime factors instead, and checks whether the cofactor exceeds 1; the stream multiplies, which spares a division per prime factor.
 - **Records.** The walk of `iter_multiplicative_records`: a binary min-heap of exponent vectors `e_0 ≥ e_1 ≥ … ≥ 1` on the smallest allowed primes, ordered by `n`, with the same two children per vector and the same set of values seen. Scores are 64-bit: τ as the product of the `e_i + 1`, τ_r by the closed forms for `r ≤ 2` and otherwise as the coefficient `[x^r] Π (1 + x + … + x^{e_i})`, which is 0 when `r` exceeds `Ω(n)`.
 - **Recurrences.** The running sum of the k-bonacci fast path when every coefficient is 1, and the sum of the products of the coefficients and the window otherwise.
@@ -1219,6 +1220,8 @@ Version 13 (4.1, #356, B3.1 part 2) adds the codecs of the body of a `.ceexp` v3
   - a body that does not hold exactly `count` terms in canonical form: one cut short, with a padding bit set or a byte left over, or with a non-canonical length or payload of `varlen_zigzag`.
 
   It refuses a term past `MAX_BITS` with `MemoryError`, and a negative `count` with `OverflowError`. `ceexp` then runs its Python codec, which raises its own exception and message; `CeexpReader` reports them in `BlockVerification.detail`, as before.
+
+  Without a codec, `to_ceexp` takes the `ValueError` of `encode_ceexp_terms` on an Elias-gamma codec for a term outside its domain, the only one it raises there, after every earlier term was read as an exact `int`, and writes the terms in `varlen_zigzag` without scanning them (#437).
 - **Not exactly an `int`.** A `bool` or a subclass of `int` makes `encode_ceexp_terms` return `None`, and `ceexp` encodes the terms in Python, where a subclass can redefine the comparisons and methods that the codec calls. Other sequences than a tuple or a list (a `range`, a subclass of `list`) never reach the bridge.
 
 ### Memory and the GIL
@@ -1246,6 +1249,50 @@ Version 13 (4.1, #356, B3.1 part 2) adds the codecs of the body of a `.ceexp` v3
 | `varlen_zigzag` | Engel, Pierce, greedy Egyptian | 1.02–1.34× | 1.09–1.67× |
 
 The terms of `varlen_zigzag` bodies are few and mostly past `i64`: both sides spend their time on the bytes of those terms. At 10,000,000 continued-fraction terms, against the Rust backend of version 12 (the codecs in Python, the other kernels native): `to_ceexp` takes 0.91 s instead of 2.48 s, `from_ceexp` 1.98 s instead of 3.93 s, and `CeexpReader.verify_block` 5.9 ms instead of 23.5 ms on a block of 100,000 terms (median).
+
+## Contract Version 14
+
+Version 14 (4.2, #443, C03 of the audit of 4.1.0) adds the evaluation of a straight-line program of balls, on which `NLPReal.digits` evaluates an expression from 4,096 bits on ([ADR-0006](../adrs/0006-reales-perezosos-en-python-sobre-nucleos-nativos.md), Digits on Balls).
+
+| Native function (positional only) | Python twin | Arguments | Returns |
+| :--- | :--- | :--- | :--- |
+| `ball_program_interval(ops, leaves, prec, bits)` | the intervals of `NLPReal.digits` | `ops` a list of operations `(code, a, b)` in topological order, each on the results of earlier ones; `leaves` a list of rationals `(numerator, denominator)`; `prec >= 0` the working precision of the balls; `bits >= 0` | `((lo, hi, bits), conditioned)`: the least interval at scale `2^bits` that holds the result (#441), and whether every operation is conditioned; `None` when the balls cannot evaluate the program |
+
+The codes of `ceexp_core::ball_program::Op::from_code`: 0 a leaf (`a` its index in `leaves`), 1 to 3 π, e and ln 2, 4 and 5 `-a` and `|a|`, 6 to 9 `a + b`, `a - b`, `a b` and `a / b`, 10 `a^b` for an integer `b`, 11 and 12 the square root and the `b`-th root of `a`, 13 to 18 `exp`, `ln`, `sin`, `cos`, `tan` and `atan` of `a`, 19 `a^b` for a real `b` (`exp(b ln a)`). An unused operand is ignored.
+
+### Dispatch
+
+- **Caller.** `NLPReal.digits(n)`, from 4,096 bits (`_BALL_MIN_BITS`), on an inner node without an interval of its own at that precision, when the native module runs and the last precision of `digits` (`max_digits`) is at least 96 bits past the first. `_ball_program` writes the graph of the node, each node once; an oracle leaf (`zeta`, a custom bound) or a custom operation leaves no program. `interval` never calls the kernel.
+- **Certification.** The balls are evaluated at 64 bits past the first precision `b` of `digits`, and the interval at scale `2^(b + 64)` is widened by its width and one unit before `iv_to_decimal_rounded`. A ball that lost bits (a large magnitude, a cancellation) is evaluated once more with them, if they are fewer than `b`.
+- **Conditioning.** `digits` uses the digits of the balls only when `conditioned` is true: at every operation, the derivative bounded from the balls magnifies the width of an inexact operand by at most a quarter of the factor of extra bits that the intervals of 4.1.0 ask of it (`Program::eval_checked`). Then every interval of 4.1.0 is at most 4 units of its precision wide, and the last precision of `digits` certifies the same digits. Otherwise, and when the balls do not certify, `digits` runs the intervals from the same precision, as in 4.1.0.
+- **A second call.** The interval of the balls stays on the root as a `_BallEnclosure`, whose `bits` of -1 make `interval` replace it; a later `digits` with as many places or fewer reads it.
+
+### Refusals
+
+- `None`: a root or a logarithm of a ball that reaches zero or below, a quotient by a ball that holds zero, a value past `MAX_BITS`. The kernel returns rather than raises, because the balls declining a program is an expected outcome: `digits` then runs the intervals, which raise their own exception and message where 4.1.0 did.
+- `ValueError`: a malformed program (an unknown code, an operand that names no earlier operation, a leaf out of range, a root of degree below 2, no operation). `_ball_program` never writes one.
+
+### Memory and the GIL
+
+The kernel runs with the GIL released. It keeps one ball per value until the last operation that reads it, so a chain keeps a few, and the graph keeps no interval: `digits` on balls leaves one interval on the root, where the intervals of 4.1.0 left one on every node. The elementary functions of the balls take no more memory at their peak than their `BinInterval` twins (#442).
+
+### Tests
+
+- `tests/test_nlpreal_ball_dispatch.py` compares `digits` with the intervals alone on fresh nodes: expressions of every operation in the four modes; the 360 reals of the matrix of the audit near a decimal boundary, in the four modes; reals near non-dyadic boundaries; expressions that are not conditioned; the exceptions and their messages; a chain past the recursion limit; a second call; the caches of `interval`; the expressions without a program; the precisions and `max_digits` that keep the intervals; the `stdlib` backend; and the answers of the kernel to domain errors and malformed programs.
+- `rust/ceexp_core/src/ball_program.rs` tests every operation against its `BinInterval` twin, the conditioning of each operation, shared and dropped values, errors, and a program of 20,000 operations; `ball.rs` tests `Ball::abs`, `nth_root`, `pow_int` and `tan`; a property of `tests/properties.rs` checks that random programs of balls hold their twins at 192 more bits.
+
+### Speed
+
+`benchmarks/bench_nlpreal_digits.py` on the i5-10300H, in fresh processes, against 4.1.0 and 4.0.0 built from their tags, in the final run at rest of 4.2.0 (best of 5 rounds at 10,000 and 30,000 places and of 11 at 100,000, except the first row there, best of 2 on balls and of 4 on the intervals; with an A/A control; [report](../../benchmarks/results/release_4.2.0_vs_4.1.0.md)):
+
+| `NLPReal.digits(n)` | 10,000 places | 30,000 places | 100,000 places |
+| :--- | ---: | ---: | ---: |
+| `exp(sin(1/3)) atan(7/5)` | 12.7× | 15.6× | 17.7× (345 s → 19.4 s) |
+| `(sqrt(2) sqrt(3) - 1/3)^3 / 5^(1/5)` | 1.68× | 1.70× | 1.81× |
+| `sqrt(2) + 3^(1/3) / 7` | 1.67× | 1.68× | 1.84× |
+| `pi e - ln2` | 1.00× | 1.00× | 0.99× |
+
+A ball takes one root or product where an interval takes two, and an elementary function of a ball sums its series on one point by rectangular splitting (#442); the decimal output and the constants π, e and ln 2 cost both paths the same. The Python heap of `digits` is about half on balls.
 
 ## Property Tests, Differential Fuzzing and Cross-Validation
 

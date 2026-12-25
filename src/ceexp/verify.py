@@ -2,7 +2,8 @@
 
 Uses isolated ``decimal.localcontext()`` (no global state mutation), exact Horner
 reconstructions for Engel, Pierce, and Luroth expansions, and strict OEIS b-file
-verification.
+verification: of the terms of an expansion against ``certified_interval``, and of an
+integer sequence against exact reference terms.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import functools
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from .constant import int_from_digits, int_to_digits
 from .expansions import _resolve_fast_mode, certified_interval, continued_fraction
@@ -19,7 +20,7 @@ from .expansions import _resolve_fast_mode, certified_interval, continued_fracti
 
 @dataclass(frozen=True)
 class BFileVerification:
-    """Result of verifying an OEIS b-file against ``certified_interval``."""
+    """Result of verifying an OEIS b-file against ``certified_interval`` or exact terms."""
 
     status: str  # "OK", "PARTIAL", "MISMATCH", "INDEX_ERROR", or "EMPTY"
     ok: bool
@@ -249,6 +250,61 @@ def verify_bfile(
             f"certified {n_check} of {total} terms match (provide more digits to certify all {total})",
         )
 
+    return BFileVerification("OK", True, total, total, None, f"all {total} of {total} terms verified")
+
+
+def verify_integer_bfile(
+    path: Path,
+    term: Callable[[int], int] | Sequence[int],
+    offset: int = 1,
+) -> BFileVerification:
+    """Verify an OEIS b-file of an integer sequence against exact reference terms (#449).
+
+    ``term`` gives the reference ``a(n)``: a callable of the index ``n``, called once per
+    row in order, or the terms ``a(offset), a(offset + 1), ...`` in a sequence. Checks that
+    the indices are consecutive from ``offset`` and that every value is the reference one,
+    and returns ``status="PARTIAL"`` (``ok=False``) when a sequence of reference terms is
+    shorter than the b-file. Rows are read by :func:`parse_bfile`, so values of any size
+    are exact.
+    """
+    pairs = parse_bfile(path)
+    total = len(pairs)
+    if total == 0:
+        return BFileVerification("EMPTY", False, 0, 0, None, "b-file contains no entries")
+    for pos, (idx, _) in enumerate(pairs):
+        expected = offset + pos
+        if idx != expected:
+            return BFileVerification(
+                "INDEX_ERROR",
+                False,
+                pos,
+                total,
+                idx,
+                f"expected index {expected} at row {pos + 1}, got {idx}",
+            )
+    for pos, (idx, value) in enumerate(pairs):
+        if callable(term):
+            truth = term(idx)
+        elif pos < len(term):
+            truth = term[pos]
+        else:
+            return BFileVerification(
+                "PARTIAL",
+                False,
+                pos,
+                total,
+                None,
+                f"{pos} of {total} terms match (the reference holds only {len(term)})",
+            )
+        if value != truth:
+            return BFileVerification(
+                "MISMATCH",
+                False,
+                pos + 1,
+                total,
+                idx,
+                f"mismatch at n={idx}: b-file={_fmt_int(value)}, reference={_fmt_int(truth)}",
+            )
     return BFileVerification("OK", True, total, total, None, f"all {total} of {total} terms verified")
 
 

@@ -64,7 +64,7 @@ Fix integers $b \ge 2$ and $k \ge 1$. A numerator $m \in \{1, 2, \dots, b^k - 1\
 
 The elementary divisor reformulation of Definition~\ref{def:dkb} turns out to unlock complete, unconditional theorems across every base $b \ge 2$.
 
-\begin{lemma}[Divisor-in-an-Interval Criterion]\label{lem:div-interval}
+\begin{lemma}[Divisor-in-an-Interval Criterion (Lean)]\label{lem:div-interval}
 An integer $m \in \{1, \dots, b^k - 1\}$ belongs to $D_k^{(b)}$ if and only if $m b^k$ has no positive divisor $a$ strictly inside the open interval $(m, b^k)$.
 \end{lemma}
 \begin{proof}
@@ -75,7 +75,7 @@ Suppose $m b^k = a c$ with $1 \le a, c < b^k$. Then $c < b^k \iff a = m b^k / c 
 
 Let $p_1 := p_{\min}(b)$ denote the smallest prime divisor of $b \ge 2$.
 
-\begin{theorem}[Universal $1/p_1$-Barrier and Prime Survival]\label{thm:barrier}
+\begin{theorem}[Universal $1/p_1$-Barrier and Prime Survival (Lean)]\label{thm:barrier}
 For every $b \ge 2$ and $k \ge 1$:
 \begin{enumerate}
   \item Every $m \in D_k^{(b)}$ satisfies $m \ge \lceil b^k / p_1 \rceil$.
@@ -120,14 +120,14 @@ For $b = 10$, $p_1 = 2$ and $p_1^2 = 4$; since $10 = 2 \cdot 5$ has no prime fac
 
 We now show that the maximal gap ratio $8/5$ among divisors of $10^k$ completely excludes every composite other than $2q$ from the entire lower band $(\tfrac{1}{2} 10^k, \tfrac{5}{8} 10^k)$, inducing an unconditional modular-thermometer freezing phenomenon. Recall the normalized base-$2$ power-residue thermometer $N_2(m) := (2^m \bmod m) / m \in [0, 1)$~\cite{LP26q}.
 
-\begin{lemma}[Divisor-Gap Lemma for $10^k$]\label{lem:5smooth-gap}
+\begin{lemma}[Divisor-Gap Lemma for $10^k$ (Lean)]\label{lem:5smooth-gap}
 For every $k \ge 4$ and every divisor $d \mid 10^k$ with $4 \le d \le \sqrt{\frac{5}{8}\, 10^k}$, there exists a divisor $u \mid 10^k$ satisfying $d < u \le \frac{8}{5} d$.
 \end{lemma}
 \begin{proof}
 Write $d = 2^a 5^b$ with $0 \le a, b \le k$. Note that $b \le k - 1$, since $b = k$ would imply $d \ge 5^k > 10^{k/2} > \sqrt{\frac{5}{8}\, 10^k}$. If $a \ge 2$, then $u := \frac{5}{4} d = 2^{a-2} 5^{b+1}$ divides $10^k$ and satisfies $u / d = 5/4 < 8/5$. If $a \in \{0, 1\}$, then $d \ge 4$ forces $b \ge 1$; since $a + 3 \le 4 \le k$, the integer $u := \frac{8}{5} d = 2^{a+3} 5^{b-1}$ divides $10^k$ and satisfies $u / d = 8/5$.
 \end{proof}
 
-\begin{theorem}[Sharp $[1/2, 5/8)$ Ultra-Cold Barrier of $D_k^{(10)}$]\label{thm:ultracold}
+\begin{theorem}[Sharp $[1/2, 5/8)$ Ultra-Cold Barrier of $D_k^{(10)}$ (Lean: residue in (3))]\label{thm:ultracold}
 For every integer $k \ge 4$:
 \begin{enumerate}
   \item Every element $m \in D_k^{(10)}$ in the open interval $\bigl(\frac{1}{2} 10^k, \frac{5}{8} 10^k\bigr)$ is either a rational prime $p$ or twice an odd prime $2q$.
@@ -231,7 +231,7 @@ $b$ & $k$ & $p_1$ & $p_2 = u^*$ & Survived / Total & Observed & Asymptotic $\rho
 
 By Theorem~\ref{thm:barrier}, every even base $b$ forces $\min D_k^{(b)} \ge b^k / 2$, so the base-$10$ concatenation $x_k := 0.m_1 m_2 \cdots$ of $D_k^{(10)}$ lies just above $1/2$: $x_k = \frac{1}{2} + \varepsilon_k$ with $0 < \varepsilon_k \ll 1$. This induces an exact simultaneous locking across all four classical series/fraction expansions.
 
-\begin{theorem}[Barrier-$1/2$ Quadruple Resonance]\label{thm:resonance}
+\begin{theorem}[Barrier-$1/2$ Quadruple Resonance (Lean: all but the L\"uroth digits)]\label{thm:resonance}
 Let $x = \frac{1}{2} + \varepsilon$ be any irrational real number with $0 < \varepsilon < \frac{1}{6}$. Denote its simple continued fraction by $[0; a_1, a_2, a_3, \dots]$, its Engel expansion by $(e_1, e_2, \dots)$, its L\"uroth expansion by $(d_1, d_2, \dots)$, and its Pierce expansion by $(p_1, p_2, p_3, \dots)$. Then
 \[
   e_1 = d_1 = 2, \qquad p_1 = 1,\; p_2 = 2, \qquad a_1 = a_2 = 1,
@@ -267,7 +267,7 @@ matching Theorem~\ref{thm:resonance} to the last unit (including the odd-parity 
 
 For any base $b \ge 2$, let $C_b$ denote the base-$b$ Copeland--Erd\H{o}s constant formed by concatenating all primes $2, 3, 5, 7, \dots$ in base $b$, and let $Z_b$ denote its $\Z[1/b]$-localized twin formed by concatenating only the primes coprime to $b$. Since $b$ has finitely many prime divisors, $C_b$ and $Z_b$ always share an identical infinite base-$b$ suffix and are therefore affinely related over $\Q$. Remarkably, in a tiny family of bases, the greedy nonlinear maps of Engel, Pierce, or L\"uroth collapse this affine relation to an \emph{exact identity of remainders}, causing the expansions of $C_b$ and $Z_b$ to become identically equal from a small index onward to infinity.
 
-\begin{theorem}[Exact Infinite Coalescence Theorem]\label{thm:coalescence}
+\begin{theorem}[Exact Infinite Coalescence Theorem (Lean: the Engel step of (1))]\label{thm:coalescence}
 Let $x_m(\alpha)$ denote the $m$-th remainder of $\alpha \in (0, 1)$ under the Engel map $T_E(x) = \lceil 1/x \rceil x - 1$, the Pierce map $T_P(x) = 1 - \lfloor 1/x \rfloor x$, or the L\"uroth map $T_L(x) = d(d-1)(x - 1/d)$ where $d = \lfloor 1/x \rfloor + 1$. Then the following exact real-number identities hold unconditionally, implying identical expansion tails for all $n \ge 1$:
 \begin{enumerate}
   \item \textbf{Engel infinite family ($b = 4^r$, $r \ge 2$):}
@@ -379,8 +379,25 @@ Across finite-prefix checks over $3 \le b \le 4096$, removing these composite ps
 
 Every count in Tables~\ref{tab:dk10}--\ref{tab:dk-bases}, all $25/25$ base checks and $14/14$ $r q$-checks, the Barrier-$1/2$ resonance identities, all four exact rational remainder equalities of Theorem~\ref{thm:coalescence}, the $b = 2818$ pseudo-coalescence divergence, and the $[1/2, 5/8)$ Ultra-Cold Barrier of Theorem~\ref{thm:ultracold} are verified deterministically by \path{verify_paper18.py} on all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core 4.0.0}). Accompanying OEIS b-files are generated for $|D_k^{(10)}|$ ($5, 36, 268, 2105, 17411, 149348, 1325321$) and $|D_k^{(2)}|$ ($1, 2, 4, 7, 14, 25, \dots, 3596381$).
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script \path{verify_paper18.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P18.lean}.
+Lemma~\ref{lem:div-interval}; Theorem~\ref{thm:barrier}; Lemma~\ref{lem:5smooth-gap}; the residue
+$2^{2q} \bmod 2q = 4$ in Theorem~\ref{thm:ultracold}(3); Theorem~\ref{thm:resonance}, except for the L\"uroth digits; and, in
+Theorem~\ref{thm:coalescence}(1), the deduction of $e_1(Z_b) = m$, $e_2(C_b) = 2m$ and of the remainder
+identity from the digit bracket on $Z_b$. Theorem~\ref{thm:rq-survival}, the remaining parts of
+Theorem~\ref{thm:ultracold}, the sporadic coalescences and Proposition~\ref{prop:pseudo} are not
+formalized; the computations are verified by the Python script, not by Lean.
 
 \begin{thebibliography}{9}
 \bibitem{Fo08}
@@ -398,17 +415,17 @@ Lecture Notes in Mathematics, vol.~502, Springer, 1976.
 \bibitem{LP26o}
 N.~Le\'on Parra,
 \emph{Carry-Free Radical Embeddings into the Copeland--Erd\H{o}s Scale: Arithmetic Cantor Sets, Prime-Ratio Transcendence, and Spectral Hyperuniformity},
-Zenodo, 2026. \doi{10.5281/zenodo.25389818}
+Zenodo, 2026. \doi{10.5281/zenodo.25389817}
 
 \bibitem{LP26p}
 N.~Le\'on Parra,
 \emph{Highly $r$-Almost-Prime-Divisible Numbers (tau\_r-Records), Decimal-Ring Arithmetic in $\mathbb{Z}[1/b]$, and Root Carry-Locking Phase Transitions},
-Zenodo, 2026. \doi{10.5281/zenodo.25399920}
+Zenodo, 2026. \doi{10.5281/zenodo.25389903}
 
 \bibitem{LP26q}
 N.~Le\'on Parra,
 \emph{Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Power-Residue Thermometry},
-Zenodo, 2026. \doi{10.5281/zenodo.25402140}
+Zenodo, 2026. \doi{10.5281/zenodo.25389829}
 \end{thebibliography}
 
 \end{document}

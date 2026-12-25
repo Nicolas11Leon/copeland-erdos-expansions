@@ -7,7 +7,7 @@
 //! wrapper then continues with its own generator.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, VecDeque};
 
 use crate::KernelError;
 use crate::bigint::Int;
@@ -102,11 +102,12 @@ impl PrimeStream {
         if coprime_to == Some(0) {
             return Err(BAD_ARGUMENT);
         }
-        // A bounded stream sieves segments about as long as its range, as `primes_up_to`.
+        // The segments of a stream grow from `FIRST_SEGMENT` odd candidates (#430): those
+        // of a bounded stream up to about the length of its range, as in `primes_up_to`.
         let primes = match limit {
             Some(limit) => {
                 let odd = usize::try_from(limit.saturating_sub(1) / 2).unwrap_or(usize::MAX);
-                Primes::with_segment(odd.clamp(1, sieve::DEFAULT_SEGMENT))
+                Primes::with_segments(sieve::FIRST_SEGMENT, odd.clamp(1, sieve::DEFAULT_SEGMENT))
             }
             None => Primes::new(),
         };
@@ -332,6 +333,60 @@ impl Score {
             }
         }
     }
+
+    /// The score of a vector whose last exponent is `last`, from `prefix`, the score of the
+    /// vector without its last prime as [`RecordStream`] keeps it (#429): `[prod (e_i + 1)]`
+    /// for `Divisors`, and for `TauR(r)` the coefficients of `prod (1 + x + ... + x^e_i)` up
+    /// to `x^r`, and no further than the degree of the product. The score is that product
+    /// times `last + 1`, or the sum of the coefficients of `x^(r - last)` to `x^r`: the value
+    /// of [`Score::of`] on the whole vector.
+    fn of_prefix(self, prefix: &[u64], last: u32) -> Result<u64, KernelError> {
+        match self {
+            Score::Divisors => prefix[0]
+                .checked_mul(u64::from(last) + 1)
+                .ok_or(KernelError::TooLarge),
+            Score::TauR(r) => {
+                let len = prefix.len() as u64;
+                let r = u64::from(r);
+                let start = (r - r.min(u64::from(last))).min(len) as usize;
+                let end = (r + 1).min(len) as usize;
+                prefix[start..end].iter().try_fold(0u64, |sum, &c| {
+                    sum.checked_add(c).ok_or(KernelError::TooLarge)
+                })
+            }
+        }
+    }
+
+    /// The prefix of the child with one more prime: `prefix` times the factor of `last`,
+    /// `last + 1` for `Divisors` and `1 + x + ... + x^last` up to `x^r` for `TauR(r)`.
+    fn times_last(self, prefix: &[u64], last: u32) -> Result<Vec<u64>, KernelError> {
+        let mut out = Vec::new();
+        match self {
+            Score::Divisors => {
+                out.try_reserve_exact(1).map_err(|_| KernelError::Alloc)?;
+                out.push(self.of_prefix(prefix, last)?);
+            }
+            Score::TauR(r) => {
+                // The product has degree len - 1 + last; it is kept up to x^r.
+                let degree = (prefix.len() as u64 - 1).saturating_add(u64::from(last));
+                let top = degree.min(u64::from(r)) as usize;
+                let len = top.checked_add(1).ok_or(KernelError::TooLarge)?;
+                out.try_reserve_exact(len).map_err(|_| KernelError::Alloc)?;
+                let width = (last as usize).saturating_add(1);
+                let mut window = 0u64;
+                for j in 0..len {
+                    if let Some(&c) = prefix.get(j) {
+                        window = window.checked_add(c).ok_or(KernelError::TooLarge)?;
+                    }
+                    if let Some(&c) = j.checked_sub(width).and_then(|i| prefix.get(i)) {
+                        window -= c;
+                    }
+                    out.push(window);
+                }
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// A strict record of a score, as `MultiplicativeRecord`.
@@ -353,13 +408,22 @@ enum Phase {
     Done,
 }
 
+/// An entry of the heap of a [`RecordStream`]: the value, the exponents, and the score of the
+/// vector without its last prime that [`Score::of_prefix`] takes (#429).
+type HeapEntry = (Int, Vec<u32>, Vec<u64>);
+
 /// The strict records of a [`Score`] in increasing order of `n`, as
 /// `iter_multiplicative_records` with `divisor_count_from_exponents` (`iter_hcns`,
 /// `iter_coprime_hcns`) or with `tau_r_from_exponents` (`iter_tau_r_records`).
 ///
 /// A binary min-heap walks the non-increasing exponent vectors `e_0 >= e_1 >= ... >= 1`
-/// on the smallest allowed primes, in increasing order of `n`, with the children and the
-/// `seen` set of the Python generator.
+/// on the smallest allowed primes, in increasing order of `n`, with the canonical tree of
+/// the Python generator: the parent of a vector is itself with its last exponent lowered
+/// by one (and dropped at 0), so its children are the vector with one more prime of
+/// exponent 1 and the vector with its last exponent raised by one, and no vector is pushed
+/// twice. Each entry of the heap carries the score of its vector without its last prime, so
+/// that the score of a vector comes from that of its parent in O(r), as in
+/// `_tau_tree_records`, instead of O(k r) on k primes.
 //
 // The records of tau coprime to b are the coprime-to-b highly composite numbers
 // (antiprimos decimales, for b = 10), and the records of tau_2 the highly
@@ -373,8 +437,7 @@ pub struct RecordStream {
     include_one: bool,
     source: Primes,
     allowed: Vec<u64>,
-    heap: BinaryHeap<Reverse<(Int, Vec<u32>)>>,
-    seen: HashSet<Int>,
+    heap: BinaryHeap<Reverse<HeapEntry>>,
     /// `None` stands for Python's initial `best_score = -1`.
     best: Option<u64>,
     phase: Phase,
@@ -401,7 +464,6 @@ impl RecordStream {
             source: Primes::with_segment(RECORD_SEGMENT),
             allowed: Vec::new(),
             heap: BinaryHeap::new(),
-            seen: HashSet::new(),
             best: None,
             phase: Phase::Start,
         })
@@ -422,13 +484,14 @@ impl RecordStream {
         Ok(self.allowed[idx])
     }
 
-    fn push(&mut self, value: Int, exponents: Vec<u32>) -> Result<(), KernelError> {
-        if self.within_limit(&value) && !self.seen.contains(&value) {
-            self.seen.try_reserve(1).map_err(|_| KernelError::Alloc)?;
-            self.heap.try_reserve(1).map_err(|_| KernelError::Alloc)?;
-            self.seen.insert(value.clone());
-            self.heap.push(Reverse((value, exponents)));
-        }
+    fn push(
+        &mut self,
+        value: Int,
+        exponents: Vec<u32>,
+        prefix: Vec<u64>,
+    ) -> Result<(), KernelError> {
+        self.heap.try_reserve(1).map_err(|_| KernelError::Alloc)?;
+        self.heap.push(Reverse((value, exponents, prefix)));
         Ok(())
     }
 
@@ -438,8 +501,8 @@ impl RecordStream {
             self.phase = Phase::Done;
             return Ok(());
         }
-        self.seen.insert(p0.clone());
-        self.heap.push(Reverse((p0, vec![1])));
+        // The empty product: tau and the polynomial 1.
+        self.heap.push(Reverse((p0, vec![1], vec![1])));
         self.phase = Phase::Running;
         Ok(())
     }
@@ -468,7 +531,7 @@ impl RecordStream {
                 }
                 Phase::Seed => self.start_heap()?,
                 Phase::Running => {
-                    let Some(Reverse((n, exponents))) = self.heap.pop() else {
+                    let Some(Reverse((n, exponents, prefix))) = self.heap.pop() else {
                         self.phase = Phase::Done;
                         return Ok(None);
                     };
@@ -476,8 +539,9 @@ impl RecordStream {
                         self.phase = Phase::Done;
                         return Ok(None);
                     }
-                    let score = self.score.of(&exponents)?;
                     let k = exponents.len();
+                    let last = exponents[k - 1];
+                    let score = self.score.of_prefix(&prefix, last)?;
                     let record = if self.best.is_none_or(|best| score > best) {
                         self.best = Some(score);
                         Some(Record {
@@ -489,28 +553,30 @@ impl RecordStream {
                     } else {
                         None
                     };
-                    // Child 1: the next allowed prime with exponent 1.
+                    // Child 1: the next allowed prime with exponent 1, whose prefix ends with
+                    // the factor of the last exponent.
                     let p_next = Int::from(self.prime_at(k)?);
-                    let mut appended = Vec::new();
-                    appended
-                        .try_reserve_exact(k + 1)
-                        .map_err(|_| KernelError::Alloc)?;
-                    appended.extend_from_slice(&exponents);
-                    appended.push(1);
-                    self.push(n.checked_mul(&p_next)?, appended)?;
-                    // Child 2: one more on e_i where the order (and max_exp) allows it.
-                    for i in 0..k {
-                        let e = exponents[i];
-                        if self.max_exp.is_some_and(|max| e >= max) {
-                            continue;
-                        }
-                        if i == 0 || e < exponents[i - 1] {
-                            let candidate = n.checked_mul(&Int::from(self.allowed[i]))?;
-                            if self.within_limit(&candidate) && !self.seen.contains(&candidate) {
-                                let mut raised = exponents.clone();
-                                raised[i] = e.checked_add(1).ok_or(KernelError::TooLarge)?;
-                                self.push(candidate, raised)?;
-                            }
+                    let candidate = n.checked_mul(&p_next)?;
+                    if self.within_limit(&candidate) {
+                        let mut appended = Vec::new();
+                        appended
+                            .try_reserve_exact(k + 1)
+                            .map_err(|_| KernelError::Alloc)?;
+                        appended.extend_from_slice(&exponents);
+                        appended.push(1);
+                        let extended = self.score.times_last(&prefix, last)?;
+                        self.push(candidate, appended, extended)?;
+                    }
+                    // Child 2: the last exponent raised by one, where the order (and
+                    // max_exp) allows it, with the same prefix (#429).
+                    if self.max_exp.is_none_or(|max| last < max)
+                        && (k == 1 || last < exponents[k - 2])
+                    {
+                        let candidate = n.checked_mul(&Int::from(self.allowed[k - 1]))?;
+                        if self.within_limit(&candidate) {
+                            let mut raised = exponents;
+                            raised[k - 1] = last.checked_add(1).ok_or(KernelError::TooLarge)?;
+                            self.push(candidate, raised, prefix)?;
                         }
                     }
                     if record.is_some() {

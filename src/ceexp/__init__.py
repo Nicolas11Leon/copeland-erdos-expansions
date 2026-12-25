@@ -7,6 +7,7 @@ from .algebraic import (
 )
 from .certificate import (
     BlockVerification,
+    CeexpBlockWriter,
     CeexpReader,
     CertificateVerification,
     ExpansionCertificate,
@@ -100,13 +101,14 @@ from .zeta import (
     zeta_interval,
 )
 
-__version__ = "4.1.0"
+__version__ = "4.2.0"
 
 __all__ = [
     "AlgebraicCertification",
     "BLOCK_RULES",
     "BlockVerification",
     "CARRY_MODES",
+    "CeexpBlockWriter",
     "CeexpReader",
     "CertificateVerification",
     "DecimalInterval",

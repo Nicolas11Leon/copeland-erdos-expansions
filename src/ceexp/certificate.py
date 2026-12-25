@@ -18,13 +18,18 @@ import math
 import re
 import struct
 import sys
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from fractions import Fraction
-from typing import Any, NamedTuple, NoReturn
+from typing import Any, BinaryIO, NamedTuple, NoReturn, Protocol
 
 from . import _backend
-from .constant import int_from_base_digits, int_from_digits, int_to_digits
+from .constant import (
+    _int_from_checked_base_digits,
+    _plain_digits_below,
+    int_from_digits,
+    int_to_digits,
+)
 from .expansions import (
     _ceil_div_rem,
     _certified_block_recursive,
@@ -32,10 +37,12 @@ from .expansions import (
     _certified_greedy_digits,
     _certify_greedy_interval,
     _certify_rec,
+    _certified_base_tuple,
     _certify_rec_cf,
     _digits_to_mpz_or_int,
     _floor_div_rem,
     _validate_base_digits,
+    _validate_certifier_args,
     _validate_decimal_digits,
     _validate_max_terms,
     _warn_custom_expander,
@@ -159,8 +166,20 @@ def _increment_decimal_str(digits: str) -> str:
     return (prefix[:-1] + chr(ord(prefix[-1]) + 1) + "0" * nines).lstrip("0") or "0"
 
 
+def _add_to_decimal_str(digits: str, k: int) -> str:
+    """Exact decimal text of ``int(digits) + k`` for a canonical decimal text and
+    ``0 <= k < 10**18``: only the last 19 digits change, and a run of nines before them on a
+    carry, so no integer of the size of ``digits`` is converted (#435)."""
+    if len(digits) <= 19:
+        return str(int(digits) + k)
+    head, tail = digits[:-19], int(digits[-19:]) + k
+    if tail < 10**19:
+        return f"{head}{tail:019d}"
+    return f"{_increment_decimal_str(head)}{tail - 10**19:019d}"
+
+
 _TERMS_HASH_CHUNK_SIZE = 4096
-# The Rust bridge of ceexp-core (contract version 13) writes the decimal text of up to this
+# The Rust bridge of ceexp-core (contract version 14) writes the decimal text of up to this
 # many terms at a time (terms_ascii). The pieces join with commas, so hashlib reads the
 # same bytes as from the chunks of the Python join below, and the digest is the same.
 _NATIVE_TERMS_BLOCK = 1 << 16
@@ -171,12 +190,21 @@ _NATIVE_TERMS_BLOCK = 1 << 16
 _NATIVE_TERMS_GMPY2_MAX_BITS = 1 << 12
 
 
-def _native_terms_sha256(terms: Sequence[int]) -> str | None:
-    """The digest of ``_compute_terms_sha256`` from the text that the Rust bridge writes,
-    or None to run the Python join (a bool, an int subclass, or a refused kernel)."""
+class _RunningDigest(Protocol):
+    """A SHA-256 being fed, as ``hashlib.sha256()`` returns it."""
+
+    def update(self, data: bytes, /) -> None: ...
+
+    def copy(self) -> _RunningDigest: ...
+
+    def hexdigest(self) -> str: ...
+
+
+def _native_terms_digest(h: _RunningDigest, terms: Sequence[int]) -> _RunningDigest | None:
+    """``h`` after the text that the Rust bridge writes for ``terms``, or None to run the
+    Python join (a bool, an int subclass, or a refused kernel)."""
     gmpy2_terms = _backend.gmpy2 is not None and _backend.current_backend() == "auto"
     max_bits = _NATIVE_TERMS_GMPY2_MAX_BITS if gmpy2_terms else _backend.U64_MAX
-    h = hashlib.sha256(b"ceexp:terms:v1:")
     for start in range(0, len(terms), _NATIVE_TERMS_BLOCK):
         block = _backend.call_native(
             "terms_ascii", terms, start, start + _NATIVE_TERMS_BLOCK, max_bits, _canonical_int_str
@@ -186,15 +214,26 @@ def _native_terms_sha256(terms: Sequence[int]) -> str | None:
         if start > 0:
             h.update(b",")
         h.update(block)
-    return h.hexdigest()
+    return h
+
+
+# The terms_sha256 of no terms, a placeholder of the right form while a writer has none (#438).
+_EMPTY_TERMS_SHA256 = hashlib.sha256(b"ceexp:terms:v1:").hexdigest()
 
 
 def _compute_terms_sha256(terms: Sequence[int]) -> str:
+    return _update_terms_digest(hashlib.sha256(b"ceexp:terms:v1:"), terms).hexdigest()
+
+
+def _update_terms_digest(h: _RunningDigest, terms: Sequence[int]) -> _RunningDigest:
+    """``h`` after the text that ``_compute_terms_sha256`` hashes for ``terms``: their canonical
+    decimal texts joined by commas, so ``terms`` may come in pieces, with a comma between two
+    pieces (#438). The text of the bridge goes into a copy of ``h``, which a refused kernel
+    leaves to the Python join."""
     if type(terms) in (tuple, list) and _backend.native() is not None:
-        digest = _native_terms_sha256(terms)
-        if digest is not None:
-            return digest
-    h = hashlib.sha256(b"ceexp:terms:v1:")
+        native_h = _native_terms_digest(h.copy(), terms)
+        if native_h is not None:
+            return native_h
     limit = sys.get_int_max_str_digits()
     safe_bits = 0 if limit == 0 else max(1, int((limit - 1) * 3.321928) - 2)
     gmpy2_mod = _backend.gmpy2
@@ -228,7 +267,7 @@ def _compute_terms_sha256(terms: Sequence[int]) -> str:
         if start > 0:
             h.update(b",")
         h.update(chunk_str.encode("ascii"))
-    return h.hexdigest()
+    return h
 
 
 def _int_or_none_json(value: int | None) -> str:
@@ -464,6 +503,18 @@ class ExpansionCertificate:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ExpansionCertificate:
         """Deserialize an ``ExpansionCertificate`` from a dictionary."""
+        return cls._from_fields(data, decoded=False)
+
+    @classmethod
+    def _from_fields(cls, data: Mapping[str, Any], *, decoded: bool) -> ExpansionCertificate:
+        """``from_dict``, and with ``decoded=True`` the constructor of ``from_ceexp`` (#436).
+
+        ``from_ceexp`` passes the terms that its codecs decoded, a tuple of exact ``int``, and
+        the base digits of its interval section, a tuple of ``int`` in ``[0, base)`` or
+        ``None``: both are taken as they are instead of being read again one by one. Every
+        other field goes through the checks of ``from_dict``, in the same order and with the
+        same errors.
+        """
         required = (
             "algorithm",
             "base",
@@ -498,6 +549,8 @@ class ExpansionCertificate:
         raw_base_digits = data.get("base_digits", None)
         if raw_base_digits is None:
             base_digits: tuple[int, ...] | None = None
+        elif decoded:
+            base_digits = raw_base_digits
         elif isinstance(raw_base_digits, list | tuple):
             parsed_bd: list[int] = []
             for d in raw_base_digits:
@@ -516,9 +569,12 @@ class ExpansionCertificate:
             raise ValueError(f"max_terms must be int or None, got {raw_max_terms!r}") from exc
         guard = _validate_guard(data.get("guard", None))
         raw_terms = data["terms"]
-        if not isinstance(raw_terms, list | tuple):
-            raise ValueError("terms must be a sequence")
-        terms = tuple(_parse_int_term(t) for t in raw_terms)
+        if decoded:
+            terms: tuple[int, ...] = raw_terms
+        else:
+            if not isinstance(raw_terms, list | tuple):
+                raise ValueError("terms must be a sequence")
+            terms = tuple(_parse_int_term(t) for t in raw_terms)
         for fld in (
             "lo_num",
             "hi_num",
@@ -820,7 +876,7 @@ def _decode_varlen_zigzag(body: bytes | memoryview, count: int) -> list[int]:
     return out
 
 
-# The Rust bridge of ceexp-core (contract version 13) encodes and decodes the terms of a
+# The Rust bridge of ceexp-core (contract version 14) encodes and decodes the terms of a
 # .ceexp v3 body: encode_ceexp_terms reads a tuple or list of exact ints, and
 # decode_ceexp_terms returns the list, decoded with the GIL released (docs/native/contract.md,
 # version 13). They give the bytes and the terms of the Python code below, which runs when
@@ -856,6 +912,154 @@ def _encode_ceexp_terms(terms: Sequence[int], codec: str) -> bytes:
     raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
 
 
+def _encode_ceexp_body(
+    terms: Sequence[int],
+    codec: str,
+    block_size: int | None,
+    encode: Callable[[Sequence[int], str], bytes],
+    bounds: Sequence[tuple[Any, Any]] | None = None,
+) -> tuple[bytes, dict[str, Any] | None]:
+    """The body of a ``.ceexp`` v3 container for ``terms`` in ``codec``, and its checkpoints
+    when ``block_size`` is given (B3.2, #357): ``encode`` writes the body, or each block.
+    ``bounds``, when given, holds the least and greatest term of each block (#437)."""
+    if block_size is None:
+        return encode(terms, codec), None
+    body_parts = bytearray()
+    blocks_meta: list[dict[str, Any]] = []
+    block_digests: list[str] = []
+    total = len(terms)
+    for index, start in enumerate(range(0, total, block_size)):
+        chunk = terms[start : start + block_size]
+        encoded = encode(chunk, codec)
+        offset = len(body_parts)
+        body_parts.extend(encoded)
+        if bounds is None:
+            min_str = _canonical_int_str(min(chunk))
+            max_str = _canonical_int_str(max(chunk))
+        else:
+            min_str = _canonical_int_str(bounds[index][0])
+            max_str = _canonical_int_str(bounds[index][1])
+        digest = _hash_block_bytes(
+            encoded,
+            start_index=start,
+            term_count=len(chunk),
+            min_term=min_str,
+            max_term=max_str,
+        )
+        block_digests.append(digest)
+        blocks_meta.append(
+            {
+                "offset": offset,
+                "length": len(encoded),
+                "start_index": start,
+                "term_count": len(chunk),
+                "min_term": min_str,
+                "max_term": max_str,
+                "sha256": digest,
+            }
+        )
+    checkpoints: dict[str, Any] = {
+        "block_size": block_size,
+        "merkle_root_sha256": _compute_merkle_root(block_digests),
+        "blocks": blocks_meta,
+    }
+    return bytes(body_parts), checkpoints
+
+
+class _OutsideCodecDomain(ValueError):
+    """A term that the bridge refused for the domain of the codec (#437). The bridge reads
+    the terms in order and stops with None at the first one that is not exactly an ``int``,
+    so every term before it is an exact ``int``."""
+
+
+def _encode_ceexp_terms_or_refuse(terms: Sequence[int], codec: str) -> bytes:
+    """``_encode_ceexp_terms``, except that terms the bridge refuses raise ``ValueError``
+    instead of being encoded again in Python: ``_OutsideCodecDomain`` for a term outside the
+    domain of the codec, the only ``ValueError`` of the bridge for a known codec."""
+    kernel = getattr(_backend.native(), "encode_ceexp_terms", None)
+    if type(terms) in (tuple, list) and kernel is not None:
+        try:
+            encoded: bytes | None = kernel(terms, codec)
+        except ValueError as exc:
+            raise _OutsideCodecDomain(str(exc)) from None
+        except _backend.NATIVE_ERRORS:
+            encoded = None
+        if encoded is None:
+            raise ValueError(f"the bridge refused these terms in {codec}")
+        return encoded
+    return _encode_ceexp_terms(terms, codec)
+
+
+# The codec that _select_ceexp_codec chooses for these expansions when every term lies in its domain.
+_ELIAS_GAMMA_CODECS = {"luroth": "elias_gamma_luroth", "continued_fraction": "elias_gamma_cf"}
+
+
+def _ceexp_block_bounds(terms: Sequence[int], block_size: int) -> list[tuple[Any, Any]]:
+    """The least and greatest term of each block of ``terms``, as the checkpoints record them."""
+    bounds = []
+    for start in range(0, len(terms), block_size):
+        chunk = terms[start : start + block_size]
+        bounds.append((min(chunk), max(chunk)))
+    return bounds
+
+
+def _elias_gamma_domain_holds(
+    codec: str, terms: Sequence[int], block_size: int, bounds: Sequence[tuple[Any, Any]]
+) -> bool:
+    """The predicate that ``_select_ceexp_codec`` scans for, from the least term of each
+    block: every term at least 2 for ``elias_gamma_luroth``, and every term after the first at
+    least 1 for ``elias_gamma_cf``, whose first block is checked without its first term."""
+    if codec == "elias_gamma_luroth":
+        return all(least >= 2 for least, _ in bounds)
+    head = terms[1:block_size]
+    return (not head or min(head) >= 1) and all(least >= 1 for least, _ in bounds[1:])
+
+
+def _choose_and_encode_ceexp_body(
+    algorithm: str, terms: Sequence[int], block_size: int | None
+) -> tuple[str, bytes, dict[str, Any] | None]:
+    """The codec that ``_select_ceexp_codec`` chooses for ``terms``, with their body and
+    checkpoints in it, the work of ``to_ceexp`` without a codec (#437).
+
+    The terms of a Lüroth or continued-fraction expansion are encoded in its Elias-gamma
+    codec without the scan of ``_select_ceexp_codec``:
+    - A flat body is encoded at once. The encoders, in Python and in the bridge, check every
+      term against the predicate of the scan before they write it, so when they write every
+      term the scan would have chosen that codec, and the bytes are the same.
+    - In blocks, the least and greatest term of each block, which its entry records anyway,
+      are computed first and checked against the predicate (an ``elias_gamma_cf`` block writes
+      its first term without the check). A term outside the domain then costs no block.
+    When the bridge refuses a term for the domain, every term before it is an exact ``int``,
+    so the scan would stop at the first term outside the domain without an error and choose
+    ``varlen_zigzag``, in which the terms are encoded. After any other error of the attempt,
+    the codec is chosen and the terms are encoded as in 4.1.0, which give its bytes or its
+    error; the bounds of the blocks, once computed, are not computed again.
+    """
+    elias = _ELIAS_GAMMA_CODECS.get(_ALGORITHM_ALIASES.get(algorithm, algorithm))
+    codec: str | None = None
+    bounds: list[tuple[Any, Any]] | None = None
+    if elias is not None:
+        try:
+            if block_size is None:
+                in_domain = True
+            else:
+                bounds = _ceexp_block_bounds(terms, block_size)
+                in_domain = _elias_gamma_domain_holds(elias, terms, block_size, bounds)
+            if in_domain:
+                body, checkpoints = _encode_ceexp_body(
+                    terms, elias, block_size, _encode_ceexp_terms_or_refuse, bounds
+                )
+                return elias, body, checkpoints
+        except _OutsideCodecDomain:
+            codec = "varlen_zigzag"
+        except Exception:  # the path of 4.1.0 below decides, with its bytes or its error
+            pass
+    if codec is None:
+        codec = _select_ceexp_codec(algorithm, terms)
+    body, checkpoints = _encode_ceexp_body(terms, codec, block_size, _encode_ceexp_terms, bounds)
+    return codec, body, checkpoints
+
+
 def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> list[int]:
     if _backend.native() is not None:
         payload = body if type(body) is bytes else bytes(body)
@@ -875,12 +1079,19 @@ def _decode_ceexp_terms(body: bytes | memoryview, count: int, codec: str) -> lis
     raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
 
 
-def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
-    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
-    _validate_decimal_digits(digits)
+def _decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """``(lo_num, hi_num, den)`` of the checked decimal digits ``digits``: the digits without
+    their leading zeros, their decimal successor, and a one followed by a zero per digit, so
+    ``"000999"`` gives ``("999", "1000", "1000000")``. No integer is converted."""
     if not digits:
         return ("0", "1", "1")
     return (digits.lstrip("0") or "0", _increment_decimal_str(digits), "1" + "0" * len(digits))
+
+
+def _canonical_decimal_endpoints(digits: str) -> tuple[str, str, str]:
+    """Reconstruct canonical ``(lo_num, hi_num, den)`` from a base-10 prefix string."""
+    _validate_decimal_digits(digits)
+    return _decimal_endpoints(digits)
 
 
 @dataclass(frozen=True)
@@ -1150,13 +1361,19 @@ def _decode_digit_run(run: memoryview, count: int, base: int) -> tuple[int, ...]
 
 def _canonical_base_endpoints(base_digits: Sequence[int], base: int) -> tuple[str, str, str]:
     """``(lo_num, hi_num, den)`` of ``[v / base**n, (v + 1) / base**n]`` for the ``n`` digits
-    ``base_digits`` of value ``v``, as ``certify_expansion`` writes them."""
-    if base == 10:
-        return _canonical_decimal_endpoints(bytes(base_digits).translate(_DIGIT_CHARS).decode("ascii"))
+    ``base_digits`` of value ``v``, as ``certify_expansion`` writes them.
+
+    The digits must already be checked to be ints in ``[0, base)``. In base 10 the endpoints
+    come from their text, with no integer conversion; in the other bases ``v`` and
+    ``base**n`` are converted to decimal once each, and ``hi_num`` is the decimal successor of
+    the text of ``v``. Creation, verification and the ``.ceexp`` v3 interval section share it.
+    """
     if not base_digits:
         return ("0", "1", "1")
-    lo = int_from_base_digits(base_digits, base)
-    return (int_to_digits(lo), int_to_digits(lo + 1), int_to_digits(base ** len(base_digits)))
+    if base == 10:
+        return _decimal_endpoints(bytes(base_digits).translate(_DIGIT_CHARS).decode("ascii"))
+    lo_num = _canonical_int_str(_int_from_checked_base_digits(base_digits, base))
+    return (lo_num, _increment_decimal_str(lo_num), _canonical_int_str(base ** len(base_digits)))
 
 
 def _encode_endpoint(value: str, field: str) -> bytes:
@@ -1207,7 +1424,7 @@ def _encode_interval_section(cert: ExpansionCertificate, *, derive: bool = True)
         raise ValueError(f"base must be an int >= 2, got {base!r}")
     if digits is not None:
         _validate_decimal_digits(digits)
-    if base_digits is not None:
+    if base_digits is not None and not _plain_digits_below(base_digits, base):
         for d in base_digits:
             if isinstance(d, bool) or not isinstance(d, int) or not 0 <= d < base:
                 raise ValueError(f"base_digits entry {d!r} out of range for base {base}")
@@ -1280,6 +1497,51 @@ def _decode_interval_section(
     return digits, base_digits, lo_num, hi_num, den
 
 
+def _ceexp_container_parts(
+    cert: ExpansionCertificate,
+    *,
+    codec: str,
+    term_count: int,
+    terms_sha256: str,
+    checkpoints: dict[str, Any] | None,
+    body: bytes | bytearray,
+    section: bytes | None = None,
+) -> tuple[bytes, bytes, bytes | bytearray]:
+    """The ``.ceexp`` v3 container of the fields of ``cert`` other than its terms, around
+    ``body``, the terms in ``codec`` (ADR-0014, Wire layout), in three parts: the envelope
+    with its SHA-256, the interval section and ``body``. ``to_ceexp`` and ``CeexpBlockWriter``
+    both write through it (#438). The interval section is encoded from ``cert`` unless it is
+    given."""
+    header: dict[str, Any] = {
+        "schema_version": BINARY_SCHEMA_VERSION,
+        "certificate_schema_version": cert.schema_version,
+        "codec": codec,
+        "term_count": term_count,
+        "algorithm": cert.algorithm,
+        "base": cert.base,
+        "max_terms": cert.max_terms,
+        "guard": cert.guard,
+        "terms_sha256": terms_sha256,
+        "interval_sha256": cert.interval_sha256,
+        "ceexp_version": cert.ceexp_version,
+        "engine": cert.engine,
+        "guarantee_level": cert.guarantee_level,
+    }
+    if checkpoints is not None:
+        header["checkpoints"] = checkpoints
+    header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    if section is None:
+        section = _encode_interval_section(cert)
+    envelope = (
+        CEEXP_MAGIC
+        + struct.pack(">I", len(header_bytes))
+        + header_bytes
+        + struct.pack(">QQ", len(section), len(body))
+        + _interval_section_sha256(section)
+    )
+    return envelope + _envelope_sha256(envelope), section, body
+
+
 def to_ceexp(
     cert: ExpansionCertificate,
     *,
@@ -1314,77 +1576,269 @@ def to_ceexp(
     ):
         raise ValueError(f"block_size must be a positive int or None, got {block_size!r}")
 
-    chosen_codec = (
-        _select_ceexp_codec(cert.algorithm, cert.terms) if codec is None else codec
-    )
-    checkpoints: dict[str, Any] | None = None
-    if block_size is None:
-        body = _encode_ceexp_terms(cert.terms, chosen_codec)
+    if codec is None:
+        chosen_codec, body, checkpoints = _choose_and_encode_ceexp_body(
+            cert.algorithm, cert.terms, block_size
+        )
     else:
-        body_parts = bytearray()
-        blocks_meta: list[dict[str, Any]] = []
-        block_digests: list[str] = []
-        total = len(cert.terms)
-        for start in range(0, total, block_size):
-            chunk = cert.terms[start : start + block_size]
-            encoded = _encode_ceexp_terms(chunk, chosen_codec)
-            offset = len(body_parts)
-            body_parts.extend(encoded)
-            min_str = _canonical_int_str(min(chunk))
-            max_str = _canonical_int_str(max(chunk))
+        chosen_codec = codec
+        body, checkpoints = _encode_ceexp_body(cert.terms, codec, block_size, _encode_ceexp_terms)
+
+    return b"".join(
+        _ceexp_container_parts(
+            cert,
+            codec=chosen_codec,
+            term_count=len(cert.terms),
+            terms_sha256=cert.terms_sha256,
+            checkpoints=checkpoints,
+            body=body,
+        )
+    )
+
+
+class CeexpBlockWriter:
+    """Writes a checkpointed ``.ceexp`` v3 container from terms that arrive in pieces (#438).
+
+    ``to_ceexp(cert, block_size=...)`` needs every term in one tuple. The writer takes the
+    fields of a certificate other than its terms and their digest, which every field passes
+    through the checks of ``from_dict``, then the terms in any number of calls to ``write``.
+    It keeps the terms of one block at a time, the encoded body, the metadata of each block
+    and a running ``terms_sha256``. ``finish`` returns the container and ``finish_into``
+    writes it to a binary file: for the same fields, terms, ``block_size`` and ``codec``, the
+    bytes that ``to_ceexp`` writes for the certificate whose ``terms_sha256`` is that of the
+    terms, so ``from_ceexp``, ``CeexpReader`` and ``scripts/verify_ceexp.py`` read it as any
+    other container.
+
+    Without ``codec`` the writer chooses as ``to_ceexp`` does: the Elias-gamma codec of a
+    Lüroth or continued-fraction expansion while every term lies in its domain, and
+    ``varlen_zigzag`` otherwise. When a term leaves the domain, the blocks already written are
+    decoded and written again in ``varlen_zigzag``. The terms must be ``int``, not ``bool`` or
+    a subclass: another term raises ``TypeError`` when its block is encoded, in ``write`` or in
+    ``finish``. ``guarantee_level`` defaults as in ``from_dict``, from the algorithm, and
+    ``ceexp_version`` and ``engine`` as in ``certify_expansion``. After an error, or once the
+    container is written, the writer is closed and every call raises ``ValueError``. It is not
+    safe to share between threads.
+    """
+
+    def __init__(
+        self,
+        *,
+        algorithm: str,
+        lo_num: str,
+        hi_num: str,
+        den: str,
+        base: int = 10,
+        digits: str | None = None,
+        base_digits: Sequence[int] | None = None,
+        max_terms: int | None = None,
+        guard: int | None = None,
+        guarantee_level: str | None = None,
+        block_size: int = 8192,
+        codec: str | None = None,
+        ceexp_version: str | None = None,
+        engine: str | None = None,
+    ) -> None:
+        if isinstance(block_size, bool) or not isinstance(block_size, int) or block_size <= 0:
+            raise ValueError(f"block_size must be a positive int, got {block_size!r}")
+        if codec is not None and codec not in CEEXP_CODECS:
+            valid = ", ".join(CEEXP_CODECS)
+            raise ValueError(f"unknown .ceexp v3 codec {codec!r}; expected one of: {valid}")
+        if ceexp_version is None:
+            from . import __version__
+
+            ceexp_version = __version__
+        fields: dict[str, Any] = {
+            "schema_version": SCHEMA_VERSION,
+            "algorithm": algorithm,
+            "base": base,
+            "digits": digits,
+            "base_digits": None if base_digits is None else list(base_digits),
+            "lo_num": lo_num,
+            "hi_num": hi_num,
+            "den": den,
+            "max_terms": max_terms,
+            "guard": guard,
+            "terms": [],
+            "terms_sha256": _EMPTY_TERMS_SHA256,
+            "interval_sha256": _EMPTY_TERMS_SHA256,
+            "ceexp_version": ceexp_version,
+            "engine": _active_engine() if engine is None else engine,
+        }
+        if guarantee_level is not None:  # without it, from_dict infers it from the algorithm
+            fields["guarantee_level"] = guarantee_level
+        # from_dict checks every field, and the interval section the digits and endpoints,
+        # before any term arrives. interval_sha256 is computed from the checked fields.
+        template = ExpansionCertificate.from_dict(fields)
+        self._cert = replace(
+            template,
+            interval_sha256=_compute_interval_sha256(
+                template.algorithm,
+                template.base,
+                template.lo_num,
+                template.hi_num,
+                template.den,
+                template.max_terms,
+                template.guarantee_level,
+                template.guard,
+            ),
+        )
+        self._section = _encode_interval_section(self._cert)
+        self._block_size = block_size
+        self._chosen = codec is None
+        if codec is None:
+            canonical = _ALGORITHM_ALIASES.get(self._cert.algorithm, self._cert.algorithm)
+            codec = _ELIAS_GAMMA_CODECS.get(canonical, "varlen_zigzag")
+        self._codec = codec
+        self._pending: list[int] = []
+        self._body = bytearray()
+        self._blocks: list[dict[str, Any]] = []
+        self._digests: list[str] = []
+        self._terms_digest: _RunningDigest = hashlib.sha256(b"ceexp:terms:v1:")
+        self._written = 0
+        self._closed = False
+
+    @property
+    def block_size(self) -> int:
+        return self._block_size
+
+    @property
+    def codec(self) -> str:
+        """The codec of the blocks written so far."""
+        return self._codec
+
+    @property
+    def term_count(self) -> int:
+        """The terms received so far, the last block not yet encoded included."""
+        return self._written + len(self._pending)
+
+    def write(self, terms: Iterable[int]) -> None:
+        """Append ``terms``, an iterable of ``int``; every block they fill is encoded at once."""
+        self._check_open()
+        pending = self._pending
+        try:
+            iterator = iter(terms)
+            while True:
+                pending.extend(itertools.islice(iterator, self._block_size - len(pending)))
+                if len(pending) < self._block_size:
+                    return
+                self._write_block(tuple(pending))
+                pending.clear()
+        except BaseException:
+            self._closed = True
+            raise
+
+    def finish(self) -> bytes:
+        """Encode the last block and return the container; the writer is then closed."""
+        return b"".join(self._finish())
+
+    def finish_into(self, fp: BinaryIO) -> int:
+        """Encode the last block, write the container to ``fp`` and return its length in bytes;
+        the writer is then closed. The body is written as it is held, without a copy."""
+        length = 0
+        for part in self._finish():
+            fp.write(part)
+            length += len(part)
+        return length
+
+    def _check_open(self) -> None:
+        if self._closed:
+            raise ValueError("CeexpBlockWriter is closed")
+
+    def _finish(self) -> tuple[bytes, bytes, bytes | bytearray]:
+        self._check_open()
+        self._closed = True
+        if self._pending:
+            self._write_block(tuple(self._pending))
+            self._pending.clear()
+        checkpoints = {
+            "block_size": self._block_size,
+            "merkle_root_sha256": _compute_merkle_root(self._digests),
+            "blocks": self._blocks,
+        }
+        parts = _ceexp_container_parts(
+            self._cert,
+            codec=self._codec,
+            term_count=self._written,
+            terms_sha256=self._terms_digest.hexdigest(),
+            checkpoints=checkpoints,
+            body=self._body,
+            section=self._section,
+        )
+        # The parts hold the body; a closed writer keeps none of it.
+        self._body, self._blocks, self._digests = bytearray(), [], []
+        return parts
+
+    def _write_block(self, block: tuple[int, ...]) -> None:
+        start = self._written
+        # The scan of to_ceexp checks the first term of every block after the first, which an
+        # elias_gamma_cf block writes without the check of the codec (#437).
+        first = block[0]
+        if self._chosen and self._codec == "elias_gamma_cf" and start and type(first) is int and first < 1:
+            self._write_again_in_varlen_zigzag()
+        encoded = self._encode(block)
+        min_term = _canonical_int_str(min(block))
+        max_term = _canonical_int_str(max(block))
+        digest = _hash_block_bytes(
+            encoded,
+            start_index=start,
+            term_count=len(block),
+            min_term=min_term,
+            max_term=max_term,
+        )
+        if start:
+            self._terms_digest.update(b",")
+        self._terms_digest = _update_terms_digest(self._terms_digest, block)
+        self._blocks.append(
+            {
+                "offset": len(self._body),
+                "length": len(encoded),
+                "start_index": start,
+                "term_count": len(block),
+                "min_term": min_term,
+                "max_term": max_term,
+                "sha256": digest,
+            }
+        )
+        self._digests.append(digest)
+        self._body += encoded
+        self._written += len(block)
+
+    def _encode(self, block: tuple[int, ...]) -> bytes:
+        # The bridge returns None for a term that is not exactly an int, a term outside the
+        # domain of the codec and a term past its size limit; Python then decides.
+        encoded: bytes | None = _backend.call_native("encode_ceexp_terms", block, self._codec)
+        if encoded is not None:
+            return encoded
+        for term in block:
+            if type(term) is not int:
+                raise TypeError(f"CeexpBlockWriter takes int terms, got {term!r}")
+        try:
+            return _encode_ceexp_terms(block, self._codec)
+        except ValueError:
+            if not self._chosen or self._codec == "varlen_zigzag":
+                raise
+        self._write_again_in_varlen_zigzag()
+        return _encode_ceexp_terms(block, self._codec)
+
+    def _write_again_in_varlen_zigzag(self) -> None:
+        """Decode the blocks written so far and write them again in ``varlen_zigzag``, which
+        ``to_ceexp`` chooses once a term leaves the domain of the Elias-gamma codec."""
+        old_codec, old_body = self._codec, memoryview(self._body)
+        self._codec, self._body = "varlen_zigzag", bytearray()
+        for index, meta in enumerate(self._blocks):
+            piece = old_body[meta["offset"] : meta["offset"] + meta["length"]]
+            terms = _decode_ceexp_terms(piece, meta["term_count"], old_codec)
+            encoded = _encode_ceexp_terms(terms, self._codec)
             digest = _hash_block_bytes(
                 encoded,
-                start_index=start,
-                term_count=len(chunk),
-                min_term=min_str,
-                max_term=max_str,
+                start_index=meta["start_index"],
+                term_count=meta["term_count"],
+                min_term=meta["min_term"],
+                max_term=meta["max_term"],
             )
-            block_digests.append(digest)
-            blocks_meta.append(
-                {
-                    "offset": offset,
-                    "length": len(encoded),
-                    "start_index": start,
-                    "term_count": len(chunk),
-                    "min_term": min_str,
-                    "max_term": max_str,
-                    "sha256": digest,
-                }
-            )
-        body = bytes(body_parts)
-        checkpoints = {
-            "block_size": block_size,
-            "merkle_root_sha256": _compute_merkle_root(block_digests),
-            "blocks": blocks_meta,
-        }
-
-    header: dict[str, Any] = {
-        "schema_version": BINARY_SCHEMA_VERSION,
-        "certificate_schema_version": cert.schema_version,
-        "codec": chosen_codec,
-        "term_count": len(cert.terms),
-        "algorithm": cert.algorithm,
-        "base": cert.base,
-        "max_terms": cert.max_terms,
-        "guard": cert.guard,
-        "terms_sha256": cert.terms_sha256,
-        "interval_sha256": cert.interval_sha256,
-        "ceexp_version": cert.ceexp_version,
-        "engine": cert.engine,
-        "guarantee_level": cert.guarantee_level,
-    }
-    if checkpoints is not None:
-        header["checkpoints"] = checkpoints
-    header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    section = _encode_interval_section(cert)
-    envelope = (
-        CEEXP_MAGIC
-        + struct.pack(">I", len(header_bytes))
-        + header_bytes
-        + struct.pack(">QQ", len(section), len(body))
-        + _interval_section_sha256(section)
-    )
-    return envelope + _envelope_sha256(envelope) + section + body
+            meta.update(offset=len(self._body), length=len(encoded), sha256=digest)
+            self._digests[index] = digest
+            self._body += encoded
 
 
 class _CeexpEnvelope(NamedTuple):
@@ -1621,6 +2075,48 @@ class CeexpReader:
     def merkle_root_sha256(self) -> str:
         return self._declared_root
 
+    @property
+    def term_count(self) -> int:
+        """The number of terms in the container, over all its blocks (#439)."""
+        return self._term_count
+
+    @property
+    def block_size(self) -> int:
+        """The terms of every block but the last, which holds 1 to ``block_size`` of them: the
+        term of index ``k`` is in block ``k // block_size`` (#439)."""
+        return self._block_size
+
+    def iter_blocks(self) -> Iterator[BlockVerification]:
+        """``verify_block(i)`` for every block in order: the terms of one block at a time (#438)."""
+        for block_index in range(len(self._blocks)):
+            yield self.verify_block(block_index)
+
+    def read_terms(self, start: int = 0, stop: int | None = None) -> tuple[int, ...]:
+        """The terms of indices ``start`` to ``stop - 1``, decoded from the blocks that hold
+        them and from no other (#439).
+
+        ``stop`` defaults to ``term_count``, and ``0 <= start <= stop <= term_count``, or
+        ``IndexError``. Each of those blocks is verified as by ``verify_block``; one that
+        fails raises ``ValueError`` with its detail. ``read_terms()`` decodes every block.
+        """
+        if stop is None:
+            stop = self._term_count
+        for name, value in (("start", start), ("stop", stop)):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise TypeError(f"{name} must be an int, got {type(value).__name__}")
+        if not 0 <= start <= stop <= self._term_count:
+            raise IndexError(f"terms {start} to {stop} out of range for {self._term_count} terms")
+        if start == stop:
+            return ()
+        terms: list[int] = []
+        for block_index in range(start // self._block_size, (stop - 1) // self._block_size + 1):
+            block = self.verify_block(block_index)
+            if not block.ok:
+                raise ValueError(f".ceexp v3 block {block_index}: {block.detail}")
+            first = block.start_index
+            terms.extend(block.terms[max(start - first, 0) : stop - first])
+        return tuple(terms)
+
     def verify_block(self, block_index: int) -> BlockVerification:
         """Verify and decode a single block by index against its position-bound Merkle leaf."""
         if (
@@ -1830,7 +2326,9 @@ def from_ceexp(
         raise ValueError(
             f".ceexp v3 terms_sha256 mismatch: header={expected_sha!r}, decoded={actual_sha!r}"
         )
-    cert = ExpansionCertificate.from_dict(
+    # The codecs give exact ints and the interval section checked digits: the constructor
+    # takes them as they are and checks every other field as from_dict does (#436).
+    cert = ExpansionCertificate._from_fields(
         {
             "schema_version": header["certificate_schema_version"],
             "algorithm": header["algorithm"],
@@ -1842,13 +2340,14 @@ def from_ceexp(
             "den": den,
             "max_terms": header["max_terms"],
             "guard": header["guard"],
-            "terms": terms,
+            "terms": tuple(terms),
             "terms_sha256": header["terms_sha256"],
             "interval_sha256": header["interval_sha256"],
             "ceexp_version": header["ceexp_version"],
             "engine": header["engine"],
             "guarantee_level": header["guarantee_level"],
-        }
+        },
+        decoded=True,
     )
     expected_interval_sha = _compute_interval_sha256(
         algorithm=cert.algorithm,
@@ -1931,32 +2430,21 @@ def certify_expansion(
             assume_interval_cylinders=assume_interval_cylinders,
             **kw,
         )
-        if not digits:
-            lo_num, hi_num, den = "0", "1", "1"
-        else:
-            lo_num = digits.lstrip("0") or "0"
-            hi_num = _increment_decimal_str(digits)
-            den = "1" + "0" * len(digits)
+        lo_num, hi_num, den = _decimal_endpoints(digits)
         digits_field: str | None = digits
         base_digits_field: tuple[int, ...] | None = None
     else:
+        _validate_certifier_args(fn, interval_certifier)
         bd_tuple = _validate_base_digits(digits, base)
-        terms_list = certified_base_interval(
+        terms_list = _certified_base_tuple(
             fn,
             bd_tuple,
-            base=base,
+            base,
             interval_certifier=interval_certifier,
             assume_interval_cylinders=assume_interval_cylinders,
             **kw,
         )
-        if not bd_tuple:
-            lo_num, hi_num, den = "0", "1", "1"
-        else:
-            lo_int = int_from_base_digits(bd_tuple, base)
-            den_int = base ** len(bd_tuple)
-            lo_num = int_to_digits(lo_int)
-            hi_num = int_to_digits(lo_int + 1)
-            den = int_to_digits(den_int)
+        lo_num, hi_num, den = _canonical_base_endpoints(bd_tuple, base)
         digits_field = None
         base_digits_field = bd_tuple
 
@@ -2020,21 +2508,17 @@ def certify_rational_interval(
         raise TypeError(f"hi must be Fraction or int, got {type(hi).__name__}")
     lo_f = Fraction(lo)
     hi_f = Fraction(hi)
-    if lo_f < 0:
+    lo_int, hi_int, den_int = _common_denominator(lo_f, hi_f)
+    if lo_int < 0:
         raise ValueError(f"lo must be non-negative, got {lo_f}")
-    if hi_f < lo_f:
+    if hi_int < lo_int:
         raise ValueError(f"hi must be >= lo, got lo={lo_f}, hi={hi_f}")
 
     algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
         _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
     )
 
-    den_int = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_int = lo_f.numerator * (den_int // lo_f.denominator)
-    hi_int = hi_f.numerator * (den_int // hi_f.denominator)
-    lo_num = int_to_digits(lo_int)
-    hi_num = int_to_digits(hi_int)
-    den_str = int_to_digits(den_int)
+    lo_num, hi_num, den_str = _rational_endpoint_texts(lo_int, hi_int, den_int)
 
     if interval_certifier is not None:
         if effective_max_terms == 0:
@@ -2046,17 +2530,8 @@ def certify_rational_interval(
             ]
     elif builtin_key is not None:
         assert fn is not None
-        _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
-        has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
-        terms_list = _certify_builtin_rational_interval(
-            builtin_key,
-            fn,
-            lo_int,
-            hi_int,
-            den_int,
-            effective_max_terms,
-            effective_guard,
-            allow_fast=not has_extra_kw,
+        terms_list = _builtin_terms(
+            builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
         )
     else:
         assert fn is not None
@@ -2104,6 +2579,90 @@ def certify_rational_interval(
     )
 
 
+def _common_denominator(lo: Fraction, hi: Fraction) -> tuple[int, int, int]:
+    """``(lo_int, hi_int, den_int)`` with ``lo = lo_int / den_int`` and ``hi = hi_int / den_int``
+    over the least common denominator. When both reduced denominators are powers of two, that
+    is the larger one and the other numerator is shifted (#435); otherwise ``math.lcm``."""
+    a, b = lo.denominator, hi.denominator
+    if not (a & (a - 1) or b & (b - 1)):
+        if a >= b:
+            return lo.numerator, hi.numerator << (a.bit_length() - b.bit_length()), a
+        return lo.numerator << (b.bit_length() - a.bit_length()), hi.numerator, b
+    den = math.lcm(a, b)
+    return lo.numerator * (den // a), hi.numerator * (den // b), den
+
+
+# Below this distance the text of hi_num is the text of lo_num plus the distance.
+_TEXT_STEP_LIMIT = 10**18
+
+
+def _rational_endpoint_texts(lo: int, hi: int, den: int) -> tuple[str, str, str]:
+    """The canonical texts of ``0 <= lo <= hi`` and ``den`` in a rational certificate: ``hi``
+    reuses the text of ``lo`` when they are equal and adds their distance to it when it is
+    below ``10**18``, so close endpoints cost one conversion instead of two (#435)."""
+    lo_num = _canonical_int_str(lo)
+    step = hi - lo
+    if step == 0:
+        hi_num = lo_num
+    elif step < _TEXT_STEP_LIMIT:
+        hi_num = _add_to_decimal_str(lo_num, step)
+    else:
+        hi_num = _canonical_int_str(hi)
+    return lo_num, hi_num, _canonical_int_str(den)
+
+
+def _builtin_terms(
+    builtin_key: str,
+    fn: Callable[..., list[int]],
+    lo_int: int,
+    hi_int: int,
+    den_int: int,
+    max_terms: int | None,
+    guard: int | None,
+) -> list[int]:
+    """The terms ``certify_rational_interval`` certifies for a built-in map on
+    ``[lo_int / den_int, hi_int / den_int]``."""
+    _, merged_partial_kw, _ = _unwrap_partial_chain(fn)
+    has_extra_kw = any(k not in ("max_terms", "guard") for k in merged_partial_kw)
+    return _certify_builtin_rational_interval(
+        builtin_key,
+        fn,
+        lo_int,
+        hi_int,
+        den_int,
+        max_terms,
+        guard,
+        allow_fast=not has_extra_kw,
+    )
+
+
+def _rational_interval_terms(
+    expansion: str,
+    lo: Fraction,
+    hi: Fraction,
+    *,
+    max_terms: int | None = None,
+    guard: int | None = None,
+) -> list[int]:
+    """The terms of ``certify_rational_interval(expansion, lo, hi, max_terms=max_terms,
+    guard=guard)`` for a built-in ``expansion``, without the digests and decimal texts of the
+    certificate (#431).
+
+    For an interval inside one that ``certify_rational_interval`` accepted with the same
+    arguments, as ``certify_algebraic`` counts the cells of its bisection.
+    """
+    _, fn, effective_max_terms, effective_guard, _, builtin_key = _resolve_expander(
+        expansion, None, None, max_terms, guard
+    )
+    assert fn is not None and builtin_key is not None
+    den_int = math.lcm(lo.denominator, hi.denominator)
+    lo_int = lo.numerator * (den_int // lo.denominator)
+    hi_int = hi.numerator * (den_int // hi.denominator)
+    return _builtin_terms(
+        builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
+    )
+
+
 def _builtin_domain_empty(algo: str, lo_v: int, hi_v: int, den_v: int) -> bool:
     """Return True when [lo_v/den_v, hi_v/den_v] extends outside a built-in map's domain."""
     if algo == "pierce":
@@ -2147,6 +2706,31 @@ def _certify_builtin_rational_interval(
     return [int(t) for t in common_prefix(fn(lo_v, den_v, **kw), fn(hi_v, den_v, **kw))]
 
 
+# Continued fractions of at most this many terms first try a short outer interval (#435).
+_CF_SHORT_MAX_TERMS = 128
+
+
+def _certify_cf_interval(lo: int, hi: int, den: int, max_terms: int | None) -> list[int]:
+    """``_certify_rec_cf`` on ``[lo / den, hi / den]``, first on an outer interval of about
+    ``6 n + 64`` bits when ``n <= 128`` terms are asked of an interval of more than twice as
+    many bits, with ``0 <= lo`` (#435).
+
+    The outer interval rounds ``lo`` down and ``hi`` up, so it holds every ``x`` of the
+    interval, and the terms it certifies are a prefix of the terms of the interval. When it
+    certifies all ``n`` they are the answer; otherwise the interval itself is certified. The
+    result never depends on the attempt: ``6 n + 64`` bits, about six per term, is a guess at
+    the cost, not a hypothesis of the proof.
+    """
+    if max_terms is not None and 0 < max_terms <= _CF_SHORT_MAX_TERMS and lo >= 0:
+        bits = 6 * max_terms + 64
+        shift = den.bit_length() - bits
+        if shift > bits:
+            short = _certify_rec_cf(lo >> shift, (den >> shift) + 1, -(-hi >> shift), den >> shift, max_terms)
+            if len(short) == max_terms:
+                return short
+    return _certify_rec_cf(lo, den, hi, den, max_terms)
+
+
 def _recertify_rational_interval(
     algo: str,
     lo: int,
@@ -2164,7 +2748,7 @@ def _recertify_rational_interval(
     else:
         lo_v, hi_v, den_v = lo, hi, den
     if algo == "continued_fraction":
-        return _certify_rec_cf(lo_v, den_v, hi_v, den_v, max_terms)
+        return _certify_cf_interval(lo_v, hi_v, den_v, max_terms)
     if algo == "engel":
         if lo_v <= 0:
             return []
@@ -2291,30 +2875,18 @@ def verify_certificate(
             if cert.base != 10:
                 raise ValueError("digits field requires base == 10")
             _validate_decimal_digits(cert.digits)
-            if cert.digits == "":
-                exp_lo, exp_hi, exp_den = "0", "1", "1"
-            else:
-                exp_lo = cert.digits.lstrip("0") or "0"
-                exp_hi = _increment_decimal_str(cert.digits)
-                exp_den = "1" + "0" * len(cert.digits)
-            if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo, exp_hi, exp_den):
+            if (cert.lo_num, cert.hi_num, cert.den) != _decimal_endpoints(cert.digits):
                 raise ValueError("digits do not match interval endpoints (lo_num, hi_num, den)")
 
         if cert.base_digits is not None:
-            for d in cert.base_digits:
-                if isinstance(d, bool) or not isinstance(d, int):
-                    raise ValueError(f"base_digits must contain integers, got {d!r}")
-                if not (0 <= d < cert.base):
-                    raise ValueError("base_digits out of range for base")
-            if len(cert.base_digits) == 0:
-                exp_lo_b, exp_hi_b, exp_den_b = "0", "1", "1"
-            else:
-                lo_b = int_from_base_digits(cert.base_digits, cert.base)
-                den_b = cert.base ** len(cert.base_digits)
-                exp_lo_b = int_to_digits(lo_b)
-                exp_hi_b = int_to_digits(lo_b + 1)
-                exp_den_b = int_to_digits(den_b)
-            if (cert.lo_num, cert.hi_num, cert.den) != (exp_lo_b, exp_hi_b, exp_den_b):
+            if not _plain_digits_below(cert.base_digits, cert.base):
+                for d in cert.base_digits:
+                    if isinstance(d, bool) or not isinstance(d, int):
+                        raise ValueError(f"base_digits must contain integers, got {d!r}")
+                    if not (0 <= d < cert.base):
+                        raise ValueError("base_digits out of range for base")
+            expected = _canonical_base_endpoints(cert.base_digits, cert.base)
+            if (cert.lo_num, cert.hi_num, cert.den) != expected:
                 raise ValueError(
                     "base_digits do not match interval endpoints (lo_num, hi_num, den)"
                 )

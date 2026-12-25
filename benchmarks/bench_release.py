@@ -23,11 +23,12 @@ this checkout returns what the baseline returned. The speed-ups compare each
 configuration of this checkout with the same configuration of the baseline, or with the
 pure-Python baseline when the baseline has no ``ceexp-core``.
 
-The time is that of the call alone. The memory is the peak resident set of the process
-(``ru_maxrss``), imports included. The growth during the call alone would favour the
+The time is that of the call alone. The memory is the peak resident set of the process,
+imports included: ``VmHWM`` on Linux, which the ``exec`` of each child starts afresh, where
+``ru_maxrss`` would keep the peak of this process, the parent it was forked from; on macOS,
+``ru_maxrss`` (``benchmarks/rss.py``). The growth during the call alone would favour the
 side whose imports hold more memory, as 2.5.0 against 3.0: a call that stays under the
-peak of the imports shows no growth. ``ru_maxrss`` exists only on Linux and macOS, where the
-script runs. Each cell is the median of ``--runs`` fresh processes (3 by default), run
+peak of the imports shows no growth. The script runs on Linux and macOS. Each cell is the median of ``--runs`` fresh processes (3 by default), run
 in rounds of one process per configuration. ``--json`` writes every run to a file, with
 the peak after the imports and the growth during the call:
 
@@ -51,6 +52,8 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
+
+import rss
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -100,8 +103,8 @@ VARIANTS = (
 )
 
 # The child: hide packages, import ceexp, time one call, measure the resident set, hash.
-CHILD = r"""
-import hashlib, resource, sys, time
+CHILD = rss.SOURCE + r"""
+import hashlib, sys, time
 call, canonical, hidden = sys.argv[1:4]
 for name in filter(None, hidden.split(",")):
     sys.modules[name] = None
@@ -110,20 +113,18 @@ from ceexp import _backend, analyzers, compute, generators, operators
 scope = {"ceexp": ceexp, "analyzers": analyzers, "compute": compute,
          "generators": generators, "operators": operators}
 code = compile(call, "<workload>", "eval")
-before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+before = peak_rss_kib()
 start = time.perf_counter()
 r = eval(code, scope)
 elapsed = time.perf_counter() - start
-peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+peak = peak_rss_kib()
 sys.set_int_max_str_digits(0)  # after the call: results may hold integers of any size
 text = eval(canonical, {**scope, "r": r})
 print(elapsed, before, peak, hashlib.sha256(text.encode()).hexdigest(),
       int(bool(getattr(_backend, "HAS_RUST", False))), int(bool(_backend.HAS_GMPY2)))
 """
 
-# ru_maxrss is in kibibytes on Linux and in bytes on macOS.
-RSS_UNIT = 1 if sys.platform == "darwin" else 1024
-MIB = 1024 * 1024
+KIB_PER_MIB = 1024
 
 
 def _baseline_tree(tag: str, destination: Path) -> Path:
@@ -155,9 +156,9 @@ def _run(
     elapsed, before, peak, digest, has_rust, has_gmpy2 = done.stdout.split()
     return {
         "seconds": float(elapsed),
-        "imports_mib": int(before) * RSS_UNIT / MIB,
-        "peak_mib": int(peak) * RSS_UNIT / MIB,
-        "growth_mib": (int(peak) - int(before)) * RSS_UNIT / MIB,
+        "imports_mib": int(before) / KIB_PER_MIB,
+        "peak_mib": int(peak) / KIB_PER_MIB,
+        "growth_mib": (int(peak) - int(before)) / KIB_PER_MIB,
         "sha256": digest,
         "rust": has_rust == "1",
         "gmpy2": has_gmpy2 == "1",

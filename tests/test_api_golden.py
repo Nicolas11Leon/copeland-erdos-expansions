@@ -31,6 +31,7 @@ import dataclasses
 import functools
 import hashlib
 import inspect
+import io
 import json
 import math
 import operator
@@ -64,7 +65,7 @@ from ceexp import (
     verify,
     zeta,
 )
-from ceexp.experimental import modular_residues, rootchains
+from ceexp.experimental import batch, modular_residues, rootchains
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "api_golden.json"
 SCHEMA_VERSION = 1
@@ -88,6 +89,7 @@ MODULES: tuple[ModuleType, ...] = (
     zeta,
     modular_residues,
     rootchains,
+    batch,
 )
 OPERATORS = frozenset(
     {
@@ -593,6 +595,109 @@ def _certificate_cases(c: Corpus) -> None:
         ).verify_block(0).ok,
     )
     c.add(
+        "certificate/CeexpReader/term_count",
+        "CeexpReader.term_count",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).term_count,
+    )
+    c.add(
+        "certificate/CeexpReader/block_size",
+        "CeexpReader.block_size",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).block_size,
+    )
+    for start, stop in ((0, 5), (95, 105), (100, 100), (199, 201), (700, None)):
+        c.add(
+            f"certificate/CeexpReader/read_terms/{start}-{stop}",
+            "CeexpReader.read_terms",
+            partial(
+                lambda a, b: ceexp.CeexpReader(
+                    ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+                ).read_terms(a, b),
+                start,
+                stop,
+            ),
+        )
+    c.add(
+        "raises/certificate/CeexpReader/read_terms/past_the_last_term",
+        "CeexpReader.read_terms",
+        lambda: ceexp.CeexpReader(
+            ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+        ).read_terms(700, 705),
+    )
+    c.add(
+        "certificate/CeexpReader/iter_blocks",
+        "CeexpReader.iter_blocks",
+        lambda: [
+            (b.ok, b.start_index, b.term_count, len(b.terms))
+            for b in ceexp.CeexpReader(
+                ceexp.to_ceexp(ceexp.certify_expansion("luroth", ce600), block_size=100)
+            ).iter_blocks()
+        ],
+    )
+
+    def block_writer(expansion: str, block_size: int) -> ceexp.CeexpBlockWriter:
+        cert = ceexp.certify_expansion(expansion, ce600)
+        return ceexp.CeexpBlockWriter(
+            algorithm=cert.algorithm,
+            lo_num=cert.lo_num,
+            hi_num=cert.hi_num,
+            den=cert.den,
+            digits=cert.digits,
+            max_terms=cert.max_terms,
+            guard=cert.guard,
+            guarantee_level=cert.guarantee_level,
+            block_size=block_size,
+            ceexp_version="*",
+            engine="*",
+        )
+
+    def written(expansion: str, block_size: int) -> bytes:
+        writer = block_writer(expansion, block_size)
+        terms = ceexp.certify_expansion(expansion, ce600).terms
+        writer.write(terms[:150])
+        writer.write(iter(terms[150:]))
+        return writer.finish()
+
+    c.add(
+        "certificate/CeexpBlockWriter/continued_fraction",
+        "CeexpBlockWriter",
+        lambda: written("continued_fraction", 100).hex(),
+    )
+    c.add(
+        "certificate/CeexpBlockWriter/write",
+        "CeexpBlockWriter.write",
+        lambda: ceexp.from_ceexp(written("engel", 64)).terms,
+    )
+    c.add(
+        "certificate/CeexpBlockWriter/finish",
+        "CeexpBlockWriter.finish",
+        lambda: written("luroth", 100)
+        == ceexp.to_ceexp(
+            dataclasses.replace(ceexp.certify_expansion("luroth", ce600), ceexp_version="*", engine="*"),
+            block_size=100,
+        ),
+    )
+
+    def written_into(expansion: str) -> tuple[int, str]:
+        writer = block_writer(expansion, 100)
+        writer.write(ceexp.certify_expansion(expansion, ce600).terms)
+        sink = io.BytesIO()
+        return writer.finish_into(sink), hashlib.sha256(sink.getvalue()).hexdigest()
+
+    c.add("certificate/CeexpBlockWriter/finish_into", "CeexpBlockWriter.finish_into", lambda: written_into("pierce"))
+
+    def writer_state() -> tuple[int, str, int]:
+        writer = block_writer("continued_fraction", 64)
+        writer.write(ceexp.certify_expansion("continued_fraction", ce600).terms[:100])
+        return writer.block_size, writer.codec, writer.term_count
+
+    c.add("certificate/CeexpBlockWriter/block_size", "CeexpBlockWriter.block_size", lambda: writer_state()[0])
+    c.add("certificate/CeexpBlockWriter/codec", "CeexpBlockWriter.codec", lambda: writer_state()[1])
+    c.add("certificate/CeexpBlockWriter/term_count", "CeexpBlockWriter.term_count", lambda: writer_state()[2])
+    c.add(
         "certificate/ExpansionCertificate/to_dict",
         "ExpansionCertificate.to_dict",
         lambda: _dict_without_provenance(ceexp.certify_expansion("luroth", ce600)),
@@ -1086,6 +1191,22 @@ def _verify_cases(c: Corpus) -> None:
     c.add("verify/verify_bfile/offset=0", "verify_bfile", bfile(good, expected_offset=0))
     c.add("raises/verify/parse_bfile/malformed", ("parse_bfile", "BFileFormatError"), bfile(["1 2", "x y"], parse_only=True))
 
+    def integer_bfile(lines: list[str], term: Any, offset: int = 1) -> Callable[[], Any]:
+        def run() -> Any:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "b.txt"
+                path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                return verify.verify_integer_bfile(path, term, offset)
+
+        return run
+
+    squares = [f"{n} {n * n}" for n in range(1, 8)]
+    c.add("verify/verify_integer_bfile/ok", "verify_integer_bfile", integer_bfile(squares, lambda n: n * n))
+    c.add("verify/verify_integer_bfile/list", "verify_integer_bfile", integer_bfile(squares, [n * n for n in range(1, 8)]))
+    c.add("verify/verify_integer_bfile/partial", "verify_integer_bfile", integer_bfile(squares, [1, 4, 9]))
+    c.add("verify/verify_integer_bfile/mismatch", "verify_integer_bfile", integer_bfile([*squares[:3], "4 15"], lambda n: n * n))
+    c.add("verify/verify_integer_bfile/offset", "verify_integer_bfile", integer_bfile(squares, lambda n: n * n, offset=0))
+
 
 def _experimental_cases(c: Corpus) -> None:
     mr = modular_residues
@@ -1180,6 +1301,38 @@ def _experimental_cases(c: Corpus) -> None:
     )
 
 
+def _batch(scale: int, values: list[Any]) -> batch.ScaledRationalBatch:
+    return batch.ScaledRationalBatch(scale, values)
+
+
+def _batch_appended() -> tuple[list[F], int]:
+    b = batch.ScaledRationalBatch(8, [F(1, 8)])
+    b.append(F(1, 3))
+    b.extend([2, F(-5, 8), (1 << 63) - 1])
+    return list(b), b.exception_count
+
+
+def _batch_cases(c: Corpus) -> None:
+    """``ScaledRationalBatch`` (#445): a batch at a common scale with exceptions, and the edges
+    of 64 bits, through every public method."""
+    srb = "ScaledRationalBatch"
+    values = [F(1, 10), F(3, 10), F(-7, 10), F(1, 3), F(9, 10), F(9, 10), F(10**30, 10), F(2, 10)]
+    c.add("experimental/batch/values", (srb, f"{srb}.scale", f"{srb}.exception_count"), lambda: (list(_batch(10, values)), _batch(10, values).scale, _batch(10, values).exception_count))
+    c.add(
+        "experimental/batch/from_numerators",
+        f"{srb}.from_numerators",
+        lambda: [list(batch.ScaledRationalBatch.from_numerators(1 << 20, ns)) for ns in ([-3, 0, 5], [(1 << 63) - 1, -(1 << 63), 1 << 63])],
+    )
+    c.add("experimental/batch/append_extend", (f"{srb}.append", f"{srb}.extend"), _batch_appended)
+    c.add("experimental/batch/sum_mean", (f"{srb}.sum", f"{srb}.mean"), lambda: (_batch(10, values).sum(), _batch(10, values).mean()))
+    c.add("experimental/batch/extremes", (f"{srb}.maximum", f"{srb}.minimum"), lambda: (_batch(10, values).maximum(), _batch(10, values).minimum()))
+    c.add(
+        "experimental/batch/windows",
+        (f"{srb}.window_sums", f"{srb}.window_means"),
+        lambda: [(list(_batch(10, values).window_sums(w)), list(_batch(10, values).window_means(w))) for w in (1, 3, 8, 9)],
+    )
+
+
 def build_cases() -> dict[str, Case]:
     """Every case of the corpus, keyed by name."""
     c = Corpus()
@@ -1195,6 +1348,7 @@ def build_cases() -> dict[str, Case]:
         _algebraic_cases,
         _verify_cases,
         _experimental_cases,
+        _batch_cases,
     ):
         section(c)
     return c.cases

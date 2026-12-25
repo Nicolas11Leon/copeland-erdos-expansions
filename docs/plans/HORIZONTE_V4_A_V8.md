@@ -1,9 +1,9 @@
 # Horizonte Arquitectónico y Matemático de Largo Plazo (`ceexp v4.0` $\to$ `v8.0+`)
 
 - **Estado:** Documento vivo de visión y ruta (sujeto a revisión empírica en cada Phase-Gate).
-- **Fecha:** 2026-12-14.
-- **Línea base en producción:** `ceexp 3.0.1` + `ceexp-core 3.0.1` en PyPI (5 ruedas reproducibles + `wasm32`, 16/16 suites de verificación de Papers 1–17 en verde).
-- **Relación con otros planes:** Complementa el backlog ejecutable de [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md) y el registro de problemas abiertos en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
+- **Fecha:** 2026-12-21.
+- **Línea base en producción:** `ceexp 4.1.0` + `ceexp-core 4.1.0` en PyPI (5 ruedas reproducibles + `wasm32`, contrato `13`, 716 tests) + `ceexp-bigint 0.1.0` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias) + 22 manuscritos publicados (`P1`–`P22`, Paper 23 `LP26w` en PR `#416`).
+- **Relación con otros planes:** Complementa el backlog activo [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), los ciclos cerrados [`BACKLOG_V4_1.md`](BACKLOG_V4_1.md) y [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md), y el registro de problemas abiertos en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
 
 > **Principio rector:** Ninguna versión futura se inicia sin cerrar la anterior con paridad bit-a-bit contra Python `stdlib`, pruebas en hardware real/CI y cero regresiones en la telemetría. Cada generación construye sobre los cimientos exactos de la anterior sin reescribir ni desperdiciar trabajo.
 
@@ -13,9 +13,11 @@
 
 ```mermaid
 flowchart LR
-    V3["v3.0.1 (PyPI)\nRust puro + 5 ruedas\nreproducibles + wasm32"] --> V4["v4.0.0 (En curso)\nE0.5 Rust seguro +\nBigInt 100% propio +\nASM quirurgico CPU"]
-    V4 --> V41["v4.1.0\nFormato binario .ceexp\n(entropia + Merkle)\ny frontera Python"]
-    V41 --> V5["v5.0.0\nceexp[gpu] (wgpu)\nBarridos masivos\n10^10 - 10^12"]
+    V3["v3.0.1 (PyPI)\nRust puro + 5 ruedas\nreproducibles + wasm32"] --> V4["v4.0.0 (Publicado)\nBigInt 100% propio +\nASM quirurgico CPU"]
+    V4 --> V41["v4.1.0 (Publicado)\n.ceexp v3 + Merkle +\nceexp-bigint + Ball"]
+    V41 --> V42["v4.2.0 (Cerrado)\nContratos + tau_2 71x +\nBall nativo + Streaming +\nLotes 8 B + censo 10^14"]
+    V42 --> V43["v4.3.0 (Proximo)\nComplexBall + FFT/Fourier\n+ tanh-sinh certificado\n+ Hurwitz CF"]
+    V43 --> V5["v5.0.0\nceexp[gpu] (wgpu)\nBarridos masivos\n10^10 - 10^12"]
     V5 --> V6["v6.0.0\nASM por microarquitectura\n(AVX-512/SDE, Zen, M-series,\nSVE2, RVV) + ABI C"]
     V6 --> V7["v7.0.0\nPSLQ/LLL + Bolas en C\n+ Meissel-Lehmer +\nNTT out-of-core NVMe"]
     V7 --> V8["v8.0.0+\nPuente certificado Lean 4,\nQ_p / Q(alpha), ECM/ECPP,\nintegracion Tanh-Sinh y DSL JIT"]

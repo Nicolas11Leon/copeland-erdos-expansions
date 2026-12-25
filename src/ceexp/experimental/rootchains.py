@@ -85,20 +85,21 @@ def _inv_quad(a: int, b: int, c: int, d: int) -> tuple[int, int, int]:
     return _reduce_quad(na, nb, den)
 
 
-# The Rust kernels of ceexp-core (contract version 13) run _run_quad_map and the carry
+# The Rust kernels of ceexp-core (contract version 14) run _run_quad_map and the carry
 # loops of certified_root_chain when the Rust backend is active; every argument is then an
 # exact int, checked by the public functions. A kernel refuses an ambiguous carry, and the
 # Python loop then raises its own RuntimeError.
 #
 # With gmpy2 installed, the auto backend keeps the gmpy2 path where gmpy2.isqrt and
-# gmpy2.iroot are faster than the kernels (ADR-0005 §4; docs/native/contract.md). The
-# kernels take a root whose order m is a power of two as repeated square roots, and
-# forward while m times the mean working precision of the chain is at most this many
-# bits (the precision is constant in Model A and falls linearly in Model B, so the mean
-# is that of the first and last steps). They take any other order by Newton's
-# iteration, which GMP outruns at every size but the smallest, so those chains always
-# keep gmpy2.
-_NATIVE_GMPY2_MAX_SQRT_BITS = 1 << 13
+# gmpy2.iroot are faster than the kernels (ADR-0005 §4; docs/native/contract.md, measured
+# again in 4.2.0 on the integer engine of 4.1.0, #426). A chain forwards while m times the
+# mean working precision of the chain is at most a threshold, in bits (the precision is
+# constant in Model A and falls linearly in Model B, so the mean is that of the first and
+# last steps). The kernels take a root whose order m is a power of two as repeated square
+# roots, faster than gmpy2 at every size measured, up to 2**16 bits; any other order by
+# Newton's iteration, which GMP outruns above 2**10 bits.
+_NATIVE_GMPY2_MAX_SQRT_BITS = 1 << 16
+_NATIVE_GMPY2_MAX_ROOT_BITS = 1 << 10
 
 
 def _model_b_precisions(n: int, b: int, guard: int) -> list[int]:
@@ -115,13 +116,12 @@ def _native_chain_allowed(model: str, n: int, b: int, guard: int, m: int) -> boo
     """Whether a root chain may run on the kernels (see the thresholds above)."""
     if _backend.gmpy2 is None or _backend.current_backend() != "auto":
         return True
-    if m & (m - 1) != 0:
-        return False
+    limit = _NATIVE_GMPY2_MAX_SQRT_BITS if m & (m - 1) == 0 else _NATIVE_GMPY2_MAX_ROOT_BITS
     if model == "A":
         first = last = max(128, guard)
     else:
         first, last = _model_b_precisions(n, b, guard)[0], guard
-    return m * (first + last) <= 2 * _NATIVE_GMPY2_MAX_SQRT_BITS
+    return m * (first + last) <= 2 * limit
 
 
 def _run_quad_map(
