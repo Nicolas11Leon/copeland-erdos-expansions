@@ -1,0 +1,784 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+  pdftitle={Universal Liouville Transcendence of Localized Semi-Antiprime Power-Tower Sums, Exact q1-Adic Mersenne Peaks, and Carmichael Modular Inverse Laws on Highly Composite Numbers},
+  pdfauthor={Nicol\'as Le\'on Parra}
+}
+
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\begingroup\urlstyle{rm}\nolinkurl{#1}\endgroup}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\HCN}{\mathrm{HCN}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Universal Liouville Transcendence of Localized Semi-Antiprime\\
+Power-Tower Sums, Exact $q_1$-Adic Mersenne Peaks, and\\
+Carmichael Modular Inverse Laws on Highly Composite Numbers}
+\author{Nicol\'as Le\'on Parra\\
+\small ORCID: \href{https://orcid.org/0009-0004-0498-426X}{0009-0004-0498-426X}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish an unconditional suite of Diophantine, continued-fraction, and modular-congruence theorems unifying localized multiplicative record sequences in $\Z[1/b]$ with the modular power-residue operator $N_b(n) := (b^n \bmod n)/n$, verified deterministically with \texttt{ceexp v4.1.0} across both pure-Python and native Rust backends. First, for every integer $b \ge 1$, letting $q_1 < q_2 < \cdots$ denote the primes not dividing $b$ and $Q_b(j) := \prod_{i=1}^j q_i$, we classify the entire infinite sequence of strict localized semiprime-divisor records $\tau_2^{(b)}$ in closed form as the blocks $\{Q_b(t)Q_b(m) : t_{\min}(m) \le t \le t_{\max}(m)\}$ with $t_{\min}(m) \in \{0,1\}$ and $t_{\max}(m) = \max\{t \le m : Q_b(t) < q_{m+1}\} \ge 1$, verified with zero discrepancies up to $10^8$ across ten bases $b \in \{1,2,3,5,6,10,12,15,30,210\}$. Although divisibility chains $r_k^{r_k} \mid r_{k+1}^{r_{k+1}}$ break repeatedly at block boundaries (such as $(180,210)$ for $b=1$, $(20{,}369{,}349,22{,}309{,}287)$ for $b=10$, $(539,1001)$ for $b=30$, and $(1573,2431)$ for $b=210$), we give a self-contained penultimate-record valuation-dominance proof showing that $\mu(S_{\tau_2^{(b)}}) = +\infty$—hence $S_{\tau_2^{(b)}} := \sum_{r \in \tau_2^{(b)}} r^{-r}$ is unconditionally a Liouville number (and therefore transcendental) for \emph{every} $b \ge 1$ without invoking Bertrand's postulate—alongside an exact Block-End Resynchronization Lemma showing that at the end $R_m$ of every block $m \ge 1$, the reduced denominator of $\sum_{r \le R_m} r^{-r}$ resets identically to $R_m^{R_m}$ (which, coupled with Bertrand's postulate, produces a second Liouville subsequence along block boundaries). Second, for the localized highly composite power-tower sum $S_{\HCN^{(b)}}$, we prove unconditionally that $a_0 = 1$, $a_1 = q_1^{q_1}-1$, and $a_2 = 1$ for every $b \ge 1$, and derive the exact necessary-and-sufficient floor criterion $R \le \bigl(AB(B-1)\bigr)^{-1}$ (with strict inequality characterizing $M - 1 < x_3 < M$) separating exact Mersenne partial quotients $a_3 = q_1^{2q_1(q_1-1)}-1$ (including $15$ for all odd $b$, $531{,}440$ for all $b \equiv 2,4 \pmod 6$, and resurgence to $5^{40}-1$ at $b=42$) from tail-shifted peaks (such as $5^{40}-732{,}687{,}595$ at $b=6,12$, a $71$-digit peak at $b=30$, and a $230$-digit peak at $b=210$), alongside certified Shallit palindromic folding on $S_{\tau_2^{(10)}}$, $S_{\HCN^{(10)}}$, and $S_{\HCN^{(6)}}$. Third, we give a six-line proof that Carmichael's function satisfies $\lambda(n) \mid n$ for every classical highly composite number $n \ge 1$ without exception, deducing the exact $\rad(b)$-adic modular inverse law $N_b(n) = \bigl((-m_b(n)^{-1})\bmod s_b(n)\bigr)/s_b(n) + 1/n$ (when $m_b(n)>1$), confirmed across all $241/241$ classical HCNs $\le 10^{26}$ and seven bases ($1{,}680/1{,}680$ nontrivial pairs), while proving its sharp localized breakdown in $\HCN^{(b)}$ where the $\rad(b)$-coprime part of $\lambda(n)$ survives ($206/206$ in $\HCN^{(10)} \le 10^{40}$, $0/205$ with $2^n \equiv 1 \pmod n$). Finally, we prove exact root causes for two modular-residue diagnostics: the Fermat trap $d_{p,p}=0$ ($p > b^2$) in the modular Cantor diagonal $\Delta_b^N$ (whose $3{,}000$-digit prefix has $K=2.6482$ and $\mathrm{GK}_1 = 0.4158$, consistent with the Gauss--Kuzmin reference values), and the CRT threshold law $b^{pq} \equiv b^p \pmod{pq}$ explaining the apparent thermal jump $N_{10}-N_2 = +0.0984$ on $\Z[1/10]$-semiprimes (and excluding this family from semiprime zeros of the M\"obius--Teichm\"uller convolution $g_b$), together with a Benjamini--Hochberg step-up negative-control benchmark ($0/7$ rejections at nominal $q=0.01$, minimum adjusted $q_{\mathrm{BH}}=0.23042$).
+\end{abstract}
+
+\noindent\textbf{Keywords:} power-tower sums; Liouville numbers; transcendence; $\tau_2$-records; highly composite numbers; Carmichael function; Shallit folding; Engel expansion; Chinese remainder theorem; Gauss--Kuzmin statistics.
+
+\noindent\textbf{2020 Mathematics Subject Classification:} 11J82, 11A25, 11A67, 11J70, 11A07, 11Y60.
+
+\section{Introduction and Setup}
+
+Three lines of investigation in the study of arithmetically generated real constants converge in the present paper: the Diophantine rigidity of super-exponential power-tower sums $S_{\mathcal{F}} := \sum_{n \in \mathcal{F}} n^{-n}$ initiated in~\cite{LP26u}, the localized multiplicative record hierarchies in the ring $\Z[1/b]$ introduced in~\cite{LP26p}, and the modular power-residue operator $N_b(n) := (b^n \bmod n)/n$ analyzed in~\cite{LP26h,LP26q}.
+
+In~\cite{LP26u} it was proved that the classical semiprime-divisor record sum $S_{\tau_2}$ is unconditionally a Liouville number, whereas the classical highly composite sum $S_{\HCN}$ (defined in~\cite{LP26u} starting at $n = 2$, whereas here $1 \in \HCN^{(b)}$ adds the integer $1^{-1} = 1$, shifting only $a_0$ by $+1$ and leaving all partial quotients $a_k$ for $k \ge 1$ unchanged) exhibits four Mersenne partial quotients ($2^4-1$, $2^{24}-1$, $2^{720}-1$, $2^{5040}-1$) forced by its valuation-dominating doublings. A natural structural question immediately arises: do these phenomena depend on the presence of the small primes $2, 3, 5$, or do they persist uniformly under localization to the submonoid of integers coprime to an arbitrary base $b \ge 1$? Simultaneously, empirical thermometry of $N_b(n)$ across twelve arithmetic families—classical and $\Z[1/10]$-localized primes, semiprimes, HCNs, $\tau_2$-records, and finite-level multiplicative irreducibles—revealed striking anomalies: thermal neutrality ($N_b \approx 1/2$) on classical HCNs, complete extinction of $2^n \equiv 1 \pmod n$ on $\HCN^{(10)}$, an apparent $+0.0984$ thermal jump $N_{10}-N_2$ on $\Z[1/10]$-semiprimes, and an elevated zero-digit frequency on the diagonal constant $\Delta_{10}^N$.
+
+Here we resolve every one of these questions with elementary, completely unconditional proofs and independently cross-checked exact rational certifications.
+
+\begin{definition}[Localized Primes, Primorials, Records, and Operators]\label{def:setup}
+Let $b \ge 1$ be a fixed integer. Write $\N_b := \{n \in \N : \gcd(n,b) = 1\}$ for the multiplicative monoid of positive integers coprime to $b$ (the preimage of the unit group $(\Z/b\Z)^\times$ under reduction modulo $b$, equivalently positive integers with no prime divisor dividing $b$, matching the $\Z[1/b]$-localizations of~\cite{LP26p}; for $b=1$, $\N_1 = \N$).
+\begin{enumerate}
+  \item Let $q_1 < q_2 < q_3 < \cdots$ be the strictly increasing sequence of primes not dividing $b$ (for $b=1$, $q_i = p_i$, the $i$-th prime). Define the \emph{localized primorials} by $Q_b(0) := 1$ and $Q_b(j) := \prod_{i=1}^j q_i$ for $j \ge 1$. Write $P_k\# := Q_1(k)$ for the classical primorials.
+  \item For $n \in \N$, let $\tau(n) := \sum_{d \mid n} 1$ be the divisor function, let $\Omega(n)$ denote the number of prime factors of $n$ counted with multiplicity, and for $r \ge 1$ define the \emph{$r$-almost-prime divisor count}
+  \[
+    \tau_r(n) := \#\{d \mid n : \Omega(d) = r\}.
+  \]
+  In particular, $\tau_2(n)$ counts divisors of the form $p^2$ or $pp'$ ($p < p'$ primes).
+  \item A positive integer $n \in \N_b$ is a \emph{localized highly composite number} (written $n \in \HCN^{(b)}$) if $\tau(u) < \tau(n)$ for all $u \in \N_b$ with $u < n$. Similarly, $n \in \N_b$ is a \emph{strict $\tau_r^{(b)}$-record} (written $n \in \tau_r^{(b)}$) if $\tau_r(n) \ge 1$ and $\tau_r(u) < \tau_r(n)$ for all $u \in \N_b$ with $u < n$. (Thus $1 \in \HCN^{(b)}$ always, whereas $\tau_r^{(b)}$ begins at $q_1^r$ since $\tau_r(1) = 0$; this omits only the integer term $1^{-1}=1$ in power-tower sums and leaves irrationality measures and continued-fraction tails unchanged.)
+  \item For any infinite subset $\mathcal{F} \subseteq \N$, define the \emph{power-tower sum} $S_{\mathcal{F}} := \sum_{n \in \mathcal{F}} n^{-n}$. Note that $S_{\mathcal{F}}$ converges rapidly because $n^{-n} \le 2^{-n}$ for $n \ge 2$.
+  \item For an integer base $b \ge 2$ and $n \in \N$, define the \emph{normalized modular power-residue operator}
+  \[
+    N_b(n) := \frac{b^n \bmod n}{n} \in [0, 1),
+  \]
+  where $x \bmod n \in \{0, 1, \dots, n-1\}$ is the least nonnegative residue of $x$ modulo $n$.
+  \item For $n \in \N$, write $\rad(n) := \prod_{p \mid n} p$, $\supp(n) := \{p \in \PP : p \mid n\}$, and let $\lambda(n)$ denote Carmichael's universal exponent function~\cite{Ca10}: $\lambda(1)=\lambda(2)=1$, $\lambda(4)=2$, $\lambda(2^e)=2^{e-2}$ for $e \ge 3$, $\lambda(p^e)=(p-1)p^{e-1}$ for odd primes $p$, and $\lambda(\prod_i p_i^{e_i}) = \operatorname{lcm}_i \lambda(p_i^{e_i})$.
+  \item For a base $b \ge 2$ and $n \in \N$, decompose $n = s_b(n) m_b(n)$ uniquely with $\supp(s_b(n)) \subseteq \supp(b)$ and $\gcd(m_b(n), b) = 1$, i.e., $s_b(n) := \prod_{p \mid \gcd(n,b)} p^{v_p(n)}$ and $m_b(n) := n / s_b(n)$.
+\end{enumerate}
+\end{definition}
+
+Table~\ref{tab:roadmap} summarizes the structure of our main results and their exact verification scopes.
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\caption{Overview of main theorems, scope, and deterministic verification in \texttt{verify\_paper25.py}.}
+\label{tab:roadmap}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Result & Object / law & Scope & Exact verification \\
+\midrule
+Thm.~\ref{thm:tau2-class} & Exact $\tau_2^{(b)}$ block classification & All $b \ge 1$ & $10$ bases, $\le 10^8$ \\
+Thm.~\ref{thm:tau2-liouville} & $\mu(S_{\tau_2^{(b)}}) = +\infty$ \& resync. & All $b \ge 1$ & Breaks, $45/45$ mirrors \\
+Prop.~\ref{prop:oppenheim} & Engel seqs.\ of primorial series & Classical & $11$ primes, $8$ primorials \\
+Thm.~\ref{thm:hcn-q1} & $a_0,a_1,a_2$ \& $a_3$ Mersenne test & All $b \ge 1$ & $12$ bases, Shallit folding \\
+Thm.~\ref{thm:carmichael-hcn} & Universal $\lambda(n) \mid n$ on $\HCN$ & All $n \in \HCN$ & $241/241$ ($\le 10^{26}$) \\
+Cor.~\ref{cor:nb-inverse} & $\rad(b)$-adic closed form for $N_b(n)$ & All $n \ge 2, b \ge 2$ & $1{,}680/1{,}680$ pairs \\
+Thm.~\ref{thm:hcn-loc-break} & Breakdown \& $\rad(b)$-coprime law & All $b \ge 2$ & $206$ $\HCN^{(10)}$, $68$ $\HCN^{(3)}$ \\
+Prop.~\ref{prop:fermat-diag} & Fermat $d_{p,p}=0$ trap in $\Delta_b^N$ & $p > b^2$ & $406/406$ ($3{,}000$d CF) \\
+Prop.~\ref{prop:crt-semi}, Cor.~\ref{cor:p19-exclusion} & CRT $b^{pq} \equiv b^p$ \& $g_b \ne 0$ & $(p-1)\mid(q-1)$ & $1{,}991$ $\Z[1/10]$-semiprimes \\
+Sec.~\ref{sec:bhfdr} & BH negative-control suite & $M=7$, $q=0.01$ & $0/7$ rej.\ ($q_{\mathrm{BH}} \ge 0.23042$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Universal Classification and Liouville Transcendence of \texorpdfstring{$S_{\tau_2^{(b)}}$}{S\_tau2\^(b)}}
+
+We begin by generalizing~\cite[Theorem~2.2]{LP26p} and~\cite[Theorem~2.3]{LP26u} from $b=1$ to every localization $\N_b$ ($b \ge 1$). Unlike the classical case—where $2 \cdot 3 = 6 > 5 = p_3$ forces $t_{\min}(m) = 0$ for every $m \ge 3$—arbitrary localizations introduce early double-primorial transitions (such as $36 = 2^2 \cdot 3^2$ skipping $42 = 2 \cdot 3 \cdot 7$ when $b = 5$) and factor-$2$ step ratios at block ends (such as $154 \to 308$ when $b = 15$). Both edge cases are handled cleanly below.
+
+\subsection{Exact Classification of \texorpdfstring{$\tau_2^{(b)}$}{tau\_2\^(b)}-Records}
+
+\begin{theorem}[Exact Classification of $\tau_2^{(b)}$-Records for Every $b \ge 1$]\label{thm:tau2-class}
+Fix any integer $b \ge 1$, and let $q_1 < q_2 < \cdots$ and $Q_b(j) = \prod_{i=1}^j q_i$ be as in Definition~\ref{def:setup}.
+\begin{enumerate}
+  \item[\textnormal{(a)}] Every $n \in \tau_2^{(b)}$ is cubefree ($v_p(n) \le 2$ for all primes $p$), has prime factorization $n = \prod_{i=1}^m q_i^{e_i}$ with non-increasing exponents $2 \ge e_1 \ge \cdots \ge e_m \ge 1$, satisfies
+  \[
+    \tau_2(n) = \binom{m}{2} + t, \qquad t := \#\{1 \le i \le m : e_i = 2\} \in \{0, 1, \dots, m\},
+  \]
+  and equals the unique minimizer for fixed $(m, t)$:
+  \[
+    N_b(m, t) := Q_b(t) Q_b(m) = \Bigl(\prod_{i=1}^t q_i^2\Bigr)\Bigl(\prod_{i=t+1}^m q_i\Bigr).
+  \]
+  \item[\textnormal{(b)}] For $m = 1$, the unique element of $\tau_2^{(b)}$ with $\omega(n) = 1$ is $N_b(1, 1) = q_1^2$ (with $\tau_2 = 1$). For every $m \ge 2$, define
+  \begin{equation*}
+    t_{\min}(m) := \begin{cases}
+      1, & \text{if } Q_b(m-1) < q_m, \\
+      0, & \text{if } Q_b(m-1) > q_m,
+    \end{cases}
+    \quad
+    t_{\max}(m) := \max\{t \in \{1,\dots,m\} : Q_b(t) < q_{m+1}\}.
+  \end{equation*}
+  Then $t_{\max}(m)$ is well defined with $1 \le t_{\max}(m) \le m$ (so $t_{\min}(m) \le t_{\max}(m)$), equality $Q_b(m-1) = q_m$ never occurs, and the elements of $\tau_2^{(b)}$ are \emph{precisely} the numbers
+  \[
+    \tau_2^{(b)} = \bigl\{N_b(1,1)\bigr\} \;\sqcup\; \bigsqcup_{m=2}^{\infty} \bigl\{N_b(m, t) : t_{\min}(m) \le t \le t_{\max}(m)\bigr\},
+  \]
+  listed in strictly increasing order of both value and $\tau_2$ as $(m, t)$ advances lexicographically.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(a) Write $n = \prod_{j=1}^m r_j^{e_j} \in \N_b$ with distinct primes $r_j \nmid b$ and $e_j \ge 1$. A divisor $d \mid n$ satisfies $\Omega(d) = 2$ if and only if either $d = r_i r_j$ with $1 \le i < j \le m$ (giving $\binom{m}{2}$ divisors) or $d = r_i^2$ with $e_i \ge 2$ (giving $t := \#\{i : e_i \ge 2\}$ divisors). Hence $\tau_2(n) = \binom{m}{2} + t$. If some $e_i \ge 3$, replacing $e_i$ by $2$ yields a strictly smaller element of $\N_b$ with the same $\tau_2$; thus every $n \in \tau_2^{(b)}$ is cubefree. Among all cubefree $u \in \N_b$ with given $(m, t)$, ordering $r_1, \dots, r_m$ so that $e_1 = \cdots = e_t = 2$ and $e_{t+1} = \cdots = e_m = 1$ gives $u = (\prod_{i=1}^t r_i)(\prod_{i=1}^m r_i) \ge Q_b(t) Q_b(m) = N_b(m, t)$, since $r_1 < \cdots < r_t$ implies $r_i \ge q_i$ and the $m$ distinct primes satisfy $\prod_{i=1}^m r_i \ge Q_b(m)$, with equality if and only if $u = N_b(m, t)$. Because $N_b(m, t) \in \N_b$ has the same $\tau_2$, every $n \in \tau_2^{(b)}$ equals $N_b(m, t)$ for some $m \ge 1$ and $0 \le t \le m$.
+
+(b) For every $m \ge 1$, we have $Q_b(1) = q_1 < q_2 \le q_{m+1}$, so the set $\{t \in \{1,\dots,m\} : Q_b(t) < q_{m+1}\}$ always contains $1$, ensuring $1 \le t_{\max}(m) \le m$ and $t_{\min}(m) \le 1 \le t_{\max}(m)$. Moreover, $q_m$ is a prime not dividing $Q_b(m-1)$ (since $q_1 < \cdots < q_{m-1} < q_m$), so $Q_b(m-1) \ne q_m$.
+
+Observe that as $(m, t)$ ranges over $\{(m, t) : m \ge 1,\, 1 \le t \le m\}$, the score $f(m, t) := \binom{m}{2} + t$ takes every positive integer value $k \ge 1$ \emph{exactly once}. For any $k \ge 1$, write $k = \binom{m}{2} + t$ with $m \ge 1$ and $1 \le t \le m$, and let $\alpha_k := \min\{u \in \N_b : \tau_2(u) = k\}$. The only pairs $(m', t')$ with $m' \ge 1$, $0 \le t' \le m'$, and $f(m', t') = k$ are $(m, t)$ itself and—solely when $t = m$, so that $k = \binom{m+1}{2}$ is triangular—the pair $(m+1, 0)$ (since $f(m', m') = \binom{m'+1}{2} = f(m'+1, 0)$). Hence by part (a):
+\begin{itemize}
+  \item if $1 \le t \le m - 1$, then $\alpha_k = N_b(m, t)$;
+  \item if $t = m$, then $\alpha_k = \min\bigl(N_b(m, m),\, N_b(m+1, 0)\bigr) = Q_b(m)\min\bigl(Q_b(m),\, q_{m+1}\bigr)$.
+\end{itemize}
+For $m = 1$, $Q_b(1) = q_1 < q_2$ gives $\alpha_1 = N_b(1, 1) = q_1^2$; since $N_b(1, 1) < N_b(2, 0) = q_1 q_2 \le N_b(m', t')$ for all $m' \ge 2$, $q_1^2$ is indeed the first element of $\tau_2^{(b)}$.
+
+Notice that $u \in \tau_2^{(b)}$ holds if and only if $u = \alpha_k$ for some $k \ge 1$ satisfying $\alpha_k < \alpha_\ell$ for every $\ell > k$ (because if $\alpha_\ell \le \alpha_k$ for some $\ell > k$, then $\alpha_\ell < \alpha_k$ as $\tau_2(\alpha_\ell) \ne \tau_2(\alpha_k)$, disqualifying $\alpha_k$; conversely, if $\alpha_k < \alpha_\ell$ for all $\ell > k$, then every $w \in \N_b$ with $\tau_2(w) \ge k$ and $w \ne \alpha_k$ satisfies $w > \alpha_k$). We apply this criterion to each candidate $N_b(m, t)$:
+\begin{enumerate}
+  \item \emph{Case $m \ge 2$, $1 \le t \le m - 1$.} Here $\alpha_k = N_b(m, t) = Q_b(t) Q_b(m)$. For any $t' \in \{t+1, \dots, m\}$, $N_b(m, t) < N_b(m, t')$, and for any $m' \ge m + 1$ and $t' \ge 0$, $N_b(m', t') \ge Q_b(m+1) = q_{m+1} Q_b(m)$. Thus $N_b(m, t) < \alpha_\ell$ for all $\ell > k$ if and only if $N_b(m, t) < N_b(m+1, 0)$, which is equivalent to $Q_b(t) < q_{m+1}$, i.e., $t \le t_{\max}(m)$. (If $t > t_{\max}(m)$, then $N_b(m+1, 0) < N_b(m, t)$ attains $\binom{m+1}{2} > k$ strictly earlier, so $N_b(m, t) \notin \tau_2^{(b)}$.)
+  \item \emph{Case $m \ge 2$, $t = m$.} Here $k = \binom{m+1}{2}$. If $Q_b(m) < q_{m+1}$ (so $t_{\max}(m) = m$), then $N_b(m, m) = \alpha_k < N_b(m+1, 0) < N_b(m+1, 1) \le N_b(m', t')$ for every $(m', t')$ with $f(m', t') > k$, so $N_b(m, m) \in \tau_2^{(b)}$. If $Q_b(m) > q_{m+1}$ (so $t_{\max}(m) \le m - 1$), then $N_b(m, m) > N_b(m+1, 0) = \alpha_k$, so $N_b(m, m) \notin \tau_2^{(b)}$.
+  \item \emph{Case $m \ge 2$, $t = 0$.} Here $k = \binom{m}{2}$. Since $Q_b(0) = 1 < q_{m+1}$, we always have $N_b(m, 0) = Q_b(m) < Q_b(m+1) \le N_b(m', t')$ for all $m' \ge m + 1$ and $N_b(m, 0) < N_b(m, t')$ for all $t' \ge 1$. Hence $N_b(m, 0) \in \tau_2^{(b)}$ if and only if $N_b(m, 0) = \alpha_k$, i.e., $Q_b(m-1) > q_m$, which is precisely the condition $t_{\min}(m) = 0$.
+\end{enumerate}
+Finally, for every valid element $N_b(m, t)$ with $t = t_{\max}(m)$, we have $N_b(m, t_{\max}(m)) < Q_b(m+1) = N_b(m+1, 0) < N_b(m+1, 1)$, so lexicographic order on $(m, t)$ strictly increases both value and $\tau_2$. This completes the classification.
+\end{proof}
+
+\begin{remark}[Two Non-Classical Edge Cases]
+Theorem~\ref{thm:tau2-class} captures localization phenomena absent at $b=1$.
+First, at $b = 5$, we have $(q_1, q_2, q_3) = (2, 3, 7)$, so $Q_5(2) = 6 < 7 = q_3$: hence $t_{\max}(2) = 2$ and $t_{\min}(3) = 1$. The double primorial $N_5(2, 2) = 36 = 2^2 \cdot 3^2$ achieves $\tau_2(36) = 3$ ahead of $N_5(3, 0) = 42 = 2 \cdot 3 \cdot 7$, so $42 \notin \tau_2^{(5)}$ and block $m = 3$ opens at $N_5(3, 1) = 84$ ($\tau_2 = 4$).
+Second, at $b = 15$, $(q_1, q_2, q_3, q_4) = (2, 7, 11, 13)$, so at $m = 3$ we have $Q_{15}(2) = 14 > 13 = q_4 > 11 = q_3$: hence $t_{\min}(3) = 0$ and $t_{\max}(3) = 1$, producing consecutive records $N_{15}(3, 0) = 154$ and $R_3 = N_{15}(3, 1) = 308 = 2 \cdot 154$ with exact step ratio $2$.
+\end{remark}
+
+\subsection{Universal Liouville Transcendence and Block-End Resynchronization}
+
+\begin{theorem}[Universal Liouville Transcendence and Block-End Resynchronization of $S_{\tau_2^{(b)}}$]\label{thm:tau2-liouville}
+Let $b \ge 1$ be any integer, write $\tau_2^{(b)} = (r_1 < r_2 < \cdots)$, and set $S_{\tau_2^{(b)}} := \sum_{k=1}^\infty r_k^{-r_k}$. For each $m \ge 1$, let $R_m := N_b(m, t_{\max}(m))$ be the final record of block $m$ (with $t_{\max}(1) := 1$).
+\begin{enumerate}
+  \item[\textnormal{(a)}] \textbf{Divisibility-Chain Breaks.} Successive denominators frequently fail $r_k^{r_k} \mid r_{k+1}^{r_{k+1}}$ at block transitions (whenever $R_m \cdot v_p(R_m) > R_m^+ \cdot v_p(R_m^+)$ for some prime $p \mid R_m$). Explicit first breaks verified in Table~\ref{tab:tau2-summary} include:
+  \begin{itemize}
+    \item $b = 1$: $(180, 210)$, with $v_p(180^{180}) = 360 > 210 = v_p(210^{210})$ for $p \in \{2, 3\}$;
+    \item $b = 10$: $(20{,}369{,}349, 22{,}309{,}287)$, with $v_p = 40{,}738{,}698 > 22{,}309{,}287$ for $p \in \{3, 7\}$;
+    \item $b = 30$: $(539, 1001)$, with $v_7(539^{539}) = 1078 > 1001 = v_7(1001^{1001})$;
+    \item $b = 210$: $(1573, 2431)$, with $v_{11}(1573^{1573}) = 3146 > 2431 = v_{11}(2431^{2431})$.
+  \end{itemize}
+  \item[\textnormal{(b)}] \textbf{Exact Block-End Resynchronization Lemma.} For every $m \ge 1$, every earlier record $r \in \tau_2^{(b)}$ with $r < R_m$, and every prime $p \mid r$, one has $p \mid R_m$ and the strict inequality
+  \[
+    v_p(r^r) < v_p(R_m^{R_m}).
+  \]
+  Consequently, $\operatorname{lcm}\{r^r : r \in \tau_2^{(b)},\, r \le R_m\} = R_m^{R_m}$, and the partial sum $\sum_{r \le R_m} r^{-r} = P_m / D_m$ in lowest terms satisfies
+  \[
+    D_m = R_m^{R_m}, \qquad P_m \equiv 1 \pmod{\rad(R_m)}, \qquad \gcd(P_m, D_m) = 1,
+  \]
+  governing exact denominator resets across divisibility-chain breaks (and restoring the single-power denominator structure underlying Shallit palindromic folding~\cite{Sh79} on subsequent chains where $R_m^{R_m} \mid (R_m^+)^{R_m^+}$).
+  \item[\textnormal{(c)}] \textbf{Universal Unconditional Liouville Transcendence.} For every integer $b \ge 1$, the constant $S_{\tau_2^{(b)}}$ is unconditionally a Liouville number ($\mu(S_{\tau_2^{(b)}}) = +\infty$) and therefore transcendental.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part (a) follows by direct prime-valuation inspection of the pairs listed (and verified in \path{verify_paper25.py}).
+
+(b) Fix $m \ge 1$ and $r \in \tau_2^{(b)}$ with $r < R_m$. By Theorem~\ref{thm:tau2-class}(a), $r = N_b(m', t)$ for some $m' \le m$ and $0 \le t \le m'$. Thus $\supp(r) = \{q_1, \dots, q_{m'}\} \subseteq \{q_1, \dots, q_m\} = \supp(R_m)$, so every prime $p \mid r$ divides $R_m$, and cubefreeness gives $v_p(r^r) = r v_p(r) \le 2 r$.
+\begin{itemize}
+  \item If $m' \le m - 1$ (so $m \ge 2$), then $r \le R_{m-1} = Q_b(t_{\max}(m-1)) Q_b(m-1)$. Since $q_m < q_{m+1}$ and $t_{\max}(m-1) \le m - 1 < m$, we have $Q_b(t_{\max}(m-1)) < q_m < q_{m+1}$, whence $t_{\max}(m-1) \le t_{\max}(m)$. Therefore
+  \[
+    \frac{R_m}{r} \ge \frac{Q_b(t_{\max}(m)) Q_b(m)}{Q_b(t_{\max}(m-1)) Q_b(m-1)} \ge q_m \ge q_2 \ge 3.
+  \]
+  Hence $v_p(r^r) \le 2 r < 3 r \le R_m \le R_m v_p(R_m) = v_p(R_m^{R_m})$ for every $p \mid r$.
+  \item If $m' = m$, then $t < t_{\max}(m)$ and $R_m / r = Q_b(t_{\max}(m)) / Q_b(t) \ge q_{t_{\max}(m)} \ge q_1 \ge 2$. If $R_m / r \ge 3$, then again $v_p(r^r) \le 2 r < 3 r \le R_m \le v_p(R_m^{R_m})$. Equality $R_m / r = 2$ forces $t = t_{\max}(m) - 1$ and $q_{t_{\max}(m)} = 2$, hence $t_{\max}(m) = 1$, $q_1 = 2$, $t = 0$, $r = Q_b(m)$ (squarefree), and $R_m = 2 r$. In this case $v_p(r) = 1$ for every $p \mid r$, so $v_p(r^r) = r < 2 r = R_m \le v_p(R_m^{R_m})$ strictly (for $p = 2$, $r < 4r$).
+\end{itemize}
+Thus $D_m := \operatorname{lcm}\{r^r : r \le R_m\} = R_m^{R_m}$, and writing $P_m = \sum_{r \le R_m} D_m / r^r$, every term with $r < R_m$ is divisible by $\rad(R_m)$ while $r = R_m$ contributes $1$, giving $P_m \equiv 1 \pmod{\rad(R_m)}$ and $\gcd(P_m, D_m) = 1$.
+
+(c) We give a direct, self-contained proof via penultimate block records (requiring neither part~(b) nor Bertrand's postulate, and reusing the valuation-dominance mechanism of~\cite{LP26u}). Since there are infinitely many primes not dividing $b$, we have $q_{m+1} \to \infty$ as $m \to \infty$; hence every fixed $j \ge 1$ eventually satisfies $m \ge j$ and $Q_b(j) < q_{m+1}$, so $t := t_{\max}(m) \to \infty$ (non-decreasingly, since $q_{m+1} < q_{m+2}$).
+
+Whenever $t = t_{\max}(m) \ge 3$ (which forces $m \ge t \ge 3$ and $t_{\min}(m) \le 1 < t - 1$), consider the \emph{penultimate} record $n := N_b(m, t - 1) = Q_b(m) Q_b(t - 1) \in \tau_2^{(b)}$, whose immediate successor in $\tau_2^{(b)}$ by Theorem~\ref{thm:tau2-class}(b) is $n' := N_b(m, t) = q_t n$. Every earlier record $h \in \tau_2^{(b)}$ with $h < n$ has the form $N_b(m', t')$ with $m' \le m$, so $h$ is cubefree ($v_p(h) \le 2$) and satisfies $\supp(h) \subseteq \supp(n)$. Moreover, $h \le n / 3$:
+\begin{itemize}
+  \item if $m' = m$, then $t' \le t - 2$, so $h \le N_b(m, t - 2) = n / q_{t-1} \le n / 3$ (as $t - 1 \ge 2$ implies $q_{t-1} \ge q_2 \ge 3$);
+  \item if $m' \le m - 1$, then $h \le R_{m-1} = Q_b(t_{\max}(m-1)) Q_b(m-1) < q_m Q_b(m-1) = Q_b(m) = n / Q_b(t - 1) \le n / (q_1 q_2) \le n / 6 < n / 3$ (since $Q_b(t_{\max}(m-1)) < q_m$, and $t - 1 \ge 2$ gives $Q_b(t - 1) \ge q_1 q_2 \ge 6$).
+\end{itemize}
+Hence, for every prime $p \mid h$, we have $p \mid n$ and
+\[
+  v_p(h^h) = h v_p(h) \le 2h < 3h \le n \le n v_p(n) = v_p(n^n).
+\]
+Consequently, $\operatorname{lcm}\{h^h : h \in \tau_2^{(b)},\, h \le n\} = n^n =: D$, and writing $\sum_{h \le n} h^{-h} = P / D$ with $P = \sum_{h \le n} D / h^h$, every term with $h < n$ is divisible by $\rad(n)$ while $h = n$ contributes $1$, giving $P \equiv 1 \pmod{\rad(n)}$ and $\gcd(P, D) = 1$.
+
+Note that $n \ge Q_b(3) Q_b(2) \ge 30 \cdot 6 = 180$ (so $D = n^n \ge 180^{180} > 2$), $q_t \ge q_3 \ge 5 > 1$, and $n' = q_t n > n \ge 180$. Because subsequent records are strictly increasing integers $\ge n' + j$ ($j \ge 0$), the strictly positive tail satisfies
+\begin{align*}
+  0 < S_{\tau_2^{(b)}} - \frac{P}{D}
+  &\le \sum_{j=0}^\infty (n' + j)^{-(n' + j)}
+  < (n')^{-n'} \sum_{j=0}^\infty (n')^{-j} \\
+  &= \frac{n'}{n' - 1} (n')^{-n'}
+  < 2 (n')^{-n'}
+  = 2 (q_t n)^{-q_t n}
+  < 2 D^{-q_t}.
+\end{align*}
+In particular, strict positivity rules out $S_{\tau_2^{(b)}} = P / D$. For any fixed rational $a / d \in \Q$ ($a \in \Z$, $d \in \N$), if $S_{\tau_2^{(b)}} = a / d$ then $a / d \ne P / D$ and hence $|a / d - P / D| \ge 1 / (dD)$; yet choosing $m$ large enough that $t \ge 3$ and $D^{q_t - 1} > 2d$ gives
+\[
+  \frac{1}{dD} \le \left|\frac{a}{d} - \frac{P}{D}\right| = S_{\tau_2^{(b)}} - \frac{P}{D} < 2 D^{-q_t} < \frac{1}{dD},
+\]
+a contradiction. Thus $S_{\tau_2^{(b)}} \notin \Q$. Moreover, for any real $\omega > 0$, choosing $m$ large enough that $t \ge 3$ and $q_t > \omega + 1$ yields $2 D^{-q_t} < D^{-\omega}$ (as $D^{q_t - \omega} > D > 2$). Since $n = Q_b(m) Q_b(t_{\max}(m) - 1)$ strictly increases with $m$, this furnishes infinitely many distinct reduced rationals $P / D$ satisfying $0 < |S_{\tau_2^{(b)}} - P / D| < D^{-\omega}$, proving $\mu(S_{\tau_2^{(b)}}) = +\infty$. Every Liouville number is transcendental by Liouville's theorem~\cite[Theorem~191]{HW08}.
+\end{proof}
+
+\begin{remark}[Alternative Proof via Block-End Resynchronization and Bertrand's Postulate]\label{rem:bertrand-liouville}
+Coupling the Block-End Resynchronization Lemma (Theorem~\ref{thm:tau2-liouville}(b)) with Bertrand's postulate~\cite[Theorem~418]{HW08} shows that the \emph{block-end} denominators $D_m = R_m^{R_m}$ themselves furnish a second Liouville subsequence. Let $t \ge 1$ be large enough that $X := Q_b(t + 1) \ge 2 \max(b, 2)$, and put $k := \lfloor X / 2 \rfloor \ge \max(b, 2) \ge 2$. By Bertrand's postulate, there exists a prime $p$ with $k < p < 2k \le X$; whether $X$ is even or odd, $p > X / 2 \ge b$, so $\gcd(p, b) = 1$. Let $q_{m+1}$ (with $m = m(t)$) be the largest prime strictly below $X$. Then $q_{m+1} \ge p > X / 2 \ge b$, so $q_{m+1}$ appears in $(q_j)_{j \ge 1}$. Since $t \ge 1$ gives $q_{t+1} \ge q_2 \ge 3$ and $Q_b(t) \ge q_1 \ge 2$, we obtain $q_{t+1} \le X / 2 < q_{m+1}$ (so $t \le m - 1$) and $Q_b(t) = X / q_{t+1} \le X / 3 < X / 2 < q_{m+1} < X = Q_b(t + 1)$ (so $t_{\max}(m) = t$). Moreover, $Q_b(m) \ge Q_b(t + 1) = X > q_{m+1}$ forces $t_{\min}(m + 1) = 0$. By Theorem~\ref{thm:tau2-class}(b), the immediate successor of $R_m = Q_b(t) Q_b(m)$ is $R_m^+ := N_b(m + 1, 0) = q_{m+1} Q_b(m)$, with ratio
+\[
+  \frac{R_m^+}{R_m} = \frac{q_{m+1}}{Q_b(t)} > \frac{\tfrac{1}{2} Q_b(t + 1)}{Q_b(t)} = \frac{1}{2} q_{t+1} =: \lambda_t \ge \frac{3}{2}.
+\]
+Since $m \ge 2$ implies $R_m \ge 12$, Theorem~\ref{thm:tau2-liouville}(b) gives $D_m = R_m^{R_m} \ge 12^{12}$ and $(R_m^+)^{R_m^+} > \lambda_t^{\lambda_t R_m} D_m^{\lambda_t} \ge (3/2)^{18} D_m^{\lambda_t} > 2 D_m^{\lambda_t}$, whence
+\[
+  0 < S_{\tau_2^{(b)}} - \frac{P_m}{D_m} < 2 (R_m^+)^{-R_m^+} < D_m^{-\frac{1}{2} q_{t+1}}.
+\]
+Letting $t \to \infty$ sends $\frac{1}{2} q_{t+1} \to +\infty$ and $D_m \to +\infty$, independently confirming $\mu(S_{\tau_2^{(b)}}) = +\infty$. Note that neither proof extends automatically to $\tau_3^{(b)}$ without an analogous control of valuations, prime supports, and record gaps.
+\end{remark}
+
+Table~\ref{tab:tau2-summary} records the exact verification of Theorems~\ref{thm:tau2-class} and~\ref{thm:tau2-liouville}(b) up to $10^8$ across ten bases, and also notes the biquadratic-free structure verified for $\tau_3^{(b)}$ up to $10^7$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Exact verification of Theorem~\ref{thm:tau2-class} and block-end resynchronization (Theorem~\ref{thm:tau2-liouville}(b)) on $\tau_2^{(b)} \cap [1, 10^8]$ across ten bases, with zero discrepancies.}
+\label{tab:tau2-summary}
+\begin{tabular}{@{}rrrrrrl@{}}
+\toprule
+$b$ & $q_1$ & $q_2$ & $\#\tau_2^{(b)} \le 10^8$ & Last record $\le 10^8$ & Complete resyncs & First break $\le 10^8$ \\
+\midrule
+$1$   & $2$  & $3$  & $20$ & $58{,}198{,}140$ & $7$ & $(180, 210)$ \\
+$2$   & $3$  & $5$  & $15$ & $72{,}747{,}675$ & $6$ & $(225{,}225, 255{,}255)$ \\
+$3$   & $2$  & $5$  & $18$ & $74{,}364{,}290$ & $7$ & $(700, 770)$ \\
+$5$   & $2$  & $3$  & $19$ & $89{,}237{,}148$ & $7$ & $(252, 462)$ \\
+$6$   & $5$  & $7$  & $11$ & $37{,}182{,}145$ & $6$ & none $\le 10^8$ \\
+$10$  & $3$  & $7$  & $13$ & $66{,}927{,}861$ & $6$ & $(20{,}369{,}349, 22{,}309{,}287)$ \\
+$12$  & $5$  & $7$  & $11$ & $37{,}182{,}145$ & $6$ & none $\le 10^8$ \\
+$15$  & $2$  & $7$  & $15$ & $29{,}745{,}716$ & $6$ & $(28{,}028, 34{,}034)$ \\
+$30$  & $7$  & $11$ & $10$ & $52{,}055{,}003$ & $5$ & $(539, 1001)$ \\
+$210$ & $11$ & $13$ & $9$  & $30{,}808{,}063$ & $5$ & $(1573, 2431)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Empirical Check on $\tau_3^{(b)}$-Records]
+For $r = 3$, the analogous monotonicity argument guarantees that every element of $\tau_3^{(b)}$ is biquadratic-free ($v_p(n) \le 3$) with non-increasing exponents supported on an initial prefix of $(q_i)$. We verified this structure in \path{verify_paper25.py} for all records $\le 10^7$ at $b = 1$ ($25$ records, beginning $8, 24, 60, 120, 180$), $b = 10$ ($13$ records, beginning $27, 189, 693, 2079, 4851$), and $b = 30$ ($9$ records, beginning $343, 3773, 7007, 17017, 77077$), matching brute-force divisor enumeration on $\tau_3^{(10)} \cap [1, 2000] = \{27, 189, 693\}$.
+\end{remark}
+
+\subsection{Certified Shallit Folding, Engel Chains, and Primorial Identities}
+
+On initial segments where $r_k^{r_k} \mid r_{k+1}^{r_{k+1}}$ holds, $S_{\tau_2^{(b)}}$ produces exact closed-form Engel prefixes and textbook Shallit palindromic folding~\cite{Sh79} with the seam pattern $(a_{c-1}, a_{c+1}, a_{c+2}) = (u+1, 1, u)$ and exact mirrors $a_{c-k} = a_{c+1+k}$ for $k \ge 2$. Table~\ref{tab:stau2-cf} collects the pure-\texttt{Fraction} and \texttt{ceexp}-certified expansions for $b \in \{6, 10, 30\}$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Exact certified continued-fraction peaks, Shallit mirrors, and Engel prefixes for $S_{\tau_2^{(b)}}$ ($b \in \{6, 10, 30\}$).}
+\label{tab:stau2-cf}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Series & Index & Exact closed form & Digits / structure \\
+\midrule
+$S_{\tau_2^{(10)}}$ & $a_1 = a_{94}$ & $9^9 - 1 = 387{,}420{,}488$ & $9$d \\
+                    & $a_3 = a_{92}$ & $7^{63} \cdot 9^{45} - 1$ & $97$d \\
+                    & $a_4 = a_{91}$ & $9^9 = 387{,}420{,}489$ & $9$d ($= a_1 + 1$) \\
+                    & $a_5 = a_{90}$ & $\lfloor 7^{105} \cdot 11^{231} / 3^{21} \rfloor$ & $320$d \\
+                    & $a_{26} = a_{69}$ & certified mirror pair & $94$d \\
+                    & $a_{47}$ & $3^{693} \cdot 231^{231} - 1$ & $877$d; seam $(3,1,2)$, $45/45$ mirrors \\
+                    & $e_1, \dots, e_4$ & $9^9,\; 63^{63}/9^9,\; 231^{231}/63^{63},\; 693^{693}/231^{231}$ & exact $4$-term Engel chain \\
+\midrule
+$S_{\tau_2^{(6)}}$  & $a_1$ & $25^{25} - 1$ & $35$d ($a_2 = 1$, $a_4 = 25^{25}$) \\
+                    & $a_3$ & $7^{175} \cdot 25^{125} - 1$ & $323$d \\
+\midrule
+$S_{\tau_2^{(30)}}$ & $a_1$ & $49^{49} - 1$ & $83$d ($a_2 = 1$, $a_4 = 49^{49}$) \\
+                    & $a_3$ & $11^{539} \cdot 49^{441} - 1$ & $1{,}307$d (before $(539,1001)$ break) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Note that in $S_{\tau_2^{(10)}}$, the exact interval $[P_4/D_4,\, P_4/D_4 + 2/3003^{3003}]$ certifies $95$ partial quotients ($a_0, \dots, a_{94}$) with \emph{all} $45/45$ mirror identities $a_i = a_{95-i}$ ($1 \le i \le 45$) around the seam $(a_{46}, a_{48}, a_{49}) = (3, 1, 2)$ and $877$-digit center $a_{47}$. Notice also why $a_5$ lacks the $-1$ offset present in $a_3$ and $a_{47}$: the ratio $231^{231} / 63^{126} = 7^{105}\cdot 11^{231}/3^{21}$ is non-integral, and its fractional part exceeds $q_4/Q_4$, so $\lfloor M - q_4/Q_4 \rfloor = \lfloor M \rfloor$. In $S_{\tau_2^{(30)}}$, the $1{,}307$-digit peak $a_3 = 11^{539}\cdot 49^{441} - 1$ sits immediately prior to the first divisibility-chain break $(539, 1001)$ and therefore survives completely intact.
+
+We close this section with two exact classical Engel-series counterparts of~\cite[Theorem~2.1]{LP26u}, obtained directly from uniqueness of Engel expansions~\cite{Ga76}.
+
+\begin{proposition}[Exact Engel Expansions of Euler-Primorial and Superprimorial Series]\label{prop:oppenheim}
+Let $P_k\# = \prod_{i=1}^k p_i$ be the $k$-th classical primorial.
+\begin{enumerate}
+  \item[\textnormal{(a)}] The Euler--primorial series $S_{\mathrm{Ep}} := \sum_{k=1}^\infty (P_k\#)^{-1}$ has exact Engel expansion $(p_k)_{k \ge 1} = (2, 3, 5, 7, 11, \dots)$.
+  \item[\textnormal{(b)}] The superprimorial series
+  \[
+    S_{\mathrm{sp}} := \sum_{k=1}^\infty \Bigl(\prod_{j=1}^k P_j\#\Bigr)^{-1}
+  \]
+  has exact Engel expansion $(P_k\#)_{k \ge 1} = (2, 6, 30, 210, 2310, \dots)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Recall that if a positive sequence $(e_k)_{k \ge 1}$ of integers satisfies $e_1 \ge 2$ and $e_{k+1} \ge e_k$ for all $k \ge 1$, then $\sum_{k=1}^\infty (e_1 \cdots e_k)^{-1}$ is the unique non-terminating Engel expansion of its sum~\cite{Ga76}. For (a), taking $e_k = p_k$ gives $e_1 \cdots e_k = P_k\#$ and $2 = p_1 < p_2 < \cdots$. For (b), taking $e_k = P_k\#$ gives $e_1 \cdots e_k = \prod_{j=1}^k P_j\#$ and $2 = P_1\# < P_2\# < \cdots$. Both identities are independently certified via \texttt{ceexp.oppenheim} on rigorous tail enclosures (recovering the first $11$ primes $2, \dots, 31$ from $M=12$ terms of $S_{\mathrm{Ep}}$ and the first $8$ primorials $2, \dots, 9{,}699{,}690$ from $M=8$ terms of $S_{\mathrm{sp}}$).
+\end{proof}
+
+\section{Exact \texorpdfstring{$q_1$}{q\_1}-Adic Mersenne Peaks and Shallit Folding on \texorpdfstring{$S_{\HCN^{(b)}}$}{S\_HCN\^(b)}}
+
+We turn to the localized highly composite power-tower sum $S_{\HCN^{(b)}} := \sum_{h \in \HCN^{(b)}} h^{-h}$. At $b = 1$, Theorem~2.4 of~\cite{LP26u} established that $S_{\HCN}$ carries four exact Mersenne partial quotients $2^4 - 1$, $2^{24} - 1$, $2^{720} - 1$, and $2^{5040} - 1$ forced by its valuation-dominating doublings (with only $a_0$ shifted by $+1$ here due to the inclusion of $1^{-1} = 1$). The first of these generalizes to an exact $q_1$-adic threshold law for \emph{every} $b \ge 1$.
+
+\subsection{Exact First Partial Quotients and the Third Mersenne-Peak Criterion}
+
+\begin{theorem}[Exact Initial Partial Quotients and Conditional Third Mersenne Peak of $S_{\HCN^{(b)}}$]\label{thm:hcn-q1}
+Fix any integer $b \ge 1$, and let $q_1 < q_2$ be the two smallest primes not dividing $b$.
+\begin{enumerate}
+  \item[\textnormal{(a)}] The first four elements of $\HCN^{(b)}$ are identically
+  \[
+    h_0 = 1, \qquad h_1 = q_1, \qquad h_2 = q_1^2, \qquad h_3 = \min(q_1^3,\, q_1 q_2) > q_1^2.
+  \]
+  \item[\textnormal{(b)}] Put $A := q_1^{q_1}$, $B := q_1^{2 q_1^2 - q_1}$ (so $AB = (q_1^2)^{q_1^2}$), $M := B / A = q_1^{2 q_1 (q_1 - 1)}$, and $R := \sum_{h \in \HCN^{(b)},\, h \ge h_3} h^{-h} > 0$. Then the simple continued fraction of $S_{\HCN^{(b)}}$ begins unconditionally with
+  \[
+    a_0 = 1, \qquad a_1 = q_1^{q_1} - 1, \qquad a_2 = 1
+  \]
+  for \emph{every} $b \ge 1$. Moreover, the third complete quotient satisfies the exact rational identity
+  \[
+    x_3 = \frac{M - 1 + A^{-1} - (A - 1) B R}{1 + A B R},
+  \]
+  so that the strict inequality $M - 1 < x_3 < M$ holds \emph{if and only if} $R < \bigl(A B (B - 1)\bigr)^{-1}$, and consequently the exact $q_1$-adic Mersenne floor identity $a_3 = \lfloor x_3 \rfloor = M - 1 = q_1^{2 q_1(q_1 - 1)} - 1$ (equivalently $M - 1 \le x_3 < M$) holds \emph{if and only if}
+  \begin{equation}\label{eq:mersenne-crit}
+    R \le \frac{1}{A B (B - 1)}.
+  \end{equation}
+  (Equality $R = \bigl(A B (B - 1)\bigr)^{-1}$ holds iff $x_3 = M - 1 \in \Z$, which would make $S_{\HCN^{(b)}}$ rational; in every verified base, $R \neq \bigl(A B (B - 1)\bigr)^{-1}$.)
+  \item[\textnormal{(c)}] In particular, \eqref{eq:mersenne-crit} holds unconditionally for:
+  \begin{itemize}
+    \item every odd base $b$ ($q_1 = 2$, $h_3 \ge 6$), yielding $a_3 = 2^4 - 1 = 15$;
+    \item every base $b \equiv 2, 4 \pmod{6}$ ($q_1 = 3$, $h_3 \ge 15$), yielding $a_3 = 3^{12} - 1 = 531{,}440$.
+  \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(a) In $\N_b$, the unique integer with $\tau = 1$ is $1$, and the least with $\tau = 2$ is $q_1$. Every integer in $\N_b$ with $\tau \ge 4$ has either a prime-power divisor $q^3 \ge q_1^3$ or two distinct prime divisors $q < r$ with $qr \ge q_1 q_2$; both $q_1^3$ and $q_1 q_2$ lie in $\N_b$ and have $\tau = 4$, and both strictly exceed $q_1^2$. Since $q_1^2$ is the least integer in $\N_b$ with $\tau = 3$, the first four elements of $\HCN^{(b)}$ are indeed $1, q_1, q_1^2, \min(q_1^3, q_1 q_2)$.
+
+(b) Write $S_{\HCN^{(b)}} = 1 + A^{-1} + (AB)^{-1} + R$. Since $h_3 \ge 6$, we have
+\[
+  0 < R \le \sum_{j=0}^\infty (h_3 + j)^{-(h_3 + j)} < h_3^{-h_3} \sum_{j=0}^\infty h_3^{-j} = \frac{h_3}{h_3 - 1} h_3^{-h_3} < 2 h_3^{-h_3}.
+\]
+In particular, $A^{-1} + (AB)^{-1} + R < \frac{1}{4} + \frac{1}{256} + \frac{2}{6^6} < 1$, giving $a_0 = 1$. Now perform exact Euclidean division:
+\begin{align*}
+  x_1 &:= \bigl(A^{-1} + (AB)^{-1} + R\bigr)^{-1} = \frac{AB}{B + 1 + ABR}, \\
+  x_1 - (A - 1) &= \frac{AB - (A-1)(B + 1 + ABR)}{B + 1 + ABR} = \frac{B - A + 1 - (A-1)ABR}{B + 1 + ABR}, \\
+  x_2 &:= \frac{1}{x_1 - (A-1)} = \frac{B + 1 + ABR}{B - A + 1 - (A-1)ABR}, \\
+  x_2 - 1 &= \frac{A + A^2 BR}{B - A + 1 - (A-1)ABR}, \\
+  x_3 &:= \frac{1}{x_2 - 1} = \frac{B - A + 1 - (A-1)ABR}{A + A^2 BR} = \frac{M - 1 + A^{-1} - (A-1)BR}{1 + ABR},
+\end{align*}
+where we divided numerator and denominator by $A$ in the final step and used $B/A = M$. Next verify that $x_3 > 1$ (which also ensures $0 < x_2 - 1 < 1$ and $0 < x_1 - (A-1) < 1$ backwards, hence $a_1 = A-1$ and $a_2 = 1$!). The inequality $x_3 > 1$ is equivalent to
+\[
+  M - 2 + A^{-1} > (2A - 1)BR.
+\]
+Check all $q_1$:
+\begin{itemize}
+  \item For $q_1 = 2$ ($A = 4, B = 64, M = 16, h_3 \ge 6$): $R < 2 \cdot 6^{-6} = \frac{1}{23{,}328}$, so $(2A - 1)BR = 448 R < 1 < 14 + \frac{1}{4}$.
+  \item For $q_1 = 3$ ($A = 27, B = 3^{15}, M = 3^{12}, h_3 \ge 15$): $R < 2 \cdot 15^{-15}$, so $A B^2 R < 2 \cdot 3^{33} / 15^{15} = 2 \cdot 3^{18} / 5^{15} < 0.03 < 1$; since $(2A-1)BR < 2ABR < 2AB^2R < 1 < M - 2 + A^{-1}$, we get $x_3 > 1$.
+  \item For $q_1 \ge 5$: since $q_2 \ge q_1 + 2$, we have $h_3 = \min(q_1^3, q_1 q_2) \ge q_1(q_1 + 2) = q_1^2 + 2 q_1$. Thus $R < 2 h_3^{-h_3} < 2 q_1^{-2 h_3} \le 2 q_1^{-2 q_1^2 - 4 q_1}$. Meanwhile $AB = q_1^{2 q_1^2}$, so
+  \[
+    (2A - 1)BR < 2 ABR < 4 q_1^{-4 q_1} < 1 < M - 2 + A^{-1}.
+  \]
+\end{itemize}
+Hence $x_3 > 1$, which implies $x_2 = 1 + x_3^{-1} \in (1, 2)$, so $a_2 = 1$, and $x_1 = (A - 1) + x_2^{-1} \in (A - 1, A)$, so $a_1 = A - 1 = q_1^{q_1} - 1$ unconditionally for every $b \ge 1$.
+
+For $a_3 = \lfloor x_3 \rfloor$: since $A = q_1^{q_1} \ge 4 > 1$ and $R > 0$, we always have
+\[
+  x_3 = \frac{M - 1 + A^{-1} - (A-1)BR}{1 + ABR} < M - 1 + A^{-1} < M.
+\]
+On the other hand, using $(M - 1)A + (A - 1) = MA - 1 = B - 1$,
+\[
+  x_3 - (M - 1) = \frac{A^{-1} - \bigl((M-1)A + (A-1)\bigr)BR}{1 + ABR} = \frac{A^{-1} - (B-1)BR}{1 + ABR}.
+\]
+Thus $x_3 > M - 1$ holds if and only if $R < \bigl(AB(B-1)\bigr)^{-1}$, while $x_3 = M - 1$ holds if and only if $R = \bigl(AB(B-1)\bigr)^{-1}$ (which forces $x_3 \in \Z$ and hence $S_{\HCN^{(b)}} \in \Q$). Combining this with $x_3 < M$ gives $a_3 = \lfloor x_3 \rfloor = M - 1 \iff M - 1 \le x_3 < M \iff R \le \bigl(AB(B-1)\bigr)^{-1}$, establishing~\eqref{eq:mersenne-crit}.
+
+(c) For odd $b$, $q_1 = 2$ and $h_3 \ge 6$, giving $R < \frac{6}{5} \cdot 6^{-6} = \frac{1}{38{,}880} < \frac{1}{16{,}128} = \bigl(4 \cdot 64 \cdot 63\bigr)^{-1}$. For $b \equiv 2, 4 \pmod 6$, $q_1 = 3$ and $h_3 \ge 15$, giving $AB(B-1)R < AB^2 R < 2 \cdot 3^{33}/15^{15} = 2 \cdot 3^{18}/5^{15} = 774{,}840{,}978 / 30{,}517{,}578{,}125 < 1$. In both families~\eqref{eq:mersenne-crit} holds unconditionally.
+\end{proof}
+
+Note the remarkable resurgence phenomenon implied by~\eqref{eq:mersenne-crit}: whenever $q_1 \ge 5$ and $q_2$ is close to $q_1$ (such as $b = 6, 12$ where $(q_1, q_2) = (5, 7)$, $h_3 = 35$, and $35^{35} \ll 5^{95} = AB^2$), the tail $R$ shifts $a_3$ downward from $M - 1$ by approximately $B^2 R \approx M \cdot ABR$. Yet eliminating $q_2 = 7$ by taking $b = 42$ boosts $h_3$ from $35$ to $55$, restoring $55^{55} > 2 \cdot 5^{95}$ and making $a_3(S_{\HCN^{(42)}}) = 5^{40} - 1$ an \emph{exact} Mersenne peak once again! Table~\ref{tab:hcn-q1} documents all twelve verified bases.
+
+\begin{table}[ht]
+\centering\small
+\caption{Verified values of $a_3(S_{\HCN^{(b)}})$ against Theorem~\ref{thm:hcn-q1}'s criterion~\eqref{eq:mersenne-crit} across twelve bases (all have $a_0=1$, $a_1=q_1^{q_1}-1$, $a_2=1$). Exact deficits are $(M - 1) - a_3$.}
+\label{tab:hcn-q1}
+\begin{tabular}{@{}rrrrcrl@{}}
+\toprule
+$b$ & $q_1$ & $q_2$ & $h_3$ & $M - 1 = q_1^{2q_1(q_1-1)}-1$ & Digits & Status / exact deficit $(M-1)-a_3$ \\
+\midrule
+$1, 5$      & $2$  & $3$  & $6$   & $2^4 - 1 = 15$        & $2$   & exact Mersenne ($0$) \\
+$3, 21$     & $2$  & $5$  & $8$   & $2^4 - 1 = 15$        & $2$   & exact Mersenne ($0$) \\
+$15$        & $2$  & $7$  & $8$   & $2^4 - 1 = 15$        & $2$   & exact Mersenne ($0$) \\
+$2$         & $3$  & $5$  & $15$  & $3^{12} - 1 = 531{,}440$ & $6$ & exact Mersenne ($0$) \\
+$10$        & $3$  & $7$  & $21$  & $3^{12} - 1 = 531{,}440$ & $6$ & exact Mersenne ($0$) \\
+$6, 12$     & $5$  & $7$  & $35$  & $5^{40} - 1$          & $28$  & shifted ($732{,}687{,}594$) \\
+$42$        & $5$  & $11$ & $55$  & $5^{40} - 1$          & $28$  & exact Mersenne ($0$, resurgence) \\
+$30$        & $7$  & $11$ & $77$  & $7^{84} - 1$          & $71$  & shifted ($353{,}229{,}889$) \\
+$210$       & $11$ & $13$ & $143$ & $11^{220} - 1$        & $230$ & shifted ($173$d deficit$^\ast$) \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\ast$Exact $173$-digit deficit for $b=210$: $81351803552225003631\cdots 690776184$ (verified in full precision in \path{verify_paper25.py}); both $11^{220}-1$ and $a_3(S_{\HCN^{(210)}})$ have $230$ decimal digits.}
+\end{table}
+
+\subsection{Nested Shallit Palindromic Folding on \texorpdfstring{$S_{\HCN^{(10)}}$}{S\_HCN\^(10)} and \texorpdfstring{$S_{\HCN^{(6)}}$}{S\_HCN\^(6)}}
+
+Whenever consecutive terms of $\HCN^{(b)}$ form a divisibility chain, the localized HCN series exhibits deep nested Shallit folding~\cite{Sh79} before encountering prime-valuation breaks. Using exact rational intervals cross-checked between pure Python and \texttt{ceexp v4.1.0}, we certify both structures in Table~\ref{tab:hcn-shallit}.
+
+\begin{table}[ht]
+\centering\small
+\caption{Certified nested Shallit palindromic folding and post-folding peaks on $S_{\HCN^{(10)}}$ and $S_{\HCN^{(6)}}$.}
+\label{tab:hcn-shallit}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Series & Index & Exact closed form & Digits / mirror structure \\
+\midrule
+$S_{\HCN^{(10)}}$ & $a_3 = a_{54} = a_{61}$ & $3^{12} - 1 = 531{,}440$ & $6$d (nested mirror) \\
+                  & $a_5 = a_{52} = a_{63} = a_{110}$ & $38{,}926{,}021{,}618$ & $11$d ($4$-fold copy) \\
+                  & $a_{29} = a_{86}$ & $3^{63} \cdot 21^{21} - 1$ & $58$d \\
+                  & $a_{57}$ & $3^{315} \cdot 7^{63} - 1$ & $204$d; seam $(26,1,25)$, $55/55$ mirrors \\
+                  & $a_{115}$ & $\lfloor 7^{504} / 3^{252} \rfloor - 1$ & $306$d (before $(441,567)$ break) \\
+\midrule
+$S_{\HCN^{(6)}}$  & $a_1 = a_{138}$ & $5^5 - 1 = 3{,}124$ & $4$d \\
+                  & $a_3 = a_{136}$ & $5^{40} - 732{,}687{,}595$ & $28$d (tail-shifted mirror) \\
+                  & $a_{69}$ & $5^{250} \cdot 7^{105} - 1$ & $264$d; seam $(5,1,4)$, $67/67$ mirrors \\
+                  & $a_{139}$ & $\lfloor 7^{35} \cdot 11^{385} / 5^{315} \rfloor$ & $211$d (from $385^{385}/175^{350}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Note that in $S_{\HCN^{(10)}}$ the seam $(a_{56}, a_{58}, a_{59}) = (26, 1, 25)$ reflects all $55$ pairs $a_{57-k} = a_{58+k}$ ($2 \le k \le 56$) across the $204$-digit peak $a_{57} = 189^{189}/63^{126} - 1$, while $a_{115} = \lfloor 7^{504}/3^{252} \rfloor - 1$ ($306$ digits) is created immediately before the first divisibility-chain break $(441, 567)$ ($v_7(441^{441}) = 882 > 567 = v_7(567^{567})$). Similarly, in $S_{\HCN^{(6)}}$, the seam $(a_{68}, a_{70}, a_{71}) = (5, 1, 4)$ reflects all $67$ pairs $a_{69-k} = a_{70+k}$ ($2 \le k \le 68$), including the tail-shifted $28$-digit $a_3 = a_{136}$ and $a_1 = a_{138} = 5^5 - 1$.
+
+\section{Universal Carmichael Divisibility and Modular Inverse Laws on Highly Composite Numbers}
+
+Empirical evaluations of the modular power-residue operator $N_b(n) = (b^n \bmod n)/n$~\cite{LP26h} revealed a striking contrast: on the $241$ classical HCNs $\le 10^{26}$, $N_b(n)$ hovers close to $1/2$ across all bases $b \in \{2,3,5,6,7,10,30\}$ (for instance $N_2 = 0.4375$, $N_{10} = 0.4445$, $N_{30} = 0.4608$), yet satisfies $b^n \equiv 1 \pmod{m_b(n)}$ \emph{without a single exception}. Meanwhile, on $\HCN^{(10)} \le 10^{40}$, the congruence $2^n \equiv 1 \pmod n$ fails for every single $n > 1$ ($0/205$). We now explain both facts completely.
+
+\subsection{Universal Carmichael Divisibility of Classical HCNs}
+
+Classical exponent bounds for highly composite numbers go back to Ramanujan~\cite{Ra15} (see also the annotated edition by Nicolas and Robin~\cite{NR97}) and Alaoglu--Erd\H{o}s~\cite{AE44}. The divisibility of every classical HCN by its Carmichael function~\cite{Ca10} follows directly from a six-line exchange argument with zero exceptions.
+
+\begin{theorem}[Universal Carmichael Divisibility of Classical HCNs]\label{thm:carmichael-hcn}
+Let $n \ge 1$ be any classical highly composite number ($n \in \HCN^{(1)}$). Then:
+\begin{enumerate}
+  \item[\textnormal{(a)}] $(p - 1) \mid n$ for every prime $p \mid n$;
+  \item[\textnormal{(b)}] $\lambda(n) \mid n$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For $n = 1$, (a) holds vacuously and $\lambda(1) = 1 \mid 1$. Suppose $n \ge 2$, write its prime factorization as $n = \prod_r r^{a_r}$, and let $P := \max\supp(n)$ be its largest prime divisor, with exponent $a_P \ge 1$.
+
+(a) Let $p \mid n$ be any prime and let $q^k \parallel (p - 1)$ be any prime-power factor of $p - 1$ (so $q$ is prime and $k \ge 1$). Since $q^k \le p - 1 < P$, we have $q \ne P$, and the integer $m := n q^k / P$ is a positive integer strictly smaller than $n$. Setting $a_q := v_q(n) \ge 0$, the strict record property of $n$ forces $\tau(m) < \tau(n)$, i.e.,
+\[
+  \frac{\tau(m)}{\tau(n)} = \frac{a_q + k + 1}{a_q + 1} \cdot \frac{a_P}{a_P + 1} < 1.
+\]
+Clearing the positive denominator $(a_q + 1)(a_P + 1)$ yields
+\[
+  a_q a_P + k a_P + a_P < a_q a_P + a_q + a_P + 1 \iff k a_P \le a_q.
+\]
+Because $a_P \ge 1$, this implies $a_q \ge k$, so $q^k \mid n$. As this holds for every prime power $q^k \parallel (p - 1)$, we conclude that $(p - 1) \mid n$.
+
+(b) It suffices to prove $\lambda(p^{a_p}) \mid n$ for every prime $p \mid n$. For $p = 2$, we have $\lambda(2^{a_2}) \in \{1, 2, 2^{a_2 - 2}\}$, which always divides $2^{a_2} \mid n$. For every odd prime $p \mid n$, we have $\lambda(p^{a_p}) = (p - 1) p^{a_p - 1}$. Both $p - 1$ (by part (a)) and $p^{a_p - 1}$ divide $n$; since $\gcd(p - 1, p^{a_p - 1}) = 1$, their product $(p - 1) p^{a_p - 1}$ divides $n$. Taking the least common multiple over all $p \mid n$ gives $\lambda(n) \mid n$.
+\end{proof}
+
+\begin{corollary}[Exact $\rad(b)$-Adic Modular Inverse Closed Form for $N_b(n)$]\label{cor:nb-inverse}
+For every classical highly composite number $n \ge 2$ and every integer base $b \ge 2$, decompose $n = s_b(n) m_b(n)$ as in Definition~\ref{def:setup}. Then $s_b(n) \mid b^n$, and whenever $m_b(n) > 1$ we have $b^n \equiv 1 \pmod{m_b(n)}$. Consequently,
+\begin{equation}\label{eq:nb-closed}
+  N_b(n) = \begin{cases}
+    0, & \text{if } m_b(n) = 1, \\[4pt]
+    \dfrac{\bigl(-m_b(n)^{-1}\bigr) \bmod s_b(n)}{s_b(n)} + \dfrac{1}{n}, & \text{if } m_b(n) > 1,
+  \end{cases}
+\end{equation}
+where for $s_b(n) = 1$ the residue $\bigl(-m_b(n)^{-1}\bigr) \bmod 1$ is interpreted as $0$ (giving $N_b(n) = 1/n$).
+\end{corollary}
+
+\begin{proof}
+For every prime $p \mid s_b(n)$, we have $p \mid b$, so $v_p(b^n) = n v_p(b) \ge n > v_p(n) = v_p(s_b(n))$ (since $2^{v_p(n)} \le p^{v_p(n)} \le n$). Hence $s_b(n) \mid b^n$. If $m_b(n) = 1$, then $n = s_b(n) \mid b^n$, so $b^n \bmod n = 0$ and $N_b(n) = 0$.
+
+Now suppose $m_b(n) > 1$. Since $\gcd(b, m_b(n)) = 1$ and $m_b(n) \mid n$, Theorem~\ref{thm:carmichael-hcn}(b) yields $\lambda(m_b(n)) \mid \lambda(n) \mid n$; by Carmichael's theorem~\cite{Ca10}, $b^n \equiv 1 \pmod{m_b(n)}$. Let $r := b^n \bmod n \in \{0, 1, \dots, n - 1\}$. Then $r$ is the unique integer in $[0, n - 1]$ satisfying
+\[
+  r \equiv 0 \pmod{s_b(n)}, \qquad r \equiv 1 \pmod{m_b(n)}.
+\]
+Write $r = 1 + k m_b(n)$ with $k \in \{0, 1, \dots, s_b(n) - 1\}$ (indeed $1 \le 1 + k m_b(n) \le n - m_b(n) + 1 \le n - 1$ since $m_b(n) \ge 2$). The first congruence reduces to $k m_b(n) \equiv -1 \pmod{s_b(n)}$. Because $\gcd(m_b(n), s_b(n)) = 1$, this uniquely determines $k = (-m_b(n)^{-1}) \bmod s_b(n) \in \{0, 1, \dots, s_b(n) - 1\}$ (equal to $0$ when $s_b(n) = 1$). Dividing $r = k m_b(n) + 1$ by $n = s_b(n) m_b(n)$ produces~\eqref{eq:nb-closed}.
+\end{proof}
+
+Equation~\eqref{eq:nb-closed} explains structurally why classical HCNs show values of $N_b(n)$ near $1/2$ despite being maximally composite: the modular inverse term takes values in $[0, 1)$, while the $1/n$ correction decays inversely in $n$ (and super-polynomially in the record index $i$, since classical HCNs grow super-polynomially in $i$); note that~\eqref{eq:nb-closed} identifies the governing modular-inverse term without establishing its asymptotic equidistribution (recorded as Open Problem~2). As concrete illustrations in base $b = 10$:
+\begin{align*}
+  n = 60:\quad & s_{10}(60) = 20,\; m_{10}(60) = 3,\; (-3^{-1}) \bmod 20 = 13 \;\Longrightarrow\; N_{10}(60) = \tfrac{13}{20} + \tfrac{1}{60} = \tfrac{2}{3} = \tfrac{40}{60}, \\
+  n = 12:\quad & s_{10}(12) = 4,\; m_{10}(12) = 3,\; (-3^{-1}) \bmod 4 = 1 \;\Longrightarrow\; N_{10}(12) = \tfrac{1}{4} + \tfrac{1}{12} = \tfrac{1}{3} = \tfrac{4}{12},
+\end{align*}
+matching $10^{60} \bmod 60 = 40$ and $10^{12} \bmod 12 = 4$ exactly.
+
+\subsection{Sharp Localized Breakdown in \texorpdfstring{$\HCN^{(b)}$}{HCN\^(b)}}
+
+The exchange argument of Theorem~\ref{thm:carmichael-hcn} reveals exactly which part of Carmichael's divisibility survives localization to $\N_b$ and which part is destroyed.
+
+\begin{theorem}[Sharp Localized Breakdown and Surviving $\rad(b)$-Coprime Law]\label{thm:hcn-loc-break}
+Fix any integer base $b \ge 2$.
+\begin{enumerate}
+  \item[\textnormal{(a)}] \textbf{Universal $\rad(b)$-Coprime Survival.} For every $n \in \HCN^{(b)}$ and every prime $p \mid n$, the $\rad(b)$-coprime part $m_b(p - 1)$ divides $n$. Consequently, $m_b(\lambda(n)) \mid n$ for every $n \in \HCN^{(b)}$.
+  \item[\textnormal{(b)}] \textbf{Sharp Breakdown.} If $b$ is even, then for \emph{every} $n \in \HCN^{(b)}$ with $n > 1$ and every prime $p \mid n$, one has $(p - 1) \nmid n$ and $\lambda(n) \nmid n$. More generally, for any $b \ge 2$, $(p - 1) \nmid n$ (and hence $\lambda(n) \nmid n$) holds whenever $p \mid n$ satisfies $\gcd(p - 1, b) > 1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(a) If $n = 1$, both assertions are vacuous. For $n \ge 2$, let $P = \max\supp(n)$, let $p \mid n$, and let $q^k \parallel m_b(p - 1)$ be any prime-power factor of $p - 1$ with $q \nmid b$. Since $q \nmid b$, $q^k \le p - 1 < P$, and $P \mid n$, the quotient $m := n q^k / P$ still lies in $\N_b$ and satisfies $m < n$. The identical inequality $\frac{a_q + k + 1}{a_q + 1} \cdot \frac{a_P}{a_P + 1} < 1$ forces $a_q \ge k a_P \ge k$, so $q^k \mid n$. Hence $m_b(p - 1) \mid n$ for every $p \mid n$. Moreover, for every prime $p \mid n$ we have $p \nmid b$, so $m_b(\lambda(p^{a_p})) = m_b(p - 1) p^{a_p - 1}$ (when $p$ is odd) or $m_b(\lambda(2^{a_2})) \mid 2^{a_2}$ (when $b$ is odd and $p = 2$). Because $\gcd(m_b(p - 1), p^{a_p - 1}) = 1$ and both divide $n$, their product divides $n$; taking least common multiples yields $m_b(\lambda(n)) \mid n$.
+
+(b) For any $n \in \HCN^{(b)}$, $\gcd(n, b) = 1$, so no prime divisor $\ell$ of $b$ divides $n$. Thus if $\ell \mid \gcd(p - 1, b)$ for some $p \mid n$, then $\ell \mid (p - 1) \mid \lambda(n)$ while $\ell \nmid n$, forcing $(p - 1) \nmid n$ and $\lambda(n) \nmid n$. When $b$ is even, $\ell = 2$ divides $p - 1$ for every odd prime $p \mid n$, so this obstruction hits every $n \in \HCN^{(b)}$ with $n > 1$.
+\end{proof}
+
+Table~\ref{tab:hcn-verify} summarizes the exact verification of Theorems~\ref{thm:carmichael-hcn} and~\ref{thm:hcn-loc-break} and Corollary~\ref{cor:nb-inverse}. In particular, at the odd base $b = 3$, the $2$-part of $p - 1$ still divides $n$ for all $68/68$ records in $\HCN^{(3)} \cap [1, 10^{12}]$, while the $3$-part fails as soon as a prime $p \equiv 1 \pmod 3$ enters $n$—first at $p = 7$ via the explicit witness $n = 140 = 2^2 \cdot 5 \cdot 7$, which satisfies $\tau(140) = 12 > 10 = \max\{\tau(u) : u \in \N_3,\, u < 140\}$, $6 \nmid 140$, and $m_3(6) = 2 \mid 140$—leaving only $8/68$ records satisfying full $(p-1) \mid n$.
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\caption{Exact verification of Carmichael divisibility laws and Corollary~\ref{cor:nb-inverse} across classical and localized HCNs.}
+\label{tab:hcn-verify}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Family & Range & Count & Verified law & Exceptions / notes \\
+\midrule
+Classical $\HCN$ & $\le 10^{26}$ & $241$ & $\lambda(n) \mid n$ & $0/241$ exceptions \\
+Classical $\HCN$ & $2 \le n \le 10^{26}$ & $240 \times 7$ & \eqref{eq:nb-closed}, $b \in \{2,3,5,6,7,10,30\}$ & $0/1{,}680$ exceptions \\
+$\HCN^{(10)}$ & $\le 10^{40}$ & $206$ & $m_{10}(p-1) \mid n$ & $0/206$ ($\max p = 97$) \\
+$\HCN^{(10)}$ & $2 \le n \le 10^{40}$ & $205$ & $2^n \equiv 1$, $(p-1)\mid n$, $\lambda(n)\mid n$ & $0/205$ hold (total failure) \\
+$\HCN^{(3)}$ & $\le 10^{12}$ & $68$ & $m_3(p-1) \mid n$ & $0/68$ ($8/68$ full $(p-1)\mid n$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Modular Residue Diagnostics: Fermat Trap, CRT Law, and Negative Controls}
+
+We apply the same exact-arithmetic discipline to three diagnostic anomalies observed during a multi-family audit of $N_b(n)$ and positional expansions.
+
+\subsection{The Fermat \texorpdfstring{$d_{p,p} = 0$}{d\_\{p,p\} = 0} Trap in the Modular Cantor Diagonal \texorpdfstring{$\Delta_b^N$}{Delta\_b\^N}}
+
+For any integer base $b \ge 2$, list the base-$b$ fractional digits of $N_b(n) = (b^n \bmod n)/n$ as $N_b(n) = \sum_{j=1}^\infty d_{n,j} b^{-j}$ with $d_{n,j} \in \{0, \dots, b - 1\}$, and define the \emph{modular Cantor diagonal constant}, its cyclic shift anti-diagonal, and the $(n-1)$-indexed variant by
+\begin{align*}
+  \Delta_b^N &:= \sum_{n=2}^\infty d_{n,n}\, b^{-(n-1)}, \qquad
+  \Delta_b^{N'} := \sum_{n=2}^\infty \bigl((d_{n,n} + 1) \bmod b\bigr)\, b^{-(n-1)}, \\
+  \Delta_b^{N,\mathrm{alt}} &:= \sum_{n=2}^\infty d_{n,n-1}\, b^{-(n-1)}.
+\end{align*}
+
+\begin{proposition}[Fermat Zero-Digit Trap on Prime Positions of $\Delta_b^N$]\label{prop:fermat-diag}
+Fix any integer base $b \ge 2$. For every $n \ge 2$ and $j \ge 1$, the $j$-th base-$b$ digit of $N_b(n)$ is
+\[
+  d_{n,j} = \left\lfloor \frac{b \cdot (b^{n + j - 1} \bmod n)}{n} \right\rfloor.
+\]
+Consequently:
+\begin{enumerate}
+  \item[\textnormal{(a)}] For every prime $p > b^2$, one has $d_{p,p} = \lfloor b^2 / p \rfloor = 0$.
+  \item[\textnormal{(b)}] For every prime $p > b$, one has $d_{p,p-1} = \lfloor b / p \rfloor = 0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Because $b^{j-1} N_b(n) = b^{n+j-1}/n \equiv (b^{n+j-1} \bmod n)/n \pmod{\Z}$ and the right-hand side lies in $[0, 1)$, multiplying by $b$ and taking the integer part yields $d_{n,j} = \lfloor b(b^{n+j-1} \bmod n)/n \rfloor$. If $n = p$ is prime and $p > b$, then $\gcd(b, p) = 1$, so Fermat's Little Theorem gives $b^{p-1} \equiv 1 \pmod p$. For $j = p$, $b^{2p-1} = b(b^{p-1})^2 \equiv b \pmod p$; since $0 < b < p$, we obtain $b^{2p-1} \bmod p = b$ and hence $d_{p,p} = \lfloor b^2/p \rfloor = 0$ whenever $p > b^2$. Similarly, for $j = p - 1$, $b^{2p-2} = (b^{p-1})^2 \equiv 1 \pmod p$, giving $d_{p,p-1} = \lfloor b/p \rfloor = 0$ whenever $p > b$.
+\end{proof}
+
+In base $b = 10$ over $n = 2, \dots, 3001$ ($3{,}000$ digits), beginning
+\begin{align*}
+  \Delta_{10}^N  &= 0.030064010937460555094460478333\dots, \\
+  \Delta_{10}^{N'} &= 0.141175121048571666105571589444\dots,
+\end{align*}
+all $406/406$ primes $p \in (100, 3001]$ satisfy both $d_{p,p} = 0$ and $d_{p,p-1} = 0$, inflating the zero-digit counts dramatically to $687/3000$ ($22.90\%$) for $\Delta_{10}^N$ and $883/3000$ ($29.43\%$) for $\Delta_{10}^{N,\mathrm{alt}}$. Remarkably, despite this strong prime-position zero bias, the descriptive continued-fraction, L\"uroth, Engel, and Pierce statistics remain consistent with the Gauss--Kuzmin reference values ($K_0 \approx 2.68545$, $\log_2(4/3) \approx 0.41504$; see~\cite{Bu12}) on this $3{,}000$-digit prefix (finite-prefix summaries are descriptive and do not prove asymptotic normality or typicality), as documented in Table~\ref{tab:diag-cf}.
+
+\begin{table}[ht]
+\centering\small
+\caption{Certified $3{,}000$-digit expansions across four maps and lossless \texttt{.ceexp v3} Merkle containers (\texttt{block\_size=256}) for the modular Cantor diagonals and $\pi$ reference.}
+\label{tab:diag-cf}
+\begin{tabular}{@{}lrrrrrrrrc@{}}
+\toprule
+Constant & $|\mathrm{CF}|-1$ & $K$ & $\mathrm{GK}_1$ & $\max a_k$ & $|\mathrm{Lur}|$ & $|\mathrm{Eng}|$ & $|\mathrm{Pie}|$ & v3 (B) & Merkle8 \\
+\midrule
+$\Delta_{10}^N$              & $2{,}944$ & $2.6482$ & $0.4158$ & $6{,}316$   & $3{,}303$ & $115$ & $108$ & $5{,}259$ & \texttt{8d699d8e} \\
+$\Delta_{10}^{N'}$             & $2{,}899$ & $2.7086$ & $0.4036$ & $5{,}139$   & $3{,}276$ & $123$ & $121$ & $5{,}255$ & \texttt{81e7e01a} \\
+$\Delta_{10}^{N,\mathrm{alt}}$ & $2{,}948$ & $2.6351$ & $0.4216$ & $302{,}836$ & $3{,}381$ & $112$ & $107$ & $5{,}268$ & \texttt{add2f7dc} \\
+$\pi$ ($3{,}000$d ref.)        & $2{,}922$ & $2.6749$ & $0.4199$ & $20{,}776$  & $3{,}300$ & $129$ & $110$ & $5{,}255$ & \texttt{f1ba9033} \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{The \texttt{v3 (B)} column reflects the $6$-character \texttt{stdlib} engine tag ($1$~byte shorter under the $5$-character \texttt{gmpy2} tag: $5{,}258$, $5{,}254$, $5{,}267$, and $5{,}254$~B, respectively); \texttt{terms\_sha256}, \texttt{interval\_sha256}, and the Merkle root are identical across all three backends.}
+\end{table}
+
+\subsection{Exact CRT \texorpdfstring{$b^p < pq$}{b\^p < pq} Law for Semiprime Modular Thermometry}
+
+On the first $1{,}991$ $\Z[1/10]$-semiprimes ($\le 12{,}000$, ranging from $9$ to $11{,}993$), the sample mean of $N_b(n)$ jumps sharply from $N_2 = 0.3346$ to $N_{10} = 0.4331$ (an apparent $+0.0984$ shift). The following elementary CRT identity accounts for the entire effect.
+
+\begin{proposition}[Exact CRT Law for Semiprime Modular Residues]\label{prop:crt-semi}
+Let $b \ge 2$ be an integer, and let $n = pq$ be a semiprime with distinct primes $p < q$ satisfying $\gcd(b, pq) = 1$ and $(p - 1) \mid (q - 1)$. Then
+\[
+  b^{pq} \equiv b^p \pmod{pq}.
+\]
+In particular, whenever $b^p < pq$, one has $b^{pq} \bmod (pq) = b^p$ and hence
+\[
+  N_b(pq) = \frac{b^p}{pq} \longrightarrow 0^+ \qquad (q \to \infty \text{ for fixed } b \text{ and } p),
+\]
+remaining strictly positive for all such $q$.
+Specifically, for $p = 3$ and every prime $q \ge 5$, one has $2 \mid (q - 1)$, giving $N_2(3q) = \frac{8}{3q}$ for all $q \ge 5$ and $N_{10}(3q) = \frac{1000}{3q}$ for all $q > 333$.
+\end{proposition}
+
+\begin{proof}
+Since $\gcd(b, pq) = 1$, Fermat's Little Theorem gives $b^q \equiv b \pmod q$ and $b^{p-1} \equiv 1 \pmod p$. Because $(p - 1) \mid (q - 1)$, we have $q \equiv 1 \pmod{p - 1}$, whence $b^q \equiv b \pmod p$ as well. Raising both congruences to the $p$-th power yields $b^{pq} \equiv b^p \pmod p$ and $b^{pq} \equiv b^p \pmod q$; by the Chinese remainder theorem ($\gcd(p, q) = 1$), $b^{pq} \equiv b^p \pmod{pq}$. When $0 < b^p < pq$, this residue is already reduced, so $N_b(pq) = b^p / (pq)$. For $p = 3$, every prime $q \ge 5$ is odd ($2 \mid q - 1$); at $b = 2$, $2^3 = 8 < 15 \le 3q$ always, and at $b = 10$, $10^3 = 1000 < 3q \iff q > 333$.
+\end{proof}
+
+\begin{corollary}[Exact Exclusion from Semiprime Zeros of $g_b$]\label{cor:p19-exclusion}
+Let $b \ge 2$ be an integer, and let $f_b(n) := b^n \bmod n$ and $g_b(n) := (\mu * f_b)(n) = \sum_{d \mid n} \mu(n/d)\, f_b(d)$ be the M\"obius--Teichm\"uller convolution studied in~\cite{LP26s}. If $b < p < q$ are primes satisfying $(p - 1) \mid (q - 1)$, then $g_b(pq) \ne 0$. (This exclusion holds even without the size restriction $b^p < pq$ of Proposition~\ref{prop:crt-semi}.)
+\end{corollary}
+
+\begin{proof}
+Since $p > b \ge 2$ is prime, $\gcd(b, p) = 1$ and $1 \not\equiv 2 \pmod p$. By Fermat's Little Theorem and $(p - 1) \mid (q - 1)$, we have $b^{q - 1} \equiv 1 \pmod p$. On the other hand, because $p, q > b$ are distinct primes, the reciprocal CRT characterization of~\cite[Theorem~2.1]{LP26s} requires $b^{q - 1} \equiv 2 \pmod p$ whenever $g_b(pq) = 0$, a contradiction.
+\end{proof}
+
+More generally, at $p = 7$ ($\gcd(b, 7q) = 1$), the hypothesis $(p - 1) \mid (q - 1)$ holds precisely on the residue class $q \equiv 1 \pmod 6$: whenever $q > 18$ and $q \equiv 1 \pmod 6$ jointly hold, Proposition~\ref{prop:crt-semi} forces $2^{7q} \bmod 7q = 128$ (in contrast, for $q = 23 \equiv 5 \pmod 6$, we have $2^{161} \equiv 4 \not\equiv 2 \equiv 128 \pmod 7$, so $2^{7q} \bmod 7q = 151 \ne 128$), whereas on $q \equiv 5 \pmod 6$ the CRT residue satisfies $b^{7q} \equiv b^7 \pmod q$ and $b^{7q} \equiv b^5 \pmod 7$, shifting it by a nearly uniform multiple of $q$ and restoring $N_2 \approx 1/2$. Table~\ref{tab:crt-semi} displays the exact stratification of all $1{,}991$ $\Z[1/10]$-semiprimes $\le 12{,}000$: restricting to smallest prime factor $p \ge 11$ completely collapses the apparent jump from $+0.0984$ to $+0.0041$ ($0.4922$ vs.\ $0.4963$).
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Exact CRT stratification of the first $1{,}991$ $\Z[1/10]$-semiprimes ($\le 12{,}000$), isolating the entire $N_{10} - N_2 = +0.0984$ shift to small-$p$ classes governed by Proposition~\ref{prop:crt-semi}.}
+\label{tab:crt-semi}
+\begin{tabular}{@{}lrrlll@{}}
+\toprule
+Stratum ($n = pq$, $p \le q$) & Count & $N_2$ & $N_{10}$ & $N_{30}$ & Exact witness ($\bmod\, n$) \\
+\midrule
+All $\Z[1/10]$-semiprimes & $1{,}991$ & $0.3346$ & $0.4331$ & --- & $N_{10} - N_2 = +0.0984$ \\
+$p = 3$ & $548$ & $0.0082$ & $0.2619$ & $0.4968$ & $2^n \equiv 8$ ($548/548$); $10^n \equiv 1000$ ($483/483^\dagger$) \\
+$p = 7$ (combined) & $264$ & $0.3088$ & $0.5063$ & $0.4931$ & splits sharply by $q \bmod 6$: \\
+\quad $p = 7,\; q \equiv 1 \pmod 6$ & $129$ & $0.0688$ & --- & --- & $2^n \equiv 128$ ($127/127$, $q>18$) \\
+\quad $p = 7,\; q \equiv 5 \pmod 6$ & $135$ & $0.5381$ & --- & --- & CRT shift restores $N_2 \approx 1/2$ \\
+$p \ge 11$ & $1{,}179$ & $0.4922$ & $0.4963$ & $0.4932$ & jump collapses to $+0.0041$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize{$^\dagger$Over all $483$ terms with $p = 3$ and $q > 333$ (where $10^3 = 1000 < 3q$). The $548$-element $p = 3$ stratum includes the square $9 = 3^2$, which also satisfies $2^9 \equiv 8 \pmod 9$.}
+\end{table}
+
+\subsection{Benjamini--Hochberg FDR Negative-Control Benchmark}\label{sec:bhfdr}
+
+To guard against false discoveries and prime-tautology artifacts (note that counting $2^n \equiv 2 \pmod n$ includes all odd primes trivially, so only \emph{composite} base-$2$ Fermat pseudoprimes are informative), Table~\ref{tab:bhfdr} summarizes a seven-hypothesis negative-control suite controlled via the Benjamini--Hochberg step-up procedure~\cite{BH95} at nominal threshold $q = 0.01$. Composite base-$2$ Fermat pseudoprime counts are tested by the exact binomial upper tail against the empirical odd-composite baseline in $[9, 30{,}030]$, namely $40 / 11{,}767 = 0.003399$. The $D_{\mathrm{Cantor}}(P_k\#)$ families are the coprime finite-level multiplicative irreducibles in $(P_k\#/2, P_k\#)$ (no divisor of $m \cdot P_k\#$ lies strictly in $(m, P_k\#)$). All seven negative controls yield $0/7$ rejections under the Benjamini--Hochberg step-up procedure at nominal $q = 0.01$ (minimum adjusted $q_{\mathrm{BH}} = 0.23042$); the lone composite pseudoprime in $D_{\mathrm{Cantor}}(2310)$ is $2047 = 23 \cdot 89$. Note that these exact binomial $p$-values serve strictly as exploratory benchmarks rather than calibrated error-rate guarantees: continued-fraction partial quotients are serially dependent, and the semiprime control families overlap (moreover, the odd-composite baseline is measured empirically over a finite window).
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\caption{Benjamini--Hochberg step-up negative-control benchmark ($M = 7$, nominal $q = 0.01$) across composite base-$2$ Fermat pseudoprime enrichment (empirical baseline $40/11{,}767 = 0.003399$) and exploratory two-sided binomial checks of $\mathrm{GK}_1 = \log_2(4/3)$ on $3{,}000$-digit prefixes of $\Delta_{10}^N$ variants.}
+\label{tab:bhfdr}
+\begin{tabular}{@{}lcrrrl@{}}
+\toprule
+Control hypothesis & Observed $k/n$ & Raw $p$ & $q_{\mathrm{BH}}$ & Reject & Note \\
+\midrule
+Classical semiprimes (comp.\ PSP$_2$) & $9 / 2{,}000$   & $0.24480$ & $0.42841$ & No & not rejected \\
+$\Z[1/10]$-semiprimes (comp.\ PSP$_2$) & $12 / 1{,}991$ & $0.04327$ & $0.23042$ & No & not rejected ($q = 0.01$) \\
+$D_{\mathrm{Cantor}}(2310)$ (comp.\ PSP$_2$) & $1 / 20$ & $0.06584$ & $0.23042$ & No & witness $2047 = 23 \cdot 89$ \\
+$D_{\mathrm{Cantor}}(30030)$ (comp.\ PSP$_2$) & $0 / 236$ & $1.00000$ & $1.00000$ & No & zero composite PSP$_2$ \\
+$\Delta_{10}^N$ ($\mathrm{GK}_1 \ne \log_2(4/3)$) & $1{,}224 / 2{,}944$ & $0.95056$ & $1.00000$ & No & near ref.\ $\mathrm{GK}_1$ \\
+$\Delta_{10}^{N'}$ ($\mathrm{GK}_1 \ne \log_2(4/3)$) & $1{,}170 / 2{,}899$ & $0.21761$ & $0.42841$ & No & near ref.\ $\mathrm{GK}_1$ \\
+$\Delta_{10}^{N,\mathrm{alt}}$ ($\mathrm{GK}_1 \ne \log_2(4/3)$) & $1{,}243 / 2{,}948$ & $0.47797$ & $0.66915$ & No & near ref.\ $\mathrm{GK}_1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As an additional anti-mirage safeguard for concatenation constants, \path{verify_paper25.py} confirms that a run of $200$ consecutive $5$-digit integers $10001, 10002, \dots, 10200$ followed by $10202$ (since $10201 = 101^2$ is reducible at level $k = 4$ above $10^4$) agrees digit-for-digit with the exact rational $\frac{10000}{99999} + \frac{10^5}{99999^2}$ across $1{,}004$ consecutive decimal digits, explaining why raw concatenation of dense multiplicative intervals above $b^k$ produces giant continued-fraction partial quotients that reflect arithmetic progressions rather than Diophantine rigidity.
+
+\section{Reproducibility, Open Problems, and Concluding Remarks}
+
+Every finite table entry, computational check, Shallit mirror, exact deficit, prime-valuation break, Engel chain, Oppenheim primorial identity, HCN congruence, CRT stratification, Fermat diagonal zero-count, lossless \texttt{.ceexp v3} Merkle round-trip, and Benjamini--Hochberg FDR control reported in this paper is independently checked and asserted by the self-contained script \path{verify_paper25.py} using \texttt{ceexp v4.1.0}, producing bit-identical masked output across all supported backends (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
+
+Three natural open problems emerge from the results proved here:
+\begin{enumerate}
+  \item \emph{Higher $\tau_r^{(b)}$ Liouville transcendence.} Does the Block-End Resynchronization Lemma extend unconditionally to $S_{\tau_r^{(b)}}$ for every $r \ge 3$ and every $b \ge 1$ (using the $r$-tuple primorial structure $Q_b(t_r)\cdots Q_b(t_2)Q_b(m)$)?
+  \item \emph{Equidistribution of modular inverses along $\HCN$.} In Corollary~\ref{cor:nb-inverse}, prove (or disprove) that the fractional sequence $\bigl((-m_b(n)^{-1}) \bmod s_b(n)\bigr)/s_b(n)$ is equidistributed modulo $1$ along classical HCNs for every fixed base $b \ge 2$.
+  \item \emph{Normality and irrationality of $\Delta_b^N$.} Despite the Fermat zero-digit density inflation of Proposition~\ref{prop:fermat-diag}, the $3{,}000$-digit prefix of $\Delta_{10}^N$ agrees closely with the Gauss--Kuzmin reference values ($K_0$, $\log_2(4/3)$); proving unconditionally that $\Delta_b^N$ is irrational (or transcendental) remains open.
+\end{enumerate}
+
+\section*{AI Usage Disclosure}
+The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+
+\begin{thebibliography}{99}
+\bibitem{AE44}
+L.~Alaoglu and P.~Erd\H{o}s,
+\emph{On highly composite and similar numbers},
+Trans.\ Amer.\ Math.\ Soc.\ \textbf{56} (1944), 448--469.
+\doi{10.2307/1990319}
+
+\bibitem{BH95}
+Y.~Benjamini and Y.~Hochberg,
+\emph{Controlling the false discovery rate: a practical and powerful approach to multiple testing},
+J.\ R.\ Stat.\ Soc.\ Ser.\ B Stat.\ Methodol.\ \textbf{57} (1995), 289--300.
+\doi{10.1111/j.2517-6161.1995.tb02031.x}
+
+\bibitem{Bu12}
+Y.~Bugeaud,
+\emph{Distribution Modulo One and Diophantine Approximation},
+Cambridge Tracts in Mathematics, vol.~193, Cambridge University Press, Cambridge, 2012.
+\doi{10.1017/CBO9781139017732}
+
+\bibitem{Ca10}
+R.~D.~Carmichael,
+\emph{Note on a new number theory function},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{16} (1910), 232--238.
+\doi{10.1090/S0002-9904-1910-01892-9}
+
+\bibitem{Ga76}
+J.~Galambos,
+\emph{Representations of Real Numbers by Infinite Series},
+Lecture Notes in Mathematics, vol.~502, Springer, Berlin, 1976.
+\doi{10.1007/BFb0081642}
+
+\bibitem{HW08}
+G.~H.~Hardy and E.~M.~Wright,
+\emph{An Introduction to the Theory of Numbers},
+6th ed., Oxford University Press, Oxford, 2008.
+\doi{10.1093/oso/9780199219858.001.0001}
+
+\bibitem{LP26h}
+N.~Le\'on Parra,
+\emph{M\"obius--Teichm\"uller Anti-Sequences of Modular Residue Operators: Exact $p$-adic Digit Extraction, Wieferich Criteria, and Dirichlet--Ces\`aro Laws},
+Zenodo, 2026. \doi{10.5281/zenodo.25388623}
+
+\bibitem{LP26p}
+N.~Le\'on Parra,
+\emph{Highly $r$-Almost-Prime-Divisible Numbers (tau\_r-Records), Decimal-Ring Arithmetic in $\mathbb{Z}[1/b]$, and Root Carry-Locking Phase Transitions},
+Zenodo, 2026. \doi{10.5281/zenodo.25399920}
+
+\bibitem{LP26q}
+N.~Le\'on Parra,
+\emph{Positional Zero-Padding Operators, Exact Multiplicative Engel Cascades, Diophantine Liouville Transitions, and Modular Power-Residue Thermometry},
+Zenodo, 2026. \doi{10.5281/zenodo.25402140}
+
+\bibitem{LP26s}
+N.~Le\'on Parra,
+\emph{Reciprocal Semiprime Zeros of the M\"obius--Teichm\"uller Anti-Sequence $g_b(pq) = 0$, Triple Modular Obstructions, and Mersenne-Factorization Parametrization},
+Zenodo, 2026. \doi{10.5281/zenodo.25389840} (Concept DOI).
+
+\bibitem{LP26u}
+N.~Le\'on Parra,
+\emph{Diophantine Rigidity of Super-Exponential Power-Tower Sums, Exact Determinant-$b$ M\"obius Scaling in Padded Continued Fractions, and Zero-Run Amplification on Metallic Numbers},
+Zenodo, 2026. \doi{10.5281/zenodo.25389923} (Concept DOI).
+
+\bibitem{NR97}
+J.-L.~Nicolas and G.~Robin,
+\emph{Highly composite numbers by Srinivasa Ramanujan},
+Ramanujan J.\ \textbf{1} (1997), 119--153.
+\doi{10.1023/A:1009764017495}
+
+\bibitem{Ra15}
+S.~Ramanujan,
+\emph{Highly composite numbers},
+Proc.\ London Math.\ Soc.\ Ser.~2, XIV (1915), 347--409.
+\doi{10.1112/plms/s2_14.1.347}
+
+\bibitem{Sh79}
+J.~O.~Shallit,
+\emph{Simple continued fractions for some irrational numbers},
+J.\ Number Theory \textbf{11} (1979), no.~2, 209--217.
+\doi{10.1016/0022-314X(79)90040-4}
+\end{thebibliography}
+
+\end{document}

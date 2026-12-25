@@ -10,8 +10,8 @@
 
 | Script | Scope | Return code | Lines | `stdout` SHA-256 |
 | :--- | :--- | ---: | ---: | :--- |
-| `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2) | 0 | 12 | `bf0d535d23d1beda290fbd188f68828b1413dd2461dc4f3715c10c2914684ea5` |
-| `papers/power-towers-mobius-scaling/verify_paper21.py` | exact verification of Paper 21 power-tower & Mobius theorems | 0 | 10 | `79f3de8681837318bafb32b8567083d7fe3339ff9c676d874ad6eff074fc3748` |
+| `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2) | 0 | 13 | `0508553da5246c242421a711c0f60e6a798572c2835c0736b4d1a6609f3b9046` |
+| `papers/power-towers-mobius-scaling/verify_paper21.py` | exact verification of Paper 21 power-tower & Mobius theorems | 0 | 11 | `1e76c1e7339f06f3520d466616f0937e72415d65d46f0eb0caa28205f5d34549` |
 
 ## 2. Two-Phase Sieve Classification (Proved vs. Confirmed vs. Pending vs. Noise)
 
