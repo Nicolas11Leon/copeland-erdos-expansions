@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.3.0 (unreleased)
+
+### Continuous integration
+- **Rate limits in `bibcheck --online` (#480):** of 125 runs of the `bibcheck` job from 20 to 24 December 2026, six failed, none on a reference: HTTP 429 from arXiv twice and a read timeout from arXiv once, HTTP 429 from Crossref on six DOIs once, and read timeouts from DataCite twice. Every retry waited 0.75, 1.5 and 3 s, so arXiv's spacing of 3 s put its four attempts within 10 s.
+  - HTTP 429 and 503 from Crossref and DataCite wait 2, 4, 8, 16 and 32 s before the retries (62 s in all). Any retryable failure from arXiv, which a run asks once (the corpus cites one arXiv identifier), waits 10, 20, 40, 60, 60 and 60 s (250 s); when its servers are at capacity arXiv answers HTTP 429 `Rate exceeded.` whatever the client's own rate. HTTP 500, 502 and 504 and network errors from Crossref and DataCite keep the waits of 4.2.0.
+  - A `Retry-After` header on HTTP 429 or 503, in seconds or as a date (RFC 9110), is honoured: the wait is the longer of the header and the schedule, and a request asked to wait more than 120 s fails at once. All the waits of a run share a budget of 300 s, past which a failure stands. Each retry is reported on stderr as it happens.
+  - A lookup that fails fails the later occurrences of its identifier without being sent again, and a DOI that Crossref does not hold and DataCite fails to answer is reported with DataCite's status instead of as missing from both.
+  - Every check is as strict as before: the retries only give the registries more time to answer.
+  - Tests: `tests/test_bibcheck.py` drives the retries with a scripted opener and clock, without network: the three schedules, `Retry-After` in both forms and past its cap, the budget across the requests of a run, arXiv's spacing, and one request per failed identifier.
+- **TeX Live from the Actions cache in `compile-papers` (#483):** of 122 runs of the job over the same days, installing TeX Live took 52 s at the median and 60 s at the 90th percentile: a few seconds to download the 125 MB of packages (25 to 51 MB/s in the runs sampled) and 31 to 48 s of `dpkg`. In five runs the Ubuntu mirror served them at 261 kB/s or less: three installs took 9 to 12 minutes, and two were still downloading when the job reached its 15 minutes.
+  - The job keeps the `.deb` files in the Actions cache, keyed on the files that apt resolves with their sizes and SHA-512 sums, and installs from them when the key matches, so the mirror serves only the indices of `apt-get update`.
+  - apt takes a file of the expected name and size in its archive directory without checking its hash, so every restored file is checked against its SHA-512 in the signed indices before the install; a file that does not match is downloaded again.
+  - The timeout stays at 15 minutes.
+
 ## 4.2.0 (2026-12-25)
 
 ### Shielded contracts (E1: #417)
