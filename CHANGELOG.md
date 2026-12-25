@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.2.0 (unreleased)
+## 4.2.0 (2026-12-25)
 
 ### Shielded contracts (E1: #417)
 - **Frozen boundary corpus of 4.1.0 (#423):** `tests/fixtures/frozen_v4_1_0.json` records what the sources of tag `v4.1.0` (native contract 13) return on fixed grids of boundary inputs, the baseline of every change of 4.2.0. `tests/test_frozen_v4_1_0.py` checks each outcome on the three backends against an oracle of its own and against the counts and SHA-256 digests of 4.1.0:
