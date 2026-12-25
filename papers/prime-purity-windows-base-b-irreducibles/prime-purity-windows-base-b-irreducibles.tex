@@ -524,7 +524,7 @@ $15$ & $62{,}500{,}000{,}000{,}000$ & $62{,}500{,}000{,}000{,}001$ & $687{,}500{
 
 Two natural finite-level notions of irreducibility for $m \in \{1, \dots, b^k - 1\}$ are the same-level irreducibles $D_k^{(b)}$ (no $a c = m b^k$ with $1 \le a, c < b^k$; this is the reducibility notion of~\cite{LP26p}) and the cross-level uncovered numerators $U_k^{(b)}$ (no $a' c' = m$ with $1 \le a' < b^i$, $1 \le c' < b^{k-i}$ for any $1 \le i \le k - 1$). In general these sets differ sharply (for instance, $|D_6^{(10)}| = 149{,}348$ while $|U_6^{(10)}| = 408{,}531$). We now prove that they coincide \emph{precisely} when the base is prime.
 
-\begin{theorem}[Prime-Base Collapse Theorem (Lean)]\label{thm:prime-base-collapse}
+\begin{theorem}[Prime-Base Collapse Theorem (Lean: all but Bertrand's step)]\label{thm:prime-base-collapse}
 For every integer base $b \ge 2$ and every precision level $k \ge 2$:
 \begin{enumerate}
   \item $D_k^{(b)} \subseteq U_k^{(b)}$ unconditionally.
@@ -693,9 +693,10 @@ author, and every numerical claim is reproduced by the script \path{verify_paper
 \section*{Formal verification}
 The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
 compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P22.lean}.
-Theorem~\ref{thm:prime-base-collapse} in full (the inclusion $D_k^{(b)} \subseteq U_k^{(b)}$, the splitting of
-same-level factorizations for a prime base, and the primes of $(b^{k-1}, b^k/p_1)$ in
-$U_k^{(b)} \setminus D_k^{(b)}$); in Theorem~\ref{thm:prime-power}, the digit balance $a + c = K - 1$, the
+Theorem~\ref{thm:prime-base-collapse}: the inclusion $D_k^{(b)} \subseteq U_k^{(b)}$, the splitting of
+same-level factorizations for a prime base, and the membership of every prime of $(b^{k-1}, b^k/p_1)$ in
+$U_k^{(b)} \setminus D_k^{(b)}$ (the existence of such a prime, by Bertrand's postulate, on which the `only if'
+direction of part~(2) and the bound $\ge 1$ in part~(3) rest, is not formalized); in Theorem~\ref{thm:prime-power}, the digit balance $a + c = K - 1$, the
 bound $L(p, K) < p^K$ for $p \ge 3$, and the two inequalities of part~(3b); the uniqueness of $p^*(b)$ in
 Theorem~\ref{thm:composite-phase}(1); in Theorem~\ref{thm:rary}, the factorization of part~(1a), the merge
 step and the pigeonhole bound of part~(2); and the numerical step $e^{13} < 625{,}000$,

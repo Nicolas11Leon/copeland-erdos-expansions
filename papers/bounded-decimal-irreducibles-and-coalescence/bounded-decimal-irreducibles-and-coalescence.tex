@@ -231,7 +231,7 @@ $b$ & $k$ & $p_1$ & $p_2 = u^*$ & Survived / Total & Observed & Asymptotic $\rho
 
 By Theorem~\ref{thm:barrier}, every even base $b$ forces $\min D_k^{(b)} \ge b^k / 2$, so the base-$10$ concatenation $x_k := 0.m_1 m_2 \cdots$ of $D_k^{(10)}$ lies just above $1/2$: $x_k = \frac{1}{2} + \varepsilon_k$ with $0 < \varepsilon_k \ll 1$. This induces an exact simultaneous locking across all four classical series/fraction expansions.
 
-\begin{theorem}[Barrier-$1/2$ Quadruple Resonance (Lean)]\label{thm:resonance}
+\begin{theorem}[Barrier-$1/2$ Quadruple Resonance (Lean: all but the L\"uroth digits)]\label{thm:resonance}
 Let $x = \frac{1}{2} + \varepsilon$ be any irrational real number with $0 < \varepsilon < \frac{1}{6}$. Denote its simple continued fraction by $[0; a_1, a_2, a_3, \dots]$, its Engel expansion by $(e_1, e_2, \dots)$, its L\"uroth expansion by $(d_1, d_2, \dots)$, and its Pierce expansion by $(p_1, p_2, p_3, \dots)$. Then
 \[
   e_1 = d_1 = 2, \qquad p_1 = 1,\; p_2 = 2, \qquad a_1 = a_2 = 1,
@@ -391,7 +391,7 @@ author, and every numerical claim is reproduced by the script \path{verify_paper
 The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
 compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P18.lean}.
 Lemma~\ref{lem:div-interval}; Theorem~\ref{thm:barrier}; Lemma~\ref{lem:5smooth-gap}; the residue
-$2^{2q} \bmod 2q = 4$ in Theorem~\ref{thm:ultracold}(3); Theorem~\ref{thm:resonance}; and, in
+$2^{2q} \bmod 2q = 4$ in Theorem~\ref{thm:ultracold}(3); Theorem~\ref{thm:resonance}, except for the L\"uroth digits; and, in
 Theorem~\ref{thm:coalescence}(1), the deduction of $e_1(Z_b) = m$, $e_2(C_b) = 2m$ and of the remainder
 identity from the digit bracket on $Z_b$. Theorem~\ref{thm:rq-survival}, the remaining parts of
 Theorem~\ref{thm:ultracold}, the sporadic coalescences and Proposition~\ref{prop:pseudo} are not

@@ -241,6 +241,13 @@ Since $b$ is odd, $8 \mid (b^2 - 1)$, so $v_2(b^2 - 1) \ge 3$ and hence $r + v_2
 In all three cases $v_p(b^{p^{kr}} - b^{p^r}) \ge r + 1$, proving $b^{p^{kr}} \equiv b^{p^r} \pmod{p^{r+1}}$ and a fortiori modulo $p^r$, whence $N_b^{[k]}(p^r) = N_b(p^r)$.
 \end{proof}
 
+\begin{remark}[Relation to the Teichm\"uller digits of~\cite{LP26h}]\label{rem:p8-overlap}
+For an odd prime $p \nmid b$, part~(a) and the identity $N_b^{[k]}(p^r) = N_b(p^r)$ also follow
+from~\cite[Theorems~1(1) and~3(2)]{LP26h}, where $b^{p^r}$ is shown to agree with the Teichm\"uller lift
+of $b$ modulo $p^{r+1}$ (there $\omega_p(b)$ denotes that lift, not the valuation used here). Part~(a)
+holds for every prime $p$ and every integer $b$.
+\end{remark}
+
 \begin{corollary}[Sharpness and Wieferich lifting threshold]\label{cor:wieferich-lift}
 Let $b \in \Z \setminus \{0, \pm 1\}$, $r \ge 1$, and $k \ge 2$.
 \begin{enumerate}
@@ -1025,7 +1032,8 @@ Theorem~\ref{thm:invariance}(a) for every prime $p$ and every integer $b$; the e
 b^{p-1} \equiv 1 \pmod{p^r}$; the cancellation step in the proof of Theorem~\ref{thm:radical-crt};
 the counterexample $n = 392$ for $b \in \{2, 3, 5, 10\}$ and the congruence $n(n-1) \not\equiv 0
 \pmod 3$ in Corollary~\ref{cor:powerful-refutation}(b); and Lemma~\ref{lem:traceless}. The exact
-valuations, the Vandermonde laws, the half-exponent expansions and the matrix decomposition are not
+valuations, the Vandermonde laws, the half-exponent expansions and the two-component decomposition of
+Theorem~\ref{thm:gl2-decomp} are not
 formalized; the computations are verified by the Python script, not by Lean.
 
 \begin{thebibliography}{19}
@@ -1099,6 +1107,11 @@ Zenodo, 2026. \doi{10.5281/zenodo.25387827}
 N.~Le\'on Parra,
 \emph{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
 Zenodo, 2026. \doi{10.5281/zenodo.25388300}
+
+\bibitem{LP26h}
+N.~Le\'on Parra,
+\emph{M\"obius--Teichm\"uller Anti-Sequences of Modular Residue Operators: Exact $p$-adic Digit Extraction, Wieferich Criteria, and Dirichlet--Ces\`aro Laws},
+Zenodo, 2026. \doi{10.5281/zenodo.25388623}
 
 \bibitem{MR07}
 R.~J.~McIntosh and E.~L.~Roettger,

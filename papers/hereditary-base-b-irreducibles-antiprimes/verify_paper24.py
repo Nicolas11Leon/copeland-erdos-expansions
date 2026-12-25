@@ -1017,31 +1017,33 @@ def verify_section_4() -> None:
         2: (1, 1, 0, 0, Fraction(1, 1), 1, 0, 0, None, None),
         3: (4, 4, 0, 0, Fraction(1, 1), 4, 0, 0, None, None),
         4: (19, 21, 2, 1, Fraction(11, 14), 20, 1, 0, 187, 209),
-        5: (152, 172, 20, 6, Fraction(23, 30), 162, 10, 0, 1817, 2171),
-        6: (1493, 1729, 236, 109, Fraction(43, 55), 1577, 84, 0, 23521, 28373),
-        7: (19865, 22344, 2479, 610, Fraction(43, 51), 20755, 890, 0, 431591, 484441),
-        8: (307341, 340395, 33054, 8337, Fraction(43, 51), 317733, 10392, 0, 8178901, 9295703),
+        5: (152, 172, 20, 6, Fraction(23, 30), 156, 4, 0, 1817, 2257),
+        6: (1493, 1729, 236, 109, Fraction(43, 55), 1510, 17, 0, 23521, 29839),
+        7: (19865, 22344, 2479, 610, Fraction(43, 51), 19981, 116, 0, 431591, 506777),
+        8: (307341, 340395, 33054, 8337, Fraction(43, 51), 308031, 690, 0, 8178901, 9653249),
     }
     exp_right = {
         2: (2, 2, 0, 0, 2, 0, 0, None, None),
         3: (7, 7, 0, 0, 7, 0, 0, None, None),
         4: (35, 37, 2, 1, 36, 1, 0, 247, 221),
-        5: (280, 307, 27, 14, 288, 8, 0, 2987, 2483),
-        6: (2814, 3054, 240, 105, 2891, 77, 0, 37981, 31841),
-        7: (37720, 40194, 2474, 568, 38636, 916, 0, 571003, 538669),
-        8: (588812, 620359, 31547, 5510, 600031, 11219, 0, 10854227, 10140539),
+        5: (280, 307, 27, 14, 285, 5, 0, 2987, 2369),
+        6: (2814, 3054, 240, 105, 2831, 17, 0, 37981, 30337),
+        7: (37720, 40194, 2474, 568, 37829, 109, 0, 571003, 514601),
+        8: (588812, 620359, 31547, 5510, 589500, 688, 0, 10854227, 9765709),
     }
     exp_omega_l = {4: (2, 0), 5: (19, 1), 6: (223, 13), 7: (2276, 203)}
     exp_nogap = {4: (3, 1), 5: (83, 8), 6: (1276, 65), 7: (22181, 690), 8: (405403, 8040)}
 
-    def run_sieve(Q: int, ps: tuple[int, ...], divs: list[int], mask: bytearray, tl: Fraction, tr: Fraction, cnt_om: bool) -> dict[str, int | None]:
+    def run_sieve(Q: int, ps: tuple[int, ...], divs: list[int], mask: bytearray, tl: Fraction, tr: Fraction, cnt_om: bool, full: bool = False) -> dict[str, int | None]:
+        # Cofactors e = m / t with t >= 2. Model A only needs e <= isqrt; Model B (full=True) needs every
+        # coprime cofactor, since a reduction m < t s < Q with s smooth may pair a small t with a large s.
         pk = ps[-1]
         half_q = Q // 2
         two_q = 2 * Q
         off_l = half_q + 1
         off_r = Q + 1
         surv_l = bytearray(mask[off_l:Q])
-        for t in range(pk + 1, math.isqrt(Q) + 1):
+        for t in range(pk + 1, ((Q - 1) // 2 if full else math.isqrt(Q)) + 1):
             if not mask[t]:
                 continue
             idx = bisect.bisect_right(divs, t)
@@ -1049,7 +1051,7 @@ def verify_section_4() -> None:
                 u = divs[idx]
                 slice_mark_zero(surv_l, off_l, max(off_l, 2 * t), min(Q - 1, (Q * t - 1) // u), t)
         surv_r = bytearray(mask[off_r:two_q])
-        for t in range(pk + 1, math.isqrt(two_q) + 1):
+        for t in range(pk + 1, (Q - 1 if full else math.isqrt(two_q)) + 1):
             if not mask[t]:
                 continue
             idx = bisect.bisect_left(divs, t) - 1
@@ -1136,7 +1138,7 @@ def verify_section_4() -> None:
                     th_sf = cand
         ra = run_sieve(Q, ps, q_divs, mask, tl, tr, cnt_om=(4 <= k <= 7))
         sm = smooth_up_to(ps, 2 * Q)
-        rb = run_sieve(Q, ps, sm, mask, tl, tr, cnt_om=False)
+        rb = run_sieve(Q, ps, sm, mask, tl, tr, cnt_om=False, full=True)
         assert (
             ra["pi_l"], ra["tot_l"], ra["imp_l"], ra["imp_l_bel"], th_sf,
             rb["tot_l"], rb["imp_l"], rb["imp_l_bel"], ra["first_l"], rb["first_l"],

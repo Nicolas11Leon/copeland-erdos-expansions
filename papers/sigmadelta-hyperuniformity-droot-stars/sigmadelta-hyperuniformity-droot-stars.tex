@@ -361,7 +361,7 @@ For each integer root degree $d \ge 2$, define the cumulative-angle unit-step po
 \end{equation}
 where $\{\sqrt[d]{j}\} = j^{1/d} - \lfloor j^{1/d} \rfloor$. Exponential-sum polygons of fractional-part angles belong to the classical geometry of \emph{curlicues}~\cite{DM81,BeGo88}; whereas classical curlicue renormalization treats quadratic Weyl phases $\{n^2\alpha\}$~\cite{BeGo88}, here the algebraic root blocks $k^d \le j \le (k+1)^d - 1$ ($\lfloor j^{1/d} \rfloor = k$ constant) produce exact rational block polynomials $P_d(k) \in \Q[k]$, Korselt--Carmichael regularity conditions, and permanent global orientation locking to $\zeta(-1/d)$. Specifically, writing $j = k^d + t$, Taylor expansion gives $j^{1/d} - k = \frac{t}{d k^{d-1}} + O(t^2 k^{1-2d})$, so the cumulative phase $\sum_{s=1}^t \{\sqrt[d]{k^d + s}\} \approx \frac{t(t+1)}{2 d k^{d-1}}$ defines a quadratic-phase Fresnel / van der Corput zone of length $t = \Theta(k^{(d-1)/2})$ near $j = k^d$, aligning consecutive unit steps into a coherent straight \emph{Fresnel arm} oriented at angle $\theta_{k^d}^{(d)}$; near the midpoint of the block, $\{\sqrt[d]{j}\} \approx 1/2$ causes alternating step cancellations that form a compact knot. The global geometry of $(z_N^{(d)})$ is therefore governed by the block-by-block phase increments $\sum_{j=k^d}^{(k+1)^d-1} \{\sqrt[d]{j}\} \bmod 1$.
 
-\begin{theorem}[Exact block polynomial and closed-form cumulative phase (Lean)]\label{thm:block-poly}
+\begin{theorem}[Exact block polynomial and closed-form cumulative phase (Lean: closed form and (2))]\label{thm:block-poly}
 For every integer $d \ge 2$ and $k \ge 0$, define the leading Euler--Maclaurin block polynomial
 \[
   P_d(k) := \int_{k^d}^{(k+1)^d} (x^{1/d} - k)\,dx - \frac{1}{2} \in \Q[k].
@@ -613,7 +613,8 @@ The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathli
 compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P9.lean}.
 The finite identity~\eqref{eq:retro} and Part~(3) of Theorem~\ref{thm:duality}; Part~(1) of
 Theorem~\ref{thm:hyperuniformity} and the rearrangement of $W_L^{(b)}$ used in Part~(2);
-Theorem~\ref{thm:block-poly}, including the evaluation of the integral defining $P_d(k)$; from
+Theorem~\ref{thm:block-poly}(2) and the evaluation in closed form of the integral defining $P_d(k)$ (its
+expansion~\eqref{eq:pd-poly} in powers of $k$ is not formalized); from
 Theorem~\ref{thm:trichotomy}, the congruence $(m + R)^n \equiv m^n \pmod n$, the half-shift
 $\Phi_d(m + R) \equiv \Phi_d(m) + \frac{1}{2} \pmod 1$ for even $d$, and the equivalence between a
 constant step and $n \mid m^n - m$ for all $m$; and from Proposition~\ref{prop:zcyc-nonvanishing}, the

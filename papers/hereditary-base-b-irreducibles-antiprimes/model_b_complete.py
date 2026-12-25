@@ -9,7 +9,7 @@ import bisect
 import heapq
 import sys
 from fractions import Fraction
-from math import gcd, isqrt
+from math import isqrt
 
 if not __debug__:
     raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
@@ -24,6 +24,13 @@ def check(cond: bool, msg: str) -> None:
 PRIMES = [2, 3, 5, 7, 11, 13, 17, 19]
 THETA = {2: Fraction(37, 48), 3: Fraction(13, 15), 4: Fraction(11, 12), 5: Fraction(37, 40), 6: Fraction(17, 18),
          7: Fraction(37, 39), 8: Fraction(23, 24)}
+# (total, composite impostors, extreme impostor) on the left and on the right, as in the tables of the paper
+EXPECTED = {"B": {2: (1, 0, None, 2, 0, None), 3: (4, 0, None, 7, 0, None), 4: (20, 1, 209, 36, 1, 221),
+                  5: (156, 4, 2257, 285, 5, 2369), 6: (1510, 17, 29839, 2831, 17, 30337),
+                  7: (19981, 116, 506777, 37829, 109, 514601), 8: (308031, 690, 9653249, 589500, 688, 9765709)},
+            "A": {2: (1, 0, None, 2, 0, None), 3: (4, 0, None, 7, 0, None), 4: (21, 2, 187, 37, 2, 247),
+                  5: (172, 20, 1817, 307, 27, 2987), 6: (1729, 236, 23521, 3054, 240, 37981),
+                  7: (22344, 2479, 431591, 40194, 2474, 571003), 8: (340395, 33054, 8178901, 620359, 31547, 10854227)}}
 THETA_R = {2: Fraction(47, 36), 3: Fraction(7, 6), 4: Fraction(11, 10), 5: Fraction(13, 12), 6: Fraction(17, 16),
            7: Fraction(19, 18), 8: Fraction(23, 22)}
 
@@ -97,6 +104,10 @@ def run(mi: int, isp: bytearray, model: str = "B") -> dict[str, object]:
             "max_r": max(imp_r) if imp_r else None}
 
 
+def key(x: dict[str, object]) -> tuple[object, ...]:
+    return (x["B_l"], x["I_l"], x["min_l"], x["B_r"], x["I_r"], x["max_r"])
+
+
 def main() -> int:
     top = int(sys.argv[1]) if len(sys.argv) > 1 else 8
     N = 2 * 9699690 + 2
@@ -109,8 +120,10 @@ def main() -> int:
         r = run(mi, isp)
         print(f"     P{mi}# Model B: {r}", flush=True)
         check(r["below"] == 0 and r["above"] == 0, f"P{mi}#: zero Model B breaches below theta* Q and above Theta* Q")
+        check(key(r) == EXPECTED["B"][mi], f"P{mi}#: Model B counts and extreme impostors as in the tables")
         ra = run(mi, isp, "A")
         print(f"     P{mi}# Model A: {ra}", flush=True)
+        check(key(ra) == EXPECTED["A"][mi], f"P{mi}#: Model A over every cofactor equals the sqrt-cutoff sieve of the tables")
     print("MODEL B COMPLETE: DONE")
     return 0
 

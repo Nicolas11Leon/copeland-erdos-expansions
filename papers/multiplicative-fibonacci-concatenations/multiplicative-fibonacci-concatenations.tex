@@ -339,7 +339,7 @@ In the companion modular-residue operator framework~\cite{LP26d}, define $N_b^{[
 
 The engine behind Theorem~\ref{thm:main-roth} is that the single rational approximation $R_n = \sum_{k=1}^{n-1} T_k + T_{n-1}/M_n$ of~\eqref{eq:Rn-def} simultaneously annihilates four---and when $\delta_{n-1} = 0$, five---consecutive concatenation terms by an exact rational identity, regardless of whether $\delta_n = 0$ or $\delta_n = -1$.
 
-\begin{proposition}[Unified Four-Term and Five-Term Telescoping Collapse (Lean)]\label{prop:collapse}
+\begin{proposition}[Unified Four-Term and Five-Term Telescoping Collapse (Lean: the two collapses)]\label{prop:collapse}
 Let $m_1, m_2, b \ge 2$ and $n \ge 5$. Recall $\widetilde{w}_n = b^{-\delta_n} w_n = w_{n-1} w_{n-2}$, $M_n = \widetilde{w}_n + w_{n-1} - 1 = w_{n-1}(w_{n-2} + 1) - 1$, and $R_n = \sum_{k=1}^{n-1} T_k + T_{n-1}/M_n$, and define $\mathrm{Num}_n := M_n R_n = M_n \sum_{k=1}^{n-1} T_k + T_{n-1}$.
 \begin{enumerate}
   \item \emph{(Unified $4$-term collapse)} For every $n \ge 5$ (both $\delta_n = 0$ and $\delta_n = -1$),
@@ -972,7 +972,7 @@ author, and every numerical claim is reproduced by the script
 \subsection*{Formal verification}
 The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
 compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P11.lean}.
-Proposition~\ref{prop:collapse} and the ten-term identity~\eqref{eq:collapse-10}, as identities in a
+The collapses~\eqref{eq:collapse-4} and~\eqref{eq:collapse-5} of Proposition~\ref{prop:collapse} and the ten-term identity~\eqref{eq:collapse-10}, as identities in a
 field under the relations $T_{k-1} = w_k T_k$ and~\eqref{eq:wk-rec}; the golden-ratio identities
 $1 + \phi^{-2} = \sqrt{5}\,\phi^{-1}$, $1 + \phi^{-3} = 2\phi^{-1}$, $\phi^4 + 1 = 3\phi^2$ and the ratio
 in~\eqref{eq:mediant-exp}; the evaluation $(\phi^{-1}a + c)/(\phi a + \phi^2 c) = \phi^{-2}$ behind the

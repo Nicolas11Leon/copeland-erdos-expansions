@@ -134,7 +134,7 @@ Let $p, q$ be distinct odd primes and set $d := \gcd(p - 1, q - 1)$.
 
 Because $d$ is even for odd primes $p, q$, Corollary~\ref{cor:coprime-order} strictly refines Theorem~\ref{thm:obstructions}(1): among the $4{,}371$ pairs of odd primes $p < q \le 500$, the mod-$8$ filter leaves $990$ pairs and Corollary~\ref{cor:coprime-order} eliminates a further $435/990$ ($43.9\%$), leaving $555$ admissible pairs.
 
-\begin{corollary}[Cross-Exclusion of the $(p - 1) \mid (q - 1)$ Congruence Family (Lean)]\label{cor:crt-exclusion}
+\begin{corollary}[Cross-Exclusion of the $(p - 1) \mid (q - 1)$ Congruence Family (Lean: key step)]\label{cor:crt-exclusion}
 Let $b \ge 2$ be an integer, and let $p, q$ be primes satisfying $b < p < q$ and $(p - 1) \mid (q - 1)$. Then $g_b(pq) \neq 0$. In particular, no semiprime in the congruence family governing small-residue CRT collapse in~\cite{LP26y} can ever be a zero of $g_b$ (even prior to imposing the size condition $b^p < pq$).
 \end{corollary}
 \begin{proof}
@@ -146,7 +146,7 @@ contradicting the necessary condition $b^{q - 1} \equiv 2 \pmod p$ of Theorem~\r
 \end{proof}
 
 \begin{remark}[Why Base $b = 3$ Has No Zeros Below $2 \times 10^9$]\label{rem:base3}
-Theorem~\ref{thm:obstructions} immediately explains the striking scarcity of $g_3(pq) = 0$ observed numerically. The smallest primes with tiny multiplicative order modulo $3$ are $13$ ($\ord_{13}(3) = 3$) and $11$ ($\ord_{11}(3) = 5$), both eliminated by obstruction~(1) ($13 \equiv 5 \pmod 8$, $11 \equiv 3 \pmod 8$). Among primes $p \equiv \pm 1 \pmod 8$, the smallest admissible orders are $p = 7$ ($\ord_7(3) = 6$, $r_7 = 2 \implies \gcd(3, 6) = 3 > 1$) and $p = 31$ ($\ord_{31}(3) = 30$, $r_{31} = 24 \implies \gcd(25, 30) = 5 > 1$), both eliminated by obstruction~(2c). The smallest primes that survive all three obstructions for $b = 3$ are $p = 17$ ($\ord_{17}(3) = 16$, $r_{17} = 14$, $\gcd(15, 16) = 1$) and $p = 23$ ($\ord_{23}(3) = 11$, $r_{23} = 7$).
+Theorem~\ref{thm:obstructions} immediately explains the striking scarcity of $g_3(pq) = 0$ observed numerically. The smallest primes with tiny multiplicative order modulo $3$ are $13$ ($\ord_{13}(3) = 3$) and $11$ ($\ord_{11}(3) = 5$), both eliminated by obstruction~(1) ($13 \equiv 5 \pmod 8$, $11 \equiv 3 \pmod 8$). Among primes $p \equiv \pm 1 \pmod 8$, $p = 7$ ($\ord_7(3) = 6$, $r_7 = 2 \implies \gcd(3, 6) = 3 > 1$) and $p = 31$ ($\ord_{31}(3) = 30$, $r_{31} = 24 \implies \gcd(25, 30) = 5 > 1$) are eliminated by obstruction~(2c), whereas the two smallest primes that survive all three obstructions for $b = 3$ are $p = 17$ ($\ord_{17}(3) = 16$, $r_{17} = 14$, $\gcd(15, 16) = 1$) and $p = 23$ ($\ord_{23}(3) = 11$, $r_{23} = 7$).
 \end{remark}
 
 \section{Exhaustive \texorpdfstring{$10^{10}$}{10**10} Base-\texorpdfstring{$2$}{2} Census and Multi-Base Discoveries}
@@ -334,7 +334,7 @@ author, and every numerical claim is reproduced by the script \path{verify_paper
 The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
 compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P19.lean}.
 The local step of Theorem~\ref{thm:crt} ($b^{pq} \equiv 2b \iff b^{q-1} \equiv 2$ modulo a prime
-$p \nmid b$); Parts~(1) and~(3) of Theorem~\ref{thm:obstructions}; Corollary~\ref{cor:crt-exclusion};
+$p \nmid b$); Parts~(1) and~(3) of Theorem~\ref{thm:obstructions}; the step $b^{q-1} \not\equiv 2 \pmod p$ of Corollary~\ref{cor:crt-exclusion};
 Theorem~\ref{thm:landau-5q}; in Theorem~\ref{thm:twins}, the identity $(\zeta + 1)^6 = 1$ for
 $\zeta^2 + \zeta + 1 = 0$ and the fact that $|z| = |z + 1| = 1$ forces $z^2 + z + 1 = 0$; and
 Theorem~\ref{thm:wief-mult}(2). The census, the Teichm\"uller-lift statements and the remaining parts are
