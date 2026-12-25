@@ -36,6 +36,9 @@ from ceexp.laurent import (  # noqa: E402
     trace_formal_branch,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # =============================================================================
 # Helper utilities: exact expansions for Fractions, quadratic irrationals,
 # and certified rational intervals [lo, hi].

@@ -1,6 +1,6 @@
 # ADR-0014: Contenedor Binario Entrópico `.ceexp` (`schema_version = 3`)
 
-- **Status:** Accepted; wire layout amended on 2026-12-20, before any release, by phase gate G-E3 ([Amendment](#amendment-2026-12-20-phase-gate-g-e3))
+- **Status:** Accepted; wire layout amended on 2026-12-20, before any release, by phase gate G-E3 ([Amendment](#amendment-2026-12-20-phase-gate-g-e3)); written in pieces since 4.2.0 (#438), in the same format
 - **Date:** 2026-12-19
 - **Tracking:** Epic E3 (#355), Ticket B3.1 (#356), Phase gate G-E3
 

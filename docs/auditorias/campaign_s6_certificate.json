@@ -1,6 +1,6 @@
 {
   "campaign": "v4.1-B5.1-part1-section-6-fast-verifiers",
-  "ceexp_version": "4.1.0",
+  "ceexp_version": "4.2.0",
   "empirical_sample": {
     "discovery_mod4_3": 9006,
     "discovery_n": 17983,
@@ -91,15 +91,15 @@
       "returncode": 0,
       "scope": "fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2)",
       "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
-      "stdout_lines": 12,
-      "stdout_sha256": "51f6a71715061b027fb41e762a571935942fbee0896f2cd06c8fd43d39c18be5"
+      "stdout_lines": 13,
+      "stdout_sha256": "0508553da5246c242421a711c0f60e6a798572c2835c0736b4d1a6609f3b9046"
     },
     {
       "returncode": 0,
       "scope": "exact verification of Paper 21 power-tower & Mobius theorems",
       "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
-      "stdout_lines": 10,
-      "stdout_sha256": "ff251aa1d56300a72b00632312468c0500675d01dbc710c957b10300f82ff740"
+      "stdout_lines": 11,
+      "stdout_sha256": "1e76c1e7339f06f3520d466616f0937e72415d65d46f0eb0caa28205f5d34549"
     }
   ]
 }

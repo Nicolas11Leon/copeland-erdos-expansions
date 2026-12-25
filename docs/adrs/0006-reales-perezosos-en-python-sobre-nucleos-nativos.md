@@ -1,6 +1,6 @@
 # ADR-0006: Lazy Reals Keep Their Python Orchestration over the Native Interval Kernels
 
-- **Status:** Accepted
+- **Status:** Accepted; extended in 4.2.0 by the [evaluation without recursion](#evaluation-without-recursion-420-440) (#440) and the [digits on balls](#digits-on-balls-420-443) (#443)
 - **Date:** 2026-12-12
 - **Issues:** #255 (R2.2), epic #240; follows [ADR-0004](0004-nucleo-rust-opcional-ceexp-core.md) and [ADR-0005](0005-aritmetica-de-enteros-grandes-dashu.md)
 

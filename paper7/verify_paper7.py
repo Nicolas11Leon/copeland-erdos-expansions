@@ -29,6 +29,9 @@ from ceexp import (  # noqa: E402
     verify_certificate,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # ---------------------------------------------------------------------------
 # Number-theoretic helpers (pure stdlib)
 # ---------------------------------------------------------------------------
