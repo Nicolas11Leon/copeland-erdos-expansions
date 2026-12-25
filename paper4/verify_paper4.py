@@ -17,6 +17,9 @@ import math
 import statistics
 import time
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 
 # ---------------------------------------------------------------------------
 # Number-theoretic helpers (pure stdlib)
@@ -801,7 +804,7 @@ def verify_theorem_2() -> None:
     assert wrap_b2_ge7 == 0, "Unexpected wrap-around for b=2, n>=7"
 
     # 2C(3a) [EXACT / CERTIFIED] Rigorous Fraction intervals for multi-lag rho_h(2), h in {1,2,3,4,5,6,8}
-    # Rosser-Schoenfeld (1962) Thm 10 gives theta(x) > x*(1 - 1/(2 ln x)) > 0.92*x > 0.84*x for x >= 563.
+    # Rosser-Schoenfeld (1962) give theta(x) > x*(1 - 1/(2 ln x)) > 0.92*x > 0.84*x for x >= 563.
     # For 101 <= n <= 600, verify theta(n) > 0.84*n exactly in integer arithmetic via exp(0.84) < 58/25 < P(n)^(1/n):
     x_084 = Fraction(84, 100)
     exp_084_ub = sum(x_084 ** t / math.factorial(t) for t in range(15)) + (

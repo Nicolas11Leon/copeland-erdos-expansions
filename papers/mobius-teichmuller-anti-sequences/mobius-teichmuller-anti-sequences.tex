@@ -176,7 +176,7 @@ For an odd prime $p$ and any integer $b$ with $p \nmid b$, Hensel's lemma applie
 \]
 Writing its canonical $p$-adic expansion as $\omega_p(b) = \sum_{j=0}^{\infty} d_j\, p^j$ with digits $d_j \in \{0, 1, \dots, p-1\}$, we have $d_0 = b \bmod p \in \{1, \dots, p-1\}$. The following theorem proves that $g_b(p^r)$ extracts these digits verbatim.
 
-\begin{theorem}[M\"obius--Teichm\"uller $p$-adic Digit Extraction]\label{thm:teichmuller}
+\begin{theorem}[M\"obius--Teichm\"uller $p$-adic Digit Extraction (Lean: finite form)]\label{thm:teichmuller}
 Let $b \ge 2$ be an integer and let $p$ be an odd prime with $p \nmid b$. Write $\omega_p(b) = \sum_{j=0}^{\infty} d_j\, p^j \in \Z_p^\times$ ($d_j \in \{0, \dots, p-1\}$). Then:
 \begin{enumerate}
   \item \emph{(Exact Lifting-the-Exponent valuation)} For every integer $r \ge 0$,
@@ -226,7 +226,7 @@ Since $\omega_p(b) \in \Z_p^\times$, we obtain $v_p(b^{p^r} - \omega_p(b)) = v_p
 
 The two hypotheses excluded by Theorem~\ref{thm:teichmuller}---namely $p = 2$ (with $b$ odd) and $p \mid b$---govern completely distinct boundary phenomena. Both are resolved sharply below.
 
-\begin{proposition}[Sharp Boundary Laws for $p = 2$ and $p \mid b$]\label{prop:boundary}
+\begin{proposition}[Sharp Boundary Laws for $p = 2$ and $p \mid b$ (Lean: parts)]\label{prop:boundary}
 Let $b \ge 2$ be an integer and $k \ge 1$.
 \begin{enumerate}
   \item \emph{($p = 2$, $b$ odd: collapse of $\mu_2$ to $\mu_1$)} For every odd integer $b \ge 3$ and every $r \ge 1$,
@@ -391,7 +391,7 @@ In \texttt{verify\_paper8.py}, Theorems~\ref{thm:teichmuller} and~\ref{thm:varia
 
 A prime $p$ is a \emph{base-$b$ Wieferich prime}~\cite{Wi09,Mo93,CDP97,DK11,Si88} if $b^{p-1} \equiv 1 \pmod{p^2}$ (i.e.\ $q_p(b) = 0$), and a \emph{base-$b$ super-Wieferich prime} (order $m = 2$) if $b^{p-1} \equiv 1 \pmod{p^3}$~\cite{KR05}. While the Fermat quotient $q_p(b)$ and its $p$-divisibility criteria are classical~\cite{Le05,EM97}, Theorem~\ref{thm:teichmuller} packages every higher-order congruence $b^{p-1} \equiv 1 \pmod{p^{m+1}}$ simultaneously into the single M\"obius difference $g_b(p^r) = d_{r-1} p^{r-1}$. Because $g_b(p^2) = d_1 p$, it is tempting to equate $g_b(p^2) = 0$ with $q_p(b) = 0$. The following theorem derives the exact relation between $d_1$ and $q_p(b)$, proving that $p > b$ is sharp and completely classifying all $p < b$ discrepancies (while Theorem~\ref{thm:variants}(3) removes the $p > b$ restriction via $a_1$).
 
-\begin{theorem}[Exact Shift Identity and Higher-Order Wieferich Equivalence]\label{thm:wieferich}
+\begin{theorem}[Exact Shift Identity and Higher-Order Wieferich Equivalence (Lean: (1))]\label{thm:wieferich}
 Let $b \ge 2$ be an integer and let $p$ be an odd prime with $p \nmid b$. Write the base-$p$ expansion of $b$ as $b = \sum_{j=0}^{\infty} b_j\, p^j$ with $b_0 = b \bmod p \in \{1, \dots, p-1\}$ and $b_1 = \lfloor b / p \rfloor \bmod p \in \{0, \dots, p-1\}$. Then:
 \begin{enumerate}
   \item \emph{(Exact shift identity)} The first non-leading Teichm\"uller digit $d_1 = g_b(p^2)/p$ satisfies
@@ -526,7 +526,7 @@ Table~\ref{tab:wieferich-census} records the complete verified census across all
 
 Moving from prime powers to squarefree composites reveals an exact algebraic correspondence between $g_b(n)$ and base-$b$ Fermat pseudoprimes~\cite{PSW80} and Carmichael numbers~\cite{Ca10,AGP94}.
 
-\begin{theorem}[Semiprime Fermat-Pseudoprime Equivalence, Sharp $p \le b$ Taxonomy, and Carmichael Formula]\label{thm:semiprimes}
+\begin{theorem}[Semiprime Fermat-Pseudoprime Equivalence, Sharp $p \le b$ Taxonomy, and Carmichael Formula (Lean: (1))]\label{thm:semiprimes}
 Fix an integer base $b \ge 2$.
 \begin{enumerate}
   \item \emph{(Semiprime equivalence for $p > b$; an immediate restatement of the Fermat test)} Let $n = pq$ be a semiprime with distinct primes $p < q$. Whenever $p > b$,
@@ -637,7 +637,7 @@ $294{,}409$ & $37 \cdot 73 \cdot 109$ & $+2$ & $+0.00001$ & $-7{,}291$ & $-5{,}6
 
 Table~\ref{tab:carmichael} records $g_b(n)$ on all $12$ Carmichael numbers $\le 50{,}000$ together with the sharp counterexample $n = 294{,}409$. We now prove why $g_2(p_1 p_2 p_3) = +2$ is the exact sharp maximum across all $3$-prime Carmichael numbers and completely classify its occurrence in the Chernick family~\cite{Ch39}.
 
-\begin{theorem}[Sharp $3$-Prime Carmichael Upper Bound and Pairwise Pseudoprime Criterion]\label{thm:carmichael-bound}
+\begin{theorem}[Sharp $3$-Prime Carmichael Upper Bound and Pairwise Pseudoprime Criterion (Lean)]\label{thm:carmichael-bound}
 Let $n = p_1 p_2 p_3$ ($p_1 < p_2 < p_3$) be a $3$-prime Carmichael number.
 \begin{enumerate}
   \item For every integer base $b$ with $2 \le b < p_1$ and every pairwise semiprime $p_i p_j$ ($1 \le i < j \le 3$), $f_b(p_i p_j) \ge 2$.
@@ -903,7 +903,28 @@ Three open problems follow naturally from Theorems~\ref{thm:teichmuller}--\ref{t
 (iii) classifying all Carmichael numbers with $g_b(n) > 0$, explaining why every positive hit among the $1{,}000$ three-prime Carmichaels below $10^{12}$ across $b \in \{2, 3, 5, 7, 10\}$ ($28$ Chernick and $51$ non-Chernick instances) attains the exact ceiling $g_b(n) = +b$ with zero intermediate values in $[0, b-1]$.
 
 \subsection*{Declaration of Generative AI Use}
-In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script
+\nolinkurl{papers/mobius-teichmuller-anti-sequences/verify_paper8.py}.
+
+\subsection*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P8.lean}.
+From Theorem~\ref{thm:teichmuller}: the congruence $b^{p^{r+1}} \equiv b^{p^r} \pmod{p^{r+1}}$ and its
+consequence that $g_b(p^{r+1})$ is a non-negative multiple $d\,p^r$ with $0 \le d < p$ (the statement
+of Part~(2) without reference to $\Z_p$). From Proposition~\ref{prop:boundary}: the bound
+$2^{r+2} \mid b^{2^r} - 1$ for odd $b$, the value $f_b(2^r) = 1$, and the vanishing of $f_b(p^r)$ and
+$f_b^{[k]}(p^r)$ for $p \mid b$. Part~(1) of Theorem~\ref{thm:wieferich}, stated for the two base-$p$
+digits of $b^p \bmod p^2$; Part~(1) of Theorem~\ref{thm:semiprimes}; and
+Theorem~\ref{thm:carmichael-bound}. The remaining results, in particular those that use $\Z_p$, the
+Legendre symbol beyond Euler's criterion, or limits, are not formalized; the computations are verified
+by the Python script, not by Lean.
 
 \begin{thebibliography}{22}
 
@@ -980,17 +1001,17 @@ preprint, 2026.
 \bibitem{LP26d}
 N.~Le\'on Parra,
 \emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
-Zenodo, 2026. \doi{10.5281/zenodo.25387827}
+Zenodo, 2026. \doi{10.5281/zenodo.25387825}
 
 \bibitem{LP26g}
 N.~Le\'on Parra,
 \emph{Inverse, Higher-Order, Fractional, and Vectorial Modular Residue Operators},
-Zenodo, 2026. \doi{10.5281/zenodo.25388300}
+Zenodo, 2026. \doi{10.5281/zenodo.25388299}
 
 \bibitem{LP26sw}
 N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
-software v1.7.0, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+software, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
 
 \bibitem{Le05}
 M.~Lerch,

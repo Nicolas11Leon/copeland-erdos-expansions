@@ -149,7 +149,7 @@ Powerful/Achilles tables~\ref{tab:powerful-conv}, \ref{tab:pow-vs-ach} & Empiric
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:overview} summarizes our main dichotomy across all four families. Throughout this paper, we maintain a strict epistemic boundary between unconditionally proved theorems, conditional consequences of standard analytic hypotheses (such as the Riemann Hypothesis or Cram\'er--Gallagher prime-gap asymptotics), probabilistic model predictions (tagged \texttt{[Probabilistic Freeze-Bridge Model]}), and finite-sample numerical observations explicitly tagged \texttt{[emp]}. Every numerical table, exact identity, and algebraic/interval certificate is independently verified in pure Python standard-library integer arithmetic together with \texttt{ceexp} (\texttt{v1.8.0}, zero external scientific packages, zero ambiguous carries) by the standalone script \nolinkurl{verify_root_carry_locking.py} described in Section~\ref{sec:verify}.
+Table~\ref{tab:overview} summarizes our main dichotomy across all four families. Throughout this paper, we maintain a strict epistemic boundary between unconditionally proved theorems, conditional consequences of standard analytic hypotheses (such as the Riemann Hypothesis or Cram\'er--Gallagher prime-gap asymptotics), probabilistic model predictions (tagged \texttt{[Probabilistic Freeze-Bridge Model]}), and finite-sample numerical observations explicitly tagged \texttt{[emp]}. Every numerical table, exact identity, and algebraic/interval certificate is independently verified in pure Python standard-library integer arithmetic together with \texttt{ceexp} (zero external scientific packages, zero ambiguous carries) by the standalone script \nolinkurl{verify_root_carry_locking.py} described in Section~\ref{sec:verify}.
 
 % ===========================================================================
 \section{Exact Asymptotics, Sharp Thresholds, and Continued Fractions of \texorpdfstring{$\sqrt{a_n a_{n+1}}$}{sqrt(a\_n a\_\{n+1\})}}\label{sec:cf}
@@ -157,7 +157,7 @@ Table~\ref{tab:overview} summarizes our main dichotomy across all four families.
 
 We begin with the elementary Diophantine geometry of $\sqrt{a b}$ whenever $a < b$ are positive integers of the same parity.
 
-\begin{theorem}[Exact Rationalization and Sharp Two-Sided Remainder Bounds]\label{thm:rem-bounds}
+\begin{theorem}[Exact Rationalization and Sharp Two-Sided Remainder Bounds (Lean: (1) and the lower bounds in (2))]\label{thm:rem-bounds}
 Let $a \ge 1$ and $h \ge 1$ be integers, put $b := a + 2h$ (gap $g := b - a = 2h$) and $m := a + h = (a + b)/2 \ge 2$, so that $ab = m^2 - h^2$ with $1 \le h < m$. Define the upper-square deficit and fourth-order remainder by
 \begin{equation}\label{eq:delta-R-def}
   \delta(m, h) := m - \sqrt{m^2 - h^2},
@@ -214,7 +214,7 @@ Inverting~\eqref{eq:denom-chain} in~\eqref{eq:exact-delta-R} proves~\eqref{eq:de
 
 Notice that when $h = o(m)$, the inner bounds in~\eqref{eq:R-chain} match asymptotically to leading order: both $\frac{h^4}{8m^3}$ and $\frac{m h^4}{2(2m^2 - h^2)^2} = \frac{h^4}{8m^3}(1 + O(h^2/m^2))$ pin down $R(m, h)$ with relative precision $O(h^2/m^2)$. We now deduce the exact integer thresholds governing the floor, the fractional part, and the first two continued-fraction partial quotients of $\sqrt{ab}$. Recall that for $x \in (0, 1)$, its regular continued fraction $[0; a_1, a_2, \dots]$ has $a_1(x) = \lfloor 1/x \rfloor$ and $a_2(x) = \lfloor 1/(1/x - a_1) \rfloor$.
 
-\begin{theorem}[Exact Floor, $a_1 = 1$, and Closed-Form $a_2$ Thresholds]\label{thm:thresholds}
+\begin{theorem}[Exact Floor, $a_1 = 1$, and Closed-Form $a_2$ Thresholds (Lean: (1)--(2))]\label{thm:thresholds}
 Let $a \ge 1$, $h \ge 1$, $b = a + 2h$ ($g = 2h$), and $m = a + h$. Then:
 \begin{enumerate}
   \item \emph{(Exact floor threshold)} We have $\lfloor \sqrt{ab} \rfloor = m - 1$ if and only if
@@ -256,7 +256,7 @@ Write $2m = q h^2 + r$ with integers $q \ge 2$ and $0 \le r < h^2$. By~\eqref{eq
 
 When $h^2 \mid 2m$, the radicand $m^2 - h^2$ belongs to the negative Richaud--Degert branch studied in~\cite{LP26f} and admits a short periodic continued fraction. Remarkably, on consecutive odd prime products $p_n p_{n+1}$, this divisibility singles out twin primes uniquely, while cousin primes ($h = 2$) occupy a universal period-$6$ half-Richaud--Degert family.
 
-\begin{theorem}[Periodic Continued Fractions, Twin-Prime Exclusivity, and Cousin-Prime Period-$6$ Law]\label{thm:cf-periodic}
+\begin{theorem}[Periodic Continued Fractions, Twin-Prime Exclusivity, and Cousin-Prime Period-$6$ Law (Lean: exclusivity in (2))]\label{thm:cf-periodic}
 Let $a \ge 1$, $h \ge 1$, and $m = a + h$ satisfy $h^2 \le m - 1$.
 \begin{enumerate}
   \item \emph{(General negative Richaud--Degert case)} If $h^2 \mid 2m$, put $q := 2m / h^2 \in \Z_{\ge 3}$. Then
@@ -341,7 +341,7 @@ We now couple the consecutive prime products $a_k := p_k p_{k+1}$ ($k \ge 1$) in
 \]
 Because $p_k p_{k+1}$ is the product of two distinct primes, it is squarefree and non-square for every $k \ge 1$, so $x_k, \varepsilon_k \in (0, 1)$ unconditionally. We call an index $k$ with $c_k = 0$ a \emph{phase slip}.
 
-\begin{theorem}[Exact Phase-Slip Identity and Weighted Second-Moment Coupling]\label{thm:slip-id}
+\begin{theorem}[Exact Phase-Slip Identity and Weighted Second-Moment Coupling (Lean: step (1)$\Rightarrow$(2))]\label{thm:slip-id}
 Let $(c_k, r_k)_{k \ge 1}$ be the Model~A root-remainder chain on $a_k = p_k p_{k+1}$, and define the weighted second moment of prime gaps $W_2(N) := \sum_{k=2}^N \frac{g_k^2}{8p_k}$. Then:
 \begin{enumerate}
   \item \emph{(Besicovitch non-integrality)} For every $N \ge 1$, both $\sum_{k=1}^N \sqrt{p_k p_{k+1}}$ and $\sum_{k=1}^N \varepsilon_k$ are irrational (hence non-integer), and $r_N = 1 - \bigl\{\sum_{k=1}^N \varepsilon_k\bigr\} \in (0, 1)$.
@@ -389,7 +389,7 @@ where the last step uses $m_k > p_k$ and~\eqref{eq:R-chain}. By Baker, Harman, a
   \ll \int_3^\infty t^{1.33 - 2.475}\,dt
   = \int_3^\infty t^{-1.145}\,dt < \infty,
 \]
-and the $p_k^{-1.95}$ tail converges even faster. This establishes~\eqref{eq:higher-order-conv}.
+where the Abel boundary term $D_2(t)\,t^{-1.475}$ tends to~$0$; the $p_k^{-1.95}$ tail converges even faster. This establishes~\eqref{eq:higher-order-conv}.
 \end{proof}
 
 Theorem~\ref{thm:slip-id} reduces the carry-locking rate and the phase-slip count $Z(N)$ directly to the prime-gap second moment $D_2(x) := \sum_{p_k \le x,\, k \ge 2} g_k^2$; in particular, $Z(N)$ acts as a gap-free observable of $W_2(N)$ computable directly from root carry slips without extracting individual prime gaps. We now prove our main theorem on Model~A phase-locking: carries lock at $1$ with density~$1$, yet phase slips occur infinitely often at rate at least $\frac{1}{16}(\log p_N)^2$.
@@ -493,7 +493,7 @@ The ratio $2$ between Cram\'er--Gallagher's $\frac{1}{8}(\log p_N)^2$ and the un
 
 We now turn to the expanding Model~B dynamics on consecutive prime products $a_k = p_k p_{k+1}$. Remarkably, whereas uniform-slope Model~B chains have carry mean $\frac{b}{2}$, variance $\frac{b^2 + 2}{12}$, and negative lag-$1$ carry autocorrelation, upper-boundary locking $x_k = 1 - \varepsilon_k \to 1^-$ shifts the carry alphabet from $\{0, \dots, b\}$ onto $\{1, \dots, b\}$ and decorrelates carries completely.
 
-\begin{theorem}[Model~B Base-$b$ Shift and Exact Consequences of $1$D Remainder Equidistribution]\label{thm:modelB-lock}
+\begin{theorem}[Model~B Base-$b$ Shift and Exact Consequences of $1$D Remainder Equidistribution (Lean: identity~(1))]\label{thm:modelB-lock}
 Fix an integer base $b \ge 2$ and let $(c_k^{(b)}, r_k^{(b)})_{k \ge 1}$ be the Model~B chain on $a_k = p_k p_{k+1}$.
 \begin{enumerate}
   \item \emph{(Unconditional exact telescoping and carry-remainder coupling)} For every $N \ge 1$,
@@ -763,7 +763,7 @@ Notice that Theorem~\ref{thm:pow-eq}(3) upgrades the naive bound $\limsup \bar{c
 
 We next uncover a deeper structural phenomenon inside the square-freezing process: how often do multiple perfect squares appear \emph{consecutively} in $(a_k^{\mathrm{pow}})$, freezing the remainder $r_k$ across several steps in a row? Remarkably, consecutive square runs obey an absolute upper bound of length~$3$ and exact infinite-product densities governed by Besicovitch's theorem.
 
-\begin{theorem}[Consecutive-Square Run Obstruction and Exact Infinite-Product Densities]\label{thm:sq-runs}
+\begin{theorem}[Consecutive-Square Run Obstruction and Exact Infinite-Product Densities (Lean: (1))]\label{thm:sq-runs}
 Let $F_k := \1[a_k^{\mathrm{pow}} \in \Z^2] \in \{0, 1\}$ denote the square-freeze indicator on powerful numbers.
 \begin{enumerate}
   \item \emph{(Sharp run-length obstruction)} For every integer $m \ge 1$, there exists an integer $a \ge 1$ such that
@@ -933,7 +933,7 @@ Table~\ref{tab:pow-vs-ach} confirms every signature of Theorem~\ref{thm:sq-runs}
 % ===========================================================================
 
 \subsection{Pure-Python Verification Oracle and \texttt{ceexp} Certificates}\label{sec:oracle}
-Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is verified deterministically from a clean checkout using exclusively the Python standard library and \texttt{ceexp v1.7.0} (zero external scientific packages):
+Every exact inequality, continued-fraction law, phase-slip count, infinite-product constant, and empirical table in Sections~\ref{sec:cf}--\ref{sec:powerful} is verified deterministically from a clean checkout using exclusively the Python standard library and \texttt{ceexp} (zero external scientific packages):
 \begin{verbatim}
 PYTHONPATH=src python3 \
   papers/prime-gap-root-carry-locking/verify_root_carry_locking.py
@@ -950,7 +950,27 @@ Four natural problems remain open beyond Theorems~\ref{thm:rem-bounds}--\ref{thm
 \end{enumerate}
 
 \subsection*{Declaration of Generative AI Use}
-In the preceding version, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. For that version, the mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script
+\nolinkurl{papers/prime-gap-root-carry-locking/verify_root_carry_locking.py}.
+
+\subsection*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P13.lean}.
+The identities~\eqref{eq:exact-delta-R} and the lower bounds $\delta(m,h) > h^2/(2m)$,
+$R(m,h) > h^4/(8m^3)$ of Theorem~\ref{thm:rem-bounds}; Parts~(1)--(2) of Theorem~\ref{thm:thresholds};
+the twin-prime exclusivity in Theorem~\ref{thm:cf-periodic}(2); the deduction of~\eqref{eq:Z-exact}
+from the non-integrality in Theorem~\ref{thm:slip-id}(1); the identity~\eqref{eq:modelB-tel}; and
+Theorem~\ref{thm:sq-runs}(1), including the fact that $8a^2$ is never a square. The upper bounds of
+Theorem~\ref{thm:rem-bounds}, the continued-fraction expansions, the prime-gap estimates, the
+equidistribution results and the densities are not formalized; the computations are verified by the
+Python script, not by Lean.
 
 \begin{thebibliography}{15}
 
@@ -1011,7 +1031,7 @@ Acta Arith.\ \textbf{41} (1982), 85--99.
 \bibitem{LP26f}
 N.~Le\'on Parra,
 \emph{Prime-Square-Root Rationalizations, Richaud--Degert Collapse Laws, and Multi-Sequence Remainder Chains across Five Expansion Maps},
-Zenodo, 2026. \doi{10.5281/zenodo.25389849}
+Zenodo, 2026. \doi{10.5281/zenodo.25389848}
 
 \bibitem{MS04}
 H.~L.~Montgomery and K.~Soundararajan,

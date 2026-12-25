@@ -24,6 +24,9 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 PAPER_DIR = Path(__file__).resolve().parent
 MANIFEST_PATH = PAPER_DIR / "paper12_tables_manifest.json"
 SEARCH_MANIFEST_PATH = PAPER_DIR / "paper12_search_manifest.json"

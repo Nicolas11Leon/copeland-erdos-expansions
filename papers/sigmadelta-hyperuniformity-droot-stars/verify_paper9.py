@@ -46,6 +46,9 @@ from ceexp import (  # noqa: E402
 )
 from ceexp import __version__ as _CEEXP_VERSION  # noqa: E402
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 CERT_JSON_PATH = _HERE / "paper9_certificates.json"
 MANIFEST_JSON_PATH = _HERE / "paper9_data_manifest.json"
 EXACT_CHAINS_JSON_PATH = _HERE / "paper9_exact_chains_100k.json"

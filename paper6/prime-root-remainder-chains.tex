@@ -67,7 +67,7 @@ $p$ sits close to a square, and its algebraic rationalization
 \begin{equation}\label{eq:rat}
   \sqrt{p} - a = \frac{p - a^2}{\sqrt{p} + a}
 \end{equation}
-exposes a hidden quadratic unit structure across Richaud--Degert families~\cite{Ri66,De58,LP26b,LP26c,Sh84,Sh86}.
+exposes a hidden quadratic unit structure across Richaud--Degert families~\cite{De58,LP26b,LP26c,Sh84,Sh86}.
 In earlier work~\cite{LP26c}, the norm-$+1$ hyperbolic Pell family $x_m = \sqrt{m^2 - 1} - (m - 1)$ (whose
 radicand $m^2 - 1$ is composite for every $m \ge 3$) was shown to collapse universally in Pierce
 expansions while selecting only $m = 2^r + 1$ for direct entry into an invariant L\"uroth trap
@@ -183,7 +183,7 @@ Note that $u_C < \frac{1}{C - 1}$ for all $C \ge 3$, since $(C-1)^2 - C(C-1) + 1
 $0 < u_C < 1$. Moreover, $C^2 - 4$ is never a perfect square for $C \ge 3$, because $(C-1)^2 < C^2 - 4 < C^2$
 for $C \ge 3$.
 
-\begin{theorem}[Five-Map Characterization of $\U_C$]\label{thm:UC}
+\begin{theorem}[Five-Map Characterization of $\U_C$ (Lean: (2)--(4) and the first three digits of (5a))]\label{thm:UC}
 Let $C \ge 3$ and $u = u_C \in (0, 1)$ satisfy $u + u^{-1} = C$. Define the Chebyshev-type sequences
 \[
   C_1 = C, \quad C_{k+1} = C_k^2 - 2;
@@ -597,7 +597,7 @@ checked in \texttt{tests/test\_p6\_units\_dichotomy.py}.
 % ===========================================================================
 
 Rationalizing the fractional part of $\sqrt{m^2 \pm r}$ separates classical Richaud--Degert
-prime-producing quadratic families~\cite{Ri66,De58} into two algebraically dual regimes governed by
+prime-producing quadratic families~\cite{De58} into two algebraically dual regimes governed by
 whether the norm sign is $+r$ or $-r$ (extending predictable Pierce and Engel expansions of quadratic
 units~\cite{Sh84,Sh86,Go74}).
 
@@ -653,7 +653,7 @@ Setting $u := \alpha^2/r$, squaring $r/\alpha - \alpha = 2m$ gives
   u^{-1} + u = \frac{r}{\alpha^2} + \frac{\alpha^2}{r} = \frac{(r/\alpha - \alpha)^2 + 2r}{r} = \frac{4m^2}{r} + 2 = rq^2 + 2 \ge 4.
 \]
 Thus $u \in \U_{rq^2+2}$, so Theorem~\ref{thm:UC}(3) proves~(1a). The reflection $\Pierce(1 - \alpha) = [1] + \Pierce(\alpha)$
-for $q \ge 2$ follows from the Pierce reflection involution~\cite[Theorem~2.1]{LP26c} because $\alpha < 1/q \le 1/2$.
+for $q \ge 2$ follows from the Pierce reflection involution~\cite[Lemma~7]{LP26c} because $\alpha < 1/q \le 1/2$.
 For~(1b), $\alpha^{-1} = q + \frac{\alpha}{r} = q + \frac{1}{2m + \alpha}$ directly yields $[0; \overline{q, 2m}]$.
 For~(1c) ($r = 1$, $m \ge 2$), $\alpha^{-1} = 2m + \alpha \in (2m, 2m+1)$ gives $a_1 = g_1 = 2m + 1$.
 In Engel, $x_1 = (2m+1)\alpha - 1 = \alpha(1 - \alpha)$ and
@@ -985,7 +985,7 @@ $M_2 = \sqrt{2N} + O(1)$) yields~\eqref{eq:bias-2n} with $O(1/N)$ error. Exactly
 proves~\eqref{eq:bias-2n1}.
 \end{proof}
 
-\begin{theorem}[Model~B Exact Base-$b$ Telescoping Identity]\label{thm:modelB}
+\begin{theorem}[Model~B Exact Base-$b$ Telescoping Identity (Lean: (1)--(2))]\label{thm:modelB}
 For every positive integer sequence $(x_k)_{k \ge 1}$, every integer $b \ge 2$, and every $N \ge 1$:
 \begin{enumerate}
   \item $\sum_{k=1}^N c_k^{(b)} = \sum_{k=1}^N \{\sqrt{x_k}\} + (b - 1)\sum_{k=1}^{N-1} r_k^{(b)} - r_N^{(b)}$.
@@ -1136,7 +1136,7 @@ Let $(L_n)_{n \ge 0}$ ($L_0 = 2, L_1 = 1$) be the Lucas sequence and $\varphi = 
       \qquad
       \delta_{4k} := \frac{2}{L_{2k} + \sqrt{L_{2k}^2 - 2}}
       \in \left(\frac{1}{L_{2k}},\, \frac{2}{2L_{2k}-1}\right)
-      = \varphi^{-2k} + O\!\left(\varphi^{-6k}\right) \to 1^-,
+      = \varphi^{-2k} + O\!\left(\varphi^{-6k}\right) \to 0^+,
     \end{equation}
     which sits on the negative Richaud--Degert $r = 2$ branch of Theorem~\ref{thm:rd}(2b) with
     $m = L_{2k} \ge 3$ and forces Model~A ($b=1$) carry $c_{4k} = 1$ (with
@@ -1572,7 +1572,23 @@ $\approx 18\,\mathrm{s}$ with \texttt{gmpy2} and under $90\,\mathrm{s}$ in pure 
 Zimmermann Karatsuba \texttt{isqrt} and precision-doubling \texttt{iroot3} on $8$ CPU cores).
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}
+(\doi{10.5281/zenodo.24693622}), the computational tool with which the expansions, carry chains and
+certificates underlying the results of this paper were obtained and checked. All definitions, theorems,
+proofs and conclusions are the responsibility of the author, and every numerical claim is reproduced
+by the script \nolinkurl{paper6/verify_paper6.py}.
+
+\subsection*{Formal verification}
+Parts~(2)--(4) of Theorem~\ref{thm:UC} (Part~(3) is the Lean proof of Shallit's recurrence in the
+companion file for~\cite{LP26c}), the first three L\"uroth digits $[C, C+1, C]$ of Part~(5a), and
+Parts~(1)--(2) of Theorem~\ref{thm:modelB} are formally verified in Lean~4 with Mathlib (Lean v4.37.1,
+Mathlib v4.37.1); the files compile without \texttt{sorry}; see
+\nolinkurl{lean_formalizacion/LeanFormalizacion/P6.lean}. The remaining results are not formalized;
+the computations are verified by the Python script, not by Lean.
 
 \begin{thebibliography}{12}
 
@@ -1609,17 +1625,12 @@ preprint, 2026.
 \bibitem{LP26c}
 N.~Le\'on Parra,
 \emph{Doubly-exponential L\"uroth traps, Pierce reflection, formal Laurent duality, and divisor-spectrum menu densities},
-Zenodo, 2026. \doi{10.5281/zenodo.25389788}
+Zenodo, 2026. \doi{10.5281/zenodo.25389787}
 
 \bibitem{LP26d}
 N.~Le\'on Parra,
 \emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
-Zenodo, 2026. \doi{10.5281/zenodo.25387827}
-
-\bibitem{Ri66}
-C.~Richaud,
-\emph{Sur la r\'esolution des \'equations $x^2 - Ay^2 = \pm 1$},
-Atti Accad.\ Pontif.\ Nuovi Lincei \textbf{19} (1866), 177--182.
+Zenodo, 2026. \doi{10.5281/zenodo.25387825}
 
 \bibitem{RS62}
 J.~B.~Rosser and L.~Schoenfeld,

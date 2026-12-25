@@ -315,7 +315,7 @@ which rearranges to
 \[
   \phi \ln\!\left(\frac{(m_1 m_2^2)^{e_r}}{b^{c_r}}\right) = \ln\!\left(\frac{b^{a_r}}{(m_1 m_2)^{e_r}}\right).
 \]
-Set $\alpha := (m_1 m_2^2)^{e_r} / b^{c_r} \in \Q_{>0}$ and $\beta := b^{a_r} / (m_1 m_2)^{e_r} \in \Q_{>0}$, so that $\alpha^\phi = \beta$. If $\alpha = 1$, then $\beta = 1$ as well, giving simultaneously $(m_1 m_2^2)^{e_r} = b^{c_r}$ and $(m_1 m_2)^{e_r} = b^{a_r}$. Taking $v_r$ of the second equation gives $e_r(a_r + c_r) = a_r e_r$, hence $c_r = 0$ (as $e_r \ge 1$); substituting $c_r = 0$ into the first equation yields $(m_1 m_2^2)^{e_r} = 1$, contradicting $m_1, m_2 \ge 2$ and $e_r \ge 1$. Therefore $\alpha \in \Q_{>0} \setminus \{1\}$, while $\phi$ is an irrational algebraic number. By the Gelfond--Schneider theorem~\cite[Theorem~2.1]{Ba75}, $\alpha^\phi$ is transcendental, contradicting $\alpha^\phi = \beta \in \Q$.
+Set $\alpha := (m_1 m_2^2)^{e_r} / b^{c_r} \in \Q_{>0}$ and $\beta := b^{a_r} / (m_1 m_2)^{e_r} \in \Q_{>0}$, so that $\alpha^\phi = \beta$. If $\alpha = 1$, then $\beta = 1$ as well, giving simultaneously $(m_1 m_2^2)^{e_r} = b^{c_r}$ and $(m_1 m_2)^{e_r} = b^{a_r}$. Taking $v_r$ of the second equation gives $e_r(a_r + c_r) = a_r e_r$, hence $c_r = 0$ (as $e_r \ge 1$); substituting $c_r = 0$ into the first equation yields $(m_1 m_2^2)^{e_r} = 1$, contradicting $m_1, m_2 \ge 2$ and $e_r \ge 1$. Therefore $\alpha \in \Q_{>0} \setminus \{1\}$, while $\phi$ is an irrational algebraic number. By the Gelfond--Schneider theorem~\cite{Ba75}, $\alpha^\phi$ is transcendental, contradicting $\alpha^\phi = \beta \in \Q$.
 \end{proof}
 
 By Lemma~\ref{lem:asymptotics-lambda}(3), the finite set of primes dividing $b m_1 m_2$ partitions cleanly into two disjoint sets:
@@ -339,7 +339,7 @@ In the companion modular-residue operator framework~\cite{LP26d}, define $N_b^{[
 
 The engine behind Theorem~\ref{thm:main-roth} is that the single rational approximation $R_n = \sum_{k=1}^{n-1} T_k + T_{n-1}/M_n$ of~\eqref{eq:Rn-def} simultaneously annihilates four---and when $\delta_{n-1} = 0$, five---consecutive concatenation terms by an exact rational identity, regardless of whether $\delta_n = 0$ or $\delta_n = -1$.
 
-\begin{proposition}[Unified Four-Term and Five-Term Telescoping Collapse]\label{prop:collapse}
+\begin{proposition}[Unified Four-Term and Five-Term Telescoping Collapse (Lean: the two collapses)]\label{prop:collapse}
 Let $m_1, m_2, b \ge 2$ and $n \ge 5$. Recall $\widetilde{w}_n = b^{-\delta_n} w_n = w_{n-1} w_{n-2}$, $M_n = \widetilde{w}_n + w_{n-1} - 1 = w_{n-1}(w_{n-2} + 1) - 1$, and $R_n = \sum_{k=1}^{n-1} T_k + T_{n-1}/M_n$, and define $\mathrm{Num}_n := M_n R_n = M_n \sum_{k=1}^{n-1} T_k + T_{n-1}$.
 \begin{enumerate}
   \item \emph{(Unified $4$-term collapse)} For every $n \ge 5$ (both $\delta_n = 0$ and $\delta_n = -1$),
@@ -523,7 +523,7 @@ Both terms on the right are strictly positive (as $w_{n-1} > m_{n-2} \ge 2$ and 
 \[
   \frac{w_{n-1} - 1}{M_n} = \frac{1}{w_{n-2} + 1 + \frac{w_{n-2}}{w_{n-1} - 1}} < \frac{1}{w_{n-2}},
 \]
-and since $w_{n-2} > m_{n-3} \ge 6$ and $w_{n-1} > w_{n-2}$, we also have $w_{n-2} + 1 + \frac{w_{n-2}}{w_{n-1} - 1} < 2 w_{n-2}$, giving $\frac{1}{2 w_{n-2}} < \frac{w_{n-1} - 1}{M_n} < \frac{1}{w_{n-2}}$. For the tail,~\eqref{eq:wk-basic} and $m_n = m_{n-1} m_{n-2} = m_{n-2}^2 m_{n-3}$ yield
+and since $w_{n-2} > m_{n-3} \ge 6$ and $w_{n-1} > m_{n-2} = m_{n-3} m_{n-4} \ge 12$ (so that $\frac{w_{n-2}}{w_{n-1} - 1} < \frac{w_{n-2}}{11} < w_{n-2} - 1$), we also have $w_{n-2} + 1 + \frac{w_{n-2}}{w_{n-1} - 1} < 2 w_{n-2}$, giving $\frac{1}{2 w_{n-2}} < \frac{w_{n-1} - 1}{M_n} < \frac{1}{w_{n-2}}$. For the tail,~\eqref{eq:wk-basic} and $m_n = m_{n-1} m_{n-2} = m_{n-2}^2 m_{n-3}$ yield
 \[
   \frac{2}{w_{n+1}} < \frac{2}{m_n} = \frac{2}{m_{n-2}^2 m_{n-3}} < \frac{1}{b\, m_{n-3}} \le \frac{1}{w_{n-2}}
 \]
@@ -551,7 +551,7 @@ when $\delta_{n-1} = -1$, and with $\sqrt{5}$ replaced by $2$ when $\delta_{n-1}
 
 (2) Assume $c_D < \frac{3}{2\sqrt{5}}$, so that $\mu_{-1} := \frac{3}{\sqrt{5}\, c_D} > 2$ and $\mu_0 := \frac{3}{2 c_D} > \mu_{-1} > 2$. For any $\varepsilon > 0$ with $\mu_{-1} - \varepsilon > 2$, \eqref{eq:eff-exp} implies $0 < x_b - P_n/Q_n < Q_n^{-(\mu_{-1} - \varepsilon)}$ for all sufficiently large $n \in \mathcal{I}_0$ (since $Q_n \to \infty$). Taking $\varepsilon \to 0^+$ establishes $\mu(x_b) \ge \mu_{-1} > 2$ (and $\mu(x_b) \ge \mu_0$ if $\delta_{n-1} = \delta_n = 0$ infinitely often). By Roth's theorem~\cite{Ro55}, every real algebraic irrational has irrationality measure~$2$; hence $x_b(m_1, m_2)$ is transcendental.
 
-Finally, for every sufficiently large $n \in \mathcal{I}_0$,~\eqref{eq:eff-exp} gives $0 < x_b - P_n/Q_n < \frac{1}{2 Q_n^2}$. By Legendre's theorem on continued fractions~\cite[Theorem~1.8]{Bu12}, $P_n/Q_n$ is a regular continued-fraction convergent $p_{k_n}/q_{k_n}$ of $x_b$ (with $k_n$ even, as $P_n/Q_n < x_b$). Standard continued-fraction inequalities give
+Finally, for every sufficiently large $n \in \mathcal{I}_0$,~\eqref{eq:eff-exp} gives $0 < x_b - P_n/Q_n < \frac{1}{2 Q_n^2}$. By Legendre's theorem on continued fractions~\cite{Bu12}, $P_n/Q_n$ is a regular continued-fraction convergent $p_{k_n}/q_{k_n}$ of $x_b$ (with $k_n$ even, as $P_n/Q_n < x_b$). Standard continued-fraction inequalities give
 \[
   \frac{1}{(a_{k_n + 1} + 2) q_{k_n}^2} < \left|x_b - \frac{p_{k_n}}{q_{k_n}}\right| < \frac{1}{a_{k_n + 1} q_{k_n}^2},
 \]
@@ -756,7 +756,7 @@ The two smallest giant partial quotients of $x_{60}(2, 3)$ satisfy the exact ide
 
 Whenever a five-step wrap-around resonance occurs, a \emph{nested mediant} combining $R_n$ and $R_{n-1}$ triggers a second cascade of five additional term cancellations, collapsing ten consecutive terms down to $T_{n-10}$.
 
-\begin{proposition}[Second-Order Nested Mediant Family]\label{prop:mediant}
+\begin{proposition}[Second-Order Nested Mediant Family (Lean: identity in (1) and the ratio in (2))]\label{prop:mediant}
 Fix integers $m_1, m_2, b \ge 2$ and suppose $n \ge 11$ satisfies $\delta_n = \delta_{n-1} = \delta_{n-2} = \delta_{n-5} = \delta_{n-6} = 0$. Define the weighted mediant
 \begin{equation}\label{eq:Rstar-def}
   M_n^* := w_{n-5} M_n + (w_{n-6} - 1) M_{n-1}, \qquad
@@ -961,7 +961,27 @@ Our results leave three concrete Diophantine problems open:
 \end{enumerate}
 
 \subsection*{Declaration of Generative AI Use}
-During the preparation of this work, the author used Google Gemini (via the Antigravity coding assistant, 2026) for English language editing, \LaTeX{} typesetting, software engineering assistance in structuring Python verification scripts and unit tests, independent differential-oracle auditing, edge-case bug detection, and mathematical consistency checks. All mathematical proofs, certificates, and conclusions were independently verified and approved by the author, who takes full responsibility for the content of the publication.
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script
+\nolinkurl{papers/multiplicative-fibonacci-concatenations/verify_mult_fib.py}.
+
+\subsection*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P11.lean}.
+The collapses~\eqref{eq:collapse-4} and~\eqref{eq:collapse-5} of Proposition~\ref{prop:collapse} and the ten-term identity~\eqref{eq:collapse-10}, as identities in a
+field under the relations $T_{k-1} = w_k T_k$ and~\eqref{eq:wk-rec}; the golden-ratio identities
+$1 + \phi^{-2} = \sqrt{5}\,\phi^{-1}$, $1 + \phi^{-3} = 2\phi^{-1}$, $\phi^4 + 1 = 3\phi^2$ and the ratio
+in~\eqref{eq:mediant-exp}; the evaluation $(\phi^{-1}a + c)/(\phi a + \phi^2 c) = \phi^{-2}$ behind the
+equality case of~\eqref{eq:cD-min}; and the equivalence~\eqref{eq:single-prime-thresh}. The
+transcendence statements (which rest on the theorems of Roth, Ridout and Gelfond--Schneider), the
+valuation analysis and the certified computations are not formalized; the computations are verified
+by the Python script, not by Lean.
 
 \begin{thebibliography}{99}
 \raggedright
@@ -1028,17 +1048,17 @@ preprint, 2026.
 \bibitem{LP26sw}
 N.~Le\'on Parra,
 \emph{Engel and Pierce expansions of concatenation-normal constants (\texttt{ceexp})},
-software v1.7.0, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
+software, Zenodo, 2026. \doi{10.5281/zenodo.24693622}
 
 \bibitem{LP26d}
 N.~Le\'on Parra,
 \emph{Residues, Resonances, and $\mathcal{P}_b$-adic Extinction: Arithmetic Dynamics of the Concatenation-Residue Operator},
-Zenodo, 2026. \doi{10.5281/zenodo.25387827}
+Zenodo, 2026. \doi{10.5281/zenodo.25387825}
 
 \bibitem{LP26l}
 N.~Le\'on Parra,
 \emph{Prime-Power Residue Invariance, Vandermonde Conservation Laws, and One-Dimensional Matrix Fermat Quotients},
-Zenodo, 2026. \doi{10.5281/zenodo.25389812}
+Zenodo, 2026. \doi{10.5281/zenodo.25389811}
 
 \bibitem{Ma37}
 K.~Mahler,
