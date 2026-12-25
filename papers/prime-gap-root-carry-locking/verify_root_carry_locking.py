@@ -41,6 +41,9 @@ from ceexp import (  # noqa: E402
     verify_certificate,
 )
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # ---------------------------------------------------------------------------
 # Exact integer utilities and pure-stdlib zeta evaluation (Euler-Maclaurin)
 # ---------------------------------------------------------------------------

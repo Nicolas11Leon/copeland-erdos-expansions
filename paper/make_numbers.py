@@ -4,6 +4,9 @@ import math
 import statistics
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 root = Path(__file__).resolve().parent.parent
 res = root / "experiments" / "results"
 rep = json.loads((res / "certify_expansions.json").read_text())

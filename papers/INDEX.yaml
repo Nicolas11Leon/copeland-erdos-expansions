@@ -1,4 +1,4 @@
-# Canonical index of all 22 companion manuscripts (P1–P22) for `ceexp`.
+# Canonical index of all 25 companion manuscripts (P1–P25) for `ceexp`.
 # Every non-null path is relative to the repository root and verified on disk.
 papers:
   - id: P1
@@ -197,4 +197,31 @@ papers:
     tex: papers/prime-purity-windows-base-b-irreducibles/prime-purity-windows-base-b-irreducibles.tex
     verifier: papers/prime-purity-windows-base-b-irreducibles/verify_paper22.py
     readme: papers/prime-purity-windows-base-b-irreducibles/README.md
+    status: published-preprint
+
+  - id: P23
+    bibkey: LP26w
+    title: "Graded Base-b Irreducibles Across the Unit Mirror: Mersenne-Prime Frontiers, Dual Prime-Purity Invariants, Sharp Upper Walls, Asymmetric r-Ary Shattering, and Prime-Zeta Transfer"
+    dir: papers/graded-base-b-irreducibles-unit-mirror
+    tex: papers/graded-base-b-irreducibles-unit-mirror/graded-base-b-irreducibles-unit-mirror.tex
+    verifier: papers/graded-base-b-irreducibles-unit-mirror/verify_paper23.py
+    readme: papers/graded-base-b-irreducibles-unit-mirror/README.md
+    status: published-preprint
+
+  - id: P24
+    bibkey: LP26x
+    title: "Bilateral Near-Unit Barriers, Hereditary Truncatable Trees, Cantor Primorial Exhaustion, and Bounded-Factorization Antiprimes in Base-b Irreducibles"
+    dir: papers/hereditary-base-b-irreducibles-antiprimes
+    tex: papers/hereditary-base-b-irreducibles-antiprimes/hereditary-base-b-irreducibles-antiprimes.tex
+    verifier: papers/hereditary-base-b-irreducibles-antiprimes/verify_paper24.py
+    readme: papers/hereditary-base-b-irreducibles-antiprimes/README.md
+    status: published-preprint
+
+  - id: P25
+    bibkey: LP26y
+    title: "Universal Liouville Transcendence of Localized Semi-Antiprime Power-Tower Sums, Exact q_1-Adic Mersenne Peaks, and Carmichael Modular Inverse Laws on Highly Composite Numbers"
+    dir: papers/universal-liouville-towers-and-hcn-congruences
+    tex: papers/universal-liouville-towers-and-hcn-congruences/universal-liouville-towers-and-hcn-congruences.tex
+    verifier: papers/universal-liouville-towers-and-hcn-congruences/verify_paper25.py
+    readme: papers/universal-liouville-towers-and-hcn-congruences/README.md
     status: published-preprint

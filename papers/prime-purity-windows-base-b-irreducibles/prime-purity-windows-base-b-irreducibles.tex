@@ -46,7 +46,7 @@ Prime-Base Collapse, and $r$-Ary Shattering}
 \maketitle
 
 \begin{abstract}
-For an integer base $b \ge 2$ and precision level $k \ge 1$, let $D_k^{(b)}$ denote the set of numerators $m \in \{1, \dots, b^k - 1\}$ whose level-$k$ representation $m b^{-k}$ cannot be factored as $(a b^{-k})(c b^{-k})$ with $1 \le a, c < b^k$, and let $D_k^{(b),\times} := \{m \in D_k^{(b)} : \gcd(m, b) = 1\}$ be its coprime projection onto the non-unit irreducibles of $\Z[1/b]$. Writing $p_1 := p_{\min}(b)$ for the smallest prime factor of $b$ and $m_{\mathrm{imp}}(b, k) := \min\{m \in D_k^{(b),\times} : m \text{ composite}\}$, we establish a complete structural classification across all bases $b \ge 2$. First, $m \in D_k^{(b),\times}$ is characterized pointwise by the $b$-smooth divisor-successor inequality $\nxt_{S_k(b)}(t)\cdot(m/t) \ge b^k$ over all proper divisors $t \mid m$, where $S_k(b) := \{u \mid b^k\}$. Second, this induces a sharp phase transition governed by $\omega(b)$: for prime powers $b = p^e$ ($\omega(b) = 1$, $K = ek \ge 3$), the $100\%$ prime-purity window has square-root width $\ge 2\sqrt{p^{K-1}}$ and collapses in relative measure ($m_{\mathrm{imp}}(p^e, k)/p^{ek} \to 1/p$), while in base $b = 2$ it yields an exact characterization of Fermat primes ($2^{k-1}+1 \in D_k^{(2),\times} \iff 2^{k-1}+1$ is a Fermat prime, and for odd $k = 2r+1 \ge 5$, $m_{\mathrm{imp}}(2, 2r+1) = (2^r+1)^2 \iff 2^r+1$ is a Fermat prime). By contrast, for every composite base with $\omega(b) \ge 2$, the rescaled threshold converges to the strictly positive rational invariant $\theta^*(b) := \min_{p \nmid b} p / \nxt_{S_\infty(b)}(p) \in (1/p_1, 1)$ depending only on $\rad(b)$, and there exists $k_0(b)$ such that for every $k \ge k_0(b)$ the macroscopic open interval $(b^k/p_1, \theta^*(b) b^k)$ inside $D_k^{(b),\times}$ consists exclusively of rational primes with zero composite exceptions (in base $10$, $\theta^*(10) = 11/16$ and $k_0(10) = 6$ exactly; for primorials $P_m\#$, $\theta^*(P_m\#) > p_m/(p_m+2) \to 1$, certified through $P_7\# = 510{,}510$ with $\theta^*(P_7\#) = 37/39$). Third, comparing $D_k^{(b)}$ with the cross-level uncovered set $U_k^{(b)}$, we prove the exact Prime-Base Collapse Theorem: $D_k^{(b)} \subseteq U_k^{(b)}$ always, with equality $D_k^{(b)} = U_k^{(b)}$ if and only if $b$ is prime. Fourth, extending to $r$-ary irreducibles $D_k^{(b, r)}$, we prove a second $\omega(b)$ dichotomy: the lower barrier drops to $1/p^{r-1}$ for prime powers (attained at $b^k/p^{r-1}$) yet remains pinned at $1/p_1$ for composite bases ($\omega(b) \ge 2$, $k$ sufficiently large); furthermore, $D_k^{(p^e, r)} \subseteq D_k^{(p^e, r+1)}$ holds for all $r \ge 2$ when $\omega(b) = 1$, binary-to-ternary nesting $D_k^{(b, 2)} \subseteq D_k^{(b, 3)}$ holds unconditionally whenever $\omega(b) \le 2$, and this threshold is sharp because monotonicity shatters at $\omega(b) = 3$ ($21 \in D_1^{(30,2)} \setminus D_1^{(30,3)}$ via $25 \cdot 27 \cdot 28 = 21 \cdot 30^2$, six multiples of $7$ in $D_2^{(30,2)} \setminus D_2^{(30,3)}$, and $88 \in D_1^{(105,2)} \setminus D_1^{(105,3)}$).
+For an integer base $b \ge 2$ and precision level $k \ge 1$, let $D_k^{(b)}$ denote the set of numerators $m \in \{1, \dots, b^k - 1\}$ whose level-$k$ representation $m b^{-k}$ cannot be factored as $(a b^{-k})(c b^{-k})$ with $1 \le a, c < b^k$, and let $D_k^{(b),\times} := \{m \in D_k^{(b)} : \gcd(m, b) = 1\}$ be its coprime subset of level-$k$ irreducibles under this bounded-factor condition (which is strictly distinct from ring irreducibility in $\Z[1/b]$). Writing $p_1 := p_{\min}(b)$ for the smallest prime factor of $b$ and $m_{\mathrm{imp}}(b, k) := \min(\{m \in D_k^{(b),\times} : m \text{ composite}\} \cup \{b^k\})$, we establish a complete structural classification across all bases $b \ge 2$. First, $m \in D_k^{(b),\times}$ is characterized pointwise by the $b$-smooth divisor-successor inequality $\nxt_{S_k(b)}(t)\cdot(m/t) \ge b^k$ over all proper divisors $t \mid m$, where $S_k(b) := \{u \mid b^k\}$. Second, this induces a sharp phase transition governed by $\omega(b)$: for prime powers $b = p^e$ ($\omega(b) = 1$, $K = ek \ge 3$), the $100\%$ prime-purity window has square-root width $\ge 2\sqrt{p^{K-1}}$ and collapses in relative measure ($m_{\mathrm{imp}}(p^e, k)/p^{ek} \to 1/p$), while in base $b = 2$ it yields an exact characterization of Fermat primes ($2^{k-1}+1 \in D_k^{(2),\times} \iff 2^{k-1}+1$ is a Fermat prime, and for odd $k = 2r+1 \ge 5$, $m_{\mathrm{imp}}(2, 2r+1) = (2^r+1)^2 \iff 2^r+1$ is a Fermat prime). By contrast, for every composite base with $\omega(b) \ge 2$, the rescaled threshold converges to the strictly positive rational invariant $\theta^*(b) := \min_{p \nmid b} p / \nxt_{S_\infty(b)}(p) \in (1/p_1, 1)$---depending only on $\rad(b)$ and attained at a unique prime $p = p^*(b) \nmid b$---and there exists $k_0(b)$ such that for every $k \ge k_0(b)$ the macroscopic open interval $(b^k/p_1, \theta^*(b) b^k)$ inside $D_k^{(b),\times}$ consists exclusively of rational primes with zero composite exceptions (in base $10$, $\theta^*(10) = 11/16$ and $k_0(10) = 6$ exactly; for primorials $P_m\#$, $\theta^*(P_m\#) > p_m/(p_m+2) \to 1$, certified through $P_7\# = 510{,}510$ with $\theta^*(P_7\#) = 37/39$). Beyond the threshold, we prove the unconditional asymptotic prime-power-branch formula $m_{\mathrm{imp}}(b, k) = \min_{1 \le a \le J_-(b)} p^a P_>(\theta^*(b) b^k / p^a)$ for all sufficiently large $k$, where $P_>(x)$ is the least prime strictly greater than $x$ and $J_-(b) := \min\{j \ge 2 : p^j / \nxt_{S_\infty(b)}(p^j) > \theta^*(b)\} - 1 \ge 1$; we show that higher branches $J_- \ge 2$ are genuinely necessary ($B = 120{,}393 = 3^3 \cdot 7^3 \cdot 13$ has $m_{\mathrm{imp}}(120{,}393, 1) = 4 \cdot 20{,}071 = 80{,}284 < 80{,}302 = 2 \cdot 40{,}151$); and in base $10$ we classify the entire strip $(11 \cdot 10^k / 16, 3 \cdot 10^k / 4)$ and prove unconditionally via Dusart's prime-gap theorem that $m_{\mathrm{imp}}(10, k) = 11 P_>(10^k / 16)$ for every $k \ge 6$. Third, comparing $D_k^{(b)}$ with the cross-level uncovered set $U_k^{(b)}$, we prove the exact Prime-Base Collapse Theorem: $D_k^{(b)} \subseteq U_k^{(b)}$ always, with equality $D_k^{(b)} = U_k^{(b)}$ if and only if $b$ is prime. Fourth, extending to $r$-ary irreducibles $D_k^{(b, r)}$, we prove a second $\omega(b)$ dichotomy: the lower barrier drops to $1/p^{r-1}$ for prime powers (attained at $b^k/p^{r-1}$) yet remains pinned at $1/p_1$ for composite bases ($\omega(b) \ge 2$, $k$ sufficiently large); furthermore, all-arity nesting $D_k^{(b, r)} \subseteq D_k^{(b, r+1)}$ holds unconditionally for every $r \ge 2$ and every $k \ge 1$ whenever $\omega(b) \le 2$ (extending the prime-power tower $\omega(b) = 1$), and this threshold is sharp because monotonicity shatters at $\omega(b) = 3$ ($21 \in D_1^{(30,2)} \setminus D_1^{(30,3)}$ via $25 \cdot 27 \cdot 28 = 21 \cdot 30^2$, six multiples of $7$ in $D_2^{(30,2)} \setminus D_2^{(30,3)}$, and $88 \in D_1^{(105,2)} \setminus D_1^{(105,3)}$).
 \end{abstract}
 
 \noindent\textbf{Keywords:} bounded-precision irreducibles; $b$-smooth numbers; prime-purity windows; Fermat primes; multiplication table problem; primorial exhaustion; $r$-ary factorization; non-monotonicity.
@@ -84,7 +84,7 @@ Fix integers $b \ge 2$ and $k \ge 1$, and let $p_1 := p_{\min}(b)$ denote the sm
   \[
     m_{\mathrm{imp}}(b, k) := \min\bigl(\{m \in D_k^{(b),\times} : m \text{ is composite}\} \cup \{b^k\}\bigr).
   \]
-  \item For $k \ge 2$, recall from~\cite{LP26p} the \emph{cross-level uncovered set}
+  \item For $k \ge 2$, define the \emph{cross-level uncovered set}
   \[
     U_k^{(b)} := \bigl\{m \in \{1, \dots, b^k - 1\} : \nexists\, 1 \le i \le k - 1,\; 1 \le a' < b^i,\; 1 \le c' < b^{k-i} \text{ with } a' c' = m\bigr\}.
   \]
@@ -96,15 +96,19 @@ Fix integers $b \ge 2$ and $k \ge 1$, and let $p_1 := p_{\min}(b)$ denote the sm
 \end{enumerate}
 \end{definition}
 
+\begin{remark}[Bounded-Precision Irreducibility vs.\ Ring Irreducibility in {$\Z[1/b]$}]\label{rem:semantic-sep}
+Membership in $D_k^{(b),\times}$ is governed by the bounded-factor condition $a, c \in \{1, \dots, b^k - 1\}$ (equivalently $a b^{-k}, c b^{-k} \in (0, 1)$) and is strictly distinct from ring irreducibility in the localization $\Z[1/b]$, whose unit group is $\Z[1/b]^\times = \{\pm u : \rad(u) \mid b\}$. For example, at $b = 2$, $k = 5$, and $m = 25$, we have $\gcd(25, 32) = 1$ and $25 \cdot 32 = 800$ has no divisor strictly in $(25, 32)$, so $25 \in D_5^{(2),\times}$; yet in $\Z[1/2]$ the fraction $25/32$ factors as $(5/4)(5/8)$, a product of two non-units (since neither factor lies in $\{\pm 2^n : n \in \Z\}$, and the factor $5/4 > 1$ lies outside $(0, 1)$). Likewise, $m = 1 \in D_1^{(2),\times}$ (since $\gcd(1, 2) = 1$ and $1 \cdot 2 = 2$ has no divisor strictly in $(1, 2)$) represents $1/2 \in \Z[1/2]^\times$, which is a unit in $\Z[1/2]$.
+\end{remark}
+
 By~\cite[Theorem~2.1]{LP26r}, every $m \in D_k^{(b),\times}$ satisfies $m > b^k / p_1$ (since $b^k / p_1$ shares a prime factor with $b$ whenever $b^k > p_1$, and for $b = p_1, k = 1$ we have $m = 1$ which is neither prime nor composite; we focus on $b^k > p_1$), while every prime $p \in (b^k / p_1, b^k)$ belongs to $D_k^{(b),\times}$. Thus the open interval $(b^k / p_1, m_{\mathrm{imp}}(b, k))$ is the exact maximal lower \emph{prime-purity window} inside $D_k^{(b),\times}$: an integer $m$ coprime to $b$ in $(b^k / p_1, m_{\mathrm{imp}}(b, k))$ belongs to $D_k^{(b),\times}$ if and only if $m$ is a rational prime.
 
 Our main results uncover three sharp transitions controlled by the prime-factor count $\omega(b)$:
 \begin{itemize}
   \item \textbf{Section~\ref{sec:char} (Theorem~\ref{thm:bsmooth-char}):} Exact pointwise characterization of $D_k^{(b),\times}$ via $b$-smooth divisor successors $\nxt_{S_k(b)}(t)$.
   \item \textbf{Section~\ref{sec:prime-power} (Theorem~\ref{thm:prime-power}):} For $\omega(b) = 1$ ($b = p^e$, $K = ek \ge 3$), exact square-root prime-purity windows of width $\ge 2\sqrt{p^{K-1}}$ (sharpened for odd $p \ge 3$), exact Fermat-prime characterizations in base $2$, and relative measure collapse $m_{\mathrm{imp}}(p^e, k)/p^{ek} \to 1/p$.
-  \item \textbf{Section~\ref{sec:composite} (Lemma~\ref{lem:box-covering}, Theorem~\ref{thm:composite-phase}, Proposition~\ref{prop:finite-cert}, Corollaries~\ref{cor:base10-exact} and~\ref{cor:primorial}):} For $\omega(b) \ge 2$, macroscopic phase transition to a strictly positive rational threshold $\theta^*(b) \in (1/p_1, 1)$ invariant under $b \mapsto \rad(b)$, exact finite-$k$ locking without $-\eta$ loss for all $k \ge k_0(b)$ (with exact $k_0(10) = 6$, $\theta^*(10) = 11/16$ proved by hand), an unconditional finite-box certification method verifying $\theta^*(b)$ on $15$ bases through $P_7\# = 510{,}510$, and elementary primorial exhaustion $\theta^*(P_m\#) > p_m / (p_m + 2) \to 1$.
+  \item \textbf{Section~\ref{sec:composite} (Lemma~\ref{lem:box-covering}, Theorems~\ref{thm:composite-phase} and~\ref{thm:prime-power-branch}, Proposition~\ref{prop:finite-cert}, Corollaries~\ref{cor:base10-exact} and~\ref{cor:primorial}):} For $\omega(b) \ge 2$, macroscopic phase transition to a strictly positive rational threshold $\theta^*(b) \in (1/p_1, 1)$ invariant under $b \mapsto \rad(b)$ and attained at a unique prime $p^*(b) \nmid b$, exact finite-$k$ locking without $-\eta$ loss for all $k \ge k_0(b)$ (with exact $k_0(10) = 6$, $\theta^*(10) = 11/16$ proved by hand), an unconditional finite-box certification method verifying $\theta^*(b)$ on $15$ bases through $P_7\# = 510{,}510$, elementary primorial exhaustion $\theta^*(P_m\#) > p_m / (p_m + 2) \to 1$, the unconditional asymptotic prime-power-branch formula for $m_{\mathrm{imp}}(b, k)$ (with exact $m_{\mathrm{imp}}(10, k) = 11 P_>(10^k / 16)$ for all $k \ge 6$ and the $J_- = 2$ necessity witness $B = 120{,}393$).
   \item \textbf{Section~\ref{sec:collapse} (Theorem~\ref{thm:prime-base-collapse}):} Exact Prime-Base Collapse: $D_k^{(b)} = U_k^{(b)}$ if and only if $b$ is prime, with an explicit prime-counting gap lower bound for every composite $b \ge 4$.
-  \item \textbf{Section~\ref{sec:rary} (Theorem~\ref{thm:rary}):} Higher-arity $r$-ary irreducibles $D_k^{(b, r)}$: geometric $1/p^{r-1}$ barrier collapse for $\omega(b) = 1$ versus rigid $1/p_1$ barrier pinning for $\omega(b) \ge 2$; full arity nesting for $\omega(b) = 1$; unconditional binary-to-ternary nesting $D_k^{(b, 2)} \subseteq D_k^{(b, 3)}$ for $\omega(b) \le 2$; and sharp monotonicity shattering at $\omega(b) = 3$ ($b = 30$ and $b = 105$).
+  \item \textbf{Section~\ref{sec:rary} (Theorem~\ref{thm:rary}):} Higher-arity $r$-ary irreducibles $D_k^{(b, r)}$: geometric $1/p^{r-1}$ barrier collapse for $\omega(b) = 1$ versus rigid $1/p_1$ barrier pinning for $\omega(b) \ge 2$; unconditional all-arity nesting $D_k^{(b, r)} \subseteq D_k^{(b, r+1)}$ for every $r \ge 2$ and $k \ge 1$ whenever $\omega(b) \le 2$; and sharp monotonicity shattering at $\omega(b) = 3$ ($b = 30$ and $b = 105$).
   \item \textbf{Section~\ref{sec:empirical} ({[emp]}):} Empirical global density and top-decile pileup comparison across bases up to $b^k \approx 1.68 \times 10^6$.
 \end{itemize}
 
@@ -142,25 +146,29 @@ An element $u \in S_k(b)$ satisfies this strict double inequality if and only if
 
 When $b = p^e$ is a prime power, the divisor lattice $S_k(p^e) = \{1, p, p^2, \dots, p^K\}$ ($K := e k$) has uniform multiplicative ratio $p$ between consecutive elements. This forces every composite survivor in $D_k^{(p^e),\times}$ to balance the base-$p$ digit lengths of its factors, locking the prime-purity window to a sharp square-root neighborhood of $p^{K-1}$.
 
-\begin{theorem}[Prime-Power Windows, Odd-Prime Sharpening, and Fermat-Prime Frontiers]\label{thm:prime-power}
+\begin{theorem}[Prime-Power Windows, Odd-Prime Sharpening, and Fermat-Prime Frontiers (Lean: steps of (2) and (3b))]\label{thm:prime-power}
 Let $b = p^e$ ($p$ prime, $e \ge 1$) and $K := e k \ge 3$, so that $b^k = p^K$.
 \begin{enumerate}
   \item \textbf{Exact criterion:} An integer $m \in (p^{K-1}, p^K)$ with $p \nmid m$ belongs to $D_k^{(p^e),\times}$ if and only if every proper divisor $t \mid m$ satisfies
   \[
     \frac{p^{\lfloor \log_p t \rfloor + 1}}{t} \;\ge\; \frac{p^K}{m}.
   \]
-  \item \textbf{Square-root $100\%$ prime-purity window:} Every composite $m = r s \in D_k^{(p^e),\times}$ ($1 < r \le s$) satisfies $\lfloor \log_p r \rfloor + \lfloor \log_p s \rfloor = K - 1$ and
-  \begin{equation}\label{eq:sqrt-lb}
-    m_{\mathrm{imp}}(p^e, k) \;\ge\; \bigl(p^{\lfloor (K-1)/2 \rfloor} + 1\bigr)\bigl(p^{\lceil (K-1)/2 \rceil} + 1\bigr)
+  \item \textbf{Square-root $100\%$ prime-purity window:} Set
+  \[
+    L(p, K) := \bigl(p^{\lfloor (K-1)/2 \rfloor} + 1\bigr)\bigl(p^{\lceil (K-1)/2 \rceil} + 1\bigr)
     = p^{K-1} + p^{\lfloor (K-1)/2 \rfloor} + p^{\lceil (K-1)/2 \rceil} + 1.
+  \]
+  Every composite survivor $m = r s \in D_k^{(p^e),\times}$ ($1 < r \le s$) satisfies $\lfloor \log_p r \rfloor + \lfloor \log_p s \rfloor = K - 1$ and $m \ge L(p, K)$. Consequently, under the empty-set convention of Definition~\ref{def:objects}(2),
+  \begin{equation}\label{eq:sqrt-lb}
+    m_{\mathrm{imp}}(p^e, k) \;\ge\; \min\bigl(p^K,\, L(p, K)\bigr),
   \end{equation}
-  In particular, for every $m$ with $p \nmid m$ in the window $(p^{K-1},\; p^{K-1} + p^{\lfloor(K-1)/2\rfloor} + p^{\lceil(K-1)/2\rceil}]$ of width $\ge 2\sqrt{p^{K-1}}$, we have $m \in D_k^{(p^e),\times} \iff m$ is prime.
+  with $L(p, K) < p^K$ for all $(p, K) \neq (2, 3)$ (at $(p, K) = (2, 3)$, the only odd integers in $(4, 8)$ are the primes $5$ and $7$, leaving no composite survivor and giving $m_{\mathrm{imp}}(2, 3) = m_{\mathrm{imp}}(8, 1) = 8 < 9 = L(2, 3)$). In particular, for every $m$ with $p \nmid m$ in the window $(p^{K-1},\; p^{K-1} + p^{\lfloor(K-1)/2\rfloor} + p^{\lceil(K-1)/2\rceil}]$ of width $\ge 2\sqrt{p^{K-1}}$, we have $m \in D_k^{(p^e),\times} \iff m$ is prime.
 
-  Moreover, when $p \ge 3$ is an odd prime, no even integer below $2 p^{K-1}$ belongs to $D_k^{(p^e),\times}$, sharpening~\eqref{eq:sqrt-lb} to
+  Moreover, when $p \ge 3$ is an odd prime, Theorem~\ref{thm:bsmooth-char} forbids even elements of $D_k^{(p^e),\times}$ below $2 p^{K-1}$, and coprimality ($p \mid 2 p^{K-1}$) excludes $2 p^{K-1}$ itself, forcing every even element of $D_k^{(p^e),\times}$ to satisfy $m \ge 2 p^{K-1} + 2$. Hence every composite survivor $m \in D_k^{(p^e),\times}$ (and therefore $m_{\mathrm{imp}}(p^e, k)$ itself, since $2 p^{K-1} + 2 < p^K$) satisfies
   \begin{equation}\label{eq:odd-lb}
-    m_{\mathrm{imp}}(p^e, k) \;\ge\; \min\Bigl(2 p^{K-1},\; \bigl(p^{\lfloor (K-1)/2 \rfloor} + 2\bigr)\bigl(p^{\lceil (K-1)/2 \rceil} + 2\bigr)\Bigr),
+    m \;\ge\; \min\Bigl(2 p^{K-1} + 2,\; \bigl(p^{\lfloor (K-1)/2 \rfloor} + 2\bigr)\bigl(p^{\lceil (K-1)/2 \rceil} + 2\bigr)\Bigr),
   \end{equation}
-  which reduces strictly to $(p^{\lfloor (K-1)/2 \rfloor} + 2)(p^{\lceil (K-1)/2 \rceil} + 2)$ whenever $K \ge 4$ or $p \ge 5$.
+  which reduces strictly to $L_{\mathrm{odd}}(p, K) := (p^{\lfloor (K-1)/2 \rfloor} + 2)(p^{\lceil (K-1)/2 \rceil} + 2)$ whenever $K \ge 4$ or $p \ge 5$ (in particular, at $(p, K) = (3, 4)$ the unreduced minimum $\min(2\cdot 3^3, 55) = \min(54, 55) = 54$ rises to $\min(56, 55) = 55$ once $54$ is excluded because $3 \mid 54$).
   \item \textbf{Exact Fermat-prime characterizations in base $2$:} For $b = 2$ and every $k \ge 3$:
   \begin{enumerate}
     \item $2^{k-1} + 1 \in D_k^{(2),\times} \iff 2^{k-1} + 1$ is a Fermat prime, and $2^{k-1} + 3 \in D_k^{(2),\times} \iff 2^{k-1} + 3$ is prime.
@@ -181,15 +189,15 @@ Let $b = p^e$ ($p$ prime, $e \ge 1$) and $K := e k \ge 3$, so that $b^k = p^K$.
 \[
   m = (p^a + \alpha)(p^c + \beta) \ge (p^a + 1)(p^c + 1) = p^{K-1} + p^a + p^c + 1.
 \]
-By convexity of $x \mapsto p^x$ subject to $a + c = K - 1$, the sum $p^a + p^c$ is minimized at $\{a, c\} = \{\lfloor (K-1)/2 \rfloor, \lceil (K-1)/2 \rceil\}$, establishing~\eqref{eq:sqrt-lb}.
+By convexity of $x \mapsto p^x$ subject to $a + c = K - 1$, the sum $p^a + p^c$ is minimized at $\{a, c\} = \{\lfloor (K-1)/2 \rfloor, \lceil (K-1)/2 \rceil\}$, giving $m \ge L(p, K)$ for every composite survivor $m \in D_k^{(p^e),\times}$. Under Definition~\ref{def:objects}(2), this implies $m_{\mathrm{imp}}(p^e, k) \ge \min(p^K, L(p, K))$, establishing~\eqref{eq:sqrt-lb}. Writing $a_0 := \lfloor (K-1)/2 \rfloor$ and $c_0 := \lceil (K-1)/2 \rceil$, we verify $L(p, K) < p^K$ for all $(p, K) \neq (2, 3)$: if $p \ge 3$ and $K \ge 3$, then $a_0, c_0 \le K - 2$, so $p^{a_0} + p^{c_0} + 1 \le 2 p^{K-2} + 1 < 2 p^{K-1} \le (p - 1) p^{K-1}$; if $p = 2$ and $K \ge 4$, then $a_0 \le K - 3$ and $c_0 \le K - 2$, so $2^{a_0} + 2^{c_0} + 1 \le 2^{K-3} + 2^{K-2} + 1 = \frac{3}{4} 2^{K-1} + 1 < 2^{K-1}$ (since $2^{K-1} \ge 8 > 4$). At the sole exception $(p, K) = (2, 3)$, the only odd integers in $(4, 8)$ are the primes $5$ and $7$, leaving no composite survivor and yielding $m_{\mathrm{imp}}(2, 3) = m_{\mathrm{imp}}(8, 1) = 8 < 9 = L(2, 3)$.
 
-When $p \ge 3$ is odd, if $m \in D_k^{(p^e),\times}$ is even, then $t = 2$ is a proper divisor of $m$ with $\nxt_{S_k(p^e)}(2) = p$, so Theorem~\ref{thm:bsmooth-char} requires $p (m / 2) \ge p^K$, i.e.\ $m \ge 2 p^{K-1}$. Consequently, any composite $m = r s \in D_k^{(p^e),\times}$ strictly below $2 p^{K-1}$ must be odd; hence both $r$ and $s$ are odd, while $p^a + 1$ and $p^c + 1$ are even, forcing $\alpha, \beta \ge 2$ and $m \ge (p^a + 2)(p^c + 2) \ge (p^{\lfloor(K-1)/2\rfloor} + 2)(p^{\lceil(K-1)/2\rceil} + 2)$, proving~\eqref{eq:odd-lb}. If $p \ge 5$ and $K \ge 3$, then $(p+2)^2 < 2 p^2$ (since $p > 2 + 2\sqrt{2}$), and inductively $(p^{\lfloor(K-1)/2\rfloor}+2)(p^{\lceil(K-1)/2\rceil}+2) < 2 p^{K-1}$ for all $K \ge 3$. For $p = 3$, this holds directly for all $K \ge 5$ (at $K = 5$: $11^2 = 121 < 162$), while at $K = 4$ the bound $(3+2)(9+2) = 55$ exceeds $2 \cdot 3^3 = 54$, yet $54$ is divisible by $3$, so the smallest even integer $\ge 54$ coprime to $3$ is $56 > 55$.
+When $p \ge 3$ is odd, if $m \in D_k^{(p^e),\times}$ is even, then $t = 2$ is a proper divisor of $m$ with $\nxt_{S_k(p^e)}(2) = p$, so Theorem~\ref{thm:bsmooth-char} requires $p (m / 2) \ge p^K$, i.e.\ $m \ge 2 p^{K-1}$. Because $2 p^{K-1}$ is even and divisible by $p$, coprimality excludes $m = 2 p^{K-1}$ and strengthens the lower bound on even survivors to $m \ge 2 p^{K-1} + 2$ (noting $p^K - 2 p^{K-1} = (p - 2) p^{K-1} \ge 9 > 2$, so $2 p^{K-1} + 2 < p^K$). Consequently, any composite $m = r s \in D_k^{(p^e),\times}$ strictly below $2 p^{K-1} + 2$ must be odd; hence both $r$ and $s$ are odd, while $p^a + 1$ and $p^c + 1$ are even, forcing $\alpha, \beta \ge 2$ and $m \ge (p^a + 2)(p^c + 2) \ge L_{\mathrm{odd}}(p, K)$, proving~\eqref{eq:odd-lb} for every composite survivor and (since $2 p^{K-1} + 2 < p^K$) for $m_{\mathrm{imp}}(p^e, k)$. If $p \ge 5$ and $K \ge 3$, then $(p+2)^2 < 2 p^2$ (since $p > 2 + 2\sqrt{2}$), and inductively $L_{\mathrm{odd}}(p, K) < 2 p^{K-1} < 2 p^{K-1} + 2$ for all $K \ge 3$. For $p = 3$, direct evaluation gives $L_{\mathrm{odd}}(3, K) = 3^{K-1} + 2(3^{a_0} + 3^{c_0}) + 4 \le 3^{K-1} + \frac{4}{9} 3^{K-1} + 4 < 2 \cdot 3^{K-1} < 2 \cdot 3^{K-1} + 2$ for all $K \ge 5$ (since $a_0 \ge 2$ and $\frac{5}{9} \cdot 81 = 45 > 4$), while at $K = 4$ we have $2 \cdot 3^3 = 54 < 55 = (3+2)(9+2) = L_{\mathrm{odd}}(3, 4)$, so excluding $54$ because $3 \mid 54$ raises the even guard from $54$ to $56$ and yields $\min(56, 55) = 55$.
 
 (3) For $b = 2$ and $k \ge 3$, we have $1 < 3 \le 2^{\lfloor(k-1)/2\rfloor} + 2^{\lceil(k-1)/2\rceil}$ (at $k = 3$: $2 + 2 = 4 \ge 3$), so both odd integers $2^{k-1} + 1$ and $2^{k-1} + 3$ lie inside the prime-purity window of~(2), proving~(a) (recall that $2^{k-1}+1$ is prime iff it is a Fermat prime).
 
 For~(b), let $k = 2r + 1$ with $r \ge 2$, and set $m_0 := (2^r + 1)^2 = 2^{2r} + 2^{r+1} + 1$. Since $r \ge 2$, we have $2^{r+1} + 1 < 2^{2r}$, so $m_0 \in (2^{2r}, 2^{2r+1})$ and $2 \nmid m_0$.
 \begin{itemize}
-  \item[$(\Leftarrow)$] If $q := 2^r + 1$ is prime, then $t = q$ is the unique proper divisor of $m_0 = q^2$. Since $\lfloor \log_2 q \rfloor = r$, we have $\nxt_{S_k(2)}(q) \cdot (m_0 / q) = 2^{r+1} (2^r + 1) > 2^{2r+1} = 2^k$, so $m_0 \in D_k^{(2),\times}$ by~(1). Combining with~\eqref{eq:sqrt-lb} gives $m_{\mathrm{imp}}(2, 2r+1) = (2^r + 1)^2$.
+  \item[$(\Leftarrow)$] If $q := 2^r + 1$ is prime, then $t = q$ is the unique proper divisor of $m_0 = q^2$. Since $\lfloor \log_2 q \rfloor = r$, we have $\nxt_{S_k(2)}(q) \cdot (m_0 / q) = 2^{r+1} (2^r + 1) > 2^{2r+1} = 2^k$, so $m_0 \in D_k^{(2),\times}$ by~(1). Combining with~\eqref{eq:sqrt-lb} (and noting $L(2, 2r+1) = m_0 < 2^{2r+1}$ for $r \ge 2$) gives $m_{\mathrm{imp}}(2, 2r+1) = (2^r + 1)^2$.
   \item[$(\Rightarrow)$] Suppose $2^r + 1$ is composite (hence $r \ge 3$). Let $t$ be the smallest prime factor of $2^r + 1$, so $t$ is odd and $3 \le t \le \sqrt{2^r + 1}$, and set $a := \lfloor \log_2 t \rfloor \ge 1$. For $r = 3$ ($2^3 + 1 = 9$, $t = 3$, $a = 1$), direct evaluation gives $2^{a+1} (m_0 / t) = 4 \cdot 27 = 108 < 128 = 2^7$, so $81 \notin D_7^{(2),\times}$. For every $r \ge 4$, since $2^a < t \le \sqrt{2^r + 1} < 2^{r/2} + 1$ and $2^a$ is a power of $2$, we have $a \le \lfloor r/2 \rfloor \le r - 2$, whence $2^a + 1 \le 2^{r-2} + 1 < 2^{r-1}$. Using $t \ge 2^a + 1$ and the identity $(1 - 2x)(1 + x)^2 = 1 - 3x^2 - 2x^3 < 1$ at $x = 2^{-r} > 0$, we obtain
   \[
     \frac{2^a}{t} \;\le\; \frac{2^a}{2^a + 1} = 1 - \frac{1}{2^a + 1}
@@ -205,7 +213,7 @@ For~(b), let $k = 2r + 1$ with $r \ge 2$, and set $m_0 := (2^r + 1)^2 = 2^{2r} +
 
 \begin{table}[ht]
 \centering
-\caption{Exact first composite impostor $m_{\mathrm{imp}}(2, k)$ in $D_k^{(2),\times}$ for $4 \le k \le 20$ against the square-root lower bound $L(k) := (2^{\lfloor(k-1)/2\rfloor}+1)(2^{\lceil(k-1)/2\rceil}+1)$ of Theorem~\ref{thm:prime-power}. Equality at odd $k = 2r+1$ ($k = 5, 9, 17$) occurs precisely at the Fermat prime squares $5^2, 17^2, 257^2$.}
+\caption{Exact first composite impostor $m_{\mathrm{imp}}(2, k)$ in $D_k^{(2),\times}$ for $4 \le k \le 20$ against the square-root lower bound $L(k) := (2^{\lfloor(k-1)/2\rfloor}+1)(2^{\lceil(k-1)/2\rceil}+1)$ of Theorem~\ref{thm:prime-power}. Equality at odd $k = 2r+1$ ($k = 5, 9, 17$) occurs precisely at the Fermat prime squares $5^2, 17^2, 257^2$. At $k = 3$, there is no composite survivor in $(4, 8)$, so $m_{\mathrm{imp}}(2, 3) = m_{\mathrm{imp}}(8, 1) = 8 < 9 = L(3)$ by Definition~\ref{def:objects}(2).}
 \label{tab:mimp-base2}
 \begin{tabular}{@{}rrrrrrc@{}}
 \toprule
@@ -233,7 +241,7 @@ $k$ & $2^k$ & $L(k)$ & $m_{\mathrm{imp}}(2, k)$ & Factorization & $m_{\mathrm{im
 \end{table}
 
 \begin{remark}[Sharpness of the Odd Prime-Power Bound~\eqref{eq:odd-lb}]
-The sharpened bound~\eqref{eq:odd-lb} is likewise attained with exact equality whenever $p^{\lfloor(K-1)/2\rfloor} + 2$ and $p^{\lceil(K-1)/2\rceil} + 2$ are both prime: for $p = 3$ we find $m_{\mathrm{imp}}(3, 4) = 55 = 5 \cdot 11$, $m_{\mathrm{imp}}(3, 5) = 121 = 11^2$, $m_{\mathrm{imp}}(3, 6) = 319 = 11 \cdot 29$, and $m_{\mathrm{imp}}(3, 7) = 841 = 29^2$; for $p = 5$ we find $m_{\mathrm{imp}}(5, 3) = 49 = 7^2$; while at $p = 3, K = 3$ the even threshold $2 \cdot 3^2 = 18$ allows $m_{\mathrm{imp}}(3, 3) = 20 = 2^2 \cdot 5 < 25 = (3+2)^2$, confirming that the $\min(2p^{K-1}, \cdot)$ guard is essential at $(p, K) = (3, 3)$.
+The sharpened bound~\eqref{eq:odd-lb} is likewise attained with exact equality whenever $p^{\lfloor(K-1)/2\rfloor} + 2$ and $p^{\lceil(K-1)/2\rceil} + 2$ are both prime: for $p = 3$ we find $m_{\mathrm{imp}}(3, 4) = 55 = 5 \cdot 11$ (where excluding $3 \mid 54$ lifts $\min(54, 55) = 54$ to $\min(56, 55) = 55$), $m_{\mathrm{imp}}(3, 5) = 121 = 11^2$, $m_{\mathrm{imp}}(3, 6) = 319 = 11 \cdot 29$, and $m_{\mathrm{imp}}(3, 7) = 841 = 29^2$; for $p = 5$ we find $m_{\mathrm{imp}}(5, 3) = 49 = 7^2$; while at $p = 3, K = 3$ excluding $3 \mid 18$ gives the exact hit $m_{\mathrm{imp}}(3, 3) = 20 = 2^2 \cdot 5 = \min(20, 25) < 25 = (3+2)^2$, confirming that the $\min(2 p^{K-1} + 2, \cdot)$ guard is essential at $(p, K) = (3, 3)$.
 \end{remark}
 
 % ===========================================================================
@@ -266,14 +274,14 @@ Suppose $u = \prod_{i=1}^s p_i^{a_i} \in S_k(b)$ is neither all-LOW nor all-HIGH
 has every exponent in $[0, k e_\ell]$, hence $u' \in S_k(b)$, and satisfies $u < u' < (1 + \varepsilon) u$.
 \end{proof}
 
-\begin{theorem}[Macroscopic Phase Transition for Composite Bases]\label{thm:composite-phase}
+\begin{theorem}[Macroscopic Phase Transition for Composite Bases (Lean: uniqueness in (1))]\label{thm:composite-phase}
 For every composite base $b \ge 6$ with $\omega(b) \ge 2$, define the critical rational constant
 \begin{equation}\label{eq:theta-star}
   \theta^*(b) \;:=\; \min_{\substack{p \in \PP \\ p \nmid b}} \frac{p}{\nxt_{S_\infty(b)}(p)}.
 \end{equation}
 Then:
 \begin{enumerate}
-  \item \textbf{Existence, strict positivity, and radical invariance:} The minimum in~\eqref{eq:theta-star} is attained at finitely many primes $p^*(b) \nmid b$, depends solely on $\rad(b)$, and satisfies the strict bounds
+  \item \textbf{Existence, uniqueness, strict positivity, and radical invariance:} The minimum in~\eqref{eq:theta-star} is attained at a unique prime $p^*(b) \nmid b$, depends solely on $\rad(b)$, and satisfies the strict bounds
   \[
     \frac{1}{p_{\min}(b)} \;<\; \theta^*(b) \;<\; 1.
   \]
@@ -288,7 +296,7 @@ Then:
 \end{enumerate}
 \end{theorem}
 \begin{proof}
-(1) Since $S_\infty(b)$ depends only on $\rad(b)$, so does $\theta^*(b)$. Fix any prime $p_0 \nmid b$ and set $\theta_0 := p_0 / \nxt_{S_\infty(b)}(p_0) < 1$. Choosing $\varepsilon > 0$ with $(1 + \varepsilon)^{-1} > \theta_0$, the same Dirichlet multipliers $p_j^{r_{ij}}/p_i^{s_{ij}} \in (1, 1 + \varepsilon)$ from Lemma~\ref{lem:box-covering} guarantee that every $u \in S_\infty(b)$ outside the finite box $[0, M)^s$ satisfies $\nxt_{S_\infty(b)}(u) < (1 + \varepsilon) u$, whence any prime $p \in (u, \nxt_{S_\infty(b)}(u))$ obeys $p / \nxt_{S_\infty(b)}(p) > u / \nxt_{S_\infty(b)}(u) > (1 + \varepsilon)^{-1} > \theta_0$. Thus the infimum is computed over the finitely many gaps rooted in $[0, M)^s$ and is therefore an attained rational minimum $\theta^*(b) < 1$. Moreover, for any prime $p \nmid b$, let $u_0 \in S_\infty(b)$ be the largest $b$-smooth integer below $p$. Since $p_1 u_0 \in S_\infty(b)$ exceeds $p_1 u_0 > u_0$ (and if $p_1 u_0 < p$ we would contradict maximality of $u_0$), we have $\nxt_{S_\infty(b)}(p) \le p_1 u_0$, while $p \ge u_0 + 1 > u_0$. Hence $p / \nxt_{S_\infty(b)}(p) > u_0 / (p_1 u_0) = 1/p_1$ for every $p \nmid b$, and taking the attained minimum yields $\theta^*(b) > 1/p_1$.
+(1) Since $S_\infty(b)$ depends only on $\rad(b)$, so does $\theta^*(b)$. Fix any prime $p_0 \nmid b$ and set $\theta_0 := p_0 / \nxt_{S_\infty(b)}(p_0) < 1$. Choosing $\varepsilon > 0$ with $(1 + \varepsilon)^{-1} > \theta_0$, the same Dirichlet multipliers $p_j^{r_{ij}}/p_i^{s_{ij}} \in (1, 1 + \varepsilon)$ from Lemma~\ref{lem:box-covering} guarantee that every $u \in S_\infty(b)$ outside the finite box $[0, M)^s$ satisfies $\nxt_{S_\infty(b)}(u) < (1 + \varepsilon) u$, whence any prime $p \in (u, \nxt_{S_\infty(b)}(u))$ obeys $p / \nxt_{S_\infty(b)}(p) > u / \nxt_{S_\infty(b)}(u) > (1 + \varepsilon)^{-1} > \theta_0$. Thus the infimum is computed over the finitely many gaps rooted in $[0, M)^s$ and is therefore an attained rational minimum $\theta^*(b) < 1$. Moreover, if $p / u = p' / u'$ with primes $p, p' \nmid b$ and $u, u' \in S_\infty(b)$, both fractions are in lowest terms ($\gcd(p, u) = \gcd(p', u') = 1$), so uniqueness of reduced fractions forces $p = p'$ and $u = u'$; hence the minimizing prime $p^*(b)$ is unique. In addition, for any prime $p \nmid b$, let $u_0 \in S_\infty(b)$ be the largest $b$-smooth integer below $p$. Since $p_1 u_0 \in S_\infty(b)$ exceeds $p_1 u_0 > u_0$ (and if $p_1 u_0 < p$ we would contradict maximality of $u_0$), we have $\nxt_{S_\infty(b)}(p) \le p_1 u_0$, while $p \ge u_0 + 1 > u_0$. Hence $p / \nxt_{S_\infty(b)}(p) > u_0 / (p_1 u_0) = 1/p_1$ for every $p \nmid b$, and taking the attained minimum yields $\theta^*(b) > 1/p_1$.
 
 (2)--(3) \emph{Lower bound (exact for all $k \ge k_0(b)$):} Choose $\varepsilon > 0$ such that $(1 + \varepsilon)^{-1} > \theta^*(b)$, and let $M = M(b, \varepsilon)$ be given by Lemma~\ref{lem:box-covering}. Because the lower corner $[0, M)^s$ is finite, the maximal prime exponent
 \[
@@ -316,7 +324,7 @@ Now let $k \ge k_0(b)$ and let $m \in (b^k / p_1, \theta^*(b) b^k)$ be any compo
 \end{itemize}
 In both cases Theorem~\ref{thm:bsmooth-char} implies $m \notin D_k^{(b),\times}$. Thus $m_{\mathrm{imp}}(b, k) \ge \theta^*(b) b^k$ for every $k \ge k_0(b)$, proving~(3) and $\liminf_{k\to\infty} m_{\mathrm{imp}}(b, k)/b^k \ge \theta^*(b)$.
 
-\emph{Upper bound (inversion duality):} Pick a prime $p^* \nmid b$ attaining $\theta^*(b) = p^* / u^*$ where $u^* := \nxt_{S_\infty(b)}(p^*)$. For all sufficiently large $k$, $u^* \mid b^k$, so $u^* \in S_k(b) \subseteq S_\infty(b)$ forces $\nxt_{S_k(b)}(p^*) = u^*$. Let $q$ be the smallest prime strictly exceeding the integer $b^k / u^*$. By the Prime Number Theorem~\cite{HW08,RS62}, $q = (1 + o(1)) b^k / u^*$; hence for large $k$ we have $q > \max(p^*, b)$, $\gcd(p^* q, b) = 1$, and $m := p^* q = (\theta^*(b) + o(1)) b^k \in (\theta^*(b) b^k, b^k)$. The only proper divisors of $m$ are $p^*$ and $q$:
+\emph{Upper bound (inversion duality):} Let $p^* := p^*(b) \nmid b$ be the unique prime attaining $\theta^*(b) = p^* / u^*$ where $u^* := \nxt_{S_\infty(b)}(p^*)$. For all sufficiently large $k$, $u^* \mid b^k$, so $u^* \in S_k(b) \subseteq S_\infty(b)$ forces $\nxt_{S_k(b)}(p^*) = u^*$. Let $q$ be the smallest prime strictly exceeding the integer $b^k / u^*$. By the Prime Number Theorem~\cite{HW08,RS62}, $q = (1 + o(1)) b^k / u^*$; hence for large $k$ we have $q > \max(p^*, b)$, $\gcd(p^* q, b) = 1$, and $m := p^* q = (\theta^*(b) + o(1)) b^k \in (\theta^*(b) b^k, b^k)$. The only proper divisors of $m$ are $p^*$ and $q$:
 \begin{itemize}
   \item For $t = p^*$: $\nxt_{S_k(b)}(p^*) \cdot q = u^* q > u^* (b^k / u^*) = b^k$.
   \item For $t = q$: suppose for contradiction that some $w \in S_k(b)$ satisfies $q < w < b^k / p^*$. Then $b^k / u^* < q < w < b^k / p^*$, so the complementary divisor $u' := b^k / w \in S_k(b) \subseteq S_\infty(b)$ satisfies $p^* < u' < u^*$, contradicting $u^* = \nxt_{S_\infty(b)}(p^*)$. Hence $\nxt_{S_k(b)}(q) \ge b^k / p^*$, i.e.\ $\nxt_{S_k(b)}(q) \cdot p^* \ge b^k$.
@@ -400,13 +408,123 @@ $510{,}510$ & $P_7\#$ & $1/2$ & $(37, 39)$ & $37/39 \approx 0.948718$ & $89.74\%
 
 Table~\ref{tab:theta-star} illustrates both extremes of Theorem~\ref{thm:composite-phase}: on the strongly asymmetric base $b = 254 = 2 \cdot 127$, the macroscopic window survives with an exact $0.86\%$ width ($\theta^*(254) = 4099/8128$ from the gap $2^{12} = 4096 \to 2^6 \cdot 127 = 8128$), whereas along the primorial sequence $P_2\#, \dots, P_7\#$ the $100\%$ prime-purity share climbs monotonically from $54.17\%$ to $89.74\%$, strictly above Corollary~\ref{cor:primorial}'s elementary floor $p_m / (p_m + 2)$.
 
+\begin{theorem}[Asymptotic Prime-Power-Branch Formula and Effective Base-$10$ Strip (Lean: Dusart step in (2))]\label{thm:prime-power-branch}
+For any real number $x > 0$, write $P_>(x)$ for the least rational prime strictly greater than $x$.
+\begin{enumerate}
+  \item \textbf{General composite bases ($\omega(b) \ge 2$):} Let $b = \prod_{\ell=1}^s p_\ell^{e_\ell}$ with $s = \omega(b) \ge 2$ and $e_\ell \ge 1$. Let $p := p^*(b) \nmid b$ be the unique prime attaining $\theta^* := \theta^*(b) = p / u_1$ (Theorem~\ref{thm:composite-phase}(1)), set $u_j := \nxt_{S_\infty(b)}(p^j)$ for each $j \ge 1$, and define the finite blocking index
+  \[
+    J_-(b) \;:=\; \min\bigl\{j \ge 2 : p^j / u_j > \theta^*(b)\bigr\} - 1 \;\ge\; 1.
+  \]
+  (This minimum exists and is finite because $p^j / u_j \to 1 > \theta^*(b)$ as $j \to \infty$, and $p^j / u_j \neq \theta^*(b)$ for every $j \ge 2$ since the reduced fractions $p^j / u_j$ and $p / u_1$ have distinct numerators.) Then for every sufficiently large level $k$,
+  \begin{equation}\label{eq:prime-power-branch}
+    m_{\mathrm{imp}}(b, k)
+    \;=\; \min_{1 \le a \le J_-(b)} p^a\, P_>\!\left(\frac{\theta^*(b)\, b^k}{p^a}\right).
+  \end{equation}
+  \item \textbf{Effective exact base-$10$ lower strip ($k \ge 6$):} For every integer $k \ge 6$ (putting $B := 10^k$) and every composite integer $m \in (\frac{11}{16} B,\, \frac{3}{4} B)$ with $\gcd(m, 10) = 1$,
+  \[
+    m \in D_k^{(10),\times}
+    \quad\Longleftrightarrow\quad
+    m = 11 q \text{ with } q \text{ prime.}
+  \]
+  Consequently, for \emph{every} integer $k \ge 6$ (noting $J_-(10) = 1$ since $11^2 / \nxt_{S_\infty(10)}(11^2) = 121/125 > 11/16$),
+  \begin{equation}\label{eq:base10-branch}
+    m_{\mathrm{imp}}(10, k) \;=\; 11\, P_>(10^k / 16).
+  \end{equation}
+  This threshold is sharp: at $k = 5$, $m_{\mathrm{imp}}(10, 5) = 63{,}001 \neq 68{,}827 = 11 \cdot 6{,}257 = 11 P_>(10^5 / 16)$.
+  \item \textbf{Necessity of prime-power branches ($J_- \ge 2$):} For the composite base $B = b = 120{,}393 = 3^3 \cdot 7^3 \cdot 13$ at level $k = 1$, we have $\theta^*(120{,}393) = 2/3$ ($p = 2$, $u_1 = 3$), $u_2 = 7$ ($4/7 < 2/3$), and $u_3 = 9$ ($8/9 > 2/3$), so $J_-(120{,}393) = 2$; its exact first composite survivor is
+  \[
+    m_{\mathrm{imp}}(120{,}393, 1) \;=\; 80{,}284 \;=\; 4 \cdot 20{,}071 \;<\; 80{,}302 \;=\; 2 \cdot 40{,}151,
+  \]
+  demonstrating that the quadratic branch $p^2 q$ can strictly beat the linear branch $p q$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Choose $\varepsilon > 0$ with $(1 + \varepsilon)^{-1} > \theta^*$, and let $M = M(b, \varepsilon) \ge 1$ be provided by Lemma~\ref{lem:box-covering}. Set $L := \max_{v \in [0, M)^s} \nxt_{S_\infty(b)}(v)$. Every prime $r \nmid b$ with $r > L$ has its preceding $b$-smooth integer $v \in S_\infty(b)$ outside $[0, M)^s$ (since $\nxt_{S_\infty(b)}(v) > r > L$), so $\nxt_{S_\infty(b)}(r) = \nxt_{S_\infty(b)}(v) < (1 + \varepsilon) v < (1 + \varepsilon) r$ by the same Dirichlet multipliers used in Theorem~\ref{thm:composite-phase}(1); in particular, $p^j / u_j > (1 + \varepsilon)^{-1} > \theta^*$ whenever $p^j > L$, confirming that $J_-(b)$ is finite. Moreover, every prime $r \le L$ with $r \nmid b$ satisfies $\nxt_{S_\infty(b)}(r) \le L(1 + \varepsilon)$ (either its preceding $v \in S_\infty(b)$ lies in $[0, M)^s$ and gives $\nxt_{S_\infty(b)}(v) \le L$, or $v \notin [0, M)^s$ and gives $\nxt_{S_\infty(b)}(v) < (1 + \varepsilon) v < (1 + \varepsilon) r \le L(1 + \varepsilon)$).
+
+By uniqueness of $p = p^*(b)$ in Theorem~\ref{thm:composite-phase}(1), every prime $r \in (1, L]$ with $r \nmid b$ and $r \neq p$ satisfies $r / \nxt_{S_\infty(b)}(r) > \theta^*$. Since there are only finitely many such primes, there exists $\delta > 0$ such that $r / \nxt_{S_\infty(b)}(r) \ge \theta^* + \delta$ for all primes $r \le L$ with $r \nmid b$, $r \neq p$ (taking $\delta := 1$ if this set is empty). By definition of $J_- := J_-(b)$, we have $p^i / u_i \le \theta^*$ for all $1 \le i \le J_-$ and $p^{J_- + 1} / u_{J_- + 1} > \theta^*$. Fix $\eta$ satisfying
+\[
+  0 \;<\; \eta \;<\; \min\!\left(\delta,\; \frac{1}{1 + \varepsilon} - \theta^*,\; \frac{p^{J_- + 1}}{u_{J_- + 1}} - \theta^*,\; 1 - \theta^*\right).
+\]
+Writing $B := b^k$, take $k$ sufficiently large that all four of the following conditions hold:
+\begin{enumerate}
+  \item[(i)] $k e_\ell \ge 2 M$ for all $1 \le \ell \le s$, $b^{k/2} > \prod_{\ell=1}^s p_\ell^{M-1}$, and every $u \in S_\infty(b)$ with $u \le \max(L(1 + \varepsilon),\, u_{J_- + 1})$ divides $B$ (so $\nxt_{S_k(b)}(t) = \nxt_{S_\infty(b)}(t)$ for every integer $t$ with $\nxt_{S_\infty(b)}(t) \le \max(L(1 + \varepsilon),\, u_{J_- + 1})$, and in particular $\nxt_{S_k(b)}(p^i) = u_i$ for $1 \le i \le J_- + 1$, $\nxt_{S_k(b)}(r) = \nxt_{S_\infty(b)}(r)$ for every prime $r \le L$ with $r \nmid b$, and $k e_\ell \ge E_{\max}$ as in Theorem~\ref{thm:composite-phase});
+  \item[(ii)] $b u_1 \mid B$, so that $\theta^* B = p (B / u_1)$ is an integer multiple of $b$ and hence $\gcd(\theta^* B, b) \ge b > 1$;
+  \item[(iii)] $p^{J_- + 1} < \theta^* B$ and $\theta^* B / p^{J_-} > \max(b, p, \sqrt{B})$;
+  \item[(iv)] by the Prime Number Theorem~\cite{HW08,RS62}, there exists a prime $q_0 \in (\theta^* B / p,\; (\theta^* + \eta) B / p)$.
+\end{enumerate}
+
+First, consider any integer $1 \le a \le J_-$ and any prime $q$ such that $m := p^a q \in (\theta^* B, (\theta^* + \eta) B)$. By~(iii), $q = m / p^a > \theta^* B / p^{J_-} > \max(b, p, \sqrt{B})$, so $q \neq p$, $\gcd(m, b) = 1$, $m$ is composite, and $m \in (B / p_1, B)$ (since $1/p_1 < \theta^* < \theta^* + \eta < 1$). The proper divisors of $m$ fall into two types:
+\begin{itemize}
+  \item $t = p^i$ with $1 \le i \le a$: by~(i), $\nxt_{S_k(b)}(p^i) = u_i$, and since $p^i / u_i \le \theta^* < m / B$, we have $\nxt_{S_k(b)}(p^i) \cdot (m / p^i) = u_i (m / p^i) > B$.
+  \item $t = p^i q$ with $0 \le i \le a - 1$: set $j := a - i \in \{1, \dots, J_-\}$, so $m / t = p^j$. If some $w \in S_k(b)$ satisfied $p^i q < w < B / p^j$, then $u' := B / w \in S_k(b) \subseteq S_\infty(b)$ would satisfy
+  \[
+    p^j \;<\; u' \;<\; \frac{B}{p^i q} \;=\; \frac{p^j B}{m} \;<\; \frac{p^j}{\theta^*} \;\le\; u_j \;=\; \nxt_{S_\infty(b)}(p^j),
+  \]
+  a contradiction. Thus $\nxt_{S_k(b)}(p^i q) \cdot p^j \ge B$.
+\end{itemize}
+By Theorem~\ref{thm:bsmooth-char}, every such $p^a q$ belongs to $D_k^{(b),\times}$. In particular,~(iv) furnishes $p q_0 \in D_k^{(b),\times} \cap (\theta^* B, (\theta^* + \eta) B)$, so $m_{\mathrm{imp}}(b, k) < (\theta^* + \eta) B$. For each $1 \le a \le J_-$, the candidate $m_a := p^a P_>(\theta^* B / p^a)$ obeys either $m_a < (\theta^* + \eta) B$ (hence $m_a \in D_k^{(b),\times}$ is composite and $m_{\mathrm{imp}}(b, k) \le m_a$) or $m_a \ge (\theta^* + \eta) B > m_{\mathrm{imp}}(b, k)$. Taking the minimum over $1 \le a \le J_-$ gives $m_{\mathrm{imp}}(b, k) \le \min_{1 \le a \le J_-} m_a$.
+
+Conversely, put $m := m_{\mathrm{imp}}(b, k)$. By~(i) and Theorem~\ref{thm:composite-phase}(3), $m \ge \theta^* B$, while~(ii) rules out $m = \theta^* B$ since $\gcd(m, b) = 1$; hence $\theta^* B < m < (\theta^* + \eta) B$. Let $r \le \sqrt{m}$ be any prime factor of $m$ (so $r \nmid b$). If $r \neq p$:
+\begin{itemize}
+  \item when $r \le L$, condition~(i) and the choice of $\delta$ give $r / \nxt_{S_k(b)}(r) = r / \nxt_{S_\infty(b)}(r) \ge \theta^* + \delta > \theta^* + \eta > m / B$;
+  \item when $L < r \le \sqrt{m} < b^{k/2}$, the largest $v \in S_k(b)$ below $r$ lies neither in $[0, M)^s$ (by~(i), since $\nxt_{S_k(b)}(v) > r > L$) nor in the upper corner (since $v < r < b^{k/2} < b^k / \prod_{\ell=1}^s p_\ell^{M-1}$), so Lemma~\ref{lem:box-covering} gives $\nxt_{S_k(b)}(r) = \nxt_{S_k(b)}(v) < (1 + \varepsilon) v < (1 + \varepsilon) r$, whence $r / \nxt_{S_k(b)}(r) > (1 + \varepsilon)^{-1} > \theta^* + \eta > m / B$.
+\end{itemize}
+Both cases yield $\nxt_{S_k(b)}(r) \cdot (m / r) < B$, contradicting Theorem~\ref{thm:bsmooth-char}. Therefore $m = p^a Q$ with $a := v_p(m) \ge 0$ and every prime factor of $Q$ exceeding $\sqrt{m}$, forcing either $Q = 1$ or $Q$ prime. Moreover, $a \le J_-$: if $a \ge J_- + 1$, then $t := p^{J_- + 1}$ is a proper divisor of $m$ (since $t < \theta^* B < m$ by~(iii)) with $\nxt_{S_k(b)}(t) = u_{J_- + 1}$ by~(i), giving $t / \nxt_{S_k(b)}(t) = p^{J_- + 1} / u_{J_- + 1} > \theta^* + \eta > m / B$ and contradicting Theorem~\ref{thm:bsmooth-char}. We cannot have $Q = 1$ (since $p^a \le p^{J_-} < \theta^* B < m$ by~(iii)), nor $a = 0$ (since $m$ is composite). Thus $1 \le a \le J_-$ and $m = p^a q$ with $q$ prime. Because $m > \theta^* B$, we have $q > \theta^* B / p^a$, hence $q \ge P_>(\theta^* B / p^a)$ and $m \ge m_a \ge \min_{1 \le a' \le J_-} m_{a'}$, establishing~\eqref{eq:prime-power-branch}.
+
+(2) Let $k \ge 6$, $B := 10^k$, and let $m \in (\frac{11}{16} B,\, \frac{3}{4} B)$ be composite with $\gcd(m, 10) = 1$.
+
+$(\Leftarrow)$ Suppose $m = 11 q$ with $q$ prime. Then $B / 16 < q < 3 B / 44$; since $k \ge 6$, we have $q > 62{,}500 > 11$, so the only proper divisors of $m$ are $11$ and $q$. As $16 = 2^4 \in S_k(10)$ and $\{12, 13, 14, 15\} \cap S_k(10) = \emptyset$, we have $\nxt_{S_k(10)}(11) = 16$, giving $\nxt_{S_k(10)}(11) \cdot q = 16 q > B$. For $t = q$, any $w \in S_k(10)$ with $q < w < B / 11$ would yield $B / w \in S_k(10)$ strictly in $(11, 16)$, impossible; hence $\nxt_{S_k(10)}(q) \cdot 11 \ge B$. Thus $m \in D_k^{(10),\times}$ by Theorem~\ref{thm:bsmooth-char}.
+
+$(\Rightarrow)$ Suppose $m \in D_k^{(10),\times} \cap (\frac{11}{16} B,\, \frac{3}{4} B)$ is composite, so $m / B < 3/4$. We first claim that every prime factor $r$ of $m$ with $r < 10^{k/2}$ must equal $11$. Let $u = 2^a 5^c \in S_k(10)$ be the largest divisor of $B$ strictly below $r$. Since $5^k > 10^{k/2} > u$, we have $c \le k - 1$.
+\begin{itemize}
+  \item If $a \ge 2$, then $u' := 2^{a-2} 5^{c+1} = \frac{5}{4} u \in S_k(10)$ exceeds $u$, so maximality of $u < r$ gives $\nxt_{S_k(10)}(r) \le \frac{5}{4} u < \frac{5}{4} r$, whence $r / \nxt_{S_k(10)}(r) > \frac{4}{5} > \frac{3}{4} > m / B$.
+  \item If $a \le 1$ and $c \ge 2$, then $k \ge 6$ gives $a + 5 \le 6 \le k$, so $u' := 2^{a+5} 5^{c-2} = \frac{32}{25} u \in S_k(10)$ gives $\nxt_{S_k(10)}(r) \le \frac{32}{25} u < \frac{32}{25} r$, whence $r / \nxt_{S_k(10)}(r) > \frac{25}{32} > \frac{3}{4} > m / B$.
+  \item Otherwise $u \in \{1, 2, 5, 10\}$; since $k \ge 6$, $\{2, 4, 8, 16\} \subset S_k(10)$, leaving only the coprime primes $r \in \{3, 7, 11, 13\}$ with ratios $3/4, 7/8, 11/16, 13/16$. For $r \in \{3, 7, 13\}$ we have $r / \nxt_{S_k(10)}(r) \ge 3/4 > m / B$.
+\end{itemize}
+In every case with $r \neq 11$, we get $\nxt_{S_k(10)}(r) \cdot (m / r) < B$, contradicting Theorem~\ref{thm:bsmooth-char}; thus $r = 11$ as claimed. Applying this to the smallest prime factor of $m$ (which is $\le \sqrt{m} < 10^{k/2}$) forces $11 \mid m$, so $m = 11 q$ with $q \ge 11$. If $q$ were composite, its smallest prime factor $r'$ would satisfy $r' \le \sqrt{q} < \sqrt{m} < 10^{k/2}$, forcing $r' = 11$ and hence $121 \mid m$. Since $m > 11 \cdot 62{,}500 > 121$ and $125 = 5^3 \in S_k(10)$ (as $k \ge 6$), $t = 121$ is a proper divisor of $m$ with $121 / \nxt_{S_k(10)}(121) \ge 121/125 > 3/4 > m / B$, contradicting Theorem~\ref{thm:bsmooth-char}. Therefore $q$ is prime.
+
+To deduce~\eqref{eq:base10-branch}, note that Corollary~\ref{cor:base10-exact}(1) excludes all composites in $(B/2, \frac{11}{16} B)$, and $\frac{11}{16} B = 11 (10^k / 16)$ is divisible by $10$ for all $k \ge 5$, so $m_{\mathrm{imp}}(10, k) > \frac{11}{16} B$. Hence it suffices to show that $(B/16,\, 3B/44)$ contains a prime for every $k \ge 6$. For $k = 6$, $P_>(62{,}500) = 62{,}501 < 68{,}181.81\dots = 3 \cdot 10^6 / 44$, giving $m_{\mathrm{imp}}(10, 6) = 11 \cdot 62{,}501 = 687{,}511$. For every $k \ge 7$, set $x := 10^k / 16 \ge 625{,}000 > 396{,}738$. By Dusart~\cite[Proposition~6.8]{Du10}, there exists a prime $q$ with $x < q \le x(1 + 1/(25 \ln^2 x))$. Because $e^{13} = 442{,}413.39\dots < 625{,}000 \le x$, we have $\ln x > 13$, so
+\[
+  1 + \frac{1}{25 \ln^2 x}
+  \;<\; 1 + \frac{1}{25 \cdot 13^2}
+  \;=\; 1 + \frac{1}{4225}
+  \;<\; \frac{12}{11},
+\]
+whence $q < \frac{12}{11} x = \frac{3 B}{44}$ and $11 q \in (\frac{11}{16} B,\, \frac{3}{4} B)$. Therefore $m_{\mathrm{imp}}(10, k) = 11 P_>(10^k / 16)$ for all $k \ge 6$. At $k = 5$, Corollary~\ref{cor:base10-exact}(2) gives $m_{\mathrm{imp}}(10, 5) = 63{,}001 \neq 68{,}827 = 11 \cdot 6{,}257$.
+
+(3) For $B = b = 120{,}393 = 3^3 \cdot 7^3 \cdot 13$, the ratios $13/3^2 = 13/9 < 3/2$ ($c_3 = 2$), $3^2/7 = 9/7 < 3/2$ ($c_7 = 1$), and $(3^3 \cdot 7)/13^2 = 189/169 < 3/2$ ($c_{13} = 2$) reduce $\mathcal{B}(120{,}393)$ in Proposition~\ref{prop:finite-cert} to $\{1, 3, 13, 39\}$, whose $S_\infty(b)$-successors $\{3, 7, 21, 49\}$ have least coprime prime ratios $(2/3, 5/7, 17/21, 41/49)$, certifying $\theta^*(120{,}393) = 2/3$ with unique witness $p = 2, u_1 = 3$. Directly, $u_2 = \nxt_{S_\infty(b)}(4) = 7$ ($4/7 < 2/3$) and $u_3 = \nxt_{S_\infty(b)}(8) = 9$ ($8/9 > 2/3$), so $J_-(120{,}393) = 2$. For $m_0 := 80{,}284 = 4 \cdot 20{,}071$ ($20{,}071$ prime, $\gcd(m_0, B) = 1$, $m_0 \in (B/3, B)$), the proper divisors $t \in \{2, 4, 20{,}071, 40{,}142\}$ satisfy $3 \cdot 40{,}142 = 120{,}426 \ge B$, $7 \cdot 20{,}071 = 140{,}497 \ge B$, and neither $(4, 6)$ nor $(2, 3)$ contains a divisor of $B$ (so no $w \in S_1(B)$ lies in $(20{,}071, B/4)$ or $(40{,}142, B/2)$); thus $80{,}284 \in D_1^{(B),\times}$. Exhaustive sieving over $[2, B - 1]$ (verified in \path{verify_paper22.py}, where the tightest coprime prime ratio after $2/3$ is $191/273 > 80{,}284/120{,}393$ since $3^5 = 243 \nmid B$, and $2^3/9 = 8/9 > 80{,}284/120{,}393$) confirms that no composite coprime integer below $80{,}284$ survives; indeed, $2 B / 3 = 80{,}262$ is divisible by $3$, no prime lies in $[20{,}066, 20{,}070]$ or $[40{,}132, 40{,}150]$, and the smallest linear-branch survivor is $2 P_>(B/3) = 2 \cdot 40{,}151 = 80{,}302 > 80{,}284 = 4 \cdot 20{,}071 = 4 P_>(B/6)$.
+\end{proof}
+
+\begin{table}[!ht]
+\centering
+\small
+\caption{Exact base-$10$ first composite impostor $m_{\mathrm{imp}}(10, k) = 11 P_>(10^k / 16)$ for $6 \le k \le 15$ (Theorem~\ref{thm:prime-power-branch}(2)), distinguishing the exhaustively sieved strip at $k = 6$ ($512/512$ composite coprime survivors in $(687{,}500,\, 750{,}000)$ matching $m = 11 q$) from formula evaluations justified unconditionally for all $k \ge 7$ by Dusart~\cite[Proposition~6.8]{Du10}. At $k = 5$, $m_{\mathrm{imp}}(10, 5) = 63{,}001 \neq 68{,}827 = 11 P_>(10^5/16)$.}
+\label{tab:base10-branch}
+\begin{tabular}{@{}rrrrc@{}}
+\toprule
+$k$ & $10^k / 16$ & $P_>(10^k / 16)$ & $11 P_>(10^k / 16)$ & Verification \\
+\midrule
+$6$ & $62{,}500$ & $62{,}501$ & $687{,}511$ & Exhaustive ($512/512$) \\
+$7$ & $625{,}000$ & $625{,}007$ & $6{,}875{,}077$ & Formula~\eqref{eq:base10-branch} \\
+$8$ & $6{,}250{,}000$ & $6{,}250{,}009$ & $68{,}750{,}099$ & Formula~\eqref{eq:base10-branch} \\
+$9$ & $62{,}500{,}000$ & $62{,}500{,}001$ & $687{,}500{,}011$ & Formula~\eqref{eq:base10-branch} \\
+$10$ & $625{,}000{,}000$ & $625{,}000{,}027$ & $6{,}875{,}000{,}297$ & Formula~\eqref{eq:base10-branch} \\
+$11$ & $6{,}250{,}000{,}000$ & $6{,}250{,}000{,}021$ & $68{,}750{,}000{,}231$ & Formula~\eqref{eq:base10-branch} \\
+$12$ & $62{,}500{,}000{,}000$ & $62{,}500{,}000{,}019$ & $687{,}500{,}000{,}209$ & Formula~\eqref{eq:base10-branch} \\
+$13$ & $625{,}000{,}000{,}000$ & $625{,}000{,}000{,}039$ & $6{,}875{,}000{,}000{,}429$ & Formula~\eqref{eq:base10-branch} \\
+$14$ & $6{,}250{,}000{,}000{,}000$ & $6{,}250{,}000{,}000{,}033$ & $68{,}750{,}000{,}000{,}363$ & Formula~\eqref{eq:base10-branch} \\
+$15$ & $62{,}500{,}000{,}000{,}000$ & $62{,}500{,}000{,}000{,}001$ & $687{,}500{,}000{,}000{,}011$ & Formula~\eqref{eq:base10-branch} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ===========================================================================
 \section{Exact Prime-Base Collapse: \texorpdfstring{$D_k^{(b)} = U_k^{(b)} \iff b$}{Dk(b) = Uk(b) iff b} Is Prime}\label{sec:collapse}
 % ===========================================================================
 
-Paper~\cite{LP26p} introduced two natural finite-level notions of irreducibility for $m \in \{1, \dots, b^k - 1\}$: same-level irreducibles $D_k^{(b)}$ (no $a c = m b^k$ with $1 \le a, c < b^k$) and cross-level uncovered numerators $U_k^{(b)}$ (no $a' c' = m$ with $1 \le a' < b^i$, $1 \le c' < b^{k-i}$ for any $1 \le i \le k - 1$). In general these sets differ sharply (for instance, $|D_6^{(10)}| = 149{,}348$ while $|U_6^{(10)}| = 408{,}531$). We now prove that they coincide \emph{precisely} when the base is prime.
+Two natural finite-level notions of irreducibility for $m \in \{1, \dots, b^k - 1\}$ are the same-level irreducibles $D_k^{(b)}$ (no $a c = m b^k$ with $1 \le a, c < b^k$; this is the reducibility notion of~\cite{LP26p}) and the cross-level uncovered numerators $U_k^{(b)}$ (no $a' c' = m$ with $1 \le a' < b^i$, $1 \le c' < b^{k-i}$ for any $1 \le i \le k - 1$). In general these sets differ sharply (for instance, $|D_6^{(10)}| = 149{,}348$ while $|U_6^{(10)}| = 408{,}531$). We now prove that they coincide \emph{precisely} when the base is prime.
 
-\begin{theorem}[Prime-Base Collapse Theorem]\label{thm:prime-base-collapse}
+\begin{theorem}[Prime-Base Collapse Theorem (Lean: all but Bertrand's step)]\label{thm:prime-base-collapse}
 For every integer base $b \ge 2$ and every precision level $k \ge 2$:
 \begin{enumerate}
   \item $D_k^{(b)} \subseteq U_k^{(b)}$ unconditionally.
@@ -441,7 +559,7 @@ For the smallest composite base $b = 4$ at $k = 2$, Theorem~\ref{thm:prime-base-
 
 Allowing $r$-fold products $(a_1 b^{-k}) \cdots (a_r b^{-k}) = m b^{-k}$ ($r \ge 2$) might naively be expected to shrink the lower barrier to $1/p_1^{r-1}$ across all bases and to yield a monotone inclusion tower $D_k^{(b, 2)} \subseteq D_k^{(b, 3)} \subseteq \cdots$ (since an $r$-product looks easier to form than an $(r+1)$-product---or conversely, since adding a factor introduces an extra $b^k$ multiplier). In reality, both intuitions fail in opposite directions, governed sharply by $\omega(b) \in \{1, 2, \ge 3\}$.
 
-\begin{theorem}[$r$-Ary Barrier Dichotomy, $\omega(b) \le 2$ Nesting, and $\omega(b) = 3$ Shattering]\label{thm:rary}
+\begin{theorem}[$r$-Ary Barrier Dichotomy, $\omega(b) \le 2$ Nesting, and $\omega(b) = 3$ Shattering (Lean: (1a) and steps of (2))]\label{thm:rary}
 Fix integers $b \ge 2$, $k \ge 1$, and $r \ge 2$, and let $p_1 := p_{\min}(b)$.
 \begin{enumerate}
   \item \textbf{Prime-power collapse vs.\ composite pinning of the lower barrier:}
@@ -450,18 +568,13 @@ Fix integers $b \ge 2$, $k \ge 1$, and $r \ge 2$, and let $p_1 := p_{\min}(b)$.
     \item If $\omega(b) = 1$ ($b = p^e$), then $b^k / p^{r-1} \in D_k^{(p^e, r)}$ for every $k$ with $e k \ge r - 1$; hence $\min D_k^{(p^e, r)} / b^k = 1 / p^{r-1}$ identically.
     \item If $\omega(b) \ge 2$, let $p_2 > p_1$ be any second prime factor of $b$. For every fixed $r \ge 3$, there exists $k_1(b, r) \ge 1$ such that for all $k \ge k_1(b, r)$, \emph{every} integer $1 \le m < b^k / p_1$ is $r$-reducible; hence the lower barrier remains pinned at $1/p_1$: $\min D_k^{(b, r)} \ge b^k / p_1$. For $r = 3$, this holds explicitly whenever $p_1^{\lfloor \log_{p_1} p_2 \rfloor + 1} \mid b^k$.
   \end{enumerate}
-  \item \textbf{Monotonicity for $\omega(b) = 1$ and $\omega(b) \le 2$:}
-  \begin{enumerate}
-    \item For every prime power $b = p^e$ ($\omega(b) = 1$) and every $k \ge 1$, the entire arity tower is nested:
-    \[
-      D_k^{(p^e, 2)} \;\subseteq\; D_k^{(p^e, 3)} \;\subseteq\; D_k^{(p^e, 4)} \;\subseteq\; \cdots.
-    \]
-    \item For every base $b \ge 2$ with $\omega(b) \le 2$ and every $k \ge 1$, binary-to-ternary inclusion holds unconditionally:
-    \[
-      D_k^{(b, 2)} \;\subseteq\; D_k^{(b, 3)}.
-    \]
-  \end{enumerate}
-  \item \textbf{Sharp $\omega(b) = 3$ monotonicity shattering:} The bound $\omega(b) \le 2$ in~(2b) is best possible. At the smallest $3$-prime base $b = 30 = 2 \cdot 3 \cdot 5$:
+  \item \textbf{All-arity monotonicity for $\omega(b) \le 2$:} For every base $b \ge 2$ with $\omega(b) \le 2$, every $k \ge 1$, and every $r \ge 2$, the entire arity tower is nested unconditionally:
+  \[
+    D_k^{(b, r)} \;\subseteq\; D_k^{(b, r+1)},
+    \qquad\text{i.e.}\qquad
+    D_k^{(b, 2)} \;\subseteq\; D_k^{(b, 3)} \;\subseteq\; D_k^{(b, 4)} \;\subseteq\; \cdots.
+  \]
+  \item \textbf{Sharp $\omega(b) = 3$ monotonicity shattering:} The bound $\omega(b) \le 2$ in~(2) is best possible. At the smallest $3$-prime base $b = 30 = 2 \cdot 3 \cdot 5$:
   \begin{align*}
     D_1^{(30, 2)} \setminus D_1^{(30, 3)} &= \{21\} && (25 \cdot 27 \cdot 28 = 21 \cdot 30^2), \\
     D_2^{(30, 2)} \setminus D_2^{(30, 3)} &= \{707, 721, 749, 763, 777, 847\} && (808 \cdot 810 \cdot 875 = 707 \cdot 900^2),
@@ -490,13 +603,7 @@ Choose $k$ large enough that $v \le k e_1$ and $(r - 2) u \le k e_2$ (when $r = 
 \]
 All $r$ quantities are integers strictly in $[1, b^k - 1]$ (since $\beta < 1$, $\gamma < 1$, $p_1^v \mid b^k$, and $p_2^{(r-2)u} \mid b^k$), and their product is $a_1 \cdots a_r = (p_1 m)\beta^{r-2}\gamma b^{(r-1)k} = m b^{(r-1)k}$. Hence $m \notin D_k^{(b, r)}$.
 
-(2a) Let $b = p^e$, $K = ek$, and $m \notin D_k^{(p^e, r+1)}$, so $a_1 \cdots a_{r+1} = m p^{r K}$ with $1 \le a_j < p^K$. Let $v_j := v_p(a_j) \in \{0, 1, \dots, K - 1\}$, so $\sum_{j=1}^{r+1} v_j \ge r K$. Pick the two factors $a_i, a_j$ ($i \neq j$) with the two largest $p$-adic valuations. Since the remaining $r - 1$ factors each have valuation at most $K - 1$,
-\[
-  v_i + v_j \;\ge\; r K - (r - 1)(K - 1) = K + r - 1 \;>\; K.
-\]
-Thus $a' := a_i a_j / p^K$ is an integer satisfying $1 \le a' < p^K$ (because $p^K \mid a_i a_j$ and $a_i, a_j < p^K$). Replacing the pair $(a_i, a_j)$ by $a'$ produces an $r$-term product equal to $m p^{(r-1)K}$ with all factors in $[1, p^K - 1]$, so $m \notin D_k^{(p^e, r)}$. Taking contrapositives gives $D_k^{(p^e, r)} \subseteq D_k^{(p^e, r+1)}$.
-
-(2b) Let $B := b^k = \prod_{\ell=1}^{\omega(b)} p_\ell^{E_\ell}$ and suppose $m \notin D_k^{(b, 3)}$, so $a_1 a_2 a_3 = m B^2$ with $1 \le a_1, a_2, a_3 < B$. For each prime $p_\ell \mid b$, let $v_{\ell, j} := v_{p_\ell}(a_j) \ge 0$ ($j = 1, 2, 3$); then $v_{\ell, 1} + v_{\ell, 2} + v_{\ell, 3} \ge 2 E_\ell$. If some unordered pair, say $\{1, 2\}$, satisfies $v_{\ell, 1} + v_{\ell, 2} < E_\ell$, then $v_{\ell, 3} > 2 E_\ell - E_\ell = E_\ell$, which forces both $v_{\ell, 1} + v_{\ell, 3} > E_\ell$ and $v_{\ell, 2} + v_{\ell, 3} > E_\ell$. Hence each prime $p_\ell \mid b$ excludes \emph{at most one} of the three unordered pairs $\{i, j\} \subset \{1, 2, 3\}$ from satisfying $p_\ell^{E_\ell} \mid a_i a_j$. When $\omega(b) \le 2$, at most two pairs are excluded in total, so by the pigeonhole principle at least one pair $\{i, j\}$ satisfies $B \mid a_i a_j$. Setting $a' := a_i a_j / B \in [1, B - 1]$ and keeping the third factor $a_t$ gives $a' a_t = m B$, whence $m \notin D_k^{(b, 2)}$. Thus $D_k^{(b, 2)} \subseteq D_k^{(b, 3)}$.
+(2) Let $B := b^k = \prod_{\ell=1}^{\omega(b)} p_\ell^{E_\ell}$ ($E_\ell \ge 1$), set $s := r + 1 \ge 3$, and suppose $m \in \{1, \dots, B - 1\} \setminus D_k^{(b, r+1)}$, so $a_1 \cdots a_s = m B^r$ with integers $1 \le a_j < B$. For each prime $p_\ell \mid b$, the valuations $v_{\ell, j} := v_{p_\ell}(a_j) \ge 0$ satisfy $\sum_{j=1}^s v_{\ell, j} \ge r E_\ell$. If some factor satisfies $v_{\ell, j_\ell} \ge E_\ell$, mark the index $j_\ell$ for $p_\ell$; then every pair $\{i, j\}$ containing $j_\ell$ obeys $v_{\ell, i} + v_{\ell, j} \ge E_\ell$. Otherwise $v_{\ell, t} \le E_\ell - 1$ for all $1 \le t \le s$, so \emph{every} pair of distinct indices $\{i, j\} \subset \{1, \dots, s\}$ obeys $v_{\ell, i} + v_{\ell, j} \ge r E_\ell - (r - 1)(E_\ell - 1) = E_\ell + r - 1 > E_\ell$ (no mark is needed). Since $\omega(b) \le 2$, at most two indices are marked in total, and since $s \ge 3$ we may pick a pair of distinct indices $\{i, j\} \subset \{1, \dots, s\}$ containing every marked index. Then $v_{\ell, i} + v_{\ell, j} \ge E_\ell$ for every $p_\ell \mid b$, whence $B \mid a_i a_j$. Setting $a' := a_i a_j / B$, we obtain an integer satisfying $1 \le a' < B^2 / B = B$. Replacing the pair $(a_i, a_j)$ by $a'$ yields $r$ factors in $[1, B - 1]$ whose product is $m B^{r-1}$, so $m \notin D_k^{(b, r)}$. Taking contrapositives proves $D_k^{(b, r)} \subseteq D_k^{(b, r+1)}$ for all $r \ge 2$.
 
 (3) Direct verification: for $b = 30, k = 1$, $21 \cdot 30 = 630$ has divisors $\{18, 21, 30, 35\}$ around $(21, 30)$, so $21 \in D_1^{(30, 2)}$, while $25 \cdot 27 \cdot 28 = 18{,}900 = 21 \cdot 30^2$ puts $21 \notin D_1^{(30, 3)}$ (here the three prime factors $5^2, 3^2, 2^2$ of $30^2$ distribute across three distinct factors, blocking every pairwise merge). Exhaustive evaluation of $D_2^{(30, 2)}$ and $D_2^{(30, 3)}$ yields the six multiples of $7$ listed above (with $808 \cdot 810 \cdot 875 = 707 \cdot 900^2$, $810 \cdot 824 \cdot 875 = 721 \cdot 900^2$, $810 \cdot 856 \cdot 875 = 749 \cdot 900^2$, $810 \cdot 872 \cdot 875 = 763 \cdot 900^2$, $810 \cdot 875 \cdot 888 = 777 \cdot 900^2$, and $875 \cdot 880 \cdot 891 = 847 \cdot 900^2$), and for $b = 105, k = 1$, $88 \cdot 105 = 9{,}240$ has consecutive divisors $88, 105$ (so $88 \in D_1^{(105, 2)}$) while $98 \cdot 99 \cdot 100 = 970{,}200 = 88 \cdot 105^2$.
 \end{proof}
@@ -558,14 +665,14 @@ $30$ & $4$ & $810{,}000$ & $84{,}957$ & $0.10489$ & $1.4269$ & $35.85\%$ & $50.7
 Table~\ref{tab:global-density} reflects the geometric imprint of Theorems~\ref{thm:prime-power}--\ref{thm:prime-base-collapse} {[emp]}:
 \begin{itemize}
   \item In prime bases ($b = 2, 3$), where $D_k^{(p)} = U_k^{(p)}$ and the prime-purity window collapses to relative measure $0$, the density $\rho$ decays far more slowly than $1 / \ln B$ ($\rho \ln B$ climbs steadily to $3.23$ at $2^{20}$ and $4.01$ at $3^{13}$), while the prime share drops to $15.8\%$--$17.1\%$.
-  \item In composite bases ($b = 6, 10, 12, 30$), the macroscopic pure-prime window $(1/p_1, \theta^*(b))$ sweeps composites out of the lower active range and piles roughly $48\%$--$52\%$ of all irreducibles into the top decile $[0.9, 1.0)$ at the largest levels tested. At $b = 30 = P_3\#$ ($\theta^*(30) = 13/15 \approx 0.867$), $\rho \ln B$ hovers near $1.43$ and the prime share stabilizes near $35.8\%$ over $k = 1, \dots, 4$. Determining the exact asymptotic order of $|D_k^{(b)}| / b^k$ as $k \to \infty$ for composite bases $\omega(b) \ge 2$ remains an open analytic problem.
+  \item In composite bases ($b = 6, 10, 12, 30$), the macroscopic pure-prime window $(1/p_1, \theta^*(b))$ sweeps composites out of the lower active range and piles roughly $48\%$--$52\%$ of all irreducibles into the top decile $[0.9, 1.0)$ at the largest levels tested. At $b = 30 = P_3\#$ ($\theta^*(30) = 13/15 \approx 0.867$), $\rho \ln B$ hovers near $1.43$ for $k = 2, 3, 4$ ($1.4134$, $1.4372$, $1.4269$; it is $1.2471$ at $k = 1$), and the prime share stays between $35.79\%$ and $36.36\%$ over $k = 1, \dots, 4$. Determining the exact asymptotic order of $|D_k^{(b)}| / b^k$ as $k \to \infty$ for composite bases $\omega(b) \ge 2$ remains an open analytic problem.
 \end{itemize}
 
 % ===========================================================================
 \section{Reproducibility and Software Verification}\label{sec:repro}
 % ===========================================================================
 
-All unconditional theorems in this paper---Theorem~\ref{thm:bsmooth-char} across nine bases, all $17$ entries of Table~\ref{tab:mimp-base2} ($k = 4, \dots, 20$) together with the Fermat-prime characterizations and odd prime-power sharpness hits of Theorem~\ref{thm:prime-power}, all $15$ finite-box certificates of Table~\ref{tab:theta-star} through $P_7\# = 510{,}510$ (Proposition~\ref{prop:finite-cert}, Theorem~\ref{thm:composite-phase}, and Corollary~\ref{cor:primorial}), the exact base-$10$ onset $k_0(10) = 6$ (Corollary~\ref{cor:base10-exact}), Prime-Base Collapse (Theorem~\ref{thm:prime-base-collapse}) over $2 \le b \le 13$ via \texttt{ceexp.generators.rings}, every entry and explicit $3$-factorization of Table~\ref{tab:rary} (Theorem~\ref{thm:rary}), and medium-scale exact cross-checks of Table~\ref{tab:global-density}---are verified deterministically by \path{verify_paper22.py} with bit-identical output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
+All unconditional theorems in this paper---the semantic separation of $D_k^{(b),\times}$ from ring irreducibility in $\Z[1/b]$ (Remark~\ref{rem:semantic-sep}, including $25/32 = (5/4)(5/8)$ and the unit $1/2$), Theorem~\ref{thm:bsmooth-char} across nine bases, the base-$2$ empty-composite boundary $(b, k) = (2, 3)$ and equivalent $(8, 1)$, direct brute-force interior-divisor checks on the seven boundary-control bases $B \in \{8, 27, 81, 125, 243, 729, 2187\}$, all $17$ entries of Table~\ref{tab:mimp-base2} ($k = 4, \dots, 20$) together with the Fermat-prime characterizations and odd prime-power sharpness and coprimality hits (including $(p, K) = (3, 4)$: $54$ vs.\ $55$) of Theorem~\ref{thm:prime-power}, all $15$ finite-box certificates of Table~\ref{tab:theta-star} through $P_7\# = 510{,}510$ (Proposition~\ref{prop:finite-cert}, Theorem~\ref{thm:composite-phase}, and Corollary~\ref{cor:primorial}), the exact base-$10$ onset $k_0(10) = 6$ (Corollary~\ref{cor:base10-exact}), the prime-power-branch results of Theorem~\ref{thm:prime-power-branch} and Table~\ref{tab:base10-branch} (exhaustive divisor-multiple sieve of the base-$10$ strip $(687{,}500,\, 750{,}000)$ at $k = 6$ matching all $512$ composite survivors to $11 q$, $k = 5$ sharpness $63{,}001 \neq 68{,}827$, formula evaluations $11 P_>(10^k / 16)$ with primality and $44 P_>(10^k / 16) < 3 \cdot 10^k$ for $6 \le k \le 15$, and direct sieve verification of $B = 120{,}393 = 3^3 \cdot 7^3 \cdot 13$ confirming $m_{\mathrm{imp}}(120{,}393, 1) = 80{,}284 = 4 \cdot 20{,}071 < 80{,}302 = 2 \cdot 40{,}151$, $191/273 > 80{,}284/120{,}393$, and zero interior divisors of $80{,}284 \cdot 120{,}393$), Prime-Base Collapse (Theorem~\ref{thm:prime-base-collapse}) over $2 \le b \le 13$ via \texttt{ceexp.generators.rings}, every entry and explicit $3$-factorization of Table~\ref{tab:rary} together with all-arity nesting $D_k^{(b, r)} \subseteq D_k^{(b, r+1)}$ across $2 \le B \le 12$ and $r = 2, 3, 4, 5$ (Theorem~\ref{thm:rary}), and medium-scale exact cross-checks of Table~\ref{tab:global-density}---are verified deterministically by \path{verify_paper22.py} (which enforces assertion checking by refusing \texttt{-O}/\texttt{-OO} execution) with identical verification output across all supported backends of \texttt{ceexp} (\texttt{stdlib}, \texttt{gmpy2}, and native Rust \texttt{ceexp-core}).
 
 Two natural integer sequences arising from this work are directly formatted for archival indexing:
 \begin{itemize}
@@ -575,10 +682,37 @@ Two natural integer sequences arising from this work are directly formatted for 
   $37/48$, $13/15$, $11/12$, $37/40$, $17/18$, $37/39$, \dots
 \end{itemize}
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script \path{verify_paper22.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P22.lean}.
+Theorem~\ref{thm:prime-base-collapse}: the inclusion $D_k^{(b)} \subseteq U_k^{(b)}$, the splitting of
+same-level factorizations for a prime base, and the membership of every prime of $(b^{k-1}, b^k/p_1)$ in
+$U_k^{(b)} \setminus D_k^{(b)}$ (the existence of such a prime, by Bertrand's postulate, on which the `only if'
+direction of part~(2) and the bound $\ge 1$ in part~(3) rest, is not formalized); in Theorem~\ref{thm:prime-power}, the digit balance $a + c = K - 1$, the
+bound $L(p, K) < p^K$ for $p \ge 3$, and the two inequalities of part~(3b); the uniqueness of $p^*(b)$ in
+Theorem~\ref{thm:composite-phase}(1); in Theorem~\ref{thm:rary}, the factorization of part~(1a), the merge
+step and the pigeonhole bound of part~(2); and the numerical step $e^{13} < 625{,}000$,
+$1 + 1/4225 < 12/11$ in Theorem~\ref{thm:prime-power-branch}(2). Not formalized: the box-covering lemma
+and the limits of Theorems~\ref{thm:composite-phase} and~\ref{thm:prime-power-branch}, which rely on
+Dirichlet's approximation theorem and the prime number theorem; Dusart's estimate itself; and every
+enumeration, which is verified by the Python script, not by Lean.
 
 \begin{thebibliography}{9}
+\bibitem{Du10}
+P.~Dusart,
+\emph{Estimates of Some Functions Over Primes without R.H.},
+arXiv:1002.0442 [math.NT], 2010.
+
 \bibitem{Fo08}
 K.~Ford,
 \emph{The distribution of integers with a divisor in a given interval},
@@ -594,12 +728,12 @@ G.~H.~Hardy and E.~M.~Wright,
 \bibitem{LP26p}
 N.~Le\'on Parra,
 \emph{Highly $r$-Almost-Prime-Divisible Numbers (tau\_r-Records), Decimal-Ring Arithmetic in $\mathbb{Z}[1/b]$, and Root Carry-Locking Phase Transitions},
-Zenodo, 2026. \doi{10.5281/zenodo.25399920}
+Zenodo, 2026. \doi{10.5281/zenodo.25389903}
 
 \bibitem{LP26r}
 N.~Le\'on Parra,
 \emph{Bounded-Precision Decimal Irreducibles $D_k^{(b)}$, Exact Semiprime Survival Dichotomies, and Algebraic Coalescence of Copeland--Erd\H{o}s Expansions},
-Zenodo, 2026. \doi{10.5281/zenodo.25402144}
+Zenodo, 2026. \doi{10.5281/zenodo.25389906}
 
 \bibitem{RS62}
 J.~B.~Rosser and L.~Schoenfeld,
