@@ -1,6 +1,6 @@
 # Backlog Maestro `ceexp v4.1.0`: Memoria Acotada, Frontera *Zero-Copy*, `.ceexp` Entrópico, Bolas en Rust y Campaña Científica
 
-- **Estado:** Alcance y orden aprobados por el autor (2026-12-17) y auditados técnicamente (2026-12-18): **las 5 épicas (`E1`–`E5`, 14 tickets `B1.1`–`B5.3`) en una sola `v4.1.0`**, ejecutadas en orden **`E1 → E2 → E3 → E4 → E5`**.
+- **Estado:** **Ciclo cerrado y publicado en producción (`2026-12-21`)** — `ceexp 4.1.0` + `ceexp-core 4.1.0` en PyPI (5 ruedas `abi3` + `wasm32`, contrato `13`), `ceexp-bigint 0.1.0` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias) y GitHub Release `v4.1.0` (`6d3ad65`, portada `main` en `ef3fa3b`). Los diferidos formales (`#360` parte 2, `#363`/`#364` fase 2 y los dos costes de `#407`) pasan a [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), y la cuadratura `tanh-sinh` certificada (`#361`) a `v4.3.0`.
 - **Milestone GitHub:** `v4.1.0` (Milestone `#4`, issues **`#347`–`#365`**, etiqueta `v4.1-engine`).
 - **Línea base:** `ceexp 4.0.0` + `ceexp-core 4.0.0` publicados en `main` y PyPI (motor `BigInt` 100 % propio sin dependencias externas, `ceexp_asm` en `x86_64` y `aarch64`, 31 checks de CI en verde incluyendo Miri, ASan/Fuzz con páginas de guarda, QEMU, Intel SDE y `wasm32`).
 - **Documentos relacionados:** [`README.md`](README.md), [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md), [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md), [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md) (§6–§9), [`../terminology.md`](../terminology.md).

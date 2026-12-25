@@ -1,0 +1,64 @@
+name: Rerun jobs that never got a runner
+
+# Since November 2026 GitHub's hosted macOS arm64 pool has been short of machines. A job of CI
+# that waits too long for one is cancelled with no runner and no steps, with the annotation
+# "The job was not acquired by Runner of type hosted even after multiple attempts", and the run
+# fails although nothing of it ran (in December 2026, 15 of 23 runs of `platforms (macos-arm64)`;
+# every re-run that got a machine passed). When a run of CI has failed only that way, this
+# workflow re-runs its failed jobs, at most three times. Any other failure, a job that started,
+# or a run cancelled by hand leaves the run as it is, for a person to read.
+#
+# It runs no code of the repository: it reads the run through the API and asks for the re-run,
+# with no other permission than that. GitHub starts workflow_run workflows only from the
+# default branch, so this one acts once it is on main.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: rerun-unstarted-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: Re-run the jobs that never got a runner
+    # A run cancelled by hand concludes `cancelled`; one that lost a job to capacity, `failure`.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-run them when they are the only failures of the run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | {id, name, conclusion, runner: (.runner_name // ""), steps: (.steps | length)}' | jq -s .)
+          failed=$(jq -c '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")]' <<< "$jobs")
+          unstarted=0
+          while read -r job; do
+            id=$(jq -r .id <<< "$job")
+            if [ "$(jq -r '.conclusion == "cancelled" and .runner == "" and .steps == 0' <<< "$job")" = true ] \
+              && gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+              unstarted=$((unstarted + 1))
+            fi
+          done < <(jq -c '.[]' <<< "$failed")
+          total=$(jq length <<< "$failed")
+          {
+            echo "Run $RUN_ID, attempt $ATTEMPT: $total failed jobs, $unstarted of them never got a runner."
+            jq -r '.[] | "- \(.name): \(.conclusion), runner \(if .runner == "" then "none" else .runner end), \(.steps) steps"' <<< "$failed"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$total" -gt 0 ] && [ "$unstarted" -eq "$total" ]; then
+            gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
+            echo "Re-ran the failed jobs: attempt $((ATTEMPT + 1)) of at most 4." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Left as it is: a failure that is not a missing runner needs a person." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

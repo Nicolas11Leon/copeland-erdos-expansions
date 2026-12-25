@@ -29,6 +29,9 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal
 from fractions import Fraction
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 # =============================================================================
 # Independent Pure-Python Oracle (ZERO `ceexp` imports)
 # =============================================================================
@@ -1657,7 +1660,20 @@ def verify_section_5_unconditional_n_last(spf: list[int], omega: list[int]) -> N
             if b**n >= L:
                 last_ge = n
         assert last_ge == exp_n, (b, last_ge, exp_n)
-    assert 0.84 * math.log(101) > math.log(10)
+    # theta(x) > 0.84 x for real 101 <= x < 563 (Rosser-Schoenfeld covers x >= 563): exact check that
+    # prod_{p <= n} p > (58/25)^(n+1) > e^(0.84 (n+1)) for every integer 101 <= n <= 562, so that
+    # theta(x) = theta(floor(x)) > 0.84 x on [101, 563).
+    x084 = Fraction(84, 100)
+    exp084_ub = sum(x084**t / math.factorial(t) for t in range(15)) + x084**15 / (math.factorial(15) * (1 - x084 / 16))
+    assert exp084_ub < Fraction(58, 25)
+    prim = 1
+    for n in range(2, 563):
+        if spf[n] == n:
+            prim *= n
+        if n >= 101:
+            assert prim * 25 ** (n + 1) > 58 ** (n + 1), n
+    # 0.84 ln(101) > ln(10), exactly: 101^84 > 10^100
+    assert 101**84 > 10**100
 
     # 5B. k = 2: exact scan up to 600,000 + exact big-integer verification at every boundary
     seq2_600k = [n for n in range(2, 600_001) if omega[n] == 2]

@@ -23,4 +23,4 @@ python3 scripts/bibcheck.py --online papers/mobius-teichmuller-anti-sequences/mo
 - `mobius-teichmuller-anti-sequences.pdf` (18 pages, 0 Overfull boxes, compiled with TeX Live 2026 `pdflatex`):
   - build artifact (not committed; hash depends on TeX distribution)
 - `paper8_certificates.json`:
-  - SHA-256: `954a8d9b48e0eacafd16cfeae14f9ce2d2a36a6f861d4c8f218ca03420006bf5`
+  - SHA-256: `98b06588d7a43e75429b44eb4387f68f8a2934205e27a4bc25fd52ce90372502`

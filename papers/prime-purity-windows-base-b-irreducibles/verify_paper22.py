@@ -10,6 +10,7 @@ import bisect
 import math
 import time
 from fractions import Fraction
+from functools import lru_cache
 from heapq import heappop, heappush
 
 import ceexp
@@ -18,6 +19,9 @@ from ceexp.generators.rings import (
     decimal_cross_level_uncovered,
     decimal_level_irreducibles,
 )
+
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
 
 
 def distinct_prime_factors(n: int) -> list[int]:
@@ -108,6 +112,17 @@ def next_prime_coprime(x: int, ps: list[int]) -> int:
         if is_prime(n) and all(n % p != 0 for p in ps):
             return n
         n += 1
+
+
+def next_prime_gt(x: int) -> int:
+    n = x + 1
+    if n <= 2:
+        return 2
+    if n % 2 == 0:
+        n += 1
+    while not is_prime(n):
+        n += 2
+    return n
 
 
 def certify_theta_star(b: int) -> tuple[Fraction, tuple[int, int], int]:
@@ -220,9 +235,37 @@ def compute_dk_r(b: int, k: int, r: int) -> set[int]:
     raise ValueError(f"Unsupported arity r={r}")
 
 
+def is_r_reducible(B: int, m: int, r: int) -> bool:
+    """Return True iff m not in D_1^(B, r), i.e. prod_{j=1}^r a_j = m * B^(r-1) with 1 <= a_j < B."""
+    assert 1 <= m < B and r >= 2
+    divs = [1, *proper_divisors(m * (B ** (r - 1))), m * (B ** (r - 1))]
+
+    @lru_cache(None)
+    def go(x: int, rem: int, lo: int) -> bool:
+        if rem == 1:
+            return lo <= x < B
+        return any(go(x // d, rem - 1, d) for d in divs if x % d == 0 and lo <= d < B and d**rem <= x)
+
+    return go(m * (B ** (r - 1)), r, m + 1)
+
+
 def main() -> None:
     t0 = time.perf_counter()
     print(f"Paper 22 verifier | ceexp {ceexp.__version__} | backend={_backend.current_backend()}")
+
+    # 0. Remark 1.2: Semantic separation of D_k^(b,x) from ring irreducibility in Z[1/b]
+    assert math.gcd(25, 32) == 1 and 25 == 5 * 5
+    assert not any((25 * 32) % a == 0 for a in range(26, 32))
+    assert 25 in decimal_level_irreducibles(5, base=2)
+    f1, f2 = Fraction(5, 4), Fraction(5, 8)
+    assert f1 * f2 == Fraction(25, 32) and f1 > 1
+    assert f1.numerator == 5 and f2.numerator == 5
+    assert (f1.denominator & (f1.denominator - 1)) == 0
+    assert (f2.denominator & (f2.denominator - 1)) == 0
+    assert math.gcd(1, 2) == 1 and not any((1 * 2) % a == 0 for a in range(2, 2))
+    assert 1 in decimal_level_irreducibles(1, base=2)
+    assert Fraction(1, 2).numerator == 1 and Fraction(1, 2).denominator == 2
+    print("  [OK] Remark 1.2 semantic separation (25/32 = (5/4)(5/8), unit 1/2 in Z[1/2]) verified")
 
     # 1. Theorem 2.1: Exact b-smooth divisor characterization across 9 bases
     thm21_cases = [
@@ -241,9 +284,9 @@ def main() -> None:
         assert irred_cop == pred_cop, f"Theorem 2.1 mismatch for b={b}, k={k}"
     print("  [OK] Theorem 2.1 b-smooth divisor characterization verified across 9 bases (0 mismatches)")
 
-    # 2. Theorem 3.1 & Table 1: Prime-power windows, Fermat-prime frontiers, and odd prime sharpness
+    # 2. Theorem 3.1 & Table 1: Prime-power windows, Fermat-prime frontiers (k=3..20), and odd prime sharpness
     expected_mimp2 = {
-        4: 15, 5: 25, 6: 51, 7: 85, 8: 185, 9: 289, 10: 629, 11: 1139,
+        3: 8, 4: 15, 5: 25, 6: 51, 7: 85, 8: 185, 9: 289, 10: 629, 11: 1139,
         12: 2227, 13: 4369, 14: 8777, 15: 17161, 16: 33667, 17: 66049,
         18: 133897, 19: 264967, 20: 527621,
     }
@@ -251,11 +294,20 @@ def main() -> None:
         bound = 2**k
         s_k = [1 << j for j in range(k + 1)]
         lb = (2 ** ((k - 1) // 2) + 1) * (2 ** (k // 2) + 1)
-        m_imp = next(
-            m for m in range(2 ** (k - 1) + 1, bound, 2)
+        scan_hi = bound if k == 3 else exp_m + 1
+        composites = [
+            m for m in range(2 ** (k - 1) + 1, scan_hi, 2)
             if (not is_prime(m)) and in_dk_coprime_via_thm21(m, bound, s_k)
-        )
-        assert m_imp == exp_m >= lb, f"k={k}: got {m_imp}, expected {exp_m}"
+        ]
+        # Universal lower bound on every composite survivor (vacuously true when empty at k=3;
+        # for k>=4, no composite survives below exp_m so min composite survivor is exp_m >= lb)
+        assert all(m >= lb for m in composites)
+        m_imp = min(composites) if composites else bound
+        assert m_imp == exp_m >= min(bound, lb), f"k={k}: got {m_imp}, expected {exp_m}"
+        if k == 3:
+            assert composites == [] and m_imp == 8 < 9 == lb
+        else:
+            assert composites == [exp_m] and lb < bound
         # Check Fermat-prime characterization for 2^(k-1)+1 and 2^(k-1)+3
         for delta in (1, 3):
             cand = 2 ** (k - 1) + delta
@@ -263,12 +315,18 @@ def main() -> None:
         if k % 2 == 1 and k >= 5:
             r = (k - 1) // 2
             assert (m_imp == (2**r + 1) ** 2) == is_prime(2**r + 1)
-    # Cross-check directly against decimal_level_irreducibles for k <= 12
-    for k in range(4, 13):
+    # Cross-check directly against decimal_level_irreducibles for k=3..12 and equivalent prime power (8, 1)
+    for k in range(3, 13):
         irred = decimal_level_irreducibles(k, base=2)
-        m_imp_ce = next(m for m in irred if m % 2 == 1 and not is_prime(m))
+        comps = [m for m in irred if m % 2 == 1 and not is_prime(m)]
+        m_imp_ce = min(comps) if comps else 2**k
         assert m_imp_ce == expected_mimp2[k]
-    # Odd prime-power sharpened lower bound & exact equality hits (Remark 3.2)
+    d1_8_cop = {m for m in decimal_level_irreducibles(1, base=8) if math.gcd(m, 8) == 1}
+    d3_2_cop = {m for m in decimal_level_irreducibles(3, base=2) if math.gcd(m, 2) == 1}
+    assert d1_8_cop == d3_2_cop == {5, 7}
+    # Odd prime-power sharpened lower bound, coprimality exclusions & exact equality hits (Remark 3.2)
+    assert 2 * (3**3) == 54 and 54 % 3 == 0 and min(54, 55) == 54 and min(56, 55) == 55
+    assert 2 * (3**2) == 18 and 18 % 3 == 0 and min(18, 25) == 18 and min(20, 25) == 20
     odd_checks = [
         (3, 3, 20), (3, 4, 55), (3, 5, 121), (3, 6, 319), (3, 7, 841),
         (5, 3, 49), (5, 4, 203), (7, 3, 106),
@@ -276,13 +334,42 @@ def main() -> None:
     for p, K, exp_m in odd_checks:
         bound = p**K
         s_k = [p**j for j in range(K + 1)]
-        lb_odd = min(2 * p ** (K - 1), (p ** ((K - 1) // 2) + 2) * (p ** (K // 2) + 2))
-        m_imp = next(
-            m for m in range(p ** (K - 1) + 1, bound)
+        lb = (p ** ((K - 1) // 2) + 1) * (p ** (K // 2) + 1)
+        lb_odd_raw = (p ** ((K - 1) // 2) + 2) * (p ** (K // 2) + 2)
+        lb_odd = min(2 * p ** (K - 1) + 2, lb_odd_raw)
+        assert lb < bound and 2 * p ** (K - 1) + 2 < bound
+        composites = [
+            m for m in range(p ** (K - 1) + 1, exp_m + 1)
             if m % p != 0 and (not is_prime(m)) and in_dk_coprime_via_thm21(m, bound, s_k)
-        )
-        assert m_imp == exp_m >= lb_odd, f"p={p}, K={K}: got {m_imp}, expected {exp_m}"
-    print("  [OK] Theorem 3.1 & Table 1 (base-2 Fermat frontiers k=4..20, odd prime-power hits) verified")
+        ]
+        assert composites == [exp_m] and all(m >= lb and m >= lb_odd for m in composites)
+        m_imp = min(composites) if composites else bound
+        assert m_imp == exp_m >= min(bound, lb) and m_imp >= lb_odd, f"p={p}, K={K}: got {m_imp}, expected {exp_m}"
+    # Equivalent prime powers (27, 1) == (3, 3) and (9, 2) == (3, 4)
+    for b_eq, k_eq, p_eq, exp_eq in ((27, 1, 3, 20), (9, 2, 3, 55)):
+        comps_eq = [
+            m for m in decimal_level_irreducibles(k_eq, base=b_eq)
+            if m % p_eq != 0 and not is_prime(m)
+        ]
+        assert min(comps_eq) == exp_eq
+    # Direct brute-force interior-divisor checks on the 7 boundary-control bases (k = 1)
+    boundary_bases = (8, 27, 81, 125, 243, 729, 2187)
+    boundary_expected = [8, 20, 55, 49, 121, 319, 841]
+    boundary_recovered = []
+    for B in boundary_bases:
+        p1 = distinct_prime_factors(B)[0]
+        found_m = B
+        for m in range(B // p1 + 1, B):
+            if math.gcd(m, B) == 1 and not is_prime(m):
+                mB = m * B
+                if not any(mB % a == 0 for a in range(m + 1, B)):
+                    found_m = m
+                    break
+        boundary_recovered.append(found_m)
+    assert boundary_recovered == boundary_expected, (
+        f"Boundary control mismatch: {boundary_recovered} != {boundary_expected}"
+    )
+    print("  [OK] Theorem 3.1 & Table 1 (base-2 k=3..20 incl. (2,3)/(8,1), odd (3,4) 54 vs 55, 7 brute-force B) verified")
 
     # 3. Theorem 4.2, Proposition 4.3, Corollary 4.4 & Table 2: 15 certified bases through P_7# = 510510
     expected_theta = [
@@ -312,7 +399,7 @@ def main() -> None:
     # Verify radical invariance on non-squarefree multiples
     for b1, b2 in ((6, 12), (6, 18), (10, 20), (30, 60), (254, 508)):
         assert certify_theta_star(b1)[0] == certify_theta_star(b2)[0]
-    # Verify Corollary 4.4 strict bound theta*(P_m#) > p_m / (p_m + 2)
+    # Verify Corollary 4.5 strict bound theta*(P_m#) > p_m / (p_m + 2)
     primorials = [
         (6, 3, Fraction(37, 48)),
         (30, 5, Fraction(13, 15)),
@@ -323,7 +410,7 @@ def main() -> None:
     ]
     for _pm, last_p, th in primorials:
         assert th > Fraction(last_p, last_p + 2)
-    # Corollary 4.5: Exact base-10 onset k_0(10) = 6 (failures at k=3,4,5 and exact hit 687511 at k=6)
+    # Corollary 4.4: Exact base-10 onset k_0(10) = 6 (failures at k=3,4,5 and exact hit 687511 at k=6)
     for k, exp_imp in ((3, 583), (4, 6731), (5, 63001)):
         irred = decimal_level_irreducibles(k, base=10)
         m_imp = next(m for m in irred if math.gcd(m, 10) == 1 and not is_prime(m))
@@ -340,6 +427,120 @@ def main() -> None:
         u = s6_10[bisect.bisect_right(s6_10, p)]
         assert Fraction(p, u) >= Fraction(11, 16)
     print("  [OK] Theorem 4.2, Prop. 4.3, Cor. 4.4-4.5 & Table 2 (15 bases through P_7# = 510510) verified")
+
+    # 3b. Theorem 4.6 & Table 3: Base-10 lower strip (k=6 exhaustive, k=5 sharpness, k=6..15 formula)
+    # and J_- = 2 quadratic-branch necessity witness B = 120393 = 3^3 * 7^3 * 13
+    B10_6 = 10**6
+    lo_6 = (11 * B10_6) // 16 + 1
+    hi_6 = (3 * B10_6 + 3) // 4 - 1
+    assert lo_6 == 687501 and hi_6 == 749999
+    lim_6 = math.isqrt(hi_6)
+    assert lo_6 > lim_6
+    is_p_small = bytearray(b"\x01") * (lim_6 + 1)
+    is_p_small[0] = 0
+    is_p_small[1] = 0
+    for d in range(2, math.isqrt(lim_6) + 1):
+        if is_p_small[d]:
+            is_p_small[d * d : lim_6 + 1 : d] = b"\x00" * len(range(d * d, lim_6 + 1, d))
+    width_6 = hi_6 - lo_6 + 1
+    is_p_seg = bytearray(b"\x01") * width_6
+    for p in range(2, lim_6 + 1):
+        if is_p_small[p]:
+            start = max(p * p, ((lo_6 + p - 1) // p) * p)
+            if start <= hi_6:
+                is_p_seg[start - lo_6 : hi_6 - lo_6 + 1 : p] = b"\x00" * len(range(start, hi_6 + 1, p))
+    killed_6 = bytearray(width_6)
+    for t in range(2, lim_6 + 1):
+        if t % 2 == 0 or t % 5 == 0:
+            continue
+        u = s6_10[bisect.bisect_right(s6_10, t)]
+        upper = (B10_6 * t - 1) // u
+        if upper >= lo_6:
+            end = min(hi_6, upper)
+            start = ((lo_6 + t - 1) // t) * t
+            if start <= end:
+                killed_6[start - lo_6 : end - lo_6 + 1 : t] = b"\x01" * len(range(start, end + 1, t))
+    strip_survivors = [
+        lo_6 + idx
+        for idx in range(width_6)
+        if (not is_p_seg[idx])
+        and (not killed_6[idx])
+        and (lo_6 + idx) % 2 != 0
+        and (lo_6 + idx) % 5 != 0
+        and in_dk_coprime_via_thm21(lo_6 + idx, B10_6, s6_10)
+    ]
+    expected_strip_6 = [
+        11 * q
+        for q in range(lo_6 // 11, hi_6 // 11 + 2)
+        if lo_6 <= 11 * q <= hi_6 and is_prime(q)
+    ]
+    assert strip_survivors == expected_strip_6
+    assert len(strip_survivors) == 512 and strip_survivors[0] == 687511 == 11 * 62501
+    assert not any((687511 * B10_6) % a == 0 for a in range(687512, B10_6))
+    # Sharpness at k = 5 and Dusart Proposition 6.8 threshold for k >= 7
+    assert (10**5) % 16 == 0 and next_prime_gt(10**5 // 16) == 6257
+    assert 63001 != 11 * 6257 and 11 * 6257 == 68827
+    assert (10**7) // 16 == 625000 >= 396738
+    assert math.exp(13) < 625000 and 1.0 + 1.0 / (25.0 * math.log(625000) ** 2) < 12.0 / 11.0
+    # Formula values 11 * P_>(10^k / 16) for k = 6..15
+    expected_b10_formula = [
+        687511,
+        6875077,
+        68750099,
+        687500011,
+        6875000297,
+        68750000231,
+        687500000209,
+        6875000000429,
+        68750000000363,
+        687500000000011,
+    ]
+    for k_idx, exp_val in enumerate(expected_b10_formula, start=6):
+        Bk = 10**k_idx
+        assert Bk % 16 == 0
+        q_val = next_prime_gt(Bk // 16)
+        assert is_prime(q_val) and 11 * q_val == exp_val
+        assert 16 * q_val > Bk and 44 * q_val < 3 * Bk and math.gcd(11 * q_val, 10) == 1
+
+    # Necessity of quadratic branch (J_- = 2): B = 120393 = 3^3 * 7^3 * 13 (k = 1)
+    B_quad = 120393
+    assert B_quad == (3**3) * (7**3) * 13
+    th_q, pair_q, bsz_q = certify_theta_star(B_quad)
+    assert th_q == Fraction(2, 3) and pair_q == (2, 3) and bsz_q == 4
+    s1_quad = divisors_of_bk(B_quad, 1)
+    assert s1_quad[bisect.bisect_right(s1_quad, 2)] == 3
+    assert s1_quad[bisect.bisect_right(s1_quad, 4)] == 7 and Fraction(4, 7) < Fraction(2, 3)
+    assert s1_quad[bisect.bisect_right(s1_quad, 8)] == 9 and Fraction(8, 9) > Fraction(2, 3)
+    is_p_q = bytearray(b"\x01") * B_quad
+    is_p_q[0] = 0
+    is_p_q[1] = 0
+    for d in range(2, math.isqrt(B_quad) + 1):
+        if is_p_q[d]:
+            is_p_q[d * d : B_quad : d] = b"\x00" * len(range(d * d, B_quad, d))
+    killed_q = bytearray(B_quad)
+    for m in range(2, B_quad // 3 + 1):
+        killed_q[m] = 1
+    for t in range(2, B_quad // 2 + 1):
+        if math.gcd(t, B_quad) != 1:
+            continue
+        u = s1_quad[bisect.bisect_right(s1_quad, t)]
+        r_max = min((B_quad - 1) // u, (B_quad - 1) // t)
+        if r_max >= 2:
+            end = r_max * t
+            killed_q[2 * t : end + 1 : t] = b"\x01" * len(range(2 * t, end + 1, t))
+    quad_survivors = [
+        m for m in range(2, B_quad) if (not is_p_q[m]) and (not killed_q[m]) and math.gcd(m, B_quad) == 1
+    ]
+    assert quad_survivors[0] == 80284 == 4 * 20071
+    assert is_prime(20071) and is_prime(40151)
+    assert 80284 < 80302 == 2 * 40151
+    assert math.gcd(80284, B_quad) == 1 and math.gcd(80302, B_quad) == 1
+    assert next_prime_gt(B_quad // 6) == 20071 and next_prime_gt(B_quad // 3) == 40151
+    assert is_prime(191) and s1_quad[bisect.bisect_right(s1_quad, 191)] == 273
+    assert Fraction(191, 273) > Fraction(80284, B_quad)
+    assert not any((80284 * B_quad) % a == 0 for a in range(80285, B_quad))
+    assert not any((80302 * B_quad) % a == 0 for a in range(80303, B_quad))
+    print("  [OK] Theorem 4.6 & Table 3 (base-10 k=6 strip 512/512, k=6..15 formula, B=120393 J_-=2) verified")
 
     # 4. Theorem 5.1: Prime-Base Collapse D_k^(b) = U_k^(b) iff b is prime
     for b in range(2, 14):
@@ -360,7 +561,7 @@ def main() -> None:
     assert set(decimal_cross_level_uncovered(2, base=4)) - set(decimal_level_irreducibles(2, base=4)) == {5, 7}
     print("  [OK] Theorem 5.1 Prime-Base Collapse D_k^(b) = U_k^(b) iff b prime verified (b=2..13)")
 
-    # 5. Theorem 6.1 & Table 3: r-ary lower barrier dichotomy, nesting, and omega(b)=3 shattering
+    # 5. Theorem 6.1 & Table 4: r-ary lower barrier dichotomy, nesting, and omega(b)=3 shattering
     # (a) Prime-power attainment & full nesting r=2,3,4
     for b, k in ((2, 5), (3, 3), (5, 2)):
         p = distinct_prime_factors(b)[0]
@@ -376,7 +577,7 @@ def main() -> None:
     d4_34 = compute_dk_r(3, 4, 4)
     assert d3_34 <= d4_34 and min(d4_34) == 3
 
-    # (b) Composite pinning & omega(b) = 2 binary-to-ternary nesting
+    # (b) Composite pinning & omega(b) <= 2 all-arity nesting (r = 2, 3, 4, 5 across 2 <= B <= 12)
     omega2_expected = [
         (6, 1, 3, 4, 2),
         (6, 2, 12, 15, 19),
@@ -389,6 +590,19 @@ def main() -> None:
         d3 = compute_dk_r(b, k, 3)
         assert len(d2) == exp_d2 and len(d3) == exp_d3 and min(d3) == exp_min3
         assert d2 <= d3
+    pair_count = 0
+    for B in range(2, 13):
+        assert len(distinct_prime_factors(B)) <= 2
+        sets_by_r = {r: compute_dk_r(B, 1, r) for r in (2, 3, 4)}
+        for m in range(1, B):
+            flags = [is_r_reducible(B, m, r) for r in (2, 3, 4, 5)]
+            # D_1^(B, r) <= D_1^(B, r+1) iff reducibility flags are non-increasing
+            assert flags == sorted(flags, reverse=True), f"Nesting failed for B={B}, m={m}: {flags}"
+            for r_idx, r_val in enumerate((2, 3, 4)):
+                assert (not flags[r_idx]) == (m in sets_by_r[r_val])
+            pair_count += 1
+    assert pair_count == 66
+    print("  [OK] Theorem 6.1(2) all-arity nesting (2<=B<=12, r=2..5, 66 pairs / 198 implications) verified")
 
     # (c) Sharp omega(b) = 3 shattering witnesses
     d2_30_1 = compute_dk_r(30, 1, 2)
@@ -418,23 +632,23 @@ def main() -> None:
     assert len(d2_105_1) == 40 and len(d3_105_1) == 48
     assert sorted(d2_105_1 - d3_105_1) == [88]
     assert 98 * 99 * 100 == 88 * 105 * 105
-    print("  [OK] Theorem 6.1 & Table 3 (r-ary barrier dichotomy, nesting, b=30 & b=105 shattering) verified")
+    print("  [OK] Theorem 6.1 & Table 4 (r-ary barrier dichotomy, nesting, b=30 & b=105 shattering) verified")
 
-    # 6. Table 4 [emp] exact count & top-decile cross-checks via decimal_level_irreducibles
-    table4_checks = [
+    # 6. Table 5 [emp] exact count & top-decile cross-checks via decimal_level_irreducibles
+    table5_checks = [
         (2, 16, 16937, "35.0"),
         (3, 10, 18609, "29.4"),
         (6, 6, 7200, "48.4"),
         (10, 5, 17411, "45.2"),
         (30, 3, 3803, "49.2"),
     ]
-    for b, k, exp_cnt, exp_top in table4_checks:
+    for b, k, exp_cnt, exp_top in table5_checks:
         bound = b**k
         irred = decimal_level_irreducibles(k, base=b)
-        assert len(irred) == exp_cnt, f"Table 4 mismatch b={b}, k={k}: {len(irred)} != {exp_cnt}"
+        assert len(irred) == exp_cnt, f"Table 5 mismatch b={b}, k={k}: {len(irred)} != {exp_cnt}"
         top_pct = f"{100.0 * sum(1 for m in irred if 10 * m >= 9 * bound) / len(irred):.1f}"
-        assert top_pct == exp_top, f"Table 4 top decile b={b}, k={k}: {top_pct} != {exp_top}"
-    print("  [OK] Table 4 [emp] representative exact counts and top-decile shares verified via ceexp")
+        assert top_pct == exp_top, f"Table 5 top decile b={b}, k={k}: {top_pct} != {exp_top}"
+    print("  [OK] Table 5 [emp] representative exact counts and top-decile shares verified via ceexp")
 
     print(f"ALL PAPER 22 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 

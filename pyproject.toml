@@ -54,7 +54,7 @@ fast = ["gmpy2>=2.1"]
 # Optional Rust kernels (ADR-0004, ADR-0010). ceexp uses them only when both packages
 # implement the same contract version, so they share their version number and the
 # extra accepts only the patch releases of this minor line.
-rust = ["ceexp-core~=4.1.0"]
+rust = ["ceexp-core~=4.2.0"]
 dev = ["hypothesis>=6.100"]
 
 [tool.setuptools.packages.find]

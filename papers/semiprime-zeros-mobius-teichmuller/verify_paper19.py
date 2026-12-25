@@ -7,11 +7,17 @@ Runs cleanly on stdlib, gmpy2, and rust backends.
 """
 from __future__ import annotations
 
+import argparse
+import bisect
 import math
 import time
+from fractions import Fraction
 
 import ceexp
 from ceexp import _backend, primes_up_to
+
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
 
 
 def f_b(n: int, b: int) -> int:
@@ -95,7 +101,166 @@ def mult_order(a: int, p: int) -> int:
     return o
 
 
+def exhaustive_base2_sweep_reference(
+    limit: int,
+) -> tuple[int, int, int, int, int, list[tuple[int, int, int]]]:
+    """Unpruned reference base-2 squarefree semiprime sweep (mod-8 filter only).
+
+    Returns (odd_primes, odd_ord_primes, pre_mod8, post_mod8, discards_mod8, hits),
+    with hits sorted in increasing order of n = p * q.
+    """
+    lim_p = math.isqrt(limit)
+    ps_odd = [p for p in primes_up_to(lim_p) if p > 2]
+    odd_ord: list[tuple[int, int]] = []
+    for p in ps_odd:
+        op = mult_order(2, p)
+        if op % 2 == 1:
+            assert (p & 7) in (1, 7)
+            odd_ord.append((p, op))
+
+    pre_mod8 = 0
+    post_mod8 = 0
+    discards_mod8 = 0
+    tested = 0
+    hits: list[tuple[int, int, int]] = []
+    for p, op in odd_ord:
+        step = 2 * op
+        q0 = 2 + ((p - 2) // op + 1) * op
+        if q0 % 2 == 0:
+            q0 += op
+        hi = limit // p
+        if q0 > hi:
+            continue
+        assert q0 > p and q0 - step <= p and q0 % 2 == 1 and (q0 - 2) % op == 0
+        cnt = (hi - q0) // step + 1
+        pre_mod8 += cnt
+        step4 = 4 * step
+        for r in range(4):
+            if r >= cnt:
+                break
+            q_start = q0 + r * step
+            n_mod8 = (cnt - 1 - r) // 4 + 1
+            if (q_start & 7) in (1, 7):
+                post_mod8 += n_mod8
+                for q in range(q_start, hi + 1, step4):
+                    tested += 1
+                    if pow(2, p - 2, q) == 1 and is_prime(q):
+                        hits.append((p, q, p * q))
+            else:
+                discards_mod8 += n_mod8
+    assert discards_mod8 == pre_mod8 - post_mod8
+    assert tested == post_mod8
+    hits.sort(key=lambda t: t[2])
+    return len(ps_odd), len(odd_ord), pre_mod8, post_mod8, discards_mod8, hits
+
+
+def exhaustive_base2_sweep(
+    limit: int,
+) -> tuple[int, int, int, int, int, int, int, int, list[tuple[int, int, int]]]:
+    """Pruned exact base-2 squarefree semiprime sweep g_2(pq) = 0 over 2 < p < q, pq <= limit.
+
+    Applies two provably exact prunings on top of the mod-8 progression:
+      1. Exact Mersenne upper cap: 2^(p-2) === 1 (mod q) implies q <= 2^(p-2) - 1.
+      2. Prime-exponent congruence: when ell := p - 2 is prime, 2^ell === 1 (mod q)
+         with q > 2 forces ord_q(2) = ell, hence q === 1 (mod ell) by Fermat's
+         Little Theorem (applied to each prime factor of q, and thus to q itself).
+
+    Returns (odd_primes, odd_ord_primes, pre_mod8, post_mod8, discards_mod8,
+    discards_cap, discards_prime_exp, tested, hits), with hits sorted by n = p * q.
+    """
+    lim_p = math.isqrt(limit)
+    ps_odd = [p for p in primes_up_to(lim_p) if p > 2]
+    odd_ord: list[tuple[int, int]] = []
+    for p in ps_odd:
+        op = mult_order(2, p)
+        if op % 2 == 1:
+            assert (p & 7) in (1, 7)
+            odd_ord.append((p, op))
+
+    pre_mod8 = 0
+    post_mod8 = 0
+    discards_mod8 = 0
+    discards_cap = 0
+    discards_prime_exp = 0
+    tested = 0
+    hits: list[tuple[int, int, int]] = []
+    for p, op in odd_ord:
+        step = 2 * op
+        q0 = 2 + ((p - 2) // op + 1) * op
+        if q0 % 2 == 0:
+            q0 += op
+        hi = limit // p
+        if q0 > hi:
+            continue
+        assert q0 > p and q0 - step <= p and q0 % 2 == 1 and (q0 - 2) % op == 0
+        cnt = (hi - q0) // step + 1
+        pre_mod8 += cnt
+        ell = p - 2
+        if ell < hi.bit_length():
+            cap_hi = min(hi, (1 << ell) - 1)
+        else:
+            cap_hi = hi
+        ell_is_prime = is_prime(ell)
+        step4 = 4 * step
+        for r in range(4):
+            if r >= cnt:
+                break
+            q_start = q0 + r * step
+            n_mod8 = (cnt - 1 - r) // 4 + 1
+            if (q_start & 7) not in (1, 7):
+                discards_mod8 += n_mod8
+                continue
+            post_mod8 += n_mod8
+            if q_start > cap_hi:
+                discards_cap += n_mod8
+                continue
+            n_cap = (cap_hi - q_start) // step4 + 1
+            discards_cap += n_mod8 - n_cap
+            q_iter_start = q_start
+            q_iter_step = step4
+            if ell_is_prime:
+                if step4 % ell != 0:
+                    k0 = ((1 - q_start) * pow(step4, -1, ell)) % ell
+                    if k0 >= n_cap:
+                        discards_prime_exp += n_cap
+                        continue
+                    q_iter_start = q_start + k0 * step4
+                    q_iter_step = step4 * ell
+                    n_final = (n_cap - 1 - k0) // ell + 1
+                    discards_prime_exp += n_cap - n_final
+                elif (q_start - 1) % ell != 0:
+                    discards_prime_exp += n_cap
+                    continue
+            for q in range(q_iter_start, cap_hi + 1, q_iter_step):
+                tested += 1
+                if pow(2, ell, q) == 1 and is_prime(q):
+                    hits.append((p, q, p * q))
+    assert discards_mod8 == pre_mod8 - post_mod8
+    assert discards_cap + discards_prime_exp + tested == post_mod8
+    assert discards_mod8 + discards_cap + discards_prime_exp + tested == pre_mod8
+    hits.sort(key=lambda t: t[2])
+    return (
+        len(ps_odd),
+        len(odd_ord),
+        pre_mod8,
+        post_mod8,
+        discards_mod8,
+        discards_cap,
+        discards_prime_exp,
+        tested,
+        hits,
+    )
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Exact verifier for Paper 19.")
+    parser.add_argument(
+        "--full-1e10",
+        action="store_true",
+        help="Run the complete exhaustive base-2 semiprime search up to 10^10 (p <= 10^5).",
+    )
+    args = parser.parse_args()
+
     t0 = time.perf_counter()
     print(f"Paper 19 verifier | ceexp {ceexp.__version__} | backend={_backend.current_backend()}")
 
@@ -145,29 +310,81 @@ def main() -> None:
     assert sols_127 == [1801, 269089806001]
     print("  [OK] Complete p=127 fiber (2^125 - 1 factorization) verified: exactly {1801, 269089806001}")
 
-    # 3. Verify Remark 2.4: base-3 small-order obstructions
+    # 3. Verify Remark 2.5: base-3 small-order obstructions
     assert mult_order(3, 13) == 3 and (13 % 8) == 5
     assert mult_order(3, 11) == 5 and (11 % 8) == 3
     assert mult_order(3, 7) == 6 and pow(3, 2, 7) == 2 and math.gcd(2 + 1, 6) == 3
     assert mult_order(3, 31) == 30 and pow(3, 24, 31) == 2 and math.gcd(24 + 1, 30) == 5
-    print("  [OK] Remark 2.4 base-3 obstructions (p=7, 11, 13, 31) verified")
+    print("  [OK] Remark 2.5 base-3 obstructions (p=7, 11, 13, 31) verified")
 
-    # 4. Verify exhaustive g_2(pq)=0 up to 10^7 using primes_up_to
-    ps = primes_up_to(10_000)
-    odd_ord = [(p, mult_order(2, p)) for p in ps if p > 2 and mult_order(2, p) % 2 == 1]
-    found_1e7 = []
-    for p, op in odd_ord:
+    # 4. Verify Introduction same-domain comparison at x=10^7, Hasse rounding, and exhaustive g_2(pq)=0 <= 10^7
+    assert abs(Fraction(2797, 9591) - Fraction(7, 24)) == Fraction(1, 25576) < Fraction(4, 100_000)
+    assert round(2797 / 9591, 4) == 0.2916 and round(7 / 24, 4) == 0.2917
+    ps_odd_third = [p for p in primes_up_to(10_000_000 // 3) if p > 2]
+    total_s2 = psp_1e7 = 0
+    for i, p in enumerate(ps_odd_third):
         if p * p > 10_000_000:
             break
-        q = 2 + ((p - 2) // op + 1) * op
-        if q % 2 == 0:
-            q += op
+        hi = bisect.bisect_right(ps_odd_third, 10_000_000 // p)
+        total_s2 += hi - (i + 1)
+        op = mult_order(2, p)
+        step = op if op % 2 == 0 else 2 * op
+        q = p + step
         while p * q <= 10_000_000:
-            if pow(2, p - 2, q) == 1 and is_prime(q):
-                found_1e7.append((p, q, p * q))
-            q += 2 * op
-    assert sorted(found_1e7) == [(89, 233, 20737), (127, 1801, 228727)]
-    print("  [OK] Exhaustive g_2(pq)=0 up to 10^7 verified: exactly {20737, 228727}")
+            if pow(2, p - 1, q) == 1 and ps_odd_third[bisect.bisect_left(ps_odd_third, q)] == q:
+                psp_1e7 += 1
+            q += step
+    assert total_s2 == 1_555_366 and psp_1e7 == 311
+    boundary_limits = [
+        49,
+        70,
+        203,
+        217,
+        218,
+        1000,
+        20_736,
+        20_737,
+        20_738,
+        228_726,
+        228_727,
+        228_728,
+        10**6,
+        10**7,
+    ]
+    res_1e7 = None
+    for top in boundary_limits:
+        ref = exhaustive_base2_sweep_reference(top)
+        pruned = exhaustive_base2_sweep(top)
+        assert pruned[:5] + (pruned[-1],) == ref, f"Mismatch vs reference at limit={top}: {pruned} != {ref}"
+        if top == 10_000_000:
+            res_1e7 = pruned
+    assert res_1e7 is not None
+    (
+        n_odd_1e7,
+        n_oo_1e7,
+        pre8_1e7,
+        post8_1e7,
+        disc8_1e7,
+        disc_cap_1e7,
+        disc_pe_1e7,
+        tested_1e7,
+        found_1e7,
+    ) = res_1e7
+    assert (n_odd_1e7, n_oo_1e7) == (445, 129)
+    assert (pre8_1e7, post8_1e7, disc8_1e7) == (325_690, 162_844, 162_846)
+    assert (disc_cap_1e7, disc_pe_1e7, tested_1e7) == (119_045, 21_334, 22_465)
+    assert pre8_1e7 == post8_1e7 + disc8_1e7
+    assert post8_1e7 == disc_cap_1e7 + disc_pe_1e7 + tested_1e7
+    assert found_1e7 == [(89, 233, 20_737), (127, 1_801, 228_727)]
+    assert [t[2] for t in found_1e7] == [20_737, 228_727]
+    print(
+        f"  [OK] Same-domain x=10^7 (|S_2|=1555366, P_2=311, Z_2=2; "
+        f"odd_primes={n_odd_1e7}, odd_ord={n_oo_1e7}, pre_mod8={pre8_1e7}, "
+        f"post_mod8={post8_1e7}, discards_mod8={disc8_1e7}, "
+        f"discards_cap={disc_cap_1e7}, discards_prime_exp={disc_pe_1e7}, "
+        f"tested={tested_1e7}, hits={[t[2] for t in found_1e7]}) "
+        f"& {len(boundary_limits)}-limit oracle cross-check & Hasse rounding (0.2916 vs 0.2917) verified"
+    )
 
     # 5. Verify Theorem 4.1: Landau 4m^2 + 1 5q lock & 3 multi-base impostors
     lock_cnt = 0
@@ -257,7 +474,7 @@ def main() -> None:
         assert g_b_general(n, b) == 0, f"Failed g_{b}({facs}) != 0"
     print(f"  [OK] Theorem 5.3 Composite Wieferich multiples, 7 new (10M, 25M] zeros & {len(multi_zeros)} squarefree 3/4-prime zeros verified")
 
-    # 8. Corollary 2.3 (coprime-order obstruction & exact d^2 base-class count) + p > b domain check
+    # 10. Corollary 2.3 (coprime-order obstruction & exact d^2 base-class count) + p > b domain check
     for _b, p, q in table_zeros:
         d = math.gcd(p - 1, q - 1)
         assert pow(2, (p - 1) // d, p) == 1 and pow(2, (q - 1) // d, q) == 1
@@ -284,6 +501,53 @@ def main() -> None:
     # Adversarial p < b check: g_4(9) = 0 despite 4^2 != 1 (mod 9)
     assert g_b_general(9, 4) == 0 and pow(4, 2, 9) != 1
     print("  [OK] Corollary 2.3 (coprime orders, 4371->990->555 filter, exact d^2 count) & p>b domain guard verified")
+
+    # 11. Corollary 2.4 (cross-exclusion with LP26y: (p - 1) | (q - 1) and b < p < q => g_b(pq) != 0)
+    excl_cnt = 0
+    for b in range(2, 21):
+        for i, p in enumerate(odd500):
+            if p <= b:
+                continue
+            for q in odd500[i + 1 :]:
+                if (q - 1) % (p - 1) == 0:
+                    assert pow(b, q - 1, p) == 1
+                    assert g_b_semiprime(p, q, b) != 0
+                    excl_cnt += 1
+    for _b, p, q in table_zeros:
+        assert (q - 1) % (p - 1) != 0
+    print(f"  [OK] Corollary 2.4 LP26y cross-exclusion ((p-1)|(q-1)) verified across {excl_cnt} triples (b<=20, q<=500)")
+
+    if args.full_1e10:
+        t_full = time.perf_counter()
+        (
+            n_odd,
+            n_oo,
+            pre8,
+            post8,
+            disc8,
+            disc_cap,
+            disc_pe,
+            tested,
+            hits_1e10,
+        ) = exhaustive_base2_sweep(10_000_000_000)
+        assert (n_odd, n_oo) == (9591, 2797)
+        assert (pre8, post8, disc8) == (326_544_180, 163_272_121, 163_272_059)
+        assert (disc_cap, disc_pe, tested) == (128_881_376, 21_432_620, 12_958_125)
+        assert disc_cap + disc_pe + tested == post8
+        assert disc8 + disc_cap + disc_pe + tested == pre8
+        assert [t[2] for t in hits_1e10] == [20_737, 228_727, 3_543_720_833]
+        assert hits_1e10 == [
+            (89, 233, 20_737),
+            (127, 1_801, 228_727),
+            (73, 48_544_121, 3_543_720_833),
+        ]
+        print(
+            f"  [OK] Full 10^10 exhaustive base-2 sweep "
+            f"(odd_primes={n_odd}, odd_ord={n_oo}, pre_mod8={pre8}, post_mod8={post8}, "
+            f"discards_mod8={disc8}, discards_cap={disc_cap}, discards_prime_exp={disc_pe}, "
+            f"tested={tested}, hits={[t[2] for t in hits_1e10]}) verified "
+            f"in {time.perf_counter() - t_full:.2f}s"
+        )
 
     print(f"ALL PAPER 19 CHECKS PASSED in {time.perf_counter() - t0:.2f}s")
 

@@ -28,6 +28,9 @@ from ceexp.generators import (  # noqa: E402
 )
 from ceexp.operators import rad  # noqa: E402
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 CERT_PATH = Path(__file__).resolve().parent / "paper16_certificates.json"
 
 
