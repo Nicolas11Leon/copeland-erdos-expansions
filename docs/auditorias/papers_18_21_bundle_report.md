@@ -1,18 +1,18 @@
 # Papers 18–21 Deterministic Verifiers & OEIS Package Bundle (B5.2 part 1, #364)
 
-- **ceexp version:** `4.1.0`
-- **Verifiers bundle SHA-256:** `19abedec6f642cd1728251e83b164738f4b89f6f34f99bb3f21d65ba12486390`
-- **Full manifest SHA-256:** `4ec2b99006faf8b07bfe4d7500c12666c32c1ae4c0b738ea1e919ee17d364ed8`
+- **ceexp version:** `4.2.0`
+- **Verifiers bundle SHA-256:** `80ff57140d35913ad6b82c69755d7c7551a9abe62c9c6bf169e638a2a5769aba`
+- **Full manifest SHA-256:** `7bc19adfa52e993ca7bff56929d0c4f5066886e4ac5126107634b36dd007f157`
 - **Scope note:** Covers the 4 deterministic Papers 18–21 verifiers and OEIS package tracking only; full $10^9$ sweeps (§7–§8) remain tracked separately for Phase 2 of #364.
 
 ## 1. Papers 18–21 Deterministic Verifiers
 
 | Paper | Verifier script | Return code | Lines | `stdout` SHA-256 |
 | :--- | :--- | ---: | ---: | :--- |
-| Paper 18 | `papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py` | 0 | 9 | `74e30a3a4d3aa664b7d447f81d991637a3595abb14cd2c1c930ca78b57a466d6` |
-| Paper 19 | `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | 0 | 12 | `51f6a71715061b027fb41e762a571935942fbee0896f2cd06c8fd43d39c18be5` |
-| Paper 20 | `papers/integral-sphere-packings-arithmetic/verify_paper20.py` | 0 | 8 | `f928ae5974da8344fd74056e2f9bf5e4a82aaf57898b9a7f18fb8274934b7cb4` |
-| Paper 21 | `papers/power-towers-mobius-scaling/verify_paper21.py` | 0 | 10 | `ff251aa1d56300a72b00632312468c0500675d01dbc710c957b10300f82ff740` |
+| Paper 18 | `papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py` | 0 | 9 | `f0d641f4186f022d67b217ae1e550a6d633d035cd1328a98ecce2d166d17b239` |
+| Paper 19 | `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | 0 | 13 | `0508553da5246c242421a711c0f60e6a798572c2835c0736b4d1a6609f3b9046` |
+| Paper 20 | `papers/integral-sphere-packings-arithmetic/verify_paper20.py` | 0 | 8 | `c9393a2e0d4e0550d83ef40c32cdf15576ed21a2e5e53f1d70b46a3350692583` |
+| Paper 21 | `papers/power-towers-mobius-scaling/verify_paper21.py` | 0 | 11 | `1e76c1e7339f06f3520d466616f0937e72415d65d46f0eb0caa28205f5d34549` |
 
 ## 2. OEIS Submission Package Status (#204)
 

@@ -2,6 +2,9 @@
 
 from functools import cache
 
+if not __debug__:
+    raise SystemExit("Verification requires assertions. Run Python without -O or -OO.")
+
 S = 1 << 136
 TOP = 1 << 90
 

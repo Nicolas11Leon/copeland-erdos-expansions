@@ -78,7 +78,7 @@ with $M_g(\mathcal{A}) = 1$ if and only if $g \equiv 0$ and $a_k = b^{L_k} - 1$ 
 
 Recall that for $x \in (0, 1)$, the Engel greedy map iterates $e_k := \lceil 1 / x_{k-1} \rceil$ and $x_k := e_k x_{k-1} - 1$ starting from $x_0 = x$, giving $x = \sum_{k=1}^{\infty} \prod_{j=1}^k e_j^{-1}$ with $2 \le e_1 \le e_2 \le \dots$~\cite{Ga76}.
 
-\begin{theorem}[Exact Engel Cascade for Stretched Powers]\label{thm:power-cascade}
+\begin{theorem}[Exact Engel Cascade for Stretched Powers (Lean: Engel step, leading term, Case~A bound)]\label{thm:power-cascade}
 Let $b = c r$ with integers $c, r \ge 2$, let $a_k = r^k$ for all $k \ge 1$, and let $g : \Z_{\ge 2} \to \Z_{\ge 0}$ be non-decreasing. Then the Engel expansion of $M_g((r^k))$ is given for every $k \ge 1$ by
 \[
   e_1 = c = \frac{b}{r}, \qquad e_k = \frac{b}{r}\, b^{\,g(k) + L_k - 1} \qquad (\forall k \ge 2),
@@ -119,7 +119,7 @@ The $s$-th terms of these two series have ratio $b^{G - G_{m+1+s}} \le 1$, with 
 In both cases $(\ast)$ holds, so the $(m+1)$-st Engel quotient of $x_0$ equals $e = c\, b^{G_{m+1}-1}$ and the next remainder is $x_{m+1}$. For $m = 0$ this gives $e_1 = c$, and for $m \ge 1$ it gives $e_{m+1} = (b/r)\, b^{g(m+1) + L_{m+1} - 1}$. By induction the claim holds for every $k$. (The monotonicity $e_k \le e_{k+1}$ required of Engel quotients follows from $G_k \le G_{k+1}$.)
 \end{proof}
 
-\begin{proposition}[IEEE-754 Divergence and Combinatorial Crosses]\label{prop:f64-break}
+\begin{proposition}[IEEE-754 Divergence and Combinatorial Crosses (certified computation)]\label{prop:f64-break}
 The certified \texttt{ceexp} verifier establishes the following \texttt{float64} Engel divergence indices and CF peaks:
 \begin{enumerate}
   \item For $b = 10$ (non-decreasing $g$), Theorem~\ref{thm:power-cascade} matches every certified prefix across $M_0((2^k))$ ($43/43$ terms), $M_1((2^k))$ ($43/43$), $M_2((2^k))$ ($33/33$: $[5, 500, 5000, 500000, \dots]$), quadratic $g(k)=k^2$ ($11/11$), and the dual factor $M_2((5^k))$ ($24/24$: $[2, 2000, 200000, 2000000, \dots]$).
@@ -166,11 +166,11 @@ Applied to the quadratic irrational $\sqrt{2} - 1 = 0.41421356\dots$ (whose unst
 
 For integers $b \ge 2$ and $n \ge 1$, consider the modular power-residue operator $f_b(n) := b^n \bmod n \in \{0, \dots, n-1\}$ and its normalized value $f_b(n)/n \in [0, 1)$. Evaluating $f_b$ over finite initial samples $\mathcal{A}_N$ separates arithmetic sequences into four distinct statistical regimes (Table~\ref{tab:thermometer}).
 
-\begin{proposition}[Thermometer Regimes]\label{prop:thermometer}
+\begin{proposition}[Thermometer Regimes (Lean: (1), and $f_b(p) = b$ in (2))]\label{prop:thermometer}
 \begin{enumerate}
   \item \textbf{Exact $P_b$-adic extinction:} For $a_k = 2^k$ ($1 \le k \le 50$) and any even base $b \in \{2, 6, 10\}$, $f_b(2^k) = 0$ for all $50/50$ terms (since $2^k \ge k$). For $b = 3$, $3^{2^k} \equiv 1 \pmod{2^k}$ for all $k \ge 1$, giving exact sample mean $(1 - 2^{-50})/50 \approx 0.0200$ and $0$ extinctions.
   \item \textbf{Fermat collapse on primes:} Over the first $1000$ primes, $f_b(p) = b$ for all $p > b$, so the normalized mean stays near zero ($0.0039$ at $b = 2$ to $0.0136$ at $b = 10$).
-  \item \textbf{Intermediate vs.\ uniform regimes:} Semiprimes ($N = 1000$) occupy an intermediate band ($0.2335$ at $b = 2$ to $0.4037$ at $b = 10$), whereas squares ($N = 1000$: $0.4732\text{--}0.5104$), HCNs ($60$ terms: $0.4014\text{--}0.4802$, with $7/60$ extinctions in $b = 6$), factorials ($20$ terms: $0.3688\text{--}0.5702$), and $\tau_2$-records ($50$ terms: $0.4447\text{--}0.5072$) saturate near $1/2$.
+  \item \textbf{Intermediate vs.\ uniform regimes} \texttt{[emp]}\textbf{:} Semiprimes ($N = 1000$) occupy an intermediate band ($0.2335$ at $b = 2$ to $0.4037$ at $b = 10$), whereas squares ($N = 1000$: $0.4732\text{--}0.5104$), HCNs ($60$ terms: $0.4014\text{--}0.4802$, with $7/60$ extinctions in $b = 6$), factorials ($20$ terms: $0.3688\text{--}0.5702$), and $\tau_2$-records ($50$ terms: $0.4447\text{--}0.5072$) saturate near $1/2$.
 \end{enumerate}
 \end{proposition}
 
@@ -197,10 +197,26 @@ Squares ($1000$) & $0.5104$ ($9$) & $0.4732$ ($6$) & $0.5014$ ($39$) & $0.4897$ 
 
 \section{Reproducibility and Software Verification}
 
-All closed-form cascades, \texttt{float64} divergence benchmarks, CF transitions on $\sqrt{2}-1$, cross-family combinators, and Table~\ref{tab:thermometer} values are reproduced deterministically by \path{verify_stretching_modular.py} using \path{ceexp}~v3.0.
+All closed-form cascades, \texttt{float64} divergence benchmarks, CF transitions on $\sqrt{2}-1$, cross-family combinators, and Table~\ref{tab:thermometer} values are reproduced deterministically by \path{verify_stretching_modular.py} using \path{ceexp}.
 
-\section*{AI Usage Disclosure}
-The author used Google Gemini (via Antigravity) for English language editing, LaTeX typesetting, software engineering, and automated verification checks. All mathematical definitions, proofs, and claims were reviewed and validated by the author, who takes full responsibility for the content.
+\section*{Declaration of Generative AI Use}
+Artificial-intelligence tools were used for translation into English, for verification of the proofs and
+computations, to write the Lean formalization described in the section \emph{Formal verification}, which
+the Lean proof checker verifies, and to locate and cross-check bibliographic references, each of which was
+then verified against the publisher's or the indexing service's record; they were also used in the
+development of the open-source package \texttt{ceexp}, the computational
+tool with which the certificates and exact computations underlying the results of this paper were
+obtained and checked. All definitions, theorems, proofs and conclusions are the responsibility of the
+author, and every numerical claim is reproduced by the script \path{verify_stretching_modular.py}.
+
+\section*{Formal verification}
+The following are formally verified in Lean~4 with Mathlib (Lean v4.37.1, Mathlib v4.37.1); the files
+compile without \texttt{sorry}; see \nolinkurl{lean_formalizacion/LeanFormalizacion/P17.lean}.
+From the proof of Theorem~\ref{thm:power-cascade}: the Engel step ($e x = 1 + x'$, $0 < x'$ and
+$(e-1)x' < 1$ give $\lceil 1/x \rceil = e$), the leading-term identity and the geometric bound of
+Case~A; from Proposition~\ref{prop:thermometer}: $f_b(2^k) = 0$ for even $b$, $f_3(2^k) = 1$, and
+$f_b(p) = b$ for primes $p > b$. The infinite-series and Diophantine statements and the finite
+computations are not formalized; the computations are verified by the Python script, not by Lean.
 
 \begin{thebibliography}{9}
 \bibitem{CE46}

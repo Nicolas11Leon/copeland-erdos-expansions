@@ -1,6 +1,6 @@
 # Campaign §6 Consolidation & Two-Phase Anti-Mirage Sieve Report (B5.1 part 1, #363)
 
-- **ceexp version:** `4.1.0`
+- **ceexp version:** `4.2.0`
 - **Sieve schema:** `v2` (`fdr_alpha = 1/20`, `holdout_alpha = 1/100`)
 - **Sieve SHA-256:** `64ae514ffa5959655693eab6e969f5f58ca0fcec1cdfdf04d5b9db6889f87a80`
 - **Empirical holdout sample:** discovery $N_1 = 17983$ ($2 < p \le 200{,}000$, $c_3 = 9006$), holdout $N_2 = 15876$ ($200{,}000 < p \le 400{,}000$, $c_3 = 7953$), two-sided normal approximation via `math.erfc`.
@@ -10,8 +10,8 @@
 
 | Script | Scope | Return code | Lines | `stdout` SHA-256 |
 | :--- | :--- | ---: | ---: | :--- |
-| `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2) | 0 | 12 | `51f6a71715061b027fb41e762a571935942fbee0896f2cd06c8fd43d39c18be5` |
-| `papers/power-towers-mobius-scaling/verify_paper21.py` | exact verification of Paper 21 power-tower & Mobius theorems | 0 | 10 | `ff251aa1d56300a72b00632312468c0500675d01dbc710c957b10300f82ff740` |
+| `papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py` | fast verifier sweep up to 10^7 (full 10^10+ census tracked separately for Phase 2) | 0 | 13 | `0508553da5246c242421a711c0f60e6a798572c2835c0736b4d1a6609f3b9046` |
+| `papers/power-towers-mobius-scaling/verify_paper21.py` | exact verification of Paper 21 power-tower & Mobius theorems | 0 | 11 | `1e76c1e7339f06f3520d466616f0937e72415d65d46f0eb0caa28205f5d34549` |
 
 ## 2. Two-Phase Sieve Classification (Proved vs. Confirmed vs. Pending vs. Noise)
 

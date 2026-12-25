@@ -1,8 +1,8 @@
 {
-  "bundle_sha256": "19abedec6f642cd1728251e83b164738f4b89f6f34f99bb3f21d65ba12486390",
+  "bundle_sha256": "80ff57140d35913ad6b82c69755d7c7551a9abe62c9c6bf169e638a2a5769aba",
   "campaign": "v4.1-B5.2-part1-papers-18-21-and-oeis",
-  "ceexp_version": "4.1.0",
-  "manifest_sha256": "4ec2b99006faf8b07bfe4d7500c12666c32c1ae4c0b738ea1e919ee17d364ed8",
+  "ceexp_version": "4.2.0",
+  "manifest_sha256": "7bc19adfa52e993ca7bff56929d0c4f5066886e4ac5126107634b36dd007f157",
   "oeis_package": {
     "A403095": {
       "description": "Engel expansion of the Copeland-Erdos constant",
@@ -26,28 +26,28 @@
       "returncode": 0,
       "script": "papers/bounded-decimal-irreducibles-and-coalescence/verify_paper18.py",
       "stdout_lines": 9,
-      "stdout_sha256": "74e30a3a4d3aa664b7d447f81d991637a3595abb14cd2c1c930ca78b57a466d6"
+      "stdout_sha256": "f0d641f4186f022d67b217ae1e550a6d633d035cd1328a98ecce2d166d17b239"
     },
     {
       "paper": "Paper 19",
       "returncode": 0,
       "script": "papers/semiprime-zeros-mobius-teichmuller/verify_paper19.py",
-      "stdout_lines": 12,
-      "stdout_sha256": "51f6a71715061b027fb41e762a571935942fbee0896f2cd06c8fd43d39c18be5"
+      "stdout_lines": 13,
+      "stdout_sha256": "0508553da5246c242421a711c0f60e6a798572c2835c0736b4d1a6609f3b9046"
     },
     {
       "paper": "Paper 20",
       "returncode": 0,
       "script": "papers/integral-sphere-packings-arithmetic/verify_paper20.py",
       "stdout_lines": 8,
-      "stdout_sha256": "f928ae5974da8344fd74056e2f9bf5e4a82aaf57898b9a7f18fb8274934b7cb4"
+      "stdout_sha256": "c9393a2e0d4e0550d83ef40c32cdf15576ed21a2e5e53f1d70b46a3350692583"
     },
     {
       "paper": "Paper 21",
       "returncode": 0,
       "script": "papers/power-towers-mobius-scaling/verify_paper21.py",
-      "stdout_lines": 10,
-      "stdout_sha256": "ff251aa1d56300a72b00632312468c0500675d01dbc710c957b10300f82ff740"
+      "stdout_lines": 11,
+      "stdout_sha256": "1e76c1e7339f06f3520d466616f0937e72415d65d46f0eb0caa28205f5d34549"
     }
   ]
 }

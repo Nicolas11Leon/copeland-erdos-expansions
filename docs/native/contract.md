@@ -1283,14 +1283,14 @@ The kernel runs with the GIL released. It keeps one ball per value until the las
 
 ### Speed
 
-`benchmarks/bench_nlpreal_digits.py` on the i5-10300H, in fresh processes, against 4.1.0 and 4.0.0 built from their tags (best of 5 rounds at 10,000 and 30,000 places, of 2 and 1 at 100,000, with an A/A control):
+`benchmarks/bench_nlpreal_digits.py` on the i5-10300H, in fresh processes, against 4.1.0 and 4.0.0 built from their tags, in the final run at rest of 4.2.0 (best of 5 rounds at 10,000 and 30,000 places and of 11 at 100,000, except the first row there, best of 2 on balls and of 4 on the intervals; with an A/A control; [report](../../benchmarks/results/release_4.2.0_vs_4.1.0.md)):
 
 | `NLPReal.digits(n)` | 10,000 places | 30,000 places | 100,000 places |
 | :--- | ---: | ---: | ---: |
-| `exp(sin(1/3)) atan(7/5)` | 13.2× | 15.9× | 20.3× (618 s → 30.5 s) |
-| `(sqrt(2) sqrt(3) - 1/3)^3 / 5^(1/5)` | 1.71× | 1.75× | 1.82× |
-| `sqrt(2) + 3^(1/3) / 7` | 1.67× | 1.73× | 1.79× |
-| `pi e - ln2` | 1.08× | 1.07× | 1.10× |
+| `exp(sin(1/3)) atan(7/5)` | 12.7× | 15.6× | 17.7× (345 s → 19.4 s) |
+| `(sqrt(2) sqrt(3) - 1/3)^3 / 5^(1/5)` | 1.68× | 1.70× | 1.81× |
+| `sqrt(2) + 3^(1/3) / 7` | 1.67× | 1.68× | 1.84× |
+| `pi e - ln2` | 1.00× | 1.00× | 0.99× |
 
 A ball takes one root or product where an interval takes two, and an elementary function of a ball sums its series on one point by rectangular splitting (#442); the decimal output and the constants π, e and ln 2 cost both paths the same. The Python heap of `digits` is about half on balls.
 
