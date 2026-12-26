@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
 from fractions import Fraction
+from math import isqrt
 import re
 import threading
 from typing import Any
@@ -1080,9 +1081,36 @@ e: NLPReal = NLPReal(e_interval, label="e")
 ln2: NLPReal = NLPReal(ln2_interval, label="ln2")
 
 
+# Quadratic residues: most integers that are not squares fail one of these before an isqrt.
+_SQUARE_RESIDUES = tuple((m, frozenset(i * i % m for i in range(m))) for m in (64, 63, 65, 11))
+
+
+def _exact_isqrt(n: int) -> int | None:
+    """The square root of ``n >= 0`` when ``n`` is a perfect square, else None."""
+    for modulus, residues in _SQUARE_RESIDUES:
+        if n % modulus not in residues:
+            return None
+    root = isqrt(n)
+    return root if root * root == n else None
+
+
 def sqrt(value: NLPReal | int | Fraction | str) -> NLPReal:
-    """Return the exact computable square root as an ``NLPReal``."""
+    """Return the exact computable square root as an ``NLPReal``.
+
+    The square root of a real known to be an exact rational ``p/q`` (in lowest terms, not
+    negative) whose numerator and denominator are squares is that rational, known as such
+    (#505): its digits are then rounded exactly in every mode, also on a decimal boundary such
+    as ``sqrt(Fraction(1, 100))``, where refining an enclosure never decides. Any other value
+    takes the computable square root by intervals, as before.
+    """
     x = _coerce(value)
+    q = x._exact_rational
+    if q is not None and q >= 0:
+        num = _exact_isqrt(q.numerator)
+        if num is not None:
+            den = _exact_isqrt(q.denominator)
+            if den is not None:
+                return NLPReal(Fraction(num, den))
     return _op_real(_Unary(iv_sqrt, x, 16))
 
 
