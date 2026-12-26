@@ -260,29 +260,50 @@ class _Mul(_Operation):
         return iv_mul(a, b, bits)
 
 
+def _sign_guard_limit(x: NLPReal, bits: int) -> int:
+    """The largest guard that ``_Div`` and ``_PowReal`` try on an operand whose enclosure still
+    holds zero: 4096 bits beyond the precision asked, plus, for an exact rational known to be
+    nonzero, the bits that its magnitude needs, so that its enclosure leaves zero and the answer
+    does not depend on the precisions asked before (#503)."""
+    limit = bits + 4096
+    q = x._exact_rational
+    if q:  # |q| >= 2**-(den_bits - num_bits + 1), and an enclosure narrower than that leaves zero
+        limit += max(0, q.denominator.bit_length() - abs(q.numerator).bit_length() + 2)
+    return limit
+
+
 class _Div(_Operation):
     __slots__ = ("x", "y")
 
     def __init__(self, x: NLPReal, y: NLPReal) -> None:
         self.x, self.y = x, y
 
+    # The limit is computed only once a first enclosure of the divisor holds zero, so that the
+    # common path asks and computes what it did in 4.2.0.
+
     def bound(self, bits: int) -> BinInterval:
         guard = 32
-        while guard <= bits + 4096:
+        limit = bits + 4096
+        while guard <= limit:
             b_iv = self.y.interval(bits + guard)
             if not b_iv.contains_zero():
                 a_iv = self.x.interval(bits + guard)
                 return iv_div(a_iv, b_iv, bits)
+            if guard == 32:
+                limit = _sign_guard_limit(self.y, bits)
             guard *= 2
         raise ZeroDivisionError("divisor interval still contains zero after refinement")
 
     def steps(self, bits: int) -> _Step:
         guard = 32
-        while guard <= bits + 4096:
+        limit = bits + 4096
+        while guard <= limit:
             b_iv = yield self.y, bits + guard
             if not b_iv.contains_zero():
                 a_iv = yield self.x, bits + guard
                 return iv_div(a_iv, b_iv, bits)
+            if guard == 32:
+                limit = _sign_guard_limit(self.y, bits)
             guard *= 2
         raise ZeroDivisionError("divisor interval still contains zero after refinement")
 
@@ -309,11 +330,29 @@ class _PowReal(_Operation):
     def __init__(self, x: NLPReal, y: NLPReal) -> None:
         self.x, self.y = x, y
 
+    # The base is asked at 32 guard bits, then, while its enclosure holds zero and a positive
+    # number, with twice the guard up to _sign_guard_limit: a positive base too small for the
+    # first enclosure, such as 2**-128, no longer depends on the precisions asked before (#503).
+    # An enclosure that is positive, or at most zero, is used at once, as before.
+
     def bound(self, bits: int) -> BinInterval:
-        return pow_real_interval(self.x.interval(bits + 32), self.y.interval(bits + 32), bits)
+        guard = 32
+        base = self.x.interval(bits + guard)
+        if base.lo <= 0 < base.hi:
+            limit = _sign_guard_limit(self.x, bits)
+            while base.lo <= 0 < base.hi and guard * 2 <= limit:
+                guard *= 2
+                base = self.x.interval(bits + guard)
+        return pow_real_interval(base, self.y.interval(bits + 32), bits)
 
     def steps(self, bits: int) -> _Step:
-        base = yield self.x, bits + 32
+        guard = 32
+        base = yield self.x, bits + guard
+        if base.lo <= 0 < base.hi:
+            limit = _sign_guard_limit(self.x, bits)
+            while base.lo <= 0 < base.hi and guard * 2 <= limit:
+                guard *= 2
+                base = yield self.x, bits + guard
         exponent = yield self.y, bits + 32
         return pow_real_interval(base, exponent, bits)
 
@@ -691,6 +730,11 @@ class NLPReal:
         is ``"0.1"``. Any other real that lies exactly on a decimal boundary of
         ``rounding`` (or on a tie, for ``"nearest"``) raises
         ``PrecisionLimitError``.
+
+        ``max_digits`` bounds the refinement, never the digits asked: below ``n``
+        it is raised to ``n + 64``. The inner nodes of the expression take the
+        guard bits they need beyond it, such as those that bring the enclosure of
+        a tiny divisor or of a tiny positive base away from zero.
         """
         ctx = get_precision()
         d = ctx.digits if n is None else n
@@ -768,7 +812,8 @@ class NLPReal:
         of a cylinder, such as ``1/3`` for Engel, never decides its term (#502). Any other real
         takes, at each precision, the terms common to its enclosure, as
         ``certify_rational_interval`` finds them, without the digests and decimal texts of a
-        certificate that the caller never sees.
+        certificate that the caller never sees. The first precision follows the terms asked,
+        even past ``max_digits``, which bounds the refinement only, as in :meth:`digits`.
         """
         if count < 0:
             raise ValueError("count must be non-negative")

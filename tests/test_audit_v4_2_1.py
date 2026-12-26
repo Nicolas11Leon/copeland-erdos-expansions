@@ -169,14 +169,12 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S04, V421-2.2 (#503) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_a_real_power_of_a_tiny_positive_base_on_a_fresh_object(self) -> None:
         # (2**-128)**2 = 2**-256 > 0: the base is positive, whatever its first enclosure.
         x = NLPReal(Fraction(1, 1 << 128)) ** NLPReal(2)
         self.assertEqual(x.digits(10, rounding="nearest"), "0.0000000000")
         self.assertEqual((NLPReal(Fraction(1, 1 << 128)) ** NLPReal(2)).digits(10, rounding="ceil"), "0.0000000001")
 
-    @unittest.expectedFailure
     def test_a_quotient_by_a_tiny_divisor_on_a_fresh_object(self) -> None:
         one = NLPReal(lambda bits: BinInterval(1 << bits, 1 << bits, bits))
         quotient = one / NLPReal(Fraction(1, 1 << 5000))
