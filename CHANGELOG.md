@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.2.1 (unreleased)
+
+### Contracts of I/O, consumption and cache (E1)
+- **Frozen corpus of 4.2.0 and the reproductions of the 2026-12-25 audit (#497):** `tests/fixtures/frozen_v4_2_0.json` records what the sources of tag `v4.2.0` (native contract 14) return on ten grids, one for each area that a ticket of 4.2.1 changes, 2,831 outcomes in all, each checked against an oracle of its own where one exists.
+  - 720 expansions of the 45 reduced fractions of `(0, 1)` with denominator up to 12 (Engel, Pierce, continued fraction and Lüroth, 1 to 4 terms), against integer recurrences that agree with the point certificates: 135 raise `PrecisionLimitError` although the terms exist (S05, #502).
+  - 96 real powers of `2^-k` and 400 square roots of `(i/100)^2`, against exact `Fraction` arithmetic: 24 powers raise `ValueError` and 12 `PrecisionLimitError`, and 288 roots `PrecisionLimitError` (S04, #503, #505).
+  - 1,200 interval quotients and enclosures of rationals at scales from 0 to 2,048 bits, against the four corners (S02, #506); 270 concatenations and paddings of ranges, lists and generators in bases 2, 10 and 16 (S12, #499, #508); 66 results of `ScaledRationalBatch`, with the scale and the exceptions of each (S08, #507, #512); 16 runs of the modular thermometer (S13); 42 outcomes of `.ceexp` v3 containers written with fixed metadata, through `finish` and `finish_into` (S07, S06, #498, #509); 15 verifications of witness certificates, six tampered copies of which are accepted or raise (S11, #510); and the public names and the object protocols of the package (S01, S04, #513, #514).
+  - A known failure may change only into the oracle's answer; every other outcome must stay as 4.2.0 returned it. `--write` takes the package from an export of the tag and refuses any other.
+  - `tests/test_audit_v4_2_1.py` states the correct behaviour of twelve reproductions of the audit (S03, S04, S05, S07, S08, S11, S12 and S16), each an expected failure until its ticket lands. The self-extension of a batch runs under a guard, and `atan` and `ln` of values whose first enclosures are wide run in a child process with a limit of 5 seconds: 4.2.0 does not return on them.
+  - The property test `transcendental_enclosures_satisfy_their_identities` (`rust/ceexp_core/tests/properties.rs`) failed at random. It took the sign of a rational for the sign of its enclosure, and at 8 bits `1/257` encloses as `[0, 1/256]`, which the real power rightly refuses. It now checks the identities where the enclosure is positive and the refusal elsewhere, and a fixed test covers `1/257` at 8 and 9 bits. 40 runs of 4,096 cases each pass.
+
 ## 4.2.0 (2026-12-25)
 
 ### Shielded contracts (E1: #417)
