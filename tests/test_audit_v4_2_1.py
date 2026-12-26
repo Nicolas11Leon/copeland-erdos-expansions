@@ -202,7 +202,6 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S11, V421-3.5 (#510) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_tampered_witness_certificates_are_refused(self) -> None:
         tampered: dict[str, Callable[[PrimePurityCertificate], PrimePurityCertificate]] = {
             "base as float": lambda c: dataclasses.replace(c, base=float(c.base)),

@@ -397,7 +397,16 @@ class PrimePurityCertificate:
     upper_window: int
 
     def verify(self) -> bool:
-        """Check the witnesses and both conditions of each window, from scratch."""
+        """Check the witnesses and both conditions of each window, from scratch.
+
+        The fields must have their declared types before any arithmetic: an ``int`` base of at
+        least 2 and ``int`` windows, ``Fraction`` thresholds, and witnesses that are tuples of two
+        positive ``int``. Anything else gives ``False``, numerically equal floats included, as do
+        booleans, text, ``None`` and a witness over zero: the verifier answers, it does not raise
+        (#510).
+        """
+        if not _well_formed(self):
+            return False
         primes = sorted(_factor(self.base))
         if len(primes) < 2:
             return False
@@ -407,16 +416,20 @@ class PrimePurityCertificate:
             (self.lower_threshold, self.lower_witness, self.lower_window, False),
             (self.upper_threshold, self.upper_witness, self.upper_window, True),
         )
+        # The two sides often share their window: its smooth integers and primes are listed once.
+        listed: dict[int, tuple[list[int], list[int]]] = {}
         for threshold, witness, window, upper in windows:
             if window <= first:
                 return False
-            smooth = _smooth_up_to(primes, p1 * window)
+            if window not in listed:
+                listed[window] = (_smooth_up_to(primes, p1 * window), primes_up_to(window - 1))
+            smooth, below = listed[window]
             position = bisect_right(smooth, window) - 1
             if position < 0 or smooth[position] != window:
                 return False
             # (1) No prime below the window beats the threshold, and the witness attains it.
             ratios: list[Fraction] = []
-            for p in primes_up_to(window - 1):
+            for p in below:
                 if self.base % p == 0:
                     continue
                 i = bisect_right(smooth, p)
@@ -429,11 +442,27 @@ class PrimePurityCertificate:
                 return False
             if smooth[bisect_right(smooth, p) - (1 if upper else 0)] != u:
                 return False
-            # (2) The ratios of consecutive smooth integers in [L, p1 L] stay within it.
-            gamma = max(Fraction(smooth[i + 1], smooth[i]) for i in range(position, len(smooth) - 1))
-            if gamma > (threshold if upper else 1 / threshold):
+            # (2) The ratios of consecutive smooth integers in [L, p1 L] stay within it, or within its
+            # inverse below, compared in integers: the threshold equals a positive ratio here.
+            num, den = (threshold.numerator, threshold.denominator) if upper else (threshold.denominator, threshold.numerator)
+            if any(smooth[i + 1] * den > smooth[i] * num for i in range(position, len(smooth) - 1)):
                 return False
         return True
+
+
+def _well_formed(cert: PrimePurityCertificate) -> bool:
+    """Whether the fields of ``cert`` have their declared types, with a base of at least 2 and
+    witnesses of two positive integers, so that :meth:`PrimePurityCertificate.verify` can check
+    them without raising (#510)."""
+    lower, upper = cert.lower_witness, cert.upper_witness
+    if not (isinstance(lower, tuple) and isinstance(upper, tuple) and len(lower) == 2 and len(upper) == 2):
+        return False
+    for n in (cert.base, cert.lower_window, cert.upper_window, *lower, *upper):
+        if not isinstance(n, int) or isinstance(n, bool):
+            return False
+    if cert.base < 2 or min(*lower, *upper) < 1:
+        return False
+    return isinstance(cert.lower_threshold, Fraction) and isinstance(cert.upper_threshold, Fraction)
 
 
 def _smooth_up_to(primes: list[int], limit: int) -> list[int]:
