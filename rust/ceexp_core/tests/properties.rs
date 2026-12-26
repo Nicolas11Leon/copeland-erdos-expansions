@@ -1962,16 +1962,35 @@ proptest! {
         )
         .unwrap();
         prop_assert!(encloses(&sum, &Int::ONE, &Int::ONE));
-        // x^1 = x and x^2 = x * x for x > 0.
-        if num > 0 {
-            let y1 = bi::iv_from_int(&Int::ONE, bits).unwrap();
-            let y2 = bi::iv_from_int(&Int::from(2), bits).unwrap();
-            let p1 = transcendentals::pow_real_interval(&x, &y1, bits).unwrap();
-            let p2 = transcendentals::pow_real_interval(&x, &y2, bits).unwrap();
-            prop_assert!(encloses(&p1, &n, &d));
-            prop_assert!(encloses(&p2, &mul(&n, &n), &mul(&d, &d)));
+        // x^1 = x and x^2 = x * x, where the enclosure of x stays positive at this precision;
+        // the real power refuses the others. The sign of num is not enough: at 8 bits 1/257
+        // encloses as [0, 1/256], which the power rightly refuses.
+        let y1 = bi::iv_from_int(&Int::ONE, bits).unwrap();
+        let y2 = bi::iv_from_int(&Int::from(2), bits).unwrap();
+        let p1 = transcendentals::pow_real_interval(&x, &y1, bits);
+        let p2 = transcendentals::pow_real_interval(&x, &y2, bits);
+        if x.lo().is_positive() {
+            prop_assert!(encloses(&p1.unwrap(), &n, &d));
+            prop_assert!(encloses(&p2.unwrap(), &mul(&n, &n), &mul(&d, &d)));
+        } else {
+            prop_assert!(p1.is_err() && p2.is_err());
         }
     }
+}
+
+/// The case that made `transcendental_enclosures_satisfy_their_identities` fail at random:
+/// a positive rational whose enclosure touches zero at a low precision.
+#[test]
+fn real_power_refuses_a_positive_base_whose_enclosure_touches_zero() {
+    let x = bi::iv_from_rational(&Int::ONE, &Int::from(257), 8).unwrap();
+    assert!(!x.lo().is_positive());
+    let y = bi::iv_from_int(&Int::from(2), 8).unwrap();
+    assert!(transcendentals::pow_real_interval(&x, &y, 8).is_err());
+    // One more bit of precision is still not enough; at 9 bits the enclosure is positive.
+    let x9 = bi::iv_from_rational(&Int::ONE, &Int::from(257), 9).unwrap();
+    assert!(x9.lo().is_positive());
+    let p = transcendentals::pow_real_interval(&x9, &y, 9).unwrap();
+    assert!(encloses(&p, &Int::ONE, &Int::from(257 * 257)));
 }
 
 // ---------------------------------------------------------------------------
