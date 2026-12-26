@@ -1,12 +1,12 @@
 # Backlog Maestro `ceexp v4.2.1` — «Afinado sin Pérdidas»
 
-- **Estado:** **Plan aprobado y congelado el `2026-12-26`; ciclo en curso.** 6 épicas (`E1`–`E6`) y 22 tickets atómicos (`V421-1.1`–`V421-6.2`, issues `#497`–`#518`).
+- **Estado:** **Plan aprobado y congelado el `2026-12-26`; ciclo en curso.** 6 épicas (`E1`–`E6`) y 23 tickets atómicos (`V421-1.1`–`V421-6.2`, issues `#497`–`#518` y `#531`). **Ampliación del `2026-12-26`** (decisión del usuario): `V421-1.6` (`#531`), el fallo intermitente de QEMU en `asm-levels` que volvió a aparecer en el CI de `#490`.
 - **Regla de secuencia (decisión del usuario, `2026-12-26`):** la `4.3.0` no sale hasta que la línea `4.2` quede perfecta, según el criterio de cierre del §0. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente), no en la `4.3.0`.
-- **Milestone GitHub:** `v4.2.1` (Milestone `#6`, issues **`#497`–`#518`**, etiquetas `libreria` y `v4.2.1-fix`).
+- **Milestone GitHub:** `v4.2.1` (Milestone `#6`, issues **`#497`–`#518`** y **`#531`**, etiquetas `libreria` y `v4.2.1-fix`).
 - **Línea base en producción:** `ceexp 4.2.0` + `ceexp-core 4.2.0` en PyPI (contrato nativo `14`, 5 ruedas `abi3` y sdist, con atestaciones de *Trusted Publishing*), GitHub Release `v4.2.0` sobre `6d7df02`, versión de software en Zenodo `10.5281/zenodo.25637999`, y `ceexp-bigint 0.1.0` en `crates.io`.
 - **Destino de contrato nativo:** `14` (sin cambio; ver la regla del contrato en el §0).
 - **Documentos relacionados:** [`README.md`](README.md), [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), [`HORIZONTE_V4_A_V8.md`](HORIZONTE_V4_A_V8.md), [`../native/contract.md`](../native/contract.md), [`../readers_and_buffers.md`](../readers_and_buffers.md), [`../adrs/0004-nucleo-rust-opcional-ceexp-core.md`](../adrs/0004-nucleo-rust-opcional-ceexp-core.md), [`../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md`](../adrs/0010-version-3-0-ruedas-multiplataforma-reproducibles.md).
-- **Fuentes técnicas consolidadas:** auditoría local de rendimiento y corrección de `4.2.0` (`2026-12-25`: áreas `S00`–`S21`, recorridos `G01`–`G10` y prototipos `B`, `C` y `D`), reproducción independiente de sus casos `P0` sobre `v4.2.0` (`2026-12-25`), puntos abiertos y diagnósticos de *layout* de la corrida oficial de `#451`, y la prueba intermitente de `pow_real` que apareció en el CI de `#489`.
+- **Fuentes técnicas consolidadas:** auditoría local de rendimiento y corrección de `4.2.0` (`2026-12-25`: áreas `S00`–`S21`, recorridos `G01`–`G10` y prototipos `B`, `C` y `D`), reproducción independiente de sus casos `P0` sobre `v4.2.0` (`2026-12-25`), puntos abiertos y diagnósticos de *layout* de la corrida oficial de `#451`, la prueba intermitente de `pow_real` que apareció en el CI de `#489` y el fallo intermitente de QEMU en `asm-levels` que volvió a aparecer en el CI de `#490`.
 
 ---
 
@@ -30,7 +30,7 @@
 ### Criterio de Cierre de la Línea `4.2` (condición para publicar la `4.3.0`)
 
 Decisión del usuario (`2026-12-26`): la `4.3.0` no sale hasta que la línea `4.2` quede perfecta. Ningún trabajo de la `4.3.0` entra en `qa` antes, porque con dos ramas permanentes todo lo que está en `qa` sale en la siguiente versión. «Perfecta» se mide así:
-1. **Los 22 tickets cerrados** con su meta cumplida, `P2` incluidos. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente) con este mismo plan.
+1. **Los 23 tickets cerrados** con su meta cumplida, `P2` incluidos. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente) con este mismo plan.
 2. **Cero fallos conocidos:** todas las reproducciones de la auditoría (`S00`–`S21`) son pruebas normales en verde, o tienen una decisión documentada en el §3.
 3. **Cero regresiones sin explicar** (por encima del `1 %`, protocolo `A5.2`) frente a `4.2.0`, `4.1.0`, `4.0.0`, `3.0.1` y `dashu`, en x86_64 y aarch64.
 4. **Cero fallos intermitentes conocidos** en el CI y en `proptest`.
@@ -60,7 +60,7 @@ flowchart LR
 
 | Épica | Issue | Enfoque principal | Tickets | Puerta |
 | :--- | :---: | :--- | :--- | :---: |
-| **`E1`** | — | Corpus congelado de `4.2.0`, escrituras completas, contrato de consumo de iteradores, caché sin ambigüedad y cotas de dependencias sin vulnerabilidades conocidas | `V421-1.1`–`V421-1.5` (`#497`–`#501`) | `G-E1` |
+| **`E1`** | — | Corpus congelado de `4.2.0`, escrituras completas, contrato de consumo de iteradores, caché sin ambigüedad, cotas de dependencias sin vulnerabilidades conocidas y un CI sin fallos intermitentes | `V421-1.1`–`V421-1.6` (`#497`–`#501` y `#531`) | `G-E1` |
 | **`E2`** | — | Respuestas independientes de la historia: progreso y signo en `NLPReal` y funciones elementales, ruta racional exacta en las expansiones | `V421-2.1`–`V421-2.4` (`#502`–`#505`) | `G-E2` |
 | **`E3`** | — | Aceleraciones con los mismos resultados: intervalos, ventanas, rango decimal, verificación, testigos y `from_dec` del motor | `V421-3.1`–`V421-3.6` (`#506`–`#511`) | `G-E3` |
 | **`E4`** | — | Memoria acotada en lotes, análisis y nodos de `NLPReal`, y arranque corto | `V421-4.1`–`V421-4.3` (`#512`–`#514`) | `G-E4` |
@@ -80,8 +80,9 @@ flowchart LR
 | **`V421-1.3`** | `#499` | `S08` + `S12` (`P0.3`) | `P0` · S · Medio | **Contrato de consumo de iteradores.** (a) `ScaledRationalBatch.__iter__` y `extend` (`experimental/batch.py:161,201`): el recorrido ve las filas que existían al empezar, sin copia completa en el caso normal y con la misma correspondencia de excepciones; decisión documentada en el docstring y el `CHANGELOG` (el módulo es `experimental`). (b) `pad_func` (`operators/positional.py:56–79`, ruta de concatenación y relleno para iteradores): `islice` antes de enumerar para no leer un elemento de más, cero lecturas con `max_digits=0`, `sys.maxsize` por portabilidad y el trato actual de los límites booleanos, ahora documentado. | `b.extend(b)` y `b.extend(iter(b))` terminan con el doble exacto de filas (hoy ninguno de los dos termina); los 24 casos de alias del prototipo `D`, un iterador ya empezado y un generador que envuelve al lote; con `iter([1, 2, 3, 4])`, `max_terms=0` deja `[1, 2, 3, 4]` y `max_terms=2` deja `[3, 4]`; listas y rangos dan la salida de `4.2.0` en los 4 motores. |
 | **`V421-1.4`** | `#500` | `S16` (`P0.2`, baja a `P1`) | `P1` · S · Bajo | **Clave e integridad de la caché de `ExperimentMatrix`** (`engine/runner.py:39–100`): clave versionada sobre una serialización sin ambigüedad (JSON canónico de la tupla), comprobar al leer que familia, operador, ventana y huella coinciden con la petición, validar el esquema sin coerciones (`max_cf_term` entero no negativo, tipos exactos), tratar un JSON truncado o alterado como fallo de caché (recalcular sin excepción), y escribir con archivo temporal más `os.replace`, limpiando el temporal si falla. Baja a `P1` porque la colisión exige nombres con el carácter nulo y la caché es local. | Resueltas las tres reproducciones (`("A\0B", "C")` frente a `("A", "B\0C")`, `max_cf_term=-7` y JSON truncado); dos escritores simultáneos y recuperación tras un corte; las entradas de `4.2.0` se recalculan sin error; mismos resultados con caché fría y caliente. |
 | **`V421-1.5`** | `#501` | `#490` | `P1` · S · Bajo | **Cotas mínimas sin vulnerabilidades conocidas** (el PR `#490`, ya en verde, pasa a este ticket): `setuptools>=84.1` para construir (PEP 639 pide 77; 84.1 es la primera sin las vulnerabilidades conocidas de las anteriores) y `mpmath>=1.3` en el extra `benchmark` (CVE-2021-29063); el crate de banco `rust_bigint_bench` deja de poder publicarse. | El núcleo sigue sin dependencias; el sdist y las ruedas se construyen igual y de forma reproducible; la línea del `CHANGELOG` pasa a la `4.2.1`. |
+| **`V421-1.6`** | `#531` | `asm-levels` (CI de `#490`) | `P1` · S · Bajo | **Fallo intermitente del paso de QEMU en `asm-levels`** (`.github/workflows/ci.yml`: binarios musl estáticos que se ejecutan con `qemu-x86_64 -cpu …`): las pruebas de la biblioteca `ceexp_core` fallaron tres veces (`2026-12-18`, `2026-12-19` y `2026-12-26`, la última en el CI de `#490`) con el mismo error del arnés de pruebas, `io error when listing tests: … "Bad address"` (`EFAULT`), siempre en el primer segundo, con pruebas en curso distintas y en tres CPU emuladas distintas; con la compilación glibc bajo QEMU no se reprodujo en 30 corridas. Reproducirlo con el target musl, encontrar la causa (código propio, `libtest`, musl o el emulador de usuario) y corregirla en su origen; si está en el emulador, mitigarla solo para las CPU emuladas (un hilo de pruebas o del *pool*, o un reintento limitado a ese error exacto). Lo añadió el usuario el `2026-12-26` (criterio de cierre del §0, punto 4). | Causa documentada con su reproducción (tasa de fallo antes y después, con el número de corridas); el paso de QEMU completo pasa en local y en el CI sin ese error; ninguna prueba, CPU ni nivel deja de ejecutarse y cualquier otro fallo sigue rompiendo el job; la biblioteca publicada no cambia, salvo que la causa esté en código propio. |
 
-**Puerta `G-E1`:** las reproducciones de `S07`, `S08`, `S12` y `S16` son pruebas normales en verde en los 4 motores, el corpus de `4.2.0` sigue intacto salvo los fallos conocidos, `proptest` no falla al azar y los 31 checks del CI están en verde.
+**Puerta `G-E1`:** las reproducciones de `S07`, `S08`, `S12` y `S16` son pruebas normales en verde en los 4 motores, el corpus de `4.2.0` sigue intacto salvo los fallos conocidos, ni `proptest` ni el paso de QEMU de `asm-levels` fallan al azar y los 31 checks del CI están en verde.
 
 ---
 
@@ -167,7 +168,7 @@ flowchart LR
 
 ## 4. Orden de Ejecución y Plan de Contingencia
 
-1. **Bloque 0 (referencia y CI estable):** `V421-1.1` → `V421-1.5`.
+1. **Bloque 0 (referencia y CI estable):** `V421-1.1` → `V421-1.5`; `V421-1.6` entra en cuanto se añade (`2026-12-26`), porque un CI intermitente afecta a todos los PR del ciclo.
 2. **Bloque 1 (`P0`, corrección):** `V421-1.2` (`S07`) → `V421-2.1` (`S05`) → `V421-2.2` (`S04`) → `V421-2.3` (`S03`) → `V421-1.3` (consumo).
 3. **Bloque 2 (`P1`, velocidad y memoria):** `V421-3.1` → `V421-3.2` → `V421-3.3` → `V421-3.6` → `V421-2.4` → `V421-3.5` → `V421-1.4` → `V421-4.1`.
 4. **Bloque 3 (`P2`: pueden quedar para una `4.2.2`, pero la `4.3.0` los espera):** `V421-4.2` → `V421-3.4` → `V421-4.3` → `V421-5.1` → `V421-5.2`.
