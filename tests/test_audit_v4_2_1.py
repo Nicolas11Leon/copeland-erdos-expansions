@@ -160,7 +160,6 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S05, V421-2.1 (#502) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_the_expansions_of_one_third(self) -> None:
         third = NLPReal(Fraction(1, 3))
         self.assertEqual(third.engel(1, max_digits=200), [3])

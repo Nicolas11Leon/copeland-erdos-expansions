@@ -16,7 +16,7 @@ import threading
 from typing import Any
 
 from ceexp import _backend
-from ceexp.certificate import certify_rational_interval
+from ceexp.certificate import _check_rational_bounds, _rational_interval_terms, _rational_point_terms
 from ceexp.constant import int_from_digits
 from ceexp.compute.constants import (
     e_interval,
@@ -761,28 +761,42 @@ class NLPReal:
     def _certify_map(
         self, map_name: str, count: int, *, max_digits: int = 5_000
     ) -> list[int]:
-        """Extract ``count`` certified expansion terms via adaptive refinement."""
+        """Extract ``count`` certified expansion terms via adaptive refinement.
+
+        A real known to be an exact rational takes the terms of the point itself, by the
+        exact recurrence of the map, once: refining an enclosure of a point on the boundary
+        of a cylinder, such as ``1/3`` for Engel, never decides its term (#502). Any other real
+        takes, at each precision, the terms common to its enclosure, as
+        ``certify_rational_interval`` finds them, without the digests and decimal texts of a
+        certificate that the caller never sees.
+        """
         if count < 0:
             raise ValueError("count must be non-negative")
         if count == 0:
             return []
+        q = self._exact_rational
+        if q is not None:
+            _check_rational_bounds(q, q)
+            terms = _rational_point_terms(map_name, q, count)
+            if len(terms) >= count:
+                return terms[:count]
+            raise PrecisionLimitError(
+                f"only {len(terms)}/{count} {map_name} terms certified within max_digits={max_digits}"
+            )
         max_bits = ((max_digits * _BITS_PER_DEC_NUM) // _BITS_PER_DEC_DEN) + 64
         # Initial bit budget scaled conservatively by expansion type.
         bits = max(64, count * (24 if map_name in ("engel", "pierce") else 12))
         while True:
             iv = self.interval(bits)
             den = 1 << iv.bits
-            cert = certify_rational_interval(
-                map_name,
-                Fraction(iv.lo, den),
-                Fraction(iv.hi, den),
-                max_terms=count,
-            )
-            if len(cert.terms) >= count:
-                return list(cert.terms[:count])
+            lo, hi = Fraction(iv.lo, den), Fraction(iv.hi, den)
+            _check_rational_bounds(lo, hi)
+            terms = _rational_interval_terms(map_name, lo, hi, max_terms=count)
+            if len(terms) >= count:
+                return terms[:count]
             if bits >= max_bits:
                 raise PrecisionLimitError(
-                    f"only {len(cert.terms)}/{count} {map_name} terms certified "
+                    f"only {len(terms)}/{count} {map_name} terms certified "
                     f"within max_digits={max_digits}"
                 )
             bits = min(max_bits, bits * 2)

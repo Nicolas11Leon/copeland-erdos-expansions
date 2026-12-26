@@ -16,6 +16,14 @@
   - Any other destination whose `write` returns `None` is taken to have written everything, as before, since objects that return nothing are common: refusing them would break code that works with 4.2.0. The writer stays closed after an error, as it was.
   - Tests: destinations that take 1 to 7 bytes a call get the bytes of `to_ceexp`, the errors of the four kinds of return, the error of a destination that fails at its second call, and the reproduction of the audit in `tests/test_audit_v4_2_1.py`, now an ordinary test.
 
+### Progress, sign and exact points (E2)
+- **Expansions of exact rationals (#502):** `NLPReal.engel`, `pierce`, `cf` and `luroth` refined a dyadic enclosure even of a real known to be an exact rational, and the enclosure of a point on the boundary of a cylinder, such as `1/3` for Engel, never decides its term: `NLPReal(Fraction(1, 3)).engel(1)` raised `PrecisionLimitError`, as did 1,183 of the 6,328 valid requests on the 489 reduced fractions of `(0, 1)` with denominator up to 40 (audit S05).
+  - A real known to be an exact rational now takes the terms of the point itself, once: by the exact recurrence of the map when few terms of a small denominator are asked, otherwise by the general path of `certify_rational_interval` on the point. The bounds were measured on stdlib, gmpy2 and rust: bits of the denominator times terms asked up to 16,384, and with `ceexp-core` at most 32 terms, past which its continued-fraction kernel is faster.
+  - Any other real takes, at each precision, the terms common to its enclosure without building the digests and decimal texts of a certificate that it never returned. The checks of the bounds are shared with `certify_rational_interval`.
+  - A request past the end of an expansion still raises `PrecisionLimitError`, now at once instead of after refining up to `max_digits`, and a negative value still raises `ValueError`, whose message now quotes the value instead of its enclosure.
+  - Against the tree before the change, in 11 alternated rounds of fresh processes with the same terms: four continued-fraction terms of `1234/7919` 21.9 times faster (60.7 µs to 3.3 µs) and ten of `sqrt(2)` 1.92 times faster (81 µs to 42 µs).
+  - Tests: `tests/test_rational_point_expansions.py` checks the 6,328 requests of the audit (1,482 Engel, 1,390 Pierce, 1,767 continued-fraction and 1,689 Lüroth) against integer recurrences and the point certificates, requests past the end and outside the domain, exact arithmetic, and the recurrence against the general path at sizes from 2 to 4,096 bits. The 135 known failures of `rational_expansions` in the frozen corpus now give the oracle's answers, and the audit's reproduction is an ordinary test.
+
 ## 4.2.0 (2026-12-25)
 
 ### Shielded contracts (E1: #417)
