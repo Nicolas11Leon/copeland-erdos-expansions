@@ -17,6 +17,8 @@ return the same enclosures (see ``ceexp.compute.constants``); ``sin_interval``,
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ceexp import _backend
 from ceexp.compute.constants import _native_interval, exp_interval, ln2_interval, pi_interval
 from ceexp.compute.interval_ops import (
@@ -44,6 +46,24 @@ __all__ = [
     "sin_interval",
     "tan_interval",
 ]
+
+
+# The reductions of ln_interval and atan_interval stop where the kernels of ceexp-core stop,
+# after MAX_REDUCTION_STEPS (rust/ceexp_core/src/transcendentals.rs) or as soon as they cannot
+# progress, and the kernels then leave the call to this code (_backend.call_native). Both
+# functions increase, so a wide enclosure on which a reduction stops takes the value of each end,
+# a point, on which the reductions always end (#504). Every enclosure on which the reductions
+# end gives the bits of 4.2.0.
+_MAX_REDUCTION_STEPS = 1024
+
+
+def _hull_of_ends(fn: Callable[[BinInterval, int], BinInterval], x: BinInterval, bits: int) -> BinInterval:
+    """``[fn(x.lo).lo, fn(x.hi).hi]`` for an increasing ``fn``, the ends taken as points."""
+    if x.lo == x.hi:
+        raise ArithmeticError("range reduction does not converge on a point")
+    low = fn(BinInterval(x.lo, x.lo, x.bits), bits)
+    high = fn(BinInterval(x.hi, x.hi, x.bits), bits)
+    return BinInterval(low.lo, high.hi, bits)
 
 
 def ln_interval(x: BinInterval, bits: int) -> BinInterval:
@@ -86,6 +106,9 @@ def ln_interval(x: BinInterval, bits: int) -> BinInterval:
     one = iv_from_int(1, work_bits)
     u = iv_div(iv_sub(m, one, work_bits), iv_add(m, one, work_bits), work_bits)
     while max(abs(u.lo), abs(u.hi)) > (1 << (work_bits - 1)):
+        if m.lo == 0 or sqrt_steps == _MAX_REDUCTION_STEPS:
+            # The small end of a wide enclosure rescaled to zero stays zero under square roots.
+            return _hull_of_ends(ln_interval, x, bits)
         m = iv_sqrt(m, work_bits)
         u = iv_div(iv_sub(m, one, work_bits), iv_add(m, one, work_bits), work_bits)
         sqrt_steps += 1
@@ -197,7 +220,12 @@ def atan_interval(x: BinInterval, bits: int) -> BinInterval:
     bisections = 0
     while max(abs(u.lo), abs(u.hi)) > (1 << (work_bits - 2)):  # |u| > 1/4
         u2 = iv_mul(u, u, work_bits)
-        denom = iv_add(one, iv_sqrt(iv_add(one, u2, work_bits), work_bits), work_bits)
+        square = iv_add(one, u2, work_bits)
+        if square.lo <= 0 or bisections == _MAX_REDUCTION_STEPS:
+            # u * u of an enclosure across zero reaches -|u.lo u.hi|: when 1 + u^2 reaches 0 the
+            # denominator's lower end is 1 and u never shrinks, as the kernels find too.
+            return _hull_of_ends(atan_interval, x, bits)
+        denom = iv_add(one, iv_sqrt(square, work_bits), work_bits)
         u = iv_div(u, denom, work_bits)
         bisections += 1
 
