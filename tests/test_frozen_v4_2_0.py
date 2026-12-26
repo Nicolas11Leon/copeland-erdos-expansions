@@ -516,13 +516,26 @@ def _fresh_dir() -> str:
     return f"{count} {sha}"
 
 
+def _works(call: Callable[[], object]) -> str:
+    """Whether ``call`` returns: the class of the error depends on the version of Python (pickle
+    raises ``AttributeError`` for a local object up to 3.13 and ``PicklingError`` from 3.14)."""
+    try:
+        call()
+    except Exception:  # which error is the interpreter's choice; whether one occurs is ours
+        return "no"
+    return "yes"
+
+
 def _protocols(x: Callable[[], NLPReal]) -> str:
     value = x()
-    parts = [repr(value)]
-    parts.append(_outcome(lambda: type(copy.copy(value)).__name__))
-    parts.append(_outcome(lambda: type(copy.deepcopy(value)).__name__))
-    parts.append(_outcome(lambda: type(pickle.loads(pickle.dumps(value))).__name__))
-    return " | ".join(parts)
+    return " | ".join(
+        (
+            repr(value),
+            "copy " + _works(lambda: copy.copy(value)),
+            "deepcopy " + _works(lambda: copy.deepcopy(value)),
+            "pickle " + _works(lambda: pickle.loads(pickle.dumps(value))),
+        )
+    )
 
 
 def _surface_cases() -> Iterator[Case]:
@@ -562,7 +575,14 @@ def _build_grid(cases: Iterator[Case]) -> dict[str, Any]:
             known[key] = out
         lines.append(f"{key}\t{out}")
     count, sha = _digest(lines)
-    return {"count": count, "sha256": sha, "known_failures": known}
+    grid: dict[str, Any] = {"count": count, "sha256": sha, "known_failures": known}
+    if count <= SMALL_GRID:
+        # A small grid keeps each outcome, so that a change names the entry that moved.
+        grid["outcomes"] = dict(line.split("\t", 1) for line in lines)
+    return grid
+
+
+SMALL_GRID = 120
 
 
 def _build() -> dict[str, Any]:
@@ -612,11 +632,14 @@ class TestFrozenV420(unittest.TestCase):
         oracle's answer; every outcome that is not a known failure agrees with its oracle."""
         frozen = self.frozen[name]
         known: dict[str, str] = frozen["known_failures"]
+        outcomes: dict[str, str] = frozen.get("outcomes", {})
         lines: list[str] = []
         problems: list[str] = []
         for key, call, oracle in GRIDS[name]():
             out = _outcome(call)
             answer = oracle()
+            if key in outcomes and key not in known and out != outcomes[key]:
+                problems.append(f"{key}: {outcomes[key]!r} became {out!r}")
             if key in known:
                 if out not in (known[key], answer):
                     problems.append(f"{key}: known failure {known[key]!r} became {out!r}, not the answer {answer!r}")
