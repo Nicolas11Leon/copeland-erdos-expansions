@@ -199,10 +199,14 @@ class ScaledRationalBatch:
         return Fraction(n, self._scale)
 
     def __iter__(self) -> Iterator[Fraction]:
+        """The values of the rows that the batch holds when the iteration begins: rows appended
+        meanwhile, as ``b.extend(b)`` or ``b.extend(iter(b))`` append them, are left out, so
+        that extending a batch by itself doubles it instead of never ending (#499)."""
         scale = self._scale
-        # The rows of the exceptions are those of the markers, in the same order.
+        # The rows of the exceptions are those of the markers, in the same order; appended
+        # exceptions go after them, so the markers of the first rows take the first values.
         exact = iter(self._exception_values)
-        for n in self._numerators:
+        for n in islice(self._numerators, len(self._numerators)):
             yield next(exact) if n == _MARK else Fraction(n, scale)
 
     def __repr__(self) -> str:
@@ -273,12 +277,23 @@ class ScaledRationalBatch:
         """The least common multiple ``L`` of the scale and of the denominators of the
         exceptions, with every value as a numerator of ``L``, when they all fit in 64 bits (as
         for a few thirds among decimals); None otherwise, and for a batch without exceptions."""
-        if not self._exception_values:
+        values = self._exception_values
+        if not values:
             return None
-        common = lcm(self._scale, *(q.denominator for q in self._exception_values))
+        # The multiple only grows as denominators join it, and past scale * 2**20 the compact
+        # path is out: stop there instead of building the multiple of every denominator, which
+        # incompatible ones make huge (#507). The chunks double from 8, so that a few denominators
+        # decide a hard batch while many go through the loop of math.lcm in an easy one.
+        common = self._scale
+        limit = common << 20
+        start, size = 0, 8
+        while start < len(values):
+            common = lcm(common, *(q.denominator for q in values[start : start + size]))
+            if common > limit:
+                return None
+            start += size
+            size = min(size * 2, 4096)
         factor = common // self._scale
-        if factor > 1 << 20:
-            return None
         # The exceptions first: they are few, and one past 64 bits ends the attempt.
         exceptions = array("q")
         for q in self._exception_values:

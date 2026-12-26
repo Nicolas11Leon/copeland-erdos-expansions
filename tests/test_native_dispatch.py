@@ -418,6 +418,13 @@ class TestDispatchPolicy(DispatchCase):
             ["cylinder_engel", "predict_decimal"],
         )
 
+    def test_wide_enclosures_stay_on_the_kernels(self) -> None:
+        """atan of wide enclosures across zero: the kernel and Python both take the value at
+        each end (#504), so the kernel answers and nothing falls back."""
+        for x in (io.BinInterval(-2, 2, 0), io.BinInterval(-(2**80), 2**80, 0), io.BinInterval(-1, 1, 0)):
+            calls = self.check(trans.atan_interval, x, 64)
+            self.assertEqual(calls[:1], ["atan_interval"], _brief((x, 64)))
+
     def test_rejected_arguments_keep_the_python_exception(self) -> None:
         # Each call is forwarded, the kernel refuses it, and Python raises its own error
         # (the Python code may forward its own inner operations meanwhile).
@@ -442,8 +449,6 @@ class TestDispatchPolicy(DispatchCase):
             ),
             ("ln_interval", (trans.ln_interval, io.BinInterval(0, 1, 0), 64)),
             ("ln_interval", (trans.ln_interval, io.BinInterval(-5, -1, 3), 64)),
-            ("atan_interval", (trans.atan_interval, io.BinInterval(-2, 2, 0), 64)),
-            ("atan_interval", (trans.atan_interval, io.BinInterval(-(2**80), 2**80, 0), 64)),
             (
                 "pow_real_interval",
                 (trans.pow_real_interval, io.BinInterval(-1, 1, 0), _iv(10), 64),

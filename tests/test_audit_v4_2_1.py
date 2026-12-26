@@ -94,7 +94,6 @@ def _digits(seq: Sequence[int]) -> str:
 class TestAuditV421(unittest.TestCase):
     # --- S07, V421-1.2 (#498) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_finish_into_delivers_every_byte_to_a_destination_that_takes_seven_a_call(self) -> None:
         expected = _writer(4).finish()
         sink = _SevenBytes()
@@ -104,19 +103,16 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S08 and S12, V421-1.3 (#499) --------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_a_batch_extended_by_itself_doubles(self) -> None:
         b = _Guarded(1, [1, 2])
         b.extend(b)
         self.assertEqual(list(b), [1, 2, 1, 2])
 
-    @unittest.expectedFailure
     def test_a_batch_extended_by_an_iterator_over_itself_doubles(self) -> None:
         b = _Guarded(1, [1, 2])
         b.extend(iter(b))
         self.assertEqual(list(b), [1, 2, 1, 2])
 
-    @unittest.expectedFailure
     def test_concatenation_reads_no_term_it_does_not_use(self) -> None:
         it = iter([1, 2, 3, 4])
         self.assertEqual(concat_digits(it, max_terms=0), "")
@@ -161,7 +157,6 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S05, V421-2.1 (#502) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_the_expansions_of_one_third(self) -> None:
         third = NLPReal(Fraction(1, 3))
         self.assertEqual(third.engel(1, max_digits=200), [3])
@@ -171,14 +166,12 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S04, V421-2.2 (#503) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_a_real_power_of_a_tiny_positive_base_on_a_fresh_object(self) -> None:
         # (2**-128)**2 = 2**-256 > 0: the base is positive, whatever its first enclosure.
         x = NLPReal(Fraction(1, 1 << 128)) ** NLPReal(2)
         self.assertEqual(x.digits(10, rounding="nearest"), "0.0000000000")
         self.assertEqual((NLPReal(Fraction(1, 1 << 128)) ** NLPReal(2)).digits(10, rounding="ceil"), "0.0000000001")
 
-    @unittest.expectedFailure
     def test_a_quotient_by_a_tiny_divisor_on_a_fresh_object(self) -> None:
         one = NLPReal(lambda bits: BinInterval(1 << bits, 1 << bits, bits))
         quotient = one / NLPReal(Fraction(1, 1 << 5000))
@@ -186,7 +179,6 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S03, V421-2.3 (#504) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_atan_and_ln_of_values_whose_first_enclosures_are_wide(self) -> None:
         # The oracles give [-1, 1] and [1, 2**200] below 150 bits, then the points 0 and 1. 4.2.0
         # does not return within minutes, so the queries run in a child process with a limit.

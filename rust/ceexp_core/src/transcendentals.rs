@@ -13,11 +13,11 @@
 //! enclosure, and rejects the same arguments with the same kind of error.
 //!
 //! Two reductions repeat until the argument is small enough. On some wide intervals
-//! Python's loop never ends: `ln` when the reduced argument's lower end rounds to 0
-//! (its square roots stay 0), `atan` when `1 + u^2` reaches down to 0 (the quotient
-//! keeps `u`). The kernels refuse such arguments, as they refuse every reduction that
-//! has not ended after [`MAX_REDUCTION_STEPS`] steps, and `ceexp` then runs the Python
-//! code, which behaves as it always has.
+//! they cannot progress: `ln` when the reduced argument's lower end rounds to 0 (its
+//! square roots stay 0), `atan` when `1 + u^2` reaches down to 0 (the quotient keeps
+//! `u`). There, and after [`MAX_REDUCTION_STEPS`] steps, both functions take the value
+//! at each end of the interval, a point on which the reductions always end, since
+//! both increase: the same enclosure as Python's `_hull_of_ends` (4.2.1, #504).
 
 use crate::KernelError;
 use crate::bigint::Int;
@@ -31,6 +31,29 @@ pub const MAX_REDUCTION_STEPS: u32 = 1024;
 
 const NO_CONVERGENCE: KernelError =
     KernelError::InvalidArgument("range reduction does not converge");
+
+/// `[f(x.lo).lo, f(x.hi).hi]` for an increasing `f`, the ends taken as points: the
+/// enclosure of a wide interval on which a reduction cannot end, as Python's
+/// `_hull_of_ends`. A point never gets here; it is refused rather than looped on.
+fn hull_of_ends(
+    f: fn(&BinInterval, i128) -> Result<BinInterval, KernelError>,
+    x: &BinInterval,
+    bits: i128,
+) -> Result<BinInterval, KernelError> {
+    if x.lo() == x.hi() {
+        return Err(NO_CONVERGENCE);
+    }
+    let xb = x.own_bits();
+    let low = f(
+        &BinInterval::with_bits(x.lo().clone(), x.lo().clone(), xb)?,
+        bits,
+    )?;
+    let high = f(
+        &BinInterval::with_bits(x.hi().clone(), x.hi().clone(), xb)?,
+        bits,
+    )?;
+    BinInterval::with_bits(low.lo().clone(), high.hi().clone(), bits)
+}
 
 fn int(v: u64) -> Int {
     Int::from(v)
@@ -75,8 +98,8 @@ pub(crate) fn ln(x: &BinInterval, bits: i128) -> Result<BinInterval, KernelError
         bi::rescale(&scaled, work_bits)?
     };
     if m.lo().is_zero() {
-        // The square roots below would keep m.lo at 0 for ever.
-        return Err(NO_CONVERGENCE);
+        // The square roots below would keep m.lo at 0 for ever: take the ends.
+        return hull_of_ends(ln, x, bits);
     }
     // Square roots while |u| > 1/2, with u = (m - 1) / (m + 1).
     let one = bi::from_int(&Int::ONE, work_bits)?;
@@ -92,7 +115,7 @@ pub(crate) fn ln(x: &BinInterval, bits: i128) -> Result<BinInterval, KernelError
     let mut sqrt_steps: i128 = 0;
     while u.max_abs() > half {
         if sqrt_steps == i128::from(MAX_REDUCTION_STEPS) {
-            return Err(NO_CONVERGENCE);
+            return hull_of_ends(ln, x, bits);
         }
         m = bi::sqrt(&m, work_bits)?;
         u = reduce(&m)?;
@@ -186,7 +209,11 @@ pub fn atan_interval(x: &BinInterval, bits: i64) -> Result<BinInterval, KernelEr
     if bits < 0 {
         return Err(NEGATIVE_BITS);
     }
-    let bits = i128::from(bits);
+    atan(x, i128::from(bits))
+}
+
+/// `atan_interval` with an `i128` precision.
+fn atan(x: &BinInterval, bits: i128) -> Result<BinInterval, KernelError> {
     let work_bits = bits + 28;
     constants::within_limit(work_bits)?;
     let mut u = bi::rescale(x, work_bits)?;
@@ -196,14 +223,16 @@ pub fn atan_interval(x: &BinInterval, bits: i64) -> Result<BinInterval, KernelEr
     let mut bisections: i128 = 0;
     while u.max_abs() > quarter {
         if bisections == i128::from(MAX_REDUCTION_STEPS) {
-            return Err(NO_CONVERGENCE);
+            return hull_of_ends(atan, x, bits);
         }
         let u2 = bi::mul(&u, &u, work_bits)?;
-        let root = bi::sqrt(&bi::add(&one, &u2, work_bits)?, work_bits)?;
-        if root.lo().is_zero() {
-            // 1 + u^2 reaches 0: the denominator's lower end is 1 and u never shrinks.
-            return Err(NO_CONVERGENCE);
+        let square = bi::add(&one, &u2, work_bits)?;
+        if !square.lo().is_positive() {
+            // u * u of an interval across zero reaches -|u.lo u.hi|: when 1 + u^2 reaches 0
+            // the denominator's lower end is 1 and u never shrinks. Take the ends.
+            return hull_of_ends(atan, x, bits);
         }
+        let root = bi::sqrt(&square, work_bits)?;
         let denom = bi::add(&one, &root, work_bits)?;
         u = bi::div(&u, &denom, work_bits)?;
         bisections += 1;
@@ -548,22 +577,41 @@ mod tests {
         assert_eq!(pow_real_interval(&iv(-1, 1, 0), &one, -5), Err(pow_domain));
         assert_eq!(pow_real_interval(&one, &one, -5), Err(NEGATIVE_BITS));
         assert_eq!(pow_real_interval(&one, &one, -40), Err(NEGATIVE_BITS));
-        // A wide interval straddling 0: 1 + u^2 has a negative lower end, as in Python.
-        assert_eq!(
-            atan_interval(&iv(-2, 2, 0), 16),
-            Err(KernelError::InvalidArgument(
-                "sqrt of interval containing negative values"
-            ))
-        );
+        // A wide interval straddling 0 past -1, where 1 + u^2 has a negative lower end, is
+        // no longer refused: see reductions_that_cannot_progress_take_the_value_at_each_end.
     }
 
     #[test]
-    fn reductions_that_never_end_are_refused() {
-        // [-1, 1]: 1 + u^2 reaches down to 0 and u stays [-1, 1].
-        assert_eq!(atan_interval(&iv(-1, 1, 0), 16), Err(NO_CONVERGENCE));
+    fn reductions_that_cannot_progress_take_the_value_at_each_end() {
+        // [-1, 1]: 1 + u^2 reaches down to 0 and u stays [-1, 1]; atan increases.
+        let (lo, hi) = (
+            atan_interval(&iv(-1, -1, 0), 16).unwrap(),
+            atan_interval(&iv(1, 1, 0), 16).unwrap(),
+        );
+        let hull = BinInterval::with_bits(lo.lo().clone(), hi.hi().clone(), 16).unwrap();
+        assert_eq!(atan_interval(&iv(-1, 1, 0), 16), Ok(hull));
+        // [-2, 2] and [-2, 3]: past -1, 1 + u^2 has a negative lower end, which sqrt refuses.
+        for (lo, hi) in [(-2, 2), (-2, 3)] {
+            let ends = (
+                atan_interval(&iv(lo, lo, 0), 16).unwrap(),
+                atan_interval(&iv(hi, hi, 0), 16).unwrap(),
+            );
+            let hull =
+                BinInterval::with_bits(ends.0.lo().clone(), ends.1.hi().clone(), 16).unwrap();
+            assert_eq!(atan_interval(&iv(lo, hi, 0), 16), Ok(hull));
+        }
         // [1, 2^200] at 32 bits: m.lo rounds to 0 and its square roots stay 0.
         let wide = BinInterval::new(Int::ONE, Int::ONE.checked_shl(200).unwrap(), 0).unwrap();
-        assert_eq!(ln_interval(&wide, 32), Err(NO_CONVERGENCE));
+        let ends = (
+            ln_interval(&iv(1, 1, 0), 32).unwrap(),
+            ln_interval(
+                &BinInterval::new(wide.hi().clone(), wide.hi().clone(), 0).unwrap(),
+                32,
+            )
+            .unwrap(),
+        );
+        let hull = BinInterval::with_bits(ends.0.lo().clone(), ends.1.hi().clone(), 32).unwrap();
+        assert_eq!(ln_interval(&wide, 32), Ok(hull));
         // At 200 bits the same interval keeps its lower end and converges.
         let ok = ln_interval(&wide, 200).unwrap();
         assert!(oracle::contains(&ok, &oracle::ln(1, 0, 264)));
