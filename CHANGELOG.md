@@ -10,6 +10,11 @@
   - A known failure may change only into the oracle's answer; every other outcome must stay as 4.2.0 returned it. `--write` takes the package from an export of the tag and refuses any other.
   - `tests/test_audit_v4_2_1.py` states the correct behaviour of twelve reproductions of the audit (S03, S04, S05, S07, S08, S11, S12 and S16), each an expected failure until its ticket lands. The self-extension of a batch runs under a guard, and `atan` and `ln` of values whose first enclosures are wide run in a child process with a limit of 5 seconds: 4.2.0 does not return on them.
   - The property test `transcendental_enclosures_satisfy_their_identities` (`rust/ceexp_core/tests/properties.rs`) failed at random. It took the sign of a rational for the sign of its enclosure, and at 8 bits `1/257` encloses as `[0, 1/256]`, which the real power rightly refuses. It now checks the identities where the enclosure is positive and the refusal elsewhere, and a fixed test covers `1/257` at 8 and 9 bits. 40 runs of 4,096 cases each pass.
+- **Complete writes in `CeexpBlockWriter.finish_into` (#498):** it ignored what `fp.write` returned, so a destination that takes part of a write, as a pipe, a socket or a raw file may, received a cut container while the call reported its whole length: with seven bytes a call, 975 bytes reported and 16 delivered.
+  - It now writes the rest of every part in the next calls, over views of the body without a copy, and returns the bytes written.
+  - A raw stream (`io.RawIOBase`) that returns `None` would block: `BlockingIOError` with `characters_written`. A return of `0`, or one that is not an `int` from 1 to the bytes offered, raises `OSError` instead of a retry without end.
+  - Any other destination whose `write` returns `None` is taken to have written everything, as before, since objects that return nothing are common: refusing them would break code that works with 4.2.0. The writer stays closed after an error, as it was.
+  - Tests: destinations that take 1 to 7 bytes a call get the bytes of `to_ceexp`, the errors of the four kinds of return, the error of a destination that fails at its second call, and the reproduction of the audit in `tests/test_audit_v4_2_1.py`, now an ordinary test.
 
 ## 4.2.0 (2026-12-25)
 

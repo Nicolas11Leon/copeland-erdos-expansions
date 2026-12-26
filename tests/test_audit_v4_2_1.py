@@ -94,7 +94,6 @@ def _digits(seq: Sequence[int]) -> str:
 class TestAuditV421(unittest.TestCase):
     # --- S07, V421-1.2 (#498) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_finish_into_delivers_every_byte_to_a_destination_that_takes_seven_a_call(self) -> None:
         expected = _writer(4).finish()
         sink = _SevenBytes()

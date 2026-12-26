@@ -10,8 +10,10 @@ from __future__ import annotations
 
 # Portable SHA-256 verifiable certificate container (non-personal workshop alias: "Sello .ceexp").
 import concurrent.futures
+import errno
 import functools
 import hashlib
+import io
 import itertools
 import json
 import math
@@ -1733,11 +1735,30 @@ class CeexpBlockWriter:
 
     def finish_into(self, fp: BinaryIO) -> int:
         """Encode the last block, write the container to ``fp`` and return its length in bytes;
-        the writer is then closed. The body is written as it is held, without a copy."""
+        the writer is then closed. The body is written as it is held, without a copy.
+
+        Every byte is written: when ``fp.write`` takes fewer bytes than offered, as a pipe, a
+        socket or a raw file may, the rest goes in the next calls. A raw stream
+        (``io.RawIOBase``) that returns ``None`` would block: :class:`BlockingIOError` is raised
+        with the bytes already written in ``characters_written``. A return of ``0``, or one that
+        is not an ``int`` from 1 to the bytes offered, raises :class:`OSError` without a retry.
+        Any other destination whose ``write`` returns ``None`` is taken to have written all it was
+        given, as objects that return nothing do. After an error ``fp`` may hold part of the
+        container, and the writer is closed all the same."""
+        raw = isinstance(fp, io.RawIOBase)
         length = 0
         for part in self._finish():
-            fp.write(part)
-            length += len(part)
+            view = memoryview(part)
+            while view:
+                taken = fp.write(view)
+                if taken is None:
+                    if raw:
+                        raise BlockingIOError(errno.EAGAIN, "the destination would block", length)
+                    taken = len(view)
+                elif type(taken) is not int or not 0 < taken <= len(view):
+                    raise OSError(f"write() returned {taken!r} for {len(view)} bytes offered")
+                length += taken
+                view = view[taken:]
         return length
 
     def _check_open(self) -> None:
