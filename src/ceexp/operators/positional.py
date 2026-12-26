@@ -102,32 +102,72 @@ def pad_func(
     return "".join(parts)
 
 
+# With max_digits the joins pay for their setup from about ten terms on, and only for short
+# terms: the str() of a long term costs the same in the loop, and a block may format a term or
+# two past the cut (#508).
+_JOIN_MIN_TERMS = 10
+_JOIN_MAX_BITS = 128
+_int_max_str_digits: Callable[[], int] | None = getattr(sys, "get_int_max_str_digits", None)
+
+
 def _decimal_range(
     seq: Iterable[int], zeros: int, max_terms: int | None, max_digits: int | None, base: int
 ) -> str | None:
     """The digits that ``pad_func`` gives for a ``range`` of non-negative integers in base 10
-    with ``zeros`` zeros between terms, in one join of ``map(str, ...)`` (#508); None when the
+    with ``zeros`` zeros between terms, from joins of ``map(str, ...)`` (#508); None when the
     general path must answer.
 
-    The range is cut first to ``max_terms`` terms and to ``max_digits`` terms, since every term
-    has at least one digit, so no term is formatted that the loop would not reach. The largest
-    term must also stay below the interpreter's limit of ``str(int)``: otherwise a term that the
-    loop would not reach could raise.
+    The range is cut first to ``max_terms`` terms. Without ``max_digits`` one join of two terms
+    or more gives the text, with the zeros that the loop builds as well. With ``max_digits`` the
+    zeros between two terms are cut to ``max_digits``, since no more of them can show, and the
+    terms are joined in blocks until the text reaches the cut. The first block holds the terms
+    that fill the cut at the width of the largest term; each next one fills the rest at the mean
+    width of the last block, and at most doubles. So the terms formatted stay close to those
+    that the loop formats, and a count of zeros such as ``2**32`` or ``2**64`` costs no more than
+    the cut. The loop answers a cut that holds fewer than ``_JOIN_MIN_TERMS`` terms or terms of
+    more than ``_JOIN_MAX_BITS`` bits, and a largest term past the interpreter's limit of
+    ``str(int)``, since a term that the loop would not reach could raise.
     """
-    if type(seq) is not range or base != 10 or not seq:
+    if type(seq) is not range or base != 10:
         return None
     if (max_terms is not None and max_terms < 0) or (max_digits is not None and max_digits < 0):
         return None  # pad_func raises
-    first, last = seq[0], seq[-1]
-    if min(first, last) < 0:
-        return None
-    limit = getattr(sys, "get_int_max_str_digits", lambda: 0)()
-    if limit and max(first, last).bit_length() > 3 * (limit - 1):
-        return None
     terms = seq if max_terms is None else seq[:max_terms]
+    # Every term has a digit, so max_digits bounds the terms that show as well.
+    if not terms[1:] or (max_digits is not None and max_digits < _JOIN_MIN_TERMS):
+        return None
+    first, last = terms[0], terms[-1]
+    bits = (first if first > last else last).bit_length()
+    if max_digits is not None:
+        gap = zeros if zeros < max_digits else max_digits
+        # A term of b bits has about 3b/10 digits or more.
+        size = max_digits // (bits * 3 // 10 + 1 + gap) + 2
+        if size < _JOIN_MIN_TERMS or bits > _JOIN_MAX_BITS:
+            return None
+    if first < 0 or last < 0:
+        return None
+    limit = _int_max_str_digits() if _int_max_str_digits is not None else 0
+    if limit and bits > 3 * (limit - 1):
+        return None
     if max_digits is None:
         return ("0" * zeros).join(map(str, terms))
-    return ("0" * zeros).join(map(str, terms[:max_digits]))[:max_digits]
+    separator = "0" * gap
+    parts: list[str] = []
+    total = start = 0
+    while total < max_digits:
+        block = terms[start : start + size]
+        if not block:
+            break
+        if parts:
+            parts.append(separator)
+            total += gap
+        text = separator.join(map(str, block))
+        parts.append(text)
+        total += len(text)
+        start += size
+        # The next block fills the rest at the mean width of this one, and at most doubles.
+        size = min(2 * size, (max_digits - total) * size // (len(text) + gap) + 2)
+    return "".join(parts)[:max_digits]
 
 
 def concat_digits(
