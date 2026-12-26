@@ -129,14 +129,12 @@ class TestAuditV421(unittest.TestCase):
     def _matrix(self, cache: str, family: str, operator: str) -> ExperimentMatrix:
         return ExperimentMatrix({family: [2, 3, 5, 7, 11, 13]}, {operator: _digits}, cache_dir=cache)
 
-    @unittest.expectedFailure
     def test_the_cache_keeps_apart_names_that_only_differ_by_where_a_nul_falls(self) -> None:
         with tempfile.TemporaryDirectory() as cache:
             self._matrix(cache, "A\0B", "C").run()
             cell = self._matrix(cache, "A", "B\0C").run().cells[0]
             self.assertEqual((cell.family, cell.operator), ("A", "B\0C"))
 
-    @unittest.expectedFailure
     def test_a_tampered_cache_entry_is_computed_again(self) -> None:
         with tempfile.TemporaryDirectory() as cache:
             fresh = self._matrix(cache, "primes", "concat").run().cells[0]
@@ -146,7 +144,6 @@ class TestAuditV421(unittest.TestCase):
             entry.write_text(json.dumps(data), encoding="utf-8")
             self.assertEqual(self._matrix(cache, "primes", "concat").run().cells[0], fresh)
 
-    @unittest.expectedFailure
     def test_a_truncated_cache_entry_is_computed_again(self) -> None:
         with tempfile.TemporaryDirectory() as cache:
             fresh = self._matrix(cache, "primes", "concat").run().cells[0]
