@@ -102,6 +102,34 @@ def pad_func(
     return "".join(parts)
 
 
+def _decimal_range(
+    seq: Iterable[int], zeros: int, max_terms: int | None, max_digits: int | None, base: int
+) -> str | None:
+    """The digits that ``pad_func`` gives for a ``range`` of non-negative integers in base 10
+    with ``zeros`` zeros between terms, in one join of ``map(str, ...)`` (#508); None when the
+    general path must answer.
+
+    The range is cut first to ``max_terms`` terms and to ``max_digits`` terms, since every term
+    has at least one digit, so no term is formatted that the loop would not reach. The largest
+    term must also stay below the interpreter's limit of ``str(int)``: otherwise a term that the
+    loop would not reach could raise.
+    """
+    if type(seq) is not range or base != 10 or not seq:
+        return None
+    if (max_terms is not None and max_terms < 0) or (max_digits is not None and max_digits < 0):
+        return None  # pad_func raises
+    first, last = seq[0], seq[-1]
+    if min(first, last) < 0:
+        return None
+    limit = getattr(sys, "get_int_max_str_digits", lambda: 0)()
+    if limit and max(first, last).bit_length() > 3 * (limit - 1):
+        return None
+    terms = seq if max_terms is None else seq[:max_terms]
+    if max_digits is None:
+        return ("0" * zeros).join(map(str, terms))
+    return ("0" * zeros).join(map(str, terms[:max_digits]))[:max_digits]
+
+
 def concat_digits(
     seq: Iterable[int],
     *,
@@ -114,6 +142,9 @@ def concat_digits(
         digits = native_digits("pad_const_digits", seq, 0, max_terms, max_digits, base)
         if digits is not None:
             return digits
+    text = _decimal_range(seq, 0, max_terms, max_digits, base)
+    if text is not None:
+        return text
     return pad_func(
         seq,
         lambda _j: 0,
@@ -146,6 +177,9 @@ def pad_const(
         digits = native_digits("pad_const_digits", seq, zeros, max_terms, max_digits, base)
         if digits is not None:
             return digits
+    text = _decimal_range(seq, zeros, max_terms, max_digits, base)
+    if text is not None:
+        return text
     return pad_func(
         seq,
         lambda _j: zeros,
