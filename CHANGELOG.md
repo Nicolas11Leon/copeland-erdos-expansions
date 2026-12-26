@@ -40,6 +40,14 @@
   - Every enclosure on which the reductions end gives the bits of 4.2.0: the new branches run only where the old loops could not end. A `ceexp-core` 4.2.0 still refuses these calls and leaves them to the Python code, which now gives the same enclosure, so mixing it with `ceexp` 4.2.1 changes no result and the native contract stays 14. Sine and cosine of interior ends keep their own strategy for 4.3.0.
   - Tests: `tests/test_wide_enclosures.py` checks the two cases at several precisions against an independent series for `ln 2` and the digits of `pi`, enclosures across zero past `-1`, and the audit's 200 cases of `log(2**-j)` on fresh objects (4.2.0 ended on 113). The audit's reproduction is an ordinary test, with its child process kept. The native tests that expected the kernels to refuse these calls (`test_native_transcendentals.py`, `test_native_dispatch.py`, the unit test of `transcendentals.rs`) now check that kernel and Python give the same enclosure, and `docs/native/contract.md` describes it.
 
+### Speed without changing results (E3)
+- **Interval quotients and enclosures of rationals with fewer divisions (#506):** `iv_div` took the least floor and the greatest ceiling of the four corner quotients, eight integer divisions, and `iv_from_rational` divided twice, for the floor and for the ceiling (audit S02).
+  - The quotient is monotone in each operand, so `iv_div` now moves a negative divisor's sign to the dividend and divides only the two corners that can be extreme, as the kernels of `ceexp-core` already did since contract 4: two divisions instead of eight.
+  - `iv_from_rational` takes one `divmod`; the ceiling is the floor plus one unless the remainder is zero.
+  - The endpoints are those of 4.2.0: floor and ceiling keep the order of the corners.
+  - Measured in pure Python against the tree before the change, in 11 alternated rounds of fresh processes with the same results: a quotient of 4,096-bit intervals 3.89 times faster (213 µs to 55 µs), and `pi_interval` at 100,000 digits, whose last step is such a quotient, 1.50 times faster (587 ms to 391 ms).
+  - Tests: `tests/test_interval_division.py` checks 12,000 quotients and 12,000 enclosures of rationals against the four-corner oracle in exact `Fraction` arithmetic, at scales from 0 to 2,048 bits, with dividends and divisors of both signs, zero, touching zero and across it; the frozen `interval_quotients` grid did not move.
+
 ## 4.2.0 (2026-12-25)
 
 ### Shielded contracts (E1: #417)
