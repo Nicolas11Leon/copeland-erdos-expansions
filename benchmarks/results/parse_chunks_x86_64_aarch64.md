@@ -1,8 +1,10 @@
-# The vector of `parse_chunks` in registers (4.3.0)
+# The vector of `parse_chunks` in registers (4.2.1)
 
 `radix::parse_chunks` is the base case of `Int::from_decimal_digits`: it parses numbers of up to 9,728 digits whole, and the leaves of the work by halves above (at most 3,648 digits each). Its Horner loop multiplies the limbs read so far by `10^19` with the kernel `mul_1_in`, an indirect call through the table of the kernels in use, and adds the value of the next chunk of 19 digits.
 
 Since 4.1.0, where #408 moved the engine into the crate `ceexp-bigint`, the compiler kept the vector of limbs on the stack and reloaded its pointer and its length right after each call of `mul_1_in`, where 4.0.0 had kept the pointer in a register that the call preserves. The source of the function was the same in both. The release run of 4.2.0 measured the cost on x86_64: `from_dec` at 1,000 digits about 1.6 % (14 ns) slower than in 4.0.0, under every alignment of functions, loops and blocks (#451).
+
+Written for 4.3.0 and measured on 2026-12-24 against `qa` at 13165f4, it moved to 4.2.1 as V421-3.6 (#511), where it is the first change of `ceexp-bigint` since 0.1.0, which becomes 0.1.1. The section «Again against the qa of 4.2.1» measures it on 2026-12-26 against the `qa` of 4.2.1 and the tag `v4.2.0`.
 
 ## The change
 
@@ -114,6 +116,99 @@ A/A of the best: 0.998 to 1.000; rounds per build: 11
 
 The machine code of the loop on this runner shows the same register allocation as on x86_64. On the common path of one chunk qa takes 28 instructions: right after `blr x8`, the call of `mul_1_in`, `ldp x24, x23, [sp, #32]` reloads the pointer and the length, and the length is stored back at each push. 4.0.0 also takes 28, with the pointer kept in `x21`. Both read the dispatch state with an acquiring load (`ldar`), the level and the table in every chunk. The branch takes 19 instructions with no access to the stack: `blr x19`, the pointer in `x20`, the length in `x22` and the capacity in `x23`.
 
+## Again against the qa of 4.2.1 (x86_64, 2026-12-26)
+
+The plan of 4.2.1 moved this change to the 4.2 line as V421-3.6 (#511). Since the run above, `qa` has taken in 4.2.0 and the first tickets of 4.2.1; the crate `ceexp-bigint` is the same in both trees, but `ceexp_core` is not (`transcendentals.rs`, #504), so the telemetry binary is laid out anew. This run measures the change again on the same machine, against `qa` at 42fa163 and the tag `v4.2.0`.
+
+Six builds with rustc 1.100.0 in the release profile, each from `git archive` at a path of the same length and in a cargo profile of its own: `qa` (42fa163), the branch (0ab897b, which adds only the version 0.1.1 to the code measured above), `4.2.0` (the tag), `qa` and the branch with the executable segment on a page boundary (pinned), and the `4.0.0` build of the release run of 4.2.0. `benchmarks/ab_telemetry.py`: 11 rounds, `qa` as the baseline, run twice per round (the A/A column), seed 20261226, `-- --only int`; best (median) of the 11 rounds.
+
+The desktop of the machine was in use during the run, so the noise is wider than on 2026-12-24 where the transforms run on the thread pool (10^5 and 10^6 digits): A/A of the best from 0.911 to 1.261, of the medians from 0.891 to 1.028.
+
+| point | size | qa, best (median) | branch / qa | branch / 4.2.0 | 4.2.0 / qa | pinned: branch / qa | branch / 4.0.0 | qa / 4.0.0 | A/A | fingerprints |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `conv` | 1,000 | 72 ns (74 ns) | 0.931 (0.946) | 0.985 (1.000) | 0.944 (0.946) | 1.015 (0.986) | 0.931 (0.933) | 1.000 (0.987) | 1.000 (1.014) | same |
+| `mul` | 1,000 | 1.30 µs (1.34 µs) | 0.989 (0.994) | 1.002 (1.019) | 0.987 (0.975) | 1.008 (0.969) | 1.000 (0.987) | 1.011 (0.993) | 0.991 (1.001) | same |
+| `sqr` | 1,000 | 851 ns (890 ns) | 0.987 (0.974) | 1.002 (1.000) | 0.985 (0.974) | 0.996 (0.976) | 0.999 (0.964) | 1.012 (0.990) | 0.988 (0.982) | same |
+| `divrem` | 1,000 | 2.33 µs (2.38 µs) | 0.988 (0.992) | 0.989 (0.990) | 0.999 (1.003) | 1.003 (0.987) | 0.998 (0.982) | 1.010 (0.990) | 0.991 (1.004) | same |
+| `gcd` | 1,000 | 20.77 µs (21.45 µs) | 1.006 (0.997) | 1.004 (0.991) | 1.002 (1.006) | 0.995 (0.993) | 1.013 (1.019) | 1.008 (1.022) | 0.998 (0.996) | same |
+| `isqrt` | 1,000 | 2.03 µs (2.13 µs) | 1.016 (0.994) | 1.018 (0.994) | 0.998 (1.000) | 1.000 (0.984) | 1.018 (1.019) | 1.002 (1.025) | 1.004 (0.987) | same |
+| `from_dec` | 1,000 | 924 ns (963 ns) | 0.961 (0.938) | 0.960 (0.940) | 1.001 (0.998) | 0.957 (0.949) | 0.977 (0.967) | 1.017 (1.031) | 1.006 (1.000) | same |
+| `to_dec` | 1,000 | 5.29 µs (5.56 µs) | 0.996 (0.968) | 0.998 (0.989) | 0.998 (0.980) | 1.007 (0.991) | 1.001 (0.984) | 1.005 (1.016) | 1.009 (0.996) | same |
+| `conv` | 10,000 | 495 ns (521 ns) | 0.935 (0.916) | 1.002 (0.988) | 0.933 (0.927) | 1.002 (0.994) | 0.941 (0.941) | 1.006 (1.028) | 1.010 (0.985) | same |
+| `mul` | 10,000 | 45.68 µs (47.09 µs) | 0.993 (0.998) | 0.993 (1.005) | 0.999 (0.993) | 0.996 (0.999) | 1.001 (1.000) | 1.008 (1.002) | 0.999 (1.007) | same |
+| `sqr` | 10,000 | 30.30 µs (30.89 µs) | 0.980 (0.995) | 0.998 (0.998) | 0.982 (0.997) | 0.995 (1.013) | 1.005 (1.014) | 1.026 (1.019) | 0.981 (0.984) | same |
+| `divrem` | 10,000 | 93.19 µs (95.84 µs) | 1.009 (0.997) | 1.000 (0.982) | 1.009 (1.015) | 1.001 (0.985) | 1.004 (0.982) | 0.996 (0.984) | 1.002 (1.002) | same |
+| `gcd` | 10,000 | 735.91 µs (764.59 µs) | 1.007 (1.001) | 1.004 (1.004) | 1.003 (0.997) | 1.005 (1.007) | 1.004 (1.021) | 0.997 (1.020) | 1.001 (0.983) | same |
+| `isqrt` | 10,000 | 65.74 µs (67.12 µs) | 0.987 (0.995) | 1.008 (0.990) | 0.979 (1.005) | 1.000 (0.993) | 1.002 (1.014) | 1.015 (1.019) | 0.982 (0.997) | same |
+| `from_dec` | 10,000 | 65.51 µs (67.62 µs) | 0.985 (0.982) | 0.994 (0.975) | 0.990 (1.007) | 0.990 (0.984) | 0.997 (0.971) | 1.012 (0.989) | 0.990 (1.007) | same |
+| `to_dec` | 10,000 | 135.64 µs (138.63 µs) | 0.999 (1.011) | 1.001 (0.999) | 0.998 (1.012) | 1.000 (1.012) | 1.003 (0.998) | 1.003 (0.987) | 0.996 (1.002) | same |
+| `conv` | 100,000 | 5.26 µs (5.52 µs) | 0.998 (0.995) | 1.002 (0.991) | 0.996 (1.004) | 1.027 (0.996) | 0.998 (0.991) | 1.000 (0.996) | 1.026 (1.006) | same |
+| `mul` | 100,000 | 622.85 µs (822.72 µs) | 0.924 (0.911) | 0.911 (0.963) | 1.015 (0.946) | 0.955 (0.897) | 1.028 (0.948) | 1.113 (1.041) | 0.911 (0.891) | same |
+| `sqr` | 100,000 | 496.17 µs (595.37 µs) | 0.972 (0.983) | 0.956 (1.036) | 1.017 (0.950) | 0.996 (0.966) | 1.063 (1.019) | 1.093 (1.036) | 0.932 (0.974) | same |
+| `divrem` | 100,000 | 3.31 ms (3.59 ms) | 0.979 (0.965) | 0.985 (0.979) | 0.994 (0.985) | 1.020 (1.008) | 1.007 (0.987) | 1.028 (1.022) | 0.979 (1.005) | same |
+| `gcd` | 100,000 | 20.70 ms (21.74 ms) | 1.008 (0.982) | 1.010 (0.995) | 0.998 (0.987) | 0.989 (0.992) | 0.996 (0.988) | 0.988 (1.006) | 1.006 (0.982) | same |
+| `isqrt` | 100,000 | 2.41 ms (2.59 ms) | 1.001 (0.978) | 0.996 (0.976) | 1.005 (1.003) | 0.983 (1.005) | 0.996 (1.007) | 0.995 (1.029) | 1.003 (0.994) | same |
+| `from_dec` | 100,000 | 2.30 ms (2.39 ms) | 0.996 (0.984) | 1.001 (0.991) | 0.995 (0.993) | 0.990 (0.979) | 0.991 (0.990) | 0.994 (1.007) | 1.014 (1.003) | same |
+| `to_dec` | 100,000 | 4.14 ms (4.28 ms) | 1.000 (1.003) | 1.001 (1.000) | 0.999 (1.003) | 0.994 (0.992) | 1.007 (1.002) | 1.007 (0.999) | 1.000 (1.012) | same |
+| `conv` | 1,000,000 | 59.34 µs (61.89 µs) | 0.988 (0.987) | 1.007 (1.006) | 0.981 (0.981) | 0.984 (0.991) | 1.006 (1.000) | 1.019 (1.013) | 1.009 (1.004) | same |
+| `mul` | 1,000,000 | 5.35 ms (8.40 ms) | 1.187 (0.909) | 1.000 (0.999) | 1.187 (0.910) | 0.894 (0.952) | 1.041 (0.967) | 0.877 (1.064) | 1.261 (0.963) | same |
+| `sqr` | 1,000,000 | 4.72 ms (5.85 ms) | 0.976 (0.974) | 1.127 (0.943) | 0.866 (1.032) | 0.963 (1.067) | 1.097 (0.967) | 1.125 (0.993) | 1.034 (0.969) | same |
+| `divrem` | 1,000,000 | 52.84 ms (59.24 ms) | 1.025 (1.004) | 1.022 (1.018) | 1.003 (0.986) | 0.995 (0.969) | 1.045 (1.015) | 1.019 (1.011) | 0.990 (1.008) | same |
+| `gcd` | 1,000,000 | 448.15 ms (517.34 ms) | 1.012 (1.004) | 1.012 (0.992) | 1.000 (1.013) | 0.988 (0.960) | 1.019 (0.975) | 1.007 (0.971) | 1.016 (1.013) | same |
+| `isqrt` | 1,000,000 | 46.27 ms (49.53 ms) | 1.010 (1.022) | 1.007 (0.992) | 1.004 (1.030) | 0.997 (1.018) | 0.999 (1.011) | 0.989 (0.990) | 1.000 (1.028) | same |
+| `from_dec` | 1,000,000 | 29.87 ms (33.61 ms) | 1.012 (1.008) | 0.972 (1.020) | 1.042 (0.988) | 0.991 (0.931) | 1.008 (1.008) | 0.996 (1.001) | 1.022 (0.989) | same |
+| `to_dec` | 1,000,000 | 104.35 ms (108.81 ms) | 0.994 (0.994) | 1.008 (0.975) | 0.987 (1.019) | 0.994 (0.987) | 1.019 (0.990) | 1.025 (0.995) | 0.981 (1.015) | same |
+
+A/A of the best: 0.911 to 1.261; of the medians: 0.891 to 1.028; rounds per build: 11
+
+Every fingerprint is the same in the six builds, and the branch gives the same 32 fingerprints with `CEEXP_ASM_MODE=scalar`, the safe mirror of the kernels.
+
+- **`from_dec` at 1,000 digits takes 0.961 (0.938) of the time of `qa`, 0.957 (0.949) pinned, and 0.960 (0.940) of 4.2.0**: about 888 ns against 924 and 925. `qa` reads 1.017 (1.031) of 4.0.0, the loss of 4.1.0 that 4.2.0 kept, and the branch 0.977 (0.967). A repetition with `qa`, the branch and the pinned pair (seed 20261227; A/A of the best from 0.934 to 1.047) gives 0.957 (0.939), and 0.956 (0.973) pinned. At 10^4 and 10^5 digits the branch takes 0.985 (0.982) and 0.996 (0.984) of `qa`, and 0.995 (0.983) and 0.984 (0.996) in the repetition.
+- **`conv` is placement again, this time the other way.** Its code is the same in every build. In this `qa` the change of `ceexp_core` moved it to the placement of 4.0.0: 72 ns and 495 ns at 10^3 and 10^4 digits, as 4.0.0 takes (72 and 492), against 67 and 463 in the branch and 68 and 462 in 4.2.0. With the executable segment on a page boundary `qa` takes 67 and 463 too, and the branch reads 1.015 (0.986), 1.002 (0.994) and 1.027 (0.996) of it up to 10^5 digits, where the A/A is 1.026; in the repetition, 1.000 (0.986), 0.994 (0.988) and 1.001 (0.972). The `qa` of 4.2.1 therefore reads 1.06 to 1.07 of 4.2.0 in `conv` at 10^3 and 10^4 digits in this binary, by placement alone, and this branch happens to lay it out as 4.2.0 did. The telemetry binary is not laid out as the extension module is; the placement of `conv` is the open point of #451 that V421-5.1 (#515) and the run of V421-6.1 (#517) take up.
+- **The products, divisions, square roots and gcds at 10^5 and 10^6 digits** run their transforms on the pool of 8 threads, and their code is unchanged. Their ratios swing both ways between the runs, as far as their A/A. Three cells read above 1.01 of `qa` at the best in both runs, `mul`, `divrem` and `isqrt` at 10^6 digits (1.187 and 1.023, 1.025 and 1.015, 1.010 and 1.014), with medians on both sides of 1 (0.909 and 1.017, 1.004 and 0.994, 1.022 and 0.982) and pinned ratios of 0.894 and 0.944, 0.995 and 1.023, 0.997 and 0.958. On one thread, which takes the pool out, none of the 32 points reads above 1.01 of `qa`: those three read 0.980, 1.005 and 1.001.
+- **Cells above 1.01 that did not repeat:** in the first run `isqrt` at 10^3 digits, 1.016 (0.994) of `qa` and 1.018 (0.994) of 4.2.0, then 1.002 (0.993) in the repetition and 0.995 (0.996) on one thread, and `gcd` and `from_dec` at 10^6 digits; in the repetition `gcd` at 10^4 digits and `sqr` at 10^5 and 10^6, and `to_dec` at 10^6 digits. Against 4.2.0 the first run also has `sqr`, `divrem` and `gcd` at 10^6 digits above 1.01 at the best (1.127, 1.022 and 1.012; 0.943, 1.018 and 0.992 in the medians), on the pool, where `qa` and 4.2.0 differ by up to 1.187 themselves.
+
+The machine code of the loop is the one described above in both trees. In `qa` at 42fa163 the call of `mul_1_in`, `call *0x78(%rcx,%rax,1)`, reads the state of the dispatch, the level and the address of the table in every chunk and is followed by the reloads of the pointer and the length (`mov 0x8(%rsp),%rbp`, `mov 0x10(%rsp),%r12`); the push compares the capacity in memory and can call the growth through the GOT. In the branch the loop calls `*%r14`, keeps the pointer and the length in `r13` and `rbp`, and compares the capacity before the push (`cmp 0x10(%rsp),%rbp`); the growth is gone from the function (260 instructions against 267).
+
+### On one thread
+
+`RAYON_NUM_THREADS=1`, `qa` and the branch, 11 rounds, seed 20261228, `-- --only int`; best (median) of the 11 rounds. A/A of the best from 0.980 to 1.016, of the medians from 0.957 to 1.036; every fingerprint the same.
+
+| point | size | qa, best (median) | branch / qa | A/A | fingerprints |
+| :--- | ---: | ---: | ---: | ---: | :---: |
+| `conv` | 1,000 | 71 ns (71 ns) | 0.944 (0.958) | 1.000 (1.014) | same |
+| `mul` | 1,000 | 1.28 µs (1.29 µs) | 0.996 (0.995) | 0.995 (0.997) | same |
+| `sqr` | 1,000 | 838 ns (845 ns) | 0.994 (0.995) | 1.001 (0.996) | same |
+| `divrem` | 1,000 | 2.29 µs (2.33 µs) | 0.999 (0.995) | 1.002 (0.993) | same |
+| `gcd` | 1,000 | 20.56 µs (20.79 µs) | 1.001 (0.996) | 1.003 (1.000) | same |
+| `isqrt` | 1,000 | 2.02 µs (2.03 µs) | 0.995 (0.996) | 0.999 (1.001) | same |
+| `from_dec` | 1,000 | 920 ns (925 ns) | 0.960 (0.956) | 1.000 (1.006) | same |
+| `to_dec` | 1,000 | 5.24 µs (5.27 µs) | 1.001 (0.998) | 1.002 (1.001) | same |
+| `conv` | 10,000 | 491 ns (493 ns) | 0.939 (0.939) | 0.998 (1.000) | same |
+| `mul` | 10,000 | 45.29 µs (45.51 µs) | 0.994 (0.993) | 0.999 (0.999) | same |
+| `sqr` | 10,000 | 29.50 µs (29.61 µs) | 0.993 (0.992) | 1.001 (1.001) | same |
+| `divrem` | 10,000 | 92.84 µs (93.43 µs) | 0.999 (1.001) | 0.999 (0.998) | same |
+| `gcd` | 10,000 | 733.85 µs (735.44 µs) | 0.999 (1.000) | 0.999 (1.000) | same |
+| `isqrt` | 10,000 | 63.82 µs (64.50 µs) | 1.001 (0.999) | 1.003 (1.000) | same |
+| `from_dec` | 10,000 | 64.59 µs (64.76 µs) | 0.992 (0.993) | 0.997 (1.000) | same |
+| `to_dec` | 10,000 | 134.33 µs (134.88 µs) | 0.998 (0.999) | 1.001 (0.999) | same |
+| `conv` | 100,000 | 5.25 µs (5.36 µs) | 0.974 (0.977) | 0.995 (1.013) | same |
+| `mul` | 100,000 | 1.36 ms (1.36 ms) | 0.991 (0.994) | 1.002 (0.998) | same |
+| `sqr` | 100,000 | 940.52 µs (945.36 µs) | 0.991 (0.994) | 1.001 (1.002) | same |
+| `divrem` | 100,000 | 3.31 ms (3.33 ms) | 0.995 (0.996) | 0.995 (1.001) | same |
+| `gcd` | 100,000 | 20.53 ms (20.59 ms) | 0.995 (0.999) | 0.999 (0.999) | same |
+| `isqrt` | 100,000 | 2.32 ms (2.32 ms) | 0.998 (0.998) | 1.001 (1.001) | same |
+| `from_dec` | 100,000 | 2.28 ms (2.29 ms) | 0.993 (0.999) | 1.004 (1.001) | same |
+| `to_dec` | 100,000 | 4.10 ms (4.12 ms) | 0.994 (0.997) | 1.000 (1.000) | same |
+| `conv` | 1,000,000 | 57.94 µs (59.35 µs) | 0.991 (0.985) | 1.005 (0.998) | same |
+| `mul` | 1,000,000 | 13.39 ms (13.74 ms) | 0.980 (1.009) | 0.980 (0.987) | same |
+| `sqr` | 1,000,000 | 9.67 ms (9.88 ms) | 0.980 (0.998) | 0.990 (1.005) | same |
+| `divrem` | 1,000,000 | 73.20 ms (78.02 ms) | 1.005 (0.985) | 0.999 (0.957) | same |
+| `gcd` | 1,000,000 | 546.18 ms (571.75 ms) | 1.003 (0.985) | 1.000 (0.979) | same |
+| `isqrt` | 1,000,000 | 58.96 ms (60.31 ms) | 1.001 (1.014) | 0.999 (1.036) | same |
+| `from_dec` | 1,000,000 | 40.82 ms (42.83 ms) | 0.988 (1.011) | 1.005 (1.014) | same |
+| `to_dec` | 1,000,000 | 114.93 ms (118.17 ms) | 0.995 (1.001) | 1.016 (1.002) | same |
+
 ## Tried and left out
 
 A first A5.2 run up to 10^4 digits (11 rounds, 4.0.0 as the baseline, A/A 0.995 to 1.007, every fingerprint equal) compared four shapes of the loop, each built from qa:
@@ -140,5 +235,6 @@ Each tree from `git archive` at a path of the same length, each built in a cargo
 cargo build --locked --config 'profile.pcqa.inherits="release"' --profile pcqa -p ceexp_core --example telemetry
 RUSTFLAGS='-C link-arg=-Wl,-z,separate-code' cargo build --locked --config 'profile.pcqs.inherits="release"' --profile pcqs -p ceexp_core --example telemetry
 python3 benchmarks/ab_telemetry.py --build 4.0.0=BIN_400 --build qa=BIN_QA --build branch=BIN_BRANCH --rounds 11 --seed 20261224 --out OUT -- --only int
+RAYON_NUM_THREADS=1 python3 benchmarks/ab_telemetry.py --build qa=BIN_QA --build branch=BIN_BRANCH --rounds 11 --seed 20261228 --out OUT -- --only int
 objdump -d -C --no-show-raw-insn BIN_QA | awk '/radix::parse_chunks>:$/{p=1} p&&/^$/{exit} p'
 ```
