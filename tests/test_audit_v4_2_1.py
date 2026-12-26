@@ -103,19 +103,16 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S08 and S12, V421-1.3 (#499) --------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_a_batch_extended_by_itself_doubles(self) -> None:
         b = _Guarded(1, [1, 2])
         b.extend(b)
         self.assertEqual(list(b), [1, 2, 1, 2])
 
-    @unittest.expectedFailure
     def test_a_batch_extended_by_an_iterator_over_itself_doubles(self) -> None:
         b = _Guarded(1, [1, 2])
         b.extend(iter(b))
         self.assertEqual(list(b), [1, 2, 1, 2])
 
-    @unittest.expectedFailure
     def test_concatenation_reads_no_term_it_does_not_use(self) -> None:
         it = iter([1, 2, 3, 4])
         self.assertEqual(concat_digits(it, max_terms=0), "")

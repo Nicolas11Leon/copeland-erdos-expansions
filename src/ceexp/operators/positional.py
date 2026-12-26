@@ -7,7 +7,9 @@ direct certification via ``ceexp.certify_decimal_maps`` or ``ceexp.compute``.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Iterable
+from itertools import islice
 
 from ceexp import _backend
 from ceexp.operators._batches import is_base, is_u64, native_digits, optional_u64, readable
@@ -75,9 +77,12 @@ def pad_func(
 
     parts: list[str] = []
     total_len = 0
-    for idx, val in enumerate(seq, start=1):
-        if max_terms is not None and idx > max_terms:
-            break
+    if max_digits == 0:
+        return ""
+    # The terms are read through islice, so that an iterator loses no term past max_terms (#499);
+    # islice takes at most sys.maxsize, and no sequence holds more.
+    terms = seq if max_terms is None else islice(seq, min(max_terms, sys.maxsize))
+    for idx, val in enumerate(terms, start=1):
         if idx >= 2:
             zeros = gap_fn(idx)
             if zeros < 0:
