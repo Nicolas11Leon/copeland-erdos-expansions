@@ -21,6 +21,13 @@
   such. Written by `tests/test_frozen_v4_1_0.py --write` from an export of the tag
   (`git archive v4.1.0 src`), which refuses any package other than the one of the tag, and
   checked by the same file against oracles of its own.
+- `frozen_v4_2_0.json`: what the sources of tag `v4.2.0` return on the grids of the areas that
+  the 4.2.1 tickets change (expansions of exact rationals, real powers, square roots, interval
+  quotients, positional operators, scaled rational batches, the modular thermometer, `.ceexp` v3
+  containers, witness certificates and the public surface), with the count and SHA-256 of each
+  grid and its known failures, which may change only into the answer of the test's oracle.
+  Written by `tests/test_frozen_v4_2_0.py --write` from an export of the tag, which refuses any
+  package other than the one of the tag.
 
 `parity_golden.json` and `api_golden.json` were generated from commit `0eeb3aa`, before the v3 kernel optimisations, and
 must be reproduced bit for bit on both backends. Regenerate one only when an output change is

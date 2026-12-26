@@ -10,8 +10,10 @@ from __future__ import annotations
 
 # Portable SHA-256 verifiable certificate container (non-personal workshop alias: "Sello .ceexp").
 import concurrent.futures
+import errno
 import functools
 import hashlib
+import io
 import itertools
 import json
 import math
@@ -1733,11 +1735,30 @@ class CeexpBlockWriter:
 
     def finish_into(self, fp: BinaryIO) -> int:
         """Encode the last block, write the container to ``fp`` and return its length in bytes;
-        the writer is then closed. The body is written as it is held, without a copy."""
+        the writer is then closed. The body is written as it is held, without a copy.
+
+        Every byte is written: when ``fp.write`` takes fewer bytes than offered, as a pipe, a
+        socket or a raw file may, the rest goes in the next calls. A raw stream
+        (``io.RawIOBase``) that returns ``None`` would block: :class:`BlockingIOError` is raised
+        with the bytes already written in ``characters_written``. A return of ``0``, or one that
+        is not an ``int`` from 1 to the bytes offered, raises :class:`OSError` without a retry.
+        Any other destination whose ``write`` returns ``None`` is taken to have written all it was
+        given, as objects that return nothing do. After an error ``fp`` may hold part of the
+        container, and the writer is closed all the same."""
+        raw = isinstance(fp, io.RawIOBase)
         length = 0
         for part in self._finish():
-            fp.write(part)
-            length += len(part)
+            view = memoryview(part)
+            while view:
+                taken = fp.write(view)
+                if taken is None:
+                    if raw:
+                        raise BlockingIOError(errno.EAGAIN, "the destination would block", length)
+                    taken = len(view)
+                elif type(taken) is not int or not 0 < taken <= len(view):
+                    raise OSError(f"write() returned {taken!r} for {len(view)} bytes offered")
+                length += taken
+                view = view[taken:]
         return length
 
     def _check_open(self) -> None:
@@ -2508,11 +2529,8 @@ def certify_rational_interval(
         raise TypeError(f"hi must be Fraction or int, got {type(hi).__name__}")
     lo_f = Fraction(lo)
     hi_f = Fraction(hi)
+    _check_rational_bounds(lo_f, hi_f)
     lo_int, hi_int, den_int = _common_denominator(lo_f, hi_f)
-    if lo_int < 0:
-        raise ValueError(f"lo must be non-negative, got {lo_f}")
-    if hi_int < lo_int:
-        raise ValueError(f"hi must be >= lo, got lo={lo_f}, hi={hi_f}")
 
     algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
         _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
@@ -2636,6 +2654,15 @@ def _builtin_terms(
     )
 
 
+def _check_rational_bounds(lo: Fraction, hi: Fraction) -> None:
+    """The checks of ``certify_rational_interval`` on the values of its bounds, which
+    ``_rational_interval_terms`` takes as done; ``NLPReal``'s expansions share them (#502)."""
+    if lo < 0:
+        raise ValueError(f"lo must be non-negative, got {lo}")
+    if hi < lo:
+        raise ValueError(f"hi must be >= lo, got lo={lo}, hi={hi}")
+
+
 def _rational_interval_terms(
     expansion: str,
     lo: Fraction,
@@ -2661,6 +2688,58 @@ def _rational_interval_terms(
     return _builtin_terms(
         builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
     )
+
+
+# A point of (0, 1) takes the exact recurrence of its map in _rational_point_terms while the bits
+# of its denominator times the terms asked stay within _POINT_RECURRENCE_MAX_WORK, and with
+# ceexp-core only up to _POINT_RECURRENCE_NATIVE_MAX_TERMS terms: past them the recursive
+# algorithms of the general path, and its native kernels, are faster. Measured on x86_64 for the
+# four maps on stdlib, gmpy2 and rust (#502): inside both bounds the recurrence is 1.3 to 13
+# times faster; past 32 terms the native continued-fraction kernel overtakes it.
+_POINT_RECURRENCE_MAX_WORK = 16384
+_POINT_RECURRENCE_NATIVE_MAX_TERMS = 32
+
+
+def _rational_point_terms(expansion: str, x: Fraction, max_terms: int) -> list[int]:
+    """The terms of ``_rational_interval_terms(expansion, x, x, max_terms=max_terms)`` (#502).
+
+    A point ``x = p/q`` of ``(0, 1)``, when few terms of a small denominator are asked, takes the
+    exact recurrence of the built-in map: Engel and Luroth ``a = ceil(1/x)``, so that Luroth writes ``1/n`` as ``[n]``,
+    Pierce ``a = floor(1/x)``, and the continued fraction ``a_0 = 0`` then ``floor(1/x)``.
+    Every other point, and every other expansion, takes the general path, whose terms these
+    are.
+    """
+    p, q = x.numerator, x.denominator
+    if (
+        not 0 < p < q
+        or q.bit_length() * max_terms > _POINT_RECURRENCE_MAX_WORK
+        or (max_terms > _POINT_RECURRENCE_NATIVE_MAX_TERMS and _backend.native() is not None)
+    ):
+        return _rational_interval_terms(expansion, x, x, max_terms=max_terms)
+    out: list[int] = []
+    if expansion == "continued_fraction":
+        out.append(0)
+        while p and len(out) < max_terms:
+            a, r = divmod(q, p)
+            out.append(a)
+            p, q = r, p
+    elif expansion == "engel":
+        while p and len(out) < max_terms:
+            a = -(-q // p)
+            out.append(a)
+            p = a * p - q
+    elif expansion == "pierce":
+        while p and len(out) < max_terms:
+            a, p = divmod(q, p)
+            out.append(a)
+    elif expansion == "luroth":
+        while p and len(out) < max_terms:
+            a = -(-q // p)
+            out.append(a)
+            p = (a - 1) * (a * p - q)
+    else:
+        return _rational_interval_terms(expansion, x, x, max_terms=max_terms)
+    return out[:max_terms]
 
 
 def _builtin_domain_empty(algo: str, lo_v: int, hi_v: int, den_v: int) -> bool:

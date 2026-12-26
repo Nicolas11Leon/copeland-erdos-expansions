@@ -233,8 +233,9 @@ def iv_from_rational(num: int, den: int, bits: int) -> BinInterval:
     if den < 0:
         num = -num
         den = -den
-    scaled = num << bits
-    return BinInterval(_div_floor(scaled, den), _div_ceil(scaled, den), bits)
+    # One quotient with its remainder: the ceiling is the floor plus one unless it is exact (#506).
+    q, r = divmod(num << bits, den)
+    return BinInterval(q, q + 1 if r else q, bits)
 
 
 def iv_rescale(iv: BinInterval, bits: int) -> BinInterval:
@@ -317,20 +318,19 @@ def iv_div(a: BinInterval, b: BinInterval, bits: int) -> BinInterval:
         a_hi = a.hi
         d_lo = b.lo << (-net_shift)
         d_hi = b.hi << (-net_shift)
-    # Since 0 not in [d_lo, d_hi], endpoints achieve extrema.
-    lows = (
-        _div_floor(a_lo, d_lo),
-        _div_floor(a_lo, d_hi),
-        _div_floor(a_hi, d_lo),
-        _div_floor(a_hi, d_hi),
-    )
-    highs = (
-        _div_ceil(a_lo, d_lo),
-        _div_ceil(a_lo, d_hi),
-        _div_ceil(a_hi, d_lo),
-        _div_ceil(a_hi, d_hi),
-    )
-    return BinInterval(min(lows), max(highs), bits)
+    # Since 0 is not in [d_lo, d_hi], a negative divisor's sign goes to the dividend:
+    # a / d = (-a) / (-d). Then 0 < d_lo <= d_hi, the quotient decreases in d where the dividend
+    # is positive and increases where it is negative, and only two of the four corners can be
+    # the extremes: a_lo / d_lo or a_lo / d_hi below, a_hi / d_lo or a_hi / d_hi above. Floor and
+    # ceiling keep the order, so these two quotients give the endpoints that the least floor and
+    # the greatest ceiling of all four gave, with two divisions instead of eight (#506), as the
+    # kernels of ceexp-core already do.
+    if d_hi < 0:
+        a_lo, a_hi = -a_hi, -a_lo
+        d_lo, d_hi = -d_hi, -d_lo
+    lo = a_lo // (d_lo if a_lo < 0 else d_hi)
+    hi = -(-a_hi // (d_lo if a_hi > 0 else d_hi))
+    return BinInterval(lo, hi, bits)
 
 
 def iv_div_pos_int(a: BinInterval, d: int) -> BinInterval:

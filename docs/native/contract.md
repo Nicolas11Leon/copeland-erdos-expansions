@@ -267,10 +267,11 @@ Version 4 changes how the kernels `iv_mul` and `iv_div` find their endpoints, an
 Besides the arguments that Python rejects, a kernel raises, and `ceexp` runs the Python code instead, in these cases:
 
 1. **Size.** A working precision or a number above `MAX_BITS` (`MemoryError`). The precision is checked before any series is summed. The exponent of a power of two must also fit in a signed 64-bit integer: in `exp(x)` this fails only for `|x|` above about `6.4 × 10^18`.
-2. **Reductions that never end.** On some wide intervals the Python loop repeats the same state for ever: `ln` when the reduced argument's lower end rounds to 0, so that its square roots stay 0, and `atan` when `1 + u^2` reaches down to 0, as for `[-1, 1]`, so that the quotient keeps `u`. The kernels refuse both, and any reduction that has not ended after `MAX_REDUCTION_STEPS = 1024` steps.
-3. **Wide arguments.** `exp` and `sin_cos` halve a wide argument and then square it, or apply the double-angle formulas, once per halving, so their numbers grow doubly exponentially with the width. In `exp` a huge `|x|` has the same effect, because the reduction by `k ln 2` uses ln 2 at a precision that does not grow with `|x|` and leaves a wide remainder. The kernels refuse once a number passes `MAX_BITS`.
+2. **Wide arguments.** `exp` and `sin_cos` halve a wide argument and then square it, or apply the double-angle formulas, once per halving, so their numbers grow doubly exponentially with the width. In `exp` a huge `|x|` has the same effect, because the reduction by `k ln 2` uses ln 2 at a precision that does not grow with `|x|` and leaves a wide remainder. The kernels refuse once a number passes `MAX_BITS`.
 
-In each case the Python code then behaves exactly as it does without `ceexp-core`. In the second and third cases it does not finish in practice: it repeats the same step, or runs out of memory.
+In each case the Python code then behaves exactly as it does without `ceexp-core`. In the second case it does not finish in practice: it runs out of memory.
+
+Up to 4.2.0 the kernels also refused the reductions that cannot progress, on which the Python loop never ended: `ln` when the reduced argument's lower end rounds to 0, so that its square roots stay 0, and `atan` when `1 + u^2` reaches down to 0, as for `[-1, 1]`, so that the quotient keeps `u` (past `-1` the square root of `1 + u^2` raised in Python). Since 4.2.1 (#504), there, and after `MAX_REDUCTION_STEPS = 1024` steps, both the kernels and Python take the value at each end of the interval, a point on which the reductions always end, since both functions increase: `[f(lo).lo, f(hi).hi]`, bit for bit on every backend. A `ceexp-core` 4.2.0 still refuses them and leaves them to this Python code, which gives the same enclosure, so the contract version stays 14.
 
 ### What Stays in Python
 
