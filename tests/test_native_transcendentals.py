@@ -232,17 +232,24 @@ class TestNativeTranscendentals(unittest.TestCase):
         for bits in (-1, -32, -33, -100):
             self.assert_same("pow_real_interval", one, one, bits)
             self.assert_same("pow_real_interval", BinInterval(0, 1, 0), one, bits)
-        # A wide interval straddling 0: 1 + u^2 has a negative lower end (ValueError).
-        for x in (BinInterval(-2, 2, 0), BinInterval(-3, 1, 1), BinInterval(-(2**80), 2**80, 0)):
-            self.assert_same("atan_interval", x, 64)
 
-    def test_reductions_that_python_never_finishes_are_refused(self) -> None:
-        """Python loops for ever on these; the kernels raise, and ceexp falls back."""
+    def test_reductions_that_cannot_progress_take_the_value_at_each_end(self) -> None:
+        """Where the reductions cannot progress, both take the value at each end (#504).
+
+        4.2.0's Python looped for ever on these, or raised, and the kernels refused them."""
         n = self.native
-        with self.assertRaises(ValueError):
-            n.atan_interval((-1, 1, 0), 32)
-        with self.assertRaises(ValueError):
-            n.ln_interval((1, 2**200, 0), 32)
+        for x, bits in (
+            (BinInterval(-1, 1, 0), 32),  # 1 + u^2 reaches down to 0 and u stays [-1, 1]
+            (BinInterval(-2, 2, 0), 64),  # past -1, 1 + u^2 has a negative lower end
+            (BinInterval(-(2**80), 2**80, 0), 64),
+        ):
+            self.assert_same("atan_interval", x, bits)
+            low, high = n.atan_interval((x.lo, x.lo, x.bits), bits), n.atan_interval((x.hi, x.hi, x.bits), bits)
+            self.assertEqual(n.atan_interval((x.lo, x.hi, x.bits), bits), (low[0], high[1], bits))
+        # [-3/2, 1/2]: 1 + u^2 stays positive and the reduction ends, as in 4.2.0, wider than the hull.
+        self.assert_same("atan_interval", BinInterval(-3, 1, 1), 64)
+        # m.lo rounds to 0 at 32 bits and its square roots stay 0.
+        self.assert_same("ln_interval", BinInterval(1, 2**200, 0), 32)
         # The same ln converges once the precision keeps the lower end.
         self.assert_same("ln_interval", BinInterval(1, 2**200, 0), 200)
 

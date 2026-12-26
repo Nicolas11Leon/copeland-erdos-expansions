@@ -182,7 +182,6 @@ class TestAuditV421(unittest.TestCase):
 
     # --- S03, V421-2.3 (#504) ----------------------------------------------------------------
 
-    @unittest.expectedFailure
     def test_atan_and_ln_of_values_whose_first_enclosures_are_wide(self) -> None:
         # The oracles give [-1, 1] and [1, 2**200] below 150 bits, then the points 0 and 1. 4.2.0
         # does not return within minutes, so the queries run in a child process with a limit.
