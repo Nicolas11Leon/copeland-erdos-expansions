@@ -277,12 +277,23 @@ class ScaledRationalBatch:
         """The least common multiple ``L`` of the scale and of the denominators of the
         exceptions, with every value as a numerator of ``L``, when they all fit in 64 bits (as
         for a few thirds among decimals); None otherwise, and for a batch without exceptions."""
-        if not self._exception_values:
+        values = self._exception_values
+        if not values:
             return None
-        common = lcm(self._scale, *(q.denominator for q in self._exception_values))
+        # The multiple only grows as denominators join it, and past scale * 2**20 the compact
+        # path is out: stop there instead of building the multiple of every denominator, which
+        # incompatible ones make huge (#507). The chunks double from 8, so that a few denominators
+        # decide a hard batch while many go through the loop of math.lcm in an easy one.
+        common = self._scale
+        limit = common << 20
+        start, size = 0, 8
+        while start < len(values):
+            common = lcm(common, *(q.denominator for q in values[start : start + size]))
+            if common > limit:
+                return None
+            start += size
+            size = min(size * 2, 4096)
         factor = common // self._scale
-        if factor > 1 << 20:
-            return None
         # The exceptions first: they are few, and one past 64 bits ends the attempt.
         exceptions = array("q")
         for q in self._exception_values:

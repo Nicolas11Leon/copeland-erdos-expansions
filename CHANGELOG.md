@@ -47,6 +47,10 @@
   - The endpoints are those of 4.2.0: floor and ceiling keep the order of the corners.
   - Measured in pure Python against the tree before the change, in 11 alternated rounds of fresh processes with the same results: a quotient of 4,096-bit intervals 3.89 times faster (213 µs to 55 µs), and `pi_interval` at 100,000 digits, whose last step is such a quotient, 1.50 times faster (587 ms to 391 ms).
   - Tests: `tests/test_interval_division.py` checks 12,000 quotients and 12,000 enclosures of rationals against the four-corner oracle in exact `Fraction` arithmetic, at scales from 0 to 2,048 bits, with dividends and divisors of both signs, zero, touching zero and across it; the frozen `interval_quotients` grid did not move.
+- **The common scale of a batch stops as soon as the compact path is out (#507):** `ScaledRationalBatch._common_scale`, which the window sums and means use for a batch with exceptions, built the least common multiple of the scale and of every denominator of the exceptions before checking that it stays within `scale * 2**20`; thousands of incompatible denominators make that multiple hundreds of thousands of bits long (audit S08).
+  - The multiple only grows as denominators join it, so it now stops at the first chunk past the bound. The chunks double from 8 to 4,096, so that a few denominators decide a hard batch while many go through the loop of `math.lcm` in an easy one. The bound and the representation of every result are those of 4.2.0.
+  - `window_sums(8)` against the tree before the change, in 11 alternated rounds of fresh processes with the same result: 4,000 exceptions over distinct primes 5.34 times faster (98.8 ms to 18.5 ms); 100,000 hundredths with 1 % thirds unchanged (31.0 ms, 0.994×, noise).
+  - Tests: `tests/test_batch_common_scale.py` compares the result with the definition of 4.2.0 at the bound itself (`2**20 - 1`, `2**20`, `2**20 + 1` and more, at four scales), with the bound crossed after 0 to 200 compatible denominators, on 300 random batches, on 20,000 rows with thirds and on 4,000 hard denominators.
 
 ## 4.2.0 (2026-12-25)
 
