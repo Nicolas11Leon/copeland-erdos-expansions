@@ -3,7 +3,7 @@ name = "ceexp-bigint"
 description = "Arbitrary-precision integers on an engine of their own, with assembly limb kernels chosen at run time and no dependency"
 # Its own semantic versioning on crates.io, apart from the version that ceexp and
 # ceexp-core share on PyPI (ADR-0015, decision 3).
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 # Dual-licensed, unlike the rest of the repository (ADR-0015, decision 1): both texts ship
