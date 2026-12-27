@@ -1,7 +1,7 @@
 """The findings of the 2026-12-25 audit of ceexp 4.2.0, as the behaviour the 4.2.1 tickets must reach.
 
 Each test states the correct behaviour of one reproduction of the audit (areas S03, S04, S05, S07,
-S08, S11, S12 and S16 of ``docs/plans/BACKLOG_V4_2_1.md``), or of a finding of the 4.2.1 cycle
+S08, S11, S12, S13 and S16 of ``docs/plans/BACKLOG_V4_2_1.md``), or of a finding of the 4.2.1 cycle
 (``V421-2.5`` and ``V421-2.6``), and fails on 4.2.0, so it carries ``unittest.expectedFailure`` until its ticket
 lands. The ticket removes the decorator in the same
 change: an unexpected success makes the suite fail, so a fix cannot land without turning its
@@ -11,7 +11,9 @@ wider grids, and lets a known failure change only into the oracle's answer.
 The four reproductions that do not end on 4.2.0 run under a guard: the self-extension of a batch
 stops after 64 rows, and the elementary functions on wide initial enclosures, the verification
 of certificates of rational intervals far above 1, and the exact points of greedy Egyptian and
-Lüroth run in a child process with a time limit.
+Lüroth run in a child process with a time limit. The batches of a million rows and the thermometer
+of 200,000 terms, which end in ``MemoryError`` on 4.2.0 under the audit's budget of address space,
+run in a child process under such a limit.
 """
 
 from __future__ import annotations
@@ -321,6 +323,48 @@ class TestAuditV421(unittest.TestCase):
             "luroth ValueError True",
         ]
         self.assertEqual(out.stdout.splitlines(), expected, out.stderr[-2000:])
+
+    # --- V421-4.1 (#512) ----------------------------------------------------------------------
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "RLIMIT_AS and /proc/self/status are Linux's")
+    def test_a_million_rows_and_the_thermometer_fit_in_28_mib_of_address_space(self) -> None:
+        # 4.2.0 read a range or a generator into a list before it packed the numerators, about
+        # 46 MiB for a million rows, and its thermometer kept every pair beside a level of the
+        # product tree, 43 MiB at 200,000 terms: under the audit's 64 MiB of address space, of
+        # which the imports took 35.5, the three ended in MemoryError. The child keeps 28 MiB above
+        # what it holds after the imports and the sample; the thermometer runs its Python loop, as
+        # the kernels do not read a list subclass.
+        code = (
+            "import resource\n"
+            "from fractions import Fraction\n"
+            "from pathlib import Path\n"
+            "from ceexp.analyzers.modular_stats import analyze_modular_thermometer\n"
+            "from ceexp.experimental.batch import ScaledRationalBatch\n"
+            "class Terms(list):\n"
+            "    pass\n"
+            "terms = Terms(range(1, 200_001))\n"
+            "n = 10**6\n"
+            "status = Path('/proc/self/status').read_text().splitlines()\n"
+            "limit = (next(int(line.split()[1]) for line in status if line.startswith('VmSize:')) << 10) + (28 << 20)\n"
+            "resource.setrlimit(resource.RLIMIT_AS, (limit, limit))\n"
+            "for kind, source in (('range', range(n)), ('generator', (i for i in range(n)))):\n"
+            "    b = ScaledRationalBatch.from_numerators(100, source)\n"
+            "    print(kind, len(b), b.sum() == Fraction(n * (n - 1), 200))\n"
+            "    del b\n"
+            "r = analyze_modular_thermometer(terms, base=10)\n"
+            "print('thermometer', r.sample_size, r.extinction_count)\n"
+        )
+        try:
+            out = subprocess.run(
+                [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, env=dict(os.environ)
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("the batches and the thermometer did not end within 120 seconds")
+        # The extinct terms of base 10 are those that divide a power of 10.
+        extinct = len({2**a * 5**b for a in range(18) for b in range(8) if 2**a * 5**b <= 200_000})
+        expected = ["range 1000000 True", "generator 1000000 True", f"thermometer 200000 {extinct}"]
+        self.assertEqual(out.stdout.splitlines(), expected, out.stderr[-2000:])
+
 
 if __name__ == "__main__":
     unittest.main()
