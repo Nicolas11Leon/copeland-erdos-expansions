@@ -120,9 +120,9 @@ class TermsAreThoseOf420(unittest.TestCase):
 
 
 def _old_runs(algo: str, fn: Any, lo: int, hi: int, den: int, max_terms: Any, guard: Any, *,
-              allow_fast: bool = True) -> C._OnesThenTerms:
+              allow_fast: bool = True, archived: Any = None) -> C._OnesThenTerms:
     return C._OnesThenTerms(0, C._certify_builtin_rational_interval_steps(
-        algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast))
+        algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast, archived=archived))
 
 
 def _verdict(cert: ExpansionCertificate, **kw: Any) -> tuple[Any, ...]:

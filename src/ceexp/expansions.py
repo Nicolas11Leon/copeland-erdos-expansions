@@ -14,10 +14,11 @@ Definitions (x > 0):
 from __future__ import annotations
 
 import functools
+import itertools
 import warnings
 from collections.abc import Callable, Sequence
 from fractions import Fraction
-from typing import Any
+from typing import Any, NoReturn
 
 from . import _backend
 from ._backend import gmpy2 as gmpy2
@@ -85,6 +86,31 @@ def _validate_max_terms(max_terms: int | None) -> int | None:
     if max_terms < 0:
         raise ValueError("max_terms must be non-negative or None")
     return max_terms
+
+
+def _count_text(n: int) -> str:
+    """The decimal text of the count ``n >= 0``, or its size past the limit of ``str`` (#537)."""
+    return str(n) if n.bit_length() < 13000 else f"about 2**{n.bit_length() - 1}"
+
+
+class _ExactPointUnresolved(ValueError):
+    """The exact recurrence of a point (``lo == hi``) stopped before the end of its expansion (#537).
+
+    ``ones`` terms 1 and then ``terms`` are the first terms of the expansion, which has more:
+    ``reason`` completes "the expansion of this exact point ...", and ``bound`` is the bound
+    that stopped a greedy Egyptian point. ``certify_rational_interval`` raises it as the
+    ``ValueError`` of its message; ``verify_certificate`` compares the terms of the certificate
+    with these and returns a verdict.
+    """
+
+    def __init__(
+        self, message: str, terms: list[int], reason: str, *, ones: int = 0, bound: int = 0
+    ) -> None:
+        super().__init__(message)
+        self.terms = terms
+        self.reason = reason
+        self.ones = ones
+        self.bound = bound
 
 
 def _validate_base_digits(base_digits: Sequence[int], base: int) -> tuple[int, ...]:
@@ -674,6 +700,168 @@ def _certify_luroth(
     return out
 
 
+# The Lüroth recurrence of a point n/den keeps den, so its orbit stays among the points k/den: it
+# ends at 0 or repeats. 4.2.0 kept the whole orbit in a set to find the repetition, and an orbit can
+# be as long as den: the point of 61 bits measured in #537 took 147 s. The first
+# _LUROTH_POINT_SET_STATES states still go in a set, which finds a repetition at once at the cost
+# per term of 4.2.0; past them Brent's algorithm takes over with constant memory, so that every
+# orbit that repeats within its first 2**20 terms is found periodic within 2**21. Without max_terms
+# a point takes at most _LUROTH_POINT_MAX_STEPS terms, and at most _LUROTH_POINT_MAX_WORK / bits
+# terms for a denominator of more than 2**10 bits, whose terms cost more: the search takes at most
+# 1.6 s on CPython integers or gmpy2 up to 256 bits and 2.3 s at 2**10, and 1.3 s from there up to
+# 2**20 bits, where a term costs 126 us (measured on x86_64 in #537).
+_LUROTH_POINT_MAX_STEPS = 1 << 21
+_LUROTH_POINT_MAX_WORK = 1 << 31
+_LUROTH_POINT_SET_STATES = 1 << 16
+_LUROTH_PERIODIC = (
+    "luroth expansion of exact rational point (lo == hi) is periodic; "
+    "pass max_terms=... to certify a finite prefix"
+)
+
+
+def _luroth_point_max_steps(den_bits: int) -> int:
+    """The terms a Lüroth point of a denominator of ``den_bits`` bits takes at most without
+    ``max_terms`` (#537)."""
+    return min(_LUROTH_POINT_MAX_STEPS, _LUROTH_POINT_MAX_WORK // max(den_bits, 1))
+
+
+def _luroth_periodic(out: list[int], n: int, den: int, allowance: int | None) -> NoReturn:
+    """Raise the error of a periodic Lüroth point: the ``ValueError`` of 4.2.0 for
+    ``certify_rational_interval``, and for a verifier (``allowance`` terms in its certificate)
+    ``_ExactPointUnresolved`` with at least that many terms of the expansion (#537)."""
+    if allowance is None:
+        raise ValueError(_LUROTH_PERIODIC)
+    while len(out) < allowance:
+        if n == den:
+            a, rem = 2, den
+        else:
+            a, rem = _ceil_div_rem(den, n)
+        out.append(int(a))
+        n = (a - 1) * rem
+    raise _ExactPointUnresolved(_LUROTH_PERIODIC, out, "is periodic")
+
+
+def _luroth_point_budget(den_bits: int, allowance: int | None) -> int:
+    """The terms a Lüroth point without ``max_terms`` takes at most: ``_luroth_point_max_steps``,
+    and for a verifier at least one term more than the ``allowance`` terms of its certificate
+    (#537)."""
+    budget = _luroth_point_max_steps(den_bits)
+    if allowance is not None and budget <= allowance:
+        budget = allowance + 1
+    return budget
+
+
+def _luroth_point_terms(
+    n: int, den: int, max_terms: int | None, allowance: int | None = None
+) -> list[int]:
+    """The Lüroth terms of the point ``n/den`` (``0 < n <= den``) by its exact recurrence,
+    ``a = ceil(den/n)`` (and ``a = 2`` at ``n == den``), ``n -> (a - 1)(a n - den)`` (#537).
+
+    With ``max_terms`` they are the first ``max_terms`` terms, or fewer when the expansion ends,
+    as in 4.2.0. Without it the expansion must end: a periodic one raises the ``ValueError`` of
+    4.2.0, and one that neither ends nor is found periodic within ``_luroth_point_budget`` terms
+    raises ``_ExactPointUnresolved``.
+
+    ``allowance``, given by a verifier, is the number of terms of its certificate: the budget is
+    at least one term more, a periodic point raises ``_ExactPointUnresolved`` with at least that
+    many terms, and with ``max_terms`` the terms past the budget are not computed (the error says
+    so).
+    """
+    out: list[int] = []
+    if max_terms is None:
+        # The set of 4.2.0 for the first states: the budget is at least as many states, unless
+        # the denominator is so large that each term costs much more.
+        seen: set[int] = set()
+        stop = _LUROTH_POINT_SET_STATES
+        if den.bit_length() * stop > _LUROTH_POINT_MAX_WORK:
+            stop = min(stop, _luroth_point_budget(den.bit_length(), allowance))
+        key = 0
+        for _ in itertools.repeat(None, stop):
+            if n <= 0:
+                return out
+            key = int(n)
+            if key in seen:
+                _luroth_periodic(out, n, den, allowance)
+            seen.add(key)
+            if n == den:
+                a, rem = 2, den
+            else:
+                a, rem = _ceil_div_rem(den, n)
+            out.append(int(a))
+            n = (a - 1) * rem
+        if n == 0:
+            return out
+        if int(n) in seen:
+            _luroth_periodic(out, n, den, allowance)
+        return _luroth_point_brent(out, n, den, key, allowance)
+    if allowance is None:
+        while n > 0 and len(out) < max_terms:
+            if n == den:
+                a, rem = 2, den
+            else:
+                a, rem = _ceil_div_rem(den, n)
+            out.append(int(a))
+            n = (a - 1) * rem
+        return out
+    bits = den.bit_length()
+    budget = (
+        _LUROTH_POINT_MAX_STEPS
+        if bits * _LUROTH_POINT_MAX_STEPS <= _LUROTH_POINT_MAX_WORK
+        else _LUROTH_POINT_MAX_WORK // bits
+    )
+    limit = min(max_terms, budget if budget > allowance else allowance + 1)
+    while n > 0 and len(out) < limit:
+        if n == den:
+            a, rem = 2, den
+        else:
+            a, rem = _ceil_div_rem(den, n)
+        out.append(int(a))
+        n = (a - 1) * rem
+    if n > 0 and len(out) < max_terms:
+        count = _count_text(len(out))
+        raise _ExactPointUnresolved(
+            f"luroth expansion of exact rational point (lo == hi) has more than {count} terms",
+            out,
+            f"has more than {count} terms, the most its re-certification computes here",
+        )
+    return out
+
+
+def _luroth_point_brent(
+    out: list[int], n: int, den: int, last: int, allowance: int | None
+) -> list[int]:
+    """The rest of ``_luroth_point_terms`` once the set holds its states (#537): ``out`` are the
+    terms so far, ``n`` the state after them, which the set did not hold, ``last`` the state before.
+
+    Brent's algorithm takes over on the schedule it follows from the first state: its tortoise
+    is at the state ``2**16 - 1`` when the hare reaches ``2**16``, so every orbit that repeats
+    within its first ``2**20`` terms is found periodic within ``2**21``.
+    """
+    budget = _luroth_point_budget(den.bit_length(), allowance)
+    tortoise, power, lam = last, len(out), 1
+    while n > 0:
+        if len(out) >= budget:
+            count = _count_text(budget)
+            raise _ExactPointUnresolved(
+                f"luroth expansion of exact rational point (lo == hi) has neither ended nor been "
+                f"found periodic within {count} terms; pass max_terms=... to certify a finite prefix",
+                out,
+                f"has neither ended nor been found periodic within {count} terms",
+            )
+        if lam == power:
+            tortoise, power, lam = n, 2 * power, 0
+        if n == den:
+            a, rem = 2, den
+        else:
+            a, rem = _ceil_div_rem(den, n)
+        out.append(int(a))
+        n = (a - 1) * rem
+        lam += 1
+        if n == tortoise:
+            _luroth_periodic(out, n, den, allowance)
+    return out
+
+
 # The Rust kernels of ceexp-core (contract version 14) return the terms of _certify_rec,
 # _certify_rec_cf and _certify_greedy_interval. A call goes to them when the Rust
 # backend is active and every integer argument is an exact int or a gmpy2 integer
@@ -1216,11 +1404,163 @@ def _certified_cf_block_recursive(
     return _certify_rec_cf(lo, d, lo + 1, d, max_terms, base_bits)
 
 
+# The greedy Egyptian expansion of a point p/q ends, after at most p terms, but each term at least
+# squares the one before it, so the bits of the remainder's denominator about double at each term:
+# from q of 128 bits on, 4.2.0 computed for hours towards its 64 terms (#537). Before each term of
+# a point, the bits of q and of the terms so far, which bound those of the remainder's
+# denominator, are at most max(_GREEDY_POINT_MAX_BITS, 4 * bits(q)); past them the recurrence
+# stops, and no product past the bound is formed. Under the bound the terms are those of 4.2.0;
+# reaching it takes at most 1.4 s on CPython integers and 50 ms with gmpy2 or ceexp-core (points of
+# 128 to 256 bits, x86_64, #537). Past it are points that took 4.2.0 seconds on CPython integers,
+# and from 0.8 s with gmpy2 or the kernels. Four times the bits of q keep the expansions of 2/q
+# and 3/q, whose last denominators have about 2 and 4 times as many bits as q.
+_GREEDY_POINT_MAX_BITS = 1 << 23
+# The first terms of a point are much smaller than its denominator, so the doubling of the bits
+# per term overestimates them, by more terms the larger the denominator. From this many bits on,
+# Python takes those first terms, until the bits of the denominator and the terms reach twice the
+# denominator's, and the kernel goes on from there in one round (#537).
+_GREEDY_POINT_PRERUN_FROM_BITS = 64
+
+
+def _greedy_point_unresolved(ones: int, terms: list[int], max_bits: int) -> _ExactPointUnresolved:
+    """``_ExactPointUnresolved`` for a greedy Egyptian point stopped by its bound after ``ones``
+    terms 1 and ``terms`` (#537)."""
+    count = _count_text(ones + len(terms))
+    return _ExactPointUnresolved(
+        f"greedy_egyptian expansion of exact rational point (lo == hi) has more than {count} terms, "
+        f"and after them the bits of its denominator and terms exceed {max_bits}; pass "
+        f"max_terms={count} (or fewer) to certify a finite prefix",
+        terms,
+        f"has more than {count} terms, past which its re-certification would exceed {max_bits} bits",
+        ones=ones,
+        bound=max_bits,
+    )
+
+
+def _greedy_point_numerator(n: int, d: int, terms: Sequence[int]) -> int:
+    """The numerator of the remainder of the point ``n/d`` after its greedy Egyptian ``terms``
+    (#537).
+
+    The recurrence ``n -> a n - d``, ``d -> a d`` takes the numerators down from ``n``, so they
+    are known modulo any power of two above ``n``: it runs on ``d`` and the terms reduced, and
+    never forms their product.
+    """
+    m = 1 << (n.bit_length() + 1)
+    d_m = d & (m - 1)
+    for a in terms:
+        a_m = a & (m - 1)
+        n = (a_m * n - d_m) % m
+        d_m = d_m * a_m % m
+    return n
+
+
+def _greedy_point_widened(max_bits: int, d_bits: int, archived: Sequence[int] | None) -> int:
+    """``max_bits``, raised to the bits of the denominator and of the terms ``archived`` of a
+    certificate being verified (#537): an honest certificate of any size then verifies as in
+    4.2.0, and the work stays proportional to the certificate."""
+    if archived is None:
+        return max_bits
+    return max(max_bits, d_bits + sum(t.bit_length() for t in archived))
+
+
+def _certify_greedy_point(
+    n: int,
+    d: int,
+    cap: int,
+    archived: Sequence[int] | None,
+    terms: list[int] | None,
+    want: int,
+) -> list[int]:
+    """The greedy Egyptian terms of the point ``n/d`` (``n, d > 0``), at most ``cap`` (#537).
+
+    They are the terms of the exact recurrence ``a = ceil(d/n)``, ``n -> a n - d``,
+    ``d -> a d``, until ``n`` reaches 0, as in 4.2.0. Before each term the bits of ``d`` and of
+    the terms so far, which bound those of the remainder's denominator, must be at most
+    ``max(_GREEDY_POINT_MAX_BITS, 4 bits(d))``, raised by ``archived`` as
+    ``_greedy_point_widened`` says; otherwise ``_ExactPointUnresolved`` is raised with the terms
+    so far.
+
+    ``want`` 0: Python takes the first terms while the sum of bits stays below twice the bits of
+    ``d``, then the kernel goes on. Otherwise ``terms`` are the ``want`` terms of a first kernel
+    round on the point, all it asked for, or None when the kernel does not run.
+
+    A term has at most the bits of the denominator before it, so the sum of bits doubles at most
+    per term: a round asks for as many terms as keep it within the bound, plus one, so that its
+    products stay within four times the bound and only its last term can start past it. Whether
+    the expansion ended with the last term of a round comes from ``_greedy_point_numerator``. The
+    kernel does not return the denominator it reaches, and rebuilding it costs as much as its
+    products, so a later round, rarely needed, starts again from the same state.
+    """
+    d_bits = d.bit_length()
+    max_bits = _GREEDY_POINT_MAX_BITS if 4 * d_bits <= _GREEDY_POINT_MAX_BITS else 4 * d_bits
+    out: list[int] = []  # the terms before the state (n, d)
+    s = d_bits  # the bits of d and of `out`
+    if not want:
+        # The sum stays below twice the bits of d before each of these terms, and below four
+        # times after: within the bound.
+        while s < 2 * d_bits:
+            a, r = divmod(d, n)
+            if r:
+                a += 1
+                rem = n - r
+            else:
+                rem = 0
+            out.append(int(a))
+            if rem == 0 or len(out) == cap:
+                return out
+            s += a.bit_length()
+            n = rem
+            d *= a
+        want = min(cap - len(out), (max_bits // s).bit_length() + 1)
+        terms = _native_terms("greedy_egyptian", d_bits, "certify_greedy_interval", n, n, d, want)
+        if terms is not None and len(terms) < want:
+            return out + terms
+    s_state = s
+    while terms is not None:
+        # A round from the state gave all the `want` terms it asked for; only the last can start
+        # past the bound.
+        s = s_state + sum(t.bit_length() for t in terms[:-1])
+        if s > max_bits:
+            max_bits = _greedy_point_widened(max_bits, d_bits, archived)
+            archived = None
+            if s > max_bits:
+                raise _greedy_point_unresolved(0, out + terms[:-1], max_bits)
+        if len(out) + want == cap or _greedy_point_numerator(n, d, terms) == 0:
+            return out + terms
+        s += terms[-1].bit_length()
+        if s > max_bits:
+            max_bits = _greedy_point_widened(max_bits, d_bits, archived)
+            archived = None
+            if s > max_bits:
+                raise _greedy_point_unresolved(0, out + terms, max_bits)
+        want = min(cap - len(out), len(terms) + (max_bits // s).bit_length() + 1)
+        terms = _native_terms("greedy_egyptian", d_bits, "certify_greedy_interval", n, n, d, want)
+        if terms is not None and len(terms) < want:
+            return out + terms
+    # The Python loop of 4.2.0 from the state (n, d), under the bound.
+    s = s_state
+    while True:
+        a, rem = _ceil_div_rem(d, n)
+        out.append(int(a))
+        if rem == 0 or len(out) == cap:
+            return out
+        s += a.bit_length()
+        if s > max_bits:
+            max_bits = _greedy_point_widened(max_bits, d_bits, archived)
+            archived = None
+            if s > max_bits:
+                raise _greedy_point_unresolved(0, out, max_bits)
+        n = rem
+        d *= a
+
+
 def _certify_greedy_interval(
     lo: int,
     hi: int,
     d: int,
     max_terms: int | None,
+    *,
+    archived: Sequence[int] | None = None,
 ) -> list[int]:
     """Exact greedy Egyptian (Fibonacci-Sylvester) interval certification on [lo/d, hi/d].
 
@@ -1229,26 +1569,52 @@ def _certify_greedy_interval(
     [lo - 1/a, hi - 1/a]. Advances while lo > 0 and both endpoints share
     ceil(1/lo) == ceil(1/hi), stopping immediately if lo reaches 0 while hi > 0
     (since lo terminated while hi still has further terms).
+
+    A point (``lo == hi``) takes at most 64 terms when ``max_terms`` is None, under the bound of
+    ``_certify_greedy_point`` (#537), widened by the terms ``archived`` of a certificate.
     """
     max_terms = _validate_max_terms(max_terms)
     if max_terms == 0 or lo <= 0 or hi < lo or d <= 0:
         return []
+    if lo == hi:
+        cap = 64 if max_terms is None else max_terms
+        d_bits = d.bit_length()
+        if d_bits < _GREEDY_POINT_PRERUN_FROM_BITS:
+            # A small denominator: one round of the kernel, with a term to spare, usually ends it.
+            want = (_GREEDY_POINT_MAX_BITS // d_bits).bit_length() + 1
+            if want > cap:
+                want = cap
+            terms = _native_terms(
+                "greedy_egyptian", d_bits, "certify_greedy_interval", lo, lo, d, want
+            )
+            if terms is not None:
+                if len(terms) < want:
+                    return terms
+                return _certify_greedy_point(lo, d, cap, archived, terms, want)
+        elif _backend.native() is not None:
+            return _certify_greedy_point(lo, d, cap, archived, None, 0)
+        # Without the kernels, the Python loop of 4.2.0 under the bound.
+        max_bits = _GREEDY_POINT_MAX_BITS if 4 * d_bits <= _GREEDY_POINT_MAX_BITS else 4 * d_bits
+        out_pt: list[int] = []
+        s = d_bits
+        while True:
+            a, rem = _ceil_div_rem(d, lo)
+            out_pt.append(int(a))
+            if rem == 0 or len(out_pt) == cap:
+                return out_pt
+            s += a.bit_length()
+            if s > max_bits:
+                max_bits = _greedy_point_widened(max_bits, d_bits, archived)
+                archived = None
+                if s > max_bits:
+                    raise _greedy_point_unresolved(0, out_pt, max_bits)
+            lo = rem
+            d *= a
     native = _native_terms(
         "greedy_egyptian", d.bit_length(), "certify_greedy_interval", lo, hi, d, max_terms
     )
     if native is not None:
         return native
-    if lo == hi:
-        cap = 64 if max_terms is None else max_terms
-        out_pt: list[int] = []
-        while lo > 0 and len(out_pt) < cap:
-            a, rem = _ceil_div_rem(d, lo)
-            out_pt.append(int(a))
-            if rem == 0:
-                break
-            lo = rem
-            d *= a
-        return out_pt
     out: list[int] = []
     while lo > 0 and (max_terms is None or len(out) < max_terms):
         a_lo, lo_next = _ceil_div_rem(d, lo)
@@ -1270,7 +1636,7 @@ def _certify_greedy_interval(
 
 
 def _certify_greedy_interval_runs(
-    lo: int, hi: int, d: int, max_terms: int | None
+    lo: int, hi: int, d: int, max_terms: int | None, *, archived: Sequence[int] | None = None
 ) -> tuple[int, list[int]]:
     """``_certify_greedy_interval`` as ``(ones, rest)``: its terms are ``[1] * ones + rest`` (#535).
 
@@ -1278,10 +1644,11 @@ def _certify_greedy_interval_runs(
     to ``[lo - d, hi - d]``, exactly, so the run of terms 1 has ``lo // d`` terms, within
     ``max_terms`` (and within 64 for a point when ``max_terms`` is None). It ends the expansion
     when it reaches 0; otherwise ``_certify_greedy_interval`` goes on from the interval it leaves.
+    A point whose rest passes its bound raises ``_ExactPointUnresolved`` with the run (#537).
     """
     max_terms = _validate_max_terms(max_terms)
     if max_terms == 0 or lo <= 0 or hi < lo or d <= 0 or lo < d:
-        return 0, _certify_greedy_interval(lo, hi, d, max_terms)
+        return 0, _certify_greedy_interval(lo, hi, d, max_terms, archived=archived)
     cap = (64 if max_terms is None else max_terms) if lo == hi else max_terms
     k = int(lo // d)
     if cap is not None and k > cap:
@@ -1289,7 +1656,13 @@ def _certify_greedy_interval_runs(
     lo, hi = lo - k * d, hi - k * d
     if lo == 0 or (cap is not None and k == cap):
         return k, []
-    return k, _certify_greedy_interval(lo, hi, d, None if cap is None else cap - k)
+    rest_cap = None if cap is None else cap - k
+    if lo != hi:
+        return k, _certify_greedy_interval(lo, hi, d, rest_cap)
+    try:
+        return k, _certify_greedy_interval(lo, lo, d, rest_cap, archived=archived)
+    except _ExactPointUnresolved as exc:
+        raise _greedy_point_unresolved(k, exc.terms, exc.bound) from None
 
 
 def _certified_greedy_digits(digits: str, max_terms: int | None = None) -> list[int]:

@@ -2,15 +2,16 @@
 
 Each test states the correct behaviour of one reproduction of the audit (areas S03, S04, S05, S07,
 S08, S11, S12 and S16 of ``docs/plans/BACKLOG_V4_2_1.md``), or of a finding of the 4.2.1 cycle
-(``V421-2.5``), and fails on 4.2.0, so it carries ``unittest.expectedFailure`` until its ticket
+(``V421-2.5`` and ``V421-2.6``), and fails on 4.2.0, so it carries ``unittest.expectedFailure`` until its ticket
 lands. The ticket removes the decorator in the same
 change: an unexpected success makes the suite fail, so a fix cannot land without turning its
 reproduction into an ordinary test. ``tests/test_frozen_v4_2_0.py`` checks the same areas on
 wider grids, and lets a known failure change only into the oracle's answer.
 
-The three reproductions that do not end on 4.2.0 run under a guard: the self-extension of a batch
-stops after 64 rows, and the elementary functions on wide initial enclosures and the verification
-of certificates of rational intervals far above 1 run in a child process with a time limit.
+The four reproductions that do not end on 4.2.0 run under a guard: the self-extension of a batch
+stops after 64 rows, and the elementary functions on wide initial enclosures, the verification
+of certificates of rational intervals far above 1, and the exact points of greedy Egyptian and
+Lüroth run in a child process with a time limit.
 """
 
 from __future__ import annotations
@@ -263,6 +264,63 @@ class TestAuditV421(unittest.TestCase):
         n = "83333333333333333333333333333"
         expected = [f"OK_PREFIX_CERTIFIED {n}", f"NON_MAXIMAL_PREFIX {n}", "MemoryError"]
         self.assertEqual(out.stdout.splitlines(), expected * 2, out.stderr[-2000:])
+
+    # --- V421-2.6 (#537) ----------------------------------------------------------------------
+
+    def test_exact_points_of_greedy_egyptian_and_luroth_get_an_answer(self) -> None:
+        # The greedy Egyptian expansion of a point of 128 bits doubles the bits of its remainder's
+        # denominator at each term; 4.2.0 computes towards 64 terms and never returns. The Luroth
+        # orbit of a point of 64 bits takes about 2**32 terms to end or repeat, and 4.2.0 keeps each
+        # one in a set; 2/5 repeats at once, [3, 3, ...], and 4.2.0's verifier raises instead of
+        # answering. Each certificate of the point with no term is a prefix of its expansion, and
+        # each certification is refused with a ValueError that names max_terms. The child has a time
+        # limit, and a memory limit where the platform allows one.
+        code = (
+            "import dataclasses\n"
+            "from fractions import Fraction\n"
+            "try:\n"
+            "    import resource\n"
+            "    resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))\n"
+            "except (ImportError, ValueError, OSError):\n"
+            "    pass\n"
+            "from ceexp.certificate import (_compute_interval_sha256, _compute_terms_sha256,\n"
+            "    certify_rational_interval, verify_certificate)\n"
+            "points = [\n"
+            "    ('greedy_egyptian', Fraction(164423711883070252373636637511082207263,\n"
+            "                                 308181085338712342929907631926888764129), (False, True)),\n"
+            "    ('luroth', Fraction(2**63 + 12345, 2**64 - 59), (False,)),\n"
+            "    ('luroth', Fraction(2, 5), (False, True)),\n"
+            "]\n"
+            "for algo, x, stricts in points:\n"
+            "    c = certify_rational_interval(algo, Fraction(1, 3), Fraction(1, 2))\n"
+            "    lo, den = str(x.numerator), str(x.denominator)\n"
+            "    c = dataclasses.replace(c, lo_num=lo, hi_num=lo, den=den, terms=(),\n"
+            "        terms_sha256=_compute_terms_sha256(()), interval_sha256=_compute_interval_sha256(\n"
+            "        c.algorithm, c.base, lo, lo, den, c.max_terms, c.guarantee_level, c.guard))\n"
+            "    for strict in stricts:\n"
+            "        print(algo, verify_certificate(c, strict_maximal=strict).status)\n"
+            "    try:\n"
+            "        certify_rational_interval(algo, x, x)\n"
+            "    except ValueError as exc:\n"
+            "        print(algo, 'ValueError', 'max_terms=' in str(exc))\n"
+        )
+        try:
+            out = subprocess.run(
+                [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=dict(os.environ)
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("the exact points of greedy Egyptian and Luroth got no answer within 60 seconds")
+        expected = [
+            "greedy_egyptian OK_PREFIX_CERTIFIED",
+            "greedy_egyptian NON_MAXIMAL_PREFIX",
+            "greedy_egyptian ValueError True",
+            "luroth OK_PREFIX_CERTIFIED",
+            "luroth ValueError True",
+            "luroth OK_PREFIX_CERTIFIED",
+            "luroth NON_MAXIMAL_PREFIX",
+            "luroth ValueError True",
+        ]
+        self.assertEqual(out.stdout.splitlines(), expected, out.stderr[-2000:])
 
 if __name__ == "__main__":
     unittest.main()
