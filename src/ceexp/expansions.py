@@ -739,6 +739,169 @@ def _certify_rec(
     return _certify_rec_map(mode, lo, hi, d, max_terms, base_bits, False)[0]
 
 
+# An Engel interval above 1 starts with a run of terms 1: each step maps [lo, hi] to
+# [lo - d, hi - d], so the run has about lo // d terms, and the functions above take them one at
+# a time and keep each in their list. The functions below give the same terms as the leading
+# count of ones and the list of the others, taking the run in a few steps (#535). They follow
+# the code above step for step while the run lasts, outward pruning and truncation included,
+# and hand the rest to it once the run is over, so their terms are the same.
+
+
+def _engel_run(
+    lo: int, hi: int, d: int, max_terms: int | None, ones: int, *, prune: bool
+) -> tuple[int, int, int, int]:
+    """The leading Engel terms 1 that ``_interval_iterate`` would take from ``[lo, hi] / d``.
+
+    Returns ``(ones, lo, hi, d)`` after them, ``ones`` counting from the given value, which
+    also counts against ``max_terms``. A term 1 keeps ``hi - lo``, so the pruning of
+    ``_interval_iterate`` either acts at the first of them or at none, and the run between two
+    prunings is exact.
+    """
+    d_bits = d.bit_length() if prune else 0
+    while lo >= d and lo > 0 and hi > lo and (max_terms is None or ones < max_terms):
+        if prune and d_bits > 256 and (hi - lo).bit_length() > 128:
+            lo, hi, ones = lo - d, hi - d, ones + 1
+            s = (hi - lo).bit_length() - 96
+            max_s = d_bits - 128
+            if s > max_s:
+                s = max_s
+            was_le_one = hi <= d
+            lo = (lo >> s) - 1
+            hi = -(-hi >> s)
+            d >>= s
+            d_bits -= s
+            if was_le_one and hi > d:
+                hi = d
+            continue
+        k = int(lo // d)
+        if max_terms is not None and k > max_terms - ones:
+            k = max_terms - ones
+        lo, hi, ones = lo - k * d, hi - k * d, ones + k
+    return ones, lo, hi, d
+
+
+def _interval_iterate_runs(
+    mode: str, lo: int, hi: int, d: int, max_terms: int | None, *, prune: bool
+) -> tuple[int, list[int]]:
+    """``_interval_iterate`` into an empty list, as the count of leading ones and the rest."""
+    ones = 0
+    if mode == "engel":
+        ones, lo, hi, d = _engel_run(lo, hi, d, max_terms, 0, prune=prune)
+    rest: list[int] = []
+    _interval_iterate(
+        mode, lo, hi, d, rest, None if max_terms is None else max_terms - ones, prune=prune
+    )
+    return ones, rest
+
+
+def _runs_affine(mode: str, ones: int, rest: list[int]) -> tuple[int, int]:
+    """``_compose_affine`` of ``[1] * ones + rest`` (not both empty): the Engel map of a term 1
+    is ``(1, -1)``, and ``ones`` of them compose to ``(1, -ones)``."""
+    if not ones:
+        return _compose_affine(mode, rest)
+    one: int = _backend.gmpy2.mpz(1) if _backend.gmpy2 is not None else 1
+    run = (one, -one * ones)
+    return _merge_affine(run, _compose_affine(mode, rest)) if rest else run
+
+
+def _certify_rec_map_runs(
+    mode: str,
+    lo: int,
+    hi: int,
+    d: int,
+    max_terms: int | None,
+    base_bits: int,
+    need_map: bool,
+) -> tuple[int, list[int], tuple[int, int] | None]:
+    """``_certify_rec_map`` as ``(ones, rest, map)``: its terms are ``[1] * ones + rest``.
+
+    The loop is that of ``_certify_rec_map`` while ``lo >= d``. Once ``lo < d`` the run is over
+    at this level, and the rest of the loop is a fresh call from the same state: the outer one
+    through ``_certify_rec``, which may run in Rust, the nested ones through
+    ``_certify_rec_map``, which also returns their map.
+    """
+    ones = 0
+    rest: list[int] = []
+    acc_map: tuple[int, int] | None = None
+    while lo > 0 and hi > lo and (max_terms is None or ones + len(rest) < max_terms):
+        rem = None if max_terms is None else max_terms - ones - len(rest)
+        if lo < d:
+            if need_map:
+                terms, tail_map = _certify_rec_map(mode, lo, hi, d, rem, base_bits, True)
+                rest.extend(terms)
+                if tail_map is not None:
+                    acc_map = _merge_affine(acc_map, tail_map)
+            else:
+                rest.extend(_certify_rec(mode, lo, hi, d, rem, base_bits))
+            break
+        bits = d.bit_length()
+        if bits <= base_bits:
+            if not need_map and mode == "engel":
+                # The outer loop would iterate to the end: past the run, _certify_rec on the
+                # remaining interval iterates the same way, and may run in Rust.
+                o, lo, hi, d = _engel_run(lo, hi, d, rem, 0, prune=True)
+                ones += o
+                if lo > 0 and hi > lo and (rem is None or o < rem):
+                    rest.extend(_certify_rec(mode, lo, hi, d, None if rem is None else rem - o, base_bits))
+                break
+            o, r = _interval_iterate_runs(mode, lo, hi, d, rem, prune=True)
+            if need_map and (o or r):
+                acc_map = _merge_affine(acc_map, _runs_affine(mode, o, r))
+            ones += o
+            rest.extend(r)
+            break
+        s = bits // 2
+        was_le_one = hi <= d
+        lo_w = (lo >> s) - 1
+        hi_w = -(-hi >> s)
+        d_w = d >> s
+        if was_le_one and hi_w > d_w:
+            hi_w = d_w
+        b_ones = 0
+        b_rest: list[int] = []
+        b_map: tuple[int, int] | None = None
+        if not (lo_w <= 0 or hi_w <= lo_w or (mode == "pierce" and hi_w >= d_w)):
+            b_ones, b_rest, b_map = _certify_rec_map_runs(mode, lo_w, hi_w, d_w, rem, base_bits, True)
+        if (not b_ones and not b_rest) or b_map is None:
+            o, r = _interval_iterate_runs(mode, lo, hi, d, rem, prune=True)
+            if need_map and (o or r):
+                acc_map = _merge_affine(acc_map, _runs_affine(mode, o, r))
+            ones += o
+            rest.extend(r)
+            break
+        alpha, beta = b_map
+        a_lo = alpha * lo + beta * d
+        a_hi = a_lo + alpha * (hi - lo)
+        if alpha < 0:
+            a_lo, a_hi = a_hi, a_lo
+        lo, hi = a_lo, a_hi
+        ones += b_ones
+        rest.extend(b_rest)
+        if need_map:
+            acc_map = _merge_affine(acc_map, b_map)
+        w = (hi - lo).bit_length()
+        d_bits = d.bit_length()
+        if w > 128 and d_bits > 256:
+            s2 = min(w - 96, d_bits - 128)
+            was_le_one2 = hi <= d
+            lo = (lo >> s2) - 1
+            hi = -(-hi >> s2)
+            d >>= s2
+            if was_le_one2 and hi > d:
+                hi = d
+    return ones, rest, acc_map
+
+
+def _certify_rec_runs(
+    mode: str, lo: int, hi: int, d: int, max_terms: int | None, base_bits: int
+) -> tuple[int, list[int]]:
+    """``_certify_rec`` as ``(ones, rest)``: its terms are ``[1] * ones + rest`` (#535)."""
+    if mode != "engel" or lo < d:
+        return 0, _certify_rec(mode, lo, hi, d, max_terms, base_bits)
+    ones, rest, _ = _certify_rec_map_runs(mode, lo, hi, d, max_terms, base_bits, False)
+    return ones, rest
+
+
 def _certified_block_recursive(
     mode: str, digits: str, max_terms: int | None = None, base_bits: int = 4096
 ) -> list[int]:
@@ -1104,6 +1267,29 @@ def _certify_greedy_interval(
         lo = lo_next
         d = d * a_lo
     return out
+
+
+def _certify_greedy_interval_runs(
+    lo: int, hi: int, d: int, max_terms: int | None
+) -> tuple[int, list[int]]:
+    """``_certify_greedy_interval`` as ``(ones, rest)``: its terms are ``[1] * ones + rest`` (#535).
+
+    From an interval above 1 each greedy step takes the unit fraction 1/1 and maps ``[lo, hi]``
+    to ``[lo - d, hi - d]``, exactly, so the run of terms 1 has ``lo // d`` terms, within
+    ``max_terms`` (and within 64 for a point when ``max_terms`` is None). It ends the expansion
+    when it reaches 0; otherwise ``_certify_greedy_interval`` goes on from the interval it leaves.
+    """
+    max_terms = _validate_max_terms(max_terms)
+    if max_terms == 0 or lo <= 0 or hi < lo or d <= 0 or lo < d:
+        return 0, _certify_greedy_interval(lo, hi, d, max_terms)
+    cap = (64 if max_terms is None else max_terms) if lo == hi else max_terms
+    k = int(lo // d)
+    if cap is not None and k > cap:
+        k = cap
+    lo, hi = lo - k * d, hi - k * d
+    if lo == 0 or (cap is not None and k == cap):
+        return k, []
+    return k, _certify_greedy_interval(lo, hi, d, None if cap is None else cap - k)
 
 
 def _certified_greedy_digits(digits: str, max_terms: int | None = None) -> list[int]:

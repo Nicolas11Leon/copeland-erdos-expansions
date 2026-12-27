@@ -1,15 +1,16 @@
 """The findings of the 2026-12-25 audit of ceexp 4.2.0, as the behaviour the 4.2.1 tickets must reach.
 
 Each test states the correct behaviour of one reproduction of the audit (areas S03, S04, S05, S07,
-S08, S11, S12 and S16 of ``docs/plans/BACKLOG_V4_2_1.md``) and fails on 4.2.0, so it carries
-``unittest.expectedFailure`` until its ticket lands. The ticket removes the decorator in the same
+S08, S11, S12 and S16 of ``docs/plans/BACKLOG_V4_2_1.md``), or of a finding of the 4.2.1 cycle
+(``V421-2.5``), and fails on 4.2.0, so it carries ``unittest.expectedFailure`` until its ticket
+lands. The ticket removes the decorator in the same
 change: an unexpected success makes the suite fail, so a fix cannot land without turning its
 reproduction into an ordinary test. ``tests/test_frozen_v4_2_0.py`` checks the same areas on
 wider grids, and lets a known failure change only into the oracle's answer.
 
-The two reproductions that do not end on 4.2.0 run under a guard: the self-extension of a batch
-stops after 64 rows, and the elementary functions on wide initial enclosures run in a child
-process with a time limit.
+The three reproductions that do not end on 4.2.0 run under a guard: the self-extension of a batch
+stops after 64 rows, and the elementary functions on wide initial enclosures and the verification
+of certificates of rational intervals far above 1 run in a child process with a time limit.
 """
 
 from __future__ import annotations
@@ -219,6 +220,49 @@ class TestAuditV421(unittest.TestCase):
                 outcomes[label] = type(exc).__name__
         self.assertEqual(outcomes, dict.fromkeys(tampered, False))
 
+
+    # --- V421-2.5 (#535) ----------------------------------------------------------------------
+
+    def test_certificates_of_rational_intervals_far_above_one_get_a_verdict(self) -> None:
+        # Engel and greedy Egyptian take a term 1 and lo - den per step from an interval above 1,
+        # and 4.2.0 keeps each term in a list: with a numerator of 31 digits, about 8.3e28 steps,
+        # it never returns. The verdict is the one of the definition: 8.3e28 terms 1, then
+        # [5/12, 6/12], whose first terms differ. The child has a time limit, and a memory limit
+        # where the platform allows one.
+        code = (
+            "import dataclasses\n"
+            "import re\n"
+            "from fractions import Fraction\n"
+            "try:\n"
+            "    import resource\n"
+            "    resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))\n"
+            "except (ImportError, ValueError, OSError):\n"
+            "    pass\n"
+            "from ceexp.certificate import (_compute_interval_sha256, _compute_terms_sha256,\n"
+            "    certify_rational_interval, verify_certificate)\n"
+            "lo, hi, den = '1' + '0' * 29 + '1', '1' + '0' * 29 + '2', '12'\n"
+            "for algo in ('engel', 'greedy_egyptian'):\n"
+            "    c = certify_rational_interval(algo, Fraction(1, 3), Fraction(1, 2))\n"
+            "    c = dataclasses.replace(c, lo_num=lo, hi_num=hi, den=den, terms=(),\n"
+            "        terms_sha256=_compute_terms_sha256(()), interval_sha256=_compute_interval_sha256(\n"
+            "        c.algorithm, c.base, lo, hi, den, c.max_terms, c.guarantee_level, c.guard))\n"
+            "    for strict in (False, True):\n"
+            "        r = verify_certificate(c, strict_maximal=strict)\n"
+            "        print(r.status, re.search(r'[0-9]{10,}', r.detail).group())\n"
+            "    try:\n"
+            "        certify_rational_interval(algo, Fraction(int(lo), 12), Fraction(int(hi), 12))\n"
+            "    except MemoryError:\n"
+            "        print('MemoryError')\n"
+        )
+        try:
+            out = subprocess.run(
+                [sys.executable, "-c", code], capture_output=True, text=True, timeout=10, env=dict(os.environ)
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("the certificates far above 1 got no verdict within 10 seconds")
+        n = "83333333333333333333333333333"
+        expected = [f"OK_PREFIX_CERTIFIED {n}", f"NON_MAXIMAL_PREFIX {n}", "MemoryError"]
+        self.assertEqual(out.stdout.splitlines(), expected * 2, out.stderr[-2000:])
 
 if __name__ == "__main__":
     unittest.main()
