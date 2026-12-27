@@ -17,6 +17,7 @@ import io
 import itertools
 import json
 import math
+import operator
 import re
 import struct
 import sys
@@ -137,6 +138,10 @@ def _parse_nonneg_decimal(raw: Any, field: str) -> str:
         raise ValueError(f"{field} must be a non-empty ASCII decimal string")
     _validate_decimal_digits(raw)
     return raw.lstrip("0") or "0"
+
+
+# The type set of terms that _parse_int_term returns unchanged (#509).
+_EXACT_INT_TYPE = frozenset((int,))
 
 
 def _parse_int_term(raw: Any) -> int:
@@ -576,7 +581,12 @@ class ExpansionCertificate:
         else:
             if not isinstance(raw_terms, list | tuple):
                 raise ValueError("terms must be a sequence")
-            terms = tuple(_parse_int_term(t) for t in raw_terms)
+            if set(map(type, raw_terms)) <= _EXACT_INT_TYPE:
+                # _parse_int_term returns an exact int as it is: when every term is one, a
+                # single pass over their types replaces a call per term (#509).
+                terms = tuple(raw_terms)
+            else:
+                terms = tuple(_parse_int_term(t) for t in raw_terms)
         for fld in (
             "lo_num",
             "hi_num",
@@ -3136,7 +3146,9 @@ def verify_certificate(
     n_cert = len(cert_terms)
     n_exp = len(recomputed)
 
-    if n_cert <= n_exp and all(a == b for a, b in zip(cert_terms, recomputed)):
+    # The calls of `all(a == b for a, b in zip(cert_terms, recomputed))`, in the same order
+    # and stopping at the same term, without a Python frame per term (#509).
+    if n_cert <= n_exp and all(map(operator.eq, cert_terms, recomputed)):
         if n_cert == n_exp:
             ok_detail = (
                 (
