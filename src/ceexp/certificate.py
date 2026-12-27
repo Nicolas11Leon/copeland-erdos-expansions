@@ -2774,6 +2774,9 @@ class _OnesThenTerms(Collection[int]):
         return self.ones + len(self.rest)
 
     def __iter__(self) -> Iterator[int]:
+        if not self.ones:
+            # The list's own iterator: a chain would cost a step per term (#535).
+            return iter(self.rest)
         # Past sys.maxsize ones no iteration can reach the rest.
         ones = itertools.repeat(1, self.ones) if self.ones <= sys.maxsize else itertools.repeat(1)
         return itertools.chain(ones, self.rest)
