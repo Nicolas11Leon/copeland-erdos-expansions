@@ -79,7 +79,7 @@ def _radicals(seq: Iterable[int]) -> list[int]:
         if found is None:
             break  # the kernel refused the sequence: Python reads the rest
         window, read = found
-        rads.extend(window)
+        rads += window
         index += read
         if read < _RADICAL_WINDOW and index < len(seq):
             # The window stopped before an element that is not an int, or an int past

@@ -50,10 +50,11 @@ _LAST_WINDOW = 1 << 16
 # terms on the windows are at least as fast (contract version 9, Speed).
 WINDOW_MIN_LENGTH = 16
 
-# The types whose elements the kernels take as a list, which the callers build, and the
-# codes of the integers of C, the formats of the arrays and views whose elements are ints.
+# The types that the kernels read, those whose elements they take as a list, which the
+# callers build, and the codes of the integers of C, the formats of the arrays and views
+# whose elements are ints.
+_SEQUENCES = frozenset((range, tuple, list))
 BUFFERS = frozenset((array, memoryview))
-_KINDS = BUFFERS | {range, tuple, list}
 _INT_CODES = frozenset("bBhHiIlLqQ")
 
 # Under these lengths the Python code reads an array or a view sooner than a kernel takes
@@ -63,9 +64,10 @@ WINDOW_MIN_BUFFER = _FIRST_WINDOW
 
 
 def _holds_ints(seq: Any, min_length: int) -> bool:
-    """Whether ``seq``, one of the ``BUFFERS``, holds ``min_length`` integers or more in a row."""
+    """Whether the Rust kernels are on and ``seq``, one of the ``BUFFERS``, holds
+    ``min_length`` integers or more in a row."""
     try:
-        if len(seq) < min_length:
+        if len(seq) < min_length or _backend.native() is None:
             return False
         if type(seq) is array:
             return seq.typecode in _INT_CODES
@@ -87,9 +89,9 @@ def readable(
     one difference: a window holds the terms of the list as it was when it was read.
     """
     kind = type(seq)
-    if kind not in _KINDS or kind in BUFFERS and not _holds_ints(seq, min_buffer):
-        return False
-    if _backend.native() is None:
+    if kind in BUFFERS:
+        return _holds_ints(seq, min_buffer)
+    if kind not in _SEQUENCES or _backend.native() is None:
         return False
     try:
         length = len(seq)  # type: ignore[arg-type]
