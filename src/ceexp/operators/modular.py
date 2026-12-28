@@ -13,6 +13,7 @@ from fractions import Fraction
 from ceexp import _backend
 from ceexp.operators._batches import (
     U64_MAX,
+    WINDOW_MIN_BUFFER,
     WINDOW_MIN_LENGTH,
     is_u64,
     native_windows,
@@ -71,11 +72,10 @@ def iter_modular_residue(seq: Iterable[int], *, base: int = 2) -> Iterator[int]:
     """Lazily yield ``f_b(n) = base**n mod n`` for each ``n`` in ``seq``."""
     if base < 1:
         raise ValueError("base must be >= 1")
-    if readable(seq, WINDOW_MIN_LENGTH) and is_u64(base):
-        for value in native_windows(
+    if readable(seq, WINDOW_MIN_LENGTH, WINDOW_MIN_BUFFER) and is_u64(base):
+        yield from native_windows(
             (seq,), "power_residue_window", lambda n: _residue_term(n, base), base
-        ):
-            yield value
+        )
         return
     if _backend._NATIVE is None:  # pure Python: pow() at once, as in v2.5.0
         for n in seq:

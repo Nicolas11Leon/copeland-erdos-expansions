@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from ceexp import _backend
 from ceexp._backend import U64_MAX
-from ceexp.operators._batches import readable
+from ceexp.operators._batches import BUFFERS, readable
 from ceexp.operators.arithmetic import RAD_NATIVE_MIN
 
 __all__ = [
@@ -17,7 +17,8 @@ __all__ = [
 
 # The Rust kernels of ceexp-core (contract version 14) compute the radicals of the ints
 # in [1, 2**64 - 1] of a list, tuple or range, up to _RADICAL_WINDOW elements per call,
-# and skip the ints below 1; long windows run on the thread pool. A window stops before
+# and skip the ints below 1; long windows run on the thread pool. They take the elements
+# of an array or a memoryview of integers as lists of that length. A window stops before
 # any other element, which the Python loop takes, so a list changed by the Python code
 # of such an element is read as the loop reads it. Other iterables are read one term at
 # a time, and each int from RAD_NATIVE_MIN on goes to the kernel of rad. Under
@@ -64,6 +65,10 @@ def _radicals(seq: Iterable[int]) -> list[int]:
     if not readable(seq, RADICALS_NATIVE_MIN):
         return [_rad(a) for a in seq if a >= 1]
     rads: list[int] = []
+    if type(seq) in BUFFERS:
+        for start in range(0, len(seq), _RADICAL_WINDOW):
+            rads += _radicals(seq[start : start + _RADICAL_WINDOW].tolist())  # type: ignore[attr-defined]
+        return rads
     index = 0
     # len(seq) is read at every step, as the iterator of a list reads it: the Python code
     # of an element that the kernel does not take may change the list.

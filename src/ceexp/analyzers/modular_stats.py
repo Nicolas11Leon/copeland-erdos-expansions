@@ -9,7 +9,7 @@ from itertools import islice
 
 from ceexp import _backend
 from ceexp._backend import is_u64
-from ceexp.operators._batches import readable
+from ceexp.operators._batches import BUFFERS, readable
 
 __all__ = [
     "ModularThermometerReport",
@@ -127,7 +127,7 @@ def analyze_modular_thermometer(
     # residuo modular)).
     if is_u64(base) and readable(seq, THERMOMETER_NATIVE_MIN):
         stats: tuple[int, int, int, int] | None = _backend.call_native(
-            "modular_thermometer", seq, base
+            "modular_thermometer", seq.tolist() if type(seq) in BUFFERS else seq, base  # type: ignore[attr-defined]
         )
         if stats is not None:
             extinctions, fermat_fixed, sum_num, sum_den = stats

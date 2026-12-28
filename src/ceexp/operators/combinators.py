@@ -7,12 +7,13 @@ from collections.abc import Iterable, Iterator
 from ceexp import _backend
 from ceexp.operators._batches import (
     U64_MAX,
+    WINDOW_MIN_BUFFER,
     WINDOW_MIN_LENGTH,
     is_base,
     is_u64,
-    native_digits,
     native_windows,
     optional_u64,
+    reachable,
     readable,
 )
 from ceexp.operators.arithmetic import rad
@@ -60,9 +61,10 @@ def _rad_of_product(a: int, b: int) -> int:
 
 def diag_rad(seq_a: Iterable[int], seq_b: Iterable[int]) -> Iterator[int]:
     """Yield diagonal radical ``rad(a_k * b_k)``."""
-    if readable(seq_a, WINDOW_MIN_LENGTH) and readable(seq_b, WINDOW_MIN_LENGTH):
-        for value in native_windows((seq_a, seq_b), "rad_lcm_window", _rad_of_product):
-            yield value
+    if readable(seq_a, WINDOW_MIN_LENGTH, WINDOW_MIN_BUFFER) and readable(
+        seq_b, WINDOW_MIN_LENGTH, WINDOW_MIN_BUFFER
+    ):
+        yield from native_windows((seq_a, seq_b), "rad_lcm_window", _rad_of_product)
         return
     for a, b in zip(seq_a, seq_b, strict=False):
         yield _rad_of_product(a, b)
@@ -90,8 +92,14 @@ def cross_pad(
         and optional_u64(cap_zeros)
         and is_base(base)
     ):
-        digits = native_digits(
-            "cross_pad_digits", values, zeros_seq, max_terms, max_digits, cap_zeros, base
+        digits: str | None = _backend.call_native(
+            "cross_pad_digits",
+            reachable(values, max_terms, max_digits),
+            reachable(zeros_seq, max_terms, max_digits),
+            max_terms,
+            max_digits,
+            cap_zeros,
+            base,
         )
         if digits is not None:
             return digits
@@ -159,11 +167,11 @@ def hex_combine(
         and optional_u64(cap_zeros)
         and is_base(base)
     ):
-        digits = native_digits(
+        digits: str | None = _backend.call_native(
             "hex_combine_digits",
-            values,
-            zeros_seq,
-            mod_seq,
+            reachable(values, max_terms, max_digits),
+            reachable(zeros_seq, max_terms, max_digits),
+            reachable(mod_seq, max_terms, max_digits),
             max_terms,
             max_digits,
             cap_zeros,

@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from itertools import islice
 
 from ceexp import _backend
-from ceexp.operators._batches import is_base, is_u64, native_digits, optional_u64, readable
+from ceexp.operators._batches import is_base, is_u64, optional_u64, reachable, readable
 
 __all__ = [
     "concat_digits",
@@ -179,7 +179,9 @@ def concat_digits(
 ) -> str:
     """Mode M0: classic concatenation ``0.a_1 a_2 a_3 ...`` (zero padding)."""
     if readable(seq) and optional_u64(max_terms) and optional_u64(max_digits) and is_base(base):
-        digits = native_digits("pad_const_digits", seq, 0, max_terms, max_digits, base)
+        digits: str | None = _backend.call_native(
+            "pad_const_digits", reachable(seq, max_terms, max_digits), 0, max_terms, max_digits, base
+        )
         if digits is not None:
             return digits
     text = _decimal_range(seq, 0, max_terms, max_digits, base)
@@ -214,7 +216,14 @@ def pad_const(
         and optional_u64(max_digits)
         and is_base(base)
     ):
-        digits = native_digits("pad_const_digits", seq, zeros, max_terms, max_digits, base)
+        digits: str | None = _backend.call_native(
+            "pad_const_digits",
+            reachable(seq, max_terms, max_digits),
+            zeros,
+            max_terms,
+            max_digits,
+            base,
+        )
         if digits is not None:
             return digits
     text = _decimal_range(seq, zeros, max_terms, max_digits, base)
@@ -253,8 +262,14 @@ def pad_linear(
         and optional_u64(max_digits)
         and is_base(base)
     ):
-        digits = native_digits(
-            "pad_linear_digits", seq, start_zeros, step, max_terms, max_digits, base
+        digits: str | None = _backend.call_native(
+            "pad_linear_digits",
+            reachable(seq, max_terms, max_digits),
+            start_zeros,
+            step,
+            max_terms,
+            max_digits,
+            base,
         )
         if digits is not None:
             return digits

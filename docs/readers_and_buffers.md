@@ -171,11 +171,19 @@ True
 
 `numpy.frombuffer(primes, dtype=numpy.uint64)` reads the same memory without a copy, for those who have NumPy; `ceexp` does not depend on it.
 
+**Operators and analyzers.** The functions of `ceexp.operators` and `ceexp.analyzers` that read a sequence of integers take `primes` as it is. With `ceexp-core`, those with a Rust kernel read an `array` or a `memoryview` of integers a window of at most 65,536 elements at a time, or only as far as `max_terms` and `max_digits` ask; only `analyze_modular_thermometer` builds a list of all the elements, about 40 bytes each, for the time of the call.
+
+```pycon
+>>> from ceexp.operators import concat_digits
+>>> concat_digits(primes, max_digits=30)
+'235711131719232931374143475359'
+```
+
 **When to convert.** Each access by index builds a new `int`. A loop that reads the same primes many times is faster on `primes.tolist()`, which builds them once ([Section 4](#4-what-each-step-costs)).
 
 ## 3. Radicals as a Buffer
 
-`rad_sequence_buffer(seq)` (in `ceexp.operators`) returns the radicals of `rad_sequence(seq)`, in the same order, as a read-only `memoryview` of format `"Q"`. With `ceexp-core`, the Rust kernel of `rad_sequence` computes the radicals of an exact `range`, `tuple` or `list` a window of 65,536 terms at a time, and its values go to the buffer without a list of the whole sequence.
+`rad_sequence_buffer(seq)` (in `ceexp.operators`) returns the radicals of `rad_sequence(seq)`, in the same order, as a read-only `memoryview` of format `"Q"`. With `ceexp-core`, the Rust kernel of `rad_sequence` computes the radicals of an exact `range`, `tuple` or `list`, or of an `array` or `memoryview` of integers, a window of 65,536 terms at a time, and its values go to the buffer without a list of the whole sequence.
 
 ```pycon
 >>> from ceexp.operators import rad_sequence, rad_sequence_buffer
