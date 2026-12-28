@@ -1514,7 +1514,9 @@ eight thresholds of the products, divisions and gcds keep the values they had, e
 `calibrate (aarch64)` on a Neoverse V3 of GitHub's ARM runners,
 `benchmarks/results/calibration_aarch64.md`): `KARATSUBA_MUL` goes to 24 and `GCD_DC` to 800,
 `RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes
-these values from `cfg!(target_arch = "aarch64")`.
+these values from `cfg!(target_arch = "aarch64")`. Both calibrations were repeated for
+4.2.1 (#515), on the i5-10300H and on Neoverse N2 and V3, with `NTT_MAT2` for the first time
+on aarch64: no value changes (`benchmarks/results/evidence_v4.2.1_x86_64_aarch64.md`).
 
 ## Acceptance of a Port
 

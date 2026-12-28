@@ -58,9 +58,9 @@ Harness: `benchmarks/bench_native_operators.py`, with its tables in the [contrac
 
 ## Amendment (2026-12-28, arrays and views of integers)
 
-`primes_up_to_buffer` (4.1.0) and `rad_sequence_buffer` (4.2.0) return a `memoryview` of 64-bit integers, and the operators read such a view, or an `array`, one element at a time in Python: over 50,000 primes, 5 to 44 times slower than over the same list (#515). Reading an exact `array`, or a `memoryview` of one dimension, of integers runs no Python code and consumes nothing, so design 3 covers both.
+`primes_up_to_buffer` (4.1.0) and `rad_sequence_buffer` (4.2.0) return a `memoryview` of 64-bit integers, and the operators read such a view, or an `array`, one element at a time in Python: over 4,096 and 50,000 primes, 3 to 41 times slower than over the same list, on x86_64 and aarch64 (#515). Reading an exact `array`, or a `memoryview` of one dimension, of integers runs no Python code and consumes nothing, so design 3 covers both.
 
 - `ceexp` reads them ahead and gives the kernels lists of their elements: a window for the lazy operators, what the limits let it read for a digit builder. The kernels and their contract do not change.
 - It does so from 16 elements on, and from 64 for the lazy operators, whose windows cost more here (below); shorter arrays and views stay in Python, which returns sooner.
-- **No difference remains for them.** In 4.2.0 the lazy operators saw every change that the caller made to an array while they ran. They still do: with each term they read its elements again, about 75 ns, and compute it again if they have changed. Lists keep the difference recorded above.
+- **No difference remains for them.** In 4.2.0 the lazy operators saw every change that the caller made to an array while they ran. They still do: with each term they read its elements again and compute it again if they have changed; the list and that second reading take about 70 ns per term. Lists keep the difference recorded above.
 - The kernels could read the buffer itself, without a list. That changes the contract of the bridge, and is left for a later version. NumPy arrays are still read one element at a time; `memoryview(a)` of a one-dimensional array of integers takes the new path.
