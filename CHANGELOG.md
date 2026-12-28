@@ -161,6 +161,13 @@
   - The memory that glibc returns to the kernel and asks for again costs up to 9 % of a public call and 4 to 14 % of a continued fraction, and the setting of the official comparisons (`MALLOC_MMAP_THRESHOLD_=131072`) makes six calls 5 to 17 % slower than in a normal process. Nothing changes for it here; asking for fewer blocks is left for 4.3.0.
   - Without `gmpy2`, Python reads the decimal text of a certificate even with `ceexp-core`. That is 27 to 47 % of `certify_expansion` at 100,000 digits, which takes 1.43 to 2.16 times as long as with `gmpy2` (x86_64, one thread). A kernel for it needs a new contract, so it is left for 4.3.0.
   - New scripts: `benchmarks/bench_arrays.py`, `benchmarks/bench_rational_sums.py` and `benchmarks/bench_processes_and_heap.py`.
+- **Usage guides (#516):** how to choose what depends on the workload, measured on this version. No function, parameter or default changes (audit S07, S09, S21 and the radicals).
+  - `docs/readers_and_buffers.md` says how to choose the block size of a `.ceexp` container: 256 terms to query it, 32 for hundreds of short queries on one open reader, 2,048 or more to read it from end to end, and a rule for longer containers. Opening costs about 7 µs per block, which the audit had left out. Its tables are measured again on this version.
+  - `docs/api.md` says when `certify_batch` gains with several processes: from about 25 ms of work in one process where the workers start with `fork`, and 250 ms with `spawn`. These figures replace those of 1.x. It also says that in base 10 the positional operators keep the limit of `str(int)`, which `int_to_digits` does not have.
+  - Five examples of `docs/api.md` raised `ValueError`: those of `formal_pierce_tree`, `formal_engel_tree`, `formal_luroth_tree`, `formal_rational_tree` and `trace_formal_branch`. They are corrected.
+  - `docs/tutorial.md` has three more cases: an archive in blocks, integers past the limit of `str(int)`, and a batch in one process.
+  - `tests/test_usage_guides.py` runs the seven cases and every inline example of `docs/api.md` on each backend of the suite. Until now only the tutorial ran, with pure Python.
+  - New script: `benchmarks/bench_usage_guides.py`.
 
 ## 4.2.0 (2026-12-25)
 

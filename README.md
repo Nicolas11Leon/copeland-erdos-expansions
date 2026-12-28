@@ -27,6 +27,7 @@ As a concrete stress benchmark on a classical reference constant (`C = 0.2357111
 pip install ceexp               # zero required dependencies (Python 3.11+)
 pip install "ceexp[rust]"       # recommended: in-house Rust + assembly kernels (ceexp-core, 0 external math deps, abi3 wheels for Linux/macOS/Windows)
 pip install "ceexp[fast]"       # optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
+pip install "ceexp[rust,fast]"  # both: the fastest for certificates of thousands of digits, whose decimal text gmpy2 reads
 pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
 cargo add ceexp-bigint          # standalone zero-dependency Rust integer crate on crates.io (0.1.0, MIT OR Apache-2.0)
 ```
@@ -257,7 +258,7 @@ paper/            Paper 1 (LaTeX + PDF) and JOSS manuscript (paper.md + repro sc
 paper2/..paper7/  Companion manuscripts (Papers 2–4 and 6–7) with self-contained verifiers
 papers/           Canonical index (papers/INDEX.yaml) and Papers 8–25 with self-contained verifiers
 lean_formalizacion/  Lean 4 + Mathlib formalization of the statements marked (Lean) in Papers 1–4 and 6–25
-docs/             API reference (docs/api.md), native contract, author nomenclature, roadmap, plans, ADRs (0001–0015)
+docs/             Tutorial (docs/tutorial.md), API reference (docs/api.md), guide to readers and buffers, native contract, author nomenclature, roadmap, plans, ADRs (0001–0015)
 AGENTS.md         Project constitution, strict nomenclature originality policy, and CI phase-gate rules
 ```
 
