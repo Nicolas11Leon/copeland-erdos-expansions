@@ -256,11 +256,16 @@ def oppenheim_expansion(
         if rem == 0:
             break
 
-        num_next = rem * _to_backend_int(r_num)
-        den_next = den * _to_backend_int(r_den)
-        g = _gcd_int(num_next, den_next)
-        num = num_next // g
-        den = den_next // g
+        # The next point is (rem r_num) / (den r_den), in (0, 1]. When r_den is 1, as in every
+        # step of ENGEL and LUROTH, the denominator stays and bounds the numerator: no gcd
+        # is needed to keep them small (V421-5.1), and a periodic orbit still repeats one of
+        # its states, since the next pair depends on the pair alone.
+        num = rem * _to_backend_int(r_num)
+        if r_den != 1:
+            den *= _to_backend_int(r_den)
+            g = _gcd_int(num, den)
+            num //= g
+            den //= g
 
     return out
 
@@ -431,10 +436,12 @@ def reconstruct_oppenheim(
 ) -> Fraction:
     """Reconstruct the exact rational sum of a finite Oppenheim prefix under ``scheme``.
 
-    Guarantee: Exact (exact Fraction Horner summation).
+    Guarantee: Exact (Horner summation in exact integers, reduced once at the end).
     """
     _validate_scheme(scheme)
-    acc = Fraction(0)
+    # The sum is num / den, reduced once at the end: a gcd per term took most of the time
+    # (V421-5.1). It is 0 only before the first term, when den is 1.
+    num, den = 0, 1
     for idx in range(len(terms) - 1, -1, -1):
         t = terms[idx]
         if isinstance(t, bool) or not isinstance(t, int):
@@ -444,13 +451,14 @@ def reconstruct_oppenheim(
         if t == 1:
             if scheme.unit_term != 1:
                 raise ValueError(f"term 1 is invalid for scheme {scheme.name!r} with unit_term={scheme.unit_term}")
-            if acc != 0:
+            if num != 0:
                 raise ValueError("term 1 can only appear as the final terminating term")
-            acc = Fraction(1)
+            num = 1
         else:
+            # 1/t + (num/den) * (r_den / (t * r_num))
             r_num, r_den = _eval_scheme_ratio(scheme, t)
-            acc = Fraction(1, t) + acc * Fraction(r_den, t * r_num)
-    return acc
+            num, den = den * r_num + num * r_den, den * t * r_num
+    return Fraction(num, den)
 
 
 __all__ = [
