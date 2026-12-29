@@ -89,7 +89,7 @@ fn done<T>(result: Result<T, Error>) -> T {
 
 /// Up to this many limbs, [`Integer::checked_shl`] shifts limb by limb into the room of the
 /// result, for less than filling it with zeros and calling the kernel.
-const SHORT_SHIFT: usize = 4;
+const SHORT_SHIFT: usize = 8;
 
 /// The number of limbs of `limbs` below its trailing zero limbs.
 fn significant(limbs: &[u64]) -> usize {
