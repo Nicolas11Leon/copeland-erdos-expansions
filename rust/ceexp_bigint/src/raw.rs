@@ -87,6 +87,10 @@ fn done<T>(result: Result<T, Error>) -> T {
     }
 }
 
+/// Up to this many limbs, [`Integer::checked_shl`] shifts limb by limb into the room of the
+/// result, for less than filling it with zeros and calling the kernel.
+const SHORT_SHIFT: usize = 4;
+
 /// The number of limbs of `limbs` below its trailing zero limbs.
 fn significant(limbs: &[u64]) -> usize {
     limbs
@@ -560,7 +564,21 @@ impl Integer {
     }
 
     /// `self << k`, refused when the result could exceed [`MAX_BITS`].
+    #[inline]
     pub fn checked_shl(&self, k: u64) -> Result<Integer, Error> {
+        if let Some(x) = self.small() {
+            if k < 128 && k <= u64::from(x.leading_zeros()) {
+                // `x 2^k < 2^128`: the result stays inline.
+                return Ok(Integer::from_small(self.is_negative(), x << k));
+            }
+        }
+        self.shl_wide(k)
+    }
+
+    /// [`Integer::checked_shl`] when the result needs the heap or `self` is zero, out of
+    /// line as [`Integer::add_large`].
+    #[inline(never)]
+    fn shl_wide(&self, k: u64) -> Result<Integer, Error> {
         if self.is_zero() || k == 0 {
             return self.try_clone();
         }
@@ -573,10 +591,6 @@ impl Integer {
         };
         let negative = self.is_negative();
         if let Some(x) = self.small() {
-            if bits <= 128 {
-                // `x < 2^(128 - k)`, so `k < 128`: the result stays inline.
-                return Ok(Integer::from_small(negative, x << k));
-            }
             if bits <= 192 {
                 // Three limbs, from the two halves of `x 2^k` over 256 bits.
                 let (low, high) = if k < 128 {
@@ -590,22 +604,36 @@ impl Integer {
             }
         }
         let limbs = self.limbs();
-        // `bits <= MAX_BITS = 2^32`: the counts fit a `usize` on every target.
+        // `bits <= MAX_BITS = 2^32`: the counts fit a `usize` on every target. The top limb
+        // of the result, limb `len - 1 >= 2`, holds its top bit, so it is not zero.
         let len = usize::try_from(bits.div_ceil(64)).map_err(|_| Error::TooLarge)?;
         let whole = usize::try_from(k / 64).map_err(|_| Error::TooLarge)?;
         let part = (k % 64) as u32;
         let mut shifted = Fallible::vec(len)?;
-        shifted.resize(len, 0);
-        let end = whole + limbs.len();
+        shifted.resize(whole, 0);
         if part == 0 {
-            shifted[whole..end].copy_from_slice(limbs);
+            shifted.extend_from_slice(limbs);
+        } else if limbs.len() <= SHORT_SHIFT {
+            // `limb 2^part` over 128 bits: its low half joins the bits that the limb below
+            // shifted out, and there is a limb above the top one only when it gets some.
+            let mut below = 0;
+            shifted.extend(limbs.iter().map(|&limb| {
+                let both = u128::from(limb) << part;
+                both as u64 | std::mem::replace(&mut below, (both >> 64) as u64)
+            }));
+            if below != 0 {
+                shifted.push(below);
+            }
         } else {
+            shifted.resize(len, 0);
+            let end = whole + limbs.len();
             let out = crate::asm::shl_bits(&mut shifted[whole..end], limbs, part);
             if out != 0 {
                 shifted[end] = out;
             }
         }
-        Ok(Integer::new(negative, SmallLimbs::from_vec(shifted)))
+        debug_assert!(shifted.len() == len && len > 2 && shifted[len - 1] != 0);
+        Ok(Integer(large(negative, shifted)))
     }
 
     /// `floor(self / 2**k)`, as Python's `self >> k`.
@@ -1089,10 +1117,18 @@ fn mul_small(negative: bool, x: u128, y: u128) -> Result<Integer, Error> {
 /// four come from [`Fallible`].
 #[inline(never)]
 fn mul_wide(negative: bool, x: u128, y: u128) -> Result<Integer, Error> {
-    Ok(Integer::new(
-        negative,
-        SmallLimbs::from_slice::<Fallible>(&mul::mul_dwords(x, y))?,
-    ))
+    let product = mul::mul_dwords(x, y);
+    if product[2] | product[3] == 0 {
+        return Ok(Integer::from_small(negative, wide(&product[..2])));
+    }
+    // All four limbs at once, which costs no call to copy them, and the top one off when it
+    // is zero: the room is that of four in both cases.
+    let mut limbs = Fallible::vec(4)?;
+    limbs.extend_from_slice(&product);
+    if product[3] == 0 {
+        limbs.truncate(3);
+    }
+    Ok(Integer(large(negative, limbs)))
 }
 
 /// Whether [`Integer::fraction_join`] shares the transforms of its products, for operands
@@ -1128,7 +1164,9 @@ fn mul_magnitudes(a: &[u64], b: &[u64]) -> Result<SmallLimbs, Error> {
     let mut product = zeroed(an + bn)?;
     if bn == 1 {
         product[an] = crate::asm::mul_1(&mut product[..an], a, b[0]);
-    } else if a == b {
+    } else if core::ptr::eq(a, b) || (a[0] == b[0] && a == b) {
+        // Two different numbers most often differ in their low limb already, which costs no
+        // call to compare them.
         let mut scratch = zeroed(mul::sqr_scratch_len(an))?;
         mul::sqr(&mut product, a, &mut scratch);
     } else {
@@ -1859,10 +1897,23 @@ mod tests {
     use std::hash::{BuildHasher, RandomState};
 
     use super::{
-        Fallible, Integer, Large, LargeNeg, MAX_BITS, Reserve, Small, SmallNeg, compare, decrement,
-        increment,
+        Fallible, Integer, Large, LargeNeg, MAX_BITS, Reserve, SHORT_SHIFT, Small, SmallNeg,
+        compare, decrement, increment,
     };
     use crate::Error;
+
+    /// SplitMix64, for reproducible limbs.
+    struct SplitMix64(u64);
+
+    impl SplitMix64 {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        }
+    }
 
     #[test]
     fn fraction_joins_match_their_three_products() {
@@ -2039,6 +2090,80 @@ mod tests {
         assert_eq!((-&top - &Integer::ONE).0, LargeNeg(vec![0, 0, 1]));
         let full = Integer::from_limbs_le(&[u64::MAX; 3]);
         assert_eq!((full + &Integer::ONE).0, Large(vec![0, 0, 0, 1]));
+    }
+
+    /// `(-1)^negative |x| y`, by a doubling and at most a sum for each bit of `y`.
+    fn by_doublings(negative: bool, x: &Integer, y: u128) -> Integer {
+        let x = if x.is_negative() { -x } else { x.clone() };
+        let mut sum = Integer::ZERO;
+        for i in (0..128 - y.leading_zeros()).rev() {
+            sum = &sum + &sum;
+            if y >> i & 1 == 1 {
+                sum = &sum + &x;
+            }
+        }
+        if negative { -sum } else { sum }
+    }
+
+    #[test]
+    fn shifts_of_every_short_length_match_doublings() {
+        let mut rng = SplitMix64(0x521);
+        for n in 0..=SHORT_SHIFT + 2 {
+            for top in [1, u64::MAX, 1 << 63, rng.next() | 1] {
+                let mut limbs: Vec<u64> = (0..n).map(|_| rng.next()).collect();
+                if let Some(last) = limbs.last_mut() {
+                    *last = top;
+                }
+                let x = Integer::from_limbs_le(&limbs);
+                let mut doubled = x.clone();
+                for k in 0..if cfg!(miri) { 3 } else { 260 } {
+                    assert_eq!(x.checked_shl(k), Ok(doubled.clone()), "{limbs:x?} by {k}");
+                    assert_eq!((-&x).checked_shl(k), Ok(-&doubled), "-{limbs:x?} by {k}");
+                    doubled = &doubled + &doubled;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn products_of_two_limbs_match_doublings() {
+        let mut rng = SplitMix64(0x522);
+        let mut lengths = [0; 5];
+        for bits in (1..=128_u32).step_by(if cfg!(miri) { 31 } else { 1 }) {
+            for other in (1..=128_u32).step_by(if cfg!(miri) { 31 } else { 3 }) {
+                let mut draw = |bits: u32| {
+                    let x = u128::from(rng.next()) << 64 | u128::from(rng.next());
+                    (x | 1 << 127) >> (128 - bits)
+                };
+                let (x, y) = (draw(bits), draw(other));
+                let (a, b) = (Integer::from_small(false, x), Integer::from_small(true, y));
+                let product = a.checked_mul(&b).unwrap();
+                assert_eq!(product, by_doublings(true, &a, y), "{x:#x} by {y:#x}");
+                assert_eq!(
+                    b.checked_mul(&b).unwrap(),
+                    by_doublings(false, &b, y),
+                    "{y:#x}^2"
+                );
+                lengths[product.limbs().len()] += 1;
+            }
+        }
+        assert!(lengths[1..].iter().all(|&count| count > 0), "{lengths:?}");
+        let ones = Integer::from_small(false, u128::MAX);
+        assert_eq!(
+            ones.checked_mul(&ones).unwrap().0,
+            Large(vec![1, 0, u64::MAX - 1, u64::MAX])
+        );
+        // Every limb of a product of two powers of 2 is zero but one.
+        for (i, j) in [(64, 0), (64, 64), (127, 64), (127, 127), (100, 28)] {
+            let (x, y) = (1_u128 << i, 1_u128 << j);
+            let product = Integer::from_small(false, x)
+                .checked_mul(&Integer::from_small(false, y))
+                .unwrap();
+            assert_eq!(
+                product,
+                by_doublings(false, &Integer::from_small(false, x), y)
+            );
+        }
     }
 
     #[test]
