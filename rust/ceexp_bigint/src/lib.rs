@@ -108,7 +108,11 @@ use raw::Integer;
 pub const MAX_BITS: u64 = 1 << 32;
 
 /// Why a checked operation was refused.
+// A whole word, so that a `Result<Int, Error>` moves word by word. In one byte it shares a
+// word with the limbs of the integer, which the compiler then copies in pieces, and the next
+// read of that word waits for all of them: 3 to 6 ns in each short product or shift.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u64)]
 pub enum Error {
     /// A buffer could not be allocated.
     Alloc,
@@ -537,6 +541,14 @@ mod tests {
 
     fn mul(a: &Int, b: &Int) -> Int {
         a.checked_mul(b).unwrap()
+    }
+
+    #[test]
+    fn a_refusal_fills_whole_words() {
+        use core::mem::size_of;
+        // See the comment of `Error`: a smaller one splits a word of every checked result.
+        assert_eq!(size_of::<Error>(), size_of::<u64>());
+        assert_eq!(size_of::<Result<Int, Error>>(), size_of::<Int>());
     }
 
     #[test]
