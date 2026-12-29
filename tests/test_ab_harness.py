@@ -284,6 +284,33 @@ class TestAbRelease(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 ab_release.main([*argv[:-1], *pads])
 
+    def test_crossed_libraries_and_a_choice_of_configurations(self) -> None:
+        calls: list[tuple[str, str, tuple[str, ...]]] = []
+
+        def fake(src: Path, native: Path, call: str, canonical: str, hidden: tuple[str, ...]) -> dict:
+            calls.append((src.name, native.name, hidden))
+            return {"seconds": 2.0 if native.name == "core-old" else 1.0, "peak_mib": 20.0, "sha256": "d",
+                    "rust": "ceexp_core" not in hidden, "gmpy2": "gmpy2" not in hidden}
+
+        real = ab_release.run
+        argv = ["run", "--base", "4.2.0", "--base-src", "old", "--base-native", "core-old", "--src", "new", "--native", "core-new",
+                "--label", "qa", "--rounds", "3", "--seed", "1", "--only", "ln", "--cross", "--variants", "pure", "+rust"]
+        out = io.StringIO()
+        with mock.patch.object(ab_release, "run", lambda *a, **k: real(*a, runner=fake, **k)):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(ab_release.main(argv), 0)
+        self.assertEqual({hidden for _, _, hidden in calls}, {("gmpy2", "ceexp_core"), ("gmpy2",)})
+        pairs = [(src, native) for src, native, _ in calls]
+        self.assertEqual({pair: pairs.count(pair) for pair in set(pairs)},
+                         {("old", "core-old"): 12, ("new", "core-new"): 6, ("old", "core-new"): 6, ("new", "core-old"): 6})
+        tables = out.getvalue().split("\n\n| workload")
+        self.assertEqual(len(tables), 3)
+        self.assertIn("4.2.0 with the ceexp_core of qa best (s)", tables[1])
+        self.assertIn("| `ln` | +rust | 2.0000 | 1.0000 | 0.500 | 1.000 |", tables[1])
+        self.assertIn("qa with the ceexp_core of 4.2.0 best (s)", tables[2])
+        self.assertIn("| `ln` | +rust | 2.0000 | 2.0000 | 1.000 | 1.000 |", tables[2])
+        self.assertNotIn("+gmpy2", out.getvalue())
+
     def test_the_other_releases_need_a_label_and_two_folders(self) -> None:
         self.assertEqual(ab_release.parse_tree(f"4.1.0=a{os.pathsep}b"), ("4.1.0", (Path("a"), Path("b"))))
         for bad in ("a", f"=a{os.pathsep}b", "4.1.0=a", f"4.1.0={os.pathsep}b", f"4.1.0=a{os.pathsep}"):

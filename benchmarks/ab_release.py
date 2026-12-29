@@ -29,7 +29,10 @@ during which other programs took more than 8 % of the CPUs are run again, all of
 ``--pad 450`` is the control of the layout of the process: the release and the candidate also
 run with 450 functions that nothing calls, each compared with the release in a table of its
 own. Their workloads run the same code as without them, so a ratio that comes and goes with
-the pads belongs to where the objects of the process lie, not to the code.
+the pads belongs to where the objects of the process lie, not to the code. ``--cross`` tells
+the two halves of a version apart: the release also runs with the ``ceexp_core`` of the
+candidate, and the candidate with that of the release, which must have the same contract
+version. ``--variants`` limits a repetition to the configurations in doubt.
 """
 
 from __future__ import annotations
@@ -65,20 +68,23 @@ def run(
     seed: int | None,
     runner: Runner = bench_release._run,
     guard: Optional[foreign_load.Guard] = None,
+    configurations: Optional[list[str]] = None,
 ) -> Runs:
     """The runs of every workload, by configuration. ``trees`` maps the label of the
     release, of any other releases and, last, of the candidate to their ``src`` and native
-    folders. The first one runs twice in each round, the others once."""
+    folders. The first one runs twice in each round, the others once. ``configurations`` are
+    suffixes of ``VARIANTS``, all of them by default."""
     guard = guard or foreign_load.Guard()
+    variants = [v for v in bench_release.VARIANTS if configurations is None or v[0] in configurations]
     base, *others = trees
     sides = [(base, trees[base]), (base + CONTROL, trees[base]), *((name, trees[name]) for name in others)]
     rng = random.Random(seed)
     runs: Runs = {}
     for workload in workloads:
         call, canonical = bench_release.WORKLOADS[workload]
-        runs[workload] = {name + suffix: [] for name, _ in sides for suffix in VARIANTS}
+        runs[workload] = {name + suffix: [] for name, _ in sides for suffix, _ in variants}
         for r in range(1, rounds + 1):
-            for suffix, hidden in rng.sample(bench_release.VARIANTS, len(bench_release.VARIANTS)):
+            for suffix, hidden in rng.sample(variants, len(variants)):
                 order = rng.sample(sides, len(sides))
                 what = f"{workload}{suffix or ' in pure Python'}, round {r}"
                 results = guard.run(
@@ -239,9 +245,17 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="layout control: the release and the candidate also run with N functions that nothing calls (repeatable)",
     )
+    p.add_argument(
+        "--cross",
+        action="store_true",
+        help="also run the release with the ceexp_core of the candidate, and the candidate with that of the release",
+    )
     p.add_argument("--rounds", type=int, default=11, help="rounds (default 11)")
     p.add_argument("--seed", type=int, help="seed of the order of the runs in each round")
     p.add_argument("--only", nargs="+", choices=sorted(bench_release.WORKLOADS), help="workloads to run")
+    p.add_argument(
+        "--variants", nargs="+", choices=[suffix or "pure" for suffix in VARIANTS], help="configurations to run (default: all)"
+    )
     p.add_argument("--json", type=Path, help="write every run to this file")
     foreign_load.add_argument(p, "configuration of a round")
     r = sub.add_parser("read", help="print the table of a file of run or of bench_release.py --json")
@@ -271,8 +285,17 @@ def main(argv: list[str] | None = None) -> int:
                     name = f"{label} with {n} unused functions"
                     trees[name] = (padded_tree(src, n, Path(folder) / f"t{len(trees)}"), native)
                     tables.append((args.base, name))
+            if args.cross:
+                for name, tree in (
+                    (f"{args.base} with the ceexp_core of {args.label}", (args.base_src, args.native)),
+                    (f"{args.label} with the ceexp_core of {args.base}", (args.src, args.base_native)),
+                ):
+                    trees[name] = tree
+                    tables.append((args.base, name))
             trees[args.label] = (args.src, args.native)
-            runs = run(trees, args.only or list(bench_release.WORKLOADS), args.rounds, args.seed, guard=guard)
+            configurations = None if args.variants is None else ["" if v == "pure" else v for v in args.variants]
+            workloads = args.only or list(bench_release.WORKLOADS)
+            runs = run(trees, workloads, args.rounds, args.seed, guard=guard, configurations=configurations)
         if args.json:
             meta = {
                 "rounds": args.rounds,
