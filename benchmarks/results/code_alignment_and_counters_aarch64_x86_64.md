@@ -1,6 +1,6 @@
 # Code alignment of the release builds, and hardware counters on aarch64 (4.3.0)
 
-> **Decision in 4.2.1 (V421-5.1, #515).** The wheels keep the default alignment and `ceexp_bigint::Error` stays as it is. That ticket changes a compiler option only if it wins on x86_64 and on aarch64 with no case more than 1 % slower, and neither the flags (§4) nor the error on a word (§5.5) does. Both were measured again there, on more machines and on the public calls: sections 7 and 8 of `evidence_v4.2.1_x86_64_aarch64.md`.
+> **Decision in 4.2.1.** The wheels keep the default alignment (V421-5.1, #515): that ticket changes a compiler option only if it wins on x86_64 and on aarch64 with no case more than 1 % slower, and the flags (§4) do not. They were measured again there, on more machines and on the public calls: section 7 of `evidence_v4.2.1_x86_64_aarch64.md`. The error takes a whole word, as §6 recommends: #515 had left it out for what it cost at some points of x86_64, and the release run (V421-6.1, #517) put it in, once it had found what the one-byte error cost in the operations of a few limbs (section 4.2 of `release_4.2.1_vs_4.2.0.md`).
 
 Two measurements that the run at rest of 4.2.0 (#451) left for 4.3.0, on the candidate of 4.2.0 (`qa` at `13165f4`), on 24 December 2026:
 

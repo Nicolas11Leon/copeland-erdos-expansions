@@ -4,6 +4,8 @@ Ticket V421-5.1 (#515) asks what the engine does on the public calls before anyb
 
 A threshold or an option changes only if it wins on both architectures with no case more than 1 % slower. The scalar mirror stays (S19).
 
+> **Two answers changed after this report, in the release run (V421-6.1, #517).** The gcd has another algorithm for the steps of Lehmer's method, and its two thresholds moved with it: `HGCD` from 120 to 192 limbs, and `GCD_DC` from 400 to 640 on x86_64. And the error of `ceexp-bigint` takes a whole word, against the end of section 8. Sections 4.1 and 4.2 of `release_4.2.1_vs_4.2.0.md` say why. The tables below stay as they were measured.
+
 ## Outcome
 
 | Question | Answer |
@@ -330,7 +332,9 @@ Time against 4.0.0, the branch and the branch with the error on a word (`#[repr(
 
 The error on a word takes back a quarter to all of the gaps that it explains; #487 read about half. The 2.2 % of `mul` at 10,000 digits on the N2 is placement: the aligned build of section 7 takes 0.984 of the time of the branch there.
 
-It does not enter 4.2.1. Against the branch, the points where it gains or loses 1 % outside the range of the control; the last two columns are a build with both flags of section 7 and `NTT_MAT2` at 192 as well, in the second run:
+This ticket left it out of 4.2.1. The release run (#517) put it in: compared with 4.0.0 operation by operation, every checked product, square and shift of up to 16 limbs had lost 4 to 11 ns since 4.1.0, which the telemetry cannot show because it starts at 1,000 digits. In the official run the same eight points read 0.53 to 1.01 of the time of 4.2.0 at the best, and none is above 1.01 at both the best and the median. The highest, `divrem` of 1,000 digits, reads 1.014 (1.006 at the median), and 0.999 (1.006) in the repetition. The losses below were the placement of that build.
+
+Against the branch, the points where it gains or loses 1 % outside the range of the control; the last two columns are a build with both flags of section 7 and `NTT_MAT2` at 192 as well, in the second run:
 
 | Point | x86_64 | A/A | N2, 5 jobs | V3, 1 job | with the alignment too: N2, 4 jobs | V3, 4 jobs |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
