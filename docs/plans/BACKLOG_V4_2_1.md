@@ -1,6 +1,6 @@
 # Backlog Maestro `ceexp v4.2.1` — «Afinado sin Pérdidas»
 
-- **Estado:** **Plan aprobado y congelado el `2026-12-26`; ciclo en curso.** 6 épicas (`E1`–`E6`) y 24 tickets atómicos (`V421-1.1`–`V421-6.2`, issues `#497`–`#518` salvo `#514`, `#531`, `#535` y `#537`). **Ampliaciones del `2026-12-26` y del `2026-12-27`** (decisiones del usuario): `V421-1.6` (`#531`), el fallo intermitente de QEMU en `asm-levels` que volvió a aparecer en el CI de `#490`; `V421-2.5` (`#535`), el verificador que no termina en intervalos racionales muy por encima de 1, que encontró la campaña de alteraciones de `#534`; y `V421-2.6` (`#537`), las verificaciones sin respuesta en puntos exactos de la egipcia voraz y de Lüroth, que encontró la comparación diferencial de `#536`. **Salida del `2026-12-28`** (decisión del usuario): `V421-4.3` (`#514`), la carga diferida del paquete, pasa a la `4.3.0` por la regla de su propio DoD, porque cambia un comportamiento observable que no se puede igualar (§3).
+- **Estado:** **Ciclo cerrado a la espera de la etiqueta (`v4.2.1`)**: plan aprobado y congelado el `2026-12-26`, resultados en la [sección 5](#5-cierre-del-ciclo-resultado-medido-de-cada-ticket). 6 épicas (`E1`–`E6`) y 24 tickets atómicos (`V421-1.1`–`V421-6.2`, issues `#497`–`#518` salvo `#514`, `#531`, `#535` y `#537`). **Ampliaciones del `2026-12-26` y del `2026-12-27`** (decisiones del usuario): `V421-1.6` (`#531`), el fallo intermitente de QEMU en `asm-levels` que volvió a aparecer en el CI de `#490`; `V421-2.5` (`#535`), el verificador que no termina en intervalos racionales muy por encima de 1, que encontró la campaña de alteraciones de `#534`; y `V421-2.6` (`#537`), las verificaciones sin respuesta en puntos exactos de la egipcia voraz y de Lüroth, que encontró la comparación diferencial de `#536`. **Salida del `2026-12-28`** (decisión del usuario): `V421-4.3` (`#514`), la carga diferida del paquete, pasa a la `4.3.0` por la regla de su propio DoD, porque cambia un comportamiento observable que no se puede igualar (§3).
 - **Regla de secuencia (decisión del usuario, `2026-12-26`):** la `4.3.0` no sale hasta que la línea `4.2` quede perfecta, según el criterio de cierre del §0. Lo que no llegue a la `4.2.1` sale en una `4.2.2` (o siguiente), no en la `4.3.0`.
 - **Milestone GitHub:** `v4.2.1` (Milestone `#6`, issues **`#497`–`#518`** salvo `#514`, **`#531`**, **`#535`** y **`#537`**, etiquetas `libreria` y `v4.2.1-fix`).
 - **Línea base en producción:** `ceexp 4.2.0` + `ceexp-core 4.2.0` en PyPI (contrato nativo `14`, 5 ruedas `abi3` y sdist, con atestaciones de *Trusted Publishing*), GitHub Release `v4.2.0` sobre `6d7df02`, versión de software en Zenodo `10.5281/zenodo.25637999`, y `ceexp-bigint 0.1.0` en `crates.io`.
@@ -185,8 +185,31 @@ flowchart LR
 
 ## 5. Cierre del Ciclo: Resultado Medido de Cada Ticket
 
-Se completa al cerrar cada ticket (PR, fecha y resultado medido frente a su meta).
+Tiempos frente a `4.2.0` con el protocolo `A5.2` en el i5-10300H, salvo donde se indica. El detalle, los controles A/A y los casos adversos están en [`CHANGELOG.md`](../../CHANGELOG.md), sección `4.2.1`, y en cada PR.
 
-| Ticket | PR | Resultado medido |
-| :--- | :---: | :--- |
-| — | — | Plan aprobado el `2026-12-26`; se completa al cerrar cada ticket. |
+| Ticket | Issue | PR | Resultado | Meta |
+| :--- | :---: | :---: | :--- | :---: |
+| `V421-1.1` | `#497` | `#519` | Corpus congelado de `4.2.0`: 2.831 resultados en diez rejillas, con oráculo propio donde existe, y los 560 nombres de la API; las doce reproducciones de la auditoría; `pow_real`, 40 corridas de 4.096 casos sin fallos | Cumplida |
+| `V421-1.2` | `#498` | `#520` | Un destino que acepta 7 bytes por llamada recibe los 975 bytes, donde `4.2.0` entregaba 16; el que no avanza se rechaza; a `BytesIO`, 0,999 a 1,006 del tiempo | Cumplida |
+| `V421-1.3` | `#499` | `#524` | `b.extend(b)` y `b.extend(iter(b))` terminan; los operadores leen del iterador solo los términos que usan, y ninguno con `max_terms=0` | Cumplida |
+| `V421-1.4` | `#500` | `#530` | Clave sin ambigüedad y entradas comprobadas al leerlas; 32 celdas en el mismo tiempo, en frío y en caliente | Cumplida |
+| `V421-1.5` | `#501` | `#490` | Límites inferiores sin vulnerabilidades conocidas; `rust_bigint_bench` no se puede publicar | Cumplida |
+| `V421-1.6` | `#531` | `#533` | QEMU 10.2.1 devuelve `EFAULT` si se escribe mientras otros hilos cambian el mapa de memoria: reproducido sin código de `ceexp` en 2 de 10 corridas. Las pruebas bajo QEMU van en un hilo | Cumplida |
+| `V421-2.1` | `#502` | `#521` | 6.328 de 6.328 peticiones, donde `4.2.0` fallaba en 1.183; `1234/7919` con 4 términos 21,9× y $\sqrt{2}$ con 10, 1,92× | Cumplida |
+| `V421-2.2` | `#503` | `#522` | `1 / 2^-5000` y $(2^{-128})^2$ responden igual en frío y en caliente, en los 4 motores | Cumplida |
+| `V421-2.3` | `#504` | `#523` | Terminan las consultas en frío de `ln` y `atan`, y 200 de 200 casos de $\log(2^{-j})$, frente a 113 | Cumplida |
+| `V421-2.4` | `#505` | `#528` | 400 de 400 redondeos, frente a 112; un no cuadrado de un millón de bits se descarta en 0,33 ms | Cumplida |
+| `V421-2.5` | `#535` | `#536` | El certificado con un `lo_num` de 30 cifras, que no terminaba, recibe veredicto en 0,2 ms o menos en los 4 motores | Cumplida |
+| `V421-2.6` | `#537` | `#538` | Los puntos de la egipcia voraz y de Lüroth que no terminaban reciben respuesta o un `ValueError` documentado; los demás, en el mismo tiempo | Cumplida |
+| `V421-3.1` | `#506` | `#525` | `iv_div` de 4.096 bits 3,89×; $\pi$ a 100.000 cifras 1,50× en Python puro | Cumplida |
+| `V421-3.2` | `#507` | `#526` | 4.000 denominadores incompatibles 5,34×; los casi regulares, sin cambio | Cumplida |
+| `V421-3.3` | `#508` | `#527` | 300.000 términos en Python puro: concatenación 2,34× y relleno 3,26× | Cumplida |
+| `V421-3.4` | `#509` | `#534` | De JSON a veredicto a 20.000 dígitos: Lüroth en 0,71 a 0,90 del tiempo y fracciones continuas en 0,75 a 0,94; Engel y Pierce sin cambio (0,996 a 1,006) | En parte: ganan 2 de los 4 mapas |
+| `V421-3.5` | `#510` | `#529` | `False` en las 7 alteraciones; `verify` en 0,64 a 0,74 del tiempo | Cumplida |
+| `V421-3.6` | `#511` | `#486` | `from_dec` a $10^3$ dígitos en 0,96 del tiempo; `ceexp-bigint` pasa a `0.1.1` | Cumplida |
+| `V421-4.1` | `#512` | `#539` | Un millón de filas: de 45,8 a 7,7 MiB desde un rango y de 46,2 a 8,0 desde un generador; termómetro, de 42,8 a 4,3 MiB; los tres terminan con 64 MiB | Cumplida |
+| `V421-4.2` | `#513` | `#540` | 10.000 reales de `int`: de 4,29 a 2,08 MB, en 0,37 del tiempo en Python puro y 0,68 con Rust | Cumplida |
+| `V421-5.1` | `#515` | `#541` | Ningún umbral ni opción de compilación gana en las dos arquitecturas, así que se conservan (los dos del mcd y el tamaño del error cambiaron después, en `V421-6.1`); sumas de racionales con una sola reducción y `array` y `memoryview` por los núcleos, 3× a 41× más rápidos | Cumplida |
+| `V421-5.2` | `#516` | `#542` | Guías del tamaño de bloque, los procesos y los enteros largos, con ejemplos que se ejecutan en CI | Cumplida |
+| `V421-6.1` | `#517` | `#543` | La corrida encontró cinco pérdidas y las cinco se corrigieron (`certify_algebraic`, el mcd de 3 a 64 limbs, las operaciones y las divisiones de pocos limbs y los bytes de un entero); 63 de 64 celdas en 1,01 o menos del tiempo de `4.2.0`, con 8 hilos y en una CPU; ninguna de las 488 filas del motor por debajo de `dashu-int` en el i5; huellas idénticas ([informe](../../benchmarks/results/release_4.2.1_vs_4.2.0.md)) | Cumplida |
+| `V421-6.2` | `#518` | `#544` | Certificados regenerados, ruedas reproducibles y las puertas de `AGENTS.md` | Cumplida |

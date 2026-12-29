@@ -17,7 +17,7 @@ Standard `float64` accumulates rounding drift silently without signaling when re
 
 As a concrete stress benchmark on a classical reference constant (`C = 0.235711131719…`, OEIS [A033308](https://oeis.org/A033308), certified Engel expansion OEIS [**A403095**](https://oeis.org/A403095)), `float64` silently diverges at **term 7** (Pierce), **9** (Engel), **16** (continued fraction), and **21** (Lüroth), and 1,000-digit `Decimal`/`mpmath` fail at **term 73–74**; `ceexp` proves every emitted term via outward-rounded exact arithmetic and scales to **11.25M Lüroth** and **9.70M continued-fraction terms** at `10,000,000` digits.
 
-**Author & IP Owner:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v4.2.0` (`ceexp-bigint` `0.1.0`) · **Code (`ceexp` / `ceexp-core`):** [`MIT`](LICENSE) · **Rust crate (`ceexp-bigint`):** [`MIT OR Apache-2.0`](rust/ceexp_bigint/LICENSE-APACHE) *(includes Apache-2.0 patent grant & attribution)* · **Manuscripts & Data:** [`CC BY 4.0`](LICENSE-docs.md) · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
+**Author & IP Owner:** Nicolás León Parra ([ORCID: `0009-0004-0498-426X`](https://orcid.org/0009-0004-0498-426X)) · **Version:** `v4.2.1` (`ceexp-bigint` `0.1.1`) · **Code (`ceexp` / `ceexp-core`):** [`MIT`](LICENSE) · **Rust crate (`ceexp-bigint`):** [`MIT OR Apache-2.0`](rust/ceexp_bigint/LICENSE-APACHE) *(includes Apache-2.0 patent grant & attribution)* · **Manuscripts & Data:** [`CC BY 4.0`](LICENSE-docs.md) · **Governance:** [`AGENTS.md`](AGENTS.md) · **Author Nomenclature:** [`docs/terminology.md`](docs/terminology.md)
 
 ---
 
@@ -29,7 +29,7 @@ pip install "ceexp[rust]"       # recommended: in-house Rust + assembly kernels 
 pip install "ceexp[fast]"       # optional gmpy2 acceleration (2–13x faster depending on the map; measured at 10^6 digits)
 pip install "ceexp[rust,fast]"  # both: the fastest for certificates of thousands of digits, whose decimal text gmpy2 reads
 pip install "ceexp[benchmark]"  # optional mpmath precision-failure comparison
-cargo add ceexp-bigint          # standalone zero-dependency Rust integer crate on crates.io (0.1.0, MIT OR Apache-2.0)
+cargo add ceexp-bigint          # standalone zero-dependency Rust integer crate on crates.io (0.1.1, MIT OR Apache-2.0)
 ```
 
 ## Quickstart
@@ -84,7 +84,7 @@ PYTHONPATH=src python3 paper/reproduce_joss_table.py --verify        # 1M-digit 
 PYTHONPATH=src python3 paper/reproduce_applications.py --verify      # 44.1->48 kHz audio resampling & CODATA 2022
 PYTHONPATH=src python3 benchmarks/stress_10m_and_wheel.py --full-all # 10M-digit full-prefix & wheel parity
 PYTHONPATH=src python3 benchmarks/bench_release.py                   # 16-call native contract benchmark across backends
-PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 901 tests (stdlib, gmpy2 & rust)
+PYTHONPATH=src python3 -W error::DeprecationWarning:ceexp -m unittest discover -s tests -v  # 1,070 tests (stdlib, gmpy2 & rust)
 ```
 
 ### 4. Exact intervals, algebraic roots, Oppenheim schemes & lazy reals
@@ -124,6 +124,25 @@ assert Fraction(-1, 12) in z_neg1
 ```
 
 ---
+
+## What is new in `v4.2.1`
+
+Corrections and speed over `v4.2.0`: the same API, the same results and the same native contract (version 14). Only calls that `v4.2.0` could not answer, or answered wrongly, change.
+
+- **Answers That Were Missing (E1, E2):**
+  - `NLPReal.engel`, `pierce`, `cf` and `luroth` of an exact rational start from the point itself: the 6,328 valid requests on the fractions of `(0, 1)` with denominator up to 40 are all answered, where 1,183 raised `PrecisionLimitError`.
+  - Quotients by tiny divisors, real powers of tiny bases, `ln` and `atan` of wide enclosures and square roots of rational squares no longer depend on the precisions asked before, and always end.
+  - Certificates of rational intervals far above 1, and of exact points of greedy Egyptian and Lüroth that never ended, get a verdict or a documented error.
+  - `CeexpBlockWriter.finish_into` writes every byte to a destination that takes part of a write, a `ScaledRationalBatch` can extend itself, the operators read from an iterator only the terms that they use, the cache of `ExperimentMatrix` cannot mix two cells, and the verifier of witness certificates refuses malformed data.
+- **Speed (E3, E5, E6):**
+  - Without `ceexp-core`, `pad_const` and `concat_digits` over ranges take 0.34 to 0.42 of the time of `v4.2.0`, and `pi` 0.69 to 0.70.
+  - Arrays and `memoryview`s of integers reach the kernels: 0.02 to 0.32 of the time on x86_64.
+  - A Lüroth or continued-fraction certificate of 20,000 digits goes from its JSON to the verdict in 0.71 to 0.94 of the time.
+  - In the integer engine, a gcd of 1,000 digits takes 0.64 of the time, and the products, shifts and divisions of a few limbs take less time too.
+- **Memory (E4):** a `ScaledRationalBatch` of a million rows is built in 8 MiB instead of 46, and the modular thermometer without `ceexp-core` needs 41 MiB less.
+- **Guides (E5):** the block size of a `.ceexp` container, one process or several, and long integers ([readers and buffers](docs/readers_and_buffers.md), [API](docs/api.md)).
+- **Release against `v4.2.0` ([`release_4.2.1_vs_4.2.0.md`](benchmarks/results/release_4.2.1_vs_4.2.0.md)):** on x86_64 and Linux aarch64, the same SHA-256 digest for every result of the 16 public calls under every configuration. On the laptop of the report, 63 of the 64 combinations of call and backend take at most 1.01 of the time of `v4.2.0`; the other is `primes` with both backends (1.014), whose code did not change. The report has the adverse results.
+- **Upgrading:** every public name and signature of `v4.2.0` stays. `pip install -U ceexp ceexp-core` updates both packages; each works with the `v4.2.0` of the other, since the contract is the same. The crate [`ceexp-bigint`](https://crates.io/crates/ceexp-bigint) goes to `0.1.1`, with the same API.
 
 ## What is new in `v4.2.0`
 
@@ -277,11 +296,11 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 
 ## How to cite
 
-- **Software (`ceexp` `v4.2.0`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
+- **Software (`ceexp` `v4.2.1`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
 - **Paper 1 companion preprint (`LP26` in [`refs/self.bib`](refs/self.bib)):** [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf)
 - **OEIS sequence:** N. León, *Engel expansion of the Copeland-Erdős constant*, OEIS Foundation Inc. (2026), Entry [A403095](https://oeis.org/A403095) (approved; includes `b`-file `1..1000`).
 - Structured software metadata: [`CITATION.cff`](CITATION.cff)
 
 ## Resumen en español
 
-`ceexp` es un **motor abierto de matemáticas certificadas de precisión arbitraria para Python y Rust**, diseñado para eliminar los errores silenciosos del punto flotante (`float64`). Combina Python puro sin dependencias obligatorias, aceleración opcional vía `gmpy2`, un motor propio en Rust y ensamblador `x86_64`/`aarch64` sin dependencias matemáticas externas (`ceexp-core v4.2.0`, `pip install "ceexp[rust]"`) y el crate independiente [`ceexp-bigint 0.1.0`](https://crates.io/crates/ceexp-bigint) en `crates.io` (doble licencia **MIT OR Apache-2.0** con concesión explícita de patentes y atribución). Ofrece aritmética exacta de intervalos (`ExactInterval`), reales perezosos (`NLPReal`), aritmética `Ball` en Rust (`#![forbid(unsafe_code)]`), recintos de zeta (`zeta_interval`), aislamiento algebraico de Sturm, cribas y buffers *zero-copy* (`primes_up_to_buffer`), operadores modulares, certificadores de expansiones, certificados JSON portables (`schema_version = 2`) y el contenedor binario entrópico `.ceexp` v3 con verificación Merkle y verificador independiente sin dependencias (`scripts/verify_ceexp.py`), todo con paridad SHA-256 bit a bit en cuatro backends (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`). Escala a **10+ millones de dígitos**, cuenta con derechos de autoría y nomenclatura original documentados por Nicolás León Parra en [`docs/terminology.md`](docs/terminology.md), [`CITATION.cff`](CITATION.cff) y [`LICENSE-docs.md`](LICENSE-docs.md) (CC BY 4.0), y respalda los **Papers 1–25** (incluido el artículo de software **JOSS**).
+`ceexp` es un **motor abierto de matemáticas certificadas de precisión arbitraria para Python y Rust**, diseñado para eliminar los errores silenciosos del punto flotante (`float64`). Combina Python puro sin dependencias obligatorias, aceleración opcional vía `gmpy2`, un motor propio en Rust y ensamblador `x86_64`/`aarch64` sin dependencias matemáticas externas (`ceexp-core v4.2.1`, `pip install "ceexp[rust]"`) y el crate independiente [`ceexp-bigint 0.1.1`](https://crates.io/crates/ceexp-bigint) en `crates.io` (doble licencia **MIT OR Apache-2.0** con concesión explícita de patentes y atribución). Ofrece aritmética exacta de intervalos (`ExactInterval`), reales perezosos (`NLPReal`), aritmética `Ball` en Rust (`#![forbid(unsafe_code)]`), recintos de zeta (`zeta_interval`), aislamiento algebraico de Sturm, cribas y buffers *zero-copy* (`primes_up_to_buffer`), operadores modulares, certificadores de expansiones, certificados JSON portables (`schema_version = 2`) y el contenedor binario entrópico `.ceexp` v3 con verificación Merkle y verificador independiente sin dependencias (`scripts/verify_ceexp.py`), todo con paridad SHA-256 bit a bit en cuatro backends (`stdlib`, `gmpy2`, `rust+scalar`, `rust+asm`). Escala a **10+ millones de dígitos**, cuenta con derechos de autoría y nomenclatura original documentados por Nicolás León Parra en [`docs/terminology.md`](docs/terminology.md), [`CITATION.cff`](CITATION.cff) y [`LICENSE-docs.md`](LICENSE-docs.md) (CC BY 4.0), y respalda los **Papers 1–25** (incluido el artículo de software **JOSS**).

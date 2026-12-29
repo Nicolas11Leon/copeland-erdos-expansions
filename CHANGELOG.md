@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.2.1 (unreleased)
+## 4.2.1 (2026-12-29)
 
 ### Contracts of I/O, consumption, cache and dependencies (E1)
 - **Frozen corpus of 4.2.0 and the reproductions of the 2026-12-25 audit (#497):** `tests/fixtures/frozen_v4_2_0.json` records what the sources of tag `v4.2.0` (native contract 14) return on ten grids, one for each area that a ticket of 4.2.1 changes, 2,831 outcomes in all, each checked against an oracle of its own where one exists.
@@ -169,7 +169,15 @@
   - `tests/test_usage_guides.py` runs the seven cases and every inline example of `docs/api.md` on each backend of the suite. Until now only the tutorial ran, with pure Python.
   - New script: `benchmarks/bench_usage_guides.py`.
 
-### The release run (E6)
+### The release and its official run (E6)
+- **Version 4.2.1 (#518)** for `ceexp` and `ceexp-core`: `ceexp.__version__`, the workspace of `rust/Cargo.toml` and its three lock files, `CITATION.cff`, `README.md` and `docs/api.md`. The contract stays at version 14, and the formats at `schema_version = 2` in JSON and `3` in `.ceexp`. `ceexp-bigint` is at 0.1.1 since #511.
+- **Compatibility with 4.2.0 (#518):**
+  - The 46 public modules hold the same 1,133 names and members, and the 917 of them that have a signature keep it. `ceexp-bigint` 0.1.1 declares the same 149 public items as 0.1.0.
+  - Each package works with the 4.2.0 of the other, since the contract is the same, so the extra `ceexp[rust]` still requires `ceexp-core~=4.2.0`; `pip install -U ceexp ceexp-core` updates both. The suite of each version ran on the native library of the other, by the automatic choice and with Rust forced:
+    - On `ceexp-core` 4.2.0, two of the 1,070 tests of 4.2.1 fail: they ask its kernels for the wide enclosures of #504, which these refuse. Python answers in their place, with the same results.
+    - On `ceexp-core` 4.2.1, three of the 901 tests of 4.2.0 fail: they expect those refusals and their errors. `ceexp` 4.2.0 now gets the enclosures of `ln` and `atan` that it could not compute.
+- **Certificates (#518):** the manifests of Papers 8, 11, 13 and 14 are regenerated: only their 34 fields `ceexp_version` change, and the README of each paper pins the new SHA-256 of its manifest. So are the certificates and reports of campaign S6 and of the bundle of Papers 18–21 in `docs/auditorias`: besides the version, only the digests of the verifier outputs that print it change, and with `4.2.1` written back as `4.2.0` all six give their committed digest.
+- **Plans (#518):** section 5 of `docs/plans/BACKLOG_V4_2_1.md` has the measured result of each of the 24 tickets against its goal.
 - **The ends of a rational interval are compared as integers (#517):** the official run of the candidate found `certify_algebraic` 1 to 3 % slower than in 4.2.0, on every backend. Since #502 the certificate of a rational interval checked its ends with `hi < lo` on the two fractions, which multiplies each numerator by the other denominator: about 40 µs on ends of 10,000 bits. The passes of `certify_algebraic` compared theirs in the same way.
   - `certify_rational_interval` now takes the common denominator first, by a shift when the ends are dyadic (#435), and compares the two integer numerators. `certify_algebraic` tests its ends for equality, since they are always in order, and its bisections take the common denominator in the same way.
   - The cube root of two to 3,000 terms takes 0.93 to 0.98 of the time of 4.2.0 on x86_64 and 0.94 to 0.99 on aarch64.
