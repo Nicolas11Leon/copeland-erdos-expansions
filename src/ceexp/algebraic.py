@@ -1006,9 +1006,7 @@ def _binomial_bisect(
     s_hi = _sign_at_ratio(coeffs, hi_f.numerator, hi_f.denominator)
     if s_lo * s_hi >= 0:
         return None
-    den = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_v = lo_f.numerator * (den // lo_f.denominator)
-    hi_v = hi_f.numerator * (den // hi_f.denominator)
+    lo_v, hi_v, den = _common_denominator(lo_f, hi_f)
     width = hi_v - lo_v
     steps = _closed_form_steps(width, den, width_target, max_steps)
     if steps is None:
@@ -1068,9 +1066,7 @@ def _bisect_loop(
             return cand, cand, 0
 
     s_lo = p_sf.sign_at(lo_f)
-    den = math.lcm(lo_f.denominator, hi_f.denominator)
-    lo_num = lo_f.numerator * (den // lo_f.denominator)
-    hi_num = hi_f.numerator * (den // hi_f.denominator)
+    lo_num, hi_num, den = _common_denominator(lo_f, hi_f)
 
     use_gmpy2 = _backend.gmpy2 is not None
     if use_gmpy2:
