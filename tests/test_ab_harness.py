@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -225,6 +226,56 @@ class TestAbRelease(unittest.TestCase):
         self.assertEqual("| workload" + second, read.getvalue())
         self.assertEqual(list(meta["trees"]), ["4.2.0", "4.1.0", "qa"])
         self.assertIsNone(meta["foreign"])
+
+    def test_the_layout_control_adds_functions_that_nothing_calls(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / "src" / "ceexp"
+            (package / "__pycache__").mkdir(parents=True)
+            (package / "__init__.py").write_text("value = 7", encoding="utf-8")
+            padded = ab_release.padded_tree(Path(tmp) / "src", 3, Path(tmp) / "t9") / "ceexp"
+            self.assertEqual((package / "__init__.py").read_text(encoding="utf-8"), "value = 7")
+            self.assertEqual(sorted(path.name for path in package.iterdir()), ["__init__.py", "__pycache__"])
+            self.assertTrue(list((padded / "__pycache__").glob("_layout_pad.*.pyc")))
+            shown = subprocess.run(
+                [sys.executable, "-c", "import ceexp; print(ceexp.value, len([f for f in vars(ceexp._layout_pad) if f[:2] == '_f']))"],
+                env={**os.environ, "PYTHONPATH": str(padded.parent)}, capture_output=True, text=True, check=True,
+            ).stdout
+        self.assertEqual(shown.split(), ["7", "3"])
+
+    def test_padded_trees_run_in_the_same_rounds_with_a_table_each(self) -> None:
+        seconds = {"base": 4.0, "cand": 2.0}
+        calls: list[str] = []
+
+        def fake(src: Path, native: Path, call: str, canonical: str, hidden: tuple[str, ...]) -> dict:
+            side = "base" if native.name == "old" else "cand"
+            pads = len(list((src / "ceexp").glob("_layout_pad.py")))
+            calls.append(f"{side}{pads}")
+            return {"seconds": seconds[side] + pads, "peak_mib": 20.0, "sha256": "d",
+                    "rust": "ceexp_core" not in hidden, "gmpy2": "gmpy2" not in hidden}
+
+        real = ab_release.run
+        with tempfile.TemporaryDirectory() as tmp:
+            for side in ("base", "cand"):
+                (Path(tmp) / side / "ceexp").mkdir(parents=True)
+                (Path(tmp) / side / "ceexp" / "__init__.py").write_text("", encoding="utf-8")
+            argv = ["run", "--base", "4.2.0", "--base-src", f"{tmp}/base", "--base-native", "old", "--src", f"{tmp}/cand",
+                    "--native", "new", "--label", "qa", "--rounds", "2", "--seed", "1", "--only", "digits", "--pad", "5"]
+            out = io.StringIO()
+            with mock.patch.object(ab_release, "run", lambda *a, **k: real(*a, runner=fake, **k)):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(ab_release.main(argv), 0)
+        variants = len(ab_release.VARIANTS)
+        self.assertEqual({side: calls.count(side) for side in set(calls)},
+                         {"base0": 4 * variants, "base1": 2 * variants, "cand0": 2 * variants, "cand1": 2 * variants})
+        tables = out.getvalue().split("\n\n| workload")
+        self.assertEqual(len(tables), 3)
+        self.assertIn("| `digits` | pure Python | 4.0000 | 2.0000 | 0.500 | 1.000 |", tables[0])
+        self.assertIn("4.2.0 with 5 unused functions best (s)", tables[1])
+        self.assertIn("| `digits` | pure Python | 4.0000 | 5.0000 | 1.250 **>1 %** | 1.000 |", tables[1])
+        self.assertIn("| `digits` | pure Python | 4.0000 | 3.0000 | 0.750 | 1.000 |", tables[2])
+        for pads in (["0"], ["5", "--pad", "5"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                ab_release.main([*argv[:-1], *pads])
 
     def test_the_other_releases_need_a_label_and_two_folders(self) -> None:
         self.assertEqual(ab_release.parse_tree(f"4.1.0=a{os.pathsep}b"), ("4.1.0", (Path("a"), Path("b"))))

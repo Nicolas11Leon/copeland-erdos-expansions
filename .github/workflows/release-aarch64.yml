@@ -1,14 +1,18 @@
 name: Release A/B on aarch64
 
 # Protocol A5.2 on a GitHub-hosted Linux runner, aarch64 (the second architecture of the
-# release runs, #451) or x86_64 (other processors than the author's, #517): the example telemetry of ceexp_core and the 16 public calls of
-# benchmarks/bench_release.py, this tree against every release tag of `bases` in the same
-# rounds, and the integer engine against dashu-int, the one of 3.0.1. Every tree is taken
-# from a git archive and built in the release profile with the pinned toolchain, at a path of
-# the same length, and its package ceexp_core is given as a folder, the method of
-# benchmarks/results/release_4.1.0_vs_4.0.0.md. The example came with 4.0.0: an older tag
-# takes part in the public calls only. It runs only on demand, so ordinary CI spends no
-# minutes on it.
+# release runs, #451) or x86_64 (other processors than the author's, #517): the example
+# telemetry of ceexp_core and the 16 public calls of benchmarks/bench_release.py, this tree
+# against every release tag of `bases` in the same rounds, and the integer engine against
+# dashu-int, the one of 3.0.1. Every tree is taken from a git archive and built in the release
+# profile with the pinned toolchain, at a path of the same length, and its package ceexp_core
+# is given as a folder, the method of benchmarks/results/release_4.1.0_vs_4.0.0.md. The example
+# came with 4.0.0: an older tag takes part in the public calls only. It runs only on demand, so
+# ordinary CI spends no minutes on it.
+#
+# To repeat and explain an apparent regression, `only` names the public calls to run, without
+# the telemetry and the engine, and `pads` adds the control of the layout of the process
+# (--pad of benchmarks/ab_release.py).
 #
 # A hosted runner is a shared virtual machine, and the pool behind this label mixes
 # processors (benchmarks/results/powmod_neon_aarch64.md): every ratio is read with its A/A
@@ -33,6 +37,16 @@ on:
         description: Seed of the order of the runs in each round
         required: true
         default: "20261224"
+        type: string
+      only:
+        description: Public calls to run, separated by spaces, without the telemetry and the engine; empty for everything
+        required: false
+        default: ""
+        type: string
+      pads:
+        description: Layout control, numbers of unused functions separated by spaces (450 900); empty for none
+        required: false
+        default: ""
         type: string
       runner:
         description: Hosted runner, aarch64 or x86_64
@@ -59,6 +73,8 @@ jobs:
       BASES: ${{ inputs.bases }}
       ROUNDS: ${{ inputs.rounds }}
       SEED: ${{ inputs.seed }}
+      ONLY: ${{ inputs.only }}
+      PADS: ${{ inputs.pads }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +93,8 @@ jobs:
           done
           [[ "$ROUNDS" =~ ^[1-9][0-9]?$ ]] || { echo "rounds must be 1 to 99"; exit 1; }
           [[ "$SEED" =~ ^[0-9]{1,12}$ ]] || { echo "the seed must be a non-negative integer"; exit 1; }
+          [[ "$ONLY" =~ ^[a-z_\ ]*$ ]] || { echo "only takes names of public calls"; exit 1; }
+          [[ "$PADS" =~ ^([1-9][0-9]{0,3}(\ |$)){0,4}$ ]] || { echo "pads takes at most four numbers of 1 to 9999"; exit 1; }
           # Paths of the same length for every tree: t0 is this tree, t1, t2, ... the tags.
           echo "RR=$RUNNER_TEMP/rr" >> "$GITHUB_ENV"
           echo "OUT=$RUNNER_TEMP/rr/out" >> "$GITHUB_ENV"
@@ -130,6 +148,7 @@ jobs:
             echo "t$i ${refs[$i]} $commit $version" | tee -a "$OUT/trees.txt"
           done
       - name: Telemetry, against the first tag (A5.2)
+        if: ${{ inputs.only == '' }}
         run: |
           read -ra tags <<< "$BASES"
           builds=()
@@ -149,6 +168,9 @@ jobs:
           for i in "${!tags[@]}"; do
             if [ "$i" != 0 ]; then also+=(--also "${tags[$i]#v}=$RR/t$((i + 1))/src:$RR/c$((i + 1))"); fi
           done
+          read -ra only <<< "$ONLY"
+          if [ "${#only[@]}" != 0 ]; then also+=(--only "${only[@]}"); fi
+          for pad in $PADS; do also+=(--pad "$pad"); done
           cd "$RR/t0"
           rc=0
           MALLOC_MMAP_THRESHOLD_=131072 python benchmarks/ab_release.py run --base "${tags[0]#v}" \
@@ -157,6 +179,7 @@ jobs:
           cat "$OUT/release.md"
           echo "$rc" > "$OUT/release_rc.txt"
       - name: The integer engine against dashu-int, the one of 3.0.1
+        if: ${{ inputs.only == '' }}
         run: |
           cd "$RR/t0/benchmarks/engine_bench"
           cargo run --release --locked > "$OUT/engine_bench.md"

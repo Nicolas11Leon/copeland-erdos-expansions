@@ -23,16 +23,24 @@ the table of any two trees of a file, and also takes the one written by ``bench_
 --json``, which has no A/A control. Both exit with 1 when the configurations of a workload
 returned different digests. With ``--max-foreign 0.08`` a round in which other programs took
 more than 8 % of the CPUs is run again (``benchmarks/foreign_load.py``).
+
+``--pad 450`` is the control of the layout of the process: the release and the candidate also
+run with 450 functions that nothing calls, each compared with the release in a table of its
+own. Their workloads run the same code as without them, so a ratio that comes and goes with
+the pads belongs to where the objects of the process lie, not to the code.
 """
 
 from __future__ import annotations
 
 import argparse
+import compileall
 import json
 import os
 import random
+import shutil
 import statistics
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
@@ -86,6 +94,20 @@ def run(
                 runs[workload][name].append(result)
             print(f"{workload}: round {r} of {rounds}", file=sys.stderr, flush=True)
     return runs
+
+
+def padded_tree(src: Path, functions: int, destination: Path) -> Path:
+    """A copy of ``src`` at ``destination`` whose ``ceexp`` also imports ``functions`` functions
+    that nothing calls, compiled to bytecode."""
+    shutil.copytree(src, destination, ignore=shutil.ignore_patterns("__pycache__"))
+    package = destination / "ceexp"
+    lines = ['"""Functions that nothing calls: a control of the layout of the process."""']
+    lines += [f"\n\ndef _f{i}(x, y={i}):\n    return (x * {i} + y) // ({i} + 1) - {i}" for i in range(functions)]
+    (package / "_layout_pad.py").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with open(package / "__init__.py", "a", encoding="utf-8") as f:
+        f.write("\nfrom . import _layout_pad as _layout_pad\n")
+    compileall.compile_dir(str(destination), quiet=1)
+    return destination
 
 
 def _p95(values: list[float]) -> float:
@@ -212,6 +234,14 @@ def main(argv: list[str] | None = None) -> int:
         metavar="LABEL=SRC:NATIVE",
         help="another release, run once in each round and compared in a table of its own (repeatable)",
     )
+    p.add_argument(
+        "--pad",
+        action="append",
+        type=int,
+        default=[],
+        metavar="N",
+        help="layout control: the release and the candidate also run with N functions that nothing calls (repeatable)",
+    )
     p.add_argument("--rounds", type=int, default=11, help="rounds (default 11)")
     p.add_argument("--seed", type=int, help="seed of the order of the runs in each round")
     p.add_argument("--only", nargs="+", choices=sorted(bench_release.WORKLOADS), help="workloads to run")
@@ -226,13 +256,26 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         if args.rounds < 1:
             parser.error("--rounds must be at least 1")
+        if any(n < 1 for n in args.pad) or len(set(args.pad)) != len(args.pad):
+            parser.error("--pad takes different numbers of functions, at least 1")
         releases = [args.base, *(label for label, _ in args.also)]
         labels = [*releases, args.label]
         if len(set(labels)) != len(labels) or any(CONTROL in label for label in labels):
             parser.error("--base, --also and --label must differ and must not hold '~2'")
-        trees = {args.base: (args.base_src, args.base_native), **dict(args.also), args.label: (args.src, args.native)}
+        tables = [(base, args.label) for base in releases]
         guard = foreign_load.Guard(args.max_foreign)
-        runs = run(trees, args.only or list(bench_release.WORKLOADS), args.rounds, args.seed, guard=guard)
+        with tempfile.TemporaryDirectory(prefix="ab_release_") as folder:
+            trees = {args.base: (args.base_src, args.base_native), **dict(args.also)}
+            for label, src, native in (
+                (args.base, args.base_src, args.base_native),
+                (args.label, args.src, args.native),
+            ):
+                for n in args.pad:
+                    name = f"{label} with {n} unused functions"
+                    trees[name] = (padded_tree(src, n, Path(folder) / f"t{len(trees)}"), native)
+                    tables.append((args.base, name))
+            trees[args.label] = (args.src, args.native)
+            runs = run(trees, args.only or list(bench_release.WORKLOADS), args.rounds, args.seed, guard=guard)
         if args.json:
             meta = {
                 "rounds": args.rounds,
@@ -242,9 +285,9 @@ def main(argv: list[str] | None = None) -> int:
             }
             args.json.write_text(json.dumps({"meta": meta, "runs": runs}, indent=1), encoding="utf-8")
     else:
-        releases = [args.base]
+        tables = [(args.base, args.label)]
         runs = _load(args.json)
-    print("\n\n".join(render(compare(runs, base, args.label), base, args.label) for base in releases))
+    print("\n\n".join(render(compare(runs, base, label), base, label) for base, label in tables))
     differing = differing_digests(runs)
     for workload, digests in differing.items():
         print(f"DIGESTS DIFFER in {workload}: {sorted(digests)}", file=sys.stderr)
