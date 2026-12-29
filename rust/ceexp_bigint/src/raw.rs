@@ -702,13 +702,15 @@ impl Integer {
     /// `(self < 0, little-endian bytes of |self|)`, with no trailing zero byte.
     pub fn to_sign_magnitude_le(&self) -> (bool, Vec<u8>) {
         let limbs = self.limbs();
-        let mut bytes = Vec::with_capacity(8 * limbs.len());
-        for limb in limbs {
-            bytes.extend_from_slice(&limb.to_le_bytes());
-        }
-        while bytes.last() == Some(&0) {
-            bytes.pop();
-        }
+        // As arrays of eight bytes, which on a little-endian target makes one copy of them
+        // all; a loop that extends a vector of bytes checks its capacity at every limb.
+        let words: Vec<[u8; 8]> = limbs.iter().map(|limb| limb.to_le_bytes()).collect();
+        let mut bytes = words.into_flattened();
+        // The top limb is not zero, so the zero bytes to leave out are all in it.
+        let zeros = limbs
+            .last()
+            .map_or(0, |top| top.leading_zeros() as usize / 8);
+        bytes.truncate(bytes.len() - zeros);
         (self.is_negative(), bytes)
     }
 

@@ -830,6 +830,27 @@ mod tests {
         assert_eq!(one_shl(64).to_i64(), None);
     }
 
+    #[test]
+    fn the_bytes_of_every_length_are_those_of_the_bits() {
+        // Each byte bit by bit: no zero byte at the top, and those below it kept.
+        let byte =
+            |v: &Int, i: u64| (0..8).fold(0, |x, b| x | u8::from(v.test_bit(8 * i + b)) << b);
+        for len in 1..=50_u64 {
+            // Below the top byte: zeros, ones, and 1 in every byte.
+            let ones = one_shl(8 * (len - 1)) - int(1);
+            let each = ones.div_floor(&int(255)).unwrap();
+            for top in [1_i64, 0x7f, 0x80, 0xff] {
+                for rest in [&Int::ZERO, &ones, &each] {
+                    let v = &int(top).checked_shl(8 * (len - 1)).unwrap() + rest;
+                    let want: Vec<u8> = (0..len).map(|i| byte(&v, i)).collect();
+                    assert_eq!(v.to_sign_magnitude_le(), (false, want.clone()), "{v}");
+                    assert_eq!((-&v).to_sign_magnitude_le(), (true, want), "-{v}");
+                }
+            }
+        }
+        assert_eq!(Int::ZERO.to_sign_magnitude_le(), (false, Vec::new()));
+    }
+
     fn one_shl(k: u64) -> Int {
         Int::ONE.checked_shl(k).unwrap()
     }
