@@ -373,7 +373,7 @@ const RECIPROCAL_TABLE: [u16; 256] = {
 /// 21 and 34 bits; a third on all of `d`, to 64 bits less one unit at most; and a last
 /// correction by the product `(2^64 + v + 1) d`. A division of 128 bits by 64, which the
 /// definition takes, costs several times as much on the x86_64 processors without a fast
-/// divider ([`divides_fast`]), and runs a software routine on aarch64.
+/// divider (`divides_fast`), and runs a software routine on aarch64.
 ///
 /// # Panics
 ///
@@ -459,10 +459,10 @@ pub fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
 /// values instead of a test of each quotient): see [`mat2_apply`].
 ///
 /// **Two passes on one limb (#517).** Nearly every step runs on the top 63 bits of the two
-/// values, `u = floor(x / 2^k)` and `v = floor(y / 2^k)`, by [`limb_steps`]: a pass takes
+/// values, `u = floor(x / 2^k)` and `v = floor(y / 2^k)`, by `limb_steps`: a pass takes
 /// about 31 bits from both, and its matrix `S` then takes the whole values to `s11 x - s01
 /// y` and `s00 y - s10 x`. A pass keeps `u'` and `v'` at `l = floor(floor / 2^k) + R` or
-/// above, with `R^2 >= 2^63` ([`PASS_ROOM`]). Then `u = s00 u' + s01 v' >= (s00 + s01) l`
+/// above, with `R^2 >= 2^63` (`PASS_ROOM`). Then `u = s00 u' + s01 v' >= (s00 + s01) l`
 /// puts `s00` and `s01` below `2^63 / l <= R`, as `v` does with the other two, and the
 /// whole `x'`, above `(u' - s01) 2^k >= (floor(floor / 2^k) + 1) 2^k`, stays above `floor`,
 /// as does `y'`.
