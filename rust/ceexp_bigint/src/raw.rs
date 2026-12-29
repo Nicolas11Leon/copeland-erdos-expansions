@@ -1445,15 +1445,17 @@ fn pow_of_limbs<'a>(
 // ---------------------------------------------------------------------------
 
 /// Up to this many limbs together, the quotient, the remainder and the work of a division
-/// live in one buffer on the stack; up to [`STACK_DIVISION_LARGE`], and then up to
-/// [`STACK_DIVISION_HUGE`], in larger ones. Past that, each takes a vector of its own, and
-/// the vectors of the quotient and of the remainder become the results. Zeroing a larger
+/// live in one buffer on the stack; up to [`STACK_DIVISION`], [`STACK_DIVISION_LARGE`] and
+/// then [`STACK_DIVISION_HUGE`], in larger ones. Past that, each takes a vector of its own,
+/// and the vectors of the quotient and of the remainder become the results. Zeroing a larger
 /// buffer costs less than the allocations it saves, but more than the division of a few
 /// limbs that a smaller one serves.
+const STACK_DIVISION_SHORT: usize = 8;
+/// See [`STACK_DIVISION_SHORT`].
 const STACK_DIVISION: usize = 32;
-/// See [`STACK_DIVISION`].
+/// See [`STACK_DIVISION_SHORT`].
 const STACK_DIVISION_LARGE: usize = 256;
-/// See [`STACK_DIVISION`].
+/// See [`STACK_DIVISION_SHORT`].
 const STACK_DIVISION_HUGE: usize = 512;
 
 /// `len` zero limbs, for the work of a division: the operations that use it return no
@@ -1489,6 +1491,9 @@ fn div_magnitudes(a: &[u64], d: &[u64], remainder: bool) -> (SmallLimbs, Option<
     let (nn, dn) = (a.len(), d.len());
     let (qn, wn) = (nn - dn + 1, div::div_qr_work_len(nn, d));
     let total = qn + dn + wn;
+    if total <= STACK_DIVISION_SHORT {
+        return div_in(&mut [0; STACK_DIVISION_SHORT], a, d, wn, remainder);
+    }
     if total <= STACK_DIVISION {
         return div_in(&mut [0; STACK_DIVISION], a, d, wn, remainder);
     }
@@ -1514,6 +1519,9 @@ fn div_exact_magnitudes(a: &[u64], d: &[u64]) -> SmallLimbs {
         div::div_exact(q, a, d, &mut work[..wn]);
         done(SmallLimbs::from_slice::<Aborting>(q))
     };
+    if qn + wn <= STACK_DIVISION_SHORT {
+        return exact_in(&mut [0; STACK_DIVISION_SHORT]);
+    }
     if qn + wn <= STACK_DIVISION {
         return exact_in(&mut [0; STACK_DIVISION]);
     }
@@ -1529,19 +1537,14 @@ fn div_exact_magnitudes(a: &[u64], d: &[u64]) -> SmallLimbs {
 }
 
 impl Integer {
-    /// The magnitudes of `trunc(self / d)` and of the remainder, when `remainder`, for
-    /// `d != 0`; and whether `d` divides `self`.
-    fn divide(&self, d: &Integer, remainder: bool) -> (SmallLimbs, Option<SmallLimbs>, bool) {
-        if let (Some(x), Some(y)) = (self.small(), d.small()) {
-            let q = x / y;
-            let r = x - q * y;
-            return (
-                SmallLimbs::inline(q),
-                remainder.then(|| SmallLimbs::inline(r)),
-                r == 0,
-            );
+    /// The magnitudes of `trunc(self / d)` and of the remainder, for `d != 0`, when both
+    /// operands are below `2^128`.
+    #[inline]
+    fn divide_small(&self, d: &Integer) -> Option<(u128, u128)> {
+        match (self.small(), d.small()) {
+            (Some(x), Some(y)) => Some(div::divrem_dwords(x, y)),
+            _ => None,
         }
-        div_magnitudes(self.limbs(), d.limbs(), remainder)
     }
 
     /// `|d| - r`, for the magnitude `r` of a remainder by `d`, `0 < r < |d|`.
@@ -1559,8 +1562,13 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, _, exact) = self.divide(d, false);
         let negative = self.is_negative() != d.is_negative();
+        if let Some((q, r)) = self.divide_small(d) {
+            // As below; a quotient with a remainder is below `2^127`.
+            let q = q + u128::from(negative && r != 0);
+            return Some(Integer::from_small(negative, q));
+        }
+        let (q, _, exact) = div_magnitudes(self.limbs(), d.limbs(), false);
         // A negative quotient that is not exact rounds away from zero.
         let q = if negative && !exact {
             done(q.incremented::<Aborting>())
@@ -1575,8 +1583,13 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, _, exact) = self.divide(d, false);
         let negative = self.is_negative() != d.is_negative();
+        if let Some((q, r)) = self.divide_small(d) {
+            // As below; a quotient with a remainder is below `2^127`.
+            let q = q + u128::from(!negative && r != 0);
+            return Some(Integer::from_small(negative, q));
+        }
+        let (q, _, exact) = div_magnitudes(self.limbs(), d.limbs(), false);
         // A positive quotient that is not exact rounds away from zero.
         let q = if !negative && !exact {
             done(q.incremented::<Aborting>())
@@ -1591,9 +1604,14 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, _, exact) = self.divide(d, false);
         let negative = self.is_negative() != d.is_negative();
-        let q = Integer::new(negative, q);
+        let (q, exact) = match self.divide_small(d) {
+            Some((q, r)) => (Integer::from_small(negative, q), r == 0),
+            None => {
+                let (q, _, exact) = div_magnitudes(self.limbs(), d.limbs(), false);
+                (Integer::new(negative, q), exact)
+            }
+        };
         if exact {
             return Some((q.clone(), q));
         }
@@ -1612,9 +1630,20 @@ impl Integer {
         if d.is_zero() {
             return None;
         }
-        let (q, r, exact) = self.divide(d, true);
-        let r = r.unwrap_or(SmallLimbs::inline(0));
         let negative = self.is_negative() != d.is_negative();
+        if let (Some(x), Some(y)) = (self.small(), d.small()) {
+            let (mut q, mut r) = div::divrem_dwords(x, y);
+            if negative && r != 0 {
+                // As below; a quotient with a remainder is below `2^127`.
+                (q, r) = (q + 1, y - r);
+            }
+            return Some((
+                Integer::from_small(negative, q),
+                Integer::from_small(d.is_negative(), r),
+            ));
+        }
+        let (q, r, exact) = div_magnitudes(self.limbs(), d.limbs(), true);
+        let r = r.unwrap_or(SmallLimbs::inline(0));
         if negative && !exact {
             // `self = -(q + 1) d + (d - r)`, in the signs of `d`.
             let q = done(q.incremented::<Aborting>());
@@ -1632,8 +1661,8 @@ impl Integer {
             return None;
         }
         let negative = self.is_negative() != d.is_negative();
-        let q = if let (Some(x), Some(y)) = (self.small(), d.small()) {
-            Integer::from_small(negative, x / y)
+        let q = if let Some((q, _)) = self.divide_small(d) {
+            Integer::from_small(negative, q)
         } else {
             let (a, b) = (self.limbs(), d.limbs());
             if a.len() < b.len() {

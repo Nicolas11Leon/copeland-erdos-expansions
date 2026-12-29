@@ -6,9 +6,10 @@
 //! reciprocal `v = floor((2^128 - 1) / dn) - 2^64`, each limb of the quotient takes one
 //! product `v u1`, one product modulo `2^64` and two corrections, the second of which
 //! almost never runs. The mirror divides 128 bits by 64 through the runtime's software
-//! routine for `u128`. One `div` computes `v`, whose dividend `(2^64 - 1 - dn, 2^64 - 1)`
-//! starts below `dn`; `shld` shifts the dividend up by `s` bits as the loop goes, and does
-//! nothing when `s = 0`.
+//! routine for `u128`. On processors with a fast divider one `div` computes `v`, whose
+//! dividend `(2^64 - 1 - dn, 2^64 - 1)` starts below `dn`; on the others, where it takes
+//! some 90 cycles, products do (#517). `shld` shifts the dividend up by `s` bits as the
+//! loop goes, and does nothing when `s = 0`.
 //!
 //! **`divexact_by3`** multiplies each limb by `m = (2^64 - 1) / 3` instead of dividing:
 //! since `3 m = 2^64 - 1`, the quotient modulo `2^(64 n)` is `-m a (1 + 2^64 + ... +
@@ -26,33 +27,77 @@
 
 use core::arch::asm;
 
-/// `q = floor(a / d)` on `n >= 1` limbs, by the division of Möller and Granlund; returns
-/// `a mod d`.
+/// [`scalar::invert_limb`](crate::asm::scalar::invert_limb) by one division of the processor.
+///
+/// # Panics
+///
+/// If the top bit of `d` is clear.
+#[inline(always)]
+pub(crate) fn invert_limb(d: u64) -> u64 {
+    assert!(d >> 63 == 1, "invert_limb: {d:#x} is not normalized");
+    // SAFETY: the high limb, `2^64 - 1 - d`, is below `d`, whose top bit is set.
+    unsafe { div_2by1(!d, u64::MAX, d) }.0
+}
+
+/// `(floor(x / d), x mod d)`, by one division of the processor when `x < 2^64 d`, and by two
+/// otherwise.
+///
+/// # Panics
+///
+/// If `d` is zero.
+#[inline(always)]
+pub(crate) fn divrem_dword_1(x: u128, d: u64) -> (u128, u64) {
+    let (high, low) = ((x >> 64) as u64, x as u64);
+    let (q1, rest) = if high < d {
+        (0, high)
+    } else {
+        (high / d, high % d)
+    };
+    // SAFETY: `rest` is `high mod d`, below `d`; a zero `d` has already panicked in `high / d`.
+    let (q0, r) = unsafe { div_2by1(rest, low, d) };
+    (u128::from(q1) << 64 | u128::from(q0), r)
+}
+
+/// `(q, r)` with `high 2^64 + low = q d + r` and `r < d`, by the `div` of the processor.
 ///
 /// # Safety
 ///
-/// `n >= 1` and `d >= 1`; `a` is valid for reads, and `q` for writes, of `n` limbs, and
-/// `q` does not overlap `a`.
-#[inline]
-unsafe fn divrem_1_raw(q: *mut u64, a: *const u64, n: usize, d: u64) -> u64 {
-    let rem: u64;
-    // SAFETY: the block reads the `n` limbs at `a`, from the top, and writes the `n` limbs
-    // at `q`, valid by the caller's contract. `bsr` finds a bit, since `d >= 1`; the
-    // `div` that computes `v` divides `(2^64 - 1 - dn) 2^64 + 2^64 - 1` by `dn`, whose
-    // top bit is set, so the high limb is below `dn` and the quotient fits in `rax`.
-    // Algorithm 4 of the paper keeps each remainder below `dn`, which the next step
-    // requires, and the last one, shifted back, is `a mod d`.
+/// `high < d`: otherwise the quotient does not fit in a limb, and the division faults.
+#[inline(always)]
+unsafe fn div_2by1(high: u64, low: u64, d: u64) -> (u64, u64) {
+    debug_assert!(high < d);
+    let (q, r): (u64, u64);
+    // SAFETY: the quotient fits in `rax`, as `high < d` by the caller's contract, so the
+    // division does not fault. It reads and writes registers alone. It is not `pure`, which
+    // would let the compiler move it before the test that its caller's contract rests on.
     unsafe {
         asm!(
-            // s = 63 - (the index of the top bit of d), and dn = d 2^s.
-            "bsr rcx, {d}",
-            "xor ecx, 63",
-            "shl {d}, cl",
-            "mov rdx, {d}",
-            "not rdx",
-            "mov rax, -1",
             "div {d}",
-            "mov {v}, rax",
+            d = in(reg) d,
+            inout("rax") low => q,
+            inout("rdx") high => r,
+            options(nomem, nostack),
+        );
+    }
+    (q, r)
+}
+
+/// `q = floor(a / d)` on `n >= 1` limbs, by the division of Möller and Granlund, for `dn = d
+/// 2^s` with its top bit set and its reciprocal `v`; returns `a mod d`.
+///
+/// # Safety
+///
+/// `n >= 1`, `s <= 63`, `dn 2^-s` is an integer, `dn` has its top bit set and `v` is its
+/// reciprocal; `a` is valid for reads, and `q` for writes, of `n` limbs, and `q` does not
+/// overlap `a`.
+#[inline]
+unsafe fn divrem_1_raw(q: *mut u64, a: *const u64, n: usize, dn: u64, v: u64, s: u32) -> u64 {
+    let rem: u64;
+    // SAFETY: the block reads the `n` limbs at `a`, from the top, and writes the `n` limbs
+    // at `q`, valid by the caller's contract. Algorithm 4 of the paper keeps each remainder
+    // below `dn`, which the next step requires, and the last one, shifted back, is `a mod d`.
+    unsafe {
+        asm!(
             // The top limb shifted up: its top s bits start the remainder, below dn.
             "mov {t}, qword ptr [{a} + 8*{n} - 8]",
             "xor {r:e}, {r:e}",
@@ -122,14 +167,14 @@ unsafe fn divrem_1_raw(q: *mut u64, a: *const u64, n: usize, d: u64) -> u64 {
             a = in(reg) a,
             q = in(reg) q,
             n = inout(reg) n => _,
-            d = inout(reg) d => _,
-            v = out(reg) _,
+            d = in(reg) dn,
+            v = in(reg) v,
             t = out(reg) _,
             u = out(reg) _,
             x = out(reg) _,
             r = out(reg) rem,
+            in("rcx") u64::from(s),
             out("rax") _,
-            out("rcx") _,
             out("rdx") _,
             options(nostack),
         );
@@ -231,9 +276,14 @@ pub(crate) unsafe fn divrem_1(qp: &mut [u64], ap: &[u64], d: u64) -> u64 {
     match qp.len() {
         // A single limb takes one `div`, as in the mirror, and no reciprocal.
         0..=1 => crate::asm::scalar::divrem_1(qp, ap, d),
-        // SAFETY: the slices hold `n >= 2` limbs each and are disjoint, and the caller
-        // guarantees `d >= 1`.
-        n => unsafe { divrem_1_raw(qp.as_mut_ptr(), ap.as_ptr(), n, d) },
+        n => {
+            let s = d.leading_zeros();
+            let dn = d << s;
+            let v = crate::asm::invert_limb(dn);
+            // SAFETY: the slices hold `n >= 2` limbs each and are disjoint; `d >= 1`, so
+            // `s <= 63` and `dn` has its top bit set, and `v` is its reciprocal.
+            unsafe { divrem_1_raw(qp.as_mut_ptr(), ap.as_ptr(), n, dn, v, s) }
+        }
     }
 }
 
@@ -251,4 +301,76 @@ pub(crate) unsafe fn divexact_by3(rp: &mut [u64], ap: &[u64]) -> u64 {
     let h = unsafe { divexact_by3_raw(rp.as_mut_ptr(), ap.as_ptr(), rp.len()) };
     // `h = c THIRD`, whose low two bits are `c`; `ap = -c` modulo 3.
     (3 - (h & 3)) % 3
+}
+
+#[cfg(test)]
+mod tests {
+    /// The division and the products give the same reciprocal, whichever the dispatch takes.
+    #[test]
+    #[cfg_attr(miri, ignore = "Miri runs no assembly")]
+    fn the_reciprocal_by_division_matches_the_mirror() {
+        let mut x = 0x517_u64;
+        for shift in 0..63 {
+            for d in [
+                1 << 63,
+                (1 << 63) | 1 << shift,
+                u64::MAX,
+                u64::MAX - (1 << shift),
+            ] {
+                assert_eq!(
+                    super::invert_limb(d),
+                    crate::asm::scalar::invert_limb(d),
+                    "{d:#x}"
+                );
+            }
+            for _ in 0..512 {
+                x = x
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                let d = x | 1 << 63;
+                assert_eq!(
+                    super::invert_limb(d),
+                    crate::asm::scalar::invert_limb(d),
+                    "{d:#x}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "Miri runs no assembly")]
+    fn the_division_of_two_limbs_by_one_matches_u128() {
+        let mut x = 0x517_u64;
+        let mut next = || {
+            x = x
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            x ^ (x >> 29)
+        };
+        for shift in 0..64 {
+            for d in [u64::MAX >> shift, 1 << shift, next() >> shift | 1] {
+                for high in [0, 1, d - 1, d, u64::MAX, next(), next() >> shift] {
+                    for low in [0, 1, u64::MAX, next()] {
+                        let x = u128::from(high) << 64 | u128::from(low);
+                        let want = (x / u128::from(d), (x % u128::from(d)) as u64);
+                        assert_eq!(super::divrem_dword_1(x, d), want, "{x:#x} by {d:#x}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "Miri runs no assembly")]
+    #[should_panic(expected = "attempt to divide by zero")]
+    fn the_division_of_two_limbs_by_one_refuses_zero() {
+        super::divrem_dword_1(1 << 64, 0);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "Miri runs no assembly")]
+    #[should_panic(expected = "invert_limb: 0x7fffffffffffffff is not normalized")]
+    fn the_reciprocal_by_division_refuses_a_divisor_that_is_not_normalized() {
+        super::invert_limb(u64::MAX >> 1);
+    }
 }

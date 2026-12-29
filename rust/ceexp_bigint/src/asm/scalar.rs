@@ -372,8 +372,8 @@ const RECIPROCAL_TABLE: [u16; 256] = {
 /// `d` from a table, to 11 bits; two steps of Newton's iteration on the top 40 bits, to
 /// 21 and 34 bits; a third on all of `d`, to 64 bits less one unit at most; and a last
 /// correction by the product `(2^64 + v + 1) d`. A division of 128 bits by 64, which the
-/// definition takes, costs several times as much on x86_64, and runs a software routine
-/// on aarch64.
+/// definition takes, costs several times as much on the x86_64 processors without a fast
+/// divider ([`divides_fast`]), and runs a software routine on aarch64.
 ///
 /// # Panics
 ///
@@ -502,10 +502,11 @@ pub(crate) fn lehmer_guess(x: u128, y: u128) -> Option<[u64; 4]> {
 /// Whether the processor divides limbs in some 10 to 20 cycles, less than the comparisons
 /// of [`limb_quotient`] take with their mispredicted branches: aarch64, and x86_64 with
 /// VAES, which came to Intel's processors with Ice Lake and to AMD's with Zen 3, the
-/// generations whose divider is that fast; earlier ones take from 35 to 90 cycles. It
-/// moves the time alone: both quotients are exact.
+/// generations whose divider is that fast; earlier ones take from 35 to 90 cycles. On
+/// x86_64 the same goes for two limbs by one, against the products of a reciprocal. It
+/// moves the time alone: every quotient is exact.
 #[inline(always)]
-fn divides_fast() -> bool {
+pub(crate) fn divides_fast() -> bool {
     #[cfg(target_arch = "x86_64")]
     return std::arch::is_x86_feature_detected!("vaes");
     #[cfg(not(target_arch = "x86_64"))]
@@ -669,7 +670,7 @@ fn limb_quotient<const DIVIDE: bool>(n: u64, d: u64) -> (u64, u64) {
 /// comparisons settle, so every platform gets the same result. Quotients of `2^24` or more,
 /// rare, come from a division.
 #[inline(always)]
-fn wide_quotient(n: u128, d: u128) -> (u64, u128) {
+pub(crate) fn wide_quotient(n: u128, d: u128) -> (u64, u128) {
     debug_assert!(d >> 64 != 0 && d <= n);
     let r = n - d;
     if r < d {

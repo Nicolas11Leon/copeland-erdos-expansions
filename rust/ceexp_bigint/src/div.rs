@@ -93,6 +93,102 @@ pub(super) mod paths {
     }
 }
 
+/// A divisor `d` of one limb shifted up to its top bit, `dn = d 2^shift`, with Möller and
+/// Granlund's reciprocal `v = floor((2^128 - 1) / dn) - 2^64`. With it a division by `d`
+/// takes two products per limb and no division instruction (*Improved division by invariant
+/// integers*, IEEE Transactions on Computers 60(2), 2011, algorithm 4).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LimbDivisor {
+    dn: u64,
+    shift: u32,
+    v: u64,
+}
+
+impl LimbDivisor {
+    /// The divisor `d >= 1`.
+    #[inline(always)]
+    fn new(d: u64) -> LimbDivisor {
+        let shift = d.leading_zeros();
+        let dn = d << shift;
+        LimbDivisor {
+            dn,
+            shift,
+            v: crate::asm::invert_limb(dn),
+        }
+    }
+
+    /// The divisor `d >= 1` of a constant, its reciprocal by its definition.
+    pub(super) const fn of_constant(d: u64) -> LimbDivisor {
+        let shift = d.leading_zeros();
+        let dn = d << shift;
+        LimbDivisor {
+            dn,
+            shift,
+            v: (u128::MAX / (dn as u128) - (1 << 64)) as u64,
+        }
+    }
+
+    /// `(q, r)` with `u1 2^64 + u0 = q dn + r` and `r < dn`, for `u1 < dn` (algorithm 4). The
+    /// estimate from the reciprocal is at most one too large or too small, and the second
+    /// correction almost never runs.
+    #[inline(always)]
+    fn div_2by1(&self, u1: u64, u0: u64) -> (u64, u64) {
+        let d = self.dn;
+        debug_assert!(u1 < d);
+        // `v u1 + u1 2^64 + u0 < 2^128` when `u1 < d`.
+        let q = u128::from(self.v) * u128::from(u1) + (u128::from(u1) << 64 | u128::from(u0));
+        let (q1, q0) = ((q >> 64) as u64, q as u64);
+        let mut q1 = q1.wrapping_add(1);
+        let mut r = u0.wrapping_sub(q1.wrapping_mul(d));
+        // Without a branch, as the asm does with `cmov`: `r > q0` comes out either way.
+        let over = 0u64.wrapping_sub(u64::from(r > q0));
+        q1 = q1.wrapping_add(over);
+        r = r.wrapping_add(d & over);
+        if r >= d {
+            q1 += 1;
+            r -= d;
+        }
+        (q1, r)
+    }
+
+    /// `(floor(x / d), x mod d)`.
+    #[inline(always)]
+    pub(super) fn divrem_u128(&self, x: u128) -> (u128, u64) {
+        let s = self.shift;
+        // `x 2^s` in three limbs; the top one is below `2^s <= d`.
+        let (hi, lo) = ((x >> 64) as u64, x as u64);
+        let (n2, n1, n0) = if s == 0 {
+            (0, hi, lo)
+        } else {
+            (hi >> (64 - s), hi << s | lo >> (64 - s), lo << s)
+        };
+        let (q1, r1) = self.div_2by1(n2, n1);
+        let (q0, r0) = self.div_2by1(r1, n0);
+        (u128::from(q1) << 64 | u128::from(q0), r0 >> s)
+    }
+
+    /// `q = floor(a / d)` on limbs of the same length, `a` not empty; returns `a mod d`. As
+    /// `crate::asm::divrem_1`, with the reciprocal at hand instead of one computed per call.
+    pub(super) fn divrem(&self, q: &mut [u64], a: &[u64]) -> u64 {
+        let s = self.shift;
+        let n = a.len();
+        if s == 0 {
+            let mut r = 0;
+            for (q, &a) in q.iter_mut().zip(a).rev() {
+                (*q, r) = self.div_2by1(r, a);
+            }
+            return r;
+        }
+        // Each step takes the limb shifted up and the top bits of the limb below it.
+        let mut r = a[n - 1] >> (64 - s);
+        for i in (1..n).rev() {
+            (q[i], r) = self.div_2by1(r, a[i] << s | a[i - 1] >> (64 - s));
+        }
+        (q[0], r) = self.div_2by1(r, a[0] << s);
+        r >> s
+    }
+}
+
 /// Möller and Granlund's reciprocal of a normalized divisor of two limbs or more, from its
 /// top two limbs `d1 >= B / 2` and `d0`: `v = floor((B^3 - 1) / (d1 B + d0)) - B`, which
 /// lies below `B`.
@@ -108,7 +204,7 @@ impl Reciprocal {
     /// which the division by one limb uses, corrected for `d0` (algorithm 6).
     pub(super) fn new(d1: u64, d0: u64) -> Reciprocal {
         debug_assert!(d1 >> 63 == 1, "{d1:#x} is not normalized");
-        let mut v = crate::asm::scalar::invert_limb(d1);
+        let mut v = crate::asm::invert_limb(d1);
         // `d1 (B + v) = B^2 - p` with `0 < p <= d1`; adding `d0 (B + v)` may pass `B^2`.
         let mut p = d1.wrapping_mul(v).wrapping_add(d0);
         if p < d0 {
@@ -461,6 +557,74 @@ pub(super) fn div_by_wide(a: &[u64], d: u128, mut limb: impl FnMut(usize, u64)) 
         r = rest;
     }
     r >> shift
+}
+
+/// `(floor(x / y), x mod y)`, for `y != 0`, by what costs less on each processor (#517);
+/// every way is exact.
+///
+/// The runtime's routine for `u128` runs one or two divisions of 128 bits by 64. Processors
+/// with a fast divider ([`scalar::divides_fast`]) make each in 2 to 3 ns, less than anything
+/// else, and a divisor of one limb takes them without the routine. On an i5-10300H the
+/// routine takes 34 ns, against 16 for a divisor of one limb by its reciprocal, 7 to 14 for a
+/// quotient below `2^24` by subtractions or a guess in `f64` ([`scalar::wide_quotient`]), and
+/// 22 for the others by the reciprocal of two limbs. aarch64 has no such division, and the
+/// routine takes longer the longer the quotient: on a Neoverse N2 from 7 ns to 25, where the
+/// reciprocal of one limb takes 14.
+///
+/// [`scalar::divides_fast`]: crate::asm::scalar::divides_fast
+/// [`scalar::wide_quotient`]: crate::asm::scalar::wide_quotient
+#[inline]
+pub(super) fn divrem_dwords(x: u128, y: u128) -> (u128, u128) {
+    if y >> 64 != 0 {
+        return divrem_by_dword(x, y);
+    }
+    let d = y as u64;
+    let (q, r) = if x >> 64 == 0 {
+        // A division of 64 bits, where the runtime's routine for `u128` adds a call.
+        let x = x as u64;
+        (u128::from(x / d), x % d)
+    } else if let Some(divided) = crate::asm::divrem_dword_1(x, d) {
+        divided
+    } else if cfg!(target_arch = "x86_64")
+        || (cfg!(target_arch = "aarch64") && quotient_bits(x, y) > 36)
+    {
+        LimbDivisor::new(d).divrem_u128(x)
+    } else {
+        let q = x / y;
+        (q, (x - q * y) as u64)
+    };
+    (q, u128::from(r))
+}
+
+/// The bits of `floor(x / y)`, or one less, for `x >= y > 0`.
+#[inline]
+fn quotient_bits(x: u128, y: u128) -> u32 {
+    y.leading_zeros() - x.leading_zeros()
+}
+
+/// [`divrem_dwords`] for `y >= 2^64`, out of line for its length.
+#[inline(never)]
+fn divrem_by_dword(x: u128, y: u128) -> (u128, u128) {
+    if x < y {
+        return (0, x);
+    }
+    if !cfg!(target_arch = "x86_64") || crate::asm::scalar::divides_fast() {
+        let q = x / y;
+        return (q, x - q * y);
+    }
+    if quotient_bits(x, y) < 24 {
+        let (q, r) = crate::asm::scalar::wide_quotient(x, y);
+        return (u128::from(q), r);
+    }
+    divrem_by_reciprocal(x, y)
+}
+
+/// [`divrem_dwords`] for `y >= 2^64`, by the reciprocal of `y`.
+#[inline]
+fn divrem_by_reciprocal(x: u128, y: u128) -> (u128, u128) {
+    let mut quotient = 0;
+    let r = div_by_wide(&[x as u64, (x >> 64) as u64], y, |_, q| quotient = q);
+    (u128::from(quotient), r)
 }
 
 /// Limbs `from..from + out.len()` of `x 2^shift`, for `0 < shift < 64`, the limbs of `x`
@@ -864,6 +1028,51 @@ mod tests {
             }
         }
         pairs
+    }
+
+    #[test]
+    fn every_way_to_divide_two_limbs_matches_u128() {
+        // The processor picks one of the ways, so each is checked on its own: at every length
+        // of both operands, on runs of ones and zeros, at the ends of each length, and next to
+        // the multiples of the divisor.
+        let mut rng = SplitMix64(0x517);
+        let draws = if cfg!(miri) { 1 } else { 12 };
+        for xb in 1..=128u32 {
+            for yb in (1..=128u32).filter(|yb| !cfg!(miri) || (xb + yb) % 13 == 0) {
+                for draw in 0..draws {
+                    let mut of = |bits: u32| {
+                        let top = 1u128 << (bits - 1);
+                        match rng.next() % 6 {
+                            0 => top,
+                            1 => top | (top - 1),
+                            _ => {
+                                let limbs = rng.runs(2);
+                                let x = u128::from(limbs[1]) << 64 | u128::from(limbs[0]);
+                                x >> (128 - bits) | top
+                            }
+                        }
+                    };
+                    let (x, y) = (of(xb), of(yb));
+                    let x = match draw % 4 {
+                        0 | 1 => x,
+                        2 => x - x % y,
+                        _ => (x - x % y).wrapping_sub(1),
+                    };
+                    let want = (x / y, x % y);
+                    assert_eq!(divrem_dwords(x, y), want, "{x:#x} by {y:#x}");
+                    if y >> 64 == 0 {
+                        let (q, r) = LimbDivisor::new(y as u64).divrem_u128(x);
+                        assert_eq!((q, u128::from(r)), want, "{x:#x} by {y:#x}");
+                        continue;
+                    }
+                    assert_eq!(divrem_by_reciprocal(x, y), want, "{x:#x} by {y:#x}");
+                    if x >= y {
+                        let (q, r) = crate::asm::scalar::wide_quotient(x, y);
+                        assert_eq!((u128::from(q), r), want, "{x:#x} by {y:#x}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
