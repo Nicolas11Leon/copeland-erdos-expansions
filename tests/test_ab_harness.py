@@ -170,7 +170,13 @@ class TestAbRelease(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             runs = ab_release.run(trees, ["digits"], rounds=3, seed=1, runner=fake_run)
         self.assertEqual(len(calls), 3 * 3 * 4)
-        self.assertEqual(sum(src == "old" for src, _ in calls), 2 * 3 * 4)
+        # The three runs that a ratio compares go together, and every round takes the four configurations.
+        pieces = [calls[i : i + 3] for i in range(0, len(calls), 3)]
+        self.assertTrue(all(sorted(src for src, _ in piece) == ["new", "old", "old"] for piece in pieces))
+        self.assertTrue(all(len({hidden for _, hidden in piece}) == 1 for piece in pieces))
+        for i in range(0, len(pieces), 4):
+            self.assertEqual(len({piece[0][1] for piece in pieces[i : i + 4]}), 4)
+        self.assertGreater(len({tuple(src for src, _ in piece) for piece in pieces}), 1)
         self.assertEqual(sorted(runs["digits"]), sorted(
             name + suffix for name in ("4.0.0", "4.0.0~2", "qa") for suffix in ab_release.VARIANTS
         ))

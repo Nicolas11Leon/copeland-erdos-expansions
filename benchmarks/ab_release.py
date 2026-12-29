@@ -5,8 +5,9 @@ under four configurations of each tree: pure Python, ``+gmpy2``, ``+rust`` and
 ``+rust+gmpy2``. Its rounds run the configurations in a fixed order, and its tables compare
 medians. ``run`` takes the same workloads, configurations and child process under protocol
 A5.2: every round runs each configuration of the release twice (the second run is the A/A
-control) and of the candidate once, all in a new random order. A cell takes the best of the
-rounds. Above 1.01, the ratio candidate / release is an apparent regression, to be
+control) and of the candidate once. The runs of one configuration, which its ratio compares,
+follow one another in a new random order, and so do the configurations. A cell takes the best
+of the rounds. Above 1.01, the ratio candidate / release is an apparent regression, to be
 confirmed by a repetition; the A/A ratio, the second run of the release over the first,
 shows how far the noise of the machine reaches in that cell. The peak resident set gets
 the same reading. Every configuration of a workload must return the same digest.
@@ -21,8 +22,9 @@ native folder holds the package ``ceexp_core`` built from its tree. ``--also 4.1
 adds another release, run once in the same rounds, with a table of its own. ``read`` prints
 the table of any two trees of a file, and also takes the one written by ``bench_release.py
 --json``, which has no A/A control. Both exit with 1 when the configurations of a workload
-returned different digests. With ``--max-foreign 0.08`` a round in which other programs took
-more than 8 % of the CPUs is run again (``benchmarks/foreign_load.py``).
+returned different digests. With ``--max-foreign 0.08`` the runs of a configuration in a round
+during which other programs took more than 8 % of the CPUs are run again, all of them
+(``benchmarks/foreign_load.py``).
 
 ``--pad 450`` is the control of the layout of the process: the release and the candidate also
 run with 450 functions that nothing calls, each compared with the release in a table of its
@@ -70,28 +72,23 @@ def run(
     guard = guard or foreign_load.Guard()
     base, *others = trees
     sides = [(base, trees[base]), (base + CONTROL, trees[base]), *((name, trees[name]) for name in others)]
-    plan = [
-        (name + suffix, src, native, hidden)
-        for name, (src, native) in sides
-        for suffix, hidden in bench_release.VARIANTS
-    ]
     rng = random.Random(seed)
     runs: Runs = {}
     for workload in workloads:
         call, canonical = bench_release.WORKLOADS[workload]
-        runs[workload] = {name: [] for name, _, _, _ in plan}
+        runs[workload] = {name + suffix: [] for name, _ in sides for suffix in VARIANTS}
         for r in range(1, rounds + 1):
-            order = plan[:]
-            rng.shuffle(order)
-
-            def one_round(order: list[tuple[str, Path, Path, tuple[str, ...]]] = order) -> list[dict[str, Any]]:
-                return [runner(src, native, call, canonical, hidden) for _, src, native, hidden in order]
-
-            for (name, _, _, hidden), result in zip(order, guard.run(one_round, f"{workload}, round {r}"), strict=True):
-                for package, key in (("ceexp_core", "rust"), ("gmpy2", "gmpy2")):
-                    if result[key] != (package not in hidden):
-                        raise SystemExit(f"{workload} under {name}: {package} loaded = {result[key]}")
-                runs[workload][name].append(result)
+            for suffix, hidden in rng.sample(bench_release.VARIANTS, len(bench_release.VARIANTS)):
+                order = rng.sample(sides, len(sides))
+                what = f"{workload}{suffix or ' in pure Python'}, round {r}"
+                results = guard.run(
+                    lambda: [runner(src, native, call, canonical, hidden) for _, (src, native) in order], what
+                )
+                for (name, _), result in zip(order, results, strict=True):
+                    for package, key in (("ceexp_core", "rust"), ("gmpy2", "gmpy2")):
+                        if result[key] != (package not in hidden):
+                            raise SystemExit(f"{workload} under {name}{suffix}: {package} loaded = {result[key]}")
+                    runs[workload][name + suffix].append(result)
             print(f"{workload}: round {r} of {rounds}", file=sys.stderr, flush=True)
     return runs
 
@@ -246,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seed", type=int, help="seed of the order of the runs in each round")
     p.add_argument("--only", nargs="+", choices=sorted(bench_release.WORKLOADS), help="workloads to run")
     p.add_argument("--json", type=Path, help="write every run to this file")
-    foreign_load.add_argument(p, "round")
+    foreign_load.add_argument(p, "configuration of a round")
     r = sub.add_parser("read", help="print the table of a file of run or of bench_release.py --json")
     r.add_argument("json")
     r.add_argument("--base", default="4.0.0", help="label of the release (default 4.0.0)")

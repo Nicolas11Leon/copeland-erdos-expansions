@@ -1,9 +1,9 @@
 """The share of the CPUs that other programs take while a benchmark runs (#517).
 
 A comparison under protocol A5.2 lasts an hour or more, on a machine where a build or a
-browser can start at any time. ``Guard`` runs it piece by piece (a round of
-``ab_release.py``, a run of ``ab_telemetry.py``) and reads how much CPU time the rest of
-the system took during each piece. One during which it took more than the limit is
+browser can start at any time. ``Guard`` runs it piece by piece (a configuration of
+``ab_release.py`` in a round, a run of ``ab_telemetry.py``) and reads how much CPU time the
+rest of the system took during each piece. One during which it took more than the limit is
 discarded whole, and run again once the machine is calm. The decision never looks at the
 times that the piece measured, so it favours no side.
 
