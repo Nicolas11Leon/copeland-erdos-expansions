@@ -440,6 +440,29 @@ fn div_normalized(
     over
 }
 
+/// `a mod d`, for `a` of two limbs or more and `d >= 2^64`, handing `limb(i, q)` each limb
+/// `q` of `floor(a / d)`, whose limbs `a.len() - 2` to 0 come in that order.
+///
+/// The division runs on `a 2^sh` and `d 2^sh`, with `sh` the shift that normalizes `d`, and
+/// reads the first limb by limb, so it needs no copy of either (#517).
+pub(super) fn div_by_wide(a: &[u64], d: u128, mut limb: impl FnMut(usize, u64)) -> u128 {
+    let shift = d.leading_zeros();
+    debug_assert!(a.len() >= 2 && shift < 64);
+    let d = d << shift;
+    let rec = Reciprocal::new((d >> 64) as u64, d as u64);
+    let shifted = |high: u64, low: u64| (u128::from(high) << 64 | u128::from(low)) >> (64 - shift);
+    // The top two limbs of `a 2^sh`, the first one what the shift takes out of `a`: below
+    // `2^(64 + sh) <= 2^127`, and so below the divisor.
+    let mut r = shifted(a[a.len() - 1], a[a.len() - 2]);
+    for i in (0..a.len() - 1).rev() {
+        let below = if i == 0 { 0 } else { a[i - 1] };
+        let (q, rest) = rec.div_3by2((r >> 64) as u64, r as u64, shifted(a[i], below) as u64);
+        limb(i, q);
+        r = rest;
+    }
+    r >> shift
+}
+
 /// Limbs `from..from + out.len()` of `x 2^shift`, for `0 < shift < 64`, the limbs of `x`
 /// past its end being zero.
 fn shifted_limbs(out: &mut [u64], x: &[u64], from: usize, shift: u32) {
@@ -495,12 +518,12 @@ fn div_same_len(q: &mut [u64], r: &mut [u64], a: &[u64], d: &[u64]) {
 }
 
 /// The limbs of work that [`div_qr`] takes for a numerator of `nn` limbs and the divisor
-/// `d`: none for a divisor of one limb, or for a numerator as long as a divisor that needs
-/// a shift; otherwise the numerator, shifted or copied, with a limb more, the divisor
+/// `d`: none for a divisor of one limb or two, or for a numerator as long as a divisor that
+/// needs a shift; otherwise the numerator, shifted or copied, with a limb more, the divisor
 /// after it, and the scratch of a division of `nn` limbs or of `nn + 1`, as the shift
 /// turns out.
 pub(super) fn div_qr_work_len(nn: usize, d: &[u64]) -> usize {
-    if is_same_len(nn, d) {
+    if d.len() == 2 || is_same_len(nn, d) {
         0
     } else {
         div_qr_work_bound(nn, d.len())
@@ -529,8 +552,9 @@ fn is_same_len(nn: usize, d: &[u64]) -> bool {
 ///
 /// The numerator and the divisor go into `work` one after the other, shifted when the
 /// divisor needs it: the rows of the schoolbook then read the divisor at a fixed distance
-/// from the limbs they write, whatever the addresses of the operands. A numerator as long
-/// as a divisor that needs a shift runs [`div_same_len`] instead.
+/// from the limbs they write, whatever the addresses of the operands. A divisor of two limbs
+/// runs [`div_by_wide`] instead, and a numerator as long as a divisor that needs a shift,
+/// [`div_same_len`].
 pub(super) fn div_qr(q: &mut [u64], r: &mut [u64], a: &[u64], d: &[u64], work: &mut [u64]) {
     let (nn, dn) = (a.len(), d.len());
     debug_assert!(nn >= dn && dn >= 1 && d[dn - 1] != 0);
@@ -538,6 +562,12 @@ pub(super) fn div_qr(q: &mut [u64], r: &mut [u64], a: &[u64], d: &[u64], work: &
     debug_assert!(work.len() >= div_qr_work_len(nn, d));
     if dn == 1 {
         r[0] = crate::asm::divrem_1(q, a, d[0]);
+        return;
+    }
+    if dn == 2 {
+        let d = u128::from(d[1]) << 64 | u128::from(d[0]);
+        let rest = div_by_wide(a, d, |i, limb| q[i] = limb);
+        r.copy_from_slice(&[rest as u64, (rest >> 64) as u64]);
         return;
     }
     if is_same_len(nn, d) {
@@ -989,6 +1019,41 @@ mod tests {
             check(&longer, &d);
         }
         assert!(counted(&paths::TOP_LIMB) > before);
+    }
+
+    #[test]
+    fn divisors_of_two_limbs_need_no_work() {
+        // Every shift, the ends of the range of the divisor, and numerators at both sides of
+        // its multiples: `q d - 1`, `q d` and `q d + d - 1`, with the largest `q` too.
+        let mut rng = SplitMix64(0x517);
+        let mut divisors = vec![[0, 1], [1, 1], [u64::MAX, 1], [0, 1 << 63], [u64::MAX; 2]];
+        for shift in 0..64 {
+            divisors.push([rng.next(), (rng.next() | 1 << 63) >> shift]);
+        }
+        let lengths: &[usize] = if cfg!(miri) {
+            &[1, 3]
+        } else {
+            &[1, 2, 3, 4, 5, 9, 40]
+        };
+        for d in &divisors {
+            assert_eq!(div_qr_work_len(40, d), 0);
+            for &qn in lengths {
+                check(&rng.runs(qn + 1), d);
+                for q in [rng.limbs(qn), vec![u64::MAX; qn]] {
+                    // `q d` and `q d + d - 1`, below `B^(qn + 2)`, and `q d - 1`.
+                    let exact = product(&q, d);
+                    let (mut below, mut above, mut last) = (exact.clone(), exact.clone(), *d);
+                    sub_1(&mut last, 1);
+                    if crate::asm::add_n_in(&mut above[..2], &last) != 0 {
+                        assert_eq!(super::super::raw::increment(&mut above[2..]), 0);
+                    }
+                    assert_eq!(sub_1(&mut below, 1), 0);
+                    assert_eq!(check(&exact, d).1, [0, 0]);
+                    assert_eq!(check(&above, d).1, last);
+                    assert_eq!(check(&below, d).1, last);
+                }
+            }
+        }
     }
 
     #[test]
