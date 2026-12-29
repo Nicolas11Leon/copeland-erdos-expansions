@@ -58,15 +58,17 @@ class TestAbTelemetry(unittest.TestCase):
         keys, best, prints = ab_telemetry.best_times(runs)
         self.assertEqual(keys, [mul, sqr])
         self.assertEqual(best["old"], {mul: 1.0, sqr: 1.0})
-        rows = ab_telemetry.compare("old", ["new"], keys, best, prints)
+        rows = ab_telemetry.compare("old", ["new"], keys, best, prints, ab_telemetry.median_times(runs))
         self.assertEqual([r["name"] for r in rows], ["mul", "sqr"])
         self.assertAlmostEqual(rows[0]["ratios"]["new"], 0.5)
         self.assertAlmostEqual(rows[0]["aa"], 1.1)
         self.assertAlmostEqual(rows[1]["ratios"]["new"], 1.5)
         self.assertTrue(all(r["same_fingerprint"] for r in rows))
         table = ab_telemetry.render(rows, "old", ["new"])
-        self.assertIn("| int | `sqr` | 10 | 1.000000 | 1.500000 | 1.500 **>1 %** | 1.000 | yes |", table)
-        self.assertIn("A/A spread: 1.000 to 1.100; new: 1 of 2 points above 1.01; fingerprints differing: 0", table)
+        self.assertIn("| int | `mul` | 10 | 1.000000 | 0.500000 | 0.500 | 0.467 | 1.100 | 0.733 | yes |", table)
+        self.assertIn("| int | `sqr` | 10 | 1.000000 | 1.500000 | 1.500 **>1 %** | 0.750 | 1.000 | 0.500 | yes |", table)
+        self.assertIn("A/A spread: 1.000 to 1.100; new: 1 of 2 points above 1.01, 0 also at the median; "
+                      "fingerprints differing: 0", table)
 
     def test_a_point_missing_from_a_run_is_left_out_and_fingerprints_compared(self) -> None:
         a, b = ("kernel", "a", 1), ("kernel", "b", 1)
@@ -75,7 +77,7 @@ class TestAbTelemetry(unittest.TestCase):
             "old~2": [_doc({a: 1.0, b: 1.0})],
             "new": [_doc({a: 1.0}, fingerprint="g")],
         }
-        rows = ab_telemetry.compare("old", ["new"], *ab_telemetry.best_times(runs))
+        rows = ab_telemetry.compare("old", ["new"], *ab_telemetry.best_times(runs), ab_telemetry.median_times(runs))
         self.assertEqual([r["name"] for r in rows], ["a"])
         self.assertFalse(rows[0]["same_fingerprint"])
         self.assertIn("| NO |", ab_telemetry.render(rows, "old", ["new"]))
@@ -138,8 +140,8 @@ class TestAbRelease(unittest.TestCase):
         self.assertAlmostEqual(rows[1]["ratio_peak"], 22.5 / 22.0)
         self.assertIsNone(rows[0]["aa_best"])
         table = ab_release.render(rows, "4.0.0", "qa")
-        self.assertIn("| `pi` | +rust | 0.5000 | 0.5000 | 1.000 | - | 0.867 | 22.0 | 22.5 | 1.023 **>1 %** | - | 3 |", table)
-        self.assertIn("Time above 1 %: []", table)
+        self.assertIn("| `pi` | +rust | 0.5000 | 0.5000 | 1.000 | - | 0.867 | - | 1.286 | 22.0 | 22.5 | 1.023 **>1 %** | - | 3 |", table)
+        self.assertIn("Time above 1 %: []\nAlso at the median: []", table)
         self.assertIn("Peak above 1 %: [('pi', '+rust', 1.023)]", table)
         self.assertNotIn("A/A spread", table)
 
@@ -218,8 +220,8 @@ class TestAbRelease(unittest.TestCase):
         self.assertEqual([calls.count(name) for name in ("old", "older", "new")], [2 * 3 * 4, 3 * 4, 3 * 4])
         first, second = out.getvalue().split("\n\n| workload")
         self.assertIn("| 4.2.0 best (s) | qa best (s) |", first)
-        self.assertIn("| `digits` | pure Python | 4.0000 | 1.0000 | 0.250 | 1.000 | 0.250 |", first)
-        self.assertIn("| `digits` | pure Python | 2.0000 | 1.0000 | 0.500 | - | 0.500 |", second)
+        self.assertIn("| `digits` | pure Python | 4.0000 | 1.0000 | 0.250 | 1.000 | 0.250 | 1.000 | 0.250 |", first)
+        self.assertIn("| `digits` | pure Python | 2.0000 | 1.0000 | 0.500 | - | 0.500 | - | 0.500 |", second)
         self.assertEqual("| workload" + second, read.getvalue())
         self.assertEqual(list(meta["trees"]), ["4.2.0", "4.1.0", "qa"])
         self.assertIsNone(meta["foreign"])

@@ -88,6 +88,11 @@ def run(
     return runs
 
 
+def _p95(values: list[float]) -> float:
+    ordered = sorted(values)
+    return ordered[round(0.95 * (len(ordered) - 1))]
+
+
 def compare(runs: Runs, base: str, label: str) -> list[dict[str, Any]]:
     """One row per workload and configuration that both sides ran, with the A/A ratios
     when the runs hold the control."""
@@ -106,15 +111,19 @@ def compare(runs: Runs, base: str, label: str) -> list[dict[str, Any]]:
                 "best": min(tc),
                 "ratio_best": min(tc) / min(tb),
                 "ratio_median": statistics.median(tc) / statistics.median(tb),
+                "ratio_p95": _p95(tc) / _p95(tb),
                 "base_peak": min(mb),
                 "peak": min(mc),
                 "ratio_peak": min(mc) / min(mb),
                 "aa_best": None,
+                "aa_median": None,
                 "aa_peak": None,
                 "runs": len(tc),
             }
             if a:
-                row["aa_best"] = min(float(r["seconds"]) for r in a) / min(tb)
+                ta = [float(r["seconds"]) for r in a]
+                row["aa_best"] = min(ta) / min(tb)
+                row["aa_median"] = statistics.median(ta) / statistics.median(tb)
                 row["aa_peak"] = min(float(r["peak_mib"]) for r in a) / min(mb)
             rows.append(row)
     return rows
@@ -141,14 +150,15 @@ def render(rows: list[dict[str, Any]], base: str, label: str) -> str:
     A/A control."""
     lines = [
         f"| workload | configuration | {base} best (s) | {label} best (s) | {label} / {base} best | A/A best "
-        f"| {label} / {base} median | peak {base} (MiB) | peak {label} (MiB) | peak {label} / {base} "
-        "| A/A peak | runs |",
-        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"| {label} / {base} median | A/A median | {label} / {base} p95 | peak {base} (MiB) | peak {label} (MiB) "
+        f"| peak {label} / {base} | A/A peak | runs |",
+        "| :--- | :--- |" + " ---: |" * 12,
     ]
     for r in rows:
         lines.append(
             f"| `{r['workload']}` | {r['configuration']} | {r['base_best']:.4f} | {r['best']:.4f} | "
             f"{_ratio(r['ratio_best'], True)} | {_ratio(r['aa_best'])} | {_ratio(r['ratio_median'])} | "
+            f"{_ratio(r['aa_median'])} | {_ratio(r['ratio_p95'])} | "
             f"{r['base_peak']:.1f} | {r['peak']:.1f} | {_ratio(r['ratio_peak'], True)} | "
             f"{_ratio(r['aa_peak'])} | {r['runs']} |"
         )
@@ -156,7 +166,9 @@ def render(rows: list[dict[str, Any]], base: str, label: str) -> str:
         key: [(r["workload"], r["configuration"], round(r[key], 3)) for r in rows if r[key] > THRESHOLD]
         for key in ("ratio_best", "ratio_peak")
     }
-    lines += ["", f"Time above 1 %: {above['ratio_best']}", f"Peak above 1 %: {above['ratio_peak']}"]
+    both = [(r["workload"], r["configuration"]) for r in rows if min(r["ratio_best"], r["ratio_median"]) > THRESHOLD]
+    lines += ["", f"Time above 1 %: {above['ratio_best']}", f"Also at the median: {both}"]
+    lines.append(f"Peak above 1 %: {above['ratio_peak']}")
     for key, what in (("aa_best", "time"), ("aa_peak", "peak")):
         values = [r[key] for r in rows if r[key] is not None]
         if values:
