@@ -28,6 +28,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Neg, Sub};
 use std::borrow::Cow;
 
+use super::gcd::Gcd;
 use super::{MAX_BITS, div, gcd, modpow, mul, ntt, radix, root};
 use crate::Error;
 
@@ -1623,8 +1624,10 @@ impl Integer {
         if other.is_zero() {
             return self.abs();
         }
-        let g = gcd::gcd(self.limbs(), other.limbs());
-        Integer::new(false, SmallLimbs::from_vec(g))
+        match gcd::gcd(self.limbs(), other.limbs()) {
+            Gcd::Small(g) => Integer::from_small(false, g),
+            Gcd::Large(g) => Integer::new(false, SmallLimbs::from_vec(g)),
+        }
     }
 
     /// `pow(self, exp, modulus)`, as Python's three-argument `pow` with `exp >= 0` and

@@ -1469,8 +1469,8 @@ they draw comes out right.
 | `CEEXP_TUNE_TOOM3_SQR` | 160 | 16 to 1,024 limbs, above Karatsuba's | Toom-3 square |
 | `CEEXP_TUNE_DIV_DC` | 48 | 8 to 2,048 limbs | Burnikel and Ziegler's division |
 | `CEEXP_TUNE_BDIV_DC` | 320 | 16 to 8,192 limbs | exact division by halves |
-| `CEEXP_TUNE_HGCD` | 120 | 12 to 8,192 limbs | half-gcd by halves |
-| `CEEXP_TUNE_GCD_DC` | 400 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
+| `CEEXP_TUNE_HGCD` | 192 | 12 to 8,192 limbs | half-gcd by halves |
+| `CEEXP_TUNE_GCD_DC` | 640 (800 on aarch64) | 24 to 16,384 limbs | gcd by half-gcds |
 | `CEEXP_TUNE_NTT_MAT2` | 512 | 8 to 65,536 limbs, in the entries and in a vector | shared transforms of a 2x2 matrix and its vectors (continued fractions) |
 | `CEEXP_TUNE_RAD_SIEVE_MIN` | 4 | 1 to 16,384 values | sieve of radicals |
 | `CEEXP_TUNE_RAD_SIEVE_SPREAD` | 32 | 1 to 4,096 numbers per value | sieve of radicals, up to that spread (past 8, for values at least `2^16` times the mean gap) |
@@ -1516,7 +1516,10 @@ eight thresholds of the products, divisions and gcds keep the values they had, e
 `RAD_SIEVE_MIN` to 4 as on x86_64, and the transforms cross Toom-3 earlier; the build takes
 these values from `cfg!(target_arch = "aarch64")`. Both calibrations were repeated for
 4.2.1 (#515), on the i5-10300H and on Neoverse N2 and V3, with `NTT_MAT2` for the first time
-on aarch64: no value changes (`benchmarks/results/evidence_v4.2.1_x86_64_aarch64.md`).
+on aarch64: no value changes (`benchmarks/results/evidence_v4.2.1_x86_64_aarch64.md`). The
+two of the gcd changed afterwards, when its steps came to run on one limb (#517): `HGCD` goes
+from 120 to 192, and `GCD_DC` from 400 to 640 on x86_64, measured on the i5-10300H, on EPYC
+9V45 and 9V74 and on Neoverse N2 (`benchmarks/results/release_4.2.1_vs_4.2.0.md`).
 
 ## Acceptance of a Port
 

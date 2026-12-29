@@ -95,10 +95,10 @@ STEPS: tuple[Step, ...] = (
          (16, 24, 32, 40, 48, 56, 64, 80, 96, 128, 192, 256, 384, 512, 1024)),
     Step("BDIV_DC", 320, (64, 128, 192, 256, 320, 384, 512, 768), "bdiv",
          (64, 96, 128, 192, 256, 320, 384, 512, 768, 1024, 1536, 2048)),
-    Step("HGCD", 120, (32, 48, 64, 96, 120, 160, 192, 256), "gcd",
-         (400, 512, 768, 1024, 1536, 2048, 4096)),
-    Step("GCD_DC", 400, (128, 192, 256, 320, 400, 512, 640, 800), "gcd",
-         (128, 192, 256, 320, 400, 512, 640, 800, 1024, 1536, 2048), aarch64=800),
+    Step("HGCD", 192, (64, 96, 120, 160, 192, 256, 320, 384), "gcd",
+         (768, 1024, 1536, 2048, 3072, 4096, 8192)),
+    Step("GCD_DC", 640, (320, 400, 512, 640, 800, 1024, 1280, 1600), "gcd",
+         (320, 400, 512, 640, 800, 1024, 1280, 1536, 2048, 3072), aarch64=800),
     # The entries of the first matrix of a continued fraction have about a quarter of the
     # limbs of its endpoints, and those of the later ones fewer: from four times the least
     # candidate to where the largest takes the first matrix.
