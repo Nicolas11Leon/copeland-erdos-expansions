@@ -1,5 +1,6 @@
 """Tests of the A5.2 comparison scripts of the gates of v4.1.0 (``benchmarks/ab_*.py``,
-``benchmarks/api_compat.py``): their tables, ratios, controls and exit codes."""
+``benchmarks/api_compat.py``): their tables, ratios, controls and exit codes, and the guard
+against the load of other programs (``benchmarks/foreign_load.py``)."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -15,7 +17,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
-BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py")
+BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py", "foreign_load.py")
 if not all((BENCH_DIR / name).exists() for name in BENCH_SCRIPTS):
     raise unittest.SkipTest("benchmarks/ab_*.py and benchmarks/api_compat.py are not packaged in sdist")
 if str(BENCH_DIR) not in sys.path:
@@ -24,6 +26,7 @@ if str(BENCH_DIR) not in sys.path:
 import ab_release  # noqa: E402
 import ab_telemetry  # noqa: E402
 import api_compat  # noqa: E402
+import foreign_load  # noqa: E402
 
 
 def _doc(times: dict[tuple[str, str, int], float], fingerprint: str = "f") -> dict:
@@ -190,6 +193,107 @@ class TestAbRelease(unittest.TestCase):
                 self.assertEqual(ab_release.main(["read", str(path)]), 0)
         self.assertIn("| `pi` | pure Python | 1.0000 | 0.9900 | 0.990 | 1.050 |", out.getvalue())
         self.assertIn("A/A spread of the time: 1.050 to 1.050", out.getvalue())
+
+
+    def test_another_release_runs_once_per_round_and_gets_its_own_table(self) -> None:
+        calls: list[str] = []
+
+        def fake_run(src: Path, native: object, call: str, canonical: str, hidden: tuple[str, ...]) -> dict:
+            calls.append(src.name)
+            return {"seconds": {"old": 4.0, "older": 2.0, "new": 1.0}[src.name], "peak_mib": 10.0, "sha256": "d",
+                    "rust": "ceexp_core" not in hidden, "gmpy2": "gmpy2" not in hidden}
+
+        real_run = ab_release.run
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(
+            ab_release, "run", lambda *args, **kwargs: real_run(*args, runner=fake_run, **kwargs)
+        ):
+            path = Path(td) / "ab.json"
+            argv = ["run", "--base", "4.2.0", "--base-src", "old", "--base-native", "core", "--src", "new", "--native", "core",
+                    "--also", f"4.1.0=older{os.pathsep}core", "--rounds", "3", "--seed", "1", "--only", "digits"]
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(ab_release.main([*argv, "--json", str(path)]), 0)
+            meta = json.loads(path.read_text(encoding="utf-8"))["meta"]
+            with contextlib.redirect_stdout(io.StringIO()) as read:
+                self.assertEqual(ab_release.main(["read", str(path), "--base", "4.1.0"]), 0)
+        self.assertEqual([calls.count(name) for name in ("old", "older", "new")], [2 * 3 * 4, 3 * 4, 3 * 4])
+        first, second = out.getvalue().split("\n\n| workload")
+        self.assertIn("| 4.2.0 best (s) | qa best (s) |", first)
+        self.assertIn("| `digits` | pure Python | 4.0000 | 1.0000 | 0.250 | 1.000 | 0.250 |", first)
+        self.assertIn("| `digits` | pure Python | 2.0000 | 1.0000 | 0.500 | - | 0.500 |", second)
+        self.assertEqual("| workload" + second, read.getvalue())
+        self.assertEqual(list(meta["trees"]), ["4.2.0", "4.1.0", "qa"])
+        self.assertIsNone(meta["foreign"])
+
+    def test_the_other_releases_need_a_label_and_two_folders(self) -> None:
+        self.assertEqual(ab_release.parse_tree(f"4.1.0=a{os.pathsep}b"), ("4.1.0", (Path("a"), Path("b"))))
+        for bad in ("a", f"=a{os.pathsep}b", "4.1.0=a", f"4.1.0={os.pathsep}b", f"4.1.0=a{os.pathsep}"):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                ab_release.parse_tree(bad)
+        argv = ["run", "--base-src", "a", "--base-native", "b", "--native", "b", "--also"]
+        for repeated in ("4.0.0", "qa", "4.1.0~2"):  # the default labels, and that of the control
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                ab_release.main([*argv, f"{repeated}=a{os.pathsep}b"])
+
+
+class TestForeignLoad(unittest.TestCase):
+    CPUS = 4
+
+    def setUp(self) -> None:
+        self.others = self.now = 0.0
+        self.idle: list[float] = []  # share of the other programs in each reading of the wait
+        self.sleeps = 0
+
+    def _pass(self, seconds: float, share: float) -> None:
+        self.now += seconds
+        self.others += share * seconds * self.CPUS
+
+    def _sleep(self, seconds: float) -> None:
+        self.sleeps += 1
+        self._pass(seconds, self.idle.pop(0) if self.idle else 0.0)
+
+    def _guard(self, limit: float | None) -> foreign_load.Guard:
+        return foreign_load.Guard(limit, read=lambda: (self.others, self.now), sleep=self._sleep, cpus=self.CPUS)
+
+    def test_without_a_limit_a_piece_runs_once_and_nothing_is_read(self) -> None:
+        guard = foreign_load.Guard(read=mock.Mock(side_effect=AssertionError))
+        self.assertEqual(guard.run(lambda: "result", "piece"), "result")
+        self.assertIsNone(guard.summary())
+
+    def test_a_disturbed_piece_is_discarded_and_run_again_once_the_machine_is_calm(self) -> None:
+        shares = [0.05, 0.5, 0.3, 0.02]  # of the other programs during each run of a piece
+        done: list[float] = []
+
+        def work() -> float:
+            done.append(shares[len(done)])
+            self._pass(10.0, done[-1])
+            return done[-1]
+
+        guard = self._guard(0.1)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(guard.run(work, "digits, round 1"), 0.05)
+            self.assertEqual(self.sleeps, 2)
+            self.idle = [0.9, 0.0, 0.9, 0.0, 0.0]  # two calm readings in a row end the wait
+            self.assertEqual(guard.run(work, "digits, round 2"), 0.02)
+        self.assertEqual(done, shares)
+        self.assertEqual(self.sleeps, 2 + 5 + 2)
+        self.assertIn("digits, round 2: repeated, other programs took 50% of the CPUs", err.getvalue())
+        summary = guard.summary()
+        assert summary is not None
+        self.assertEqual((summary["kept"], summary["discarded"]), (2, 2))
+        self.assertAlmostEqual(summary["median_share"], 0.035)
+        self.assertAlmostEqual(summary["highest_share"], 0.05)
+
+    @unittest.skipUnless(os.path.exists(foreign_load.STAT), "needs /proc/stat")
+    def test_the_readings_of_linux_grow_with_the_work_of_this_process(self) -> None:
+        busy, own = foreign_load.busy_seconds(), foreign_load.own_seconds()
+        while foreign_load.own_seconds() < own + 0.05:
+            sum(range(10_000))
+        self.assertGreater(foreign_load.busy_seconds(), busy)
+
+    def test_the_limit_is_a_share(self) -> None:
+        for bad in ("0", "-0.1", "8", "8%", "nan"):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                foreign_load._limit(bad)
 
 
 class TestApiCompat(unittest.TestCase):

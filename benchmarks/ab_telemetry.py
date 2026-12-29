@@ -21,7 +21,9 @@ Then, with the arguments after ``--`` passed to every run of the example:
         --build qa=/tmp/telemetry-qa --rounds 11 --seed 20261220 --out /tmp/ab
     python3 benchmarks/ab_telemetry.py --build ... --out /tmp/ab -- --only int
 
-Every run is kept in ``--out`` as ``rNN_LABEL.json``, and the table in ``summary.json``.
+Every run is kept in ``--out`` as ``rNN_LABEL.json``, and the table in ``summary.json``. With
+``--max-foreign 0.08`` a run during which other programs took more than 8 % of the CPUs is
+repeated (``benchmarks/foreign_load.py``).
 """
 
 from __future__ import annotations
@@ -35,6 +37,8 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+
+import foreign_load
 
 Key = tuple[str, str, int]
 CONTROL = "~2"  # label of the second run of the baseline in each round, after its own
@@ -137,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rounds", type=int, default=11, help="rounds (default 11)")
     parser.add_argument("--seed", type=int, help="seed of the order of the runs in each round")
     parser.add_argument("--out", type=Path, required=True, help="folder for the runs and summary.json")
+    foreign_load.add_argument(parser, "run")
     parser.add_argument("example_args", nargs=argparse.REMAINDER, help="after --, arguments of the example")
     args = parser.parse_args(argv)
     labels = [label for label, _ in args.build]
@@ -154,14 +159,19 @@ def main(argv: list[str] | None = None) -> int:
     rng = random.Random(args.seed)
     runs: dict[str, list[dict[str, Any]]] = {label: [] for label, _ in plan}
     meta: dict[str, dict[str, Any]] = {}
+    guard = foreign_load.Guard(args.max_foreign)
     for r in range(1, args.rounds + 1):
         order = plan[:]
         rng.shuffle(order)
         for label, path in order:
             t0 = time.monotonic()
-            proc = subprocess.run(
-                [str(path), "--json", *example_args], capture_output=True, text=True, check=True
-            )
+
+            def one_run(path: Path = path) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    [str(path), "--json", *example_args], capture_output=True, text=True, check=True
+                )
+
+            proc = guard.run(one_run, f"round {r}, {label}")
             doc = json.loads(proc.stdout)
             name = re.sub(r"[^A-Za-z0-9._-]", "_", label)
             (args.out / f"r{r:02d}_{name}.json").write_text(proc.stdout, encoding="utf-8")
@@ -177,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         "args": example_args,
         "builds": {label: str(path) for label, path in args.build},
         "meta": meta,
+        "foreign": guard.summary(),
         "rows": rows,
     }
     (args.out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")

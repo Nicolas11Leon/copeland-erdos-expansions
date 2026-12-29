@@ -17,15 +17,19 @@ the same reading. Every configuration of a workload must return the same digest.
     python3 benchmarks/ab_release.py read /tmp/ab_release.json --base 4.0.0 --label qa
 
 The candidate is the ``src`` tree of this checkout unless ``--src`` names another one; a
-native folder holds the package ``ceexp_core`` built from its tree. ``read`` also takes
-the file written by ``bench_release.py --json``, which has no A/A control. Both exit with
-1 when the configurations of a workload returned different digests.
+native folder holds the package ``ceexp_core`` built from its tree. ``--also 4.1.0=SRC:NATIVE``
+adds another release, run once in the same rounds, with a table of its own. ``read`` prints
+the table of any two trees of a file, and also takes the one written by ``bench_release.py
+--json``, which has no A/A control. Both exit with 1 when the configurations of a workload
+returned different digests. With ``--max-foreign 0.08`` a round in which other programs took
+more than 8 % of the CPUs is run again (``benchmarks/foreign_load.py``).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import statistics
 import sys
@@ -34,6 +38,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import bench_release
+import foreign_load
 
 CONTROL = "~2"  # suffix of the label of the second run of the release in each round
 THRESHOLD = 1.01
@@ -49,11 +54,14 @@ def run(
     rounds: int,
     seed: int | None,
     runner: Runner = bench_release._run,
+    guard: Optional[foreign_load.Guard] = None,
 ) -> Runs:
     """The runs of every workload, by configuration. ``trees`` maps the label of the
-    release, then that of the candidate, to their ``src`` and native folders."""
-    base, label = list(trees)
-    sides = [(base, trees[base]), (base + CONTROL, trees[base]), (label, trees[label])]
+    release, of any other releases and, last, of the candidate to their ``src`` and native
+    folders. The first one runs twice in each round, the others once."""
+    guard = guard or foreign_load.Guard()
+    base, *others = trees
+    sides = [(base, trees[base]), (base + CONTROL, trees[base]), *((name, trees[name]) for name in others)]
     plan = [
         (name + suffix, src, native, hidden)
         for name, (src, native) in sides
@@ -67,8 +75,11 @@ def run(
         for r in range(1, rounds + 1):
             order = plan[:]
             rng.shuffle(order)
-            for name, src, native, hidden in order:
-                result = runner(src, native, call, canonical, hidden)
+
+            def one_round(order: list[tuple[str, Path, Path, tuple[str, ...]]] = order) -> list[dict[str, Any]]:
+                return [runner(src, native, call, canonical, hidden) for _, src, native, hidden in order]
+
+            for (name, _, _, hidden), result in zip(order, guard.run(one_round, f"{workload}, round {r}"), strict=True):
                 for package, key in (("ceexp_core", "rust"), ("gmpy2", "gmpy2")):
                     if result[key] != (package not in hidden):
                         raise SystemExit(f"{workload} under {name}: {package} loaded = {result[key]}")
@@ -160,6 +171,15 @@ def _load(path: str) -> Runs:
     return runs
 
 
+def parse_tree(text: str) -> tuple[str, tuple[Path, Path]]:
+    """``LABEL=SRC:NATIVE`` as a label and its two folders."""
+    label, _, paths = text.partition("=")
+    src, _, native = paths.partition(os.pathsep)
+    if not label or not src or not native:
+        raise argparse.ArgumentTypeError(f"--also takes LABEL=SRC{os.pathsep}NATIVE, not {text!r}")
+    return label, (Path(src), Path(native))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="A5.2 comparison of a candidate tree with a release.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -172,10 +192,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--native", type=Path, required=True, help="folder of the ceexp_core package of the candidate")
     p.add_argument("--base", default="4.0.0", help="label of the release (default 4.0.0)")
     p.add_argument("--label", default="qa", help="label of the candidate (default qa)")
+    p.add_argument(
+        "--also",
+        action="append",
+        type=parse_tree,
+        default=[],
+        metavar="LABEL=SRC:NATIVE",
+        help="another release, run once in each round and compared in a table of its own (repeatable)",
+    )
     p.add_argument("--rounds", type=int, default=11, help="rounds (default 11)")
     p.add_argument("--seed", type=int, help="seed of the order of the runs in each round")
     p.add_argument("--only", nargs="+", choices=sorted(bench_release.WORKLOADS), help="workloads to run")
     p.add_argument("--json", type=Path, help="write every run to this file")
+    foreign_load.add_argument(p, "round")
     r = sub.add_parser("read", help="print the table of a file of run or of bench_release.py --json")
     r.add_argument("json")
     r.add_argument("--base", default="4.0.0", help="label of the release (default 4.0.0)")
@@ -185,20 +214,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         if args.rounds < 1:
             parser.error("--rounds must be at least 1")
-        if args.base == args.label or CONTROL in args.base or CONTROL in args.label:
-            parser.error("--base and --label must differ and must not hold '~2'")
-        trees = {args.base: (args.base_src, args.base_native), args.label: (args.src, args.native)}
-        runs = run(trees, args.only or list(bench_release.WORKLOADS), args.rounds, args.seed)
+        releases = [args.base, *(label for label, _ in args.also)]
+        labels = [*releases, args.label]
+        if len(set(labels)) != len(labels) or any(CONTROL in label for label in labels):
+            parser.error("--base, --also and --label must differ and must not hold '~2'")
+        trees = {args.base: (args.base_src, args.base_native), **dict(args.also), args.label: (args.src, args.native)}
+        guard = foreign_load.Guard(args.max_foreign)
+        runs = run(trees, args.only or list(bench_release.WORKLOADS), args.rounds, args.seed, guard=guard)
         if args.json:
             meta = {
                 "rounds": args.rounds,
                 "seed": args.seed,
                 "trees": {name: [str(path) for path in paths] for name, paths in trees.items()},
+                "foreign": guard.summary(),
             }
             args.json.write_text(json.dumps({"meta": meta, "runs": runs}, indent=1), encoding="utf-8")
     else:
+        releases = [args.base]
         runs = _load(args.json)
-    print(render(compare(runs, args.base, args.label), args.base, args.label))
+    print("\n\n".join(render(compare(runs, base, args.label), base, args.label) for base in releases))
     differing = differing_digests(runs)
     for workload, digests in differing.items():
         print(f"DIGESTS DIFFER in {workload}: {sorted(digests)}", file=sys.stderr)
