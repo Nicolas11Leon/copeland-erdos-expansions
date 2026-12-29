@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
-BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py", "foreign_load.py", "python_work.py")
+BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py", "code_diff.py", "foreign_load.py", "python_work.py")
 if not all((BENCH_DIR / name).exists() for name in BENCH_SCRIPTS):
     raise unittest.SkipTest("benchmarks/ab_*.py and benchmarks/api_compat.py are not packaged in sdist")
 if str(BENCH_DIR) not in sys.path:
@@ -27,6 +27,7 @@ if str(BENCH_DIR) not in sys.path:
 import ab_release  # noqa: E402
 import ab_telemetry  # noqa: E402
 import api_compat  # noqa: E402
+import code_diff  # noqa: E402
 import foreign_load  # noqa: E402
 import python_work  # noqa: E402
 
@@ -354,6 +355,100 @@ class TestPythonWork(unittest.TestCase):
             argv = [part for label in trees for part in ("--tree", f"{label}=a{os.pathsep}b")]
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 python_work.main(argv)
+
+
+class TestCodeDiff(unittest.TestCase):
+    X86 = """
+0000000000001040 <crate::sum>:
+    1040:\tpush   %rbx
+    1041:\tlea    0x2f10(%rip),%rdi        # 3f58 <anon.0123.1.llvm.77>
+    1048:\tjmp    1050 <crate::sum+0x10>
+    104a:\tnopw   0x0(%rax,%rax,1)
+    1050:\tadd    $0x1,%rbx
+    1054:\tcall   1090 <<alloc::vec::Vec<u64>>::reserve::{closure#0}>
+    1059:\tjne    1050 <crate::sum+0x10>
+    105b:\tret
+    105c:\tint3
+
+0000000000001060 <crate::pair::<u8>>:
+    1060:\tret
+
+0000000000001070 <crate::pair::<u8>>:
+    1070:\txor    %eax,%eax
+    1072:\tret
+"""
+    AARCH64 = """
+0000000000002008 <crate::load>:
+    2008:\tadrp\tx8, 9000 <anon.0123.1.llvm.77+0x10>
+    200c:\tb.eq\t2018 <crate::load+0x10>  // b.none
+    2010:\tldr\tq0, [x8, #976]
+    2014:\tb\t201c <crate::load+0x14>
+    2018:\tadd\tx9, x8, #0x3d0
+    201c:\tldr\tw1, [x2, #8]
+    2020:\tret
+"""
+
+    def test_addresses_data_and_padding_do_not_count(self) -> None:
+        old = code_diff.functions(self.X86)
+        self.assertEqual(
+            old["crate::sum"][0].code,
+            ("push %rbx", "lea DATA(%rip),%rdi", "jmp <@3>", "add $0x1,%rbx",
+             "call <<alloc::vec::Vec<u64>>::reserve::{closure#0}>", "jne <@3>", "ret"),
+        )
+        # The same code 0x30 further, without the padding before its loop and with its data elsewhere.
+        moved = """
+0000000000001070 <crate::sum>:
+    1070:\tpush   %rbx
+    1071:\tlea    0x3310(%rip),%rdi        # 4388 <anon.0123.1.llvm.99>
+    1078:\tjmp    107a <crate::sum+0xa>
+    107a:\tadd    $0x1,%rbx
+    107e:\tcall   10c0 <<alloc::vec::Vec<u64>>::reserve::{closure#0}>
+    1083:\tjne    107a <crate::sum+0xa>
+    1085:\tret
+"""
+        new = code_diff.functions(moved)
+        self.assertEqual(new["crate::sum"][0].code, old["crate::sum"][0].code)
+        self.assertEqual((old["crate::sum"][0].start, new["crate::sum"][0].start), (0x1040, 0x1070))
+
+    def test_the_offsets_from_a_page_are_data_on_aarch64(self) -> None:
+        old = code_diff.functions(self.AARCH64)["crate::load"][0].code
+        self.assertEqual(
+            old,
+            ("adrp x8,DATA", "b.eq <@4>", "ldr q0,[x8,DATA]", "b <@5>", "add x9,x8,DATA", "ldr w1,[x2,#8]", "ret"),
+        )
+        elsewhere = self.AARCH64.replace("#976", "#2448").replace("#0x3d0", "#0x990").replace("9000 <", "7000 <")
+        self.assertEqual(code_diff.functions(elsewhere)["crate::load"][0].code, old)
+        # The offset of a field is not the address of data; a stub of the linker is not code.
+        field = code_diff.functions(self.AARCH64.replace("[x2, #8]", "[x2, #16]"))
+        self.assertNotEqual(field["crate::load"][0].code, old)
+        stub = "    2024:\tb\t2100 <crate::next>\n    2028:\tldr\tq0, [x8, #976]\n    202c:\tb\t2014 <crate::load+0xc>\n"
+        fixed = code_diff.functions(self.AARCH64.replace("adrp\t", "adr\t") + stub)
+        self.assertEqual(fixed["crate::load"][0].code, old)
+
+    def test_functions_with_one_name_are_paired_by_their_code(self) -> None:
+        old, new = code_diff.functions(self.X86), code_diff.functions(self.X86)
+        name = "crate::pair::<u8>"
+        ret, xor = old[name]
+        new[name] = [code_diff.Function(0x1074, ("mov $0x1,%eax", "ret")), ret]
+        del old["crate::sum"]
+        found = code_diff.compare(old, new)
+        self.assertEqual(found.same, [(name, ret, ret)])
+        self.assertEqual(found.changed, [(name, xor, new[name][0])])
+        self.assertEqual((found.only_old, [added for added, _ in found.only_new]), ([], ["crate::sum"]))
+        report = code_diff.render(found, ("A", "B"), ["pair"]).splitlines()
+        self.assertTrue(report[0].startswith("1 of the 2 functions that both builds have"))
+        self.assertIn("| `crate::sum` | - | 7 |", report)
+        self.assertIn(f"| `{name}` | 2 → 2, other ones | 48 | 52 |", report)
+
+    def test_main_compares_two_files(self) -> None:
+        texts = {"old": self.X86, "new": self.X86, "empty": ""}
+        out = io.StringIO()
+        with mock.patch.object(code_diff, "disassemble", side_effect=lambda path, objdump: texts[path]):
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(code_diff.main(["old", "new", "--labels", "4.2.0", "4.2.1"]), 0)
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                code_diff.main(["old", "empty"])
+        self.assertIn("3 of the 3 functions that both builds have run the same instructions in 4.2.0 and in 4.2.1", out.getvalue())
 
 
 class TestForeignLoad(unittest.TestCase):

@@ -12,8 +12,9 @@ name: Release A/B on aarch64
 #
 # To repeat and explain an apparent regression, `parts` and `only` choose what to run, and
 # `controls` adds the first tag and this tree built with every function and loop on a 64-byte
-# boundary, which moves the native code and changes none of it, and for the public calls the
-# controls --pad and --cross of benchmarks/ab_release.py.
+# boundary, which moves the native code and changes none of it, compares the machine code of the
+# two trees (benchmarks/code_diff.py), and adds for the public calls the controls --pad and
+# --cross of benchmarks/ab_release.py.
 #
 # A hosted runner is a shared virtual machine, and the pool behind this label mixes
 # processors (benchmarks/results/powmod_neon_aarch64.md): every ratio is read with its A/A
@@ -168,6 +169,17 @@ jobs:
           print("ceexp", ceexp.__version__, "ceexp_core", ceexp_core.__version__, "contract", ceexp_core.CONTRACT_VERSION)')
             echo "t$i ${refs[$i]} $commit $version" | tee -a "$OUT/trees.txt"
           done
+      - name: Machine code, against the first tag
+        if: ${{ inputs.controls }}
+        run: |
+          read -ra tags <<< "$BASES"
+          for pair in "c1/ceexp_core/_native.abi3.so c0/ceexp_core/_native.abi3.so" "bin/${tags[0]#v} bin/candidate"; do
+            read -r old new <<< "$pair"
+            [ -e "$RR/$old" ] || continue # 3.0.1 has no example telemetry
+            echo "\`$new\`:"; echo
+            python benchmarks/code_diff.py "$RR/$old" "$RR/$new" --labels "${tags[0]#v}" candidate
+            echo
+          done | tee "$OUT/code.md"
       - name: Telemetry, against the first tag (A5.2)
         if: ${{ contains(inputs.parts, 'telemetry') }}
         run: |
@@ -228,6 +240,9 @@ jobs:
             grep -m 1 'Model name' "$OUT/machine.txt" 2> /dev/null || true
             grep -m 1 '^nproc' "$OUT/machine.txt" 2> /dev/null || true
             echo '```'
+            if [ -s "$OUT/code.md" ]; then
+              echo; echo "### Machine code"; echo; cat "$OUT/code.md"
+            fi
             if [ -s "$OUT/telemetry.md" ]; then
               echo; echo "### Telemetry"; echo; cat "$OUT/telemetry.md"
             fi
