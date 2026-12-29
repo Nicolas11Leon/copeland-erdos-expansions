@@ -151,8 +151,10 @@ jobs:
                 export RUSTFLAGS="-C llvm-args=-align-all-functions=6 -C llvm-args=-align-loops=64"
                 export CARGO_TARGET_DIR="$RR/t$i/rust/aligned"
                 cargo build --release --locked -p ceexp_py --features pyo3/extension-module
-                cargo build --release --locked -p ceexp_core --example telemetry
-                cp aligned/release/examples/telemetry "$RR/bin/aligned-$i"
+                if [ -f ceexp_core/examples/telemetry.rs ]; then
+                  cargo build --release --locked -p ceexp_core --example telemetry
+                  cp aligned/release/examples/telemetry "$RR/bin/aligned-$i"
+                fi
               )
               mkdir -p "$RR/a$i"
               cp -r "$RR/t$i/rust/ceexp_py/python/ceexp_core" "$RR/a$i/"
@@ -173,7 +175,7 @@ jobs:
         if: ${{ inputs.controls }}
         run: |
           read -ra tags <<< "$BASES"
-          for pair in "c1/ceexp_core/_native.abi3.so c0/ceexp_core/_native.abi3.so" "bin/${tags[0]#v} bin/candidate"; do
+          for pair in "c1/ceexp_core/_native.abi3.so c0/ceexp_core/_native.abi3.so" "bin/telemetry-1 bin/telemetry-0"; do
             read -r old new <<< "$pair"
             [ -e "$RR/$old" ] || continue # 3.0.1 has no example telemetry
             echo "\`$new\`:"; echo
@@ -190,7 +192,7 @@ jobs:
             if [ -x "$bin" ]; then builds+=(--build "${tags[$i]#v}=$bin"); fi
           done
           if [ "${#builds[@]}" = 0 ]; then echo "no tag has the example telemetry"; exit 0; fi
-          if [ "$CONTROLS" = true ]; then
+          if [ "$CONTROLS" = true ] && [ -x "$RR/bin/aligned-1" ]; then
             builds+=(--build "${tags[0]#v} aligned=$RR/bin/aligned-1" --build "candidate aligned=$RR/bin/aligned-0")
           fi
           cd "$RR/t0"
