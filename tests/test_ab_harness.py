@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "benchmarks"
-BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py", "foreign_load.py")
+BENCH_SCRIPTS = ("ab_release.py", "ab_telemetry.py", "api_compat.py", "bench_release.py", "foreign_load.py", "python_work.py")
 if not all((BENCH_DIR / name).exists() for name in BENCH_SCRIPTS):
     raise unittest.SkipTest("benchmarks/ab_*.py and benchmarks/api_compat.py are not packaged in sdist")
 if str(BENCH_DIR) not in sys.path:
@@ -28,6 +28,7 @@ import ab_release  # noqa: E402
 import ab_telemetry  # noqa: E402
 import api_compat  # noqa: E402
 import foreign_load  # noqa: E402
+import python_work  # noqa: E402
 
 
 def _doc(times: dict[tuple[str, str, int], float], fingerprint: str = "f") -> dict:
@@ -286,6 +287,40 @@ class TestAbRelease(unittest.TestCase):
         for repeated in ("4.0.0", "qa", "4.1.0~2"):  # the default labels, and that of the control
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 ab_release.main([*argv, f"{repeated}=a{os.pathsep}b"])
+
+
+class TestPythonWork(unittest.TestCase):
+    def test_the_counts_of_every_tree_are_compared_with_the_first(self) -> None:
+        old = {"instructions": {"a.py:f": 90, "a.py:g": 10}, "c_calls": {"len": 3}, "faults": 1500}
+        new = {"instructions": {"a.py:f": 40, "a.py:h": 12, "a.py:g": 10}, "c_calls": {"len": 3, "type": 1}, "faults": 1490}
+        self.assertEqual(python_work.largest_changes(old["instructions"], new["instructions"], 5), [("a.py:f", -50), ("a.py:h", 12)])
+        self.assertEqual(python_work.largest_changes(old["instructions"], old["instructions"], 5), [])
+        rows = [("digits", "+rust", {"4.2.0": old, "same": old, "4.2.1": new})]
+        table = python_work.render(rows, 1).splitlines()
+        self.assertEqual(table[2], "| `digits` | +rust | 100 | 100 | 1.0000 | 62 | 0.6200 | 3 / 3 / 4 | 1,500 / 1,500 / 1,490 | "
+                                   "same: none; 4.2.1: `a.py:f` -50 |")
+        self.assertEqual({line.count("|") for line in table}, {table[0].count("|")})
+        self.assertEqual({line.count("|") for line in python_work.render(rows, 0).splitlines()}, {table[0].count("|") - 1})
+
+    @unittest.skipUnless(sys.version_info >= (3, 12) and os.name == "posix", "needs sys.monitoring and resource")
+    def test_a_call_counts_the_same_twice(self) -> None:
+        tree = (BENCH_DIR.parent / "src", BENCH_DIR)
+        hidden = ("gmpy2", "ceexp_core")
+        first, second = (python_work.count(tree, "operators.concat_digits(range(1, 50))", hidden) for _ in range(2))
+        self.assertEqual((first["instructions"], first["c_calls"]), (second["instructions"], second["c_calls"]))
+        self.assertGreater(first["instructions"]["positional.py:concat_digits"], 0)
+        self.assertEqual(sorted(first), ["c_calls", "faults", "instructions"])
+        with self.assertRaisesRegex(RuntimeError, "SyntaxError"):
+            python_work.count(tree, "1 +", hidden)
+        inverted = python_work.CHILD.replace("bool(_backend.HAS_GMPY2)", "not _backend.HAS_GMPY2")
+        with mock.patch.object(python_work, "CHILD", inverted), self.assertRaisesRegex(RuntimeError, "gmpy2 is not as"):
+            python_work.count(tree, "1", hidden)
+
+    def test_two_trees_with_different_labels(self) -> None:
+        for trees in (["4.2.0"], ["4.2.0", "4.2.0"]):
+            argv = [part for label in trees for part in ("--tree", f"{label}=a{os.pathsep}b")]
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                python_work.main(argv)
 
 
 class TestForeignLoad(unittest.TestCase):
