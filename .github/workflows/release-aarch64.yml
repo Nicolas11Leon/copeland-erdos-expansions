@@ -14,7 +14,7 @@ name: Release A/B on aarch64
 # `controls` adds the first tag and this tree built with every function and loop on a 64-byte
 # boundary, which moves the native code and changes none of it, compares the machine code of the
 # two trees (benchmarks/code_diff.py), and adds for the public calls the controls --pad and
-# --cross of benchmarks/ab_release.py.
+# --cross of benchmarks/ab_release.py, the second when both trees have one native contract.
 #
 # A hosted runner is a shared virtual machine, and the pool behind this label mixes
 # processors (benchmarks/results/powmod_neon_aarch64.md): every ratio is read with its A/A
@@ -211,7 +211,10 @@ jobs:
           if [ "${#only[@]}" != 0 ]; then also+=(--only "${only[@]}"); fi
           if [ "$CONTROLS" = true ]; then
             also+=(--also "${tags[0]#v} aligned=$RR/t1/src:$RR/a1" --also "candidate aligned=$RR/t0/src:$RR/a0")
-            also+=(--cross --pad 450 --pad 900)
+            also+=(--pad 450 --pad 900)
+            # Each version loads the library of the other only under one native contract.
+            contract() { awk -v tree="t$1" '$1 == tree { print $NF }' "$OUT/trees.txt"; }
+            if [ "$(contract 1)" = "$(contract 0)" ]; then also+=(--cross); fi
           fi
           cd "$RR/t0"
           rc=0
