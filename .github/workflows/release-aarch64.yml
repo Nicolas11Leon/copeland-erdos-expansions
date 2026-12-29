@@ -1,7 +1,7 @@
 name: Release A/B on aarch64
 
-# Protocol A5.2 on a GitHub-hosted Linux aarch64 runner, the second architecture of the
-# release runs (#451): the example telemetry of ceexp_core and the 16 public calls of
+# Protocol A5.2 on a GitHub-hosted Linux runner, aarch64 (the second architecture of the
+# release runs, #451) or x86_64 (other processors than the author's, #517): the example telemetry of ceexp_core and the 16 public calls of
 # benchmarks/bench_release.py, this tree against every release tag of `bases` in the same
 # rounds, and the integer engine against dashu-int, the one of 3.0.1. Every tree is taken
 # from a git archive and built in the release profile with the pinned toolchain, at a path of
@@ -34,14 +34,22 @@ on:
         required: true
         default: "20261224"
         type: string
+      runner:
+        description: Hosted runner, aarch64 or x86_64
+        required: true
+        default: ubuntu-24.04-arm
+        type: choice
+        options:
+          - ubuntu-24.04-arm
+          - ubuntu-24.04
 
 permissions:
   contents: read
 
 jobs:
   ab:
-    name: A5.2 on linux-aarch64
-    runs-on: ubuntu-24.04-arm
+    name: A5.2 on ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 300
     defaults:
       run:
@@ -158,7 +166,7 @@ jobs:
         run: |
           [ -d "${OUT:-}" ] || exit 0
           {
-            echo "## Release A/B on linux-aarch64 (A5.2, $ROUNDS rounds, seed $SEED)"
+            echo "## Release A/B on linux-$(uname -m) (A5.2, $ROUNDS rounds, seed $SEED)"
             echo
             echo '```'
             # The summary must never fail the job: a missing file or line only leaves a gap.
@@ -180,7 +188,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-ab-aarch64
+          name: release-ab-${{ inputs.runner }}
           path: ${{ runner.temp }}/rr/out
           if-no-files-found: warn
           retention-days: 90
