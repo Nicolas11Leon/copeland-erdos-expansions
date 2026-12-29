@@ -21,6 +21,7 @@ from .certificate import (
     ExpansionCertificate,
     _ALGORITHM_ALIASES,
     _BUILTIN_ALGORITHMS,
+    _common_denominator,
     _rational_interval_terms,
     certify_rational_interval,
 )
@@ -1315,6 +1316,8 @@ def certify_algebraic(
     else:
         raise ValueError("provide both lo and hi, or omit both to isolate automatically")
 
+    # From here on lo_f <= hi_f, so the comparisons below are equalities: `<` on two fractions
+    # multiplies each numerator by the other denominator, at every step of the loop (#517).
     lo_f, hi_f, total_steps = _narrow_to_domain(p_sf, lo_f, hi_f, algo)
 
     width_target = _compute_width_target(precision_bits, tol)
@@ -1329,7 +1332,7 @@ def certify_algebraic(
     if width_target is None and needed_terms is None:
         width_target = Fraction(1, 1 << 128)
 
-    if width_target is not None and lo_f < hi_f:
+    if width_target is not None and lo_f != hi_f:
         remaining = max(0, max_steps_v - total_steps)
         lo_f, hi_f, step_inc = _bisect_loop(
             p_sf,
@@ -1356,7 +1359,7 @@ def certify_algebraic(
         )
 
     cert = _certify_bounds(lo_f, hi_f)
-    if needed_terms is not None and lo_f < hi_f and len(cert.terms) < needed_terms:
+    if needed_terms is not None and lo_f != hi_f and len(cert.terms) < needed_terms:
         # The loop needs only the number of terms of each cell: it counts them without the
         # certificate and certifies the last cell (#431). Without the kernels, the continued
         # fraction of each cell resumes from the terms of the cell before (_NestedCFTerms).
@@ -1368,7 +1371,7 @@ def certify_algebraic(
             else None
         )
         n_terms = len(cert.terms)
-        while lo_f < hi_f and n_terms < needed_terms:
+        while lo_f != hi_f and n_terms < needed_terms:
             if total_steps >= max_steps_v:
                 raise ValueError(
                     f"reached max_bisection_steps={max_bisection_steps} with only "
@@ -1385,12 +1388,7 @@ def certify_algebraic(
             )
             total_steps += step_inc
             if counter is not None:
-                den = math.lcm(lo_f.denominator, hi_f.denominator)
-                n_terms = counter.extend(
-                    lo_f.numerator * (den // lo_f.denominator),
-                    hi_f.numerator * (den // hi_f.denominator),
-                    den,
-                )
+                n_terms = counter.extend(*_common_denominator(lo_f, hi_f))
             else:
                 n_terms = len(
                     _rational_interval_terms(

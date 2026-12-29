@@ -2552,8 +2552,7 @@ def certify_rational_interval(
         raise TypeError(f"hi must be Fraction or int, got {type(hi).__name__}")
     lo_f = Fraction(lo)
     hi_f = Fraction(hi)
-    _check_rational_bounds(lo_f, hi_f)
-    lo_int, hi_int, den_int = _common_denominator(lo_f, hi_f)
+    lo_int, hi_int, den_int = _check_rational_bounds(lo_f, hi_f)
 
     algo_name, fn, effective_max_terms, effective_guard, guarantee_level, builtin_key = (
         _resolve_expander(expansion, interval_certifier, algorithm, max_terms, guard)
@@ -2682,13 +2681,19 @@ def _builtin_terms(
         raise ValueError(str(exc)) from None
 
 
-def _check_rational_bounds(lo: Fraction, hi: Fraction) -> None:
+def _check_rational_bounds(lo: Fraction, hi: Fraction) -> tuple[int, int, int]:
     """The checks of ``certify_rational_interval`` on the values of its bounds, which
-    ``_rational_interval_terms`` takes as done; ``NLPReal``'s expansions share them (#502)."""
-    if lo < 0:
+    ``_rational_interval_terms`` takes as done; ``NLPReal``'s expansions share them (#502).
+
+    Returns ``_common_denominator(lo, hi)``, whose numerators it compares: ``hi < lo`` on the
+    fractions multiplies each numerator by the other denominator (#517).
+    """
+    lo_int, hi_int, den_int = _common_denominator(lo, hi)
+    if lo_int < 0:
         raise ValueError(f"lo must be non-negative, got {lo}")
-    if hi < lo:
+    if hi_int < lo_int:
         raise ValueError(f"hi must be >= lo, got lo={lo}, hi={hi}")
+    return lo_int, hi_int, den_int
 
 
 def _rational_interval_terms(
@@ -2710,9 +2715,7 @@ def _rational_interval_terms(
         expansion, None, None, max_terms, guard
     )
     assert fn is not None and builtin_key is not None
-    den_int = math.lcm(lo.denominator, hi.denominator)
-    lo_int = lo.numerator * (den_int // lo.denominator)
-    hi_int = hi.numerator * (den_int // hi.denominator)
+    lo_int, hi_int, den_int = _common_denominator(lo, hi)
     return _builtin_terms(
         builtin_key, fn, lo_int, hi_int, den_int, effective_max_terms, effective_guard
     )
@@ -2931,6 +2934,12 @@ def _expansion_prefix_runs(
     return _OnesThenTerms(k_lo, [int(t) for t in common_prefix(rest_lo, rest_hi)])
 
 
+def _starts_with_ones(algo: str, lo: int, den: int, max_terms: int | None) -> bool:
+    """Whether the terms of a built-in map from ``lo / den`` start with a run of ones that
+    ``_builtin_rational_interval_runs`` counts (#535)."""
+    return lo >= den > 0 and algo in ("engel", "greedy_egyptian") and max_terms != 0
+
+
 def _builtin_rational_interval_runs(
     algo: str,
     fn: Callable[..., list[int]],
@@ -2949,7 +2958,7 @@ def _builtin_rational_interval_runs(
     ``archived`` are the terms of a certificate being verified (#537), as in
     ``_recertify_rational_interval``.
     """
-    if max_terms == 0 or algo not in ("engel", "greedy_egyptian") or den <= 0 or lo < den:
+    if not _starts_with_ones(algo, lo, den, max_terms):
         return _OnesThenTerms(
             0,
             _certify_builtin_rational_interval_steps(
@@ -2977,6 +2986,10 @@ def _certify_builtin_rational_interval(
     The terms of ``_certify_builtin_rational_interval_steps``; the leading terms 1 of an Engel
     or greedy Egyptian interval above 1 are counted, not taken one at a time (#535).
     """
+    if not _starts_with_ones(algo, lo, den, max_terms):
+        return _certify_builtin_rational_interval_steps(
+            algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast
+        )
     return _builtin_rational_interval_runs(
         algo, fn, lo, hi, den, max_terms, guard, allow_fast=allow_fast
     ).materialize(algo)
