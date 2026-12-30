@@ -297,7 +297,7 @@ Development follows a two-permanent-branch Gitflow (`feat/* -> qa -> main`) with
 ## How to cite
 
 - **Software (`ceexp` `v4.2.1`, Zenodo Concept DOI — always resolves to the latest release; `LP26e` in [`refs/self.bib`](refs/self.bib)):** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24693622.svg)](https://doi.org/10.5281/zenodo.24693622)
-- **Paper 1 companion preprint (`LP26` in [`refs/self.bib`](refs/self.bib)):** [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · [`paper/expansions-copeland-erdos.pdf`](paper/expansions-copeland-erdos.pdf)
+- **Paper 1 companion preprint (`LP26` in [`refs/self.bib`](refs/self.bib)):** [`paper/expansions-copeland-erdos.tex`](paper/expansions-copeland-erdos.tex) · PDF at [`10.5281/zenodo.25462795`](https://doi.org/10.5281/zenodo.25462795)
 - **OEIS sequence:** N. León, *Engel expansion of the Copeland-Erdős constant*, OEIS Foundation Inc. (2026), Entry [A403095](https://oeis.org/A403095) (approved; includes `b`-file `1..1000`).
 - Structured software metadata: [`CITATION.cff`](CITATION.cff)
 

@@ -1,9 +1,9 @@
 # Horizonte Arquitectónico y Matemático de Largo Plazo (`ceexp v4.0` $\to$ `v8.0+`)
 
 - **Estado:** Documento vivo de visión y ruta (sujeto a revisión empírica en cada Phase-Gate).
-- **Fecha:** 2026-12-21.
-- **Línea base en producción:** `ceexp 4.1.0` + `ceexp-core 4.1.0` en PyPI (5 ruedas reproducibles + `wasm32`, contrato `13`, 716 tests) + `ceexp-bigint 0.1.0` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias) + 22 manuscritos publicados (`P1`–`P22`, Paper 23 `LP26w` en PR `#416`).
-- **Relación con otros planes:** Complementa el backlog activo [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), los ciclos cerrados [`BACKLOG_V4_1.md`](BACKLOG_V4_1.md) y [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md), y el registro de problemas abiertos en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
+- **Fecha:** 2026-12-30.
+- **Línea base en producción:** `ceexp 4.2.1` + `ceexp-core 4.2.1` en PyPI (5 ruedas `abi3` y sdist, contrato `14`, 1.070 pruebas) + `ceexp-bigint 0.1.1` en `crates.io` (`MIT OR Apache-2.0`, 0 dependencias) + 25 manuscritos (`P1`–`P25`; 24 publicados como *preprint* y `P5` en preparación para JOSS).
+- **Relación con otros planes:** Complementa los ciclos cerrados [`BACKLOG_V4_2_1.md`](BACKLOG_V4_2_1.md), [`BACKLOG_V4_2.md`](BACKLOG_V4_2.md), [`BACKLOG_V4_1.md`](BACKLOG_V4_1.md) y [`BACKLOG_V4_0_MOTOR_PROPIO_ASM.md`](BACKLOG_V4_0_MOTOR_PROPIO_ASM.md), y el registro de problemas abiertos en [`RAMAS_ESTUDIO_FUTURO.md`](RAMAS_ESTUDIO_FUTURO.md).
 
 > **Principio rector:** Ninguna versión futura se inicia sin cerrar la anterior con paridad bit-a-bit contra Python `stdlib`, pruebas en hardware real/CI y cero regresiones en la telemetría. Cada generación construye sobre los cimientos exactos de la anterior sin reescribir ni desperdiciar trabajo.
 
