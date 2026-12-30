@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import email.message
 import json
 import sys
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -507,47 +511,6 @@ class TestBibcheckOffline(unittest.TestCase):
             self.assertEqual(code, 1, msg="\n".join(msgs))
             self.assertIn("volume mismatch", "\n".join(msgs))
 
-    def test_http_get_retries_timeout_and_spaces_arxiv(self) -> None:
-        class _DummyResp:
-            status = 200
-
-            def __enter__(self) -> "_DummyResp":
-                return self
-
-            def __exit__(self, *args: object) -> None:
-                return None
-
-            def read(self) -> bytes:
-                return b"ok"
-
-        sleeps: list[float] = []
-        calls = {"n": 0}
-
-        def fake_urlopen(req: object, timeout: float = 0.0) -> _DummyResp:
-            calls["n"] += 1
-            if calls["n"] == 1:
-                raise TimeoutError("The read operation timed out")
-            return _DummyResp()
-
-        orig_last = bibcheck._LAST_ARXIV_REQUEST_TS
-        try:
-            bibcheck._LAST_ARXIV_REQUEST_TS = 0.0
-            with (
-                mock.patch.object(bibcheck.urllib.request, "urlopen", side_effect=fake_urlopen),
-                mock.patch.object(bibcheck.time, "sleep", side_effect=sleeps.append),
-                mock.patch.object(bibcheck.time, "monotonic", side_effect=[100.0, 100.1, 100.2, 103.5]),
-            ):
-                status, body = bibcheck._http_get(
-                    "https://export.arxiv.org/api/query?id_list=1209.4396", timeout=5.0, retries=2
-                )
-            self.assertEqual((status, body), (200, b"ok"))
-            self.assertEqual(calls["n"], 2)
-            # First retry sleeps 0.75s, and second attempt enforces remaining 3.0s arXiv spacing
-            self.assertTrue(any(s >= 0.75 for s in sleeps))
-            self.assertTrue(any(abs(s - 2.9) < 0.01 for s in sleeps))
-        finally:
-            bibcheck._LAST_ARXIV_REQUEST_TS = orig_last
-
     def test_allowlist_entry_sha256_invalidated_on_edit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -878,6 +841,247 @@ class TestBibcheckOffline(unittest.TestCase):
             skip_self_titles=True,
         )
         self.assertEqual(code, 0, msg="\n".join(msgs))
+
+
+ARXIV_URL = "https://export.arxiv.org/api/query?id_list=1209.4396"
+CROSSREF_URL = "https://api.crossref.org/works/10.1080/00150517.1984.12429869"
+SHALLIT_1984 = (
+    "\\begin{thebibliography}{9}\n"
+    "\\bibitem{Sh84}\n"
+    "J.~Shallit,\n"
+    "\\emph{Some predictable Pierce expansions},\n"
+    "Fibonacci Quart.\\ \\textbf{22} (1984), 332--335.\n"
+    "\\doi{10.1080/00150517.1984.12429869}\n"
+    "\\end{thebibliography}\n"
+)
+
+
+def _http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
+    """Return an HTTP error as ``urlopen`` raises it, with an optional Retry-After header."""
+    headers = email.message.Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError("https://example.invalid/", code, "scripted", headers, None)
+
+
+class _FakeResponse:
+    def __init__(self, status: int, body: bytes) -> None:
+        self.status = status
+        self._body = body
+
+    def __enter__(self) -> _FakeResponse:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self._body
+
+
+class _FakeNetwork:
+    """Scripted stand-ins for ``urlopen``, ``time.sleep`` and ``time.monotonic``.
+
+    Each outcome of *script* answers one request: an exception is raised, a pair
+    ``(status, body)`` is returned. A request takes 0.1 s of fake time; a sleep advances
+    the fake clock by its length. Nothing touches the network.
+    """
+
+    def __init__(self, *script: BaseException | tuple[int, bytes]) -> None:
+        self.script = list(script)
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+        self.request_times: list[float] = []
+        self.log: list[str] = []
+
+    def urlopen(self, req: urllib.request.Request, timeout: float = 0.0) -> _FakeResponse:
+        self.request_times.append(self.now)
+        self.now += 0.1
+        outcome = self.script.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return _FakeResponse(*outcome)
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def clock(self) -> float:
+        return self.now
+
+    def get(self, url: str, state: bibcheck.RetryState | None = None) -> tuple[int, bytes]:
+        return bibcheck._http_get(
+            url,
+            timeout=5.0,
+            opener=self.urlopen,
+            sleep=self.sleep,
+            clock=self.clock,
+            state=state if state is not None else bibcheck.RetryState(),
+            log=self.log.append,
+        )
+
+
+class TestBibcheckRetries(unittest.TestCase):
+    """Retries of the online checks (#480), with a scripted network and clock."""
+
+    def test_parse_retry_after_seconds_and_dates(self) -> None:
+        now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=timezone.utc)
+        self.assertEqual(bibcheck.parse_retry_after("120", now=now), 120.0)
+        self.assertEqual(bibcheck.parse_retry_after(" 0 ", now=now), 0.0)
+        self.assertEqual(
+            bibcheck.parse_retry_after("Thu, 24 Dec 2026 12:01:30 GMT", now=now), 90.0
+        )
+        # A date without a zone (-0000) is read as UTC; a date in the past asks for no wait.
+        self.assertEqual(
+            bibcheck.parse_retry_after("Thu, 24 Dec 2026 12:00:05 -0000", now=now), 5.0
+        )
+        self.assertEqual(
+            bibcheck.parse_retry_after("Wed, 21 Oct 2015 07:28:00 GMT", now=now), 0.0
+        )
+        for malformed in (None, "", "soon", "-5", "1.5", "12 s", "Thu, 24 Dec 99999 12:00:00 GMT"):
+            self.assertIsNone(bibcheck.parse_retry_after(malformed, now=now), msg=repr(malformed))
+
+    def test_arxiv_429_backs_off_for_minutes_before_success(self) -> None:
+        net = _FakeNetwork(*[_http_error(429)] * 4, (200, b"<feed/>"))
+        state = bibcheck.RetryState()
+        self.assertEqual(net.get(ARXIV_URL, state), (200, b"<feed/>"))
+        self.assertEqual(net.sleeps, [10.0, 20.0, 40.0, 60.0])
+        self.assertEqual(len(net.request_times), 5)
+        self.assertEqual(state.budget_sec, bibcheck.RETRY_BUDGET_SEC - 130.0)
+        self.assertIn("export.arxiv.org: HTTP 429; retry 1 of 6 in 10 s", net.log[0])
+
+    def test_arxiv_429_that_persists_fails_after_250_seconds(self) -> None:
+        net = _FakeNetwork(*[_http_error(429)] * 7)
+        self.assertEqual(net.get(ARXIV_URL), (429, b""))
+        self.assertEqual(net.sleeps, list(bibcheck.ARXIV_RETRY_DELAYS_SEC))
+        self.assertEqual(sum(net.sleeps), 250.0)
+        self.assertEqual(len(net.request_times), 7)
+        self.assertIn("giving up after 6 retries", net.log[-1])
+
+    def test_arxiv_timeout_follows_the_arxiv_schedule(self) -> None:
+        net = _FakeNetwork(TimeoutError("The read operation timed out"), (200, b"<feed/>"))
+        self.assertEqual(net.get(ARXIV_URL), (200, b"<feed/>"))
+        self.assertEqual(net.sleeps, [10.0])
+
+    def test_arxiv_requests_stay_three_seconds_apart(self) -> None:
+        state = bibcheck.RetryState()
+        net = _FakeNetwork((200, b"first"), (200, b"second"))
+        self.assertEqual(net.get(ARXIV_URL, state), (200, b"first"))
+        net.now += 0.5
+        self.assertEqual(net.get(ARXIV_URL, state), (200, b"second"))
+        self.assertEqual(len(net.sleeps), 1)
+        self.assertAlmostEqual(net.sleeps[0], 2.5)
+        # The second request starts three seconds after the first one ended.
+        self.assertAlmostEqual(net.request_times[1] - (net.request_times[0] + 0.1), 3.0)
+
+    def test_retry_after_longer_than_the_schedule_is_honoured(self) -> None:
+        net = _FakeNetwork(_http_error(429, "7"), (200, b"{}"))
+        self.assertEqual(net.get(CROSSREF_URL), (200, b"{}"))
+        self.assertEqual(net.sleeps, [7.0])
+
+    def test_retry_after_shorter_than_the_schedule_keeps_the_schedule(self) -> None:
+        net = _FakeNetwork(
+            _http_error(429, "1"),
+            _http_error(503, "Wed, 21 Oct 2015 07:28:00 GMT"),
+            (200, b"{}"),
+        )
+        self.assertEqual(net.get(CROSSREF_URL), (200, b"{}"))
+        self.assertEqual(net.sleeps, [2.0, 4.0])
+
+    def test_retry_after_beyond_the_cap_fails_at_once(self) -> None:
+        net = _FakeNetwork(_http_error(429, "3600"))
+        self.assertEqual(net.get(ARXIV_URL), (429, b""))
+        self.assertEqual(net.sleeps, [])
+        self.assertEqual(len(net.request_times), 1)
+        self.assertIn("Retry-After asks for 3600 s, more than 120 s", net.log[-1])
+
+    def test_retry_budget_bounds_the_waits_of_a_run(self) -> None:
+        state = bibcheck.RetryState(budget_sec=31.0)
+        net = _FakeNetwork(*[_http_error(429)] * 3)
+        self.assertEqual(net.get(ARXIV_URL, state), (429, b""))
+        self.assertEqual(net.sleeps, [10.0, 20.0])
+        self.assertEqual(state.budget_sec, 1.0)
+        self.assertIn("1 s left of the retry budget of 300 s, short of 40 s", net.log[-1])
+        # The next request of the same run gets no wait it cannot afford.
+        later = _FakeNetwork(_http_error(503))
+        self.assertEqual(later.get(CROSSREF_URL, state), (503, b""))
+        self.assertEqual(later.sleeps, [])
+
+    def test_throttling_from_crossref_uses_the_longer_schedule(self) -> None:
+        net = _FakeNetwork(*[_http_error(429)] * 5, (200, b"{}"))
+        self.assertEqual(net.get(CROSSREF_URL), (200, b"{}"))
+        self.assertEqual(net.sleeps, [2.0, 4.0, 8.0, 16.0, 32.0])
+        net = _FakeNetwork(_http_error(503), (200, b"{}"))
+        self.assertEqual(net.get(CROSSREF_URL), (200, b"{}"))
+        self.assertEqual(net.sleeps, [2.0])
+
+    def test_transient_failures_keep_the_schedule_of_4_2_0(self) -> None:
+        net = _FakeNetwork(_http_error(502), _http_error(500), (200, b"{}"))
+        self.assertEqual(net.get(CROSSREF_URL), (200, b"{}"))
+        self.assertEqual(net.sleeps, [0.75, 1.5])
+        net = _FakeNetwork(*[TimeoutError("The read operation timed out")] * 4)
+        with self.assertRaisesRegex(RuntimeError, r"Network error fetching .*timed out"):
+            net.get(CROSSREF_URL)
+        self.assertEqual(net.sleeps, [0.75, 1.5, 3.0])
+
+    def test_client_errors_are_not_retried(self) -> None:
+        for code in (400, 403, 404):
+            net = _FakeNetwork(_http_error(code))
+            self.assertEqual(net.get(CROSSREF_URL), (code, b""))
+            self.assertEqual(net.sleeps, [])
+            self.assertEqual(net.log, [])
+
+    def test_datacite_failure_is_not_reported_as_a_missing_doi(self) -> None:
+        doi = "10.5281/zenodo.24693622"
+        with mock.patch.object(bibcheck, "_http_get", side_effect=[(404, b""), (503, b"")]):
+            with self.assertRaisesRegex(RuntimeError, r"DataCite returned HTTP 503 .*Crossref: HTTP 404"):
+                bibcheck.fetch_doi_metadata(doi, timeout=1.0)
+        with mock.patch.object(bibcheck, "_http_get", side_effect=[(404, b""), (404, b"")]):
+            with self.assertRaisesRegex(RuntimeError, "not found on Crossref or DataCite"):
+                bibcheck.fetch_doi_metadata(doi, timeout=1.0)
+
+    def test_failed_lookup_fails_every_occurrence_with_one_request(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name in ("first.tex", "second.tex"):
+                path = Path(tmp) / name
+                path.write_text(SHALLIT_1984, encoding="utf-8")
+                paths.append(str(path))
+            failure = RuntimeError("Crossref returned HTTP 429 for DOI '10.1080/00150517.1984.12429869'")
+            with (
+                mock.patch.object(bibcheck, "fetch_doi_metadata", side_effect=failure) as fetch,
+                mock.patch.object(bibcheck.time, "sleep"),
+            ):
+                code, msgs = bibcheck.run_checks(paths, online=True, skip_self_titles=True)
+        self.assertEqual(code, 1, msg="\n".join(msgs))
+        self.assertEqual(fetch.call_count, 1)
+        failed = [m for m in msgs if m.startswith("ERROR:") and "HTTP 429" in m]
+        self.assertEqual(len(failed), 2, msg="\n".join(msgs))
+        self.assertTrue(any("first.tex" in m for m in failed))
+        self.assertTrue(any("second.tex" in m for m in failed))
+
+    def test_each_online_run_starts_with_the_full_retry_budget(self) -> None:
+        saved = bibcheck._RETRY_STATE.budget_sec
+        self.addCleanup(setattr, bibcheck._RETRY_STATE, "budget_sec", saved)
+        bibcheck._RETRY_STATE.budget_sec = 0.0
+        real_shallit = bibcheck.RemoteMetadata(
+            source="Crossref",
+            authors=("Shallit",),
+            title="Some Predictable Pierce Expansions",
+            year=1984,
+            volume="22",
+            first_page="332",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tex = Path(tmp) / "sh84.tex"
+            tex.write_text(SHALLIT_1984, encoding="utf-8")
+            with (
+                mock.patch.object(bibcheck, "fetch_doi_metadata", return_value=real_shallit),
+                mock.patch.object(bibcheck.time, "sleep"),
+            ):
+                code, msgs = bibcheck.run_checks([str(tex)], online=True, skip_self_titles=True)
+        self.assertEqual(code, 0, msg="\n".join(msgs))
+        self.assertEqual(bibcheck._RETRY_STATE.budget_sec, bibcheck.RETRY_BUDGET_SEC)
 
 
 if __name__ == "__main__":
