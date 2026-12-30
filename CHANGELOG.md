@@ -2,6 +2,13 @@
 
 ## 4.3.0 (unreleased)
 
+### Foundations (E1)
+- **Frozen corpus of 4.2.1 (V43-1.1):** `tests/fixtures/frozen_v4_2_1.json` records what the sources of tag `v4.2.1` (native contract 14) return on the grids of the areas that the tickets of 4.3.0 change, 2,077 outcomes in all, the same on the four backends.
+  - 442 enclosures of `exp`, `ln`, `sin`, `cos`, `tan`, `atan`, `x**y`, pi, e and ln 2 at scales from 0 to 8,192 bits, on points and intervals, tiny, wide, around the multiples of pi/2 and with results of up to 7,214 bits, and 130 of `NLPReal.interval` on fresh expressions. Each one is kept as the distance of its ends to the optimal enclosure, the narrowest one at that scale: every enclosure of 4.2.1 holds it, 401 are already optimal, and five calls are the `ZeroDivisionError` of a tangent over a pole. A later version may only bring those distances down, to zero at most.
+  - 559 texts of `digits`, from 0 to 2,000 places in the four rounding modes, and 144 lists of terms of the four expansions, all equal to those of the oracle; 54 certificates of decimal strings, and the strings that `certify_expansion` refuses; 62 calls of `certify_batch` with every kind of `max_workers`; 645 calls of 15 functions on lists, ranges, arrays, bytes and memory views; 38 lists of primes, against a plain sieve; and the public names.
+  - `tests/elementary_oracle.py` computes the optimal enclosures and the digits with integers alone and nothing of `ceexp`: it halves arguments and takes square roots where the library subtracts multiples of ln 2 and pi/2. `tests/test_elementary_oracle.py` checks it against exact rational sums, the published digits of pi and identities.
+  - Seven faults put on purpose in copies of the sources are all caught: an enclosure narrower and another wider by one unit, a batch out of order, a lost prime, a changed name, a wrong radical and a renamed function of the certificates.
+
 ### Continuous integration
 - **Rate limits in `bibcheck --online` (#480):** of 125 runs of the `bibcheck` job from 20 to 24 December 2026, six failed, none on a reference: HTTP 429 from arXiv twice and a read timeout from arXiv once, HTTP 429 from Crossref on six DOIs once, and read timeouts from DataCite twice. Every retry waited 0.75, 1.5 and 3 s, so arXiv's spacing of 3 s put its four attempts within 10 s.
   - HTTP 429 and 503 from Crossref and DataCite wait 2, 4, 8, 16 and 32 s before the retries (62 s in all). Any retryable failure from arXiv, which a run asks once (the corpus cites one arXiv identifier), waits 10, 20, 40, 60, 60 and 60 s (250 s); when its servers are at capacity arXiv answers HTTP 429 `Rate exceeded.` whatever the client's own rate. HTTP 500, 502 and 504 and network errors from Crossref and DataCite keep the waits of 4.2.0.

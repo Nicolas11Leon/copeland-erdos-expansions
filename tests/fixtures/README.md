@@ -28,6 +28,14 @@
   grid and its known failures, which may change only into the answer of the test's oracle.
   Written by `tests/test_frozen_v4_2_0.py --write` from an export of the tag, which refuses any
   package other than the one of the tag.
+- `frozen_v4_2_1.json`: what the sources of tag `v4.2.1` return on the grids of the areas that
+  the 4.3.0 tickets change (enclosures of the elementary functions, digits and terms of fresh lazy
+  reals, certificates of decimal strings, batches of certificates, sequences and buffers, primes
+  and the public surface). Enclosures are kept as the distance of each end to the optimal
+  enclosure, which may only go down, to zero at most; the rest, as the count and SHA-256 of each
+  grid. Written by `tests/test_frozen_v4_2_1.py --write` from an export of the tag, which refuses
+  any package other than the one of the tag, and checked by the same file against
+  `tests/elementary_oracle.py`, which uses nothing of `ceexp`.
 
 `parity_golden.json` and `api_golden.json` were generated from commit `0eeb3aa`, before the v3 kernel optimisations, and
 must be reproduced bit for bit on both backends. Regenerate one only when an output change is
