@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.2.1 (2026-12-29)
+## 4.2.1 (2026-12-30)
 
 ### Contracts of I/O, consumption, cache and dependencies (E1)
 - **Frozen corpus of 4.2.0 and the reproductions of the 2026-12-25 audit (#497):** `tests/fixtures/frozen_v4_2_0.json` records what the sources of tag `v4.2.0` (native contract 14) return on ten grids, one for each area that a ticket of 4.2.1 changes, 2,831 outcomes in all, each checked against an oracle of its own where one exists.
