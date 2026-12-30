@@ -271,18 +271,25 @@ jobs:
         # changes the table. The same bytes went out from the same buffer when the process
         # exited. On one thread the harness writes a test's name before starting its
         # thread and its result after joining it. The native runs above keep their threads.
+        # The CPUs run at the same time (4.3.0), each on its own processes: one after another
+        # they took 37 of the 44 minutes of the job, on one of the four cores of the runner.
+        # The binaries are built first, so that no CPU waits for the build of another.
         env:
           RUST_TEST_THREADS: "1"
         run: |
+          flags="--release --locked --target x86_64-unknown-linux-musl"
+          cargo build -q -p ceexp-bigint $flags --example cpu_report
+          cargo test -q --no-run -p ceexp-bigint -p ceexp_core $flags
+          parts=()
           for spec in qemu64:baseline Haswell-noTSX:baseline Broadwell-noTSX:avx2 \
               Broadwell-noTSX,fma=off:adx Skylake-Client-noTSX-IBRS:avx2; do
             cpu=${spec%:*}
-            echo "=== qemu-x86_64 -cpu $cpu"
-            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER="qemu-x86_64 -cpu $cpu"
-            cargo run -q -p ceexp-bigint --release --locked --target x86_64-unknown-linux-musl \
-              --example cpu_report -- --expect "${spec##*:}"
-            cargo test -p ceexp-bigint -p ceexp_core --release --locked --target x86_64-unknown-linux-musl
+            parts+=("$cpu" "
+              export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER='qemu-x86_64 -cpu $cpu'
+              cargo run -q -p ceexp-bigint $flags --example cpu_report -- --expect ${spec##*:}
+              cargo test -p ceexp-bigint -p ceexp_core $flags")
           done
+          ../scripts/run_together.sh "${parts[@]}"
 
   sde:
     # The AVX-512 IFMA versions of ceexp-bigint (ADR-0012), which no runner is sure to have,
@@ -331,25 +338,33 @@ jobs:
     # of its division, gcds, roots, modular powers and radix conversions, on shorter lists
     # of lengths and transforms with smaller leaves under Miri (#297 to #302), with those of
     # the hook through which a host lends the engine its threads (ADR-0015), and the tests of
-    # the balls of ceexp_core. The job took from 14 to 30 minutes on GitHub's runners in
-    # December 2026, and was cancelled at its former limit of 30 (#407), hence 45.
+    # the balls of ceexp_core. The job took from 14 to 43 minutes on GitHub's runners in
+    # December 2026, and was cancelled at its former limit of 30 (#407), hence 45. Since
+    # 4.3.0 its parts run at the same time: Miri runs the tests of a binary one after another,
+    # on one core.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned nightly toolchain with Miri
         run: rustup toolchain install nightly-2026-12-15 --profile minimal --component miri,rust-src
-      - name: The limb kernels of ceexp-bigint under Miri
+      - name: Build the tests under Miri
         working-directory: rust
         run: |
           cargo +nightly-2026-12-15 miri setup
-          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --lib -- asm::
-          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --test parity
-      - name: The integer engine of ceexp-bigint, and the balls of ceexp_core, under Miri
+          cargo +nightly-2026-12-15 miri test --no-run -p ceexp-bigint --locked --no-default-features --lib --test parity
+          cargo +nightly-2026-12-15 miri test --no-run -p ceexp_core --locked --no-default-features --lib
+      - name: The limb kernels and the integer engine of ceexp-bigint, and the balls of ceexp_core
         working-directory: rust
         run: |
-          cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features --lib -- raw:: mul:: toom:: ntt:: div:: gcd:: root:: modpow:: radix:: threads::
-          cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features --lib -- ball
+          bigint="cargo +nightly-2026-12-15 miri test -p ceexp-bigint --locked --no-default-features"
+          core="cargo +nightly-2026-12-15 miri test -p ceexp_core --locked --no-default-features"
+          ../scripts/run_together.sh \
+            "limb kernels" "$bigint --lib -- asm::" \
+            "parity" "$bigint --test parity" \
+            "engine 1" "$bigint --lib -- raw:: mul:: toom:: ntt:: threads::" \
+            "engine 2" "$bigint --lib -- div:: gcd:: root:: modpow:: radix::" \
+            "balls" "$core --lib -- ball"
 
   msrv:
     # The minimum Rust version that the crates declare (rust-version = 1.85). ADR-0012 relies

@@ -8,13 +8,18 @@ name: Rerun jobs that never got a runner
 # workflow re-runs its failed jobs, at most three times. Any other failure, a job that started,
 # or a run cancelled by hand leaves the run as it is, for a person to read.
 #
+# The run that publishes a release waits for the same machine: 4.2.1 reached PyPI at its third
+# attempt, after two re-runs by hand (run 52700045124). Its jobs that publish need every wheel,
+# so they are skipped, not failed, when a wheel is missing, and a re-run goes on from there: it
+# builds the missing wheel and publishes what the release already asked for.
+#
 # It runs no code of the repository: it reads the run through the API and asks for the re-run,
 # with no other permission than that. GitHub starts workflow_run workflows only from the
 # default branch, so this one acts once it is on main.
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Publish to PyPI]
     types: [completed]
 
 permissions:
