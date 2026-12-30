@@ -1,0 +1,102 @@
+# Policy of cargo-deny for the Rust crates of the repository: the advisories of the RustSec
+# database, the licences, the banned crates and the sources of every crate in its four lockfiles.
+#
+# - rust/Cargo.lock: ceexp-bigint, published on crates.io, and ceexp_core and ceexp_py, built
+#   into the ceexp-core wheel on PyPI. This is the code that ships.
+# - rust/fuzz/Cargo.lock: the cargo-fuzz targets (#308), never distributed.
+# - benchmarks/engine_bench/Cargo.lock and benchmarks/rust_bigint/Cargo.lock: measurement only,
+#   never distributed (ADR-0005, ADR-0011).
+#
+# cargo-deny looks for this file from the directory of a manifest up to the root of the
+# repository, so it governs all four. Each lockfile reaches only some of the wrappers of the
+# bans below, hence --allow unused-wrapper:
+#
+#   cargo deny --manifest-path rust/Cargo.toml --locked check --allow unused-wrapper
+#
+# The job cargo-deny of .github/workflows/dependency-audit.yml runs it on each lockfile.
+
+[graph]
+# The features parallel and asm of ceexp_core and ceexp_py are on by default; all-features also
+# takes in any feature added later. Every target is kept (the default), so the dependencies of
+# platforms that no wheel is built for (r-efi, wasip2) are checked too.
+all-features = true
+
+[advisories]
+# Vulnerabilities and notices are always errors. Unsound advisories are errors in any crate of
+# the graph, not only in the direct dependencies of the workspace (the default): ceexp_core
+# forbids unsafe code and ceexp-bigint keeps it in its asm module, so their soundness rests on
+# that of every crate they build on. A transitive one is usually fixed by `cargo update -p`.
+unsound = "all"
+# Unmaintained crates are errors when a workspace crate depends on them directly (the default).
+unmaintained = "workspace"
+# A yanked version is an error: the builds take the lockfiles as they are (--locked).
+yanked = "deny"
+# Every ignored advisory needs a reason, and an expiry where a fix is expected.
+ignore = []
+
+[licenses]
+# AGENTS.md §2.1: the Rust dependencies compiled into ceexp-core are licensed MIT and/or
+# Apache-2.0, or more permissively, and no LGPL or GPL code is bundled; ceexp-bigint itself is
+# MIT OR Apache-2.0 (ADR-0015). A crate passes when these two satisfy its licence expression.
+# Any other licence is an exception below, for the crates named there only.
+allow = ["MIT", "Apache-2.0"]
+# Dev-dependencies (proptest and its dependencies) are compiled for the tests only, never into a
+# crate or a wheel, and are not checked (the default). Build-dependencies are checked (the
+# default): build scripts and procedural macros run while the wheel is built.
+include-dev = false
+include-build = true
+# The workspace crates marked publish = false are not checked themselves: ceexp_core and ceexp_py
+# (MIT), ceexp-fuzz and engine_bench (no licence). Their dependencies are.
+private = { ignore = true }
+# This file serves four lockfiles, and each reaches only some of the exceptions, so an exception
+# that one lockfile does not reach is no cause for a warning. Review them when a lockfile changes.
+unused-license-exception = "allow"
+exceptions = [
+  # rust/Cargo.lock. unicode-ident is (MIT OR Apache-2.0) AND Unicode-3.0: its identifier tables
+  # come from Unicode, under a permissive licence that asks for the copyright and permission
+  # notice, as MIT does. It reaches the graph through proc-macro2 and syn, which the procedural
+  # macros of pyo3 run while ceexp_py compiles: none of it is linked into the wheel.
+  { crate = "unicode-ident", allow = ["Unicode-3.0"] },
+  # rust/Cargo.lock. target-lexicon is Apache-2.0 WITH LLVM-exception, whose exception only waives
+  # conditions of Apache-2.0 for compiled forms. It reaches the graph through pyo3-build-config,
+  # which the build scripts of pyo3 run: none of it is linked into the wheel either.
+  { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  # rust/fuzz/Cargo.lock. libfuzzer-sys is (MIT OR Apache-2.0) AND NCSA: it compiles libFuzzer,
+  # from LLVM, under the University of Illinois/NCSA licence. The fuzz targets are never
+  # distributed, and the ban below keeps the crate out of every other graph.
+  { crate = "libfuzzer-sys", allow = ["NCSA"] },
+  # benchmarks/rust_bigint/Cargo.lock. Malachite is LGPL-3.0-only. The benchmark times big
+  # integers against it (ADR-0005) and is never distributed, and the bans below keep both crates
+  # out of every other graph.
+  { crate = "malachite-base", allow = ["LGPL-3.0-only"] },
+  { crate = "malachite-nz", allow = ["LGPL-3.0-only"] },
+  # benchmarks/rust_bigint/Cargo.lock. foldhash, the default hasher of hashbrown, which
+  # malachite-base uses, is Zlib.
+  { crate = "foldhash", allow = ["Zlib"] },
+]
+
+[bans]
+# Two versions of one crate in a graph are reported without failing the check (the default).
+multiple-versions = "warn"
+# A dependency without a version requirement is an error, except the path dependencies between
+# the crates of a workspace that are not published.
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  # Big integers go only through ceexp-bigint, the engine of the workspace, with no third-party
+  # crate (AGENTS.md §2.1, ADR-0011). Only the benchmarks that time the engine against other
+  # libraries may depend on them: each crate listed in `wrappers` may depend on the banned crate
+  # directly, and no other crate may depend on it at all.
+  { crate = "dashu-int", wrappers = ["engine_bench", "rust_bigint_bench"], reason = "big integers go only through ceexp-bigint (ADR-0011); dashu-int is timed by the benchmarks alone" },
+  { crate = "num-bigint", wrappers = ["rust_bigint_bench"], reason = "big integers go only through ceexp-bigint (ADR-0011); num-bigint is timed by the benchmarks alone" },
+  { crate = "malachite-nz", wrappers = ["rust_bigint_bench"], reason = "big integers go only through ceexp-bigint (ADR-0011), and Malachite is LGPL-3.0-only (AGENTS.md §2.1)" },
+  { crate = "malachite-base", wrappers = ["rust_bigint_bench", "malachite-nz"], reason = "Malachite is LGPL-3.0-only (AGENTS.md §2.1); only the benchmarks may depend on it" },
+  # The fuzz targets alone build libFuzzer.
+  { crate = "libfuzzer-sys", wrappers = ["ceexp-fuzz"], reason = "libFuzzer belongs to the fuzz targets of rust/fuzz, never to a crate that ships" },
+]
+
+[sources]
+# Every crate comes from crates.io: any other registry, or a git repository, is an error.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
